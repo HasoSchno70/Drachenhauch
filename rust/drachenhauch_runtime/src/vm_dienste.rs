@@ -1000,7 +1000,7 @@ impl<'p> Vm<'p> {
                 // Der Wille gilt fuer genau diese Verbindung -- auch wenn sie
                 // scheitert, wer neu verbindet, setzt ihn neu.
                 let wille = self.mqtt_wille.take();
-                let c = mqtt::connect(&host, port, &client_id, keepalive, username.as_deref(), password.as_deref(), wille.as_ref(), self.mqtt_ca.as_deref())?;
+                let c = mqtt::connect(&host, port, &client_id, keepalive, username.as_deref(), password.as_deref(), wille.as_ref(), self.tls_ca.as_deref())?;
                 self.mqtt_clients.push(Some(c));
                 Value::Int((self.mqtt_clients.len() - 1) as i64)
             }
@@ -1015,16 +1015,17 @@ impl<'p> Vm<'p> {
                 self.mqtt_wille = Some(mqtt::Wille { topic, inhalt, retain });
                 Value::Nil
             }
-            // MQTT_TLS_CA(pfad$) -- "" = wieder die Wurzeln von webpki-roots
+            // NET_SET_TLS_CA(pfad$) (alt MQTT_TLS_CA) -- fuer MQTT, WS und HTTP;
+            // "" = wieder die Wurzeln von webpki-roots
             "mqtt_tls_ca" => {
                 let pfad = bi_str(a, 0, "MQTT_TLS_CA")?.to_string();
                 if pfad.is_empty() {
-                    self.mqtt_ca = None;
+                    self.tls_ca = None;
                 } else {
                     if !std::path::Path::new(&pfad).is_file() {
                         return Err(format!("MQTT_TLS_CA: die Datei {} gibt es nicht", pfad));
                     }
-                    self.mqtt_ca = Some(pfad);
+                    self.tls_ca = Some(pfad);
                 }
                 Value::Nil
             }
@@ -1134,7 +1135,7 @@ impl<'p> Vm<'p> {
                 "{}: erwartet 2 bis 4 Argumente, erhalten {}",
                 fn_, a.len()));
         }
-        let mut anfrage = crate::html::Anfrage::neu(bi_str(a, 0, fn_)?, bi_str(a, 1, fn_)?);
+        let mut anfrage = crate::html::Anfrage::neu(bi_str(a, 0, fn_)?, bi_str(a, 1, fn_)?); anfrage.ca = self.tls_ca.clone();
         anfrage.timeout = self.http_timeout;
         // Rumpf: Text ODER Bytes. NIL/weggelassen = kein Rumpf.
         anfrage.body = match a.get(2) {
@@ -1170,14 +1171,14 @@ impl<'p> Vm<'p> {
         use crate::html;
         let v = match name {
             "http_get" => {
-                let mut anfrage = html::Anfrage::neu("GET", bi_str(a, 0, "HTTP_GET")?);
+                let mut anfrage = html::Anfrage::neu("GET", bi_str(a, 0, "HTTP_GET")?); anfrage.ca = self.tls_ca.clone();
                 anfrage.timeout = self.http_timeout;
                 anfrage.header = self.http_default_header.clone();
                 let r = html::http_request(&anfrage);
                 self.http_antwort("HTTP_GET", r)?
             }
             "http_post" => {
-                let mut anfrage = html::Anfrage::neu("POST", bi_str(a, 0, "HTTP_POST")?);
+                let mut anfrage = html::Anfrage::neu("POST", bi_str(a, 0, "HTTP_POST")?); anfrage.ca = self.tls_ca.clone();
                 anfrage.timeout = self.http_timeout;
                 anfrage.body = bi_str(a, 1, "HTTP_POST")?.as_bytes().to_vec();
                 anfrage.header = self.http_default_header.clone();
@@ -1235,7 +1236,7 @@ impl<'p> Vm<'p> {
             }
             "http_clear_headers" => { self.http_default_header.clear(); Value::Nil }
             "http_download" => {
-                let mut anfrage = html::Anfrage::neu("GET", bi_str(a, 0, "HTTP_DOWNLOAD")?);
+                let mut anfrage = html::Anfrage::neu("GET", bi_str(a, 0, "HTTP_DOWNLOAD")?); anfrage.ca = self.tls_ca.clone();
                 anfrage.timeout = self.http_timeout;
                 anfrage.header = self.http_default_header.clone();
                 let path = bi_str(a, 1, "HTTP_DOWNLOAD")?.to_string();
@@ -1250,7 +1251,7 @@ impl<'p> Vm<'p> {
             }
             // --- Abrufe im Hintergrund: starten, nachsehen, abholen ---
             "http_get_start" => {
-                let mut anfrage = html::Anfrage::neu("GET", bi_str(a, 0, "HTTP_GET_START")?);
+                let mut anfrage = html::Anfrage::neu("GET", bi_str(a, 0, "HTTP_GET_START")?); anfrage.ca = self.tls_ca.clone();
                 anfrage.timeout = self.http_timeout;
                 anfrage.header = self.http_default_header.clone();
                 Value::Int(self.http_abruf_starten(anfrage))
@@ -1404,7 +1405,7 @@ impl<'p> Vm<'p> {
         let v = match name {
             "ws_connect" => {
                 let url = bi_str(a, 0, "WS_CONNECT")?.to_string();
-                self.ws_verbindungen.push(Some(ws::verbinden(&url)?));
+                self.ws_verbindungen.push(Some(ws::verbinden(&url, self.tls_ca.as_deref())?));
                 Value::Int((self.ws_verbindungen.len() - 1) as i64)
             }
             "ws_listen" => {

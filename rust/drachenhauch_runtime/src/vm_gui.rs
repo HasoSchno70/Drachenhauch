@@ -109,16 +109,7 @@ impl<'p> Vm<'p> {
     #[cfg(feature = "graphics")]
     pub(super) fn try_gui_innen(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
         // Die Regeln stehen in argument.rs (INTEGER: auch eine glatte Kommazahl).
-        fn gi(a: &[Value], i: usize, f: &str) -> R<i64> {
-            // Ein Feld AS GUI_WIDGET, dem noch nichts zugewiesen wurde --
-            // typisch: ein Fenster aus dem Studio, das noch nicht
-            // gezeigt wurde, hat seine Controls noch nicht angelegt.
-            if let Some(v @ Value::Nil) = a.get(i) {
-                return Err(format!("{} -- das Widget oder Fenster gibt es noch nicht (ein Fenster aus dem Studio legt seine Controls erst mit Zeigen an)",
-                    crate::argument::erwartet(f, "INTEGER", Some(i + 1), v)));
-            }
-            crate::argument::a_int(a, i, f)
-        }
+        fn gi(a: &[Value], i: usize, f: &str) -> R<i64> { gui_ganzzahl(a, i, f) }
         fn gs(a: &[Value], i: usize, f: &str) -> R<String> {
             crate::argument::a_text(a, i, f).map(|s| s.to_string())
         }
@@ -2112,20 +2103,12 @@ impl<'p> Vm<'p> {
     /// liegt im Fallordner.
     #[cfg(feature = "graphics")]
     pub(super) fn aufnahme_beginn(&mut self) -> R<()> {
-        fn pfad(v: &str) -> String {
-            let p = std::path::Path::new(v);
-            if p.is_absolute() { return v.to_string(); }
-            match std::env::var("DHRT_START_DIR") {
-                Ok(d) if !d.is_empty() => std::path::Path::new(&d).join(p).to_string_lossy().to_string(),
-                _ => v.to_string(),
-            }
-        }
         let g = self.gfx.as_mut().unwrap();
-        if let Ok(v) = crate::umgebung::var("DHRT_PLAYBACK") {
-            if !v.trim().is_empty() { g.automation_play(&pfad(v.trim())).map_err(|e| format!("DHRT_PLAYBACK: {}", e))?; }
+        if let Some(p) = crate::umgebung::pfad("DHRT_PLAYBACK") {
+            g.automation_play(&p.to_string_lossy()).map_err(|e| format!("DHRT_PLAYBACK: {}", e))?;
         }
-        if let Ok(v) = crate::umgebung::var("DHRT_RECORD") {
-            if !v.trim().is_empty() { g.automation_record(&pfad(v.trim())).map_err(|e| format!("DHRT_RECORD: {}", e))?; }
+        if let Some(p) = crate::umgebung::pfad("DHRT_RECORD") {
+            g.automation_record(&p.to_string_lossy()).map_err(|e| format!("DHRT_RECORD: {}", e))?;
         }
         Ok(())
     }
@@ -2140,12 +2123,12 @@ impl<'p> Vm<'p> {
             }
         }
         if self.gfx.is_none() { return; }
-        let ausgeben = crate::umgebung::var("DHRT_GUI_STATE").map(|v| v.trim() == "1").unwrap_or(false);
-        let datei = crate::umgebung::var("DHRT_GUI_STATE_FILE").ok().filter(|v| !v.trim().is_empty());
+        let ausgeben = crate::umgebung::schalter("DHRT_GUI_STATE");
+        let datei = crate::umgebung::pfad("DHRT_GUI_STATE_FILE");
         if !ausgeben && datei.is_none() { return; }
         let text = format!("gui-zustand\n{}\n", self.gui.state_text());
         if ausgeben { self.out.push_str(&text); self.flush_out(); }
-        if let Some(d) = datei { if let Err(e) = std::fs::write(d.trim(), &text) { eprintln!("DHRT_GUI_STATE_FILE: {}", e); } }
+        if let Some(d) = datei { if let Err(e) = std::fs::write(&d, &text) { eprintln!("DHRT_GUI_STATE_FILE: {}", e); } }
     }
 
     /// Audio-Geraet lazy initialisieren (bei erstem Sound-/Musik-Builtin).
@@ -2173,9 +2156,9 @@ impl<'p> Vm<'p> {
     pub(super) fn ui_table(&mut self, a: &[Value]) -> R<Value> {
         const HDR: i32 = 22; const ROW: i32 = 20; const SCR: i32 = 12; const PAD: i32 = 6;
         // --- Arg-Extraktion (lokal) ---
-        fn gi(a: &[Value], i: usize, f: &str) -> R<i64> {
-            crate::argument::a_int(a, i, f)
-        }
+        // Dieselbe Regel wie in try_gui_innen (ein noch leeres Widget-Feld
+        // meldet sich mit Hinweis) -- bis 2026.54 zwei verschiedene `gi`.
+        fn gi(a: &[Value], i: usize, f: &str) -> R<i64> { gui_ganzzahl(a, i, f) }
         fn gid(a: &[Value], f: &str) -> R<String> {
             match a.first() { Some(Value::Str(s)) => Ok(s.to_string()), _ => Err(format!("{}: id muss STRING sein", f)) }
         }
@@ -2425,4 +2408,17 @@ impl<'p> Vm<'p> {
         }
         Ok(Value::Int(clicked_row as i64))
     }
+}
+
+/// Eine Ganzzahl fuer die gui (Handle, Lage): wie `argument::a_int`, aber ein
+/// Feld AS GUI_WIDGET, dem noch nichts zugewiesen wurde, sagt es -- typisch:
+/// ein Fenster aus dem Studio, das noch nicht gezeigt wurde, hat seine
+/// Controls noch nicht angelegt.
+#[cfg(feature = "graphics")]
+fn gui_ganzzahl(a: &[Value], i: usize, f: &str) -> R<i64> {
+    if let Some(v @ Value::Nil) = a.get(i) {
+        return Err(format!("{} -- das Widget oder Fenster gibt es noch nicht (ein Fenster aus dem Studio legt seine Controls erst mit Zeigen an)",
+            crate::argument::erwartet(f, "INTEGER", Some(i + 1), v)));
+    }
+    crate::argument::a_int(a, i, f)
 }

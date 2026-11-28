@@ -579,3 +579,9 @@ sind Rückruf-Zeitgeber aus dem Modul `timer`.
 | `DB_RESULT_FREE(r)` | Ergebnis freigeben, wenn man es nicht zu Ende liest — bisher `DB_CLOSE_RESULT` |
 | `HTTPD_CLOSE(s)` | Server beenden — bisher `HTTPD_STOP` |
 | `WS_SERVER_CLOSE(server)` | den Server schließen (angenommene Verbindungen bleiben) — bisher `WS_STOP` |
+
+### Netz
+
+| Name | Was es tut |
+|---|---|
+| `NET_SET_TLS_CA(path$)` | eigene CA (PEM-Datei) fuer jedes folgende `mqtts://`-Verbinden; `""` = wieder die oeffentlichen Wurzeln — bisher `MQTT_TLS_CA` |

@@ -5,13 +5,13 @@
 IMPORT "html"
 HTTP_SET_HEADER("X-Bad", "a" + CHR$(13) + CHR$(10) + "X-Rein: ja")
 --- fehler
-HTTP: der Wert der Kopfzeile 'X-Bad' enthaelt einen Zeilenumbruch -- damit liessen sich weitere Kopfzeilen einschmuggeln
+HTTP_SET_HEADER: der Wert der Kopfzeile 'X-Bad' enthaelt einen Zeilenumbruch -- damit liessen sich weitere Kopfzeilen einschmuggeln
 
 === kopfzeilen name mit doppelpunkt wird abgelehnt
 IMPORT "html"
 HTTP_SET_HEADER("X:Y", "z")
 --- fehler
-HTTP: Kopfzeilen-Name 'X:Y' enthaelt unerlaubte Zeichen (erlaubt ist sichtbares ASCII ohne ':')
+HTTP_SET_HEADER: Kopfzeilen-Name 'X:Y' ist kein Token (erlaubt: Buchstaben, Ziffern und !#$%&'*+-.^_`|~)
 
 === unsinnige zeitgrenze wirft[0]
 IMPORT "html"

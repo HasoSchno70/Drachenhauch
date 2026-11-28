@@ -634,7 +634,13 @@ fn main() -> ExitCode {
         if raw.len() >= 4 && raw[1] == "bild" {
             let bilder = raw.get(4).and_then(|s| s.parse::<u32>().ok()).unwrap_or(90);
             std::env::set_var("DHRT_FRAMES", bilder.to_string());
-            std::env::set_var("DHRT_SCREENSHOT", &raw[3]);
+            // Ein relatives Ziel liegt neben der Quelle (dhrt bild wechselt
+            // dorthin); DHRT_SCREENSHOT selbst gilt vom Startort aus.
+            let ziel = std::path::Path::new(&raw[3]);
+            let ziel = if ziel.is_absolute() { ziel.to_path_buf() } else {
+                std::path::Path::new(&raw[2]).parent().map(|d| d.join(ziel)).unwrap_or_else(|| ziel.to_path_buf())
+            };
+            std::env::set_var("DHRT_SCREENSHOT", &ziel);
             // Aus dem Blick: ein Bild zu machen soll nicht die Arbeit stoeren.
             std::env::set_var("DHRT_OFFSCREEN", "1");
             // Nach dem Bild ENDEN: das Bildlimit wirkt sonst nur ueber
@@ -1364,7 +1370,7 @@ fn sammlung_laufen(exe: &std::path::Path, pfad: &std::path::Path, filter: Option
         .filter(|f| filter.map_or(true, |t| if genau { f.name == t } else { f.name.contains(t) }))
         .collect();
     if faelle.is_empty() { return Ok((0, 0, 0, Vec::new())); }
-    let ohne_grafik = crate::umgebung::var("DHRT_NO_GRAPHICS").is_ok();
+    let ohne_grafik = crate::umgebung::schalter("DHRT_NO_GRAPHICS");
     let stamm = pfad.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "sammlung".into());
     // Ordner der Sammlung, absolut: `--- programm` ist relativ dazu, und
     // `{sammlung}` meint ihn -- der Fall laeuft in einem ANDEREN Ordner.

@@ -17,7 +17,7 @@ DIM m AS SMTP
 m = SMTP_NEW()
 SMTP_SUBJECT(m, "Rechnung" + CHR$(13) + CHR$(10) + "Bcc: fremd@x.de")
 --- fehler
-SMTP_SUBJECT: der Betreff enthaelt einen Zeilenumbruch -- das waere eine zusaetzliche Kopfzeile und ist deshalb nicht erlaubt
+SMTP_SUBJECT: der Betreff enthaelt einen Zeilenumbruch -- damit liessen sich weitere Kopfzeilen einschmuggeln
 
 === adresse ohne klammeraffe
 IMPORT "smtp"

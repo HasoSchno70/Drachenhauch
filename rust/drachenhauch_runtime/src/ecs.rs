@@ -197,3 +197,82 @@ impl World {
         self.components.get(name).map(|c| c.dense.len() as i64).unwrap_or(0)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn zahl(v: &Value) -> f64 { as_f64(v) }
+
+    #[test]
+    fn anlegen_setzen_lesen_entfernen() {
+        let mut w = World::new();
+        let a = w.new_entity();
+        let b = w.new_entity();
+        assert_eq!((a, b), (1, 2));
+        assert_eq!(w.count(), 2);
+        w.set("hp", a, Value::Int(10), "T").unwrap();
+        assert!(w.has_component(a, "hp"));
+        assert!(!w.has_component(b, "hp"));
+        assert_eq!(zahl(&w.get(a, "hp", "T").unwrap()), 10.0);
+        // Ueberschreiben statt doppelt anlegen
+        w.set("hp", a, Value::Int(7), "T").unwrap();
+        assert_eq!(w.count_with("hp"), 1);
+        assert_eq!(zahl(&w.get(a, "hp", "T").unwrap()), 7.0);
+        assert!(w.remove_component(a, "hp"));
+        assert!(!w.remove_component(a, "hp"));
+        let e = w.get(a, "hp", "ECS_GET").err().unwrap();
+        assert!(e.starts_with("ECS_GET:") && e.contains("fehlt"), "{}", e);
+    }
+
+    #[test]
+    fn tote_entity_und_entfernen_mit_tausch() {
+        let mut w = World::new();
+        let ids: Vec<i64> = (0..3).map(|_| w.new_entity()).collect();
+        for (i, &e) in ids.iter().enumerate() {
+            w.set("x", e, Value::Int(i as i64 * 100), "T").unwrap();
+        }
+        // Die erste entfernen: die letzte rutscht nach vorn, ihr Wert muss bleiben
+        assert!(w.destroy(ids[0]));
+        assert!(!w.alive(ids[0]));
+        assert!(!w.destroy(ids[0]));
+        assert_eq!(zahl(&w.get(ids[2], "x", "T").unwrap()), 200.0);
+        assert_eq!(zahl(&w.get(ids[1], "x", "T").unwrap()), 100.0);
+        assert!(w.get_or(ids[0], "x").is_none());
+        let e = w.set("x", ids[0], Value::Int(1), "ECS_SET").err().unwrap();
+        assert!(e.contains("nicht in World"), "{}", e);
+    }
+
+    #[test]
+    fn query_ist_schnittmenge_aufsteigend() {
+        let mut w = World::new();
+        let ids: Vec<i64> = (0..5).map(|_| w.new_entity()).collect();
+        // pos fuer alle, vel nur fuer 5, 3, 1 -- in absteigender Reihenfolge gesetzt
+        for &e in &ids { w.set("pos", e, Value::Float(0.0), "T").unwrap(); }
+        for &e in [ids[4], ids[2], ids[0]].iter() { w.set("vel", e, Value::Float(1.5), "T").unwrap(); }
+        assert_eq!(w.query(&["pos", "vel"]), vec![ids[0], ids[2], ids[4]]);
+        assert_eq!(w.query(&["pos", "gibtsnicht"]), Vec::<i64>::new());
+        assert_eq!(w.query(&[]), Vec::<i64>::new());
+        // integrate: pos += vel nur bei denen mit beidem
+        assert_eq!(w.integrate_float("pos", "vel"), 3);
+        assert_eq!(zahl(&w.get(ids[2], "pos", "T").unwrap()), 1.5);
+        assert_eq!(zahl(&w.get(ids[1], "pos", "T").unwrap()), 0.0);
+    }
+
+    #[test]
+    fn klemmen_und_tote_raeumen() {
+        let mut w = World::new();
+        let ids: Vec<i64> = (0..3).map(|_| w.new_entity()).collect();
+        for (&e, v) in ids.iter().zip([-5.0, 3.0, 50.0]) { w.set("hp", e, Value::Float(v), "T").unwrap(); }
+        assert!(w.clamp_float("hp", 1.0, 0.0).is_err());
+        assert_eq!(w.clamp_float("hp", 0.0, 10.0).unwrap(), 3);
+        assert_eq!(zahl(&w.get(ids[0], "hp", "T").unwrap()), 0.0);
+        assert_eq!(zahl(&w.get(ids[2], "hp", "T").unwrap()), 10.0);
+        // hp <= 0 stirbt -- samt aller anderen Components
+        w.set("name", ids[0], Value::Int(1), "T").unwrap();
+        assert_eq!(w.remove_dead("hp", 0.0), 1);
+        assert!(!w.alive(ids[0]));
+        assert_eq!(w.count(), 2);
+        assert_eq!(w.count_with("name"), 0);
+    }
+}

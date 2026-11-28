@@ -28,7 +28,7 @@ static PRIVAT_BILD: Mutex<Option<(u32, u32, Vec<u8>)>> = Mutex::new(None);
 static PRIVAT_DATEIEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 fn privat() -> bool {
-    crate::umgebung::var("DHRT_CLIPBOARD").as_deref() == Ok("privat")
+    matches!(crate::umgebung::var("DHRT_CLIPBOARD").as_deref().map(str::trim), Ok("private" | "privat"))
 }
 
 /// Ein Bild in die Zwischenablage legen. Err mit dem Grund.

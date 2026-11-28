@@ -2847,19 +2847,11 @@ fn phase_value(kind: &str, phase: f64) -> f64 {
     }
 }
 
-thread_local! {
-    static ARNG: std::cell::Cell<u64> = std::cell::Cell::new({
-        use std::time::{SystemTime, UNIX_EPOCH};
-        SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0x9E3779B9) | 1
-    });
-}
+/// Rauschen -1..1 aus der Quelle von RND: nach RANDOMIZE(n) klingt es jedes
+/// Mal gleich. Bis 2026.54 hatte der Ton einen eigenen, nach der Uhr
+/// gesaeten Generator, und ein Ton-Test war nicht wiederholbar (G6).
 fn rng_uniform() -> f64 {
-    ARNG.with(|s| {
-        let mut x = s.get();
-        x ^= x << 13; x ^= x >> 7; x ^= x << 17;
-        s.set(x);
-        ((x >> 11) as f64 / (1u64 << 53) as f64) * 2.0 - 1.0
-    })
+    crate::builtins::zufall_0_1() * 2.0 - 1.0
 }
 
 /// Parameter der SID-Erweiterungen von AUDIO_SFX (Pulsbreite/PWM + resonanter

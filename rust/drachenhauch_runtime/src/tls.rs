@@ -103,3 +103,44 @@ pub fn strom(tcp: TcpStream, name: &str, ca: Option<&str>, fn_: &str) -> Result<
         .map_err(|e| format!("{}TLS-Verbindung fehlgeschlagen: {}", p, e))?;
     Ok(Strom::Tls(Box::new(rustls::StreamOwned::new(v, tcp))))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tempdatei(name: &str, inhalt: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("dh_tls_{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join(name);
+        std::fs::write(&p, inhalt).unwrap();
+        p
+    }
+
+    #[test]
+    fn ohne_ca_die_mitgelieferten_wurzeln() {
+        let w = wurzeln(None, "T").unwrap();
+        assert!(!w.is_empty());
+        assert_eq!(w.len(), webpki_roots::TLS_SERVER_ROOTS.len());
+        assert!(konfig(w, "T").is_ok());
+    }
+
+    #[test]
+    fn pem_ohne_zertifikat_ist_fehler() {
+        let p = tempdatei("leer.pem", "nur Text, kein PEM-Block\n");
+        let pfad = p.to_string_lossy().into_owned();
+        let e = wurzeln(Some(&pfad), "MQTT_CONNECT").err().unwrap();
+        assert!(e.starts_with("MQTT_CONNECT: "), "{}", e);
+        assert!(e.contains("kein Zertifikat") && e.contains(&pfad), "{}", e);
+        let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn fehlende_datei_ist_fehler() {
+        let p = std::env::temp_dir().join("dh_tls_gibt_es_nicht_42.pem");
+        let pfad = p.to_string_lossy().into_owned();
+        let e = wurzeln(Some(&pfad), "").err().unwrap();
+        // ohne Befehlsnamen kein Praefix
+        assert!(e.starts_with("CA-Datei "), "{}", e);
+        assert!(e.contains(&pfad), "{}", e);
+    }
+}

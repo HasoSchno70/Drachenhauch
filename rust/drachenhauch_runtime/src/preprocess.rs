@@ -534,3 +534,81 @@ fn process_inner(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Eigener Ordner im Temp-Verzeichnis je Fall (Prozess-Nummer + Name).
+    fn ordner(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("dh_preprocess_{}_{}", std::process::id(), name));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn datei_wird_eingefuegt_mit_herkunft() {
+        let d = ordner("datei");
+        std::fs::write(d.join("helfer.dh"), "\u{feff}PRINT 1\r\nPRINT 2").unwrap();
+        let (text, imports, herkunft, raeume) =
+            process("PRINT 0\nIMPORT \"helfer.dh\"\nPRINT 3", &d).unwrap();
+        let zeilen: Vec<&str> = text.split('\n').collect();
+        assert_eq!(zeilen, vec!["PRINT 0", "' === IMPORT helfer.dh ===", "PRINT 1", "PRINT 2",
+                                "' === END IMPORT helfer.dh ===", "PRINT 3"]);
+        assert!(imports.is_empty());
+        assert!(raeume.is_empty());
+        // je gemergte Zeile ein Eintrag; die eingefuegten zeigen in die Datei
+        assert_eq!(herkunft.len(), zeilen.len());
+        assert_eq!((herkunft[3].datei.as_str(), herkunft[3].zeile), ("helfer.dh", 2));
+        assert_eq!((herkunft[5].datei.as_str(), herkunft[5].zeile), ("", 3));
+        assert_eq!(stelle(&herkunft, 4, "main.dh"), "helfer.dh:2");
+        assert_eq!(stelle(&herkunft, 6, "main.dh"), "main.dh:3");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn eingebautes_modul_wird_kommentar() {
+        let d = ordner("modul");
+        let (text, imports, herkunft, raeume) =
+            process("IMPORT \"JSON\" AS j\nIMPORT \"json\" AS j", &d).unwrap();
+        assert_eq!(text, "' === IMPORT MODULE JSON AS j ===\n' === IMPORT MODULE json AS j ===");
+        // doppelt importiert, aber nur einmal gemerkt; klein geschrieben
+        assert_eq!(imports, vec![("json".to_string(), Some("j".to_string()))]);
+        assert_eq!(herkunft.len(), 2);
+        assert!(raeume.is_empty());
+        let (typen, aliase, module) = compile_env(&imports);
+        assert!(typen.contains("json_handle") && typen.contains("j_handle"));
+        assert_eq!(aliase, vec![("j".to_string(), "json".to_string())]);
+        assert!(module.contains("json"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn as_an_datei_und_doppelter_import() {
+        let d = ordner("alias");
+        std::fs::write(d.join("m.dh"), "CONST A = 1").unwrap();
+        let (text, _, _, raeume) =
+            process("IMPORT \"m.dh\" AS Mathe\nIMPORT \"m.dh\"", &d).unwrap();
+        assert_eq!(raeume, vec![("m.dh".to_string(), "mathe".to_string())]);
+        assert!(text.ends_with("' [IMPORT bereits inkludiert: m.dh]"), "{}", text);
+        assert_eq!(text.matches("CONST A = 1").count(), 1);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn fehlende_datei_ist_fehler_ausser_optional() {
+        let d = ordner("fehlt");
+        let e = process("PRINT 1\nIMPORT \"dh_gibt_es_nicht_42.dh\"", &d).err().unwrap();
+        assert_eq!(e.line, 2);
+        assert!(e.msg.contains("Datei nicht gefunden: dh_gibt_es_nicht_42.dh"), "{}", e.msg);
+        let (text, _, _, _) = process("IMPORT \"dh_gibt_es_nicht_42.dh\" OPTIONAL", &d).unwrap();
+        assert_eq!(text, "' [IMPORT OPTIONAL nicht gefunden: dh_gibt_es_nicht_42.dh]");
+        // Fehler in einer eingebundenen Datei: Zeile der IMPORT-Zeile, innere im Text
+        std::fs::write(d.join("a.dh"), "PRINT 1\nIMPORT \"dh_gibt_es_nicht_42.dh\"").unwrap();
+        let e = process("\n\nIMPORT \"a.dh\"", &d).err().unwrap();
+        assert_eq!(e.line, 3);
+        assert!(e.msg.starts_with("in a.dh: (Zeile 2)"), "{}", e.msg);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}

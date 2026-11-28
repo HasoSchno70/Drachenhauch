@@ -153,3 +153,84 @@ impl CharController {
         // mehr noetig.)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tiled::{ebene_anhaengen, neu};
+
+    /// 10x10 Kacheln zu 16 px, unterste Zeile (y=9) fest; optional eine Wand
+    /// in Spalte `wand`. Ohne Tileset mit `solid` ist jede GID > 0 fest.
+    fn karte(wand: Option<i64>) -> std::rc::Rc<std::cell::RefCell<TiledMap>> {
+        let m = neu(10, 10, 16, 16).unwrap();
+        ebene_anhaengen(&m, "boden").unwrap();
+        {
+            let mut map = m.borrow_mut();
+            let l = &mut map.layers[0];
+            for x in 0..10 { l.tiles[(9 * 10 + x) as usize] = 1; }
+            if let Some(wx) = wand {
+                for y in 0..10 { l.tiles[(y * 10 + wx) as usize] = 1; }
+            }
+        }
+        m
+    }
+
+    fn schritt(c: &mut CharController, m: &std::rc::Rc<std::cell::RefCell<TiledMap>>) {
+        let map = m.borrow();
+        c.update(&map, &map.layers[0], 1.0);
+    }
+
+    #[test]
+    fn faellt_und_landet_auf_dem_boden() {
+        let m = karte(None);
+        let mut c = CharController::new(32.0, 100.0, 16.0, 16.0);
+        for _ in 0..60 { schritt(&mut c, &m); }
+        // Boden beginnt bei 9*16 = 144, die Figur ist 16 hoch
+        assert_eq!(c.y, 128.0);
+        assert!(c.on_ground);
+        assert_eq!(c.vy, 0.0);
+        // Sprung vom Boden: vy = -jump_velocity
+        c.set_input(0, true, true);
+        schritt(&mut c, &m);
+        assert_eq!(c.vy, -6.0);
+        assert!(!c.on_ground);
+    }
+
+    #[test]
+    fn laeuft_bis_zur_wand() {
+        let m = karte(Some(5));
+        let mut c = CharController::new(16.0, 128.0, 16.0, 16.0);
+        c.set_input(5, false, false); // wird auf 1 geklemmt
+        for _ in 0..60 { schritt(&mut c, &m); }
+        // Wand beginnt bei 5*16 = 80
+        assert_eq!(c.x, 64.0);
+        assert_eq!(c.vx, 0.0);
+        assert_eq!(c.facing, 1);
+        c.set_input(-1, false, false);
+        schritt(&mut c, &m);
+        assert_eq!(c.x, 62.0);
+        assert_eq!(c.facing, -1);
+    }
+
+    #[test]
+    fn sprungpuffer_greift_kurz_vor_der_landung() {
+        let m = karte(None);
+        // 1 px ueber dem Boden, Sprung gedrueckt: landet im 3. Bild und springt
+        let mut c = CharController::new(32.0, 127.0, 16.0, 16.0);
+        c.set_input(0, true, true);
+        schritt(&mut c, &m);
+        c.set_input(0, false, true);
+        schritt(&mut c, &m);
+        assert!(c.vy > 0.0);
+        schritt(&mut c, &m);
+        assert_eq!(c.vy, -6.0);
+        // Zu frueh gedrueckt (28 px Fall, ~15 Bilder): Puffer laengst leer
+        let mut c = CharController::new(32.0, 100.0, 16.0, 16.0);
+        c.set_input(0, true, true);
+        schritt(&mut c, &m);
+        c.set_input(0, false, false);
+        for _ in 0..30 { schritt(&mut c, &m); }
+        assert!(c.on_ground);
+        assert_eq!(c.vy, 0.0);
+    }
+}

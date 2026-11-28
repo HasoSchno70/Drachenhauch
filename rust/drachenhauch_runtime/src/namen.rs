@@ -21,6 +21,8 @@
 
 /// `(neu, bisher)`, klein geschrieben wie der Lexer Namen liefert.
 pub const NEU: &[(&str, &str)] = &[
+    // ---- Pruefrunde 2, G5: eine CA fuer MQTT, WS und HTTP
+    ("net_set_tls_ca", "mqtt_tls_ca"),
     // ---- Regel 1: der Bereich vorn, das Verb hinten (Bericht 2, E5)
     ("tiled_layer_remove", "tiled_remove_layer"),
     ("tiled_object_remove", "tiled_remove_object"),

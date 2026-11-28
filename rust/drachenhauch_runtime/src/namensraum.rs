@@ -754,3 +754,80 @@ pub fn anwenden(
         None => Ok(()),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Eine gemergte Quelle aus (Zeile, Datei) bauen, parsen und den
+    /// Namensraum-Durchgang darauf anwenden. Liefert den Baum als Debug-Text.
+    fn umbenennen(zeilen: &[(&str, &str)], raeume: &[(&str, &str)]) -> Result<String, (u32, String)> {
+        let quelle: Vec<&str> = zeilen.iter().map(|(z, _)| *z).collect();
+        let herkunft: Vec<Herkunft> = zeilen.iter().enumerate()
+            .map(|(i, (_, d))| Herkunft { datei: d.to_string(), zeile: i as u32 + 1, pfad: String::new() })
+            .collect();
+        let toks = crate::lexer::Lexer::new(&quelle.join("\n")).tokenize().map_err(|e| (0, e.msg))?;
+        let mut p = crate::parser::Parser::new(toks);
+        let mut ast = p.parse().map_err(|e| (0, e.msg))?;
+        let raeume: Vec<(String, String)> = raeume.iter().map(|(d, a)| (d.to_string(), a.to_string())).collect();
+        let privat = p.private_namen().to_vec();
+        anwenden(&mut ast, &herkunft, &raeume, &privat)?;
+        Ok(format!("{:?}", ast))
+    }
+
+    fn modul_mit(aufruf: &str) -> Vec<(&str, &str)> {
+        vec![
+            ("CONST FAKTOR = 3", "m.dh"),
+            ("FUNCTION Mal(x AS INTEGER) AS INTEGER", "m.dh"),
+            ("  RETURN x * FAKTOR", "m.dh"),
+            ("END FUNCTION", "m.dh"),
+            ("PRIVATE FUNCTION Geheim() AS INTEGER", "m.dh"),
+            ("  RETURN 1", "m.dh"),
+            ("END FUNCTION", "m.dh"),
+            (aufruf, ""),
+        ]
+    }
+
+    #[test]
+    fn alias_punkt_name_wird_intern() {
+        let t = umbenennen(&modul_mit("PRINT m.Mal(2)"), &[("m.dh", "m")]).unwrap();
+        // Deklaration, Aufruf und die CONST im Rumpf tragen das Praefix
+        assert!(t.contains(r#"name: "m@mal""#), "{}", t);
+        assert!(t.contains(r#"Identifier("m@mal")"#), "{}", t);
+        assert!(t.contains(r#"Identifier("m@faktor")"#), "{}", t);
+        // der Parameter bleibt lokal und unbenannt
+        assert!(t.contains(r#"Identifier("x")"#), "{}", t);
+        assert!(!t.contains("m@x"), "{}", t);
+        assert!(!t.contains("MemberAccess"), "{}", t);
+    }
+
+    #[test]
+    fn ohne_namensraum_bleibt_alles() {
+        let zeilen = vec![("FUNCTION Mal(x AS INTEGER) AS INTEGER", "m.dh"),
+                          ("  RETURN x", "m.dh"), ("END FUNCTION", "m.dh"), ("PRINT Mal(2)", "")];
+        let t = umbenennen(&zeilen, &[]).unwrap();
+        assert!(!t.contains('@'), "{}", t);
+    }
+
+    #[test]
+    fn fehler_bei_privat_unbekannt_und_hauptprogramm() {
+        let e = umbenennen(&modul_mit("PRINT m.Geheim()"), &[("m.dh", "m")]).unwrap_err();
+        assert!(e.1.contains("ist PRIVATE"), "{}", e.1);
+        assert_eq!(e.0, 8);
+        let e = umbenennen(&modul_mit("PRINT m.Fehlt()"), &[("m.dh", "m")]).unwrap_err();
+        assert!(e.1.contains("m kennt keinen Namen fehlt"), "{}", e.1);
+        // Die Datei greift auf ein Global des Hauptprogramms zu: verboten
+        let zeilen = vec![("DIM zaehler AS INTEGER", ""),
+                          ("SUB Hoch()", "m.dh"), ("  zaehler = zaehler + 1", "m.dh"), ("END SUB", "m.dh")];
+        let e = umbenennen(&zeilen, &[("m.dh", "m")]).unwrap_err();
+        assert!(e.1.contains("kommt aus dem Hauptprogramm"), "{}", e.1);
+        assert_eq!(e.0, 3);
+    }
+
+    #[test]
+    fn lesbar_text_nur_zwischen_namen() {
+        assert_eq!(lesbar_text("m@quadrat: zu viele Argumente"), "m.quadrat: zu viele Argumente");
+        assert_eq!(lesbar_text("a @ b und x@"), "a @ b und x@");
+        assert_eq!(lesbar_text("ohne"), "ohne");
+    }
+}

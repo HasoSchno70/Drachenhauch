@@ -112,7 +112,7 @@ fn angehalten(stop: &mpsc::Receiver<()>) -> bool {
 }
 
 fn testbild_an() -> bool {
-    std::env::var("DHRT_WEBCAM").map(|v| v.eq_ignore_ascii_case("test")).unwrap_or(false)
+    crate::umgebung::var("DHRT_WEBCAM").map(|v| v.eq_ignore_ascii_case("test")).unwrap_or(false)
 }
 
 /// Die Namen aller Kameras.

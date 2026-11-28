@@ -9,6 +9,22 @@ use super::grafik::{easing_name, gb, gi, gs, leeres_feld, need_f};
 impl<'p> Vm<'p> {
     pub(super) fn try_ton(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
         let r = match name {
+            // Der Stapel der Audio-Busse wie SCISSOR_PUSH/POP: Effekte, die
+            // eine Szene anhaengt, sollen den Rest des Programms nicht
+            // mitnehmen. Bis 2026.54 in vm_grafik.rs (Bericht 2, G7).
+            "audio_push" => {
+                if !self.audio_mut()?.audio_push() {
+                    return Err("AUDIO_PUSH: mehr als 64 Ebenen -- fehlt ein AUDIO_POP?".into());
+                }
+                Value::Nil
+            }
+            "audio_pop" => {
+                if !self.audio_mut()?.audio_pop()? {
+                    return Err("AUDIO_POP: der Stapel ist leer -- zu jedem AUDIO_POP gehoert ein AUDIO_PUSH".into());
+                }
+                Value::Nil
+            }
+            "audio_depth" => Value::Int(self.audio_mut()?.audio_depth()),
             // --- Audio (Core: SFX + Stream-Musik) ---
             "loadsound" => {
                 let path = gs(a, 0, "LOADSOUND")?.to_string();

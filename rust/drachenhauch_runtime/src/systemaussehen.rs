@@ -145,11 +145,11 @@ fn dunkel_aus_text(v: &str) -> Option<bool> {
     }
 }
 
-/// `#RRGGBB` oder `RRGGBB`; alles andere ist unbekannt.
+/// Eine Farbe wie ueberall (`farbraum::hex_lesen`: `#RGB`, `#RRGGBB`,
+/// `0x...`, `&H...`); bis 2026.54 nahm DHRT_SYSTEM_ACCENT nur sechs
+/// Stellen und uebersah `#F80` still (Bericht 2, G6).
 fn farbe_aus_text(v: &str) -> Option<i64> {
-    let t = v.trim().trim_start_matches('#');
-    if t.len() != 6 { return None; }
-    i64::from_str_radix(t, 16).ok()
+    crate::farbraum::hex_lesen(v).map(|c| c & 0xFF_FFFF)
 }
 
 /// Windows speichert die Akzentfarbe als 0xAABBGGRR.
@@ -291,6 +291,7 @@ mod tests {
         assert_eq!(farbe_aus_text("#FF8800"), Some(0xFF8800));
         assert_eq!(farbe_aus_text("ff8800"), Some(0xFF8800));
         assert_eq!(farbe_aus_text("-"), None);
-        assert_eq!(farbe_aus_text("#F80"), None);
+        // Der Leser der Laufzeit nimmt auch die Kurzform (Bericht 2, G6).
+        assert_eq!(farbe_aus_text("#F80"), Some(0xFF8800));
     }
 }

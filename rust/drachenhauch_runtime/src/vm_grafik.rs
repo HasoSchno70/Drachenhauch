@@ -1024,21 +1024,6 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "scissor_depth" => Value::Int(g!().clip_depth()),
-            // Dasselbe fuer die Audio-Busse: Effekte, die eine Szene anhaengt,
-            // sollen den Rest des Programms nicht mitnehmen.
-            "audio_push" => {
-                if !self.audio_mut()?.audio_push() {
-                    return Err("AUDIO_PUSH: mehr als 64 Ebenen -- fehlt ein AUDIO_POP?".into());
-                }
-                Value::Nil
-            }
-            "audio_pop" => {
-                if !self.audio_mut()?.audio_pop()? {
-                    return Err("AUDIO_POP: der Stapel ist leer -- zu jedem AUDIO_POP gehoert ein AUDIO_PUSH".into());
-                }
-                Value::Nil
-            }
-            "audio_depth" => Value::Int(self.audio_mut()?.audio_depth()),
             // Natives OS-Fenster (das SCREEN-Fenster) steuern.
             "window_resizable" => { g!().window_resizable(gb(a, 0, name)?); Value::Nil }
             "window_min_size" => { g!().window_min_size(gi(a,0,"WINDOW_MIN_SIZE")? as i32, gi(a,1,"WINDOW_MIN_SIZE")? as i32); Value::Nil }

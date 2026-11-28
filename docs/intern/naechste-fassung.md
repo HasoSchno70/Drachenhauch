@@ -519,6 +519,22 @@ die Reste aus `docs/intern/inkonsistenzen-runtime.md`, Zweig
   (`GUI_GET_X`) und welche ab dem Schirm (`*_ITEM_RECT`, `GUI_CANVAS_X`,
   `GUI_TEXTAREA_CARET_XY`); Pixel nehmen `GUI_HIT_TEST`, `GUI_WINDOW_AT`
   und `GUI_TEXTAREA_POS_AT`.
+* **Ein Weg statt zweier (Bericht 2, G3-G6).** Umgebungs-Schalter folgen
+  einer Regel: an, wenn gesetzt und nicht leer, `0`, `false`, `no`, `off`,
+  `nein` oder `aus` -- `DHRT_NO_WINDOW=0`, `DHRT_NO_AUDIO=0`,
+  `DHRT_INSPECTOR=0` sind jetzt aus, `DHRT_JIT=off`/`0` schaltet den
+  Maschinencode ab, `DHRT_GUI_STATE=ja` an. Relative Pfade aus der Umgebung
+  (`DHRT_SCREENSHOT`, `DHRT_CONTACT`, `DHRT_GUI_STATE_FILE`, `DHRT_OPEN_LOG`)
+  gelten vom Startort wie `DHRT_RECORD`/`DHRT_PLAYBACK` (vorher vom Ordner
+  der Quelle); `dhrt bild` legt ein relatives Ziel weiter neben die Quelle.
+  `DH_IDE_BEISPIELE` heißt `DHRT_IDE_EXAMPLES`, `DHRT_CLIPBOARD` nimmt auch
+  `private`. Der Datums-Wähler liest wie `ZEIT_PARSE` (`"2026-8-3"` geht).
+  Kopfzeilen-Namen sind überall ein Token nach RFC 9110 (`HTTPD_SET_HEADER`
+  nimmt jetzt auch `.`, `HTTP_SET_HEADER` lehnt Leerzeichen ab), Meldungen
+  mit dem Befehl vorn. `MQTT_TLS_CA` (neuer Name `NET_SET_TLS_CA`) gilt auch
+  für `WS_CONNECT` und HTTP. Das Rauschen des Tons folgt `RANDOMIZE`.
+  `DHRT_SYSTEM_ACCENT` nimmt `#F80`. `SPEAK` liest auch
+  WAVE_FORMAT_EXTENSIBLE.
 * Im Index heißt eine Zahl `NUMBER` (vorher „Zahl“ an 138 Stellen) -- nur
   Hover und Vervollständigung sehen es.
 

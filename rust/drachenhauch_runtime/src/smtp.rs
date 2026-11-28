@@ -129,11 +129,8 @@ impl Mail {
 /// Antwort: dann verschwindet ein Teil des Betreffs, ohne dass es jemand
 /// merkt.
 pub fn pruefe_kopfwert(s: &str, was: &str) -> Result<(), String> {
-    if s.contains('\r') || s.contains('\n') {
-        return Err(format!("{} enthaelt einen Zeilenumbruch -- das waere eine \
-                            zusaetzliche Kopfzeile und ist deshalb nicht erlaubt", was));
-    }
-    Ok(())
+    // Dieselbe Regel wie HTTP und der Webserver (kodierung.rs, Bericht 2, G5).
+    crate::kodierung::kopfwert_pruefen(was, s)
 }
 
 /// Eine Adresse pruefen: genau ein `@`, keine spitzen Klammern, kein Umbruch.

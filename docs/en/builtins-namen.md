@@ -574,3 +574,9 @@ hand are callback timers from the `timer` module.
 | `DB_RESULT_FREE(r)` | release a result if you do not read it to the end — formerly `DB_CLOSE_RESULT` |
 | `HTTPD_CLOSE(s)` | stop the server — formerly `HTTPD_STOP` |
 | `WS_SERVER_CLOSE(server)` | close the server (accepted connections stay) — formerly `WS_STOP` |
+
+### Network
+
+| Name | What it does |
+|---|---|
+| `NET_SET_TLS_CA(path$)` | your own CA (PEM file) for every following `mqtts://` connection; `""` = the public roots again — formerly `MQTT_TLS_CA` |

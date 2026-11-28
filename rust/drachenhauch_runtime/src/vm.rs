@@ -780,7 +780,7 @@ impl DebugState {
 /// PROCESS_START fuer seine Kinder (prozess.rs); einmal gelesen.
 fn live_ausgabe() -> bool {
     static LIVE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *LIVE.get_or_init(|| std::env::var("DHRT_LIVE").map(|v| v == "1").unwrap_or(false))
+    *LIVE.get_or_init(|| crate::umgebung::schalter("DHRT_LIVE"))
 }
 
 /// stdout ist ein Terminal: dann geht jede PRINT-Zeile sofort hinaus
@@ -988,7 +988,10 @@ pub struct Vm<'p> {
     mqtt_wille: Option<crate::mqtt::Wille>,
     /// MQTT_TLS_CA: eigene CA (PEM) fuer jedes folgende MQTT_CONNECT mit mqtts://.
     #[cfg(feature = "net")]
-    mqtt_ca: Option<String>,
+    /// Eigene CA (PEM) fuer mqtts://, wss:// und https:// -- NET_SET_TLS_CA
+    /// (alter Name MQTT_TLS_CA). Bis 2026.54 galt sie nur fuer MQTT,
+    /// WS_CONNECT nahm fest die oeffentlichen Wurzeln (Bericht 2, G5).
+    tls_ca: Option<String>,
     /// Modul `httpd` -- laufende Webserver (Tombstone-Vec wie ueberall:
     /// eine vergebene Nummer bleibt gueltig, auch wenn ein frueherer
     /// Server schon gestoppt wurde).
@@ -1184,7 +1187,8 @@ impl<'p> Vm<'p> {
             pool_stacks: Vec::new(),
             rahmen: Vec::new(),
             #[cfg(feature = "jit")]
-            jit: if std::env::var("DHRT_JIT").map_or(true, |v| v != "aus") {
+            // DHRT_JIT=aus (oder 0/off/false) laesst nur die VM rechnen.
+            jit: if crate::umgebung::var("DHRT_JIT").map_or(true, |v| !crate::umgebung::ist_aus(&v)) {
                 match crate::jit::Jit::neu(prog) {
                     Ok(j) => Some(j),
                     // Uebersetzen scheiterte: melden, dann laeuft alles in der VM.
@@ -1254,7 +1258,7 @@ impl<'p> Vm<'p> {
             #[cfg(feature = "net")]
             mqtt_wille: None,
             #[cfg(feature = "net")]
-            mqtt_ca: None,
+            tls_ca: None,
             httpd_server: Vec::new(),
             #[cfg(feature = "pdf")]
             pdf_dok: Vec::new(),
@@ -2381,7 +2385,7 @@ impl<'p> Vm<'p> {
             3 => self.try_scene(name, a),
             4 => self.try_coro(name, a),
             5 => self.try_timer(name, a),
-            6 => self.try_zeit(name, a),
+            6 => Self::try_zeit(name, a),
             7 => self.try_os(name, a),
             8 => self.try_hintergrund(name, a),
             9 => self.try_db(name, a),

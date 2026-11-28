@@ -656,7 +656,7 @@ pub(crate) fn func_bauen(r: FuncRoh) -> Func {
         schnell: 0,
         schleife: std::cell::Cell::new(0),
     }).collect();
-    if crate::umgebung::var_os("DHRT_NO_FUSION").is_none() {
+    if !crate::umgebung::schalter("DHRT_NO_FUSION") {
         verschmelzen(&mut code);
     }
     Func {

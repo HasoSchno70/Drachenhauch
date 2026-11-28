@@ -224,10 +224,7 @@ fn terminal_breite_system() -> Option<i64> { None }
 /// (setzen `dhrt run` und die exportierte Exe vor dem Ordnerwechsel), sonst
 /// das Arbeitsverzeichnis.
 pub fn startort() -> Result<String, String> {
-    if let Some(s) = std::env::var_os("DHRT_START_DIR") {
-        if !s.is_empty() { return Ok(s.to_string_lossy().into_owned()); }
-    }
-    std::env::current_dir().map(|p| p.to_string_lossy().into_owned()).map_err(|e| e.to_string())
+    Ok(crate::umgebung::start_ordner().to_string_lossy().into_owned())
 }
 
 /// Ein Argument als Pfad vom Aufrufort aus: absolut (auch mit Wurzel ohne
@@ -259,6 +256,11 @@ fn seit_start() -> std::time::Duration { programmstart().elapsed() }
 
 /// Die Wanduhr seit dem Programmstart in ms (fuer die Spieluhr).
 pub(crate) fn seit_start_ms() -> f64 { seit_start().as_secs_f64() * 1000.0 }
+/// Eine Zufallszahl 0..1 aus der Quelle von RND -- auch fuer das Rauschen
+/// des Tons, damit RANDOMIZE dort wirkt (Bericht 2, G6).
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))]
+pub(crate) fn zufall_0_1() -> f64 { (next_rand() >> 11) as f64 / (1u64 << 53) as f64 }
+
 fn next_rand() -> u64 {
     RNG.with(|s| {
         let mut x = s.get();
@@ -3811,7 +3813,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
                 let mut roh = [0u8; 8];
                 if getrandom::fill(&mut roh).is_err() { return err("TEMPFILE$: keine Zufallsquelle"); }
                 let name = format!("{}{}{}", praefix,
-                                   roh.iter().map(|b| format!("{:02x}", b)).collect::<String>(),
+                                   crate::kodierung::hex_klein(&roh),
                                    endung);
                 let p = ordner.join(&name);
                 // create_new: legt an ODER schlaegt fehl, wenn es die Datei
@@ -4298,9 +4300,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "buffer_to_hex$" => {
             arity!(1);
             let b = buf_h(&a[0], "BUFFER_TO_HEX$")?.borrow();
-            let mut s = String::with_capacity(b.len() * 2);
-            for byte in b.iter() { s.push_str(&format!("{:02x}", byte)); }
-            Ok(Value::str_rc(&s))
+            Ok(Value::str_rc(&crate::kodierung::hex_klein(&b)))
         }
         "buffer_from_hex" => {
             arity!(1);
@@ -6779,11 +6779,7 @@ fn need_daten(v: &Value, fn_: &str) -> Result<Vec<u8>, String> {
     }
 }
 
-fn hex_string(bytes: &[u8]) -> String {
-    let mut s = String::with_capacity(bytes.len() * 2);
-    for b in bytes { s.push_str(&format!("{:02x}", b)); }
-    s
-}
+fn hex_string(bytes: &[u8]) -> String { crate::kodierung::hex_klein(bytes) }
 
 /// Pruefsumme einer Datei, ohne sie ganz in den Speicher zu holen.
 /// Blockweise -- eine 4-GB-Datei ueber READALL_BYTES zu hashen waere die

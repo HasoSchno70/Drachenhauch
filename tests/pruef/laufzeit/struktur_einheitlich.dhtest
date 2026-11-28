@@ -1,0 +1,75 @@
+' Ein Weg statt zweier (Bericht 2, G3-G6): ein Datumsleser, eine
+' Kopfzeilen-Pruefung, eine CA fuer alle TLS-Clients, ein Zufall auch fuer
+' das Rauschen des Tons.
+' Format: docs/werkzeuge.md.
+
+=== der datums-waehler liest wie zeit_parse
+' ZEIT_PARSE("2026-2-3") ging, GUI_SET_DATE(dp, "2026-2-3") meldete "ist
+' kein Datum" (Bericht 2, G4).
+IMPORT "gui"
+DIM w AS GUI_WINDOW = GUI_WINDOW("T", 0, 0, 300, 300)
+DIM dp AS GUI_WIDGET = GUI_DATEPICKER(w, 10, 10, 200, 200)
+GUI_SET_DATE(dp, "2026-2-3")
+PRINT GUI_GET_DATE$(dp)
+TRY : GUI_SET_DATE(dp, "2026-2-30") : CATCH e : PRINT e : END TRY
+--- erwartet
+2026-02-03
+GUI_SET_DATE: '2026-2-30' ist kein Datum -- erwartet JJJJ-MM-TT (wie DATE$())
+
+=== eine kopfzeile, eine regel
+' HTTP nahm jedes sichtbare Zeichen im Namen, der Webserver nur Buchstaben,
+' Ziffern, - und _; drei Pruefer mit drei Wortlauten (Bericht 2, G5).
+IMPORT "html"
+IMPORT "httpd"
+TRY : HTTP_SET_HEADER("X:Wert", "1") : CATCH e : PRINT e : END TRY
+TRY : HTTP_SET_HEADER("X-Ok", "a" + CHR$(10) + "b") : CATCH e : PRINT e : END TRY
+DIM s AS HTTPD = HTTPD_START(0, "127.0.0.1")
+HTTPD_SET_HEADER(s, "X-Cache.Hint", "1")
+TRY : HTTPD_SET_HEADER(s, "X Cache", "1") : CATCH e : PRINT e : END TRY
+PRINT "ok"
+--- erwartet
+HTTP_SET_HEADER: Kopfzeilen-Name 'X:Wert' ist kein Token (erlaubt: Buchstaben, Ziffern und !#$%&'*+-.^_`|~)
+HTTP_SET_HEADER: der Wert der Kopfzeile 'X-Ok' enthaelt einen Zeilenumbruch -- damit liessen sich weitere Kopfzeilen einschmuggeln
+HTTPD_SET_HEADER: Kopfzeilen-Name 'X Cache' ist kein Token (erlaubt: Buchstaben, Ziffern und !#$%&'*+-.^_`|~)
+ok
+
+=== eine eigene ca gilt auch fuer https
+' Bis 2026.54 galt MQTT_TLS_CA nur fuer MQTT; HTTP und WS nahmen fest die
+' oeffentlichen Wurzeln (Bericht 2, G5). Eine CA-Datei ohne Zertifikat
+' meldet sich jetzt beim HTTP-Abruf, noch bevor eine Verbindung entsteht.
+IMPORT "html"
+IMPORT "net"
+DIM p AS STRING = PATH_JOIN(STARTDIR$(), "leer.pem")
+FILE_WRITE(p, "kein Zertifikat")
+NET_SET_TLS_CA(p)
+TRY : PRINT HTTP_GET("https://127.0.0.1:1/") : CATCH e : PRINT INSTR(e, "steht kein Zertifikat") >= 0 : END TRY
+NET_SET_TLS_CA("")
+TRY : NET_SET_TLS_CA("gibtsnicht.pem") : CATCH e : PRINT e : END TRY
+--- erwartet
+TRUE
+NET_SET_TLS_CA: die Datei gibtsnicht.pem gibt es nicht
+
+=== das rauschen folgt randomize
+' Der Ton hatte einen eigenen, nach der Uhr gesaeten Zufall -- RANDOMIZE
+' wirkte dort nicht, ein Ton-Test war nicht wiederholbar (Bericht 2, G6).
+IMPORT "audio"
+FUNCTION probe() AS STRING
+    ' Kurz und je Abtastung ein Punkt: AUDIO_SOUND_WAVE liefert je Abschnitt
+    ' den groessten Betrag -- bei wenigen Punkten waere das bei jedem
+    ' Rauschen fast 1.
+    DIM k AS SOUND = AUDIO_TONE(440, 5, "noise")
+    DIM w AS ARRAY OF FLOAT = AUDIO_SOUND_WAVE(k, 200)
+    DIM t AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(w) - 1
+        t = t + STR$(INT(w[i] * 100000)) + " "
+    NEXT
+    RETURN t
+END FUNCTION
+RANDOMIZE(7) : DIM a AS STRING = probe()
+RANDOMIZE(7) : DIM b AS STRING = probe()
+PRINT a = b
+--- umgebung
+DHRT_NO_AUDIO=1
+--- erwartet
+TRUE

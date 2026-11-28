@@ -74,7 +74,7 @@ pub fn fehlende_kopieren(von: &Path, nach: &Path) -> std::io::Result<usize> {
 pub fn vorbereiten(res: &Path) -> PathBuf {
     let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE"))
         .map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("."));
-    let ziel = beispiel_ziel(std::env::var("DH_IDE_BEISPIELE").ok().as_deref(), &home);
+    let ziel = beispiel_ziel(crate::umgebung::var("DHRT_IDE_EXAMPLES").ok().as_deref(), &home);
     if let Err(e) = fehlende_kopieren(&res.join("examples"), &ziel) {
         eprintln!("Beispiele nach {} kopieren: {}", ziel.display(), e);
     }

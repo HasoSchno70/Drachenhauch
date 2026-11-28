@@ -229,6 +229,42 @@ pub fn ohne_bom(s: String) -> String {
     }
 }
 
+/// Bytes als Hex-Text, klein (`"0a1b"`) -- EINE Stelle (bis 2026.54 sechs
+/// Kopien; Bericht 2, G6).
+pub fn hex_klein(b: &[u8]) -> String {
+    const Z: &[u8; 16] = b"0123456789abcdef";
+    let mut s = String::with_capacity(b.len() * 2);
+    for x in b { s.push(Z[(x >> 4) as usize] as char); s.push(Z[(x & 15) as usize] as char); }
+    s
+}
+
+/// Eine Kopfzeile pruefen (HTTP-Anfrage, Webserver): der Name ein Token
+/// nach RFC 9110 (Buchstaben, Ziffern und ``!#$%&'*+-.^_`|~``), der Wert wie
+/// `kopfwert_pruefen`. EINE Regel; bis 2026.54 drei Pruefer mit drei Regeln
+/// (HTTP nahm jedes sichtbare Zeichen, der Webserver nur Buchstaben, Ziffern,
+/// - und _; Bericht 2, G5).
+pub fn kopfzeile_pruefen(fn_: &str, name: &str, wert: &str) -> Result<(), String> {
+    let token = |b: u8| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b);
+    if name.is_empty() || !name.bytes().all(token) {
+        return Err(format!("{}: Kopfzeilen-Name '{}' ist kein Token (erlaubt: Buchstaben, Ziffern und !#$%&'*+-.^_`|~)", fn_, name));
+    }
+    if wert.bytes().any(|b| b == b'\r' || b == b'\n' || b == 0) {
+        return Err(format!("{}: der Wert der Kopfzeile '{}' enthaelt einen Zeilenumbruch -- damit liessen sich weitere Kopfzeilen einschmuggeln", fn_, name));
+    }
+    Ok(())
+}
+
+/// Ein Wert, der in eine Kopfzeile geht (auch Betreff und Adressen einer
+/// E-Mail): ohne Zeilenumbruch und Nullbyte -- sonst haengt er weitere
+/// Kopfzeilen an (Header-Injection).
+#[cfg_attr(not(feature = "smtp"), allow(dead_code))]
+pub fn kopfwert_pruefen(was: &str, wert: &str) -> Result<(), String> {
+    if wert.bytes().any(|b| b == b'\r' || b == b'\n' || b == 0) {
+        return Err(format!("{} enthaelt einen Zeilenumbruch -- damit liessen sich weitere Kopfzeilen einschmuggeln", was));
+    }
+    Ok(())
+}
+
 /// `%XX` in einer URL zurueckuebersetzen -- auf BYTES, damit ein `%` vor
 /// einem Mehrbyte-Zeichen nicht mitten in ihm schneidet. `plus_ist_leer`:
 /// Formular-Kodierung (`a+b` = `a b`, httpd); URL_DECODE laesst `+` stehen.

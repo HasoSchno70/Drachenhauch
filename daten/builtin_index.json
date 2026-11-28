@@ -9687,6 +9687,11 @@
    "module": "mqtt"
   },
   {
+   "name": "NET_SET_TLS_CA",
+   "signature": "NET_SET_TLS_CA(path$)",
+   "module": "mqtt"
+  },
+  {
    "name": "MQTT_UNSUBSCRIBE",
    "signature": "MQTT_UNSUBSCRIBE(handle: MQTT_HANDLE, topic$) AS BOOLEAN",
    "module": "mqtt"

@@ -104,7 +104,7 @@ pub fn name_pruefen(name: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{:02x}", x)).collect() }
+fn hex(b: &[u8]) -> String { crate::kodierung::hex_klein(b) }
 
 /// Pruefsumme eines Ordners: die Dateien sortiert nach ihrem Weg, je Weg
 /// und Inhalt -- so haengt sie nicht an der Reihenfolge, in der das

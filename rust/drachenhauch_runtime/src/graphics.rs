@@ -491,7 +491,7 @@ const MAX_LIGHTS: usize = 4;
 fn private_ablage() -> Option<&'static std::sync::Mutex<String>> {
     static ABLAGE: std::sync::OnceLock<Option<std::sync::Mutex<String>>> = std::sync::OnceLock::new();
     ABLAGE.get_or_init(|| {
-        (crate::umgebung::var("DHRT_CLIPBOARD").as_deref() == Ok("privat")).then(|| std::sync::Mutex::new(String::new()))
+        (matches!(crate::umgebung::var("DHRT_CLIPBOARD").as_deref().map(str::trim), Ok("private" | "privat"))).then(|| std::sync::Mutex::new(String::new()))
     }).as_ref()
 }
 
@@ -2184,7 +2184,7 @@ fn ohne_warnungen<T>(f: impl FnOnce() -> T) -> T {
 /// Raspberry Pi.
 fn raylib_meldestufe() -> raylib::consts::TraceLogLevel {
     use raylib::consts::TraceLogLevel;
-    match std::env::var("DHRT_RAYLIB_LOG").as_deref() {
+    match crate::umgebung::var("DHRT_RAYLIB_LOG").as_deref() {
         Ok("info") | Ok("alles") => TraceLogLevel::LOG_INFO,
         _ => TraceLogLevel::LOG_WARNING,
     }
@@ -2275,8 +2275,7 @@ impl Graphics {
         let m = get_current_monitor();
         let mw = get_monitor_width(m).max(1);
         let mh = get_monitor_height(m).max(1);
-        let scale = std::env::var("DHRT_SCALE").ok()
-            .and_then(|s| s.parse::<i32>().ok()).filter(|&n| n >= 1).unwrap_or(1);
+        let scale = crate::umgebung::zahl::<i32>("DHRT_SCALE").filter(|&n| n >= 1).unwrap_or(1);
         let lw = (mw / scale).max(1);
         let lh = (mh / scale).max(1);
         self.reconfigure_raw(lw, lh, title, scale);
@@ -2308,7 +2307,7 @@ impl Graphics {
         // sein NSApplication hochfaehrt -- das Start-Ereignis kommt dort an.
         crate::finder::einhaengen();
         crate::finder::vortaeuschen();
-        let vorgetaeuscht = crate::umgebung::var("DHRT_NO_WINDOW").is_ok();
+        let vorgetaeuscht = crate::umgebung::schalter("DHRT_NO_WINDOW");
         let alter_hook = std::panic::take_hook();
         std::panic::set_hook(Box::new(|_| {}));
         let ergebnis = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
@@ -2322,8 +2321,7 @@ impl Graphics {
     fn new_impl(width: i32, height: i32, title: &str, scale: i32, hidden: bool, transparent: bool) -> Result<Graphics, String> {
         // DHRT_SCALE erlaubt es, JEDEN SCREEN-Aufruf hochskaliert zu rendern
         // (z.B. fuer scharfe Buch-Screenshots), ohne die .dh-Quelle zu aendern.
-        let scale = std::env::var("DHRT_SCALE").ok()
-            .and_then(|s| s.parse::<i32>().ok()).filter(|&n| n >= 1).unwrap_or(scale);
+        let scale = crate::umgebung::zahl::<i32>("DHRT_SCALE").filter(|&n| n >= 1).unwrap_or(scale);
         let win_w = width * scale;
         let win_h = height * scale;
         // raylib loggt sonst seinen INFO-Startup-Spam auf stdout und verschmutzt
@@ -2366,7 +2364,7 @@ impl Graphics {
         // geschoben, statt fuer eine Sekunde aufzublitzen. Das BILD stimmt
         // trotzdem -- gesichert wird der Zeichenpuffer, nicht der Bildschirm
         // (nachgemessen: derselbe Punkt, dieselbe Farbe).
-        if crate::umgebung::var("DHRT_OFFSCREEN").is_ok() {
+        if crate::umgebung::schalter("DHRT_OFFSCREEN") {
             rl.set_window_position(-3000, -3000);
         }
         rl.set_target_fps(60);
@@ -2381,18 +2379,18 @@ impl Graphics {
         web_leinwand_groesse(win_w, win_h);
         // Headless-Verifizierung: DHRT_FRAMES begrenzt die Frames, DHRT_SCREENSHOT
         // legt den PNG-Pfad fest (Screenshot beim letzten Frame).
-        let max_frames = std::env::var("DHRT_FRAMES").ok().and_then(|s| s.parse().ok());
-        let screenshot = std::env::var("DHRT_SCREENSHOT").ok();
+        let max_frames = crate::umgebung::zahl("DHRT_FRAMES");
+        let screenshot = crate::umgebung::pfad("DHRT_SCREENSHOT").map(|p| p.to_string_lossy().into_owned());
         // Kontaktbogen: DHRT_CONTACT=pfad.png. Ohne eigene Angaben verteilt er
         // DHRT_CONTACT_MAX Bilder gleichmaessig ueber DHRT_FRAMES -- man setzt
         // also im Normalfall nur zwei Umgebungsvariablen und bekommt einen
         // Ueberblick ueber den ganzen Lauf.
-        let contact_path = std::env::var("DHRT_CONTACT").ok();
-        let contact_max: usize = std::env::var("DHRT_CONTACT_MAX").ok()
+        let contact_path = crate::umgebung::pfad("DHRT_CONTACT").map(|p| p.to_string_lossy().into_owned());
+        let contact_max: usize = crate::umgebung::var("DHRT_CONTACT_MAX").ok()
             .and_then(|s| s.parse().ok()).filter(|&n: &usize| n > 0).unwrap_or(12);
-        let contact_cols: usize = std::env::var("DHRT_CONTACT_COLS").ok()
+        let contact_cols: usize = crate::umgebung::var("DHRT_CONTACT_COLS").ok()
             .and_then(|s| s.parse().ok()).filter(|&n: &usize| n > 0).unwrap_or(4);
-        let contact_every: u64 = std::env::var("DHRT_CONTACT_EVERY").ok()
+        let contact_every: u64 = crate::umgebung::var("DHRT_CONTACT_EVERY").ok()
             .and_then(|s| s.parse().ok()).filter(|&n: &u64| n > 0)
             .or_else(|| max_frames.map(|mx: u64| (mx / contact_max as u64).max(1)))
             .unwrap_or(30);
@@ -2564,7 +2562,7 @@ impl Graphics {
         // DHRT_FONT setzt einen TTF als Default-Font (scharfe Schrift in
         // Screenshots statt der pixeligen raylib-Bitmap-Schrift). Basis-Groesse
         // an die Skala gekoppelt, damit Text bei sz*scale knackig bleibt.
-        if let Ok(fp) = std::env::var("DHRT_FONT") {
+        if let Ok(fp) = crate::umgebung::var("DHRT_FONT") {
             if !fp.is_empty() {
                 let bake = (32 * scale.max(1)).clamp(32, 256);
                 if let Ok(h) = g.load_font_ext(&fp, bake) {
@@ -2893,8 +2891,7 @@ impl Graphics {
     /// sichtbar machen und auf die gewuenschte Groesse/Titel umstellen, statt ein
     /// zweites raylib-Fenster zu erzeugen (raylib paniced bei Doppel-Init).
     pub fn reconfigure(&mut self, width: i32, height: i32, title: &str, scale: i32) {
-        let scale = std::env::var("DHRT_SCALE").ok()
-            .and_then(|s| s.parse::<i32>().ok()).filter(|&n| n >= 1).unwrap_or(scale);
+        let scale = crate::umgebung::zahl::<i32>("DHRT_SCALE").filter(|&n| n >= 1).unwrap_or(scale);
         self.reconfigure_raw(width, height, title, scale);
     }
 
@@ -2932,8 +2929,7 @@ impl Graphics {
         let m = get_current_monitor();
         let mw = get_monitor_width(m).max(1);
         let mh = get_monitor_height(m).max(1);
-        let scale = std::env::var("DHRT_SCALE").ok()
-            .and_then(|s| s.parse::<i32>().ok()).filter(|&n| n >= 1).unwrap_or(1);
+        let scale = crate::umgebung::zahl::<i32>("DHRT_SCALE").filter(|&n| n >= 1).unwrap_or(1);
         let lw = (mw / scale).max(1);
         let lh = (mh / scale).max(1);
         self.reconfigure_raw(lw, lh, title, scale);

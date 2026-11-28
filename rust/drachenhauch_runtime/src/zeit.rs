@@ -156,18 +156,26 @@ pub fn parse_teile(text: &str) -> Option<(i64, Option<i64>)> {
     }
 }
 
-fn iso_lesen(roh: &str) -> Option<(i64, Option<i64>)> {
-    let (datum_teil, rest) = match roh.find(['T', 't', ' ']) {
-        Some(i) => (&roh[..i], roh[i + 1..].trim()),
-        None => (roh, ""),
-    };
-    let d: Vec<&str> = datum_teil.split('-').collect();
-    if d.len() != 3 { return None; }
+/// Ein Datum `JJJJ-M-T` (Monat und Tag ein- oder zweistellig), das es
+/// gibt. EIN Leser fuer ZEIT_PARSE und den Datums-Waehler der gui -- bis
+/// 2026.54 nahm ZEIT_PARSE "2026-2-3", GUI_SET_DATE nicht (Bericht 2, G4).
+pub fn datum_lesen(s: &str) -> Option<(i64, i64, i64)> {
+    let d: Vec<&str> = s.trim().split('-').collect();
+    if d.len() != 3 || d.iter().any(|t| t.is_empty() || !t.bytes().all(|b| b.is_ascii_digit())) { return None; }
     let jahr: i64 = d[0].parse().ok()?;
     let monat: i64 = d[1].parse().ok()?;
     let tag: i64 = d[2].parse().ok()?;
     if !(1..=12).contains(&monat) { return None; }
     if tag < 1 || tag > tage_im_monat(jahr, monat) { return None; }
+    Some((jahr, monat, tag))
+}
+
+fn iso_lesen(roh: &str) -> Option<(i64, Option<i64>)> {
+    let (datum_teil, rest) = match roh.find(['T', 't', ' ']) {
+        Some(i) => (&roh[..i], roh[i + 1..].trim()),
+        None => (roh, ""),
+    };
+    let (jahr, monat, tag) = datum_lesen(datum_teil)?;
     if rest.is_empty() { return Some((aus_teilen(jahr, monat, tag, 0, 0, 0), None)); }
 
     // Uhrzeit und Zone: "20:30:00Z", "20:30:00+02:00", "20:30:00-0500",

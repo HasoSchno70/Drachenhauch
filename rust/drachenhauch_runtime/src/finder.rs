@@ -36,7 +36,7 @@ pub fn abholen() -> Vec<String> {
 }
 
 fn merken(pfad: String) {
-    if let Ok(p) = crate::umgebung::var("DHRT_OPEN_LOG") {
+    if let Some(p) = crate::umgebung::pfad("DHRT_OPEN_LOG") {
         use std::io::Write;
         if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p) {
             let _ = writeln!(f, "{}", pfad);

@@ -1018,7 +1018,7 @@ impl Compiler {
     fn new(external_types: std::collections::HashSet<String>,
            builtin_aliases: Vec<(String, String)>,
            importierte_module: std::collections::HashSet<String>) -> Self {
-        Compiler { typen_pruefen: crate::umgebung::var_os("DHRT_CHECK_TYPES").is_some(),
+        Compiler { typen_pruefen: crate::umgebung::schalter("DHRT_CHECK_TYPES"),
                    typen_liste: crate::umgebung::var_os("DHRT_TYPES_LIST").map(|_| Vec::new()),
                    bekannte_namen: std::collections::HashSet::new(),
                    offene_namen: Vec::new(),

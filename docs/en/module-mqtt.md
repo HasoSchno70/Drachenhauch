@@ -28,7 +28,7 @@ message that must arrive (a command that stops a motor).
 | Function | Returns | Meaning |
 |---|---|---|
 | `MQTT_CONNECT(host$, port, client_id$[, keepalive_s[, user$[, pass$]]])` | MQTT_HANDLE | establish the connection to the broker (`keepalive_s` default 60); `mqtts://host` connects encrypted |
-| `MQTT_TLS_CA(path$)` | — | your own CA (PEM file) for every following `mqtts://` connection; `""` = the public roots again |
+| `MQTT_TLS_CA(path$)` | — | your own CA (PEM file) for every following `mqtts://`, `wss://` and `https://` connection (new name `NET_SET_TLS_CA`); `""` = the public roots again |
 | `MQTT_DISCONNECT(handle)` | — | close the connection |
 | `MQTT_IS_CONNECTED(handle)` | BOOLEAN | is the connection still up? |
 | `MQTT_PUBLISH(handle, topic$, payload$[, retain[, qos]])` | BOOLEAN | send a message to a topic; with `retain` the broker keeps it for later subscribers, `qos` 0 or 1. FALSE if the connection is gone The payload may be a BUFFER. |

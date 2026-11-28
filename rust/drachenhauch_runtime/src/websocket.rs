@@ -184,12 +184,12 @@ fn http_kopf(strom: &mut Strom, frist: Instant) -> Result<(String, Vec<u8>), Str
     }
 }
 
-fn tls_strom(tcp: TcpStream, name: &str) -> Result<Strom, String> {
-    crate::tls::strom(tcp, name, None, "WS_CONNECT")
+fn tls_strom(tcp: TcpStream, name: &str, ca: Option<&str>) -> Result<Strom, String> {
+    crate::tls::strom(tcp, name, ca, "WS_CONNECT")
 }
 
 /// Mit einem WebSocket-Server verbinden (wartet hoechstens 5 s).
-pub fn verbinden(url: &str) -> Result<Verbindung, String> {
+pub fn verbinden(url: &str, ca: Option<&str>) -> Result<Verbindung, String> {
     let (tls, host, port, pfad) = adresse_lesen(url)?;
     let ziel = format!("{}:{}", host, port);
     // Alle Adressen des Namens, `.local` notfalls ueber mDNS (verbinden.rs).
@@ -197,7 +197,7 @@ pub fn verbinden(url: &str) -> Result<Verbindung, String> {
     let tcp = crate::verbinden::tcp(&host, port, crate::verbinden::aufbau(), "WS_CONNECT")?;
     tcp.set_nodelay(true).ok();
     tcp.set_read_timeout(Some(Duration::from_millis(50))).ok();
-    let mut strom = if tls { tls_strom(tcp, &host)? } else { Strom::Klar(tcp) };
+    let mut strom = if tls { tls_strom(tcp, &host, ca)? } else { Strom::Klar(tcp) };
     let schluessel = crate::builtins::b64_encode(&zufall::<16>());
     let wirt = if (tls && port == 443) || (!tls && port == 80) { host.clone() } else { ziel.clone() };
     let anfrage = format!(
@@ -493,7 +493,7 @@ mod tests {
         let mut s = lauschen(0, "127.0.0.1").unwrap();
         let port = s.port;
         let faden = std::thread::spawn(move || {
-            let mut c = verbinden(&format!("ws://127.0.0.1:{}/raum", port)).unwrap();
+            let mut c = verbinden(&format!("ws://127.0.0.1:{}/raum", port), None).unwrap();
             assert!(c.senden(b"hallo", false).unwrap());
             assert!(c.senden(&vec![1u8; 70000], true).unwrap());
             let frist = Instant::now() + Duration::from_secs(5);

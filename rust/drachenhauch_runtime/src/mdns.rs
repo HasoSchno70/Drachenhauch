@@ -229,7 +229,7 @@ pub fn kurzname(instanz: &str, dienst: &str) -> String {
 // --- Fragen ---------------------------------------------------------------------
 
 fn testport() -> Option<u16> {
-    std::env::var("DHRT_MDNS_PORT").ok().and_then(|s| s.trim().parse().ok())
+    crate::umgebung::zahl("DHRT_MDNS_PORT")
 }
 
 fn ziel() -> SocketAddr {

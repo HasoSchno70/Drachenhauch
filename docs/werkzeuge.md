@@ -513,6 +513,16 @@ Die Laufzeit liest ihre Umgebungsvariablen unter Namen mit der Vorsilbe
 alten Namen gelten weiter (Skripte und CI müssen nichts ändern), neue Texte
 nehmen die neuen.
 
+**Ein Schalter** (`DHRT_NO_WINDOW`, `DHRT_NO_AUDIO`, `DHRT_JIT_STATS`,
+`DHRT_INSPECTOR` …) ist an, wenn er gesetzt und nicht leer, `0`, `false`,
+`no`, `off`, `nein` oder `aus` ist -- für alle dieselbe Regel (bis 2026.54
+schaltete `DHRT_NO_WINDOW=0` an, `DHRT_JIT=off` ließ den Maschinencode an).
+**Ein Pfad** (`DHRT_SCREENSHOT`, `DHRT_CONTACT`, `DHRT_RECORD`,
+`DHRT_PLAYBACK`, `DHRT_GUI_STATE_FILE`, `DHRT_OPEN_LOG`) gilt, wenn er
+relativ ist, vom Ort aus, an dem `dhrt` gerufen wurde -- wie ein Pfad auf der
+Kommandozeile (`dhrt bild quelle.dh ziel.png` legt ein relatives Ziel weiter
+neben die Quelle). `DHRT_CLIPBOARD` nimmt `private` (auch `privat`).
+
 | Name | bisher |
 |---|---|
 | `DHRT_PATH` | `DH_PATH` |
@@ -547,3 +557,4 @@ nehmen die neuen.
 | `DHRT_OFFSCREEN` | `DHRT_ABSEITS` |
 | `DHRT_DROP` | `DHRT_ABLEGEN` |
 | `DHRT_JIT_STATS` | `DHRT_JIT_BILANZ` |
+| `DHRT_IDE_EXAMPLES` | `DH_IDE_BEISPIELE` |

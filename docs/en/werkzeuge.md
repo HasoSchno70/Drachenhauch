@@ -520,6 +520,16 @@ The runtime reads its environment variables under names with the prefix
 names keep working (scripts and CI need no change), new texts use the new
 ones.
 
+**A switch** (`DHRT_NO_WINDOW`, `DHRT_NO_AUDIO`, `DHRT_JIT_STATS`,
+`DHRT_INSPECTOR` …) is on when it is set and not empty, `0`, `false`, `no`,
+`off`, `nein` or `aus` -- the same rule for all (until 2026.54
+`DHRT_NO_WINDOW=0` switched it on, `DHRT_JIT=off` left the machine code on).
+**A path** (`DHRT_SCREENSHOT`, `DHRT_CONTACT`, `DHRT_RECORD`,
+`DHRT_PLAYBACK`, `DHRT_GUI_STATE_FILE`, `DHRT_OPEN_LOG`), when relative,
+counts from the place `dhrt` was called from -- like a path on the command
+line (`dhrt bild source.dh target.png` still puts a relative target next to
+the source). `DHRT_CLIPBOARD` takes `private` (also `privat`).
+
 | Name | formerly |
 |---|---|
 | `DHRT_PATH` | `DH_PATH` |
@@ -554,3 +564,4 @@ ones.
 | `DHRT_OFFSCREEN` | `DHRT_ABSEITS` |
 | `DHRT_DROP` | `DHRT_ABLEGEN` |
 | `DHRT_JIT_STATS` | `DHRT_JIT_BILANZ` |
+| `DHRT_IDE_EXAMPLES` | `DH_IDE_BEISPIELE` |

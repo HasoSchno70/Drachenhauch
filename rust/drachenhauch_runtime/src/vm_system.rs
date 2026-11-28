@@ -29,7 +29,9 @@ impl<'p> Vm<'p> {
     /// so passen `ZEIT_JETZT()` und ein aus der Datenbank gelesener Anstoss
     /// ohne Zeitzonen-Umrechnung zusammen. Alles hier ist reine Mathematik
     /// (die Tests dazu stehen in zeit.rs); nur JETZT fragt die Uhr.
-    pub(super) fn try_zeit(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
+    /// Keine Methode der VM mehr (sie braucht keinen Zustand; Bericht 2,
+    /// G7) -- die Familie 6 ruft sie ohne `self`.
+    pub(super) fn try_zeit(name: &str, a: &[Value]) -> R<Option<Value>> {
         if !name.starts_with("zeit_") { return Ok(None); }
         use crate::zeit;
 

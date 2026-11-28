@@ -60,7 +60,7 @@ pub fn text(de: &'static str, en: &'static str) -> &'static str {
 /// vorher galt ohne `DHRT_LANG` immer Deutsch, und wer kein Deutsch las,
 /// musste die Variable erst finden). `RUNTIME_LANGUAGE$()` im Programm.
 pub fn sprache() -> &'static str {
-    match std::env::var("DHRT_LANG") {
+    match crate::umgebung::var("DHRT_LANG") {
         Ok(s) if !s.trim().is_empty() => {
             let s = s.trim().to_ascii_lowercase();
             if s == "en" || s.starts_with("en_") || s.starts_with("en-") { "en" } else { "de" }
@@ -81,7 +81,7 @@ fn system_deutsch() -> bool { systemsprache() == "de" }
 /// `DHRT_SYSTEM_LANG` ersetzt sie -- fuer Pruefungen, die ein fremdes System
 /// spielen. `SYSTEM_LANGUAGE$()` im Programm.
 pub fn systemsprache() -> String {
-    if let Ok(s) = std::env::var("DHRT_SYSTEM_LANG") {
+    if let Ok(s) = crate::umgebung::var("DHRT_SYSTEM_LANG") {
         if !s.trim().is_empty() { return kuerzel(&s); }
     }
     static S: OnceLock<String> = OnceLock::new();

@@ -1010,18 +1010,14 @@ DB_GET_INT: Spalte {} ist {}, nicht INTEGER	DB_GET_INT: column {} is {}, not INT
 DB_GET_FLOAT: Spalte {} ist {}, nicht Zahl	DB_GET_FLOAT: column {} is {}, not a number
 DB_GET_BOOL: Spalte {} ist {}, nicht 0/1	DB_GET_BOOL: column {} is {}, not 0/1
 {}: Host '{}' nicht aufloesbar	{}: host '{}' cannot be resolved
-HTTP: Kopfzeilen-Name '{}' enthaelt unerlaubte Zeichen (erlaubt ist sichtbares ASCII ohne ':')	HTTP: header name '{}' contains characters that are not allowed (allowed is visible ASCII without ':')
 HTTP_REQUEST: unbekannte Methode '{}' (erlaubt: {})	HTTP_REQUEST: unknown method '{}' (allowed: {})
 HTTP_DOWNLOAD: Datei nicht schreibbar: {}	HTTP_DOWNLOAD: file not writable: {}
-HTTPD_SET_HEADER: ungueltiger Name '{}' (erlaubt: Buchstaben, Ziffern, - und _)	HTTPD_SET_HEADER: invalid name '{}' (allowed: letters, digits, - and _)
-HTTPD_SET_HEADER: der Wert darf keinen Zeilenumbruch enthalten	HTTPD_SET_HEADER: the value must not contain a line break
 HTTPD_START: Port {} nicht belegbar: {}	HTTPD_START: port {} cannot be used: {}
 Anfrage zu gross	request too large
 Rumpf zu gross	body too large
 HTTPD_SEND: es liegt keine Anfrage an (erst HTTPD_ACCEPT)	HTTPD_SEND: there is no pending request (HTTPD_ACCEPT first)
 {}: Antwort ist kein gueltiges JSON: {}	{}: the response is not valid JSON: {}
 unbekannte Sicherheit {} -- erlaubt sind "starttls", "tls", "keine"	unknown security {} -- allowed are "starttls", "tls", "keine"
-{} enthaelt einen Zeilenumbruch -- das waere eine zusaetzliche Kopfzeile und ist deshalb nicht erlaubt	{} contains a line break -- that would be an extra header line and is therefore not allowed
 {} {} sieht nicht wie eine Adresse aus (erwartet wird name@beispiel.de)	{} {} does not look like an address (expected is name@example.com)
 {} {} enthaelt ein Zeichen, das in einer Adresse nicht vorkommt (< > oder Leerzeichen). Der Anzeigename ist ein EIGENES Argument	{} {} contains a character that does not occur in an address (< > or a space). The display name is a SEPARATE argument
 es fehlt der Absender (SMTP_FROM)	the sender is missing (SMTP_FROM)
@@ -1084,7 +1080,6 @@ notify-send laesst sich nicht starten ({}) -- unter Debian/Ubuntu im Paket libno
 SPEAK_RATE: faktor muss 0.5 .. 2.0 sein (ist {})	SPEAK_RATE: faktor must be 0.5 .. 2.0 (is {})
 SPEAK: die Sprachausgabe lieferte keinen Klang	SPEAK: the speech output returned no sound
 SPEAK: die Sprachausgabe lieferte kein WAV	SPEAK: the speech output returned no WAV
-SPEAK: WAV-Format {} mit {} Bit nicht lesbar	SPEAK: WAV format {} with {} bits not readable
 SPEAK: 'say' nicht gefunden ({})	SPEAK: 'say' not found ({})
 SPEAK: say schrieb keine Datei ({})	SPEAK: say wrote no file ({})
 SPEAK: im Web-Bau keine Sprachausgabe	SPEAK: no speech output in the web build
@@ -1145,12 +1140,8 @@ Zeile {}: {}	line {}: {}
 {}: {} Namen, aber {} Inhalte -- die Arrays muessen gleich lang sein	{}: {} names, but {} contents -- the arrays must have the same length
 {}: Joystick-Index {} - kein Gamepad angeschlossen	{}: joystick index {} - no gamepad connected
 {}: der Puffer ist leer	{}: the buffer is empty
-HTTP: der Wert der Kopfzeile '{}' enthaelt einen Zeilenumbruch -- damit liessen sich weitere Kopfzeilen einschmuggeln	HTTP: the value of the header '{}' contains a line break -- that would allow smuggling in more headers
 Erwartet AS nach Variablenname -- jede Variable braucht einen Typ: DIM {} AS {} [[]](oder FLOAT, STRING, BOOLEAN)	Expected AS after the variable name -- every variable needs a type: DIM {} AS {} (or FLOAT, STRING, BOOLEAN)
 SPRITE: unbekannte Animation '{}' (definiert: [[keine]])	SPRITE: unknown animation '{}' (defined: none)
-{}: der Betreff[[]] enthaelt einen Zeilenumbruch -- das waere eine zusaetzliche Kopfzeile und ist deshalb nicht erlaubt	{}: the subject contains a line break -- that would be an extra header line and is therefore not allowed
-{}: der Anzeigename[[]] enthaelt einen Zeilenumbruch -- das waere eine zusaetzliche Kopfzeile und ist deshalb nicht erlaubt	{}: the display name contains a line break -- that would be an extra header line and is therefore not allowed
-{}: der Dateiname[[]] enthaelt einen Zeilenumbruch -- das waere eine zusaetzliche Kopfzeile und ist deshalb nicht erlaubt	{}: the file name contains a line break -- that would be an extra header line and is therefore not allowed
 # ---------------------------------------------------------------- Ton (Runde 3)
 {}: unbekannte Loop-Art '{}' (erlaubt: vorwaerts/forward, pingpong)	{}: unknown loop kind '{}' (allowed: vorwaerts/forward, pingpong)
 Audio-Geraet konnte nicht initialisiert werden: {}	Audio device could not be initialized: {}
@@ -1584,7 +1575,6 @@ FIRMATA_FIRMWARE$: keine Antwort -- laeuft Firmata auf dem Board?	FIRMATA_FIRMWA
 # ---------------------------------------------------------------- mqtt QoS/TLS (2026-11-05)
 {}: QoS 2 kann dieser Client nicht -- 0 oder 1	{}: this client cannot do QoS 2 -- 0 or 1
 {}: QoS {} gibt es nicht -- 0 oder 1	{}: there is no QoS {} -- 0 or 1
-MQTT_TLS_CA: die Datei {} gibt es nicht	MQTT_TLS_CA: the file {} does not exist
 MQTT_CONNECT: TLS-Verbindung fehlgeschlagen: {}	MQTT_CONNECT: TLS connection failed: {}
 # ---------------------------------------------------------------- gpio/i2c/spi (2026-11-06)
 Modul '{}' gibt es nur unter Linux (etwa auf dem Raspberry Pi) -- Funktionsaufrufe melden hier einen Fehler	Module '{}' only exists under Linux (e.g. on the Raspberry Pi) -- calls report an error here
@@ -2301,7 +2291,6 @@ GUI_TEXTAREA_SPANS: die drei Listen muessen gleich lang sein ({} Starts, {} Laen
 GUI_TEXTAREA_SQUIGGLES: die drei Listen muessen gleich lang sein ({} Starts, {} Laengen, {} Farben)	GUI_TEXTAREA_SQUIGGLES: the three lists must be the same length ({} starts, {} lengths, {} colours)
 GUI_TEXTAREA_SWATCHES: die drei Listen muessen gleich lang sein ({} Starts, {} Laengen, {} Farben)	GUI_TEXTAREA_SWATCHES: the three lists must be the same length ({} starts, {} lengths, {} colours)
 GUI_WINDOW_ZOOM: der Faktor geht von 0.25 bis 4	GUI_WINDOW_ZOOM: the factor goes from 0.25 to 4
-HTTP: leerer Kopfzeilen-Name	HTTP: empty header name
 HTTPD_SEND_DIR: ein fehlender Pfad ist eine 404, kein Fehler	HTTPD_SEND_DIR: a missing path is a 404, not an error
 IMAGE_DRAW: Textur-Update fehlgeschlagen: {}	IMAGE_DRAW: texture update failed: {}
 IMAGE_LOAD_GIF: der Pfad enthaelt ein Nullzeichen	IMAGE_LOAD_GIF: the path contains a null character
@@ -2324,9 +2313,6 @@ SMTP_ATTACH: der Dateiname	SMTP_ATTACH: the file name
 SMTP_ATTACH: ein Anfuehrungszeichen im Dateinamen wuerde die Kopfzeile zerreissen	SMTP_ATTACH: a quotation mark in the file name would break the header line
 SMTP_SEND: der Server begruesst mit {} {}	SMTP_SEND: the server greets with {} {}
 SMTP_SUBJECT: der Betreff	SMTP_SUBJECT: the subject
-SPEAK: WAV mit 0 Bit	SPEAK: WAV with 0 bits
-SPEAK: WAV ohne Daten	SPEAK: WAV without data
-SPEAK: WAV ohne Format	SPEAK: WAV without format
 TILED_ADD_TILESET: die Kachelzahl muss >= 1 sein	TILED_ADD_TILESET: the number of tiles must be >= 1
 USB: hidapi-Init fehlgeschlagen: {}	USB: hidapi init failed: {}
 USB_READ: Anzahl {} ueberschreitet das Limit von {} Byte	USB_READ: count {} exceeds the limit of {} bytes
@@ -2384,3 +2370,9 @@ GUI_GET_IMAGE: das Widget ist kein GUI_IMAGE oder GUI_CARD	GUI_GET_IMAGE: the wi
 {}: erwartet einen Menue-Eintrag	{}: expected a menu item
 GUI_SET_VALUE: das Widget ist kein GUI_SLIDER, GUI_PROGRESS, GUI_SPINNER, GUI_SPLITTER oder GUI_KNOB	GUI_SET_VALUE: the widget is not a GUI_SLIDER, GUI_PROGRESS, GUI_SPINNER, GUI_SPLITTER or GUI_KNOB
 GUI_ON_CHANGE: nur fuer slider, textinput, textarea, checkbox, table, radio, dropdown, listbox, spinner, splitter, tree, tabcontrol, richtext, timepicker, accordion oder wizard	GUI_ON_CHANGE: only for slider, textinput, textarea, checkbox, table, radio, dropdown, listbox, spinner, splitter, tree, tabcontrol, richtext, timepicker, accordion or wizard
+NET_SET_TLS_CA: {} -- eine eigene CA braucht den Bau mit net	NET_SET_TLS_CA: {} -- a custom CA needs the build with net
+{}: Kopfzeilen-Name '{}' ist kein Token (erlaubt: Buchstaben, Ziffern und !#$%&'*+-.^_`|~)	{}: header name '{}' is not a token (allowed: letters, digits and !#$%&'*+-.^_`|~)
+{}: der Wert der Kopfzeile '{}' enthaelt einen Zeilenumbruch -- damit liessen sich weitere Kopfzeilen einschmuggeln	{}: the value of header '{}' contains a line break -- it could smuggle in further headers
+{} enthaelt einen Zeilenumbruch -- damit liessen sich weitere Kopfzeilen einschmuggeln	{} contains a line break -- it could smuggle in further headers
+SPEAK: die Sprachausgabe lieferte kein lesbares WAV -- {}	SPEAK: the speech output did not return a readable WAV -- {}
+MQTT_TLS_CA: die Datei {} gibt es nicht	MQTT_TLS_CA: the file {} does not exist

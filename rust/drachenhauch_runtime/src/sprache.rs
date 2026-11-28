@@ -160,62 +160,18 @@ impl Sprecher {
 // `espeak-ng --stdout`). Kein Crate: der Leser ist 40 Zeilen und pruefbar.
 // ---------------------------------------------------------------------------
 
-fn u16_at(b: &[u8], i: usize) -> u16 { u16::from_le_bytes([b[i], b[i + 1]]) }
-fn u32_at(b: &[u8], i: usize) -> u32 { u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]) }
-
 /// RIFF/WAVE -> (Mono-Abtastwerte -1..1, Abtastrate). PCM 8/16/24/32 Bit
 /// und IEEE-Float 32 Bit; mehrere Kanaele werden gemittelt. Eine Datenlaenge,
 /// die ueber das Ende hinausreicht (Stroeme schreiben sie nicht nach), gilt
 /// bis zum Ende.
 pub fn wav_lesen(b: &[u8]) -> Result<(Vec<f64>, u32), String> {
-    if b.len() < 12 || &b[0..4] != b"RIFF" || &b[8..12] != b"WAVE" {
-        return Err("SPEAK: die Sprachausgabe lieferte kein WAV".into());
-    }
-    let (mut format, mut kanaele, mut rate, mut bits) = (0u16, 0u16, 0u32, 0u16);
-    let mut daten: Option<&[u8]> = None;
-    let mut i = 12;
-    while i + 8 <= b.len() {
-        let kennung = &b[i..i + 4];
-        let laenge = u32_at(b, i + 4) as usize;
-        let anfang = i + 8;
-        let ende = anfang.saturating_add(laenge).min(b.len());
-        match kennung {
-            b"fmt " => {
-                if ende - anfang < 16 { return Err("SPEAK: WAV-Kopf zu kurz".into()); }
-                format = u16_at(b, anfang);
-                kanaele = u16_at(b, anfang + 2);
-                rate = u32_at(b, anfang + 4);
-                bits = u16_at(b, anfang + 14);
-            }
-            b"data" => { daten = Some(&b[anfang..ende]); break; }
-            _ => {}
-        }
-        i = anfang.saturating_add(laenge).saturating_add(laenge & 1);
-    }
-    let daten = daten.ok_or("SPEAK: WAV ohne Daten")?;
-    if kanaele == 0 || rate == 0 { return Err("SPEAK: WAV ohne Format".into()); }
-    let bytes_je = (bits as usize) / 8;
-    if bytes_je == 0 { return Err("SPEAK: WAV mit 0 Bit".into()); }
-    let lese: fn(&[u8]) -> f64 = match (format, bits) {
-        (1, 8) => |s| (s[0] as f64 - 128.0) / 128.0,
-        (1, 16) => |s| i16::from_le_bytes([s[0], s[1]]) as f64 / 32768.0,
-        (1, 24) => |s| (i32::from_le_bytes([0, s[0], s[1], s[2]]) >> 8) as f64 / 8388608.0,
-        (1, 32) => |s| i32::from_le_bytes([s[0], s[1], s[2], s[3]]) as f64 / 2147483648.0,
-        (3, 32) => |s| f32::from_le_bytes([s[0], s[1], s[2], s[3]]) as f64,
-        _ => return Err(format!("SPEAK: WAV-Format {} mit {} Bit nicht lesbar", format, bits)),
-    };
-    let schritt = bytes_je * kanaele as usize;
-    let n = daten.len() / schritt;
-    let mut out = Vec::with_capacity(n);
-    for f in 0..n {
-        let mut summe = 0.0;
-        for k in 0..kanaele as usize {
-            let p = f * schritt + k * bytes_je;
-            summe += lese(&daten[p..p + bytes_je]);
-        }
-        out.push((summe / kanaele as f64).clamp(-1.0, 1.0));
-    }
-    Ok((out, rate))
+    // EIN Leser fuer WAV (pruefsammlung.rs) -- bis 2026.54 hatte SPEAK einen
+    // eigenen, der WAVE_FORMAT_EXTENSIBLE nicht kannte (Bericht 2, G6).
+    let w = crate::pruefsammlung::wav_lesen(b).map_err(|e| format!("SPEAK: die Sprachausgabe lieferte kein lesbares WAV -- {}", e))?;
+    let n = w.kanaele.iter().map(|k| k.len()).max().unwrap_or(0);
+    let k = w.kanaele.len().max(1) as f64;
+    let out = (0..n).map(|i| (w.kanaele.iter().map(|c| c.get(i).copied().unwrap_or(0.0)).sum::<f64>() / k).clamp(-1.0, 1.0)).collect();
+    Ok((out, w.abtastrate))
 }
 
 /// Die Stille am Ende kuerzen. Gemessen an WinRT: "Treffer!" ist nach 0,6 s
