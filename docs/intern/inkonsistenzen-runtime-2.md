@@ -36,8 +36,7 @@ anders angegeben.
 kommt über `namen.rs` dazu; was still falsch rechnete, darf künftig melden.
 
 **Stand der Umsetzung (2026-11-28).** Alle Befunde A bis H sind umgesetzt,
-auf dem Zweig `thema/pruefrunde-2` (je Block ein Commit, von `154c48ed` bis
-zum PR). Was sich für Programme ändert, sammelt
+auf dem Zweig `thema/pruefrunde-2` (je Block ein Commit). Was sich für Programme ändert, sammelt
 `docs/intern/naechste-fassung.md`. Jede neue Prüfung hat eine Gegenprobe
 (die eine Stelle verfälscht, der Fall fiel); neue Sammlungen:
 `laufzeit/einheiten`, `laufzeit/fehlerformen`, `laufzeit/meldungen_einheitlich`,
