@@ -332,7 +332,7 @@ PRINT GUI_GET_ALIGN$(t)
 --- umgebung
 DHRT_FRAMES=1
 --- erwartet
-rechts
+right
 
 === gespiegelt steht der baum rechts und der winkel klappt auf
 ' Einzug, Winkel und Name von rechts (gui_zeichnen_teile.rs `sp`); der

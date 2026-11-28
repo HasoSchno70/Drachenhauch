@@ -167,7 +167,7 @@ Pixelschrift ist der Punkt ein einzelnes Pixel und kaum zu sehen).
 
 ### Themen
 
-`CHART_THEME(c, "dunkel" | "hell" | "neon" | "pastell")` setzt alle Farbrollen
+`CHART_THEME(c, "dark" | "light" | "neon" | "pastel")` (auch deutsch: "dunkel", "hell", "pastell") setzt alle Farbrollen
 und die Palette auf einmal. Danach lässt sich jede einzelne Farbe weiter
 übersteuern — ein späteres `CHART_THEME` setzt sie allerdings wieder zurück.
 

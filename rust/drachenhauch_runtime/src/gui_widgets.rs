@@ -424,12 +424,7 @@ impl Gui {
             .ok_or_else(|| format!("{}: Feld {} gibt es nicht ({} Felder)", fn_, i, n))
     }
     pub(super) fn ausrichtung_lesen(a: &str, fn_: &str) -> Result<u8, String> {
-        Ok(match a.trim().to_lowercase().as_str() {
-            "" | "links" | "left" => 0,
-            "mitte" | "center" => 1,
-            "rechts" | "right" => 2,
-            _ => return Err(format!("{}: Ausrichtung '{}' gibt es nicht -- links, mitte, rechts", fn_, a)),
-        })
+        Ok(super::ausrichtung(fn_, a)?.unwrap_or(0) as u8)
     }
     /// Ein Feld anhaengen: `breite` in Punkten, 0 = teilt sich den Rest.
     pub fn statusbar_add(&mut self, h: i64, text: String, breite: i64, ausr: &str) -> Result<i64, String> {
@@ -1500,7 +1495,8 @@ impl Gui {
     }
     pub fn button_variant(&self, h: i64) -> Result<String, String> {
         let w = self.wdg(h, "GUI_BUTTON_GET_VARIANT$")?;
-        Ok(KNOPF_ARTEN[w.variante.min(KNOPF_ARTEN.len() as u8 - 1) as usize].to_string())
+        // Englisch wie jeder Getter (Regel 14; bis 2026.54 "primaer").
+        Ok(super::gui_wort_englisch(KNOPF_ARTEN[w.variante.min(KNOPF_ARTEN.len() as u8 - 1) as usize]))
     }
     /// Grundfarbe eines gefuellten Knopfes -- eigene Farbe vor Knopfart; None =
     /// die Farbe des Themas.

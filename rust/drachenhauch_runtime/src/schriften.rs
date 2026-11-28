@@ -39,8 +39,17 @@ pub fn eingebaute_schrift(name: &str) -> Option<&'static [u8]> {
 /// Die Namen von vorher meinen die passende DejaVu-Familie.
 pub const ALTE_NAMEN: [(&str, &str); 3] = [("helvetica", "sans"), ("times", "serif"), ("courier", "mono")];
 
+/// Englische Schnitte meinen die deutschen (Regel 14; bis 2026.54 war
+/// "sans-bold" unbekannt): -bold -> -fett, -italic/-oblique -> -kursiv.
+const SCHNITTE_EN: [(&str, &str); 5] = [("-bold-italic", "-fett-kursiv"), ("-bold-oblique", "-fett-kursiv"),
+    ("-bold", "-fett"), ("-italic", "-kursiv"), ("-oblique", "-kursiv")];
+
 pub fn normalisieren(name: &str) -> String {
-    let k = name.trim().to_lowercase();
+    let mut k = name.trim().to_lowercase();
+    if k == "music" || k == "notes" { k = "noten".into(); }
+    for (en, de) in SCHNITTE_EN {
+        if let Some(stamm) = k.strip_suffix(en) { k = format!("{}{}", stamm, de); break; }
+    }
     for (alt, neu) in ALTE_NAMEN {
         if k == alt { return neu.to_string(); }
         if let Some(rest) = k.strip_prefix(alt).and_then(|r| r.strip_prefix('-')) {

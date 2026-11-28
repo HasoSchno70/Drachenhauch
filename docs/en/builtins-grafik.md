@@ -66,7 +66,7 @@ When the `camera` module is active and `CAMERA_SET` has been called, all drawing
 | `CLIPBOARD_HAS_IMAGE()` → BOOLEAN | is there a picture in it right now? |
 | `CLIPBOARD_SET_FILES(paths)` | put files (`ARRAY OF STRING`, relative or absolute) into the clipboard — “Paste” in Explorer/Finder copies them |
 | `CLIPBOARD_GET_FILES()` → ARRAY OF STRING | files from the clipboard (empty if there are none) |
-| `DRAG_OUT_FILES(paths)` → STRING | **drag** files out of the window (onto the desktop, into a mail program …); returns `"kopieren"`, `"verschieben"`, `"verknuepfen"` or `""` |
+| `DRAG_OUT_FILES(paths)` → STRING | **drag** files out of the window (onto the desktop, into a mail program …); returns `"copy"`, `"move"`, `"link"` or `""` (English, rule 14) |
 | `DRAG_OUT_TEXT(text$)` → STRING | drag text out (into an editor, a text field) — like `DRAG_OUT_FILES` |
 | `GFX_PUSH()` | save the drawing state: camera, layers, light, environment, shadows, 3D camera, font, `POSTFX` |
 | `GFX_POP()` | restore it — **an error without a preceding `PUSH`** |
@@ -403,7 +403,7 @@ a second canvas with its own memory, where a rectangle is enough.
 | `TEXT_WIDTH(s$)` | pixel width of `s$` in the active font/size |
 | `TEXT_HEIGHT()` | line height of the active font |
 | `TEXT_STYLE(style$)` | style for subsequent `TEXT` calls: `fett` (bold), `kursiv` (italic), `unterstrichen` (underlined), `durchgestrichen` (strikethrough), joined with `+` (`"fett+unterstrichen"`); `"normal"` switches back |
-| `TEXT_GET_STYLE$()` | the current style as text, e.g. `"fett+kursiv"` |
+| `TEXT_GET_STYLE$()` | the current style as text, in English, e.g. `"bold+italic"` |
 | `TEXT_BOLD(on)` / `TEXT_ITALIC(on)` | switch only bold or italic on or off; the rest of the style stays |
 | `FONT_STYLE(font, style$)` → FONT | the real bold/italic face of a loaded font (looks for the file next to it, e.g. `segoeuib.ttf` for `segoeui.ttf`); if there is none, `font` itself comes back |
 | `FONT_HAS_STYLE(font, style$)` | TRUE if this face exists as a file -- otherwise the runtime imitates it |
@@ -946,7 +946,7 @@ sampler would stay black.
 | `MOUSE_SCALE(sx, sy)` | scale for the mouse position: `MOUSEX()` = (raw + offset) · sx — when a small picture is shown enlarged; 1 = as before |
 | `MOUSE_ON_SCREEN()` → BOOLEAN | is the pointer in the window at all? |
 | `MOUSE_CURSOR(form$)` | pointer shape: `default`, `ibeam`, `crosshair`, `hand`, `resize_ew`, `resize_ns`, `resize_nwse`, `resize_nesw`, `resize_all`, `not_allowed`, plus `warten` (wait), `arbeitet` (busy), `hilfe` (help) (under Windows the real system pointers, the hourglass spins), `kopieren` (copy), `stift` (pen), `pipette` (eyedropper) and your own from `MOUSE_CURSOR_NEW`; stays in place and takes precedence over the gui, `auto` hands the pointer back to the gui |
-| `MOUSE_CURSOR_GET$()` | the pointer shape currently in effect (the program's, otherwise the gui's, otherwise `default`) |
+| `MOUSE_CURSOR_GET$()` | the pointer shape currently in effect (the program's, otherwise the gui's, otherwise `default`), in English (`wait`, `pencil` …) |
 | `MOUSE_CURSOR_NEW(image, bx, by)` | a pointer from an image (up to 256x256, hot spot `bx`,`by`); returns the name (`eigen1` ...) which then works for `MOUSE_CURSOR` and `GUI_SET_CURSOR`. The image is copied |
 | `KEY_ANY_HIT()` → INTEGER | code of the last key pressed, `-1` = none — for key-binding dialogs |
 | `KEY_NAME$(code)` → STRING | display name of a key (`LEER`, `LINKS`, `UMSCHALT`, `F5` …) |

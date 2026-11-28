@@ -109,13 +109,13 @@ IMPORT "gui"
 | `GUI_VSLIDER(win, x, y, h, min, max, default)` | GUI_WIDGET | **vertical slider** — `h` is the length, the value grows upwards |
 | `GUI_PROGRESS_SET(progress, "unbestimmt", 1)` | — | a running band instead of a value, for anything whose duration is unknown |
 | `GUI_PROGRESS_GET(progress, key$)` | number | reads back any setting of `GUI_PROGRESS_SET` (switches as 1/0) |
-| `GUI_IMAGE_MODE(image, mode$)` / `GUI_IMAGE_MODE_GET(image)` | — / STRING | `strecken` (stretch, default), `einpassen` (fit), `fuellen` (fill), `mitte` (centre), `kacheln` (tile) |
+| `GUI_IMAGE_MODE(image, mode$)` / `GUI_IMAGE_MODE_GET(image)` | — / STRING | `stretch`/`strecken` (default), `fit`/`einpassen`, `fill`/`fuellen`, `center`/`mitte`, `tile`/`kacheln`; the getter returns English |
 | `GUI_TREE_ICON(tree, node, image)` / `GUI_TREE_COLOR(tree, node, color)` | — | icon and text colour per tree node; instead of an image also the name of a built-in icon (`"ordner"`), `""` removes it |
 | `GUI_PANEL_ADD(panel, widget)` / `GUI_PANEL_REMOVE` / `GUI_PANEL_SCROLL(panel, y)` / `GUI_PANEL_SCROLL_GET(panel)` | — | a **panel that scrolls its children** (mouse wheel, scroll bar) — see [Finishing touches](#finishing-touches-slider-progress-image-tree-panel-dragging) |
 | `GUI_DRAGGABLE(widget, on)` / `GUI_DROP_TARGET(widget, on)` | — | **dragging between widgets**: source and drop target |
 | `GUI_DRAGGING()` / `GUI_DROPPED(widget)` / `GUI_DROP_TEXT()` / `GUI_DROP_SOURCE()` / `GUI_DRAG_INDEX()` / `GUI_DROP_INDEX()` | GUI_WIDGET / BOOL / STRING / GUI_WIDGET / INTEGER / INTEGER | current drag, drop in this frame, what was dragged, from where, which row, onto which row |
 | `GUI_CURSORS(on)` | — | mouse pointer shapes depending on the spot in the widget (default on): text beam over text, hand over anything clickable, double arrow at dividers, column edges and the window grip |
-| `GUI_SET_CURSOR(widget, form$)` / `GUI_GET_CURSOR$(widget)` | — / STRING | a custom pointer shape over a widget (say, a canvas); `auto` or `""` = the gui decides |
+| `GUI_SET_CURSOR(widget, form$)` / `GUI_GET_CURSOR$(widget)` | — / STRING | a custom pointer shape over a widget (say, a canvas); `auto` or `""` = the gui decides; the getter returns English |
 | `GUI_LAYOUT(win, kind$, x, y, w, h)` | GUI_WIDGET | invisible **layout container**: `zeile` (row), `spalte` (column), `fluss` (flow, wrapping) or `raster:N` (grid) — distributes its children in every `GUI_UPDATE` (see [Layout](#layout-size-by-content-and-containers)) |
 | `GUI_LAYOUT_ADD(layout, widget[, weight])` / `GUI_LAYOUT_SPACER(layout[, weight])` / `GUI_LAYOUT_REMOVE(layout, widget)` | — | append a child (weight 0 = its own size, from 1 = share of the remaining space), empty space, detach |
 | `GUI_LAYOUT_SET(layout, key$, value)` | — | `abstand` (spacing), `rand` (margin), `ausrichtung` (alignment, 0/1/2 across), `dehnen` (stretch across, default on), `rahmen` (frame, visible while developing), `auswahl` (selection: in a flow layout a click selects a child) |
@@ -145,7 +145,7 @@ IMPORT "gui"
 | `GUI_WINDOW_CLOSED(win)` | BOOLEAN | was the window closed? |
 | `GUI_BUTTON(win, text$, x, y, w, h)` | GUI_WIDGET | button |
 | `GUI_BUTTON_VARIANT(button, kind$)` | — | button kind: `standard`, `primaer` (primary), `erfolg` (success), `warnung` (warning), `gefahr` (danger), `umriss` (outline), `flach` (flat), `link` |
-| `GUI_BUTTON_GET_VARIANT$(button)` | STRING | the button kind as a name |
+| `GUI_BUTTON_GET_VARIANT$(button)` | STRING | the button kind as a name, in English (`primary`) |
 | `GUI_ICON_BUTTON(win, x, y, w, h, tex[, text$])` | GUI_WIDGET | button with an icon (texture handle or name of a built-in icon); without text = flat toolbar button |
 | `GUI_SET_ICON(button, tex)` | — | set/replace a button's icon (-1 removes it) |
 | `GUI_GET_ICON$(button)` / `GUI_GET_ICON(button)` | STRING / INTEGER | the built-in icon (`""` if none) or the texture (-1 if none) |
@@ -192,7 +192,7 @@ IMPORT "gui"
 | `GUI_BREADCRUMB_FIRST_VISIBLE(bc)` | INTEGER | first visible part; the ones before it sit under "…" |
 | `GUI_LABEL(win, text$, x, y[, color])` | GUI_WIDGET | text |
 | `GUI_SET_ALIGN(widget, align$)` | — | align text left, `mitte` (centre) or `rechts` (right) (label, button, text input) |
-| `GUI_GET_ALIGN$(widget)` | STRING | the alignment that was set; `""` = the default of the kind |
+| `GUI_GET_ALIGN$(widget)` | STRING | the alignment that was set, in English (`left`, `center`, `right`); `""` = the default of the kind |
 | `GUI_SET_WRAP(label, width)` | — | wrap a label at word boundaries at `width` pixels (0 = off); the height follows the text |
 | `GUI_GET_WRAP(label)` | INTEGER | the wrap width, 0 = off |
 | `GUI_WINDOW_DEFAULT(win, button)` | — | default button: Enter in the window triggers it (-1 = none) |
@@ -366,7 +366,7 @@ IMPORT "gui"
 | `GUI_ON_CHANGE(widget, handler)` | — | FUNCREF callback on value change (slider/TextInput/checkbox/table selection) |
 | `GUI_THEME(accent)` | — | change the accent colour (RGB) (short form) |
 | `GUI_THEME_SET(key$, color)` / `GUI_THEME_GET(key$)` | — / INT | set/read a single theme colour |
-| `GUI_THEME_PRESET(name$)` | — | look: dark/light/retro/contrast + **modern_dark/modern_light** (rounded + shadows) |
+| `GUI_THEME_PRESET(name$)` | — | look: dark/light/retro/contrast + **modern_dark/modern_light** (rounded + shadows), German too (dunkel, hell, kontrast …) |
 | `GUI_SYSTEM_DARK()` | BOOLEAN | is the operating system set to dark? (Windows, macOS, GNOME; unknown = `FALSE`) |
 | `GUI_SYSTEM_ACCENT()` | INTEGER | the accent colour of the operating system, -1 if unknown |
 | `GUI_SYSTEM_REDUCED_MOTION()` | BOOLEAN | does the operating system ask for less motion ("reduce animations"; Windows, macOS, GNOME; unknown = `FALSE`)? |
@@ -517,7 +517,7 @@ Native, blocking standard dialogs (no IMPORT needed — like the file dialogs):
 | `GUI_SET_FONT_SIZE(widget, px)` | — | own font size for this widget |
 | `GUI_GET_FONT_SIZE(widget)` | INTEGER | its own font size, 0 = the theme's |
 | `GUI_SET_FONT_STYLE(widget, style$)` | — | font style for this widget: `fett` (bold), `kursiv` (italic), `unterstrichen` (underlined), `durchgestrichen` (strikethrough), joined with `+`; `"normal"` removes it. Real font faces where they exist as files, otherwise emulated |
-| `GUI_GET_FONT_STYLE$(widget)` | STRING | the widget's style, e.g. `"fett+unterstrichen"` |
+| `GUI_GET_FONT_STYLE$(widget)` | STRING | the widget's style, in English, e.g. `"bold+underline"` |
 | `GUI_STYLE_SET(name$, prop$, value)` | — | define a named style (`bg`, `fg`, `border`, `accent`, `hover`, `pressed`, `font`, `font_size`) |
 | `GUI_STYLE_GET(name$, prop$)` | INTEGER | a value of the style, -1 if it does not set it (unknown style = error) |
 | `GUI_APPLY_STYLE(widget, name$)` | — | apply a named style to a widget -- saves repeating it widget by widget |
@@ -2375,7 +2375,7 @@ DIM mehr AS GUI_WIDGET : mehr = GUI_BUTTON(win, "Mehr ...", 240, 200, 100, 30)
 GUI_BUTTON_VARIANT(ok, "primaer")       ' the theme's accent colour
 GUI_BUTTON_VARIANT(loeschen, "gefahr")  ' red
 GUI_BUTTON_VARIANT(mehr, "umriss")      ' border only, surface only under the mouse
-PRINT GUI_BUTTON_GET_VARIANT$(ok)       ' primaer
+PRINT GUI_BUTTON_GET_VARIANT$(ok)       ' primary
 ```
 
 | Variant | Appearance |
@@ -2599,7 +2599,7 @@ properties for it, plus four commands:
 | `@ablauf name { 0%: x 0; 50%: y -8, drehen 10; 100%: groesse 1.1 }` | an animation of your own: keyframes with `x`, `y` (points), `drehen` (degrees, rotate) and `groesse` (scale), joined straight in between; if 0 % or 100 % is missing, it rests there. Then the name works like a built-in kind: `animation: name 800ms`, `GUI_ANIMATE(wdg, "name")`; it may stand before or after the rule that names it |
 | `@ablauf name { 50%: deckkraft 0.3, farbe #FF8080 }` | opacity (0..1) and tint (`#RRGGBB`, white = none) in an animation -- plus the built-in kind `blinken` (blink: opacity 1 → 0.35 → 1). For this the widget goes into a layer of its own, laid on with opacity and tint -- on the main surface (POSTFX included), in real windows and in render targets |
 | `animation: puls \| wackeln \| schweben \| huepfen \| drehen \| blinken [duration] [einmal \| immer \| count]` | the whole widget moves around its centre (pulse, wobble, float, bounce, spin); the duration as `600ms` or `0.6s`, a count as `3x` (a bare number is an error -- until 2026.54 it was the count); also per state: `button:hover { animation: puls }` pulses only while hovered |
-| `GUI_SET_SHAPE(button, form$)` / `GUI_GET_SHAPE$(button)` | set a shape of its own (`""` = the stylesheet again) or the shape in effect |
+| `GUI_SET_SHAPE(button, form$)` / `GUI_GET_SHAPE$(button)` | set a shape of its own (`""` = the stylesheet again) or the shape in effect (in English: `rectangle`, `pill`, `circle`, `diamond`, `image`) |
 | `GUI_ANIMATE(widget, kind$ [, duration_ms [, count]])` | start an animation -- say wobble once on wrong input; `count` 0 = endless (default 1), `kind$` `""` stops |
 | `GUI_ANIMATING(widget)` | is an animation running right now? |
 | `gleiten: 200` | smooth layout transitions (duration in ms, 0..2000, also `200ms` or `0.2s` like any duration in the stylesheet): when position or size change (layout, `GUI_SET_BOUNDS`, window size), the picture glides from the old to the new rectangle, easing out; a widget that becomes visible grows in. The hit area is at the target at once. Only in rules without a state; `* { gleiten: 200 }` applies to the whole application |
@@ -2642,7 +2642,7 @@ Three helpers for designing and for accessibility:
 | `GUI_INSPECT$(widget)` | STRING | what the inspector shows about a widget: kind, name, classes, position, state, shape, the matching stylesheet rules with their line and what applies per state |
 | `GUI_STATE$()` | STRING | the state of all visible windows as text: one line per widget with a state (texts, ticks, values, selection, rows of a table, title and description of a card; at the end the last announcement to the screen reader) -- the expectation `dhrt aufnehmen` writes ([werkzeuge.md](werkzeuge.md#dhrt-aufnehmen--operating-a-program-as-a-test-case)) |
 | `GUI_SET_MOTION(mode$)` | — | `"system"` (default): like the operating system; `"an"`: animations always; `"aus"`: never |
-| `GUI_GET_MOTION_MODE$()` | STRING | the mode from `GUI_SET_MOTION`: `"system"`, `"an"` or `"aus"` (`GUI_GET_MOTION` says instead whether things move right now) |
+| `GUI_GET_MOTION_MODE$()` | STRING | the mode from `GUI_SET_MOTION`: `"system"`, `"on"` or `"off"` (`GUI_GET_MOTION` says instead whether things move right now) |
 | `GUI_MOTION()` | BOOLEAN | is the gui playing motion right now? |
 
 **Inspector.** Like a browser's developer tools: while it is open it
@@ -2694,7 +2694,7 @@ properties and six commands.
 | `effekt: funken \| konfetti \| sterne` | particles (sparks, confetti, stars) on the same occasions, drawn above everything |
 | `GUI_SOUND(name$ [, volume = 1.0])` | play a gui sound (same names, volume 0..1 like all sound commands) |
 | `GUI_SET_SOUNDS(on)` / `GUI_SOUNDS()` | all gui sounds on or off -- for a "sounds" switch in the settings |
-| `GUI_SOUND_LOG$()` | the sounds requested since the last call, separated by commas (also without a sound card -- for tests) |
+| `GUI_SOUND_LOG$()` | the sounds requested since the last call, separated by commas, in English (`click`, `pop` …) (also without a sound card -- for tests) |
 | `GUI_BURST(widget, kind$ [, count])` | sparks, confetti or stars at a widget, say after saving (`count` 1..500, without = suiting the kind) |
 | `GUI_BURSTING()` | how many particles are flying right now |
 

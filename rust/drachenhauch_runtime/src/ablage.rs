@@ -97,12 +97,13 @@ pub fn dateien_holen() -> Vec<String> {
     Vec::new()
 }
 
-/// Was beim Ziehen hinaus herauskam: "kopieren", "verschieben",
-/// "verknuepfen" -- oder "" (abgebrochen, nirgends abgelegt, keine Taste
-/// gedrueckt, auf diesem System nicht moeglich).
+/// Was beim Ziehen hinaus herauskam: "copy", "move", "link" -- oder ""
+/// (abgebrochen, nirgends abgelegt, keine Taste gedrueckt, auf diesem
+/// System nicht moeglich). Englisch wie jeder Getter (Regel 14; bis 2026.54
+/// "kopieren", "verschieben", "verknuepfen").
 #[cfg_attr(not(all(feature = "dialogs", windows)), allow(dead_code))]
 pub fn wirkung_name(w: u32) -> &'static str {
-    if w & 2 != 0 { "verschieben" } else if w & 1 != 0 { "kopieren" } else if w & 4 != 0 { "verknuepfen" } else { "" }
+    if w & 2 != 0 { "move" } else if w & 1 != 0 { "copy" } else if w & 4 != 0 { "link" } else { "" }
 }
 
 /// Ziehen aus dem Fenster `hwnd` hinaus: Dateien (wenn welche) oder Text.
@@ -182,9 +183,9 @@ mod tests {
     #[test]
     fn wirkung_heisst() {
         assert_eq!(wirkung_name(0), "");
-        assert_eq!(wirkung_name(1), "kopieren");
-        assert_eq!(wirkung_name(2), "verschieben");
-        assert_eq!(wirkung_name(3), "verschieben");
-        assert_eq!(wirkung_name(4), "verknuepfen");
+        assert_eq!(wirkung_name(1), "copy");
+        assert_eq!(wirkung_name(2), "move");
+        assert_eq!(wirkung_name(3), "move");
+        assert_eq!(wirkung_name(4), "link");
     }
 }

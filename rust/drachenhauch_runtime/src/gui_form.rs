@@ -354,7 +354,7 @@ impl Gui {
         w.font_size = wj["font_size"].as_i64().unwrap_or(0) as i32;
         // Ein krummer Stil in einer Datei bricht das Laden nicht ab.
         w.stil = wj["font_style"].as_str().and_then(|s| crate::schnitt::stil_parsen(s).ok()).unwrap_or(0);
-        if let Some(a) = wj["align"].as_str() { if let Some(v) = parse_align(a) { w.align = v; } }
+        if let Some(a) = wj["align"].as_str() { if let Ok(Some(v)) = ausrichtung("GUI_LOAD", a) { w.align = v; } }
         w.wrap = wj["wrap"].as_bool().unwrap_or(false);
         w.passwort = wj["passwort"].as_bool().unwrap_or(false);
         w.nur_lesen = wj["nur_lesen"].as_bool().unwrap_or(false);
@@ -744,7 +744,7 @@ impl Gui {
             w.tabctl = Some(Box::new(st));
         }
         w.tab_page = wj["tab_page"].as_i64().unwrap_or(-1) as i32;
-        w.anchor = wj["anchor"].as_str().map(Self::anchor_mask).unwrap_or(5);
+        w.anchor = wj["anchor"].as_str().and_then(|s| Self::anker_lesen(s, "GUI_LOAD").ok()).unwrap_or(5);
         w.bx = w.x; w.by = w.y; w.bw = w.w; w.bh = w.h;   // Anchor-Basis = Design-Rechteck
         Ok(w)
     }

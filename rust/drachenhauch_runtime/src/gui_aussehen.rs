@@ -574,7 +574,8 @@ impl Gui {
     pub fn get_shape(&self, h: i64) -> Result<String, String> {
         let w = self.wdg(h, "GUI_GET_SHAPE$")?;
         let f = self.w_form_art(w) as usize;
-        Ok(if f == 0 { "rechteck".into() } else { FORMEN[f].to_string() })
+        // Englisch wie jeder Getter (Regel 14; bis 2026.54 "pille").
+        Ok(super::gui_wort_englisch(if f == 0 { "rechteck" } else { FORMEN[f] }))
     }
     /// GUI_ANIMATE(wdg, art$ [, dauer_ms [, anzahl]]): eine Animation
     /// starten (anzahl 0 = ohne Ende, Vorgabe 1); art "" haelt an.
@@ -1125,15 +1126,21 @@ impl Gui {
     pub fn theme_accent(&mut self, c: i64) { self.theme.insert("accent".into(), c); }
 
     pub fn theme_set(&mut self, key: String, c: i64) -> Result<(), String> {
+        // Gross/klein und Leerraum zaehlen nicht (Regel 14; bis 2026.54 war
+        // "Accent" unbekannt).
+        let key = key.trim().to_lowercase();
         if !self.theme.contains_key(&key) { return Err(unbekannt("GUI_THEME_SET", &key, self.theme.keys())); }
         self.theme.insert(key, c); Ok(())
     }
 
     pub fn theme_get(&self, key: &str) -> Result<i64, String> {
+        let key = key.trim().to_lowercase();
+        let key = key.as_str();
         self.theme.get(key).copied().ok_or_else(|| unbekannt("GUI_THEME_GET", key, self.theme.keys()))
     }
 
     pub fn metric_set(&mut self, key: String, v: i32) -> Result<(), String> {
+        let key = key.trim().to_lowercase();
         if v < 0 { return Err("GUI_METRIC_SET: Wert muss >= 0 sein".into()); }
         // `caret_period` (Sechzigstelsekunden, alt) ist `caret_period_ms`
         // (Regel 9); bis 2026.54 gab es nur die alte Einheit (Bericht 2, B3).
@@ -1146,6 +1153,8 @@ impl Gui {
     }
 
     pub fn metric_get(&self, key: &str) -> Result<i32, String> {
+        let key = key.trim().to_lowercase();
+        let key = key.as_str();
         if key == "caret_period" {
             return Ok((self.m("caret_period_ms") as f64 * 60.0 / 1000.0).round() as i32);
         }
@@ -1153,7 +1162,8 @@ impl Gui {
     }
 
     pub fn theme_preset(&mut self, name: &str) -> Result<(), String> {
-        let mut key = name.to_lowercase();
+        // Beide Sprachen (Regel 14; bis 2026.54 war "dunkel" unbekannt).
+        let mut key = crate::argument::optionswort("GUI_THEME_PRESET", "Preset", name, THEMEN_PRESETS)?.to_string();
         // "system": hell oder dunkel wie das Betriebssystem, mit dessen
         // Akzentfarbe (systemaussehen.rs); unbekannt = dunkel.
         let system = key == "system";
@@ -1184,6 +1194,14 @@ impl Gui {
     /// Titelleiste, Haekchen-Checkboxen usw. (statt des flachen Retro-Looks).
     pub(super) fn modern(&self) -> bool { self.m("corner_radius") > 0 }
 }
+
+/// Die Presets von GUI_THEME_PRESET, beide Sprachen (Regel 14).
+const THEMEN_PRESETS: &crate::argument::Woerter = &[
+    ("dark", &["dunkel"]), ("light", &["hell"]), ("retro", &[]), ("contrast", &["kontrast"]),
+    ("modern_dark", &["modern_dunkel"]), ("modern_light", &["modern_hell"]),
+    ("glas_dark", &["glas_dunkel", "glass_dark"]), ("glas_light", &["glas_hell", "glass_light"]),
+    ("system", &[]),
+];
 
 #[cfg(test)]
 mod tests {

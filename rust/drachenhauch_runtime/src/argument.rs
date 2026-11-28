@@ -199,6 +199,29 @@ pub(crate) fn index_ausserhalb(fn_: &str, was: &str, i: i64, n: usize) -> String
     format!("{}: {} {} ausserhalb [0..{}]", fn_, was, i, n - 1)
 }
 
+/// Eine Tafel von Optionswoertern: (englisches Wort, Zweitnamen). Das
+/// englische Wort ist die Grundform -- Getter liefern es (Regel 14).
+pub(crate) type Woerter = [(&'static str, &'static [&'static str])];
+
+/// Ein Optionswort lesen (Regel 14): Leerraum und Gross/klein zaehlen nicht,
+/// beide Sprachen gelten, ein unbekanntes Wort ist ein Fehler mit der Liste.
+/// Bis 2026.54 hatte jedes Modul eine eigene Tafel, manche nur deutsch
+/// (`CHART_THEME`, `PDF_FONT`, `GUI_SOUND`), andere nur englisch
+/// (`GUI_THEME_PRESET`, `BLEND_MODE`), einige fielen still zurueck (Bericht 2, E2).
+pub(crate) fn optionswort(fn_: &str, was: &str, wort: &str, tafel: &Woerter) -> R<&'static str> {
+    let w = wort.trim().to_lowercase();
+    if let Some((k, _)) = tafel.iter().find(|(k, n)| *k == w || n.contains(&w.as_str())) { return Ok(k); }
+    Err(format!("{}: {} '{}' gibt es nicht -- moeglich sind {}", fn_, was, wort.trim(), woerter_liste(tafel)))
+}
+
+/// Die Tafel fuer eine Meldung: `left (links), center (mitte/zentriert)`.
+pub(crate) fn woerter_liste(tafel: &Woerter) -> String {
+    tafel.iter().map(|(k, n)| {
+        let z: Vec<&str> = n.iter().copied().filter(|x| !x.is_empty()).collect();
+        if z.is_empty() { k.to_string() } else { format!("{} ({})", k, z.join("/")) }
+    }).collect::<Vec<_>>().join(", ")
+}
+
 /// Ein Port: 1..65535 beim Verbinden, 0..65535 beim Lauschen (0 = das
 /// System waehlt einen freien). EINE Pruefung fuer alle Module -- bis 2026.54
 /// neun mit drei Bereichen und fuenf Wortlauten; HTTPD_START(70000) meldete

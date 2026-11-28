@@ -28,11 +28,11 @@ PRINT "pille mitte "; GUI_HIT_TEST(90, 170) = pi; " ecke "; GUI_HIT_TEST(21, 151
 GUI_SET_SHAPE(pi, "")
 PRINT "pille zurueck "; GUI_GET_SHAPE$(pi); " ecke "; GUI_HIT_TEST(21, 151) = pi
 --- erwartet
-formen kreis raute pille
+formen circle diamond pill
 kreis mitte TRUE ecke FALSE rand innen TRUE
 raute mitte TRUE ecke FALSE spitze TRUE
 pille mitte TRUE ecke FALSE
-pille zurueck rechteck ecke TRUE
+pille zurueck rectangle ecke TRUE
 
 === eine bildhaut gibt die form vor
 ' form: bild nimmt die Deckkraft des Bildes: ein Stern trifft in der Mitte,
@@ -57,7 +57,7 @@ GUI_UPDATE()
 GUI_UPDATE()
 PRINT "form "; GUI_GET_SHAPE$(s); " mitte "; GUI_HIT_TEST(150, 160) = s; " ecke "; GUI_HIT_TEST(104, 104) = s; " zacke "; GUI_HIT_TEST(150, 106) = s
 --- erwartet
-form bild mitte TRUE ecke FALSE zacke TRUE
+form image mitte TRUE ecke FALSE zacke TRUE
 
 === ein klick neben dem kreis trifft nicht
 ' Eingespielte Klicks: einer in die Ecke des Rechtecks (ausserhalb des

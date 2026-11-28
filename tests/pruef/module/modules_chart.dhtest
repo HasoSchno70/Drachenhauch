@@ -338,7 +338,7 @@ CATCH e
     PRINT e
 END TRY
 --- erwartet
-CHART_THEME: unbekanntes Thema 'quietschbunt' (gueltig: dunkel, hell, neon, pastell)
+CHART_THEME: unbekanntes Thema 'quietschbunt' (gueltig: dark, light, neon, pastel)
 
 === falscher handle typ meldet klartext
 IMPORT "chart"

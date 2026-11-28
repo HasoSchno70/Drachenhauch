@@ -23,12 +23,12 @@ GFX_POP()
 PRINT TEXT_GET_STYLE$()
 --- erwartet
 normal
-fett+kursiv
-kursiv
-fett
-fett+unterstrichen+durchgestrichen
+bold+italic
+italic
+bold
+bold+underline+strikethrough
 normal
-fett+unterstrichen+durchgestrichen
+bold+underline+strikethrough
 
 === ein unbekannter stil ist ein fehler
 SCREEN(200, 100, "Test", 1)
@@ -171,9 +171,9 @@ CATCH e
 END TRY
 --- erwartet
 normal
-fett+kursiv
+bold+italic
 in der form TRUE
-fett+kursiv
+bold+italic
 normal nicht in der form TRUE
 GUI_SET_FONT_STYLE: unbekannter Schriftstil 'dick' (erlaubt: normal, fett, kursiv, unterstrichen, durchgestrichen -- verbunden mit + oder Komma)
 
@@ -234,6 +234,6 @@ CATCH e
     PRINT e
 END TRY
 --- erwartet
-fett
-kursiv
+bold
+italic
 TEXT_ITALIC: erwartet BOOLEAN oder Zahl (Arg 1), erhalten STRING

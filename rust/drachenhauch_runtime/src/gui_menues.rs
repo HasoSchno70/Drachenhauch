@@ -487,7 +487,7 @@ impl Gui {
         self.wdg_mut(h, "GUI_SET_FONT_STYLE")?.stil = bits; Ok(())
     }
     pub fn font_style(&self, h: i64) -> Result<String, String> {
-        Ok(crate::schnitt::stil_text(self.wdg(h, "GUI_GET_FONT_STYLE$")?.stil))
+        Ok(crate::schnitt::stil_text_englisch(self.wdg(h, "GUI_GET_FONT_STYLE$")?.stil))
     }
     /// GUI_GET_FONT_SIZE(w): die mit GUI_SET_FONT_SIZE gesetzte Groesse,
     /// 0 = die des Themas.
@@ -509,7 +509,8 @@ impl Gui {
         Ok(s)
     }
     pub fn set_anchor(&mut self, h: i64, s: &str) -> Result<(), String> {
-        self.wdg_mut(h, "GUI_SET_ANCHOR")?.anchor = Self::anchor_mask(s); Ok(())
+        let a = Self::anker_lesen(s, "GUI_SET_ANCHOR")?;
+        self.wdg_mut(h, "GUI_SET_ANCHOR")?.anchor = a; Ok(())
     }
     /// Benannten Style anlegen/erweitern: `prop` in bg/fg/border/accent (Farbe),
     /// font (Handle), font_size (px). Inkrementell aufrufbar.
@@ -818,8 +819,7 @@ impl Gui {
     /// GUI_SET_ALIGN(wdg, "links"|"mitte"|"rechts") -- Beschriftung, Knopf,
     /// Textfeld. Gilt innerhalb der Breite des Widgets.
     pub fn set_align(&mut self, h: i64, wie: &str) -> Result<(), String> {
-        let a = parse_align(wie).ok_or_else(|| format!(
-            "GUI_SET_ALIGN: '{}' unbekannt -- links, mitte oder rechts", wie))?;
+        let a = super::ausrichtung("GUI_SET_ALIGN", wie)?.unwrap_or(-1);
         let w = self.wdg_mut(h, "GUI_SET_ALIGN")?;
         if !matches!(w.kind, Kind::Label | Kind::Button | Kind::TextInput | Kind::TextArea) {
             return Err("GUI_SET_ALIGN: nur Beschriftung, Knopf, Textfeld und Textbereich haben eine Ausrichtung".into());
@@ -828,10 +828,11 @@ impl Gui {
         Ok(())
     }
 
-    /// GUI_GET_ALIGN$(w): "links", "mitte" oder "rechts"; "" = die
-    /// Vorgabe der Art (ein Knopf steht mittig, ein Textfeld links).
+    /// GUI_GET_ALIGN$(w): "left", "center" oder "right" (englisch, Regel 14;
+    /// bis 2026.54 deutsch); "" = die Vorgabe der Art (ein Knopf steht
+    /// mittig, ein Textfeld links).
     pub fn get_align(&self, h: i64) -> Result<String, String> {
-        Ok(match self.wdg(h, "GUI_GET_ALIGN$")?.align { 0 => "links", 1 => "mitte", 2 => "rechts", _ => "" }.into())
+        Ok(super::ausrichtung_name(self.wdg(h, "GUI_GET_ALIGN$")?.align).into())
     }
     /// GUI_GET_WRAP(label): die Umbruchbreite (GUI_SET_WRAP), 0 = aus.
     pub fn get_wrap(&self, h: i64) -> Result<i64, String> {

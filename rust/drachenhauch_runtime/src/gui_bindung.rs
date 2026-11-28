@@ -447,14 +447,15 @@ impl Gui {
     }
     pub fn image_mode(&mut self, h: i64, modus: &str) -> Result<(), String> {
         let m = bildmodus_parsen(modus).ok_or_else(|| format!(
-            "GUI_IMAGE_MODE: '{}' ist kein Modus -- strecken, einpassen, fuellen, mitte oder kacheln", modus))?;
+            "GUI_IMAGE_MODE: Modus '{}' gibt es nicht -- moeglich sind stretch (strecken), fit (einpassen), fill (fuellen/cover), center (mitte), tile (kacheln)", modus.trim()))?;
         let w = self.wdg_mut(h, "GUI_IMAGE_MODE")?;
         if !matches!(w.kind, Kind::Image | Kind::Card) { return Err("GUI_IMAGE_MODE: das Widget ist kein GUI_IMAGE oder GUI_CARD".into()); }
         w.bildmodus = m;
         Ok(())
     }
     pub fn image_mode_get(&self, h: i64) -> Result<String, String> {
-        Ok(bildmodus_str(self.wdg(h, "GUI_IMAGE_MODE_GET")?.bildmodus).to_string())
+        // Englisch wie jeder Getter (Regel 14; bis 2026.54 "einpassen").
+        Ok(bildmodus_englisch(self.wdg(h, "GUI_IMAGE_MODE_GET")?.bildmodus).to_string())
     }
     pub fn cursors(&mut self, an: bool) { self.cursors = an; }
 
@@ -470,7 +471,7 @@ impl Gui {
         Ok(())
     }
     pub fn get_cursor(&self, h: i64) -> Result<&'static str, String> {
-        Ok(self.wdg(h, "GUI_GET_CURSOR$")?.zeiger.unwrap_or("auto"))
+        Ok(self.wdg(h, "GUI_GET_CURSOR$")?.zeiger.map(crate::graphics::zeiger_englisch).unwrap_or("auto"))
     }
 
     /// Welche Form die Maus bekommt -- je Bild als Wunsch an Graphics, das sie

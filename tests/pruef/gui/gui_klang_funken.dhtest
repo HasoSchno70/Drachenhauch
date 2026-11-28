@@ -36,7 +36,7 @@ e 14 7 60 40 0 0
 --- umgebung
 DHRT_FRAMES=30
 --- enthaelt
-folge TRUE [4]tick[7]plopp[9]klick[15]tick
+folge TRUE [4]tick[7]pop[9]click[15]tick
   basis: klang klick
   hover: klang tick 40%
   active: klang plopp
@@ -115,11 +115,11 @@ CATCH e6
     PRINT e6
 END TRY
 --- enthaelt
-log erfolg,toene/tusch.wav danach ''
-GUI_SOUND: klang 'quietsch' unbekannt -- klick, tick, ping, plopp, fehler, erfolg oder eine Datei
+log success,toene/tusch.wav danach ''
+GUI_SOUND: klang 'quietsch' unbekannt -- click (klick), tick, ping, pop (plopp), error (fehler), success (erfolg) oder eine Datei
 GUI_SOUND: die Lautstaerke ist 0..1, erhalten 300
 Zeile 1: klang -- Lautstaerke '250%' muss 0%..100% sein
-Zeile 1: effekt 'feuerwerk' unbekannt -- funken, konfetti, sterne
+Zeile 1: effekt 'feuerwerk' unbekannt -- sparks (funken), confetti (konfetti), stars (sterne)
 GUI_BURST: effekt 'feuerwerk' unbekannt
 GUI_BURST: anzahl 9999 muss 1..500 sein
 

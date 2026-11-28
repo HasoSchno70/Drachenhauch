@@ -159,8 +159,7 @@ impl Gui {
         Ok(farben.get(r).copied().unwrap_or(-1))
     }
     pub fn table_cell_align(&mut self, h: i64, r: i64, c: i64, wie: &str) -> Result<(), String> {
-        let a = parse_align(wie).ok_or_else(|| format!(
-            "GUI_TABLE_CELL_ALIGN: '{}' unbekannt -- links, mitte oder rechts", wie))?;
+        let a = super::ausrichtung("GUI_TABLE_CELL_ALIGN", wie)?.unwrap_or(-1);
         let t = self.tbl_mut(h, "GUI_TABLE_CELL_ALIGN")?;
         let (r, c) = Self::tbl_rc(t, r, c, "GUI_TABLE_CELL_ALIGN")?;
         t.cell_mut(r, c).unwrap().set_align(a);
@@ -214,8 +213,7 @@ impl Gui {
         Ok(t.cell(r, c).map(|x| x.value()).unwrap_or(0.0))
     }
     pub fn table_col_align(&mut self, h: i64, c: i64, wie: &str) -> Result<(), String> {
-        let a = parse_align(wie).ok_or_else(|| format!(
-            "GUI_TABLE_COL_ALIGN: '{}' unbekannt -- links, mitte oder rechts", wie))?;
+        let a = super::ausrichtung("GUI_TABLE_COL_ALIGN", wie)?.unwrap_or(0);
         let t = self.tbl_mut(h, "GUI_TABLE_COL_ALIGN")?;
         if c < 0 { return Err("GUI_TABLE_COL_ALIGN: Spalte darf nicht negativ sein".into()); }
         let c = c as usize;

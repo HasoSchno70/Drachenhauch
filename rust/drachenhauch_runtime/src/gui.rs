@@ -435,7 +435,8 @@ impl Kind {
         }
     }
     fn from_str(s: &str) -> Option<Kind> {
-        Some(match s {
+        // Gross/klein zaehlt nicht (`Button { ... }` in der Stildatei).
+        Some(match s.trim().to_ascii_lowercase().as_str() {
             "button" => Kind::Button, "label" => Kind::Label, "checkbox" => Kind::Checkbox,
             "slider" => Kind::Slider, "textinput" => Kind::TextInput, "panel" => Kind::Panel,
             "table" => Kind::Table, "radio" => Kind::Radio, "dropdown" => Kind::Dropdown,
@@ -911,13 +912,22 @@ fn zahl_erlaubt(text: &str, zahlen: u8) -> bool {
     true
 }
 
-fn parse_align(s: &str) -> Option<i8> {
-    Some(match s.to_lowercase().as_str() {
-        "links" | "left" => 0,
-        "mitte" | "zentriert" | "center" => 1,
-        "rechts" | "right" => 2,
-        _ => return None,
-    })
+/// Ausrichtung: EIN Leser fuer Widgets, Zellen, Spalten und Statusfelder
+/// (bis 2026.54 zwei: GUI_STATUSBAR_ADD kannte "zentriert" nicht, "" war
+/// einmal links, einmal ein Fehler; Bericht 2, E2).
+pub(crate) const AUSRICHTUNG: &crate::argument::Woerter = &[
+    ("left", &["links"]), ("center", &["mitte", "zentriert", "centre"]), ("right", &["rechts"])];
+
+/// "" = die Vorgabe (None), sonst 0 links, 1 mitte, 2 rechts.
+pub(crate) fn ausrichtung(fn_: &str, s: &str) -> Result<Option<i8>, String> {
+    if s.trim().is_empty() { return Ok(None); }
+    let k = crate::argument::optionswort(fn_, "Ausrichtung", s, AUSRICHTUNG)?;
+    Ok(AUSRICHTUNG.iter().position(|(n, _)| *n == k).map(|i| i as i8))
+}
+
+/// Die Ausrichtung als Wort, englisch ("" = Vorgabe).
+pub(crate) fn ausrichtung_name(a: i8) -> &'static str {
+    match a { 0 => "left", 1 => "center", 2 => "right", _ => "" }
 }
 
 /// Die Sortierregel der Tabelle an EINER Stelle: beide als Zahl lesbar =
@@ -2265,15 +2275,22 @@ const ZWEITNAMEN_EN: &[(&str, &str)] = &[
     ("file_form", "datei_form"),
     // Knopfarten
     ("default", "standard"), ("primary", "primaer"), ("success", "erfolg"), ("danger", "gefahr"),
+    ("warning", "warnung"),
     ("outline", "umriss"), ("flat", "flach"),
     // Formen
-    ("pill", "pille"), ("circle", "kreis"), ("diamond", "raute"), ("image", "bild"),
+    ("rectangle", "rechteck"), ("pill", "pille"), ("circle", "kreis"), ("diamond", "raute"), ("image", "bild"),
 ];
 
 /// Ein Wort der gui (Sinnbild, Knopfart, Form), klein und deutsch.
 pub(crate) fn gui_wort(name: &str) -> String {
     let n = name.trim().to_lowercase();
     ZWEITNAMEN_EN.iter().find(|(en, _)| *en == n).map(|(_, de)| de.to_string()).unwrap_or(n)
+}
+
+/// Das englische Wort zu einem gespeicherten deutschen (Getter, Regel 14):
+/// "primaer" -> "primary"; ohne Zweitnamen bleibt es ("link", "ping").
+pub(crate) fn gui_wort_englisch(de: &str) -> String {
+    ZWEITNAMEN_EN.iter().find(|(_, d)| *d == de).map(|(en, _)| en.to_string()).unwrap_or_else(|| de.to_string())
 }
 
 fn sinnbild_pruefen(name: &str, fn_: &str) -> Result<String, String> {
@@ -2911,8 +2928,12 @@ struct DropInfo {
 fn bildmodus_str(m: u8) -> &'static str {
     match m { 1 => "einpassen", 2 => "fuellen", 3 => "mitte", 4 => "kacheln", _ => "strecken" }
 }
+/// Der Modus englisch fuer GUI_IMAGE_MODE_GET (Regel 14).
+fn bildmodus_englisch(m: u8) -> &'static str {
+    match m { 1 => "fit", 2 => "fill", 3 => "center", 4 => "tile", _ => "stretch" }
+}
 fn bildmodus_parsen(s: &str) -> Option<u8> {
-    match s.to_ascii_lowercase().as_str() {
+    match s.trim().to_lowercase().as_str() {
         "strecken" | "stretch" => Some(0),
         "einpassen" | "fit" => Some(1),
         "fuellen" | "füllen" | "cover" | "fill" => Some(2),
@@ -5439,13 +5460,19 @@ impl Gui {
         s
     }
     /// Edge-String -> Bitmaske (leer/ungueltig -> Default L|T = 5).
-    fn anchor_mask(s: &str) -> u8 {
+    /// Anker aus Buchstaben l r t b ("lt", "lrtb"; Leerraum, Komma, + und |
+    /// trennen). "" = links oben. Bis 2026.54 fiel alles Unbekannte still auf
+    /// "lt" zurueck, "oben" hiess unten (das b), "rechts" rechts oben
+    /// (Bericht 2, E2).
+    pub(super) fn anker_lesen(s: &str, fn_: &str) -> Result<u8, String> {
         let mut a = 0u8;
         for c in s.chars() {
             match c { 'l' | 'L' => a |= 1, 'r' | 'R' => a |= 2,
-                      't' | 'T' => a |= 4, 'b' | 'B' => a |= 8, _ => {} }
+                      't' | 'T' => a |= 4, 'b' | 'B' => a |= 8,
+                      ' ' | ',' | '+' | '|' => {}
+                      _ => return Err(format!("{}: Anker '{}' -- erwartet Buchstaben l, r, t, b (links, rechts, oben, unten), z.B. \"lt\" oder \"lrtb\"", fn_, s)) }
         }
-        if a == 0 { 5 } else { a }
+        Ok(if a == 0 { 5 } else { a })
     }
 
     /// Widgets eines Fensters relativ zur Basisgroesse neu anordnen (Anchoring).

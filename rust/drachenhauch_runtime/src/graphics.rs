@@ -11587,6 +11587,17 @@ pub fn zeiger_form(name: &str) -> Option<&'static str> {
     })
 }
 
+/// Die Zeigerform englisch fuer die Getter (Regel 14): intern heissen die
+/// selbst gezeichneten deutsch ("warten", "stift"), MOUSE_CURSOR_GET$ und
+/// GUI_GET_CURSOR$ lieferten bis 2026.54 beides gemischt.
+pub fn zeiger_englisch(n: &str) -> &str {
+    match n {
+        "warten" => "wait", "arbeitet" => "progress", "hilfe" => "help",
+        "kopieren" => "copy", "stift" => "pencil", "pipette" => "picker",
+        _ => n,
+    }
+}
+
 /// Ein gestrichelter Zug fuer die PDF-Vorschau: Punkte, Strich und Luecke in
 /// Bildpunkten; die Folge laeuft ueber die Ecken weiter wie im PDF.
 #[cfg(feature = "pdf")]

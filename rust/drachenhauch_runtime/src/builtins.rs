@@ -2585,9 +2585,9 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let aus = if a.len() == 2 {
                 match need_str_an(a, 1, "TEXT_VISUAL$")?.to_lowercase().as_str() {
                     "auto" | "" => crate::schreibrichtung::anzeige(&s),
-                    "rtl" | "rechts" => crate::schreibrichtung::anzeige_mit(&s, true),
-                    "ltr" | "links" => crate::schreibrichtung::anzeige_mit(&s, false),
-                    r => return err(format!("TEXT_VISUAL$: unbekannte Richtung '{}' -- erlaubt: auto, ltr, rtl", r)),
+                    "rtl" | "rechts" | "right" => crate::schreibrichtung::anzeige_mit(&s, true),
+                    "ltr" | "links" | "left" => crate::schreibrichtung::anzeige_mit(&s, false),
+                    r => return err(format!("TEXT_VISUAL$: Richtung '{}' gibt es nicht -- moeglich sind auto, rtl (right/rechts), ltr (left/links)", r)),
                 }
             } else { crate::schreibrichtung::anzeige(&s) };
             Ok(Value::str_rc(aus))
@@ -5321,9 +5321,11 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "particle_set_fade" => { arity!(2); let an = need_flag_an(a, 1, "PARTICLE_SET_FADE")?; psys(&a[0], "PARTICLE_SET_FADE")?.borrow_mut().fade = an; Ok(Value::Nil) }
         "particle_set_mode" => {
-            arity!(2); let m = need_str_an(a, 1, "PARTICLE_SET_MODE")?.to_lowercase();
-            if !matches!(m.as_str(), "circle" | "pixel" | "square" | "streak" | "glow") { return err(format!("PARTICLE_SET_MODE: unbekannter Modus '{}'", m)); }
-            psys(&a[0], "PARTICLE_SET_MODE")?.borrow_mut().mode = m; Ok(Value::Nil)
+            // Beide Sprachen, Fehler mit Liste (Regel 14; bis 2026.54 nur englisch).
+            const MODI: &crate::argument::Woerter = &[("circle", &["kreis"]), ("pixel", &[]),
+                ("square", &["quadrat"]), ("streak", &["streifen", "schweif"]), ("glow", &["gluehen", "glimmen"])];
+            arity!(2); let m = crate::argument::optionswort("PARTICLE_SET_MODE", "Modus", &need_str_an(a, 1, "PARTICLE_SET_MODE")?, MODI)?;
+            psys(&a[0], "PARTICLE_SET_MODE")?.borrow_mut().mode = m.to_string(); Ok(Value::Nil)
         }
         "particle_set_color_end" => { arity!(2); let c = need_int_an(a, 1, "PARTICLE_SET_COLOR_END")?; if !(0..=0xFFFF_FFFF).contains(&c) { return err("PARTICLE_SET_COLOR_END: Farbe muss 0..&HFFFFFFFF sein"); } let s = psys(&a[0], "PARTICLE_SET_COLOR_END")?; let mut s = s.borrow_mut(); s.color_end = c; s.has_color_end = true; Ok(Value::Nil) }
         "particle_emit" => {

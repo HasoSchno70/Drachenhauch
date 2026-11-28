@@ -314,13 +314,14 @@ pub fn apply_theme(s: &mut Style, name: &str) -> bool {
     #[allow(clippy::type_complexity)]
     let (bg, ra, gi, te, ti, ac, ze, fl, ve, sh, pal): (
         i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, &[i64],
-    ) = match name.to_lowercase().as_str() {
-        "dunkel" => (
+    ) = match name.trim().to_lowercase().as_str() {
+        // Beide Sprachen (Regel 14; bis 2026.54 nur deutsch).
+        "dunkel" | "dark" => (
             0x1E1E28, 0x3C3C50, 0x32323C, 0xC8C8D2, 0xFFFFFF, 0x646478, 0xFF3C50, 0x28465A,
             0x0A0A14, 0x8C000000,
             &[0x4FC3F7, 0xFFB74D, 0x81C784, 0xE57373, 0xBA68C8, 0x4DD0E1, 0xFFF176, 0xA1887F],
         ),
-        "hell" => (
+        "hell" | "light" => (
             0xFAFAFA, 0xC8C8C8, 0xE1E1E1, 0x323232, 0x141414, 0x969696, 0xC81E28, 0xC8DCF0,
             0xFFFFFF, 0x50283C50,
             &[0x1976D2, 0xF57C00, 0x388E3C, 0xD32F2F, 0x7B1FA2, 0x0097A7, 0xFBC02D, 0x5D4037],
@@ -330,7 +331,7 @@ pub fn apply_theme(s: &mut Style, name: &str) -> bool {
             0x000000, 0x78FF00A0,
             &[0x00FFC8, 0xFF00A0, 0x00C8FF, 0xFFF000, 0xA000FF, 0x00FF50, 0xFF6400, 0xFF00FF],
         ),
-        "pastell" => (
+        "pastell" | "pastel" => (
             0xFFF8F0, 0xE0D5C8, 0xEFE6DC, 0x5A5048, 0x3C3630, 0xB4A898, 0xE07070, 0xF0E0D8,
             0xFFFFFF, 0x46B4A090,
             &[0x8FBCD4, 0xF0B49E, 0xA8CBA0, 0xE0A0A8, 0xC0A8D8, 0x90CFC4, 0xE8D08C, 0xB8A898],
@@ -349,10 +350,10 @@ pub fn apply_theme(s: &mut Style, name: &str) -> bool {
     s.c_schatten = sh;
     s.palette = pal.to_vec();
     // Skalenverlauf: rot -> gelb -> gruen, im jeweiligen Ton des Themas.
-    let (sv, sm, sb) = match name.to_lowercase().as_str() {
-        "hell" => (0xE53935, 0xFDD835, 0x43A047),
+    let (sv, sm, sb) = match name.trim().to_lowercase().as_str() {
+        "hell" | "light" => (0xE53935, 0xFDD835, 0x43A047),
         "neon" => (0xFF0064, 0xFFF000, 0x00FFC8),
-        "pastell" => (0xE0A0A8, 0xE8D08C, 0xA8CBA0),
+        "pastell" | "pastel" => (0xE0A0A8, 0xE8D08C, 0xA8CBA0),
         _ => (0xE5393C, 0xFFC400, 0x66BB6A),
     };
     s.c_skala_von = sv;
@@ -2874,7 +2875,7 @@ impl ChartObj {
 }
 
 /// Vorgefertigte Farbwelten (fuer die Fehlermeldung von CHART_THEME).
-pub const THEMES: &[&str] = &["dunkel", "hell", "neon", "pastell"];
+pub const THEMES: &[&str] = &["dark", "light", "neon", "pastel"];
 
 /// Statistik-Kennzahlen ueber eine Reihe -- die typischen Fragen an einen
 /// Datensatz, ohne dass das DH-Programm selbst schleifen muss.

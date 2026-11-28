@@ -474,6 +474,27 @@ die Reste aus `docs/intern/inkonsistenzen-runtime.md`, Zweig
   die Aufrufform mit dem Zweitnamen („-- Aufruf: J_PARSE(s: STRING)“).
 * Der Parameter von `EURO$`, `GELD_AUS_CENT` und `MONEY_FROM_CENTS` heißt
   `cents` (benannt: `EURO$(cents: 1999)`); `cent:` gilt weiter.
+* **Optionswörter nach einer Regel (Regel 14, Bericht 2, E2).** Getter
+  liefern das englische Wort: `GUI_GET_ALIGN$` „left/center/right“ (vorher
+  „links/mitte/rechts“), `GUI_BUTTON_GET_VARIANT$` „default/primary/
+  success/warning/danger/outline/flat/link“, `GUI_GET_SHAPE$`
+  „rectangle/pill/circle/diamond/image“, `GUI_IMAGE_MODE_GET`
+  „stretch/fit/fill/center/tile“, `GUI_GET_MOTION_MODE$` „on/off“,
+  `MOUSE_CURSOR_GET$`/`GUI_GET_CURSOR$` „wait/progress/help/copy/pencil/
+  picker“, `TEXT_GET_STYLE$`/`GUI_GET_FONT_STYLE$` „bold+italic“,
+  `GUI_SOUND_LOG$` „click/pop/error/success“, `DRAG_OUT_FILES`/
+  `DRAG_OUT_TEXT` „copy/move/link“. Wer im Programm mit dem deutschen Wort
+  vergleicht, stellt um. Eingaben gelten in beiden Sprachen, ohne
+  Groß/klein und Leerraum: `CHART_THEME(c, "dark")`, `PDF_FONT(p,
+  "sans-bold", 12)`, `GUI_SOUND("click")`, `GUI_BURST(…, "sparks")`,
+  `TEXT_VISUAL$(s, "right")`, `GUI_THEME_PRESET("dunkel")`,
+  `UI_THEME_PRESET("hell")`, `BLEND_MODE("addieren")`,
+  `PARTICLE_SET_MODE(ps, "kreis")`, `GUI_THEME_SET("Accent", …)`,
+  `GUI_METRIC_GET("PAD")`, `UI_THEME_GET`/`UI_METRIC_*`, Widget-Arten in
+  der Stildatei (`Button { … }`). `GUI_STATUSBAR_ADD` nimmt „zentriert“,
+  `GUI_SET_ALIGN(w, "")` setzt die Vorgabe zurück. Ein unbekanntes Wort
+  meldet die Liste; `GUI_SET_ANCHOR(k, "oben")` ist ein Fehler (vorher
+  still unten).
 * Im Index heißt eine Zahl `NUMBER` (vorher „Zahl“ an 138 Stellen) -- nur
   Hover und Vervollständigung sehen es.
 

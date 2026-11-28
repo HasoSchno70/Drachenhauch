@@ -43,7 +43,7 @@ nur links
 === unbekannte richtung ist ein fehler
 PRINT TEXT_VISUAL$("x", "quer")
 --- fehler
-TEXT_VISUAL$: unbekannte Richtung 'quer'
+TEXT_VISUAL$: Richtung 'quer' gibt es nicht
 
 === hebraeisch steht umgedreht da
 FUNCTION bild(s AS STRING) AS IMAGE

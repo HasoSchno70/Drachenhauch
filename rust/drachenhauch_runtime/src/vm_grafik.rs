@@ -337,14 +337,12 @@ impl<'p> Vm<'p> {
             }
             // --- Blend-Modes (Batch 2) ---
             "blend_mode" => {
-                let s = gs(a, 0, "BLEND_MODE")?.to_lowercase();
-                let m = match s.as_str() {
-                    "alpha" | "none" | "normal" => 0,
-                    "add" | "additive" => 1,
-                    "mult" | "multiply" | "multiplied" => 2,
-                    "subtract" | "sub" => 4,
-                    _ => return Err(format!("BLEND_MODE: unbekannter Modus '{}' (alpha/add/mult/subtract)", s)),
-                };
+                const MODI: &crate::argument::Woerter = &[
+                    ("alpha", &["none", "normal"]), ("add", &["additive", "addieren"]),
+                    ("multiply", &["mult", "multiplied", "multiplizieren"]),
+                    ("subtract", &["sub", "abziehen", "subtrahieren"])];
+                let m = match crate::argument::optionswort("BLEND_MODE", "Modus", gs(a, 0, "BLEND_MODE")?, MODI)? {
+                    "add" => 1, "multiply" => 2, "subtract" => 4, _ => 0 };
                 g!().blend_mode(m); Value::Nil
             }
             // --- Prozedurale Texturen (Batch 3) -> IMAGE-Handle ---
@@ -632,7 +630,7 @@ impl<'p> Vm<'p> {
                 let bits = crate::schnitt::stil_parsen(&gs(a,0,"TEXT_STYLE")?).map_err(|e| format!("TEXT_STYLE: {}", e))?;
                 g!().set_text_stil(bits); Value::Nil
             }
-            "text_get_style$" => Value::Str(crate::schnitt::stil_text(g!().text_stil()).into()),
+            "text_get_style$" => Value::Str(crate::schnitt::stil_text_englisch(g!().text_stil()).into()),
             "font_style" | "font_has_style" => {
                 let f = if name == "font_style" { "FONT_STYLE" } else { "FONT_HAS_STYLE" };
                 if a.len() != 2 { return Err(crate::vm::falsche_argumente(f, a.len())); }
@@ -838,7 +836,7 @@ impl<'p> Vm<'p> {
             "mouse_on_screen" => Value::Bool(g!().mouse_on_screen()),
             "mouse_cursor" => { let s = gs(a,0,"MOUSE_CURSOR")?.to_string();
                                 g!().mouse_cursor(&s)?; Value::Nil }
-            "mouse_cursor_get$" => Value::str_rc(g!().zeiger_jetzt()),
+            "mouse_cursor_get$" => Value::str_rc(crate::graphics::zeiger_englisch(g!().zeiger_jetzt())),
             "mouse_cursor_new" => { let (b, x, y) = (gi(a,0,"MOUSE_CURSOR_NEW")?, gi(a,1,"MOUSE_CURSOR_NEW")?, gi(a,2,"MOUSE_CURSOR_NEW")?);
                                     Value::str_rc(g!().zeiger_neu(b, x, y)?) }
             "joystick_hit" => Value::Bool(g!().joystick_hit(gi(a,0,"JOYSTICK_HIT")?,
@@ -2617,17 +2615,21 @@ wie viele Plaetze gelten", i + 1)),
                 let c = gi(a,1,"UI_THEME_SET")?; if !(0..=0xFFFF_FFFF).contains(&c) { return Err("UI_THEME_SET: Farbe muss 0..&HFFFFFFFF sein".into()); }
                 self.ui_state.theme.insert(k, c); Value::Nil
             }
-            "ui_theme_get" => { let k = gs(a,0,"UI_THEME_GET")?; self.ui_state.theme.get(k).copied().map(Value::Int).ok_or_else(|| format!("UI_THEME_GET: unbekannter Schluessel '{}'", k))? }
+            "ui_theme_get" => { let k = gs(a,0,"UI_THEME_GET")?.trim().to_lowercase(); self.ui_state.theme.get(&k).copied().map(Value::Int).ok_or_else(|| ui_unbekannt("UI_THEME_GET", &k, self.ui_state.theme.keys()))? }
             "ui_metric_set" => {
-                let k = gs(a,0,"UI_METRIC_SET")?.to_string();
-                if !self.ui_state.metrics.contains_key(&k) { return Err(format!("UI_METRIC_SET: unbekannter Schluessel '{}'", k)); }
+                let k = gs(a,0,"UI_METRIC_SET")?.trim().to_lowercase();
+                if !self.ui_state.metrics.contains_key(&k) { return Err(ui_unbekannt("UI_METRIC_SET", &k, self.ui_state.metrics.keys())); }
                 let v = gi(a,1,"UI_METRIC_SET")?; if v < 1 { return Err("UI_METRIC_SET: Wert muss >= 1 sein".into()); }
                 self.ui_state.metrics.insert(k, v); Value::Nil
             }
-            "ui_metric_get" => { let k = gs(a,0,"UI_METRIC_GET")?; self.ui_state.metrics.get(k).copied().map(Value::Int).ok_or_else(|| format!("UI_METRIC_GET: unbekannter Schluessel '{}'", k))? }
+            "ui_metric_get" => { let k = gs(a,0,"UI_METRIC_GET")?.trim().to_lowercase(); self.ui_state.metrics.get(&k).copied().map(Value::Int).ok_or_else(|| ui_unbekannt("UI_METRIC_GET", &k, self.ui_state.metrics.keys()))? }
             "ui_theme_preset" => {
-                let n = gs(a,0,"UI_THEME_PRESET")?.to_lowercase();
-                let p = ui_preset(&n).ok_or_else(|| format!("UI_THEME_PRESET: unbekanntes Preset '{}'", n))?;
+                const PRESETS: &crate::argument::Woerter = &[
+                    ("dark", &["dunkel"]), ("light", &["hell"]),
+                    ("glas_dark", &["glas_dunkel", "glass_dark"]), ("glas_light", &["glas_hell", "glass_light"]),
+                    ("retro", &[]), ("contrast", &["kontrast"])];
+                let n = crate::argument::optionswort("UI_THEME_PRESET", "Preset", gs(a,0,"UI_THEME_PRESET")?, PRESETS)?;
+                let p = ui_preset(n).ok_or_else(|| format!("UI_THEME_PRESET: unbekanntes Preset '{}'", n))?;
                 for (k, v) in p { self.ui_state.theme.insert(k.to_string(), v); }
                 // Ein Preset ist ein KOMPLETTER Look: Farben UND Plastik.
                 for (k, v) in ui_preset_metrics(&n) { self.ui_state.metrics.insert(k.to_string(), v); }
@@ -2731,4 +2733,13 @@ fn ui_preset_metrics(name: &str) -> Vec<(&'static str, i64)> {
     } else {
         vec![("corner_radius", 0), ("gradient", 0), ("gloss", 0), ("bevel", 0)]
     }
+}
+
+/// Ein unbekannter Schluessel des ui-Moduls, mit der Liste (wie
+/// `gui::unbekannt`; bis 2026.54 ohne Liste, Bericht 2, E2).
+#[cfg(feature = "graphics")]
+fn ui_unbekannt<'a>(befehl: &str, key: &str, keys: impl Iterator<Item = &'a String>) -> String {
+    let mut k: Vec<&str> = keys.map(|s| s.as_str()).collect();
+    k.sort();
+    format!("{}: unbekannter Schluessel '{}' (bekannt: {})", befehl, key, k.join(", "))
 }

@@ -170,8 +170,8 @@ gradient on the data, shadow on the data, short, comma.
 
 ### Themes
 
-`CHART_THEME(c, "dunkel" | "hell" | "neon" | "pastell")` (dark, light, neon,
-pastel) sets all colour roles and the palette at once. After that every single
+`CHART_THEME(c, "dark" | "light" | "neon" | "pastel")` (German too: "dunkel",
+"hell", "pastell") sets all colour roles and the palette at once. After that every single
 colour can still be overridden — a later `CHART_THEME`, however, resets them again.
 
 ## Designing the gauge

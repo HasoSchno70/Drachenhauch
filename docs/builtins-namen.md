@@ -179,6 +179,24 @@ Signaturhilfe kennen beide.
       (`SERIAL_DEVICES`, `USB_DEVICES`, `WIFI_NETWORKS`,
       `FIRMATA_DEVICES`, `WIFI_PROFILE_NAMES`, `BT_SERVICE_UUIDS`,
       `BT_CHARACTERISTIC_UUIDS`, `GUI_PALETTE_ENTRIES`).
+14. **Optionswörter:** Ein Wort aus einer festen Liste (Ausrichtung,
+    Thema, Modus, Form, Klang, Zeigerform …) liest überall derselbe Leser
+    (`argument::optionswort`).
+    - **Beide Sprachen** gelten (`"center"`/`"mitte"`, `"dark"`/`"dunkel"`,
+      `"sans-bold"`/`"sans-fett"`); Leerraum und Groß/klein zählen nicht --
+      auch nicht bei Schlüsseln (`GUI_THEME_SET("Accent", …)`,
+      `GUI_METRIC_GET("PAD")`).
+    - **Ein unbekanntes Wort ist ein Fehler** mit der Liste: „`GUI_SET_ALIGN:
+      Ausrichtung 'schraeg' gibt es nicht -- moeglich sind left (links),
+      center (mitte/zentriert/centre), right (rechts)`“. Nie ein stiller
+      Rückfall (`GUI_SET_ANCHOR(k, "oben")` setzte bis 2026.54 unten).
+    - **Getter liefern das englische Wort**, unabhängig von der Sprache des
+      Systems: `GUI_GET_ALIGN$` „center“, `GUI_BUTTON_GET_VARIANT$`
+      „primary“, `GUI_GET_SHAPE$` „pill“, `GUI_IMAGE_MODE_GET` „fit“,
+      `GUI_GET_MOTION_MODE$` „off“, `MOUSE_CURSOR_GET$`/`GUI_GET_CURSOR$`
+      „wait“, `TEXT_GET_STYLE$`/`GUI_GET_FONT_STYLE$` „bold+italic“,
+      `GUI_SOUND_LOG$` „click“, `DRAG_OUT_FILES` „copy“. Dateien
+      (`.dhform`, Stildatei) schreiben weiter ihre Form und lesen beide.
 
 
 ## Der empfohlene Weg je Bereich

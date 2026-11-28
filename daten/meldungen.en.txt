@@ -909,7 +909,6 @@ GUI_FORM_VERSION: '{}' ist an ein Widget gebunden -- die Versionsspalte fuehrt d
 {}: unbekannter Bus '{}' (sfx, music, master, speech)	{}: unknown bus '{}' (sfx, music, master, speech)
 {}: unbekannter Schluessel '{}'	{}: unknown key '{}'
 {}: unbekannte Achse '{}' (erlaubt: left_x, left_y, right_x, right_y, lt, rt)	{}: unknown axis '{}' (allowed: left_x, left_y, right_x, right_y, lt, rt)
-{}: unbekannter Modus '{}' (alpha/add/mult/subtract)	{}: unknown mode '{}' (alpha/add/mult/subtract)
 {}: unbekanntes Easing '{}' (linear, in, out, inout)	{}: unknown easing '{}' (linear, in, out, inout)
 {}: unbekanntes Preset '{}'	{}: unknown preset '{}'
 {}: der Anzeigename muss ein STRING sein	{}: the display name must be a STRING
@@ -1304,7 +1303,6 @@ GUI_TOOLBAR_SET_CHECKED: Eintrag {} ist nicht kippbar (erst GUI_TOOLBAR_CHECKABL
 GUI_TOOLBAR_ITEM_X: Eintrag {} gibt es nicht	GUI_TOOLBAR_ITEM_X: there is no entry {}
 GUI_TOOLBAR_ITEM_X: Eintrag {} steht im Ueberlauf (>>), die Leiste ist zu schmal fuer ihn -- GUI_TOOLBAR_OVERFLOW sagt, wie viele dort stehen	GUI_TOOLBAR_ITEM_X: entry {} is in the overflow (>>), the toolbar is too narrow for it -- GUI_TOOLBAR_OVERFLOW tells how many are there
 {}: Feld {} gibt es nicht ({} Felder)	{}: there is no field {} ({} fields)
-{}: Ausrichtung '{}' gibt es nicht -- links, mitte, rechts	{}: there is no alignment '{}' -- links, mitte, rechts
 GUI_STATUSBAR_ADD: Breite muss >= 0 sein (0 = teilt sich den Rest)	GUI_STATUSBAR_ADD: width must be >= 0 (0 = shares the rest)
 GUI_STATUSBAR_FIELD_X: Feld {} gibt es nicht	GUI_STATUSBAR_FIELD_X: there is no field {}
 {}: Teil {} gibt es nicht ({} Teile)	{}: there is no part {} ({} parts)
@@ -1317,10 +1315,8 @@ GUI_DOUBLE_CLICKED: nur fuer Listen, Tabellen und Baeume (GUI_LISTBOX, GUI_TABLE
 GUI_BUTTON_VARIANT: Knopfart '{}' gibt es nicht -- bekannt sind: {}	GUI_BUTTON_VARIANT: there is no button kind '{}' -- known are: {}
 {}: Zeile {} gibt es nicht (0..{})	{}: there is no row {} (0..{})
 {}: Spalte {} gibt es nicht (0..{})	{}: there is no column {} (0..{})
-GUI_TABLE_CELL_ALIGN: '{}' unbekannt -- links, mitte oder rechts	GUI_TABLE_CELL_ALIGN: '{}' unknown -- links, mitte or rechts
 GUI_TABLE_ROW_COLOR: Zeile {} gibt es nicht (0..{})	GUI_TABLE_ROW_COLOR: there is no row {} (0..{})
 GUI_TABLE_CELL_KIND: '{}' unbekannt -- text, bild, haken, balken, knopf	GUI_TABLE_CELL_KIND: '{}' unknown -- text, bild, haken, balken, knopf
-GUI_TABLE_COL_ALIGN: '{}' unbekannt -- links, mitte oder rechts	GUI_TABLE_COL_ALIGN: '{}' unknown -- links, mitte or rechts
 GUI_TABLE_COL_ALIGN: Spalte darf nicht negativ sein	GUI_TABLE_COL_ALIGN: column must not be negative
 GUI_TABLE_REMOVE_ROW: Zeile {} gibt es nicht (0..{})	GUI_TABLE_REMOVE_ROW: there is no row {} (0..{})
 {}: Zelle ({}, {}) gibt es nicht -- {} Zeilen, {} Spalten	{}: there is no cell ({}, {}) -- {} rows, {} columns
@@ -1361,7 +1357,6 @@ GUI_SET_COLOR: role muss bg/fg/border/accent/hover/pressed sein	GUI_SET_COLOR: r
 GUI_STYLE_SET: prop muss bg/fg/border/accent/hover/pressed/font/font_size sein	GUI_STYLE_SET: prop must be bg/fg/border/accent/hover/pressed/font/font_size
 GUI_APPLY_STYLE: unbekannter Style '{}'	GUI_APPLY_STYLE: unknown style '{}'
 {}: ungueltiges GUI_WINDOW-Handle {}	{}: invalid GUI_WINDOW handle {}
-GUI_SET_ALIGN: '{}' unbekannt -- links, mitte oder rechts	GUI_SET_ALIGN: '{}' unknown -- links, mitte or rechts
 GUI_SET_ALIGN: nur Beschriftung, Knopf, Textfeld und Textbereich haben eine Ausrichtung	GUI_SET_ALIGN: only labels, buttons, text fields and text areas have an alignment
 GUI_SET_WRAP: breite muss >= 0 sein (0 = aus)	GUI_SET_WRAP: width must be >= 0 (0 = off)
 GUI_SET_WRAP: nur eine Beschriftung (GUI_LABEL) kann umbrechen	GUI_SET_WRAP: only a label (GUI_LABEL) can wrap
@@ -1392,7 +1387,6 @@ GUI_RULE: an Klappliste und Kaestchen geht nur 'pflicht'	GUI_RULE: dropdowns and
 GUI_RULE: Regeln gehen an Textfeld, Textbereich, Klappliste und Kaestchen	GUI_RULE: rules apply to text fields, text areas, dropdowns and check boxes
 GUI_ERROR_LABEL: das zweite Widget muss eine Beschriftung sein	GUI_ERROR_LABEL: the second widget must be a label
 GUI_ERROR_LABEL: Feld und Beschriftung liegen in verschiedenen Fenstern	GUI_ERROR_LABEL: field and label are in different windows
-GUI_IMAGE_MODE: '{}' ist kein Modus -- strecken, einpassen, fuellen, mitte oder kacheln	GUI_IMAGE_MODE: '{}' is not a mode -- strecken, einpassen, fuellen, mitte or kacheln
 GUI_SET_CURSOR: unbekannte Form '{}' -- erwartet {} oder auto	GUI_SET_CURSOR: unknown shape '{}' -- expected {} or auto
 GUI_TREE_ICON: ungueltige Knoten-id {}	GUI_TREE_ICON: invalid node id {}
 GUI_TREE_COLOR: ungueltige Knoten-id {}	GUI_TREE_COLOR: invalid node id {}
@@ -1599,7 +1593,6 @@ FILE_SAVE_DIALOG: das zweite Argument ist der vorgeschlagene Dateiname, nicht di
 verfuegbar sind: {}	available are: {}
 SPELL_SUGGEST: hoechstens {} Vorschlaege -- erwartet 1 oder mehr	SPELL_SUGGEST: at most {} suggestions -- expected 1 or more
 {}: nur fuer Textfeld und Textbereich, nicht fuer {}	{}: only for text field and text area, not for {}
-TEXT_VISUAL$: unbekannte Richtung '{}' -- erlaubt: auto, ltr, rtl	TEXT_VISUAL$: unknown direction '{}' -- allowed: auto, ltr, rtl
 # ---------------------------------------------------------------- firmata (2026-11-05)
 {}: die Verbindung zum Board ist beendet	{}: the connection to the board has ended
 FIRMATA: das Board nimmt nichts mehr an	FIRMATA: the board no longer accepts anything
@@ -2056,10 +2049,8 @@ GUI_DOCK_SHARE: der Anteil muss groesser als 0 sein	GUI_DOCK_SHARE: the share mu
 GUI_DOCK_SET_STATE: ungueltiges JSON: {}	GUI_DOCK_SET_STATE: invalid JSON: {}
 Zeile {}: klang '{}' -- erwartet name [lautstaerke%]	line {}: klang '{}' -- expected name [volume%]
 Zeile {}: klang '{}' unbekannt -- {} oder eine Datei (.wav, .ogg)	line {}: klang '{}' unknown -- {} or a file (.wav, .ogg)
-Zeile {}: effekt '{}' unbekannt -- funken, konfetti, sterne	line {}: effekt '{}' unknown -- funken, konfetti, sterne
 {}: anzahl {} muss 1..500 sein (0 = Vorgabe)	{}: anzahl {} must be 1..500 (0 = default)
 {}: unbekannte Art	{}: unknown kind
-GUI_SET_MOTION: '{}' -- erwartet "system", "an" oder "aus"	GUI_SET_MOTION: '{}' -- expected "system", "an" or "aus"
 stildatei: keine	stylesheet: none
  -- keine Regel passt	 -- no rule matches
 GUI_CHECKED: das Widget ist kein GUI_CHECKBOX, GUI_RADIO oder GUI_TOGGLE	GUI_CHECKED: the widget is not a GUI_CHECKBOX, GUI_RADIO or GUI_TOGGLE
@@ -2410,3 +2401,8 @@ Tupel entpacken: rechts steht kein TUPLE, sondern {}	unpacking a tuple: the righ
 Operator '{}': erwartet Zahlen, erhalten {} und {}	operator '{}': expected numbers, got {} and {}
 Operator '{}': erwartet INTEGER, erhalten {} und {}	operator '{}': expected INTEGER, got {} and {}
 keine Argumente	no arguments
+{}: {} '{}' gibt es nicht -- moeglich sind {}	{}: {} '{}' does not exist -- possible are {}
+TEXT_VISUAL$: Richtung '{}' gibt es nicht -- moeglich sind auto, rtl (right/rechts), ltr (left/links)	TEXT_VISUAL$: direction '{}' does not exist -- possible are auto, rtl (right/rechts), ltr (left/links)
+GUI_IMAGE_MODE: Modus '{}' gibt es nicht -- moeglich sind stretch (strecken), fit (einpassen), fill (fuellen/cover), center (mitte), tile (kacheln)	GUI_IMAGE_MODE: mode '{}' does not exist -- possible are stretch (strecken), fit (einpassen), fill (fuellen/cover), center (mitte), tile (kacheln)
+Zeile {}: effekt '{}' unbekannt -- sparks (funken), confetti (konfetti), stars (sterne)	Line {}: effect '{}' unknown -- sparks (funken), confetti (konfetti), stars (sterne)
+GUI_SET_MOTION: Modus '{}' gibt es nicht -- moeglich sind system, on (an), off (aus)	GUI_SET_MOTION: mode '{}' does not exist -- possible are system, on (an), off (aus)

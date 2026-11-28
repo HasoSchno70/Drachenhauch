@@ -174,6 +174,24 @@ shows the new one; completion and signature help know both.
       `GUI_PALETTE_ITEMS$`) have a twin with an array (`SERIAL_DEVICES`,
       `USB_DEVICES`, `WIFI_NETWORKS`, `FIRMATA_DEVICES`, `WIFI_PROFILE_NAMES`,
       `BT_SERVICE_UUIDS`, `BT_CHARACTERISTIC_UUIDS`, `GUI_PALETTE_ENTRIES`).
+14. **Option words:** a word from a fixed list (alignment, theme, mode,
+    shape, sound, cursor shape …) is read everywhere by the same reader
+    (`argument::optionswort`).
+    - **Both languages** work (`"center"`/`"mitte"`, `"dark"`/`"dunkel"`,
+      `"sans-bold"`/`"sans-fett"`); whitespace and case do not matter --
+      not for keys either (`GUI_THEME_SET("Accent", …)`,
+      `GUI_METRIC_GET("PAD")`).
+    - **An unknown word is an error** with the list: "`GUI_SET_ALIGN:
+      alignment 'schraeg' does not exist -- possible are left (links),
+      center (mitte/zentriert/centre), right (rechts)`". Never a silent
+      fallback (`GUI_SET_ANCHOR(k, "oben")` set bottom until 2026.54).
+    - **Getters return the English word**, independent of the system
+      language: `GUI_GET_ALIGN$` "center", `GUI_BUTTON_GET_VARIANT$`
+      "primary", `GUI_GET_SHAPE$` "pill", `GUI_IMAGE_MODE_GET` "fit",
+      `GUI_GET_MOTION_MODE$` "off", `MOUSE_CURSOR_GET$`/`GUI_GET_CURSOR$`
+      "wait", `TEXT_GET_STYLE$`/`GUI_GET_FONT_STYLE$` "bold+italic",
+      `GUI_SOUND_LOG$` "click", `DRAG_OUT_FILES` "copy". Files (`.dhform`,
+      stylesheet) keep writing their form and read both.
 
 
 ## The recommended way per area
