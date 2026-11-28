@@ -235,6 +235,8 @@ Rust-Testfunktionen (741).
   abzustürzen.
 * Ton in `vm_ton.rs`, timer und scene in `vm_spiel.rs`, die gui-Dateien nach
   Themen; ohne Warnungen in jeder Feature-Kombination.
+* **Der Windows-Installer ist rund 115 MB groß** (vorher 90): Little Wonders
+  liegt als `.docx` und `.epub` bei, je etwa 12 MB.
 
 ## Was offen bleibt
 

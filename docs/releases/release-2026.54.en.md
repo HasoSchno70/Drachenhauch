@@ -230,6 +230,8 @@ functions (741).
   crashing.
 * Sound in `vm_ton.rs`, timer and scene in `vm_spiel.rs`, the gui files by
   topic; no warnings in any feature combination.
+* **The Windows installer is about 115 MB** (before 90): Little Wonders comes
+  along as `.docx` and `.epub`, about 12 MB each.
 
 ## What remains open
 
