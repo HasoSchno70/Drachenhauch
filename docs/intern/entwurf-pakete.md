@@ -158,3 +158,27 @@ nach oben gesucht; `hole` ohne `paket.json` legt sie im Arbeitsordner an.
   im Projektbaum unter `pakete/`, Umbauten ueber das Projekt lassen sie aus.
 - `DH_PATH` und die Benutzerbibliothek bleiben wie sie sind -- fuer Dinge,
   die man ueberall will und nicht versioniert.
+
+## Plan: naechste Stufen (2026-11-28)
+
+Beschlossen am 2026-11-28, nach der dritten Pruefrunde „aus einem Guss“
+anzugehen, in dieser Reihenfolge. Die Fassungen heissen weiter Jahr.Nummer.
+
+1. **Ein Verzeichnis der Pakete.** Heute muss man die Quelle kennen. Eine
+   Seite auf der Website (`tools/website.dh`) listet die Pakete mit Name,
+   Quelle (`github:…@stand#ordner`) und Beschreibung, gelesen aus einer
+   Datei im Repository. Eingereicht wird per PR oder ueber die
+   Discussions. Kein eigener Server (Entscheidung 1 bleibt). `dhrt paket
+   suche <wort>` kann dieselbe Datei lesen.
+2. **Welche Fassung ein Paket braucht.** Die `paket.json` eines Pakets
+   nennt die kleinste Fassung, mit der es laeuft (`"dhrt": ">= 2026.60"`).
+   `dhrt paket hole` und `IMPORT` melden eine zu alte Laufzeit mit beiden
+   Nummern, statt das Paket an einem fehlenden Befehl scheitern zu lassen.
+   Versionsbereiche zwischen Paketen bleiben draussen (siehe oben).
+3. **Eigene Module in Rust ohne eigenen Bau.** Ein Modul wie `json` oder
+   `serial` geht heute nur, wenn man dhrt neu baut; FFI deckt viel ab, aber
+   ohne Typen, Meldungen und Index eines eingebauten Moduls. Gesucht ist eine
+   stabile Schnittstelle fuer nachladbare Module (Befehle samt Signatur fuer
+   den Index, Handles mit Art, Meldungen im Wortlaut der Laufzeit), die dann
+   unter die Zusagen von `docs/stabilitaet.md` faellt. Der groesste Brocken:
+   erst ein eigener Entwurf, dann bauen.
