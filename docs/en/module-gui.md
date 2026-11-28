@@ -390,6 +390,7 @@ IMPORT "gui"
 | `GUI_SUBMENU(menu, label$)` | menu handle | **submenu** — opens to the right on hover, any depth |
 | `GUI_MENU_ITEM(menu, label$[, shortcut$])` | item handle | append an entry — handle for `GUI_CLICKED`; `shortcut$` (shortcut) e.g. `"Strg+S"` |
 | `GUI_MENU_SEPARATOR(menu)` | — | append a separator line |
+| `GUI_MENU_FREE(menu)` | — | free the menu with its items (bar, context, submenu): it disappears, its handles report as freed; silent when repeated |
 | `GUI_MENU_SHORTCUT(item, shortcut$)` | — | set a shortcut or remove it with `""` |
 | `GUI_MENU_ENABLE(item, on)` | — | disable an entry (grey, no click, no shortcut) or enable it |
 | `GUI_MENU_ENABLED(item)` | BOOLEAN | is the item enabled? |

@@ -88,6 +88,7 @@ Hilfslinien. Wer dieselbe Form oft braucht, nimmt ein Modell (siehe unten).
 |---|---|---|
 | `MODEL_LOAD_ANIMS(path$)` | INTEGER | Animationen aus einer Datei laden (GLTF/IQM) |
 | `MODEL_ANIM_COUNT(set)` | INTEGER | wie viele Animationen sind darin? |
+| `MODEL_ANIMS_FREE(set)` | — | die Animationen freigeben (doppelt still); danach meldet sich `set` als freigegeben |
 | `MODEL_ANIM_NAME(set, idx)` | STRING | Name einer Animation |
 | `MODEL_ANIM_FRAMES(set, idx)` | INTEGER | wie viele Einzelbilder hat sie? |
 | `MODEL_ANIMATE(model, set, anim, frame)` | — | Modell in diese Haltung bringen; `frame` läuft im Kreis |
@@ -104,6 +105,7 @@ Hilfslinien. Wer dieselbe Form oft braucht, nimmt ein Modell (siehe unten).
 | `LIGHT_SET_POS(light, x, y, z)` | — | Licht bewegen |
 | `LIGHT_SET_COLOR(light, color)` | — | Lichtfarbe ändern |
 | `LIGHT_SET_ENABLED(light [, on])` | — | einzelnes Licht an- oder ausschalten |
+| `LIGHT_FREE(light)` | — | das Licht freigeben: es geht aus, sein Handle meldet sich danach als freigegeben (doppelt still) |
 | `LIGHT_FOG(color, density)` | — | Nebel mit der Entfernung; lässt Weites verblassen |
 | `MODEL_LIT(model)` | — | dieses Modell wird beleuchtet (sonst zeichnet es flach). Die Deckkraft der Farbe gilt auch beleuchtet: `MODEL(m, x, y, z, 1.0, RGBA(80, 160, 255, 100))` ist halbdurchsichtig -- durchsichtige Modelle zuletzt zeichnen, sonst verdecken sie, was danach kommt (bis 2026.27 blieb ein beleuchtetes Modell deckend) |
 | `MODEL_PBR(model, metalness, roughness)` | — | Materialverhalten: `metalness` 0 = Kunststoff, 1 = Metall; `roughness` 0 = spiegelnd, 1 = matt |

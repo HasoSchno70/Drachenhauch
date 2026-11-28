@@ -280,6 +280,19 @@ die Reste aus `docs/intern/inkonsistenzen-runtime.md`, Zweig
   Erzeuger wie `AUDIO_TONE`, `GENTEX_RADIAL`, `GUI_TREETABLE`, `GUI_POPOVER`,
   `GUI_DIALOG` liefern ihre Art, die Bilder aus `IMAGE_LOAD_GIF` auch. Eine
   INTEGER-Variable hält weiter die Nummer.
+* `LOADSOUND`/`SOUND_LOAD` haben einen Cache wie `LOADIMAGE`: derselbe Pfad
+  liefert dasselbe Handle, solange die Datei gleich bleibt (die Doku
+  versprach ihn, die Laufzeit lud jedes Mal neu). `SOUND_FREE` gibt ihn für
+  alle frei, die ihn so geladen haben. `LOAD_ASSETS` lädt auch die Sektion
+  `sounds` (samt Alias); bis 2026.54 blieb sie still liegen.
+* Neu `LIGHT_FREE`, `MODEL_ANIMS_FREE`, `GUI_MENU_FREE` -- die drei Arten mit
+  Handle, die noch keinen Freigeber hatten.
+* `MODEL_LOAD_ANIMS` mit einer Datei, die es nicht gibt, meldet „Datei
+  … nicht gefunden“ statt „enthaelt keine Animationen“.
+* Ein Wert-Objekt (`JSON_HANDLE`, `SPRITE` …) an einem Handle-Parameter
+  meldet „Argument n erwartet ein NET_LISTENER-Handle, erhalten JSON_HANDLE“
+  (vorher „erwartet INTEGER“); die JSON-Befehle sagen „erwartet ein
+  JSON_HANDLE (aus JSON_PARSE), erhalten STRING“.
 * `PHYS2D_BODY_*` und `PHYS3D_*` nennen in der Meldung den neuen Namen
   `PHYS2D_BODY_FREE`/`PHYS3D_BODY_FREE` statt `PHYS2D_REMOVE`.
 * Der Sprachserver übersteht eine URI mit einer kaputten Prozent-Folge vor

@@ -1,6 +1,6 @@
 {
  "_comment": "Erzeugt aus docs/en und dem englischen Buch von `dhrt doku prosa` -- NICHT von Hand aendern. Der Hover nimmt sie mit DHRT_LANG=en.",
- "count": 2784,
+ "count": 2787,
  "docs": {
   "ABS": "Absolute value.",
   "ACOS": "Arc sine/cosine (x in [-1, 1])",
@@ -963,6 +963,7 @@
   "GUI_MENU_CHECKED": "BOOLEAN — state of the check mark",
   "GUI_MENU_ENABLE": "disable an entry (grey, no click, no shortcut) or enable it",
   "GUI_MENU_ENABLED": "BOOLEAN — is the item enabled?",
+  "GUI_MENU_FREE": "free the menu with its items (bar, context, submenu): it disappears, its handles report as freed; silent when repeated",
   "GUI_MENU_ICON": "icon to the left of the text (name of a built-in icon or texture handle as with GUI_ICON_BUTTON, -1 removes it)",
   "GUI_MENU_ITEM": "item handle — append an entry — handle for GUI_CLICKED; shortcut$ (shortcut) e.g. \"Strg+S\"",
   "GUI_MENU_SEPARATOR": "append a separator line",
@@ -1613,6 +1614,7 @@
   "LIGHT_ENV": "ambient light from two colours — metals reflect it",
   "LIGHT_ENV_HDR": "a real panorama from a .hdr file instead of the two-colour approximation",
   "LIGHT_FOG": "fog with distance; makes far things fade",
+  "LIGHT_FREE": "free the light: it goes out, its handle reports as freed afterwards (silent when repeated)",
   "LIGHT_POINT": "INTEGER — light from a point, like a lamp; weaker with distance: about half as bright at 4 units, a fifth at 10 (up to 2026.52 it fell off with 1/d² and was almost dark at 4 units already)",
   "LIGHT_SET_COLOR": "change the light colour",
   "LIGHT_SET_ENABLED": "switch a single light on or off",
@@ -1799,6 +1801,7 @@
   "MODBUS_WRITE_REGISTERS": "several holding registers (array of numbers, up to 123)",
   "MODEL_ANIMATE": "put the model into this pose; frame wraps around",
   "MODEL_ANIMATE_BLEND": "blend smoothly between two animations (blend 0 = all A, 1 = all B) — for walking to running without a jump",
+  "MODEL_ANIMS_FREE": "free the animations (silent when repeated); afterwards set reports as freed",
   "MODEL_ANIM_COUNT": "INTEGER — how many animations are in it?",
   "MODEL_ANIM_FRAMES": "INTEGER — how many frames does it have?",
   "MODEL_ANIM_NAME": "STRING — name of an animation",

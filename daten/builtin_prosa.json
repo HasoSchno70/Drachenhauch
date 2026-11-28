@@ -1,6 +1,6 @@
 {
  "_comment": "Erzeugt aus docs/ von `dhrt doku prosa` -- NICHT von Hand aendern. Ausfuehrlichere Texte gehoeren in builtin_docs.json (die gewinnen), Korrekturen an einer Beschreibung in das jeweilige docs/module-*.md.",
- "count": 2792,
+ "count": 2795,
  "docs": {
   "ABS": "Absolutbetrag.",
   "ACOS": "Arcus-Sinus/-Cosinus (x in [-1, 1])",
@@ -964,6 +964,7 @@
   "GUI_MENU_CHECKED": "BOOLEAN — Zustand des Häkchens",
   "GUI_MENU_ENABLE": "Eintrag sperren (grau, kein Klick, kein Kürzel) oder freigeben",
   "GUI_MENU_ENABLED": "BOOLEAN — ist der Eintrag bedienbar?",
+  "GUI_MENU_FREE": "das Menü samt Einträgen freigeben (Leiste, Kontext, Untermenü): es verschwindet, seine Handles melden sich als freigegeben; doppelt still",
   "GUI_MENU_ICON": "Sinnbild links vom Text (Name eines eingebauten Sinnbilds oder Textur-Handle wie bei GUI_ICON_BUTTON, -1 entfernt)",
   "GUI_MENU_ITEM": "Item-Handle — Eintrag anhängen — Handle für GUI_CLICKED; shortcut$ z. B. \"Strg+S\"",
   "GUI_MENU_SEPARATOR": "Trennlinie anhängen",
@@ -1614,6 +1615,7 @@
   "LIGHT_ENV": "Umgebungslicht aus zwei Farben — Metalle spiegeln es",
   "LIGHT_ENV_HDR": "echtes Panorama aus einer .hdr-Datei statt der Zwei-Farben-Näherung",
   "LIGHT_FOG": "Nebel mit der Entfernung; lässt Weites verblassen",
+  "LIGHT_FREE": "das Licht freigeben: es geht aus, sein Handle meldet sich danach als freigegeben (doppelt still)",
   "LIGHT_POINT": "INTEGER — Licht von einem Punkt aus, wie eine Lampe; mit der Entfernung schwächer: in 4 Einheiten etwa halb so hell, in 10 ein Fünftel (bis 2026.52 fiel es mit 1/d² ab und war schon in 4 Einheiten fast dunkel)",
   "LIGHT_SET_COLOR": "Lichtfarbe ändern",
   "LIGHT_SET_ENABLED": "einzelnes Licht an- oder ausschalten",
@@ -1803,6 +1805,7 @@
   "MODEL": "zeichnen",
   "MODEL_ANIMATE": "Modell in diese Haltung bringen; frame läuft im Kreis",
   "MODEL_ANIMATE_BLEND": "weich zwischen zwei Animationen überblenden (blend 0 = ganz A, 1 = ganz B) — für Gehen nach Rennen ohne Sprung",
+  "MODEL_ANIMS_FREE": "die Animationen freigeben (doppelt still); danach meldet sich set als freigegeben",
   "MODEL_ANIM_COUNT": "INTEGER — wie viele Animationen sind darin?",
   "MODEL_ANIM_FRAMES": "INTEGER — wie viele Einzelbilder hat sie?",
   "MODEL_ANIM_NAME": "STRING — Name einer Animation",

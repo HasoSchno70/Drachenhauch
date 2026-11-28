@@ -923,6 +923,12 @@ pub struct Audio {
     /// SAMPLE_FREE: der Platz bleibt gesperrt stehen, die Daten sind weg.
     sample_frei: Vec<bool>,
     sample_cache: HashMap<(usize, i64, i64), i64>,
+    /// LOADSOUND-Cache wie bei LOADIMAGE: Pfad (roh und absolut) und Alias
+    /// aus LOAD_ASSETS -> Klang, dazu Groesse und Aenderungszeit der Datei.
+    /// Bis 2026.54 versprach die Doku ihn, die Laufzeit lud jedes Mal neu
+    /// (Bericht 2, A7).
+    klang_cache: HashMap<String, i64>,
+    klang_stand: HashMap<i64, (u64, Option<std::time::SystemTime>)>,
     // Kira-Uhren fuer sample-genaues Musik-/Rhythmus-Timing (AUDIO_CLOCK_*).
     // `None` = per AUDIO_CLOCK_REMOVE entfernt (Tombstone, Index bleibt stabil;
     // Kira kennt kein remove_clock() -- nur Handle-Drop gibt die Uhr frei).
@@ -1000,7 +1006,7 @@ impl Audio {
             sfx_fx, music_fx, master_fx,
             bus_values: [BusValues::default(); 3], audio_stack: Vec::new(),
             sounds: Vec::new(), samples: Vec::new(), sample_frei: Vec::new(),
-            sample_cache: HashMap::new(), clocks: Vec::new(),
+            sample_cache: HashMap::new(), klang_cache: HashMap::new(), klang_stand: HashMap::new(), clocks: Vec::new(),
             listeners: Vec::new(), emitters: Vec::new(), mods: Vec::new(), mod_bindungen: Vec::new(), num_channels: 16,
             bands: Vec::new(), agc: 1e-4, fft_zuletzt: None,
             lofi: false, lofi_bits: 8, lofi_cutoff: 3300.0,
@@ -1136,6 +1142,7 @@ impl Audio {
         s.schleife = None;
         s.pan_anim = None;
         self.sample_cache.retain(|_, &mut v| v != idx);
+        self.klang_cache.retain(|_, v| *v != idx);
         Ok(())
     }
 
@@ -1824,12 +1831,31 @@ resonance/reverb/distortion", other)),
 
     // ================= Core SFX =================
     pub fn load_sound(&mut self, path: &str) -> Result<i64, String> {
+        // Ein Alias aus LOAD_ASSETS ist kein Pfad.
+        if let Some(&h) = self.klang_cache.get(path) {
+            if self.sound_lebt(h) && !std::path::Path::new(path).exists() { return Ok(h); }
+        }
         let resolved = crate::builtins::resolve_asset_path(path);
+        // Der Cache gilt, solange die Datei dieselbe ist (wie bei LOADIMAGE).
+        let stand = std::fs::metadata(&resolved).ok().map(|m| (m.len(), m.modified().ok()));
+        let abs = std::fs::canonicalize(&resolved).ok().map(|p| p.to_string_lossy().to_string());
+        let treffer = self.klang_cache.get(&resolved).or_else(|| abs.as_ref().and_then(|p| self.klang_cache.get(p))).copied();
+        if let Some(h) = treffer {
+            let gleich = match (self.klang_stand.get(&h), stand) { (Some(alt), Some(jetzt)) => *alt == jetzt, _ => true };
+            if gleich && self.sound_lebt(h) { return Ok(h); }
+        }
         crate::builtins::datei_da(&resolved, "LOADSOUND")?;
         let data = static_von_pfad(&resolved)
             .map_err(|e| format!("LOADSOUND: {}", e))?;
-        Ok(self.push_slot(data, 1.0))
+        let h = self.push_slot(data, 1.0);
+        if let Some(st) = stand { self.klang_stand.insert(h, st); }
+        self.klang_cache.insert(resolved.clone(), h);
+        if let Some(abs) = abs { self.klang_cache.insert(abs, h); }
+        Ok(h)
     }
+
+    /// Ein Name aus dem Manifest von LOAD_ASSETS fuer einen geladenen Klang.
+    pub fn klang_alias(&mut self, alias: &str, h: i64) { self.klang_cache.insert(alias.to_string(), h); }
 
     pub fn play_sound(&mut self, idx: i64, loops: i64, volume: f64) -> Result<(), String> {
         self.start_slot(idx, "PLAYSOUND", volume, loops, 0, FadeCurve::Linear)

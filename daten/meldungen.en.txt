@@ -584,7 +584,7 @@ TASK_START: dieses Lambda traegt Werte aus seiner Umgebung mit, und ein Auftrag 
 {} erwartet ARRAY OF STRING	{} expects ARRAY OF STRING
 {} erwartet ANIM_FSM, erhalten {}	{} expects ANIM_FSM, got {}
 {} erwartet SPRITE, erhalten {}	{} expects SPRITE, got {}
-{} erwartet JSON-Handle (aus JSON_PARSE)	{} expects a JSON handle (from JSON_PARSE)
+{}: erwartet ein JSON_HANDLE (aus JSON_PARSE), erhalten {}	{}: expected a JSON_HANDLE (from JSON_PARSE), got {}
 {} erwartet SAVE_HANDLE (aus SAVE_NEW/SAVE_LOAD)	{} expects a SAVE_HANDLE (from SAVE_NEW/SAVE_LOAD)
 {} erwartet ein XML_HANDLE (aus XML_PARSE/XML_LOAD/XML_FIND)	{} expects an XML_HANDLE (from XML_PARSE/XML_LOAD/XML_FIND)
 {} erwartet eine MAP (INI ist eine MAP OF STRING mit Punkt-Schluesseln)	{} expects a MAP (INI is a MAP OF STRING with dotted keys)
@@ -2343,3 +2343,4 @@ Eintrag {}: kein lesbarer Name: {}	entry {}: no readable name: {}
 PHYS2D_REMOVE: einen Koerper {} gibt es in dieser Welt nicht	PHYS2D_REMOVE: there is no body {} in this world
 PHYS3D_REMOVE: einen Koerper {} gibt es in dieser Welt nicht	PHYS3D_REMOVE: there is no body {} in this world
 {}-Handle	{} handle
+{}: Argument {} erwartet ein {}-Handle, erhalten {}	{}: argument {} expects a {} handle, got {}

@@ -21,7 +21,7 @@ impl Gui {
         let wi = win as usize;
         let w = self.windows.get_mut(wi).ok_or_else(|| format!("{}: erwartet GUI_WINDOW", fn_))?;
         let mi = w.menus.len();
-        w.menus.push(Menu { label, in_bar, unter: false, items: Vec::new(), auf_t: 0.0, b: Blende::default(), ziel: -1 });
+        w.menus.push(Menu { label, in_bar, unter: false, items: Vec::new(), auf_t: 0.0, b: Blende::default(), ziel: -1, frei: false });
         Ok(enc_menu(wi, mi))
     }
     /// Top-Level-Menue in der Menueleiste (z.B. "Datei").
@@ -35,8 +35,31 @@ impl Gui {
     pub(super) fn menu_mut(&mut self, h: i64, fn_: &str) -> Result<&mut Menu, String> {
         if h & MENU_FLAG == 0 || h & ITEM_FLAG != 0 { return Err(format!("{}: erwartet GUI_MENU/GUI_CONTEXT", fn_)); }
         let (wi, mi) = dec_menu(h);
-        self.windows.get_mut(wi).and_then(|w| w.menus.get_mut(mi))
-            .ok_or_else(|| crate::handle::ungueltig(fn_, "GUI_MENU", h))
+        let m = self.windows.get_mut(wi).and_then(|w| w.menus.get_mut(mi))
+            .ok_or_else(|| crate::handle::ungueltig(fn_, "GUI_MENU", h))?;
+        if m.frei { return Err(crate::handle::frei_meldung(fn_, "GUI_MENU", h, "GUI_MENU_FREE")); }
+        Ok(m)
+    }
+    /// GUI_MENU_FREE(menu): das Menue (Leiste, Kontext oder Untermenue) samt
+    /// Eintraegen freigeben -- es verschwindet, seine Handles melden sich
+    /// danach als freigegeben. Doppelt still. Bis 2026.54 gab es keinen
+    /// Freigeber (Bericht 2, A7); ein Menue ging nur mit seinem Fenster.
+    pub fn menu_free(&mut self, h: i64) -> Result<(), String> {
+        if h & MENU_FLAG == 0 || h & ITEM_FLAG != 0 { return Err("GUI_MENU_FREE: erwartet GUI_MENU/GUI_CONTEXT".into()); }
+        let (wi, mi) = dec_menu(h);
+        let w = self.windows.get_mut(wi).ok_or_else(|| crate::handle::ungueltig("GUI_MENU_FREE", "GUI_MENU", h))?;
+        let m = w.menus.get_mut(mi).ok_or_else(|| crate::handle::ungueltig("GUI_MENU_FREE", "GUI_MENU", h))?;
+        if m.frei { return Ok(()); }
+        m.frei = true;
+        m.items.clear();
+        m.in_bar = false;
+        m.unter = true;      // oeffnet nie mehr von selbst (kein Kontext, keine Leiste)
+        m.ziel = -1;
+        // Ein Eintrag, der es als Untermenue oeffnete, zeigt ins Leere.
+        for andere in w.menus.iter_mut() {
+            for it in andere.items.iter_mut() { if it.sub == mi as i32 { it.sub = -1; } }
+        }
+        Ok(())
     }
     /// Eintrag an ein Menue anhaengen -> Item-Handle (fuer GUI_CLICKED).
     pub fn add_menu_item(&mut self, menu: i64, label: String) -> Result<i64, String> {
@@ -63,7 +86,7 @@ impl Gui {
         self.menu_mut(menu, "GUI_SUBMENU")?;
         let w = &mut self.windows[wi];
         let smi = w.menus.len();
-        w.menus.push(Menu { label: label.clone(), in_bar: false, unter: true, items: Vec::new(), auf_t: 0.0, b: Blende::default(), ziel: -1 });
+        w.menus.push(Menu { label: label.clone(), in_bar: false, unter: true, items: Vec::new(), auf_t: 0.0, b: Blende::default(), ziel: -1, frei: false });
         let mut it = MenuItem::neu(label, false);
         it.sub = smi as i32;
         w.menus[mi].items.push(it);
@@ -72,6 +95,9 @@ impl Gui {
     pub(super) fn item_mut(&mut self, h: i64, fn_: &str) -> Result<&mut MenuItem, String> {
         if h & ITEM_FLAG == 0 { return Err(format!("{}: erwartet einen Menue-Eintrag (von GUI_MENU_ITEM)", fn_)); }
         let (wi, mi, ii) = dec_item(h);
+        if self.windows.get(wi).and_then(|w| w.menus.get(mi)).is_some_and(|m| m.frei) {
+            return Err(crate::handle::frei_meldung(fn_, "GUI_MENU_ITEM", h, "GUI_MENU_FREE"));
+        }
         self.windows.get_mut(wi).and_then(|w| w.menus.get_mut(mi)).and_then(|m| m.items.get_mut(ii))
             .ok_or_else(|| crate::handle::ungueltig(fn_, "GUI_MENU_ITEM", h))
     }
@@ -1114,7 +1140,7 @@ impl Gui {
             }
             if let Some(sub) = itj["items"].as_array() {
                 let smi = win.menus.len();
-                win.menus.push(Menu { label: it.label.clone(), in_bar: false, unter: true, items: Vec::new(), auf_t: 0.0, b: Blende::default(), ziel: -1 });
+                win.menus.push(Menu { label: it.label.clone(), in_bar: false, unter: true, items: Vec::new(), auf_t: 0.0, b: Blende::default(), ziel: -1, frei: false });
                 let sub_items = Self::menu_items_aus_json(win, sub);
                 win.menus[smi].items = sub_items;
                 it.sub = smi as i32;

@@ -1419,6 +1419,8 @@ pub struct Graphics {
     // Schluesselbilder ab (nicht mehr UnloadModelAnimations auf eine Kopie --
     // daran hing im 5.x-Wrapper von raylib-rs ein Use-after-free).
     model_anims: Vec<Vec<ModelAnimation>>,
+    /// Freigegebene Animationssaetze (MODEL_ANIMS_FREE).
+    anims_frei: Vec<bool>,
     // Beleuchtung (Blinn-Phong via rlights-Shader). light_shader wird beim
     // ersten LIGHT_ENABLE geladen; lights[] sind bis zu MAX_LIGHTS Lichter.
     light_shader: Option<Shader>,
@@ -1433,6 +1435,8 @@ pub struct Graphics {
     emissive: std::collections::HashMap<usize, (f32, f32, f32, f32)>,
     loc_emissive: i32,
     lights: Vec<LightData>,
+    /// Freigegebene Lichter (LIGHT_FREE) -- ihr Platz bleibt, aus.
+    light_frei: Vec<bool>,
     light_ambient: [f32; 4],
     light_fog: [f32; 4],
     light_fog_density: f32,
@@ -2430,6 +2434,7 @@ impl Graphics {
             model_frei: Vec::new(),
             model_abraeumen: Vec::new(),
             model_anims: Vec::new(),
+            anims_frei: Vec::new(),
             light_shader: None,
             normal_mapped: std::collections::HashSet::new(),
             loc_use_normal: -1,
@@ -2439,6 +2444,7 @@ impl Graphics {
             emissive: std::collections::HashMap::new(),
             loc_emissive: -1,
             lights: Vec::new(),
+            light_frei: Vec::new(),
             light_ambient: [0.1, 0.1, 0.1, 1.0],
             light_fog: [0.0, 0.0, 0.0, 1.0],
             light_fog_density: 0.0,
@@ -3696,17 +3702,27 @@ impl Graphics {
     }
     /// Laedt Skelett-Animationen (GLTF/IQM/M3D) aus einer Datei -> ANIM_SET-Index.
     pub fn load_model_anims(&mut self, path: &str) -> Result<i64, String> {
+        // Eine Datei, die es nicht gibt, meldet sich als solche -- bis 2026.54
+        // hiess es "enthaelt keine Animationen" (Bericht 2, A7).
         let resolved = crate::builtins::resolve_asset_path(path);
+        crate::builtins::datei_da(&resolved, "MODEL_LOAD_ANIMS").map_err(|e| e.replace(&resolved, path))?;
         let anims = self.rl.load_model_animations(&self.thread, resolved.as_str())
             .map_err(|_| format!("MODEL_LOAD_ANIMS: '{}' enthaelt keine Animationen", path))?;
         self.model_anims.push(anims);
+        self.anims_frei.push(false);
         Ok((self.model_anims.len() - 1) as i64)
     }
+    /// MODEL_ANIMS_FREE: die Animationen freigeben (die Handle-Regel). Bis
+    /// 2026.54 gab es keinen Freigeber (Bericht 2, A7).
+    pub fn model_anims_free(&mut self, set: i64) -> Result<(), String> {
+        if set >= 0 && self.anims_frei.get(set as usize) == Some(&true) { return Ok(()); }
+        let i = crate::handle::griff_merker("MODEL_ANIMS_FREE", "MODEL_ANIMS", "MODEL_ANIMS_FREE", set, &self.anims_frei)?;
+        self.model_anims[i] = Vec::new();
+        self.anims_frei[i] = true;
+        Ok(())
+    }
     fn check_anim(&self, set: i64, idx: i64, fn_: &str) -> Result<(usize, usize), String> {
-        let s = set as usize;
-        if set < 0 || s >= self.model_anims.len() {
-            return Err(crate::handle::ungueltig(fn_, "MODEL_ANIMS", set));
-        }
+        let s = crate::handle::griff_merker(fn_, "MODEL_ANIMS", "MODEL_ANIMS_FREE", set, &self.anims_frei)?;
         let cnt = self.model_anims[s].len() as i64;
         if idx < 0 || idx >= cnt {
             return Err(format!("{}: Animations-Index {} ausserhalb [0..{}]", fn_, idx, cnt - 1));
@@ -3715,10 +3731,7 @@ impl Graphics {
     }
     /// Anzahl Animationen im Set.
     pub fn anim_count(&self, set: i64) -> Result<i64, String> {
-        let s = set as usize;
-        if set < 0 || s >= self.model_anims.len() {
-            return Err(crate::handle::ungueltig("MODEL_ANIM_COUNT", "MODEL_ANIMS", set));
-        }
+        let s = crate::handle::griff_merker("MODEL_ANIM_COUNT", "MODEL_ANIMS", "MODEL_ANIMS_FREE", set, &self.anims_frei)?;
         Ok(self.model_anims[s].len() as i64)
     }
     /// Frame-Anzahl einer Animation.
@@ -4662,21 +4675,36 @@ impl Graphics {
             loc_color:   sh.get_shader_location(&format!("lights[{}].color", i)),
         };
         self.lights.push(ld);
+        self.light_frei.push(false);
         i as i64
     }
+    /// LIGHT_FREE: das Licht geht aus und sein Platz bleibt frei (die
+    /// Handle-Regel: doppelt still, nie vergeben ein Fehler). Bis 2026.54 gab
+    /// es keinen Freigeber (Bericht 2, A7).
+    pub fn light_free(&mut self, idx: i64) -> Result<(), String> {
+        if idx >= 0 && self.light_frei.get(idx as usize) == Some(&true) { return Ok(()); }
+        let i = crate::handle::griff_merker("LIGHT_FREE", "LIGHT", "LIGHT_FREE", idx, &self.light_frei)?;
+        self.lights[i].enabled = false;
+        self.light_frei[i] = true;
+        Ok(())
+    }
+    fn licht(&mut self, idx: i64, fn_: &str) -> Result<&mut LightData, String> {
+        let i = crate::handle::griff_merker(fn_, "LIGHT", "LIGHT_FREE", idx, &self.light_frei)?;
+        Ok(&mut self.lights[i])
+    }
     pub fn light_set_pos(&mut self, idx: i64, x: f32, y: f32, z: f32) -> Result<(), String> {
-        let l = (idx >= 0).then(|| self.lights.get_mut(idx as usize)).flatten().ok_or_else(|| crate::handle::ungueltig("LIGHT_SET_POS", "LIGHT", idx))?;
+        let l = self.licht(idx, "LIGHT_SET_POS")?;
         if l.kind == 0 { l.target = [x, y, z]; } else { l.pos = [x, y, z]; }
         Ok(())
     }
     pub fn light_set_color(&mut self, idx: i64, col_: i64) -> Result<(), String> {
         let v = col_ as u32;
-        let l = (idx >= 0).then(|| self.lights.get_mut(idx as usize)).flatten().ok_or_else(|| crate::handle::ungueltig("LIGHT_SET_COLOR", "LIGHT", idx))?;
+        let l = self.licht(idx, "LIGHT_SET_COLOR")?;
         l.color = [((v >> 16) & 0xFF) as f32 / 255.0, ((v >> 8) & 0xFF) as f32 / 255.0, (v & 0xFF) as f32 / 255.0, 1.0];
         Ok(())
     }
     pub fn light_set_enabled(&mut self, idx: i64, on: bool) -> Result<(), String> {
-        let l = (idx >= 0).then(|| self.lights.get_mut(idx as usize)).flatten().ok_or_else(|| crate::handle::ungueltig("LIGHT_SET_ENABLED", "LIGHT", idx))?;
+        let l = self.licht(idx, "LIGHT_SET_ENABLED")?;
         l.enabled = on;
         Ok(())
     }
@@ -7021,7 +7049,8 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
                 }
             }
         }
-        // "sounds" wird ignoriert (Audio = spaeterer Schritt).
+        // "sounds" laedt die VM (der Ton gehoert nicht der Grafik,
+        // `Vm::try_graphics`, "load_assets").
         Ok(count)
     }
 

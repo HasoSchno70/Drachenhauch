@@ -608,13 +608,13 @@ WEND
 
 Für animierte Sprites mit Frame-Logik siehe [Sprite-Modul](module-sprite.md). Für Effekte wie Skalieren, Rotieren, Tinten siehe [imgfx-Modul](module-imgfx.md).
 
-**Asset-Cache:** `LOADIMAGE` und `LOADSOUND` cachen ihre Ergebnisse automatisch. Mehrfache Aufrufe mit demselben (oder gleichbedeutendem) Pfad liefern dasselbe Bild zurück, ohne Disk-IO. Cache-Schlüssel sind sowohl der rohe Pfad als auch der normalisierte Absolut-Pfad, sodass verschiedene Schreibweisen (`"x.png"`, `"./x.png"`, absolut) denselben Eintrag treffen. Ein Bild gilt, solange seine Datei unverändert ist: Wurde sie inzwischen neu geschrieben (andere Größe oder Änderungszeit), lädt `LOADIMAGE` sie neu und liefert ein neues Handle; das alte bleibt gültig.
+**Asset-Cache:** `LOADIMAGE` und `LOADSOUND` cachen ihre Ergebnisse automatisch. Mehrfache Aufrufe mit demselben (oder gleichbedeutendem) Pfad liefern dasselbe Bild zurück, ohne Disk-IO. Cache-Schlüssel sind sowohl der rohe Pfad als auch der normalisierte Absolut-Pfad, sodass verschiedene Schreibweisen (`"x.png"`, `"./x.png"`, absolut) denselben Eintrag treffen. Ein Bild oder Klang gilt, solange seine Datei unverändert ist: Wurde sie inzwischen neu geschrieben (andere Größe oder Änderungszeit), lädt `LOADIMAGE`/`LOADSOUND` sie neu und liefert ein neues Handle; das alte bleibt gültig. Zwei Ladeaufrufe mit demselben Pfad liefern **dasselbe** Handle — `IMAGE_FREE`/`SOUND_FREE` gibt es für beide frei, danach lädt der nächste Aufruf neu.
 
 ## Asset-Preloader
 
 `LOAD_ASSETS(manifest_path$)` → INTEGER
 
-Lädt alle Bilder und Sounds aus einem JSON-Manifest vorab in den Cache. Nach dem Preload sind alle nachfolgenden `LOADIMAGE`/`LOADSOUND`-Aufrufe Cache-Hits (kein Disk-IO mehr). Liefert die Gesamtanzahl geladener Assets.
+Lädt alle Bilder und Sounds aus einem JSON-Manifest vorab in den Cache. Nach dem Preload sind alle nachfolgenden `LOADIMAGE`/`LOADSOUND`-Aufrufe Cache-Hits (kein Disk-IO mehr), auch über den Alias. Liefert die Gesamtanzahl geladener Assets. (Bis 2026.54 blieb die Sektion `sounds` still liegen.)
 
 **Manifest-Format:**
 

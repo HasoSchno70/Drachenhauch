@@ -173,6 +173,23 @@ pub fn arten_pruefen(name: &str, a: &[crate::value::Value]) -> Result<(), String
     Ok(())
 }
 
+/// Ist ein Befehl gescheitert und lag an einem Handle-Parameter ein
+/// Wert-Objekt (JSON_HANDLE, SPRITE ...), sagt die Meldung das in der Form
+/// einer Verwechslung. Bis 2026.54 hiess es "erwartet INTEGER (Arg 1),
+/// erhalten JSON_HANDLE" -- der Befehl will aber ein NET_LISTENER (Bericht 2,
+/// A7). Nur im Fehlerweg: der gelungene Aufruf zahlt nichts dafuer.
+pub fn wert_statt_handle(name: &str, a: &[crate::value::Value]) -> Option<String> {
+    let b = tafel().get(name)?;
+    for &(stelle, soll) in &b.nimmt {
+        let v = a.get(stelle)?;
+        if crate::typtafel::typ(v.type_name()).is_some_and(|t| t.art == crate::typtafel::Art::Wert) {
+            return Some(format!("{}: Argument {} erwartet ein {}-Handle, erhalten {}",
+                                name.to_uppercase(), stelle + 1, self::name(soll), v.type_name()));
+        }
+    }
+    None
+}
+
 /// Die Arten pruefen und die Handles zu nackten Nummern machen -- so sehen
 /// die Befehle sie.
 pub fn auspacken(name: &str, a: &[crate::value::Value]) -> Result<Vec<crate::value::Value>, String> {

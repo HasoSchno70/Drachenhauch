@@ -2270,13 +2270,16 @@ impl<'p> Vm<'p> {
     /// des Ergebnisses + 1 (0 = keine), gemerkt je Aufrufstelle
     /// (`Instr::merk`, `model::func_bauen`).
     pub(crate) fn builtin_rufen(&mut self, name: &str, a: &[Value], merk: &std::cell::Cell<u8>, liefert: usize) -> R<Value> {
-        let v = if a.iter().any(|v| matches!(v, Value::Handle(..))) && !crate::handle::roh(name) {
+        let r = if a.iter().any(|v| matches!(v, Value::Handle(..))) && !crate::handle::roh(name) {
             let a = crate::handle::auspacken(name, a)?;
-            panik_fangen(name, a.len(), || self.builtin_rufen_innen(name, &a, merk))?
+            panik_fangen(name, a.len(), || self.builtin_rufen_innen(name, &a, merk))
         } else {
-            panik_fangen(name, a.len(), || self.builtin_rufen_innen(name, a, merk))?
+            panik_fangen(name, a.len(), || self.builtin_rufen_innen(name, a, merk))
         };
-        Ok(crate::handle::taggen(v, liefert))
+        match r {
+            Ok(v) => Ok(crate::handle::taggen(v, liefert)),
+            Err(e) => Err(crate::handle::wert_statt_handle(name, a).unwrap_or(e)),
+        }
     }
 
     fn builtin_rufen_innen(&mut self, name: &str, a: &[Value], merk: &std::cell::Cell<u8>) -> R<Value> {

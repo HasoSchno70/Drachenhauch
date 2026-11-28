@@ -89,6 +89,7 @@ and guide lines. Anyone who needs the same shape often uses a model (see below).
 |---|---|---|
 | `MODEL_LOAD_ANIMS(path$)` | INTEGER | load animations from a file (GLTF/IQM) |
 | `MODEL_ANIM_COUNT(set)` | INTEGER | how many animations are in it? |
+| `MODEL_ANIMS_FREE(set)` | — | free the animations (silent when repeated); afterwards `set` reports as freed |
 | `MODEL_ANIM_NAME(set, idx)` | STRING | name of an animation |
 | `MODEL_ANIM_FRAMES(set, idx)` | INTEGER | how many frames does it have? |
 | `MODEL_ANIMATE(model, set, anim, frame)` | — | put the model into this pose; `frame` wraps around |
@@ -105,6 +106,7 @@ and guide lines. Anyone who needs the same shape often uses a model (see below).
 | `LIGHT_SET_POS(light, x, y, z)` | — | move a light |
 | `LIGHT_SET_COLOR(light, color)` | — | change the light colour |
 | `LIGHT_SET_ENABLED(light [, on])` | — | switch a single light on or off |
+| `LIGHT_FREE(light)` | — | free the light: it goes out, its handle reports as freed afterwards (silent when repeated) |
 | `LIGHT_FOG(color, density)` | — | fog with distance; makes far things fade |
 | `MODEL_LIT(model)` | — | this model is lit (otherwise it draws flat). The opacity of the colour applies when lit too: `MODEL(m, x, y, z, 1.0, RGBA(80, 160, 255, 100))` is semi-transparent -- draw transparent models last, otherwise they hide what comes after (until 2026.27 a lit model stayed opaque) |
 | `MODEL_PBR(model, metalness, roughness)` | — | material behaviour: `metalness` 0 = plastic, 1 = metal; `roughness` 0 = mirror-like, 1 = matte |

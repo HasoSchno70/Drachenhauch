@@ -866,6 +866,7 @@ impl<'p> Vm<'p> {
             }
             "gui_menu_text" => { self.gui.menu_text(gi(a,0,"GUI_MENU_TEXT")?, gs(a,1,"GUI_MENU_TEXT")?.to_string())?; Value::Nil }
             "gui_menu_separator" => { self.gui.add_menu_separator(gi(a,0,"GUI_MENU_SEPARATOR")?)?; Value::Nil }
+            "gui_menu_free" => { self.gui.menu_free(gi(a,0,"GUI_MENU_FREE")?)?; Value::Nil }
             "gui_hovered" => Value::Bool(self.gui.hovered(gi(a,0,"GUI_HOVERED")?)?),
             "gui_checked" => Value::Bool(self.gui.checked(gi(a,0,"GUI_CHECKED")?)?),
             "gui_value" => Value::Float(self.gui.value(gi(a,0,"GUI_VALUE")?)?),

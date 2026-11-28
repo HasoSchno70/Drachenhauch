@@ -146,3 +146,14 @@ TRY : TIMER_CANCEL(pr) : PRINT "still" : CATCH e : PRINT e : END TRY
 --- erwartet
 TIMER_HANDLE PROCESS SHELL_JOB
 TIMER_CANCEL: Argument 1 erwartet ein TIMER_HANDLE-Handle, erhalten ein PROCESS-Handle
+
+=== ein wert-objekt an einem handle-parameter nennt die art
+' Bis 2026.54: "NET_LISTENER_PORT: erwartet INTEGER (Arg 1), erhalten
+' JSON_HANDLE" -- der Befehl will aber ein NET_LISTENER (Bericht 2, A7).
+IMPORT "json"
+IMPORT "net"
+TRY : PRINT NET_LISTENER_PORT(JSON_PARSE("{}")) : CATCH e : PRINT e : END TRY
+TRY : PRINT JSON_GET_STRING("kein json", "x") : CATCH e : PRINT e : END TRY
+--- erwartet
+NET_LISTENER_PORT: Argument 1 erwartet ein NET_LISTENER-Handle, erhalten JSON_HANDLE
+JSON_GET_STRING: erwartet ein JSON_HANDLE (aus JSON_PARSE), erhalten STRING

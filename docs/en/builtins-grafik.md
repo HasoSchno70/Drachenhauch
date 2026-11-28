@@ -605,13 +605,13 @@ WEND
 
 For animated sprites with frame logic, see the [sprite module](module-sprite.md). For effects such as scaling, rotating, tinting, see the [imgfx module](module-imgfx.md).
 
-**Asset cache:** `LOADIMAGE` and `LOADSOUND` cache their results automatically. Repeated calls with the same (or an equivalent) path return the same image, without disk I/O. The cache keys are both the raw path and the normalized absolute path, so that different spellings (`"x.png"`, `"./x.png"`, absolute) hit the same entry. An image stays valid as long as its file is unchanged: if the file has been rewritten in the meantime (different size or modification time), `LOADIMAGE` loads it again and returns a new handle; the old one stays valid.
+**Asset cache:** `LOADIMAGE` and `LOADSOUND` cache their results automatically. Repeated calls with the same (or an equivalent) path return the same image, without disk I/O. The cache keys are both the raw path and the normalized absolute path, so that different spellings (`"x.png"`, `"./x.png"`, absolute) hit the same entry. An image or sound stays valid as long as its file is unchanged: if the file has been rewritten in the meantime (different size or modification time), `LOADIMAGE`/`LOADSOUND` loads it again and returns a new handle; the old one stays valid. Two load calls with the same path return the **same** handle — `IMAGE_FREE`/`SOUND_FREE` frees it for both, and the next call loads again.
 
 ## Asset preloader
 
 `LOAD_ASSETS(manifest_path$)` → INTEGER
 
-Preloads all images and sounds from a JSON manifest into the cache. After the preload, all subsequent `LOADIMAGE`/`LOADSOUND` calls are cache hits (no more disk I/O). Returns the total number of assets loaded.
+Preloads all images and sounds from a JSON manifest into the cache. After the preload, all subsequent `LOADIMAGE`/`LOADSOUND` calls are cache hits (no more disk I/O), also by alias. Returns the total number of assets loaded. (Until 2026.54 the `sounds` section was silently ignored.)
 
 **Manifest format:**
 

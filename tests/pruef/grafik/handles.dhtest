@@ -293,3 +293,62 @@ PRINT LEN(g); " "; TYPEOF(g[0])
 DHRT_FRAMES=2
 --- erwartet
 1 IMAGE
+
+=== licht, animationen und menue haben einen freigeber
+' Bis 2026.54 gab es fuer diese drei Arten keinen (Bericht 2, A7).
+IMPORT "g3d"
+IMPORT "gui"
+SCREEN(160, 100, "t")
+DIM l AS LIGHT = LIGHT_POINT(0, 1, 0, WHITE)
+LIGHT_FREE(l)
+LIGHT_FREE(l)
+PRINT "licht doppelt still"
+TRY : LIGHT_SET_POS(l, 1, 1, 1) : CATCH e : PRINT e : END TRY
+TRY : LIGHT_FREE(99) : CATCH e : PRINT e : END TRY
+TRY : MODEL_ANIMS_FREE(99) : CATCH e : PRINT e : END TRY
+TRY : DIM s AS MODEL_ANIMS = MODEL_LOAD_ANIMS("fehlt.glb") : CATCH e : PRINT LEFT$(e, INSTR(e, " (gesucht")) : END TRY
+DIM w AS GUI_WINDOW = GUI_WINDOW("w", 0, 0, 150, 90)
+DIM m AS GUI_MENU = GUI_MENU(w, "Datei")
+DIM it AS GUI_MENU_ITEM = GUI_MENU_ITEM(m, "Neu")
+GUI_MENU_FREE(m)
+GUI_MENU_FREE(m)
+PRINT "menue doppelt still"
+TRY : GUI_MENU_ITEM(m, "Alt") : CATCH e : PRINT e : END TRY
+TRY : GUI_MENU_TEXT(it, "x") : CATCH e : PRINT e : END TRY
+--- umgebung
+DHRT_FRAMES=2
+--- erwartet
+licht doppelt still
+LIGHT_SET_POS: das LIGHT-Handle 0 wurde mit LIGHT_FREE freigegeben
+LIGHT_FREE: ungueltiges LIGHT-Handle 99
+MODEL_ANIMS_FREE: ungueltiges MODEL_ANIMS-Handle 99
+MODEL_LOAD_ANIMS: Datei 'fehlt.glb' nicht gefunden
+menue doppelt still
+GUI_MENU_ITEM: das GUI_MENU-Handle 1152921504606846976 wurde mit GUI_MENU_FREE freigegeben
+GUI_MENU_TEXT: das GUI_MENU_ITEM-Handle 2305843009213693952 wurde mit GUI_MENU_FREE freigegeben
+
+=== loadsound hat einen cache wie loadimage, load_assets laedt auch die klaenge
+' Die Doku versprach beides; bis 2026.54 lud LOADSOUND jedes Mal neu und
+' LOAD_ASSETS liess die Sektion "sounds" still liegen (Bericht 2, A7).
+IMPORT "audio"
+IMPORT "imgfx"
+SCREEN(80, 60, "t")
+AUDIO_SAVE_WAV(AUDIO_TONE(440, 50), "a.wav")
+IMAGE_SAVE(IMAGE_NEW(4, 4), "b.png")
+DIM a AS SOUND = LOADSOUND("a.wav")
+DIM b AS SOUND = LOADSOUND("./a.wav")
+PRINT "gleich "; a = b
+SOUND_FREE(a)
+DIM c AS SOUND = LOADSOUND("a.wav")
+PRINT "nach dem freigeben neu "; c <> a
+WRITEALL("m.json", "{""images"": {""bild"": ""b.png""}, ""sounds"": {""klick"": ""a.wav""}}")
+PRINT "geladen "; LOAD_ASSETS("m.json")
+PRINT "alias "; LOADSOUND("klick") = LOADSOUND("a.wav")
+--- umgebung
+DHRT_FRAMES=2
+DHRT_NO_AUDIO=1
+--- erwartet
+gleich TRUE
+nach dem freigeben neu TRUE
+geladen 2
+alias TRUE

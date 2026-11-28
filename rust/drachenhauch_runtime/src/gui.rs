@@ -3750,6 +3750,8 @@ struct Menu {
     /// Fenster, wo kein gebundenes trifft, -2 = auf einem Reiter der
     /// Reiterleiste (GUI_CONTEXT_TABS).
     ziel: i64,
+    /// Mit GUI_MENU_FREE freigegeben: leer, nirgends zu sehen, ein Grabstein.
+    frei: bool,
 }
 
 struct MenuItem {

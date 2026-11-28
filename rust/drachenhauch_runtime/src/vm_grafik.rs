@@ -1739,7 +1739,36 @@ impl<'p> Vm<'p> {
                 g!().draw_tilemap(idx, &vals, rows, cols, tw, th, sx, sy)?;
                 Value::Nil
             }
-            "load_assets" => Value::Int(g!().load_assets(gs(a,0,"LOAD_ASSETS")?)?),
+            "load_assets" => {
+                // Bilder laedt die Grafik, Klaenge der Ton -- beide ueber ihren
+                // Cache, damit LOADIMAGE/LOADSOUND danach Treffer sind. Bis
+                // 2026.54 blieb "sounds" still liegen (Bericht 2, A7).
+                let pfad = gs(a,0,"LOAD_ASSETS")?.to_string();
+                let bilder = g!().load_assets(&pfad)?;
+                let resolved = crate::builtins::resolve_asset_path(&pfad);
+                let json: serde_json::Value = std::fs::read_to_string(&resolved).ok()
+                    .and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+                let dir = std::path::Path::new(&resolved).parent().map(|p| p.to_path_buf()).unwrap_or_default();
+                let mut klaenge = 0i64;
+                let liste: Vec<(Option<String>, String)> = match json.get("sounds") {
+                    Some(serde_json::Value::Object(o)) => o.iter()
+                        .map(|(k, v)| v.as_str().map(|p| (Some(k.clone()), p.to_string())).ok_or("LOAD_ASSETS: Pfad muss STRING sein"))
+                        .collect::<Result<_, _>>()?,
+                    Some(serde_json::Value::Array(l)) => l.iter()
+                        .map(|v| v.as_str().map(|p| (None, p.to_string())).ok_or("LOAD_ASSETS: Pfad muss STRING sein"))
+                        .collect::<Result<_, _>>()?,
+                    _ => Vec::new(),
+                };
+                if !liste.is_empty() {
+                    let au = self.audio_mut()?;
+                    for (alias, rel) in liste {
+                        let h = au.load_sound(&dir.join(&rel).to_string_lossy()).map_err(|e| e.replacen("LOADSOUND", "LOAD_ASSETS", 1))?;
+                        if let Some(al) = alias { au.klang_alias(&al, h); }
+                        klaenge += 1;
+                    }
+                }
+                Value::Int(bilder + klaenge)
+            }
 
             // --- Z-Layer ---
             "layer_define" => { g!().layer_define(gs(a,0,"LAYER_DEFINE")?, gi(a,1,"LAYER_DEFINE")? as i32); Value::Nil }
@@ -1988,6 +2017,8 @@ impl<'p> Vm<'p> {
             }
             "image_free" => { g!().image_free(gi(a,0,"IMAGE_FREE")?)?; Value::Nil }
             "model_free" => { g!().model_free(gi(a,0,"MODEL_FREE")?)?; Value::Nil }
+            "model_anims_free" => { g!().model_anims_free(gi(a,0,"MODEL_ANIMS_FREE")?)?; Value::Nil }
+            "light_free" => { g!().light_free(gi(a,0,"LIGHT_FREE")?)?; Value::Nil }
             "shader_free" => { g!().shader_free(gi(a,0,"SHADER_FREE")?)?; Value::Nil }
             "font_free" => { g!().font_free(gi(a,0,"FONT_FREE")?)?; Value::Nil }
             "rendertarget_free" => { g!().rendertarget_free(gi(a,0,"RENDERTARGET_FREE")?)?; Value::Nil }

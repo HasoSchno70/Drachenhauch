@@ -390,6 +390,7 @@ IMPORT "gui"
 | `GUI_SUBMENU(menu, label$)` | Menü-Handle | **Untermenü** — öffnet beim Überfahren rechts daneben, beliebig tief |
 | `GUI_MENU_ITEM(menu, label$[, shortcut$])` | Item-Handle | Eintrag anhängen — Handle für `GUI_CLICKED`; `shortcut$` z. B. `"Strg+S"` |
 | `GUI_MENU_SEPARATOR(menu)` | — | Trennlinie anhängen |
+| `GUI_MENU_FREE(menu)` | — | das Menü samt Einträgen freigeben (Leiste, Kontext, Untermenü): es verschwindet, seine Handles melden sich als freigegeben; doppelt still |
 | `GUI_MENU_SHORTCUT(item, shortcut$)` | — | Kürzel setzen oder mit `""` entfernen |
 | `GUI_MENU_ENABLE(item, on)` | — | Eintrag sperren (grau, kein Klick, kein Kürzel) oder freigeben |
 | `GUI_MENU_ENABLED(item)` | BOOLEAN | ist der Eintrag bedienbar? |

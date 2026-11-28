@@ -822,7 +822,7 @@ impl Gui {
                 self.windows[wi].menus.push(Menu {
                     label: mj["label"].as_str().unwrap_or("").to_string(),
                     in_bar: mj["in_bar"].as_bool().unwrap_or(true),
-                    unter: false, items: Vec::new(), auf_t: 0.0, b: Blende::default(), ziel: -1,
+                    unter: false, items: Vec::new(), auf_t: 0.0, b: Blende::default(), ziel: -1, frei: false,
                 });
                 let items = match mj["items"].as_array() {
                     Some(its) => Self::menu_items_aus_json(&mut self.windows[wi], its),

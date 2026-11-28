@@ -5387,6 +5387,11 @@
    "module": "gui"
   },
   {
+   "name": "GUI_MENU_FREE",
+   "signature": "GUI_MENU_FREE(menu: GUI_MENU)",
+   "module": "gui"
+  },
+  {
    "name": "GUI_MENU_SHORTCUT",
    "signature": "GUI_MENU_SHORTCUT(item: GUI_MENU_ITEM, shortcut$)",
    "module": "gui"
@@ -8437,6 +8442,11 @@
    "module": "g3d"
   },
   {
+   "name": "LIGHT_FREE",
+   "signature": "LIGHT_FREE(light: LIGHT)",
+   "module": "g3d"
+  },
+  {
    "name": "LIGHT_SET_POS",
    "signature": "LIGHT_SET_POS(light: LIGHT, x, y, z)",
    "module": "g3d"
@@ -9154,6 +9164,11 @@
   {
    "name": "MODEL_ANIM_COUNT",
    "signature": "MODEL_ANIM_COUNT(set: MODEL_ANIMS) AS INTEGER",
+   "module": "g3d"
+  },
+  {
+   "name": "MODEL_ANIMS_FREE",
+   "signature": "MODEL_ANIMS_FREE(set: MODEL_ANIMS)",
    "module": "g3d"
   },
   {

@@ -6154,7 +6154,7 @@ fn save_load(path: &str) -> R {
 }
 
 fn json_h<'a>(v: &'a Value, fn_: &str) -> Result<&'a Rc<RefCell<serde_json::Value>>, String> {
-    match v { Value::Json(j) => Ok(j), _ => Err(format!("{}: erwartet JSON-Handle (aus JSON_PARSE)", fn_)) }
+    match v { Value::Json(j) => Ok(j), _ => Err(format!("{}: erwartet ein JSON_HANDLE (aus JSON_PARSE), erhalten {}", fn_, v.type_name())) }
 }
 
 /// Navigiert den Pfad ("user.name" / "items.0"); Fehler wenn nicht gefunden.
