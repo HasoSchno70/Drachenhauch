@@ -205,6 +205,30 @@ doppelt still
 RENDERTARGET_BEGIN: dieses Render-Ziel wurde mit RENDERTARGET_FREE freigegeben
 RENDERTARGET_FREE: ungueltiges RENDERTARGET-Handle -5
 
+=== die render-ziele der gui sind keine handles des programms
+' GUI_WINDOW_ZOOM legt sein Ziel im selben Vorrat ab wie RENDERTARGET_NEW.
+' Bis 2026.54 nahmen RENDERTARGET_BEGIN/DRAW/CLEAR/IMAGE diese nie
+' vergebene Nummer an -- das Programm zeichnete in den Zoom-Puffer der gui
+' (Bericht 2, A6); RENDERTARGET_FREE lehnte sie schon ab.
+IMPORT "gui"
+SCREEN(300, 200, "t")
+DIM w AS GUI_WINDOW = GUI_WINDOW("w", 0, 0, 300, 180)
+GUI_WINDOW_DESIGN(w, TRUE)
+GUI_WINDOW_ZOOM(w, 2.0)
+GUI_UPDATE() : GUI_DRAW() : FLIP()
+GUI_UPDATE() : GUI_DRAW() : FLIP()
+TRY : RENDERTARGET_BEGIN(0) : RENDERTARGET_END() : PRINT "angenommen" : CATCH e : PRINT e : END TRY
+TRY : RENDERTARGET_DRAW(0, 0, 0) : PRINT "angenommen" : CATCH e : PRINT e : END TRY
+DIM r AS INTEGER : r = RENDERTARGET_NEW(8, 8)
+RENDERTARGET_BEGIN(r) : RENDERTARGET_END()
+PRINT "eigenes geht"
+--- umgebung
+DHRT_FRAMES=6
+--- erwartet
+RENDERTARGET_BEGIN: ungueltiges RENDERTARGET-Handle 0
+RENDERTARGET_DRAW: ungueltiges RENDERTARGET-Handle 0
+eigenes geht
+
 === atlas_free gibt atlas und bild frei
 IMPORT "imgfx"
 SCREEN(80, 60, "t")

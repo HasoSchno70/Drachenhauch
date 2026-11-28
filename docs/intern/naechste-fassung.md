@@ -245,6 +245,11 @@ die Reste aus `docs/intern/inkonsistenzen-runtime.md`, Zweig
   nicht schreiben kann (`.gif`), wie `IMAGE_SAVE` -- bis 2026.54 schwieg es,
   die Datei entstand nicht. `DHRT_SCREENSHOT` und der Kontaktbogen
   (`DHRT_CONTACT`) schreiben in diesen Fällen eine Warnung auf stderr.
+* `RENDERTARGET_BEGIN`/`_DRAW`/`_CLEAR`/`_IMAGE` nehmen nur Ziele aus
+  `RENDERTARGET_NEW` an. Bis 2026.54 gingen auch die Nummern der Ziele, die
+  die gui selbst anlegt (Zoom, native Fenster) -- das Programm zeichnete in
+  deren Puffer; jetzt meldet es „ungueltiges RENDERTARGET-Handle n“ wie
+  `RENDERTARGET_FREE`.
 * Der Sprachserver übersteht eine URI mit einer kaputten Prozent-Folge vor
   einem Umlaut (`%aÄ`); bis 2026.54 beendete sie `dhrt lsp`.
 

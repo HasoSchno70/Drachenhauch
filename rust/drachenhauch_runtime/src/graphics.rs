@@ -2995,9 +2995,13 @@ impl Graphics {
         self.render_targets[i].cmds.insert(0, Cmd::Clear(c));
         Ok(())
     }
+    /// Ein Render-Ziel des PROGRAMMS: im selben Vorrat liegen die Ziele der
+    /// gui (Zoom, native Fenster); deren Nummern gab RENDERTARGET_NEW nie aus.
+    /// Bis 2026.54 nahmen BEGIN/DRAW/CLEAR/IMAGE sie an -- das Programm
+    /// zeichnete in den Zoom-Puffer der gui (Bericht 2, A6).
     fn check_rt(&self, idx: i64, fn_: &str) -> Result<usize, String> {
         let i = idx as usize;
-        if idx < 0 || i >= self.render_targets.len() {
+        if idx < 0 || i >= self.render_targets.len() || !self.rt_eigene.contains(&i) {
             return Err(format!("{}: ungueltiges RENDERTARGET-Handle {}", fn_, idx));
         }
         if self.rt_frei.contains(&i) {
