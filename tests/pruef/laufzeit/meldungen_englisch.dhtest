@@ -31,7 +31,7 @@ PRINT 7 \ a
 --- umgebung
 DHRT_LANG=en
 --- fehler
-Runtime error in fall.dh:2: Integer division by zero
+fall.dh:2: Runtime error: Integer division by zero
 
 === zusammengesetzt: hinweis hinter dem strich
 ' "Variable '...' nicht deklariert (DIM fehlt?)" plus ein Anhang aus
@@ -57,7 +57,7 @@ DHRT_LANG=en
 --- stderr
 fall.dh:2: Warning: 'zaehlr' is written here, but is not declared anywhere in the program with DIM or CONST. When the program runs this line stops it ("Variable 'zaehlr' is not declared"). Did you mean 'zaehler'?
 --- fehler
-Runtime error in fall.dh:2: Variable 'zaehlr' is not declared (missing DIM?)
+fall.dh:2: Runtime error: Variable 'zaehlr' is not declared (missing DIM?)
 
 === was keine vorlage trifft bleibt deutsch
 ' Was keine Vorlage trifft, bleibt, wie es ist -- lieber der richtige Satz als
@@ -67,7 +67,7 @@ THROW "Die Zahl passt nicht"
 --- umgebung
 DHRT_LANG=en
 --- fehler
-Runtime error in fall.dh:4: Die Zahl passt nicht
+fall.dh:4: Runtime error: Die Zahl passt nicht
 
 === meldungen der befehle (runde 2)
 ' Die zweite Runde: Felder, Maps, Puffer, Text, JSON -- je ein Fehler,
@@ -91,10 +91,10 @@ NEXT
 --- datei helfer.dh
 IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 --- erwartet
-Runtime error in p.dh:1: BUFFER_NEW: size -1 is negative
-Runtime error in p.dh:1: MAPGET: key 'x' is not in the map
-Runtime error in p.dh:1: ARRAY_POP: the array is empty
-Runtime error in p.dh:1: FORMAT$: unknown specifier %q
+p.dh:1: Runtime error: BUFFER_NEW: size -1 is negative
+p.dh:1: Runtime error: MAPGET: key 'x' is not in the map
+p.dh:1: Runtime error: ARRAY_POP: the array is empty
+p.dh:1: Runtime error: FORMAT$: unknown specifier %q
 p.dh:1: Compile error: REPEAT$: expected 2 argument(s), got 1 -- usage: REPEAT$(s, n)
 
 === meldungen der gui, beispiele und zusammengesetzte (runde 3)
@@ -129,11 +129,11 @@ NEXT
 --- datei helfer.dh
 IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 --- erwartet
-Runtime error in p.dh:2: GUI_SCALE: the factor must be between 0.5 and 4.0 -- usage: GUI_SCALE(factor)
-Runtime error in p.dh:2: GUI_TEXTAREA_SET: the widget is not a GUI_TEXTAREA
-Runtime error in p.dh:2: GUI_TABLE_SORT: the widget is not a GUI_TABLE
+p.dh:2: Runtime error: GUI_SCALE: the factor must be between 0.5 and 4.0 -- usage: GUI_SCALE(factor)
+p.dh:2: Runtime error: GUI_TEXTAREA_SET: the widget is not a GUI_TEXTAREA
+p.dh:2: Runtime error: GUI_TABLE_SORT: the widget is not a GUI_TABLE
 p.dh:1: Parse error (13): There is no PRINT USING -- PRINT FORMAT$(value, "%6.2f") or f"{value:.2f}"
-Runtime error in p.dh:2: Access to a global variable that has not been set yet. Is this running as a task (`dhrt call` / TASK_START)? Then that is expected: the main program does NOT run then, so no global is set -- not even a CONST whose value is only known at run time (one with a fixed value like `CONST WIDTH = 640` is inserted by the compiler). Pass the function what it needs as parameters. In a normal run this means: the DIM of 'g' has not run yet -- is it further down in the program than the place that uses it?
+p.dh:2: Runtime error: Access to a global variable that has not been set yet. Is this running as a task (`dhrt call` / TASK_START)? Then that is expected: the main program does NOT run then, so no global is set -- not even a CONST whose value is only known at run time (one with a fixed value like `CONST WIDTH = 640` is inserted by the compiler). Pass the function what it needs as parameters. In a normal run this means: the DIM of 'g' has not run yet -- is it further down in the program than the place that uses it?
 
 === catch bekommt den deutschen text
 ' Ein Programm, das eine Meldung vergleicht, darf sich nicht nach einer
@@ -194,7 +194,7 @@ DHRT_SYSTEM_LANG=en_US.UTF-8
 --- erwartet
 en en
 --- fehler
-Runtime error in fall.dh:6: Integer division by zero
+fall.dh:6: Runtime error: Integer division by zero
 
 === ein deutsches system bleibt deutsch
 DIM a AS INTEGER : a = 0
@@ -206,7 +206,7 @@ DHRT_SYSTEM_LANG=de_AT.UTF-8
 --- erwartet
 de de
 --- fehler
-Laufzeitfehler in fall.dh:3: Integer-Division durch 0
+fall.dh:3: Laufzeitfehler: Integer-Division durch 0
 
 === ein unbekanntes system spricht englisch
 ' `C` und `POSIX` sagen nichts ueber die Sprache -- dann Englisch.

@@ -117,7 +117,10 @@ END TRY
 abgelehnt
 
 === unsinniges datum wird abgelehnt (3)
-' Ein halb erkanntes Datum wäre schlimmer als eine klare Absage --
+' Ein halb erkanntes Datum wäre schlimmer als eine klare Absage -- aber
+' "2026-8-30" ist ein ganzes Datum: der Waehler liest wie ZEIT_PARSE
+' (Bericht 2, G4; bis 2026.54 abgelehnt). Abgelehnt bleibt ein Trenner,
+' den es nicht gibt.
 IMPORT "gui"
 DIM w AS GUI_WINDOW
 w = GUI_WINDOW("T", 0, 0, 400, 300)
@@ -125,7 +128,7 @@ w = GUI_WINDOW("T", 0, 0, 400, 300)
 DIM dp AS GUI_WIDGET
 dp = GUI_DATEPICKER(w, 10, 10, 300, 220)
 TRY
-    GUI_SET_DATE(dp, "2026-8-30")
+    GUI_SET_DATE(dp, "2026/08/30")
     PRINT "angenommen"
 CATCH e
     PRINT "abgelehnt"

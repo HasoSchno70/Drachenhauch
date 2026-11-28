@@ -26,23 +26,18 @@ extern "C" {
 use raylib::core::shaders::RaylibShader;   // get_shader_location auf Shader
 use raylib::core::texture::RaylibRenderTexture2D;   // .texture() auf RenderTexture2D
 
+/// Die Handle-Regel (CLAUDE.md, Handles) fuer eine Art mit Freigabe: einen
+/// Platz, den es nie gab, und einen freigegebenen melden verschiedene Saetze
+/// (`handle::griff_merker`, dieselben wie bei allen Arten).
+fn griff(fn_: &str, art: &str, frei_befehl: &str, h: i64, frei: &[bool]) -> Result<usize, String> {
+    crate::handle::griff_merker(fn_, art, frei_befehl, h, frei)
+}
+
 /// Shader aus Quelltext, so wie raylib ihn liefert: scheitert das Uebersetzen,
 /// ist es raylibs Vorgabe-Shader. sola-raylib meldet dafuer ein `Err` ohne
 /// Shader; die Aufrufer hier pruefen selbst (`id == 0`, Vorgabe-Shader,
 /// `is_shader_valid`) und brauchen den Shader auch im Fehlerfall -- so wie
 /// `load_shader_from_memory` von raylib-rs 6.0 ihn lieferte.
-/// Die Handle-Regel (CLAUDE.md, Handles) fuer eine Art mit Freigabe: einen
-/// Platz, den es nie gab, und einen freigegebenen melden verschiedene Saetze.
-fn griff(fn_: &str, art: &str, was: &str, frei_befehl: &str, h: i64, frei: &[bool]) -> Result<usize, String> {
-    if h < 0 || h as usize >= frei.len() {
-        return Err(format!("{}: ungueltiges {}-Handle {}", fn_, art, h));
-    }
-    if frei[h as usize] {
-        return Err(format!("{}: {} wurde mit {} freigegeben", fn_, was, frei_befehl));
-    }
-    Ok(h as usize)
-}
-
 fn shader_aus_quelltext(vs: Option<&str>, fs: Option<&str>) -> Shader {
     let vs = vs.map(|t| std::ffi::CString::new(t).unwrap_or_default());
     let fs = fs.map(|t| std::ffi::CString::new(t).unwrap_or_default());
@@ -496,7 +491,7 @@ const MAX_LIGHTS: usize = 4;
 fn private_ablage() -> Option<&'static std::sync::Mutex<String>> {
     static ABLAGE: std::sync::OnceLock<Option<std::sync::Mutex<String>>> = std::sync::OnceLock::new();
     ABLAGE.get_or_init(|| {
-        (crate::umgebung::var("DHRT_CLIPBOARD").as_deref() == Ok("privat")).then(|| std::sync::Mutex::new(String::new()))
+        (matches!(crate::umgebung::var("DHRT_CLIPBOARD").as_deref().map(str::trim), Ok("private" | "privat"))).then(|| std::sync::Mutex::new(String::new()))
     }).as_ref()
 }
 
@@ -1424,6 +1419,8 @@ pub struct Graphics {
     // Schluesselbilder ab (nicht mehr UnloadModelAnimations auf eine Kopie --
     // daran hing im 5.x-Wrapper von raylib-rs ein Use-after-free).
     model_anims: Vec<Vec<ModelAnimation>>,
+    /// Freigegebene Animationssaetze (MODEL_ANIMS_FREE).
+    anims_frei: Vec<bool>,
     // Beleuchtung (Blinn-Phong via rlights-Shader). light_shader wird beim
     // ersten LIGHT_ENABLE geladen; lights[] sind bis zu MAX_LIGHTS Lichter.
     light_shader: Option<Shader>,
@@ -1438,6 +1435,8 @@ pub struct Graphics {
     emissive: std::collections::HashMap<usize, (f32, f32, f32, f32)>,
     loc_emissive: i32,
     lights: Vec<LightData>,
+    /// Freigegebene Lichter (LIGHT_FREE) -- ihr Platz bleibt, aus.
+    light_frei: Vec<bool>,
     light_ambient: [f32; 4],
     light_fog: [f32; 4],
     light_fog_density: f32,
@@ -2157,7 +2156,8 @@ fn eingebauter_pfad(pfad: &str, befehl: &str) -> Result<Option<String>, String> 
     let familie = k.split('-').next().unwrap_or("");
     if !k.contains('.') && !k.contains('/') && !k.contains('\\')
         && ["sans", "serif", "mono", "helvetica", "times", "courier", "noten"].contains(&familie) {
-        return Err(format!("{}: '{}' ist eine eingebaute Schrift, aber dieser Bau hat keine (Feature \"schriften\") -- eine .ttf-Datei angeben", befehl, pfad));
+        return Err(format!("{} -- '{}' ist eine eingebaute Schrift; eine .ttf-Datei angeben",
+                           crate::bau::fehlt_meldung(befehl, "schriften"), pfad));
     }
     Ok(None)
 }
@@ -2184,7 +2184,7 @@ fn ohne_warnungen<T>(f: impl FnOnce() -> T) -> T {
 /// Raspberry Pi.
 fn raylib_meldestufe() -> raylib::consts::TraceLogLevel {
     use raylib::consts::TraceLogLevel;
-    match std::env::var("DHRT_RAYLIB_LOG").as_deref() {
+    match crate::umgebung::var("DHRT_RAYLIB_LOG").as_deref() {
         Ok("info") | Ok("alles") => TraceLogLevel::LOG_INFO,
         _ => TraceLogLevel::LOG_WARNING,
     }
@@ -2275,8 +2275,7 @@ impl Graphics {
         let m = get_current_monitor();
         let mw = get_monitor_width(m).max(1);
         let mh = get_monitor_height(m).max(1);
-        let scale = std::env::var("DHRT_SCALE").ok()
-            .and_then(|s| s.parse::<i32>().ok()).filter(|&n| n >= 1).unwrap_or(1);
+        let scale = crate::umgebung::zahl::<i32>("DHRT_SCALE").filter(|&n| n >= 1).unwrap_or(1);
         let lw = (mw / scale).max(1);
         let lh = (mh / scale).max(1);
         self.reconfigure_raw(lw, lh, title, scale);
@@ -2308,7 +2307,7 @@ impl Graphics {
         // sein NSApplication hochfaehrt -- das Start-Ereignis kommt dort an.
         crate::finder::einhaengen();
         crate::finder::vortaeuschen();
-        let vorgetaeuscht = crate::umgebung::var("DHRT_NO_WINDOW").is_ok();
+        let vorgetaeuscht = crate::umgebung::schalter("DHRT_NO_WINDOW");
         let alter_hook = std::panic::take_hook();
         std::panic::set_hook(Box::new(|_| {}));
         let ergebnis = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
@@ -2322,8 +2321,7 @@ impl Graphics {
     fn new_impl(width: i32, height: i32, title: &str, scale: i32, hidden: bool, transparent: bool) -> Result<Graphics, String> {
         // DHRT_SCALE erlaubt es, JEDEN SCREEN-Aufruf hochskaliert zu rendern
         // (z.B. fuer scharfe Buch-Screenshots), ohne die .dh-Quelle zu aendern.
-        let scale = std::env::var("DHRT_SCALE").ok()
-            .and_then(|s| s.parse::<i32>().ok()).filter(|&n| n >= 1).unwrap_or(scale);
+        let scale = crate::umgebung::zahl::<i32>("DHRT_SCALE").filter(|&n| n >= 1).unwrap_or(scale);
         let win_w = width * scale;
         let win_h = height * scale;
         // raylib loggt sonst seinen INFO-Startup-Spam auf stdout und verschmutzt
@@ -2366,7 +2364,7 @@ impl Graphics {
         // geschoben, statt fuer eine Sekunde aufzublitzen. Das BILD stimmt
         // trotzdem -- gesichert wird der Zeichenpuffer, nicht der Bildschirm
         // (nachgemessen: derselbe Punkt, dieselbe Farbe).
-        if crate::umgebung::var("DHRT_OFFSCREEN").is_ok() {
+        if crate::umgebung::schalter("DHRT_OFFSCREEN") {
             rl.set_window_position(-3000, -3000);
         }
         rl.set_target_fps(60);
@@ -2381,18 +2379,18 @@ impl Graphics {
         web_leinwand_groesse(win_w, win_h);
         // Headless-Verifizierung: DHRT_FRAMES begrenzt die Frames, DHRT_SCREENSHOT
         // legt den PNG-Pfad fest (Screenshot beim letzten Frame).
-        let max_frames = std::env::var("DHRT_FRAMES").ok().and_then(|s| s.parse().ok());
-        let screenshot = std::env::var("DHRT_SCREENSHOT").ok();
+        let max_frames = crate::umgebung::zahl("DHRT_FRAMES");
+        let screenshot = crate::umgebung::pfad("DHRT_SCREENSHOT").map(|p| p.to_string_lossy().into_owned());
         // Kontaktbogen: DHRT_CONTACT=pfad.png. Ohne eigene Angaben verteilt er
         // DHRT_CONTACT_MAX Bilder gleichmaessig ueber DHRT_FRAMES -- man setzt
         // also im Normalfall nur zwei Umgebungsvariablen und bekommt einen
         // Ueberblick ueber den ganzen Lauf.
-        let contact_path = std::env::var("DHRT_CONTACT").ok();
-        let contact_max: usize = std::env::var("DHRT_CONTACT_MAX").ok()
+        let contact_path = crate::umgebung::pfad("DHRT_CONTACT").map(|p| p.to_string_lossy().into_owned());
+        let contact_max: usize = crate::umgebung::var("DHRT_CONTACT_MAX").ok()
             .and_then(|s| s.parse().ok()).filter(|&n: &usize| n > 0).unwrap_or(12);
-        let contact_cols: usize = std::env::var("DHRT_CONTACT_COLS").ok()
+        let contact_cols: usize = crate::umgebung::var("DHRT_CONTACT_COLS").ok()
             .and_then(|s| s.parse().ok()).filter(|&n: &usize| n > 0).unwrap_or(4);
-        let contact_every: u64 = std::env::var("DHRT_CONTACT_EVERY").ok()
+        let contact_every: u64 = crate::umgebung::var("DHRT_CONTACT_EVERY").ok()
             .and_then(|s| s.parse().ok()).filter(|&n: &u64| n > 0)
             .or_else(|| max_frames.map(|mx: u64| (mx / contact_max as u64).max(1)))
             .unwrap_or(30);
@@ -2435,6 +2433,7 @@ impl Graphics {
             model_frei: Vec::new(),
             model_abraeumen: Vec::new(),
             model_anims: Vec::new(),
+            anims_frei: Vec::new(),
             light_shader: None,
             normal_mapped: std::collections::HashSet::new(),
             loc_use_normal: -1,
@@ -2444,6 +2443,7 @@ impl Graphics {
             emissive: std::collections::HashMap::new(),
             loc_emissive: -1,
             lights: Vec::new(),
+            light_frei: Vec::new(),
             light_ambient: [0.1, 0.1, 0.1, 1.0],
             light_fog: [0.0, 0.0, 0.0, 1.0],
             light_fog_density: 0.0,
@@ -2562,7 +2562,7 @@ impl Graphics {
         // DHRT_FONT setzt einen TTF als Default-Font (scharfe Schrift in
         // Screenshots statt der pixeligen raylib-Bitmap-Schrift). Basis-Groesse
         // an die Skala gekoppelt, damit Text bei sz*scale knackig bleibt.
-        if let Ok(fp) = std::env::var("DHRT_FONT") {
+        if let Ok(fp) = crate::umgebung::var("DHRT_FONT") {
             if !fp.is_empty() {
                 let bake = (32 * scale.max(1)).clamp(32, 256);
                 if let Ok(h) = g.load_font_ext(&fp, bake) {
@@ -2818,7 +2818,7 @@ impl Graphics {
     /// gui, die mit ihr zeichnet, bekommt die eingebaute zu sehen.
     pub fn font_free(&mut self, h: i64) -> Result<(), String> {
         if h >= 0 && (h as usize) < self.font_frei.len() && self.font_frei[h as usize] { return Ok(()); }
-        let i = griff("FONT_FREE", "FONT", "diese Schrift", "FONT_FREE", h, &self.font_frei)?;
+        let i = griff("FONT_FREE", "FONT", "FONT_FREE", h, &self.font_frei)?;
         // Die Schnitte, die aus ihr geladen wurden, gehoeren ihr.
         let schnitte: Vec<i64> = self.schnitte.iter()
             .filter(|((b, _), (v, _))| *b == h && *v != h).map(|(_, (v, _))| *v).collect();
@@ -2891,8 +2891,7 @@ impl Graphics {
     /// sichtbar machen und auf die gewuenschte Groesse/Titel umstellen, statt ein
     /// zweites raylib-Fenster zu erzeugen (raylib paniced bei Doppel-Init).
     pub fn reconfigure(&mut self, width: i32, height: i32, title: &str, scale: i32) {
-        let scale = std::env::var("DHRT_SCALE").ok()
-            .and_then(|s| s.parse::<i32>().ok()).filter(|&n| n >= 1).unwrap_or(scale);
+        let scale = crate::umgebung::zahl::<i32>("DHRT_SCALE").filter(|&n| n >= 1).unwrap_or(scale);
         self.reconfigure_raw(width, height, title, scale);
     }
 
@@ -2930,8 +2929,7 @@ impl Graphics {
         let m = get_current_monitor();
         let mw = get_monitor_width(m).max(1);
         let mh = get_monitor_height(m).max(1);
-        let scale = std::env::var("DHRT_SCALE").ok()
-            .and_then(|s| s.parse::<i32>().ok()).filter(|&n| n >= 1).unwrap_or(1);
+        let scale = crate::umgebung::zahl::<i32>("DHRT_SCALE").filter(|&n| n >= 1).unwrap_or(1);
         let lw = (mw / scale).max(1);
         let lh = (mh / scale).max(1);
         self.reconfigure_raw(lw, lh, title, scale);
@@ -2964,7 +2962,7 @@ impl Graphics {
     pub fn rendertarget_free(&mut self, idx: i64) -> Result<(), String> {
         if idx >= 0 && self.rt_frei.contains(&(idx as usize)) { return Ok(()); }
         if idx < 0 || !self.rt_eigene.contains(&(idx as usize)) {
-            return Err(format!("RENDERTARGET_FREE: ungueltiges RENDERTARGET-Handle {}", idx));
+            return Err(crate::handle::ungueltig("RENDERTARGET_FREE", "RENDERTARGET", idx));
         }
         let i = idx as usize;
         if self.active_rt == Some(i) {
@@ -2995,13 +2993,17 @@ impl Graphics {
         self.render_targets[i].cmds.insert(0, Cmd::Clear(c));
         Ok(())
     }
+    /// Ein Render-Ziel des PROGRAMMS: im selben Vorrat liegen die Ziele der
+    /// gui (Zoom, native Fenster); deren Nummern gab RENDERTARGET_NEW nie aus.
+    /// Bis 2026.54 nahmen BEGIN/DRAW/CLEAR/IMAGE sie an -- das Programm
+    /// zeichnete in den Zoom-Puffer der gui (Bericht 2, A6).
     fn check_rt(&self, idx: i64, fn_: &str) -> Result<usize, String> {
         let i = idx as usize;
-        if idx < 0 || i >= self.render_targets.len() {
-            return Err(format!("{}: ungueltiges RENDERTARGET-Handle {}", fn_, idx));
+        if idx < 0 || i >= self.render_targets.len() || !self.rt_eigene.contains(&i) {
+            return Err(crate::handle::ungueltig(fn_, "RENDERTARGET", idx));
         }
         if self.rt_frei.contains(&i) {
-            return Err(format!("{}: dieses Render-Ziel wurde mit RENDERTARGET_FREE freigegeben", fn_));
+            return Err(crate::handle::frei_meldung(fn_, "RENDERTARGET", idx, "RENDERTARGET_FREE"));
         }
         Ok(i)
     }
@@ -3675,7 +3677,7 @@ impl Graphics {
     /// gehoeren dem Bild bzw. dem Licht, nicht dem Modell.
     pub fn model_free(&mut self, idx: i64) -> Result<(), String> {
         if idx < 0 || idx as usize >= self.models.len() {
-            return Err(format!("MODEL_FREE: ungueltiges MODEL-Handle {}", idx));
+            return Err(crate::handle::ungueltig("MODEL_FREE", "MODEL", idx));
         }
         let i = idx as usize;
         if self.model_frei[i] { return Ok(()); }
@@ -3697,17 +3699,27 @@ impl Graphics {
     }
     /// Laedt Skelett-Animationen (GLTF/IQM/M3D) aus einer Datei -> ANIM_SET-Index.
     pub fn load_model_anims(&mut self, path: &str) -> Result<i64, String> {
+        // Eine Datei, die es nicht gibt, meldet sich als solche -- bis 2026.54
+        // hiess es "enthaelt keine Animationen" (Bericht 2, A7).
         let resolved = crate::builtins::resolve_asset_path(path);
+        crate::builtins::datei_da(&resolved, "MODEL_LOAD_ANIMS").map_err(|e| e.replace(&resolved, path))?;
         let anims = self.rl.load_model_animations(&self.thread, resolved.as_str())
             .map_err(|_| format!("MODEL_LOAD_ANIMS: '{}' enthaelt keine Animationen", path))?;
         self.model_anims.push(anims);
+        self.anims_frei.push(false);
         Ok((self.model_anims.len() - 1) as i64)
     }
+    /// MODEL_ANIMS_FREE: die Animationen freigeben (die Handle-Regel). Bis
+    /// 2026.54 gab es keinen Freigeber (Bericht 2, A7).
+    pub fn model_anims_free(&mut self, set: i64) -> Result<(), String> {
+        if set >= 0 && self.anims_frei.get(set as usize) == Some(&true) { return Ok(()); }
+        let i = crate::handle::griff_merker("MODEL_ANIMS_FREE", "MODEL_ANIMS", "MODEL_ANIMS_FREE", set, &self.anims_frei)?;
+        self.model_anims[i] = Vec::new();
+        self.anims_frei[i] = true;
+        Ok(())
+    }
     fn check_anim(&self, set: i64, idx: i64, fn_: &str) -> Result<(usize, usize), String> {
-        let s = set as usize;
-        if set < 0 || s >= self.model_anims.len() {
-            return Err(format!("{}: ungueltiges ANIM_SET-Handle {}", fn_, set));
-        }
+        let s = crate::handle::griff_merker(fn_, "MODEL_ANIMS", "MODEL_ANIMS_FREE", set, &self.anims_frei)?;
         let cnt = self.model_anims[s].len() as i64;
         if idx < 0 || idx >= cnt {
             return Err(format!("{}: Animations-Index {} ausserhalb [0..{}]", fn_, idx, cnt - 1));
@@ -3716,10 +3728,7 @@ impl Graphics {
     }
     /// Anzahl Animationen im Set.
     pub fn anim_count(&self, set: i64) -> Result<i64, String> {
-        let s = set as usize;
-        if set < 0 || s >= self.model_anims.len() {
-            return Err(format!("MODEL_ANIM_COUNT: ungueltiges ANIM_SET-Handle {}", set));
-        }
+        let s = crate::handle::griff_merker("MODEL_ANIM_COUNT", "MODEL_ANIMS", "MODEL_ANIMS_FREE", set, &self.anims_frei)?;
         Ok(self.model_anims[s].len() as i64)
     }
     /// Frame-Anzahl einer Animation.
@@ -3890,10 +3899,10 @@ impl Graphics {
     fn check_model(&self, idx: i64, fn_: &str) -> Result<usize, String> {
         let i = idx as usize;
         if idx < 0 || i >= self.models.len() {
-            return Err(format!("{}: ungueltiges MODEL-Handle {}", fn_, idx));
+            return Err(crate::handle::ungueltig(fn_, "MODEL", idx));
         }
         if self.model_frei[i] {
-            return Err(format!("{}: dieses Modell wurde mit MODEL_FREE freigegeben", fn_));
+            return Err(crate::handle::frei_meldung(fn_, "MODEL", idx, "MODEL_FREE"));
         }
         Ok(i)
     }
@@ -4663,21 +4672,36 @@ impl Graphics {
             loc_color:   sh.get_shader_location(&format!("lights[{}].color", i)),
         };
         self.lights.push(ld);
+        self.light_frei.push(false);
         i as i64
     }
+    /// LIGHT_FREE: das Licht geht aus und sein Platz bleibt frei (die
+    /// Handle-Regel: doppelt still, nie vergeben ein Fehler). Bis 2026.54 gab
+    /// es keinen Freigeber (Bericht 2, A7).
+    pub fn light_free(&mut self, idx: i64) -> Result<(), String> {
+        if idx >= 0 && self.light_frei.get(idx as usize) == Some(&true) { return Ok(()); }
+        let i = crate::handle::griff_merker("LIGHT_FREE", "LIGHT", "LIGHT_FREE", idx, &self.light_frei)?;
+        self.lights[i].enabled = false;
+        self.light_frei[i] = true;
+        Ok(())
+    }
+    fn licht(&mut self, idx: i64, fn_: &str) -> Result<&mut LightData, String> {
+        let i = crate::handle::griff_merker(fn_, "LIGHT", "LIGHT_FREE", idx, &self.light_frei)?;
+        Ok(&mut self.lights[i])
+    }
     pub fn light_set_pos(&mut self, idx: i64, x: f32, y: f32, z: f32) -> Result<(), String> {
-        let l = self.lights.get_mut(idx as usize).ok_or("LIGHT_SET_POS: ungueltiger Licht-Index")?;
+        let l = self.licht(idx, "LIGHT_SET_POS")?;
         if l.kind == 0 { l.target = [x, y, z]; } else { l.pos = [x, y, z]; }
         Ok(())
     }
     pub fn light_set_color(&mut self, idx: i64, col_: i64) -> Result<(), String> {
         let v = col_ as u32;
-        let l = self.lights.get_mut(idx as usize).ok_or("LIGHT_SET_COLOR: ungueltiger Licht-Index")?;
+        let l = self.licht(idx, "LIGHT_SET_COLOR")?;
         l.color = [((v >> 16) & 0xFF) as f32 / 255.0, ((v >> 8) & 0xFF) as f32 / 255.0, (v & 0xFF) as f32 / 255.0, 1.0];
         Ok(())
     }
     pub fn light_set_enabled(&mut self, idx: i64, on: bool) -> Result<(), String> {
-        let l = self.lights.get_mut(idx as usize).ok_or("LIGHT_SET_ENABLED: ungueltiger Licht-Index")?;
+        let l = self.licht(idx, "LIGHT_SET_ENABLED")?;
         l.enabled = on;
         Ok(())
     }
@@ -5812,7 +5836,7 @@ impl Graphics {
     /// Handle pruefen: -1 = eingebaute Schrift, sonst eine geladene.
     fn font_handle_ok(&self, h: i64, fn_: &str) -> Result<(), String> {
         if h == -1 { return Ok(()); }
-        griff(fn_, "FONT", "diese Schrift", "FONT_FREE", h, &self.font_frei).map(|_| ())
+        griff(fn_, "FONT", "FONT_FREE", h, &self.font_frei).map(|_| ())
     }
 
     /// FONT_HAS_GLYPH: hat die Schrift selbst ein Zeichen dafuer? Dieselbe
@@ -5954,6 +5978,12 @@ impl Graphics {
         Ok((self.textures.len() - 1) as i64)
     }
 
+    /// Ein IMAGE-Handle fuer einen Befehl, der es nur merkt (GUI_SET_IMAGE):
+    /// lebt es, oder die passende Meldung.
+    pub fn bild_pruefen(&self, idx: i64, fn_: &str) -> Result<(), String> {
+        if self.tex_ok(idx) { Ok(()) } else { Err(self.tex_fehler(idx, fn_)) }
+    }
+
     /// Lebt dieses IMAGE-Handle noch?
     fn tex_ok(&self, idx: i64) -> bool {
         idx >= 0 && (idx as usize) < self.textures.len() && !self.tex_frei[idx as usize]
@@ -5964,9 +5994,9 @@ impl Graphics {
     /// anderen haelt, sucht an der falschen Stelle.
     fn tex_fehler(&self, idx: i64, fn_: &str) -> String {
         if idx >= 0 && (idx as usize) < self.textures.len() && self.tex_frei[idx as usize] {
-            format!("{}: dieses Bild wurde mit IMAGE_FREE freigegeben", fn_)
+            crate::handle::frei_meldung(fn_, "IMAGE", idx, "IMAGE_FREE")
         } else {
-            format!("{}: ungueltiges IMAGE-Handle {}", fn_, idx)
+            crate::handle::ungueltig(fn_, "IMAGE", idx)
         }
     }
 
@@ -6814,19 +6844,6 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     /// sichern (`AUDIO_SAVE_WAV`), Bild bis hierher gar nicht -- `SAVESCREENSHOT`
     /// sichert den BILDSCHIRM, nicht ein Bild.
     pub fn image_save(&mut self, idx: i64, pfad: &str, ohne_alpha: bool) -> Result<(), String> {
-        const ENDUNGEN: [&str; 4] = ["png", "bmp", "jpg", "tga"];
-        let endung = std::path::Path::new(pfad).extension()
-            .and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
-        if !ENDUNGEN.contains(&endung.as_str()) {
-            return Err(std::format!(
-                "IMAGE_SAVE: '{}' -- die Endung entscheidet ueber das Format, moeglich sind {}",
-                pfad, ENDUNGEN.join(", ")));
-        }
-        // Ob die Datei vorher schon da war, muss VOR dem Schreiben feststehen:
-        // die Bindung wirft raylibs Erfolgs-Flag weg (`export_image` liefert
-        // `()`), es bleibt also nur, hinterher an der Datei nachzusehen -- und
-        // eine stehengebliebene alte Datei sonst als Erfolg zu lesen.
-        let vorher = std::fs::metadata(pfad).ok().map(|m| (m.len(), m.modified().ok()));
         let img = self.src_image(idx, "IMAGE_SAVE")?;
         if ohne_alpha {
             // Ohne Deckkraft-Kanal (RGB): Druckdienste lehnen ein PNG mit
@@ -6835,16 +6852,9 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
             // legt das Bild vorher mit IMAGE_DRAW_IMAGE auf ein deckendes.
             let mut kopie = img.clone();
             kopie.set_format(raylib::consts::PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8);
-            kopie.export_image(pfad);
+            bild_schreiben(&kopie, pfad, "IMAGE_SAVE")
         } else {
-            img.export_image(pfad);
-        }
-        match std::fs::metadata(pfad) {
-            Ok(m) if m.len() > 0
-                && Some((m.len(), m.modified().ok())) != vorher => Ok(()),
-            _ => Err(std::format!(
-                "IMAGE_SAVE: '{}' liess sich nicht schreiben (Verzeichnis vorhanden? schreibbar?)",
-                pfad)),
+            bild_schreiben(&img, pfad, "IMAGE_SAVE")
         }
     }
 
@@ -7017,9 +7027,8 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     // --- LOAD_ASSETS: Bilder aus JSON-Manifest vorladen (Alias/Pfad-Cache) ---
     pub fn load_assets(&mut self, manifest_path: &str) -> Result<i64, String> {
         let resolved = crate::builtins::resolve_asset_path(manifest_path);
+        let text = crate::builtins::text_lesen(manifest_path, None, "LOAD_ASSETS")?;
         let manifest_path = resolved.as_str();
-        let text = std::fs::read_to_string(manifest_path)
-            .map_err(|_| format!("LOAD_ASSETS: Manifest nicht gefunden: {}", manifest_path))?;
         let json: serde_json::Value = serde_json::from_str(&text)
             .map_err(|e| format!("LOAD_ASSETS: Manifest-Lesefehler '{}': {}", manifest_path, e))?;
         let dir = std::path::Path::new(manifest_path).parent().map(|p| p.to_path_buf()).unwrap_or_default();
@@ -7042,16 +7051,16 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
                 }
             }
         }
-        // "sounds" wird ignoriert (Audio = spaeterer Schritt).
+        // "sounds" laedt die VM (der Ton gehoert nicht der Grafik,
+        // `Vm::try_graphics`, "load_assets").
         Ok(count)
     }
 
     // --- Sprite-Atlas ---
     pub fn atlas_load(&mut self, manifest_path: &str) -> Result<i64, String> {
         let resolved = crate::builtins::resolve_asset_path(manifest_path);
+        let text = crate::builtins::text_lesen(manifest_path, None, "ATLAS_LOAD")?;
         let manifest_path = resolved.as_str();
-        let text = std::fs::read_to_string(manifest_path)
-            .map_err(|_| format!("ATLAS_LOAD: Manifest nicht gefunden: {}", manifest_path))?;
         let json: serde_json::Value = serde_json::from_str(&text)
             .map_err(|e| format!("ATLAS_LOAD: {}", e))?;
         let dir = std::path::Path::new(manifest_path).parent().map(|p| p.to_path_buf()).unwrap_or_default();
@@ -7077,7 +7086,7 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     /// anderer Atlas es noch braucht). Still, auch doppelt.
     pub fn atlas_free(&mut self, idx: i64) -> Result<(), String> {
         if idx >= 0 && (idx as usize) < self.atlas_frei.len() && self.atlas_frei[idx as usize] { return Ok(()); }
-        let i = griff("ATLAS_FREE", "ATLAS", "dieser Atlas", "ATLAS_FREE", idx, &self.atlas_frei)?;
+        let i = griff("ATLAS_FREE", "SPRITE_ATLAS", "ATLAS_FREE", idx, &self.atlas_frei)?;
         self.atlas_frei[i] = true;
         self.atlases[i].frames.clear();
         let tex = self.atlases[i].tex_idx;
@@ -7088,7 +7097,7 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     pub fn atlas_draw(&mut self, atlas: i64, name: &str, x: i32, y: i32, flip_h: bool,
                       flip_v: bool, tint: Option<i64>) -> Result<(), String> {
         let (tex, sx, sy, sw, sh) = {
-            let k = griff("ATLAS_DRAW", "ATLAS", "dieser Atlas", "ATLAS_FREE", atlas, &self.atlas_frei)?;
+            let k = griff("ATLAS_DRAW", "SPRITE_ATLAS", "ATLAS_FREE", atlas, &self.atlas_frei)?;
             let a = &self.atlases[k];
             let &(sx, sy, sw, sh) = a.frames.get(name)
                 .ok_or_else(|| format!("ATLAS_DRAW: Sprite '{}' nicht im Atlas", name))?;
@@ -7672,9 +7681,7 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         if self.auto_recording {
             return Err("AUTOMATION_PLAY: laeuft noch eine Aufnahme (erst AUTOMATION_STOP)".into());
         }
-        if !std::path::Path::new(path).exists() {
-            return Err(format!("AUTOMATION_PLAY: '{}' nicht gefunden", path));
-        }
+        crate::builtins::datei_da(path, "AUTOMATION_PLAY")?;
         // Hinweis: die alte Liste wird beim Zuweisen unten freigegeben. raylib
         // haelt zwar noch seinen internen Zeiger darauf, liest ihn aber NUR
         // waehrend einer laufenden Aufnahme -- und eine solche schliesst der
@@ -7982,7 +7989,7 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     pub fn fps(&self) -> i64 { self.rl.get_fps() as i64 }
     pub fn set_target_fps(&mut self, n: i64) { self.rl.set_target_fps(n.max(0) as u32); }
     pub fn set_window_title(&mut self, title: &str) { self.titel = title.to_string(); self.rl.set_window_title(&self.thread, title); }
-    pub fn save_screenshot(&mut self, path: &str) { self.write_screenshot(path); }
+    pub fn save_screenshot(&mut self, path: &str) -> Result<(), String> { self.write_screenshot(path, "SAVESCREENSHOT") }
 
     /// Schreibt einen Screenshot robust unter `path` (relativ = zum cwd).
     /// raylibs `take_screenshot` stellt intern `CORE.Storage.basePath` voran und
@@ -8042,7 +8049,9 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         let abs = if p.is_absolute() { p.to_path_buf() }
                   else { std::env::current_dir().map(|d| d.join(p)).unwrap_or_else(|_| p.to_path_buf()) };
         let abs = crate::strip_extended_prefix(abs);
-        blatt.export_image(&abs.to_string_lossy());
+        if let Err(e) = bild_schreiben(&blatt, &abs.to_string_lossy(), "DHRT_CONTACT") {
+            eprintln!("{}", crate::meldung::t(&e));
+        }
     }
 
     // --- GFX_PUSH / GFX_POP ------------------------------------------------
@@ -8134,7 +8143,7 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     /// Wie tief ist der Stapel? (Zum Pruefen im Test und fuer Fehlersuche.)
     pub fn gfx_depth(&self) -> i64 { self.gfx_stack.len() as i64 }
 
-    fn write_screenshot(&mut self, path: &str) {
+    fn write_screenshot(&mut self, path: &str, befehl: &str) -> Result<(), String> {
         let p = std::path::Path::new(path);
         let abs = if p.is_absolute() {
             p.to_path_buf()
@@ -8143,7 +8152,9 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         };
         let abs = crate::strip_extended_prefix(abs);
         let img = self.rl.load_image_from_screen(&self.thread);
-        img.export_image(&abs.to_string_lossy());
+        // Die Meldung nennt den Pfad, wie das Programm ihn schrieb.
+        bild_schreiben(&img, &abs.to_string_lossy(), befehl)
+            .map_err(|e| e.replace(&*abs.to_string_lossy(), path))
     }
     /// SET_FULLSCREEN(an) -- Vollbild an/aus, OHNE raylibs `toggle_fullscreen()`
     /// (exklusiver Video-Mode-Wechsel): der ist auf manchen Setups unzuverlaessig
@@ -8478,9 +8489,9 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     /// Ein Shader-Handle des Programms (nicht der eigene Nebel-Shader).
     fn check_shader(&self, h: i64, fn_: &str) -> Result<usize, String> {
         if self.nebel_sh > 0 && h == self.nebel_sh - 1 {
-            return Err(format!("{}: ungueltiges SHADER-Handle {}", fn_, h));
+            return Err(crate::handle::ungueltig(fn_, "SHADER", h));
         }
-        griff(fn_, "SHADER", "dieser Shader", "SHADER_FREE", h, &self.shader_frei)
+        griff(fn_, "SHADER", "SHADER_FREE", h, &self.shader_frei)
     }
 
     /// SHADER_FREE: still, auch doppelt. Laeuft er als POSTFX, ist der aus.
@@ -9171,7 +9182,9 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         // Headless-Screenshot beim Erreichen der Frame-Grenze.
         if let (Some(mx), Some(path), false) = (self.max_frames, self.screenshot.clone(), self.shot_taken) {
             if self.frame_count >= mx {
-                self.write_screenshot(&path);
+                if let Err(e) = self.write_screenshot(&path, "DHRT_SCREENSHOT") {
+                    eprintln!("{}", crate::meldung::t(&e));
+                }
                 self.shot_taken = true;
                 // `dhrt bild`: das Bild ist gesichert, mehr war nicht verlangt.
                 // Ohne das liefe ein Programm, das nicht nach QUITREQUESTED
@@ -11576,6 +11589,17 @@ pub fn zeiger_form(name: &str) -> Option<&'static str> {
     })
 }
 
+/// Die Zeigerform englisch fuer die Getter (Regel 14): intern heissen die
+/// selbst gezeichneten deutsch ("warten", "stift"), MOUSE_CURSOR_GET$ und
+/// GUI_GET_CURSOR$ lieferten bis 2026.54 beides gemischt.
+pub fn zeiger_englisch(n: &str) -> &str {
+    match n {
+        "warten" => "wait", "arbeitet" => "progress", "hilfe" => "help",
+        "kopieren" => "copy", "stift" => "pencil", "pipette" => "picker",
+        _ => n,
+    }
+}
+
 /// Ein gestrichelter Zug fuer die PDF-Vorschau: Punkte, Strich und Luecke in
 /// Bildpunkten; die Folge laeuft ueber die Ecken weiter wie im PDF.
 #[cfg(feature = "pdf")]
@@ -11628,4 +11652,31 @@ pub fn torus_fuer_raylib(radius: f32, dicke: f32) -> (f32, f32) {
 pub fn knoten_fuer_raylib(radius: f32, dicke: f32) -> (f32, f32) {
     let groesse = radius / 0.85;
     ((dicke / (0.2 * groesse)).clamp(0.5, 1.0), groesse)
+}
+
+/// Ein Bild in eine Datei schreiben -- EIN Weg fuer IMAGE_SAVE,
+/// SAVESCREENSHOT, `DHRT_SCREENSHOT` und den Kontaktbogen. Die Endung
+/// entscheidet ueber das Format; ob es geklappt hat, sagt nur die Datei
+/// selbst (die Bindung wirft raylibs Erfolgs-Flag weg, `export_image` liefert
+/// `()`), darum wird VOR dem Schreiben festgehalten, was vorher da war -- eine
+/// stehengebliebene alte Datei gilt sonst als Erfolg. Bis 2026.54 schwieg
+/// SAVESCREENSHOT bei fehlendem Ordner und bei `.gif` (Bericht 2, C6).
+fn bild_schreiben(img: &Image, pfad: &str, befehl: &str) -> Result<(), String> {
+    const ENDUNGEN: [&str; 4] = ["png", "bmp", "jpg", "tga"];
+    let endung = std::path::Path::new(pfad).extension()
+        .and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if !ENDUNGEN.contains(&endung.as_str()) {
+        return Err(std::format!(
+            "{}: '{}' -- die Endung entscheidet ueber das Format, moeglich sind {}",
+            befehl, pfad, ENDUNGEN.join(", ")));
+    }
+    let vorher = std::fs::metadata(pfad).ok().map(|m| (m.len(), m.modified().ok()));
+    img.export_image(pfad);
+    match std::fs::metadata(pfad) {
+        Ok(m) if m.len() > 0
+            && Some((m.len(), m.modified().ok())) != vorher => Ok(()),
+        _ => Err(std::format!(
+            "{}: '{}' liess sich nicht schreiben (Verzeichnis vorhanden? schreibbar?)",
+            befehl, pfad)),
+    }
 }

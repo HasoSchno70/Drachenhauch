@@ -68,12 +68,7 @@ const EIGENE_KOPFZEILEN: [&str; 3] = ["content-type", "content-length", "connect
 /// frei gewaehlte Kopfzeile (oder gleich einen Rumpf) in die Antwort.
 pub fn kopfzeile_setzen(s: &mut Server, name: &str, wert: &str) -> Result<(), String> {
     let n = name.trim();
-    if n.is_empty() || !n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
-        return Err(format!("HTTPD_SET_HEADER: ungueltiger Name '{}' (erlaubt: Buchstaben, Ziffern, - und _)", name));
-    }
-    if wert.contains('\r') || wert.contains('\n') {
-        return Err("HTTPD_SET_HEADER: der Wert darf keinen Zeilenumbruch enthalten".into());
-    }
+    crate::kodierung::kopfzeile_pruefen("HTTPD_SET_HEADER", n, wert)?;
     if EIGENE_KOPFZEILEN.contains(&n.to_lowercase().as_str()) {
         return Err(format!("HTTPD_SET_HEADER: '{}' setzt HTTPD_SEND selbst", n));
     }
@@ -85,6 +80,7 @@ pub fn kopfzeile_setzen(s: &mut Server, name: &str, wert: &str) -> Result<(), St
 }
 
 pub fn starten(port: i64, bind: &str) -> Result<Server, String> {
+    crate::argument::port(port, "HTTPD_START", true)?;
     let addr = if bind.is_empty() { "0.0.0.0" } else { bind };
     let l = TcpListener::bind(format!("{}:{}", addr, port))
         .map_err(|e| format!("HTTPD_START: Port {} nicht belegbar: {}", port, e))?;

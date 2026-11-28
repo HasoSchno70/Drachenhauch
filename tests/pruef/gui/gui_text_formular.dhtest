@@ -75,7 +75,7 @@ END TRY
 DHRT_FRAMES=1
 --- erwartet
 TRUE
-GUI_SET_ALIGN: 'oben' unbekannt -- links, mitte oder rechts
+GUI_SET_ALIGN: Ausrichtung 'oben' gibt es nicht -- moeglich sind left (links), center (mitte/zentriert/centre), right (rechts)
 GUI_SET_ALIGN: nur Beschriftung, Knopf, Textfeld und Textbereich haben eine Ausrichtung
 
 === einfuegen ueber die zwischenablage geht ueberhaupt

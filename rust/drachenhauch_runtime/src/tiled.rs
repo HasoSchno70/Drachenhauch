@@ -454,14 +454,7 @@ In Tiled: Edit -> Preferences -> 'Store tile layer data as: CSV' und Map neu spe
 pub fn load(path: &str) -> Result<Rc<RefCell<TiledMap>>, String> {
     let resolved = crate::builtins::resolve_asset_path(path);
     let path = resolved.as_str();
-    let text = std::fs::read_to_string(path)
-        .map_err(|e| {
-            if e.kind() == std::io::ErrorKind::NotFound {
-                format!("TILED_LOAD: Datei nicht gefunden: {}", path)
-            } else {
-                format!("TILED_LOAD: Lesefehler '{}': {}", path, e)
-            }
-        })?;
+    let text = crate::builtins::text_lesen(path, None, "TILED_LOAD")?;
     let data: J = serde_json::from_str(&text)
         .map_err(|e| format!("TILED_LOAD: Lesefehler '{}': {}", path, e))?;
     if !data.is_object() {
@@ -501,9 +494,7 @@ pub fn load(path: &str) -> Result<Rc<RefCell<TiledMap>>, String> {
             if let Some(src) = t.get("source").and_then(|v| v.as_str()) {
                 // External tileset: laden + firstgid aus der Map uebernehmen.
                 let ext_path = PathBuf::from(normpath(&base_dir.join(src)));
-                let ext_text = std::fs::read_to_string(&ext_path).map_err(|e| {
-                    format!("TILED_LOAD: External-Tileset '{}' nicht ladbar: {}", src, e)
-                })?;
+                let ext_text = crate::builtins::text_lesen(&ext_path.to_string_lossy(), None, "TILED_LOAD")?;
                 let mut ext: J = serde_json::from_str(&ext_text).map_err(|e| {
                     format!("TILED_LOAD: External-Tileset '{}' nicht ladbar: {}", src, e)
                 })?;

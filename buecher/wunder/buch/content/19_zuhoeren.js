@@ -93,7 +93,7 @@ module.exports = (H) => [
   H.h3("Ein Tupel, falsch ausgepackt"),
 
   H.code(zeilen("kap19/fehler_tupel.dh")),
-  H.code(["Laufzeitfehler in fehler_tupel.dh:8: Tupel entpacken: links stehen 2",
+  H.code(["fehler_tupel.dh:8: Laufzeitfehler: Tupel entpacken: links stehen 2",
           "Namen, das Tupel hat aber 3 Werte"], { out: true }),
 
   H.p("Links müssen so viele Namen stehen, wie das Tupel Werte hat. Bis zu diesem Kapitel hieß die Meldung „Tupel-Destructuring: 2 Ziele, aber Tupel hat 3 Element(e)“ — halb englisch und für Einsteiger ein Rätsel; das Buch hat sie umgeschrieben."),
@@ -101,7 +101,7 @@ module.exports = (H) => [
   H.h3("Ein Feld ohne Plätze"),
 
   H.code(zeilen("kap19/fehler_leer.dh")),
-  H.code(["Laufzeitfehler in fehler_leer.dh:3: AUDIO_FFT: das Feld hat keine",
+  H.code(["fehler_leer.dh:3: Laufzeitfehler: AUDIO_FFT: das Feld hat keine",
           "Plaetze -- es bekommt so viele Werte, wie es Plaetze hat: DIM",
           "werte[64] AS FLOAT"], { out: true }),
 

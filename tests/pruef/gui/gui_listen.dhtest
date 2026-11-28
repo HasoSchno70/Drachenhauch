@@ -76,7 +76,7 @@ END TRY
 --- umgebung
 DHRT_FRAMES=1
 --- erwartet
-GUI_LISTBOX_ITEM: Eintrag 4 gibt es nicht (die Liste hat 4)
+GUI_LISTBOX_ITEM: Eintrag 4 ausserhalb [0..3]
 GUI_LISTBOX_SET: unbekannter Schluessel 'farbe' -- moeglich sind mehrfachauswahl/multi_select, kaestchen/checkboxes, bearbeitbar/editable
 
 === strg klick sammelt umschalt klick spannt (1)
@@ -327,6 +327,47 @@ DHRT_FRAMES=16
 change
 change
 1 3
+
+=== klick aufs kaestchen meldet auch gui_changed
+' Bis 2026.54 rief der Haken `on_change`, GUI_CHANGED blieb FALSE -- wer
+' abfragt statt Rueckrufe zu setzen, verpasste ihn (Bericht 2, F4). Die
+' Aufnahme ist die aus "klick aufs kaestchen kippt nur den haken": erst
+' der Haken an Eintrag 1, dann die Auswahl von Eintrag 3.
+IMPORT "gui"
+SCREEN(400, 300, "T", 1)
+SET_WINDOW_POS(-3000, -3000)
+AUTOMATION_PLAY("ev.txt")
+DIM w AS GUI_WINDOW
+w = GUI_WINDOW("T", 10, 10, 360, 260)
+DIM lb AS GUI_WIDGET
+lb = GUI_LISTBOX(w, 20, 20, 200, 120, SPLIT$("Apfel|Birne|Kirsche|Dattel", "|"))
+GUI_LISTBOX_SET(lb, "kaestchen", 1)
+PRINT GUI_CHANGED(lb)
+DIM f AS INTEGER
+FOR f = 1 TO 14
+    GUI_UPDATE()
+    IF GUI_CHANGED(lb) THEN PRINT "changed "; GUI_LISTBOX_CHECKED(lb, 1); " "; GUI_LISTBOX_SELECTED(lb)
+    GUI_DRAW()
+    FLIP()
+NEXT
+--- datei ev.txt
+# Test-Aufnahme
+c 8
+e 3 7 41 86 0 0 // Event: test
+e 4 7 41 86 0 0 // Event: test
+e 4 6 0 0 0 0 // Event: test
+e 5 5 0 0 0 0 // Event: test
+e 8 7 131 130 0 0 // Event: test
+e 9 7 131 130 0 0 // Event: test
+e 9 6 0 0 0 0 // Event: test
+e 10 5 0 0 0 0 // Event: test
+
+--- umgebung
+DHRT_FRAMES=16
+--- erwartet
+FALSE
+changed TRUE -1
+changed TRUE 3
 
 === leertaste kippt den haken der gewaehlten zeile
 IMPORT "gui"

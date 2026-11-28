@@ -95,7 +95,7 @@ module.exports = (H) => [
 
   H.p("folgen ruft anzeigen nur, wenn das Fenster offen ist. Ohne diese Abfrage hält das Programm beim ersten Klick in die Tabelle an, noch bevor jemand „Ausleihen …“ gedrückt hat:"),
 
-  H.code(["Laufzeitfehler in projekt/AusleihFenster.dh:33: GUI_SET_TEXT: erwartet",
+  H.code(["projekt/AusleihFenster.dh:33: Laufzeitfehler: GUI_SET_TEXT: erwartet",
           "INTEGER (Arg 1), erhalten NIL -- das Widget oder Fenster gibt es noch",
           "nicht (ein Fenster aus dem Studio legt seine Controls erst mit Zeigen",
           "an) -- Aufruf: GUI_SET_TEXT(widget, text)"], { out: true }),

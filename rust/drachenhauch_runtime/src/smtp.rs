@@ -129,11 +129,8 @@ impl Mail {
 /// Antwort: dann verschwindet ein Teil des Betreffs, ohne dass es jemand
 /// merkt.
 pub fn pruefe_kopfwert(s: &str, was: &str) -> Result<(), String> {
-    if s.contains('\r') || s.contains('\n') {
-        return Err(format!("{} enthaelt einen Zeilenumbruch -- das waere eine \
-                            zusaetzliche Kopfzeile und ist deshalb nicht erlaubt", was));
-    }
-    Ok(())
+    // Dieselbe Regel wie HTTP und der Webserver (kodierung.rs, Bericht 2, G5).
+    crate::kodierung::kopfwert_pruefen(was, s)
 }
 
 /// Eine Adresse pruefen: genau ein `@`, keine spitzen Klammern, kein Umbruch.
@@ -420,7 +417,7 @@ pub fn senden(m: &Mail, nachricht: &str) -> Result<(), String> {
 
     let frist = Duration::from_millis(m.frist_ms.max(1));
     // Alle Adressen des Namens (verbinden.rs), nicht nur die erste.
-    let tcp = crate::verbinden::tcp(&m.host, m.port, frist, "SMTP_SEND")?;
+    let tcp = crate::verbinden::tcp(&m.host, m.port, crate::verbinden::aufbau(), "SMTP_SEND")?;
     tcp.set_read_timeout(Some(frist)).ok();
     tcp.set_write_timeout(Some(frist)).ok();
 

@@ -155,7 +155,7 @@ IMPORT "m3d"
 PRINT VEC3_X(VEC3_NEW(1,2,3) + VEC3_NEW(1,1,1))
 PRINT VEC3_LENGTH(MAT4_IDENTITY())
 --- fehler
-VEC3_LENGTH: Erwartet VEC3, erhalten MAT4
+VEC3_LENGTH: erwartet VEC3, erhalten MAT4 -- Aufruf: VEC3_LENGTH(v)
 
 === mat4 dim type accepted
 IMPORT "m3d"

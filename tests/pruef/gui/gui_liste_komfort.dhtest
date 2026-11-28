@@ -260,7 +260,7 @@ END TRY
 DHRT_FRAMES=1
 --- enthaelt
 kein GUI_LISTBOX
-Eintrag 5 gibt es nicht
+Eintrag 5 ausserhalb
 
 === der leer-hinweis bricht um, statt aus der liste zu laufen
 ' Gefunden beim Dogfooding 2026-10-09: "Noch keine Notiz -- Strg+N legt eine

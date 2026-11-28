@@ -42,9 +42,10 @@ impl Gui {
         if !w.ov.is_empty() { o["ov"] = serde_json::json!(w.ov); }
         if !w.group.is_empty() { o["group"] = serde_json::json!(w.group); }
         if !w.items.is_empty() { o["items"] = serde_json::json!(w.items); }
-        if w.sel != -1 { o["sel"] = serde_json::json!(w.sel); }   // Dropdown/ListBox-Index ODER Image-Textur
+        // Ein Textur-Handle (Bild, Kachel) und ein Font-Handle gelten nur in
+        // diesem Lauf -- sie stehen nicht in der Datei (Bericht 2, F7).
+        if w.sel != -1 && !matches!(w.kind, Kind::Image | Kind::Card) { o["sel"] = serde_json::json!(w.sel); }
         if !w.enabled { o["enabled"] = serde_json::json!(false); }
-        if w.font != -1 { o["font"] = serde_json::json!(w.font); }
         if w.font_size != 0 { o["font_size"] = serde_json::json!(w.font_size); }
         if w.stil != 0 { o["font_style"] = serde_json::json!(crate::schnitt::stil_text(w.stil)); }
         if w.kind == Kind::ColorPicker {
@@ -140,6 +141,10 @@ impl Gui {
         // Der Tooltip fehlte in der Datei -- ein im Designer gesetzter war
         // nach dem Laden weg.
         if !w.tooltip.is_empty() { o["tooltip"] = serde_json::json!(w.tooltip); }
+        // GUI_SET_ROUND und GUI_SET_CURSOR gingen bis 2026.54 beim Sichern
+        // verloren (Bericht 2, F1).
+        if w.rund { o["round"] = serde_json::json!(true); }
+        if let Some(z) = w.zeiger { o["cursor"] = serde_json::json!(z); }
         if w.tab_index > 0 { o["tab_index"] = serde_json::json!(w.tab_index); }
         if let Some(f) = &w.on_enter {
             if !f.ist_gebunden() { o["on_enter"] = serde_json::json!(&*f.name); }
@@ -164,7 +169,6 @@ impl Gui {
                         if c.kind() != CellKind::Text {
                             o.insert("kind".into(), serde_json::json!(c.kind().name()));
                         }
-                        if c.image() >= 0 { o.insert("image".into(), serde_json::json!(c.image())); }
                         if c.value() != 0.0 { o.insert("value".into(), serde_json::json!(c.value())); }
                         serde_json::Value::Object(o)
                     }
@@ -350,11 +354,11 @@ impl Gui {
         }
         w.sel = wj["sel"].as_i64().unwrap_or(-1) as i32;
         w.enabled = wj["enabled"].as_bool().unwrap_or(true);
-        w.font = wj["font"].as_i64().unwrap_or(-1);
+        w.font = -1;
         w.font_size = wj["font_size"].as_i64().unwrap_or(0) as i32;
         // Ein krummer Stil in einer Datei bricht das Laden nicht ab.
         w.stil = wj["font_style"].as_str().and_then(|s| crate::schnitt::stil_parsen(s).ok()).unwrap_or(0);
-        if let Some(a) = wj["align"].as_str() { if let Some(v) = parse_align(a) { w.align = v; } }
+        if let Some(a) = wj["align"].as_str() { if let Ok(Some(v)) = ausrichtung("GUI_LOAD", a) { w.align = v; } }
         w.wrap = wj["wrap"].as_bool().unwrap_or(false);
         w.passwort = wj["passwort"].as_bool().unwrap_or(false);
         w.nur_lesen = wj["nur_lesen"].as_bool().unwrap_or(false);
@@ -371,6 +375,8 @@ impl Gui {
             .map(|s| s.to_lowercase()).collect()).unwrap_or_default();
         if w.kind == Kind::TextInput { ueber::feld_aus_json(&mut w, wj); }
         w.tooltip = wj["tooltip"].as_str().unwrap_or("").to_string();
+        w.rund = wj["round"].as_bool().unwrap_or(false);
+        w.zeiger = wj["cursor"].as_str().and_then(crate::graphics::zeiger_form);
         w.tab_index = wj["tab_index"].as_i64().unwrap_or(0).max(0) as i32;
         w.on_enter = wj["on_enter"].as_str().map(Rueckruf::benannt);
         w.auto_w = wj["auto_w"].as_bool().unwrap_or(false);
@@ -637,6 +643,8 @@ impl Gui {
         }
         if kind == Kind::RichText {
             let rj = wj.get("rich");
+            // Eine Quelle: der Text der Form ist der des Satzes (F6).
+            if let Some(q) = rj.and_then(|r| r["quelle"].as_str()) { w.text = q.to_string(); }
             w.rich = Some(Box::new(RichState {
                 quelle: rj.and_then(|r| r["quelle"].as_str()).unwrap_or("").to_string(),
                 basis: rj.and_then(|r| r["groesse"].as_i64()).unwrap_or(0) as i32,
@@ -744,7 +752,7 @@ impl Gui {
             w.tabctl = Some(Box::new(st));
         }
         w.tab_page = wj["tab_page"].as_i64().unwrap_or(-1) as i32;
-        w.anchor = wj["anchor"].as_str().map(Self::anchor_mask).unwrap_or(5);
+        w.anchor = wj["anchor"].as_str().and_then(|s| Self::anker_lesen(s, "GUI_LOAD").ok()).unwrap_or(5);
         w.bx = w.x; w.by = w.y; w.bw = w.w; w.bh = w.h;   // Anchor-Basis = Design-Rechteck
         Ok(w)
     }
@@ -753,9 +761,13 @@ impl Gui {
     pub fn to_json(&self, h: i64) -> Result<String, String> {
         let win = self.windows.get(h as usize)
             .filter(|w| w.alive)
-            .ok_or("GUI_SAVE/GUI_TO_JSON: ungueltiges GUI_WINDOW-Handle")?;
-        let widgets: Vec<serde_json::Value> =
-            win.widgets.iter().filter(|w| w.alive).map(|w| self.widget_json(w)).collect();
+            .ok_or_else(|| crate::handle::ungueltig("GUI_SAVE/GUI_TO_JSON", "GUI_WINDOW", h))?;
+        let widgets: Vec<serde_json::Value> = win.widgets.iter().enumerate().filter(|(_, w)| w.alive)
+            .map(|(i, w)| {
+                let mut j = self.widget_json(w);
+                if let Some(e) = self.einstellungen_json(h as usize, i) { j["einstellungen"] = e; }
+                j
+            }).collect();
         // Untermenues werden VERSCHACHTELT geschrieben (`items` am Eintrag),
         // nicht als Index -- so bleibt die Datei lesbar und von Hand aenderbar.
         let menus: Vec<serde_json::Value> = win.menus.iter().filter(|m| !m.unter).map(|m| serde_json::json!({
@@ -815,6 +827,11 @@ impl Gui {
                 }
                 self.windows[wi].widgets.push(wdg);
             }
+            // Die Einstellungen erst, wenn alle Widgets da sind (ein Layout
+            // spricht seine Kinder an).
+            for (i, wj) in arr.iter().enumerate() {
+                if let Some(e) = wj.get("einstellungen") { self.einstellungen_laden(wi, i, e)?; }
+            }
         }
         if let Some(ms) = v["menus"].as_array() {
             for mj in ms {
@@ -822,7 +839,7 @@ impl Gui {
                 self.windows[wi].menus.push(Menu {
                     label: mj["label"].as_str().unwrap_or("").to_string(),
                     in_bar: mj["in_bar"].as_bool().unwrap_or(true),
-                    unter: false, items: Vec::new(), auf_t: 0.0, b: Blende::default(), ziel: -1,
+                    unter: false, items: Vec::new(), auf_t: 0.0, b: Blende::default(), ziel: -1, frei: false,
                 });
                 let items = match mj["items"].as_array() {
                     Some(its) => Self::menu_items_aus_json(&mut self.windows[wi], its),

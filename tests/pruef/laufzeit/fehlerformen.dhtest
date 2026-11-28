@@ -1,0 +1,165 @@
+' Fehlerformen nach einer Regel (Bericht 2, C3-C5; Regel 13 in
+' docs/builtins-namen.md): jede Meldung beginnt mit dem gerufenen Befehl,
+' ein Typfehler nennt die Stelle und was kam, kaputte Daten und Werte
+' ausserhalb des Bereichs melden sich, Lesen mit Vorgabe heisst _OR, das
+' Ding steht vor dem Pfad.
+' Format: docs/werkzeuge.md.
+
+=== ein kaputtes muster nennt den befehl und das geschriebene muster
+' Bis 2026.54: "Ungueltige Regex '^(?:()$': regex parse error: ..." ueber
+' drei Zeilen, ohne Befehl und mit dem intern verankerten Muster.
+TRY : PRINT REGEX_TEST("a", "(") : CATCH e : PRINT e : END TRY
+TRY : PRINT REGEX_MATCH("a", "(") : CATCH e : PRINT e : END TRY
+--- erwartet
+REGEX_TEST: ungueltiges Muster '(' -- unclosed group
+REGEX_MATCH: ungueltiges Muster '(' -- unclosed group
+
+=== die meldung nennt den gerufenen befehl, nicht einen sammelnamen
+' Bis 2026.54 sagten ASTAR_PATH_X "ASTAR_PATH:", ECS_GET_OR_INT
+' "ECS_GET_OR:" und SCENE_SET_INT "Scene-Stack ist leer" ohne Befehl.
+IMPORT "astar"
+IMPORT "ecs"
+IMPORT "scene"
+TRY : PRINT ASTAR_PATH_X(ASTAR_NEW(4, 4), "x") : CATCH e : PRINT e : END TRY
+DIM w AS ECS_WORLD = ECS_NEW_WORLD()
+TRY : PRINT ECS_GET_OR_INT(w, "x", "hp", 0) : CATCH e : PRINT e : END TRY
+TRY : SCENE_SET_INT("punkte", 3) : CATCH e : PRINT e : END TRY
+--- erwartet
+ASTAR_PATH_X: erwartet INTEGER (Arg 2), erhalten STRING
+ECS_GET_OR_INT: erwartet INTEGER (Arg 2), erhalten STRING
+SCENE_SET_INT: keine Szene offen -- erst SCENE_PUSH oder SCENE_SWITCH
+
+=== ein typfehler nennt die stelle und was kam
+' Die rund 830 Typpruefungen der reinen Familie liessen bis 2026.54 die
+' Stelle weg, 24 Feld- und MAP-Befehle auch "erhalten ...".
+TRY : PRINT MID$("abc", "x") : CATCH e : PRINT e : END TRY
+TRY : ARRAY_PUSH(5, 1) : CATCH e : PRINT e : END TRY
+TRY : PRINT MAP_COUNT("x") : CATCH e : PRINT e : END TRY
+TRY : PRINT CLAMP(1, "a", 3) : CATCH e : PRINT e : END TRY
+--- erwartet
+MID$: erwartet INTEGER (Arg 2), erhalten STRING
+ARRAY_PUSH: erwartet ARRAY (Arg 1), erhalten INTEGER
+MAP_COUNT: erwartet MAP (Arg 1), erhalten STRING
+CLAMP: erwartet Zahl (Arg 2), erhalten STRING
+
+=== ein schalter nimmt boolean oder zahl
+' XLSX_BOLD nahm nur BOOLEAN ("4. Argument muss BOOLEAN sein"), MQTT_WILL
+' kein FLOAT -- argument.rs sagt: BOOLEAN oder Zahl.
+IMPORT "xlsx"
+IMPORT "mqtt"
+DIM x AS XLSX = XLSX_NEW()
+XLSX_SET(x, 0, 0, "fett")
+XLSX_BOLD(x, 0, 0, 1)
+MQTT_WILL("haus/status", "weg", 1.0)
+PRINT "geht"
+TRY : XLSX_BOLD(x, 0, 0, "ja") : CATCH e : PRINT e : END TRY
+--- erwartet
+geht
+XLSX_BOLD: erwartet BOOLEAN oder Zahl (Arg 4), erhalten STRING
+
+=== werte ausserhalb melden sich statt still zu klemmen
+' Bis 2026.54 still geklemmt: HSV(0, 2, 1) war HSV(0, 1, 1), FBM mit 0
+' Oktaven eine, NUMFMT$ mit 20 Stellen 15, REPEAT$ mit -1 "".
+IMPORT "controller"
+PRINT HEX$(HSV(370, 1, 1)) = HEX$(HSV(10, 1, 1))
+TRY : PRINT HSV(0, 2, 1) : CATCH e : PRINT e : END TRY
+TRY : PRINT FBM(0.5, 0.5, 0) : CATCH e : PRINT e : END TRY
+TRY : PRINT NUMFMT$(1234, 20) : CATCH e : PRINT e : END TRY
+TRY : PRINT REPEAT$("a", -1) : CATCH e : PRINT e : END TRY
+TRY : PRINT SPACE$(-2) : CATCH e : PRINT e : END TRY
+DIM c AS CHAR_CONTROLLER = CHAR_NEW(0, 0, 10, 10)
+TRY : CHAR_SET_MOVE_SPEED(c, -1) : CATCH e : PRINT e : END TRY
+TRY : CHAR_SET_VARIABLE_JUMP_CUT(c, 1.5) : CATCH e : PRINT e : END TRY
+--- erwartet
+TRUE
+HSV: s liegt ausserhalb 0..1, erhalten 2
+FBM: octaves liegt ausserhalb 1..12, erhalten 0
+NUMFMT$: decimals liegt ausserhalb 0..15, erhalten 20
+REPEAT$: count muss >= 0 sein, erhalten -1
+SPACE$: n muss >= 0 sein, erhalten -2
+CHAR_SET_MOVE_SPEED: speed muss >= 0 sein, erhalten -1
+CHAR_SET_VARIABLE_JUMP_CUT: factor liegt ausserhalb 0..1, erhalten 1.5
+
+=== kaputte daten melden sich beim lesen
+' Bis 2026.54 blieb "%zz" still stehen, und eine offene Anfuehrung in CSV
+' las still bis zum Ende -- der Rest der Datei landete in einem Feld.
+PRINT URL_DECODE("a%20b")
+TRY : PRINT URL_DECODE("50%zz") : CATCH e : PRINT e : END TRY
+PRINT LEN(CSV_PARSE("a;b" + CHR$(10) + "c;d", ";"))
+TRY : PRINT LEN(CSV_PARSE("a;b" + CHR$(10) + "c;" + CHR$(34) + "offen", ";")) : CATCH e : PRINT e : END TRY
+--- erwartet
+a b
+URL_DECODE: '%zz' an Stelle 2 ist keine Prozent-Folge (%XX)
+2
+CSV_PARSE: Zeile 2: das Anfuehrungszeichen wird nicht geschlossen
+
+=== lesen mit vorgabe heisst _get_typ_or
+IMPORT "json"
+IMPORT "ecs"
+DIM j AS JSON_HANDLE = JSON_PARSE("{" + CHR$(34) + "n" + CHR$(34) + ": 5}")
+PRINT JSON_GET_INT_OR(j, "n", 0); " "; JSON_GET_INT_OR(j, "fehlt", 7); " "; JSON_GET_STRING_OR(j, "n", "kein text")
+DIM w AS ECS_WORLD = ECS_NEW_WORLD()
+DIM e1 AS INTEGER = ECS_NEW_ENTITY(w)
+ECS_ADD_INT(w, e1, "hp", 3)
+PRINT ECS_GET_INT_OR(w, e1, "hp", 0); " "; ECS_GET_INT_OR(w, e1, "mp", 9)
+--- erwartet
+5 7 kein text
+3 9
+
+=== speichern nimmt das ding zuerst
+' CSV_SAVE und INI_SAVE nannten den Pfad zuerst; sie nehmen beide
+' Reihenfolgen (Regel 13).
+IMPORT "ini"
+DIM t AS ARRAY OF ARRAY OF STRING = [["a", "b"], ["c", "d"]]
+CSV_SAVE(t, "t.csv", ";")
+CSV_SAVE("t2.csv", t, ";")
+PRINT READALL$("t.csv") = READALL$("t2.csv"); " "; REPLACE$(READALL$("t.csv"), CHR$(10), "|")
+DIM m AS MAP OF STRING
+m["x"] = "1"
+INI_SAVE(m, "a.ini")
+PRINT INI_LOAD("a.ini")["x"]
+--- erwartet
+TRUE a;b|c;d|
+1
+
+=== ganze dateien mit pfad oder handle
+' FILE_READ$ nahm schon beides; FILE_READ_LINES und FILE_WRITE nur einen
+' Pfad (Regel 13).
+FILE_WRITE("z.txt", "eins" + CHR$(10) + "zwei" + CHR$(10))
+DIM f AS FILE = FILE_OPEN("z.txt", "r")
+DIM z AS ARRAY OF STRING = FILE_READ_LINES(f)
+FILE_CLOSE(f)
+PRINT LEN(z); " "; z[1]
+DIM g AS FILE = FILE_OPEN("w.txt", "w")
+FILE_WRITE(g, "ueber handle")
+FILE_CLOSE(g)
+PRINT FILE_READ$("w.txt")
+--- erwartet
+2 zwei
+ueber handle
+
+=== die gui meldet werte ausserhalb
+' Bis 2026.54 still geklemmt: wochenbeginn 9 war 6, zeilenhoehe 2 war 8.
+IMPORT "gui"
+SCREEN(300, 200, "T", 1)
+SET_WINDOW_POS(-3000, -3000)
+DIM w AS GUI_WINDOW = GUI_WINDOW("T", 0, 0, 300, 200)
+DIM d AS GUI_WIDGET = GUI_DATEPICKER(w, 10, 10, 200, 30)
+DIM t AS GUI_WIDGET = GUI_TABLE(w, 10, 50, 200, 100)
+TRY : GUI_DATEPICKER_SET(d, "wochenbeginn", 9) : CATCH e : PRINT e : END TRY
+TRY : GUI_TABLE_SET(t, "zeilenhoehe", 2) : CATCH e : PRINT e : END TRY
+GUI_TABLE_SET(t, "zebra", 0.5)
+GUI_TABLE_SET(t, "gitter", TRUE)
+PRINT GUI_TABLE_GET(t, "zebra"); " "; GUI_TABLE_GET(t, "gitter")
+' Ein Schalter nimmt BOOLEAN wie jede Art (GUI_SLIDER_SET meldete bis
+' 2026.54 "erwartet Zahl, erhalten BOOLEAN").
+DIM sl AS GUI_WIDGET = GUI_SLIDER(w, 10, 160, 200, 0, 10, 5)
+GUI_SLIDER_SET(sl, "einrasten", TRUE)
+PRINT GUI_SLIDER_GET(sl, "einrasten")
+--- umgebung
+DHRT_FRAMES=2
+--- erwartet
+GUI_DATEPICKER_SET: wochenbeginn liegt ausserhalb 0..6, erhalten 9
+GUI_TABLE_SET: zeilenhoehe liegt ausserhalb 8..400, erhalten 2
+1 1
+1

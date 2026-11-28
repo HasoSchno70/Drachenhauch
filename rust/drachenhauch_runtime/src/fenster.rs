@@ -142,9 +142,7 @@ pub struct Fenster {
 impl Fenster {
     /// WINDOW_OPEN: zweiten dhrt mit `datei` starten, Kanal vorbereiten.
     pub fn oeffnen(&mut self, exe: std::path::PathBuf, datei: &str, args: &[String]) -> Result<i64, String> {
-        if !std::path::Path::new(datei).exists() {
-            return Err(format!("WINDOW_OPEN: Datei '{}' nicht gefunden (Pfad relativ zum laufenden Programm)", datei));
-        }
+        crate::builtins::datei_da(datei, "WINDOW_OPEN")?;
         let listener = TcpListener::bind("127.0.0.1:0")
             .map_err(|e| format!("WINDOW_OPEN: kein freier Port auf 127.0.0.1: {}", e))?;
         let port = listener.local_addr().map_err(|e| e.to_string())?.port();
@@ -182,9 +180,7 @@ impl Fenster {
     }
 
     fn kind(&mut self, k: i64, fn_: &str) -> Result<&mut Kind, String> {
-        if k < 0 { return Err(format!("{}: ungueltiges Fenster {}", fn_, k)); }
-        self.kinder.get_mut(k as usize).and_then(|o| o.as_mut())
-            .ok_or_else(|| format!("{}: Fenster {} gibt es nicht (mehr)", fn_, k))
+        crate::handle::griff_mut(&mut self.kinder, k, fn_, "CHILD_WINDOW", "WINDOW_CLOSE")
     }
 
     pub fn senden(&mut self, k: i64, text: &str) -> Result<(), String> {

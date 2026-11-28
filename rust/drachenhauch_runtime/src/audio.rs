@@ -437,7 +437,7 @@ fn mh_set_rate(h: &mut MusicHandle, r: f64, t: Tween) {
 /// uebergeben funktioniert auf BEIDEN Zielen gleich -- emscripten hat ein
 /// virtuelles Dateisystem, aus dem `std::fs::read` liest.
 fn static_von_pfad(pfad: &str) -> Result<StaticSoundData, String> {
-    let bytes = std::fs::read(pfad).map_err(|e| format!("{}: {}", pfad, e))?;
+    let bytes = crate::builtins::datei_lesen(pfad, "LOADSOUND")?;
     StaticSoundData::from_cursor(std::io::Cursor::new(bytes))
         .map_err(|e| format!("{}: {}", pfad, kira_text(&e)))
 }
@@ -923,6 +923,12 @@ pub struct Audio {
     /// SAMPLE_FREE: der Platz bleibt gesperrt stehen, die Daten sind weg.
     sample_frei: Vec<bool>,
     sample_cache: HashMap<(usize, i64, i64), i64>,
+    /// LOADSOUND-Cache wie bei LOADIMAGE: Pfad (roh und absolut) und Alias
+    /// aus LOAD_ASSETS -> Klang, dazu Groesse und Aenderungszeit der Datei.
+    /// Bis 2026.54 versprach die Doku ihn, die Laufzeit lud jedes Mal neu
+    /// (Bericht 2, A7).
+    klang_cache: HashMap<String, i64>,
+    klang_stand: HashMap<i64, (u64, Option<std::time::SystemTime>)>,
     // Kira-Uhren fuer sample-genaues Musik-/Rhythmus-Timing (AUDIO_CLOCK_*).
     // `None` = per AUDIO_CLOCK_REMOVE entfernt (Tombstone, Index bleibt stabil;
     // Kira kennt kein remove_clock() -- nur Handle-Drop gibt die Uhr frei).
@@ -1000,7 +1006,7 @@ impl Audio {
             sfx_fx, music_fx, master_fx,
             bus_values: [BusValues::default(); 3], audio_stack: Vec::new(),
             sounds: Vec::new(), samples: Vec::new(), sample_frei: Vec::new(),
-            sample_cache: HashMap::new(), clocks: Vec::new(),
+            sample_cache: HashMap::new(), klang_cache: HashMap::new(), klang_stand: HashMap::new(), clocks: Vec::new(),
             listeners: Vec::new(), emitters: Vec::new(), mods: Vec::new(), mod_bindungen: Vec::new(), num_channels: 16,
             bands: Vec::new(), agc: 1e-4, fft_zuletzt: None,
             lofi: false, lofi_bits: 8, lofi_cutoff: 3300.0,
@@ -1085,7 +1091,7 @@ impl Audio {
     /// Abtastwerte teilt Kira (`StaticSoundData` haelt sie in einem Arc).
     pub fn sound_kopie(&mut self, idx: i64, fn_: &str) -> Result<i64, String> {
         let data = self.slot(idx, fn_)?.data.clone()
-            .ok_or_else(|| format!("{}: Klang wurde freigegeben (SOUND_FREE)", fn_))?;
+            .ok_or_else(|| crate::handle::frei_meldung(fn_, "SOUND", idx, "SOUND_FREE"))?;
         Ok(self.push_slot(data, 1.0))
     }
 
@@ -1096,7 +1102,7 @@ impl Audio {
 
     pub fn sound_dauer(&self, idx: i64) -> Result<Duration, String> {
         let d = self.slot(idx, "SPEAK")?.data.as_ref()
-            .ok_or_else(|| "SPEAK: Klang wurde freigegeben (SOUND_FREE)".to_string())?;
+            .ok_or_else(|| crate::handle::frei_meldung("SPEAK", "SOUND", idx, "SOUND_FREE"))?;
         Ok(Duration::from_secs_f64(d.frames.len() as f64 / d.sample_rate.max(1) as f64))
     }
 
@@ -1109,7 +1115,7 @@ impl Audio {
     pub fn speech_play(&mut self, idx: i64, verzoegerung: Duration) -> Result<(), String> {
         let settings = StaticSoundSettings::new().start_time(StartTime::Delayed(verzoegerung));
         let data = self.slot(idx, "SPEAK")?.data.as_ref()
-            .ok_or_else(|| "SPEAK: Klang wurde freigegeben (SOUND_FREE)".to_string())?
+            .ok_or_else(|| crate::handle::frei_meldung("SPEAK", "SOUND", idx, "SOUND_FREE"))?
             .clone().with_settings(settings);
         let handle = self.speech_track.play(data).map_err(|e| format!("SPEAK: {}", kira_text(&e)))?;
         self.speech_handles.retain(|h| h.state() != PlaybackState::Stopped);
@@ -1136,6 +1142,7 @@ impl Audio {
         s.schleife = None;
         s.pan_anim = None;
         self.sample_cache.retain(|_, &mut v| v != idx);
+        self.klang_cache.retain(|_, v| *v != idx);
         Ok(())
     }
 
@@ -1145,13 +1152,16 @@ impl Audio {
         self.sounds.iter().filter(|s| s.data.is_some()).count() as i64
     }
 
+    /// Der Platz eines Klangs -- auch ein freigegebener (seine `data` ist
+    /// dann `None`; wer sie braucht, meldet `handle::frei_meldung`).
     fn slot(&self, idx: i64, fn_: &str) -> Result<&SoundSlot, String> {
-        self.sounds.get(idx as usize)
-            .ok_or_else(|| format!("{}: ungueltiges Handle {}", fn_, idx))
+        (idx >= 0).then(|| self.sounds.get(idx as usize)).flatten()
+            .ok_or_else(|| crate::handle::ungueltig(fn_, "SOUND", idx))
     }
     fn slot_mut(&mut self, idx: i64, fn_: &str) -> Result<&mut SoundSlot, String> {
+        if idx < 0 { return Err(crate::handle::ungueltig(fn_, "SOUND", idx)); }
         self.sounds.get_mut(idx as usize)
-            .ok_or_else(|| format!("{}: ungueltiges Handle {}", fn_, idx))
+            .ok_or_else(|| crate::handle::ungueltig(fn_, "SOUND", idx))
     }
 
     /// Startet einen Slot neu (stoppt die alte Instanz) mit gegebener
@@ -1240,12 +1250,10 @@ impl Audio {
     // ================= Clock (sample-genaues Musik-/Rhythmus-Timing) ======
 
     fn clock_slot(&self, idx: i64, fn_: &str) -> Result<&ClockSlot, String> {
-        self.clocks.get(idx as usize).and_then(|c| c.as_ref())
-            .ok_or_else(|| format!("{}: ungueltiges oder entferntes Uhr-Handle {}", fn_, idx))
+        crate::handle::griff(&self.clocks, idx, fn_, "AUDIO_CLOCK", "AUDIO_CLOCK_FREE")
     }
     fn clock_slot_mut(&mut self, idx: i64, fn_: &str) -> Result<&mut ClockSlot, String> {
-        self.clocks.get_mut(idx as usize).and_then(|c| c.as_mut())
-            .ok_or_else(|| format!("{}: ungueltiges oder entferntes Uhr-Handle {}", fn_, idx))
+        crate::handle::griff_mut(&mut self.clocks, idx, fn_, "AUDIO_CLOCK", "AUDIO_CLOCK_FREE")
     }
 
     /// AUDIO_CLOCK_NEW(ticks_per_second) -- neue Uhr, startet PAUSIERT (Kira-
@@ -1293,9 +1301,7 @@ impl Audio {
     }
 
     fn mod_slot_mut(&mut self, idx: i64, fn_: &str) -> Result<&mut ModSlot, String> {
-        self.mods.get_mut(idx.max(-1) as usize)
-            .and_then(|o| o.as_mut())
-            .ok_or_else(|| format!("{}: ungueltiges AUDIO_MOD-Handle", fn_))
+        crate::handle::griff_mut(&mut self.mods, idx, fn_, "AUDIO_MOD", "AUDIO_MOD_FREE")
     }
 
     pub fn lfo_set(&mut self, idx: i64, hz: Option<f64>, amp: Option<f64>,
@@ -1339,9 +1345,8 @@ schwingt von selbst und faehrt nicht zu einem Ziel".into()),
     }
 
     pub fn mod_remove(&mut self, idx: i64) -> Result<(), String> {
-        let slot = self.mods.get_mut(idx.max(-1) as usize)
-            .ok_or("AUDIO_MOD_REMOVE: ungueltiges AUDIO_MOD-Handle")?;
-        *slot = None;                  // Drop gibt den Modulator frei
+        // Drop gibt den Modulator frei; doppelt still (die Handle-Regel).
+        crate::handle::freigeben(&mut self.mods, idx, "AUDIO_MOD_REMOVE", "AUDIO_MOD")?;
         // Was er fuhr, bekommt wieder seinen festen Wert.
         let i = idx as usize;
         let weg: Vec<(String, String)> = self.mod_bindungen.iter()
@@ -1390,9 +1395,7 @@ schwingt von selbst und faehrt nicht zu einem Ziel".into()),
 
     fn modulate_binden(&mut self, bus: &str, target: &str, m: i64,
                        lo: f64, hi: f64) -> Result<(), String> {
-        let id = self.mods.get(m.max(-1) as usize).and_then(|o| o.as_ref())
-            .ok_or("AUDIO_MODULATE: ungueltiges AUDIO_MOD-Handle")?
-            .id();
+        let id = crate::handle::griff(&self.mods, m, "AUDIO_MODULATE", "AUDIO_MOD", "AUDIO_MOD_FREE")?.id();
         let (lo, hi) = (finite(lo, 0.0), finite(hi, 1.0));
         let t = target.to_ascii_lowercase();
         // Die Lautstaerke sitzt auf dem TRACK, nicht in der Effektkette --
@@ -1511,25 +1514,19 @@ resonance/reverb/distortion", other)),
     /// (AUDIO_PLAY_AT), startet danach nie mehr (Kira: WhenToStart::Never) --
     /// kein Crash, aber auch kein Nachtraeglich-Start.
     pub fn clock_remove(&mut self, idx: i64) -> Result<(), String> {
-        let slot = self.clocks.get_mut(idx as usize)
-            .ok_or_else(|| format!("AUDIO_CLOCK_REMOVE: ungueltiges Uhr-Handle {}", idx))?;
-        *slot = None;
-        Ok(())
+        crate::handle::freigeben(&mut self.clocks, idx, "AUDIO_CLOCK_REMOVE", "AUDIO_CLOCK").map(|_| ())
     }
 
     // ================= Listener/Emitter (raeumliches Audio) ===============
 
     fn listener_slot(&self, idx: i64, fn_: &str) -> Result<&ListenerHandle, String> {
-        self.listeners.get(idx as usize).and_then(|l| l.as_ref())
-            .ok_or_else(|| format!("{}: ungueltiges oder entferntes Listener-Handle {}", fn_, idx))
+        crate::handle::griff(&self.listeners, idx, fn_, "AUDIO_LISTENER", "AUDIO_LISTENER_FREE")
     }
     fn listener_slot_mut(&mut self, idx: i64, fn_: &str) -> Result<&mut ListenerHandle, String> {
-        self.listeners.get_mut(idx as usize).and_then(|l| l.as_mut())
-            .ok_or_else(|| format!("{}: ungueltiges oder entferntes Listener-Handle {}", fn_, idx))
+        crate::handle::griff_mut(&mut self.listeners, idx, fn_, "AUDIO_LISTENER", "AUDIO_LISTENER_FREE")
     }
     fn emitter_slot_mut(&mut self, idx: i64, fn_: &str) -> Result<&mut SpatialTrackHandle, String> {
-        self.emitters.get_mut(idx as usize).and_then(|e| e.as_mut())
-            .ok_or_else(|| format!("{}: ungueltiges oder entferntes Emitter-Handle {}", fn_, idx))
+        crate::handle::griff_mut(&mut self.emitters, idx, fn_, "AUDIO_EMITTER", "AUDIO_EMITTER_FREE")
     }
 
     /// AUDIO_LISTENER_NEW(x, y, z) -> AUDIO_LISTENER -- das "Ohr" der Szene
@@ -1558,10 +1555,7 @@ resonance/reverb/distortion", other)),
     /// keine sinnvolle Panning-Berechnung mehr (kein Crash, aber undefiniert
     /// -- vor dem Entfernen erst alle abhaengigen Emitter entfernen).
     pub fn listener_remove(&mut self, idx: i64) -> Result<(), String> {
-        let slot = self.listeners.get_mut(idx as usize)
-            .ok_or_else(|| format!("AUDIO_LISTENER_REMOVE: ungueltiges Listener-Handle {}", idx))?;
-        *slot = None;
-        Ok(())
+        crate::handle::freigeben(&mut self.listeners, idx, "AUDIO_LISTENER_REMOVE", "AUDIO_LISTENER").map(|_| ())
     }
 
     /// AUDIO_EMITTER_NEW(listener, x, y, z[, min_dist[, max_dist]]) ->
@@ -1589,10 +1583,7 @@ resonance/reverb/distortion", other)),
     /// AUDIO_EMITTER_REMOVE -- wie bei Clock/Listener: Kira entfernt spatiale
     /// Sub-Tracks nur per Handle-Drop.
     pub fn emitter_remove(&mut self, idx: i64) -> Result<(), String> {
-        let slot = self.emitters.get_mut(idx as usize)
-            .ok_or_else(|| format!("AUDIO_EMITTER_REMOVE: ungueltiges Emitter-Handle {}", idx))?;
-        *slot = None;
-        Ok(())
+        crate::handle::freigeben(&mut self.emitters, idx, "AUDIO_EMITTER_REMOVE", "AUDIO_EMITTER").map(|_| ())
     }
 
     /// AUDIO_PLAY_ON(sound, emitter[, loops[, volume[, fade_in_ms[, easing$]]]])
@@ -1840,12 +1831,31 @@ resonance/reverb/distortion", other)),
 
     // ================= Core SFX =================
     pub fn load_sound(&mut self, path: &str) -> Result<i64, String> {
+        // Ein Alias aus LOAD_ASSETS ist kein Pfad.
+        if let Some(&h) = self.klang_cache.get(path) {
+            if self.sound_lebt(h) && !std::path::Path::new(path).exists() { return Ok(h); }
+        }
         let resolved = crate::builtins::resolve_asset_path(path);
+        // Der Cache gilt, solange die Datei dieselbe ist (wie bei LOADIMAGE).
+        let stand = std::fs::metadata(&resolved).ok().map(|m| (m.len(), m.modified().ok()));
+        let abs = std::fs::canonicalize(&resolved).ok().map(|p| p.to_string_lossy().to_string());
+        let treffer = self.klang_cache.get(&resolved).or_else(|| abs.as_ref().and_then(|p| self.klang_cache.get(p))).copied();
+        if let Some(h) = treffer {
+            let gleich = match (self.klang_stand.get(&h), stand) { (Some(alt), Some(jetzt)) => *alt == jetzt, _ => true };
+            if gleich && self.sound_lebt(h) { return Ok(h); }
+        }
         crate::builtins::datei_da(&resolved, "LOADSOUND")?;
         let data = static_von_pfad(&resolved)
             .map_err(|e| format!("LOADSOUND: {}", e))?;
-        Ok(self.push_slot(data, 1.0))
+        let h = self.push_slot(data, 1.0);
+        if let Some(st) = stand { self.klang_stand.insert(h, st); }
+        self.klang_cache.insert(resolved.clone(), h);
+        if let Some(abs) = abs { self.klang_cache.insert(abs, h); }
+        Ok(h)
     }
+
+    /// Ein Name aus dem Manifest von LOAD_ASSETS fuer einen geladenen Klang.
+    pub fn klang_alias(&mut self, alias: &str, h: i64) { self.klang_cache.insert(alias.to_string(), h); }
 
     pub fn play_sound(&mut self, idx: i64, loops: i64, volume: f64) -> Result<(), String> {
         self.start_slot(idx, "PLAYSOUND", volume, loops, 0, FadeCurve::Linear)
@@ -1861,11 +1871,11 @@ resonance/reverb/distortion", other)),
     pub fn tone(&mut self, freq: f64, dur_ms: i64, waveform: &str, volume: f64) -> Result<i64, String> {
         lautstaerke(volume, "AUDIO_TONE")?;
         if freq <= 0.0 { return Err("AUDIO_TONE: freq_hz muss > 0 sein".into()); }
-        if dur_ms <= 0 { return Err("AUDIO_TONE: dauer_ms muss > 0 sein".into()); }
+        if dur_ms <= 0 { return Err("AUDIO_TONE: duration_ms muss > 0 sein".into()); }
         let wf = wellenform(waveform, "AUDIO_TONE")?.to_string();
         let sr: u32 = 44100;
         let n = (sr as f64 * dur_ms as f64 / 1000.0) as usize;
-        if n == 0 { return Err("AUDIO_TONE: dauer_ms zu klein fuer Sample-Rate".into()); }
+        if n == 0 { return Err("AUDIO_TONE: duration_ms zu klein fuer Sample-Rate".into()); }
         let mut buf = vec![0.0f64; n];
         for (i, b) in buf.iter_mut().enumerate() {
             *b = waveform_value(&wf, freq, i as f64 / sr as f64);
@@ -1879,10 +1889,10 @@ resonance/reverb/distortion", other)),
 
     pub fn noise(&mut self, dur_ms: i64, volume: f64) -> Result<i64, String> {
         lautstaerke(volume, "AUDIO_NOISE")?;
-        if dur_ms <= 0 { return Err("AUDIO_NOISE: dauer_ms muss > 0 sein".into()); }
+        if dur_ms <= 0 { return Err("AUDIO_NOISE: duration_ms muss > 0 sein".into()); }
         let sr: u32 = 44100;
         let n = (sr as f64 * dur_ms as f64 / 1000.0) as usize;
-        if n == 0 { return Err("AUDIO_NOISE: dauer_ms zu klein fuer Sample-Rate".into()); }
+        if n == 0 { return Err("AUDIO_NOISE: duration_ms zu klein fuer Sample-Rate".into()); }
         let mut buf = vec![0.0f64; n];
         for b in buf.iter_mut() { *b = rng_uniform(); }
         let data = self.make_data_mono(&buf, volume, sr);
@@ -1897,7 +1907,7 @@ resonance/reverb/distortion", other)),
     fn spieldaten(&self, idx: i64, fn_: &str, endlos: bool) -> Result<StaticSoundData, String> {
         let s = self.slot(idx, fn_)?;
         let data = s.data.as_ref()
-            .ok_or_else(|| format!("{}: Sound {} wurde freigegeben (SOUND_FREE)", fn_, idx))?;
+            .ok_or_else(|| crate::handle::frei_meldung(fn_, "SOUND", idx, "SOUND_FREE"))?;
         Ok(if endlos { s.schleife.as_ref().unwrap_or(data) } else { data }.clone())
     }
 
@@ -1929,7 +1939,7 @@ resonance/reverb/distortion", other)),
             return Err("AUDIO_NOTE: freq muss > 0 sein".into());
         }
         if !(1..=600_000).contains(&dauer_ms) {
-            return Err("AUDIO_NOTE: dauer_ms muss 1..600000 sein".into());
+            return Err("AUDIO_NOTE: duration_ms muss 1..600000 sein".into());
         }
         if attack_ms < 0 || decay_ms < 0 || release_ms < 0 {
             return Err("AUDIO_NOTE: attack/decay/release muessen >= 0 sein".into());
@@ -1984,7 +1994,7 @@ resonance/reverb/distortion", other)),
     /// AUDIO_SOUND_NEW(dauer_ms) -- Stille, in die AUDIO_SOUND_MIX mischt.
     pub fn sound_new(&mut self, dauer_ms: i64) -> Result<i64, String> {
         if !(1..=600_000).contains(&dauer_ms) {
-            return Err("AUDIO_SOUND_NEW: dauer_ms muss 1..600000 sein".into());
+            return Err("AUDIO_SOUND_NEW: duration_ms muss 1..600000 sein".into());
         }
         let sr: u32 = 44100;
         let n = (sr as f64 * dauer_ms as f64 / 1000.0) as usize;
@@ -2017,7 +2027,7 @@ resonance/reverb/distortion", other)),
         let (src_frames, src_sr) = {
             let s = self.slot(quelle, "AUDIO_SOUND_MIX")?;
             let d = s.data.as_ref()
-                .ok_or("AUDIO_SOUND_MIX: die Quelle wurde bereits mit SOUND_FREE freigegeben")?;
+                .ok_or_else(|| crate::handle::frei_meldung("AUDIO_SOUND_MIX", "SOUND", quelle, "SOUND_FREE"))?;
             (d.frames.clone(), d.sample_rate)
         };
         let (gl, gr, mono) = match pan {
@@ -2031,7 +2041,7 @@ resonance/reverb/distortion", other)),
         let v = vol as f32;
         let z = self.slot_mut(ziel, "AUDIO_SOUND_MIX")?;
         let d = z.data.as_mut()
-            .ok_or("AUDIO_SOUND_MIX: das Ziel wurde bereits mit SOUND_FREE freigegeben")?;
+            .ok_or_else(|| crate::handle::frei_meldung("AUDIO_SOUND_MIX", "SOUND", ziel, "SOUND_FREE"))?;
         let dst_sr = d.sample_rate;
         let start = (offset_ms / 1000.0 * dst_sr as f64).round() as usize;
         // Der Puffer ist ein Arc: solange niemand sonst ihn haelt (der Klang
@@ -2073,7 +2083,7 @@ resonance/reverb/distortion", other)),
         }
         let z = self.slot_mut(idx, "AUDIO_SOUND_NORMALIZE")?;
         let d = z.data.as_mut()
-            .ok_or("AUDIO_SOUND_NORMALIZE: dieser Klang wurde bereits mit SOUND_FREE freigegeben")?;
+            .ok_or_else(|| crate::handle::frei_meldung("AUDIO_SOUND_NORMALIZE", "SOUND", idx, "SOUND_FREE"))?;
         let peak = d.frames.iter().fold(0.0f32, |m, f| m.max(f.left.abs()).max(f.right.abs()));
         if peak <= 0.0 { return Ok(1.0); }
         let faktor = spitze as f32 / peak;
@@ -2134,10 +2144,9 @@ resonance/reverb/distortion", other)),
         if anzahl < 1 || anzahl > 100_000 {
             return Err("AUDIO_SOUND_WAVE: anzahl muss zwischen 1 und 100000 liegen".into());
         }
-        let slot = self.sounds.get(idx as usize)
-            .ok_or_else(|| format!("AUDIO_SOUND_WAVE: ungueltiges SOUND-Handle {}", idx))?;
+        let slot = self.slot(idx, "AUDIO_SOUND_WAVE")?;
         let data = slot.data.as_ref()
-            .ok_or("AUDIO_SOUND_WAVE: dieser Klang wurde bereits mit SOUND_FREE freigegeben")?;
+            .ok_or_else(|| crate::handle::frei_meldung("AUDIO_SOUND_WAVE", "SOUND", idx, "SOUND_FREE"))?;
         let frames = &data.frames;
         let n = frames.len();
         if n == 0 { return Ok(vec![0.0; anzahl as usize]); }
@@ -2171,10 +2180,9 @@ resonance/reverb/distortion", other)),
         if bits != 8 && bits != 16 {
             return Err("AUDIO_SAVE_WAV: bits muss 8 oder 16 sein".into());
         }
-        let slot = self.sounds.get(idx as usize)
-            .ok_or_else(|| format!("AUDIO_SAVE_WAV: ungueltiges SOUND-Handle {}", idx))?;
+        let slot = self.slot(idx, "AUDIO_SAVE_WAV")?;
         let data = slot.data.as_ref()
-            .ok_or("AUDIO_SAVE_WAV: dieser Klang wurde bereits mit SOUND_FREE freigegeben")?;
+            .ok_or_else(|| crate::handle::frei_meldung("AUDIO_SAVE_WAV", "SOUND", idx, "SOUND_FREE"))?;
         let sr = data.sample_rate;
         // Stereo nur, wenn die Kanaele sich unterscheiden -- AUDIO_TONE & Co.
         // legen denselben Wert auf beide, und eine doppelt so grosse Datei
@@ -2232,10 +2240,9 @@ resonance/reverb/distortion", other)),
     /// Abtastrate uebernommen. Vorher ging das nur ueber AUDIO_SAVE_WAV +
     /// SAMPLE_LOAD, also ueber eine Zwischendatei und 16 Bit.
     pub fn sample_from_sound(&mut self, idx: i64) -> Result<i64, String> {
-        let slot = self.sounds.get(idx as usize)
-            .ok_or_else(|| format!("SAMPLE_FROM_SOUND: ungueltiges SOUND-Handle {}", idx))?;
+        let slot = self.slot(idx, "SAMPLE_FROM_SOUND")?;
         let data = slot.data.as_ref()
-            .ok_or("SAMPLE_FROM_SOUND: dieser Klang wurde bereits mit SOUND_FREE freigegeben")?;
+            .ok_or_else(|| crate::handle::frei_meldung("SAMPLE_FROM_SOUND", "SOUND", idx, "SOUND_FREE"))?;
         let sr = data.sample_rate;
         let mono: Vec<f32> = data.frames.iter().map(|f| (f.left + f.right) * 0.5).collect();
         if mono.is_empty() { return Err("SAMPLE_FROM_SOUND: der Klang ist leer".into()); }
@@ -2247,13 +2254,7 @@ resonance/reverb/distortion", other)),
 
     /// Die Handle-Regel fuer Samples (CLAUDE.md, Handles).
     fn sample_griff(&self, idx: i64, fn_: &str) -> Result<usize, String> {
-        if idx < 0 || idx as usize >= self.samples.len() {
-            return Err(format!("{}: ungueltiges SAMPLE-Handle {}", fn_, idx));
-        }
-        if self.sample_frei[idx as usize] {
-            return Err(format!("{}: dieses Sample wurde mit SAMPLE_FREE freigegeben", fn_));
-        }
-        Ok(idx as usize)
+        crate::handle::griff_merker(fn_, "SAMPLE", "SAMPLE_FREE", idx, &self.sample_frei)
     }
 
     /// SAMPLE_FREE: die Daten freigeben. Still, auch doppelt. Was schon
@@ -2300,7 +2301,7 @@ resonance/reverb/distortion", other)),
             return Err("SAMPLE_NOTE: halbtoene muss -120..120 sein".into());
         }
         if !(1..=600_000).contains(&dauer_ms) {
-            return Err("SAMPLE_NOTE: dauer_ms muss 1..600000 sein".into());
+            return Err("SAMPLE_NOTE: duration_ms muss 1..600000 sein".into());
         }
         if attack_ms < 0 || decay_ms < 0 || release_ms < 0 {
             return Err("SAMPLE_NOTE: attack/decay/release muessen >= 0 sein".into());
@@ -2330,6 +2331,14 @@ resonance/reverb/distortion", other)),
         let i = self.sample_griff(idx, fn_)?;
         Ok(self.samples[i].sr as f64)
     }
+    /// AUDIO_SOUND_DURATION(s): die Laenge eines Klangs in Sekunden (wie
+    /// SAMPLE_DURATION). Bis 2026.54 gab es keine Abfrage (Bericht 2, B5).
+    pub fn sound_dauer_s(&self, idx: i64) -> Result<f64, String> {
+        let d = self.slot(idx, "AUDIO_SOUND_DURATION")?.data.as_ref()
+            .ok_or_else(|| crate::handle::frei_meldung("AUDIO_SOUND_DURATION", "SOUND", idx, "SOUND_FREE"))?;
+        Ok(d.frames.len() as f64 / d.sample_rate.max(1) as f64)
+    }
+
     pub fn sample_len(&self, idx: i64) -> Result<f64, String> {
         let i = self.sample_griff(idx, "SAMPLE_LEN")?;
         let s = &self.samples[i];
@@ -2484,8 +2493,7 @@ resonance/reverb/distortion", other)),
     /// AUDIO_VOICE_COUNT(sound): wie viele Stimmen dieses Klangs gerade
     /// klingen (AUDIO_PLAY_VOICE und AUDIO_PLAY_AT legen weitere an).
     pub fn voice_count(&self, idx: i64) -> Result<i64, String> {
-        let s = self.sounds.get(idx as usize).filter(|_| idx >= 0)
-            .ok_or_else(|| format!("AUDIO_VOICE_COUNT: ungueltiges Handle {}", idx))?;
+        let s = self.slot(idx, "AUDIO_VOICE_COUNT")?;
         Ok(s.instanzen().filter(|(h, st)| self.instanz_zustand(h, st) == 1).count() as i64)
     }
     pub fn busy_channels(&self) -> i64 {
@@ -2839,19 +2847,11 @@ fn phase_value(kind: &str, phase: f64) -> f64 {
     }
 }
 
-thread_local! {
-    static ARNG: std::cell::Cell<u64> = std::cell::Cell::new({
-        use std::time::{SystemTime, UNIX_EPOCH};
-        SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0x9E3779B9) | 1
-    });
-}
+/// Rauschen -1..1 aus der Quelle von RND: nach RANDOMIZE(n) klingt es jedes
+/// Mal gleich. Bis 2026.54 hatte der Ton einen eigenen, nach der Uhr
+/// gesaeten Generator, und ein Ton-Test war nicht wiederholbar (G6).
 fn rng_uniform() -> f64 {
-    ARNG.with(|s| {
-        let mut x = s.get();
-        x ^= x << 13; x ^= x >> 7; x ^= x << 17;
-        s.set(x);
-        ((x >> 11) as f64 / (1u64 << 53) as f64) * 2.0 - 1.0
-    })
+    crate::builtins::zufall_0_1() * 2.0 - 1.0
 }
 
 /// Parameter der SID-Erweiterungen von AUDIO_SFX (Pulsbreite/PWM + resonanter

@@ -48,7 +48,7 @@ impl Gui {
             "system" | "" => 0,
             "an" | "on" | "voll" => 1,
             "aus" | "off" | "ruhig" => 2,
-            _ => return Err(format!("GUI_SET_MOTION: '{}' -- erwartet \"system\", \"an\" oder \"aus\"", modus)),
+            _ => return Err(format!("GUI_SET_MOTION: Modus '{}' gibt es nicht -- moeglich sind system, on (an), off (aus)", modus.trim())),
         };
         self.ruhig = match self.bewegung { 1 => false, 2 => true, _ => crate::systemaussehen::weniger_bewegung() };
         Ok(())
@@ -57,7 +57,8 @@ impl Gui {
     /// GUI_GET_MOTION_MODE$(): der Modus aus GUI_SET_MOTION -- das Gegenstueck
     /// zum Setzen (GUI_GET_MOTION sagt, ob gerade bewegt WIRD; Bericht B4).
     pub fn motion_mode(&self) -> &'static str {
-        match self.bewegung { 1 => "an", 2 => "aus", _ => "system" }
+        // Englisch wie jeder Getter (Regel 14; bis 2026.54 "an"/"aus").
+        match self.bewegung { 1 => "on", 2 => "off", _ => "system" }
     }
 
     // ================================================================ Inspektor
@@ -108,7 +109,10 @@ impl Gui {
         if f != 0 {
             if let Some(win) = self.windows.iter().find(|w| w.alive && w.nativ == f) { return (win.x, win.y, win.w, win.h); }
         }
-        (0, 0, g.screen_width() as i32, g.screen_height() as i32)
+        // Sonst die Grenze, die fuer Popups gilt (Bericht 2, F9).
+        let wi = if self.insp_wahl >= 0 { Self::dec_widget(self.insp_wahl).0 } else { 0 };
+        if wi >= self.windows.len() { return (0, 0, g.screen_width() as i32, g.screen_height() as i32); }
+        self.grenze(wi)
     }
 
     /// GUI_INSPECT$(widget): was der Inspektor ueber ein Widget weiss.

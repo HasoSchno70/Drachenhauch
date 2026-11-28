@@ -159,3 +159,73 @@ impl AStarGrid {
     pub fn path_cost(&self) -> f64 { self.path_cost }
     pub fn clear_path(&mut self) { self.path.clear(); self.path_cost = 0.0; }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Jeder Schritt des Pfades geht auf ein Nachbarfeld (ohne Diagonale).
+    fn nur_nachbarn(g: &AStarGrid) -> bool {
+        (1..g.path_len()).all(|i| {
+            let dx = (g.path_x(i) - g.path_x(i - 1)).abs();
+            let dy = (g.path_y(i) - g.path_y(i - 1)).abs();
+            dx + dy == 1
+        })
+    }
+
+    #[test]
+    fn freies_feld_kuerzester_weg() {
+        let mut g = AStarGrid::new(5, 5);
+        assert!(g.find(0, 0, 4, 4));
+        // 8 Schritte, 9 Felder samt Start und Ziel
+        assert_eq!(g.path_len(), 9);
+        assert_eq!(g.path_cost(), 8.0);
+        assert_eq!((g.path_x(0), g.path_y(0)), (0, 0));
+        assert_eq!((g.path_x(8), g.path_y(8)), (4, 4));
+        assert!(nur_nachbarn(&g));
+    }
+
+    #[test]
+    fn umweg_um_die_mauer() {
+        // Mauer bei x=2 in den Zeilen 0 und 1 -- nur unten (y=2) ist eine Luecke.
+        let mut g = AStarGrid::new(5, 3);
+        g.set_wall(2, 0);
+        g.set_wall(2, 1);
+        assert!(g.find(0, 0, 4, 0));
+        assert_eq!(g.path_cost(), 8.0);
+        assert!(nur_nachbarn(&g));
+        assert!((0..g.path_len()).all(|i| !g.is_wall(g.path_x(i), g.path_y(i))));
+        assert!((0..g.path_len()).any(|i| (g.path_x(i), g.path_y(i)) == (2, 2)));
+    }
+
+    #[test]
+    fn versperrt_liefert_keinen_pfad() {
+        let mut g = AStarGrid::new(5, 5);
+        for y in 0..5 { g.set_wall(2, y); }
+        assert!(!g.find(0, 0, 4, 4));
+        assert_eq!(g.path_len(), 0);
+        assert_eq!(g.path_cost(), 0.0);
+        // Start auf einer Mauer: sofort kein Pfad, auch ein alter wird verworfen
+        g.clear();
+        assert!(g.find(0, 0, 1, 0));
+        g.set_wall(0, 0);
+        assert!(!g.find(0, 0, 1, 0));
+        assert_eq!(g.path_len(), 0);
+    }
+
+    #[test]
+    fn diagonal_ohne_ecken_schneiden() {
+        let mut g = AStarGrid::new(5, 5);
+        g.set_diagonal(true);
+        g.set_heuristic("chebyshev");
+        assert!(g.find(0, 0, 4, 4));
+        assert_eq!(g.path_len(), 5);
+        assert!((g.path_cost() - 4.0 * std::f64::consts::SQRT_2).abs() < 1e-9);
+        // Beide Ecken zu: diagonal durchschluepfen ist verboten
+        let mut g = AStarGrid::new(3, 3);
+        g.set_diagonal(true);
+        g.set_wall(1, 0);
+        g.set_wall(0, 1);
+        assert!(!g.find(0, 0, 1, 1));
+    }
+}

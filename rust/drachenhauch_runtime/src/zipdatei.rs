@@ -141,8 +141,7 @@ pub fn packe(archiv: &Path, dateien: &[String]) -> Result<i64, String> {
             .ok_or_else(|| format!("ZIP_CREATE: {:?} hat keinen Dateinamen", d))?
             .to_string_lossy()
             .to_string();
-        let inhalt = std::fs::read(pfad)
-            .map_err(|e| format!("ZIP_CREATE: {}: {}", pfad.display(), e))?;
+        let inhalt = crate::builtins::datei_lesen(&pfad.to_string_lossy(), "ZIP_CREATE")?;
         zip.start_file(name, opts)
             .map_err(|e| format!("ZIP_CREATE: {}", e))?;
         zip.write_all(&inhalt)

@@ -306,14 +306,11 @@ Array-Feld '{}' braucht konstante INTEGER-Groesse	Array field '{}' needs a const
 Klasse '{}': Methode/Property '{}' ist mehrfach deklariert	Class '{}': method/property '{}' is declared more than once
 STATIC CONST {}.{}: doppelt deklariert	STATIC CONST {}.{}: declared twice
 In FUNCTION {} steht eine Zuweisung an '{}' -- in Drachenhauch liefert eine FUNCTION ihren Wert mit RETURN: RETURN ergebnis (statt {} = ergebnis)	FUNCTION {} contains an assignment to '{}' -- in Drachenhauch a FUNCTION returns its value with RETURN: RETURN result (instead of {} = result)
-{}: zu viele Argumente (max {})	{}: too many arguments (at most {})
-{}: positional Argument nach Named-Arg	{}: positional argument after a named argument
 {}: kein Parameter '{}'	{}: no parameter '{}'
 {}: kein Parameter '{}'.{} Die Parameter heissen {}	{}: no parameter '{}'.{} The parameters are {}
 Zuweisung an die Konstante '{}' -- eine CONST behaelt ihren Wert. Was sich aendern soll, ist eine Variable (DIM).	Assignment to the constant '{}' -- a CONST keeps its value. What is meant to change is a variable (DIM).
 ENUM {} hat keinen Wert '{}'.{} Die Werte heissen {}	ENUM {} has no value '{}'.{} The values are {}
 FLIP: ein Render-Ziel ist noch offen -- nach RENDERTARGET_BEGIN fehlt RENDERTARGET_END(). Bis dahin geht alles Gezeichnete ins Ziel statt auf den Bildschirm	FLIP: a render target is still open -- RENDERTARGET_END() is missing after RENDERTARGET_BEGIN. Until then everything drawn goes into the target instead of onto the screen
-{}: Parameter '{}' doppelt belegt	{}: parameter '{}' given twice
 {}: Parameter '{}' fehlt	{}: parameter '{}' is missing
 BYREF-Parameter werden bei Coroutinen (Funktionen/Subs mit YIELD) nicht unterstuetzt -- die finalen Werte stehen erst nach dem Abschluss der Coroutine fest, nicht direkt beim Aufruf.	BYREF parameters are not supported for coroutines (functions/subs with YIELD) -- the final values are only known when the coroutine has finished, not right at the call.
 Default-Parameter muessen Literale sein (VM-Pfad)	Default parameters must be literals (VM path)
@@ -402,10 +399,9 @@ Ganzzahl-Ueberlauf bei '{}' (INTEGER ist 64-bit; Wertebereich ueberschritten)	In
 Division durch 0	Division by zero
 Integer-Division durch 0	Integer division by zero
 MOD durch 0	MOD by zero
-Operator '{}' erwartet Zahlen, erhalten {} / {}	Operator '{}' expects numbers, got {} / {}
 Operator '{}': '{}' ist eine FUNCTION ohne Klammern, also nur ihr Name -- aufrufen mit {}()	Operator '{}': '{}' is a FUNCTION without parentheses, so only its name -- call it with {}()
-\ erwartet INTEGER, erhalten {} / {}	\ expects INTEGER, got {} / {}
-Unaeres '-' erwartet Zahl	Unary '-' expects a number
+\ erwartet INTEGER, erhalten {} / {}	\ expected INTEGER, got {} / {}
+Unaeres '-' erwartet Zahl	Unary '-' expected a number
 Vergleich nicht moeglich: {} / {}	Cannot compare: {} / {}
 Vergleich mit NaN	Comparison with NaN
 '+' verbindet nur eindimensionale Felder	'+' only joins one-dimensional arrays
@@ -427,13 +423,10 @@ Index {} ausserhalb [{}..{}] in Dimension {}{}	Index {} outside [{}..{}] in dime
 Index {} liegt ausserhalb [{}..{}] in Dimension {} von '{}' -- das bricht beim Laufen ab, solange das Feld so angelegt bleibt	Index {} lies outside [{}..{}] in dimension {} of '{}' -- this aborts at run time as long as the array stays declared like this
 Index {} liegt ausserhalb [{}..{}] von '{}' -- das bricht beim Laufen ab, solange das Feld so angelegt bleibt	Index {} lies outside [{}..{}] of '{}' -- this aborts at run time as long as the array stays declared like this
 Felder zaehlen ab 0: DIM a[{}] hat a[0] bis a[{}]	arrays count from 0: DIM a[{}] has a[0] to a[{}]
-String-Index {} ausserhalb des Bereichs (Laenge {})	String index {} out of range (length {})
-Tupel-Index {} ausserhalb des Bereichs (Laenge {})	Tuple index {} out of range (length {})
 Array hat {} Dimension(en), erhalten {} Index/-e	The array has {} dimension(s), got {} index(es)
 {}: Index {} ausserhalb [0..{}]	{}: index {} outside [0..{}]
 {}: Index {} ausserhalb [{}..{}]	{}: index {} outside [{}..{}]
 MAP-Schluessel muss STRING sein, erhalten {}	MAP key must be STRING, got {}
-Schluessel '{}' nicht in der MAP -- vorher mit MAPHAS(m, "{}") fragen oder MAPGETOR(m, "{}", vorgabe) nehmen	Key '{}' is not in the MAP -- ask first with MAPHAS(m, "{}") or use MAPGETOR(m, "{}", default)
 Index-Zugriff auf NIL	Index access on NIL
 Index-Zugriff auf Nicht-Array ({})	Index access on a non-array ({})
 Index-Zuweisung an einen Text: Texte lassen sich nicht stellenweise aendern -- neu zusammensetzen, z.B. s = LEFT$(s, i) + "x" + MID$(s, i + 1)	Index assignment to a string: strings cannot be changed in place -- put them together again, e.g. s = LEFT$(s, i) + "x" + MID$(s, i + 1)
@@ -447,12 +440,10 @@ Zuweisung an '.{}' bei NIL-Referenz{}	Assignment to '.{}' on a NIL reference{}
 Zuweisung an '.{}' bei nicht-Objekt ({})	Assignment to '.{}' on a non-object ({})
 {} ist unveraenderlich: '.{}' laesst sich lesen, aber nicht setzen -- einen neuen Wert bauen, etwa v = {}_NEW(...)	{} is immutable: '.{}' can be read but not set -- build a new value, e.g. v = {}_NEW(...)
 {} hat kein Teil '{}' -- es gibt {}	{} has no component '{}' -- there are {}
-{}: einen Koerper {} gibt es nicht -- nie angelegt oder mit PHYS3D_REMOVE entfernt	{}: there is no body {} -- never created or removed with PHYS3D_REMOVE
-{}: einen Auftrag {} gibt es nicht -- nie gestartet, schon abgeholt oder abgebrochen	{}: there is no task {} -- never started, already collected or cancelled
+{}: einen Koerper {} gibt es nicht -- nie angelegt oder mit PHYS3D_BODY_FREE entfernt	{}: there is no body {} -- never created or removed with PHYS3D_BODY_FREE
 GFX_PUSH: mehr als 64 Ebenen -- fehlt ein GFX_POP?	GFX_PUSH: more than 64 levels -- is a GFX_POP missing?
 AUDIO_PUSH: mehr als 64 Ebenen -- fehlt ein AUDIO_POP?	AUDIO_PUSH: more than 64 levels -- is an AUDIO_POP missing?
-{}: Klang wurde freigegeben (SOUND_FREE)	{}: the sound has been freed (SOUND_FREE)
-{}: einen Koerper {} gibt es nicht -- nie angelegt oder mit PHYS2D_REMOVE entfernt (PHYS2D_BODY_EXISTS fragt danach)	{}: there is no body {} -- never created or removed with PHYS2D_REMOVE (PHYS2D_BODY_EXISTS asks)
+{}: einen Koerper {} gibt es nicht -- nie angelegt oder mit PHYS2D_BODY_FREE entfernt (PHYS2D_BODY_EXISTS fragt danach)	{}: there is no body {} -- never created or removed with PHYS2D_BODY_FREE (PHYS2D_BODY_EXISTS asks)
 {}: ein Koerper kann nicht mit sich selbst verbunden werden ({})	{}: a body cannot be joined to itself ({})
 {}: die Laenge muss 0 oder mehr sein, nicht {}	{}: the length must be 0 or more, not {}
 {}: die Kurve ist ein Name wie "out_quad" oder eine Funktion, nicht {}	{}: the curve is a name like "out_quad" or a function, not {}
@@ -476,7 +467,7 @@ Comprehension: nicht iterierbar ({})	Comprehension: not iterable ({})
 Zugriff auf eine globale Variable, die noch nicht gesetzt ist. [[]]Laeuft das hier als Auftrag (`dhrt call` / TASK_START)? Dann ist das [[]]erwartet: das Hauptprogramm laeuft dabei NICHT, also ist kein Global [[]]gesetzt -- auch keine CONST, deren Wert erst beim Laufen feststeht (eine [[]]mit festem Wert wie `CONST BREITE = 640` setzt der Compiler ein). Gib der Funktion als [[]]Parameter mit, was sie braucht.{}	Access to a global variable that has not been set yet. Is this running as a task (`dhrt call` / TASK_START)? Then that is expected: the main program does NOT run then, so no global is set -- not even a CONST whose value is only known at run time (one with a fixed value like `CONST WIDTH = 640` is inserted by the compiler). Pass the function what it needs as parameters.{}
 Im gewoehnlichen Lauf heisst das: das DIM von '{}' ist noch nicht gelaufen -- steht es weiter unten im Programm als die Stelle, die es benutzt?	In a normal run this means: the DIM of '{}' has not run yet -- is it further down in the program than the place that uses it?
 # ---------------------------------------------------------------- Laufzeit: Befehle
-{} erwartet INTEGER, erhalten {}	{} expects INTEGER, got {}
+{} erwartet INTEGER, erhalten {}	{} expected INTEGER, got {}
 {}: erwartet INTEGER, erhalten {}	{}: expected INTEGER, got {}
 {}: erwartet BOOLEAN, erhalten {}	{}: expected BOOLEAN, got {}
 {}: fehlendes Argument {}	{}: missing argument {}
@@ -540,7 +531,6 @@ DIM {} AS {} anlegen	Declare DIM {} AS {}
 DIM {} AS {} global anlegen (oben in der Datei)	Declare DIM {} AS {} globally (at the top of the file)
 # ---------------------------------------------------------------- Argumente und Operatoren
 {}: erwartet {} Argument(e), erhalten {}	{}: expected {} argument(s), got {}
-{}: erwartet {} bis {} Argument(e), erhalten {}	{}: expected {} to {} argument(s), got {}
 {}: erwartet {} Argumente, erhalten {}	{}: expected {} arguments, got {}
 {} hat keine Methode '{}'	{} has no method '{}'
 {}: Array ist leer	{}: the array is empty
@@ -563,41 +553,40 @@ Lambda: erwartet {} Argument(e), erhalten {}	Lambda: expected {} argument(s), go
 {}: erwartet ARRAY, erhalten {}	{}: expected ARRAY, got {}
 {}: nur eindimensionale Felder	{}: only one-dimensional arrays
 {}: erwartet eine Funktion als zweites Argument, erhalten {} -- z.B. {}(feld, FUNCTION(x) x * 2)	{}: expected a function as the second argument, got {} -- e.g. {}(array, FUNCTION(x) x * 2)
-{}: die Funktion nimmt {} Wert(e), {} gibt ihr {} (das Element)	{}: the function takes {} value(s), {} gives it {} (the element)
-{}: die Funktion nimmt {} Wert(e), {} gibt ihr {} (bisheriges Ergebnis, Element)	{}: the function takes {} value(s), {} gives it {} (result so far, element)
+{}: die Funktion nimmt {} Wert(e), {} gibt ihr {}[[ (das Element)]]	{}: the function takes {} value(s), {} gives it {} (the element)
+{}: die Funktion nimmt {} Wert(e), {} gibt ihr {}[[ (bisheriges Ergebnis, Element)]]	{}: the function takes {} value(s), {} gives it {} (result so far, element)
 ARRAY_FILTER: die Funktion muss TRUE oder FALSE liefern, lieferte {} -- ein Vergleich wie x > 0 ist ein BOOLEAN	ARRAY_FILTER: the function must return TRUE or FALSE, it returned {} -- a comparison like x > 0 is a BOOLEAN
 ARRAY_FIND: die Funktion muss TRUE oder FALSE liefern, lieferte {}	ARRAY_FIND: the function must return TRUE or FALSE, it returned {}
 TASK_START: dieses Lambda traegt Werte aus seiner Umgebung mit, und ein Auftrag laeuft in einem eigenen Prozess -- gib sie ihm als Argumente: TASK_START(FUNCTION(a, b) ..., a, b)	TASK_START: this lambda carries values from its surroundings, and a task runs in its own process -- pass them as arguments: TASK_START(FUNCTION(a, b) ..., a, b)
 # ================================================================ Runde 2
 # ---------------------------------------------------------------- Befehle: Typen der Argumente
 {}: erwartet ARRAY	{}: expected ARRAY
-{}: erwartet MAP	{}: expected MAP
 {}: erwartet BUFFER	{}: expected BUFFER
-{} erwartet CHART	{} expects CHART
-{} erwartet TWEEN	{} expects TWEEN
-{} erwartet TILED_MAP	{} expects TILED_MAP
-{} erwartet ASTAR_GRID	{} expects ASTAR_GRID
-{} erwartet ECS_WORLD	{} expects ECS_WORLD
-{} erwartet CHAR_CONTROLLER	{} expects CHAR_CONTROLLER
-{} erwartet PARTICLE_SYSTEM	{} expects PARTICLE_SYSTEM
-{} erwartet PHYS2D_WORLD	{} expects PHYS2D_WORLD
-{} erwartet PHYS_WORLD	{} expects PHYS_WORLD
-{} erwartet PHYSICS_BROAD	{} expects PHYSICS_BROAD
-{} erwartet ARRAY OF STRING	{} expects ARRAY OF STRING
-{} erwartet ANIM_FSM, erhalten {}	{} expects ANIM_FSM, got {}
-{} erwartet SPRITE, erhalten {}	{} expects SPRITE, got {}
-{} erwartet JSON-Handle (aus JSON_PARSE)	{} expects a JSON handle (from JSON_PARSE)
-{} erwartet SAVE_HANDLE (aus SAVE_NEW/SAVE_LOAD)	{} expects a SAVE_HANDLE (from SAVE_NEW/SAVE_LOAD)
-{} erwartet ein XML_HANDLE (aus XML_PARSE/XML_LOAD/XML_FIND)	{} expects an XML_HANDLE (from XML_PARSE/XML_LOAD/XML_FIND)
-{} erwartet eine MAP (INI ist eine MAP OF STRING mit Punkt-Schluesseln)	{} expects a MAP (INI is a MAP OF STRING with dotted keys)
-{} erwartet Zahl	{} expects a number
-{} erwartet Zahlen	{} expects numbers
-{} erwartet zwei ARRAYs	{} expects two ARRAYs
-{} erwartet nicht-leeren STRING	{} expects a non-empty STRING
-{} erwartet positives INTEGER	{} expects a positive INTEGER
-{} erwartet value (INTEGER)	{} expects value (INTEGER)
-{} erwartet STRING, TUPLE, ARRAY oder MAP	{} expects STRING, TUPLE, ARRAY or MAP
-{} erwartet STRING, TUPLE, ARRAY oder MAP -- die Stellen einer Zahl: LEN(STR$(zahl))	{} expects STRING, TUPLE, ARRAY or MAP -- the digits of a number: LEN(STR$(number))
+{} erwartet CHART	{} expected CHART
+{} erwartet TWEEN	{} expected TWEEN
+{} erwartet TILED_MAP	{} expected TILED_MAP
+{} erwartet ASTAR_GRID	{} expected ASTAR_GRID
+{} erwartet ECS_WORLD	{} expected ECS_WORLD
+{} erwartet CHAR_CONTROLLER	{} expected CHAR_CONTROLLER
+{} erwartet PARTICLE_SYSTEM	{} expected PARTICLE_SYSTEM
+{} erwartet PHYS2D_WORLD	{} expected PHYS2D_WORLD
+{} erwartet PHYS_WORLD	{} expected PHYS_WORLD
+{} erwartet PHYSICS_BROAD	{} expected PHYSICS_BROAD
+{} erwartet ARRAY OF STRING	{} expected ARRAY OF STRING
+{} erwartet ANIM_FSM, erhalten {}	{} expected ANIM_FSM, got {}
+{} erwartet SPRITE, erhalten {}	{} expected SPRITE, got {}
+{}: erwartet ein JSON_HANDLE (aus JSON_PARSE), erhalten {}	{}: expected a JSON_HANDLE (from JSON_PARSE), got {}
+{} erwartet SAVE_HANDLE (aus SAVE_NEW/SAVE_LOAD)	{} expected a SAVE_HANDLE (from SAVE_NEW/SAVE_LOAD)
+{} erwartet ein XML_HANDLE (aus XML_PARSE/XML_LOAD/XML_FIND)	{} expected an XML_HANDLE (from XML_PARSE/XML_LOAD/XML_FIND)
+{} erwartet eine MAP (INI ist eine MAP OF STRING mit Punkt-Schluesseln)	{} expected a MAP (INI is a MAP OF STRING with dotted keys)
+{} erwartet Zahl	{} expected a number
+{} erwartet Zahlen	{} expected numbers
+{} erwartet zwei ARRAYs	{} expected two ARRAYs
+{} erwartet nicht-leeren STRING	{} expected a non-empty STRING
+{} erwartet positives INTEGER	{} expected a positive INTEGER
+{} erwartet value (INTEGER)	{} expected value (INTEGER)
+{} erwartet STRING, TUPLE, ARRAY oder MAP	{} expected STRING, TUPLE, ARRAY or MAP
+{} erwartet STRING, TUPLE, ARRAY oder MAP -- die Stellen einer Zahl: LEN(STR$(zahl))	{} expected STRING, TUPLE, ARRAY or MAP -- the digits of a number: LEN(STR$(number))
 {} auf NIL -- die Variable hat noch keinen Wert	{} on NIL -- the variable has no value yet
 {}: erwartet 1D-ARRAY	{}: expected a 1D ARRAY
 {}: erwartet 1D-ARRAY von Zahlen	{}: expected a 1D ARRAY of numbers
@@ -606,8 +595,6 @@ TASK_START: dieses Lambda traegt Werte aus seiner Umgebung mit, und ein Auftrag 
 {}: erwartet BOOLEAN als 3. Argument	{}: expected BOOLEAN as the 3rd argument
 {}: erwartet eine Datei aus FILE_OPEN, erhalten {}	{}: expected a file from FILE_OPEN, got {}
 {}: erwartet eine MAP OF INTEGER als Menge	{}: expected a MAP OF INTEGER as a set
-{}: Arg {} muss Zahl sein	{}: argument {} must be a number
-{}: Argument muss INTEGER sein	{}: the argument must be INTEGER
 {}: der Wert muss BOOLEAN, INTEGER, FLOAT oder STRING sein	{}: the value must be BOOLEAN, INTEGER, FLOAT or STRING
 {}: das Symbol muss ein STRING sein, erhalten {}	{}: the symbol must be a STRING, got {}
 {}: 2. Argument muss BOOLEAN (absteigend) oder FUNCREF (Comparator) sein	{}: the 2nd argument must be BOOLEAN (descending) or FUNCREF (comparator)
@@ -625,12 +612,10 @@ TASK_START: dieses Lambda traegt Werte aus seiner Umgebung mit, und ein Auftrag 
 {}: weder Array, Objekt noch String	{}: neither array, object nor string
 {}: Elemente sind INTEGER oder STRING, nicht {}	{}: elements are INTEGER or STRING, not {}
 # ---------------------------------------------------------------- Befehle: Argumentzahl
-{}: erwartet {} Argumente, erhalten {} -- Aufruf: {}	{}: expected {} arguments, got {} -- call: {}
+{}: erwartet {} Argumente, erhalten {} -- Aufruf: {}	{}: expected {} arguments, got {} -- usage: {}
 {}: erwartet 0, 1 oder 3 Argumente, erhalten {}	{}: expected 0, 1 or 3 arguments, got {}
 {}: erwartet {} bis {} Argumente, erhalten {}	{}: expected {} to {} arguments, got {}
-{}: erwartet {} oder {} Argument(e), erhalten {}	{}: expected {} or {} argument(s), got {}
 {}: erwartet {} oder {} Argumente	{}: expected {} or {} arguments
-{}: erwartet {} Argumente, bekam {}	{}: expected {} arguments, got {}
 {}: erwartet {} bis {} Argumente	{}: expected {} to {} arguments
 {}: erwartet 3 Zahlen (r, g, b){}	{}: expected 3 numbers (r, g, b){}
 # ---------------------------------------------------------------- Felder, Maps, Mengen
@@ -640,9 +625,6 @@ TASK_START: dieses Lambda traegt Werte aus seiner Umgebung mit, und ein Auftrag 
 {}: nur ARRAY OF INTEGER/FLOAT/STRING	{}: only ARRAY OF INTEGER/FLOAT/STRING
 {}: nicht-INTEGER-Element	{}: an element that is not an INTEGER
 {}: Dimension {} ausserhalb	{}: dimension {} out of range
-{}: Index ausserhalb	{}: index out of range
-{}: Index {} ausserhalb (0..{})	{}: index {} out of range (0..{})
-{}: Index {} liegt ausserhalb (Laenge {})	{}: index {} is out of range (length {})
 {}: Groesse darf nicht negativ sein	{}: the size must not be negative
 {}: Schluessel '{}' nicht in Map	{}: key '{}' is not in the map
 {}: werte und gewichte muessen gleich lang sein	{}: values and weights must have the same length
@@ -650,8 +632,8 @@ TASK_START: dieses Lambda traegt Werte aus seiner Umgebung mit, und ein Auftrag 
 {}: lo darf nicht groesser als hi sein	{}: lo must not be greater than hi
 {}: step darf nicht 0 sein	{}: step must not be 0
 {}: xs und ys muessen gleich lang sein	{}: xs and ys must have the same length
-__SET_DEDUP erwartet TUPLE	__SET_DEDUP expects TUPLE
-__DICT_FROM_PAIRS erwartet TUPLE	__DICT_FROM_PAIRS expects TUPLE
+__SET_DEDUP erwartet TUPLE	__SET_DEDUP expected TUPLE
+__DICT_FROM_PAIRS erwartet TUPLE	__DICT_FROM_PAIRS expected TUPLE
 __DICT_FROM_PAIRS: erwartet 2-Tupel	__DICT_FROM_PAIRS: expected 2-tuples
 __closure: erwartet den Funktionsnamen	__closure: expected the function name
 # ---------------------------------------------------------------- Zahlen und Text
@@ -673,12 +655,10 @@ __closure: erwartet den Funktionsnamen	__closure: expected the function name
 unerwartete Zahlendarstellung {}	unexpected number format {}
 {}: Breite zu gross (max. {})	{}: width too large (at most {})
 {}: Genauigkeit zu gross (max. {})	{}: precision too large (at most {})
-{}: %{} erwartet Zahl	{}: %{} expects a number
 {}: unbekannter Spezifizierer %{}	{}: unknown specifier %{}
 {}: ungueltiger Codepoint {}	{}: invalid code point {}
 {}: die Markierungen duerfen nicht leer sein	{}: the markers must not be empty
 {}: die Startstelle steht in Drachenhauch HINTEN -- INSTR(text, suche, start), und gezaehlt wird ab 0 (nicht gefunden = -1)	{}: in Drachenhauch the start position comes LAST -- INSTR(text, search, start), and counting starts at 0 (not found = -1)
-Ungueltige Regex '{}': {}	Invalid regex '{}': {}
 {}: '{}' ist keine Farbe -- erwartet #RGB, #RRGGBB oder #AARRGGBB	{}: '{}' is not a color -- expected #RGB, #RRGGBB or #AARRGGBB
 {}: '{}' hat {} Stellen -- erlaubt sind 3, 6 oder 8	{}: '{}' has {} digits -- allowed are 3, 6 or 8
 {}: '{}' liess sich nicht lesen	{}: '{}' could not be read
@@ -686,7 +666,6 @@ Ungueltige Regex '{}': {}	Invalid regex '{}': {}
 {}: dekodierte Bytes sind kein gueltiges UTF-8	{}: the decoded bytes are not valid UTF-8
 {}: entpackte Bytes sind kein gueltiges UTF-8	{}: the unpacked bytes are not valid UTF-8
 {}: Daten sind nicht mit COMPRESS$ gepackt	{}: the data was not packed with COMPRESS$
-{}: Farbe muss 0..0xFFFFFF sein	{}: the color must be 0..0xFFFFFF
 {}: Farbliste ist leer	{}: the color list is empty
 {}: ungueltiger Name '{}' (leer, '=' oder Null-Byte)	{}: invalid name '{}' (empty, '=' or null byte)
 {}: Wert darf kein Null-Byte enthalten	{}: the value must not contain a null byte
@@ -711,7 +690,7 @@ Ungueltige Regex '{}': {}	Invalid regex '{}': {}
 {}: Schluessel nicht verwendbar: {}	{}: the key cannot be used: {}
 {}: Byte {} ist kein gueltiges UTF-8 -- der Puffer enthaelt keinen Text (fuer Binaerdaten BUFFER_TO_HEX$ nehmen)	{}: byte {} is not valid UTF-8 -- the buffer does not contain text (use BUFFER_TO_HEX$ for binary data)
 {}: Byte-Reihenfolge '{}' unbekannt (erlaubt: "le" = little-endian, "be" = big-endian)	{}: unknown byte order '{}' (allowed: "le" = little-endian, "be" = big-endian)
-{}: Byte-Reihenfolge erwartet STRING ("le" oder "be")	{}: the byte order expects a STRING ("le" or "be")
+{}: Byte-Reihenfolge erwartet STRING ("le" oder "be")	{}: the byte order expected a STRING ("le" or "be")
 {}: Byte-Wert {} liegt ausserhalb 0..255	{}: byte value {} is outside 0..255
 {}: {} Byte(s) ab Position {} liegen ausserhalb des Puffers (Laenge {})	{}: {} byte(s) from position {} are outside the buffer (length {})
 {}: unbekanntes Format "{}" (erlaubt: "zlib", "roh")	{}: unknown format "{}" (allowed: "zlib", "roh")
@@ -727,8 +706,6 @@ Ungueltige Regex '{}': {}	Invalid regex '{}': {}
 {}: Ziel ist ein Array, '{}' ist kein Index	{}: the target is an array, '{}' is not an index
 {}: '{}' gibt es nicht -- ein Array entsteht mit JSON_SET_JSON(..., JSON_NEW_ARRAY())	{}: '{}' does not exist -- an array is created with JSON_SET_JSON(..., JSON_NEW_ARRAY())
 {}: '{}' gibt es noch nicht, und '{}' ist eine Zahl -- meintest du ein Array? Dann zuerst anlegen ({}), danach mit JSON_APPEND_* fuellen. Ein Objekt-Schluessel darf keine reine Zahl sein.	{}: '{}' does not exist yet, and '{}' is a number -- did you mean an array? Then create it first ({}), then fill it with JSON_APPEND_*. An object key must not be a pure number.
-{}: Index {} liegt ausserhalb (Laenge {}) -- zum Anhaengen JSON_APPEND_* nehmen	{}: index {} is out of range (length {}) -- use JSON_APPEND_* to append
-{}: Index {} liegt ausserhalb von '{}' (Laenge {})	{}: index {} is outside '{}' (length {})
 {}: leerer Pfad -- das Dokument selbst laesst sich nicht entfernen	{}: empty path -- the document itself cannot be removed
 {}: leerer Pfad -- das Dokument selbst laesst sich nicht ersetzen	{}: empty path -- the document itself cannot be replaced
 {}: '{}' gibt es unter <{}> nicht -- mit XML_HAS vorher fragen	{}: '{}' does not exist under <{}> -- ask first with XML_HAS
@@ -756,15 +733,11 @@ Ungueltige Regex '{}': {}	Invalid regex '{}': {}
 {}: first >= 0 und last >= first noetig	{}: first >= 0 and last >= first are required
 {}: fps muss >= 0 sein	{}: fps must be >= 0
 {}: idx muss >= 0 sein	{}: idx must be >= 0
-{}: dt_ms muss >= 0 sein	{}: dt_ms must be >= 0
-{}: {} ms ist weniger als eine Millisekunde -- dt_ms zaehlt Millisekunden, DELTA() liefert Sekunden: INT(DELTA() * 1000)	{}: {} ms is less than a millisecond -- dt_ms counts milliseconds, DELTA() returns seconds: INT(DELTA() * 1000)
-{}: dauer_ms muss >= 0 sein	{}: dauer_ms must be >= 0
 {}: count muss >= 0 sein	{}: count must be >= 0
 {}: Radius muss >= 0 sein	{}: the radius must be >= 0
 {}: max muss >= min sein	{}: max must be >= min
 {}: min >= 1 und max >= min noetig	{}: min >= 1 and max >= min are required
 {}: ms_min >= 0 und ms_max >= ms_min noetig	{}: ms_min >= 0 and ms_max >= ms_min are required
-{}: Sekunden duerfen nicht negativ sein	{}: seconds must not be negative
 {}: unbekanntes easing '{}'	{}: unknown easing '{}'
 {}: unbekanntes easing '{}'.{} Alle Kurven nennt TWEEN_EASINGS()	{}: unknown easing '{}'.{} TWEEN_EASINGS() names all curves
 {}: unbekannter Modus '{}'	{}: unknown mode '{}'
@@ -776,15 +749,9 @@ Ungueltige Regex '{}': {}	Invalid regex '{}': {}
 {}: Punkt {} gibt es nicht	{}: point {} does not exist
 {}: Reihe darf nicht negativ sein	{}: the series must not be negative
 {}: Reihe und Punkt duerfen nicht negativ sein	{}: series and point must not be negative
-{}: dauer_ms muss > 0 sein	{}: dauer_ms must be > 0
+{}: duration_ms muss > 0 sein	{}: duration_ms must be > 0
 # ---------------------------------------------------------------- Laufzeit: allgemeine Formen
 # Die Parameterliste in der Klammer bleibt, wie sie in der Signatur steht.
-{}: erwartet {} Argumente ({}), erhalten {}	{}: expected {} arguments ({}), got {}
-{}: erwartet {} Argumente ({})	{}: expected {} arguments ({})
-{}: erwartet 0 Argumente	{}: expected 0 arguments
-{}: erwartet keine Argumente	{}: expected no arguments
-{}: erwartet 1 Argument, erhalten {}	{}: expected 1 argument, got {}
-{}: erwartet 1 Argument -- Aufruf: {}	{}: expected 1 argument -- usage: {}
 {}: erwartet {} Zahlen, erhalten {}	{}: expected {} numbers, got {}
 {}: erwartet 1D ARRAY OF {}	{}: expected a 1D ARRAY OF {}
 {}: erwartet 2D ARRAY OF {}	{}: expected a 2D ARRAY OF {}
@@ -814,7 +781,6 @@ das Widget oder Fenster gibt es noch nicht (ein Fenster aus dem Studio legt sein
 {}: erwartet eine Funktion als erstes Argument, bekommen {}. Schreib den Namen ohne Klammern: TASK_START(Rechne, 42)	{}: expected a function as the first argument, got {}. Write the name without parentheses: TASK_START(Calc, 42)
 {}: erwartet eine Funktion, z.B. TASK_START(Rechne, 42)	{}: expected a function, e.g. TASK_START(Calc, 42)
 erhalten {}, erwartet {}	got {}, expected {}
-{}: Argument {} muss Zahl sein	{}: argument {} must be a number
 {}: Argument {} muss eine Farbe sein	{}: argument {} must be a color
 {}: Argument {} muss eine endliche Zahl sein, nicht {}	{}: argument {} must be a finite number, not {}
 {}: Arg 1 muss MAT4 sein	{}: argument 1 must be MAT4
@@ -823,8 +789,6 @@ erhalten {}, erwartet {}	got {}, expected {}
 {}: Arg 2 muss ein 1D-ARRAY OF MAT4 sein	{}: argument 2 must be a 1D ARRAY OF MAT4
 {}: Arg 2 muss ARRAY OF MAT4 oder TUPLE von MAT4 sein	{}: argument 2 must be an ARRAY OF MAT4 or a TUPLE of MAT4
 {}: Element {} ist kein MAT4 (sondern {})	{}: element {} is not a MAT4 (but {})
-{}: 3. Argument muss BOOLEAN sein	{}: the 3rd argument must be BOOLEAN
-{}: 4. Argument muss BOOLEAN sein	{}: the 4th argument must be BOOLEAN
 {}: value muss BOOLEAN sein	{}: value must be BOOLEAN
 {}: value muss INTEGER sein	{}: value must be INTEGER
 {}: value muss STRING sein	{}: value must be STRING
@@ -855,16 +819,11 @@ erhalten {}, erwartet {}	got {}, expected {}
 {}: Zeit {} ist keine Zahl	{}: time {} is not a number
 {}: Zeit {} ist {} ms -- muss > 0 sein	{}: time {} is {} ms -- must be > 0
 {}: die Dauer in Sekunden muss 0 oder groesser sein, nicht {}	{}: the duration in seconds must be 0 or more, not {}
-{}: die Deckkraft muss 0..255 sein, war {}	{}: the opacity must be 0..255, was {}
-{}: die Deckkraft muss eine Zahl sein	{}: the opacity must be a number
-{}: die Frist muss groesser als 0 sein	{}: the timeout must be greater than 0
 {}: die Groesse muss groesser als 0 sein, nicht {}	{}: the size must be greater than 0, not {}
 {}: der Massstab muss groesser als 0 sein, nicht {} und {}	{}: the scale must be greater than 0, not {} and {}
-{}: die Schwelle liegt zwischen 0 und 1 (nicht {})	{}: the threshold is between 0 and 1 (not {})
 {}: das Statusbyte muss zwischen 128 und 255 liegen, war {}	{}: the status byte must be between 128 and 255, was {}
 {}: Rueckgabewert {} liegt ausserhalb 0..255	{}: return value {} is outside 0..255
 {}: {} Sekunden liegen ausserhalb 1..600	{}: {} seconds are outside 1..600
-{}: {} ist keine Portnummer	{}: {} is not a port number
 {}: xs und ys muessen gleich lang sein ({} gegen {})	{}: xs and ys must have the same length ({} against {})
 {}: hoechstens 1000 Ecken, nicht {}	{}: at most 1000 corners, not {}
 {}: hoechstens 64 Eintraege, nicht {}	{}: at most 64 entries, not {}
@@ -884,18 +843,10 @@ erhalten {}, erwartet {}	got {}, expected {}
 {}: bits muss 1..16 sein	{}: bits must be 1..16
 {}: vol muss 0..4 sein	{}: vol must be 0..4
 # ---------------------------------------------------------------- Laufzeit: Handles, Stapel, Zustand
-ungueltiges/geschlossenes {}-Handle	invalid/closed {} handle
-ungueltiges/geschlossenes {}	invalid/closed {}
-ungueltiges/gestopptes HTTPD-Handle	invalid/stopped HTTPD handle
-ungueltiges/getrenntes BT_HANDLE	invalid/disconnected BT_HANDLE
-{}: ungueltiges DB_RESULT-Handle {}	{}: invalid DB_RESULT handle {}
-{}: das Ergebnis wurde mit DB_CLOSE_RESULT geschlossen	{}: the result was closed with DB_CLOSE_RESULT
-{}: ungueltiges oder freigegebenes VIDEO {}	{}: invalid or freed VIDEO {}
 {}: Stack ist bereits leer	{}: the stack is already empty
 {}: der Stapel ist leer -- zu jedem AUDIO_POP gehoert ein AUDIO_PUSH	{}: the stack is empty -- every AUDIO_POP needs an AUDIO_PUSH
 {}: der Stapel ist leer -- zu jedem GFX_POP gehoert ein GFX_PUSH	{}: the stack is empty -- every GFX_POP needs a GFX_PUSH
 {}: es ist kein Clip offen -- zu jedem SCISSOR_END gehoert ein SCISSOR	{}: no clip is open -- every SCISSOR_END needs a SCISSOR
-Scene-Stack ist leer - SCENE_PUSH oder SCENE_SWITCH zuerst	the scene stack is empty - SCENE_PUSH or SCENE_SWITCH first
 {}: Key '{}' nicht in Scene	{}: key '{}' is not in the scene
 Action '{}' nicht gebunden	action '{}' is not bound
 {}: Action '{}' nicht gebunden	{}: action '{}' is not bound
@@ -916,7 +867,6 @@ Action '{}' nicht gebunden	action '{}' is not bound
 {}: die laufende Datei ist unbekannt -- Auftraege gibt es nur bei `dhrt run <datei.dh>`	{}: the running file is unknown -- tasks only exist with `dhrt run <file.dh>`
 {}: eigenen Programmpfad nicht gefunden: {}	{}: own program path not found: {}
 {}: '{}' laesst sich nicht starten: {}	{}: '{}' cannot be started: {}
-{}: Prozess {} gibt es nicht (nie gestartet oder schon PROCESS_CLOSE)	{}: process {} does not exist (never started or already PROCESS_CLOSE)
 {}: ein Feld von Argumenten muss aus Texten bestehen	{}: an array of arguments must consist of texts
 {}: die Umgebung muss aus Texten bestehen ('{}')	{}: the environment must consist of texts ('{}')
 {}: dieses Programm wurde nicht mit WINDOW_OPEN gestartet -- es hat keine Eltern (PARENT_ALIVE() sagt das ohne Fehler)	{}: this program was not started with WINDOW_OPEN -- it has no parent (PARENT_ALIVE() tells that without an error)
@@ -924,11 +874,10 @@ Action '{}' nicht gebunden	action '{}' is not bound
 {}: Text konnte nicht in die Zwischenablage gelegt werden -- ein anderes Programm haelt sie offen, oder der Text enthaelt ein Nullbyte	{}: the text could not be put into the clipboard -- another program holds it open, or the text contains a null byte
 {} muss die ERSTE Grafik-Anweisung sein (vor LOADIMAGE/SCREEN/... -- Transparenz kann nicht nachtraeglich gesetzt werden)	{} must be the FIRST graphics statement (before LOADIMAGE/SCREEN/... -- transparency cannot be set afterwards)
 {}: braucht ein Fenster (SCREEN) -- die Vorschau ist ein IMAGE	{}: needs a window (SCREEN) -- the preview is an IMAGE
-GUI_FORM_LOAD/SAVE: dieser Bau hat kein db-Modul	GUI_FORM_LOAD/SAVE: this build has no db module
 {}: CLOUD_CONFIGURE(base_url, api_key) muss zuerst aufgerufen werden	{}: CLOUD_CONFIGURE(base_url, api_key) must be called first
 {}: es liegt keine Anfrage an -- erst HTTPD_ACCEPT abfragen	{}: there is no pending request -- ask HTTPD_ACCEPT first
 {}: Kopfzeilen erwarten MAP OF STRING, erhalten {}	{}: headers expect a MAP OF STRING, got {}
-{}: Rumpf erwartet STRING oder BUFFER, erhalten {}	{}: the body expects STRING or BUFFER, got {}
+{}: Rumpf erwartet STRING oder BUFFER, erhalten {}	{}: the body expected STRING or BUFFER, got {}
 {}: die Sicherheit muss ein STRING sein ("starttls", "tls", "keine")	{}: the security must be a STRING ("starttls", "tls", "keine")
 403 -- Pfad nicht erlaubt	403 -- path not allowed
 404 -- nicht gefunden	404 -- not found
@@ -960,7 +909,6 @@ GUI_FORM_VERSION: '{}' ist an ein Widget gebunden -- die Versionsspalte fuehrt d
 {}: unbekannter Bus '{}' (sfx, music, master, speech)	{}: unknown bus '{}' (sfx, music, master, speech)
 {}: unbekannter Schluessel '{}'	{}: unknown key '{}'
 {}: unbekannte Achse '{}' (erlaubt: left_x, left_y, right_x, right_y, lt, rt)	{}: unknown axis '{}' (allowed: left_x, left_y, right_x, right_y, lt, rt)
-{}: unbekannter Modus '{}' (alpha/add/mult/subtract)	{}: unknown mode '{}' (alpha/add/mult/subtract)
 {}: unbekanntes Easing '{}' (linear, in, out, inout)	{}: unknown easing '{}' (linear, in, out, inout)
 {}: unbekanntes Preset '{}'	{}: unknown preset '{}'
 {}: der Anzeigename muss ein STRING sein	{}: the display name must be a STRING
@@ -978,8 +926,8 @@ GUI_FORM_VERSION: '{}' ist an ein Widget gebunden -- die Versionsspalte fuehrt d
 {} (Self) ausserhalb Methodenkontext	{} (Self) outside a method context
 {} hat keinen Member '{}'	{} has no member '{}'
 {} '{}' nicht gefunden	{} '{}' not found
-{} erwartet INTEGER	{} expects INTEGER
-{} erwartet SPRITE	{} expects SPRITE
+{} erwartet INTEGER	{} expected INTEGER
+{} erwartet SPRITE	{} expected SPRITE
 Property '{}' in {} hat keinen Getter	property '{}' in {} has no getter
 Property '{}' in {} hat keinen Setter (read-only)	property '{}' in {} has no setter (read-only)
 Funktion '{}' gibt es nicht. Bekannt: {}	function '{}' does not exist. Known: {}
@@ -1025,7 +973,6 @@ SPRITE: unbekannte Animation '{}' (definiert: {})	SPRITE: unknown animation '{}'
 {}: Component '{}' fehlt bei Entity {}	{}: component '{}' is missing on entity {}
 TILED_LOAD: base64-codierte Tile-Daten werden nicht unterstuetzt. In Tiled: Edit -> Preferences -> 'Store tile layer data as: CSV' und Map neu speichern.	TILED_LOAD: base64-encoded tile data is not supported. In Tiled: Edit -> Preferences -> 'Store tile layer data as: CSV' and save the map again.
 TILED_LOAD: Layer '{}' hat {} Tile(s), erwartet {}x{}={}	TILED_LOAD: layer '{}' has {} tile(s), expected {}x{}={}
-TILED_LOAD: Datei nicht gefunden: {}	TILED_LOAD: file not found: {}
 TILED_LOAD: Manifest muss JSON-Object sein	TILED_LOAD: the manifest must be a JSON object
 TILED_LOAD: erwartet eine Tiled-Map (type='map'), erhalten type='{}'	TILED_LOAD: expected a Tiled map (type='map'), got type='{}'
 TILED_LOAD: External-Tileset '{}' nicht ladbar: {}	TILED_LOAD: external tileset '{}' cannot be loaded: {}
@@ -1041,7 +988,7 @@ TILED_MOVE_LAYER: Stelle {} gibt es nicht (0..{})	TILED_MOVE_LAYER: position {} 
 TILED_SAVE: '{}' liess sich nicht schreiben -- {}	TILED_SAVE: '{}' could not be written -- {}
 # ---------------------------------------------------------------- Diagramme
 {}: unbekannte Eigenschaft '{}' (gueltig: {})	{}: unknown property '{}' (valid: {})
-CHART_SET: {} erwartet {}, nicht '{}'	CHART_SET: {} expects {}, not '{}'
+CHART_SET: {} erwartet {}, nicht '{}'	CHART_SET: {} expected {}, not '{}'
 # ---------------------------------------------------------------- Dateien, Kodierung, ZIP, XML, Excel, CSV
 {}: Kodierung '{}' kenne ich nicht -- moeglich sind: {}	{}: unknown encoding '{}' -- possible are: {}
 {}: {}Zeile {} ist kein UTF-8 (Byte 0x{}, Zeichen {} der Zeile). Kommt die Datei aus Excel oder einem alten Windows-Programm, ist sie meist cp1252 -- dann als letztes Argument "cp1252" mitgeben. Moeglich sind: {}	{}: {}line {} is not UTF-8 (byte 0x{}, character {} of the line). If the file comes from Excel or an old Windows program, it is usually cp1252 -- then pass "cp1252" as the last argument. Possible are: {}
@@ -1063,19 +1010,14 @@ DB_GET_INT: Spalte {} ist {}, nicht INTEGER	DB_GET_INT: column {} is {}, not INT
 DB_GET_FLOAT: Spalte {} ist {}, nicht Zahl	DB_GET_FLOAT: column {} is {}, not a number
 DB_GET_BOOL: Spalte {} ist {}, nicht 0/1	DB_GET_BOOL: column {} is {}, not 0/1
 {}: Host '{}' nicht aufloesbar	{}: host '{}' cannot be resolved
-HTTP: Kopfzeilen-Name '{}' enthaelt unerlaubte Zeichen (erlaubt ist sichtbares ASCII ohne ':')	HTTP: header name '{}' contains characters that are not allowed (allowed is visible ASCII without ':')
 HTTP_REQUEST: unbekannte Methode '{}' (erlaubt: {})	HTTP_REQUEST: unknown method '{}' (allowed: {})
 HTTP_DOWNLOAD: Datei nicht schreibbar: {}	HTTP_DOWNLOAD: file not writable: {}
-HTTPD_SET_HEADER: ungueltiger Name '{}' (erlaubt: Buchstaben, Ziffern, - und _)	HTTPD_SET_HEADER: invalid name '{}' (allowed: letters, digits, - and _)
-HTTPD_SET_HEADER: der Wert darf keinen Zeilenumbruch enthalten	HTTPD_SET_HEADER: the value must not contain a line break
 HTTPD_START: Port {} nicht belegbar: {}	HTTPD_START: port {} cannot be used: {}
 Anfrage zu gross	request too large
 Rumpf zu gross	body too large
 HTTPD_SEND: es liegt keine Anfrage an (erst HTTPD_ACCEPT)	HTTPD_SEND: there is no pending request (HTTPD_ACCEPT first)
 {}: Antwort ist kein gueltiges JSON: {}	{}: the response is not valid JSON: {}
-MQTT_CONNECT: Port {} ausserhalb 0..65535	MQTT_CONNECT: port {} outside 0..65535
 unbekannte Sicherheit {} -- erlaubt sind "starttls", "tls", "keine"	unknown security {} -- allowed are "starttls", "tls", "keine"
-{} enthaelt einen Zeilenumbruch -- das waere eine zusaetzliche Kopfzeile und ist deshalb nicht erlaubt	{} contains a line break -- that would be an extra header line and is therefore not allowed
 {} {} sieht nicht wie eine Adresse aus (erwartet wird name@beispiel.de)	{} {} does not look like an address (expected is name@example.com)
 {} {} enthaelt ein Zeichen, das in einer Adresse nicht vorkommt (< > oder Leerzeichen). Der Anzeigename ist ein EIGENES Argument	{} {} contains a character that does not occur in an address (< > or a space). The display name is a SEPARATE argument
 es fehlt der Absender (SMTP_FROM)	the sender is missing (SMTP_FROM)
@@ -1125,13 +1067,9 @@ PROCESS_WRITE: die Eingabe von '{}' ist geschlossen	PROCESS_WRITE: the input of 
 PROCESS_WRITE: '{}' nimmt nichts mehr an: {}	PROCESS_WRITE: '{}' accepts nothing more: {}
 {}: eine Nachricht ist EINE Zeile -- kein Zeilenumbruch darin (schick zwei Nachrichten oder JSON)	{}: a message is ONE line -- no line break in it (send two messages or JSON)
 {}: die Gegenseite ist weg	{}: the other side is gone
-WINDOW_OPEN: Datei '{}' nicht gefunden (Pfad relativ zum laufenden Programm)	WINDOW_OPEN: file '{}' not found (path relative to the running program)
 WINDOW_OPEN: kein freier Port auf 127.0.0.1: {}	WINDOW_OPEN: no free port on 127.0.0.1: {}
-{}: ungueltiges Fenster {}	{}: invalid window {}
-{}: Fenster {} gibt es nicht (mehr)	{}: window {} does not exist (any more)
 Windows hat das Symbol nicht angenommen	Windows did not accept the icon
 Windows hat die Mitteilung nicht angenommen	Windows did not accept the notification
-ein Tray-Symbol gibt es in diesem Bau nicht (Feature tray)	this build has no tray icon (feature tray)
 keine D-Bus-Sitzung erreichbar ({}) -- ohne sie zeigt Linux kein Symbol in der Leiste	no D-Bus session reachable ({}) -- without one Linux shows no icon in the panel
 der Name auf dem D-Bus ist nicht zu bekommen ({})	the name on the D-Bus cannot be obtained ({})
 die Menueleiste hat kein Symbol angenommen	the menu bar did not accept an icon
@@ -1142,7 +1080,6 @@ notify-send laesst sich nicht starten ({}) -- unter Debian/Ubuntu im Paket libno
 SPEAK_RATE: faktor muss 0.5 .. 2.0 sein (ist {})	SPEAK_RATE: faktor must be 0.5 .. 2.0 (is {})
 SPEAK: die Sprachausgabe lieferte keinen Klang	SPEAK: the speech output returned no sound
 SPEAK: die Sprachausgabe lieferte kein WAV	SPEAK: the speech output returned no WAV
-SPEAK: WAV-Format {} mit {} Bit nicht lesbar	SPEAK: WAV format {} with {} bits not readable
 SPEAK: 'say' nicht gefunden ({})	SPEAK: 'say' not found ({})
 SPEAK: say schrieb keine Datei ({})	SPEAK: say wrote no file ({})
 SPEAK: im Web-Bau keine Sprachausgabe	SPEAK: no speech output in the web build
@@ -1152,7 +1089,6 @@ Stimme nicht setzbar	voice cannot be set
 Tempo nicht setzbar	rate cannot be set
 Strom nicht lesbar	stream not readable
 Video: Decoder laesst sich nicht anlegen ({})	video: the decoder cannot be created ({})
-VIDEO_LOAD: '{}' laesst sich nicht oeffnen ({})	VIDEO_LOAD: '{}' cannot be opened ({})
 VIDEO_LOAD: '{}' ist kein lesbares MP4 ({})	VIDEO_LOAD: '{}' is not a readable MP4 ({})
 VIDEO_LOAD: '{}' hat keine Bildspur	VIDEO_LOAD: '{}' has no video track
 VIDEO_LOAD: '{}' ist {} -- abspielen kann Drachenhauch nur H.264 (AVC)	VIDEO_LOAD: '{}' is {} -- Drachenhauch can only play H.264 (AVC)
@@ -1204,47 +1140,31 @@ Zeile {}: {}	line {}: {}
 {}: {} Namen, aber {} Inhalte -- die Arrays muessen gleich lang sein	{}: {} names, but {} contents -- the arrays must have the same length
 {}: Joystick-Index {} - kein Gamepad angeschlossen	{}: joystick index {} - no gamepad connected
 {}: der Puffer ist leer	{}: the buffer is empty
-HTTP: der Wert der Kopfzeile '{}' enthaelt einen Zeilenumbruch -- damit liessen sich weitere Kopfzeilen einschmuggeln	HTTP: the value of the header '{}' contains a line break -- that would allow smuggling in more headers
 Erwartet AS nach Variablenname -- jede Variable braucht einen Typ: DIM {} AS {} [[]](oder FLOAT, STRING, BOOLEAN)	Expected AS after the variable name -- every variable needs a type: DIM {} AS {} (or FLOAT, STRING, BOOLEAN)
 SPRITE: unbekannte Animation '{}' (definiert: [[keine]])	SPRITE: unknown animation '{}' (defined: none)
-{}: der Betreff[[]] enthaelt einen Zeilenumbruch -- das waere eine zusaetzliche Kopfzeile und ist deshalb nicht erlaubt	{}: the subject contains a line break -- that would be an extra header line and is therefore not allowed
-{}: der Anzeigename[[]] enthaelt einen Zeilenumbruch -- das waere eine zusaetzliche Kopfzeile und ist deshalb nicht erlaubt	{}: the display name contains a line break -- that would be an extra header line and is therefore not allowed
-{}: der Dateiname[[]] enthaelt einen Zeilenumbruch -- das waere eine zusaetzliche Kopfzeile und ist deshalb nicht erlaubt	{}: the file name contains a line break -- that would be an extra header line and is therefore not allowed
 # ---------------------------------------------------------------- Ton (Runde 3)
 {}: unbekannte Loop-Art '{}' (erlaubt: vorwaerts/forward, pingpong)	{}: unknown loop kind '{}' (allowed: vorwaerts/forward, pingpong)
 Audio-Geraet konnte nicht initialisiert werden: {}	Audio device could not be initialized: {}
 SFX-Bus konnte nicht angelegt werden: {}	SFX bus could not be created: {}
 Musik-Bus konnte nicht angelegt werden: {}	Music bus could not be created: {}
 Sprach-Bus konnte nicht angelegt werden: {}	Speech bus could not be created: {}
-{}: ungueltiges Handle {}	{}: invalid handle {}
-{}: ungueltiges oder entferntes Uhr-Handle {}	{}: invalid or removed clock handle {}
-{}: ungueltiges AUDIO_MOD-Handle	{}: invalid AUDIO_MOD handle
 AUDIO_LFO_SET: dieses Handle ist ein Tweener, kein LFO	AUDIO_LFO_SET: this handle is a tweener, not an LFO
 AUDIO_LFO_WAVEFORM: dieses Handle ist ein Tweener, kein LFO	AUDIO_LFO_WAVEFORM: this handle is a tweener, not an LFO
 AUDIO_TWEENER_TO: dieses Handle ist ein LFO, kein Tweener -- ein LFO schwingt von selbst und faehrt nicht zu einem Ziel	AUDIO_TWEENER_TO: this handle is an LFO, not a tweener -- an LFO oscillates by itself and does not move to a target
-AUDIO_MOD_REMOVE: ungueltiges AUDIO_MOD-Handle	AUDIO_MOD_REMOVE: invalid AUDIO_MOD handle
-AUDIO_MODULATE: ungueltiges AUDIO_MOD-Handle	AUDIO_MODULATE: invalid AUDIO_MOD handle
 AUDIO_MODULATE: unbekannter Bus '{}' -- erwartet sfx/music/master	AUDIO_MODULATE: unknown bus '{}' -- expected sfx/music/master
 AUDIO_MODULATE: unbekanntes Ziel '{}' -- erwartet volume/pan/filter/resonance/reverb/distortion	AUDIO_MODULATE: unknown target '{}' -- expected volume/pan/filter/resonance/reverb/distortion
 AUDIO_CLOCK_NEW: Uhr konnte nicht angelegt werden (Limit erreicht?): {}	AUDIO_CLOCK_NEW: clock could not be created (limit reached?): {}
-AUDIO_CLOCK_REMOVE: ungueltiges Uhr-Handle {}	AUDIO_CLOCK_REMOVE: invalid clock handle {}
-{}: ungueltiges oder entferntes Listener-Handle {}	{}: invalid or removed listener handle {}
-{}: ungueltiges oder entferntes Emitter-Handle {}	{}: invalid or removed emitter handle {}
 AUDIO_LISTENER_NEW: Listener konnte nicht angelegt werden (Limit erreicht?): {}	AUDIO_LISTENER_NEW: listener could not be created (limit reached?): {}
-AUDIO_LISTENER_REMOVE: ungueltiges Listener-Handle {}	AUDIO_LISTENER_REMOVE: invalid listener handle {}
 AUDIO_EMITTER_NEW: Emitter konnte nicht angelegt werden (Limit erreicht?): {}	AUDIO_EMITTER_NEW: emitter could not be created (limit reached?): {}
-AUDIO_EMITTER_REMOVE: ungueltiges Emitter-Handle {}	AUDIO_EMITTER_REMOVE: invalid emitter handle {}
 AUDIO_NOTE: release_ms muss <= 60000 sein	AUDIO_NOTE: release_ms must be <= 60000
 AUDIO_SOUND_MIX: ziel und quelle sind derselbe Klang	AUDIO_SOUND_MIX: target and source are the same sound
 AUDIO_SOUND_NORMALIZE: spitze muss > 0 und <= 1 sein	AUDIO_SOUND_NORMALIZE: peak must be > 0 and <= 1
 AUDIO_SOUND_WAVE: anzahl muss zwischen 1 und 100000 liegen	AUDIO_SOUND_WAVE: count must be between 1 and 100000
-AUDIO_SOUND_WAVE: ungueltiges SOUND-Handle {}	AUDIO_SOUND_WAVE: invalid SOUND handle {}
 AUDIO_SAVE_WAV: bits muss 8 oder 16 sein	AUDIO_SAVE_WAV: bits must be 8 or 16
-AUDIO_SAVE_WAV: ungueltiges SOUND-Handle {}	AUDIO_SAVE_WAV: invalid SOUND handle {}
 AUDIO_SAVE_WAV: '{}' liess sich nicht schreiben -- {}	AUDIO_SAVE_WAV: '{}' could not be written -- {}
 SAMPLE_LOAD: Sample ist leer	SAMPLE_LOAD: sample is empty
-{}: ungueltiges SAMPLE-Handle {}	{}: invalid SAMPLE handle {}
 {}: ungueltiges {}-Handle {}	{}: invalid {} handle {}
+{}: ungueltiges {} {}	{}: invalid {} {}
 SAMPLE_NOTE: release_ms muss <= 60000 sein	SAMPLE_NOTE: release_ms must be <= 60000
 SAMPLE_PLAY: ungueltige Tonhoehe	SAMPLE_PLAY: invalid pitch
 AUDIO_MUSIC_PLAY: Modul konnte nicht gestartet werden	AUDIO_MUSIC_PLAY: module could not be started
@@ -1252,22 +1172,11 @@ AUDIO_MUSIC_SEEK: MOD-/XM-Musik laesst sich nicht auf eine Sekunde setzen (ihre 
 AUDIO_MUSIC_SEEK: es laeuft keine Musik -- erst AUDIO_MUSIC_PLAY()	AUDIO_MUSIC_SEEK: no music is playing -- call AUDIO_MUSIC_PLAY() first
 # ---------------------------------------------------------------- Grafik (Runde 3)
 LOADFONT: unbekannter Schriftblock '{}' -- bekannt sind {} (oder eine Zeichenkette mit den gewuenschten Zeichen)	LOADFONT: unknown font block '{}' -- known are {} (or a string with the characters you want)
-{}: ungueltiges RENDERTARGET-Handle {}	{}: invalid RENDERTARGET handle {}
 LOADMODEL: '{}' nicht ladbar: {}	LOADMODEL: '{}' cannot be loaded: {}
 MODEL_LOAD_ANIMS: '{}' enthaelt keine Animationen	MODEL_LOAD_ANIMS: '{}' contains no animations
-{}: ungueltiges ANIM_SET-Handle {}	{}: invalid ANIM_SET handle {}
-MODEL_ANIM_COUNT: ungueltiges ANIM_SET-Handle {}	MODEL_ANIM_COUNT: invalid ANIM_SET handle {}
 {}: '{}' muss eine endliche Zahl > 0 sein, erhalten {}	{}: '{}' must be a finite number > 0, got {}
 MESH_CUBICMAP: eine Karte von {}x{} Punkten ist zu gross (hoechstens eine Million)	MESH_CUBICMAP: a map of {}x{} pixels is too large (at most one million)
-{}: ungueltiges MODEL-Handle {}	{}: invalid MODEL handle {}
-MODEL_FREE: ungueltiges MODEL-Handle {}	MODEL_FREE: invalid MODEL handle {}
-{}: dieses Modell wurde mit MODEL_FREE freigegeben	{}: this model was released with MODEL_FREE
 {}: {} wurde mit {} freigegeben	{}: {} was released with {}
-dieser Shader	this shader
-diese Schrift	this font
-dieser Atlas	this atlas
-{}: dieses Render-Ziel wurde mit RENDERTARGET_FREE freigegeben	{}: this render target was released with RENDERTARGET_FREE
-{}: dieses Sample wurde mit SAMPLE_FREE freigegeben	{}: this sample was released with SAMPLE_FREE
 RENDERTARGET_FREE: in das Ziel wird gerade gezeichnet -- erst RENDERTARGET_END()	RENDERTARGET_FREE: the target is being drawn into -- first RENDERTARGET_END()
 LOADMODEL: '{}' laesst sich nicht als Modell lesen (gelesen werden OBJ, GLTF/GLB, IQM, VOX und M3D)	LOADMODEL: '{}' cannot be read as a model (read are OBJ, GLTF/GLB, IQM, VOX and M3D)
 SHADER_LOAD: der Shader laesst sich nicht uebersetzen -- die Meldung des Grafiktreibers steht davor	SHADER_LOAD: the shader does not compile -- the graphics driver's message comes before this
@@ -1279,9 +1188,6 @@ LIGHT_ENV_HDR: Cubemap-Shader nicht ladbar (auf dieser Grafik-Schnittstelle nich
 LIGHT_ENV_HDR: Prefilter-Shader nicht ladbar	LIGHT_ENV_HDR: prefilter shader cannot be loaded
 LIGHT_ENV_HDR: BRDF-Shader nicht ladbar	LIGHT_ENV_HDR: BRDF shader cannot be loaded
 SKYBOX_IMAGE: ein Bild von {}x{} ist keine Cubemap -- erwartet ein Kreuz (4:3 oder 3:4) oder einen Streifen aus sechs Feldern (6:1 oder 1:6)	SKYBOX_IMAGE: an image of {}x{} is not a cubemap -- expected a cross (4:3 or 3:4) or a strip of six faces (6:1 or 1:6)
-LIGHT_SET_POS: ungueltiger Licht-Index	LIGHT_SET_POS: invalid light index
-LIGHT_SET_COLOR: ungueltiger Licht-Index	LIGHT_SET_COLOR: invalid light index
-LIGHT_SET_ENABLED: ungueltiger Licht-Index	LIGHT_SET_ENABLED: invalid light index
 DRAWIMAGE9: die Raender duerfen nicht negativ sein	DRAWIMAGE9: the borders must not be negative
 IMAGE_FROM_BUFFER: die Bytes sind kein bekanntes Bildformat (PNG, JPG, BMP, GIF, QOI, DDS)	IMAGE_FROM_BUFFER: the bytes are not a known image format (PNG, JPG, BMP, GIF, QOI, DDS)
 IMAGE_FROM_BUFFER: {} liess sich nicht lesen ({})	IMAGE_FROM_BUFFER: {} could not be read ({})
@@ -1296,7 +1202,6 @@ LOADFONT_SDF: Font nicht ladbar: {}	LOADFONT_SDF: font cannot be loaded: {}
 LOADFONT_SDF: Font '{}' nicht ladbar (keine TrueType-/OpenType-Schrift, die raylib lesen kann)	LOADFONT_SDF: font '{}' cannot be loaded (not a TrueType/OpenType font raylib can read)
 LOADFONT_SDF: der Schrift-Shader liess sich nicht uebersetzen	LOADFONT_SDF: the font shader could not be compiled
 FONT_TO_IMAGE: die Zeichen {}..{} gehen nicht -- hoechstens 256, das erste nicht nach dem letzten (so viele liest LOADFONT_IMAGE)	FONT_TO_IMAGE: the characters {}..{} do not work -- at most 256, the first not after the last (that is how many LOADFONT_IMAGE reads)
-{}: ungueltiges IMAGE-Handle {}	{}: invalid IMAGE handle {}
 IMAGE_CONVOLVE: Kern muss quadratisch sein (9 = 3x3, 25 = 5x5, ...), hat aber {} Werte	IMAGE_CONVOLVE: the kernel must be square (9 = 3x3, 25 = 5x5, ...), but has {} values
 IMAGE_CONVOLVE: Kern-Seitenlaenge muss ungerade sein (3, 5, 7, ...), ist {}	IMAGE_CONVOLVE: the kernel side must be odd (3, 5, 7, ...), is {}
 IMAGE_DITHER: nur 5,6,5,0 (RGB565) / 5,5,5,1 (RGB5551) / 4,4,4,4 (RGBA4444) moeglich -- bekam {},{},{},{}	IMAGE_DITHER: only 5,6,5,0 (RGB565) / 5,5,5,1 (RGB5551) / 4,4,4,4 (RGBA4444) are possible -- got {},{},{},{}
@@ -1308,10 +1213,9 @@ IMAGE_CHANNEL: der Kanal ist 0 (rot), 1 (gruen), 2 (blau) oder 3 (Deckkraft), ni
 IMAGE_CHANNEL: raylib hat kein Bild geliefert	IMAGE_CHANNEL: raylib returned no image
 IMAGE_DRAW_IMAGE: Quellbreite und -hoehe muessen > 0 sein	IMAGE_DRAW_IMAGE: source width and height must be > 0
 IMAGE_SAVE_GIF: Bildgroesse {}x{} geht nicht	IMAGE_SAVE_GIF: image size {}x{} does not work
-IMAGE_SAVE: '{}' liess sich nicht schreiben (Verzeichnis vorhanden? schreibbar?)	IMAGE_SAVE: '{}' could not be written (does the folder exist? is it writable?)
-LOAD_ASSETS: Manifest nicht gefunden: {}	LOAD_ASSETS: manifest not found: {}
+{}: '{}' liess sich nicht schreiben (Verzeichnis vorhanden? schreibbar?)	{}: '{}' could not be written (does the folder exist? is it writable?)
+{}: '{}' -- die Endung entscheidet ueber das Format, moeglich sind {}	{}: '{}' -- the extension decides the format, possible are {}
 LOAD_ASSETS: Pfad muss STRING sein	LOAD_ASSETS: path must be a STRING
-ATLAS_LOAD: Manifest nicht gefunden: {}	ATLAS_LOAD: manifest not found: {}
 ATLAS_LOAD: 'image' fehlt im Manifest	ATLAS_LOAD: 'image' is missing from the manifest
 ATLAS_LOAD: rect muss [x,y,w,h] sein	ATLAS_LOAD: rect must be [x,y,w,h]
 ATLAS_DRAW: Sprite '{}' nicht im Atlas	ATLAS_DRAW: sprite '{}' is not in the atlas
@@ -1343,12 +1247,9 @@ GUI_SCALE: Faktor muss zwischen 0.5 und 4.0 liegen	GUI_SCALE: the factor must be
 GUI_SCALE: erst den Massstab setzen, dann Fenster und Widgets anlegen (bereits angelegte werden nicht umgerechnet)	GUI_SCALE: set the scale first, then create windows and widgets (existing ones are not converted)
 {}: ungueltiges GUI_WINDOW-Handle	{}: invalid GUI_WINDOW handle
 {}: ungueltiges GUI_WIDGET-Handle	{}: invalid GUI_WIDGET handle
-GUI_DIALOG_TEXT: ungueltiges GUI_WINDOW-Handle	GUI_DIALOG_TEXT: invalid GUI_WINDOW handle
 GUI_DIALOG_TEXT: das Fenster ist kein Dialog (GUI_PROMPT)	GUI_DIALOG_TEXT: the window is not a dialog (GUI_PROMPT)
 GUI_DIALOG_TEXT: dieser Dialog hat kein Eingabefeld (nur GUI_PROMPT)	GUI_DIALOG_TEXT: this dialog has no input field (only GUI_PROMPT)
-GUI_WINDOW_MODAL: ungueltiges Fenster-Handle {}	GUI_WINDOW_MODAL: invalid window handle {}
 GUI_WINDOW_MODAL: ein Dialog ist schon modal	GUI_WINDOW_MODAL: a dialog is already modal
-GUI_ANSWER: ungueltiges GUI_WINDOW-Handle	GUI_ANSWER: invalid GUI_WINDOW handle
 GUI_ANSWER: das Fenster ist kein Dialog (GUI_DIALOG/GUI_PROMPT)	GUI_ANSWER: the window is not a dialog (GUI_DIALOG/GUI_PROMPT)
 GUI_PICKED_COLOR: das Widget ist kein GUI_COLORPICKER	GUI_PICKED_COLOR: the widget is not a GUI_COLORPICKER
 GUI_SET_PICKED_COLOR: das Widget ist kein GUI_COLORPICKER	GUI_SET_PICKED_COLOR: the widget is not a GUI_COLORPICKER
@@ -1376,30 +1277,24 @@ GUI_TEXTAREA_SWATCHES: das Widget ist kein GUI_TEXTAREA	GUI_TEXTAREA_SWATCHES: t
 GUI_TEXTAREA_ABBREV: das Widget ist kein GUI_TEXTAREA	GUI_TEXTAREA_ABBREV: the widget is not a GUI_TEXTAREA
 GUI_TEXTAREA_INDENT_WORDS: das Widget ist kein GUI_TEXTAREA	GUI_TEXTAREA_INDENT_WORDS: the widget is not a GUI_TEXTAREA
 GUI_TEXTAREA_CLOSE_WORDS: das Widget ist kein GUI_TEXTAREA	GUI_TEXTAREA_CLOSE_WORDS: the widget is not a GUI_TEXTAREA
-GUI_TEXTAREA_BACKGROUND: erwartet einen Textbereich	GUI_TEXTAREA_BACKGROUND: expects a text area
+GUI_TEXTAREA_BACKGROUND: erwartet einen Textbereich	GUI_TEXTAREA_BACKGROUND: expected a text area
 GUI_TEXTAREA_SET: das Widget ist kein GUI_TEXTAREA	GUI_TEXTAREA_SET: the widget is not a GUI_TEXTAREA
-{}: erwartet GUI_WINDOW	{}: expects a GUI_WINDOW
+{}: erwartet GUI_WINDOW	{}: expected a GUI_WINDOW
 GUI_WINDOW_GLOW: die Dauer muss groesser als 0 ms sein	GUI_WINDOW_GLOW: the duration must be greater than 0 ms
-{}: '{}' erwartet eine Zahl	{}: '{}' expects a number
+{}: '{}' erwartet eine Zahl	{}: '{}' expected a number
 {}: die Dauer muss groesser als 0 ms sein	{}: the duration must be greater than 0 ms
 {}: art ist streif, lampe oder rahmen (nicht '{}')	{}: art is streif, lampe or rahmen (not '{}')
 {}: richtung ist rechts, links, unten oder oben (nicht '{}')	{}: richtung is rechts, links, unten or oben (not '{}')
 {}: unbekannter Schluessel '{}' (bekannt: {})	{}: unknown key '{}' (known: {})
 GUI_WINDOW_ZOOM: nur fuer ein Fenster im Entwurfsmodus (GUI_WINDOW_DESIGN) -- es nimmt sonst Eingaben an, und die Maus traefe daneben	GUI_WINDOW_ZOOM: only for a window in design mode (GUI_WINDOW_DESIGN) -- otherwise it takes input, and the mouse would miss
-GUI_WINDOW_GET_ZOOM: ungueltiges GUI_WINDOW-Handle	GUI_WINDOW_GET_ZOOM: invalid GUI_WINDOW handle
-GUI_WINDOW_CLOSED: ungueltiges GUI_WINDOW-Handle	GUI_WINDOW_CLOSED: invalid GUI_WINDOW handle
 GUI_SPLITTER: orientation muss "v"/"vertical" oder "h"/"horizontal" sein	GUI_SPLITTER: orientation must be "v"/"vertical" or "h"/"horizontal"
-{}: Eintrag {} gibt es nicht ({} Eintraege)	{}: there is no entry {} ({} entries)
 GUI_TOOLBAR_CHECKABLE: Eintrag {} ist kein Knopf	GUI_TOOLBAR_CHECKABLE: entry {} is not a button
 GUI_TOOLBAR_SET_CHECKED: Eintrag {} ist nicht kippbar (erst GUI_TOOLBAR_CHECKABLE)	GUI_TOOLBAR_SET_CHECKED: entry {} cannot be toggled (call GUI_TOOLBAR_CHECKABLE first)
-GUI_TOOLBAR_ITEM_X: Eintrag {} gibt es nicht	GUI_TOOLBAR_ITEM_X: there is no entry {}
 GUI_TOOLBAR_ITEM_X: Eintrag {} steht im Ueberlauf (>>), die Leiste ist zu schmal fuer ihn -- GUI_TOOLBAR_OVERFLOW sagt, wie viele dort stehen	GUI_TOOLBAR_ITEM_X: entry {} is in the overflow (>>), the toolbar is too narrow for it -- GUI_TOOLBAR_OVERFLOW tells how many are there
 {}: Feld {} gibt es nicht ({} Felder)	{}: there is no field {} ({} fields)
-{}: Ausrichtung '{}' gibt es nicht -- links, mitte, rechts	{}: there is no alignment '{}' -- links, mitte, rechts
 GUI_STATUSBAR_ADD: Breite muss >= 0 sein (0 = teilt sich den Rest)	GUI_STATUSBAR_ADD: width must be >= 0 (0 = shares the rest)
 GUI_STATUSBAR_FIELD_X: Feld {} gibt es nicht	GUI_STATUSBAR_FIELD_X: there is no field {}
 {}: Teil {} gibt es nicht ({} Teile)	{}: there is no part {} ({} parts)
-{}: Eintrag {} gibt es nicht (die Liste hat {})	{}: there is no entry {} (the list has {})
 GUI_DOUBLE_CLICKED: nur fuer Listen, Tabellen und Baeume (GUI_LISTBOX, GUI_TABLE, GUI_TREE)	GUI_DOUBLE_CLICKED: only for lists, tables and trees (GUI_LISTBOX, GUI_TABLE, GUI_TREE)
 {}: starts, laengen und farben muessen gleich lang sein ({}, {}, {})	{}: starts, lengths and colors must have the same length ({}, {}, {})
 {}: ein Dateibaum benennt keine Dateien um -- das Programm tut es (RENAME) und der Baum zeigt es	{}: a file tree does not rename files -- the program does it (RENAME) and the tree shows it
@@ -1407,57 +1302,32 @@ GUI_DOUBLE_CLICKED: nur fuer Listen, Tabellen und Baeume (GUI_LISTBOX, GUI_TABLE
 {}: Knoten {} ist zugeklappt -- erst GUI_TREE_EXPAND auf seine Eltern	{}: node {} is collapsed -- call GUI_TREE_EXPAND on its parents first
 GUI_BUTTON_VARIANT: Knopfart '{}' gibt es nicht -- bekannt sind: {}	GUI_BUTTON_VARIANT: there is no button kind '{}' -- known are: {}
 {}: Zeile {} gibt es nicht (0..{})	{}: there is no row {} (0..{})
-{}: Spalte {} gibt es nicht (0..{})	{}: there is no column {} (0..{})
-GUI_TABLE_CELL_ALIGN: '{}' unbekannt -- links, mitte oder rechts	GUI_TABLE_CELL_ALIGN: '{}' unknown -- links, mitte or rechts
-GUI_TABLE_ROW_COLOR: Zeile {} gibt es nicht (0..{})	GUI_TABLE_ROW_COLOR: there is no row {} (0..{})
 GUI_TABLE_CELL_KIND: '{}' unbekannt -- text, bild, haken, balken, knopf	GUI_TABLE_CELL_KIND: '{}' unknown -- text, bild, haken, balken, knopf
-GUI_TABLE_COL_ALIGN: '{}' unbekannt -- links, mitte oder rechts	GUI_TABLE_COL_ALIGN: '{}' unknown -- links, mitte or rechts
 GUI_TABLE_COL_ALIGN: Spalte darf nicht negativ sein	GUI_TABLE_COL_ALIGN: column must not be negative
-GUI_TABLE_REMOVE_ROW: Zeile {} gibt es nicht (0..{})	GUI_TABLE_REMOVE_ROW: there is no row {} (0..{})
 {}: Zelle ({}, {}) gibt es nicht -- {} Zeilen, {} Spalten	{}: there is no cell ({}, {}) -- {} rows, {} columns
 GUI_TABLE_COL_TYPE: '{}' unbekannt -- text, ganz, zahl, auswahl	GUI_TABLE_COL_TYPE: '{}' unknown -- text, ganz, zahl, auswahl
 GUI_TABLE_MOVE_COL: Position ausserhalb 0..{}	GUI_TABLE_MOVE_COL: position outside 0..{}
-GUI_TABLE_SELECT: Zeile {} gibt es nicht (0..{})	GUI_TABLE_SELECT: there is no row {} (0..{})
 GUI_TABLE_COL_EDIT: Spalte darf nicht negativ sein	GUI_TABLE_COL_EDIT: column must not be negative
 GUI_TABLE_FILTER: Spalte darf nicht negativ sein	GUI_TABLE_FILTER: column must not be negative
 GUI_TREE_ADD: ungueltiger parent {}	GUI_TREE_ADD: invalid parent {}
-GUI_TREE_SELECT: ungueltige Knoten-id {}	GUI_TREE_SELECT: invalid node id {}
-GUI_TREE_LABEL: ungueltige Knoten-id {}	GUI_TREE_LABEL: invalid node id {}
-GUI_TREE_EXPAND: ungueltige Knoten-id {}	GUI_TREE_EXPAND: invalid node id {}
-GUI_TREE_CHECKED: ungueltige Knoten-id {}	GUI_TREE_CHECKED: invalid node id {}
-GUI_TREE_SET_CHECKED: ungueltige Knoten-id {}	GUI_TREE_SET_CHECKED: invalid node id {}
-GUI_TABCONTROL_SET_PAGE: Seite {} gibt es nicht	GUI_TABCONTROL_SET_PAGE: there is no page {}
-GUI_TABCONTROL_SET_TITLE: Seite {} gibt es nicht	GUI_TABCONTROL_SET_TITLE: there is no page {}
 GUI_TABCONTROL_ADD_WIDGET: das Reiterwerk kann nicht sein eigenes Kind sein	GUI_TABCONTROL_ADD_WIDGET: the tab control cannot be its own child
-GUI_TABCONTROL_ADD_WIDGET: Seite {} gibt es nicht (erst GUI_TABCONTROL_ADD)	GUI_TABCONTROL_ADD_WIDGET: there is no page {} (call GUI_TABCONTROL_ADD first)
-GUI_TABCONTROL_REMOVE: Seite {} gibt es nicht	GUI_TABCONTROL_REMOVE: there is no page {}
-{}: Abschnitt {} gibt es nicht (erst GUI_ACCORDION_ADD)	{}: there is no section {} (call GUI_ACCORDION_ADD first)
 {}: das Akkordeon kann nicht sein eigenes Kind sein	{}: the accordion cannot be its own child
 {}: das Kind muss NACH dem Akkordeon angelegt sein, sonst zeichnet es darunter	{}: the child must be created AFTER the accordion, otherwise it is drawn underneath
-GUI_WIZARD_SET_STEP: Schritt {} gibt es nicht	GUI_WIZARD_SET_STEP: there is no step {}
 {}: der Assistent kann nicht sein eigenes Kind sein	{}: the wizard cannot be its own child
-{}: Schritt {} gibt es nicht (erst GUI_WIZARD_ADD)	{}: there is no step {} (call GUI_WIZARD_ADD first)
 {}: Tabelle ist kein Baum (GUI_TREETABLE oder GUI_TABLE_SET(t, "baum", 1))	{}: the table is not a tree (GUI_TREETABLE or GUI_TABLE_SET(t, "baum", 1))
 {}: Zeile {} gibt es nicht	{}: there is no row {}
 {}: Zeile {} kann nicht unter sich selbst oder ihren Nachkommen haengen	{}: row {} cannot hang under itself or its descendants
 GUI_SET_TIME: '{}' ist keine Uhrzeit (HH:MM oder HH:MM:SS)	GUI_SET_TIME: '{}' is not a time of day (HH:MM or HH:MM:SS)
 GUI_SET_TIME: '{}' liegt ausserhalb von 00:00:00 bis 23:59:59	GUI_SET_TIME: '{}' is outside 00:00:00 to 23:59:59
-{}: erwartet GUI_MENU/GUI_CONTEXT	{}: expects GUI_MENU/GUI_CONTEXT
-{}: ungueltiges Menue-Handle	{}: invalid menu handle
-{}: erwartet einen Menue-Eintrag (von GUI_MENU_ITEM)	{}: expects a menu item (from GUI_MENU_ITEM)
-{}: ungueltiges Eintrags-Handle	{}: invalid item handle
+{}: erwartet GUI_MENU/GUI_CONTEXT	{}: expected GUI_MENU/GUI_CONTEXT
+{}: erwartet einen Menue-Eintrag (von GUI_MENU_ITEM)	{}: expected a menu item (from GUI_MENU_ITEM)
 GUI_MENU_ENABLE: eine Trennlinie laesst sich nicht schalten	GUI_MENU_ENABLE: a separator cannot be switched
-GUI_MENU_CHECKED: erwartet einen Menue-Eintrag	GUI_MENU_CHECKED: expects a menu item
-GUI_MENU_CHECKED: ungueltiges Eintrags-Handle	GUI_MENU_CHECKED: invalid item handle
-GUI_ON_CHANGE: nur fuer slider, textinput, textarea, checkbox, table, radio, dropdown, listbox, spinner, splitter oder tree	GUI_ON_CHANGE: only for slider, textinput, textarea, checkbox, table, radio, dropdown, listbox, spinner, splitter or tree
+GUI_MENU_CHECKED: erwartet einen Menue-Eintrag	GUI_MENU_CHECKED: expected a menu item
 GUI_SKIN: unbekannte Widget-Art '{}'	GUI_SKIN: unknown widget kind '{}'
 GUI_SET_COLOR: role muss bg/fg/border/accent/hover/pressed sein	GUI_SET_COLOR: role must be bg/fg/border/accent/hover/pressed
 GUI_STYLE_SET: prop muss bg/fg/border/accent/hover/pressed/font/font_size sein	GUI_STYLE_SET: prop must be bg/fg/border/accent/hover/pressed/font/font_size
 GUI_APPLY_STYLE: unbekannter Style '{}'	GUI_APPLY_STYLE: unknown style '{}'
 {}: ungueltiges GUI_WINDOW-Handle {}	{}: invalid GUI_WINDOW handle {}
-GUI_WINDOW_WIDGET_COUNT: ungueltiges GUI_WINDOW-Handle	GUI_WINDOW_WIDGET_COUNT: invalid GUI_WINDOW handle
-GUI_WINDOW_WIDGET: ungueltiges GUI_WINDOW-Handle	GUI_WINDOW_WIDGET: invalid GUI_WINDOW handle
-GUI_SET_ALIGN: '{}' unbekannt -- links, mitte oder rechts	GUI_SET_ALIGN: '{}' unknown -- links, mitte or rechts
 GUI_SET_ALIGN: nur Beschriftung, Knopf, Textfeld und Textbereich haben eine Ausrichtung	GUI_SET_ALIGN: only labels, buttons, text fields and text areas have an alignment
 GUI_SET_WRAP: breite muss >= 0 sein (0 = aus)	GUI_SET_WRAP: width must be >= 0 (0 = off)
 GUI_SET_WRAP: nur eine Beschriftung (GUI_LABEL) kann umbrechen	GUI_SET_WRAP: only a label (GUI_LABEL) can wrap
@@ -1465,40 +1335,22 @@ GUI_TEXTINPUT_SET: das Widget ist kein GUI_TEXTINPUT	GUI_TEXTINPUT_SET: the widg
 GUI_TEXTINPUT_SET: maxlaenge muss >= 0 sein (0 = frei)	GUI_TEXTINPUT_SET: maxlaenge must be >= 0 (0 = unlimited)
 GUI_TEXTINPUT_SET: zahlen ist 0 (frei), 1 (ganze Zahl), 2 (Kommazahl) oder 3 (Geldbetrag in Cent)	GUI_TEXTINPUT_SET: zahlen is 0 (any), 1 (whole number), 2 (decimal number) or 3 (amount of money in cents)
 GUI_ON_ENTER: nur ein Textfeld (GUI_TEXTINPUT) meldet Enter	GUI_ON_ENTER: only a text field (GUI_TEXTINPUT) reports Enter
-{}: ungueltiges Fenster-Handle {}	{}: invalid window handle {}
-{}: ungueltiges Widget-Handle {}	{}: invalid widget handle {}
 {}: nur ein Knopf (GUI_BUTTON) kann Standard- oder Abbrechen-Knopf sein	{}: only a button (GUI_BUTTON) can be the default or cancel button
 GUI_LAYOUT: '{}' ist keine Art -- zeile, spalte, fluss oder raster:N	GUI_LAYOUT: '{}' is not a kind -- zeile, spalte, fluss or raster:N
 GUI_LAYOUT_ADD: ein Layout kann sich nicht selbst aufnehmen	GUI_LAYOUT_ADD: a layout cannot contain itself
 GUI_LAYOUT_ADD: das Widget ist ein Behaelter, in dem dieses Layout schon steckt	GUI_LAYOUT_ADD: the widget is a container this layout is already in
 GUI_LAYOUT_SET: ausrichtung ist 0 (Anfang), 1 (Mitte) oder 2 (Ende)	GUI_LAYOUT_SET: ausrichtung is 0 (start), 1 (middle) or 2 (end)
 GUI_LOAD: unbekannter Widget-Typ '{}'	GUI_LOAD: unknown widget type '{}'
-GUI_SAVE/GUI_TO_JSON: ungueltiges GUI_WINDOW-Handle	GUI_SAVE/GUI_TO_JSON: invalid GUI_WINDOW handle
 GUI_LOAD: ungueltiges JSON: {}	GUI_LOAD: invalid JSON: {}
-GUI_TABS: erwartet GUI_WINDOW	GUI_TABS: expects a GUI_WINDOW
-GUI_WINDOW_SHOWN: erwartet GUI_WINDOW	GUI_WINDOW_SHOWN: expects a GUI_WINDOW
-GUI_ACTIVE_TAB: erwartet GUI_WINDOW	GUI_ACTIVE_TAB: expects a GUI_WINDOW
-GUI_TABS_CLOSABLE: erwartet GUI_WINDOW	GUI_TABS_CLOSABLE: expects a GUI_WINDOW
-GUI_CONTEXT_TABS: erwartet ein Menue aus GUI_CONTEXT	GUI_CONTEXT_TABS: expects a menu from GUI_CONTEXT
-GUI_TAB_CONTEXT: erwartet GUI_WINDOW	GUI_TAB_CONTEXT: expects a GUI_WINDOW
-GUI_TAB_CLOSED: erwartet GUI_WINDOW	GUI_TAB_CLOSED: expects a GUI_WINDOW
-GUI_SET_ACTIVE_TAB: erwartet GUI_WINDOW	GUI_SET_ACTIVE_TAB: expects a GUI_WINDOW
-GUI_WINDOW_SCROLLABLE: erwartet GUI_WINDOW	GUI_WINDOW_SCROLLABLE: expects a GUI_WINDOW
+GUI_CONTEXT_TABS: erwartet ein Menue aus GUI_CONTEXT	GUI_CONTEXT_TABS: expected a menu from GUI_CONTEXT
 GUI_CONTEXT_WIDGET: Menue und Widget liegen in verschiedenen Fenstern	GUI_CONTEXT_WIDGET: menu and widget are in different windows
-GUI_CONTEXT_WIDGET: erwartet ein Menue aus GUI_CONTEXT	GUI_CONTEXT_WIDGET: expects a menu from GUI_CONTEXT
+GUI_CONTEXT_WIDGET: erwartet ein Menue aus GUI_CONTEXT	GUI_CONTEXT_WIDGET: expected a menu from GUI_CONTEXT
 {}: der Textbereich ist nicht formatiert -- erst GUI_TEXTAREA_SET(ta, "formatiert", 1)	{}: the text area is not formatted -- call GUI_TEXTAREA_SET(ta, "formatiert", 1) first
-GUI_TEXTAREA_PAIRS: erwartet je zwei Zeichen, oeffnend und schliessend (z. B. "()[]")	GUI_TEXTAREA_PAIRS: expects two characters each, opening and closing (e.g. "()[]")
+GUI_TEXTAREA_PAIRS: erwartet je zwei Zeichen, oeffnend und schliessend (z. B. "()[]")	GUI_TEXTAREA_PAIRS: expected two characters each, opening and closing (e.g. "()[]")
 GUI_TEXTAREA_SHARE: ein Textbereich kann keine Ansicht auf sich selbst sein	GUI_TEXTAREA_SHARE: a text area cannot be a view of itself
 GUI_TEXTAREA_SHARE: `von` ist selbst eine Ansicht -- nimm dessen Besitzer	GUI_TEXTAREA_SHARE: `von` is itself a view -- take its owner
 GUI_BIND: der Schluessel darf nur Buchstaben, Ziffern und _ enthalten -- er wird ein Spaltenname	GUI_BIND: the key may only contain letters, digits and _ -- it becomes a column name
 GUI_BIND: dieses Widget traegt keinen Wert (Textfeld, Kaestchen, Klappliste, Regler, Datum, Farbe)	GUI_BIND: this widget carries no value (text field, check box, dropdown, slider, date, color)
-GUI_FORM_GET: erwartet GUI_WINDOW	GUI_FORM_GET: expects a GUI_WINDOW
-GUI_FORM_SAVE: erwartet GUI_WINDOW	GUI_FORM_SAVE: expects a GUI_WINDOW
-GUI_FORM_SET: erwartet GUI_WINDOW	GUI_FORM_SET: expects a GUI_WINDOW
-GUI_FORM_CLEAR: erwartet GUI_WINDOW	GUI_FORM_CLEAR: expects a GUI_WINDOW
-GUI_FORM_CLEAN: erwartet GUI_WINDOW	GUI_FORM_CLEAN: expects a GUI_WINDOW
-GUI_FORM_CHANGED: erwartet GUI_WINDOW	GUI_FORM_CHANGED: expects a GUI_WINDOW
-GUI_FORM_LOAD: erwartet GUI_WINDOW	GUI_FORM_LOAD: expects a GUI_WINDOW
 GUI_RULE: '{}' ist keine Regel -- pflicht, zahl, ganz, bereich, laenge, email, datum oder muster	GUI_RULE: '{}' is not a rule -- pflicht, zahl, ganz, bereich, laenge, email, datum or muster
 GUI_RULE: bereich -- von muss <= bis sein	GUI_RULE: bereich -- from must be <= to
 GUI_RULE: laenge -- min muss zwischen 0 und max liegen	GUI_RULE: laenge -- min must be between 0 and max
@@ -1506,15 +1358,10 @@ GUI_RULE: an Klappliste und Kaestchen geht nur 'pflicht'	GUI_RULE: dropdowns and
 GUI_RULE: Regeln gehen an Textfeld, Textbereich, Klappliste und Kaestchen	GUI_RULE: rules apply to text fields, text areas, dropdowns and check boxes
 GUI_ERROR_LABEL: das zweite Widget muss eine Beschriftung sein	GUI_ERROR_LABEL: the second widget must be a label
 GUI_ERROR_LABEL: Feld und Beschriftung liegen in verschiedenen Fenstern	GUI_ERROR_LABEL: field and label are in different windows
-GUI_IMAGE_MODE: '{}' ist kein Modus -- strecken, einpassen, fuellen, mitte oder kacheln	GUI_IMAGE_MODE: '{}' is not a mode -- strecken, einpassen, fuellen, mitte or kacheln
 GUI_SET_CURSOR: unbekannte Form '{}' -- erwartet {} oder auto	GUI_SET_CURSOR: unknown shape '{}' -- expected {} or auto
-GUI_TREE_ICON: ungueltige Knoten-id {}	GUI_TREE_ICON: invalid node id {}
-GUI_TREE_COLOR: ungueltige Knoten-id {}	GUI_TREE_COLOR: invalid node id {}
-GUI_PANEL_ADD: ungueltiges GUI_WIDGET-Handle	GUI_PANEL_ADD: invalid GUI_WIDGET handle
 GUI_PANEL_ADD: ein Panel kann sich nicht selbst aufnehmen	GUI_PANEL_ADD: a panel cannot contain itself
 GUI_PANEL_ADD: ein rollendes Panel in einem rollenden Panel gibt es nicht	GUI_PANEL_ADD: there is no scrolling panel inside a scrolling panel
 GUI_PANEL_SCROLL: das Panel rollt nichts -- erst GUI_PANEL_ADD	GUI_PANEL_SCROLL: the panel scrolls nothing -- call GUI_PANEL_ADD first
-GUI_DRAW_WINDOW: ungueltiges GUI_WINDOW-Handle	GUI_DRAW_WINDOW: invalid GUI_WINDOW handle
 GUI_SET_TAB_INDEX: der Index ist 0 (Anlege-Reihenfolge) oder groesser	GUI_SET_TAB_INDEX: the index is 0 (creation order) or greater
 {} Im gewoehnlichen Lauf heisst das: das DIM von '{}' ist noch nicht gelaufen -- steht es weiter unten im Programm als die Stelle, die es benutzt?	{} In a normal run this means: the DIM of '{}' has not run yet -- is it further down in the program than the place that uses it?
 # ---------------------------------------------------------------- Fremde Bibliotheken (DECLARE ... LIB)
@@ -1535,17 +1382,17 @@ DECLARE ... LIB gehoert auf die oberste Ebene des Programms, nicht in ein Unterp
 '{}' ist zugleich eine eigene SUB/FUNCTION ({}) und eine Funktion aus "{}" -- mit ALIAS "{}" darf die fremde hier anders heissen	'{}' is both your own SUB/FUNCTION ({}) and a function from "{}" -- with ALIAS "{}" the foreign one may have a different name here
 Namens-Kollision: '{}' ist zugleich eine Variable und eine Funktion aus einer Bibliothek (DECLARE in {}) -- benenne eines von beiden um.	Name collision: '{}' is both a variable and a function from a library (DECLARE in {}) -- rename one of them.
 {}: benannte Argumente gehen bei Funktionen aus Bibliotheken nicht	{}: named arguments do not work with functions from libraries
-{}: erwartet {} Argument(e), erhalten {} (DECLARE in {})	{}: expects {} argument(s), got {} (DECLARE in {})
+{}: erwartet {} Argument(e), erhalten {} (DECLARE in {})	{}: expected {} argument(s), got {} (DECLARE in {})
 {}: ein BYREF-Parameter braucht eine Variable (oder ein Feld-/Objektelement), in die das Ergebnis zurueckgeschrieben wird	{}: a BYREF parameter needs a variable (or an array/object element) the result is written back to
 {}: Argument {} ({} AS {}) bekommt {} -- beim Laufen bricht diese Zeile ab	{}: argument {} ({} AS {}) gets {} -- this line stops the program when it runs
 {}: Argument {} ({} AS {}): {}	{}: argument {} ({} AS {}): {}
 {} passt nicht in {} ({} bis {})	{} does not fit into {} ({} to {})
-erwartet eine Zahl ({}), erhalten {}	expects a number ({}), got {}
-erwartet einen Wahrheitswert (BOOLEAN), erhalten {}	expects a truth value (BOOLEAN), got {}
-erwartet einen Zeiger (ZEIGER, eine ganze Zahl), erhalten {}	expects a pointer (ZEIGER, a whole number), got {}
-erwartet eine ganze Zahl ({}), erhalten {}	expects a whole number ({}), got {}
-erwartet einen Text (STRING), erhalten {}	expects a text (STRING), got {}
-erwartet einen BUFFER, erhalten {}	expects a BUFFER, got {}
+erwartet eine Zahl ({}), erhalten {}	expected a number ({}), got {}
+erwartet einen Wahrheitswert (BOOLEAN), erhalten {}	expected a truth value (BOOLEAN), got {}
+erwartet einen Zeiger (ZEIGER, eine ganze Zahl), erhalten {}	expected a pointer (ZEIGER, a whole number), got {}
+erwartet eine ganze Zahl ({}), erhalten {}	expected a whole number ({}), got {}
+erwartet einen Text (STRING), erhalten {}	expected a text (STRING), got {}
+erwartet einen BUFFER, erhalten {}	expected a BUFFER, got {}
 ein Nullzeichen mitten im Text -- C saehe nur den Anfang	a null character inside the text -- C would only see the beginning
 Bibliothek "{}" nicht gefunden (versucht: {} -- neben dem Programm, neben dhrt und wo das System sucht)	library "{}" not found (tried: {} -- next to the program, next to dhrt and where the system looks)
 die Funktion '{}' gibt es in "{}" nicht (Gross/klein zaehlt{})	there is no function '{}' in "{}" (upper/lower case matters{})
@@ -1553,15 +1400,15 @@ die Funktion '{}' gibt es in "{}" nicht (Gross/klein zaehlt{})	there is no funct
 fremde Funktion: kaputte Signatur	foreign function: broken signature
 fremde Funktion: Signatur fehlt	foreign function: signature missing
 {}: fremde Bibliotheken (DECLARE ... LIB) gibt es im Browser nicht	{}: there are no foreign libraries (DECLARE ... LIB) in the browser
-{}: erwartet einen Zeiger (INTEGER), erhalten {}	{}: expects a pointer (INTEGER), got {}
-{}: breit erwartet TRUE/FALSE, erhalten {}	{}: wide expects TRUE/FALSE, got {}
-{}: die Laenge erwartet INTEGER, erhalten {}	{}: the length expects INTEGER, got {}
+{}: erwartet einen Zeiger (INTEGER), erhalten {}	{}: expected a pointer (INTEGER), got {}
+{}: breit erwartet TRUE/FALSE, erhalten {}	{}: wide expected TRUE/FALSE, got {}
+{}: die Laenge erwartet INTEGER, erhalten {}	{}: the length expected INTEGER, got {}
 {}: Laenge {} ist negativ	{}: length {} is negative
 {}: Laenge {} ueberschreitet die Obergrenze von {} Bytes	{}: length {} exceeds the limit of {} bytes
 {}: Laenge ueberschreitet die Obergrenze von {} Bytes	{}: length exceeds the limit of {} bytes
 {}: {} Elemente ueberschreiten die Obergrenze von {}	{}: {} elements exceed the limit of {}
 {}: der Zeiger ist 0 (NULL) -- dort liegen keine {} Bytes	{}: the pointer is 0 (NULL) -- there are no {} bytes there
-{}: erwartet einen BUFFER, erhalten {}	{}: expects a BUFFER, got {}
+{}: erwartet einen BUFFER, erhalten {}	{}: expected a BUFFER, got {}
 BYREF geht nicht bei einem Rueckruf -- die Bibliothek bekommt ohnehin einen Zeiger auf die Funktion	BYREF does not work for a callback -- the library gets a pointer to the function anyway
 Erwartet '(' -- ein Rueckruf nennt seine Parameter: FUNCTION(a AS ZEIGER, b AS ZEIGER) AS LONG	Expected '(' -- a callback names its parameters: FUNCTION(a AS ZEIGER, b AS ZEIGER) AS LONG
 BYREF gibt es in einem Rueckruf nicht -- was die Bibliothek als Zeiger uebergibt, kommt als ZEIGER an	There is no BYREF in a callback -- what the library passes as a pointer arrives as ZEIGER
@@ -1570,14 +1417,14 @@ Ein Rueckruf bekommt (noch) keinen VALIST -- eine Liste der Bibliothek kommt als
 BYREF geht nicht bei VALIST -- die Bibliothek bekommt ohnehin einen Zeiger auf die Werte	BYREF does not work for VALIST -- the library gets a pointer to the values anyway
 VALIST geht nur als Parameter -- eine Liste von Werten fuer vprintf und Co.	VALIST only works as a parameter -- a list of values for vprintf and the like
 Wert {} der Liste: ein Nullzeichen mitten im Text -- C saehe nur den Anfang	value {} of the list: a null character in the middle of the text -- C would only see the beginning
-Wert {} der Liste: erwartet eine Zahl, einen Text, einen BUFFER oder NIL, erhalten {}	value {} of the list: expects a number, a text, a BUFFER or NIL, got {}
+Wert {} der Liste: erwartet eine Zahl, einen Text, einen BUFFER oder NIL, erhalten {}	value {} of the list: expected a number, a text, a BUFFER or NIL, got {}
 Erwartet ')' am Ende der Parameter des Rueckrufs	Expected ')' at the end of the callback's parameters
 Ein Rueckruf mit SUB gibt nichts zurueck -- mit Rueckgabe heisst es FUNCTION(...) AS typ	A callback with SUB returns nothing -- with a return value it is FUNCTION(...) AS type
 Erwartet AS <Rueckgabetyp> nach FUNCTION(...) -- ohne Rueckgabe heisst es SUB(...)	Expected AS <return type> after FUNCTION(...) -- without a return value it is SUB(...)
 Ein Rueckruf liefert eine Zahl, einen ZEIGER oder BOOLEAN -- keinen Text und keinen BUFFER (wem gehoerte der Speicher danach?)	A callback returns a number, a ZEIGER or BOOLEAN -- no text and no BUFFER (who would own the memory afterwards?)
-erwartet eine Funktion (FUNCREF, z.B. den Namen einer FUNCTION ohne Klammern), erhalten {}	expects a function (FUNCREF, e.g. the name of a FUNCTION without parentheses), got {}
+erwartet eine Funktion (FUNCREF, z.B. den Namen einer FUNCTION ohne Klammern), erhalten {}	expected a function (FUNCREF, e.g. the name of a FUNCTION without parentheses), got {}
 die Funktion {} nimmt {} Wert(e), der Rueckruf uebergibt {}	the function {} takes {} value(s), the callback passes {}
-{}: erwartet eine Funktion, erhalten {}	{}: expects a function, got {}
+{}: erwartet eine Funktion, erhalten {}	{}: expected a function, got {}
 interner Fehler im Rueckruf	internal error in the callback
 ein Rueckruf kam aus einem anderen Faden und wurde nicht ausgefuehrt -- Drachenhauch-Code laeuft nur auf dem Faden des Programms	a callback came from another thread and was not run -- Drachenhauch code only runs on the program's thread
 Rueckruf {}: keine laufende VM	callback {}: no running VM
@@ -1600,7 +1447,6 @@ STRUCT {}: '{}' ist weder ein Typwort noch ein STRUCT ... LAYOUT C	STRUCT {}: '{
 STRUCT {}: {} geht in einem Struct nicht	STRUCT {}: {} does not work in a struct
 {}: der Struct ist NIL -- er bekommt seinen Speicher mit DIM	{}: the struct is NIL -- it gets its memory with DIM
 {}: der Puffer ist {} Bytes lang, das Feld liegt bei {}..{} -- ist es ein Puffer des richtigen Structs?	{}: the buffer is {} bytes long, the field lies at {}..{} -- is it a buffer of the right struct?
-{}: Index {} liegt ausserhalb 0..{}	{}: index {} is outside 0..{}
 {}: der Index muss INTEGER sein, erhalten {}	{}: the index must be an INTEGER, got {}
 {}: der Text braucht {} Bytes in UTF-8, im Feld ist Platz fuer {}	{}: the text needs {} bytes in UTF-8, the field has room for {}
 {}: der Text braucht {} Zeichen, im Feld ist Platz fuer {}	{}: the text needs {} characters, the field has room for {}
@@ -1632,10 +1478,9 @@ einen Struct	a struct
 DIM {}: die Groesse {} ist negativ	DIM {}: the size {} is negative
 DIM {}: {} Structs zu {} Bytes ueberschreiten die Obergrenze von {} Bytes	DIM {}: {} structs of {} bytes exceed the limit of {} bytes
 DIM {}: die Groesse muss INTEGER sein, erhalten {}	DIM {}: the size must be INTEGER, got {}
-{}: Index {} -- das Feld ist leer	{}: index {} -- the array is empty
-SIZEOF: erwartet einen Typ -- SIZEOF(SYSTEMTIME) fuer einen STRUCT ... LAYOUT C oder SIZEOF(LONG) fuer ein Typwort	SIZEOF: expects a type -- SIZEOF(SYSTEMTIME) for a STRUCT ... LAYOUT C or SIZEOF(LONG) for a type word
+SIZEOF: erwartet einen Typ -- SIZEOF(SYSTEMTIME) fuer einen STRUCT ... LAYOUT C oder SIZEOF(LONG) fuer ein Typwort	SIZEOF: expected a type -- SIZEOF(SYSTEMTIME) for a STRUCT ... LAYOUT C or SIZEOF(LONG) for a type word
 SIZEOF: '{}' ist weder ein STRUCT ... LAYOUT C noch ein Typwort (LONG, ZEIGER ...)	SIZEOF: '{}' is neither a STRUCT ... LAYOUT C nor a type word (LONG, ZEIGER ...)
-{}: erwartet einen Struct und ein Feld -- OFFSETOF(SYSTEMTIME, monat)	{}: expects a struct and a field -- OFFSETOF(SYSTEMTIME, monat)
+{}: erwartet einen Struct und ein Feld -- OFFSETOF(SYSTEMTIME, monat)	{}: expected a struct and a field -- OFFSETOF(SYSTEMTIME, monat)
 {}: '{}' ist kein STRUCT ... LAYOUT C	{}: '{}' is not a STRUCT ... LAYOUT C
 {}: {} hat kein Feld '{}' (Felder: {})	{}: {} has no field '{}' (fields: {})
 {} hat kein Feld '{}' (Felder: {})	{} has no field '{}' (fields: {})
@@ -1648,15 +1493,15 @@ SIZEOF: '{}' ist weder ein STRUCT ... LAYOUT C noch ein Typwort (LONG, ZEIGER ..
 {}: der Puffer ist {} Bytes lang, der Struct braucht {}	{}: the buffer is {} bytes long, the struct needs {}
 die Stelle {} liegt ausserhalb des Puffers (0..{})	the position {} lies outside the buffer (0..{})
 (moeglich: ein STRUCT ... LAYOUT C oder 	(possible: a STRUCT ... LAYOUT C or 
-LIB {}: erwartet eine CONST mit festem Text (CONST {} = "libname.so|name.dll") oder den Namen in Anfuehrungszeichen	LIB {}: expects a CONST with a fixed text (CONST {} = "libname.so|name.dll") or the name in quotes
+LIB {}: erwartet eine CONST mit festem Text (CONST {} = "libname.so|name.dll") oder den Namen in Anfuehrungszeichen	LIB {}: expected a CONST with a fixed text (CONST {} = "libname.so|name.dll") or the name in quotes
 Bibliothek "{}" liegt als {} da, laesst sich aber nicht laden -- fehlt ihr selbst eine Bibliothek, oder passt sie nicht zu diesem System (64 Bit)? Das System sagt: {}	library "{}" is there as {} but cannot be loaded -- is a library it needs missing, or does it not fit this system (64 bit)? The system says: {}
 Bibliothek "{}": die Umgebungsvariable {} ist nicht gesetzt -- vor dem ersten Aufruf mit SETENV den Pfad der Bibliothek eintragen	library "{}": the environment variable {} is not set -- enter the path of the library with SETENV before the first call
 ... steht am Ende der Parameter -- danach kommt nichts mehr	... stands at the end of the parameters -- nothing comes after it
 Vor ... braucht es mindestens einen festen Parameter (in C wie printf(format, ...))	... needs at least one fixed parameter before it (in C like printf(format, ...))
-{}: erwartet mindestens {} Argument(e), erhalten {} (DECLARE in {})	{}: expects at least {} argument(s), got {} (DECLARE in {})
-{}: erwartet mindestens {} Argument(e), erhalten {}	{}: expects at least {} argument(s), got {}
+{}: erwartet mindestens {} Argument(e), erhalten {} (DECLARE in {})	{}: expected at least {} argument(s), got {} (DECLARE in {})
+{}: erwartet mindestens {} Argument(e), erhalten {}	{}: expected at least {} argument(s), got {}
 {}: Argument {} (hinter ...): {}	{}: argument {} (after ...): {}
-erwartet eine Zahl, einen Text, einen BUFFER oder NIL, erhalten {}	expects a number, a text, a BUFFER or NIL, got {}
+erwartet eine Zahl, einen Text, einen BUFFER oder NIL, erhalten {}	expected a number, a text, a BUFFER or NIL, got {}
 TASK: der Auftrag ist abgestuerzt{} -- er hat keine Antwort mehr geschickt; das Hauptprogramm laeuft weiter	TASK: the task crashed{} -- it sent no answer any more; the main program keeps running
  (Rueckgabe {})	 (exit code {})
 der Struct ist NIL -- er bekommt seinen Speicher mit DIM	the struct is NIL -- it gets its memory with DIM
@@ -1673,8 +1518,6 @@ Rueckruf {}: {}	callback {}: {}
 {}: Parameter-Typ {} nicht unterstuetzt (erlaubt: INTEGER, FLOAT, STRING, BOOLEAN, BUFFER, NIL)	{}: parameter type {} not supported (allowed: INTEGER, FLOAT, STRING, BOOLEAN, BUFFER, NIL)
 DB_GET_INT: Spalte {} ist die Dezimalzahl {}, nicht ganz	DB_GET_INT: column {} is the decimal {}, not a whole number
 DB_GET_FLOAT: Spalte {} ist {}, keine Zahl	DB_GET_FLOAT: column {} is {}, not a number
-DB_OPEN: PostgreSQL ist in diesem Bau nicht dabei (Feature pg)	DB_OPEN: PostgreSQL is not part of this build (feature pg)
-DB_OPEN: MySQL ist in diesem Bau nicht dabei (Feature mysql)	DB_OPEN: MySQL is not part of this build (feature mysql)
 DB_OPEN: {} -- erwartet postgres://nutzer:kennwort@host:5432/datenbank	DB_OPEN: {} -- expected postgres://user:password@host:5432/database
 DB_OPEN: {} -- erwartet mysql://nutzer:kennwort@host:3306/datenbank	DB_OPEN: {} -- expected mysql://user:password@host:3306/database
 DB_OPEN: sslmode={} gibt es nicht (disable, prefer, require, verify-full)	DB_OPEN: there is no sslmode={} (disable, prefer, require, verify-full)
@@ -1685,7 +1528,6 @@ den Typ {} liest Drachenhauch (noch) nicht -- in der Abfrage mit ::text umwandel
 ein Nullzeichen im Text -- PostgreSQL nimmt es nicht	a null character in the text -- PostgreSQL does not accept it
 Spalte {} ({}): {}	column {} ({}): {}
 MQTT_WILL: das Topic darf nicht leer sein und keine Platzhalter (# +) enthalten	MQTT_WILL: the topic must not be empty or contain wildcards (# +)
-MQTT_WILL: retain ist TRUE oder FALSE	MQTT_WILL: retain is TRUE or FALSE
 Monat {} gibt es nicht (1..12)	month {} does not exist (1..12)
 Tag {} gibt es im Monat {} nicht (1..{})	day {} does not exist in month {} (1..{})
 weiterzaehlen geht mit ZEIT_PLUS	to count on, use ZEIT_PLUS
@@ -1701,36 +1543,29 @@ das Bild ist leer	the image is empty
 {}: das Bild ist leer	{}: the image is empty
 '{}' ist keine eingebaute Schrift	'{}' is not a built-in font
 GENTEX_RADIAL: dichte {} liegt nicht in 0..1 -- sie ist der Anteil des Radius in voller Innenfarbe (0 = weicher Verlauf ab der Mitte, 1 = Scheibe)	GENTEX_RADIAL: dichte {} is not in 0..1 -- it is the share of the radius in full inner colour (0 = soft gradient from the centre, 1 = disc)
-{}: erwartet INTEGER (Arg {}), erhalten {} -- keine ganze Zahl; INT(x) schneidet ab, ROUND(x) rundet, \ teilt ganzzahlig	{}: expects INTEGER (arg {}), got {} -- not a whole number; INT(x) cuts off, ROUND(x) rounds, \ divides as integers
-{}: '{}' ist eine eingebaute Schrift, aber dieser Bau hat keine (Feature "schriften") -- eine .ttf-Datei angeben	{}: '{}' is a built-in font, but this build has none (feature "schriften") -- give a .ttf file
+{}: erwartet INTEGER (Arg {}), erhalten {}[[ -- keine ganze Zahl; INT(x) schneidet ab, ROUND(x) rundet, \ teilt ganzzahlig]]	{}: expected INTEGER (argument {}), got {} -- not a whole number; INT(x) cuts off, ROUND(x) rounds, \ divides as integers
 {} -- {} ist eine Sekunde spaeter noch nicht zurueckgekehrt, darum steht der Fehler schon jetzt hier; Rueckrufe, die scheitern duerfen, mit TRY ... CATCH umgeben	{} -- {} has not returned one second later, so the error is shown here already; wrap callbacks that may fail in TRY ... CATCH
 {} (Zeile {})	{} (line {})
 {}.{} hat BYREF-Parameter, aber beim Uebersetzen war die Klasse des Objekts nicht bekannt -- die Werte kaemen nicht zurueck. Das Objekt in einer Variablen mit Typ halten (DIM x AS {}) und darueber aufrufen.	{}.{} has BYREF parameters, but the class of the object was not known at compile time -- the values would not come back. Hold the object in a typed variable (DIM x AS {}) and call through it.
 {}.{}: die Methode der Klasse {} hat ihre BYREF-Parameter an anderen Stellen als die, nach der der Aufruf uebersetzt ist -- eine Ueberschreibung muss dieselben Parameter BYREF nehmen	{}.{}: the method of class {} has its BYREF parameters in other places than the one the call was compiled for -- an override must take the same parameters BYREF
 {}: eine Coroutine kann keine BYREF-Parameter zurueckschreiben	{}: a coroutine cannot write back BYREF parameters
 JOIN$: Feld aus Texten, Zahlen oder Wahrheitswerten noetig	JOIN$: needs an array of strings, numbers or booleans
-JOIN$: erwartet ein Feld	JOIN$: expects an array
+JOIN$: erwartet ein Feld	JOIN$: expected an array
 IMAGE_SCALE: unbekannter Filter '{}' -- moeglich sind lanczos, bikubisch, box, hamming, linear	IMAGE_SCALE: unknown filter '{}' -- possible are lanczos, bicubic, box, hamming, linear
 IMAGE_ENHANCE: unbekannte Art '{}' -- moeglich sind helligkeit, kontrast, saettigung	IMAGE_ENHANCE: unknown kind '{}' -- possible are brightness, contrast, saturation
 IMAGE_ENHANCE: der Faktor muss eine Zahl ab 0 sein	IMAGE_ENHANCE: the factor must be a number from 0 up
 {} liefert nie "{}" -- der Vergleich trifft nie. Moeglich sind: {}.	{} never returns "{}" -- the comparison never matches. Possible are: {}.
 FILE_SAVE_DIALOG: das zweite Argument ist der vorgeschlagene Dateiname, nicht die Endung -- "{}" wird so zum Namen der Datei. Mit Filter: FILE_SAVE_DIALOG(titel, "name.{}", "{}") (anders als FILE_OPEN_DIALOG(titel, endungen)).	FILE_SAVE_DIALOG: the second argument is the suggested file name, not the extension -- "{}" becomes the name of the file. With a filter: FILE_SAVE_DIALOG(title, "name.{}", "{}") (unlike FILE_OPEN_DIALOG(title, extensions)).
-{}: {} ist kein Woerterbuch (SPELL_LOAD oder SPELL_SYSTEM)	{}: {} is not a dictionary (SPELL_LOAD or SPELL_SYSTEM)
-{}: '{}' laesst sich nicht lesen: {}	{}: '{}' cannot be read: {}
 {}: '{}' ist kein Hunspell-Woerterbuch: {}	{}: '{}' is not a Hunspell dictionary: {}
 {}: kein Woerterbuch fuer '{}' -- {}	{}: no dictionary for '{}' -- {}
 {}: keine Rechtschreibung fuer '{}' -- {}	{}: no spell checking for '{}' -- {}
 verfuegbar sind: {}	available are: {}
-SPELL_SUGGEST: hoechstens {} Vorschlaege -- erwartet 1 oder mehr	SPELL_SUGGEST: at most {} suggestions -- expects 1 or more
+SPELL_SUGGEST: hoechstens {} Vorschlaege -- erwartet 1 oder mehr	SPELL_SUGGEST: at most {} suggestions -- expected 1 or more
 {}: nur fuer Textfeld und Textbereich, nicht fuer {}	{}: only for text field and text area, not for {}
-TEXT_VISUAL$: unbekannte Richtung '{}' -- erlaubt: auto, ltr, rtl	TEXT_VISUAL$: unknown direction '{}' -- allowed: auto, ltr, rtl
 # ---------------------------------------------------------------- firmata (2026-11-05)
 {}: die Verbindung zum Board ist beendet	{}: the connection to the board has ended
 FIRMATA: das Board nimmt nichts mehr an	FIRMATA: the board no longer accepts anything
-{}: serielle Anschluesse kennt diese Laufzeit nicht (gebaut ohne --hardware) -- ueber das Netz geht "tcp:host:port" (StandardFirmataWiFi, Port 3030)	{}: this runtime knows no serial ports (built without --hardware) -- over the network "tcp:host:port" works (StandardFirmataWiFi, port 3030)
 FIRMATA_OPEN: "{}" ist kein Netzziel -- so: "tcp:192.168.1.50:3030"	FIRMATA_OPEN: "{}" is not a network target -- like this: "tcp:192.168.1.50:3030"
-FIRMATA_OPEN: {} nicht gefunden: {}	FIRMATA_OPEN: {} not found: {}
-FIRMATA_OPEN: {} hat keine Adresse	FIRMATA_OPEN: {} has no address
 FIRMATA_I2C_WRITE: Byte {} ist {} -- erlaubt sind 0..255	FIRMATA_I2C_WRITE: byte {} is {} -- allowed are 0..255
 FIRMATA_I2C_READ: keine Antwort von Adresse {} (0x{}) -- haengt dort ein Geraet, und laeuft StandardFirmata?	FIRMATA_I2C_READ: no answer from address {} (0x{}) -- is a device connected there, and is StandardFirmata running?
 FIRMATA_FIRMWARE$: keine Antwort -- laeuft Firmata auf dem Board?	FIRMATA_FIRMWARE$: no answer -- is Firmata running on the board?
@@ -1740,8 +1575,6 @@ FIRMATA_FIRMWARE$: keine Antwort -- laeuft Firmata auf dem Board?	FIRMATA_FIRMWA
 # ---------------------------------------------------------------- mqtt QoS/TLS (2026-11-05)
 {}: QoS 2 kann dieser Client nicht -- 0 oder 1	{}: this client cannot do QoS 2 -- 0 or 1
 {}: QoS {} gibt es nicht -- 0 oder 1	{}: there is no QoS {} -- 0 or 1
-MQTT_TLS_CA: die Datei {} gibt es nicht	MQTT_TLS_CA: the file {} does not exist
-MQTT_CONNECT: {} ist kein gueltiger Servername fuer TLS	MQTT_CONNECT: {} is not a valid server name for TLS
 MQTT_CONNECT: TLS-Verbindung fehlgeschlagen: {}	MQTT_CONNECT: TLS connection failed: {}
 # ---------------------------------------------------------------- gpio/i2c/spi (2026-11-06)
 Modul '{}' gibt es nur unter Linux (etwa auf dem Raspberry Pi) -- Funktionsaufrufe melden hier einen Fehler	Module '{}' only exists under Linux (e.g. on the Raspberry Pi) -- calls report an error here
@@ -1774,7 +1607,7 @@ Modul '{}' gibt es nur unter Linux (etwa auf dem Raspberry Pi) -- Funktionsaufru
 {}: {} Bytes lassen sich auf diesem Bus nicht in einem Auftrag lesen	{}: {} bytes cannot be read in one request on this bus
 {}: hoechstens 65536 Bytes je Auftrag	{}: at most 65536 bytes per request
 {}: Anzahl {} ausserhalb 1..65536	{}: count {} outside 1..65536
-{}: erwartet eine Nummer oder einen Namen, nicht {}	{}: expects a number or a name, not {}
+{}: erwartet eine Nummer oder einen Namen, nicht {}	{}: expected a number or a name, not {}
 Entprellzeit (ms)	debounce time (ms)
 Takt (Hz)	clock (Hz)
 Chip-Select	chip select
@@ -1790,9 +1623,8 @@ MIC_START: das Mikrofon laesst sich nicht oeffnen -- {}	MIC_START: the microphon
 MIC_START: im Browser gibt es noch kein Mikrofon	MIC_START: there is no microphone in the browser yet
 MIC_START: DHRT_MICROPHONE '{}' ist leer	MIC_START: DHRT_MICROPHONE '{}' is empty
 {}: es laeuft keine Aufnahme -- erst MIC_RECORD_START	{}: no recording is running -- call MIC_RECORD_START first
-MIC_RECORD_START: max_sekunden muss 0 < x <= 3600 sein	MIC_RECORD_START: max_sekunden must be 0 < x <= 3600
 MIC_WAVE: hoechstens {} Werte, das Feld hat {}	MIC_WAVE: at most {} values, the array has {}
-{}: erwartet keine Argumente, erhalten {}	{}: expected no arguments, got {}
+{}: erwartet [[keine Argumente]], erhalten {}	{}: expected no arguments, got {}
 WEBCAM_OPEN: dieser Rechner hat keine Kamera (keine gefunden)	WEBCAM_OPEN: this computer has no camera (none found)
 WEBCAM_OPEN: keine Kamera '{}' -- es gibt: {}	WEBCAM_OPEN: no camera '{}' -- available: {}
 WEBCAM_OPEN: die Kamera antwortet nicht (10 s)	WEBCAM_OPEN: the camera does not answer (10 s)
@@ -1805,25 +1637,18 @@ WEBCAM_OPEN: {} laesst sich nicht oeffnen -- {} (Datenschutz -> Kamera erlaubt?)
 WEBCAM_OPEN: {} laesst sich nicht oeffnen -- {}	WEBCAM_OPEN: {} cannot be opened -- {}
 WEBCAM_OPEN: der Zugriff auf die Kamera ist verweigert -- Systemeinstellungen -> Datenschutz & Sicherheit -> Kamera	WEBCAM_OPEN: access to the camera is denied -- System Settings -> Privacy & Security -> Camera
 {}: breite und hoehe muessen 0..8192 sein (0 = was die Kamera vorschlaegt)	{}: width and height must be 0..8192 (0 = what the camera suggests)
-{}: ungueltige oder geschlossene WEBCAM {}	{}: invalid or closed WEBCAM {}
 die Kamera liefert nicht mehr -- {}	the camera delivers no more -- {}
 WS_CONNECT: {} ist keine WebSocket-Adresse (ws://... oder wss://...)	WS_CONNECT: {} is not a WebSocket address (ws://... or wss://...)
 WS_CONNECT: {} -- ']' fehlt	WS_CONNECT: {} -- ']' is missing
 WS_CONNECT: {} -- der Port ist keine Zahl 0..65535	WS_CONNECT: {} -- the port is not a number 0..65535
 WS_CONNECT: {} -- der Rechner fehlt	WS_CONNECT: {} -- the host is missing
-WS_CONNECT: {} nicht aufloesbar (auch nicht ueber mDNS)	WS_CONNECT: {} cannot be resolved (not over mDNS either)
 WS_CONNECT: {} will kein WebSocket -- Antwort {}	WS_CONNECT: {} does not want a WebSocket -- answer {}
 WS_CONNECT: {} antwortet mit einem falschen Sec-WebSocket-Accept	WS_CONNECT: {} answers with a wrong Sec-WebSocket-Accept
 WS_CONNECT: TLS-Verbindung fehlgeschlagen: {}	WS_CONNECT: TLS connection failed: {}
-WS_CONNECT: {} ist kein gueltiger Servername fuer TLS	WS_CONNECT: {} is not a valid server name for TLS
 WS_LISTEN: Port {} ausserhalb 0..65535	WS_LISTEN: port {} outside 0..65535
-{}: erwartet einen Text oder einen BUFFER, nicht {}	{}: expects a text or a BUFFER, not {}
+{}: erwartet einen Text oder einen BUFFER, nicht {}	{}: expected a text or a BUFFER, not {}
 {}: hoechstens {} Bytes je Nachricht	{}: at most {} bytes per message
 {}: Code {} ist nicht erlaubt (1000 normal, 1001 weg, 4000..4999 eigene)	{}: code {} is not allowed (1000 normal, 1001 going away, 4000..4999 your own)
-ungueltiger/geschlossener WS_SERVER	invalid/closed WS_SERVER
-ungueltiger/geschlossener OSC	invalid/closed OSC
-OSC_OPEN: Port {} ausserhalb 0..65535	OSC_OPEN: port {} outside 0..65535
-{}: Port {} ausserhalb 1..65535	{}: port {} outside 1..65535
 {}: eine OSC-Adresse beginnt mit /, nicht {}	{}: an OSC address starts with /, not {}
 {}: Wert {} ist {} -- OSC kennt Zahlen, Texte, Wahrheitswerte und BUFFER	{}: value {} is {} -- OSC knows numbers, texts, truth values and BUFFER
 {}: Wert {} gibt es nicht -- die Nachricht hat {} (gezaehlt ab 0)	{}: there is no value {} -- the message has {} (counted from 0)
@@ -1852,7 +1677,6 @@ unbekannte Ausnahme	unknown exception
 {}: "{}" ist kein Netzziel -- so: "tcp:192.168.1.60:502"	{}: "{}" is not a network target -- like this: "tcp:192.168.1.60:502"
 {}: Format {} -- so: "8N1", "8E1", "8O1", "8N2"	{}: format {} -- like this: "8N1", "8E1", "8O1", "8N2"
 MODBUS_RTU: Baudrate {} ausserhalb 300..4000000	MODBUS_RTU: baud rate {} outside 300..4000000
-MODBUS_RTU: serielle Anschluesse kennt diese Laufzeit nicht (gebaut ohne --hardware) -- ueber einen RTU-Umsetzer im Netz geht "tcp:host:port"	MODBUS_RTU: this runtime knows no serial ports (built without --hardware) -- through an RTU converter on the network, "tcp:host:port" works
 {}: Geraeteadresse {} ausserhalb 0..255	{}: device address {} outside 0..255
 {}: keine Antwort von Geraet {} nach {} ms	{}: no answer from device {} after {} ms
 {}: unverstaendliche Antwort (Funktion {})	{}: unintelligible answer (function {})
@@ -1867,10 +1691,9 @@ MODBUS_RTU: serielle Anschluesse kennt diese Laufzeit nicht (gebaut ohne --hardw
 {}: Anzahl {} ausserhalb 1..{}	{}: count {} outside 1..{}
 {}: {} ab Adresse {} reicht ueber 65535 hinaus	{}: {} from address {} reaches beyond 65535
 {}: Registerwert {} ausserhalb -32768..65535	{}: register value {} outside -32768..65535
-{}: {} ms ausserhalb 10..60000	{}: {} ms outside 10..60000
 {}: Stelle {} und {} -- das Feld hat {} Register	{}: positions {} and {} -- the array has {} registers
 {}: an Stelle {} steht kein Registerwert ({})	{}: position {} holds no register value ({})
-{}: erwartet das Feld aus MODBUS_READ_HOLDING/_INPUT, nicht {}	{}: expects the array from MODBUS_READ_HOLDING/_INPUT, not {}
+{}: erwartet das Feld aus MODBUS_READ_HOLDING/_INPUT, nicht {}	{}: expected the array from MODBUS_READ_HOLDING/_INPUT, not {}
 {}: an Stelle {} steht kein Wahrheitswert ({})	{}: position {} holds no truth value ({})
 {}: {} passt nicht in 32 Bit	{}: {} does not fit into 32 bits
 HOTPLUG_LIST: die Art {} beobachtet diese Laufzeit nicht -- moeglich: {}	HOTPLUG_LIST: this runtime does not watch the kind {} -- possible: {}
@@ -1895,16 +1718,16 @@ mehr als {} Spuren	more than {} tracks
 Spur {} ausserhalb 0..{}	track {} outside 0..{}
 {}: Spur {} ausserhalb 0..{}	{}: track {} outside 0..{}
 {}: die Datei zaehlt in SMPTE-Bildern, nicht in Schlaegen	{}: the file counts in SMPTE frames, not in beats
-{}: {} {} -- erwartet eine Zahl ab 0 (in Vierteln)	{}: {} {} -- expects a number from 0 (in quarter notes)
+{}: {} {} -- erwartet eine Zahl ab 0 (in Vierteln)	{}: {} {} -- expected a number from 0 (in quarter notes)
 {}: {} Ticks je Viertel ausserhalb 24..32767	{}: {} ticks per quarter outside 24..32767
 {}: Ereignis {} gibt es nicht -- die Datei hat {} (gezaehlt ab 0)	{}: there is no event {} -- the file has {} (counted from 0)
 {}: Note {} gibt es nicht -- die Datei hat {} (gezaehlt ab 0)	{}: there is no note {} -- the file has {} (counted from 0)
-{}: Anschlag 0 ist ein Note-aus -- erwartet 1..127	{}: velocity 0 is a note off -- expects 1..127
-{}: Dauer {} -- erwartet mehr als 0 (in Vierteln)	{}: duration {} -- expects more than 0 (in quarter notes)
+{}: Anschlag 0 ist ein Note-aus -- erwartet 1..127	{}: velocity 0 is a note off -- expected 1..127
+{}: Dauer {} -- erwartet mehr als 0 (in Vierteln)	{}: duration {} -- expected more than 0 (in quarter notes)
 {}: das Statusbyte muss zwischen 128 und 239 liegen (Kanalnachricht), war {}	{}: the status byte must be between 128 and 239 (channel message), was {}
 {}: Tempo {} ausserhalb 4..999	{}: tempo {} outside 4..999
 MIDI_CLOCK_SEND: Tempo {} ausserhalb 1..999 (0 haelt die Uhr an)	MIDI_CLOCK_SEND: tempo {} outside 1..999 (0 stops the clock)
-{}: Beginn {} -- erwartet Sekunden ab 0	{}: start {} -- expects seconds from 0
+{}: Beginn {} -- erwartet Sekunden ab 0	{}: start {} -- expected seconds from 0
 {}: {} Sechzehntel ausserhalb 0..16383	{}: {} sixteenths outside 0..16383
 GUI_FILETREE_COLOR: kein Muster -- so: "*.dh", "*.json;*.ini" oder "/" fuer Ordner	GUI_FILETREE_COLOR: no pattern -- like this: "*.dh", "*.json;*.ini" or "/" for folders
 GUI_FILETREE_ICON: kein Muster -- so: "*.dh", "*.json;*.ini" oder "/" fuer Ordner	GUI_FILETREE_ICON: no pattern -- like this: "*.dh", "*.json;*.ini" or "/" for folders
@@ -1918,9 +1741,8 @@ TRY ohne CATCH und ohne FINALLY verschluckt jeden Fehler still -- danach weiss n
 {}: '{}' unbekannt -- fg (Schrift) oder bg (Flaeche)	{}: '{}' unknown -- fg (text) or bg (area)
 {}: {} -- eine andere Verbindung schreibt gerade in die Datei (ein zweites Programm oder eine Transaktion ohne DB_COMMIT); nach 5 Sekunden aufgegeben	{}: {} -- another connection is writing to the file right now (a second program or a transaction without DB_COMMIT); gave up after 5 seconds
 {}: {} -- steht ein ' in einem eingeklebten Wert? Werte mit ? uebergeben: DB_EXEC(db, "... VALUES (?)", wert)	{}: {} -- is there a ' in a value pasted into the SQL? Pass values with ?: DB_EXEC(db, "... VALUES (?)", value)
-GUI_MENU_ENABLED: erwartet einen Menue-Eintrag	GUI_MENU_ENABLED: expects a menu item
-GUI_MENU_ENABLED: ungueltiges Eintrags-Handle	GUI_MENU_ENABLED: invalid item handle
-DIR_USER_DATA$: erwartet den Namen des Programms (ohne / und \)	DIR_USER_DATA$: expects the name of the program (without / and \)
+GUI_MENU_ENABLED: erwartet einen Menue-Eintrag	GUI_MENU_ENABLED: expected a menu item
+DIR_USER_DATA$: erwartet den Namen des Programms (ohne / und \)	DIR_USER_DATA$: expected the name of the program (without / and \)
 DIR_USER_DATA$: kein Benutzerordner (APPDATA bzw. HOME ist nicht gesetzt)	DIR_USER_DATA$: no user folder (APPDATA or HOME is not set)
 # ---------------------------------------------------------------- dhrt --export (2026-11-24)
 Schlank: {} ({} MB statt {} MB)	Slim: {} ({} MB instead of {} MB)
@@ -2054,15 +1876,12 @@ jit: {} Runden in der VM -- {}	jit: {} rounds in the VM -- {}
 {}: keine Verbindung zu {}:{} -- {}	{}: no connection to {}:{} -- {}
 {}: Host '{}' nicht aufloesbar (auch nicht ueber mDNS)	{}: host '{}' cannot be resolved (not even via mDNS)
 {}: das Aufloesen von '{}' hat laenger als {} s gedauert	{}: resolving '{}' took longer than {} s
-CHAR_UPDATE: dt muss eine Zahl >= 0 sein (Sekunden), erhalten {}	CHAR_UPDATE: dt must be a number >= 0 (seconds), got {}
-CHAR_UPDATE: dt ist in Sekunden (wie DELTA) -- {} sieht nach Millisekunden aus	CHAR_UPDATE: dt is in seconds (like DELTA) -- {} looks like milliseconds
 {}: das Widget ist kein {}	{}: the widget is not a {}
 RGB: die Werte muessen 0..255 sein, erhalten {}	RGB: the values must be 0..255, got {}
 SQR: erwartet eine Zahl >= 0, erhalten {}	SQR: expected a number >= 0, got {}
 {}: erwartet INTEGER als Wert, erhalten {}	{}: expected INTEGER as the value, got {}
 {}: erwartet ein ENUM als erstes Argument, erhalten {}	{}: expected an ENUM as the first argument, got {}
 {}: erwartet ein 1D- oder 2D-ARRAY, erhalten {}D	{}: expected a 1D or 2D ARRAY, got {}D
-{}: Port {} liegt ausserhalb 0..65535	{}: port {} is outside 0..65535
 {}: [[kein gueltiges JSON]] (Zeile {}, Spalte {})	{}: not valid JSON (line {}, column {})
 {}: [[der Text endet mitten im JSON]] (Zeile {}, Spalte {})	{}: the text ends in the middle of the JSON (line {}, column {})
 {}: '{}': [[kein gueltiges JSON]] (Zeile {}, Spalte {})	{}: '{}': not valid JSON (line {}, column {})
@@ -2076,27 +1895,21 @@ SQR: erwartet eine Zahl >= 0, erhalten {}	SQR: expected a number >= 0, got {}
 GUI_TREE_SET_LABEL: beim Dateibaum heissen die Knoten wie ihre Dateien	GUI_TREE_SET_LABEL: in a file tree the nodes are named after their files
 GUI_TREE_REMOVE: der Dateibaum liest seine Knoten selbst -- GUI_FILETREE_REFRESH	GUI_TREE_REMOVE: the file tree reads its nodes itself -- GUI_FILETREE_REFRESH
 GUI_GET_COLOR: Rolle '{}' gibt es nicht -- bg, fg, border, accent, hover oder pressed	GUI_GET_COLOR: there is no role '{}' -- bg, fg, border, accent, hover or pressed
-{}: das Widget wurde mit GUI_WIDGET_FREE freigegeben	{}: the widget was released with GUI_WIDGET_FREE
 {}: sein Fenster wurde mit GUI_WINDOW_FREE freigegeben	{}: its window was released with GUI_WINDOW_FREE
-{}: das Fenster {} wurde mit GUI_WINDOW_FREE freigegeben	{}: window {} was released with GUI_WINDOW_FREE
 {}: ungueltiges GUI_WIDGET-Handle {}	{}: invalid GUI_WIDGET handle {}
-{}: ungueltiges MIDI_FILE-Handle {}	{}: invalid MIDI_FILE handle {}
-{}: ungueltiges MQTT_HANDLE {}	{}: invalid MQTT_HANDLE {}
 {}: die Lautstaerke ist 0..1, erhalten {}	{}: the volume is 0..1, got {}
 {}: pan ist -1..1, erhalten {}	{}: pan is -1..1, got {}
 {}: faktor muss > 0 und <= 64 sein, erhalten {}	{}: factor must be > 0 and <= 64, got {}
 {}: time_ms muss > 0 sein, erhalten {}	{}: time_ms must be > 0, got {}
 {}: Farbe muss 0..&HFFFFFFFF sein	{}: the colour must be 0..&HFFFFFFFF
-GUI_SOUND: Lautstaerke {} muss 0..100 sein	GUI_SOUND: volume {} must be 0..100
 {}: Pakete aus dem Netz gibt es in dieser Laufzeit nicht (ohne http gebaut)	{}: packages from the net do not exist in this runtime (built without http)
-{}: STRING enthaelt Zeichen > 0xFF. Nur Bytes 0..255 sind erlaubt (latin-1) -- fuer Binaeres die _BYTES-Fassung mit BUFFER	{}: the STRING contains characters > 0xFF. Only bytes 0..255 are allowed (latin-1) -- for binary data use the _BYTES version with a BUFFER
 {}: im Feld steht an Stelle {} keine ganze Zahl ({})	{}: the array has no whole number at position {} ({})
 {}: erwartet ein Feld aus Zahlen oder einen BUFFER, nicht {}	{}: expected an array of numbers or a BUFFER, not {}
 {}: die Bytes fehlen	{}: the bytes are missing
 {}: unbekannte Wellenform '{}' (erlaubt: sine, square/pulse, saw, triangle, noise -- auch sinus, rechteck, saege, dreieck, rauschen)	{}: unknown waveform '{}' (allowed: sine, square/pulse, saw, triangle, noise -- also sinus, rechteck, saege, dreieck, rauschen)
 AUDIO_LFO_NEW: ein LFO rauscht nicht -- sine, square/pulse, saw oder triangle	AUDIO_LFO_NEW: an LFO does not make noise -- sine, square/pulse, saw or triangle
 INPUT_BIND: ein Text meint den Buchstaben oder die Ziffer auf der Taste -- "{}" ist keins (Sondertasten als Konstante: KEY_ENTER, KEY_LEFT, ...)	INPUT_BIND: a text means the letter or digit on the key -- "{}" is not one (special keys as a constant: KEY_ENTER, KEY_LEFT, ...)
-{}: Argument {} erwartet ein {}-Handle, erhalten ein {}-Handle	{}: argument {} expects a {} handle, got a {} handle
+{}: Argument {} erwartet ein {}-Handle, erhalten ein {}-Handle	{}: argument {} expected a {} handle, got a {} handle
 {}: falsche Zahl von Argumenten, erhalten {}	{}: wrong number of arguments, got {}
 
 {}: unbekannter Schluessel '{}' -- moeglich sind {}	{}: unknown key '{}' -- possible are {}
@@ -2108,8 +1921,6 @@ dhrt {}: es fehlt, was der Befehl braucht	dhrt {}: the command is missing what i
 # ---------------------------------------------------------------- Nachtrag 2026-11-27
 # Die Meldungen, die `dhrt pruef meldungen --offen` noch deutsch fand.
 {} und {} teilen sich {}	{} and {} share {}
-Bilder in der Zwischenablage gibt es in diesem Bau nicht	images in the clipboard are not available in this build
-Dateien in der Zwischenablage gibt es in diesem Bau nicht	files in the clipboard are not available in this build
 zu viele gleichzeitige Klaenge oder Objekte (Grenze erreicht)	too many simultaneous sounds or objects (limit reached)
 diese Kanalanordnung wird nicht unterstuetzt	this channel layout is not supported
 das Format wird nicht unterstuetzt oder die Datei ist beschaedigt	the format is not supported or the file is damaged
@@ -2177,14 +1988,9 @@ Zeile {}: '{}' -- erwartet z.B. 50%: y -8, drehen 10	line {}: '{}' -- expected e
 Zeile {}: '{}' -- erwartet farbe #RGB oder #RRGGBB	line {}: '{}' -- expected farbe #RGB or #RRGGBB
 Zeile {}: '{}' -- erwartet name zahl (x, y, drehen, groesse, deckkraft)	line {}: '{}' -- expected name number (x, y, drehen, groesse, deckkraft)
 Zeile {}: '{}' gibt es in einem Ablauf nicht -- x, y, drehen, groesse, deckkraft, farbe	line {}: '{}' does not exist in an animation sequence -- x, y, drehen, groesse, deckkraft, farbe
-Zeile {}: animation: '{}' ist keine Dauer	line {}: animation: '{}' is not a duration
-Zeile {}: animation: '{}' unbekannt -- puls, wackeln, schweben, huepfen, drehen, ein @ablauf der Stildatei, Dauer in ms, einmal oder eine Anzahl	line {}: animation: '{}' unknown -- puls, wackeln, schweben, huepfen, drehen, an @ablauf of the stylesheet, a duration in ms, einmal or a count
 GUI_SET_SHAPE: Form '{}' unbekannt -- rechteck, pille, kreis, raute, bild oder ""	GUI_SET_SHAPE: shape '{}' unknown -- rechteck, pille, kreis, raute, bild or ""
 GUI_SET_SHAPE: nur fuer Knoepfe (GUI_BUTTON)	GUI_SET_SHAPE: only for buttons (GUI_BUTTON)
 GUI_ANIMATE: '{}' unbekannt -- puls, wackeln, schweben, huepfen, drehen, ein @ablauf der Stildatei oder ""	GUI_ANIMATE: '{}' unknown -- puls, wackeln, schweben, huepfen, drehen, an @ablauf of the stylesheet or ""
-GUI_TREE_SET_LABEL: ungueltige Knoten-id {}	GUI_TREE_SET_LABEL: invalid node id {}
-GUI_TREE_EXPANDED: ungueltige Knoten-id {}	GUI_TREE_EXPANDED: invalid node id {}
-GUI_TREE_REMOVE: ungueltige Knoten-id {}	GUI_TREE_REMOVE: invalid node id {}
 GUI_LAYOUT_SELECT: das Widget gehoert nicht zu diesem Layout	GUI_LAYOUT_SELECT: the widget does not belong to this layout
 {}: kuerzen ist aus, ende, mitte oder anfang (0..3) -- nicht '{}'	{}: kuerzen is aus, ende, mitte or anfang (0..3) -- not '{}'
 {}: marken ist 0 oder 2..101	{}: marken is 0 or 2..101
@@ -2198,7 +2004,6 @@ GUI_IMAGE_MODE: das Widget ist kein GUI_IMAGE oder GUI_CARD	GUI_IMAGE_MODE: the 
 GUI_DOCK_SET_STATE: erwartet ein JSON-Objekt	GUI_DOCK_SET_STATE: expected a JSON object
 {}: das Fenster hat kein Dock -- erst GUI_DOCK(win, x, y, w, h)	{}: the window has no dock -- first GUI_DOCK(win, x, y, w, h)
 {}: keine Leiste '{}' im Dock (da sind: {})	{}: no panel '{}' in the dock (there are: {})
-GUI_DOCK_SET: unbekannter Schluessel '{}' (kopf, rand, abstand, fuge)	GUI_DOCK_SET: unknown key '{}' (kopf, rand, abstand, fuge)
 {}: eine Leiste '{}' gibt es schon	{}: a panel '{}' already exists
 {}: unbekannter Bereich '{}' (links, rechts, unten, schwebend)	{}: unknown area '{}' (links, rechts, unten, schwebend)
 {}: ein Fenster kann nicht in sein eigenes Dock	{}: a window cannot go into its own dock
@@ -2208,16 +2013,13 @@ GUI_DOCK_SHARE: der Anteil muss groesser als 0 sein	GUI_DOCK_SHARE: the share mu
 GUI_DOCK_SET_STATE: ungueltiges JSON: {}	GUI_DOCK_SET_STATE: invalid JSON: {}
 Zeile {}: klang '{}' -- erwartet name [lautstaerke%]	line {}: klang '{}' -- expected name [volume%]
 Zeile {}: klang '{}' unbekannt -- {} oder eine Datei (.wav, .ogg)	line {}: klang '{}' unknown -- {} or a file (.wav, .ogg)
-Zeile {}: effekt '{}' unbekannt -- funken, konfetti, sterne	line {}: effekt '{}' unknown -- funken, konfetti, sterne
 {}: anzahl {} muss 1..500 sein (0 = Vorgabe)	{}: anzahl {} must be 1..500 (0 = default)
 {}: unbekannte Art	{}: unknown kind
-GUI_SET_MOTION: '{}' -- erwartet "system", "an" oder "aus"	GUI_SET_MOTION: '{}' -- expected "system", "an" or "aus"
 stildatei: keine	stylesheet: none
  -- keine Regel passt	 -- no rule matches
 GUI_CHECKED: das Widget ist kein GUI_CHECKBOX, GUI_RADIO oder GUI_TOGGLE	GUI_CHECKED: the widget is not a GUI_CHECKBOX, GUI_RADIO or GUI_TOGGLE
 GUI_VALUE: das Widget ist kein GUI_SLIDER, GUI_PROGRESS, GUI_SPINNER, GUI_SPLITTER oder GUI_KNOB	GUI_VALUE: the widget is not a GUI_SLIDER, GUI_PROGRESS, GUI_SPINNER, GUI_SPLITTER or GUI_KNOB
 GUI_SET_CHECKED: das Widget ist kein GUI_CHECKBOX, GUI_RADIO oder GUI_TOGGLE	GUI_SET_CHECKED: the widget is not a GUI_CHECKBOX, GUI_RADIO or GUI_TOGGLE
-GUI_SET_VALUE: das Widget ist kein GUI_SLIDER, GUI_PROGRESS, GUI_SPINNER oder GUI_SPLITTER	GUI_SET_VALUE: the widget is not a GUI_SLIDER, GUI_PROGRESS, GUI_SPINNER or GUI_SPLITTER
 GUI_STYLE_GET: unbekannter Style '{}'	GUI_STYLE_GET: unknown style '{}'
 {}: nur ein Textfeld oder Textbereich hat einen Verlauf	{}: only a text field or text area has a history
 GUI_PALETTE_FILTER: die Palette ist nicht offen -- erst GUI_PALETTE(TRUE)	GUI_PALETTE_FILTER: the palette is not open -- first GUI_PALETTE(TRUE)
@@ -2225,10 +2027,10 @@ Tab springt hierher zurueck (von {}) -- die Reihenfolge folgt nicht der Lage: Wi
 kein Name fuer den Bildschirmleser -- Text, eine Beschriftung davor (GUI_LABEL) oder GUI_TOOLTIP	no name for the screen reader -- a text, a label in front of it (GUI_LABEL) or GUI_TOOLTIP
 Ziel {} x {} Punkte, zu dicht an einem anderen -- mindestens {} x {} oder mehr Abstand	target {} x {} points, too close to another one -- at least {} x {} or more spacing
 Zeile {}: uebergang fuer '{}' -- eine eigene Dauer haben bg, fg, border und accent	line {}: uebergang for '{}' -- only bg, fg, border and accent have their own duration
-Zeile {}: uebergang erwartet eine Zahl oder eine Liste wie '120, bg 400, border 0', erhalten '{}'	line {}: uebergang expects a number or a list like '120, bg 400, border 0', got '{}'
-Zeile {}: {} erwartet einen Vergleich wie < 600 oder >= 900, erhalten '{}'	line {}: {} expects a comparison like < 600 or >= 900, got '{}'
-Zeile {}: @zeit erwartet von-bis wie 20:00-06:00, erhalten '{}'	line {}: @zeit expects from-to like 20:00-06:00, got '{}'
-Zeile {}: @datum erwartet Monat-Tag wie 12-24 oder 12-01..12-26, erhalten '{}'	line {}: @datum expects month-day like 12-24 or 12-01..12-26, got '{}'
+Zeile {}: uebergang erwartet eine Zahl oder eine Liste wie '120, bg 400, border 0', erhalten '{}'	line {}: uebergang expected a number or a list like '120, bg 400, border 0', got '{}'
+Zeile {}: {} erwartet einen Vergleich wie < 600 oder >= 900, erhalten '{}'	line {}: {} expected a comparison like < 600 or >= 900, got '{}'
+Zeile {}: @zeit erwartet von-bis wie 20:00-06:00, erhalten '{}'	line {}: @zeit expected from-to like 20:00-06:00, got '{}'
+Zeile {}: @datum erwartet Monat-Tag wie 12-24 oder 12-01..12-26, erhalten '{}'	line {}: @datum expected month-day like 12-24 or 12-01..12-26, got '{}'
 Zeile {}: '{}' unbekannt -- vor einer Regel stehen @zeit, @datum, @breite, @hoehe, @dunkel, @hell, @hochkontrast, @rtl oder @ltr	line {}: '{}' unknown -- before a rule can stand @zeit, @datum, @breite, @hoehe, @dunkel, @hell, @hochkontrast, @rtl or @ltr
 Zeile {}: '{}' -- vor '>' fehlt ein Teil	line {}: '{}' -- a part is missing before '>'
 Zeile {}: '{}' -- hinter '>' fehlt ein Teil	line {}: '{}' -- a part is missing after '>'
@@ -2238,16 +2040,16 @@ Zeile {}: Klasse '{}' -- erlaubt sind Buchstaben, Ziffern, _ und -	line {}: clas
 Zeile {}: Name '{}' -- erlaubt sind Buchstaben, Ziffern, _ und -	line {}: name '{}' -- allowed are letters, digits, _ and -
 Zeile {}: '{}' ist keine Farbe -- erwartet #RGB, #RRGGBB, #AARRGGBB oder ein Name des Themas	line {}: '{}' is not a color -- expected #RGB, #RRGGBB, #AARRGGBB or a name from the theme
 Zeile {}: '{}' ist keine Farbe -- erwartet #RGB, #RRGGBB, #AARRGGBB oder ein Name des Themas (accent, text_fg, widget_bg, ...)	line {}: '{}' is not a color -- expected #RGB, #RRGGBB, #AARRGGBB or a name from the theme (accent, text_fg, widget_bg, ...)
-Zeile {}: {} erwartet eine ganze Zahl {}..{}, erhalten '{}'	line {}: {} expects a whole number {}..{}, got '{}'
-Zeile {}: farbverlauf erwartet 2 bis 6 Farben, dann wahlweise einen Winkel und 'wandert [dauer]' -- etwa '#FF6B6B #845EC2 45 wandert 6s', erhalten '{}'	line {}: farbverlauf expects 2 to 6 colors, then optionally an angle and 'wandert [duration]' -- e.g. '#FF6B6B #845EC2 45 wandert 6s', got '{}'
+Zeile {}: {} erwartet eine ganze Zahl {}..{}, erhalten '{}'	line {}: {} expected a whole number {}..{}, got '{}'
+Zeile {}: farbverlauf erwartet 2 bis 6 Farben, dann wahlweise einen Winkel und 'wandert [dauer]' -- etwa '#FF6B6B #845EC2 45 wandert 6s', erhalten '{}'	line {}: farbverlauf expected 2 to 6 colors, then optionally an angle and 'wandert [duration]' -- e.g. '#FF6B6B #845EC2 45 wandert 6s', got '{}'
 Zeile {}: farbverlauf: eine Runde dauert 500 ms bis 60 s, erhalten '{}'	line {}: farbverlauf: one cycle lasts 500 ms to 60 s, got '{}'
-Zeile {}: nebel erwartet eine Staerke 0..40 % und wahlweise eine Farbe -- etwa '12%' oder '12% #73F2D9', oder 'aus'; erhalten '{}'	line {}: nebel expects a strength of 0..40 % and optionally a color -- e.g. '12%' or '12% #73F2D9', or 'aus'; got '{}'
-Zeile {}: schatten erwartet 'weich' oder 'dx dy weich [farbe]', erhalten '{}'	line {}: schatten expects 'weich' or 'dx dy weich [farbe]', got '{}'
+Zeile {}: nebel erwartet eine Staerke 0..40 % und wahlweise eine Farbe -- etwa '12%' oder '12% #73F2D9', oder 'aus'; erhalten '{}'	line {}: nebel expected a strength of 0..40 % and optionally a color -- e.g. '12%' or '12% #73F2D9', or 'aus'; got '{}'
+Zeile {}: schatten erwartet 'weich' oder 'dx dy weich [farbe]', erhalten '{}'	line {}: schatten expected 'weich' or 'dx dy weich [farbe]', got '{}'
 Zeile {}: '{{' im Rumpf -- Regeln lassen sich nicht schachteln	line {}: '{{' inside the body -- rules cannot be nested
 Zeile {}: @ablauf braucht einen Namen (Buchstaben, Ziffern, _ und -)	line {}: @ablauf needs a name (letters, digits, _ and -)
 Zeile {}: '{}' -- erwartet eigenschaft: wert	line {}: '{}' -- expected property: value
 Zeile {}: '{}' gilt nur in Regeln ohne :hover, :focus, :active, :disabled -- eine Form, die mit dem Zustand springt, waere ein Wackeln	line {}: '{}' only applies in rules without :hover, :focus, :active, :disabled -- a shape that jumps with the state would wobble
-Zeile {}: abstand erwartet eine oder zwei Zahlen (senkrecht waagerecht), erhalten '{}'	line {}: abstand expects one or two numbers (vertical horizontal), got '{}'
+Zeile {}: abstand erwartet eine oder zwei Zahlen (senkrecht waagerecht), erhalten '{}'	line {}: abstand expected one or two numbers (vertical horizontal), got '{}'
 Zeile {}: form '{}' unbekannt -- rechteck, pille, kreis, raute, bild	line {}: form '{}' unknown -- rechteck, pille, kreis, raute, bild
 GUI_STYLESHEET_CLOCK: Uhrzeit '{}' -- erwartet HH:MM	GUI_STYLESHEET_CLOCK: time '{}' -- expected HH:MM
 GUI_STYLESHEET_CLOCK: Datum '{}' -- erwartet MM-TT oder JJJJ-MM-TT	GUI_STYLESHEET_CLOCK: date '{}' -- expected MM-DD or YYYY-MM-DD
@@ -2258,7 +2060,6 @@ GUI_WINDOW_SET_NAME: Name '{}' -- erlaubt sind Buchstaben, Ziffern, _ und -	GUI_
 GUI_TABLE_ROW_COLOR: nicht in einer virtuellen Tabelle -- GUI_TABLE_CELL_COLOR je gelieferter Zelle	GUI_TABLE_ROW_COLOR: not in a virtual table -- use GUI_TABLE_CELL_COLOR for each supplied cell
 GUI_TABLE_ADD_ROW: die Tabelle ist virtuell -- Zeilenzahl mit GUI_TABLE_VIRTUAL, Inhalt mit GUI_TABLE_SUPPLY	GUI_TABLE_ADD_ROW: the table is virtual -- row count with GUI_TABLE_VIRTUAL, content with GUI_TABLE_SUPPLY
 GUI_TABLE_REMOVE_ROW: die Tabelle ist virtuell -- Zeilenzahl mit GUI_TABLE_VIRTUAL	GUI_TABLE_REMOVE_ROW: the table is virtual -- row count with GUI_TABLE_VIRTUAL
-GUI_TABLE_SET: spalten laesst sich nur abfragen -- Spalten setzt GUI_TABLE_SET_HEADERS	GUI_TABLE_SET: spalten can only be queried -- columns are set with GUI_TABLE_SET_HEADERS
 GUI_TABLE_COL_TYPE: '{}' unbekannt -- text, ganz, zahl, auswahl, datum	GUI_TABLE_COL_TYPE: '{}' unknown -- text, ganz, zahl, auswahl, datum
 GUI_TABLE_SUPPLY: die Tabelle ist nicht virtuell (GUI_TABLE_VIRTUAL)	GUI_TABLE_SUPPLY: the table is not virtual (GUI_TABLE_VIRTUAL)
 {}: Seite '{}' gibt es nicht -- unten, oben, rechts oder links	{}: side '{}' does not exist -- unten, oben, rechts or links
@@ -2340,7 +2141,6 @@ paket.json nennt keine Pakete	paket.json names no packages
 hier gibt es keine paket.json	there is no paket.json here
   -- fehlt, dhrt paket hole	  -- missing, dhrt paket hole
 die Schrift '{}' gibt es nicht mehr -- seit die Schriften eingebettet werden, hat 'sans' griechische Buchstaben und Zeichen wie ✓ ✗ ★ selbst	the font '{}' no longer exists -- since the fonts are embedded, 'sans' itself has Greek letters and characters like ✓ ✗ ★
-die Deckkraft geht von 0 bis 1, nicht {}	the opacity goes from 0 to 1, not {}
 der Radius muss groesser als 0 sein, nicht {}	the radius must be greater than 0, not {}
 ein Vieleck braucht mindestens drei Punkte, nicht {}	a polygon needs at least three points, not {}
 ' [IMPORT OPTIONAL nicht gefunden: {}]	' [IMPORT OPTIONAL not found: {}]
@@ -2363,8 +2163,7 @@ DIM: die Grenzen eines Feldes muessen INTEGER sein, erhalten {} TO {}	DIM: the b
 DIM: in Dimension {} liegt die Obergrenze {} unter der Untergrenze {} -- [{} TO {}] ist schon leer	DIM: in dimension {} the upper bound {} is below the lower bound {} -- [{} TO {}] is already empty
 DEFAULT_KEYS: Taste fehlt	DEFAULT_KEYS: key missing
 laesst sich nicht lesen	cannot be read
-{}: Kopfzeile '{}' erwartet STRING, erhalten {}	{}: header '{}' expects STRING, got {}
-ungueltige/freigegebene MIDI_FILE	invalid/freed MIDI_FILE
+{}: Kopfzeile '{}' erwartet STRING, erhalten {}	{}: header '{}' expected STRING, got {}
 {}: das Feld fehlt	{}: the array is missing
 {}: erwartet ein Feld, nicht {}	{}: expected an array, not {}
 {}: an Stelle {} steht keine ganze Zahl ({})	{}: there is no whole number at position {} ({})
@@ -2372,8 +2171,6 @@ MDNS_BROWSE: ein Diensttyp sieht aus wie "_http._tcp", nicht {}	MDNS_BROWSE: a s
 {}: ein Diensttyp sieht aus wie "_http._tcp", nicht {}	{}: a service type looks like "_http._tcp", not {}
 WEBCAM: kein Bild ohne Grafik	WEBCAM: no image without graphics
 WEBCAM_OPEN: kein Bild ohne Grafik	WEBCAM_OPEN: no image without graphics
-ungueltiger/geschlossener GPIO_CHIP	invalid/closed GPIO_CHIP
-ungueltiger/geschlossener I2C_BUS	invalid/closed I2C_BUS
 {}: keine Dateien	{}: no files
 FONT_GLYPH_BOX: erwartet GENAU ein Zeichen (Arg 2)	FONT_GLYPH_BOX: expected EXACTLY one character (argument 2)
 {}: {} ist keine mit LOADFONT geladene Schrift	{}: {} is not a font loaded with LOADFONT
@@ -2383,7 +2180,6 @@ GUI_FONT: erwartet eine Groesse 4..400 (Arg 2)	GUI_FONT: expected a size 4..400 
 der Ort fehlt: {}	the location is missing: {}
 ZEIT_AUS_UNIX: erwartet Unix-Sekunden (eine Zahl)	ZEIT_AUS_UNIX: expected Unix seconds (a number)
 ZEIT_NACH_UNIX: erwartet einen Zeitpunkt	ZEIT_NACH_UNIX: expected a point in time
-SLEEP: {} ist keine Dauer	SLEEP: {} is not a duration
 MJPEG-Bild nicht lesbar -- {}	MJPEG frame not readable -- {}
 WEBCAM_OPEN: keine Puffer -- {}	WEBCAM_OPEN: no buffers -- {}
 WEBCAM_OPEN: die Kamera gibt keine Puffer	WEBCAM_OPEN: the camera provides no buffers
@@ -2401,3 +2197,185 @@ die Verbindung ist zu	the connection is closed
 Nachricht zu gross	message too large
 unbekannter Rahmentyp {}	unknown frame type {}
 Eintrag {}: kein lesbarer Name: {}	entry {}: no readable name: {}
+{}: das {} {} wurde mit {} freigegeben	{}: the {} {} was released with {}
+{}: das {} {} wurde mit {} geschlossen	{}: the {} {} was closed with {}
+{}: das {} {} wurde mit {} gestoppt	{}: the {} {} was stopped with {}
+{}: das {} {} wurde mit {} abgebrochen	{}: the {} {} was cancelled with {}
+{}: das {}-Handle {} ist schon abgeholt oder abgebrochen	{}: the {} handle {} has already been collected or cancelled
+PHYS2D_REMOVE: einen Koerper {} gibt es in dieser Welt nicht	PHYS2D_REMOVE: there is no body {} in this world
+PHYS3D_REMOVE: einen Koerper {} gibt es in dieser Welt nicht	PHYS3D_REMOVE: there is no body {} in this world
+{}-Handle	{} handle
+{}: Argument {} erwartet ein {}-Handle, erhalten {}	{}: argument {} expected a {} handle, got {}
+{}: Verzeichnis '{}' nicht gefunden (gesucht relativ zu {})	{}: directory '{}' not found (searched relative to {})
+RMDIR: '{}': {} -- fuer ein Verzeichnis MIT Inhalt: RMDIR(pfad, TRUE)	RMDIR: '{}': {} -- for a directory WITH content: RMDIR(path, TRUE)
+{} -- ueber das Netz geht "tcp:host:port" (StandardFirmataWiFi, Port 3030)	{} -- over the network "tcp:host:port" works (StandardFirmataWiFi, port 3030)
+{} -- ueber einen RTU-Umsetzer im Netz geht "tcp:host:port"	{} -- through an RTU converter on the network "tcp:host:port" works
+{} -- SQLite geht	{} -- SQLite works
+{} -- '{}' ist eine eingebaute Schrift; eine .ttf-Datei angeben	{} -- '{}' is a built-in font; give a .ttf file
+{}: eine Dauer in ms ist eine Zahl >= 0{}, erhalten {}	{}: a duration in ms is a number >= 0{}, got {}
+{}: die Deckkraft ist 0..1{}, erhalten {}{}	{}: the opacity is 0..1{}, got {}{}
+ein Wert 0..255 geteilt durch 255	a value 0..255 divided by 255
+{}: eine Frist von 0 ms laesst einer Anfrage keine Zeit -- ohne Frist ist -1	{}: a time limit of 0 ms leaves a request no time -- no limit is -1
+{}: eine Frist ist -1 (ohne), {}oder eine Zahl von ms > 0, erhalten {}	{}: a time limit is -1 (none), {}or a number of ms > 0, got {}
+0 (nicht warten)	0 (do not wait)
+AUDIO_TONE: duration_ms zu klein fuer Sample-Rate	AUDIO_TONE: duration_ms too small for the sample rate
+AUDIO_NOISE: duration_ms zu klein fuer Sample-Rate	AUDIO_NOISE: duration_ms too small for the sample rate
+AUDIO_NOTE: duration_ms muss 1..600000 sein	AUDIO_NOTE: duration_ms must be 1..600000
+AUDIO_SOUND_NEW: duration_ms muss 1..600000 sein	AUDIO_SOUND_NEW: duration_ms must be 1..600000
+SAMPLE_NOTE: duration_ms muss 1..600000 sein	SAMPLE_NOTE: duration_ms must be 1..600000
+{}: {} ms ist weniger als eine Millisekunde -- dt_ms zaehlt Millisekunden, DELTA() liefert Sekunden: DELTA() * 1000 (oder {}_STEP mit Sekunden)	{}: {} ms is less than a millisecond -- dt_ms counts milliseconds, DELTA() returns seconds: DELTA() * 1000 (or {}_STEP with seconds)
+{}: dt muss eine Zahl >= 0 sein (Sekunden), erhalten {}	{}: dt must be a number >= 0 (seconds), got {}
+CHART_SET_NUM: {} ist eine Dauer in ms >= 0, erhalten {}	CHART_SET_NUM: {} is a duration in ms >= 0, got {}
+CHART_SET: {} ist 0..1, erhalten {}	CHART_SET: {} is 0..1, got {}
+Zeile {}: die Deckkraft ist 0..1, erhalten {}	line {}: the opacity is 0..1, got {}
+Zeile {}: animation: die Anzahl ist 1 oder mehr ('3x'), erhalten '{}'	line {}: animation: the count is 1 or more ('3x'), got '{}'
+Zeile {}: animation: '{}' -- eine Dauer schreibt man 600ms oder 0.6s, eine Anzahl 3x	line {}: animation: '{}' -- a duration is written 600ms or 0.6s, a count 3x
+Zeile {}: animation: '{}' unbekannt -- puls, wackeln, schweben, huepfen, drehen, ein @ablauf der Stildatei, eine Dauer (600ms, 0.6s), einmal, immer oder eine Anzahl (3x)	line {}: animation: '{}' unknown -- puls, wackeln, schweben, huepfen, drehen, an @ablauf of the stylesheet, a duration (600ms, 0.6s), einmal, immer or a count (3x)
+Zeile {}: {} ist ein Anteil 0..1 oder in Prozent (30%), erhalten '{}'	line {}: {} is a share 0..1 or in percent (30%), got '{}'
+Zeile {}: {} muss zwischen {} und {} ms liegen, erhalten '{}'	line {}: {} must be between {} and {} ms, got '{}'
+Zeile {}: {} erwartet eine Dauer (200, 200ms oder 0.2s), erhalten '{}'	line {}: {} expected a duration (200, 200ms or 0.2s), got '{}'
+GUI_INFOBAR_BUTTON_RECT: die Leiste hat {} Knoepfe (1..{}, -1 = das Kreuz)	GUI_INFOBAR_BUTTON_RECT: the bar has {} buttons (1..{}, -1 = the cross)
+die Deckkraft ist 0..1, erhalten {}	the opacity is 0..1, got {}
+PDF_COLOR: erwartet eine Farbe ohne Deckkraft (0..&HFFFFFF), erhalten &H{} -- die Deckkraft setzt PDF_OPACITY	PDF_COLOR: expected a colour without opacity (0..&HFFFFFF), got &H{} -- PDF_OPACITY sets the opacity
+{}: der Kanal ist 1..16, war {}	{}: the channel is 1..16, was {}
+{}: mit Kanal ist status die Art ohne Kanal (&H80, &H90 ... &HE0), war {}	{}: with a channel, status is the kind without the channel (&H80, &H90 ... &HE0), was {}
+{}: die Laenge muss groesser als 0 und hoechstens eine Stunde sein	{}: the length must be greater than 0 and at most one hour
+CAMERA_SHAKE: strength muss >= 0 sein	CAMERA_SHAKE: strength must be >= 0
+IMAGE_ROTATE: dreht um ganze Grad, erhalten {}	IMAGE_ROTATE: turns by whole degrees, got {}
+{}: die Schwelle liegt zwischen 0 und 1 (nicht {})	{}: the threshold lies between 0 and 1 (not {})
+{}: {} liegt ausserhalb {}..{}, erhalten {}	{}: {} lies outside {}..{}, got {}
+{}: {} muss >= 0 sein, erhalten {}	{}: {} must be >= 0, got {}
+{}: ungueltiges Muster '{}' -- {}	{}: invalid pattern '{}' -- {}
+WRITEALL: die Kodierung einer offenen Datei steht schon bei FILE_OPEN(pfad, modus, kodierung)	WRITEALL: the encoding of an open file is already given at FILE_OPEN(path, mode, encoding)
+READLINES: die Kodierung einer offenen Datei steht schon bei FILE_OPEN(pfad, modus, kodierung)	READLINES: the encoding of an open file is already given at FILE_OPEN(path, mode, encoding)
+Zeile {}: das Anfuehrungszeichen wird nicht geschlossen	line {}: the quotation mark is not closed
+GUI_TABLE_SET: spalten laesst sich nur abfragen -- Spalten setzt GUI_TABLE_HEADERS	GUI_TABLE_SET: spalten can only be queried -- GUI_TABLE_HEADERS sets the columns
+der Rumpf der Antwort liess sich nicht lesen: {}	the body of the response could not be read: {}
+{}: die Bytes sind kein UTF-8-Text -- {} liefert sie roh	{}: the bytes are not UTF-8 text -- {} returns them raw
+{}: '{}' an Stelle {} ist keine Prozent-Folge (%XX)	{}: '{}' at position {} is not a percent sequence (%XX)
+{}: die dekodierten Bytes sind kein UTF-8	{}: the decoded bytes are not UTF-8
+{}: keine Szene offen -- erst SCENE_PUSH oder SCENE_SWITCH	{}: no scene open -- SCENE_PUSH or SCENE_SWITCH first
+Schluessel '{}' nicht in der MAP -- vorher mit MAP_HAS(m, "{}") fragen oder MAP_GET_OR(m, "{}", vorgabe) nehmen	Key '{}' is not in the MAP -- ask first with MAP_HAS(m, "{}") or use MAP_GET_OR(m, "{}", default)
+ANIM_FSM_LOAD: Condition ohne 'param'	ANIM_FSM_LOAD: condition without 'param'
+ANIM_FSM_LOAD: Parameter ohne 'name'	ANIM_FSM_LOAD: parameter without 'name'
+ANIM_FSM_LOAD: State ohne 'name'	ANIM_FSM_LOAD: state without 'name'
+ANIM_FSM_LOAD: Transition ohne 'to'	ANIM_FSM_LOAD: transition without 'to'
+ASSERT: erwartet BOOLEAN, erhalten {} -- einen Vergleich schreiben, z.B. ASSERT(anzahl > 0)	ASSERT: expected BOOLEAN, got {} -- write a comparison, e.g. ASSERT(anzahl > 0)
+ATLAS_LOAD: rect '{}' braucht 4 Werte	ATLAS_LOAD: rect '{}' needs 4 values
+AUDIO_NOTE: attack/decay/release muessen >= 0 sein	AUDIO_NOTE: attack/decay/release must be >= 0
+AUDIO_SFX: Attack/Sustain/Decay muessen >= 0 sein	AUDIO_SFX: attack/sustain/decay must be >= 0
+BUFFER_FROM_HEX: ungerade Zahl von Hex-Ziffern ({})	BUFFER_FROM_HEX: odd number of hex digits ({})
+DRAWIMAGE9: Raender {} + {} bzw. {} + {} sind groesser als das Bild ({}x{})	DRAWIMAGE9: borders {} + {} or {} + {} are larger than the image ({}x{})
+FIRMATA: Schreiben fehlgeschlagen: {}	FIRMATA: writing failed: {}
+GUI_DATE_RANGE: 'von' liegt nach 'bis'	GUI_DATE_RANGE: 'from' lies after 'to'
+GUI_DIALOG: ein Knopf ohne Beschriftung	GUI_DIALOG: a button without a label
+GUI_DIALOG: ein bis fuenf Knoepfe, getrennt mit |	GUI_DIALOG: one to five buttons, separated with |
+GUI_FOCUS: Widget/Fenster wurde bereits zerstoert	GUI_FOCUS: the widget/window was already destroyed
+GUI_LAYOUT: '{}' -- nach raster: gehoert die Spaltenzahl	GUI_LAYOUT: '{}' -- raster: needs the number of columns
+GUI_LAYOUT_ADD: das Widget gehoert zu einem anderen Fenster	GUI_LAYOUT_ADD: the widget belongs to another window
+GUI_LAYOUT_SELECT: das Widget liegt in einem anderen Fenster	GUI_LAYOUT_SELECT: the widget lies in another window
+GUI_LOAD: Widget ohne 'kind'	GUI_LOAD: widget without 'kind'
+GUI_METRIC_SET: Wert muss >= 0 sein	GUI_METRIC_SET: the value must be >= 0
+GUI_PANEL_ADD: das Widget liegt in einem anderen Fenster	GUI_PANEL_ADD: the widget lies in another window
+GUI_RULE: 'muster' braucht das Muster	GUI_RULE: 'muster' needs the pattern
+GUI_TABLE_COL_WIDTHS: {} Breiten, die Tabelle hat {} Spalten	GUI_TABLE_COL_WIDTHS: {} widths, the table has {} columns
+GUI_TEXTAREA_CLOSE_WORDS: beide Listen muessen gleich lang sein	GUI_TEXTAREA_CLOSE_WORDS: both lists must be the same length
+GUI_TEXTAREA_FOLDABLE: beide Listen muessen gleich lang sein ({} Anfaenge, {} Enden)	GUI_TEXTAREA_FOLDABLE: both lists must be the same length ({} starts, {} ends)
+GUI_TEXTAREA_HINTS: beide Listen muessen gleich lang sein ({} Zeilen, {} Texte)	GUI_TEXTAREA_HINTS: both lists must be the same length ({} lines, {} texts)
+GUI_TEXTAREA_HINTS: je Hinweis eine Farbe ({} Zeilen, {} Farben)	GUI_TEXTAREA_HINTS: one colour per hint ({} lines, {} colours)
+GUI_TEXTAREA_LINE_COLORS: beide Listen muessen gleich lang sein ({} Zeilen, {} Farben)	GUI_TEXTAREA_LINE_COLORS: both lists must be the same length ({} lines, {} colours)
+GUI_TEXTAREA_MARKS: beide Listen muessen gleich lang sein ({} Zeilen, {} Farben)	GUI_TEXTAREA_MARKS: both lists must be the same length ({} lines, {} colours)
+GUI_TEXTAREA_SELECT_COLUMNS: leerer Bereich	GUI_TEXTAREA_SELECT_COLUMNS: empty range
+GUI_TEXTAREA_SHARE: beide Textbereiche muessen im selben Fenster liegen	GUI_TEXTAREA_SHARE: both text areas must lie in the same window
+GUI_TEXTAREA_SPANS: die drei Listen muessen gleich lang sein ({} Starts, {} Laengen, {} Farben)	GUI_TEXTAREA_SPANS: the three lists must be the same length ({} starts, {} lengths, {} colours)
+GUI_TEXTAREA_SQUIGGLES: die drei Listen muessen gleich lang sein ({} Starts, {} Laengen, {} Farben)	GUI_TEXTAREA_SQUIGGLES: the three lists must be the same length ({} starts, {} lengths, {} colours)
+GUI_TEXTAREA_SWATCHES: die drei Listen muessen gleich lang sein ({} Starts, {} Laengen, {} Farben)	GUI_TEXTAREA_SWATCHES: the three lists must be the same length ({} starts, {} lengths, {} colours)
+GUI_WINDOW_ZOOM: der Faktor geht von 0.25 bis 4	GUI_WINDOW_ZOOM: the factor goes from 0.25 to 4
+HTTPD_SEND_DIR: ein fehlender Pfad ist eine 404, kein Fehler	HTTPD_SEND_DIR: a missing path is a 404, not an error
+IMAGE_DRAW: Textur-Update fehlgeschlagen: {}	IMAGE_DRAW: texture update failed: {}
+IMAGE_LOAD_GIF: der Pfad enthaelt ein Nullzeichen	IMAGE_LOAD_GIF: the path contains a null character
+IMAGE_SAVE_GIF: Bilder je Sekunde muessen > 0 sein	IMAGE_SAVE_GIF: frames per second must be > 0
+LIGHT_ENV_HDR: Panorama-Textur fehlgeschlagen	LIGHT_ENV_HDR: panorama texture failed
+MQTT_CONNECT: Schreiben fehlgeschlagen: {}	MQTT_CONNECT: writing failed: {}
+NET_RECV: max_bytes {} ueberschreitet das Limit von {} Byte	NET_RECV: max_bytes {} exceeds the limit of {} bytes
+NET_RECV_BYTES: max_bytes {} ueberschreitet das Limit von {} Byte	NET_RECV_BYTES: max_bytes {} exceeds the limit of {} bytes
+POLYGON: Punkte muessen INTEGER sein	POLYGON: points must be INTEGER
+POLYGON: Punkte muessen ein ARRAY OF INTEGER sein	POLYGON: points must be an ARRAY OF INTEGER
+POLYGON: braucht mindestens 3 Punkte (6 Werte)	POLYGON: needs at least 3 points (6 values)
+ROUND_HALF_UP: Nachkommastellen muessen >= 0 sein	ROUND_HALF_UP: decimals must be >= 0
+SAMPLE_FROM_BUFFER: ungerade Laenge {} -- 16-Bit-PCM hat zwei Bytes je Wert	SAMPLE_FROM_BUFFER: odd length {} -- 16-bit PCM has two bytes per value
+SAMPLE_NOTE: attack/decay/release muessen >= 0 sein	SAMPLE_NOTE: attack/decay/release must be >= 0
+SAMPLE_PLAY: leeres Sample	SAMPLE_PLAY: empty sample
+SERIAL_READ: Anzahl {} ueberschreitet das Limit von {} Byte	SERIAL_READ: count {} exceeds the limit of {} bytes
+SERIAL_READ_BYTES: Anzahl {} ueberschreitet das Limit von {} Byte	SERIAL_READ_BYTES: count {} exceeds the limit of {} bytes
+SHADOW_ENABLE: Framebuffer fehlgeschlagen	SHADOW_ENABLE: framebuffer failed
+SMTP_ATTACH: der Dateiname	SMTP_ATTACH: the file name
+SMTP_ATTACH: ein Anfuehrungszeichen im Dateinamen wuerde die Kopfzeile zerreissen	SMTP_ATTACH: a quotation mark in the file name would break the header line
+SMTP_SEND: der Server begruesst mit {} {}	SMTP_SEND: the server greets with {} {}
+SMTP_SUBJECT: der Betreff	SMTP_SUBJECT: the subject
+TILED_ADD_TILESET: die Kachelzahl muss >= 1 sein	TILED_ADD_TILESET: the number of tiles must be >= 1
+USB: hidapi-Init fehlgeschlagen: {}	USB: hidapi init failed: {}
+USB_READ: Anzahl {} ueberschreitet das Limit von {} Byte	USB_READ: count {} exceeds the limit of {} bytes
+USB_READ_BYTES: Anzahl {} ueberschreitet das Limit von {} Byte	USB_READ_BYTES: count {} exceeds the limit of {} bytes
+VIDEO_LOAD: '{}': H.264 ohne avcC-Kopf	VIDEO_LOAD: '{}': H.264 without an avcC header
+WEBCAM_OPEN: Pfad mit Nullbyte	WEBCAM_OPEN: path with a null byte
+WEIGHTED_CHOICE: Arrays sind leer	WEIGHTED_CHOICE: the arrays are empty
+WEIGHTED_CHOICE: Gewichte muessen Zahlen >= 0 sein	WEIGHTED_CHOICE: weights must be numbers >= 0
+Zeile {}: '{' ohne '}'	line {}: '{' without '}'
+Zeile {}: '{}' -- ein Schluesselbild steht bei 0% bis 100%	line {}: '{}' -- a keyframe stands at 0% to 100%
+Zeile {}: '{}' -- eine Regel braucht einen Rumpf in { }	line {}: '{}' -- a rule needs a body in { }
+Zeile {}: '}' ohne '{'	line {}: '}' without '{'
+Zeile {}: @ablauf '{}' -- den Namen hat schon eine eingebaute Animation	line {}: @ablauf '{}' -- a built-in animation already has that name
+Zeile {}: @ablauf ohne Schluesselbilder	line {}: @ablauf without keyframes
+Zeile {}: Kommentar ohne */	line {}: comment without */
+Zeile {}: bild -- Anzahl der Bilder '{}' muss 1..256 sein	line {}: bild -- the number of frames '{}' must be 1..256
+Zeile {}: eine Widget-Art '{}' gibt es nicht -- die Namen sind die aus der .dhform (button, label, textinput, listbox, ...)	line {}: there is no widget kind '{}' -- the names are those of the .dhform (button, label, textinput, listbox, ...)
+Zeile {}: leerer Selektor	line {}: empty selector
+{}: ARRAY enthaelt einen Nicht-Zahlenwert	{}: the ARRAY contains a value that is not a number
+{}: Dimension {} gibt es nicht -- das Feld hat {} (gezaehlt ab 1)	{}: there is no dimension {} -- the array has {} (counted from 1)
+{}: Keine aktuelle Zeile - DB_NEXT vor dem Lesen aufrufen	{}: no current row - call DB_NEXT before reading
+{}: Layout ohne Zustand	{}: layout without state
+{}: Mesh-Modell fehlgeschlagen: {}	{}: mesh model failed: {}
+{}: Wert '{}'	{}: value '{}'
+{}: Zeile {} ausserhalb [0..{}]	{}: row {} outside [0..{}]
+{}: das Widget gehoert zu einem anderen Fenster als das Dock	{}: the widget belongs to another window than the dock
+{}: der Anzeigename	{}: the display name
+{}: der Knopf gehoert zu einem anderen Fenster	{}: the button belongs to another window
+{}: der Server antwortet {} {}	{}: the server answers {} {}
+{}: der Text enthaelt ein Nullzeichen	{}: the text contains a null character
+{}: die Leiste braucht einen Namen	{}: the bar needs a name
+{}: diese Menge enthaelt {}, hier kam {}. Eine Menge fuehrt eine Elementart -- die erste Aufnahme legt sie fest.	{}: this set holds {}, here came {}. A set keeps one element kind -- the first insertion fixes it.
+{}: max_bytes {} ueberschreitet das Limit von {} Byte	{}: max_bytes {} exceeds the limit of {} bytes
+{}: nach einem benannten Argument muessen alle weiteren benannt sein (name: wert)	{}: after a named argument all further ones must be named (name: value)
+{}: {} liegt ausserhalb des Reglers ({}..{})	{}: {} lies outside the slider ({}..{})
+{}: {} {} liegt jenseits dessen, was Excel kann (bis {})	{}: {} {} lies beyond what Excel can do (up to {})
+{}: {} {} gibt es nicht (leer)	{}: there is no {} {} (empty)
+{}: {} {} ausserhalb [0..{}]	{}: {} {} outside [0..{}]
+{}: Port {} liegt ausserhalb {}..65535{}	{}: port {} lies outside {}..65535{}
+0 (das System waehlt) geht nur beim Lauschen	0 (the system chooses) only works when listening
+{} -- zum Anhaengen JSON_APPEND_* nehmen	{} -- to append, use JSON_APPEND_*
+Feld setzen: hier gibt es kein Self -- ein Feld setzt nur eine Methode	setting a field: there is no Self here -- only a method sets a field
+Operator 'BNOT': erwartet INTEGER, erhalten {}	operator 'BNOT': expected INTEGER, got {}
+Tupel entpacken: rechts steht kein TUPLE, sondern {}	unpacking a tuple: the right side is not a TUPLE but {}
+Operator '{}': erwartet Zahlen, erhalten {} und {}	operator '{}': expected numbers, got {} and {}
+Operator '{}': erwartet INTEGER, erhalten {} und {}	operator '{}': expected INTEGER, got {} and {}
+keine Argumente	no arguments
+{}: {} '{}' gibt es nicht -- moeglich sind {}	{}: {} '{}' does not exist -- possible are {}
+TEXT_VISUAL$: Richtung '{}' gibt es nicht -- moeglich sind auto, rtl (right/rechts), ltr (left/links)	TEXT_VISUAL$: direction '{}' does not exist -- possible are auto, rtl (right/rechts), ltr (left/links)
+GUI_IMAGE_MODE: Modus '{}' gibt es nicht -- moeglich sind stretch (strecken), fit (einpassen), fill (fuellen/cover), center (mitte), tile (kacheln)	GUI_IMAGE_MODE: mode '{}' does not exist -- possible are stretch (strecken), fit (einpassen), fill (fuellen/cover), center (mitte), tile (kacheln)
+Zeile {}: effekt '{}' unbekannt -- sparks (funken), confetti (konfetti), stars (sterne)	Line {}: effect '{}' unknown -- sparks (funken), confetti (konfetti), stars (sterne)
+GUI_SET_MOTION: Modus '{}' gibt es nicht -- moeglich sind system, on (an), off (aus)	GUI_SET_MOTION: mode '{}' does not exist -- possible are system, on (an), off (aus)
+GUI_LOAD: unbekannte Art '{}'	GUI_LOAD: unknown kind '{}'
+GUI_GET_IMAGE: das Widget ist kein GUI_IMAGE oder GUI_CARD	GUI_GET_IMAGE: the widget is not a GUI_IMAGE or GUI_CARD
+{}: erwartet einen Menue-Eintrag	{}: expected a menu item
+GUI_SET_VALUE: das Widget ist kein GUI_SLIDER, GUI_PROGRESS, GUI_SPINNER, GUI_SPLITTER oder GUI_KNOB	GUI_SET_VALUE: the widget is not a GUI_SLIDER, GUI_PROGRESS, GUI_SPINNER, GUI_SPLITTER or GUI_KNOB
+GUI_ON_CHANGE: nur fuer slider, textinput, textarea, checkbox, table, radio, dropdown, listbox, spinner, splitter, tree, tabcontrol, richtext, timepicker, accordion oder wizard	GUI_ON_CHANGE: only for slider, textinput, textarea, checkbox, table, radio, dropdown, listbox, spinner, splitter, tree, tabcontrol, richtext, timepicker, accordion or wizard
+NET_SET_TLS_CA: {} -- eine eigene CA braucht den Bau mit net	NET_SET_TLS_CA: {} -- a custom CA needs the build with net
+{}: Kopfzeilen-Name '{}' ist kein Token (erlaubt: Buchstaben, Ziffern und !#$%&'*+-.^_`|~)	{}: header name '{}' is not a token (allowed: letters, digits and !#$%&'*+-.^_`|~)
+{}: der Wert der Kopfzeile '{}' enthaelt einen Zeilenumbruch -- damit liessen sich weitere Kopfzeilen einschmuggeln	{}: the value of header '{}' contains a line break -- it could smuggle in further headers
+{} enthaelt einen Zeilenumbruch -- damit liessen sich weitere Kopfzeilen einschmuggeln	{} contains a line break -- it could smuggle in further headers
+SPEAK: die Sprachausgabe lieferte kein lesbares WAV -- {}	SPEAK: the speech output did not return a readable WAV -- {}
+MQTT_TLS_CA: die Datei {} gibt es nicht	MQTT_TLS_CA: the file {} does not exist
+{}: [[Ausrichtung]] '{}' gibt es nicht -- moeglich sind {}	{}: alignment '{}' does not exist -- possible are {}
+{}: [[Preset]] '{}' gibt es nicht -- moeglich sind {}	{}: preset '{}' does not exist -- possible are {}
+{}: [[Modus]] '{}' gibt es nicht -- moeglich sind {}	{}: mode '{}' does not exist -- possible are {}

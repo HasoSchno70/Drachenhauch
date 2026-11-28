@@ -154,7 +154,7 @@ DIM a AS A
 a = NEW A()
 a.M()
 --- fehler
-SUPER.m: Klasse a hat keine Elternklasse (kein EXTENDS)
+SUPER.M: Klasse a hat keine Elternklasse (kein EXTENDS)
 
 === super auf unbekannte methode ist ein fehler
 CLASS Spieler
@@ -177,7 +177,7 @@ DIM h AS Held
 h = NEW Held(1.0)
 h.M()
 --- fehler
-SUPER.gibtsnicht: spieler und ihre Elternklassen haben keine Methode 'gibtsnicht'
+SUPER.GibtsNicht: spieler und ihre Elternklassen haben keine Methode 'gibtsnicht'
 
 === super ausserhalb einer methode ist ein fehler
 SUB frei()

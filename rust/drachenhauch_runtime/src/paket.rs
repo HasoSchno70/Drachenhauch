@@ -104,7 +104,7 @@ pub fn name_pruefen(name: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{:02x}", x)).collect() }
+fn hex(b: &[u8]) -> String { crate::kodierung::hex_klein(b) }
 
 /// Pruefsumme eines Ordners: die Dateien sortiert nach ihrem Weg, je Weg
 /// und Inhalt -- so haengt sie nicht an der Reihenfolge, in der das
@@ -389,6 +389,26 @@ IMPORT \"name/datei.dh\" sie. paket.lock.json haelt fest, was geholt wurde
 (SHA-256). Beim Holen wird nichts ausgefuehrt -- aber ein Paket ist fremder
 Code, der beim Laufen alles darf, was ein Programm darf.";
 
+/// Dieselbe Hilfe auf Englisch (Bericht 2, D7).
+pub const HILFE_EN: &str = "\
+dhrt paket hole [--erneuern]           fetch everything from paket.json (--erneuern: accept new content)
+dhrt paket hole <source> [--als name]  add a package
+dhrt paket entferne <name>             take a package out again
+dhrt paket liste                       what the project has
+dhrt paket neu [name]                  create a paket.json
+dhrt paket -C <folder> ...             as above, as if standing in <folder>
+
+Sources: github:user/repo@ref, https://.../paket.zip, https://.../file.dh,
+         a local folder or a local ZIP; #folder after it takes only
+         that folder (github:HasoSchno70/Drachenhauch@main#bibliotheken/bestenliste).
+The packages land in pakete/<name>/ next to paket.json; after that
+IMPORT \"name/file.dh\" finds them. paket.lock.json records what was fetched
+(SHA-256). Nothing is run while fetching -- but a package is foreign
+code that may do everything a program may do when it runs.";
+
+/// Die Hilfe in der Sprache der Laufzeit.
+pub fn hilfe() -> &'static str { crate::meldung::wort(HILFE, HILFE_EN) }
+
 pub fn main(args: &[String]) -> ExitCode {
     let mut melden = |t: &str| println!("{}", t);
     // `-C ordner` wie bei git: so arbeitet ein Aufrufer (die IDE) in einem
@@ -410,8 +430,8 @@ pub fn main(args: &[String]) -> ExitCode {
         Some("entferne") => entferne(&args[1..], &mut melden),
         Some("liste") => liste(&mut melden),
         Some("neu") => neu(&args[1..], &mut melden),
-        Some("--help") | Some("-h") | None => { println!("{}", HILFE); Ok(()) }
-        Some(x) => Err(format!("unbekannt: {}\n{}", x, HILFE)),
+        Some("--help") | Some("-h") | None => { println!("{}", hilfe()); Ok(()) }
+        Some(x) => Err(format!("unbekannt: {}\n{}", x, hilfe())),
     };
     match r {
         Ok(()) => ExitCode::SUCCESS,

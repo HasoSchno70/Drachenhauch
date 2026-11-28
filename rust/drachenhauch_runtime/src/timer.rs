@@ -48,10 +48,10 @@ impl Timers {
 
     /// Abbrechen ist tolerant: eine bereits gefeuerte/abgebrochene ID ist
     /// ein No-Op (AFTER-Timer raeumen sich selbst weg).
-    pub fn cancel(&mut self, id: i64) {
-        if id >= 0 {
-            if let Some(slot) = self.entries.get_mut(id as usize) { *slot = None; }
-        }
+    /// Nach der Handle-Regel: still bei einem schon abgebrochenen oder
+    /// abgelaufenen Timer, ein Fehler bei einer Nummer, die es nie gab.
+    pub fn cancel(&mut self, id: i64) -> Result<(), String> {
+        crate::handle::freigeben(&mut self.entries, id, "TIMER_CANCEL", "TIMER_HANDLE").map(|_| ())
     }
 
     pub fn active(&self, id: i64) -> bool {
@@ -147,11 +147,11 @@ mod tests {
         let e = t.every(0, cb("e"));
         assert_eq!(namen(t.take_due()), vec!["e"]);
         assert_eq!(namen(t.take_due()), vec!["e"]);        // EVERY bleibt
-        t.cancel(e);
+        t.cancel(e).unwrap();
         assert!(t.take_due().is_empty());
         assert!(t.active(a));                     // Tombstone: a-ID unberuehrt
-        t.cancel(e);                              // doppelt canceln = No-Op
-        t.cancel(999);                            // unbekannte ID = No-Op
+        t.cancel(e).unwrap();                     // doppelt canceln = still
+        assert!(t.cancel(999).is_err());          // nie vergeben = Fehler
     }
 
     #[test]

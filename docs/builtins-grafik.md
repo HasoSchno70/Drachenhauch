@@ -33,6 +33,10 @@ Wenn das `camera`-Modul aktiv ist und `CAMERA_SET` aufgerufen wurde, interpretie
 | `WINDOW_MAXIMIZE()` | Fenster auf Bildschirmgröße bringen |
 | `WINDOW_MINIMIZE()` | Fenster in die Leiste legen |
 | `WINDOW_RESTORE()` | aus maximiert oder minimiert zurückholen |
+| `WINDOW_RESIZED()` → BOOLEAN | hat das Fenster seit dem letzten Bild seine Größe geändert? |
+| `SCROLL(dx, dy)` | verschiebt nichts -- jedes Bild wird neu gezeichnet; ein Fehler mit dem Hinweis auf `CAMERA_SET` und Render-Ziele |
+| `LOAD_ASSETS(manifest_path)` → INTEGER | Bilder und Klänge aus einem JSON-Manifest vorab laden (siehe Asset-Preloader) |
+| `IMAGE_CONVOLVE(image, kernel)` → IMAGE | Faltung mit einem quadratischen Kern (3×3, 5×5 …, `ARRAY OF FLOAT`) -- ein neues Bild |
 | `SETWINDOWTITLE(title$)` | Fenstertitel im Lauf ändern — etwa für den Dateinamen oder den Punktestand |
 | `SET_FULLSCREEN(fs)` | Vollbild ein- oder ausschalten |
 | `WINDOW_IS_FULLSCREEN()` → BOOLEAN | läuft es gerade im Vollbild? |
@@ -51,6 +55,8 @@ Wenn das `camera`-Modul aktiv ist und `CAMERA_SET` aufgerufen wurde, interpretie
 | `WINDOW_DPI_X()` / `WINDOW_DPI_Y()` → FLOAT | Bildschirm-Skalierung (1.0 normal, 2.0 HiDPI) — ohne sie weiß ein Programm nicht, ob seine Pixelgrößen auf dem Zielgerät winzig herauskommen |
 | `WINDOW_RENDER_WIDTH()` / `WINDOW_RENDER_HEIGHT()` → INTEGER | die echte Pixelgröße des Fensters — auf einem HiDPI-Schirm größer als `SCREENWIDTH()`/`SCREENHEIGHT()` |
 | `WINDOW_WAIT_EVENTS([seconds])` | `FLIP` wartet auf eine Eingabe, höchstens so lange — ein Werkzeug, das nur auf Klicks reagiert, braucht dann kaum Rechenzeit; `0` schaltet ab, ohne Argument: die eingestellte Dauer. Nach einer Eingabe läuft es 0,35 s ohne Warten nach, bei gedrückter Maustaste auch; die gui kürzt die Frist auf ihr nächstes Bild (Schreibmarke, Hilfetext, Animation, Toast — `GUI_NEXT_FRAME`); mit fester Bildzahl (`DHRT_FRAMES`) wartet es nie |
+| `WINDOW_SET_WAIT_EVENTS(ms)` | dasselbe mit der Frist in ms (Regel 9) |
+| `WINDOW_GET_WAIT_EVENTS()` → FLOAT | die eingestellte Frist in ms |
 | `WINDOW_IDLE_WAIT()` → FLOAT | wie lange das letzte `FLIP` höchstens warten durfte (Sekunden, 0 = gar nicht) |
 | `FPS()` → INTEGER | gemessene Bilder je Sekunde |
 | `DRAWFPS(x, y[, color])` | die Bildrate als „60 FPS“ in der eingebauten Schrift zeigen, in Bildschirmkoordinaten (die Kamera gilt nicht); ohne Farbe grün, unter 30 orange, unter 15 rot |
@@ -64,7 +70,7 @@ Wenn das `camera`-Modul aktiv ist und `CAMERA_SET` aufgerufen wurde, interpretie
 | `CLIPBOARD_HAS_IMAGE()` → BOOLEAN | liegt gerade ein Bild darin? |
 | `CLIPBOARD_SET_FILES(paths)` | Dateien (`ARRAY OF STRING`, relativ oder absolut) in die Zwischenablage legen — „Einfügen“ im Explorer/Finder kopiert sie |
 | `CLIPBOARD_GET_FILES()` → ARRAY OF STRING | Dateien aus der Zwischenablage (leer, wenn keine darin sind) |
-| `DRAG_OUT_FILES(paths)` → STRING | Dateien aus dem Fenster **hinausziehen** (auf den Desktop, in ein Mail-Programm …); liefert `"kopieren"`, `"verschieben"`, `"verknuepfen"` oder `""` |
+| `DRAG_OUT_FILES(paths)` → STRING | Dateien aus dem Fenster **hinausziehen** (auf den Desktop, in ein Mail-Programm …); liefert `"copy"`, `"move"`, `"link"` oder `""` (englisch, Regel 14) |
 | `DRAG_OUT_TEXT(text$)` → STRING | Text hinausziehen (in einen Editor, ein Textfeld) — wie `DRAG_OUT_FILES` |
 | `GFX_PUSH()` | Zeichenzustand sichern: Kamera, Ebenen, Licht, Umgebung, Schatten, 3D-Kamera, Schrift, `POSTFX` |
 | `GFX_POP()` | ihn zurückholen — **ohne vorheriges `PUSH` ein Fehler** |
@@ -282,14 +288,14 @@ Farbe wird als 24-Bit-INTEGER (`&HRRGGBB`) angegeben, am einfachsten via `RGB(r,
 | `GRADIENTV(x1, y1, x2, y2, color1, color2)` | Rechteck mit **vertikalem** Farbverlauf (oben→unten) |
 | `GRADIENTH(x1, y1, x2, y2, color1, color2)` | Rechteck mit **horizontalem** Farbverlauf (links→rechts) |
 | `GRADIENT4(x1, y1, x2, y2, top_left, top_right, bottom_right, bottom_left)` | Rechteck mit je einer Farbe in jeder Ecke, im Uhrzeigersinn ab oben links; dazwischen wird gemischt |
-| `BOXROT(x, y, width, height, angle[, color])` | gefülltes Rechteck **zentriert** auf (x, y), um seine Mitte gedreht (Grad, im Uhrzeigersinn wie `DRAWIMAGEROT`) |
+| `BOXROT(x, y, width, height, angle_deg[, color])` | gefülltes Rechteck **zentriert** auf (x, y), um seine Mitte gedreht (Grad, im Uhrzeigersinn wie `DRAWIMAGEROT`) |
 | `CIRCLE(x, y, r[, color])` | gefüllter Kreis |
 | `CIRCLEOUTLINE(x, y, r[, color])` | Kreis nur als Kontur (Gegenstück zu `CIRCLE`) |
 | `CIRCLE_GRADIENT(x, y, r, inner, outer)` | Kreis mit Verlauf von der Mitte (`inner`) zum Rand (`outer`); mit `RGBA` als Randfarbe ein weicher Schein |
 | `PIE(x, y, r, from_deg, to_deg[, color])` | gefülltes Kreisstück (Tortenstück); Winkel in **Grad**, 0 = rechts, im Uhrzeigersinn |
 | `PIEOUTLINE(x, y, r, from_deg, to_deg[, color])` | Kreisstück nur als Kontur, mit beiden Radien |
-| `NGON(x, y, corners, r, angle[, color])` | gefülltes regelmäßiges Vieleck (3..1000 Ecken) um (x, y), Radius bis zu den Ecken, um `angle` Grad gedreht |
-| `NGONOUTLINE(x, y, corners, r, angle[, color[, width]])` | regelmäßiges Vieleck nur als Kontur; `width` wie bei `LINEW` |
+| `NGON(x, y, corners, r, angle_deg[, color])` | gefülltes regelmäßiges Vieleck (3..1000 Ecken) um (x, y), Radius bis zu den Ecken, um `angle_deg` Grad gedreht |
+| `NGONOUTLINE(x, y, corners, r, angle_deg[, color[, width]])` | regelmäßiges Vieleck nur als Kontur; `width` wie bei `LINEW` |
 | `LINEDASHED(x1, y1, x2, y2, dash, gap[, color])` | gestrichelte Linie, Strich- und Lückenlänge in Punkten |
 | `SPLINE(xs, ys[, color[, width]])` | weiche Catmull-Rom-Kurve durch die Punkte; `xs`/`ys` sind `ARRAY OF INTEGER` gleicher Länge |
 | `SPLINE_BASIS(xs, ys[, color[, width]])` | B-Spline: noch weicher als `SPLINE`, läuft aber **nicht** durch die Punkte, sondern wird von ihnen gezogen (mindestens 4) |
@@ -305,7 +311,7 @@ Farbe wird als 24-Bit-INTEGER (`&HRRGGBB`) angegeben, am einfachsten via `RGB(r,
 | `ARC(x1, y1, x2, y2, start_rad, end_rad[, color[, width]])` | Bogen-Segment in der Bounding-Box; Winkel in Radiant, gegen den Uhrzeigersinn. `width` (Float, optional) = Strichbreite; ohne Angabe 1px (zoom-unabhaengig), mit Angabe wie `LINEW`/`SPLINE` mit `CAMERA_SET`-Zoom skaliert |
 | `ARC_DEG(x1, y1, x2, y2, from_deg, to_deg[, color[, width]])` | derselbe Bogen in **Grad**, 0 = rechts, im Uhrzeigersinn -- wie `PIE` |
 | `TEXT(x, y, s$[, color])` | Text bei (x, y) |
-| `TEXTROT(x, y, s$, angle[, scale[, color]])` | Text **zentriert** auf (x, y), um das Zentrum gedreht (Grad, wie `DRAWIMAGEROT`) und skaliert — für Score-Popups, schräge Labels. Nutzt aktiven Font/Größe |
+| `TEXTROT(x, y, s$, angle_deg[, scale[, color]])` | Text **zentriert** auf (x, y), um das Zentrum gedreht (Grad, wie `DRAWIMAGEROT`) und skaliert — für Score-Popups, schräge Labels. Nutzt aktiven Font/Größe |
 
 > **Eckpunkt-Reihenfolge egal:** gefülltes `TRIANGLE` und `POLYGON` zeichnen
 > unabhängig von der Wicklung — ob die Punkte im oder gegen den Uhrzeigersinn
@@ -400,7 +406,7 @@ zweite Zeichenfläche samt Speicher, wo ein Rechteck genügt.
 | `TEXT_WIDTH(s$)` | Pixelbreite von `s$` in der aktiven Schrift/Größe |
 | `TEXT_HEIGHT()` | Zeilenhöhe der aktiven Schrift |
 | `TEXT_STYLE(style$)` | Stil für folgende `TEXT`-Aufrufe: `fett`, `kursiv`, `unterstrichen`, `durchgestrichen`, verbunden mit `+` (`"fett+unterstrichen"`); `"normal"` schaltet zurück |
-| `TEXT_GET_STYLE$()` | der gesetzte Stil als Text, z. B. `"fett+kursiv"` |
+| `TEXT_GET_STYLE$()` | der gesetzte Stil als Text, englisch, z. B. `"bold+italic"` |
 | `TEXT_BOLD(on)` / `TEXT_ITALIC(on)` | nur Fett bzw. Kursiv an- oder ausschalten, der Rest des Stils bleibt |
 | `FONT_STYLE(font, style$)` → FONT | der echte fette/kursive Schnitt einer geladenen Schrift (sucht die Datei daneben, z. B. `segoeuib.ttf` zu `segoeui.ttf`); gibt es keinen, kommt `font` selbst zurück |
 | `FONT_HAS_STYLE(font, style$)` | TRUE, wenn es diesen Schnitt als Datei gibt -- sonst bildet die Laufzeit ihn nach |
@@ -583,7 +589,7 @@ wie getippt über die Tipp-Warteschlange, die 256 Zeichen je Bild fasst
 | `IMAGEWIDTH(image)`, `IMAGEHEIGHT(image)` → INTEGER | Pixelgröße; gleichwertig `IMAGE_WIDTH`/`IMAGE_HEIGHT` im Namensschema der übrigen `IMAGE_*`-Befehle |
 | `GETPIXEL(image, x, y)` → INTEGER | Pixelfarbe (`&HRRGGBB`) an `(x, y)` lesen; `-1` bei Index außerhalb. Gegenstück zu `PLOT` (schreiben) — für Kollision per Pixel, Maskierung, Farb-Sampling |
 | `GETALPHA(image, x, y)` → INTEGER | Deckkraft an `(x, y)`, `0..255`; `-1` bei Index außerhalb. Nötig, weil `GETPIXEL` eine **Farbe** liefert und dort Deckkraft 0 *deckend* bedeutet — ein durchsichtiger Punkt käme als schwarzer zurück |
-| `DRAWIMAGE(image, x, y, w = -1, h = -1, angle = 0.0, tint = -1, flip_x = FALSE, flip_y = FALSE, sx = 0, sy = 0, sw = -1, sh = -1)` | Bild bei (x, y) zeichnen. Alles Weitere geht benannt: `w`/`h` Zielgröße, `angle` Grad um die Mitte, `tint` Tönung (ihr Alpha ist die Deckkraft), `flip_x`/`flip_y` spiegeln, `sx, sy, sw, sh` ein Ausschnitt — etwa `DRAW_IMAGE(held, x, y, angle: 30, flip_x: TRUE)` |
+| `DRAWIMAGE(image, x, y, w = -1, h = -1, angle_deg = 0.0, tint = -1, flip_x = FALSE, flip_y = FALSE, sx = 0, sy = 0, sw = -1, sh = -1)` | Bild bei (x, y) zeichnen. Alles Weitere geht benannt: `w`/`h` Zielgröße, `angle_deg` Grad um die Mitte, `tint` Tönung (ihr Alpha ist die Deckkraft), `flip_x`/`flip_y` spiegeln, `sx, sy, sw, sh` ein Ausschnitt — etwa `DRAW_IMAGE(held, x, y, angle_deg: 30, flip_x: TRUE)` |
 | `DRAWIMAGEPART(image, sx, sy, sw, sh, x, y)` | Sub-Rechteck aus Sheet zeichnen |
 | `DRAWIMAGEPARTEX(image, sx, sy, sw, sh, x, y, w, h [, color])` | Sub-Rechteck auf die Größe `w` x `h` gezogen; `color` tönt es, ihr Alpha ist die Deckkraft (`RGBA(255, 255, 255, 128)` = halb durchsichtig) |
 | `DRAWIMAGEFLIPPED(image, x, y[, flip_x[, flip_y]])` | mit Spiegelung |
@@ -608,13 +614,13 @@ WEND
 
 Für animierte Sprites mit Frame-Logik siehe [Sprite-Modul](module-sprite.md). Für Effekte wie Skalieren, Rotieren, Tinten siehe [imgfx-Modul](module-imgfx.md).
 
-**Asset-Cache:** `LOADIMAGE` und `LOADSOUND` cachen ihre Ergebnisse automatisch. Mehrfache Aufrufe mit demselben (oder gleichbedeutendem) Pfad liefern dasselbe Bild zurück, ohne Disk-IO. Cache-Schlüssel sind sowohl der rohe Pfad als auch der normalisierte Absolut-Pfad, sodass verschiedene Schreibweisen (`"x.png"`, `"./x.png"`, absolut) denselben Eintrag treffen. Ein Bild gilt, solange seine Datei unverändert ist: Wurde sie inzwischen neu geschrieben (andere Größe oder Änderungszeit), lädt `LOADIMAGE` sie neu und liefert ein neues Handle; das alte bleibt gültig.
+**Asset-Cache:** `LOADIMAGE` und `LOADSOUND` cachen ihre Ergebnisse automatisch. Mehrfache Aufrufe mit demselben (oder gleichbedeutendem) Pfad liefern dasselbe Bild zurück, ohne Disk-IO. Cache-Schlüssel sind sowohl der rohe Pfad als auch der normalisierte Absolut-Pfad, sodass verschiedene Schreibweisen (`"x.png"`, `"./x.png"`, absolut) denselben Eintrag treffen. Ein Bild oder Klang gilt, solange seine Datei unverändert ist: Wurde sie inzwischen neu geschrieben (andere Größe oder Änderungszeit), lädt `LOADIMAGE`/`LOADSOUND` sie neu und liefert ein neues Handle; das alte bleibt gültig. Zwei Ladeaufrufe mit demselben Pfad liefern **dasselbe** Handle — `IMAGE_FREE`/`SOUND_FREE` gibt es für beide frei, danach lädt der nächste Aufruf neu.
 
 ## Asset-Preloader
 
 `LOAD_ASSETS(manifest_path$)` → INTEGER
 
-Lädt alle Bilder und Sounds aus einem JSON-Manifest vorab in den Cache. Nach dem Preload sind alle nachfolgenden `LOADIMAGE`/`LOADSOUND`-Aufrufe Cache-Hits (kein Disk-IO mehr). Liefert die Gesamtanzahl geladener Assets.
+Lädt alle Bilder und Sounds aus einem JSON-Manifest vorab in den Cache. Nach dem Preload sind alle nachfolgenden `LOADIMAGE`/`LOADSOUND`-Aufrufe Cache-Hits (kein Disk-IO mehr), auch über den Alias. Liefert die Gesamtanzahl geladener Assets. (Bis 2026.54 blieb die Sektion `sounds` still liegen.)
 
 **Manifest-Format:**
 
@@ -948,7 +954,7 @@ Sampler bliebe schwarz.
 | `MOUSE_SCALE(sx, sy)` | Massstab für die Mauslage: `MOUSEX()` = (roh + Versatz) · sx — wenn ein kleines Bild vergrößert gezeigt wird; 1 = wie vorher |
 | `MOUSE_ON_SCREEN()` → BOOLEAN | ist der Zeiger überhaupt im Fenster? |
 | `MOUSE_CURSOR(form$)` | Zeigerform: `default`, `ibeam`, `crosshair`, `hand`, `resize_ew`, `resize_ns`, `resize_nwse`, `resize_nesw`, `resize_all`, `not_allowed`, dazu `warten`, `arbeitet`, `hilfe` (unter Windows die echten Systemzeiger, die Sanduhr dreht sich), `kopieren`, `stift`, `pipette` und eigene aus `MOUSE_CURSOR_NEW`; bleibt stehen und hat Vorrang vor der gui, `auto` gibt den Zeiger an die gui zurück |
-| `MOUSE_CURSOR_GET$()` | die Zeigerform, die gerade gilt (die des Programms, sonst die der gui, sonst `default`) |
+| `MOUSE_CURSOR_GET$()` | die Zeigerform, die gerade gilt (die des Programms, sonst die der gui, sonst `default`), englisch (`wait`, `pencil` …) |
 | `MOUSE_CURSOR_NEW(image, bx, by)` | ein Zeiger aus einem Bild (bis 256x256, Brennpunkt `bx`,`by`); liefert den Namen (`eigen1` ...), der dann für `MOUSE_CURSOR` und `GUI_SET_CURSOR` gilt. Das Bild wird kopiert |
 | `KEY_ANY_HIT()` → INTEGER | Code der zuletzt gedrückten Taste, `-1` = keine — fuer Belegungsdialoge |
 | `KEY_NAME$(code)` → STRING | Anzeigename einer Taste (`LEER`, `LINKS`, `UMSCHALT`, `F5` …) |
@@ -1031,6 +1037,7 @@ gehalten" und „genau jetzt gedrückt".
 | `JOYSTICK_AXIS_COUNT(idx)` → INTEGER | wie viele Achsen hat das Gerät? |
 | `JOYSTICK_HAT_X(idx, hat)` / `JOYSTICK_HAT_Y(idx, hat)` → INTEGER | Steuerkreuz als `-1`, `0` oder `+1` je Achse |
 | `JOYSTICK_RUMBLE(idx, left, right, duration_s)` | Vibration; die beiden Motoren getrennt (je `0.0`–`1.0`) |
+| `JOYSTICK_RUMBLE_MS(idx, left, right, duration_ms)` | dasselbe mit der Dauer in ms (Regel 9) |
 | `JOYSTICK_MAPPINGS(sdl_db$)` → INTEGER | Belegungen aus der SDL-GameControllerDB nachladen — damit werden exotische Geräte richtig zugeordnet |
 
 Für die Knöpfe gibt es Konstanten (`JOY_BUTTON_A` … `JOY_BUTTON_Y`, `JOY_DPAD_*`); sie gelten in

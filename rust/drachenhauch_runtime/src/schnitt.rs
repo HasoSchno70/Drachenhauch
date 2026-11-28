@@ -54,6 +54,17 @@ pub fn stil_text(bits: u8) -> String {
     if t.is_empty() { "normal".into() } else { t.join("+") }
 }
 
+/// Die Bits englisch fuer die Getter (Regel 14): "bold+italic", "normal".
+/// Die `.dhform` und die Stildatei schreiben weiter `stil_text`.
+pub fn stil_text_englisch(bits: u8) -> String {
+    let mut t: Vec<&str> = Vec::new();
+    if bits & FETT != 0 { t.push("bold"); }
+    if bits & KURSIV != 0 { t.push("italic"); }
+    if bits & UNTER != 0 { t.push("underline"); }
+    if bits & DURCH != 0 { t.push("strikethrough"); }
+    if t.is_empty() { "normal".into() } else { t.join("+") }
+}
+
 /// Bekannte Familien, deren Schnitte keiner Regel folgen: Windows benennt
 /// sie mit angehaengten Buchstaben (segoeui -> segoeuib/segoeuii/segoeuiz).
 /// Reihenfolge je Eintrag: fett, kursiv, fett+kursiv.

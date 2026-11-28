@@ -13,7 +13,7 @@ module.exports = (H) => {
     H.h2("So liest du eine Fehlermeldung"),
     H.pmix([
       "Ein Laufzeitfehler sieht so aus: ",
-      ['Laufzeitfehler in spiel.dh:42: Variable \'x\' nicht deklariert', true],
+      ['spiel.dh:42: Laufzeitfehler: Variable \'x\' nicht deklariert', true],
       ". Darin steckt alles Wichtige: die Datei (",
       ['spiel.dh', true],
       "), die Zeilennummer (",

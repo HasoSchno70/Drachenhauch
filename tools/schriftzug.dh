@@ -46,7 +46,7 @@ FOR y = 0 TO H - 1
         IF a > 0.0 THEN
             IF a > 1.0 THEN a = 1.0
             a = a * a * (3.0 - 2.0 * a)
-            IMAGE_FILL_RECT(f, x, y, x + 1, y + 1, c BAND &HFFFFFF, INT(a * 255.0 + 0.5))
+            IMAGE_FILL_RECT(f, x, y, x + 1, y + 1, c BAND &HFFFFFF, a)
         END IF
     NEXT
 NEXT

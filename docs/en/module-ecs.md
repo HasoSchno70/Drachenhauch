@@ -93,10 +93,10 @@ If the entity already holds the component, the value is overwritten. The compone
 | `ECS_GET_STRING(world, ent, name$)` | STRING |
 | `ECS_GET_BOOL(world, ent, name$)` | BOOLEAN |
 | `ECS_GET(world, ent, name$)` | anything (untyped) |
-| `ECS_GET_OR_INT(world, ent, name$, default)` | INTEGER |
-| `ECS_GET_OR_FLOAT(world, ent, name$, default)` | FLOAT |
-| `ECS_GET_OR_STRING(world, ent, name$, default)` | STRING |
-| `ECS_GET_OR_BOOL(world, ent, name$, default)` | BOOLEAN |
+| `ECS_GET_INT_OR(world, ent, name$, default)` (old `ECS_GET_OR_INT`) | INTEGER |
+| `ECS_GET_FLOAT_OR(world, ent, name$, default)` (old `ECS_GET_OR_FLOAT`) | FLOAT |
+| `ECS_GET_STRING_OR(world, ent, name$, default)` (old `ECS_GET_OR_STRING`) | STRING |
+| `ECS_GET_BOOL_OR(world, ent, name$, default)` (old `ECS_GET_OR_BOOL`) | BOOLEAN |
 
 `GET_OR_*` also returns `default` when the component exists but has the wrong type (e.g. STRING where INT is expected). That is defensive — if you want to treat type conflicts as bugs, use the strict `GET_*` variant.
 

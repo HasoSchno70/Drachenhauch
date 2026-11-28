@@ -2,12 +2,12 @@
 '
 ' Die Aufrufform kommt aus dem Index (mit_signatur) und steht genau einmal da.
 ' Bis 2026.53 haengte arity! eine zweite, eigene an: "-- Aufruf: RANDF(min,
-' max) -- Aufruf: RANDF(lo: Zahl, hi: Zahl)".
+' max) -- Aufruf: RANDF(lo: NUMBER, hi: NUMBER)".
 
 === randf arity shows signature
 PRINT RANDF()
 --- fehler
-RANDF: erwartet 2 Argument(e), erhalten 0 -- Aufruf: RANDF(lo: Zahl, hi: Zahl)
+RANDF: erwartet 2 Argument(e), erhalten 0 -- Aufruf: RANDF(lo: NUMBER, hi: NUMBER)
 
 === randint arity shows signature
 PRINT RANDINT(5)

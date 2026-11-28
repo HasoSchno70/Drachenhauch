@@ -194,8 +194,6 @@ SUB probe(was AS STRING)
         SELECT CASE was
             CASE "port" : PRINT MODBUS_TCP("127.0.0.1", 0)
             CASE "einheit" : PRINT MODBUS_TCP("127.0.0.1", 502, 300)
-            CASE "ziel" : PRINT MODBUS_RTU("tcp:127.0.0.1")
-            CASE "format" : PRINT MODBUS_RTU("COM9", 9600, "8X1")
             CASE "folge" : PRINT MODBUS_FLOAT_REGS(1.0, "ABDC")
             CASE "feld" : PRINT MODBUS_FLOAT([1], 0)
             CASE "wert" : PRINT MODBUS_INT16(70000)
@@ -207,21 +205,40 @@ SUB probe(was AS STRING)
 END SUB
 probe("port")
 probe("einheit")
-probe("ziel")
-probe("format")
 probe("folge")
 probe("feld")
 probe("wert")
 probe("handle")
 --- erwartet
-MODBUS_TCP: Port 0 ausserhalb 1..65535
+MODBUS_TCP: Port 0 liegt ausserhalb 1..65535 -- 0 (das System waehlt) geht nur beim Lauschen
 MODBUS_TCP: Geraeteadresse 300 ausserhalb 0..255
-MODBUS_RTU: "tcp:127.0.0.1" ist kein Netzziel -- so: "tcp:192.168.1.60:502"
-MODBUS_RTU: Format "8X1" -- so: "8N1", "8E1", "8O1", "8N2"
 MODBUS_FLOAT_REGS: Wortfolge "ABDC" -- erlaubt sind "ABCD", "CDAB", "BADC", "DCBA"
 MODBUS_FLOAT: Stelle 0 und 1 -- das Feld hat 1 Register
 MODBUS_INT16: Registerwert 70000 ausserhalb -32768..65535
-MODBUS_TIMEOUT: ungueltiges/geschlossenes MODBUS 5
+MODBUS_TIMEOUT: ungueltiges MODBUS-Handle 5
+
+=== fehler von modbus_rtu werden gemeldet
+' Eigener Fall: MODBUS_RTU braucht das Feature seriell, und ohne es meldet
+' der Befehl seit 2026.54 zuerst "gibt es in dieser Laufzeit nicht"
+' (Bericht 2, G1); die CI baut ohne Hardware.
+IMPORT "modbus"
+IF NOT MODULE_AVAILABLE("serial") THEN
+    PRINT "UEBERSPRINGEN: ohne seriell gebaut"
+    END
+END IF
+TRY
+    PRINT MODBUS_RTU("tcp:127.0.0.1")
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT MODBUS_RTU("COM9", 9600, "8X1")
+CATCH e
+    PRINT e
+END TRY
+--- erwartet
+MODBUS_RTU: "tcp:127.0.0.1" ist kein Netzziel -- so: "tcp:192.168.1.60:502"
+MODBUS_RTU: Format "8X1" -- so: "8N1", "8E1", "8O1", "8N2"
 
 === bereiche werden vor dem senden geprueft
 IMPORT "modbus"

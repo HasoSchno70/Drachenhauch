@@ -26,7 +26,7 @@
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::TcpStream;
 use std::time::{Duration, Instant};
 
 const CMD_SET_PIN_MODE: u8 = 0xF4;
@@ -305,11 +305,8 @@ pub fn ports() -> Result<String, String> {
 
 #[cfg(not(feature = "serial"))]
 fn ohne_seriell(fn_: &str) -> String {
-    format!(
-        "{}: serielle Anschluesse kennt diese Laufzeit nicht (gebaut ohne --hardware) \
-         -- ueber das Netz geht \"tcp:host:port\" (StandardFirmataWiFi, Port 3030)",
-        fn_
-    )
+    format!("{} -- ueber das Netz geht \"tcp:host:port\" (StandardFirmataWiFi, Port 3030)",
+            crate::bau::fehlt_meldung(fn_, "serial"))
 }
 
 pub fn open(ziel: &str, baud: i64) -> Result<Board, String> {
@@ -317,23 +314,9 @@ pub fn open(ziel: &str, baud: i64) -> Result<Board, String> {
         let (host, port) = tcp_ziel(ziel).ok_or_else(|| {
             format!("FIRMATA_OPEN: \"{}\" ist kein Netzziel -- so: \"tcp:192.168.1.50:3030\"", ziel)
         })?;
-        let adressen: Vec<_> = (host.as_str(), port)
-            .to_socket_addrs()
-            .map_err(|e| format!("FIRMATA_OPEN: {} nicht gefunden: {}", host, e))?
-            .collect();
-        let mut letzter = format!("FIRMATA_OPEN: {} hat keine Adresse", host);
-        let mut verbunden = None;
-        for a in adressen {
-            match TcpStream::connect_timeout(&a, Duration::from_secs(3)) {
-                Ok(s) => {
-                    verbunden = Some(s);
-                    break;
-                }
-                Err(e) => letzter = format!("FIRMATA_OPEN: {}:{} -- {}", host, port, e),
-            }
-        }
-        let s = verbunden.ok_or(letzter)?;
-        let _ = s.set_nodelay(true);
+        // Wie NET, WS und MQTT: jede Adresse, Frist fuer DNS und Aufbau,
+        // `.local` auch ohne nss-mdns (verbinden.rs, Bericht 2, G5).
+        let s = crate::verbinden::tcp(&host, port, crate::verbinden::aufbau(), "FIRMATA_OPEN")?;
         s.set_nonblocking(true).map_err(|e| format!("FIRMATA_OPEN: {}", e))?;
         Leitung::Tcp(s)
     } else {

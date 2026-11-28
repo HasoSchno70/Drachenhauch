@@ -39,6 +39,22 @@ END FUNCTION
 ueber 100 bloecke TRUE
 rueckgabe 0
 
+=== jede handle-familie traegt ihre art am ersten parameter
+' Bis 2026.54 fehlte die Art an rund 250 Parametern, und ein Handle der
+' falschen Art traf still ein fremdes Ding (MODEL_FREE mit einem Bild gab das
+' Modell 0 frei, Bericht 2, A1). `dhrt pruef handles` misst es am Index.
+IMPORT "helfer.dh"
+CHDIR(ARG$(0))
+dlStarten(["pruef", "handles"])
+PRINT "rueckgabe "; dlCode
+IF dlCode <> 0 THEN PRINT dlAus + dlErr
+--- argumente
+{sammlung}/../../..
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- erwartet
+rueckgabe 0
+
 === notation in codebloecken gilt nicht als fehler
 ' `...`, `[optional]` und `FOR each` sind Schreibweise, kein Programm -- ohne
 ' den Filter meldete der Pruefer 27 Fehler, die mit Absicht so dastehen. Ein
@@ -174,6 +190,25 @@ dlStarten(["pruef", "parameter"])
 IF dlCode <> 0 THEN PRINT dlAus; dlErr
 PRINT "docs: rueckgabe "; dlCode
 dlStarten(["pruef", "parameter", "docs/en"])
+IF dlCode <> 0 THEN PRINT dlAus; dlErr
+PRINT "docs/en: rueckgabe "; dlCode
+--- argumente
+{sammlung}/../../..
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- erwartet
+docs: rueckgabe 0
+docs/en: rueckgabe 0
+
+=== jeder befehl des index hat eine tabellenzeile
+' Bis 2026.54 fehlten 20 Befehle (CHART_NEW, GUI_KNOB, SCROLL ...) jede
+' Tabellenzeile; ihre Parameternamen prueft sonst niemand (Bericht 2, H3).
+IMPORT "helfer.dh"
+CHDIR(ARG$(0))
+dlStarten(["pruef", "abdeckung"])
+IF dlCode <> 0 THEN PRINT dlAus; dlErr
+PRINT "docs: rueckgabe "; dlCode
+dlStarten(["pruef", "abdeckung", "docs/en"])
 IF dlCode <> 0 THEN PRINT dlAus; dlErr
 PRINT "docs/en: rueckgabe "; dlCode
 --- argumente
@@ -509,8 +544,8 @@ abdeckung ueber 45 % TRUE
 
 === signaturen nennen ihre parameter
 ' Bis 2026-09-22 stand bei 62 Befehlen nur "N..M Argumente" -- so zeigte es
-' auch der Hover der IDE und jede Fehlermeldung. Nur GUI_RULE bleibt so: dort
-' haengt die Argumentzahl an der Art der Regel.
+' auch der Hover der IDE und jede Fehlermeldung. Seit 2026.54 auch GUI_RULE
+' nicht mehr (`GUI_RULE(field: GUI_WIDGET, kind$, ...)`, Bericht 2).
 IMPORT "json"
 CHDIR(ARG$(0))
 DIM j AS JSON_HANDLE
@@ -529,7 +564,7 @@ PRINT "ohne parameternamen: "; TRIM$(ohne)
 --- argumente
 {sammlung}/../../..
 --- erwartet
-ohne parameternamen: GUI_RULE
+ohne parameternamen: 
 
 === die englische fassung folgt der deutschen
 ' docs/en ist eine Uebersetzung von docs: jede Datei hat ihr deutsches

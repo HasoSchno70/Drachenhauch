@@ -12,6 +12,10 @@ impl Gui {
     /// anklickbare Verweise.
     pub fn richtext(&mut self, win: i64, x: i32, y: i32, w: i32, h: i32, text: String) -> Result<i64, String> {
         let mut wd = Self::blank(Kind::RichText, x, y, w, h);
+        // Der Text steht in `w.text` UND `rich.quelle` -- beide Wege setzen
+        // beide (bis 2026.54 lieferte GUI_GET_TEXT$ nach GUI_RICHTEXT und
+        // GUI_RICHTEXT_SET_TEXT "", Bericht 2, F6).
+        wd.text = text.clone();
         wd.rich = Some(Box::new(RichState { quelle: text, code_font: -1, ..Default::default() }));
         self.add_widget(win, "GUI_RICHTEXT", wd)
     }
@@ -26,6 +30,8 @@ impl Gui {
         Ok(w.rich.as_ref().unwrap())
     }
     pub fn richtext_set_text(&mut self, h: i64, text: String) -> Result<(), String> {
+        self.rt_ref(h, "GUI_RICHTEXT_SET_TEXT")?;
+        self.wdg_mut(h, "GUI_RICHTEXT_SET_TEXT")?.text = text.clone();
         let r = self.rt_mut(h, "GUI_RICHTEXT_SET_TEXT")?;
         r.quelle = text;
         r.scroll = 0;

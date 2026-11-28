@@ -13,8 +13,8 @@ CATCH e
     PRINT e
 END TRY
 --- erwartet
-AUDIO_MUSIC_PLAY: fade_in_ms muss >= 0 sein
-AUDIO_MUSIC_STOP: fade_out_ms muss >= 0 sein
+AUDIO_MUSIC_PLAY: eine Dauer in ms ist eine Zahl >= 0 (Arg 2), erhalten -5
+AUDIO_MUSIC_STOP: eine Dauer in ms ist eine Zahl >= 0 (Arg 1), erhalten -1
 
 === play stop fade validation
 IMPORT "audio"
@@ -29,8 +29,8 @@ CATCH e
     PRINT e
 END TRY
 --- erwartet
-AUDIO_PLAY: fade_in_ms muss >= 0 sein
-AUDIO_STOP: fade_out_ms muss >= 0 sein
+AUDIO_PLAY: eine Dauer in ms ist eine Zahl >= 0 (Arg 4), erhalten -5
+AUDIO_STOP: eine Dauer in ms ist eine Zahl >= 0 (Arg 2), erhalten -1
 
 === pan slide validation
 IMPORT "audio"
@@ -40,7 +40,7 @@ CATCH e
     PRINT e
 END TRY
 --- erwartet
-AUDIO_PAN_SLIDE: dauer_ms muss > 0 sein
+AUDIO_PAN_SLIDE: duration_ms muss > 0 sein
 
 === pitch validation
 IMPORT "audio"
@@ -236,8 +236,8 @@ CATCH e
     PRINT e
 END TRY
 --- erwartet
-AUDIO_PLAY: fade_in_ms muss >= 0 sein
-AUDIO_PAN_SLIDE: dauer_ms muss > 0 sein
+AUDIO_PLAY: eine Dauer in ms ist eine Zahl >= 0 (Arg 4), erhalten -5
+AUDIO_PAN_SLIDE: duration_ms muss > 0 sein
 
 === audio listener emitter types compile
 IMPORT "audio"
@@ -276,7 +276,7 @@ CATCH e
     PRINT e
 END TRY
 --- erwartet
-AUDIO_PLAY_ON: fade_in_ms muss >= 0 sein
+AUDIO_PLAY_ON: eine Dauer in ms ist eine Zahl >= 0 (Arg 5), erhalten -5
 AUDIO_PLAY_ON: unbekanntes Easing 'bounce' (linear, in, out, inout)
 
 === music seek validation
@@ -320,7 +320,7 @@ PRINT STR$(v) = STR$(t)
 --- erwartet
 1
 0
-PLAYSOUND: Sound 0 wurde freigegeben (SOUND_FREE)
+PLAYSOUND: das SOUND-Handle 0 wurde mit SOUND_FREE freigegeben
 FALSE
 
 === lautstaerke ist linear und hat eine grenze

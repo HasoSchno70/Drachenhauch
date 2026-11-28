@@ -203,7 +203,7 @@ foo
 IMPORT "regex"
 PRINT REGEX_TEST("abc", "(unbalanced")
 --- fehler
-error: unclosed group
+REGEX_TEST: ungueltiges Muster '(unbalanced' -- unclosed group
 
 === regex pattern cache (1)
 ' Wiederholte Aufrufe mit gleichem Pattern muessen funktionieren --

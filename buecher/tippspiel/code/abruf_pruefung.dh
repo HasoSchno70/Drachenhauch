@@ -16,11 +16,17 @@ IMPORT "html"
 DIM fehler AS INTEGER : fehler = 0
 CONST URL AS STRING = "https://api.openligadb.de/getmatchdata/bl1/2026"
 
-' Ein Fehler, der vom Netz kommt (Server nicht erreichbar: "HTTP-Fehler:
-' ...", Server antwortet mit einem Fehler: "HTTP 503 ...") -- nicht einer
-' aus dem Programm ("HTTP_RESULT: ... nicht fertig").
+' Ein Fehler, der vom Netz kommt (Server nicht erreichbar: Status 0,
+' Server antwortet mit einem Fehler: Status 503) -- nicht einer aus dem
+' Programm ("HTTP_RESULT: ... nicht fertig"). Jede Meldung beginnt mit dem
+' Befehl ("HTTP_GET: ...").
 FUNCTION netzfehler(meldung AS STRING) AS BOOLEAN
-    RETURN LEFT$(meldung, 5) = "HTTP-" OR LEFT$(meldung, 5) = "HTTP "
+    ' Ohne Antwort nennt die Meldung die Adresse ("HTTP_GET: https://...:
+    ' Dns Failed"), ein Fehler im Programm nicht ("HTTP_RESULT: ungueltiges
+    ' HTTP_JOB-Handle 99").
+    IF LEFT$(meldung, 5) <> "HTTP_" THEN RETURN FALSE
+    IF HTTP_STATUS() >= 400 THEN RETURN TRUE
+    RETURN HTTP_STATUS() = 0 AND INSTR(meldung, "://") >= 0
 END FUNCTION
 
 SUB pruefen()

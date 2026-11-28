@@ -491,7 +491,7 @@ module.exports = (H) => [
 
   H.h3("Drehen 3"),
 
-  H.p("„Keine Antwort: HTTP-Fehler:“, die Adresse, „Dns Failed“ mit der Meldung des Betriebssystems, dass es den Namen nicht kennt, und am Ende „keine Verbindung: kein Netz, oder der Server ist nicht erreichbar“. Die Endung .invalid ist für Namen reserviert, die es nie gibt — so lässt sich ausprobieren, was ohne Netz geschieht, ohne das Netz abzuschalten."),
+  H.p("„Keine Antwort: HTTP_RESULT:“, die Adresse, „Dns Failed“ mit der Meldung des Betriebssystems, dass es den Namen nicht kennt, und am Ende „keine Verbindung: kein Netz, oder der Server ist nicht erreichbar“. Die Endung .invalid ist für Namen reserviert, die es nie gibt — so lässt sich ausprobieren, was ohne Netz geschieht, ohne das Netz abzuschalten."),
 
   H.h3("Erweitern 1: ein Cache"),
 

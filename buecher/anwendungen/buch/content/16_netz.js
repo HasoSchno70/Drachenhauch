@@ -98,7 +98,7 @@ module.exports = (H) => [
 
   H.h3("Kein Netz"),
 
-  H.p("Ohne Netz, oder wenn der Server nicht erreichbar ist, scheitert der Abruf gleich. Der Hinweis zeigt, was HTTP_RESULT geworfen hat: „Keine Antwort: HTTP-Fehler:“, die Adresse, was das Betriebssystem dazu sagt, und am Ende „keine Verbindung: kein Netz, oder der Server ist nicht erreichbar“. Das Programm läuft weiter; Titel und Urheber kann man immer noch tippen."),
+  H.p("Ohne Netz, oder wenn der Server nicht erreichbar ist, scheitert der Abruf gleich. Der Hinweis zeigt, was HTTP_RESULT geworfen hat: „Keine Antwort: HTTP_RESULT:“, die Adresse, was das Betriebssystem dazu sagt, und am Ende „keine Verbindung: kein Netz, oder der Server ist nicht erreichbar“. Das Programm läuft weiter; Titel und Urheber kann man immer noch tippen."),
 
   H.h3("Der Server antwortet nicht"),
 

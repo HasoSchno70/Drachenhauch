@@ -1,0 +1,243 @@
+' Zeit, Einheiten und Farben nach einer Regel (Bericht 2, B1-B9; Regeln 9
+' bis 12 in docs/builtins-namen.md): der Bild-Schritt zaehlt Sekunden wie
+' DELTA(), Zeitspannen ms als Zahl >= 0 (auch mit Komma), Fristen ms mit
+' -1 = ohne Frist, die Deckkraft 0..1, die Lautstaerke 0..1, die Farben
+' mischen samt Deckkraft.
+' Format: docs/werkzeuge.md.
+
+=== der bild-schritt zaehlt sekunden wie delta
+' Bis 2026.54 nahmen SPRITE_UPDATE, PARTICLE_UPDATE und ANIM_FSM_UPDATE
+' ganze ms (gerundet: 3,33 ms wurden 3), und CHART_UPDATE(c, 16) lief still
+' 16 Sekunden in einem Bild.
+IMPORT "sprite"
+IMPORT "particles"
+IMPORT "chart"
+DIM img AS IMAGE = GENTEX_COLOR(16, 16, RGB(255, 0, 0))
+DIM s AS SPRITE = SPRITE_NEW(img, 16, 16)
+SPRITE_SET_VELOCITY(s, 120, 0)
+FOR i = 1 TO 300 : SPRITE_STEP(s, 1.0 / 300) : NEXT
+PRINT "x nach 1 s: "; ROUND(SPRITE_GET_X(s), 3)
+DIM t AS SPRITE = SPRITE_NEW(img, 16, 16)
+SPRITE_SET_VELOCITY(t, 120, 0)
+FOR i = 1 TO 300 : SPRITE_UPDATE(t, 1000.0 / 300) : NEXT
+PRINT "mit ms ebenso: "; ROUND(SPRITE_GET_X(t), 3)
+SUB probe(was AS STRING, f AS FUNCREF)
+    TRY
+        f()
+        PRINT was; ": geht"
+    CATCH e
+        PRINT was; ": "; e
+    END TRY
+END SUB
+DIM ps AS PARTICLE_SYSTEM = PARTICLE_SYSTEM_NEW(0.0, 0.0)
+DIM c AS CHART = CHART_NEW("linie", 0, 0, 100, 100)
+probe("sprite 16", FUNCTION() SPRITE_STEP(s, 16))
+probe("partikel 0.016", FUNCTION() PARTICLE_STEP(ps, 0.016))
+probe("partikel ms 0.016", FUNCTION() PARTICLE_UPDATE(ps, 0.016))
+probe("chart 16", FUNCTION() CHART_UPDATE(c, 16))
+--- erwartet
+x nach 1 s: 120.0
+mit ms ebenso: 120.0
+sprite 16: SPRITE_STEP: dt 16 ist in Sekunden gemeint (DELTA() liefert Sekunden) -- fuer Millisekunden durch 1000 teilen
+partikel 0.016: geht
+partikel ms 0.016: PARTICLE_UPDATE: 0.016 ms ist weniger als eine Millisekunde -- dt_ms zaehlt Millisekunden, DELTA() liefert Sekunden: DELTA() * 1000 (oder PARTICLE_STEP mit Sekunden)
+chart 16: CHART_UPDATE: dt 16 ist in Sekunden gemeint (DELTA() liefert Sekunden) -- fuer Millisekunden durch 1000 teilen
+
+=== ms-parameter nehmen eine kommazahl und melden gleich
+' Bis 2026.54 lasen rund 35 Befehle `ms` auf vier Arten: Fehler bei 16.6
+' (TWEEN_NEW, TIMER_AFTER), abgeschnitten (CAMERA_SHAKE(5, 0.9) meldete
+' "> 0"), gerundet oder als Kommazahl.
+IMPORT "tween"
+IMPORT "timer"
+SUB probe(was AS STRING, f AS FUNCREF)
+    TRY
+        f()
+        PRINT was; ": geht"
+    CATCH e
+        PRINT was; ": "; e
+    END TRY
+END SUB
+probe("tween 16.6", FUNCTION() TWEEN_NEW(0, 1, 16.6))
+probe("timer 0.5", FUNCTION() TIMER_AFTER(0.5, FUNCTION() 0))
+probe("tween -1", FUNCTION() TWEEN_NEW(0, 1, -1))
+probe("sleep text", FUNCTION() SLEEP("x"))
+--- erwartet
+tween 16.6: geht
+timer 0.5: geht
+tween -1: TWEEN_NEW: eine Dauer in ms ist eine Zahl >= 0 (Arg 3), erhalten -1
+sleep text: SLEEP: erwartet Zahl (Millisekunden) (Arg 1), erhalten STRING
+
+=== eine frist fuer den verbindungsaufbau
+' Bis 2026.54 war der Aufbau fest (5 s bei NET/WS/MQTT, 3 s bei MODBUS,
+' 10 s bei der Datenbank); -1 = ohne Frist, 0 ist beim Aufbau ein Fehler.
+IMPORT "net"
+PRINT NET_GET_CONNECT_TIMEOUT()
+NET_SET_CONNECT_TIMEOUT(250.4)
+PRINT NET_GET_CONNECT_TIMEOUT()
+TRY : NET_SET_CONNECT_TIMEOUT(0) : CATCH e : PRINT e : END TRY
+NET_SET_CONNECT_TIMEOUT(-1)
+PRINT NET_GET_CONNECT_TIMEOUT() > 1000000000
+--- erwartet
+5000
+250
+NET_SET_CONNECT_TIMEOUT: eine Frist von 0 ms laesst einer Anfrage keine Zeit -- ohne Frist ist -1
+TRUE
+
+=== farben mischen samt deckkraft
+' Bis 2026.54 warf COLOR_LERP die Deckkraft weg: zwei halb durchsichtige
+' Farben ergaben eine deckende.
+PRINT HEX$(COLOR_LERP(&H80FF0000, &H800000FF, 0.5))
+PRINT HEX$(COLOR_LERP(&HFF0000, &H0000FF, 0.25))
+PRINT HEX$(COLOR_LERP(&H80FF0000, &HFF0000, 0.5))
+--- erwartet
+80800080
+BF0040
+C0FF0000
+
+=== pdf_color mit deckkraft ist ein fehler
+' Bis 2026.54 fiel die Deckkraft still weg; sie gehoert zu PDF_OPACITY.
+IMPORT "pdf"
+DIM p AS PDF = PDF_NEW()
+PDF_COLOR(p, &HFF0000)
+PDF_COLOR(p, RGBA(255, 0, 0, 255))
+PRINT "deckend geht"
+TRY : PDF_COLOR(p, RGBA(255, 0, 0, 128)) : CATCH e : PRINT e : END TRY
+--- erwartet
+deckend geht
+PDF_COLOR: erwartet eine Farbe ohne Deckkraft (0..&HFFFFFF), erhalten &H80FF0000 -- die Deckkraft setzt PDF_OPACITY
+
+=== die deckkraft im bild ist 0..1
+' Bis 2026.54 nahmen IMAGE_FILL_* 0..255: `IMAGE_FILL_RECT(…, 0.5)` stanzte
+' still ein Loch (Deckkraft 0).
+IMPORT "imgfx"
+SCREEN(160, 80, "t", 1)
+DIM b AS IMAGE = IMAGE_NEW(8, 8, &HFFFFFF)
+IMAGE_FILL_RECT(b, 0, 0, 7, 7, &HFF0000, 0.5)
+PRINT GETALPHA(b, 3, 3)
+TRY : IMAGE_FILL_RECT(b, 0, 0, 7, 7, &HFF0000, 128) : CATCH e : PRINT e : END TRY
+TRY : DIM r AS IMAGE = IMAGE_ROTATE(b, 12.5) : CATCH e : PRINT e : END TRY
+DIM r2 AS IMAGE = IMAGE_ROTATE(b, 90.0)
+PRINT "ganze grad gehen"
+--- umgebung
+DHRT_FRAMES=2
+--- erwartet
+128
+IMAGE_FILL_RECT: die Deckkraft ist 0..1 (Arg 7), erhalten 128 -- ein Wert 0..255 geteilt durch 255
+IMAGE_ROTATE: dreht um ganze Grad, erhalten 12.5
+ganze grad gehen
+
+=== die stildatei liest jede dauer gleich
+' Bis 2026.54 war `uebergang: 0.2s` ein Fehler, und `animation: puls 600`
+' lief 600-mal, waehrend `uebergang: 600` 600 ms dauerte.
+IMPORT "gui"
+SCREEN(200, 100, "t", 1)
+SUB stil(t AS STRING)
+    TRY
+        GUI_STYLESHEET(t)
+        PRINT t; " -> geht"
+    CATCH e
+        PRINT t; " -> "; e
+    END TRY
+END SUB
+stil("button { uebergang: 0.2s }")
+stil("button { gleiten: 150ms }")
+stil("button { animation: puls 0.6s 3x }")
+stil("button { animation: puls 600 }")
+stil("button { uebergang: 3s }")
+--- umgebung
+DHRT_FRAMES=2
+--- erwartet
+button { uebergang: 0.2s } -> geht
+button { gleiten: 150ms } -> geht
+button { animation: puls 0.6s 3x } -> geht
+button { animation: puls 600 } -> GUI_STYLESHEET: Zeile 1: animation: '600' -- eine Dauer schreibt man 600ms oder 0.6s, eine Anzahl 3x
+button { uebergang: 3s } -> GUI_STYLESHEET: Zeile 1: uebergang muss zwischen 0 und 2000 ms liegen, erhalten '3s'
+
+=== die schreibmarke blinkt in ms
+' Die Metrik caret_period zaehlte Sechzigstelsekunden; caret_period_ms ist
+' dieselbe in ms, die alte rechnet um.
+IMPORT "gui"
+SCREEN(200, 100, "t", 1)
+PRINT GUI_METRIC_GET("caret_period_ms"); " "; GUI_METRIC_GET("caret_period")
+GUI_METRIC_SET("caret_period", 30)
+PRINT GUI_METRIC_GET("caret_period_ms")
+GUI_METRIC_SET("caret_period_ms", 250)
+PRINT GUI_METRIC_GET("caret_period")
+--- umgebung
+DHRT_FRAMES=2
+--- erwartet
+267 16
+500
+15
+
+=== gui_sound zaehlt die lautstaerke 0..1
+' Bis 2026.54 nahm GUI_SOUND Prozent (volume = 100), alle Ton-Befehle 0..1.
+IMPORT "gui"
+SCREEN(200, 100, "t", 1)
+GUI_SOUND("erfolg", 0.5)
+PRINT "halb geht"
+TRY : GUI_SOUND("erfolg", 50) : CATCH e : PRINT e : END TRY
+--- umgebung
+DHRT_FRAMES=2
+DHRT_NO_AUDIO=1
+--- erwartet
+halb geht
+GUI_SOUND: die Lautstaerke ist 0..1, erhalten 50
+
+=== das diagramm nimmt dauern auch in ms
+IMPORT "chart"
+DIM c AS CHART = CHART_NEW("tacho", 0, 0, 100, 100)
+CHART_SET_NUM(c, "animation_ms", 400)
+CHART_SET_NUM(c, "hover_speed_ms", 150)
+PRINT "geht"
+TRY : CHART_SET_NUM(c, "animation_ms", -5) : CATCH e : PRINT e : END TRY
+--- erwartet
+geht
+CHART_SET_NUM: animation_ms ist eine Dauer in ms >= 0, erhalten -5
+
+=== die laenge eines klangs in sekunden
+' Bis 2026.54 gab es keine Abfrage; gebaut wird ein Klang in ms.
+IMPORT "audio"
+DIM k AS SOUND = AUDIO_SOUND_NEW(250)
+PRINT AUDIO_SOUND_DURATION(k)
+--- umgebung
+DHRT_NO_AUDIO=1
+--- erwartet
+0.25
+
+=== midi-datei: der kanal wie midi_file_event ihn liefert
+' MIDI_FILE_EVENT liefert den Status ohne Kanal und den Kanal 1..16;
+' MIDI_FILE_ADD_EVENT nahm bis 2026.54 nur den Kanal im Statusbyte (0..15).
+IMPORT "midi"
+DIM mf AS MIDI_FILE = MIDI_FILE_NEW()
+MIDI_FILE_ADD_EVENT(mf, 0, 0, &HC0, 5, 0, 3)
+MIDI_FILE_ADD_EVENT(mf, 0, 1, &HC2, 7)
+FOR i = 0 TO MIDI_FILE_EVENTS(mf) - 1
+    PRINT MIDI_FILE_EVENT(mf, i)
+NEXT
+TRY : MIDI_FILE_ADD_EVENT(mf, 0, 0, &HC2, 5, 0, 3) : CATCH e : PRINT e : END TRY
+--- erwartet
+(0.0, 0, 192, 3, 5, 0)
+(0.5, 0, 192, 3, 7, 0)
+MIDI_FILE_ADD_EVENT: mit Kanal ist status die Art ohne Kanal (&H80, &H90 ... &HE0), war 194
+
+=== ein bild, das hing, darf delta weitergeben
+' Ein dt ab 1 Sekunde ist sonst ein Fehler (das waeren ms). Bis zur
+' Pruefrunde 2 brach `CHART_UPDATE(c, DELTA())` nach einem Bild ab, das
+' 2 Sekunden hing (Fenster gezogen, Rechner beschaeftigt).
+IMPORT "chart"
+SCREEN(100, 60, "t", 1)
+SET_WINDOW_POS(-3000, -3000)
+DIM c AS CHART = CHART_NEW("tacho", 0, 0, 50, 50)
+FLIP
+SLEEP(1100)
+FLIP
+DIM d AS FLOAT = DELTA()
+PRINT d >= 1
+CHART_UPDATE(c, d)
+PRINT "delta geht"
+TRY : CHART_UPDATE(c, d + 0.25) : CATCH e : PRINT LEFT$(e, INSTR(e, " dt")) : END TRY
+--- erwartet
+TRUE
+delta geht
+CHART_UPDATE:

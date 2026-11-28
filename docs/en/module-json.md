@@ -18,6 +18,7 @@ IMPORT "json"
 | `JSON_GET_INT(h, path$)` | INTEGER | read the value at the path as a whole number |
 | `JSON_GET_FLOAT(h, path$)` | FLOAT | read the value at the path as a decimal number |
 | `JSON_GET_BOOL(h, path$)` | BOOLEAN | read the value at the path as a truth value |
+| `JSON_GET_INT_OR(h, path$, default)` / `JSON_GET_FLOAT_OR` / `JSON_GET_STRING_OR` / `JSON_GET_BOOL_OR` | like the getter | the value at the path, or `default` when the path does not exist or the type does not fit (rule 13) |
 | `JSON_HAS(h, path$)` | BOOLEAN | is there anything at the path at all? |
 | `JSON_LEN(h, path$)` | INTEGER | length of a list or number of fields of an object |
 | `JSON_TYPE(h, path$)` | STRING | what is at the path? (`object`, `array`, `string`, `number`, `boolean`, `null`) |
@@ -37,7 +38,8 @@ IMPORT "json"
 | `JSON_SET_BOOL(h, path$, value)` | set a field as a truth value |
 | `JSON_SET_NULL(h, path$)` | set a field to null |
 | `JSON_SET_JSON(h, path$, other)` | insert a whole document (**copy**) |
-| `JSON_APPEND_STRING/INT/FLOAT/BOOL/JSON(h, pfad$, wert)` | append to the array at the path |
+| `JSON_APPEND_STRING/INT/FLOAT/BOOL(h, path$, value)` | append to the array at the path |
+| `JSON_APPEND_JSON(h, path$, other)` | append a whole document to the array at the path (**copy**) |
 | `JSON_APPEND_NULL(h, path$)` | append a `null` to the array at the path — for lists with empty slots |
 | `JSON_REMOVE(h, path$)` | remove → BOOLEAN (was anything there?) |
 

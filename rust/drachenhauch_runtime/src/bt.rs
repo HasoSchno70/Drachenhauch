@@ -203,7 +203,7 @@ pub fn read(p: &Peripheral, char_uuid: &str) -> Result<String, String> {
         let ch = find_char(p, char_uuid).await
             .ok_or_else(|| format!("BT_READ: Characteristic '{}' nicht gefunden", char_uuid))?;
         let data = with_timeout(p.read(&ch), "BT_READ").await?;
-        Ok(crate::kodierung::latin1_lesen(&data))
+        crate::kodierung::utf8_oder_fehler(&data, "BT_READ", "BT_READ_BYTES")
     })
 }
 
@@ -221,8 +221,8 @@ pub fn write_bytes(p: &Peripheral, char_uuid: &str, bytes: &[u8]) -> Result<(), 
 }
 
 pub fn write(p: &Peripheral, char_uuid: &str, payload: &str) -> Result<(), String> {
-    let bytes = crate::kodierung::latin1_schreiben(payload, "BT_WRITE")?;
-    schreiben(p, char_uuid, &bytes, "BT_WRITE")
+    // UTF-8 wie ueberall (Regel 13; bis 2026.54 latin-1).
+    schreiben(p, char_uuid, payload.as_bytes(), "BT_WRITE")
 }
 
 fn schreiben(p: &Peripheral, char_uuid: &str, bytes: &[u8], fn_: &str) -> Result<(), String> {

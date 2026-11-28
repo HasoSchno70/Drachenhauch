@@ -264,7 +264,7 @@ NEXT
 DB_COMMIT(c)
 DB_CLOSE(c)
 --- fehler
-DB_QUERY_RESULT: einen Auftrag 0 gibt es nicht -- nie gestartet, schon abgeholt oder abgebrochen
+DB_QUERY_RESULT: das DB_JOB-Handle 0 ist schon abgeholt oder abgebrochen
 
 === kaputtes sql meldet sich beim abholen
 ' Der Fehler entsteht auf dem Auftrags-Faden und wird beim Abholen geworfen.
@@ -321,7 +321,7 @@ DB_COMMIT(c)
 DB_CLOSE(c)
 --- erwartet
 0
-DB_QUERY_READY: einen Auftrag 0 gibt es nicht -- nie gestartet, schon abgeholt oder abgebrochen
+DB_QUERY_READY: das DB_JOB-Handle 0 ist schon abgeholt oder abgebrochen
 
 === die eigene verbindung sieht nur festgeschriebenes
 ' Dokumentierte Grenze: der Auftrag oeffnet seine EIGENE Verbindung.

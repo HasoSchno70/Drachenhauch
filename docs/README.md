@@ -128,7 +128,7 @@ entworfen, empfohlen; entschieden ist nichts davon.
 Arbeitsnotizen, keine Anwender-Doku — sie erklären, warum etwas so ist, wie es ist:
 
 - **[Stolpersteine](stolpersteine.md)** — Reibungspunkte der Sprache, beim Schreiben des Lehrbuchs gesammelt
-- **Doku-Prüfer** — `dhrt pruef` schickt jeden `basic`-Block durch die Front-End-Kette (`bloecke`), prüft Befehlsnamen in Tabellen/Fließtext (`namen`), die Zählungen im README (`zaehlungen`), Tasten-Konstanten (`konstanten`) und Pfade/Links (`pfade`). Hängt an der Testsuite; bis September 2026 zwei Python-Skripte in `tools/`
+- **Doku-Prüfer** — `dhrt pruef` schickt jeden `basic`-Block durch die Front-End-Kette (`bloecke`), prüft Befehlsnamen in Tabellen/Fließtext (`namen`), die Zählungen im README (`zaehlungen`), Tasten-Konstanten (`konstanten`), Pfade/Links (`pfade`) und die Handle-Arten der Befehlsfamilien im Index (`handles`). Hängt an der Testsuite; bis September 2026 zwei Python-Skripte in `tools/`
 - **[Rust-Front-End-Portierung](intern/rust-frontend-port.md)** und **[Runtime-Migration](rust-runtime.md)** — wie `dhrt` entstand
 - **[Entwurf: Namensräume](intern/entwurf-namensraeume.md)** — WP I der Allzweck-Roadmap. Alle vier Stufen sind inzwischen gebaut; das Dokument bleibt als Protokoll der Entscheidungen
 - **[Entwurf: Schnittstellen](intern/entwurf-schnittstellen.md)** — `INTERFACE`/`IMPLEMENTS` neu abgewogen: Klassentypen werden heute gar nicht geprüft, die großen Programme nutzen keine Vererbung; Empfehlung: erst Klassentypen prüfen, dann Schnittstellen nach einer Probe in Funkenflug (noch nicht gebaut)

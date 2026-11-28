@@ -73,7 +73,7 @@ FUNCTION bildAus(raster AS ARRAY OF STRING, b AS INTEGER, h AS INTEGER, thema AS
                 ELSE
                     farbe = palFarbe[INSTR(palZeichen, ch)]
                 END IF
-                IMAGE_FILL_RECT(bild, x, y, x, y, farbe, 255)
+                IMAGE_FILL_RECT(bild, x, y, x, y, farbe, 1)
             END IF
         NEXT
     NEXT

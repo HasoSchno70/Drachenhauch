@@ -166,7 +166,7 @@ END TRY
 --- umgebung
 DHRT_FRAMES=2
 --- erwartet
-IMAGE_COPY: dieses Bild wurde mit IMAGE_FREE freigegeben
+IMAGE_COPY: das IMAGE-Handle 0 wurde mit IMAGE_FREE freigegeben
 IMAGE_FREE: ungueltiges IMAGE-Handle 9999
 
 === getpixel und getalpha bleiben bei minus eins
@@ -834,3 +834,21 @@ PRINT IMAGE_WIDTH(a); " "; a = b; " "; IMAGE_WIDTH(c); " "; a = c; " "; IMAGE_WI
 DHRT_FRAMES=2
 --- erwartet
 100 TRUE 200 FALSE 100
+
+=== savescreenshot meldet einen fehlenden ordner und eine falsche endung wie image_save
+' Bis 2026.54 schwieg SAVESCREENSHOT in beiden Faellen, die Datei entstand
+' nicht (Bericht 2, C6). Jetzt laufen IMAGE_SAVE, SAVESCREENSHOT,
+' DHRT_SCREENSHOT und der Kontaktbogen ueber denselben Speicherweg.
+SCREEN(160, 80, "t", 1)
+CLS
+FLIP()
+TRY : SAVESCREENSHOT("gibtsnicht/x.png") : PRINT "angenommen" : CATCH e : PRINT e : END TRY
+TRY : SAVESCREENSHOT("x.gif") : PRINT "angenommen" : CATCH e : PRINT e : END TRY
+SAVESCREENSHOT("gut.png")
+PRINT FILE_EXISTS("gut.png")
+--- umgebung
+DHRT_FRAMES=4
+--- erwartet
+SAVESCREENSHOT: 'gibtsnicht/x.png' liess sich nicht schreiben (Verzeichnis vorhanden? schreibbar?)
+SAVESCREENSHOT: 'x.gif' -- die Endung entscheidet ueber das Format, moeglich sind png, bmp, jpg, tga
+TRUE

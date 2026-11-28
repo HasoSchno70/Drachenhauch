@@ -30,7 +30,7 @@ and then you know what you are doing.
 | Function | Purpose |
 |---|---|
 | `GELD_NEU(amount)` → GELD | from text (`"19,99"`, `"1.234,56"`) or a number |
-| `GELD_AUS_CENT(cent)` → GELD | from whole cents |
+| `GELD_AUS_CENT(cents)` → GELD | from whole cents |
 | `GELD_CENT(g)` → INTEGER | to whole cents, rounded commercially (half up) |
 | `GELD_ZAHL(g)` → FLOAT | step out deliberately (display in charts or the like) |
 | `GELD_TEXT$(g [, symbol$])` → STRING | `19,99 €`, symbol selectable |

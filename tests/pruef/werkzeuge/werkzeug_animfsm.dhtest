@@ -1657,7 +1657,7 @@ SET_WINDOW_POS(-3000, -3000)
 held.dhanim
 --- umgebung
 DHRT_FRAMES=6
-DHRT_SCREENSHOT=bild.png
+DHRT_SCREENSHOT=_programm/bild.png
 --- datei held.dhanim
 {
   "version": 1,

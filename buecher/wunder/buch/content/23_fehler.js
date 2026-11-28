@@ -35,7 +35,7 @@ module.exports = (H) => [
           "4_nacht.png: 640 x 400",
           "5_nebel.png: 640 x 400",
           "6_schnee.png: 640 x 400"], { out: true }),
-  H.code(["Laufzeitfehler in 2_ohne_netz.dh:8: LOADIMAGE: 'bilder/halb.png'",
+  H.code(["2_ohne_netz.dh:8: Laufzeitfehler: LOADIMAGE: 'bilder/halb.png'",
           "beginnt wie ein PNG-Bild, ist aber beschaedigt oder unvollstaendig",
           "(6662 Byte)"], { out: true }),
 

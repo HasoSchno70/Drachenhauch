@@ -72,8 +72,9 @@ SPRITE_DRAW(hero)
 | `ANIM_FSM_LOAD(pfad$) AS ANIM_FSM` | `.dhanim` laden + validieren, im Default-State |
 | `ANIM_FSM_SETUP(fsm, sp)` | Frame-Ranges aller States als Sprite-Animationen registrieren + Default spielen |
 | `ANIM_FSM_UPDATE(fsm, sprite, dt_ms) AS BOOLEAN` | Animation voranschreiben, Transitions auswerten, bei Wechsel spielen. TRUE = State gewechselt |
+| `ANIM_FSM_STEP(fsm, sprite, dt) AS BOOLEAN` | dasselbe mit dem Schritt in Sekunden wie `DELTA()` |
 | `ANIM_FSM_FORCE(fsm, sprite, state$) AS BOOLEAN` | State erzwingen (ohne Bedingungen) — z.B. Reset/Respawn |
-| `ANIM_FSM_SET_BOOL/FLOAT/INT(fsm, name$, wert)` | Parameter setzen |
+| `ANIM_FSM_SET_BOOL/FLOAT/INT(fsm, name$, value)` | Parameter setzen |
 | `ANIM_FSM_TRIGGER(fsm, name$)` | Trigger feuern (beim nächsten UPDATE konsumiert) |
 | `ANIM_FSM_STATE(fsm) AS STRING` | aktueller State-Name |
 | `ANIM_FSM_GET_FLOAT/INT/BOOL(fsm, name$)` | Parameter zurücklesen |

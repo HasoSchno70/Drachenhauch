@@ -156,7 +156,7 @@ fn default_theme() -> HashMap<String, i64> {
 fn default_metrics() -> HashMap<String, i32> {
     [
         ("title_h", 22), ("slider_h", 14), ("check_size", 16),
-        ("slider_handle_w", 10), ("caret_period", 16), ("pad", 6),
+        ("slider_handle_w", 10), ("caret_period_ms", 267), ("pad", 6),
         ("corner_radius", 0), ("shadow", 0),
         // Plastik-Metriken: 0 = flach (bisheriges Verhalten).
         // gradient: Helligkeits-Abstand oben/unten in Farbstufen.
@@ -349,16 +349,10 @@ fn deckkraft(c: i64, anteil: f64) -> i64 {
 /// einem Wert folgen -- etwa die Rinne des Kippschalters, die sich beim
 /// Umlegen einfaerbt.
 fn mischen(a: i64, b: i64, t: f64) -> i64 {
-    // An den Enden unveraendert (samt Deckkraft): ein Uebergang, der gerade
-    // ruht, darf eine halbdurchsichtige Farbe nicht deckend machen.
-    if t <= 0.0 { return a; }
-    if t >= 1.0 { return b; }
-    // Auch die Deckkraft wird gemischt (farbraum::rgba: 0 = deckend). Bis
-    // 2026.53 fiel sie zwischen den Enden weg -- ein Glasknopf (#20FF0000)
-    // war mitten im Uebergang zum Fokus deckend rot.
-    let (ca, cb) = (crate::farbraum::rgba(a), crate::farbraum::rgba(b));
-    let k = |i: usize| (ca[i] as f64 + (cb[i] as f64 - ca[i] as f64) * t).round().clamp(0.0, 255.0) as u8;
-    crate::farbraum::aus_rgba(k(0), k(1), k(2), k(3))
+    // An den Enden unveraendert (samt Deckkraft), dazwischen wird auch die
+    // Deckkraft gemischt. Bis 2026.53 fiel sie zwischen den Enden weg -- ein
+    // Glasknopf (#20FF0000) war mitten im Uebergang zum Fokus deckend rot.
+    crate::farbraum::mischen(a, b, t)
 }
 
 /// Welche Schrift gilt: die eigene des Widgets, sonst die global aktive.
@@ -441,7 +435,8 @@ impl Kind {
         }
     }
     fn from_str(s: &str) -> Option<Kind> {
-        Some(match s {
+        // Gross/klein zaehlt nicht (`Button { ... }` in der Stildatei).
+        Some(match s.trim().to_ascii_lowercase().as_str() {
             "button" => Kind::Button, "label" => Kind::Label, "checkbox" => Kind::Checkbox,
             "slider" => Kind::Slider, "textinput" => Kind::TextInput, "panel" => Kind::Panel,
             "table" => Kind::Table, "radio" => Kind::Radio, "dropdown" => Kind::Dropdown,
@@ -917,13 +912,29 @@ fn zahl_erlaubt(text: &str, zahlen: u8) -> bool {
     true
 }
 
-fn parse_align(s: &str) -> Option<i8> {
-    Some(match s.to_lowercase().as_str() {
-        "links" | "left" => 0,
-        "mitte" | "zentriert" | "center" => 1,
-        "rechts" | "right" => 2,
-        _ => return None,
-    })
+/// Ein Element einer gui-Liste (Eintrag, Zeile, Knoten, Seite ...): im
+/// Bereich der Index, sonst ein Fehler in EINER Form -- bis 2026.54 fuenf
+/// Wortlaute, manche Abfragen lieferten still "" oder FALSE (Bericht 2, F8).
+pub(crate) fn element(fn_: &str, was: &str, i: i64, n: usize) -> Result<usize, String> {
+    if i >= 0 && (i as usize) < n { Ok(i as usize) } else { Err(crate::argument::index_ausserhalb(fn_, was, i, n)) }
+}
+
+/// Ausrichtung: EIN Leser fuer Widgets, Zellen, Spalten und Statusfelder
+/// (bis 2026.54 zwei: GUI_STATUSBAR_ADD kannte "zentriert" nicht, "" war
+/// einmal links, einmal ein Fehler; Bericht 2, E2).
+pub(crate) const AUSRICHTUNG: &crate::argument::Woerter = &[
+    ("left", &["links"]), ("center", &["mitte", "zentriert", "centre"]), ("right", &["rechts"])];
+
+/// "" = die Vorgabe (None), sonst 0 links, 1 mitte, 2 rechts.
+pub(crate) fn ausrichtung(fn_: &str, s: &str) -> Result<Option<i8>, String> {
+    if s.trim().is_empty() { return Ok(None); }
+    let k = crate::argument::optionswort(fn_, "Ausrichtung", s, AUSRICHTUNG)?;
+    Ok(AUSRICHTUNG.iter().position(|(n, _)| *n == k).map(|i| i as i8))
+}
+
+/// Die Ausrichtung als Wort, englisch ("" = Vorgabe).
+pub(crate) fn ausrichtung_name(a: i8) -> &'static str {
+    match a { 0 => "left", 1 => "center", 2 => "right", _ => "" }
 }
 
 /// Die Sortierregel der Tabelle an EINER Stelle: beide als Zahl lesbar =
@@ -2271,15 +2282,22 @@ const ZWEITNAMEN_EN: &[(&str, &str)] = &[
     ("file_form", "datei_form"),
     // Knopfarten
     ("default", "standard"), ("primary", "primaer"), ("success", "erfolg"), ("danger", "gefahr"),
+    ("warning", "warnung"),
     ("outline", "umriss"), ("flat", "flach"),
     // Formen
-    ("pill", "pille"), ("circle", "kreis"), ("diamond", "raute"), ("image", "bild"),
+    ("rectangle", "rechteck"), ("pill", "pille"), ("circle", "kreis"), ("diamond", "raute"), ("image", "bild"),
 ];
 
 /// Ein Wort der gui (Sinnbild, Knopfart, Form), klein und deutsch.
 pub(crate) fn gui_wort(name: &str) -> String {
     let n = name.trim().to_lowercase();
     ZWEITNAMEN_EN.iter().find(|(en, _)| *en == n).map(|(_, de)| de.to_string()).unwrap_or(n)
+}
+
+/// Das englische Wort zu einem gespeicherten deutschen (Getter, Regel 14):
+/// "primaer" -> "primary"; ohne Zweitnamen bleibt es ("link", "ping").
+pub(crate) fn gui_wort_englisch(de: &str) -> String {
+    ZWEITNAMEN_EN.iter().find(|(_, d)| *d == de).map(|(en, _)| en.to_string()).unwrap_or_else(|| de.to_string())
 }
 
 fn sinnbild_pruefen(name: &str, fn_: &str) -> Result<String, String> {
@@ -2917,8 +2935,12 @@ struct DropInfo {
 fn bildmodus_str(m: u8) -> &'static str {
     match m { 1 => "einpassen", 2 => "fuellen", 3 => "mitte", 4 => "kacheln", _ => "strecken" }
 }
+/// Der Modus englisch fuer GUI_IMAGE_MODE_GET (Regel 14).
+fn bildmodus_englisch(m: u8) -> &'static str {
+    match m { 1 => "fit", 2 => "fill", 3 => "center", 4 => "tile", _ => "stretch" }
+}
 fn bildmodus_parsen(s: &str) -> Option<u8> {
-    match s.to_ascii_lowercase().as_str() {
+    match s.trim().to_lowercase().as_str() {
         "strecken" | "stretch" => Some(0),
         "einpassen" | "fit" => Some(1),
         "fuellen" | "füllen" | "cover" | "fill" => Some(2),
@@ -3733,7 +3755,6 @@ impl Glanz {
     }
 }
 
-const GLANZ_SCHLUESSEL: &str = "farbe, dauer, pause, richtung, breite, staerke, rand, art";
 
 struct Menu {
     label: String,
@@ -3750,6 +3771,8 @@ struct Menu {
     /// Fenster, wo kein gebundenes trifft, -2 = auf einem Reiter der
     /// Reiterleiste (GUI_CONTEXT_TABS).
     ziel: i64,
+    /// Mit GUI_MENU_FREE freigegeben: leer, nirgends zu sehen, ein Grabstein.
+    frei: bool,
 }
 
 struct MenuItem {
@@ -4371,7 +4394,7 @@ impl Gui {
     // 2026.53 ging auch GUI_SET_TEXT auf ein zerstoertes Widget still durch.
     fn win_mut(&mut self, h: i64, fn_: &str) -> Result<&mut Window, String> {
         let w = self.windows.get_mut(h as usize).ok_or_else(|| format!("{}: ungueltiges GUI_WINDOW-Handle {}", fn_, h))?;
-        if !w.alive { return Err(format!("{}: das Fenster {} wurde mit GUI_WINDOW_FREE freigegeben", fn_, h)); }
+        if !w.alive { return Err(crate::handle::frei_meldung(fn_, "GUI_WINDOW", h, "GUI_WINDOW_FREE")); }
         Ok(w)
     }
     fn wdg(&self, h: i64, fn_: &str) -> Result<&Widget, String> {
@@ -4384,7 +4407,7 @@ impl Gui {
         let win = self.windows.get_mut(w).ok_or_else(|| format!("{}: ungueltiges GUI_WIDGET-Handle {}", fn_, h))?;
         let lebt = win.alive;
         let wd = win.widgets.get_mut(i).ok_or_else(|| format!("{}: ungueltiges GUI_WIDGET-Handle {}", fn_, h))?;
-        if !wd.alive { return Err(format!("{}: das Widget wurde mit GUI_WIDGET_FREE freigegeben", fn_)); }
+        if !wd.alive { return Err(crate::handle::frei_meldung(fn_, "GUI_WIDGET", h, "GUI_WIDGET_FREE")); }
         if !lebt { return Err(format!("{}: sein Fenster wurde mit GUI_WINDOW_FREE freigegeben", fn_)); }
         Ok(wd)
     }
@@ -4536,7 +4559,7 @@ impl Gui {
     /// wurde. Auch nach der Antwort lesbar: das Fenster bleibt als Tombstone.
     pub fn dialog_text(&self, h: i64) -> Result<String, String> {
         let w = self.windows.get(h as usize).filter(|_| h >= 0)
-            .ok_or("GUI_DIALOG_TEXT: ungueltiges GUI_WINDOW-Handle")?;
+            .ok_or_else(|| crate::handle::ungueltig("GUI_DIALOG_TEXT", "GUI_WINDOW", h))?;
         if !w.dlg { return Err("GUI_DIALOG_TEXT: das Fenster ist kein Dialog (GUI_PROMPT)".into()); }
         w.widgets.iter().find(|x| x.kind == Kind::TextInput).map(|x| x.text.clone())
             .ok_or_else(|| "GUI_DIALOG_TEXT: dieser Dialog hat kein Eingabefeld (nur GUI_PROMPT)".into())
@@ -4548,7 +4571,7 @@ impl Gui {
     pub fn window_modal(&mut self, win: i64, an: bool) -> Result<(), String> {
         let wi = win as usize;
         if win < 0 || wi >= self.windows.len() || !self.windows[wi].alive {
-            return Err(format!("GUI_WINDOW_MODAL: ungueltiges Fenster-Handle {}", win));
+            return Err(crate::handle::ungueltig("GUI_WINDOW_MODAL", "GUI_WINDOW", win));
         }
         if an {
             if self.windows[wi].dlg { return Err("GUI_WINDOW_MODAL: ein Dialog ist schon modal".into()); }
@@ -4612,7 +4635,7 @@ impl Gui {
     pub fn answer(&self, h: i64) -> Result<i64, String> {
         if h < 0 { return Ok(0); }
         let w = self.windows.get(h as usize)
-            .ok_or("GUI_ANSWER: ungueltiges GUI_WINDOW-Handle")?;
+            .ok_or_else(|| crate::handle::ungueltig("GUI_ANSWER", "GUI_WINDOW", h))?;
         if !w.dlg { return Err("GUI_ANSWER: das Fenster ist kein Dialog (GUI_DIALOG/GUI_PROMPT)".into()); }
         Ok(w.answer as i64)
     }
@@ -4687,7 +4710,7 @@ impl Gui {
             return Err("GUI_COLORPICKER_SET: das Widget ist kein GUI_COLORPICKER".into());
         }
         match einstellungen::schluessel("GUI_COLORPICKER_SET", key, einstellungen::COLORPICKER)? {
-            "deckkraft" => w.alpha_an = wert as i32 != 0,
+            "deckkraft" => w.alpha_an = wert != 0.0,
             _ => unreachable!("Tafel und Arme laufen auseinander"),
         }
         Ok(())
@@ -4703,7 +4726,7 @@ impl Gui {
             // 0 = Montag ... 6 = Sonntag. In Deutschland beginnt die Woche am
             // Montag, in den USA am Sonntag -- eine feste Wahl waere fuer die
             // eine Haelfte der Welt falsch.
-            "wochenbeginn" => w.wochenbeginn = (wert as i32).clamp(0, 6),
+            "wochenbeginn" => w.wochenbeginn = crate::argument::bereich(wert, 0.0, 6.0, "GUI_DATEPICKER_SET", "wochenbeginn")? as i32,
             _ => unreachable!("Tafel und Arme laufen auseinander"),
         }
         Ok(())
@@ -5232,13 +5255,13 @@ impl Gui {
     /// Ein Bild schwach hinter den Text legen (GUI_TEXTAREA_BACKGROUND).
     /// Es fuellt den Innenbereich eingepasst und rollt NICHT mit -- es ist
     /// Grund, kein Inhalt. `bild` < 0 nimmt es weg.
-    pub fn textarea_background(&mut self, h: i64, bild: i64, deckkraft: i64) -> Result<(), String> {
+    pub fn textarea_background(&mut self, h: i64, bild: i64, deckkraft: f64) -> Result<(), String> {
         let wd = self.wdg_mut(h, "GUI_TEXTAREA_BACKGROUND")?;
         if wd.kind != Kind::TextArea {
             return Err("GUI_TEXTAREA_BACKGROUND: erwartet einen Textbereich".into());
         }
         wd.hg_bild = if bild < 0 { -1 } else { bild };
-        wd.hg_deckkraft = deckkraft.clamp(0, 255) as u8;
+        wd.hg_deckkraft = (deckkraft.clamp(0.0, 1.0) * 255.0).round() as u8;
         Ok(())
     }
     pub fn textarea_set(&mut self, h: i64, key: &str, wert: f64) -> Result<(), String> {
@@ -5257,7 +5280,7 @@ impl Gui {
             // Aus per Vorgabe, damit die Tastatur-Navigation ueberall sonst
             // bleibt, wie sie ist.
             "tab_fuegt_ein" => wd.tab_fuegt_ein = n != 0,
-            "tabbreite" => wd.tabbreite = n.clamp(1, 16),
+            "tabbreite" => wd.tabbreite = crate::argument::bereich(n as f64, 1.0, 16.0, "GUI_TEXTAREA_SET", "tabbreite")? as i32,
             // Umbruch an Wortgrenzen -- fuer Notizen und Briefe, nicht fuer
             // Code. Mit Umbruch gibt es keinen waagerechten Versatz mehr.
             "umbruch" => { wd.umbruch = n != 0; if wd.umbruch { wd.scroll_x = 0; } }
@@ -5361,7 +5384,7 @@ impl Gui {
         // `self`, und beides gleichzeitig laesst der Compiler nicht zu.
         let (sx, sy, sw, sh) = (self.sk(wdg.x), self.sk(wdg.y), self.sk(wdg.w), self.sk(wdg.h));
         let w = self.windows.get_mut(wi).ok_or_else(|| format!("{}: ungueltiges GUI_WINDOW-Handle {}", fn_, win))?;
-        if !w.alive { return Err(format!("{}: das Fenster {} wurde mit GUI_WINDOW_FREE freigegeben", fn_, win)); }
+        if !w.alive { return Err(crate::handle::frei_meldung(fn_, "GUI_WINDOW", win, "GUI_WINDOW_FREE")); }
         // `color` wird hier BEWUSST nicht aus dem Thema gefuellt. Frueher wurde
         // die Textfarbe beim Anlegen kopiert und damit eingefroren: wer danach
         // das Thema wechselte, hatte Beschriftungen in der Farbe des alten --
@@ -5443,13 +5466,19 @@ impl Gui {
         s
     }
     /// Edge-String -> Bitmaske (leer/ungueltig -> Default L|T = 5).
-    fn anchor_mask(s: &str) -> u8 {
+    /// Anker aus Buchstaben l r t b ("lt", "lrtb"; Leerraum, Komma, + und |
+    /// trennen). "" = links oben. Bis 2026.54 fiel alles Unbekannte still auf
+    /// "lt" zurueck, "oben" hiess unten (das b), "rechts" rechts oben
+    /// (Bericht 2, E2).
+    pub(super) fn anker_lesen(s: &str, fn_: &str) -> Result<u8, String> {
         let mut a = 0u8;
         for c in s.chars() {
             match c { 'l' | 'L' => a |= 1, 'r' | 'R' => a |= 2,
-                      't' | 'T' => a |= 4, 'b' | 'B' => a |= 8, _ => {} }
+                      't' | 'T' => a |= 4, 'b' | 'B' => a |= 8,
+                      ' ' | ',' | '+' | '|' => {}
+                      _ => return Err(format!("{}: Anker '{}' -- erwartet Buchstaben l, r, t, b (links, rechts, oben, unten), z.B. \"lt\" oder \"lrtb\"", fn_, s)) }
         }
-        if a == 0 { 5 } else { a }
+        Ok(if a == 0 { 5 } else { a })
     }
 
     /// Widgets eines Fensters relativ zur Basisgroesse neu anordnen (Anchoring).
@@ -5535,18 +5564,19 @@ impl Gui {
         let n = "GUI_WINDOW_GLOW_SET";
         let w = self.win_mut(h, n)?;
         let brauche = |z: Option<f64>| z.ok_or_else(|| format!("{}: '{}' erwartet eine Zahl", n, key));
-        match key.to_lowercase().as_str() {
-            "farbe" | "color" => w.glanz.farbe = brauche(zahl)? as i64,
-            "dauer" | "duration" => {
+        match einstellungen::schluessel(n, key, einstellungen::GLANZ)? {
+            "farbe" => w.glanz.farbe = brauche(zahl)? as i64,
+            "dauer" => {
                 let d = brauche(zahl)?;
                 if !(d > 0.0) { return Err(format!("{}: die Dauer muss groesser als 0 ms sein", n)); }
                 w.glanz.dauer = (d / 1000.0) as f32;
             }
-            "pause" | "wiederholen" | "repeat" => w.glanz.pause = (brauche(zahl)?.max(0.0) / 1000.0) as f32,
-            "breite" | "width" => w.glanz.breite = brauche(zahl)?.clamp(0.05, 2.0) as f32,
-            "staerke" | "strength" | "intensity" => w.glanz.staerke = brauche(zahl)?.clamp(0.0, 1.0) as f32,
-            "rand" | "border" => w.glanz.rand = brauche(zahl)? != 0.0,
-            "art" | "kind" | "style" => {
+            // Ausserhalb ein Fehler, nicht still geklemmt (Regel 13).
+            "pause" => w.glanz.pause = (crate::argument::nicht_negativ(brauche(zahl)?, n, "pause")? / 1000.0) as f32,
+            "breite" => w.glanz.breite = crate::argument::bereich(brauche(zahl)?, 0.05, 2.0, n, "breite")? as f32,
+            "staerke" => w.glanz.staerke = crate::argument::bereich(brauche(zahl)?, 0.0, 1.0, n, "staerke")? as f32,
+            "rand" => w.glanz.rand = brauche(zahl)? != 0.0,
+            "art" => {
                 w.glanz.art = match (zahl, text.to_lowercase().as_str()) {
                     (_, "streif" | "stripe" | "band") => 0,
                     (_, "lampe" | "taschenlampe" | "licht" | "lamp" | "flashlight" | "spot") => 1,
@@ -5555,7 +5585,7 @@ impl Gui {
                     _ => return Err(format!("{}: art ist streif, lampe oder rahmen (nicht '{}')", n, text)),
                 };
             }
-            "richtung" | "direction" => {
+            _ => {
                 let r = match (zahl, text.to_lowercase().as_str()) {
                     (_, "rechts" | "right") => 0,
                     (_, "links" | "left") => 1,
@@ -5566,7 +5596,6 @@ impl Gui {
                 };
                 w.glanz.richtung = r;
             }
-            _ => return Err(format!("{}: unbekannter Schluessel '{}' (bekannt: {})", n, key, GLANZ_SCHLUESSEL)),
         }
         Ok(())
     }
@@ -5594,7 +5623,7 @@ impl Gui {
         Ok(())
     }
     pub fn window_get_zoom(&self, h: i64) -> Result<f64, String> {
-        let w = self.windows.get(h as usize).ok_or("GUI_WINDOW_GET_ZOOM: ungueltiges GUI_WINDOW-Handle")?;
+        let w = self.windows.get(h as usize).ok_or_else(|| crate::handle::ungueltig("GUI_WINDOW_GET_ZOOM", "GUI_WINDOW", h))?;
         Ok(w.zoom as f64)
     }
     /// Der Faktor, mit dem ein Fenster gerade gezeichnet wird (1 ohne Zoom
@@ -5693,7 +5722,7 @@ impl Gui {
     pub fn window_native(&mut self, g: Option<&mut Graphics>, h: i64, an: bool) -> Result<bool, String> {
         let wi = h as usize;
         let w = self.windows.get(wi).filter(|w| w.alive)
-            .ok_or_else(|| "GUI_WINDOW_NATIVE: ungueltiges GUI_WINDOW-Handle".to_string())?;
+            .ok_or_else(|| crate::handle::ungueltig("GUI_WINDOW_NATIVE", "GUI_WINDOW", h))?;
         if an == (w.nativ != 0) { return Ok(an); }
         let Some(g) = g else { return Ok(false) };
         if an {
@@ -5719,14 +5748,14 @@ impl Gui {
     /// GUI_WINDOW_IS_NATIVE(win): ist es gerade ein echtes OS-Fenster?
     pub fn window_is_native(&self, h: i64) -> Result<bool, String> {
         self.windows.get(h as usize).map(|w| w.alive && w.nativ != 0)
-            .ok_or_else(|| "GUI_WINDOW_IS_NATIVE: ungueltiges GUI_WINDOW-Handle".to_string())
+            .ok_or_else(|| crate::handle::ungueltig("GUI_WINDOW_IS_NATIVE", "GUI_WINDOW", h))
     }
     /// GUI_WINDOW_NATIVE_SCALE(win): um wie viel das native Fenster auf
     /// seinem Schirm groesser gezeichnet wird als im Hauptfenster (Dichte
     /// seines Schirms durch die des Hauptfensters). 1.0 im Hauptfenster.
     pub fn window_native_scale(&self, g: Option<&Graphics>, h: i64) -> Result<f64, String> {
         let w = self.windows.get(h as usize).filter(|w| w.alive)
-            .ok_or_else(|| "GUI_WINDOW_NATIVE_SCALE: ungueltiges GUI_WINDOW-Handle".to_string())?;
+            .ok_or_else(|| crate::handle::ungueltig("GUI_WINDOW_NATIVE_SCALE", "GUI_WINDOW", h))?;
         Ok(match (g, w.nativ) { (Some(g), id) if id != 0 => g.nativ_massstab(id) as f64, _ => 1.0 })
     }
     /// Einmal je Bild, vor der Bedienung: was das System an den nativen
@@ -5879,7 +5908,7 @@ impl Gui {
     }
     pub fn window_closed(&self, h: i64) -> Result<bool, String> {
         Ok(self.windows.get(h as usize)
-            .ok_or("GUI_WINDOW_CLOSED: ungueltiges GUI_WINDOW-Handle")?.close_clicked)
+            .ok_or_else(|| crate::handle::ungueltig("GUI_WINDOW_CLOSED", "GUI_WINDOW", h))?.close_clicked)
     }
 
     // --- Widget-Konstruktoren ---

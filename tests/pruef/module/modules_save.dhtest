@@ -318,7 +318,7 @@ DIM s AS SAVE_HANDLE
 s = SAVE_NEW()
 SAVE_SET_BOOL(s, "k", 1)
 --- fehler
-SAVE_SET_BOOL: erwartet BOOLEAN, erhalten INTEGER
+SAVE_SET_BOOL: erwartet BOOLEAN (Arg 3), erhalten INTEGER -- Aufruf: SAVE_SET_BOOL(s: ?, key: STRING, value: BOOLEAN)
 
 
 === exists und load or new finden den mitgelieferten stand wie load
@@ -359,9 +359,9 @@ CATCH e
 END TRY
 --- erwartet
 2
-SAVE_GET_INT_OR: erwartet INTEGER, erhalten STRING
-SAVE_GET_BOOL_OR: erwartet BOOLEAN, erhalten STRING
-SAVE_GET_FLOAT_OR: erwartet STRING, erhalten INTEGER
+SAVE_GET_INT_OR: erwartet INTEGER (Arg 3), erhalten STRING
+SAVE_GET_BOOL_OR: erwartet BOOLEAN (Arg 3), erhalten STRING
+SAVE_GET_FLOAT_OR: erwartet STRING (Arg 2), erhalten INTEGER
 
 === ein spielstand mit bom laedt
 ' SAVE_LOAD liest jetzt wie jede Textdatei (text_lesen): eine BOM vorn bricht

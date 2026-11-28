@@ -333,10 +333,15 @@ fn vm_top(stack: &[Value]) -> R<&Value> {
         .ok_or_else(|| "VM: Stack underflow (kaputter/inkompatibler Bytecode?)".to_string())
 }
 
-// Arg-Helfer fuer die Modul-Dispatcher (db/net/html/serial/usb/wifi/bt) --
-// die Regeln stehen in `argument.rs`.
-fn bi_int(a: &[Value], i: usize, fn_: &str) -> R<i64> { crate::argument::a_int(a, i, fn_) }
-fn bi_str<'x>(a: &'x [Value], i: usize, fn_: &str) -> R<&'x str> { crate::argument::a_text(a, i, fn_) }
+// Die Argument-Regeln fuer alle Familien (argument.rs) -- bis Pruefrunde 2
+// hiessen sie hier bi_int/bi_str/bi_num/bi_bool (Bericht 2, G6).
+#[allow(unused_imports)]
+pub(crate) use crate::argument::{a_int, a_num, a_schalter, a_text};
+thread_local! {
+    /// (geschriebener Name, Name im Index) des letzten umbenannten Fehlers.
+    pub(crate) static ZULETZT_UMBENANNT: std::cell::RefCell<Option<(String, String)>> = const { std::cell::RefCell::new(None) };
+}
+
 /// Den Befehlsnamen vorn in einer Meldung (`ALT: ...`, `ALT ...`) und in
 /// Anfuehrungszeichen (`'ALT'`) durch den geschriebenen ersetzen. Die
 /// Laufzeit kennt nur den alten Namen; mit und ohne `$` gilt er als derselbe.
@@ -345,6 +350,10 @@ pub(crate) fn builtin_name_einsetzen(e: String, alt: &str, neu: &str) -> String 
     let neu_g = neu.to_uppercase();
     let ohne = alt_g.trim_end_matches('$').to_string();
     let formen = [alt_g.clone(), ohne.clone(), format!("{}$", ohne)];
+    // Fuer die Aufrufform an der Ausgabe (`mit_signatur`): welcher Befehl des
+    // Index hinter dem geschriebenen Namen steht. Bis 2026.54 fehlte sie bei
+    // `IMPORT "json" AS j` -- J_PARSE steht nicht im Index (Bericht 2, D7).
+    ZULETZT_UMBENANNT.with(|z| *z.borrow_mut() = Some((neu_g.clone(), alt_g.clone())));
     let mut aus = e;
     for f in &formen {
         if let Some(rest) = aus.strip_prefix(f.as_str()) {
@@ -365,13 +374,10 @@ pub(crate) fn builtin_name_einsetzen(e: String, alt: &str, neu: &str) -> String 
 /// an Stelle `i` -- ohne es None (der Befehl bleibt dann beim Text).
 fn code_basis(a: &[Value], i: usize, fn_: &str) -> R<Option<std::path::PathBuf>> {
     if a.len() <= i { return Ok(None); }
-    let b = bi_str(a, i, fn_)?;
+    let b = a_text(a, i, fn_)?;
     Ok(Some(if b.is_empty() { std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")) }
             else { std::path::PathBuf::from(b) }))
 }
-fn bi_num(a: &[Value], i: usize, fn_: &str) -> R<f64> { crate::argument::a_num(a, i, fn_) }
-/// Ein Schalter: BOOLEAN oder Zahl (`argument::schalter`).
-fn bi_bool(a: &[Value], i: usize, fn_: &str) -> R<bool> { crate::argument::a_schalter(a, i, fn_) }
 #[cfg(feature = "db")]
 fn db_params(args: &[Value], fn_: &str) -> R<Vec<crate::db::Param>> {
     args.iter().map(|v| crate::db::dh_to_sql(v, fn_)).collect()
@@ -574,6 +580,45 @@ pub(crate) fn braucht_zeile(name: &str) -> bool {
 /// Zahl der Befehlsfamilien in `Vm::familie_rufen`; die letzte sind die reinen.
 pub(crate) const BUILTIN_FAMILIEN: u8 = 34;
 
+
+/// Der Name einer eigenen Funktion vorn in einer Meldung, wie er im
+/// Quelltext steht ("RECHNE: erwartet 1 Argument(e)" -> "Rechne: ...").
+/// Nur, wenn es ein Name des Programms ist und kein Builtin (Bericht 2, D3).
+pub fn namen_einsetzen(msg: &str, namen: &std::collections::HashMap<String, String>) -> String {
+    let Some((kopf, rest)) = msg.split_once(": ") else { return msg.to_string() };
+    if kopf.is_empty() || !kopf.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '.') { return msg.to_string(); }
+    let klein = kopf.to_lowercase();
+    if crate::compiler::is_known_builtin(&klein) { return msg.to_string(); }
+    // Ein Zweitname eines Befehls (`j_parse` bei `IMPORT "json" AS j`) ist
+    // kein eigener Name des Programms -- er bleibt in der Form des Befehls.
+    if ZULETZT_UMBENANNT.with(|z| z.borrow().as_ref().is_some_and(|(neu, _)| neu.eq_ignore_ascii_case(kopf))) {
+        return msg.to_string();
+    }
+    // "Klasse.Methode": jede Haelfte fuer sich.
+    let geschrieben: Option<String> = if klein.contains('.') {
+        let teile: Vec<String> = klein.split('.').map(|t| namen.get(t).cloned().unwrap_or_else(|| t.to_string())).collect();
+        Some(teile.join("."))
+    } else { namen.get(&klein).cloned() };
+    match geschrieben { Some(g) => format!("{}: {}", g, rest), None => msg.to_string() }
+}
+
+/// Modulwoerter, mit denen Meldungen aus den Rechenkernen beginnen
+/// ("USB: hidapi-Init fehlgeschlagen", "WIFI: 'netsh' nicht gefunden"). Im
+/// Fehlerweg wird daraus der gerufene Befehl -- bis 2026.54 sagten 36
+/// Meldungen nur das Modul (Bericht 2, C3). Keines davon ist selbst ein
+/// Befehl; eine Meldung mit einem echten Befehlsnamen vorn (auch aus einem
+/// Rueckruf) bleibt, wie sie ist.
+const MODUL_VORN: &[&str] = &["USB", "WIFI", "BT", "WEBCAM", "FIRMATA", "MDNS", "MIDI", "IMAGE",
+    "TWEEN", "ANIM_FSM", "SPRITE"];
+
+fn befehl_vorn(name: &str, e: String) -> String {
+    match e.split_once(": ") {
+        Some((kopf, rest)) if MODUL_VORN.contains(&kopf) => format!("{}: {}", name.to_uppercase(), rest),
+        _ => e,
+    }
+}
+
+
 /// Ruft ein reines Builtin auf und faengt einen evtl. Rust-Panic ab (z.B.
 /// Index-out-of-bounds bei zu wenigen Argumenten in variadischen Builtins),
 /// damit ein Tippfehler im DH-Programm NICHT die Runtime abstuerzen laesst,
@@ -732,7 +777,7 @@ impl DebugState {
 /// PROCESS_START fuer seine Kinder (prozess.rs); einmal gelesen.
 fn live_ausgabe() -> bool {
     static LIVE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *LIVE.get_or_init(|| std::env::var("DHRT_LIVE").map(|v| v == "1").unwrap_or(false))
+    *LIVE.get_or_init(|| crate::umgebung::schalter("DHRT_LIVE"))
 }
 
 /// stdout ist ein Terminal: dann geht jede PRINT-Zeile sofort hinaus
@@ -826,6 +871,11 @@ pub struct Vm<'p> {
     // genau diesem THROW stammt und nicht von einem frueheren.
     throw_code: String,
     throw_active: bool,
+    /// Kam der letzte Fehler aus einem THROW des Programms? Dann gehoert sein
+    /// Text dem Programm und wird an der Ausgabe nicht uebersetzt (Bericht 2,
+    /// D6: `THROW "Kunde: erwartet Zahl"` kam englisch als "Kunde: expected a
+    /// number" an).
+    fehler_von_throw: bool,
     /// Von FIN_END gesetzt: der naechste Fehler ist ein WEITERgeworfener und
     /// bringt seine Angaben (Zeile, Code) schon mit.
     rethrow: bool,
@@ -935,7 +985,10 @@ pub struct Vm<'p> {
     mqtt_wille: Option<crate::mqtt::Wille>,
     /// MQTT_TLS_CA: eigene CA (PEM) fuer jedes folgende MQTT_CONNECT mit mqtts://.
     #[cfg(feature = "net")]
-    mqtt_ca: Option<String>,
+    /// Eigene CA (PEM) fuer mqtts://, wss:// und https:// -- NET_SET_TLS_CA
+    /// (alter Name MQTT_TLS_CA). Bis 2026.54 galt sie nur fuer MQTT,
+    /// WS_CONNECT nahm fest die oeffentlichen Wurzeln (Bericht 2, G5).
+    tls_ca: Option<String>,
     /// Modul `httpd` -- laufende Webserver (Tombstone-Vec wie ueberall:
     /// eine vergebene Nummer bleibt gueltig, auch wenn ein frueherer
     /// Server schon gestoppt wurde).
@@ -1131,7 +1184,8 @@ impl<'p> Vm<'p> {
             pool_stacks: Vec::new(),
             rahmen: Vec::new(),
             #[cfg(feature = "jit")]
-            jit: if std::env::var("DHRT_JIT").map_or(true, |v| v != "aus") {
+            // DHRT_JIT=aus (oder 0/off/false) laesst nur die VM rechnen.
+            jit: if crate::umgebung::var("DHRT_JIT").map_or(true, |v| !crate::umgebung::ist_aus(&v)) {
                 match crate::jit::Jit::neu(prog) {
                     Ok(j) => Some(j),
                     // Uebersetzen scheiterte: melden, dann laeuft alles in der VM.
@@ -1148,13 +1202,14 @@ impl<'p> Vm<'p> {
             error_code: String::new(),
             throw_code: String::new(),
             throw_active: false,
+            fehler_von_throw: false,
             rethrow: false,
             assert_geprueft: 0,
             assert_fehler: 0,
             assert_sammeln: false,
-            shell_auftraege: Default::default(),
+            shell_auftraege: crate::hintergrund::Auftraege::neu("SHELL_JOB"),
             prozesse: Vec::new(),
-            task_auftraege: Default::default(),
+            task_auftraege: crate::hintergrund::Auftraege::neu("TASK_JOB"),
             fenster: Default::default(), eltern: None, eltern_geprueft: false,
             shell_letzter_code: 0,
             shell_letzter_fehler: String::new(),
@@ -1188,7 +1243,7 @@ impl<'p> Vm<'p> {
             #[cfg(feature = "db")]
             db_results: Vec::new(),
             #[cfg(feature = "db")]
-            db_auftraege: Default::default(),
+            db_auftraege: crate::hintergrund::Auftraege::neu("DB_JOB"),
             #[cfg(feature = "net")]
             tcp_listeners: Vec::new(),
             #[cfg(feature = "net")]
@@ -1200,7 +1255,7 @@ impl<'p> Vm<'p> {
             #[cfg(feature = "net")]
             mqtt_wille: None,
             #[cfg(feature = "net")]
-            mqtt_ca: None,
+            tls_ca: None,
             httpd_server: Vec::new(),
             #[cfg(feature = "pdf")]
             pdf_dok: Vec::new(),
@@ -1224,7 +1279,7 @@ impl<'p> Vm<'p> {
             #[cfg(feature = "http")]
             http_timeout: 10_000,
             #[cfg(feature = "http")]
-            http_abrufe: crate::html::Abrufe::default(),
+            http_abrufe: crate::html::Abrufe::neu("HTTP_JOB"),
             #[cfg(feature = "midi")]
             midi_ins: Vec::new(),
             #[cfg(all(feature = "video", feature = "graphics"))]
@@ -1385,6 +1440,12 @@ impl<'p> Vm<'p> {
     /// lesen -- das konsumiert die VM.
     pub fn exit_code(&self) -> Option<i32> {
         self.exit_code
+    }
+
+    /// Kam der Fehler, der den Lauf beendet, aus einem THROW? (Vor
+    /// `take_output()` lesen.)
+    pub fn fehler_von_throw(&self) -> bool {
+        self.fehler_von_throw
     }
 
     /// Hinweis fuers Programmende, oder None. Siehe `Graphics::nie_gezeigt`.
@@ -1966,7 +2027,7 @@ impl<'p> Vm<'p> {
         let v = self.plus(a, b)?;
         // Ab hier wie STORE_FIELD.
         let s = self_obj.ok_or_else(|| format!("STORE_FIELD '{}' ausserhalb Methodenkontext", name))?;
-        let Value::Instance(rc) = s else { return Err("STORE_FIELD: self ist keine Instanz".into()) };
+        let Value::Instance(rc) = s else { return Err("Feld setzen: hier gibt es kein Self -- ein Feld setzt nur eine Methode".into()) };
         let langsam_ty = {
             let mut rcb = rc.borrow_mut();
             let i = feld_platz(instr, &rcb, name)
@@ -2270,15 +2331,22 @@ impl<'p> Vm<'p> {
     /// des Ergebnisses + 1 (0 = keine), gemerkt je Aufrufstelle
     /// (`Instr::merk`, `model::func_bauen`).
     pub(crate) fn builtin_rufen(&mut self, name: &str, a: &[Value], merk: &std::cell::Cell<u8>, liefert: usize) -> R<Value> {
-        let v = if a.iter().any(|v| matches!(v, Value::Handle(..))) && !crate::handle::roh(name) {
+        let r = if a.iter().any(|v| matches!(v, Value::Handle(..))) && !crate::handle::roh(name) {
             let a = crate::handle::auspacken(name, a)?;
-            panik_fangen(name, a.len(), || self.builtin_rufen_innen(name, &a, merk))?
+            panik_fangen(name, a.len(), || self.builtin_rufen_innen(name, &a, merk))
         } else {
-            panik_fangen(name, a.len(), || self.builtin_rufen_innen(name, a, merk))?
+            panik_fangen(name, a.len(), || self.builtin_rufen_innen(name, a, merk))
         };
-        match v {
-            Value::Int(n) if liefert != 0 && n >= 0 => Ok(Value::Handle((liefert - 1) as u16, n)),
-            v => Ok(v),
+        match r {
+            Ok(v) => Ok(crate::handle::taggen(v, liefert)),
+            // Fehlt dem Befehl ein Feature, sagt die Meldung DAS -- vor
+            // jeder Argumentpruefung, und in dem Satz, den `dhrt --fehlende`
+            // erkennt (bau.rs). Nur im Fehlerweg: der gelungene Aufruf zahlt
+            // nichts dafuer.
+            Err(e) => Err(match crate::bau::befehl_fehlt(name) {
+                Some(f) if !crate::bau::fehlt_im_bau(&e) => crate::bau::fehlt_meldung(name, f),
+                _ => crate::handle::wert_statt_handle(name, a).unwrap_or_else(|| befehl_vorn(name, e)),
+            }),
         }
     }
 
@@ -2314,7 +2382,7 @@ impl<'p> Vm<'p> {
             3 => self.try_scene(name, a),
             4 => self.try_coro(name, a),
             5 => self.try_timer(name, a),
-            6 => self.try_zeit(name, a),
+            6 => Self::try_zeit(name, a),
             7 => self.try_os(name, a),
             8 => self.try_hintergrund(name, a),
             9 => self.try_db(name, a),
@@ -2548,6 +2616,7 @@ impl<'p> Vm<'p> {
                         } else {
                             String::new()
                         };
+                        self.fehler_von_throw = self.throw_active;
                         self.throw_active = false;
                     }
                     // Erst der innerste Rahmen, dann nach aussen -- wie frueher,
@@ -3690,7 +3759,7 @@ impl<'p> Vm<'p> {
                             let cv = coerce(v, &ty, &format!("Zuweisung an Feld {}", name))?;
                             rc.borrow_mut().fields[i] = cv;
                         }
-                    } else { return Err("STORE_FIELD: self ist keine Instanz".into()); }
+                    } else { return Err("Feld setzen: hier gibt es kein Self -- ein Feld setzt nur eine Methode".into()); }
                 }
                 op::LOAD_MEMBER => {
                     // Der langsame Weg liegt in `member_laden` (eigene
@@ -3995,7 +4064,7 @@ impl<'p> Vm<'p> {
                     if !(0..64).contains(&y) { return Err(format!("SHR: Schiebeweite muss 0..63 sein, erhalten {}", y)); }
                     stack.push(Value::Int(x >> y));
                 }
-                op::BNOT => { let v = vm_pop(stack)?; match v { Value::Int(i) => stack.push(Value::Int(!i)), _ => return Err("BNOT erwartet INTEGER".into()) } }
+                op::BNOT => { let v = vm_pop(stack)?; match v { Value::Int(i) => stack.push(Value::Int(!i)), other => return Err(format!("Operator 'BNOT': erwartet INTEGER, erhalten {}", other.type_name())) } }
 
 
                 // --- Tupel ---
@@ -4023,7 +4092,7 @@ impl<'p> Vm<'p> {
                         }
                         for v in items.iter().rev() { stack.push(v.clone()); }
                     } else {
-                        return Err(format!("UNPACK_TUPLE: Erwartet TUPLE, erhalten {}", t.type_name()));
+                        return Err(format!("Tupel entpacken: rechts steht kein TUPLE, sondern {}", t.type_name()));
                     }
                 }
                 op::BUILD_TUPLE_DYN => {
@@ -4506,22 +4575,22 @@ impl<'p> Vm<'p> {
         self.err_line_set = true;
     }
 
-    fn scene_top(&self) -> R<&(String, HashMap<String, Value>)> {
-        self.scene_stack.last().ok_or_else(|| "Scene-Stack ist leer - SCENE_PUSH oder SCENE_SWITCH zuerst".to_string())
+    // Mit dem Befehl vorn (bis 2026.54 "Scene-Stack ist leer" ohne ihn,
+    // Bericht 2, C3).
+    fn scene_top(&self, fn_: &str) -> R<&(String, HashMap<String, Value>)> {
+        self.scene_stack.last().ok_or_else(|| format!("{}: keine Szene offen -- erst SCENE_PUSH oder SCENE_SWITCH", fn_))
     }
-    fn scene_top_mut(&mut self) -> R<&mut (String, HashMap<String, Value>)> {
-        self.scene_stack.last_mut().ok_or_else(|| "Scene-Stack ist leer - SCENE_PUSH oder SCENE_SWITCH zuerst".to_string())
+    fn scene_top_mut(&mut self, fn_: &str) -> R<&mut (String, HashMap<String, Value>)> {
+        self.scene_stack.last_mut().ok_or_else(|| format!("{}: keine Szene offen -- erst SCENE_PUSH oder SCENE_SWITCH", fn_))
     }
 
-    /// Gemeinsamer Handle-Lookup fuer die Netz-/Hardware-Module (db/net/serial/
-    /// usb/bt): `vec[idx]` als `Some(_)`, sonst ein einheitlich formatierter
-    /// Fehler `"{modul}: {was} {idx}"`. `was` traegt bewusst den vollen,
-    /// modulspezifischen Wortlaut (z.B. "getrenntes BT_HANDLE" vs.
-    /// "geschlossenes DB_CONN-Handle") -- nur das Lookup-Skelett war dupliziert.
+    /// Gemeinsamer Handle-Lookup fuer die Netz-/Geraete-Module: `vec[idx]`
+    /// nach der Handle-Regel (`handle::griff`): eine Nummer, die es nie gab,
+    /// und eine geschlossene melden verschiedene Saetze, mit der Art, wie
+    /// TYPEOF sie nennt, und dem Befehl, der schliesst.
     #[cfg(any(feature = "db", feature = "net", feature = "serial", feature = "usb", feature = "bt"))]
-    fn handle_get<'a, T>(vec: &'a [Option<T>], idx: i64, modul: &str, was: &str) -> R<&'a T> {
-        vec.get(idx as usize).and_then(|o| o.as_ref())
-            .ok_or_else(|| format!("{}: {} {}", modul, was, idx))
+    fn handle_get<'a, T>(vec: &'a [Option<T>], idx: i64, fn_: &str, art: &str, frei: &str) -> R<&'a T> {
+        crate::handle::griff(vec, idx, fn_, art, frei)
     }
     /// Ist der Platz schon freigegeben (es gab ihn, jetzt ist er leer)? Dann
     /// ist ein weiteres Freigeben still (die Handle-Regel, CLAUDE.md) -- ein
@@ -4533,9 +4602,8 @@ impl<'p> Vm<'p> {
     // Ohne Feature-Gate: `pdf` und `xlsx` brauchen denselben Helfer und
     // haengen an keinem Feature -- ein Konsolenprogramm soll eine Rechnung
     // schreiben koennen, ohne dass das Netz mit eingebaut ist.
-    fn handle_get_mut<'a, T>(vec: &'a mut [Option<T>], idx: i64, modul: &str, was: &str) -> R<&'a mut T> {
-        vec.get_mut(idx as usize).and_then(|o| o.as_mut())
-            .ok_or_else(|| format!("{}: {} {}", modul, was, idx))
+    fn handle_get_mut<'a, T>(vec: &'a mut [Option<T>], idx: i64, fn_: &str, art: &str, frei: &str) -> R<&'a mut T> {
+        crate::handle::griff_mut(vec, idx, fn_, art, frei)
     }
 
 }

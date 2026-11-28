@@ -60,7 +60,7 @@ pub fn text(de: &'static str, en: &'static str) -> &'static str {
 /// vorher galt ohne `DHRT_LANG` immer Deutsch, und wer kein Deutsch las,
 /// musste die Variable erst finden). `RUNTIME_LANGUAGE$()` im Programm.
 pub fn sprache() -> &'static str {
-    match std::env::var("DHRT_LANG") {
+    match crate::umgebung::var("DHRT_LANG") {
         Ok(s) if !s.trim().is_empty() => {
             let s = s.trim().to_ascii_lowercase();
             if s == "en" || s.starts_with("en_") || s.starts_with("en-") { "en" } else { "de" }
@@ -81,7 +81,7 @@ fn system_deutsch() -> bool { systemsprache() == "de" }
 /// `DHRT_SYSTEM_LANG` ersetzt sie -- fuer Pruefungen, die ein fremdes System
 /// spielen. `SYSTEM_LANGUAGE$()` im Programm.
 pub fn systemsprache() -> String {
-    if let Ok(s) = std::env::var("DHRT_SYSTEM_LANG") {
+    if let Ok(s) = crate::umgebung::var("DHRT_SYSTEM_LANG") {
         if !s.trim().is_empty() { return kuerzel(&s); }
     }
     static S: OnceLock<String> = OnceLock::new();
@@ -302,6 +302,25 @@ fn vorlage_bauen(de: &str, en: &str) -> Option<Vorlage> {
     let gewicht = teile.iter().map(|t| t.chars().count()).sum();
     Some(Vorlage { englisch: en.to_string(),
                    muster: Regex::new(&muster).ok()?, anker, gewicht })
+}
+
+/// Passt die Vorlage `de` als GANZES auf `text`? Fuer `dhrt pruef
+/// meldungen`: eine Vorlage, die auf kein Literal des Quelltexts passt, ist
+/// verwaist -- auch wenn jedes ihrer Stuecke irgendwo vorkommt (Bericht 2,
+/// D2: `{}: erwartet {} oder {} Argument(e), erhalten {}` galt als belegt).
+/// Gesucht wird auch IN einem Literal: eine Vorlage fuer ein Stueck
+/// ("Meintest du {}?") steht meist in einem laengeren. Liefert eine Probe,
+/// die das Muster einmal baut; das laengste feste Stueck filtert vor.
+pub fn vorlage_probe(de: &str) -> Option<impl Fn(&str) -> bool> {
+    let teile = stuecke(&de.replace("[[", "").replace("]]", ""));
+    let mut muster = String::from("(?s)");
+    for (i, t) in teile.iter().enumerate() {
+        if i > 0 { muster.push_str("(.*?)"); }
+        muster.push_str(&regex::escape(t));
+    }
+    let anker = teile.iter().max_by_key(|t| t.len()).cloned().unwrap_or_default();
+    let r = Regex::new(&muster).ok()?;
+    Some(move |text: &str| text.contains(anker.as_str()) && r.is_match(text))
 }
 
 pub fn vorlagen() -> &'static [Vorlage] {

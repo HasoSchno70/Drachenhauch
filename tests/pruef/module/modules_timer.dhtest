@@ -50,11 +50,14 @@ warte(40)
 TIMER_UPDATE()
 PRINT TIMER_ACTIVE(id)
 TIMER_CANCEL(id)
-TIMER_CANCEL(999)
+' Doppelt abbrechen ist still; eine Nummer, die es nie gab, ist ein Fehler
+' (die Handle-Regel; bis 2026.54 war auch sie still, Bericht 2, A3).
+TRY : TIMER_CANCEL(999) : PRINT "still" : CATCH e : PRINT e : END TRY
 --- erwartet
 tick
 tick
 FALSE
+TIMER_CANCEL: ungueltiges TIMER_HANDLE 999
 
 === after zero fires on next update
 IMPORT "timer"
@@ -108,10 +111,10 @@ CATCH e
     PRINT e
 END TRY
 --- erwartet
-TIMER_AFTER: ms muss >= 0 sein
+TIMER_AFTER: eine Dauer in ms ist eine Zahl >= 0 (Arg 1), erhalten -1
 TIMER_EVERY: ms muss > 0 sein
 TIMER_AFTER: erwartet FUNCREF (Arg 2)
-COOLDOWN: ms muss >= 0 sein
+COOLDOWN: eine Dauer in ms ist eine Zahl >= 0 (Arg 2), erhalten -1
 
 === callback may register new timer
 IMPORT "timer"

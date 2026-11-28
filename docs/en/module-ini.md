@@ -37,7 +37,7 @@ all of that, and whoever knows the language therefore knows this module too.
 | `INI_PARSE(text$)` → MAP OF STRING | from a string |
 | `INI_LOAD(path$[, encoding$])` → MAP OF STRING | from a file |
 | `INI_TEXT$(m)` → STRING | back into INI text |
-| `INI_SAVE(path$, m[, encoding$])` | to a file |
+| `INI_SAVE(path$, m[, encoding$])` | to a file; also `INI_SAVE(m, path$)` (rule 13) |
 
 ## Example
 

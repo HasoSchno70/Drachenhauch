@@ -248,4 +248,4 @@ END TRY
 --- erwartet
 WS_CONNECT: "http://127.0.0.1/" ist keine WebSocket-Adresse (ws://... oder wss://...)
 WS_CONNECT: keine Verbindung zu 127.0.0.1:1 --
-WS_SEND: ungueltiges/geschlossenes WEBSOCKET 5
+WS_SEND: ungueltiges WEBSOCKET-Handle 5

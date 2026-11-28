@@ -5,13 +5,13 @@
 IMPORT "html"
 HTTP_SET_HEADER("X-Bad", "a" + CHR$(13) + CHR$(10) + "X-Rein: ja")
 --- fehler
-HTTP: der Wert der Kopfzeile 'X-Bad' enthaelt einen Zeilenumbruch -- damit liessen sich weitere Kopfzeilen einschmuggeln
+HTTP_SET_HEADER: der Wert der Kopfzeile 'X-Bad' enthaelt einen Zeilenumbruch -- damit liessen sich weitere Kopfzeilen einschmuggeln
 
 === kopfzeilen name mit doppelpunkt wird abgelehnt
 IMPORT "html"
 HTTP_SET_HEADER("X:Y", "z")
 --- fehler
-HTTP: Kopfzeilen-Name 'X:Y' enthaelt unerlaubte Zeichen (erlaubt ist sichtbares ASCII ohne ':')
+HTTP_SET_HEADER: Kopfzeilen-Name 'X:Y' ist kein Token (erlaubt: Buchstaben, Ziffern und !#$%&'*+-.^_`|~)
 
 === unsinnige zeitgrenze wirft[0]
 IMPORT "html"
@@ -896,7 +896,7 @@ PROCESS_KILL(VAL(srv[1]))
 --- argumente
 {sammlung}/../_hilfen/gegenserver.dh
 --- enthaelt
-fehler: HTTP-Fehler
+fehler: HTTP_REQUEST: 
 nach der zeitgrenze TRUE
 hinweis TRUE
 url einmal TRUE
@@ -1127,5 +1127,5 @@ CATCH e
     PRINT e
 END TRY
 --- erwartet
-HTTP_SET_TIMEOUT: 0 ms liegen ausserhalb 1..600000
+HTTP_SET_TIMEOUT: eine Frist von 0 ms laesst einer Anfrage keine Zeit -- ohne Frist ist -1
 HTTP_TIMEOUT: 1500 Sekunden liegen ausserhalb 1..600

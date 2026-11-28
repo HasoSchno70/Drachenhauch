@@ -33,7 +33,7 @@ als es nur Seiten las.
 | HTTP (Hintergrund) | `HTTP_PENDING()` | INTEGER (offene Abrufe) |  |
 | HTTP (Hintergrund) | `HTTP_URL$(request)` | STRING |  |
 | URL | `URL_ENCODE(s$)` | STRING | Text für eine URL sicher machen (Leerzeichen, Umlaute, `&`) |
-| URL | `URL_DECODE(s$)` | STRING | das Gegenstück — kodierten Text zurückwandeln |
+| URL | `URL_DECODE(s$)` | STRING | das Gegenstück — kodierten Text zurückwandeln; ein `%` ohne zwei Hex-Ziffern ist ein Fehler (bis 2026.54 blieb es still stehen) |
 | HTML | `HTML_TEXT(s$)` | STRING (Tags raus, Entities decodiert) |  |
 | HTML | `HTML_FIND_ALL(s$, tag$)` | ARRAY OF STRING |  |
 | HTML | `HTML_GET_ATTR(s$, attr$)` | STRING |  |

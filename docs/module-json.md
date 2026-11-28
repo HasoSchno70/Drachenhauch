@@ -18,6 +18,7 @@ IMPORT "json"
 | `JSON_GET_INT(h, path$)` | INTEGER | Wert am Pfad als ganze Zahl lesen |
 | `JSON_GET_FLOAT(h, path$)` | FLOAT | Wert am Pfad als Kommazahl lesen |
 | `JSON_GET_BOOL(h, path$)` | BOOLEAN | Wert am Pfad als Wahrheitswert lesen |
+| `JSON_GET_INT_OR(h, path$, default)` / `JSON_GET_FLOAT_OR` / `JSON_GET_STRING_OR` / `JSON_GET_BOOL_OR` | wie der Getter | der Wert am Pfad, oder `default`, wenn es den Pfad nicht gibt oder der Typ nicht passt (Regel 13) |
 | `JSON_HAS(h, path$)` | BOOLEAN | gibt es am Pfad ueberhaupt etwas? |
 | `JSON_LEN(h, path$)` | INTEGER | Laenge einer Liste bzw. Zahl der Felder eines Objekts |
 | `JSON_TYPE(h, path$)` | STRING | was steht am Pfad? (`object`, `array`, `string`, `number`, `boolean`, `null`) |
@@ -37,7 +38,8 @@ IMPORT "json"
 | `JSON_SET_BOOL(h, path$, value)` | Feld als Wahrheitswert setzen |
 | `JSON_SET_NULL(h, path$)` | Feld auf null setzen |
 | `JSON_SET_JSON(h, path$, other)` | ganzes Dokument einhängen (**Kopie**) |
-| `JSON_APPEND_STRING/INT/FLOAT/BOOL/JSON(h, pfad$, wert)` | an das Array am Pfad anhängen |
+| `JSON_APPEND_STRING/INT/FLOAT/BOOL(h, path$, value)` | an das Array am Pfad anhängen |
+| `JSON_APPEND_JSON(h, path$, other)` | ein ganzes Dokument an das Array am Pfad anhängen (**Kopie**) |
 | `JSON_APPEND_NULL(h, path$)` | ein `null` an das Array am Pfad anhängen — für Listen mit leeren Plätzen |
 | `JSON_REMOVE(h, path$)` | entfernen → BOOLEAN (war etwas da?) |
 

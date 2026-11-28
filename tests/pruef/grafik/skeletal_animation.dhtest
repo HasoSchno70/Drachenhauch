@@ -78,3 +78,18 @@ MODEL_ANIMATE_BLEND(9999, anims, 0, 0, 1, 0, 0.5)
 --- fehler
 MODEL_ANIMATE_BLEND: ungueltiges MODEL-Handle 9999
 
+
+=== model_anims_free gibt die animationen frei
+' MODEL_ANIMS_FREE (neu 2026.54, Bericht 2, A7): doppelt still, danach
+' meldet sich der Satz als freigegeben.
+IMPORT "g3d"
+IF NOT FILEEXISTS(ARG$(0)) THEN PRINT "UEBERSPRINGEN: examples/assets/robot.glb ist nicht versioniert" : END
+SCREEN(320, 240)
+DIM anims AS MODEL_ANIMS = MODEL_LOAD_ANIMS(ARG$(0))
+MODEL_ANIMS_FREE(anims)
+MODEL_ANIMS_FREE(anims)
+TRY : PRINT MODEL_ANIM_COUNT(anims) : CATCH e : PRINT e : END TRY
+--- argumente
+{sammlung}/../../../examples/assets/robot.glb
+--- erwartet
+MODEL_ANIM_COUNT: das MODEL_ANIMS-Handle 0 wurde mit MODEL_ANIMS_FREE freigegeben

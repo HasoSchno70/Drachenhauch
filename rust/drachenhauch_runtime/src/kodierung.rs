@@ -139,26 +139,12 @@ fn utf8_meldung(fn_: &str, pfad: &str, bytes: &[u8], bis: usize) -> String {
             fn_, wo, zeile, byte, zeichen, NAMEN)
 }
 
-/// Bytes als Text in latin-1 (jedes Byte ein Zeichen U+0000..U+00FF) --
-/// so lesen USB und BT ihre Daten als STRING. EINE Stelle (bis 2026.53 je
-/// eine Kopie in usb.rs und bt.rs).
+/// Bytes eines Geraets als Text (USB_READ, BT_READ): UTF-8 wie bei
+/// SERIAL_READ; was keines ist, meldet sich mit dem Befehl, der die Bytes
+/// roh liefert (Regel 13; bis 2026.54 latin-1, latin1_lesen/_schreiben).
 #[cfg_attr(not(any(feature = "bt", feature = "usb")), allow(dead_code))]
-pub fn latin1_lesen(bytes: &[u8]) -> String {
-    bytes.iter().map(|&b| b as char).collect()
-}
-
-/// Text als latin-1-Bytes; ein Zeichen ueber U+00FF ist ein Fehler.
-#[cfg_attr(not(any(feature = "bt", feature = "usb")), allow(dead_code))]
-pub fn latin1_schreiben(text: &str, fn_: &str) -> Result<Vec<u8>, String> {
-    let mut out = Vec::with_capacity(text.len());
-    for c in text.chars() {
-        let n = c as u32;
-        if n > 0xFF {
-            return Err(format!("{}: STRING enthaelt Zeichen > 0xFF. Nur Bytes 0..255 sind erlaubt (latin-1) -- fuer Binaeres die _BYTES-Fassung mit BUFFER", fn_));
-        }
-        out.push(n as u8);
-    }
-    Ok(out)
+pub fn utf8_oder_fehler(bytes: &[u8], fn_: &str, roh: &str) -> Result<String, String> {
+    String::from_utf8(bytes.to_vec()).map_err(|_| format!("{}: die Bytes sind kein UTF-8-Text -- {} liefert sie roh", fn_, roh))
 }
 
 /// Text zu Bytes.
@@ -243,6 +229,42 @@ pub fn ohne_bom(s: String) -> String {
     }
 }
 
+/// Bytes als Hex-Text, klein (`"0a1b"`) -- EINE Stelle (bis 2026.54 sechs
+/// Kopien; Bericht 2, G6).
+pub fn hex_klein(b: &[u8]) -> String {
+    const Z: &[u8; 16] = b"0123456789abcdef";
+    let mut s = String::with_capacity(b.len() * 2);
+    for x in b { s.push(Z[(x >> 4) as usize] as char); s.push(Z[(x & 15) as usize] as char); }
+    s
+}
+
+/// Eine Kopfzeile pruefen (HTTP-Anfrage, Webserver): der Name ein Token
+/// nach RFC 9110 (Buchstaben, Ziffern und ``!#$%&'*+-.^_`|~``), der Wert wie
+/// `kopfwert_pruefen`. EINE Regel; bis 2026.54 drei Pruefer mit drei Regeln
+/// (HTTP nahm jedes sichtbare Zeichen, der Webserver nur Buchstaben, Ziffern,
+/// - und _; Bericht 2, G5).
+pub fn kopfzeile_pruefen(fn_: &str, name: &str, wert: &str) -> Result<(), String> {
+    let token = |b: u8| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b);
+    if name.is_empty() || !name.bytes().all(token) {
+        return Err(format!("{}: Kopfzeilen-Name '{}' ist kein Token (erlaubt: Buchstaben, Ziffern und !#$%&'*+-.^_`|~)", fn_, name));
+    }
+    if wert.bytes().any(|b| b == b'\r' || b == b'\n' || b == 0) {
+        return Err(format!("{}: der Wert der Kopfzeile '{}' enthaelt einen Zeilenumbruch -- damit liessen sich weitere Kopfzeilen einschmuggeln", fn_, name));
+    }
+    Ok(())
+}
+
+/// Ein Wert, der in eine Kopfzeile geht (auch Betreff und Adressen einer
+/// E-Mail): ohne Zeilenumbruch und Nullbyte -- sonst haengt er weitere
+/// Kopfzeilen an (Header-Injection).
+#[cfg_attr(not(feature = "smtp"), allow(dead_code))]
+pub fn kopfwert_pruefen(was: &str, wert: &str) -> Result<(), String> {
+    if wert.bytes().any(|b| b == b'\r' || b == b'\n' || b == 0) {
+        return Err(format!("{} enthaelt einen Zeilenumbruch -- damit liessen sich weitere Kopfzeilen einschmuggeln", was));
+    }
+    Ok(())
+}
+
 /// `%XX` in einer URL zurueckuebersetzen -- auf BYTES, damit ein `%` vor
 /// einem Mehrbyte-Zeichen nicht mitten in ihm schneidet. `plus_ist_leer`:
 /// Formular-Kodierung (`a+b` = `a b`, httpd); URL_DECODE laesst `+` stehen.
@@ -264,6 +286,32 @@ pub fn prozent_auf(s: &str, plus_ist_leer: bool) -> String {
         }
     }
     String::from_utf8_lossy(&raus).into_owned()
+}
+
+/// Prozent-Kodierung streng (URL_DECODE): ein `%` ohne zwei Hex-Ziffern
+/// und Bytes, die kein UTF-8 ergeben, sind ein Fehler (Regel 13: kaputte
+/// Daten melden sich). Bis 2026.54 blieb `%zz` still stehen. Der Webserver
+/// liest weiter nachsichtig (`prozent_auf`) -- ein Abbruch dort hiesse, ein
+/// fremder Aufruf legt ihn lahm.
+#[cfg_attr(not(feature = "http"), allow(dead_code))]
+pub fn prozent_streng(s: &str, fn_: &str) -> Result<String, String> {
+    fn hex(b: u8) -> Option<u8> { (b as char).to_digit(16).map(|d| d as u8) }
+    let b = s.as_bytes();
+    let mut raus: Vec<u8> = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' {
+            match (b.get(i + 1).and_then(|&x| hex(x)), b.get(i + 2).and_then(|&x| hex(x))) {
+                (Some(h), Some(l)) => { raus.push(h * 16 + l); i += 3; continue; }
+                _ => {
+                    let stueck: String = s[i..].chars().take(3).collect();
+                    return Err(format!("{}: '{}' an Stelle {} ist keine Prozent-Folge (%XX)", fn_, stueck, s[..i].chars().count()));
+                }
+            }
+        }
+        raus.push(b[i]); i += 1;
+    }
+    String::from_utf8(raus).map_err(|_| format!("{}: die dekodierten Bytes sind kein UTF-8", fn_))
 }
 
 #[cfg(test)]

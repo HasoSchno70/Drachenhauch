@@ -26,6 +26,7 @@ Auf sonstigen Plattformen (BSD, ...) meldet jeder Aufruf einen Laufzeitfehler mi
 | `WIFI_CONNECT(ssid$, password$)` | BOOLEAN (Profil anlegen + Connect-Befehl absetzen) | mit einem Netz verbinden -- legt dabei ein Profil an; FALSE, wenn das System ablehnt |
 | `WIFI_DISCONNECT()` | BOOLEAN | Verbindung trennen |
 | `WIFI_PROFILES()` | STRING (multi-line gespeicherter Profile) | welche Netze sind gespeichert? |
+| `WIFI_PROFILE_NAMES()` | ARRAY OF STRING | dieselbe Liste als Feld |
 | `WIFI_DELETE_PROFILE(name$)` | BOOLEAN | gespeichertes Netz vergessen |
 
 ## Lokalisierung (Windows)

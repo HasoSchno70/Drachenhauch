@@ -41,6 +41,12 @@ pub const TYPEN: &[Typ] = &[
     // Ohne IMPORT
     t("IMAGE", &[], H), t("SOUND", &[], H), t("SPRITE_ATLAS", &[], H),
     t("FILE", &[], W), t("BUFFER", &[], W),
+    // Seit 2026.54 auch diese Nummern mit Art (Bericht 2, A2): bis dahin
+    // sagte TYPEOF INTEGER, und ein Bild-Handle an MODEL_FREE gab still das
+    // Modell mit derselben Nummer frei.
+    t("FONT", &[], H), t("SHADER", &[], H), t("RENDERTARGET", &[], H),
+    t("PROCESS", &[], H), t("CHILD_WINDOW", &[], H), t("SPELL_DICT", &[], H),
+    t("TASK_JOB", &[], H), t("SHELL_JOB", &[], H),
     // Module
     t("ANIM_FSM", &["animfsm"], W),
     t("ASTAR_GRID", &["astar"], W),
@@ -51,7 +57,7 @@ pub const TYPEN: &[Typ] = &[
     t("BT_HANDLE", &["bt"], H),
     t("CHAR_CONTROLLER", &["controller"], W),
     t("TILED_MAP", &["controller", "tile_collide", "tiled"], W),
-    t("DB_CONN", &["db"], H), t("DB_RESULT", &["db"], H),
+    t("DB_CONN", &["db"], H), t("DB_RESULT", &["db"], H), t("DB_JOB", &["db"], H),
     t("ECS_WORLD", &["ecs"], W),
     t("FIRMATA_HANDLE", &["firmata"], H),
     t("GPIO_CHIP", &["gpio"], H), t("I2C_BUS", &["i2c"], H), t("SPI_DEVICE", &["spi"], H),
@@ -59,10 +65,13 @@ pub const TYPEN: &[Typ] = &[
     t("WEBSOCKET", &["websocket"], H), t("WS_SERVER", &["websocket"], H),
     t("OSC", &["osc"], H),
     t("GUI_WIDGET", &["gui"], H), t("GUI_WINDOW", &["gui"], H),
+    t("GUI_MENU", &["gui"], H), t("GUI_MENU_ITEM", &["gui"], H),
+    t("MODEL", &["g3d"], H), t("MODEL_ANIMS", &["g3d"], H), t("LIGHT", &["g3d"], H),
     t("JSON_HANDLE", &["json"], W),
     t("VEC3", &["m3d"], W), t("VEC4", &["m3d"], W), t("QUAT", &["m3d"], W), t("MAT4", &["m3d"], W),
     t("MQTT_HANDLE", &["mqtt"], H),
     t("HTTPD", &["httpd"], H),
+    t("HTTP_JOB", &["html"], H),
     t("XML_HANDLE", &["xml"], W),
     t("PDF", &["pdf"], H),
     t("GELD", &["geld"], W),
@@ -79,6 +88,7 @@ pub const TYPEN: &[Typ] = &[
     t("SERIAL_HANDLE", &["serial"], H),
     t("SPRITE", &["sprite"], W),
     t("TWEEN", &["tween"], W),
+    t("TIMER_HANDLE", &["timer"], H),
     t("USB_HANDLE", &["usb"], H),
     t("VEC2", &["vec2"], W),
     t("VIDEO", &["video"], H),

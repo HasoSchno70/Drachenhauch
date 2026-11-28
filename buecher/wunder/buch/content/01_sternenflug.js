@@ -104,7 +104,7 @@ module.exports = (H) => [
 
   H.code(zeilen("kap01/fehler_null.dh")),
   H.code(["15.0", "20.0", "30.0", "60.0"], { out: true }),
-  H.code(["Laufzeitfehler in fehler_null.dh:3: Division durch 0"], { out: true }),
+  H.code(["fehler_null.dh:3: Laufzeitfehler: Division durch 0"], { out: true }),
 
   H.p("Die Zahlen wachsen, je kleiner z wird — das ist die Perspektive —, und bei z = 0 hält das Programm an. Mit Kommazahlen wie im Sternenflug trifft man die 0 selten genau; dafür wird z negativ, und die Division setzt den Stern gespiegelt auf die andere Seite des Bildes. Im Sternenflug kommt es nicht einmal dazu — was stattdessen passiert, zeigt die Übung Drehen 3."),
 
@@ -116,7 +116,7 @@ module.exports = (H) => [
   H.code(["fehler_index.dh:3: Warnung: Der Index ist eine Kommazahl -- das",
           "bricht beim Laufen ab ('Array-Index muss INTEGER sein'). `/`",
           "liefert immer FLOAT; ganzzahlig teilt `\\`."], { out: true }),
-  H.code(["Laufzeitfehler in fehler_index.dh:3: Array-Index muss INTEGER sein,",
+  H.code(["fehler_index.dh:3: Laufzeitfehler: Array-Index muss INTEGER sein,",
           "erhalten FLOAT"], { out: true }),
 
   H.p("Die erste Meldung kommt vor dem Start, die zweite beim Laufen. Selbst wenn die Division aufgeht — i / 2 mit i = 8 —, bleibt das Ergebnis 4.0 und damit eine Kommazahl. Die Abhilfe steht in der Warnung: i \\ 2."),

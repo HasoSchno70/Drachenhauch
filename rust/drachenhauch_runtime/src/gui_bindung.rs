@@ -169,7 +169,7 @@ impl Gui {
     /// GUI_FORM_GET: alle gebundenen Werte eines Formulars, als Text.
     pub fn form_get(&self, win: i64, form: &str) -> Result<Vec<(String, String)>, String> {
         let wi = win as usize;
-        self.windows.get(wi).ok_or("GUI_FORM_GET: erwartet GUI_WINDOW")?;
+        self.windows.get(wi).ok_or_else(|| crate::handle::ungueltig("GUI_FORM_GET", "GUI_WINDOW", wi as i64))?;
         Ok(self.form_widgets(wi, form).into_iter()
             .map(|(k, i)| (k, self.wert_text(&self.windows[wi].widgets[i]))).collect())
     }
@@ -177,7 +177,7 @@ impl Gui {
     #[cfg_attr(not(feature = "db"), allow(dead_code))]
     pub fn form_get_typisiert(&self, win: i64, form: &str) -> Result<Vec<(String, Value)>, String> {
         let wi = win as usize;
-        self.windows.get(wi).ok_or("GUI_FORM_SAVE: erwartet GUI_WINDOW")?;
+        self.windows.get(wi).ok_or_else(|| crate::handle::ungueltig("GUI_FORM_SAVE", "GUI_WINDOW", wi as i64))?;
         Ok(self.form_widgets(wi, form).into_iter()
             .map(|(k, i)| (k, self.wert_typisiert(&self.windows[wi].widgets[i]))).collect())
     }
@@ -185,7 +185,7 @@ impl Gui {
     /// bleibt stehen. Danach gilt der Stand als sauber.
     pub fn form_set(&mut self, win: i64, form: &str, werte: &[(String, Value)]) -> Result<(), String> {
         let wi = win as usize;
-        self.windows.get(wi).ok_or("GUI_FORM_SET: erwartet GUI_WINDOW")?;
+        self.windows.get(wi).ok_or_else(|| crate::handle::ungueltig("GUI_FORM_SET", "GUI_WINDOW", wi as i64))?;
         for (k, i) in self.form_widgets(wi, form) {
             if let Some((_, v)) = werte.iter().find(|(wk, _)| wk.eq_ignore_ascii_case(&k)) {
                 self.wert_setzen(wi, i, v);
@@ -202,7 +202,7 @@ impl Gui {
     /// Klappliste ohne Auswahl, Regler auf Minimum). Danach sauber.
     pub fn form_clear(&mut self, win: i64, form: &str) -> Result<(), String> {
         let wi = win as usize;
-        self.windows.get(wi).ok_or("GUI_FORM_CLEAR: erwartet GUI_WINDOW")?;
+        self.windows.get(wi).ok_or_else(|| crate::handle::ungueltig("GUI_FORM_CLEAR", "GUI_WINDOW", wi as i64))?;
         for (_, i) in self.form_widgets(wi, form) {
             let w = &mut self.windows[wi].widgets[i];
             match w.kind {
@@ -220,14 +220,14 @@ impl Gui {
     /// GUI_FORM_CLEAN: der jetzige Stand gilt als gespeichert.
     pub fn form_clean(&mut self, win: i64, form: &str) -> Result<(), String> {
         let wi = win as usize;
-        self.windows.get(wi).ok_or("GUI_FORM_CLEAN: erwartet GUI_WINDOW")?;
+        self.windows.get(wi).ok_or_else(|| crate::handle::ungueltig("GUI_FORM_CLEAN", "GUI_WINDOW", wi as i64))?;
         for (_, i) in self.form_widgets(wi, form) { self.form_stand_merken(wi, i); }
         Ok(())
     }
     /// GUI_FORM_CHANGED: weicht ein gebundener Wert vom sauberen Stand ab?
     pub fn form_changed(&self, win: i64, form: &str) -> Result<bool, String> {
         let wi = win as usize;
-        let w = self.windows.get(wi).ok_or("GUI_FORM_CHANGED: erwartet GUI_WINDOW")?;
+        let w = self.windows.get(wi).ok_or_else(|| crate::handle::ungueltig("GUI_FORM_CHANGED", "GUI_WINDOW", wi as i64))?;
         for (k, i) in self.form_widgets(wi, form) {
             let jetzt = self.wert_text(&w.widgets[i]);
             let alt = w.form_stand.iter().find(|(f, kk, _)| f == form && *kk == k).map(|(_, _, t)| t.as_str()).unwrap_or("");
@@ -248,7 +248,7 @@ impl Gui {
     /// Stand vom Laden traegt. Leer schaltet ab.
     pub fn form_version_setzen(&mut self, win: i64, form: &str, spalte: &str) -> Result<(), String> {
         let wi = win as usize;
-        self.windows.get(wi).ok_or("GUI_FORM_VERSION: erwartet GUI_WINDOW")?;
+        self.windows.get(wi).ok_or_else(|| crate::handle::ungueltig("GUI_FORM_VERSION", "GUI_WINDOW", wi as i64))?;
         if !spalte.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
             return Err(format!("GUI_FORM_VERSION: '{}' ist kein Spaltenname (Buchstaben, Ziffern, _)", spalte));
         }
@@ -277,14 +277,14 @@ impl Gui {
     }
     /// GUI_FORM_CONFLICT$: "" (gespeichert), "geaendert" oder "geloescht".
     pub fn form_konflikt(&self, win: i64, form: &str) -> Result<String, String> {
-        let w = self.windows.get(win as usize).ok_or("GUI_FORM_CONFLICT$: erwartet GUI_WINDOW")?;
+        let w = self.windows.get(win as usize).ok_or_else(|| crate::handle::ungueltig("GUI_FORM_CONFLICT$", "GUI_WINDOW", win as i64))?;
         Ok(w.form_db.iter().find(|f| f.form == form).map(|f| f.konflikt.clone()).unwrap_or_default())
     }
     /// Die Schluessel eines Formulars (fuer SELECT/INSERT/UPDATE in der VM).
     #[cfg_attr(not(feature = "db"), allow(dead_code))]
     pub fn form_keys(&self, win: i64, form: &str) -> Result<Vec<String>, String> {
         let wi = win as usize;
-        self.windows.get(wi).ok_or("GUI_FORM_LOAD: erwartet GUI_WINDOW")?;
+        self.windows.get(wi).ok_or_else(|| crate::handle::ungueltig("GUI_FORM_LOAD", "GUI_WINDOW", wi as i64))?;
         Ok(self.form_widgets(wi, form).into_iter().map(|(k, _)| k).collect())
     }
 
@@ -447,14 +447,15 @@ impl Gui {
     }
     pub fn image_mode(&mut self, h: i64, modus: &str) -> Result<(), String> {
         let m = bildmodus_parsen(modus).ok_or_else(|| format!(
-            "GUI_IMAGE_MODE: '{}' ist kein Modus -- strecken, einpassen, fuellen, mitte oder kacheln", modus))?;
+            "GUI_IMAGE_MODE: Modus '{}' gibt es nicht -- moeglich sind stretch (strecken), fit (einpassen), fill (fuellen/cover), center (mitte), tile (kacheln)", modus.trim()))?;
         let w = self.wdg_mut(h, "GUI_IMAGE_MODE")?;
         if !matches!(w.kind, Kind::Image | Kind::Card) { return Err("GUI_IMAGE_MODE: das Widget ist kein GUI_IMAGE oder GUI_CARD".into()); }
         w.bildmodus = m;
         Ok(())
     }
     pub fn image_mode_get(&self, h: i64) -> Result<String, String> {
-        Ok(bildmodus_str(self.wdg(h, "GUI_IMAGE_MODE_GET")?.bildmodus).to_string())
+        // Englisch wie jeder Getter (Regel 14; bis 2026.54 "einpassen").
+        Ok(bildmodus_englisch(self.wdg(h, "GUI_IMAGE_MODE_GET")?.bildmodus).to_string())
     }
     pub fn cursors(&mut self, an: bool) { self.cursors = an; }
 
@@ -470,7 +471,7 @@ impl Gui {
         Ok(())
     }
     pub fn get_cursor(&self, h: i64) -> Result<&'static str, String> {
-        Ok(self.wdg(h, "GUI_GET_CURSOR$")?.zeiger.unwrap_or("auto"))
+        Ok(self.wdg(h, "GUI_GET_CURSOR$")?.zeiger.map(crate::graphics::zeiger_englisch).unwrap_or("auto"))
     }
 
     /// Welche Form die Maus bekommt -- je Bild als Wunsch an Graphics, das sie
@@ -618,7 +619,7 @@ impl Gui {
     pub fn tree_icon(&mut self, h: i64, node: i64, tex: i64) -> Result<(), String> {
         let t = self.tree_mut(h, "GUI_TREE_ICON")?;
         if node < 0 || node >= t.nodes.len() as i64 {
-            return Err(format!("GUI_TREE_ICON: ungueltige Knoten-id {}", node));
+            return Err(crate::argument::index_ausserhalb("GUI_TREE_ICON", "Knoten", node, t.nodes.len()));
         }
         t.nodes[node as usize].icon = tex.max(-1);
         t.nodes[node as usize].sym.clear();
@@ -629,7 +630,7 @@ impl Gui {
         let sym = if name.trim().is_empty() { String::new() } else { sinnbild_pruefen(name, "GUI_TREE_ICON")? };
         let t = self.tree_mut(h, "GUI_TREE_ICON")?;
         if node < 0 || node >= t.nodes.len() as i64 {
-            return Err(format!("GUI_TREE_ICON: ungueltige Knoten-id {}", node));
+            return Err(crate::argument::index_ausserhalb("GUI_TREE_ICON", "Knoten", node, t.nodes.len()));
         }
         t.nodes[node as usize].icon = -1;
         t.nodes[node as usize].sym = sym;
@@ -638,7 +639,7 @@ impl Gui {
     pub fn tree_color(&mut self, h: i64, node: i64, farbe: i64) -> Result<(), String> {
         let t = self.tree_mut(h, "GUI_TREE_COLOR")?;
         if node < 0 || node >= t.nodes.len() as i64 {
-            return Err(format!("GUI_TREE_COLOR: ungueltige Knoten-id {}", node));
+            return Err(crate::argument::index_ausserhalb("GUI_TREE_COLOR", "Knoten", node, t.nodes.len()));
         }
         t.nodes[node as usize].color = farbe; Ok(())
     }
@@ -652,7 +653,7 @@ impl Gui {
     pub fn panel_add(&mut self, h: i64, kind: i64) -> Result<(), String> {
         let (wi, pi) = self.panel_pruefen(h, "GUI_PANEL_ADD")?;
         let (kw, ki) = Self::dec_widget(kind);
-        if self.wdg(kind, "GUI_PANEL_ADD").is_err() { return Err("GUI_PANEL_ADD: ungueltiges GUI_WIDGET-Handle".into()); }
+        if self.wdg(kind, "GUI_PANEL_ADD").is_err() { return Err(crate::handle::ungueltig("GUI_PANEL_ADD", "GUI_WIDGET", kind)); }
         if kw != wi { return Err("GUI_PANEL_ADD: das Widget liegt in einem anderen Fenster".into()); }
         if ki == pi { return Err("GUI_PANEL_ADD: ein Panel kann sich nicht selbst aufnehmen".into()); }
         if self.windows[kw].widgets[ki].panel.is_some() {
@@ -968,7 +969,7 @@ impl Gui {
         let w = match self.windows.get(wi) {
             Some(w) if w.alive => w,
             Some(_) => return Ok(()),          // zerstoert -- Handle bleibt gueltig
-            None => return Err("GUI_DRAW_WINDOW: ungueltiges GUI_WINDOW-Handle".into()),
+            None => return Err(crate::handle::ungueltig("GUI_DRAW_WINDOW", "GUI_WINDOW", h)),
         };
         if !w.visible { return Ok(()); }
         if w.nativ != 0 {
@@ -1029,7 +1030,6 @@ impl Gui {
     /// Maus gewinnt. Mehrzeilig (\n), am Bildschirmrand zurueckgeklemmt.
     pub(super) fn draw_tooltip(&self, g: &mut Graphics) {
         let (mx, my) = (g.mouse_x() as i32, g.mouse_y() as i32);
-        let (sw, sh) = (g.screen_width() as i32, g.screen_height() as i32);
         // Noch nicht so lange verweilt: sagen, wann der Text faellig ist,
         // damit ein schlafendes Programm dann aufwacht (leerlauf.rs).
         let rest = |seit: f64| TIPP_PAUSE - (self.takt - seit) - 1e-6;
@@ -1037,7 +1037,7 @@ impl Gui {
             let t = self.tip_text(wi, i)?;
             let r = rest(self.hover_takt);
             if r > 0.0 { self.bild_in(r); return None; }
-            Some((t, mx + 14, my + 18))
+            Some((t, mx + 14, my + 18, wi))
         });
         let anker = per_maus.or_else(|| {
             let (wi, i) = self.tip_fokus?;
@@ -1048,9 +1048,15 @@ impl Gui {
             let w = self.windows.get(wi)?.widgets.get(i)?;
             if !self.widget_shown(wi, w) { return None; }
             let (x, y, _, h) = self.abs_rect(wi, w);
-            self.tip_text(wi, i).map(|t| (t, x, y + h + 4))
+            self.tip_text(wi, i).map(|t| (t, x, y + h + 4, wi))
         });
-        let (text, ax, ay) = match anker { Some(a) => a, None => return };
+        let (text, ax, ay, wi) = match anker { Some(a) => a, None => return };
+        // Ausweichen an der Grenze, die fuer dieses Fenster gilt (im
+        // nativen Fenster der Schirm), nicht an `screen_width` -- bis
+        // 2026.54 rechnete der Hilfetext als einziger am Hauptfenster
+        // (Bericht 2, F9).
+        let (gx, gy, gb, gh) = self.grenze(wi);
+        let (sw, sh) = (gx + gb, gy + gh);
         let pad = 6;
         let lh = (self.ctext_height(g) + self.sk(3)).max(self.sk(12));
         let lines: Vec<&str> = text.split('\n').collect();

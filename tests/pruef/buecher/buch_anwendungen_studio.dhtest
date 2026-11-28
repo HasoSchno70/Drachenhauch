@@ -389,7 +389,7 @@ PRINT "info "; zahl; " "; INSTR(a, "Momo von Michael Ende") >= 0; " "; INSTR(a, 
 DIM af AS STRING : af = CWD$() + "/kap11_mediathek/_studio/projekt/AusleihFenster.dh"
 WRITEALL(af, REPLACE$(READALL(af), "IF Self.offen THEN Self.anzeigen()", "Self.anzeigen()"))
 a = bedienen$(m, ["e 0 7 100 91 0 0", "e 2 7 100 91 0 0", "e 4 6 0 0 0 0", "e 6 5 0 0 0 0"], 30)
-PRINT "nil "; INSTR(a, "AusleihFenster.dh:33: GUI_SET_TEXT: erwartet INTEGER (Arg 1), erhalten NIL -- das Widget oder Fenster gibt es noch nicht") >= 0
+PRINT "nil "; INSTR(a, "AusleihFenster.dh:33") >= 0 AND INSTR(a, "GUI_SET_TEXT: erwartet INTEGER (Arg 1), erhalten NIL -- das Widget oder Fenster gibt es noch nicht") >= 0
 --- argumente
 {sammlung}/../../../studio/studio.dh
 {sammlung}/../../..
@@ -540,7 +540,7 @@ slStarten(log2, CWD$() + "/ev2.txt", slBild + 20, pf)
 SETENV("DHRT_PLAYBACK", "")
 FOR EACH z IN slProtokoll(log2)
     IF LEFT$(z, 11) = "angehalten " OR z = "variable Self = <AusleihFenster>" OR z = "variable gewaehlt = NIL" THEN PRINT z
-    IF z = "variable offen = FALSE" OR INSTR(z, "Laufzeitfehler in AusleihFenster.anzeigen") >= 0 THEN PRINT z
+    IF z = "variable offen = FALSE" OR INSTR(z, "AusleihFenster.anzeigen, Zeile 4: Laufzeitfehler") >= 0 THEN PRINT z
 NEXT
 
 ' Die Korrektur: nach Entfernen folgt das Ausleihfenster der Tabelle.
@@ -601,7 +601,7 @@ variable e = NIL
 angehalten AusleihFenster.folgen, Zeile 1
 debug stop
 debug ende
-ausgabe Laufzeitfehler in AusleihFenster.anzeigen, Zeile 4: GUI_SET_TEXT: erwartet INTEGER (Arg 1), erhalten NIL -- das Widget oder Fenster gibt es noch nicht (ein Fenster aus dem Studio legt seine Controls erst mit Zeigen an)
+ausgabe AusleihFenster.anzeigen, Zeile 4: Laufzeitfehler: GUI_SET_TEXT: erwartet INTEGER (Arg 1), erhalten NIL -- das Widget oder Fenster gibt es noch nicht (ein Fenster aus dem Studio legt seine Controls erst mit Zeigen an)
 variable Self = <AusleihFenster>
 variable offen = FALSE
 variable gewaehlt = NIL
@@ -1260,7 +1260,7 @@ PROCESS_KILL(sp)
 ' Kein Netz: niemand lauscht.
 ersetzen(m + "/../projekt/EintragFenster.dh", quelle, "http://127.0.0.1:9")
 a = zeile$(bedienen$(m, nachschlagen("9783522202602", FALSE), 200), "label#hinweis")
-PRINT "kein netz "; INSTR(a, "Keine Antwort: HTTP-Fehler: http://127.0.0.1:9/api/books") >= 0
+PRINT "kein netz "; INSTR(a, "Keine Antwort: HTTP_RESULT: http://127.0.0.1:9/api/books") >= 0
 --- argumente
 {sammlung}/../../../studio/studio.dh
 {sammlung}/../../..

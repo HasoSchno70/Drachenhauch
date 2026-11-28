@@ -59,7 +59,7 @@ pr schirm rot TRUE
 pr kopie da FALSE
 pr farbe rot TRUE
 live start
-live fehler Laufzeitfehler in bild.dh:2: LINE: es gibt noch kein Fenster -- vor dem ersten Zeichenbefehl SCREEN(breite, hoehe, "Titel") aufrufen
+live fehler bild.dh:2: Laufzeitfehler: LINE: es gibt noch kein Fenster -- vor dem ersten Zeichenbefehl SCREEN(breite, hoehe, "Titel") aufrufen
 pr text Kein Bild
 kopie am ende FALSE
 

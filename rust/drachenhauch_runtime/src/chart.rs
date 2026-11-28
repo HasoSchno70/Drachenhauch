@@ -314,13 +314,14 @@ pub fn apply_theme(s: &mut Style, name: &str) -> bool {
     #[allow(clippy::type_complexity)]
     let (bg, ra, gi, te, ti, ac, ze, fl, ve, sh, pal): (
         i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, &[i64],
-    ) = match name.to_lowercase().as_str() {
-        "dunkel" => (
+    ) = match name.trim().to_lowercase().as_str() {
+        // Beide Sprachen (Regel 14; bis 2026.54 nur deutsch).
+        "dunkel" | "dark" => (
             0x1E1E28, 0x3C3C50, 0x32323C, 0xC8C8D2, 0xFFFFFF, 0x646478, 0xFF3C50, 0x28465A,
             0x0A0A14, 0x8C000000,
             &[0x4FC3F7, 0xFFB74D, 0x81C784, 0xE57373, 0xBA68C8, 0x4DD0E1, 0xFFF176, 0xA1887F],
         ),
-        "hell" => (
+        "hell" | "light" => (
             0xFAFAFA, 0xC8C8C8, 0xE1E1E1, 0x323232, 0x141414, 0x969696, 0xC81E28, 0xC8DCF0,
             0xFFFFFF, 0x50283C50,
             &[0x1976D2, 0xF57C00, 0x388E3C, 0xD32F2F, 0x7B1FA2, 0x0097A7, 0xFBC02D, 0x5D4037],
@@ -330,7 +331,7 @@ pub fn apply_theme(s: &mut Style, name: &str) -> bool {
             0x000000, 0x78FF00A0,
             &[0x00FFC8, 0xFF00A0, 0x00C8FF, 0xFFF000, 0xA000FF, 0x00FF50, 0xFF6400, 0xFF00FF],
         ),
-        "pastell" => (
+        "pastell" | "pastel" => (
             0xFFF8F0, 0xE0D5C8, 0xEFE6DC, 0x5A5048, 0x3C3630, 0xB4A898, 0xE07070, 0xF0E0D8,
             0xFFFFFF, 0x46B4A090,
             &[0x8FBCD4, 0xF0B49E, 0xA8CBA0, 0xE0A0A8, 0xC0A8D8, 0x90CFC4, 0xE8D08C, 0xB8A898],
@@ -349,10 +350,10 @@ pub fn apply_theme(s: &mut Style, name: &str) -> bool {
     s.c_schatten = sh;
     s.palette = pal.to_vec();
     // Skalenverlauf: rot -> gelb -> gruen, im jeweiligen Ton des Themas.
-    let (sv, sm, sb) = match name.to_lowercase().as_str() {
-        "hell" => (0xE53935, 0xFDD835, 0x43A047),
+    let (sv, sm, sb) = match name.trim().to_lowercase().as_str() {
+        "hell" | "light" => (0xE53935, 0xFDD835, 0x43A047),
         "neon" => (0xFF0064, 0xFFF000, 0x00FFC8),
-        "pastell" => (0xE0A0A8, 0xE8D08C, 0xA8CBA0),
+        "pastell" | "pastel" => (0xE0A0A8, 0xE8D08C, 0xA8CBA0),
         _ => (0xE5393C, 0xFFC400, 0x66BB6A),
     };
     s.c_skala_von = sv;
@@ -387,13 +388,9 @@ pub fn with_alpha(c: i64, f: f64) -> i64 {
 /// Zwei Farben mischen (`t` = 0 ganz `a`, 1 ganz `b`). Das Alpha von `a`
 /// bleibt erhalten -- gemischt wird nur die Farbe, nicht die Durchsichtigkeit.
 pub fn mix_rgb(a: i64, b: i64, t: f64) -> i64 {
-    let t = t.clamp(0.0, 1.0);
-    let (va, vb) = (a as u32, b as u32);
-    let ch = |sh: u32| -> i64 {
-        let (ca, cb) = (((va >> sh) & 0xFF) as f64, ((vb >> sh) & 0xFF) as f64);
-        ((ca + (cb - ca) * t).round() as i64).clamp(0, 255)
-    };
-    (((va >> 24) & 0xFF) as i64) << 24 | (ch(16) << 16) | (ch(8) << 8) | ch(0)
+    // Dieselbe Rechnung wie COLOR_LERP und die gui (farbraum::mischen); bis
+    // 2026.54 behielt das Diagramm die Deckkraft der ersten Farbe (Bericht 2, B6).
+    crate::farbraum::mischen(a, b, t)
 }
 
 /// Helligkeit skalieren (`f` < 1 dunkelt ab, > 1 hellt auf), Alpha bleibt.
@@ -2587,6 +2584,7 @@ pub const KEYS_NUM: &[&str] = &[
     "striche", "unterstriche", "linien_dicke", "punkt_radius", "animation", "fenster", "schatten",
     "schatten_weich", "deckkraft", "flaeche_deckkraft",
     "hover_tempo", "hover_weite", "hover_glanz", "glanz",
+    "animation_ms", "hover_tempo_ms",
     "blatt_teile", "blatt_luecke", "blatt_dicke", "fassung", "strich", "luecke_ab",
 ];
 pub const KEYS_COLOR: &[&str] = &[
@@ -2630,7 +2628,7 @@ const SCHLUESSEL_EN: &[(&str, &str)] = &[
     ("end_angle", "end_winkel"), ("ticks", "striche"), ("minor_ticks", "unterstriche"),
     ("line_width", "linien_dicke"), ("point_radius", "punkt_radius"), ("window", "fenster"),
     ("shadow", "schatten"), ("shadow_soft", "schatten_weich"), ("opacity", "deckkraft"),
-    ("area_opacity", "flaeche_deckkraft"), ("hover_speed", "hover_tempo"),
+    ("area_opacity", "flaeche_deckkraft"), ("hover_speed", "hover_tempo"), ("hover_speed_ms", "hover_tempo_ms"),
     ("hover_spread", "hover_weite"), ("hover_gloss", "hover_glanz"), ("gloss", "glanz"),
     ("segments", "blatt_teile"), ("segment_gap", "blatt_luecke"), ("segment_width", "blatt_dicke"),
     ("bezel", "fassung"), ("stroke", "strich"), ("gap_from", "luecke_ab"),
@@ -2767,11 +2765,15 @@ impl ChartObj {
             "linien_dicke" => s.linien_dicke = v.clamp(0.1, 50.0),
             "punkt_radius" => s.punkt_radius = v.clamp(0.0, 100.0) as i32,
             "animation" => s.animation = v.max(0.0),
+            // Dieselben Dauern in ms wie in der gui (Regel 9); die alten
+            // Schluessel zaehlen Sekunden (Bericht 2, B3).
+            "animation_ms" => s.animation = ms_pruefen(v, "animation_ms")? / 1000.0,
+            "hover_tempo_ms" => s.hover_tempo = (ms_pruefen(v, "hover_tempo_ms")? / 1000.0).min(5.0),
             "fenster" => s.fenster = v.max(0.0) as i32,
             "schatten" => s.schatten = v.clamp(0.0, 50.0) as i32,
             "schatten_weich" => s.schatten_weich = v.clamp(0.0, 30.0) as i32,
-            "deckkraft" => s.deckkraft = v.clamp(0.0, 1.0),
-            "flaeche_deckkraft" => s.flaeche_deckkraft = v.clamp(0.0, 1.0),
+            "deckkraft" => s.deckkraft = deckkraft_pruefen(v, "deckkraft")?,
+            "flaeche_deckkraft" => s.flaeche_deckkraft = deckkraft_pruefen(v, "flaeche_deckkraft")?,
             "hover_tempo" => s.hover_tempo = v.clamp(0.0, 5.0),
             "hover_weite" => s.hover_weite = v.clamp(0.0, 100.0),
             "hover_glanz" => s.hover_glanz = v.clamp(0.0, 1.0),
@@ -2873,7 +2875,7 @@ impl ChartObj {
 }
 
 /// Vorgefertigte Farbwelten (fuer die Fehlermeldung von CHART_THEME).
-pub const THEMES: &[&str] = &["dunkel", "hell", "neon", "pastell"];
+pub const THEMES: &[&str] = &["dark", "light", "neon", "pastel"];
 
 /// Statistik-Kennzahlen ueber eine Reihe -- die typischen Fragen an einen
 /// Datensatz, ohne dass das DH-Programm selbst schleifen muss.
@@ -3344,11 +3346,11 @@ mod tests {
     }
 
     #[test]
-    fn mix_rgb_haelt_das_alpha_der_ersten_farbe() {
+    fn mix_rgb_mischt_wie_color_lerp() {
         assert_eq!(mix_rgb(0x000000, 0xFFFFFF, 0.5), 0x808080);
         assert_eq!(mix_rgb(0x80000000u32 as i64, 0xFFFFFF, 0.0), 0x80000000u32 as i64);
-        // Alpha von b wird NICHT uebernommen.
-        assert_eq!(mix_rgb(0x40FF0000u32 as i64, 0xFF00FF00u32 as i64, 1.0), 0x4000FF00u32 as i64);
+        // Am Ende ist es die zweite Farbe, samt ihrer Deckkraft.
+        assert_eq!(mix_rgb(0x40FF0000u32 as i64, 0xFF00FF00u32 as i64, 1.0), 0xFF00FF00u32 as i64);
     }
 
     #[test]
@@ -3401,12 +3403,13 @@ mod tests {
     }
 
     #[test]
-    fn deckkraft_wird_geklemmt() {
+    fn deckkraft_ausserhalb_ist_ein_fehler() {
+        // 0..1 wie ueberall; bis 2026.54 still geklemmt (Bericht 2, B6).
         let mut c = ChartObj::new(Kind::Bar, 0, 0, 100, 100);
-        c.set_num("deckkraft", 5.0).unwrap();
-        assert_eq!(c.style.deckkraft, 1.0);
-        c.set_num("deckkraft", -1.0).unwrap();
-        assert_eq!(c.style.deckkraft, 0.0);
+        assert!(c.set_num("deckkraft", 5.0).is_err());
+        assert!(c.set_num("deckkraft", -1.0).is_err());
+        c.set_num("deckkraft", 0.4).unwrap();
+        assert_eq!(c.style.deckkraft, 0.4);
     }
 
     #[test]
@@ -3460,4 +3463,19 @@ mod tests {
         assert!(c.style.f_stapel);
     }
 
+}
+
+/// Eine Dauer in ms im Diagramm (`animation_ms`, `hover_tempo_ms`).
+fn ms_pruefen(v: f64, was: &str) -> Result<f64, String> {
+    if !(v.is_finite() && v >= 0.0) {
+        return Err(format!("CHART_SET_NUM: {} ist eine Dauer in ms >= 0, erhalten {}", was, v));
+    }
+    Ok(v)
+}
+
+/// Eine Deckkraft im Diagramm: 0..1 wie ueberall (argument::deckkraft); bis
+/// 2026.54 still geklemmt (Bericht 2, B6).
+fn deckkraft_pruefen(v: f64, was: &str) -> Result<f64, String> {
+    if v.is_finite() && (0.0..=1.0).contains(&v) { Ok(v) }
+    else { Err(format!("CHART_SET: {} ist 0..1, erhalten {}", was, v)) }
 }

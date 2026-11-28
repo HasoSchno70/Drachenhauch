@@ -198,7 +198,7 @@ MIDI_OUT_CLOSE(s)
 TRY
     MIDI_NOTE_ON(s, 1, 60, 100)
 CATCH e
-    PRINT "sagt was los ist "; (INSTR(e, "geschlossenes MIDI_OUT") >= 0)
+    PRINT "sagt was los ist "; (INSTR(e, "wurde mit MIDI_OUT_CLOSE geschlossen") >= 0)
 END TRY
 --- erwartet
 sagt was los ist TRUE

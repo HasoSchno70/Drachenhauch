@@ -79,6 +79,13 @@ CHART_LABEL(c, 0, "Mo")                ' label a category
 | `CHART_ZONE(chart, from, to, color [, name$])` / `CHART_ZONE_CLEAR(chart)` | colour zones of the gauge scale, optionally labelled |
 | `CHART_UPDATE(chart, seconds)` | keep the animation running (see below) |
 | `CHART_DRAW(chart)` | draw (needs `SCREEN`) |
+| `CHART_NEW(kind, x, y, width, height)` → CHART | create a chart of kind `kind` (see the kinds above) |
+| `CHART_THEME(chart, theme)` | all colour roles and the palette at once: `"dark"`, `"light"`, `"neon"`, `"pastel"` (German too) |
+| `CHART_PALETTE(chart, colors)` | the colours of the series (array of colours) |
+| `CHART_SET(chart, property, value)` | set a property as text (title, legend, alignment …) |
+| `CHART_SET_NUM(chart, property, value)` | set a property as a number |
+| `CHART_SET_FLAG(chart, property, on)` | switch a property on or off |
+| `CHART_SET_COLOR(chart, property, color)` | set the colour of a role |
 
 ## Configuring the look
 
@@ -135,6 +142,7 @@ CHART_SET_NUM: unbekannte Eigenschaft 'innen_radius' (gueltig: min, max, innenra
 | `striche`, `unterstriche` | major and minor ticks of the gauge scale |
 | `linien_dicke`, `punkt_radius` | line chart (line width, point radius) |
 | `animation` | seconds the displayed value takes to follow; 0 = immediately |
+| `animation_ms` | the same in ms like the durations of the gui |
 | `fenster` | sliding window for `CHART_PUSH`; 0 = unlimited |
 | `schatten` | offset of the drop shadow in pixels; 0 = none |
 | `schatten_weich` | softness of the shadow in pixels |
@@ -169,8 +177,8 @@ gradient on the data, shadow on the data, short, comma.
 
 ### Themes
 
-`CHART_THEME(c, "dunkel" | "hell" | "neon" | "pastell")` (dark, light, neon,
-pastel) sets all colour roles and the palette at once. After that every single
+`CHART_THEME(c, "dark" | "light" | "neon" | "pastel")` (German too: "dunkel",
+"hell", "pastell") sets all colour roles and the palette at once. After that every single
 colour can still be overridden — a later `CHART_THEME`, however, resets them again.
 
 ## Designing the gauge
@@ -344,7 +352,7 @@ END IF
 All values apply **after** `CHART_DRAW` — before that they are `-1`.
 
 Configurable: `hover` (effect completely off), `tooltip` (tooltip bubble),
-`hover_tempo` (seconds for fading in/out, 0 = immediately), `hover_weite`
+`hover_tempo` (seconds for fading in/out, 0 = immediately; in ms: `hover_tempo_ms`), `hover_weite`
 (how far to move out/grow), `hover_glanz` (how strongly to brighten).
 
 The highlight mixes the colour towards **white** instead of scaling it up.

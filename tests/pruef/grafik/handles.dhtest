@@ -40,7 +40,7 @@ PRINT "neu "; (c <> a)
 DHRT_FRAMES=3
 --- erwartet
 doppelt still
-MODEL_BBOX: dieses Modell wurde mit MODEL_FREE freigegeben
+MODEL_BBOX: das MODEL-Handle 0 wurde mit MODEL_FREE freigegeben
 MODEL_FREE: ungueltiges MODEL-Handle 99
 strahl -1.0
 b 1.0
@@ -138,7 +138,7 @@ PRINT "weiter"
 DHRT_FRAMES=3
 --- erwartet
 doppelt still
-SHADER_SET: dieser Shader wurde mit SHADER_FREE freigegeben
+SHADER_SET: das SHADER-Handle 0 wurde mit SHADER_FREE freigegeben
 SHADER_SET: ungueltiges SHADER-Handle 99
 POSTFX: ungueltiges SHADER-Handle 99
 weiter
@@ -169,7 +169,7 @@ PRINT "neu "; (g <> f)
 DHRT_FRAMES=3
 --- erwartet
 doppelt still
-SETFONT: diese Schrift wurde mit FONT_FREE freigegeben
+SETFONT: das FONT-Handle 0 wurde mit FONT_FREE freigegeben
 FONT_FREE: ungueltiges FONT-Handle -1
 neu TRUE
 
@@ -202,8 +202,32 @@ DHRT_FRAMES=3
 --- erwartet
 RENDERTARGET_FREE: in das Ziel wird gerade gezeichnet -- erst RENDERTARGET_END()
 doppelt still
-RENDERTARGET_BEGIN: dieses Render-Ziel wurde mit RENDERTARGET_FREE freigegeben
+RENDERTARGET_BEGIN: das RENDERTARGET-Handle 0 wurde mit RENDERTARGET_FREE freigegeben
 RENDERTARGET_FREE: ungueltiges RENDERTARGET-Handle -5
+
+=== die render-ziele der gui sind keine handles des programms
+' GUI_WINDOW_ZOOM legt sein Ziel im selben Vorrat ab wie RENDERTARGET_NEW.
+' Bis 2026.54 nahmen RENDERTARGET_BEGIN/DRAW/CLEAR/IMAGE diese nie
+' vergebene Nummer an -- das Programm zeichnete in den Zoom-Puffer der gui
+' (Bericht 2, A6); RENDERTARGET_FREE lehnte sie schon ab.
+IMPORT "gui"
+SCREEN(300, 200, "t")
+DIM w AS GUI_WINDOW = GUI_WINDOW("w", 0, 0, 300, 180)
+GUI_WINDOW_DESIGN(w, TRUE)
+GUI_WINDOW_ZOOM(w, 2.0)
+GUI_UPDATE() : GUI_DRAW() : FLIP()
+GUI_UPDATE() : GUI_DRAW() : FLIP()
+TRY : RENDERTARGET_BEGIN(0) : RENDERTARGET_END() : PRINT "angenommen" : CATCH e : PRINT e : END TRY
+TRY : RENDERTARGET_DRAW(0, 0, 0) : PRINT "angenommen" : CATCH e : PRINT e : END TRY
+DIM r AS INTEGER : r = RENDERTARGET_NEW(8, 8)
+RENDERTARGET_BEGIN(r) : RENDERTARGET_END()
+PRINT "eigenes geht"
+--- umgebung
+DHRT_FRAMES=6
+--- erwartet
+RENDERTARGET_BEGIN: ungueltiges RENDERTARGET-Handle 0
+RENDERTARGET_DRAW: ungueltiges RENDERTARGET-Handle 0
+eigenes geht
 
 === atlas_free gibt atlas und bild frei
 IMPORT "imgfx"
@@ -227,4 +251,104 @@ FLIP()
 DHRT_FRAMES=3
 --- erwartet
 doppelt still
-ATLAS_DRAW: dieser Atlas wurde mit ATLAS_FREE freigegeben
+ATLAS_DRAW: das SPRITE_ATLAS-Handle 0 wurde mit ATLAS_FREE freigegeben
+
+=== eine fremde art wird an jedem handle-parameter erkannt
+' Bis 2026.54 trug rund 65 Parametern die Signatur keine Art: MODEL_FREE mit
+' einem Bild gab still das Modell 0 frei, SOUND_PLAY mit einem Bild spielte
+' Klang 0, GUI_LABEL_SET mit einem Fenster traf Widget 0 (Bericht 2, A1).
+IMPORT "g3d"
+IMPORT "imgfx"
+IMPORT "gui"
+SCREEN(160, 100, "t")
+DIM m AS INTEGER = MESH_CUBE(1, 1, 1)
+DIM b AS IMAGE = IMAGE_NEW(4, 4)
+DIM w AS GUI_WINDOW = GUI_WINDOW("w", 0, 0, 150, 90)
+DIM l AS GUI_WIDGET = GUI_LABEL(w, "x", 0, 0)
+TRY : MODEL_FREE(b) : PRINT "still" : CATCH e : PRINT e : END TRY
+TRY : SOUND_PLAY(b) : PRINT "still" : CATCH e : PRINT e : END TRY
+TRY : GUI_LABEL_SET(w, "selectable", 1) : PRINT "still" : CATCH e : PRINT e : END TRY
+PRINT TYPEOF(MESH_CUBE(1, 1, 1)); " "; TYPEOF(RENDERTARGET_NEW(8, 8)); " "; TYPEOF(GENTEX_RADIAL(4, 4, 0, 0)); " "; TYPEOF(AUDIO_TONE(440, 50))
+PRINT TYPEOF(GUI_TREETABLE(w, 0, 0, 60, 60)); " "; TYPEOF(GUI_POPOVER(l, 50, 50)); " "; TYPEOF(GUI_MENU(w, "Datei"))
+--- umgebung
+DHRT_FRAMES=2
+DHRT_NO_AUDIO=1
+--- erwartet
+MODEL_FREE: Argument 1 erwartet ein MODEL-Handle, erhalten ein IMAGE-Handle
+SOUND_PLAY: Argument 1 erwartet ein SOUND-Handle, erhalten ein IMAGE-Handle
+GUI_LABEL_SET: Argument 1 erwartet ein GUI_WIDGET-Handle, erhalten ein GUI_WINDOW-Handle
+MODEL RENDERTARGET IMAGE SOUND
+GUI_WIDGET GUI_WINDOW GUI_MENU
+
+=== die bilder aus einem gif tragen ihre art
+' IMAGE_LOAD_GIF liefert ein Feld von Bildern; bis 2026.54 waren seine
+' Elemente nackte INTEGER (Bericht 2, A2).
+IMPORT "imgfx"
+SCREEN(80, 60, "t")
+DIM b AS IMAGE = IMAGE_NEW(4, 4)
+IMAGE_SAVE(b, "a.png")
+DIM g AS ARRAY OF IMAGE : g = IMAGE_LOAD_GIF("a.png")
+PRINT LEN(g); " "; TYPEOF(g[0])
+--- umgebung
+DHRT_FRAMES=2
+--- erwartet
+1 IMAGE
+
+=== licht, animationen und menue haben einen freigeber
+' Bis 2026.54 gab es fuer diese drei Arten keinen (Bericht 2, A7).
+IMPORT "g3d"
+IMPORT "gui"
+SCREEN(160, 100, "t")
+DIM l AS LIGHT = LIGHT_POINT(0, 1, 0, WHITE)
+LIGHT_FREE(l)
+LIGHT_FREE(l)
+PRINT "licht doppelt still"
+TRY : LIGHT_SET_POS(l, 1, 1, 1) : CATCH e : PRINT e : END TRY
+TRY : LIGHT_FREE(99) : CATCH e : PRINT e : END TRY
+TRY : MODEL_ANIMS_FREE(99) : CATCH e : PRINT e : END TRY
+TRY : DIM s AS MODEL_ANIMS = MODEL_LOAD_ANIMS("fehlt.glb") : CATCH e : PRINT LEFT$(e, INSTR(e, " (gesucht")) : END TRY
+DIM w AS GUI_WINDOW = GUI_WINDOW("w", 0, 0, 150, 90)
+DIM m AS GUI_MENU = GUI_MENU(w, "Datei")
+DIM it AS GUI_MENU_ITEM = GUI_MENU_ITEM(m, "Neu")
+GUI_MENU_FREE(m)
+GUI_MENU_FREE(m)
+PRINT "menue doppelt still"
+TRY : GUI_MENU_ITEM(m, "Alt") : CATCH e : PRINT e : END TRY
+TRY : GUI_MENU_TEXT(it, "x") : CATCH e : PRINT e : END TRY
+--- umgebung
+DHRT_FRAMES=2
+--- erwartet
+licht doppelt still
+LIGHT_SET_POS: das LIGHT-Handle 0 wurde mit LIGHT_FREE freigegeben
+LIGHT_FREE: ungueltiges LIGHT-Handle 99
+MODEL_ANIMS_FREE: ungueltiges MODEL_ANIMS-Handle 99
+MODEL_LOAD_ANIMS: Datei 'fehlt.glb' nicht gefunden
+menue doppelt still
+GUI_MENU_ITEM: das GUI_MENU-Handle 1152921504606846976 wurde mit GUI_MENU_FREE freigegeben
+GUI_MENU_TEXT: das GUI_MENU_ITEM-Handle 2305843009213693952 wurde mit GUI_MENU_FREE freigegeben
+
+=== loadsound hat einen cache wie loadimage, load_assets laedt auch die klaenge
+' Die Doku versprach beides; bis 2026.54 lud LOADSOUND jedes Mal neu und
+' LOAD_ASSETS liess die Sektion "sounds" still liegen (Bericht 2, A7).
+IMPORT "audio"
+IMPORT "imgfx"
+SCREEN(80, 60, "t")
+AUDIO_SAVE_WAV(AUDIO_TONE(440, 50), "a.wav")
+IMAGE_SAVE(IMAGE_NEW(4, 4), "b.png")
+DIM a AS SOUND = LOADSOUND("a.wav")
+DIM b AS SOUND = LOADSOUND("./a.wav")
+PRINT "gleich "; a = b
+SOUND_FREE(a)
+DIM c AS SOUND = LOADSOUND("a.wav")
+PRINT "nach dem freigeben neu "; c <> a
+WRITEALL("m.json", "{""images"": {""bild"": ""b.png""}, ""sounds"": {""klick"": ""a.wav""}}")
+PRINT "geladen "; LOAD_ASSETS("m.json")
+PRINT "alias "; LOADSOUND("klick") = LOADSOUND("a.wav")
+--- umgebung
+DHRT_FRAMES=2
+DHRT_NO_AUDIO=1
+--- erwartet
+gleich TRUE
+nach dem freigeben neu TRUE
+geladen 2
+alias TRUE

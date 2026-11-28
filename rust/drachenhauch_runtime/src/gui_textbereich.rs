@@ -1130,7 +1130,7 @@ impl Gui {
                         w.caret.clamp(0, n).max(w.sel_anchor.clamp(0, n)) as usize);
         let bits = if lo == hi { w.tipp_stil.unwrap_or_else(|| stil_vor(w, lo)) }
                    else { w.stile[lo..hi].iter().fold(0xFF, |a, &b| a & b) };
-        Ok(crate::schnitt::stil_text(bits))
+        Ok(crate::schnitt::stil_text_englisch(bits))
     }
 
     /// GUI_TEXTAREA_MARKDOWN$(ta)

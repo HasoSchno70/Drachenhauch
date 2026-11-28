@@ -98,13 +98,11 @@ impl Gui {
     /// "Index ungueltig" laesst einen beide durchsuchen.
     pub(super) fn tbl_rc(t: &TableState, r: i64, c: i64, fn_: &str) -> Result<(usize, usize), String> {
         if r < 0 || r >= t.zeilen_zahl() as i64 {
-            return Err(format!("{}: Zeile {} gibt es nicht (0..{})",
-                               fn_, r, t.zeilen_zahl().saturating_sub(1)));
+            return Err(crate::argument::index_ausserhalb(fn_, "Zeile", r, t.zeilen_zahl()));
         }
         let n = t.n_cols();
         if c < 0 || c >= n as i64 {
-            return Err(format!("{}: Spalte {} gibt es nicht (0..{})",
-                               fn_, c, n.saturating_sub(1)));
+            return Err(crate::argument::index_ausserhalb(fn_, "Spalte", c, n));
         }
         Ok((r as usize, c as usize))
     }
@@ -152,15 +150,14 @@ impl Gui {
         const F: &str = "GUI_TABLE_GET_ROW_COLOR";
         let t = self.tbl_ref(h, F)?;
         if r < 0 || r >= t.zeilen_zahl() as i64 {
-            return Err(format!("{}: Zeile {} gibt es nicht (0..{})", F, r, t.zeilen_zahl().saturating_sub(1)));
+            return Err(crate::argument::index_ausserhalb(F, "Zeile", r, t.zeilen_zahl()));
         }
         let r = r as usize;
         let farben = if farb_rolle(rolle, F)? { &t.row_fg } else { &t.row_bg };
         Ok(farben.get(r).copied().unwrap_or(-1))
     }
     pub fn table_cell_align(&mut self, h: i64, r: i64, c: i64, wie: &str) -> Result<(), String> {
-        let a = parse_align(wie).ok_or_else(|| format!(
-            "GUI_TABLE_CELL_ALIGN: '{}' unbekannt -- links, mitte oder rechts", wie))?;
+        let a = super::ausrichtung("GUI_TABLE_CELL_ALIGN", wie)?.unwrap_or(-1);
         let t = self.tbl_mut(h, "GUI_TABLE_CELL_ALIGN")?;
         let (r, c) = Self::tbl_rc(t, r, c, "GUI_TABLE_CELL_ALIGN")?;
         t.cell_mut(r, c).unwrap().set_align(a);
@@ -173,8 +170,7 @@ impl Gui {
             return Err("GUI_TABLE_ROW_COLOR: nicht in einer virtuellen Tabelle -- GUI_TABLE_CELL_COLOR je gelieferter Zelle".into());
         }
         if r < 0 || r >= t.rows.len() as i64 {
-            return Err(format!("GUI_TABLE_ROW_COLOR: Zeile {} gibt es nicht (0..{})",
-                               r, t.rows.len().saturating_sub(1)));
+            return Err(crate::argument::index_ausserhalb("GUI_TABLE_ROW_COLOR", "Zeile", r, t.rows.len()));
         }
         let r = r as usize;
         while t.row_fg.len() <= r { t.row_fg.push(-1); }
@@ -214,8 +210,7 @@ impl Gui {
         Ok(t.cell(r, c).map(|x| x.value()).unwrap_or(0.0))
     }
     pub fn table_col_align(&mut self, h: i64, c: i64, wie: &str) -> Result<(), String> {
-        let a = parse_align(wie).ok_or_else(|| format!(
-            "GUI_TABLE_COL_ALIGN: '{}' unbekannt -- links, mitte oder rechts", wie))?;
+        let a = super::ausrichtung("GUI_TABLE_COL_ALIGN", wie)?.unwrap_or(0);
         let t = self.tbl_mut(h, "GUI_TABLE_COL_ALIGN")?;
         if c < 0 { return Err("GUI_TABLE_COL_ALIGN: Spalte darf nicht negativ sein".into()); }
         let c = c as usize;
@@ -239,8 +234,7 @@ impl Gui {
         let t = self.tbl_mut(h, "GUI_TABLE_REMOVE_ROW")?;
         if t.virt.is_some() { return Err("GUI_TABLE_REMOVE_ROW: die Tabelle ist virtuell -- Zeilenzahl mit GUI_TABLE_VIRTUAL".into()); }
         if r < 0 || r >= t.rows.len() as i64 {
-            return Err(format!("GUI_TABLE_REMOVE_ROW: Zeile {} gibt es nicht (0..{})",
-                               r, t.rows.len().saturating_sub(1)));
+            return Err(crate::argument::index_ausserhalb("GUI_TABLE_REMOVE_ROW", "Zeile", r, t.rows.len()));
         }
         let r = r as usize;
         if t.baum {
@@ -297,27 +291,30 @@ impl Gui {
         let skal = |v: i32| if ms == 1.0 { v } else { ((v as f64 * ms).round() as i32).max(1) };
         let t = self.tbl_mut(h, "GUI_TABLE_SET")?;
         let n = wert as i32;
+        // Ein Schalter ist an, wenn der Wert nicht 0 ist -- wie bei jeder Art
+        // (bis 2026.54 schnitt die Tabelle ab: 0.5 war aus, Bericht 2, C4).
+        let an = wert != 0.0;
         match super::einstellungen::schluessel("GUI_TABLE_SET", key, super::einstellungen::TABLE)? {
             // Untergrenze: eine Zeilenhoehe von 0 waere eine Division durch null
             // im Treffertest, eine negative ein Absturz beim Zeichnen.
-            "zeilenhoehe" => t.row_h = skal(n.clamp(8, 400)),
-            "kopfhoehe" => t.header_h = skal(n.clamp(0, 200)),
-            "zebra" => t.zebra = n != 0,
-            "gitter" => t.grid = n != 0,
-            "filterzeile" => { t.filter_row = n != 0; if n == 0 { t.filter_focus = -1; } }
-            "sortierbar" => t.sortable = n != 0,
-            "spalten_ziehbar" => t.resizable_cols = n != 0,
-            "feste_spalten" => t.frozen = n.max(0),
-            "spalten_verschiebbar" => t.reorderable = n != 0,
-            "baum" => { t.baum = n != 0; t.rebuild_view(); }
+            "zeilenhoehe" => t.row_h = skal(crate::argument::bereich(n as f64, 8.0, 400.0, "GUI_TABLE_SET", "zeilenhoehe")? as i32),
+            "kopfhoehe" => t.header_h = skal(crate::argument::bereich(n as f64, 0.0, 200.0, "GUI_TABLE_SET", "kopfhoehe")? as i32),
+            "zebra" => t.zebra = an,
+            "gitter" => t.grid = an,
+            "filterzeile" => { t.filter_row = an; if !an { t.filter_focus = -1; } }
+            "sortierbar" => t.sortable = an,
+            "spalten_ziehbar" => t.resizable_cols = an,
+            "feste_spalten" => t.frozen = crate::argument::nicht_negativ(n as f64, "GUI_TABLE_SET", "feste_spalten")? as i32,
+            "spalten_verschiebbar" => t.reorderable = an,
+            "baum" => { t.baum = an; t.rebuild_view(); }
             "zellmodus" => {
-                t.zellmodus = n != 0;
+                t.zellmodus = an;
                 if !t.zellmodus { t.ber_r = -1; t.ber_c = -1; }
             }
-            "zeilen_anhaengen" => t.zeilen_anhaengen = n != 0,
-            "spalten" => return Err("GUI_TABLE_SET: spalten laesst sich nur abfragen -- Spalten setzt GUI_TABLE_SET_HEADERS".into()),
+            "zeilen_anhaengen" => t.zeilen_anhaengen = an,
+            "spalten" => return Err("GUI_TABLE_SET: spalten laesst sich nur abfragen -- Spalten setzt GUI_TABLE_HEADERS".into()),
             "mehrfachauswahl" => {
-                t.multi = n != 0;
+                t.multi = an;
                 // Beim Einschalten die bisherige Einzelauswahl uebernehmen,
                 // sonst waere sie nach dem Umschalten ploetzlich weg.
                 if t.multi {
@@ -532,14 +529,16 @@ impl Gui {
         Ok(t.sel_rows.get(i.max(0) as usize).copied().unwrap_or(-1) as i64)
     }
     pub fn table_is_selected(&self, h: i64, r: i64) -> Result<bool, String> {
-        Ok(self.tbl_ref(h, "GUI_TABLE_IS_SELECTED")?.ist_gewaehlt(r as i32))
+        // Ausserhalb ein Fehler wie bei GUI_LISTBOX_IS_SELECTED (bis 2026.54 FALSE).
+        let t = self.tbl_ref(h, "GUI_TABLE_IS_SELECTED")?;
+        super::element("GUI_TABLE_IS_SELECTED", "Zeile", r, t.zeilen_zahl())?;
+        Ok(t.ist_gewaehlt(r as i32))
     }
     /// Zeile zur Auswahl hinzunehmen bzw. herausnehmen (programmgesteuert).
     pub fn table_select(&mut self, h: i64, r: i64, an: bool) -> Result<(), String> {
         let t = self.tbl_mut(h, "GUI_TABLE_SELECT")?;
         if r < 0 || r >= t.zeilen_zahl() as i64 {
-            return Err(format!("GUI_TABLE_SELECT: Zeile {} gibt es nicht (0..{})",
-                               r, t.zeilen_zahl().saturating_sub(1)));
+            return Err(crate::argument::index_ausserhalb("GUI_TABLE_SELECT", "Zeile", r, t.zeilen_zahl()));
         }
         let r = r as i32;
         let drin = t.sel_rows.contains(&r);
@@ -621,8 +620,8 @@ impl Gui {
     }
     pub fn table_set_selected(&mut self, h: i64, row: i64) -> Result<(), String> {
         let t = self.tbl_mut(h, "GUI_TABLE_SET_SELECTED")?;
-        let n = t.zeilen_zahl() as i64;
-        let r = if row >= 0 && row < n { row as i32 } else { -1 };
+        // -1 heisst keine, sonst im Bereich (bis 2026.54 still -1; F8).
+        let r = if row == -1 { -1 } else { super::element("GUI_TABLE_SET_SELECTED", "Zeile", row, t.zeilen_zahl())? as i32 };
         // Ueber auswahl_setzen, damit die Mehrfachauswahl nicht daneben
         // stehenbleibt und beide Angaben auseinander laufen.
         t.auswahl_setzen(r);

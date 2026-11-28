@@ -42,10 +42,7 @@ fn ablegen(w: Woerterbuch) -> i64 {
 fn mit<T>(h: i64, f: &str, tun: impl FnOnce(&mut Woerterbuch) -> Result<T, String>) -> Result<T, String> {
     BUECHER.with(|b| {
         let mut b = b.borrow_mut();
-        match b.get_mut(h.max(-1) as usize).and_then(|x| x.as_mut()) {
-            Some(w) if h >= 0 => tun(w),
-            _ => Err(format!("{}: {} ist kein Woerterbuch (SPELL_LOAD oder SPELL_SYSTEM)", f, h)),
-        }
+        tun(crate::handle::griff_mut(&mut b, h, f, "SPELL_DICT", "SPELL_FREE")?)
     })
 }
 
@@ -125,8 +122,8 @@ pub fn laden(dic: &str, aff: &str) -> Result<i64, String> {
     let aff = if aff.is_empty() {
         std::path::Path::new(dic).with_extension("aff").to_string_lossy().into_owned()
     } else { aff.to_string() };
-    let dic_t = std::fs::read_to_string(dic).map_err(|e| format!("{}: '{}' laesst sich nicht lesen: {}", f, dic, e))?;
-    let aff_t = std::fs::read_to_string(&aff).map_err(|e| format!("{}: '{}' laesst sich nicht lesen: {}", f, aff, e))?;
+    let dic_t = crate::builtins::text_lesen(dic, None, f)?;
+    let aff_t = crate::builtins::text_lesen(&aff, None, f)?;
     let d = spellbook::Dictionary::new(&aff_t, &dic_t).map_err(|e| format!("{}: '{}' ist kein Hunspell-Woerterbuch: {}", f, dic, e))?;
     let sprache = std::path::Path::new(dic).file_stem().map(|s| s.to_string_lossy().replace('_', "-")).unwrap_or_default();
     Ok(ablegen(Woerterbuch { quelle: Quelle::Hunspell(Box::new(d)), sprache, ignoriert: Default::default() }))
@@ -168,8 +165,8 @@ fn verfuegbar_hinweis(alle: &[String]) -> String {
     }
 }
 
-pub fn freigeben(h: i64) {
-    BUECHER.with(|b| { if let Some(x) = b.borrow_mut().get_mut(h.max(0) as usize) { if h >= 0 { *x = None; } } });
+pub fn freigeben(h: i64) -> Result<(), String> {
+    BUECHER.with(|b| crate::handle::freigeben(&mut b.borrow_mut(), h, "SPELL_FREE", "SPELL_DICT").map(|_| ()))
 }
 
 pub fn sprache(h: i64) -> Result<String, String> { mit(h, "SPELL_LANGUAGE$", |w| Ok(w.sprache.clone())) }
@@ -328,7 +325,9 @@ mod tests {
         assert_eq!(fehler(h, "Ein Hasu im Garten").unwrap(), vec![(0, 3), (4, 4), (9, 2)]);
         ignorieren(h, "Hasu").unwrap();
         assert!(pruefen(h, "Hasu").unwrap());
-        freigeben(h);
-        assert!(pruefen(h, "Haus").unwrap_err().contains("kein Woerterbuch"));
+        freigeben(h).unwrap();
+        freigeben(h).unwrap();   // doppelt still
+        assert!(pruefen(h, "Haus").unwrap_err().contains("wurde mit SPELL_FREE freigegeben"));
+        assert!(freigeben(9999).is_err());   // nie vergeben
     }
 }

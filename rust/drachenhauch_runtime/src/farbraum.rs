@@ -30,6 +30,19 @@ pub fn aus_rgba(r: u8, g: u8, b: u8, a: u8) -> i64 {
     ((a as i64) << 24) | ((r as i64) << 16) | ((g as i64) << 8) | b as i64
 }
 
+/// Zwei Farben mischen, `t` 0..1 (geklemmt), samt Deckkraft (`rgba`: 0 im
+/// obersten Byte = deckend). An den Enden unveraendert. EINE Rechnung fuer
+/// COLOR_LERP, die gui-Uebergaenge und das Diagramm -- bis 2026.54 warf
+/// COLOR_LERP die Deckkraft weg, das Diagramm behielt die der ersten Farbe
+/// und nur die gui mischte sie mit (Bericht 2, B6).
+pub fn mischen(a: i64, b: i64, t: f64) -> i64 {
+    if t.is_nan() || t <= 0.0 { return a; }
+    if t >= 1.0 { return b; }
+    let (ca, cb) = (rgba(a), rgba(b));
+    let k = |i: usize| (ca[i] as f64 + (cb[i] as f64 - ca[i] as f64) * t).round().clamp(0.0, 255.0) as u8;
+    aus_rgba(k(0), k(1), k(2), k(3))
+}
+
 /// Eine Farbe aus Hex-Text: `#RGB` (jede Ziffer doppelt, wie im Web),
 /// `#RRGGBB` oder `#AARRGGBB`; das `#` (oder `0x`, `&H`) darf fehlen. EIN
 /// Leser fuer COLOR_FROM_HEX, die Stildatei, `@ablauf` und die `.dhform`
@@ -91,6 +104,18 @@ pub fn rgb_zu_hsv(c: i64) -> (f32, f32, f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mischen_nimmt_die_deckkraft_mit() {
+        assert_eq!(mischen(0x000000, 0xFFFFFF, 0.5), 0x808080);
+        // deckend bleibt deckend (0 im obersten Byte)
+        assert_eq!(mischen(0xFF0000, 0x0000FF, 0.25), 0xBF0040);
+        // halb durchsichtig zu deckend: die Deckkraft wandert mit
+        assert_eq!(mischen(0x80FF0000u32 as i64, 0xFF0000, 0.5), 0xC0FF0000u32 as i64);
+        // an den Enden unveraendert, auch ausserhalb
+        assert_eq!(mischen(0x20FF0000u32 as i64, 0xFF, 0.0), 0x20FF0000u32 as i64);
+        assert_eq!(mischen(0x20FF0000u32 as i64, 0xFF, 7.0), 0xFF);
+    }
 
     fn nah(a: f32, b: f32) -> bool { (a - b).abs() < 0.01 }
 

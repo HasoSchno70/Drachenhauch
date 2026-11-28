@@ -28,7 +28,9 @@ END SUB
 
 SUB lsSenden(json AS STRING)
     DIM nl AS STRING : nl = CHR$(13) + CHR$(10)
-    PROCESS_WRITE(lsProzess, "Content-Length: " + STR$(LEN(json)) + nl + nl + json)
+    ' Die Laenge zaehlt BYTES (UTF-8), nicht Zeichen -- sonst fehlt dem
+    ' Server bei einem Umlaut das Ende des Rumpfs.
+    PROCESS_WRITE(lsProzess, "Content-Length: " + STR$(BUFFER_LEN(BUFFER_FROM_STRING(json))) + nl + nl + json)
 END SUB
 
 ' Eine Anfrage; liefert ihre id.

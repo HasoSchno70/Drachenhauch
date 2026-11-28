@@ -29,7 +29,7 @@ Motor stoppt).
 | Funktion | Rückgabe | Bedeutung |
 |---|---|---|
 | `MQTT_CONNECT(host$, port, client_id$[, keepalive_s[, user$[, pass$]]])` | MQTT_HANDLE | Verbindung zum Broker aufbauen (`keepalive_s` Vorgabe 60); `mqtts://host` verbindet verschluesselt |
-| `MQTT_TLS_CA(path$)` | — | eigene CA (PEM-Datei) fuer jedes folgende `mqtts://`-Verbinden; `""` = wieder die oeffentlichen Wurzeln |
+| `MQTT_TLS_CA(path$)` | — | eigene CA (PEM-Datei) fuer jedes folgende `mqtts://`-, `wss://`- und `https://`-Verbinden (neuer Name `NET_SET_TLS_CA`); `""` = wieder die oeffentlichen Wurzeln |
 | `MQTT_DISCONNECT(handle)` | — | Verbindung schliessen |
 | `MQTT_IS_CONNECTED(handle)` | BOOLEAN | steht die Verbindung noch? |
 | `MQTT_PUBLISH(handle, topic$, payload$[, retain[, qos]])` | BOOLEAN | Nachricht auf ein Topic senden; `retain` laesst der Broker sie fuer spaetere Abonnenten aufheben, `qos` 0 oder 1. FALSE, wenn die Verbindung weg ist Die Nutzlast darf ein BUFFER sein. |

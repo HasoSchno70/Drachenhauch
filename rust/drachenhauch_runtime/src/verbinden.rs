@@ -1,5 +1,10 @@
 //! Eine TCP-Verbindung zu `host:port` -- EIN Weg fuer NET, WebSocket, MQTT,
-//! SMTP und Modbus.
+//! SMTP, Modbus und Firmata (dazu die Adressen fuer UDP: NET_UDP_SEND,
+//! OSC_SEND), mit EINER Frist fuer den Aufbau (`aufbau`,
+//! NET_SET_CONNECT_TIMEOUT). Bis 2026.54 hatte jedes Modul seine eigene:
+//! 5 s bei NET, WS und MQTT, 3 s bei Modbus und Firmata, 10 s bei der
+//! Datenbank (Bericht 2, B4); Firmata und OSC loesten Namen selbst auf, ohne
+//! Frist und ohne mDNS (G5).
 //!
 //! Bis 2026.53 nahmen NET, WS, MQTT und SMTP nur die ERSTE Adresse eines
 //! Namens. `localhost` liefert unter Windows zuerst `::1`; ein Dienst, der nur
@@ -13,6 +18,20 @@ use std::time::Duration;
 
 /// Wie lange das Aufloesen eines Namens hoechstens dauern darf.
 const DNS_FRIST: Duration = Duration::from_secs(5);
+
+/// Die Frist fuer den Aufbau einer Verbindung in ms (Vorgabe 5 s).
+static AUFBAU_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(5000);
+
+/// Die Frist fuer den Aufbau einer Verbindung (NET, WS, MQTT, SMTP, Modbus,
+/// Firmata, Datenbank).
+pub fn aufbau() -> Duration {
+    Duration::from_millis(AUFBAU_MS.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// NET_SET_CONNECT_TIMEOUT(ms): ms nach `argument::frist` (ohne "nicht warten").
+pub fn aufbau_setzen(ms: u64) {
+    AUFBAU_MS.store(ms.max(1), std::sync::atomic::Ordering::Relaxed);
+}
 
 /// Alle Adressen eines Namens. Eine IP braucht keinen Resolver; ein Name
 /// wird in einem eigenen Faden mit Frist aufgeloest (der Resolver des

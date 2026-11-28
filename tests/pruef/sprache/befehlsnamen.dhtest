@@ -171,7 +171,7 @@ END TRY
 --- umgebung
 DH_OHNE_AUDIO=1
 --- erwartet
-AUDIO_CLOCK_TICKS: ungueltiges oder entferntes Uhr-Handle 0
+AUDIO_CLOCK_TICKS: das AUDIO_CLOCK-Handle 0 wurde mit AUDIO_CLOCK_FREE freigegeben
 
 === eine verbindung schliessen heisst _CLOSE
 ' BT und MQTT brauchen ein Geraet bzw. einen Broker; der Hover der alten
@@ -287,7 +287,7 @@ DHRT_NO_AUDIO=1
 --- erwartet
 uebersetzt
 musik ok
-AUDIO_SET_VOLUME: ungueltiges Handle 7
+AUDIO_SET_VOLUME: ungueltiges SOUND-Handle 7
 
 === font_set nimmt font wie setfont, handle bleibt gueltig
 TRY
@@ -304,3 +304,35 @@ PRINT "ok"
 DHRT_FRAMES=1
 --- erwartet
 ok
+
+=== pruefrunde 2: halbe familien bekommen ihr set, freigeben heisst _free
+' Bis 2026.54 standen WINDOW_OPACITY neben WINDOW_SET_TITLE, PDF_CLOSE
+' gab Speicher frei, TILED_REMOVE_LAYER stellte das Verb vor das Ding,
+' GET_TIME und RANDINT hatten keinen Bereich (Bericht 2, E3-E5). Der Hover
+' des alten Namens nennt den neuen; DIMSIZE empfiehlt ARRAY_DIM_LEN (E7).
+DIM paare AS ARRAY OF STRING
+paare = ["WINDOW_OPACITY(0.5)|WINDOW_SET_OPACITY", "GUI_WINDOW_RESIZABLE(w, 1)|GUI_WINDOW_SET_RESIZABLE", "TEXT_STYLE(1)|TEXT_SET_STYLE", "MOUSE_CURSOR(1)|MOUSE_SET_CURSOR", "GUI_MENU_TEXT(m, 1)|GUI_MENU_SET_TEXT", "GUI_LISTBOX_COLOR(l, 1)|GUI_LISTBOX_SET_COLOR", "AUDIO_SET_NUM_CHANNELS(1)|AUDIO_SET_CHANNEL_COUNT", "PDF_COLOR(p, 1)|PDF_SET_COLOR", "GUI_SCALE_GET()|GUI_GET_SCALE", "MOUSE_CURSOR_GET$()|MOUSE_GET_CURSOR$", "LIGHT_ENABLE(1)|LIGHTING_ENABLE", "PDF_CLOSE(p)|PDF_FREE", "XLSX_CLOSE(x)|XLSX_FREE", "SMTP_CLOSE(s)|SMTP_FREE", "DB_CLOSE_RESULT(r)|DB_RESULT_FREE", "HTTPD_STOP(h)|HTTPD_CLOSE", "WS_STOP(h)|WS_SERVER_CLOSE", "TILED_REMOVE_LAYER(t, 1)|TILED_LAYER_REMOVE", "TILED_MOVE_LAYER(t, 1)|TILED_LAYER_MOVE", "NET_CLOSE_LISTENER(l)|NET_LISTENER_CLOSE", "GET_TIME()|WINDOW_GET_TIME", "SPEAKING()|SPEAK_IS_ACTIVE", "GESTURE$()|GESTURE_GET$", "PRINTERS()|PRINTER_NAMES", "RANDINT(1, 2)|RND_INT", "DIMSIZE(f, 1)|ARRAY_DIM_LEN"]
+DIM i AS INTEGER
+DIM fehlt AS STRING : fehlt = ""
+FOR i = 0 TO LEN(paare) - 1
+    DIM teile AS ARRAY OF STRING : teile = SPLIT$(paare[i], "|")
+    IF INSTR(CODE_HOVER$(teile[0], 1, 2), "Neuer Name: " + teile[1]) < 0 THEN fehlt = fehlt + " " + teile[1]
+NEXT
+PRINT "hover"; fehlt
+RANDOMIZE(5) : DIM a AS INTEGER = RANDINT(1, 1000)
+RANDOMIZE(5) : DIM b AS INTEGER = RND_INT(1, 1000)
+PRINT "rnd_int "; a = b
+PRINT "drucker "; LEN(PRINTER_NAMES()) = LEN(PRINTERS())
+--- erwartet
+hover
+rnd_int TRUE
+drucker TRUE
+
+=== pruefrunde 2: der geldbetrag heisst cents, cent gilt weiter
+' `cent` war ein deutsch-englischer Zwitter (Bericht 2, E5).
+IMPORT "geld"
+PRINT EURO$(cents: 1999); " "; EURO$(cent: 1999)
+PRINT GELD_TEXT$(MONEY_FROM_CENTS(cents: 250)); " "; GELD_TEXT$(GELD_AUS_CENT(cent: 250))
+--- erwartet
+19,99 € 19,99 €
+2,50 € 2,50 €

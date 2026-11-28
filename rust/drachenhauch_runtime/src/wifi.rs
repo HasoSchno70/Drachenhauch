@@ -161,9 +161,9 @@ mod imp {
         Ok(blocks.iter().map(|(s, sig)| format!("{}|{}", s, sig.unwrap_or(0))).collect::<Vec<_>>().join("\n"))
     }
 
-    fn xml_escape(s: &str) -> String {
-        s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&#x27;")
-    }
+    /// Wie XML_* maskiert (xml::entity_zu) -- bis 2026.54 eine eigene Kopie
+    /// mit `&#x27;` statt `&apos;` (Bericht 2, G6).
+    fn xml_escape(s: &str) -> String { crate::xml::entity_zu(s) }
 
     fn profile_xml(ssid: &str, password: &str) -> String {
         let ssid_x = xml_escape(ssid);

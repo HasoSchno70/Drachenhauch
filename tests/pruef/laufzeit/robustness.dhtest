@@ -94,7 +94,14 @@ MAPPUT: FLOAT 3.5 passt nicht verlustfrei in INTEGER
 === format d rejects bool
 PRINT FORMAT$(TRUE, "%d")
 --- fehler
-FORMAT$: %d erwartet Zahl
+FORMAT$: erwartet INTEGER, erhalten BOOLEAN
+
+=== format d nimmt eine kommazahl nur glatt wie x
+' Bis 2026.54 schnitt %d 2.7 still auf 2 ab, %x lehnte es ab (Bericht 2, C7).
+PRINT FORMAT$(2.0, "%d")
+PRINT FORMAT$(2.7, "%d")
+--- fehler
+FORMAT$: erwartet INTEGER, erhalten FLOAT 2.7
 
 === format d int still ok
 PRINT FORMAT$(42, "%05d")
@@ -122,7 +129,7 @@ ARRAY_SUM: Ganzzahl-Ueberlauf (INTEGER ist 64-bit)
 IMPORT "curves"
 PRINT CURVE_BEZIER2(0.5,"x",0,0,0,0,0,0,0)
 --- fehler
-CURVE_BEZIER2: erwartet Zahl, erhalten STRING
+CURVE_BEZIER2: erwartet Zahl (Arg 2), erhalten STRING -- Aufruf: CURVE_BEZIER2(t, x0, y0, x1, y1, x2, y2, x3, y3)
 
 === unterminated if is clean parse error[IF 1 = 1 THEN\nPRINT "hi"]
 IF 1 = 1 THEN

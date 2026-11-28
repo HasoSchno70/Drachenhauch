@@ -138,18 +138,18 @@ FOR EACH f IN ["warten", "wait", "arbeitet", "progress", "hilfe", "help", "kopie
     PRINT f; "="; MOUSE_CURSOR_GET$()
 NEXT
 --- erwartet
-warten=warten
-wait=warten
-arbeitet=arbeitet
-progress=arbeitet
-hilfe=hilfe
-help=hilfe
-kopieren=kopieren
-copy=kopieren
-stift=stift
-pencil=stift
-pipette=pipette
-picker=pipette
+warten=wait
+wait=wait
+arbeitet=progress
+progress=progress
+hilfe=help
+help=help
+kopieren=copy
+copy=copy
+stift=pencil
+pencil=pencil
+pipette=picker
+picker=picker
 
 === zeiger aus einem bild
 IMPORT "gui"
@@ -187,6 +187,6 @@ eigen1 eigen2
 eigen1
 eigen2
 eigen1
-stift
+pencil
 MOUSE_CURSOR_NEW: der Brennpunkt 32,0 liegt nicht im Bild (32x32)
 MOUSE_CURSOR: unbekannte Form 'eigen9' -

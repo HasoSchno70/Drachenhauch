@@ -48,7 +48,7 @@ dhrt: (diese Laufzeit)
 Bench                               best-of-2
 ----------------------------------------------
 zeitzeile schnell
-  FEHLER (kaputt.dh): Laufzeitfehler in kaputt.dh:1: Division durch 0
+  FEHLER (kaputt.dh): kaputt.dh:1: Laufzeitfehler: Division durch 0
 kaputt.dh                               nan ms
 
 === die zeit-zeile zaehlt und gegen vergleicht zwei laufzeiten

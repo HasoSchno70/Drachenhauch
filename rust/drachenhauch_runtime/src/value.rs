@@ -160,6 +160,10 @@ pub struct ParticleSys {
     pub color_end: i64,
     pub has_color_end: bool,
     pub particles: Vec<Particle>,
+    /// Was vom Schritt unter einer ganzen ms uebrig blieb (`update_f`) --
+    /// sonst lief ein Spiel bei 300 fps (3,33 ms je Bild, gerundet 3) still
+    /// 10 % zu langsam (Bericht 2, B1).
+    pub rest_ms: f64,
 }
 
 impl ParticleSys {
@@ -169,6 +173,7 @@ impl ParticleSys {
             vx_min: -50.0, vx_max: 50.0, vy_min: -100.0, vy_max: -50.0,
             lifetime_min: 500, lifetime_max: 1000,
             gravity_x: 0.0, gravity_y: 200.0,
+            rest_ms: 0.0,
             color: 0xFFFFFF,
             size_min: 2, size_max: 4,
             fade: true,
@@ -177,6 +182,15 @@ impl ParticleSys {
             has_color_end: false,
             particles: Vec::new(),
         }
+    }
+
+    /// Ein Schritt in ms mit Komma: ganze ms laufen, der Rest wartet auf den
+    /// naechsten Schritt.
+    pub fn update_f(&mut self, ms: f64) {
+        let t = ms + self.rest_ms;
+        let ganz = t.floor();
+        self.rest_ms = t - ganz;
+        self.update(ganz as i32);
     }
 
     pub fn update(&mut self, dt_ms: i32) {
@@ -285,6 +299,8 @@ pub struct SpriteObj {
     pub scale_x: f64,
     pub scale_y: f64,
     pub tint: Option<i64>,
+    /// Rest unter einer ganzen ms (`update_f`, Bericht 2, B1).
+    pub rest_ms: f64,
 }
 
 impl SpriteObj {
@@ -301,7 +317,16 @@ impl SpriteObj {
             flip_x: false, flip_y: false,
             scale_x: 1.0, scale_y: 1.0,
             tint: None,
+            rest_ms: 0.0,
         }
+    }
+
+    /// Ein Schritt in ms mit Komma (wie `ParticleSys::update_f`).
+    pub fn update_f(&mut self, ms: f64) {
+        let t = ms + self.rest_ms;
+        let ganz = t.floor();
+        self.rest_ms = t - ganz;
+        self.update(ganz as i64);
     }
 
     pub fn play(&mut self, name: &str, looping: bool) -> Result<(), String> {

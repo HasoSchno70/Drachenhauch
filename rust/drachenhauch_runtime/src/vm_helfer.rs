@@ -19,8 +19,16 @@ use super::*;
 /// Kurzhilfe. Bis 2026.53 schrieben rund 130 Stellen ihre Form selbst hin,
 /// oft mit deutschen Parameternamen ("(tbl, ab, zellen)"), die es fuer
 /// benannte Argumente gar nicht gibt (Bericht B6).
+/// Eine falsche Zahl von Argumenten, im Wortlaut des Compilers und mit dem
+/// Soll aus dem Index ("erwartet 2 bis 3 Argumente, erhalten 5"). EIN Weg --
+/// bis 2026.54 gab es sieben Wortlaute ("falsche Zahl von Argumenten" ohne
+/// Soll, "erwartet keine Argumente" neben "erwartet 0 Argumente", "bekam",
+/// "zu viele Argumente" ..., Bericht 2, D4).
 pub(crate) fn falsche_argumente(fn_: &str, n: usize) -> String {
-    mit_signatur(&format!("{}: falsche Zahl von Argumenten, erhalten {}", fn_, n))
+    match crate::compiler::arity_von(fn_) {
+        Some((min, max)) => mit_signatur(&format!("{}: erwartet {}, erhalten {}", fn_, crate::compiler::arity_text(min, max), n)),
+        None => mit_signatur(&format!("{}: falsche Zahl von Argumenten, erhalten {}", fn_, n)),
+    }
 }
 
 pub(crate) fn mit_signatur(msg: &str) -> String {
@@ -39,6 +47,20 @@ pub(crate) fn mit_signatur(msg: &str) -> String {
     for (n, sig, _) in crate::compiler::builtin_eintraege() {
         if n.to_lowercase() == low && !sig.is_empty() && !sig.contains("Argumente") {
             return format!("{} -- Aufruf: {}", msg, aufrufform(&sig));
+        }
+    }
+    // Ein Name, den es nur im Programm gibt (`IMPORT "json" AS j` ->
+    // J_PARSE): die Aufrufform des Befehls dahinter, mit dem geschriebenen
+    // Namen (Bericht 2, D7).
+    let umbenannt = crate::vm::ZULETZT_UMBENANNT.with(|z| z.borrow().clone());
+    if let Some((neu, alt)) = umbenannt.filter(|(neu, _)| neu.eq_ignore_ascii_case(kopf)) {
+        let alt_low = alt.to_lowercase();
+        for (n, sig, _) in crate::compiler::builtin_eintraege() {
+            if n.to_lowercase() == alt_low && !sig.is_empty() && !sig.contains("Argumente") {
+                let form = aufrufform(&sig);
+                let form = match form.find('(') { Some(k) => format!("{}{}", neu, &form[k..]), None => form.to_string() };
+                return format!("{} -- Aufruf: {}", msg, form);
+            }
         }
     }
     msg.to_string()
@@ -296,7 +318,7 @@ pub(crate) fn load_index(arr: &Value, idx_vals: &[Value]) -> R<Value> {
             let ix = match &idx_vals[0] { Value::Int(i) => *i, v => return Err(format!("String-Index muss INTEGER sein, erhalten {}", v.type_name())) };
             let chars: Vec<char> = s.chars().collect();
             if ix < 0 || ix as usize >= chars.len() {
-                return Err(format!("String-Index {} ausserhalb des Bereichs (Laenge {})", ix, chars.len()));
+                return Err(crate::argument::index_ausserhalb("Text", "Index", ix, chars.len()).replacen("Text: ", "", 1));
             }
             Ok(Value::str_rc(&chars[ix as usize].to_string()))
         }
@@ -304,7 +326,7 @@ pub(crate) fn load_index(arr: &Value, idx_vals: &[Value]) -> R<Value> {
             if idx_vals.len() != 1 { return Err("Tupel-Index braucht genau einen Wert".into()); }
             let ix = match &idx_vals[0] { Value::Int(i) => *i, v => return Err(format!("Tupel-Index muss INTEGER sein, erhalten {}", v.type_name())) };
             if ix < 0 || ix as usize >= t.len() {
-                return Err(format!("Tupel-Index {} ausserhalb des Bereichs (Laenge {})", ix, t.len()));
+                return Err(crate::argument::index_ausserhalb("Tupel", "Index", ix, t.len()).replacen("Tupel: ", "", 1));
             }
             Ok(t[ix as usize].clone())
         }
@@ -318,7 +340,7 @@ pub(crate) fn load_index(arr: &Value, idx_vals: &[Value]) -> R<Value> {
             };
             let m = m.borrow();
             m.get(&k).cloned().ok_or_else(|| format!(
-                "Schluessel '{}' nicht in der MAP -- vorher mit MAPHAS(m, \"{}\") fragen oder MAPGETOR(m, \"{}\", vorgabe) nehmen",
+                "Schluessel '{}' nicht in der MAP -- vorher mit MAP_HAS(m, \"{}\") fragen oder MAP_GET_OR(m, \"{}\", vorgabe) nehmen",
                 k, k, k))
         }
         Value::Nil => Err("Index-Zugriff auf NIL".into()),
@@ -549,7 +571,7 @@ pub(super) fn require_number(a: &Value, b: &Value, op: &str) -> R<()> {
             op, n, n));
     }
     if !is_num(a) || !is_num(b) {
-        return Err(format!("Operator '{}' erwartet Zahlen, erhalten {} / {}", op, a.type_name(), b.type_name()));
+        return Err(format!("Operator '{}': erwartet Zahlen, erhalten {} und {}", op, a.type_name(), b.type_name()));
     }
     Ok(())
 }
@@ -559,7 +581,7 @@ pub(super) fn int_pair2(stack: &mut Vec<Value>, op: &str) -> R<(i64, i64)> {
     let a = vm_pop(stack)?;
     match (&a, &b) {
         (Value::Int(x) | Value::Handle(_, x), Value::Int(y) | Value::Handle(_, y)) => Ok((*x, *y)),
-        _ => Err(format!("{} erwartet INTEGER, erhalten {} / {}", op, a.type_name(), b.type_name())),
+        _ => Err(format!("Operator '{}': erwartet INTEGER, erhalten {} und {}", op, a.type_name(), b.type_name())),
     }
 }
 
@@ -1455,13 +1477,6 @@ mod anhaengen_tests {
         let z = Value::Array(Rc::new(RefCell::new(DhArray::new("integer".into(), vec![1], || Value::Int(0)))));
         assert!(index_anhaengen(&z, &[Value::Int(0)], text("1"), &text("x")).is_err());
     }
-}
-
-/// Ein Zahl-Argument (INTEGER oder FLOAT) als Kommazahl -- fuer die
-/// Font-Masse (FONT_BASELINE, FONT_GLYPH_BOX).
-#[cfg(feature = "graphics")]
-pub(super) fn zahl_arg(a: &[Value], i: usize, f: &str) -> R<f64> {
-    crate::argument::a_num(a, i, f)
 }
 
 /// `obj.name(...)` ohne Methode dieses Namens, aber mit einem Feld, das

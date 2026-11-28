@@ -32,7 +32,7 @@ function sammeln() {
   return funde;
 }
 
-// "Laufzeitfehler in x.dh:7: ARRAY_AVG: ..." -> ("Laufzeitfehler", "ARRAY_AVG: ...")
+// "x.dh:7: Laufzeitfehler: ARRAY_AVG: ..." -> ("Laufzeitfehler", "ARRAY_AVG: ...")
 // "x.dh:6: Warnung: TRY ohne ..."           -> ("Warnung", "TRY ohne ...")
 function zerlegen(text) {
   const rest = text.replace(MELDUNG, "");
@@ -43,7 +43,7 @@ function zerlegen(text) {
 }
 
 // Dasselbe fuer eine Meldung in der Zielsprache: nur den Text hinter dem
-// Rahmen ("Runtime error in x.dh:7: ", "x.dh:6: Warning: ").
+// Rahmen ("x.dh:7: Runtime error: ", "x.dh:6: Warning: ").
 const RAHMEN = /^(?:[^:]*? in )?[\w.-]+\.dh:\d+: (?:[\w -]+: (?=.))?/;
 function ohneRahmen(text, art) {
   if (art === "Andere") return text.replace(/^(?:[^:]*? in )?[\w.-]+\.dh:\d+: /, "");

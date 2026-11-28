@@ -472,13 +472,10 @@ impl Bild {
 }
 
 fn hex_farbe(wort: &str) -> Result<[u8; 3], String> {
+    // Der Leser der Laufzeit (farbraum::hex_lesen); hier nur #RRGGBB/#RGB.
     let h = wort.strip_prefix('#').ok_or_else(|| format!("Farbe '{}' muss mit # beginnen (#RRGGBB oder #RGB)", wort))?;
-    let voll: String = match h.len() {
-        6 => h.to_string(),
-        3 => h.chars().flat_map(|c| [c, c]).collect(),
-        _ => return Err(format!("Farbe '{}' muss #RRGGBB oder #RGB sein", wort)),
-    };
-    let n = u32::from_str_radix(&voll, 16).map_err(|_| format!("Farbe '{}' ist kein Hexwert", wort))?;
+    if h.len() != 6 && h.len() != 3 { return Err(format!("Farbe '{}' muss #RRGGBB oder #RGB sein", wort)); }
+    let n = crate::farbraum::hex_lesen(wort).ok_or_else(|| format!("Farbe '{}' ist kein Hexwert", wort))? as u32;
     Ok([(n >> 16) as u8, (n >> 8) as u8, n as u8])
 }
 
@@ -1413,7 +1410,7 @@ PRINT 1
     #[test]
     fn fehlerfall_braucht_rueckgabewert_und_meldung() {
         let f = &parsen(BEISPIEL).unwrap()[1];
-        assert_eq!(bewerten(f, 1, "", "Laufzeitfehler in x.dh:1: Division durch Null\n", false), Ergebnis::Ok);
+        assert_eq!(bewerten(f, 1, "", "x.dh:1: Laufzeitfehler: Division durch Null\n", false), Ergebnis::Ok);
         assert!(matches!(bewerten(f, 0, "", "", false), Ergebnis::Fehl(_)));
         assert!(matches!(bewerten(f, 1, "", "etwas anderes", false), Ergebnis::Fehl(_)));
     }

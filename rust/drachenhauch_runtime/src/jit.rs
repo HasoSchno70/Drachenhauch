@@ -4081,7 +4081,7 @@ impl Jit {
                  schleifen: RefCell::new(Vec::new()),
                  zahl_schleifen: std::cell::Cell::new(0), zahl_laeufe: std::cell::Cell::new(0),
                  zahl_aussteige: std::cell::Cell::new(0),
-                 bilanz: crate::umgebung::var_os("DHRT_JIT_STATS").is_some(),
+                 bilanz: crate::umgebung::schalter("DHRT_JIT_STATS"),
                  zahl_neu: std::cell::Cell::new(0),
                  vm_runden: RefCell::new(Vec::new()),
                  meldung: RefCell::new(None),
@@ -4650,7 +4650,7 @@ impl Jit {
 /// der Maschinencode lief.
 impl Drop for Jit {
     fn drop(&mut self) {
-        if crate::umgebung::var_os("DHRT_JIT_STATS").is_some() {
+        if crate::umgebung::schalter("DHRT_JIT_STATS") {
             let f = self.fns.iter().filter(|f| f.is_some()).count();
             eprintln!("{}", crate::meldung::t(&format!("jit: {} Funktionen, {} Schleifen, {} Schleifenlaeufe",
                       f, self.zahl_schleifen.get(), self.zahl_laeufe.get())));

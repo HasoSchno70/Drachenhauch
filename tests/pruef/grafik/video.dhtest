@@ -134,7 +134,7 @@ IMPORT "video"
 TRY
     DIM a AS VIDEO : a = VIDEO_LOAD("gibtsnicht.mp4")
 CATCH e
-    PRINT e
+    PRINT LEFT$(e, INSTR(e, " (gesucht"))
 END TRY
 TRY
     DIM b AS VIDEO : b = VIDEO_LOAD("kein.mp4")
@@ -151,7 +151,7 @@ das ist kein Video
 --- erwartet
 VIDEO_LOAD: Datei 'gibtsnicht.mp4' nicht gefunden
 TRUE
-VIDEO_PLAY: ungueltiges oder freigegebenes VIDEO 7
+VIDEO_PLAY: ungueltiges VIDEO-Handle 7
 
 === video_free doppelt ist still
 ' Die Handle-Regel (CLAUDE.md): bis 2026.53 war das zweite VIDEO_FREE ein

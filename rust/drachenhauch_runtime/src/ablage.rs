@@ -28,7 +28,7 @@ static PRIVAT_BILD: Mutex<Option<(u32, u32, Vec<u8>)>> = Mutex::new(None);
 static PRIVAT_DATEIEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 fn privat() -> bool {
-    crate::umgebung::var("DHRT_CLIPBOARD").as_deref() == Ok("privat")
+    matches!(crate::umgebung::var("DHRT_CLIPBOARD").as_deref().map(str::trim), Ok("private" | "privat"))
 }
 
 /// Ein Bild in die Zwischenablage legen. Err mit dem Grund.
@@ -47,7 +47,7 @@ pub fn bild_setzen(b: u32, h: u32, px: Vec<u8>) -> Result<(), String> {
             .map_err(|e| e.to_string());
     }
     #[allow(unreachable_code)]
-    Err("Bilder in der Zwischenablage gibt es in diesem Bau nicht".into())
+    Err(crate::bau::fehlt_meldung("CLIPBOARD_SET_IMAGE", "dialogs"))
 }
 
 /// Das Bild aus der Zwischenablage -- None, wenn keines darin ist.
@@ -82,7 +82,7 @@ pub fn dateien_setzen(pfade: &[String]) -> Result<(), String> {
         return a.set().file_list(&absolut).map_err(|e| e.to_string());
     }
     #[allow(unreachable_code)]
-    Err("Dateien in der Zwischenablage gibt es in diesem Bau nicht".into())
+    Err(crate::bau::fehlt_meldung("CLIPBOARD_SET_FILES", "dialogs"))
 }
 
 /// Die Dateien aus der Zwischenablage (leer, wenn keine darin sind).
@@ -97,12 +97,13 @@ pub fn dateien_holen() -> Vec<String> {
     Vec::new()
 }
 
-/// Was beim Ziehen hinaus herauskam: "kopieren", "verschieben",
-/// "verknuepfen" -- oder "" (abgebrochen, nirgends abgelegt, keine Taste
-/// gedrueckt, auf diesem System nicht moeglich).
+/// Was beim Ziehen hinaus herauskam: "copy", "move", "link" -- oder ""
+/// (abgebrochen, nirgends abgelegt, keine Taste gedrueckt, auf diesem
+/// System nicht moeglich). Englisch wie jeder Getter (Regel 14; bis 2026.54
+/// "kopieren", "verschieben", "verknuepfen").
 #[cfg_attr(not(all(feature = "dialogs", windows)), allow(dead_code))]
 pub fn wirkung_name(w: u32) -> &'static str {
-    if w & 2 != 0 { "verschieben" } else if w & 1 != 0 { "kopieren" } else if w & 4 != 0 { "verknuepfen" } else { "" }
+    if w & 2 != 0 { "move" } else if w & 1 != 0 { "copy" } else if w & 4 != 0 { "link" } else { "" }
 }
 
 /// Ziehen aus dem Fenster `hwnd` hinaus: Dateien (wenn welche) oder Text.
@@ -182,9 +183,9 @@ mod tests {
     #[test]
     fn wirkung_heisst() {
         assert_eq!(wirkung_name(0), "");
-        assert_eq!(wirkung_name(1), "kopieren");
-        assert_eq!(wirkung_name(2), "verschieben");
-        assert_eq!(wirkung_name(3), "verschieben");
-        assert_eq!(wirkung_name(4), "verknuepfen");
+        assert_eq!(wirkung_name(1), "copy");
+        assert_eq!(wirkung_name(2), "move");
+        assert_eq!(wirkung_name(3), "move");
+        assert_eq!(wirkung_name(4), "link");
     }
 }

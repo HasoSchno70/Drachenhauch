@@ -430,4 +430,4 @@ CHAR_UPDATE(c, m, 0, 16)
 --- datei level.json
 {"type": "map", "width": 10, "height": 8, "tilewidth": 16, "tileheight": 16, "tilesets": [{"firstgid": 1, "name": "t", "tilewidth": 16, "tileheight": 16, "columns": 1, "image": "x.png", "imagewidth": 16, "imageheight": 16, "tiles": [{"id": 0, "properties": [{"name": "solid", "type": "bool", "value": true}]}]}], "layers": [{"type": "tilelayer", "name": "ground", "width": 10, "height": 8, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}]}
 --- fehler
-CHAR_UPDATE: dt ist in Sekunden (wie DELTA) -- 16 sieht nach Millisekunden aus
+CHAR_UPDATE: dt 16 ist in Sekunden gemeint (DELTA() liefert Sekunden) -- fuer Millisekunden durch 1000 teilen

@@ -147,5 +147,5 @@ CATCH e
 END TRY
 --- erwartet
 fragen FALSE
-GUI_SET_TEXT: das Widget wurde mit GUI_WIDGET_FREE freigegeben
-GUI_BUTTON: das Fenster 0 wurde mit GUI_WINDOW_FREE freigegeben
+GUI_SET_TEXT: das GUI_WIDGET-Handle 0 wurde mit GUI_WIDGET_FREE freigegeben
+GUI_BUTTON: das GUI_WINDOW-Handle 0 wurde mit GUI_WINDOW_FREE freigegeben

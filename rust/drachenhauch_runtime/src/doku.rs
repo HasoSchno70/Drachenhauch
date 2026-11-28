@@ -460,7 +460,7 @@ fn referenz_main(args: &[String]) -> ExitCode {
         i += 1;
     }
     if quellen.is_empty() {
-        println!("Verwendung: dhrt doku referenz <datei.dh ...> [-o referenz.md]");
+        println!("{} dhrt doku referenz <{}> [-o referenz.md]", crate::meldung::wort("Aufruf:", "Usage:"), crate::meldung::wort("datei.dh ...", "file.dh ..."));
         return ExitCode::from(2);
     }
     let fehlend: Vec<String> = quellen.iter().filter(|p| !p.is_file()).map(|p| p.display().to_string()).collect();
@@ -620,6 +620,18 @@ dhrt doku referenz <datei.dh ...> [-o ziel.md]
                                    Referenz aus dem Quelltext (Signaturen + Kommentarbloecke)
   --pruefen schreibt nichts und meldet mit Rueckgabe 1, wenn die Datei nicht mehr passt";
 
+/// Dieselbe Hilfe auf Englisch (Bericht 2, D7).
+pub const HILFE_EN: &str = "\
+dhrt doku prosa [--pruefen]        create builtin_prosa.json from docs/ and the reference book
+dhrt doku grammatik [--pruefen]    create the VS Code grammar from keywords and the index
+dhrt doku aenderungen [--pruefen]  change log (docs/aenderungen.md, docs/en/) from the release notes
+dhrt doku referenz <file.dh ...> [-o target.md]
+                                   reference from the source (signatures + comment blocks)
+  --pruefen writes nothing and returns 1 when the file no longer fits";
+
+/// Die Hilfe in der Sprache der Laufzeit.
+pub fn hilfe() -> &'static str { crate::meldung::wort(HILFE, HILFE_EN) }
+
 pub fn main(args: &[String]) -> ExitCode {
     let pruefen = args.iter().any(|a| a == "--pruefen");
     match args.first().map(String::as_str) {
@@ -627,7 +639,7 @@ pub fn main(args: &[String]) -> ExitCode {
         Some("grammatik") => grammatik_main(pruefen),
         Some("aenderungen") => aenderungen_main(pruefen),
         Some("referenz") => referenz_main(&args[1..]),
-        _ => { println!("{}", HILFE); ExitCode::from(2) }
+        _ => { println!("{}", hilfe()); ExitCode::from(2) }
     }
 }
 

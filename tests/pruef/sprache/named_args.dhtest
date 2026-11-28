@@ -110,7 +110,7 @@ SUB f(a AS INTEGER)
 END SUB
 f(a: 1, a: 2)
 --- fehler
-f: Parameter 'a' doppelt belegt
+f: Parameter 'a' ist doppelt belegt
 
 === positional and named overlap raises
 ' Slot via positional UND named ist auch 'doppelt belegt'.
@@ -118,14 +118,14 @@ SUB f(a AS INTEGER, b AS INTEGER)
 END SUB
 f(1, a: 2)
 --- fehler
-f: Parameter 'a' doppelt belegt
+f: Parameter 'a' ist doppelt belegt
 
 === positional after named raises
 SUB f(a AS INTEGER, b AS INTEGER)
 END SUB
 f(a: 1, 2)
 --- fehler
-f: positional Argument nach Named-Arg
+f: nach einem benannten Argument muessen alle weiteren benannt sein
 
 === missing required param raises
 SUB f(a AS INTEGER, b AS INTEGER)
@@ -215,10 +215,12 @@ PRINT CLAMP(v: 15, 0, 3)
 --- fehler
 CLAMP: nach einem benannten Argument muessen alle weiteren benannt sein
 
-=== builtin ohne parameternamen
+=== builtin mit offener argumentliste kennt seine benannten
+' GUI_RULE stand bis 2026.54 als "2..5 Argumente" im Index -- ohne Namen
+' (Bericht 2); jetzt nennt die Meldung die, die es gibt.
 GUI_RULE(1, x: 2)
 --- fehler
-GUI_RULE: benannte Argumente gehen hier nicht
+GUI_RULE: kein Parameter 'x'. Die Parameter heissen field, kind$
 
 === eigene funktion verdeckt den builtin
 ' Heisst eine eigene FUNCTION wie ein Builtin, gelten ihre Namen.
@@ -282,7 +284,7 @@ PRINT anteil()
 --- erwartet
 3
 --- fehler
-fall.dh:2: Integer-Division durch 0
+fall.dh:2: Laufzeitfehler: Integer-Division durch 0
 
 === ein parameter nimmt auch seinen zweitnamen
 ' Rangliste Punkt 9 (B6): die Parameternamen im Index sind zugesagt, aber
@@ -306,3 +308,44 @@ TRUE
 PRINT ROUND(5.678, stellen: 1)
 --- fehler
 ROUND: kein Parameter 'stellen'
+
+=== ein langer name landet nicht auf einem kurzen mit anderer rolle
+' Bis 2026.54 galten die Zweitnamen in beide Richtungen fuer jeden Befehl:
+' RGB(result: 255) setzte still r, HSV(handle: 120) h und
+' HSV(120, 1.0, volume: 1.0) v (Bericht 2, E1). Ein kurzer Name wie h, r,
+' c, v hat viele Rollen; der lange zeigt nur dort auf ihn, wo er die Rolle
+' hat (SQR(number:) bleibt).
+PRINT RGB(result: 255, g: 0, b: 0)
+--- fehler
+RGB: kein Parameter 'result'. Die Parameter heissen r, g, b
+
+=== hsv nimmt keinen fremden namen fuer v
+PRINT HSV(120, 1.0, volume: 1.0)
+--- fehler
+HSV: kein Parameter 'volume'
+
+=== umbenannte parameter gelten nur bei ihrem befehl
+' qb heisst seit Pruefrunde 2 qw (IMAGE_DRAW_IMAGE), angle bei
+' VEC2_FROM_ANGLE angle_rad (Regel 10); die alten Namen gelten dort weiter,
+' aber nicht bei anderen Befehlen.
+IMPORT "vec2"
+PRINT VEC2_X(VEC2_FROM_ANGLE(angle: 0, length: 2))
+PRINT VEC2_X(VEC2_FROM_ANGLE(angle_rad: 0, length: 2))
+--- erwartet
+2.0
+2.0
+
+=== ein alter parametername eines anderen befehls gilt nicht
+' `b` ist der alte Name von `w` bei IMAGE_CLEAR, nicht bei VEC4_FROM_VEC3
+' (dort hiesse `b:` still `w`).
+IMPORT "m3d"
+DIM v AS VEC4 = VEC4_FROM_VEC3(VEC3(1, 2, 3), b: 1.0)
+--- fehler
+VEC4_FROM_VEC3: kein Parameter 'b'
+
+=== number zeigt nur bei den mathe-befehlen auf v
+' SQR(number:) geht (v ist dort die Zahl), HSV(..., number:) nicht -- dort
+' ist v die Helligkeit.
+PRINT HSV(120, 1.0, number: 1.0)
+--- fehler
+HSV: kein Parameter 'number'

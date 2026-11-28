@@ -6,6 +6,7 @@
 //!   dhrt pruef bloecke [ordner]      jeden ```basic-Block durch die Front-End-Kette
 //!   dhrt pruef namen [ordner] [--nur datei ...]   `NAME(` in Prosa/Tabellen muss ein Builtin sein
 //!   dhrt pruef parameter [ordner]    Parameternamen in Befehlstabellen wie im Index
+//!   dhrt pruef abdeckung [ordner]    jeder Befehl des Index hat eine Tabellenzeile
 //!   dhrt pruef zaehlungen            "39 Module", "183 Beispiele" im README
 //!   dhrt pruef konstanten [ordner]   jede Tasten-Konstante steht in der Doku
 //!   dhrt pruef pfade [ordner] [--nur datei ...]   Pfade und Links zeigen auf Dateien, die es gibt
@@ -208,6 +209,94 @@ const ANDERE_FORM: &[(&str, &str, &str)] = &[
 /// Entwurf (`entwurf-*.md`): er haelt fest, wie es damals hiess.
 const FREMDE_FORMEN: &[&str] = &["umstieg.md"];
 
+/// Ein Aufruf mit Werten (`GUI_SOUND("erfolg")`, `CIRCLE(10, 20, 5)`) statt
+/// Namen: ein Parameter beginnt mit einem Anfuehrungszeichen oder einer
+/// Ziffer. Eine Vorgabe (`sep$ = ","`) zaehlt nicht dazu.
+fn beispiel_mit_werten(klammer: &str) -> bool {
+    let innen = klammer.trim_start_matches('(').trim_end_matches(')');
+    let mut tiefe = 0; let mut in_text = false; let mut start = 0;
+    let mut teile = Vec::new();
+    for (i, c) in innen.char_indices() {
+        match c {
+            '"' => in_text = !in_text,
+            '(' | '[' if !in_text => tiefe += 1,
+            ')' | ']' if !in_text => tiefe -= 1,
+            ',' if !in_text && tiefe == 0 => { teile.push(&innen[start..i]); start = i + 1; }
+            _ => {}
+        }
+    }
+    teile.push(&innen[start..]);
+    teile.iter().any(|t| {
+        let t = t.trim().trim_start_matches('[').trim_start_matches(',').trim();
+        t.starts_with('"') || t.starts_with(|c: char| c.is_ascii_digit() || c == '-')
+    })
+}
+
+/// Die Befehle einer Sammelzeile: `GUI_GET_X/Y/W/H` -> GUI_GET_X, GUI_GET_Y
+/// ...; `BUFFER_GET_*` -> jeder Befehl des Index mit diesem Anfang.
+fn sammel_namen(kopf: &str, index: &std::collections::HashMap<String, Vec<String>>) -> Vec<String> {
+    if let Some(anfang) = kopf.strip_suffix('*') {
+        let a = anfang.to_uppercase();
+        let mut v: Vec<String> = index.keys().filter(|n| n.starts_with(&a) && n.len() > a.len()).cloned().collect();
+        v.sort();
+        return v;
+    }
+    let mut teile = kopf.split('/');
+    let erster = teile.next().unwrap_or("").to_string();
+    let mut v = vec![erster.clone()];
+    // Ein Teil ersetzt so viele Glieder hinten, wie er selbst hat:
+    // `SAVE_GET_INT_OR/FLOAT_OR` -> SAVE_GET_FLOAT_OR.
+    let glieder: Vec<&str> = erster.split('_').collect();
+    for t in teile {
+        let n = t.split('_').count().min(glieder.len());
+        let stamm = glieder[..glieder.len() - n].join("_");
+        // Ohne gemeinsamen Stamm (`pythonSetzeZahl/Ganz/Text`) ist der Teil
+        // kein Befehl der Familie -- `Text` waere sonst TEXT.
+        if !stamm.is_empty() { v.push(format!("{}_{}", stamm, t)); }
+    }
+    v
+}
+
+/// Befehle ohne eigene Zeile, mit Grund. Leer -- wer hier etwas eintraegt,
+/// schreibt dazu, warum der Befehl nicht ins Handbuch gehoert.
+const OHNE_ZEILE: &[&str] = &[];
+
+/// Jeder Befehl des Index hat eine Tabellenzeile im Handbuch -- sonst prueft
+/// niemand seine Parameternamen, und Hover und Hilfe haben keinen Text. Bis
+/// 2026.54 fehlten 20 (CHART_NEW, GUI_KNOB, SCROLL ...; Bericht 2, H3).
+/// Eine Sammelzeile (`GUI_GET_X/Y/W/H(...)`, `BUFFER_GET_*(...)`) zaehlt fuer
+/// jeden ihrer Befehle; mit und ohne `$` gilt als derselbe Name.
+pub fn abdeckung(wurzel: &Path, ordner: &Path) -> Vec<Befund> {
+    static NAME: OnceLock<Regex> = OnceLock::new();
+    let name = re(r"`([A-Za-z_][A-Za-z0-9_]*\$?(?:/[A-Za-z0-9_]+\$?)*\*?)[(`]", &NAME);
+    let raw = lesen(&wurzel.join("daten/builtin_index.json"));
+    let mut index: std::collections::HashMap<String, Vec<String>> = Default::default();
+    let mut namen_liste: Vec<String> = Vec::new();
+    if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
+        for e in v["builtins"].as_array().map(|a| a.as_slice()).unwrap_or(&[]) {
+            let Some(n) = e["name"].as_str() else { continue };
+            index.insert(n.to_uppercase(), Vec::new());
+            namen_liste.push(n.to_string());
+        }
+    }
+    let ohne = |s: &str| s.trim_end_matches('$').to_uppercase();
+    let mut gesehen: std::collections::HashSet<String> = Default::default();
+    for datei in md_dateien(ordner, None) {
+        for z in lesen(&datei).lines() {
+            let t = z.trim();
+            if !t.starts_with('|') || t.starts_with("|---") || t.starts_with("| ---") { continue; }
+            for k in name.captures_iter(t) {
+                for n in sammel_namen(&k[1], &index) { gesehen.insert(ohne(&n)); }
+            }
+        }
+    }
+    let ort = ordner.strip_prefix(wurzel).unwrap_or(ordner).to_string_lossy().replace('\\', "/");
+    namen_liste.into_iter()
+        .filter(|n| !n.starts_with("__") && !OHNE_ZEILE.contains(&n.as_str()) && !gesehen.contains(&ohne(n)))
+        .map(|n| (format!("{}/", ort), 0, n, "keine Tabellenzeile im Handbuch -- Kurzbeschreibung mit den Parametern des Index (`| `NAME(args)` | was es tut |`)".to_string()))
+        .collect()
+}
+
 pub fn parameter(wurzel: &Path, ordner: &Path) -> Vec<Befund> {
     use crate::compiler::signatur_params;
     // Jeder Befehl in Backticks, in jeder Spalte ausser der letzten (dort
@@ -215,7 +304,9 @@ pub fn parameter(wurzel: &Path, ordner: &Path) -> Vec<Befund> {
     // Zeilenanfang, und Sammelzeilen wie `GUI_X(a) · GUI_Y(b)` oder Tabellen
     // mit einer Spalte davor (module-html) blieben ungeprueft.
     static ZEILE: OnceLock<Regex> = OnceLock::new();
-    let zeile = re(r"`([A-Za-z_][A-Za-z0-9_]*\$?)(\([^`]*\))`", &ZEILE);
+    // Auch Sammelzeilen: `GUI_GET_X/Y/W/H(widget)` und `BUFFER_GET_*(...)`
+    // (Bericht 2, H1: 31 Befehle mit falschen Namen gingen durch).
+    let zeile = re(r"`([A-Za-z_][A-Za-z0-9_]*\$?(?:/[A-Za-z0-9_]+\$?)*\*?)(\([^`]*\))`", &ZEILE);
     let raw = lesen(&wurzel.join("daten/builtin_index.json"));
     let mut index: std::collections::HashMap<String, Vec<String>> = Default::default();
     if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
@@ -228,8 +319,8 @@ pub fn parameter(wurzel: &Path, ordner: &Path) -> Vec<Befund> {
     }
     let mut funde = Vec::new();
     for datei in md_dateien(ordner, None) {
-        let name = datei.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        if FREMDE_FORMEN.contains(&name.as_str()) || name.starts_with("entwurf-") { continue; }
+        let datei_name = datei.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        if FREMDE_FORMEN.contains(&datei_name.as_str()) || datei_name.starts_with("entwurf-") { continue; }
         for (i, z) in lesen(&datei).lines().enumerate() {
             let t = z.trim();
             if !t.starts_with('|') || t.starts_with("|---") || t.starts_with("| ---") { continue; }
@@ -238,16 +329,19 @@ pub fn parameter(wurzel: &Path, ordner: &Path) -> Vec<Befund> {
             for zelle in &zellen[..zellen.len() - 1] {
             for k in zeile.captures_iter(zelle) {
             // Ein Beispiel mit Werten ist keine Signatur, `(...)` ein Platzhalter.
-            if k[2].contains('"') || k[2].contains("...") || k[2].contains('…') { continue; }
+            // Eine Vorgabe in Anfuehrungszeichen (`separator$ = ","`) ist
+            // aber eine Signatur -- bis zur Pruefrunde 2 fiel sie mit heraus.
+            if beispiel_mit_werten(&k[2]) || k[2].contains("...") || k[2].contains('…') { continue; }
             let erste_spalte = std::ptr::eq(*zelle, zellen[0]);
-            if ANDERE_FORM.iter().any(|(n, l, _)| k[1].eq_ignore_ascii_case(n) && k[2] == format!("({})", l)) { continue; }
-            let gross = k[1].to_uppercase();
+            for name in sammel_namen(&k[1], &index) {
+            if ANDERE_FORM.iter().any(|(n, l, _)| name.eq_ignore_ascii_case(n) && k[2] == format!("({})", l)) { continue; }
+            let gross = name.to_uppercase();
             let anders = match gross.strip_suffix('$') { Some(o) => o.to_string(), None => format!("{}$", gross) };
             let Some(soll) = index.get(&gross).or_else(|| index.get(&anders)) else { continue };
             // Ein Umlaut im Namen ist kein Beispielwert, sondern ein alter
             // deutscher Name -- den kann niemand als `name:` schreiben.
             if k[2].chars().any(|c| "äöüßÄÖÜ".contains(c)) && !k[2].contains('"') {
-                funde.push((name.clone(), i + 1, format!("{}{}", &k[1], &k[2]),
+                funde.push((datei_name.clone(), i + 1, format!("{}{}", &k[1], &k[2]),
                     format!("ein Name mit Umlaut -- der Index nennt ({})", soll.join(", "))));
                 continue;
             }
@@ -255,11 +349,15 @@ pub fn parameter(wurzel: &Path, ordner: &Path) -> Vec<Befund> {
             let ist: Vec<String> = ist.into_iter().map(|x| x.name).collect();
             // In einer Nebenspalte darf die Kurzform hinten Optionales weglassen
             // (`CIRCLE(x, y, r)`); vorn steht die ganze Signatur.
-            let passt = ist == *soll || (!erste_spalte && !ist.is_empty() && soll.starts_with(&ist));
+            // Eine Sammelzeile nennt die gemeinsamen Parameter vorn; was ein
+            // einzelner Befehl hinten mehr hat, darf fehlen.
+            let sammel = k[1].contains('/') || k[1].ends_with('*');
+            let passt = ist == *soll || ((!erste_spalte || sammel) && !ist.is_empty() && soll.starts_with(&ist));
             if !passt {
-                funde.push((name.clone(), i + 1, format!("{}{}", &k[1], &k[2]),
-                    format!("der Index nennt die Parameter ({}) -- benannte Argumente nehmen diese Namen",
-                            soll.join(", "))));
+                funde.push((datei_name.clone(), i + 1, format!("{}{}", &k[1], &k[2]),
+                    format!("{}: der Index nennt die Parameter ({}) -- benannte Argumente nehmen diese Namen",
+                            gross, soll.join(", "))));
+            }
             }
             }
             }
@@ -673,6 +771,76 @@ fn ausgeben(funde: &[Befund]) {
     }
 }
 
+/// Befehle einer Handle-Familie, deren erster Parameter keine Art traegt.
+///
+/// Die Art eines Handle-Parameters steht in der Signatur des Index
+/// (`handle.rs` prueft nur dort). Bis 2026.54 fehlte sie an rund 250 Stellen
+/// (`SOUND_PLAY(s)`, `AUDIO_*(ch)`, `GUI_TREETABLE_*(tt)` ...), und ein
+/// Handle der falschen Art traf still ein fremdes Ding (Bericht 2, A1).
+/// Eine Familie ist ein Namenspraefix mit genau einer Art: der Name eines
+/// Erzeugers plus `_` (`GUI_SLIDER` liefert GUI_WIDGET -> `GUI_SLIDER_*`)
+/// und das erste Wort davor (`SOUND_LOAD` -> `SOUND_*`). Ein Befehl darin,
+/// der etwas anderes nimmt, steht in `KEIN_HANDLE_VORN`.
+fn handles(wurzel: &Path) -> Vec<Befund> {
+    const KEIN_HANDLE_VORN: &[&str] = &[
+        // Umrechner und Einstellungen eines Moduls, kein Ding.
+        "MODBUS_INT16", "MODBUS_INT32", "MODBUS_UINT32", "MODBUS_FLOAT", "MODBUS_INT32_REGS",
+        "MODBUS_FLOAT_REGS", "MIC_FFT", "MIC_WAVE", "MIC_RECORD_SAVE", "OSC_MATCH",
+        "CLIPBOARD_SET_FILES", "HTTP_REQUEST", "HTTP_SET_HEADER", "HTTP_TIMEOUT",
+        "HTTP_SET_TIMEOUT", "LIGHT_ENV_HDR", "MQTT_TLS_CA", "MQTT_WILL", "SHELL_OUT$",
+        "SPEAK_RATE", "SPEAK_SET_RATE", "SPEAK_VOICE", "WINDOW_MAX_SIZE", "WINDOW_MIN_SIZE",
+        "WINDOW_SET_WAIT_EVENTS", "IMAGE_LOAD_GIF", "IMAGE_GIF_DELAYS", "DB_QUERY_START",
+        "BT_SCAN", "BT_SCAN_MS", "LIGHT_AMBIENT", "LIGHT_ENV", "LIGHT_FOG",
+        // WINDOW_* meint meist das Hauptfenster; nur WINDOW_OPEN/SEND/RECV$/
+        // CLOSE sprechen ein Kindfenster (CHILD_WINDOW).
+        "WINDOW_SET_FPS", "WINDOW_SET_MONITOR", "WINDOW_SET_POS", "WINDOW_OPACITY",
+        "WINDOW_SET_OPACITY", "WINDOW_SET_MIN_SIZE", "WINDOW_SET_MAX_SIZE",
+        // Liefert eine System-PID, keine Platznummer (docs/builtins-core.md).
+        "PROCESS_START_DETACHED",
+    ];
+    let pfad = wurzel.join("daten").join("builtin_index.json");
+    let Ok(text) = std::fs::read_to_string(&pfad) else { return vec![] };
+    let Ok(j) = serde_json::from_str::<serde_json::Value>(&text) else { return vec![] };
+    let Some(liste) = j["builtins"].as_array() else { return vec![] };
+    let eintraege: Vec<(String, String)> = liste.iter().filter_map(|e| Some((
+        e["name"].as_str()?.to_string(), e["signature"].as_str()?.to_string()))).collect();
+    // Familien: Praefix -> Arten
+    let mut fam: std::collections::BTreeMap<String, std::collections::BTreeSet<u16>> = Default::default();
+    for (name, sig) in &eintraege {
+        if let Some(a) = crate::handle::lesen(sig).liefert {
+            fam.entry(format!("{}_", name)).or_default().insert(a);
+            if let Some((erstes, _)) = name.split_once('_') {
+                fam.entry(format!("{}_", erstes)).or_default().insert(a);
+            }
+        }
+    }
+    let fam: Vec<(String, u16)> = fam.into_iter()
+        .filter(|(_, a)| a.len() == 1).map(|(p, a)| (p, *a.iter().next().unwrap())).collect();
+    let mut funde = Vec::new();
+    for (name, sig) in &eintraege {
+        let Some((praefix, art)) = fam.iter().filter(|(p, _)| name.starts_with(p.as_str()))
+            .max_by_key(|(p, _)| p.len()) else { continue };
+        if KEIN_HANDLE_VORN.contains(&name.as_str()) { continue; }
+        let b = crate::handle::lesen(sig);
+        if b.nimmt.iter().any(|(s, _)| *s == 0) || b.liefert == Some(*art) { continue; }
+        // Ohne Parameter (GUI_FOCUSED()) gibt es nichts zu pruefen.
+        let innen = sig.split_once('(').map(|(_, r)| r).unwrap_or("");
+        let erster = innen.split([',', '[', ']', ')']).next().unwrap_or("").trim();
+        if erster.is_empty() || erster.starts_with("...") || erster.contains("Argumente") { continue; }
+        // Ein ausdruecklich anders getypter Parameter (`flag: BOOLEAN`,
+        // `path$: STRING`) ist kein Handle; INTEGER/Zahl koennen eins verstecken.
+        let typ = erster.split_once(':').map(|(_, t)| t)
+            .or_else(|| erster.split_once(" AS ").map(|(_, t)| t))
+            .map(|t| t.split('=').next().unwrap_or("").trim());
+        if typ.is_some_and(|t| !t.is_empty() && !matches!(t, "INTEGER" | "NUMBER" | "Zahl" | "?")) { continue; }
+        if erster.trim_end().ends_with('$') { continue; }
+        funde.push(("daten/builtin_index.json".to_string(), 0, sig.clone(),
+            format!("Familie {} nimmt ein {}-Handle -- der erste Parameter traegt keine Art \
+                     (oder in KEIN_HANDLE_VORN, pruef.rs)", praefix, crate::handle::name(*art))));
+    }
+    funde
+}
+
 fn code(funde: &[Befund]) -> ExitCode { if funde.is_empty() { ExitCode::SUCCESS } else { ExitCode::from(1) } }
 
 /// `[ordner] [--nur datei ...]` zerlegen; ohne Ordner `docs/` des Repos.
@@ -693,6 +861,7 @@ dhrt pruef bloecke [ordner]     jeden ```basic-Block durch die Front-End-Kette (
 dhrt pruef namen [ordner] [--nur datei ...]
                                 `NAME(` in Prosa und Tabellen muss ein Builtin sein
 dhrt pruef parameter [ordner]   Parameternamen in Befehlstabellen wie im Index
+dhrt pruef abdeckung [ordner]   jeder Befehl des Index hat eine Tabellenzeile
 dhrt pruef zaehlungen           Zahlen im README (Beispiele, Module) nachzaehlen
 dhrt pruef konstanten [ordner]  jede Tasten-Konstante steht in der Doku
 dhrt pruef pfade [ordner] [--nur datei ...]
@@ -701,7 +870,30 @@ dhrt pruef beispiele [repo]     Zahl der versionierten Beispiele
 dhrt pruef uebersetzung         docs/en gegen docs: Gegenstueck, gleiche Codebloecke, Verweise samt Marken
 dhrt pruef meldungen            den englischen Katalog gegen den Quelltext pruefen
 dhrt pruef meldungen --offen    Meldungen im Quelltext, die noch deutsch bleiben
+dhrt pruef handles              jede Handle-Familie traegt ihre Art am ersten Parameter
   Rueckgabe 0 = sauber, 1 = Befund";
+
+/// Dieselbe Hilfe auf Englisch (Bericht 2, D7).
+pub const HILFE_EN: &str = "\
+dhrt pruef                      all checks (docs/ and CLAUDE.md)
+dhrt pruef bloecke [folder]     every ```basic block through the front-end chain (syntax only)
+dhrt pruef namen [folder] [--nur file ...]
+                                `NAME(` in prose and tables must be a builtin
+dhrt pruef parameter [folder]   parameter names in command tables as in the index
+dhrt pruef abdeckung [folder]   every command of the index has a table row
+dhrt pruef zaehlungen           recount numbers in the README (examples, modules)
+dhrt pruef konstanten [folder]  every key constant is in the documentation
+dhrt pruef pfade [folder] [--nur file ...]
+                                paths and links point to files that exist
+dhrt pruef beispiele [repo]     number of versioned examples
+dhrt pruef uebersetzung         docs/en against docs: counterpart, same code blocks, links with anchors
+dhrt pruef meldungen            check the English catalogue against the source
+dhrt pruef meldungen --offen    messages in the source that stay German
+dhrt pruef handles              every handle family carries its kind on the first parameter
+  return 0 = clean, 1 = finding";
+
+/// Die Hilfe in der Sprache der Laufzeit.
+pub fn hilfe() -> &'static str { crate::meldung::wort(HILFE, HILFE_EN) }
 
 pub fn main(args: &[String]) -> ExitCode {
     let wurzel = match repo_wurzel() { Ok(w) => w, Err(e) => { eprintln!("{}", e); return ExitCode::from(2); } };
@@ -725,6 +917,11 @@ pub fn main(args: &[String]) -> ExitCode {
             let (ordner, _) = ordner_und_nur(&wurzel, &rest);
             let f = parameter(&wurzel, &ordner);
             println!("Parameternamen geprueft -- {} Befund(e)", f.len()); ausgeben(&f); code(&f)
+        }
+        Some("abdeckung") => {
+            let (ordner, _) = ordner_und_nur(&wurzel, &rest);
+            let f = abdeckung(&wurzel, &ordner);
+            println!("Abdeckung geprueft -- {} Befund(e)", f.len()); ausgeben(&f); code(&f)
         }
         Some("zaehlungen") => { let f = zaehlungen(&wurzel); println!("Zaehlungen geprueft -- {} Befund(e)", f.len()); ausgeben(&f); code(&f) }
         Some("konstanten") => {
@@ -763,8 +960,13 @@ pub fn main(args: &[String]) -> ExitCode {
             println!("{} englische Vorlagen geprueft -- {} Befund(e)", n, f.len());
             ausgeben(&f); code(&f)
         }
-        Some("--help") | Some("-h") => { println!("{}", HILFE); ExitCode::SUCCESS }
-        Some(x) => { eprintln!("dhrt pruef: unbekannt: {}\n{}", x, HILFE); ExitCode::from(2) }
+        Some("handles") => {
+            let f = handles(&wurzel);
+            println!("Handle-Arten im Index geprueft -- {} Befund(e)", f.len());
+            ausgeben(&f); code(&f)
+        }
+        Some("--help") | Some("-h") => { println!("{}", hilfe()); ExitCode::SUCCESS }
+        Some(x) => { eprintln!("dhrt pruef: unbekannt: {}\n{}", x, hilfe()); ExitCode::from(2) }
         None => {
             // Alles -- CLAUDE.md mitgeprueft, mit denselben Regeln wie docs/.
             let docs = wurzel.join("docs");
@@ -772,6 +974,7 @@ pub fn main(args: &[String]) -> ExitCode {
             let claude = vec!["CLAUDE.md".to_string()];
             funde.extend(namen(&wurzel, &docs, None));
             funde.extend(parameter(&wurzel, &docs));
+            funde.extend(abdeckung(&wurzel, &docs));
             funde.extend(zaehlungen(&wurzel));
             funde.extend(konstanten(&docs));
             funde.extend(pfade(&wurzel, &docs, None));
@@ -782,6 +985,11 @@ pub fn main(args: &[String]) -> ExitCode {
             funde.extend(namen(&wurzel, &wurzel, Some(&claude)));
             funde.extend(pfade(&wurzel, &wurzel, Some(&claude)));
             funde.extend(meldungen(&wurzel).1);
+            // Jede Meldung muss im Englischen ankommen (Bericht 2, D1: bis
+            // dahin nur ein Werkzeug fuer die Katalogarbeit).
+            funde.extend(meldungen_offen(&wurzel).into_iter()
+                .map(|(d, z, t)| (format!("rust/drachenhauch_runtime/src/{}", d), z, t, "bleibt im Englischen deutsch -- Vorlage in daten/meldungen.en.txt".to_string())));
+            funde.extend(handles(&wurzel));
             // Die englische Fassung mit denselben Regeln -- ohne die
             // Tasten-Konstanten: die verlangen jede Konstante im Ordner, und
             // was unuebersetzt ist, liegt nur in docs/.
@@ -793,6 +1001,7 @@ pub fn main(args: &[String]) -> ExitCode {
                 funde.extend(f_en);
                 funde.extend(namen(&wurzel, &en, None));
                 funde.extend(parameter(&wurzel, &en));
+                funde.extend(abdeckung(&wurzel, &en));
                 funde.extend(pfade(&wurzel, &en, None));
                 funde.extend(uebersetzung(&wurzel).1);
             }
@@ -959,6 +1168,11 @@ pub fn meldungen(wurzel: &Path) -> (usize, Vec<Befund>) {
             ganze.insert(f.trim().to_string());
         }
     }
+    // Die Literale mit gefuellten Platzhaltern -- so, wie eine Meldung zur
+    // Laufzeit aussieht (fuer die Pruefung "passt als Ganzes").
+    // Ein Literal ohne format! (Lexer, Parser) meint `}}` woertlich -- darum
+    // beide Lesarten.
+    let gefuellt: Vec<String> = literale.iter().flat_map(|l| [fuellen(l), l.clone()]).collect();
     let zeilen = crate::meldung::katalog_zeilen(&katalog);
     let mut gesehen: HashSet<String> = HashSet::new();
     for (de, en, n) in &zeilen {
@@ -967,28 +1181,62 @@ pub fn meldungen(wurzel: &Path) -> (usize, Vec<Befund>) {
         }
         let teile = crate::meldung::stuecke(de);
         let deutsch = teile.len() - 1;
+        // Eine Grammatik im Englischen (Bericht 2, D7: "expects" 40-mal
+        // neben "expected", "call:" neben "usage:", "(arg n)" neben
+        // "(argument n)").
+        for (falsch, richtig) in [("expects", "expected"), (" call: ", " usage: "), ("(arg {})", "(argument {})")] {
+            if en.contains(falsch) {
+                funde.push((name.clone(), *n, de.clone(), format!("englisch \"{}\" -- der Katalog sagt \"{}\"", falsch.trim(), richtig.trim())));
+            }
+        }
         let (leer, groesste) = crate::meldung::platzhalter_englisch(en);
         if (groesste == 0 && leer != deutsch) || (groesste > 0 && (leer > 0 || groesste > deutsch)) {
             funde.push((name.clone(), *n, de.clone(),
                         format!("{} Platzhalter deutsch, englisch {}", deutsch, leer.max(groesste))));
         }
+        let mut stueck_fehlt = false;
         for t in &crate::meldung::stuecke_roh(de) {
             let t = t.trim();
             if t.chars().count() < 3 { continue; }
             if !stueck_belegt(t, &korpus, &ganze) {
                 funde.push((name.clone(), *n, de.clone(), format!("steht nicht mehr im Quelltext: \"{}\"", t)));
+                stueck_fehlt = true;
                 break;
             }
         }
+        // Eine Vorlage aus festen Stuecken, die zusammen auf KEIN Literal
+        // passen, ist verwaist (D2). Eine mit Naht ([[...]]) setzt sich
+        // erst zur Laufzeit zusammen -- die prueft das Stueckwerk oben.
+        if !stueck_fehlt && !de.contains("[[")
+            && crate::meldung::vorlage_probe(de).is_some_and(|passt| !gefuellt.iter().any(|l| passt(l))) {
+            funde.push((name.clone(), *n, de.clone(), "kein Literal im Quelltext passt als Ganzes -- verwaist?".into()));
+        }
     }
     (zeilen.len(), funde)
+}
+
+/// Ein Literal mit gefuellten Platzhaltern (`{}` -> `X1`, `X2` ...), wie es
+/// zur Laufzeit aussieht.
+fn fuellen(lit: &str) -> String {
+    let teile = format_stuecke(lit);
+    let mut probe = String::new();
+    for (i, t) in teile.iter().enumerate() {
+        if i > 0 { probe.push_str(&format!("X{}", i)); }
+        probe.push_str(t);
+    }
+    probe
 }
 
 /// Woerter, an denen eine deutsche Meldung zu erkennen ist -- in einer
 /// englischen Uebersetzung kommt keines davon vor.
 const DEUTSCHE_WOERTER: &[&str] = &[" nicht", "erwartet", "Erwartet", " ist ", " fehlt", " kein",
     " muss ", "ungueltig", "Ungueltig", "unbekannt", "Unbekannt", "ausserhalb", " gibt es",
-    " darf ", " zu gross", "erhalten", " oder ", " und ", " nur ", " noch ", " wird ", " werden "];
+    " darf ", " zu gross", "erhalten", " oder ", " und ", " nur ", " noch ", " wird ", " werden ",
+    // Bis zur Pruefrunde 2 fehlten diese -- 111 deutsche Meldungen gingen
+    // durch (Bericht 2, D1).
+    " muessen", " ohne ", " wurde", "fehlgeschlagen", " leer", " liegt", " sein", " eine ", " einen ",
+    " der ", " die ", " das ", " dem ", " den ", " mit ", " fuer ", " bei ", " nach ", " schon ",
+    " gefunden", " moeglich", " laesst", " Datei", " Zeile ", " Wert", " Zahl ", " zu viele", " zu wenig"];
 
 /// `dhrt pruef meldungen --offen`: jedes Literal im Quelltext, das nach
 /// einer deutschen Meldung aussieht, mit Platzhaltern gefuellt durch den
@@ -1007,11 +1255,18 @@ pub fn meldungen_offen(wurzel: &Path) -> Vec<(String, usize, String)> {
     for p in pfade {
         let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         if auslassen.contains(&name.as_str()) { continue; }
-        let Ok(mut text) = std::fs::read_to_string(&p) else { continue };
-        if let Some(i) = text.find("#[cfg(test)]\nmod tests") { text.truncate(i); }
+        let Ok(text) = std::fs::read_to_string(&p) else { continue };
+        let text = ohne_testmodule(&text);
         let mut gesehen: HashSet<String> = HashSet::new();
         for (zeile, lit) in rust_literale_mit_zeile(&text) {
             if lit.contains('\n') || lit.chars().count() < 12 || !lit.contains(' ') { continue; }
+            // Kennungen, die nicht uebersetzt werden duerfen (`dhrt test`
+            // erkennt UEBERSPRINGEN am Wortlaut), und zusammengesetzte
+            // Meldungen ({}{}: der Katalog fuehrt sie mit Naht).
+            if lit.starts_with("UEBERSPRINGEN:") || lit.contains("{}{}") { continue; }
+            // Nur ganze Meldungen ("NAME: ...", "{}: ...", "Zeile {}: ..."):
+            // ein Stueck einer zusammengesetzten Meldung prueft der Katalog.
+            if !ist_meldung(&lit) { continue; }
             if !DEUTSCHE_WOERTER.iter().any(|w| lit.contains(w)) { continue; }
             if !gesehen.insert(lit.clone()) { continue; }
             // Platzhalter mit Woertern fuellen, die keine Vorlage zufaellig
@@ -1029,6 +1284,27 @@ pub fn meldungen_offen(wurzel: &Path) -> Vec<(String, usize, String)> {
         }
     }
     aus
+}
+
+/// Der Quelltext bis zum ersten Testmodul (`#[cfg(test)]` vor `mod tests`,
+/// `mod ein_weg_zum_lesen` ...): danach stehen keine Meldungen mehr. Die
+/// Zeilenenden werden vorher LF -- ein Windows-Klon mit `core.autocrlf`
+/// (der CI-Laeufer) hat CRLF, und dann fand die Suche das Testmodul nicht
+/// und hielt Texte aus Tests fuer Meldungen.
+fn ohne_testmodule(text: &str) -> String {
+    let mut t = text.replace("\r\n", "\n");
+    if let Some(i) = t.find("#[cfg(test)]\nmod ") { t.truncate(i); }
+    t
+}
+
+/// Sieht das Literal wie eine ganze Meldung aus? Der Befehl (oder ein
+/// Platzhalter dafuer) vorn, dann ": ".
+fn ist_meldung(lit: &str) -> bool {
+    let Some((kopf, rest)) = lit.split_once(": ") else { return false };
+    if rest.trim().is_empty() { return false; }
+    kopf == "{}" || kopf == "Zeile {}"
+        || (!kopf.is_empty() && kopf.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+            && kopf.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || matches!(c, '_' | '$' | '/')))
 }
 
 /// Wie `rust_literale`, mit der Zeile, in der das Literal beginnt.
@@ -1056,6 +1332,17 @@ fn rust_literale_mit_zeile(text: &str) -> Vec<(usize, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn testmodule_auch_mit_crlf_abgeschnitten() {
+        let lf = "fn a() { f(\"X: Meldung\") }\n#[cfg(test)]\nmod tests {\n    g(\"Y: aus dem Test\")\n}\n";
+        let crlf = lf.replace('\n', "\r\n");
+        for t in [lf.to_string(), crlf] {
+            let ohne = ohne_testmodule(&t);
+            assert!(ohne.contains("X: Meldung"));
+            assert!(!ohne.contains("aus dem Test"), "{:?}", ohne);
+        }
+    }
 
     #[test]
     fn literale_und_stuecke() {

@@ -746,8 +746,8 @@ impl Gui {
             return;
         }
         let n = 12;
-        self.bild_in(0.0);
-        let kopf = ((g.uhr_jetzt() * 1.2).fract() * n as f64) as i32;
+        // Wie das Band: nach `takt`, mit "weniger Bewegung" still.
+        let kopf = if self.ruhig { 0 } else { self.bild_in(0.0); ((self.takt * 1.2).fract() * n as f64) as i32 };
         let pr = (r / 5).max(2);
         for k in 0..n {
             let a = std::f64::consts::TAU * k as f64 / n as f64 - std::f64::consts::FRAC_PI_2;

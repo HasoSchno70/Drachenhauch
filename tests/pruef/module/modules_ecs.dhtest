@@ -357,5 +357,5 @@ DIM e AS INTEGER
 e = ECS_NEW_ENTITY(w)
 ECS_ADD_BOOL(w, e, "alive", 1)
 --- fehler
-ECS_ADD_BOOL: erwartet BOOLEAN, erhalten INTEGER
+ECS_ADD_BOOL: erwartet BOOLEAN (Arg 4), erhalten INTEGER -- Aufruf: ECS_ADD_BOOL(world, ent, name, value)
 

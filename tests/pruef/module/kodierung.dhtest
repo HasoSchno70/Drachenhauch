@@ -555,7 +555,7 @@ binaer
 === file_encoding ohne datei ist ein fehler
 PRINT FILE_ENCODING$("gibtsnicht.txt")
 --- fehler
-FILE_ENCODING$: gibtsnicht.txt
+FILE_ENCODING$: Datei 'gibtsnicht.txt' nicht gefunden
 
 === der name geht beim schreiben wieder hinein
 ' Gelesen und geschrieben mit dem erkannten Namen: die Bytes bleiben gleich.

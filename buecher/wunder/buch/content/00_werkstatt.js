@@ -77,7 +77,7 @@ module.exports = (H) => [
   H.p("Das Bild oben hat ihn schon gezeigt. Startet man das Programm trotz der Warnung, kommt der Fehler, sobald die Zeile drankommt:"),
 
   H.code(zeilen("kap00/fehler_tippfehler.dh")),
-  H.code(["Laufzeitfehler in fehler_tippfehler.dh:4: Unbekannter Befehl",
+  H.code(["fehler_tippfehler.dh:4: Laufzeitfehler: Unbekannter Befehl",
           "'CIRLCE' -- dhrt kennt ihn nicht (Tippfehler?) Meintest du CIRCLE?"], { out: true }),
 
   H.p("Das Programm öffnet sein Fenster und bricht beim ersten Bild ab, weil Zeile 4 im ersten Durchgang der Schleife drankommt. Die Zeilennummer in der Meldung führt hin; in der IDE genügt ein Klick auf die Meldung."),

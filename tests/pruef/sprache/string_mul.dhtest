@@ -64,25 +64,25 @@ PRINT "*" * n
 ' `"x" * 3.0` wird abgelehnt -- nur strikt INTEGER.
 PRINT "x" * 3.0
 --- fehler
-Operator '*' erwartet Zahlen, erhalten STRING / FLOAT
+Operator '*': erwartet Zahlen, erhalten STRING und FLOAT
 
 === string mul rejects float (2)
 ' `"x" * 3.0` wird abgelehnt -- nur strikt INTEGER.
 PRINT "x" * 3.0
 --- fehler
-Operator '*' erwartet Zahlen, erhalten STRING / FLOAT
+Operator '*': erwartet Zahlen, erhalten STRING und FLOAT
 
 === string mul rejects bool (1)
 ' `"x" * TRUE` wird abgelehnt -- Bool ist keine Zahl in Drachenhauch.
 PRINT "x" * TRUE
 --- fehler
-Operator '*' erwartet Zahlen, erhalten STRING / BOOLEAN
+Operator '*': erwartet Zahlen, erhalten STRING und BOOLEAN
 
 === string mul rejects bool (2)
 ' `"x" * TRUE` wird abgelehnt -- Bool ist keine Zahl in Drachenhauch.
 PRINT "x" * TRUE
 --- fehler
-Operator '*' erwartet Zahlen, erhalten STRING / BOOLEAN
+Operator '*': erwartet Zahlen, erhalten STRING und BOOLEAN
 
 === string mul for separator line (1)
 ' Praktischer Use-Case: Trennlinien.

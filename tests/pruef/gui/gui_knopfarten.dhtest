@@ -22,9 +22,9 @@ PRINT GUI_BUTTON_GET_VARIANT$(GUI_WINDOW_WIDGET(w2, 0))
 --- umgebung
 DHRT_FRAMES=1
 --- erwartet
-standard
-primaer
-gefahr
+default
+primary
+danger
 
 === eine unbekannte art sagt, welche es gibt
 IMPORT "gui"
@@ -112,5 +112,5 @@ DIM ta AS GUI_WIDGET : ta = GUI_TEXTAREA(w, 10, 150, 200, 40, "")
 GUI_TEXTAREA_SET(ta, "line_numbers", 1)
 PRINT "geht"
 --- erwartet
-primaer pille
+primary pill
 geht

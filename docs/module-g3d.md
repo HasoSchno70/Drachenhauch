@@ -22,9 +22,9 @@ Für die Mathematik dahinter (Vektoren, Quaternionen, Matrizen) gibt es das Modu
 
 | Funktion | Rückgabe | Bedeutung |
 |---|---|---|
-| `CAMERA3D(px, py, pz, tx, ty, tz, fovy)` | — | Kamera setzen: Standort, Blickziel, Öffnungswinkel in Grad (üblich 45). Oben ist +Y |
+| `CAMERA3D(px, py, pz, tx, ty, tz, fovy_deg)` | — | Kamera setzen: Standort, Blickziel, Öffnungswinkel in Grad (üblich 45). Oben ist +Y |
 | `CAMERA3D_UPDATE(mode)` | — | raylib die Kamera bewegen lassen: `1`/`"free"` frei, `2`/`"orbital"` umkreisend, `3`/`"first_person"` Ego, `4`/`"third_person"` Verfolger (auch deutsch: `"frei"`, `"ego"` …) — liest selbst Maus und WASD |
-| `CAMERA3D_MOVE(forward, right, up, yaw, pitch[, zoom])` | — | die Kamera vom Programm aus bewegen (in Einheiten, vor/right auf der Bodenebene) und drehen (Grad: yaw nach right, pitch nach oben, höchstens 89 Grad); `zoom` ändert den Abstand zum Ziel (positiv = weiter weg). Für eigene Tastenbelegung, Gamepad oder Kamerafahrten; gilt ab der Lage, die `CAMERA3D` zuletzt gesetzt hat — `CAMERA3D` also nicht in jedem Bild neu aufrufen |
+| `CAMERA3D_MOVE(forward, right, up, yaw_deg, pitch_deg[, zoom])` | — | die Kamera vom Programm aus bewegen (in Einheiten, vor/right auf der Bodenebene) und drehen (Grad: yaw nach right, pitch nach oben, höchstens 89 Grad); `zoom` ändert den Abstand zum Ziel (positiv = weiter weg). Für eigene Tastenbelegung, Gamepad oder Kamerafahrten; gilt ab der Lage, die `CAMERA3D` zuletzt gesetzt hat — `CAMERA3D` also nicht in jedem Bild neu aufrufen |
 | `CAMERA3D_X()` / `CAMERA3D_Y()` / `CAMERA3D_Z()` | FLOAT | wo steht die Kamera gerade? |
 | `CAMERA3D_TARGET_X()` / `CAMERA3D_TARGET_Y()` / `CAMERA3D_TARGET_Z()` | FLOAT | worauf blickt sie? |
 
@@ -54,7 +54,7 @@ Hilfslinien. Wer dieselbe Form oft braucht, nimmt ein Modell (siehe unten).
 | `GRID3D(lines, spacing)` | Bodenraster — hilft ungemein beim Einschätzen von Entfernungen |
 | `BILLBOARD(image, x, y, z, size, color)` | Bild im Raum, das sich immer zur Kamera dreht (Bäume, Funken, Beschriftungen) |
 | `BILLBOARD_PART(image, sx, sy, sb, sh, x, y, z, size, color)` | nur ein Ausschnitt des Bildes — ein Einzelbild aus einem Sprite-Blatt, so laufen Figuren in 3D; `size` ist die Höhe, die Breite folgt dem Ausschnitt |
-| `BILLBOARD_EX(image, x, y, z, width, height, angle, color)` | mit eigener Breite und Höhe, um seine Mitte gedreht (Grad) — Funken, die sich drehen, gestreckte Strahlen |
+| `BILLBOARD_EX(image, x, y, z, width, height, angle_deg, color)` | mit eigener Breite und Höhe, um seine Mitte gedreht (Grad) — Funken, die sich drehen, gestreckte Strahlen |
 
 ### Modelle
 
@@ -88,6 +88,7 @@ Hilfslinien. Wer dieselbe Form oft braucht, nimmt ein Modell (siehe unten).
 |---|---|---|
 | `MODEL_LOAD_ANIMS(path$)` | INTEGER | Animationen aus einer Datei laden (GLTF/IQM) |
 | `MODEL_ANIM_COUNT(set)` | INTEGER | wie viele Animationen sind darin? |
+| `MODEL_ANIMS_FREE(set)` | — | die Animationen freigeben (doppelt still); danach meldet sich `set` als freigegeben |
 | `MODEL_ANIM_NAME(set, idx)` | STRING | Name einer Animation |
 | `MODEL_ANIM_FRAMES(set, idx)` | INTEGER | wie viele Einzelbilder hat sie? |
 | `MODEL_ANIMATE(model, set, anim, frame)` | — | Modell in diese Haltung bringen; `frame` läuft im Kreis |
@@ -104,6 +105,7 @@ Hilfslinien. Wer dieselbe Form oft braucht, nimmt ein Modell (siehe unten).
 | `LIGHT_SET_POS(light, x, y, z)` | — | Licht bewegen |
 | `LIGHT_SET_COLOR(light, color)` | — | Lichtfarbe ändern |
 | `LIGHT_SET_ENABLED(light [, on])` | — | einzelnes Licht an- oder ausschalten |
+| `LIGHT_FREE(light)` | — | das Licht freigeben: es geht aus, sein Handle meldet sich danach als freigegeben (doppelt still) |
 | `LIGHT_FOG(color, density)` | — | Nebel mit der Entfernung; lässt Weites verblassen |
 | `MODEL_LIT(model)` | — | dieses Modell wird beleuchtet (sonst zeichnet es flach). Die Deckkraft der Farbe gilt auch beleuchtet: `MODEL(m, x, y, z, 1.0, RGBA(80, 160, 255, 100))` ist halbdurchsichtig -- durchsichtige Modelle zuletzt zeichnen, sonst verdecken sie, was danach kommt (bis 2026.27 blieb ein beleuchtetes Modell deckend) |
 | `MODEL_PBR(model, metalness, roughness)` | — | Materialverhalten: `metalness` 0 = Kunststoff, 1 = Metall; `roughness` 0 = spiegelnd, 1 = matt |

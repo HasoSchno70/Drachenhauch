@@ -129,7 +129,7 @@ designed, recommended; none of it is decided.
 Working notes, not user documentation — they explain why something is the way it is:
 
 - **[Stumbling blocks](stolpersteine.md)** — friction points of the language, collected while writing the textbook
-- **Doc checker** — `dhrt pruef` sends every `basic` block through the front-end chain (`bloecke`), checks command names in tables and prose (`namen`), the counts in the README (`zaehlungen`), key constants (`konstanten`) and paths/links (`pfade`). Hooked into the test suite; until September 2026 it was two Python scripts in `tools/`
+- **Doc checker** — `dhrt pruef` sends every `basic` block through the front-end chain (`bloecke`), checks command names in tables and prose (`namen`), the counts in the README (`zaehlungen`), key constants (`konstanten`), paths/links (`pfade`) and the handle kinds of the command families in the index (`handles`). Hooked into the test suite; until September 2026 it was two Python scripts in `tools/`
 - **[Rust front-end port](../intern/rust-frontend-port.md)** (German) and **[runtime migration](rust-runtime.md)** — how `dhrt` came about
 - **[Design: namespaces](../intern/entwurf-namensraeume.md)** (German) — WP I of the general-purpose roadmap. All four stages have been built by now; the document remains as a record of the decisions
 - **[Design: interfaces](../intern/entwurf-schnittstellen.md)** (German) — `INTERFACE`/`IMPLEMENTS` weighed again: class types are not checked at all today, and the large programs use no inheritance; recommendation: check class types first, then interfaces after a trial in Funkenflug (not built yet)

@@ -138,7 +138,12 @@ pub(super) fn ablauf_lesen(rumpf: &str, kopf_zeile: usize, zeile_bei: impl Fn(us
             let wert = t.get(1).and_then(|v| v.parse::<f64>().ok())
                 .ok_or_else(|| format!("Zeile {}: '{}' -- erwartet name zahl (x, y, drehen, groesse, deckkraft)", zeile, teil.trim()))?;
             match t[0].to_lowercase().as_str() {
-                "deckkraft" | "opacity" => k.deckkraft = wert.clamp(0.0, 1.0),
+                "deckkraft" | "opacity" => {
+                    if !(0.0..=1.0).contains(&wert) {
+                        return Err(format!("Zeile {}: die Deckkraft ist 0..1, erhalten {}", zeile, wert));
+                    }
+                    k.deckkraft = wert;
+                }
                 "x" => k.x = wert,
                 "y" => k.y = wert,
                 "drehen" | "rotate" => k.drehen = wert,
@@ -218,13 +223,21 @@ pub(super) fn anim_lesen(wert: &str, zeile: usize, eigene: &[String]) -> Result<
         if let Some(k) = eigene.iter().position(|x| *x == tl).filter(|&k| k < 100) { art = EIGEN + k as u8; continue; }
         if tl == "einmal" || tl == "once" { anzahl = 1; continue; }
         if tl == "immer" || tl == "infinite" { anzahl = 0; continue; }
-        if let Some(ms) = tl.strip_suffix("ms") {
-            dauer = ms.parse::<i32>().map_err(|_| format!("Zeile {}: animation: '{}' ist keine Dauer", zeile, t))?;
-            continue;
-        }
-        if let Ok(n) = tl.parse::<i32>() { anzahl = n.max(0); continue; }
         if tl == "keine" || tl == "none" { art = 0; continue; }
-        return Err(format!("Zeile {}: animation: '{}' unbekannt -- puls, wackeln, schweben, huepfen, drehen, ein @ablauf der Stildatei, Dauer in ms, einmal oder eine Anzahl", zeile, t));
+        // Eine Anzahl heisst `3x`, eine Dauer `600ms` oder `0.6s`. Bis 2026.54
+        // war eine nackte Zahl die Anzahl -- `animation: puls 600` lief
+        // 600-mal, `uebergang: 600` dauerte 600 ms (Bericht 2, B3).
+        if let Some(n) = tl.strip_suffix('x').and_then(|n| n.parse::<i32>().ok()) {
+            if n < 1 { return Err(format!("Zeile {}: animation: die Anzahl ist 1 oder mehr ('3x'), erhalten '{}'", zeile, t)); }
+            anzahl = n; continue;
+        }
+        if tl.parse::<f64>().is_ok() {
+            return Err(format!("Zeile {}: animation: '{}' -- eine Dauer schreibt man 600ms oder 0.6s, eine Anzahl 3x", zeile, t));
+        }
+        if tl.ends_with('s') {
+            if let Some(ms) = super::stil::dauer_lesen(&tl) { dauer = ms; continue; }
+        }
+        return Err(format!("Zeile {}: animation: '{}' unbekannt -- puls, wackeln, schweben, huepfen, drehen, ein @ablauf der Stildatei, eine Dauer (600ms, 0.6s), einmal, immer oder eine Anzahl (3x)", zeile, t));
     }
     if dauer == 0 { dauer = vorgabe_dauer(art); }
     if !(50..=20000).contains(&dauer) { return Err(format!("Zeile {}: animation: Dauer {} ms ausserhalb 50..20000", zeile, dauer)); }
@@ -561,7 +574,8 @@ impl Gui {
     pub fn get_shape(&self, h: i64) -> Result<String, String> {
         let w = self.wdg(h, "GUI_GET_SHAPE$")?;
         let f = self.w_form_art(w) as usize;
-        Ok(if f == 0 { "rechteck".into() } else { FORMEN[f].to_string() })
+        // Englisch wie jeder Getter (Regel 14; bis 2026.54 "pille").
+        Ok(super::gui_wort_englisch(if f == 0 { "rechteck" } else { FORMEN[f] }))
     }
     /// GUI_ANIMATE(wdg, art$ [, dauer_ms [, anzahl]]): eine Animation
     /// starten (anzahl 0 = ohne Ende, Vorgabe 1); art "" haelt an.
@@ -639,7 +653,7 @@ impl Gui {
     /// `caret_period` zaehlt in Sechzigstelsekunden (frueher Bilder bei 60
     /// Bildern je Sekunde); die Marke meldet, wann sie umschlaegt.
     pub(super) fn caret_blink_on(&self) -> bool {
-        let p = self.m("caret_period").max(1) as f64 / 60.0;
+        let p = self.m("caret_period_ms").max(1) as f64 / 1000.0;
         let phase = (self.takt / p + 1e-6).floor();
         self.bild_in((phase + 1.0) * p - self.takt);
         (phase as i64) % 2 == 0
@@ -976,7 +990,11 @@ impl Gui {
         }
         let dt = self.takt_dt;
         // Lichtstreifen der Fenster weiterschieben.
-        for win in self.windows.iter_mut() { win.glanz.weiter(dt as f32); }
+        // Mit "weniger Bewegung" zieht kein Glanz (bis 2026.54 lief er; F9).
+        let ruhig = self.ruhig;
+        for win in self.windows.iter_mut() {
+            if ruhig { win.glanz.t = -1.0; } else { win.glanz.weiter(dt as f32); }
+        }
         if self.windows.iter().any(|w| w.alive && w.visible && w.glanz.t >= 0.0) { self.bild_in(0.0); }
         let (mx, my) = (g.mouse_x() as i32, g.mouse_y() as i32);
         let dauer = self.m("uebergang").max(0) as f32;
@@ -1112,26 +1130,44 @@ impl Gui {
     pub fn theme_accent(&mut self, c: i64) { self.theme.insert("accent".into(), c); }
 
     pub fn theme_set(&mut self, key: String, c: i64) -> Result<(), String> {
+        // Gross/klein und Leerraum zaehlen nicht (Regel 14; bis 2026.54 war
+        // "Accent" unbekannt).
+        let key = key.trim().to_lowercase();
         if !self.theme.contains_key(&key) { return Err(unbekannt("GUI_THEME_SET", &key, self.theme.keys())); }
         self.theme.insert(key, c); Ok(())
     }
 
     pub fn theme_get(&self, key: &str) -> Result<i64, String> {
+        let key = key.trim().to_lowercase();
+        let key = key.as_str();
         self.theme.get(key).copied().ok_or_else(|| unbekannt("GUI_THEME_GET", key, self.theme.keys()))
     }
 
     pub fn metric_set(&mut self, key: String, v: i32) -> Result<(), String> {
-        if !self.metrics.contains_key(&key) { return Err(unbekannt("GUI_METRIC_SET", &key, self.metrics.keys())); }
+        let key = key.trim().to_lowercase();
         if v < 0 { return Err("GUI_METRIC_SET: Wert muss >= 0 sein".into()); }
+        // `caret_period` (Sechzigstelsekunden, alt) ist `caret_period_ms`
+        // (Regel 9); bis 2026.54 gab es nur die alte Einheit (Bericht 2, B3).
+        if key == "caret_period" {
+            self.metrics.insert("caret_period_ms".into(), (v as f64 * 1000.0 / 60.0).round() as i32);
+            return Ok(());
+        }
+        if !self.metrics.contains_key(&key) { return Err(unbekannt("GUI_METRIC_SET", &key, self.metrics.keys())); }
         self.metrics.insert(key, v); Ok(())
     }
 
     pub fn metric_get(&self, key: &str) -> Result<i32, String> {
+        let key = key.trim().to_lowercase();
+        let key = key.as_str();
+        if key == "caret_period" {
+            return Ok((self.m("caret_period_ms") as f64 * 60.0 / 1000.0).round() as i32);
+        }
         self.metrics.get(key).copied().ok_or_else(|| unbekannt("GUI_METRIC_GET", key, self.metrics.keys()))
     }
 
     pub fn theme_preset(&mut self, name: &str) -> Result<(), String> {
-        let mut key = name.to_lowercase();
+        // Beide Sprachen (Regel 14; bis 2026.54 war "dunkel" unbekannt).
+        let mut key = crate::argument::optionswort("GUI_THEME_PRESET", "Preset", name, THEMEN_PRESETS)?.to_string();
         // "system": hell oder dunkel wie das Betriebssystem, mit dessen
         // Akzentfarbe (systemaussehen.rs); unbekannt = dunkel.
         let system = key == "system";
@@ -1162,6 +1198,14 @@ impl Gui {
     /// Titelleiste, Haekchen-Checkboxen usw. (statt des flachen Retro-Looks).
     pub(super) fn modern(&self) -> bool { self.m("corner_radius") > 0 }
 }
+
+/// Die Presets von GUI_THEME_PRESET, beide Sprachen (Regel 14).
+const THEMEN_PRESETS: &crate::argument::Woerter = &[
+    ("dark", &["dunkel"]), ("light", &["hell"]), ("retro", &[]), ("contrast", &["kontrast"]),
+    ("modern_dark", &["modern_dunkel"]), ("modern_light", &["modern_hell"]),
+    ("glas_dark", &["glas_dunkel", "glass_dark"]), ("glas_light", &["glas_hell", "glass_light"]),
+    ("system", &[]),
+];
 
 #[cfg(test)]
 mod tests {

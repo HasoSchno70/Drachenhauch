@@ -96,8 +96,8 @@ module.exports = (H) => [
   H.h3("Ein Körper, den es nicht mehr gibt"),
 
   H.code(zeilen("kap10/fehler_entfernt.dh")),
-  H.code(["Laufzeitfehler in fehler_entfernt.dh:8: PHYS2D_BODY_X: einen Koerper 0",
-          "gibt es nicht -- nie angelegt oder mit PHYS2D_REMOVE entfernt",
+  H.code(["fehler_entfernt.dh:8: Laufzeitfehler: PHYS2D_BODY_X: einen Koerper 0",
+          "gibt es nicht -- nie angelegt oder mit PHYS2D_BODY_FREE entfernt",
           "(PHYS2D_BODY_EXISTS fragt danach)"], { out: true }),
 
   H.p("Entfernt man einen Körper aus der Welt, muss er auch aus den eigenen Feldern heraus — sonst fragt zeichnen nach ihm. (Bis zur Fassung 2026.52 kam keine Meldung: Ein entfernter Körper lag still bei 0, 0, und man wunderte sich über einen Ball, der oben links in der Ecke klebte. Gefunden beim Schreiben dieses Kapitels.)"),

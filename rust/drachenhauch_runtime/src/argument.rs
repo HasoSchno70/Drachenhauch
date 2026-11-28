@@ -104,6 +104,66 @@ pub(crate) fn num(v: &Value, fn_: &str, nr: Option<usize>) -> R<f64> {
     }
 }
 
+/// Eine Dauer in Millisekunden: eine endliche Zahl >= 0, auch mit Komma
+/// (`DELTA() * 1000`). EIN Leser fuer jeden `…_ms`-Parameter (Regel 9) --
+/// bis 2026.54 las jede Familie eine Kommazahl anders: Fehler (TWEEN_NEW,
+/// TIMER_AFTER), abgeschnitten (CAMERA_SHAKE, die Fades), gerundet (Sprite)
+/// oder behalten (SLEEP), Bericht 2, B3.
+pub(crate) fn ms(v: &Value, fn_: &str, nr: Option<usize>) -> R<f64> {
+    let x = match v {
+        Value::Int(i) => *i as f64,
+        Value::Float(f) => *f,
+        _ => return Err(text_statt_zahl(fn_, "Zahl (Millisekunden)", nr, v)),
+    };
+    if !x.is_finite() || x < 0.0 {
+        let stelle = nr.map(|n| format!(" (Arg {})", n)).unwrap_or_default();
+        return Err(format!("{}: eine Dauer in ms ist eine Zahl >= 0{}, erhalten {}", fn_, stelle, v.fmt()));
+    }
+    Ok(x)
+}
+
+/// Eine Deckkraft: 0 (durchsichtig) bis 1 (deckend), wie die Lautstaerke.
+/// EINE Skala -- bis 2026.54 nahmen IMAGE_FILL_* und GUI_TEXTAREA_BACKGROUND
+/// 0..255, PDF_OPACITY und WINDOW_OPACITY 0..1, und ein Wert ausserhalb war
+/// mal ein Fehler, mal still geklemmt; `IMAGE_FILL_RECT(…, 0.5)` stanzte still
+/// ein Loch (Bericht 2, B6).
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))]
+pub(crate) fn deckkraft(v: &Value, fn_: &str, nr: Option<usize>) -> R<f64> {
+    let d = num(v, fn_, nr)?;
+    if !(d.is_finite() && (0.0..=1.0).contains(&d)) {
+        let stelle = nr.map(|n| format!(" (Arg {})", n)).unwrap_or_default();
+        let hinweis = if d > 1.0 && d <= 255.0 { " -- ein Wert 0..255 geteilt durch 255" } else { "" };
+        return Err(format!("{}: die Deckkraft ist 0..1{}, erhalten {}{}", fn_, stelle, v.fmt(), hinweis));
+    }
+    Ok(d)
+}
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))]
+pub(crate) fn a_deckkraft(a: &[Value], i: usize, fn_: &str) -> R<f64> { deckkraft(an(a, i, fn_)?, fn_, Some(i + 1)) }
+
+/// "Ohne Frist" als Zahl fuer die Backends, die eine Dauer brauchen: gut 49
+/// Tage, so lang, wie jedes System eine Socket-Frist noch annimmt.
+pub(crate) const OHNE_FRIST_MS: u64 = u32::MAX as u64 - 1;
+
+/// Eine Frist (`…_SET_TIMEOUT`) nach EINER Regel: `-1` = ohne Frist, `0` =
+/// nicht warten (nur, wo das Sinn hat: beim Lesen eines Stroms), sonst ms.
+/// Bis 2026.54 hiess 0 bei NET und USB "nicht blockieren", bei SMTP, HTTP und
+/// Modbus war es ein Fehler, SERIAL klemmte still auf 0..3600 s, und jede
+/// Familie hatte eine eigene Obergrenze (Bericht 2, B4). Liefert ms;
+/// `OHNE_FRIST_MS` fuer -1.
+pub(crate) fn frist(v: &Value, fn_: &str, nr: Option<usize>, nicht_warten: bool) -> R<u64> {
+    let x = num(v, fn_, nr)?;
+    if x == -1.0 { return Ok(OHNE_FRIST_MS); }
+    if x == 0.0 {
+        if nicht_warten { return Ok(0); }
+        return Err(format!("{}: eine Frist von 0 ms laesst einer Anfrage keine Zeit -- ohne Frist ist -1", fn_));
+    }
+    if !x.is_finite() || x < 0.0 {
+        return Err(format!("{}: eine Frist ist -1 (ohne), {}oder eine Zahl von ms > 0, erhalten {}",
+                           fn_, if nicht_warten { "0 (nicht warten) " } else { "" }, v.fmt()));
+    }
+    Ok((x.round() as u64).clamp(1, OHNE_FRIST_MS))
+}
+
 /// Ein Text.
 pub(crate) fn text<'a>(v: &'a Value, fn_: &str, nr: Option<usize>) -> R<&'a str> {
     match v {
@@ -130,6 +190,68 @@ pub(crate) fn boolean(v: &Value, fn_: &str, nr: Option<usize>) -> R<bool> {
     }
 }
 
+/// Ein Index ausserhalb: EIN Wortlaut ("NAME: Index 5 ausserhalb [0..1]",
+/// leer: "... -- leer"). Bis 2026.54 sieben Formen ("(0..1)" mit der Laenge
+/// statt des letzten Index, "liegt ausserhalb (Laenge 2)", "ausserhalb des
+/// Bereichs" ...; Bericht 2, D7).
+pub(crate) fn index_ausserhalb(fn_: &str, was: &str, i: i64, n: usize) -> String {
+    if n == 0 { return format!("{}: {} {} gibt es nicht (leer)", fn_, was, i); }
+    format!("{}: {} {} ausserhalb [0..{}]", fn_, was, i, n - 1)
+}
+
+/// Eine Tafel von Optionswoertern: (englisches Wort, Zweitnamen). Das
+/// englische Wort ist die Grundform -- Getter liefern es (Regel 14).
+pub(crate) type Woerter = [(&'static str, &'static [&'static str])];
+
+/// Ein Optionswort lesen (Regel 14): Leerraum und Gross/klein zaehlen nicht,
+/// beide Sprachen gelten, ein unbekanntes Wort ist ein Fehler mit der Liste.
+/// Bis 2026.54 hatte jedes Modul eine eigene Tafel, manche nur deutsch
+/// (`CHART_THEME`, `PDF_FONT`, `GUI_SOUND`), andere nur englisch
+/// (`GUI_THEME_PRESET`, `BLEND_MODE`), einige fielen still zurueck (Bericht 2, E2).
+pub(crate) fn optionswort(fn_: &str, was: &str, wort: &str, tafel: &Woerter) -> R<&'static str> {
+    let w = wort.trim().to_lowercase();
+    if let Some((k, _)) = tafel.iter().find(|(k, n)| *k == w || n.contains(&w.as_str())) { return Ok(k); }
+    Err(format!("{}: {} '{}' gibt es nicht -- moeglich sind {}", fn_, was, wort.trim(), woerter_liste(tafel)))
+}
+
+/// Die Tafel fuer eine Meldung: `left (links), center (mitte/zentriert)`.
+pub(crate) fn woerter_liste(tafel: &Woerter) -> String {
+    tafel.iter().map(|(k, n)| {
+        let z: Vec<&str> = n.iter().copied().filter(|x| !x.is_empty()).collect();
+        if z.is_empty() { k.to_string() } else { format!("{} ({})", k, z.join("/")) }
+    }).collect::<Vec<_>>().join(", ")
+}
+
+/// Ein Port: 1..65535 beim Verbinden, 0..65535 beim Lauschen (0 = das
+/// System waehlt einen freien). EINE Pruefung fuer alle Module -- bis 2026.54
+/// neun mit drei Bereichen und fuenf Wortlauten; HTTPD_START(70000) meldete
+/// englisch "invalid port value" (Bericht 2, D7).
+pub(crate) fn port(p: i64, fn_: &str, lauschen: bool) -> R<u16> {
+    let von = if lauschen { 0 } else { 1 };
+    if (von..=65535).contains(&p) { return Ok(p as u16); }
+    let hinweis = if p == 0 { " -- 0 (das System waehlt) geht nur beim Lauschen" } else { "" };
+    Err(format!("{}: Port {} liegt ausserhalb {}..65535{}", fn_, p, von, hinweis))
+}
+
+/// Eine Zahl so, wie sie in einer Meldung steht: ganz ohne `.0`.
+fn zahl_text(x: f64) -> String {
+    if x.is_finite() && x.fract() == 0.0 && x.abs() < 1e15 { format!("{}", x as i64) } else { format!("{}", x) }
+}
+
+/// Eine Zahl in `von..=bis`; ausserhalb ein Fehler, nie still geklemmt
+/// (Regel 13). Bis 2026.54 klemmten HSV, FBM, NUMFMT$, CHAR_SET_* und
+/// einige gui-Werte still, andere meldeten (Bericht 2, C5).
+pub(crate) fn bereich(x: f64, von: f64, bis: f64, fn_: &str, was: &str) -> R<f64> {
+    if x.is_finite() && x >= von && x <= bis { return Ok(x); }
+    Err(format!("{}: {} liegt ausserhalb {}..{}, erhalten {}", fn_, was, zahl_text(von), zahl_text(bis), zahl_text(x)))
+}
+
+/// Eine Zahl >= 0; negativ ein Fehler (Regel 13).
+pub(crate) fn nicht_negativ(x: f64, fn_: &str, was: &str) -> R<f64> {
+    if x.is_finite() && x >= 0.0 { return Ok(x); }
+    Err(format!("{}: {} muss >= 0 sein, erhalten {}", fn_, was, zahl_text(x)))
+}
+
 // ---- dieselben Regeln fuer "Argument i aus der Liste a" (i ab 0) ----------
 
 fn an<'a>(a: &'a [Value], i: usize, fn_: &str) -> R<&'a Value> {
@@ -137,6 +259,22 @@ fn an<'a>(a: &'a [Value], i: usize, fn_: &str) -> R<&'a Value> {
 }
 
 pub(crate) fn a_int(a: &[Value], i: usize, fn_: &str) -> R<i64> { int(an(a, i, fn_)?, fn_, Some(i + 1)) }
+pub(crate) fn a_int_gerundet(a: &[Value], i: usize, fn_: &str) -> R<i64> { int_gerundet(an(a, i, fn_)?, fn_, Some(i + 1)) }
+pub(crate) fn a_boolean(a: &[Value], i: usize, fn_: &str) -> R<bool> { boolean(an(a, i, fn_)?, fn_, Some(i + 1)) }
+/// Eine Dauer in ms (`ms`), auf ganze ms gerundet -- fuer die Befehle, die
+/// intern in ganzen ms rechnen.
+pub(crate) fn a_ms(a: &[Value], i: usize, fn_: &str) -> R<i64> { Ok(ms(an(a, i, fn_)?, fn_, Some(i + 1))?.round() as i64) }
+/// Eine Frist (`frist`) aus der Argumentliste.
+pub(crate) fn a_frist(a: &[Value], i: usize, fn_: &str, nicht_warten: bool) -> R<u64> { frist(an(a, i, fn_)?, fn_, Some(i + 1), nicht_warten) }
+/// Eine Frist als ms fuer die Backends mit "-1 = ewig, 0 = nicht warten"
+/// (NET, USB): dieselbe Regel, als i64.
+#[cfg_attr(not(any(feature = "net", feature = "usb")), allow(dead_code))]
+pub(crate) fn a_frist_i64(a: &[Value], i: usize, fn_: &str) -> R<i64> {
+    let f = a_frist(a, i, fn_, true)?;
+    Ok(if f == OHNE_FRIST_MS { -1 } else { f as i64 })
+}
+/// Eine Dauer in ms (`ms`), mit Komma.
+pub(crate) fn a_ms_f(a: &[Value], i: usize, fn_: &str) -> R<f64> { ms(an(a, i, fn_)?, fn_, Some(i + 1)) }
 #[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur die Grafik
 pub(crate) fn a_koord(a: &[Value], i: usize, fn_: &str) -> R<i64> { koord(an(a, i, fn_)?, fn_, Some(i + 1)) }
 pub(crate) fn a_num(a: &[Value], i: usize, fn_: &str) -> R<f64> { num(an(a, i, fn_)?, fn_, Some(i + 1)) }

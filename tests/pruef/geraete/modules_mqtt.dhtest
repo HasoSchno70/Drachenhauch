@@ -435,3 +435,54 @@ topic:  sensors/temp
 payload:  21.5
 got message:  TRUE
 connected after disconnect:  FALSE
+
+=== zustandsabfragen: geschlossen ist false, nie vergeben ein fehler
+' Bis 2026.54 sagte MQTT bei nie vergeben Fehler und nach dem Schliessen
+' FALSE, NET und WS immer Fehler, SERIAL und FIRMATA immer FALSE
+' (Bericht 2, A5). Jetzt dieselbe Regel wie bei den gui-Grabsteinen.
+IMPORT "net"
+IMPORT "serial"
+IMPORT "firmata"
+FUNCTION probe$(n AS INTEGER) AS STRING
+    TRY
+        SELECT CASE n
+            CASE 1 : RETURN STR$(NET_IS_CONNECTED(99))
+            CASE 2 : RETURN STR$(FIRMATA_IS_OPEN(99))
+            CASE 3 : RETURN STR$(MQTT_IS_CONNECTED(99))
+        END SELECT
+    CATCH e
+        RETURN e
+    END TRY
+END FUNCTION
+DIM n AS INTEGER
+FOR n = 1 TO 3
+    PRINT probe$(n)
+NEXT
+DIM l AS NET_LISTENER = NET_TCP_LISTEN(0)
+DIM s AS NET_SOCKET = NET_TCP_CONNECT("127.0.0.1", NET_LISTENER_PORT(l))
+PRINT NET_IS_CONNECTED(s)
+NET_CLOSE(s)
+PRINT NET_IS_CONNECTED(s)
+--- erwartet
+NET_IS_CONNECTED: ungueltiges NET_SOCKET-Handle 99
+FIRMATA_IS_OPEN: ungueltiges FIRMATA_HANDLE 99
+MQTT_IS_CONNECTED: ungueltiges MQTT_HANDLE 99
+TRUE
+FALSE
+
+=== zustandsabfragen: serial nie vergeben ein fehler
+' SERIAL_IS_OPEN wie oben, eigener Fall: ohne das Feature seriell meldet
+' der Befehl seit 2026.54 zuerst "gibt es in dieser Laufzeit nicht"
+' (Bericht 2, G1), und die CI baut ohne Hardware.
+IMPORT "serial"
+IF NOT MODULE_AVAILABLE("serial") THEN
+    PRINT "UEBERSPRINGEN: ohne seriell gebaut"
+    END
+END IF
+TRY
+    PRINT SERIAL_IS_OPEN(99)
+CATCH e
+    PRINT e
+END TRY
+--- erwartet
+SERIAL_IS_OPEN: ungueltiges SERIAL_HANDLE 99

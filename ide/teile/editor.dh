@@ -25,7 +25,7 @@ END SUB
 ' als auf Dunkelgrau.
 SUB wasserzeichenSetzen(ta AS GUI_WIDGET)
     IF wasserzeichenAn AND hgBild >= 0 THEN
-        GUI_TEXTAREA_BACKGROUND(ta, hgBild, IIF(hell, 10, 14))
+        GUI_TEXTAREA_BACKGROUND(ta, hgBild, IIF(hell, 0.04, 0.055))
     ELSE
         GUI_TEXTAREA_BACKGROUND(ta, -1)
     END IF

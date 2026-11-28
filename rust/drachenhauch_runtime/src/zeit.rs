@@ -156,18 +156,26 @@ pub fn parse_teile(text: &str) -> Option<(i64, Option<i64>)> {
     }
 }
 
-fn iso_lesen(roh: &str) -> Option<(i64, Option<i64>)> {
-    let (datum_teil, rest) = match roh.find(['T', 't', ' ']) {
-        Some(i) => (&roh[..i], roh[i + 1..].trim()),
-        None => (roh, ""),
-    };
-    let d: Vec<&str> = datum_teil.split('-').collect();
-    if d.len() != 3 { return None; }
+/// Ein Datum `JJJJ-M-T` (Monat und Tag ein- oder zweistellig), das es
+/// gibt. EIN Leser fuer ZEIT_PARSE und den Datums-Waehler der gui -- bis
+/// 2026.54 nahm ZEIT_PARSE "2026-2-3", GUI_SET_DATE nicht (Bericht 2, G4).
+pub fn datum_lesen(s: &str) -> Option<(i64, i64, i64)> {
+    let d: Vec<&str> = s.trim().split('-').collect();
+    if d.len() != 3 || d.iter().any(|t| t.is_empty() || !t.bytes().all(|b| b.is_ascii_digit())) { return None; }
     let jahr: i64 = d[0].parse().ok()?;
     let monat: i64 = d[1].parse().ok()?;
     let tag: i64 = d[2].parse().ok()?;
     if !(1..=12).contains(&monat) { return None; }
     if tag < 1 || tag > tage_im_monat(jahr, monat) { return None; }
+    Some((jahr, monat, tag))
+}
+
+fn iso_lesen(roh: &str) -> Option<(i64, Option<i64>)> {
+    let (datum_teil, rest) = match roh.find(['T', 't', ' ']) {
+        Some(i) => (&roh[..i], roh[i + 1..].trim()),
+        None => (roh, ""),
+    };
+    let (jahr, monat, tag) = datum_lesen(datum_teil)?;
     if rest.is_empty() { return Some((aus_teilen(jahr, monat, tag, 0, 0, 0), None)); }
 
     // Uhrzeit und Zone: "20:30:00Z", "20:30:00+02:00", "20:30:00-0500",
@@ -272,9 +280,14 @@ pub fn format_pruefen(t: i64, muster: &str) -> Result<String, String> {
     let (j, mo, d, h, mi, s) = in_teile(t);
     let wt = wochentag(t);
 
-    const KURZ: [&str; 7] = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
-    const LANG: [&str; 7] = ["Montag", "Dienstag", "Mittwoch", "Donnerstag",
-                             "Freitag", "Samstag", "Sonntag"];
+    // Die Namen folgen der Sprache der Laufzeit wie der Kalender der gui
+    // ("Mo Tu We" auf einem englischen System); bis 2026.54 fest deutsch
+    // (Bericht 2, D6).
+    let en = crate::meldung::englisch();
+    let kurz: [&str; 7] = if en { ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"] }
+                          else { ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"] };
+    let lang: [&str; 7] = if en { ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] }
+                          else { ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"] };
 
     // Laengere Platzhalter zuerst, sonst frisst "MM" das "M" von "WTAG" nicht,
     // aber "WT" wuerde vor "WTAG" greifen und "AG" stehen lassen.
@@ -292,8 +305,8 @@ pub fn format_pruefen(t: i64, muster: &str) -> Result<String, String> {
                 'H' => aus.push_str(&format!("{:02}", h)),
                 'M' => aus.push_str(&format!("{:02}", mi)),
                 'S' => aus.push_str(&format!("{:02}", s)),
-                'a' => aus.push_str(KURZ[(wt - 1) as usize]),
-                'A' => aus.push_str(LANG[(wt - 1) as usize]),
+                'a' => aus.push_str(kurz[(wt - 1) as usize]),
+                'A' => aus.push_str(lang[(wt - 1) as usize]),
                 '%' => aus.push('%'),
                 _ => return Err(format!(
                     "ZEIT_FORMAT$: '%{}' kennt das Muster nicht -- %Y %y %m %d %H %M %S %a %A %% oder JJJJ MM TT hh mm ss WT WTAG", c)),
@@ -303,8 +316,8 @@ pub fn format_pruefen(t: i64, muster: &str) -> Result<String, String> {
         }
         let rest: String = zeichen[i..].iter().collect();
         if rest.starts_with("JJJJ") { aus.push_str(&format!("{:04}", j)); i += 4; }
-        else if rest.starts_with("WTAG") { aus.push_str(LANG[(wt - 1) as usize]); i += 4; }
-        else if rest.starts_with("WT") { aus.push_str(KURZ[(wt - 1) as usize]); i += 2; }
+        else if rest.starts_with("WTAG") { aus.push_str(lang[(wt - 1) as usize]); i += 4; }
+        else if rest.starts_with("WT") { aus.push_str(kurz[(wt - 1) as usize]); i += 2; }
         else if rest.starts_with("MM") { aus.push_str(&format!("{:02}", mo)); i += 2; }
         else if rest.starts_with("TT") { aus.push_str(&format!("{:02}", d)); i += 2; }
         else if rest.starts_with("hh") { aus.push_str(&format!("{:02}", h)); i += 2; }

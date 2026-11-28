@@ -31,14 +31,14 @@ IMPORT "tween"
 DIM t AS TWEEN
 t = TWEEN_NEW(0.0, 1.0, 100, "schwurbel")
 --- fehler
-TWEEN: unbekanntes easing 'schwurbel'
+TWEEN_NEW: unbekanntes easing 'schwurbel'. Alle Kurven nennt TWEEN_EASINGS()
 
 === ein vertippter kurvenname bekommt einen vorschlag
 IMPORT "tween"
 DIM t AS TWEEN
 t = TWEEN_NEW(0.0, 1.0, 100, "out_bonce")
 --- fehler
-TWEEN: unbekanntes easing 'out_bonce'. Meintest du out_bounce,
+TWEEN_NEW: unbekanntes easing 'out_bonce'. Meintest du out_bounce, inout_bounce, out_back? Alle Kurven nennt TWEEN_EASINGS()
 Alle Kurven nennt TWEEN_EASINGS()
 
 === easing names are case insensitive
@@ -112,7 +112,7 @@ IMPORT "tween"
 DIM t AS TWEEN
 t = TWEEN_NEW(0.0, 1.0, -1)
 --- fehler
-TWEEN: dauer_ms muss >= 0 sein
+TWEEN_NEW: eine Dauer in ms ist eine Zahl >= 0 (Arg 3), erhalten -1
 
 === non tween to value raises
 IMPORT "tween"
@@ -142,14 +142,14 @@ IMPORT "tween"
 DIM t AS TWEEN
 t = TWEEN_NEW_LOOP(0.0, 1.0, 0)
 --- fehler
-TWEEN: dauer_ms muss > 0 sein
+TWEEN_NEW_LOOP: duration_ms muss > 0 sein
 
 === pingpong zero duration rejected
 IMPORT "tween"
 DIM t AS TWEEN
 t = TWEEN_NEW_PINGPONG(0.0, 1.0, 0)
 --- fehler
-TWEEN: dauer_ms muss > 0 sein
+TWEEN_NEW_PINGPONG: duration_ms muss > 0 sein
 
 === loop works with easing
 IMPORT "tween"

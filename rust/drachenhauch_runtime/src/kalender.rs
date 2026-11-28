@@ -36,26 +36,18 @@ pub fn tage_im_monat(jahr: i32, monat: i32) -> i32 {
 /// Montag als 0, weil der Waehler die Woche so anzeigt (in Deutschland
 /// beginnt sie am Montag); Zeller selbst zaehlt ab Samstag.
 pub fn wochentag(jahr: i32, monat: i32, tag: i32) -> i32 {
-    let (m, j) = if monat < 3 { (monat + 12, jahr - 1) } else { (monat, jahr) };
-    let k = j % 100;
-    let s = j / 100;
-    let h = (tag + (13 * (m + 1)) / 5 + k + k / 4 + s / 4 + 5 * s) % 7;
-    // Zeller: 0 = Samstag, 1 = Sonntag, 2 = Montag ... -> Montag auf 0 drehen.
-    (h + 5) % 7
+    // Ueber die Tage seit 1970 aus `zeit` -- EINE Kalenderrechnung (bis
+    // 2026.54 stand hier eine zweite nach Zeller; Bericht 2, G4). Der
+    // 1.1.1970 war ein Donnerstag (3, wenn Montag 0 ist).
+    (crate::zeit::tage_aus_datum(jahr as i64, monat as i64, tag as i64) + 3).rem_euclid(7) as i32
 }
 
-/// `YYYY-MM-DD` einlesen. `None` bei allem, was nicht genau so aussieht --
-/// ein halb erkanntes Datum waere schlimmer als eine klare Absage.
+/// `JJJJ-MM-TT` einlesen -- derselbe Leser wie ZEIT_PARSE
+/// (`zeit::datum_lesen`), also auch "2026-2-3". Jahre 1..9999.
 pub fn parse(s: &str) -> Option<(i32, i32, i32)> {
-    let t: Vec<&str> = s.trim().split('-').collect();
-    if t.len() != 3 { return None; }
-    if t[0].len() != 4 || t[1].len() != 2 || t[2].len() != 2 { return None; }
-    let j: i32 = t[0].parse().ok()?;
-    let m: i32 = t[1].parse().ok()?;
-    let d: i32 = t[2].parse().ok()?;
-    if !(1..=9999).contains(&j) || !(1..=12).contains(&m) { return None; }
-    if d < 1 || d > tage_im_monat(j, m) { return None; }
-    Some((j, m, d))
+    let (j, m, d) = crate::zeit::datum_lesen(s)?;
+    if !(1..=9999).contains(&j) { return None; }
+    Some((j as i32, m as i32, d as i32))
 }
 
 pub fn format(jahr: i32, monat: i32, tag: i32) -> String {
@@ -166,10 +158,12 @@ mod tests {
 
     #[test]
     fn unsinn_wird_abgelehnt() {
-        for s in ["", "2026-8-30", "2026/08/30", "26-08-30", "2026-13-01",
-                  "2026-02-30", "2023-02-29", "abc", "2026-08-30x"] {
+        for s in ["", "2026/08/30", "2026-13-01", "2026-02-30", "2023-02-29", "abc", "2026-08-30x", "2026--08"] {
             assert!(parse(s).is_none(), "'{}' haette abgelehnt werden muessen", s);
         }
+        // Derselbe Leser wie ZEIT_PARSE: einstellige Monate und Tage gehen
+        // (Bericht 2, G4).
+        assert_eq!(parse("2026-8-3"), Some((2026, 8, 3)));
         // Der Schalttag existiert nur im Schaltjahr.
         assert!(parse("2024-02-29").is_some());
     }

@@ -404,3 +404,22 @@ PRINT h.hq
 --- erwartet
 feld von spieler TRUE TRUE
 mitglieder name:5,hp:5,heilen:2
+
+=== eine uri mit kaputter prozent-folge vor einem umlaut beendet den server nicht
+' Bis 2026.54 schnitt der Sprachserver `%a` + das erste Byte von `Ä` aus dem
+' Text und starb mit einem Panic (Bericht 2, G2); jetzt dekodiert er ueber
+' kodierung::prozent_auf wie httpd.
+IMPORT "helfer.dh"
+lsStart()
+DIM i AS INTEGER : i = lsFragen("initialize", "{}")
+lsOeffnen("file:///C:/tmp/%a" + CHR$(196) + ".dh", "PRINT 1" + CHR$(10))
+SLEEP(400)
+lsEnde()
+DIM d AS JSON_HANDLE : d = lsDiagnose(0)
+PRINT "anzahl "; JSON_LEN(d, "params.diagnostics")
+PRINT "rueckgabe "; lsCode
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/lspklient.dh"
+--- erwartet
+anzahl 0
+rueckgabe 0

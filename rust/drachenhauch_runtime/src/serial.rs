@@ -43,14 +43,17 @@ pub fn open(port: &str, baud: i64) -> Result<Port, String> {
     Ok(Port { conn, pending: Vec::new() })
 }
 
+// Senden ueber eine Verbindung, die abriss (Kabel gezogen), ist kein
+// Fehler: 0 Bytes gingen hinaus -- wie NET_SEND (Regel 13; bis 2026.54 ein
+// Abbruch, waehrend NET_SEND 0 lieferte, Bericht 2, C5).
 pub fn write(p: &mut Port, s: &str) -> Result<i64, String> {
-    p.conn.write(s.as_bytes()).map(|n| n as i64).map_err(|e| format!("SERIAL_WRITE: {}", e))
+    Ok(p.conn.write(s.as_bytes()).map(|n| n as i64).unwrap_or(0))
 }
 
 /// Bytes, wie sie sind (SERIAL_WRITE_BYTES) -- SERIAL_WRITE schickt Text
 /// als UTF-8, `CHR$(200)` gingen dort als zwei Bytes hinaus.
 pub fn write_bytes(p: &mut Port, d: &[u8]) -> Result<i64, String> {
-    p.conn.write(d).map(|n| n as i64).map_err(|e| format!("SERIAL_WRITE_BYTES: {}", e))
+    Ok(p.conn.write(d).map(|n| n as i64).unwrap_or(0))
 }
 
 /// Bis zu `n` Bytes, wie sie kommen (SERIAL_READ_BYTES) -- SERIAL_READ
@@ -123,6 +126,12 @@ pub fn available(p: &Port) -> Result<i64, String> {
 
 pub fn flush(p: &Port) {
     let _ = p.conn.clear(serialport::ClearBuffer::All);
+}
+
+/// SERIAL_SET_TIMEOUT: ms nach `argument::frist` (0 = nicht warten,
+/// `OHNE_FRIST_MS` = ohne Frist).
+pub fn set_timeout_ms(p: &mut Port, ms: u64) {
+    let _ = p.conn.set_timeout(Duration::from_millis(ms));
 }
 
 pub fn set_timeout(p: &mut Port, secs: f64) {

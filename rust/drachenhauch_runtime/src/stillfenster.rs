@@ -37,8 +37,7 @@ pub fn an() -> bool {
     if !GEPRUEFT.swap(true, Ordering::SeqCst) {
         // "0" oder leer schaltet ab -- so laesst sich die Gegenprobe in einer
         // Sammlung schreiben, deren Laeufer den Schalter setzt.
-        let wert = crate::umgebung::var("DHRT_NO_INPUT").unwrap_or_default();
-        AN.store(!wert.is_empty() && wert != "0", Ordering::SeqCst);
+        AN.store(crate::umgebung::schalter("DHRT_NO_INPUT"), Ordering::SeqCst);
     }
     AN.load(Ordering::SeqCst)
 }

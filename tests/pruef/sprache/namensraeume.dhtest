@@ -156,7 +156,7 @@ FUNCTION Skaliert(x AS INTEGER) AS INTEGER
 END FUNCTION
 
 --- fehler
-Compile-Fehler: mathe.quadrat: zu viele Argumente (max 1)
+Compile-Fehler: mathe.Quadrat: erwartet 1 Argument(e), erhalten 3
 
 === lokale variable verschmilzt nicht mit globaler
 ' Ein lokales `DIM zaehler` in einer Modul-Funktion darf nicht auf das

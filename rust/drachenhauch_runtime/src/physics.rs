@@ -108,3 +108,60 @@ impl BroadPhase {
         self.pairs[i].1
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn paare(b: &BroadPhase) -> Vec<(i64, i64)> {
+        (0..b.pair_count() as usize).map(|i| (b.pair_a(i), b.pair_b(i))).collect()
+    }
+
+    #[test]
+    fn ueberlappung_ist_strikt() {
+        let mut b = BroadPhase::new();
+        assert_eq!(b.add(0.0, 0.0, 5.0), 0);
+        b.add(9.0, 0.0, 5.0);    // Abstand 9 < 10: Treffer
+        b.add(19.0, 0.0, 5.0);   // zu 1 genau 10: Beruehrung zaehlt nicht
+        b.add(100.0, 0.0, 5.0);  // weit weg
+        assert_eq!(b.count(), 4);
+        assert_eq!(b.query(), 1);
+        assert_eq!(paare(&b), vec![(0, 1)]);
+        b.clear();
+        assert_eq!(b.count(), 0);
+        assert_eq!(b.pair_count(), 0);
+    }
+
+    #[test]
+    fn ohne_radius_keine_paare() {
+        let mut b = BroadPhase::new();
+        b.add(1.0, 1.0, 0.0);
+        b.add(1.0, 1.0, 0.0);
+        assert_eq!(b.query(), 0);
+    }
+
+    #[test]
+    fn gitter_findet_dasselbe_wie_alle_paare() {
+        // Pseudo-Zufall (LCG), auch negative Koordinaten und Zellgrenzen
+        let mut s: u64 = 12345;
+        let mut rnd = || { s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (s >> 33) as f64 / (1u64 << 31) as f64 };
+        let mut b = BroadPhase::new();
+        let mut k = Vec::new();
+        for _ in 0..200 {
+            let (x, y, r) = (rnd() * 200.0 - 100.0, rnd() * 200.0 - 100.0, 1.0 + rnd() * 6.0);
+            b.add(x, y, r);
+            k.push((x, y, r));
+        }
+        let mut soll = Vec::new();
+        for i in 0..k.len() {
+            for j in (i + 1)..k.len() {
+                let (dx, dy, rs) = (k[i].0 - k[j].0, k[i].1 - k[j].1, k[i].2 + k[j].2);
+                if dx * dx + dy * dy < rs * rs { soll.push((i as i64, j as i64)); }
+            }
+        }
+        assert!(!soll.is_empty());
+        assert_eq!(b.query(), soll.len() as i64);
+        // Reihenfolge: je i aufsteigende j -- wie die Doppelschleife
+        assert_eq!(paare(&b), soll);
+    }
+}

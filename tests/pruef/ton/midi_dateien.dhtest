@@ -129,7 +129,7 @@ SUB probe(was AS STRING)
             CASE "handle" : PRINT MIDI_FILE_TRACKS(9)
         END SELECT
     CATCH e
-        IF was = "fehlt" THEN e = LEFT$(e, 34)
+        IF was = "fehlt" THEN e = LEFT$(e, INSTR(e, " (gesucht"))
         PRINT e
     END TRY
 END SUB
@@ -153,7 +153,7 @@ TVRoZAAAAAYAAAABAGBNVHJrAAAAOwD/WAQEAhgI
 --- erwartet
 MIDI_FILE_LOAD: fremd.mid: keine MIDI-Datei (der Kopf "MThd" fehlt)
 MIDI_FILE_LOAD: kurz.mid: Spur 0: die Datei ist abgeschnitten (8 von 59 Bytes)
-MIDI_FILE_LOAD: gibt-es-nicht.mid:
+MIDI_FILE_LOAD: Datei 'gibt-es-nicht.mid' nicht gefunden
 MIDI_FILE_NEW: 10 Ticks je Viertel ausserhalb 24..32767
 MIDI_FILE_ADD_NOTE: Spur 128 ausserhalb 0..127
 MIDI_FILE_ADD_NOTE: Kanal muss zwischen 1 und 16 liegen, war 17
@@ -163,7 +163,7 @@ MIDI_FILE_ADD_NOTE: Beginn -1 -- erwartet eine Zahl ab 0 (in Vierteln)
 MIDI_FILE_ADD_EVENT: das Statusbyte muss zwischen 128 und 239 liegen (Kanalnachricht), war 240
 MIDI_FILE_SET_TEMPO: Tempo 1000 ausserhalb 4..999
 MIDI_FILE_NOTE: Note 0 gibt es nicht -- die Datei hat 0 (gezaehlt ab 0)
-MIDI_FILE_TRACKS: ungueltige/freigegebene MIDI_FILE 9
+MIDI_FILE_TRACKS: ungueltiges MIDI_FILE-Handle 9
 
 === ohne das midi-feature warnt der import nur zum teil
 ' MIDI-Dateien gehen in jedem Bau -- die Warnung beim IMPORT sagt das,

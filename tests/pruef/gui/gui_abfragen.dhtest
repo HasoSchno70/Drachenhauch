@@ -200,7 +200,7 @@ DHRT_FRAMES=2
 --- erwartet
 vorher || lt 0 || -1 FALSE
 vorher 0 0 0 0
-nachher rechts lrb 22 start -1 TRUE
+nachher right lrb 22 start -1 TRUE
 nachher 60 30 120 3
 umbruch aus 0
 stil C03030 -1

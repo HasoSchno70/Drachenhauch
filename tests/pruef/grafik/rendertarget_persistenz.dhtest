@@ -155,4 +155,4 @@ PLOT(10, 10, &HFF0000)
 RENDERTARGET_DRAW(rt, 0, 0)
 FLIP()
 --- fehler
-fall.dh:11: FLIP: ein Render-Ziel ist noch offen -- nach RENDERTARGET_BEGIN fehlt RENDERTARGET_END()
+fall.dh:11: Laufzeitfehler: FLIP: ein Render-Ziel ist noch offen -- nach RENDERTARGET_BEGIN fehlt RENDERTARGET_END()

@@ -138,8 +138,9 @@ fn resolve_bind_host(bind_addr: &str) -> &str {
 /// Ein Port liegt in 0..65535 (0 = das System waehlt). EINE Pruefung und
 /// ein Wortlaut fuer alle NET-Befehle (bis 2026.53 englisch).
 fn port_pruefen(port: i64, fn_: &str) -> Result<(), String> {
-    if (0..=65535).contains(&port) { Ok(()) }
-    else { Err(format!("{}: Port {} liegt ausserhalb 0..65535", fn_, port)) }
+    // Verbinden und Senden brauchen ein Ziel 1..65535, Lauschen darf 0.
+    let lauschen = matches!(fn_, "NET_TCP_LISTEN" | "NET_UDP_BIND");
+    crate::argument::port(port, fn_, lauschen).map(|_| ())
 }
 
 pub fn listen(port: i64, bind_addr: &str) -> Result<(TcpListener, i64), String> {
@@ -173,7 +174,7 @@ pub fn connect(host: &str, port: i64) -> Result<NetSock, String> {
     port_pruefen(port, "NET_TCP_CONNECT")?;
     // Alle Adressen des Namens (verbinden.rs) -- bis 2026.53 nur die erste,
     // und "localhost" fand unter Windows einen Dienst auf IPv4 nicht.
-    let stream = crate::verbinden::tcp(host, port as u16, Duration::from_secs(5), "NET_TCP_CONNECT")?;
+    let stream = crate::verbinden::tcp(host, port as u16, crate::verbinden::aufbau(), "NET_TCP_CONNECT")?;
     stream.set_nonblocking(true).ok();
     Ok(NetSock {
         stream,

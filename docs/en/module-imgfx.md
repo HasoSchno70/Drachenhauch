@@ -12,11 +12,11 @@ IMPORT "imgfx"
 |---|---|
 | `IMAGE_SCALE(image, w, h [, filter$])` | IMAGE (new, in `w × h`) — **bilinearly smoothed**; with `filter$` (`lanczos`, `bicubic`, `box`, `hamming`, `linear`) computed like Pillow's `Image.resize`, number for number |
 | `IMAGE_SCALE_NN(image, w, h)` | IMAGE (new, in `w × h`) — **without interpolation** (nearest neighbour), for pixel art |
-| `IMAGE_ROTATE(image, degrees)` | IMAGE (new, bounding box grows if needed) — **resamples**, see below |
+| `IMAGE_ROTATE(image, angle_deg)` | IMAGE (new, bounding box grows if needed) — **resamples**, see below; whole degrees only (a fraction is an error) |
 | `IMAGE_ROTATE_CW(image)` | IMAGE (new, rotated 90° clockwise) — **exact**, `w × h` → `h × w` |
 | `IMAGE_ROTATE_CCW(image)` | IMAGE (new, rotated 90° counter-clockwise) — **exact** |
 | `IMAGE_FLIP(image, flip_x, flip_y)` | IMAGE (new, mirrored) |
-| `IMAGE_TINT(image, color)` | IMAGE (new, RGB-multiplied) |
+| `IMAGE_TINT(image, color)` | IMAGE (new, RGB-multiplied); a colour with opacity multiplies that too |
 | `IMAGE_COPY(image)` | IMAGE (deep clone) |
 
 ### More filters (also return a new IMAGE)
@@ -104,8 +104,9 @@ these eight are for (built for the tile generator of Circuit Runner,
 | `IMAGE_GRADIENT(image, x0, y0, x1, y1, color1, color2 [, vertical [, opacity1, opacity2]])` | gradient in the rectangle, top to bottom by default; blends colour and opacity |
 
 **Writing OVERWRITES, it does not blend.** A point gets exactly the colour
-and opacity the command names -- with `deckkraft` 0 you punch a hole into an
-area. Without `deckkraft` the colour applies as everywhere (`&Hrrggbb` is
+and opacity the command names -- with `opacity` 0 you punch a hole into an
+area. `opacity` is a share **0..1** as everywhere (until 2026.54 0..255; a
+value above is an error). Without `opacity` the colour applies as everywhere (`&Hrrggbb` is
 opaque, `RGBA` with opacity 1..255). The opacity is a separate argument
 because "completely transparent" cannot be written as a colour: the top byte
 0 means opaque. Anyone who wants to blend draws into a separate image and
@@ -132,8 +133,8 @@ at all could be saved.
 | Function | Effect |
 |---|---|
 | `IMAGE_NEW(width, height [, color])` | IMAGE — a new image; **completely transparent without a colour** |
-| `IMAGE_CLEAR(image [, x, y, b, h])` | make an area completely transparent — the eraser; without a rectangle the whole image |
-| `IMAGE_DRAW_IMAGE(target, source, x, y [, qx, qy, qb, qh] [, tint])` | draw one image into another, blended with opacity; optionally only a section of the source (`qb`/`qh` = -1: up to the edge, so `tint:` alone works too) |
+| `IMAGE_CLEAR(image [, x, y, w, h])` | make an area completely transparent — the eraser; without a rectangle the whole image |
+| `IMAGE_DRAW_IMAGE(target, source, x, y [, qx, qy, qw, qh] [, tint])` | draw one image into another, blended with opacity; optionally only a section of the source (`qw`/`qh` = -1: up to the edge, so `tint:` alone works too) |
 | `IMAGE_SAVE(image, path$ [, with_alpha])` | write the image to a file (`.png`, `.bmp`, `.jpg`, `.tga`); with `FALSE` without an opacity channel (RGB) — print services reject a PNG with an alpha channel, even if every point is opaque. The opacity is simply left out, not blended in: anyone who wants a background lays the image onto an opaque one first |
 | `GETALPHA(image, x, y)` | opacity of an image point, 0..255; `-1` outside (core, no IMPORT needed) |
 | `IMAGE_FREE(image)` | release the image and its graphics-memory texture -- the handle is invalid at once; whatever this frame already drew with it still appears at `FLIP` |

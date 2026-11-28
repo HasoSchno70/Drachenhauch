@@ -137,7 +137,7 @@ liefert `2.68`.
 | Funktion | Rückgabe | Zweck |
 |---|---|---|
 | `CENT(amount)` | INTEGER | einen Betrag in ganze Cent umrechnen — **rundet**, statt abzuschneiden; nimmt auch geschriebene Beträge (`"19,99"`, `"1.234,56"`) |
-| `EURO$(cent [, symbol$])` | STRING | Cent-Betrag in deutscher Schreibweise anzeigen (`1999` wird zu `19,99 €`) |
+| `EURO$(cents [, symbol$])` | STRING | Cent-Betrag in deutscher Schreibweise anzeigen (`1999` wird zu `19,99 €`) |
 
 
 **Fließkomma und Geld vertragen sich nicht.** Das ist keine Eigenheit von
@@ -268,7 +268,7 @@ winkel_grad = DEG(ATAN2(4.0, 3.0))
 | `RGB(r, g, b)` → INTEGER | siehe Konvertierung |
 | `RED(c)`, `GREEN(c)`, `BLUE(c)` → INTEGER | Kanal 0..255 aus `&HRRGGBB` |
 | `HSV(h, s, v)` → INTEGER | HSV (h in Grad, s/v in `[0,1]`) → `&HRRGGBB` |
-| `COLOR_LERP(c1, c2, t)` → INTEGER | zwei Farben kanalweise mischen (t 0..1) |
+| `COLOR_LERP(c1, c2, t)` → INTEGER | zwei Farben kanalweise mischen (t 0..1), samt Deckkraft |
 
 ```basic
 PRINT RED(&HFF8000)          ' 255
@@ -780,10 +780,10 @@ Mueller;"Berlin; Mitte";42      SPLIT$(";") -> vier Felder statt drei
 
 | Funktion | Zweck |
 |---|---|
-| `CSV_PARSE(text$[, separator$])` → ARRAY OF STRING | Text zerlegen, 2D (Zeilen × Spalten) |
+| `CSV_PARSE(text$[, separator$])` → ARRAY OF STRING | Text zerlegen, 2D (Zeilen × Spalten); eine Anführung, die nicht schließt, ist ein Fehler mit der Zeile (bis 2026.54 las sie still bis zum Ende) |
 | `CSV_LOAD(path$[, separator$[, encoding$]])` → ARRAY OF STRING | Datei lesen, 2D |
 | `CSV_FORMAT$(table[, separator$])` → STRING | 2D-Array als CSV-Text |
-| `CSV_SAVE(path$, table[, separator$[, encoding$]])` | 2D-Array in eine Datei |
+| `CSV_SAVE(path$, table[, separator$[, encoding$]])` | 2D-Array in eine Datei; auch `CSV_SAVE(table, path$, …)` (das Ding zuerst wie überall, Regel 13) |
 | `CSV_ROW$(fields[, separator$])` → STRING | eine einzelne Zeile aus 1D-Array |
 
 ```basic
@@ -1101,10 +1101,10 @@ damit wenige Kilobyte nicht den Speicher sprengen.
 
 | Funktion | Zweck |
 |---|---|
-| `BUFFER_GET_I16/U16/I32/U32/I64(b, pos [, reihenfolge$])` → INTEGER | Ganzzahl lesen |
-| `BUFFER_GET_F32/F64(b, pos [, reihenfolge$])` → FLOAT | Gleitkomma lesen |
-| `BUFFER_SET_I16/U16/I32/U32/I64(b, pos, wert [, reihenfolge$])` | Ganzzahl schreiben |
-| `BUFFER_SET_F32/F64(b, pos, wert [, reihenfolge$])` | Gleitkomma schreiben |
+| `BUFFER_GET_I16/U16/I32/U32/I64(buffer, position [, order$])` → INTEGER | Ganzzahl lesen |
+| `BUFFER_GET_F32/F64(buffer, position [, order$])` → FLOAT | Gleitkomma lesen |
+| `BUFFER_SET_I16/U16/I32/U32/I64(buffer, position, value [, order$])` | Ganzzahl schreiben |
+| `BUFFER_SET_F32/F64(buffer, position, value [, order$])` | Gleitkomma schreiben |
 
 `reihenfolge$` ist `"le"` (little-endian, **Vorgabe**) oder `"be"`
 (big-endian):

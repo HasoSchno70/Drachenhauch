@@ -14,11 +14,11 @@ impl<'p> Vm<'p> {
         if !name.starts_with("midi_") { return Ok(None); }
         match name {
             "midi_note_name$" | "midi_note_name" => {
-                let n = bi_int(a, 0, "MIDI_NOTE_NAME$")?;
+                let n = a_int(a, 0, "MIDI_NOTE_NAME$")?;
                 return Ok(Some(Value::str_rc(crate::midi::note_name(n))));
             }
             "midi_note_freq" => {
-                let n = bi_int(a, 0, "MIDI_NOTE_FREQ")?;
+                let n = a_int(a, 0, "MIDI_NOTE_FREQ")?;
                 return Ok(Some(Value::Float(crate::midi::note_freq(n))));
             }
             _ => {}
@@ -48,11 +48,8 @@ impl<'p> Vm<'p> {
 
     #[cfg(all(feature = "video", feature = "graphics"))]
     pub(super) fn video_z(&mut self, a: &[Value], fn_: &str) -> R<usize> {
-        let i = bi_int(a, 0, fn_)?;
-        match self.videos.get(i as usize) {
-            Some(Some(_)) if i >= 0 => Ok(i as usize),
-            _ => Err(format!("{}: ungueltiges oder freigegebenes VIDEO {}", fn_, i)),
-        }
+        let i = a_int(a, 0, fn_)?;
+        crate::handle::griff(&self.videos, i, fn_, "VIDEO", "VIDEO_FREE").map(|_| i as usize)
     }
 
     /// Das Bild zur Uhrzeit des Videos herstellen und ins IMAGE schreiben,
@@ -106,10 +103,8 @@ impl<'p> Vm<'p> {
     pub(super) fn try_video_impl(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
         let v = match name {
             "video_load" => {
-                let pfad = bi_str(a, 0, "VIDEO_LOAD")?.to_string();
-                if !std::path::Path::new(&pfad).exists() {
-                    return Err(format!("VIDEO_LOAD: Datei '{}' nicht gefunden", pfad));
-                }
+                let pfad = crate::builtins::resolve_asset_path(a_text(a, 0, "VIDEO_LOAD")?);
+                crate::builtins::datei_da(&pfad, "VIDEO_LOAD")?;
                 let video = crate::video::Video::oeffnen(&pfad)?;
                 if self.gfx.is_none() {
                     self.gfx = Some(crate::graphics::Graphics::new_headless()
@@ -150,7 +145,7 @@ impl<'p> Vm<'p> {
             }
             "video_seek" => {
                 let i = self.video_z(a, "VIDEO_SEEK")?;
-                let t = bi_num(a, 1, "VIDEO_SEEK")?;
+                let t = a_num(a, 1, "VIDEO_SEEK")?;
                 let z = self.videos[i].as_mut().unwrap();
                 z.zeit = t.clamp(0.0, z.video.dauer);
                 z.fertig = false;
@@ -159,8 +154,8 @@ impl<'p> Vm<'p> {
             }
             "video_loop" => {
                 let i = self.video_z(a, "VIDEO_LOOP")?;
-                let an = match a.get(1) { Some(Value::Bool(b)) => *b, Some(Value::Int(n)) => *n != 0,
-                    _ => return Err(crate::vm::falsche_argumente("VIDEO_LOOP", a.len())) };
+                if a.len() != 2 { return Err(crate::vm::falsche_argumente("VIDEO_LOOP", a.len())); }
+                let an = crate::argument::a_schalter(a, 1, "VIDEO_LOOP")?;
                 self.videos[i].as_mut().unwrap().schleife = an;
                 Value::Nil
             }
@@ -172,11 +167,11 @@ impl<'p> Vm<'p> {
             "video_draw" => {
                 let i = self.video_z(a, "VIDEO_DRAW")?;
                 if !(a.len() == 3 || a.len() == 5) { return Err(crate::vm::falsche_argumente("VIDEO_DRAW", a.len())); }
-                let x = bi_int(a, 1, "VIDEO_DRAW")? as i32;
-                let y = bi_int(a, 2, "VIDEO_DRAW")? as i32;
+                let x = a_int(a, 1, "VIDEO_DRAW")? as i32;
+                let y = a_int(a, 2, "VIDEO_DRAW")? as i32;
                 self.video_weiter(i)?;
                 let z = self.videos[i].as_ref().unwrap();
-                let (w, h) = if a.len() == 5 { (bi_int(a, 3, "VIDEO_DRAW")? as i32, bi_int(a, 4, "VIDEO_DRAW")? as i32) }
+                let (w, h) = if a.len() == 5 { (a_int(a, 3, "VIDEO_DRAW")? as i32, a_int(a, 4, "VIDEO_DRAW")? as i32) }
                              else { (z.video.breite as i32, z.video.hoehe as i32) };
                 let bild = z.bild;
                 match self.gfx.as_mut() {
@@ -196,7 +191,7 @@ impl<'p> Vm<'p> {
             "video_fps" => { let i = self.video_z(a, "VIDEO_FPS")?; Value::Float(self.videos[i].as_ref().unwrap().video.fps) }
             "video_image" => { let i = self.video_z(a, "VIDEO_IMAGE")?; Value::Int(self.videos[i].as_ref().unwrap().bild) }
             "video_free" => {
-                if Self::schon_frei(&self.videos, bi_int(a, 0, "VIDEO_FREE")?) { return Ok(Some(Value::Nil)); }
+                if Self::schon_frei(&self.videos, a_int(a, 0, "VIDEO_FREE")?) { return Ok(Some(Value::Nil)); }
                 let i = self.video_z(a, "VIDEO_FREE")?;
                 let z = self.videos[i].take().unwrap();
                 if let Some(g) = self.gfx.as_mut() { let _ = g.image_free(z.bild); }
@@ -209,21 +204,21 @@ impl<'p> Vm<'p> {
 
     #[cfg(feature = "midi")]
     pub(super) fn midi_in(&mut self, idx: i64, fn_: &str) -> R<&mut crate::midi::Eingang> {
-        Self::handle_get_mut(&mut self.midi_ins, idx, &fn_.to_uppercase(), "ungueltiges/geschlossenes MIDI_IN")
+        Self::handle_get_mut(&mut self.midi_ins, idx, &fn_.to_uppercase(), "MIDI_IN", "MIDI_IN_CLOSE")
     }
     #[cfg(feature = "midi")]
     pub(super) fn midi_out(&mut self, idx: i64, fn_: &str) -> R<&mut crate::midi::Ausgang> {
-        Self::handle_get_mut(&mut self.midi_outs, idx, &fn_.to_uppercase(), "ungueltiges/geschlossenes MIDI_OUT")
+        Self::handle_get_mut(&mut self.midi_outs, idx, &fn_.to_uppercase(), "MIDI_OUT", "MIDI_OUT_CLOSE")
     }
 
     /// MIDI-Dateien (in jedem Bau -- nur das Abspielen braucht ein Geraet).
     pub(super) fn try_midi_datei(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
         use crate::midifile::{Art, Datei};
         macro_rules! datei { ($f:expr) => {
-            Self::handle_get_mut(&mut self.midi_dateien, bi_int(a, 0, $f)?, $f, "ungueltige/freigegebene MIDI_FILE")?
+            Self::handle_get_mut(&mut self.midi_dateien, a_int(a, 0, $f)?, $f, "MIDI_FILE", "MIDI_FILE_FREE")?
         }; }
         fn spur_nr(a: &[Value], i: usize, fn_: &str) -> R<usize> {
-            let k = bi_int(a, i, fn_)?;
+            let k = a_int(a, i, fn_)?;
             if !(0..crate::midifile::MAX_SPUREN as i64).contains(&k) {
                 return Err(format!("{}: Spur {} ausserhalb 0..{}", fn_, k, crate::midifile::MAX_SPUREN - 1));
             }
@@ -240,22 +235,22 @@ impl<'p> Vm<'p> {
         let v = match name {
             "midi_file_new" => {
                 const F: &str = "MIDI_FILE_NEW";
-                let ppq = if a.is_empty() { 480 } else { bi_int(a, 0, F)? };
+                let ppq = if a.is_empty() { 480 } else { a_int(a, 0, F)? };
                 if !(24..=32767).contains(&ppq) { return Err(format!("{}: {} Ticks je Viertel ausserhalb 24..32767", F, ppq)); }
                 self.midi_dateien.push(Some(Datei::neu(ppq as u16)));
                 Value::Int((self.midi_dateien.len() - 1) as i64)
             }
             "midi_file_load" => {
                 const F: &str = "MIDI_FILE_LOAD";
-                let pfad = bi_str(a, 0, F)?;
-                let b = std::fs::read(pfad).map_err(|e| format!("{}: {}: {}", F, pfad, e))?;
+                let pfad = a_text(a, 0, F)?;
+                let b = crate::builtins::datei_lesen(pfad, F)?;
                 let d = Datei::lesen(&b).map_err(|e| format!("{}: {}: {}", F, pfad, e))?;
                 self.midi_dateien.push(Some(d));
                 Value::Int((self.midi_dateien.len() - 1) as i64)
             }
             "midi_file_save" => {
                 const F: &str = "MIDI_FILE_SAVE";
-                let pfad = bi_str(a, 1, F)?.to_string();
+                let pfad = a_text(a, 1, F)?.to_string();
                 let b = datei!(F).schreiben();
                 std::fs::write(&pfad, b).map_err(|e| format!("{}: {}: {}", F, pfad, e))?;
                 Value::Nil
@@ -263,10 +258,10 @@ impl<'p> Vm<'p> {
             "midi_file_free" => {
                 // Handle-Regel: freigeben still, auch doppelt -- nur eine
                 // Nummer, die es nie gab, ist ein Fehler (bis 2026.53 still).
-                let n = bi_int(a, 0, "MIDI_FILE_FREE")?;
+                let n = a_int(a, 0, "MIDI_FILE_FREE")?;
                 match usize::try_from(n).ok().and_then(|i| self.midi_dateien.get_mut(i)) {
                     Some(x) => *x = None,
-                    None => return Err(format!("MIDI_FILE_FREE: ungueltiges MIDI_FILE-Handle {}", n)),
+                    None => return Err(crate::handle::ungueltig("MIDI_FILE_FREE", "MIDI_FILE", n)),
                 }
                 Value::Nil
             }
@@ -282,14 +277,14 @@ impl<'p> Vm<'p> {
             "midi_file_set_track_name" => {
                 const F: &str = "MIDI_FILE_SET_TRACK_NAME";
                 let k = spur_nr(a, 1, F)?;
-                let n = bi_str(a, 2, F)?.to_string();
+                let n = a_text(a, 2, F)?.to_string();
                 datei!(F).spur(k)?.name = n;
                 Value::Nil
             }
             "midi_file_events" => Value::Int(datei!("MIDI_FILE_EVENTS").ereignis_zahl() as i64),
             "midi_file_event" => {
                 const F: &str = "MIDI_FILE_EVENT";
-                let i = bi_int(a, 1, F)?;
+                let i = a_int(a, 1, F)?;
                 let d = datei!(F);
                 let n = d.ereignis_zahl();
                 let (t, spur, m) = (if i >= 0 { d.ereignis(i as usize) } else { None }).ok_or_else(||
@@ -303,7 +298,7 @@ impl<'p> Vm<'p> {
             "midi_file_notes" => Value::Int(datei!("MIDI_FILE_NOTES").noten_zahl() as i64),
             "midi_file_note" => {
                 const F: &str = "MIDI_FILE_NOTE";
-                let i = bi_int(a, 1, F)?;
+                let i = a_int(a, 1, F)?;
                 let d = datei!(F);
                 let n = d.noten_zahl();
                 let x = (if i >= 0 { d.note(i as usize) } else { None }).ok_or_else(||
@@ -316,11 +311,11 @@ impl<'p> Vm<'p> {
             "midi_file_add_note" => {
                 const F: &str = "MIDI_FILE_ADD_NOTE";
                 let k = spur_nr(a, 1, F)?;
-                let kanal = crate::midi::kanal_byte(bi_int(a, 2, F)?, F)?;
-                let note = crate::midi::sieben_bit(bi_int(a, 3, F)?, "Note", F)?;
-                let ans = crate::midi::sieben_bit(bi_int(a, 4, F)?, "Anschlag", F)?;
+                let kanal = crate::midi::kanal_byte(a_int(a, 2, F)?, F)?;
+                let note = crate::midi::sieben_bit(a_int(a, 3, F)?, "Note", F)?;
+                let ans = crate::midi::sieben_bit(a_int(a, 4, F)?, "Anschlag", F)?;
                 if ans == 0 { return Err(format!("{}: Anschlag 0 ist ein Note-aus -- erwartet 1..127", F)); }
-                let (beat, dauer) = (bi_num(a, 5, F)?, bi_num(a, 6, F)?);
+                let (beat, dauer) = (a_num(a, 5, F)?, a_num(a, 6, F)?);
                 let d = datei!(F);
                 let t0 = tick(d, beat, "Beginn", F)?;
                 let t1 = tick(d, beat + dauer, "Ende", F)?;
@@ -332,15 +327,26 @@ impl<'p> Vm<'p> {
             "midi_file_add_event" => {
                 const F: &str = "MIDI_FILE_ADD_EVENT";
                 let k = spur_nr(a, 1, F)?;
-                let beat = bi_num(a, 2, F)?;
-                let st = bi_int(a, 3, F)?;
+                let beat = a_num(a, 2, F)?;
+                let mut st = a_int(a, 3, F)?;
                 if !(0x80..=0xEF).contains(&st) {
                     return Err(format!("{}: das Statusbyte muss zwischen 128 und 239 liegen (Kanalnachricht), war {}", F, st));
                 }
-                let d1 = crate::midi::sieben_bit(bi_int(a, 4, F)?, "Datenbyte 1", F)?;
+                // Mit `channel` (1..16) wie MIDI_FILE_EVENT es liefert: dann
+                // ist `status` die Art ohne Kanal (&H90 = Note an). Bis
+                // 2026.54 nur mit dem Kanal im Statusbyte (Bericht 2, B9).
+                if a.len() > 6 {
+                    let kanal = a_int(a, 6, F)?;
+                    if !(1..=16).contains(&kanal) { return Err(format!("{}: der Kanal ist 1..16, war {}", F, kanal)); }
+                    if st & 0x0F != 0 {
+                        return Err(format!("{}: mit Kanal ist status die Art ohne Kanal (&H80, &H90 ... &HE0), war {}", F, st));
+                    }
+                    st |= kanal - 1;
+                }
+                let d1 = crate::midi::sieben_bit(a_int(a, 4, F)?, "Datenbyte 1", F)?;
                 let mut m = vec![st as u8, d1];
                 if !matches!(st & 0xF0, 0xC0 | 0xD0) {
-                    let d2 = if a.len() > 5 { bi_int(a, 5, F)? } else { 0 };
+                    let d2 = if a.len() > 5 { a_int(a, 5, F)? } else { 0 };
                     m.push(crate::midi::sieben_bit(d2, "Datenbyte 2", F)?);
                 }
                 let d = datei!(F);
@@ -350,9 +356,9 @@ impl<'p> Vm<'p> {
             }
             "midi_file_set_tempo" => {
                 const F: &str = "MIDI_FILE_SET_TEMPO";
-                let bpm = bi_num(a, 1, F)?;
+                let bpm = a_num(a, 1, F)?;
                 if !(4.0..=999.0).contains(&bpm) { return Err(format!("{}: Tempo {} ausserhalb 4..999", F, bpm)); }
-                let beat = if a.len() > 2 { bi_num(a, 2, F)? } else { 0.0 };
+                let beat = if a.len() > 2 { a_num(a, 2, F)? } else { 0.0 };
                 let d = datei!(F);
                 let t = tick(d, beat, "Zeitpunkt", F)?;
                 d.tempo_setzen(t, bpm)?;
@@ -368,43 +374,43 @@ impl<'p> Vm<'p> {
         use crate::midi;
         let v = match name {
             // --- Die Uhr ---
-            "midi_clock_bpm" => { let i = bi_int(a, 0, "MIDI_CLOCK_BPM")?; Value::Float(midi::takt_bpm(self.midi_in(i, name)?)) }
-            "midi_clock_running" => { let i = bi_int(a, 0, "MIDI_CLOCK_RUNNING")?; Value::Bool(midi::takt_laeuft(self.midi_in(i, name)?)) }
-            "midi_clock_ticks" => { let i = bi_int(a, 0, "MIDI_CLOCK_TICKS")?; Value::Int(midi::takt_ticks(self.midi_in(i, name)?)) }
+            "midi_clock_bpm" => { let i = a_int(a, 0, "MIDI_CLOCK_BPM")?; Value::Float(midi::takt_bpm(self.midi_in(i, name)?)) }
+            "midi_clock_running" => { let i = a_int(a, 0, "MIDI_CLOCK_RUNNING")?; Value::Bool(midi::takt_laeuft(self.midi_in(i, name)?)) }
+            "midi_clock_ticks" => { let i = a_int(a, 0, "MIDI_CLOCK_TICKS")?; Value::Int(midi::takt_ticks(self.midi_in(i, name)?)) }
             "midi_clock_send" => {
-                let i = bi_int(a, 0, "MIDI_CLOCK_SEND")?;
-                let bpm = bi_num(a, 1, "MIDI_CLOCK_SEND")?;
+                let i = a_int(a, 0, "MIDI_CLOCK_SEND")?;
+                let bpm = a_num(a, 1, "MIDI_CLOCK_SEND")?;
                 midi::uhr_senden(self.midi_out(i, name)?, bpm)?;
                 Value::Nil
             }
             "midi_start" | "midi_stop" | "midi_continue" => {
                 let (b, f) = match name { "midi_start" => (0xFA, "MIDI_START"), "midi_stop" => (0xFC, "MIDI_STOP"), _ => (0xFB, "MIDI_CONTINUE") };
-                let i = bi_int(a, 0, f)?;
-                midi::send(self.midi_out(i, name)?, &[b])?;
+                let i = a_int(a, 0, f)?;
+                midi::send(self.midi_out(i, name)?, &[b], &name.to_uppercase())?;
                 Value::Nil
             }
             "midi_song_position" => {
                 const F: &str = "MIDI_SONG_POSITION";
-                let i = bi_int(a, 0, F)?;
-                let p = bi_int(a, 1, F)?;
+                let i = a_int(a, 0, F)?;
+                let p = a_int(a, 1, F)?;
                 if !(0..=16383).contains(&p) { return Err(format!("{}: {} Sechzehntel ausserhalb 0..16383", F, p)); }
-                midi::send(self.midi_out(i, name)?, &[0xF2, (p & 0x7F) as u8, (p >> 7) as u8])?;
+                midi::send(self.midi_out(i, name)?, &[0xF2, (p & 0x7F) as u8, (p >> 7) as u8], &name.to_uppercase())?;
                 Value::Nil
             }
             // --- Eine Datei abspielen ---
             "midi_file_play" => {
                 const F: &str = "MIDI_FILE_PLAY";
-                let i = bi_int(a, 0, F)?;
-                let k = bi_int(a, 1, F)?;
-                let ab = if a.len() > 2 { bi_num(a, 2, F)? } else { 0.0 };
+                let i = a_int(a, 0, F)?;
+                let k = a_int(a, 1, F)?;
+                let ab = if a.len() > 2 { a_num(a, 2, F)? } else { 0.0 };
                 if !ab.is_finite() || ab < 0.0 { return Err(format!("{}: Beginn {} -- erwartet Sekunden ab 0", F, ab)); }
-                let ablauf = Self::handle_get_mut(&mut self.midi_dateien, k, F, "ungueltige/freigegebene MIDI_FILE")?.ablauf();
+                let ablauf = Self::handle_get_mut(&mut self.midi_dateien, k, F, "MIDI_FILE", "MIDI_FILE_FREE")?.ablauf();
                 midi::datei_spielen(self.midi_out(i, name)?, ablauf, ab)?;
                 Value::Nil
             }
-            "midi_file_stop" => { let i = bi_int(a, 0, "MIDI_FILE_STOP")?; midi::datei_halten(self.midi_out(i, name)?); Value::Nil }
-            "midi_file_playing" => { let i = bi_int(a, 0, "MIDI_FILE_PLAYING")?; Value::Bool(midi::datei_spielt(self.midi_out(i, name)?)) }
-            "midi_file_position" => { let i = bi_int(a, 0, "MIDI_FILE_POSITION")?; Value::Float(midi::datei_stand(self.midi_out(i, name)?)) }
+            "midi_file_stop" => { let i = a_int(a, 0, "MIDI_FILE_STOP")?; midi::datei_halten(self.midi_out(i, name)?); Value::Nil }
+            "midi_file_playing" => { let i = a_int(a, 0, "MIDI_FILE_PLAYING")?; Value::Bool(midi::datei_spielt(self.midi_out(i, name)?)) }
+            "midi_file_position" => { let i = a_int(a, 0, "MIDI_FILE_POSITION")?; Value::Float(midi::datei_stand(self.midi_out(i, name)?)) }
             // --- Anschluesse finden ---
             "midi_in_count" => Value::Int(midi::in_count()?),
             "midi_out_count" => Value::Int(midi::out_count()?),
@@ -423,79 +429,77 @@ impl<'p> Vm<'p> {
                 crate::builtins::new_str_array(v)
             }
             "midi_in_name$" =>
-                Value::str_rc(midi::in_name(bi_int(a, 0, "MIDI_IN_NAME$")?)?),
+                Value::str_rc(midi::in_name(a_int(a, 0, "MIDI_IN_NAME$")?)?),
             "midi_out_name$" =>
-                Value::str_rc(midi::out_name(bi_int(a, 0, "MIDI_OUT_NAME$")?)?),
+                Value::str_rc(midi::out_name(a_int(a, 0, "MIDI_OUT_NAME$")?)?),
             // --- Oeffnen und schliessen ---
             "midi_in_open" => {
-                let e = midi::in_open(bi_int(a, 0, "MIDI_IN_OPEN")?)?;
+                let e = midi::in_open(a_int(a, 0, "MIDI_IN_OPEN")?)?;
                 self.midi_ins.push(Some(e));
                 Value::Int((self.midi_ins.len() - 1) as i64)
             }
             "midi_out_open" => {
-                let o = midi::out_open(bi_int(a, 0, "MIDI_OUT_OPEN")?)?;
+                let o = midi::out_open(a_int(a, 0, "MIDI_OUT_OPEN")?)?;
                 self.midi_outs.push(Some(o));
                 Value::Int((self.midi_outs.len() - 1) as i64)
             }
             "midi_in_close" => {
-                let i = bi_int(a, 0, "MIDI_IN_CLOSE")? as usize;
-                if let Some(s) = self.midi_ins.get_mut(i) { *s = None; }
+                crate::handle::freigeben(&mut self.midi_ins, a_int(a, 0, "MIDI_IN_CLOSE")?, "MIDI_IN_CLOSE", "MIDI_IN")?;
                 Value::Nil
             }
             "midi_out_close" => {
-                let i = bi_int(a, 0, "MIDI_OUT_CLOSE")? as usize;
-                if let Some(s) = self.midi_outs.get_mut(i) { *s = None; }
+                crate::handle::freigeben(&mut self.midi_outs, a_int(a, 0, "MIDI_OUT_CLOSE")?, "MIDI_OUT_CLOSE", "MIDI_OUT")?;
                 Value::Nil
             }
             // --- Empfangen (Cursor-Muster wie db/mqtt) ---
-            "midi_next" => { let i = bi_int(a, 0, "MIDI_NEXT")?; Value::Bool(midi::next(self.midi_in(i, name)?)) }
-            "midi_pending" => { let i = bi_int(a, 0, "MIDI_PENDING")?; Value::Int(midi::wartend(self.midi_in(i, name)?)) }
-            "midi_status" => { let i = bi_int(a, 0, "MIDI_STATUS")?; Value::Int(midi::status(self.midi_in(i, name)?)) }
-            "midi_channel" => { let i = bi_int(a, 0, "MIDI_CHANNEL")?; Value::Int(midi::channel(self.midi_in(i, name)?)) }
-            "midi_data1" => { let i = bi_int(a, 0, "MIDI_DATA1")?; Value::Int(midi::data1(self.midi_in(i, name)?)) }
-            "midi_data2" => { let i = bi_int(a, 0, "MIDI_DATA2")?; Value::Int(midi::data2(self.midi_in(i, name)?)) }
-            "midi_is_note_on" => { let i = bi_int(a, 0, "MIDI_IS_NOTE_ON")?; Value::Bool(midi::is_note_on(self.midi_in(i, name)?)) }
-            "midi_is_note_off" => { let i = bi_int(a, 0, "MIDI_IS_NOTE_OFF")?; Value::Bool(midi::is_note_off(self.midi_in(i, name)?)) }
-            "midi_is_cc" => { let i = bi_int(a, 0, "MIDI_IS_CC")?; Value::Bool(midi::is_cc(self.midi_in(i, name)?)) }
+            "midi_next" => { let i = a_int(a, 0, "MIDI_NEXT")?; Value::Bool(midi::next(self.midi_in(i, name)?)) }
+            "midi_pending" => { let i = a_int(a, 0, "MIDI_PENDING")?; Value::Int(midi::wartend(self.midi_in(i, name)?)) }
+            "midi_status" => { let i = a_int(a, 0, "MIDI_STATUS")?; Value::Int(midi::status(self.midi_in(i, name)?)) }
+            "midi_channel" => { let i = a_int(a, 0, "MIDI_CHANNEL")?; Value::Int(midi::channel(self.midi_in(i, name)?)) }
+            "midi_data1" => { let i = a_int(a, 0, "MIDI_DATA1")?; Value::Int(midi::data1(self.midi_in(i, name)?)) }
+            "midi_data2" => { let i = a_int(a, 0, "MIDI_DATA2")?; Value::Int(midi::data2(self.midi_in(i, name)?)) }
+            "midi_is_note_on" => { let i = a_int(a, 0, "MIDI_IS_NOTE_ON")?; Value::Bool(midi::is_note_on(self.midi_in(i, name)?)) }
+            "midi_is_note_off" => { let i = a_int(a, 0, "MIDI_IS_NOTE_OFF")?; Value::Bool(midi::is_note_off(self.midi_in(i, name)?)) }
+            "midi_is_cc" => { let i = a_int(a, 0, "MIDI_IS_CC")?; Value::Bool(midi::is_cc(self.midi_in(i, name)?)) }
             // Note/Anschlag und Regler sind nur sprechende Namen fuer data1/data2.
-            "midi_note" => { let i = bi_int(a, 0, "MIDI_NOTE")?; Value::Int(midi::data1(self.midi_in(i, name)?)) }
-            "midi_velocity" => { let i = bi_int(a, 0, "MIDI_VELOCITY")?; Value::Int(midi::data2(self.midi_in(i, name)?)) }
-            "midi_cc_number" => { let i = bi_int(a, 0, "MIDI_CC_NUMBER")?; Value::Int(midi::data1(self.midi_in(i, name)?)) }
-            "midi_cc_value" => { let i = bi_int(a, 0, "MIDI_CC_VALUE")?; Value::Int(midi::data2(self.midi_in(i, name)?)) }
+            "midi_note" => { let i = a_int(a, 0, "MIDI_NOTE")?; Value::Int(midi::data1(self.midi_in(i, name)?)) }
+            "midi_velocity" => { let i = a_int(a, 0, "MIDI_VELOCITY")?; Value::Int(midi::data2(self.midi_in(i, name)?)) }
+            "midi_cc_number" => { let i = a_int(a, 0, "MIDI_CC_NUMBER")?; Value::Int(midi::data1(self.midi_in(i, name)?)) }
+            "midi_cc_value" => { let i = a_int(a, 0, "MIDI_CC_VALUE")?; Value::Int(midi::data2(self.midi_in(i, name)?)) }
             // --- Senden ---
             "midi_note_on" => {
-                let i = bi_int(a, 0, "MIDI_NOTE_ON")?;
-                let k = midi::kanal_byte(bi_int(a, 1, "MIDI_NOTE_ON")?, "MIDI_NOTE_ON")?;
-                let n = midi::sieben_bit(bi_int(a, 2, "MIDI_NOTE_ON")?, "Note", "MIDI_NOTE_ON")?;
-                let v = midi::sieben_bit(bi_int(a, 3, "MIDI_NOTE_ON")?, "Anschlag", "MIDI_NOTE_ON")?;
-                midi::send(self.midi_out(i, name)?, &[0x90 | k, n, v])?;
+                let i = a_int(a, 0, "MIDI_NOTE_ON")?;
+                let k = midi::kanal_byte(a_int(a, 1, "MIDI_NOTE_ON")?, "MIDI_NOTE_ON")?;
+                let n = midi::sieben_bit(a_int(a, 2, "MIDI_NOTE_ON")?, "Note", "MIDI_NOTE_ON")?;
+                let v = midi::sieben_bit(a_int(a, 3, "MIDI_NOTE_ON")?, "Anschlag", "MIDI_NOTE_ON")?;
+                midi::send(self.midi_out(i, name)?, &[0x90 | k, n, v], &name.to_uppercase())?;
                 Value::Nil
             }
             "midi_note_off" => {
-                let i = bi_int(a, 0, "MIDI_NOTE_OFF")?;
-                let k = midi::kanal_byte(bi_int(a, 1, "MIDI_NOTE_OFF")?, "MIDI_NOTE_OFF")?;
-                let n = midi::sieben_bit(bi_int(a, 2, "MIDI_NOTE_OFF")?, "Note", "MIDI_NOTE_OFF")?;
-                midi::send(self.midi_out(i, name)?, &[0x80 | k, n, 0])?;
+                let i = a_int(a, 0, "MIDI_NOTE_OFF")?;
+                let k = midi::kanal_byte(a_int(a, 1, "MIDI_NOTE_OFF")?, "MIDI_NOTE_OFF")?;
+                let n = midi::sieben_bit(a_int(a, 2, "MIDI_NOTE_OFF")?, "Note", "MIDI_NOTE_OFF")?;
+                midi::send(self.midi_out(i, name)?, &[0x80 | k, n, 0], &name.to_uppercase())?;
                 Value::Nil
             }
             "midi_cc" => {
-                let i = bi_int(a, 0, "MIDI_CC")?;
-                let k = midi::kanal_byte(bi_int(a, 1, "MIDI_CC")?, "MIDI_CC")?;
-                let nr = midi::sieben_bit(bi_int(a, 2, "MIDI_CC")?, "Reglernummer", "MIDI_CC")?;
-                let w = midi::sieben_bit(bi_int(a, 3, "MIDI_CC")?, "Reglerwert", "MIDI_CC")?;
-                midi::send(self.midi_out(i, name)?, &[0xB0 | k, nr, w])?;
+                let i = a_int(a, 0, "MIDI_CC")?;
+                let k = midi::kanal_byte(a_int(a, 1, "MIDI_CC")?, "MIDI_CC")?;
+                let nr = midi::sieben_bit(a_int(a, 2, "MIDI_CC")?, "Reglernummer", "MIDI_CC")?;
+                let w = midi::sieben_bit(a_int(a, 3, "MIDI_CC")?, "Reglerwert", "MIDI_CC")?;
+                midi::send(self.midi_out(i, name)?, &[0xB0 | k, nr, w], &name.to_uppercase())?;
                 Value::Nil
             }
             // Roher Ausweg fuer alles, wofuer es oben keinen Namen gibt.
             "midi_send" => {
-                let i = bi_int(a, 0, "MIDI_SEND")?;
-                let st = bi_int(a, 1, "MIDI_SEND")?;
+                let i = a_int(a, 0, "MIDI_SEND")?;
+                let st = a_int(a, 1, "MIDI_SEND")?;
                 if !(0x80..=0xFF).contains(&st) {
                     return Err(format!("MIDI_SEND: das Statusbyte muss zwischen 128 und 255 liegen, war {}", st));
                 }
-                let d1 = midi::sieben_bit(bi_int(a, 2, "MIDI_SEND")?, "Datenbyte 1", "MIDI_SEND")?;
-                let d2 = midi::sieben_bit(bi_int(a, 3, "MIDI_SEND")?, "Datenbyte 2", "MIDI_SEND")?;
-                midi::send(self.midi_out(i, name)?, &[st as u8, d1, d2])?;
+                let d1 = midi::sieben_bit(a_int(a, 2, "MIDI_SEND")?, "Datenbyte 1", "MIDI_SEND")?;
+                let d2 = midi::sieben_bit(a_int(a, 3, "MIDI_SEND")?, "Datenbyte 2", "MIDI_SEND")?;
+                midi::send(self.midi_out(i, name)?, &[st as u8, d1, d2], &name.to_uppercase())?;
                 Value::Nil
             }
             _ => return Ok(None),
@@ -515,7 +519,7 @@ impl<'p> Vm<'p> {
     }
     #[cfg(feature = "serial")]
     pub(super) fn ser_port(&mut self, idx: i64, fn_: &str) -> R<&mut crate::serial::Port> {
-        Self::handle_get_mut(&mut self.serial_ports, idx, &fn_.to_uppercase(), "ungueltiges/geschlossenes SERIAL_HANDLE")
+        Self::handle_get_mut(&mut self.serial_ports, idx, &fn_.to_uppercase(), "SERIAL_HANDLE", "SERIAL_CLOSE")
     }
     #[cfg(feature = "serial")]
     pub(super) fn try_serial_impl(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
@@ -526,24 +530,24 @@ impl<'p> Vm<'p> {
             // einen Text mit ", ").
             "serial_devices" => crate::builtins::new_str_array(serial::port_liste()),
             "serial_open" => {
-                let p = serial::open(bi_str(a, 0, "SERIAL_OPEN")?, bi_int(a, 1, "SERIAL_OPEN")?)?;
+                let p = serial::open(a_text(a, 0, "SERIAL_OPEN")?, a_int(a, 1, "SERIAL_OPEN")?)?;
                 self.serial_ports.push(Some(p));
                 Value::Int((self.serial_ports.len() - 1) as i64)
             }
-            "serial_close" => { let i = bi_int(a, 0, "SERIAL_CLOSE")? as usize; if let Some(s) = self.serial_ports.get_mut(i) { *s = None; } Value::Nil }
-            "serial_is_open" => { let i = bi_int(a, 0, "SERIAL_IS_OPEN")?; Value::Bool(self.serial_ports.get(i as usize).map(|o| o.is_some()).unwrap_or(false)) }
+            "serial_close" => { crate::handle::freigeben(&mut self.serial_ports, a_int(a, 0, "SERIAL_CLOSE")?, "SERIAL_CLOSE", "SERIAL_HANDLE")?; Value::Nil }
+            "serial_is_open" => { let i = a_int(a, 0, "SERIAL_IS_OPEN")?; Value::Bool(crate::handle::zustand(&self.serial_ports, i, "SERIAL_IS_OPEN", "SERIAL_HANDLE")?.is_some()) }
             // Bytes als BUFFER (Bericht A13): SERIAL_WRITE/_READ sprechen UTF-8-Text.
-            "serial_write_bytes" => { let i = bi_int(a, 0, "SERIAL_WRITE_BYTES")?; let d = crate::argument::a_bytes(a, 1, "SERIAL_WRITE_BYTES")?; Value::Int(serial::write_bytes(self.ser_port(i, name)?, &d)?) }
-            "serial_read_bytes" => { let i = bi_int(a, 0, "SERIAL_READ_BYTES")?; let n = bi_int(a, 1, "SERIAL_READ_BYTES")?; crate::argument::buffer_wert(serial::read_bytes(self.ser_port(i, name)?, n)?) }
-            "serial_write" => { let i = bi_int(a, 0, "SERIAL_WRITE")?; let s = bi_str(a, 1, "SERIAL_WRITE")?.to_string(); Value::Int(serial::write(self.ser_port(i, name)?, &s)?) }
-            "serial_read" => { let i = bi_int(a, 0, "SERIAL_READ")?; let n = bi_int(a, 1, "SERIAL_READ")?; Value::str_rc(serial::read(self.ser_port(i, name)?, n)?) }
-            "serial_readline" => { let i = bi_int(a, 0, "SERIAL_READLINE")?; Value::str_rc(serial::readline(self.ser_port(i, name)?)?) }
-            "serial_available" => { let i = bi_int(a, 0, "SERIAL_AVAILABLE")?; Value::Int(serial::available(self.ser_port(i, name)?)?) }
-            "serial_flush" => { let i = bi_int(a, 0, "SERIAL_FLUSH")?; serial::flush(self.ser_port(i, name)?); Value::Nil }
+            "serial_write_bytes" => { let i = a_int(a, 0, "SERIAL_WRITE_BYTES")?; let d = crate::argument::a_bytes(a, 1, "SERIAL_WRITE_BYTES")?; Value::Int(serial::write_bytes(self.ser_port(i, name)?, &d)?) }
+            "serial_read_bytes" => { let i = a_int(a, 0, "SERIAL_READ_BYTES")?; let n = a_int(a, 1, "SERIAL_READ_BYTES")?; crate::argument::buffer_wert(serial::read_bytes(self.ser_port(i, name)?, n)?) }
+            "serial_write" => { let i = a_int(a, 0, "SERIAL_WRITE")?; let s = a_text(a, 1, "SERIAL_WRITE")?.to_string(); Value::Int(serial::write(self.ser_port(i, name)?, &s)?) }
+            "serial_read" => { let i = a_int(a, 0, "SERIAL_READ")?; let n = a_int(a, 1, "SERIAL_READ")?; Value::str_rc(serial::read(self.ser_port(i, name)?, n)?) }
+            "serial_readline" => { let i = a_int(a, 0, "SERIAL_READLINE")?; Value::str_rc(serial::readline(self.ser_port(i, name)?)?) }
+            "serial_available" => { let i = a_int(a, 0, "SERIAL_AVAILABLE")?; Value::Int(serial::available(self.ser_port(i, name)?)?) }
+            "serial_flush" => { let i = a_int(a, 0, "SERIAL_FLUSH")?; serial::flush(self.ser_port(i, name)?); Value::Nil }
             // SERIAL_SET_TIMEOUT(handle, ms): die Lesefrist in Millisekunden
             // (SERIAL_TIMEOUT zaehlt Sekunden und bleibt dabei).
-            "serial_set_timeout" => { let i = bi_int(a, 0, "SERIAL_SET_TIMEOUT")?; let ms = bi_num(a, 1, "SERIAL_SET_TIMEOUT")?; serial::set_timeout(self.ser_port(i, name)?, ms / 1000.0); Value::Nil }
-            "serial_timeout" => { let i = bi_int(a, 0, "SERIAL_TIMEOUT")?; let s = bi_num(a, 1, "SERIAL_TIMEOUT")?; serial::set_timeout(self.ser_port(i, name)?, s); Value::Nil }
+            "serial_set_timeout" => { let i = a_int(a, 0, "SERIAL_SET_TIMEOUT")?; let ms = crate::argument::a_frist(a, 1, "SERIAL_SET_TIMEOUT", true)?; serial::set_timeout_ms(self.ser_port(i, name)?, ms); Value::Nil }
+            "serial_timeout" => { let i = a_int(a, 0, "SERIAL_TIMEOUT")?; let s = a_num(a, 1, "SERIAL_TIMEOUT")?; serial::set_timeout(self.ser_port(i, name)?, s); Value::Nil }
             _ => return Ok(None),
         };
         Ok(Some(v))
@@ -561,13 +565,13 @@ impl<'p> Vm<'p> {
     pub(super) fn try_modbus(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
         use crate::modbus;
         macro_rules! geraet { ($f:expr) => {
-            Self::handle_get_mut(&mut self.modbus_geraete, bi_int(a, 0, $f)?, $f, "ungueltiges/geschlossenes MODBUS")?
+            Self::handle_get_mut(&mut self.modbus_geraete, a_int(a, 0, $f)?, $f, "MODBUS", "MODBUS_CLOSE")?
         }; }
         fn int_opt(a: &[Value], i: usize, vorgabe: i64, fn_: &str) -> R<i64> {
-            if a.len() > i { bi_int(a, i, fn_) } else { Ok(vorgabe) }
+            if a.len() > i { a_int(a, i, fn_) } else { Ok(vorgabe) }
         }
         fn folge(a: &[Value], i: usize, fn_: &str) -> R<[usize; 4]> {
-            let f = if a.len() > i { bi_str(a, i, fn_)?.to_string() } else { "ABCD".to_string() };
+            let f = if a.len() > i { a_text(a, i, fn_)?.to_string() } else { "ABCD".to_string() };
             modbus::folge_lesen(&f, fn_)
         }
         fn bool_feld(v: Vec<bool>) -> Value {
@@ -584,7 +588,7 @@ impl<'p> Vm<'p> {
         }
         // Zwei Register aus einem Feld ab Stelle i (zaehlt wie das Feld).
         fn zwei(a: &[Value], fn_: &str) -> R<(u16, u16)> {
-            let i = bi_int(a, 1, fn_)?;
+            let i = a_int(a, 1, fn_)?;
             match a.first() {
                 Some(Value::Array(arr)) => {
                     let arr = arr.borrow();
@@ -609,57 +613,55 @@ impl<'p> Vm<'p> {
         let v = match name {
             "modbus_tcp" => {
                 const F: &str = "MODBUS_TCP";
-                let host = bi_str(a, 0, F)?.to_string();
+                let host = a_text(a, 0, F)?.to_string();
                 let g = modbus::tcp(&host, int_opt(a, 1, 502, F)?, int_opt(a, 2, 1, F)?)?;
                 self.modbus_geraete.push(Some(g));
                 Value::Int((self.modbus_geraete.len() - 1) as i64)
             }
             "modbus_rtu" => {
                 const F: &str = "MODBUS_RTU";
-                let ziel = bi_str(a, 0, F)?.to_string();
+                let ziel = a_text(a, 0, F)?.to_string();
                 let baud = int_opt(a, 1, 9600, F)?;
-                let format = if a.len() > 2 { bi_str(a, 2, F)?.to_string() } else { "8N1".to_string() };
+                let format = if a.len() > 2 { a_text(a, 2, F)?.to_string() } else { "8N1".to_string() };
                 let g = modbus::rtu(&ziel, baud, &format, int_opt(a, 3, 1, F)?)?;
                 self.modbus_geraete.push(Some(g));
                 Value::Int((self.modbus_geraete.len() - 1) as i64)
             }
             "modbus_close" => {
-                let i = bi_int(a, 0, "MODBUS_CLOSE")? as usize;
-                if let Some(x) = self.modbus_geraete.get_mut(i) { *x = None; }
+                crate::handle::freigeben(&mut self.modbus_geraete, a_int(a, 0, "MODBUS_CLOSE")?, "MODBUS_CLOSE", "MODBUS")?;
                 Value::Nil
             }
             "modbus_unit" => {
-                let e = modbus::einheit_pruefen(bi_int(a, 1, "MODBUS_UNIT")?, "MODBUS_UNIT")?;
+                let e = modbus::einheit_pruefen(a_int(a, 1, "MODBUS_UNIT")?, "MODBUS_UNIT")?;
                 geraet!("MODBUS_UNIT").einheit = e;
                 Value::Nil
             }
             "modbus_timeout" => {
-                let ms = bi_int(a, 1, "MODBUS_TIMEOUT")?;
-                if !(10..=60000).contains(&ms) { return Err(format!("MODBUS_TIMEOUT: {} ms ausserhalb 10..60000", ms)); }
-                geraet!("MODBUS_TIMEOUT").zeitgrenze = std::time::Duration::from_millis(ms as u64);
+                let ms = crate::argument::a_frist(a, 1, "MODBUS_TIMEOUT", false)?;
+                geraet!("MODBUS_TIMEOUT").zeitgrenze = std::time::Duration::from_millis(ms);
                 Value::Nil
             }
             "modbus_read_coils" | "modbus_read_discrete" => {
                 let (fc, f) = if name == "modbus_read_coils" { (1, "MODBUS_READ_COILS") } else { (2, "MODBUS_READ_DISCRETE") };
-                let (adr, n) = (bi_int(a, 1, f)?, bi_int(a, 2, f)?);
+                let (adr, n) = (a_int(a, 1, f)?, a_int(a, 2, f)?);
                 bool_feld(geraet!(f).bits(fc, adr, n, f)?)
             }
             "modbus_read_holding" | "modbus_read_input" => {
                 let (fc, f) = if name == "modbus_read_holding" { (3, "MODBUS_READ_HOLDING") } else { (4, "MODBUS_READ_INPUT") };
-                let (adr, n) = (bi_int(a, 1, f)?, bi_int(a, 2, f)?);
+                let (adr, n) = (a_int(a, 1, f)?, a_int(a, 2, f)?);
                 int_feld(geraet!(f).register(fc, adr, n, f)?.into_iter().map(|x| x as i64).collect())
             }
             "modbus_write_coil" => {
                 const F: &str = "MODBUS_WRITE_COIL";
-                let (adr, _) = modbus::bereich(bi_int(a, 1, F)?, 1, 1, F)?;
-                let an = bi_bool(a, 2, F)?;
+                let (adr, _) = modbus::bereich(a_int(a, 1, F)?, 1, 1, F)?;
+                let an = a_schalter(a, 2, F)?;
                 geraet!(F).schreiben(modbus::pdu_spule(adr, an), F)?;
                 Value::Nil
             }
             "modbus_write_register" => {
                 const F: &str = "MODBUS_WRITE_REGISTER";
-                let (adr, _) = modbus::bereich(bi_int(a, 1, F)?, 1, 1, F)?;
-                let w = modbus::registerwert(bi_int(a, 2, F)?, F)?;
+                let (adr, _) = modbus::bereich(a_int(a, 1, F)?, 1, 1, F)?;
+                let w = modbus::registerwert(a_int(a, 2, F)?, F)?;
                 geraet!(F).schreiben(modbus::pdu_register(adr, w), F)?;
                 Value::Nil
             }
@@ -671,7 +673,7 @@ impl<'p> Vm<'p> {
                     Some(v) => return Err(format!("{}: erwartet ein Feld, nicht {}", f, v.type_name())),
                     None => return Err(format!("{}: das Feld fehlt", f)),
                 };
-                let (adr, _) = modbus::bereich(bi_int(a, 1, f)?, werte.len() as i64, if spulen { 1968 } else { 123 }, f)?;
+                let (adr, _) = modbus::bereich(a_int(a, 1, f)?, werte.len() as i64, if spulen { 1968 } else { 123 }, f)?;
                 let pdu = if spulen {
                     let mut b = Vec::with_capacity(werte.len());
                     for (k, w) in werte.iter().enumerate() {
@@ -698,7 +700,7 @@ impl<'p> Vm<'p> {
             }
             // --- Werte umrechnen ---
             "modbus_int16" => {
-                let w = bi_int(a, 0, "MODBUS_INT16")?;
+                let w = a_int(a, 0, "MODBUS_INT16")?;
                 Value::Int(modbus::registerwert(w, "MODBUS_INT16")? as i16 as i64)
             }
             "modbus_int32" | "modbus_uint32" | "modbus_float" => {
@@ -714,9 +716,9 @@ impl<'p> Vm<'p> {
             "modbus_int32_regs" | "modbus_float_regs" => {
                 let f = if name == "modbus_float_regs" { "MODBUS_FLOAT_REGS" } else { "MODBUS_INT32_REGS" };
                 let b = if name == "modbus_float_regs" {
-                    (bi_num(a, 0, f)? as f32).to_be_bytes()
+                    (a_num(a, 0, f)? as f32).to_be_bytes()
                 } else {
-                    let n = bi_int(a, 0, f)?;
+                    let n = a_int(a, 0, f)?;
                     if !(-2147483648..=4294967295).contains(&n) {
                         return Err(format!("{}: {} passt nicht in 32 Bit", f, n));
                     }
@@ -735,8 +737,8 @@ impl<'p> Vm<'p> {
         let text_feld = crate::builtins::new_str_array;
         let v = match name {
             "hotplug_kinds" => text_feld(hotplug::arten().into_iter().map(String::from).collect()),
-            "hotplug_list" => text_feld(hotplug::aktuelle(bi_str(a, 0, "HOTPLUG_LIST")?)?),
-            "hotplug_interval" => { hotplug::intervall(bi_int(a, 0, "HOTPLUG_INTERVAL")?)?; Value::Nil }
+            "hotplug_list" => text_feld(hotplug::aktuelle(a_text(a, 0, "HOTPLUG_LIST")?)?),
+            "hotplug_interval" => { hotplug::intervall(crate::argument::a_ms(a, 0, "HOTPLUG_INTERVAL")?)?; Value::Nil }
             "hotplug_next" => {
                 self.hotplug_aktuell = hotplug::naechstes();
                 Value::Bool(self.hotplug_aktuell.is_some())
@@ -762,11 +764,8 @@ impl<'p> Vm<'p> {
 
     #[cfg(feature = "graphics")]
     pub(super) fn webcam_z(&mut self, a: &[Value], f: &str) -> R<usize> {
-        let i = bi_int(a, 0, f)?;
-        match self.webcams.get(i.max(0) as usize) {
-            Some(Some(_)) if i >= 0 => Ok(i as usize),
-            _ => Err(format!("{}: ungueltige oder geschlossene WEBCAM {}", f, i)),
-        }
+        let i = a_int(a, 0, f)?;
+        crate::handle::griff(&self.webcams, i, f, "WEBCAM", "WEBCAM_CLOSE").map(|_| i as usize)
     }
 
     /// Ein neues Bild der Kamera ins IMAGE schreiben; TRUE, wenn eins kam.
@@ -796,7 +795,7 @@ impl<'p> Vm<'p> {
         use crate::webcam;
         let v = match name {
             "webcam_devices" => {
-                if !a.is_empty() { return Err(format!("WEBCAM_DEVICES: erwartet keine Argumente, erhalten {}", a.len())); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("WEBCAM_DEVICES", a.len())); }
                 let namen = webcam::geraete()?;
                 let n = namen.len() as i64;
                 let mut arr = crate::value::DhArray::new("string".to_string(), vec![n], || Value::str_rc(""));
@@ -808,8 +807,8 @@ impl<'p> Vm<'p> {
                 if a.len() > 3 || a.len() == 2 {
                     return Err(format!("{}: erwartet 0, 1 oder 3 Argumente, erhalten {}", F, a.len()));
                 }
-                let wunsch = if a.is_empty() { String::new() } else { bi_str(a, 0, F)?.to_string() };
-                let (b, h) = if a.len() == 3 { (bi_int(a, 1, F)?, bi_int(a, 2, F)?) } else { (0, 0) };
+                let wunsch = if a.is_empty() { String::new() } else { a_text(a, 0, F)?.to_string() };
+                let (b, h) = if a.len() == 3 { (a_int(a, 1, F)?, a_int(a, 2, F)?) } else { (0, 0) };
                 if !(0..=8192).contains(&b) || !(0..=8192).contains(&h) {
                     return Err(format!("{}: breite und hoehe muessen 0..8192 sein (0 = was die Kamera vorschlaegt)", F));
                 }
@@ -828,7 +827,7 @@ impl<'p> Vm<'p> {
                 Value::Int((self.webcams.len() - 1) as i64)
             }
             "webcam_close" => {
-                if Self::schon_frei(&self.webcams, bi_int(a, 0, "WEBCAM_CLOSE")?) { return Ok(Some(Value::Nil)); }
+                if Self::schon_frei(&self.webcams, a_int(a, 0, "WEBCAM_CLOSE")?) { return Ok(Some(Value::Nil)); }
                 let i = self.webcam_z(a, "WEBCAM_CLOSE")?;
                 if let Some(z) = self.webcams[i].take() {
                     if let Some(g) = self.gfx.as_mut() { let _ = g.image_free(z.bild); }
@@ -882,7 +881,7 @@ impl<'p> Vm<'p> {
             Ok(arr)
         }
         fn keine_args(a: &[Value], f: &str) -> R<()> {
-            if a.is_empty() { Ok(()) } else { Err(format!("{}: erwartet keine Argumente, erhalten {}", f, a.len())) }
+            if a.is_empty() { Ok(()) } else { Err(crate::vm::falsche_argumente(f, a.len())) }
         }
         // Was nur mit laufendem Eingang einen Sinn hat: ohne ihn waere eine
         // stille Null von "es ist leise" nicht zu unterscheiden.
@@ -903,7 +902,7 @@ impl<'p> Vm<'p> {
             }
             "mic_start" => {
                 if a.len() > 1 { return Err(format!("MIC_START: erwartet 0 bis 1 Argumente, erhalten {}", a.len())); }
-                let wunsch = if a.is_empty() { String::new() } else { bi_str(a, 0, "MIC_START")?.to_string() };
+                let wunsch = if a.is_empty() { String::new() } else { a_text(a, 0, "MIC_START")?.to_string() };
                 self.mikrofon = None;
                 self.mic_baender.clear();
                 self.mic_agc = 1e-4;
@@ -950,13 +949,17 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "mic_samples" => { keine_args(a, "MIC_SAMPLES")?; lauf!("MIC_SAMPLES"); Value::Int(mic::gesamt() as i64) }
-            "mic_record_start" => {
-                if a.len() > 1 { return Err(format!("MIC_RECORD_START: erwartet 0 bis 1 Argumente, erhalten {}", a.len())); }
-                let sek = if a.is_empty() { 600.0 } else { bi_num(a, 0, "MIC_RECORD_START")? };
+            // MIC_RECORD_START (Sekunden, alt) und _MS (Regel 9, Bericht 2, B3).
+            "mic_record_start" | "mic_record_start_ms" => {
+                let f = if name == "mic_record_start" { "MIC_RECORD_START" } else { "MIC_RECORD_START_MS" };
+                if a.len() > 1 { return Err(format!("{}: erwartet 0 bis 1 Argumente, erhalten {}", f, a.len())); }
+                let sek = if a.is_empty() { 600.0 }
+                          else if name == "mic_record_start" { a_num(a, 0, f)? }
+                          else { crate::argument::a_ms_f(a, 0, f)? / 1000.0 };
                 if !(sek > 0.0 && sek <= mic::MAX_SEKUNDEN) {
-                    return Err("MIC_RECORD_START: max_sekunden muss 0 < x <= 3600 sein".into());
+                    return Err(format!("{}: die Laenge muss groesser als 0 und hoechstens eine Stunde sein", f));
                 }
-                let rate = lauf!("MIC_RECORD_START").rate;
+                let rate = lauf!(f).rate;
                 mic::aufnahme_starten(rate, sek);
                 Value::Nil
             }
@@ -970,8 +973,8 @@ impl<'p> Vm<'p> {
                 Value::Int(self.audio_mut()?.sound_aus_pcm(&pcm, rate))
             }
             "mic_record_save" => {
-                let pfad = bi_str(a, 0, "MIC_RECORD_SAVE")?.to_string();
-                if a.len() > 1 { return Err(format!("MIC_RECORD_SAVE: erwartet 1 Argument, erhalten {}", a.len())); }
+                let pfad = a_text(a, 0, "MIC_RECORD_SAVE")?.to_string();
+                if a.len() > 1 { return Err(crate::vm::falsche_argumente("MIC_RECORD_SAVE", a.len())); }
                 let rate = lauf!("MIC_RECORD_SAVE").rate;
                 let werte = mic::aufnahme_nehmen()
                     .ok_or("MIC_RECORD_SAVE: es laeuft keine Aufnahme -- erst MIC_RECORD_START")?;
@@ -991,7 +994,6 @@ impl<'p> Vm<'p> {
     pub(super) fn try_pins(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
         if !(name.starts_with("gpio_") || name.starts_with("i2c_") || name.starts_with("spi_")) { return Ok(None); }
         use crate::pins;
-        fn bytes(a: &[Value], i: usize, f: &str) -> R<Vec<u8>> { crate::argument::a_bytes(a, i, f) }
         fn feld(v: Vec<u8>) -> Value {
             let n = v.len() as i64;
             let mut arr = crate::value::DhArray::new("integer".to_string(), vec![n], || Value::Int(0));
@@ -1022,13 +1024,13 @@ impl<'p> Vm<'p> {
             }
         }
         macro_rules! chip { ($f:expr) => {
-            Self::handle_get_mut(&mut self.gpio_chips, bi_int(a, 0, $f)?, $f, "ungueltiger/geschlossener GPIO_CHIP")?
+            Self::handle_get_mut(&mut self.gpio_chips, a_int(a, 0, $f)?, $f, "GPIO_CHIP", "GPIO_CLOSE")?
         }; }
         macro_rules! bus { ($f:expr) => {
-            Self::handle_get_mut(&mut self.i2c_busse, bi_int(a, 0, $f)?, $f, "ungueltiger/geschlossener I2C_BUS")?
+            Self::handle_get_mut(&mut self.i2c_busse, a_int(a, 0, $f)?, $f, "I2C_BUS", "I2C_CLOSE")?
         }; }
         macro_rules! spi { ($f:expr) => {
-            Self::handle_get_mut(&mut self.spi_geraete, bi_int(a, 0, $f)?, $f, "ungueltiges/geschlossenes SPI_DEVICE")?
+            Self::handle_get_mut(&mut self.spi_geraete, a_int(a, 0, $f)?, $f, "SPI_DEVICE", "SPI_CLOSE")?
         }; }
         let v = match name {
             "gpio_chips" => {
@@ -1043,35 +1045,35 @@ impl<'p> Vm<'p> {
                 self.gpio_chips.push(Some(pins::Chip::oeffnen(&z)?));
                 Value::Int((self.gpio_chips.len() - 1) as i64)
             }
-            "gpio_close" => { let i = bi_int(a, 0, "GPIO_CLOSE")? as usize; if let Some(s) = self.gpio_chips.get_mut(i) { *s = None; } Value::Nil }
+            "gpio_close" => { crate::handle::freigeben(&mut self.gpio_chips, a_int(a, 0, "GPIO_CLOSE")?, "GPIO_CLOSE", "GPIO_CHIP")?; Value::Nil }
             "gpio_label$" => Value::str_rc(chip!("GPIO_LABEL$").label.clone()),
             "gpio_count" => Value::Int(chip!("GPIO_COUNT").zahl as i64),
             "gpio_line_name$" => {
-                const F: &str = "GPIO_LINE_NAME$"; let pin = bi_int(a, 1, F)?;
+                const F: &str = "GPIO_LINE_NAME$"; let pin = a_int(a, 1, F)?;
                 Value::str_rc(chip!(F).linien_name(F, pin)?)
             }
-            "gpio_find" => { const F: &str = "GPIO_FIND"; let n = bi_str(a, 1, F)?.to_string(); Value::Int(chip!(F).finden(&n)) }
+            "gpio_find" => { const F: &str = "GPIO_FIND"; let n = a_text(a, 1, F)?.to_string(); Value::Int(chip!(F).finden(&n)) }
             "gpio_mode" => {
                 const F: &str = "GPIO_MODE";
-                let pin = bi_int(a, 1, F)?;
-                let r = pins::richtung_lesen(bi_str(a, 2, F)?, F)?;
-                let w = if a.len() > 3 { pins::widerstand_lesen(bi_str(a, 3, F)?, F)? } else { pins::Widerstand::Unveraendert };
+                let pin = a_int(a, 1, F)?;
+                let r = pins::richtung_lesen(a_text(a, 2, F)?, F)?;
+                let w = if a.len() > 3 { pins::widerstand_lesen(a_text(a, 3, F)?, F)? } else { pins::Widerstand::Unveraendert };
                 chip!(F).modus(F, pin, r, w)?; Value::Nil
             }
             "gpio_write" => {
                 const F: &str = "GPIO_WRITE";
-                let pin = bi_int(a, 1, F)?; let wert = an_aus(a, 2, F)?;
+                let pin = a_int(a, 1, F)?; let wert = an_aus(a, 2, F)?;
                 chip!(F).schreiben(F, pin, wert)?; Value::Nil
             }
-            "gpio_read" => { const F: &str = "GPIO_READ"; let pin = bi_int(a, 1, F)?; Value::Bool(chip!(F).lesen(F, pin)?) }
+            "gpio_read" => { const F: &str = "GPIO_READ"; let pin = a_int(a, 1, F)?; Value::Bool(chip!(F).lesen(F, pin)?) }
             "gpio_watch" => {
                 const F: &str = "GPIO_WATCH";
-                let pin = bi_int(a, 1, F)?;
-                let fl = pins::flanke_lesen(bi_str(a, 2, F)?, F)?;
-                let ms = if a.len() > 3 { bi_int(a, 3, F)? } else { 0 };
+                let pin = a_int(a, 1, F)?;
+                let fl = pins::flanke_lesen(a_text(a, 2, F)?, F)?;
+                let ms = if a.len() > 3 { crate::argument::a_ms(a, 3, F)? } else { 0 };
                 chip!(F).beobachten(F, pin, fl, ms)?; Value::Nil
             }
-            "gpio_release" => { const F: &str = "GPIO_RELEASE"; let pin = bi_int(a, 1, F)?; chip!(F).freigeben(pin); Value::Nil }
+            "gpio_release" => { const F: &str = "GPIO_RELEASE"; let pin = a_int(a, 1, F)?; chip!(F).freigeben(pin); Value::Nil }
             "gpio_next" => Value::Bool(chip!("GPIO_NEXT").naechstes()),
             "gpio_event_pin" => Value::Int(chip!("GPIO_EVENT_PIN").letztes().map(|e| e.pin as i64).unwrap_or(-1)),
             "gpio_event_rising" => Value::Bool(chip!("GPIO_EVENT_RISING").letztes().map(|e| e.steigend).unwrap_or(false)),
@@ -1082,37 +1084,37 @@ impl<'p> Vm<'p> {
                 self.i2c_busse.push(Some(pins::Bus::oeffnen(&z)?));
                 Value::Int((self.i2c_busse.len() - 1) as i64)
             }
-            "i2c_close" => { let i = bi_int(a, 0, "I2C_CLOSE")? as usize; if let Some(s) = self.i2c_busse.get_mut(i) { *s = None; } Value::Nil }
+            "i2c_close" => { crate::handle::freigeben(&mut self.i2c_busse, a_int(a, 0, "I2C_CLOSE")?, "I2C_CLOSE", "I2C_BUS")?; Value::Nil }
             "i2c_write" => {
                 const F: &str = "I2C_WRITE";
-                let adr = bi_int(a, 1, F)?; let d = bytes(a, 2, F)?;
+                let adr = a_int(a, 1, F)?; let d = crate::argument::a_bytes(a, 2, F)?;
                 bus!(F).schreiben(F, adr, &d)?; Value::Nil
             }
             "i2c_read" => {
                 const F: &str = "I2C_READ";
-                let adr = bi_int(a, 1, F)?; let reg = bi_int(a, 2, F)?; let n = bi_int(a, 3, F)?;
+                let adr = a_int(a, 1, F)?; let reg = a_int(a, 2, F)?; let n = a_int(a, 3, F)?;
                 feld(bus!(F).lesen(F, adr, reg, n)?)
             }
             "i2c_scan" => zahlen(bus!("I2C_SCAN").suchen()),
 
             "spi_open" => {
                 const F: &str = "SPI_OPEN";
-                let b = bi_int(a, 0, F)?; let cs = bi_int(a, 1, F)?;
-                let hz = if a.len() > 2 { bi_int(a, 2, F)? } else { 1_000_000 };
-                let m = if a.len() > 3 { bi_int(a, 3, F)? } else { 0 };
+                let b = a_int(a, 0, F)?; let cs = a_int(a, 1, F)?;
+                let hz = if a.len() > 2 { a_int(a, 2, F)? } else { 1_000_000 };
+                let m = if a.len() > 3 { a_int(a, 3, F)? } else { 0 };
                 self.spi_geraete.push(Some(pins::Spi::oeffnen(b, cs, hz, m)?));
                 Value::Int((self.spi_geraete.len() - 1) as i64)
             }
-            "spi_close" => { let i = bi_int(a, 0, "SPI_CLOSE")? as usize; if let Some(s) = self.spi_geraete.get_mut(i) { *s = None; } Value::Nil }
-            "spi_transfer" => { const F: &str = "SPI_TRANSFER"; let d = bytes(a, 1, F)?; feld(spi!(F).tauschen(F, &d)?) }
-            "spi_write" => { const F: &str = "SPI_WRITE"; let d = bytes(a, 1, F)?; spi!(F).tauschen(F, &d)?; Value::Nil }
+            "spi_close" => { crate::handle::freigeben(&mut self.spi_geraete, a_int(a, 0, "SPI_CLOSE")?, "SPI_CLOSE", "SPI_DEVICE")?; Value::Nil }
+            "spi_transfer" => { const F: &str = "SPI_TRANSFER"; let d = crate::argument::a_bytes(a, 1, F)?; feld(spi!(F).tauschen(F, &d)?) }
+            "spi_write" => { const F: &str = "SPI_WRITE"; let d = crate::argument::a_bytes(a, 1, F)?; spi!(F).tauschen(F, &d)?; Value::Nil }
             "spi_read" => {
-                const F: &str = "SPI_READ"; let n = bi_int(a, 1, F)?;
+                const F: &str = "SPI_READ"; let n = a_int(a, 1, F)?;
                 if !(1..=65536).contains(&n) { return Err(format!("{F}: Anzahl {n} ausserhalb 1..65536")); }
                 feld(spi!(F).tauschen(F, &vec![0u8; n as usize])?)
             }
-            "spi_speed" => { const F: &str = "SPI_SPEED"; let hz = bi_int(a, 1, F)?; spi!(F).takt_setzen(F, hz)?; Value::Nil }
-            "spi_mode" => { const F: &str = "SPI_MODE"; let m = bi_int(a, 1, F)?; spi!(F).modus_setzen(F, m)?; Value::Nil }
+            "spi_speed" => { const F: &str = "SPI_SPEED"; let hz = a_int(a, 1, F)?; spi!(F).takt_setzen(F, hz)?; Value::Nil }
+            "spi_mode" => { const F: &str = "SPI_MODE"; let m = a_int(a, 1, F)?; spi!(F).modus_setzen(F, m)?; Value::Nil }
             _ => return Ok(None),
         };
         Ok(Some(v))
@@ -1126,14 +1128,12 @@ impl<'p> Vm<'p> {
         self.try_firmata_impl(name, a)
     }
     pub(super) fn firmata_board(&mut self, idx: i64, fn_: &str) -> R<&mut crate::firmata::Board> {
-        Self::handle_get_mut(&mut self.firmata_boards, idx, &fn_.to_uppercase(), "ungueltiges/geschlossenes FIRMATA_HANDLE")
+        Self::handle_get_mut(&mut self.firmata_boards, idx, &fn_.to_uppercase(), "FIRMATA_HANDLE", "FIRMATA_CLOSE")
     }
     pub(super) fn try_firmata_impl(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
         use crate::firmata;
-        // Bytes fuer I2C: ein Feld aus Zahlen oder ein BUFFER.
-        fn bytes_arg(a: &[Value], i: usize, fn_: &str) -> R<Vec<i64>> { crate::argument::a_zahlenfeld(a, i, fn_) }
         fn int_opt(a: &[Value], i: usize, vorgabe: i64, fn_: &str) -> R<i64> {
-            if a.len() > i { bi_int(a, i, fn_) } else { Ok(vorgabe) }
+            if a.len() > i { a_int(a, i, fn_) } else { Ok(vorgabe) }
         }
         fn feld(v: Vec<u8>) -> Value {
             let n = v.len() as i64;
@@ -1145,111 +1145,113 @@ impl<'p> Vm<'p> {
             // Dieselbe Port-Liste wie SERIAL_PORTS() (serialport::available_ports) --
             // eigener Name, damit ein firmata-only-Script nicht extra IMPORT "serial" braucht.
             "firmata_ports" => Value::str_rc(firmata::ports()?),
+            // Die Listen als ARRAY OF STRING (Regel 13).
+            "firmata_devices" => crate::builtins::new_str_array(firmata::ports()?.split(", ").filter(|t| !t.is_empty()).map(str::to_string).collect()),
             "firmata_open" => {
-                let ziel = bi_str(a, 0, "FIRMATA_OPEN")?;
+                let ziel = a_text(a, 0, "FIRMATA_OPEN")?;
                 // Ueber das Netz zaehlt keine Baudrate -- dort darf sie fehlen.
-                let baud = if a.len() > 1 { bi_int(a, 1, "FIRMATA_OPEN")? } else { 57600 };
+                let baud = if a.len() > 1 { a_int(a, 1, "FIRMATA_OPEN")? } else { 57600 };
                 let b = firmata::open(ziel, baud)?;
                 self.firmata_boards.push(Some(b));
                 Value::Int((self.firmata_boards.len() - 1) as i64)
             }
-            "firmata_close" => { let i = bi_int(a, 0, "FIRMATA_CLOSE")? as usize; if let Some(s) = self.firmata_boards.get_mut(i) { *s = None; } Value::Nil }
-            "firmata_is_open" => { let i = bi_int(a, 0, "FIRMATA_IS_OPEN")?; Value::Bool(self.firmata_boards.get(i as usize).map(|o| o.is_some()).unwrap_or(false)) }
+            "firmata_close" => { crate::handle::freigeben(&mut self.firmata_boards, a_int(a, 0, "FIRMATA_CLOSE")?, "FIRMATA_CLOSE", "FIRMATA_HANDLE")?; Value::Nil }
+            "firmata_is_open" => { let i = a_int(a, 0, "FIRMATA_IS_OPEN")?; Value::Bool(crate::handle::zustand(&self.firmata_boards, i, "FIRMATA_IS_OPEN", "FIRMATA_HANDLE")?.is_some()) }
             "firmata_pin_mode" => {
-                let i = bi_int(a, 0, "FIRMATA_PIN_MODE")?; let pin = bi_int(a, 1, "FIRMATA_PIN_MODE")?; let mode = bi_int(a, 2, "FIRMATA_PIN_MODE")?;
+                let i = a_int(a, 0, "FIRMATA_PIN_MODE")?; let pin = a_int(a, 1, "FIRMATA_PIN_MODE")?; let mode = a_int(a, 2, "FIRMATA_PIN_MODE")?;
                 firmata::pin_mode(self.firmata_board(i, name)?, pin, mode)?; Value::Nil
             }
             "firmata_digital_write" => {
-                let i = bi_int(a, 0, "FIRMATA_DIGITAL_WRITE")?; let pin = bi_int(a, 1, "FIRMATA_DIGITAL_WRITE")?; let val = bi_bool(a, 2, "FIRMATA_DIGITAL_WRITE")?;
+                let i = a_int(a, 0, "FIRMATA_DIGITAL_WRITE")?; let pin = a_int(a, 1, "FIRMATA_DIGITAL_WRITE")?; let val = a_schalter(a, 2, "FIRMATA_DIGITAL_WRITE")?;
                 firmata::digital_write(self.firmata_board(i, name)?, pin, val)?; Value::Nil
             }
             "firmata_digital_read" => {
-                let i = bi_int(a, 0, "FIRMATA_DIGITAL_READ")?; let pin = bi_int(a, 1, "FIRMATA_DIGITAL_READ")?;
+                let i = a_int(a, 0, "FIRMATA_DIGITAL_READ")?; let pin = a_int(a, 1, "FIRMATA_DIGITAL_READ")?;
                 Value::Bool(firmata::digital_read(self.firmata_board(i, name)?, pin)?)
             }
             "firmata_analog_write" => {
-                let i = bi_int(a, 0, "FIRMATA_ANALOG_WRITE")?; let pin = bi_int(a, 1, "FIRMATA_ANALOG_WRITE")?; let val = bi_int(a, 2, "FIRMATA_ANALOG_WRITE")?;
+                let i = a_int(a, 0, "FIRMATA_ANALOG_WRITE")?; let pin = a_int(a, 1, "FIRMATA_ANALOG_WRITE")?; let val = a_int(a, 2, "FIRMATA_ANALOG_WRITE")?;
                 firmata::analog_write(self.firmata_board(i, name)?, pin, val)?; Value::Nil
             }
             "firmata_analog_read" => {
-                let i = bi_int(a, 0, "FIRMATA_ANALOG_READ")?; let ch = bi_int(a, 1, "FIRMATA_ANALOG_READ")?;
+                let i = a_int(a, 0, "FIRMATA_ANALOG_READ")?; let ch = a_int(a, 1, "FIRMATA_ANALOG_READ")?;
                 Value::Int(firmata::analog_read(self.firmata_board(i, name)?, ch)?)
             }
-            "firmata_update" => { let i = bi_int(a, 0, "FIRMATA_UPDATE")?; firmata::update(self.firmata_board(i, name)?)?; Value::Nil }
-            "firmata_firmware$" => { let i = bi_int(a, 0, "FIRMATA_FIRMWARE$")?; Value::str_rc(firmata::firmware(self.firmata_board(i, name)?)?) }
+            "firmata_update" => { let i = a_int(a, 0, "FIRMATA_UPDATE")?; firmata::update(self.firmata_board(i, name)?)?; Value::Nil }
+            "firmata_firmware$" => { let i = a_int(a, 0, "FIRMATA_FIRMWARE$")?; Value::str_rc(firmata::firmware(self.firmata_board(i, name)?)?) }
             "firmata_servo_attach" => {
                 const F: &str = "FIRMATA_SERVO_ATTACH";
-                let i = bi_int(a, 0, F)?; let pin = bi_int(a, 1, F)?;
+                let i = a_int(a, 0, F)?; let pin = a_int(a, 1, F)?;
                 let lo = int_opt(a, 2, 544, F)?; let hi = int_opt(a, 3, 2400, F)?;
                 firmata::servo_attach(self.firmata_board(i, name)?, pin, lo, hi)?; Value::Nil
             }
             "firmata_servo_write" => {
                 const F: &str = "FIRMATA_SERVO_WRITE";
-                let i = bi_int(a, 0, F)?; let pin = bi_int(a, 1, F)?; let w = bi_int(a, 2, F)?;
+                let i = a_int(a, 0, F)?; let pin = a_int(a, 1, F)?; let w = a_int(a, 2, F)?;
                 firmata::servo_write(self.firmata_board(i, name)?, pin, w)?; Value::Nil
             }
             "firmata_i2c_config" => {
-                let i = bi_int(a, 0, "FIRMATA_I2C_CONFIG")?; let d = int_opt(a, 1, 0, "FIRMATA_I2C_CONFIG")?;
+                let i = a_int(a, 0, "FIRMATA_I2C_CONFIG")?; let d = int_opt(a, 1, 0, "FIRMATA_I2C_CONFIG")?;
                 firmata::i2c_config(self.firmata_board(i, name)?, d)?; Value::Nil
             }
             "firmata_i2c_write" => {
                 const F: &str = "FIRMATA_I2C_WRITE";
-                let i = bi_int(a, 0, F)?; let adr = bi_int(a, 1, F)?; let d = bytes_arg(a, 2, F)?;
+                let i = a_int(a, 0, F)?; let adr = a_int(a, 1, F)?; let d = crate::argument::a_zahlenfeld(a, 2, F)?;
                 firmata::i2c_write(self.firmata_board(i, name)?, adr, &d)?; Value::Nil
             }
             "firmata_i2c_read" => {
                 const F: &str = "FIRMATA_I2C_READ";
-                let i = bi_int(a, 0, F)?; let adr = bi_int(a, 1, F)?; let reg = bi_int(a, 2, F)?; let n = bi_int(a, 3, F)?;
+                let i = a_int(a, 0, F)?; let adr = a_int(a, 1, F)?; let reg = a_int(a, 2, F)?; let n = a_int(a, 3, F)?;
                 feld(firmata::i2c_read(self.firmata_board(i, name)?, adr, reg, n)?)
             }
             "firmata_i2c_request" => {
                 const F: &str = "FIRMATA_I2C_REQUEST";
-                let i = bi_int(a, 0, F)?; let adr = bi_int(a, 1, F)?; let reg = bi_int(a, 2, F)?; let n = bi_int(a, 3, F)?;
-                let dauernd = if a.len() > 4 { bi_bool(a, 4, F)? } else { false };
+                let i = a_int(a, 0, F)?; let adr = a_int(a, 1, F)?; let reg = a_int(a, 2, F)?; let n = a_int(a, 3, F)?;
+                let dauernd = if a.len() > 4 { a_schalter(a, 4, F)? } else { false };
                 firmata::i2c_request(self.firmata_board(i, name)?, F, adr, reg, n, dauernd)?; Value::Nil
             }
             "firmata_i2c_data" => {
                 const F: &str = "FIRMATA_I2C_DATA";
-                let i = bi_int(a, 0, F)?; let adr = bi_int(a, 1, F)?; let reg = int_opt(a, 2, -1, F)?;
+                let i = a_int(a, 0, F)?; let adr = a_int(a, 1, F)?; let reg = int_opt(a, 2, -1, F)?;
                 feld(firmata::i2c_data(self.firmata_board(i, name)?, adr, reg)?)
             }
             "firmata_i2c_stop" => {
-                let i = bi_int(a, 0, "FIRMATA_I2C_STOP")?; let adr = bi_int(a, 1, "FIRMATA_I2C_STOP")?;
+                let i = a_int(a, 0, "FIRMATA_I2C_STOP")?; let adr = a_int(a, 1, "FIRMATA_I2C_STOP")?;
                 firmata::i2c_stop(self.firmata_board(i, name)?, adr)?; Value::Nil
             }
             "firmata_stepper_config" => {
                 const F: &str = "FIRMATA_STEPPER_CONFIG";
-                let i = bi_int(a, 0, F)?; let nr = bi_int(a, 1, F)?; let art = bi_str(a, 2, F)?.to_string();
+                let i = a_int(a, 0, F)?; let nr = a_int(a, 1, F)?; let art = a_text(a, 2, F)?.to_string();
                 let mut pins = Vec::new();
-                for k in 3..a.len() { pins.push(bi_int(a, k, F)?); }
+                for k in 3..a.len() { pins.push(a_int(a, k, F)?); }
                 firmata::stepper_config(self.firmata_board(i, name)?, nr, &art, &pins)?; Value::Nil
             }
             "firmata_stepper_move" | "firmata_stepper_to" => {
                 let absolut = name == "firmata_stepper_to";
                 let f = if absolut { "FIRMATA_STEPPER_TO" } else { "FIRMATA_STEPPER_MOVE" };
-                let i = bi_int(a, 0, f)?; let nr = bi_int(a, 1, f)?; let s = bi_int(a, 2, f)?;
+                let i = a_int(a, 0, f)?; let nr = a_int(a, 1, f)?; let s = a_int(a, 2, f)?;
                 firmata::stepper_move(self.firmata_board(i, name)?, nr, s, absolut)?; Value::Nil
             }
             "firmata_stepper_zero" => {
-                let i = bi_int(a, 0, "FIRMATA_STEPPER_ZERO")?; let nr = bi_int(a, 1, "FIRMATA_STEPPER_ZERO")?;
+                let i = a_int(a, 0, "FIRMATA_STEPPER_ZERO")?; let nr = a_int(a, 1, "FIRMATA_STEPPER_ZERO")?;
                 firmata::stepper_zero(self.firmata_board(i, name)?, nr)?; Value::Nil
             }
             "firmata_stepper_stop" => {
-                let i = bi_int(a, 0, "FIRMATA_STEPPER_STOP")?; let nr = bi_int(a, 1, "FIRMATA_STEPPER_STOP")?;
+                let i = a_int(a, 0, "FIRMATA_STEPPER_STOP")?; let nr = a_int(a, 1, "FIRMATA_STEPPER_STOP")?;
                 firmata::stepper_stop(self.firmata_board(i, name)?, nr)?; Value::Nil
             }
             "firmata_stepper_speed" | "firmata_stepper_accel" => {
                 let besch = name == "firmata_stepper_accel";
                 let f = if besch { "FIRMATA_STEPPER_ACCEL" } else { "FIRMATA_STEPPER_SPEED" };
-                let i = bi_int(a, 0, f)?; let nr = bi_int(a, 1, f)?; let w = bi_num(a, 2, f)?;
+                let i = a_int(a, 0, f)?; let nr = a_int(a, 1, f)?; let w = a_num(a, 2, f)?;
                 firmata::stepper_tempo(self.firmata_board(i, name)?, nr, w, besch)?; Value::Nil
             }
             "firmata_stepper_position" => {
-                let i = bi_int(a, 0, "FIRMATA_STEPPER_POSITION")?; let nr = bi_int(a, 1, "FIRMATA_STEPPER_POSITION")?;
+                let i = a_int(a, 0, "FIRMATA_STEPPER_POSITION")?; let nr = a_int(a, 1, "FIRMATA_STEPPER_POSITION")?;
                 Value::Int(firmata::stepper_position(self.firmata_board(i, name)?, nr)?)
             }
             "firmata_stepper_running" => {
-                let i = bi_int(a, 0, "FIRMATA_STEPPER_RUNNING")?; let nr = bi_int(a, 1, "FIRMATA_STEPPER_RUNNING")?;
+                let i = a_int(a, 0, "FIRMATA_STEPPER_RUNNING")?; let nr = a_int(a, 1, "FIRMATA_STEPPER_RUNNING")?;
                 Value::Bool(firmata::stepper_running(self.firmata_board(i, name)?, nr)?)
             }
             _ => return Ok(None),
@@ -1269,7 +1271,7 @@ impl<'p> Vm<'p> {
     }
     #[cfg(feature = "usb")]
     pub(super) fn usb_dev(&self, idx: i64, fn_: &str) -> R<&hidapi::HidDevice> {
-        Self::handle_get(&self.usb_devs, idx, &fn_.to_uppercase(), "ungueltiges/geschlossenes USB_HANDLE")
+        Self::handle_get(&self.usb_devs, idx, &fn_.to_uppercase(), "USB_HANDLE", "USB_CLOSE")
     }
     #[cfg(feature = "usb")]
     pub(super) fn try_usb_impl(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
@@ -1277,17 +1279,17 @@ impl<'p> Vm<'p> {
         let v = match name {
             "usb_list" => Value::str_rc(usb::list()?),
             "usb_devices" => crate::builtins::new_str_array(usb::geraete()?),
-            "usb_open" => { let d = usb::open(bi_int(a, 0, "USB_OPEN")?, bi_int(a, 1, "USB_OPEN")?)?; self.usb_devs.push(Some(d)); Value::Int((self.usb_devs.len() - 1) as i64) }
-            "usb_open_path" => { let d = usb::open_path(bi_str(a, 0, "USB_OPEN_PATH")?)?; self.usb_devs.push(Some(d)); Value::Int((self.usb_devs.len() - 1) as i64) }
-            "usb_close" => { let i = bi_int(a, 0, "USB_CLOSE")? as usize; if let Some(s) = self.usb_devs.get_mut(i) { *s = None; } Value::Nil }
+            "usb_open" => { let d = usb::open(a_int(a, 0, "USB_OPEN")?, a_int(a, 1, "USB_OPEN")?)?; self.usb_devs.push(Some(d)); Value::Int((self.usb_devs.len() - 1) as i64) }
+            "usb_open_path" => { let d = usb::open_path(a_text(a, 0, "USB_OPEN_PATH")?)?; self.usb_devs.push(Some(d)); Value::Int((self.usb_devs.len() - 1) as i64) }
+            "usb_close" => { crate::handle::freigeben(&mut self.usb_devs, a_int(a, 0, "USB_CLOSE")?, "USB_CLOSE", "USB_HANDLE")?; Value::Nil }
             // Bytes als BUFFER (Bericht A13): USB_WRITE/_READ nehmen latin-1-Text.
-            "usb_write_bytes" => { let i = bi_int(a, 0, "USB_WRITE_BYTES")?; let d = crate::argument::a_bytes(a, 1, "USB_WRITE_BYTES")?; Value::Int(usb::write_bytes(self.usb_dev(i, name)?, &d)?) }
-            "usb_read_bytes" => { let i = bi_int(a, 0, "USB_READ_BYTES")?; let n = bi_int(a, 1, "USB_READ_BYTES")?; let ms = if a.len() > 2 { bi_int(a, 2, "USB_READ_BYTES")? } else { 1000 }; crate::argument::buffer_wert(usb::read_bytes(self.usb_dev(i, name)?, n, ms)?) }
-            "usb_write" => { let i = bi_int(a, 0, "USB_WRITE")?; let s = bi_str(a, 1, "USB_WRITE")?.to_string(); Value::Int(usb::write(self.usb_dev(i, name)?, &s)?) }
-            "usb_read" => { let i = bi_int(a, 0, "USB_READ")?; let n = bi_int(a, 1, "USB_READ")?; let t = bi_int(a, 2, "USB_READ")?; Value::str_rc(usb::read(self.usb_dev(i, name)?, n, t)?) }
-            "usb_product" => Value::str_rc(usb::product(self.usb_dev(bi_int(a, 0, "USB_PRODUCT")?, name)?)),
-            "usb_manufacturer" => Value::str_rc(usb::manufacturer(self.usb_dev(bi_int(a, 0, "USB_MANUFACTURER")?, name)?)),
-            "usb_serial" => Value::str_rc(usb::serial(self.usb_dev(bi_int(a, 0, "USB_SERIAL")?, name)?)),
+            "usb_write_bytes" => { let i = a_int(a, 0, "USB_WRITE_BYTES")?; let d = crate::argument::a_bytes(a, 1, "USB_WRITE_BYTES")?; Value::Int(usb::write_bytes(self.usb_dev(i, name)?, &d)?) }
+            "usb_read_bytes" => { let i = a_int(a, 0, "USB_READ_BYTES")?; let n = a_int(a, 1, "USB_READ_BYTES")?; let ms = if a.len() > 2 { crate::argument::a_frist_i64(a, 2, "USB_READ_BYTES")? } else { 1000 }; crate::argument::buffer_wert(usb::read_bytes(self.usb_dev(i, name)?, n, ms)?) }
+            "usb_write" => { let i = a_int(a, 0, "USB_WRITE")?; let s = a_text(a, 1, "USB_WRITE")?.to_string(); Value::Int(usb::write(self.usb_dev(i, name)?, &s)?) }
+            "usb_read" => { let i = a_int(a, 0, "USB_READ")?; let n = a_int(a, 1, "USB_READ")?; let t = if a.len() > 2 { crate::argument::a_frist_i64(a, 2, "USB_READ")? } else { 1000 }; Value::str_rc(usb::read(self.usb_dev(i, name)?, n, t)?) }
+            "usb_product" => Value::str_rc(usb::product(self.usb_dev(a_int(a, 0, "USB_PRODUCT")?, name)?)),
+            "usb_manufacturer" => Value::str_rc(usb::manufacturer(self.usb_dev(a_int(a, 0, "USB_MANUFACTURER")?, name)?)),
+            "usb_serial" => Value::str_rc(usb::serial(self.usb_dev(a_int(a, 0, "USB_SERIAL")?, name)?)),
             _ => return Ok(None),
         };
         Ok(Some(v))
@@ -1314,10 +1316,11 @@ impl<'p> Vm<'p> {
             "wifi_scan" => Value::str_rc(wifi::scan()?),
             // Dieselben Netze als ARRAY OF STRING, je eins eine Zeile (A16).
             "wifi_networks" => crate::builtins::new_str_array(wifi::scan()?.lines().filter(|z| !z.is_empty()).map(str::to_string).collect()),
-            "wifi_connect" => Value::Bool(wifi::connect(bi_str(a, 0, "WIFI_CONNECT")?, bi_str(a, 1, "WIFI_CONNECT")?)?),
+            "wifi_connect" => Value::Bool(wifi::connect(a_text(a, 0, "WIFI_CONNECT")?, a_text(a, 1, "WIFI_CONNECT")?)?),
             "wifi_disconnect" => Value::Bool(wifi::disconnect()?),
             "wifi_profiles" => Value::str_rc(wifi::profiles()?),
-            "wifi_delete_profile" => Value::Bool(wifi::delete_profile(bi_str(a, 0, "WIFI_DELETE_PROFILE")?)?),
+            "wifi_profile_names" => crate::builtins::new_str_array(wifi::profiles()?.lines().filter(|t| !t.is_empty()).map(str::to_string).collect()),
+            "wifi_delete_profile" => Value::Bool(wifi::delete_profile(a_text(a, 0, "WIFI_DELETE_PROFILE")?)?),
             _ => return Ok(None),
         };
         Ok(Some(v))
@@ -1335,29 +1338,31 @@ impl<'p> Vm<'p> {
     }
     #[cfg(feature = "bt")]
     pub(super) fn bt_periph(&self, idx: i64, fn_: &str) -> R<&btleplug::platform::Peripheral> {
-        Self::handle_get(&self.bt_periphs, idx, &fn_.to_uppercase(), "ungueltiges/getrenntes BT_HANDLE")
+        Self::handle_get(&self.bt_periphs, idx, &fn_.to_uppercase(), "BT_HANDLE", "BT_CLOSE")
     }
     #[cfg(feature = "bt")]
     pub(super) fn try_bt_impl(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
         use crate::bt;
         let v = match name {
-            "bt_scan" => Value::str_rc(bt::scan(bi_num(a, 0, "BT_SCAN")?)?),
+            "bt_scan" => Value::str_rc(bt::scan(a_num(a, 0, "BT_SCAN")?)?),
             // Die Suchdauer in ms (Regel 9); BT_SCAN bleibt bei Sekunden.
             // Je Geraet eine Zeile "Adresse|Name|RSSI" als ARRAY OF STRING
             // (Bericht A16: Listen sind Felder); BT_SCAN liefert sie als Text.
             "bt_scan_ms" => {
-                let t = bt::scan(bi_num(a, 0, "BT_SCAN_MS")? / 1000.0)?;
+                let t = bt::scan(a_num(a, 0, "BT_SCAN_MS")? / 1000.0)?;
                 crate::builtins::new_str_array(t.lines().filter(|z| !z.is_empty()).map(str::to_string).collect())
             }
-            "bt_connect" => { let p = bt::connect(bi_str(a, 0, "BT_CONNECT")?)?; self.bt_periphs.push(Some(p)); Value::Int((self.bt_periphs.len() - 1) as i64) }
-            "bt_disconnect" => { let i = bi_int(a, 0, "BT_DISCONNECT")?; if Self::schon_frei(&self.bt_periphs, i) { return Ok(Some(Value::Nil)); } bt::disconnect(self.bt_periph(i, name)?)?; if let Some(s) = self.bt_periphs.get_mut(i as usize) { *s = None; } Value::Nil }
-            "bt_is_connected" => { let i = bi_int(a, 0, "BT_IS_CONNECTED")?; Value::Bool(match self.bt_periphs.get(i as usize).and_then(|o| o.as_ref()) { Some(p) => bt::is_connected(p), None => false }) }
-            "bt_services" => { let i = bi_int(a, 0, "BT_SERVICES")?; Value::str_rc(bt::services(self.bt_periph(i, name)?)?) }
-            "bt_characteristics" => { let i = bi_int(a, 0, "BT_CHARACTERISTICS")?; let s = bi_str(a, 1, "BT_CHARACTERISTICS")?.to_string(); Value::str_rc(bt::characteristics(self.bt_periph(i, name)?, &s)?) }
-            "bt_read_bytes" => { let i = bi_int(a, 0, "BT_READ_BYTES")?; let c = bi_str(a, 1, "BT_READ_BYTES")?.to_string(); crate::argument::buffer_wert(bt::read_bytes(self.bt_periph(i, name)?, &c)?) }
-            "bt_write_bytes" => { let i = bi_int(a, 0, "BT_WRITE_BYTES")?; let c = bi_str(a, 1, "BT_WRITE_BYTES")?.to_string(); let d = crate::argument::a_bytes(a, 2, "BT_WRITE_BYTES")?; bt::write_bytes(self.bt_periph(i, name)?, &c, &d)?; Value::Nil }
-            "bt_read" => { let i = bi_int(a, 0, "BT_READ")?; let c = bi_str(a, 1, "BT_READ")?.to_string(); Value::str_rc(bt::read(self.bt_periph(i, name)?, &c)?) }
-            "bt_write" => { let i = bi_int(a, 0, "BT_WRITE")?; let c = bi_str(a, 1, "BT_WRITE")?.to_string(); let d = bi_str(a, 2, "BT_WRITE")?.to_string(); bt::write(self.bt_periph(i, name)?, &c, &d)?; Value::Nil }
+            "bt_connect" => { let p = bt::connect(a_text(a, 0, "BT_CONNECT")?)?; self.bt_periphs.push(Some(p)); Value::Int((self.bt_periphs.len() - 1) as i64) }
+            "bt_disconnect" => { let i = a_int(a, 0, "BT_DISCONNECT")?; if Self::schon_frei(&self.bt_periphs, i) { return Ok(Some(Value::Nil)); } bt::disconnect(self.bt_periph(i, name)?)?; if let Some(s) = self.bt_periphs.get_mut(i as usize) { *s = None; } Value::Nil }
+            "bt_is_connected" => { let i = a_int(a, 0, "BT_IS_CONNECTED")?; Value::Bool(crate::handle::zustand(&self.bt_periphs, i, "BT_IS_CONNECTED", "BT_HANDLE")?.is_some_and(bt::is_connected)) }
+            "bt_services" => { let i = a_int(a, 0, "BT_SERVICES")?; Value::str_rc(bt::services(self.bt_periph(i, name)?)?) }
+            "bt_service_uuids" => { let i = a_int(a, 0, "BT_SERVICE_UUIDS")?; crate::builtins::new_str_array(bt::services(self.bt_periph(i, name)?)?.lines().filter(|t| !t.is_empty()).map(str::to_string).collect()) }
+            "bt_characteristics" => { let i = a_int(a, 0, "BT_CHARACTERISTICS")?; let s = a_text(a, 1, "BT_CHARACTERISTICS")?.to_string(); Value::str_rc(bt::characteristics(self.bt_periph(i, name)?, &s)?) }
+            "bt_characteristic_uuids" => { let i = a_int(a, 0, "BT_CHARACTERISTIC_UUIDS")?; let s = a_text(a, 1, "BT_CHARACTERISTIC_UUIDS")?.to_string(); crate::builtins::new_str_array(bt::characteristics(self.bt_periph(i, name)?, &s)?.lines().filter(|t| !t.is_empty()).map(str::to_string).collect()) }
+            "bt_read_bytes" => { let i = a_int(a, 0, "BT_READ_BYTES")?; let c = a_text(a, 1, "BT_READ_BYTES")?.to_string(); crate::argument::buffer_wert(bt::read_bytes(self.bt_periph(i, name)?, &c)?) }
+            "bt_write_bytes" => { let i = a_int(a, 0, "BT_WRITE_BYTES")?; let c = a_text(a, 1, "BT_WRITE_BYTES")?.to_string(); let d = crate::argument::a_bytes(a, 2, "BT_WRITE_BYTES")?; bt::write_bytes(self.bt_periph(i, name)?, &c, &d)?; Value::Nil }
+            "bt_read" => { let i = a_int(a, 0, "BT_READ")?; let c = a_text(a, 1, "BT_READ")?.to_string(); Value::str_rc(bt::read(self.bt_periph(i, name)?, &c)?) }
+            "bt_write" => { let i = a_int(a, 0, "BT_WRITE")?; let c = a_text(a, 1, "BT_WRITE")?.to_string(); let d = a_text(a, 2, "BT_WRITE")?.to_string(); bt::write(self.bt_periph(i, name)?, &c, &d)?; Value::Nil }
             _ => return Ok(None),
         };
         Ok(Some(v))

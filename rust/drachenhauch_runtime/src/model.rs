@@ -353,6 +353,10 @@ pub struct Program {
     pub fn_index: rustc_hash::FxHashMap<String, usize>,
     pub classes: rustc_hash::FxHashMap<String, ClassInfo>,
     pub data: Vec<crate::value::Value>,
+    /// Namen, wie sie im Quelltext stehen (klein -> geschrieben), fuer die
+    /// Meldungen eigener Funktionen (`vm::namen_einsetzen`). Leer bei einer
+    /// .dhc-Datei -- dann bleibt der Name gross.
+    pub schreibweisen: std::collections::HashMap<String, String>,
 }
 
 impl Program {
@@ -626,7 +630,7 @@ fn handle_merk(op: u16, arg: &Arg) -> usize {
         Arg::List(l) => match l.first() { Some(Arg::Str(s)) => &s[..], _ => return 0 },
         _ => return 0,
     };
-    crate::handle::liefert(name).map(|a| a as usize + 1).unwrap_or(0)
+    crate::handle::liefert(name)
 }
 
 pub(crate) fn func_bauen(r: FuncRoh) -> Func {
@@ -652,7 +656,7 @@ pub(crate) fn func_bauen(r: FuncRoh) -> Func {
         schnell: 0,
         schleife: std::cell::Cell::new(0),
     }).collect();
-    if crate::umgebung::var_os("DHRT_NO_FUSION").is_none() {
+    if !crate::umgebung::schalter("DHRT_NO_FUSION") {
         verschmelzen(&mut code);
     }
     Func {
@@ -865,6 +869,7 @@ pub(crate) fn programm_bauen(n_globals: usize, global_names: Vec<String>, main: 
         fn_index,
         classes,
         data,
+        schreibweisen: Default::default(),
     }
 }
 
@@ -893,6 +898,7 @@ mod tests {
         let mut fn_index = rustc_hash::FxHashMap::default();
         fn_index.insert("dd1changed".to_string(), 0usize);
         let p = Program {
+            schreibweisen: Default::default(),
             n_globals: 0,
             global_names: Vec::new(),
             main: leere_func("__main__"),

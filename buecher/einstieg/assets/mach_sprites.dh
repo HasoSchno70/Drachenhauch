@@ -120,7 +120,7 @@ FUNCTION bildAus(raster AS ARRAY OF STRING) AS IMAGE
     FOR y = 0 TO 15
         FOR x = 0 TO 15
             DIM k AS INTEGER : k = INSTR(palZeichen, MID$(raster[y], x, 1))
-            IF k > 0 THEN IMAGE_FILL_RECT(klein, x, y, x, y, palFarbe[k], 255)
+            IF k > 0 THEN IMAGE_FILL_RECT(klein, x, y, x, y, palFarbe[k], 1)
         NEXT
     NEXT
     RETURN IMAGE_SCALE_NN(klein, 16 * FAKTOR, 16 * FAKTOR)
@@ -155,13 +155,13 @@ FUNCTION rasterBild(raster AS ARRAY OF STRING, zelle AS INTEGER) AS IMAGE
     FOR y = 0 TO n - 1
         FOR x = 0 TO n - 1
             DIM k AS INTEGER : k = INSTR(palZeichen, MID$(raster[y], x, 1))
-            IF k > 0 THEN IMAGE_FILL_RECT(im, x * zelle + 1, y * zelle + 1, x * zelle + zelle - 1, y * zelle + zelle - 1, palFarbe[k], 255)
+            IF k > 0 THEN IMAGE_FILL_RECT(im, x * zelle + 1, y * zelle + 1, x * zelle + zelle - 1, y * zelle + zelle - 1, palFarbe[k], 1)
         NEXT
     NEXT
     DIM i AS INTEGER
     FOR i = 0 TO n
-        IMAGE_FILL_RECT(im, i * zelle, 0, i * zelle, n * zelle, &H374464, 255)
-        IMAGE_FILL_RECT(im, 0, i * zelle, n * zelle, i * zelle, &H374464, 255)
+        IMAGE_FILL_RECT(im, i * zelle, 0, i * zelle, n * zelle, &H374464, 1)
+        IMAGE_FILL_RECT(im, 0, i * zelle, n * zelle, i * zelle, &H374464, 1)
     NEXT
     RETURN im
 END FUNCTION

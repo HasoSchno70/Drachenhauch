@@ -41,6 +41,7 @@ Capability-Abfrage aus dem vollen Protokoll sind nicht dabei.
 | Funktion | Rückgabe | Bedeutung |
 |---|---|---|
 | `FIRMATA_PORTS()` | STRING (komma-getrennte Liste verfügbarer Ports, wie `SERIAL_PORTS()`) | welche seriellen Anschluesse gibt es? |
+| `FIRMATA_DEVICES()` | ARRAY OF STRING | dieselbe Liste als Feld (wie `SERIAL_DEVICES()`) |
 | `FIRMATA_OPEN(target$ [, baud])` | FIRMATA_HANDLE | Verbindung zum Board aufbauen: serieller Port oder `tcp:host:port` |
 | `FIRMATA_CLOSE(handle)` | — | Verbindung schliessen |
 | `FIRMATA_IS_OPEN(handle)` | BOOLEAN | steht die Verbindung noch? |
@@ -51,7 +52,7 @@ Capability-Abfrage aus dem vollen Protokoll sind nicht dabei.
 | `FIRMATA_ANALOG_WRITE(handle, pin, value)` | — | PWM-Wert ausgeben (0..255), etwa fuer Helligkeit oder Motortempo |
 | `FIRMATA_ANALOG_READ(handle, channel)` | INTEGER (0..16383) | Analogwert lesen -- Achtung, hier zaehlt der **Kanal** (A0 = 0), nicht die Pin-Nummer |
 | `FIRMATA_SERVO_ATTACH(handle, pin [, min_us, max_us])` | — | Servo an einen Pin haengen; die Pulsbreiten fuer 0 und 180 Grad (Vorgabe 544 und 2400) |
-| `FIRMATA_SERVO_WRITE(handle, pin, angle)` | — | Servo auf einen Winkel 0..180 stellen |
+| `FIRMATA_SERVO_WRITE(handle, pin, angle_deg)` | — | Servo auf einen Winkel 0..180 stellen |
 | `FIRMATA_I2C_CONFIG(handle [, delay_us])` | — | I2C einschalten; die erste I2C-Anfrage tut das sonst selbst |
 | `FIRMATA_I2C_WRITE(handle, address, bytes)` | — | Bytes an ein I2C-Geraet schicken (Feld aus Zahlen oder BUFFER) |
 | `FIRMATA_I2C_READ(handle, address, register, count)` | ARRAY OF INTEGER | lesen und auf die Antwort warten (hoechstens eine Sekunde); Register -1 = ohne |

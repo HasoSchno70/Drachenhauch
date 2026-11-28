@@ -166,7 +166,7 @@ WEND
 PRINT TASK_RESULT$(a)
 PRINT TASK_RESULT$(a)
 --- fehler
-TASK_RESULT$: einen Auftrag 0 gibt es nicht -- nie gestartet, schon abgeholt oder abgebrochen
+TASK_RESULT$: das TASK_JOB-Handle 0 ist schon abgeholt oder abgebrochen
 
 === abbrechen
 FUNCTION Langsam(x AS INTEGER) AS INTEGER
@@ -393,8 +393,8 @@ CATCH e
     PRINT e
 END TRY
 --- erwartet
-TASK_READY: einen Auftrag 7 gibt es nicht -- nie gestartet, schon abgeholt oder abgebrochen
-SHELL_READY: einen Auftrag 7 gibt es nicht -- nie gestartet, schon abgeholt oder abgebrochen
+TASK_READY: ungueltiges TASK_JOB-Handle 7
+SHELL_READY: ungueltiges SHELL_JOB-Handle 7
 
 === shell und shell_out$ geben die testvariablen nicht weiter
 ' Alle Kindprozesse laufen ueber prozess::befehl: "dhrt" ist die eigene

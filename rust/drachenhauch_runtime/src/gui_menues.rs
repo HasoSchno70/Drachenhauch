@@ -21,7 +21,7 @@ impl Gui {
         let wi = win as usize;
         let w = self.windows.get_mut(wi).ok_or_else(|| format!("{}: erwartet GUI_WINDOW", fn_))?;
         let mi = w.menus.len();
-        w.menus.push(Menu { label, in_bar, unter: false, items: Vec::new(), auf_t: 0.0, b: Blende::default(), ziel: -1 });
+        w.menus.push(Menu { label, in_bar, unter: false, items: Vec::new(), auf_t: 0.0, b: Blende::default(), ziel: -1, frei: false });
         Ok(enc_menu(wi, mi))
     }
     /// Top-Level-Menue in der Menueleiste (z.B. "Datei").
@@ -35,8 +35,31 @@ impl Gui {
     pub(super) fn menu_mut(&mut self, h: i64, fn_: &str) -> Result<&mut Menu, String> {
         if h & MENU_FLAG == 0 || h & ITEM_FLAG != 0 { return Err(format!("{}: erwartet GUI_MENU/GUI_CONTEXT", fn_)); }
         let (wi, mi) = dec_menu(h);
-        self.windows.get_mut(wi).and_then(|w| w.menus.get_mut(mi))
-            .ok_or_else(|| format!("{}: ungueltiges Menue-Handle", fn_))
+        let m = self.windows.get_mut(wi).and_then(|w| w.menus.get_mut(mi))
+            .ok_or_else(|| crate::handle::ungueltig(fn_, "GUI_MENU", h))?;
+        if m.frei { return Err(crate::handle::frei_meldung(fn_, "GUI_MENU", h, "GUI_MENU_FREE")); }
+        Ok(m)
+    }
+    /// GUI_MENU_FREE(menu): das Menue (Leiste, Kontext oder Untermenue) samt
+    /// Eintraegen freigeben -- es verschwindet, seine Handles melden sich
+    /// danach als freigegeben. Doppelt still. Bis 2026.54 gab es keinen
+    /// Freigeber (Bericht 2, A7); ein Menue ging nur mit seinem Fenster.
+    pub fn menu_free(&mut self, h: i64) -> Result<(), String> {
+        if h & MENU_FLAG == 0 || h & ITEM_FLAG != 0 { return Err("GUI_MENU_FREE: erwartet GUI_MENU/GUI_CONTEXT".into()); }
+        let (wi, mi) = dec_menu(h);
+        let w = self.windows.get_mut(wi).ok_or_else(|| crate::handle::ungueltig("GUI_MENU_FREE", "GUI_MENU", h))?;
+        let m = w.menus.get_mut(mi).ok_or_else(|| crate::handle::ungueltig("GUI_MENU_FREE", "GUI_MENU", h))?;
+        if m.frei { return Ok(()); }
+        m.frei = true;
+        m.items.clear();
+        m.in_bar = false;
+        m.unter = true;      // oeffnet nie mehr von selbst (kein Kontext, keine Leiste)
+        m.ziel = -1;
+        // Ein Eintrag, der es als Untermenue oeffnete, zeigt ins Leere.
+        for andere in w.menus.iter_mut() {
+            for it in andere.items.iter_mut() { if it.sub == mi as i32 { it.sub = -1; } }
+        }
+        Ok(())
     }
     /// Eintrag an ein Menue anhaengen -> Item-Handle (fuer GUI_CLICKED).
     pub fn add_menu_item(&mut self, menu: i64, label: String) -> Result<i64, String> {
@@ -63,7 +86,7 @@ impl Gui {
         self.menu_mut(menu, "GUI_SUBMENU")?;
         let w = &mut self.windows[wi];
         let smi = w.menus.len();
-        w.menus.push(Menu { label: label.clone(), in_bar: false, unter: true, items: Vec::new(), auf_t: 0.0, b: Blende::default(), ziel: -1 });
+        w.menus.push(Menu { label: label.clone(), in_bar: false, unter: true, items: Vec::new(), auf_t: 0.0, b: Blende::default(), ziel: -1, frei: false });
         let mut it = MenuItem::neu(label, false);
         it.sub = smi as i32;
         w.menus[mi].items.push(it);
@@ -72,8 +95,11 @@ impl Gui {
     pub(super) fn item_mut(&mut self, h: i64, fn_: &str) -> Result<&mut MenuItem, String> {
         if h & ITEM_FLAG == 0 { return Err(format!("{}: erwartet einen Menue-Eintrag (von GUI_MENU_ITEM)", fn_)); }
         let (wi, mi, ii) = dec_item(h);
+        if self.windows.get(wi).and_then(|w| w.menus.get(mi)).is_some_and(|m| m.frei) {
+            return Err(crate::handle::frei_meldung(fn_, "GUI_MENU_ITEM", h, "GUI_MENU_FREE"));
+        }
         self.windows.get_mut(wi).and_then(|w| w.menus.get_mut(mi)).and_then(|m| m.items.get_mut(ii))
-            .ok_or_else(|| format!("{}: ungueltiges Eintrags-Handle", fn_))
+            .ok_or_else(|| crate::handle::ungueltig(fn_, "GUI_MENU_ITEM", h))
     }
     /// GUI_MENU_SHORTCUT(item, kuerzel$) -- "" entfernt es. Angezeigt wird der
     /// Text, wie er angegeben wurde; ausgeloest wird ueber die geparste Form.
@@ -106,13 +132,13 @@ impl Gui {
         if h & ITEM_FLAG == 0 { return Err("GUI_MENU_ENABLED: erwartet einen Menue-Eintrag".into()); }
         let (wi, mi, ii) = dec_item(h);
         self.windows.get(wi).and_then(|w| w.menus.get(mi)).and_then(|m| m.items.get(ii))
-            .map(|it| it.enabled).ok_or_else(|| "GUI_MENU_ENABLED: ungueltiges Eintrags-Handle".into())
+            .map(|it| it.enabled).ok_or_else(|| crate::handle::ungueltig("GUI_MENU_ENABLED", "GUI_MENU_ITEM", h))
     }
     pub fn menu_checked(&self, h: i64) -> Result<bool, String> {
         if h & ITEM_FLAG == 0 { return Err("GUI_MENU_CHECKED: erwartet einen Menue-Eintrag".into()); }
         let (wi, mi, ii) = dec_item(h);
         self.windows.get(wi).and_then(|w| w.menus.get(mi)).and_then(|m| m.items.get(ii))
-            .map(|it| it.an).ok_or_else(|| "GUI_MENU_CHECKED: ungueltiges Eintrags-Handle".into())
+            .map(|it| it.an).ok_or_else(|| crate::handle::ungueltig("GUI_MENU_CHECKED", "GUI_MENU_ITEM", h))
     }
     /// GUI_MENU_ICON(item, bild) -- Textur-Handle wie bei GUI_ICON_BUTTON, -1 entfernt.
     pub fn menu_icon(&mut self, h: i64, tex: i64) -> Result<(), String> {
@@ -355,7 +381,7 @@ impl Gui {
                 let c = px.clamp(w.min as i32, w.max as i32);
                 if w.group == "v" { w.x = c; } else { w.y = c; }
             }
-            _ => return Err("GUI_SET_VALUE: das Widget ist kein GUI_SLIDER, GUI_PROGRESS, GUI_SPINNER oder GUI_SPLITTER".into()),
+            _ => return Err("GUI_SET_VALUE: das Widget ist kein GUI_SLIDER, GUI_PROGRESS, GUI_SPINNER, GUI_SPLITTER oder GUI_KNOB".into()),
         }
         Ok(())
     }
@@ -383,7 +409,7 @@ impl Gui {
     pub fn on_change(&mut self, h: i64, func: Option<Rueckruf>) -> Result<(), String> {
         let w = self.wdg_mut(h, "GUI_ON_CHANGE")?;
         if !matches!(w.kind, Kind::Slider | Kind::TextInput | Kind::TextArea | Kind::Checkbox | Kind::Table | Kind::Radio | Kind::Dropdown | Kind::ListBox | Kind::Spinner | Kind::Splitter | Kind::Tree | Kind::TabControl | Kind::RichText | Kind::TimePicker | Kind::Accordion | Kind::Wizard) {
-            return Err("GUI_ON_CHANGE: nur fuer slider, textinput, textarea, checkbox, table, radio, dropdown, listbox, spinner, splitter oder tree".into());
+            return Err("GUI_ON_CHANGE: nur fuer slider, textinput, textarea, checkbox, table, radio, dropdown, listbox, spinner, splitter, tree, tabcontrol, richtext, timepicker, accordion oder wizard".into());
         }
         w.on_change = func; Ok(())
     }
@@ -461,7 +487,7 @@ impl Gui {
         self.wdg_mut(h, "GUI_SET_FONT_STYLE")?.stil = bits; Ok(())
     }
     pub fn font_style(&self, h: i64) -> Result<String, String> {
-        Ok(crate::schnitt::stil_text(self.wdg(h, "GUI_GET_FONT_STYLE$")?.stil))
+        Ok(crate::schnitt::stil_text_englisch(self.wdg(h, "GUI_GET_FONT_STYLE$")?.stil))
     }
     /// GUI_GET_FONT_SIZE(w): die mit GUI_SET_FONT_SIZE gesetzte Groesse,
     /// 0 = die des Themas.
@@ -483,7 +509,8 @@ impl Gui {
         Ok(s)
     }
     pub fn set_anchor(&mut self, h: i64, s: &str) -> Result<(), String> {
-        self.wdg_mut(h, "GUI_SET_ANCHOR")?.anchor = Self::anchor_mask(s); Ok(())
+        let a = Self::anker_lesen(s, "GUI_SET_ANCHOR")?;
+        self.wdg_mut(h, "GUI_SET_ANCHOR")?.anchor = a; Ok(())
     }
     /// Benannten Style anlegen/erweitern: `prop` in bg/fg/border/accent (Farbe),
     /// font (Handle), font_size (px). Inkrementell aufrufbar.
@@ -758,7 +785,7 @@ impl Gui {
     }
     pub fn window_widget_count(&self, h: i64) -> Result<i64, String> {
         let w = self.windows.get(h as usize)
-            .ok_or("GUI_WINDOW_WIDGET_COUNT: ungueltiges GUI_WINDOW-Handle")?;
+            .ok_or_else(|| crate::handle::ungueltig("GUI_WINDOW_WIDGET_COUNT", "GUI_WINDOW", h))?;
         // Review-Fund: pruefte nur die Widgets auf `alive`, nie das FENSTER
         // selbst -- ein zerstoertes Fenster (window_destroy) lieferte
         // weiterhin seine (noch lebenden) Widget-Handles, obwohl to_json()
@@ -771,7 +798,7 @@ impl Gui {
     pub fn window_widget(&self, h: i64, n: i64) -> Result<i64, String> {
         let wi = h as usize;
         let w = self.windows.get(wi)
-            .ok_or("GUI_WINDOW_WIDGET: ungueltiges GUI_WINDOW-Handle")?;
+            .ok_or_else(|| crate::handle::ungueltig("GUI_WINDOW_WIDGET", "GUI_WINDOW", h))?;
         if !w.alive { return Ok(-1); }
         let mut k = 0i64;
         for (i, wd) in w.widgets.iter().enumerate() {
@@ -792,8 +819,7 @@ impl Gui {
     /// GUI_SET_ALIGN(wdg, "links"|"mitte"|"rechts") -- Beschriftung, Knopf,
     /// Textfeld. Gilt innerhalb der Breite des Widgets.
     pub fn set_align(&mut self, h: i64, wie: &str) -> Result<(), String> {
-        let a = parse_align(wie).ok_or_else(|| format!(
-            "GUI_SET_ALIGN: '{}' unbekannt -- links, mitte oder rechts", wie))?;
+        let a = super::ausrichtung("GUI_SET_ALIGN", wie)?.unwrap_or(-1);
         let w = self.wdg_mut(h, "GUI_SET_ALIGN")?;
         if !matches!(w.kind, Kind::Label | Kind::Button | Kind::TextInput | Kind::TextArea) {
             return Err("GUI_SET_ALIGN: nur Beschriftung, Knopf, Textfeld und Textbereich haben eine Ausrichtung".into());
@@ -802,10 +828,11 @@ impl Gui {
         Ok(())
     }
 
-    /// GUI_GET_ALIGN$(w): "links", "mitte" oder "rechts"; "" = die
-    /// Vorgabe der Art (ein Knopf steht mittig, ein Textfeld links).
+    /// GUI_GET_ALIGN$(w): "left", "center" oder "right" (englisch, Regel 14;
+    /// bis 2026.54 deutsch); "" = die Vorgabe der Art (ein Knopf steht
+    /// mittig, ein Textfeld links).
     pub fn get_align(&self, h: i64) -> Result<String, String> {
-        Ok(match self.wdg(h, "GUI_GET_ALIGN$")?.align { 0 => "links", 1 => "mitte", 2 => "rechts", _ => "" }.into())
+        Ok(super::ausrichtung_name(self.wdg(h, "GUI_GET_ALIGN$")?.align).into())
     }
     /// GUI_GET_WRAP(label): die Umbruchbreite (GUI_SET_WRAP), 0 = aus.
     pub fn get_wrap(&self, h: i64) -> Result<i64, String> {
@@ -898,7 +925,7 @@ impl Gui {
         let fn_ = if abbruch { "GUI_WINDOW_CANCEL" } else { "GUI_WINDOW_DEFAULT" };
         let wi = win as usize;
         if win < 0 || wi >= self.windows.len() || !self.windows[wi].alive {
-            return Err(format!("{}: ungueltiges Fenster-Handle {}", fn_, win));
+            return Err(crate::handle::ungueltig(fn_, "GUI_WINDOW", win));
         }
         let idx = if knopf < 0 { -1 } else {
             let (kwi, ki) = Self::dec_widget(knopf);
@@ -906,7 +933,7 @@ impl Gui {
                 return Err(format!("{}: der Knopf gehoert zu einem anderen Fenster", fn_));
             }
             let w = self.windows[wi].widgets.get(ki).filter(|w| w.alive)
-                .ok_or_else(|| format!("{}: ungueltiges Widget-Handle {}", fn_, knopf))?;
+                .ok_or_else(|| crate::handle::ungueltig(fn_, "GUI_WIDGET", knopf))?;
             if w.kind != Kind::Button {
                 return Err(format!("{}: nur ein Knopf (GUI_BUTTON) kann Standard- oder Abbrechen-Knopf sein", fn_));
             }
@@ -1114,7 +1141,7 @@ impl Gui {
             }
             if let Some(sub) = itj["items"].as_array() {
                 let smi = win.menus.len();
-                win.menus.push(Menu { label: it.label.clone(), in_bar: false, unter: true, items: Vec::new(), auf_t: 0.0, b: Blende::default(), ziel: -1 });
+                win.menus.push(Menu { label: it.label.clone(), in_bar: false, unter: true, items: Vec::new(), auf_t: 0.0, b: Blende::default(), ziel: -1, frei: false });
                 let sub_items = Self::menu_items_aus_json(win, sub);
                 win.menus[smi].items = sub_items;
                 it.sub = smi as i32;

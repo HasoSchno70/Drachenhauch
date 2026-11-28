@@ -54,11 +54,22 @@ fn finish(resp: ureq::Response) -> Result<HttpResult, HttpErr> {
         }),
         Ok(_) => Ok(HttpResult { status, headers, body }),
         Err(e) => Err(HttpErr {
-            msg: format!("HTTP-Fehler beim Lesen des Response-Body: {}", e),
+            msg: format!("der Rumpf der Antwort liess sich nicht lesen: {}", e),
             status,
             headers,
         }),
     }
+}
+
+/// Die Meldung eines Abrufs mit dem gerufenen Befehl vorn -- wie NET, WS und
+/// MQTT (`NET_TCP_CONNECT: keine Verbindung ...`). Bis 2026.54 begann sie mit
+/// "HTTP-Fehler:" bzw. "HTTP 404 ..." ohne Befehl (Bericht 2, C3). Eine
+/// Meldung, die schon einen Befehl nennt (`HTTP_REQUEST: unbekannte
+/// Methode`), bleibt.
+pub fn meldung(fn_: &str, msg: String) -> String {
+    let hat_befehl = msg.split_once(": ").is_some_and(|(k, _)| !k.is_empty()
+        && k.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_' || c == '$'));
+    if hat_befehl { msg } else { format!("{}: {}", fn_, msg) }
 }
 
 fn map_err(e: ureq::Error, url: &str) -> HttpErr {
@@ -90,9 +101,9 @@ fn map_err(e: ureq::Error, url: &str) -> HttpErr {
             // liess; sonst stand sie doppelt da (Buch "Fenster, Formulare,
             // Daten", Kapitel 16).
             let msg = if t.url().is_some() {
-                format!("HTTP-Fehler: {}{}", t, hinweis)
+                format!("{}{}", t, hinweis)
             } else {
-                format!("HTTP-Fehler: {} - {}{}", t, url, hinweis)
+                format!("{} - {}{}", t, url, hinweis)
             };
             HttpErr { msg, status: 0, headers: vec![] }
         }
@@ -122,6 +133,9 @@ pub struct Anfrage {
     /// -- fuer Aufrufer, die den Fehlertext des Servers zeigen wollen
     /// (`cloud`). Vorgabe: ein Fehlerstatus ist ein `HttpErr`.
     pub fehlerstatus_als_antwort: bool,
+    /// Eigene CA (PEM-Datei) statt der oeffentlichen Wurzeln --
+    /// NET_SET_TLS_CA, wie bei MQTT und WS (Bericht 2, G5).
+    pub ca: Option<String>,
 }
 
 impl Anfrage {
@@ -133,7 +147,24 @@ impl Anfrage {
             header: Vec::new(),
             timeout: TIMEOUT_SECS * 1000,
             fehlerstatus_als_antwort: false,
+            ca: None,
         }
+    }
+}
+
+/// Der Client einer Anfrage: ohne eigene CA der gemeinsame, mit ihr einer,
+/// der NUR ihr glaubt.
+fn agent(ca: Option<&str>) -> Result<ureq::Agent, HttpErr> {
+    let Some(pfad) = ca else { return Ok(ureq::agent()) };
+    #[cfg(feature = "net")]
+    {
+        let fehler = |msg: String| HttpErr { msg, status: 0, headers: vec![] };
+        let k = crate::tls::konfig(crate::tls::wurzeln(Some(pfad), "NET_SET_TLS_CA").map_err(fehler)?, "NET_SET_TLS_CA").map_err(fehler)?;
+        Ok(ureq::AgentBuilder::new().tls_config(std::sync::Arc::new(k)).build())
+    }
+    #[cfg(not(feature = "net"))]
+    {
+        Err(HttpErr { msg: format!("NET_SET_TLS_CA: {} -- eine eigene CA braucht den Bau mit net", pfad), status: 0, headers: vec![] })
     }
 }
 
@@ -145,20 +176,7 @@ impl Anfrage {
 /// tut er bei einem Token oder einem Dateinamen schnell -- ist das eine
 /// Luecke und keine Kosmetik.
 pub fn pruefe_header(name: &str, wert: &str) -> Result<(), String> {
-    if name.is_empty() {
-        return Err("HTTP: leerer Kopfzeilen-Name".to_string());
-    }
-    if !name.bytes().all(|b| b.is_ascii_graphic() && b != b':') {
-        return Err(format!(
-            "HTTP: Kopfzeilen-Name '{}' enthaelt unerlaubte Zeichen \
-             (erlaubt ist sichtbares ASCII ohne ':')", name));
-    }
-    if wert.bytes().any(|b| b == b'\r' || b == b'\n' || b == 0) {
-        return Err(format!(
-            "HTTP: der Wert der Kopfzeile '{}' enthaelt einen Zeilenumbruch -- damit \
-             liessen sich weitere Kopfzeilen einschmuggeln", name));
-    }
-    Ok(())
+    crate::kodierung::kopfzeile_pruefen("HTTP_SET_HEADER", name, wert)
 }
 
 /// Schickt eine beliebige HTTP-Anfrage ab -- der EINE Weg, alles andere ruft
@@ -178,7 +196,7 @@ pub fn http_request(anfrage: &Anfrage) -> Result<HttpResult, HttpErr> {
             return Err(HttpErr { msg, status: 0, headers: vec![] });
         }
     }
-    let mut r = ureq::request(&m, &anfrage.url)
+    let mut r = agent(anfrage.ca.as_deref())?.request(&m, &anfrage.url)
         .timeout(Duration::from_millis(anfrage.timeout));
     // Vorgabe zuerst, damit eine eigene Kopfzeile gleichen Namens sie
     // ueberschreibt (`ureq::set` ersetzt).
@@ -227,7 +245,7 @@ pub fn http_download(anfrage: &Anfrage, path: &str) -> Result<HttpDownloadResult
         }
     }
     let url = anfrage.url.as_str();
-    let mut r = ureq::get(url)
+    let mut r = agent(anfrage.ca.as_deref())?.get(url)
         .timeout(Duration::from_millis(anfrage.timeout))
         .set("User-Agent", USER_AGENT);
     for (k, v) in &anfrage.header {
@@ -270,10 +288,8 @@ pub fn url_encode(s: &str) -> String {
     out
 }
 
-/// URL_DECODE: `%XX` zurueck, `+` bleibt (anders als ein Formular).
-pub fn url_decode(s: &str) -> String {
-    crate::kodierung::prozent_auf(s, false)
-}
+// URL_DECODE dekodiert streng (`kodierung::prozent_streng`, Regel 13):
+// `%XX` zurueck, `+` bleibt (anders als ein Formular).
 
 // --- HTML-Entities ----------------------------------------------------------
 

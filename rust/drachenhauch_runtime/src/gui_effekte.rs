@@ -17,6 +17,11 @@ use super::*;
 
 /// Eingebaute Klaenge der gui.
 pub(super) const KLAENGE: [&str; 6] = ["klick", "tick", "ping", "plopp", "fehler", "erfolg"];
+/// Ihre englischen Namen (gleiche Reihenfolge): Eingang beide Sprachen,
+/// GUI_SOUND_LOG$ liefert englisch (Regel 14; bis 2026.54 nur deutsch).
+pub(super) const KLAENGE_EN: [&str; 6] = ["click", "tick", "ping", "pop", "error", "success"];
+/// Effekte englisch (gleiche Reihenfolge wie EFFEKTE).
+const EFFEKTE_EN: [&str; 4] = ["", "sparks", "confetti", "stars"];
 /// Effekte: 0 = keiner.
 pub(super) const EFFEKTE: [&str; 4] = ["", "funken", "konfetti", "sterne"];
 
@@ -36,18 +41,23 @@ pub(super) fn klang_lesen(wert: &str, zeile: usize) -> Result<(String, i32), Str
     }
     if name.is_empty() || name == "keiner" || name == "none" { return Ok((String::new(), laut)); }
     let ist_datei = name.contains('.') || name.contains('/') || name.contains('\\');
-    if !ist_datei && !KLAENGE.contains(&name.to_lowercase().as_str()) {
-        return Err(format!("Zeile {}: klang '{}' unbekannt -- {} oder eine Datei (.wav, .ogg)", zeile, name, KLAENGE.join(", ")));
+    if ist_datei { return Ok((name, laut)); }
+    let klein = name.to_lowercase();
+    match KLAENGE.iter().position(|k| *k == klein).or_else(|| KLAENGE_EN.iter().position(|k| *k == klein)) {
+        Some(i) => Ok((KLAENGE[i].to_string(), laut)),
+        None => Err(format!("Zeile {}: klang '{}' unbekannt -- {} oder eine Datei (.wav, .ogg)", zeile, name,
+            KLAENGE_EN.iter().zip(KLAENGE.iter()).map(|(e, d)| if e == d { e.to_string() } else { format!("{} ({})", e, d) })
+                .collect::<Vec<_>>().join(", "))),
     }
-    Ok((if ist_datei { name } else { name.to_lowercase() }, laut))
 }
 
 /// `effekt: art` lesen.
 pub(super) fn effekt_lesen(wert: &str, zeile: usize) -> Result<u8, String> {
     let w = wert.trim().trim_matches('"').to_lowercase();
     if w.is_empty() || w == "keiner" || w == "none" { return Ok(0); }
-    EFFEKTE.iter().position(|e| !e.is_empty() && *e == w).map(|n| n as u8)
-        .ok_or_else(|| format!("Zeile {}: effekt '{}' unbekannt -- funken, konfetti, sterne", zeile, wert.trim()))
+    EFFEKTE.iter().position(|e| !e.is_empty() && *e == w)
+        .or_else(|| EFFEKTE_EN.iter().position(|e| !e.is_empty() && *e == w)).map(|n| n as u8)
+        .ok_or_else(|| format!("Zeile {}: effekt '{}' unbekannt -- sparks (funken), confetti (konfetti), stars (sterne)", zeile, wert.trim()))
 }
 
 /// Ein Teilchen: Lage und Geschwindigkeit in Bildpunkten, Leben in
@@ -118,13 +128,11 @@ impl Gui {
     pub fn klaenge_abholen(&mut self) -> Vec<(String, i32)> { std::mem::take(&mut self.klang_warte) }
 
     /// GUI_SOUND(name$ [, lautstaerke%]): einen Klang der gui spielen.
-    pub fn sound(&mut self, name: &str, laut: i64) -> Result<(), String> {
+    /// `laut` 0..1 wie alle Ton-Befehle (der Aufrufer prueft es).
+    pub fn sound(&mut self, name: &str, laut: f64) -> Result<(), String> {
         let (n, _) = klang_lesen(name, 0).map_err(|e| format!("GUI_SOUND: {}", e.trim_start_matches("Zeile 0: ")))?;
         if n.is_empty() { return Ok(()); }
-        // 0..100 % wie die Lautstaerke 0..1 aller Ton-Befehle (bis 2026.53 0..200,
-        // ueber 100 ohne Wirkung).
-        if !(0..=100).contains(&laut) { return Err(format!("GUI_SOUND: Lautstaerke {} muss 0..100 sein", laut)); }
-        self.klang_wuenschen(n, laut as i32);
+        self.klang_wuenschen(n, (laut * 100.0).round() as i32);
         Ok(())
     }
     /// GUI_SET_SOUNDS(an) / GUI_SOUNDS().
@@ -132,7 +140,12 @@ impl Gui {
     pub fn sounds(&self) -> bool { self.klang_an }
     /// GUI_SOUND_LOG$(): die gewuenschten Klaenge seit dem letzten Aufruf,
     /// durch Komma getrennt.
-    pub fn sound_log(&mut self) -> String { std::mem::take(&mut self.klang_log).join(",") }
+    pub fn sound_log(&mut self) -> String {
+        // Eingebaute Klaenge englisch, Dateien wie angegeben (Regel 14).
+        std::mem::take(&mut self.klang_log).iter()
+            .map(|k| KLAENGE.iter().position(|x| x == k).map(|i| KLAENGE_EN[i].to_string()).unwrap_or_else(|| k.clone()))
+            .collect::<Vec<_>>().join(",")
+    }
 
     // ================================================================ Funken
     /// GUI_BURST(wdg, art$ [, anzahl]).

@@ -165,11 +165,11 @@ FUNCTION mitteRot() AS BOOLEAN
     DELETEFILE("bild.png")
     RETURN ((c SHR 16) BAND 255) > 200 AND ((c SHR 8) BAND 255) < 60
 END FUNCTION
-GUI_TEXTAREA_BACKGROUND(ta, bild, 255)
+GUI_TEXTAREA_BACKGROUND(ta, bild, 1)
 PRINT "deckend "; mitteRot()
 GUI_TEXTAREA_BACKGROUND(ta, bild, 0)
 PRINT "unsichtbar "; mitteRot()
-GUI_TEXTAREA_BACKGROUND(ta, bild, 255)
+GUI_TEXTAREA_BACKGROUND(ta, bild, 1)
 GUI_TEXTAREA_BACKGROUND(ta, -1)
 PRINT "weg "; mitteRot()
 --- umgebung

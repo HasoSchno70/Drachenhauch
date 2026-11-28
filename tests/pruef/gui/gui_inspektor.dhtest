@@ -195,7 +195,7 @@ system ruhig TRUE
 system: bewegung FALSE rot oben FALSE laeuft FALSE
 an: bewegung TRUE rot oben TRUE
 aus: bewegung FALSE rot oben FALSE
-GUI_SET_MOTION: 'halb' -- erwartet "system", "an" oder "aus"
+GUI_SET_MOTION: Modus 'halb' gibt es nicht -- moeglich sind system, on (an), off (aus)
 
 === ohne bewegung zeigt ein gif sein erstes bild
 TRY
@@ -297,4 +297,4 @@ CATCH e2
 END TRY
 --- enthaelt
 GUI_INSPECT$:
-GUI_STYLESHEET_LOAD: 'gibtsnicht.dhstil' laesst sich nicht lesen
+GUI_STYLESHEET_LOAD: Datei 'gibtsnicht.dhstil' nicht gefunden

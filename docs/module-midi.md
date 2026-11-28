@@ -192,7 +192,7 @@ sind schon eingerechnet) und in **Vierteln** (schreiben):
 | `MIDI_FILE_EVENTS(mf)` → INTEGER | Zahl der Kanalnachrichten über alle Spuren |
 | `MIDI_FILE_EVENT(mf, i)` → TUPLE | `(sekunde, spur, status, kanal, d1, d2)`, zeitlich geordnet; `status` wie `MIDI_STATUS` (144 = Note an) |
 | `MIDI_FILE_ADD_NOTE(mf, track, channel, note, velocity, start, duration)` | eine Note; Beginn und Dauer in Vierteln |
-| `MIDI_FILE_ADD_EVENT(mf, track, time, status, d1 [, d2])` | eine andere Kanalnachricht (Programm 192, Regler 176, ...; Kanal im Statusbyte) |
+| `MIDI_FILE_ADD_EVENT(mf, track, beat, status, d1 [, d2 [, channel]])` | eine andere Kanalnachricht (Programm 192, Regler 176, ...): ohne `channel` steht der Kanal (0..15) im Statusbyte, mit `channel` (1..16, wie `MIDI_FILE_EVENT` ihn liefert) ist `status` die Art ohne Kanal |
 | `MIDI_FILE_SET_TEMPO(mf, bpm [, time])` | Tempo ab einem Zeitpunkt (Vorgabe 0) |
 | `MIDI_FILE_SET_TRACK_NAME(mf, track, name$)` | eine Spur benennen |
 

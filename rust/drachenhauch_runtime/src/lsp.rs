@@ -1531,18 +1531,12 @@ fn uri_zu_pfad(uri: &str) -> Option<PathBuf> {
     Some(PathBuf::from(s))
 }
 
+/// Prozent-Folgen einer `file://`-URI aufloesen -- ueber denselben
+/// Dekodierer wie httpd und URL_DECODE (auf Bytes). Bis 2026.54 hatte der
+/// Sprachserver einen eigenen, der `&s[i+1..i+3]` aus dem TEXT schnitt: eine
+/// URI mit `%aÄ` beendete `dhrt lsp` mit einem Panic (Bericht 2, G2).
 fn prozent_dekodieren(s: &str) -> String {
-    let b = s.as_bytes();
-    let mut out = Vec::with_capacity(b.len());
-    let mut i = 0;
-    while i < b.len() {
-        if b[i] == b'%' && i + 2 < b.len() {
-            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) { out.push(v); i += 3; continue; }
-        }
-        out.push(b[i]);
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
+    crate::kodierung::prozent_auf(s, false)
 }
 
 fn basis_von(uri: &str) -> PathBuf {
@@ -1693,6 +1687,30 @@ pub fn serve() -> std::process::ExitCode {
 
 #[cfg(test)]
 mod tests {
+    /// Was der Client als URI und als gerahmte Nachricht schickt, darf den
+    /// Sprachserver nie beenden -- dieselben Zufallsproben wie bei den
+    /// Netz-Decodern (Bericht 2, G2: `%aÄ` beendete `dhrt lsp`).
+    #[test]
+    fn uris_und_rahmen_ohne_panik() {
+        let gueltig: Vec<Vec<u8>> = vec![
+            "file:///C:/tmp/%aÄ.dh".as_bytes().to_vec(),
+            "file:///home/x/Gr%C3%BC%C3%9Fe.dh".as_bytes().to_vec(),
+            "file:///tmp/a%20b/c.dh".as_bytes().to_vec(),
+        ];
+        crate::zufallsprobe::nie_panik("LSP-URI", &gueltig, |b| {
+            let uri = String::from_utf8_lossy(b);
+            let _ = super::uri_zu_pfad(&uri);
+            let _ = super::basis_von(&uri);
+        });
+        let rahmen: Vec<Vec<u8>> = vec![
+            b"Content-Length: 17\r\n\r\n{\"jsonrpc\":\"2.0\"}".to_vec(),
+        ];
+        crate::zufallsprobe::nie_panik("LSP-Rahmen", &rahmen, |b| {
+            let mut r = std::io::Cursor::new(b.to_vec());
+            let _ = super::nachricht_lesen(&mut r);
+        });
+    }
+
     #[test]
     fn hinter_as_nur_typen() {
         let namen = |t: &str, s: usize| -> Vec<String> {

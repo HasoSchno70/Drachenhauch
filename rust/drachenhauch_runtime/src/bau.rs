@@ -108,8 +108,27 @@ pub(crate) fn befehl_fehlt(name: &str) -> Option<&'static str> {
         // midi: Ein- und Ausgaenge, Abspielen (alles ausser Dateien und Noten).
         if m == "midi" && !da("midi") && !midi_ohne_geraet(&low) { return Some("midi"); }
     }
+    // Einzelne Befehle, die an einem Teil-Feature haengen (das Modul selbst
+    // ist da). Bis 2026.54 meldeten sie es mit eigenen Saetzen, die
+    // `dhrt --fehlende` nicht erkannte -- der schlanke Export gab etwa ein
+    // Programm mit GUI_FORM_LOAD in `dhrt-spiel` (ohne db), Bericht 2, G1.
+    if let Some((_, f)) = TEILE.iter().find(|(b, _)| *b == low) {
+        if !da(f) { return Some(f); }
+    }
+    // Das Tray-Symbol: unter Windows in jedem Bau, sonst mit `tray`.
+    if low.starts_with("tray_") && !cfg!(windows) && !da("tray") { return Some("tray"); }
     None
 }
+
+/// Befehle eines vorhandenen Moduls, die ein weiteres Feature brauchen.
+/// Teile, die je nach Argument gehen (FIRMATA_OPEN ueber "tcp:", DB_OPEN
+/// mit SQLite), stehen nicht hier -- sie melden sich mit `fehlt_meldung`.
+const TEILE: &[(&str, &str)] = &[
+    ("gui_form_load", "db"), ("gui_form_save", "db"),
+    ("firmata_ports", "serial"), ("firmata_devices", "serial"), ("modbus_rtu", "serial"),
+    ("clipboard_set_image", "dialogs"), ("clipboard_set_files", "dialogs"),
+    ("pdf_image", "graphics"), ("pdf_preview", "graphics"),
+];
 
 /// Die Teile von midi, die ohne das Feature gehen (vm_geraete.rs `try_midi`).
 fn midi_ohne_geraet(name: &str) -> bool {
@@ -211,6 +230,14 @@ mod tests {
             for f in *fs { assert!(feature(f).is_some(), "{}: Feature {} fehlt in FEATURES", m, f); }
         }
         for f in HARDWARE { assert!(feature(f).is_some(), "{}", f); }
+    }
+
+    #[test]
+    fn teile_kennen_ihr_feature() {
+        for (b, f) in TEILE {
+            assert!(feature(f).is_some(), "{}: Feature {} fehlt in FEATURES", b, f);
+            assert!(crate::compiler::is_known_builtin(b), "{} steht nicht im Index", b);
+        }
     }
 
     #[test]

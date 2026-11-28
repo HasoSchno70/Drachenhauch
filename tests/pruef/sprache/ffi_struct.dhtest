@@ -153,7 +153,7 @@ CATCH e
 END TRY
 --- erwartet
 s.b: 200 passt nicht in BYTE (-128 bis 127)
-s.werte[]: Index 3 liegt ausserhalb 0..2
+s.werte[]: Index 3 ausserhalb [0..2]
 s.t: der Text braucht 6 Bytes in UTF-8, im Feld ist Platz fuer 4
 s.l: erwartet eine ganze Zahl (LONG), erhalten FLOAT
 abcd
@@ -618,10 +618,10 @@ END TRY
 --- erwartet
 4 32 BUFFER
 20 -3 20 -3
-pts[].x: Index 4 liegt ausserhalb 0..3
+pts[].x: Index 4 ausserhalb [0..3]
 0
 5 30 60
-leer[].x: Index 0 -- das Feld ist leer
+leer[].x: Index 0 gibt es nicht (leer)
 
 === ein struct als feld einer klasse
 ' Jedes Objekt bekommt bei NEW seinen eigenen Puffer -- fuer einen Struct
@@ -817,8 +817,8 @@ PRINT b.feld[1, 0].x, LEN(b.feld), BUFFER_LEN(b.feld)
 --- erwartet
 2 48 12
 11 6
-g[,].x: Index 3 liegt ausserhalb 0..2
-g[,].x: Index 2 liegt ausserhalb 0..1
+g[,].x: Index 3 ausserhalb [0..2]
+g[,].x: Index 2 ausserhalb [0..1]
 7 7
 4 2 32
 

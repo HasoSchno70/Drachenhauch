@@ -321,7 +321,7 @@ Debuggen beendet.	Debugging finished.
 , Zeile {0}	, line {0}
 Fehler	Error
 Fehler in {0}: {1}	Error in {0}: {1}
-Laufzeitfehler in {0}: {1}	Runtime error in {0}: {1}
+{0}: Laufzeitfehler: {1}	{0}: Runtime error: {1}
 Hält in {0}	Stopped in {0}
 Angehalten: {0}	Paused: {0}
 Aufruf: {0}	Call: {0}

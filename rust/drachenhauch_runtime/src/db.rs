@@ -185,7 +185,7 @@ pub enum Verbindung {
 }
 
 /// Welche Datenbank ein Ziel meint.
-fn art_von(ziel: &str) -> &'static str {
+pub(crate) fn art_von(ziel: &str) -> &'static str {
     let low = ziel.trim_start().to_ascii_lowercase();
     if low.starts_with("postgres://") || low.starts_with("postgresql://") { "postgres" }
     else if low.starts_with("mysql://") || low.starts_with("mariadb://") { "mysql" }
@@ -199,13 +199,13 @@ pub fn open(ziel: &str) -> Result<Verbindung, String> {
             #[cfg(feature = "pg")]
             { return pg::oeffnen(ziel.trim()).map(|c| Verbindung::Pg(Box::new(c))); }
             #[allow(unreachable_code)]
-            Err("DB_OPEN: PostgreSQL ist in diesem Bau nicht dabei (Feature pg)".into())
+            Err(format!("{} -- SQLite geht", crate::bau::fehlt_meldung("DB_OPEN", "pg")))
         }
         "mysql" => {
             #[cfg(feature = "mysql")]
             { return my::oeffnen(ziel.trim()).map(|c| Verbindung::My(Box::new(c))); }
             #[allow(unreachable_code)]
-            Err("DB_OPEN: MySQL ist in diesem Bau nicht dabei (Feature mysql)".into())
+            Err(format!("{} -- SQLite geht", crate::bau::fehlt_meldung("DB_OPEN", "mysql")))
         }
         _ => Connection::open(ziel).map(Verbindung::Sqlite).map_err(|e| format!("DB_OPEN: {}", e)),
     }
@@ -520,18 +520,12 @@ pub fn platzhalter_pg(sql: &str) -> String {
     aus
 }
 
-/// Tage seit 1970-01-01 -> (Jahr, Monat, Tag) (Howard Hinnant, civil_from_days).
+/// Tage seit 1970-01-01 -> (Jahr, Monat, Tag) -- die Rechnung aus `zeit`
+/// (bis 2026.54 eine Kopie hier; Bericht 2, G4).
+#[cfg_attr(not(feature = "pg"), allow(dead_code))]
 fn datum_aus_tagen(z: i64) -> (i64, u32, u32) {
-    let z = z + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
-    (if m <= 2 { y + 1 } else { y }, m, d)
+    let (j, m, t) = crate::zeit::datum_aus_tagen(z);
+    (j, m as u32, t as u32)
 }
 
 #[cfg_attr(not(feature = "pg"), allow(dead_code))]
@@ -577,7 +571,7 @@ mod pg {
         let (url, modus) = sslmode_herausnehmen(ziel);
         let mut cfg: postgres::Config = url.parse().map_err(|e| format!(
             "DB_OPEN: {} -- erwartet postgres://nutzer:kennwort@host:5432/datenbank", e))?;
-        cfg.connect_timeout(std::time::Duration::from_secs(10));
+        cfg.connect_timeout(crate::verbinden::aufbau());
         let r = match modus.as_str() {
             "disable" => cfg.connect(postgres::NoTls),
             "" | "prefer" | "require" | "verify-ca" | "verify-full" => {
@@ -613,10 +607,7 @@ mod pg {
                 }
                 Param::Blob(b) => {
                     if *ty == Type::BYTEA {
-                        let mut h = String::with_capacity(2 + b.len() * 2);
-                        h.push_str("\\x");
-                        for x in b { h.push_str(&format!("{:02x}", x)); }
-                        h
+                        format!("\\x{}", crate::kodierung::hex_klein(b))
                     } else {
                         String::from_utf8_lossy(b).into_owned()
                     }
@@ -678,7 +669,7 @@ mod pg {
             },
             Type::UUID => {
                 let b: [u8; 16] = zahl(raw)?;
-                let h: String = b.iter().map(|x| format!("{:02x}", x)).collect();
+                let h = crate::kodierung::hex_klein(&b);
                 DbVal::Text(format!("{}-{}-{}-{}-{}", &h[0..8], &h[8..12], &h[12..16], &h[16..20], &h[20..32]))
             }
             Type::DATE => {
@@ -828,7 +819,7 @@ mod my {
         let basis = || mysql::OptsBuilder::from_opts(opts.clone())
             .additional_capabilities(mysql::consts::CapabilityFlags::CLIENT_FOUND_ROWS)
             .prefer_socket(false)
-            .tcp_connect_timeout(Some(std::time::Duration::from_secs(10)));
+            .tcp_connect_timeout(Some(crate::verbinden::aufbau()));
         let mit_tls = |pruefen: bool, b: mysql::OptsBuilder| {
             let ssl = if pruefen { mysql::SslOpts::default() } else {
                 mysql::SslOpts::default().with_danger_accept_invalid_certs(true).with_danger_skip_domain_validation(true)

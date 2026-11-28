@@ -90,7 +90,7 @@ module.exports = (H) => [
   H.h3("Ein Apostroph im Wert"),
 
   H.code(stueck("kap04/fehler_apostroph.dh", "DIM t AS STRING", "DB_EXEC(db, \"INSERT")),
-  H.code(["Laufzeitfehler in fehler_apostroph.dh:7: DB_EXEC: near \"s\": syntax",
+  H.code(["fehler_apostroph.dh:7: Laufzeitfehler: DB_EXEC: near \"s\": syntax",
           "error in INSERT INTO eintrag (titel) VALUES ('Sgt. Pepper's Lonely",
           "Hearts Club Band') at offset 49 -- steht ein ' in einem",
           "eingeklebten Wert? Werte mit ? uebergeben: DB_EXEC(db, \"...",
@@ -103,7 +103,7 @@ module.exports = (H) => [
   H.p("Eine SQLite-Datei kann von mehreren Programmen gelesen werden, aber nur eines darf gleichzeitig schreiben. Wer schreiben will, während ein anderes Programm mitten in einer Transaktion steckt, wartet:"),
 
   H.code(stueck("kap04/fehler_gesperrt.dh", "DIM b AS DB_CONN", "DB_EXEC(a, \"INSERT")),
-  H.code(["Laufzeitfehler in fehler_gesperrt.dh:11: DB_EXEC: database is locked",
+  H.code(["fehler_gesperrt.dh:11: Laufzeitfehler: DB_EXEC: database is locked",
           "-- eine andere Verbindung schreibt gerade in die Datei (ein zweites",
           "Programm oder eine Transaktion ohne DB_COMMIT); nach 5 Sekunden",
           "aufgegeben"], { out: true }),

@@ -350,9 +350,9 @@ impl AnimFsmObj {
 
     /// Pro Frame: Animation voranschreiben, Transitions auswerten, bei Wechsel die
     /// neue Animation spielen. Liefert TRUE, wenn der State gewechselt hat.
-    pub fn update(&mut self, sp: &mut SpriteObj, dt_ms: i64) -> Result<bool, String> {
+    pub fn update(&mut self, sp: &mut SpriteObj, dt_ms: f64) -> Result<bool, String> {
         // 1. aktuelle Animation voranschreiben (setzt sp.finished für wait_finished)
-        sp.update(dt_ms);
+        sp.update_f(dt_ms);
 
         // 2. Transitions in Datei-Reihenfolge prüfen (from == current oder "*")
         let mut target: Option<String> = None;
@@ -423,5 +423,95 @@ impl AnimFsmObj {
             sp.play(&anim, looping)?;
         }
         Ok(changed)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn beispiel() -> AnimFsmObj {
+        AnimFsmObj::from_json(&json!({
+            "params": [
+                {"name": "Speed", "type": "float"},
+                {"name": "Jump", "type": "trigger"}
+            ],
+            "states": [
+                {"name": "idle", "anim": "a_idle", "first": 0, "last": 1, "fps": 10},
+                {"name": "run", "anim": "a_run", "first": 2, "last": 5, "fps": 10},
+                {"name": "jump", "anim": "a_jump", "loop": false, "first": 6, "last": 7, "fps": 10}
+            ],
+            "transitions": [
+                {"from": "idle", "to": "run", "conditions": [{"param": "speed", "op": ">", "value": 0.1}]},
+                {"from": "run", "to": "idle", "conditions": [{"param": "speed", "op": "<=", "value": 0.1}]},
+                {"from": "*", "to": "jump", "conditions": [{"param": "jump", "op": "trigger"}]},
+                {"from": "jump", "to": "idle", "wait_finished": true}
+            ]
+        })).unwrap()
+    }
+
+    #[test]
+    fn wechsel_nach_bedingung() {
+        let mut f = beispiel();
+        let mut sp = SpriteObj::new(0, 16, 16);
+        f.setup(&mut sp).unwrap();
+        assert_eq!(f.current, "idle");
+        assert_eq!(sp.current_anim, "a_idle");
+        assert!(!f.update(&mut sp, 16.0).unwrap());
+        // Parameternamen ohne Gross/klein
+        f.set_float("SPEED", 2.0).unwrap();
+        assert!(f.update(&mut sp, 16.0).unwrap());
+        assert_eq!(f.current, "run");
+        assert_eq!(sp.current_anim, "a_run");
+        f.set_float("speed", 0.0).unwrap();
+        assert!(f.update(&mut sp, 16.0).unwrap());
+        assert_eq!(f.current, "idle");
+    }
+
+    #[test]
+    fn trigger_von_ueberall_und_warten_aufs_ende() {
+        let mut f = beispiel();
+        let mut sp = SpriteObj::new(0, 16, 16);
+        f.setup(&mut sp).unwrap();
+        f.trigger("jump").unwrap();
+        assert_eq!(f.get_num("jump").unwrap(), 1.0);
+        assert!(f.update(&mut sp, 16.0).unwrap());
+        assert_eq!(f.current, "jump");
+        // Trigger ist nach einem UPDATE verbraucht
+        assert_eq!(f.get_num("jump").unwrap(), 0.0);
+        // jump -> idle erst, wenn die einmalige Animation (2 Bilder, 200 ms) fertig ist
+        assert!(!f.update(&mut sp, 100.0).unwrap());
+        assert_eq!(f.current, "jump");
+        assert!(f.update(&mut sp, 150.0).unwrap());
+        assert_eq!(f.current, "idle");
+    }
+
+    #[test]
+    fn force_und_unbekannte_namen() {
+        let mut f = beispiel();
+        let mut sp = SpriteObj::new(0, 16, 16);
+        f.setup(&mut sp).unwrap();
+        assert!(f.force(&mut sp, "run").unwrap());
+        assert!(!f.force(&mut sp, "run").unwrap());
+        assert_eq!(sp.current_anim, "a_run");
+        assert!(f.force(&mut sp, "fliegen").unwrap_err().contains("unbekannter State"));
+        assert!(f.set_bool("gibtsnicht", true).unwrap_err().contains("unbekannter Parameter"));
+    }
+
+    #[test]
+    fn laden_prueft_die_datei() {
+        let fehler = |j: J| AnimFsmObj::from_json(&j).err().unwrap_or_default();
+        assert!(fehler(json!({"states": []})).contains("mindestens ein State"));
+        assert!(fehler(json!({"states": [{"name": "a", "first": 5, "last": 4}]})).contains("ungueltige first/last"));
+        assert!(fehler(json!({"states": [{"name": "a"}, {"name": "a"}]})).contains("doppelter State"));
+        assert!(fehler(json!({"states": [{"name": "a"}], "default": "b"})).contains("default-State 'b'"));
+        assert!(fehler(json!({"states": [{"name": "a"}], "transitions": [{"to": "b"}]})).contains("unbekanntem State 'b'"));
+        assert!(fehler(json!({"states": [{"name": "a"}, {"name": "b"}],
+            "transitions": [{"to": "b", "conditions": [{"param": "x"}]}]})).contains("unbekannten Parameter 'x'"));
+        // Ohne "default" ist der erste State der Anfang, "anim" faellt auf den Namen zurueck
+        let f = AnimFsmObj::from_json(&json!({"states": [{"name": "b"}, {"name": "a"}]})).unwrap();
+        assert_eq!(f.current, "b");
+        assert_eq!(f.states[0].anim, "b");
     }
 }

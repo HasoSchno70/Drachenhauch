@@ -23,7 +23,7 @@ IMPORT "vec2"
 | `VEC2_PERP(v)` | VEC2 | 90° counter-clockwise: `(-y, x)` |
 | `VEC2_REFLECT(v, normal)` | VEC2 | reflection off a wall normal |
 | `VEC2_ANGLE(v)` | FLOAT | angle in radians (from the +x axis) |
-| `VEC2_FROM_ANGLE(angle, length)` | VEC2 | polar → Cartesian |
+| `VEC2_FROM_ANGLE(angle_rad, length)` | VEC2 | polar → Cartesian |
 
 ## Operator overloading
 

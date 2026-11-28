@@ -3,6 +3,10 @@
 //! Alle Funktionen sind BLOCKIEREND (modaler System-Dialog) und liefern den
 //! gewaehlten Pfad als String -- bei Abbruch einen leeren String. `exts` ist
 //! eine Liste von Dateiendungen ohne Punkt (z.B. ["png", "jpg"]).
+// Gerufen nur aus den Grafik-Befehlen (vm_grafik.rs) -- ein Bau mit
+// `dialogs` ohne `graphics` (CI: cargo check --features dialogs) meldete
+// sonst jede Funktion als unbenutzt.
+#![cfg_attr(not(feature = "graphics"), allow(dead_code))]
 
 /// "png,jpg, .gif" -> ["png", "jpg", "gif"] (Punkte/Whitespace toleriert).
 pub fn parse_exts(s: &str) -> Vec<String> {

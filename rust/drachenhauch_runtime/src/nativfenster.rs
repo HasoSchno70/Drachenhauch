@@ -331,7 +331,7 @@ pub fn os_handle(f: *mut c_void) -> usize {
 /// Gibt es echte Fenster auf diesem System? (Fuer den Rueckfall der gui.)
 pub fn moeglich() -> bool {
     cfg!(all(feature = "graphics", any(windows, target_os = "linux")))
-        && crate::umgebung::var("DHRT_NO_NATIVE_WINDOWS").map(|v| v != "1").unwrap_or(true)
+        && !crate::umgebung::schalter("DHRT_NO_NATIVE_WINDOWS")
 }
 
 /// Duerfen Popups als eigene Fenster ueber den Rand eines nativen Fensters
@@ -339,7 +339,7 @@ pub fn moeglich() -> bool {
 /// Menue stuende irgendwo -- dann bleibt es im Fenster und weicht am Rand
 /// aus wie bisher. `DHRT_NO_POPUP_WINDOWS=1` schaltet es ab.
 pub fn popups_moeglich() -> bool {
-    if !moeglich() || crate::umgebung::var("DHRT_NO_POPUP_WINDOWS").map(|v| v == "1").unwrap_or(false) { return false; }
+    if !moeglich() || crate::umgebung::schalter("DHRT_NO_POPUP_WINDOWS") { return false; }
     #[cfg(all(feature = "graphics", target_os = "linux"))]
     unsafe { return glfw::glfwGetPlatform() == glfw::PLATFORM_X11; }
     #[allow(unreachable_code)]

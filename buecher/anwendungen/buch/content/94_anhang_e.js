@@ -36,7 +36,7 @@ function sammeln() {
   return funde;
 }
 
-// "Laufzeitfehler in x.dh:7: GUI_...: ..." -> ("Laufzeitfehler", "GUI_...: ...")
+// "x.dh:7: Laufzeitfehler: GUI_...: ..." -> ("Laufzeitfehler", "GUI_...: ...")
 // "x.dh:2: Compile-Fehler: Unbekannter ..." -> ("Compile-Fehler", "Unbekannter ...")
 function zerlegen(f) {
   if (f.art) return [f.art, f.text, f.wo];

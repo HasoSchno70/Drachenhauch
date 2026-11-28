@@ -115,7 +115,7 @@ Neuer Builtin:
 
 Module sind in `rust/drachenhauch_runtime/src/<modul>.rs` implementiert, Dispatch
 in `vm.rs` (`familie_rufen`) und `try_<modul>` im passenden `vm_*.rs`, externe
-Typen + ihr Default in `vm.rs`/`value.rs`. Eine Methode in einer Teildatei ist
+Typen in `vm.rs`/`value.rs`, ihre Vorgabe in `model.rs` (`neutrales_element`). Eine Methode in einer Teildatei ist
 `pub(super)`, damit `vm.rs` und die Geschwister sie sehen (ebenso bei `gui_*.rs`).
 Neues Modul: `.rs` schreiben, im Dispatch einhängen, den Namen in
 `preprocess.rs` MODULES ergänzen (sonst kennt der Preprocessor `IMPORT "modul"`
@@ -252,8 +252,11 @@ Einzelheiten stehen in der Geschichte des Bereichs.
 - Geometrie je Widget aus EINER Quelle, die Zeichnen, Treffertest, Tastatur
   und Bildschirmleser gemeinsam fragen (`table_geom`, `ta_rows`, `tb_geom`,
   `list_bar_geom` …). Eine zweite, nachgeführte Lage läuft auseinander.
-- Nach außen ist alles LOGISCH (Maßstab über `unsk`), nur `GUI_HIT_TEST`
-  spricht Bildschirmpixel.
+- Nach außen ist alles LOGISCH (Maßstab über `unsk`); Bildschirmpixel
+  nehmen nur die Fragen an die Maus (`GUI_HIT_TEST`, `GUI_WINDOW_AT`,
+  `GUI_TEXTAREA_POS_AT`) und die `_SCREEN_`-Formen. Lagen IM Fenster zählen
+  ab dem Fenster (`GUI_GET_X`), Lagen zum Platzieren von Fenstern und
+  Popups ab dem Schirm (`*_ITEM_RECT`, `GUI_CANVAS_X`, `CARET_XY`).
 - Behälter (Layout, rollendes Panel, Reiterwerk, Akkordeon, Assistent) sind
   Luft für Klicks ihrer Kinder (`luft_fuer_kinder`).
 - Eine Taste, die ein Widget, ein Menü oder ein Kürzel genommen hat, ist

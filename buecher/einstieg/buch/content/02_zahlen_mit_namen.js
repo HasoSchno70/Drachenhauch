@@ -104,7 +104,7 @@ module.exports = (H) => [
 
   H.p("Mit Ankündigungspflicht bekommst du stattdessen dies zu sehen, sobald die Zeile an die Reihe kommt:"),
 
-  H.code(["Laufzeitfehler in gesicht.dh:9: Variable 'mmx' nicht deklariert (DIM fehlt?)"], { out: true }),
+  H.code(["gesicht.dh:9: Laufzeitfehler: Variable 'mmx' nicht deklariert (DIM fehlt?)"], { out: true }),
 
   H.p("Dateiname, Zeilennummer, Name des Übeltäters. Diese scheinbare Umständlichkeit erspart dir über die Jahre mehr Zeit, als sie kostet."),
 

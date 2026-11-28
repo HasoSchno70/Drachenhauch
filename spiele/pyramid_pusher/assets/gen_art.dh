@@ -192,7 +192,7 @@ END FUNCTION
 
 SUB setz(x AS INTEGER, y AS INTEGER, c AS INTEGER, a AS INTEGER = 255)
     IF x < 0 OR y < 0 OR x >= IMAGEWIDTH(bild) OR y >= IMAGEHEIGHT(bild) THEN RETURN
-    IMAGE_FILL_RECT(bild, x, y, x, y, c, a)
+    IMAGE_FILL_RECT(bild, x, y, x, y, c, a / 255)
 END SUB
 
 SUB flaeche(x0 AS INTEGER, y0 AS INTEGER, x1 AS INTEGER, y1 AS INTEGER, c AS INTEGER, a AS INTEGER = 255)
@@ -201,7 +201,7 @@ SUB flaeche(x0 AS INTEGER, y0 AS INTEGER, x1 AS INTEGER, y1 AS INTEGER, c AS INT
     DIM ya AS INTEGER : ya = MAX(0, y0)
     DIM yb AS INTEGER : yb = MIN(IMAGEHEIGHT(bild) - 1, y1)
     IF xa > xb OR ya > yb THEN RETURN
-    IMAGE_FILL_RECT(bild, xa, ya, xb, yb, c, a)
+    IMAGE_FILL_RECT(bild, xa, ya, xb, yb, c, a / 255)
 END SUB
 
 FUNCTION kanal(v AS FLOAT) AS INTEGER
@@ -774,10 +774,10 @@ SUB stern()
         ARRAY_PUSH(xs, INT(STERN_GR / 2.0 + rr * COS(wink)))
         ARRAY_PUSH(ys, INT(STERN_GR / 2.0 + rr * SIN(wink)))
     NEXT
-    IMAGE_FILL_POLY(bild, xs, ys, &HFFFFFF, 255)
+    IMAGE_FILL_POLY(bild, xs, ys, &HFFFFFF, 1)
     ARRAY_PUSH(xs, xs[0])
     ARRAY_PUSH(ys, ys[0])
-    IMAGE_POLYLINE(bild, xs, ys, 1, &H22160C, 255)
+    IMAGE_POLYLINE(bild, xs, ys, 1, &H22160C, 1)
     sichern("star.png")
 END SUB
 

@@ -167,6 +167,9 @@ Without a pattern (`""`) you get the normal form, exactly as with `ZEIT_TEXT$`.
 
 **The notation of C, Python and PHP works too:** `%Y` `%m` `%d` `%H` `%M`
 `%S`, plus `%y` (two-digit year), `%a`/`%A` (weekday short/long) and `%%`.
+The weekdays (`WT`, `WTAG`, `%a`, `%A`) follow the language of the runtime like
+the gui calendar: on an English system `Th`/`Thursday` instead of
+`Do`/`Donnerstag`.
 `ZEIT_FORMAT$(a, "%Y-%m-%d %H:%M:%S")` is the same as the normal form. A
 `%` placeholder that does not exist (`%j`) is an **error** -- up to 2026.30
 it came back literally, and a CSV file got the text `%Y-%m-%d` instead of a

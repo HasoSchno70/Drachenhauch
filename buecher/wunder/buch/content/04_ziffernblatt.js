@@ -111,7 +111,7 @@ module.exports = (H) => [
   H.h3("Ein Teil, den es nicht gibt"),
 
   H.code(zeilen("kap04/fehler_teil.dh")),
-  H.code(["Laufzeitfehler in fehler_teil.dh:3: TIME_PART: 'stunden' ist kein Feld",
+  H.code(["fehler_teil.dh:3: Laufzeitfehler: TIME_PART: 'stunden' ist kein Feld",
           "-- moeglich sind year/jahr, month/monat, day/tag, hour/stunde,",
           "minute, second/sekunde, weekday/wochentag"], { out: true }),
 

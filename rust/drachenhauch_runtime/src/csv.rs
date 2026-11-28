@@ -9,10 +9,11 @@
 //!
 //! Umgesetzt ist RFC 4180 mit den Abweichungen, die in freier Wildbahn noetig
 //! sind: frei waehlbares Trennzeichen (Excel im deutschen Gebietsschema nimmt
-//! `;`), `\r\n` und `\n` gleichermassen als Zeilenende, und eine fehlende
-//! Schluss-Anfuehrung wird nicht als Fehler behandelt, sondern liest bis zum
-//! Ende. Kaputte Dateien sind der Normalfall; ein Abbruch mitten im Import
-//! hilft niemandem.
+//! `;`), `\r\n` und `\n` gleichermassen als Zeilenende. Eine fehlende
+//! Schluss-Anfuehrung ist ein Fehler mit der Zeile, in der das Feld begann
+//! (Regel 13: kaputte Daten melden sich beim Lesen). Bis 2026.54 las sie
+//! still bis zum Ende -- der Rest der Datei landete in EINEM Feld, und der
+//! Import sah aus, als waere er gelungen (Bericht 2, C5).
 
 /// Ein Feld beim SCHREIBEN in Anfuehrungszeichen setzen -- aber nur, wenn es
 /// noetig ist. Unnoetige Anfuehrungszeichen sind zwar erlaubt, machen die
@@ -64,11 +65,13 @@ pub fn schreiben(zeilen: &[Vec<String>], trenner: char) -> String {
 /// Die Zeilen koennen unterschiedlich lang sein -- das Auffuellen auf ein
 /// Rechteck passiert erst beim Bau des DH-Arrays, weil nur dort eine feste
 /// Spaltenzahl noetig ist.
-pub fn lesen(text: &str, trenner: char) -> Vec<Vec<String>> {
+pub fn lesen(text: &str, trenner: char) -> Result<Vec<Vec<String>>, String> {
     let mut zeilen: Vec<Vec<String>> = Vec::new();
     let mut felder: Vec<String> = Vec::new();
     let mut feld = String::new();
     let mut in_anfuehrung = false;
+    let mut zeile_nr = 1usize;
+    let mut anfuehrung_ab = 0usize;
     // Ob die aktuelle Zeile ueberhaupt etwas enthielt -- eine Datei endet fast
     // immer mit einem Zeilenumbruch, und der soll keine Leerzeile ergeben.
     let mut angefangen = false;
@@ -77,6 +80,7 @@ pub fn lesen(text: &str, trenner: char) -> Vec<Vec<String>> {
     let mut i = 0;
     while i < zeichen.len() {
         let c = zeichen[i];
+        if c == '\n' { zeile_nr += 1; }
         if in_anfuehrung {
             if c == '"' {
                 if zeichen.get(i + 1) == Some(&'"') {
@@ -93,6 +97,7 @@ pub fn lesen(text: &str, trenner: char) -> Vec<Vec<String>> {
         }
         if c == '"' && feld.is_empty() {
             in_anfuehrung = true;
+            anfuehrung_ab = zeile_nr;
             angefangen = true;
         } else if c == trenner {
             felder.push(std::mem::take(&mut feld));
@@ -112,11 +117,14 @@ pub fn lesen(text: &str, trenner: char) -> Vec<Vec<String>> {
         }
         i += 1;
     }
+    if in_anfuehrung {
+        return Err(format!("Zeile {}: das Anfuehrungszeichen wird nicht geschlossen", anfuehrung_ab));
+    }
     if angefangen || !feld.is_empty() || !felder.is_empty() {
         felder.push(feld);
         zeilen.push(felder);
     }
-    zeilen
+    Ok(zeilen)
 }
 
 /// Das Trennzeichen aus einem optionalen Argument holen.
@@ -142,49 +150,51 @@ pub fn trenner_aus(s: Option<&str>, fn_: &str) -> Result<char, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn lesen_ok(t: &str, c: char) -> Vec<Vec<String>> { lesen(t, c).unwrap() }
 
     #[test]
     fn trenner_im_feld_ueberlebt() {
-        let z = lesen("Mueller;\"Berlin; Mitte\";42\n", ';');
+        let z = lesen_ok("Mueller;\"Berlin; Mitte\";42\n", ';');
         assert_eq!(z, vec![vec!["Mueller", "Berlin; Mitte", "42"]]);
     }
 
     #[test]
     fn verdoppelte_anfuehrung() {
-        let z = lesen("\"sagt \"\"hallo\"\"\";x\n", ';');
+        let z = lesen_ok("\"sagt \"\"hallo\"\"\";x\n", ';');
         assert_eq!(z, vec![vec!["sagt \"hallo\"", "x"]]);
     }
 
     #[test]
     fn zeilenumbruch_im_feld() {
-        let z = lesen("a;\"zwei\nzeilen\";c\n", ';');
+        let z = lesen_ok("a;\"zwei\nzeilen\";c\n", ';');
         assert_eq!(z, vec![vec!["a", "zwei\nzeilen", "c"]]);
     }
 
     #[test]
     fn crlf_und_lf_gemischt() {
-        let z = lesen("a;b\r\nc;d\ne;f", ';');
+        let z = lesen_ok("a;b\r\nc;d\ne;f", ';');
         assert_eq!(z.len(), 3);
         assert_eq!(z[2], vec!["e", "f"]);
     }
 
     #[test]
     fn leere_felder_bleiben_erhalten() {
-        let z = lesen(";;\n", ';');
+        let z = lesen_ok(";;\n", ';');
         assert_eq!(z, vec![vec!["", "", ""]]);
     }
 
     #[test]
     fn schlusszeilenumbruch_erzeugt_keine_leerzeile() {
-        assert_eq!(lesen("a;b\n", ';').len(), 1);
-        assert_eq!(lesen("a;b", ';').len(), 1);
+        assert_eq!(lesen_ok("a;b\n", ';').len(), 1);
+        assert_eq!(lesen_ok("a;b", ';').len(), 1);
     }
 
     #[test]
-    fn fehlende_schlussanfuehrung_liest_bis_ende() {
-        // Kaputte Dateien sind der Normalfall -- nicht abbrechen.
-        let z = lesen("a;\"offen bis zum Schluss", ';');
-        assert_eq!(z, vec![vec!["a", "offen bis zum Schluss"]]);
+    fn fehlende_schlussanfuehrung_ist_ein_fehler() {
+        // Regel 13: kaputte Daten melden sich -- mit der Zeile, in der das
+        // Feld begann (bis 2026.54 las es still bis zum Ende).
+        let e = lesen("a;b\nc;\"offen\nbis zum Schluss", ';').unwrap_err();
+        assert_eq!(e, "Zeile 2: das Anfuehrungszeichen wird nicht geschlossen");
     }
 
     #[test]
@@ -201,6 +211,6 @@ mod tests {
             vec!["\"Anfuehrung\"".to_string(), "zwei\nzeilen".to_string()],
         ];
         let text = schreiben(&vorher, ';');
-        assert_eq!(lesen(&text, ';'), vorher);
+        assert_eq!(lesen_ok(&text, ';'), vorher);
     }
 }
