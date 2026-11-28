@@ -300,11 +300,16 @@ PRINT "ide deutsch "; BUFFER_LEN(ZIP_READ(de, "OEBPS/images/kap00_ide.png")) = F
 ' geht durch den Katalog (Kapitel 7).
 DIM betont AS INTEGER : betont = 0
 DIM n AS STRING
+' Nur die Seiten lesen: ZIP_READ$ meldet die Bilder als kein UTF-8.
 FOR EACH n IN ZIP_LIST(de)
-    IF INSTR(ZIP_READ$(de, n), "<em>von unten nach oben</em>") >= 0 THEN betont = betont + 1
+    IF RIGHT$(n, 6) = ".xhtml" THEN
+        IF INSTR(ZIP_READ$(de, n), "<em>von unten nach oben</em>") >= 0 THEN betont = betont + 1
+    END IF
 NEXT
 FOR EACH n IN ZIP_LIST(en)
-    IF INSTR(ZIP_READ$(en, n), "<em>from bottom to top</em>") >= 0 THEN betont = betont + 1
+    IF RIGHT$(n, 6) = ".xhtml" THEN
+        IF INSTR(ZIP_READ$(en, n), "<em>from bottom to top</em>") >= 0 THEN betont = betont + 1
+    END IF
 NEXT
 PRINT "betont "; betont
 --- argumente
