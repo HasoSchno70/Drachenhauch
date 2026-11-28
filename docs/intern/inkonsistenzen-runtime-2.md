@@ -35,6 +35,66 @@ anders angegeben.
 **Vorschläge** halten `docs/stabilitaet.md` ein: Ein Name bleibt, ein neuer
 kommt über `namen.rs` dazu; was still falsch rechnete, darf künftig melden.
 
+**Stand der Umsetzung (2026-11-28).** Alle Befunde A bis H sind umgesetzt,
+auf dem Zweig `thema/pruefrunde-2` (je Block ein Commit, von `154c48ed` bis
+`41d5191a`). Was sich für Programme ändert, sammelt
+`docs/intern/naechste-fassung.md`. Jede neue Prüfung hat eine Gegenprobe
+(die eine Stelle verfälscht, der Fall fiel); neue Sammlungen:
+`laufzeit/einheiten`, `laufzeit/fehlerformen`, `laufzeit/meldungen_einheitlich`,
+`laufzeit/struktur_einheitlich`, `gui/optionswoerter`,
+`gui/gui_abfragen_form`; neue Prüfungen in `dhrt pruef`: `handles`,
+`meldungen --offen` im Gesamtlauf, Sammelzeilen in `parameter`,
+`abdeckung`. Bewusst anders als vorgeschlagen:
+
+- **F2/F3:** Die Lage-Abfragen behalten ihre Bedeutung; die Doku sagt jetzt
+  je Befehl, ob er ab dem Fenster (`GUI_GET_X`) oder ab dem Schirm
+  (`*_ITEM_RECT`, `GUI_CANVAS_X`, `CARET_XY` -- dorthin legt man Fenster und
+  Popups) zählt, und dass `GUI_HIT_TEST`, `GUI_WINDOW_AT` und
+  `GUI_TEXTAREA_POS_AT` Pixel nehmen (auch CLAUDE.md). Umbenennen hätte IDE
+  und Studio gebrochen, die beide Bezugssysteme richtig nutzen.
+- **F5:** `GUI_WIZARD_NEXT/BACK` bleiben wie ein Druck auf den Knopf (mit
+  Ereignis) und sind als Ausnahme beschrieben; still setzt
+  `GUI_WIZARD_SET_STEP`.
+- **E2:** Getter liefern englisch, unabhängig von der Systemsprache; die
+  Dateien (`.dhform`, Stildatei) schreiben weiter ihre deutsche Form und
+  lesen beide.
+- **G3:** Relative Pfade aus der Umgebung gelten vom Startort (wie ein Pfad
+  auf der Kommandozeile); `dhrt bild` legt ein relatives Ziel weiter neben die
+  Quelle.
+- **G5:** Die CA gilt für MQTT, WS und HTTP (`NET_SET_TLS_CA`, alter Name
+  `MQTT_TLS_CA`).
+
+**Offen bzw. nicht geprüft:**
+- Hardware lief nicht: `MIDI_SEND`-Vorsilbe, USB/BT als UTF-8, `SERIAL_WRITE`/
+  `USB_WRITE` mit 0 bei abgerissener Leitung sind nur am Code belegt.
+- macOS lief nicht; Linux nur als `cargo check`/`cargo test` in der WSL.
+- G6: Von den rund 12 dünnen Argument-Aliassen ist nur das doppelte `gi` der
+  gui zusammengelegt; die übrigen (`bi_int`, `gs` …) rufen `argument.rs` und
+  bleiben als Kurzform.
+- Im Englischen bleibt das Wort für die Art eines Optionsworts
+  (`Ausrichtung`, `Preset`, `Modus`) in `optionswort`-Meldungen deutsch.
+- Die Bücher (docx/epub) sind nicht neu gebaut; das gehört zur nächsten
+  Fassung.
+
+**Abschlussläufe (Release-Bau dieses Stands, Windows):**
+- `dhrt test tests/pruef` voll: 537 Dateien, 6512 Fälle -- danach zehn Fälle
+  der langsamen Sammlungen nachgezogen (neue Wortlaute, Buchcode nach der
+  Auswahl-Regel, ein Fehler beim Laden formatierter Textbereiche); diese
+  Sammlungen, alle Buch-Sammlungen und `dhrt_check` liefen danach grün. Nicht
+  grün auf dieser Maschine, wie vor der Runde: der Zeitvergleich in
+  `builtin_familien` am Gegenprobe-Profil und `werkzeug_buch`/shoot (die
+  Bildschirmgröße dieser Maschine).
+- `cargo test --bin dhrt --no-default-features`: 565 bestanden;
+  `cargo test --locked --features "db pg mysql net http smtp pdf physik jit
+  ffi webcam"`: 645 bestanden.
+- `cargo check` ohne `jit` mit allen übrigen Features (auch Grafik): ohne
+  Warnungen.
+- Linux (WSL, Ubuntu): `cargo check --locked` ohne Features, mit `db pg mysql
+  net http smtp`, mit `wifi`, mit `dialogs` ohne Warnungen (für `dialogs`
+  war eine Warnung von `main` mitzunehmen); `cargo test --locked` mit `db pg
+  mysql net http smtp pdf physik jit ffi`: 638 bestanden.
+- `dhrt pruef`: 0 Befunde.
+
 ---
 
 ## Die Antwort in Kürze
