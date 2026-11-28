@@ -259,6 +259,8 @@ fn an<'a>(a: &'a [Value], i: usize, fn_: &str) -> R<&'a Value> {
 }
 
 pub(crate) fn a_int(a: &[Value], i: usize, fn_: &str) -> R<i64> { int(an(a, i, fn_)?, fn_, Some(i + 1)) }
+pub(crate) fn a_int_gerundet(a: &[Value], i: usize, fn_: &str) -> R<i64> { int_gerundet(an(a, i, fn_)?, fn_, Some(i + 1)) }
+pub(crate) fn a_boolean(a: &[Value], i: usize, fn_: &str) -> R<bool> { boolean(an(a, i, fn_)?, fn_, Some(i + 1)) }
 /// Eine Dauer in ms (`ms`), auf ganze ms gerundet -- fuer die Befehle, die
 /// intern in ganzen ms rechnen.
 pub(crate) fn a_ms(a: &[Value], i: usize, fn_: &str) -> R<i64> { Ok(ms(an(a, i, fn_)?, fn_, Some(i + 1))?.round() as i64) }

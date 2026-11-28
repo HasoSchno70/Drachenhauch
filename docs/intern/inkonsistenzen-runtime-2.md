@@ -37,7 +37,7 @@ kommt über `namen.rs` dazu; was still falsch rechnete, darf künftig melden.
 
 **Stand der Umsetzung (2026-11-28).** Alle Befunde A bis H sind umgesetzt,
 auf dem Zweig `thema/pruefrunde-2` (je Block ein Commit, von `154c48ed` bis
-`41d5191a`). Was sich für Programme ändert, sammelt
+zum PR). Was sich für Programme ändert, sammelt
 `docs/intern/naechste-fassung.md`. Jede neue Prüfung hat eine Gegenprobe
 (die eine Stelle verfälscht, der Fall fiel); neue Sammlungen:
 `laufzeit/einheiten`, `laufzeit/fehlerformen`, `laufzeit/meldungen_einheitlich`,
@@ -68,11 +68,6 @@ auf dem Zweig `thema/pruefrunde-2` (je Block ein Commit, von `154c48ed` bis
 - Hardware lief nicht: `MIDI_SEND`-Vorsilbe, USB/BT als UTF-8, `SERIAL_WRITE`/
   `USB_WRITE` mit 0 bei abgerissener Leitung sind nur am Code belegt.
 - macOS lief nicht; Linux nur als `cargo check`/`cargo test` in der WSL.
-- G6: Von den rund 12 dünnen Argument-Aliassen ist nur das doppelte `gi` der
-  gui zusammengelegt; die übrigen (`bi_int`, `gs` …) rufen `argument.rs` und
-  bleiben als Kurzform.
-- Im Englischen bleibt das Wort für die Art eines Optionsworts
-  (`Ausrichtung`, `Preset`, `Modus`) in `optionswort`-Meldungen deutsch.
 - Die Bücher (docx/epub) sind nicht neu gebaut; das gehört zur nächsten
   Fassung.
 
@@ -94,6 +89,12 @@ auf dem Zweig `thema/pruefrunde-2` (je Block ein Commit, von `154c48ed` bis
   war eine Warnung von `main` mitzunehmen); `cargo test --locked` mit `db pg
   mysql net http smtp pdf physik jit ffi`: 638 bestanden.
 - `dhrt pruef`: 0 Befunde.
+
+Nachgezogen: Die dünnen Argument-Aliasse (`need_*_an`, `bi_*`, `need_f`,
+`zahl_arg`, `gbool`/`gnum`, `t_*`, `z_*`, `bytes*`) rufen jetzt überall die
+gemeinsamen `argument::a_*`; es bleiben nur Helfer mit eigener Regel (`gi` der
+gui mit dem Hinweis auf ein noch leeres Widget-Feld, `gwert`, `gs` mit
+eigenem Text). Das Wort für die Art eines Optionsworts kommt auch englisch an.
 
 ---
 

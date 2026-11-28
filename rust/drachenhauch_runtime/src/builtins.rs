@@ -9,6 +9,9 @@ use std::io::{Read, Seek, Write};
 use std::rc::Rc;
 
 use crate::tiled::{TiledLayer, TiledMap, TiledObject};
+// Die Argument-Regeln stehen in argument.rs -- bis Pruefrunde 2 hiessen sie
+// hier need_int_an & Co. (eigene Kopien mit `&a[i]`; Bericht 2, G6).
+use crate::argument::{a_boolean, a_int, a_int_gerundet, a_num, a_schalter, a_text};
 use crate::value::{as_f64, is_num, value_eq, Cells, FileH, DhArray, DhFile, DhMap, Particle, ParticleSys, SaveHandle, SpriteObj, TweenObj, Value};
 
 type R = Result<Value, String>;
@@ -377,16 +380,10 @@ fn need_str<'a>(v: &'a Value, fn_: &str) -> Result<&'a str, String> {
     crate::argument::text(v, fn_, None)
 }
 
-// Dieselben Leser mit der Stelle des Arguments in der Meldung ("(Arg 2)")
-// wie die try_*-Familien. Bis 2026.54 liessen die rund 830 Aufrufe der
-// reinen Familie sie weg: "MID$: erwartet INTEGER, erhalten STRING" ohne
-// zu sagen, welches (Bericht 2, C4).
-fn need_str_an<'a>(a: &'a [Value], i: usize, fn_: &str) -> Result<&'a str, String> { crate::argument::text(&a[i], fn_, Some(i + 1)) }
-fn need_int_an(a: &[Value], i: usize, fn_: &str) -> Result<i64, String> { crate::argument::int(&a[i], fn_, Some(i + 1)) }
-fn need_int_gerundet_an(a: &[Value], i: usize, fn_: &str) -> Result<i64, String> { crate::argument::int_gerundet(&a[i], fn_, Some(i + 1)) }
-fn need_num_an(a: &[Value], i: usize, fn_: &str) -> Result<f64, String> { crate::argument::num(&a[i], fn_, Some(i + 1)) }
-fn need_bool_an(a: &[Value], i: usize, fn_: &str) -> Result<bool, String> { crate::argument::boolean(&a[i], fn_, Some(i + 1)) }
-fn need_flag_an(a: &[Value], i: usize, fn_: &str) -> Result<bool, String> { crate::argument::schalter(&a[i], fn_, Some(i + 1)) }
+// Die Argument-Leser mit der Stelle in der Meldung ("(Arg 2)") sind die
+// aus argument.rs (`a_int`, `a_text` ...), wie in den try_*-Familien. Bis
+// 2026.54 liessen die rund 830 Aufrufe der reinen Familie sie weg (Bericht
+// 2, C4), bis Pruefrunde 2 hatten sie hier eigene Kopien (G6).
 
 /// Byte-Stelle des Zeichens Nummer `n` (ab 0); hinter dem Ende das Ende.
 ///
@@ -1317,21 +1314,21 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "str$" | "str" => { arity!(1); Ok(Value::str_rc(str_of(&a[0]))) }
         "val" => {
             arity!(1);
-            Ok(val_lesen(need_str_an(a, 0, "VAL")?))
+            Ok(val_lesen(a_text(a, 0, "VAL")?))
         }
         "int" => {
             arity!(1);
-            Ok(Value::Int(ganz_aus(need_num_an(a, 0, "INT")?.floor(), "INT")?))
+            Ok(Value::Int(ganz_aus(a_num(a, 0, "INT")?.floor(), "INT")?))
         }
         // FLT(x): Int/Float -> Float (Gegenstueck zu INT). Im Tree-Walker laengst
         // vorhanden; hier nachgezogen, damit `FLT(...)` auch nativ laeuft.
-        "flt" => { arity!(1); Ok(Value::Float(need_num_an(a, 0, "FLT")?)) }
+        "flt" => { arity!(1); Ok(Value::Float(a_num(a, 0, "FLT")?)) }
         "numfmt$" => {
             if a.is_empty() || a.len() > 2 {
                 return err(format!("NUMFMT$: erwartet 1 bis 2 Argumente, erhalten {}", a.len()));
             }
-            let n = need_num_an(a, 0, "NUMFMT$")?;
-            let dec = if a.len() == 2 { crate::argument::bereich(need_int_an(a, 1, "NUMFMT$")? as f64, 0.0, 15.0, "NUMFMT$", "decimals")? as i64 } else { 2 };
+            let n = a_num(a, 0, "NUMFMT$")?;
+            let dec = if a.len() == 2 { crate::argument::bereich(a_int(a, 1, "NUMFMT$")? as f64, 0.0, 15.0, "NUMFMT$", "decimals")? as i64 } else { 2 };
             Ok(Value::str_rc(numfmt(n, dec)))
         }
         "abs" => {
@@ -1353,7 +1350,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             if a.is_empty() {
                 Ok(Value::Float((next_rand() >> 11) as f64 / (1u64 << 53) as f64))
             } else {
-                let n = need_int_an(a, 0, "RND")?;
+                let n = a_int(a, 0, "RND")?;
                 if n <= 0 { return err("RND: erwartet positives INTEGER"); }
                 Ok(Value::Int((next_rand() % n as u64) as i64))
             }
@@ -1363,23 +1360,23 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // Kommazahl herein. Deren Bits sind ein ebenso guter Startwert.
             let seed = if a.is_empty() { seed_from_time() }
                 else if let Value::Float(f) = &a[0] { f.to_bits() | 1 }
-                else { need_int_an(a, 0, "RANDOMIZE")? as u64 | 1 };
+                else { a_int(a, 0, "RANDOMIZE")? as u64 | 1 };
             RNG.with(|s| s.set(if seed == 0 { 1 } else { seed }));
             Ok(Value::Nil)
         }
         "randint" => {
             // RANDINT(lo, hi) -> Int [lo, hi] (inklusiv).
             arity!(2);
-            let lo = need_int_an(a, 0, "RANDINT")?;
-            let hi = need_int_an(a, 1, "RANDINT")?;
+            let lo = a_int(a, 0, "RANDINT")?;
+            let hi = a_int(a, 1, "RANDINT")?;
             if lo > hi { return err("RANDINT: lo darf nicht groesser als hi sein".to_string()); }
             let span = (hi - lo) as u64 + 1;
             Ok(Value::Int(lo + (next_rand() % span) as i64))
         }
         "randf" => {
             arity!(2);
-            let lo = need_num_an(a, 0, "RANDF")?;
-            let hi = need_num_an(a, 1, "RANDF")?;
+            let lo = a_num(a, 0, "RANDF")?;
+            let hi = a_num(a, 1, "RANDF")?;
             let r = (next_rand() >> 11) as f64 / (1u64 << 53) as f64;
             Ok(Value::Float(lo + r * (hi - lo)))
         }
@@ -1466,12 +1463,12 @@ fn call_inner(name: &str, a: &[Value]) -> R {
                 }
             }
             let (start, stop, step) = match a.len() {
-                1 => (0, need_int_an(a, 0, "RANGE")?, 1),
-                2 => (need_int_an(a, 0, "RANGE")?, need_int_an(a, 1, "RANGE")?, 1),
+                1 => (0, a_int(a, 0, "RANGE")?, 1),
+                2 => (a_int(a, 0, "RANGE")?, a_int(a, 1, "RANGE")?, 1),
                 3 => {
-                    let st = need_int_an(a, 2, "RANGE")?;
+                    let st = a_int(a, 2, "RANGE")?;
                     if st == 0 { return err("RANGE: step darf nicht 0 sein".to_string()); }
-                    (need_int_an(a, 0, "RANGE")?, need_int_an(a, 1, "RANGE")?, st)
+                    (a_int(a, 0, "RANGE")?, a_int(a, 1, "RANGE")?, st)
                 }
                 _ => return err(format!("RANGE: erwartet 1 bis 3 Argumente, erhalten {}", a.len())),
             };
@@ -1554,7 +1551,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
                 return err(format!("{}: erwartet ARRAY, erhalten {}", gross, a[0].type_name()));
             };
             let arr = arr.borrow();
-            let k = if a.len() == 2 { need_int_an(a, 1, &gross)? } else { 1 };
+            let k = if a.len() == 2 { a_int(a, 1, &gross)? } else { 1 };
             let n_dims = arr.dims.len().max(1) as i64;
             if k < 1 || k > n_dims {
                 return err(format!("{}: Dimension {} gibt es nicht -- das Feld hat {} (gezaehlt ab 1)",
@@ -1588,7 +1585,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(2);
             if let Value::Array(arr) = &a[0] {
                 let arr = arr.borrow();
-                let n = need_int_an(a, 1, "DIMSIZE")?;
+                let n = a_int(a, 1, "DIMSIZE")?;
                 if n < 0 || n as usize >= arr.dims.len() {
                     return err(format!("DIMSIZE: Dimension {} ausserhalb", n));
                 }
@@ -1602,25 +1599,25 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "chr$" | "chr" => {
             arity!(1);
-            let n = need_int_an(a, 0, "CHR$")?;
+            let n = a_int(a, 0, "CHR$")?;
             let c = char::from_u32(n as u32).ok_or_else(|| format!("CHR$: ungueltiger Codepoint {}", n))?;
             let mut puffer = [0u8; 4];
             Ok(Value::str_stueck(c.encode_utf8(&mut puffer)))
         }
         "asc" => {
             arity!(1);
-            let s = need_str_an(a, 0, "ASC")?;
+            let s = a_text(a, 0, "ASC")?;
             let c = s.chars().next().ok_or("ASC: erwartet nicht-leeren STRING")?;
             Ok(Value::Int(c as i64))
         }
         "sqr" | "sqrt" => {   // SQRT = BASIC-Alias fuer SQR
             arity!(1);
-            let x = need_num_an(a, 0, "SQR")?;
+            let x = a_num(a, 0, "SQR")?;
             if x < 0.0 { return err(format!("SQR: erwartet eine Zahl >= 0, erhalten {}", x)); }
             Ok(Value::Float(x.sqrt()))
         }
-        "upper$" | "upper" => { arity!(1); Ok(Value::str_rc(need_str_an(a, 0, "UPPER$")?.to_uppercase())) }
-        "lower$" | "lower" => { arity!(1); Ok(Value::str_rc(need_str_an(a, 0, "LOWER$")?.to_lowercase())) }
+        "upper$" | "upper" => { arity!(1); Ok(Value::str_rc(a_text(a, 0, "UPPER$")?.to_uppercase())) }
+        "lower$" | "lower" => { arity!(1); Ok(Value::str_rc(a_text(a, 0, "LOWER$")?.to_lowercase())) }
         "rgb" => {
             // Gerundet statt streng: `RGB` war der einzige Ausreisser unter den
             // Zeichen-Befehlen. CIRCLE/BOX/LINE/PLOT/TEXT/SETFPS nehmen alle
@@ -1640,8 +1637,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
                 }
             }
             arity!(3);
-            let (r, g, b) = (need_int_gerundet_an(a, 0, "RGB")?, need_int_gerundet_an(a, 1, "RGB")?,
-                             need_int_gerundet_an(a, 2, "RGB")?);
+            let (r, g, b) = (a_int_gerundet(a, 0, "RGB")?, a_int_gerundet(a, 1, "RGB")?,
+                             a_int_gerundet(a, 2, "RGB")?);
             for v in [r, g, b] { if v < 0 || v > 255 { return err(format!("RGB: die Werte muessen 0..255 sein, erhalten {}", v)); } }
             Ok(Value::Int((r << 16) | (g << 8) | b))
         }
@@ -1654,8 +1651,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // transparent einfach nicht zeichnen).
             arity!(4);
             // Gerundet wie bei RGB -- Begruendung dort.
-            let (r, g, b, al) = (need_int_gerundet_an(a, 0, "RGBA")?, need_int_gerundet_an(a, 1, "RGBA")?,
-                                 need_int_gerundet_an(a, 2, "RGBA")?, need_int_gerundet_an(a, 3, "RGBA")?);
+            let (r, g, b, al) = (a_int_gerundet(a, 0, "RGBA")?, a_int_gerundet(a, 1, "RGBA")?,
+                                 a_int_gerundet(a, 2, "RGBA")?, a_int_gerundet(a, 3, "RGBA")?);
             for v in [r, g, b, al] { if v < 0 || v > 255 { return err("RGBA-Werte muessen 0..255 sein".to_string()); } }
             let al = if al == 0 { 1 } else { al };
             Ok(Value::Int((al << 24) | (r << 16) | (g << 8) | b))
@@ -1667,7 +1664,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // Einstellungsdatei lesen noch eine eingetippte uebernehmen.
         "color_hex$" => {
             arity!(1);
-            let c = need_int_gerundet_an(a, 0, "COLOR_HEX$")?;
+            let c = a_int_gerundet(a, 0, "COLOR_HEX$")?;
             let a8 = (c >> 24) & 0xFF;
             // Alpha 0 heisst DECKEND (Rueckwaerts-Kompatibilitaet der
             // 24-bit-Farben) -- dann gehoert es auch nicht in den Text.
@@ -1679,7 +1676,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "color_from_hex" => {
             arity!(1);
-            let t = need_str_an(a, 0, "COLOR_FROM_HEX")?;
+            let t = a_text(a, 0, "COLOR_FROM_HEX")?;
             let t = t.trim().trim_start_matches('#').trim_start_matches("0x")
                      .trim_start_matches("0X").trim_start_matches("&H")
                      .trim_start_matches("&h");
@@ -1698,19 +1695,19 @@ fn call_inner(name: &str, a: &[Value]) -> R {
                 .ok_or_else(|| std::format!("COLOR_FROM_HEX: '{}' liess sich nicht lesen", t))?;
             Ok(Value::Int(v))
         }
-        "sin" => { arity!(1); Ok(Value::Float(need_num_an(a, 0, "SIN")?.sin())) }
-        "cos" => { arity!(1); Ok(Value::Float(need_num_an(a, 0, "COS")?.cos())) }
-        "tan" => { arity!(1); Ok(Value::Float(need_num_an(a, 0, "TAN")?.tan())) }
-        "atan" => { arity!(1); Ok(Value::Float(need_num_an(a, 0, "ATAN")?.atan())) }
-        "atan2" => { arity!(2); Ok(Value::Float(need_num_an(a, 0, "ATAN2")?.atan2(need_num_an(a, 1, "ATAN2")?))) }
-        "floor" => { arity!(1); Ok(Value::Int(ganz_aus(need_num_an(a, 0, "FLOOR")?.floor(), "FLOOR")?)) }
-        "ceil" => { arity!(1); Ok(Value::Int(ganz_aus(need_num_an(a, 0, "CEIL")?.ceil(), "CEIL")?)) }
+        "sin" => { arity!(1); Ok(Value::Float(a_num(a, 0, "SIN")?.sin())) }
+        "cos" => { arity!(1); Ok(Value::Float(a_num(a, 0, "COS")?.cos())) }
+        "tan" => { arity!(1); Ok(Value::Float(a_num(a, 0, "TAN")?.tan())) }
+        "atan" => { arity!(1); Ok(Value::Float(a_num(a, 0, "ATAN")?.atan())) }
+        "atan2" => { arity!(2); Ok(Value::Float(a_num(a, 0, "ATAN2")?.atan2(a_num(a, 1, "ATAN2")?))) }
+        "floor" => { arity!(1); Ok(Value::Int(ganz_aus(a_num(a, 0, "FLOOR")?.floor(), "FLOOR")?)) }
+        "ceil" => { arity!(1); Ok(Value::Int(ganz_aus(a_num(a, 0, "CEIL")?.ceil(), "CEIL")?)) }
         "round" => {
             if a.len() == 1 {
-                Ok(Value::Int(ganz_aus(round_half_even(need_num_an(a, 0, "ROUND")?), "ROUND")?))
+                Ok(Value::Int(ganz_aus(round_half_even(a_num(a, 0, "ROUND")?), "ROUND")?))
             } else if a.len() == 2 {
-                let x = need_num_an(a, 0, "ROUND")?;
-                let n = need_int_an(a, 1, "ROUND")?;
+                let x = a_num(a, 0, "ROUND")?;
+                let n = a_int(a, 1, "ROUND")?;
                 if n < 0 { return err("ROUND: decimals muss >= 0 sein".to_string()); }
                 // Auf n Nachkommastellen runden via Decimal-Formatierung
                 // (Half-to-even) -- exakt wie Python f"{x:.{n}f}". Ein FLOAT
@@ -1781,9 +1778,9 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             if a.is_empty() || a.len() > 2 {
                 return err(format!("ROUND_HALF_UP: erwartet 1 bis 2 Argumente, erhalten {}", a.len()));
             }
-            let x = need_num_an(a, 0, "ROUND_HALF_UP")?;
+            let x = a_num(a, 0, "ROUND_HALF_UP")?;
             let n = if a.len() == 2 {
-                let n = need_int_an(a, 1, "ROUND_HALF_UP")?;
+                let n = a_int(a, 1, "ROUND_HALF_UP")?;
                 if n < 0 { return err("ROUND_HALF_UP: Nachkommastellen muessen >= 0 sein".to_string()); }
                 if n > 15 { return err("ROUND_HALF_UP: mehr als 15 Nachkommastellen \
                                         kann eine FLOAT-Zahl nicht halten".to_string()); }
@@ -1808,17 +1805,17 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             if a.is_empty() || a.len() > 2 {
                 return err(format!("LOG: erwartet 1 bis 2 Argumente, erhalten {}", a.len()));
             }
-            let x = need_num_an(a, 0, "LOG")?;
+            let x = a_num(a, 0, "LOG")?;
             if x <= 0.0 { return err("LOG: Argument muss > 0 sein".to_string()); }
             if a.len() == 2 {
-                let base = need_num_an(a, 1, "LOG")?;
+                let base = a_num(a, 1, "LOG")?;
                 if base <= 0.0 || base == 1.0 {
                     return err("LOG: Basis muss > 0 und <> 1 sein".to_string());
                 }
                 Ok(Value::Float(x.log(base)))
             } else { Ok(Value::Float(x.ln())) }
         }
-        "exp" => { arity!(1); Ok(Value::Float(need_num_an(a, 0, "EXP")?.exp())) }
+        "exp" => { arity!(1); Ok(Value::Float(a_num(a, 0, "EXP")?.exp())) }
         "pow" => {
             arity!(2);
             // base ** exponent (Python): int**int>=0 -> int, sonst float
@@ -1837,7 +1834,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
                     b.checked_pow(*e as u32).map(Value::Int).ok_or_else(||
                         "POW: Ganzzahl-Ueberlauf (INTEGER ist 64-bit; Wertebereich ueberschritten)".to_string())
                 }
-                _ => Ok(Value::Float(need_num_an(a, 0, "POW")?.powf(need_num_an(a, 1, "POW")?))),
+                _ => Ok(Value::Float(a_num(a, 0, "POW")?.powf(a_num(a, 1, "POW")?))),
             }
         }
         "min" | "max" => {
@@ -1859,47 +1856,47 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "sign" | "sgn" => {   // SGN = BASIC-Alias fuer SIGN
             arity!(1);
-            let v = need_num_an(a, 0, "SIGN")?;
+            let v = a_num(a, 0, "SIGN")?;
             Ok(Value::Int(if v > 0.0 { 1 } else if v < 0.0 { -1 } else { 0 }))
         }
         "asin" => {
             arity!(1);
-            let x = need_num_an(a, 0, "ASIN")?;
+            let x = a_num(a, 0, "ASIN")?;
             if x < -1.0 || x > 1.0 { return err("ASIN: Argument muss in [-1, 1] liegen".to_string()); }
             Ok(Value::Float(x.asin()))
         }
         "acos" => {
             arity!(1);
-            let x = need_num_an(a, 0, "ACOS")?;
+            let x = a_num(a, 0, "ACOS")?;
             if x < -1.0 || x > 1.0 { return err("ACOS: Argument muss in [-1, 1] liegen".to_string()); }
             Ok(Value::Float(x.acos()))
         }
-        "hypot" => { arity!(2); Ok(Value::Float(need_num_an(a, 0, "HYPOT")?.hypot(need_num_an(a, 1, "HYPOT")?))) }
-        "deg" => { arity!(1); Ok(Value::Float(need_num_an(a, 0, "DEG")? * 180.0 / std::f64::consts::PI)) }
-        "rad" => { arity!(1); Ok(Value::Float(need_num_an(a, 0, "RAD")? * std::f64::consts::PI / 180.0)) }
+        "hypot" => { arity!(2); Ok(Value::Float(a_num(a, 0, "HYPOT")?.hypot(a_num(a, 1, "HYPOT")?))) }
+        "deg" => { arity!(1); Ok(Value::Float(a_num(a, 0, "DEG")? * 180.0 / std::f64::consts::PI)) }
+        "rad" => { arity!(1); Ok(Value::Float(a_num(a, 0, "RAD")? * std::f64::consts::PI / 180.0)) }
         "lerp" => {
             arity!(3);
-            let (av, bv, t) = (need_num_an(a, 0, "LERP")?, need_num_an(a, 1, "LERP")?, need_num_an(a, 2, "LERP")?);
+            let (av, bv, t) = (a_num(a, 0, "LERP")?, a_num(a, 1, "LERP")?, a_num(a, 2, "LERP")?);
             Ok(Value::Float(av + (bv - av) * t))
         }
         "remap" => {
             arity!(5);
-            let v = need_num_an(a, 0, "REMAP")?;
-            let (in_lo, in_hi) = (need_num_an(a, 1, "REMAP")?, need_num_an(a, 2, "REMAP")?);
-            let (out_lo, out_hi) = (need_num_an(a, 3, "REMAP")?, need_num_an(a, 4, "REMAP")?);
+            let v = a_num(a, 0, "REMAP")?;
+            let (in_lo, in_hi) = (a_num(a, 1, "REMAP")?, a_num(a, 2, "REMAP")?);
+            let (out_lo, out_hi) = (a_num(a, 3, "REMAP")?, a_num(a, 4, "REMAP")?);
             if in_hi == in_lo { return err("REMAP: in_lo und in_hi duerfen nicht gleich sein".to_string()); }
             Ok(Value::Float(out_lo + (v - in_lo) * (out_hi - out_lo) / (in_hi - in_lo)))
         }
         "frac" => {
             arity!(1);
-            let x = need_num_an(a, 0, "FRAC")?;
+            let x = a_num(a, 0, "FRAC")?;
             Ok(Value::Float(x - x.trunc()))
         }
         // --- Game-Math-Helfer ---
         "wrap" => {
             // WRAP(v, lo, hi): v zyklisch in [lo, hi) falten (Winkel/Index-Umlauf).
             arity!(3);
-            let (v, lo, hi) = (need_num_an(a, 0, "WRAP")?, need_num_an(a, 1, "WRAP")?, need_num_an(a, 2, "WRAP")?);
+            let (v, lo, hi) = (a_num(a, 0, "WRAP")?, a_num(a, 1, "WRAP")?, a_num(a, 2, "WRAP")?);
             let range = hi - lo;
             if range == 0.0 { return Ok(Value::Float(lo)); }
             let mut t = (v - lo) % range;
@@ -1909,7 +1906,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "pingpong" => {
             // PINGPONG(t, len): in [0, len] hin- und herpendeln (Dreieckswelle).
             arity!(2);
-            let (t, len) = (need_num_an(a, 0, "PINGPONG")?, need_num_an(a, 1, "PINGPONG")?);
+            let (t, len) = (a_num(a, 0, "PINGPONG")?, a_num(a, 1, "PINGPONG")?);
             if len <= 0.0 { return Ok(Value::Float(0.0)); }
             let m = ((t % (2.0 * len)) + 2.0 * len) % (2.0 * len);
             Ok(Value::Float(if m <= len { m } else { 2.0 * len - m }))
@@ -1917,45 +1914,45 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "movetoward" => {
             // MOVETOWARD(cur, ziel, maxdelta): cur um max. maxdelta Richtung ziel.
             arity!(3);
-            let (cur, target, md) = (need_num_an(a, 0, "MOVETOWARD")?, need_num_an(a, 1, "MOVETOWARD")?, need_num_an(a, 2, "MOVETOWARD")?);
+            let (cur, target, md) = (a_num(a, 0, "MOVETOWARD")?, a_num(a, 1, "MOVETOWARD")?, a_num(a, 2, "MOVETOWARD")?);
             let d = target - cur;
             Ok(Value::Float(if d.abs() <= md.abs() { target } else { cur + d.signum() * md.abs() }))
         }
         "smoothstep" => {
             // SMOOTHSTEP(edge0, edge1, x): weicher 0->1-Uebergang (Hermite).
             arity!(3);
-            let (e0, e1, x) = (need_num_an(a, 0, "SMOOTHSTEP")?, need_num_an(a, 1, "SMOOTHSTEP")?, need_num_an(a, 2, "SMOOTHSTEP")?);
+            let (e0, e1, x) = (a_num(a, 0, "SMOOTHSTEP")?, a_num(a, 1, "SMOOTHSTEP")?, a_num(a, 2, "SMOOTHSTEP")?);
             if e1 == e0 { return Ok(Value::Float(0.0)); }
             let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
             Ok(Value::Float(t * t * (3.0 - 2.0 * t)))
         }
         "clamp01" => {
             arity!(1);
-            Ok(Value::Float(need_num_an(a, 0, "CLAMP01")?.clamp(0.0, 1.0)))
+            Ok(Value::Float(a_num(a, 0, "CLAMP01")?.clamp(0.0, 1.0)))
         }
         "approx" => {
             // APPROX(a, b [, eps]): True, wenn |a-b| <= eps (Default 1e-6).
             if a.len() != 2 && a.len() != 3 { return err(format!("APPROX: erwartet 2 bis 3 Argumente, erhalten {}", a.len())); }
-            let (x, y) = (need_num_an(a, 0, "APPROX")?, need_num_an(a, 1, "APPROX")?);
-            let eps = if a.len() == 3 { need_num_an(a, 2, "APPROX")? } else { 1e-6 };
+            let (x, y) = (a_num(a, 0, "APPROX")?, a_num(a, 1, "APPROX")?);
+            let eps = if a.len() == 3 { a_num(a, 2, "APPROX")? } else { 1e-6 };
             Ok(Value::Bool((x - y).abs() <= eps))
         }
-        "log10" => { arity!(1); Ok(Value::Float(need_num_an(a, 0, "LOG10")?.log10())) }
+        "log10" => { arity!(1); Ok(Value::Float(a_num(a, 0, "LOG10")?.log10())) }
         // --- Perlin-Noise (deterministisch, Wert in ~[-1, 1]) ---
-        "noise" => { arity!(1); Ok(Value::Float(perlin3(need_num_an(a, 0, "NOISE")?, 0.0, 0.0))) }
-        "noise2" => { arity!(2); Ok(Value::Float(perlin3(need_num_an(a, 0, "NOISE2")?, need_num_an(a, 1, "NOISE2")?, 0.0))) }
-        "noise3" => { arity!(3); Ok(Value::Float(perlin3(need_num_an(a, 0, "NOISE3")?, need_num_an(a, 1, "NOISE3")?, need_num_an(a, 2, "NOISE3")?))) }
+        "noise" => { arity!(1); Ok(Value::Float(perlin3(a_num(a, 0, "NOISE")?, 0.0, 0.0))) }
+        "noise2" => { arity!(2); Ok(Value::Float(perlin3(a_num(a, 0, "NOISE2")?, a_num(a, 1, "NOISE2")?, 0.0))) }
+        "noise3" => { arity!(3); Ok(Value::Float(perlin3(a_num(a, 0, "NOISE3")?, a_num(a, 1, "NOISE3")?, a_num(a, 2, "NOISE3")?))) }
         "fbm" => {
             // FBM(x, y, octaves): fraktales 2D-Noise (Lacunarity 2.0, Gain 0.5).
             arity!(3);
-            let (x, y) = (need_num_an(a, 0, "FBM")?, need_num_an(a, 1, "FBM")?);
-            let oct = crate::argument::bereich(need_int_an(a, 2, "FBM")? as f64, 1.0, 12.0, "FBM", "octaves")? as i64;
+            let (x, y) = (a_num(a, 0, "FBM")?, a_num(a, 1, "FBM")?);
+            let oct = crate::argument::bereich(a_int(a, 2, "FBM")? as f64, 1.0, 12.0, "FBM", "octaves")? as i64;
             Ok(Value::Float(fbm3(x, y, 0.0, oct)))
         }
         "fbm3" => {
             arity!(4);
-            let (x, y, z) = (need_num_an(a, 0, "FBM3")?, need_num_an(a, 1, "FBM3")?, need_num_an(a, 2, "FBM3")?);
-            let oct = crate::argument::bereich(need_int_an(a, 3, "FBM3")? as f64, 1.0, 12.0, "FBM3", "octaves")? as i64;
+            let (x, y, z) = (a_num(a, 0, "FBM3")?, a_num(a, 1, "FBM3")?, a_num(a, 2, "FBM3")?);
+            let oct = crate::argument::bereich(a_int(a, 3, "FBM3")? as f64, 1.0, 12.0, "FBM3", "octaves")? as i64;
             Ok(Value::Float(fbm3(x, y, z, oct)))
         }
         // --- Laufzeit-Typen ---
@@ -2006,10 +2003,10 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "isstr" => { arity!(1); Ok(Value::Bool(matches!(a[0], Value::Str(_)))) }
         "isbool" => { arity!(1); Ok(Value::Bool(matches!(a[0], Value::Bool(_)))) }
         // --- Encoding / Hash ---
-        "base64_encode" => { arity!(1); Ok(Value::str_rc(b64_encode(need_str_an(a, 0, "BASE64_ENCODE")?.as_bytes()))) }
+        "base64_encode" => { arity!(1); Ok(Value::str_rc(b64_encode(a_text(a, 0, "BASE64_ENCODE")?.as_bytes()))) }
         "base64_decode" => {
             arity!(1);
-            let bytes = b64_decode(need_str_an(a, 0, "BASE64_DECODE")?)?;
+            let bytes = b64_decode(a_text(a, 0, "BASE64_DECODE")?)?;
             match String::from_utf8(bytes) {
                 Ok(s) => Ok(Value::str_rc(&s)),
                 Err(_) => err("BASE64_DECODE: dekodierte Bytes sind kein gueltiges UTF-8".to_string()),
@@ -2022,13 +2019,13 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // schon BASE64_ENCODE-Ausgaben stehen (Savegames, Cloud-Slots).
         "compress$" => {
             arity!(1);
-            let raw = need_str_an(a, 0, "COMPRESS$")?;
+            let raw = a_text(a, 0, "COMPRESS$")?;
             let packed = miniz_oxide::deflate::compress_to_vec(raw.as_bytes(), 6);
             Ok(Value::str_rc(b64_encode(&packed)))
         }
         "decompress$" => {
             arity!(1);
-            let bytes = b64_decode(need_str_an(a, 0, "DECOMPRESS$")?)?;
+            let bytes = b64_decode(a_text(a, 0, "DECOMPRESS$")?)?;
             let raw = miniz_oxide::inflate::decompress_to_vec(&bytes)
                 .map_err(|_| "DECOMPRESS$: Daten sind nicht mit COMPRESS$ gepackt".to_string())?;
             match String::from_utf8(raw) {
@@ -2039,73 +2036,73 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // Rechtschreibung (rechtschreibung.rs): ein Woerterbuch ist ein Handle.
         "spell_load" => {
             arity!(1, 2);
-            let dic = need_str_an(a, 0, "SPELL_LOAD")?;
-            let aff = if a.len() > 1 { need_str_an(a, 1, "SPELL_LOAD")? } else { "" };
+            let dic = a_text(a, 0, "SPELL_LOAD")?;
+            let aff = if a.len() > 1 { a_text(a, 1, "SPELL_LOAD")? } else { "" };
             Ok(Value::Int(crate::rechtschreibung::laden(dic, aff)?))
         }
         "spell_system" => {
             arity!(1);
-            Ok(Value::Int(crate::rechtschreibung::system(need_str_an(a, 0, "SPELL_SYSTEM")?)?))
+            Ok(Value::Int(crate::rechtschreibung::system(a_text(a, 0, "SPELL_SYSTEM")?)?))
         }
         "spell_languages" => { arity!(0); Ok(new_str_array(crate::rechtschreibung::sprachen())) }
         "spell_language$" => {
             arity!(1);
-            Ok(Value::str_rc(crate::rechtschreibung::sprache(need_int_an(a, 0, "SPELL_LANGUAGE$")?)?))
+            Ok(Value::str_rc(crate::rechtschreibung::sprache(a_int(a, 0, "SPELL_LANGUAGE$")?)?))
         }
         "spell_check" => {
             arity!(2);
-            Ok(Value::Bool(crate::rechtschreibung::pruefen(need_int_an(a, 0, "SPELL_CHECK")?, need_str_an(a, 1, "SPELL_CHECK")?)?))
+            Ok(Value::Bool(crate::rechtschreibung::pruefen(a_int(a, 0, "SPELL_CHECK")?, a_text(a, 1, "SPELL_CHECK")?)?))
         }
         "spell_suggest" => {
             arity!(2, 3);
-            let max = if a.len() > 2 { need_int_an(a, 2, "SPELL_SUGGEST")? } else { 8 };
+            let max = if a.len() > 2 { a_int(a, 2, "SPELL_SUGGEST")? } else { 8 };
             if max < 1 { return err(format!("SPELL_SUGGEST: hoechstens {} Vorschlaege -- erwartet 1 oder mehr", max)); }
-            Ok(new_str_array(crate::rechtschreibung::vorschlaege(need_int_an(a, 0, "SPELL_SUGGEST")?, need_str_an(a, 1, "SPELL_SUGGEST")?, max as usize)?))
+            Ok(new_str_array(crate::rechtschreibung::vorschlaege(a_int(a, 0, "SPELL_SUGGEST")?, a_text(a, 1, "SPELL_SUGGEST")?, max as usize)?))
         }
         "spell_ignore" => {
             arity!(2);
-            crate::rechtschreibung::ignorieren(need_int_an(a, 0, "SPELL_IGNORE")?, need_str_an(a, 1, "SPELL_IGNORE")?)?;
+            crate::rechtschreibung::ignorieren(a_int(a, 0, "SPELL_IGNORE")?, a_text(a, 1, "SPELL_IGNORE")?)?;
             Ok(Value::Nil)
         }
         "spell_errors" => {
             arity!(2);
-            let f = crate::rechtschreibung::fehler(need_int_an(a, 0, "SPELL_ERRORS")?, need_str_an(a, 1, "SPELL_ERRORS")?)?;
+            let f = crate::rechtschreibung::fehler(a_int(a, 0, "SPELL_ERRORS")?, a_text(a, 1, "SPELL_ERRORS")?)?;
             let starts = new_int_array(f.iter().map(|x| x.0 as i64).collect());
             let laengen = new_int_array(f.iter().map(|x| x.1 as i64).collect());
             Ok(Value::Tuple(Rc::new(vec![starts, laengen])))
         }
         "spell_free" => {
             arity!(1);
-            crate::rechtschreibung::freigeben(need_int_an(a, 0, "SPELL_FREE")?)?;
+            crate::rechtschreibung::freigeben(a_int(a, 0, "SPELL_FREE")?)?;
             Ok(Value::Nil)
         }
-        "crc32" => { arity!(1); Ok(Value::Int(crc32(need_str_an(a, 0, "CRC32")?.as_bytes()) as i64)) }
-        "hash" => { arity!(1); Ok(Value::Int(fnv1a64(need_str_an(a, 0, "HASH")?.as_bytes()) as i64)) }
-        "red" => { arity!(1); Ok(Value::Int((need_int_an(a, 0, "RED")? >> 16) & 0xFF)) }
-        "green" => { arity!(1); Ok(Value::Int((need_int_an(a, 0, "GREEN")? >> 8) & 0xFF)) }
-        "blue" => { arity!(1); Ok(Value::Int(need_int_an(a, 0, "BLUE")? & 0xFF)) }
+        "crc32" => { arity!(1); Ok(Value::Int(crc32(a_text(a, 0, "CRC32")?.as_bytes()) as i64)) }
+        "hash" => { arity!(1); Ok(Value::Int(fnv1a64(a_text(a, 0, "HASH")?.as_bytes()) as i64)) }
+        "red" => { arity!(1); Ok(Value::Int((a_int(a, 0, "RED")? >> 16) & 0xFF)) }
+        "green" => { arity!(1); Ok(Value::Int((a_int(a, 0, "GREEN")? >> 8) & 0xFF)) }
+        "blue" => { arity!(1); Ok(Value::Int(a_int(a, 0, "BLUE")? & 0xFF)) }
         "alpha" => {
             // Alpha-Anteil einer Farbe. Oberes Byte; 0 == deckend -> 255
             // (passend zur Zeichen-Semantik, siehe col() in graphics.rs).
             arity!(1);
-            Ok(Value::Int(crate::farbraum::rgba(need_int_an(a, 0, "ALPHA")?)[3] as i64))
+            Ok(Value::Int(crate::farbraum::rgba(a_int(a, 0, "ALPHA")?)[3] as i64))
         }
         "color_lerp" => {
             arity!(3);
-            let c1 = need_int_an(a, 0, "COLOR_LERP")?;
-            let c2 = need_int_an(a, 1, "COLOR_LERP")?;
-            let t = need_num_an(a, 2, "COLOR_LERP")?;
+            let c1 = a_int(a, 0, "COLOR_LERP")?;
+            let c2 = a_int(a, 1, "COLOR_LERP")?;
+            let t = a_num(a, 2, "COLOR_LERP")?;
             // Samt Deckkraft (farbraum::mischen); bis 2026.54 fiel sie weg --
             // zwei halb durchsichtige Farben ergaben eine deckende (Bericht 2, B6).
             Ok(Value::Int(crate::farbraum::mischen(c1, c2, t)))
         }
         "hsv" => {
             arity!(3);
-            let h = need_num_an(a, 0, "HSV")?.rem_euclid(360.0);
+            let h = a_num(a, 0, "HSV")?.rem_euclid(360.0);
             // Der Farbton laeuft im Kreis; s und v sind Anteile 0..1 und
             // melden sich ausserhalb (bis 2026.54 still geklemmt, Regel 13).
-            let s = crate::argument::bereich(need_num_an(a, 1, "HSV")?, 0.0, 1.0, "HSV", "s")?;
-            let v = crate::argument::bereich(need_num_an(a, 2, "HSV")?, 0.0, 1.0, "HSV", "v")?;
+            let s = crate::argument::bereich(a_num(a, 1, "HSV")?, 0.0, 1.0, "HSV", "s")?;
+            let v = crate::argument::bereich(a_num(a, 2, "HSV")?, 0.0, 1.0, "HSV", "v")?;
             let c = v * s;
             let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
             let m = v - c;
@@ -2129,10 +2126,10 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             if a.len() < 2 || a.len() > 3 {
                 return err(format!("{}: erwartet 2 bis 3 Argumente, erhalten {}", fn_, a.len()));
             }
-            let s = need_str_an(a, 0, fn_)?;
-            let n = need_int_an(a, 1, fn_)?.max(0) as usize;
+            let s = a_text(a, 0, fn_)?;
+            let n = a_int(a, 1, fn_)?.max(0) as usize;
             let fill = if a.len() == 3 {
-                let f = need_str_an(a, 2, fn_)?;
+                let f = a_text(a, 2, fn_)?;
                 f.chars().next().unwrap_or(' ')
             } else { ' ' };
             let count = s.chars().count();
@@ -2142,11 +2139,11 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let left = name.starts_with("padl");
             Ok(Value::str_rc(&if left { format!("{}{}", pad, s) } else { format!("{}{}", s, pad) }))
         }
-        "format$" => { arity!(2); format_one(need_str_an(a, 1, "FORMAT$")?, &a[0]) }
+        "format$" => { arity!(2); format_one(a_text(a, 1, "FORMAT$")?, &a[0]) }
         "repeat$" => {
             arity!(2);
-            let s = need_str_an(a, 0, "REPEAT$")?;
-            let n = need_int_an(a, 1, "REPEAT$")?;
+            let s = a_text(a, 0, "REPEAT$")?;
+            let n = a_int(a, 1, "REPEAT$")?;
             if n < 0 { return err(format!("REPEAT$: count muss >= 0 sein, erhalten {}", n)); }
             let n = n as usize;
             text_laenge_pruefen("REPEAT$", s.len().checked_mul(n))?;
@@ -2154,7 +2151,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "space$" | "space" => {
             arity!(1);
-            let n = need_int_an(a, 0, "SPACE$")?;
+            let n = a_int(a, 0, "SPACE$")?;
             if n < 0 { return err(format!("SPACE$: n muss >= 0 sein, erhalten {}", n)); }
             let n = n as usize;
             text_laenge_pruefen("SPACE$", Some(n))?;
@@ -2162,14 +2159,14 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "hex$" | "hex" => {
             arity!(1);
-            let n = need_int_an(a, 0, "HEX$")?;
+            let n = a_int(a, 0, "HEX$")?;
             Ok(Value::str_rc(&if n < 0 { format!("-{:X}", -n) } else { format!("{:X}", n) }))
         }
         // --- Map ---
         "mapput" => {
             arity!(3);
             if let Value::Map(m) = &a[0] {
-                let k = need_str_an(a, 1, "MAPPUT")?;
+                let k = a_text(a, 1, "MAPPUT")?;
                 let v = coerce_map_value(&a[2], &m.borrow().value_type, "MAPPUT")?;
                 m.borrow_mut().put_str(k, v);
                 Ok(Value::Nil)
@@ -2178,27 +2175,27 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "mapget" => {
             arity!(2);
             if let Value::Map(m) = &a[0] {
-                let k = need_str_an(a, 1, "MAPGET")?;
+                let k = a_text(a, 1, "MAPGET")?;
                 m.borrow().get(k).cloned().ok_or_else(|| format!("MAPGET: Schluessel '{}' nicht in Map", k))
             } else { err(crate::argument::erwartet("MAPGET", "MAP", Some(1), &a[0])) }
         }
         "mapgetor" => {
             arity!(3);
             if let Value::Map(m) = &a[0] {
-                let k = need_str_an(a, 1, "MAPGETOR")?;
+                let k = a_text(a, 1, "MAPGETOR")?;
                 Ok(m.borrow().get(k).cloned().unwrap_or_else(|| a[2].clone()))
             } else { err(crate::argument::erwartet("MAPGETOR", "MAP", Some(1), &a[0])) }
         }
         "maphas" => {
             arity!(2);
             if let Value::Map(m) = &a[0] {
-                Ok(Value::Bool(m.borrow().get(need_str_an(a, 1, "MAPHAS")?).is_some()))
+                Ok(Value::Bool(m.borrow().get(a_text(a, 1, "MAPHAS")?).is_some()))
             } else { err(crate::argument::erwartet("MAPHAS", "MAP", Some(1), &a[0])) }
         }
         "mapremove" => {
             arity!(2);
             if let Value::Map(m) = &a[0] {
-                Ok(Value::Bool(m.borrow_mut().remove(need_str_an(a, 1, "MAPREMOVE")?)))
+                Ok(Value::Bool(m.borrow_mut().remove(a_text(a, 1, "MAPREMOVE")?)))
             } else { err(crate::argument::erwartet("MAPREMOVE", "MAP", Some(1), &a[0])) }
         }
         "mapsize" => {
@@ -2414,7 +2411,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             if let Value::Array(arr) = &a[0] {
                 let mut b = arr.borrow_mut();
                 if b.dims.len() != 1 { return err("ARRAY_INSERT: nur 1D-Arrays".to_string()); }
-                let idx = need_int_an(a, 1, "ARRAY_INSERT")?;
+                let idx = a_int(a, 1, "ARRAY_INSERT")?;
                 let v = coerce_elem(a[2].clone(), &b.element_type, "ARRAY_INSERT")?;
                 let n = b.cells.len() as i64;
                 let lo = b.unten_von(0);
@@ -2428,7 +2425,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(2);
             if let Value::Array(arr) = &a[0] {
                 { let b = arr.borrow(); if b.dims.len() != 1 { return err("ARRAY_REMOVE_AT: nur 1D-Arrays".to_string()); } }
-                let idx = need_int_an(a, 1, "ARRAY_REMOVE_AT")?;
+                let idx = a_int(a, 1, "ARRAY_REMOVE_AT")?;
                 let mut b = arr.borrow_mut();
                 let n = b.cells.len() as i64;
                 let lo = b.unten_von(0);
@@ -2445,7 +2442,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(2);
             if let Value::Array(arr) = &a[0] {
                 let et = { let b = arr.borrow(); if b.dims.len() != 1 { return err("REDIM: nur 1D-Arrays".to_string()); } b.element_type.clone() };
-                let new_len = need_int_an(a, 1, "REDIM")?;
+                let new_len = a_int(a, 1, "REDIM")?;
                 if new_len < 0 { return err("REDIM: Groesse darf nicht negativ sein".to_string()); }
                 elemente_pruefen("REDIM", new_len)?;
                 let mut b = arr.borrow_mut();
@@ -2468,15 +2465,15 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // --- Strings ---
         "left$" | "left" => {
             arity!(2);
-            let s = need_str_an(a, 0, "LEFT$")?;
-            let n = need_int_an(a, 1, "LEFT$")?.max(0) as usize;
+            let s = a_text(a, 0, "LEFT$")?;
+            let n = a_int(a, 1, "LEFT$")?.max(0) as usize;
             text_anmelden(&a[0]);
             Ok(Value::str_stueck(&s[..zeichen_stelle(s, n)]))
         }
         "right$" | "right" => {
             arity!(2);
-            let s = need_str_an(a, 0, "RIGHT$")?;
-            let n = need_int_an(a, 1, "RIGHT$")?;
+            let s = a_text(a, 0, "RIGHT$")?;
+            let n = a_int(a, 1, "RIGHT$")?;
             if n <= 0 { return Ok(Value::str_rc("")); }
             text_anmelden(&a[0]);
             let anzahl = zeichen_zahl(s);
@@ -2485,14 +2482,14 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "mid$" | "mid" => {
             if a.len() < 2 || a.len() > 3 { return err(format!("MID$: erwartet 2 bis 3 Argumente, erhalten {}", a.len())); }
-            let s = need_str_an(a, 0, "MID$")?;
-            let start = need_int_an(a, 1, "MID$")?.max(0) as usize;
+            let s = a_text(a, 0, "MID$")?;
+            let start = a_int(a, 1, "MID$")?.max(0) as usize;
             text_anmelden(&a[0]);
             // Hinter dem Ende beginnt der leere Rest -- wie vorher, als die
             // Stelle auf die Zeichenzahl geklemmt wurde.
             let rest = &s[zeichen_stelle(s, start)..];
             if a.len() == 3 {
-                let cnt = need_int_an(a, 2, "MID$")?.max(0) as usize;
+                let cnt = a_int(a, 2, "MID$")?.max(0) as usize;
                 Ok(Value::str_stueck(&rest[..zeichen_stelle(rest, cnt)]))
             } else {
                 Ok(Value::str_rc(rest))
@@ -2503,9 +2500,9 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             if a.len() == 3 && matches!(a[0], Value::Int(_)) && matches!(a[1], Value::Str(_)) {
                 return err("INSTR: die Startstelle steht in Drachenhauch HINTEN -- INSTR(text, suche, start), und gezaehlt wird ab 0 (nicht gefunden = -1)".to_string());
             }
-            let hay = need_str_an(a, 0, "INSTR")?;
-            let needle = need_str_an(a, 1, "INSTR")?;
-            let start = if a.len() == 3 { need_int_an(a, 2, "INSTR")?.max(0) as usize } else { 0 };
+            let hay = a_text(a, 0, "INSTR")?;
+            let needle = a_text(a, 1, "INSTR")?;
+            let start = if a.len() == 3 { a_int(a, 2, "INSTR")?.max(0) as usize } else { 0 };
             text_anmelden(&a[0]);
             // 0-basiert in *Zeichen*. Gesucht wird auf den Bytes (ein Treffer
             // in UTF-8 ist immer einer auf Zeichengrenzen), die Stelle dann in
@@ -2529,11 +2526,11 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // ohne den Befehl brauchte ein Umbruch an der letzten Wortgrenze
             // eine eigene Schleife.
             if a.len() < 2 || a.len() > 3 { return err(format!("INSTRREV: erwartet 2 bis 3 Argumente, erhalten {}", a.len())); }
-            let hay = need_str_an(a, 0, "INSTRREV")?;
-            let needle = need_str_an(a, 1, "INSTRREV")?;
+            let hay = a_text(a, 0, "INSTRREV")?;
+            let needle = a_text(a, 1, "INSTRREV")?;
             text_anmelden(&a[0]);
             let bis = if a.len() == 3 {
-                let s = need_int_an(a, 2, "INSTRREV")?;
+                let s = a_int(a, 2, "INSTRREV")?;
                 if s < 0 { return Ok(Value::Int(-1)); }
                 zeichen_stelle(hay, s as usize)
             } else { hay.len() };
@@ -2544,16 +2541,16 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "replace$" | "replace" => {
             arity!(3);
-            let s = need_str_an(a, 0, "REPLACE$")?;
-            let old = need_str_an(a, 1, "REPLACE$")?;
-            let new = need_str_an(a, 2, "REPLACE$")?;
+            let s = a_text(a, 0, "REPLACE$")?;
+            let old = a_text(a, 1, "REPLACE$")?;
+            let new = a_text(a, 2, "REPLACE$")?;
             Ok(Value::str_rc(&if old.is_empty() { s.to_string() } else { s.replace(old, new) }))
         }
-        "trim$" | "trim" => { arity!(1); Ok(Value::str_rc(need_str_an(a, 0, "TRIM$")?.trim())) }
+        "trim$" | "trim" => { arity!(1); Ok(Value::str_rc(a_text(a, 0, "TRIM$")?.trim())) }
         "split$" | "split" => {
             arity!(2);
-            let s = need_str_an(a, 0, "SPLIT$")?;
-            let delim = need_str_an(a, 1, "SPLIT$")?;
+            let s = a_text(a, 0, "SPLIT$")?;
+            let delim = a_text(a, 1, "SPLIT$")?;
             let parts: Vec<String> = if delim.is_empty() {
                 s.chars().map(|c| c.to_string()).collect()
             } else {
@@ -2571,21 +2568,21 @@ fn call_inner(name: &str, a: &[Value]) -> R {
                 if arr.cells.iter().any(|v| !matches!(v, Value::Str(_) | Value::Int(_) | Value::Float(_) | Value::Bool(_))) {
                     return err("JOIN$: Feld aus Texten, Zahlen oder Wahrheitswerten noetig".to_string());
                 }
-                let delim = need_str_an(a, 1, "JOIN$")?;
+                let delim = a_text(a, 1, "JOIN$")?;
                 let parts: Vec<String> = arr.cells.iter().map(|v| match v { Value::Str(s) => s.to_string(), o => o.fmt() }).collect();
                 Ok(Value::str_rc(&parts.join(delim)))
             } else { err("JOIN$: erwartet ein Feld".to_string()) }
         }
         // --- String-Erweiterungen (WP3) ---
-        "ltrim$" | "ltrim" => { arity!(1); Ok(Value::str_rc(need_str_an(a, 0, "LTRIM$")?.trim_start())) }
-        "rtrim$" | "rtrim" => { arity!(1); Ok(Value::str_rc(need_str_an(a, 0, "RTRIM$")?.trim_end())) }
+        "ltrim$" | "ltrim" => { arity!(1); Ok(Value::str_rc(a_text(a, 0, "LTRIM$")?.trim_start())) }
+        "rtrim$" | "rtrim" => { arity!(1); Ok(Value::str_rc(a_text(a, 0, "RTRIM$")?.trim_end())) }
         "text_visual$" => {
             // Der Text so, wie er dasteht: Rechts-nach-links-Stuecke umgedreht,
             // Arabisch in seinen Formen. Fuer eigene Ausgaben (PDF, Dateien).
             arity!(1, 2);
-            let s = need_str_an(a, 0, "TEXT_VISUAL$")?;
+            let s = a_text(a, 0, "TEXT_VISUAL$")?;
             let aus = if a.len() == 2 {
-                match need_str_an(a, 1, "TEXT_VISUAL$")?.to_lowercase().as_str() {
+                match a_text(a, 1, "TEXT_VISUAL$")?.to_lowercase().as_str() {
                     "auto" | "" => crate::schreibrichtung::anzeige(&s),
                     "rtl" | "rechts" | "right" => crate::schreibrichtung::anzeige_mit(&s, true),
                     "ltr" | "links" | "left" => crate::schreibrichtung::anzeige_mit(&s, false),
@@ -2594,21 +2591,21 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             } else { crate::schreibrichtung::anzeige(&s) };
             Ok(Value::str_rc(aus))
         }
-        "reverse$" => { arity!(1); Ok(Value::str_rc(need_str_an(a, 0, "REVERSE$")?.chars().rev().collect::<String>())) }
-        "startswith" => { arity!(2); Ok(Value::Bool(need_str_an(a, 0, "STARTSWITH")?.starts_with(need_str_an(a, 1, "STARTSWITH")?))) }
-        "endswith" => { arity!(2); Ok(Value::Bool(need_str_an(a, 0, "ENDSWITH")?.ends_with(need_str_an(a, 1, "ENDSWITH")?))) }
-        "contains" => { arity!(2); Ok(Value::Bool(need_str_an(a, 0, "CONTAINS")?.contains(need_str_an(a, 1, "CONTAINS")?))) }
+        "reverse$" => { arity!(1); Ok(Value::str_rc(a_text(a, 0, "REVERSE$")?.chars().rev().collect::<String>())) }
+        "startswith" => { arity!(2); Ok(Value::Bool(a_text(a, 0, "STARTSWITH")?.starts_with(a_text(a, 1, "STARTSWITH")?))) }
+        "endswith" => { arity!(2); Ok(Value::Bool(a_text(a, 0, "ENDSWITH")?.ends_with(a_text(a, 1, "ENDSWITH")?))) }
+        "contains" => { arity!(2); Ok(Value::Bool(a_text(a, 0, "CONTAINS")?.contains(a_text(a, 1, "CONTAINS")?))) }
         "count" => {
             // COUNT(text$, teil$) -> Anzahl nicht-ueberlappender Vorkommen.
             arity!(2);
-            let hay = need_str_an(a, 0, "COUNT")?;
-            let needle = need_str_an(a, 1, "COUNT")?;
+            let hay = a_text(a, 0, "COUNT")?;
+            let needle = a_text(a, 1, "COUNT")?;
             Ok(Value::Int(if needle.is_empty() { 0 } else { hay.matches(needle).count() as i64 }))
         }
         "title$" | "title" => {
             // TITLE$(s$) -> Anfangsbuchstabe jedes Wortes gross, Rest klein.
             arity!(1);
-            let s = need_str_an(a, 0, "TITLE$")?;
+            let s = a_text(a, 0, "TITLE$")?;
             let mut out = String::with_capacity(s.len());
             let mut start = true;   // Wortanfang
             for ch in s.chars() {
@@ -2632,7 +2629,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(1);
             let art = name.trim_end_matches('$');
             let f = match art { "camel" => "CAMEL$", "snake" => "SNAKE$", _ => "PASCAL$" };
-            let woerter = woerter_fuer_bezeichner(need_str_an(a, 0, f)?);
+            let woerter = woerter_fuer_bezeichner(a_text(a, 0, f)?);
             let gross = |w: &str| -> String {
                 let mut c = w.chars();
                 match c.next() {
@@ -2653,10 +2650,10 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // `links` (ab Zeichen `ab`, 0-basiert wie MID$) und dem naechsten
             // `rechts` danach steht; "" wenn eins fehlt.
             if a.len() < 3 || a.len() > 4 { return Err(crate::vm::falsche_argumente("BETWEEN$", a.len())); }
-            let s = need_str_an(a, 0, "BETWEEN$")?;
-            let (l, r) = (need_str_an(a, 1, "BETWEEN$")?, need_str_an(a, 2, "BETWEEN$")?);
+            let s = a_text(a, 0, "BETWEEN$")?;
+            let (l, r) = (a_text(a, 1, "BETWEEN$")?, a_text(a, 2, "BETWEEN$")?);
             if l.is_empty() || r.is_empty() { return Err("BETWEEN$: die Markierungen duerfen nicht leer sein".into()); }
-            let ab = if a.len() == 4 { need_int_an(a, 3, "BETWEEN$")?.max(0) as usize } else { 0 };
+            let ab = if a.len() == 4 { a_int(a, 3, "BETWEEN$")?.max(0) as usize } else { 0 };
             text_anmelden(&a[0]);
             let start = zeichen_stelle(s, ab);
             Ok(Value::str_rc(match zwischen(s, start, l, r) {
@@ -2668,9 +2665,9 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // REPLACE_BETWEEN$(text$, links$, rechts$, neu$) -> jedes Stueck
             // zwischen links und rechts ersetzt; die Markierungen bleiben.
             arity!(4);
-            let s = need_str_an(a, 0, "REPLACE_BETWEEN$")?;
-            let (l, r) = (need_str_an(a, 1, "REPLACE_BETWEEN$")?, need_str_an(a, 2, "REPLACE_BETWEEN$")?);
-            let neu = need_str_an(a, 3, "REPLACE_BETWEEN$")?;
+            let s = a_text(a, 0, "REPLACE_BETWEEN$")?;
+            let (l, r) = (a_text(a, 1, "REPLACE_BETWEEN$")?, a_text(a, 2, "REPLACE_BETWEEN$")?);
+            let neu = a_text(a, 3, "REPLACE_BETWEEN$")?;
             if l.is_empty() || r.is_empty() { return Err("REPLACE_BETWEEN$: die Markierungen duerfen nicht leer sein".into()); }
             let mut out = String::with_capacity(s.len());
             let mut pos = 0;
@@ -2687,28 +2684,28 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // NOSPACES$(s$) -> ohne jeden Leerraum (Leerzeichen, Tabulator,
             // Umbruch) -- fuer Eingaben wie "12 34 56" oder "DE89 3704 ...".
             arity!(1);
-            let s = need_str_an(a, 0, "NOSPACES$")?;
+            let s = a_text(a, 0, "NOSPACES$")?;
             Ok(Value::str_rc(s.chars().filter(|c| !c.is_whitespace()).collect::<String>()))
         }
         "bin$" | "bin" => {
             arity!(1);
-            let n = need_int_an(a, 0, "BIN$")?;
+            let n = a_int(a, 0, "BIN$")?;
             Ok(Value::str_rc(&if n < 0 { format!("-{:b}", (n as i128).unsigned_abs()) } else { format!("{:b}", n) }))
         }
         "oct$" | "oct" => {
             arity!(1);
-            let n = need_int_an(a, 0, "OCT$")?;
+            let n = a_int(a, 0, "OCT$")?;
             Ok(Value::str_rc(&if n < 0 { format!("-{:o}", (n as i128).unsigned_abs()) } else { format!("{:o}", n) }))
         }
-        "isnumeric" => { arity!(1); Ok(Value::Bool(parse_number(need_str_an(a, 0, "ISNUMERIC")?).is_some())) }
+        "isnumeric" => { arity!(1); Ok(Value::Bool(parse_number(a_text(a, 0, "ISNUMERIC")?).is_some())) }
         "tryval" => {
             arity!(2);
-            let s = need_str_an(a, 0, "TRYVAL")?;
+            let s = a_text(a, 0, "TRYVAL")?;
             if !is_num(&a[1]) { return err("TRYVAL: default muss eine Zahl sein".to_string()); }
             Ok(parse_number(s).unwrap_or_else(|| a[1].clone()))
         }
         // ===== Modul: vec2 =====
-        "vec2_new" => { arity!(2); Ok(Value::Vec2(need_num_an(a, 0, "VEC2_NEW")?, need_num_an(a, 1, "VEC2_NEW")?)) }
+        "vec2_new" => { arity!(2); Ok(Value::Vec2(a_num(a, 0, "VEC2_NEW")?, a_num(a, 1, "VEC2_NEW")?)) }
         "vec2_zero" => { arity!(0); Ok(Value::Vec2(0.0, 0.0)) }
         "vec2_x" => { arity!(1); Ok(Value::Float(vec2(&a[0], "VEC2_X")?.0)) }
         "vec2_y" => { arity!(1); Ok(Value::Float(vec2(&a[0], "VEC2_Y")?.1)) }
@@ -2723,7 +2720,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "vec2_cross" => { arity!(2); let (ax, ay) = vec2(&a[0], "VEC2_CROSS")?; let (bx, by) = vec2(&a[1], "VEC2_CROSS")?; Ok(Value::Float(ax * by - ay * bx)) }
         "vec2_distance" => { arity!(2); let (ax, ay) = vec2(&a[0], "VEC2_DISTANCE")?; let (bx, by) = vec2(&a[1], "VEC2_DISTANCE")?; Ok(Value::Float((ax - bx).hypot(ay - by))) }
         "vec2_lerp" => {
-            arity!(3); let (ax, ay) = vec2(&a[0], "VEC2_LERP")?; let (bx, by) = vec2(&a[1], "VEC2_LERP")?; let t = need_num_an(a, 2, "VEC2_LERP")?;
+            arity!(3); let (ax, ay) = vec2(&a[0], "VEC2_LERP")?; let (bx, by) = vec2(&a[1], "VEC2_LERP")?; let t = a_num(a, 2, "VEC2_LERP")?;
             Ok(Value::Vec2(ax + (bx - ax) * t, ay + (by - ay) * t))
         }
         "vec2_perp" => { arity!(1); let (x, y) = vec2(&a[0], "VEC2_PERP")?; Ok(Value::Vec2(-y, x)) }
@@ -2735,7 +2732,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             Ok(Value::Vec2(vx - 2.0 * dot * nx, vy - 2.0 * dot * ny))
         }
         "vec2_angle" => { arity!(1); let (x, y) = vec2(&a[0], "VEC2_ANGLE")?; Ok(Value::Float(y.atan2(x))) }
-        "vec2_from_angle" => { arity!(2); let an = need_num_an(a, 0, "VEC2_FROM_ANGLE")?; let len = need_num_an(a, 1, "VEC2_FROM_ANGLE")?; Ok(Value::Vec2(an.cos() * len, an.sin() * len)) }
+        "vec2_from_angle" => { arity!(2); let an = a_num(a, 0, "VEC2_FROM_ANGLE")?; let len = a_num(a, 1, "VEC2_FROM_ANGLE")?; Ok(Value::Vec2(an.cos() * len, an.sin() * len)) }
 
         // ===== Modul: m3d (VEC3/VEC4/QUAT/MAT4) =====
         // --- VEC3 ---
@@ -2806,61 +2803,61 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "mat4_transform_vec4" => { arity!(2); let m=mat4_arr(&a[0],"MAT4_TRANSFORM_VEC4")?; let v=vec4(&a[1],"MAT4_TRANSFORM_VEC4")?; let (x,y,z,w)=m3_transform4(&m, v.0,v.1,v.2,v.3); Ok(Value::Vec4(x,y,z,w)) }
 
         // ===== Modul: curves =====
-        "curve_lerp" => { arity!(3); let (av, bv, t) = (need_num_an(a, 0, "CURVE_LERP")?, need_num_an(a, 1, "CURVE_LERP")?, need_num_an(a, 2, "CURVE_LERP")?); Ok(Value::Float(av + (bv - av) * t)) }
+        "curve_lerp" => { arity!(3); let (av, bv, t) = (a_num(a, 0, "CURVE_LERP")?, a_num(a, 1, "CURVE_LERP")?, a_num(a, 2, "CURVE_LERP")?); Ok(Value::Float(av + (bv - av) * t)) }
         "curve_smoothstep" => {
-            arity!(3); let (e0, e1, x) = (need_num_an(a, 0, "CURVE_SMOOTHSTEP")?, need_num_an(a, 1, "CURVE_SMOOTHSTEP")?, need_num_an(a, 2, "CURVE_SMOOTHSTEP")?);
+            arity!(3); let (e0, e1, x) = (a_num(a, 0, "CURVE_SMOOTHSTEP")?, a_num(a, 1, "CURVE_SMOOTHSTEP")?, a_num(a, 2, "CURVE_SMOOTHSTEP")?);
             if e1 == e0 { return Ok(Value::Float(0.0)); }
             let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
             Ok(Value::Float(t * t * (3.0 - 2.0 * t)))
         }
         "curve_smootherstep" => {
-            arity!(3); let (e0, e1, x) = (need_num_an(a, 0, "CURVE_SMOOTHERSTEP")?, need_num_an(a, 1, "CURVE_SMOOTHERSTEP")?, need_num_an(a, 2, "CURVE_SMOOTHERSTEP")?);
+            arity!(3); let (e0, e1, x) = (a_num(a, 0, "CURVE_SMOOTHERSTEP")?, a_num(a, 1, "CURVE_SMOOTHERSTEP")?, a_num(a, 2, "CURVE_SMOOTHERSTEP")?);
             if e1 == e0 { return Ok(Value::Float(0.0)); }
             let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
             Ok(Value::Float(t * t * t * (t * (t * 6.0 - 15.0) + 10.0)))
         }
         "curve_bezier" => {
             arity!(5);
-            Ok(Value::Float(bezier_1d(need_num_an(a, 0, "CURVE_BEZIER")?, need_num_an(a, 1, "CURVE_BEZIER")?, need_num_an(a, 2, "CURVE_BEZIER")?, need_num_an(a, 3, "CURVE_BEZIER")?, need_num_an(a, 4, "CURVE_BEZIER")?)))
+            Ok(Value::Float(bezier_1d(a_num(a, 0, "CURVE_BEZIER")?, a_num(a, 1, "CURVE_BEZIER")?, a_num(a, 2, "CURVE_BEZIER")?, a_num(a, 3, "CURVE_BEZIER")?, a_num(a, 4, "CURVE_BEZIER")?)))
         }
         "curve_bezier2" => {
-            arity!(9); let t = need_num_an(a, 0, "CURVE_BEZIER2")?;
-            let x = bezier_1d(t, need_num_an(a, 1, "CURVE_BEZIER2")?, need_num_an(a, 3, "CURVE_BEZIER2")?, need_num_an(a, 5, "CURVE_BEZIER2")?, need_num_an(a, 7, "CURVE_BEZIER2")?);
-            let y = bezier_1d(t, need_num_an(a, 2, "CURVE_BEZIER2")?, need_num_an(a, 4, "CURVE_BEZIER2")?, need_num_an(a, 6, "CURVE_BEZIER2")?, need_num_an(a, 8, "CURVE_BEZIER2")?);
+            arity!(9); let t = a_num(a, 0, "CURVE_BEZIER2")?;
+            let x = bezier_1d(t, a_num(a, 1, "CURVE_BEZIER2")?, a_num(a, 3, "CURVE_BEZIER2")?, a_num(a, 5, "CURVE_BEZIER2")?, a_num(a, 7, "CURVE_BEZIER2")?);
+            let y = bezier_1d(t, a_num(a, 2, "CURVE_BEZIER2")?, a_num(a, 4, "CURVE_BEZIER2")?, a_num(a, 6, "CURVE_BEZIER2")?, a_num(a, 8, "CURVE_BEZIER2")?);
             Ok(Value::Tuple(Rc::new(vec![Value::Float(x), Value::Float(y)])))
         }
         "curve_catmull" => {
             arity!(5);
-            Ok(Value::Float(catmull_1d(need_num_an(a, 0, "CURVE_CATMULL")?, need_num_an(a, 1, "CURVE_CATMULL")?, need_num_an(a, 2, "CURVE_CATMULL")?, need_num_an(a, 3, "CURVE_CATMULL")?, need_num_an(a, 4, "CURVE_CATMULL")?)))
+            Ok(Value::Float(catmull_1d(a_num(a, 0, "CURVE_CATMULL")?, a_num(a, 1, "CURVE_CATMULL")?, a_num(a, 2, "CURVE_CATMULL")?, a_num(a, 3, "CURVE_CATMULL")?, a_num(a, 4, "CURVE_CATMULL")?)))
         }
         "curve_catmull2" => {
-            arity!(9); let t = need_num_an(a, 0, "CURVE_CATMULL2")?;
-            let x = catmull_1d(t, need_num_an(a, 1, "CURVE_CATMULL2")?, need_num_an(a, 3, "CURVE_CATMULL2")?, need_num_an(a, 5, "CURVE_CATMULL2")?, need_num_an(a, 7, "CURVE_CATMULL2")?);
-            let y = catmull_1d(t, need_num_an(a, 2, "CURVE_CATMULL2")?, need_num_an(a, 4, "CURVE_CATMULL2")?, need_num_an(a, 6, "CURVE_CATMULL2")?, need_num_an(a, 8, "CURVE_CATMULL2")?);
+            arity!(9); let t = a_num(a, 0, "CURVE_CATMULL2")?;
+            let x = catmull_1d(t, a_num(a, 1, "CURVE_CATMULL2")?, a_num(a, 3, "CURVE_CATMULL2")?, a_num(a, 5, "CURVE_CATMULL2")?, a_num(a, 7, "CURVE_CATMULL2")?);
+            let y = catmull_1d(t, a_num(a, 2, "CURVE_CATMULL2")?, a_num(a, 4, "CURVE_CATMULL2")?, a_num(a, 6, "CURVE_CATMULL2")?, a_num(a, 8, "CURVE_CATMULL2")?);
             Ok(Value::Tuple(Rc::new(vec![Value::Float(x), Value::Float(y)])))
         }
         "curve_bspline" => {
             arity!(5);
-            Ok(Value::Float(bspline_1d(need_num_an(a, 0, "CURVE_BSPLINE")?, need_num_an(a, 1, "CURVE_BSPLINE")?, need_num_an(a, 2, "CURVE_BSPLINE")?, need_num_an(a, 3, "CURVE_BSPLINE")?, need_num_an(a, 4, "CURVE_BSPLINE")?)))
+            Ok(Value::Float(bspline_1d(a_num(a, 0, "CURVE_BSPLINE")?, a_num(a, 1, "CURVE_BSPLINE")?, a_num(a, 2, "CURVE_BSPLINE")?, a_num(a, 3, "CURVE_BSPLINE")?, a_num(a, 4, "CURVE_BSPLINE")?)))
         }
         "curve_bspline2" => {
-            arity!(9); let t = need_num_an(a, 0, "CURVE_BSPLINE2")?;
-            let x = bspline_1d(t, need_num_an(a, 1, "CURVE_BSPLINE2")?, need_num_an(a, 3, "CURVE_BSPLINE2")?, need_num_an(a, 5, "CURVE_BSPLINE2")?, need_num_an(a, 7, "CURVE_BSPLINE2")?);
-            let y = bspline_1d(t, need_num_an(a, 2, "CURVE_BSPLINE2")?, need_num_an(a, 4, "CURVE_BSPLINE2")?, need_num_an(a, 6, "CURVE_BSPLINE2")?, need_num_an(a, 8, "CURVE_BSPLINE2")?);
+            arity!(9); let t = a_num(a, 0, "CURVE_BSPLINE2")?;
+            let x = bspline_1d(t, a_num(a, 1, "CURVE_BSPLINE2")?, a_num(a, 3, "CURVE_BSPLINE2")?, a_num(a, 5, "CURVE_BSPLINE2")?, a_num(a, 7, "CURVE_BSPLINE2")?);
+            let y = bspline_1d(t, a_num(a, 2, "CURVE_BSPLINE2")?, a_num(a, 4, "CURVE_BSPLINE2")?, a_num(a, 6, "CURVE_BSPLINE2")?, a_num(a, 8, "CURVE_BSPLINE2")?);
             Ok(Value::Tuple(Rc::new(vec![Value::Float(x), Value::Float(y)])))
         }
         "image_gif_delays" => {
             // IMAGE_GIF_DELAYS(pfad$) -> Dauer je Einzelbild in ms, in der
             // Reihenfolge, in der IMAGE_LOAD_GIF die Bilder liefert.
             arity!(1);
-            let pfad = resolve_asset_path(need_str_an(a, 0, "IMAGE_GIF_DELAYS")?);
+            let pfad = resolve_asset_path(a_text(a, 0, "IMAGE_GIF_DELAYS")?);
             datei_da(&pfad, "IMAGE_GIF_DELAYS")?;
             let daten = datei_lesen(&pfad, "IMAGE_GIF_DELAYS")?;
             let d = crate::gifschreiber::dauern(&daten).map_err(|e| format!("IMAGE_GIF_DELAYS: '{}' ist {}", pfad, e))?;
             Ok(new_int_array(d))
         }
         "curve_hermite" => {
-            arity!(5); let t = need_num_an(a, 0, "CURVE_HERMITE")?; let p0 = need_num_an(a, 1, "CURVE_HERMITE")?; let p1 = need_num_an(a, 2, "CURVE_HERMITE")?; let m0 = need_num_an(a, 3, "CURVE_HERMITE")?; let m1 = need_num_an(a, 4, "CURVE_HERMITE")?;
+            arity!(5); let t = a_num(a, 0, "CURVE_HERMITE")?; let p0 = a_num(a, 1, "CURVE_HERMITE")?; let p1 = a_num(a, 2, "CURVE_HERMITE")?; let m0 = a_num(a, 3, "CURVE_HERMITE")?; let m1 = a_num(a, 4, "CURVE_HERMITE")?;
             let t2 = t * t; let t3 = t2 * t;
             let h00 = 2.0 * t3 - 3.0 * t2 + 1.0; let h10 = t3 - 2.0 * t2 + t; let h01 = -2.0 * t3 + 3.0 * t2; let h11 = t3 - t2;
             Ok(Value::Float(h00 * p0 + h10 * m0 + h01 * p1 + h11 * m1))
@@ -2875,8 +2872,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // Klickflaechen, Laender-/Zonen-Karten, Sichtbereiche.
         "physics_point_poly" => {
             arity!(4);
-            let px = need_num_an(a, 0, "PHYSICS_POINT_POLY")?;
-            let py = need_num_an(a, 1, "PHYSICS_POINT_POLY")?;
+            let px = a_num(a, 0, "PHYSICS_POINT_POLY")?;
+            let py = a_num(a, 1, "PHYSICS_POINT_POLY")?;
             let xs = num_array(&a[2], "PHYSICS_POINT_POLY")?;
             let ys = num_array(&a[3], "PHYSICS_POINT_POLY")?;
             if xs.len() != ys.len() {
@@ -3009,7 +3006,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "physics_broad_add" => {
             arity!(4);
             let b = broad_h(&a[0], "PHYSICS_BROAD_ADD")?;
-            let (x, y, r) = (need_num_an(a, 1, "PHYSICS_BROAD_ADD")?, need_num_an(a, 2, "PHYSICS_BROAD_ADD")?, need_num_an(a, 3, "PHYSICS_BROAD_ADD")?);
+            let (x, y, r) = (a_num(a, 1, "PHYSICS_BROAD_ADD")?, a_num(a, 2, "PHYSICS_BROAD_ADD")?, a_num(a, 3, "PHYSICS_BROAD_ADD")?);
             if r < 0.0 { return err("PHYSICS_BROAD_ADD: Radius muss >= 0 sein"); }
             Ok(Value::Int(b.borrow_mut().add(x, y, r)))
         }
@@ -3021,7 +3018,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let fn_ = if name == "physics_broad_pair_a" { "PHYSICS_BROAD_PAIR_A" } else { "PHYSICS_BROAD_PAIR_B" };
             let b = broad_h(&a[0], fn_)?;
             let b = b.borrow();
-            let i = need_int_an(a, 1, fn_)?;
+            let i = a_int(a, 1, fn_)?;
             let pc = b.pair_count();
             if i < 0 || i >= pc {
                 return err(format!("{}: Index {} ausserhalb [0..{}]", fn_, i, pc - 1));
@@ -3039,28 +3036,28 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "phys3d_set_gravity" => {
             arity!(4);
             phys3d_h(&a[0], "PHYS3D_SET_GRAVITY")?.borrow_mut().set_gravity(
-                need_num_an(a, 1, "PHYS3D_SET_GRAVITY")? as f32,
-                need_num_an(a, 2, "PHYS3D_SET_GRAVITY")? as f32,
-                need_num_an(a, 3, "PHYS3D_SET_GRAVITY")? as f32);
+                a_num(a, 1, "PHYS3D_SET_GRAVITY")? as f32,
+                a_num(a, 2, "PHYS3D_SET_GRAVITY")? as f32,
+                a_num(a, 3, "PHYS3D_SET_GRAVITY")? as f32);
             Ok(Value::Nil)
         }
         #[cfg(feature = "physik")]
         "phys3d_add_box" => {
             arity!(9);
             let idx = phys3d_h(&a[0], "PHYS3D_ADD_BOX")?.borrow_mut().add_box(
-                need_num_an(a, 1, "PHYS3D_ADD_BOX")? as f32, need_num_an(a, 2, "PHYS3D_ADD_BOX")? as f32,
-                need_num_an(a, 3, "PHYS3D_ADD_BOX")? as f32, need_num_an(a, 4, "PHYS3D_ADD_BOX")? as f32,
-                need_num_an(a, 5, "PHYS3D_ADD_BOX")? as f32, need_num_an(a, 6, "PHYS3D_ADD_BOX")? as f32,
-                need_flag_an(a, 7, "PHYS3D_ADD_BOX")?, need_num_an(a, 8, "PHYS3D_ADD_BOX")? as f32);
+                a_num(a, 1, "PHYS3D_ADD_BOX")? as f32, a_num(a, 2, "PHYS3D_ADD_BOX")? as f32,
+                a_num(a, 3, "PHYS3D_ADD_BOX")? as f32, a_num(a, 4, "PHYS3D_ADD_BOX")? as f32,
+                a_num(a, 5, "PHYS3D_ADD_BOX")? as f32, a_num(a, 6, "PHYS3D_ADD_BOX")? as f32,
+                a_schalter(a, 7, "PHYS3D_ADD_BOX")?, a_num(a, 8, "PHYS3D_ADD_BOX")? as f32);
             Ok(Value::Int(idx))
         }
         #[cfg(feature = "physik")]
         "phys3d_add_sphere" => {
             arity!(7);
             let idx = phys3d_h(&a[0], "PHYS3D_ADD_SPHERE")?.borrow_mut().add_sphere(
-                need_num_an(a, 1, "PHYS3D_ADD_SPHERE")? as f32, need_num_an(a, 2, "PHYS3D_ADD_SPHERE")? as f32,
-                need_num_an(a, 3, "PHYS3D_ADD_SPHERE")? as f32, need_num_an(a, 4, "PHYS3D_ADD_SPHERE")? as f32,
-                need_flag_an(a, 5, "PHYS3D_ADD_SPHERE")?, need_num_an(a, 6, "PHYS3D_ADD_SPHERE")? as f32);
+                a_num(a, 1, "PHYS3D_ADD_SPHERE")? as f32, a_num(a, 2, "PHYS3D_ADD_SPHERE")? as f32,
+                a_num(a, 3, "PHYS3D_ADD_SPHERE")? as f32, a_num(a, 4, "PHYS3D_ADD_SPHERE")? as f32,
+                a_schalter(a, 5, "PHYS3D_ADD_SPHERE")?, a_num(a, 6, "PHYS3D_ADD_SPHERE")? as f32);
             Ok(Value::Int(idx))
         }
         #[cfg(feature = "physik")]
@@ -3094,8 +3091,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let k = phys3d_koerper(&w, &a[1], "PHYS3D_SET_VEL")?;
             w.set_vel(
                 k,
-                need_num_an(a, 2, "PHYS3D_SET_VEL")? as f32, need_num_an(a, 3, "PHYS3D_SET_VEL")? as f32,
-                need_num_an(a, 4, "PHYS3D_SET_VEL")? as f32);
+                a_num(a, 2, "PHYS3D_SET_VEL")? as f32, a_num(a, 3, "PHYS3D_SET_VEL")? as f32,
+                a_num(a, 4, "PHYS3D_SET_VEL")? as f32);
             Ok(Value::Nil)
         }
         #[cfg(feature = "physik")]
@@ -3105,8 +3102,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let k = phys3d_koerper(&w, &a[1], "PHYS3D_APPLY_IMPULSE")?;
             w.apply_impulse(
                 k,
-                need_num_an(a, 2, "PHYS3D_APPLY_IMPULSE")? as f32, need_num_an(a, 3, "PHYS3D_APPLY_IMPULSE")? as f32,
-                need_num_an(a, 4, "PHYS3D_APPLY_IMPULSE")? as f32);
+                a_num(a, 2, "PHYS3D_APPLY_IMPULSE")? as f32, a_num(a, 3, "PHYS3D_APPLY_IMPULSE")? as f32,
+                a_num(a, 4, "PHYS3D_APPLY_IMPULSE")? as f32);
             Ok(Value::Nil)
         }
         #[cfg(feature = "physik")]
@@ -3116,14 +3113,14 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let k = phys3d_koerper(&w, &a[1], "PHYS3D_SET_POS")?;
             w.set_pos(
                 k,
-                need_num_an(a, 2, "PHYS3D_SET_POS")? as f32, need_num_an(a, 3, "PHYS3D_SET_POS")? as f32,
-                need_num_an(a, 4, "PHYS3D_SET_POS")? as f32);
+                a_num(a, 2, "PHYS3D_SET_POS")? as f32, a_num(a, 3, "PHYS3D_SET_POS")? as f32,
+                a_num(a, 4, "PHYS3D_SET_POS")? as f32);
             Ok(Value::Nil)
         }
         #[cfg(feature = "physik")]
         "phys3d_remove" => {
             arity!(2);
-            let k = need_int_an(a, 1, "PHYS3D_REMOVE")?;
+            let k = a_int(a, 1, "PHYS3D_REMOVE")?;
             if !phys3d_h(&a[0], "PHYS3D_REMOVE")?.borrow_mut().remove(k) {
                 return err(format!("PHYS3D_REMOVE: einen Koerper {} gibt es in dieser Welt nicht", k));
             }
@@ -3134,7 +3131,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             if a.len() != 2 && a.len() != 3 {
                 return Err(format!("PHYS3D_SLEEP: erwartet 2 bis 3 Argumente, erhalten {}", a.len()));
             }
-            let an = if a.len() == 3 { need_flag_an(a, 2, "PHYS3D_SLEEP")? } else { true };
+            let an = if a.len() == 3 { a_schalter(a, 2, "PHYS3D_SLEEP")? } else { true };
             let mut w = phys3d_h(&a[0], "PHYS3D_SLEEP")?.borrow_mut();
             let k = phys3d_koerper(&w, &a[1], "PHYS3D_SLEEP")?;
             w.sleep(k, an);
@@ -3162,26 +3159,26 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "phys2d_set_gravity" => {
             arity!(3);
             phys2d_h(&a[0], "PHYS2D_SET_GRAVITY")?.borrow_mut().set_gravity(
-                need_num_an(a, 1, "PHYS2D_SET_GRAVITY")? as f32,
-                need_num_an(a, 2, "PHYS2D_SET_GRAVITY")? as f32);
+                a_num(a, 1, "PHYS2D_SET_GRAVITY")? as f32,
+                a_num(a, 2, "PHYS2D_SET_GRAVITY")? as f32);
             Ok(Value::Nil)
         }
         #[cfg(feature = "physik")]
         "phys2d_add_box" => {
             arity!(7);
             let idx = phys2d_h(&a[0], "PHYS2D_ADD_BOX")?.borrow_mut().add_box(
-                need_num_an(a, 1, "PHYS2D_ADD_BOX")? as f32, need_num_an(a, 2, "PHYS2D_ADD_BOX")? as f32,
-                need_num_an(a, 3, "PHYS2D_ADD_BOX")? as f32, need_num_an(a, 4, "PHYS2D_ADD_BOX")? as f32,
-                need_flag_an(a, 5, "PHYS2D_ADD_BOX")?, need_num_an(a, 6, "PHYS2D_ADD_BOX")? as f32);
+                a_num(a, 1, "PHYS2D_ADD_BOX")? as f32, a_num(a, 2, "PHYS2D_ADD_BOX")? as f32,
+                a_num(a, 3, "PHYS2D_ADD_BOX")? as f32, a_num(a, 4, "PHYS2D_ADD_BOX")? as f32,
+                a_schalter(a, 5, "PHYS2D_ADD_BOX")?, a_num(a, 6, "PHYS2D_ADD_BOX")? as f32);
             Ok(Value::Int(idx))
         }
         #[cfg(feature = "physik")]
         "phys2d_add_circle" => {
             arity!(6);
             let idx = phys2d_h(&a[0], "PHYS2D_ADD_CIRCLE")?.borrow_mut().add_circle(
-                need_num_an(a, 1, "PHYS2D_ADD_CIRCLE")? as f32, need_num_an(a, 2, "PHYS2D_ADD_CIRCLE")? as f32,
-                need_num_an(a, 3, "PHYS2D_ADD_CIRCLE")? as f32,
-                need_flag_an(a, 4, "PHYS2D_ADD_CIRCLE")?, need_num_an(a, 5, "PHYS2D_ADD_CIRCLE")? as f32);
+                a_num(a, 1, "PHYS2D_ADD_CIRCLE")? as f32, a_num(a, 2, "PHYS2D_ADD_CIRCLE")? as f32,
+                a_num(a, 3, "PHYS2D_ADD_CIRCLE")? as f32,
+                a_schalter(a, 4, "PHYS2D_ADD_CIRCLE")?, a_num(a, 5, "PHYS2D_ADD_CIRCLE")? as f32);
             Ok(Value::Int(idx))
         }
         #[cfg(feature = "physik")]
@@ -3227,14 +3224,14 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "phys2d_body_exists" => {
             arity!(2);
             let w = phys2d_h(&a[0], "PHYS2D_BODY_EXISTS")?.borrow();
-            Ok(Value::Bool(w.gibt_es(need_int_an(a, 1, "PHYS2D_BODY_EXISTS")?)))
+            Ok(Value::Bool(w.gibt_es(a_int(a, 1, "PHYS2D_BODY_EXISTS")?)))
         }
         #[cfg(feature = "physik")]
         "phys2d_set_vel" => {
             arity!(4);
             let mut w = phys2d_h(&a[0], "PHYS2D_SET_VEL")?.borrow_mut();
             let i = phys2d_koerper(&w, &a[1], "PHYS2D_SET_VEL")?;
-            w.set_vel(i, need_num_an(a, 2, "PHYS2D_SET_VEL")? as f32, need_num_an(a, 3, "PHYS2D_SET_VEL")? as f32);
+            w.set_vel(i, a_num(a, 2, "PHYS2D_SET_VEL")? as f32, a_num(a, 3, "PHYS2D_SET_VEL")? as f32);
             Ok(Value::Nil)
         }
         #[cfg(feature = "physik")]
@@ -3242,8 +3239,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(4);
             let mut w = phys2d_h(&a[0], "PHYS2D_APPLY_IMPULSE")?.borrow_mut();
             let i = phys2d_koerper(&w, &a[1], "PHYS2D_APPLY_IMPULSE")?;
-            w.apply_impulse(i, need_num_an(a, 2, "PHYS2D_APPLY_IMPULSE")? as f32,
-                            need_num_an(a, 3, "PHYS2D_APPLY_IMPULSE")? as f32);
+            w.apply_impulse(i, a_num(a, 2, "PHYS2D_APPLY_IMPULSE")? as f32,
+                            a_num(a, 3, "PHYS2D_APPLY_IMPULSE")? as f32);
             Ok(Value::Nil)
         }
         #[cfg(feature = "physik")]
@@ -3251,7 +3248,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(4);
             let mut w = phys2d_h(&a[0], "PHYS2D_SET_POS")?.borrow_mut();
             let i = phys2d_koerper(&w, &a[1], "PHYS2D_SET_POS")?;
-            w.set_pos(i, need_num_an(a, 2, "PHYS2D_SET_POS")? as f32, need_num_an(a, 3, "PHYS2D_SET_POS")? as f32);
+            w.set_pos(i, a_num(a, 2, "PHYS2D_SET_POS")? as f32, a_num(a, 3, "PHYS2D_SET_POS")? as f32);
             Ok(Value::Nil)
         }
         #[cfg(feature = "physik")]
@@ -3259,7 +3256,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(3);
             let mut w = phys2d_h(&a[0], "PHYS2D_SET_DYNAMIC")?.borrow_mut();
             let i = phys2d_koerper(&w, &a[1], "PHYS2D_SET_DYNAMIC")?;
-            w.set_dynamic(i, need_flag_an(a, 2, "PHYS2D_SET_DYNAMIC")?);
+            w.set_dynamic(i, a_schalter(a, 2, "PHYS2D_SET_DYNAMIC")?);
             Ok(Value::Nil)
         }
         #[cfg(feature = "physik")]
@@ -3267,7 +3264,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             if a.len() != 2 && a.len() != 3 {
                 return Err(format!("PHYS2D_SLEEP: erwartet 2 bis 3 Argumente, erhalten {}", a.len()));
             }
-            let an = if a.len() == 3 { need_flag_an(a, 2, "PHYS2D_SLEEP")? } else { true };
+            let an = if a.len() == 3 { a_schalter(a, 2, "PHYS2D_SLEEP")? } else { true };
             let mut w = phys2d_h(&a[0], "PHYS2D_SLEEP")?.borrow_mut();
             let i = phys2d_koerper(&w, &a[1], "PHYS2D_SLEEP")?;
             w.sleep(i, an);
@@ -3290,14 +3287,14 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(3);
             let mut w = phys2d_h(&a[0], "PHYS2D_LOCK_ROTATION")?.borrow_mut();
             let i = phys2d_koerper(&w, &a[1], "PHYS2D_LOCK_ROTATION")?;
-            w.lock_rotation(i, need_flag_an(a, 2, "PHYS2D_LOCK_ROTATION")?);
+            w.lock_rotation(i, a_schalter(a, 2, "PHYS2D_LOCK_ROTATION")?);
             Ok(Value::Nil)
         }
         // Entfernen, was schon weg ist, schadet nicht -- kein Fehler.
         #[cfg(feature = "physik")]
         "phys2d_remove" => {
             arity!(2);
-            let k = need_int_an(a, 1, "PHYS2D_REMOVE")?;
+            let k = a_int(a, 1, "PHYS2D_REMOVE")?;
             if !phys2d_h(&a[0], "PHYS2D_REMOVE")?.borrow_mut().remove(k) {
                 return err(format!("PHYS2D_REMOVE: einen Koerper {} gibt es in dieser Welt nicht", k));
             }
@@ -3312,7 +3309,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let mut w = phys2d_h(&a[0], f)?.borrow_mut();
             let (ka, kb) = (phys2d_koerper(&w, &a[1], f)?, phys2d_koerper(&w, &a[2], f)?);
             if ka == kb { return Err(format!("{}: ein Koerper kann nicht mit sich selbst verbunden werden ({})", f, ka)); }
-            let (x, y) = (need_num_an(a, 3, f)? as f32, need_num_an(a, 4, f)? as f32);
+            let (x, y) = (a_num(a, 3, f)? as f32, a_num(a, 4, f)? as f32);
             Ok(Value::Int(w.add_hinge(ka, kb, x, y)))
         }
         #[cfg(feature = "physik")]
@@ -3322,7 +3319,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let mut w = phys2d_h(&a[0], f)?.borrow_mut();
             let (ka, kb) = (phys2d_koerper(&w, &a[1], f)?, phys2d_koerper(&w, &a[2], f)?);
             if ka == kb { return Err(format!("{}: ein Koerper kann nicht mit sich selbst verbunden werden ({})", f, ka)); }
-            let laenge = need_num_an(a, 3, f)?;
+            let laenge = a_num(a, 3, f)?;
             if laenge < 0.0 { return Err(format!("{}: die Laenge muss 0 oder mehr sein, nicht {}", f, laenge)); }
             Ok(Value::Int(w.add_rope(ka, kb, laenge as f32)))
         }
@@ -3330,7 +3327,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "phys2d_remove_joint" => {
             arity!(2);
             phys2d_h(&a[0], "PHYS2D_REMOVE_JOINT")?.borrow_mut()
-                .remove_joint(need_int_an(a, 1, "PHYS2D_REMOVE_JOINT")?);
+                .remove_joint(a_int(a, 1, "PHYS2D_REMOVE_JOINT")?);
             Ok(Value::Nil)
         }
         #[cfg(feature = "physik")]
@@ -3342,28 +3339,28 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // ===== Modul: sprite (ohne SPRITE_DRAW -> das ist Grafik, in vm.rs) =====
         "sprite_new" => {
             arity!(3);
-            let img = need_int_an(a, 0, "SPRITE_NEW")?;
-            let (fw, fh) = (need_int_an(a, 1, "SPRITE_NEW")? as i32, need_int_an(a, 2, "SPRITE_NEW")? as i32);
+            let img = a_int(a, 0, "SPRITE_NEW")?;
+            let (fw, fh) = (a_int(a, 1, "SPRITE_NEW")? as i32, a_int(a, 2, "SPRITE_NEW")? as i32);
             if fw <= 0 || fh <= 0 { return err("SPRITE_NEW: frame_w und frame_h muessen > 0 sein"); }
             Ok(Value::Sprite(Rc::new(RefCell::new(SpriteObj::new(img, fw, fh)))))
         }
-        "sprite_set_pos" => { arity!(3); let s = spr(&a[0], "SPRITE_SET_POS")?; let mut s = s.borrow_mut(); s.x = need_num_an(a, 1, "SPRITE_SET_POS")?; s.y = need_num_an(a, 2, "SPRITE_SET_POS")?; Ok(Value::Nil) }
-        "sprite_set_velocity" => { arity!(3); let s = spr(&a[0], "SPRITE_SET_VELOCITY")?; let mut s = s.borrow_mut(); s.vx = need_num_an(a, 1, "SPRITE_SET_VELOCITY")?; s.vy = need_num_an(a, 2, "SPRITE_SET_VELOCITY")?; Ok(Value::Nil) }
+        "sprite_set_pos" => { arity!(3); let s = spr(&a[0], "SPRITE_SET_POS")?; let mut s = s.borrow_mut(); s.x = a_num(a, 1, "SPRITE_SET_POS")?; s.y = a_num(a, 2, "SPRITE_SET_POS")?; Ok(Value::Nil) }
+        "sprite_set_velocity" => { arity!(3); let s = spr(&a[0], "SPRITE_SET_VELOCITY")?; let mut s = s.borrow_mut(); s.vx = a_num(a, 1, "SPRITE_SET_VELOCITY")?; s.vy = a_num(a, 2, "SPRITE_SET_VELOCITY")?; Ok(Value::Nil) }
         "sprite_get_x" => { arity!(1); Ok(Value::Float(spr(&a[0], "SPRITE_GET_X")?.borrow().x)) }
         "sprite_get_y" => { arity!(1); Ok(Value::Float(spr(&a[0], "SPRITE_GET_Y")?.borrow().y)) }
         "sprite_get_width" => { arity!(1); Ok(Value::Int(spr(&a[0], "SPRITE_GET_WIDTH")?.borrow().frame_w as i64)) }
         "sprite_get_height" => { arity!(1); Ok(Value::Int(spr(&a[0], "SPRITE_GET_HEIGHT")?.borrow().frame_h as i64)) }
         "sprite_set_flip" => {
             arity!(3); let s = spr(&a[0], "SPRITE_SET_FLIP")?; let mut s = s.borrow_mut();
-            s.flip_x = need_flag_an(a, 1, "SPRITE_SET_FLIP")?; s.flip_y = need_flag_an(a, 2, "SPRITE_SET_FLIP")?; Ok(Value::Nil)
+            s.flip_x = a_schalter(a, 1, "SPRITE_SET_FLIP")?; s.flip_y = a_schalter(a, 2, "SPRITE_SET_FLIP")?; Ok(Value::Nil)
         }
         "sprite_set_scale" => {
-            arity!(3); let sx = need_num_an(a, 1, "SPRITE_SET_SCALE")?; let sy = need_num_an(a, 2, "SPRITE_SET_SCALE")?;
+            arity!(3); let sx = a_num(a, 1, "SPRITE_SET_SCALE")?; let sy = a_num(a, 2, "SPRITE_SET_SCALE")?;
             if sx <= 0.0 || sy <= 0.0 { return err("SPRITE_SET_SCALE: Skalierung muss > 0 sein"); }
             let s = spr(&a[0], "SPRITE_SET_SCALE")?; let mut s = s.borrow_mut(); s.scale_x = sx; s.scale_y = sy; Ok(Value::Nil)
         }
         "sprite_tint" => {
-            arity!(2); let c = need_int_an(a, 1, "SPRITE_TINT")?;
+            arity!(2); let c = a_int(a, 1, "SPRITE_TINT")?;
             // Mit Deckkraft wie jede Farbe (bis 2026.53 nur 0..0xFFFFFF).
             if !(0..=0xFFFF_FFFF).contains(&c) { return err("SPRITE_TINT: Farbe muss 0..&HFFFFFFFF sein"); }
             spr(&a[0], "SPRITE_TINT")?.borrow_mut().tint = Some(c); Ok(Value::Nil)
@@ -3371,21 +3368,21 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "sprite_tint_clear" => { arity!(1); spr(&a[0], "SPRITE_TINT_CLEAR")?.borrow_mut().tint = None; Ok(Value::Nil) }
         "sprite_add_anim" => {
             arity!(5);
-            let name = need_str_an(a, 1, "SPRITE_ADD_ANIM")?.to_string();
+            let name = a_text(a, 1, "SPRITE_ADD_ANIM")?.to_string();
             if name.is_empty() { return err("SPRITE_ADD_ANIM: name muss nicht-leerer STRING sein"); }
-            let first = need_int_an(a, 2, "SPRITE_ADD_ANIM")? as i32;
-            let last = need_int_an(a, 3, "SPRITE_ADD_ANIM")? as i32;
-            let fps = need_num_an(a, 4, "SPRITE_ADD_ANIM")?;
+            let first = a_int(a, 2, "SPRITE_ADD_ANIM")? as i32;
+            let last = a_int(a, 3, "SPRITE_ADD_ANIM")? as i32;
+            let fps = a_num(a, 4, "SPRITE_ADD_ANIM")?;
             if first < 0 || last < first { return err("SPRITE_ADD_ANIM: first >= 0 und last >= first noetig"); }
             if fps < 0.0 { return err("SPRITE_ADD_ANIM: fps muss >= 0 sein"); }
             spr(&a[0], "SPRITE_ADD_ANIM")?.borrow_mut().anims.insert(name, (first, last, fps)); Ok(Value::Nil)
         }
-        "sprite_play" => { arity!(2); let n = need_str_an(a, 1, "SPRITE_PLAY")?.to_string(); spr(&a[0], "SPRITE_PLAY")?.borrow_mut().play(&n, true)?; Ok(Value::Nil) }
-        "sprite_play_once" => { arity!(2); let n = need_str_an(a, 1, "SPRITE_PLAY_ONCE")?.to_string(); spr(&a[0], "SPRITE_PLAY_ONCE")?.borrow_mut().play(&n, false)?; Ok(Value::Nil) }
+        "sprite_play" => { arity!(2); let n = a_text(a, 1, "SPRITE_PLAY")?.to_string(); spr(&a[0], "SPRITE_PLAY")?.borrow_mut().play(&n, true)?; Ok(Value::Nil) }
+        "sprite_play_once" => { arity!(2); let n = a_text(a, 1, "SPRITE_PLAY_ONCE")?.to_string(); spr(&a[0], "SPRITE_PLAY_ONCE")?.borrow_mut().play(&n, false)?; Ok(Value::Nil) }
         "sprite_current_anim" => { arity!(1); Ok(Value::str_rc(&spr(&a[0], "SPRITE_CURRENT_ANIM")?.borrow().current_anim)) }
         "sprite_is_finished" => { arity!(1); Ok(Value::Bool(spr(&a[0], "SPRITE_IS_FINISHED")?.borrow().finished)) }
         "sprite_set_frame" => {
-            arity!(2); let idx = need_int_an(a, 1, "SPRITE_SET_FRAME")?;
+            arity!(2); let idx = a_int(a, 1, "SPRITE_SET_FRAME")?;
             if idx < 0 { return err("SPRITE_SET_FRAME: idx muss >= 0 sein"); }
             spr(&a[0], "SPRITE_SET_FRAME")?.borrow_mut().current_frame = idx as i32; Ok(Value::Nil)
         }
@@ -3421,20 +3418,20 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "sprite_hit_box" => {
             arity!(5);
             let (sx, sy, sw, sh) = sprite_kasten(&spr(&a[0], "SPRITE_HIT_BOX")?.borrow());
-            let (x, y, w, h) = (need_num_an(a, 1, "SPRITE_HIT_BOX")?, need_num_an(a, 2, "SPRITE_HIT_BOX")?, need_num_an(a, 3, "SPRITE_HIT_BOX")?, need_num_an(a, 4, "SPRITE_HIT_BOX")?);
+            let (x, y, w, h) = (a_num(a, 1, "SPRITE_HIT_BOX")?, a_num(a, 2, "SPRITE_HIT_BOX")?, a_num(a, 3, "SPRITE_HIT_BOX")?, a_num(a, 4, "SPRITE_HIT_BOX")?);
             Ok(Value::Bool(sx < x + w && sx + sw > x && sy < y + h && sy + sh > y))
         }
         "sprite_hit_point" => {
             arity!(3);
             let (sx, sy, sw, sh) = sprite_kasten(&spr(&a[0], "SPRITE_HIT_POINT")?.borrow());
-            let (x, y) = (need_num_an(a, 1, "SPRITE_HIT_POINT")?, need_num_an(a, 2, "SPRITE_HIT_POINT")?);
+            let (x, y) = (a_num(a, 1, "SPRITE_HIT_POINT")?, a_num(a, 2, "SPRITE_HIT_POINT")?);
             Ok(Value::Bool(sx <= x && x < sx + sw && sy <= y && y < sy + sh))
         }
 
         // ===== Modul: animfsm (Animations-State-Machine, datengetrieben) =====
         "anim_fsm_load" => {
             arity!(1);
-            let path = need_str_an(a, 0, "ANIM_FSM_LOAD")?;
+            let path = a_text(a, 0, "ANIM_FSM_LOAD")?;
             let resolved = resolve_asset_path(path);
             let text = text_lesen(&resolved, None, "ANIM_FSM_LOAD")?;
             let data: serde_json::Value = serde_json::from_str(&text)
@@ -3467,7 +3464,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "anim_fsm_force" => {
             arity!(3);
-            let state = need_str_an(a, 2, "ANIM_FSM_FORCE")?.to_string();
+            let state = a_text(a, 2, "ANIM_FSM_FORCE")?.to_string();
             let f = fsm_h(&a[0], "ANIM_FSM_FORCE")?;
             let sp = spr(&a[1], "ANIM_FSM_FORCE")?;
             let changed = f.borrow_mut().force(&mut sp.borrow_mut(), &state)?;
@@ -3475,7 +3472,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "anim_fsm_set_bool" => {
             arity!(3);
-            let name = need_str_an(a, 1, "ANIM_FSM_SET_BOOL")?.to_string();
+            let name = a_text(a, 1, "ANIM_FSM_SET_BOOL")?.to_string();
             let v = match &a[2] {
                 Value::Bool(b) => *b,
                 _ => return err("ANIM_FSM_SET_BOOL: erwartet BOOLEAN als 3. Argument"),
@@ -3485,21 +3482,21 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "anim_fsm_set_float" => {
             arity!(3);
-            let name = need_str_an(a, 1, "ANIM_FSM_SET_FLOAT")?.to_string();
-            let v = need_num_an(a, 2, "ANIM_FSM_SET_FLOAT")?;
+            let name = a_text(a, 1, "ANIM_FSM_SET_FLOAT")?.to_string();
+            let v = a_num(a, 2, "ANIM_FSM_SET_FLOAT")?;
             fsm_h(&a[0], "ANIM_FSM_SET_FLOAT")?.borrow_mut().set_float(&name, v)?;
             Ok(Value::Nil)
         }
         "anim_fsm_set_int" => {
             arity!(3);
-            let name = need_str_an(a, 1, "ANIM_FSM_SET_INT")?.to_string();
-            let v = need_int_an(a, 2, "ANIM_FSM_SET_INT")?;
+            let name = a_text(a, 1, "ANIM_FSM_SET_INT")?.to_string();
+            let v = a_int(a, 2, "ANIM_FSM_SET_INT")?;
             fsm_h(&a[0], "ANIM_FSM_SET_INT")?.borrow_mut().set_int(&name, v)?;
             Ok(Value::Nil)
         }
         "anim_fsm_trigger" => {
             arity!(2);
-            let name = need_str_an(a, 1, "ANIM_FSM_TRIGGER")?.to_string();
+            let name = a_text(a, 1, "ANIM_FSM_TRIGGER")?.to_string();
             fsm_h(&a[0], "ANIM_FSM_TRIGGER")?.borrow_mut().trigger(&name)?;
             Ok(Value::Nil)
         }
@@ -3509,30 +3506,30 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "anim_fsm_get_float" => {
             arity!(2);
-            let name = need_str_an(a, 1, "ANIM_FSM_GET_FLOAT")?;
+            let name = a_text(a, 1, "ANIM_FSM_GET_FLOAT")?;
             Ok(Value::Float(fsm_h(&a[0], "ANIM_FSM_GET_FLOAT")?.borrow().get_num(name)?))
         }
         "anim_fsm_get_int" => {
             arity!(2);
-            let name = need_str_an(a, 1, "ANIM_FSM_GET_INT")?;
+            let name = a_text(a, 1, "ANIM_FSM_GET_INT")?;
             Ok(Value::Int(fsm_h(&a[0], "ANIM_FSM_GET_INT")?.borrow().get_num(name)? as i64))
         }
         "anim_fsm_get_bool" => {
             arity!(2);
-            let name = need_str_an(a, 1, "ANIM_FSM_GET_BOOL")?;
+            let name = a_text(a, 1, "ANIM_FSM_GET_BOOL")?;
             Ok(Value::Bool(fsm_h(&a[0], "ANIM_FSM_GET_BOOL")?.borrow().get_num(name)? != 0.0))
         }
 
         // ===== Core File-I/O =====
-        "fileexists" => { arity!(1); Ok(Value::Bool(std::path::Path::new(&resolve_asset_path(need_str_an(a, 0, "FILEEXISTS")?)).is_file())) }
+        "fileexists" => { arity!(1); Ok(Value::Bool(std::path::Path::new(&resolve_asset_path(a_text(a, 0, "FILEEXISTS")?)).is_file())) }
         // Datei-Mgmt + Pfad-Zerlegung (ergaenzt die WP3-Pfad-API DIRLIST/RENAME/
         // PATHJOIN/MKDIR/DIREXISTS weiter unten -- KEINE Duplikate anlegen!).
         "copyfile" => {
             arity!(2);
             // Die Quelle wie jede gelesene Datei (resolve_asset_path) -- bis
             // 2026.53 fand FILEEXISTS sie, COPYFILE nicht.
-            let quelle = resolve_asset_path(need_str_an(a, 0, "COPYFILE")?);
-            let ziel = need_str_an(a, 1, "COPYFILE")?;
+            let quelle = resolve_asset_path(a_text(a, 0, "COPYFILE")?);
+            let ziel = a_text(a, 1, "COPYFILE")?;
             std::fs::copy(&quelle, ziel).map_err(|e| {
                 if !std::path::Path::new(&quelle).is_file() { datei_fehler("COPYFILE", &quelle, &e) }
                 else { format!("COPYFILE: '{}' -> '{}': {}", quelle, ziel, e) }
@@ -3543,22 +3540,22 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // APPENDFILE(pfad$, text$ [, kodierung$]) -- Text ans Dateiende
             // haengen (legt sie an).
             arity!(2, 3);
-            let kod = if a.len() > 2 { Some(need_str_an(a, 2, "APPENDFILE")?) } else { None };
-            text_schreiben(need_str_an(a, 0, "APPENDFILE")?, need_str_an(a, 1, "APPENDFILE")?,
+            let kod = if a.len() > 2 { Some(a_text(a, 2, "APPENDFILE")?) } else { None };
+            text_schreiben(a_text(a, 0, "APPENDFILE")?, a_text(a, 1, "APPENDFILE")?,
                            kod, "APPENDFILE", true)?;
             Ok(Value::Nil)
         }
         "basename" => {
             // BASENAME(pfad$) -> letzter Pfad-Bestandteil (Datei-/Ordnername).
             arity!(1);
-            let p = need_str_an(a, 0, "BASENAME")?;
+            let p = a_text(a, 0, "BASENAME")?;
             let name = std::path::Path::new(p).file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
             Ok(Value::str_rc(&name))
         }
         "dirname" => {
             // DIRNAME(pfad$) -> Verzeichnis-Anteil (ohne letzten Bestandteil).
             arity!(1);
-            let p = need_str_an(a, 0, "DIRNAME")?;
+            let p = a_text(a, 0, "DIRNAME")?;
             let dir = std::path::Path::new(p).parent().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
             Ok(Value::str_rc(&dir))
         }
@@ -3567,15 +3564,15 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // aufgeloest, Verknuepfungen verfolgt, die Schreibweise der Platte.
             // Gibt es die Datei nicht, wird nur absolut gemacht und bereinigt.
             arity!(1);
-            Ok(Value::str_rc(echter_pfad(need_str_an(a, 0, "REALPATH$")?)))
+            Ok(Value::str_rc(echter_pfad(a_text(a, 0, "REALPATH$")?)))
         }
         "samefile" => {
             // SAMEFILE(a$, b$) -> meinen beide Pfade dieselbe Datei? Ein Text-
             // vergleich irrt bei `/` gegen `\`, bei `lib/../x.dh`, bei kurzen
             // 8.3-Namen und (unter Windows) bei Gross/klein.
             arity!(2);
-            let x = echter_pfad(need_str_an(a, 0, "SAMEFILE")?);
-            let y = echter_pfad(need_str_an(a, 1, "SAMEFILE")?);
+            let x = echter_pfad(a_text(a, 0, "SAMEFILE")?);
+            let y = echter_pfad(a_text(a, 1, "SAMEFILE")?);
             #[cfg(windows)]
             let gleich = x.to_lowercase() == y.to_lowercase();
             #[cfg(not(windows))]
@@ -3584,10 +3581,10 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "openfile" => {
             arity!(2, 3);
-            let path = need_str_an(a, 0, "OPENFILE")?.to_string();
-            let mode = need_str_an(a, 1, "OPENFILE")?;
+            let path = a_text(a, 0, "OPENFILE")?.to_string();
+            let mode = a_text(a, 1, "OPENFILE")?;
             let kod = match a.len() > 2 {
-                true => crate::kodierung::aus_name(need_str_an(a, 2, "OPENFILE")?, "OPENFILE")?,
+                true => crate::kodierung::aus_name(a_text(a, 2, "OPENFILE")?, "OPENFILE")?,
                 false => crate::kodierung::Kodierung::Utf8,
             };
             let h = match mode {
@@ -3646,7 +3643,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // READLINES: die Meldung fuer eine Datei, die kein UTF-8 ist,
             // raet dazu, und vorher lehnte READALL das zweite Argument ab.
             if let Value::Str(pfad) = &a[0] {
-                let kod = if a.len() > 1 { Some(need_str_an(a, 1, "READALL$")?) } else { None };
+                let kod = if a.len() > 1 { Some(a_text(a, 1, "READALL$")?) } else { None };
                 return Ok(Value::str_rc(text_lesen(pfad, kod, "READALL$")?));
             }
             if a.len() > 1 {
@@ -3686,7 +3683,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "writeline" | "write" => {
             arity!(2);
             let ruf = name.to_uppercase();
-            let text = need_str_an(a, 1, &ruf)?.to_string();
+            let text = a_text(a, 1, &ruf)?.to_string();
             let f = file_h(&a[0], &ruf)?;
             let mut f = f.borrow_mut();
             let kod = f.kod;
@@ -3706,15 +3703,15 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             }
         }
         // --- Datei/Verzeichnis (WP3, pfadbasiert -- kein FILE-Handle) ---
-        "direxists" => { arity!(1); Ok(Value::Bool(std::path::Path::new(&resolve_asset_path(need_str_an(a, 0, "DIREXISTS")?)).is_dir())) }
+        "direxists" => { arity!(1); Ok(Value::Bool(std::path::Path::new(&resolve_asset_path(a_text(a, 0, "DIREXISTS")?)).is_dir())) }
         "dirlist" => {
             // DIR_LIST(pfad [, muster [, recursive]]) -- mit recursive = TRUE
             // wie DIR_LIST_REC. Ein leeres Muster heisst "alles", damit
             // `DIR_LIST(p, recursive: TRUE)` ohne Muster geht.
             arity!(1, 3);
-            let path_r = resolve_asset_path(need_str_an(a, 0, "DIRLIST")?);
+            let path_r = resolve_asset_path(a_text(a, 0, "DIRLIST")?);
             let path = path_r.as_str();
-            let muster = if a.len() > 1 { Some(need_str_an(a, 1, "DIRLIST")?).filter(|m| !m.is_empty()) } else { None };
+            let muster = if a.len() > 1 { Some(a_text(a, 1, "DIRLIST")?).filter(|m| !m.is_empty()) } else { None };
             if a.len() > 2 && crate::argument::a_schalter(a, 2, "DIRLIST")? {
                 let mut raus: Vec<String> = Vec::new();
                 baum_lesen(std::path::Path::new(path), "", muster, &mut raus, "DIRLIST")?;
@@ -3726,12 +3723,12 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // Rekursiv -- liefert DATEIEN (keine Ordner) als Pfade relativ
             // zum Startordner, immer mit `/` getrennt.
             arity!(1, 2);
-            let path_r = resolve_asset_path(need_str_an(a, 0, "DIRLIST_REC")?);
+            let path_r = resolve_asset_path(a_text(a, 0, "DIRLIST_REC")?);
             let path = path_r.as_str();
             // Ein leeres Muster heisst "alles" wie bei DIRLIST -- bis 2026.53
             // passte es hier auf nichts (eine leere Filtervariable lieferte
             // still ein leeres Feld).
-            let muster = if a.len() > 1 { Some(need_str_an(a, 1, "DIRLIST_REC")?).filter(|m| !m.is_empty()) } else { None };
+            let muster = if a.len() > 1 { Some(a_text(a, 1, "DIRLIST_REC")?).filter(|m| !m.is_empty()) } else { None };
             let mut raus: Vec<String> = Vec::new();
             baum_lesen(std::path::Path::new(path), "", muster, &mut raus, "DIRLIST_REC")?;
             Ok(new_str_array(raus))
@@ -3742,7 +3739,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // Baum loescht, ist der teuerste Tippfehler, den ein Dateibefehl
             // anrichten kann; das Mitloeschen muss man deshalb hinschreiben.
             arity!(1, 2);
-            let path = need_str_an(a, 0, "RMDIR")?;
+            let path = a_text(a, 0, "RMDIR")?;
             let alles = match a.get(1) {
                 None => false,
                 // Bewusst streng, anders als jeder andere Schalter: das
@@ -3765,7 +3762,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // dieselbe Zeitrechnung wie das Modul `zeit`, damit sich
             // ZEIT_DIFF(FILETIME(f), ZEIT_JETZT()) rechnen laesst.
             arity!(1);
-            let path = need_str_an(a, 0, "FILETIME")?;
+            let path = a_text(a, 0, "FILETIME")?;
             let md = std::fs::metadata(resolve_asset_path(path))
                 .map_err(|e| datei_fehler("FILETIME", path, &e))?;
             let m = md.modified().map_err(|e| format!("FILETIME: {}: {}", path, e))?;
@@ -3789,7 +3786,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // Ein Programm unter "Programme" darf neben sich nichts schreiben
             // (Buch "Fenster, Formulare, Daten", Kapitel 23).
             arity!(1);
-            let app = need_str_an(a, 0, "DIR_USER_DATA$")?.trim();
+            let app = a_text(a, 0, "DIR_USER_DATA$")?.trim();
             if app.is_empty() || app == "." || app == ".." || app.contains(['/', '\\']) {
                 return err("DIR_USER_DATA$: erwartet den Namen des Programms (ohne / und \\)");
             }
@@ -3828,7 +3825,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "mkdir" => {
             arity!(1);
-            std::fs::create_dir_all(need_str_an(a, 0, "MKDIR")?).map_err(|e| format!("MKDIR: {}", e))?;
+            std::fs::create_dir_all(a_text(a, 0, "MKDIR")?).map_err(|e| format!("MKDIR: {}", e))?;
             Ok(Value::Nil)
         }
         // Derselbe Pfad wie beim Lesen (resolve_asset_path) und dieselbe
@@ -3836,14 +3833,14 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // beide nur "os error 2" ohne Datei (Bericht A11.1).
         "deletefile" => {
             arity!(1);
-            let pfad = resolve_asset_path(need_str_an(a, 0, "DELETEFILE")?);
+            let pfad = resolve_asset_path(a_text(a, 0, "DELETEFILE")?);
             std::fs::remove_file(&pfad).map_err(|e| datei_fehler("DELETEFILE", &pfad, &e))?;
             Ok(Value::Nil)
         }
         "rename" => {
             arity!(2);
-            let von = resolve_asset_path(need_str_an(a, 0, "RENAME")?);
-            std::fs::rename(&von, need_str_an(a, 1, "RENAME")?).map_err(|e| datei_fehler("RENAME", &von, &e))?;
+            let von = resolve_asset_path(a_text(a, 0, "RENAME")?);
+            std::fs::rename(&von, a_text(a, 1, "RENAME")?).map_err(|e| datei_fehler("RENAME", &von, &e))?;
             Ok(Value::Nil)
         }
         "writeall" => {
@@ -3855,8 +3852,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
                 }
                 return match call_builtin("write", &a[..2]) { Some(r) => r.map_err(|e| e.replace("WRITE:", "WRITEALL:")), None => Ok(Value::Nil) };
             }
-            let kod = if a.len() > 2 { Some(need_str_an(a, 2, "WRITEALL")?) } else { None };
-            text_schreiben(need_str_an(a, 0, "WRITEALL")?, need_str_an(a, 1, "WRITEALL")?,
+            let kod = if a.len() > 2 { Some(a_text(a, 2, "WRITEALL")?) } else { None };
+            text_schreiben(a_text(a, 0, "WRITEALL")?, a_text(a, 1, "WRITEALL")?,
                            kod, "WRITEALL", false)?;
             Ok(Value::Nil)
         }
@@ -3872,8 +3869,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
                 let t = match &rest { Value::Str(t) => t.to_string(), _ => String::new() };
                 return Ok(new_str_array(t.lines().map(|l| l.to_string()).collect()));
             }
-            let pfad = need_str_an(a, 0, "READLINES")?;
-            let kod = if a.len() > 1 { Some(need_str_an(a, 1, "READLINES")?) } else { None };
+            let pfad = a_text(a, 0, "READLINES")?;
+            let kod = if a.len() > 1 { Some(a_text(a, 1, "READLINES")?) } else { None };
             let text = text_lesen(pfad, kod, "READLINES")?;
             Ok(new_str_array(text.lines().map(|l| l.to_string()).collect()))
         }
@@ -3883,13 +3880,13 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // "auto" gilt nur beim Lesen, und wer sichert, muss den Namen kennen.
         "file_encoding$" => {
             arity!(1);
-            let pfad = need_str_an(a, 0, "FILE_ENCODING$")?;
+            let pfad = a_text(a, 0, "FILE_ENCODING$")?;
             let bytes = datei_lesen(pfad, "FILE_ENCODING$")?;
             Ok(Value::str_rc(crate::kodierung::erkennen(&bytes)))
         }
         "filesize" => {
             arity!(1);
-            let p = need_str_an(a, 0, "FILESIZE")?;
+            let p = a_text(a, 0, "FILESIZE")?;
             let m = std::fs::metadata(resolve_asset_path(p)).map_err(|e| datei_fehler("FILESIZE", p, &e))?;
             Ok(Value::Int(m.len() as i64))
         }
@@ -3978,15 +3975,15 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // (siehe zipdatei.rs) -- ein Archiv darf `../../autoexec.bat` heissen.
         "zip_list" => {
             arity!(1);
-            let roh = need_str_an(a, 0, "ZIP_LIST")?;
+            let roh = a_text(a, 0, "ZIP_LIST")?;
             let pfad = resolve_asset_path(roh);
             datei_da(&pfad, "ZIP_LIST")?;
             Ok(new_str_array(crate::zipdatei::liste(std::path::Path::new(&pfad)).map_err(|e| format!("ZIP_LIST: {}", e))?))
         }
         "zip_read" => {
             arity!(2);
-            let pfad = resolve_asset_path(need_str_an(a, 0, "ZIP_READ")?);
-            let name = need_str_an(a, 1, "ZIP_READ")?;
+            let pfad = resolve_asset_path(a_text(a, 0, "ZIP_READ")?);
+            let name = a_text(a, 1, "ZIP_READ")?;
             datei_da(&pfad, "ZIP_READ")?;
             let daten = crate::zipdatei::lies(std::path::Path::new(&pfad), name).map_err(|e| format!("ZIP_READ: {}", e))?;
             Ok(Value::Buffer(Rc::new(RefCell::new(daten))))
@@ -3996,8 +3993,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // BOM weg, eine andere Kodierung als UTF-8 hinten. Bis 2026.53
             // wurde ungueltiges UTF-8 still zu U+FFFD ("caf\u{fffd}").
             arity!(2, 3);
-            let pfad = resolve_asset_path(need_str_an(a, 0, "ZIP_READ$")?);
-            let name = need_str_an(a, 1, "ZIP_READ$")?;
+            let pfad = resolve_asset_path(a_text(a, 0, "ZIP_READ$")?);
+            let name = a_text(a, 1, "ZIP_READ$")?;
             let k = match a.get(2) {
                 Some(v) => crate::kodierung::aus_name(need_str(v, "ZIP_READ$")?, "ZIP_READ$")?,
                 None => crate::kodierung::Kodierung::Utf8,
@@ -4009,21 +4006,21 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "zip_extract" => {
             arity!(2);
-            let pfad = resolve_asset_path(need_str_an(a, 0, "ZIP_EXTRACT")?);
-            let ziel = need_str_an(a, 1, "ZIP_EXTRACT")?;
+            let pfad = resolve_asset_path(a_text(a, 0, "ZIP_EXTRACT")?);
+            let ziel = a_text(a, 1, "ZIP_EXTRACT")?;
             datei_da(&pfad, "ZIP_EXTRACT")?;
             Ok(Value::Int(crate::zipdatei::entpacke(
                 std::path::Path::new(&pfad), std::path::Path::new(ziel)).map_err(|e| format!("ZIP_EXTRACT: {}", e))?))
         }
         "zip_create" => {
             arity!(2);
-            let pfad = need_str_an(a, 0, "ZIP_CREATE")?;
+            let pfad = a_text(a, 0, "ZIP_CREATE")?;
             let dateien = str_array(&a[1], "ZIP_CREATE")?;
             Ok(Value::Int(crate::zipdatei::packe(std::path::Path::new(pfad), &dateien).map_err(|e| format!("ZIP_CREATE: {}", e))?))
         }
         "zip_write" => {
             arity!(3);
-            let pfad = need_str_an(a, 0, "ZIP_WRITE")?;
+            let pfad = a_text(a, 0, "ZIP_WRITE")?;
             let namen = str_array(&a[1], "ZIP_WRITE")?;
             // Texte ODER Puffer: bis 2026-10-16 ging jede Zelle durch
             // `str_of`, und ein BUFFER (ein PNG, ein PDF) landete still als
@@ -4063,30 +4060,30 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // darin falsche Ergebnisse liefert, ohne es zu melden.
         "csv_parse" => {
             arity!(1, 2);
-            let text = need_str_an(a, 0, "CSV_PARSE")?;
+            let text = a_text(a, 0, "CSV_PARSE")?;
             let t = crate::csv::trenner_aus(
-                if a.len() > 1 { Some(need_str_an(a, 1, "CSV_PARSE")?) } else { None },
+                if a.len() > 1 { Some(a_text(a, 1, "CSV_PARSE")?) } else { None },
                 "CSV_PARSE")?;
             Ok(csv_tabelle(crate::csv::lesen(text, t).map_err(|e| format!("CSV_PARSE: {}", e))?))
         }
         "csv_load" => {
             arity!(1, 3);
-            let pfad = need_str_an(a, 0, "CSV_LOAD")?;
+            let pfad = a_text(a, 0, "CSV_LOAD")?;
             let t = crate::csv::trenner_aus(
-                if a.len() > 1 { Some(need_str_an(a, 1, "CSV_LOAD")?) } else { None },
+                if a.len() > 1 { Some(a_text(a, 1, "CSV_LOAD")?) } else { None },
                 "CSV_LOAD")?;
             // Genau hier faellt es am haeufigsten auf: eine aus Excel
             // exportierte CSV ist auf einem deutschen Windows cp1252.
             // (Das BOM-Abschneiden steckt jetzt in text_lesen -- es gilt fuer
             // jeden Textleser, denn dieselbe Datei liest man mal so, mal so.)
-            let kod = if a.len() > 2 { Some(need_str_an(a, 2, "CSV_LOAD")?) } else { None };
+            let kod = if a.len() > 2 { Some(a_text(a, 2, "CSV_LOAD")?) } else { None };
             let text = text_lesen(pfad, kod, "CSV_LOAD")?;
             Ok(csv_tabelle(crate::csv::lesen(&text, t).map_err(|e| format!("CSV_LOAD: {}", e))?))
         }
         "csv_format$" => {
             arity!(1, 2);
             let t = crate::csv::trenner_aus(
-                if a.len() > 1 { Some(need_str_an(a, 1, "CSV_FORMAT$")?) } else { None },
+                if a.len() > 1 { Some(a_text(a, 1, "CSV_FORMAT$")?) } else { None },
                 "CSV_FORMAT$")?;
             let zeilen = csv_aus_array(&a[0], "CSV_FORMAT$")?;
             Ok(Value::str_rc(crate::csv::schreiben(&zeilen, t)))
@@ -4096,11 +4093,11 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // Das Ding zuerst, der Pfad danach (Regel 13) -- CSV_SAVE nannte
             // den Pfad zuerst und nimmt seit 2026.55 beide Reihenfolgen.
             let (pi, di) = if matches!(a[0], Value::Str(_)) { (0, 1) } else { (1, 0) };
-            let pfad = need_str_an(a, pi, "CSV_SAVE")?;
+            let pfad = a_text(a, pi, "CSV_SAVE")?;
             let t = crate::csv::trenner_aus(
-                if a.len() > 2 { Some(need_str_an(a, 2, "CSV_SAVE")?) } else { None },
+                if a.len() > 2 { Some(a_text(a, 2, "CSV_SAVE")?) } else { None },
                 "CSV_SAVE")?;
-            let kod = if a.len() > 3 { Some(need_str_an(a, 3, "CSV_SAVE")?) } else { None };
+            let kod = if a.len() > 3 { Some(a_text(a, 3, "CSV_SAVE")?) } else { None };
             let zeilen = csv_aus_array(&a[di], "CSV_SAVE")?;
             text_schreiben(pfad, &crate::csv::schreiben(&zeilen, t), kod, "CSV_SAVE", false)?;
             Ok(Value::Nil)
@@ -4108,7 +4105,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "csv_row$" => {
             arity!(1, 2);
             let t = crate::csv::trenner_aus(
-                if a.len() > 1 { Some(need_str_an(a, 1, "CSV_ROW$")?) } else { None },
+                if a.len() > 1 { Some(a_text(a, 1, "CSV_ROW$")?) } else { None },
                 "CSV_ROW$")?;
             let zeilen = csv_aus_array(&a[0], "CSV_ROW$")?;
             let felder: Vec<String> = zeilen.into_iter().flatten().collect();
@@ -4135,7 +4132,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "sha256_file$" | "sha1_file$" | "md5_file$" => {
             arity!(1);
             let anz = name.to_uppercase();
-            let pfad = need_str_an(a, 0, &anz)?;
+            let pfad = a_text(a, 0, &anz)?;
             let algo = name.trim_end_matches('$').trim_end_matches("_file");
             Ok(Value::str_rc(datei_hash(pfad, algo, &anz)?))
         }
@@ -4179,7 +4176,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "random_bytes" => {
             arity!(1);
-            let n = need_int_an(a, 0, "RANDOM_BYTES")?;
+            let n = a_int(a, 0, "RANDOM_BYTES")?;
             if n < 0 { return err(format!("RANDOM_BYTES: Anzahl {} ist negativ", n)); }
             if n > MAX_BUFFER {
                 return err(format!("RANDOM_BYTES: Anzahl {} ueberschreitet die Obergrenze von {} Bytes", n, MAX_BUFFER));
@@ -4199,7 +4196,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // was "neu" heisst (SLICE/CONCAT) liefert einen eigenen Puffer.
         "buffer_new" => {
             arity!(1);
-            let n = need_int_an(a, 0, "BUFFER_NEW")?;
+            let n = a_int(a, 0, "BUFFER_NEW")?;
             if n < 0 { return err(format!("BUFFER_NEW: Groesse {} ist negativ", n)); }
             if n > MAX_BUFFER {
                 return err(format!("BUFFER_NEW: Groesse {} ueberschreitet die Obergrenze von {} Bytes", n, MAX_BUFFER));
@@ -4210,7 +4207,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "buffer_get" => {
             arity!(2);
             let b = buf_h(&a[0], "BUFFER_GET")?.borrow();
-            let i = buf_bereich(b.len(), need_int_an(a, 1, "BUFFER_GET")?, 1, "BUFFER_GET")?;
+            let i = buf_bereich(b.len(), a_int(a, 1, "BUFFER_GET")?, 1, "BUFFER_GET")?;
             Ok(Value::Int(b[i] as i64))
         }
         "buffer_set" => {
@@ -4218,7 +4215,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let wert = need_byte(&a[2], "BUFFER_SET")?;
             let b = buf_h(&a[0], "BUFFER_SET")?;
             let mut b = b.borrow_mut();
-            let i = buf_bereich(b.len(), need_int_an(a, 1, "BUFFER_SET")?, 1, "BUFFER_SET")?;
+            let i = buf_bereich(b.len(), a_int(a, 1, "BUFFER_SET")?, 1, "BUFFER_SET")?;
             b[i] = wert;
             Ok(Value::Nil)
         }
@@ -4230,7 +4227,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "buffer_resize" => {
             arity!(2);
-            let n = need_int_an(a, 1, "BUFFER_RESIZE")?;
+            let n = a_int(a, 1, "BUFFER_RESIZE")?;
             if n < 0 { return err(format!("BUFFER_RESIZE: Groesse {} ist negativ", n)); }
             if n > MAX_BUFFER {
                 return err(format!("BUFFER_RESIZE: Groesse {} ueberschreitet die Obergrenze von {} Bytes", n, MAX_BUFFER));
@@ -4242,8 +4239,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "buffer_slice" => {
             arity!(3);
             let b = buf_h(&a[0], "BUFFER_SLICE")?.borrow();
-            let von = need_int_an(a, 1, "BUFFER_SLICE")?;
-            let bis = need_int_an(a, 2, "BUFFER_SLICE")?;
+            let von = a_int(a, 1, "BUFFER_SLICE")?;
+            let bis = a_int(a, 2, "BUFFER_SLICE")?;
             // Klemmt statt zu werfen -- genau wie das Array-Slicing `a[i:j]`
             // (siehe docs/sprache.md: "Index-Zugriff ist streng, Slicing klemmt").
             let von = von.clamp(0, b.len() as i64) as usize;
@@ -4270,7 +4267,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             if a.len() < 2 || a.len() > 3 { return err(format!("BUFFER_INDEXOF: erwartet 2 bis 3 Argumente, erhalten {}", a.len())); }
             let heu = buf_h(&a[0], "BUFFER_INDEXOF")?;
             let nadel = buf_h(&a[1], "BUFFER_INDEXOF")?;
-            let ab = if a.len() == 3 { need_int_an(a, 2, "BUFFER_INDEXOF")?.max(0) as usize } else { 0 };
+            let ab = if a.len() == 3 { a_int(a, 2, "BUFFER_INDEXOF")?.max(0) as usize } else { 0 };
             let h = heu.borrow();
             let n_eigen;
             let n: &[u8] = if Rc::ptr_eq(heu, nadel) { n_eigen = h.clone(); &n_eigen } else { n_eigen = nadel.borrow().clone(); &n_eigen };
@@ -4281,7 +4278,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // --- BUFFER <-> Text/Hex/Base64 ---
         "buffer_from_string" => {
             arity!(1);
-            Ok(neuer_buffer(need_str_an(a, 0, "BUFFER_FROM_STRING")?.as_bytes().to_vec()))
+            Ok(neuer_buffer(a_text(a, 0, "BUFFER_FROM_STRING")?.as_bytes().to_vec()))
         }
         "buffer_to_string$" => {
             arity!(1);
@@ -4304,7 +4301,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "buffer_from_hex" => {
             arity!(1);
-            let s = need_str_an(a, 0, "BUFFER_FROM_HEX")?;
+            let s = a_text(a, 0, "BUFFER_FROM_HEX")?;
             // Leerzeichen duerfen drin stehen -- Hex-Dumps schreibt man
             // ueblicherweise gruppiert ("de ad be ef").
             let z: Vec<char> = s.chars().filter(|c| !c.is_whitespace()).collect();
@@ -4327,7 +4324,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // Anders als BASE64_DECODE (das UTF-8 verlangt) kommen hier rohe
             // Bytes heraus -- genau dafuer gibt es den Typ.
             arity!(1);
-            Ok(neuer_buffer(b64_decode(need_str_an(a, 0, "BUFFER_FROM_BASE64")?)?))
+            Ok(neuer_buffer(b64_decode(a_text(a, 0, "BUFFER_FROM_BASE64")?)?))
         }
         // --- Packen: DEFLATE auf rohen Bytes ---
         // Anders als COMPRESS$/DECOMPRESS$ (Text rein, Base64 raus) arbeiten
@@ -4340,7 +4337,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
                 return err(format!("{}: erwartet 1 bis 2 Argumente, erhalten {}", gross, a.len()));
             }
             let zlib = if a.len() == 2 {
-                match need_str_an(a, 1, &gross)?.to_lowercase().as_str() {
+                match a_text(a, 1, &gross)?.to_lowercase().as_str() {
                     "zlib" => true,
                     "roh" | "raw" => false,
                     anders => return err(format!("{}: unbekanntes Format \"{}\" (erlaubt: \"zlib\", \"roh\")", gross, anders)),
@@ -4375,7 +4372,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let breite = zahl_breite(name);
             let be = endian_be(a.get(2), &anz)?;
             let b = buf_h(&a[0], &anz)?.borrow();
-            let p = buf_bereich(b.len(), need_int_an(a, 1, &anz)?, breite, &anz)?;
+            let p = buf_bereich(b.len(), a_int(a, 1, &anz)?, breite, &anz)?;
             let roh = &b[p..p + breite];
             // Bytes in der gewuenschten Reihenfolge einsammeln, dann EINMAL
             // umwandeln -- so steht die Endianness an genau einer Stelle.
@@ -4407,10 +4404,10 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // herauskommen.
             let mut le = [0u8; 8];
             match name {
-                "buffer_set_f32" => le[..4].copy_from_slice(&(need_num_an(a, 2, &anz)? as f32).to_le_bytes()),
-                "buffer_set_f64" => le.copy_from_slice(&need_num_an(a, 2, &anz)?.to_le_bytes()),
+                "buffer_set_f32" => le[..4].copy_from_slice(&(a_num(a, 2, &anz)? as f32).to_le_bytes()),
+                "buffer_set_f64" => le.copy_from_slice(&a_num(a, 2, &anz)?.to_le_bytes()),
                 _ => {
-                    let n = need_int_an(a, 2, &anz)?;
+                    let n = a_int(a, 2, &anz)?;
                     let (lo, hi): (i64, i64) = match name {
                         "buffer_set_i16" => (i16::MIN as i64, i16::MAX as i64),
                         "buffer_set_u16" => (0, u16::MAX as i64),
@@ -4426,7 +4423,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             }
             let b = buf_h(&a[0], &anz)?;
             let mut b = b.borrow_mut();
-            let p = buf_bereich(b.len(), need_int_an(a, 1, &anz)?, breite, &anz)?;
+            let p = buf_bereich(b.len(), a_int(a, 1, &anz)?, breite, &anz)?;
             for i in 0..breite {
                 b[p + i] = le[if be { breite - 1 - i } else { i }];
             }
@@ -4440,18 +4437,18 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // Handles wie READLINE/WRITELINE.
         "readall_bytes" => {
             arity!(1);
-            Ok(neuer_buffer(datei_lesen(need_str_an(a, 0, "READALL_BYTES")?, "READALL_BYTES")?))
+            Ok(neuer_buffer(datei_lesen(a_text(a, 0, "READALL_BYTES")?, "READALL_BYTES")?))
         }
         "writeall_bytes" => {
             arity!(2);
-            let p = need_str_an(a, 0, "WRITEALL_BYTES")?.to_string();
+            let p = a_text(a, 0, "WRITEALL_BYTES")?.to_string();
             let b = buf_h(&a[1], "WRITEALL_BYTES")?.borrow();
             std::fs::write(&p, &b[..]).map_err(|e| format!("WRITEALL_BYTES: {} ({})", e, p))?;
             Ok(Value::Nil)
         }
         "read_bytes" => {
             arity!(2);
-            let n = need_int_an(a, 1, "READ_BYTES")?;
+            let n = a_int(a, 1, "READ_BYTES")?;
             if n < 0 { return err(format!("READ_BYTES: Anzahl {} ist negativ", n)); }
             if n > MAX_BUFFER {
                 return err(format!("READ_BYTES: Anzahl {} ueberschreitet die Obergrenze von {} Bytes", n, MAX_BUFFER));
@@ -4493,7 +4490,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "seek" => {
             arity!(2);
-            let pos = need_int_an(a, 1, "SEEK")?;
+            let pos = a_int(a, 1, "SEEK")?;
             if pos < 0 { return err(format!("SEEK: Position {} ist negativ", pos)); }
             let f = file_h(&a[0], "SEEK")?;
             let mut f = f.borrow_mut();
@@ -4527,7 +4524,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "argc" => { arity!(0); Ok(Value::Int(programm_args().len() as i64)) }
         "arg$" => {
             arity!(1);
-            let i = need_int_an(a, 0, "ARG$")?;
+            let i = a_int(a, 0, "ARG$")?;
             let args = programm_args();
             // Bewusst KEIN Fehler bei Ueberlauf: Argumente sind Benutzereingabe,
             // und `IF ARG$(0) = "" THEN` ist die natuerliche Abfrage. Ein
@@ -4546,7 +4543,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "argpath$" => {
             arity!(1);
-            let i = need_int_an(a, 0, "ARGPATH$")?;
+            let i = a_int(a, 0, "ARGPATH$")?;
             let args = programm_args();
             if i < 0 || i as usize >= args.len() { return Ok(Value::str_rc("")); }
             Ok(Value::str_rc(arg_pfad(&args[i as usize], &startort().map_err(|e| format!("ARGPATH$: {}", e))?)))
@@ -4565,8 +4562,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "runtime_language$" => { arity!(0); Ok(Value::str_rc(crate::meldung::sprache().to_string())) }
         "getenv$" => {
             if a.is_empty() || a.len() > 2 { return err(format!("GETENV$: erwartet 1 bis 2 Argumente, erhalten {}", a.len())); }
-            let name_ = need_str_an(a, 0, "GETENV$")?;
-            let vorgabe = if a.len() == 2 { need_str_an(a, 1, "GETENV$")? } else { "" };
+            let name_ = a_text(a, 0, "GETENV$")?;
+            let vorgabe = if a.len() == 2 { a_text(a, 1, "GETENV$")? } else { "" };
             // `var_os` + lossy: eine Umgebungsvariable mit ungueltigem UTF-8
             // (unter Unix moeglich) soll nicht den ganzen Lauf abbrechen.
             Ok(Value::str_rc(std::env::var_os(name_)
@@ -4575,11 +4572,11 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "setenv" => {
             arity!(2);
-            let name_ = need_str_an(a, 0, "SETENV")?;
+            let name_ = a_text(a, 0, "SETENV")?;
             if name_.is_empty() || name_.contains('=') || name_.contains('\0') {
                 return err(format!("SETENV: ungueltiger Name '{}' (leer, '=' oder Null-Byte)", name_));
             }
-            let wert = need_str_an(a, 1, "SETENV")?;
+            let wert = a_text(a, 1, "SETENV")?;
             if wert.contains('\0') { return err("SETENV: Wert darf kein Null-Byte enthalten"); }
             // Wirkt nur auf diesen Prozess und seine Kinder (SHELL) -- die
             // Umgebung des Aufrufers bleibt unberuehrt. Das kann kein Programm
@@ -4594,7 +4591,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "chdir" => {
             arity!(1);
-            let p = need_str_an(a, 0, "CHDIR")?;
+            let p = a_text(a, 0, "CHDIR")?;
             std::env::set_current_dir(p).map_err(|e| format!("CHDIR: {} ({})", e, p))?;
             Ok(Value::Nil)
         }
@@ -4616,7 +4613,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // --hardware -- ein Programm, das sie wahlweise benutzt
             // (`IMPORT "serial" OPTIONAL`), fragt hier, statt jeden Aufruf in
             // TRY zu legen.
-            let m = need_str_an(a, 0, "MODULE_AVAILABLE")?;
+            let m = a_text(a, 0, "MODULE_AVAILABLE")?;
             Ok(Value::Bool(crate::preprocess::modul_verfuegbar(m)))
         }
 
@@ -4624,8 +4621,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "tween_new" | "tween_new_loop" | "tween_new_pingpong" => {
             if a.len() < 3 || a.len() > 4 { return err(format!("{}: erwartet 3 bis 4 Argumente, erhalten {}", name.to_uppercase(), a.len())); }
             let fn_ = match name { "tween_new_loop" => "TWEEN_NEW_LOOP", "tween_new_pingpong" => "TWEEN_NEW_PINGPONG", _ => "TWEEN_NEW" };
-            let start = need_num_an(a, 0, fn_)?;
-            let end = need_num_an(a, 1, fn_)?;
+            let start = a_num(a, 0, fn_)?;
+            let end = a_num(a, 1, fn_)?;
             let duration = crate::argument::a_ms(a, 2, fn_)?;
             let mode = match name { "tween_new_loop" => "loop", "tween_new_pingpong" => "pingpong", _ => "once" };
             if (mode == "loop" || mode == "pingpong") && duration == 0 { return err(format!("{}: duration_ms muss > 0 sein", fn_)); }
@@ -4669,7 +4666,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // Luecke, hier ist es das Lesen.)
         "xml_parse" => {
             arity!(1);
-            let text = need_str_an(a, 0, "XML_PARSE")?;
+            let text = a_text(a, 0, "XML_PARSE")?;
             match crate::xml::lesen(text) {
                 Ok(k) => Ok(Value::Xml(k)),
                 Err(e) => err(format!("XML_PARSE: Zeile {}: {}", e.zeile, e.was)),
@@ -4677,8 +4674,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "xml_load" => {
             arity!(1, 2);
-            let pfad = need_str_an(a, 0, "XML_LOAD")?;
-            let kod = if a.len() > 1 { Some(need_str_an(a, 1, "XML_LOAD")?) } else { None };
+            let pfad = a_text(a, 0, "XML_LOAD")?;
+            let kod = if a.len() > 1 { Some(a_text(a, 1, "XML_LOAD")?) } else { None };
             let text = text_lesen(pfad, kod, "XML_LOAD")?;
             match crate::xml::lesen(&text) {
                 Ok(k) => Ok(Value::Xml(k)),
@@ -4687,7 +4684,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "xml_escape$" => {
             arity!(1);
-            Ok(Value::str_rc(crate::xml::entity_zu(need_str_an(a, 0, "XML_ESCAPE$")?)))
+            Ok(Value::str_rc(crate::xml::entity_zu(a_text(a, 0, "XML_ESCAPE$")?)))
         }
         "xml_name$" => { arity!(1); Ok(Value::str_rc(&xml_h(&a[0], "XML_NAME$")?.name)) }
         "xml_text$" => {
@@ -4705,7 +4702,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "xml_attr$" => {
             arity!(2, 3);
             let k = xml_h(&a[0], "XML_ATTR$")?;
-            let name = need_str_an(a, 1, "XML_ATTR$")?;
+            let name = a_text(a, 1, "XML_ATTR$")?;
             let vorgabe = match a.get(2) { Some(v) => need_str(v, "XML_ATTR$")?, None => "" };
             // Fehlendes Attribut -> Vorgabe, kein Fehler: eine fremde Datei
             // laesst weg, was sie nicht braucht, und das ist der Normalfall.
@@ -4714,24 +4711,24 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "xml_has" => {
             arity!(2);
             let k = xml_h(&a[0], "XML_HAS")?;
-            Ok(Value::Bool(crate::xml::folge(k, need_str_an(a, 1, "XML_HAS")?).is_some()))
+            Ok(Value::Bool(crate::xml::folge(k, a_text(a, 1, "XML_HAS")?).is_some()))
         }
         "xml_find" => {
             arity!(2);
             let k = xml_h(&a[0], "XML_FIND")?;
-            let p = need_str_an(a, 1, "XML_FIND")?;
+            let p = a_text(a, 1, "XML_FIND")?;
             Ok(Value::Xml(xml_folge(k, p, "XML_FIND")?))
         }
         "xml_count" => {
             arity!(2);
             let k = xml_h(&a[0], "XML_COUNT")?;
-            Ok(Value::Int(crate::xml::alle(k, need_str_an(a, 1, "XML_COUNT")?).len() as i64))
+            Ok(Value::Int(crate::xml::alle(k, a_text(a, 1, "XML_COUNT")?).len() as i64))
         }
         "xml_at" => {
             arity!(3);
             let k = xml_h(&a[0], "XML_AT")?;
-            let p = need_str_an(a, 1, "XML_AT")?;
-            let i = need_int_an(a, 2, "XML_AT")?;
+            let p = a_text(a, 1, "XML_AT")?;
+            let i = a_int(a, 2, "XML_AT")?;
             let treffer = crate::xml::alle(k, p);
             if i < 0 || i as usize >= treffer.len() {
                 return err(format!("XML_AT: '{}' gibt es {}-mal, gefragt war Nummer {}",
@@ -4743,7 +4740,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "xml_child" => {
             arity!(2);
             let k = xml_h(&a[0], "XML_CHILD")?;
-            let i = need_int_an(a, 1, "XML_CHILD")?;
+            let i = a_int(a, 1, "XML_CHILD")?;
             let kinder: Vec<_> = k.kinder().cloned().collect();
             if i < 0 || i as usize >= kinder.len() {
                 return err(crate::argument::index_ausserhalb("XML_CHILD", "Index", i, kinder.len()));
@@ -4764,13 +4761,13 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // MAPPUT, MAPKEYS und VAL koennen das alles schon.
         "ini_parse" => {
             arity!(1);
-            let text = need_str_an(a, 0, "INI_PARSE")?;
+            let text = a_text(a, 0, "INI_PARSE")?;
             Ok(ini_map(crate::ini::lesen(text)))
         }
         "ini_load" => {
             arity!(1, 2);
-            let pfad = need_str_an(a, 0, "INI_LOAD")?;
-            let kod = if a.len() > 1 { Some(need_str_an(a, 1, "INI_LOAD")?) } else { None };
+            let pfad = a_text(a, 0, "INI_LOAD")?;
+            let kod = if a.len() > 1 { Some(a_text(a, 1, "INI_LOAD")?) } else { None };
             let text = text_lesen(pfad, kod, "INI_LOAD")?;
             Ok(ini_map(crate::ini::lesen(&text)))
         }
@@ -4782,8 +4779,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(2, 3);
             // Wie CSV_SAVE: beide Reihenfolgen (Regel 13).
             let (pi, di) = if matches!(a[0], Value::Str(_)) { (0, 1) } else { (1, 0) };
-            let pfad = need_str_an(a, pi, "INI_SAVE")?;
-            let kod = if a.len() > 2 { Some(need_str_an(a, 2, "INI_SAVE")?) } else { None };
+            let pfad = a_text(a, pi, "INI_SAVE")?;
+            let kod = if a.len() > 2 { Some(a_text(a, 2, "INI_SAVE")?) } else { None };
             let text = crate::ini::schreiben(&ini_paare(&a[di], "INI_SAVE")?);
             text_schreiben(pfad, &text, kod, "INI_SAVE", false)?;
             Ok(Value::Nil)
@@ -4792,7 +4789,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // ===== Modul: json =====
         "json_parse" => {
             arity!(1);
-            let s = need_str_an(a, 0, "JSON_PARSE")?;
+            let s = a_text(a, 0, "JSON_PARSE")?;
             let v: serde_json::Value = serde_json::from_str(s).map_err(|e| format!("JSON_PARSE: {}", json_fehler_text(&e)))?;
             Ok(json_wert(v))
         }
@@ -4802,7 +4799,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // den Pfad. Bis 2026.53 las JSON_LOAD selbst und scheiterte an
             // einer Datei mit BOM ("expected value at line 1 column 1").
             arity!(1, 2);
-            let path = need_str_an(a, 0, "JSON_LOAD")?;
+            let path = a_text(a, 0, "JSON_LOAD")?;
             let kod = match a.get(1) { Some(v) => Some(need_str(v, "JSON_LOAD")?), None => None };
             let text = text_lesen(path, kod, "JSON_LOAD")?;
             let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("JSON_LOAD: {}: {}", path, json_fehler_text(&e)))?;
@@ -4811,21 +4808,21 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "json_stringify" => { arity!(1); Ok(Value::str_rc(serde_json::to_string(&*json_h(&a[0], "JSON_STRINGIFY")?.borrow()).unwrap_or_default())) }
         "json_pretty" => { arity!(1); Ok(Value::str_rc(serde_json::to_string_pretty(&*json_h(&a[0], "JSON_PRETTY")?.borrow()).unwrap_or_default())) }
         "json_get_string" => {
-            arity!(2); let h = json_h(&a[0], "JSON_GET_STRING")?.borrow(); let v = json_resolve(&h, need_str_an(a, 1, "JSON_GET_STRING")?, "JSON_GET_STRING")?;
-            v.as_str().map(Value::str_rc).ok_or_else(|| format!("JSON_GET_STRING: Pfad '{}' ist kein String", need_str_an(a, 1, "JSON_GET_STRING").unwrap_or("")))
+            arity!(2); let h = json_h(&a[0], "JSON_GET_STRING")?.borrow(); let v = json_resolve(&h, a_text(a, 1, "JSON_GET_STRING")?, "JSON_GET_STRING")?;
+            v.as_str().map(Value::str_rc).ok_or_else(|| format!("JSON_GET_STRING: Pfad '{}' ist kein String", a_text(a, 1, "JSON_GET_STRING").unwrap_or("")))
         }
         "json_get_int" => {
-            arity!(2); let h = json_h(&a[0], "JSON_GET_INT")?.borrow(); let v = json_resolve(&h, need_str_an(a, 1, "JSON_GET_INT")?, "JSON_GET_INT")?;
+            arity!(2); let h = json_h(&a[0], "JSON_GET_INT")?.borrow(); let v = json_resolve(&h, a_text(a, 1, "JSON_GET_INT")?, "JSON_GET_INT")?;
             if let Some(i) = v.as_i64() { Ok(Value::Int(i)) }
             else if let Some(f) = v.as_f64() { if f.fract() == 0.0 { Ok(Value::Int(f as i64)) } else { err("JSON_GET_INT: kein Integer") } }
             else { err("JSON_GET_INT: kein Integer") }
         }
         "json_get_float" => {
-            arity!(2); let h = json_h(&a[0], "JSON_GET_FLOAT")?.borrow(); let v = json_resolve(&h, need_str_an(a, 1, "JSON_GET_FLOAT")?, "JSON_GET_FLOAT")?;
+            arity!(2); let h = json_h(&a[0], "JSON_GET_FLOAT")?.borrow(); let v = json_resolve(&h, a_text(a, 1, "JSON_GET_FLOAT")?, "JSON_GET_FLOAT")?;
             v.as_f64().map(Value::Float).ok_or_else(|| "JSON_GET_FLOAT: keine Zahl".to_string())
         }
         "json_get_bool" => {
-            arity!(2); let h = json_h(&a[0], "JSON_GET_BOOL")?.borrow(); let v = json_resolve(&h, need_str_an(a, 1, "JSON_GET_BOOL")?, "JSON_GET_BOOL")?;
+            arity!(2); let h = json_h(&a[0], "JSON_GET_BOOL")?.borrow(); let v = json_resolve(&h, a_text(a, 1, "JSON_GET_BOOL")?, "JSON_GET_BOOL")?;
             v.as_bool().map(Value::Bool).ok_or_else(|| "JSON_GET_BOOL: kein Boolean".to_string())
         }
         // Lesen mit Vorgabe wie SAVE_GET_INT_OR (Regel 13): fehlt der Pfad
@@ -4834,7 +4831,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "json_get_int_or" | "json_get_float_or" | "json_get_string_or" | "json_get_bool_or" => {
             arity!(3);
             let f = name.to_uppercase();
-            let da = { let h = json_h(&a[0], &f)?.borrow(); json_try_resolve(&h, need_str_an(a, 1, &f)?).is_some() };
+            let da = { let h = json_h(&a[0], &f)?.borrow(); json_try_resolve(&h, a_text(a, 1, &f)?).is_some() };
             if !da { return Ok(a[2].clone()); }
             match call_builtin(name.trim_end_matches("_or"), &a[..2]) {
                 Some(Ok(v)) => Ok(v),
@@ -4843,10 +4840,10 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "json_has" => {
             arity!(2); let h = json_h(&a[0], "JSON_HAS")?.borrow();
-            Ok(Value::Bool(json_try_resolve(&h, need_str_an(a, 1, "JSON_HAS")?).is_some()))
+            Ok(Value::Bool(json_try_resolve(&h, a_text(a, 1, "JSON_HAS")?).is_some()))
         }
         "json_len" => {
-            arity!(2); let h = json_h(&a[0], "JSON_LEN")?.borrow(); let v = json_resolve(&h, need_str_an(a, 1, "JSON_LEN")?, "JSON_LEN")?;
+            arity!(2); let h = json_h(&a[0], "JSON_LEN")?.borrow(); let v = json_resolve(&h, a_text(a, 1, "JSON_LEN")?, "JSON_LEN")?;
             match v {
                 serde_json::Value::Array(a) => Ok(Value::Int(a.len() as i64)),
                 serde_json::Value::Object(o) => Ok(Value::Int(o.len() as i64)),
@@ -4856,7 +4853,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "json_type" => {
             arity!(2); let h = json_h(&a[0], "JSON_TYPE")?.borrow();
-            let t = match json_try_resolve(&h, need_str_an(a, 1, "JSON_TYPE")?) {
+            let t = match json_try_resolve(&h, a_text(a, 1, "JSON_TYPE")?) {
                 None => "missing",
                 Some(serde_json::Value::Null) => "null",
                 Some(serde_json::Value::Bool(_)) => "boolean",
@@ -4876,19 +4873,19 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // angemeldete Schnittstelle anrufen; ihren Rumpf konnte es nicht bauen.
         "json_new_object" => { arity!(0); Ok(json_wert(serde_json::json!({}))) }
         "json_new_array" => { arity!(0); Ok(json_wert(serde_json::json!([]))) }
-        "json_set_string" => { arity!(3); let p = need_str_an(a, 1, "JSON_SET_STRING")?.to_string();
-            let w = need_str_an(a, 2, "JSON_SET_STRING")?.to_string();
+        "json_set_string" => { arity!(3); let p = a_text(a, 1, "JSON_SET_STRING")?.to_string();
+            let w = a_text(a, 2, "JSON_SET_STRING")?.to_string();
             json_setze(&a[0], &p, serde_json::Value::String(w), "JSON_SET_STRING") }
-        "json_set_int" => { arity!(3); let p = need_str_an(a, 1, "JSON_SET_INT")?.to_string();
-            let w = need_int_an(a, 2, "JSON_SET_INT")?;
+        "json_set_int" => { arity!(3); let p = a_text(a, 1, "JSON_SET_INT")?.to_string();
+            let w = a_int(a, 2, "JSON_SET_INT")?;
             json_setze(&a[0], &p, serde_json::Value::from(w), "JSON_SET_INT") }
-        "json_set_float" => { arity!(3); let p = need_str_an(a, 1, "JSON_SET_FLOAT")?.to_string();
-            let w = need_num_an(a, 2, "JSON_SET_FLOAT")?;
+        "json_set_float" => { arity!(3); let p = a_text(a, 1, "JSON_SET_FLOAT")?.to_string();
+            let w = a_num(a, 2, "JSON_SET_FLOAT")?;
             json_setze(&a[0], &p, serde_json::json!(w), "JSON_SET_FLOAT") }
-        "json_set_bool" => { arity!(3); let p = need_str_an(a, 1, "JSON_SET_BOOL")?.to_string();
-            let w = need_bool_an(a, 2, "JSON_SET_BOOL")?;
+        "json_set_bool" => { arity!(3); let p = a_text(a, 1, "JSON_SET_BOOL")?.to_string();
+            let w = a_boolean(a, 2, "JSON_SET_BOOL")?;
             json_setze(&a[0], &p, serde_json::Value::Bool(w), "JSON_SET_BOOL") }
-        "json_set_null" => { arity!(2); let p = need_str_an(a, 1, "JSON_SET_NULL")?.to_string();
+        "json_set_null" => { arity!(2); let p = a_text(a, 1, "JSON_SET_NULL")?.to_string();
             json_setze(&a[0], &p, serde_json::Value::Null, "JSON_SET_NULL") }
         // Das Gegenstueck zu JSON_SET_JSON: einen Teilbaum als eigenes
         // Dokument herausholen -- ebenfalls eine KOPIE. Ohne das liess sich
@@ -4899,12 +4896,12 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(2);
             let v = {
                 let h = json_h(&a[0], "JSON_GET_JSON")?.borrow();
-                json_resolve(&h, need_str_an(a, 1, "JSON_GET_JSON")?, "JSON_GET_JSON")?.clone()
+                json_resolve(&h, a_text(a, 1, "JSON_GET_JSON")?, "JSON_GET_JSON")?.clone()
             };
             Ok(json_wert(v))
         }
         "json_set_json" => {
-            arity!(3); let p = need_str_an(a, 1, "JSON_SET_JSON")?.to_string();
+            arity!(3); let p = a_text(a, 1, "JSON_SET_JSON")?.to_string();
             // Die Quelle ZUERST kopieren und den Borrow beenden: sonst
             // paniked  bei JSON_SET_JSON(h, "x", h). Eine
             // KOPIE ist es ohnehin -- ein JSON-Baum kann sich keinen Teilbaum
@@ -4912,28 +4909,28 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // schlagen also NICHT durch (steht so in der Doku).
             let w = json_h(&a[2], "JSON_SET_JSON")?.borrow().clone();
             json_setze(&a[0], &p, w, "JSON_SET_JSON") }
-        "json_append_string" => { arity!(3); let p = need_str_an(a, 1, "JSON_APPEND_STRING")?.to_string();
-            let w = need_str_an(a, 2, "JSON_APPEND_STRING")?.to_string();
+        "json_append_string" => { arity!(3); let p = a_text(a, 1, "JSON_APPEND_STRING")?.to_string();
+            let w = a_text(a, 2, "JSON_APPEND_STRING")?.to_string();
             json_haenge_an(&a[0], &p, serde_json::Value::String(w), "JSON_APPEND_STRING") }
-        "json_append_int" => { arity!(3); let p = need_str_an(a, 1, "JSON_APPEND_INT")?.to_string();
-            let w = need_int_an(a, 2, "JSON_APPEND_INT")?;
+        "json_append_int" => { arity!(3); let p = a_text(a, 1, "JSON_APPEND_INT")?.to_string();
+            let w = a_int(a, 2, "JSON_APPEND_INT")?;
             json_haenge_an(&a[0], &p, serde_json::Value::from(w), "JSON_APPEND_INT") }
-        "json_append_float" => { arity!(3); let p = need_str_an(a, 1, "JSON_APPEND_FLOAT")?.to_string();
-            let w = need_num_an(a, 2, "JSON_APPEND_FLOAT")?;
+        "json_append_float" => { arity!(3); let p = a_text(a, 1, "JSON_APPEND_FLOAT")?.to_string();
+            let w = a_num(a, 2, "JSON_APPEND_FLOAT")?;
             json_haenge_an(&a[0], &p, serde_json::json!(w), "JSON_APPEND_FLOAT") }
-        "json_append_bool" => { arity!(3); let p = need_str_an(a, 1, "JSON_APPEND_BOOL")?.to_string();
-            let w = need_bool_an(a, 2, "JSON_APPEND_BOOL")?;
+        "json_append_bool" => { arity!(3); let p = a_text(a, 1, "JSON_APPEND_BOOL")?.to_string();
+            let w = a_boolean(a, 2, "JSON_APPEND_BOOL")?;
             json_haenge_an(&a[0], &p, serde_json::Value::Bool(w), "JSON_APPEND_BOOL") }
         // Ohne diese Form liess sich eine Liste mit LEEREN Plaetzen gar nicht
         // schreiben -- und genau so notiert ein Tracker eine Zeile ohne Note.
-        "json_append_null" => { arity!(2); let p = need_str_an(a, 1, "JSON_APPEND_NULL")?.to_string();
+        "json_append_null" => { arity!(2); let p = a_text(a, 1, "JSON_APPEND_NULL")?.to_string();
             json_haenge_an(&a[0], &p, serde_json::Value::Null, "JSON_APPEND_NULL") }
         "json_append_json" => {
-            arity!(3); let p = need_str_an(a, 1, "JSON_APPEND_JSON")?.to_string();
+            arity!(3); let p = a_text(a, 1, "JSON_APPEND_JSON")?.to_string();
             let w = json_h(&a[2], "JSON_APPEND_JSON")?.borrow().clone();
             json_haenge_an(&a[0], &p, w, "JSON_APPEND_JSON") }
         "json_remove" => {
-            arity!(2); let p = need_str_an(a, 1, "JSON_REMOVE")?.to_string();
+            arity!(2); let p = a_text(a, 1, "JSON_REMOVE")?.to_string();
             if p.is_empty() { return err("JSON_REMOVE: leerer Pfad -- das Dokument selbst laesst sich nicht entfernen"); }
             let mut root = json_h(&a[0], "JSON_REMOVE")?.borrow_mut();
             let (eltern, letztes, _) = json_eltern(&mut root, &p, "JSON_REMOVE")?;
@@ -4961,7 +4958,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // Nutzertext).
         "json_key$" => {
             arity!(1);
-            Ok(Value::str_rc(json_schluessel_segment(need_str_an(a, 0, "JSON_KEY$")?)))
+            Ok(Value::str_rc(json_schluessel_segment(a_text(a, 0, "JSON_KEY$")?)))
         }
         "json_keys" => {
             // Zugabe beim Schreib-Ausbau: JSON_LEN lieferte fuer ein Objekt
@@ -4969,7 +4966,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // selbst kam man nicht heran, ein Objekt liess sich also nicht
             // durchlaufen.
             arity!(2); let h = json_h(&a[0], "JSON_KEYS")?.borrow();
-            let v = json_resolve(&h, need_str_an(a, 1, "JSON_KEYS")?, "JSON_KEYS")?;
+            let v = json_resolve(&h, a_text(a, 1, "JSON_KEYS")?, "JSON_KEYS")?;
             match v {
                 serde_json::Value::Object(obj) => {
                     let keys: Vec<Value> = obj.keys().map(|k| Value::str_rc(k)).collect();
@@ -4979,7 +4976,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
                     Ok(Value::Array(Rc::new(RefCell::new(arr))))
                 }
                 andere => Err(format!("JSON_KEYS: '{}' ist {}, kein Objekt",
-                                      need_str_an(a, 1, "JSON_KEYS")?, json_art(andere))),
+                                      a_text(a, 1, "JSON_KEYS")?, json_art(andere))),
             }
         }
 
@@ -4990,15 +4987,15 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // Bis 2026.53 prueften beide den Pfad wortlich -- SAVE_EXISTS sagte
         // FALSE, SAVE_LOAD lud trotzdem, und SAVE_LOAD_OR_NEW legte still einen
         // neuen Stand an.
-        "save_exists" => { arity!(1); Ok(Value::Bool(std::path::Path::new(&resolve_asset_path(need_str_an(a, 0, "SAVE_EXISTS")?)).is_file())) }
-        "save_load" => { arity!(1); save_load(need_str_an(a, 0, "SAVE_LOAD")?) }
+        "save_exists" => { arity!(1); Ok(Value::Bool(std::path::Path::new(&resolve_asset_path(a_text(a, 0, "SAVE_EXISTS")?)).is_file())) }
+        "save_load" => { arity!(1); save_load(a_text(a, 0, "SAVE_LOAD")?) }
         "save_load_or_new" => {
-            arity!(1); let p = need_str_an(a, 0, "SAVE_LOAD_OR_NEW")?;
+            arity!(1); let p = a_text(a, 0, "SAVE_LOAD_OR_NEW")?;
             if !std::path::Path::new(&resolve_asset_path(p)).exists() { Ok(Value::Save(Rc::new(RefCell::new(SaveHandle { version: 1, data: Vec::new() })))) }
             else { save_load(p) }
         }
         "save_write" => {
-            arity!(2); let s = save_h(&a[0], "SAVE_WRITE")?.borrow(); let path = need_str_an(a, 1, "SAVE_WRITE")?;
+            arity!(2); let s = save_h(&a[0], "SAVE_WRITE")?.borrow(); let path = a_text(a, 1, "SAVE_WRITE")?;
             let mut data_obj = serde_json::Map::new();
             for (k, v) in &s.data { data_obj.insert(k.clone(), val_to_json(v)); }
             let mut root = serde_json::Map::new();
@@ -5009,31 +5006,31 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             Ok(Value::Nil)
         }
         "save_delete_file" => {
-            arity!(1); let p = need_str_an(a, 0, "SAVE_DELETE_FILE")?;
+            arity!(1); let p = a_text(a, 0, "SAVE_DELETE_FILE")?;
             match std::fs::remove_file(p) { Ok(_) => {}, Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}, Err(e) => return err(format!("SAVE_DELETE_FILE: {}", e)) }
             Ok(Value::Nil)
         }
         "save_version" => { arity!(1); Ok(Value::Int(save_h(&a[0], "SAVE_VERSION")?.borrow().version)) }
-        "save_set_version" => { arity!(2); save_h(&a[0], "SAVE_SET_VERSION")?.borrow_mut().version = need_int_an(a, 1, "SAVE_SET_VERSION")?; Ok(Value::Nil) }
-        "save_set_int" => { arity!(3); let k = need_str_an(a, 1, "SAVE_SET_INT")?.to_string(); let v = Value::Int(need_int_an(a, 2, "SAVE_SET_INT")?); save_h(&a[0], "SAVE_SET_INT")?.borrow_mut().set(k, v); Ok(Value::Nil) }
-        "save_set_float" => { arity!(3); let k = need_str_an(a, 1, "SAVE_SET_FLOAT")?.to_string(); let v = Value::Float(need_num_an(a, 2, "SAVE_SET_FLOAT")?); save_h(&a[0], "SAVE_SET_FLOAT")?.borrow_mut().set(k, v); Ok(Value::Nil) }
-        "save_set_string" => { arity!(3); let k = need_str_an(a, 1, "SAVE_SET_STRING")?.to_string(); let v = Value::str_rc(need_str_an(a, 2, "SAVE_SET_STRING")?); save_h(&a[0], "SAVE_SET_STRING")?.borrow_mut().set(k, v); Ok(Value::Nil) }
-        "save_set_bool" => { arity!(3); let k = need_str_an(a, 1, "SAVE_SET_BOOL")?.to_string(); let v = Value::Bool(need_bool_an(a, 2, "SAVE_SET_BOOL")?); save_h(&a[0], "SAVE_SET_BOOL")?.borrow_mut().set(k, v); Ok(Value::Nil) }
-        "save_get_int" => { arity!(2); let s = save_h(&a[0], "SAVE_GET_INT")?.borrow(); let k = need_str_an(a, 1, "SAVE_GET_INT")?; match s.get(k) { Some(Value::Int(i)) => Ok(Value::Int(*i)), Some(Value::Float(f)) if f.fract() == 0.0 => Ok(Value::Int(*f as i64)), Some(_) => err("SAVE_GET_INT: kein INTEGER"), None => err(format!("SAVE_GET_INT: Schluessel '{}' nicht im Save", k)) } }
-        "save_get_float" => { arity!(2); let s = save_h(&a[0], "SAVE_GET_FLOAT")?.borrow(); let k = need_str_an(a, 1, "SAVE_GET_FLOAT")?; match s.get(k) { Some(v) if is_num(v) => Ok(Value::Float(as_f64(v))), Some(_) => err("SAVE_GET_FLOAT: keine Zahl"), None => err(format!("SAVE_GET_FLOAT: Schluessel '{}' nicht im Save", k)) } }
-        "save_get_string" => { arity!(2); let s = save_h(&a[0], "SAVE_GET_STRING")?.borrow(); let k = need_str_an(a, 1, "SAVE_GET_STRING")?; match s.get(k) { Some(Value::Str(st)) => Ok(Value::Str(st.clone())), Some(_) => err("SAVE_GET_STRING: kein STRING"), None => err(format!("SAVE_GET_STRING: Schluessel '{}' nicht im Save", k)) } }
-        "save_get_bool" => { arity!(2); let s = save_h(&a[0], "SAVE_GET_BOOL")?.borrow(); let k = need_str_an(a, 1, "SAVE_GET_BOOL")?; match s.get(k) { Some(Value::Bool(b)) => Ok(Value::Bool(*b)), Some(_) => err("SAVE_GET_BOOL: kein BOOLEAN"), None => err(format!("SAVE_GET_BOOL: Schluessel '{}' nicht im Save", k)) } }
+        "save_set_version" => { arity!(2); save_h(&a[0], "SAVE_SET_VERSION")?.borrow_mut().version = a_int(a, 1, "SAVE_SET_VERSION")?; Ok(Value::Nil) }
+        "save_set_int" => { arity!(3); let k = a_text(a, 1, "SAVE_SET_INT")?.to_string(); let v = Value::Int(a_int(a, 2, "SAVE_SET_INT")?); save_h(&a[0], "SAVE_SET_INT")?.borrow_mut().set(k, v); Ok(Value::Nil) }
+        "save_set_float" => { arity!(3); let k = a_text(a, 1, "SAVE_SET_FLOAT")?.to_string(); let v = Value::Float(a_num(a, 2, "SAVE_SET_FLOAT")?); save_h(&a[0], "SAVE_SET_FLOAT")?.borrow_mut().set(k, v); Ok(Value::Nil) }
+        "save_set_string" => { arity!(3); let k = a_text(a, 1, "SAVE_SET_STRING")?.to_string(); let v = Value::str_rc(a_text(a, 2, "SAVE_SET_STRING")?); save_h(&a[0], "SAVE_SET_STRING")?.borrow_mut().set(k, v); Ok(Value::Nil) }
+        "save_set_bool" => { arity!(3); let k = a_text(a, 1, "SAVE_SET_BOOL")?.to_string(); let v = Value::Bool(a_boolean(a, 2, "SAVE_SET_BOOL")?); save_h(&a[0], "SAVE_SET_BOOL")?.borrow_mut().set(k, v); Ok(Value::Nil) }
+        "save_get_int" => { arity!(2); let s = save_h(&a[0], "SAVE_GET_INT")?.borrow(); let k = a_text(a, 1, "SAVE_GET_INT")?; match s.get(k) { Some(Value::Int(i)) => Ok(Value::Int(*i)), Some(Value::Float(f)) if f.fract() == 0.0 => Ok(Value::Int(*f as i64)), Some(_) => err("SAVE_GET_INT: kein INTEGER"), None => err(format!("SAVE_GET_INT: Schluessel '{}' nicht im Save", k)) } }
+        "save_get_float" => { arity!(2); let s = save_h(&a[0], "SAVE_GET_FLOAT")?.borrow(); let k = a_text(a, 1, "SAVE_GET_FLOAT")?; match s.get(k) { Some(v) if is_num(v) => Ok(Value::Float(as_f64(v))), Some(_) => err("SAVE_GET_FLOAT: keine Zahl"), None => err(format!("SAVE_GET_FLOAT: Schluessel '{}' nicht im Save", k)) } }
+        "save_get_string" => { arity!(2); let s = save_h(&a[0], "SAVE_GET_STRING")?.borrow(); let k = a_text(a, 1, "SAVE_GET_STRING")?; match s.get(k) { Some(Value::Str(st)) => Ok(Value::Str(st.clone())), Some(_) => err("SAVE_GET_STRING: kein STRING"), None => err(format!("SAVE_GET_STRING: Schluessel '{}' nicht im Save", k)) } }
+        "save_get_bool" => { arity!(2); let s = save_h(&a[0], "SAVE_GET_BOOL")?.borrow(); let k = a_text(a, 1, "SAVE_GET_BOOL")?; match s.get(k) { Some(Value::Bool(b)) => Ok(Value::Bool(*b)), Some(_) => err("SAVE_GET_BOOL: kein BOOLEAN"), None => err(format!("SAVE_GET_BOOL: Schluessel '{}' nicht im Save", k)) } }
         // Die Vorgabe hat den Typ des Getters -- bis 2026.53 pruefte das nur
         // FLOAT_OR; SAVE_GET_INT_OR(s, k, "kein int") lieferte den Text aus
         // einem INT-Getter. Dazu nannten die Meldungen "S" statt des Befehls.
-        "save_get_int_or" => { arity!(3); const F: &str = "SAVE_GET_INT_OR"; let vorgabe = need_int_an(a, 2, F)?; let s = save_h(&a[0], F)?.borrow(); match s.get(need_str_an(a, 1, F)?) { Some(Value::Int(i)) => Ok(Value::Int(*i)), Some(Value::Float(f)) if f.fract() == 0.0 => Ok(Value::Int(*f as i64)), _ => Ok(Value::Int(vorgabe)) } }
-        "save_get_float_or" => { arity!(3); const F: &str = "SAVE_GET_FLOAT_OR"; let vorgabe = need_num_an(a, 2, F)?; let s = save_h(&a[0], F)?.borrow(); match s.get(need_str_an(a, 1, F)?) { Some(v) if is_num(v) => Ok(Value::Float(as_f64(v))), _ => Ok(Value::Float(vorgabe)) } }
-        "save_get_string_or" => { arity!(3); const F: &str = "SAVE_GET_STRING_OR"; let vorgabe = need_str_an(a, 2, F)?.to_string(); let s = save_h(&a[0], F)?.borrow(); match s.get(need_str_an(a, 1, F)?) { Some(Value::Str(st)) => Ok(Value::Str(st.clone())), _ => Ok(Value::str_rc(&vorgabe)) } }
-        "save_get_bool_or" => { arity!(3); const F: &str = "SAVE_GET_BOOL_OR"; let vorgabe = need_bool_an(a, 2, F)?; let s = save_h(&a[0], F)?.borrow(); match s.get(need_str_an(a, 1, F)?) { Some(Value::Bool(b)) => Ok(Value::Bool(*b)), _ => Ok(Value::Bool(vorgabe)) } }
-        "save_has" => { arity!(2); Ok(Value::Bool(save_h(&a[0], "SAVE_HAS")?.borrow().get(need_str_an(a, 1, "SAVE_HAS")?).is_some())) }
+        "save_get_int_or" => { arity!(3); const F: &str = "SAVE_GET_INT_OR"; let vorgabe = a_int(a, 2, F)?; let s = save_h(&a[0], F)?.borrow(); match s.get(a_text(a, 1, F)?) { Some(Value::Int(i)) => Ok(Value::Int(*i)), Some(Value::Float(f)) if f.fract() == 0.0 => Ok(Value::Int(*f as i64)), _ => Ok(Value::Int(vorgabe)) } }
+        "save_get_float_or" => { arity!(3); const F: &str = "SAVE_GET_FLOAT_OR"; let vorgabe = a_num(a, 2, F)?; let s = save_h(&a[0], F)?.borrow(); match s.get(a_text(a, 1, F)?) { Some(v) if is_num(v) => Ok(Value::Float(as_f64(v))), _ => Ok(Value::Float(vorgabe)) } }
+        "save_get_string_or" => { arity!(3); const F: &str = "SAVE_GET_STRING_OR"; let vorgabe = a_text(a, 2, F)?.to_string(); let s = save_h(&a[0], F)?.borrow(); match s.get(a_text(a, 1, F)?) { Some(Value::Str(st)) => Ok(Value::Str(st.clone())), _ => Ok(Value::str_rc(&vorgabe)) } }
+        "save_get_bool_or" => { arity!(3); const F: &str = "SAVE_GET_BOOL_OR"; let vorgabe = a_boolean(a, 2, F)?; let s = save_h(&a[0], F)?.borrow(); match s.get(a_text(a, 1, F)?) { Some(Value::Bool(b)) => Ok(Value::Bool(*b)), _ => Ok(Value::Bool(vorgabe)) } }
+        "save_has" => { arity!(2); Ok(Value::Bool(save_h(&a[0], "SAVE_HAS")?.borrow().get(a_text(a, 1, "SAVE_HAS")?).is_some())) }
         // TRUE, wenn es den Schluessel gab -- wie die _REMOVE-Befehle (bis
         // 2026.53 NIL, Bericht B5).
-        "save_delete" => { arity!(2); let k = need_str_an(a, 1, "SAVE_DELETE")?.to_string(); Ok(Value::Bool(save_h(&a[0], "SAVE_DELETE")?.borrow_mut().remove(&k))) }
+        "save_delete" => { arity!(2); let k = a_text(a, 1, "SAVE_DELETE")?.to_string(); Ok(Value::Bool(save_h(&a[0], "SAVE_DELETE")?.borrow_mut().remove(&k))) }
         "save_clear" => { arity!(1); save_h(&a[0], "SAVE_CLEAR")?.borrow_mut().data.clear(); Ok(Value::Nil) }
         // Die Schluessel als Feld, sortiert -- wie MAP_KEYS und JSON_KEYS.
         // SAVE_KEYS liefert sie als einen Text "a, b" (Bericht B5).
@@ -5042,7 +5039,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
 
         // ===== Modul: astar =====
         "astar_new" => {
-            arity!(2); let (w, h) = (need_int_an(a, 0, "ASTAR_NEW")?, need_int_an(a, 1, "ASTAR_NEW")?);
+            arity!(2); let (w, h) = (a_int(a, 0, "ASTAR_NEW")?, a_int(a, 1, "ASTAR_NEW")?);
             if w <= 0 || h <= 0 { return err(format!("ASTAR_NEW: Breite und Hoehe muessen > 0 sein (erhalten {}x{})", w, h)); }
             // Review-Fund: `w as i32`/`h as i32` truncated einen zu grossen
             // i64 (z.B. 4294967296) VOR der `>0`-Pruefung stillschweigend auf
@@ -5065,26 +5062,26 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "astar_clear" => { arity!(1); astar_h(&a[0], "ASTAR_CLEAR")?.borrow_mut().clear(); Ok(Value::Nil) }
         "astar_width" => { arity!(1); Ok(Value::Int(astar_h(&a[0], "ASTAR_WIDTH")?.borrow().w as i64)) }
         "astar_height" => { arity!(1); Ok(Value::Int(astar_h(&a[0], "ASTAR_HEIGHT")?.borrow().h as i64)) }
-        "astar_set_wall" => { arity!(3); let g = astar_h(&a[0], "ASTAR_SET_WALL")?; astar_xy(&g.borrow(), &a[1], &a[2], "ASTAR_SET_WALL")?; let (x, y) = (need_int_an(a, 1, "ASTAR_SET_WALL")? as i32, need_int_an(a, 2, "ASTAR_SET_WALL")? as i32); g.borrow_mut().set_wall(x, y); Ok(Value::Nil) }
-        "astar_set_passable" => { arity!(3); let g = astar_h(&a[0], "ASTAR_SET_PASSABLE")?; astar_xy(&g.borrow(), &a[1], &a[2], "ASTAR_SET_PASSABLE")?; let (x, y) = (need_int_an(a, 1, "ASTAR_SET_PASSABLE")? as i32, need_int_an(a, 2, "ASTAR_SET_PASSABLE")? as i32); g.borrow_mut().set_passable(x, y); Ok(Value::Nil) }
-        "astar_is_wall" => { arity!(3); let g = astar_h(&a[0], "ASTAR_IS_WALL")?; astar_xy(&g.borrow(), &a[1], &a[2], "ASTAR_IS_WALL")?; Ok(Value::Bool(g.borrow().is_wall(need_int_an(a, 1, "ASTAR_IS_WALL")? as i32, need_int_an(a, 2, "ASTAR_IS_WALL")? as i32))) }
-        "astar_set_diagonal" => { arity!(2); let allow = need_flag_an(a, 1, "ASTAR_SET_DIAGONAL")?; astar_h(&a[0], "ASTAR_SET_DIAGONAL")?.borrow_mut().set_diagonal(allow); Ok(Value::Nil) }
+        "astar_set_wall" => { arity!(3); let g = astar_h(&a[0], "ASTAR_SET_WALL")?; astar_xy(&g.borrow(), &a[1], &a[2], "ASTAR_SET_WALL")?; let (x, y) = (a_int(a, 1, "ASTAR_SET_WALL")? as i32, a_int(a, 2, "ASTAR_SET_WALL")? as i32); g.borrow_mut().set_wall(x, y); Ok(Value::Nil) }
+        "astar_set_passable" => { arity!(3); let g = astar_h(&a[0], "ASTAR_SET_PASSABLE")?; astar_xy(&g.borrow(), &a[1], &a[2], "ASTAR_SET_PASSABLE")?; let (x, y) = (a_int(a, 1, "ASTAR_SET_PASSABLE")? as i32, a_int(a, 2, "ASTAR_SET_PASSABLE")? as i32); g.borrow_mut().set_passable(x, y); Ok(Value::Nil) }
+        "astar_is_wall" => { arity!(3); let g = astar_h(&a[0], "ASTAR_IS_WALL")?; astar_xy(&g.borrow(), &a[1], &a[2], "ASTAR_IS_WALL")?; Ok(Value::Bool(g.borrow().is_wall(a_int(a, 1, "ASTAR_IS_WALL")? as i32, a_int(a, 2, "ASTAR_IS_WALL")? as i32))) }
+        "astar_set_diagonal" => { arity!(2); let allow = a_schalter(a, 1, "ASTAR_SET_DIAGONAL")?; astar_h(&a[0], "ASTAR_SET_DIAGONAL")?.borrow_mut().set_diagonal(allow); Ok(Value::Nil) }
         "astar_set_heuristic" => {
-            arity!(2); let key = need_str_an(a, 1, "ASTAR_SET_HEURISTIC")?.to_lowercase();
+            arity!(2); let key = a_text(a, 1, "ASTAR_SET_HEURISTIC")?.to_lowercase();
             if !matches!(key.as_str(), "manhattan" | "euclid" | "chebyshev") { return err(format!("ASTAR_SET_HEURISTIC: unbekannte Heuristik '{}' (erlaubt: chebyshev, euclid, manhattan)", key)); }
             astar_h(&a[0], "ASTAR_SET_HEURISTIC")?.borrow_mut().set_heuristic(&key); Ok(Value::Nil)
         }
-        "astar_set_diagonal_cost" => { arity!(2); let c = need_num_an(a, 1, "ASTAR_SET_DIAGONAL_COST")?; if c <= 0.0 { return err(format!("ASTAR_SET_DIAGONAL_COST: cost muss > 0 sein (erhalten {})", c)); } astar_h(&a[0], "ASTAR_SET_DIAGONAL_COST")?.borrow_mut().set_diagonal_cost(c); Ok(Value::Nil) }
+        "astar_set_diagonal_cost" => { arity!(2); let c = a_num(a, 1, "ASTAR_SET_DIAGONAL_COST")?; if c <= 0.0 { return err(format!("ASTAR_SET_DIAGONAL_COST: cost muss > 0 sein (erhalten {})", c)); } astar_h(&a[0], "ASTAR_SET_DIAGONAL_COST")?.borrow_mut().set_diagonal_cost(c); Ok(Value::Nil) }
         "astar_find" => {
             arity!(5); let g = astar_h(&a[0], "ASTAR_FIND")?;
             { let gb = g.borrow(); astar_xy(&gb, &a[1], &a[2], "ASTAR_FIND")?; astar_xy(&gb, &a[3], &a[4], "ASTAR_FIND")?; }
-            let (sx, sy, ex, ey) = (need_int_an(a, 1, "ASTAR_FIND")? as i32, need_int_an(a, 2, "ASTAR_FIND")? as i32, need_int_an(a, 3, "ASTAR_FIND")? as i32, need_int_an(a, 4, "ASTAR_FIND")? as i32);
+            let (sx, sy, ex, ey) = (a_int(a, 1, "ASTAR_FIND")? as i32, a_int(a, 2, "ASTAR_FIND")? as i32, a_int(a, 3, "ASTAR_FIND")? as i32, a_int(a, 4, "ASTAR_FIND")? as i32);
             Ok(Value::Bool(g.borrow_mut().find(sx, sy, ex, ey)))
         }
         "astar_path_len" => { arity!(1); Ok(Value::Int(astar_h(&a[0], "ASTAR_PATH_LEN")?.borrow().path_len() as i64)) }
         "astar_path_x" | "astar_path_y" => {
             let f = name.to_uppercase();
-            arity!(2); let g = astar_h(&a[0], &f)?.borrow(); let idx = need_int_an(a, 1, &f)?;
+            arity!(2); let g = astar_h(&a[0], &f)?.borrow(); let idx = a_int(a, 1, &f)?;
             if idx < 0 || idx as usize >= g.path_len() { return err(format!("{}: Index {} ausserhalb [0..{}]", name.to_uppercase(), idx, g.path_len() as i64 - 1)); }
             Ok(Value::Int(if name == "astar_path_x" { g.path_x(idx as usize) } else { g.path_y(idx as usize) } as i64))
         }
@@ -5096,11 +5093,11 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // das Fenster und sitzt darum in vm.rs::try_graphics.
         "chart_new" => {
             arity!(5);
-            let art = need_str_an(a, 0, "CHART_NEW")?;
+            let art = a_text(a, 0, "CHART_NEW")?;
             let kind = crate::chart::Kind::parse(art).ok_or_else(|| format!(
                 "CHART_NEW: unbekannte Art '{}' (gueltig: kuchen, balken, linie, tacho)", art))?;
-            let (x, y) = (need_int_gerundet_an(a, 1, "CHART_NEW")?, need_int_gerundet_an(a, 2, "CHART_NEW")?);
-            let (w, h) = (need_int_gerundet_an(a, 3, "CHART_NEW")?, need_int_gerundet_an(a, 4, "CHART_NEW")?);
+            let (x, y) = (a_int_gerundet(a, 1, "CHART_NEW")?, a_int_gerundet(a, 2, "CHART_NEW")?);
+            let (w, h) = (a_int_gerundet(a, 3, "CHART_NEW")?, a_int_gerundet(a, 4, "CHART_NEW")?);
             if w <= 0 || h <= 0 { return err("CHART_NEW: Breite und Hoehe muessen > 0 sein"); }
             Ok(Value::Chart(Rc::new(RefCell::new(crate::chart::ChartObj::new(
                 kind, x as i32, y as i32, w as i32, h as i32)))))
@@ -5108,32 +5105,32 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "chart_bounds" => {
             arity!(5);
             let c = chart_h(&a[0], "CHART_BOUNDS")?; let mut c = c.borrow_mut();
-            c.x = need_int_gerundet_an(a, 1, "CHART_BOUNDS")? as i32;
-            c.y = need_int_gerundet_an(a, 2, "CHART_BOUNDS")? as i32;
-            c.w = (need_int_gerundet_an(a, 3, "CHART_BOUNDS")? as i32).max(1);
-            c.h = (need_int_gerundet_an(a, 4, "CHART_BOUNDS")? as i32).max(1);
+            c.x = a_int_gerundet(a, 1, "CHART_BOUNDS")? as i32;
+            c.y = a_int_gerundet(a, 2, "CHART_BOUNDS")? as i32;
+            c.w = (a_int_gerundet(a, 3, "CHART_BOUNDS")? as i32).max(1);
+            c.h = (a_int_gerundet(a, 4, "CHART_BOUNDS")? as i32).max(1);
             Ok(Value::Nil)
         }
         "chart_series" => {
             if a.len() < 2 || a.len() > 3 { return err(format!("CHART_SERIES: erwartet 2 bis 3 Argumente, erhalten {}", a.len())); }
             let farbe = match a.get(2) { Some(v) => need_int(v, "CHART_SERIES")?, None => -1 };
             let c = chart_h(&a[0], "CHART_SERIES")?;
-            let name = need_str_an(a, 1, "CHART_SERIES")?.to_string();
+            let name = a_text(a, 1, "CHART_SERIES")?.to_string();
             Ok(Value::Int(c.borrow_mut().add_series(&name, farbe)))
         }
         "chart_add" => {
             if a.len() < 3 || a.len() > 4 { return err(format!("CHART_ADD: erwartet 3 bis 4 Argumente, erhalten {}", a.len())); }
             let farbe = match a.get(3) { Some(v) => need_int(v, "CHART_ADD")?, None => -1 };
             let c = chart_h(&a[0], "CHART_ADD")?;
-            let label = need_str_an(a, 1, "CHART_ADD")?.to_string();
-            let wert = need_num_an(a, 2, "CHART_ADD")?;
+            let label = a_text(a, 1, "CHART_ADD")?.to_string();
+            let wert = a_num(a, 2, "CHART_ADD")?;
             Ok(Value::Int(c.borrow_mut().add_point(&label, wert, farbe)))
         }
         "chart_data" => {
             arity!(3);
             let werte = num_array(&a[2], "CHART_DATA")?;
             let c = chart_h(&a[0], "CHART_DATA")?;
-            let s = need_int_an(a, 1, "CHART_DATA")?;
+            let s = a_int(a, 1, "CHART_DATA")?;
             if s < 0 { return err("CHART_DATA: Reihe darf nicht negativ sein"); }
             c.borrow_mut().set_data(s as usize, &werte)?;
             Ok(Value::Nil)
@@ -5148,26 +5145,26 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "chart_set_point" => {
             arity!(4);
             let c = chart_h(&a[0], "CHART_SET_POINT")?;
-            let s = need_int_an(a, 1, "CHART_SET_POINT")?;
-            let i = need_int_an(a, 2, "CHART_SET_POINT")?;
+            let s = a_int(a, 1, "CHART_SET_POINT")?;
+            let i = a_int(a, 2, "CHART_SET_POINT")?;
             if s < 0 || i < 0 { return err("CHART_SET_POINT: Reihe und Punkt duerfen nicht negativ sein"); }
-            let v = need_num_an(a, 3, "CHART_SET_POINT")?;
+            let v = a_num(a, 3, "CHART_SET_POINT")?;
             c.borrow_mut().set_point(s as usize, i as usize, v)?;
             Ok(Value::Nil)
         }
         "chart_push" => {
             arity!(3);
             let c = chart_h(&a[0], "CHART_PUSH")?;
-            let s = need_int_an(a, 1, "CHART_PUSH")?;
+            let s = a_int(a, 1, "CHART_PUSH")?;
             if s < 0 { return err("CHART_PUSH: Reihe darf nicht negativ sein"); }
-            let v = need_num_an(a, 2, "CHART_PUSH")?;
+            let v = a_num(a, 2, "CHART_PUSH")?;
             c.borrow_mut().push(s as usize, v)?;
             Ok(Value::Nil)
         }
         "chart_value" => {
             arity!(2);
             let c = chart_h(&a[0], "CHART_VALUE")?;
-            let v = need_num_an(a, 1, "CHART_VALUE")?;
+            let v = a_num(a, 1, "CHART_VALUE")?;
             let mut c = c.borrow_mut();
             if c.series.is_empty() { c.add_series("", -1); }
             if c.series[0].values.is_empty() {
@@ -5181,8 +5178,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "chart_label" => {
             arity!(3);
             let c = chart_h(&a[0], "CHART_LABEL")?;
-            let i = need_int_an(a, 1, "CHART_LABEL")?;
-            let t = need_str_an(a, 2, "CHART_LABEL")?.to_string();
+            let i = a_int(a, 1, "CHART_LABEL")?;
+            let t = a_text(a, 2, "CHART_LABEL")?.to_string();
             let mut c = c.borrow_mut();
             if i < 0 || i as usize >= c.labels.len() {
                 return err(&format!("CHART_LABEL: Punkt {} gibt es nicht", i));
@@ -5196,8 +5193,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "chart_get" => {
             arity!(3);
             let c = chart_h(&a[0], "CHART_GET")?;
-            let s = need_int_an(a, 1, "CHART_GET")?;
-            let i = need_int_an(a, 2, "CHART_GET")?;
+            let s = a_int(a, 1, "CHART_GET")?;
+            let i = a_int(a, 2, "CHART_GET")?;
             let c = c.borrow();
             let reihe = if s >= 0 { c.series.get(s as usize) } else { None }
                 .ok_or_else(|| format!("CHART_GET: Reihe {} gibt es nicht", s))?;
@@ -5208,39 +5205,39 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "chart_set" => {
             arity!(3);
             let c = chart_h(&a[0], "CHART_SET")?;
-            let k = need_str_an(a, 1, "CHART_SET")?.to_string();
-            let v = need_str_an(a, 2, "CHART_SET")?.to_string();
+            let k = a_text(a, 1, "CHART_SET")?.to_string();
+            let v = a_text(a, 2, "CHART_SET")?.to_string();
             c.borrow_mut().set_str(&k, &v)?;
             Ok(Value::Nil)
         }
         "chart_set_num" => {
             arity!(3);
             let c = chart_h(&a[0], "CHART_SET_NUM")?;
-            let k = need_str_an(a, 1, "CHART_SET_NUM")?.to_string();
-            let v = need_num_an(a, 2, "CHART_SET_NUM")?;
+            let k = a_text(a, 1, "CHART_SET_NUM")?.to_string();
+            let v = a_num(a, 2, "CHART_SET_NUM")?;
             c.borrow_mut().set_num(&k, v)?;
             Ok(Value::Nil)
         }
         "chart_set_color" => {
             arity!(3);
             let c = chart_h(&a[0], "CHART_SET_COLOR")?;
-            let k = need_str_an(a, 1, "CHART_SET_COLOR")?.to_string();
-            let v = need_int_an(a, 2, "CHART_SET_COLOR")?;
+            let k = a_text(a, 1, "CHART_SET_COLOR")?.to_string();
+            let v = a_int(a, 2, "CHART_SET_COLOR")?;
             c.borrow_mut().set_color(&k, v)?;
             Ok(Value::Nil)
         }
         "chart_set_flag" => {
             arity!(3);
             let c = chart_h(&a[0], "CHART_SET_FLAG")?;
-            let k = need_str_an(a, 1, "CHART_SET_FLAG")?.to_string();
-            let v = need_flag_an(a, 2, "CHART_SET_FLAG")?;
+            let k = a_text(a, 1, "CHART_SET_FLAG")?.to_string();
+            let v = a_schalter(a, 2, "CHART_SET_FLAG")?;
             c.borrow_mut().set_flag(&k, v)?;
             Ok(Value::Nil)
         }
         "chart_theme" => {
             arity!(2);
             let c = chart_h(&a[0], "CHART_THEME")?;
-            let n = need_str_an(a, 1, "CHART_THEME")?.to_string();
+            let n = a_text(a, 1, "CHART_THEME")?.to_string();
             if !crate::chart::apply_theme(&mut c.borrow_mut().style, &n) {
                 return err(&format!("CHART_THEME: unbekanntes Thema '{}' (gueltig: {})",
                                     n, crate::chart::THEMES.join(", ")));
@@ -5258,9 +5255,9 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             if a.len() < 4 || a.len() > 5 { return err(format!("CHART_ZONE: erwartet 4 bis 5 Argumente, erhalten {}", a.len())); }
             let name = match a.get(4) { Some(v) => need_str(v, "CHART_ZONE")?.to_string(), None => String::new() };
             let c = chart_h(&a[0], "CHART_ZONE")?;
-            let von = need_num_an(a, 1, "CHART_ZONE")?;
-            let bis = need_num_an(a, 2, "CHART_ZONE")?;
-            let farbe = need_int_an(a, 3, "CHART_ZONE")?;
+            let von = a_num(a, 1, "CHART_ZONE")?;
+            let bis = a_num(a, 2, "CHART_ZONE")?;
+            let farbe = a_int(a, 3, "CHART_ZONE")?;
             c.borrow_mut().zones.push(crate::chart::Zone { from: von, to: bis, color: farbe, name });
             Ok(Value::Nil)
         }
@@ -5286,8 +5283,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "chart_stat" => {
             arity!(3);
             let c = chart_h(&a[0], "CHART_STAT")?;
-            let s = need_int_an(a, 1, "CHART_STAT")?;
-            let was = need_str_an(a, 2, "CHART_STAT")?.to_lowercase();
+            let s = a_int(a, 1, "CHART_STAT")?;
+            let was = a_text(a, 2, "CHART_STAT")?.to_lowercase();
             let c = c.borrow();
             let reihe = if s >= 0 { c.series.get(s as usize) } else { None }
                 .ok_or_else(|| format!("CHART_STAT: Reihe {} gibt es nicht", s))?;
@@ -5297,13 +5294,13 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
 
         // ===== Modul: particles (RNG-Emit -> nicht deterministisch) =====
-        "particle_system_new" => { arity!(2); Ok(Value::Particles(Rc::new(RefCell::new(ParticleSys::new(need_num_an(a, 0, "PARTICLE_SYSTEM_NEW")?, need_num_an(a, 1, "PARTICLE_SYSTEM_NEW")?))))) }
-        "particle_set_pos" => { arity!(3); let s = psys(&a[0], "PARTICLE_SET_POS")?; let mut s = s.borrow_mut(); s.x = need_num_an(a, 1, "PARTICLE_SET_POS")?; s.y = need_num_an(a, 2, "PARTICLE_SET_POS")?; Ok(Value::Nil) }
+        "particle_system_new" => { arity!(2); Ok(Value::Particles(Rc::new(RefCell::new(ParticleSys::new(a_num(a, 0, "PARTICLE_SYSTEM_NEW")?, a_num(a, 1, "PARTICLE_SYSTEM_NEW")?))))) }
+        "particle_set_pos" => { arity!(3); let s = psys(&a[0], "PARTICLE_SET_POS")?; let mut s = s.borrow_mut(); s.x = a_num(a, 1, "PARTICLE_SET_POS")?; s.y = a_num(a, 2, "PARTICLE_SET_POS")?; Ok(Value::Nil) }
         "particle_count" => { arity!(1); Ok(Value::Int(psys(&a[0], "PARTICLE_COUNT")?.borrow().particles.len() as i64)) }
         "particle_clear" => { arity!(1); psys(&a[0], "PARTICLE_CLEAR")?.borrow_mut().particles.clear(); Ok(Value::Nil) }
         "particle_set_velocity" => {
             arity!(5); let s = psys(&a[0], "PARTICLE_SET_VELOCITY")?; let mut s = s.borrow_mut();
-            s.vx_min = need_num_an(a, 1, "PARTICLE_SET_VELOCITY")?; s.vx_max = need_num_an(a, 2, "PARTICLE_SET_VELOCITY")?; s.vy_min = need_num_an(a, 3, "PARTICLE_SET_VELOCITY")?; s.vy_max = need_num_an(a, 4, "PARTICLE_SET_VELOCITY")?;
+            s.vx_min = a_num(a, 1, "PARTICLE_SET_VELOCITY")?; s.vx_max = a_num(a, 2, "PARTICLE_SET_VELOCITY")?; s.vy_min = a_num(a, 3, "PARTICLE_SET_VELOCITY")?; s.vy_max = a_num(a, 4, "PARTICLE_SET_VELOCITY")?;
             if s.vx_max < s.vx_min || s.vy_max < s.vy_min { return err("PARTICLE_SET_VELOCITY: max muss >= min sein"); }
             Ok(Value::Nil)
         }
@@ -5312,24 +5309,24 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             if ma < mi { return err("PARTICLE_SET_LIFETIME: ms_min >= 0 und ms_max >= ms_min noetig"); }
             let s = psys(&a[0], "PARTICLE_SET_LIFETIME")?; let mut s = s.borrow_mut(); s.lifetime_min = mi; s.lifetime_max = ma; Ok(Value::Nil)
         }
-        "particle_set_gravity" => { arity!(3); let s = psys(&a[0], "PARTICLE_SET_GRAVITY")?; let mut s = s.borrow_mut(); s.gravity_x = need_num_an(a, 1, "PARTICLE_SET_GRAVITY")?; s.gravity_y = need_num_an(a, 2, "PARTICLE_SET_GRAVITY")?; Ok(Value::Nil) }
-        "particle_set_color" => { arity!(2); let c = need_int_an(a, 1, "PARTICLE_SET_COLOR")?; if !(0..=0xFFFF_FFFF).contains(&c) { return err("PARTICLE_SET_COLOR: Farbe muss 0..&HFFFFFFFF sein"); } psys(&a[0], "PARTICLE_SET_COLOR")?.borrow_mut().color = c; Ok(Value::Nil) }
+        "particle_set_gravity" => { arity!(3); let s = psys(&a[0], "PARTICLE_SET_GRAVITY")?; let mut s = s.borrow_mut(); s.gravity_x = a_num(a, 1, "PARTICLE_SET_GRAVITY")?; s.gravity_y = a_num(a, 2, "PARTICLE_SET_GRAVITY")?; Ok(Value::Nil) }
+        "particle_set_color" => { arity!(2); let c = a_int(a, 1, "PARTICLE_SET_COLOR")?; if !(0..=0xFFFF_FFFF).contains(&c) { return err("PARTICLE_SET_COLOR: Farbe muss 0..&HFFFFFFFF sein"); } psys(&a[0], "PARTICLE_SET_COLOR")?.borrow_mut().color = c; Ok(Value::Nil) }
         "particle_set_size" => {
-            arity!(3); let (mi, ma) = (need_int_gerundet_an(a, 1, "PARTICLE_SET_SIZE")? as i32, need_int_gerundet_an(a, 2, "PARTICLE_SET_SIZE")? as i32);
+            arity!(3); let (mi, ma) = (a_int_gerundet(a, 1, "PARTICLE_SET_SIZE")? as i32, a_int_gerundet(a, 2, "PARTICLE_SET_SIZE")? as i32);
             if mi < 1 || ma < mi { return err("PARTICLE_SET_SIZE: min >= 1 und max >= min noetig"); }
             let s = psys(&a[0], "PARTICLE_SET_SIZE")?; let mut s = s.borrow_mut(); s.size_min = mi; s.size_max = ma; Ok(Value::Nil)
         }
-        "particle_set_fade" => { arity!(2); let an = need_flag_an(a, 1, "PARTICLE_SET_FADE")?; psys(&a[0], "PARTICLE_SET_FADE")?.borrow_mut().fade = an; Ok(Value::Nil) }
+        "particle_set_fade" => { arity!(2); let an = a_schalter(a, 1, "PARTICLE_SET_FADE")?; psys(&a[0], "PARTICLE_SET_FADE")?.borrow_mut().fade = an; Ok(Value::Nil) }
         "particle_set_mode" => {
             // Beide Sprachen, Fehler mit Liste (Regel 14; bis 2026.54 nur englisch).
             const MODI: &crate::argument::Woerter = &[("circle", &["kreis"]), ("pixel", &[]),
                 ("square", &["quadrat"]), ("streak", &["streifen", "schweif"]), ("glow", &["gluehen", "glimmen"])];
-            arity!(2); let m = crate::argument::optionswort("PARTICLE_SET_MODE", "Modus", &need_str_an(a, 1, "PARTICLE_SET_MODE")?, MODI)?;
+            arity!(2); let m = crate::argument::optionswort("PARTICLE_SET_MODE", "Modus", &a_text(a, 1, "PARTICLE_SET_MODE")?, MODI)?;
             psys(&a[0], "PARTICLE_SET_MODE")?.borrow_mut().mode = m.to_string(); Ok(Value::Nil)
         }
-        "particle_set_color_end" => { arity!(2); let c = need_int_an(a, 1, "PARTICLE_SET_COLOR_END")?; if !(0..=0xFFFF_FFFF).contains(&c) { return err("PARTICLE_SET_COLOR_END: Farbe muss 0..&HFFFFFFFF sein"); } let s = psys(&a[0], "PARTICLE_SET_COLOR_END")?; let mut s = s.borrow_mut(); s.color_end = c; s.has_color_end = true; Ok(Value::Nil) }
+        "particle_set_color_end" => { arity!(2); let c = a_int(a, 1, "PARTICLE_SET_COLOR_END")?; if !(0..=0xFFFF_FFFF).contains(&c) { return err("PARTICLE_SET_COLOR_END: Farbe muss 0..&HFFFFFFFF sein"); } let s = psys(&a[0], "PARTICLE_SET_COLOR_END")?; let mut s = s.borrow_mut(); s.color_end = c; s.has_color_end = true; Ok(Value::Nil) }
         "particle_emit" => {
-            arity!(2); let count = need_int_gerundet_an(a, 1, "PARTICLE_EMIT")?;
+            arity!(2); let count = a_int_gerundet(a, 1, "PARTICLE_EMIT")?;
             if count < 0 { return err("PARTICLE_EMIT: count muss >= 0 sein"); }
             elemente_pruefen("PARTICLE_EMIT", count)?;
             let s = psys(&a[0], "PARTICLE_EMIT")?; let mut s = s.borrow_mut();
@@ -5350,17 +5347,17 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // ===== Modul: ecs =====
         "ecs_new_world" => { arity!(0); Ok(Value::Ecs(Rc::new(RefCell::new(crate::ecs::World::new())))) }
         "ecs_new_entity" => { arity!(1); Ok(Value::Int(ecs_h(&a[0], "ECS_NEW_ENTITY")?.borrow_mut().new_entity())) }
-        "ecs_destroy" => { arity!(2); Ok(Value::Bool(ecs_h(&a[0], "ECS_DESTROY")?.borrow_mut().destroy(need_int_an(a, 1, "ECS_DESTROY")?))) }
-        "ecs_alive" => { arity!(2); Ok(Value::Bool(ecs_h(&a[0], "ECS_ALIVE")?.borrow().alive(need_int_an(a, 1, "ECS_ALIVE")?))) }
+        "ecs_destroy" => { arity!(2); Ok(Value::Bool(ecs_h(&a[0], "ECS_DESTROY")?.borrow_mut().destroy(a_int(a, 1, "ECS_DESTROY")?))) }
+        "ecs_alive" => { arity!(2); Ok(Value::Bool(ecs_h(&a[0], "ECS_ALIVE")?.borrow().alive(a_int(a, 1, "ECS_ALIVE")?))) }
         "ecs_count" => { arity!(1); Ok(Value::Int(ecs_h(&a[0], "ECS_COUNT")?.borrow().count() as i64)) }
         "ecs_add_int" => { arity!(4); let v = match &a[3] { Value::Int(i) => Value::Int(*i), _ => return err("ECS_ADD_INT: erwartet value (INTEGER)") }; ecs_set(&a[0], &a[1], &a[2], v, "ECS_ADD_INT") }
-        "ecs_add_float" => { arity!(4); let v = Value::Float(need_num_an(a, 3, "ECS_ADD_FLOAT")?); ecs_set(&a[0], &a[1], &a[2], v, "ECS_ADD_FLOAT") }
-        "ecs_add_string" => { arity!(4); let v = Value::str_rc(need_str_an(a, 3, "ECS_ADD_STRING")?); ecs_set(&a[0], &a[1], &a[2], v, "ECS_ADD_STRING") }
-        "ecs_add_bool" => { arity!(4); let v = Value::Bool(need_bool_an(a, 3, "ECS_ADD_BOOL")?); ecs_set(&a[0], &a[1], &a[2], v, "ECS_ADD_BOOL") }
+        "ecs_add_float" => { arity!(4); let v = Value::Float(a_num(a, 3, "ECS_ADD_FLOAT")?); ecs_set(&a[0], &a[1], &a[2], v, "ECS_ADD_FLOAT") }
+        "ecs_add_string" => { arity!(4); let v = Value::str_rc(a_text(a, 3, "ECS_ADD_STRING")?); ecs_set(&a[0], &a[1], &a[2], v, "ECS_ADD_STRING") }
+        "ecs_add_bool" => { arity!(4); let v = Value::Bool(a_boolean(a, 3, "ECS_ADD_BOOL")?); ecs_set(&a[0], &a[1], &a[2], v, "ECS_ADD_BOOL") }
         "ecs_add_obj" => { arity!(4); ecs_set(&a[0], &a[1], &a[2], a[3].clone(), "ECS_ADD_OBJ") }
-        "ecs_has" => { arity!(3); Ok(Value::Bool(ecs_h(&a[0], "ECS_HAS")?.borrow().has_component(need_int_an(a, 1, "ECS_HAS")?, need_str_an(a, 2, "ECS_HAS")?))) }
-        "ecs_remove" => { arity!(3); Ok(Value::Bool(ecs_h(&a[0], "ECS_REMOVE")?.borrow_mut().remove_component(need_int_an(a, 1, "ECS_REMOVE")?, need_str_an(a, 2, "ECS_REMOVE")?))) }
-        "ecs_get" => { arity!(3); ecs_h(&a[0], "ECS_GET")?.borrow().get(need_int_an(a, 1, "ECS_GET")?, need_str_an(a, 2, "ECS_GET")?, "ECS_GET") }
+        "ecs_has" => { arity!(3); Ok(Value::Bool(ecs_h(&a[0], "ECS_HAS")?.borrow().has_component(a_int(a, 1, "ECS_HAS")?, a_text(a, 2, "ECS_HAS")?))) }
+        "ecs_remove" => { arity!(3); Ok(Value::Bool(ecs_h(&a[0], "ECS_REMOVE")?.borrow_mut().remove_component(a_int(a, 1, "ECS_REMOVE")?, a_text(a, 2, "ECS_REMOVE")?))) }
+        "ecs_get" => { arity!(3); ecs_h(&a[0], "ECS_GET")?.borrow().get(a_int(a, 1, "ECS_GET")?, a_text(a, 2, "ECS_GET")?, "ECS_GET") }
         "ecs_get_int" => { arity!(3); match ecs_get_v(&a, "ECS_GET_INT")? { Value::Int(i) => Ok(Value::Int(i)), _ => err("ECS_GET_INT: Component ist nicht INTEGER") } }
         "ecs_get_float" => { arity!(3); let v = ecs_get_v(&a, "ECS_GET_FLOAT")?; if is_num(&v) { Ok(Value::Float(as_f64(&v))) } else { err("ECS_GET_FLOAT: Component ist nicht Zahl") } }
         "ecs_get_string" => { arity!(3); match ecs_get_v(&a, "ECS_GET_STRING")? { Value::Str(s) => Ok(Value::Str(s)), _ => err("ECS_GET_STRING: Component ist nicht STRING") } }
@@ -5369,48 +5366,48 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "ecs_get_or_float" => { arity!(4); match ecs_or(&a, &name.to_uppercase())? { Some(v) if is_num(&v) => Ok(Value::Float(as_f64(&v))), _ => Ok(a[3].clone()) } }
         "ecs_get_or_string" => { arity!(4); match ecs_or(&a, &name.to_uppercase())? { Some(Value::Str(s)) => Ok(Value::Str(s)), _ => Ok(a[3].clone()) } }
         "ecs_get_or_bool" => { arity!(4); match ecs_or(&a, &name.to_uppercase())? { Some(Value::Bool(b)) => Ok(Value::Bool(b)), _ => Ok(a[3].clone()) } }
-        "ecs_query" => { arity!(2); Ok(int_array(ecs_h(&a[0], "ECS_QUERY")?.borrow().query(&[need_str_an(a, 1, "ECS_QUERY")?]))) }
-        "ecs_query2" => { arity!(3); Ok(int_array(ecs_h(&a[0], "ECS_QUERY2")?.borrow().query(&[need_str_an(a, 1, "Q")?, need_str_an(a, 2, "Q")?]))) }
-        "ecs_query3" => { arity!(4); Ok(int_array(ecs_h(&a[0], "ECS_QUERY3")?.borrow().query(&[need_str_an(a, 1, "Q")?, need_str_an(a, 2, "Q")?, need_str_an(a, 3, "Q")?]))) }
-        "ecs_integrate_float" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_INTEGRATE_FLOAT")?.borrow_mut().integrate_float(need_str_an(a, 1, "I")?, need_str_an(a, 2, "I")?))) }
-        "ecs_integrate_int" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_INTEGRATE_INT")?.borrow_mut().integrate_int(need_str_an(a, 1, "I")?, need_str_an(a, 2, "I")?))) }
-        "ecs_scale_float" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_SCALE_FLOAT")?.borrow_mut().scale_float(need_str_an(a, 1, "ECS_SCALE_FLOAT")?, need_num_an(a, 2, "ECS_SCALE_FLOAT")?))) }
-        "ecs_fill_float" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_FILL_FLOAT")?.borrow_mut().fill_float(need_str_an(a, 1, "F")?, need_num_an(a, 2, "ECS_FILL_FLOAT")?))) }
-        "ecs_fill_int" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_FILL_INT")?.borrow_mut().fill_int(need_str_an(a, 1, "F")?, need_int_an(a, 2, "ECS_FILL_INT")?))) }
-        "ecs_clamp_float" => { arity!(4); let n = ecs_h(&a[0], "ECS_CLAMP_FLOAT")?.borrow_mut().clamp_float(need_str_an(a, 1, "C")?, need_num_an(a, 2, "C")?, need_num_an(a, 3, "C")?)?; Ok(Value::Int(n)) }
-        "ecs_remove_dead" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_REMOVE_DEAD")?.borrow_mut().remove_dead(need_str_an(a, 1, "R")?, need_num_an(a, 2, "ECS_REMOVE_DEAD")?))) }
-        "ecs_count_with" => { arity!(2); Ok(Value::Int(ecs_h(&a[0], "ECS_COUNT_WITH")?.borrow().count_with(need_str_an(a, 1, "ECS_COUNT_WITH")?))) }
+        "ecs_query" => { arity!(2); Ok(int_array(ecs_h(&a[0], "ECS_QUERY")?.borrow().query(&[a_text(a, 1, "ECS_QUERY")?]))) }
+        "ecs_query2" => { arity!(3); Ok(int_array(ecs_h(&a[0], "ECS_QUERY2")?.borrow().query(&[a_text(a, 1, "Q")?, a_text(a, 2, "Q")?]))) }
+        "ecs_query3" => { arity!(4); Ok(int_array(ecs_h(&a[0], "ECS_QUERY3")?.borrow().query(&[a_text(a, 1, "Q")?, a_text(a, 2, "Q")?, a_text(a, 3, "Q")?]))) }
+        "ecs_integrate_float" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_INTEGRATE_FLOAT")?.borrow_mut().integrate_float(a_text(a, 1, "I")?, a_text(a, 2, "I")?))) }
+        "ecs_integrate_int" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_INTEGRATE_INT")?.borrow_mut().integrate_int(a_text(a, 1, "I")?, a_text(a, 2, "I")?))) }
+        "ecs_scale_float" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_SCALE_FLOAT")?.borrow_mut().scale_float(a_text(a, 1, "ECS_SCALE_FLOAT")?, a_num(a, 2, "ECS_SCALE_FLOAT")?))) }
+        "ecs_fill_float" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_FILL_FLOAT")?.borrow_mut().fill_float(a_text(a, 1, "F")?, a_num(a, 2, "ECS_FILL_FLOAT")?))) }
+        "ecs_fill_int" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_FILL_INT")?.borrow_mut().fill_int(a_text(a, 1, "F")?, a_int(a, 2, "ECS_FILL_INT")?))) }
+        "ecs_clamp_float" => { arity!(4); let n = ecs_h(&a[0], "ECS_CLAMP_FLOAT")?.borrow_mut().clamp_float(a_text(a, 1, "C")?, a_num(a, 2, "C")?, a_num(a, 3, "C")?)?; Ok(Value::Int(n)) }
+        "ecs_remove_dead" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_REMOVE_DEAD")?.borrow_mut().remove_dead(a_text(a, 1, "R")?, a_num(a, 2, "ECS_REMOVE_DEAD")?))) }
+        "ecs_count_with" => { arity!(2); Ok(Value::Int(ecs_h(&a[0], "ECS_COUNT_WITH")?.borrow().count_with(a_text(a, 1, "ECS_COUNT_WITH")?))) }
 
         // --- tiled-Modul (TILED_*) ---
-        "tiled_load" => { arity!(1); Ok(Value::Tiled(crate::tiled::load(need_str_an(a, 0, "TILED_LOAD")?)?)) }
+        "tiled_load" => { arity!(1); Ok(Value::Tiled(crate::tiled::load(a_text(a, 0, "TILED_LOAD")?)?)) }
         // Anlegen und Speichern -- ohne die beiden kann ein Programm Karten
         // nur BENUTZEN, nicht bauen.
         "tiled_new" => {
             arity!(4);
             Ok(Value::Tiled(crate::tiled::neu(
-                need_int_an(a, 0, "TILED_NEW")?, need_int_an(a, 1, "TILED_NEW")?,
-                need_int_an(a, 2, "TILED_NEW")?, need_int_an(a, 3, "TILED_NEW")?)?))
+                a_int(a, 0, "TILED_NEW")?, a_int(a, 1, "TILED_NEW")?,
+                a_int(a, 2, "TILED_NEW")?, a_int(a, 3, "TILED_NEW")?)?))
         }
         "tiled_add_layer" => {
             arity!(2);
             let m = tiled_h(&a[0], "TILED_ADD_LAYER")?;
-            Ok(Value::Int(crate::tiled::ebene_anhaengen(&m, need_str_an(a, 1, "TILED_ADD_LAYER")?)?))
+            Ok(Value::Int(crate::tiled::ebene_anhaengen(&m, a_text(a, 1, "TILED_ADD_LAYER")?)?))
         }
         "tiled_add_object_layer" => {
             arity!(2);
             let m = tiled_h(&a[0], "TILED_ADD_OBJECT_LAYER")?;
             Ok(Value::Int(crate::tiled::objekt_ebene_anhaengen(
-                &m, need_str_an(a, 1, "TILED_ADD_OBJECT_LAYER")?)?))
+                &m, a_text(a, 1, "TILED_ADD_OBJECT_LAYER")?)?))
         }
         "tiled_add_object" => {
             arity!(8);
             let m = tiled_h(&a[0], "TILED_ADD_OBJECT")?;
             Ok(Value::Int(crate::tiled::objekt_anhaengen(
-                &m, need_str_an(a, 1, "TILED_ADD_OBJECT")?,
-                need_str_an(a, 2, "TILED_ADD_OBJECT")?,
-                need_str_an(a, 3, "TILED_ADD_OBJECT")?,
-                need_num_an(a, 4, "TILED_ADD_OBJECT")?, need_num_an(a, 5, "TILED_ADD_OBJECT")?,
-                need_num_an(a, 6, "TILED_ADD_OBJECT")?, need_num_an(a, 7, "TILED_ADD_OBJECT")?)?))
+                &m, a_text(a, 1, "TILED_ADD_OBJECT")?,
+                a_text(a, 2, "TILED_ADD_OBJECT")?,
+                a_text(a, 3, "TILED_ADD_OBJECT")?,
+                a_num(a, 4, "TILED_ADD_OBJECT")?, a_num(a, 5, "TILED_ADD_OBJECT")?,
+                a_num(a, 6, "TILED_ADD_OBJECT")?, a_num(a, 7, "TILED_ADD_OBJECT")?)?))
         }
         // EIN Setzer je Ziel statt vier. Die LESER muessen typisiert sein --
         // der Aufrufer sagt dort, was er erwartet. Beim Schreiben traegt der
@@ -5435,19 +5432,19 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let m = tiled_h(&a[0], fn_)?;
             if kachel {
                 crate::tiled::kachel_eigenschaft(
-                    &m, need_int_an(a, 1, fn_)?, need_str_an(a, 2, fn_)?, wert)?;
+                    &m, a_int(a, 1, fn_)?, a_text(a, 2, fn_)?, wert)?;
             } else {
                 crate::tiled::objekt_eigenschaft(
-                    &m, need_str_an(a, 1, fn_)?, need_int_an(a, 2, fn_)?,
-                    need_str_an(a, 3, fn_)?, wert)?;
+                    &m, a_text(a, 1, fn_)?, a_int(a, 2, fn_)?,
+                    a_text(a, 3, fn_)?, wert)?;
             }
             Ok(Value::Nil)
         }
         "tiled_remove_object" => {
             arity!(3);
             let m = tiled_h(&a[0], "TILED_REMOVE_OBJECT")?;
-            crate::tiled::objekt_entfernen(&m, need_str_an(a, 1, "TILED_REMOVE_OBJECT")?,
-                                           need_int_an(a, 2, "TILED_REMOVE_OBJECT")?)?;
+            crate::tiled::objekt_entfernen(&m, a_text(a, 1, "TILED_REMOVE_OBJECT")?,
+                                           a_int(a, 2, "TILED_REMOVE_OBJECT")?)?;
             Ok(Value::Nil)
         }
         "tiled_object_set_name" | "tiled_object_set_type" => {
@@ -5455,48 +5452,48 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let ist_name = name.ends_with("name");
             let fn_ = if ist_name { "TILED_OBJECT_SET_NAME" } else { "TILED_OBJECT_SET_TYPE" };
             let m = tiled_h(&a[0], fn_)?;
-            crate::tiled::objekt_benennen(&m, need_str_an(a, 1, fn_)?, need_int_an(a, 2, fn_)?,
-                                          need_str_an(a, 3, fn_)?, ist_name)?;
+            crate::tiled::objekt_benennen(&m, a_text(a, 1, fn_)?, a_int(a, 2, fn_)?,
+                                          a_text(a, 3, fn_)?, ist_name)?;
             Ok(Value::Nil)
         }
         "tiled_object_set_rect" => {
             arity!(7);
             let m = tiled_h(&a[0], "TILED_OBJECT_SET_RECT")?;
             crate::tiled::objekt_rechteck(
-                &m, need_str_an(a, 1, "TILED_OBJECT_SET_RECT")?,
-                need_int_an(a, 2, "TILED_OBJECT_SET_RECT")?,
-                need_num_an(a, 3, "TILED_OBJECT_SET_RECT")?, need_num_an(a, 4, "TILED_OBJECT_SET_RECT")?,
-                need_num_an(a, 5, "TILED_OBJECT_SET_RECT")?, need_num_an(a, 6, "TILED_OBJECT_SET_RECT")?)?;
+                &m, a_text(a, 1, "TILED_OBJECT_SET_RECT")?,
+                a_int(a, 2, "TILED_OBJECT_SET_RECT")?,
+                a_num(a, 3, "TILED_OBJECT_SET_RECT")?, a_num(a, 4, "TILED_OBJECT_SET_RECT")?,
+                a_num(a, 5, "TILED_OBJECT_SET_RECT")?, a_num(a, 6, "TILED_OBJECT_SET_RECT")?)?;
             Ok(Value::Nil)
         }
         "tiled_add_tileset" => {
             arity!(3);
             let m = tiled_h(&a[0], "TILED_ADD_TILESET")?;
             Ok(Value::Int(crate::tiled::tileset_anhaengen(
-                &m, need_str_an(a, 1, "TILED_ADD_TILESET")?,
-                need_int_an(a, 2, "TILED_ADD_TILESET")?)?))
+                &m, a_text(a, 1, "TILED_ADD_TILESET")?,
+                a_int(a, 2, "TILED_ADD_TILESET")?)?))
         }
         "tiled_layer_rename" => {
             arity!(3);
             let m = tiled_h(&a[0], "TILED_LAYER_RENAME")?;
             crate::tiled::ebene_umbenennen(
-                &m, need_int_an(a, 1, "TILED_LAYER_RENAME")?,
-                need_str_an(a, 2, "TILED_LAYER_RENAME")?)?;
+                &m, a_int(a, 1, "TILED_LAYER_RENAME")?,
+                a_text(a, 2, "TILED_LAYER_RENAME")?)?;
             Ok(Value::Nil)
         }
         "tiled_layer_set_visible" => {
             arity!(3);
             let m = tiled_h(&a[0], "TILED_LAYER_SET_VISIBLE")?;
             crate::tiled::ebene_sichtbar_setzen(
-                &m, need_int_an(a, 1, "TILED_LAYER_SET_VISIBLE")?,
-                need_flag_an(a, 2, "TILED_LAYER_SET_VISIBLE")?)?;
+                &m, a_int(a, 1, "TILED_LAYER_SET_VISIBLE")?,
+                a_schalter(a, 2, "TILED_LAYER_SET_VISIBLE")?)?;
             Ok(Value::Nil)
         }
         "tiled_layer_visible" => {
             arity!(2);
             let m = tiled_h(&a[0], "TILED_LAYER_VISIBLE")?;
             let mb = m.borrow();
-            let i = need_int_an(a, 1, "TILED_LAYER_VISIBLE")?;
+            let i = a_int(a, 1, "TILED_LAYER_VISIBLE")?;
             if i < 0 || i as usize >= mb.layers.len() {
                 return Err(std::format!("TILED_LAYER_VISIBLE: Ebene {} gibt es nicht", i));
             }
@@ -5505,20 +5502,20 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "tiled_remove_layer" => {
             arity!(2);
             let m = tiled_h(&a[0], "TILED_REMOVE_LAYER")?;
-            crate::tiled::ebene_entfernen(&m, need_int_an(a, 1, "TILED_REMOVE_LAYER")?)?;
+            crate::tiled::ebene_entfernen(&m, a_int(a, 1, "TILED_REMOVE_LAYER")?)?;
             Ok(Value::Nil)
         }
         "tiled_move_layer" => {
             arity!(3);
             let m = tiled_h(&a[0], "TILED_MOVE_LAYER")?;
-            crate::tiled::ebene_verschieben(&m, need_int_an(a, 1, "TILED_MOVE_LAYER")?,
-                                            need_int_an(a, 2, "TILED_MOVE_LAYER")?)?;
+            crate::tiled::ebene_verschieben(&m, a_int(a, 1, "TILED_MOVE_LAYER")?,
+                                            a_int(a, 2, "TILED_MOVE_LAYER")?)?;
             Ok(Value::Nil)
         }
         "tiled_save" => {
             arity!(2);
             let m = tiled_h(&a[0], "TILED_SAVE")?;
-            crate::tiled::speichern(&m, need_str_an(a, 1, "TILED_SAVE")?)?;
+            crate::tiled::speichern(&m, a_text(a, 1, "TILED_SAVE")?)?;
             Ok(Value::Nil)
         }
         "tiled_tileset_tiles" => {
@@ -5535,34 +5532,34 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "tiled_layer_name" => {
             arity!(2);
             let m = tiled_h(&a[0], "TILED_LAYER_NAME")?; let mb = m.borrow();
-            Ok(Value::str_rc(&layer_by_idx(&mb, need_int_an(a, 1, "TILED_LAYER_NAME")?, "TILED_LAYER_NAME")?.name))
+            Ok(Value::str_rc(&layer_by_idx(&mb, a_int(a, 1, "TILED_LAYER_NAME")?, "TILED_LAYER_NAME")?.name))
         }
         "tiled_layer_type" => {
             arity!(2);
             let m = tiled_h(&a[0], "TILED_LAYER_TYPE")?; let mb = m.borrow();
-            Ok(Value::str_rc(&layer_by_idx(&mb, need_int_an(a, 1, "TILED_LAYER_TYPE")?, "TILED_LAYER_TYPE")?.kind))
+            Ok(Value::str_rc(&layer_by_idx(&mb, a_int(a, 1, "TILED_LAYER_TYPE")?, "TILED_LAYER_TYPE")?.kind))
         }
         "tiled_layer_index" => {
             arity!(2);
             let m = tiled_h(&a[0], "TILED_LAYER_INDEX")?; let mb = m.borrow();
-            let name = need_str_an(a, 1, "TILED_LAYER_INDEX")?;
+            let name = a_text(a, 1, "TILED_LAYER_INDEX")?;
             Ok(Value::Int(mb.layer_by_name.get(name).map(|&i| i as i64).unwrap_or(-1)))
         }
         "tiled_layer_width" => {
             arity!(2);
             let m = tiled_h(&a[0], "TILED_LAYER_WIDTH")?; let mb = m.borrow();
-            Ok(Value::Int(layer_by_idx(&mb, need_int_an(a, 1, "TILED_LAYER_WIDTH")?, "TILED_LAYER_WIDTH")?.width))
+            Ok(Value::Int(layer_by_idx(&mb, a_int(a, 1, "TILED_LAYER_WIDTH")?, "TILED_LAYER_WIDTH")?.width))
         }
         "tiled_layer_height" => {
             arity!(2);
             let m = tiled_h(&a[0], "TILED_LAYER_HEIGHT")?; let mb = m.borrow();
-            Ok(Value::Int(layer_by_idx(&mb, need_int_an(a, 1, "TILED_LAYER_HEIGHT")?, "TILED_LAYER_HEIGHT")?.height))
+            Ok(Value::Int(layer_by_idx(&mb, a_int(a, 1, "TILED_LAYER_HEIGHT")?, "TILED_LAYER_HEIGHT")?.height))
         }
         "tiled_tile_at" => {
             arity!(4);
             let m = tiled_h(&a[0], "TILED_TILE_AT")?; let mb = m.borrow();
-            let li = tile_layer_idx(&mb, need_int_an(a, 1, "TILED_TILE_AT")?, "TILED_TILE_AT")?;
-            let (tx, ty) = (need_int_an(a, 2, "TILED_TILE_AT")?, need_int_an(a, 3, "TILED_TILE_AT")?);
+            let li = tile_layer_idx(&mb, a_int(a, 1, "TILED_TILE_AT")?, "TILED_TILE_AT")?;
+            let (tx, ty) = (a_int(a, 2, "TILED_TILE_AT")?, a_int(a, 3, "TILED_TILE_AT")?);
             let layer = &mb.layers[li];
             if tx < 0 || ty < 0 || tx >= layer.width || ty >= layer.height {
                 Ok(Value::Int(0))
@@ -5573,8 +5570,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "tiled_tile_set" => {
             arity!(5);
             let m = tiled_h(&a[0], "TILED_TILE_SET")?; let mut mb = m.borrow_mut();
-            let li = tile_layer_idx(&mb, need_int_an(a, 1, "TILED_TILE_SET")?, "TILED_TILE_SET")?;
-            let (tx, ty, gid) = (need_int_an(a, 2, "TILED_TILE_SET")?, need_int_an(a, 3, "TILED_TILE_SET")?, need_int_an(a, 4, "TILED_TILE_SET")?);
+            let li = tile_layer_idx(&mb, a_int(a, 1, "TILED_TILE_SET")?, "TILED_TILE_SET")?;
+            let (tx, ty, gid) = (a_int(a, 2, "TILED_TILE_SET")?, a_int(a, 3, "TILED_TILE_SET")?, a_int(a, 4, "TILED_TILE_SET")?);
             let layer = &mut mb.layers[li];
             if tx < 0 || ty < 0 || tx >= layer.width || ty >= layer.height {
                 Ok(Value::Int(0))
@@ -5586,15 +5583,15 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "tiled_count_gid" => {
             arity!(3);
             let m = tiled_h(&a[0], "TILED_COUNT_GID")?; let mb = m.borrow();
-            let li = tile_layer_idx(&mb, need_int_an(a, 1, "TILED_COUNT_GID")?, "TILED_COUNT_GID")?;
-            let gid = need_int_an(a, 2, "TILED_COUNT_GID")?;
+            let li = tile_layer_idx(&mb, a_int(a, 1, "TILED_COUNT_GID")?, "TILED_COUNT_GID")?;
+            let gid = a_int(a, 2, "TILED_COUNT_GID")?;
             Ok(Value::Int(mb.layers[li].tiles.iter().filter(|&&g| g == gid).count() as i64))
         }
         "tiled_fill_rect" => {
             arity!(7);
             let m = tiled_h(&a[0], "TILED_FILL_RECT")?; let mut mb = m.borrow_mut();
-            let li = tile_layer_idx(&mb, need_int_an(a, 1, "TILED_FILL_RECT")?, "TILED_FILL_RECT")?;
-            let (tx, ty, w, h, gid) = (need_int_an(a, 2, "TILED_FILL_RECT")?, need_int_an(a, 3, "TILED_FILL_RECT")?, need_int_an(a, 4, "TILED_FILL_RECT")?, need_int_an(a, 5, "TILED_FILL_RECT")?, need_int_an(a, 6, "TILED_FILL_RECT")?);
+            let li = tile_layer_idx(&mb, a_int(a, 1, "TILED_FILL_RECT")?, "TILED_FILL_RECT")?;
+            let (tx, ty, w, h, gid) = (a_int(a, 2, "TILED_FILL_RECT")?, a_int(a, 3, "TILED_FILL_RECT")?, a_int(a, 4, "TILED_FILL_RECT")?, a_int(a, 5, "TILED_FILL_RECT")?, a_int(a, 6, "TILED_FILL_RECT")?);
             let layer = &mut mb.layers[li];
             let (lw, lh) = (layer.width, layer.height);
             let (x0, y0) = (tx.max(0), ty.max(0));
@@ -5616,8 +5613,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "tiled_replace" => {
             arity!(4);
             let m = tiled_h(&a[0], "TILED_REPLACE")?; let mut mb = m.borrow_mut();
-            let li = tile_layer_idx(&mb, need_int_an(a, 1, "TILED_REPLACE")?, "TILED_REPLACE")?;
-            let (from, to) = (need_int_an(a, 2, "TILED_REPLACE")?, need_int_an(a, 3, "TILED_REPLACE")?);
+            let li = tile_layer_idx(&mb, a_int(a, 1, "TILED_REPLACE")?, "TILED_REPLACE")?;
+            let (from, to) = (a_int(a, 2, "TILED_REPLACE")?, a_int(a, 3, "TILED_REPLACE")?);
             let layer = &mut mb.layers[li];
             let mut n = 0i64;
             for g in layer.tiles.iter_mut() {
@@ -5628,8 +5625,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "tiled_flood_fill" => {
             arity!(5);
             let m = tiled_h(&a[0], "TILED_FLOOD_FILL")?; let mut mb = m.borrow_mut();
-            let li = tile_layer_idx(&mb, need_int_an(a, 1, "TILED_FLOOD_FILL")?, "TILED_FLOOD_FILL")?;
-            let (tx, ty, gid) = (need_int_an(a, 2, "TILED_FLOOD_FILL")?, need_int_an(a, 3, "TILED_FLOOD_FILL")?, need_int_an(a, 4, "TILED_FLOOD_FILL")?);
+            let li = tile_layer_idx(&mb, a_int(a, 1, "TILED_FLOOD_FILL")?, "TILED_FLOOD_FILL")?;
+            let (tx, ty, gid) = (a_int(a, 2, "TILED_FLOOD_FILL")?, a_int(a, 3, "TILED_FLOOD_FILL")?, a_int(a, 4, "TILED_FLOOD_FILL")?);
             let layer = &mut mb.layers[li];
             let (w, h) = (layer.width, layer.height);
             Ok(Value::Int(crate::tiled::flood_fill(&mut layer.tiles, w, h, tx, ty, gid)))
@@ -5637,27 +5634,27 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "tiled_tile_prop_bool" => {
             arity!(3);
             let m = tiled_h(&a[0], "TILED_TILE_PROP_BOOL")?; let mb = m.borrow();
-            Ok(Value::Bool(mb.tile_property(need_int_an(a, 1, "TILED_TILE_PROP_BOOL")?, need_str_an(a, 2, "TILED_TILE_PROP_BOOL")?).map(|p| p.as_bool()).unwrap_or(false)))
+            Ok(Value::Bool(mb.tile_property(a_int(a, 1, "TILED_TILE_PROP_BOOL")?, a_text(a, 2, "TILED_TILE_PROP_BOOL")?).map(|p| p.as_bool()).unwrap_or(false)))
         }
         "tiled_tile_prop_int" => {
             arity!(3);
             let m = tiled_h(&a[0], "TILED_TILE_PROP_INT")?; let mb = m.borrow();
-            Ok(Value::Int(mb.tile_property(need_int_an(a, 1, "TILED_TILE_PROP_INT")?, need_str_an(a, 2, "TILED_TILE_PROP_INT")?).map(|p| p.as_int()).unwrap_or(0)))
+            Ok(Value::Int(mb.tile_property(a_int(a, 1, "TILED_TILE_PROP_INT")?, a_text(a, 2, "TILED_TILE_PROP_INT")?).map(|p| p.as_int()).unwrap_or(0)))
         }
         "tiled_tile_prop_float" => {
             arity!(3);
             let m = tiled_h(&a[0], "TILED_TILE_PROP_FLOAT")?; let mb = m.borrow();
-            Ok(Value::Float(mb.tile_property(need_int_an(a, 1, "TILED_TILE_PROP_FLOAT")?, need_str_an(a, 2, "TILED_TILE_PROP_FLOAT")?).map(|p| p.as_float()).unwrap_or(0.0)))
+            Ok(Value::Float(mb.tile_property(a_int(a, 1, "TILED_TILE_PROP_FLOAT")?, a_text(a, 2, "TILED_TILE_PROP_FLOAT")?).map(|p| p.as_float()).unwrap_or(0.0)))
         }
         "tiled_tile_prop_string" => {
             arity!(3);
             let m = tiled_h(&a[0], "TILED_TILE_PROP_STRING")?; let mb = m.borrow();
-            Ok(Value::str_rc(&mb.tile_property(need_int_an(a, 1, "TILED_TILE_PROP_STRING")?, need_str_an(a, 2, "TILED_TILE_PROP_STRING")?).map(|p| p.as_string()).unwrap_or_default()))
+            Ok(Value::str_rc(&mb.tile_property(a_int(a, 1, "TILED_TILE_PROP_STRING")?, a_text(a, 2, "TILED_TILE_PROP_STRING")?).map(|p| p.as_string()).unwrap_or_default()))
         }
         "tiled_tile_has_prop" => {
             arity!(3);
             let m = tiled_h(&a[0], "TILED_TILE_HAS_PROP")?; let mb = m.borrow();
-            Ok(Value::Bool(mb.tile_property(need_int_an(a, 1, "TILED_TILE_HAS_PROP")?, need_str_an(a, 2, "TILED_TILE_HAS_PROP")?).is_some()))
+            Ok(Value::Bool(mb.tile_property(a_int(a, 1, "TILED_TILE_HAS_PROP")?, a_text(a, 2, "TILED_TILE_HAS_PROP")?).is_some()))
         }
         // Die Schluessel einer Kachel bzw. eines Objekts. Ohne sie liesse
         // sich nicht ANZEIGEN, was ein Tile hat -- `TILED_TILE_HAS_PROP`
@@ -5677,10 +5674,10 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let m = tiled_h(&a[0], fn_)?;
             let mb = m.borrow();
             let mut keys: Vec<String> = if kachel {
-                mb.tile_properties_of(need_int_an(a, 1, fn_)?)
+                mb.tile_properties_of(a_int(a, 1, fn_)?)
                     .map(|p| p.keys().cloned().collect()).unwrap_or_default()
             } else {
-                get_obj(&mb, need_str_an(a, 1, fn_)?, need_int_an(a, 2, fn_)?, fn_)?
+                get_obj(&mb, a_text(a, 1, fn_)?, a_int(a, 2, fn_)?, fn_)?
                     .properties.keys().cloned().collect()
             };
             keys.sort();
@@ -5692,7 +5689,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "tiled_object_count" => {
             arity!(2);
             let m = tiled_h(&a[0], "TILED_OBJECT_COUNT")?; let mb = m.borrow();
-            let layer = layer_by_name(&mb, need_str_an(a, 1, "TILED_OBJECT_COUNT")?, "TILED_OBJECT_COUNT")?;
+            let layer = layer_by_name(&mb, a_text(a, 1, "TILED_OBJECT_COUNT")?, "TILED_OBJECT_COUNT")?;
             if layer.kind != "object" {
                 return err(format!("TILED_OBJECT_COUNT: Layer '{}' ist kein Object-Layer", layer.name));
             }
@@ -5701,56 +5698,56 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "tiled_object_name" => {
             arity!(3);
             let m = tiled_h(&a[0], "TILED_OBJECT_NAME")?; let mb = m.borrow();
-            Ok(Value::str_rc(&get_obj(&mb, need_str_an(a, 1, "TILED_OBJECT_NAME")?, need_int_an(a, 2, "TILED_OBJECT_NAME")?, "TILED_OBJECT_NAME")?.name))
+            Ok(Value::str_rc(&get_obj(&mb, a_text(a, 1, "TILED_OBJECT_NAME")?, a_int(a, 2, "TILED_OBJECT_NAME")?, "TILED_OBJECT_NAME")?.name))
         }
         "tiled_object_type" => {
             arity!(3);
             let m = tiled_h(&a[0], "TILED_OBJECT_TYPE")?; let mb = m.borrow();
-            Ok(Value::str_rc(&get_obj(&mb, need_str_an(a, 1, "TILED_OBJECT_TYPE")?, need_int_an(a, 2, "TILED_OBJECT_TYPE")?, "TILED_OBJECT_TYPE")?.type_))
+            Ok(Value::str_rc(&get_obj(&mb, a_text(a, 1, "TILED_OBJECT_TYPE")?, a_int(a, 2, "TILED_OBJECT_TYPE")?, "TILED_OBJECT_TYPE")?.type_))
         }
         "tiled_object_x" => {
             arity!(3);
             let m = tiled_h(&a[0], "TILED_OBJECT_X")?; let mb = m.borrow();
-            Ok(Value::Float(get_obj(&mb, need_str_an(a, 1, "TILED_OBJECT_X")?, need_int_an(a, 2, "TILED_OBJECT_X")?, "TILED_OBJECT_X")?.x))
+            Ok(Value::Float(get_obj(&mb, a_text(a, 1, "TILED_OBJECT_X")?, a_int(a, 2, "TILED_OBJECT_X")?, "TILED_OBJECT_X")?.x))
         }
         "tiled_object_y" => {
             arity!(3);
             let m = tiled_h(&a[0], "TILED_OBJECT_Y")?; let mb = m.borrow();
-            Ok(Value::Float(get_obj(&mb, need_str_an(a, 1, "TILED_OBJECT_Y")?, need_int_an(a, 2, "TILED_OBJECT_Y")?, "TILED_OBJECT_Y")?.y))
+            Ok(Value::Float(get_obj(&mb, a_text(a, 1, "TILED_OBJECT_Y")?, a_int(a, 2, "TILED_OBJECT_Y")?, "TILED_OBJECT_Y")?.y))
         }
         "tiled_object_width" => {
             arity!(3);
             let m = tiled_h(&a[0], "TILED_OBJECT_WIDTH")?; let mb = m.borrow();
-            Ok(Value::Float(get_obj(&mb, need_str_an(a, 1, "TILED_OBJECT_WIDTH")?, need_int_an(a, 2, "TILED_OBJECT_WIDTH")?, "TILED_OBJECT_WIDTH")?.width))
+            Ok(Value::Float(get_obj(&mb, a_text(a, 1, "TILED_OBJECT_WIDTH")?, a_int(a, 2, "TILED_OBJECT_WIDTH")?, "TILED_OBJECT_WIDTH")?.width))
         }
         "tiled_object_height" => {
             arity!(3);
             let m = tiled_h(&a[0], "TILED_OBJECT_HEIGHT")?; let mb = m.borrow();
-            Ok(Value::Float(get_obj(&mb, need_str_an(a, 1, "TILED_OBJECT_HEIGHT")?, need_int_an(a, 2, "TILED_OBJECT_HEIGHT")?, "TILED_OBJECT_HEIGHT")?.height))
+            Ok(Value::Float(get_obj(&mb, a_text(a, 1, "TILED_OBJECT_HEIGHT")?, a_int(a, 2, "TILED_OBJECT_HEIGHT")?, "TILED_OBJECT_HEIGHT")?.height))
         }
         "tiled_object_prop_bool" => {
             arity!(4);
             let m = tiled_h(&a[0], "TILED_OBJECT_PROP_BOOL")?; let mb = m.borrow();
-            let o = get_obj(&mb, need_str_an(a, 1, "TILED_OBJECT_PROP_BOOL")?, need_int_an(a, 2, "TILED_OBJECT_PROP_BOOL")?, "TILED_OBJECT_PROP_BOOL")?;
-            Ok(Value::Bool(o.properties.get(need_str_an(a, 3, "TILED_OBJECT_PROP_BOOL")?).map(|p| p.as_bool()).unwrap_or(false)))
+            let o = get_obj(&mb, a_text(a, 1, "TILED_OBJECT_PROP_BOOL")?, a_int(a, 2, "TILED_OBJECT_PROP_BOOL")?, "TILED_OBJECT_PROP_BOOL")?;
+            Ok(Value::Bool(o.properties.get(a_text(a, 3, "TILED_OBJECT_PROP_BOOL")?).map(|p| p.as_bool()).unwrap_or(false)))
         }
         "tiled_object_prop_int" => {
             arity!(4);
             let m = tiled_h(&a[0], "TILED_OBJECT_PROP_INT")?; let mb = m.borrow();
-            let o = get_obj(&mb, need_str_an(a, 1, "TILED_OBJECT_PROP_INT")?, need_int_an(a, 2, "TILED_OBJECT_PROP_INT")?, "TILED_OBJECT_PROP_INT")?;
-            Ok(Value::Int(o.properties.get(need_str_an(a, 3, "TILED_OBJECT_PROP_INT")?).map(|p| p.as_int()).unwrap_or(0)))
+            let o = get_obj(&mb, a_text(a, 1, "TILED_OBJECT_PROP_INT")?, a_int(a, 2, "TILED_OBJECT_PROP_INT")?, "TILED_OBJECT_PROP_INT")?;
+            Ok(Value::Int(o.properties.get(a_text(a, 3, "TILED_OBJECT_PROP_INT")?).map(|p| p.as_int()).unwrap_or(0)))
         }
         "tiled_object_prop_float" => {
             arity!(4);
             let m = tiled_h(&a[0], "TILED_OBJECT_PROP_FLOAT")?; let mb = m.borrow();
-            let o = get_obj(&mb, need_str_an(a, 1, "TILED_OBJECT_PROP_FLOAT")?, need_int_an(a, 2, "TILED_OBJECT_PROP_FLOAT")?, "TILED_OBJECT_PROP_FLOAT")?;
-            Ok(Value::Float(o.properties.get(need_str_an(a, 3, "TILED_OBJECT_PROP_FLOAT")?).map(|p| p.as_float()).unwrap_or(0.0)))
+            let o = get_obj(&mb, a_text(a, 1, "TILED_OBJECT_PROP_FLOAT")?, a_int(a, 2, "TILED_OBJECT_PROP_FLOAT")?, "TILED_OBJECT_PROP_FLOAT")?;
+            Ok(Value::Float(o.properties.get(a_text(a, 3, "TILED_OBJECT_PROP_FLOAT")?).map(|p| p.as_float()).unwrap_or(0.0)))
         }
         "tiled_object_prop_string" => {
             arity!(4);
             let m = tiled_h(&a[0], "TILED_OBJECT_PROP_STRING")?; let mb = m.borrow();
-            let o = get_obj(&mb, need_str_an(a, 1, "TILED_OBJECT_PROP_STRING")?, need_int_an(a, 2, "TILED_OBJECT_PROP_STRING")?, "TILED_OBJECT_PROP_STRING")?;
-            Ok(Value::str_rc(&o.properties.get(need_str_an(a, 3, "TILED_OBJECT_PROP_STRING")?).map(|p| p.as_string()).unwrap_or_default()))
+            let o = get_obj(&mb, a_text(a, 1, "TILED_OBJECT_PROP_STRING")?, a_int(a, 2, "TILED_OBJECT_PROP_STRING")?, "TILED_OBJECT_PROP_STRING")?;
+            Ok(Value::str_rc(&o.properties.get(a_text(a, 3, "TILED_OBJECT_PROP_STRING")?).map(|p| p.as_string()).unwrap_or_default()))
         }
         "tiled_tileset_count" => { arity!(1); Ok(Value::Int(tiled_h(&a[0], "TILED_TILESET_COUNT")?.borrow().tilesets.len() as i64)) }
         "tiled_tileset_image" => {
@@ -5769,10 +5766,10 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // --- controller-Modul (CHAR_*) ---
         "char_new" => {
             arity!(4);
-            let x = need_num_an(a, 0, "CHAR_NEW")?;
-            let y = need_num_an(a, 1, "CHAR_NEW")?;
-            let w = need_num_an(a, 2, "CHAR_NEW")?;
-            let h = need_num_an(a, 3, "CHAR_NEW")?;
+            let x = a_num(a, 0, "CHAR_NEW")?;
+            let y = a_num(a, 1, "CHAR_NEW")?;
+            let w = a_num(a, 2, "CHAR_NEW")?;
+            let h = a_num(a, 3, "CHAR_NEW")?;
             if w <= 0.0 || h <= 0.0 {
                 return err("CHAR_NEW: w und h muessen > 0 sein".to_string());
             }
@@ -5781,38 +5778,38 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "char_set_pos" => {
             arity!(3);
             let c = char_h(&a[0], "CHAR_SET_POS")?; let mut cc = c.borrow_mut();
-            cc.x = need_num_an(a, 1, "CHAR_SET_POS")?;
-            cc.y = need_num_an(a, 2, "CHAR_SET_POS")?;
+            cc.x = a_num(a, 1, "CHAR_SET_POS")?;
+            cc.y = a_num(a, 2, "CHAR_SET_POS")?;
             Ok(Value::Nil)
         }
         "char_set_move_speed" => {
             arity!(2);
             let c = char_h(&a[0], "CHAR_SET_MOVE_SPEED")?;
-            c.borrow_mut().move_speed = crate::argument::nicht_negativ(need_num_an(a, 1, "CHAR_SET_MOVE_SPEED")?, "CHAR_SET_MOVE_SPEED", "speed")?;
+            c.borrow_mut().move_speed = crate::argument::nicht_negativ(a_num(a, 1, "CHAR_SET_MOVE_SPEED")?, "CHAR_SET_MOVE_SPEED", "speed")?;
             Ok(Value::Nil)
         }
         "char_set_gravity" => {
             arity!(2);
             let c = char_h(&a[0], "CHAR_SET_GRAVITY")?;
-            c.borrow_mut().gravity = need_num_an(a, 1, "CHAR_SET_GRAVITY")?;
+            c.borrow_mut().gravity = a_num(a, 1, "CHAR_SET_GRAVITY")?;
             Ok(Value::Nil)
         }
         "char_set_max_fall" => {
             arity!(2);
             let c = char_h(&a[0], "CHAR_SET_MAX_FALL")?;
-            c.borrow_mut().max_fall = crate::argument::nicht_negativ(need_num_an(a, 1, "CHAR_SET_MAX_FALL")?, "CHAR_SET_MAX_FALL", "max_vy")?;
+            c.borrow_mut().max_fall = crate::argument::nicht_negativ(a_num(a, 1, "CHAR_SET_MAX_FALL")?, "CHAR_SET_MAX_FALL", "max_vy")?;
             Ok(Value::Nil)
         }
         "char_set_jump_velocity" => {
             arity!(2);
             let c = char_h(&a[0], "CHAR_SET_JUMP_VELOCITY")?;
-            c.borrow_mut().jump_velocity = need_num_an(a, 1, "CHAR_SET_JUMP_VELOCITY")?.abs();
+            c.borrow_mut().jump_velocity = a_num(a, 1, "CHAR_SET_JUMP_VELOCITY")?.abs();
             Ok(Value::Nil)
         }
         "char_set_coyote_time" => {
             arity!(2);
             let c = char_h(&a[0], "CHAR_SET_COYOTE_TIME")?;
-            c.borrow_mut().coyote_max = crate::argument::nicht_negativ(need_int_an(a, 1, "CHAR_SET_COYOTE_TIME")? as f64, "CHAR_SET_COYOTE_TIME", "frames")?;
+            c.borrow_mut().coyote_max = crate::argument::nicht_negativ(a_int(a, 1, "CHAR_SET_COYOTE_TIME")? as f64, "CHAR_SET_COYOTE_TIME", "frames")?;
             Ok(Value::Nil)
         }
         // Dieselben Fristen in ms (Leitlinie: Dauern in ms, Regel 9 in
@@ -5832,27 +5829,27 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "char_set_jump_buffer" => {
             arity!(2);
             let c = char_h(&a[0], "CHAR_SET_JUMP_BUFFER")?;
-            c.borrow_mut().jump_buffer_max = crate::argument::nicht_negativ(need_int_an(a, 1, "CHAR_SET_JUMP_BUFFER")? as f64, "CHAR_SET_JUMP_BUFFER", "frames")?;
+            c.borrow_mut().jump_buffer_max = crate::argument::nicht_negativ(a_int(a, 1, "CHAR_SET_JUMP_BUFFER")? as f64, "CHAR_SET_JUMP_BUFFER", "frames")?;
             Ok(Value::Nil)
         }
         "char_set_variable_jump" => {
             arity!(2);
             let c = char_h(&a[0], "CHAR_SET_VARIABLE_JUMP")?;
-            c.borrow_mut().variable_jump = need_bool_an(a, 1, "CHAR_SET_VARIABLE_JUMP")?;
+            c.borrow_mut().variable_jump = a_boolean(a, 1, "CHAR_SET_VARIABLE_JUMP")?;
             Ok(Value::Nil)
         }
         "char_set_variable_jump_cut" => {
             arity!(2);
             let c = char_h(&a[0], "CHAR_SET_VARIABLE_JUMP_CUT")?;
-            c.borrow_mut().variable_jump_cut = crate::argument::bereich(need_num_an(a, 1, "CHAR_SET_VARIABLE_JUMP_CUT")?, 0.0, 1.0, "CHAR_SET_VARIABLE_JUMP_CUT", "factor")?;
+            c.borrow_mut().variable_jump_cut = crate::argument::bereich(a_num(a, 1, "CHAR_SET_VARIABLE_JUMP_CUT")?, 0.0, 1.0, "CHAR_SET_VARIABLE_JUMP_CUT", "factor")?;
             Ok(Value::Nil)
         }
         "char_set_input" => {
             arity!(4);
             let c = char_h(&a[0], "CHAR_SET_INPUT")?;
-            let ax = need_int_an(a, 1, "CHAR_SET_INPUT")?;
-            let jp = need_bool_an(a, 2, "CHAR_SET_INPUT")?;
-            let jh = need_bool_an(a, 3, "CHAR_SET_INPUT")?;
+            let ax = a_int(a, 1, "CHAR_SET_INPUT")?;
+            let jp = a_boolean(a, 2, "CHAR_SET_INPUT")?;
+            let jh = a_boolean(a, 3, "CHAR_SET_INPUT")?;
             c.borrow_mut().set_input(ax, jp, jh);
             Ok(Value::Nil)
         }
@@ -5865,7 +5862,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             }
             let c = char_h(&a[0], "CHAR_UPDATE")?;
             let m = tiled_h(&a[1], "CHAR_UPDATE")?; let mb = m.borrow();
-            let li = tile_layer_idx(&mb, need_int_an(a, 2, "CHAR_UPDATE")?, "CHAR_UPDATE")?;
+            let li = tile_layer_idx(&mb, a_int(a, 2, "CHAR_UPDATE")?, "CHAR_UPDATE")?;
             if a.len() == 4 {
                 let dt = bild_schritt_s(&a[3], "CHAR_UPDATE")?;
                 let mut rest = dt * 60.0;
@@ -5892,13 +5889,13 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "char_set_vx" => {
             arity!(2);
             let c = char_h(&a[0], "CHAR_SET_VX")?;
-            c.borrow_mut().vx = need_num_an(a, 1, "CHAR_SET_VX")?;
+            c.borrow_mut().vx = a_num(a, 1, "CHAR_SET_VX")?;
             Ok(Value::Nil)
         }
         "char_set_vy" => {
             arity!(2);
             let c = char_h(&a[0], "CHAR_SET_VY")?;
-            c.borrow_mut().vy = need_num_an(a, 1, "CHAR_SET_VY")?;
+            c.borrow_mut().vy = a_num(a, 1, "CHAR_SET_VY")?;
             Ok(Value::Nil)
         }
 
@@ -5908,12 +5905,12 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let axis = if name == "tile_sweep_x" { 0 } else { 1 };
             let fname = if axis == 0 { "TILE_SWEEP_X" } else { "TILE_SWEEP_Y" };
             let m = tiled_h(&a[0], fname)?; let mb = m.borrow();
-            let li = tile_layer_idx(&mb, need_int_an(a, 1, fname)?, fname)?;
-            let x = need_num_an(a, 2, fname)?;
-            let y = need_num_an(a, 3, fname)?;
-            let w = need_num_an(a, 4, fname)?;
-            let h = need_num_an(a, 5, fname)?;
-            let d = need_num_an(a, 6, fname)?;
+            let li = tile_layer_idx(&mb, a_int(a, 1, fname)?, fname)?;
+            let x = a_num(a, 2, fname)?;
+            let y = a_num(a, 3, fname)?;
+            let w = a_num(a, 4, fname)?;
+            let h = a_num(a, 5, fname)?;
+            let d = a_num(a, 6, fname)?;
             if w <= 0.0 || h <= 0.0 {
                 return err(format!("{}: w und h muessen > 0 sein", fname));
             }
@@ -5923,17 +5920,17 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "tile_is_solid" => {
             arity!(4);
             let m = tiled_h(&a[0], "TILE_IS_SOLID")?; let mb = m.borrow();
-            let li = tile_layer_idx(&mb, need_int_an(a, 1, "TILE_IS_SOLID")?, "TILE_IS_SOLID")?;
-            let tx = need_int_an(a, 2, "TILE_IS_SOLID")?;
-            let ty = need_int_an(a, 3, "TILE_IS_SOLID")?;
+            let li = tile_layer_idx(&mb, a_int(a, 1, "TILE_IS_SOLID")?, "TILE_IS_SOLID")?;
+            let tx = a_int(a, 2, "TILE_IS_SOLID")?;
+            let ty = a_int(a, 3, "TILE_IS_SOLID")?;
             Ok(Value::Bool(mb.tile_is_solid_at(&mb.layers[li], tx, ty)))
         }
         "tile_at_pixel" => {
             arity!(4);
             let m = tiled_h(&a[0], "TILE_AT_PIXEL")?; let mb = m.borrow();
-            let li = tile_layer_idx(&mb, need_int_an(a, 1, "TILE_AT_PIXEL")?, "TILE_AT_PIXEL")?;
-            let px = need_num_an(a, 2, "TILE_AT_PIXEL")?;
-            let py = need_num_an(a, 3, "TILE_AT_PIXEL")?;
+            let li = tile_layer_idx(&mb, a_int(a, 1, "TILE_AT_PIXEL")?, "TILE_AT_PIXEL")?;
+            let px = a_num(a, 2, "TILE_AT_PIXEL")?;
+            let py = a_num(a, 3, "TILE_AT_PIXEL")?;
             let (tw, th) = (mb.tile_w, mb.tile_h);
             if tw <= 0 || th <= 0 {
                 Ok(Value::Int(0))
@@ -5953,24 +5950,24 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // --- regex-Modul (REGEX_*) ---
         "regex_match" => {
             arity!(2);
-            let pat = format!("^(?:{})$", need_str_an(a, 1, "REGEX_MATCH")?);
-            Ok(Value::Bool(regex_muster(&pat, "REGEX_MATCH", need_str_an(a, 1, "REGEX_MATCH")?)?.is_match(need_str_an(a, 0, "REGEX_MATCH")?)))
+            let pat = format!("^(?:{})$", a_text(a, 1, "REGEX_MATCH")?);
+            Ok(Value::Bool(regex_muster(&pat, "REGEX_MATCH", a_text(a, 1, "REGEX_MATCH")?)?.is_match(a_text(a, 0, "REGEX_MATCH")?)))
         }
         "regex_test" => {
             arity!(2);
-            Ok(Value::Bool(regex_compile(need_str_an(a, 1, "REGEX_TEST")?, "REGEX_TEST")?
-                .is_match(need_str_an(a, 0, "REGEX_TEST")?)))
+            Ok(Value::Bool(regex_compile(a_text(a, 1, "REGEX_TEST")?, "REGEX_TEST")?
+                .is_match(a_text(a, 0, "REGEX_TEST")?)))
         }
         "regex_find" => {
             arity!(2);
-            let re = regex_compile(need_str_an(a, 1, "REGEX_FIND")?, "REGEX_FIND")?;
-            let t = need_str_an(a, 0, "REGEX_FIND")?;
+            let re = regex_compile(a_text(a, 1, "REGEX_FIND")?, "REGEX_FIND")?;
+            let t = a_text(a, 0, "REGEX_FIND")?;
             Ok(Value::str_rc(re.find(t).map(|m| m.as_str()).unwrap_or("")))
         }
         "regex_find_all" => {
             arity!(2);
-            let re = regex_compile(need_str_an(a, 1, "REGEX_FIND_ALL")?, "REGEX_FIND_ALL")?;
-            let t = need_str_an(a, 0, "REGEX_FIND_ALL")?;
+            let re = regex_compile(a_text(a, 1, "REGEX_FIND_ALL")?, "REGEX_FIND_ALL")?;
+            let t = a_text(a, 0, "REGEX_FIND_ALL")?;
             let mut flat: Vec<String> = Vec::new();
             if re.captures_len() > 1 {
                 // mind. eine Capture-Gruppe -> Gruppe 1 (wie Python findall)
@@ -5984,16 +5981,16 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "regex_replace" => {
             arity!(3);
-            let re = regex_compile(need_str_an(a, 1, "REGEX_REPLACE")?, "REGEX_REPLACE")?;
-            let t = need_str_an(a, 0, "REGEX_REPLACE")?;
-            let rep = translate_repl(need_str_an(a, 2, "REGEX_REPLACE")?);
+            let re = regex_compile(a_text(a, 1, "REGEX_REPLACE")?, "REGEX_REPLACE")?;
+            let t = a_text(a, 0, "REGEX_REPLACE")?;
+            let rep = translate_repl(a_text(a, 2, "REGEX_REPLACE")?);
             Ok(Value::str_rc(re.replace_all(t, rep.as_str()).as_ref()))
         }
         "regex_replace_once" => {
             arity!(3);
-            let re = regex_compile(need_str_an(a, 1, "REGEX_REPLACE_ONCE")?, "REGEX_REPLACE_ONCE")?;
-            let t = need_str_an(a, 0, "REGEX_REPLACE_ONCE")?;
-            let rep = translate_repl(need_str_an(a, 2, "REGEX_REPLACE_ONCE")?);
+            let re = regex_compile(a_text(a, 1, "REGEX_REPLACE_ONCE")?, "REGEX_REPLACE_ONCE")?;
+            let t = a_text(a, 0, "REGEX_REPLACE_ONCE")?;
+            let rep = translate_repl(a_text(a, 2, "REGEX_REPLACE_ONCE")?);
             Ok(Value::str_rc(re.replace(t, rep.as_str()).as_ref()))
         }
         // Wo steht der Treffer? REGEX_FIND sagt nur WAS -- wer ihn im Text
@@ -6007,9 +6004,9 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             if a.len() < 2 || a.len() > 3 {
                 return err(crate::vm::falsche_argumente("REGEX_FIND_POS", a.len()));
             }
-            let t = need_str_an(a, 0, "REGEX_FIND_POS")?;
-            let re = regex_compile(need_str_an(a, 1, "REGEX_FIND_POS")?, "REGEX_FIND_POS")?;
-            let ab = if a.len() == 3 { need_int_an(a, 2, "REGEX_FIND_POS")? } else { 0 };
+            let t = a_text(a, 0, "REGEX_FIND_POS")?;
+            let re = regex_compile(a_text(a, 1, "REGEX_FIND_POS")?, "REGEX_FIND_POS")?;
+            let ab = if a.len() == 3 { a_int(a, 2, "REGEX_FIND_POS")? } else { 0 };
             text_anmelden(&a[0]);
             let keins = || -> R { Ok(Value::Tuple(Rc::new(vec![Value::Int(-1), Value::Int(0)]))) };
             if ab < 0 { return keins(); }
@@ -6031,12 +6028,12 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // nehmen will.
         "regex_escape$" => {
             arity!(1);
-            Ok(Value::str_rc(regex::escape(need_str_an(a, 0, "REGEX_ESCAPE$")?)))
+            Ok(Value::str_rc(regex::escape(a_text(a, 0, "REGEX_ESCAPE$")?)))
         }
         "regex_split" => {
             arity!(2);
-            let re = regex_compile(need_str_an(a, 1, "REGEX_SPLIT")?, "REGEX_SPLIT")?;
-            let t = need_str_an(a, 0, "REGEX_SPLIT")?;
+            let re = regex_compile(a_text(a, 1, "REGEX_SPLIT")?, "REGEX_SPLIT")?;
+            let t = a_text(a, 0, "REGEX_SPLIT")?;
             Ok(new_str_array(re.split(t).map(|s| s.to_string()).collect()))
         }
 
@@ -6054,10 +6051,10 @@ fn ecs_set(w: &Value, ent: &Value, name: &Value, value: Value, fn_: &str) -> R {
     Ok(Value::Nil)
 }
 fn ecs_get_v(a: &[Value], fn_: &str) -> R {
-    ecs_h(&a[0], fn_)?.borrow().get(need_int_an(a, 1, fn_)?, need_str_an(a, 2, fn_)?, fn_)
+    ecs_h(&a[0], fn_)?.borrow().get(a_int(a, 1, fn_)?, a_text(a, 2, fn_)?, fn_)
 }
 fn ecs_or(a: &[Value], fn_: &str) -> Result<Option<Value>, String> {
-    Ok(ecs_h(&a[0], fn_)?.borrow().get_or(need_int_an(a, 1, fn_)?, need_str_an(a, 2, fn_)?))
+    Ok(ecs_h(&a[0], fn_)?.borrow().get_or(a_int(a, 1, fn_)?, a_text(a, 2, fn_)?))
 }
 fn int_array(values: Vec<i64>) -> Value {
     let n = values.len() as i64;

@@ -1479,13 +1479,6 @@ mod anhaengen_tests {
     }
 }
 
-/// Ein Zahl-Argument (INTEGER oder FLOAT) als Kommazahl -- fuer die
-/// Font-Masse (FONT_BASELINE, FONT_GLYPH_BOX).
-#[cfg(feature = "graphics")]
-pub(super) fn zahl_arg(a: &[Value], i: usize, f: &str) -> R<f64> {
-    crate::argument::a_num(a, i, f)
-}
-
 /// `obj.name(...)` ohne Methode dieses Namens, aber mit einem Feld, das
 /// einen Funktionswert haelt (FUNCREF, Lambda, gebundene Methode): Dann ist
 /// der Aufruf der Aufruf dieses Werts. Bis dahin hiess es "Methode existiert

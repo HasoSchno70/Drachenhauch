@@ -17,7 +17,7 @@ impl<'p> Vm<'p> {
                         _ => return Err(format!("{}: ein Feld von Argumenten muss aus Texten bestehen", fn_)),
                     }
                 },
-                _ => rest.push(bi_str(a, i, fn_)?.to_string()),
+                _ => rest.push(a_text(a, i, fn_)?.to_string()),
             }
         }
         Ok(rest)
@@ -37,13 +37,8 @@ impl<'p> Vm<'p> {
 
         // Zeitwerte, Sekunden und Teile sind INTEGER. Eine Kommazahl mit
         // Nachkommastellen ist ein Fehler -- bis 2026.53 wurde sie still
-        // abgeschnitten (`ZEIT_PLUS(t, 1.7)` zaehlte eine Sekunde).
-        fn z_int(a: &[Value], i: usize, fn_: &str) -> R<i64> {
-            crate::argument::a_int(a, i, fn_)
-        }
-        fn z_str<'x>(a: &'x [Value], i: usize, fn_: &str) -> R<&'x str> {
-            crate::argument::a_text(a, i, fn_)
-        }
+        // abgeschnitten (`ZEIT_PLUS(t, 1.7)` zaehlte eine Sekunde). Die Regel
+        // steht in argument.rs (`a_int`).
 
         let v = match name {
             "zeit_jetzt" => {
@@ -67,11 +62,11 @@ impl<'p> Vm<'p> {
             }
             "zeit_nach_unix" => {
                 if a.len() != 1 { return Err("ZEIT_NACH_UNIX: erwartet einen Zeitpunkt".into()); }
-                let t = z_int(a, 0, "ZEIT_NACH_UNIX")?;
+                let t = a_int(a, 0, "ZEIT_NACH_UNIX")?;
                 Value::Int(zeit::nach_unix_mit(t, crate::builtins::lokaler_versatz))
             }
             "zeit_parse" => {
-                let text = z_str(a, 0, "ZEIT_PARSE")?;
+                let text = a_text(a, 0, "ZEIT_PARSE")?;
                 match zeit::parse(text) {
                     Some(t) => Value::Int(t),
                     // Klartext statt stiller -1: ein unlesbares Datum ist fast
@@ -88,16 +83,16 @@ impl<'p> Vm<'p> {
             // weil "lesbar" sich als beides lesen laesst -- ich habe die
             // zwei beim Schreiben der ersten Pruefung selbst verwechselt.
             "zeit_text$" =>
-                Value::str_rc(zeit::format(z_int(a, 0, "ZEIT_TEXT$")?, "")),
-            "zeit_lesbar" => Value::Bool(zeit::parse(z_str(a, 0, "ZEIT_LESBAR")?).is_some()),
+                Value::str_rc(zeit::format(a_int(a, 0, "ZEIT_TEXT$")?, "")),
+            "zeit_lesbar" => Value::Bool(zeit::parse(a_text(a, 0, "ZEIT_LESBAR")?).is_some()),
             "zeit_format$" => {
-                let t = z_int(a, 0, "ZEIT_FORMAT$")?;
-                let muster = if a.len() > 1 { z_str(a, 1, "ZEIT_FORMAT$")? } else { "" };
+                let t = a_int(a, 0, "ZEIT_FORMAT$")?;
+                let muster = if a.len() > 1 { a_text(a, 1, "ZEIT_FORMAT$")? } else { "" };
                 Value::str_rc(zeit::format_pruefen(t, muster)?)
             }
             "zeit_teil" => {
-                let t = z_int(a, 0, "ZEIT_TEIL")?;
-                let was = z_str(a, 1, "ZEIT_TEIL")?;
+                let t = a_int(a, 0, "ZEIT_TEIL")?;
+                let was = a_text(a, 1, "ZEIT_TEIL")?;
                 match zeit::teil(t, was) {
                     Some(n) => Value::Int(n),
                     None => return Err(format!(
@@ -106,19 +101,19 @@ impl<'p> Vm<'p> {
             }
             "zeit_aus_teilen" => {
                 const F: &str = "ZEIT_AUS_TEILEN";
-                let (j, mo, t) = (z_int(a, 0, F)?, z_int(a, 1, F)?, z_int(a, 2, F)?);
-                let h = if a.len() > 3 { z_int(a, 3, F)? } else { 0 };
-                let mi = if a.len() > 4 { z_int(a, 4, F)? } else { 0 };
-                let s = if a.len() > 5 { z_int(a, 5, F)? } else { 0 };
+                let (j, mo, t) = (a_int(a, 0, F)?, a_int(a, 1, F)?, a_int(a, 2, F)?);
+                let h = if a.len() > 3 { a_int(a, 3, F)? } else { 0 };
+                let mi = if a.len() > 4 { a_int(a, 4, F)? } else { 0 };
+                let s = if a.len() > 5 { a_int(a, 5, F)? } else { 0 };
                 zeit::teile_pruefen(j, mo, t, h, mi, s).map_err(|e| format!("{}: {}", F, e))?;
                 Value::Int(zeit::aus_teilen(j, mo, t, h, mi, s))
             }
             "zeit_plus" => Value::Int(
-                z_int(a, 0, "ZEIT_PLUS")?.saturating_add(z_int(a, 1, "ZEIT_PLUS")?)),
+                a_int(a, 0, "ZEIT_PLUS")?.saturating_add(a_int(a, 1, "ZEIT_PLUS")?)),
             "zeit_diff" => Value::Int(
-                z_int(a, 0, "ZEIT_DIFF")?.saturating_sub(z_int(a, 1, "ZEIT_DIFF")?)),
-            "zeit_dauer$" => Value::str_rc(zeit::dauer(z_int(a, 0, "ZEIT_DAUER$")?)),
-            "zeit_wochentag" => Value::Int(zeit::wochentag(z_int(a, 0, "ZEIT_WOCHENTAG")?)),
+                a_int(a, 0, "ZEIT_DIFF")?.saturating_sub(a_int(a, 1, "ZEIT_DIFF")?)),
+            "zeit_dauer$" => Value::str_rc(zeit::dauer(a_int(a, 0, "ZEIT_DAUER$")?)),
+            "zeit_wochentag" => Value::Int(zeit::wochentag(a_int(a, 0, "ZEIT_WOCHENTAG")?)),
             _ => return Ok(None),
         };
         Ok(Some(v))
@@ -257,7 +252,7 @@ impl<'p> Vm<'p> {
     /// Der Kindprozess zu Argument 0 (PROCESS_*), mit Meldung fuer eine
     /// unbekannte oder schon geschlossene Nummer.
     pub(super) fn prozess(&mut self, a: &[Value], fn_: &str) -> R<&mut crate::prozess::Prozess> {
-        let id = bi_int(a, 0, fn_)?;
+        let id = a_int(a, 0, fn_)?;
         crate::handle::griff_mut(&mut self.prozesse, id, fn_, "PROCESS", "PROCESS_CLOSE")
     }
 
@@ -281,7 +276,7 @@ impl<'p> Vm<'p> {
                 // Argumente nehmen beide gleich.
                 let fn_ = if name == "process_start" { "PROCESS_START" } else { "PROCESS_START_DETACHED" };
                 if a.is_empty() { return Err(format!("{}: erwartet mindestens 1 Argument(e), erhalten 0", fn_)); }
-                let prog = bi_str(a, 0, fn_)?.to_string();
+                let prog = a_text(a, 0, fn_)?.to_string();
                 // Ein FELD von Texten wird ausgebreitet (eine variable Zahl von
                 // Argumenten liess sich vorher gar nicht uebergeben), eine MAP
                 // von Texten ist zusaetzliche Umgebung NUR fuer das Kind --
@@ -307,7 +302,7 @@ impl<'p> Vm<'p> {
                                 }
                             }
                         }
-                        _ => rest.push(bi_str(a, i, fn_)?.to_string()),
+                        _ => rest.push(a_text(a, i, fn_)?.to_string()),
                     }
                 }
                 if name == "process_start_detached" {
@@ -320,7 +315,7 @@ impl<'p> Vm<'p> {
             "process_read$" => Value::str_rc(&self.prozess(a, "PROCESS_READ$")?.lesen()),
             "process_err$" => Value::str_rc(&self.prozess(a, "PROCESS_ERR$")?.fehler_lesen()),
             "process_write" => {
-                let text = bi_str(a, 1, "PROCESS_WRITE")?.to_string();
+                let text = a_text(a, 1, "PROCESS_WRITE")?.to_string();
                 self.prozess(a, "PROCESS_WRITE")?.schreiben(&text)?;
                 Value::Nil
             }
@@ -330,7 +325,7 @@ impl<'p> Vm<'p> {
             "process_kill" => { self.prozess(a, "PROCESS_KILL")?.beenden(); Value::Nil }
             "process_front" => Value::Bool(self.prozess(a, "PROCESS_FRONT")?.nach_vorn()),
             "process_close" => {
-                crate::handle::freigeben(&mut self.prozesse, bi_int(a, 0, "PROCESS_CLOSE")?, "PROCESS_CLOSE", "PROCESS")?;
+                crate::handle::freigeben(&mut self.prozesse, a_int(a, 0, "PROCESS_CLOSE")?, "PROCESS_CLOSE", "PROCESS")?;
                 Value::Nil
             }
             // ===== Sprachdienste fuer Editoren in Drachenhauch (lsp.rs, in-Prozess) =====
@@ -338,8 +333,8 @@ impl<'p> Vm<'p> {
             // in Drachenhauch braucht dafuer keinen zweiten Prozess und keine
             // JSON-RPC-Rahmung in BASIC. Zeilen und Spalten zaehlen ab 1.
             "code_check$" => {
-                let text = bi_str(a, 0, "CODE_CHECK$")?.to_string();
-                let basis = if a.len() > 1 { std::path::PathBuf::from(bi_str(a, 1, "CODE_CHECK$")?) }
+                let text = a_text(a, 0, "CODE_CHECK$")?.to_string();
+                let basis = if a.len() > 1 { std::path::PathBuf::from(a_text(a, 1, "CODE_CHECK$")?) }
                             else { std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")) };
                 let liste: Vec<serde_json::Value> = crate::lsp::diagnose(&text, &basis).into_iter().map(|d| {
                     let zeile = d["range"]["start"]["line"].as_u64().unwrap_or(0) + 1;
@@ -371,18 +366,18 @@ impl<'p> Vm<'p> {
                 Value::str_rc(&serde_json::Value::Array(liste).to_string())
             }
             "code_hover$" => {
-                let text = bi_str(a, 0, "CODE_HOVER$")?;
-                let z = bi_int(a, 1, "CODE_HOVER$")?.max(1) as usize - 1;
-                let s = bi_int(a, 2, "CODE_HOVER$")?.max(1) as usize - 1;
+                let text = a_text(a, 0, "CODE_HOVER$")?;
+                let z = a_int(a, 1, "CODE_HOVER$")?.max(1) as usize - 1;
+                let s = a_int(a, 2, "CODE_HOVER$")?.max(1) as usize - 1;
                 let basis = code_basis(a, 3, "CODE_HOVER$")?;
                 let md = crate::lsp::hover(text, basis.as_deref(), z, s)
                     .and_then(|h| h["contents"]["value"].as_str().map(str::to_string)).unwrap_or_default();
                 Value::str_rc(&md)
             }
             "code_complete" => {
-                let text = bi_str(a, 0, "CODE_COMPLETE")?;
-                let z = bi_int(a, 1, "CODE_COMPLETE")?.max(1) as usize - 1;
-                let s = bi_int(a, 2, "CODE_COMPLETE")?.max(1) as usize - 1;
+                let text = a_text(a, 0, "CODE_COMPLETE")?;
+                let z = a_int(a, 1, "CODE_COMPLETE")?.max(1) as usize - 1;
+                let s = a_int(a, 2, "CODE_COMPLETE")?.max(1) as usize - 1;
                 let basis = code_basis(a, 3, "CODE_COMPLETE")?;
                 let namen: Vec<String> = crate::lsp::vervollstaendigung(text, basis.as_deref(), z, s).into_iter()
                     .filter_map(|e| e["label"].as_str().map(str::to_string)).collect();
@@ -392,9 +387,9 @@ impl<'p> Vm<'p> {
                 Value::Array(Rc::new(RefCell::new(arr)))
             }
             "code_definition" => {
-                let text = bi_str(a, 0, "CODE_DEFINITION")?;
-                let z = bi_int(a, 1, "CODE_DEFINITION")?.max(1) as usize - 1;
-                let s = bi_int(a, 2, "CODE_DEFINITION")?.max(1) as usize - 1;
+                let text = a_text(a, 0, "CODE_DEFINITION")?;
+                let z = a_int(a, 1, "CODE_DEFINITION")?.max(1) as usize - 1;
+                let s = a_int(a, 2, "CODE_DEFINITION")?.max(1) as usize - 1;
                 let d = crate::lsp::definition(text, "", z, s);
                 let (zeile, spalte) = match d["range"]["start"]["line"].as_u64() {
                     Some(l) => (l as i64 + 1, d["range"]["start"]["character"].as_u64().unwrap_or(0) as i64 + 1),
@@ -403,9 +398,9 @@ impl<'p> Vm<'p> {
                 Value::Tuple(Rc::new(vec![Value::Int(zeile), Value::Int(spalte)]))
             }
             "code_references" => {
-                let text = bi_str(a, 0, "CODE_REFERENCES")?;
-                let z = bi_int(a, 1, "CODE_REFERENCES")?.max(1) as usize - 1;
-                let s = bi_int(a, 2, "CODE_REFERENCES")?.max(1) as usize - 1;
+                let text = a_text(a, 0, "CODE_REFERENCES")?;
+                let z = a_int(a, 1, "CODE_REFERENCES")?.max(1) as usize - 1;
+                let s = a_int(a, 2, "CODE_REFERENCES")?.max(1) as usize - 1;
                 let zeilen: Vec<i64> = crate::lsp::fundstellen(text, "", z, s).as_array().map(|v| v.iter()
                     .filter_map(|o| o["range"]["start"]["line"].as_u64().map(|l| l as i64 + 1)).collect()).unwrap_or_default();
                 let n = zeilen.len() as i64;
@@ -419,7 +414,7 @@ impl<'p> Vm<'p> {
             // wenn sich die Quelle nicht lexen laesst: an kaputtem Code
             // herumzuruecken hilft niemandem, und die IDE sagt es dann.
             "code_format$" => {
-                let text = bi_str(a, 0, "CODE_FORMAT$")?;
+                let text = a_text(a, 0, "CODE_FORMAT$")?;
                 let einruecken = crate::argument::a_schalter_oder(a, 1, true, "CODE_FORMAT$")?;
                 Value::str_rc(crate::formatiere(text, einruecken, "    ").unwrap_or_default())
             }
@@ -428,14 +423,14 @@ impl<'p> Vm<'p> {
             // oder der neue keiner ist -- ein Aufrufer, der das nicht prueft,
             // schreibt dann nichts, statt die Datei zu leeren.
             "code_rename$" => {
-                let text = bi_str(a, 0, "CODE_RENAME$")?;
-                let z = bi_int(a, 1, "CODE_RENAME$")?.max(1) as usize - 1;
-                let s = bi_int(a, 2, "CODE_RENAME$")?.max(1) as usize - 1;
-                let neu = bi_str(a, 3, "CODE_RENAME$")?;
+                let text = a_text(a, 0, "CODE_RENAME$")?;
+                let z = a_int(a, 1, "CODE_RENAME$")?.max(1) as usize - 1;
+                let s = a_int(a, 2, "CODE_RENAME$")?.max(1) as usize - 1;
+                let neu = a_text(a, 3, "CODE_RENAME$")?;
                 Value::str_rc(crate::lsp::umbenennen(text, z, s, neu).unwrap_or_default())
             }
             "code_method_calls$" => {
-                let text = bi_str(a, 0, "CODE_METHOD_CALLS$")?.to_string();
+                let text = a_text(a, 0, "CODE_METHOD_CALLS$")?.to_string();
                 let basis = code_basis(a, 1, "CODE_METHOD_CALLS$")?
                     .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")));
                 let liste: Vec<serde_json::Value> = crate::lsp::methoden_aufrufe(&text, &basis).into_iter()
@@ -445,12 +440,12 @@ impl<'p> Vm<'p> {
             // CODE_CLASSES$: Klassen und Structs des Textes mit ihren
             // Mitgliedern als JSON, ohne zu uebersetzen (lsp::klassen_struktur).
             "code_classes$" => {
-                let text = bi_str(a, 0, "CODE_CLASSES$")?;
+                let text = a_text(a, 0, "CODE_CLASSES$")?;
                 Value::str_rc(crate::lsp::klassen_struktur(text).to_string())
             }
             "code_types$" => {
-                let text = bi_str(a, 0, "CODE_TYPES$")?.to_string();
-                let basis = if a.len() > 1 { std::path::PathBuf::from(bi_str(a, 1, "CODE_TYPES$")?) }
+                let text = a_text(a, 0, "CODE_TYPES$")?.to_string();
+                let basis = if a.len() > 1 { std::path::PathBuf::from(a_text(a, 1, "CODE_TYPES$")?) }
                             else { std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")) };
                 let liste: Vec<serde_json::Value> = crate::lsp::typ_hinweise(&text, &basis).into_iter()
                     .map(|(z, n, t)| serde_json::json!({"zeile": z, "name": n, "typ": t})).collect();
@@ -463,7 +458,7 @@ impl<'p> Vm<'p> {
             // -- drei getrennte Aufrufe muessten denselben Text dreimal
             // abtasten und koennten auseinander laufen.
             "syntax_spans" => {
-                let src = bi_str(a, 0, "SYNTAX_SPANS")?.to_string();
+                let src = a_text(a, 0, "SYNTAX_SPANS")?.to_string();
                 let sp = crate::syntax::spans(&src);
                 let starts: Vec<i64> = sp.iter().map(|&(s, _, _)| s as i64).collect();
                 let laengen: Vec<i64> = sp.iter().map(|&(_, l, _)| l as i64).collect();
@@ -475,7 +470,7 @@ impl<'p> Vm<'p> {
                 ]))
             }
             "code_names" => {
-                let text = bi_str(a, 0, "CODE_NAMES")?;
+                let text = a_text(a, 0, "CODE_NAMES")?;
                 let mut m = crate::value::DhMap::new("integer".to_string());
                 for (k, n) in crate::syntax::namen_zaehlen(text) { m.put(k, Value::Int(n)); }
                 Value::Map(std::rc::Rc::new(std::cell::RefCell::new(m)))
@@ -491,13 +486,13 @@ impl<'p> Vm<'p> {
                         "kinder": v["children"].as_array().map(|k| k.iter().map(um).collect::<Vec<_>>()).unwrap_or_default(),
                     })
                 }
-                let text = bi_str(a, 0, "CODE_SYMBOLS$")?;
+                let text = a_text(a, 0, "CODE_SYMBOLS$")?;
                 let g = crate::lsp::gliederung(text);
                 let liste: Vec<serde_json::Value> = g.as_array().map(|v| v.iter().map(um).collect()).unwrap_or_default();
                 Value::str_rc(&serde_json::Value::Array(liste).to_string())
             }
             // ===== Drucken + Oeffnen (docs/intern/entwurf-drucken.md) =====
-            "opendoc" => { crate::drucken::oeffnen(bi_str(a, 0, "OPENDOC")?)?; Value::Nil }
+            "opendoc" => { crate::drucken::oeffnen(a_text(a, 0, "OPENDOC")?)?; Value::Nil }
             "printers" => {
                 let namen = crate::drucken::drucker_liste()?;
                 let n = namen.len() as i64;
@@ -512,7 +507,7 @@ impl<'p> Vm<'p> {
             // dieselbe Grenze wie bei TASK_START, aus demselben Grund.
             "window_open" => {
                 if a.is_empty() { return Err("WINDOW_OPEN: erwartet die Programmdatei, z.B. WINDOW_OPEN(\"palette.dh\")".into()); }
-                let datei = bi_str(a, 0, "WINDOW_OPEN")?.to_string();
+                let datei = a_text(a, 0, "WINDOW_OPEN")?.to_string();
                 let exe = std::env::current_exe().map_err(|e| format!(
                     "WINDOW_OPEN: eigenen Programmpfad nicht gefunden: {}", e))?;
                 let mut args: Vec<String> = Vec::new();
@@ -530,10 +525,10 @@ impl<'p> Vm<'p> {
                 }
                 Value::Int(self.fenster.oeffnen(exe, &datei, &args)?)
             }
-            "window_send" => { self.fenster.senden(bi_int(a, 0, "WINDOW_SEND")?, bi_str(a, 1, "WINDOW_SEND")?)?; Value::Nil }
-            "window_recv$" => Value::str_rc(&self.fenster.empfangen(bi_int(a, 0, "WINDOW_RECV$")?)?),
-            "window_alive" => Value::Bool(self.fenster.lebt(bi_int(a, 0, "WINDOW_ALIVE")?)?),
-            "window_close" => { self.fenster.schliessen(bi_int(a, 0, "WINDOW_CLOSE")?)?; Value::Nil }
+            "window_send" => { self.fenster.senden(a_int(a, 0, "WINDOW_SEND")?, a_text(a, 1, "WINDOW_SEND")?)?; Value::Nil }
+            "window_recv$" => Value::str_rc(&self.fenster.empfangen(a_int(a, 0, "WINDOW_RECV$")?)?),
+            "window_alive" => Value::Bool(self.fenster.lebt(a_int(a, 0, "WINDOW_ALIVE")?)?),
+            "window_close" => { self.fenster.schliessen(a_int(a, 0, "WINDOW_CLOSE")?)?; Value::Nil }
             "parent_send" | "parent_recv$" | "parent_recv" | "parent_alive" => {
                 if !self.eltern_geprueft {
                     self.eltern = crate::fenster::Eltern::verbinden();
@@ -545,13 +540,13 @@ impl<'p> Vm<'p> {
                     (_, None) => return Err(format!(
                         "{}: dieses Programm wurde nicht mit WINDOW_OPEN gestartet -- es hat keine Eltern \
                          (PARENT_ALIVE() sagt das ohne Fehler)", name.to_uppercase())),
-                    ("parent_send", Some(e)) => { e.senden(bi_str(a, 0, "PARENT_SEND")?)?; Value::Nil }
+                    ("parent_send", Some(e)) => { e.senden(a_text(a, 0, "PARENT_SEND")?)?; Value::Nil }
                     (_, Some(e)) => Value::str_rc(&e.empfangen()),
                 }
             }
             "shell_start" => {
                 if a.is_empty() { return Err("SHELL_START: erwartet mindestens 1 Argument(e), erhalten 0".into()); }
-                let prog = bi_str(a, 0, "SHELL_START")?.to_string();
+                let prog = a_text(a, 0, "SHELL_START")?.to_string();
                 let rest = Self::argumente_ausbreiten(a, 1, "SHELL_START")?;
                 Value::Int(self.shell_auftraege.start(&prog.clone(),
                     move || crate::hintergrund::shell_arbeit(prog, rest)))
@@ -615,7 +610,7 @@ impl<'p> Vm<'p> {
                 Value::Int(self.task_auftraege.start(&was,
                     move || crate::hintergrund::task_arbeit(exe, datei, funktion, args)))
             }
-            "task_ready" => Value::Bool(self.task_auftraege.fertig(bi_int(a, 0, "TASK_READY")?, "TASK_READY")?),
+            "task_ready" => Value::Bool(self.task_auftraege.fertig(a_int(a, 0, "TASK_READY")?, "TASK_READY")?),
             // Einmal abholbar, wie bei SHELL_RESULT$: `abholen` nimmt das
             // Ergebnis aus der Verwaltung. Darum gibt es KEIN zweites
             // TASK_OUTPUT$ daneben -- zwei Abholer wuerden sich gegenseitig
@@ -623,7 +618,7 @@ impl<'p> Vm<'p> {
             // Auftrag gedruckt hat, geht damit verloren: ein Auftrag rechnet,
             // er redet nicht.
             "task_result$" => {
-                let id = bi_int(a, 0, "TASK_RESULT$")?;
+                let id = a_int(a, 0, "TASK_RESULT$")?;
                 match self.task_auftraege.abholen(id, "TASK_RESULT$")? {
                     Some(Ok(e)) => Value::str_rc(&e),
                     Some(Err(e)) => return Err(e),
@@ -632,12 +627,12 @@ impl<'p> Vm<'p> {
                          TASK_READY({}) fragen", id, id)),
                 }
             }
-            "task_cancel" => { self.task_auftraege.abbrechen(bi_int(a, 0, "TASK_CANCEL")?, "TASK_CANCEL")?; Value::Nil }
+            "task_cancel" => { self.task_auftraege.abbrechen(a_int(a, 0, "TASK_CANCEL")?, "TASK_CANCEL")?; Value::Nil }
             "task_pending" => Value::Int(self.task_auftraege.offen()),
 
-            "shell_ready" => Value::Bool(self.shell_auftraege.fertig(bi_int(a, 0, "SHELL_READY")?, "SHELL_READY")?),
+            "shell_ready" => Value::Bool(self.shell_auftraege.fertig(a_int(a, 0, "SHELL_READY")?, "SHELL_READY")?),
             "shell_result$" => {
-                let id = bi_int(a, 0, "SHELL_RESULT$")?;
+                let id = a_int(a, 0, "SHELL_RESULT$")?;
                 match self.shell_auftraege.abholen(id, "SHELL_RESULT$")? {
                     Some(Ok(e)) => {
                         self.shell_letzter_code = e.code;
@@ -663,7 +658,7 @@ impl<'p> Vm<'p> {
                 if !a.is_empty() { return Err(crate::vm::falsche_argumente("SHELL_ERR$", a.len())); }
                 Value::str_rc(&self.shell_letzter_fehler)
             }
-            "shell_cancel" => { self.shell_auftraege.abbrechen(bi_int(a, 0, "SHELL_CANCEL")?, "SHELL_CANCEL")?; Value::Nil }
+            "shell_cancel" => { self.shell_auftraege.abbrechen(a_int(a, 0, "SHELL_CANCEL")?, "SHELL_CANCEL")?; Value::Nil }
             "shell_pending" => Value::Int(self.shell_auftraege.offen()),
             _ => return self.try_hintergrund_db(name, a),
         };

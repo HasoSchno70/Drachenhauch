@@ -39,11 +39,6 @@ pub(super) fn gb(a: &[Value], i: usize, fn_: &str) -> R<bool> {
         .map_err(|_| crate::argument::erwartet(&fn_.to_uppercase(), "BOOLEAN oder Zahl", Some(i + 1), &a[i]))
 }
 
-#[cfg(feature = "graphics")]
-pub(super) fn need_f(a: &[Value], i: usize, fn_: &str) -> R<f64> {
-    crate::argument::a_num(a, i, fn_)
-}
-
 // Optionaler Easing-Name fuer Fades/Slides (linear/in/out/inout,
 // Default "linear" bei fehlendem Argument). Pruefung VOR der Audio-
 // Initialisierung -> golden-testbar (wie die Bus-Namen-Checks).
@@ -104,7 +99,7 @@ impl<'p> Vm<'p> {
             if a.len() != n {
                 return Err(format!("{}: erwartet {} Zahlen, erhalten {}", fn_, n, a.len()));
             }
-            (0..n).map(|i| Ok(need_f(a, i, fn_)? as f32)).collect()
+            (0..n).map(|i| Ok(a_num(a, i, fn_)? as f32)).collect()
         }
         // 1D-INTEGER-Array -> Vec<i32> (fuer Bulk-Draws).
         fn arr_i32(v: &Value, fn_: &str) -> R<Vec<i32>> {
@@ -263,7 +258,7 @@ impl<'p> Vm<'p> {
             "linew" => {
                 let c = if a.len() == 6 { gi(a, 5, "LINEW")? } else { 0xFFFFFF };
                 g!().line_thick(gi(a,0,"LINEW")? as i32, gi(a,1,"LINEW")? as i32, gi(a,2,"LINEW")? as i32,
-                    gi(a,3,"LINEW")? as i32, need_f(a,4,"LINEW")?, c); Value::Nil
+                    gi(a,3,"LINEW")? as i32, a_num(a,4,"LINEW")?, c); Value::Nil
             }
             "boxround" => {
                 let c = if a.len() == 6 { gi(a, 5, "BOXROUND")? } else { 0xFFFFFF };
@@ -287,7 +282,7 @@ impl<'p> Vm<'p> {
                 let xs = arr_i32(&a[0], "SPLINE")?;
                 let ys = arr_i32(&a[1], "SPLINE")?;
                 if xs.len() != ys.len() { return Err("SPLINE: xs und ys muessen gleich lang sein".into()); }
-                let w = if a.len() >= 4 { need_f(a, 3, "SPLINE")? } else { 1.0 };
+                let w = if a.len() >= 4 { a_num(a, 3, "SPLINE")? } else { 1.0 };
                 let c = if a.len() >= 3 { gi(a, 2, "SPLINE")? } else { 0xFFFFFF };
                 g!().spline(&xs, &ys, w, c); Value::Nil
             }
@@ -310,7 +305,7 @@ impl<'p> Vm<'p> {
                     ys.push(gi(a, 2 * i + 1, n)? as i32);
                 }
                 let c = if a.len() > k { gi(a, k, n)? } else { 0xFFFFFF };
-                let w = if a.len() > k + 1 { need_f(a, k + 1, n)? } else { 1.0 };
+                let w = if a.len() > k + 1 { a_num(a, k + 1, n)? } else { 1.0 };
                 g!().kurve(if name == "bezier" { 1 } else { 2 }, &xs, &ys, w, c);
                 Value::Nil
             }
@@ -331,7 +326,7 @@ impl<'p> Vm<'p> {
                         xs.len()));
                 }
                 let c = if a.len() >= 3 { gi(a, 2, n)? } else { 0xFFFFFF };
-                let w = if a.len() >= 4 { need_f(a, 3, n)? } else { 1.0 };
+                let w = if a.len() >= 4 { a_num(a, 3, n)? } else { 1.0 };
                 g!().kurve(if name == "spline_basis" { 0 } else { 2 }, &xs, &ys, w, c);
                 Value::Nil
             }
@@ -347,7 +342,7 @@ impl<'p> Vm<'p> {
             }
             // --- Prozedurale Texturen (Batch 3) -> IMAGE-Handle ---
             "gentex_perlin" => Value::Int(g!().gen_tex_perlin(
-                gi(a,0,"GENTEX_PERLIN")? as i32, gi(a,1,"GENTEX_PERLIN")? as i32, need_f(a,2,"GENTEX_PERLIN")?)?),
+                gi(a,0,"GENTEX_PERLIN")? as i32, gi(a,1,"GENTEX_PERLIN")? as i32, a_num(a,2,"GENTEX_PERLIN")?)?),
             "gentex_gradient" => Value::Int(g!().gen_tex_gradient(
                 gi(a,0,"GENTEX_GRADIENT")? as i32, gi(a,1,"GENTEX_GRADIENT")? as i32,
                 gi(a,2,"GENTEX_GRADIENT")?, gi(a,3,"GENTEX_GRADIENT")?, gb(a, 4, name)?)?),
@@ -361,7 +356,7 @@ impl<'p> Vm<'p> {
                 // dichte = Anteil des Radius in voller Innenfarbe. Ueber 1 gab
                 // raylib still eine harte Scheibe statt eines Lichts
                 // (Web-Runde 2026-10-13: 1.6 sah nach "dichter" aus).
-                let dichte = if a.len() >= 5 { need_f(a,4,"GENTEX_RADIAL")? } else { 0.0 };
+                let dichte = if a.len() >= 5 { a_num(a,4,"GENTEX_RADIAL")? } else { 0.0 };
                 if !(0.0..=1.0).contains(&dichte) {
                     return Err(format!("GENTEX_RADIAL: dichte {} liegt nicht in 0..1 -- sie ist der Anteil des Radius in voller Innenfarbe (0 = weicher Verlauf ab der Mitte, 1 = Scheibe)", dichte));
                 }
@@ -374,10 +369,10 @@ impl<'p> Vm<'p> {
                 gi(a,2,"GENTEX_CELLULAR")?)?),
             "gentex_noise" => Value::Int(g!().gen_tex_noise(
                 gi(a,0,"GENTEX_NOISE")? as i32, gi(a,1,"GENTEX_NOISE")? as i32,
-                need_f(a,2,"GENTEX_NOISE")?)?),
+                a_num(a,2,"GENTEX_NOISE")?)?),
             "gentex_gradient_box" => Value::Int(g!().gen_tex_gradient_square(
                 gi(a,0,"GENTEX_GRADIENT_BOX")? as i32, gi(a,1,"GENTEX_GRADIENT_BOX")? as i32,
-                need_f(a,2,"GENTEX_GRADIENT_BOX")?, gi(a,3,"GENTEX_GRADIENT_BOX")?,
+                a_num(a,2,"GENTEX_GRADIENT_BOX")?, gi(a,3,"GENTEX_GRADIENT_BOX")?,
                 gi(a,4,"GENTEX_GRADIENT_BOX")?)?),
             // --- Bitmap-Font ---
             "loadfont_image" => Value::Int(g!().load_font_image(
@@ -458,7 +453,7 @@ impl<'p> Vm<'p> {
             "rendertarget_end" => { g!().rendertarget_end(); Value::Nil }
             "rendertarget_image" => Value::Int(g!().rendertarget_image(gi(a,0,"RENDERTARGET_IMAGE")?)?),
             "rendertarget_draw" => {
-                let scale = if a.len() >= 4 { need_f(a,3,"RENDERTARGET_DRAW")? } else { 1.0 };
+                let scale = if a.len() >= 4 { a_num(a,3,"RENDERTARGET_DRAW")? } else { 1.0 };
                 let tint = if a.len() >= 5 { Some(gi(a,4,"RENDERTARGET_DRAW")?) } else { None };
                 // Optionales 6. Argument: flip_v (vertikal spiegeln, fuer Boden-
                 // Reflexionen). RENDERTARGET_DRAW(rt, x, y, scale, tint, TRUE).
@@ -474,7 +469,7 @@ impl<'p> Vm<'p> {
             }
             "triangleoutline" => {
                 let c = if a.len() >= 7 { gi(a, 6, "TRIANGLEOUTLINE")? } else { 0xFFFFFF };
-                let breite = if a.len() >= 8 { Some(need_f(a, 7, "TRIANGLEOUTLINE")?) } else { None };
+                let breite = if a.len() >= 8 { Some(a_num(a, 7, "TRIANGLEOUTLINE")?) } else { None };
                 g!().triangle_outline(gi(a,0,"TRIANGLEOUTLINE")? as i32, gi(a,1,"TRIANGLEOUTLINE")? as i32,
                     gi(a,2,"TRIANGLEOUTLINE")? as i32, gi(a,3,"TRIANGLEOUTLINE")? as i32,
                     gi(a,4,"TRIANGLEOUTLINE")? as i32, gi(a,5,"TRIANGLEOUTLINE")? as i32, c, breite); Value::Nil
@@ -485,7 +480,7 @@ impl<'p> Vm<'p> {
             }
             "ellipseoutline" => {
                 let c = if a.len() >= 5 { gi(a, 4, "ELLIPSEOUTLINE")? } else { 0xFFFFFF };
-                let breite = if a.len() >= 6 { Some(need_f(a, 5, "ELLIPSEOUTLINE")?) } else { None };
+                let breite = if a.len() >= 6 { Some(a_num(a, 5, "ELLIPSEOUTLINE")?) } else { None };
                 g!().ellipse_outline(gi(a,0,"ELLIPSEOUTLINE")? as i32, gi(a,1,"ELLIPSEOUTLINE")? as i32, gi(a,2,"ELLIPSEOUTLINE")? as i32, gi(a,3,"ELLIPSEOUTLINE")? as i32, c, breite); Value::Nil
             }
             // Derselbe Bogen nach der Leitlinie des Zeichnens (Regel 10):
@@ -493,17 +488,17 @@ impl<'p> Vm<'p> {
             // Bogenmass gegen den Uhrzeigersinn und bleibt dabei.
             "arc_deg" => {
                 let f = "ARC_DEG";
-                let start = -need_f(a, 4, f)?.to_radians();
-                let end = -need_f(a, 5, f)?.to_radians();
+                let start = -a_num(a, 4, f)?.to_radians();
+                let end = -a_num(a, 5, f)?.to_radians();
                 let c = if a.len() >= 7 { gi(a, 6, f)? } else { 0xFFFFFF };
-                let width = if a.len() >= 8 { Some(need_f(a, 7, f)?) } else { None };
+                let width = if a.len() >= 8 { Some(a_num(a, 7, f)?) } else { None };
                 g!().arc(gi(a,0,f)? as i32, gi(a,1,f)? as i32, gi(a,2,f)? as i32, gi(a,3,f)? as i32, start, end, width, c); Value::Nil
             }
             "arc" => {
-                let start = need_f(a, 4, "ARC")?;
-                let end = need_f(a, 5, "ARC")?;
+                let start = a_num(a, 4, "ARC")?;
+                let end = a_num(a, 5, "ARC")?;
                 let c = if a.len() >= 7 { gi(a, 6, "ARC")? } else { 0xFFFFFF };
-                let width = if a.len() >= 8 { Some(need_f(a, 7, "ARC")?) } else { None };
+                let width = if a.len() >= 8 { Some(a_num(a, 7, "ARC")?) } else { None };
                 g!().arc(gi(a,0,"ARC")? as i32, gi(a,1,"ARC")? as i32, gi(a,2,"ARC")? as i32, gi(a,3,"ARC")? as i32, start, end, width, c); Value::Nil
             }
             // Kuchenstueck: derselbe Kreisring wie das chart-Modul, mit Innenradius 0.
@@ -514,7 +509,7 @@ impl<'p> Vm<'p> {
                 }
                 let c = if a.len() == 6 { gi(a, 5, n)? } else { 0xFFFFFF };
                 g!().ring(gi(a,0,n)? as i32, gi(a,1,n)? as i32, 0, gi(a,2,n)? as i32,
-                          need_f(a,3,n)?, need_f(a,4,n)?, c, name == "pie");
+                          a_num(a,3,n)?, a_num(a,4,n)?, c, name == "pie");
                 Value::Nil
             }
             "circle_gradient" => {
@@ -531,7 +526,7 @@ impl<'p> Vm<'p> {
                 }
                 let c = if a.len() == 6 { gi(a, 5, "BOXROT")? } else { 0xFFFFFF };
                 g!().box_rot(gi(a,0,"BOXROT")? as i32, gi(a,1,"BOXROT")? as i32, gi(a,2,"BOXROT")? as i32,
-                    gi(a,3,"BOXROT")? as i32, need_f(a,4,"BOXROT")?, c);
+                    gi(a,3,"BOXROT")? as i32, a_num(a,4,"BOXROT")?, c);
                 Value::Nil
             }
             "gradient4" => {
@@ -558,9 +553,9 @@ impl<'p> Vm<'p> {
                 if ecken > 1000 { return Err(format!("{}: hoechstens 1000 Ecken, nicht {}", n, ecken)); }
                 let c = if a.len() >= 6 { gi(a, 5, n)? } else { 0xFFFFFF };
                 let breite = if name == "ngon" { None }
-                             else if a.len() == 7 { Some(need_f(a, 6, n)?) } else { Some(1.0) };
+                             else if a.len() == 7 { Some(a_num(a, 6, n)?) } else { Some(1.0) };
                 g!().ngon(gi(a,0,n)? as i32, gi(a,1,n)? as i32, ecken as i32, gi(a,3,n)? as i32,
-                          need_f(a,4,n)?, c, breite);
+                          a_num(a,4,n)?, c, breite);
                 Value::Nil
             }
             "linedashed" => {
@@ -602,7 +597,7 @@ impl<'p> Vm<'p> {
                 if filled {
                     g!().polygon(&pts, c, true)?;
                 } else {
-                    let breite = if a.len() >= 3 { Some(need_f(a, 2, "POLYGONOUTLINE")?) } else { None };
+                    let breite = if a.len() >= 3 { Some(a_num(a, 2, "POLYGONOUTLINE")?) } else { None };
                     g!().polygon_outline(&pts, c, breite)?;
                 }
                 Value::Nil
@@ -617,8 +612,8 @@ impl<'p> Vm<'p> {
                 let x = gi(a, 0, "TEXTROT")? as i32;
                 let y = gi(a, 1, "TEXTROT")? as i32;
                 let s = match a.get(2) { Some(Value::Str(s)) => s.to_string(), Some(v) => v.fmt(), None => String::new() };
-                let ang = need_f(a, 3, "TEXTROT")? as f32;
-                let scl = if a.len() >= 5 { need_f(a, 4, "TEXTROT")? } else { 1.0 };
+                let ang = a_num(a, 3, "TEXTROT")? as f32;
+                let scl = if a.len() >= 5 { a_num(a, 4, "TEXTROT")? } else { 1.0 };
                 if scl <= 0.0 { return Err("TEXTROT: skala muss > 0 sein".into()); }
                 let c = if a.len() >= 6 { gi(a, 5, "TEXTROT")? } else { 0xFFFFFF };
                 g!().text_rot(x, y, s, ang, scl as f32, c); Value::Nil
@@ -645,7 +640,7 @@ impl<'p> Vm<'p> {
             // Knopf), ohne die Datei selbst auszulesen.
             "font_baseline" => {
                 if a.len() != 2 { return Err(crate::vm::falsche_argumente("FONT_BASELINE", a.len())); }
-                Value::Float(g!().font_baseline(gi(a,0,"FONT_BASELINE")?, zahl_arg(a,1,"FONT_BASELINE")?)?)
+                Value::Float(g!().font_baseline(gi(a,0,"FONT_BASELINE")?, a_num(a,1,"FONT_BASELINE")?)?)
             }
             "font_glyph_box" => {
                 if a.len() != 3 { return Err(crate::vm::falsche_argumente("FONT_GLYPH_BOX", a.len())); }
@@ -655,7 +650,7 @@ impl<'p> Vm<'p> {
                     (Some(c), None) => c,
                     _ => return Err("FONT_GLYPH_BOX: erwartet GENAU ein Zeichen (Arg 2)".into()),
                 };
-                let (x, y, b, h) = g!().font_glyph_box(gi(a,0,"FONT_GLYPH_BOX")?, c, zahl_arg(a,2,"FONT_GLYPH_BOX")?)?;
+                let (x, y, b, h) = g!().font_glyph_box(gi(a,0,"FONT_GLYPH_BOX")?, c, a_num(a,2,"FONT_GLYPH_BOX")?)?;
                 Value::Tuple(std::rc::Rc::new(vec![Value::Float(x), Value::Float(y), Value::Float(b), Value::Float(h)]))
             }
             // Ligaturen einer Schrift (formung.rs): ihre Laeufe gehen durch
@@ -708,7 +703,7 @@ impl<'p> Vm<'p> {
                 let h = gi(a, 0, f)?;
                 if name == "font_has_glyph" { Value::Bool(g!().font_has_glyph(h, c)?) }
                 else {
-                    let size = need_f(a, 2, f)?;
+                    let size = a_num(a, 2, f)?;
                     if !size.is_finite() || size <= 0.0 {
                         return Err(format!("FONT_GLYPH_WIDTH: die Groesse muss groesser als 0 sein, nicht {}", size));
                     }
@@ -746,7 +741,7 @@ impl<'p> Vm<'p> {
                     }
                     let ganz = |i: usize, vorgabe: i64| -> Result<i64, String> {
                         if a.len() > i { gi(a, i, "DRAW_IMAGE") } else { Ok(vorgabe) } };
-                    let angle = if a.len() > 5 { need_f(a, 5, "DRAW_IMAGE")? as f32 } else { 0.0 };
+                    let angle = if a.len() > 5 { a_num(a, 5, "DRAW_IMAGE")? as f32 } else { 0.0 };
                     g!().draw_image_voll(idx, x, y, ganz(3, -1)? as i32, ganz(4, -1)? as i32, angle,
                         ganz(6, -1)?, gb(a, 7, name)?, gb(a, 8, name)?,
                         ganz(9, 0)? as i32, ganz(10, 0)? as i32, ganz(11, -1)? as i32, ganz(12, -1)? as i32)?;
@@ -758,8 +753,8 @@ impl<'p> Vm<'p> {
                 let idx = gi(a, 0, "DRAWIMAGEROT")?;
                 let x = gi(a, 1, "DRAWIMAGEROT")? as i32;
                 let y = gi(a, 2, "DRAWIMAGEROT")? as i32;
-                let ang = need_f(a, 3, "DRAWIMAGEROT")? as f32;
-                let scale = if a.len() >= 5 { need_f(a, 4, "DRAWIMAGEROT")? as f32 } else { 1.0 };
+                let ang = a_num(a, 3, "DRAWIMAGEROT")? as f32;
+                let scale = if a.len() >= 5 { a_num(a, 4, "DRAWIMAGEROT")? as f32 } else { 1.0 };
                 let tint = if a.len() >= 6 { Some(gi(a, 5, "DRAWIMAGEROT")?) } else { None };
                 g!().draw_image_rot(idx, x, y, ang, scale, tint)?; Value::Nil
             }
@@ -807,13 +802,13 @@ impl<'p> Vm<'p> {
             "joystick_hat_x" => Value::Int(g!().joystick_hat_x(gi(a,0,"JOYSTICK_HAT_X")?, gi(a,1,"JOYSTICK_HAT_X")?)?),
             "joystick_hat_y" => Value::Int(g!().joystick_hat_y(gi(a,0,"JOYSTICK_HAT_Y")?, gi(a,1,"JOYSTICK_HAT_Y")?)?),
             "joystick_rumble" => {
-                g!().joystick_rumble(gi(a,0,"JOYSTICK_RUMBLE")?, need_f(a,1,"JOYSTICK_RUMBLE")?, need_f(a,2,"JOYSTICK_RUMBLE")?, need_f(a,3,"JOYSTICK_RUMBLE")?)?;
+                g!().joystick_rumble(gi(a,0,"JOYSTICK_RUMBLE")?, a_num(a,1,"JOYSTICK_RUMBLE")?, a_num(a,2,"JOYSTICK_RUMBLE")?, a_num(a,3,"JOYSTICK_RUMBLE")?)?;
                 Value::Nil
             }
             // Dasselbe mit der Dauer in ms (Regel 9, Bericht 2, B3).
             "joystick_rumble_ms" => {
                 let ms = crate::argument::a_ms_f(a, 3, "JOYSTICK_RUMBLE_MS")?;
-                g!().joystick_rumble(gi(a,0,"JOYSTICK_RUMBLE_MS")?, need_f(a,1,"JOYSTICK_RUMBLE_MS")?, need_f(a,2,"JOYSTICK_RUMBLE_MS")?, ms / 1000.0)?;
+                g!().joystick_rumble(gi(a,0,"JOYSTICK_RUMBLE_MS")?, a_num(a,1,"JOYSTICK_RUMBLE_MS")?, a_num(a,2,"JOYSTICK_RUMBLE_MS")?, ms / 1000.0)?;
                 Value::Nil
             }
             "quitrequested" => Value::Bool(g!().quit_requested()),
@@ -945,7 +940,7 @@ impl<'p> Vm<'p> {
             }
             "window_idle_wait" => Value::Float(g!().leerlauf_zuletzt()),
             "window_wait_events" => {
-                let s = need_f(a, 0, "WINDOW_WAIT_EVENTS")?;
+                let s = a_num(a, 0, "WINDOW_WAIT_EVENTS")?;
                 if !s.is_finite() || s < 0.0 {
                     return Err(format!("WINDOW_WAIT_EVENTS: die Dauer in Sekunden muss 0 oder groesser sein, nicht {}", s));
                 }
@@ -957,7 +952,7 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "mouse_scale" => {
-                let (sx, sy) = (need_f(a, 0, "MOUSE_SCALE")?, need_f(a, 1, "MOUSE_SCALE")?);
+                let (sx, sy) = (a_num(a, 0, "MOUSE_SCALE")?, a_num(a, 1, "MOUSE_SCALE")?);
                 if !(sx.is_finite() && sy.is_finite()) || sx <= 0.0 || sy <= 0.0 {
                     return Err(format!("MOUSE_SCALE: der Massstab muss groesser als 0 sein, nicht {} und {}", sx, sy));
                 }
@@ -1123,19 +1118,19 @@ impl<'p> Vm<'p> {
                 Value::Int(g!().load_shader(&code)?)
             }
             "shader_set" => {
-                g!().shader_set_float(gi(a,0,"SHADER_SET")?, gs(a,1,"SHADER_SET")?, need_f(a,2,"SHADER_SET")?)?;
+                g!().shader_set_float(gi(a,0,"SHADER_SET")?, gs(a,1,"SHADER_SET")?, a_num(a,2,"SHADER_SET")?)?;
                 self.shader_warnung_zeigen();
                 Value::Nil
             }
             "shader_set2" => {
                 g!().shader_set_vec2(gi(a,0,"SHADER_SET2")?, gs(a,1,"SHADER_SET2")?,
-                    need_f(a,2,"SHADER_SET2")?, need_f(a,3,"SHADER_SET2")?)?;
+                    a_num(a,2,"SHADER_SET2")?, a_num(a,3,"SHADER_SET2")?)?;
                 self.shader_warnung_zeigen();
                 Value::Nil
             }
             "shader_set3" => {
                 g!().shader_set_vec3(gi(a,0,"SHADER_SET3")?, gs(a,1,"SHADER_SET3")?,
-                    need_f(a,2,"SHADER_SET3")?, need_f(a,3,"SHADER_SET3")?, need_f(a,4,"SHADER_SET3")?)?;
+                    a_num(a,2,"SHADER_SET3")?, a_num(a,3,"SHADER_SET3")?, a_num(a,4,"SHADER_SET3")?)?;
                 self.shader_warnung_zeigen();
                 Value::Nil
             }
@@ -1167,7 +1162,7 @@ impl<'p> Vm<'p> {
                 if a.is_empty() || a.len() > 2 {
                     return Err(crate::vm::falsche_argumente("POSTFX", a.len()));
                 }
-                let m = if a.len() == 2 { Some(need_f(a, 1, "POSTFX")? as f64) } else { None };
+                let m = if a.len() == 2 { Some(a_num(a, 1, "POSTFX")? as f64) } else { None };
                 g!().set_postfx(gi(a, 0, "POSTFX")?, m)?;
                 Value::Nil
             }
@@ -1175,58 +1170,58 @@ impl<'p> Vm<'p> {
             // --- 3D (Modul g3d) ---
             "camera3d" => {
                 g!().set_camera3d(
-                    need_f(a,0,"CAMERA3D")? as f32, need_f(a,1,"CAMERA3D")? as f32, need_f(a,2,"CAMERA3D")? as f32,
-                    need_f(a,3,"CAMERA3D")? as f32, need_f(a,4,"CAMERA3D")? as f32, need_f(a,5,"CAMERA3D")? as f32,
-                    need_f(a,6,"CAMERA3D")? as f32);
+                    a_num(a,0,"CAMERA3D")? as f32, a_num(a,1,"CAMERA3D")? as f32, a_num(a,2,"CAMERA3D")? as f32,
+                    a_num(a,3,"CAMERA3D")? as f32, a_num(a,4,"CAMERA3D")? as f32, a_num(a,5,"CAMERA3D")? as f32,
+                    a_num(a,6,"CAMERA3D")? as f32);
                 Value::Nil
             }
             "camera_orbit" => {
-                let fovy = if a.len() >= 7 { need_f(a, 6, "CAMERA_ORBIT")? as f32 } else { 0.0 };
+                let fovy = if a.len() >= 7 { a_num(a, 6, "CAMERA_ORBIT")? as f32 } else { 0.0 };
                 g!().camera_orbit(
-                    need_f(a,0,"CAMERA_ORBIT")? as f32, need_f(a,1,"CAMERA_ORBIT")? as f32, need_f(a,2,"CAMERA_ORBIT")? as f32,
-                    need_f(a,3,"CAMERA_ORBIT")? as f32, need_f(a,4,"CAMERA_ORBIT")? as f32, need_f(a,5,"CAMERA_ORBIT")? as f32,
+                    a_num(a,0,"CAMERA_ORBIT")? as f32, a_num(a,1,"CAMERA_ORBIT")? as f32, a_num(a,2,"CAMERA_ORBIT")? as f32,
+                    a_num(a,3,"CAMERA_ORBIT")? as f32, a_num(a,4,"CAMERA_ORBIT")? as f32, a_num(a,5,"CAMERA_ORBIT")? as f32,
                     fovy);
                 Value::Nil
             }
             "cube" | "cube_wires" => {
                 let wires = name == "cube_wires";
                 let f = if wires { "CUBE_WIRES" } else { "CUBE" };
-                g!().cube(need_f(a,0,f)? as f32, need_f(a,1,f)? as f32, need_f(a,2,f)? as f32,
-                          need_f(a,3,f)? as f32, need_f(a,4,f)? as f32, need_f(a,5,f)? as f32,
+                g!().cube(a_num(a,0,f)? as f32, a_num(a,1,f)? as f32, a_num(a,2,f)? as f32,
+                          a_num(a,3,f)? as f32, a_num(a,4,f)? as f32, a_num(a,5,f)? as f32,
                           gi(a,6,f)?, wires);
                 Value::Nil
             }
             "sphere" | "sphere_wires" => {
                 let wires = name == "sphere_wires";
                 let f = if wires { "SPHERE_WIRES" } else { "SPHERE" };
-                g!().sphere(need_f(a,0,f)? as f32, need_f(a,1,f)? as f32, need_f(a,2,f)? as f32,
-                            need_f(a,3,f)? as f32, gi(a,4,f)?, wires);
+                g!().sphere(a_num(a,0,f)? as f32, a_num(a,1,f)? as f32, a_num(a,2,f)? as f32,
+                            a_num(a,3,f)? as f32, gi(a,4,f)?, wires);
                 Value::Nil
             }
             "cylinder" => {
-                g!().cylinder(need_f(a,0,"CYLINDER")? as f32, need_f(a,1,"CYLINDER")? as f32, need_f(a,2,"CYLINDER")? as f32,
-                              need_f(a,3,"CYLINDER")? as f32, need_f(a,4,"CYLINDER")? as f32, need_f(a,5,"CYLINDER")? as f32,
+                g!().cylinder(a_num(a,0,"CYLINDER")? as f32, a_num(a,1,"CYLINDER")? as f32, a_num(a,2,"CYLINDER")? as f32,
+                              a_num(a,3,"CYLINDER")? as f32, a_num(a,4,"CYLINDER")? as f32, a_num(a,5,"CYLINDER")? as f32,
                               gi(a,6,"CYLINDER")?);
                 Value::Nil
             }
             "plane" => {
-                g!().plane(need_f(a,0,"PLANE")? as f32, need_f(a,1,"PLANE")? as f32, need_f(a,2,"PLANE")? as f32,
-                           need_f(a,3,"PLANE")? as f32, need_f(a,4,"PLANE")? as f32, gi(a,5,"PLANE")?);
+                g!().plane(a_num(a,0,"PLANE")? as f32, a_num(a,1,"PLANE")? as f32, a_num(a,2,"PLANE")? as f32,
+                           a_num(a,3,"PLANE")? as f32, a_num(a,4,"PLANE")? as f32, gi(a,5,"PLANE")?);
                 Value::Nil
             }
             "line3d" => {
-                g!().line3d(need_f(a,0,"LINE3D")? as f32, need_f(a,1,"LINE3D")? as f32, need_f(a,2,"LINE3D")? as f32,
-                            need_f(a,3,"LINE3D")? as f32, need_f(a,4,"LINE3D")? as f32, need_f(a,5,"LINE3D")? as f32,
+                g!().line3d(a_num(a,0,"LINE3D")? as f32, a_num(a,1,"LINE3D")? as f32, a_num(a,2,"LINE3D")? as f32,
+                            a_num(a,3,"LINE3D")? as f32, a_num(a,4,"LINE3D")? as f32, a_num(a,5,"LINE3D")? as f32,
                             gi(a,6,"LINE3D")?);
                 Value::Nil
             }
             "point3d" => {
-                g!().point3d(need_f(a,0,"POINT3D")? as f32, need_f(a,1,"POINT3D")? as f32, need_f(a,2,"POINT3D")? as f32,
+                g!().point3d(a_num(a,0,"POINT3D")? as f32, a_num(a,1,"POINT3D")? as f32, a_num(a,2,"POINT3D")? as f32,
                              gi(a,3,"POINT3D")?);
                 Value::Nil
             }
             "grid3d" => {
-                g!().grid3d(gi(a,0,"GRID3D")? as i32, need_f(a,1,"GRID3D")? as f32);
+                g!().grid3d(gi(a,0,"GRID3D")? as i32, a_num(a,1,"GRID3D")? as f32);
                 Value::Nil
             }
             "loadmodel" => Value::Int(g!().load_model(gs(a,0,"LOADMODEL")?)?),
@@ -1240,46 +1235,46 @@ impl<'p> Vm<'p> {
                     gi(a,0,"MODEL_ANIMATE_BLEND")?, gi(a,1,"MODEL_ANIMATE_BLEND")?,
                     gi(a,2,"MODEL_ANIMATE_BLEND")?, gi(a,3,"MODEL_ANIMATE_BLEND")? as i32,
                     gi(a,4,"MODEL_ANIMATE_BLEND")?, gi(a,5,"MODEL_ANIMATE_BLEND")? as i32,
-                    need_f(a,6,"MODEL_ANIMATE_BLEND")? as f32,
+                    a_num(a,6,"MODEL_ANIMATE_BLEND")? as f32,
                 )?;
                 Value::Nil
             }
             "mesh_cube" => Value::Int(g!().mesh_cube(
-                need_f(a,0,"MESH_CUBE")? as f32, need_f(a,1,"MESH_CUBE")? as f32, need_f(a,2,"MESH_CUBE")? as f32)?),
+                a_num(a,0,"MESH_CUBE")? as f32, a_num(a,1,"MESH_CUBE")? as f32, a_num(a,2,"MESH_CUBE")? as f32)?),
             "mesh_sphere" => Value::Int(g!().mesh_sphere(
-                need_f(a,0,"MESH_SPHERE")? as f32, gi(a,1,"MESH_SPHERE")? as i32, gi(a,2,"MESH_SPHERE")? as i32)?),
+                a_num(a,0,"MESH_SPHERE")? as f32, gi(a,1,"MESH_SPHERE")? as i32, gi(a,2,"MESH_SPHERE")? as i32)?),
             "mesh_cylinder" => Value::Int(g!().mesh_cylinder(
-                need_f(a,0,"MESH_CYLINDER")? as f32, need_f(a,1,"MESH_CYLINDER")? as f32, gi(a,2,"MESH_CYLINDER")? as i32)?),
+                a_num(a,0,"MESH_CYLINDER")? as f32, a_num(a,1,"MESH_CYLINDER")? as f32, gi(a,2,"MESH_CYLINDER")? as i32)?),
             "mesh_torus" => Value::Int(g!().mesh_torus(
-                need_f(a,0,"MESH_TORUS")? as f32, need_f(a,1,"MESH_TORUS")? as f32, gi(a,2,"MESH_TORUS")? as i32, gi(a,3,"MESH_TORUS")? as i32)?),
+                a_num(a,0,"MESH_TORUS")? as f32, a_num(a,1,"MESH_TORUS")? as f32, gi(a,2,"MESH_TORUS")? as i32, gi(a,3,"MESH_TORUS")? as i32)?),
             "mesh_knot" => Value::Int(g!().mesh_knot(
-                need_f(a,0,"MESH_KNOT")? as f32, need_f(a,1,"MESH_KNOT")? as f32, gi(a,2,"MESH_KNOT")? as i32, gi(a,3,"MESH_KNOT")? as i32)?),
+                a_num(a,0,"MESH_KNOT")? as f32, a_num(a,1,"MESH_KNOT")? as f32, gi(a,2,"MESH_KNOT")? as i32, gi(a,3,"MESH_KNOT")? as i32)?),
             "mesh_plane" => Value::Int(g!().mesh_plane(
-                need_f(a,0,"MESH_PLANE")? as f32, need_f(a,1,"MESH_PLANE")? as f32, gi(a,2,"MESH_PLANE")? as i32, gi(a,3,"MESH_PLANE")? as i32)?),
-            "mesh_cone" => Value::Int(g!().mesh_cone(need_f(a,0,"MESH_CONE")? as f32,
-                need_f(a,1,"MESH_CONE")? as f32, gi(a,2,"MESH_CONE")? as i32)?),
-            "mesh_hemisphere" => Value::Int(g!().mesh_hemisphere(need_f(a,0,"MESH_HEMISPHERE")? as f32,
+                a_num(a,0,"MESH_PLANE")? as f32, a_num(a,1,"MESH_PLANE")? as f32, gi(a,2,"MESH_PLANE")? as i32, gi(a,3,"MESH_PLANE")? as i32)?),
+            "mesh_cone" => Value::Int(g!().mesh_cone(a_num(a,0,"MESH_CONE")? as f32,
+                a_num(a,1,"MESH_CONE")? as f32, gi(a,2,"MESH_CONE")? as i32)?),
+            "mesh_hemisphere" => Value::Int(g!().mesh_hemisphere(a_num(a,0,"MESH_HEMISPHERE")? as f32,
                 gi(a,1,"MESH_HEMISPHERE")? as i32, gi(a,2,"MESH_HEMISPHERE")? as i32)?),
-            "mesh_poly" => Value::Int(g!().mesh_poly(gi(a,0,"MESH_POLY")? as i32, need_f(a,1,"MESH_POLY")? as f32)?),
+            "mesh_poly" => Value::Int(g!().mesh_poly(gi(a,0,"MESH_POLY")? as i32, a_num(a,1,"MESH_POLY")? as f32)?),
             "mesh_cubicmap" => Value::Int(g!().mesh_cubicmap(gi(a,0,"MESH_CUBICMAP")?,
-                need_f(a,1,"MESH_CUBICMAP")? as f32, need_f(a,2,"MESH_CUBICMAP")? as f32,
-                need_f(a,3,"MESH_CUBICMAP")? as f32)?),
+                a_num(a,1,"MESH_CUBICMAP")? as f32, a_num(a,2,"MESH_CUBICMAP")? as f32,
+                a_num(a,3,"MESH_CUBICMAP")? as f32)?),
             "mesh_heightmap" => Value::Int(g!().mesh_heightmap(
-                gi(a,0,"MESH_HEIGHTMAP")?, need_f(a,1,"MESH_HEIGHTMAP")? as f32, need_f(a,2,"MESH_HEIGHTMAP")? as f32, need_f(a,3,"MESH_HEIGHTMAP")? as f32)?),
+                gi(a,0,"MESH_HEIGHTMAP")?, a_num(a,1,"MESH_HEIGHTMAP")? as f32, a_num(a,2,"MESH_HEIGHTMAP")? as f32, a_num(a,3,"MESH_HEIGHTMAP")? as f32)?),
             "model" => {
-                g!().draw_model(gi(a,0,"MODEL")?, need_f(a,1,"MODEL")? as f32, need_f(a,2,"MODEL")? as f32,
-                                need_f(a,3,"MODEL")? as f32, need_f(a,4,"MODEL")? as f32, gi(a,5,"MODEL")?)?;
+                g!().draw_model(gi(a,0,"MODEL")?, a_num(a,1,"MODEL")? as f32, a_num(a,2,"MODEL")? as f32,
+                                a_num(a,3,"MODEL")? as f32, a_num(a,4,"MODEL")? as f32, gi(a,5,"MODEL")?)?;
                 Value::Nil
             }
             "model_ex" => {
-                g!().draw_model_ex(gi(a,0,"MODEL_EX")?, need_f(a,1,"MODEL_EX")? as f32, need_f(a,2,"MODEL_EX")? as f32, need_f(a,3,"MODEL_EX")? as f32,
-                                   need_f(a,4,"MODEL_EX")? as f32, need_f(a,5,"MODEL_EX")? as f32, need_f(a,6,"MODEL_EX")? as f32,
-                                   need_f(a,7,"MODEL_EX")? as f32, need_f(a,8,"MODEL_EX")? as f32, gi(a,9,"MODEL_EX")?)?;
+                g!().draw_model_ex(gi(a,0,"MODEL_EX")?, a_num(a,1,"MODEL_EX")? as f32, a_num(a,2,"MODEL_EX")? as f32, a_num(a,3,"MODEL_EX")? as f32,
+                                   a_num(a,4,"MODEL_EX")? as f32, a_num(a,5,"MODEL_EX")? as f32, a_num(a,6,"MODEL_EX")? as f32,
+                                   a_num(a,7,"MODEL_EX")? as f32, a_num(a,8,"MODEL_EX")? as f32, gi(a,9,"MODEL_EX")?)?;
                 Value::Nil
             }
             "model_wires" => {
-                g!().draw_model_wires(gi(a,0,"MODEL_WIRES")?, need_f(a,1,"MODEL_WIRES")? as f32, need_f(a,2,"MODEL_WIRES")? as f32,
-                                      need_f(a,3,"MODEL_WIRES")? as f32, need_f(a,4,"MODEL_WIRES")? as f32, gi(a,5,"MODEL_WIRES")?)?;
+                g!().draw_model_wires(gi(a,0,"MODEL_WIRES")?, a_num(a,1,"MODEL_WIRES")? as f32, a_num(a,2,"MODEL_WIRES")? as f32,
+                                      a_num(a,3,"MODEL_WIRES")? as f32, a_num(a,4,"MODEL_WIRES")? as f32, gi(a,5,"MODEL_WIRES")?)?;
                 Value::Nil
             }
             "model_matrix" => {
@@ -1402,16 +1397,16 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "model_pbr" => {
-                g!().model_pbr(gi(a,0,"MODEL_PBR")?, need_f(a,1,"MODEL_PBR")?, need_f(a,2,"MODEL_PBR")?)?;
+                g!().model_pbr(gi(a,0,"MODEL_PBR")?, a_num(a,1,"MODEL_PBR")?, a_num(a,2,"MODEL_PBR")?)?;
                 Value::Nil
             }
             "model_emissive" => {
-                g!().model_emissive(gi(a,0,"MODEL_EMISSIVE")?, gi(a,1,"MODEL_EMISSIVE")?, need_f(a,2,"MODEL_EMISSIVE")?)?;
+                g!().model_emissive(gi(a,0,"MODEL_EMISSIVE")?, gi(a,1,"MODEL_EMISSIVE")?, a_num(a,2,"MODEL_EMISSIVE")?)?;
                 Value::Nil
             }
             "billboard" => {
-                g!().billboard(gi(a,0,"BILLBOARD")?, need_f(a,1,"BILLBOARD")? as f32, need_f(a,2,"BILLBOARD")? as f32,
-                               need_f(a,3,"BILLBOARD")? as f32, need_f(a,4,"BILLBOARD")? as f32, gi(a,5,"BILLBOARD")?)?;
+                g!().billboard(gi(a,0,"BILLBOARD")?, a_num(a,1,"BILLBOARD")? as f32, a_num(a,2,"BILLBOARD")? as f32,
+                               a_num(a,3,"BILLBOARD")? as f32, a_num(a,4,"BILLBOARD")? as f32, gi(a,5,"BILLBOARD")?)?;
                 Value::Nil
             }
             "billboard_part" => {
@@ -1420,9 +1415,9 @@ impl<'p> Vm<'p> {
                 }
                 let f = "BILLBOARD_PART";
                 g!().billboard_part(gi(a,0,f)?,
-                    [need_f(a,1,f)? as f32, need_f(a,2,f)? as f32, need_f(a,3,f)? as f32, need_f(a,4,f)? as f32],
-                    need_f(a,5,f)? as f32, need_f(a,6,f)? as f32, need_f(a,7,f)? as f32,
-                    need_f(a,8,f)? as f32, gi(a,9,f)?)?;
+                    [a_num(a,1,f)? as f32, a_num(a,2,f)? as f32, a_num(a,3,f)? as f32, a_num(a,4,f)? as f32],
+                    a_num(a,5,f)? as f32, a_num(a,6,f)? as f32, a_num(a,7,f)? as f32,
+                    a_num(a,8,f)? as f32, gi(a,9,f)?)?;
                 Value::Nil
             }
             "billboard_ex" => {
@@ -1430,8 +1425,8 @@ impl<'p> Vm<'p> {
                     return Err(crate::vm::falsche_argumente("BILLBOARD_EX", a.len()));
                 }
                 let f = "BILLBOARD_EX";
-                g!().billboard_ex(gi(a,0,f)?, need_f(a,1,f)? as f32, need_f(a,2,f)? as f32, need_f(a,3,f)? as f32,
-                    need_f(a,4,f)? as f32, need_f(a,5,f)? as f32, need_f(a,6,f)? as f32, gi(a,7,f)?)?;
+                g!().billboard_ex(gi(a,0,f)?, a_num(a,1,f)? as f32, a_num(a,2,f)? as f32, a_num(a,3,f)? as f32,
+                    a_num(a,4,f)? as f32, a_num(a,5,f)? as f32, a_num(a,6,f)? as f32, gi(a,7,f)?)?;
                 Value::Nil
             }
             "capsule" | "capsule_wires" => {
@@ -1440,8 +1435,8 @@ impl<'p> Vm<'p> {
                     return Err(crate::vm::falsche_argumente(f, a.len()));
                 }
                 let mut p = [0f32; 6];
-                for (i, v) in p.iter_mut().enumerate() { *v = need_f(a, i, f)? as f32; }
-                g!().capsule(p, need_f(a,6,f)? as f32, gi(a,7,f)?, name == "capsule_wires");
+                for (i, v) in p.iter_mut().enumerate() { *v = a_num(a, i, f)? as f32; }
+                g!().capsule(p, a_num(a,6,f)? as f32, gi(a,7,f)?, name == "capsule_wires");
                 Value::Nil
             }
             "cylinder_ex" => {
@@ -1450,8 +1445,8 @@ impl<'p> Vm<'p> {
                     return Err(crate::vm::falsche_argumente("CYLINDER_EX", a.len()));
                 }
                 let mut p = [0f32; 6];
-                for (i, v) in p.iter_mut().enumerate() { *v = need_f(a, i, f)? as f32; }
-                g!().cylinder_ex(p, need_f(a,6,f)? as f32, need_f(a,7,f)? as f32, gi(a,8,f)?);
+                for (i, v) in p.iter_mut().enumerate() { *v = a_num(a, i, f)? as f32; }
+                g!().cylinder_ex(p, a_num(a,6,f)? as f32, a_num(a,7,f)? as f32, gi(a,8,f)?);
                 Value::Nil
             }
             "cylinder_wires" => {
@@ -1459,8 +1454,8 @@ impl<'p> Vm<'p> {
                 if a.len() != 7 {
                     return Err(crate::vm::falsche_argumente("CYLINDER_WIRES", a.len()));
                 }
-                g!().cylinder_wires(need_f(a,0,f)? as f32, need_f(a,1,f)? as f32, need_f(a,2,f)? as f32,
-                    need_f(a,3,f)? as f32, need_f(a,4,f)? as f32, need_f(a,5,f)? as f32, gi(a,6,f)?);
+                g!().cylinder_wires(a_num(a,0,f)? as f32, a_num(a,1,f)? as f32, a_num(a,2,f)? as f32,
+                    a_num(a,3,f)? as f32, a_num(a,4,f)? as f32, a_num(a,5,f)? as f32, gi(a,6,f)?);
                 Value::Nil
             }
             "triangle3d" => {
@@ -1469,7 +1464,7 @@ impl<'p> Vm<'p> {
                     return Err(crate::vm::falsche_argumente("TRIANGLE3D", a.len()));
                 }
                 let mut p = [0f32; 9];
-                for (i, v) in p.iter_mut().enumerate() { *v = need_f(a, i, f)? as f32; }
+                for (i, v) in p.iter_mut().enumerate() { *v = a_num(a, i, f)? as f32; }
                 g!().triangle3d(p, gi(a,9,f)?);
                 Value::Nil
             }
@@ -1478,8 +1473,8 @@ impl<'p> Vm<'p> {
                 if a.len() != 5 {
                     return Err(crate::vm::falsche_argumente("CIRCLE3D", a.len()));
                 }
-                g!().circle3d(need_f(a,0,f)? as f32, need_f(a,1,f)? as f32, need_f(a,2,f)? as f32,
-                    need_f(a,3,f)? as f32, gi(a,4,f)?);
+                g!().circle3d(a_num(a,0,f)? as f32, a_num(a,1,f)? as f32, a_num(a,2,f)? as f32,
+                    a_num(a,3,f)? as f32, gi(a,4,f)?);
                 Value::Nil
             }
             "bbox_wires" => {
@@ -1488,7 +1483,7 @@ impl<'p> Vm<'p> {
                     return Err(crate::vm::falsche_argumente("BBOX_WIRES", a.len()));
                 }
                 let mut p = [0f32; 6];
-                for (i, v) in p.iter_mut().enumerate() { *v = need_f(a, i, f)? as f32; }
+                for (i, v) in p.iter_mut().enumerate() { *v = a_num(a, i, f)? as f32; }
                 g!().bbox_wires(p, gi(a,6,f)?);
                 Value::Nil
             }
@@ -1501,15 +1496,15 @@ impl<'p> Vm<'p> {
                     .collect()))
             }
             "ray_hit_box" => Value::Float(g!().ray_hit_box(
-                need_f(a,0,"RAY_HIT_BOX")? as f32, need_f(a,1,"RAY_HIT_BOX")? as f32, need_f(a,2,"RAY_HIT_BOX")? as f32,
-                need_f(a,3,"RAY_HIT_BOX")? as f32, need_f(a,4,"RAY_HIT_BOX")? as f32, need_f(a,5,"RAY_HIT_BOX")? as f32,
-                need_f(a,6,"RAY_HIT_BOX")? as f32, need_f(a,7,"RAY_HIT_BOX")? as f32, need_f(a,8,"RAY_HIT_BOX")? as f32,
-                need_f(a,9,"RAY_HIT_BOX")? as f32, need_f(a,10,"RAY_HIT_BOX")? as f32, need_f(a,11,"RAY_HIT_BOX")? as f32)),
+                a_num(a,0,"RAY_HIT_BOX")? as f32, a_num(a,1,"RAY_HIT_BOX")? as f32, a_num(a,2,"RAY_HIT_BOX")? as f32,
+                a_num(a,3,"RAY_HIT_BOX")? as f32, a_num(a,4,"RAY_HIT_BOX")? as f32, a_num(a,5,"RAY_HIT_BOX")? as f32,
+                a_num(a,6,"RAY_HIT_BOX")? as f32, a_num(a,7,"RAY_HIT_BOX")? as f32, a_num(a,8,"RAY_HIT_BOX")? as f32,
+                a_num(a,9,"RAY_HIT_BOX")? as f32, a_num(a,10,"RAY_HIT_BOX")? as f32, a_num(a,11,"RAY_HIT_BOX")? as f32)),
             "ray_hit_sphere" => Value::Float(g!().ray_hit_sphere(
-                need_f(a,0,"RAY_HIT_SPHERE")? as f32, need_f(a,1,"RAY_HIT_SPHERE")? as f32, need_f(a,2,"RAY_HIT_SPHERE")? as f32,
-                need_f(a,3,"RAY_HIT_SPHERE")? as f32, need_f(a,4,"RAY_HIT_SPHERE")? as f32, need_f(a,5,"RAY_HIT_SPHERE")? as f32,
-                need_f(a,6,"RAY_HIT_SPHERE")? as f32, need_f(a,7,"RAY_HIT_SPHERE")? as f32, need_f(a,8,"RAY_HIT_SPHERE")? as f32,
-                need_f(a,9,"RAY_HIT_SPHERE")? as f32)),
+                a_num(a,0,"RAY_HIT_SPHERE")? as f32, a_num(a,1,"RAY_HIT_SPHERE")? as f32, a_num(a,2,"RAY_HIT_SPHERE")? as f32,
+                a_num(a,3,"RAY_HIT_SPHERE")? as f32, a_num(a,4,"RAY_HIT_SPHERE")? as f32, a_num(a,5,"RAY_HIT_SPHERE")? as f32,
+                a_num(a,6,"RAY_HIT_SPHERE")? as f32, a_num(a,7,"RAY_HIT_SPHERE")? as f32, a_num(a,8,"RAY_HIT_SPHERE")? as f32,
+                a_num(a,9,"RAY_HIT_SPHERE")? as f32)),
             // Picking auf ECHTER Geometrie statt nur Huellkoerper: einzelne
             // Dreiecke/Vierecke (Boden-Kacheln, Wandflaechen, In-Welt-Panels).
             "ray_hit_tri" => {
@@ -1532,37 +1527,37 @@ impl<'p> Vm<'p> {
                                              [v[6],v[7],v[8]], [v[9],v[10],v[11]]]))
             }
             "pick_box" => Value::Float(g!().pick_box(
-                need_f(a,0,"PICK_BOX")? as f32, need_f(a,1,"PICK_BOX")? as f32, need_f(a,2,"PICK_BOX")? as f32,
-                need_f(a,3,"PICK_BOX")? as f32, need_f(a,4,"PICK_BOX")? as f32, need_f(a,5,"PICK_BOX")? as f32)),
+                a_num(a,0,"PICK_BOX")? as f32, a_num(a,1,"PICK_BOX")? as f32, a_num(a,2,"PICK_BOX")? as f32,
+                a_num(a,3,"PICK_BOX")? as f32, a_num(a,4,"PICK_BOX")? as f32, a_num(a,5,"PICK_BOX")? as f32)),
             "pick_sphere" => Value::Float(g!().pick_sphere(
-                need_f(a,0,"PICK_SPHERE")? as f32, need_f(a,1,"PICK_SPHERE")? as f32, need_f(a,2,"PICK_SPHERE")? as f32,
-                need_f(a,3,"PICK_SPHERE")? as f32)),
+                a_num(a,0,"PICK_SPHERE")? as f32, a_num(a,1,"PICK_SPHERE")? as f32, a_num(a,2,"PICK_SPHERE")? as f32,
+                a_num(a,3,"PICK_SPHERE")? as f32)),
             "ray_hit_model" => {
-                let scale = if a.len() >= 11 { need_f(a,10,"RAY_HIT_MODEL")? as f32 } else { 1.0 };
+                let scale = if a.len() >= 11 { a_num(a,10,"RAY_HIT_MODEL")? as f32 } else { 1.0 };
                 Value::Float(g!().ray_hit_model(gi(a,0,"RAY_HIT_MODEL")?,
-                    need_f(a,1,"RAY_HIT_MODEL")? as f32, need_f(a,2,"RAY_HIT_MODEL")? as f32, need_f(a,3,"RAY_HIT_MODEL")? as f32,
-                    need_f(a,4,"RAY_HIT_MODEL")? as f32, need_f(a,5,"RAY_HIT_MODEL")? as f32, need_f(a,6,"RAY_HIT_MODEL")? as f32,
-                    need_f(a,7,"RAY_HIT_MODEL")? as f32, need_f(a,8,"RAY_HIT_MODEL")? as f32, need_f(a,9,"RAY_HIT_MODEL")? as f32, scale))
+                    a_num(a,1,"RAY_HIT_MODEL")? as f32, a_num(a,2,"RAY_HIT_MODEL")? as f32, a_num(a,3,"RAY_HIT_MODEL")? as f32,
+                    a_num(a,4,"RAY_HIT_MODEL")? as f32, a_num(a,5,"RAY_HIT_MODEL")? as f32, a_num(a,6,"RAY_HIT_MODEL")? as f32,
+                    a_num(a,7,"RAY_HIT_MODEL")? as f32, a_num(a,8,"RAY_HIT_MODEL")? as f32, a_num(a,9,"RAY_HIT_MODEL")? as f32, scale))
             }
             "pick_model" => {
-                let scale = if a.len() >= 5 { need_f(a,4,"PICK_MODEL")? as f32 } else { 1.0 };
+                let scale = if a.len() >= 5 { a_num(a,4,"PICK_MODEL")? as f32 } else { 1.0 };
                 Value::Float(g!().pick_model(gi(a,0,"PICK_MODEL")?,
-                    need_f(a,1,"PICK_MODEL")? as f32, need_f(a,2,"PICK_MODEL")? as f32, need_f(a,3,"PICK_MODEL")? as f32, scale))
+                    a_num(a,1,"PICK_MODEL")? as f32, a_num(a,2,"PICK_MODEL")? as f32, a_num(a,3,"PICK_MODEL")? as f32, scale))
             }
             "world_to_screen_x" => Value::Float(g!().world_to_screen(
-                need_f(a,0,"WORLD_TO_SCREEN_X")? as f32, need_f(a,1,"WORLD_TO_SCREEN_X")? as f32, need_f(a,2,"WORLD_TO_SCREEN_X")? as f32).0 as f64),
+                a_num(a,0,"WORLD_TO_SCREEN_X")? as f32, a_num(a,1,"WORLD_TO_SCREEN_X")? as f32, a_num(a,2,"WORLD_TO_SCREEN_X")? as f32).0 as f64),
             "world_to_screen_y" => Value::Float(g!().world_to_screen(
-                need_f(a,0,"WORLD_TO_SCREEN_Y")? as f32, need_f(a,1,"WORLD_TO_SCREEN_Y")? as f32, need_f(a,2,"WORLD_TO_SCREEN_Y")? as f32).1 as f64),
+                a_num(a,0,"WORLD_TO_SCREEN_Y")? as f32, a_num(a,1,"WORLD_TO_SCREEN_Y")? as f32, a_num(a,2,"WORLD_TO_SCREEN_Y")? as f32).1 as f64),
             "screen_to_world_dir_x" => Value::Float(g!().screen_ray_dir(
-                need_f(a,0,"SCREEN_TO_WORLD_DIR_X")? as f32, need_f(a,1,"SCREEN_TO_WORLD_DIR_X")? as f32).0 as f64),
+                a_num(a,0,"SCREEN_TO_WORLD_DIR_X")? as f32, a_num(a,1,"SCREEN_TO_WORLD_DIR_X")? as f32).0 as f64),
             "screen_to_world_dir_y" => Value::Float(g!().screen_ray_dir(
-                need_f(a,0,"SCREEN_TO_WORLD_DIR_Y")? as f32, need_f(a,1,"SCREEN_TO_WORLD_DIR_Y")? as f32).1 as f64),
+                a_num(a,0,"SCREEN_TO_WORLD_DIR_Y")? as f32, a_num(a,1,"SCREEN_TO_WORLD_DIR_Y")? as f32).1 as f64),
             "screen_to_world_dir_z" => Value::Float(g!().screen_ray_dir(
-                need_f(a,0,"SCREEN_TO_WORLD_DIR_Z")? as f32, need_f(a,1,"SCREEN_TO_WORLD_DIR_Z")? as f32).2 as f64),
+                a_num(a,0,"SCREEN_TO_WORLD_DIR_Z")? as f32, a_num(a,1,"SCREEN_TO_WORLD_DIR_Z")? as f32).2 as f64),
             "getpixel" => Value::Int(g!().get_pixel(gi(a,0,"GETPIXEL")?, gi(a,1,"GETPIXEL")? as i32, gi(a,2,"GETPIXEL")? as i32)),
-            "mouse_ground_x" => Value::Float(g!().mouse_ground(need_f(a,0,"MOUSE_GROUND_X")? as f32).0 as f64),
-            "mouse_ground_z" => Value::Float(g!().mouse_ground(need_f(a,0,"MOUSE_GROUND_Z")? as f32).1 as f64),
-            "mouse_ground_hit" => Value::Bool(g!().mouse_ground(need_f(a,0,"MOUSE_GROUND_HIT")? as f32).2),
+            "mouse_ground_x" => Value::Float(g!().mouse_ground(a_num(a,0,"MOUSE_GROUND_X")? as f32).0 as f64),
+            "mouse_ground_z" => Value::Float(g!().mouse_ground(a_num(a,0,"MOUSE_GROUND_Z")? as f32).1 as f64),
+            "mouse_ground_hit" => Value::Bool(g!().mouse_ground(a_num(a,0,"MOUSE_GROUND_HIT")? as f32).2),
 
             // --- Kamera-Modi (raylib UpdateCamera) ---
             // Der Modus als Zahl (1..4) oder als Text wie bei den anderen
@@ -1584,7 +1579,7 @@ impl<'p> Vm<'p> {
                 if a.len() != 5 && a.len() != 6 { return Err(crate::vm::falsche_argumente("CAMERA3D_MOVE", a.len())); }
                 let mut v = [0f32; 6];
                 for (i, w) in v.iter_mut().enumerate().take(a.len()) {
-                    let x = need_f(a, i, "CAMERA3D_MOVE")?;
+                    let x = a_num(a, i, "CAMERA3D_MOVE")?;
                     if !x.is_finite() { return Err(format!("CAMERA3D_MOVE: Argument {} muss eine endliche Zahl sein, nicht {}", i + 1, x)); }
                     *w = x as f32;
                 }
@@ -1611,26 +1606,26 @@ impl<'p> Vm<'p> {
 
             // --- Beleuchtung (Blinn-Phong) ---
             "light_enable" => { g!().light_enable(); Value::Nil }
-            "light_ambient" => { g!().light_ambient(gi(a,0,"LIGHT_AMBIENT")?, need_f(a,1,"LIGHT_AMBIENT")?); Value::Nil }
-            "light_fog" => { g!().light_fog(gi(a,0,"LIGHT_FOG")?, need_f(a,1,"LIGHT_FOG")?); Value::Nil }
-            "light_env" => { g!().light_env(gi(a,0,"LIGHT_ENV")?, gi(a,1,"LIGHT_ENV")?, need_f(a,2,"LIGHT_ENV")?); Value::Nil }
+            "light_ambient" => { g!().light_ambient(gi(a,0,"LIGHT_AMBIENT")?, a_num(a,1,"LIGHT_AMBIENT")?); Value::Nil }
+            "light_fog" => { g!().light_fog(gi(a,0,"LIGHT_FOG")?, a_num(a,1,"LIGHT_FOG")?); Value::Nil }
+            "light_env" => { g!().light_env(gi(a,0,"LIGHT_ENV")?, gi(a,1,"LIGHT_ENV")?, a_num(a,2,"LIGHT_ENV")?); Value::Nil }
             "light_env_hdr" => {
                 // LIGHT_ENV_HDR(pfad$[, intensitaet]) -- echtes HDR-Cubemap-IBL.
                 let path = gs(a, 0, "LIGHT_ENV_HDR")?.to_string();
-                let intensity = if a.len() >= 2 { need_f(a, 1, "LIGHT_ENV_HDR")? } else { 1.0 };
+                let intensity = if a.len() >= 2 { a_num(a, 1, "LIGHT_ENV_HDR")? } else { 1.0 };
                 g!().light_env_hdr(&path, intensity)?; Value::Nil
             }
             "skybox" => { g!().skybox(gb(a, 0, name)?); Value::Nil }
             "skybox_image" => { g!().skybox_image(gi(a, 0, "SKYBOX_IMAGE")?)?; Value::Nil }
             "image_mipmaps" => Value::Int(g!().image_mipmaps(gi(a, 0, "IMAGE_MIPMAPS")?)?),
             "light_directional" => Value::Int(g!().light_add(
-                0, need_f(a,0,"LIGHT_DIRECTIONAL")? as f32, need_f(a,1,"LIGHT_DIRECTIONAL")? as f32,
-                need_f(a,2,"LIGHT_DIRECTIONAL")? as f32, gi(a,3,"LIGHT_DIRECTIONAL")?)),
+                0, a_num(a,0,"LIGHT_DIRECTIONAL")? as f32, a_num(a,1,"LIGHT_DIRECTIONAL")? as f32,
+                a_num(a,2,"LIGHT_DIRECTIONAL")? as f32, gi(a,3,"LIGHT_DIRECTIONAL")?)),
             "light_point" => Value::Int(g!().light_add(
-                1, need_f(a,0,"LIGHT_POINT")? as f32, need_f(a,1,"LIGHT_POINT")? as f32,
-                need_f(a,2,"LIGHT_POINT")? as f32, gi(a,3,"LIGHT_POINT")?)),
+                1, a_num(a,0,"LIGHT_POINT")? as f32, a_num(a,1,"LIGHT_POINT")? as f32,
+                a_num(a,2,"LIGHT_POINT")? as f32, gi(a,3,"LIGHT_POINT")?)),
             "light_set_pos" => { g!().light_set_pos(gi(a,0,"LIGHT_SET_POS")?,
-                need_f(a,1,"LIGHT_SET_POS")? as f32, need_f(a,2,"LIGHT_SET_POS")? as f32, need_f(a,3,"LIGHT_SET_POS")? as f32)?; Value::Nil }
+                a_num(a,1,"LIGHT_SET_POS")? as f32, a_num(a,2,"LIGHT_SET_POS")? as f32, a_num(a,3,"LIGHT_SET_POS")? as f32)?; Value::Nil }
             "light_set_color" => { g!().light_set_color(gi(a,0,"LIGHT_SET_COLOR")?, gi(a,1,"LIGHT_SET_COLOR")?)?; Value::Nil }
             "light_set_enabled" => { g!().light_set_enabled(gi(a,0,"LIGHT_SET_ENABLED")?, gb(a, 1, name)?)?; Value::Nil }
             "model_lit" => { g!().model_lit(gi(a,0,"MODEL_LIT")?)?; Value::Nil }
@@ -1638,9 +1633,9 @@ impl<'p> Vm<'p> {
                 let res = if !a.is_empty() { gi(a,0,"SHADOW_ENABLE")? as i32 } else { 1024 };
                 g!().shadow_enable(res)?; Value::Nil
             }
-            "shadow_area" => { g!().shadow_area(need_f(a,0,"SHADOW_AREA")?, need_f(a,1,"SHADOW_AREA")?); Value::Nil }
+            "shadow_area" => { g!().shadow_area(a_num(a,0,"SHADOW_AREA")?, a_num(a,1,"SHADOW_AREA")?); Value::Nil }
             "shadow_target" => { g!().shadow_target(
-                need_f(a,0,"SHADOW_TARGET")? as f32, need_f(a,1,"SHADOW_TARGET")? as f32, need_f(a,2,"SHADOW_TARGET")? as f32); Value::Nil }
+                a_num(a,0,"SHADOW_TARGET")? as f32, a_num(a,1,"SHADOW_TARGET")? as f32, a_num(a,2,"SHADOW_TARGET")? as f32); Value::Nil }
 
             // --- Bulk-Draws ---
             "plots" => {
@@ -1890,18 +1885,18 @@ impl<'p> Vm<'p> {
 
             // --- Modul: camera ---
             "camera_set" => {
-                let x = need_f(a, 0, "CAMERA_SET")?; let y = need_f(a, 1, "CAMERA_SET")?;
-                let zoom = if a.len() >= 3 { let z = need_f(a, 2, "CAMERA_SET")?; if z <= 0.0 { return Err("CAMERA_SET: zoom muss > 0 sein".into()); } z } else { 1.0 };
+                let x = a_num(a, 0, "CAMERA_SET")?; let y = a_num(a, 1, "CAMERA_SET")?;
+                let zoom = if a.len() >= 3 { let z = a_num(a, 2, "CAMERA_SET")?; if z <= 0.0 { return Err("CAMERA_SET: zoom muss > 0 sein".into()); } z } else { 1.0 };
                 g!().set_camera(x, y, zoom);
-                if a.len() >= 4 { g!().set_camera_rotation(need_f(a, 3, "CAMERA_SET")?); }
+                if a.len() >= 4 { g!().set_camera_rotation(a_num(a, 3, "CAMERA_SET")?); }
                 Value::Nil
             }
             "camera_reset" => { g!().reset_camera(); Value::Nil }
-            "camera_set_rotation" => { g!().set_camera_rotation(need_f(a, 0, "CAMERA_SET_ROTATION")?); Value::Nil }
+            "camera_set_rotation" => { g!().set_camera_rotation(a_num(a, 0, "CAMERA_SET_ROTATION")?); Value::Nil }
             "camera_rotation" => Value::Float(g!().camera_rotation()),
             "camera_shake" => {
                 // CAMERA_SHAKE(staerke[, dauer_ms]) -- staerke=0 stoppt sofort
-                let amp = need_f(a, 0, "CAMERA_SHAKE")?;
+                let amp = a_num(a, 0, "CAMERA_SHAKE")?;
                 if amp < 0.0 { return Err("CAMERA_SHAKE: strength muss >= 0 sein".into()); }
                 let dur = if a.len() >= 2 { crate::argument::a_ms(a, 1, "CAMERA_SHAKE")? } else { 300 };
                 if dur <= 0 { return Err("CAMERA_SHAKE: duration_ms muss > 0 sein".into()); }
@@ -1911,7 +1906,7 @@ impl<'p> Vm<'p> {
             "camera_y" => Value::Float(g!().camera().1),
             "camera_zoom" => Value::Float(g!().camera().2),
             "camera_follow" => {
-                let (tx, ty, sw, sh) = (need_f(a,0,"CAMERA_FOLLOW")?, need_f(a,1,"CAMERA_FOLLOW")?, need_f(a,2,"CAMERA_FOLLOW")?, need_f(a,3,"CAMERA_FOLLOW")?);
+                let (tx, ty, sw, sh) = (a_num(a,0,"CAMERA_FOLLOW")?, a_num(a,1,"CAMERA_FOLLOW")?, a_num(a,2,"CAMERA_FOLLOW")?, a_num(a,3,"CAMERA_FOLLOW")?);
                 let z = g!().camera().2;
                 g!().set_camera(tx - (sw / z) / 2.0, ty - (sh / z) / 2.0, z); Value::Nil
             }
@@ -1920,12 +1915,12 @@ impl<'p> Vm<'p> {
             // CAMERA_SET_ROTATION braucht die korrekte Umkehrung beide Werte
             // (Rotation mischt x/y), siehe s2w_x_rot/s2w_y_rot.
             "camera_s2w_x" => {
-                let sx = need_f(a, 0, "CAMERA_S2W_X")?;
-                Value::Float(if a.len() >= 2 { g!().s2w_x_rot(sx, need_f(a, 1, "CAMERA_S2W_X")?) } else { g!().s2w_x(sx) })
+                let sx = a_num(a, 0, "CAMERA_S2W_X")?;
+                Value::Float(if a.len() >= 2 { g!().s2w_x_rot(sx, a_num(a, 1, "CAMERA_S2W_X")?) } else { g!().s2w_x(sx) })
             }
             "camera_s2w_y" => {
-                let sy = need_f(a, 0, "CAMERA_S2W_Y")?;
-                Value::Float(if a.len() >= 2 { g!().s2w_y_rot(need_f(a, 1, "CAMERA_S2W_Y")?, sy) } else { g!().s2w_y(sy) })
+                let sy = a_num(a, 0, "CAMERA_S2W_Y")?;
+                Value::Float(if a.len() >= 2 { g!().s2w_y_rot(a_num(a, 1, "CAMERA_S2W_Y")?, sy) } else { g!().s2w_y(sy) })
             }
 
             // --- Modul: sprite (nur SPRITE_DRAW braucht Grafik) ---
@@ -1958,7 +1953,7 @@ impl<'p> Vm<'p> {
                 let name = gs(a, 1, "IMAGE_ENHANCE")?;
                 let art = crate::resample::Anpassung::aus_namen(&name).ok_or_else(|| format!(
                     "IMAGE_ENHANCE: unbekannte Art '{}' -- moeglich sind helligkeit, kontrast, saettigung", name))?;
-                let f = need_f(a, 2, "IMAGE_ENHANCE")?;
+                let f = a_num(a, 2, "IMAGE_ENHANCE")?;
                 if !f.is_finite() || f < 0.0 { return Err("IMAGE_ENHANCE: der Faktor muss eine Zahl ab 0 sein".into()); }
                 Value::Int(g!().image_enhance(gi(a,0,"IMAGE_ENHANCE")?, art, f)?)
             }
@@ -1966,7 +1961,7 @@ impl<'p> Vm<'p> {
             "image_rotate" => {
                 // raylib dreht nur um ganze Grad; bis 2026.54 fiel der Rest
                 // still weg -- 12.5 drehte um 12 (Bericht 2, B5).
-                let w = need_f(a, 1, "IMAGE_ROTATE")?;
+                let w = a_num(a, 1, "IMAGE_ROTATE")?;
                 if !w.is_finite() || w.fract() != 0.0 {
                     return Err(format!("IMAGE_ROTATE: dreht um ganze Grad, erhalten {}", Value::Float(w).fmt()));
                 }
@@ -2118,7 +2113,7 @@ wie viele Plaetze gelten", i + 1)),
                         v
                     }
                     Some(_) => {
-                        let fps = need_f(a,2,"IMAGE_SAVE_GIF")?;
+                        let fps = a_num(a,2,"IMAGE_SAVE_GIF")?;
                         if fps <= 0.0 {
                             return Err("IMAGE_SAVE_GIF: Bilder je Sekunde muessen > 0 sein".into());
                         }
@@ -2156,7 +2151,7 @@ wie viele Plaetze gelten", i + 1)),
             }
             "image_blur" => Value::Int(g!().image_blur(gi(a,0,"IMAGE_BLUR")?, gi(a,1,"IMAGE_BLUR")? as i32)?),
             "image_brightness" => Value::Int(g!().image_brightness(gi(a,0,"IMAGE_BRIGHTNESS")?, gi(a,1,"IMAGE_BRIGHTNESS")? as i32)?),
-            "image_contrast" => Value::Int(g!().image_contrast(gi(a,0,"IMAGE_CONTRAST")?, need_f(a,1,"IMAGE_CONTRAST")? as f32)?),
+            "image_contrast" => Value::Int(g!().image_contrast(gi(a,0,"IMAGE_CONTRAST")?, a_num(a,1,"IMAGE_CONTRAST")? as f32)?),
             "image_grayscale" => Value::Int(g!().image_grayscale(gi(a,0,"IMAGE_GRAYSCALE")?)?),
             "image_invert" => Value::Int(g!().image_invert(gi(a,0,"IMAGE_INVERT")?)?),
             "image_color_to_alpha" => {
@@ -2164,7 +2159,7 @@ wie viele Plaetze gelten", i + 1)),
                 if a.len() != 2 && a.len() != 3 { return Err(crate::vm::falsche_argumente(F, a.len())); }
                 // Die Schwelle ist ein Farbabstand 0..1, keine Deckkraft.
                 let s = if a.len() == 3 {
-                    let s = need_f(a, 2, F)?;
+                    let s = a_num(a, 2, F)?;
                     if !(0.0..=1.0).contains(&s) { return Err(format!("{}: die Schwelle liegt zwischen 0 und 1 (nicht {})", F, Value::Float(s).fmt())); }
                     s as f32
                 } else { 0.0 };
@@ -2178,37 +2173,37 @@ wie viele Plaetze gelten", i + 1)),
             "image_fill_rect" => {
                 const F: &str = "IMAGE_FILL_RECT";
                 if a.len() != 6 && a.len() != 7 { return Err(crate::vm::falsche_argumente(F, a.len())); }
-                let (x0, y0, x1, y1) = (need_f(a,1,F)? as f32, need_f(a,2,F)? as f32, need_f(a,3,F)? as f32, need_f(a,4,F)? as f32);
+                let (x0, y0, x1, y1) = (a_num(a,1,F)? as f32, a_num(a,2,F)? as f32, a_num(a,3,F)? as f32, a_num(a,4,F)? as f32);
                 let c = lw_farbe(a, 5, Some(6), F)?;
                 g!().image_leinwand(gi(a,0,F)?, F, |l| l.rechteck(x0, y0, x1, y1, c))?; Value::Nil
             }
             "image_frame" => {
                 const F: &str = "IMAGE_FRAME";
                 if a.len() != 7 && a.len() != 8 { return Err(crate::vm::falsche_argumente(F, a.len())); }
-                let (x0, y0, x1, y1) = (need_f(a,1,F)? as f32, need_f(a,2,F)? as f32, need_f(a,3,F)? as f32, need_f(a,4,F)? as f32);
-                let b = need_f(a,5,F)? as f32;
+                let (x0, y0, x1, y1) = (a_num(a,1,F)? as f32, a_num(a,2,F)? as f32, a_num(a,3,F)? as f32, a_num(a,4,F)? as f32);
+                let b = a_num(a,5,F)? as f32;
                 let c = lw_farbe(a, 6, Some(7), F)?;
                 g!().image_leinwand(gi(a,0,F)?, F, |l| l.rahmen(x0, y0, x1, y1, b, c))?; Value::Nil
             }
             "image_fill_roundrect" => {
                 const F: &str = "IMAGE_FILL_ROUNDRECT";
                 if a.len() != 7 && a.len() != 8 { return Err(crate::vm::falsche_argumente(F, a.len())); }
-                let (x0, y0, x1, y1) = (need_f(a,1,F)? as f32, need_f(a,2,F)? as f32, need_f(a,3,F)? as f32, need_f(a,4,F)? as f32);
-                let r = need_f(a,5,F)? as f32;
+                let (x0, y0, x1, y1) = (a_num(a,1,F)? as f32, a_num(a,2,F)? as f32, a_num(a,3,F)? as f32, a_num(a,4,F)? as f32);
+                let r = a_num(a,5,F)? as f32;
                 let c = lw_farbe(a, 6, Some(7), F)?;
                 g!().image_leinwand(gi(a,0,F)?, F, |l| l.rund_rechteck(x0, y0, x1, y1, r, c))?; Value::Nil
             }
             "image_fill_ellipse" => {
                 const F: &str = "IMAGE_FILL_ELLIPSE";
                 if a.len() != 6 && a.len() != 7 { return Err(crate::vm::falsche_argumente(F, a.len())); }
-                let (cx, cy, rx, ry) = (need_f(a,1,F)? as f32, need_f(a,2,F)? as f32, need_f(a,3,F)? as f32, need_f(a,4,F)? as f32);
+                let (cx, cy, rx, ry) = (a_num(a,1,F)? as f32, a_num(a,2,F)? as f32, a_num(a,3,F)? as f32, a_num(a,4,F)? as f32);
                 let c = lw_farbe(a, 5, Some(6), F)?;
                 g!().image_leinwand(gi(a,0,F)?, F, |l| l.ellipse(cx, cy, rx, ry, c))?; Value::Nil
             }
             "image_ring" => {
                 const F: &str = "IMAGE_RING";
                 if a.len() != 6 && a.len() != 7 { return Err(crate::vm::falsche_argumente(F, a.len())); }
-                let (cx, cy, r, b) = (need_f(a,1,F)? as f32, need_f(a,2,F)? as f32, need_f(a,3,F)? as f32, need_f(a,4,F)? as f32);
+                let (cx, cy, r, b) = (a_num(a,1,F)? as f32, a_num(a,2,F)? as f32, a_num(a,3,F)? as f32, a_num(a,4,F)? as f32);
                 let c = lw_farbe(a, 5, Some(6), F)?;
                 g!().image_leinwand(gi(a,0,F)?, F, |l| l.ring(cx, cy, r, b, c))?; Value::Nil
             }
@@ -2226,7 +2221,7 @@ wie viele Plaetze gelten", i + 1)),
                 }
                 let pkt: Vec<(f32, f32)> = xs.iter().zip(ys.iter()).map(|(x, y)| (*x as f32, *y as f32)).collect();
                 if linie {
-                    let b = need_f(a,3,f)? as f32;
+                    let b = a_num(a,3,f)? as f32;
                     let c = lw_farbe(a, 4, Some(5), f)?;
                     g!().image_leinwand(gi(a,0,f)?, f, |l| l.linie(&pkt, b, c))?;
                 } else {
@@ -2240,7 +2235,7 @@ wie viele Plaetze gelten", i + 1)),
                 if a.len() != 7 && a.len() != 8 && a.len() != 10 {
                     return Err(crate::vm::falsche_argumente(F, a.len()));
                 }
-                let (x0, y0, x1, y1) = (need_f(a,1,F)? as f32, need_f(a,2,F)? as f32, need_f(a,3,F)? as f32, need_f(a,4,F)? as f32);
+                let (x0, y0, x1, y1) = (a_num(a,1,F)? as f32, a_num(a,2,F)? as f32, a_num(a,3,F)? as f32, a_num(a,4,F)? as f32);
                 let (d1, d2) = if a.len() == 10 { (Some(8), Some(9)) } else { (None, None) };
                 let c1 = lw_farbe(a, 5, d1, F)?;
                 let c2 = lw_farbe(a, 6, d2, F)?;
@@ -2334,10 +2329,10 @@ wie viele Plaetze gelten", i + 1)),
             "ui_slider" => {
                 let id = gs(a,0,"UI_SLIDER")?.to_string();
                 let (x,y,w) = (gi(a,1,"UI_SLIDER")? as i32 + self.ui_state.offset_x, gi(a,2,"UI_SLIDER")? as i32 + self.ui_state.offset_y, gi(a,3,"UI_SLIDER")? as i32);
-                let (mn, mx_) = (need_f(a,4,"UI_SLIDER")?, need_f(a,5,"UI_SLIDER")?);
+                let (mn, mx_) = (a_num(a,4,"UI_SLIDER")?, a_num(a,5,"UI_SLIDER")?);
                 if mx_ <= mn { return Err("UI_SLIDER: max muss > min sein".into()); }
                 if !self.ui_state.slider.contains_key(&id) {
-                    let init = if a.len() == 7 { need_f(a,6,"UI_SLIDER")?.max(mn).min(mx_) } else { mn };
+                    let init = if a.len() == 7 { a_num(a,6,"UI_SLIDER")?.max(mn).min(mx_) } else { mn };
                     self.ui_state.slider.insert(id.clone(), init);
                 }
                 let h = self.ui_state.metric("slider_h") as i32;
@@ -2364,7 +2359,7 @@ wie viele Plaetze gelten", i + 1)),
             }
             "ui_progress" => {
                 let (x,y,w,h) = (gi(a,0,"UI_PROGRESS")? as i32 + self.ui_state.offset_x, gi(a,1,"UI_PROGRESS")? as i32 + self.ui_state.offset_y, gi(a,2,"UI_PROGRESS")? as i32, gi(a,3,"UI_PROGRESS")? as i32);
-                let (value, maxv) = (need_f(a,4,"UI_PROGRESS")?, need_f(a,5,"UI_PROGRESS")?);
+                let (value, maxv) = (a_num(a,4,"UI_PROGRESS")?, a_num(a,5,"UI_PROGRESS")?);
                 if maxv <= 0.0 { return Err("UI_PROGRESS: max muss > 0 sein".into()); }
                 let fg = if a.len() >= 7 { gi(a,6,"UI_PROGRESS")? } else { self.ui_state.th("progress_fg") };
                 let bg = if a.len() >= 8 { gi(a,7,"UI_PROGRESS")? } else { self.ui_state.th("progress_bg") };

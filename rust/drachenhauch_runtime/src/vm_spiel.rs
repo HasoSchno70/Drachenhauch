@@ -11,12 +11,6 @@ impl<'p> Vm<'p> {
     /// faellige FUNCREF-Callbacks nach dem gleichen Muster wie GUI_UPDATE.
     pub(super) fn try_timer(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
         if !(name.starts_with("timer_") || name == "cooldown") { return Ok(None); }
-        fn t_int(a: &[Value], i: usize, fn_: &str) -> R<i64> {
-            crate::argument::a_int(a, i, fn_)
-        }
-        fn t_str<'x>(a: &'x [Value], i: usize, fn_: &str) -> R<&'x str> {
-            crate::argument::a_text(a, i, fn_)
-        }
         fn t_func(a: &[Value], i: usize, fn_: &str) -> R<crate::value::Rueckruf> {
             match a.get(i).and_then(crate::value::Rueckruf::aus_wert) {
                 Some(cb) => Ok(cb),
@@ -34,8 +28,8 @@ impl<'p> Vm<'p> {
                 if ms <= 0 { return Err("TIMER_EVERY: ms muss > 0 sein".into()); }
                 Value::Int(self.timers.every(ms, t_func(a, 1, "TIMER_EVERY")?))
             }
-            "timer_cancel" => { self.timers.cancel(t_int(a, 0, "TIMER_CANCEL")?)?; Value::Nil }
-            "timer_active" => Value::Bool(self.timers.active(t_int(a, 0, "TIMER_ACTIVE")?)),
+            "timer_cancel" => { self.timers.cancel(a_int(a, 0, "TIMER_CANCEL")?)?; Value::Nil }
+            "timer_active" => Value::Bool(self.timers.active(a_int(a, 0, "TIMER_ACTIVE")?)),
             "timer_count" => Value::Int(self.timers.count()),
             "timer_clear" => { self.timers.clear(); Value::Nil }
             "timer_update" => {
@@ -48,7 +42,7 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "cooldown" => {
-                let id = t_str(a, 0, "COOLDOWN")?.to_string();
+                let id = a_text(a, 0, "COOLDOWN")?.to_string();
                 let ms = crate::argument::a_ms(a, 1, "COOLDOWN")?;
                 if ms < 0 { return Err("COOLDOWN: ms muss >= 0 sein".into()); }
                 Value::Bool(self.timers.cooldown(&id, ms))

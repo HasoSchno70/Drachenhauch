@@ -42,7 +42,7 @@ impl<'p> Vm<'p> {
             "db_open" => {
                 // Eine SQLite-Datei findet sich wie jede andere (`../daten/x.db`
                 // im exportierten Buendel); Server-Adressen bleiben, wie sie sind.
-                let ziel = bi_str(a, 0, "DB_OPEN")?;
+                let ziel = a_text(a, 0, "DB_OPEN")?;
                 let ziel = if db::art_von(ziel) == "sqlite" && ziel != ":memory:" {
                     crate::builtins::resolve_asset_path(ziel)
                 } else { ziel.to_string() };
@@ -51,33 +51,33 @@ impl<'p> Vm<'p> {
                 Value::Int((self.db_conns.len() - 1) as i64)
             }
             "db_close" => {
-                crate::handle::freigeben(&mut self.db_conns, bi_int(a, 0, "DB_CLOSE")?, "DB_CLOSE", "DB_CONN")?;
+                crate::handle::freigeben(&mut self.db_conns, a_int(a, 0, "DB_CLOSE")?, "DB_CLOSE", "DB_CONN")?;
                 Value::Nil
             }
-            "db_last_rowid" => Value::Int(self.db_conn(bi_int(a, 0, "DB_LAST_ROWID")?, name)?.letzte_id()?),
-            "db_kind$" => Value::str_rc(self.db_conn(bi_int(a, 0, "DB_KIND$")?, name)?.art()),
-            "db_ping" => Value::Bool(self.db_conn(bi_int(a, 0, "DB_PING")?, name)?.lebt()),
+            "db_last_rowid" => Value::Int(self.db_conn(a_int(a, 0, "DB_LAST_ROWID")?, name)?.letzte_id()?),
+            "db_kind$" => Value::str_rc(self.db_conn(a_int(a, 0, "DB_KIND$")?, name)?.art()),
+            "db_ping" => Value::Bool(self.db_conn(a_int(a, 0, "DB_PING")?, name)?.lebt()),
             "db_exec" => {
                 let params = db_params(a.get(2..).unwrap_or(&[]), "DB_EXEC")?;
-                let sql = bi_str(a, 1, "DB_EXEC")?.to_string();
-                Value::Int(self.db_conn(bi_int(a, 0, "DB_EXEC")?, name)?.exec(&sql, &params, "DB_EXEC")?)
+                let sql = a_text(a, 1, "DB_EXEC")?.to_string();
+                Value::Int(self.db_conn(a_int(a, 0, "DB_EXEC")?, name)?.exec(&sql, &params, "DB_EXEC")?)
             }
             "db_query" => {
                 let params = db_params(a.get(2..).unwrap_or(&[]), "DB_QUERY")?;
-                let sql = bi_str(a, 1, "DB_QUERY")?.to_string();
-                let res = self.db_conn(bi_int(a, 0, "DB_QUERY")?, name)?.query(&sql, &params, "DB_QUERY")?;
+                let sql = a_text(a, 1, "DB_QUERY")?.to_string();
+                let res = self.db_conn(a_int(a, 0, "DB_QUERY")?, name)?.query(&sql, &params, "DB_QUERY")?;
                 self.db_results.push(res);
                 Value::Int((self.db_results.len() - 1) as i64)
             }
             "db_next" => {
-                let r = self.db_res_mut(bi_int(a, 0, "DB_NEXT")?, name)?;
+                let r = self.db_res_mut(a_int(a, 0, "DB_NEXT")?, name)?;
                 r.pos += 1;
                 Value::Bool((r.pos as usize) < r.rows.len())
             }
-            "db_col_count" => Value::Int(self.db_res(bi_int(a, 0, "DB_COL_COUNT")?, name)?.columns.len() as i64),
-            "db_col_name" => { let i1 = bi_int(a, 1, "DB_COL_NAME")?; Value::str_rc(&self.db_res(bi_int(a, 0, "DB_COL_NAME")?, name)?.col_name(i1)?) }
+            "db_col_count" => Value::Int(self.db_res(a_int(a, 0, "DB_COL_COUNT")?, name)?.columns.len() as i64),
+            "db_col_name" => { let i1 = a_int(a, 1, "DB_COL_NAME")?; Value::str_rc(&self.db_res(a_int(a, 0, "DB_COL_NAME")?, name)?.col_name(i1)?) }
             "db_close_result" => {
-                let k = bi_int(a, 0, "DB_CLOSE_RESULT")?;
+                let k = a_int(a, 0, "DB_CLOSE_RESULT")?;
                 // Doppelt schliessen ist still (bis 2026.53 ein Fehler).
                 if k >= 0 && self.db_results.get(k as usize).is_some_and(|r| r.closed) { return Ok(Some(Value::Nil)); }
                 let r = self.db_res_mut(k, name)?;
@@ -88,15 +88,15 @@ impl<'p> Vm<'p> {
                 r.rows = Vec::new();
                 Value::Nil
             }
-            "db_is_null" => { let i1 = bi_int(a, 1, "DB_IS_NULL")?; Value::Bool(self.db_res(bi_int(a, 0, "DB_IS_NULL")?, name)?.is_null(i1)?) }
-            "db_get_buffer" => { let i1 = bi_int(a, 1, "DB_GET_BUFFER")?; Value::Buffer(Rc::new(RefCell::new(self.db_res(bi_int(a, 0, "DB_GET_BUFFER")?, name)?.get_buffer(i1)?))) }
-            "db_get_string" => { let i1 = bi_int(a, 1, "DB_GET_STRING")?; Value::str_rc(&self.db_res(bi_int(a, 0, "DB_GET_STRING")?, name)?.get_string(i1)?) }
-            "db_get_int" => { let i1 = bi_int(a, 1, "DB_GET_INT")?; Value::Int(self.db_res(bi_int(a, 0, "DB_GET_INT")?, name)?.get_int(i1)?) }
-            "db_get_float" => { let i1 = bi_int(a, 1, "DB_GET_FLOAT")?; Value::Float(self.db_res(bi_int(a, 0, "DB_GET_FLOAT")?, name)?.get_float(i1)?) }
-            "db_get_bool" => { let i1 = bi_int(a, 1, "DB_GET_BOOL")?; Value::Bool(self.db_res(bi_int(a, 0, "DB_GET_BOOL")?, name)?.get_bool(i1)?) }
-            "db_begin" => { self.db_conn(bi_int(a, 0, "DB_BEGIN")?, name)?.befehl("BEGIN", "DB_BEGIN")?; Value::Nil }
-            "db_commit" => { self.db_conn(bi_int(a, 0, "DB_COMMIT")?, name)?.befehl("COMMIT", "DB_COMMIT")?; Value::Nil }
-            "db_rollback" => { self.db_conn(bi_int(a, 0, "DB_ROLLBACK")?, name)?.befehl("ROLLBACK", "DB_ROLLBACK")?; Value::Nil }
+            "db_is_null" => { let i1 = a_int(a, 1, "DB_IS_NULL")?; Value::Bool(self.db_res(a_int(a, 0, "DB_IS_NULL")?, name)?.is_null(i1)?) }
+            "db_get_buffer" => { let i1 = a_int(a, 1, "DB_GET_BUFFER")?; Value::Buffer(Rc::new(RefCell::new(self.db_res(a_int(a, 0, "DB_GET_BUFFER")?, name)?.get_buffer(i1)?))) }
+            "db_get_string" => { let i1 = a_int(a, 1, "DB_GET_STRING")?; Value::str_rc(&self.db_res(a_int(a, 0, "DB_GET_STRING")?, name)?.get_string(i1)?) }
+            "db_get_int" => { let i1 = a_int(a, 1, "DB_GET_INT")?; Value::Int(self.db_res(a_int(a, 0, "DB_GET_INT")?, name)?.get_int(i1)?) }
+            "db_get_float" => { let i1 = a_int(a, 1, "DB_GET_FLOAT")?; Value::Float(self.db_res(a_int(a, 0, "DB_GET_FLOAT")?, name)?.get_float(i1)?) }
+            "db_get_bool" => { let i1 = a_int(a, 1, "DB_GET_BOOL")?; Value::Bool(self.db_res(a_int(a, 0, "DB_GET_BOOL")?, name)?.get_bool(i1)?) }
+            "db_begin" => { self.db_conn(a_int(a, 0, "DB_BEGIN")?, name)?.befehl("BEGIN", "DB_BEGIN")?; Value::Nil }
+            "db_commit" => { self.db_conn(a_int(a, 0, "DB_COMMIT")?, name)?.befehl("COMMIT", "DB_COMMIT")?; Value::Nil }
+            "db_rollback" => { self.db_conn(a_int(a, 0, "DB_ROLLBACK")?, name)?.befehl("ROLLBACK", "DB_ROLLBACK")?; Value::Nil }
             _ => return Ok(None),
         };
         Ok(Some(v))
@@ -140,13 +140,13 @@ impl<'p> Vm<'p> {
         let v = match name {
             "net_tcp_listen" => {
                 let bind_addr = match a.get(1) { Some(Value::Str(s)) => s.as_ref(), _ => "" };
-                let (l, port) = net::listen(bi_int(a, 0, "NET_TCP_LISTEN")?, bind_addr)?;
+                let (l, port) = net::listen(a_int(a, 0, "NET_TCP_LISTEN")?, bind_addr)?;
                 self.tcp_listeners.push(Some((l, port)));
                 Value::Int((self.tcp_listeners.len() - 1) as i64)
             }
-            "net_listener_port" => Value::Int(self.net_listener(bi_int(a, 0, "NET_LISTENER_PORT")?, name)?.1),
+            "net_listener_port" => Value::Int(self.net_listener(a_int(a, 0, "NET_LISTENER_PORT")?, name)?.1),
             "net_tcp_accept" => {
-                let i = bi_int(a, 0, "NET_TCP_ACCEPT")?;
+                let i = a_int(a, 0, "NET_TCP_ACCEPT")?;
                 let res = { let l = &self.net_listener(i, name)?.0; net::accept(l)? };
                 match res {
                     Some(sock) => { self.tcp_socks.push(Some(sock)); Value::Int((self.tcp_socks.len() - 1) as i64) }
@@ -154,68 +154,68 @@ impl<'p> Vm<'p> {
                 }
             }
             "net_tcp_connect" => {
-                let host = bi_str(a, 0, "NET_TCP_CONNECT")?.to_string();
-                let s = net::connect(&host, bi_int(a, 1, "NET_TCP_CONNECT")?)?;
+                let host = a_text(a, 0, "NET_TCP_CONNECT")?.to_string();
+                let s = net::connect(&host, a_int(a, 1, "NET_TCP_CONNECT")?)?;
                 self.tcp_socks.push(Some(s));
                 Value::Int((self.tcp_socks.len() - 1) as i64)
             }
             "net_send" => {
-                let i = bi_int(a, 0, "NET_SEND")?;
+                let i = a_int(a, 0, "NET_SEND")?;
                 // Text oder ein BUFFER -- Bytes, die kein UTF-8 sind, liessen sich
                 // sonst gar nicht verschicken.
                 match a.get(1) {
                     Some(Value::Buffer(b)) => { let bytes = b.borrow().clone(); Value::Int(net::send_bytes(self.net_sock_mut(i, name)?, &bytes)?) }
-                    _ => { let t = bi_str(a, 1, "NET_SEND")?.to_string(); Value::Int(net::send(self.net_sock_mut(i, name)?, &t)?) }
+                    _ => { let t = a_text(a, 1, "NET_SEND")?.to_string(); Value::Int(net::send(self.net_sock_mut(i, name)?, &t)?) }
                 }
             }
             "net_recv_bytes" => {
-                let i = bi_int(a, 0, "NET_RECV_BYTES")?;
-                let n = bi_int(a, 1, "NET_RECV_BYTES")?;
+                let i = a_int(a, 0, "NET_RECV_BYTES")?;
+                let n = a_int(a, 1, "NET_RECV_BYTES")?;
                 let bytes = net::recv_bytes(self.net_sock_mut(i, name)?, n)?;
                 Value::Buffer(std::rc::Rc::new(std::cell::RefCell::new(bytes)))
             }
-            "net_recv" => { let i = bi_int(a, 0, "NET_RECV")?; let n = bi_int(a, 1, "NET_RECV")?; Value::str_rc(net::recv(self.net_sock_mut(i, name)?, n)?) }
-            "net_peer_addr" => Value::str_rc(&self.net_sock(bi_int(a, 0, "NET_PEER_ADDR")?, name)?.peer_host),
-            "net_peer_port" => Value::Int(self.net_sock(bi_int(a, 0, "NET_PEER_PORT")?, name)?.peer_port),
-            "net_is_connected" => Value::Bool(crate::handle::zustand(&self.tcp_socks, bi_int(a, 0, "NET_IS_CONNECTED")?, "NET_IS_CONNECTED", "NET_SOCKET")?.is_some_and(net::is_connected)),
-            "net_close" => { crate::handle::freigeben(&mut self.tcp_socks, bi_int(a, 0, "NET_CLOSE")?, "NET_CLOSE", "NET_SOCKET")?; Value::Nil }
-            "net_close_listener" => { crate::handle::freigeben(&mut self.tcp_listeners, bi_int(a, 0, "NET_CLOSE_LISTENER")?, "NET_CLOSE_LISTENER", "NET_LISTENER")?; Value::Nil }
-            "net_set_timeout" => { let i = bi_int(a, 0, "NET_SET_TIMEOUT")?; let ms = crate::argument::a_frist_i64(a, 1, "NET_SET_TIMEOUT")?; net::set_timeout_tcp(&self.net_sock(i, name)?.stream, ms); Value::Nil }
+            "net_recv" => { let i = a_int(a, 0, "NET_RECV")?; let n = a_int(a, 1, "NET_RECV")?; Value::str_rc(net::recv(self.net_sock_mut(i, name)?, n)?) }
+            "net_peer_addr" => Value::str_rc(&self.net_sock(a_int(a, 0, "NET_PEER_ADDR")?, name)?.peer_host),
+            "net_peer_port" => Value::Int(self.net_sock(a_int(a, 0, "NET_PEER_PORT")?, name)?.peer_port),
+            "net_is_connected" => Value::Bool(crate::handle::zustand(&self.tcp_socks, a_int(a, 0, "NET_IS_CONNECTED")?, "NET_IS_CONNECTED", "NET_SOCKET")?.is_some_and(net::is_connected)),
+            "net_close" => { crate::handle::freigeben(&mut self.tcp_socks, a_int(a, 0, "NET_CLOSE")?, "NET_CLOSE", "NET_SOCKET")?; Value::Nil }
+            "net_close_listener" => { crate::handle::freigeben(&mut self.tcp_listeners, a_int(a, 0, "NET_CLOSE_LISTENER")?, "NET_CLOSE_LISTENER", "NET_LISTENER")?; Value::Nil }
+            "net_set_timeout" => { let i = a_int(a, 0, "NET_SET_TIMEOUT")?; let ms = crate::argument::a_frist_i64(a, 1, "NET_SET_TIMEOUT")?; net::set_timeout_tcp(&self.net_sock(i, name)?.stream, ms); Value::Nil }
             "net_udp_bind" => {
                 let bind_addr = match a.get(1) { Some(Value::Str(s)) => s.as_ref(), _ => "" };
-                let s = net::udp_bind(bi_int(a, 0, "NET_UDP_BIND")?, bind_addr)?;
+                let s = net::udp_bind(a_int(a, 0, "NET_UDP_BIND")?, bind_addr)?;
                 self.udp_socks.push(Some(s));
                 Value::Int((self.udp_socks.len() - 1) as i64)
             }
             "net_udp_open" => { let s = net::udp_open()?; self.udp_socks.push(Some(s)); Value::Int((self.udp_socks.len() - 1) as i64) }
-            "net_udp_port" => Value::Int(self.net_udp(bi_int(a, 0, "NET_UDP_PORT")?, name)?.bound_port),
+            "net_udp_port" => Value::Int(self.net_udp(a_int(a, 0, "NET_UDP_PORT")?, name)?.bound_port),
             "net_udp_send" => {
-                let i = bi_int(a, 0, "NET_UDP_SEND")?;
-                let h = bi_str(a, 1, "NET_UDP_SEND")?.to_string();
-                let p = bi_int(a, 2, "NET_UDP_SEND")?;
+                let i = a_int(a, 0, "NET_UDP_SEND")?;
+                let h = a_text(a, 1, "NET_UDP_SEND")?.to_string();
+                let p = a_int(a, 2, "NET_UDP_SEND")?;
                 // Text oder ein BUFFER -- ein Spielstand mit Kommazahlen ist kein UTF-8.
                 match a.get(3) {
                     Some(Value::Buffer(b)) => { let bytes = b.borrow().clone(); Value::Int(net::udp_send_bytes(self.net_udp(i, name)?, &h, p, &bytes)?) }
-                    _ => { let t = bi_str(a, 3, "NET_UDP_SEND")?.to_string(); Value::Int(net::udp_send(self.net_udp(i, name)?, &h, p, &t)?) }
+                    _ => { let t = a_text(a, 3, "NET_UDP_SEND")?.to_string(); Value::Int(net::udp_send(self.net_udp(i, name)?, &h, p, &t)?) }
                 }
             }
             "net_udp_recv_bytes" => {
-                let i = bi_int(a, 0, "NET_UDP_RECV_BYTES")?;
-                let n = bi_int(a, 1, "NET_UDP_RECV_BYTES")?;
+                let i = a_int(a, 0, "NET_UDP_RECV_BYTES")?;
+                let n = a_int(a, 1, "NET_UDP_RECV_BYTES")?;
                 let bytes = net::udp_recv_bytes(self.net_udp_mut(i, name)?, n, "NET_UDP_RECV_BYTES")?;
                 Value::Buffer(std::rc::Rc::new(std::cell::RefCell::new(bytes)))
             }
             // Absender getrennt: "::1:5000" laesst sich nur zerlegen, wenn man
             // weiss, dass am LETZTEN Doppelpunkt geschnitten werden muss.
-            "net_udp_last_host$" => Value::str_rc(&self.net_udp(bi_int(a, 0, "NET_UDP_LAST_HOST$")?, name)?.last_from.0),
-            "net_udp_last_port" => Value::Int(self.net_udp(bi_int(a, 0, "NET_UDP_LAST_PORT")?, name)?.last_from.1),
-            "net_udp_recv" => { let i = bi_int(a, 0, "NET_UDP_RECV")?; let n = bi_int(a, 1, "NET_UDP_RECV")?; Value::str_rc(net::udp_recv(self.net_udp_mut(i, name)?, n)?) }
+            "net_udp_last_host$" => Value::str_rc(&self.net_udp(a_int(a, 0, "NET_UDP_LAST_HOST$")?, name)?.last_from.0),
+            "net_udp_last_port" => Value::Int(self.net_udp(a_int(a, 0, "NET_UDP_LAST_PORT")?, name)?.last_from.1),
+            "net_udp_recv" => { let i = a_int(a, 0, "NET_UDP_RECV")?; let n = a_int(a, 1, "NET_UDP_RECV")?; Value::str_rc(net::udp_recv(self.net_udp_mut(i, name)?, n)?) }
             "net_udp_last_from" => {
-                let s = self.net_udp(bi_int(a, 0, "NET_UDP_LAST_FROM")?, name)?;
+                let s = self.net_udp(a_int(a, 0, "NET_UDP_LAST_FROM")?, name)?;
                 if s.last_from.0.is_empty() { Value::str_rc("") } else { Value::str_rc(format!("{}:{}", s.last_from.0, s.last_from.1)) }
             }
-            "net_udp_set_timeout" => { let i = bi_int(a, 0, "NET_UDP_SET_TIMEOUT")?; let ms = crate::argument::a_frist_i64(a, 1, "NET_UDP_SET_TIMEOUT")?; net::set_timeout_udp(&self.net_udp(i, name)?.sock, ms); Value::Nil }
-            "net_udp_close" => { crate::handle::freigeben(&mut self.udp_socks, bi_int(a, 0, "NET_UDP_CLOSE")?, "NET_UDP_CLOSE", "NET_UDP")?; Value::Nil }
+            "net_udp_set_timeout" => { let i = a_int(a, 0, "NET_UDP_SET_TIMEOUT")?; let ms = crate::argument::a_frist_i64(a, 1, "NET_UDP_SET_TIMEOUT")?; net::set_timeout_udp(&self.net_udp(i, name)?.sock, ms); Value::Nil }
+            "net_udp_close" => { crate::handle::freigeben(&mut self.udp_socks, a_int(a, 0, "NET_UDP_CLOSE")?, "NET_UDP_CLOSE", "NET_UDP")?; Value::Nil }
             _ => return Ok(None),
         };
         Ok(Some(v))
@@ -247,7 +247,7 @@ impl<'p> Vm<'p> {
                 };
                 Value::Geld(w)
             }
-            "geld_aus_cent" => { Value::Geld(bi_int(a, 0, "GELD_AUS_CENT")?
+            "geld_aus_cent" => { Value::Geld(a_int(a, 0, "GELD_AUS_CENT")?
                 .checked_mul(100).ok_or_else(|| "GELD_AUS_CENT: Betrag zu gross".to_string())?) }
             "geld_cent" => Value::Int(geld::runden(wert(0, "GELD_CENT")?, 2) / 100),
             "geld_zahl" => Value::Float(wert(0, "GELD_ZAHL")? as f64 / geld::SKALA as f64),
@@ -256,7 +256,7 @@ impl<'p> Vm<'p> {
                 let stellen = match a.get(1) {
                     None => 2,
                     Some(v) => {
-                        let n = bi_int(a, 1, "GELD_RUNDEN")?;
+                        let n = a_int(a, 1, "GELD_RUNDEN")?;
                         let _ = v;
                         if !(0..=4).contains(&n) {
                             return Err("GELD_RUNDEN: 0 bis 4 Nachkommastellen \
@@ -279,7 +279,7 @@ impl<'p> Vm<'p> {
             }
             "geld_teilen" => {
                 let w = wert(0, "GELD_TEILEN")?;
-                let n = bi_int(a, 1, "GELD_TEILEN")?;
+                let n = a_int(a, 1, "GELD_TEILEN")?;
                 let teile = geld::teilen(w, n)?;
                 crate::builtins::new_geld_array(teile)
             }
@@ -308,7 +308,7 @@ impl<'p> Vm<'p> {
     /// Adresse plus optionaler Anzeigename -- dieselbe Form bei FROM/TO/CC.
     #[cfg(feature = "smtp")]
     pub(super) fn smtp_wer(a: &[Value], fn_: &str) -> R<(String, String)> {
-        let adresse = bi_str(a, 1, fn_)?.trim().to_string();
+        let adresse = a_text(a, 1, fn_)?.trim().to_string();
         crate::smtp::pruefe_adresse(&adresse, fn_).map_err(|e| format!("{}: {}", fn_, e))?;
         let name = match a.get(2) {
             Some(Value::Str(s)) => s.to_string(),
@@ -328,9 +328,9 @@ impl<'p> Vm<'p> {
                 Value::Int((self.smtp_mail.len() - 1) as i64)
             }
             "smtp_server" => {
-                let i = bi_int(a, 0, "SMTP_SERVER")?;
-                let host = bi_str(a, 1, "SMTP_SERVER")?.trim().to_string();
-                let port = bi_int(a, 2, "SMTP_SERVER")?;
+                let i = a_int(a, 0, "SMTP_SERVER")?;
+                let host = a_text(a, 1, "SMTP_SERVER")?.trim().to_string();
+                let port = a_int(a, 2, "SMTP_SERVER")?;
                 crate::argument::port(port, "SMTP_SERVER", false)?;
                 let sicher = match a.get(3) {
                     Some(Value::Str(s)) => Sicherheit::aus_name(s)
@@ -346,61 +346,61 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "smtp_login" => {
-                let i = bi_int(a, 0, "SMTP_LOGIN")?;
-                let b = bi_str(a, 1, "SMTP_LOGIN")?.to_string();
-                let k = bi_str(a, 2, "SMTP_LOGIN")?.to_string();
+                let i = a_int(a, 0, "SMTP_LOGIN")?;
+                let b = a_text(a, 1, "SMTP_LOGIN")?.to_string();
+                let k = a_text(a, 2, "SMTP_LOGIN")?.to_string();
                 let m = self.smtp_m(i, name)?;
                 m.benutzer = b;
                 m.kennwort = k;
                 Value::Nil
             }
             "smtp_from" => {
-                let i = bi_int(a, 0, "SMTP_FROM")?;
+                let i = a_int(a, 0, "SMTP_FROM")?;
                 let wer = Self::smtp_wer(a, "SMTP_FROM")?;
                 self.smtp_m(i, name)?.von = wer;
                 Value::Nil
             }
             "smtp_to" => {
-                let i = bi_int(a, 0, "SMTP_TO")?;
+                let i = a_int(a, 0, "SMTP_TO")?;
                 let wer = Self::smtp_wer(a, "SMTP_TO")?;
                 self.smtp_m(i, name)?.an.push(wer);
                 Value::Nil
             }
             "smtp_cc" => {
-                let i = bi_int(a, 0, "SMTP_CC")?;
+                let i = a_int(a, 0, "SMTP_CC")?;
                 let wer = Self::smtp_wer(a, "SMTP_CC")?;
                 self.smtp_m(i, name)?.cc.push(wer);
                 Value::Nil
             }
             "smtp_bcc" => {
-                let i = bi_int(a, 0, "SMTP_BCC")?;
-                let adresse = bi_str(a, 1, "SMTP_BCC")?.trim().to_string();
+                let i = a_int(a, 0, "SMTP_BCC")?;
+                let adresse = a_text(a, 1, "SMTP_BCC")?.trim().to_string();
                 smtp::pruefe_adresse(&adresse, "SMTP_BCC").map_err(|e| format!("SMTP_BCC: {}", e))?;
                 self.smtp_m(i, name)?.bcc.push(adresse);
                 Value::Nil
             }
             "smtp_subject" => {
-                let i = bi_int(a, 0, "SMTP_SUBJECT")?;
-                let s = bi_str(a, 1, "SMTP_SUBJECT")?.to_string();
+                let i = a_int(a, 0, "SMTP_SUBJECT")?;
+                let s = a_text(a, 1, "SMTP_SUBJECT")?.to_string();
                 smtp::pruefe_kopfwert(&s, "SMTP_SUBJECT: der Betreff")?;
                 self.smtp_m(i, name)?.betreff = s;
                 Value::Nil
             }
             "smtp_text" => {
-                let i = bi_int(a, 0, "SMTP_TEXT")?;
-                let s = bi_str(a, 1, "SMTP_TEXT")?.to_string();
+                let i = a_int(a, 0, "SMTP_TEXT")?;
+                let s = a_text(a, 1, "SMTP_TEXT")?.to_string();
                 self.smtp_m(i, name)?.text = s;
                 Value::Nil
             }
             "smtp_html" => {
-                let i = bi_int(a, 0, "SMTP_HTML")?;
-                let s = bi_str(a, 1, "SMTP_HTML")?.to_string();
+                let i = a_int(a, 0, "SMTP_HTML")?;
+                let s = a_text(a, 1, "SMTP_HTML")?.to_string();
                 self.smtp_m(i, name)?.html = s;
                 Value::Nil
             }
             "smtp_attach" => {
-                let i = bi_int(a, 0, "SMTP_ATTACH")?;
-                let pfad = bi_str(a, 1, "SMTP_ATTACH")?.to_string();
+                let i = a_int(a, 0, "SMTP_ATTACH")?;
+                let pfad = a_text(a, 1, "SMTP_ATTACH")?.to_string();
                 let daten = crate::builtins::datei_lesen(&pfad, "SMTP_ATTACH")?;
                 let anzeige = match a.get(2) {
                     Some(Value::Str(s)) => s.to_string(),
@@ -421,13 +421,13 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "smtp_timeout" => {
-                let i = bi_int(a, 0, "SMTP_TIMEOUT")?;
+                let i = a_int(a, 0, "SMTP_TIMEOUT")?;
                 let ms = crate::argument::a_frist(a, 1, "SMTP_TIMEOUT", false)?;
                 self.smtp_m(i, name)?.frist_ms = ms;
                 Value::Nil
             }
             "smtp_message$" => {
-                let i = bi_int(a, 0, "SMTP_MESSAGE$")?;
+                let i = a_int(a, 0, "SMTP_MESSAGE$")?;
                 let (datum, zufall) = (smtp::rfc_datum(smtp::jetzt_utc()), smtp::zufallszahl());
                 let m = self.smtp_m(i, name)?;
                 let n = smtp::nachricht(m, &datum, zufall)
@@ -435,7 +435,7 @@ impl<'p> Vm<'p> {
                 Value::str_rc(&n)
             }
             "smtp_send" => {
-                let i = bi_int(a, 0, "SMTP_SEND")?;
+                let i = a_int(a, 0, "SMTP_SEND")?;
                 let (datum, zufall) = (smtp::rfc_datum(smtp::jetzt_utc()), smtp::zufallszahl());
                 let m = self.smtp_m(i, name)?;
                 let n = smtp::nachricht(m, &datum, zufall)
@@ -444,7 +444,7 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "smtp_close" => {
-                crate::handle::freigeben(&mut self.smtp_mail, bi_int(a, 0, "SMTP_CLOSE")?, "SMTP_CLOSE", "SMTP")?;
+                crate::handle::freigeben(&mut self.smtp_mail, a_int(a, 0, "SMTP_CLOSE")?, "SMTP_CLOSE", "SMTP")?;
                 Value::Nil
             }
             _ => return Ok(None),
@@ -464,21 +464,21 @@ impl<'p> Vm<'p> {
                 Value::Int((self.xlsx_mappe.len() - 1) as i64)
             }
             "xlsx_sheet" => {
-                let i = bi_int(a, 0, "XLSX_SHEET")?;
-                let n = bi_str(a, 1, "XLSX_SHEET")?.to_string();
+                let i = a_int(a, 0, "XLSX_SHEET")?;
+                let n = a_text(a, 1, "XLSX_SHEET")?.to_string();
                 self.xlsx_m(i, name)?.blatt_dazu(&n).map_err(|e| format!("XLSX_SHEET: {}", e))?;
                 Value::Nil
             }
-            "xlsx_sheet_count" => { let i = bi_int(a, 0, "XLSX_SHEET_COUNT")?; Value::Int(self.xlsx_m(i, name)?.blaetter.len() as i64) }
+            "xlsx_sheet_count" => { let i = a_int(a, 0, "XLSX_SHEET_COUNT")?; Value::Int(self.xlsx_m(i, name)?.blaetter.len() as i64) }
             "xlsx_set" => {
                 let (i, z, s) = Self::xlsx_zelle(a, "XLSX_SET")?;
-                let t = bi_str(a, 3, "XLSX_SET")?.to_string();
+                let t = a_text(a, 3, "XLSX_SET")?.to_string();
                 self.xlsx_m(i, name)?.setze(z, s, Wert::Text(t));
                 Value::Nil
             }
             "xlsx_set_num" => {
                 let (i, z, s) = Self::xlsx_zelle(a, "XLSX_SET_NUM")?;
-                let n = bi_num(a, 3, "XLSX_SET_NUM")?;
+                let n = a_num(a, 3, "XLSX_SET_NUM")?;
                 self.xlsx_m(i, name)?.setze(z, s, Wert::Zahl(n));
                 Value::Nil
             }
@@ -486,7 +486,7 @@ impl<'p> Vm<'p> {
                 let (i, z, s) = Self::xlsx_zelle(a, "XLSX_SET_DATE")?;
                 // Sekunden wie im Modul `zeit` -- so passt FILETIME und
                 // ZEIT_JETZT ohne Umrechnung hinein.
-                let sek = bi_int(a, 3, "XLSX_SET_DATE")?;
+                let sek = a_int(a, 3, "XLSX_SET_DATE")?;
                 let muster = match a.get(4) { Some(Value::Str(s)) => s.to_string(),
                                               _ => "DD.MM.YYYY".to_string() };
                 let m = self.xlsx_m(i, name)?;
@@ -503,7 +503,7 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "xlsx_bold_row" => {
-                let i = bi_int(a, 0, "XLSX_BOLD_ROW")?;
+                let i = a_int(a, 0, "XLSX_BOLD_ROW")?;
                 let z = Self::xlsx_index(a, 1, "XLSX_BOLD_ROW", "Zeile")?;
                 let an = crate::argument::a_schalter_oder(a, 2, true, "XLSX_BOLD_ROW")?;
                 self.xlsx_m(i, name)?.setze_zeile_fett(z, an);
@@ -511,27 +511,27 @@ impl<'p> Vm<'p> {
             }
             "xlsx_format" => {
                 let (i, z, s) = Self::xlsx_zelle(a, "XLSX_FORMAT")?;
-                let f = bi_str(a, 3, "XLSX_FORMAT")?.to_string();
+                let f = a_text(a, 3, "XLSX_FORMAT")?.to_string();
                 self.xlsx_m(i, name)?.setze_format(z, s, &f);
                 Value::Nil
             }
             "xlsx_col_width" => {
-                let i = bi_int(a, 0, "XLSX_COL_WIDTH")?;
+                let i = a_int(a, 0, "XLSX_COL_WIDTH")?;
                 let s = Self::xlsx_index(a, 1, "XLSX_COL_WIDTH", "Spalte")?;
-                let w = bi_num(a, 2, "XLSX_COL_WIDTH")?;
+                let w = a_num(a, 2, "XLSX_COL_WIDTH")?;
                 self.xlsx_m(i, name)?.setze_breite(s, w.max(0.0));
                 Value::Nil
             }
             "xlsx_save" => {
-                let i = bi_int(a, 0, "XLSX_SAVE")?;
-                let pfad = bi_str(a, 1, "XLSX_SAVE")?.to_string();
+                let i = a_int(a, 0, "XLSX_SAVE")?;
+                let pfad = a_text(a, 1, "XLSX_SAVE")?.to_string();
                 let teile = crate::xlsx::teile(self.xlsx_m(i, name)?);
                 crate::zipdatei::packe_daten(std::path::Path::new(&pfad), &teile)
                     .map_err(|e| format!("XLSX_SAVE: {}", e))?;
                 Value::Nil
             }
             "xlsx_close" => {
-                crate::handle::freigeben(&mut self.xlsx_mappe, bi_int(a, 0, "XLSX_CLOSE")?, "XLSX_CLOSE", "XLSX")?;
+                crate::handle::freigeben(&mut self.xlsx_mappe, a_int(a, 0, "XLSX_CLOSE")?, "XLSX_CLOSE", "XLSX")?;
                 Value::Nil
             }
             _ => return Ok(None),
@@ -546,13 +546,13 @@ impl<'p> Vm<'p> {
     /// Zeile und Spalte einer Zelle -- beide 0-basiert wie ueberall in der
     /// Sprache, auch wenn Excel selbst bei 1 (und bei "A") anfaengt.
     pub(super) fn xlsx_zelle(a: &[Value], fn_: &str) -> R<(i64, u32, u32)> {
-        Ok((bi_int(a, 0, fn_)?,
+        Ok((a_int(a, 0, fn_)?,
             Self::xlsx_index(a, 1, fn_, "Zeile")?,
             Self::xlsx_index(a, 2, fn_, "Spalte")?))
     }
 
     pub(super) fn xlsx_index(a: &[Value], i: usize, fn_: &str, was: &str) -> R<u32> {
-        let n = bi_int(a, i, fn_)?;
+        let n = a_int(a, i, fn_)?;
         if n < 0 { return Err(format!("{}: {} {} ist negativ", fn_, was, n)); }
         // Excels eigene Grenzen: 1 048 576 Zeilen, 16 384 Spalten.
         let grenze = if was == "Zeile" { 1_048_575 } else { 16_383 };
@@ -600,19 +600,19 @@ impl<'p> Vm<'p> {
                 self.pdf_dok.push(Some(pdf::Dokument::neu(b, h)));
                 Value::Int((self.pdf_dok.len() - 1) as i64)
             }
-            "pdf_page" => { let i = bi_int(a, 0, "PDF_PAGE")?; self.pdf_d(i, name)?.seite_beginnen(); Value::Nil }
-            "pdf_page_count" => { let i = bi_int(a, 0, "PDF_PAGE_COUNT")?; Value::Int(self.pdf_d(i, name)?.seiten.len() as i64) }
-            "pdf_page_width" => { let i = bi_int(a, 0, "PDF_PAGE_WIDTH")?; Value::Float(self.pdf_d(i, name)?.breite_mm) }
-            "pdf_page_height" => { let i = bi_int(a, 0, "PDF_PAGE_HEIGHT")?; Value::Float(self.pdf_d(i, name)?.hoehe_mm) }
+            "pdf_page" => { let i = a_int(a, 0, "PDF_PAGE")?; self.pdf_d(i, name)?.seite_beginnen(); Value::Nil }
+            "pdf_page_count" => { let i = a_int(a, 0, "PDF_PAGE_COUNT")?; Value::Int(self.pdf_d(i, name)?.seiten.len() as i64) }
+            "pdf_page_width" => { let i = a_int(a, 0, "PDF_PAGE_WIDTH")?; Value::Float(self.pdf_d(i, name)?.breite_mm) }
+            "pdf_page_height" => { let i = a_int(a, 0, "PDF_PAGE_HEIGHT")?; Value::Float(self.pdf_d(i, name)?.hoehe_mm) }
             "pdf_title" => {
-                let i = bi_int(a, 0, "PDF_TITLE")?;
-                let t = bi_str(a, 1, "PDF_TITLE")?.to_string();
+                let i = a_int(a, 0, "PDF_TITLE")?;
+                let t = a_text(a, 1, "PDF_TITLE")?.to_string();
                 self.pdf_d(i, name)?.titel = t; Value::Nil
             }
             "pdf_font" => {
-                let i = bi_int(a, 0, "PDF_FONT")?;
-                let name = bi_str(a, 1, "PDF_FONT")?.to_string();
-                let gr = bi_num(a, 2, "PDF_FONT")?;
+                let i = a_int(a, 0, "PDF_FONT")?;
+                let name = a_text(a, 1, "PDF_FONT")?.to_string();
+                let gr = a_num(a, 2, "PDF_FONT")?;
                 let d = self.pdf_d(i, "pdf_font")?;
                 let idx = d.schrift_suchen(&name).map_err(|e| format!("PDF_FONT: {}", e))?;
                 if gr <= 0.0 { return Err(format!("PDF_FONT: Schriftgroesse {} ist nicht positiv", gr)); }
@@ -622,17 +622,17 @@ impl<'p> Vm<'p> {
             // PDF_FONT_LOAD(p, pfad$, name$): eine eigene TrueType-/OpenType-
             // Schrift, danach unter `name` fuer PDF_FONT da.
             "pdf_font_load" => {
-                let i = bi_int(a, 0, "PDF_FONT_LOAD")?;
-                let pfad = bi_str(a, 1, "PDF_FONT_LOAD")?.to_string();
-                let name = bi_str(a, 2, "PDF_FONT_LOAD")?.to_string();
+                let i = a_int(a, 0, "PDF_FONT_LOAD")?;
+                let pfad = a_text(a, 1, "PDF_FONT_LOAD")?.to_string();
+                let name = a_text(a, 2, "PDF_FONT_LOAD")?.to_string();
                 let daten = crate::builtins::datei_lesen(&pfad, "PDF_FONT_LOAD")?;
                 self.pdf_d(i, "pdf_font_load")?.schrift_laden(&name, daten)
                     .map_err(|e| format!("PDF_FONT_LOAD: {}", e))?;
                 Value::Nil
             }
             "pdf_color" => {
-                let i = bi_int(a, 0, "PDF_COLOR")?;
-                let c = bi_int(a, 1, "PDF_COLOR")?;
+                let i = a_int(a, 0, "PDF_COLOR")?;
+                let c = a_int(a, 1, "PDF_COLOR")?;
                 // Wie ueberall in Drachenhauch: 0xRRGGBB. Eine Farbe mit
                 // Deckkraft ist ein Fehler -- bis 2026.54 fiel sie still weg
                 // (Bericht 2, B6); die Deckkraft setzt PDF_OPACITY.
@@ -647,8 +647,8 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "pdf_line_width" => {
-                let i = bi_int(a, 0, "PDF_LINE_WIDTH")?;
-                let mm = bi_num(a, 1, "PDF_LINE_WIDTH")?;
+                let i = a_int(a, 0, "PDF_LINE_WIDTH")?;
+                let mm = a_num(a, 1, "PDF_LINE_WIDTH")?;
                 self.pdf_d(i, name)?.setze_strich(mm.max(0.0));
                 Value::Nil
             }
@@ -659,22 +659,22 @@ impl<'p> Vm<'p> {
                 if a.len() != 4 && a.len() != 5 {
                     return Err(format!("PDF_TEXT: erwartet 4 bis 5 Argumente, erhalten {}", a.len()));
                 }
-                let i = bi_int(a, 0, "PDF_TEXT")?;
-                let (x, y) = (bi_num(a, 1, "PDF_TEXT")?, bi_num(a, 2, "PDF_TEXT")?);
-                let t = bi_str(a, 3, "PDF_TEXT")?.to_string();
-                let w = if a.len() > 4 { bi_num(a, 4, "PDF_TEXT")? } else { 0.0 };
+                let i = a_int(a, 0, "PDF_TEXT")?;
+                let (x, y) = (a_num(a, 1, "PDF_TEXT")?, a_num(a, 2, "PDF_TEXT")?);
+                let t = a_text(a, 3, "PDF_TEXT")?.to_string();
+                let w = if a.len() > 4 { a_num(a, 4, "PDF_TEXT")? } else { 0.0 };
                 self.pdf_d(i, name)?.text(x, y, &t, w).map_err(|e| format!("PDF_TEXT: {}", e))?;
                 Value::Nil
             }
             // PDF_OPACITY(p, deckkraft) -- 0..1 fuer alles, was danach kommt;
             // PDF_GET_OPACITY liest sie zurueck.
             "pdf_opacity" => {
-                let i = bi_int(a, 0, "PDF_OPACITY")?;
-                let d = bi_num(a, 1, "PDF_OPACITY")?;
+                let i = a_int(a, 0, "PDF_OPACITY")?;
+                let d = a_num(a, 1, "PDF_OPACITY")?;
                 self.pdf_d(i, name)?.setze_deckkraft(d).map_err(|e| format!("PDF_OPACITY: {}", e))?;
                 Value::Nil
             }
-            "pdf_get_opacity" => { let i = bi_int(a, 0, "PDF_GET_OPACITY")?; Value::Float(self.pdf_d(i, name)?.deckkraft()) }
+            "pdf_get_opacity" => { let i = a_int(a, 0, "PDF_GET_OPACITY")?; Value::Float(self.pdf_d(i, name)?.deckkraft()) }
             // PDF_DASH(p, strich_mm [, luecke_mm]) -- gestrichelt fuer alle
             // folgenden Linien und Umrisse; ohne Luecke so lang wie der
             // Strich, PDF_DASH(p, 0) zieht wieder durch (Glutfaden Stufe 7:
@@ -683,16 +683,16 @@ impl<'p> Vm<'p> {
                 if a.len() != 2 && a.len() != 3 {
                     return Err(format!("PDF_DASH: erwartet 2 bis 3 Argumente, erhalten {}", a.len()));
                 }
-                let i = bi_int(a, 0, "PDF_DASH")?;
-                let an = bi_num(a, 1, "PDF_DASH")?;
-                let aus = if a.len() > 2 { bi_num(a, 2, "PDF_DASH")? } else { an };
+                let i = a_int(a, 0, "PDF_DASH")?;
+                let an = a_num(a, 1, "PDF_DASH")?;
+                let aus = if a.len() > 2 { a_num(a, 2, "PDF_DASH")? } else { an };
                 self.pdf_d(i, name)?.setze_strichel(an, aus).map_err(|e| format!("PDF_DASH: {}", e))?;
                 Value::Nil
             }
             "pdf_circle" | "pdf_circle_fill" => {
                 let fn_ = if name == "pdf_circle" { "PDF_CIRCLE" } else { "PDF_CIRCLE_FILL" };
-                let i = bi_int(a, 0, fn_)?;
-                let (x, y, r) = (bi_num(a, 1, fn_)?, bi_num(a, 2, fn_)?, bi_num(a, 3, fn_)?);
+                let i = a_int(a, 0, fn_)?;
+                let (x, y, r) = (a_num(a, 1, fn_)?, a_num(a, 2, fn_)?, a_num(a, 3, fn_)?);
                 self.pdf_d(i, name)?.kreis(x, y, r, name == "pdf_circle_fill").map_err(|e| format!("{}: {}", fn_, e))?;
                 Value::Nil
             }
@@ -700,7 +700,7 @@ impl<'p> Vm<'p> {
             // muessen gleich lang sein.
             "pdf_polygon" | "pdf_polygon_fill" => {
                 let fn_ = if name == "pdf_polygon" { "PDF_POLYGON" } else { "PDF_POLYGON_FILL" };
-                let i = bi_int(a, 0, fn_)?;
+                let i = a_int(a, 0, fn_)?;
                 let xs = gfloats(a, 1, fn_)?;
                 let ys = gfloats(a, 2, fn_)?;
                 if xs.len() != ys.len() {
@@ -711,22 +711,22 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "pdf_text_width" => {
-                let i = bi_int(a, 0, "PDF_TEXT_WIDTH")?;
-                let t = bi_str(a, 1, "PDF_TEXT_WIDTH")?.to_string();
+                let i = a_int(a, 0, "PDF_TEXT_WIDTH")?;
+                let t = a_text(a, 1, "PDF_TEXT_WIDTH")?.to_string();
                 Value::Float(self.pdf_d(i, name)?.textbreite(&t).map_err(|e| format!("PDF_TEXT_WIDTH: {}", e))?)
             }
             "pdf_line" => {
-                let i = bi_int(a, 0, "PDF_LINE")?;
-                let (x1, y1) = (bi_num(a, 1, "PDF_LINE")?, bi_num(a, 2, "PDF_LINE")?);
-                let (x2, y2) = (bi_num(a, 3, "PDF_LINE")?, bi_num(a, 4, "PDF_LINE")?);
+                let i = a_int(a, 0, "PDF_LINE")?;
+                let (x1, y1) = (a_num(a, 1, "PDF_LINE")?, a_num(a, 2, "PDF_LINE")?);
+                let (x2, y2) = (a_num(a, 3, "PDF_LINE")?, a_num(a, 4, "PDF_LINE")?);
                 self.pdf_d(i, name)?.linie(x1, y1, x2, y2);
                 Value::Nil
             }
             "pdf_rect" | "pdf_rect_fill" => {
                 let fn_ = if name == "pdf_rect" { "PDF_RECT" } else { "PDF_RECT_FILL" };
-                let i = bi_int(a, 0, fn_)?;
-                let (x, y) = (bi_num(a, 1, fn_)?, bi_num(a, 2, fn_)?);
-                let (b, h) = (bi_num(a, 3, fn_)?, bi_num(a, 4, fn_)?);
+                let i = a_int(a, 0, fn_)?;
+                let (x, y) = (a_num(a, 1, fn_)?, a_num(a, 2, fn_)?);
+                let (b, h) = (a_num(a, 3, fn_)?, a_num(a, 4, fn_)?);
                 self.pdf_d(i, name)?.rechteck(x, y, b, h, name == "pdf_rect_fill");
                 Value::Nil
             }
@@ -739,10 +739,10 @@ impl<'p> Vm<'p> {
                 if a.len() != 5 && a.len() != 6 {
                     return Err(format!("PDF_IMAGE: erwartet 5 bis 6 Argumente, erhalten {}", a.len()));
                 }
-                let i = bi_int(a, 0, "PDF_IMAGE")?;
-                let bild = bi_int(a, 1, "PDF_IMAGE")?;
-                let (x, y, b) = (bi_num(a, 2, "PDF_IMAGE")?, bi_num(a, 3, "PDF_IMAGE")?, bi_num(a, 4, "PDF_IMAGE")?);
-                let h = if a.len() > 5 { bi_num(a, 5, "PDF_IMAGE")? } else { 0.0 };
+                let i = a_int(a, 0, "PDF_IMAGE")?;
+                let bild = a_int(a, 1, "PDF_IMAGE")?;
+                let (x, y, b) = (a_num(a, 2, "PDF_IMAGE")?, a_num(a, 3, "PDF_IMAGE")?, a_num(a, 4, "PDF_IMAGE")?);
+                let h = if a.len() > 5 { a_num(a, 5, "PDF_IMAGE")? } else { 0.0 };
                 #[cfg(feature = "graphics")]
                 {
                     let g = self.gfx.as_ref().ok_or("PDF_IMAGE: kein Bild geladen -- ein Bild kommt aus LOADIMAGE, IMAGE_NEW oder RENDERTARGET_IMAGE")?;
@@ -754,8 +754,8 @@ impl<'p> Vm<'p> {
                 { let _ = (i, bild, x, y, b, h); return Err(crate::bau::fehlt_meldung("pdf_image", "graphics")); }
             }
             "pdf_save" => {
-                let i = bi_int(a, 0, "PDF_SAVE")?;
-                let pfad = bi_str(a, 1, "PDF_SAVE")?.to_string();
+                let i = a_int(a, 0, "PDF_SAVE")?;
+                let pfad = a_text(a, 1, "PDF_SAVE")?.to_string();
                 let bytes = self.pdf_d(i, name)?.bauen().map_err(|e| format!("PDF_SAVE: {}", e))?;
                 std::fs::write(&pfad, &bytes)
                     .map_err(|e| format!("PDF_SAVE: {}: {}", pfad, e))?;
@@ -765,10 +765,10 @@ impl<'p> Vm<'p> {
             // Drucker -- GDI unter Windows, lp unter Unix. `zieldatei` fuer
             // Drucker, die in eine Datei schreiben (Microsoft Print to PDF).
             "pdf_print" => {
-                let i = bi_int(a, 0, "PDF_PRINT")?;
-                let drucker = if a.len() > 1 { bi_str(a, 1, "PDF_PRINT")?.to_string() } else { String::new() };
-                let kopien = if a.len() > 2 { bi_int(a, 2, "PDF_PRINT")? } else { 1 };
-                let ziel = if a.len() > 3 { bi_str(a, 3, "PDF_PRINT")?.to_string() } else { String::new() };
+                let i = a_int(a, 0, "PDF_PRINT")?;
+                let drucker = if a.len() > 1 { a_text(a, 1, "PDF_PRINT")?.to_string() } else { String::new() };
+                let kopien = if a.len() > 2 { a_int(a, 2, "PDF_PRINT")? } else { 1 };
+                let ziel = if a.len() > 3 { a_text(a, 3, "PDF_PRINT")?.to_string() } else { String::new() };
                 if a.len() > 4 { return Err(format!("PDF_PRINT: erwartet 1 bis 4 Argumente, erhalten {}", a.len())); }
                 let doc = self.pdf_d(i, name)?;
                 crate::drucken::drucken(doc, &drucker, kopien, &ziel)?;
@@ -776,9 +776,9 @@ impl<'p> Vm<'p> {
             }
             // PDF_PREVIEW(p, seite[, breite_px]) -> IMAGE: die Seite als Bild.
             "pdf_preview" => {
-                let i = bi_int(a, 0, "PDF_PREVIEW")?;
-                let seite = bi_int(a, 1, "PDF_PREVIEW")?;
-                let breite = if a.len() > 2 { bi_int(a, 2, "PDF_PREVIEW")? as i32 } else { 600 };
+                let i = a_int(a, 0, "PDF_PREVIEW")?;
+                let seite = a_int(a, 1, "PDF_PREVIEW")?;
+                let breite = if a.len() > 2 { a_int(a, 2, "PDF_PREVIEW")? as i32 } else { 600 };
                 let (ops, b_mm, h_mm, schriften) = {
                     let doc = self.pdf_d(i, name)?;
                     let n = doc.seiten.len() as i64;
@@ -805,7 +805,7 @@ impl<'p> Vm<'p> {
                 { let _ = (ops, b_mm, h_mm, breite, schriften); return Err(crate::bau::fehlt_meldung("pdf_preview", "graphics")); }
             }
             "pdf_close" => {
-                crate::handle::freigeben(&mut self.pdf_dok, bi_int(a, 0, "PDF_CLOSE")?, "PDF_CLOSE", "PDF")?;
+                crate::handle::freigeben(&mut self.pdf_dok, a_int(a, 0, "PDF_CLOSE")?, "PDF_CLOSE", "PDF")?;
                 Value::Nil
             }
             _ => return Ok(None),
@@ -844,51 +844,51 @@ impl<'p> Vm<'p> {
         use crate::httpd;
         let v = match name {
             "httpd_start" => {
-                let port = bi_int(a, 0, "HTTPD_START")?;
+                let port = a_int(a, 0, "HTTPD_START")?;
                 let bind = match a.get(1) { Some(Value::Str(s)) => s.to_string(), _ => String::new() };
                 let s = httpd::starten(port, &bind)?;
                 self.httpd_server.push(Some(s));
                 Value::Int((self.httpd_server.len() - 1) as i64)
             }
             "httpd_stop" => {
-                crate::handle::freigeben(&mut self.httpd_server, bi_int(a, 0, "HTTPD_STOP")?, "HTTPD_STOP", "HTTPD")?;
+                crate::handle::freigeben(&mut self.httpd_server, a_int(a, 0, "HTTPD_STOP")?, "HTTPD_STOP", "HTTPD")?;
                 Value::Nil
             }
-            "httpd_port" => { let i = bi_int(a, 0, "HTTPD_PORT")?; Value::Int(self.httpd_srv(i, name)?.port) }
+            "httpd_port" => { let i = a_int(a, 0, "HTTPD_PORT")?; Value::Int(self.httpd_srv(i, name)?.port) }
             "httpd_set_header" => {
-                let i = bi_int(a, 0, "HTTPD_SET_HEADER")?;
-                let n = bi_str(a, 1, "HTTPD_SET_HEADER")?.to_string();
-                let w = bi_str(a, 2, "HTTPD_SET_HEADER")?.to_string();
+                let i = a_int(a, 0, "HTTPD_SET_HEADER")?;
+                let n = a_text(a, 1, "HTTPD_SET_HEADER")?.to_string();
+                let w = a_text(a, 2, "HTTPD_SET_HEADER")?.to_string();
                 httpd::kopfzeile_setzen(self.httpd_srv(i, name)?, &n, &w)?;
                 Value::Nil
             }
             "httpd_accept" => {
-                let i = bi_int(a, 0, "HTTPD_ACCEPT")?;
+                let i = a_int(a, 0, "HTTPD_ACCEPT")?;
                 Value::Bool(httpd::annehmen(self.httpd_srv(i, name)?)?)
             }
             "httpd_method$" => {
-                let i = bi_int(a, 0, "HTTPD_METHOD$")?;
+                let i = a_int(a, 0, "HTTPD_METHOD$")?;
                 Value::str_rc(&Self::httpd_anfrage(self.httpd_srv(i, name)?, "HTTPD_METHOD$")?.methode.clone())
             }
             "httpd_path$" => {
-                let i = bi_int(a, 0, "HTTPD_PATH$")?;
+                let i = a_int(a, 0, "HTTPD_PATH$")?;
                 Value::str_rc(&Self::httpd_anfrage(self.httpd_srv(i, name)?, "HTTPD_PATH$")?.pfad.clone())
             }
             // Der Rumpf, wie er kam (HTTPD_BODY$ dekodiert UTF-8 und ersetzt
             // Unlesbares).
             "httpd_body_bytes" => {
-                let i = bi_int(a, 0, "HTTPD_BODY_BYTES")?;
+                let i = a_int(a, 0, "HTTPD_BODY_BYTES")?;
                 let r = Self::httpd_anfrage(self.httpd_srv(i, name)?, "HTTPD_BODY_BYTES")?;
                 crate::argument::buffer_wert(r.rumpf.clone())
             }
             "httpd_body$" => {
-                let i = bi_int(a, 0, "HTTPD_BODY$")?;
+                let i = a_int(a, 0, "HTTPD_BODY$")?;
                 let r = Self::httpd_anfrage(self.httpd_srv(i, name)?, "HTTPD_BODY$")?;
                 Value::str_rc(String::from_utf8_lossy(&r.rumpf).into_owned())
             }
             "httpd_query$" => {
-                let i = bi_int(a, 0, "HTTPD_QUERY$")?;
-                let k = bi_str(a, 1, "HTTPD_QUERY$")?.to_lowercase();
+                let i = a_int(a, 0, "HTTPD_QUERY$")?;
+                let k = a_text(a, 1, "HTTPD_QUERY$")?.to_lowercase();
                 let r = Self::httpd_anfrage(self.httpd_srv(i, name)?, "HTTPD_QUERY$")?;
                 // Nicht vorhanden -> Leerstring, kein Fehler: was in einer
                 // Adresse steht, ist Benutzereingabe (wie ARG$).
@@ -896,29 +896,29 @@ impl<'p> Vm<'p> {
                                .map(|(_, v)| v.as_str()).unwrap_or(""))
             }
             "httpd_header$" => {
-                let i = bi_int(a, 0, "HTTPD_HEADER$")?;
-                let k = bi_str(a, 1, "HTTPD_HEADER$")?.to_lowercase();
+                let i = a_int(a, 0, "HTTPD_HEADER$")?;
+                let k = a_text(a, 1, "HTTPD_HEADER$")?.to_lowercase();
                 let r = Self::httpd_anfrage(self.httpd_srv(i, name)?, "HTTPD_HEADER$")?;
                 Value::str_rc(r.kopfzeilen.iter().find(|(n, _)| *n == k)
                                .map(|(_, v)| v.as_str()).unwrap_or(""))
             }
             "httpd_send" => {
-                let i = bi_int(a, 0, "HTTPD_SEND")?;
-                let code = bi_int(a, 1, "HTTPD_SEND")?;
-                let typ = bi_str(a, 2, "HTTPD_SEND")?.to_string();
+                let i = a_int(a, 0, "HTTPD_SEND")?;
+                let code = a_int(a, 1, "HTTPD_SEND")?;
+                let typ = a_text(a, 2, "HTTPD_SEND")?.to_string();
                 // Der Rumpf als Text oder BUFFER (Bilder, Downloads; bis 2026.53
                 // nur Text).
                 let inhalt: Vec<u8> = match a.get(3) {
                     Some(Value::Buffer(b)) => b.borrow().clone(),
-                    _ => bi_str(a, 3, "HTTPD_SEND")?.as_bytes().to_vec(),
+                    _ => a_text(a, 3, "HTTPD_SEND")?.as_bytes().to_vec(),
                 };
                 httpd::antworten(self.httpd_srv(i, name)?, code, &typ, &inhalt)?;
                 Value::Nil
             }
             "httpd_send_file" => {
-                let i = bi_int(a, 0, "HTTPD_SEND_FILE")?;
-                let code = bi_int(a, 1, "HTTPD_SEND_FILE")?;
-                let pfad = bi_str(a, 2, "HTTPD_SEND_FILE")?.to_string();
+                let i = a_int(a, 0, "HTTPD_SEND_FILE")?;
+                let code = a_int(a, 1, "HTTPD_SEND_FILE")?;
+                let pfad = a_text(a, 2, "HTTPD_SEND_FILE")?.to_string();
                 let inhalt = crate::builtins::datei_lesen(&pfad, "HTTPD_SEND_FILE")?;
                 let typ = httpd::typ_aus_endung(&pfad);
                 httpd::antworten(self.httpd_srv(i, name)?, code, typ, &inhalt)?;
@@ -931,8 +931,8 @@ impl<'p> Vm<'p> {
                 // (`HTTPD_SEND_FILE(s, 200, "web" + HTTPD_PATH$(s))`) laesst
                 // sich mit `/../../geheim` aus dem Ordner herausfuehren --
                 // dieselbe Lehre wie bei der Zip-Slip-Pruefung.
-                let i = bi_int(a, 0, "HTTPD_SEND_DIR")?;
-                let ordner = bi_str(a, 1, "HTTPD_SEND_DIR")?.to_string();
+                let i = a_int(a, 0, "HTTPD_SEND_DIR")?;
+                let ordner = a_text(a, 1, "HTTPD_SEND_DIR")?.to_string();
                 let start = match a.get(2) { Some(Value::Str(s)) => s.to_string(), _ => "index.html".to_string() };
                 let pfad = Self::httpd_anfrage(self.httpd_srv(i, name)?, "HTTPD_SEND_DIR")?.pfad.clone();
                 let wurzel = std::path::Path::new(&ordner);
@@ -991,10 +991,10 @@ impl<'p> Vm<'p> {
         use crate::mqtt;
         let v = match name {
             "mqtt_connect" => {
-                let host = bi_str(a, 0, "MQTT_CONNECT")?.to_string();
-                let port = bi_int(a, 1, "MQTT_CONNECT")?;
-                let client_id = bi_str(a, 2, "MQTT_CONNECT")?.to_string();
-                let keepalive = if a.len() >= 4 { bi_int(a, 3, "MQTT_CONNECT")? } else { 60 };
+                let host = a_text(a, 0, "MQTT_CONNECT")?.to_string();
+                let port = a_int(a, 1, "MQTT_CONNECT")?;
+                let client_id = a_text(a, 2, "MQTT_CONNECT")?.to_string();
+                let keepalive = if a.len() >= 4 { a_int(a, 3, "MQTT_CONNECT")? } else { 60 };
                 let username = match a.get(4) { Some(Value::Str(s)) => Some(s.to_string()), _ => None };
                 let password = match a.get(5) { Some(Value::Str(s)) => Some(s.to_string()), _ => None };
                 // Der Wille gilt fuer genau diese Verbindung -- auch wenn sie
@@ -1006,11 +1006,11 @@ impl<'p> Vm<'p> {
             }
             // MQTT_WILL(topic$, inhalt$[, retain]) -- vor MQTT_CONNECT
             "mqtt_will" => {
-                let topic = bi_str(a, 0, "MQTT_WILL")?.to_string();
+                let topic = a_text(a, 0, "MQTT_WILL")?.to_string();
                 if topic.is_empty() || topic.contains('#') || topic.contains('+') {
                     return Err("MQTT_WILL: das Topic darf nicht leer sein und keine Platzhalter (# +) enthalten".into());
                 }
-                let inhalt = bi_str(a, 1, "MQTT_WILL")?.as_bytes().to_vec();
+                let inhalt = a_text(a, 1, "MQTT_WILL")?.as_bytes().to_vec();
                 let retain = crate::argument::a_schalter_oder(a, 2, false, "MQTT_WILL")?;
                 self.mqtt_wille = Some(mqtt::Wille { topic, inhalt, retain });
                 Value::Nil
@@ -1018,7 +1018,7 @@ impl<'p> Vm<'p> {
             // NET_SET_TLS_CA(pfad$) (alt MQTT_TLS_CA) -- fuer MQTT, WS und HTTP;
             // "" = wieder die Wurzeln von webpki-roots
             "mqtt_tls_ca" => {
-                let pfad = bi_str(a, 0, "MQTT_TLS_CA")?.to_string();
+                let pfad = a_text(a, 0, "MQTT_TLS_CA")?.to_string();
                 if pfad.is_empty() {
                     self.tls_ca = None;
                 } else {
@@ -1031,7 +1031,7 @@ impl<'p> Vm<'p> {
             }
             "mqtt_disconnect" => {
                 if let Some(mut c) = crate::handle::freigeben(&mut self.mqtt_clients,
-                        bi_int(a, 0, "MQTT_DISCONNECT")?, "MQTT_DISCONNECT", "MQTT_HANDLE")? {
+                        a_int(a, 0, "MQTT_DISCONNECT")?, "MQTT_DISCONNECT", "MQTT_HANDLE")? {
                     mqtt::disconnect(&mut c);
                 }
                 Value::Nil
@@ -1039,40 +1039,40 @@ impl<'p> Vm<'p> {
             // Geschlossen heisst nicht verbunden (FALSE); eine Nummer, die es
             // nie gab, ist ein Fehler (Handle-Regel; bis 2026.53 FALSE).
             "mqtt_is_connected" => {
-                let i = bi_int(a, 0, "MQTT_IS_CONNECTED")?;
+                let i = a_int(a, 0, "MQTT_IS_CONNECTED")?;
                 Value::Bool(crate::handle::zustand(&self.mqtt_clients, i, "MQTT_IS_CONNECTED", "MQTT_HANDLE")?.is_some_and(mqtt::is_connected))
             }
             "mqtt_publish" => {
                 // Die Nutzlast als Text (UTF-8) oder als BUFFER, wie sie ist
                 // (Bericht A13; bis 2026.53 nur Text).
-                let i = bi_int(a, 0, "MQTT_PUBLISH")?; let topic = bi_str(a, 1, "MQTT_PUBLISH")?.to_string();
+                let i = a_int(a, 0, "MQTT_PUBLISH")?; let topic = a_text(a, 1, "MQTT_PUBLISH")?.to_string();
                 let payload: Vec<u8> = match a.get(2) {
                     Some(Value::Buffer(b)) => b.borrow().clone(),
-                    _ => bi_str(a, 2, "MQTT_PUBLISH")?.as_bytes().to_vec(),
+                    _ => a_text(a, 2, "MQTT_PUBLISH")?.as_bytes().to_vec(),
                 };
-                let retain = if a.len() >= 4 { bi_bool(a, 3, "MQTT_PUBLISH")? } else { false };
-                let qos = mqtt::qos_pruefen("MQTT_PUBLISH", if a.len() >= 5 { bi_int(a, 4, "MQTT_PUBLISH")? } else { 0 })?;
+                let retain = if a.len() >= 4 { a_schalter(a, 3, "MQTT_PUBLISH")? } else { false };
+                let qos = mqtt::qos_pruefen("MQTT_PUBLISH", if a.len() >= 5 { a_int(a, 4, "MQTT_PUBLISH")? } else { 0 })?;
                 Value::Bool(mqtt::publish(self.mqtt_client(i, name)?, &topic, &payload, retain, qos))
             }
             "mqtt_subscribe" => {
-                let i = bi_int(a, 0, "MQTT_SUBSCRIBE")?; let topic = bi_str(a, 1, "MQTT_SUBSCRIBE")?.to_string();
-                let qos = mqtt::qos_pruefen("MQTT_SUBSCRIBE", if a.len() >= 3 { bi_int(a, 2, "MQTT_SUBSCRIBE")? } else { 0 })?;
+                let i = a_int(a, 0, "MQTT_SUBSCRIBE")?; let topic = a_text(a, 1, "MQTT_SUBSCRIBE")?.to_string();
+                let qos = mqtt::qos_pruefen("MQTT_SUBSCRIBE", if a.len() >= 3 { a_int(a, 2, "MQTT_SUBSCRIBE")? } else { 0 })?;
                 Value::Bool(mqtt::subscribe(self.mqtt_client(i, name)?, &topic, qos))
             }
             "mqtt_unsubscribe" => {
-                let i = bi_int(a, 0, "MQTT_UNSUBSCRIBE")?; let topic = bi_str(a, 1, "MQTT_UNSUBSCRIBE")?.to_string();
+                let i = a_int(a, 0, "MQTT_UNSUBSCRIBE")?; let topic = a_text(a, 1, "MQTT_UNSUBSCRIBE")?.to_string();
                 Value::Bool(mqtt::unsubscribe(self.mqtt_client(i, name)?, &topic))
             }
-            "mqtt_pending" => { let i = bi_int(a, 0, "MQTT_PENDING")?; Value::Int(mqtt::pending(self.mqtt_client(i, name)?) as i64) }
+            "mqtt_pending" => { let i = a_int(a, 0, "MQTT_PENDING")?; Value::Int(mqtt::pending(self.mqtt_client(i, name)?) as i64) }
             "mqtt_flush" => {
-                let i = bi_int(a, 0, "MQTT_FLUSH")?;
+                let i = a_int(a, 0, "MQTT_FLUSH")?;
                 let ms = if a.len() >= 2 { crate::argument::a_frist_i64(a, 1, "MQTT_FLUSH")? } else { 2000 };
                 Value::Bool(mqtt::flush(self.mqtt_client(i, name)?, ms)?)
             }
-            "mqtt_update" => { let i = bi_int(a, 0, "MQTT_UPDATE")?; mqtt::update(self.mqtt_client(i, name)?)?; Value::Nil }
-            "mqtt_next_message" => { let i = bi_int(a, 0, "MQTT_NEXT_MESSAGE")?; Value::Bool(mqtt::next_message(self.mqtt_client(i, name)?)) }
-            "mqtt_message_topic" => { let i = bi_int(a, 0, "MQTT_MESSAGE_TOPIC")?; Value::str_rc(mqtt::message_topic(self.mqtt_client(i, name)?)) }
-            "mqtt_message_payload" => { let i = bi_int(a, 0, "MQTT_MESSAGE_PAYLOAD")?; Value::str_rc(mqtt::message_payload(self.mqtt_client(i, name)?)) }
+            "mqtt_update" => { let i = a_int(a, 0, "MQTT_UPDATE")?; mqtt::update(self.mqtt_client(i, name)?)?; Value::Nil }
+            "mqtt_next_message" => { let i = a_int(a, 0, "MQTT_NEXT_MESSAGE")?; Value::Bool(mqtt::next_message(self.mqtt_client(i, name)?)) }
+            "mqtt_message_topic" => { let i = a_int(a, 0, "MQTT_MESSAGE_TOPIC")?; Value::str_rc(mqtt::message_topic(self.mqtt_client(i, name)?)) }
+            "mqtt_message_payload" => { let i = a_int(a, 0, "MQTT_MESSAGE_PAYLOAD")?; Value::str_rc(mqtt::message_payload(self.mqtt_client(i, name)?)) }
             _ => return Ok(None),
         };
         Ok(Some(v))
@@ -1135,7 +1135,7 @@ impl<'p> Vm<'p> {
                 "{}: erwartet 2 bis 4 Argumente, erhalten {}",
                 fn_, a.len()));
         }
-        let mut anfrage = crate::html::Anfrage::neu(bi_str(a, 0, fn_)?, bi_str(a, 1, fn_)?); anfrage.ca = self.tls_ca.clone();
+        let mut anfrage = crate::html::Anfrage::neu(a_text(a, 0, fn_)?, a_text(a, 1, fn_)?); anfrage.ca = self.tls_ca.clone();
         anfrage.timeout = self.http_timeout;
         // Rumpf: Text ODER Bytes. NIL/weggelassen = kein Rumpf.
         anfrage.body = match a.get(2) {
@@ -1171,16 +1171,16 @@ impl<'p> Vm<'p> {
         use crate::html;
         let v = match name {
             "http_get" => {
-                let mut anfrage = html::Anfrage::neu("GET", bi_str(a, 0, "HTTP_GET")?); anfrage.ca = self.tls_ca.clone();
+                let mut anfrage = html::Anfrage::neu("GET", a_text(a, 0, "HTTP_GET")?); anfrage.ca = self.tls_ca.clone();
                 anfrage.timeout = self.http_timeout;
                 anfrage.header = self.http_default_header.clone();
                 let r = html::http_request(&anfrage);
                 self.http_antwort("HTTP_GET", r)?
             }
             "http_post" => {
-                let mut anfrage = html::Anfrage::neu("POST", bi_str(a, 0, "HTTP_POST")?); anfrage.ca = self.tls_ca.clone();
+                let mut anfrage = html::Anfrage::neu("POST", a_text(a, 0, "HTTP_POST")?); anfrage.ca = self.tls_ca.clone();
                 anfrage.timeout = self.http_timeout;
-                anfrage.body = bi_str(a, 1, "HTTP_POST")?.as_bytes().to_vec();
+                anfrage.body = a_text(a, 1, "HTTP_POST")?.as_bytes().to_vec();
                 anfrage.header = self.http_default_header.clone();
                 anfrage.header.push(("Content-Type".to_string(),
                                      "application/x-www-form-urlencoded; charset=utf-8".to_string()));
@@ -1202,7 +1202,7 @@ impl<'p> Vm<'p> {
                 Value::Buffer(Rc::new(RefCell::new(self.http_body.clone())))
             }
             "http_timeout" => {
-                let s = bi_int(a, 0, "HTTP_TIMEOUT")?;
+                let s = a_int(a, 0, "HTTP_TIMEOUT")?;
                 // Obergrenze, damit ein vertipptes HTTP_TIMEOUT(600000) das
                 // Programm nicht faktisch fuer immer haengen laesst.
                 if !(1..=600).contains(&s) {
@@ -1219,8 +1219,8 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "http_set_header" => {
-                let k = bi_str(a, 0, "HTTP_SET_HEADER")?.to_string();
-                let v = bi_str(a, 1, "HTTP_SET_HEADER")?.to_string();
+                let k = a_text(a, 0, "HTTP_SET_HEADER")?.to_string();
+                let v = a_text(a, 1, "HTTP_SET_HEADER")?.to_string();
                 // Sofort pruefen statt erst beim naechsten Aufruf: der Fehler
                 // gehoert an die Zeile, in der die Kopfzeile gesetzt wird.
                 html::pruefe_header(&k, &v)?;
@@ -1236,10 +1236,10 @@ impl<'p> Vm<'p> {
             }
             "http_clear_headers" => { self.http_default_header.clear(); Value::Nil }
             "http_download" => {
-                let mut anfrage = html::Anfrage::neu("GET", bi_str(a, 0, "HTTP_DOWNLOAD")?); anfrage.ca = self.tls_ca.clone();
+                let mut anfrage = html::Anfrage::neu("GET", a_text(a, 0, "HTTP_DOWNLOAD")?); anfrage.ca = self.tls_ca.clone();
                 anfrage.timeout = self.http_timeout;
                 anfrage.header = self.http_default_header.clone();
-                let path = bi_str(a, 1, "HTTP_DOWNLOAD")?.to_string();
+                let path = a_text(a, 1, "HTTP_DOWNLOAD")?.to_string();
                 // Der Rumpf liegt in der Datei, nicht im Speicher: HTTP_BYTES
                 // ist danach leer statt der Rumpf der VORIGEN Anfrage.
                 self.http_body.clear();
@@ -1251,14 +1251,14 @@ impl<'p> Vm<'p> {
             }
             // --- Abrufe im Hintergrund: starten, nachsehen, abholen ---
             "http_get_start" => {
-                let mut anfrage = html::Anfrage::neu("GET", bi_str(a, 0, "HTTP_GET_START")?); anfrage.ca = self.tls_ca.clone();
+                let mut anfrage = html::Anfrage::neu("GET", a_text(a, 0, "HTTP_GET_START")?); anfrage.ca = self.tls_ca.clone();
                 anfrage.timeout = self.http_timeout;
                 anfrage.header = self.http_default_header.clone();
                 Value::Int(self.http_abruf_starten(anfrage))
             }
-            "http_ready" => Value::Bool(self.http_abrufe.fertig(bi_int(a, 0, "HTTP_READY")?, "HTTP_READY")?),
+            "http_ready" => Value::Bool(self.http_abrufe.fertig(a_int(a, 0, "HTTP_READY")?, "HTTP_READY")?),
             "http_result" => {
-                let id = bi_int(a, 0, "HTTP_RESULT")?;
+                let id = a_int(a, 0, "HTTP_RESULT")?;
                 match self.http_abrufe.abholen(id, "HTTP_RESULT")? {
                     Some(r) => self.http_antwort("HTTP_RESULT", r)?,
                     // Abholen ohne vorheriges HTTP_READY ist der haeufigste
@@ -1267,21 +1267,21 @@ impl<'p> Vm<'p> {
                         "HTTP_RESULT: Abruf {} ist noch nicht fertig -- erst HTTP_READY({}) abfragen", id, id)),
                 }
             }
-            "http_cancel" => { self.http_abrufe.abbrechen(bi_int(a, 0, "HTTP_CANCEL")?, "HTTP_CANCEL")?; Value::Nil }
+            "http_cancel" => { self.http_abrufe.abbrechen(a_int(a, 0, "HTTP_CANCEL")?, "HTTP_CANCEL")?; Value::Nil }
             "http_pending" => Value::Int(self.http_abrufe.offen()),
-            "http_url$" => Value::str_rc(&self.http_abrufe.was(bi_int(a, 0, "HTTP_URL$")?)),
+            "http_url$" => Value::str_rc(&self.http_abrufe.was(a_int(a, 0, "HTTP_URL$")?)),
 
             "http_status" => Value::Int(self.http_status),
             "http_header" => {
-                let n = bi_str(a, 0, "HTTP_HEADER")?.to_lowercase();
+                let n = a_text(a, 0, "HTTP_HEADER")?.to_lowercase();
                 Value::str_rc(self.http_headers.iter().find(|(k, _)| *k == n).map(|(_, v)| v.as_str()).unwrap_or(""))
             }
-            "url_encode" => Value::str_rc(html::url_encode(bi_str(a, 0, "URL_ENCODE")?)),
-            "url_decode" => Value::str_rc(&crate::kodierung::prozent_streng(bi_str(a, 0, "URL_DECODE")?, "URL_DECODE")?),
-            "html_text" => Value::str_rc(html::html_text(bi_str(a, 0, "HTML_TEXT")?)),
-            "html_get_attr" => Value::str_rc(html::html_get_attr(bi_str(a, 0, "HTML_GET_ATTR")?, bi_str(a, 1, "HTML_GET_ATTR")?)),
+            "url_encode" => Value::str_rc(html::url_encode(a_text(a, 0, "URL_ENCODE")?)),
+            "url_decode" => Value::str_rc(&crate::kodierung::prozent_streng(a_text(a, 0, "URL_DECODE")?, "URL_DECODE")?),
+            "html_text" => Value::str_rc(html::html_text(a_text(a, 0, "HTML_TEXT")?)),
+            "html_get_attr" => Value::str_rc(html::html_get_attr(a_text(a, 0, "HTML_GET_ATTR")?, a_text(a, 1, "HTML_GET_ATTR")?)),
             "html_find_all" => {
-                let items = html::html_find_all(bi_str(a, 0, "HTML_FIND_ALL")?, bi_str(a, 1, "HTML_FIND_ALL")?);
+                let items = html::html_find_all(a_text(a, 0, "HTML_FIND_ALL")?, a_text(a, 1, "HTML_FIND_ALL")?);
                 let n = items.len() as i64;
                 let mut arr = DhArray::new("string".to_string(), vec![n], || Value::str_rc(""));
                 for (i, s) in items.into_iter().enumerate() { arr.cells.set(i, Value::str_rc(&s)); }
@@ -1316,14 +1316,14 @@ impl<'p> Vm<'p> {
         use crate::cloud;
         let v = match name {
             "cloud_configure" => {
-                self.cloud_base_url = bi_str(a, 0, "CLOUD_CONFIGURE")?.to_string();
-                self.cloud_api_key = bi_str(a, 1, "CLOUD_CONFIGURE")?.to_string();
+                self.cloud_base_url = a_text(a, 0, "CLOUD_CONFIGURE")?.to_string();
+                self.cloud_api_key = a_text(a, 1, "CLOUD_CONFIGURE")?.to_string();
                 Value::Nil
             }
             "cloud_save" => {
                 self.cloud_require_configured("CLOUD_SAVE")?;
-                let player_id = bi_str(a, 0, "CLOUD_SAVE")?.to_string();
-                let data = bi_str(a, 1, "CLOUD_SAVE")?.to_string();
+                let player_id = a_text(a, 0, "CLOUD_SAVE")?.to_string();
+                let data = a_text(a, 1, "CLOUD_SAVE")?.to_string();
                 self.cloud_last_error.clear();
                 match cloud::save_upload(&self.cloud_base_url, &self.cloud_api_key, &player_id, &data) {
                     Ok(()) => Value::Bool(true),
@@ -1332,7 +1332,7 @@ impl<'p> Vm<'p> {
             }
             "cloud_load" => {
                 self.cloud_require_configured("CLOUD_LOAD")?;
-                let player_id = bi_str(a, 0, "CLOUD_LOAD")?.to_string();
+                let player_id = a_text(a, 0, "CLOUD_LOAD")?.to_string();
                 self.cloud_last_error.clear();
                 match cloud::save_download(&self.cloud_base_url, &self.cloud_api_key, &player_id) {
                     Ok(Some(data)) => Value::str_rc(&data),
@@ -1343,10 +1343,10 @@ impl<'p> Vm<'p> {
             "cloud_last_error$" => Value::str_rc(&self.cloud_last_error),
             "leaderboard_submit" => {
                 self.cloud_require_configured("LEADERBOARD_SUBMIT")?;
-                let board = bi_str(a, 0, "LEADERBOARD_SUBMIT")?.to_string();
-                let pname = bi_str(a, 1, "LEADERBOARD_SUBMIT")?.to_string();
-                let score = bi_num(a, 2, "LEADERBOARD_SUBMIT")?;
-                let best_low = if a.len() >= 4 { bi_bool(a, 3, "LEADERBOARD_SUBMIT")? } else { false };
+                let board = a_text(a, 0, "LEADERBOARD_SUBMIT")?.to_string();
+                let pname = a_text(a, 1, "LEADERBOARD_SUBMIT")?.to_string();
+                let score = a_num(a, 2, "LEADERBOARD_SUBMIT")?;
+                let best_low = if a.len() >= 4 { a_schalter(a, 3, "LEADERBOARD_SUBMIT")? } else { false };
                 self.cloud_last_error.clear();
                 match cloud::leaderboard_submit(&self.cloud_base_url, &self.cloud_api_key, &board, &pname, score, best_low) {
                     Ok(updated) => Value::Bool(updated),
@@ -1355,9 +1355,9 @@ impl<'p> Vm<'p> {
             }
             "leaderboard_fetch" => {
                 self.cloud_require_configured("LEADERBOARD_FETCH")?;
-                let board = bi_str(a, 0, "LEADERBOARD_FETCH")?.to_string();
-                let n = bi_int(a, 1, "LEADERBOARD_FETCH")?;
-                let ascending = if a.len() >= 3 { bi_bool(a, 2, "LEADERBOARD_FETCH")? } else { false };
+                let board = a_text(a, 0, "LEADERBOARD_FETCH")?.to_string();
+                let n = a_int(a, 1, "LEADERBOARD_FETCH")?;
+                let ascending = if a.len() >= 3 { a_schalter(a, 2, "LEADERBOARD_FETCH")? } else { false };
                 self.cloud_last_error.clear();
                 let entries = match cloud::leaderboard_fetch(&self.cloud_base_url, &self.cloud_api_key, &board, n, ascending) {
                     Ok(e) => e,
@@ -1397,20 +1397,20 @@ impl<'p> Vm<'p> {
         use crate::websocket as ws;
         fn puffer(v: Vec<u8>) -> Value { Value::Buffer(Rc::new(RefCell::new(v))) }
         macro_rules! vb { ($f:expr) => {
-            Self::handle_get_mut(&mut self.ws_verbindungen, bi_int(a, 0, $f)?, $f, "WEBSOCKET", "WS_CLOSE")?
+            Self::handle_get_mut(&mut self.ws_verbindungen, a_int(a, 0, $f)?, $f, "WEBSOCKET", "WS_CLOSE")?
         }; }
         macro_rules! srv { ($f:expr) => {
-            Self::handle_get_mut(&mut self.ws_server, bi_int(a, 0, $f)?, $f, "WS_SERVER", "WS_STOP")?
+            Self::handle_get_mut(&mut self.ws_server, a_int(a, 0, $f)?, $f, "WS_SERVER", "WS_STOP")?
         }; }
         let v = match name {
             "ws_connect" => {
-                let url = bi_str(a, 0, "WS_CONNECT")?.to_string();
+                let url = a_text(a, 0, "WS_CONNECT")?.to_string();
                 self.ws_verbindungen.push(Some(ws::verbinden(&url, self.tls_ca.as_deref())?));
                 Value::Int((self.ws_verbindungen.len() - 1) as i64)
             }
             "ws_listen" => {
-                let port = bi_int(a, 0, "WS_LISTEN")?;
-                let bind = if a.len() >= 2 { bi_str(a, 1, "WS_LISTEN")?.to_string() } else { "0.0.0.0".to_string() };
+                let port = a_int(a, 0, "WS_LISTEN")?;
+                let bind = if a.len() >= 2 { a_text(a, 1, "WS_LISTEN")?.to_string() } else { "0.0.0.0".to_string() };
                 self.ws_server.push(Some(ws::lauschen(port, &bind)?));
                 Value::Int((self.ws_server.len() - 1) as i64)
             }
@@ -1421,7 +1421,7 @@ impl<'p> Vm<'p> {
                     None => Value::Int(-1),
                 }
             }
-            "ws_stop" => { crate::handle::freigeben(&mut self.ws_server, bi_int(a, 0, "WS_STOP")?, "WS_STOP", "WS_SERVER")?; Value::Nil }
+            "ws_stop" => { crate::handle::freigeben(&mut self.ws_server, a_int(a, 0, "WS_STOP")?, "WS_STOP", "WS_SERVER")?; Value::Nil }
             "ws_send" => {
                 const F: &str = "WS_SEND";
                 let (daten, binaer) = match a.get(1) {
@@ -1441,7 +1441,7 @@ impl<'p> Vm<'p> {
             "ws_message_bytes" => puffer(vb!("WS_MESSAGE_BYTES").aktuell().map(|n| n.daten.clone()).unwrap_or_default()),
             "ws_is_binary" => Value::Bool(vb!("WS_IS_BINARY").aktuell().map_or(false, |n| n.binaer)),
             "ws_pending" => Value::Int(vb!("WS_PENDING").wartend() as i64),
-            "ws_connected" => Value::Bool(crate::handle::zustand_mut(&mut self.ws_verbindungen, bi_int(a, 0, "WS_CONNECTED")?, "WS_CONNECTED", "WEBSOCKET")?.is_some_and(|v| v.offen())),
+            "ws_connected" => Value::Bool(crate::handle::zustand_mut(&mut self.ws_verbindungen, a_int(a, 0, "WS_CONNECTED")?, "WS_CONNECTED", "WEBSOCKET")?.is_some_and(|v| v.offen())),
             "ws_ping" => Value::Bool(vb!("WS_PING").ping()),
             "ws_path$" => Value::str_rc(vb!("WS_PATH$").pfad.clone()),
             "ws_peer$" => Value::str_rc(vb!("WS_PEER$").gegenstelle.clone()),
@@ -1449,12 +1449,12 @@ impl<'p> Vm<'p> {
             "ws_close_reason$" => Value::str_rc(vb!("WS_CLOSE_REASON$").schliess_grund.clone()),
             "ws_close" => {
                 const F: &str = "WS_CLOSE";
-                let code = if a.len() >= 2 { bi_int(a, 1, F)? } else { 1000 };
+                let code = if a.len() >= 2 { a_int(a, 1, F)? } else { 1000 };
                 if !(1000..=4999).contains(&code) || matches!(code, 1004..=1006 | 1015) {
                     return Err(format!("{}: Code {} ist nicht erlaubt (1000 normal, 1001 weg, 4000..4999 eigene)", F, code));
                 }
-                let grund = if a.len() >= 3 { bi_str(a, 2, F)?.to_string() } else { String::new() };
-                let i = bi_int(a, 0, F)?;
+                let grund = if a.len() >= 3 { a_text(a, 2, F)?.to_string() } else { String::new() };
+                let i = a_int(a, 0, F)?;
                 vb!(F).schliessen(code as u16, &grund);
                 let _ = i;
                 Value::Nil
@@ -1467,24 +1467,24 @@ impl<'p> Vm<'p> {
     pub(super) fn try_osc(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
         use crate::osc;
         macro_rules! anschluss { ($f:expr) => {
-            Self::handle_get_mut(&mut self.osc_anschluesse, bi_int(a, 0, $f)?, $f, "OSC", "OSC_CLOSE")?
+            Self::handle_get_mut(&mut self.osc_anschluesse, a_int(a, 0, $f)?, $f, "OSC", "OSC_CLOSE")?
         }; }
         let v = match name {
             "osc_open" => {
-                let port = if a.is_empty() { 0 } else { bi_int(a, 0, "OSC_OPEN")? };
-                let bind = if a.len() >= 2 { bi_str(a, 1, "OSC_OPEN")?.to_string() } else { "0.0.0.0".to_string() };
+                let port = if a.is_empty() { 0 } else { a_int(a, 0, "OSC_OPEN")? };
+                let bind = if a.len() >= 2 { a_text(a, 1, "OSC_OPEN")?.to_string() } else { "0.0.0.0".to_string() };
                 self.osc_anschluesse.push(Some(osc::oeffnen(port, &bind)?));
                 Value::Int((self.osc_anschluesse.len() - 1) as i64)
             }
-            "osc_close" => { crate::handle::freigeben(&mut self.osc_anschluesse, bi_int(a, 0, "OSC_CLOSE")?, "OSC_CLOSE", "OSC")?; Value::Nil }
+            "osc_close" => { crate::handle::freigeben(&mut self.osc_anschluesse, a_int(a, 0, "OSC_CLOSE")?, "OSC_CLOSE", "OSC")?; Value::Nil }
             "osc_port" => Value::Int(anschluss!("OSC_PORT").port as i64),
             "osc_send" => {
                 const F: &str = "OSC_SEND";
                 if a.len() < 4 { return Err(crate::vm::falsche_argumente(F, a.len())); }
-                let host = bi_str(a, 1, F)?.to_string();
-                let port = bi_int(a, 2, F)?;
+                let host = a_text(a, 1, F)?.to_string();
+                let port = a_int(a, 2, F)?;
                 crate::argument::port(port, F, false)?;
-                let adresse = bi_str(a, 3, F)?.to_string();
+                let adresse = a_text(a, 3, F)?.to_string();
                 if !adresse.starts_with('/') { return Err(format!("{}: eine OSC-Adresse beginnt mit /, nicht {:?}", F, adresse)); }
                 let mut werte = Vec::new();
                 for (k, w) in a[4..].iter().enumerate() {
@@ -1508,7 +1508,7 @@ impl<'p> Vm<'p> {
             "osc_count" => Value::Int(anschluss!("OSC_COUNT").aktuell().map_or(0, |(n, _)| n.werte.len() as i64)),
             "osc_arg" => {
                 const F: &str = "OSC_ARG";
-                let i = bi_int(a, 1, F)?;
+                let i = a_int(a, 1, F)?;
                 let werte = anschluss!(F).aktuell().map(|(n, _)| n.werte.clone()).unwrap_or_default();
                 let w = usize::try_from(i).ok().and_then(|i| werte.get(i))
                     .ok_or_else(|| format!("{}: Wert {} gibt es nicht -- die Nachricht hat {} (gezaehlt ab 0)", F, i, werte.len()))?;
@@ -1532,8 +1532,8 @@ impl<'p> Vm<'p> {
             "osc_sender$" => Value::str_rc(anschluss!("OSC_SENDER$").aktuell().map(|(_, s)| s.ip().to_string()).unwrap_or_default()),
             "osc_sender_port" => Value::Int(anschluss!("OSC_SENDER_PORT").aktuell().map_or(0, |(_, s)| s.port() as i64)),
             "osc_match" => {
-                let m = bi_str(a, 0, "OSC_MATCH")?.to_string();
-                let ad = bi_str(a, 1, "OSC_MATCH")?.to_string();
+                let m = a_text(a, 0, "OSC_MATCH")?.to_string();
+                let ad = a_text(a, 1, "OSC_MATCH")?.to_string();
                 Value::Bool(osc::passt(&m, &ad))
             }
             _ => return Ok(None),
@@ -1544,24 +1544,24 @@ impl<'p> Vm<'p> {
     pub(super) fn try_mdns(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
         use crate::mdns;
         fn frist(a: &[Value], i: usize, f: &str, vorgabe: i64) -> R<u64> {
-            let ms = if a.len() > i { bi_int(a, i, f)? } else { vorgabe };
+            let ms = if a.len() > i { a_int(a, i, f)? } else { vorgabe };
             if !(50..=30000).contains(&ms) { return Err(format!("{}: Wartezeit {} ms ausserhalb 50..30000", f, ms)); }
             Ok(ms as u64)
         }
         macro_rules! dienst { ($f:expr) => {{
-            let i = bi_int(a, 0, $f)?;
+            let i = a_int(a, 0, $f)?;
             let n = self.mdns_dienste.len();
             usize::try_from(i).ok().and_then(|i| self.mdns_dienste.get(i))
                 .ok_or_else(|| format!("{}: Dienst {} gibt es nicht -- die letzte Suche fand {} (gezaehlt ab 0)", $f, i, n))?
         }}; }
         let v = match name {
             "mdns_resolve$" => {
-                let n = bi_str(a, 0, "MDNS_RESOLVE$")?.to_string();
+                let n = a_text(a, 0, "MDNS_RESOLVE$")?.to_string();
                 let ms = frist(a, 1, "MDNS_RESOLVE$", 1500)?;
                 Value::str_rc(mdns::aufloesen(&n, ms)?)
             }
             "mdns_browse" => {
-                let d = bi_str(a, 0, "MDNS_BROWSE")?.to_string();
+                let d = a_text(a, 0, "MDNS_BROWSE")?.to_string();
                 if !d.starts_with('_') { return Err(format!("MDNS_BROWSE: ein Diensttyp sieht aus wie \"_http._tcp\", nicht {:?}", d)); }
                 let ms = frist(a, 1, "MDNS_BROWSE", 2000)?;
                 self.mdns_typ = mdns::lokal(&d);
@@ -1573,19 +1573,19 @@ impl<'p> Vm<'p> {
             "mdns_service_address$" => Value::str_rc(dienst!("MDNS_SERVICE_ADDRESS$").adresse.clone()),
             "mdns_service_port" => Value::Int(dienst!("MDNS_SERVICE_PORT").port as i64),
             "mdns_service_txt$" => {
-                let k = bi_str(a, 1, "MDNS_SERVICE_TXT$")?.to_string();
+                let k = a_text(a, 1, "MDNS_SERVICE_TXT$")?.to_string();
                 let d = dienst!("MDNS_SERVICE_TXT$");
                 Value::str_rc(d.txt.iter().find(|(n, _)| n.eq_ignore_ascii_case(&k)).map(|(_, w)| w.clone()).unwrap_or_default())
             }
             "mdns_announce" => {
                 const F: &str = "MDNS_ANNOUNCE";
-                let n = bi_str(a, 0, F)?.to_string();
-                let d = bi_str(a, 1, F)?.to_string();
-                let port = bi_int(a, 2, F)?;
+                let n = a_text(a, 0, F)?.to_string();
+                let d = a_text(a, 1, F)?.to_string();
+                let port = a_int(a, 2, F)?;
                 crate::argument::port(port, F, false)?;
                 if n.is_empty() || n.contains('.') { return Err(format!("{}: der Name darf nicht leer sein und keinen Punkt enthalten, nicht {:?}", F, n)); }
                 if !d.starts_with('_') { return Err(format!("{}: ein Diensttyp sieht aus wie \"_http._tcp\", nicht {:?}", F, d)); }
-                let txt = if a.len() >= 4 { mdns::txt_aus_text(bi_str(a, 3, F)?) } else { Vec::new() };
+                let txt = if a.len() >= 4 { mdns::txt_aus_text(a_text(a, 3, F)?) } else { Vec::new() };
                 let host: String = n.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c.to_ascii_lowercase() } else { '-' }).collect();
                 let ank = mdns::Ankuendigung { name: n, dienst: mdns::lokal(&d), host: mdns::lokal(&host), port: port as u16, txt };
                 if self.mdns_antworter.is_none() { self.mdns_antworter = Some(mdns::antworter_starten()?); }
@@ -1619,8 +1619,8 @@ impl<'p> Vm<'p> {
     pub(super) fn try_hintergrund_db(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
         let v = match name {
             "db_query_start" => {
-                let datei = bi_str(a, 0, "DB_QUERY_START")?.to_string();
-                let sql = bi_str(a, 1, "DB_QUERY_START")?.to_string();
+                let datei = a_text(a, 0, "DB_QUERY_START")?.to_string();
+                let sql = a_text(a, 1, "DB_QUERY_START")?.to_string();
                 let params = db_params(a.get(2..).unwrap_or(&[]), "DB_QUERY_START")?;
                 let kurz = sql.chars().take(40).collect::<String>();
                 Value::Int(self.db_auftraege.start(&kurz, move || {
@@ -1630,9 +1630,9 @@ impl<'p> Vm<'p> {
                     conn.query(&sql, &params, "DB_QUERY_START")
                 }))
             }
-            "db_query_ready" => Value::Bool(self.db_auftraege.fertig(bi_int(a, 0, "DB_QUERY_READY")?, "DB_QUERY_READY")?),
+            "db_query_ready" => Value::Bool(self.db_auftraege.fertig(a_int(a, 0, "DB_QUERY_READY")?, "DB_QUERY_READY")?),
             "db_query_result" => {
-                let id = bi_int(a, 0, "DB_QUERY_RESULT")?;
+                let id = a_int(a, 0, "DB_QUERY_RESULT")?;
                 match self.db_auftraege.abholen(id, "DB_QUERY_RESULT")? {
                     Some(Ok(res)) => {
                         self.db_results.push(res);
@@ -1643,7 +1643,7 @@ impl<'p> Vm<'p> {
                         "DB_QUERY_RESULT: Auftrag {} ist noch nicht fertig -- erst DB_QUERY_READY({}) abfragen", id, id)),
                 }
             }
-            "db_query_cancel" => { self.db_auftraege.abbrechen(bi_int(a, 0, "DB_QUERY_CANCEL")?, "DB_QUERY_CANCEL")?; Value::Nil }
+            "db_query_cancel" => { self.db_auftraege.abbrechen(a_int(a, 0, "DB_QUERY_CANCEL")?, "DB_QUERY_CANCEL")?; Value::Nil }
             "db_query_pending" => Value::Int(self.db_auftraege.offen()),
             _ => return Ok(None),
         };

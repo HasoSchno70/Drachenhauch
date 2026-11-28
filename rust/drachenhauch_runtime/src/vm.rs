@@ -333,10 +333,10 @@ fn vm_top(stack: &[Value]) -> R<&Value> {
         .ok_or_else(|| "VM: Stack underflow (kaputter/inkompatibler Bytecode?)".to_string())
 }
 
-// Arg-Helfer fuer die Modul-Dispatcher (db/net/html/serial/usb/wifi/bt) --
-// die Regeln stehen in `argument.rs`.
-fn bi_int(a: &[Value], i: usize, fn_: &str) -> R<i64> { crate::argument::a_int(a, i, fn_) }
-fn bi_str<'x>(a: &'x [Value], i: usize, fn_: &str) -> R<&'x str> { crate::argument::a_text(a, i, fn_) }
+// Die Argument-Regeln fuer alle Familien (argument.rs) -- bis Pruefrunde 2
+// hiessen sie hier bi_int/bi_str/bi_num/bi_bool (Bericht 2, G6).
+#[allow(unused_imports)]
+pub(crate) use crate::argument::{a_int, a_num, a_schalter, a_text};
 thread_local! {
     /// (geschriebener Name, Name im Index) des letzten umbenannten Fehlers.
     pub(crate) static ZULETZT_UMBENANNT: std::cell::RefCell<Option<(String, String)>> = const { std::cell::RefCell::new(None) };
@@ -374,13 +374,10 @@ pub(crate) fn builtin_name_einsetzen(e: String, alt: &str, neu: &str) -> String 
 /// an Stelle `i` -- ohne es None (der Befehl bleibt dann beim Text).
 fn code_basis(a: &[Value], i: usize, fn_: &str) -> R<Option<std::path::PathBuf>> {
     if a.len() <= i { return Ok(None); }
-    let b = bi_str(a, i, fn_)?;
+    let b = a_text(a, i, fn_)?;
     Ok(Some(if b.is_empty() { std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")) }
             else { std::path::PathBuf::from(b) }))
 }
-fn bi_num(a: &[Value], i: usize, fn_: &str) -> R<f64> { crate::argument::a_num(a, i, fn_) }
-/// Ein Schalter: BOOLEAN oder Zahl (`argument::schalter`).
-fn bi_bool(a: &[Value], i: usize, fn_: &str) -> R<bool> { crate::argument::a_schalter(a, i, fn_) }
 #[cfg(feature = "db")]
 fn db_params(args: &[Value], fn_: &str) -> R<Vec<crate::db::Param>> {
     args.iter().map(|v| crate::db::dh_to_sql(v, fn_)).collect()
