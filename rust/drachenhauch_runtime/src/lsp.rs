@@ -1531,18 +1531,12 @@ fn uri_zu_pfad(uri: &str) -> Option<PathBuf> {
     Some(PathBuf::from(s))
 }
 
+/// Prozent-Folgen einer `file://`-URI aufloesen -- ueber denselben
+/// Dekodierer wie httpd und URL_DECODE (auf Bytes). Bis 2026.54 hatte der
+/// Sprachserver einen eigenen, der `&s[i+1..i+3]` aus dem TEXT schnitt: eine
+/// URI mit `%aÄ` beendete `dhrt lsp` mit einem Panic (Bericht 2, G2).
 fn prozent_dekodieren(s: &str) -> String {
-    let b = s.as_bytes();
-    let mut out = Vec::with_capacity(b.len());
-    let mut i = 0;
-    while i < b.len() {
-        if b[i] == b'%' && i + 2 < b.len() {
-            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) { out.push(v); i += 3; continue; }
-        }
-        out.push(b[i]);
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
+    crate::kodierung::prozent_auf(s, false)
 }
 
 fn basis_von(uri: &str) -> PathBuf {
