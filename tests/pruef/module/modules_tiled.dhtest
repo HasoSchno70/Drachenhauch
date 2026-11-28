@@ -275,3 +275,23 @@ PRINT RIGHT$(TILED_TILESET_IMAGE(m, 0), 9)
 --- erwartet
 1
 tiles.png
+
+=== tileset-nummer ausserhalb ist bei allen tileset-abfragen ein fehler
+' Bis 2026.54 lieferte TILED_TILESET_TILES bei -5 still Tileset 0 und bei 99
+' still 0, TILED_TILESET_FIRSTGID meldete ohne Nummer (Bericht 2, C8).
+IMPORT "tiled"
+DIM m AS TILED_MAP
+m = TILED_LOAD("level.json")
+PRINT TILED_TILESET_TILES(m, 0)
+TRY : PRINT TILED_TILESET_TILES(m, -5) : CATCH e : PRINT e : END TRY
+TRY : PRINT TILED_TILESET_TILES(m, 99) : CATCH e : PRINT e : END TRY
+TRY : PRINT TILED_TILESET_FIRSTGID(m, 1) : CATCH e : PRINT e : END TRY
+TRY : PRINT TILED_TILESET_IMAGE(m, 1) : CATCH e : PRINT e : END TRY
+--- datei level.json
+{"type": "map", "width": 4, "height": 3, "tilewidth": 16, "tileheight": 16, "tilesets": [{"firstgid": 1, "name": "tiles", "tilewidth": 16, "tileheight": 16, "columns": 4, "tilecount": 8, "image": "tiles.png", "imagewidth": 64, "imageheight": 32, "tiles": []}], "layers": [{"type": "tilelayer", "name": "ground", "width": 4, "height": 3, "data": [0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1], "visible": true, "opacity": 1.0}]}
+--- erwartet
+8
+TILED_TILESET_TILES: Index -5 ausserhalb [0..0]
+TILED_TILESET_TILES: Index 99 ausserhalb [0..0]
+TILED_TILESET_FIRSTGID: Index 1 ausserhalb [0..0]
+TILED_TILESET_IMAGE: Index 1 ausserhalb [0..0]

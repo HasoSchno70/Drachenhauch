@@ -26,6 +26,17 @@ fn err(msg: impl Into<String>) -> R {
 /// Code weiterhin den Original-Pfad `../assets/x` verwendet und vom Exe-
 /// Verzeichnis aus laeuft. Diese Aufloesung findet die gebuendelte Kopie. Im
 /// Dev-Modus (Original existiert) bleibt alles unveraendert.
+/// Nummer eines Tilesets pruefen -- EINE Stelle fuer TILED_TILESET_TILES,
+/// _IMAGE und _FIRSTGID. Bis 2026.54 lieferte _TILES bei -5 still Tileset 0
+/// und bei 99 still 0, _FIRSTGID meldete ohne Nummer (Bericht 2, C8).
+fn tileset_nr(anzahl: usize, v: &Value, fn_: &str) -> Result<usize, String> {
+    let i = need_int(v, fn_)?;
+    if i < 0 || i as usize >= anzahl {
+        return Err(format!("{}: Index {} ausserhalb [0..{}]", fn_, i, anzahl as i64 - 1));
+    }
+    Ok(i as usize)
+}
+
 pub fn resolve_asset_path(p: &str) -> String {
     if p.is_empty() || std::path::Path::new(p).exists() {
         return p.to_string();
@@ -1068,14 +1079,10 @@ fn format_one(mask: &str, v: &Value) -> R {
         i += 1;
         let s = match conv {
             'd' | 'i' => {
-                let n = match v {
-                    Value::Int(n) => *n,
-                    Value::Float(f) => *f as i64,
-                    // BOOLEAN ist keine Zahl -- konsistent mit %f/%x und der
-                    // Arithmetik (vorher lieferte %d aus TRUE eine 1).
-                    _ => return err(format!("FORMAT$: %{} erwartet Zahl", conv)),
-                };
-                n.to_string()
+                // Eine ganze Zahl nach der Regel aller INTEGER-Argumente
+                // (argument.rs): 2.0 geht, 2.7 ist ein Fehler wie bei %x.
+                // Bis 2026.54 schnitt %d 2.7 still auf 2 ab (Bericht 2, C7).
+                need_int(v, "FORMAT$")?.to_string()
             }
             'f' => {
                 let f = need_num(v, "FORMAT$")?;
@@ -5375,8 +5382,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "tiled_tileset_tiles" => {
             arity!(2);
             let m = tiled_h(&a[0], "TILED_TILESET_TILES")?; let mb = m.borrow();
-            let i = need_int(&a[1], "TILED_TILESET_TILES")?;
-            Ok(Value::Int(mb.tilesets.get(i.max(0) as usize).map(|t| t.tile_count).unwrap_or(0)))
+            let i = tileset_nr(mb.tilesets.len(), &a[1], "TILED_TILESET_TILES")?;
+            Ok(Value::Int(mb.tilesets[i].tile_count))
         }
         "tiled_width" => { arity!(1); Ok(Value::Int(tiled_h(&a[0], "TILED_WIDTH")?.borrow().width)) }
         "tiled_height" => { arity!(1); Ok(Value::Int(tiled_h(&a[0], "TILED_HEIGHT")?.borrow().height)) }
@@ -5607,20 +5614,14 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "tiled_tileset_image" => {
             arity!(2);
             let m = tiled_h(&a[0], "TILED_TILESET_IMAGE")?; let mb = m.borrow();
-            let idx = need_int(&a[1], "TILED_TILESET_IMAGE")?;
-            if idx < 0 || idx as usize >= mb.tilesets.len() {
-                return err(format!("TILED_TILESET_IMAGE: Index {} ausserhalb [0..{}]", idx, mb.tilesets.len() as i64 - 1));
-            }
-            Ok(Value::str_rc(&mb.tilesets[idx as usize].image))
+            let i = tileset_nr(mb.tilesets.len(), &a[1], "TILED_TILESET_IMAGE")?;
+            Ok(Value::str_rc(&mb.tilesets[i].image))
         }
         "tiled_tileset_firstgid" => {
             arity!(2);
             let m = tiled_h(&a[0], "TILED_TILESET_FIRSTGID")?; let mb = m.borrow();
-            let idx = need_int(&a[1], "TILED_TILESET_FIRSTGID")?;
-            if idx < 0 || idx as usize >= mb.tilesets.len() {
-                return err("TILED_TILESET_FIRSTGID: Index ausserhalb".to_string());
-            }
-            Ok(Value::Int(mb.tilesets[idx as usize].first_gid))
+            let i = tileset_nr(mb.tilesets.len(), &a[1], "TILED_TILESET_FIRSTGID")?;
+            Ok(Value::Int(mb.tilesets[i].first_gid))
         }
 
         // --- controller-Modul (CHAR_*) ---
