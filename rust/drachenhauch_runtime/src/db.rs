@@ -199,13 +199,13 @@ pub fn open(ziel: &str) -> Result<Verbindung, String> {
             #[cfg(feature = "pg")]
             { return pg::oeffnen(ziel.trim()).map(|c| Verbindung::Pg(Box::new(c))); }
             #[allow(unreachable_code)]
-            Err("DB_OPEN: PostgreSQL ist in diesem Bau nicht dabei (Feature pg)".into())
+            Err(format!("{} -- SQLite geht", crate::bau::fehlt_meldung("DB_OPEN", "pg")))
         }
         "mysql" => {
             #[cfg(feature = "mysql")]
             { return my::oeffnen(ziel.trim()).map(|c| Verbindung::My(Box::new(c))); }
             #[allow(unreachable_code)]
-            Err("DB_OPEN: MySQL ist in diesem Bau nicht dabei (Feature mysql)".into())
+            Err(format!("{} -- SQLite geht", crate::bau::fehlt_meldung("DB_OPEN", "mysql")))
         }
         _ => Connection::open(ziel).map(Verbindung::Sqlite).map_err(|e| format!("DB_OPEN: {}", e)),
     }
@@ -577,7 +577,7 @@ mod pg {
         let (url, modus) = sslmode_herausnehmen(ziel);
         let mut cfg: postgres::Config = url.parse().map_err(|e| format!(
             "DB_OPEN: {} -- erwartet postgres://nutzer:kennwort@host:5432/datenbank", e))?;
-        cfg.connect_timeout(std::time::Duration::from_secs(10));
+        cfg.connect_timeout(crate::verbinden::aufbau());
         let r = match modus.as_str() {
             "disable" => cfg.connect(postgres::NoTls),
             "" | "prefer" | "require" | "verify-ca" | "verify-full" => {
@@ -828,7 +828,7 @@ mod my {
         let basis = || mysql::OptsBuilder::from_opts(opts.clone())
             .additional_capabilities(mysql::consts::CapabilityFlags::CLIENT_FOUND_ROWS)
             .prefer_socket(false)
-            .tcp_connect_timeout(Some(std::time::Duration::from_secs(10)));
+            .tcp_connect_timeout(Some(crate::verbinden::aufbau()));
         let mit_tls = |pruefen: bool, b: mysql::OptsBuilder| {
             let ssl = if pruefen { mysql::SslOpts::default() } else {
                 mysql::SslOpts::default().with_danger_accept_invalid_certs(true).with_danger_skip_domain_validation(true)

@@ -2156,7 +2156,8 @@ fn eingebauter_pfad(pfad: &str, befehl: &str) -> Result<Option<String>, String> 
     let familie = k.split('-').next().unwrap_or("");
     if !k.contains('.') && !k.contains('/') && !k.contains('\\')
         && ["sans", "serif", "mono", "helvetica", "times", "courier", "noten"].contains(&familie) {
-        return Err(format!("{}: '{}' ist eine eingebaute Schrift, aber dieser Bau hat keine (Feature \"schriften\") -- eine .ttf-Datei angeben", befehl, pfad));
+        return Err(format!("{} -- '{}' ist eine eingebaute Schrift; eine .ttf-Datei angeben",
+                           crate::bau::fehlt_meldung(befehl, "schriften"), pfad));
     }
     Ok(None)
 }

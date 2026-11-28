@@ -25,12 +25,12 @@ impl<'p> Vm<'p> {
         }
         let r = match name {
             "timer_after" => {
-                let ms = t_int(a, 0, "TIMER_AFTER")?;
+                let ms = crate::argument::a_ms(a, 0, "TIMER_AFTER")?;
                 if ms < 0 { return Err("TIMER_AFTER: ms muss >= 0 sein".into()); }
                 Value::Int(self.timers.after(ms, t_func(a, 1, "TIMER_AFTER")?))
             }
             "timer_every" => {
-                let ms = t_int(a, 0, "TIMER_EVERY")?;
+                let ms = crate::argument::a_ms(a, 0, "TIMER_EVERY")?;
                 if ms <= 0 { return Err("TIMER_EVERY: ms muss > 0 sein".into()); }
                 Value::Int(self.timers.every(ms, t_func(a, 1, "TIMER_EVERY")?))
             }
@@ -49,7 +49,7 @@ impl<'p> Vm<'p> {
             }
             "cooldown" => {
                 let id = t_str(a, 0, "COOLDOWN")?.to_string();
-                let ms = t_int(a, 1, "COOLDOWN")?;
+                let ms = crate::argument::a_ms(a, 1, "COOLDOWN")?;
                 if ms < 0 { return Err("COOLDOWN: ms muss >= 0 sein".into()); }
                 Value::Bool(self.timers.cooldown(&id, ms))
             }

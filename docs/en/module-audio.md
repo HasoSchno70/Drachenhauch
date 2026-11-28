@@ -289,6 +289,7 @@ program needs that wants to deliver a song as a WAV.
 | Function | Effect |
 |---|---|
 | `AUDIO_SOUND_NEW(duration_ms)` → SOUND | silence of the given length, as a canvas |
+| `AUDIO_SOUND_DURATION(s)` → FLOAT | the length of a sound in seconds (like `SAMPLE_DURATION`) |
 | `AUDIO_SOUND_MIX(target, source, offset_ms[, vol[, pan]])` | **add** the source into the target from `offset_ms` |
 | `AUDIO_SOUND_NORMALIZE(sound[, peak])` → FLOAT | bring the loudest point to `peak` (default 1.0); returns the factor |
 
@@ -504,6 +505,7 @@ as a file, record the mixer:
 | Function | Effect |
 |---|---|
 | `AUDIO_RECORD_START([max_seconds])` | record the finished mix, behind all effects and after the master volume; at most `max_seconds` (default 600, at most 3600). A running recording starts over |
+| `AUDIO_RECORD_START_MS([max_ms = 600000])` | the same with the length in ms (rule 9) |
 | `AUDIO_RECORD_STOP()` → SOUND | stop and return it as a sound (stereo, the device's sample rate); without a running recording an error |
 | `AUDIO_RECORDING()` → BOOLEAN | is a recording running? |
 | `AUDIO_PEAK()` → FLOAT | highest swing at the master since the last call, after the master volume; above 1.0 means clipping |

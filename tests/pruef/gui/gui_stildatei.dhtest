@@ -338,7 +338,7 @@ GUI_STYLESHEET: Zeile 1: 'rot' ist keine Farbe -- erwartet #
 GUI_STYLESHEET: Zeile 1: radius erwartet eine ganze Zahl 0..
 GUI_STYLESHEET: Zeile 1: 'panel >' -- hinter '>' fehlt ein T
 GUI_STYLESHEET: Zeile 1: '{' ohne '}'
-GUI_STYLESHEET_LOAD: 'gibtsnicht.dhstil' laesst sich nicht
+GUI_STYLESHEET_LOAD: Datei 'gibtsnicht.dhstil' nicht gefun
 GUI_SET_NAME: Name 'mit leer' -- erlaubt sind Buchstaben, Ziffern, _ und -
 GUI_ADD_CLASS: Klasse '' -- erlaubt sind Buchstaben, Ziffern, _ und -
 GUI_GET_COLOR: Rolle 'schatten' gibt es nicht -- bg, fg, border, accent, hover oder pressed
@@ -399,7 +399,7 @@ GUI_WINDOW_CHROME(w, FALSE)
 DIM b1 AS GUI_WIDGET : b1 = GUI_BUTTON(w, "", 10, 10, 100, 40)
 DIM b2 AS GUI_WIDGET : b2 = GUI_BUTTON(w, "", 150, 10, 100, 40)
 GUI_ADD_CLASS(b1, "glas")
-GUI_STYLESHEET("button { bg: #406080 } .glas { verlauf: 40; glanz: 30; fase: 1 }")
+GUI_STYLESHEET("button { bg: #406080 } .glas { verlauf: 40; glanz: 30%; fase: 1 }")
 WHILE NOT QUITREQUESTED()
     GUI_UPDATE()
     CLS(&H101820)
@@ -559,7 +559,7 @@ GUI_STYLESHEET: Zeile 1: 'schatten' gilt nur in Re
 GUI_STYLESHEET: Zeile 1: randbreite erwartet eine 
 GUI_STYLESHEET: Zeile 1: abstand erwartet eine ode
 GUI_STYLESHEET: Zeile 1: schatten erwartet 'weich'
-GUI_STYLESHEET: Zeile 1: uebergang erwartet eine g
+GUI_STYLESHEET: Zeile 1: uebergang muss zwischen 0
 kein fehler
 
 === nachfahren in layout, panel und benanntem fenster
@@ -767,7 +767,7 @@ GUI_STYLESHEET: Zeile 1: '> button' -- vor '>' fehlt ein Teil
 GUI_STYLESHEET: Zeile 1: 'panel:hover' -- einen Zustand traegt nur der letzte Teil des Selektors, nicht ein Behaelter darueber
 GUI_STYLESHEET: Zeile 1: 'window' gibt es nur als Vorfahre (window#name button) -- das Fenster selbst ist kein Widget
 GUI_STYLESHEET: Zeile 1: uebergang fuer 'schatten' -- eine eigene Dauer haben bg, fg, border und accent
-GUI_STYLESHEET: Zeile 1: uebergang erwartet eine ganze Zahl 0..2000, erhalten 'bg'
+GUI_STYLESHEET: Zeile 1: uebergang erwartet eine Dauer (200, 200ms oder 0.2s), erhalten 'bg'
 kein fehler
 
 === eine beschriftung zeichnet ihren eigenen grund und rand

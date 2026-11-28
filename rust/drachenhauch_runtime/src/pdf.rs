@@ -268,7 +268,7 @@ impl Dokument {
     /// ein 35 statt 0.35 sonst still deckend waere.
     pub fn setze_deckkraft(&mut self, d: f64) -> Result<(), String> {
         if !(0.0..=1.0).contains(&d) {
-            return Err(format!("die Deckkraft geht von 0 bis 1, nicht {}", d));
+            return Err(format!("die Deckkraft ist 0..1, erhalten {}", d));
         }
         self.deck = d;
         Ok(())

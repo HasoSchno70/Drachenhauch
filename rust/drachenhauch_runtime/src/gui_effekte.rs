@@ -118,13 +118,11 @@ impl Gui {
     pub fn klaenge_abholen(&mut self) -> Vec<(String, i32)> { std::mem::take(&mut self.klang_warte) }
 
     /// GUI_SOUND(name$ [, lautstaerke%]): einen Klang der gui spielen.
-    pub fn sound(&mut self, name: &str, laut: i64) -> Result<(), String> {
+    /// `laut` 0..1 wie alle Ton-Befehle (der Aufrufer prueft es).
+    pub fn sound(&mut self, name: &str, laut: f64) -> Result<(), String> {
         let (n, _) = klang_lesen(name, 0).map_err(|e| format!("GUI_SOUND: {}", e.trim_start_matches("Zeile 0: ")))?;
         if n.is_empty() { return Ok(()); }
-        // 0..100 % wie die Lautstaerke 0..1 aller Ton-Befehle (bis 2026.53 0..200,
-        // ueber 100 ohne Wirkung).
-        if !(0..=100).contains(&laut) { return Err(format!("GUI_SOUND: Lautstaerke {} muss 0..100 sein", laut)); }
-        self.klang_wuenschen(n, laut as i32);
+        self.klang_wuenschen(n, (laut * 100.0).round() as i32);
         Ok(())
     }
     /// GUI_SET_SOUNDS(an) / GUI_SOUNDS().

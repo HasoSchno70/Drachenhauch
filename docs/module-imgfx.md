@@ -12,11 +12,11 @@ IMPORT "imgfx"
 |---|---|
 | `IMAGE_SCALE(image, w, h [, filter$])` | IMAGE (neu, in `w × h`) — **bilinear geglättet**; mit `filter$` (`lanczos`, `bikubisch`, `box`, `hamming`, `linear`) gerechnet wie Pillows `Image.resize`, Zahl für Zahl |
 | `IMAGE_SCALE_NN(image, w, h)` | IMAGE (neu, in `w × h`) — **ohne Interpolation** (Nearest-Neighbour), für Pixelgrafik |
-| `IMAGE_ROTATE(image, degrees)` | IMAGE (neu, Bounding-Box wächst ggf.) — **tastet neu ab**, siehe unten |
+| `IMAGE_ROTATE(image, angle_deg)` | IMAGE (neu, Bounding-Box wächst ggf.) — **tastet neu ab**, siehe unten; nur ganze Grad (ein Rest ist ein Fehler) |
 | `IMAGE_ROTATE_CW(image)` | IMAGE (neu, um 90° im Uhrzeigersinn) — **exakt**, `w × h` → `h × w` |
 | `IMAGE_ROTATE_CCW(image)` | IMAGE (neu, um 90° gegen den Uhrzeigersinn) — **exakt** |
 | `IMAGE_FLIP(image, flip_x, flip_y)` | IMAGE (neu, gespiegelt) |
-| `IMAGE_TINT(image, color)` | IMAGE (neu, RGB-multipliziert) |
+| `IMAGE_TINT(image, color)` | IMAGE (neu, RGB-multipliziert; eine Farbe mit Deckkraft multipliziert auch sie) |
 | `IMAGE_COPY(image)` | IMAGE (tiefer Klon) |
 
 ### Weitere Filter (geben ebenfalls ein neues IMAGE zurück)
@@ -104,8 +104,9 @@ Runners, `spiele/circuitrunner/make_tiles.dh`):
 | `IMAGE_GRADIENT(image, x0, y0, x1, y1, color1, color2 [, vertical [, opacity1, opacity2]])` | Verlauf im Rechteck, per Vorgabe von oben nach unten; mischt Farbe und Deckkraft |
 
 **Geschrieben wird UEBER, nicht gemischt.** Ein Punkt bekommt genau die Farbe
-und Deckkraft, die der Befehl nennt -- mit `deckkraft` 0 stanzt man ein Loch
-in eine Flaeche. Ohne `deckkraft` gilt die Farbe wie ueberall (`&Hrrggbb` ist
+und Deckkraft, die der Befehl nennt -- mit `opacity` 0 stanzt man ein Loch
+in eine Flaeche. `opacity` ist ein Anteil **0..1** wie ueberall (bis 2026.54
+0..255; ein Wert darueber ist ein Fehler). Ohne `opacity` gilt die Farbe wie ueberall (`&Hrrggbb` ist
 deckend, `RGBA` mit Deckkraft 1..255). Die Deckkraft ist ein eigenes Argument,
 weil sich "vollstaendig durchsichtig" als Farbe nicht schreiben laesst: das
 oberste Byte 0 heisst deckend. Wer mischen will, zeichnet in ein eigenes Bild
@@ -132,8 +133,8 @@ und ueberhaupt nichts speichern.
 | Funktion | Wirkung |
 |---|---|
 | `IMAGE_NEW(width, height [, color])` | IMAGE — ein neues Bild; **ohne Farbe vollstaendig durchsichtig** |
-| `IMAGE_CLEAR(image [, x, y, b, h])` | einen Bereich vollstaendig durchsichtig machen — der Radierer; ohne Rechteck das ganze Bild |
-| `IMAGE_DRAW_IMAGE(target, source, x, y [, qx, qy, qb, qh] [, tint])` | ein Bild in ein anderes zeichnen, mit Deckkraft gemischt; wahlweise nur ein Ausschnitt der Quelle (`qb`/`qh` = -1: bis zum Rand, so geht auch `tint:` allein) |
+| `IMAGE_CLEAR(image [, x, y, w, h])` | einen Bereich vollstaendig durchsichtig machen — der Radierer; ohne Rechteck das ganze Bild |
+| `IMAGE_DRAW_IMAGE(target, source, x, y [, qx, qy, qw, qh] [, tint])` | ein Bild in ein anderes zeichnen, mit Deckkraft gemischt; wahlweise nur ein Ausschnitt der Quelle (`qw`/`qh` = -1: bis zum Rand, so geht auch `tint:` allein) |
 | `IMAGE_SAVE(image, path$ [, with_alpha])` | das Bild in eine Datei schreiben (`.png`, `.bmp`, `.jpg`, `.tga`); mit `FALSE` ohne Deckkraft-Kanal (RGB) — Druckdienste lehnen ein PNG mit Alphakanal ab, auch wenn jeder Punkt deckend ist. Die Deckkraft wird dabei weggelassen, nicht verrechnet: wer einen Grund will, legt das Bild vorher auf ein deckendes |
 | `GETALPHA(image, x, y)` | Deckkraft eines Bildpunkts, 0..255; `-1` ausserhalb (core, kein IMPORT noetig) |
 | `IMAGE_FREE(image)` | das Bild und seine Grafikspeicher-Textur freigeben -- das Handle ist sofort ungültig; was in diesem Bild schon damit gezeichnet wurde, erscheint beim `FLIP` noch |

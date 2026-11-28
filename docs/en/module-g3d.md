@@ -23,9 +23,9 @@ module [`m3d`](module-m3d.md), for an orbit camera `CAMERA_ORBIT` from
 
 | Function | Returns | Meaning |
 |---|---|---|
-| `CAMERA3D(px, py, pz, tx, ty, tz, fovy)` | — | set the camera: position, look-at target, field of view in degrees (usually 45). Up is +Y |
+| `CAMERA3D(px, py, pz, tx, ty, tz, fovy_deg)` | — | set the camera: position, look-at target, field of view in degrees (usually 45). Up is +Y |
 | `CAMERA3D_UPDATE(mode)` | — | let raylib move the camera: `1`/`"free"`, `2`/`"orbital"`, `3`/`"first_person"`, `4`/`"third_person"` (German names too: `"frei"`, `"ego"` …) — reads mouse and WASD itself |
-| `CAMERA3D_MOVE(forward, right, up, yaw, pitch[, zoom])` | — | move the camera from the program (in units, forward/right on the ground plane) and turn it (degrees: yaw to the right, pitch upwards, at most 89 degrees); `zoom` changes the distance to the target (positive = farther away). For your own key bindings, gamepad or camera flights; works from the position that `CAMERA3D` last set — so do not call `CAMERA3D` again in every frame |
+| `CAMERA3D_MOVE(forward, right, up, yaw_deg, pitch_deg[, zoom])` | — | move the camera from the program (in units, forward/right on the ground plane) and turn it (degrees: yaw to the right, pitch upwards, at most 89 degrees); `zoom` changes the distance to the target (positive = farther away). For your own key bindings, gamepad or camera flights; works from the position that `CAMERA3D` last set — so do not call `CAMERA3D` again in every frame |
 | `CAMERA3D_X()` / `CAMERA3D_Y()` / `CAMERA3D_Z()` | FLOAT | where is the camera right now? |
 | `CAMERA3D_TARGET_X()` / `CAMERA3D_TARGET_Y()` / `CAMERA3D_TARGET_Z()` | FLOAT | what is it looking at? |
 
@@ -55,7 +55,7 @@ and guide lines. Anyone who needs the same shape often uses a model (see below).
 | `GRID3D(lines, spacing)` | ground grid — helps enormously with judging distances |
 | `BILLBOARD(image, x, y, z, size, color)` | image in space that always turns towards the camera (trees, sparks, labels) |
 | `BILLBOARD_PART(image, sx, sy, sb, sh, x, y, z, size, color)` | only a section of the image — a single frame from a sprite sheet, that is how characters walk in 3D; `size` is the height, the width follows the section |
-| `BILLBOARD_EX(image, x, y, z, width, height, angle, color)` | with its own width and height, rotated around its centre (degrees) — spinning sparks, stretched beams |
+| `BILLBOARD_EX(image, x, y, z, width, height, angle_deg, color)` | with its own width and height, rotated around its centre (degrees) — spinning sparks, stretched beams |
 
 ### Models
 

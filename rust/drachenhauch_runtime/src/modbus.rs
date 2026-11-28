@@ -252,7 +252,7 @@ pub struct Geraet {
 }
 
 fn verbinden(host: &str, port: u16, fn_: &str) -> Result<TcpStream, String> {
-    crate::verbinden::tcp(host, port, Duration::from_secs(3), fn_)
+    crate::verbinden::tcp(host, port, crate::verbinden::aufbau(), fn_)
 }
 
 pub fn tcp(host: &str, port: i64, einheit: i64) -> Result<Geraet, String> {
@@ -296,8 +296,8 @@ fn seriell(port: &str, baud: i64, daten: u8, paritaet: char, stopp: u8) -> Resul
 
 #[cfg(not(feature = "serial"))]
 fn seriell(_port: &str, _baud: i64, _d: u8, _p: char, _s: u8) -> Result<Leitung, String> {
-    Err("MODBUS_RTU: serielle Anschluesse kennt diese Laufzeit nicht (gebaut ohne --hardware) \
-         -- ueber einen RTU-Umsetzer im Netz geht \"tcp:host:port\"".to_string())
+    Err(format!("{} -- ueber einen RTU-Umsetzer im Netz geht \"tcp:host:port\"",
+                crate::bau::fehlt_meldung("MODBUS_RTU", "serial")))
 }
 
 pub fn einheit_pruefen(e: i64, fn_: &str) -> Result<u8, String> {

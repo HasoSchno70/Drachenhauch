@@ -9,7 +9,7 @@
 //! von 32 Bit h), FLOAT -> f, STRING -> s, BOOLEAN -> T/F, BUFFER -> b, NIL -> N.
 
 use std::collections::{HashMap, VecDeque};
-use std::net::{SocketAddr, ToSocketAddrs, UdpSocket};
+use std::net::{SocketAddr, UdpSocket};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Wert {
@@ -223,9 +223,12 @@ pub fn oeffnen(port: i64, bind: &str) -> Result<Osc, String> {
 impl Osc {
     fn ziel(&mut self, host: &str, port: u16) -> Result<SocketAddr, String> {
         if let Some(a) = self.ziele.get(&(host.to_string(), port)) { return Ok(*a); }
-        let a = (host, port).to_socket_addrs().map_err(|e| format!("OSC_SEND: {}:{} -- {}", host, port, e))?
-            .find(|a| a.is_ipv4() == self.sock.local_addr().map(|l| l.is_ipv4()).unwrap_or(true))
-            .ok_or_else(|| format!("OSC_SEND: {} nicht aufloesbar", host))?;
+        // Wie NET_UDP_SEND: verbinden::adressen (Frist, mDNS fuer `.local`),
+        // die Adresse in der Familie des Sockets, sonst die erste (G5).
+        let alle = crate::verbinden::adressen(host, port, "OSC_SEND")?;
+        let v4 = self.sock.local_addr().map(|l| l.is_ipv4()).unwrap_or(true);
+        let a = alle.iter().copied().find(|a| a.is_ipv4() == v4).or_else(|| alle.first().copied())
+            .ok_or_else(|| format!("OSC_SEND: Host '{}' nicht aufloesbar", host))?;
         self.ziele.insert((host.to_string(), port), a);
         Ok(a)
     }

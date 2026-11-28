@@ -23,7 +23,7 @@ IMPORT "vec2"
 | `VEC2_PERP(v)` | VEC2 | 90° gegen den Uhrzeigersinn: `(-y, x)` |
 | `VEC2_REFLECT(v, normal)` | VEC2 | Reflektion an einer Wand-Normalen |
 | `VEC2_ANGLE(v)` | FLOAT | Winkel in Radiant (von +x-Achse) |
-| `VEC2_FROM_ANGLE(angle, length)` | VEC2 | Polar → Kartesisch |
+| `VEC2_FROM_ANGLE(angle_rad, length)` | VEC2 | Polar → Kartesisch |
 
 ## Operator-Overloading
 

@@ -1871,11 +1871,11 @@ resonance/reverb/distortion", other)),
     pub fn tone(&mut self, freq: f64, dur_ms: i64, waveform: &str, volume: f64) -> Result<i64, String> {
         lautstaerke(volume, "AUDIO_TONE")?;
         if freq <= 0.0 { return Err("AUDIO_TONE: freq_hz muss > 0 sein".into()); }
-        if dur_ms <= 0 { return Err("AUDIO_TONE: dauer_ms muss > 0 sein".into()); }
+        if dur_ms <= 0 { return Err("AUDIO_TONE: duration_ms muss > 0 sein".into()); }
         let wf = wellenform(waveform, "AUDIO_TONE")?.to_string();
         let sr: u32 = 44100;
         let n = (sr as f64 * dur_ms as f64 / 1000.0) as usize;
-        if n == 0 { return Err("AUDIO_TONE: dauer_ms zu klein fuer Sample-Rate".into()); }
+        if n == 0 { return Err("AUDIO_TONE: duration_ms zu klein fuer Sample-Rate".into()); }
         let mut buf = vec![0.0f64; n];
         for (i, b) in buf.iter_mut().enumerate() {
             *b = waveform_value(&wf, freq, i as f64 / sr as f64);
@@ -1889,10 +1889,10 @@ resonance/reverb/distortion", other)),
 
     pub fn noise(&mut self, dur_ms: i64, volume: f64) -> Result<i64, String> {
         lautstaerke(volume, "AUDIO_NOISE")?;
-        if dur_ms <= 0 { return Err("AUDIO_NOISE: dauer_ms muss > 0 sein".into()); }
+        if dur_ms <= 0 { return Err("AUDIO_NOISE: duration_ms muss > 0 sein".into()); }
         let sr: u32 = 44100;
         let n = (sr as f64 * dur_ms as f64 / 1000.0) as usize;
-        if n == 0 { return Err("AUDIO_NOISE: dauer_ms zu klein fuer Sample-Rate".into()); }
+        if n == 0 { return Err("AUDIO_NOISE: duration_ms zu klein fuer Sample-Rate".into()); }
         let mut buf = vec![0.0f64; n];
         for b in buf.iter_mut() { *b = rng_uniform(); }
         let data = self.make_data_mono(&buf, volume, sr);
@@ -1939,7 +1939,7 @@ resonance/reverb/distortion", other)),
             return Err("AUDIO_NOTE: freq muss > 0 sein".into());
         }
         if !(1..=600_000).contains(&dauer_ms) {
-            return Err("AUDIO_NOTE: dauer_ms muss 1..600000 sein".into());
+            return Err("AUDIO_NOTE: duration_ms muss 1..600000 sein".into());
         }
         if attack_ms < 0 || decay_ms < 0 || release_ms < 0 {
             return Err("AUDIO_NOTE: attack/decay/release muessen >= 0 sein".into());
@@ -1994,7 +1994,7 @@ resonance/reverb/distortion", other)),
     /// AUDIO_SOUND_NEW(dauer_ms) -- Stille, in die AUDIO_SOUND_MIX mischt.
     pub fn sound_new(&mut self, dauer_ms: i64) -> Result<i64, String> {
         if !(1..=600_000).contains(&dauer_ms) {
-            return Err("AUDIO_SOUND_NEW: dauer_ms muss 1..600000 sein".into());
+            return Err("AUDIO_SOUND_NEW: duration_ms muss 1..600000 sein".into());
         }
         let sr: u32 = 44100;
         let n = (sr as f64 * dauer_ms as f64 / 1000.0) as usize;
@@ -2301,7 +2301,7 @@ resonance/reverb/distortion", other)),
             return Err("SAMPLE_NOTE: halbtoene muss -120..120 sein".into());
         }
         if !(1..=600_000).contains(&dauer_ms) {
-            return Err("SAMPLE_NOTE: dauer_ms muss 1..600000 sein".into());
+            return Err("SAMPLE_NOTE: duration_ms muss 1..600000 sein".into());
         }
         if attack_ms < 0 || decay_ms < 0 || release_ms < 0 {
             return Err("SAMPLE_NOTE: attack/decay/release muessen >= 0 sein".into());
@@ -2331,6 +2331,14 @@ resonance/reverb/distortion", other)),
         let i = self.sample_griff(idx, fn_)?;
         Ok(self.samples[i].sr as f64)
     }
+    /// AUDIO_SOUND_DURATION(s): die Laenge eines Klangs in Sekunden (wie
+    /// SAMPLE_DURATION). Bis 2026.54 gab es keine Abfrage (Bericht 2, B5).
+    pub fn sound_dauer_s(&self, idx: i64) -> Result<f64, String> {
+        let d = self.slot(idx, "AUDIO_SOUND_DURATION")?.data.as_ref()
+            .ok_or_else(|| crate::handle::frei_meldung("AUDIO_SOUND_DURATION", "SOUND", idx, "SOUND_FREE"))?;
+        Ok(d.frames.len() as f64 / d.sample_rate.max(1) as f64)
+    }
+
     pub fn sample_len(&self, idx: i64) -> Result<f64, String> {
         let i = self.sample_griff(idx, "SAMPLE_LEN")?;
         let s = &self.samples[i];

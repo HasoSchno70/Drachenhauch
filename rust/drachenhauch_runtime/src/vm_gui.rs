@@ -227,7 +227,7 @@ impl<'p> Vm<'p> {
                 let n = "GUI_WINDOW_GLOW";
                 if a.is_empty() || a.len() > 3 { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 let farbe = if a.len() > 1 { Some(gi(a, 1, n)?) } else { None };
-                let dauer = if a.len() > 2 { Some(gnum(a, 2, n)?) } else { None };
+                let dauer = if a.len() > 2 { Some(crate::argument::a_ms_f(a, 2, n)?) } else { None };
                 self.gui.window_glow(gi(a, 0, n)?, farbe, dauer)?;
                 Value::Nil
             }
@@ -679,7 +679,7 @@ impl<'p> Vm<'p> {
                     }
                 }
                 #[cfg(not(feature = "db"))]
-                { return Err("GUI_FORM_LOAD/SAVE: dieser Bau hat kein db-Modul".into()); }
+                { let _ = a; return Err(crate::bau::fehlt_meldung(name, "db")); }
             }
             // --- Mindestmasse + Formularpruefung ---
             "gui_set_min_size" => { self.gui.set_min_size(gi(a,0,"GUI_SET_MIN_SIZE")?, gi(a,1,"GUI_SET_MIN_SIZE")? as i32, gi(a,2,"GUI_SET_MIN_SIZE")? as i32)?; Value::Nil }
@@ -941,7 +941,7 @@ impl<'p> Vm<'p> {
             "gui_toast" => { let n = "GUI_TOAST";
                 if a.len() < 2 || a.len() > 4 { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 let art = if a.len() > 2 { gs(a,2,n)? } else { String::new() };
-                let ms = if a.len() > 3 { gnum(a,3,n)? } else { 3000.0 };
+                let ms = if a.len() > 3 { crate::argument::a_ms_f(a, 3, n)? } else { 3000.0 };
                 self.gui.toast(gi(a,0,n)?, gs(a,1,n)?, &art, ms)?; Value::Nil }
             "gui_spell" => { if a.len() != 2 { return Err(crate::vm::falsche_argumente("GUI_SPELL", a.len())); }
                 self.gui.spell(gi(a,0,"GUI_SPELL")?, gi(a,1,"GUI_SPELL")?)?; Value::Nil }
@@ -1106,7 +1106,7 @@ impl<'p> Vm<'p> {
             "gui_textarea_background" => {
                 self.gui.textarea_background(gi(a, 0, "GUI_TEXTAREA_BACKGROUND")?,
                     gi(a, 1, "GUI_TEXTAREA_BACKGROUND")?,
-                    if a.len() > 2 { gi(a, 2, "GUI_TEXTAREA_BACKGROUND")? } else { 24 })?;
+                    if a.len() > 2 { crate::argument::a_deckkraft(a, 2, "GUI_TEXTAREA_BACKGROUND")? } else { 0.1 })?;
                 Value::Nil
             }
             "gui_textarea_set" => {
@@ -1149,7 +1149,8 @@ impl<'p> Vm<'p> {
                 Value::Bool(crate::systemaussehen::jetzt().dunkel == Some(true)) }
             "gui_sound" => { let n = "GUI_SOUND";
                 if a.is_empty() || a.len() > 2 { return Err(crate::vm::falsche_argumente(n, a.len())); }
-                let laut = if a.len() == 2 { gi(a,1,n)? } else { 100 };
+                // 0..1 wie alle Ton-Befehle (bis 2026.54 0..100, Bericht 2, B7).
+                let laut = if a.len() == 2 { crate::audio::lautstaerke(crate::argument::a_num(a, 1, n)?, n)? } else { 1.0 };
                 self.gui.sound(&gs(a,0,n)?, laut)?; Value::Nil }
             "gui_set_sounds" => { let n = "GUI_SET_SOUNDS";
                 if a.len() != 1 { return Err(crate::vm::falsche_argumente(n, a.len())); }
@@ -1643,7 +1644,7 @@ impl<'p> Vm<'p> {
                 Value::str_rc(self.gui.get_shape(gi(a,0,n)?)?) }
             "gui_animate" => { let n = "GUI_ANIMATE";
                 if a.len() < 2 || a.len() > 4 { return Err(crate::vm::falsche_argumente(n, a.len())); }
-                let dauer = if a.len() >= 3 { Some(gi(a,2,n)?) } else { None };
+                let dauer = if a.len() >= 3 { Some(crate::argument::a_ms(a, 2, n)?) } else { None };
                 let anzahl = if a.len() >= 4 { Some(gi(a,3,n)?) } else { None };
                 self.gui.animate(gi(a,0,n)?, &gs(a,1,n)?, dauer, anzahl)?; Value::Nil }
             "gui_custom" => { let n = "GUI_CUSTOM";

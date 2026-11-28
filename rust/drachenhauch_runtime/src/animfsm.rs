@@ -350,9 +350,9 @@ impl AnimFsmObj {
 
     /// Pro Frame: Animation voranschreiben, Transitions auswerten, bei Wechsel die
     /// neue Animation spielen. Liefert TRUE, wenn der State gewechselt hat.
-    pub fn update(&mut self, sp: &mut SpriteObj, dt_ms: i64) -> Result<bool, String> {
+    pub fn update(&mut self, sp: &mut SpriteObj, dt_ms: f64) -> Result<bool, String> {
         // 1. aktuelle Animation voranschreiben (setzt sp.finished für wait_finished)
-        sp.update(dt_ms);
+        sp.update_f(dt_ms);
 
         // 2. Transitions in Datei-Reihenfolge prüfen (from == current oder "*")
         let mut target: Option<String> = None;

@@ -93,7 +93,7 @@ SUB setz(c AS IMAGE, x AS FLOAT, y AS FLOAT, farbe AS INTEGER)
     DIM xi AS INTEGER : xi = ganz(x)
     DIM yi AS INTEGER : yi = ganz(y)
     IF xi < 0 OR yi < 0 OR xi >= IMAGEWIDTH(c) OR yi >= IMAGEHEIGHT(c) THEN RETURN
-    IMAGE_FILL_RECT(c, xi, yi, xi, yi, farbe, 255)
+    IMAGE_FILL_RECT(c, xi, yi, xi, yi, farbe, 1)
 END SUB
 
 SUB rect(c AS IMAGE, x0 AS FLOAT, y0 AS FLOAT, x1 AS FLOAT, y1 AS FLOAT, farbe AS INTEGER)
@@ -103,7 +103,7 @@ SUB rect(c AS IMAGE, x0 AS FLOAT, y0 AS FLOAT, x1 AS FLOAT, y1 AS FLOAT, farbe A
     DIM ya AS INTEGER : ya = MAX(0, ganz(y0))
     DIM yb AS INTEGER : yb = MIN(IMAGEHEIGHT(c) - 1, ganz(y1))
     IF xa > xb OR ya > yb THEN RETURN
-    IMAGE_FILL_RECT(c, xa, ya, xb, yb, farbe, 255)
+    IMAGE_FILL_RECT(c, xa, ya, xb, yb, farbe, 1)
 END SUB
 
 SUB hline(c AS IMAGE, x0 AS FLOAT, x1 AS FLOAT, y AS FLOAT, farbe AS INTEGER)
@@ -153,7 +153,7 @@ SUB umriss(c AS IMAGE, farbe AS INTEGER)
                 IF x > 0 THEN rand = rand OR deck[y * b + x - 1] > 0
                 IF y + 1 < h THEN rand = rand OR deck[(y + 1) * b + x] > 0
                 IF y > 0 THEN rand = rand OR deck[(y - 1) * b + x] > 0
-                IF rand THEN IMAGE_FILL_RECT(c, x, y, x, y, farbe, 255)
+                IF rand THEN IMAGE_FILL_RECT(c, x, y, x, y, farbe, 1)
             END IF
         NEXT
     NEXT
@@ -509,7 +509,7 @@ FUNCTION stern() AS IMAGE
         ARRAY_PUSH(xs, 16 + 6 * COS(rad(-90 + 36 + i * 72)))
         ARRAY_PUSH(ys, 16 + 6 * SIN(rad(-90 + 36 + i * 72)))
     NEXT
-    IMAGE_FILL_POLY(c, xs, ys, YEL, 255)
+    IMAGE_FILL_POLY(c, xs, ys, YEL, 1)
     rect(c, 12, 14, 14, 18, OL) : rect(c, 18, 14, 20, 18, OL)   ' Augen
     umriss(c, OL)
     RETURN c
@@ -594,7 +594,7 @@ FUNCTION fahne() AS IMAGE
     DIM c AS IMAGE : c = IMAGE_NEW(S, S)
     rect(c, 15, 1, 16, 31, GRAY) : vline(c, 15, 1, 31, GRAY_H)
     disc(c, 15, 2, 2, YEL)
-    IMAGE_FILL_POLY(c, [16.0, 4.0, 16.0], [4.0, 9.0, 14.0], GREEN, 255)
+    IMAGE_FILL_POLY(c, [16.0, 4.0, 16.0], [4.0, 9.0, 14.0], GREEN, 1)
     disc(c, 9, 9, 1, WHITE)
     umriss(c, OL)
     RETURN c
@@ -736,7 +736,7 @@ FOR i = 0 TO LEN(quelle) - 1
     FOR y = 0 TO PS - 1
         FOR x = 0 TO PS - 1
             DIM a AS INTEGER : a = GETALPHA(src, 2 * x + 1, 2 * y + 1)
-            IF a > 0 THEN IMAGE_FILL_RECT(spieler, i * PS + x, y, i * PS + x, y, GETPIXEL(src, 2 * x + 1, 2 * y + 1), a)
+            IF a > 0 THEN IMAGE_FILL_RECT(spieler, i * PS + x, y, i * PS + x, y, GETPIXEL(src, 2 * x + 1, 2 * y + 1), a / 255)
         NEXT
     NEXT
     JSON_SET_JSON(pspr, ziel[i], JSON_PARSE("[" + STR$(i * PS) + ", 0, " + STR$(PS) + ", " + STR$(PS) + "]"))

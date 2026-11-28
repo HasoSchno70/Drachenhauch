@@ -76,15 +76,20 @@ DHRT_FRAMES=1
 --- fehler
 WINDOW_ICON: ungueltiges IMAGE-Handle 999
 
-=== window opacity clamps instead of failing
+=== window opacity outside 0..1 is an error
+' Bis 2026.54 still geklemmt -- WINDOW_OPACITY(200) war still deckend
+' (Bericht 2, B6).
 SCREEN(64, 64, "T", 1)
-WINDOW_OPACITY(-5.0)
-WINDOW_OPACITY(99.0)
+WINDOW_OPACITY(0.5)
 PRINT "ok"
+TRY : WINDOW_OPACITY(-5.0) : CATCH e : PRINT e : END TRY
+TRY : WINDOW_OPACITY(200) : CATCH e : PRINT e : END TRY
 --- umgebung
 DHRT_FRAMES=2
 --- erwartet
 ok
+WINDOW_OPACITY: die Deckkraft ist 0..1 (Arg 1), erhalten -5.0
+WINDOW_OPACITY: die Deckkraft ist 0..1 (Arg 1), erhalten 200 -- ein Wert 0..255 geteilt durch 255
 
 === openurl only allows http schemes (1)
 SCREEN(64, 64, "T", 1)

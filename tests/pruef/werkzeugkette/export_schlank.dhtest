@@ -11,7 +11,10 @@
 === die kleinen laufzeiten sagen, was ihnen fehlt
 IMPORT "lauf.dh"
 pruefen()
-DIM namen AS ARRAY OF STRING : namen = ["--fehlende", "len", "db_open", "screen", "pdf_new", "phys2d_new", "midi_note_name$", "waitkey", "gui_window", "audio_play"]
+' gui_form_load und firmata_ports haengen an einem Teil-Feature (db, serial);
+' bis 2026.54 meldeten sie es mit eigenen Saetzen, die --fehlende nicht
+' kannte, und der Export gab ein Programm damit in dhrt-spiel (Bericht 2, G1).
+DIM namen AS ARRAY OF STRING : namen = ["--fehlende", "len", "db_open", "screen", "pdf_new", "phys2d_new", "midi_note_name$", "waitkey", "gui_window", "audio_play", "gui_form_load", "firmata_ports"]
 PRINT "mini: "; REPLACE$(TRIM$(lauf$(mini$(), namen)), CHR$(10), " ")
 PRINT "konsole: "; REPLACE$(TRIM$(lauf$(konsole$(), namen)), CHR$(10), " ")
 PRINT "spiel: "; REPLACE$(TRIM$(lauf$(spiel$(), namen)), CHR$(10), " ")
@@ -19,9 +22,9 @@ PRINT "voll: ["; TRIM$(lauf$(EXEPATH$(), namen)); "]"
 --- datei lauf.dh
 IMPORT "{sammlung}/../_hilfen/schlanklauf.dh"
 --- erwartet
-mini: db_open screen pdf_new phys2d_new waitkey gui_window audio_play
-konsole: screen pdf_new phys2d_new waitkey gui_window audio_play
-spiel: db_open pdf_new
+mini: db_open screen pdf_new phys2d_new waitkey gui_window audio_play gui_form_load firmata_ports
+konsole: screen pdf_new phys2d_new waitkey gui_window audio_play gui_form_load firmata_ports
+spiel: db_open pdf_new gui_form_load firmata_ports
 voll: []
 
 === ein konsolenprogramm bekommt die konsolen-laufzeit

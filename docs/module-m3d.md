@@ -75,8 +75,8 @@ Rotation ohne Gimbal-Lock.
 | `QUAT_IDENTITY()` | QUAT | keine Drehung |
 | `QUAT_NEW(x, y, z, w)` | QUAT | aus den vier Komponenten — selten nötig, meist nimmt man `QUAT_FROM_*` |
 | `QUAT_X(q)` / `QUAT_Y(q)` / `QUAT_Z(q)` / `QUAT_W(q)` | FLOAT | einzelne Komponente lesen |
-| `QUAT_FROM_AXIS_ANGLE(ax, ay, az, angle)` | QUAT | Drehung um eine Achse (Winkel im Bogenmaß) |
-| `QUAT_FROM_EULER(pitch, yaw, roll)` | QUAT | Drehung aus den drei Eulerwinkeln (Bogenmaß) |
+| `QUAT_FROM_AXIS_ANGLE(ax, ay, az, angle_rad)` | QUAT | Drehung um eine Achse (Winkel im Bogenmaß) |
+| `QUAT_FROM_EULER(pitch_rad, yaw_rad, roll_rad)` | QUAT | Drehung aus den drei Eulerwinkeln (Bogenmaß) |
 | `QUAT_MUL(a, b)` | QUAT | zwei Drehungen hintereinander — erst `b`, dann `a` |
 | `QUAT_NORMALIZE(q)` | QUAT | auf Länge 1 bringen; nach vielen Verkettungen sinnvoll, sonst schleicht sich Skalierung ein |
 | `QUAT_CONJUGATE(q)` | QUAT | die umgekehrte Drehung (bei Einheitslänge = die Inverse) |
@@ -93,15 +93,15 @@ Operator: `a * b` = Komposition (erst b, dann a — wie Matrix-Multiplikation).
 | `MAT4_IDENTITY()` | MAT4 | verändert nichts — Ausgangspunkt jeder Kette |
 | `MAT4_TRANSLATE(x, y, z)` | MAT4 | verschieben |
 | `MAT4_SCALE(x, y, z)` | MAT4 | skalieren (je Achse) |
-| `MAT4_ROTATE_X(angle)` / `MAT4_ROTATE_Y(angle)` / `MAT4_ROTATE_Z(angle)` | MAT4 | um eine Hauptachse drehen (Bogenmaß) |
-| `MAT4_ROTATE_AXIS(ax, ay, az, angle)` | MAT4 | um eine beliebige Achse drehen (Bogenmaß) |
+| `MAT4_ROTATE_X(angle_rad)` / `MAT4_ROTATE_Y(angle_rad)` / `MAT4_ROTATE_Z(angle_rad)` | MAT4 | um eine Hauptachse drehen (Bogenmaß) |
+| `MAT4_ROTATE_AXIS(ax, ay, az, angle_rad)` | MAT4 | um eine beliebige Achse drehen (Bogenmaß) |
 | `MAT4_FROM_QUAT(q)` | MAT4 | Drehung aus einem Quaternion |
 | `MAT4_TRS(pos, rotation, scale)` | MAT4 | Verschiebung, Drehung und Skalierung in einem (= T·R·S) — der übliche Weg zu einer Modell-Matrix |
 | `MAT4_MUL(a, b)` | MAT4 | Matrizen verketten — erst `b`, dann `a` |
 | `MAT4_INVERT(m)` | MAT4 | Umkehrung; **wirft bei Determinante 0** (etwa nach `MAT4_SCALE(0, …)`) |
 | `MAT4_TRANSPOSE(m)` | MAT4 | Zeilen und Spalten tauschen |
 | `MAT4_LOOKAT(eye, target, up)` | MAT4 | Blickmatrix: von `eye` auf `target`, `up` gibt oben an |
-| `MAT4_PERSPECTIVE(fovy, aspect, near, far)` | MAT4 | perspektivische Projektion (`fovy` im Bogenmaß) |
+| `MAT4_PERSPECTIVE(fovy_rad, aspect, near, far)` | MAT4 | perspektivische Projektion (`fovy` im Bogenmaß) |
 | `MAT4_ORTHO(left, right, bottom, top, near, far)` | MAT4 | parallele Projektion — für Baupläne, Karten, 2D-in-3D |
 | `MAT4_GET(m, row, col)` | FLOAT | einzelnes Element lesen, `row`/`col` je 0..3 |
 | `MAT4_TRANSFORM_VEC3(m, v)` | VEC3 | Punkt durch die Matrix schicken |

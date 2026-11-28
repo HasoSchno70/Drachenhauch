@@ -27,6 +27,7 @@ IMPORT "sprite"
 | `SPRITE_TINT(sp, color)` | colour tint (RGB multiply) |
 | `SPRITE_TINT_CLEAR(sp)` | reset the tint |
 | `SPRITE_UPDATE(sp, dt_ms)` | advance position + animation |
+| `SPRITE_STEP(sp, dt)` | the same with the step in seconds like `DELTA()` (a value of 1 or more is an error) |
 | `SPRITE_DRAW(sp)` | draw (camera-aware) |
 | `SPRITE_COLLIDES(sp1, sp2)` → BOOLEAN | AABB of two sprites |
 | `SPRITE_HIT_BOX(sp, x, y, w, h)` → BOOLEAN | AABB test of the sprite against a rectangle `(x, y, w, h)` |

@@ -273,7 +273,7 @@ pub fn connect(
     let host = host.as_str();
     // Alle Adressen des Namens (verbinden.rs) -- ein Mosquitto auf IPv4 war
     // unter "localhost" sonst nicht zu erreichen.
-    let tcp = crate::verbinden::tcp(host, port as u16, Duration::from_secs(5), "MQTT_CONNECT")?;
+    let tcp = crate::verbinden::tcp(host, port as u16, crate::verbinden::aufbau(), "MQTT_CONNECT")?;
     // Waehrend des Aufbaus (TLS-Handschlag, CONNACK) darf gewartet werden;
     // danach liest MQTT_UPDATE ohne Warten (siehe unten).
     tcp.set_read_timeout(Some(Duration::from_secs(5))).ok();
@@ -414,7 +414,8 @@ pub fn pending(c: &Client) -> usize {
 /// Wartet, bis alle QoS-1-Nachrichten bestaetigt sind (hoechstens `ms`).
 /// TRUE = alle angekommen; FALSE = Zeit um oder Verbindung weg.
 pub fn flush(c: &mut Client, ms: i64) -> Result<bool, String> {
-    let frist = Instant::now() + Duration::from_millis(ms.max(0) as u64);
+    // -1 = ohne Frist (argument::frist): warten, bis alles bestaetigt ist.
+    let frist = Instant::now() + Duration::from_millis(if ms < 0 { crate::argument::OHNE_FRIST_MS } else { ms as u64 });
     loop {
         update(c)?;
         if c.unbestaetigt.is_empty() { return Ok(true); }

@@ -51,6 +51,8 @@ When the `camera` module is active and `CAMERA_SET` has been called, all drawing
 | `WINDOW_DPI_X()` / `WINDOW_DPI_Y()` → FLOAT | screen scaling (1.0 normal, 2.0 HiDPI) — without it a program cannot know whether its pixel sizes come out tiny on the target device |
 | `WINDOW_RENDER_WIDTH()` / `WINDOW_RENDER_HEIGHT()` → INTEGER | the window's real pixel size — larger than `SCREENWIDTH()`/`SCREENHEIGHT()` on a HiDPI screen |
 | `WINDOW_WAIT_EVENTS([seconds])` | `FLIP` waits for input, at most this long — a tool that only reacts to clicks then needs hardly any CPU time; `0` switches it off, without an argument: the duration set. After an input it runs on for 0.35 s without waiting, also while a mouse button is held; the gui shortens the wait to its next frame (caret, tooltip, animation, toast — `GUI_NEXT_FRAME`); with a fixed frame count (`DHRT_FRAMES`) it never waits |
+| `WINDOW_SET_WAIT_EVENTS(ms)` | the same with the limit in ms (rule 9) |
+| `WINDOW_GET_WAIT_EVENTS()` → FLOAT | the limit set, in ms |
 | `WINDOW_IDLE_WAIT()` → FLOAT | how long the last `FLIP` was allowed to wait at most (seconds, 0 = not at all) |
 | `FPS()` → INTEGER | measured frames per second |
 | `DRAWFPS(x, y[, color])` | show the frame rate as “60 FPS” in the built-in font, in screen coordinates (the camera does not apply); without a colour green, below 30 orange, below 15 red |
@@ -281,14 +283,14 @@ Colours are given as a 24-bit INTEGER (`&HRRGGBB`), most easily via `RGB(r, g, b
 | `GRADIENTV(x1, y1, x2, y2, color1, color2)` | rectangle with a **vertical** colour gradient (top→bottom) |
 | `GRADIENTH(x1, y1, x2, y2, color1, color2)` | rectangle with a **horizontal** colour gradient (left→right) |
 | `GRADIENT4(x1, y1, x2, y2, top_left, top_right, bottom_right, bottom_left)` | rectangle with one colour in each corner, clockwise from top left; mixed in between |
-| `BOXROT(x, y, width, height, angle[, color])` | filled rectangle **centred** on (x, y), rotated about its centre (degrees, clockwise like `DRAWIMAGEROT`) |
+| `BOXROT(x, y, width, height, angle_deg[, color])` | filled rectangle **centred** on (x, y), rotated about its centre (degrees, clockwise like `DRAWIMAGEROT`) |
 | `CIRCLE(x, y, r[, color])` | filled circle |
 | `CIRCLEOUTLINE(x, y, r[, color])` | circle as outline only (counterpart to `CIRCLE`) |
 | `CIRCLE_GRADIENT(x, y, r, inner, outer)` | circle with a gradient from the centre (`inner`) to the edge (`outer`); with `RGBA` as the edge colour, a soft glow |
 | `PIE(x, y, r, from_deg, to_deg[, color])` | filled circle sector (pie slice); angles in **degrees**, 0 = right, clockwise |
 | `PIEOUTLINE(x, y, r, from_deg, to_deg[, color])` | circle sector as outline only, with both radii |
-| `NGON(x, y, corners, r, angle[, color])` | filled regular polygon (3..1000 corners) around (x, y), radius out to the corners, rotated by `angle` degrees |
-| `NGONOUTLINE(x, y, corners, r, angle[, color[, width]])` | regular polygon as outline only; `width` as with `LINEW` |
+| `NGON(x, y, corners, r, angle_deg[, color])` | filled regular polygon (3..1000 corners) around (x, y), radius out to the corners, rotated by `angle_deg` degrees |
+| `NGONOUTLINE(x, y, corners, r, angle_deg[, color[, width]])` | regular polygon as outline only; `width` as with `LINEW` |
 | `LINEDASHED(x1, y1, x2, y2, dash, gap[, color])` | dashed line, dash and gap length in pixels |
 | `SPLINE(xs, ys[, color[, width]])` | smooth Catmull-Rom curve through the points; `xs`/`ys` are `ARRAY OF INTEGER` of equal length |
 | `SPLINE_BASIS(xs, ys[, color[, width]])` | B-spline: even smoother than `SPLINE`, but does **not** run through the points, it is pulled by them (at least 4) |
@@ -304,7 +306,7 @@ Colours are given as a 24-bit INTEGER (`&HRRGGBB`), most easily via `RGB(r, g, b
 | `ARC(x1, y1, x2, y2, start_rad, end_rad[, color[, width]])` | arc segment in the bounding box; angles in radians, counter-clockwise. `width` (float, optional) = stroke width; without it 1px (independent of zoom), with it scaled with the `CAMERA_SET` zoom like `LINEW`/`SPLINE` |
 | `ARC_DEG(x1, y1, x2, y2, from_deg, to_deg[, color[, width]])` | the same arc in **degrees**, 0 = right, clockwise -- like `PIE` |
 | `TEXT(x, y, s$[, color])` | text at (x, y) |
-| `TEXTROT(x, y, s$, angle[, scale[, color]])` | text **centred** on (x, y), rotated about the centre (degrees, like `DRAWIMAGEROT`) and scaled — for score pop-ups, slanted labels. Uses the active font/size |
+| `TEXTROT(x, y, s$, angle_deg[, scale[, color]])` | text **centred** on (x, y), rotated about the centre (degrees, like `DRAWIMAGEROT`) and scaled — for score pop-ups, slanted labels. Uses the active font/size |
 
 > **Corner order does not matter:** filled `TRIANGLE` and `POLYGON` draw
 > regardless of the winding — whether the points are given clockwise or
@@ -580,7 +582,7 @@ of 16 would have silently shortened a confirmed sentence).
 | `IMAGEWIDTH(image)`, `IMAGEHEIGHT(image)` → INTEGER | pixel size; equivalently `IMAGE_WIDTH`/`IMAGE_HEIGHT` in the naming scheme of the other `IMAGE_*` commands |
 | `GETPIXEL(image, x, y)` → INTEGER | read the pixel colour (`&HRRGGBB`) at `(x, y)`; `-1` for an index outside. Counterpart to `PLOT` (write) — for per-pixel collision, masking, colour sampling |
 | `GETALPHA(image, x, y)` → INTEGER | opacity at `(x, y)`, `0..255`; `-1` for an index outside. Needed because `GETPIXEL` returns a **colour**, and there opacity 0 means *opaque* — a transparent pixel would come back as a black one |
-| `DRAWIMAGE(image, x, y, w = -1, h = -1, angle = 0.0, tint = -1, flip_x = FALSE, flip_y = FALSE, sx = 0, sy = 0, sw = -1, sh = -1)` | draw the image at (x, y). Everything else goes by name: `w`/`h` target size, `angle` degrees about the centre, `tint` tint (its alpha is the opacity), `flip_x`/`flip_y` mirror, `sx, sy, sw, sh` a section — e.g. `DRAW_IMAGE(hero, x, y, angle: 30, flip_x: TRUE)` |
+| `DRAWIMAGE(image, x, y, w = -1, h = -1, angle_deg = 0.0, tint = -1, flip_x = FALSE, flip_y = FALSE, sx = 0, sy = 0, sw = -1, sh = -1)` | draw the image at (x, y). Everything else goes by name: `w`/`h` target size, `angle_deg` degrees about the centre, `tint` tint (its alpha is the opacity), `flip_x`/`flip_y` mirror, `sx, sy, sw, sh` a section — e.g. `DRAW_IMAGE(hero, x, y, angle_deg: 30, flip_x: TRUE)` |
 | `DRAWIMAGEPART(image, sx, sy, sw, sh, x, y)` | draw a sub-rectangle from a sheet |
 | `DRAWIMAGEPARTEX(image, sx, sy, sw, sh, x, y, w, h [, color])` | a sub-rectangle stretched to `w` x `h`; `color` tints it, its alpha is the opacity (`RGBA(255, 255, 255, 128)` = half transparent) |
 | `DRAWIMAGEFLIPPED(image, x, y[, flip_x[, flip_y]])` | with mirroring |
@@ -1026,6 +1028,7 @@ held” and “pressed right now”.
 | `JOYSTICK_AXIS_COUNT(idx)` → INTEGER | how many axes does the device have? |
 | `JOYSTICK_HAT_X(idx, hat)` / `JOYSTICK_HAT_Y(idx, hat)` → INTEGER | D-pad as `-1`, `0` or `+1` per axis |
 | `JOYSTICK_RUMBLE(idx, left, right, duration_s)` | vibration; the two motors separately (each `0.0`–`1.0`) |
+| `JOYSTICK_RUMBLE_MS(idx, left, right, duration_ms)` | the same with the duration in ms (rule 9) |
 | `JOYSTICK_MAPPINGS(sdl_db$)` → INTEGER | load mappings from the SDL GameControllerDB — this makes exotic devices map correctly |
 
 There are constants for the buttons (`JOY_BUTTON_A` … `JOY_BUTTON_Y`,

@@ -290,14 +290,15 @@ impl Gui {
         Ok(w.info.as_ref().map(|i| i.antwort as i64).unwrap_or(0))
     }
     /// GUI_INFOBAR_BUTTON_RECT(win, k) -> (x, y, b, h) eines Knopfs (ab 1;
-    /// 0 = das Kreuz), logische Punkte; (-1, -1, 0, 0) ohne Leiste. Gelegt
+    /// -1 = das Kreuz wie bei GUI_INFOBAR_ANSWER -- bis 2026.54 war es 0,
+    /// Bericht 2, B9), logische Punkte; (-1, -1, 0, 0) ohne Leiste. Gelegt
     /// wird in GUI_UPDATE.
     pub fn infobar_button_rect(&self, win: i64, k: i64) -> Result<(i64, i64, i64, i64), String> {
         let w = self.windows.get(win as usize).ok_or_else(|| crate::handle::ungueltig("GUI_INFOBAR_BUTTON_RECT", "GUI_WINDOW", win))?;
         let Some(i) = w.info.as_ref().filter(|i| !i.weg) else { return Ok((-1, -1, 0, 0)) };
-        let r = if k == 0 { Some(i.kreuz) } else if k > 0 { i.knopf_rects.get(k as usize - 1).copied() } else { None };
+        let r = if k == -1 { Some(i.kreuz) } else if k > 0 { i.knopf_rects.get(k as usize - 1).copied() } else { None };
         let Some((x, y, b, h)) = r else {
-            return Err(format!("GUI_INFOBAR_BUTTON_RECT: die Leiste hat {} Knoepfe (1..{}, 0 = das Kreuz)", i.knoepfe.len(), i.knoepfe.len()));
+            return Err(format!("GUI_INFOBAR_BUTTON_RECT: die Leiste hat {} Knoepfe (1..{}, -1 = das Kreuz)", i.knoepfe.len(), i.knoepfe.len()));
         };
         Ok((self.unsk(x) as i64, self.unsk(y) as i64, self.unsk(b) as i64, self.unsk(h) as i64))
     }

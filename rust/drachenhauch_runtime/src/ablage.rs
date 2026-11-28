@@ -47,7 +47,7 @@ pub fn bild_setzen(b: u32, h: u32, px: Vec<u8>) -> Result<(), String> {
             .map_err(|e| e.to_string());
     }
     #[allow(unreachable_code)]
-    Err("Bilder in der Zwischenablage gibt es in diesem Bau nicht".into())
+    Err(crate::bau::fehlt_meldung("CLIPBOARD_SET_IMAGE", "dialogs"))
 }
 
 /// Das Bild aus der Zwischenablage -- None, wenn keines darin ist.
@@ -82,7 +82,7 @@ pub fn dateien_setzen(pfade: &[String]) -> Result<(), String> {
         return a.set().file_list(&absolut).map_err(|e| e.to_string());
     }
     #[allow(unreachable_code)]
-    Err("Dateien in der Zwischenablage gibt es in diesem Bau nicht".into())
+    Err(crate::bau::fehlt_meldung("CLIPBOARD_SET_FILES", "dialogs"))
 }
 
 /// Die Dateien aus der Zwischenablage (leer, wenn keine darin sind).

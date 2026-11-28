@@ -39,7 +39,7 @@ IMPORT "gui"
 | `GUI_INFOBAR_ANSWER(win)` | INTEGER | clicked in this frame: button number from 1, -1 = the cross, 0 = nothing |
 | `GUI_INFOBAR_SHOWN(win)` | BOOLEAN | is the info bar showing? |
 | `GUI_INFOBAR_HIDE(win)` | — | hide the info bar |
-| `GUI_INFOBAR_BUTTON_RECT(win, k)` | TUPLE | where button `k` is (from 1; 0 = the cross) -- (x, y, b, h), after the first GUI_UPDATE |
+| `GUI_INFOBAR_BUTTON_RECT(win, k)` | TUPLE | where button `k` is (from 1; -1 = the cross as with `GUI_INFOBAR_ANSWER`) -- (x, y, b, h), after the first GUI_UPDATE |
 | `GUI_DOCK(win, x, y, w, h)` | — | set up a dock on the window or set its rectangle -- panels on the left, right and bottom, the centre stays with the program (see [Dock](#dock-dockable-panels)) |
 | `GUI_DOCK_SET(win, key$, n)` | — | dimensions of the dock: `kopf` (height of the tab row, 22), `rand` (margin, 8), `abstand` (between groups, 8), `fuge` (above the bottom area, 2) |
 | `GUI_DOCK_PANEL(win, name$, title$, area$)` | — | a panel as a new group at the end of `links` (left), `rechts` (right), `unten` (bottom) or `schwebend` (floating) |
@@ -2334,13 +2334,13 @@ GUI_METRIC_GET(schluessel$)         ' -> current value
 ```
 
 Keys: `title_h` (title bar height), `slider_h`, `check_size`,
-`slider_handle_w`, `caret_period` (cursor blink, one phase in sixtieths of a second, default 16), `pad` (text padding),
+`slider_handle_w`, `caret_period_ms` (cursor blink, one phase in ms, default 267; the old name `caret_period` counts sixtieths of a second), `pad` (text padding),
 `corner_radius` (rounded corners for window/title bar/buttons/TextInput/Dropdown/
 Progress/Panel + tick-mark checkbox; 0 = square/flat), `shadow` (soft
 window shadow in pixels; 0 = off), `uebergang` (duration of the transitions in
 milliseconds, default 120; 0 = jump, see [Transitions](#transitions)), `nebel` (dragon's breath mist in the window background, strength in %, 0 = none; colour from the theme `nebel`, for surfaces the stylesheet property `nebel`), `reiter_oben` (1 = the active tab of `GUI_TABS` carries the accent as a line at the top and merges into the surface below without a line, like a tab on an editor; 0 = underline, default); plus the four metrics of the sculpted look (`gradient`, `gloss`, `bevel`, `verlauf_hoehe`, see [A sculpted look](#a-sculpted-look-the-glass-themes)). **Note:** sizes that feed into the widget dimensions
 (`check_size`, `slider_h`) only affect **newly created** widgets —
-best set them before building the UI. `title_h`/`pad`/`caret_period`/`corner_radius`/
+best set them before building the UI. `title_h`/`pad`/`caret_period_ms`/`corner_radius`/
 `shadow` take effect immediately.
 
 ### 4. Colouring a single widget (overrides the theme)
@@ -2509,7 +2509,7 @@ card indent; tree, table and text area keep their own spacing),
 `randbreite` (border width 0..8, 0 = no border), `schatten` (shadow: one
 number = softness, or `dx dy weich [colour]`, without a colour a
 semi-transparent black), `verlauf` (gradient 0..64), `glanz` (gloss
-0..100) and `fase` (bevel, 0 or 1) instead of the metrics `gradient`,
+0..1 or in percent, `30%`) and `fase` (bevel, 0 or 1) instead of the metrics `gradient`,
 `gloss`, `bevel`, and `uebergang` (transition in ms, 0..2000) instead of
 the metric of the same name -- also per colour: `uebergang: 120, bg 400,
 border 0` (a bare number applies to everything, `bg`/`fg`/`border`/`accent`
@@ -2598,11 +2598,11 @@ properties for it, plus four commands:
 | `griff: knopf.png` | slider with skin: `bild` is the track (over the whole rectangle, with `bildrand` as a 9-slice), `griff` the handle -- square, as tall (for a vertical slider as wide) as the slider, at the position of the value. If one of the two skins is missing, the usual shape appears there. Also per state (`slider:active { griff: gedrueckt.png }`) and as a frame sequence |
 | `@ablauf name { 0%: x 0; 50%: y -8, drehen 10; 100%: groesse 1.1 }` | an animation of your own: keyframes with `x`, `y` (points), `drehen` (degrees, rotate) and `groesse` (scale), joined straight in between; if 0 % or 100 % is missing, it rests there. Then the name works like a built-in kind: `animation: name 800ms`, `GUI_ANIMATE(wdg, "name")`; it may stand before or after the rule that names it |
 | `@ablauf name { 50%: deckkraft 0.3, farbe #FF8080 }` | opacity (0..1) and tint (`#RRGGBB`, white = none) in an animation -- plus the built-in kind `blinken` (blink: opacity 1 → 0.35 → 1). For this the widget goes into a layer of its own, laid on with opacity and tint -- on the main surface (POSTFX included), in real windows and in render targets |
-| `animation: puls \| wackeln \| schweben \| huepfen \| drehen \| blinken [duration ms] [einmal \| count]` | the whole widget moves around its centre (pulse, wobble, float, bounce, spin); also per state: `button:hover { animation: puls }` pulses only while hovered |
+| `animation: puls \| wackeln \| schweben \| huepfen \| drehen \| blinken [duration] [einmal \| immer \| count]` | the whole widget moves around its centre (pulse, wobble, float, bounce, spin); the duration as `600ms` or `0.6s`, a count as `3x` (a bare number is an error -- until 2026.54 it was the count); also per state: `button:hover { animation: puls }` pulses only while hovered |
 | `GUI_SET_SHAPE(button, form$)` / `GUI_GET_SHAPE$(button)` | set a shape of its own (`""` = the stylesheet again) or the shape in effect |
 | `GUI_ANIMATE(widget, kind$ [, duration_ms [, count]])` | start an animation -- say wobble once on wrong input; `count` 0 = endless (default 1), `kind$` `""` stops |
 | `GUI_ANIMATING(widget)` | is an animation running right now? |
-| `gleiten: 200` | smooth layout transitions (duration in ms, 0..2000): when position or size change (layout, `GUI_SET_BOUNDS`, window size), the picture glides from the old to the new rectangle, easing out; a widget that becomes visible grows in. The hit area is at the target at once. Only in rules without a state; `* { gleiten: 200 }` applies to the whole application |
+| `gleiten: 200` | smooth layout transitions (duration in ms, 0..2000, also `200ms` or `0.2s` like any duration in the stylesheet): when position or size change (layout, `GUI_SET_BOUNDS`, window size), the picture glides from the old to the new rectangle, easing out; a widget that becomes visible grows in. The hit area is at the target at once. Only in rules without a state; `* { gleiten: 200 }` applies to the whole application |
 | `GUI_GLIDING(widget)` | is the widget gliding right now? |
 | `unschaerfe: 12` | glass: what is drawn behind the widget (an image, a map, other widgets) lies blurred beneath it (radius 0..40); a surface with opacity shows through: `panel.glas { unschaerfe: 12; bg: #60FFFFFF; radius: 14 }`. Works on the main surface, in real windows and in render targets. Only in rules without a state |
 | `farbverlauf: #FF6B6B #845EC2 #2C73D2 45 wandert 6s` | colour gradient instead of the single base colour: 2 to 6 colours (also names of the theme), then optionally the angle in degrees (0 = to the right, 90 = downwards, 45 = diagonally to the bottom right) and `wandert [duration]` -- then the colours run in a circle (the last blends back into the first) and move seamlessly in the direction of the angle, one round in the duration (`ms` or `s`, 500 ms to 60 s, default 6 s). For panels, cards, buttons (also `form: pille` and `kreis`) and every other surface of the widget; rounding, gloss and border come on top. The gui picks a button's text by all colours of the gradient (the one more readable at its least favourable point), and `GUI_A11Y_CHECK$` measures against that point. With `GUI_SET_MOTION("aus")` it stands still; a moving one reports in idle mode that it needs every frame. `farbverlauf: aus` takes back an inherited one (English alias `fill-gradient`). Only in rules without a state |
@@ -2692,7 +2692,7 @@ properties and six commands.
 |---|---|
 | `klang: klick \| tick \| ping \| plopp \| fehler \| erfolg \| datei.wav [NN%]` | a sound for the rule's occasion: **without a state on click**, `:hover` on entering, `:active` on pressing, `:focus` on focus. Built-in sounds (click, tick, ping, plop, error, success) need no file; `NN%` is the volume (0..100) |
 | `effekt: funken \| konfetti \| sterne` | particles (sparks, confetti, stars) on the same occasions, drawn above everything |
-| `GUI_SOUND(name$ [, volume])` | play a gui sound (same names, volume in percent) |
+| `GUI_SOUND(name$ [, volume = 1.0])` | play a gui sound (same names, volume 0..1 like all sound commands) |
 | `GUI_SET_SOUNDS(on)` / `GUI_SOUNDS()` | all gui sounds on or off -- for a "sounds" switch in the settings |
 | `GUI_SOUND_LOG$()` | the sounds requested since the last call, separated by commas (also without a sound card -- for tests) |
 | `GUI_BURST(widget, kind$ [, count])` | sparks, confetti or stars at a widget, say after saving (`count` 1..500, without = suiting the kind) |
@@ -4071,7 +4071,7 @@ usable code field.
 | `GUI_TEXTAREA_LINE_COLORS(ta, lines, colors)` | a colour band behind whole lines (lines from 1, colours with opacity in the top byte, without it a quarter) -- for example a profile as heat in the code; separate from the markers, moves with its line, empty lists clear |
 | `GUI_TEXTAREA_LINE_COLORS_GET(ta)` | the lines of the line colours as they stand now (in the order they were set) |
 | `GUI_TEXTAREA_MARKS_GET(ta)` | the lines of the markers as they stand now (ARRAY OF INTEGER, in the order they were set) -- this is how a program learns where its breakpoint has slipped to while typing |
-| `GUI_TEXTAREA_BACKGROUND(ta, image, opacity = 24)` | lay an image faintly behind the text: fitted into the inner area, centred, does not scroll along. Opacity 0..255, `image` < 0 removes it -- this is how the IDE puts the logotype behind the code |
+| `GUI_TEXTAREA_BACKGROUND(ta, image, opacity = 0.1)` | lay an image faintly behind the text: fitted into the inner area, centred, does not scroll along. Opacity 0..1, `image` < 0 removes it -- this is how the IDE puts the logotype behind the code |
 | `GUI_TEXTAREA_SQUIGGLES(ta, starts, lengths, colors)` | wavy lines under character ranges (start from 0, length in characters, 0 = a short piece at that spot) -- errors and warnings where they are. Replaces all previous ones, empty arrays clear; a change to the text removes them like the colour spans |
 | `GUI_TEXTAREA_SWATCHES(ta, starts, lengths, colors)` | colour swatches: a small square behind the piece. Which spot in the text MEANS a colour only the caller knows -- the IDE looks for `&H` literals |
 | `GUI_TEXTAREA_GUTTER_CLICKED(ta [, key])` → INTEGER | which line (from 1) was clicked in the line-number column in this frame, 0 = none; `key` 0 = left (default), 1 = right. Applies for one frame like `GUI_CLICKED`; a left click there does NOT set the cursor, the fold arrow still toggles. For breakpoints and bookmarks |

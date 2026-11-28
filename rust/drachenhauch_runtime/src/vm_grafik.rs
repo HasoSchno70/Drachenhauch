@@ -93,16 +93,8 @@ impl<'p> Vm<'p> {
                 _ => return Err(format!("{}: Argument {} muss eine Farbe sein", fn_, i + 1)),
             };
             let mut c = crate::farbraum::rgba(v);
-            if let Some(d) = deck.and_then(|k| a.get(k)) {
-                let d = match d {
-                    Value::Int(n) => *n,
-                    Value::Float(f) => *f as i64,
-                    _ => return Err(format!("{}: die Deckkraft muss eine Zahl sein", fn_)),
-                };
-                if !(0..=255).contains(&d) {
-                    return Err(format!("{}: die Deckkraft muss 0..255 sein, war {}", fn_, d));
-                }
-                c[3] = d as u8;
+            if let Some(k) = deck.filter(|k| *k < a.len()) {
+                c[3] = (crate::argument::a_deckkraft(a, k, fn_)? * 255.0).round() as u8;
             }
             Ok(c)
         }
@@ -418,7 +410,7 @@ impl<'p> Vm<'p> {
                 // Wie CLIPBOARD_SET und _SET_FILES: gelingt es nicht, ist es ein
                 // Fehler; ein Rueckgabewert, der nie FALSE wird, sagte nichts
                 // (bis 2026.53 BOOLEAN, Bericht E2).
-                if let Err(e) = crate::ablage::bild_setzen(b, h, px) { return Err(format!("{}: {}", n, e)); }
+                if let Err(e) = crate::ablage::bild_setzen(b, h, px) { return Err(if crate::bau::fehlt_im_bau(&e) { e } else { format!("{}: {}", n, e) }); }
                 Value::Nil }
             "clipboard_get_image" => { let n = "CLIPBOARD_GET_IMAGE";
                 if !a.is_empty() { return Err(format!("{}: erwartet keine Argumente", n)); }
@@ -435,7 +427,7 @@ impl<'p> Vm<'p> {
                 Value::Bool(crate::ablage::bild_holen().is_some()) }
             "clipboard_set_files" => { let n = "CLIPBOARD_SET_FILES";
                 if a.len() != 1 { return Err(crate::vm::falsche_argumente(n, a.len())); }
-                if let Err(e) = crate::ablage::dateien_setzen(&crate::builtins::str_array(&a[0], n)?) { return Err(format!("{}: {}", n, e)); }
+                if let Err(e) = crate::ablage::dateien_setzen(&crate::builtins::str_array(&a[0], n)?) { return Err(if crate::bau::fehlt_im_bau(&e) { e } else { format!("{}: {}", n, e) }); }
                 Value::Nil }
             "clipboard_get_files" => {
                 if !a.is_empty() { return Err("CLIPBOARD_GET_FILES: erwartet keine Argumente".into()); }
@@ -821,6 +813,12 @@ impl<'p> Vm<'p> {
                 g!().joystick_rumble(gi(a,0,"JOYSTICK_RUMBLE")?, need_f(a,1,"JOYSTICK_RUMBLE")?, need_f(a,2,"JOYSTICK_RUMBLE")?, need_f(a,3,"JOYSTICK_RUMBLE")?)?;
                 Value::Nil
             }
+            // Dasselbe mit der Dauer in ms (Regel 9, Bericht 2, B3).
+            "joystick_rumble_ms" => {
+                let ms = crate::argument::a_ms_f(a, 3, "JOYSTICK_RUMBLE_MS")?;
+                g!().joystick_rumble(gi(a,0,"JOYSTICK_RUMBLE_MS")?, need_f(a,1,"JOYSTICK_RUMBLE_MS")?, need_f(a,2,"JOYSTICK_RUMBLE_MS")?, ms / 1000.0)?;
+                Value::Nil
+            }
             "quitrequested" => Value::Bool(g!().quit_requested()),
             "window_close_requested" => Value::Bool(g!().close_requested()),
             "mousex" => Value::Int(g!().mouse_x()),
@@ -871,7 +869,7 @@ impl<'p> Vm<'p> {
             "window_hidden" => Value::Bool(g!().window_hidden()),
             "window_is_fullscreen" => Value::Bool(g!().window_fullscreen_state()),
             "window_focus" => { g!().window_focus(); Value::Nil }
-            "window_opacity" => { let v = need_f(a,0,"WINDOW_OPACITY")?;
+            "window_opacity" => { let v = crate::argument::a_deckkraft(a, 0, "WINDOW_OPACITY")?;
                                   g!().window_opacity(v); Value::Nil }
             "window_icon" => { let i = gi(a,0,"WINDOW_ICON")?; g!().window_icon(i)?; Value::Nil }
             "window_hide" => { g!().window_hide(true); Value::Nil }
@@ -936,6 +934,18 @@ impl<'p> Vm<'p> {
             "window_render_width" => Value::Int(g!().render_size().0),
             "window_render_height" => Value::Int(g!().render_size().1),
             "window_wait_events" if a.is_empty() => Value::Float(g!().wait_events_get()),
+            // Die neuen Namen zaehlen ms (Regel 9); WINDOW_WAIT_EVENTS bleibt
+            // bei Sekunden. Bis 2026.54 waren sie nur Zweitnamen mit Sekunden
+            // (Bericht 2, B3).
+            "window_get_wait_events" => {
+                if !a.is_empty() { return Err(format!("WINDOW_GET_WAIT_EVENTS: erwartet keine Argumente, erhalten {}", a.len())); }
+                Value::Float(g!().wait_events_get() * 1000.0)
+            }
+            "window_set_wait_events" => {
+                let ms = crate::argument::a_ms_f(a, 0, "WINDOW_SET_WAIT_EVENTS")?;
+                g!().wait_events(ms / 1000.0);
+                Value::Nil
+            }
             "window_idle_wait" => Value::Float(g!().leerlauf_zuletzt()),
             "window_wait_events" => {
                 let s = need_f(a, 0, "WINDOW_WAIT_EVENTS")?;
@@ -974,7 +984,7 @@ impl<'p> Vm<'p> {
             "mouse_visible" => { g!().mouse_visible(gb(a, 0, name)?); Value::Nil }
             "mouse_lock" => { g!().mouse_lock(gb(a, 0, name)?); Value::Nil }
             "mouse_hidden" => Value::Bool(g!().mouse_hidden()),
-            "delta" => Value::Float(g!().delta()),
+            "delta" => Value::Float(crate::builtins::delta_geliefert(g!().delta())),
             "fps" => Value::Int(g!().fps()),
             "setfps" => { g!().set_target_fps(gi(a, 0, "SETFPS")?); Value::Nil }
             "setwindowtitle" => { g!().set_window_title(gs(a, 0, "SETWINDOWTITLE")?); Value::Nil }
@@ -1908,9 +1918,9 @@ impl<'p> Vm<'p> {
             "camera_shake" => {
                 // CAMERA_SHAKE(staerke[, dauer_ms]) -- staerke=0 stoppt sofort
                 let amp = need_f(a, 0, "CAMERA_SHAKE")?;
-                if amp < 0.0 { return Err("CAMERA_SHAKE: staerke muss >= 0 sein".into()); }
-                let dur = if a.len() >= 2 { gi(a, 1, "CAMERA_SHAKE")? } else { 300 };
-                if dur <= 0 { return Err("CAMERA_SHAKE: dauer_ms muss > 0 sein".into()); }
+                if amp < 0.0 { return Err("CAMERA_SHAKE: strength muss >= 0 sein".into()); }
+                let dur = if a.len() >= 2 { crate::argument::a_ms(a, 1, "CAMERA_SHAKE")? } else { 300 };
+                if dur <= 0 { return Err("CAMERA_SHAKE: duration_ms muss > 0 sein".into()); }
                 g!().camera_shake(amp, dur as f64); Value::Nil
             }
             "camera_x" => Value::Float(g!().camera().0),
@@ -1969,11 +1979,21 @@ impl<'p> Vm<'p> {
                 Value::Int(g!().image_enhance(gi(a,0,"IMAGE_ENHANCE")?, art, f)?)
             }
             "image_scale_nn" => Value::Int(g!().image_scale_nn(gi(a,0,"IMAGE_SCALE_NN")?, gi(a,1,"IMAGE_SCALE_NN")? as i32, gi(a,2,"IMAGE_SCALE_NN")? as i32)?),
-            "image_rotate" => Value::Int(g!().image_rotate(gi(a,0,"IMAGE_ROTATE")?, need_f(a,1,"IMAGE_ROTATE")? as f32)?),
+            "image_rotate" => {
+                // raylib dreht nur um ganze Grad; bis 2026.54 fiel der Rest
+                // still weg -- 12.5 drehte um 12 (Bericht 2, B5).
+                let w = need_f(a, 1, "IMAGE_ROTATE")?;
+                if !w.is_finite() || w.fract() != 0.0 {
+                    return Err(format!("IMAGE_ROTATE: dreht um ganze Grad, erhalten {}", Value::Float(w).fmt()));
+                }
+                Value::Int(g!().image_rotate(gi(a,0,"IMAGE_ROTATE")?, w as f32)?)
+            }
             "image_rotate_cw" => Value::Int(g!().image_rotate_cw(gi(a,0,"IMAGE_ROTATE_CW")?)?),
             "image_rotate_ccw" => Value::Int(g!().image_rotate_ccw(gi(a,0,"IMAGE_ROTATE_CCW")?)?),
             "image_flip" => Value::Int(g!().image_flip(gi(a,0,"IMAGE_FLIP")?, gb(a, 1, name)?, gb(a, 2, name)?)?),
-            "image_tint" => { let c = gi(a,1,"IMAGE_TINT")?; if c < 0 || c > 0xFFFFFF { return Err("IMAGE_TINT: Farbe muss 0..0xFFFFFF sein".into()); } Value::Int(g!().image_tint(gi(a,0,"IMAGE_TINT")?, c)?) }
+            // Eine Farbe mit Deckkraft wie bei SPRITE_TINT (bis 2026.54 nur
+            // 0..0xFFFFFF, Bericht 2, B6).
+            "image_tint" => { let c = gi(a,1,"IMAGE_TINT")?; if !(0..=0xFFFF_FFFF).contains(&c) { return Err("IMAGE_TINT: Farbe muss 0..&HFFFFFFFF sein".into()); } Value::Int(g!().image_tint(gi(a,0,"IMAGE_TINT")?, c)?) }
             "image_copy" => Value::Int(g!().image_copy(gi(a,0,"IMAGE_COPY")?)?),
             "image_new" => Value::Int(g!().image_new(
                 gi(a,0,"IMAGE_NEW")? as i32, gi(a,1,"IMAGE_NEW")? as i32,
@@ -2140,7 +2160,7 @@ wie viele Plaetze gelten", i + 1)),
             "image_alpha_mask" => Value::Int(g!().image_alpha_mask(
                 gi(a,0,"IMAGE_ALPHA_MASK")?, gi(a,1,"IMAGE_ALPHA_MASK")?)?),
             "image_alpha_crop" => Value::Int(g!().image_alpha_crop(
-                gi(a,0,"IMAGE_ALPHA_CROP")?, need_f(a,1,"IMAGE_ALPHA_CROP")?)?),
+                gi(a,0,"IMAGE_ALPHA_CROP")?, crate::argument::a_deckkraft(a, 1, "IMAGE_ALPHA_CROP")?)?),
             "image_alpha_premultiply" => Value::Int(g!().image_alpha_premultiply(
                 gi(a,0,"IMAGE_ALPHA_PREMULTIPLY")?)?),
             "image_dither" => Value::Int(g!().image_dither(
@@ -2158,8 +2178,12 @@ wie viele Plaetze gelten", i + 1)),
             "image_color_to_alpha" => {
                 const F: &str = "IMAGE_COLOR_TO_ALPHA";
                 if a.len() != 2 && a.len() != 3 { return Err(crate::vm::falsche_argumente(F, a.len())); }
-                let s = if a.len() == 3 { need_f(a, 2, F)? as f32 } else { 0.0 };
-                if !(0.0..1.0).contains(&s) { return Err(format!("{}: die Schwelle liegt zwischen 0 und 1 (nicht {})", F, s)); }
+                // Die Schwelle ist ein Farbabstand 0..1, keine Deckkraft.
+                let s = if a.len() == 3 {
+                    let s = need_f(a, 2, F)?;
+                    if !(0.0..=1.0).contains(&s) { return Err(format!("{}: die Schwelle liegt zwischen 0 und 1 (nicht {})", F, Value::Float(s).fmt())); }
+                    s as f32
+                } else { 0.0 };
                 Value::Int(g!().image_color_to_alpha(gi(a, 0, F)?, gi(a, 1, F)?, s)?)
             }
             "image_replace_color" => Value::Int(g!().image_replace_color(gi(a,0,"IMAGE_REPLACE_COLOR")?, gi(a,1,"IMAGE_REPLACE_COLOR")?, gi(a,2,"IMAGE_REPLACE_COLOR")?)?),
@@ -2589,7 +2613,7 @@ wie viele Plaetze gelten", i + 1)),
             "ui_theme_set" => {
                 let k = gs(a,0,"UI_THEME_SET")?.to_string();
                 if !self.ui_state.theme.contains_key(&k) { return Err(format!("UI_THEME_SET: unbekannter Schluessel '{}'", k)); }
-                let c = gi(a,1,"UI_THEME_SET")?; if c < 0 || c > 0xFFFFFF { return Err("UI_THEME_SET: Farbe muss 0..0xFFFFFF sein".into()); }
+                let c = gi(a,1,"UI_THEME_SET")?; if !(0..=0xFFFF_FFFF).contains(&c) { return Err("UI_THEME_SET: Farbe muss 0..&HFFFFFFFF sein".into()); }
                 self.ui_state.theme.insert(k, c); Value::Nil
             }
             "ui_theme_get" => { let k = gs(a,0,"UI_THEME_GET")?; self.ui_state.theme.get(k).copied().map(Value::Int).ok_or_else(|| format!("UI_THEME_GET: unbekannter Schluessel '{}'", k))? }

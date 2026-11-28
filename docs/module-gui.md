@@ -39,7 +39,7 @@ IMPORT "gui"
 | `GUI_INFOBAR_ANSWER(win)` | INTEGER | in diesem Bild geklickt: Knopfnummer ab 1, -1 = das Kreuz, 0 = nichts |
 | `GUI_INFOBAR_SHOWN(win)` | BOOLEAN | steht die Infoleiste da? |
 | `GUI_INFOBAR_HIDE(win)` | — | die Infoleiste ausblenden |
-| `GUI_INFOBAR_BUTTON_RECT(win, k)` | TUPLE | wo Knopf `k` steht (ab 1; 0 = das Kreuz) -- (x, y, b, h), nach dem ersten GUI_UPDATE |
+| `GUI_INFOBAR_BUTTON_RECT(win, k)` | TUPLE | wo Knopf `k` steht (ab 1; -1 = das Kreuz wie bei `GUI_INFOBAR_ANSWER`) -- (x, y, b, h), nach dem ersten GUI_UPDATE |
 | `GUI_DOCK(win, x, y, w, h)` | — | ein Dock auf dem Fenster einrichten bzw. sein Rechteck setzen -- Leisten links, rechts und unten, die Mitte bleibt dem Programm (siehe [Dock](#dock-andockbare-leisten)) |
 | `GUI_DOCK_SET(win, key$, n)` | — | Maße des Docks: `kopf` (Höhe der Reiterzeile, 22), `rand` (8), `abstand` (zwischen Gruppen, 8), `fuge` (über dem unteren Bereich, 2) |
 | `GUI_DOCK_PANEL(win, name$, title$, area$)` | — | eine Leiste als neue Gruppe am Ende von `links`, `rechts`, `unten` oder `schwebend` |
@@ -2348,13 +2348,13 @@ GUI_METRIC_GET(schluessel$)         ' -> aktueller Wert
 ```
 
 Schlüssel: `title_h` (Titelleisten-Höhe), `slider_h`, `check_size`,
-`slider_handle_w`, `caret_period` (Cursor-Blink, eine Phase in Sechzigstelsekunden, Vorgabe 16), `pad` (Text-Innenabstand),
+`slider_handle_w`, `caret_period_ms` (Cursor-Blink, eine Phase in ms, Vorgabe 267; der alte Name `caret_period` zählt Sechzigstelsekunden), `pad` (Text-Innenabstand),
 `corner_radius` (runde Ecken für Fenster/Titelleiste/Buttons/TextInput/Dropdown/
 Progress/Panel + Häkchen-Checkbox; 0 = eckig/flach), `shadow` (weicher
 Fenster-Schatten in Pixeln; 0 = aus), `uebergang` (Dauer der Übergänge in
 Millisekunden, Vorgabe 120; 0 = springen, siehe [Übergänge](#übergänge)), `nebel` (Drachenhauch-Nebel im Fenstergrund, Stärke in %, 0 = keiner; Farbe aus dem Thema `nebel`, für Flächen die Stildatei-Eigenschaft `nebel`), `reiter_oben` (1 = der aktive Reiter von `GUI_TABS` trägt den Akzent als Strich oben und geht ohne Linie in die Fläche darunter über, wie ein Reiter am Editor; 0 = Unterstrich, Vorgabe); dazu die vier Metriken des plastischen Looks (`gradient`, `gloss`, `bevel`, `verlauf_hoehe`, siehe [Plastischer Look](#plastischer-look-die-glas-themen)). **Hinweis:** Größen, die in die Widget-Maße
 einfließen (`check_size`, `slider_h`), wirken nur auf **neu angelegte** Widgets —
-am besten vor dem UI-Aufbau setzen. `title_h`/`pad`/`caret_period`/`corner_radius`/
+am besten vor dem UI-Aufbau setzen. `title_h`/`pad`/`caret_period_ms`/`corner_radius`/
 `shadow` wirken sofort.
 
 ### 4. Einzelnes Widget einfärben (überschreibt das Theme)
@@ -2523,7 +2523,7 @@ Abstand hoch, Klappliste, Drehfeld und Kachel rücken ein; Baum, Tabelle
 und Textbereich behalten ihre eigenen Abstände),
 `randbreite` (0..8, 0 = kein Rand), `schatten` (eine Zahl = Weichheit, oder
 `dx dy weich [farbe]`, ohne Farbe ein halbdurchsichtiges Schwarz),
-`verlauf` (0..64), `glanz` (0..100) und `fase` (0 oder 1) statt der
+`verlauf` (0..64), `glanz` (0..1 oder in Prozent, `30%`) und `fase` (0 oder 1) statt der
 Metriken `gradient`, `gloss`, `bevel`, und `uebergang` (ms, 0..2000) statt
 der Metrik gleichen Namens -- auch je Farbe: `uebergang: 120, bg 400,
 border 0` (eine nackte Zahl gilt für alles, `bg`/`fg`/`border`/`accent` mit
@@ -2612,11 +2612,11 @@ Eigenschaften mehr, dazu kommen vier Befehle:
 | `griff: knopf.png` | Regler mit Haut: `bild` ist die Rinne (über das ganze Rechteck, mit `bildrand` als 9-Slice), `griff` der Griff -- quadratisch, so hoch (beim senkrechten Regler so breit) wie der Regler, an der Stelle des Werts. Fehlt eine der beiden Häute, kommt dort die gewohnte Form. Auch je Zustand (`slider:active { griff: gedrueckt.png }`) und als Bildfolge |
 | `@ablauf name { 0%: x 0; 50%: y -8, drehen 10; 100%: groesse 1.1 }` | ein eigener Ablauf: Schlüsselbilder mit `x`, `y` (Punkte), `drehen` (Grad) und `groesse` (Maßstab), dazwischen gerade verbunden; fehlt 0 % oder 100 %, ruht es dort. Danach gilt der Name wie eine eingebaute Art: `animation: name 800ms`, `GUI_ANIMATE(wdg, "name")`; er darf vor oder nach der Regel stehen, die ihn nennt |
 | `@ablauf name { 50%: deckkraft 0.3, farbe #FF8080 }` | Deckkraft (0..1) und Farbton (`#RRGGBB`, weiß = keiner) in einem Ablauf -- dazu die eingebaute Art `blinken` (Deckkraft 1 → 0,35 → 1). Das Widget kommt dafür in eine eigene Schicht, die mit Deckkraft und Ton aufgelegt wird -- auf der Hauptfläche (auch mit POSTFX), in echten Fenstern und in Renderzielen |
-| `animation: puls \| wackeln \| schweben \| huepfen \| drehen \| blinken [Dauer ms] [einmal \| Anzahl]` | das ganze Widget bewegt sich um seine Mitte; auch je Zustand: `button:hover { animation: puls }` pulsiert nur beim Überfahren |
+| `animation: puls \| wackeln \| schweben \| huepfen \| drehen \| blinken [Dauer] [einmal \| immer \| Anzahl]` | das ganze Widget bewegt sich um seine Mitte; die Dauer als `600ms` oder `0.6s`, eine Anzahl als `3x` (eine nackte Zahl ist ein Fehler -- bis 2026.54 war sie die Anzahl); auch je Zustand: `button:hover { animation: puls }` pulsiert nur beim Überfahren |
 | `GUI_SET_SHAPE(button, form$)` / `GUI_GET_SHAPE$(button)` | eigene Form setzen (`""` = wieder die Stildatei) bzw. die Form, die gilt |
 | `GUI_ANIMATE(widget, kind$ [, duration_ms [, count]])` | eine Animation starten -- etwa einmal wackeln bei falscher Eingabe; `count` 0 = ohne Ende (Vorgabe 1), `kind$` `""` hält an |
 | `GUI_ANIMATING(widget)` | läuft gerade eine Animation? |
-| `gleiten: 200` | weiche Layout-Übergänge (Dauer in ms, 0..2000): ändern sich Lage oder Größe (Layout, `GUI_SET_BOUNDS`, Fenstergröße), gleitet das Bild vom alten zum neuen Rechteck, langsam auslaufend; ein Widget, das sichtbar wird, wächst auf. Der Treffer steht sofort am Ziel. Nur in Regeln ohne Zustand; `* { gleiten: 200 }` gilt für die ganze Anwendung |
+| `gleiten: 200` | weiche Layout-Übergänge (Dauer in ms, 0..2000, auch `200ms` oder `0.2s` wie jede Dauer der Stildatei): ändern sich Lage oder Größe (Layout, `GUI_SET_BOUNDS`, Fenstergröße), gleitet das Bild vom alten zum neuen Rechteck, langsam auslaufend; ein Widget, das sichtbar wird, wächst auf. Der Treffer steht sofort am Ziel. Nur in Regeln ohne Zustand; `* { gleiten: 200 }` gilt für die ganze Anwendung |
 | `GUI_GLIDING(widget)` | gleitet das Widget gerade? |
 | `unschaerfe: 12` | Glas: was hinter dem Widget gezeichnet ist (ein Bild, eine Karte, andere Widgets), liegt unscharf darunter (Radius 0..40); eine Fläche mit Deckkraft scheint durch: `panel.glas { unschaerfe: 12; bg: #60FFFFFF; radius: 14 }`. Wirkt auf der Hauptfläche, in echten Fenstern und in Renderzielen. Nur in Regeln ohne Zustand |
 | `farbverlauf: #FF6B6B #845EC2 #2C73D2 45 wandert 6s` | Farbverlauf statt der einen Grundfarbe: 2 bis 6 Farben (auch Namen des Themas), dann wahlweise der Winkel in Grad (0 = nach rechts, 90 = nach unten, 45 = schräg nach rechts unten) und `wandert [Dauer]` -- dann laufen die Farben im Kreis (die letzte geht wieder in die erste über) und wandern ohne Naht in Richtung des Winkels, eine Runde in der Dauer (`ms` oder `s`, 500 ms bis 60 s, Vorgabe 6 s). Für Panels, Karten, Knöpfe (auch `form: pille` und `kreis`) und jede andere Fläche des Widgets; Rundung, Glanz und Rand kommen darüber. Die Schrift eines Knopfs wählt die gui nach allen Farben des Verlaufs (die, die an seiner ungünstigsten Stelle besser lesbar ist), und `GUI_A11Y_CHECK$` misst gegen diese Stelle. Mit `GUI_SET_MOTION("aus")` steht er; ein wandernder meldet im Leerlauf, dass er jedes Bild braucht. `farbverlauf: aus` nimmt einen geerbten zurück. Nur in Regeln ohne Zustand |
@@ -2706,7 +2706,7 @@ Stildatei mehr und sechs Befehle.
 |---|---|
 | `klang: klick \| tick \| ping \| plopp \| fehler \| erfolg \| datei.wav [NN%]` | ein Klang zum Anlass der Regel: **ohne Zustand beim Klick**, `:hover` beim Hineinfahren, `:active` beim Drücken, `:focus` beim Fokus. Eingebaute Klänge brauchen keine Datei; `NN%` ist die Lautstärke (0..100) |
 | `effekt: funken \| konfetti \| sterne` | Teilchen zu denselben Anlässen, gezeichnet über allem |
-| `GUI_SOUND(name$ [, volume])` | einen Klang der gui spielen (dieselben Namen, Lautstärke in Prozent) |
+| `GUI_SOUND(name$ [, volume = 1.0])` | einen Klang der gui spielen (dieselben Namen, Lautstärke 0..1 wie alle Ton-Befehle) |
 | `GUI_SET_SOUNDS(on)` / `GUI_SOUNDS()` | alle Klänge der gui an oder aus -- für einen Schalter „Töne“ in den Einstellungen |
 | `GUI_SOUND_LOG$()` | die gewünschten Klänge seit dem letzten Aufruf, durch Komma getrennt (auch ohne Soundkarte -- für Prüfungen) |
 | `GUI_BURST(widget, kind$ [, count])` | Funken, Konfetti oder Sterne an einem Widget, etwa nach dem Speichern (`count` 1..500, ohne = passend zur Art) |
@@ -4087,7 +4087,7 @@ einem brauchbaren Code-Feld.
 | `GUI_TEXTAREA_LINE_COLORS(ta, lines, colors)` | ein Farbband hinter ganzen Zeilen (Zeilen ab 1, Farben mit Deckkraft im obersten Byte, ohne sie ein Viertel) -- etwa ein Profil als Wärme im Code; getrennt von den Marken, wandert mit seiner Zeile, leere Listen löschen |
 | `GUI_TEXTAREA_LINE_COLORS_GET(ta)` | die Zeilen der Zeilenfarben, wie sie jetzt stehen (in der Reihenfolge des Setzens) |
 | `GUI_TEXTAREA_MARKS_GET(ta)` | die Zeilen der Marken, wie sie jetzt stehen (ARRAY OF INTEGER, in der Reihenfolge des Setzens) -- so erfährt ein Programm, wohin sein Haltepunkt beim Tippen gerutscht ist |
-| `GUI_TEXTAREA_BACKGROUND(ta, image, opacity = 24)` | ein Bild schwach hinter den Text legen: eingepasst in den Innenbereich, mittig, rollt nicht mit. Deckkraft 0..255, `image` < 0 nimmt es weg -- die IDE legt so den Schriftzug hinter den Code |
+| `GUI_TEXTAREA_BACKGROUND(ta, image, opacity = 0.1)` | ein Bild schwach hinter den Text legen: eingepasst in den Innenbereich, mittig, rollt nicht mit. Deckkraft 0..1, `image` < 0 nimmt es weg -- die IDE legt so den Schriftzug hinter den Code |
 | `GUI_TEXTAREA_SQUIGGLES(ta, starts, lengths, colors)` | Wellenlinien unter Zeichen-Abschnitten (Start ab 0, Laenge in Zeichen, 0 = ein kurzes Stueck an der Stelle) -- Fehler und Warnungen dort, wo sie stehen. Ersetzt alle bisherigen, leere Felder loeschen; eine Aenderung am Text nimmt sie weg wie die Farbabschnitte |
 | `GUI_TEXTAREA_SWATCHES(ta, starts, lengths, colors)` | Farbfelder: ein kleines Quadrat hinter dem Stueck. Welche Stelle im Text eine Farbe MEINT, weiss nur der Aufrufer -- die IDE sucht `&H`-Literale |
 | `GUI_TEXTAREA_GUTTER_CLICKED(ta [, key])` → INTEGER | welche Zeile (ab 1) in diesem Bild in der Nummernspalte angeklickt wurde, 0 = keine; `key` 0 = links (Vorgabe), 1 = rechts. Gilt ein Bild lang wie `GUI_CLICKED`; ein Linksklick dort setzt die Schreibmarke NICHT, der Faltpfeil klappt weiter um. Fuer Haltepunkte und Lesezeichen |

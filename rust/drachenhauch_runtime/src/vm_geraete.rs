@@ -328,9 +328,20 @@ impl<'p> Vm<'p> {
                 const F: &str = "MIDI_FILE_ADD_EVENT";
                 let k = spur_nr(a, 1, F)?;
                 let beat = bi_num(a, 2, F)?;
-                let st = bi_int(a, 3, F)?;
+                let mut st = bi_int(a, 3, F)?;
                 if !(0x80..=0xEF).contains(&st) {
                     return Err(format!("{}: das Statusbyte muss zwischen 128 und 239 liegen (Kanalnachricht), war {}", F, st));
+                }
+                // Mit `channel` (1..16) wie MIDI_FILE_EVENT es liefert: dann
+                // ist `status` die Art ohne Kanal (&H90 = Note an). Bis
+                // 2026.54 nur mit dem Kanal im Statusbyte (Bericht 2, B9).
+                if a.len() > 6 {
+                    let kanal = bi_int(a, 6, F)?;
+                    if !(1..=16).contains(&kanal) { return Err(format!("{}: der Kanal ist 1..16, war {}", F, kanal)); }
+                    if st & 0x0F != 0 {
+                        return Err(format!("{}: mit Kanal ist status die Art ohne Kanal (&H80, &H90 ... &HE0), war {}", F, st));
+                    }
+                    st |= kanal - 1;
                 }
                 let d1 = crate::midi::sieben_bit(bi_int(a, 4, F)?, "Datenbyte 1", F)?;
                 let mut m = vec![st as u8, d1];
@@ -535,7 +546,7 @@ impl<'p> Vm<'p> {
             "serial_flush" => { let i = bi_int(a, 0, "SERIAL_FLUSH")?; serial::flush(self.ser_port(i, name)?); Value::Nil }
             // SERIAL_SET_TIMEOUT(handle, ms): die Lesefrist in Millisekunden
             // (SERIAL_TIMEOUT zaehlt Sekunden und bleibt dabei).
-            "serial_set_timeout" => { let i = bi_int(a, 0, "SERIAL_SET_TIMEOUT")?; let ms = bi_num(a, 1, "SERIAL_SET_TIMEOUT")?; serial::set_timeout(self.ser_port(i, name)?, ms / 1000.0); Value::Nil }
+            "serial_set_timeout" => { let i = bi_int(a, 0, "SERIAL_SET_TIMEOUT")?; let ms = crate::argument::a_frist(a, 1, "SERIAL_SET_TIMEOUT", true)?; serial::set_timeout_ms(self.ser_port(i, name)?, ms); Value::Nil }
             "serial_timeout" => { let i = bi_int(a, 0, "SERIAL_TIMEOUT")?; let s = bi_num(a, 1, "SERIAL_TIMEOUT")?; serial::set_timeout(self.ser_port(i, name)?, s); Value::Nil }
             _ => return Ok(None),
         };
@@ -626,9 +637,8 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "modbus_timeout" => {
-                let ms = bi_int(a, 1, "MODBUS_TIMEOUT")?;
-                if !(10..=60000).contains(&ms) { return Err(format!("MODBUS_TIMEOUT: {} ms ausserhalb 10..60000", ms)); }
-                geraet!("MODBUS_TIMEOUT").zeitgrenze = std::time::Duration::from_millis(ms as u64);
+                let ms = crate::argument::a_frist(a, 1, "MODBUS_TIMEOUT", false)?;
+                geraet!("MODBUS_TIMEOUT").zeitgrenze = std::time::Duration::from_millis(ms);
                 Value::Nil
             }
             "modbus_read_coils" | "modbus_read_discrete" => {
@@ -728,7 +738,7 @@ impl<'p> Vm<'p> {
         let v = match name {
             "hotplug_kinds" => text_feld(hotplug::arten().into_iter().map(String::from).collect()),
             "hotplug_list" => text_feld(hotplug::aktuelle(bi_str(a, 0, "HOTPLUG_LIST")?)?),
-            "hotplug_interval" => { hotplug::intervall(bi_int(a, 0, "HOTPLUG_INTERVAL")?)?; Value::Nil }
+            "hotplug_interval" => { hotplug::intervall(crate::argument::a_ms(a, 0, "HOTPLUG_INTERVAL")?)?; Value::Nil }
             "hotplug_next" => {
                 self.hotplug_aktuell = hotplug::naechstes();
                 Value::Bool(self.hotplug_aktuell.is_some())
@@ -939,13 +949,17 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "mic_samples" => { keine_args(a, "MIC_SAMPLES")?; lauf!("MIC_SAMPLES"); Value::Int(mic::gesamt() as i64) }
-            "mic_record_start" => {
-                if a.len() > 1 { return Err(format!("MIC_RECORD_START: erwartet 0 bis 1 Argumente, erhalten {}", a.len())); }
-                let sek = if a.is_empty() { 600.0 } else { bi_num(a, 0, "MIC_RECORD_START")? };
+            // MIC_RECORD_START (Sekunden, alt) und _MS (Regel 9, Bericht 2, B3).
+            "mic_record_start" | "mic_record_start_ms" => {
+                let f = if name == "mic_record_start" { "MIC_RECORD_START" } else { "MIC_RECORD_START_MS" };
+                if a.len() > 1 { return Err(format!("{}: erwartet 0 bis 1 Argumente, erhalten {}", f, a.len())); }
+                let sek = if a.is_empty() { 600.0 }
+                          else if name == "mic_record_start" { bi_num(a, 0, f)? }
+                          else { crate::argument::a_ms_f(a, 0, f)? / 1000.0 };
                 if !(sek > 0.0 && sek <= mic::MAX_SEKUNDEN) {
-                    return Err("MIC_RECORD_START: max_sekunden muss 0 < x <= 3600 sein".into());
+                    return Err(format!("{}: die Laenge muss groesser als 0 und hoechstens eine Stunde sein", f));
                 }
-                let rate = lauf!("MIC_RECORD_START").rate;
+                let rate = lauf!(f).rate;
                 mic::aufnahme_starten(rate, sek);
                 Value::Nil
             }
@@ -1057,7 +1071,7 @@ impl<'p> Vm<'p> {
                 const F: &str = "GPIO_WATCH";
                 let pin = bi_int(a, 1, F)?;
                 let fl = pins::flanke_lesen(bi_str(a, 2, F)?, F)?;
-                let ms = if a.len() > 3 { bi_int(a, 3, F)? } else { 0 };
+                let ms = if a.len() > 3 { crate::argument::a_ms(a, 3, F)? } else { 0 };
                 chip!(F).beobachten(F, pin, fl, ms)?; Value::Nil
             }
             "gpio_release" => { const F: &str = "GPIO_RELEASE"; let pin = bi_int(a, 1, F)?; chip!(F).freigeben(pin); Value::Nil }
@@ -1271,9 +1285,9 @@ impl<'p> Vm<'p> {
             "usb_close" => { crate::handle::freigeben(&mut self.usb_devs, bi_int(a, 0, "USB_CLOSE")?, "USB_CLOSE", "USB_HANDLE")?; Value::Nil }
             // Bytes als BUFFER (Bericht A13): USB_WRITE/_READ nehmen latin-1-Text.
             "usb_write_bytes" => { let i = bi_int(a, 0, "USB_WRITE_BYTES")?; let d = crate::argument::a_bytes(a, 1, "USB_WRITE_BYTES")?; Value::Int(usb::write_bytes(self.usb_dev(i, name)?, &d)?) }
-            "usb_read_bytes" => { let i = bi_int(a, 0, "USB_READ_BYTES")?; let n = bi_int(a, 1, "USB_READ_BYTES")?; let ms = if a.len() > 2 { bi_int(a, 2, "USB_READ_BYTES")? } else { 1000 }; crate::argument::buffer_wert(usb::read_bytes(self.usb_dev(i, name)?, n, ms)?) }
+            "usb_read_bytes" => { let i = bi_int(a, 0, "USB_READ_BYTES")?; let n = bi_int(a, 1, "USB_READ_BYTES")?; let ms = if a.len() > 2 { crate::argument::a_frist_i64(a, 2, "USB_READ_BYTES")? } else { 1000 }; crate::argument::buffer_wert(usb::read_bytes(self.usb_dev(i, name)?, n, ms)?) }
             "usb_write" => { let i = bi_int(a, 0, "USB_WRITE")?; let s = bi_str(a, 1, "USB_WRITE")?.to_string(); Value::Int(usb::write(self.usb_dev(i, name)?, &s)?) }
-            "usb_read" => { let i = bi_int(a, 0, "USB_READ")?; let n = bi_int(a, 1, "USB_READ")?; let t = bi_int(a, 2, "USB_READ")?; Value::str_rc(usb::read(self.usb_dev(i, name)?, n, t)?) }
+            "usb_read" => { let i = bi_int(a, 0, "USB_READ")?; let n = bi_int(a, 1, "USB_READ")?; let t = if a.len() > 2 { crate::argument::a_frist_i64(a, 2, "USB_READ")? } else { 1000 }; Value::str_rc(usb::read(self.usb_dev(i, name)?, n, t)?) }
             "usb_product" => Value::str_rc(usb::product(self.usb_dev(bi_int(a, 0, "USB_PRODUCT")?, name)?)),
             "usb_manufacturer" => Value::str_rc(usb::manufacturer(self.usb_dev(bi_int(a, 0, "USB_MANUFACTURER")?, name)?)),
             "usb_serial" => Value::str_rc(usb::serial(self.usb_dev(bi_int(a, 0, "USB_SERIAL")?, name)?)),

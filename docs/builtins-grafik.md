@@ -51,6 +51,8 @@ Wenn das `camera`-Modul aktiv ist und `CAMERA_SET` aufgerufen wurde, interpretie
 | `WINDOW_DPI_X()` / `WINDOW_DPI_Y()` → FLOAT | Bildschirm-Skalierung (1.0 normal, 2.0 HiDPI) — ohne sie weiß ein Programm nicht, ob seine Pixelgrößen auf dem Zielgerät winzig herauskommen |
 | `WINDOW_RENDER_WIDTH()` / `WINDOW_RENDER_HEIGHT()` → INTEGER | die echte Pixelgröße des Fensters — auf einem HiDPI-Schirm größer als `SCREENWIDTH()`/`SCREENHEIGHT()` |
 | `WINDOW_WAIT_EVENTS([seconds])` | `FLIP` wartet auf eine Eingabe, höchstens so lange — ein Werkzeug, das nur auf Klicks reagiert, braucht dann kaum Rechenzeit; `0` schaltet ab, ohne Argument: die eingestellte Dauer. Nach einer Eingabe läuft es 0,35 s ohne Warten nach, bei gedrückter Maustaste auch; die gui kürzt die Frist auf ihr nächstes Bild (Schreibmarke, Hilfetext, Animation, Toast — `GUI_NEXT_FRAME`); mit fester Bildzahl (`DHRT_FRAMES`) wartet es nie |
+| `WINDOW_SET_WAIT_EVENTS(ms)` | dasselbe mit der Frist in ms (Regel 9) |
+| `WINDOW_GET_WAIT_EVENTS()` → FLOAT | die eingestellte Frist in ms |
 | `WINDOW_IDLE_WAIT()` → FLOAT | wie lange das letzte `FLIP` höchstens warten durfte (Sekunden, 0 = gar nicht) |
 | `FPS()` → INTEGER | gemessene Bilder je Sekunde |
 | `DRAWFPS(x, y[, color])` | die Bildrate als „60 FPS“ in der eingebauten Schrift zeigen, in Bildschirmkoordinaten (die Kamera gilt nicht); ohne Farbe grün, unter 30 orange, unter 15 rot |
@@ -282,14 +284,14 @@ Farbe wird als 24-Bit-INTEGER (`&HRRGGBB`) angegeben, am einfachsten via `RGB(r,
 | `GRADIENTV(x1, y1, x2, y2, color1, color2)` | Rechteck mit **vertikalem** Farbverlauf (oben→unten) |
 | `GRADIENTH(x1, y1, x2, y2, color1, color2)` | Rechteck mit **horizontalem** Farbverlauf (links→rechts) |
 | `GRADIENT4(x1, y1, x2, y2, top_left, top_right, bottom_right, bottom_left)` | Rechteck mit je einer Farbe in jeder Ecke, im Uhrzeigersinn ab oben links; dazwischen wird gemischt |
-| `BOXROT(x, y, width, height, angle[, color])` | gefülltes Rechteck **zentriert** auf (x, y), um seine Mitte gedreht (Grad, im Uhrzeigersinn wie `DRAWIMAGEROT`) |
+| `BOXROT(x, y, width, height, angle_deg[, color])` | gefülltes Rechteck **zentriert** auf (x, y), um seine Mitte gedreht (Grad, im Uhrzeigersinn wie `DRAWIMAGEROT`) |
 | `CIRCLE(x, y, r[, color])` | gefüllter Kreis |
 | `CIRCLEOUTLINE(x, y, r[, color])` | Kreis nur als Kontur (Gegenstück zu `CIRCLE`) |
 | `CIRCLE_GRADIENT(x, y, r, inner, outer)` | Kreis mit Verlauf von der Mitte (`inner`) zum Rand (`outer`); mit `RGBA` als Randfarbe ein weicher Schein |
 | `PIE(x, y, r, from_deg, to_deg[, color])` | gefülltes Kreisstück (Tortenstück); Winkel in **Grad**, 0 = rechts, im Uhrzeigersinn |
 | `PIEOUTLINE(x, y, r, from_deg, to_deg[, color])` | Kreisstück nur als Kontur, mit beiden Radien |
-| `NGON(x, y, corners, r, angle[, color])` | gefülltes regelmäßiges Vieleck (3..1000 Ecken) um (x, y), Radius bis zu den Ecken, um `angle` Grad gedreht |
-| `NGONOUTLINE(x, y, corners, r, angle[, color[, width]])` | regelmäßiges Vieleck nur als Kontur; `width` wie bei `LINEW` |
+| `NGON(x, y, corners, r, angle_deg[, color])` | gefülltes regelmäßiges Vieleck (3..1000 Ecken) um (x, y), Radius bis zu den Ecken, um `angle_deg` Grad gedreht |
+| `NGONOUTLINE(x, y, corners, r, angle_deg[, color[, width]])` | regelmäßiges Vieleck nur als Kontur; `width` wie bei `LINEW` |
 | `LINEDASHED(x1, y1, x2, y2, dash, gap[, color])` | gestrichelte Linie, Strich- und Lückenlänge in Punkten |
 | `SPLINE(xs, ys[, color[, width]])` | weiche Catmull-Rom-Kurve durch die Punkte; `xs`/`ys` sind `ARRAY OF INTEGER` gleicher Länge |
 | `SPLINE_BASIS(xs, ys[, color[, width]])` | B-Spline: noch weicher als `SPLINE`, läuft aber **nicht** durch die Punkte, sondern wird von ihnen gezogen (mindestens 4) |
@@ -305,7 +307,7 @@ Farbe wird als 24-Bit-INTEGER (`&HRRGGBB`) angegeben, am einfachsten via `RGB(r,
 | `ARC(x1, y1, x2, y2, start_rad, end_rad[, color[, width]])` | Bogen-Segment in der Bounding-Box; Winkel in Radiant, gegen den Uhrzeigersinn. `width` (Float, optional) = Strichbreite; ohne Angabe 1px (zoom-unabhaengig), mit Angabe wie `LINEW`/`SPLINE` mit `CAMERA_SET`-Zoom skaliert |
 | `ARC_DEG(x1, y1, x2, y2, from_deg, to_deg[, color[, width]])` | derselbe Bogen in **Grad**, 0 = rechts, im Uhrzeigersinn -- wie `PIE` |
 | `TEXT(x, y, s$[, color])` | Text bei (x, y) |
-| `TEXTROT(x, y, s$, angle[, scale[, color]])` | Text **zentriert** auf (x, y), um das Zentrum gedreht (Grad, wie `DRAWIMAGEROT`) und skaliert — für Score-Popups, schräge Labels. Nutzt aktiven Font/Größe |
+| `TEXTROT(x, y, s$, angle_deg[, scale[, color]])` | Text **zentriert** auf (x, y), um das Zentrum gedreht (Grad, wie `DRAWIMAGEROT`) und skaliert — für Score-Popups, schräge Labels. Nutzt aktiven Font/Größe |
 
 > **Eckpunkt-Reihenfolge egal:** gefülltes `TRIANGLE` und `POLYGON` zeichnen
 > unabhängig von der Wicklung — ob die Punkte im oder gegen den Uhrzeigersinn
@@ -583,7 +585,7 @@ wie getippt über die Tipp-Warteschlange, die 256 Zeichen je Bild fasst
 | `IMAGEWIDTH(image)`, `IMAGEHEIGHT(image)` → INTEGER | Pixelgröße; gleichwertig `IMAGE_WIDTH`/`IMAGE_HEIGHT` im Namensschema der übrigen `IMAGE_*`-Befehle |
 | `GETPIXEL(image, x, y)` → INTEGER | Pixelfarbe (`&HRRGGBB`) an `(x, y)` lesen; `-1` bei Index außerhalb. Gegenstück zu `PLOT` (schreiben) — für Kollision per Pixel, Maskierung, Farb-Sampling |
 | `GETALPHA(image, x, y)` → INTEGER | Deckkraft an `(x, y)`, `0..255`; `-1` bei Index außerhalb. Nötig, weil `GETPIXEL` eine **Farbe** liefert und dort Deckkraft 0 *deckend* bedeutet — ein durchsichtiger Punkt käme als schwarzer zurück |
-| `DRAWIMAGE(image, x, y, w = -1, h = -1, angle = 0.0, tint = -1, flip_x = FALSE, flip_y = FALSE, sx = 0, sy = 0, sw = -1, sh = -1)` | Bild bei (x, y) zeichnen. Alles Weitere geht benannt: `w`/`h` Zielgröße, `angle` Grad um die Mitte, `tint` Tönung (ihr Alpha ist die Deckkraft), `flip_x`/`flip_y` spiegeln, `sx, sy, sw, sh` ein Ausschnitt — etwa `DRAW_IMAGE(held, x, y, angle: 30, flip_x: TRUE)` |
+| `DRAWIMAGE(image, x, y, w = -1, h = -1, angle_deg = 0.0, tint = -1, flip_x = FALSE, flip_y = FALSE, sx = 0, sy = 0, sw = -1, sh = -1)` | Bild bei (x, y) zeichnen. Alles Weitere geht benannt: `w`/`h` Zielgröße, `angle_deg` Grad um die Mitte, `tint` Tönung (ihr Alpha ist die Deckkraft), `flip_x`/`flip_y` spiegeln, `sx, sy, sw, sh` ein Ausschnitt — etwa `DRAW_IMAGE(held, x, y, angle_deg: 30, flip_x: TRUE)` |
 | `DRAWIMAGEPART(image, sx, sy, sw, sh, x, y)` | Sub-Rechteck aus Sheet zeichnen |
 | `DRAWIMAGEPARTEX(image, sx, sy, sw, sh, x, y, w, h [, color])` | Sub-Rechteck auf die Größe `w` x `h` gezogen; `color` tönt es, ihr Alpha ist die Deckkraft (`RGBA(255, 255, 255, 128)` = halb durchsichtig) |
 | `DRAWIMAGEFLIPPED(image, x, y[, flip_x[, flip_y]])` | mit Spiegelung |
@@ -1031,6 +1033,7 @@ gehalten" und „genau jetzt gedrückt".
 | `JOYSTICK_AXIS_COUNT(idx)` → INTEGER | wie viele Achsen hat das Gerät? |
 | `JOYSTICK_HAT_X(idx, hat)` / `JOYSTICK_HAT_Y(idx, hat)` → INTEGER | Steuerkreuz als `-1`, `0` oder `+1` je Achse |
 | `JOYSTICK_RUMBLE(idx, left, right, duration_s)` | Vibration; die beiden Motoren getrennt (je `0.0`–`1.0`) |
+| `JOYSTICK_RUMBLE_MS(idx, left, right, duration_ms)` | dasselbe mit der Dauer in ms (Regel 9) |
 | `JOYSTICK_MAPPINGS(sdl_db$)` → INTEGER | Belegungen aus der SDL-GameControllerDB nachladen — damit werden exotische Geräte richtig zugeordnet |
 
 Für die Knöpfe gibt es Konstanten (`JOY_BUTTON_A` … `JOY_BUTTON_Y`, `JOY_DPAD_*`); sie gelten in

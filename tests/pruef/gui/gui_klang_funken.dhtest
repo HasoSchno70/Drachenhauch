@@ -82,7 +82,7 @@ IMPORT "gui"
 DIM w AS GUI_WINDOW : w = GUI_WINDOW("T", 0, 0, 400, 300)
 DIM b AS GUI_WIDGET : b = GUI_BUTTON(w, "x", 20, 20, 120, 30)
 GUI_SOUND("ERFOLG")
-GUI_SOUND("toene/tusch.wav", 60)
+GUI_SOUND("toene/tusch.wav", 0.6)
 PRINT "log "; GUI_SOUND_LOG$(); " danach '"; GUI_SOUND_LOG$(); "'"
 TRY
     GUI_SOUND("quietsch")
@@ -117,7 +117,7 @@ END TRY
 --- enthaelt
 log erfolg,toene/tusch.wav danach ''
 GUI_SOUND: klang 'quietsch' unbekannt -- klick, tick, ping, plopp, fehler, erfolg oder eine Datei
-GUI_SOUND: Lautstaerke 300 muss 0..100 sein
+GUI_SOUND: die Lautstaerke ist 0..1, erhalten 300
 Zeile 1: klang -- Lautstaerke '250%' muss 0%..100% sein
 Zeile 1: effekt 'feuerwerk' unbekannt -- funken, konfetti, sterne
 GUI_BURST: effekt 'feuerwerk' unbekannt

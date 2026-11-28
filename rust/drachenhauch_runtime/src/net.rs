@@ -173,7 +173,7 @@ pub fn connect(host: &str, port: i64) -> Result<NetSock, String> {
     port_pruefen(port, "NET_TCP_CONNECT")?;
     // Alle Adressen des Namens (verbinden.rs) -- bis 2026.53 nur die erste,
     // und "localhost" fand unter Windows einen Dienst auf IPv4 nicht.
-    let stream = crate::verbinden::tcp(host, port as u16, Duration::from_secs(5), "NET_TCP_CONNECT")?;
+    let stream = crate::verbinden::tcp(host, port as u16, crate::verbinden::aufbau(), "NET_TCP_CONNECT")?;
     stream.set_nonblocking(true).ok();
     Ok(NetSock {
         stream,

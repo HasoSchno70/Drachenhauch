@@ -289,6 +289,7 @@ Musikprogramm, das einen Song als WAV abliefern will.
 | Funktion | Wirkung |
 |---|---|
 | `AUDIO_SOUND_NEW(duration_ms)` → SOUND | Stille der angegebenen Länge, als Leinwand |
+| `AUDIO_SOUND_DURATION(s)` → FLOAT | die Länge eines Klangs in Sekunden (wie `SAMPLE_DURATION`) |
 | `AUDIO_SOUND_MIX(target, source, offset_ms[, vol[, pan]])` | die Quelle ab `offset_ms` in das Ziel **addieren** |
 | `AUDIO_SOUND_NORMALIZE(sound[, peak])` → FLOAT | die lauteste Stelle auf `peak` bringen (Vorgabe 1.0); liefert den Faktor |
 
@@ -506,6 +507,7 @@ kommt, als Datei will, schneidet den Mixer mit:
 | Funktion | Wirkung |
 |---|---|
 | `AUDIO_RECORD_START([max_seconds])` | den fertigen Mix mitschneiden, hinter allen Effekten und nach der Master-Lautstaerke; hoechstens `max_seconds` (Vorgabe 600, hoechstens 3600). Ein laufender Mitschnitt beginnt von vorn |
+| `AUDIO_RECORD_START_MS([max_ms = 600000])` | dasselbe mit der Länge in ms (Regel 9) |
 | `AUDIO_RECORD_STOP()` → SOUND | beenden und als Klang liefern (Stereo, Abtastrate des Geraets); ohne laufenden Mitschnitt ein Fehler |
 | `AUDIO_RECORDING()` → BOOLEAN | laeuft ein Mitschnitt? |
 | `AUDIO_PEAK()` → FLOAT | hoechster Ausschlag am Master seit dem letzten Aufruf, nach der Master-Lautstaerke; ueber 1.0 heisst Uebersteuern |

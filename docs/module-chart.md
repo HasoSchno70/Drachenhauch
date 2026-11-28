@@ -136,6 +136,7 @@ CHART_SET_NUM: unbekannte Eigenschaft 'innen_radius' (gueltig: min, max, innenra
 | `striche`, `unterstriche` | Haupt- und Nebenstriche der Tacho-Skala |
 | `linien_dicke`, `punkt_radius` | Liniendiagramm |
 | `animation` | Sekunden, die der angezeigte Wert nachzieht; 0 = sofort |
+| `animation_ms` | dasselbe in ms wie die Dauern der gui |
 | `fenster` | Gleitendes Fenster für `CHART_PUSH`; 0 = unbegrenzt |
 | `schatten` | Versatz des Schlagschattens in Pixeln; 0 = keiner |
 | `schatten_weich` | Weichzeichnung des Schattens in Pixeln |
@@ -342,7 +343,7 @@ END IF
 Alle Werte gelten **nach** `CHART_DRAW` — vorher stehen sie auf `-1`.
 
 Einstellbar: `hover` (Effekt ganz aus), `tooltip` (Sprechblase),
-`hover_tempo` (Sekunden fürs Ein-/Ausblenden, 0 = sofort), `hover_weite`
+`hover_tempo` (Sekunden fürs Ein-/Ausblenden, 0 = sofort; in ms: `hover_tempo_ms`), `hover_weite`
 (wie weit herausrücken/wachsen), `hover_glanz` (wie stark aufhellen).
 
 Die Hervorhebung mischt die Farbe gegen **Weiß** statt sie hochzurechnen.

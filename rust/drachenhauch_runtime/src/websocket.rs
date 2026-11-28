@@ -194,7 +194,7 @@ pub fn verbinden(url: &str) -> Result<Verbindung, String> {
     let ziel = format!("{}:{}", host, port);
     // Alle Adressen des Namens, `.local` notfalls ueber mDNS (verbinden.rs).
     let _ = &ziel;
-    let tcp = crate::verbinden::tcp(&host, port, Duration::from_secs(5), "WS_CONNECT")?;
+    let tcp = crate::verbinden::tcp(&host, port, crate::verbinden::aufbau(), "WS_CONNECT")?;
     tcp.set_nodelay(true).ok();
     tcp.set_read_timeout(Some(Duration::from_millis(50))).ok();
     let mut strom = if tls { tls_strom(tcp, &host)? } else { Strom::Klar(tcp) };

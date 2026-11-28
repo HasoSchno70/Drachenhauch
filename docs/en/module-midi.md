@@ -190,7 +190,7 @@ tempo changes are already included) and in **quarter notes** (writing):
 | `MIDI_FILE_EVENTS(mf)` → INTEGER | number of channel messages over all tracks |
 | `MIDI_FILE_EVENT(mf, i)` → TUPLE | `(sekunde, spur, status, kanal, d1, d2)`, in time order; `status` as with `MIDI_STATUS` (144 = note on) |
 | `MIDI_FILE_ADD_NOTE(mf, track, channel, note, velocity, start, duration)` | a note; start and duration in quarter notes |
-| `MIDI_FILE_ADD_EVENT(mf, track, time, status, d1 [, d2])` | another channel message (program 192, controller 176, ...; channel in the status byte) |
+| `MIDI_FILE_ADD_EVENT(mf, track, beat, status, d1 [, d2 [, channel]])` | another channel message (program 192, controller 176, ...): without `channel` the channel (0..15) is in the status byte, with `channel` (1..16, as `MIDI_FILE_EVENT` returns it) `status` is the kind without the channel |
 | `MIDI_FILE_SET_TEMPO(mf, bpm [, time])` | tempo from a point in time (default 0) |
 | `MIDI_FILE_SET_TRACK_NAME(mf, track, name$)` | name a track |
 

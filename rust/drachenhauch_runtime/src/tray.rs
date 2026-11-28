@@ -960,7 +960,7 @@ mod plattform {
 
     pub fn einhaengen(_handle: *mut std::ffi::c_void) {}
     pub fn zeigen(_rgba: Option<(&[u8], i32, i32)>, _tipp: Option<&str>) -> Result<(), String> {
-        Err("ein Tray-Symbol gibt es in diesem Bau nicht (Feature tray)".into())
+        Err(crate::bau::fehlt_meldung("TRAY_SHOW", "tray"))
     }
     pub fn tipp(_text: &str) -> Result<(), String> { zeigen(None, None) }
     pub fn menue(_eintraege: Vec<String>) {}
@@ -977,7 +977,7 @@ mod plattform {
         Err("Mitteilungen gibt es im Browser nicht".into())
     }
     pub fn selbsttest() -> Result<Vec<String>, String> {
-        Err("UEBERSPRINGEN: dieser Bau hat kein Tray-Symbol (Feature tray)".into())
+        Err(format!("UEBERSPRINGEN: {}", crate::bau::fehlt_meldung("TRAY_SHOW", "tray")))
     }
 }
 

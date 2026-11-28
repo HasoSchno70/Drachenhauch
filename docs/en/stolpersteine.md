@@ -615,7 +615,7 @@ reflections/mirror effects become possible.
   3D?” helper) in `rust-runtime.md`. They existed in the runtime but could not be found
   by users.
 
-- **`CAMERA_ORBIT` added**: `CAMERA_ORBIT(tx,ty,tz, radius, yaw, pitch[, fovy])`
+- **`CAMERA_ORBIT` added**: `CAMERA_ORBIT(tx,ty,tz, radius, yaw_deg, pitch_deg[, fovy_deg])`
   new in the runtime — replaces the manual orbit spherical-coordinate trigonometry
   (pitch clamped against gimbal flip, fovy optional). Maths verified
   exactly via `CAMERA3D_X/Y/Z`.

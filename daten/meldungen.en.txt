@@ -682,7 +682,6 @@ Ungueltige Regex '{}': {}	Invalid regex '{}': {}
 {}: dekodierte Bytes sind kein gueltiges UTF-8	{}: the decoded bytes are not valid UTF-8
 {}: entpackte Bytes sind kein gueltiges UTF-8	{}: the unpacked bytes are not valid UTF-8
 {}: Daten sind nicht mit COMPRESS$ gepackt	{}: the data was not packed with COMPRESS$
-{}: Farbe muss 0..0xFFFFFF sein	{}: the color must be 0..0xFFFFFF
 {}: Farbliste ist leer	{}: the color list is empty
 {}: ungueltiger Name '{}' (leer, '=' oder Null-Byte)	{}: invalid name '{}' (empty, '=' or null byte)
 {}: Wert darf kein Null-Byte enthalten	{}: the value must not contain a null byte
@@ -752,15 +751,11 @@ Ungueltige Regex '{}': {}	Invalid regex '{}': {}
 {}: first >= 0 und last >= first noetig	{}: first >= 0 and last >= first are required
 {}: fps muss >= 0 sein	{}: fps must be >= 0
 {}: idx muss >= 0 sein	{}: idx must be >= 0
-{}: dt_ms muss >= 0 sein	{}: dt_ms must be >= 0
-{}: {} ms ist weniger als eine Millisekunde -- dt_ms zaehlt Millisekunden, DELTA() liefert Sekunden: INT(DELTA() * 1000)	{}: {} ms is less than a millisecond -- dt_ms counts milliseconds, DELTA() returns seconds: INT(DELTA() * 1000)
-{}: dauer_ms muss >= 0 sein	{}: dauer_ms must be >= 0
 {}: count muss >= 0 sein	{}: count must be >= 0
 {}: Radius muss >= 0 sein	{}: the radius must be >= 0
 {}: max muss >= min sein	{}: max must be >= min
 {}: min >= 1 und max >= min noetig	{}: min >= 1 and max >= min are required
 {}: ms_min >= 0 und ms_max >= ms_min noetig	{}: ms_min >= 0 and ms_max >= ms_min are required
-{}: Sekunden duerfen nicht negativ sein	{}: seconds must not be negative
 {}: unbekanntes easing '{}'	{}: unknown easing '{}'
 {}: unbekanntes easing '{}'.{} Alle Kurven nennt TWEEN_EASINGS()	{}: unknown easing '{}'.{} TWEEN_EASINGS() names all curves
 {}: unbekannter Modus '{}'	{}: unknown mode '{}'
@@ -772,7 +767,7 @@ Ungueltige Regex '{}': {}	Invalid regex '{}': {}
 {}: Punkt {} gibt es nicht	{}: point {} does not exist
 {}: Reihe darf nicht negativ sein	{}: the series must not be negative
 {}: Reihe und Punkt duerfen nicht negativ sein	{}: series and point must not be negative
-{}: dauer_ms muss > 0 sein	{}: dauer_ms must be > 0
+{}: duration_ms muss > 0 sein	{}: duration_ms must be > 0
 # ---------------------------------------------------------------- Laufzeit: allgemeine Formen
 # Die Parameterliste in der Klammer bleibt, wie sie in der Signatur steht.
 {}: erwartet {} Argumente ({}), erhalten {}	{}: expected {} arguments ({}), got {}
@@ -851,12 +846,8 @@ erhalten {}, erwartet {}	got {}, expected {}
 {}: Zeit {} ist keine Zahl	{}: time {} is not a number
 {}: Zeit {} ist {} ms -- muss > 0 sein	{}: time {} is {} ms -- must be > 0
 {}: die Dauer in Sekunden muss 0 oder groesser sein, nicht {}	{}: the duration in seconds must be 0 or more, not {}
-{}: die Deckkraft muss 0..255 sein, war {}	{}: the opacity must be 0..255, was {}
-{}: die Deckkraft muss eine Zahl sein	{}: the opacity must be a number
-{}: die Frist muss groesser als 0 sein	{}: the timeout must be greater than 0
 {}: die Groesse muss groesser als 0 sein, nicht {}	{}: the size must be greater than 0, not {}
 {}: der Massstab muss groesser als 0 sein, nicht {} und {}	{}: the scale must be greater than 0, not {} and {}
-{}: die Schwelle liegt zwischen 0 und 1 (nicht {})	{}: the threshold is between 0 and 1 (not {})
 {}: das Statusbyte muss zwischen 128 und 255 liegen, war {}	{}: the status byte must be between 128 and 255, was {}
 {}: Rueckgabewert {} liegt ausserhalb 0..255	{}: return value {} is outside 0..255
 {}: {} Sekunden liegen ausserhalb 1..600	{}: {} seconds are outside 1..600
@@ -912,7 +903,6 @@ Action '{}' nicht gebunden	action '{}' is not bound
 {}: Text konnte nicht in die Zwischenablage gelegt werden -- ein anderes Programm haelt sie offen, oder der Text enthaelt ein Nullbyte	{}: the text could not be put into the clipboard -- another program holds it open, or the text contains a null byte
 {} muss die ERSTE Grafik-Anweisung sein (vor LOADIMAGE/SCREEN/... -- Transparenz kann nicht nachtraeglich gesetzt werden)	{} must be the FIRST graphics statement (before LOADIMAGE/SCREEN/... -- transparency cannot be set afterwards)
 {}: braucht ein Fenster (SCREEN) -- die Vorschau ist ein IMAGE	{}: needs a window (SCREEN) -- the preview is an IMAGE
-GUI_FORM_LOAD/SAVE: dieser Bau hat kein db-Modul	GUI_FORM_LOAD/SAVE: this build has no db module
 {}: CLOUD_CONFIGURE(base_url, api_key) muss zuerst aufgerufen werden	{}: CLOUD_CONFIGURE(base_url, api_key) must be called first
 {}: es liegt keine Anfrage an -- erst HTTPD_ACCEPT abfragen	{}: there is no pending request -- ask HTTPD_ACCEPT first
 {}: Kopfzeilen erwarten MAP OF STRING, erhalten {}	{}: headers expect a MAP OF STRING, got {}
@@ -1115,7 +1105,6 @@ PROCESS_WRITE: '{}' nimmt nichts mehr an: {}	PROCESS_WRITE: '{}' accepts nothing
 WINDOW_OPEN: kein freier Port auf 127.0.0.1: {}	WINDOW_OPEN: no free port on 127.0.0.1: {}
 Windows hat das Symbol nicht angenommen	Windows did not accept the icon
 Windows hat die Mitteilung nicht angenommen	Windows did not accept the notification
-ein Tray-Symbol gibt es in diesem Bau nicht (Feature tray)	this build has no tray icon (feature tray)
 keine D-Bus-Sitzung erreichbar ({}) -- ohne sie zeigt Linux kein Symbol in der Leiste	no D-Bus session reachable ({}) -- without one Linux shows no icon in the panel
 der Name auf dem D-Bus ist nicht zu bekommen ({})	the name on the D-Bus cannot be obtained ({})
 die Menueleiste hat kein Symbol angenommen	the menu bar did not accept an icon
@@ -1614,8 +1603,6 @@ Rueckruf {}: {}	callback {}: {}
 {}: Parameter-Typ {} nicht unterstuetzt (erlaubt: INTEGER, FLOAT, STRING, BOOLEAN, BUFFER, NIL)	{}: parameter type {} not supported (allowed: INTEGER, FLOAT, STRING, BOOLEAN, BUFFER, NIL)
 DB_GET_INT: Spalte {} ist die Dezimalzahl {}, nicht ganz	DB_GET_INT: column {} is the decimal {}, not a whole number
 DB_GET_FLOAT: Spalte {} ist {}, keine Zahl	DB_GET_FLOAT: column {} is {}, not a number
-DB_OPEN: PostgreSQL ist in diesem Bau nicht dabei (Feature pg)	DB_OPEN: PostgreSQL is not part of this build (feature pg)
-DB_OPEN: MySQL ist in diesem Bau nicht dabei (Feature mysql)	DB_OPEN: MySQL is not part of this build (feature mysql)
 DB_OPEN: {} -- erwartet postgres://nutzer:kennwort@host:5432/datenbank	DB_OPEN: {} -- expected postgres://user:password@host:5432/database
 DB_OPEN: {} -- erwartet mysql://nutzer:kennwort@host:3306/datenbank	DB_OPEN: {} -- expected mysql://user:password@host:3306/database
 DB_OPEN: sslmode={} gibt es nicht (disable, prefer, require, verify-full)	DB_OPEN: there is no sslmode={} (disable, prefer, require, verify-full)
@@ -1643,7 +1630,6 @@ das Bild ist leer	the image is empty
 '{}' ist keine eingebaute Schrift	'{}' is not a built-in font
 GENTEX_RADIAL: dichte {} liegt nicht in 0..1 -- sie ist der Anteil des Radius in voller Innenfarbe (0 = weicher Verlauf ab der Mitte, 1 = Scheibe)	GENTEX_RADIAL: dichte {} is not in 0..1 -- it is the share of the radius in full inner colour (0 = soft gradient from the centre, 1 = disc)
 {}: erwartet INTEGER (Arg {}), erhalten {} -- keine ganze Zahl; INT(x) schneidet ab, ROUND(x) rundet, \ teilt ganzzahlig	{}: expects INTEGER (arg {}), got {} -- not a whole number; INT(x) cuts off, ROUND(x) rounds, \ divides as integers
-{}: '{}' ist eine eingebaute Schrift, aber dieser Bau hat keine (Feature "schriften") -- eine .ttf-Datei angeben	{}: '{}' is a built-in font, but this build has none (feature "schriften") -- give a .ttf file
 {} -- {} ist eine Sekunde spaeter noch nicht zurueckgekehrt, darum steht der Fehler schon jetzt hier; Rueckrufe, die scheitern duerfen, mit TRY ... CATCH umgeben	{} -- {} has not returned one second later, so the error is shown here already; wrap callbacks that may fail in TRY ... CATCH
 {} (Zeile {})	{} (line {})
 {}.{} hat BYREF-Parameter, aber beim Uebersetzen war die Klasse des Objekts nicht bekannt -- die Werte kaemen nicht zurueck. Das Objekt in einer Variablen mit Typ halten (DIM x AS {}) und darueber aufrufen.	{}.{} has BYREF parameters, but the class of the object was not known at compile time -- the values would not come back. Hold the object in a typed variable (DIM x AS {}) and call through it.
@@ -1666,10 +1652,8 @@ TEXT_VISUAL$: unbekannte Richtung '{}' -- erlaubt: auto, ltr, rtl	TEXT_VISUAL$: 
 # ---------------------------------------------------------------- firmata (2026-11-05)
 {}: die Verbindung zum Board ist beendet	{}: the connection to the board has ended
 FIRMATA: das Board nimmt nichts mehr an	FIRMATA: the board no longer accepts anything
-{}: serielle Anschluesse kennt diese Laufzeit nicht (gebaut ohne --hardware) -- ueber das Netz geht "tcp:host:port" (StandardFirmataWiFi, Port 3030)	{}: this runtime knows no serial ports (built without --hardware) -- over the network "tcp:host:port" works (StandardFirmataWiFi, port 3030)
 FIRMATA_OPEN: "{}" ist kein Netzziel -- so: "tcp:192.168.1.50:3030"	FIRMATA_OPEN: "{}" is not a network target -- like this: "tcp:192.168.1.50:3030"
 FIRMATA_OPEN: {} nicht gefunden: {}	FIRMATA_OPEN: {} not found: {}
-FIRMATA_OPEN: {} hat keine Adresse	FIRMATA_OPEN: {} has no address
 FIRMATA_I2C_WRITE: Byte {} ist {} -- erlaubt sind 0..255	FIRMATA_I2C_WRITE: byte {} is {} -- allowed are 0..255
 FIRMATA_I2C_READ: keine Antwort von Adresse {} (0x{}) -- haengt dort ein Geraet, und laeuft StandardFirmata?	FIRMATA_I2C_READ: no answer from address {} (0x{}) -- is a device connected there, and is StandardFirmata running?
 FIRMATA_FIRMWARE$: keine Antwort -- laeuft Firmata auf dem Board?	FIRMATA_FIRMWARE$: no answer -- is Firmata running on the board?
@@ -1729,7 +1713,6 @@ MIC_START: das Mikrofon laesst sich nicht oeffnen -- {}	MIC_START: the microphon
 MIC_START: im Browser gibt es noch kein Mikrofon	MIC_START: there is no microphone in the browser yet
 MIC_START: DHRT_MICROPHONE '{}' ist leer	MIC_START: DHRT_MICROPHONE '{}' is empty
 {}: es laeuft keine Aufnahme -- erst MIC_RECORD_START	{}: no recording is running -- call MIC_RECORD_START first
-MIC_RECORD_START: max_sekunden muss 0 < x <= 3600 sein	MIC_RECORD_START: max_sekunden must be 0 < x <= 3600
 MIC_WAVE: hoechstens {} Werte, das Feld hat {}	MIC_WAVE: at most {} values, the array has {}
 {}: erwartet keine Argumente, erhalten {}	{}: expected no arguments, got {}
 WEBCAM_OPEN: dieser Rechner hat keine Kamera (keine gefunden)	WEBCAM_OPEN: this computer has no camera (none found)
@@ -1788,7 +1771,6 @@ unbekannte Ausnahme	unknown exception
 {}: "{}" ist kein Netzziel -- so: "tcp:192.168.1.60:502"	{}: "{}" is not a network target -- like this: "tcp:192.168.1.60:502"
 {}: Format {} -- so: "8N1", "8E1", "8O1", "8N2"	{}: format {} -- like this: "8N1", "8E1", "8O1", "8N2"
 MODBUS_RTU: Baudrate {} ausserhalb 300..4000000	MODBUS_RTU: baud rate {} outside 300..4000000
-MODBUS_RTU: serielle Anschluesse kennt diese Laufzeit nicht (gebaut ohne --hardware) -- ueber einen RTU-Umsetzer im Netz geht "tcp:host:port"	MODBUS_RTU: this runtime knows no serial ports (built without --hardware) -- through an RTU converter on the network, "tcp:host:port" works
 {}: Geraeteadresse {} ausserhalb 0..255	{}: device address {} outside 0..255
 {}: keine Antwort von Geraet {} nach {} ms	{}: no answer from device {} after {} ms
 {}: unverstaendliche Antwort (Funktion {})	{}: unintelligible answer (function {})
@@ -1803,7 +1785,6 @@ MODBUS_RTU: serielle Anschluesse kennt diese Laufzeit nicht (gebaut ohne --hardw
 {}: Anzahl {} ausserhalb 1..{}	{}: count {} outside 1..{}
 {}: {} ab Adresse {} reicht ueber 65535 hinaus	{}: {} from address {} reaches beyond 65535
 {}: Registerwert {} ausserhalb -32768..65535	{}: register value {} outside -32768..65535
-{}: {} ms ausserhalb 10..60000	{}: {} ms outside 10..60000
 {}: Stelle {} und {} -- das Feld hat {} Register	{}: positions {} and {} -- the array has {} registers
 {}: an Stelle {} steht kein Registerwert ({})	{}: position {} holds no register value ({})
 {}: erwartet das Feld aus MODBUS_READ_HOLDING/_INPUT, nicht {}	{}: expects the array from MODBUS_READ_HOLDING/_INPUT, not {}
@@ -1989,8 +1970,6 @@ jit: {} Runden in der VM -- {}	jit: {} rounds in the VM -- {}
 {}: keine Verbindung zu {}:{} -- {}	{}: no connection to {}:{} -- {}
 {}: Host '{}' nicht aufloesbar (auch nicht ueber mDNS)	{}: host '{}' cannot be resolved (not even via mDNS)
 {}: das Aufloesen von '{}' hat laenger als {} s gedauert	{}: resolving '{}' took longer than {} s
-CHAR_UPDATE: dt muss eine Zahl >= 0 sein (Sekunden), erhalten {}	CHAR_UPDATE: dt must be a number >= 0 (seconds), got {}
-CHAR_UPDATE: dt ist in Sekunden (wie DELTA) -- {} sieht nach Millisekunden aus	CHAR_UPDATE: dt is in seconds (like DELTA) -- {} looks like milliseconds
 {}: das Widget ist kein {}	{}: the widget is not a {}
 RGB: die Werte muessen 0..255 sein, erhalten {}	RGB: the values must be 0..255, got {}
 SQR: erwartet eine Zahl >= 0, erhalten {}	SQR: expected a number >= 0, got {}
@@ -2019,7 +1998,6 @@ GUI_GET_COLOR: Rolle '{}' gibt es nicht -- bg, fg, border, accent, hover oder pr
 {}: faktor muss > 0 und <= 64 sein, erhalten {}	{}: factor must be > 0 and <= 64, got {}
 {}: time_ms muss > 0 sein, erhalten {}	{}: time_ms must be > 0, got {}
 {}: Farbe muss 0..&HFFFFFFFF sein	{}: the colour must be 0..&HFFFFFFFF
-GUI_SOUND: Lautstaerke {} muss 0..100 sein	GUI_SOUND: volume {} must be 0..100
 {}: Pakete aus dem Netz gibt es in dieser Laufzeit nicht (ohne http gebaut)	{}: packages from the net do not exist in this runtime (built without http)
 {}: STRING enthaelt Zeichen > 0xFF. Nur Bytes 0..255 sind erlaubt (latin-1) -- fuer Binaeres die _BYTES-Fassung mit BUFFER	{}: the STRING contains characters > 0xFF. Only bytes 0..255 are allowed (latin-1) -- for binary data use the _BYTES version with a BUFFER
 {}: im Feld steht an Stelle {} keine ganze Zahl ({})	{}: the array has no whole number at position {} ({})
@@ -2040,8 +2018,6 @@ dhrt {}: es fehlt, was der Befehl braucht	dhrt {}: the command is missing what i
 # ---------------------------------------------------------------- Nachtrag 2026-11-27
 # Die Meldungen, die `dhrt pruef meldungen --offen` noch deutsch fand.
 {} und {} teilen sich {}	{} and {} share {}
-Bilder in der Zwischenablage gibt es in diesem Bau nicht	images in the clipboard are not available in this build
-Dateien in der Zwischenablage gibt es in diesem Bau nicht	files in the clipboard are not available in this build
 zu viele gleichzeitige Klaenge oder Objekte (Grenze erreicht)	too many simultaneous sounds or objects (limit reached)
 diese Kanalanordnung wird nicht unterstuetzt	this channel layout is not supported
 das Format wird nicht unterstuetzt oder die Datei ist beschaedigt	the format is not supported or the file is damaged
@@ -2109,8 +2085,6 @@ Zeile {}: '{}' -- erwartet z.B. 50%: y -8, drehen 10	line {}: '{}' -- expected e
 Zeile {}: '{}' -- erwartet farbe #RGB oder #RRGGBB	line {}: '{}' -- expected farbe #RGB or #RRGGBB
 Zeile {}: '{}' -- erwartet name zahl (x, y, drehen, groesse, deckkraft)	line {}: '{}' -- expected name number (x, y, drehen, groesse, deckkraft)
 Zeile {}: '{}' gibt es in einem Ablauf nicht -- x, y, drehen, groesse, deckkraft, farbe	line {}: '{}' does not exist in an animation sequence -- x, y, drehen, groesse, deckkraft, farbe
-Zeile {}: animation: '{}' ist keine Dauer	line {}: animation: '{}' is not a duration
-Zeile {}: animation: '{}' unbekannt -- puls, wackeln, schweben, huepfen, drehen, ein @ablauf der Stildatei, Dauer in ms, einmal oder eine Anzahl	line {}: animation: '{}' unknown -- puls, wackeln, schweben, huepfen, drehen, an @ablauf of the stylesheet, a duration in ms, einmal or a count
 GUI_SET_SHAPE: Form '{}' unbekannt -- rechteck, pille, kreis, raute, bild oder ""	GUI_SET_SHAPE: shape '{}' unknown -- rechteck, pille, kreis, raute, bild or ""
 GUI_SET_SHAPE: nur fuer Knoepfe (GUI_BUTTON)	GUI_SET_SHAPE: only for buttons (GUI_BUTTON)
 GUI_ANIMATE: '{}' unbekannt -- puls, wackeln, schweben, huepfen, drehen, ein @ablauf der Stildatei oder ""	GUI_ANIMATE: '{}' unknown -- puls, wackeln, schweben, huepfen, drehen, an @ablauf of the stylesheet or ""
@@ -2272,7 +2246,6 @@ paket.json nennt keine Pakete	paket.json names no packages
 hier gibt es keine paket.json	there is no paket.json here
   -- fehlt, dhrt paket hole	  -- missing, dhrt paket hole
 die Schrift '{}' gibt es nicht mehr -- seit die Schriften eingebettet werden, hat 'sans' griechische Buchstaben und Zeichen wie ✓ ✗ ★ selbst	the font '{}' no longer exists -- since the fonts are embedded, 'sans' itself has Greek letters and characters like ✓ ✗ ★
-die Deckkraft geht von 0 bis 1, nicht {}	the opacity goes from 0 to 1, not {}
 der Radius muss groesser als 0 sein, nicht {}	the radius must be greater than 0, not {}
 ein Vieleck braucht mindestens drei Punkte, nicht {}	a polygon needs at least three points, not {}
 ' [IMPORT OPTIONAL nicht gefunden: {}]	' [IMPORT OPTIONAL not found: {}]
@@ -2312,7 +2285,6 @@ GUI_FONT: erwartet eine Groesse 4..400 (Arg 2)	GUI_FONT: expected a size 4..400 
 der Ort fehlt: {}	the location is missing: {}
 ZEIT_AUS_UNIX: erwartet Unix-Sekunden (eine Zahl)	ZEIT_AUS_UNIX: expected Unix seconds (a number)
 ZEIT_NACH_UNIX: erwartet einen Zeitpunkt	ZEIT_NACH_UNIX: expected a point in time
-SLEEP: {} ist keine Dauer	SLEEP: {} is not a duration
 MJPEG-Bild nicht lesbar -- {}	MJPEG frame not readable -- {}
 WEBCAM_OPEN: keine Puffer -- {}	WEBCAM_OPEN: no buffers -- {}
 WEBCAM_OPEN: die Kamera gibt keine Puffer	WEBCAM_OPEN: the camera provides no buffers
@@ -2341,3 +2313,38 @@ PHYS3D_REMOVE: einen Koerper {} gibt es in dieser Welt nicht	PHYS3D_REMOVE: ther
 {}: Argument {} erwartet ein {}-Handle, erhalten {}	{}: argument {} expects a {} handle, got {}
 {}: Verzeichnis '{}' nicht gefunden (gesucht relativ zu {})	{}: directory '{}' not found (searched relative to {})
 RMDIR: '{}': {} -- fuer ein Verzeichnis MIT Inhalt: RMDIR(pfad, TRUE)	RMDIR: '{}': {} -- for a directory WITH content: RMDIR(path, TRUE)
+{} -- ueber das Netz geht "tcp:host:port" (StandardFirmataWiFi, Port 3030)	{} -- over the network "tcp:host:port" works (StandardFirmataWiFi, port 3030)
+{} -- ueber einen RTU-Umsetzer im Netz geht "tcp:host:port"	{} -- through an RTU converter on the network "tcp:host:port" works
+{} -- SQLite geht	{} -- SQLite works
+{} -- '{}' ist eine eingebaute Schrift; eine .ttf-Datei angeben	{} -- '{}' is a built-in font; give a .ttf file
+{}: eine Dauer in ms ist eine Zahl >= 0{}, erhalten {}	{}: a duration in ms is a number >= 0{}, got {}
+{}: die Deckkraft ist 0..1{}, erhalten {}{}	{}: the opacity is 0..1{}, got {}{}
+ein Wert 0..255 geteilt durch 255	a value 0..255 divided by 255
+{}: eine Frist von 0 ms laesst einer Anfrage keine Zeit -- ohne Frist ist -1	{}: a time limit of 0 ms leaves a request no time -- no limit is -1
+{}: eine Frist ist -1 (ohne), {}oder eine Zahl von ms > 0, erhalten {}	{}: a time limit is -1 (none), {}or a number of ms > 0, got {}
+0 (nicht warten)	0 (do not wait)
+AUDIO_TONE: duration_ms zu klein fuer Sample-Rate	AUDIO_TONE: duration_ms too small for the sample rate
+AUDIO_NOISE: duration_ms zu klein fuer Sample-Rate	AUDIO_NOISE: duration_ms too small for the sample rate
+AUDIO_NOTE: duration_ms muss 1..600000 sein	AUDIO_NOTE: duration_ms must be 1..600000
+AUDIO_SOUND_NEW: duration_ms muss 1..600000 sein	AUDIO_SOUND_NEW: duration_ms must be 1..600000
+SAMPLE_NOTE: duration_ms muss 1..600000 sein	SAMPLE_NOTE: duration_ms must be 1..600000
+{}: {} ms ist weniger als eine Millisekunde -- dt_ms zaehlt Millisekunden, DELTA() liefert Sekunden: DELTA() * 1000 (oder {}_STEP mit Sekunden)	{}: {} ms is less than a millisecond -- dt_ms counts milliseconds, DELTA() returns seconds: DELTA() * 1000 (or {}_STEP with seconds)
+{}: dt muss eine Zahl >= 0 sein (Sekunden), erhalten {}	{}: dt must be a number >= 0 (seconds), got {}
+CHART_SET_NUM: {} ist eine Dauer in ms >= 0, erhalten {}	CHART_SET_NUM: {} is a duration in ms >= 0, got {}
+CHART_SET: {} ist 0..1, erhalten {}	CHART_SET: {} is 0..1, got {}
+Zeile {}: die Deckkraft ist 0..1, erhalten {}	line {}: the opacity is 0..1, got {}
+Zeile {}: animation: die Anzahl ist 1 oder mehr ('3x'), erhalten '{}'	line {}: animation: the count is 1 or more ('3x'), got '{}'
+Zeile {}: animation: '{}' -- eine Dauer schreibt man 600ms oder 0.6s, eine Anzahl 3x	line {}: animation: '{}' -- a duration is written 600ms or 0.6s, a count 3x
+Zeile {}: animation: '{}' unbekannt -- puls, wackeln, schweben, huepfen, drehen, ein @ablauf der Stildatei, eine Dauer (600ms, 0.6s), einmal, immer oder eine Anzahl (3x)	line {}: animation: '{}' unknown -- puls, wackeln, schweben, huepfen, drehen, an @ablauf of the stylesheet, a duration (600ms, 0.6s), einmal, immer or a count (3x)
+Zeile {}: {} ist ein Anteil 0..1 oder in Prozent (30%), erhalten '{}'	line {}: {} is a share 0..1 or in percent (30%), got '{}'
+Zeile {}: {} muss zwischen {} und {} ms liegen, erhalten '{}'	line {}: {} must be between {} and {} ms, got '{}'
+Zeile {}: {} erwartet eine Dauer (200, 200ms oder 0.2s), erhalten '{}'	line {}: {} expects a duration (200, 200ms or 0.2s), got '{}'
+GUI_INFOBAR_BUTTON_RECT: die Leiste hat {} Knoepfe (1..{}, -1 = das Kreuz)	GUI_INFOBAR_BUTTON_RECT: the bar has {} buttons (1..{}, -1 = the cross)
+die Deckkraft ist 0..1, erhalten {}	the opacity is 0..1, got {}
+PDF_COLOR: erwartet eine Farbe ohne Deckkraft (0..&HFFFFFF), erhalten &H{} -- die Deckkraft setzt PDF_OPACITY	PDF_COLOR: expects a colour without opacity (0..&HFFFFFF), got &H{} -- PDF_OPACITY sets the opacity
+{}: der Kanal ist 1..16, war {}	{}: the channel is 1..16, was {}
+{}: mit Kanal ist status die Art ohne Kanal (&H80, &H90 ... &HE0), war {}	{}: with a channel, status is the kind without the channel (&H80, &H90 ... &HE0), was {}
+{}: die Laenge muss groesser als 0 und hoechstens eine Stunde sein	{}: the length must be greater than 0 and at most one hour
+CAMERA_SHAKE: strength muss >= 0 sein	CAMERA_SHAKE: strength must be >= 0
+IMAGE_ROTATE: dreht um ganze Grad, erhalten {}	IMAGE_ROTATE: turns by whole degrees, got {}
+{}: die Schwelle liegt zwischen 0 und 1 (nicht {})	{}: the threshold lies between 0 and 1 (not {})

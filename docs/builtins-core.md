@@ -268,7 +268,7 @@ winkel_grad = DEG(ATAN2(4.0, 3.0))
 | `RGB(r, g, b)` → INTEGER | siehe Konvertierung |
 | `RED(c)`, `GREEN(c)`, `BLUE(c)` → INTEGER | Kanal 0..255 aus `&HRRGGBB` |
 | `HSV(h, s, v)` → INTEGER | HSV (h in Grad, s/v in `[0,1]`) → `&HRRGGBB` |
-| `COLOR_LERP(c1, c2, t)` → INTEGER | zwei Farben kanalweise mischen (t 0..1) |
+| `COLOR_LERP(c1, c2, t)` → INTEGER | zwei Farben kanalweise mischen (t 0..1), samt Deckkraft |
 
 ```basic
 PRINT RED(&HFF8000)          ' 255

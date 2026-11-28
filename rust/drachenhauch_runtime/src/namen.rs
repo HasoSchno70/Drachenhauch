@@ -234,8 +234,6 @@ pub const NEU: &[(&str, &str)] = &[
     ("gui_palette_is_open", "gui_palette"),
     ("gui_palette_set_open", "gui_palette"),
     ("gui_window_is_closed", "gui_window_closed"),
-    ("window_get_wait_events", "window_wait_events"),
-    ("window_set_wait_events", "window_wait_events"),
     // ---- Setzen heisst SET, Lesen heisst GET (Bericht B4)
     ("modbus_set_unit", "modbus_unit"),
     ("spi_set_speed", "spi_speed"),

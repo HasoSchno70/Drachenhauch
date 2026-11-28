@@ -116,7 +116,7 @@ fn uebergang_lesen(wert: &str, zeile: usize) -> Result<(Option<i32>, Vec<(usize,
     let mut je = Vec::new();
     for stueck in wert.split(',') {
         let teile: Vec<&str> = stueck.split_whitespace().collect();
-        let zahl = |s: &str| zahl_lesen_stil(s.trim_end_matches("ms"), zeile, "uebergang", 0, 2000);
+        let zahl = |s: &str| dauer_stil(s, zeile, "uebergang", 0, 2000);
         match teile.as_slice() {
             [n] => alle = Some(zahl(n)?),
             [r, n] => match rolle_von(r) {
@@ -602,6 +602,19 @@ fn farbe_lesen(wert: &str, zeile: usize, thema: &dyn Fn(&str) -> bool) -> Result
     Err(format!("Zeile {}: '{}' ist keine Farbe -- erwartet #RGB, #RRGGBB, #AARRGGBB oder ein Name des Themas (accent, text_fg, widget_bg, ...)", zeile, w))
 }
 
+/// Ein Anteil wie die Deckkraft: 0..1, oder in Prozent (`30%`) -- intern
+/// Prozent. Bis 2026.54 nahm `glanz` eine nackte Zahl 0..100, die Deckkraft
+/// der Stildatei 0..1 (Bericht 2, B6).
+fn anteil_lesen_stil(wert: &str, zeile: usize, was: &str) -> Result<i32, String> {
+    let w = wert.trim();
+    if let Some(p) = w.strip_suffix('%') {
+        if let Ok(n) = p.trim().parse::<f64>() { if (0.0..=100.0).contains(&n) { return Ok(n.round() as i32); } }
+    } else if let Ok(x) = w.parse::<f64>() {
+        if (0.0..=1.0).contains(&x) { return Ok((x * 100.0).round() as i32); }
+    }
+    Err(format!("Zeile {}: {} ist ein Anteil 0..1 oder in Prozent (30%), erhalten '{}'", zeile, was, w))
+}
+
 fn zahl_lesen_stil(wert: &str, zeile: usize, was: &str, von: i32, bis: i32) -> Result<i32, String> {
     match wert.trim().parse::<i32>() {
         Ok(n) if (von..=bis).contains(&n) => Ok(n),
@@ -667,11 +680,28 @@ fn nebel_lesen(wert: &str, zeile: usize, thema: &dyn Fn(&str) -> bool) -> Result
 }
 
 /// `6000`, `6000ms` oder `6s` in Millisekunden.
-fn dauer_lesen(s: &str) -> Option<i32> {
-    let s = s.to_lowercase();
-    if let Some(v) = s.strip_suffix("ms") { return v.parse().ok(); }
-    if let Some(v) = s.strip_suffix('s') { return v.replace(',', ".").parse::<f64>().ok().map(|x| (x * 1000.0).round() as i32); }
-    s.parse().ok()
+/// Eine Dauer der Stildatei: `200`, `200ms`, `0.2s` (auch `0,2s`) -> ms.
+/// EIN Leser fuer uebergang, gleiten, farbverlauf ... wandert und
+/// animation; bis 2026.54 nahmen nur farbverlauf und animation Sekunden
+/// an, `uebergang: 0.2s` war ein Fehler (Bericht 2, B3).
+pub(super) fn dauer_lesen(s: &str) -> Option<i32> {
+    let s = s.trim().to_lowercase().replace(',', ".");
+    let (zahl, faktor) = if let Some(v) = s.strip_suffix("ms") { (v.to_string(), 1.0) }
+        else if let Some(v) = s.strip_suffix('s') { (v.to_string(), 1000.0) }
+        else { (s.clone(), 1.0) };
+    let x = zahl.trim().parse::<f64>().ok().filter(|x| x.is_finite())?;
+    let ms = (x * faktor).round();
+    if ms.abs() > i32::MAX as f64 { return None; }
+    Some(ms as i32)
+}
+
+/// `dauer_lesen` mit Grenzen und der gewohnten Meldung.
+fn dauer_stil(s: &str, zeile: usize, was: &str, von: i32, bis: i32) -> Result<i32, String> {
+    match dauer_lesen(s) {
+        Some(ms) if (von..=bis).contains(&ms) => Ok(ms),
+        Some(_) => Err(format!("Zeile {}: {} muss zwischen {} und {} ms liegen, erhalten '{}'", zeile, was, von, bis, s.trim())),
+        None => Err(format!("Zeile {}: {} erwartet eine Dauer (200, 200ms oder 0.2s), erhalten '{}'", zeile, was, s.trim())),
+    }
 }
 
 /// `schatten: weich` oder `schatten: dx dy weich [farbe]`.
@@ -770,7 +800,7 @@ pub(super) fn lesen(text: &str, thema: &dyn Fn(&str) -> bool) -> Result<Stildate
                 "verlauf" | "gradient" => werte.verlauf = Some(zahl_lesen_stil(wert, zeile, "verlauf", 0, 64)?),
                 "farbverlauf" | "fill-gradient" => werte.farbverlauf = Some(farbverlauf_lesen(wert, zeile, thema)?),
                 "nebel" | "mist" => werte.nebel = Some(nebel_lesen(wert, zeile, thema)?),
-                "glanz" | "gloss" => werte.glanz = Some(zahl_lesen_stil(wert, zeile, "glanz", 0, 100)?),
+                "glanz" | "gloss" => werte.glanz = Some(anteil_lesen_stil(wert, zeile, "glanz")?),
                 "fase" | "bevel" => werte.fase = Some(zahl_lesen_stil(wert, zeile, "fase", 0, 1)?),
                 "uebergang" | "transition" => {
                     let (alle, je) = uebergang_lesen(wert, zeile)?;
@@ -789,8 +819,7 @@ pub(super) fn lesen(text: &str, thema: &dyn Fn(&str) -> bool) -> Result<Stildate
                 "animation" => werte.animation = Some(super::aussehen::anim_lesen(wert, zeile, &ablauf_namen)?),
                 "unschaerfe" | "blur" => werte.unschaerfe = Some(zahl_lesen_stil(wert, zeile, "unschaerfe", 0, 40)?),
                 "gleiten" | "layout-transition" => {
-                    let w = wert.trim().trim_end_matches("ms").trim();
-                    werte.gleiten = Some(zahl_lesen_stil(w, zeile, "gleiten", 0, 2000)?);
+                    werte.gleiten = Some(dauer_stil(wert, zeile, "gleiten", 0, 2000)?);
                 }
                 "klang" | "sound" => werte.klang = Some(super::effekte::klang_lesen(wert, zeile)?),
                 "effekt" | "effect" => werte.effekt = Some(super::effekte::effekt_lesen(wert, zeile)?),

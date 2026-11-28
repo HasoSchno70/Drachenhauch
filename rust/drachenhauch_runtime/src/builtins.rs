@@ -486,15 +486,41 @@ pub(crate) const KEIN_GANZ_HINWEIS: &str = " -- keine ganze Zahl; INT(x) schneid
 /// gerundet, und die Partikel alterten nie, ohne Meldung (Dogfooding
 /// 2026-10-10). Eine Kommazahl zwischen 0 und 1 ist darum ein Fehler mit dem
 /// richtigen Aufruf; sonst gerundet wie bisher, auch 16.7.
-fn dt_ms(v: &Value, fn_: &str) -> Result<i64, String> {
+fn dt_ms(v: &Value, fn_: &str) -> Result<f64, String> {
     if let Value::Float(f) = v {
         if *f > 0.0 && *f < 1.0 {
-            return Err(format!("{}: {} ms ist weniger als eine Millisekunde -- dt_ms zaehlt Millisekunden, DELTA() liefert Sekunden: INT(DELTA() * 1000)", fn_, f));
+            return Err(format!("{}: {} ms ist weniger als eine Millisekunde -- dt_ms zaehlt Millisekunden, DELTA() liefert Sekunden: DELTA() * 1000 (oder {}_STEP mit Sekunden)", fn_, f, fn_.trim_end_matches("_UPDATE")));
         }
     }
-    let dt = need_int_gerundet(v, fn_)?;
-    if dt < 0 { return Err(format!("{}: dt_ms muss >= 0 sein", fn_)); }
+    // Mit Komma: der Bruchteil wartet im Objekt auf den naechsten Schritt
+    // (`update_f`); bis 2026.54 wurde auf ganze ms gerundet (Bericht 2, B1).
+    crate::argument::ms(v, fn_, None)
+}
+
+/// Der Schritt eines Bildes in SEKUNDEN (wie DELTA()) -- EIN Leser fuer alle
+/// Sekunden-Schritte (PHYS2D/3D_STEP, CHAR_UPDATE, CHART_UPDATE,
+/// SPRITE/PARTICLE/ANIM_FSM_STEP). Eine Zahl ab 1 ist fast sicher eine Angabe
+/// in Millisekunden -- ausser es ist genau das zuletzt gelieferte DELTA():
+/// ein Bild, das hing (Fenster gezogen, Rechner beschaeftigt), dauert auch
+/// einmal zwei Sekunden, und `CHART_UPDATE(c, DELTA())` darf dann nicht
+/// abbrechen. Bis 2026.54 hatte jeder Befehl seine eigene Grenze (Physik ab
+/// 1.0, die Figur erst ueber 1.0, das Diagramm gar keine), Bericht 2, B2.
+fn bild_schritt_s(v: &Value, fn_: &str) -> Result<f64, String> {
+    let dt = need_num(v, fn_)?;
+    if !(dt >= 0.0) || !dt.is_finite() { return Err(format!("{}: dt muss eine Zahl >= 0 sein (Sekunden), erhalten {}", fn_, v.fmt())); }
+    if dt >= 1.0 && dt.to_bits() != ZULETZT_DELTA.load(std::sync::atomic::Ordering::Relaxed) {
+        return Err(format!("{}: dt {} ist in Sekunden gemeint (DELTA() liefert Sekunden) -- fuer Millisekunden durch 1000 teilen", fn_, dt));
+    }
     Ok(dt)
+}
+
+/// Das zuletzt von DELTA() gelieferte Bild (als f64-Bits), fuer
+/// `bild_schritt_s`.
+static ZULETZT_DELTA: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))]
+pub(crate) fn delta_geliefert(d: f64) -> f64 {
+    ZULETZT_DELTA.store(d.to_bits(), std::sync::atomic::Ordering::Relaxed);
+    d
 }
 
 /// Der Schritt einer Physik-Welt in SEKUNDEN (wie DELTA()) -- das
@@ -502,14 +528,7 @@ fn dt_ms(v: &Value, fn_: &str) -> Result<i64, String> {
 /// Millisekunden (PHYS2D_STEP(w, 16)); bis 2026.53 wurde sie still auf
 /// 0,05 s geklemmt, und die Welt lief dreimal zu langsam.
 #[cfg_attr(not(feature = "physik"), allow(dead_code))]
-fn physik_dt(v: &Value, fn_: &str) -> Result<f64, String> {
-    let dt = need_num(v, fn_)?;
-    if dt >= 1.0 {
-        return Err(format!("{}: dt {} ist in Sekunden gemeint (DELTA() liefert Sekunden) -- fuer Millisekunden durch 1000 teilen", fn_, dt));
-    }
-    if !(dt >= 0.0) { return Err(format!("{}: dt muss >= 0 sein", fn_)); }
-    Ok(dt)
-}
+fn physik_dt(v: &Value, fn_: &str) -> Result<f64, String> { bild_schritt_s(v, fn_) }
 
 fn need_int_gerundet(v: &Value, fn_: &str) -> Result<i64, String> {
     crate::argument::int_gerundet(v, fn_, None)
@@ -2045,15 +2064,10 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(3);
             let c1 = need_int(&a[0], "COLOR_LERP")?;
             let c2 = need_int(&a[1], "COLOR_LERP")?;
-            let mut t = need_num(&a[2], "COLOR_LERP")?;
-            if t < 0.0 { t = 0.0; } else if t > 1.0 { t = 1.0; }
-            let lerp_ch = |x1: i64, x2: i64| -> i64 {
-                ((x1 as f64) + ((x2 - x1) as f64) * t + 0.5).floor() as i64
-            };
-            let r = lerp_ch((c1 >> 16) & 0xFF, (c2 >> 16) & 0xFF);
-            let g = lerp_ch((c1 >> 8) & 0xFF, (c2 >> 8) & 0xFF);
-            let b = lerp_ch(c1 & 0xFF, c2 & 0xFF);
-            Ok(Value::Int((r << 16) | (g << 8) | b))
+            let t = need_num(&a[2], "COLOR_LERP")?;
+            // Samt Deckkraft (farbraum::mischen); bis 2026.54 fiel sie weg --
+            // zwei halb durchsichtige Farben ergaben eine deckende (Bericht 2, B6).
+            Ok(Value::Int(crate::farbraum::mischen(c1, c2, t)))
         }
         "hsv" => {
             arity!(3);
@@ -3342,7 +3356,21 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "sprite_get_frame" => { arity!(1); Ok(Value::Int(spr(&a[0], "SPRITE_GET_FRAME")?.borrow().current_frame as i64)) }
         "sprite_update" => {
             arity!(2); let dt = dt_ms(&a[1], "SPRITE_UPDATE")?;
-            spr(&a[0], "SPRITE_UPDATE")?.borrow_mut().update(dt); Ok(Value::Nil)
+            spr(&a[0], "SPRITE_UPDATE")?.borrow_mut().update_f(dt); Ok(Value::Nil)
+        }
+        // Die Frist fuer den Aufbau JEDER Verbindung (verbinden.rs): NET, WS,
+        // MQTT, SMTP, Modbus, Firmata, Datenbank. Vorgabe 5000 ms.
+        "net_set_connect_timeout" => {
+            arity!(1);
+            crate::verbinden::aufbau_setzen(crate::argument::a_frist(a, 0, "NET_SET_CONNECT_TIMEOUT", false)?);
+            Ok(Value::Nil)
+        }
+        "net_get_connect_timeout" => { arity!(0); Ok(Value::Int(crate::verbinden::aufbau().as_millis() as i64)) }
+        // Der Bild-Schritt in Sekunden wie DELTA() (Regel 9); SPRITE_UPDATE
+        // bleibt bei ms (Bericht 2, B1).
+        "sprite_step" => {
+            arity!(2); let dt = bild_schritt_s(&a[1], "SPRITE_STEP")?;
+            spr(&a[0], "SPRITE_STEP")?.borrow_mut().update_f(dt * 1000.0); Ok(Value::Nil)
         }
         // Treffer rechnen mit dem Kasten, den SPRITE_DRAW zeichnet: ab (x, y),
         // Bildgroesse mal SPRITE_SET_SCALE. Bis 2026.53 ohne Skala -- ein
@@ -3391,6 +3419,14 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let f = fsm_h(&a[0], "ANIM_FSM_UPDATE")?;
             let sp = spr(&a[1], "ANIM_FSM_UPDATE")?;
             let changed = f.borrow_mut().update(&mut sp.borrow_mut(), dt)?;
+            Ok(Value::Bool(changed))
+        }
+        "anim_fsm_step" => {
+            arity!(3);
+            let dt = bild_schritt_s(&a[2], "ANIM_FSM_STEP")?;
+            let f = fsm_h(&a[0], "ANIM_FSM_STEP")?;
+            let sp = spr(&a[1], "ANIM_FSM_STEP")?;
+            let changed = f.borrow_mut().update(&mut sp.borrow_mut(), dt * 1000.0)?;
             Ok(Value::Bool(changed))
         }
         "anim_fsm_force" => {
@@ -4536,10 +4572,9 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let fn_ = match name { "tween_new_loop" => "TWEEN_NEW_LOOP", "tween_new_pingpong" => "TWEEN_NEW_PINGPONG", _ => "TWEEN_NEW" };
             let start = need_num(&a[0], fn_)?;
             let end = need_num(&a[1], fn_)?;
-            let duration = need_int(&a[2], fn_)?;
-            if duration < 0 { return err("TWEEN: dauer_ms muss >= 0 sein"); }
+            let duration = crate::argument::a_ms(a, 2, fn_)?;
             let mode = match name { "tween_new_loop" => "loop", "tween_new_pingpong" => "pingpong", _ => "once" };
-            if (mode == "loop" || mode == "pingpong") && duration == 0 { return err("TWEEN: dauer_ms muss > 0 sein"); }
+            if (mode == "loop" || mode == "pingpong") && duration == 0 { return err(format!("{}: duration_ms muss > 0 sein", fn_)); }
             // Die Kurve: ein Name ("out_quad") oder eine eigene Funktion, die
             // den Fortschritt 0..1 bekommt und den Anteil des Wegs liefert.
             let (easing, kurve) = match a.get(3) {
@@ -4552,8 +4587,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             if kurve.is_none() && !is_easing(&easing) {
                 // Mit Vorschlag: "out_bonce" ist fast immer "out_bounce".
                 let namen = EASINGS.split(", ");
-                return err(format!("TWEEN: unbekanntes easing '{}'.{} Alle Kurven nennt TWEEN_EASINGS()",
-                                   easing, crate::aehnlich::hinweis_klein(&easing, namen)));
+                return err(format!("{}: unbekanntes easing '{}'.{} Alle Kurven nennt TWEEN_EASINGS()",
+                                   fn_, easing, crate::aehnlich::hinweis_klein(&easing, namen)));
             }
             Ok(Value::Tween(Rc::new(RefCell::new(TweenObj { start, end, duration, easing, start_ms: now_ms(), paused_at: None, mode: mode.to_string(), kurve }))))
         }
@@ -5163,8 +5198,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "chart_update" => {
             arity!(2);
             let c = chart_h(&a[0], "CHART_UPDATE")?;
-            let dt = need_num(&a[1], "CHART_UPDATE")?;
-            if dt < 0.0 { return err("CHART_UPDATE: Sekunden duerfen nicht negativ sein"); }
+            let dt = bild_schritt_s(&a[1], "CHART_UPDATE")?;
             c.borrow_mut().advance(dt);
             Ok(Value::Nil)
         }
@@ -5204,8 +5238,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             Ok(Value::Nil)
         }
         "particle_set_lifetime" => {
-            arity!(3); let (mi, ma) = (need_int_gerundet(&a[1], "PARTICLE_SET_LIFETIME")? as i32, need_int_gerundet(&a[2], "PARTICLE_SET_LIFETIME")? as i32);
-            if mi < 0 || ma < mi { return err("PARTICLE_SET_LIFETIME: ms_min >= 0 und ms_max >= ms_min noetig"); }
+            arity!(3); let (mi, ma) = (crate::argument::a_ms(a, 1, "PARTICLE_SET_LIFETIME")? as i32, crate::argument::a_ms(a, 2, "PARTICLE_SET_LIFETIME")? as i32);
+            if ma < mi { return err("PARTICLE_SET_LIFETIME: ms_min >= 0 und ms_max >= ms_min noetig"); }
             let s = psys(&a[0], "PARTICLE_SET_LIFETIME")?; let mut s = s.borrow_mut(); s.lifetime_min = mi; s.lifetime_max = ma; Ok(Value::Nil)
         }
         "particle_set_gravity" => { arity!(3); let s = psys(&a[0], "PARTICLE_SET_GRAVITY")?; let mut s = s.borrow_mut(); s.gravity_x = need_num(&a[1], "PARTICLE_SET_GRAVITY")?; s.gravity_y = need_num(&a[2], "PARTICLE_SET_GRAVITY")?; Ok(Value::Nil) }
@@ -5238,7 +5272,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             }
             Ok(Value::Nil)
         }
-        "particle_update" => { arity!(2); let dt = dt_ms(&a[1], "PARTICLE_UPDATE")?; psys(&a[0], "PARTICLE_UPDATE")?.borrow_mut().update(dt as i32); Ok(Value::Nil) }
+        "particle_update" => { arity!(2); let dt = dt_ms(&a[1], "PARTICLE_UPDATE")?; psys(&a[0], "PARTICLE_UPDATE")?.borrow_mut().update_f(dt); Ok(Value::Nil) }
+        "particle_step" => { arity!(2); let dt = bild_schritt_s(&a[1], "PARTICLE_STEP")?; psys(&a[0], "PARTICLE_STEP")?.borrow_mut().update_f(dt * 1000.0); Ok(Value::Nil) }
 
         // ===== Modul: ecs =====
         "ecs_new_world" => { arity!(0); Ok(Value::Ecs(Rc::new(RefCell::new(crate::ecs::World::new())))) }
@@ -5713,13 +5748,13 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "char_set_coyote_ms" => {
             arity!(2);
             let c = char_h(&a[0], "CHAR_SET_COYOTE_MS")?;
-            c.borrow_mut().coyote_max = need_num(&a[1], "CHAR_SET_COYOTE_MS")?.max(0.0) * 0.06;
+            c.borrow_mut().coyote_max = crate::argument::a_ms_f(a, 1, "CHAR_SET_COYOTE_MS")? * 0.06;
             Ok(Value::Nil)
         }
         "char_set_jump_buffer_ms" => {
             arity!(2);
             let c = char_h(&a[0], "CHAR_SET_JUMP_BUFFER_MS")?;
-            c.borrow_mut().jump_buffer_max = need_num(&a[1], "CHAR_SET_JUMP_BUFFER_MS")?.max(0.0) * 0.06;
+            c.borrow_mut().jump_buffer_max = crate::argument::a_ms_f(a, 1, "CHAR_SET_JUMP_BUFFER_MS")? * 0.06;
             Ok(Value::Nil)
         }
         "char_set_jump_buffer" => {
@@ -5760,13 +5795,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let m = tiled_h(&a[1], "CHAR_UPDATE")?; let mb = m.borrow();
             let li = tile_layer_idx(&mb, need_int(&a[2], "CHAR_UPDATE")?, "CHAR_UPDATE")?;
             if a.len() == 4 {
-                let dt = need_num(&a[3], "CHAR_UPDATE")?;
-                if !dt.is_finite() || dt < 0.0 {
-                    return Err(format!("CHAR_UPDATE: dt muss eine Zahl >= 0 sein (Sekunden), erhalten {}", dt));
-                }
-                if dt > 1.0 {
-                    return Err(format!("CHAR_UPDATE: dt ist in Sekunden (wie DELTA) -- {} sieht nach Millisekunden aus", dt));
-                }
+                let dt = bild_schritt_s(&a[3], "CHAR_UPDATE")?;
                 let mut rest = dt * 60.0;
                 while rest > 1e-9 {
                     let s = rest.min(6.0);

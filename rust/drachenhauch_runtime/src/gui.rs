@@ -156,7 +156,7 @@ fn default_theme() -> HashMap<String, i64> {
 fn default_metrics() -> HashMap<String, i32> {
     [
         ("title_h", 22), ("slider_h", 14), ("check_size", 16),
-        ("slider_handle_w", 10), ("caret_period", 16), ("pad", 6),
+        ("slider_handle_w", 10), ("caret_period_ms", 267), ("pad", 6),
         ("corner_radius", 0), ("shadow", 0),
         // Plastik-Metriken: 0 = flach (bisheriges Verhalten).
         // gradient: Helligkeits-Abstand oben/unten in Farbstufen.
@@ -349,16 +349,10 @@ fn deckkraft(c: i64, anteil: f64) -> i64 {
 /// einem Wert folgen -- etwa die Rinne des Kippschalters, die sich beim
 /// Umlegen einfaerbt.
 fn mischen(a: i64, b: i64, t: f64) -> i64 {
-    // An den Enden unveraendert (samt Deckkraft): ein Uebergang, der gerade
-    // ruht, darf eine halbdurchsichtige Farbe nicht deckend machen.
-    if t <= 0.0 { return a; }
-    if t >= 1.0 { return b; }
-    // Auch die Deckkraft wird gemischt (farbraum::rgba: 0 = deckend). Bis
-    // 2026.53 fiel sie zwischen den Enden weg -- ein Glasknopf (#20FF0000)
-    // war mitten im Uebergang zum Fokus deckend rot.
-    let (ca, cb) = (crate::farbraum::rgba(a), crate::farbraum::rgba(b));
-    let k = |i: usize| (ca[i] as f64 + (cb[i] as f64 - ca[i] as f64) * t).round().clamp(0.0, 255.0) as u8;
-    crate::farbraum::aus_rgba(k(0), k(1), k(2), k(3))
+    // An den Enden unveraendert (samt Deckkraft), dazwischen wird auch die
+    // Deckkraft gemischt. Bis 2026.53 fiel sie zwischen den Enden weg -- ein
+    // Glasknopf (#20FF0000) war mitten im Uebergang zum Fokus deckend rot.
+    crate::farbraum::mischen(a, b, t)
 }
 
 /// Welche Schrift gilt: die eigene des Widgets, sonst die global aktive.
@@ -5234,13 +5228,13 @@ impl Gui {
     /// Ein Bild schwach hinter den Text legen (GUI_TEXTAREA_BACKGROUND).
     /// Es fuellt den Innenbereich eingepasst und rollt NICHT mit -- es ist
     /// Grund, kein Inhalt. `bild` < 0 nimmt es weg.
-    pub fn textarea_background(&mut self, h: i64, bild: i64, deckkraft: i64) -> Result<(), String> {
+    pub fn textarea_background(&mut self, h: i64, bild: i64, deckkraft: f64) -> Result<(), String> {
         let wd = self.wdg_mut(h, "GUI_TEXTAREA_BACKGROUND")?;
         if wd.kind != Kind::TextArea {
             return Err("GUI_TEXTAREA_BACKGROUND: erwartet einen Textbereich".into());
         }
         wd.hg_bild = if bild < 0 { -1 } else { bild };
-        wd.hg_deckkraft = deckkraft.clamp(0, 255) as u8;
+        wd.hg_deckkraft = (deckkraft.clamp(0.0, 1.0) * 255.0).round() as u8;
         Ok(())
     }
     pub fn textarea_set(&mut self, h: i64, key: &str, wert: f64) -> Result<(), String> {

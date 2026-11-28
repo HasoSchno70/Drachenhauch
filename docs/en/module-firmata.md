@@ -51,7 +51,7 @@ capability query from the full protocol are not included.
 | `FIRMATA_ANALOG_WRITE(handle, pin, value)` | — | output a PWM value (0..255), e.g. for brightness or motor speed |
 | `FIRMATA_ANALOG_READ(handle, channel)` | INTEGER (0..16383) | read an analogue value -- careful, what counts here is the **channel** (A0 = 0), not the pin number |
 | `FIRMATA_SERVO_ATTACH(handle, pin [, min_us, max_us])` | — | attach a servo to a pin; the pulse widths for 0 and 180 degrees (default 544 and 2400) |
-| `FIRMATA_SERVO_WRITE(handle, pin, angle)` | — | set a servo to an angle 0..180 |
+| `FIRMATA_SERVO_WRITE(handle, pin, angle_deg)` | — | set a servo to an angle 0..180 |
 | `FIRMATA_I2C_CONFIG(handle [, delay_us])` | — | switch I2C on; otherwise the first I2C request does it by itself |
 | `FIRMATA_I2C_WRITE(handle, address, bytes)` | — | send bytes to an I2C device (array of numbers or BUFFER) |
 | `FIRMATA_I2C_READ(handle, address, register, count)` | ARRAY OF INTEGER | read and wait for the answer (at most one second); register -1 = none |

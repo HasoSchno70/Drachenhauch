@@ -33,10 +33,10 @@ PDF_SAVE(p, "rechnung.pdf")
 | `PDF_TITLE(p, title$)` | title in the document information |
 | `PDF_FONT(p, font$, size_pt)` | font and size |
 | `PDF_FONT_LOAD(p, path$, name$)` | load your own TrueType/OpenType font, afterwards available to `PDF_FONT` as `name$` |
-| `PDF_COLOR(p, color)` | `RGB(…)` — applies to text, strokes and fills |
+| `PDF_COLOR(p, color)` | `RGB(…)` — applies to text, strokes and fills; a colour with opacity is an error (`PDF_OPACITY` sets that) |
 | `PDF_DASH(p, dash_mm[, gap_mm])` | dashed for all following lines and outlines; without a gap as long as the dash, `PDF_DASH(p, 0)` solid again |
 | `PDF_LINE_WIDTH(p, mm)` | stroke width |
-| `PDF_TEXT(p, x_mm, y_mm, text$[, angle])` | set text; `angle` (angle) in degrees counter-clockwise, rotated about (x, y) |
+| `PDF_TEXT(p, x_mm, y_mm, text$[, angle_deg])` | set text; `angle_deg` in degrees counter-clockwise, rotated about (x, y) |
 | `PDF_TEXT_WIDTH(p, text$)` → FLOAT | width in mm, in the current font and size |
 | `PDF_LINE(p, x1, y1, x2, y2)` | draw a line |
 | `PDF_RECT(p, x, y, width, height)` / `PDF_RECT_FILL(…)` | outline / fill |

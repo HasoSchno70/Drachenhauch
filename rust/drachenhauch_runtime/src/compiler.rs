@@ -833,50 +833,92 @@ pub(crate) fn modul_von_builtin(name: &str) -> Option<String> {
 /// Parameternamen im Index sind zugesagt (docs/stabilitaet.md) -- auch die
 /// uneinheitlichen: `FILE_EXISTS(p)` neben `FILE_SIZE(path)`, `ROUND(x,
 /// digits)` neben `NUMFMT$(x, decimals)`, `SQR(v)` neben `SQRT(number)`.
-/// Statt sie umzubenennen, nimmt ein benanntes Argument auch den anderen
-/// Namen derselben Gruppe -- aber nur, wenn der geschriebene Name selbst
-/// kein Parameter ist und genau einer der Gruppe passt.
-const PARAM_ZWEITNAMEN: &[&[&str]] = &[
-    &["path", "p"],
-    &["digits", "decimals"],
-    &["volume", "vol", "v"],
-    &["count", "n"],
-    &["number", "v"],
-    &["waveform", "wf"],
-    &["old", "alt"],
-    &["handler", "fn"],
-    &["on", "flag"],
-    &["bind_addr", "bind"],
-    &["widget", "wdg"],
+/// Statt sie umzubenennen, nimmt ein benanntes Argument auch einen
+/// Zweitnamen -- aber nur, wenn der geschriebene Name selbst kein Parameter
+/// ist und genau ein Parameter passt.
+///
+/// Je Paar (geschrieben, Parameter) steht, bei welchen Befehlen es gilt: ein
+/// kurzer Name wie `h`, `r`, `c`, `v`, `n`, `p` hat viele Rollen (Hoehe oder
+/// Farbton, Radius oder Rot, Farbe ...). Bis 2026.54 galten die Gruppen in
+/// beide Richtungen fuer jeden Befehl -- `RGB(result: 255)` landete still auf
+/// `r`, `HSV(handle: 120)` auf `h` (Bericht 2, E1). Ein langer Name zeigt
+/// jetzt nur dort auf einen kurzen, wo der kurze diese Rolle hat.
+#[derive(Clone, Copy)]
+enum ZweitZiel { Alle, Nur(&'static [&'static str]) }
+const DATEI_P: &[&str] = &["appendfile", "file_append", "basename", "path_base", "dirname", "path_dir", "fileexists", "file_exists"];
+const ANZAHL_N: &[&str] = &["left$", "right$", "mid$", "repeat$", "space$", "serial_read", "serial_read_bytes", "usb_read", "usb_read_bytes"];
+const ZAHL_V: &[&str] = &["abs", "clamp", "clamp01", "flt", "int", "remap", "sign", "sqr", "wrap", "str$"];
+const PARAM_ZWEITNAMEN: &[(&str, &str, ZweitZiel)] = &[
+    ("p", "path", ZweitZiel::Alle), ("path", "p", ZweitZiel::Nur(DATEI_P)),
+    ("digits", "decimals", ZweitZiel::Alle), ("decimals", "digits", ZweitZiel::Alle),
+    ("vol", "volume", ZweitZiel::Alle), ("v", "volume", ZweitZiel::Alle),
+    ("volume", "vol", ZweitZiel::Alle), ("v", "vol", ZweitZiel::Alle),
+    ("n", "count", ZweitZiel::Alle), ("count", "n", ZweitZiel::Nur(ANZAHL_N)),
+    ("v", "number", ZweitZiel::Alle), ("number", "v", ZweitZiel::Nur(ZAHL_V)),
+    ("wf", "waveform", ZweitZiel::Alle),
+    ("alt", "old", ZweitZiel::Alle),
+    ("fn", "handler", ZweitZiel::Alle), ("handler", "fn", ZweitZiel::Alle),
+    ("flag", "on", ZweitZiel::Alle), ("on", "flag", ZweitZiel::Alle),
+    ("bind", "bind_addr", ZweitZiel::Alle),
+    ("wdg", "widget", ZweitZiel::Alle),
     // AUDIO_SFX hiess "atk, sus, dec, vib_d, vib_s" -- "sus" ist dort eine
     // Zeit, bei AUDIO_NOTE ein Pegel (Bericht A8.6); die alten Namen bleiben.
-    &["attack_ms", "atk"],
-    &["sustain_ms", "sus"],
-    &["decay_ms", "dec"],
-    &["vib_depth", "vib_d"],
-    &["vib_speed", "vib_s"],
+    ("atk", "attack_ms", ZweitZiel::Alle), ("sus", "sustain_ms", ZweitZiel::Alle),
+    ("dec", "decay_ms", ZweitZiel::Alle), ("vib_d", "vib_depth", ZweitZiel::Alle),
+    ("vib_s", "vib_speed", ZweitZiel::Alle),
     // PDF misst in Millimetern und sagt es im Namen; `x:` meint dasselbe.
-    &["x_mm", "x"],
-    &["y_mm", "y"],
-    // Handles: die kurzen Namen aelterer Befehle (Bericht B6.3).
-    &["handle", "h"],
-    &["conn", "c"],
-    &["result", "r"],
+    ("x", "x_mm", ZweitZiel::Alle), ("y", "y_mm", ZweitZiel::Alle),
+    // Handles: die kurzen Namen aelterer Befehle (Bericht B6.3) -- nur vom
+    // kurzen zum langen Namen.
+    ("h", "handle", ZweitZiel::Alle), ("c", "conn", ZweitZiel::Alle), ("r", "result", ZweitZiel::Alle),
     // GUI_TEXTAREA_SELECT hiess "z1, s1, z2, s2" (Zeile, Spalte).
-    &["line1", "z1"],
-    &["column1", "s1"],
-    &["line2", "z2"],
-    &["column2", "s2"],
+    ("z1", "line1", ZweitZiel::Alle), ("s1", "column1", ZweitZiel::Alle),
+    ("z2", "line2", ZweitZiel::Alle), ("s2", "column2", ZweitZiel::Alle),
+    ("line1", "z1", ZweitZiel::Nur(&["gui_textarea_select_columns"])),
+    ("column1", "s1", ZweitZiel::Nur(&["gui_textarea_select_columns"])),
+    ("line2", "z2", ZweitZiel::Nur(&["gui_textarea_select_columns"])),
+    ("column2", "s2", ZweitZiel::Nur(&["gui_textarea_select_columns"])),
     // FONT_SET hiess "handle", SETFONT (der alte Name) schon immer "font".
-    &["font", "handle"],
+    ("handle", "font", ZweitZiel::Alle),
 ];
 
-/// Die Stelle des Parameters, den `key` ueber einen Zweitnamen meint.
-/// Ein Name darf in mehreren Gruppen stehen (`v` = volume oder number):
-/// gesucht wird in allen, und nur ein eindeutiger Treffer zaehlt.
-fn param_zweitname<'a>(namen: impl Iterator<Item = &'a str> + Clone, key: &str) -> Option<usize> {
+/// Parameter, die ein Befehl umbenannt hat (alter Name -> neuer), je
+/// Befehl. Bericht 2: B9 (`qb` -> `qw`, `b` -> `w`, `time` -> `beat`) und
+/// B5 (Winkel nach Regel 10 mit `_deg`/`_rad`).
+pub(crate) const PARAM_UMBENANNT: &[(&str, &str, &str)] = &[
+    ("image_draw_image", "qb", "qw"),
+    ("image_clear", "b", "w"),
+    ("midi_file_add_event", "time", "beat"),
+    ("camera3d", "fovy", "fovy_deg"),
+    ("camera_orbit", "yaw", "yaw_deg"), ("camera_orbit", "pitch", "pitch_deg"), ("camera_orbit", "fovy", "fovy_deg"),
+    ("camera3d_move", "yaw", "yaw_deg"), ("camera3d_move", "pitch", "pitch_deg"),
+    ("drawimage", "angle", "angle_deg"), ("draw_image", "angle", "angle_deg"),
+    ("firmata_servo_write", "angle", "angle_deg"),
+    ("image_rotate", "degrees", "angle_deg"),
+    ("mat4_perspective", "fovy", "fovy_rad"),
+    ("mat4_rotate_axis", "angle", "angle_rad"), ("mat4_rotate_x", "angle", "angle_rad"),
+    ("mat4_rotate_y", "angle", "angle_rad"), ("mat4_rotate_z", "angle", "angle_rad"),
+    ("pdf_text", "angle", "angle_deg"),
+    ("quat_from_axis_angle", "angle", "angle_rad"),
+    ("quat_from_euler", "pitch", "pitch_rad"), ("quat_from_euler", "yaw", "yaw_rad"), ("quat_from_euler", "roll", "roll_rad"),
+    ("textrot", "angle", "angle_deg"), ("draw_text_rot", "angle", "angle_deg"),
+    ("vec2_from_angle", "angle", "angle_rad"),
+    ("boxrot", "angle", "angle_deg"), ("draw_box_rot", "angle", "angle_deg"),
+    ("ngon", "angle", "angle_deg"), ("ngonoutline", "angle", "angle_deg"), ("ngon_outline", "angle", "angle_deg"),
+    ("billboard_ex", "angle", "angle_deg"),
+];
+
+/// Die Stelle des Parameters, den `key` ueber einen Zweitnamen meint, bei
+/// den Befehlen `befehle` (der geschriebene und der kanonische Name, klein).
+/// Gesucht wird in allen Paaren, und nur ein eindeutiger Treffer zaehlt.
+fn param_zweitname<'a>(befehle: &[&str], namen: impl Iterator<Item = &'a str> + Clone, key: &str) -> Option<usize> {
+    let gilt = |z: ZweitZiel| match z {
+        ZweitZiel::Alle => true,
+        ZweitZiel::Nur(l) => befehle.iter().any(|b| l.contains(b)),
+    };
     let mut treffer = namen.enumerate().filter(|(_, n)| *n != key
-        && PARAM_ZWEITNAMEN.iter().any(|g| g.contains(&key) && g.contains(n)));
+        && (PARAM_ZWEITNAMEN.iter().any(|(k, p, z)| *k == key && p == n && gilt(*z))
+            || PARAM_UMBENANNT.iter().any(|(b, alt, neu)| *alt == key && neu == n && befehle.contains(b))));
     let erster = treffer.next()?;
     if treffer.next().is_some() { return None; }
     Some(erster.0)
@@ -3823,7 +3865,8 @@ impl Compiler {
             let Node::NamedArg { name: an, value } = a else { continue };
             let key = an.trim_end_matches('$').to_lowercase();
             let Some(i) = params.iter().position(|p| p.name == key)
-                .or_else(|| param_zweitname(params.iter().map(|p| p.name.as_str()), &key)) else {
+                .or_else(|| param_zweitname(&[name.to_lowercase().as_str(), kanonisch.to_lowercase().as_str()],
+                    params.iter().map(|p| p.name.as_str()), &key)) else {
                 let hinweis = crate::aehnlich::hinweis_klein(&key, params.iter().map(|p| p.name.as_str()));
                 return Err(format!("{}: kein Parameter '{}'.{} Die Parameter heissen {}",
                     gross, an, hinweis, liste()));

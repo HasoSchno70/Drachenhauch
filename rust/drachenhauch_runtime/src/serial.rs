@@ -125,6 +125,12 @@ pub fn flush(p: &Port) {
     let _ = p.conn.clear(serialport::ClearBuffer::All);
 }
 
+/// SERIAL_SET_TIMEOUT: ms nach `argument::frist` (0 = nicht warten,
+/// `OHNE_FRIST_MS` = ohne Frist).
+pub fn set_timeout_ms(p: &mut Port, ms: u64) {
+    let _ = p.conn.set_timeout(Duration::from_millis(ms));
+}
+
 pub fn set_timeout(p: &mut Port, secs: f64) {
     // secs.max(0.0) faengt NaN ab (Rust: max() mit NaN liefert den anderen
     // Operanden), aber NICHT +Infinity -- Duration::from_secs_f64 dort wuerde

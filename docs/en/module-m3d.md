@@ -75,8 +75,8 @@ Rotation without gimbal lock.
 | `QUAT_IDENTITY()` | QUAT | no rotation |
 | `QUAT_NEW(x, y, z, w)` | QUAT | from the four components — rarely needed, usually you use `QUAT_FROM_*` |
 | `QUAT_X(q)` / `QUAT_Y(q)` / `QUAT_Z(q)` / `QUAT_W(q)` | FLOAT | read a single component |
-| `QUAT_FROM_AXIS_ANGLE(ax, ay, az, angle)` | QUAT | rotation around an axis (angle in radians) |
-| `QUAT_FROM_EULER(pitch, yaw, roll)` | QUAT | rotation from the three Euler angles (radians) |
+| `QUAT_FROM_AXIS_ANGLE(ax, ay, az, angle_rad)` | QUAT | rotation around an axis (angle in radians) |
+| `QUAT_FROM_EULER(pitch_rad, yaw_rad, roll_rad)` | QUAT | rotation from the three Euler angles (radians) |
 | `QUAT_MUL(a, b)` | QUAT | two rotations one after the other — first `b`, then `a` |
 | `QUAT_NORMALIZE(q)` | QUAT | bring to length 1; sensible after many concatenations, otherwise scaling creeps in |
 | `QUAT_CONJUGATE(q)` | QUAT | the reverse rotation (at unit length = the inverse) |
@@ -93,15 +93,15 @@ Operator: `a * b` = composition (first b, then a — like matrix multiplication)
 | `MAT4_IDENTITY()` | MAT4 | changes nothing — the starting point of every chain |
 | `MAT4_TRANSLATE(x, y, z)` | MAT4 | translate |
 | `MAT4_SCALE(x, y, z)` | MAT4 | scale (per axis) |
-| `MAT4_ROTATE_X(angle)` / `MAT4_ROTATE_Y(angle)` / `MAT4_ROTATE_Z(angle)` | MAT4 | rotate around a principal axis (radians) |
-| `MAT4_ROTATE_AXIS(ax, ay, az, angle)` | MAT4 | rotate around an arbitrary axis (radians) |
+| `MAT4_ROTATE_X(angle_rad)` / `MAT4_ROTATE_Y(angle_rad)` / `MAT4_ROTATE_Z(angle_rad)` | MAT4 | rotate around a principal axis (radians) |
+| `MAT4_ROTATE_AXIS(ax, ay, az, angle_rad)` | MAT4 | rotate around an arbitrary axis (radians) |
 | `MAT4_FROM_QUAT(q)` | MAT4 | rotation from a quaternion |
 | `MAT4_TRS(pos, rotation, scale)` | MAT4 | translation, rotation and scaling in one (= T·R·S) — the usual way to a model matrix |
 | `MAT4_MUL(a, b)` | MAT4 | concatenate matrices — first `b`, then `a` |
 | `MAT4_INVERT(m)` | MAT4 | inverse; **throws at determinant 0** (for example after `MAT4_SCALE(0, …)`) |
 | `MAT4_TRANSPOSE(m)` | MAT4 | swap rows and columns |
 | `MAT4_LOOKAT(eye, target, up)` | MAT4 | view matrix: from `eye` towards `target`, `up` says where up is |
-| `MAT4_PERSPECTIVE(fovy, aspect, near, far)` | MAT4 | perspective projection (`fovy` in radians) |
+| `MAT4_PERSPECTIVE(fovy_rad, aspect, near, far)` | MAT4 | perspective projection (`fovy` in radians) |
 | `MAT4_ORTHO(left, right, bottom, top, near, far)` | MAT4 | parallel projection — for blueprints, maps, 2D-in-3D |
 | `MAT4_GET(m, row, col)` | FLOAT | read a single element, `row`/`col` each 0..3 |
 | `MAT4_TRANSFORM_VEC3(m, v)` | VEC3 | send a point through the matrix |

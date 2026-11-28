@@ -2278,7 +2278,14 @@ impl<'p> Vm<'p> {
         };
         match r {
             Ok(v) => Ok(crate::handle::taggen(v, liefert)),
-            Err(e) => Err(crate::handle::wert_statt_handle(name, a).unwrap_or(e)),
+            // Fehlt dem Befehl ein Feature, sagt die Meldung DAS -- vor
+            // jeder Argumentpruefung, und in dem Satz, den `dhrt --fehlende`
+            // erkennt (bau.rs). Nur im Fehlerweg: der gelungene Aufruf zahlt
+            // nichts dafuer.
+            Err(e) => Err(match crate::bau::befehl_fehlt(name) {
+                Some(f) if !crate::bau::fehlt_im_bau(&e) => crate::bau::fehlt_meldung(name, f),
+                _ => crate::handle::wert_statt_handle(name, a).unwrap_or(e),
+            }),
         }
     }
 

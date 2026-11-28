@@ -20,6 +20,7 @@ IMPORT "particles"
 | `PARTICLE_SET_FADE(sys, fade)` | TRUE: brightness decreases with age |
 | `PARTICLE_EMIT(sys, count)` | emit n particles immediately |
 | `PARTICLE_UPDATE(sys, dt_ms)` | advance the physics |
+| `PARTICLE_STEP(sys, dt)` | the same with the step in seconds like `DELTA()` |
 | `PARTICLE_DRAW(sys)` | draw (camera-aware) |
 | `PARTICLE_COUNT(sys)` → INTEGER | number of living particles |
 | `PARTICLE_CLEAR(sys)` | delete all |

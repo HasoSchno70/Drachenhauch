@@ -38,7 +38,7 @@ module.exports = (H) => [
       'pad = USB_OPEN(&H16C0, &H27DB)   \' VID/PID als Hex',
       'PRINT USB_PRODUCT(pad)',
     ]),
-  H.cmd("USB_WRITE · USB_READ · USB_CLOSE", 'USB_WRITE(h, daten$)   USB_READ(h, n, timeout_ms)   USB_CLOSE(h)',
+  H.cmd("USB_WRITE · USB_READ · USB_CLOSE", 'USB_WRITE(h, daten$)   USB_READ(h, n [, timeout_ms])   USB_CLOSE(h)',
     "WRITE sendet ein Datenpaket, READ liest bis zu n Bytes (mit Zeitlimit in Millisekunden). Die Bytes werden als Zeichen behandelt – mit ASC/CHR$ rechnest du sie in Zahlen um. CLOSE gibt das Gerät frei.",
     [
       'IMPORT "usb"',

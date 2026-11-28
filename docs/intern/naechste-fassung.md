@@ -309,8 +309,90 @@ die Reste aus `docs/intern/inkonsistenzen-runtime.md`, Zweig
   x“, bei `WINDOW_OPEN` „(Pfad relativ zum laufenden Programm)“. Andere
   Lesefehler: „`NAME: 'x': <Grund des Systems>`“. Die Meldungen der `ZIP_*`
   beginnen mit dem Befehl.
+* „Gibt es in diesem Bau nicht“ hat überall den einen Satz („`NAME: gibt es in
+  dieser Laufzeit nicht (ohne datenbank gebaut)`“), auch bei `GUI_FORM_LOAD`/
+  `_SAVE`, `FIRMATA_PORTS`/`_OPEN` (seriell), `MODBUS_RTU`, `TRAY_*`, `DB_OPEN`
+  mit PostgreSQL/MySQL, `CLIPBOARD_SET_IMAGE`/`_FILES`, eingebauten Schriften,
+  `PDF_IMAGE`/`PDF_PREVIEW` -- und er kommt vor jeder Argumentprüfung. Bis
+  2026.54 hatten sie sieben eigene Sätze, die `dhrt --fehlende` nicht kannte:
+  der schlanke Export gab etwa ein Programm mit `GUI_FORM_LOAD` in
+  `dhrt-spiel` (ohne Datenbank), und es brach erst dort ab.
 * Der Sprachserver übersteht eine URI mit einer kaputten Prozent-Folge vor
   einem Umlaut (`%aÄ`); bis 2026.54 beendete sie `dhrt lsp`.
+* **Zeit nach einer Regel (Regel 9).** Ein Parameter in ms (`ms`, `…_ms`)
+  nimmt eine Zahl >= 0, auch mit Komma: `TWEEN_NEW(0, 1, 16.6)`,
+  `TIMER_AFTER(0.5, …)` und `COOLDOWN(n, 1.5)` gehen (bis 2026.54 ein
+  Fehler), `CAMERA_SHAKE(5, 0.9)`, `GUI_ANIMATE`, die Audio-Fades,
+  `AUDIO_NOTE` und `AUDIO_SOUND_NEW` rechnen mit 0.9 statt abzuschneiden. Ein
+  negativer Wert meldet sich überall „`NAME: eine Dauer in ms ist eine Zahl
+  >= 0 (Arg n), erhalten -1`“ (vorher „fade_in_ms muss >= 0 sein“, „dauer_ms
+  muss …“, „TWEEN: …“). In Meldungen heißen die Parameter wie im Index
+  (`duration_ms`, `strength`); `TWEEN_NEW` meldet sich als `TWEEN_NEW:`.
+* `SPRITE_UPDATE`, `PARTICLE_UPDATE`, `ANIM_FSM_UPDATE` und
+  `PARTICLE_SET_LIFETIME` rechnen mit der ms-Zahl, wie sie ist -- bis 2026.54
+  auf ganze ms gerundet (300 Bilder je Sekunde: 3,33 ms wurden 3, die
+  Animation lief 10 % zu langsam).
+* Der Bild-Schritt in Sekunden hat eine Grenze für alle (`PHYS2D_STEP`,
+  `PHYS3D_STEP`, `CHAR_UPDATE`, `CHART_UPDATE` und die neuen `…_STEP`): ab 1
+  ist er ein Fehler („dt 16 ist in Sekunden gemeint“), außer es ist genau
+  das zuletzt gelieferte `DELTA()` (ein Bild, das hing). Bis 2026.54 meldete
+  die Physik ab 1.0, die Figur erst über 1.0, `CHART_UPDATE(c, 16)` lief
+  still 16 Sekunden in einem Bild.
+* **Fristen:** `-1` heißt überall ohne Frist, `0` beim Lesen eines Stroms
+  „nicht warten“ (`NET_SET_TIMEOUT`, `USB_READ`), bei einer Anfrage ist 0 ein
+  Fehler (`HTTP_SET_TIMEOUT`, `SMTP_TIMEOUT`, `MODBUS_TIMEOUT`,
+  `SERIAL_SET_TIMEOUT`, `MQTT_FLUSH`). Bis 2026.54 hatte jedes Modul eine
+  eigene Regel: `SERIAL_SET_TIMEOUT` klemmte still, `MQTT_FLUSH` nahm
+  negative Werte als 0, `MODBUS_TIMEOUT` lehnte alles außerhalb 10..60000 ab.
+  `USB_READ` braucht die Frist nicht mehr (Vorgabe 1000 wie bei
+  `USB_READ_BYTES`).
+* Der **Aufbau** jeder Verbindung (NET, WebSocket, MQTT, SMTP, Modbus,
+  Firmata, PostgreSQL/MySQL) wartet höchstens `NET_SET_CONNECT_TIMEOUT`
+  (Vorgabe 5000 ms). Bis 2026.54 war er fest: 5 s, bei Modbus 3 s, bei der
+  Datenbank 10 s.
+* **Deckkraft 0..1 überall.** `IMAGE_FILL_RECT`/`_ELLIPSE`/`_ROUNDRECT`/
+  `_POLY`, `IMAGE_FRAME`, `IMAGE_RING`, `IMAGE_POLYLINE`, `IMAGE_GRADIENT`
+  und `GUI_TEXTAREA_BACKGROUND` nehmen die Deckkraft als Anteil 0..1 wie
+  `PDF_OPACITY` (bis 2026.54 0..255 -- `IMAGE_FILL_RECT(…, 0.5)` stanzte
+  still ein Loch). Ein Wert über 1 ist ein Fehler mit dem Hinweis „ein Wert
+  0..255 geteilt durch 255“. `WINDOW_OPACITY`, `IMAGE_ALPHA_CROP`, die
+  Deckkraft im Diagramm und in der Stildatei klemmten still und melden jetzt.
+  Der Glanz der Stildatei ist 0..1 oder in Prozent (`glanz: 30%`; vorher
+  0..100).
+* `GUI_SOUND(name, volume)` zählt die Lautstärke 0..1 wie alle Ton-Befehle
+  (bis 2026.54 Prozent, Vorgabe 100).
+* `IMAGE_TINT` und `UI_THEME_SET` nehmen eine Farbe mit Deckkraft wie
+  `SPRITE_TINT`; `PDF_COLOR` mit Deckkraft ist ein Fehler (vorher fiel sie
+  still weg -- die setzt `PDF_OPACITY`).
+* `COLOR_LERP` mischt die Deckkraft mit wie die gui und das Diagramm (bis
+  2026.54 fiel sie weg: zwei halb durchsichtige Farben ergaben eine
+  deckende; das Diagramm behielt die der ersten Farbe).
+* `IMAGE_ROTATE` dreht um ganze Grad; ein Rest ist ein Fehler (vorher fiel
+  er still weg: 12.5 drehte um 12).
+* Die Stildatei liest jede Dauer gleich: `200`, `200ms` oder `0.2s` -- auch
+  bei `uebergang` und `gleiten` (bis 2026.54 war `0.2s` dort ein Fehler).
+  Bei `animation` ist eine nackte Zahl ein Fehler; eine Anzahl schreibt man
+  `3x` (vorher lief `animation: puls 600` 600-mal).
+* `GUI_INFOBAR_BUTTON_RECT(win, -1)` ist das Kreuz wie bei
+  `GUI_INFOBAR_ANSWER` (bis 2026.54 war es 0).
+* `WINDOW_SET_WAIT_EVENTS`/`WINDOW_GET_WAIT_EVENTS` (neu in 2026.54 als
+  Zweitnamen) zählen ms; `WINDOW_WAIT_EVENTS` bleibt bei Sekunden.
+* Parameternamen nach Regel 10 und englisch: die Winkel heißen `angle_deg`,
+  `angle_rad`, `fovy_deg`, `fovy_rad`, `yaw_deg`, `pitch_rad` … (`DRAWIMAGE`,
+  `TEXTROT`, `BOXROT`, `NGON`, `BILLBOARD_EX`, `PDF_TEXT`, `IMAGE_ROTATE`,
+  `CAMERA3D`, `CAMERA_ORBIT`, `CAMERA3D_MOVE`, `MAT4_PERSPECTIVE`,
+  `MAT4_ROTATE_*`, `QUAT_FROM_*`, `VEC2_FROM_ANGLE`, `FIRMATA_SERVO_WRITE`),
+  `IMAGE_DRAW_IMAGE(…, qw, qh)`, `IMAGE_CLEAR(…, w, h)`,
+  `MIDI_FILE_ADD_EVENT(…, beat, …)`. Die alten Namen gelten weiter, aber nur
+  bei ihrem Befehl.
+* **Zweitnamen für Parameter je Befehl:** ein langer Name landet nicht mehr
+  still auf einem kurzen Parameter mit anderer Rolle -- `RGB(result: 255)`,
+  `HSV(handle: 120)` und `HSV(…, volume: 1)` sind Fehler („kein Parameter
+  …“); bis 2026.54 setzten sie `r`, `h` bzw. `v`. Die kurzen alten Namen
+  (`h:` für `handle`, `c:` für `conn`, `p:` für `path` …) gelten weiter.
+* Die gui-Metrik `caret_period` (Sechzigstelsekunden) heißt `caret_period_ms`
+  und zählt ms; der alte Name rechnet um. In der Liste der Metriken steht nur
+  der neue.
 
 ## Neu
 
@@ -354,6 +436,13 @@ die Reste aus `docs/intern/inkonsistenzen-runtime.md`, Zweig
 * Tasten: `KEY_NUM_LOCK`, `KEY_SCROLL_LOCK`, `KEY_PRINT_SCREEN`, `KEY_PAUSE`
   (bis 2026.53 ohne Code), Zweitnamen `KEY_LEFT_SHIFT` …, `KEY_KP_0` …,
   `KEY_PAGE_UP`/`_DOWN`, `KEY_CAPS_LOCK`.
+* Zeit in Sekunden wie `DELTA()`: `SPRITE_STEP`, `PARTICLE_STEP`,
+  `ANIM_FSM_STEP`; in ms: `AUDIO_RECORD_START_MS`, `MIC_RECORD_START_MS`,
+  `JOYSTICK_RUMBLE_MS`, im Diagramm `animation_ms`/`hover_tempo_ms`;
+  `AUDIO_SOUND_DURATION` (Länge eines Klangs in Sekunden);
+  `NET_SET_CONNECT_TIMEOUT`/`NET_GET_CONNECT_TIMEOUT`.
+* `MIDI_FILE_ADD_EVENT(…, channel)`: der Kanal 1..16 wie `MIDI_FILE_EVENT`
+  ihn liefert, `status` dann ohne Kanal.
 * `CAMERA3D_UPDATE` nimmt den Modus als Wort: "free"/"frei",
   "orbital"/"umkreisend", "first_person"/"ego", "third_person"/"verfolger",
   "custom"/"eigen".

@@ -135,6 +135,7 @@ CHART_SET_NUM: unbekannte Eigenschaft 'innen_radius' (gueltig: min, max, innenra
 | `striche`, `unterstriche` | major and minor ticks of the gauge scale |
 | `linien_dicke`, `punkt_radius` | line chart (line width, point radius) |
 | `animation` | seconds the displayed value takes to follow; 0 = immediately |
+| `animation_ms` | the same in ms like the durations of the gui |
 | `fenster` | sliding window for `CHART_PUSH`; 0 = unlimited |
 | `schatten` | offset of the drop shadow in pixels; 0 = none |
 | `schatten_weich` | softness of the shadow in pixels |
@@ -344,7 +345,7 @@ END IF
 All values apply **after** `CHART_DRAW` — before that they are `-1`.
 
 Configurable: `hover` (effect completely off), `tooltip` (tooltip bubble),
-`hover_tempo` (seconds for fading in/out, 0 = immediately), `hover_weite`
+`hover_tempo` (seconds for fading in/out, 0 = immediately; in ms: `hover_tempo_ms`), `hover_weite`
 (how far to move out/grow), `hover_glanz` (how strongly to brighten).
 
 The highlight mixes the colour towards **white** instead of scaling it up.

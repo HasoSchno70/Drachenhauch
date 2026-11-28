@@ -83,6 +83,7 @@ WEND
 | Befehl | Was es tut |
 |---|---|
 | `MIC_RECORD_START([max_seconds])` | ab jetzt mitschreiben, höchstens `max_seconds` (Vorgabe 600, höchstens 3600); eine laufende Aufnahme beginnt von vorn |
+| `MIC_RECORD_START_MS([max_ms = 600000])` | dasselbe mit der Länge in ms (Regel 9) |
 | `MIC_RECORDING()` → BOOLEAN | läuft eine Aufnahme? |
 | `MIC_RECORD_STOP()` → SOUND | die Aufnahme beenden und als Klang liefern — abspielen, mischen, mit `AUDIO_SAVE_WAV` sichern. Braucht die Ton-Ausgabe |
 | `MIC_RECORD_SAVE(path$)` → INTEGER | die Aufnahme beenden und als WAV (16 Bit, ein Kanal) sichern; liefert die Zahl der Werte. Geht auch ohne Ton-Ausgabe |

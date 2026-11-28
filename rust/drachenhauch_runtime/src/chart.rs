@@ -387,13 +387,9 @@ pub fn with_alpha(c: i64, f: f64) -> i64 {
 /// Zwei Farben mischen (`t` = 0 ganz `a`, 1 ganz `b`). Das Alpha von `a`
 /// bleibt erhalten -- gemischt wird nur die Farbe, nicht die Durchsichtigkeit.
 pub fn mix_rgb(a: i64, b: i64, t: f64) -> i64 {
-    let t = t.clamp(0.0, 1.0);
-    let (va, vb) = (a as u32, b as u32);
-    let ch = |sh: u32| -> i64 {
-        let (ca, cb) = (((va >> sh) & 0xFF) as f64, ((vb >> sh) & 0xFF) as f64);
-        ((ca + (cb - ca) * t).round() as i64).clamp(0, 255)
-    };
-    (((va >> 24) & 0xFF) as i64) << 24 | (ch(16) << 16) | (ch(8) << 8) | ch(0)
+    // Dieselbe Rechnung wie COLOR_LERP und die gui (farbraum::mischen); bis
+    // 2026.54 behielt das Diagramm die Deckkraft der ersten Farbe (Bericht 2, B6).
+    crate::farbraum::mischen(a, b, t)
 }
 
 /// Helligkeit skalieren (`f` < 1 dunkelt ab, > 1 hellt auf), Alpha bleibt.
@@ -2587,6 +2583,7 @@ pub const KEYS_NUM: &[&str] = &[
     "striche", "unterstriche", "linien_dicke", "punkt_radius", "animation", "fenster", "schatten",
     "schatten_weich", "deckkraft", "flaeche_deckkraft",
     "hover_tempo", "hover_weite", "hover_glanz", "glanz",
+    "animation_ms", "hover_tempo_ms",
     "blatt_teile", "blatt_luecke", "blatt_dicke", "fassung", "strich", "luecke_ab",
 ];
 pub const KEYS_COLOR: &[&str] = &[
@@ -2630,7 +2627,7 @@ const SCHLUESSEL_EN: &[(&str, &str)] = &[
     ("end_angle", "end_winkel"), ("ticks", "striche"), ("minor_ticks", "unterstriche"),
     ("line_width", "linien_dicke"), ("point_radius", "punkt_radius"), ("window", "fenster"),
     ("shadow", "schatten"), ("shadow_soft", "schatten_weich"), ("opacity", "deckkraft"),
-    ("area_opacity", "flaeche_deckkraft"), ("hover_speed", "hover_tempo"),
+    ("area_opacity", "flaeche_deckkraft"), ("hover_speed", "hover_tempo"), ("hover_speed_ms", "hover_tempo_ms"),
     ("hover_spread", "hover_weite"), ("hover_gloss", "hover_glanz"), ("gloss", "glanz"),
     ("segments", "blatt_teile"), ("segment_gap", "blatt_luecke"), ("segment_width", "blatt_dicke"),
     ("bezel", "fassung"), ("stroke", "strich"), ("gap_from", "luecke_ab"),
@@ -2767,11 +2764,15 @@ impl ChartObj {
             "linien_dicke" => s.linien_dicke = v.clamp(0.1, 50.0),
             "punkt_radius" => s.punkt_radius = v.clamp(0.0, 100.0) as i32,
             "animation" => s.animation = v.max(0.0),
+            // Dieselben Dauern in ms wie in der gui (Regel 9); die alten
+            // Schluessel zaehlen Sekunden (Bericht 2, B3).
+            "animation_ms" => s.animation = ms_pruefen(v, "animation_ms")? / 1000.0,
+            "hover_tempo_ms" => s.hover_tempo = (ms_pruefen(v, "hover_tempo_ms")? / 1000.0).min(5.0),
             "fenster" => s.fenster = v.max(0.0) as i32,
             "schatten" => s.schatten = v.clamp(0.0, 50.0) as i32,
             "schatten_weich" => s.schatten_weich = v.clamp(0.0, 30.0) as i32,
-            "deckkraft" => s.deckkraft = v.clamp(0.0, 1.0),
-            "flaeche_deckkraft" => s.flaeche_deckkraft = v.clamp(0.0, 1.0),
+            "deckkraft" => s.deckkraft = deckkraft_pruefen(v, "deckkraft")?,
+            "flaeche_deckkraft" => s.flaeche_deckkraft = deckkraft_pruefen(v, "flaeche_deckkraft")?,
             "hover_tempo" => s.hover_tempo = v.clamp(0.0, 5.0),
             "hover_weite" => s.hover_weite = v.clamp(0.0, 100.0),
             "hover_glanz" => s.hover_glanz = v.clamp(0.0, 1.0),
@@ -3344,11 +3345,11 @@ mod tests {
     }
 
     #[test]
-    fn mix_rgb_haelt_das_alpha_der_ersten_farbe() {
+    fn mix_rgb_mischt_wie_color_lerp() {
         assert_eq!(mix_rgb(0x000000, 0xFFFFFF, 0.5), 0x808080);
         assert_eq!(mix_rgb(0x80000000u32 as i64, 0xFFFFFF, 0.0), 0x80000000u32 as i64);
-        // Alpha von b wird NICHT uebernommen.
-        assert_eq!(mix_rgb(0x40FF0000u32 as i64, 0xFF00FF00u32 as i64, 1.0), 0x4000FF00u32 as i64);
+        // Am Ende ist es die zweite Farbe, samt ihrer Deckkraft.
+        assert_eq!(mix_rgb(0x40FF0000u32 as i64, 0xFF00FF00u32 as i64, 1.0), 0xFF00FF00u32 as i64);
     }
 
     #[test]
@@ -3460,4 +3461,19 @@ mod tests {
         assert!(c.style.f_stapel);
     }
 
+}
+
+/// Eine Dauer in ms im Diagramm (`animation_ms`, `hover_tempo_ms`).
+fn ms_pruefen(v: f64, was: &str) -> Result<f64, String> {
+    if !(v.is_finite() && v >= 0.0) {
+        return Err(format!("CHART_SET_NUM: {} ist eine Dauer in ms >= 0, erhalten {}", was, v));
+    }
+    Ok(v)
+}
+
+/// Eine Deckkraft im Diagramm: 0..1 wie ueberall (argument::deckkraft); bis
+/// 2026.54 still geklemmt (Bericht 2, B6).
+fn deckkraft_pruefen(v: f64, was: &str) -> Result<f64, String> {
+    if v.is_finite() && (0.0..=1.0).contains(&v) { Ok(v) }
+    else { Err(format!("CHART_SET: {} ist 0..1, erhalten {}", was, v)) }
 }

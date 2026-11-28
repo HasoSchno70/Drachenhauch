@@ -48,7 +48,7 @@ IMPORT "audio"
 DIM s AS SOUND
 s = AUDIO_NOTE("sine", 220, 0, 0, 0, 1.0, 0, 1.0)
 --- fehler
-dauer_ms
+duration_ms
 
 === mischen addiert an der richtigen stelle
 ' Mono-Quelle ohne pan bleibt mono, Leinwand 1 s; vor 300 ms Stille, 300..500 ms der Ton, danach Stille.

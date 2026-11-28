@@ -180,7 +180,7 @@ impl<'p> Vm<'p> {
             "net_is_connected" => Value::Bool(crate::handle::zustand(&self.tcp_socks, bi_int(a, 0, "NET_IS_CONNECTED")?, "NET_IS_CONNECTED", "NET_SOCKET")?.is_some_and(net::is_connected)),
             "net_close" => { crate::handle::freigeben(&mut self.tcp_socks, bi_int(a, 0, "NET_CLOSE")?, "NET_CLOSE", "NET_SOCKET")?; Value::Nil }
             "net_close_listener" => { crate::handle::freigeben(&mut self.tcp_listeners, bi_int(a, 0, "NET_CLOSE_LISTENER")?, "NET_CLOSE_LISTENER", "NET_LISTENER")?; Value::Nil }
-            "net_set_timeout" => { let i = bi_int(a, 0, "NET_SET_TIMEOUT")?; let ms = bi_int(a, 1, "NET_SET_TIMEOUT")?; net::set_timeout_tcp(&self.net_sock(i, name)?.stream, ms); Value::Nil }
+            "net_set_timeout" => { let i = bi_int(a, 0, "NET_SET_TIMEOUT")?; let ms = crate::argument::a_frist_i64(a, 1, "NET_SET_TIMEOUT")?; net::set_timeout_tcp(&self.net_sock(i, name)?.stream, ms); Value::Nil }
             "net_udp_bind" => {
                 let bind_addr = match a.get(1) { Some(Value::Str(s)) => s.as_ref(), _ => "" };
                 let s = net::udp_bind(bi_int(a, 0, "NET_UDP_BIND")?, bind_addr)?;
@@ -214,7 +214,7 @@ impl<'p> Vm<'p> {
                 let s = self.net_udp(bi_int(a, 0, "NET_UDP_LAST_FROM")?, name)?;
                 if s.last_from.0.is_empty() { Value::str_rc("") } else { Value::str_rc(format!("{}:{}", s.last_from.0, s.last_from.1)) }
             }
-            "net_udp_set_timeout" => { let i = bi_int(a, 0, "NET_UDP_SET_TIMEOUT")?; let ms = bi_int(a, 1, "NET_UDP_SET_TIMEOUT")?; net::set_timeout_udp(&self.net_udp(i, name)?.sock, ms); Value::Nil }
+            "net_udp_set_timeout" => { let i = bi_int(a, 0, "NET_UDP_SET_TIMEOUT")?; let ms = crate::argument::a_frist_i64(a, 1, "NET_UDP_SET_TIMEOUT")?; net::set_timeout_udp(&self.net_udp(i, name)?.sock, ms); Value::Nil }
             "net_udp_close" => { crate::handle::freigeben(&mut self.udp_socks, bi_int(a, 0, "NET_UDP_CLOSE")?, "NET_UDP_CLOSE", "NET_UDP")?; Value::Nil }
             _ => return Ok(None),
         };
@@ -424,9 +424,8 @@ impl<'p> Vm<'p> {
             }
             "smtp_timeout" => {
                 let i = bi_int(a, 0, "SMTP_TIMEOUT")?;
-                let ms = bi_int(a, 1, "SMTP_TIMEOUT")?;
-                if ms <= 0 { return Err("SMTP_TIMEOUT: die Frist muss groesser als 0 sein".into()); }
-                self.smtp_m(i, name)?.frist_ms = ms as u64;
+                let ms = crate::argument::a_frist(a, 1, "SMTP_TIMEOUT", false)?;
+                self.smtp_m(i, name)?.frist_ms = ms;
                 Value::Nil
             }
             "smtp_message$" => {
@@ -638,7 +637,13 @@ impl<'p> Vm<'p> {
             "pdf_color" => {
                 let i = bi_int(a, 0, "PDF_COLOR")?;
                 let c = bi_int(a, 1, "PDF_COLOR")?;
-                // Wie ueberall in Drachenhauch: 0xRRGGBB.
+                // Wie ueberall in Drachenhauch: 0xRRGGBB. Eine Farbe mit
+                // Deckkraft ist ein Fehler -- bis 2026.54 fiel sie still weg
+                // (Bericht 2, B6); die Deckkraft setzt PDF_OPACITY.
+                let al = (c >> 24) & 0xFF;
+                if !(0..=0xFFFF_FFFF).contains(&c) || (al != 0 && al != 0xFF) {
+                    return Err(format!("PDF_COLOR: erwartet eine Farbe ohne Deckkraft (0..&HFFFFFF), erhalten &H{:X} -- die Deckkraft setzt PDF_OPACITY", c));
+                }
                 let (r, g, b) = (((c >> 16) & 255) as f64 / 255.0,
                                  ((c >> 8) & 255) as f64 / 255.0,
                                  (c & 255) as f64 / 255.0);
@@ -1065,7 +1070,7 @@ impl<'p> Vm<'p> {
             "mqtt_pending" => { let i = bi_int(a, 0, "MQTT_PENDING")?; Value::Int(mqtt::pending(self.mqtt_client(i, name)?) as i64) }
             "mqtt_flush" => {
                 let i = bi_int(a, 0, "MQTT_FLUSH")?;
-                let ms = if a.len() >= 2 { bi_int(a, 1, "MQTT_FLUSH")? } else { 2000 };
+                let ms = if a.len() >= 2 { crate::argument::a_frist_i64(a, 1, "MQTT_FLUSH")? } else { 2000 };
                 Value::Bool(mqtt::flush(self.mqtt_client(i, name)?, ms)?)
             }
             "mqtt_update" => { let i = bi_int(a, 0, "MQTT_UPDATE")?; mqtt::update(self.mqtt_client(i, name)?)?; Value::Nil }
@@ -1214,11 +1219,7 @@ impl<'p> Vm<'p> {
             // Frist in Drachenhauch (Leitlinie in docs/builtins-namen.md).
             // HTTP_TIMEOUT zaehlt Sekunden und bleibt dabei.
             "http_set_timeout" => {
-                let ms = bi_int(a, 0, "HTTP_SET_TIMEOUT")?;
-                if !(1..=600_000).contains(&ms) {
-                    return Err(format!("HTTP_SET_TIMEOUT: {} ms liegen ausserhalb 1..600000", ms));
-                }
-                self.http_timeout = ms as u64;
+                self.http_timeout = crate::argument::a_frist(a, 0, "HTTP_SET_TIMEOUT", false)?;
                 Value::Nil
             }
             "http_set_header" => {

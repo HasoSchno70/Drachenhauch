@@ -8,20 +8,23 @@
 ' Format: docs/werkzeuge.md.
 
 === eine glatte kommazahl gilt in jeder familie als integer
-' COOLDOWN gehoert zur timer-Familie (t_int) -- dort war bis 2026.53 auch
-' 2.0 ein Fehler. (Bis 2026.53 stand hier SLEEP; das nimmt seit Punkt 6
-' der Rangliste Kommazahlen, es zaehlt Millisekunden.)
-PRINT COOLDOWN("a", 10 / 5)
+' ZEIT_PLUS gehoert zur zeit-Familie, MID$ zum Kern -- dort war bis 2026.53
+' auch 2.0 ein Fehler. (Bis 2026.54 stand hier COOLDOWN; das zaehlt ms und
+' nimmt seitdem Kommazahlen wie SLEEP, Bericht 2, B3.)
+IMPORT "zeit"
+PRINT ZEIT_PLUS(0, 10 / 5)
 PRINT MID$("abcdef", 4 / 2, 2)
+PRINT COOLDOWN("b", 1.5)
 TRY
-    PRINT COOLDOWN("b", 1.5)
+    PRINT ZEIT_PLUS(0, 1.5)
 CATCH e
     PRINT e
 END TRY
 --- erwartet
-TRUE
+2
 cd
-COOLDOWN: erwartet INTEGER (Arg 2), erhalten FLOAT 1.5 -- keine ganze Zahl; INT(x) schneidet ab, ROUND(x) rundet, \ teilt ganzzahlig
+TRUE
+ZEIT_PLUS: erwartet INTEGER (Arg 2), erhalten FLOAT 1.5 -- keine ganze Zahl; INT(x) schneidet ab, ROUND(x) rundet, \ teilt ganzzahlig
 
 === eine zeitangabe mit nachkommastellen ist ein fehler
 ' ZEIT_PLUS(t, 1.7) zaehlte bis 2026.53 still eine Sekunde.

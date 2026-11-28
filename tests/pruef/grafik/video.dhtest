@@ -134,7 +134,7 @@ IMPORT "video"
 TRY
     DIM a AS VIDEO : a = VIDEO_LOAD("gibtsnicht.mp4")
 CATCH e
-    PRINT e
+    PRINT LEFT$(e, INSTR(e, " (gesucht"))
 END TRY
 TRY
     DIM b AS VIDEO : b = VIDEO_LOAD("kein.mp4")

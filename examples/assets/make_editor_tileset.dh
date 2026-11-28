@@ -129,11 +129,11 @@ FUNCTION eng(v AS INTEGER) AS INTEGER
 END FUNCTION
 
 SUB punkt(x AS INTEGER, y AS INTEGER, c AS INTEGER)
-    IMAGE_FILL_RECT(bild, x, y, x, y, c, 255)
+    IMAGE_FILL_RECT(bild, x, y, x, y, c, 1)
 END SUB
 
 SUB flaeche(x0 AS INTEGER, y0 AS INTEGER, x1 AS INTEGER, y1 AS INTEGER, c AS INTEGER)
-    IMAGE_FILL_RECT(bild, x0, y0, x1, y1, c, 255)
+    IMAGE_FILL_RECT(bild, x0, y0, x1, y1, c, 1)
 END SUB
 
 SUB fuellen(ox AS INTEGER, oy AS INTEGER, c AS INTEGER)
@@ -141,7 +141,7 @@ SUB fuellen(ox AS INTEGER, oy AS INTEGER, c AS INTEGER)
 END SUB
 
 SUB umriss(x0 AS INTEGER, y0 AS INTEGER, x1 AS INTEGER, y1 AS INTEGER, c AS INTEGER)
-    IMAGE_FRAME(bild, x0, y0, x1, y1, 1, c, 255)
+    IMAGE_FRAME(bild, x0, y0, x1, y1, 1, c, 1)
 END SUB
 
 SUB kasten(x0 AS INTEGER, y0 AS INTEGER, x1 AS INTEGER, y1 AS INTEGER, innen AS INTEGER, rand AS INTEGER)
@@ -182,7 +182,7 @@ CONST ZUGABE_FLAECHE = 0.4
 CONST ZUGABE_RING = 0.5
 
 SUB ellipseVoll(x0 AS FLOAT, y0 AS FLOAT, x1 AS FLOAT, y1 AS FLOAT, c AS INTEGER)
-    IMAGE_FILL_ELLIPSE(bild, (x0 + x1) / 2.0, (y0 + y1) / 2.0, (x1 - x0) / 2.0 + ZUGABE_FLAECHE, (y1 - y0) / 2.0 + ZUGABE_FLAECHE, c, 255)
+    IMAGE_FILL_ELLIPSE(bild, (x0 + x1) / 2.0, (y0 + y1) / 2.0, (x1 - x0) / 2.0 + ZUGABE_FLAECHE, (y1 - y0) / 2.0 + ZUGABE_FLAECHE, c, 1)
 END SUB
 
 SUB ellipseMitRand(x0 AS FLOAT, y0 AS FLOAT, x1 AS FLOAT, y1 AS FLOAT, innen AS INTEGER, rand AS INTEGER)
@@ -191,11 +191,11 @@ SUB ellipseMitRand(x0 AS FLOAT, y0 AS FLOAT, x1 AS FLOAT, y1 AS FLOAT, innen AS 
 END SUB
 
 SUB kreisRand(x0 AS FLOAT, y0 AS FLOAT, x1 AS FLOAT, y1 AS FLOAT, breite AS INTEGER, c AS INTEGER)
-    IMAGE_RING(bild, (x0 + x1) / 2.0, (y0 + y1) / 2.0, (x1 - x0) / 2.0 + ZUGABE_RING, breite, c, 255)
+    IMAGE_RING(bild, (x0 + x1) / 2.0, (y0 + y1) / 2.0, (x1 - x0) / 2.0 + ZUGABE_RING, breite, c, 1)
 END SUB
 
 SUB vieleck(xs AS ARRAY OF FLOAT, ys AS ARRAY OF FLOAT, innen AS INTEGER, rand AS INTEGER, mitRand AS BOOLEAN)
-    IMAGE_FILL_POLY(bild, xs, ys, innen, 255)
+    IMAGE_FILL_POLY(bild, xs, ys, innen, 1)
     IF mitRand THEN
         DIM rx AS ARRAY OF FLOAT : rx = []
         DIM ry AS ARRAY OF FLOAT : ry = []
@@ -206,7 +206,7 @@ SUB vieleck(xs AS ARRAY OF FLOAT, ys AS ARRAY OF FLOAT, innen AS INTEGER, rand A
         NEXT
         ARRAY_PUSH(rx, xs[0])
         ARRAY_PUSH(ry, ys[0])
-        IMAGE_POLYLINE(bild, rx, ry, 1, rand, 255)
+        IMAGE_POLYLINE(bild, rx, ry, 1, rand, 1)
     END IF
 END SUB
 
@@ -330,7 +330,7 @@ NEXT
 vieleck(sx, sy, rgb(250, 220, 90), rgb(200, 160, 30), TRUE)
 ' key
 kreisRand(50, 37, 56, 43, 2, rgb(230, 200, 90))
-IMAGE_POLYLINE(bild, [56.0, 61.0], [40.0, 40.0], 2, rgb(230, 200, 90), 255)
+IMAGE_POLYLINE(bild, [56.0, 61.0], [40.0, 40.0], 2, rgb(230, 200, 90), 1)
 linie(60, 40, 60, 43, rgb(230, 200, 90))
 ' gem
 vieleck([72.0, 77.0, 72.0, 67.0], [34.0, 39.0, 46.0, 39.0], rgb(90, 210, 200), rgb(40, 130, 130), TRUE)
@@ -365,8 +365,8 @@ kasten(49, 49, 62, 62, rgb(165, 120, 65), rgb(95, 65, 35))
 linie(49, 49, 62, 62, rgb(95, 65, 35))
 linie(62, 49, 49, 62, rgb(95, 65, 35))
 ' barrel
-IMAGE_FILL_ROUNDRECT(bild, 67, 49, 76, 62, 3, rgb(95, 60, 30), 255)
-IMAGE_FILL_ROUNDRECT(bild, 68, 50, 75, 61, 2, rgb(150, 100, 55), 255)
+IMAGE_FILL_ROUNDRECT(bild, 67, 49, 76, 62, 3, rgb(95, 60, 30), 1)
+IMAGE_FILL_ROUNDRECT(bild, 68, 50, 75, 61, 2, rgb(150, 100, 55), 1)
 linie(67, 52, 76, 52, rgb(95, 60, 30))
 linie(67, 56, 76, 56, rgb(95, 60, 30))
 linie(67, 59, 76, 59, rgb(95, 60, 30))

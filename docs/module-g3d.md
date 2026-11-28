@@ -22,9 +22,9 @@ Für die Mathematik dahinter (Vektoren, Quaternionen, Matrizen) gibt es das Modu
 
 | Funktion | Rückgabe | Bedeutung |
 |---|---|---|
-| `CAMERA3D(px, py, pz, tx, ty, tz, fovy)` | — | Kamera setzen: Standort, Blickziel, Öffnungswinkel in Grad (üblich 45). Oben ist +Y |
+| `CAMERA3D(px, py, pz, tx, ty, tz, fovy_deg)` | — | Kamera setzen: Standort, Blickziel, Öffnungswinkel in Grad (üblich 45). Oben ist +Y |
 | `CAMERA3D_UPDATE(mode)` | — | raylib die Kamera bewegen lassen: `1`/`"free"` frei, `2`/`"orbital"` umkreisend, `3`/`"first_person"` Ego, `4`/`"third_person"` Verfolger (auch deutsch: `"frei"`, `"ego"` …) — liest selbst Maus und WASD |
-| `CAMERA3D_MOVE(forward, right, up, yaw, pitch[, zoom])` | — | die Kamera vom Programm aus bewegen (in Einheiten, vor/right auf der Bodenebene) und drehen (Grad: yaw nach right, pitch nach oben, höchstens 89 Grad); `zoom` ändert den Abstand zum Ziel (positiv = weiter weg). Für eigene Tastenbelegung, Gamepad oder Kamerafahrten; gilt ab der Lage, die `CAMERA3D` zuletzt gesetzt hat — `CAMERA3D` also nicht in jedem Bild neu aufrufen |
+| `CAMERA3D_MOVE(forward, right, up, yaw_deg, pitch_deg[, zoom])` | — | die Kamera vom Programm aus bewegen (in Einheiten, vor/right auf der Bodenebene) und drehen (Grad: yaw nach right, pitch nach oben, höchstens 89 Grad); `zoom` ändert den Abstand zum Ziel (positiv = weiter weg). Für eigene Tastenbelegung, Gamepad oder Kamerafahrten; gilt ab der Lage, die `CAMERA3D` zuletzt gesetzt hat — `CAMERA3D` also nicht in jedem Bild neu aufrufen |
 | `CAMERA3D_X()` / `CAMERA3D_Y()` / `CAMERA3D_Z()` | FLOAT | wo steht die Kamera gerade? |
 | `CAMERA3D_TARGET_X()` / `CAMERA3D_TARGET_Y()` / `CAMERA3D_TARGET_Z()` | FLOAT | worauf blickt sie? |
 
@@ -54,7 +54,7 @@ Hilfslinien. Wer dieselbe Form oft braucht, nimmt ein Modell (siehe unten).
 | `GRID3D(lines, spacing)` | Bodenraster — hilft ungemein beim Einschätzen von Entfernungen |
 | `BILLBOARD(image, x, y, z, size, color)` | Bild im Raum, das sich immer zur Kamera dreht (Bäume, Funken, Beschriftungen) |
 | `BILLBOARD_PART(image, sx, sy, sb, sh, x, y, z, size, color)` | nur ein Ausschnitt des Bildes — ein Einzelbild aus einem Sprite-Blatt, so laufen Figuren in 3D; `size` ist die Höhe, die Breite folgt dem Ausschnitt |
-| `BILLBOARD_EX(image, x, y, z, width, height, angle, color)` | mit eigener Breite und Höhe, um seine Mitte gedreht (Grad) — Funken, die sich drehen, gestreckte Strahlen |
+| `BILLBOARD_EX(image, x, y, z, width, height, angle_deg, color)` | mit eigener Breite und Höhe, um seine Mitte gedreht (Grad) — Funken, die sich drehen, gestreckte Strahlen |
 
 ### Modelle
 

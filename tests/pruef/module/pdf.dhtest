@@ -438,7 +438,7 @@ PRINT "bleibt "; PDF_GET_OPACITY(p)
 --- erwartet
 vorgabe 1.0
 nach pdf_page 0.35
-PDF_OPACITY: die Deckkraft geht von 0 bis 1, nicht 35
+PDF_OPACITY: die Deckkraft ist 0..1, erhalten 35
 bleibt 0.35
 
 === gedrehter text dreht um seine linke obere ecke

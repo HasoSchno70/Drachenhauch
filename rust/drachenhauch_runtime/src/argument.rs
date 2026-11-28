@@ -104,6 +104,66 @@ pub(crate) fn num(v: &Value, fn_: &str, nr: Option<usize>) -> R<f64> {
     }
 }
 
+/// Eine Dauer in Millisekunden: eine endliche Zahl >= 0, auch mit Komma
+/// (`DELTA() * 1000`). EIN Leser fuer jeden `…_ms`-Parameter (Regel 9) --
+/// bis 2026.54 las jede Familie eine Kommazahl anders: Fehler (TWEEN_NEW,
+/// TIMER_AFTER), abgeschnitten (CAMERA_SHAKE, die Fades), gerundet (Sprite)
+/// oder behalten (SLEEP), Bericht 2, B3.
+pub(crate) fn ms(v: &Value, fn_: &str, nr: Option<usize>) -> R<f64> {
+    let x = match v {
+        Value::Int(i) => *i as f64,
+        Value::Float(f) => *f,
+        _ => return Err(text_statt_zahl(fn_, "Zahl (Millisekunden)", nr, v)),
+    };
+    if !x.is_finite() || x < 0.0 {
+        let stelle = nr.map(|n| format!(" (Arg {})", n)).unwrap_or_default();
+        return Err(format!("{}: eine Dauer in ms ist eine Zahl >= 0{}, erhalten {}", fn_, stelle, v.fmt()));
+    }
+    Ok(x)
+}
+
+/// Eine Deckkraft: 0 (durchsichtig) bis 1 (deckend), wie die Lautstaerke.
+/// EINE Skala -- bis 2026.54 nahmen IMAGE_FILL_* und GUI_TEXTAREA_BACKGROUND
+/// 0..255, PDF_OPACITY und WINDOW_OPACITY 0..1, und ein Wert ausserhalb war
+/// mal ein Fehler, mal still geklemmt; `IMAGE_FILL_RECT(…, 0.5)` stanzte still
+/// ein Loch (Bericht 2, B6).
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))]
+pub(crate) fn deckkraft(v: &Value, fn_: &str, nr: Option<usize>) -> R<f64> {
+    let d = num(v, fn_, nr)?;
+    if !(d.is_finite() && (0.0..=1.0).contains(&d)) {
+        let stelle = nr.map(|n| format!(" (Arg {})", n)).unwrap_or_default();
+        let hinweis = if d > 1.0 && d <= 255.0 { " -- ein Wert 0..255 geteilt durch 255" } else { "" };
+        return Err(format!("{}: die Deckkraft ist 0..1{}, erhalten {}{}", fn_, stelle, v.fmt(), hinweis));
+    }
+    Ok(d)
+}
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))]
+pub(crate) fn a_deckkraft(a: &[Value], i: usize, fn_: &str) -> R<f64> { deckkraft(an(a, i, fn_)?, fn_, Some(i + 1)) }
+
+/// "Ohne Frist" als Zahl fuer die Backends, die eine Dauer brauchen: gut 49
+/// Tage, so lang, wie jedes System eine Socket-Frist noch annimmt.
+pub(crate) const OHNE_FRIST_MS: u64 = u32::MAX as u64 - 1;
+
+/// Eine Frist (`…_SET_TIMEOUT`) nach EINER Regel: `-1` = ohne Frist, `0` =
+/// nicht warten (nur, wo das Sinn hat: beim Lesen eines Stroms), sonst ms.
+/// Bis 2026.54 hiess 0 bei NET und USB "nicht blockieren", bei SMTP, HTTP und
+/// Modbus war es ein Fehler, SERIAL klemmte still auf 0..3600 s, und jede
+/// Familie hatte eine eigene Obergrenze (Bericht 2, B4). Liefert ms;
+/// `OHNE_FRIST_MS` fuer -1.
+pub(crate) fn frist(v: &Value, fn_: &str, nr: Option<usize>, nicht_warten: bool) -> R<u64> {
+    let x = num(v, fn_, nr)?;
+    if x == -1.0 { return Ok(OHNE_FRIST_MS); }
+    if x == 0.0 {
+        if nicht_warten { return Ok(0); }
+        return Err(format!("{}: eine Frist von 0 ms laesst einer Anfrage keine Zeit -- ohne Frist ist -1", fn_));
+    }
+    if !x.is_finite() || x < 0.0 {
+        return Err(format!("{}: eine Frist ist -1 (ohne), {}oder eine Zahl von ms > 0, erhalten {}",
+                           fn_, if nicht_warten { "0 (nicht warten) " } else { "" }, v.fmt()));
+    }
+    Ok((x.round() as u64).clamp(1, OHNE_FRIST_MS))
+}
+
 /// Ein Text.
 pub(crate) fn text<'a>(v: &'a Value, fn_: &str, nr: Option<usize>) -> R<&'a str> {
     match v {
@@ -137,6 +197,20 @@ fn an<'a>(a: &'a [Value], i: usize, fn_: &str) -> R<&'a Value> {
 }
 
 pub(crate) fn a_int(a: &[Value], i: usize, fn_: &str) -> R<i64> { int(an(a, i, fn_)?, fn_, Some(i + 1)) }
+/// Eine Dauer in ms (`ms`), auf ganze ms gerundet -- fuer die Befehle, die
+/// intern in ganzen ms rechnen.
+pub(crate) fn a_ms(a: &[Value], i: usize, fn_: &str) -> R<i64> { Ok(ms(an(a, i, fn_)?, fn_, Some(i + 1))?.round() as i64) }
+/// Eine Frist (`frist`) aus der Argumentliste.
+pub(crate) fn a_frist(a: &[Value], i: usize, fn_: &str, nicht_warten: bool) -> R<u64> { frist(an(a, i, fn_)?, fn_, Some(i + 1), nicht_warten) }
+/// Eine Frist als ms fuer die Backends mit "-1 = ewig, 0 = nicht warten"
+/// (NET, USB): dieselbe Regel, als i64.
+#[cfg_attr(not(any(feature = "net", feature = "usb")), allow(dead_code))]
+pub(crate) fn a_frist_i64(a: &[Value], i: usize, fn_: &str) -> R<i64> {
+    let f = a_frist(a, i, fn_, true)?;
+    Ok(if f == OHNE_FRIST_MS { -1 } else { f as i64 })
+}
+/// Eine Dauer in ms (`ms`), mit Komma.
+pub(crate) fn a_ms_f(a: &[Value], i: usize, fn_: &str) -> R<f64> { ms(an(a, i, fn_)?, fn_, Some(i + 1)) }
 #[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur die Grafik
 pub(crate) fn a_koord(a: &[Value], i: usize, fn_: &str) -> R<i64> { koord(an(a, i, fn_)?, fn_, Some(i + 1)) }
 pub(crate) fn a_num(a: &[Value], i: usize, fn_: &str) -> R<f64> { num(an(a, i, fn_)?, fn_, Some(i + 1)) }

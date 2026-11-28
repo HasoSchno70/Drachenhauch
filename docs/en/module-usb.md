@@ -28,7 +28,7 @@ python rust/build_runtime.py --hardware
 | `USB_CLOSE(handle)` | — | close the device |
 | `USB_WRITE(handle, data$)` | INTEGER (bytes written) | send a report to the device |
 | `USB_WRITE_BYTES(handle, data)` | INTEGER (bytes written) | send a report as a BUFFER or an array of numbers 0..255 |
-| `USB_READ(handle, n, timeout_ms)` | STRING (bytes as latin-1) | read up to n bytes; after `timeout_ms` whatever is there is returned |
+| `USB_READ(handle, n [, timeout_ms = 1000])` | STRING (bytes as latin-1) | read up to n bytes; after `timeout_ms` whatever is there is returned (`0` = do not wait, `-1` = no limit) |
 | `USB_READ_BYTES(handle, n[, timeout_ms])` | BUFFER | read up to n bytes as a BUFFER |
 | `USB_PRODUCT(handle)` | STRING | product name according to the device |
 | `USB_MANUFACTURER(handle)` | STRING | manufacturer name according to the device |

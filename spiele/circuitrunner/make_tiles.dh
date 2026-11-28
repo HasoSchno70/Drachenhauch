@@ -156,7 +156,7 @@ DIM lw AS IMAGE
 
 SUB neu(grund AS INTEGER)
     lw = IMAGE_NEW(ARBEIT, ARBEIT)
-    IF deck(grund) > 0 THEN IMAGE_FILL_RECT(lw, 0, 0, ARBEIT - 1, ARBEIT - 1, rgbTeil(grund), deck(grund))
+    IF deck(grund) > 0 THEN IMAGE_FILL_RECT(lw, 0, 0, ARBEIT - 1, ARBEIT - 1, rgbTeil(grund), deck(grund) / 255)
 END SUB
 
 SUB neuAuf(basis AS IMAGE)
@@ -166,31 +166,31 @@ SUB neuAuf(basis AS IMAGE)
 END SUB
 
 SUB zGV(x0 AS FLOAT, y0 AS FLOAT, x1 AS FLOAT, y1 AS FLOAT, oben AS INTEGER, unten AS INTEGER)
-    IMAGE_GRADIENT(lw, x0 * SUPER, y0 * SUPER, x1 * SUPER, y1 * SUPER, rgbTeil(oben), rgbTeil(unten), TRUE, deck(oben), deck(unten))
+    IMAGE_GRADIENT(lw, x0 * SUPER, y0 * SUPER, x1 * SUPER, y1 * SUPER, rgbTeil(oben), rgbTeil(unten), TRUE, deck(oben) / 255, deck(unten) / 255)
 END SUB
 
 SUB zGH(x0 AS FLOAT, y0 AS FLOAT, x1 AS FLOAT, y1 AS FLOAT, links AS INTEGER, rechts AS INTEGER)
-    IMAGE_GRADIENT(lw, x0 * SUPER, y0 * SUPER, x1 * SUPER, y1 * SUPER, rgbTeil(links), rgbTeil(rechts), FALSE, deck(links), deck(rechts))
+    IMAGE_GRADIENT(lw, x0 * SUPER, y0 * SUPER, x1 * SUPER, y1 * SUPER, rgbTeil(links), rgbTeil(rechts), FALSE, deck(links) / 255, deck(rechts) / 255)
 END SUB
 
 SUB zRect(x0 AS FLOAT, y0 AS FLOAT, x1 AS FLOAT, y1 AS FLOAT, c AS INTEGER)
-    IMAGE_FILL_RECT(lw, x0 * SUPER, y0 * SUPER, x1 * SUPER, y1 * SUPER, rgbTeil(c), deck(c))
+    IMAGE_FILL_RECT(lw, x0 * SUPER, y0 * SUPER, x1 * SUPER, y1 * SUPER, rgbTeil(c), deck(c) / 255)
 END SUB
 
 SUB zRRect(x0 AS FLOAT, y0 AS FLOAT, x1 AS FLOAT, y1 AS FLOAT, rad AS FLOAT, c AS INTEGER)
-    IMAGE_FILL_ROUNDRECT(lw, x0 * SUPER, y0 * SUPER, x1 * SUPER, y1 * SUPER, rad * SUPER, rgbTeil(c), deck(c))
+    IMAGE_FILL_ROUNDRECT(lw, x0 * SUPER, y0 * SUPER, x1 * SUPER, y1 * SUPER, rad * SUPER, rgbTeil(c), deck(c) / 255)
 END SUB
 
 SUB zDisc(cx AS FLOAT, cy AS FLOAT, r AS FLOAT, c AS INTEGER)
-    IMAGE_FILL_ELLIPSE(lw, cx * SUPER, cy * SUPER, r * SUPER, r * SUPER, rgbTeil(c), deck(c))
+    IMAGE_FILL_ELLIPSE(lw, cx * SUPER, cy * SUPER, r * SUPER, r * SUPER, rgbTeil(c), deck(c) / 255)
 END SUB
 
 SUB zRing(cx AS FLOAT, cy AS FLOAT, r AS FLOAT, bw AS FLOAT, c AS INTEGER)
-    IMAGE_RING(lw, cx * SUPER, cy * SUPER, r * SUPER, INT(bw * SUPER), rgbTeil(c), deck(c))
+    IMAGE_RING(lw, cx * SUPER, cy * SUPER, r * SUPER, INT(bw * SUPER), rgbTeil(c), deck(c) / 255)
 END SUB
 
 SUB zFrame(x0 AS FLOAT, y0 AS FLOAT, x1 AS FLOAT, y1 AS FLOAT, c AS INTEGER, bw AS FLOAT)
-    IMAGE_FRAME(lw, x0 * SUPER, y0 * SUPER, x1 * SUPER, y1 * SUPER, INT(bw * SUPER), rgbTeil(c), deck(c))
+    IMAGE_FRAME(lw, x0 * SUPER, y0 * SUPER, x1 * SUPER, y1 * SUPER, INT(bw * SUPER), rgbTeil(c), deck(c) / 255)
 END SUB
 
 ' Punkte als Text "x y x y ..." -- fuer feste Zuege lesbarer als zwei Felder.
@@ -212,14 +212,14 @@ SUB zLinie(p AS STRING, c AS INTEGER, bw AS FLOAT)
     DIM xs AS ARRAY OF FLOAT
     DIM ys AS ARRAY OF FLOAT
     punkteLesen(p, xs, ys)
-    IMAGE_POLYLINE(lw, xs, ys, INT(bw * SUPER), rgbTeil(c), deck(c))
+    IMAGE_POLYLINE(lw, xs, ys, INT(bw * SUPER), rgbTeil(c), deck(c) / 255)
 END SUB
 
 SUB zPoly(p AS STRING, c AS INTEGER)
     DIM xs AS ARRAY OF FLOAT
     DIM ys AS ARRAY OF FLOAT
     punkteLesen(p, xs, ys)
-    IMAGE_FILL_POLY(lw, xs, ys, rgbTeil(c), deck(c))
+    IMAGE_FILL_POLY(lw, xs, ys, rgbTeil(c), deck(c) / 255)
 END SUB
 
 FUNCTION pt$(x AS FLOAT, y AS FLOAT) AS STRING

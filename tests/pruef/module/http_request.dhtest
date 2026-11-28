@@ -1127,5 +1127,5 @@ CATCH e
     PRINT e
 END TRY
 --- erwartet
-HTTP_SET_TIMEOUT: 0 ms liegen ausserhalb 1..600000
+HTTP_SET_TIMEOUT: eine Frist von 0 ms laesst einer Anfrage keine Zeit -- ohne Frist ist -1
 HTTP_TIMEOUT: 1500 Sekunden liegen ausserhalb 1..600

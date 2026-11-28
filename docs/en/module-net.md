@@ -23,6 +23,8 @@ IMPORT "net"
 | `NET_PEER_PORT(sock)` | INTEGER | remote port |
 | `NET_IS_CONNECTED(sock)` | BOOLEAN | FALSE as soon as the other side has closed, dropped hard or a recv/send has failed |
 | `NET_SET_TIMEOUT(sock, ms)` | — | `0` = non-blocking (default), `> 0` = timeout in ms, `< 0` = fully blocking |
+| `NET_SET_CONNECT_TIMEOUT(ms)` | — | the time limit for **setting up** any connection (NET, WebSocket, MQTT, SMTP, Modbus, Firmata, database server), default 5000; `-1` = no limit |
+| `NET_GET_CONNECT_TIMEOUT()` | INTEGER | the limit set, in ms |
 | `NET_CLOSE(sock)` | — | close the socket |
 | `NET_CLOSE_LISTENER(lst)` | — | close the listener |
 

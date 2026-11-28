@@ -65,38 +65,72 @@ Signaturhilfe kennen beide.
    `fn`/`handler`, `flag`/`on`, `bind`/`bind_addr`, `wdg`/`widget`,
    `x`/`x_mm`, `h`/`handle`, `c`/`conn`, `r`/`result` —
    `FILE_EXISTS(path: "a.txt")` geht, obwohl der Parameter `p` heißt.
-9. **Zeit:** Zeitspannen und Fristen zählen **Millisekunden** (Parameter
-   `ms` oder `…_ms`): `TWEEN_NEW`, `TIMER_AFTER`, `SLEEP`, die Fades, jedes
-   `…_SET_TIMEOUT`. Der Schritt eines Bildes zählt **Sekunden** wie `DELTA()`:
-   `PHYS2D_STEP`, `PHYS3D_STEP` (ein Wert ab 1 ist dort ein Fehler — das
-   wären Millisekunden), ebenso `CHAR_UPDATE` mit `dt`. Lage und Länge in
-   einem Medium (Musik, Video, Sample, MIDI-Datei) zählen **Sekunden** als
-   FLOAT (`SAMPLE_LEN`, `VIDEO_SEEK`, `MIDI_FILE_DURATION`); Noten in einer
+9. **Zeit:** Zeitspannen zählen **Millisekunden** (Parameter `ms` oder
+   `…_ms`), als Zahl >= 0, auch mit Komma (`DELTA() * 1000`): `TWEEN_NEW`,
+   `TIMER_AFTER`, `SLEEP`, die Fades, `CAMERA_SHAKE`, `GUI_ANIMATE`. Ein
+   Klang, den man **baut**, misst ebenfalls in ms (`AUDIO_TONE`,
+   `AUDIO_SOUND_NEW`, `AUDIO_SOUND_MIX`); seine Länge fragt
+   `AUDIO_SOUND_DURATION` in Sekunden. **Fristen** (`…_SET_TIMEOUT`,
+   `USB_READ`, `MQTT_FLUSH`) zählen ms; `-1` heißt ohne Frist, `0` beim Lesen
+   eines Stroms „nicht warten“ (bei einer Anfrage ist 0 ein Fehler). Der
+   Aufbau einer Verbindung hat eine Frist für alle (`NET_SET_CONNECT_TIMEOUT`,
+   Vorgabe 5000). Der **Schritt eines Bildes** zählt **Sekunden** wie
+   `DELTA()`: `PHYS2D_STEP`, `PHYS3D_STEP`, `CHAR_UPDATE`, `CHART_UPDATE`,
+   `SPRITE_STEP`, `PARTICLE_STEP`, `ANIM_FSM_STEP` (ein Wert ab 1 ist ein
+   Fehler — das wären Millisekunden —, außer es ist genau das letzte
+   `DELTA()`: ein Bild, das hing, darf so weitergehen). Lage und Länge in einem Medium (Musik,
+   Video, Sample, MIDI-Datei) zählen **Sekunden** als FLOAT
+   (`SAMPLE_DURATION`, `VIDEO_SEEK`, `MIDI_FILE_DURATION`); Noten in einer
    MIDI-Datei schreibt man in Vierteln, der Einheit der Musik. Alte Befehle,
    die eine Zeitspanne in Sekunden oder Bildern nehmen, bleiben dabei; neben
-   ihnen gibt es die Fassung in ms: `HTTP_TIMEOUT` → `HTTP_SET_TIMEOUT`,
-   `SERIAL_TIMEOUT` → `SERIAL_SET_TIMEOUT`, `BT_SCAN` → `BT_SCAN_MS`,
-   `AUDIO_AUTOPAN` → `AUDIO_AUTOPAN_MS`, `CHAR_SET_COYOTE_TIME` →
-   `CHAR_SET_COYOTE_MS`, `CHAR_SET_JUMP_BUFFER` → `CHAR_SET_JUMP_BUFFER_MS`;
-   `SAMPLE_SET_LOOP` (Frames) → `SAMPLE_SET_LOOP_TIME` (Sekunden wie
-   `SAMPLE_LEN`).
+   ihnen gibt es die Fassung in ms bzw. Sekunden: `HTTP_TIMEOUT` →
+   `HTTP_SET_TIMEOUT`, `SERIAL_TIMEOUT` → `SERIAL_SET_TIMEOUT`, `BT_SCAN` →
+   `BT_SCAN_MS`, `AUDIO_AUTOPAN` → `AUDIO_AUTOPAN_MS`, `AUDIO_RECORD_START` →
+   `AUDIO_RECORD_START_MS`, `MIC_RECORD_START` → `MIC_RECORD_START_MS`,
+   `JOYSTICK_RUMBLE` → `JOYSTICK_RUMBLE_MS`, `WINDOW_WAIT_EVENTS` →
+   `WINDOW_SET_WAIT_EVENTS`/`WINDOW_GET_WAIT_EVENTS`, `CHAR_SET_COYOTE_TIME` →
+   `CHAR_SET_COYOTE_MS`, `CHAR_SET_JUMP_BUFFER` → `CHAR_SET_JUMP_BUFFER_MS`,
+   `SPRITE_UPDATE`/`PARTICLE_UPDATE`/`ANIM_FSM_UPDATE` (ms) → `…_STEP`
+   (Sekunden); `SAMPLE_SET_LOOP` (Frames) → `SAMPLE_SET_LOOP_TIME`
+   (Sekunden). Bei Sekunden bleiben, weil das Protokoll oder das System so
+   zählt: `MQTT_CONNECT(… keepalive_s)`, `WINDOW_IDLE_WAIT`,
+   `GESTURE_HOLD_TIME`. Das Diagramm nimmt `animation_ms`/`hover_tempo_ms`
+   neben den alten Schlüsseln in Sekunden, die gui-Metrik `caret_period_ms`
+   neben `caret_period` (Sechzigstelsekunden), die Stildatei jede Dauer als
+   `200`, `200ms` oder `0.2s` (eine Anzahl bei `animation` heißt `3x`).
+   Geschwindigkeiten zählen Pixel je Sekunde (Sprite, Partikel, physics2d);
+   die Spielfigur (`CHAR_*`) bleibt bei Pixel je 1/60 s wie die klassische
+   Plattformer-Physik, auch mit `dt`.
 10. **Winkel:** Zeichnen zählt **Grad**, 0 = rechts, **im Uhrzeigersinn**
-    auf dem Schirm (`PIE`, `DRAWIMAGEROT`, `CAMERA_SET_ROTATION`, `ARC_DEG`);
-    Mathe zählt **Bogenmaß** (`SIN`, `ATAN2`, `VEC2_ANGLE`). Die Parameter
+    auf dem Schirm (`PIE`, `DRAWIMAGEROT`, `CAMERA_SET_ROTATION`, `ARC_DEG`,
+    `IMAGE_ROTATE` -- dieser nur um ganze Grad, ein Rest ist ein Fehler);
+    Mathe zählt **Bogenmaß** (`SIN`, `ATAN2`, `VEC2_ANGLE`,
+    `VEC2_FROM_ANGLE`, `MAT4_PERSPECTIVE`, `QUAT_FROM_EULER`), die 3D-Kamera
+    **Grad** (`CAMERA3D`, `CAMERA_ORBIT`, `CAMERA3D_MOVE`). Die Parameter
     heißen `…_deg` bzw. `…_rad`. Zwei alte Befehle bleiben bei Bogenmaß und
     haben eine Gradfassung: `ARC` (gegen den Uhrzeigersinn) → `ARC_DEG`,
-    `PHYS2D_BODY_ANGLE` → `PHYS2D_BODY_ANGLE_DEG`.
-11. **Rechtecke und Strahlen:** Gezeichnete Rechtecke nennen zwei Ecken
-    (`BOX`, `IMAGE_FILL_RECT`: x1, y1, x2, y2, beide Ecken gehören dazu);
-    Ausschnitte nennen Ecke und Größe (`IMAGE_DRAW_RECT`, `SCISSOR`, alle
-    gui-Lagen); Physik nennt die Mitte und die halbe Größe (`PHYS2D_ADD_BOX`,
+    `PHYS2D_BODY_ANGLE` → `PHYS2D_BODY_ANGLE_DEG`. `PDF_TEXT(…, angle_deg)` dreht
+    **gegen** den Uhrzeigersinn wie jede PDF-Seite (die y-Achse zeigt dort
+    nach oben); das bleibt.
+11. **Rechtecke, Ellipsen und Strahlen:** Auf dem Schirm nennen gezeichnete
+    Rechtecke zwei Ecken (`BOX`: x1, y1, x2, y2, beide Ecken gehören dazu),
+    im Bild beide Formen: `IMAGE_FILL_RECT` zwei Ecken, `IMAGE_DRAW_RECT`
+    (gefüllt) Ecke und Größe. Ecke und Größe nennen auch `PDF_RECT`,
+    `SCISSOR` und alle gui-Lagen. Ellipsen nennen auf dem Schirm das
+    umschließende Rechteck (`ELLIPSE(x1, y1, x2, y2)`), im Bild Mitte und
+    Halbachsen (`IMAGE_FILL_ELLIPSE(cx, cy, rx, ry)`); Kreise überall Mitte
+    und Radius. Im Bild ist die Farbe Pflicht (ein Bild hat keine
+    eingestellte Zeichenfarbe), auf dem Schirm gilt ohne sie `COLOR`.
+    Physik nennt die Mitte und die halbe Größe (`PHYS2D_ADD_BOX`,
     `PHYS3D_ADD_BOX`), `RAY_HIT_BOX` die Mitte und die ganze Größe. Ein „Ray“
     in 2D ist eine Strecke, das Ergebnis der Anteil t von 0 bis 1
     (`PHYSICS_RAY_*`); in 3D ein Strahl, das Ergebnis die Entfernung
     (`RAY_HIT_*`). Kein Treffer ist -1; nur `PHYSICS_LINES_X` liefert dann NaN.
 12. **Zählen:** Elemente zählen ab **0**, „keins“ ist **-1** (`INSTR`,
     `GUI_LISTBOX_SELECTED`, Feld-Indizes). Antworten von Dialogen zählen ab
-    **1**, „keine“ ist **0** (`GUI_ANSWER`, `GUI_INFOBAR_ANSWER`, dort ist das Kreuz -1). Ausnahmen, die
+    **1**, „keine“ ist **0** (`GUI_ANSWER`, `GUI_INFOBAR_ANSWER` und
+    `GUI_INFOBAR_BUTTON_RECT`, dort ist das Kreuz -1), ebenso die Sinnbilder
+    eines Eingabefelds (`GUI_ICON_CLICKED`: 1 links, 2 rechts). Ausnahmen, die
     bleiben: die Dimension bei `LBOUND`/`UBOUND` zählt ab 1 (bei `DIMSIZE`
     ab 0), die Seiten von `PDF_PREVIEW` ab 1 wie im Druck, die Zeilen eines
     Textbereichs ab 1 wie im Editor (`GUI_TEXTAREA_GOTO`, `_SCROLL`) --
@@ -192,7 +226,7 @@ sind Rückruf-Zeitgeber aus dem Modul `timer`.
 
 | Name | Was es tut |
 |---|---|
-| `DRAW_IMAGE(image, x, y, w = -1, h = -1, angle = 0.0, tint = -1, flip_x = FALSE, flip_y = FALSE, sx = 0, sy = 0, sw = -1, sh = -1)` | Bild bei (x, y) zeichnen. Alles Weitere geht benannt: `w`/`h` Zielgröße, `angle` Grad um die Mitte, `tint` Tönung (ihr Alpha ist die Deckkraft), `flip_x`/`flip_y` spiegeln, `sx, sy, sw, sh` ein Ausschnitt — etwa `DRAW_IMAGE(held, x, y, angle: 30, flip_x: TRUE)` — bisher `DRAWIMAGE` |
+| `DRAW_IMAGE(image, x, y, w = -1, h = -1, angle_deg = 0.0, tint = -1, flip_x = FALSE, flip_y = FALSE, sx = 0, sy = 0, sw = -1, sh = -1)` | Bild bei (x, y) zeichnen. Alles Weitere geht benannt: `w`/`h` Zielgröße, `angle_deg` Grad um die Mitte, `tint` Tönung (ihr Alpha ist die Deckkraft), `flip_x`/`flip_y` spiegeln, `sx, sy, sw, sh` ein Ausschnitt — etwa `DRAW_IMAGE(held, x, y, angle_deg: 30, flip_x: TRUE)` — bisher `DRAWIMAGE` |
 | `DRAW_IMAGE_FLIPPED(image, x, y[, flip_x[, flip_y]])` | mit Spiegelung — bisher `DRAWIMAGEFLIPPED` |
 | `DRAW_IMAGE_PART(image, sx, sy, sw, sh, x, y)` | Sub-Rechteck aus Sheet zeichnen — bisher `DRAWIMAGEPART` |
 | `DRAW_IMAGE_PART_EX(image, sx, sy, sw, sh, x, y, w, h [, color])` | Sub-Rechteck auf die Größe w x h gezogen; color tönt es, ihr Alpha ist die Deckkraft (RGBA(255, 255, 255, … — bisher `DRAWIMAGEPARTEX` |
@@ -206,12 +240,12 @@ sind Rückruf-Zeitgeber aus dem Modul `timer`.
 | `ELLIPSE_OUTLINE(x1, y1, x2, y2[, color[, width]])` | Ellipse nur als Kontur — bisher `ELLIPSEOUTLINE` |
 | `TRIANGLE_OUTLINE(x1, y1, x2, y2, x3, y3[, color[, width]])` | Dreieck nur als Kontur — bisher `TRIANGLEOUTLINE` |
 | `POLYGON_OUTLINE(points[, color[, width]])` | Polygon nur als Kontur — bisher `POLYGONOUTLINE` |
-| `NGON_OUTLINE(x, y, corners, r, angle[, color[, width]])` | regelmäßiges Vieleck nur als Kontur; width wie bei LINEW — bisher `NGONOUTLINE` |
+| `NGON_OUTLINE(x, y, corners, r, angle_deg[, color[, width]])` | regelmäßiges Vieleck nur als Kontur; width wie bei LINEW — bisher `NGONOUTLINE` |
 | `PIE_OUTLINE(x, y, r, from_deg, to_deg[, color])` | Kreisstück nur als Kontur, mit beiden Radien — bisher `PIEOUTLINE` |
 | `DRAW_GRADIENT_H(x1, y1, x2, y2, color1: INTEGER, color2: INTEGER)` | Rechteck mit horizontalem Farbverlauf (links→rechts) — bisher `GRADIENTH` |
 | `DRAW_GRADIENT_V(x1, y1, x2, y2, color1: INTEGER, color2: INTEGER)` | Rechteck mit vertikalem Farbverlauf (oben→unten) — bisher `GRADIENTV` |
-| `DRAW_TEXT_ROT(x, y, s, angle[, scale = 1.0[, color]])` | Text zentriert auf (x, y), um das Zentrum gedreht (Grad, wie DRAWIMAGEROT) und skaliert — für Score-Popups, … — bisher `TEXTROT` |
-| `DRAW_BOX_ROT(x, y, width, height, angle[, color])` | gefülltes Rechteck zentriert auf (x, y), um seine Mitte gedreht (Grad, im Uhrzeigersinn wie DRAWIMAGEROT) — bisher `BOXROT` |
+| `DRAW_TEXT_ROT(x, y, s, angle_deg[, scale = 1.0[, color]])` | Text zentriert auf (x, y), um das Zentrum gedreht (Grad, wie DRAWIMAGEROT) und skaliert — für Score-Popups, … — bisher `TEXTROT` |
+| `DRAW_BOX_ROT(x, y, width, height, angle_deg[, color])` | gefülltes Rechteck zentriert auf (x, y), um seine Mitte gedreht (Grad, im Uhrzeigersinn wie DRAWIMAGEROT) — bisher `BOXROT` |
 | `DRAW_LINE_DASHED(x1, y1, x2, y2, dash, gap[, color])` | gestrichelte Linie, Strich- und Lückenlänge in Punkten — bisher `LINEDASHED` |
 
 ### Bilder, Schrift, Ton, Modelle: `BEREICH_VERB`
@@ -397,8 +431,8 @@ sind Rückruf-Zeitgeber aus dem Modul `timer`.
 | `GUI_PALETTE_IS_OPEN() AS BOOLEAN` | ist die Befehlspalette offen? (GUI_PALETTE ohne Argument) — bisher `GUI_PALETTE` |
 | `GUI_PALETTE_SET_OPEN(on)` | die Befehlspalette öffnen (TRUE) oder schließen — bisher `GUI_PALETTE` |
 | `GUI_WINDOW_IS_CLOSED(win: GUI_WINDOW)` | ist das Fenster geschlossen? (ein Zustand, kein Ereignis eines Bildes) — bisher `GUI_WINDOW_CLOSED` |
-| `WINDOW_GET_WAIT_EVENTS() AS FLOAT` | wie lange das Fenster ohne Ereignis schläft (Sekunden) — bisher `WINDOW_WAIT_EVENTS` |
-| `WINDOW_SET_WAIT_EVENTS(seconds)` | im Leerlauf bis zu so viele Sekunden auf ein Ereignis warten — bisher `WINDOW_WAIT_EVENTS` |
+| `WINDOW_GET_WAIT_EVENTS() AS FLOAT` | wie lange das Fenster ohne Ereignis schläft (ms) — bisher `WINDOW_WAIT_EVENTS` (Sekunden) |
+| `WINDOW_SET_WAIT_EVENTS(ms)` | im Leerlauf bis zu so viele ms auf ein Ereignis warten — bisher `WINDOW_WAIT_EVENTS` (Sekunden) |
 
 ### Zählen, fertig, empfangen: `_COUNT`, `_LEN`, `_DONE`, `_NEXT`
 

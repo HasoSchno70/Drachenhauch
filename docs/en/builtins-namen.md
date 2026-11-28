@@ -65,38 +65,70 @@ shows the new one; completion and signature help know both.
    `bind`/`bind_addr`, `wdg`/`widget`, `x`/`x_mm`, `h`/`handle`, `c`/`conn`,
    `r`/`result` — `FILE_EXISTS(path: "a.txt")` works
    although the parameter is called `p`.
-9. **Time:** time spans and time limits count **milliseconds** (parameter
-   `ms` or `…_ms`): `TWEEN_NEW`, `TIMER_AFTER`, `SLEEP`, the fades, every
-   `…_SET_TIMEOUT`. The step of a frame counts **seconds** like `DELTA()`:
-   `PHYS2D_STEP`, `PHYS3D_STEP` (a value of 1 or more is an error there — that
-   would be milliseconds), likewise `CHAR_UPDATE` with `dt`. Position and
-   length in a medium (music, video, sample, MIDI file) count **seconds** as
-   FLOAT (`SAMPLE_LEN`, `VIDEO_SEEK`, `MIDI_FILE_DURATION`); notes in a MIDI
+9. **Time:** time spans count **milliseconds** (parameter `ms` or `…_ms`),
+   as a number >= 0, also with a fraction (`DELTA() * 1000`): `TWEEN_NEW`,
+   `TIMER_AFTER`, `SLEEP`, the fades, `CAMERA_SHAKE`, `GUI_ANIMATE`. A sound
+   you **build** measures in ms as well (`AUDIO_TONE`, `AUDIO_SOUND_NEW`,
+   `AUDIO_SOUND_MIX`); `AUDIO_SOUND_DURATION` asks its length in seconds.
+   **Time limits** (`…_SET_TIMEOUT`, `USB_READ`, `MQTT_FLUSH`) count ms; `-1`
+   means no limit, `0` "do not wait" when reading a stream (for a request 0
+   is an error). Setting up a connection has one limit for all
+   (`NET_SET_CONNECT_TIMEOUT`, default 5000). The **step of a frame** counts
+   **seconds** like `DELTA()`: `PHYS2D_STEP`, `PHYS3D_STEP`, `CHAR_UPDATE`,
+   `CHART_UPDATE`, `SPRITE_STEP`, `PARTICLE_STEP`, `ANIM_FSM_STEP` (a value of
+   1 or more is an error — that would be milliseconds —, unless it is exactly
+   the last `DELTA()`: a frame that hung may carry on like that). Position and length
+   in a medium (music, video, sample, MIDI file) count **seconds** as FLOAT
+   (`SAMPLE_DURATION`, `VIDEO_SEEK`, `MIDI_FILE_DURATION`); notes in a MIDI
    file are written in quarters, the unit of music. Old commands that take a
    time span in seconds or frames stay that way; next to them there is the
-   version in ms: `HTTP_TIMEOUT` → `HTTP_SET_TIMEOUT`,
+   version in ms or seconds: `HTTP_TIMEOUT` → `HTTP_SET_TIMEOUT`,
    `SERIAL_TIMEOUT` → `SERIAL_SET_TIMEOUT`, `BT_SCAN` → `BT_SCAN_MS`,
-   `AUDIO_AUTOPAN` → `AUDIO_AUTOPAN_MS`, `CHAR_SET_COYOTE_TIME` →
-   `CHAR_SET_COYOTE_MS`, `CHAR_SET_JUMP_BUFFER` → `CHAR_SET_JUMP_BUFFER_MS`;
-   `SAMPLE_SET_LOOP` (frames) → `SAMPLE_SET_LOOP_TIME` (seconds like
-   `SAMPLE_LEN`).
+   `AUDIO_AUTOPAN` → `AUDIO_AUTOPAN_MS`, `AUDIO_RECORD_START` →
+   `AUDIO_RECORD_START_MS`, `MIC_RECORD_START` → `MIC_RECORD_START_MS`,
+   `JOYSTICK_RUMBLE` → `JOYSTICK_RUMBLE_MS`, `WINDOW_WAIT_EVENTS` →
+   `WINDOW_SET_WAIT_EVENTS`/`WINDOW_GET_WAIT_EVENTS`, `CHAR_SET_COYOTE_TIME` →
+   `CHAR_SET_COYOTE_MS`, `CHAR_SET_JUMP_BUFFER` → `CHAR_SET_JUMP_BUFFER_MS`,
+   `SPRITE_UPDATE`/`PARTICLE_UPDATE`/`ANIM_FSM_UPDATE` (ms) → `…_STEP`
+   (seconds); `SAMPLE_SET_LOOP` (frames) → `SAMPLE_SET_LOOP_TIME` (seconds).
+   Staying with seconds because the protocol or the system counts so:
+   `MQTT_CONNECT(… keepalive_s)`, `WINDOW_IDLE_WAIT`, `GESTURE_HOLD_TIME`.
+   The chart takes `animation_ms`/`hover_tempo_ms` next to the old keys in
+   seconds, the gui metric `caret_period_ms` next to `caret_period`
+   (sixtieths of a second), the stylesheet any duration as `200`, `200ms` or
+   `0.2s` (a count in `animation` is written `3x`). Speeds count pixels per
+   second (sprite, particles, physics2d); the character (`CHAR_*`) stays with
+   pixels per 1/60 s like classic platformer physics, also with `dt`.
 10. **Angles:** drawing counts **degrees**, 0 = right, **clockwise** on the
-    screen (`PIE`, `DRAWIMAGEROT`, `CAMERA_SET_ROTATION`, `ARC_DEG`); maths
-    counts **radians** (`SIN`, `ATAN2`, `VEC2_ANGLE`). The parameters are
-    called `…_deg` or `…_rad`. Two old commands stay with radians and have a
-    degree version: `ARC` (counter-clockwise) → `ARC_DEG`,
-    `PHYS2D_BODY_ANGLE` → `PHYS2D_BODY_ANGLE_DEG`.
-11. **Rectangles and rays:** drawn rectangles name two corners (`BOX`,
-    `IMAGE_FILL_RECT`: x1, y1, x2, y2, both corners belong to it); clippings
-    name a corner and the size (`IMAGE_DRAW_RECT`, `SCISSOR`, all gui
-    positions); physics names the centre and the half size (`PHYS2D_ADD_BOX`,
-    `PHYS3D_ADD_BOX`), `RAY_HIT_BOX` the centre and the whole size. A "ray" in
-    2D is a segment, the result the fraction t from 0 to 1 (`PHYSICS_RAY_*`);
-    in 3D a ray, the result the distance (`RAY_HIT_*`). No hit is -1; only
-    `PHYSICS_LINES_X` returns NaN then.
+    screen (`PIE`, `DRAWIMAGEROT`, `CAMERA_SET_ROTATION`, `ARC_DEG`,
+    `IMAGE_ROTATE` -- this one only by whole degrees, a fraction is an
+    error); maths counts **radians** (`SIN`, `ATAN2`, `VEC2_ANGLE`,
+    `VEC2_FROM_ANGLE`, `MAT4_PERSPECTIVE`, `QUAT_FROM_EULER`), the 3D camera
+    **degrees** (`CAMERA3D`, `CAMERA_ORBIT`, `CAMERA3D_MOVE`). The parameters
+    are called `…_deg` or `…_rad`. Two old commands stay with radians and
+    have a degree version: `ARC` (counter-clockwise) → `ARC_DEG`,
+    `PHYS2D_BODY_ANGLE` → `PHYS2D_BODY_ANGLE_DEG`. `PDF_TEXT(…, angle_deg)` turns
+    **counter-clockwise** like any PDF page (the y axis points up there);
+    that stays.
+11. **Rectangles, ellipses and rays:** on the screen drawn rectangles name
+    two corners (`BOX`: x1, y1, x2, y2, both corners belong to it), in an
+    image both forms: `IMAGE_FILL_RECT` two corners, `IMAGE_DRAW_RECT`
+    (filled) a corner and the size. A corner and the size are also named by
+    `PDF_RECT`, `SCISSOR` and all gui positions. Ellipses name the enclosing
+    rectangle on the screen (`ELLIPSE(x1, y1, x2, y2)`), the centre and the
+    half axes in an image (`IMAGE_FILL_ELLIPSE(cx, cy, rx, ry)`); circles
+    everywhere the centre and the radius. In an image the colour is required
+    (an image has no drawing colour set), on the screen `COLOR` applies
+    without it. Physics names the centre and the half size
+    (`PHYS2D_ADD_BOX`, `PHYS3D_ADD_BOX`), `RAY_HIT_BOX` the centre and the
+    whole size. A "ray" in 2D is a segment, the result the fraction t from 0
+    to 1 (`PHYSICS_RAY_*`); in 3D a ray, the result the distance
+    (`RAY_HIT_*`). No hit is -1; only `PHYSICS_LINES_X` returns NaN then.
 12. **Counting:** elements count from **0**, "none" is **-1** (`INSTR`,
     `GUI_LISTBOX_SELECTED`, array indices). Answers of dialogs count from
-    **1**, "none" is **0** (`GUI_ANSWER`, `GUI_INFOBAR_ANSWER`, where the cross is -1). Exceptions that
+    **1**, "none" is **0** (`GUI_ANSWER`, `GUI_INFOBAR_ANSWER` and
+    `GUI_INFOBAR_BUTTON_RECT`, where the cross is -1), likewise the icons of
+    an input field (`GUI_ICON_CLICKED`: 1 left, 2 right). Exceptions that
     stay: the dimension of `LBOUND`/`UBOUND` counts from 1 (with `DIMSIZE`
     from 0), the pages of `PDF_PREVIEW` from 1 as in print, the lines of a
     text area from 1 as in an editor (`GUI_TEXTAREA_GOTO`, `_SCROLL`) --
@@ -192,7 +224,7 @@ hand are callback timers from the `timer` module.
 
 | Name | What it does |
 |---|---|
-| `DRAW_IMAGE(image, x, y, w = -1, h = -1, angle = 0.0, tint = -1, flip_x = FALSE, flip_y = FALSE, sx = 0, sy = 0, sw = -1, sh = -1)` | draw the image at (x, y). Everything else goes by name: `w`/`h` target size, `angle` degrees about the centre, `tint` tint (its alpha is the opacity), `flip_x`/`flip_y` mirror, `sx, sy, sw, sh` a section — e.g. `DRAW_IMAGE(hero, x, y, angle: 30, flip_x: TRUE)` — formerly `DRAWIMAGE` |
+| `DRAW_IMAGE(image, x, y, w = -1, h = -1, angle_deg = 0.0, tint = -1, flip_x = FALSE, flip_y = FALSE, sx = 0, sy = 0, sw = -1, sh = -1)` | draw the image at (x, y). Everything else goes by name: `w`/`h` target size, `angle_deg` degrees about the centre, `tint` tint (its alpha is the opacity), `flip_x`/`flip_y` mirror, `sx, sy, sw, sh` a section — e.g. `DRAW_IMAGE(hero, x, y, angle_deg: 30, flip_x: TRUE)` — formerly `DRAWIMAGE` |
 | `DRAW_IMAGE_FLIPPED(image, x, y[, flip_x[, flip_y]])` | with mirroring — formerly `DRAWIMAGEFLIPPED` |
 | `DRAW_IMAGE_PART(image, sx, sy, sw, sh, x, y)` | draw a sub-rectangle from a sheet — formerly `DRAWIMAGEPART` |
 | `DRAW_IMAGE_PART_EX(image, sx, sy, sw, sh, x, y, w, h [, color])` | a sub-rectangle stretched to w x h; color tints it, its alpha is the opacity (RGBA(255, 255, 255, 128) = … — formerly `DRAWIMAGEPARTEX` |
@@ -206,12 +238,12 @@ hand are callback timers from the `timer` module.
 | `ELLIPSE_OUTLINE(x1, y1, x2, y2[, color[, width]])` | ellipse as outline only — formerly `ELLIPSEOUTLINE` |
 | `TRIANGLE_OUTLINE(x1, y1, x2, y2, x3, y3[, color[, width]])` | triangle as outline only — formerly `TRIANGLEOUTLINE` |
 | `POLYGON_OUTLINE(points[, color[, width]])` | polygon as outline only — formerly `POLYGONOUTLINE` |
-| `NGON_OUTLINE(x, y, corners, r, angle[, color[, width]])` | regular polygon as outline only; width as with LINEW — formerly `NGONOUTLINE` |
+| `NGON_OUTLINE(x, y, corners, r, angle_deg[, color[, width]])` | regular polygon as outline only; width as with LINEW — formerly `NGONOUTLINE` |
 | `PIE_OUTLINE(x, y, r, from_deg, to_deg[, color])` | circle sector as outline only, with both radii — formerly `PIEOUTLINE` |
 | `DRAW_GRADIENT_H(x1, y1, x2, y2, color1: INTEGER, color2: INTEGER)` | rectangle with a horizontal colour gradient (left→right) — formerly `GRADIENTH` |
 | `DRAW_GRADIENT_V(x1, y1, x2, y2, color1: INTEGER, color2: INTEGER)` | rectangle with a vertical colour gradient (top→bottom) — formerly `GRADIENTV` |
-| `DRAW_TEXT_ROT(x, y, s, angle[, scale = 1.0[, color]])` | text centred on (x, y), rotated about the centre (degrees, like DRAWIMAGEROT) and scaled — for score pop-ups, … — formerly `TEXTROT` |
-| `DRAW_BOX_ROT(x, y, width, height, angle[, color])` | filled rectangle centred on (x, y), rotated about its centre (degrees, clockwise like DRAWIMAGEROT) — formerly `BOXROT` |
+| `DRAW_TEXT_ROT(x, y, s, angle_deg[, scale = 1.0[, color]])` | text centred on (x, y), rotated about the centre (degrees, like DRAWIMAGEROT) and scaled — for score pop-ups, … — formerly `TEXTROT` |
+| `DRAW_BOX_ROT(x, y, width, height, angle_deg[, color])` | filled rectangle centred on (x, y), rotated about its centre (degrees, clockwise like DRAWIMAGEROT) — formerly `BOXROT` |
 | `DRAW_LINE_DASHED(x1, y1, x2, y2, dash, gap[, color])` | dashed line, dash and gap length in pixels — formerly `LINEDASHED` |
 
 ### images, fonts, sound, models: `AREA_VERB`
@@ -397,8 +429,8 @@ hand are callback timers from the `timer` module.
 | `GUI_PALETTE_IS_OPEN() AS BOOLEAN` | is the command palette open? (GUI_PALETTE without an argument) — formerly `GUI_PALETTE` |
 | `GUI_PALETTE_SET_OPEN(on)` | open (TRUE) or close the command palette — formerly `GUI_PALETTE` |
 | `GUI_WINDOW_IS_CLOSED(win: GUI_WINDOW)` | is the window closed? (a state, not an event of one frame) — formerly `GUI_WINDOW_CLOSED` |
-| `WINDOW_GET_WAIT_EVENTS() AS FLOAT` | how long the window sleeps without an event (seconds) — formerly `WINDOW_WAIT_EVENTS` |
-| `WINDOW_SET_WAIT_EVENTS(seconds)` | wait up to this many seconds for an event when idle — formerly `WINDOW_WAIT_EVENTS` |
+| `WINDOW_GET_WAIT_EVENTS() AS FLOAT` | how long the window sleeps without an event (ms) — formerly `WINDOW_WAIT_EVENTS` (seconds) |
+| `WINDOW_SET_WAIT_EVENTS(ms)` | wait up to this many ms for an event when idle — formerly `WINDOW_WAIT_EVENTS` (seconds) |
 
 ### Counting, done, receiving: `_COUNT`, `_LEN`, `_DONE`, `_NEXT`
 

@@ -83,7 +83,7 @@ DIM s AS PARTICLE_SYSTEM
 s = PARTICLE_SYSTEM_NEW(0.0, 0.0)
 PARTICLE_SET_LIFETIME(s, -1, 100)
 --- fehler
-PARTICLE_SET_LIFETIME: ms_min >= 0 und ms_max >= ms_min noetig
+PARTICLE_SET_LIFETIME: eine Dauer in ms ist eine Zahl >= 0 (Arg 2), erhalten -1
 
 === set lifetime invalid raises (2)
 IMPORT "particles"
@@ -168,6 +168,6 @@ CATCH e2
 END TRY
 --- erwartet
 5
-PARTICLE_UPDATE: 0.016 ms ist weniger als eine Millisekunde -- dt_ms zaehlt Millisekunden, DELTA() liefert Sekunden: INT(DELTA() * 1000)
+PARTICLE_UPDATE: 0.016 ms ist weniger als eine Millisekunde -- dt_ms zaehlt Millisekunden, DELTA() liefert Sekunden: DELTA() * 1000 (oder PARTICLE_STEP mit Sekunden)
 0
-SPRITE_UPDATE: 0.5 ms ist weniger als eine Millisekunde -- dt_ms zaehlt Millisekunden, DELTA() liefert Sekunden: INT(DELTA() * 1000)
+SPRITE_UPDATE: 0.5 ms ist weniger als eine Millisekunde -- dt_ms zaehlt Millisekunden, DELTA() liefert Sekunden: DELTA() * 1000 (oder SPRITE_STEP mit Sekunden)

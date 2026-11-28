@@ -362,7 +362,7 @@ DHRT_FRAMES=1
 --- erwartet
 TRUE
 GUI_MENU_ENABLE: erwartet einen Menue-Eintrag (von GUI_MENU_ITEM)
-GUI_MENU_CHECK: erwartet einen Menue-Eintrag (von GUI_MENU_ITEM)
+GUI_MENU_CHECK: Argument 1 erwartet ein GUI_MENU_ITEM-Handle, erhalten ein GUI_WIDGET-Handle
 
 === untermenue ueberlebt die datei verschachtelt
 IMPORT "gui"

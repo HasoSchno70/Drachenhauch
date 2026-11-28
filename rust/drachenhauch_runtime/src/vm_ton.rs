@@ -67,11 +67,11 @@ impl<'p> Vm<'p> {
                 }
                 let idx = gi(a, 0, f)?;
                 let semis = need_f(a, 1, f)?;
-                let dauer = gi(a, 2, f)?;
-                let atk = gi(a, 3, f)?;
-                let dec = gi(a, 4, f)?;
+                let dauer = crate::argument::a_ms(a, 2, f)?;
+                let atk = crate::argument::a_ms(a, 3, f)?;
+                let dec = crate::argument::a_ms(a, 4, f)?;
                 let sus = need_f(a, 5, f)?;
-                let rel = gi(a, 6, f)?;
+                let rel = crate::argument::a_ms(a, 6, f)?;
                 let vol = need_f(a, 7, f)?;
                 let sl = if a.len() >= 9 { need_f(a, 8, f)? } else { 0.0 };
                 Value::Int(self.audio_mut()?.sample_note(idx, semis, dauer, atk, dec, sus, rel, vol, sl)?)
@@ -100,7 +100,7 @@ impl<'p> Vm<'p> {
                     return Err("SAMPLE_PLAY: Halbtoene muss -120..120 sein".into());
                 }
                 let vol = if a.len() >= 3 { need_f(a, 2, "SAMPLE_PLAY")? } else { 1.0 };
-                let dur = if a.len() >= 4 { gi(a, 3, "SAMPLE_PLAY")? } else { 0 };
+                let dur = if a.len() >= 4 { crate::argument::a_ms(a, 3, "SAMPLE_PLAY")? } else { 0 };
                 if !(0..=600_000).contains(&dur) {
                     return Err("SAMPLE_PLAY: dur_ms muss 0..600000 sein".into());
                 }
@@ -179,7 +179,7 @@ impl<'p> Vm<'p> {
                 let fb = if a.len() >= 3 { need_f(a, 2, "AUDIO_DELAY")? } else { 0.5 };
                 // Fehlend heisst die Vorgabe -- wie beim feedback (bis 2026.53
                 // blieb die alte Zeit stehen).
-                let time_ms = if a.len() >= 4 { gi(a, 3, "AUDIO_DELAY")? } else { 300 };
+                let time_ms = if a.len() >= 4 { crate::argument::a_ms(a, 3, "AUDIO_DELAY")? } else { 300 };
                 if time_ms <= 0 { return Err(format!("AUDIO_DELAY: time_ms muss > 0 sein, erhalten {}", time_ms)); }
                 self.audio_mut()?.set_delay(&bus, mix, fb, time_ms)?;
                 Value::Nil
@@ -292,7 +292,7 @@ impl<'p> Vm<'p> {
                 let idx = gi(a, 0, "AUDIO_PLAY")?;
                 let loops = if a.len() >= 2 { gi(a, 1, "AUDIO_PLAY")? } else { 0 };
                 let vol = if a.len() >= 3 { need_f(a, 2, "AUDIO_PLAY")? } else { 1.0 };
-                let fade = if a.len() >= 4 { gi(a, 3, "AUDIO_PLAY")? } else { 0 };
+                let fade = if a.len() >= 4 { crate::argument::a_ms(a, 3, "AUDIO_PLAY")? } else { 0 };
                 if fade < 0 { return Err("AUDIO_PLAY: fade_in_ms muss >= 0 sein".into()); }
                 let easing = easing_name(a, 4, "AUDIO_PLAY")?;
                 Value::Int(self.audio_mut()?.ch_play(idx, loops, vol, fade, &easing)?)
@@ -302,7 +302,7 @@ impl<'p> Vm<'p> {
             "audio_stop" => {
                 // AUDIO_STOP(ch[, fade_out_ms[, easing$]])
                 let i = gi(a, 0, "AUDIO_STOP")?;
-                let fade = if a.len() >= 2 { gi(a, 1, "AUDIO_STOP")? } else { 0 };
+                let fade = if a.len() >= 2 { crate::argument::a_ms(a, 1, "AUDIO_STOP")? } else { 0 };
                 if fade < 0 { return Err("AUDIO_STOP: fade_out_ms muss >= 0 sein".into()); }
                 let easing = easing_name(a, 2, "AUDIO_STOP")?;
                 self.audio_mut()?.ch_stop(i, fade, &easing)?; Value::Nil
@@ -315,6 +315,12 @@ impl<'p> Vm<'p> {
             "audio_record_start" => {
                 if a.len() > 1 { return Err(format!("AUDIO_RECORD_START: erwartet 0 bis 1 Argumente, erhalten {}", a.len())); }
                 let m = if a.is_empty() { 600.0 } else { need_f(a, 0, "AUDIO_RECORD_START")? };
+                self.audio_mut()?.record_start(m)?; Value::Nil
+            }
+            // Dasselbe in ms (Regel 9, Bericht 2, B3).
+            "audio_record_start_ms" => {
+                if a.len() > 1 { return Err(format!("AUDIO_RECORD_START_MS: erwartet 0 bis 1 Argumente, erhalten {}", a.len())); }
+                let m = if a.is_empty() { 600.0 } else { crate::argument::a_ms_f(a, 0, "AUDIO_RECORD_START_MS")? / 1000.0 };
                 self.audio_mut()?.record_start(m)?; Value::Nil
             }
             "audio_record_stop" => { Value::Int(self.audio_mut()?.record_stop()?) }
@@ -356,8 +362,8 @@ impl<'p> Vm<'p> {
                 for p in [von, nach] {
                     if !(-1.0..=1.0).contains(&p) { return Err(format!("{}: pan ist -1..1, erhalten {}", f, p)); }
                 }
-                let dauer = gi(a, 3, f)?;
-                if dauer <= 0 { return Err(format!("{}: dauer_ms muss > 0 sein", f)); }
+                let dauer = crate::argument::a_ms(a, 3, f)?;
+                if dauer <= 0 { return Err(format!("{}: duration_ms muss > 0 sein", f)); }
                 let easing = easing_name(a, 4, f)?;
                 self.audio_mut()?.ch_pan_slide(i, (von + 1.0) / 2.0, (nach + 1.0) / 2.0, dauer, &easing, f)?; Value::Nil
             }
@@ -366,8 +372,8 @@ impl<'p> Vm<'p> {
                 let i = gi(a, 0, "AUDIO_PAN_SLIDE")?;
                 let von = need_f(a, 1, "AUDIO_PAN_SLIDE")?;
                 let nach = need_f(a, 2, "AUDIO_PAN_SLIDE")?;
-                let dauer = gi(a, 3, "AUDIO_PAN_SLIDE")?;
-                if dauer <= 0 { return Err("AUDIO_PAN_SLIDE: dauer_ms muss > 0 sein".into()); }
+                let dauer = crate::argument::a_ms(a, 3, "AUDIO_PAN_SLIDE")?;
+                if dauer <= 0 { return Err("AUDIO_PAN_SLIDE: duration_ms muss > 0 sein".into()); }
                 let easing = easing_name(a, 4, "AUDIO_PAN_SLIDE")?;
                 self.audio_mut()?.ch_pan_slide(i, von, nach, dauer, &easing, "AUDIO_PAN_SLIDE")?; Value::Nil
             }
@@ -375,7 +381,7 @@ impl<'p> Vm<'p> {
             // in ms; AUDIO_AUTOPAN bleibt bei Sekunden).
             "audio_autopan_ms" => {
                 let i = gi(a, 0, "AUDIO_AUTOPAN_MS")?;
-                let periode = need_f(a, 1, "AUDIO_AUTOPAN_MS")? / 1000.0;
+                let periode = crate::argument::a_ms_f(a, 1, "AUDIO_AUTOPAN_MS")? / 1000.0;
                 let tiefe = if a.len() >= 3 { need_f(a, 2, "AUDIO_AUTOPAN_MS")? } else { 1.0 };
                 self.audio_mut()?.ch_autopan(i, periode, tiefe, "AUDIO_AUTOPAN_MS")?; Value::Nil
             }
@@ -388,7 +394,7 @@ impl<'p> Vm<'p> {
             }
             "audio_tone" => {
                 let freq = need_f(a, 0, "AUDIO_TONE")?;
-                let dur = gi(a, 1, "AUDIO_TONE")?;
+                let dur = crate::argument::a_ms(a, 1, "AUDIO_TONE")?;
                 // Review-Fund: keine Obergrenze -- `dur` geht direkt in
                 // `vec![0.0f64; n]` (n = Samples fuer die Dauer), ein absurd
                 // grosser Wert (z.B. eine fehlerhafte Berechnung) fuehrte zu
@@ -402,7 +408,7 @@ impl<'p> Vm<'p> {
                 Value::Int(self.audio_mut()?.tone(freq, dur, &wf, vol)?)
             }
             "audio_noise" => {
-                let dur = gi(a, 0, "AUDIO_NOISE")?;
+                let dur = crate::argument::a_ms(a, 0, "AUDIO_NOISE")?;
                 if !(0..=600_000).contains(&dur) {
                     return Err("AUDIO_NOISE: dur_ms muss 0..600000 sein".into());
                 }
@@ -416,9 +422,9 @@ impl<'p> Vm<'p> {
                 let wf = gs(a, 0, "AUDIO_SFX")?.to_string();
                 let freq = need_f(a, 1, "AUDIO_SFX")?;
                 let slide = need_f(a, 2, "AUDIO_SFX")?;
-                let atk = gi(a, 3, "AUDIO_SFX")?;
-                let sus = gi(a, 4, "AUDIO_SFX")?;
-                let dec = gi(a, 5, "AUDIO_SFX")?;
+                let atk = crate::argument::a_ms(a, 3, "AUDIO_SFX")?;
+                let sus = crate::argument::a_ms(a, 4, "AUDIO_SFX")?;
+                let dec = crate::argument::a_ms(a, 5, "AUDIO_SFX")?;
                 let vd = need_f(a, 6, "AUDIO_SFX")?;
                 let vs = need_f(a, 7, "AUDIO_SFX")?;
                 let vol = need_f(a, 8, "AUDIO_SFX")?;
@@ -442,11 +448,11 @@ impl<'p> Vm<'p> {
                 //   slide_halbtoene]) -- eine gehaltene Note mit echter ADSR.
                 let wf = gs(a, 0, "AUDIO_NOTE")?.to_string();
                 let freq = need_f(a, 1, "AUDIO_NOTE")?;
-                let dauer = gi(a, 2, "AUDIO_NOTE")?;
-                let atk = gi(a, 3, "AUDIO_NOTE")?;
-                let dec = gi(a, 4, "AUDIO_NOTE")?;
+                let dauer = crate::argument::a_ms(a, 2, "AUDIO_NOTE")?;
+                let atk = crate::argument::a_ms(a, 3, "AUDIO_NOTE")?;
+                let dec = crate::argument::a_ms(a, 4, "AUDIO_NOTE")?;
                 let sus = need_f(a, 5, "AUDIO_NOTE")?;
-                let rel = gi(a, 6, "AUDIO_NOTE")?;
+                let rel = crate::argument::a_ms(a, 6, "AUDIO_NOTE")?;
                 let vol = need_f(a, 7, "AUDIO_NOTE")?;
                 let optf = |i: usize, d: f64| -> R<f64> {
                     if a.len() > i { need_f(a, i, "AUDIO_NOTE") } else { Ok(d) }
@@ -458,15 +464,19 @@ impl<'p> Vm<'p> {
                 Value::Int(self.audio_mut()?.note(&wf, freq, dauer, atk, dec, sus, rel, vol,
                                                    vd, vs, det, slide)?)
             }
+            "audio_sound_duration" => {
+                if a.len() != 1 { return Err(crate::vm::falsche_argumente("AUDIO_SOUND_DURATION", a.len())); }
+                Value::Float(self.audio_mut()?.sound_dauer_s(gi(a, 0, "AUDIO_SOUND_DURATION")?)?)
+            }
             "audio_sound_new" => {
-                let dauer = gi(a, 0, "AUDIO_SOUND_NEW")?;
+                let dauer = crate::argument::a_ms(a, 0, "AUDIO_SOUND_NEW")?;
                 Value::Int(self.audio_mut()?.sound_new(dauer)?)
             }
             "audio_sound_mix" => {
                 // AUDIO_SOUND_MIX(ziel, quelle, offset_ms[, vol[, pan]])
                 let ziel = gi(a, 0, "AUDIO_SOUND_MIX")?;
                 let quelle = gi(a, 1, "AUDIO_SOUND_MIX")?;
-                let offset = need_f(a, 2, "AUDIO_SOUND_MIX")?;
+                let offset = crate::argument::a_ms_f(a, 2, "AUDIO_SOUND_MIX")?;
                 let vol = if a.len() > 3 { need_f(a, 3, "AUDIO_SOUND_MIX")? } else { 1.0 };
                 let pan = if a.len() > 4 { Some(need_f(a, 4, "AUDIO_SOUND_MIX")?) } else { None };
                 if !(0.0..=4.0).contains(&vol) {
@@ -553,14 +563,14 @@ impl<'p> Vm<'p> {
             "audio_music_play" => {
                 // AUDIO_MUSIC_PLAY([loops[, fade_in_ms[, easing$]]]) -- loops=-1 endlos (Default)
                 let loops = if !a.is_empty() { gi(a, 0, "AUDIO_MUSIC_PLAY")? } else { -1 };
-                let fade = if a.len() >= 2 { gi(a, 1, "AUDIO_MUSIC_PLAY")? } else { 0 };
+                let fade = if a.len() >= 2 { crate::argument::a_ms(a, 1, "AUDIO_MUSIC_PLAY")? } else { 0 };
                 if fade < 0 { return Err("AUDIO_MUSIC_PLAY: fade_in_ms muss >= 0 sein".into()); }
                 let easing = easing_name(a, 2, "AUDIO_MUSIC_PLAY")?;
                 self.audio_mut()?.music_play(loops, fade, &easing)?; Value::Nil
             }
             "audio_music_stop" => {
                 // AUDIO_MUSIC_STOP([fade_out_ms[, easing$]])
-                let fade = if !a.is_empty() { gi(a, 0, "AUDIO_MUSIC_STOP")? } else { 0 };
+                let fade = if !a.is_empty() { crate::argument::a_ms(a, 0, "AUDIO_MUSIC_STOP")? } else { 0 };
                 if fade < 0 { return Err("AUDIO_MUSIC_STOP: fade_out_ms muss >= 0 sein".into()); }
                 let easing = easing_name(a, 1, "AUDIO_MUSIC_STOP")?;
                 self.audio_mut()?.music_stop(fade, &easing)?; Value::Nil
@@ -615,7 +625,7 @@ impl<'p> Vm<'p> {
             "audio_tweener_to" => {
                 let m = gi(a, 0, "AUDIO_TWEENER_TO")?;
                 let target = need_f(a, 1, "AUDIO_TWEENER_TO")?;
-                let ms = if a.len() > 2 { need_f(a, 2, "AUDIO_TWEENER_TO")? } else { 0.0 };
+                let ms = if a.len() > 2 { crate::argument::a_ms_f(a, 2, "AUDIO_TWEENER_TO")? } else { 0.0 };
                 let ez = if a.len() > 3 { gs(a, 3, "AUDIO_TWEENER_TO")?.to_string() } else { String::new() };
                 self.audio_mut()?.tweener_to(m, target, ms, &ez)?; Value::Nil
             }
@@ -727,7 +737,7 @@ impl<'p> Vm<'p> {
                 let emitter = gi(a, 1, "AUDIO_PLAY_ON")?;
                 let loops = if a.len() >= 3 { gi(a, 2, "AUDIO_PLAY_ON")? } else { 0 };
                 let vol = if a.len() >= 4 { need_f(a, 3, "AUDIO_PLAY_ON")? } else { 1.0 };
-                let fade = if a.len() >= 5 { gi(a, 4, "AUDIO_PLAY_ON")? } else { 0 };
+                let fade = if a.len() >= 5 { crate::argument::a_ms(a, 4, "AUDIO_PLAY_ON")? } else { 0 };
                 if fade < 0 { return Err("AUDIO_PLAY_ON: fade_in_ms muss >= 0 sein".into()); }
                 let easing = easing_name(a, 5, "AUDIO_PLAY_ON")?;
                 Value::Int(self.audio_mut()?.ch_play_on(idx, emitter, loops, vol, fade, &easing)?)
