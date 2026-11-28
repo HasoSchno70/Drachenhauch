@@ -229,9 +229,9 @@ IMPORT "gui"
 | `GUI_TREE_COUNT(tree)` | INTEGER | wie viele Knoten der Baum hat (auch zugeklappte) |
 | `GUI_TREE_SET_LABEL(tree, node, label)` | — | einen Knoten umbenennen |
 | `GUI_TREE_REMOVE(tree, node)` | — | einen Knoten samt Kindern entfernen; die Nummern dahinter rücken auf |
-| `GUI_TABCONTROL_ITEM_RECT(tc, page)` | TUPLE | (x, y, b, h) des Kopfs einer Seite, logisch wie `GUI_GET_X` (bis 2026.53 in Bildschirmpunkten) |
+| `GUI_TABCONTROL_ITEM_RECT(tc, page)` | TUPLE | (x, y, b, h) des Kopfs einer Seite, logisch auf dem Schirm wie `GUI_WINDOW_GET_X` (dorthin legt man Fenster und Popups; die Lage im Fenster ist das minus `GUI_WINDOW_GET_X`/`_Y` und die Titelleiste) (bis 2026.53 in Bildschirmpunkten) |
 | `GUI_TABCONTROL_ITEM_SCREEN_RECT(tc, page)` | TUPLE | (x, y, b, h) des Kopfs einer Seite auf dem Bildschirm, aus derselben Rechnung wie Zeichnen und Klick -- für Prüfungen mit echten Klicks |
-| `GUI_TREE_ITEM_RECT(tree, node)` | TUPLE | (x, y, b, h) eines Knotens, logisch wie `GUI_GET_X`; unter einem zugeklappten (0, 0, 0, 0) (bis 2026.53 in Bildschirmpunkten) |
+| `GUI_TREE_ITEM_RECT(tree, node)` | TUPLE | (x, y, b, h) eines Knotens, logisch auf dem Schirm wie `GUI_WINDOW_GET_X` (dorthin legt man Fenster und Popups; die Lage im Fenster ist das minus `GUI_WINDOW_GET_X`/`_Y` und die Titelleiste); unter einem zugeklappten (0, 0, 0, 0) (bis 2026.53 in Bildschirmpunkten) |
 | `GUI_TREE_ITEM_SCREEN_RECT(tree, node)` | TUPLE | (x, y, b, h) eines Knotens auf dem Bildschirm, x am Anfang der Beschriftung; unter einem zugeklappten (0, 0, 0, 0) -- für Prüfungen mit echten Klicks |
 | `GUI_TREE_EXPAND(tree, node, flag)` | — | Knoten auf-/zuklappen |
 | `GUI_TREE_EXPANDED(tree, node)` | BOOLEAN | ist der Knoten aufgeklappt? |
@@ -320,8 +320,8 @@ IMPORT "gui"
 | `GUI_WIZARD_ADD_WIDGET(wz, widget, step)` | — | ein Widget auf einen Schritt legen; es behält seine Lage im Fenster |
 | `GUI_WIZARD_STEP(wz)` / `GUI_WIZARD_SET_STEP(wz, step)` | INTEGER / — | aktuellen Schritt lesen und setzen |
 | `GUI_WIZARD_COUNT(wz)` | INTEGER | wie viele Schritte es gibt |
-| `GUI_WIZARD_NEXT(wz)` | BOOLEAN | wie der Knopf Weiter (auf dem letzten Schritt: Fertig); FALSE, wenn gesperrt oder die Prüfung scheitert |
-| `GUI_WIZARD_BACK(wz)` | BOOLEAN | wie der Knopf Zurück; FALSE auf dem ersten Schritt |
+| `GUI_WIZARD_NEXT(wz)` | BOOLEAN | wie der Knopf Weiter (auf dem letzten Schritt: Fertig); FALSE, wenn gesperrt oder die Prüfung scheitert. Die Ausnahme von „vom Programm gesetzt ist keine Bedienung“: wie ein Druck auf den Knopf meldet es `GUI_CHANGED`/`GUI_WIZARD_FINISHED` und ruft `on_change`/`on_click` -- zum stillen Setzen `GUI_WIZARD_SET_STEP` |
+| `GUI_WIZARD_BACK(wz)` | BOOLEAN | wie der Knopf Zurück, mit Ereignis wie `GUI_WIZARD_NEXT`; FALSE auf dem ersten Schritt |
 | `GUI_WIZARD_ENABLE_NEXT(wz, on)` | — | Weiter/Fertig sperren oder freigeben |
 | `GUI_WIZARD_CHANGED(wz)` | BOOLEAN | in diesem Bild den Schritt gewechselt? |
 | `GUI_WIZARD_FINISHED(wz)` | BOOLEAN | in diesem Bild Fertig gedrückt? |
@@ -345,7 +345,7 @@ IMPORT "gui"
 | `GUI_TABLE_SET_SELECTED(tbl, row)` | — | Selektion setzen (-1 = keine) |
 | `GUI_TABLE_CLICKED(tbl)` | INTEGER | in diesem Frame geklickte Zeile (-1) |
 | `GUI_TABLE_ROW_COUNT(tbl)` | INTEGER | Anzahl Datenzeilen |
-| `GUI_TABLE_ROW_RECT(tbl, row)` | TUPLE | wo die Datenzeile `row` gerade steht (x, y, b, h), logisch wie `GUI_GET_X`; weggefiltert (0, 0, 0, 0) (bis 2026.53 in Bildschirmpunkten) |
+| `GUI_TABLE_ROW_RECT(tbl, row)` | TUPLE | wo die Datenzeile `row` gerade steht (x, y, b, h), logisch auf dem Schirm wie `GUI_WINDOW_GET_X` (dorthin legt man Fenster und Popups; die Lage im Fenster ist das minus `GUI_WINDOW_GET_X`/`_Y` und die Titelleiste); weggefiltert (0, 0, 0, 0) (bis 2026.53 in Bildschirmpunkten) |
 | `GUI_TABLE_ROW_SCREEN_RECT(tbl, row)` | TUPLE | wo die Datenzeile `row` gerade steht (x, y, b, h), in Bildschirmpunkten wie `GUI_HIT_TEST`, nach Sortierung, Filter und Rollen; weggefiltert (0, 0, 0, 0) -- für Prüfungen mit echten Klicks und Bildern |
 | `GUI_UPDATE()` | — | **Pflicht** pro Frame: Maus/Tasten verarbeiten |
 | `GUI_DRAW([on_top])` | — | alle Fenster zeichnen (hinten→vorne); `on_top`=FALSE lässt Kontextmenü und Tooltip weg |
@@ -478,7 +478,7 @@ Native, blockierende Standarddialoge (kein IMPORT nötig — wie die Datei-Dialo
 | `GUI_LISTBOX_DATA$(lb, i)` | STRING | den unsichtbaren Wert eines Eintrags lesen |
 | `GUI_LISTBOX_FIND_DATA(lb, value$)` | INTEGER | erster Eintrag mit diesem Wert, -1 = keiner |
 | `GUI_LISTBOX_DETAIL(lb, i, text$)` | — | Zusatztext rechts im Eintrag, gedämpft (Kürzel, Größe, Zeilennummer) |
-| `GUI_LISTBOX_ITEM_RECT(lb, i)` | TUPLE | wo Eintrag i steht (x, y, b, h), logisch wie `GUI_GET_X`; weggefiltert (0, 0, 0, 0) (bis 2026.53 in Bildschirmpunkten) |
+| `GUI_LISTBOX_ITEM_RECT(lb, i)` | TUPLE | wo Eintrag i steht (x, y, b, h), logisch auf dem Schirm wie `GUI_WINDOW_GET_X` (dorthin legt man Fenster und Popups; die Lage im Fenster ist das minus `GUI_WINDOW_GET_X`/`_Y` und die Titelleiste); weggefiltert (0, 0, 0, 0) (bis 2026.53 in Bildschirmpunkten) |
 | `GUI_LISTBOX_ITEM_SCREEN_RECT(lb, i)` | TUPLE | wo Eintrag i auf dem Bildschirm steht (x, y, b, h), in Bildschirmpunkten wie `GUI_HIT_TEST`; weggefiltert (0, 0, 0, 0) -- für Prüfungen mit echten Klicks, die Zeilenhöhe hängt an Schrift und Stildatei |
 | `GUI_LISTBOX_TIP(lb, i, text$)` | — | Tooltip je Eintrag. Ohne ihn zeigt ein Eintrag, der nicht in die Zeile passt (er endet mit „...“), beim Überfahren seinen ganzen Text |
 | `GUI_LISTBOX_ENABLE(lb, i, on)` | — | Eintrag sperren: sichtbar, aber weder anklickbar noch mit Pfeilen erreichbar |
@@ -504,7 +504,7 @@ Native, blockierende Standarddialoge (kein IMPORT nötig — wie die Datei-Dialo
 | `GUI_CARD_SET_TEXT(card, text$)` | — | Beschreibung einer Kachel setzen (den Titel setzt `GUI_SET_TEXT`) |
 | `GUI_CARD_TEXT$(card)` | STRING | Beschreibung einer Kachel |
 | `GUI_CANVAS(win, x, y, w, h)` | GUI_WIDGET | freie Zeichenflaeche -- hinein malt man mit den normalen Zeichenbefehlen, **nach** `GUI_DRAW` |
-| `GUI_CANVAS_X(canvas)` / `GUI_CANVAS_Y(canvas)` / `GUI_CANVAS_W(canvas)` / `GUI_CANVAS_H(canvas)` | INTEGER | Lage und Größe der Fläche, logisch wie `GUI_GET_X` -- zum Zeichnen die `_SCREEN_`-Fassung (bis 2026.53 lieferten diese Pixel) |
+| `GUI_CANVAS_X(canvas)` / `GUI_CANVAS_Y(canvas)` / `GUI_CANVAS_W(canvas)` / `GUI_CANVAS_H(canvas)` | INTEGER | Lage und Größe der Fläche, logisch auf dem Schirm wie `GUI_WINDOW_GET_X` (dorthin legt man Fenster und Popups; die Lage im Fenster ist das minus `GUI_WINDOW_GET_X`/`_Y` und die Titelleiste) -- zum Zeichnen die `_SCREEN_`-Fassung (bis 2026.53 lieferten diese Pixel) |
 | `GUI_CANVAS_SCREEN_X(canvas)` / `GUI_CANVAS_SCREEN_Y(canvas)` | INTEGER | **absolute** Bildschirmposition der Flaeche (wandert mit dem Fenster) |
 | `GUI_CANVAS_SCREEN_W(canvas)` / `GUI_CANVAS_SCREEN_H(canvas)` | INTEGER | Groesse der Flaeche |
 | `GUI_CANVAS_BEGIN(canvas)` / `GUI_CANVAS_END()` | — | die Zeichenbefehle dazwischen gehen in die Flaeche: zugeschnitten auf sie, und steht sie in einem echten Fenster, in dessen Bild |
@@ -4456,9 +4456,18 @@ gespeichertes `.dhform` beschreibt damit weiterhin das **Layout**, nicht die
 Anzeige — sonst würde eine Form bei jedem Öffnen und Speichern um den Faktor
 weiterwachsen.
 
-**Die eine Ausnahme ist `GUI_HIT_TEST(x, y)`** — es beantwortet eine Frage
-über den Bildschirm und nimmt deshalb Bildschirm-Pixel, so wie `MOUSEX()`
-sie liefert. Wer eigene Zeichenbefehle (`TEXT`, `BOX`, …) neben ein Widget
+**Zwei Bezugssysteme, beide logisch.** Was IN einem Fenster liegt, zählt
+ab dem Fenster: `GUI_GET_X/Y`, `GUI_TOOLBAR_ITEM_X/W`,
+`GUI_STATUSBAR_FIELD_X/W`, `GUI_DOCK_RECT` -- so nimmt es `GUI_SET_BOUNDS`.
+Was ein Fenster oder Popup platziert, zählt ab dem Schirm wie
+`GUI_WINDOW_GET_X`: `GUI_LISTBOX_ITEM_RECT`, `GUI_TABCONTROL_ITEM_RECT`,
+`GUI_TABLE_ROW_RECT`, `GUI_TREE_ITEM_RECT`, `GUI_CANVAS_X/Y`,
+`GUI_TEXTAREA_CARET_XY` -- so nimmt es `GUI_WINDOW_SET_BOUNDS`.
+
+**Bildschirm-Pixel nehmen nur die Fragen an die Maus:** `GUI_HIT_TEST(x, y)`,
+`GUI_WINDOW_AT(x, y)` und `GUI_TEXTAREA_POS_AT(ta, x, y)` beantworten eine
+Frage über den Bildschirm und nehmen deshalb Pixel, so wie `MOUSEX()` sie
+liefert; dazu die `_SCREEN_`-Formen der Rechtecke und der Zeichenfläche. Wer eigene Zeichenbefehle (`TEXT`, `BOX`, …) neben ein Widget
 setzen will, rechnet mit `GUI_SCALE_GET()` um:
 
 ```basic
@@ -4762,6 +4771,42 @@ mit Text, bis zu vier Knöpfen und einem Kreuz. Sie bleibt, bis man antwortet;
 die Antwort steht ein Bild lang in `GUI_INFOBAR_ANSWER`, danach rollt die
 Leiste weg. Ein neues `GUI_INFOBAR` ersetzt die alte. Ein Druck auf die
 Leiste erreicht kein Widget darunter.
+
+## Abfragen zu den Settern
+
+Jeder Setter hat seine Abfrage (Regel: fehlt sie, wird sie gebaut). Ein Fenster antwortet auch nach `GUI_WINDOW_FREE`; Bilder und Schriften sind Handles dieses Laufs und stehen nicht in der `.dhform`.
+
+| Befehl | Was es liefert |
+|---|---|
+| `GUI_GET_WIDGET_FONT(widget)` | die Schrift aus `GUI_SET_FONT`, -1 = die der Oberfläche |
+| `GUI_GET_IMAGE(widget)` | das Bild eines `GUI_IMAGE`/`GUI_CARD` (`GUI_SET_IMAGE`), -1 = keins |
+| `GUI_GET_TAB(widget)` | der Fensterreiter aus `GUI_SET_TAB`, -1 = auf allen |
+| `GUI_TOOLBAR_GET_ICON(tb, entry)` | das Bild eines Eintrags (`GUI_TOOLBAR_SET_ICON`), -1 = keins oder ein Sinnbild |
+| `GUI_TOOLBAR_GET_SYMBOL$(tb, entry)` | das eingebaute Sinnbild eines Eintrags, englisch (`"save"`), `""` = keins |
+| `GUI_TOOLBAR_GET_TEXT$(tb, entry)` | die Beschriftung eines Eintrags (`GUI_TOOLBAR_SET_TEXT`) |
+| `GUI_TOOLBAR_GET_TIP$(tb, entry)` | der Hinweis eines Eintrags (`GUI_TOOLBAR_SET_TIP`) |
+| `GUI_MENU_GET_TEXT$(item)` | die Beschriftung eines Eintrags (`GUI_MENU_SET_TEXT`) |
+| `GUI_MENU_GET_SHORTCUT$(item)` | das Kürzel eines Eintrags, wie es gesetzt wurde (`GUI_MENU_SET_SHORTCUT`) |
+| `GUI_MENU_GET_SYMBOL$(item)` | das eingebaute Sinnbild eines Eintrags, englisch, `""` = keins |
+| `GUI_MENU_GET_ICON(item)` | das Bild eines Eintrags (`GUI_MENU_SET_ICON`), -1 = keins oder ein Sinnbild |
+| `GUI_ACCORDION_GET_HEIGHT(acc, section)` | die eigene Höhe eines Abschnitts (`GUI_ACCORDION_SET_HEIGHT`), 0 = nach den Kindern |
+| `GUI_IS_DRAGGABLE(widget)` | lässt sich das Widget ziehen (`GUI_DRAGGABLE`)? |
+| `GUI_WINDOW_GET_TITLE$(win)` | der Titel (`GUI_WINDOW_SET_TITLE`) |
+| `GUI_WINDOW_IS_MOVABLE(win)` | lässt sich das Fenster verschieben (`GUI_WINDOW_SET_MOVABLE`)? |
+| `GUI_WINDOW_IS_CLOSABLE(win)` | hat das Fenster ein Kreuz (`GUI_WINDOW_SET_CLOSABLE`)? |
+| `GUI_WINDOW_IS_RESIZABLE(win)` | lässt sich die Größe ziehen (`GUI_WINDOW_SET_RESIZABLE`)? |
+| `GUI_WINDOW_IS_MODAL(win)` | ist das Fenster gerade modal (`GUI_WINDOW_SET_MODAL`)? |
+| `GUI_WINDOW_GET_MIN_W(win)` | die kleinste Breite (`GUI_WINDOW_SET_MIN_SIZE`), 0 = keine |
+| `GUI_WINDOW_GET_MIN_H(win)` | die kleinste Höhe |
+| `GUI_WINDOW_GET_MAX_W(win)` | die größte Breite (`GUI_WINDOW_SET_MAX_SIZE`), 0 = keine |
+| `GUI_WINDOW_GET_MAX_H(win)` | die größte Höhe |
+| `GUI_WINDOW_GET_DEFAULT(win)` | der Standard-Knopf (`GUI_WINDOW_DEFAULT`), -1 = keiner |
+| `GUI_WINDOW_GET_CANCEL(win)` | der Abbrechen-Knopf (`GUI_WINDOW_CANCEL`), -1 = keiner |
+| `GUI_DOCK_GET(win, key$)` | Kopf, Rand, Abstand oder Fuge des Docks (`GUI_DOCK_SET`), logisch |
+| `GUI_WINDOW_GLOW_GET(win, key$)` | ein Wert des Glanzes (`GUI_WINDOW_GLOW_SET`): Dauer und Pause in ms, Art und Richtung als Zahl |
+| `GUI_GET_CONTRAST$()` | der Modus aus `GUI_SET_CONTRAST`: `"system"`, `"high"` oder `"normal"` |
+| `GUI_GET_CURSORS()` | setzt die gui die Mauszeiger selbst (`GUI_CURSORS`)? |
+| `GUI_GET_MNEMONICS()` | zeigt die gui die Alt-Buchstaben immer (`GUI_MNEMONICS`)? |
 
 ## Dock: andockbare Leisten
 

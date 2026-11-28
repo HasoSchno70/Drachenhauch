@@ -20,7 +20,18 @@ impl Gui {
         // dann jedes Bild (gefunden am Inspektor des Studios). Der Zustand
         // steht in `checked`.
         let wert = if w.kind == Kind::Toggle { 0.0 } else { w.value };
-        format!("{}|{}|{}|{}|{}|{}", self.wert_text(w), w.sel, wert, w.checked, tab, baum)
+        // Haken und Mehrfachauswahl in Liste und Baum, offene Abschnitte im
+        // Akkordeon, gewaehlte Zeilen der Tabelle: bis 2026.54 rief ein Klick
+        // darauf `on_change`, GUI_CHANGED blieb FALSE (Bericht 2, F4).
+        fn bits(v: &[bool]) -> String { v.iter().map(|&b| if b { '1' } else { '0' }).collect() }
+        let mehr = format!("{}/{}|{}/{}|{}|{:?}",
+            w.list.as_ref().map(|l| bits(&l.checks)).unwrap_or_default(),
+            w.list.as_ref().map(|l| bits(&l.sel)).unwrap_or_default(),
+            w.tree.as_ref().map(|t| bits(&t.checks)).unwrap_or_default(),
+            w.tree.as_ref().map(|t| bits(&t.sel)).unwrap_or_default(),
+            w.akk.as_ref().map(|a| bits(&a.offen)).unwrap_or_default(),
+            w.tbl.as_ref().map(|t| t.sel_rows.as_slice()).unwrap_or(&[]));
+        format!("{}|{}|{}|{}|{}|{}|{}", self.wert_text(w), w.sel, wert, w.checked, tab, baum, mehr)
     }
 
     /// GUI_CHANGED(wdg): hat die Bedienung das Widget im letzten GUI_UPDATE

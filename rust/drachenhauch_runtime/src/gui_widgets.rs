@@ -146,7 +146,7 @@ impl Gui {
         let l = self.tb_mut(h, fn_)?;
         let n = l.eintraege.len();
         l.eintraege.get_mut(i.max(0) as usize).filter(|_| i >= 0)
-            .ok_or_else(|| format!("{}: Eintrag {} gibt es nicht ({} Eintraege)", fn_, i, n))
+            .ok_or_else(|| crate::argument::index_ausserhalb(fn_, "Eintrag", i, n))
     }
     pub(super) fn tb_anhaengen(&mut self, h: i64, e: LeistenEintrag, fn_: &str) -> Result<i64, String> {
         let l = self.tb_mut(h, fn_)?;
@@ -255,7 +255,7 @@ impl Gui {
                 "GUI_TOOLBAR_ITEM_X: Eintrag {} steht im Ueberlauf (>>), die Leiste ist zu schmal fuer ihn -- GUI_TOOLBAR_OVERFLOW sagt, wie viele dort stehen",
                 i
             )),
-            None => Err(format!("GUI_TOOLBAR_ITEM_X: Eintrag {} gibt es nicht", i)),
+            None => Err(crate::argument::index_ausserhalb("GUI_TOOLBAR_ITEM_X", "Eintrag", i, w.leiste.as_ref().map(|l| l.eintraege.len()).unwrap_or(0))),
         }
     }
 
@@ -784,7 +784,8 @@ impl Gui {
     pub fn dropdown_set_selected(&mut self, h: i64, idx: i64, fn_: &str) -> Result<(), String> {
         self.item_widget(h, fn_)?;
         let w = self.wdg_mut(h, fn_)?;
-        w.sel = if idx >= 0 && (idx as usize) < w.items.len() { idx as i32 } else { -1 };
+        // -1 heisst keiner, sonst im Bereich (bis 2026.54 still -1; F8).
+        w.sel = if idx == -1 { -1 } else { super::element(fn_, "Eintrag", idx, w.items.len())? as i32 };
         dd_frei_text_setzen(w);
         Ok(())
     }
@@ -820,7 +821,7 @@ impl Gui {
     }
     pub(super) fn list_idx(w: &Widget, i: i64, fn_: &str) -> Result<usize, String> {
         if i < 0 || i as usize >= w.items.len() {
-            return Err(format!("{}: Eintrag {} gibt es nicht (die Liste hat {})", fn_, i, w.items.len()));
+            return Err(crate::argument::index_ausserhalb(fn_, "Eintrag", i, w.items.len()));
         }
         Ok(i as usize)
     }
@@ -1065,7 +1066,7 @@ impl Gui {
         self.list_mut(h, "GUI_LISTBOX_DETAIL")?.details[p] = text; Ok(())
     }
     /// GUI_LISTBOX_ITEM_RECT: wo ein Eintrag auf dem Bildschirm steht (x, y, b, h),
-    /// in Bildschirmpunkten wie GUI_HIT_TEST -- aus derselben Rechnung wie
+    /// in Bildschirmpixeln (logisch rechnet der Aufrufer) -- aus derselben Rechnung wie
     /// Zeichnen und Klick (Ansicht nach Filter, Rollstand, Zeilenhoehe). Ein
     /// weggefilterter Eintrag liefert (0, 0, 0, 0); ein herausgerollter eine
     /// Lage ausserhalb der Liste. Gebraucht fuer Pruefungen mit echten Klicks

@@ -619,7 +619,7 @@ impl Gui {
     pub fn tree_icon(&mut self, h: i64, node: i64, tex: i64) -> Result<(), String> {
         let t = self.tree_mut(h, "GUI_TREE_ICON")?;
         if node < 0 || node >= t.nodes.len() as i64 {
-            return Err(format!("GUI_TREE_ICON: ungueltige Knoten-id {}", node));
+            return Err(crate::argument::index_ausserhalb("GUI_TREE_ICON", "Knoten", node, t.nodes.len()));
         }
         t.nodes[node as usize].icon = tex.max(-1);
         t.nodes[node as usize].sym.clear();
@@ -630,7 +630,7 @@ impl Gui {
         let sym = if name.trim().is_empty() { String::new() } else { sinnbild_pruefen(name, "GUI_TREE_ICON")? };
         let t = self.tree_mut(h, "GUI_TREE_ICON")?;
         if node < 0 || node >= t.nodes.len() as i64 {
-            return Err(format!("GUI_TREE_ICON: ungueltige Knoten-id {}", node));
+            return Err(crate::argument::index_ausserhalb("GUI_TREE_ICON", "Knoten", node, t.nodes.len()));
         }
         t.nodes[node as usize].icon = -1;
         t.nodes[node as usize].sym = sym;
@@ -639,7 +639,7 @@ impl Gui {
     pub fn tree_color(&mut self, h: i64, node: i64, farbe: i64) -> Result<(), String> {
         let t = self.tree_mut(h, "GUI_TREE_COLOR")?;
         if node < 0 || node >= t.nodes.len() as i64 {
-            return Err(format!("GUI_TREE_COLOR: ungueltige Knoten-id {}", node));
+            return Err(crate::argument::index_ausserhalb("GUI_TREE_COLOR", "Knoten", node, t.nodes.len()));
         }
         t.nodes[node as usize].color = farbe; Ok(())
     }
@@ -1030,7 +1030,6 @@ impl Gui {
     /// Maus gewinnt. Mehrzeilig (\n), am Bildschirmrand zurueckgeklemmt.
     pub(super) fn draw_tooltip(&self, g: &mut Graphics) {
         let (mx, my) = (g.mouse_x() as i32, g.mouse_y() as i32);
-        let (sw, sh) = (g.screen_width() as i32, g.screen_height() as i32);
         // Noch nicht so lange verweilt: sagen, wann der Text faellig ist,
         // damit ein schlafendes Programm dann aufwacht (leerlauf.rs).
         let rest = |seit: f64| TIPP_PAUSE - (self.takt - seit) - 1e-6;
@@ -1038,7 +1037,7 @@ impl Gui {
             let t = self.tip_text(wi, i)?;
             let r = rest(self.hover_takt);
             if r > 0.0 { self.bild_in(r); return None; }
-            Some((t, mx + 14, my + 18))
+            Some((t, mx + 14, my + 18, wi))
         });
         let anker = per_maus.or_else(|| {
             let (wi, i) = self.tip_fokus?;
@@ -1049,9 +1048,15 @@ impl Gui {
             let w = self.windows.get(wi)?.widgets.get(i)?;
             if !self.widget_shown(wi, w) { return None; }
             let (x, y, _, h) = self.abs_rect(wi, w);
-            self.tip_text(wi, i).map(|t| (t, x, y + h + 4))
+            self.tip_text(wi, i).map(|t| (t, x, y + h + 4, wi))
         });
-        let (text, ax, ay) = match anker { Some(a) => a, None => return };
+        let (text, ax, ay, wi) = match anker { Some(a) => a, None => return };
+        // Ausweichen an der Grenze, die fuer dieses Fenster gilt (im
+        // nativen Fenster der Schirm), nicht an `screen_width` -- bis
+        // 2026.54 rechnete der Hilfetext als einziger am Hauptfenster
+        // (Bericht 2, F9).
+        let (gx, gy, gb, gh) = self.grenze(wi);
+        let (sw, sh) = (gx + gb, gy + gh);
         let pad = 6;
         let lh = (self.ctext_height(g) + self.sk(3)).max(self.sk(12));
         let lines: Vec<&str> = text.split('\n').collect();

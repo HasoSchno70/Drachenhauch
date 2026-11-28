@@ -990,7 +990,11 @@ impl Gui {
         }
         let dt = self.takt_dt;
         // Lichtstreifen der Fenster weiterschieben.
-        for win in self.windows.iter_mut() { win.glanz.weiter(dt as f32); }
+        // Mit "weniger Bewegung" zieht kein Glanz (bis 2026.54 lief er; F9).
+        let ruhig = self.ruhig;
+        for win in self.windows.iter_mut() {
+            if ruhig { win.glanz.t = -1.0; } else { win.glanz.weiter(dt as f32); }
+        }
         if self.windows.iter().any(|w| w.alive && w.visible && w.glanz.t >= 0.0) { self.bild_in(0.0); }
         let (mx, my) = (g.mouse_x() as i32, g.mouse_y() as i32);
         let dauer = self.m("uebergang").max(0) as f32;

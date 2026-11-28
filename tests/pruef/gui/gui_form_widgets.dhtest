@@ -126,7 +126,7 @@ END TRY
 --- erwartet
 2 gruen
 4 -- wählen -- | Brot
-GUI_DROPDOWN_ITEM: Eintrag 4 gibt es nicht (die Liste hat 4)
+GUI_DROPDOWN_ITEM: Eintrag 4 ausserhalb [0..3]
 GUI_DROPDOWN_COUNT: das Widget ist kein GUI_DROPDOWN
 
 === form widgets roundtrip

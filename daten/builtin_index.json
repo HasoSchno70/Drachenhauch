@@ -14550,6 +14550,151 @@
    "name": "WINDOW_SHOW",
    "signature": "WINDOW_SHOW()",
    "module": "core"
+  },
+  {
+   "name": "GUI_GET_WIDGET_FONT",
+   "signature": "GUI_GET_WIDGET_FONT(widget: GUI_WIDGET) AS FONT",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_GET_IMAGE",
+   "signature": "GUI_GET_IMAGE(widget: GUI_WIDGET) AS IMAGE",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_GET_TAB",
+   "signature": "GUI_GET_TAB(widget: GUI_WIDGET) AS INTEGER",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_TOOLBAR_GET_ICON",
+   "signature": "GUI_TOOLBAR_GET_ICON(tb: GUI_WIDGET, entry) AS IMAGE",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_TOOLBAR_GET_SYMBOL$",
+   "signature": "GUI_TOOLBAR_GET_SYMBOL$(tb: GUI_WIDGET, entry) AS STRING",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_TOOLBAR_GET_TEXT$",
+   "signature": "GUI_TOOLBAR_GET_TEXT$(tb: GUI_WIDGET, entry) AS STRING",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_TOOLBAR_GET_TIP$",
+   "signature": "GUI_TOOLBAR_GET_TIP$(tb: GUI_WIDGET, entry) AS STRING",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_MENU_GET_TEXT$",
+   "signature": "GUI_MENU_GET_TEXT$(item: GUI_MENU_ITEM) AS STRING",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_MENU_GET_SHORTCUT$",
+   "signature": "GUI_MENU_GET_SHORTCUT$(item: GUI_MENU_ITEM) AS STRING",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_MENU_GET_SYMBOL$",
+   "signature": "GUI_MENU_GET_SYMBOL$(item: GUI_MENU_ITEM) AS STRING",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_MENU_GET_ICON",
+   "signature": "GUI_MENU_GET_ICON(item: GUI_MENU_ITEM) AS IMAGE",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_ACCORDION_GET_HEIGHT",
+   "signature": "GUI_ACCORDION_GET_HEIGHT(acc: GUI_WIDGET, section) AS INTEGER",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_IS_DRAGGABLE",
+   "signature": "GUI_IS_DRAGGABLE(widget: GUI_WIDGET) AS BOOLEAN",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_WINDOW_GET_TITLE$",
+   "signature": "GUI_WINDOW_GET_TITLE$(win: GUI_WINDOW) AS STRING",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_WINDOW_IS_MOVABLE",
+   "signature": "GUI_WINDOW_IS_MOVABLE(win: GUI_WINDOW) AS BOOLEAN",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_WINDOW_IS_CLOSABLE",
+   "signature": "GUI_WINDOW_IS_CLOSABLE(win: GUI_WINDOW) AS BOOLEAN",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_WINDOW_IS_RESIZABLE",
+   "signature": "GUI_WINDOW_IS_RESIZABLE(win: GUI_WINDOW) AS BOOLEAN",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_WINDOW_IS_MODAL",
+   "signature": "GUI_WINDOW_IS_MODAL(win: GUI_WINDOW) AS BOOLEAN",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_WINDOW_GET_MIN_W",
+   "signature": "GUI_WINDOW_GET_MIN_W(win: GUI_WINDOW) AS INTEGER",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_WINDOW_GET_MIN_H",
+   "signature": "GUI_WINDOW_GET_MIN_H(win: GUI_WINDOW) AS INTEGER",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_WINDOW_GET_MAX_W",
+   "signature": "GUI_WINDOW_GET_MAX_W(win: GUI_WINDOW) AS INTEGER",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_WINDOW_GET_MAX_H",
+   "signature": "GUI_WINDOW_GET_MAX_H(win: GUI_WINDOW) AS INTEGER",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_WINDOW_GET_DEFAULT",
+   "signature": "GUI_WINDOW_GET_DEFAULT(win: GUI_WINDOW) AS GUI_WIDGET",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_WINDOW_GET_CANCEL",
+   "signature": "GUI_WINDOW_GET_CANCEL(win: GUI_WINDOW) AS GUI_WIDGET",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_DOCK_GET",
+   "signature": "GUI_DOCK_GET(win: GUI_WINDOW, key$) AS INTEGER",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_WINDOW_GLOW_GET",
+   "signature": "GUI_WINDOW_GLOW_GET(win: GUI_WINDOW, key$) AS FLOAT",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_GET_CONTRAST$",
+   "signature": "GUI_GET_CONTRAST$() AS STRING",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_GET_CURSORS",
+   "signature": "GUI_GET_CURSORS() AS BOOLEAN",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_GET_MNEMONICS",
+   "signature": "GUI_GET_MNEMONICS() AS BOOLEAN",
+   "module": "gui"
   }
  ]
 }

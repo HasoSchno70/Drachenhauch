@@ -1,0 +1,195 @@
+' gui nach einer Form (Bericht 2, F1-F8): die .dhform traegt jede
+' Einstellung der Tafeln, jeder Setter hat seine Abfrage, ein Index
+' ausserhalb meldet sich gleich, GUI_CHANGED sieht Haken.
+' Format: docs/werkzeuge.md.
+
+=== die form traegt die einstellungen jeder art
+' Bis 2026.54 verlor GUI_TO_JSON 9 von 11 Einstellungen des Textbereichs,
+' Deckkraft, Wochenbeginn, Schritt, Codefarben, GUI_SET_ROUND und
+' GUI_SET_CURSOR (Bericht 2, F1).
+IMPORT "gui"
+DIM w AS GUI_WINDOW = GUI_WINDOW("T", 0, 0, 500, 400)
+DIM ta AS GUI_WIDGET = GUI_TEXTAREA(w, 10, 10, 200, 100)
+GUI_TEXTAREA_SET(ta, "zeilennummern", 1)
+GUI_TEXTAREA_SET(ta, "aktive_zeile", 1)
+GUI_TEXTAREA_SET(ta, "tabbreite", 6)
+GUI_TEXTAREA_SET(ta, "kopfzeilen", 3)
+GUI_TEXTAREA_SET(ta, "hinweise_klickbar", 1)
+DIM cp AS GUI_WIDGET = GUI_COLORPICKER(w, 220, 10, 150, 150)
+GUI_COLORPICKER_SET(cp, "deckkraft", 1)
+DIM dp AS GUI_WIDGET = GUI_DATEPICKER(w, 10, 120, 150, 150)
+GUI_DATEPICKER_SET(dp, "wochenbeginn", 6)
+DIM tp AS GUI_WIDGET = GUI_TIMEPICKER(w, 220, 170)
+GUI_TIMEPICKER_SET(tp, "schritt", 5)
+DIM rt AS GUI_WIDGET = GUI_RICHTEXT(w, 10, 280, 200, 80, "# a")
+GUI_RICHTEXT_SET(rt, "farbe_zahl", &HFF00)
+DIM bt AS GUI_WIDGET = GUI_BUTTON(w, "x", 300, 300, 60, 24)
+GUI_SET_ROUND(bt, TRUE)
+GUI_SET_CURSOR(bt, "hand")
+DIM w2 AS GUI_WINDOW = GUI_FROM_JSON(GUI_TO_JSON(w))
+DIM ta2 AS GUI_WIDGET = GUI_WINDOW_WIDGET(w2, 0)
+PRINT GUI_TEXTAREA_GET(ta2, "zeilennummern"); GUI_TEXTAREA_GET(ta2, "aktive_zeile"); GUI_TEXTAREA_GET(ta2, "tabbreite"); GUI_TEXTAREA_GET(ta2, "kopfzeilen"); GUI_TEXTAREA_GET(ta2, "hinweise_klickbar")
+PRINT GUI_COLORPICKER_GET(GUI_WINDOW_WIDGET(w2, 1), "deckkraft"); " "; GUI_DATEPICKER_GET(GUI_WINDOW_WIDGET(w2, 2), "wochenbeginn"); " "; GUI_TIMEPICKER_GET(GUI_WINDOW_WIDGET(w2, 3), "schritt")
+PRINT HEX$(GUI_RICHTEXT_GET(GUI_WINDOW_WIDGET(w2, 4), "farbe_zahl"))
+PRINT GUI_GET_ROUND(GUI_WINDOW_WIDGET(w2, 5)); " "; GUI_GET_CURSOR$(GUI_WINDOW_WIDGET(w2, 5))
+--- erwartet
+11631
+1 6 5
+FF00
+TRUE hand
+
+=== eine eingestellte vorgabe steht nicht in der form
+' Nur was von der Vorgabe abweicht, wandert in "einstellungen" -- eine
+' schlichte Form bleibt, wie sie war.
+IMPORT "gui"
+DIM w AS GUI_WINDOW = GUI_WINDOW("T", 0, 0, 300, 200)
+DIM ta AS GUI_WIDGET = GUI_TEXTAREA(w, 10, 10, 200, 100)
+PRINT INSTR(GUI_TO_JSON(w), "einstellungen") < 0
+GUI_TEXTAREA_SET(ta, "tabbreite", 2)
+PRINT INSTR(GUI_TO_JSON(w), "einstellungen") >= 0
+--- erwartet
+TRUE
+TRUE
+
+=== richtext hat einen text
+' GUI_GET_TEXT$ lieferte nach GUI_RICHTEXT und GUI_RICHTEXT_SET_TEXT ""
+' (Bericht 2, F6).
+IMPORT "gui"
+DIM w AS GUI_WINDOW = GUI_WINDOW("T", 0, 0, 300, 200)
+DIM rt AS GUI_WIDGET = GUI_RICHTEXT(w, 10, 10, 200, 100, "# eins")
+PRINT GUI_GET_TEXT$(rt)
+GUI_RICHTEXT_SET_TEXT(rt, "# zwei")
+PRINT GUI_GET_TEXT$(rt)
+DIM w2 AS GUI_WINDOW = GUI_FROM_JSON(GUI_TO_JSON(w))
+PRINT GUI_GET_TEXT$(GUI_WINDOW_WIDGET(w2, 0))
+--- erwartet
+# eins
+# zwei
+# zwei
+
+=== jeder setter hat seine abfrage: widgets und menues
+' Bericht 2, F7: 35 Setter ohne Abfrage.
+IMPORT "gui"
+DIM w AS GUI_WINDOW = GUI_WINDOW("T", 0, 0, 400, 300)
+DIM bt AS GUI_WIDGET = GUI_BUTTON(w, "x", 10, 10, 60, 24)
+GUI_SET_TAB(bt, 2)
+GUI_DRAGGABLE(bt, TRUE)
+PRINT GUI_GET_TAB(bt); " "; GUI_IS_DRAGGABLE(bt); " "; GUI_GET_WIDGET_FONT(bt)
+DIM tb AS GUI_WIDGET = GUI_TOOLBAR(w, 0, 40, 400, 30)
+GUI_TOOLBAR_ADD(tb, "sichern", "Sichern")
+GUI_TOOLBAR_SET_TEXT(tb, 0, "Speichern")
+GUI_TOOLBAR_SET_TIP(tb, 0, "Strg+S")
+PRINT GUI_TOOLBAR_GET_SYMBOL$(tb, 0); " "; GUI_TOOLBAR_GET_ICON(tb, 0); " "; GUI_TOOLBAR_GET_TEXT$(tb, 0); " "; GUI_TOOLBAR_GET_TIP$(tb, 0)
+DIM m AS GUI_MENU = GUI_MENU(w, "Datei")
+DIM it AS GUI_MENU_ITEM = GUI_MENU_ITEM(m, "Neu")
+GUI_MENU_SET_TEXT(it, "Neu ...")
+GUI_MENU_SET_SHORTCUT(it, "Strg+N")
+GUI_MENU_SET_ICON(it, "neu")
+PRINT GUI_MENU_GET_TEXT$(it); " "; GUI_MENU_GET_SHORTCUT$(it); " "; GUI_MENU_GET_SYMBOL$(it); " "; GUI_MENU_GET_ICON(it)
+DIM ak AS GUI_WIDGET = GUI_ACCORDION(w, 10, 80, 200, 200)
+GUI_ACCORDION_ADD(ak, "A")
+GUI_ACCORDION_SET_HEIGHT(ak, 0, 70)
+PRINT GUI_ACCORDION_GET_HEIGHT(ak, 0)
+TRY : GUI_SET_FONT(bt, 9999) : CATCH e : PRINT e : END TRY
+DIM im AS GUI_WIDGET = GUI_IMAGE(w, 10, 10, 20, 20, -1)
+TRY : GUI_SET_IMAGE(im, 9999) : CATCH e : PRINT e : END TRY
+PRINT GUI_GET_IMAGE(im)
+--- erwartet
+2 TRUE -1
+save -1 Speichern Strg+S
+Neu ... Strg+N new -1
+70
+GUI_SET_FONT: ungueltiges FONT-Handle 9999
+GUI_SET_IMAGE: ungueltiges IMAGE-Handle 9999
+-1
+
+=== jeder setter hat seine abfrage: fenster, dock, glanz, global
+IMPORT "gui"
+DIM w AS GUI_WINDOW = GUI_WINDOW("T", 0, 0, 400, 300)
+GUI_WINDOW_SET_TITLE(w, "Neu")
+GUI_WINDOW_SET_MOVABLE(w, FALSE)
+GUI_WINDOW_SET_CLOSABLE(w, TRUE)
+GUI_WINDOW_SET_RESIZABLE(w, TRUE)
+GUI_WINDOW_SET_MIN_SIZE(w, 120, 80)
+GUI_WINDOW_SET_MAX_SIZE(w, 900, 700)
+DIM ok AS GUI_WIDGET = GUI_BUTTON(w, "OK", 10, 10, 60, 24)
+GUI_WINDOW_DEFAULT(w, ok)
+PRINT GUI_WINDOW_GET_TITLE$(w); " "; GUI_WINDOW_IS_MOVABLE(w); " "; GUI_WINDOW_IS_CLOSABLE(w); " "; GUI_WINDOW_IS_RESIZABLE(w); " "; GUI_WINDOW_IS_MODAL(w)
+PRINT GUI_WINDOW_GET_MIN_W(w); " "; GUI_WINDOW_GET_MIN_H(w); " "; GUI_WINDOW_GET_MAX_W(w); " "; GUI_WINDOW_GET_MAX_H(w)
+PRINT GUI_WINDOW_GET_DEFAULT(w) = ok; " "; GUI_WINDOW_GET_CANCEL(w)
+GUI_DOCK(w, 0, 0, 400, 300)
+GUI_DOCK_SET(w, "Header", 30)
+GUI_DOCK_SET(w, "gap", 5)
+PRINT GUI_DOCK_GET(w, "kopf"); " "; GUI_DOCK_GET(w, "abstand")
+GUI_WINDOW_GLOW_SET(w, "dauer", 1500)
+GUI_WINDOW_GLOW_SET(w, "art", "lampe")
+PRINT GUI_WINDOW_GLOW_GET(w, "duration"); " "; GUI_WINDOW_GLOW_GET(w, "art")
+TRY : GUI_WINDOW_GLOW_SET(w, "staerke", 3) : CATCH e : PRINT e : END TRY
+GUI_SET_CONTRAST("hoch")
+GUI_CURSORS(FALSE)
+GUI_MNEMONICS(TRUE)
+PRINT GUI_GET_CONTRAST$(); " "; GUI_GET_CURSORS(); " "; GUI_GET_MNEMONICS()
+--- erwartet
+Neu FALSE TRUE TRUE FALSE
+120 80 900 700
+TRUE -1
+30 5
+1500.0 1.0
+GUI_WINDOW_GLOW_SET: staerke liegt ausserhalb 0..1, erhalten 3
+high FALSE TRUE
+
+=== ein index ausserhalb meldet sich in einer form
+' Bis 2026.54 setzten _SET_SELECTED still -1, GUI_TABCONTROL_TITLE$
+' lieferte "", GUI_TABLE_IS_SELECTED FALSE; fuenf Wortlaute (Bericht 2, F8).
+IMPORT "gui"
+DIM w AS GUI_WINDOW = GUI_WINDOW("T", 0, 0, 400, 300)
+DIM lb AS GUI_WIDGET = GUI_LISTBOX(w, 10, 10, 100, 100, ["a", "b"])
+GUI_LISTBOX_SET_SELECTED(lb, -1)
+PRINT GUI_LISTBOX_SELECTED(lb)
+TRY : GUI_LISTBOX_SET_SELECTED(lb, 7) : CATCH e : PRINT e : END TRY
+DIM tc AS GUI_WIDGET = GUI_TABCONTROL(w, 120, 10, 200, 100)
+GUI_TABCONTROL_ADD(tc, "Eins")
+TRY : PRINT GUI_TABCONTROL_TITLE$(tc, 7) : CATCH e : PRINT e : END TRY
+DIM tb AS GUI_WIDGET = GUI_TABLE(w, 10, 150, 300, 100)
+TRY : PRINT GUI_TABLE_IS_SELECTED(tb, 7) : CATCH e : PRINT e : END TRY
+TRY : GUI_TABLE_SET_SELECTED(tb, 3) : CATCH e : PRINT e : END TRY
+DIM bm AS GUI_WIDGET = GUI_TREE(w, 320, 10, 70, 100)
+TRY : GUI_TREE_SET_SELECTED(bm, 2) : CATCH e : PRINT e : END TRY
+--- erwartet
+-1
+GUI_LISTBOX_SET_SELECTED: Eintrag 7 ausserhalb [0..1]
+GUI_TABCONTROL_TITLE$: Seite 7 ausserhalb [0..0]
+GUI_TABLE_IS_SELECTED: Zeile 7 gibt es nicht (leer)
+GUI_TABLE_SET_SELECTED: Zeile 3 gibt es nicht (leer)
+GUI_TREE_SET_SELECTED: Knoten 2 gibt es nicht (leer)
+
+=== weniger bewegung haelt auch den glanz an
+' Fortschrittsband, Kreisel und Fensterglanz liefen bis 2026.54 trotz
+' GUI_SET_MOTION("aus") weiter (Bericht 2, F9).
+IMPORT "gui"
+SCREEN(300, 200, "T", 1)
+SET_WINDOW_POS(-3000, -3000)
+DIM w AS GUI_WINDOW = GUI_WINDOW("T", 0, 0, 300, 200)
+GUI_SET_MOTION("aus")
+GUI_WINDOW_GLOW(w)
+GUI_UPDATE()
+PRINT GUI_WINDOW_GLOWING(w)
+GUI_SET_MOTION("an")
+GUI_WINDOW_GLOW(w)
+GUI_UPDATE()
+PRINT GUI_WINDOW_GLOWING(w)
+--- erwartet
+FALSE
+TRUE
+
+=== meldungslisten nennen jede art
+IMPORT "gui"
+DIM w AS GUI_WINDOW = GUI_WINDOW("T", 0, 0, 300, 200)
+DIM l AS GUI_WIDGET = GUI_LABEL(w, "x", 10, 10)
+TRY : GUI_SET_VALUE(l, 1) : CATCH e : PRINT e : END TRY
+SUB ge()
+END SUB
+TRY : GUI_ON_CHANGE(l, ge) : CATCH e : PRINT e : END TRY
+--- erwartet
+GUI_SET_VALUE: das Widget ist kein GUI_SLIDER, GUI_PROGRESS, GUI_SPINNER, GUI_SPLITTER oder GUI_KNOB
+GUI_ON_CHANGE: nur fuer slider, textinput, textarea, checkbox, table, radio, dropdown, listbox, spinner, splitter, tree, tabcontrol, richtext, timepicker, accordion oder wizard

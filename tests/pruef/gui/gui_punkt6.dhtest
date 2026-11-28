@@ -152,7 +152,7 @@ stretch
 tile
 TRUE TRUE TRUE
 GUI_IMAGE_MODE: Modus 'schief' gibt es nicht -- moeglich sind stretch (strecken), fit (einpassen), fill (fuellen/cover), center (mitte), tile (kacheln)
-GUI_TREE_ICON: ungueltige Knoten-id 7
+GUI_TREE_ICON: Knoten 7 ausserhalb [0..0]
 GUI_PROGRESS_SET: unbekannter Schluessel 'farbe' -- moeglich sind unbestimmt/indeterminate, kreis/circle
 gezeichnet
 

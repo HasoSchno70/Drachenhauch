@@ -260,7 +260,7 @@ DHRT_FRAMES=1
 --- enthaelt
 ueberlauf TRUE
 Eintrag 4 steht im Ueberlauf (>>)
-Eintrag 9 gibt es nicht
+Eintrag 9 ausserhalb
 
 === die eintraege ueberleben das speichern
 IMPORT "gui"

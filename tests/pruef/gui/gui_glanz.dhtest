@@ -158,14 +158,20 @@ END TRY
 GUI_WINDOW_GLOW_SET(w, "art", "taschenlampe")
 GUI_WINDOW_GLOW_SET(w, "art", "streif")
 GUI_WINDOW_GLOW_SET(w, "richtung", 2)
-GUI_WINDOW_GLOW_SET(w, "staerke", 5.0)
+' Ausserhalb ein Fehler, nicht still geklemmt (Regel 13, Bericht 2 F7).
+TRY
+    GUI_WINDOW_GLOW_SET(w, "staerke", 5.0)
+CATCH e
+    PRINT e
+END TRY
 GUI_WINDOW_GLOW_SET(w, "rand", FALSE)
 PRINT "ok"
 --- erwartet
-GUI_WINDOW_GLOW_SET: unbekannter Schluessel 'farbton' (bekannt: farbe, dauer, pause, richtung, breite, staerke, rand, art)
+GUI_WINDOW_GLOW_SET: unbekannter Schluessel 'farbton' -- moeglich sind farbe/color, dauer/duration, pause/repeat, breite/width, staerke/strength, rand/border, art/kind, richtung/direction
 GUI_WINDOW_GLOW_SET: richtung ist rechts, links, unten oder oben (nicht 'quer')
 GUI_WINDOW_GLOW: die Dauer muss groesser als 0 ms sein
 GUI_WINDOW_GLOW_SET: art ist streif, lampe oder rahmen (nicht 'nebel')
+GUI_WINDOW_GLOW_SET: staerke liegt ausserhalb 0..1, erhalten 5
 ok
 
 === die lampe hellt den kegel auf und dunkelt den rest ab

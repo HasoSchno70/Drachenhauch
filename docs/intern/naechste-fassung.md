@@ -495,6 +495,30 @@ die Reste aus `docs/intern/inkonsistenzen-runtime.md`, Zweig
   `GUI_SET_ALIGN(w, "")` setzt die Vorgabe zurück. Ein unbekanntes Wort
   meldet die Liste; `GUI_SET_ANCHOR(k, "oben")` ist ein Fehler (vorher
   still unten).
+* **gui nach einer Form (Bericht 2, F1-F9).** Die `.dhform`/`GUI_TO_JSON`
+  schreibt jede Einstellung der Tafeln, die von der Vorgabe abweicht, unter
+  `"einstellungen"` und liest sie über dieselben Setter zurück -- bis
+  2026.54 gingen 9 von 11 Einstellungen des Textbereichs, Deckkraft,
+  Wochenbeginn, Zeitschritt, Codefarben, `GUI_SET_ROUND` und
+  `GUI_SET_CURSOR` beim Sichern verloren. Bild- und Font-Handles stehen
+  nicht mehr in der Datei (sie gelten nur in einem Lauf). `GUI_CHANGED`
+  meldet auch Haken und Mehrfachauswahl in Liste und Baum, das Umklappen im
+  Akkordeon und gewählte Tabellenzeilen. `GUI_GET_TEXT$` liefert bei
+  `GUI_RICHTEXT` den Text (vorher `""`). Ein Index außerhalb meldet sich in
+  einer Form („`GUI_LISTBOX_ITEM: Eintrag 4 ausserhalb [0..3]`“, vorher
+  fünf Wortlaute); `GUI_LISTBOX/DROPDOWN/TABLE/TREE_SET_SELECTED` nehmen -1
+  für keins und melden sonst einen Index außerhalb (vorher still -1),
+  `GUI_TABCONTROL_TITLE$` und `GUI_TABLE_IS_SELECTED` melden ihn (vorher
+  `""`/FALSE). `GUI_SET_FONT`/`GUI_SET_IMAGE` mit einem Handle, das es nicht
+  gibt, sind ein Fehler. `GUI_WINDOW_GLOW_SET` meldet `breite`, `staerke`
+  und `pause` außerhalb (vorher still geklemmt); `GUI_DOCK_SET` und
+  `GUI_WINDOW_GLOW_SET` melden unbekannte Schlüssel mit der Liste beider
+  Sprachen. Mit „weniger Bewegung“ stehen Fortschrittsband, Kreisel und
+  Fensterglanz still; Hilfetext und Inspektor weichen an der Grenze ihres
+  Fensters aus. Die Doku sagt jetzt, welche Lagen ab dem Fenster zählen
+  (`GUI_GET_X`) und welche ab dem Schirm (`*_ITEM_RECT`, `GUI_CANVAS_X`,
+  `GUI_TEXTAREA_CARET_XY`); Pixel nehmen `GUI_HIT_TEST`, `GUI_WINDOW_AT`
+  und `GUI_TEXTAREA_POS_AT`.
 * Im Index heißt eine Zahl `NUMBER` (vorher „Zahl“ an 138 Stellen) -- nur
   Hover und Vervollständigung sehen es.
 
@@ -570,6 +594,14 @@ die Reste aus `docs/intern/inkonsistenzen-runtime.md`, Zweig
   `NET_LISTENER_CLOSE`; mit Bereich: `WINDOW_GET_TIME`, `SPEAK_IS_ACTIVE`,
   `GESTURE_GET$`, `PRINTER_NAMES`, `RND_INT`. Der Hover von `DIMSIZE`
   empfiehlt `ARRAY_DIM_LEN` (vorher das abgelöste `ARRAY_DIM_SIZE`).
+* Abfragen zu den Settern (Bericht 2, F7): `GUI_GET_WIDGET_FONT`,
+  `GUI_GET_IMAGE`, `GUI_GET_TAB`, `GUI_TOOLBAR_GET_ICON`/`_SYMBOL$`/
+  `_TEXT$`/`_TIP$`, `GUI_MENU_GET_TEXT$`/`_SHORTCUT$`/`_SYMBOL$`/`_ICON`,
+  `GUI_ACCORDION_GET_HEIGHT`, `GUI_IS_DRAGGABLE`, `GUI_WINDOW_GET_TITLE$`,
+  `GUI_WINDOW_IS_MOVABLE`/`_CLOSABLE`/`_RESIZABLE`/`_MODAL`,
+  `GUI_WINDOW_GET_MIN_W`/`_MIN_H`/`_MAX_W`/`_MAX_H`,
+  `GUI_WINDOW_GET_DEFAULT`/`_CANCEL`, `GUI_DOCK_GET`, `GUI_WINDOW_GLOW_GET`,
+  `GUI_GET_CONTRAST$`, `GUI_GET_CURSORS`, `GUI_GET_MNEMONICS`.
 * `CAMERA3D_UPDATE` nimmt den Modus als Wort: "free"/"frei",
   "orbital"/"umkreisend", "first_person"/"ego", "third_person"/"verfolger",
   "custom"/"eigen".

@@ -5982,6 +5982,12 @@ impl Graphics {
         Ok((self.textures.len() - 1) as i64)
     }
 
+    /// Ein IMAGE-Handle fuer einen Befehl, der es nur merkt (GUI_SET_IMAGE):
+    /// lebt es, oder die passende Meldung.
+    pub fn bild_pruefen(&self, idx: i64, fn_: &str) -> Result<(), String> {
+        if self.tex_ok(idx) { Ok(()) } else { Err(self.tex_fehler(idx, fn_)) }
+    }
+
     /// Lebt dieses IMAGE-Handle noch?
     fn tex_ok(&self, idx: i64) -> bool {
         idx >= 0 && (idx as usize) < self.textures.len() && !self.tex_frei[idx as usize]

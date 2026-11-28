@@ -45,8 +45,9 @@ impl Gui {
     }
     pub fn tree_set_selected(&mut self, h: i64, node: i64) -> Result<(), String> {
         let t = self.tree_mut(h, "GUI_TREE_SET_SELECTED")?;
-        let n = t.nodes.len() as i64;
-        t.selected = if node >= 0 && node < n { node as i32 } else { -1 };
+        // -1 heisst keiner, ein anderer Knoten ausserhalb ist ein Fehler
+        // (bis 2026.54 still -1; Bericht 2, F8).
+        t.selected = if node == -1 { -1 } else { super::element("GUI_TREE_SET_SELECTED", "Knoten", node, t.nodes.len())? as i32 };
         // Mit Mehrfachauswahl ist ein gesetzter Knoten die GANZE Auswahl --
         // sonst zeigte der Baum eine Zeile hervorgehoben, die keiner Abfrage
         // gehoert.
@@ -98,7 +99,7 @@ impl Gui {
     pub fn tree_select(&mut self, h: i64, node: i64, an: bool) -> Result<(), String> {
         let t = self.tree_mut(h, "GUI_TREE_SELECT")?;
         if node < 0 || node >= t.nodes.len() as i64 {
-            return Err(format!("GUI_TREE_SELECT: ungueltige Knoten-id {}", node));
+            return Err(crate::argument::index_ausserhalb("GUI_TREE_SELECT", "Knoten", node, t.nodes.len()));
         }
         t.sync();
         t.sel[node as usize] = an;
@@ -113,7 +114,7 @@ impl Gui {
     pub fn tree_label(&self, h: i64, node: i64) -> Result<String, String> {
         let t = self.tree_ref(h, "GUI_TREE_LABEL")?;
         if node < 0 || node >= t.nodes.len() as i64 {
-            return Err(format!("GUI_TREE_LABEL: ungueltige Knoten-id {}", node));
+            return Err(crate::argument::index_ausserhalb("GUI_TREE_LABEL", "Knoten", node, t.nodes.len()));
         }
         Ok(t.nodes[node as usize].label.clone())
     }
@@ -126,7 +127,7 @@ impl Gui {
         let t = self.tree_mut(h, "GUI_TREE_SET_LABEL")?;
         if t.datei.is_some() { return Err("GUI_TREE_SET_LABEL: beim Dateibaum heissen die Knoten wie ihre Dateien".into()); }
         if node < 0 || node >= t.nodes.len() as i64 {
-            return Err(format!("GUI_TREE_SET_LABEL: ungueltige Knoten-id {}", node));
+            return Err(crate::argument::index_ausserhalb("GUI_TREE_SET_LABEL", "Knoten", node, t.nodes.len()));
         }
         t.nodes[node as usize].label = label;
         Ok(())
@@ -135,7 +136,7 @@ impl Gui {
     pub fn tree_expanded(&self, h: i64, node: i64) -> Result<bool, String> {
         let t = self.tree_ref(h, "GUI_TREE_EXPANDED")?;
         if node < 0 || node >= t.nodes.len() as i64 {
-            return Err(format!("GUI_TREE_EXPANDED: ungueltige Knoten-id {}", node));
+            return Err(crate::argument::index_ausserhalb("GUI_TREE_EXPANDED", "Knoten", node, t.nodes.len()));
         }
         Ok(t.nodes[node as usize].expanded)
     }
@@ -147,7 +148,7 @@ impl Gui {
         if t.datei.is_some() { return Err("GUI_TREE_REMOVE: der Dateibaum liest seine Knoten selbst -- GUI_FILETREE_REFRESH".into()); }
         let n = t.nodes.len();
         if node < 0 || node as usize >= n {
-            return Err(format!("GUI_TREE_REMOVE: ungueltige Knoten-id {}", node));
+            return Err(crate::argument::index_ausserhalb("GUI_TREE_REMOVE", "Knoten", node, n));
         }
         // Weg: der Knoten und alles, dessen Elternkette ihn trifft. Eltern
         // stehen immer vor ihren Kindern (GUI_TREE_ADD), ein Durchgang reicht.
@@ -189,7 +190,7 @@ impl Gui {
     pub fn tree_expand(&mut self, h: i64, node: i64, flag: bool) -> Result<(), String> {
         let t = self.tree_mut(h, "GUI_TREE_EXPAND")?;
         if node < 0 || node >= t.nodes.len() as i64 {
-            return Err(format!("GUI_TREE_EXPAND: ungueltige Knoten-id {}", node));
+            return Err(crate::argument::index_ausserhalb("GUI_TREE_EXPAND", "Knoten", node, t.nodes.len()));
         }
         t.nodes[node as usize].expanded = flag;
         // Beim Dateibaum entscheidet die Liste der offenen Wege, was gelesen
@@ -203,14 +204,14 @@ impl Gui {
     pub fn tree_checked(&self, h: i64, node: i64) -> Result<bool, String> {
         let t = self.tree_ref(h, "GUI_TREE_CHECKED")?;
         if node < 0 || node >= t.nodes.len() as i64 {
-            return Err(format!("GUI_TREE_CHECKED: ungueltige Knoten-id {}", node));
+            return Err(crate::argument::index_ausserhalb("GUI_TREE_CHECKED", "Knoten", node, t.nodes.len()));
         }
         Ok(t.checks.get(node as usize).copied().unwrap_or(false))
     }
     pub fn tree_set_checked(&mut self, h: i64, node: i64, an: bool) -> Result<(), String> {
         let t = self.tree_mut(h, "GUI_TREE_SET_CHECKED")?;
         if node < 0 || node >= t.nodes.len() as i64 {
-            return Err(format!("GUI_TREE_SET_CHECKED: ungueltige Knoten-id {}", node));
+            return Err(crate::argument::index_ausserhalb("GUI_TREE_SET_CHECKED", "Knoten", node, t.nodes.len()));
         }
         t.sync();
         t.checks[node as usize] = an;
@@ -551,18 +552,20 @@ impl Gui {
     pub fn tabcontrol_set_page(&mut self, h: i64, seite: i64) -> Result<(), String> {
         let w = self.tc_mut(h, "GUI_TABCONTROL_SET_PAGE")?;
         if seite < 0 || seite >= w.items.len() as i64 {
-            return Err(format!("GUI_TABCONTROL_SET_PAGE: Seite {} gibt es nicht", seite));
+            return Err(crate::argument::index_ausserhalb("GUI_TABCONTROL_SET_PAGE", "Seite", seite, w.items.len()));
         }
         w.sel = seite as i32; Ok(())
     }
     pub fn tabcontrol_title(&self, h: i64, i: i64) -> Result<String, String> {
-        let w = self.tc_ref(h, "GUI_TABCONTROL_TITLE")?;
-        Ok(w.items.get(i.max(-1) as usize).filter(|_| i >= 0).cloned().unwrap_or_default())
+        // Ausserhalb ein Fehler wie bei jedem Element (bis 2026.54 ""; Bericht 2, F8).
+        let w = self.tc_ref(h, "GUI_TABCONTROL_TITLE$")?;
+        let k = super::element("GUI_TABCONTROL_TITLE$", "Seite", i, w.items.len())?;
+        Ok(w.items[k].clone())
     }
     pub fn tabcontrol_set_title(&mut self, h: i64, i: i64, titel: String) -> Result<(), String> {
         let w = self.tc_mut(h, "GUI_TABCONTROL_SET_TITLE")?;
         if i < 0 || i >= w.items.len() as i64 {
-            return Err(format!("GUI_TABCONTROL_SET_TITLE: Seite {} gibt es nicht", i));
+            return Err(crate::argument::index_ausserhalb("GUI_TABCONTROL_SET_TITLE", "Seite", i, w.items.len()));
         }
         w.items[i as usize] = titel; Ok(())
     }
@@ -577,7 +580,7 @@ impl Gui {
         if ti == ki { return Err("GUI_TABCONTROL_ADD_WIDGET: das Reiterwerk kann nicht sein eigenes Kind sein".into()); }
         let n = self.tc_ref(h, "GUI_TABCONTROL_ADD_WIDGET")?.items.len() as i64;
         if seite < 0 || seite >= n {
-            return Err(format!("GUI_TABCONTROL_ADD_WIDGET: Seite {} gibt es nicht (erst GUI_TABCONTROL_ADD)", seite));
+            return Err(crate::argument::index_ausserhalb("GUI_TABCONTROL_ADD_WIDGET", "Seite", seite, n as usize));
         }
         let w = self.tc_mut(h, "GUI_TABCONTROL_ADD_WIDGET")?;
         let st = w.tabctl.get_or_insert_with(|| Box::new(TabCtlState::default()));
@@ -591,7 +594,7 @@ impl Gui {
     pub fn tabcontrol_remove(&mut self, h: i64, i: i64) -> Result<(), String> {
         let w = self.tc_mut(h, "GUI_TABCONTROL_REMOVE")?;
         if i < 0 || i >= w.items.len() as i64 {
-            return Err(format!("GUI_TABCONTROL_REMOVE: Seite {} gibt es nicht", i));
+            return Err(crate::argument::index_ausserhalb("GUI_TABCONTROL_REMOVE", "Seite", i, w.items.len()));
         }
         w.items.remove(i as usize);
         if let Some(st) = w.tabctl.as_mut() {
@@ -622,7 +625,7 @@ impl Gui {
     }
     pub(super) fn akk_nr(w: &Widget, i: i64, fn_: &str) -> Result<usize, String> {
         if i < 0 || i >= w.items.len() as i64 {
-            return Err(format!("{}: Abschnitt {} gibt es nicht (erst GUI_ACCORDION_ADD)", fn_, i));
+            return Err(crate::argument::index_ausserhalb(fn_, "Abschnitt", i, w.items.len()));
         }
         Ok(i as usize)
     }
@@ -852,7 +855,7 @@ impl Gui {
     pub fn wizard_set_step(&mut self, h: i64, k: i64) -> Result<(), String> {
         let w = self.wz_mut(h, "GUI_WIZARD_SET_STEP")?;
         if k < 0 || k >= w.items.len() as i64 {
-            return Err(format!("GUI_WIZARD_SET_STEP: Schritt {} gibt es nicht", k));
+            return Err(crate::argument::index_ausserhalb("GUI_WIZARD_SET_STEP", "Schritt", k, w.items.len()));
         }
         w.sel = k as i32; Ok(())
     }
@@ -866,7 +869,7 @@ impl Gui {
         let n = self.wz_ref(h, f)?.items.len() as i64;
         if tw != kw { return Err(format!("{}: Widget gehoert in ein anderes Fenster", f)); }
         if ti == ki { return Err(format!("{}: der Assistent kann nicht sein eigenes Kind sein", f)); }
-        if schritt < 0 || schritt >= n { return Err(format!("{}: Schritt {} gibt es nicht (erst GUI_WIZARD_ADD)", f, schritt)); }
+        if schritt < 0 || schritt >= n { return Err(crate::argument::index_ausserhalb(f, "Schritt", schritt, n as usize)); }
         let w = self.wz_mut(h, f)?;
         let st = w.tabctl.get_or_insert_with(Default::default);
         st.kinder.retain(|&(k, _)| k != ki);
@@ -1286,7 +1289,8 @@ impl Gui {
     }
 
     /// GUI_TABCONTROL_ITEM_RECT: wo der Kopf einer Seite auf dem Bildschirm
-    /// steht (x, y, b, h), in Bildschirmpunkten wie GUI_HIT_TEST -- aus
+    /// steht (x, y, b, h), in Bildschirmpixeln (die Aufrufer rechnen logisch
+    /// oder liefern es als _SCREEN_) -- aus
     /// `tc_koepfe`, derselben Rechnung wie Zeichnen und Klick. Gebraucht fuer
     /// Pruefungen mit echten Klicks (das Studio protokolliert damit seine
     /// Reiter).
@@ -1305,7 +1309,7 @@ impl Gui {
     }
 
     /// GUI_TREE_ITEM_RECT: wo ein Knoten auf dem Bildschirm steht (x, y, b, h),
-    /// in Bildschirmpunkten wie GUI_HIT_TEST -- x ist der Anfang seiner
+    /// in Bildschirmpixeln (logisch rechnet der Aufrufer) -- x ist der Anfang seiner
     /// Beschriftung (hinter Einzug und Dreieck). Aus derselben Rechnung wie
     /// der Klick (`tree_press`). Ein Knoten unter einem zugeklappten liefert
     /// (0, 0, 0, 0). Gebraucht fuer Pruefungen mit echten Klicks.

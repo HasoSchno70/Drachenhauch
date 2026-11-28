@@ -197,6 +197,138 @@ impl Gui {
     }
 }
 
+/// Die Art eines Widgets fuer die Tafeln (`GUI_<ART>_GET/SET`), None = es
+/// hat keine. Ein Dateibaum ist ein Baum mit `datei`.
+pub(super) fn einstellungs_art(w: &Widget) -> Option<(&'static str, Tafel)> {
+    Some(match w.kind {
+        Kind::ListBox => ("listbox", LISTBOX),
+        Kind::Tree => if w.tree.as_ref().is_some_and(|t| t.datei.is_some()) { ("filetree", FILETREE) } else { ("tree", TREE) },
+        Kind::Accordion => ("accordion", ACCORDION),
+        Kind::Wizard => ("wizard", WIZARD),
+        Kind::TabControl => ("tabcontrol", TABCONTROL),
+        Kind::TimePicker => ("timepicker", TIMEPICKER),
+        Kind::Slider => ("slider", SLIDER),
+        Kind::Dropdown => ("dropdown", DROPDOWN),
+        Kind::Progress => ("progress", PROGRESS),
+        Kind::Layout => ("layout", LAYOUT),
+        Kind::TextInput => ("textinput", TEXTINPUT),
+        Kind::RichText => ("richtext", RICHTEXT),
+        Kind::Toolbar => ("toolbar", TOOLBAR),
+        Kind::ColorPicker => ("colorpicker", COLORPICKER),
+        Kind::DatePicker => ("datepicker", DATEPICKER),
+        Kind::Label => ("label", LABEL),
+        Kind::TextArea => ("textarea", TEXTAREA),
+        Kind::Table => ("table", TABLE),
+        _ => return None,
+    })
+}
+
+/// Die Schluessel einer Tafel, jeder einmal (deutsch, wie sie gespeichert werden).
+pub(super) fn tafel_schluessel(t: Tafel) -> Vec<&'static str> {
+    let mut v: Vec<&'static str> = Vec::new();
+    for (de, _) in t { if !v.contains(de) { v.push(de); } }
+    v
+}
+
+/// GUI_DOCK_SET/GET (Bericht 2, F7: bis 2026.54 eine eigene Liste mit
+/// eigener Meldung).
+pub(super) const DOCK: Tafel = &[("kopf", "header"), ("rand", "margin"), ("abstand", "gap"), ("fuge", "seam")];
+/// GUI_WINDOW_GLOW_SET/GET.
+pub(super) const GLANZ: Tafel = &[("farbe", "color"), ("dauer", "duration"), ("pause", "repeat"),
+    ("pause", "wiederholen"), ("breite", "width"), ("staerke", "strength"), ("staerke", "intensity"),
+    ("rand", "border"), ("art", "kind"), ("art", "style"), ("richtung", "direction")];
+
+/// Schluessel, die sich nur abfragen lassen -- sie stehen nicht in der Form.
+const NUR_ABFRAGE: &[(&str, &str)] = &[("table", "spalten")];
+
+thread_local! {
+    /// Vorgaben je (Art, Schluessel): was ein frisch geladenes Widget dieser
+    /// Art liefert -- einmal gemessen, an einer leeren gui.
+    static VORGABEN: std::cell::RefCell<HashMap<(String, String), f64>> = std::cell::RefCell::new(HashMap::new());
+}
+
+impl Gui {
+    /// `GUI_<ART>_SET(w, key$, wert)` fuer jede Art -- der Weg der `.dhform`
+    /// zurueck (Bericht 2, F1).
+    pub(super) fn einstellung_set(&mut self, art: &str, h: i64, key: &str, v: f64) -> Result<(), String> {
+        match art {
+            "listbox" => self.list_set(h, key, v),
+            "tree" => self.tree_set(h, key, v),
+            "filetree" => self.filetree_set(h, key, v),
+            "accordion" => self.accordion_set(h, key, v),
+            "wizard" => self.wizard_set(h, key, v),
+            "tabcontrol" => self.tabcontrol_set(h, key, v != 0.0),
+            "timepicker" => self.timepicker_set(h, key, v),
+            "slider" => self.slider_set(h, key, v),
+            "dropdown" => self.dropdown_set(h, key, v),
+            "progress" => self.progress_set(h, key, v),
+            "layout" => self.layout_set(h, key, v),
+            "textinput" => self.textinput_set(h, key, v),
+            "richtext" => self.richtext_set(h, key, v),
+            "toolbar" => self.toolbar_set(h, key, v),
+            "colorpicker" => self.colorpicker_set(h, key, v),
+            "datepicker" => self.datepicker_set(h, key, v),
+            "label" => self.label_set(h, key, &v.to_string()),
+            "textarea" => self.textarea_set(h, key, v),
+            "table" => self.table_set_opt(h, key, v),
+            _ => Err(format!("GUI_LOAD: unbekannte Art '{}'", art)),
+        }
+    }
+
+    /// Die Vorgabe eines Schluessels: gemessen an einem Widget, das aus dem
+    /// kleinsten JSON seiner Art geladen ist (so wie GUI_LOAD es baut).
+    fn einstellung_vorgabe(art: &str, kind: &str, key: &str) -> f64 {
+        let k = (art.to_string(), key.to_string());
+        if let Some(v) = VORGABEN.with(|m| m.borrow().get(&k).copied()) { return v; }
+        let mut g = Gui::new();
+        let win = g.new_window(String::new(), 0, 0, 400, 300);
+        let mut j = serde_json::json!({ "kind": kind, "w": 100, "h": 100 });
+        if art == "filetree" { j["filetree"] = serde_json::json!({}); }
+        let v = match Self::widget_from_json(&j) {
+            Ok(w) => {
+                g.windows[win as usize].widgets.push(w);
+                g.einstellung_get(art, Self::enc_widget(win as usize, 0), key).unwrap_or(f64::NAN)
+            }
+            Err(_) => f64::NAN,
+        };
+        VORGABEN.with(|m| m.borrow_mut().insert(k, v));
+        v
+    }
+
+    /// Die Einstellungen eines Widgets, die von der Vorgabe abweichen, fuer
+    /// die `.dhform` -- aus DERSELBEN Tafel wie `GUI_<W>_GET`. Bis 2026.54
+    /// schrieb die Form sie nur fuer einen Teil der Arten (9 von 11 des
+    /// Textbereichs fehlten, Deckkraft, Wochenbeginn, Schritt, Codefarben).
+    pub(super) fn einstellungen_json(&self, wi: usize, idx: usize) -> Option<serde_json::Value> {
+        let w = &self.windows[wi].widgets[idx];
+        let (art, tafel) = einstellungs_art(w)?;
+        let h = Self::enc_widget(wi, idx);
+        let mut o = serde_json::Map::new();
+        for key in tafel_schluessel(tafel) {
+            // Nur zum Abfragen: die Spalten setzt GUI_TABLE_HEADERS.
+            if NUR_ABFRAGE.contains(&(art, key)) { continue; }
+            let Ok(v) = self.einstellung_get(art, h, key) else { continue };
+            let vorgabe = Self::einstellung_vorgabe(art, w.kind.as_str(), key);
+            if v != vorgabe { o.insert(key.to_string(), serde_json::json!(v)); }
+        }
+        if o.is_empty() { None } else { Some(serde_json::Value::Object(o)) }
+    }
+
+    /// Die Einstellungen aus der `.dhform` setzen -- nach dem Laden aller
+    /// Widgets, ueber dieselben Setter wie das Programm.
+    pub(super) fn einstellungen_laden(&mut self, wi: usize, idx: usize, e: &serde_json::Value) -> Result<(), String> {
+        let Some(art) = einstellungs_art(&self.windows[wi].widgets[idx]).map(|(a, _)| a) else { return Ok(()) };
+        let Some(m) = e.as_object() else { return Ok(()) };
+        let h = Self::enc_widget(wi, idx);
+        for (k, v) in m {
+            if let Some(x) = v.as_f64() {
+                self.einstellung_set(art, h, k, x).map_err(|e| format!("GUI_LOAD: {}", e))?;
+            }
+        }
+        Ok(())
+    }
+}
+
 impl Gui {
     /// `GUI_<ART>_PLACEHOLDER(w, text$)`: der Hinweis, solange das Widget leer
     /// ist -- fuer jede Art, die einen hat, mit seiner Abfrage
@@ -229,6 +361,108 @@ impl Gui {
         if w.kind == soll || (art == "textinput" && w.kind == Kind::TextArea) { return Ok(()); }
         Err(format!("{}: das Widget ist kein GUI_{}", f, art.to_uppercase()))
     }
+}
+
+/// Die Abfragen zu den Settern, die bis 2026.54 keine hatten (Bericht 2,
+/// F7; Regel: fehlt zu einem Setter die Abfrage, wird sie gebaut). Ein
+/// freigegebenes Fenster ist ein Grabstein: Fragen geht.
+impl Gui {
+    fn win_ref(&self, h: i64, fn_: &str) -> Result<&Window, String> {
+        if h < 0 { return Err(crate::handle::ungueltig(fn_, "GUI_WINDOW", h)); }
+        self.windows.get(h as usize).ok_or_else(|| crate::handle::ungueltig(fn_, "GUI_WINDOW", h))
+    }
+    pub fn widget_font(&self, h: i64) -> Result<i64, String> { Ok(self.wdg(h, "GUI_GET_WIDGET_FONT")?.font) }
+    pub fn get_image(&self, h: i64) -> Result<i64, String> {
+        let w = self.wdg(h, "GUI_GET_IMAGE")?;
+        if !matches!(w.kind, Kind::Image | Kind::Card) { return Err("GUI_GET_IMAGE: das Widget ist kein GUI_IMAGE oder GUI_CARD".into()); }
+        Ok(w.sel as i64)
+    }
+    pub fn widget_tab(&self, h: i64) -> Result<i64, String> { Ok(self.wdg(h, "GUI_GET_TAB")?.tab_page as i64) }
+    /// (Sinnbild englisch, Bild-Handle) eines Eintrags der Werkzeugleiste.
+    pub fn toolbar_icon(&self, h: i64, i: i64) -> Result<(String, i64), String> {
+        let f = "GUI_TOOLBAR_GET_ICON";
+        let l = self.tb_ref(h, f)?;
+        let n = l.map(|l| l.eintraege.len()).unwrap_or(0);
+        let k = super::element(f, "Eintrag", i, n)?;
+        let e = &l.unwrap().eintraege[k];
+        Ok((if e.symbol.is_empty() { String::new() } else { super::gui_wort_englisch(&e.symbol) }, e.bild))
+    }
+    pub fn toolbar_text(&self, h: i64, i: i64, tip: bool) -> Result<String, String> {
+        let f = if tip { "GUI_TOOLBAR_GET_TIP$" } else { "GUI_TOOLBAR_GET_TEXT$" };
+        let l = self.tb_ref(h, f)?;
+        let n = l.map(|l| l.eintraege.len()).unwrap_or(0);
+        let k = super::element(f, "Eintrag", i, n)?;
+        let e = &l.unwrap().eintraege[k];
+        Ok(if tip { e.tip.clone() } else { e.text.clone() })
+    }
+    fn item_ref(&self, h: i64, fn_: &str) -> Result<&MenuItem, String> {
+        if h & ITEM_FLAG == 0 { return Err(format!("{}: erwartet einen Menue-Eintrag", fn_)); }
+        let (wi, mi, ii) = dec_item(h);
+        self.windows.get(wi).and_then(|w| w.menus.get(mi)).and_then(|m| m.items.get(ii))
+            .ok_or_else(|| crate::handle::ungueltig(fn_, "GUI_MENU_ITEM", h))
+    }
+    /// 0 Beschriftung, 1 Kuerzel, 2 Sinnbild (englisch).
+    pub fn menu_feld(&self, h: i64, fn_: &str, was: u8) -> Result<String, String> {
+        let it = self.item_ref(h, fn_)?;
+        Ok(match was {
+            0 => it.label.clone(),
+            1 => it.kuerzel.clone(),
+            _ => if it.sym.is_empty() { String::new() } else { super::gui_wort_englisch(&it.sym) },
+        })
+    }
+    pub fn menu_bild(&self, h: i64) -> Result<i64, String> { Ok(self.item_ref(h, "GUI_MENU_GET_ICON")?.icon) }
+    pub fn accordion_height(&self, h: i64, i: i64) -> Result<i64, String> {
+        let f = "GUI_ACCORDION_GET_HEIGHT";
+        let w = self.akk_ref(h, f)?;
+        let k = Self::akk_nr(w, i, f)?;
+        let px = w.akk.as_ref().and_then(|a| a.hoehen.get(k).copied()).unwrap_or(0);
+        Ok(self.unsk(px) as i64)
+    }
+    pub fn is_draggable(&self, h: i64) -> Result<bool, String> { Ok(self.wdg(h, "GUI_IS_DRAGGABLE")?.ziehbar) }
+    pub fn window_get_title(&self, h: i64) -> Result<String, String> { Ok(self.win_ref(h, "GUI_WINDOW_GET_TITLE$")?.title.clone()) }
+    /// 0 verschiebbar, 1 schliessbar, 2 groesse ziehbar, 3 modal.
+    pub fn window_flag(&self, h: i64, fn_: &str, was: u8) -> Result<bool, String> {
+        let w = self.win_ref(h, fn_)?;
+        Ok(match was { 0 => w.movable, 1 => w.closable, 2 => w.resizable, _ => self.modal == Some(h as usize) })
+    }
+    /// 0 min_w, 1 min_h, 2 max_w, 3 max_h -- logisch.
+    pub fn window_masz(&self, h: i64, fn_: &str, was: u8) -> Result<i64, String> {
+        let w = self.win_ref(h, fn_)?;
+        let px = match was { 0 => w.min_w, 1 => w.min_h, 2 => w.max_w, _ => w.max_h };
+        Ok(self.unsk(px) as i64)
+    }
+    pub fn window_knopf(&self, h: i64, fn_: &str, abbruch: bool) -> Result<i64, String> {
+        let w = self.win_ref(h, fn_)?;
+        let i = if abbruch { w.cancel_btn } else { w.default_btn };
+        Ok(if i < 0 { -1 } else { Self::enc_widget(h as usize, i as usize) })
+    }
+    pub fn dock_get(&self, win: i64, key: &str) -> Result<i32, String> {
+        let f = "GUI_DOCK_GET";
+        let k = schluessel(f, key, DOCK)?;
+        let d = self.dock_ref(win, f)?;
+        let v = match k { "kopf" => d.kopf, "rand" => d.rand, "abstand" => d.abstand, _ => d.fuge };
+        Ok(self.unsk(v))
+    }
+    pub fn window_glow_get(&self, h: i64, key: &str) -> Result<f64, String> {
+        let f = "GUI_WINDOW_GLOW_GET";
+        let k = schluessel(f, key, GLANZ)?;
+        let g = &self.win_ref(h, f)?.glanz;
+        Ok(match k {
+            "farbe" => g.farbe as f64,
+            "dauer" => (g.dauer as f64 * 1000.0).round(),
+            "pause" => (g.pause as f64 * 1000.0).round(),
+            "breite" => g.breite as f64,
+            "staerke" => g.staerke as f64,
+            "rand" => if g.rand { 1.0 } else { 0.0 },
+            "art" => g.art as f64,
+            _ => g.richtung as f64,
+        })
+    }
+    pub fn contrast_mode(&self) -> &'static str {
+        match self.kontrast_modus { 1 => "high", 2 => "normal", _ => "system" }
+    }
+    pub fn cursors_an(&self) -> bool { self.cursors }
+    pub fn mnemonics_an(&self) -> bool { self.mnemonics }
 }
 
 #[cfg(test)]

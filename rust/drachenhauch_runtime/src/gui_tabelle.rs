@@ -98,13 +98,11 @@ impl Gui {
     /// "Index ungueltig" laesst einen beide durchsuchen.
     pub(super) fn tbl_rc(t: &TableState, r: i64, c: i64, fn_: &str) -> Result<(usize, usize), String> {
         if r < 0 || r >= t.zeilen_zahl() as i64 {
-            return Err(format!("{}: Zeile {} gibt es nicht (0..{})",
-                               fn_, r, t.zeilen_zahl().saturating_sub(1)));
+            return Err(crate::argument::index_ausserhalb(fn_, "Zeile", r, t.zeilen_zahl()));
         }
         let n = t.n_cols();
         if c < 0 || c >= n as i64 {
-            return Err(format!("{}: Spalte {} gibt es nicht (0..{})",
-                               fn_, c, n.saturating_sub(1)));
+            return Err(crate::argument::index_ausserhalb(fn_, "Spalte", c, n));
         }
         Ok((r as usize, c as usize))
     }
@@ -152,7 +150,7 @@ impl Gui {
         const F: &str = "GUI_TABLE_GET_ROW_COLOR";
         let t = self.tbl_ref(h, F)?;
         if r < 0 || r >= t.zeilen_zahl() as i64 {
-            return Err(format!("{}: Zeile {} gibt es nicht (0..{})", F, r, t.zeilen_zahl().saturating_sub(1)));
+            return Err(crate::argument::index_ausserhalb(F, "Zeile", r, t.zeilen_zahl()));
         }
         let r = r as usize;
         let farben = if farb_rolle(rolle, F)? { &t.row_fg } else { &t.row_bg };
@@ -172,8 +170,7 @@ impl Gui {
             return Err("GUI_TABLE_ROW_COLOR: nicht in einer virtuellen Tabelle -- GUI_TABLE_CELL_COLOR je gelieferter Zelle".into());
         }
         if r < 0 || r >= t.rows.len() as i64 {
-            return Err(format!("GUI_TABLE_ROW_COLOR: Zeile {} gibt es nicht (0..{})",
-                               r, t.rows.len().saturating_sub(1)));
+            return Err(crate::argument::index_ausserhalb("GUI_TABLE_ROW_COLOR", "Zeile", r, t.rows.len()));
         }
         let r = r as usize;
         while t.row_fg.len() <= r { t.row_fg.push(-1); }
@@ -237,8 +234,7 @@ impl Gui {
         let t = self.tbl_mut(h, "GUI_TABLE_REMOVE_ROW")?;
         if t.virt.is_some() { return Err("GUI_TABLE_REMOVE_ROW: die Tabelle ist virtuell -- Zeilenzahl mit GUI_TABLE_VIRTUAL".into()); }
         if r < 0 || r >= t.rows.len() as i64 {
-            return Err(format!("GUI_TABLE_REMOVE_ROW: Zeile {} gibt es nicht (0..{})",
-                               r, t.rows.len().saturating_sub(1)));
+            return Err(crate::argument::index_ausserhalb("GUI_TABLE_REMOVE_ROW", "Zeile", r, t.rows.len()));
         }
         let r = r as usize;
         if t.baum {
@@ -533,14 +529,16 @@ impl Gui {
         Ok(t.sel_rows.get(i.max(0) as usize).copied().unwrap_or(-1) as i64)
     }
     pub fn table_is_selected(&self, h: i64, r: i64) -> Result<bool, String> {
-        Ok(self.tbl_ref(h, "GUI_TABLE_IS_SELECTED")?.ist_gewaehlt(r as i32))
+        // Ausserhalb ein Fehler wie bei GUI_LISTBOX_IS_SELECTED (bis 2026.54 FALSE).
+        let t = self.tbl_ref(h, "GUI_TABLE_IS_SELECTED")?;
+        super::element("GUI_TABLE_IS_SELECTED", "Zeile", r, t.zeilen_zahl())?;
+        Ok(t.ist_gewaehlt(r as i32))
     }
     /// Zeile zur Auswahl hinzunehmen bzw. herausnehmen (programmgesteuert).
     pub fn table_select(&mut self, h: i64, r: i64, an: bool) -> Result<(), String> {
         let t = self.tbl_mut(h, "GUI_TABLE_SELECT")?;
         if r < 0 || r >= t.zeilen_zahl() as i64 {
-            return Err(format!("GUI_TABLE_SELECT: Zeile {} gibt es nicht (0..{})",
-                               r, t.zeilen_zahl().saturating_sub(1)));
+            return Err(crate::argument::index_ausserhalb("GUI_TABLE_SELECT", "Zeile", r, t.zeilen_zahl()));
         }
         let r = r as i32;
         let drin = t.sel_rows.contains(&r);
@@ -622,8 +620,8 @@ impl Gui {
     }
     pub fn table_set_selected(&mut self, h: i64, row: i64) -> Result<(), String> {
         let t = self.tbl_mut(h, "GUI_TABLE_SET_SELECTED")?;
-        let n = t.zeilen_zahl() as i64;
-        let r = if row >= 0 && row < n { row as i32 } else { -1 };
+        // -1 heisst keine, sonst im Bereich (bis 2026.54 still -1; F8).
+        let r = if row == -1 { -1 } else { super::element("GUI_TABLE_SET_SELECTED", "Zeile", row, t.zeilen_zahl())? as i32 };
         // Ueber auswahl_setzen, damit die Mehrfachauswahl nicht daneben
         // stehenbleibt und beide Angaben auseinander laufen.
         t.auswahl_setzen(r);

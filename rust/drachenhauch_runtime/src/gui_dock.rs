@@ -728,7 +728,7 @@ impl Gui {
         let w = self.win_mut(win, f)?;
         w.dock.as_deref_mut().ok_or_else(|| format!("{}: das Fenster hat kein Dock -- erst GUI_DOCK(win, x, y, w, h)", f))
     }
-    fn dock_ref(&self, win: i64, f: &str) -> Result<&DockState, String> {
+    pub(super) fn dock_ref(&self, win: i64, f: &str) -> Result<&DockState, String> {
         let w = self.windows.get(win as usize).filter(|w| w.alive).ok_or_else(|| crate::handle::ungueltig(f, "GUI_WINDOW", win))?;
         w.dock.as_deref().ok_or_else(|| format!("{}: das Fenster hat kein Dock -- erst GUI_DOCK(win, x, y, w, h)", f))
     }
@@ -757,12 +757,11 @@ impl Gui {
     pub fn dock_set(&mut self, win: i64, key: &str, n: i32) -> Result<(), String> {
         let v = self.sk(n.max(0));
         let d = self.dock_mut(win, "GUI_DOCK_SET")?;
-        match key.to_lowercase().as_str() {
-            "kopf" | "header" => d.kopf = v.max(12),
-            "rand" | "margin" => d.rand = v,
-            "abstand" | "gap" => d.abstand = v,
-            "fuge" | "seam" => d.fuge = v,
-            _ => return Err(format!("GUI_DOCK_SET: unbekannter Schluessel '{}' (kopf, rand, abstand, fuge)", key)),
+        match super::einstellungen::schluessel("GUI_DOCK_SET", key, super::einstellungen::DOCK)? {
+            "kopf" => d.kopf = v.max(12),
+            "rand" => d.rand = v,
+            "abstand" => d.abstand = v,
+            _ => d.fuge = v,
         }
         d.rechnen();
         Ok(())

@@ -109,7 +109,10 @@ impl Gui {
         if f != 0 {
             if let Some(win) = self.windows.iter().find(|w| w.alive && w.nativ == f) { return (win.x, win.y, win.w, win.h); }
         }
-        (0, 0, g.screen_width() as i32, g.screen_height() as i32)
+        // Sonst die Grenze, die fuer Popups gilt (Bericht 2, F9).
+        let wi = if self.insp_wahl >= 0 { Self::dec_widget(self.insp_wahl).0 } else { 0 };
+        if wi >= self.windows.len() { return (0, 0, g.screen_width() as i32, g.screen_height() as i32); }
+        self.grenze(wi)
     }
 
     /// GUI_INSPECT$(widget): was der Inspektor ueber ein Widget weiss.

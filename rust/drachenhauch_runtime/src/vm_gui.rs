@@ -760,7 +760,15 @@ impl<'p> Vm<'p> {
             // --- Image + Canvas ---
             "gui_image" => Value::Int(self.gui.image(gi(a,0,"GUI_IMAGE")?, gi(a,1,"GUI_IMAGE")? as i32,
                 gi(a,2,"GUI_IMAGE")? as i32, gi(a,3,"GUI_IMAGE")? as i32, gi(a,4,"GUI_IMAGE")? as i32, gi(a,5,"GUI_IMAGE")?)?),
-            "gui_set_image" => { self.gui.set_image(gi(a,0,"GUI_SET_IMAGE")?, gi(a,1,"GUI_SET_IMAGE")?)?; Value::Nil }
+            "gui_set_image" => {
+                let t = gi(a,1,"GUI_SET_IMAGE")?;
+                if t != -1 {
+                    match self.gfx.as_ref() {
+                        Some(g) => g.bild_pruefen(t, "GUI_SET_IMAGE")?,
+                        None => return Err(crate::handle::ungueltig("GUI_SET_IMAGE", "IMAGE", t)),
+                    }
+                }
+                self.gui.set_image(gi(a,0,"GUI_SET_IMAGE")?, t)?; Value::Nil }
             "gui_card" => {
                 // GUI_CARD(win, x, y, w, h, bild [, titel$ [, text$]]) -- bild -1 = keins
                 let f = "GUI_CARD";
@@ -1129,7 +1137,44 @@ impl<'p> Vm<'p> {
             }
             "gui_set_enabled" => { self.gui.set_enabled(gi(a,0,"GUI_SET_ENABLED")?, gbool(a,1,"GUI_SET_ENABLED")?)?; Value::Nil }
             "gui_enabled" => Value::Bool(self.gui.enabled(gi(a,0,"GUI_ENABLED")?)?),
-            "gui_set_font" => { self.gui.set_font(gi(a,0,"GUI_SET_FONT")?, gi(a,1,"GUI_SET_FONT")?)?; Value::Nil }
+            // --- Abfragen zu den Settern (Bericht 2, F7) ---
+            "gui_get_widget_font" => { const N: &str = "GUI_GET_WIDGET_FONT"; Value::Int(self.gui.widget_font(gi(a,0,N)?)?) }
+            "gui_get_image" => { const N: &str = "GUI_GET_IMAGE"; Value::Int(self.gui.get_image(gi(a,0,N)?)?) }
+            "gui_get_tab" => { const N: &str = "GUI_GET_TAB"; Value::Int(self.gui.widget_tab(gi(a,0,N)?)?) }
+            "gui_toolbar_get_icon" => { const N: &str = "GUI_TOOLBAR_GET_ICON"; Value::Int(self.gui.toolbar_icon(gi(a,0,N)?, gi(a,1,N)?)?.1) }
+            "gui_toolbar_get_symbol$" => { const N: &str = "GUI_TOOLBAR_GET_SYMBOL$"; Value::str_rc(&self.gui.toolbar_icon(gi(a,0,N)?, gi(a,1,N)?)?.0) }
+            "gui_toolbar_get_text$" => { const N: &str = "GUI_TOOLBAR_GET_TEXT$"; Value::str_rc(&self.gui.toolbar_text(gi(a,0,N)?, gi(a,1,N)?, false)?) }
+            "gui_toolbar_get_tip$" => { const N: &str = "GUI_TOOLBAR_GET_TIP$"; Value::str_rc(&self.gui.toolbar_text(gi(a,0,N)?, gi(a,1,N)?, true)?) }
+            "gui_menu_get_text$" => { const N: &str = "GUI_MENU_GET_TEXT$"; Value::str_rc(&self.gui.menu_feld(gi(a,0,N)?, N, 0)?) }
+            "gui_menu_get_shortcut$" => { const N: &str = "GUI_MENU_GET_SHORTCUT$"; Value::str_rc(&self.gui.menu_feld(gi(a,0,N)?, N, 1)?) }
+            "gui_menu_get_symbol$" => { const N: &str = "GUI_MENU_GET_SYMBOL$"; Value::str_rc(&self.gui.menu_feld(gi(a,0,N)?, N, 2)?) }
+            "gui_menu_get_icon" => { const N: &str = "GUI_MENU_GET_ICON"; Value::Int(self.gui.menu_bild(gi(a,0,N)?)?) }
+            "gui_accordion_get_height" => { const N: &str = "GUI_ACCORDION_GET_HEIGHT"; Value::Int(self.gui.accordion_height(gi(a,0,N)?, gi(a,1,N)?)?) }
+            "gui_is_draggable" => { const N: &str = "GUI_IS_DRAGGABLE"; Value::Bool(self.gui.is_draggable(gi(a,0,N)?)?) }
+            "gui_window_get_title$" => { const N: &str = "GUI_WINDOW_GET_TITLE$"; Value::str_rc(&self.gui.window_get_title(gi(a,0,N)?)?) }
+            "gui_window_is_movable" => { const N: &str = "GUI_WINDOW_IS_MOVABLE"; Value::Bool(self.gui.window_flag(gi(a,0,N)?, N, 0)?) }
+            "gui_window_is_closable" => { const N: &str = "GUI_WINDOW_IS_CLOSABLE"; Value::Bool(self.gui.window_flag(gi(a,0,N)?, N, 1)?) }
+            "gui_window_is_resizable" => { const N: &str = "GUI_WINDOW_IS_RESIZABLE"; Value::Bool(self.gui.window_flag(gi(a,0,N)?, N, 2)?) }
+            "gui_window_is_modal" => { const N: &str = "GUI_WINDOW_IS_MODAL"; Value::Bool(self.gui.window_flag(gi(a,0,N)?, N, 3)?) }
+            "gui_window_get_min_w" => { const N: &str = "GUI_WINDOW_GET_MIN_W"; Value::Int(self.gui.window_masz(gi(a,0,N)?, N, 0)?) }
+            "gui_window_get_min_h" => { const N: &str = "GUI_WINDOW_GET_MIN_H"; Value::Int(self.gui.window_masz(gi(a,0,N)?, N, 1)?) }
+            "gui_window_get_max_w" => { const N: &str = "GUI_WINDOW_GET_MAX_W"; Value::Int(self.gui.window_masz(gi(a,0,N)?, N, 2)?) }
+            "gui_window_get_max_h" => { const N: &str = "GUI_WINDOW_GET_MAX_H"; Value::Int(self.gui.window_masz(gi(a,0,N)?, N, 3)?) }
+            "gui_window_get_default" => { const N: &str = "GUI_WINDOW_GET_DEFAULT"; Value::Int(self.gui.window_knopf(gi(a,0,N)?, N, false)?) }
+            "gui_window_get_cancel" => { const N: &str = "GUI_WINDOW_GET_CANCEL"; Value::Int(self.gui.window_knopf(gi(a,0,N)?, N, true)?) }
+            "gui_dock_get" => { const N: &str = "GUI_DOCK_GET"; Value::Int(self.gui.dock_get(gi(a,0,N)?, &gs(a,1,N)?)? as i64) }
+            "gui_window_glow_get" => { const N: &str = "GUI_WINDOW_GLOW_GET"; Value::Float(self.gui.window_glow_get(gi(a,0,N)?, &gs(a,1,N)?)?) }
+            "gui_get_contrast$" => { Value::str_rc(self.gui.contrast_mode()) }
+            "gui_get_cursors" => { Value::Bool(self.gui.cursors_an()) }
+            "gui_get_mnemonics" => { Value::Bool(self.gui.mnemonics_an()) }
+            "gui_set_font" => {
+                // Ein Font, den es nicht gibt, ist ein Fehler wie bei GUI_FONT
+                // (bis 2026.54 still angenommen; Bericht 2, F7).
+                let f = gi(a,1,"GUI_SET_FONT")?;
+                if f != -1 && !self.gfx.as_ref().is_some_and(|g| g.font_gueltig(f)) {
+                    return Err(crate::handle::ungueltig("GUI_SET_FONT", "FONT", f));
+                }
+                self.gui.set_font(gi(a,0,"GUI_SET_FONT")?, f)?; Value::Nil }
             "gui_set_font_style" => { self.gui.set_font_style(gi(a,0,"GUI_SET_FONT_STYLE")?, &gs(a,1,"GUI_SET_FONT_STYLE")?)?; Value::Nil }
             "gui_get_font_style$" => Value::Str(self.gui.font_style(gi(a,0,"GUI_GET_FONT_STYLE$")?)?.into()),
             "gui_set_font_size" => { self.gui.set_font_size(gi(a,0,"GUI_SET_FONT_SIZE")?, gi(a,1,"GUI_SET_FONT_SIZE")?)?; Value::Nil }

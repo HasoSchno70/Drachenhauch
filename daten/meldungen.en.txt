@@ -1297,16 +1297,13 @@ GUI_WINDOW_GLOW: die Dauer muss groesser als 0 ms sein	GUI_WINDOW_GLOW: the dura
 {}: unbekannter Schluessel '{}' (bekannt: {})	{}: unknown key '{}' (known: {})
 GUI_WINDOW_ZOOM: nur fuer ein Fenster im Entwurfsmodus (GUI_WINDOW_DESIGN) -- es nimmt sonst Eingaben an, und die Maus traefe daneben	GUI_WINDOW_ZOOM: only for a window in design mode (GUI_WINDOW_DESIGN) -- otherwise it takes input, and the mouse would miss
 GUI_SPLITTER: orientation muss "v"/"vertical" oder "h"/"horizontal" sein	GUI_SPLITTER: orientation must be "v"/"vertical" or "h"/"horizontal"
-{}: Eintrag {} gibt es nicht ({} Eintraege)	{}: there is no entry {} ({} entries)
 GUI_TOOLBAR_CHECKABLE: Eintrag {} ist kein Knopf	GUI_TOOLBAR_CHECKABLE: entry {} is not a button
 GUI_TOOLBAR_SET_CHECKED: Eintrag {} ist nicht kippbar (erst GUI_TOOLBAR_CHECKABLE)	GUI_TOOLBAR_SET_CHECKED: entry {} cannot be toggled (call GUI_TOOLBAR_CHECKABLE first)
-GUI_TOOLBAR_ITEM_X: Eintrag {} gibt es nicht	GUI_TOOLBAR_ITEM_X: there is no entry {}
 GUI_TOOLBAR_ITEM_X: Eintrag {} steht im Ueberlauf (>>), die Leiste ist zu schmal fuer ihn -- GUI_TOOLBAR_OVERFLOW sagt, wie viele dort stehen	GUI_TOOLBAR_ITEM_X: entry {} is in the overflow (>>), the toolbar is too narrow for it -- GUI_TOOLBAR_OVERFLOW tells how many are there
 {}: Feld {} gibt es nicht ({} Felder)	{}: there is no field {} ({} fields)
 GUI_STATUSBAR_ADD: Breite muss >= 0 sein (0 = teilt sich den Rest)	GUI_STATUSBAR_ADD: width must be >= 0 (0 = shares the rest)
 GUI_STATUSBAR_FIELD_X: Feld {} gibt es nicht	GUI_STATUSBAR_FIELD_X: there is no field {}
 {}: Teil {} gibt es nicht ({} Teile)	{}: there is no part {} ({} parts)
-{}: Eintrag {} gibt es nicht (die Liste hat {})	{}: there is no entry {} (the list has {})
 GUI_DOUBLE_CLICKED: nur fuer Listen, Tabellen und Baeume (GUI_LISTBOX, GUI_TABLE, GUI_TREE)	GUI_DOUBLE_CLICKED: only for lists, tables and trees (GUI_LISTBOX, GUI_TABLE, GUI_TREE)
 {}: starts, laengen und farben muessen gleich lang sein ({}, {}, {})	{}: starts, lengths and colors must have the same length ({}, {}, {})
 {}: ein Dateibaum benennt keine Dateien um -- das Programm tut es (RENAME) und der Baum zeigt es	{}: a file tree does not rename files -- the program does it (RENAME) and the tree shows it
@@ -1314,34 +1311,18 @@ GUI_DOUBLE_CLICKED: nur fuer Listen, Tabellen und Baeume (GUI_LISTBOX, GUI_TABLE
 {}: Knoten {} ist zugeklappt -- erst GUI_TREE_EXPAND auf seine Eltern	{}: node {} is collapsed -- call GUI_TREE_EXPAND on its parents first
 GUI_BUTTON_VARIANT: Knopfart '{}' gibt es nicht -- bekannt sind: {}	GUI_BUTTON_VARIANT: there is no button kind '{}' -- known are: {}
 {}: Zeile {} gibt es nicht (0..{})	{}: there is no row {} (0..{})
-{}: Spalte {} gibt es nicht (0..{})	{}: there is no column {} (0..{})
-GUI_TABLE_ROW_COLOR: Zeile {} gibt es nicht (0..{})	GUI_TABLE_ROW_COLOR: there is no row {} (0..{})
 GUI_TABLE_CELL_KIND: '{}' unbekannt -- text, bild, haken, balken, knopf	GUI_TABLE_CELL_KIND: '{}' unknown -- text, bild, haken, balken, knopf
 GUI_TABLE_COL_ALIGN: Spalte darf nicht negativ sein	GUI_TABLE_COL_ALIGN: column must not be negative
-GUI_TABLE_REMOVE_ROW: Zeile {} gibt es nicht (0..{})	GUI_TABLE_REMOVE_ROW: there is no row {} (0..{})
 {}: Zelle ({}, {}) gibt es nicht -- {} Zeilen, {} Spalten	{}: there is no cell ({}, {}) -- {} rows, {} columns
 GUI_TABLE_COL_TYPE: '{}' unbekannt -- text, ganz, zahl, auswahl	GUI_TABLE_COL_TYPE: '{}' unknown -- text, ganz, zahl, auswahl
 GUI_TABLE_MOVE_COL: Position ausserhalb 0..{}	GUI_TABLE_MOVE_COL: position outside 0..{}
-GUI_TABLE_SELECT: Zeile {} gibt es nicht (0..{})	GUI_TABLE_SELECT: there is no row {} (0..{})
 GUI_TABLE_COL_EDIT: Spalte darf nicht negativ sein	GUI_TABLE_COL_EDIT: column must not be negative
 GUI_TABLE_FILTER: Spalte darf nicht negativ sein	GUI_TABLE_FILTER: column must not be negative
 GUI_TREE_ADD: ungueltiger parent {}	GUI_TREE_ADD: invalid parent {}
-GUI_TREE_SELECT: ungueltige Knoten-id {}	GUI_TREE_SELECT: invalid node id {}
-GUI_TREE_LABEL: ungueltige Knoten-id {}	GUI_TREE_LABEL: invalid node id {}
-GUI_TREE_EXPAND: ungueltige Knoten-id {}	GUI_TREE_EXPAND: invalid node id {}
-GUI_TREE_CHECKED: ungueltige Knoten-id {}	GUI_TREE_CHECKED: invalid node id {}
-GUI_TREE_SET_CHECKED: ungueltige Knoten-id {}	GUI_TREE_SET_CHECKED: invalid node id {}
-GUI_TABCONTROL_SET_PAGE: Seite {} gibt es nicht	GUI_TABCONTROL_SET_PAGE: there is no page {}
-GUI_TABCONTROL_SET_TITLE: Seite {} gibt es nicht	GUI_TABCONTROL_SET_TITLE: there is no page {}
 GUI_TABCONTROL_ADD_WIDGET: das Reiterwerk kann nicht sein eigenes Kind sein	GUI_TABCONTROL_ADD_WIDGET: the tab control cannot be its own child
-GUI_TABCONTROL_ADD_WIDGET: Seite {} gibt es nicht (erst GUI_TABCONTROL_ADD)	GUI_TABCONTROL_ADD_WIDGET: there is no page {} (call GUI_TABCONTROL_ADD first)
-GUI_TABCONTROL_REMOVE: Seite {} gibt es nicht	GUI_TABCONTROL_REMOVE: there is no page {}
-{}: Abschnitt {} gibt es nicht (erst GUI_ACCORDION_ADD)	{}: there is no section {} (call GUI_ACCORDION_ADD first)
 {}: das Akkordeon kann nicht sein eigenes Kind sein	{}: the accordion cannot be its own child
 {}: das Kind muss NACH dem Akkordeon angelegt sein, sonst zeichnet es darunter	{}: the child must be created AFTER the accordion, otherwise it is drawn underneath
-GUI_WIZARD_SET_STEP: Schritt {} gibt es nicht	GUI_WIZARD_SET_STEP: there is no step {}
 {}: der Assistent kann nicht sein eigenes Kind sein	{}: the wizard cannot be its own child
-{}: Schritt {} gibt es nicht (erst GUI_WIZARD_ADD)	{}: there is no step {} (call GUI_WIZARD_ADD first)
 {}: Tabelle ist kein Baum (GUI_TREETABLE oder GUI_TABLE_SET(t, "baum", 1))	{}: the table is not a tree (GUI_TREETABLE or GUI_TABLE_SET(t, "baum", 1))
 {}: Zeile {} gibt es nicht	{}: there is no row {}
 {}: Zeile {} kann nicht unter sich selbst oder ihren Nachkommen haengen	{}: row {} cannot hang under itself or its descendants
@@ -1351,7 +1332,6 @@ GUI_SET_TIME: '{}' liegt ausserhalb von 00:00:00 bis 23:59:59	GUI_SET_TIME: '{}'
 {}: erwartet einen Menue-Eintrag (von GUI_MENU_ITEM)	{}: expected a menu item (from GUI_MENU_ITEM)
 GUI_MENU_ENABLE: eine Trennlinie laesst sich nicht schalten	GUI_MENU_ENABLE: a separator cannot be switched
 GUI_MENU_CHECKED: erwartet einen Menue-Eintrag	GUI_MENU_CHECKED: expected a menu item
-GUI_ON_CHANGE: nur fuer slider, textinput, textarea, checkbox, table, radio, dropdown, listbox, spinner, splitter oder tree	GUI_ON_CHANGE: only for slider, textinput, textarea, checkbox, table, radio, dropdown, listbox, spinner, splitter or tree
 GUI_SKIN: unbekannte Widget-Art '{}'	GUI_SKIN: unknown widget kind '{}'
 GUI_SET_COLOR: role muss bg/fg/border/accent/hover/pressed sein	GUI_SET_COLOR: role must be bg/fg/border/accent/hover/pressed
 GUI_STYLE_SET: prop muss bg/fg/border/accent/hover/pressed/font/font_size sein	GUI_STYLE_SET: prop must be bg/fg/border/accent/hover/pressed/font/font_size
@@ -1388,8 +1368,6 @@ GUI_RULE: Regeln gehen an Textfeld, Textbereich, Klappliste und Kaestchen	GUI_RU
 GUI_ERROR_LABEL: das zweite Widget muss eine Beschriftung sein	GUI_ERROR_LABEL: the second widget must be a label
 GUI_ERROR_LABEL: Feld und Beschriftung liegen in verschiedenen Fenstern	GUI_ERROR_LABEL: field and label are in different windows
 GUI_SET_CURSOR: unbekannte Form '{}' -- erwartet {} oder auto	GUI_SET_CURSOR: unknown shape '{}' -- expected {} or auto
-GUI_TREE_ICON: ungueltige Knoten-id {}	GUI_TREE_ICON: invalid node id {}
-GUI_TREE_COLOR: ungueltige Knoten-id {}	GUI_TREE_COLOR: invalid node id {}
 GUI_PANEL_ADD: ein Panel kann sich nicht selbst aufnehmen	GUI_PANEL_ADD: a panel cannot contain itself
 GUI_PANEL_ADD: ein rollendes Panel in einem rollenden Panel gibt es nicht	GUI_PANEL_ADD: there is no scrolling panel inside a scrolling panel
 GUI_PANEL_SCROLL: das Panel rollt nichts -- erst GUI_PANEL_ADD	GUI_PANEL_SCROLL: the panel scrolls nothing -- call GUI_PANEL_ADD first
@@ -2023,9 +2001,6 @@ Zeile {}: '{}' gibt es in einem Ablauf nicht -- x, y, drehen, groesse, deckkraft
 GUI_SET_SHAPE: Form '{}' unbekannt -- rechteck, pille, kreis, raute, bild oder ""	GUI_SET_SHAPE: shape '{}' unknown -- rechteck, pille, kreis, raute, bild or ""
 GUI_SET_SHAPE: nur fuer Knoepfe (GUI_BUTTON)	GUI_SET_SHAPE: only for buttons (GUI_BUTTON)
 GUI_ANIMATE: '{}' unbekannt -- puls, wackeln, schweben, huepfen, drehen, ein @ablauf der Stildatei oder ""	GUI_ANIMATE: '{}' unknown -- puls, wackeln, schweben, huepfen, drehen, an @ablauf of the stylesheet or ""
-GUI_TREE_SET_LABEL: ungueltige Knoten-id {}	GUI_TREE_SET_LABEL: invalid node id {}
-GUI_TREE_EXPANDED: ungueltige Knoten-id {}	GUI_TREE_EXPANDED: invalid node id {}
-GUI_TREE_REMOVE: ungueltige Knoten-id {}	GUI_TREE_REMOVE: invalid node id {}
 GUI_LAYOUT_SELECT: das Widget gehoert nicht zu diesem Layout	GUI_LAYOUT_SELECT: the widget does not belong to this layout
 {}: kuerzen ist aus, ende, mitte oder anfang (0..3) -- nicht '{}'	{}: kuerzen is aus, ende, mitte or anfang (0..3) -- not '{}'
 {}: marken ist 0 oder 2..101	{}: marken is 0 or 2..101
@@ -2039,7 +2014,6 @@ GUI_IMAGE_MODE: das Widget ist kein GUI_IMAGE oder GUI_CARD	GUI_IMAGE_MODE: the 
 GUI_DOCK_SET_STATE: erwartet ein JSON-Objekt	GUI_DOCK_SET_STATE: expected a JSON object
 {}: das Fenster hat kein Dock -- erst GUI_DOCK(win, x, y, w, h)	{}: the window has no dock -- first GUI_DOCK(win, x, y, w, h)
 {}: keine Leiste '{}' im Dock (da sind: {})	{}: no panel '{}' in the dock (there are: {})
-GUI_DOCK_SET: unbekannter Schluessel '{}' (kopf, rand, abstand, fuge)	GUI_DOCK_SET: unknown key '{}' (kopf, rand, abstand, fuge)
 {}: eine Leiste '{}' gibt es schon	{}: a panel '{}' already exists
 {}: unbekannter Bereich '{}' (links, rechts, unten, schwebend)	{}: unknown area '{}' (links, rechts, unten, schwebend)
 {}: ein Fenster kann nicht in sein eigenes Dock	{}: a window cannot go into its own dock
@@ -2056,7 +2030,6 @@ stildatei: keine	stylesheet: none
 GUI_CHECKED: das Widget ist kein GUI_CHECKBOX, GUI_RADIO oder GUI_TOGGLE	GUI_CHECKED: the widget is not a GUI_CHECKBOX, GUI_RADIO or GUI_TOGGLE
 GUI_VALUE: das Widget ist kein GUI_SLIDER, GUI_PROGRESS, GUI_SPINNER, GUI_SPLITTER oder GUI_KNOB	GUI_VALUE: the widget is not a GUI_SLIDER, GUI_PROGRESS, GUI_SPINNER, GUI_SPLITTER or GUI_KNOB
 GUI_SET_CHECKED: das Widget ist kein GUI_CHECKBOX, GUI_RADIO oder GUI_TOGGLE	GUI_SET_CHECKED: the widget is not a GUI_CHECKBOX, GUI_RADIO or GUI_TOGGLE
-GUI_SET_VALUE: das Widget ist kein GUI_SLIDER, GUI_PROGRESS, GUI_SPINNER oder GUI_SPLITTER	GUI_SET_VALUE: the widget is not a GUI_SLIDER, GUI_PROGRESS, GUI_SPINNER or GUI_SPLITTER
 GUI_STYLE_GET: unbekannter Style '{}'	GUI_STYLE_GET: unknown style '{}'
 {}: nur ein Textfeld oder Textbereich hat einen Verlauf	{}: only a text field or text area has a history
 GUI_PALETTE_FILTER: die Palette ist nicht offen -- erst GUI_PALETTE(TRUE)	GUI_PALETTE_FILTER: the palette is not open -- first GUI_PALETTE(TRUE)
@@ -2406,3 +2379,8 @@ TEXT_VISUAL$: Richtung '{}' gibt es nicht -- moeglich sind auto, rtl (right/rech
 GUI_IMAGE_MODE: Modus '{}' gibt es nicht -- moeglich sind stretch (strecken), fit (einpassen), fill (fuellen/cover), center (mitte), tile (kacheln)	GUI_IMAGE_MODE: mode '{}' does not exist -- possible are stretch (strecken), fit (einpassen), fill (fuellen/cover), center (mitte), tile (kacheln)
 Zeile {}: effekt '{}' unbekannt -- sparks (funken), confetti (konfetti), stars (sterne)	Line {}: effect '{}' unknown -- sparks (funken), confetti (konfetti), stars (sterne)
 GUI_SET_MOTION: Modus '{}' gibt es nicht -- moeglich sind system, on (an), off (aus)	GUI_SET_MOTION: mode '{}' does not exist -- possible are system, on (an), off (aus)
+GUI_LOAD: unbekannte Art '{}'	GUI_LOAD: unknown kind '{}'
+GUI_GET_IMAGE: das Widget ist kein GUI_IMAGE oder GUI_CARD	GUI_GET_IMAGE: the widget is not a GUI_IMAGE or GUI_CARD
+{}: erwartet einen Menue-Eintrag	{}: expected a menu item
+GUI_SET_VALUE: das Widget ist kein GUI_SLIDER, GUI_PROGRESS, GUI_SPINNER, GUI_SPLITTER oder GUI_KNOB	GUI_SET_VALUE: the widget is not a GUI_SLIDER, GUI_PROGRESS, GUI_SPINNER, GUI_SPLITTER or GUI_KNOB
+GUI_ON_CHANGE: nur fuer slider, textinput, textarea, checkbox, table, radio, dropdown, listbox, spinner, splitter, tree, tabcontrol, richtext, timepicker, accordion oder wizard	GUI_ON_CHANGE: only for slider, textinput, textarea, checkbox, table, radio, dropdown, listbox, spinner, splitter, tree, tabcontrol, richtext, timepicker, accordion or wizard

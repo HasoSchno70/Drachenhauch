@@ -912,6 +912,13 @@ fn zahl_erlaubt(text: &str, zahlen: u8) -> bool {
     true
 }
 
+/// Ein Element einer gui-Liste (Eintrag, Zeile, Knoten, Seite ...): im
+/// Bereich der Index, sonst ein Fehler in EINER Form -- bis 2026.54 fuenf
+/// Wortlaute, manche Abfragen lieferten still "" oder FALSE (Bericht 2, F8).
+pub(crate) fn element(fn_: &str, was: &str, i: i64, n: usize) -> Result<usize, String> {
+    if i >= 0 && (i as usize) < n { Ok(i as usize) } else { Err(crate::argument::index_ausserhalb(fn_, was, i, n)) }
+}
+
 /// Ausrichtung: EIN Leser fuer Widgets, Zellen, Spalten und Statusfelder
 /// (bis 2026.54 zwei: GUI_STATUSBAR_ADD kannte "zentriert" nicht, "" war
 /// einmal links, einmal ein Fehler; Bericht 2, E2).
@@ -3748,7 +3755,6 @@ impl Glanz {
     }
 }
 
-const GLANZ_SCHLUESSEL: &str = "farbe, dauer, pause, richtung, breite, staerke, rand, art";
 
 struct Menu {
     label: String,
@@ -5558,18 +5564,19 @@ impl Gui {
         let n = "GUI_WINDOW_GLOW_SET";
         let w = self.win_mut(h, n)?;
         let brauche = |z: Option<f64>| z.ok_or_else(|| format!("{}: '{}' erwartet eine Zahl", n, key));
-        match key.to_lowercase().as_str() {
-            "farbe" | "color" => w.glanz.farbe = brauche(zahl)? as i64,
-            "dauer" | "duration" => {
+        match einstellungen::schluessel(n, key, einstellungen::GLANZ)? {
+            "farbe" => w.glanz.farbe = brauche(zahl)? as i64,
+            "dauer" => {
                 let d = brauche(zahl)?;
                 if !(d > 0.0) { return Err(format!("{}: die Dauer muss groesser als 0 ms sein", n)); }
                 w.glanz.dauer = (d / 1000.0) as f32;
             }
-            "pause" | "wiederholen" | "repeat" => w.glanz.pause = (brauche(zahl)?.max(0.0) / 1000.0) as f32,
-            "breite" | "width" => w.glanz.breite = brauche(zahl)?.clamp(0.05, 2.0) as f32,
-            "staerke" | "strength" | "intensity" => w.glanz.staerke = brauche(zahl)?.clamp(0.0, 1.0) as f32,
-            "rand" | "border" => w.glanz.rand = brauche(zahl)? != 0.0,
-            "art" | "kind" | "style" => {
+            // Ausserhalb ein Fehler, nicht still geklemmt (Regel 13).
+            "pause" => w.glanz.pause = (crate::argument::nicht_negativ(brauche(zahl)?, n, "pause")? / 1000.0) as f32,
+            "breite" => w.glanz.breite = crate::argument::bereich(brauche(zahl)?, 0.05, 2.0, n, "breite")? as f32,
+            "staerke" => w.glanz.staerke = crate::argument::bereich(brauche(zahl)?, 0.0, 1.0, n, "staerke")? as f32,
+            "rand" => w.glanz.rand = brauche(zahl)? != 0.0,
+            "art" => {
                 w.glanz.art = match (zahl, text.to_lowercase().as_str()) {
                     (_, "streif" | "stripe" | "band") => 0,
                     (_, "lampe" | "taschenlampe" | "licht" | "lamp" | "flashlight" | "spot") => 1,
@@ -5578,7 +5585,7 @@ impl Gui {
                     _ => return Err(format!("{}: art ist streif, lampe oder rahmen (nicht '{}')", n, text)),
                 };
             }
-            "richtung" | "direction" => {
+            _ => {
                 let r = match (zahl, text.to_lowercase().as_str()) {
                     (_, "rechts" | "right") => 0,
                     (_, "links" | "left") => 1,
@@ -5589,7 +5596,6 @@ impl Gui {
                 };
                 w.glanz.richtung = r;
             }
-            _ => return Err(format!("{}: unbekannter Schluessel '{}' (bekannt: {})", n, key, GLANZ_SCHLUESSEL)),
         }
         Ok(())
     }
