@@ -53,6 +53,9 @@ pub fn art(typ: &str) -> Option<u16> {
 pub struct Befehl {
     /// Die Art, die er liefert.
     pub liefert: Option<u16>,
+    /// Liefert er ein FELD dieser Art (`AS ARRAY OF IMAGE`)? Dann bekommt
+    /// jedes Element das Tag (bis 2026.54 blieben sie INTEGER, Bericht 2, A2).
+    pub feld: bool,
     /// Die Parameter mit einer Art: (Stelle, Art).
     pub nimmt: Vec<(usize, u16)>,
 }
@@ -82,10 +85,40 @@ pub fn tafel() -> &'static FxHashMap<String, Befehl> {
     })
 }
 
+/// Bit in `liefert` (je Aufrufstelle, `model::handle_merk`): das Ergebnis
+/// ist ein Feld, dessen Elemente die Art bekommen.
+pub const FELD: usize = 1 << 16;
+
 /// Liefert der Befehl ein Handle? (`model::func_bauen` merkt es sich je
 /// Aufrufstelle, damit die Laufzeit nicht bei jedem Aufruf nachschlaegt.)
-pub fn liefert(name: &str) -> Option<u16> {
-    tafel().get(name).and_then(|b| b.liefert)
+/// Die Art + 1 (0 = keine), bei einem Feld dazu `FELD`.
+pub fn liefert(name: &str) -> usize {
+    tafel().get(name).and_then(|b| b.liefert.map(|a| a as usize + 1 + if b.feld { FELD } else { 0 }))
+        .unwrap_or(0)
+}
+
+/// Das Ergebnis eines Befehls taggen (`liefert` wie oben).
+pub fn taggen(v: crate::value::Value, liefert: usize) -> crate::value::Value {
+    use crate::value::{Cells, Value};
+    if liefert == 0 { return v; }
+    let art = ((liefert & (FELD - 1)) - 1) as u16;
+    match v {
+        Value::Int(n) if liefert & FELD == 0 && n >= 0 => Value::Handle(art, n),
+        Value::Array(a) if liefert & FELD != 0 => {
+            {
+                let mut f = a.borrow_mut();
+                let alt = std::mem::replace(&mut f.cells, Cells::Val(Vec::new()));
+                let neu: Vec<Value> = match alt {
+                    Cells::Int(v) => v.into_iter().map(|n| if n >= 0 { Value::Handle(art, n) } else { Value::Int(n) }).collect(),
+                    Cells::Val(v) => v.into_iter().map(|x| match x { Value::Int(n) if n >= 0 => Value::Handle(art, n), x => x }).collect(),
+                    andere => { f.cells = andere; return Value::Array(a.clone()); }
+                };
+                f.cells = Cells::Val(neu);
+            }
+            Value::Array(a)
+        }
+        v => v,
+    }
 }
 
 /// Eine Signatur lesen: `NAME(a: PDF, b [, c AS XLSX]) AS IMAGE`.
@@ -105,7 +138,13 @@ pub fn lesen(sig: &str) -> Befehl {
     let Some(zu) = zu else { return b };
     let rest = sig[zu + 1..].trim();
     if let Some(t) = rest.strip_prefix("AS ").or_else(|| rest.strip_prefix("->")) {
-        b.liefert = art(t.trim());
+        let t = t.trim();
+        if let Some(e) = t.strip_prefix("ARRAY OF ") {
+            b.liefert = art(e.trim());
+            b.feld = b.liefert.is_some();
+        } else {
+            b.liefert = art(t);
+        }
     }
     let innen: String = sig[auf + 1..zu].chars().filter(|c| *c != '[' && *c != ']').collect();
     for (i, p) in innen.split(',').enumerate() {
@@ -148,6 +187,94 @@ pub fn roh(name: &str) -> bool {
     M.get_or_init(|| ROH.iter().copied().collect()).contains(name)
 }
 
+// ---- Die Handle-Regel (CLAUDE.md, Handles) an EINER Stelle --------------
+//
+// Bis 2026.54 hatte jede Art ihren eigenen Nachschlage-Helfer mit eigenem
+// Satz (rund 25 Wortlaute: „ungueltiges/geschlossenes DB_CONN-Handle“,
+// „ungueltiger/geschlossener OSC“, „ungueltiges Uhr-Handle“ ...), und nur die
+// Grafik trennte „gab es nie“ von „freigegeben“ (Bericht 2, A4). Jetzt sagen
+// alle dasselbe, die Art steht so da, wie `TYPEOF` sie nennt.
+
+/// „ART-Handle“ -- eine Art, die schon `_HANDLE` heisst (MQTT_HANDLE,
+/// SERIAL_HANDLE ...), bekommt es nicht ein zweites Mal.
+fn handle_wort(art: &str) -> String {
+    if art.ends_with("_HANDLE") { art.to_string() } else { format!("{}-Handle", art) }
+}
+
+/// „NAME: ungueltiges ART-Handle n“ -- eine Nummer, die es nie gab.
+pub fn ungueltig(fn_: &str, art: &str, nr: i64) -> String {
+    format!("{}: ungueltiges {} {}", fn_, handle_wort(art), nr)
+}
+
+/// „NAME: das ART-Handle n wurde mit FREI freigegeben“ -- das Verb folgt dem
+/// Freigeber (`_CLOSE`/`_DISCONNECT` schliessen, `_STOP` stoppt, `_CANCEL`
+/// bricht ab).
+pub fn frei_meldung(fn_: &str, art: &str, nr: i64, frei: &str) -> String {
+    let f = frei.to_ascii_uppercase();
+    if f.ends_with("_CLOSE") || f.ends_with("_DISCONNECT") || f.ends_with("_CLOSE_RESULT")
+        || f.ends_with("_CLOSE_LISTENER") {
+        format!("{}: das {} {} wurde mit {} geschlossen", fn_, handle_wort(art), nr, frei)
+    } else if f.ends_with("_STOP") {
+        format!("{}: das {} {} wurde mit {} gestoppt", fn_, handle_wort(art), nr, frei)
+    } else if f.ends_with("_CANCEL") {
+        format!("{}: das {} {} wurde mit {} abgebrochen", fn_, handle_wort(art), nr, frei)
+    } else {
+        format!("{}: das {} {} wurde mit {} freigegeben", fn_, handle_wort(art), nr, frei)
+    }
+}
+
+/// Ein Platz in einem Vorrat mit Grabsteinen (`None` = freigegeben).
+#[cfg_attr(not(any(feature = "graphics", feature = "net", feature = "db", feature = "serial", feature = "usb", feature = "bt", feature = "video")), allow(dead_code))]
+pub fn griff<'a, T>(vorrat: &'a [Option<T>], nr: i64, fn_: &str, art: &str, frei: &str) -> Result<&'a T, String> {
+    match (nr >= 0).then(|| vorrat.get(nr as usize)).flatten() {
+        None => Err(ungueltig(fn_, art, nr)),
+        Some(None) => Err(frei_meldung(fn_, art, nr, frei)),
+        Some(Some(t)) => Ok(t),
+    }
+}
+
+/// Wie `griff`, veraenderbar.
+pub fn griff_mut<'a, T>(vorrat: &'a mut [Option<T>], nr: i64, fn_: &str, art: &str, frei: &str) -> Result<&'a mut T, String> {
+    if nr < 0 || nr as usize >= vorrat.len() { return Err(ungueltig(fn_, art, nr)); }
+    match vorrat[nr as usize].as_mut() {
+        None => Err(frei_meldung(fn_, art, nr, frei)),
+        Some(t) => Ok(t),
+    }
+}
+
+/// Freigeben nach der Regel: still, auch doppelt; nur eine Nummer, die es nie
+/// gab, ist ein Fehler. Liefert, was frei wurde (`None`: war es schon).
+pub fn freigeben<T>(vorrat: &mut [Option<T>], nr: i64, fn_: &str, art: &str) -> Result<Option<T>, String> {
+    if nr < 0 || nr as usize >= vorrat.len() { return Err(ungueltig(fn_, art, nr)); }
+    Ok(vorrat[nr as usize].take())
+}
+
+/// Fuer Zustandsabfragen (`*_IS_CONNECTED`, `*_IS_OPEN`): eine geschlossene
+/// Nummer ist `None` (die Abfrage sagt FALSE), eine, die es nie gab, ist ein
+/// Fehler -- dieselbe Regel wie bei den gui-Grabsteinen. Bis 2026.54 sagte
+/// MQTT bei nie vergeben Fehler und nach dem Schliessen FALSE, NET und WS
+/// immer Fehler, SERIAL und FIRMATA immer FALSE (Bericht 2, A5).
+pub fn zustand<'a, T>(vorrat: &'a [Option<T>], nr: i64, fn_: &str, art: &str) -> Result<Option<&'a T>, String> {
+    if nr < 0 || nr as usize >= vorrat.len() { return Err(ungueltig(fn_, art, nr)); }
+    Ok(vorrat[nr as usize].as_ref())
+}
+
+/// Wie `zustand`, veraenderbar (eine Abfrage, die nachsieht, ob die
+/// Gegenseite noch da ist, liest dabei).
+#[cfg_attr(not(feature = "net"), allow(dead_code))]
+pub fn zustand_mut<'a, T>(vorrat: &'a mut [Option<T>], nr: i64, fn_: &str, art: &str) -> Result<Option<&'a mut T>, String> {
+    if nr < 0 || nr as usize >= vorrat.len() { return Err(ungueltig(fn_, art, nr)); }
+    Ok(vorrat[nr as usize].as_mut())
+}
+
+/// Dieselbe Regel fuer einen Vorrat mit Frei-Merkern (`frei[i]` = freigegeben).
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))]
+pub fn griff_merker(fn_: &str, art: &str, frei_befehl: &str, nr: i64, frei: &[bool]) -> Result<usize, String> {
+    if nr < 0 || nr as usize >= frei.len() { return Err(ungueltig(fn_, art, nr)); }
+    if frei[nr as usize] { return Err(frei_meldung(fn_, art, nr, frei_befehl)); }
+    Ok(nr as usize)
+}
+
 /// Ein Handle an einem Parameter einer anderen Art.
 pub fn verwechselt(fn_: &str, stelle: usize, soll: u16, ist: u16) -> String {
     format!("{}: Argument {} erwartet ein {}-Handle, erhalten ein {}-Handle",
@@ -161,13 +288,15 @@ mod tests {
     #[test]
     fn signaturen_lesen() {
         let b = lesen("PDF_TEXT(p: PDF, x, y, text$) AS INTEGER");
-        assert_eq!(b, Befehl { liefert: None, nimmt: vec![(0, art("pdf").unwrap())] });
+        assert_eq!(b, Befehl { liefert: None, feld: false, nimmt: vec![(0, art("pdf").unwrap())] });
         let b = lesen("XLSX_NEW(sheet: STRING = \"Tabelle1\") AS XLSX");
         assert_eq!(b.liefert, art("XLSX"));
         assert_eq!(lesen("SMTP_NEW() -> SMTP").liefert, art("SMTP"));
         let b = lesen("IMAGE_DRAW(img AS IMAGE, x [, y: Zahl = 0, ziel: IMAGE])");
         assert_eq!(b.nimmt, vec![(0, art("image").unwrap()), (3, art("image").unwrap())]);
         assert_eq!(lesen("ABS(x)"), Befehl::default());
+        let b = lesen("IMAGE_LOAD_GIF(path$) AS ARRAY OF IMAGE");
+        assert_eq!((b.liefert, b.feld), (art("image"), true));
     }
 
     #[test]
@@ -177,12 +306,12 @@ mod tests {
         for a in arten() {
             let t = a.to_lowercase();
             let bekannt = crate::preprocess::modul_typen().any(|m| m == t)
-                || matches!(t.as_str(), "image" | "sound" | "sprite_atlas");
+                || crate::typtafel::typ(&t).is_some_and(|x| x.module.is_empty());
             assert!(bekannt, "{} ist kein Typ", a);
             assert!(crate::value::wert_typ(&t).is_none(), "{} ist ein Werttyp", a);
         }
         assert!(arten().len() < u16::MAX as usize);
-        assert_eq!(arten().len(), 36, "eine Art mehr oder weniger -- gewollt?");
+        assert_eq!(arten().len(), 52, "eine Art mehr oder weniger -- gewollt?");
         // AUDIO_CHANNEL ist keine eigene Art: ein Kanal IST die Nummer seines
         // Klangs (`audio::ch_play`), beide Namen meinen dasselbe Ding.
         assert!(art("audio_channel").is_none());

@@ -36,7 +36,7 @@ impl Gui {
         if h & MENU_FLAG == 0 || h & ITEM_FLAG != 0 { return Err(format!("{}: erwartet GUI_MENU/GUI_CONTEXT", fn_)); }
         let (wi, mi) = dec_menu(h);
         self.windows.get_mut(wi).and_then(|w| w.menus.get_mut(mi))
-            .ok_or_else(|| format!("{}: ungueltiges Menue-Handle", fn_))
+            .ok_or_else(|| crate::handle::ungueltig(fn_, "GUI_MENU", h))
     }
     /// Eintrag an ein Menue anhaengen -> Item-Handle (fuer GUI_CLICKED).
     pub fn add_menu_item(&mut self, menu: i64, label: String) -> Result<i64, String> {
@@ -73,7 +73,7 @@ impl Gui {
         if h & ITEM_FLAG == 0 { return Err(format!("{}: erwartet einen Menue-Eintrag (von GUI_MENU_ITEM)", fn_)); }
         let (wi, mi, ii) = dec_item(h);
         self.windows.get_mut(wi).and_then(|w| w.menus.get_mut(mi)).and_then(|m| m.items.get_mut(ii))
-            .ok_or_else(|| format!("{}: ungueltiges Eintrags-Handle", fn_))
+            .ok_or_else(|| crate::handle::ungueltig(fn_, "GUI_MENU_ITEM", h))
     }
     /// GUI_MENU_SHORTCUT(item, kuerzel$) -- "" entfernt es. Angezeigt wird der
     /// Text, wie er angegeben wurde; ausgeloest wird ueber die geparste Form.
@@ -106,13 +106,13 @@ impl Gui {
         if h & ITEM_FLAG == 0 { return Err("GUI_MENU_ENABLED: erwartet einen Menue-Eintrag".into()); }
         let (wi, mi, ii) = dec_item(h);
         self.windows.get(wi).and_then(|w| w.menus.get(mi)).and_then(|m| m.items.get(ii))
-            .map(|it| it.enabled).ok_or_else(|| "GUI_MENU_ENABLED: ungueltiges Eintrags-Handle".into())
+            .map(|it| it.enabled).ok_or_else(|| crate::handle::ungueltig("GUI_MENU_ENABLED", "GUI_MENU_ITEM", h))
     }
     pub fn menu_checked(&self, h: i64) -> Result<bool, String> {
         if h & ITEM_FLAG == 0 { return Err("GUI_MENU_CHECKED: erwartet einen Menue-Eintrag".into()); }
         let (wi, mi, ii) = dec_item(h);
         self.windows.get(wi).and_then(|w| w.menus.get(mi)).and_then(|m| m.items.get(ii))
-            .map(|it| it.an).ok_or_else(|| "GUI_MENU_CHECKED: ungueltiges Eintrags-Handle".into())
+            .map(|it| it.an).ok_or_else(|| crate::handle::ungueltig("GUI_MENU_CHECKED", "GUI_MENU_ITEM", h))
     }
     /// GUI_MENU_ICON(item, bild) -- Textur-Handle wie bei GUI_ICON_BUTTON, -1 entfernt.
     pub fn menu_icon(&mut self, h: i64, tex: i64) -> Result<(), String> {
@@ -758,7 +758,7 @@ impl Gui {
     }
     pub fn window_widget_count(&self, h: i64) -> Result<i64, String> {
         let w = self.windows.get(h as usize)
-            .ok_or("GUI_WINDOW_WIDGET_COUNT: ungueltiges GUI_WINDOW-Handle")?;
+            .ok_or_else(|| crate::handle::ungueltig("GUI_WINDOW_WIDGET_COUNT", "GUI_WINDOW", h))?;
         // Review-Fund: pruefte nur die Widgets auf `alive`, nie das FENSTER
         // selbst -- ein zerstoertes Fenster (window_destroy) lieferte
         // weiterhin seine (noch lebenden) Widget-Handles, obwohl to_json()
@@ -771,7 +771,7 @@ impl Gui {
     pub fn window_widget(&self, h: i64, n: i64) -> Result<i64, String> {
         let wi = h as usize;
         let w = self.windows.get(wi)
-            .ok_or("GUI_WINDOW_WIDGET: ungueltiges GUI_WINDOW-Handle")?;
+            .ok_or_else(|| crate::handle::ungueltig("GUI_WINDOW_WIDGET", "GUI_WINDOW", h))?;
         if !w.alive { return Ok(-1); }
         let mut k = 0i64;
         for (i, wd) in w.widgets.iter().enumerate() {
@@ -898,7 +898,7 @@ impl Gui {
         let fn_ = if abbruch { "GUI_WINDOW_CANCEL" } else { "GUI_WINDOW_DEFAULT" };
         let wi = win as usize;
         if win < 0 || wi >= self.windows.len() || !self.windows[wi].alive {
-            return Err(format!("{}: ungueltiges Fenster-Handle {}", fn_, win));
+            return Err(crate::handle::ungueltig(fn_, "GUI_WINDOW", win));
         }
         let idx = if knopf < 0 { -1 } else {
             let (kwi, ki) = Self::dec_widget(knopf);
@@ -906,7 +906,7 @@ impl Gui {
                 return Err(format!("{}: der Knopf gehoert zu einem anderen Fenster", fn_));
             }
             let w = self.windows[wi].widgets.get(ki).filter(|w| w.alive)
-                .ok_or_else(|| format!("{}: ungueltiges Widget-Handle {}", fn_, knopf))?;
+                .ok_or_else(|| crate::handle::ungueltig(fn_, "GUI_WIDGET", knopf))?;
             if w.kind != Kind::Button {
                 return Err(format!("{}: nur ein Knopf (GUI_BUTTON) kann Standard- oder Abbrechen-Knopf sein", fn_));
             }

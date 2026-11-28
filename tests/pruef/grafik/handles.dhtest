@@ -40,7 +40,7 @@ PRINT "neu "; (c <> a)
 DHRT_FRAMES=3
 --- erwartet
 doppelt still
-MODEL_BBOX: dieses Modell wurde mit MODEL_FREE freigegeben
+MODEL_BBOX: das MODEL-Handle 0 wurde mit MODEL_FREE freigegeben
 MODEL_FREE: ungueltiges MODEL-Handle 99
 strahl -1.0
 b 1.0
@@ -138,7 +138,7 @@ PRINT "weiter"
 DHRT_FRAMES=3
 --- erwartet
 doppelt still
-SHADER_SET: dieser Shader wurde mit SHADER_FREE freigegeben
+SHADER_SET: das SHADER-Handle 0 wurde mit SHADER_FREE freigegeben
 SHADER_SET: ungueltiges SHADER-Handle 99
 POSTFX: ungueltiges SHADER-Handle 99
 weiter
@@ -169,7 +169,7 @@ PRINT "neu "; (g <> f)
 DHRT_FRAMES=3
 --- erwartet
 doppelt still
-SETFONT: diese Schrift wurde mit FONT_FREE freigegeben
+SETFONT: das FONT-Handle 0 wurde mit FONT_FREE freigegeben
 FONT_FREE: ungueltiges FONT-Handle -1
 neu TRUE
 
@@ -202,7 +202,7 @@ DHRT_FRAMES=3
 --- erwartet
 RENDERTARGET_FREE: in das Ziel wird gerade gezeichnet -- erst RENDERTARGET_END()
 doppelt still
-RENDERTARGET_BEGIN: dieses Render-Ziel wurde mit RENDERTARGET_FREE freigegeben
+RENDERTARGET_BEGIN: das RENDERTARGET-Handle 0 wurde mit RENDERTARGET_FREE freigegeben
 RENDERTARGET_FREE: ungueltiges RENDERTARGET-Handle -5
 
 === die render-ziele der gui sind keine handles des programms
@@ -251,4 +251,45 @@ FLIP()
 DHRT_FRAMES=3
 --- erwartet
 doppelt still
-ATLAS_DRAW: dieser Atlas wurde mit ATLAS_FREE freigegeben
+ATLAS_DRAW: das SPRITE_ATLAS-Handle 0 wurde mit ATLAS_FREE freigegeben
+
+=== eine fremde art wird an jedem handle-parameter erkannt
+' Bis 2026.54 trug rund 65 Parametern die Signatur keine Art: MODEL_FREE mit
+' einem Bild gab still das Modell 0 frei, SOUND_PLAY mit einem Bild spielte
+' Klang 0, GUI_LABEL_SET mit einem Fenster traf Widget 0 (Bericht 2, A1).
+IMPORT "g3d"
+IMPORT "imgfx"
+IMPORT "gui"
+SCREEN(160, 100, "t")
+DIM m AS INTEGER = MESH_CUBE(1, 1, 1)
+DIM b AS IMAGE = IMAGE_NEW(4, 4)
+DIM w AS GUI_WINDOW = GUI_WINDOW("w", 0, 0, 150, 90)
+DIM l AS GUI_WIDGET = GUI_LABEL(w, "x", 0, 0)
+TRY : MODEL_FREE(b) : PRINT "still" : CATCH e : PRINT e : END TRY
+TRY : SOUND_PLAY(b) : PRINT "still" : CATCH e : PRINT e : END TRY
+TRY : GUI_LABEL_SET(w, "selectable", 1) : PRINT "still" : CATCH e : PRINT e : END TRY
+PRINT TYPEOF(MESH_CUBE(1, 1, 1)); " "; TYPEOF(RENDERTARGET_NEW(8, 8)); " "; TYPEOF(GENTEX_RADIAL(4, 4, 0, 0)); " "; TYPEOF(AUDIO_TONE(440, 50))
+PRINT TYPEOF(GUI_TREETABLE(w, 0, 0, 60, 60)); " "; TYPEOF(GUI_POPOVER(l, 50, 50)); " "; TYPEOF(GUI_MENU(w, "Datei"))
+--- umgebung
+DHRT_FRAMES=2
+DHRT_NO_AUDIO=1
+--- erwartet
+MODEL_FREE: Argument 1 erwartet ein MODEL-Handle, erhalten ein IMAGE-Handle
+SOUND_PLAY: Argument 1 erwartet ein SOUND-Handle, erhalten ein IMAGE-Handle
+GUI_LABEL_SET: Argument 1 erwartet ein GUI_WIDGET-Handle, erhalten ein GUI_WINDOW-Handle
+MODEL RENDERTARGET IMAGE SOUND
+GUI_WIDGET GUI_WINDOW GUI_MENU
+
+=== die bilder aus einem gif tragen ihre art
+' IMAGE_LOAD_GIF liefert ein Feld von Bildern; bis 2026.54 waren seine
+' Elemente nackte INTEGER (Bericht 2, A2).
+IMPORT "imgfx"
+SCREEN(80, 60, "t")
+DIM b AS IMAGE = IMAGE_NEW(4, 4)
+IMAGE_SAVE(b, "a.png")
+DIM g AS ARRAY OF IMAGE : g = IMAGE_LOAD_GIF("a.png")
+PRINT LEN(g); " "; TYPEOF(g[0])
+--- umgebung
+DHRT_FRAMES=2
+--- erwartet
+1 IMAGE

@@ -1085,7 +1085,7 @@ impl Audio {
     /// Abtastwerte teilt Kira (`StaticSoundData` haelt sie in einem Arc).
     pub fn sound_kopie(&mut self, idx: i64, fn_: &str) -> Result<i64, String> {
         let data = self.slot(idx, fn_)?.data.clone()
-            .ok_or_else(|| format!("{}: Klang wurde freigegeben (SOUND_FREE)", fn_))?;
+            .ok_or_else(|| crate::handle::frei_meldung(fn_, "SOUND", idx, "SOUND_FREE"))?;
         Ok(self.push_slot(data, 1.0))
     }
 
@@ -1096,7 +1096,7 @@ impl Audio {
 
     pub fn sound_dauer(&self, idx: i64) -> Result<Duration, String> {
         let d = self.slot(idx, "SPEAK")?.data.as_ref()
-            .ok_or_else(|| "SPEAK: Klang wurde freigegeben (SOUND_FREE)".to_string())?;
+            .ok_or_else(|| crate::handle::frei_meldung("SPEAK", "SOUND", idx, "SOUND_FREE"))?;
         Ok(Duration::from_secs_f64(d.frames.len() as f64 / d.sample_rate.max(1) as f64))
     }
 
@@ -1109,7 +1109,7 @@ impl Audio {
     pub fn speech_play(&mut self, idx: i64, verzoegerung: Duration) -> Result<(), String> {
         let settings = StaticSoundSettings::new().start_time(StartTime::Delayed(verzoegerung));
         let data = self.slot(idx, "SPEAK")?.data.as_ref()
-            .ok_or_else(|| "SPEAK: Klang wurde freigegeben (SOUND_FREE)".to_string())?
+            .ok_or_else(|| crate::handle::frei_meldung("SPEAK", "SOUND", idx, "SOUND_FREE"))?
             .clone().with_settings(settings);
         let handle = self.speech_track.play(data).map_err(|e| format!("SPEAK: {}", kira_text(&e)))?;
         self.speech_handles.retain(|h| h.state() != PlaybackState::Stopped);
@@ -1145,13 +1145,16 @@ impl Audio {
         self.sounds.iter().filter(|s| s.data.is_some()).count() as i64
     }
 
+    /// Der Platz eines Klangs -- auch ein freigegebener (seine `data` ist
+    /// dann `None`; wer sie braucht, meldet `handle::frei_meldung`).
     fn slot(&self, idx: i64, fn_: &str) -> Result<&SoundSlot, String> {
-        self.sounds.get(idx as usize)
-            .ok_or_else(|| format!("{}: ungueltiges Handle {}", fn_, idx))
+        (idx >= 0).then(|| self.sounds.get(idx as usize)).flatten()
+            .ok_or_else(|| crate::handle::ungueltig(fn_, "SOUND", idx))
     }
     fn slot_mut(&mut self, idx: i64, fn_: &str) -> Result<&mut SoundSlot, String> {
+        if idx < 0 { return Err(crate::handle::ungueltig(fn_, "SOUND", idx)); }
         self.sounds.get_mut(idx as usize)
-            .ok_or_else(|| format!("{}: ungueltiges Handle {}", fn_, idx))
+            .ok_or_else(|| crate::handle::ungueltig(fn_, "SOUND", idx))
     }
 
     /// Startet einen Slot neu (stoppt die alte Instanz) mit gegebener
@@ -1240,12 +1243,10 @@ impl Audio {
     // ================= Clock (sample-genaues Musik-/Rhythmus-Timing) ======
 
     fn clock_slot(&self, idx: i64, fn_: &str) -> Result<&ClockSlot, String> {
-        self.clocks.get(idx as usize).and_then(|c| c.as_ref())
-            .ok_or_else(|| format!("{}: ungueltiges oder entferntes Uhr-Handle {}", fn_, idx))
+        crate::handle::griff(&self.clocks, idx, fn_, "AUDIO_CLOCK", "AUDIO_CLOCK_FREE")
     }
     fn clock_slot_mut(&mut self, idx: i64, fn_: &str) -> Result<&mut ClockSlot, String> {
-        self.clocks.get_mut(idx as usize).and_then(|c| c.as_mut())
-            .ok_or_else(|| format!("{}: ungueltiges oder entferntes Uhr-Handle {}", fn_, idx))
+        crate::handle::griff_mut(&mut self.clocks, idx, fn_, "AUDIO_CLOCK", "AUDIO_CLOCK_FREE")
     }
 
     /// AUDIO_CLOCK_NEW(ticks_per_second) -- neue Uhr, startet PAUSIERT (Kira-
@@ -1293,9 +1294,7 @@ impl Audio {
     }
 
     fn mod_slot_mut(&mut self, idx: i64, fn_: &str) -> Result<&mut ModSlot, String> {
-        self.mods.get_mut(idx.max(-1) as usize)
-            .and_then(|o| o.as_mut())
-            .ok_or_else(|| format!("{}: ungueltiges AUDIO_MOD-Handle", fn_))
+        crate::handle::griff_mut(&mut self.mods, idx, fn_, "AUDIO_MOD", "AUDIO_MOD_FREE")
     }
 
     pub fn lfo_set(&mut self, idx: i64, hz: Option<f64>, amp: Option<f64>,
@@ -1339,9 +1338,8 @@ schwingt von selbst und faehrt nicht zu einem Ziel".into()),
     }
 
     pub fn mod_remove(&mut self, idx: i64) -> Result<(), String> {
-        let slot = self.mods.get_mut(idx.max(-1) as usize)
-            .ok_or("AUDIO_MOD_REMOVE: ungueltiges AUDIO_MOD-Handle")?;
-        *slot = None;                  // Drop gibt den Modulator frei
+        // Drop gibt den Modulator frei; doppelt still (die Handle-Regel).
+        crate::handle::freigeben(&mut self.mods, idx, "AUDIO_MOD_REMOVE", "AUDIO_MOD")?;
         // Was er fuhr, bekommt wieder seinen festen Wert.
         let i = idx as usize;
         let weg: Vec<(String, String)> = self.mod_bindungen.iter()
@@ -1390,9 +1388,7 @@ schwingt von selbst und faehrt nicht zu einem Ziel".into()),
 
     fn modulate_binden(&mut self, bus: &str, target: &str, m: i64,
                        lo: f64, hi: f64) -> Result<(), String> {
-        let id = self.mods.get(m.max(-1) as usize).and_then(|o| o.as_ref())
-            .ok_or("AUDIO_MODULATE: ungueltiges AUDIO_MOD-Handle")?
-            .id();
+        let id = crate::handle::griff(&self.mods, m, "AUDIO_MODULATE", "AUDIO_MOD", "AUDIO_MOD_FREE")?.id();
         let (lo, hi) = (finite(lo, 0.0), finite(hi, 1.0));
         let t = target.to_ascii_lowercase();
         // Die Lautstaerke sitzt auf dem TRACK, nicht in der Effektkette --
@@ -1511,25 +1507,19 @@ resonance/reverb/distortion", other)),
     /// (AUDIO_PLAY_AT), startet danach nie mehr (Kira: WhenToStart::Never) --
     /// kein Crash, aber auch kein Nachtraeglich-Start.
     pub fn clock_remove(&mut self, idx: i64) -> Result<(), String> {
-        let slot = self.clocks.get_mut(idx as usize)
-            .ok_or_else(|| format!("AUDIO_CLOCK_REMOVE: ungueltiges Uhr-Handle {}", idx))?;
-        *slot = None;
-        Ok(())
+        crate::handle::freigeben(&mut self.clocks, idx, "AUDIO_CLOCK_REMOVE", "AUDIO_CLOCK").map(|_| ())
     }
 
     // ================= Listener/Emitter (raeumliches Audio) ===============
 
     fn listener_slot(&self, idx: i64, fn_: &str) -> Result<&ListenerHandle, String> {
-        self.listeners.get(idx as usize).and_then(|l| l.as_ref())
-            .ok_or_else(|| format!("{}: ungueltiges oder entferntes Listener-Handle {}", fn_, idx))
+        crate::handle::griff(&self.listeners, idx, fn_, "AUDIO_LISTENER", "AUDIO_LISTENER_FREE")
     }
     fn listener_slot_mut(&mut self, idx: i64, fn_: &str) -> Result<&mut ListenerHandle, String> {
-        self.listeners.get_mut(idx as usize).and_then(|l| l.as_mut())
-            .ok_or_else(|| format!("{}: ungueltiges oder entferntes Listener-Handle {}", fn_, idx))
+        crate::handle::griff_mut(&mut self.listeners, idx, fn_, "AUDIO_LISTENER", "AUDIO_LISTENER_FREE")
     }
     fn emitter_slot_mut(&mut self, idx: i64, fn_: &str) -> Result<&mut SpatialTrackHandle, String> {
-        self.emitters.get_mut(idx as usize).and_then(|e| e.as_mut())
-            .ok_or_else(|| format!("{}: ungueltiges oder entferntes Emitter-Handle {}", fn_, idx))
+        crate::handle::griff_mut(&mut self.emitters, idx, fn_, "AUDIO_EMITTER", "AUDIO_EMITTER_FREE")
     }
 
     /// AUDIO_LISTENER_NEW(x, y, z) -> AUDIO_LISTENER -- das "Ohr" der Szene
@@ -1558,10 +1548,7 @@ resonance/reverb/distortion", other)),
     /// keine sinnvolle Panning-Berechnung mehr (kein Crash, aber undefiniert
     /// -- vor dem Entfernen erst alle abhaengigen Emitter entfernen).
     pub fn listener_remove(&mut self, idx: i64) -> Result<(), String> {
-        let slot = self.listeners.get_mut(idx as usize)
-            .ok_or_else(|| format!("AUDIO_LISTENER_REMOVE: ungueltiges Listener-Handle {}", idx))?;
-        *slot = None;
-        Ok(())
+        crate::handle::freigeben(&mut self.listeners, idx, "AUDIO_LISTENER_REMOVE", "AUDIO_LISTENER").map(|_| ())
     }
 
     /// AUDIO_EMITTER_NEW(listener, x, y, z[, min_dist[, max_dist]]) ->
@@ -1589,10 +1576,7 @@ resonance/reverb/distortion", other)),
     /// AUDIO_EMITTER_REMOVE -- wie bei Clock/Listener: Kira entfernt spatiale
     /// Sub-Tracks nur per Handle-Drop.
     pub fn emitter_remove(&mut self, idx: i64) -> Result<(), String> {
-        let slot = self.emitters.get_mut(idx as usize)
-            .ok_or_else(|| format!("AUDIO_EMITTER_REMOVE: ungueltiges Emitter-Handle {}", idx))?;
-        *slot = None;
-        Ok(())
+        crate::handle::freigeben(&mut self.emitters, idx, "AUDIO_EMITTER_REMOVE", "AUDIO_EMITTER").map(|_| ())
     }
 
     /// AUDIO_PLAY_ON(sound, emitter[, loops[, volume[, fade_in_ms[, easing$]]]])
@@ -1897,7 +1881,7 @@ resonance/reverb/distortion", other)),
     fn spieldaten(&self, idx: i64, fn_: &str, endlos: bool) -> Result<StaticSoundData, String> {
         let s = self.slot(idx, fn_)?;
         let data = s.data.as_ref()
-            .ok_or_else(|| format!("{}: Sound {} wurde freigegeben (SOUND_FREE)", fn_, idx))?;
+            .ok_or_else(|| crate::handle::frei_meldung(fn_, "SOUND", idx, "SOUND_FREE"))?;
         Ok(if endlos { s.schleife.as_ref().unwrap_or(data) } else { data }.clone())
     }
 
@@ -2017,7 +2001,7 @@ resonance/reverb/distortion", other)),
         let (src_frames, src_sr) = {
             let s = self.slot(quelle, "AUDIO_SOUND_MIX")?;
             let d = s.data.as_ref()
-                .ok_or("AUDIO_SOUND_MIX: die Quelle wurde bereits mit SOUND_FREE freigegeben")?;
+                .ok_or_else(|| crate::handle::frei_meldung("AUDIO_SOUND_MIX", "SOUND", quelle, "SOUND_FREE"))?;
             (d.frames.clone(), d.sample_rate)
         };
         let (gl, gr, mono) = match pan {
@@ -2031,7 +2015,7 @@ resonance/reverb/distortion", other)),
         let v = vol as f32;
         let z = self.slot_mut(ziel, "AUDIO_SOUND_MIX")?;
         let d = z.data.as_mut()
-            .ok_or("AUDIO_SOUND_MIX: das Ziel wurde bereits mit SOUND_FREE freigegeben")?;
+            .ok_or_else(|| crate::handle::frei_meldung("AUDIO_SOUND_MIX", "SOUND", ziel, "SOUND_FREE"))?;
         let dst_sr = d.sample_rate;
         let start = (offset_ms / 1000.0 * dst_sr as f64).round() as usize;
         // Der Puffer ist ein Arc: solange niemand sonst ihn haelt (der Klang
@@ -2073,7 +2057,7 @@ resonance/reverb/distortion", other)),
         }
         let z = self.slot_mut(idx, "AUDIO_SOUND_NORMALIZE")?;
         let d = z.data.as_mut()
-            .ok_or("AUDIO_SOUND_NORMALIZE: dieser Klang wurde bereits mit SOUND_FREE freigegeben")?;
+            .ok_or_else(|| crate::handle::frei_meldung("AUDIO_SOUND_NORMALIZE", "SOUND", idx, "SOUND_FREE"))?;
         let peak = d.frames.iter().fold(0.0f32, |m, f| m.max(f.left.abs()).max(f.right.abs()));
         if peak <= 0.0 { return Ok(1.0); }
         let faktor = spitze as f32 / peak;
@@ -2134,10 +2118,9 @@ resonance/reverb/distortion", other)),
         if anzahl < 1 || anzahl > 100_000 {
             return Err("AUDIO_SOUND_WAVE: anzahl muss zwischen 1 und 100000 liegen".into());
         }
-        let slot = self.sounds.get(idx as usize)
-            .ok_or_else(|| format!("AUDIO_SOUND_WAVE: ungueltiges SOUND-Handle {}", idx))?;
+        let slot = self.slot(idx, "AUDIO_SOUND_WAVE")?;
         let data = slot.data.as_ref()
-            .ok_or("AUDIO_SOUND_WAVE: dieser Klang wurde bereits mit SOUND_FREE freigegeben")?;
+            .ok_or_else(|| crate::handle::frei_meldung("AUDIO_SOUND_WAVE", "SOUND", idx, "SOUND_FREE"))?;
         let frames = &data.frames;
         let n = frames.len();
         if n == 0 { return Ok(vec![0.0; anzahl as usize]); }
@@ -2171,10 +2154,9 @@ resonance/reverb/distortion", other)),
         if bits != 8 && bits != 16 {
             return Err("AUDIO_SAVE_WAV: bits muss 8 oder 16 sein".into());
         }
-        let slot = self.sounds.get(idx as usize)
-            .ok_or_else(|| format!("AUDIO_SAVE_WAV: ungueltiges SOUND-Handle {}", idx))?;
+        let slot = self.slot(idx, "AUDIO_SAVE_WAV")?;
         let data = slot.data.as_ref()
-            .ok_or("AUDIO_SAVE_WAV: dieser Klang wurde bereits mit SOUND_FREE freigegeben")?;
+            .ok_or_else(|| crate::handle::frei_meldung("AUDIO_SAVE_WAV", "SOUND", idx, "SOUND_FREE"))?;
         let sr = data.sample_rate;
         // Stereo nur, wenn die Kanaele sich unterscheiden -- AUDIO_TONE & Co.
         // legen denselben Wert auf beide, und eine doppelt so grosse Datei
@@ -2232,10 +2214,9 @@ resonance/reverb/distortion", other)),
     /// Abtastrate uebernommen. Vorher ging das nur ueber AUDIO_SAVE_WAV +
     /// SAMPLE_LOAD, also ueber eine Zwischendatei und 16 Bit.
     pub fn sample_from_sound(&mut self, idx: i64) -> Result<i64, String> {
-        let slot = self.sounds.get(idx as usize)
-            .ok_or_else(|| format!("SAMPLE_FROM_SOUND: ungueltiges SOUND-Handle {}", idx))?;
+        let slot = self.slot(idx, "SAMPLE_FROM_SOUND")?;
         let data = slot.data.as_ref()
-            .ok_or("SAMPLE_FROM_SOUND: dieser Klang wurde bereits mit SOUND_FREE freigegeben")?;
+            .ok_or_else(|| crate::handle::frei_meldung("SAMPLE_FROM_SOUND", "SOUND", idx, "SOUND_FREE"))?;
         let sr = data.sample_rate;
         let mono: Vec<f32> = data.frames.iter().map(|f| (f.left + f.right) * 0.5).collect();
         if mono.is_empty() { return Err("SAMPLE_FROM_SOUND: der Klang ist leer".into()); }
@@ -2247,13 +2228,7 @@ resonance/reverb/distortion", other)),
 
     /// Die Handle-Regel fuer Samples (CLAUDE.md, Handles).
     fn sample_griff(&self, idx: i64, fn_: &str) -> Result<usize, String> {
-        if idx < 0 || idx as usize >= self.samples.len() {
-            return Err(format!("{}: ungueltiges SAMPLE-Handle {}", fn_, idx));
-        }
-        if self.sample_frei[idx as usize] {
-            return Err(format!("{}: dieses Sample wurde mit SAMPLE_FREE freigegeben", fn_));
-        }
-        Ok(idx as usize)
+        crate::handle::griff_merker(fn_, "SAMPLE", "SAMPLE_FREE", idx, &self.sample_frei)
     }
 
     /// SAMPLE_FREE: die Daten freigeben. Still, auch doppelt. Was schon
@@ -2484,8 +2459,7 @@ resonance/reverb/distortion", other)),
     /// AUDIO_VOICE_COUNT(sound): wie viele Stimmen dieses Klangs gerade
     /// klingen (AUDIO_PLAY_VOICE und AUDIO_PLAY_AT legen weitere an).
     pub fn voice_count(&self, idx: i64) -> Result<i64, String> {
-        let s = self.sounds.get(idx as usize).filter(|_| idx >= 0)
-            .ok_or_else(|| format!("AUDIO_VOICE_COUNT: ungueltiges Handle {}", idx))?;
+        let s = self.slot(idx, "AUDIO_VOICE_COUNT")?;
         Ok(s.instanzen().filter(|(h, st)| self.instanz_zustand(h, st) == 1).count() as i64)
     }
     pub fn busy_channels(&self) -> i64 {

@@ -34,7 +34,7 @@ impl<'p> Vm<'p> {
                 if ms <= 0 { return Err("TIMER_EVERY: ms muss > 0 sein".into()); }
                 Value::Int(self.timers.every(ms, t_func(a, 1, "TIMER_EVERY")?))
             }
-            "timer_cancel" => { self.timers.cancel(t_int(a, 0, "TIMER_CANCEL")?); Value::Nil }
+            "timer_cancel" => { self.timers.cancel(t_int(a, 0, "TIMER_CANCEL")?)?; Value::Nil }
             "timer_active" => Value::Bool(self.timers.active(t_int(a, 0, "TIMER_ACTIVE")?)),
             "timer_count" => Value::Int(self.timers.count()),
             "timer_clear" => { self.timers.clear(); Value::Nil }

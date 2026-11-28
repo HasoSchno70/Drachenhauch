@@ -541,7 +541,7 @@ PROCESS_KILL(VAL(srv[1]))
 TRUE
 0
 TRUE
-HTTP_READY: einen Auftrag 0 gibt es nicht -- nie gestartet, schon abgeholt oder abgebrochen
+HTTP_READY: das HTTP_JOB-Handle 0 ist schon abgeholt oder abgebrochen
 ende
 
 === nummern werden nicht neu vergeben

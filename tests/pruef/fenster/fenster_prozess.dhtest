@@ -51,7 +51,7 @@ DHRT_FRAMES=1
 WINDOW_OPEN: Datei 'gibtsnicht.dh' nicht gefunden (Pfad relativ zum laufenden Programm)
 WINDOW_SEND: eine Nachricht ist EINE Zeile -- kein Zeilenumbruch darin (schick zwei Nachrichten oder JSON)
 PARENT_SEND: dieses Programm wurde nicht mit WINDOW_OPEN gestartet -- es hat keine Eltern (PARENT_ALIVE() sagt das ohne Fehler)
-WINDOW_SEND: Fenster 0 gibt es nicht (mehr)
+WINDOW_SEND: das CHILD_WINDOW-Handle 0 wurde mit WINDOW_CLOSE geschlossen
 
 === tausend nachrichten in einem schub
 ' Der Kanal selbst ist schnell: 1000 Nachrichten gehen in unter einer Sekunde hin

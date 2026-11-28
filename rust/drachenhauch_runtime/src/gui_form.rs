@@ -753,7 +753,7 @@ impl Gui {
     pub fn to_json(&self, h: i64) -> Result<String, String> {
         let win = self.windows.get(h as usize)
             .filter(|w| w.alive)
-            .ok_or("GUI_SAVE/GUI_TO_JSON: ungueltiges GUI_WINDOW-Handle")?;
+            .ok_or_else(|| crate::handle::ungueltig("GUI_SAVE/GUI_TO_JSON", "GUI_WINDOW", h))?;
         let widgets: Vec<serde_json::Value> =
             win.widgets.iter().filter(|w| w.alive).map(|w| self.widget_json(w)).collect();
         // Untermenues werden VERSCHACHTELT geschrieben (`items` am Eintrag),

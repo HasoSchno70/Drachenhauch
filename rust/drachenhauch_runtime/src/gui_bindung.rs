@@ -652,7 +652,7 @@ impl Gui {
     pub fn panel_add(&mut self, h: i64, kind: i64) -> Result<(), String> {
         let (wi, pi) = self.panel_pruefen(h, "GUI_PANEL_ADD")?;
         let (kw, ki) = Self::dec_widget(kind);
-        if self.wdg(kind, "GUI_PANEL_ADD").is_err() { return Err("GUI_PANEL_ADD: ungueltiges GUI_WIDGET-Handle".into()); }
+        if self.wdg(kind, "GUI_PANEL_ADD").is_err() { return Err(crate::handle::ungueltig("GUI_PANEL_ADD", "GUI_WIDGET", kind)); }
         if kw != wi { return Err("GUI_PANEL_ADD: das Widget liegt in einem anderen Fenster".into()); }
         if ki == pi { return Err("GUI_PANEL_ADD: ein Panel kann sich nicht selbst aufnehmen".into()); }
         if self.windows[kw].widgets[ki].panel.is_some() {
@@ -968,7 +968,7 @@ impl Gui {
         let w = match self.windows.get(wi) {
             Some(w) if w.alive => w,
             Some(_) => return Ok(()),          // zerstoert -- Handle bleibt gueltig
-            None => return Err("GUI_DRAW_WINDOW: ungueltiges GUI_WINDOW-Handle".into()),
+            None => return Err(crate::handle::ungueltig("GUI_DRAW_WINDOW", "GUI_WINDOW", h)),
         };
         if !w.visible { return Ok(()); }
         if w.nativ != 0 {

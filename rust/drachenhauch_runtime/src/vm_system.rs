@@ -257,10 +257,7 @@ impl<'p> Vm<'p> {
     /// unbekannte oder schon geschlossene Nummer.
     pub(super) fn prozess(&mut self, a: &[Value], fn_: &str) -> R<&mut crate::prozess::Prozess> {
         let id = bi_int(a, 0, fn_)?;
-        if id >= 0 {
-            if let Some(Some(p)) = self.prozesse.get_mut(id as usize) { return Ok(p); }
-        }
-        Err(format!("{}: Prozess {} gibt es nicht (nie gestartet oder schon PROCESS_CLOSE)", fn_, id))
+        crate::handle::griff_mut(&mut self.prozesse, id, fn_, "PROCESS", "PROCESS_CLOSE")
     }
 
     /// Hintergrund-Auftraege (WP H): SHELL_START, DB_QUERY_START und TASK_START.
@@ -332,8 +329,7 @@ impl<'p> Vm<'p> {
             "process_kill" => { self.prozess(a, "PROCESS_KILL")?.beenden(); Value::Nil }
             "process_front" => Value::Bool(self.prozess(a, "PROCESS_FRONT")?.nach_vorn()),
             "process_close" => {
-                let id = bi_int(a, 0, "PROCESS_CLOSE")?;
-                if id >= 0 { if let Some(platz) = self.prozesse.get_mut(id as usize) { *platz = None; } }
+                crate::handle::freigeben(&mut self.prozesse, bi_int(a, 0, "PROCESS_CLOSE")?, "PROCESS_CLOSE", "PROCESS")?;
                 Value::Nil
             }
             // ===== Sprachdienste fuer Editoren in Drachenhauch (lsp.rs, in-Prozess) =====
@@ -635,7 +631,7 @@ impl<'p> Vm<'p> {
                          TASK_READY({}) fragen", id, id)),
                 }
             }
-            "task_cancel" => { self.task_auftraege.abbrechen(bi_int(a, 0, "TASK_CANCEL")?); Value::Nil }
+            "task_cancel" => { self.task_auftraege.abbrechen(bi_int(a, 0, "TASK_CANCEL")?, "TASK_CANCEL")?; Value::Nil }
             "task_pending" => Value::Int(self.task_auftraege.offen()),
 
             "shell_ready" => Value::Bool(self.shell_auftraege.fertig(bi_int(a, 0, "SHELL_READY")?, "SHELL_READY")?),
@@ -666,7 +662,7 @@ impl<'p> Vm<'p> {
                 if !a.is_empty() { return Err(format!("SHELL_ERR$: erwartet 0 Argumente, erhalten {}", a.len())); }
                 Value::str_rc(&self.shell_letzter_fehler)
             }
-            "shell_cancel" => { self.shell_auftraege.abbrechen(bi_int(a, 0, "SHELL_CANCEL")?); Value::Nil }
+            "shell_cancel" => { self.shell_auftraege.abbrechen(bi_int(a, 0, "SHELL_CANCEL")?, "SHELL_CANCEL")?; Value::Nil }
             "shell_pending" => Value::Int(self.shell_auftraege.offen()),
             _ => return self.try_hintergrund_db(name, a),
         };

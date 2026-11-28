@@ -7,7 +7,7 @@ c = DB_OPEN(":memory:")
 DB_CLOSE(c)
 DB_EXEC(c, "SELECT 1")
 --- fehler
-DB_EXEC: ungueltiges/geschlossenes DB_CONN-Handle 0
+DB_EXEC: das DB_CONN-Handle 0 wurde mit DB_CLOSE geschlossen
 
 === ein ergebnis doppelt schliessen ist still
 ' Die Handle-Regel (CLAUDE.md): Freigeben ist still, auch doppelt -- bis
@@ -197,7 +197,7 @@ r = DB_QUERY(c, "SELECT 1")
 DB_CLOSE_RESULT(r)
 PRINT DB_NEXT(r)
 --- fehler
-DB_NEXT: das Ergebnis wurde mit DB_CLOSE_RESULT geschlossen
+DB_NEXT: das DB_RESULT-Handle 0 wurde mit DB_CLOSE_RESULT geschlossen
 
 
 === get buffer reads a blob byte for byte

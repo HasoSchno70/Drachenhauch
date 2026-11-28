@@ -1152,9 +1152,9 @@ impl<'p> Vm<'p> {
             assert_geprueft: 0,
             assert_fehler: 0,
             assert_sammeln: false,
-            shell_auftraege: Default::default(),
+            shell_auftraege: crate::hintergrund::Auftraege::neu("SHELL_JOB"),
             prozesse: Vec::new(),
-            task_auftraege: Default::default(),
+            task_auftraege: crate::hintergrund::Auftraege::neu("TASK_JOB"),
             fenster: Default::default(), eltern: None, eltern_geprueft: false,
             shell_letzter_code: 0,
             shell_letzter_fehler: String::new(),
@@ -1188,7 +1188,7 @@ impl<'p> Vm<'p> {
             #[cfg(feature = "db")]
             db_results: Vec::new(),
             #[cfg(feature = "db")]
-            db_auftraege: Default::default(),
+            db_auftraege: crate::hintergrund::Auftraege::neu("DB_JOB"),
             #[cfg(feature = "net")]
             tcp_listeners: Vec::new(),
             #[cfg(feature = "net")]
@@ -1224,7 +1224,7 @@ impl<'p> Vm<'p> {
             #[cfg(feature = "http")]
             http_timeout: 10_000,
             #[cfg(feature = "http")]
-            http_abrufe: crate::html::Abrufe::default(),
+            http_abrufe: crate::html::Abrufe::neu("HTTP_JOB"),
             #[cfg(feature = "midi")]
             midi_ins: Vec::new(),
             #[cfg(all(feature = "video", feature = "graphics"))]
@@ -2276,10 +2276,7 @@ impl<'p> Vm<'p> {
         } else {
             panik_fangen(name, a.len(), || self.builtin_rufen_innen(name, a, merk))?
         };
-        match v {
-            Value::Int(n) if liefert != 0 && n >= 0 => Ok(Value::Handle((liefert - 1) as u16, n)),
-            v => Ok(v),
-        }
+        Ok(crate::handle::taggen(v, liefert))
     }
 
     fn builtin_rufen_innen(&mut self, name: &str, a: &[Value], merk: &std::cell::Cell<u8>) -> R<Value> {
@@ -4513,15 +4510,13 @@ impl<'p> Vm<'p> {
         self.scene_stack.last_mut().ok_or_else(|| "Scene-Stack ist leer - SCENE_PUSH oder SCENE_SWITCH zuerst".to_string())
     }
 
-    /// Gemeinsamer Handle-Lookup fuer die Netz-/Hardware-Module (db/net/serial/
-    /// usb/bt): `vec[idx]` als `Some(_)`, sonst ein einheitlich formatierter
-    /// Fehler `"{modul}: {was} {idx}"`. `was` traegt bewusst den vollen,
-    /// modulspezifischen Wortlaut (z.B. "getrenntes BT_HANDLE" vs.
-    /// "geschlossenes DB_CONN-Handle") -- nur das Lookup-Skelett war dupliziert.
+    /// Gemeinsamer Handle-Lookup fuer die Netz-/Geraete-Module: `vec[idx]`
+    /// nach der Handle-Regel (`handle::griff`): eine Nummer, die es nie gab,
+    /// und eine geschlossene melden verschiedene Saetze, mit der Art, wie
+    /// TYPEOF sie nennt, und dem Befehl, der schliesst.
     #[cfg(any(feature = "db", feature = "net", feature = "serial", feature = "usb", feature = "bt"))]
-    fn handle_get<'a, T>(vec: &'a [Option<T>], idx: i64, modul: &str, was: &str) -> R<&'a T> {
-        vec.get(idx as usize).and_then(|o| o.as_ref())
-            .ok_or_else(|| format!("{}: {} {}", modul, was, idx))
+    fn handle_get<'a, T>(vec: &'a [Option<T>], idx: i64, fn_: &str, art: &str, frei: &str) -> R<&'a T> {
+        crate::handle::griff(vec, idx, fn_, art, frei)
     }
     /// Ist der Platz schon freigegeben (es gab ihn, jetzt ist er leer)? Dann
     /// ist ein weiteres Freigeben still (die Handle-Regel, CLAUDE.md) -- ein
@@ -4533,9 +4528,8 @@ impl<'p> Vm<'p> {
     // Ohne Feature-Gate: `pdf` und `xlsx` brauchen denselben Helfer und
     // haengen an keinem Feature -- ein Konsolenprogramm soll eine Rechnung
     // schreiben koennen, ohne dass das Netz mit eingebaut ist.
-    fn handle_get_mut<'a, T>(vec: &'a mut [Option<T>], idx: i64, modul: &str, was: &str) -> R<&'a mut T> {
-        vec.get_mut(idx as usize).and_then(|o| o.as_mut())
-            .ok_or_else(|| format!("{}: {} {}", modul, was, idx))
+    fn handle_get_mut<'a, T>(vec: &'a mut [Option<T>], idx: i64, fn_: &str, art: &str, frei: &str) -> R<&'a mut T> {
+        crate::handle::griff_mut(vec, idx, fn_, art, frei)
     }
 
 }

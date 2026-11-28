@@ -2002,7 +2002,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "spell_free" => {
             arity!(1);
-            crate::rechtschreibung::freigeben(need_int(&a[0], "SPELL_FREE")?);
+            crate::rechtschreibung::freigeben(need_int(&a[0], "SPELL_FREE")?)?;
             Ok(Value::Nil)
         }
         "crc32" => { arity!(1); Ok(Value::Int(crc32(need_str(&a[0], "CRC32")?.as_bytes()) as i64)) }
@@ -3048,7 +3048,10 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         #[cfg(feature = "physik")]
         "phys3d_remove" => {
             arity!(2);
-            phys3d_h(&a[0], "PHYS3D_REMOVE")?.borrow_mut().remove(need_int(&a[1], "PHYS3D_REMOVE")?);
+            let k = need_int(&a[1], "PHYS3D_REMOVE")?;
+            if !phys3d_h(&a[0], "PHYS3D_REMOVE")?.borrow_mut().remove(k) {
+                return err(format!("PHYS3D_REMOVE: einen Koerper {} gibt es in dieser Welt nicht", k));
+            }
             Ok(Value::Nil)
         }
         #[cfg(feature = "physik")]
@@ -3219,7 +3222,10 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         #[cfg(feature = "physik")]
         "phys2d_remove" => {
             arity!(2);
-            phys2d_h(&a[0], "PHYS2D_REMOVE")?.borrow_mut().remove(need_int(&a[1], "PHYS2D_REMOVE")?);
+            let k = need_int(&a[1], "PHYS2D_REMOVE")?;
+            if !phys2d_h(&a[0], "PHYS2D_REMOVE")?.borrow_mut().remove(k) {
+                return err(format!("PHYS2D_REMOVE: einen Koerper {} gibt es in dieser Welt nicht", k));
+            }
             Ok(Value::Nil)
         }
         // Gelenke: ein Scharnier um einen Punkt der Welt, ein Seil zwischen
@@ -6086,7 +6092,7 @@ fn phys2d_h<'a>(v: &'a Value, fn_: &str) -> Result<&'a Rc<RefCell<crate::physics
 fn phys3d_koerper(w: &crate::physics3d::Phys3dWorld, v: &Value, fn_: &str) -> Result<i64, String> {
     let idx = need_int(v, fn_)?;
     if w.gibt_es(idx) { return Ok(idx); }
-    Err(format!("{}: einen Koerper {} gibt es nicht -- nie angelegt oder mit PHYS3D_REMOVE entfernt", fn_, idx))
+    Err(format!("{}: einen Koerper {} gibt es nicht -- nie angelegt oder mit PHYS3D_BODY_FREE entfernt", fn_, idx))
 }
 
 /// Die Nummer eines Koerpers, den es gibt -- sonst eine Meldung statt der
@@ -6095,7 +6101,7 @@ fn phys3d_koerper(w: &crate::physics3d::Phys3dWorld, v: &Value, fn_: &str) -> Re
 fn phys2d_koerper(w: &crate::physics2d::Phys2dWorld, v: &Value, fn_: &str) -> Result<i64, String> {
     let idx = need_int(v, fn_)?;
     if w.gibt_es(idx) { return Ok(idx); }
-    Err(format!("{}: einen Koerper {} gibt es nicht -- nie angelegt oder mit PHYS2D_REMOVE entfernt (PHYS2D_BODY_EXISTS fragt danach)", fn_, idx))
+    Err(format!("{}: einen Koerper {} gibt es nicht -- nie angelegt oder mit PHYS2D_BODY_FREE entfernt (PHYS2D_BODY_EXISTS fragt danach)", fn_, idx))
 }
 
 fn astar_xy(g: &crate::astar::AStarGrid, x: &Value, y: &Value, fn_: &str) -> Result<(), String> {

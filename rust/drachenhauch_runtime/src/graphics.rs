@@ -26,23 +26,18 @@ extern "C" {
 use raylib::core::shaders::RaylibShader;   // get_shader_location auf Shader
 use raylib::core::texture::RaylibRenderTexture2D;   // .texture() auf RenderTexture2D
 
+/// Die Handle-Regel (CLAUDE.md, Handles) fuer eine Art mit Freigabe: einen
+/// Platz, den es nie gab, und einen freigegebenen melden verschiedene Saetze
+/// (`handle::griff_merker`, dieselben wie bei allen Arten).
+fn griff(fn_: &str, art: &str, frei_befehl: &str, h: i64, frei: &[bool]) -> Result<usize, String> {
+    crate::handle::griff_merker(fn_, art, frei_befehl, h, frei)
+}
+
 /// Shader aus Quelltext, so wie raylib ihn liefert: scheitert das Uebersetzen,
 /// ist es raylibs Vorgabe-Shader. sola-raylib meldet dafuer ein `Err` ohne
 /// Shader; die Aufrufer hier pruefen selbst (`id == 0`, Vorgabe-Shader,
 /// `is_shader_valid`) und brauchen den Shader auch im Fehlerfall -- so wie
 /// `load_shader_from_memory` von raylib-rs 6.0 ihn lieferte.
-/// Die Handle-Regel (CLAUDE.md, Handles) fuer eine Art mit Freigabe: einen
-/// Platz, den es nie gab, und einen freigegebenen melden verschiedene Saetze.
-fn griff(fn_: &str, art: &str, was: &str, frei_befehl: &str, h: i64, frei: &[bool]) -> Result<usize, String> {
-    if h < 0 || h as usize >= frei.len() {
-        return Err(format!("{}: ungueltiges {}-Handle {}", fn_, art, h));
-    }
-    if frei[h as usize] {
-        return Err(format!("{}: {} wurde mit {} freigegeben", fn_, was, frei_befehl));
-    }
-    Ok(h as usize)
-}
-
 fn shader_aus_quelltext(vs: Option<&str>, fs: Option<&str>) -> Shader {
     let vs = vs.map(|t| std::ffi::CString::new(t).unwrap_or_default());
     let fs = fs.map(|t| std::ffi::CString::new(t).unwrap_or_default());
@@ -2818,7 +2813,7 @@ impl Graphics {
     /// gui, die mit ihr zeichnet, bekommt die eingebaute zu sehen.
     pub fn font_free(&mut self, h: i64) -> Result<(), String> {
         if h >= 0 && (h as usize) < self.font_frei.len() && self.font_frei[h as usize] { return Ok(()); }
-        let i = griff("FONT_FREE", "FONT", "diese Schrift", "FONT_FREE", h, &self.font_frei)?;
+        let i = griff("FONT_FREE", "FONT", "FONT_FREE", h, &self.font_frei)?;
         // Die Schnitte, die aus ihr geladen wurden, gehoeren ihr.
         let schnitte: Vec<i64> = self.schnitte.iter()
             .filter(|((b, _), (v, _))| *b == h && *v != h).map(|(_, (v, _))| *v).collect();
@@ -2964,7 +2959,7 @@ impl Graphics {
     pub fn rendertarget_free(&mut self, idx: i64) -> Result<(), String> {
         if idx >= 0 && self.rt_frei.contains(&(idx as usize)) { return Ok(()); }
         if idx < 0 || !self.rt_eigene.contains(&(idx as usize)) {
-            return Err(format!("RENDERTARGET_FREE: ungueltiges RENDERTARGET-Handle {}", idx));
+            return Err(crate::handle::ungueltig("RENDERTARGET_FREE", "RENDERTARGET", idx));
         }
         let i = idx as usize;
         if self.active_rt == Some(i) {
@@ -3002,10 +2997,10 @@ impl Graphics {
     fn check_rt(&self, idx: i64, fn_: &str) -> Result<usize, String> {
         let i = idx as usize;
         if idx < 0 || i >= self.render_targets.len() || !self.rt_eigene.contains(&i) {
-            return Err(format!("{}: ungueltiges RENDERTARGET-Handle {}", fn_, idx));
+            return Err(crate::handle::ungueltig(fn_, "RENDERTARGET", idx));
         }
         if self.rt_frei.contains(&i) {
-            return Err(format!("{}: dieses Render-Ziel wurde mit RENDERTARGET_FREE freigegeben", fn_));
+            return Err(crate::handle::frei_meldung(fn_, "RENDERTARGET", idx, "RENDERTARGET_FREE"));
         }
         Ok(i)
     }
@@ -3679,7 +3674,7 @@ impl Graphics {
     /// gehoeren dem Bild bzw. dem Licht, nicht dem Modell.
     pub fn model_free(&mut self, idx: i64) -> Result<(), String> {
         if idx < 0 || idx as usize >= self.models.len() {
-            return Err(format!("MODEL_FREE: ungueltiges MODEL-Handle {}", idx));
+            return Err(crate::handle::ungueltig("MODEL_FREE", "MODEL", idx));
         }
         let i = idx as usize;
         if self.model_frei[i] { return Ok(()); }
@@ -3710,7 +3705,7 @@ impl Graphics {
     fn check_anim(&self, set: i64, idx: i64, fn_: &str) -> Result<(usize, usize), String> {
         let s = set as usize;
         if set < 0 || s >= self.model_anims.len() {
-            return Err(format!("{}: ungueltiges ANIM_SET-Handle {}", fn_, set));
+            return Err(crate::handle::ungueltig(fn_, "MODEL_ANIMS", set));
         }
         let cnt = self.model_anims[s].len() as i64;
         if idx < 0 || idx >= cnt {
@@ -3722,7 +3717,7 @@ impl Graphics {
     pub fn anim_count(&self, set: i64) -> Result<i64, String> {
         let s = set as usize;
         if set < 0 || s >= self.model_anims.len() {
-            return Err(format!("MODEL_ANIM_COUNT: ungueltiges ANIM_SET-Handle {}", set));
+            return Err(crate::handle::ungueltig("MODEL_ANIM_COUNT", "MODEL_ANIMS", set));
         }
         Ok(self.model_anims[s].len() as i64)
     }
@@ -3894,10 +3889,10 @@ impl Graphics {
     fn check_model(&self, idx: i64, fn_: &str) -> Result<usize, String> {
         let i = idx as usize;
         if idx < 0 || i >= self.models.len() {
-            return Err(format!("{}: ungueltiges MODEL-Handle {}", fn_, idx));
+            return Err(crate::handle::ungueltig(fn_, "MODEL", idx));
         }
         if self.model_frei[i] {
-            return Err(format!("{}: dieses Modell wurde mit MODEL_FREE freigegeben", fn_));
+            return Err(crate::handle::frei_meldung(fn_, "MODEL", idx, "MODEL_FREE"));
         }
         Ok(i)
     }
@@ -4670,18 +4665,18 @@ impl Graphics {
         i as i64
     }
     pub fn light_set_pos(&mut self, idx: i64, x: f32, y: f32, z: f32) -> Result<(), String> {
-        let l = self.lights.get_mut(idx as usize).ok_or("LIGHT_SET_POS: ungueltiger Licht-Index")?;
+        let l = (idx >= 0).then(|| self.lights.get_mut(idx as usize)).flatten().ok_or_else(|| crate::handle::ungueltig("LIGHT_SET_POS", "LIGHT", idx))?;
         if l.kind == 0 { l.target = [x, y, z]; } else { l.pos = [x, y, z]; }
         Ok(())
     }
     pub fn light_set_color(&mut self, idx: i64, col_: i64) -> Result<(), String> {
         let v = col_ as u32;
-        let l = self.lights.get_mut(idx as usize).ok_or("LIGHT_SET_COLOR: ungueltiger Licht-Index")?;
+        let l = (idx >= 0).then(|| self.lights.get_mut(idx as usize)).flatten().ok_or_else(|| crate::handle::ungueltig("LIGHT_SET_COLOR", "LIGHT", idx))?;
         l.color = [((v >> 16) & 0xFF) as f32 / 255.0, ((v >> 8) & 0xFF) as f32 / 255.0, (v & 0xFF) as f32 / 255.0, 1.0];
         Ok(())
     }
     pub fn light_set_enabled(&mut self, idx: i64, on: bool) -> Result<(), String> {
-        let l = self.lights.get_mut(idx as usize).ok_or("LIGHT_SET_ENABLED: ungueltiger Licht-Index")?;
+        let l = (idx >= 0).then(|| self.lights.get_mut(idx as usize)).flatten().ok_or_else(|| crate::handle::ungueltig("LIGHT_SET_ENABLED", "LIGHT", idx))?;
         l.enabled = on;
         Ok(())
     }
@@ -5816,7 +5811,7 @@ impl Graphics {
     /// Handle pruefen: -1 = eingebaute Schrift, sonst eine geladene.
     fn font_handle_ok(&self, h: i64, fn_: &str) -> Result<(), String> {
         if h == -1 { return Ok(()); }
-        griff(fn_, "FONT", "diese Schrift", "FONT_FREE", h, &self.font_frei).map(|_| ())
+        griff(fn_, "FONT", "FONT_FREE", h, &self.font_frei).map(|_| ())
     }
 
     /// FONT_HAS_GLYPH: hat die Schrift selbst ein Zeichen dafuer? Dieselbe
@@ -5968,9 +5963,9 @@ impl Graphics {
     /// anderen haelt, sucht an der falschen Stelle.
     fn tex_fehler(&self, idx: i64, fn_: &str) -> String {
         if idx >= 0 && (idx as usize) < self.textures.len() && self.tex_frei[idx as usize] {
-            format!("{}: dieses Bild wurde mit IMAGE_FREE freigegeben", fn_)
+            crate::handle::frei_meldung(fn_, "IMAGE", idx, "IMAGE_FREE")
         } else {
-            format!("{}: ungueltiges IMAGE-Handle {}", fn_, idx)
+            crate::handle::ungueltig(fn_, "IMAGE", idx)
         }
     }
 
@@ -7061,7 +7056,7 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     /// anderer Atlas es noch braucht). Still, auch doppelt.
     pub fn atlas_free(&mut self, idx: i64) -> Result<(), String> {
         if idx >= 0 && (idx as usize) < self.atlas_frei.len() && self.atlas_frei[idx as usize] { return Ok(()); }
-        let i = griff("ATLAS_FREE", "ATLAS", "dieser Atlas", "ATLAS_FREE", idx, &self.atlas_frei)?;
+        let i = griff("ATLAS_FREE", "SPRITE_ATLAS", "ATLAS_FREE", idx, &self.atlas_frei)?;
         self.atlas_frei[i] = true;
         self.atlases[i].frames.clear();
         let tex = self.atlases[i].tex_idx;
@@ -7072,7 +7067,7 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     pub fn atlas_draw(&mut self, atlas: i64, name: &str, x: i32, y: i32, flip_h: bool,
                       flip_v: bool, tint: Option<i64>) -> Result<(), String> {
         let (tex, sx, sy, sw, sh) = {
-            let k = griff("ATLAS_DRAW", "ATLAS", "dieser Atlas", "ATLAS_FREE", atlas, &self.atlas_frei)?;
+            let k = griff("ATLAS_DRAW", "SPRITE_ATLAS", "ATLAS_FREE", atlas, &self.atlas_frei)?;
             let a = &self.atlases[k];
             let &(sx, sy, sw, sh) = a.frames.get(name)
                 .ok_or_else(|| format!("ATLAS_DRAW: Sprite '{}' nicht im Atlas", name))?;
@@ -8466,9 +8461,9 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     /// Ein Shader-Handle des Programms (nicht der eigene Nebel-Shader).
     fn check_shader(&self, h: i64, fn_: &str) -> Result<usize, String> {
         if self.nebel_sh > 0 && h == self.nebel_sh - 1 {
-            return Err(format!("{}: ungueltiges SHADER-Handle {}", fn_, h));
+            return Err(crate::handle::ungueltig(fn_, "SHADER", h));
         }
-        griff(fn_, "SHADER", "dieser Shader", "SHADER_FREE", h, &self.shader_frei)
+        griff(fn_, "SHADER", "SHADER_FREE", h, &self.shader_frei)
     }
 
     /// SHADER_FREE: still, auch doppelt. Laeuft er als POSTFX, ist der aus.

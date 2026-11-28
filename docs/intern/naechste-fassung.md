@@ -250,6 +250,38 @@ die Reste aus `docs/intern/inkonsistenzen-runtime.md`, Zweig
   die gui selbst anlegt (Zoom, native Fenster) -- das Programm zeichnete in
   deren Puffer; jetzt meldet es „ungueltiges RENDERTARGET-Handle n“ wie
   `RENDERTARGET_FREE`.
+* **Handles, eine Regel überall.** Eine Nummer, die es nie gab, an einen
+  Freigeber ist ein Fehler -- bis 2026.54 schwiegen 28 davon (`DB_CLOSE`,
+  `PDF_CLOSE`, `XLSX_CLOSE`, `SMTP_CLOSE`, `NET_CLOSE`, `NET_CLOSE_LISTENER`,
+  `NET_UDP_CLOSE`, `HTTPD_STOP`, `MQTT_CLOSE`/`_DISCONNECT`, `WS_STOP`,
+  `OSC_CLOSE`, `MIDI_IN/OUT_CLOSE`, `SERIAL_CLOSE`, `MODBUS_CLOSE`,
+  `GPIO/I2C/SPI_CLOSE`, `FIRMATA_CLOSE`, `USB_CLOSE`, `PROCESS_CLOSE`,
+  `TASK/SHELL/DB_QUERY/HTTP_CANCEL`, `SPELL_FREE`, `TIMER_CANCEL`,
+  `PHYS2D/3D_REMOVE`). Doppelt freigeben bleibt still.
+* Ein ungültiges Handle meldet sich überall gleich: „`NAME: ungueltiges
+  PDF-Handle 7`“ (es gab es nie) und „`NAME: das PDF-Handle 0 wurde mit
+  PDF_CLOSE geschlossen`“ (bzw. `… freigegeben`, `… gestoppt`,
+  `… abgebrochen`). Bis 2026.54 gab es rund 25 Wortlaute
+  („ungueltiges/geschlossenes DB_CONN-Handle“, „Uhr-Handle“, „Klang wurde
+  freigegeben“, „ein Auftrag n gibt es nicht“, „Prozess n gibt es nicht“,
+  „0 ist kein Woerterbuch“ …); wer im `CATCH` den Text vergleicht, prüft nach.
+* `NET_IS_CONNECTED`, `WS_CONNECTED`, `MQTT_IS_CONNECTED`, `SERIAL_IS_OPEN`,
+  `FIRMATA_IS_OPEN`, `BT_IS_CONNECTED`: nach dem Schließen `FALSE`, eine
+  Nummer, die es nie gab, ist ein Fehler. Vorher je Modul anders (NET und WS
+  meldeten auch nach dem Schließen einen Fehler, SERIAL und FIRMATA sagten
+  auch bei nie vergebenen Nummern FALSE).
+* Neue Handle-Arten: `FONT`, `SHADER`, `RENDERTARGET`, `MODEL`, `MODEL_ANIMS`,
+  `LIGHT`, `GUI_MENU`, `GUI_MENU_ITEM`, `PROCESS`, `CHILD_WINDOW`, `SPELL_DICT`,
+  `TIMER_HANDLE`, `TASK_JOB`, `SHELL_JOB`, `DB_JOB`, `HTTP_JOB`. `TYPEOF` nennt
+  sie (vorher INTEGER), und ein Handle einer anderen Art ist ein Fehler.
+  Ebenso an rund 250 Parametern, die bis 2026.54 keine Art trugen
+  (`SOUND_PLAY`, alle `AUDIO_*(ch)`, `PDF_IMAGE`, `IMAGE_DRAW_IMAGE`, 42
+  gui-Befehle …): `MODEL_FREE` mit einem Bild gab still das Modell 0 frei.
+  Erzeuger wie `AUDIO_TONE`, `GENTEX_RADIAL`, `GUI_TREETABLE`, `GUI_POPOVER`,
+  `GUI_DIALOG` liefern ihre Art, die Bilder aus `IMAGE_LOAD_GIF` auch. Eine
+  INTEGER-Variable hält weiter die Nummer.
+* `PHYS2D_BODY_*` und `PHYS3D_*` nennen in der Meldung den neuen Namen
+  `PHYS2D_BODY_FREE`/`PHYS3D_BODY_FREE` statt `PHYS2D_REMOVE`.
 * Der Sprachserver übersteht eine URI mit einer kaputten Prozent-Folge vor
   einem Umlaut (`%aÄ`); bis 2026.54 beendete sie `dhrt lsp`.
 

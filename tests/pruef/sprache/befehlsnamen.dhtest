@@ -171,7 +171,7 @@ END TRY
 --- umgebung
 DH_OHNE_AUDIO=1
 --- erwartet
-AUDIO_CLOCK_TICKS: ungueltiges oder entferntes Uhr-Handle 0
+AUDIO_CLOCK_TICKS: das AUDIO_CLOCK-Handle 0 wurde mit AUDIO_CLOCK_FREE freigegeben
 
 === eine verbindung schliessen heisst _CLOSE
 ' BT und MQTT brauchen ein Geraet bzw. einen Broker; der Hover der alten
@@ -287,7 +287,7 @@ DHRT_NO_AUDIO=1
 --- erwartet
 uebersetzt
 musik ok
-AUDIO_SET_VOLUME: ungueltiges Handle 7
+AUDIO_SET_VOLUME: ungueltiges SOUND-Handle 7
 
 === font_set nimmt font wie setfont, handle bleibt gueltig
 TRY

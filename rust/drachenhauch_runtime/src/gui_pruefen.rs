@@ -166,7 +166,7 @@ impl Gui {
     /// ("" = nichts gefunden); ohne Fenster alle sichtbaren Fenster.
     pub fn a11y_check(&self, nur: Option<i64>) -> Result<String, String> {
         if let Some(h) = nur {
-            if h < 0 || h as usize >= self.windows.len() { return Err("GUI_A11Y_CHECK$: ungueltiges GUI_WINDOW-Handle".into()); }
+            if h < 0 || h as usize >= self.windows.len() { return Err(crate::handle::ungueltig("GUI_A11Y_CHECK$", "GUI_WINDOW", h)); }
         }
         let mut zeilen = Vec::new();
         for wi in 0..self.windows.len() {

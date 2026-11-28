@@ -447,12 +447,10 @@ Zuweisung an '.{}' bei NIL-Referenz{}	Assignment to '.{}' on a NIL reference{}
 Zuweisung an '.{}' bei nicht-Objekt ({})	Assignment to '.{}' on a non-object ({})
 {} ist unveraenderlich: '.{}' laesst sich lesen, aber nicht setzen -- einen neuen Wert bauen, etwa v = {}_NEW(...)	{} is immutable: '.{}' can be read but not set -- build a new value, e.g. v = {}_NEW(...)
 {} hat kein Teil '{}' -- es gibt {}	{} has no component '{}' -- there are {}
-{}: einen Koerper {} gibt es nicht -- nie angelegt oder mit PHYS3D_REMOVE entfernt	{}: there is no body {} -- never created or removed with PHYS3D_REMOVE
-{}: einen Auftrag {} gibt es nicht -- nie gestartet, schon abgeholt oder abgebrochen	{}: there is no task {} -- never started, already collected or cancelled
+{}: einen Koerper {} gibt es nicht -- nie angelegt oder mit PHYS3D_BODY_FREE entfernt	{}: there is no body {} -- never created or removed with PHYS3D_BODY_FREE
 GFX_PUSH: mehr als 64 Ebenen -- fehlt ein GFX_POP?	GFX_PUSH: more than 64 levels -- is a GFX_POP missing?
 AUDIO_PUSH: mehr als 64 Ebenen -- fehlt ein AUDIO_POP?	AUDIO_PUSH: more than 64 levels -- is an AUDIO_POP missing?
-{}: Klang wurde freigegeben (SOUND_FREE)	{}: the sound has been freed (SOUND_FREE)
-{}: einen Koerper {} gibt es nicht -- nie angelegt oder mit PHYS2D_REMOVE entfernt (PHYS2D_BODY_EXISTS fragt danach)	{}: there is no body {} -- never created or removed with PHYS2D_REMOVE (PHYS2D_BODY_EXISTS asks)
+{}: einen Koerper {} gibt es nicht -- nie angelegt oder mit PHYS2D_BODY_FREE entfernt (PHYS2D_BODY_EXISTS fragt danach)	{}: there is no body {} -- never created or removed with PHYS2D_BODY_FREE (PHYS2D_BODY_EXISTS asks)
 {}: ein Koerper kann nicht mit sich selbst verbunden werden ({})	{}: a body cannot be joined to itself ({})
 {}: die Laenge muss 0 oder mehr sein, nicht {}	{}: the length must be 0 or more, not {}
 {}: die Kurve ist ein Name wie "out_quad" oder eine Funktion, nicht {}	{}: the curve is a name like "out_quad" or a function, not {}
@@ -640,7 +638,6 @@ TASK_START: dieses Lambda traegt Werte aus seiner Umgebung mit, und ein Auftrag 
 {}: nur ARRAY OF INTEGER/FLOAT/STRING	{}: only ARRAY OF INTEGER/FLOAT/STRING
 {}: nicht-INTEGER-Element	{}: an element that is not an INTEGER
 {}: Dimension {} ausserhalb	{}: dimension {} out of range
-{}: Index ausserhalb	{}: index out of range
 {}: Index {} ausserhalb (0..{})	{}: index {} out of range (0..{})
 {}: Index {} liegt ausserhalb (Laenge {})	{}: index {} is out of range (length {})
 {}: Groesse darf nicht negativ sein	{}: the size must not be negative
@@ -673,7 +670,6 @@ __closure: erwartet den Funktionsnamen	__closure: expected the function name
 unerwartete Zahlendarstellung {}	unexpected number format {}
 {}: Breite zu gross (max. {})	{}: width too large (at most {})
 {}: Genauigkeit zu gross (max. {})	{}: precision too large (at most {})
-{}: %{} erwartet Zahl	{}: %{} expects a number
 {}: unbekannter Spezifizierer %{}	{}: unknown specifier %{}
 {}: ungueltiger Codepoint {}	{}: invalid code point {}
 {}: die Markierungen duerfen nicht leer sein	{}: the markers must not be empty
@@ -884,13 +880,6 @@ erhalten {}, erwartet {}	got {}, expected {}
 {}: bits muss 1..16 sein	{}: bits must be 1..16
 {}: vol muss 0..4 sein	{}: vol must be 0..4
 # ---------------------------------------------------------------- Laufzeit: Handles, Stapel, Zustand
-ungueltiges/geschlossenes {}-Handle	invalid/closed {} handle
-ungueltiges/geschlossenes {}	invalid/closed {}
-ungueltiges/gestopptes HTTPD-Handle	invalid/stopped HTTPD handle
-ungueltiges/getrenntes BT_HANDLE	invalid/disconnected BT_HANDLE
-{}: ungueltiges DB_RESULT-Handle {}	{}: invalid DB_RESULT handle {}
-{}: das Ergebnis wurde mit DB_CLOSE_RESULT geschlossen	{}: the result was closed with DB_CLOSE_RESULT
-{}: ungueltiges oder freigegebenes VIDEO {}	{}: invalid or freed VIDEO {}
 {}: Stack ist bereits leer	{}: the stack is already empty
 {}: der Stapel ist leer -- zu jedem AUDIO_POP gehoert ein AUDIO_PUSH	{}: the stack is empty -- every AUDIO_POP needs an AUDIO_PUSH
 {}: der Stapel ist leer -- zu jedem GFX_POP gehoert ein GFX_PUSH	{}: the stack is empty -- every GFX_POP needs a GFX_PUSH
@@ -916,7 +905,6 @@ Action '{}' nicht gebunden	action '{}' is not bound
 {}: die laufende Datei ist unbekannt -- Auftraege gibt es nur bei `dhrt run <datei.dh>`	{}: the running file is unknown -- tasks only exist with `dhrt run <file.dh>`
 {}: eigenen Programmpfad nicht gefunden: {}	{}: own program path not found: {}
 {}: '{}' laesst sich nicht starten: {}	{}: '{}' cannot be started: {}
-{}: Prozess {} gibt es nicht (nie gestartet oder schon PROCESS_CLOSE)	{}: process {} does not exist (never started or already PROCESS_CLOSE)
 {}: ein Feld von Argumenten muss aus Texten bestehen	{}: an array of arguments must consist of texts
 {}: die Umgebung muss aus Texten bestehen ('{}')	{}: the environment must consist of texts ('{}')
 {}: dieses Programm wurde nicht mit WINDOW_OPEN gestartet -- es hat keine Eltern (PARENT_ALIVE() sagt das ohne Fehler)	{}: this program was not started with WINDOW_OPEN -- it has no parent (PARENT_ALIVE() tells that without an error)
@@ -1127,8 +1115,6 @@ PROCESS_WRITE: '{}' nimmt nichts mehr an: {}	PROCESS_WRITE: '{}' accepts nothing
 {}: die Gegenseite ist weg	{}: the other side is gone
 WINDOW_OPEN: Datei '{}' nicht gefunden (Pfad relativ zum laufenden Programm)	WINDOW_OPEN: file '{}' not found (path relative to the running program)
 WINDOW_OPEN: kein freier Port auf 127.0.0.1: {}	WINDOW_OPEN: no free port on 127.0.0.1: {}
-{}: ungueltiges Fenster {}	{}: invalid window {}
-{}: Fenster {} gibt es nicht (mehr)	{}: window {} does not exist (any more)
 Windows hat das Symbol nicht angenommen	Windows did not accept the icon
 Windows hat die Mitteilung nicht angenommen	Windows did not accept the notification
 ein Tray-Symbol gibt es in diesem Bau nicht (Feature tray)	this build has no tray icon (feature tray)
@@ -1216,35 +1202,23 @@ Audio-Geraet konnte nicht initialisiert werden: {}	Audio device could not be ini
 SFX-Bus konnte nicht angelegt werden: {}	SFX bus could not be created: {}
 Musik-Bus konnte nicht angelegt werden: {}	Music bus could not be created: {}
 Sprach-Bus konnte nicht angelegt werden: {}	Speech bus could not be created: {}
-{}: ungueltiges Handle {}	{}: invalid handle {}
-{}: ungueltiges oder entferntes Uhr-Handle {}	{}: invalid or removed clock handle {}
-{}: ungueltiges AUDIO_MOD-Handle	{}: invalid AUDIO_MOD handle
 AUDIO_LFO_SET: dieses Handle ist ein Tweener, kein LFO	AUDIO_LFO_SET: this handle is a tweener, not an LFO
 AUDIO_LFO_WAVEFORM: dieses Handle ist ein Tweener, kein LFO	AUDIO_LFO_WAVEFORM: this handle is a tweener, not an LFO
 AUDIO_TWEENER_TO: dieses Handle ist ein LFO, kein Tweener -- ein LFO schwingt von selbst und faehrt nicht zu einem Ziel	AUDIO_TWEENER_TO: this handle is an LFO, not a tweener -- an LFO oscillates by itself and does not move to a target
-AUDIO_MOD_REMOVE: ungueltiges AUDIO_MOD-Handle	AUDIO_MOD_REMOVE: invalid AUDIO_MOD handle
-AUDIO_MODULATE: ungueltiges AUDIO_MOD-Handle	AUDIO_MODULATE: invalid AUDIO_MOD handle
 AUDIO_MODULATE: unbekannter Bus '{}' -- erwartet sfx/music/master	AUDIO_MODULATE: unknown bus '{}' -- expected sfx/music/master
 AUDIO_MODULATE: unbekanntes Ziel '{}' -- erwartet volume/pan/filter/resonance/reverb/distortion	AUDIO_MODULATE: unknown target '{}' -- expected volume/pan/filter/resonance/reverb/distortion
 AUDIO_CLOCK_NEW: Uhr konnte nicht angelegt werden (Limit erreicht?): {}	AUDIO_CLOCK_NEW: clock could not be created (limit reached?): {}
-AUDIO_CLOCK_REMOVE: ungueltiges Uhr-Handle {}	AUDIO_CLOCK_REMOVE: invalid clock handle {}
-{}: ungueltiges oder entferntes Listener-Handle {}	{}: invalid or removed listener handle {}
-{}: ungueltiges oder entferntes Emitter-Handle {}	{}: invalid or removed emitter handle {}
 AUDIO_LISTENER_NEW: Listener konnte nicht angelegt werden (Limit erreicht?): {}	AUDIO_LISTENER_NEW: listener could not be created (limit reached?): {}
-AUDIO_LISTENER_REMOVE: ungueltiges Listener-Handle {}	AUDIO_LISTENER_REMOVE: invalid listener handle {}
 AUDIO_EMITTER_NEW: Emitter konnte nicht angelegt werden (Limit erreicht?): {}	AUDIO_EMITTER_NEW: emitter could not be created (limit reached?): {}
-AUDIO_EMITTER_REMOVE: ungueltiges Emitter-Handle {}	AUDIO_EMITTER_REMOVE: invalid emitter handle {}
 AUDIO_NOTE: release_ms muss <= 60000 sein	AUDIO_NOTE: release_ms must be <= 60000
 AUDIO_SOUND_MIX: ziel und quelle sind derselbe Klang	AUDIO_SOUND_MIX: target and source are the same sound
 AUDIO_SOUND_NORMALIZE: spitze muss > 0 und <= 1 sein	AUDIO_SOUND_NORMALIZE: peak must be > 0 and <= 1
 AUDIO_SOUND_WAVE: anzahl muss zwischen 1 und 100000 liegen	AUDIO_SOUND_WAVE: count must be between 1 and 100000
-AUDIO_SOUND_WAVE: ungueltiges SOUND-Handle {}	AUDIO_SOUND_WAVE: invalid SOUND handle {}
 AUDIO_SAVE_WAV: bits muss 8 oder 16 sein	AUDIO_SAVE_WAV: bits must be 8 or 16
-AUDIO_SAVE_WAV: ungueltiges SOUND-Handle {}	AUDIO_SAVE_WAV: invalid SOUND handle {}
 AUDIO_SAVE_WAV: '{}' liess sich nicht schreiben -- {}	AUDIO_SAVE_WAV: '{}' could not be written -- {}
 SAMPLE_LOAD: Sample ist leer	SAMPLE_LOAD: sample is empty
-{}: ungueltiges SAMPLE-Handle {}	{}: invalid SAMPLE handle {}
 {}: ungueltiges {}-Handle {}	{}: invalid {} handle {}
+{}: ungueltiges {} {}	{}: invalid {} {}
 SAMPLE_NOTE: release_ms muss <= 60000 sein	SAMPLE_NOTE: release_ms must be <= 60000
 SAMPLE_PLAY: ungueltige Tonhoehe	SAMPLE_PLAY: invalid pitch
 AUDIO_MUSIC_PLAY: Modul konnte nicht gestartet werden	AUDIO_MUSIC_PLAY: module could not be started
@@ -1252,22 +1226,11 @@ AUDIO_MUSIC_SEEK: MOD-/XM-Musik laesst sich nicht auf eine Sekunde setzen (ihre 
 AUDIO_MUSIC_SEEK: es laeuft keine Musik -- erst AUDIO_MUSIC_PLAY()	AUDIO_MUSIC_SEEK: no music is playing -- call AUDIO_MUSIC_PLAY() first
 # ---------------------------------------------------------------- Grafik (Runde 3)
 LOADFONT: unbekannter Schriftblock '{}' -- bekannt sind {} (oder eine Zeichenkette mit den gewuenschten Zeichen)	LOADFONT: unknown font block '{}' -- known are {} (or a string with the characters you want)
-{}: ungueltiges RENDERTARGET-Handle {}	{}: invalid RENDERTARGET handle {}
 LOADMODEL: '{}' nicht ladbar: {}	LOADMODEL: '{}' cannot be loaded: {}
 MODEL_LOAD_ANIMS: '{}' enthaelt keine Animationen	MODEL_LOAD_ANIMS: '{}' contains no animations
-{}: ungueltiges ANIM_SET-Handle {}	{}: invalid ANIM_SET handle {}
-MODEL_ANIM_COUNT: ungueltiges ANIM_SET-Handle {}	MODEL_ANIM_COUNT: invalid ANIM_SET handle {}
 {}: '{}' muss eine endliche Zahl > 0 sein, erhalten {}	{}: '{}' must be a finite number > 0, got {}
 MESH_CUBICMAP: eine Karte von {}x{} Punkten ist zu gross (hoechstens eine Million)	MESH_CUBICMAP: a map of {}x{} pixels is too large (at most one million)
-{}: ungueltiges MODEL-Handle {}	{}: invalid MODEL handle {}
-MODEL_FREE: ungueltiges MODEL-Handle {}	MODEL_FREE: invalid MODEL handle {}
-{}: dieses Modell wurde mit MODEL_FREE freigegeben	{}: this model was released with MODEL_FREE
 {}: {} wurde mit {} freigegeben	{}: {} was released with {}
-dieser Shader	this shader
-diese Schrift	this font
-dieser Atlas	this atlas
-{}: dieses Render-Ziel wurde mit RENDERTARGET_FREE freigegeben	{}: this render target was released with RENDERTARGET_FREE
-{}: dieses Sample wurde mit SAMPLE_FREE freigegeben	{}: this sample was released with SAMPLE_FREE
 RENDERTARGET_FREE: in das Ziel wird gerade gezeichnet -- erst RENDERTARGET_END()	RENDERTARGET_FREE: the target is being drawn into -- first RENDERTARGET_END()
 LOADMODEL: '{}' laesst sich nicht als Modell lesen (gelesen werden OBJ, GLTF/GLB, IQM, VOX und M3D)	LOADMODEL: '{}' cannot be read as a model (read are OBJ, GLTF/GLB, IQM, VOX and M3D)
 SHADER_LOAD: der Shader laesst sich nicht uebersetzen -- die Meldung des Grafiktreibers steht davor	SHADER_LOAD: the shader does not compile -- the graphics driver's message comes before this
@@ -1279,9 +1242,6 @@ LIGHT_ENV_HDR: Cubemap-Shader nicht ladbar (auf dieser Grafik-Schnittstelle nich
 LIGHT_ENV_HDR: Prefilter-Shader nicht ladbar	LIGHT_ENV_HDR: prefilter shader cannot be loaded
 LIGHT_ENV_HDR: BRDF-Shader nicht ladbar	LIGHT_ENV_HDR: BRDF shader cannot be loaded
 SKYBOX_IMAGE: ein Bild von {}x{} ist keine Cubemap -- erwartet ein Kreuz (4:3 oder 3:4) oder einen Streifen aus sechs Feldern (6:1 oder 1:6)	SKYBOX_IMAGE: an image of {}x{} is not a cubemap -- expected a cross (4:3 or 3:4) or a strip of six faces (6:1 or 1:6)
-LIGHT_SET_POS: ungueltiger Licht-Index	LIGHT_SET_POS: invalid light index
-LIGHT_SET_COLOR: ungueltiger Licht-Index	LIGHT_SET_COLOR: invalid light index
-LIGHT_SET_ENABLED: ungueltiger Licht-Index	LIGHT_SET_ENABLED: invalid light index
 DRAWIMAGE9: die Raender duerfen nicht negativ sein	DRAWIMAGE9: the borders must not be negative
 IMAGE_FROM_BUFFER: die Bytes sind kein bekanntes Bildformat (PNG, JPG, BMP, GIF, QOI, DDS)	IMAGE_FROM_BUFFER: the bytes are not a known image format (PNG, JPG, BMP, GIF, QOI, DDS)
 IMAGE_FROM_BUFFER: {} liess sich nicht lesen ({})	IMAGE_FROM_BUFFER: {} could not be read ({})
@@ -1296,7 +1256,6 @@ LOADFONT_SDF: Font nicht ladbar: {}	LOADFONT_SDF: font cannot be loaded: {}
 LOADFONT_SDF: Font '{}' nicht ladbar (keine TrueType-/OpenType-Schrift, die raylib lesen kann)	LOADFONT_SDF: font '{}' cannot be loaded (not a TrueType/OpenType font raylib can read)
 LOADFONT_SDF: der Schrift-Shader liess sich nicht uebersetzen	LOADFONT_SDF: the font shader could not be compiled
 FONT_TO_IMAGE: die Zeichen {}..{} gehen nicht -- hoechstens 256, das erste nicht nach dem letzten (so viele liest LOADFONT_IMAGE)	FONT_TO_IMAGE: the characters {}..{} do not work -- at most 256, the first not after the last (that is how many LOADFONT_IMAGE reads)
-{}: ungueltiges IMAGE-Handle {}	{}: invalid IMAGE handle {}
 IMAGE_CONVOLVE: Kern muss quadratisch sein (9 = 3x3, 25 = 5x5, ...), hat aber {} Werte	IMAGE_CONVOLVE: the kernel must be square (9 = 3x3, 25 = 5x5, ...), but has {} values
 IMAGE_CONVOLVE: Kern-Seitenlaenge muss ungerade sein (3, 5, 7, ...), ist {}	IMAGE_CONVOLVE: the kernel side must be odd (3, 5, 7, ...), is {}
 IMAGE_DITHER: nur 5,6,5,0 (RGB565) / 5,5,5,1 (RGB5551) / 4,4,4,4 (RGBA4444) moeglich -- bekam {},{},{},{}	IMAGE_DITHER: only 5,6,5,0 (RGB565) / 5,5,5,1 (RGB5551) / 4,4,4,4 (RGBA4444) are possible -- got {},{},{},{}
@@ -1344,12 +1303,9 @@ GUI_SCALE: Faktor muss zwischen 0.5 und 4.0 liegen	GUI_SCALE: the factor must be
 GUI_SCALE: erst den Massstab setzen, dann Fenster und Widgets anlegen (bereits angelegte werden nicht umgerechnet)	GUI_SCALE: set the scale first, then create windows and widgets (existing ones are not converted)
 {}: ungueltiges GUI_WINDOW-Handle	{}: invalid GUI_WINDOW handle
 {}: ungueltiges GUI_WIDGET-Handle	{}: invalid GUI_WIDGET handle
-GUI_DIALOG_TEXT: ungueltiges GUI_WINDOW-Handle	GUI_DIALOG_TEXT: invalid GUI_WINDOW handle
 GUI_DIALOG_TEXT: das Fenster ist kein Dialog (GUI_PROMPT)	GUI_DIALOG_TEXT: the window is not a dialog (GUI_PROMPT)
 GUI_DIALOG_TEXT: dieser Dialog hat kein Eingabefeld (nur GUI_PROMPT)	GUI_DIALOG_TEXT: this dialog has no input field (only GUI_PROMPT)
-GUI_WINDOW_MODAL: ungueltiges Fenster-Handle {}	GUI_WINDOW_MODAL: invalid window handle {}
 GUI_WINDOW_MODAL: ein Dialog ist schon modal	GUI_WINDOW_MODAL: a dialog is already modal
-GUI_ANSWER: ungueltiges GUI_WINDOW-Handle	GUI_ANSWER: invalid GUI_WINDOW handle
 GUI_ANSWER: das Fenster ist kein Dialog (GUI_DIALOG/GUI_PROMPT)	GUI_ANSWER: the window is not a dialog (GUI_DIALOG/GUI_PROMPT)
 GUI_PICKED_COLOR: das Widget ist kein GUI_COLORPICKER	GUI_PICKED_COLOR: the widget is not a GUI_COLORPICKER
 GUI_SET_PICKED_COLOR: das Widget ist kein GUI_COLORPICKER	GUI_SET_PICKED_COLOR: the widget is not a GUI_COLORPICKER
@@ -1387,8 +1343,6 @@ GUI_WINDOW_GLOW: die Dauer muss groesser als 0 ms sein	GUI_WINDOW_GLOW: the dura
 {}: richtung ist rechts, links, unten oder oben (nicht '{}')	{}: richtung is rechts, links, unten or oben (not '{}')
 {}: unbekannter Schluessel '{}' (bekannt: {})	{}: unknown key '{}' (known: {})
 GUI_WINDOW_ZOOM: nur fuer ein Fenster im Entwurfsmodus (GUI_WINDOW_DESIGN) -- es nimmt sonst Eingaben an, und die Maus traefe daneben	GUI_WINDOW_ZOOM: only for a window in design mode (GUI_WINDOW_DESIGN) -- otherwise it takes input, and the mouse would miss
-GUI_WINDOW_GET_ZOOM: ungueltiges GUI_WINDOW-Handle	GUI_WINDOW_GET_ZOOM: invalid GUI_WINDOW handle
-GUI_WINDOW_CLOSED: ungueltiges GUI_WINDOW-Handle	GUI_WINDOW_CLOSED: invalid GUI_WINDOW handle
 GUI_SPLITTER: orientation muss "v"/"vertical" oder "h"/"horizontal" sein	GUI_SPLITTER: orientation must be "v"/"vertical" or "h"/"horizontal"
 {}: Eintrag {} gibt es nicht ({} Eintraege)	{}: there is no entry {} ({} entries)
 GUI_TOOLBAR_CHECKABLE: Eintrag {} ist kein Knopf	GUI_TOOLBAR_CHECKABLE: entry {} is not a button
@@ -1444,20 +1398,15 @@ GUI_WIZARD_SET_STEP: Schritt {} gibt es nicht	GUI_WIZARD_SET_STEP: there is no s
 GUI_SET_TIME: '{}' ist keine Uhrzeit (HH:MM oder HH:MM:SS)	GUI_SET_TIME: '{}' is not a time of day (HH:MM or HH:MM:SS)
 GUI_SET_TIME: '{}' liegt ausserhalb von 00:00:00 bis 23:59:59	GUI_SET_TIME: '{}' is outside 00:00:00 to 23:59:59
 {}: erwartet GUI_MENU/GUI_CONTEXT	{}: expects GUI_MENU/GUI_CONTEXT
-{}: ungueltiges Menue-Handle	{}: invalid menu handle
 {}: erwartet einen Menue-Eintrag (von GUI_MENU_ITEM)	{}: expects a menu item (from GUI_MENU_ITEM)
-{}: ungueltiges Eintrags-Handle	{}: invalid item handle
 GUI_MENU_ENABLE: eine Trennlinie laesst sich nicht schalten	GUI_MENU_ENABLE: a separator cannot be switched
 GUI_MENU_CHECKED: erwartet einen Menue-Eintrag	GUI_MENU_CHECKED: expects a menu item
-GUI_MENU_CHECKED: ungueltiges Eintrags-Handle	GUI_MENU_CHECKED: invalid item handle
 GUI_ON_CHANGE: nur fuer slider, textinput, textarea, checkbox, table, radio, dropdown, listbox, spinner, splitter oder tree	GUI_ON_CHANGE: only for slider, textinput, textarea, checkbox, table, radio, dropdown, listbox, spinner, splitter or tree
 GUI_SKIN: unbekannte Widget-Art '{}'	GUI_SKIN: unknown widget kind '{}'
 GUI_SET_COLOR: role muss bg/fg/border/accent/hover/pressed sein	GUI_SET_COLOR: role must be bg/fg/border/accent/hover/pressed
 GUI_STYLE_SET: prop muss bg/fg/border/accent/hover/pressed/font/font_size sein	GUI_STYLE_SET: prop must be bg/fg/border/accent/hover/pressed/font/font_size
 GUI_APPLY_STYLE: unbekannter Style '{}'	GUI_APPLY_STYLE: unknown style '{}'
 {}: ungueltiges GUI_WINDOW-Handle {}	{}: invalid GUI_WINDOW handle {}
-GUI_WINDOW_WIDGET_COUNT: ungueltiges GUI_WINDOW-Handle	GUI_WINDOW_WIDGET_COUNT: invalid GUI_WINDOW handle
-GUI_WINDOW_WIDGET: ungueltiges GUI_WINDOW-Handle	GUI_WINDOW_WIDGET: invalid GUI_WINDOW handle
 GUI_SET_ALIGN: '{}' unbekannt -- links, mitte oder rechts	GUI_SET_ALIGN: '{}' unknown -- links, mitte or rechts
 GUI_SET_ALIGN: nur Beschriftung, Knopf, Textfeld und Textbereich haben eine Ausrichtung	GUI_SET_ALIGN: only labels, buttons, text fields and text areas have an alignment
 GUI_SET_WRAP: breite muss >= 0 sein (0 = aus)	GUI_SET_WRAP: width must be >= 0 (0 = off)
@@ -1466,15 +1415,12 @@ GUI_TEXTINPUT_SET: das Widget ist kein GUI_TEXTINPUT	GUI_TEXTINPUT_SET: the widg
 GUI_TEXTINPUT_SET: maxlaenge muss >= 0 sein (0 = frei)	GUI_TEXTINPUT_SET: maxlaenge must be >= 0 (0 = unlimited)
 GUI_TEXTINPUT_SET: zahlen ist 0 (frei), 1 (ganze Zahl), 2 (Kommazahl) oder 3 (Geldbetrag in Cent)	GUI_TEXTINPUT_SET: zahlen is 0 (any), 1 (whole number), 2 (decimal number) or 3 (amount of money in cents)
 GUI_ON_ENTER: nur ein Textfeld (GUI_TEXTINPUT) meldet Enter	GUI_ON_ENTER: only a text field (GUI_TEXTINPUT) reports Enter
-{}: ungueltiges Fenster-Handle {}	{}: invalid window handle {}
-{}: ungueltiges Widget-Handle {}	{}: invalid widget handle {}
 {}: nur ein Knopf (GUI_BUTTON) kann Standard- oder Abbrechen-Knopf sein	{}: only a button (GUI_BUTTON) can be the default or cancel button
 GUI_LAYOUT: '{}' ist keine Art -- zeile, spalte, fluss oder raster:N	GUI_LAYOUT: '{}' is not a kind -- zeile, spalte, fluss or raster:N
 GUI_LAYOUT_ADD: ein Layout kann sich nicht selbst aufnehmen	GUI_LAYOUT_ADD: a layout cannot contain itself
 GUI_LAYOUT_ADD: das Widget ist ein Behaelter, in dem dieses Layout schon steckt	GUI_LAYOUT_ADD: the widget is a container this layout is already in
 GUI_LAYOUT_SET: ausrichtung ist 0 (Anfang), 1 (Mitte) oder 2 (Ende)	GUI_LAYOUT_SET: ausrichtung is 0 (start), 1 (middle) or 2 (end)
 GUI_LOAD: unbekannter Widget-Typ '{}'	GUI_LOAD: unknown widget type '{}'
-GUI_SAVE/GUI_TO_JSON: ungueltiges GUI_WINDOW-Handle	GUI_SAVE/GUI_TO_JSON: invalid GUI_WINDOW handle
 GUI_LOAD: ungueltiges JSON: {}	GUI_LOAD: invalid JSON: {}
 GUI_TABS: erwartet GUI_WINDOW	GUI_TABS: expects a GUI_WINDOW
 GUI_WINDOW_SHOWN: erwartet GUI_WINDOW	GUI_WINDOW_SHOWN: expects a GUI_WINDOW
@@ -1511,11 +1457,9 @@ GUI_IMAGE_MODE: '{}' ist kein Modus -- strecken, einpassen, fuellen, mitte oder 
 GUI_SET_CURSOR: unbekannte Form '{}' -- erwartet {} oder auto	GUI_SET_CURSOR: unknown shape '{}' -- expected {} or auto
 GUI_TREE_ICON: ungueltige Knoten-id {}	GUI_TREE_ICON: invalid node id {}
 GUI_TREE_COLOR: ungueltige Knoten-id {}	GUI_TREE_COLOR: invalid node id {}
-GUI_PANEL_ADD: ungueltiges GUI_WIDGET-Handle	GUI_PANEL_ADD: invalid GUI_WIDGET handle
 GUI_PANEL_ADD: ein Panel kann sich nicht selbst aufnehmen	GUI_PANEL_ADD: a panel cannot contain itself
 GUI_PANEL_ADD: ein rollendes Panel in einem rollenden Panel gibt es nicht	GUI_PANEL_ADD: there is no scrolling panel inside a scrolling panel
 GUI_PANEL_SCROLL: das Panel rollt nichts -- erst GUI_PANEL_ADD	GUI_PANEL_SCROLL: the panel scrolls nothing -- call GUI_PANEL_ADD first
-GUI_DRAW_WINDOW: ungueltiges GUI_WINDOW-Handle	GUI_DRAW_WINDOW: invalid GUI_WINDOW handle
 GUI_SET_TAB_INDEX: der Index ist 0 (Anlege-Reihenfolge) oder groesser	GUI_SET_TAB_INDEX: the index is 0 (creation order) or greater
 {} Im gewoehnlichen Lauf heisst das: das DIM von '{}' ist noch nicht gelaufen -- steht es weiter unten im Programm als die Stelle, die es benutzt?	{} In a normal run this means: the DIM of '{}' has not run yet -- is it further down in the program than the place that uses it?
 # ---------------------------------------------------------------- Fremde Bibliotheken (DECLARE ... LIB)
@@ -1716,7 +1660,6 @@ IMAGE_ENHANCE: unbekannte Art '{}' -- moeglich sind helligkeit, kontrast, saetti
 IMAGE_ENHANCE: der Faktor muss eine Zahl ab 0 sein	IMAGE_ENHANCE: the factor must be a number from 0 up
 {} liefert nie "{}" -- der Vergleich trifft nie. Moeglich sind: {}.	{} never returns "{}" -- the comparison never matches. Possible are: {}.
 FILE_SAVE_DIALOG: das zweite Argument ist der vorgeschlagene Dateiname, nicht die Endung -- "{}" wird so zum Namen der Datei. Mit Filter: FILE_SAVE_DIALOG(titel, "name.{}", "{}") (anders als FILE_OPEN_DIALOG(titel, endungen)).	FILE_SAVE_DIALOG: the second argument is the suggested file name, not the extension -- "{}" becomes the name of the file. With a filter: FILE_SAVE_DIALOG(title, "name.{}", "{}") (unlike FILE_OPEN_DIALOG(title, extensions)).
-{}: {} ist kein Woerterbuch (SPELL_LOAD oder SPELL_SYSTEM)	{}: {} is not a dictionary (SPELL_LOAD or SPELL_SYSTEM)
 {}: '{}' laesst sich nicht lesen: {}	{}: '{}' cannot be read: {}
 {}: '{}' ist kein Hunspell-Woerterbuch: {}	{}: '{}' is not a Hunspell dictionary: {}
 {}: kein Woerterbuch fuer '{}' -- {}	{}: no dictionary for '{}' -- {}
@@ -1806,7 +1749,6 @@ WEBCAM_OPEN: {} laesst sich nicht oeffnen -- {} (Datenschutz -> Kamera erlaubt?)
 WEBCAM_OPEN: {} laesst sich nicht oeffnen -- {}	WEBCAM_OPEN: {} cannot be opened -- {}
 WEBCAM_OPEN: der Zugriff auf die Kamera ist verweigert -- Systemeinstellungen -> Datenschutz & Sicherheit -> Kamera	WEBCAM_OPEN: access to the camera is denied -- System Settings -> Privacy & Security -> Camera
 {}: breite und hoehe muessen 0..8192 sein (0 = was die Kamera vorschlaegt)	{}: width and height must be 0..8192 (0 = what the camera suggests)
-{}: ungueltige oder geschlossene WEBCAM {}	{}: invalid or closed WEBCAM {}
 die Kamera liefert nicht mehr -- {}	the camera delivers no more -- {}
 WS_CONNECT: {} ist keine WebSocket-Adresse (ws://... oder wss://...)	WS_CONNECT: {} is not a WebSocket address (ws://... or wss://...)
 WS_CONNECT: {} -- ']' fehlt	WS_CONNECT: {} -- ']' is missing
@@ -1821,8 +1763,6 @@ WS_LISTEN: Port {} ausserhalb 0..65535	WS_LISTEN: port {} outside 0..65535
 {}: erwartet einen Text oder einen BUFFER, nicht {}	{}: expects a text or a BUFFER, not {}
 {}: hoechstens {} Bytes je Nachricht	{}: at most {} bytes per message
 {}: Code {} ist nicht erlaubt (1000 normal, 1001 weg, 4000..4999 eigene)	{}: code {} is not allowed (1000 normal, 1001 going away, 4000..4999 your own)
-ungueltiger/geschlossener WS_SERVER	invalid/closed WS_SERVER
-ungueltiger/geschlossener OSC	invalid/closed OSC
 OSC_OPEN: Port {} ausserhalb 0..65535	OSC_OPEN: port {} outside 0..65535
 {}: Port {} ausserhalb 1..65535	{}: port {} outside 1..65535
 {}: eine OSC-Adresse beginnt mit /, nicht {}	{}: an OSC address starts with /, not {}
@@ -1920,7 +1860,6 @@ TRY ohne CATCH und ohne FINALLY verschluckt jeden Fehler still -- danach weiss n
 {}: {} -- eine andere Verbindung schreibt gerade in die Datei (ein zweites Programm oder eine Transaktion ohne DB_COMMIT); nach 5 Sekunden aufgegeben	{}: {} -- another connection is writing to the file right now (a second program or a transaction without DB_COMMIT); gave up after 5 seconds
 {}: {} -- steht ein ' in einem eingeklebten Wert? Werte mit ? uebergeben: DB_EXEC(db, "... VALUES (?)", wert)	{}: {} -- is there a ' in a value pasted into the SQL? Pass values with ?: DB_EXEC(db, "... VALUES (?)", value)
 GUI_MENU_ENABLED: erwartet einen Menue-Eintrag	GUI_MENU_ENABLED: expects a menu item
-GUI_MENU_ENABLED: ungueltiges Eintrags-Handle	GUI_MENU_ENABLED: invalid item handle
 DIR_USER_DATA$: erwartet den Namen des Programms (ohne / und \)	DIR_USER_DATA$: expects the name of the program (without / and \)
 DIR_USER_DATA$: kein Benutzerordner (APPDATA bzw. HOME ist nicht gesetzt)	DIR_USER_DATA$: no user folder (APPDATA or HOME is not set)
 # ---------------------------------------------------------------- dhrt --export (2026-11-24)
@@ -2077,12 +2016,9 @@ SQR: erwartet eine Zahl >= 0, erhalten {}	SQR: expected a number >= 0, got {}
 GUI_TREE_SET_LABEL: beim Dateibaum heissen die Knoten wie ihre Dateien	GUI_TREE_SET_LABEL: in a file tree the nodes are named after their files
 GUI_TREE_REMOVE: der Dateibaum liest seine Knoten selbst -- GUI_FILETREE_REFRESH	GUI_TREE_REMOVE: the file tree reads its nodes itself -- GUI_FILETREE_REFRESH
 GUI_GET_COLOR: Rolle '{}' gibt es nicht -- bg, fg, border, accent, hover oder pressed	GUI_GET_COLOR: there is no role '{}' -- bg, fg, border, accent, hover or pressed
-{}: das Widget wurde mit GUI_WIDGET_FREE freigegeben	{}: the widget was released with GUI_WIDGET_FREE
 {}: sein Fenster wurde mit GUI_WINDOW_FREE freigegeben	{}: its window was released with GUI_WINDOW_FREE
 {}: das Fenster {} wurde mit GUI_WINDOW_FREE freigegeben	{}: window {} was released with GUI_WINDOW_FREE
 {}: ungueltiges GUI_WIDGET-Handle {}	{}: invalid GUI_WIDGET handle {}
-{}: ungueltiges MIDI_FILE-Handle {}	{}: invalid MIDI_FILE handle {}
-{}: ungueltiges MQTT_HANDLE {}	{}: invalid MQTT_HANDLE {}
 {}: die Lautstaerke ist 0..1, erhalten {}	{}: the volume is 0..1, got {}
 {}: pan ist -1..1, erhalten {}	{}: pan is -1..1, got {}
 {}: faktor muss > 0 und <= 64 sein, erhalten {}	{}: factor must be > 0 and <= 64, got {}
@@ -2365,7 +2301,6 @@ DIM: in Dimension {} liegt die Obergrenze {} unter der Untergrenze {} -- [{} TO 
 DEFAULT_KEYS: Taste fehlt	DEFAULT_KEYS: key missing
 laesst sich nicht lesen	cannot be read
 {}: Kopfzeile '{}' erwartet STRING, erhalten {}	{}: header '{}' expects STRING, got {}
-ungueltige/freigegebene MIDI_FILE	invalid/freed MIDI_FILE
 {}: das Feld fehlt	{}: the array is missing
 {}: erwartet ein Feld, nicht {}	{}: expected an array, not {}
 {}: an Stelle {} steht keine ganze Zahl ({})	{}: there is no whole number at position {} ({})
@@ -2373,8 +2308,6 @@ MDNS_BROWSE: ein Diensttyp sieht aus wie "_http._tcp", nicht {}	MDNS_BROWSE: a s
 {}: ein Diensttyp sieht aus wie "_http._tcp", nicht {}	{}: a service type looks like "_http._tcp", not {}
 WEBCAM: kein Bild ohne Grafik	WEBCAM: no image without graphics
 WEBCAM_OPEN: kein Bild ohne Grafik	WEBCAM_OPEN: no image without graphics
-ungueltiger/geschlossener GPIO_CHIP	invalid/closed GPIO_CHIP
-ungueltiger/geschlossener I2C_BUS	invalid/closed I2C_BUS
 {}: keine Dateien	{}: no files
 FONT_GLYPH_BOX: erwartet GENAU ein Zeichen (Arg 2)	FONT_GLYPH_BOX: expected EXACTLY one character (argument 2)
 {}: {} ist keine mit LOADFONT geladene Schrift	{}: {} is not a font loaded with LOADFONT
@@ -2402,3 +2335,11 @@ die Verbindung ist zu	the connection is closed
 Nachricht zu gross	message too large
 unbekannter Rahmentyp {}	unknown frame type {}
 Eintrag {}: kein lesbarer Name: {}	entry {}: no readable name: {}
+{}: das {} {} wurde mit {} freigegeben	{}: the {} {} was released with {}
+{}: das {} {} wurde mit {} geschlossen	{}: the {} {} was closed with {}
+{}: das {} {} wurde mit {} gestoppt	{}: the {} {} was stopped with {}
+{}: das {} {} wurde mit {} abgebrochen	{}: the {} {} was cancelled with {}
+{}: das {}-Handle {} ist schon abgeholt oder abgebrochen	{}: the {} handle {} has already been collected or cancelled
+PHYS2D_REMOVE: einen Koerper {} gibt es in dieser Welt nicht	PHYS2D_REMOVE: there is no body {} in this world
+PHYS3D_REMOVE: einen Koerper {} gibt es in dieser Welt nicht	PHYS3D_REMOVE: there is no body {} in this world
+{}-Handle	{} handle

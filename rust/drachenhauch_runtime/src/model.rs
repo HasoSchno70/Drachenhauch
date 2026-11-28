@@ -626,7 +626,7 @@ fn handle_merk(op: u16, arg: &Arg) -> usize {
         Arg::List(l) => match l.first() { Some(Arg::Str(s)) => &s[..], _ => return 0 },
         _ => return 0,
     };
-    crate::handle::liefert(name).map(|a| a as usize + 1).unwrap_or(0)
+    crate::handle::liefert(name)
 }
 
 pub(crate) fn func_bauen(r: FuncRoh) -> Func {

@@ -137,7 +137,7 @@ impl Gui {
         match self.windows.get(wi) {
             Some(w) if w.pop.is_some() => Ok(wi),
             Some(_) => Err(format!("{}: dieses Fenster ist kein Popover (GUI_POPOVER)", f)),
-            None => Err(format!("{}: ungueltiges GUI_WINDOW-Handle", f)),
+            None => Err(crate::handle::ungueltig(f, "GUI_WINDOW", h)),
         }
     }
     /// GUI_POPOVER_SHOW: zeigen, an das Widget legen, nach vorn holen.
@@ -257,7 +257,7 @@ impl Gui {
         Ok(())
     }
     pub fn toast_count(&self, win: i64) -> Result<i64, String> {
-        let w = self.windows.get(win as usize).ok_or("GUI_TOAST_COUNT: ungueltiges GUI_WINDOW-Handle")?;
+        let w = self.windows.get(win as usize).ok_or_else(|| crate::handle::ungueltig("GUI_TOAST_COUNT", "GUI_WINDOW", win))?;
         Ok(w.toasts.iter().filter(|t| !t.weg).count() as i64)
     }
     pub fn toast_clear(&mut self, win: i64) -> Result<(), String> {
@@ -286,14 +286,14 @@ impl Gui {
         Ok(())
     }
     pub fn infobar_answer(&self, win: i64) -> Result<i64, String> {
-        let w = self.windows.get(win as usize).ok_or("GUI_INFOBAR_ANSWER: ungueltiges GUI_WINDOW-Handle")?;
+        let w = self.windows.get(win as usize).ok_or_else(|| crate::handle::ungueltig("GUI_INFOBAR_ANSWER", "GUI_WINDOW", win))?;
         Ok(w.info.as_ref().map(|i| i.antwort as i64).unwrap_or(0))
     }
     /// GUI_INFOBAR_BUTTON_RECT(win, k) -> (x, y, b, h) eines Knopfs (ab 1;
     /// 0 = das Kreuz), logische Punkte; (-1, -1, 0, 0) ohne Leiste. Gelegt
     /// wird in GUI_UPDATE.
     pub fn infobar_button_rect(&self, win: i64, k: i64) -> Result<(i64, i64, i64, i64), String> {
-        let w = self.windows.get(win as usize).ok_or("GUI_INFOBAR_BUTTON_RECT: ungueltiges GUI_WINDOW-Handle")?;
+        let w = self.windows.get(win as usize).ok_or_else(|| crate::handle::ungueltig("GUI_INFOBAR_BUTTON_RECT", "GUI_WINDOW", win))?;
         let Some(i) = w.info.as_ref().filter(|i| !i.weg) else { return Ok((-1, -1, 0, 0)) };
         let r = if k == 0 { Some(i.kreuz) } else if k > 0 { i.knopf_rects.get(k as usize - 1).copied() } else { None };
         let Some((x, y, b, h)) = r else {
@@ -302,7 +302,7 @@ impl Gui {
         Ok((self.unsk(x) as i64, self.unsk(y) as i64, self.unsk(b) as i64, self.unsk(h) as i64))
     }
     pub fn infobar_shown(&self, win: i64) -> Result<bool, String> {
-        let w = self.windows.get(win as usize).ok_or("GUI_INFOBAR_SHOWN: ungueltiges GUI_WINDOW-Handle")?;
+        let w = self.windows.get(win as usize).ok_or_else(|| crate::handle::ungueltig("GUI_INFOBAR_SHOWN", "GUI_WINDOW", win))?;
         Ok(w.info.as_ref().map(|i| !i.weg).unwrap_or(false))
     }
 

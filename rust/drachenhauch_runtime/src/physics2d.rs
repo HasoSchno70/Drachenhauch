@@ -249,14 +249,17 @@ impl Phys2dWorld {
             .unwrap_or(false)
     }
 
-    pub fn remove(&mut self, idx: i64) {
+    /// Einen Koerper entfernen: doppelt still, eine Nummer, die es in dieser
+    /// Welt nie gab, ist `false` (der Befehl meldet sie, die Handle-Regel).
+    pub fn remove(&mut self, idx: i64) -> bool {
         let i = idx as usize;
-        if idx < 0 || i >= self.handles.len() { return; }
+        if idx < 0 || i >= self.handles.len() { return false; }
         if let Some(h) = self.handles[i].take() {
             self.bodies.remove(h, &mut self.islands, &mut self.colliders,
                                &mut self.impulse_joints, &mut self.multibody_joints,
                                &mut self.soft_bodies, true);
         }
+        true
     }
 
     /// Gibt es den Koerper -- angelegt und nicht entfernt?

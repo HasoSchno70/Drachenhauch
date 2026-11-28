@@ -1114,10 +1114,10 @@ impl Gui {
     }
     pub fn window_is_background(&self, h: i64) -> Result<bool, String> {
         self.windows.get(h as usize).filter(|_| h >= 0).map(|w| w.hinten)
-            .ok_or_else(|| "GUI_WINDOW_IS_BACKGROUND: ungueltiges GUI_WINDOW-Handle".to_string())
+            .ok_or_else(|| crate::handle::ungueltig("GUI_WINDOW_IS_BACKGROUND", "GUI_WINDOW", h))
     }
     pub fn window_is_rtl(&self, h: i64) -> Result<bool, String> {
-        self.windows.get(h as usize).map(|w| w.rtl).ok_or_else(|| "GUI_WINDOW_IS_RTL: ungueltiges GUI_WINDOW-Handle".to_string())
+        self.windows.get(h as usize).map(|w| w.rtl).ok_or_else(|| crate::handle::ungueltig("GUI_WINDOW_IS_RTL", "GUI_WINDOW", h))
     }
     /// GUI_WINDOW_SET_NAME(win, name$): ein Name fuer `window#name` in der
     /// Stildatei.
@@ -1131,7 +1131,7 @@ impl Gui {
     }
     pub fn window_get_name(&self, h: i64) -> Result<String, String> {
         self.windows.get(h as usize).map(|w| w.name.clone())
-            .ok_or_else(|| "GUI_WINDOW_GET_NAME$: ungueltiges GUI_WINDOW-Handle".to_string())
+            .ok_or_else(|| crate::handle::ungueltig("GUI_WINDOW_GET_NAME$", "GUI_WINDOW", h))
     }
 
     // ================================================================ Zeichnen

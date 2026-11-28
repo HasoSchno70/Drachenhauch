@@ -163,7 +163,7 @@ MIDI_FILE_ADD_NOTE: Beginn -1 -- erwartet eine Zahl ab 0 (in Vierteln)
 MIDI_FILE_ADD_EVENT: das Statusbyte muss zwischen 128 und 239 liegen (Kanalnachricht), war 240
 MIDI_FILE_SET_TEMPO: Tempo 1000 ausserhalb 4..999
 MIDI_FILE_NOTE: Note 0 gibt es nicht -- die Datei hat 0 (gezaehlt ab 0)
-MIDI_FILE_TRACKS: ungueltige/freigegebene MIDI_FILE 9
+MIDI_FILE_TRACKS: ungueltiges MIDI_FILE-Handle 9
 
 === ohne das midi-feature warnt der import nur zum teil
 ' MIDI-Dateien gehen in jedem Bau -- die Warnung beim IMPORT sagt das,

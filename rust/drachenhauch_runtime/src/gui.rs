@@ -4371,7 +4371,7 @@ impl Gui {
     // 2026.53 ging auch GUI_SET_TEXT auf ein zerstoertes Widget still durch.
     fn win_mut(&mut self, h: i64, fn_: &str) -> Result<&mut Window, String> {
         let w = self.windows.get_mut(h as usize).ok_or_else(|| format!("{}: ungueltiges GUI_WINDOW-Handle {}", fn_, h))?;
-        if !w.alive { return Err(format!("{}: das Fenster {} wurde mit GUI_WINDOW_FREE freigegeben", fn_, h)); }
+        if !w.alive { return Err(crate::handle::frei_meldung(fn_, "GUI_WINDOW", h, "GUI_WINDOW_FREE")); }
         Ok(w)
     }
     fn wdg(&self, h: i64, fn_: &str) -> Result<&Widget, String> {
@@ -4384,7 +4384,7 @@ impl Gui {
         let win = self.windows.get_mut(w).ok_or_else(|| format!("{}: ungueltiges GUI_WIDGET-Handle {}", fn_, h))?;
         let lebt = win.alive;
         let wd = win.widgets.get_mut(i).ok_or_else(|| format!("{}: ungueltiges GUI_WIDGET-Handle {}", fn_, h))?;
-        if !wd.alive { return Err(format!("{}: das Widget wurde mit GUI_WIDGET_FREE freigegeben", fn_)); }
+        if !wd.alive { return Err(crate::handle::frei_meldung(fn_, "GUI_WIDGET", h, "GUI_WIDGET_FREE")); }
         if !lebt { return Err(format!("{}: sein Fenster wurde mit GUI_WINDOW_FREE freigegeben", fn_)); }
         Ok(wd)
     }
@@ -4536,7 +4536,7 @@ impl Gui {
     /// wurde. Auch nach der Antwort lesbar: das Fenster bleibt als Tombstone.
     pub fn dialog_text(&self, h: i64) -> Result<String, String> {
         let w = self.windows.get(h as usize).filter(|_| h >= 0)
-            .ok_or("GUI_DIALOG_TEXT: ungueltiges GUI_WINDOW-Handle")?;
+            .ok_or_else(|| crate::handle::ungueltig("GUI_DIALOG_TEXT", "GUI_WINDOW", h))?;
         if !w.dlg { return Err("GUI_DIALOG_TEXT: das Fenster ist kein Dialog (GUI_PROMPT)".into()); }
         w.widgets.iter().find(|x| x.kind == Kind::TextInput).map(|x| x.text.clone())
             .ok_or_else(|| "GUI_DIALOG_TEXT: dieser Dialog hat kein Eingabefeld (nur GUI_PROMPT)".into())
@@ -4548,7 +4548,7 @@ impl Gui {
     pub fn window_modal(&mut self, win: i64, an: bool) -> Result<(), String> {
         let wi = win as usize;
         if win < 0 || wi >= self.windows.len() || !self.windows[wi].alive {
-            return Err(format!("GUI_WINDOW_MODAL: ungueltiges Fenster-Handle {}", win));
+            return Err(crate::handle::ungueltig("GUI_WINDOW_MODAL", "GUI_WINDOW", win));
         }
         if an {
             if self.windows[wi].dlg { return Err("GUI_WINDOW_MODAL: ein Dialog ist schon modal".into()); }
@@ -4612,7 +4612,7 @@ impl Gui {
     pub fn answer(&self, h: i64) -> Result<i64, String> {
         if h < 0 { return Ok(0); }
         let w = self.windows.get(h as usize)
-            .ok_or("GUI_ANSWER: ungueltiges GUI_WINDOW-Handle")?;
+            .ok_or_else(|| crate::handle::ungueltig("GUI_ANSWER", "GUI_WINDOW", h))?;
         if !w.dlg { return Err("GUI_ANSWER: das Fenster ist kein Dialog (GUI_DIALOG/GUI_PROMPT)".into()); }
         Ok(w.answer as i64)
     }
@@ -5361,7 +5361,7 @@ impl Gui {
         // `self`, und beides gleichzeitig laesst der Compiler nicht zu.
         let (sx, sy, sw, sh) = (self.sk(wdg.x), self.sk(wdg.y), self.sk(wdg.w), self.sk(wdg.h));
         let w = self.windows.get_mut(wi).ok_or_else(|| format!("{}: ungueltiges GUI_WINDOW-Handle {}", fn_, win))?;
-        if !w.alive { return Err(format!("{}: das Fenster {} wurde mit GUI_WINDOW_FREE freigegeben", fn_, win)); }
+        if !w.alive { return Err(crate::handle::frei_meldung(fn_, "GUI_WINDOW", win, "GUI_WINDOW_FREE")); }
         // `color` wird hier BEWUSST nicht aus dem Thema gefuellt. Frueher wurde
         // die Textfarbe beim Anlegen kopiert und damit eingefroren: wer danach
         // das Thema wechselte, hatte Beschriftungen in der Farbe des alten --
@@ -5594,7 +5594,7 @@ impl Gui {
         Ok(())
     }
     pub fn window_get_zoom(&self, h: i64) -> Result<f64, String> {
-        let w = self.windows.get(h as usize).ok_or("GUI_WINDOW_GET_ZOOM: ungueltiges GUI_WINDOW-Handle")?;
+        let w = self.windows.get(h as usize).ok_or_else(|| crate::handle::ungueltig("GUI_WINDOW_GET_ZOOM", "GUI_WINDOW", h))?;
         Ok(w.zoom as f64)
     }
     /// Der Faktor, mit dem ein Fenster gerade gezeichnet wird (1 ohne Zoom
@@ -5693,7 +5693,7 @@ impl Gui {
     pub fn window_native(&mut self, g: Option<&mut Graphics>, h: i64, an: bool) -> Result<bool, String> {
         let wi = h as usize;
         let w = self.windows.get(wi).filter(|w| w.alive)
-            .ok_or_else(|| "GUI_WINDOW_NATIVE: ungueltiges GUI_WINDOW-Handle".to_string())?;
+            .ok_or_else(|| crate::handle::ungueltig("GUI_WINDOW_NATIVE", "GUI_WINDOW", h))?;
         if an == (w.nativ != 0) { return Ok(an); }
         let Some(g) = g else { return Ok(false) };
         if an {
@@ -5719,14 +5719,14 @@ impl Gui {
     /// GUI_WINDOW_IS_NATIVE(win): ist es gerade ein echtes OS-Fenster?
     pub fn window_is_native(&self, h: i64) -> Result<bool, String> {
         self.windows.get(h as usize).map(|w| w.alive && w.nativ != 0)
-            .ok_or_else(|| "GUI_WINDOW_IS_NATIVE: ungueltiges GUI_WINDOW-Handle".to_string())
+            .ok_or_else(|| crate::handle::ungueltig("GUI_WINDOW_IS_NATIVE", "GUI_WINDOW", h))
     }
     /// GUI_WINDOW_NATIVE_SCALE(win): um wie viel das native Fenster auf
     /// seinem Schirm groesser gezeichnet wird als im Hauptfenster (Dichte
     /// seines Schirms durch die des Hauptfensters). 1.0 im Hauptfenster.
     pub fn window_native_scale(&self, g: Option<&Graphics>, h: i64) -> Result<f64, String> {
         let w = self.windows.get(h as usize).filter(|w| w.alive)
-            .ok_or_else(|| "GUI_WINDOW_NATIVE_SCALE: ungueltiges GUI_WINDOW-Handle".to_string())?;
+            .ok_or_else(|| crate::handle::ungueltig("GUI_WINDOW_NATIVE_SCALE", "GUI_WINDOW", h))?;
         Ok(match (g, w.nativ) { (Some(g), id) if id != 0 => g.nativ_massstab(id) as f64, _ => 1.0 })
     }
     /// Einmal je Bild, vor der Bedienung: was das System an den nativen
@@ -5879,7 +5879,7 @@ impl Gui {
     }
     pub fn window_closed(&self, h: i64) -> Result<bool, String> {
         Ok(self.windows.get(h as usize)
-            .ok_or("GUI_WINDOW_CLOSED: ungueltiges GUI_WINDOW-Handle")?.close_clicked)
+            .ok_or_else(|| crate::handle::ungueltig("GUI_WINDOW_CLOSED", "GUI_WINDOW", h))?.close_clicked)
     }
 
     // --- Widget-Konstruktoren ---

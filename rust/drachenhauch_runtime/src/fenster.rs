@@ -182,9 +182,7 @@ impl Fenster {
     }
 
     fn kind(&mut self, k: i64, fn_: &str) -> Result<&mut Kind, String> {
-        if k < 0 { return Err(format!("{}: ungueltiges Fenster {}", fn_, k)); }
-        self.kinder.get_mut(k as usize).and_then(|o| o.as_mut())
-            .ok_or_else(|| format!("{}: Fenster {} gibt es nicht (mehr)", fn_, k))
+        crate::handle::griff_mut(&mut self.kinder, k, fn_, "CHILD_WINDOW", "WINDOW_CLOSE")
     }
 
     pub fn senden(&mut self, k: i64, text: &str) -> Result<(), String> {

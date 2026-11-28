@@ -92,3 +92,57 @@ DIM p AS PDF = PDF_NEW()
 PRINT XLSX_SHEET_COUNT(p)
 --- erwartet
 TRUE
+
+=== nie vergeben freigeben ist ein fehler, doppelt bleibt still
+' Bis 2026.54 schluckten 28 Freigeber eine Nummer, die es nie gab (DB_CLOSE,
+' PDF_CLOSE, TIMER_CANCEL, PROCESS_CLOSE ...), andere meldeten sie -- selbst
+' im selben Modul (DB_CLOSE_RESULT). Jetzt gilt die Handle-Regel ueberall
+' (Bericht 2, A3), mit einem Wortlaut (A4).
+IMPORT "pdf"
+IMPORT "xlsx"
+IMPORT "timer"
+FUNCTION probe$(n AS INTEGER) AS STRING
+    TRY
+        SELECT CASE n
+            CASE 1 : PDF_CLOSE(99)
+            CASE 2 : XLSX_CLOSE(99)
+            CASE 3 : TIMER_CANCEL(99)
+            CASE 4 : PROCESS_CLOSE(99)
+            CASE 5 : TASK_CANCEL(99)
+            CASE 6 : SPELL_FREE(99)
+        END SELECT
+        RETURN "still"
+    CATCH e
+        RETURN e
+    END TRY
+END FUNCTION
+DIM n AS INTEGER
+FOR n = 1 TO 6
+    PRINT probe$(n)
+NEXT
+DIM p AS PDF = PDF_NEW()
+PDF_CLOSE(p)
+PDF_CLOSE(p)
+PRINT "doppelt still"
+TRY : PDF_PAGE(p) : CATCH e : PRINT e : END TRY
+--- erwartet
+PDF_CLOSE: ungueltiges PDF-Handle 99
+XLSX_CLOSE: ungueltiges XLSX-Handle 99
+TIMER_CANCEL: ungueltiges TIMER_HANDLE 99
+PROCESS_CLOSE: ungueltiges PROCESS-Handle 99
+TASK_CANCEL: ungueltiges TASK_JOB-Handle 99
+SPELL_FREE: ungueltiges SPELL_DICT-Handle 99
+doppelt still
+PDF_PAGE: das PDF-Handle 0 wurde mit PDF_CLOSE geschlossen
+
+=== auch prozess, timer und auftrag tragen ihre art
+' Bis 2026.54 waren sie nackte INTEGER (Bericht 2, A2): eine Prozessnummer an
+' TIMER_CANCEL traf still den Timer mit derselben Nummer.
+IMPORT "timer"
+DIM t AS INTEGER = 0
+PRINT TYPEOF(TIMER_AFTER(100000, FUNCTION() 0)); " "; TYPEOF(PROCESS_START("dhrt", "--version")); " "; TYPEOF(SHELL_START("dhrt", "--version"))
+DIM pr AS PROCESS = PROCESS_START("dhrt", "--version")
+TRY : TIMER_CANCEL(pr) : PRINT "still" : CATCH e : PRINT e : END TRY
+--- erwartet
+TIMER_HANDLE PROCESS SHELL_JOB
+TIMER_CANCEL: Argument 1 erwartet ein TIMER_HANDLE-Handle, erhalten ein PROCESS-Handle

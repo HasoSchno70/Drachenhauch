@@ -221,7 +221,7 @@ MODBUS_RTU: Format "8X1" -- so: "8N1", "8E1", "8O1", "8N2"
 MODBUS_FLOAT_REGS: Wortfolge "ABDC" -- erlaubt sind "ABCD", "CDAB", "BADC", "DCBA"
 MODBUS_FLOAT: Stelle 0 und 1 -- das Feld hat 1 Register
 MODBUS_INT16: Registerwert 70000 ausserhalb -32768..65535
-MODBUS_TIMEOUT: ungueltiges/geschlossenes MODBUS 5
+MODBUS_TIMEOUT: ungueltiges MODBUS-Handle 5
 
 === bereiche werden vor dem senden geprueft
 IMPORT "modbus"

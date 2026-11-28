@@ -6553,12 +6553,13 @@ fn unbekannter_typ_msg(wer: &str, typ: &str) -> String {
 }
 
 fn is_value_type(t: &str) -> bool {
-    // `buffer` steht hier und ist bewusst KEIN Lexer-Keyword (wie
-    // `sprite_atlas`): ein neues Schluesselwort wuerde `DIM buffer AS INTEGER`
-    // in bestehendem Code zum Fehler machen. Als Typname genuegt der Identifier.
-    matches!(t, "integer" | "float" | "string" | "boolean"
-        | "image" | "sound" | "sprite_atlas" | "file" | "buffer"
-        | "tuple" | "funcref" | "coroutine")
+    // Die Typen ohne IMPORT (IMAGE, SOUND, FILE, BUFFER, FONT ...) kommen aus
+    // der Typtafel -- bis 2026.54 stand hier eine eigene Liste daneben
+    // (Bericht 2, G7). Sie sind bewusst KEINE Lexer-Keywords: ein neues
+    // Schluesselwort wuerde `DIM buffer AS INTEGER` in bestehendem Code zum
+    // Fehler machen. Als Typname genuegt der Identifier.
+    matches!(t, "integer" | "float" | "string" | "boolean" | "tuple" | "funcref" | "coroutine")
+        || crate::typtafel::TYPEN.iter().any(|x| x.module.is_empty() && x.name.eq_ignore_ascii_case(t))
 }
 
 /// Klartext-Fehler fuer ein `DIM x AS <type_name>`, dessen Typ unbekannt ist.

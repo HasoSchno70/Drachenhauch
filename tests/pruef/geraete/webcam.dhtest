@@ -145,7 +145,7 @@ k = WEBCAM_OPEN()
 WEBCAM_CLOSE(k)
 PRINT WEBCAM_UPDATE(k)
 --- fehler
-WEBCAM_UPDATE: ungueltige oder geschlossene WEBCAM 0
+WEBCAM_UPDATE: das WEBCAM-Handle 0 wurde mit WEBCAM_CLOSE geschlossen
 
 === sim: vivid ueber video4linux2
 IMPORT "webcam"

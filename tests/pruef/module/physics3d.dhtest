@@ -110,7 +110,7 @@ END TRY
 --- erwartet
 haengt 5.0
 faellt TRUE
-PHYS3D_SLEEPING: einen Koerper 99 gibt es nicht -- nie angelegt oder mit PHYS3D_REMOVE entfernt
+PHYS3D_SLEEPING: einen Koerper 99 gibt es nicht -- nie angelegt oder mit PHYS3D_BODY_FREE entfernt
 
 === sleep mit falscher argumentzahl
 IMPORT "physics3d"
@@ -141,8 +141,8 @@ CATCH e
 END TRY
 --- erwartet
 5.0
-PHYS3D_BODY_X: einen Koerper 7 gibt es nicht -- nie angelegt oder mit PHYS3D_REMOVE entfernt
-PHYS3D_SET_POS: einen Koerper 0 gibt es nicht -- nie angelegt oder mit PHYS3D_REMOVE entfernt
+PHYS3D_BODY_X: einen Koerper 7 gibt es nicht -- nie angelegt oder mit PHYS3D_BODY_FREE entfernt
+PHYS3D_SET_POS: einen Koerper 0 gibt es nicht -- nie angelegt oder mit PHYS3D_BODY_FREE entfernt
 
 === die welt heisst auch phys3d_world
 ' Bericht B7: zweiter Typname wie PHYS2D_WORLD (namen::TYPEN).

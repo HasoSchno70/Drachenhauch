@@ -729,7 +729,7 @@ impl Gui {
         w.dock.as_deref_mut().ok_or_else(|| format!("{}: das Fenster hat kein Dock -- erst GUI_DOCK(win, x, y, w, h)", f))
     }
     fn dock_ref(&self, win: i64, f: &str) -> Result<&DockState, String> {
-        let w = self.windows.get(win as usize).filter(|w| w.alive).ok_or_else(|| format!("{}: ungueltiges GUI_WINDOW-Handle", f))?;
+        let w = self.windows.get(win as usize).filter(|w| w.alive).ok_or_else(|| crate::handle::ungueltig(f, "GUI_WINDOW", win))?;
         w.dock.as_deref().ok_or_else(|| format!("{}: das Fenster hat kein Dock -- erst GUI_DOCK(win, x, y, w, h)", f))
     }
     fn dock_leiste(&self, win: i64, name: &str, f: &str) -> Result<usize, String> {

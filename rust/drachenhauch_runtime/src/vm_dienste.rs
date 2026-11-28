@@ -18,20 +18,20 @@ impl<'p> Vm<'p> {
 
     #[cfg(feature = "db")]
     pub(super) fn db_conn(&mut self, idx: i64, fn_: &str) -> R<&mut crate::db::Verbindung> {
-        Self::handle_get_mut(&mut self.db_conns, idx, &fn_.to_uppercase(), "ungueltiges/geschlossenes DB_CONN-Handle")
+        Self::handle_get_mut(&mut self.db_conns, idx, &fn_.to_uppercase(), "DB_CONN", "DB_CLOSE")
     }
     #[cfg(feature = "db")]
     pub(super) fn db_res(&self, idx: i64, fn_: &str) -> R<&crate::db::DbResult> {
         let r = self.db_results.get(idx as usize)
-            .ok_or_else(|| format!("{}: ungueltiges DB_RESULT-Handle {}", fn_.to_uppercase(), idx))?;
-        if r.closed { return Err(format!("{}: das Ergebnis wurde mit DB_CLOSE_RESULT geschlossen", fn_.to_uppercase())); }
+            .ok_or_else(|| crate::handle::ungueltig(&fn_.to_uppercase(), "DB_RESULT", idx))?;
+        if r.closed { return Err(crate::handle::frei_meldung(&fn_.to_uppercase(), "DB_RESULT", idx, "DB_CLOSE_RESULT")); }
         Ok(r)
     }
     #[cfg(feature = "db")]
     pub(super) fn db_res_mut(&mut self, idx: i64, fn_: &str) -> R<&mut crate::db::DbResult> {
         let r = self.db_results.get_mut(idx as usize)
-            .ok_or_else(|| format!("{}: ungueltiges DB_RESULT-Handle {}", fn_.to_uppercase(), idx))?;
-        if r.closed { return Err(format!("{}: das Ergebnis wurde mit DB_CLOSE_RESULT geschlossen", fn_.to_uppercase())); }
+            .ok_or_else(|| crate::handle::ungueltig(&fn_.to_uppercase(), "DB_RESULT", idx))?;
+        if r.closed { return Err(crate::handle::frei_meldung(&fn_.to_uppercase(), "DB_RESULT", idx, "DB_CLOSE_RESULT")); }
         Ok(r)
     }
 
@@ -45,8 +45,7 @@ impl<'p> Vm<'p> {
                 Value::Int((self.db_conns.len() - 1) as i64)
             }
             "db_close" => {
-                let i = bi_int(a, 0, "DB_CLOSE")? as usize;
-                if let Some(s) = self.db_conns.get_mut(i) { *s = None; }
+                crate::handle::freigeben(&mut self.db_conns, bi_int(a, 0, "DB_CLOSE")?, "DB_CLOSE", "DB_CONN")?;
                 Value::Nil
             }
             "db_last_rowid" => Value::Int(self.db_conn(bi_int(a, 0, "DB_LAST_ROWID")?, name)?.letzte_id()?),
@@ -110,23 +109,23 @@ impl<'p> Vm<'p> {
 
     #[cfg(feature = "net")]
     pub(super) fn net_listener(&self, idx: i64, fn_: &str) -> R<&(std::net::TcpListener, i64)> {
-        Self::handle_get(&self.tcp_listeners, idx, &fn_.to_uppercase(), "ungueltiges/geschlossenes NET_LISTENER-Handle")
+        Self::handle_get(&self.tcp_listeners, idx, &fn_.to_uppercase(), "NET_LISTENER", "NET_CLOSE_LISTENER")
     }
     #[cfg(feature = "net")]
     pub(super) fn net_sock(&self, idx: i64, fn_: &str) -> R<&crate::net::NetSock> {
-        Self::handle_get(&self.tcp_socks, idx, &fn_.to_uppercase(), "ungueltiges/geschlossenes NET_SOCKET-Handle")
+        Self::handle_get(&self.tcp_socks, idx, &fn_.to_uppercase(), "NET_SOCKET", "NET_CLOSE")
     }
     #[cfg(feature = "net")]
     pub(super) fn net_sock_mut(&mut self, idx: i64, fn_: &str) -> R<&mut crate::net::NetSock> {
-        Self::handle_get_mut(&mut self.tcp_socks, idx, &fn_.to_uppercase(), "ungueltiges/geschlossenes NET_SOCKET-Handle")
+        Self::handle_get_mut(&mut self.tcp_socks, idx, &fn_.to_uppercase(), "NET_SOCKET", "NET_CLOSE")
     }
     #[cfg(feature = "net")]
     pub(super) fn net_udp(&self, idx: i64, fn_: &str) -> R<&crate::net::UdpSock> {
-        Self::handle_get(&self.udp_socks, idx, &fn_.to_uppercase(), "ungueltiges/geschlossenes NET_UDP-Handle")
+        Self::handle_get(&self.udp_socks, idx, &fn_.to_uppercase(), "NET_UDP", "NET_UDP_CLOSE")
     }
     #[cfg(feature = "net")]
     pub(super) fn net_udp_mut(&mut self, idx: i64, fn_: &str) -> R<&mut crate::net::UdpSock> {
-        Self::handle_get_mut(&mut self.udp_socks, idx, &fn_.to_uppercase(), "ungueltiges/geschlossenes NET_UDP-Handle")
+        Self::handle_get_mut(&mut self.udp_socks, idx, &fn_.to_uppercase(), "NET_UDP", "NET_UDP_CLOSE")
     }
 
     #[cfg(feature = "net")]
@@ -172,9 +171,9 @@ impl<'p> Vm<'p> {
             "net_recv" => { let i = bi_int(a, 0, "NET_RECV")?; let n = bi_int(a, 1, "NET_RECV")?; Value::str_rc(net::recv(self.net_sock_mut(i, name)?, n)?) }
             "net_peer_addr" => Value::str_rc(&self.net_sock(bi_int(a, 0, "NET_PEER_ADDR")?, name)?.peer_host),
             "net_peer_port" => Value::Int(self.net_sock(bi_int(a, 0, "NET_PEER_PORT")?, name)?.peer_port),
-            "net_is_connected" => Value::Bool(net::is_connected(self.net_sock(bi_int(a, 0, "NET_IS_CONNECTED")?, name)?)),
-            "net_close" => { let i = bi_int(a, 0, "NET_CLOSE")? as usize; if let Some(s) = self.tcp_socks.get_mut(i) { *s = None; } Value::Nil }
-            "net_close_listener" => { let i = bi_int(a, 0, "NET_CLOSE_LISTENER")? as usize; if let Some(s) = self.tcp_listeners.get_mut(i) { *s = None; } Value::Nil }
+            "net_is_connected" => Value::Bool(crate::handle::zustand(&self.tcp_socks, bi_int(a, 0, "NET_IS_CONNECTED")?, "NET_IS_CONNECTED", "NET_SOCKET")?.is_some_and(net::is_connected)),
+            "net_close" => { crate::handle::freigeben(&mut self.tcp_socks, bi_int(a, 0, "NET_CLOSE")?, "NET_CLOSE", "NET_SOCKET")?; Value::Nil }
+            "net_close_listener" => { crate::handle::freigeben(&mut self.tcp_listeners, bi_int(a, 0, "NET_CLOSE_LISTENER")?, "NET_CLOSE_LISTENER", "NET_LISTENER")?; Value::Nil }
             "net_set_timeout" => { let i = bi_int(a, 0, "NET_SET_TIMEOUT")?; let ms = bi_int(a, 1, "NET_SET_TIMEOUT")?; net::set_timeout_tcp(&self.net_sock(i, name)?.stream, ms); Value::Nil }
             "net_udp_bind" => {
                 let bind_addr = match a.get(1) { Some(Value::Str(s)) => s.as_ref(), _ => "" };
@@ -210,7 +209,7 @@ impl<'p> Vm<'p> {
                 if s.last_from.0.is_empty() { Value::str_rc("") } else { Value::str_rc(format!("{}:{}", s.last_from.0, s.last_from.1)) }
             }
             "net_udp_set_timeout" => { let i = bi_int(a, 0, "NET_UDP_SET_TIMEOUT")?; let ms = bi_int(a, 1, "NET_UDP_SET_TIMEOUT")?; net::set_timeout_udp(&self.net_udp(i, name)?.sock, ms); Value::Nil }
-            "net_udp_close" => { let i = bi_int(a, 0, "NET_UDP_CLOSE")? as usize; if let Some(s) = self.udp_socks.get_mut(i) { *s = None; } Value::Nil }
+            "net_udp_close" => { crate::handle::freigeben(&mut self.udp_socks, bi_int(a, 0, "NET_UDP_CLOSE")?, "NET_UDP_CLOSE", "NET_UDP")?; Value::Nil }
             _ => return Ok(None),
         };
         Ok(Some(v))
@@ -297,7 +296,7 @@ impl<'p> Vm<'p> {
     #[cfg(feature = "smtp")]
     pub(super) fn smtp_m(&mut self, idx: i64, fn_: &str) -> R<&mut crate::smtp::Mail> {
         Self::handle_get_mut(&mut self.smtp_mail, idx, &fn_.to_uppercase(),
-                             "ungueltiges/geschlossenes SMTP-Handle")
+                             "SMTP", "SMTP_CLOSE")
     }
 
     /// Adresse plus optionaler Anzeigename -- dieselbe Form bei FROM/TO/CC.
@@ -443,8 +442,7 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "smtp_close" => {
-                let i = bi_int(a, 0, "SMTP_CLOSE")? as usize;
-                if let Some(slot) = self.smtp_mail.get_mut(i) { *slot = None; }
+                crate::handle::freigeben(&mut self.smtp_mail, bi_int(a, 0, "SMTP_CLOSE")?, "SMTP_CLOSE", "SMTP")?;
                 Value::Nil
             }
             _ => return Ok(None),
@@ -533,8 +531,7 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "xlsx_close" => {
-                let i = bi_int(a, 0, "XLSX_CLOSE")? as usize;
-                if let Some(slot) = self.xlsx_mappe.get_mut(i) { *slot = None; }
+                crate::handle::freigeben(&mut self.xlsx_mappe, bi_int(a, 0, "XLSX_CLOSE")?, "XLSX_CLOSE", "XLSX")?;
                 Value::Nil
             }
             _ => return Ok(None),
@@ -543,7 +540,7 @@ impl<'p> Vm<'p> {
     }
 
     pub(super) fn xlsx_m(&mut self, idx: i64, fn_: &str) -> R<&mut crate::xlsx::Mappe> {
-        Self::handle_get_mut(&mut self.xlsx_mappe, idx, &fn_.to_uppercase(), "ungueltiges/geschlossenes XLSX-Handle")
+        Self::handle_get_mut(&mut self.xlsx_mappe, idx, &fn_.to_uppercase(), "XLSX", "XLSX_CLOSE")
     }
 
     /// Zeile und Spalte einer Zelle -- beide 0-basiert wie ueberall in der
@@ -803,8 +800,7 @@ impl<'p> Vm<'p> {
                 { let _ = (ops, b_mm, h_mm, breite, schriften); return Err(crate::bau::fehlt_meldung("pdf_preview", "graphics")); }
             }
             "pdf_close" => {
-                let i = bi_int(a, 0, "PDF_CLOSE")? as usize;
-                if let Some(slot) = self.pdf_dok.get_mut(i) { *slot = None; }
+                crate::handle::freigeben(&mut self.pdf_dok, bi_int(a, 0, "PDF_CLOSE")?, "PDF_CLOSE", "PDF")?;
                 Value::Nil
             }
             _ => return Ok(None),
@@ -814,7 +810,7 @@ impl<'p> Vm<'p> {
 
     #[cfg(feature = "pdf")]
     pub(super) fn pdf_d(&mut self, idx: i64, fn_: &str) -> R<&mut crate::pdf::Dokument> {
-        Self::handle_get_mut(&mut self.pdf_dok, idx, &fn_.to_uppercase(), "ungueltiges/geschlossenes PDF-Handle")
+        Self::handle_get_mut(&mut self.pdf_dok, idx, &fn_.to_uppercase(), "PDF", "PDF_CLOSE")
     }
 
     /// Modul `httpd` -- ein kleiner Webserver im Takt der Hauptschleife.
@@ -835,7 +831,7 @@ impl<'p> Vm<'p> {
     #[cfg(feature = "net")]
     pub(super) fn httpd_srv(&mut self, idx: i64, fn_: &str) -> R<&mut crate::httpd::Server> {
         Self::handle_get_mut(&mut self.httpd_server, idx, &fn_.to_uppercase(),
-                             "ungueltiges/gestopptes HTTPD-Handle")
+                             "HTTPD", "HTTPD_STOP")
     }
 
     #[cfg(feature = "net")]
@@ -850,8 +846,7 @@ impl<'p> Vm<'p> {
                 Value::Int((self.httpd_server.len() - 1) as i64)
             }
             "httpd_stop" => {
-                let i = bi_int(a, 0, "HTTPD_STOP")? as usize;
-                if let Some(slot) = self.httpd_server.get_mut(i) { *slot = None; }
+                crate::handle::freigeben(&mut self.httpd_server, bi_int(a, 0, "HTTPD_STOP")?, "HTTPD_STOP", "HTTPD")?;
                 Value::Nil
             }
             "httpd_port" => { let i = bi_int(a, 0, "HTTPD_PORT")?; Value::Int(self.httpd_srv(i, name)?.port) }
@@ -985,7 +980,7 @@ impl<'p> Vm<'p> {
     }
     #[cfg(feature = "net")]
     pub(super) fn mqtt_client(&mut self, idx: i64, fn_: &str) -> R<&mut crate::mqtt::Client> {
-        Self::handle_get_mut(&mut self.mqtt_clients, idx, &fn_.to_uppercase(), "ungueltiges/geschlossenes MQTT_HANDLE")
+        Self::handle_get_mut(&mut self.mqtt_clients, idx, &fn_.to_uppercase(), "MQTT_HANDLE", "MQTT_CLOSE")
     }
     #[cfg(feature = "net")]
     pub(super) fn try_mqtt_impl(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
@@ -1031,10 +1026,9 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "mqtt_disconnect" => {
-                let i = bi_int(a, 0, "MQTT_DISCONNECT")? as usize;
-                if let Some(slot) = self.mqtt_clients.get_mut(i) {
-                    if let Some(c) = slot.as_mut() { mqtt::disconnect(c); }
-                    *slot = None;
+                if let Some(mut c) = crate::handle::freigeben(&mut self.mqtt_clients,
+                        bi_int(a, 0, "MQTT_DISCONNECT")?, "MQTT_DISCONNECT", "MQTT_HANDLE")? {
+                    mqtt::disconnect(&mut c);
                 }
                 Value::Nil
             }
@@ -1042,10 +1036,7 @@ impl<'p> Vm<'p> {
             // nie gab, ist ein Fehler (Handle-Regel; bis 2026.53 FALSE).
             "mqtt_is_connected" => {
                 let i = bi_int(a, 0, "MQTT_IS_CONNECTED")?;
-                match usize::try_from(i).ok().and_then(|k| self.mqtt_clients.get(k)) {
-                    Some(o) => Value::Bool(o.as_ref().map(mqtt::is_connected).unwrap_or(false)),
-                    None => return Err(format!("MQTT_IS_CONNECTED: ungueltiges MQTT_HANDLE {}", i)),
-                }
+                Value::Bool(crate::handle::zustand(&self.mqtt_clients, i, "MQTT_IS_CONNECTED", "MQTT_HANDLE")?.is_some_and(mqtt::is_connected))
             }
             "mqtt_publish" => {
                 // Die Nutzlast als Text (UTF-8) oder als BUFFER, wie sie ist
@@ -1276,7 +1267,7 @@ impl<'p> Vm<'p> {
                         "HTTP_RESULT: Abruf {} ist noch nicht fertig -- erst HTTP_READY({}) abfragen", id, id)),
                 }
             }
-            "http_cancel" => { self.http_abrufe.abbrechen(bi_int(a, 0, "HTTP_CANCEL")?); Value::Nil }
+            "http_cancel" => { self.http_abrufe.abbrechen(bi_int(a, 0, "HTTP_CANCEL")?, "HTTP_CANCEL")?; Value::Nil }
             "http_pending" => Value::Int(self.http_abrufe.offen()),
             "http_url$" => Value::str_rc(&self.http_abrufe.was(bi_int(a, 0, "HTTP_URL$")?)),
 
@@ -1406,10 +1397,10 @@ impl<'p> Vm<'p> {
         use crate::websocket as ws;
         fn puffer(v: Vec<u8>) -> Value { Value::Buffer(Rc::new(RefCell::new(v))) }
         macro_rules! vb { ($f:expr) => {
-            Self::handle_get_mut(&mut self.ws_verbindungen, bi_int(a, 0, $f)?, $f, "ungueltiges/geschlossenes WEBSOCKET")?
+            Self::handle_get_mut(&mut self.ws_verbindungen, bi_int(a, 0, $f)?, $f, "WEBSOCKET", "WS_CLOSE")?
         }; }
         macro_rules! srv { ($f:expr) => {
-            Self::handle_get_mut(&mut self.ws_server, bi_int(a, 0, $f)?, $f, "ungueltiger/geschlossener WS_SERVER")?
+            Self::handle_get_mut(&mut self.ws_server, bi_int(a, 0, $f)?, $f, "WS_SERVER", "WS_STOP")?
         }; }
         let v = match name {
             "ws_connect" => {
@@ -1430,7 +1421,7 @@ impl<'p> Vm<'p> {
                     None => Value::Int(-1),
                 }
             }
-            "ws_stop" => { let i = bi_int(a, 0, "WS_STOP")? as usize; if let Some(x) = self.ws_server.get_mut(i) { *x = None; } Value::Nil }
+            "ws_stop" => { crate::handle::freigeben(&mut self.ws_server, bi_int(a, 0, "WS_STOP")?, "WS_STOP", "WS_SERVER")?; Value::Nil }
             "ws_send" => {
                 const F: &str = "WS_SEND";
                 let (daten, binaer) = match a.get(1) {
@@ -1450,7 +1441,7 @@ impl<'p> Vm<'p> {
             "ws_message_bytes" => puffer(vb!("WS_MESSAGE_BYTES").aktuell().map(|n| n.daten.clone()).unwrap_or_default()),
             "ws_is_binary" => Value::Bool(vb!("WS_IS_BINARY").aktuell().map_or(false, |n| n.binaer)),
             "ws_pending" => Value::Int(vb!("WS_PENDING").wartend() as i64),
-            "ws_connected" => Value::Bool(vb!("WS_CONNECTED").offen()),
+            "ws_connected" => Value::Bool(crate::handle::zustand_mut(&mut self.ws_verbindungen, bi_int(a, 0, "WS_CONNECTED")?, "WS_CONNECTED", "WEBSOCKET")?.is_some_and(|v| v.offen())),
             "ws_ping" => Value::Bool(vb!("WS_PING").ping()),
             "ws_path$" => Value::str_rc(vb!("WS_PATH$").pfad.clone()),
             "ws_peer$" => Value::str_rc(vb!("WS_PEER$").gegenstelle.clone()),
@@ -1476,7 +1467,7 @@ impl<'p> Vm<'p> {
     pub(super) fn try_osc(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
         use crate::osc;
         macro_rules! anschluss { ($f:expr) => {
-            Self::handle_get_mut(&mut self.osc_anschluesse, bi_int(a, 0, $f)?, $f, "ungueltiger/geschlossener OSC")?
+            Self::handle_get_mut(&mut self.osc_anschluesse, bi_int(a, 0, $f)?, $f, "OSC", "OSC_CLOSE")?
         }; }
         let v = match name {
             "osc_open" => {
@@ -1485,7 +1476,7 @@ impl<'p> Vm<'p> {
                 self.osc_anschluesse.push(Some(osc::oeffnen(port, &bind)?));
                 Value::Int((self.osc_anschluesse.len() - 1) as i64)
             }
-            "osc_close" => { let i = bi_int(a, 0, "OSC_CLOSE")? as usize; if let Some(x) = self.osc_anschluesse.get_mut(i) { *x = None; } Value::Nil }
+            "osc_close" => { crate::handle::freigeben(&mut self.osc_anschluesse, bi_int(a, 0, "OSC_CLOSE")?, "OSC_CLOSE", "OSC")?; Value::Nil }
             "osc_port" => Value::Int(anschluss!("OSC_PORT").port as i64),
             "osc_send" => {
                 const F: &str = "OSC_SEND";
@@ -1652,7 +1643,7 @@ impl<'p> Vm<'p> {
                         "DB_QUERY_RESULT: Auftrag {} ist noch nicht fertig -- erst DB_QUERY_READY({}) abfragen", id, id)),
                 }
             }
-            "db_query_cancel" => { self.db_auftraege.abbrechen(bi_int(a, 0, "DB_QUERY_CANCEL")?); Value::Nil }
+            "db_query_cancel" => { self.db_auftraege.abbrechen(bi_int(a, 0, "DB_QUERY_CANCEL")?, "DB_QUERY_CANCEL")?; Value::Nil }
             "db_query_pending" => Value::Int(self.db_auftraege.offen()),
             _ => return Ok(None),
         };

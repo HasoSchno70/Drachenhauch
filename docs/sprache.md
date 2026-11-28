@@ -272,6 +272,20 @@ DIM x AS XLSX = XLSX_NEW("Blatt")
   Eine Zahl an eine Variable des Handle-Typs wird umgekehrt zum Handle.
 - An einen Handle-Typ geht nur seinesgleichen, eine Zahl oder `NIL`:
   `DIM d AS DB_CONN = TRUE` ist ein Fehler.
+- Ihre Art tragen alle Nummern, die ein Befehl herausgibt: Bilder, Klänge,
+  Schriften (`FONT`), Shader, Render-Ziele, Modelle (`MODEL`, `MODEL_ANIMS`),
+  Lichter, Menüs (`GUI_MENU`, `GUI_MENU_ITEM`), Prozesse (`PROCESS`),
+  Kindfenster (`CHILD_WINDOW`), Wörterbücher (`SPELL_DICT`), Timer
+  (`TIMER_HANDLE`), Hintergrund-Aufträge (`TASK_JOB`, `SHELL_JOB`, `DB_JOB`,
+  `HTTP_JOB`) und die Verbindungen und Geräte der Module. Auch die Elemente
+  eines Felds, das ein Befehl liefert (`IMAGE_LOAD_GIF`), tragen sie.
+- **Freigeben** (`_FREE`, `_CLOSE`, `_STOP`, `_CANCEL`) ist still, auch
+  doppelt; nur eine Nummer, die es nie gab, ist ein Fehler. Danach meldet jeder
+  Befehl mit dem Handle „`NAME: das PDF-Handle 0 wurde mit PDF_CLOSE
+  geschlossen`“, eine nie vergebene Nummer „`NAME: ungueltiges PDF-Handle 7`“.
+- **Zustandsabfragen** (`NET_IS_CONNECTED`, `SERIAL_IS_OPEN`, `MQTT_IS_CONNECTED`
+  …) sagen nach dem Schließen `FALSE`; eine Nummer, die es nie gab, ist auch
+  dort ein Fehler.
 
 ## Was der Übersetzer prüft
 

@@ -49,10 +49,7 @@ impl<'p> Vm<'p> {
     #[cfg(all(feature = "video", feature = "graphics"))]
     pub(super) fn video_z(&mut self, a: &[Value], fn_: &str) -> R<usize> {
         let i = bi_int(a, 0, fn_)?;
-        match self.videos.get(i as usize) {
-            Some(Some(_)) if i >= 0 => Ok(i as usize),
-            _ => Err(format!("{}: ungueltiges oder freigegebenes VIDEO {}", fn_, i)),
-        }
+        crate::handle::griff(&self.videos, i, fn_, "VIDEO", "VIDEO_FREE").map(|_| i as usize)
     }
 
     /// Das Bild zur Uhrzeit des Videos herstellen und ins IMAGE schreiben,
@@ -209,18 +206,18 @@ impl<'p> Vm<'p> {
 
     #[cfg(feature = "midi")]
     pub(super) fn midi_in(&mut self, idx: i64, fn_: &str) -> R<&mut crate::midi::Eingang> {
-        Self::handle_get_mut(&mut self.midi_ins, idx, &fn_.to_uppercase(), "ungueltiges/geschlossenes MIDI_IN")
+        Self::handle_get_mut(&mut self.midi_ins, idx, &fn_.to_uppercase(), "MIDI_IN", "MIDI_IN_CLOSE")
     }
     #[cfg(feature = "midi")]
     pub(super) fn midi_out(&mut self, idx: i64, fn_: &str) -> R<&mut crate::midi::Ausgang> {
-        Self::handle_get_mut(&mut self.midi_outs, idx, &fn_.to_uppercase(), "ungueltiges/geschlossenes MIDI_OUT")
+        Self::handle_get_mut(&mut self.midi_outs, idx, &fn_.to_uppercase(), "MIDI_OUT", "MIDI_OUT_CLOSE")
     }
 
     /// MIDI-Dateien (in jedem Bau -- nur das Abspielen braucht ein Geraet).
     pub(super) fn try_midi_datei(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
         use crate::midifile::{Art, Datei};
         macro_rules! datei { ($f:expr) => {
-            Self::handle_get_mut(&mut self.midi_dateien, bi_int(a, 0, $f)?, $f, "ungueltige/freigegebene MIDI_FILE")?
+            Self::handle_get_mut(&mut self.midi_dateien, bi_int(a, 0, $f)?, $f, "MIDI_FILE", "MIDI_FILE_FREE")?
         }; }
         fn spur_nr(a: &[Value], i: usize, fn_: &str) -> R<usize> {
             let k = bi_int(a, i, fn_)?;
@@ -266,7 +263,7 @@ impl<'p> Vm<'p> {
                 let n = bi_int(a, 0, "MIDI_FILE_FREE")?;
                 match usize::try_from(n).ok().and_then(|i| self.midi_dateien.get_mut(i)) {
                     Some(x) => *x = None,
-                    None => return Err(format!("MIDI_FILE_FREE: ungueltiges MIDI_FILE-Handle {}", n)),
+                    None => return Err(crate::handle::ungueltig("MIDI_FILE_FREE", "MIDI_FILE", n)),
                 }
                 Value::Nil
             }
@@ -398,7 +395,7 @@ impl<'p> Vm<'p> {
                 let k = bi_int(a, 1, F)?;
                 let ab = if a.len() > 2 { bi_num(a, 2, F)? } else { 0.0 };
                 if !ab.is_finite() || ab < 0.0 { return Err(format!("{}: Beginn {} -- erwartet Sekunden ab 0", F, ab)); }
-                let ablauf = Self::handle_get_mut(&mut self.midi_dateien, k, F, "ungueltige/freigegebene MIDI_FILE")?.ablauf();
+                let ablauf = Self::handle_get_mut(&mut self.midi_dateien, k, F, "MIDI_FILE", "MIDI_FILE_FREE")?.ablauf();
                 midi::datei_spielen(self.midi_out(i, name)?, ablauf, ab)?;
                 Value::Nil
             }
@@ -438,13 +435,11 @@ impl<'p> Vm<'p> {
                 Value::Int((self.midi_outs.len() - 1) as i64)
             }
             "midi_in_close" => {
-                let i = bi_int(a, 0, "MIDI_IN_CLOSE")? as usize;
-                if let Some(s) = self.midi_ins.get_mut(i) { *s = None; }
+                crate::handle::freigeben(&mut self.midi_ins, bi_int(a, 0, "MIDI_IN_CLOSE")?, "MIDI_IN_CLOSE", "MIDI_IN")?;
                 Value::Nil
             }
             "midi_out_close" => {
-                let i = bi_int(a, 0, "MIDI_OUT_CLOSE")? as usize;
-                if let Some(s) = self.midi_outs.get_mut(i) { *s = None; }
+                crate::handle::freigeben(&mut self.midi_outs, bi_int(a, 0, "MIDI_OUT_CLOSE")?, "MIDI_OUT_CLOSE", "MIDI_OUT")?;
                 Value::Nil
             }
             // --- Empfangen (Cursor-Muster wie db/mqtt) ---
@@ -515,7 +510,7 @@ impl<'p> Vm<'p> {
     }
     #[cfg(feature = "serial")]
     pub(super) fn ser_port(&mut self, idx: i64, fn_: &str) -> R<&mut crate::serial::Port> {
-        Self::handle_get_mut(&mut self.serial_ports, idx, &fn_.to_uppercase(), "ungueltiges/geschlossenes SERIAL_HANDLE")
+        Self::handle_get_mut(&mut self.serial_ports, idx, &fn_.to_uppercase(), "SERIAL_HANDLE", "SERIAL_CLOSE")
     }
     #[cfg(feature = "serial")]
     pub(super) fn try_serial_impl(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
@@ -530,8 +525,8 @@ impl<'p> Vm<'p> {
                 self.serial_ports.push(Some(p));
                 Value::Int((self.serial_ports.len() - 1) as i64)
             }
-            "serial_close" => { let i = bi_int(a, 0, "SERIAL_CLOSE")? as usize; if let Some(s) = self.serial_ports.get_mut(i) { *s = None; } Value::Nil }
-            "serial_is_open" => { let i = bi_int(a, 0, "SERIAL_IS_OPEN")?; Value::Bool(self.serial_ports.get(i as usize).map(|o| o.is_some()).unwrap_or(false)) }
+            "serial_close" => { crate::handle::freigeben(&mut self.serial_ports, bi_int(a, 0, "SERIAL_CLOSE")?, "SERIAL_CLOSE", "SERIAL_HANDLE")?; Value::Nil }
+            "serial_is_open" => { let i = bi_int(a, 0, "SERIAL_IS_OPEN")?; Value::Bool(crate::handle::zustand(&self.serial_ports, i, "SERIAL_IS_OPEN", "SERIAL_HANDLE")?.is_some()) }
             // Bytes als BUFFER (Bericht A13): SERIAL_WRITE/_READ sprechen UTF-8-Text.
             "serial_write_bytes" => { let i = bi_int(a, 0, "SERIAL_WRITE_BYTES")?; let d = crate::argument::a_bytes(a, 1, "SERIAL_WRITE_BYTES")?; Value::Int(serial::write_bytes(self.ser_port(i, name)?, &d)?) }
             "serial_read_bytes" => { let i = bi_int(a, 0, "SERIAL_READ_BYTES")?; let n = bi_int(a, 1, "SERIAL_READ_BYTES")?; crate::argument::buffer_wert(serial::read_bytes(self.ser_port(i, name)?, n)?) }
@@ -561,7 +556,7 @@ impl<'p> Vm<'p> {
     pub(super) fn try_modbus(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
         use crate::modbus;
         macro_rules! geraet { ($f:expr) => {
-            Self::handle_get_mut(&mut self.modbus_geraete, bi_int(a, 0, $f)?, $f, "ungueltiges/geschlossenes MODBUS")?
+            Self::handle_get_mut(&mut self.modbus_geraete, bi_int(a, 0, $f)?, $f, "MODBUS", "MODBUS_CLOSE")?
         }; }
         fn int_opt(a: &[Value], i: usize, vorgabe: i64, fn_: &str) -> R<i64> {
             if a.len() > i { bi_int(a, i, fn_) } else { Ok(vorgabe) }
@@ -624,8 +619,7 @@ impl<'p> Vm<'p> {
                 Value::Int((self.modbus_geraete.len() - 1) as i64)
             }
             "modbus_close" => {
-                let i = bi_int(a, 0, "MODBUS_CLOSE")? as usize;
-                if let Some(x) = self.modbus_geraete.get_mut(i) { *x = None; }
+                crate::handle::freigeben(&mut self.modbus_geraete, bi_int(a, 0, "MODBUS_CLOSE")?, "MODBUS_CLOSE", "MODBUS")?;
                 Value::Nil
             }
             "modbus_unit" => {
@@ -763,10 +757,7 @@ impl<'p> Vm<'p> {
     #[cfg(feature = "graphics")]
     pub(super) fn webcam_z(&mut self, a: &[Value], f: &str) -> R<usize> {
         let i = bi_int(a, 0, f)?;
-        match self.webcams.get(i.max(0) as usize) {
-            Some(Some(_)) if i >= 0 => Ok(i as usize),
-            _ => Err(format!("{}: ungueltige oder geschlossene WEBCAM {}", f, i)),
-        }
+        crate::handle::griff(&self.webcams, i, f, "WEBCAM", "WEBCAM_CLOSE").map(|_| i as usize)
     }
 
     /// Ein neues Bild der Kamera ins IMAGE schreiben; TRUE, wenn eins kam.
@@ -1022,13 +1013,13 @@ impl<'p> Vm<'p> {
             }
         }
         macro_rules! chip { ($f:expr) => {
-            Self::handle_get_mut(&mut self.gpio_chips, bi_int(a, 0, $f)?, $f, "ungueltiger/geschlossener GPIO_CHIP")?
+            Self::handle_get_mut(&mut self.gpio_chips, bi_int(a, 0, $f)?, $f, "GPIO_CHIP", "GPIO_CLOSE")?
         }; }
         macro_rules! bus { ($f:expr) => {
-            Self::handle_get_mut(&mut self.i2c_busse, bi_int(a, 0, $f)?, $f, "ungueltiger/geschlossener I2C_BUS")?
+            Self::handle_get_mut(&mut self.i2c_busse, bi_int(a, 0, $f)?, $f, "I2C_BUS", "I2C_CLOSE")?
         }; }
         macro_rules! spi { ($f:expr) => {
-            Self::handle_get_mut(&mut self.spi_geraete, bi_int(a, 0, $f)?, $f, "ungueltiges/geschlossenes SPI_DEVICE")?
+            Self::handle_get_mut(&mut self.spi_geraete, bi_int(a, 0, $f)?, $f, "SPI_DEVICE", "SPI_CLOSE")?
         }; }
         let v = match name {
             "gpio_chips" => {
@@ -1043,7 +1034,7 @@ impl<'p> Vm<'p> {
                 self.gpio_chips.push(Some(pins::Chip::oeffnen(&z)?));
                 Value::Int((self.gpio_chips.len() - 1) as i64)
             }
-            "gpio_close" => { let i = bi_int(a, 0, "GPIO_CLOSE")? as usize; if let Some(s) = self.gpio_chips.get_mut(i) { *s = None; } Value::Nil }
+            "gpio_close" => { crate::handle::freigeben(&mut self.gpio_chips, bi_int(a, 0, "GPIO_CLOSE")?, "GPIO_CLOSE", "GPIO_CHIP")?; Value::Nil }
             "gpio_label$" => Value::str_rc(chip!("GPIO_LABEL$").label.clone()),
             "gpio_count" => Value::Int(chip!("GPIO_COUNT").zahl as i64),
             "gpio_line_name$" => {
@@ -1082,7 +1073,7 @@ impl<'p> Vm<'p> {
                 self.i2c_busse.push(Some(pins::Bus::oeffnen(&z)?));
                 Value::Int((self.i2c_busse.len() - 1) as i64)
             }
-            "i2c_close" => { let i = bi_int(a, 0, "I2C_CLOSE")? as usize; if let Some(s) = self.i2c_busse.get_mut(i) { *s = None; } Value::Nil }
+            "i2c_close" => { crate::handle::freigeben(&mut self.i2c_busse, bi_int(a, 0, "I2C_CLOSE")?, "I2C_CLOSE", "I2C_BUS")?; Value::Nil }
             "i2c_write" => {
                 const F: &str = "I2C_WRITE";
                 let adr = bi_int(a, 1, F)?; let d = bytes(a, 2, F)?;
@@ -1103,7 +1094,7 @@ impl<'p> Vm<'p> {
                 self.spi_geraete.push(Some(pins::Spi::oeffnen(b, cs, hz, m)?));
                 Value::Int((self.spi_geraete.len() - 1) as i64)
             }
-            "spi_close" => { let i = bi_int(a, 0, "SPI_CLOSE")? as usize; if let Some(s) = self.spi_geraete.get_mut(i) { *s = None; } Value::Nil }
+            "spi_close" => { crate::handle::freigeben(&mut self.spi_geraete, bi_int(a, 0, "SPI_CLOSE")?, "SPI_CLOSE", "SPI_DEVICE")?; Value::Nil }
             "spi_transfer" => { const F: &str = "SPI_TRANSFER"; let d = bytes(a, 1, F)?; feld(spi!(F).tauschen(F, &d)?) }
             "spi_write" => { const F: &str = "SPI_WRITE"; let d = bytes(a, 1, F)?; spi!(F).tauschen(F, &d)?; Value::Nil }
             "spi_read" => {
@@ -1126,7 +1117,7 @@ impl<'p> Vm<'p> {
         self.try_firmata_impl(name, a)
     }
     pub(super) fn firmata_board(&mut self, idx: i64, fn_: &str) -> R<&mut crate::firmata::Board> {
-        Self::handle_get_mut(&mut self.firmata_boards, idx, &fn_.to_uppercase(), "ungueltiges/geschlossenes FIRMATA_HANDLE")
+        Self::handle_get_mut(&mut self.firmata_boards, idx, &fn_.to_uppercase(), "FIRMATA_HANDLE", "FIRMATA_CLOSE")
     }
     pub(super) fn try_firmata_impl(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
         use crate::firmata;
@@ -1153,8 +1144,8 @@ impl<'p> Vm<'p> {
                 self.firmata_boards.push(Some(b));
                 Value::Int((self.firmata_boards.len() - 1) as i64)
             }
-            "firmata_close" => { let i = bi_int(a, 0, "FIRMATA_CLOSE")? as usize; if let Some(s) = self.firmata_boards.get_mut(i) { *s = None; } Value::Nil }
-            "firmata_is_open" => { let i = bi_int(a, 0, "FIRMATA_IS_OPEN")?; Value::Bool(self.firmata_boards.get(i as usize).map(|o| o.is_some()).unwrap_or(false)) }
+            "firmata_close" => { crate::handle::freigeben(&mut self.firmata_boards, bi_int(a, 0, "FIRMATA_CLOSE")?, "FIRMATA_CLOSE", "FIRMATA_HANDLE")?; Value::Nil }
+            "firmata_is_open" => { let i = bi_int(a, 0, "FIRMATA_IS_OPEN")?; Value::Bool(crate::handle::zustand(&self.firmata_boards, i, "FIRMATA_IS_OPEN", "FIRMATA_HANDLE")?.is_some()) }
             "firmata_pin_mode" => {
                 let i = bi_int(a, 0, "FIRMATA_PIN_MODE")?; let pin = bi_int(a, 1, "FIRMATA_PIN_MODE")?; let mode = bi_int(a, 2, "FIRMATA_PIN_MODE")?;
                 firmata::pin_mode(self.firmata_board(i, name)?, pin, mode)?; Value::Nil
@@ -1269,7 +1260,7 @@ impl<'p> Vm<'p> {
     }
     #[cfg(feature = "usb")]
     pub(super) fn usb_dev(&self, idx: i64, fn_: &str) -> R<&hidapi::HidDevice> {
-        Self::handle_get(&self.usb_devs, idx, &fn_.to_uppercase(), "ungueltiges/geschlossenes USB_HANDLE")
+        Self::handle_get(&self.usb_devs, idx, &fn_.to_uppercase(), "USB_HANDLE", "USB_CLOSE")
     }
     #[cfg(feature = "usb")]
     pub(super) fn try_usb_impl(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
@@ -1279,7 +1270,7 @@ impl<'p> Vm<'p> {
             "usb_devices" => crate::builtins::new_str_array(usb::geraete()?),
             "usb_open" => { let d = usb::open(bi_int(a, 0, "USB_OPEN")?, bi_int(a, 1, "USB_OPEN")?)?; self.usb_devs.push(Some(d)); Value::Int((self.usb_devs.len() - 1) as i64) }
             "usb_open_path" => { let d = usb::open_path(bi_str(a, 0, "USB_OPEN_PATH")?)?; self.usb_devs.push(Some(d)); Value::Int((self.usb_devs.len() - 1) as i64) }
-            "usb_close" => { let i = bi_int(a, 0, "USB_CLOSE")? as usize; if let Some(s) = self.usb_devs.get_mut(i) { *s = None; } Value::Nil }
+            "usb_close" => { crate::handle::freigeben(&mut self.usb_devs, bi_int(a, 0, "USB_CLOSE")?, "USB_CLOSE", "USB_HANDLE")?; Value::Nil }
             // Bytes als BUFFER (Bericht A13): USB_WRITE/_READ nehmen latin-1-Text.
             "usb_write_bytes" => { let i = bi_int(a, 0, "USB_WRITE_BYTES")?; let d = crate::argument::a_bytes(a, 1, "USB_WRITE_BYTES")?; Value::Int(usb::write_bytes(self.usb_dev(i, name)?, &d)?) }
             "usb_read_bytes" => { let i = bi_int(a, 0, "USB_READ_BYTES")?; let n = bi_int(a, 1, "USB_READ_BYTES")?; let ms = if a.len() > 2 { bi_int(a, 2, "USB_READ_BYTES")? } else { 1000 }; crate::argument::buffer_wert(usb::read_bytes(self.usb_dev(i, name)?, n, ms)?) }
@@ -1335,7 +1326,7 @@ impl<'p> Vm<'p> {
     }
     #[cfg(feature = "bt")]
     pub(super) fn bt_periph(&self, idx: i64, fn_: &str) -> R<&btleplug::platform::Peripheral> {
-        Self::handle_get(&self.bt_periphs, idx, &fn_.to_uppercase(), "ungueltiges/getrenntes BT_HANDLE")
+        Self::handle_get(&self.bt_periphs, idx, &fn_.to_uppercase(), "BT_HANDLE", "BT_CLOSE")
     }
     #[cfg(feature = "bt")]
     pub(super) fn try_bt_impl(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
@@ -1351,7 +1342,7 @@ impl<'p> Vm<'p> {
             }
             "bt_connect" => { let p = bt::connect(bi_str(a, 0, "BT_CONNECT")?)?; self.bt_periphs.push(Some(p)); Value::Int((self.bt_periphs.len() - 1) as i64) }
             "bt_disconnect" => { let i = bi_int(a, 0, "BT_DISCONNECT")?; if Self::schon_frei(&self.bt_periphs, i) { return Ok(Some(Value::Nil)); } bt::disconnect(self.bt_periph(i, name)?)?; if let Some(s) = self.bt_periphs.get_mut(i as usize) { *s = None; } Value::Nil }
-            "bt_is_connected" => { let i = bi_int(a, 0, "BT_IS_CONNECTED")?; Value::Bool(match self.bt_periphs.get(i as usize).and_then(|o| o.as_ref()) { Some(p) => bt::is_connected(p), None => false }) }
+            "bt_is_connected" => { let i = bi_int(a, 0, "BT_IS_CONNECTED")?; Value::Bool(crate::handle::zustand(&self.bt_periphs, i, "BT_IS_CONNECTED", "BT_HANDLE")?.is_some_and(bt::is_connected)) }
             "bt_services" => { let i = bi_int(a, 0, "BT_SERVICES")?; Value::str_rc(bt::services(self.bt_periph(i, name)?)?) }
             "bt_characteristics" => { let i = bi_int(a, 0, "BT_CHARACTERISTICS")?; let s = bi_str(a, 1, "BT_CHARACTERISTICS")?.to_string(); Value::str_rc(bt::characteristics(self.bt_periph(i, name)?, &s)?) }
             "bt_read_bytes" => { let i = bi_int(a, 0, "BT_READ_BYTES")?; let c = bi_str(a, 1, "BT_READ_BYTES")?.to_string(); crate::argument::buffer_wert(bt::read_bytes(self.bt_periph(i, name)?, &c)?) }

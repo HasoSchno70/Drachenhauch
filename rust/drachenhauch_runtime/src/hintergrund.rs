@@ -29,10 +29,13 @@ struct Auftrag<T> {
 /// davorstehende Auftraege schon abgeholt wurden.
 pub struct Auftraege<T> {
     eintraege: Vec<Option<Auftrag<T>>>,
+    /// Die Handle-Art der Nummern (TASK_JOB, SHELL_JOB, DB_JOB, HTTP_JOB) --
+    /// fuer die Meldungen nach der Handle-Regel.
+    art: &'static str,
 }
 
-impl<T> Default for Auftraege<T> {
-    fn default() -> Self { Auftraege { eintraege: Vec::new() } }
+impl<T> Auftraege<T> {
+    pub fn neu(art: &'static str) -> Self { Auftraege { eintraege: Vec::new(), art } }
 }
 
 impl<T: Send + 'static> Auftraege<T> {
@@ -61,8 +64,12 @@ impl<T: Send + 'static> Auftraege<T> {
     /// FALSE, und `WHILE NOT TASK_READY(j)` mit einer falschen Nummer lief
     /// ewig. `fn_` ist der Befehl fuer die Meldung.
     pub fn fertig(&mut self, id: i64, fn_: &str) -> Result<bool, String> {
+        let art = self.art;
+        if id < 0 || id as usize >= self.eintraege.len() {
+            return Err(crate::handle::ungueltig(fn_, art, id));
+        }
         let Some(e) = self.eintrag(id) else {
-            return Err(format!("{}: einen Auftrag {} gibt es nicht -- nie gestartet, schon abgeholt oder abgebrochen", fn_, id));
+            return Err(format!("{}: das {}-Handle {} ist schon abgeholt oder abgebrochen", fn_, art, id)); // Arten hier enden nie auf _HANDLE
         };
         if e.ergebnis.is_some() { return Ok(true); }
         match e.empfang.try_recv() {
@@ -83,11 +90,10 @@ impl<T: Send + 'static> Auftraege<T> {
     }
 
     /// Abbrechen: der Thread laeuft zu Ende, sein Ergebnis wird verworfen.
-    /// Tolerant gegenueber schon abgeholten Nummern.
-    pub fn abbrechen(&mut self, id: i64) {
-        if id >= 0 {
-            if let Some(platz) = self.eintraege.get_mut(id as usize) { *platz = None; }
-        }
+    /// Nach der Handle-Regel: still bei schon abgeholten oder abgebrochenen
+    /// Nummern, ein Fehler bei einer, die es nie gab (bis 2026.54 still).
+    pub fn abbrechen(&mut self, id: i64, fn_: &str) -> Result<(), String> {
+        crate::handle::freigeben(&mut self.eintraege, id, fn_, self.art).map(|_| ())
     }
 
     /// Wie viele Auftraege noch offen sind (fuer Anzeigen wie "lade ...").

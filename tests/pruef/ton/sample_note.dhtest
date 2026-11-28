@@ -384,7 +384,7 @@ DIM k AS SOUND : k = AUDIO_TONE(440, 100)
 UNLOADSOUND(k)
 DIM s AS SAMPLE : s = SAMPLE_FROM_SOUND(k)
 --- fehler
-SAMPLE_FROM_SOUND: dieser Klang wurde bereits mit SOUND_FREE freigegeben
+SAMPLE_FROM_SOUND: das SOUND-Handle 0 wurde mit SOUND_FREE freigegeben
 
 === ein ungueltiges handle ist ein fehler
 IMPORT "audio"
@@ -412,7 +412,7 @@ CATCH e
 END TRY
 --- erwartet
 doppelt still
-SAMPLE_LEN: dieses Sample wurde mit SAMPLE_FREE freigegeben
+SAMPLE_LEN: das SAMPLE-Handle 0 wurde mit SAMPLE_FREE freigegeben
 SAMPLE_FREE: ungueltiges SAMPLE-Handle 77
 
 === die loop-region in sekunden
@@ -438,4 +438,4 @@ DHRT_OHNE_AUDIO=1
 --- erwartet
 geht
 SAMPLE_SET_LOOP_TIME: end muss > start sein
-AUDIO_AUTOPAN_MS: ungueltiges Handle 99
+AUDIO_AUTOPAN_MS: ungueltiges SOUND-Handle 99

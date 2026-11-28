@@ -271,6 +271,20 @@ DIM x AS XLSX = XLSX_NEW("Blatt")
   handle.
 - A handle type accepts only its own kind, a number or `NIL`:
   `DIM d AS DB_CONN = TRUE` is an error.
+- Every number a command hands out carries its kind: images, sounds, fonts
+  (`FONT`), shaders, render targets, models (`MODEL`, `MODEL_ANIMS`), lights,
+  menus (`GUI_MENU`, `GUI_MENU_ITEM`), processes (`PROCESS`), child windows
+  (`CHILD_WINDOW`), dictionaries (`SPELL_DICT`), timers (`TIMER_HANDLE`),
+  background jobs (`TASK_JOB`, `SHELL_JOB`, `DB_JOB`, `HTTP_JOB`) and the
+  connections and devices of the modules. The elements of an array a command
+  returns (`IMAGE_LOAD_GIF`) carry it too.
+- **Freeing** (`_FREE`, `_CLOSE`, `_STOP`, `_CANCEL`) is silent, also twice;
+  only a number that never existed is an error. Afterwards every command with
+  the handle reports "`NAME: the PDF handle 0 was closed with PDF_CLOSE`", a
+  number that was never handed out "`NAME: invalid PDF handle 7`".
+- **State queries** (`NET_IS_CONNECTED`, `SERIAL_IS_OPEN`, `MQTT_IS_CONNECTED`
+  …) say `FALSE` after closing; a number that never existed is an error there
+  too.
 
 ## What the compiler checks
 

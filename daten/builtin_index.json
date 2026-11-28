@@ -358,12 +358,12 @@
   },
   {
    "name": "AUDIO_AUTOPAN",
-   "signature": "AUDIO_AUTOPAN(ch, period_s[, depth = 1.0])",
+   "signature": "AUDIO_AUTOPAN(ch: SOUND, period_s[, depth = 1.0])",
    "module": "audio"
   },
   {
    "name": "AUDIO_AUTOPAN_MS",
-   "signature": "AUDIO_AUTOPAN_MS(ch, period_ms[, depth = 1.0])",
+   "signature": "AUDIO_AUTOPAN_MS(ch: SOUND, period_ms[, depth = 1.0])",
    "module": "audio"
   },
   {
@@ -503,7 +503,7 @@
   },
   {
    "name": "AUDIO_GET_VOLUME",
-   "signature": "AUDIO_GET_VOLUME(ch) AS FLOAT",
+   "signature": "AUDIO_GET_VOLUME(ch: SOUND) AS FLOAT",
    "module": "audio"
   },
   {
@@ -513,7 +513,7 @@
   },
   {
    "name": "AUDIO_IS_PLAYING",
-   "signature": "AUDIO_IS_PLAYING(ch) AS BOOLEAN",
+   "signature": "AUDIO_IS_PLAYING(ch: SOUND) AS BOOLEAN",
    "module": "audio"
   },
   {
@@ -688,7 +688,7 @@
   },
   {
    "name": "AUDIO_NOTE",
-   "signature": "AUDIO_NOTE(wf$, freq, duration_ms, attack_ms, decay_ms, sustain, release_ms, vol [, vib_depth, vib_speed, detune_cents, slide_semitones])",
+   "signature": "AUDIO_NOTE(wf$, freq, duration_ms, attack_ms, decay_ms, sustain, release_ms, vol [, vib_depth, vib_speed, detune_cents, slide_semitones]) AS SOUND",
    "module": "audio"
   },
   {
@@ -703,37 +703,37 @@
   },
   {
    "name": "AUDIO_PAN",
-   "signature": "AUDIO_PAN(ch, left, right)",
+   "signature": "AUDIO_PAN(ch: SOUND, left, right)",
    "module": "audio"
   },
   {
    "name": "AUDIO_PAN_POS",
-   "signature": "AUDIO_PAN_POS(ch, p)",
+   "signature": "AUDIO_PAN_POS(ch: SOUND, p)",
    "module": "audio"
   },
   {
    "name": "AUDIO_SET_PAN_POS",
-   "signature": "AUDIO_SET_PAN_POS(ch, p)",
+   "signature": "AUDIO_SET_PAN_POS(ch: SOUND, p)",
    "module": "audio"
   },
   {
    "name": "AUDIO_SET_PAN",
-   "signature": "AUDIO_SET_PAN(ch, pan)",
+   "signature": "AUDIO_SET_PAN(ch: SOUND, pan)",
    "module": "audio"
   },
   {
    "name": "AUDIO_PAN_SLIDE",
-   "signature": "AUDIO_PAN_SLIDE(ch, from, to, duration_ms[, easing$ = \"linear\"])",
+   "signature": "AUDIO_PAN_SLIDE(ch: SOUND, from, to, duration_ms[, easing$ = \"linear\"])",
    "module": "audio"
   },
   {
    "name": "AUDIO_SET_PAN_SLIDE",
-   "signature": "AUDIO_SET_PAN_SLIDE(ch, from, to, duration_ms[, easing$ = \"linear\"])",
+   "signature": "AUDIO_SET_PAN_SLIDE(ch: SOUND, from, to, duration_ms[, easing$ = \"linear\"])",
    "module": "audio"
   },
   {
    "name": "AUDIO_PAUSE",
-   "signature": "AUDIO_PAUSE(ch)",
+   "signature": "AUDIO_PAUSE(ch: SOUND)",
    "module": "audio"
   },
   {
@@ -743,27 +743,27 @@
   },
   {
    "name": "AUDIO_PITCH",
-   "signature": "AUDIO_PITCH(ch, factor)",
+   "signature": "AUDIO_PITCH(ch: SOUND, factor)",
    "module": "audio"
   },
   {
    "name": "AUDIO_SET_PITCH",
-   "signature": "AUDIO_SET_PITCH(ch, factor)",
+   "signature": "AUDIO_SET_PITCH(ch: SOUND, factor)",
    "module": "audio"
   },
   {
    "name": "AUDIO_PLAY",
-   "signature": "AUDIO_PLAY(sound: SOUND[, loops = 0[, volume = 1.0[, fade_in_ms = 0[, easing$ = \"linear\"]]]])",
+   "signature": "AUDIO_PLAY(sound: SOUND[, loops = 0[, volume = 1.0[, fade_in_ms = 0[, easing$ = \"linear\"]]]]) AS SOUND",
    "module": "audio"
   },
   {
    "name": "AUDIO_PLAY_AT",
-   "signature": "AUDIO_PLAY_AT(sound: SOUND, clock: AUDIO_CLOCK, ticks[, volume = 1.0[, loops = 0]]) AS AUDIO_CHANNEL",
+   "signature": "AUDIO_PLAY_AT(sound: SOUND, clock: AUDIO_CLOCK, ticks[, volume = 1.0[, loops = 0]]) AS SOUND",
    "module": "audio"
   },
   {
    "name": "AUDIO_PLAY_VOICE",
-   "signature": "AUDIO_PLAY_VOICE(sound: SOUND[, volume = 1.0[, loops = 0]])",
+   "signature": "AUDIO_PLAY_VOICE(sound: SOUND[, volume = 1.0[, loops = 0]]) AS SOUND",
    "module": "audio"
   },
   {
@@ -773,7 +773,7 @@
   },
   {
    "name": "AUDIO_PLAY_ON",
-   "signature": "AUDIO_PLAY_ON(sound: SOUND, emitter: AUDIO_EMITTER[, loops = 0[, volume = 1.0[, fade_in_ms = 0[, easing$ = \"linear\"]]]]) AS AUDIO_CHANNEL",
+   "signature": "AUDIO_PLAY_ON(sound: SOUND, emitter: AUDIO_EMITTER[, loops = 0[, volume = 1.0[, fade_in_ms = 0[, easing$ = \"linear\"]]]]) AS SOUND",
    "module": "audio"
   },
   {
@@ -788,7 +788,7 @@
   },
   {
    "name": "AUDIO_RESUME",
-   "signature": "AUDIO_RESUME(ch)",
+   "signature": "AUDIO_RESUME(ch: SOUND)",
    "module": "audio"
   },
   {
@@ -813,12 +813,12 @@
   },
   {
    "name": "AUDIO_SET_VOLUME",
-   "signature": "AUDIO_SET_VOLUME(ch, volume)",
+   "signature": "AUDIO_SET_VOLUME(ch: SOUND, volume)",
    "module": "audio"
   },
   {
    "name": "AUDIO_SFX",
-   "signature": "AUDIO_SFX(waveform, freq, slide, attack_ms, sustain_ms, decay_ms, vib_depth, vib_speed, volume [, stereo_width, duty, pwm_depth, pwm_speed, flt_cutoff, flt_sweep, flt_res])",
+   "signature": "AUDIO_SFX(waveform, freq, slide, attack_ms, sustain_ms, decay_ms, vib_depth, vib_speed, volume [, stereo_width, duty, pwm_depth, pwm_speed, flt_cutoff, flt_sweep, flt_res]) AS SOUND",
    "module": "audio"
   },
   {
@@ -828,7 +828,7 @@
   },
   {
    "name": "AUDIO_SOUND_MIX",
-   "signature": "AUDIO_SOUND_MIX(target, source, offset_ms[, vol = 1.0[, pan]])",
+   "signature": "AUDIO_SOUND_MIX(target: SOUND, source: SOUND, offset_ms[, vol = 1.0[, pan]])",
    "module": "audio"
   },
   {
@@ -848,7 +848,7 @@
   },
   {
    "name": "AUDIO_STOP",
-   "signature": "AUDIO_STOP(ch[, fade_out_ms = 0[, easing$ = \"linear\"]])",
+   "signature": "AUDIO_STOP(ch: SOUND[, fade_out_ms = 0[, easing$ = \"linear\"]])",
    "module": "audio"
   },
   {
@@ -858,7 +858,7 @@
   },
   {
    "name": "AUDIO_TONE",
-   "signature": "AUDIO_TONE(freq_hz, duration_ms[, waveform$ = \"sine\"[, vol = 1.0]])",
+   "signature": "AUDIO_TONE(freq_hz, duration_ms[, waveform$ = \"sine\"[, vol = 1.0]]) AS SOUND",
    "module": "audio"
   },
   {
@@ -873,7 +873,7 @@
   },
   {
    "name": "AUDIO_VOLUME",
-   "signature": "AUDIO_VOLUME(ch, volume)",
+   "signature": "AUDIO_VOLUME(ch: SOUND, volume)",
    "module": "audio"
   },
   {
@@ -2538,7 +2538,7 @@
   },
   {
    "name": "DB_QUERY_CANCEL",
-   "signature": "DB_QUERY_CANCEL(job)",
+   "signature": "DB_QUERY_CANCEL(job: DB_JOB)",
    "module": "db"
   },
   {
@@ -2548,17 +2548,17 @@
   },
   {
    "name": "DB_QUERY_READY",
-   "signature": "DB_QUERY_READY(job) AS BOOLEAN",
+   "signature": "DB_QUERY_READY(job: DB_JOB) AS BOOLEAN",
    "module": "db"
   },
   {
    "name": "DB_QUERY_RESULT",
-   "signature": "DB_QUERY_RESULT(job) AS DB_RESULT",
+   "signature": "DB_QUERY_RESULT(job: DB_JOB) AS DB_RESULT",
    "module": "db"
   },
   {
    "name": "DB_QUERY_START",
-   "signature": "DB_QUERY_START(target, sql, ...) AS INTEGER",
+   "signature": "DB_QUERY_START(target, sql, ...) AS DB_JOB",
    "module": "db"
   },
   {
@@ -2728,12 +2728,12 @@
   },
   {
    "name": "DRAWTILEMAP",
-   "signature": "DRAWTILEMAP(tileset, map_arr, tw, th, sx, sy)",
+   "signature": "DRAWTILEMAP(tileset: IMAGE, map_arr, tw, th, sx, sy)",
    "module": "core"
   },
   {
    "name": "DRAW_TILEMAP",
-   "signature": "DRAW_TILEMAP(tileset, map_arr, tw, th, sx, sy)",
+   "signature": "DRAW_TILEMAP(tileset: IMAGE, map_arr, tw, th, sx, sy)",
    "module": "core"
   },
   {
@@ -3373,22 +3373,22 @@
   },
   {
    "name": "FONT_HAS_STYLE",
-   "signature": "FONT_HAS_STYLE(font, style$)",
+   "signature": "FONT_HAS_STYLE(font: FONT, style$)",
    "module": "core"
   },
   {
    "name": "FONT_STYLE",
-   "signature": "FONT_STYLE(font, style$)",
+   "signature": "FONT_STYLE(font: FONT, style$) AS FONT",
    "module": "core"
   },
   {
    "name": "FONT_BASELINE",
-   "signature": "FONT_BASELINE(font, size) AS FLOAT",
+   "signature": "FONT_BASELINE(font: FONT, size) AS FLOAT",
    "module": "core"
   },
   {
    "name": "FONT_GLYPH_BOX",
-   "signature": "FONT_GLYPH_BOX(font, char$, size) AS TUPLE",
+   "signature": "FONT_GLYPH_BOX(font: FONT, char$, size) AS TUPLE",
    "module": "core"
   },
   {
@@ -3523,7 +3523,7 @@
   },
   {
    "name": "GENTEX_RADIAL",
-   "signature": "GENTEX_RADIAL(w, h, inner_color, outer_color [, density = 0.0])",
+   "signature": "GENTEX_RADIAL(w, h, inner_color, outer_color [, density = 0.0]) AS IMAGE",
    "module": "core"
   },
   {
@@ -3818,7 +3818,7 @@
   },
   {
    "name": "GUI_ANSWER",
-   "signature": "GUI_ANSWER(dialog) AS INTEGER",
+   "signature": "GUI_ANSWER(dialog: GUI_WINDOW) AS INTEGER",
    "module": "gui"
   },
   {
@@ -3888,7 +3888,7 @@
   },
   {
    "name": "GUI_BUSY",
-   "signature": "GUI_BUSY(win: GUI_WINDOW, x, y, d)",
+   "signature": "GUI_BUSY(win: GUI_WINDOW, x, y, d) AS GUI_WIDGET",
    "module": "gui"
   },
   {
@@ -4048,7 +4048,7 @@
   },
   {
    "name": "GUI_INSPECTOR_SELECTED",
-   "signature": "GUI_INSPECTOR_SELECTED()",
+   "signature": "GUI_INSPECTOR_SELECTED() AS GUI_WIDGET",
    "module": "gui"
   },
   {
@@ -4168,12 +4168,12 @@
   },
   {
    "name": "GUI_CARD_SET_TEXT",
-   "signature": "GUI_CARD_SET_TEXT(card, text$)",
+   "signature": "GUI_CARD_SET_TEXT(card: GUI_WIDGET, text$)",
    "module": "gui"
   },
   {
    "name": "GUI_CARD_TEXT$",
-   "signature": "GUI_CARD_TEXT$(card) AS STRING",
+   "signature": "GUI_CARD_TEXT$(card: GUI_WIDGET) AS STRING",
    "module": "gui"
   },
   {
@@ -4203,7 +4203,7 @@
   },
   {
    "name": "GUI_CLICKED",
-   "signature": "GUI_CLICKED(widget: GUI_WIDGET) AS BOOLEAN",
+   "signature": "GUI_CLICKED(widget) AS BOOLEAN",
    "module": "gui"
   },
   {
@@ -4238,47 +4238,47 @@
   },
   {
    "name": "GUI_CONTEXT",
-   "signature": "GUI_CONTEXT(win: GUI_WINDOW)",
+   "signature": "GUI_CONTEXT(win: GUI_WINDOW) AS GUI_MENU",
    "module": "gui"
   },
   {
    "name": "GUI_CONTEXT_TABS",
-   "signature": "GUI_CONTEXT_TABS(menu)",
+   "signature": "GUI_CONTEXT_TABS(menu: GUI_MENU)",
    "module": "gui"
   },
   {
    "name": "GUI_DATE_CLEAR_MARKS",
-   "signature": "GUI_DATE_CLEAR_MARKS(dp)",
+   "signature": "GUI_DATE_CLEAR_MARKS(dp: GUI_WIDGET)",
    "module": "gui"
   },
   {
    "name": "GUI_DATE_MARK",
-   "signature": "GUI_DATE_MARK(dp, date$ [, color = -1])",
+   "signature": "GUI_DATE_MARK(dp: GUI_WIDGET, date$ [, color = -1])",
    "module": "gui"
   },
   {
    "name": "GUI_DATE_MARKED",
-   "signature": "GUI_DATE_MARKED(dp, date$) AS BOOLEAN",
+   "signature": "GUI_DATE_MARKED(dp: GUI_WIDGET, date$) AS BOOLEAN",
    "module": "gui"
   },
   {
    "name": "GUI_DATE_UNMARK",
-   "signature": "GUI_DATE_UNMARK(dp, date$)",
+   "signature": "GUI_DATE_UNMARK(dp: GUI_WIDGET, date$)",
    "module": "gui"
   },
   {
    "name": "GUI_FONT_DIALOG",
-   "signature": "GUI_FONT_DIALOG(title$ [, size = 16])",
+   "signature": "GUI_FONT_DIALOG(title$ [, size = 16]) AS GUI_WINDOW",
    "module": "gui"
   },
   {
    "name": "GUI_FONT_DIALOG_PATH$",
-   "signature": "GUI_FONT_DIALOG_PATH$(dlg) AS STRING",
+   "signature": "GUI_FONT_DIALOG_PATH$(dlg: GUI_WINDOW) AS STRING",
    "module": "gui"
   },
   {
    "name": "GUI_FONT_DIALOG_SIZE",
-   "signature": "GUI_FONT_DIALOG_SIZE(dlg) AS INTEGER",
+   "signature": "GUI_FONT_DIALOG_SIZE(dlg: GUI_WINDOW) AS INTEGER",
    "module": "gui"
   },
   {
@@ -4328,17 +4328,17 @@
   },
   {
    "name": "GUI_LABEL_SELECTION$",
-   "signature": "GUI_LABEL_SELECTION$(label) AS STRING",
+   "signature": "GUI_LABEL_SELECTION$(label: GUI_WIDGET) AS STRING",
    "module": "gui"
   },
   {
    "name": "GUI_LABEL_SET",
-   "signature": "GUI_LABEL_SET(label, key$, value)",
+   "signature": "GUI_LABEL_SET(label: GUI_WIDGET, key$, value)",
    "module": "gui"
   },
   {
    "name": "GUI_LABEL_GET",
-   "signature": "GUI_LABEL_GET(label, key$)",
+   "signature": "GUI_LABEL_GET(label: GUI_WIDGET, key$)",
    "module": "gui"
   },
   {
@@ -4348,7 +4348,7 @@
   },
   {
    "name": "GUI_LAYOUT_SELECTED",
-   "signature": "GUI_LAYOUT_SELECTED(layout: GUI_WIDGET)",
+   "signature": "GUI_LAYOUT_SELECTED(layout: GUI_WIDGET) AS GUI_WIDGET",
    "module": "gui"
   },
   {
@@ -4358,22 +4358,22 @@
   },
   {
    "name": "GUI_POPOVER",
-   "signature": "GUI_POPOVER(anchor, b, h [, side$])",
+   "signature": "GUI_POPOVER(anchor: GUI_WIDGET, b, h [, side$]) AS GUI_WINDOW",
    "module": "gui"
   },
   {
    "name": "GUI_POPOVER_CLOSED",
-   "signature": "GUI_POPOVER_CLOSED(pop) AS BOOLEAN",
+   "signature": "GUI_POPOVER_CLOSED(pop: GUI_WINDOW) AS BOOLEAN",
    "module": "gui"
   },
   {
    "name": "GUI_POPOVER_HIDE",
-   "signature": "GUI_POPOVER_HIDE(pop)",
+   "signature": "GUI_POPOVER_HIDE(pop: GUI_WINDOW)",
    "module": "gui"
   },
   {
    "name": "GUI_POPOVER_SHOW",
-   "signature": "GUI_POPOVER_SHOW(pop)",
+   "signature": "GUI_POPOVER_SHOW(pop: GUI_WINDOW)",
    "module": "gui"
   },
   {
@@ -4398,22 +4398,22 @@
   },
   {
    "name": "GUI_SLIDER_CLEAR_MARKS",
-   "signature": "GUI_SLIDER_CLEAR_MARKS(sl)",
+   "signature": "GUI_SLIDER_CLEAR_MARKS(sl: GUI_WIDGET)",
    "module": "gui"
   },
   {
    "name": "GUI_SLIDER_MARK",
-   "signature": "GUI_SLIDER_MARK(sl, value [, text$])",
+   "signature": "GUI_SLIDER_MARK(sl: GUI_WIDGET, value [, text$])",
    "module": "gui"
   },
   {
    "name": "GUI_SLIDER_SET",
-   "signature": "GUI_SLIDER_SET(sl, key$, value)",
+   "signature": "GUI_SLIDER_SET(sl: GUI_WIDGET, key$, value)",
    "module": "gui"
   },
   {
    "name": "GUI_SLIDER_GET",
-   "signature": "GUI_SLIDER_GET(sl, key$)",
+   "signature": "GUI_SLIDER_GET(sl: GUI_WIDGET, key$)",
    "module": "gui"
   },
   {
@@ -4433,7 +4433,7 @@
   },
   {
    "name": "GUI_CONTEXT_WIDGET",
-   "signature": "GUI_CONTEXT_WIDGET(menu, widget: GUI_WIDGET)",
+   "signature": "GUI_CONTEXT_WIDGET(menu: GUI_MENU, widget: GUI_WIDGET)",
    "module": "gui"
   },
   {
@@ -4503,7 +4503,7 @@
   },
   {
    "name": "GUI_DOCK_WINDOW",
-   "signature": "GUI_DOCK_WINDOW(win: GUI_WINDOW, name$, window)",
+   "signature": "GUI_DOCK_WINDOW(win: GUI_WINDOW, name$, window: GUI_WINDOW)",
    "module": "gui"
   },
   {
@@ -4643,12 +4643,12 @@
   },
   {
    "name": "GUI_DIALOG",
-   "signature": "GUI_DIALOG(title$, text$[, style$])",
+   "signature": "GUI_DIALOG(title$, text$[, style$]) AS GUI_WINDOW",
    "module": "gui"
   },
   {
    "name": "GUI_DIALOG_TEXT",
-   "signature": "GUI_DIALOG_TEXT(dialog) AS STRING",
+   "signature": "GUI_DIALOG_TEXT(dialog: GUI_WINDOW) AS STRING",
    "module": "gui"
   },
   {
@@ -4663,7 +4663,7 @@
   },
   {
    "name": "GUI_DRAGGING",
-   "signature": "GUI_DRAGGING()",
+   "signature": "GUI_DRAGGING() AS GUI_WIDGET",
    "module": "gui"
   },
   {
@@ -4748,7 +4748,7 @@
   },
   {
    "name": "GUI_DROP_SOURCE",
-   "signature": "GUI_DROP_SOURCE()",
+   "signature": "GUI_DROP_SOURCE() AS GUI_WIDGET",
    "module": "gui"
   },
   {
@@ -4778,17 +4778,17 @@
   },
   {
    "name": "GUI_ERROR",
-   "signature": "GUI_ERROR(field)",
+   "signature": "GUI_ERROR(field: GUI_WIDGET)",
    "module": "gui"
   },
   {
    "name": "GUI_GET_ERROR$",
-   "signature": "GUI_GET_ERROR$(field) AS STRING",
+   "signature": "GUI_GET_ERROR$(field: GUI_WIDGET) AS STRING",
    "module": "gui"
   },
   {
    "name": "GUI_ERROR_LABEL",
-   "signature": "GUI_ERROR_LABEL(field, label)",
+   "signature": "GUI_ERROR_LABEL(field: GUI_WIDGET, label: GUI_WIDGET)",
    "module": "gui"
   },
   {
@@ -4833,7 +4833,7 @@
   },
   {
    "name": "GUI_FILETREE_ICONS",
-   "signature": "GUI_FILETREE_ICONS(ft: GUI_WIDGET, folder_icon, file_icon)",
+   "signature": "GUI_FILETREE_ICONS(ft: GUI_WIDGET, folder_icon: IMAGE, file_icon: IMAGE)",
    "module": "gui"
   },
   {
@@ -4918,7 +4918,7 @@
   },
   {
    "name": "GUI_FOCUSED",
-   "signature": "GUI_FOCUSED()",
+   "signature": "GUI_FOCUSED() AS GUI_WIDGET",
    "module": "gui"
   },
   {
@@ -4953,12 +4953,12 @@
   },
   {
    "name": "GUI_FORM_LOAD",
-   "signature": "GUI_FORM_LOAD(win: GUI_WINDOW, db, table$, id[, form$])",
+   "signature": "GUI_FORM_LOAD(win: GUI_WINDOW, db: DB_CONN, table$, id[, form$])",
    "module": "gui"
   },
   {
    "name": "GUI_FORM_SAVE",
-   "signature": "GUI_FORM_SAVE(win: GUI_WINDOW, db, table$, id[, form$ = \"\"[, overwrite]]) AS INTEGER",
+   "signature": "GUI_FORM_SAVE(win: GUI_WINDOW, db: DB_CONN, table$, id[, form$ = \"\"[, overwrite]]) AS INTEGER",
    "module": "gui"
   },
   {
@@ -4968,7 +4968,7 @@
   },
   {
    "name": "GUI_FROM_JSON",
-   "signature": "GUI_FROM_JSON(json$)",
+   "signature": "GUI_FROM_JSON(json$) AS GUI_WINDOW",
    "module": "gui"
   },
   {
@@ -5008,7 +5008,7 @@
   },
   {
    "name": "GUI_HIT_TEST",
-   "signature": "GUI_HIT_TEST(x, y)",
+   "signature": "GUI_HIT_TEST(x, y) AS GUI_WIDGET",
    "module": "gui"
   },
   {
@@ -5018,7 +5018,7 @@
   },
   {
    "name": "GUI_ICON_BUTTON",
-   "signature": "GUI_ICON_BUTTON(win: GUI_WINDOW, x, y, w, h, tex[, text$]) AS GUI_WIDGET",
+   "signature": "GUI_ICON_BUTTON(win: GUI_WINDOW, x, y, w, h, tex: IMAGE[, text$]) AS GUI_WIDGET",
    "module": "gui"
   },
   {
@@ -5333,67 +5333,67 @@
   },
   {
    "name": "GUI_LOAD",
-   "signature": "GUI_LOAD(path$)",
+   "signature": "GUI_LOAD(path$) AS GUI_WINDOW",
    "module": "gui"
   },
   {
    "name": "GUI_MENU",
-   "signature": "GUI_MENU(win: GUI_WINDOW, label$)",
+   "signature": "GUI_MENU(win: GUI_WINDOW, label$) AS GUI_MENU",
    "module": "gui"
   },
   {
    "name": "GUI_MENU_CHECK",
-   "signature": "GUI_MENU_CHECK(item, on)",
+   "signature": "GUI_MENU_CHECK(item: GUI_MENU_ITEM, on)",
    "module": "gui"
   },
   {
    "name": "GUI_MENU_SET_CHECKED",
-   "signature": "GUI_MENU_SET_CHECKED(item, on)",
+   "signature": "GUI_MENU_SET_CHECKED(item: GUI_MENU_ITEM, on)",
    "module": "gui"
   },
   {
    "name": "GUI_MENU_CHECKED",
-   "signature": "GUI_MENU_CHECKED(item) AS BOOLEAN",
+   "signature": "GUI_MENU_CHECKED(item: GUI_MENU_ITEM) AS BOOLEAN",
    "module": "gui"
   },
   {
    "name": "GUI_MENU_ENABLE",
-   "signature": "GUI_MENU_ENABLE(item, on)",
+   "signature": "GUI_MENU_ENABLE(item: GUI_MENU_ITEM, on)",
    "module": "gui"
   },
   {
    "name": "GUI_MENU_SET_ENABLED",
-   "signature": "GUI_MENU_SET_ENABLED(item, on)",
+   "signature": "GUI_MENU_SET_ENABLED(item: GUI_MENU_ITEM, on)",
    "module": "gui"
   },
   {
    "name": "GUI_MENU_ENABLED",
-   "signature": "GUI_MENU_ENABLED(item) AS BOOLEAN",
+   "signature": "GUI_MENU_ENABLED(item: GUI_MENU_ITEM) AS BOOLEAN",
    "module": "gui"
   },
   {
    "name": "GUI_MENU_ICON",
-   "signature": "GUI_MENU_ICON(item, image: IMAGE)",
+   "signature": "GUI_MENU_ICON(item: GUI_MENU_ITEM, image: IMAGE)",
    "module": "gui"
   },
   {
    "name": "GUI_MENU_ITEM",
-   "signature": "GUI_MENU_ITEM(menu, label$[, shortcut$])",
+   "signature": "GUI_MENU_ITEM(menu: GUI_MENU, label$[, shortcut$]) AS GUI_MENU_ITEM",
    "module": "gui"
   },
   {
    "name": "GUI_MENU_SEPARATOR",
-   "signature": "GUI_MENU_SEPARATOR(menu)",
+   "signature": "GUI_MENU_SEPARATOR(menu: GUI_MENU)",
    "module": "gui"
   },
   {
    "name": "GUI_MENU_SHORTCUT",
-   "signature": "GUI_MENU_SHORTCUT(item, shortcut$)",
+   "signature": "GUI_MENU_SHORTCUT(item: GUI_MENU_ITEM, shortcut$)",
    "module": "gui"
   },
   {
    "name": "GUI_MENU_TEXT",
-   "signature": "GUI_MENU_TEXT(item, label$)",
+   "signature": "GUI_MENU_TEXT(item: GUI_MENU_ITEM, label$)",
    "module": "gui"
   },
   {
@@ -5493,17 +5493,17 @@
   },
   {
    "name": "GUI_PROGRESS_SET",
-   "signature": "GUI_PROGRESS_SET(progress, key$, value)",
+   "signature": "GUI_PROGRESS_SET(progress: GUI_WIDGET, key$, value)",
    "module": "gui"
   },
   {
    "name": "GUI_PROGRESS_GET",
-   "signature": "GUI_PROGRESS_GET(progress, key$)",
+   "signature": "GUI_PROGRESS_GET(progress: GUI_WIDGET, key$)",
    "module": "gui"
   },
   {
    "name": "GUI_PROMPT",
-   "signature": "GUI_PROMPT(title$, text$[, default$ = \"\"[, buttons$]])",
+   "signature": "GUI_PROMPT(title$, text$[, default$ = \"\"[, buttons$]]) AS GUI_WINDOW",
    "module": "gui"
   },
   {
@@ -5513,7 +5513,7 @@
   },
   {
    "name": "GUI_RADIO_SELECTED",
-   "signature": "GUI_RADIO_SELECTED(radio) AS INTEGER",
+   "signature": "GUI_RADIO_SELECTED(radio: GUI_WIDGET) AS INTEGER",
    "module": "gui"
   },
   {
@@ -5633,12 +5633,12 @@
   },
   {
    "name": "GUI_RULE",
-   "signature": "GUI_RULE(2..5 Argumente)",
+   "signature": "GUI_RULE(field: GUI_WIDGET, kind$, ...)",
    "module": "gui"
   },
   {
    "name": "GUI_RULES_CLEAR",
-   "signature": "GUI_RULES_CLEAR(field)",
+   "signature": "GUI_RULES_CLEAR(field: GUI_WIDGET)",
    "module": "gui"
   },
   {
@@ -5728,17 +5728,17 @@
   },
   {
    "name": "GUI_SET_ERROR",
-   "signature": "GUI_SET_ERROR(field, message$)",
+   "signature": "GUI_SET_ERROR(field: GUI_WIDGET, message$)",
    "module": "gui"
   },
   {
    "name": "GUI_SET_FONT",
-   "signature": "GUI_SET_FONT(widget: GUI_WIDGET, font)",
+   "signature": "GUI_SET_FONT(widget: GUI_WIDGET, font: FONT)",
    "module": "gui"
   },
   {
    "name": "GUI_FONT",
-   "signature": "GUI_FONT(font [, size])",
+   "signature": "GUI_FONT(font: FONT [, size])",
    "module": "gui"
   },
   {
@@ -5763,12 +5763,12 @@
   },
   {
    "name": "GUI_SET_ICON",
-   "signature": "GUI_SET_ICON(button: GUI_WIDGET, tex)",
+   "signature": "GUI_SET_ICON(button: GUI_WIDGET, tex: IMAGE)",
    "module": "gui"
   },
   {
    "name": "GUI_GET_ICON",
-   "signature": "GUI_GET_ICON(button: GUI_WIDGET) AS INTEGER",
+   "signature": "GUI_GET_ICON(button: GUI_WIDGET) AS IMAGE",
    "module": "gui"
   },
   {
@@ -5858,12 +5858,12 @@
   },
   {
    "name": "GUI_SET_WRAP",
-   "signature": "GUI_SET_WRAP(label, width)",
+   "signature": "GUI_SET_WRAP(label: GUI_WIDGET, width)",
    "module": "gui"
   },
   {
    "name": "GUI_GET_WRAP",
-   "signature": "GUI_GET_WRAP(label) AS INTEGER",
+   "signature": "GUI_GET_WRAP(label: GUI_WIDGET) AS INTEGER",
    "module": "gui"
   },
   {
@@ -5878,12 +5878,12 @@
   },
   {
    "name": "GUI_SPELL",
-   "signature": "GUI_SPELL(field, dictionary)",
+   "signature": "GUI_SPELL(field: GUI_WIDGET, dictionary: SPELL_DICT)",
    "module": "gui"
   },
   {
    "name": "GUI_SPELL_COUNT",
-   "signature": "GUI_SPELL_COUNT(field) AS INTEGER",
+   "signature": "GUI_SPELL_COUNT(field: GUI_WIDGET) AS INTEGER",
    "module": "gui"
   },
   {
@@ -5978,7 +5978,7 @@
   },
   {
    "name": "GUI_SUBMENU",
-   "signature": "GUI_SUBMENU(menu, label$)",
+   "signature": "GUI_SUBMENU(menu: GUI_MENU, label$) AS GUI_MENU",
    "module": "gui"
   },
   {
@@ -6493,7 +6493,7 @@
   },
   {
    "name": "GUI_TEXTAREA_SHARE",
-   "signature": "GUI_TEXTAREA_SHARE(view, from)",
+   "signature": "GUI_TEXTAREA_SHARE(view: GUI_WIDGET, from: GUI_WIDGET)",
    "module": "gui"
   },
   {
@@ -6773,7 +6773,7 @@
   },
   {
    "name": "GUI_TOOLBAR_ADD",
-   "signature": "GUI_TOOLBAR_ADD(tb: GUI_WIDGET, icon, tip$ = \"\", text$ = \"\") AS INTEGER",
+   "signature": "GUI_TOOLBAR_ADD(tb: GUI_WIDGET, icon: IMAGE, tip$ = \"\", text$ = \"\") AS INTEGER",
    "module": "gui"
   },
   {
@@ -6848,7 +6848,7 @@
   },
   {
    "name": "GUI_TOOLBAR_SET_ICON",
-   "signature": "GUI_TOOLBAR_SET_ICON(tb: GUI_WIDGET, entry, icon)",
+   "signature": "GUI_TOOLBAR_SET_ICON(tb: GUI_WIDGET, entry, icon: IMAGE)",
    "module": "gui"
   },
   {
@@ -6898,42 +6898,42 @@
   },
   {
    "name": "GUI_TREETABLE",
-   "signature": "GUI_TREETABLE(win: GUI_WINDOW, x, y, w, h [, header])",
+   "signature": "GUI_TREETABLE(win: GUI_WINDOW, x, y, w, h [, header]) AS GUI_WIDGET",
    "module": "gui"
   },
   {
    "name": "GUI_TREETABLE_ADD",
-   "signature": "GUI_TREETABLE_ADD(tt, parent, cells) AS INTEGER",
+   "signature": "GUI_TREETABLE_ADD(tt: GUI_WIDGET, parent, cells) AS INTEGER",
    "module": "gui"
   },
   {
    "name": "GUI_TREETABLE_EXPAND",
-   "signature": "GUI_TREETABLE_EXPAND(tt, row, on)",
+   "signature": "GUI_TREETABLE_EXPAND(tt: GUI_WIDGET, row, on)",
    "module": "gui"
   },
   {
    "name": "GUI_TREETABLE_EXPANDED",
-   "signature": "GUI_TREETABLE_EXPANDED(tt, row) AS BOOLEAN",
+   "signature": "GUI_TREETABLE_EXPANDED(tt: GUI_WIDGET, row) AS BOOLEAN",
    "module": "gui"
   },
   {
    "name": "GUI_TREETABLE_EXPAND_ALL",
-   "signature": "GUI_TREETABLE_EXPAND_ALL(tt, on)",
+   "signature": "GUI_TREETABLE_EXPAND_ALL(tt: GUI_WIDGET, on)",
    "module": "gui"
   },
   {
    "name": "GUI_TREETABLE_LEVEL",
-   "signature": "GUI_TREETABLE_LEVEL(tt, row) AS INTEGER",
+   "signature": "GUI_TREETABLE_LEVEL(tt: GUI_WIDGET, row) AS INTEGER",
    "module": "gui"
   },
   {
    "name": "GUI_TREETABLE_PARENT",
-   "signature": "GUI_TREETABLE_PARENT(tt, row) AS INTEGER",
+   "signature": "GUI_TREETABLE_PARENT(tt: GUI_WIDGET, row) AS INTEGER",
    "module": "gui"
   },
   {
    "name": "GUI_TREETABLE_SET_PARENT",
-   "signature": "GUI_TREETABLE_SET_PARENT(tt, row, parent)",
+   "signature": "GUI_TREETABLE_SET_PARENT(tt: GUI_WIDGET, row, parent)",
    "module": "gui"
   },
   {
@@ -7103,7 +7103,7 @@
   },
   {
    "name": "GUI_VALIDATE_WIDGET",
-   "signature": "GUI_VALIDATE_WIDGET(field)",
+   "signature": "GUI_VALIDATE_WIDGET(field: GUI_WIDGET)",
    "module": "gui"
   },
   {
@@ -7143,7 +7143,7 @@
   },
   {
    "name": "GUI_WINDOW_AT",
-   "signature": "GUI_WINDOW_AT(x, y)",
+   "signature": "GUI_WINDOW_AT(x, y) AS GUI_WINDOW",
    "module": "gui"
   },
   {
@@ -7368,7 +7368,7 @@
   },
   {
    "name": "GUI_WINDOW_WIDGET",
-   "signature": "GUI_WINDOW_WIDGET(win: GUI_WINDOW, n)",
+   "signature": "GUI_WINDOW_WIDGET(win: GUI_WINDOW, n) AS GUI_WIDGET",
    "module": "gui"
   },
   {
@@ -7568,7 +7568,7 @@
   },
   {
    "name": "HTTP_CANCEL",
-   "signature": "HTTP_CANCEL(request: INTEGER)",
+   "signature": "HTTP_CANCEL(request: HTTP_JOB)",
    "module": "html"
   },
   {
@@ -7588,7 +7588,7 @@
   },
   {
    "name": "HTTP_GET_START",
-   "signature": "HTTP_GET_START(url: STRING) AS INTEGER",
+   "signature": "HTTP_GET_START(url: STRING) AS HTTP_JOB",
    "module": "html"
   },
   {
@@ -7608,7 +7608,7 @@
   },
   {
    "name": "HTTP_READY",
-   "signature": "HTTP_READY(request: INTEGER) AS BOOLEAN",
+   "signature": "HTTP_READY(request: HTTP_JOB) AS BOOLEAN",
    "module": "html"
   },
   {
@@ -7618,12 +7618,12 @@
   },
   {
    "name": "HTTP_REQUEST_START",
-   "signature": "HTTP_REQUEST_START(method, url [, body = \"\" [, headers]]) AS INTEGER",
+   "signature": "HTTP_REQUEST_START(method, url [, body = \"\" [, headers]]) AS HTTP_JOB",
    "module": "html"
   },
   {
    "name": "HTTP_RESULT",
-   "signature": "HTTP_RESULT(request: INTEGER) AS STRING",
+   "signature": "HTTP_RESULT(request: HTTP_JOB) AS STRING",
    "module": "html"
   },
   {
@@ -7648,7 +7648,7 @@
   },
   {
    "name": "HTTP_URL$",
-   "signature": "HTTP_URL$(request: INTEGER) AS STRING",
+   "signature": "HTTP_URL$(request: HTTP_JOB) AS STRING",
    "module": "html"
   },
   {
@@ -7738,7 +7738,7 @@
   },
   {
    "name": "IMAGE_DRAW_IMAGE",
-   "signature": "IMAGE_DRAW_IMAGE(target, source, x, y [, qx = 0, qy = 0, qb = -1, qh = -1] [, tint])",
+   "signature": "IMAGE_DRAW_IMAGE(target: IMAGE, source: IMAGE, x, y [, qx = 0, qy = 0, qb = -1, qh = -1] [, tint])",
    "module": "imgfx"
   },
   {
@@ -7753,7 +7753,7 @@
   },
   {
    "name": "IMAGE_DRAW_TEXT",
-   "signature": "IMAGE_DRAW_TEXT(image: IMAGE, x, y, text$, size, color[, font])",
+   "signature": "IMAGE_DRAW_TEXT(image: IMAGE, x, y, text$, size, color[, font: FONT])",
    "module": "imgfx"
   },
   {
@@ -7863,7 +7863,7 @@
   },
   {
    "name": "IMAGE_SAVE_GIF",
-   "signature": "IMAGE_SAVE_GIF(images, path$ [, fps_or_durations = 10 [, repeat = TRUE [, count]]])",
+   "signature": "IMAGE_SAVE_GIF(images: ARRAY OF IMAGE, path$ [, fps_or_durations = 10 [, repeat = TRUE [, count]]])",
    "module": "imgfx"
   },
   {
@@ -8398,7 +8398,7 @@
   },
   {
    "name": "LIGHT_DIRECTIONAL",
-   "signature": "LIGHT_DIRECTIONAL(x, y, z, color: INTEGER) AS INTEGER",
+   "signature": "LIGHT_DIRECTIONAL(x, y, z, color: INTEGER) AS LIGHT",
    "module": "g3d"
   },
   {
@@ -8423,22 +8423,22 @@
   },
   {
    "name": "LIGHT_POINT",
-   "signature": "LIGHT_POINT(x, y, z, color: INTEGER) AS INTEGER",
+   "signature": "LIGHT_POINT(x, y, z, color: INTEGER) AS LIGHT",
    "module": "g3d"
   },
   {
    "name": "LIGHT_SET_COLOR",
-   "signature": "LIGHT_SET_COLOR(light: INTEGER, color: INTEGER)",
+   "signature": "LIGHT_SET_COLOR(light: LIGHT, color: INTEGER)",
    "module": "g3d"
   },
   {
    "name": "LIGHT_SET_ENABLED",
-   "signature": "LIGHT_SET_ENABLED(light: INTEGER [, on])",
+   "signature": "LIGHT_SET_ENABLED(light: LIGHT [, on])",
    "module": "g3d"
   },
   {
    "name": "LIGHT_SET_POS",
-   "signature": "LIGHT_SET_POS(light: INTEGER, x, y, z)",
+   "signature": "LIGHT_SET_POS(light: LIGHT, x, y, z)",
    "module": "g3d"
   },
   {
@@ -8463,22 +8463,22 @@
   },
   {
    "name": "FONT_LIGATURES",
-   "signature": "FONT_LIGATURES(font, on)",
+   "signature": "FONT_LIGATURES(font: FONT, on)",
    "module": "core"
   },
   {
    "name": "LOADFONT",
-   "signature": "LOADFONT(path$, size[, chars$])",
+   "signature": "LOADFONT(path$, size[, chars$]) AS FONT",
    "module": "core"
   },
   {
    "name": "FONT_LOAD",
-   "signature": "FONT_LOAD(path$, size[, chars$])",
+   "signature": "FONT_LOAD(path$, size[, chars$]) AS FONT",
    "module": "core"
   },
   {
    "name": "FONT_FREE",
-   "signature": "FONT_FREE(font)",
+   "signature": "FONT_FREE(font: FONT)",
    "module": "core"
   },
   {
@@ -8503,17 +8503,17 @@
   },
   {
    "name": "LOADMODEL",
-   "signature": "LOADMODEL(path$: STRING) AS INTEGER",
+   "signature": "LOADMODEL(path$: STRING) AS MODEL",
    "module": "g3d"
   },
   {
    "name": "MODEL_LOAD",
-   "signature": "MODEL_LOAD(path$: STRING) AS INTEGER",
+   "signature": "MODEL_LOAD(path$: STRING) AS MODEL",
    "module": "g3d"
   },
   {
    "name": "MODEL_FREE",
-   "signature": "MODEL_FREE(model)",
+   "signature": "MODEL_FREE(model: MODEL)",
    "module": "g3d"
   },
   {
@@ -8783,37 +8783,37 @@
   },
   {
    "name": "MESH_CUBE",
-   "signature": "MESH_CUBE(width, height, depth) AS INTEGER",
+   "signature": "MESH_CUBE(width, height, depth) AS MODEL",
    "module": "g3d"
   },
   {
    "name": "MESH_CYLINDER",
-   "signature": "MESH_CYLINDER(radius, height, segments: INTEGER) AS INTEGER",
+   "signature": "MESH_CYLINDER(radius, height, segments: INTEGER) AS MODEL",
    "module": "g3d"
   },
   {
    "name": "MESH_HEIGHTMAP",
-   "signature": "MESH_HEIGHTMAP(image: IMAGE, size_x, size_y, size_z) AS INTEGER",
+   "signature": "MESH_HEIGHTMAP(image: IMAGE, size_x, size_y, size_z) AS MODEL",
    "module": "g3d"
   },
   {
    "name": "MESH_KNOT",
-   "signature": "MESH_KNOT(radius, thickness, rad_seg: INTEGER, pages: INTEGER) AS INTEGER",
+   "signature": "MESH_KNOT(radius, thickness, rad_seg: INTEGER, pages: INTEGER) AS MODEL",
    "module": "g3d"
   },
   {
    "name": "MESH_PLANE",
-   "signature": "MESH_PLANE(width, length, res_x: INTEGER, res_z: INTEGER) AS INTEGER",
+   "signature": "MESH_PLANE(width, length, res_x: INTEGER, res_z: INTEGER) AS MODEL",
    "module": "g3d"
   },
   {
    "name": "MESH_SPHERE",
-   "signature": "MESH_SPHERE(radius, rings: INTEGER, segments: INTEGER) AS INTEGER",
+   "signature": "MESH_SPHERE(radius, rings: INTEGER, segments: INTEGER) AS MODEL",
    "module": "g3d"
   },
   {
    "name": "MESH_TORUS",
-   "signature": "MESH_TORUS(radius, thickness, rad_seg: INTEGER, pages: INTEGER) AS INTEGER",
+   "signature": "MESH_TORUS(radius, thickness, rad_seg: INTEGER, pages: INTEGER) AS MODEL",
    "module": "g3d"
   },
   {
@@ -9138,92 +9138,92 @@
   },
   {
    "name": "MODEL",
-   "signature": "MODEL(model, x, y, z, scale, color)",
+   "signature": "MODEL(model: MODEL, x, y, z, scale, color)",
    "module": "g3d"
   },
   {
    "name": "MODEL_ANIMATE",
-   "signature": "MODEL_ANIMATE(model: INTEGER, set: INTEGER, anim: INTEGER, frame: INTEGER)",
+   "signature": "MODEL_ANIMATE(model: MODEL, set: MODEL_ANIMS, anim: INTEGER, frame: INTEGER)",
    "module": "g3d"
   },
   {
    "name": "MODEL_ANIMATE_BLEND",
-   "signature": "MODEL_ANIMATE_BLEND(model: INTEGER, set: INTEGER, anim_a: INTEGER, frame_a: INTEGER, anim_b: INTEGER, frame_b: INTEGER, blend: FLOAT)",
+   "signature": "MODEL_ANIMATE_BLEND(model: MODEL, set: MODEL_ANIMS, anim_a: INTEGER, frame_a: INTEGER, anim_b: INTEGER, frame_b: INTEGER, blend: FLOAT)",
    "module": "g3d"
   },
   {
    "name": "MODEL_ANIM_COUNT",
-   "signature": "MODEL_ANIM_COUNT(set: INTEGER) AS INTEGER",
+   "signature": "MODEL_ANIM_COUNT(set: MODEL_ANIMS) AS INTEGER",
    "module": "g3d"
   },
   {
    "name": "MODEL_ANIM_FRAMES",
-   "signature": "MODEL_ANIM_FRAMES(set: INTEGER, idx: INTEGER) AS INTEGER",
+   "signature": "MODEL_ANIM_FRAMES(set: MODEL_ANIMS, idx: INTEGER) AS INTEGER",
    "module": "g3d"
   },
   {
    "name": "MODEL_ANIM_NAME",
-   "signature": "MODEL_ANIM_NAME(set: INTEGER, idx: INTEGER) AS STRING",
+   "signature": "MODEL_ANIM_NAME(set: MODEL_ANIMS, idx: INTEGER) AS STRING",
    "module": "g3d"
   },
   {
    "name": "MODEL_EMISSIVE",
-   "signature": "MODEL_EMISSIVE(model: INTEGER, color: INTEGER, strength: Zahl)",
+   "signature": "MODEL_EMISSIVE(model: MODEL, color: INTEGER, strength: Zahl)",
    "module": "g3d"
   },
   {
    "name": "MODEL_EX",
-   "signature": "MODEL_EX(model, x, y, z, axis_x, axis_y, axis_z, angle_deg, scale, color)",
+   "signature": "MODEL_EX(model: MODEL, x, y, z, axis_x, axis_y, axis_z, angle_deg, scale, color)",
    "module": "g3d"
   },
   {
    "name": "MODEL_INSTANCED",
-   "signature": "MODEL_INSTANCED(handle, mats [, tint_or_array = &HFFFFFF [, count]])",
+   "signature": "MODEL_INSTANCED(handle: MODEL, mats [, tint_or_array = &HFFFFFF [, count]])",
    "module": "m3d"
   },
   {
    "name": "MODEL_LIT",
-   "signature": "MODEL_LIT(model)",
+   "signature": "MODEL_LIT(model: MODEL)",
    "module": "g3d"
   },
   {
    "name": "MODEL_LOAD_ANIMS",
-   "signature": "MODEL_LOAD_ANIMS(path: STRING) AS INTEGER",
+   "signature": "MODEL_LOAD_ANIMS(path: STRING) AS MODEL_ANIMS",
    "module": "g3d"
   },
   {
    "name": "MODEL_MATRIX",
-   "signature": "MODEL_MATRIX(handle, mat [, tint])",
+   "signature": "MODEL_MATRIX(handle: MODEL, mat [, tint])",
    "module": "m3d"
   },
   {
    "name": "MODEL_MATRIX_WIRES",
-   "signature": "MODEL_MATRIX_WIRES(handle, mat [, color])",
+   "signature": "MODEL_MATRIX_WIRES(handle: MODEL, mat [, color])",
    "module": "m3d"
   },
   {
    "name": "MODEL_PBR",
-   "signature": "MODEL_PBR(model, metalness, roughness)",
+   "signature": "MODEL_PBR(model: MODEL, metalness, roughness)",
    "module": "g3d"
   },
   {
    "name": "MODEL_TEXTURE",
-   "signature": "MODEL_TEXTURE(model, image: IMAGE)",
+   "signature": "MODEL_TEXTURE(model: MODEL, image: IMAGE)",
    "module": "g3d"
   },
   {
    "name": "MODEL_SET_TEXTURE",
-   "signature": "MODEL_SET_TEXTURE(model, image: IMAGE)",
+   "signature": "MODEL_SET_TEXTURE(model: MODEL, image: IMAGE)",
    "module": "g3d"
   },
   {
    "name": "MODEL_TEXTURE_NORMAL",
-   "signature": "MODEL_TEXTURE_NORMAL(model, image: IMAGE)",
+   "signature": "MODEL_TEXTURE_NORMAL(model: MODEL, image: IMAGE)",
    "module": "g3d"
   },
   {
    "name": "MODEL_WIRES",
-   "signature": "MODEL_WIRES(model, x, y, z, scale, color)",
+   "signature": "MODEL_WIRES(model: MODEL, x, y, z, scale, color)",
    "module": "g3d"
   },
   {
@@ -9838,7 +9838,7 @@
   },
   {
    "name": "PDF_IMAGE",
-   "signature": "PDF_IMAGE(pdf, image: IMAGE, x, y, width [, height = 0.0])",
+   "signature": "PDF_IMAGE(pdf: PDF, image: IMAGE, x, y, width [, height = 0.0])",
    "module": "pdf"
   },
   {
@@ -10323,7 +10323,7 @@
   },
   {
    "name": "PICK_MODEL",
-   "signature": "PICK_MODEL(model, px, py, pz[, scale = 1.0]) AS FLOAT",
+   "signature": "PICK_MODEL(model: MODEL, px, py, pz[, scale = 1.0]) AS FLOAT",
    "module": "g3d"
   },
   {
@@ -10363,12 +10363,12 @@
   },
   {
    "name": "PLAYSOUND",
-   "signature": "PLAYSOUND(s[, loops = 0[, volume = 1.0]])",
+   "signature": "PLAYSOUND(s: SOUND[, loops = 0[, volume = 1.0]])",
    "module": "core"
   },
   {
    "name": "SOUND_PLAY",
-   "signature": "SOUND_PLAY(s[, loops = 0[, volume = 1.0]])",
+   "signature": "SOUND_PLAY(s: SOUND[, loops = 0[, volume = 1.0]])",
    "module": "core"
   },
   {
@@ -10403,7 +10403,7 @@
   },
   {
    "name": "POSTFX",
-   "signature": "POSTFX(shader: INTEGER [, scale: FLOAT])",
+   "signature": "POSTFX(shader: SHADER [, scale: FLOAT])",
    "module": "core"
   },
   {
@@ -10423,47 +10423,47 @@
   },
   {
    "name": "PROCESS_CLOSE",
-   "signature": "PROCESS_CLOSE(process)",
+   "signature": "PROCESS_CLOSE(process: PROCESS)",
    "module": "core"
   },
   {
    "name": "PROCESS_CLOSE_INPUT",
-   "signature": "PROCESS_CLOSE_INPUT(process)",
+   "signature": "PROCESS_CLOSE_INPUT(process: PROCESS)",
    "module": "core"
   },
   {
    "name": "PROCESS_CODE",
-   "signature": "PROCESS_CODE(process) AS INTEGER",
+   "signature": "PROCESS_CODE(process: PROCESS) AS INTEGER",
    "module": "core"
   },
   {
    "name": "PROCESS_ERR$",
-   "signature": "PROCESS_ERR$(process) AS STRING",
+   "signature": "PROCESS_ERR$(process: PROCESS) AS STRING",
    "module": "core"
   },
   {
    "name": "PROCESS_FRONT",
-   "signature": "PROCESS_FRONT(process) AS BOOLEAN",
+   "signature": "PROCESS_FRONT(process: PROCESS) AS BOOLEAN",
    "module": "core"
   },
   {
    "name": "PROCESS_KILL",
-   "signature": "PROCESS_KILL(process)",
+   "signature": "PROCESS_KILL(process: PROCESS)",
    "module": "core"
   },
   {
    "name": "PROCESS_READ$",
-   "signature": "PROCESS_READ$(process) AS STRING",
+   "signature": "PROCESS_READ$(process: PROCESS) AS STRING",
    "module": "core"
   },
   {
    "name": "PROCESS_RUNNING",
-   "signature": "PROCESS_RUNNING(process) AS BOOLEAN",
+   "signature": "PROCESS_RUNNING(process: PROCESS) AS BOOLEAN",
    "module": "core"
   },
   {
    "name": "PROCESS_START",
-   "signature": "PROCESS_START(program$, ...) AS INTEGER",
+   "signature": "PROCESS_START(program$, ...) AS PROCESS",
    "module": "core"
   },
   {
@@ -10473,7 +10473,7 @@
   },
   {
    "name": "PROCESS_WRITE",
-   "signature": "PROCESS_WRITE(process, text$)",
+   "signature": "PROCESS_WRITE(process: PROCESS, text$)",
    "module": "core"
   },
   {
@@ -10628,7 +10628,7 @@
   },
   {
    "name": "RAY_HIT_MODEL",
-   "signature": "RAY_HIT_MODEL(model, ox, oy, oz, dx, dy, dz, px, py, pz[, scale = 1.0]) AS FLOAT",
+   "signature": "RAY_HIT_MODEL(model: MODEL, ox, oy, oz, dx, dy, dz, px, py, pz[, scale = 1.0]) AS FLOAT",
    "module": "g3d"
   },
   {
@@ -10788,17 +10788,17 @@
   },
   {
    "name": "RENDERTARGET_BEGIN",
-   "signature": "RENDERTARGET_BEGIN(target: INTEGER)",
+   "signature": "RENDERTARGET_BEGIN(target: RENDERTARGET)",
    "module": "core"
   },
   {
    "name": "RENDERTARGET_CLEAR",
-   "signature": "RENDERTARGET_CLEAR(rt [, color])",
+   "signature": "RENDERTARGET_CLEAR(rt: RENDERTARGET [, color])",
    "module": "core"
   },
   {
    "name": "RENDERTARGET_DRAW",
-   "signature": "RENDERTARGET_DRAW(rt, x, y [, scale = 1.0 [, tint = &HFFFFFF [, mirrored = FALSE]]])",
+   "signature": "RENDERTARGET_DRAW(rt: RENDERTARGET, x, y [, scale = 1.0 [, tint = &HFFFFFF [, mirrored = FALSE]]])",
    "module": "core"
   },
   {
@@ -10808,17 +10808,17 @@
   },
   {
    "name": "RENDERTARGET_IMAGE",
-   "signature": "RENDERTARGET_IMAGE(rt) AS IMAGE",
+   "signature": "RENDERTARGET_IMAGE(rt: RENDERTARGET) AS IMAGE",
    "module": "core"
   },
   {
    "name": "RENDERTARGET_NEW",
-   "signature": "RENDERTARGET_NEW(w, h [, keep = FALSE]) AS INTEGER",
+   "signature": "RENDERTARGET_NEW(w, h [, keep = FALSE]) AS RENDERTARGET",
    "module": "core"
   },
   {
    "name": "RENDERTARGET_FREE",
-   "signature": "RENDERTARGET_FREE(rt)",
+   "signature": "RENDERTARGET_FREE(rt: RENDERTARGET)",
    "module": "core"
   },
   {
@@ -10903,7 +10903,7 @@
   },
   {
    "name": "SAMPLE_FROM_BUFFER",
-   "signature": "SAMPLE_FROM_BUFFER(buffer, sample_rate)",
+   "signature": "SAMPLE_FROM_BUFFER(buffer, sample_rate) AS SAMPLE",
    "module": "audio"
   },
   {
@@ -10913,7 +10913,7 @@
   },
   {
    "name": "SAMPLE_NOTE",
-   "signature": "SAMPLE_NOTE(sample: SAMPLE, semitones, duration_ms, attack_ms, decay_ms, sustain, release_ms, vol[, slide_semitones = 0.0])",
+   "signature": "SAMPLE_NOTE(sample: SAMPLE, semitones, duration_ms, attack_ms, decay_ms, sustain, release_ms, vol[, slide_semitones = 0.0]) AS SOUND",
    "module": "audio"
   },
   {
@@ -10938,7 +10938,7 @@
   },
   {
    "name": "SAMPLE_PLAY",
-   "signature": "SAMPLE_PLAY(sample: SAMPLE, semitones[, vol = 1.0[, dur_ms = 0]])",
+   "signature": "SAMPLE_PLAY(sample: SAMPLE, semitones[, vol = 1.0[, dur_ms = 0]]) AS SOUND",
    "module": "audio"
   },
   {
@@ -11358,12 +11358,12 @@
   },
   {
    "name": "SETFONT",
-   "signature": "SETFONT(font: INTEGER [, size: INTEGER])",
+   "signature": "SETFONT(font: FONT [, size: INTEGER])",
    "module": "core"
   },
   {
    "name": "FONT_SET",
-   "signature": "FONT_SET(font: INTEGER [, size: INTEGER])",
+   "signature": "FONT_SET(font: FONT [, size: INTEGER])",
    "module": "core"
   },
   {
@@ -11478,42 +11478,42 @@
   },
   {
    "name": "SHADER_LOAD",
-   "signature": "SHADER_LOAD(src: STRING) AS INTEGER",
+   "signature": "SHADER_LOAD(src: STRING) AS SHADER",
    "module": "core"
   },
   {
    "name": "SHADER_FREE",
-   "signature": "SHADER_FREE(shader)",
+   "signature": "SHADER_FREE(shader: SHADER)",
    "module": "core"
   },
   {
    "name": "SHADER_SET",
-   "signature": "SHADER_SET(shader: INTEGER, name: STRING, v: Zahl)",
+   "signature": "SHADER_SET(shader: SHADER, name: STRING, v: Zahl)",
    "module": "core"
   },
   {
    "name": "SHADER_SET2",
-   "signature": "SHADER_SET2(shader: INTEGER, name: STRING, x: Zahl, y: Zahl)",
+   "signature": "SHADER_SET2(shader: SHADER, name: STRING, x: Zahl, y: Zahl)",
    "module": "core"
   },
   {
    "name": "SHADER_SET3",
-   "signature": "SHADER_SET3(shader: INTEGER, name: STRING, x: Zahl, y: Zahl, z: Zahl)",
+   "signature": "SHADER_SET3(shader: SHADER, name: STRING, x: Zahl, y: Zahl, z: Zahl)",
    "module": "core"
   },
   {
    "name": "SHADER_SET_ARRAY",
-   "signature": "SHADER_SET_ARRAY(shader: Zahl, name: STRING, values: ARRAY OF FLOAT)",
+   "signature": "SHADER_SET_ARRAY(shader: SHADER, name: STRING, values: ARRAY OF FLOAT)",
    "module": "core"
   },
   {
    "name": "SHADER_SET_MATRIX",
-   "signature": "SHADER_SET_MATRIX(shader: Zahl, name: STRING, mat: MAT4)",
+   "signature": "SHADER_SET_MATRIX(shader: SHADER, name: STRING, mat: MAT4)",
    "module": "core"
   },
   {
    "name": "SHADER_SET_TEXTURE",
-   "signature": "SHADER_SET_TEXTURE(shader: Zahl, name: STRING, image: IMAGE)",
+   "signature": "SHADER_SET_TEXTURE(shader: SHADER, name: STRING, image: IMAGE)",
    "module": "core"
   },
   {
@@ -11538,7 +11538,7 @@
   },
   {
    "name": "SHELL_CANCEL",
-   "signature": "SHELL_CANCEL(job)",
+   "signature": "SHELL_CANCEL(job: SHELL_JOB)",
    "module": "core"
   },
   {
@@ -11563,17 +11563,17 @@
   },
   {
    "name": "SHELL_READY",
-   "signature": "SHELL_READY(job) AS BOOLEAN",
+   "signature": "SHELL_READY(job: SHELL_JOB) AS BOOLEAN",
    "module": "core"
   },
   {
    "name": "SHELL_RESULT$",
-   "signature": "SHELL_RESULT$(job) AS STRING",
+   "signature": "SHELL_RESULT$(job: SHELL_JOB) AS STRING",
    "module": "core"
   },
   {
    "name": "SHELL_START",
-   "signature": "SHELL_START(program, ...) AS INTEGER",
+   "signature": "SHELL_START(program, ...) AS SHELL_JOB",
    "module": "core"
   },
   {
@@ -11723,7 +11723,7 @@
   },
   {
    "name": "SPEAK_SOUND",
-   "signature": "SPEAK_SOUND(text$)",
+   "signature": "SPEAK_SOUND(text$) AS SOUND",
    "module": "audio"
   },
   {
@@ -11748,27 +11748,27 @@
   },
   {
    "name": "SPELL_CHECK",
-   "signature": "SPELL_CHECK(dictionary, word$) AS BOOLEAN",
+   "signature": "SPELL_CHECK(dictionary: SPELL_DICT, word$) AS BOOLEAN",
    "module": "core"
   },
   {
    "name": "SPELL_ERRORS",
-   "signature": "SPELL_ERRORS(dictionary, text$) AS TUPLE",
+   "signature": "SPELL_ERRORS(dictionary: SPELL_DICT, text$) AS TUPLE",
    "module": "core"
   },
   {
    "name": "SPELL_FREE",
-   "signature": "SPELL_FREE(dictionary)",
+   "signature": "SPELL_FREE(dictionary: SPELL_DICT)",
    "module": "core"
   },
   {
    "name": "SPELL_IGNORE",
-   "signature": "SPELL_IGNORE(dictionary, word$)",
+   "signature": "SPELL_IGNORE(dictionary: SPELL_DICT, word$)",
    "module": "core"
   },
   {
    "name": "SPELL_LANGUAGE$",
-   "signature": "SPELL_LANGUAGE$(dictionary) AS STRING",
+   "signature": "SPELL_LANGUAGE$(dictionary: SPELL_DICT) AS STRING",
    "module": "core"
   },
   {
@@ -11778,17 +11778,17 @@
   },
   {
    "name": "SPELL_LOAD",
-   "signature": "SPELL_LOAD(dic$ [, aff$]) AS INTEGER",
+   "signature": "SPELL_LOAD(dic$ [, aff$]) AS SPELL_DICT",
    "module": "core"
   },
   {
    "name": "SPELL_SUGGEST",
-   "signature": "SPELL_SUGGEST(dictionary, word$ [, max]) AS ARRAY OF STRING",
+   "signature": "SPELL_SUGGEST(dictionary: SPELL_DICT, word$ [, max]) AS ARRAY OF STRING",
    "module": "core"
   },
   {
    "name": "SPELL_SYSTEM",
-   "signature": "SPELL_SYSTEM(language$) AS INTEGER",
+   "signature": "SPELL_SYSTEM(language$) AS SPELL_DICT",
    "module": "core"
   },
   {
@@ -11983,12 +11983,12 @@
   },
   {
    "name": "STOPSOUND",
-   "signature": "STOPSOUND(s)",
+   "signature": "STOPSOUND(s: SOUND)",
    "module": "core"
   },
   {
    "name": "SOUND_STOP",
-   "signature": "SOUND_STOP(s)",
+   "signature": "SOUND_STOP(s: SOUND)",
    "module": "core"
   },
   {
@@ -12013,7 +12013,7 @@
   },
   {
    "name": "TASK_CANCEL",
-   "signature": "TASK_CANCEL(job)",
+   "signature": "TASK_CANCEL(job: TASK_JOB)",
    "module": "core"
   },
   {
@@ -12023,17 +12023,17 @@
   },
   {
    "name": "TASK_READY",
-   "signature": "TASK_READY(job) AS BOOLEAN",
+   "signature": "TASK_READY(job: TASK_JOB) AS BOOLEAN",
    "module": "core"
   },
   {
    "name": "TASK_RESULT$",
-   "signature": "TASK_RESULT$(job) AS STRING",
+   "signature": "TASK_RESULT$(job: TASK_JOB) AS STRING",
    "module": "core"
   },
   {
    "name": "TASK_START",
-   "signature": "TASK_START(function, ...) AS INTEGER",
+   "signature": "TASK_START(function, ...) AS TASK_JOB",
    "module": "core"
   },
   {
@@ -12468,17 +12468,17 @@
   },
   {
    "name": "TIMER_ACTIVE",
-   "signature": "TIMER_ACTIVE(id: INTEGER) AS BOOLEAN",
+   "signature": "TIMER_ACTIVE(id: TIMER_HANDLE) AS BOOLEAN",
    "module": "timer"
   },
   {
    "name": "TIMER_AFTER",
-   "signature": "TIMER_AFTER(ms: INTEGER, fn: FUNCREF) AS INTEGER",
+   "signature": "TIMER_AFTER(ms: INTEGER, fn: FUNCREF) AS TIMER_HANDLE",
    "module": "timer"
   },
   {
    "name": "TIMER_CANCEL",
-   "signature": "TIMER_CANCEL(id: INTEGER)",
+   "signature": "TIMER_CANCEL(id: TIMER_HANDLE)",
    "module": "timer"
   },
   {
@@ -12493,7 +12493,7 @@
   },
   {
    "name": "TIMER_EVERY",
-   "signature": "TIMER_EVERY(ms: INTEGER, fn: FUNCREF) AS INTEGER",
+   "signature": "TIMER_EVERY(ms: INTEGER, fn: FUNCREF) AS TIMER_HANDLE",
    "module": "timer"
   },
   {
@@ -12733,12 +12733,12 @@
   },
   {
    "name": "UNLOADSOUND",
-   "signature": "UNLOADSOUND(s)",
+   "signature": "UNLOADSOUND(s: SOUND)",
    "module": "core"
   },
   {
    "name": "SOUND_FREE",
-   "signature": "SOUND_FREE(s)",
+   "signature": "SOUND_FREE(s: SOUND)",
    "module": "core"
   },
   {
@@ -13208,12 +13208,12 @@
   },
   {
    "name": "WINDOW_ALIVE",
-   "signature": "WINDOW_ALIVE(window) AS BOOLEAN",
+   "signature": "WINDOW_ALIVE(window: CHILD_WINDOW) AS BOOLEAN",
    "module": "core"
   },
   {
    "name": "WINDOW_CLOSE",
-   "signature": "WINDOW_CLOSE(window)",
+   "signature": "WINDOW_CLOSE(window: CHILD_WINDOW)",
    "module": "core"
   },
   {
@@ -13293,7 +13293,7 @@
   },
   {
    "name": "WINDOW_OPEN",
-   "signature": "WINDOW_OPEN(file$, ...) AS INTEGER",
+   "signature": "WINDOW_OPEN(file$, ...) AS CHILD_WINDOW",
    "module": "core"
   },
   {
@@ -13303,7 +13303,7 @@
   },
   {
    "name": "WINDOW_RECV$",
-   "signature": "WINDOW_RECV$(window) AS STRING",
+   "signature": "WINDOW_RECV$(window: CHILD_WINDOW) AS STRING",
    "module": "core"
   },
   {
@@ -13323,7 +13323,7 @@
   },
   {
    "name": "WINDOW_SEND",
-   "signature": "WINDOW_SEND(window, text$)",
+   "signature": "WINDOW_SEND(window: CHILD_WINDOW, text$)",
    "module": "core"
   },
   {
@@ -13883,7 +13883,7 @@
   },
   {
    "name": "MODEL_BBOX",
-   "signature": "MODEL_BBOX(model) AS TUPLE",
+   "signature": "MODEL_BBOX(model: MODEL) AS TUPLE",
    "module": "g3d"
   },
   {
@@ -13898,22 +13898,22 @@
   },
   {
    "name": "MESH_CONE",
-   "signature": "MESH_CONE(radius, height, segments) AS INTEGER",
+   "signature": "MESH_CONE(radius, height, segments) AS MODEL",
    "module": "g3d"
   },
   {
    "name": "MESH_HEMISPHERE",
-   "signature": "MESH_HEMISPHERE(radius, rings, segments) AS INTEGER",
+   "signature": "MESH_HEMISPHERE(radius, rings, segments) AS MODEL",
    "module": "g3d"
   },
   {
    "name": "MESH_POLY",
-   "signature": "MESH_POLY(pages, radius) AS INTEGER",
+   "signature": "MESH_POLY(pages, radius) AS MODEL",
    "module": "g3d"
   },
   {
    "name": "MESH_CUBICMAP",
-   "signature": "MESH_CUBICMAP(image: IMAGE, width, height, depth) AS INTEGER",
+   "signature": "MESH_CUBICMAP(image: IMAGE, width, height, depth) AS MODEL",
    "module": "g3d"
   },
   {
@@ -13968,27 +13968,27 @@
   },
   {
    "name": "LOADFONT_SDF",
-   "signature": "LOADFONT_SDF(path$, size[, chars$]) AS INTEGER",
+   "signature": "LOADFONT_SDF(path$, size[, chars$]) AS FONT",
    "module": "core"
   },
   {
    "name": "FONT_LOAD_SDF",
-   "signature": "FONT_LOAD_SDF(path$, size[, chars$]) AS INTEGER",
+   "signature": "FONT_LOAD_SDF(path$, size[, chars$]) AS FONT",
    "module": "core"
   },
   {
    "name": "FONT_HAS_GLYPH",
-   "signature": "FONT_HAS_GLYPH(font, char$) AS BOOLEAN",
+   "signature": "FONT_HAS_GLYPH(font: FONT, char$) AS BOOLEAN",
    "module": "core"
   },
   {
    "name": "FONT_GLYPH_WIDTH",
-   "signature": "FONT_GLYPH_WIDTH(font, chars$, size) AS FLOAT",
+   "signature": "FONT_GLYPH_WIDTH(font: FONT, chars$, size) AS FLOAT",
    "module": "core"
   },
   {
    "name": "FONT_TO_IMAGE",
-   "signature": "FONT_TO_IMAGE(font[, first = 32[, last]]) AS IMAGE",
+   "signature": "FONT_TO_IMAGE(font: FONT[, first = 32[, last]]) AS IMAGE",
    "module": "core"
   },
   {
@@ -14083,7 +14083,7 @@
   },
   {
    "name": "IMAGE_TEXT",
-   "signature": "IMAGE_TEXT(text$, size, color[, font = -1]) AS IMAGE",
+   "signature": "IMAGE_TEXT(text$, size, color[, font: FONT = -1]) AS IMAGE",
    "module": "imgfx"
   },
   {
@@ -14103,7 +14103,7 @@
   },
   {
    "name": "MODEL_SAVE",
-   "signature": "MODEL_SAVE(model, path$)",
+   "signature": "MODEL_SAVE(model: MODEL, path$)",
    "module": "g3d"
   },
   {

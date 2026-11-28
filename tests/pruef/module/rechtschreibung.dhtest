@@ -61,7 +61,7 @@ hoechstens eins 1
 4 4 Hasu
 12 5 Gartn
 nach ignorieren 1 TRUE
-SPELL_CHECK: 0 ist kein Woerterbuch (SPELL_LOAD oder SPELL_SYSTEM)
+SPELL_CHECK: das SPELL_DICT-Handle 0 wurde mit SPELL_FREE freigegeben
 
 === woerter mit umlaut und apostroph, zahlen und einzelbuchstaben zaehlen nicht
 DIM h AS INTEGER
@@ -497,7 +497,7 @@ SET UTF-8
 DHRT_FRAMES=2
 --- erwartet
 GUI_SPELL: nur fuer Textfeld und Textbereich, nicht fuer button
-GUI_SPELL: 0 ist kein Woerterbuch (SPELL_LOAD oder SPELL_SYSTEM)
+GUI_SPELL: das SPELL_DICT-Handle 0 wurde mit SPELL_FREE freigegeben
 0
 
 === ein passwortfeld prueft nicht
