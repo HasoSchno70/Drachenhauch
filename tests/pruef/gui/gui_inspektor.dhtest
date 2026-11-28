@@ -297,4 +297,4 @@ CATCH e2
 END TRY
 --- enthaelt
 GUI_INSPECT$:
-GUI_STYLESHEET_LOAD: 'gibtsnicht.dhstil' laesst sich nicht lesen
+GUI_STYLESHEET_LOAD: Datei 'gibtsnicht.dhstil' nicht gefunden

@@ -215,10 +215,12 @@ PRINT CLAMP(v: 15, 0, 3)
 --- fehler
 CLAMP: nach einem benannten Argument muessen alle weiteren benannt sein
 
-=== builtin ohne parameternamen
+=== builtin mit offener argumentliste kennt seine benannten
+' GUI_RULE stand bis 2026.54 als "2..5 Argumente" im Index -- ohne Namen
+' (Bericht 2); jetzt nennt die Meldung die, die es gibt.
 GUI_RULE(1, x: 2)
 --- fehler
-GUI_RULE: benannte Argumente gehen hier nicht
+GUI_RULE: kein Parameter 'x'. Die Parameter heissen field, kind$
 
 === eigene funktion verdeckt den builtin
 ' Heisst eine eigene FUNCTION wie ein Builtin, gelten ihre Namen.

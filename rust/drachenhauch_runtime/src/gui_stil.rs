@@ -863,8 +863,8 @@ impl Gui {
     /// sobald sie sich geaendert hat -- ein Fehler darin laesst die alte
     /// gelten und steht in GUI_STYLESHEET_ERROR$ (und als Toast).
     pub fn stylesheet_load(&mut self, pfad: &str, beobachten: bool) -> Result<(), String> {
-        let text = std::fs::read_to_string(pfad)
-            .map_err(|e| format!("GUI_STYLESHEET_LOAD: '{}' laesst sich nicht lesen: {}", pfad, e))?;
+        let text = crate::builtins::text_lesen(pfad, None, "GUI_STYLESHEET_LOAD")?;
+        let pfad = &crate::builtins::resolve_asset_path(pfad);
         self.stylesheet_aus(&text, &format!("GUI_STYLESHEET_LOAD ({})", pfad))?;
         self.stil_fehler.clear();
         self.stil_quelle = pfad.to_string();

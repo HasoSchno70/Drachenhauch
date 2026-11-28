@@ -76,6 +76,31 @@ pub fn datei_fehler(befehl: &str, pfad: &str, e: &std::io::Error) -> String {
     format!("{}: '{}': {}", befehl, pfad, e)
 }
 
+/// Wie `datei_fehler`, fuer ein Verzeichnis.
+pub fn ordner_fehler(befehl: &str, pfad: &str, e: &std::io::Error) -> String {
+    if e.kind() == std::io::ErrorKind::NotFound && !std::path::Path::new(pfad).exists() {
+        let ort = std::env::current_dir().map(|d| d.display().to_string()).unwrap_or_default();
+        return format!("{}: Verzeichnis '{}' nicht gefunden (gesucht relativ zu {})", befehl, pfad, ort);
+    }
+    format!("{}: '{}': {}", befehl, pfad, e)
+}
+
+/// Der EINE Weg, mit dem ein Befehl eine Datei liest: der Pfad wie bei allen
+/// (`resolve_asset_path` -- `../assets/x` findet im exportierten Buendel
+/// `assets/x`), der Fehler wie bei allen (`datei_fehler`). Bis 2026.54 gingen
+/// acht Lader am Pfad-Helfer vorbei (ein Programm brach erst nach `--export`
+/// ab), und "Datei fehlt" hatte neun Wortlaute (Bericht 2, C1, C2).
+pub fn datei_lesen(pfad: &str, befehl: &str) -> Result<Vec<u8>, String> {
+    let gefunden = resolve_asset_path(pfad);
+    std::fs::read(&gefunden).map_err(|e| datei_fehler(befehl, pfad, &e))
+}
+
+/// Wie `datei_lesen`, als offene Datei (zum Lesen in Stuecken).
+pub fn datei_oeffnen(pfad: &str, befehl: &str) -> Result<std::fs::File, String> {
+    let gefunden = resolve_asset_path(pfad);
+    std::fs::File::open(&gefunden).map_err(|e| datei_fehler(befehl, pfad, &e))
+}
+
 /// Warum sich eine Datei, die es gibt, nicht als Bild lesen liess. raylib
 /// sagt nur "image data is null, either the file doesnt exist or the image
 /// type is unsupported" -- ohne Dateinamen, und "doesnt exist" fuehrt in
@@ -2780,7 +2805,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(1);
             let pfad = resolve_asset_path(need_str(&a[0], "IMAGE_GIF_DELAYS")?);
             datei_da(&pfad, "IMAGE_GIF_DELAYS")?;
-            let daten = std::fs::read(&pfad).map_err(|e| format!("IMAGE_GIF_DELAYS: '{}': {}", pfad, e))?;
+            let daten = datei_lesen(&pfad, "IMAGE_GIF_DELAYS")?;
             let d = crate::gifschreiber::dauern(&daten).map_err(|e| format!("IMAGE_GIF_DELAYS: '{}' ist {}", pfad, e))?;
             Ok(new_int_array(d))
         }
@@ -3656,9 +3681,9 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let r = if alles { std::fs::remove_dir_all(path) } else { std::fs::remove_dir(path) };
             r.map_err(|e| {
                 if !alles && std::path::Path::new(path).is_dir() {
-                    format!("RMDIR: {}: {} -- fuer ein Verzeichnis MIT Inhalt: RMDIR(pfad, TRUE)", path, e)
+                    format!("RMDIR: '{}': {} -- fuer ein Verzeichnis MIT Inhalt: RMDIR(pfad, TRUE)", path, e)
                 } else {
-                    format!("RMDIR: {}: {}", path, e)
+                    ordner_fehler("RMDIR", path, &e)
                 }
             })?;
             Ok(Value::Nil)
@@ -3670,7 +3695,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(1);
             let path = need_str(&a[0], "FILETIME")?;
             let md = std::fs::metadata(resolve_asset_path(path))
-                .map_err(|e| format!("FILETIME: {}: {}", path, e))?;
+                .map_err(|e| datei_fehler("FILETIME", path, &e))?;
             let m = md.modified().map_err(|e| format!("FILETIME: {}: {}", path, e))?;
             let utc = m.duration_since(std::time::UNIX_EPOCH)
                 .map(|d| d.as_secs() as i64)
@@ -3770,13 +3795,13 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "file_encoding$" => {
             arity!(1);
             let pfad = need_str(&a[0], "FILE_ENCODING$")?;
-            let bytes = std::fs::read(resolve_asset_path(pfad))
-                .map_err(|e| format!("FILE_ENCODING$: {}: {}", pfad, e))?;
+            let bytes = datei_lesen(pfad, "FILE_ENCODING$")?;
             Ok(Value::str_rc(crate::kodierung::erkennen(&bytes)))
         }
         "filesize" => {
             arity!(1);
-            let m = std::fs::metadata(resolve_asset_path(need_str(&a[0], "FILESIZE")?)).map_err(|e| format!("FILESIZE: {}", e))?;
+            let p = need_str(&a[0], "FILESIZE")?;
+            let m = std::fs::metadata(resolve_asset_path(p)).map_err(|e| datei_fehler("FILESIZE", p, &e))?;
             Ok(Value::Int(m.len() as i64))
         }
         "pathjoin" => {
@@ -3864,14 +3889,17 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // (siehe zipdatei.rs) -- ein Archiv darf `../../autoexec.bat` heissen.
         "zip_list" => {
             arity!(1);
-            let pfad = resolve_asset_path(need_str(&a[0], "ZIP_LIST")?);
-            Ok(new_str_array(crate::zipdatei::liste(std::path::Path::new(&pfad))?))
+            let roh = need_str(&a[0], "ZIP_LIST")?;
+            let pfad = resolve_asset_path(roh);
+            datei_da(&pfad, "ZIP_LIST")?;
+            Ok(new_str_array(crate::zipdatei::liste(std::path::Path::new(&pfad)).map_err(|e| format!("ZIP_LIST: {}", e))?))
         }
         "zip_read" => {
             arity!(2);
             let pfad = resolve_asset_path(need_str(&a[0], "ZIP_READ")?);
             let name = need_str(&a[1], "ZIP_READ")?;
-            let daten = crate::zipdatei::lies(std::path::Path::new(&pfad), name)?;
+            datei_da(&pfad, "ZIP_READ")?;
+            let daten = crate::zipdatei::lies(std::path::Path::new(&pfad), name).map_err(|e| format!("ZIP_READ: {}", e))?;
             Ok(Value::Buffer(Rc::new(RefCell::new(daten))))
         }
         "zip_read$" => {
@@ -3885,7 +3913,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
                 Some(v) => crate::kodierung::aus_name(need_str(v, "ZIP_READ$")?, "ZIP_READ$")?,
                 None => crate::kodierung::Kodierung::Utf8,
             };
-            let daten = crate::zipdatei::lies(std::path::Path::new(&pfad), name)?;
+            datei_da(&pfad, "ZIP_READ$")?;
+            let daten = crate::zipdatei::lies(std::path::Path::new(&pfad), name).map_err(|e| format!("ZIP_READ$: {}", e))?;
             let text = crate::kodierung::ohne_bom(crate::kodierung::dekodieren(&daten, k, "ZIP_READ$", name)?);
             Ok(Value::str_rc(text))
         }
@@ -3893,14 +3922,15 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(2);
             let pfad = resolve_asset_path(need_str(&a[0], "ZIP_EXTRACT")?);
             let ziel = need_str(&a[1], "ZIP_EXTRACT")?;
+            datei_da(&pfad, "ZIP_EXTRACT")?;
             Ok(Value::Int(crate::zipdatei::entpacke(
-                std::path::Path::new(&pfad), std::path::Path::new(ziel))?))
+                std::path::Path::new(&pfad), std::path::Path::new(ziel)).map_err(|e| format!("ZIP_EXTRACT: {}", e))?))
         }
         "zip_create" => {
             arity!(2);
             let pfad = need_str(&a[0], "ZIP_CREATE")?;
             let dateien = str_array(&a[1], "ZIP_CREATE")?;
-            Ok(Value::Int(crate::zipdatei::packe(std::path::Path::new(pfad), &dateien)?))
+            Ok(Value::Int(crate::zipdatei::packe(std::path::Path::new(pfad), &dateien).map_err(|e| format!("ZIP_CREATE: {}", e))?))
         }
         "zip_write" => {
             arity!(3);
@@ -4320,8 +4350,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         // Handles wie READLINE/WRITELINE.
         "readall_bytes" => {
             arity!(1);
-            let p = resolve_asset_path(need_str(&a[0], "READALL_BYTES")?);
-            Ok(neuer_buffer(std::fs::read(&p).map_err(|e| format!("READALL_BYTES: {} ({})", e, p))?))
+            Ok(neuer_buffer(datei_lesen(need_str(&a[0], "READALL_BYTES")?, "READALL_BYTES")?))
         }
         "writeall_bytes" => {
             arity!(2);
@@ -6345,13 +6374,12 @@ fn ini_paare(v: &Value, fn_: &str) -> Result<Vec<(String, String)>, String> {
 ///
 /// Ein fuehrendes BOM faellt immer weg: Excel schreibt es, und sonst hiesse
 /// die erste Spalte fuer immer BOM+"Name".
-fn text_lesen(pfad: &str, kodierung: Option<&str>, fn_: &str) -> Result<String, String> {
+pub fn text_lesen(pfad: &str, kodierung: Option<&str>, fn_: &str) -> Result<String, String> {
     let k = match kodierung {
         Some(n) => crate::kodierung::aus_name(n, fn_)?,
         None => crate::kodierung::Kodierung::Utf8,
     };
-    let gefunden = resolve_asset_path(pfad);
-    let bytes = std::fs::read(&gefunden).map_err(|e| datei_fehler(fn_, &gefunden, &e))?;
+    let bytes = datei_lesen(pfad, fn_)?;
     Ok(crate::kodierung::ohne_bom(crate::kodierung::dekodieren(&bytes, k, fn_, pfad)?))
 }
 
@@ -6667,8 +6695,7 @@ fn datei_hash(pfad: &str, algo: &str, fn_: &str) -> Result<String, String> {
     // Der Digest-Trait kommt ueber sha2 herein -- `digest` selbst ist nur
     // transitiv da und steht darum nicht als eigener Name zur Verfuegung.
     use sha2::Digest;
-    let datei = std::fs::File::open(resolve_asset_path(pfad))
-        .map_err(|e| format!("{}: {} ({})", fn_, e, pfad))?;
+    let datei = datei_oeffnen(pfad, fn_)?;
     let mut leser = std::io::BufReader::new(datei);
     let mut block = vec![0u8; 64 * 1024];
     macro_rules! lauf {
@@ -7460,5 +7487,56 @@ mod json_segment_tests {
             assert_eq!(json_segmente(&seg), vec![name.to_string()], "{}", name);
             assert_eq!(json_segmente(&format!("stock.{}", seg)), vec!["stock".to_string(), name.to_string()]);
         }
+    }
+}
+
+/// Jeder Befehl liest Dateien ueber `datei_lesen`/`datei_oeffnen`/
+/// `text_lesen` (Bericht 2, C1, C2). Ein direkter Aufruf von `fs::read`,
+/// `fs::read_to_string` oder `File::open` in den Dateien der Befehle steht
+/// hier mit Grund -- sonst findet ein exportiertes Programm die Datei nicht,
+/// und die Meldung hat einen eigenen Wortlaut.
+#[cfg(test)]
+mod ein_weg_zum_lesen {
+    const DATEIEN: &[&str] = &[
+        "builtins.rs", "vm.rs", "vm_dienste.rs", "vm_geraete.rs", "vm_system.rs", "vm_gui.rs",
+        "vm_grafik.rs", "vm_ton.rs", "vm_spiel.rs", "vm_helfer.rs", "gui.rs", "gui_form.rs",
+        "gui_stil.rs", "gui_aussehen.rs", "gui_bindung.rs", "gui_widgets.rs", "graphics.rs",
+        "audio.rs", "tiled.rs", "rechtschreibung.rs", "video.rs", "fenster.rs", "zipdatei.rs",
+        "midi.rs", "midifile.rs", "pdf.rs", "db.rs", "sprache.rs", "animfsm.rs", "xlsx.rs",
+        "csv.rs", "ini.rs", "xml.rs", "httpd.rs", "smtp.rs",
+    ];
+    /// (Datei, Stueck der Zeile, Grund)
+    const ERLAUBT: &[(&str, &str, &str)] = &[
+        ("builtins.rs", "std::fs::read(&gefunden).map_err(|e| datei_fehler(befehl, pfad, &e))", "der Helfer selbst"),
+        ("builtins.rs", "std::fs::File::open(&gefunden).map_err(|e| datei_fehler(befehl, pfad, &e))", "der Helfer selbst"),
+        ("builtins.rs", "let n = std::fs::File::open(pfad).and_then(", "Kopf einer schon gefundenen Bilddatei fuer die Meldung"),
+        ("builtins.rs", "FileH::Read(std::io::BufReader::new(std::fs::File::open(&p)", "OPENFILE: nach resolve_asset_path + datei_da"),
+        ("vm_dienste.rs", "match std::fs::read(&ziel) {", "HTTPD_SEND_DIR: ein fehlender Pfad ist eine 404, kein Fehler"),
+        ("vm_grafik.rs", "let code = match std::fs::read_to_string(&resolved) {", "SHADER_LOAD: Pfad ODER Quelltext; danach datei_da"),
+        ("gui_aussehen.rs", "if let Ok(d) = std::fs::read(&aufgeloest)", "Bildlaufzeiten einer GIF der Stildatei; das Bild selbst lud LOADIMAGE"),
+        ("gui_stil.rs", "let neu = std::fs::read_to_string(&pfad);", "Beobachten einer schon geladenen Stildatei"),
+        ("audio.rs", "let bytes = std::fs::read(&resolved)", "AUDIO_MUSIC_LOAD: nach resolve_asset_path + datei_da"),
+        ("video.rs", "let f = File::open(pfad).map_err(|e| crate::builtins::datei_fehler(", "VIDEO_LOAD: Pfad schon aufgeloest"),
+        ("zipdatei.rs", "let datei = std::fs::File::open(archiv)", "ZIP_*: die Befehle pruefen vorher mit datei_da"),
+        ("sprache.rs", "let bytes = std::fs::read(&datei)", "SPEAK: die Datei, die `say` eben schrieb"),
+    ];
+
+    #[test]
+    fn befehle_lesen_ueber_den_einen_weg() {
+        let wurzel = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut funde = Vec::new();
+        for d in DATEIEN {
+            let text = std::fs::read_to_string(wurzel.join(d)).unwrap_or_default();
+            for (nr, z) in text.lines().enumerate() {
+                // Ab dem ersten Testmodul nichts mehr zaehlen.
+                if z.trim_start().starts_with("#[cfg(test)]") { break; }
+                let t = z.trim_start();
+                if t.starts_with("//") { continue; }
+                if !(z.contains("fs::read_to_string(") || z.contains("fs::read(") || z.contains("File::open(")) { continue; }
+                if ERLAUBT.iter().any(|(f, stueck, _)| f == d && z.contains(stueck)) { continue; }
+                funde.push(format!("{}:{}: {}", d, nr + 1, t));
+            }
+        }
+        assert!(funde.is_empty(), "Dateien lesen ueber builtins::datei_lesen/datei_oeffnen/text_lesen (oder mit Grund in ERLAUBT):\n{}", funde.join("\n"));
     }
 }

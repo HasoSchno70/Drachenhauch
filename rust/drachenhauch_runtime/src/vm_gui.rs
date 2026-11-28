@@ -1237,7 +1237,7 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "gui_load" => {
-                let s = std::fs::read_to_string(gs(a,0,"GUI_LOAD")?).map_err(|e| format!("GUI_LOAD: {}", e))?;
+                let s = crate::builtins::text_lesen(&gs(a,0,"GUI_LOAD")?, None, "GUI_LOAD")?;
                 Value::Int(self.gui.from_json(&s)?)
             }
             // --- Tabelle ---

@@ -1034,7 +1034,7 @@
   "GUI_RICHTEXT_SELECT_ALL": "alles markieren (wie Strg+A)",
   "GUI_RICHTEXT_SET": "groesse (Grundschrift), codeschrift (FONT-Handle für Codeblöcke) und die Farben der Codeblöcke farbe_kommentar/farbe_text/farbe_zahl/farbe_schluessel/farbe_name/farbe_operator (-1 = Vorgabe passend zum Grund)",
   "GUI_RICHTEXT_SET_TEXT": "neuen Markdown-Quelltext setzen (GUI_SET_TEXT tut dasselbe)",
-  "GUI_RULE": "Prüfregel anhängen: pflicht, zahl, ganz, bereich a b, laenge min max, email, datum, muster regex$ — siehe Formularprüfung",
+  "GUI_RULE": "Prüfregel anhängen (dahinter je nach Art a, b oder muster$, zuletzt optional die Meldung): pflicht, zahl, ganz, bereich a b, laenge min max, email, datum, muster regex$ — siehe Formularprüfung",
   "GUI_RULES_CLEAR": "Beschriftung zeigt die Meldung / beim Verlassen eines Feldes prüfen / Regeln entfernen",
   "GUI_SAVE": "Fenster als JSON-Datei speichern",
   "GUI_SCALE": "Anzeige-Maßstab (0.5–4.0), vor dem ersten Fenster",

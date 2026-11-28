@@ -185,7 +185,7 @@ pub enum Verbindung {
 }
 
 /// Welche Datenbank ein Ziel meint.
-fn art_von(ziel: &str) -> &'static str {
+pub(crate) fn art_von(ziel: &str) -> &'static str {
     let low = ziel.trim_start().to_ascii_lowercase();
     if low.starts_with("postgres://") || low.starts_with("postgresql://") { "postgres" }
     else if low.starts_with("mysql://") || low.starts_with("mariadb://") { "mysql" }

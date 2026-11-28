@@ -122,8 +122,8 @@ pub fn laden(dic: &str, aff: &str) -> Result<i64, String> {
     let aff = if aff.is_empty() {
         std::path::Path::new(dic).with_extension("aff").to_string_lossy().into_owned()
     } else { aff.to_string() };
-    let dic_t = std::fs::read_to_string(dic).map_err(|e| format!("{}: '{}' laesst sich nicht lesen: {}", f, dic, e))?;
-    let aff_t = std::fs::read_to_string(&aff).map_err(|e| format!("{}: '{}' laesst sich nicht lesen: {}", f, aff, e))?;
+    let dic_t = crate::builtins::text_lesen(dic, None, f)?;
+    let aff_t = crate::builtins::text_lesen(&aff, None, f)?;
     let d = spellbook::Dictionary::new(&aff_t, &dic_t).map_err(|e| format!("{}: '{}' ist kein Hunspell-Woerterbuch: {}", f, dic, e))?;
     let sprache = std::path::Path::new(dic).file_stem().map(|s| s.to_string_lossy().replace('_', "-")).unwrap_or_default();
     Ok(ablegen(Woerterbuch { quelle: Quelle::Hunspell(Box::new(d)), sprache, ignoriert: Default::default() }))

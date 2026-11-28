@@ -1746,8 +1746,8 @@ impl<'p> Vm<'p> {
                 let pfad = gs(a,0,"LOAD_ASSETS")?.to_string();
                 let bilder = g!().load_assets(&pfad)?;
                 let resolved = crate::builtins::resolve_asset_path(&pfad);
-                let json: serde_json::Value = std::fs::read_to_string(&resolved).ok()
-                    .and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+                let json: serde_json::Value = serde_json::from_str(&crate::builtins::text_lesen(&pfad, None, "LOAD_ASSETS")?)
+                    .unwrap_or_default();
                 let dir = std::path::Path::new(&resolved).parent().map(|p| p.to_path_buf()).unwrap_or_default();
                 let mut klaenge = 0i64;
                 let liste: Vec<(Option<String>, String)> = match json.get("sounds") {

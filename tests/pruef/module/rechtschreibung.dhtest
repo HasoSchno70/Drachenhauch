@@ -91,7 +91,7 @@ Grün
 TRY
     PRINT SPELL_LOAD("gibtsnicht.dic")
 CATCH e
-    PRINT LEFT$(e, 46)
+    PRINT LEFT$(e, INSTR(e, " (gesucht"))
 END TRY
 TRY
     PRINT SPELL_SUGGEST(0, "x", 0)
@@ -99,7 +99,7 @@ CATCH e
     PRINT e
 END TRY
 --- erwartet
-SPELL_LOAD: 'gibtsnicht.dic' laesst sich nicht
+SPELL_LOAD: Datei 'gibtsnicht.dic' nicht gefunden
 SPELL_SUGGEST: hoechstens 0 Vorschlaege -- erwartet 1 oder mehr
 
 === die sprachen kommen aus dem ordner

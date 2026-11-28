@@ -437,7 +437,7 @@ fn mh_set_rate(h: &mut MusicHandle, r: f64, t: Tween) {
 /// uebergeben funktioniert auf BEIDEN Zielen gleich -- emscripten hat ein
 /// virtuelles Dateisystem, aus dem `std::fs::read` liest.
 fn static_von_pfad(pfad: &str) -> Result<StaticSoundData, String> {
-    let bytes = std::fs::read(pfad).map_err(|e| format!("{}: {}", pfad, e))?;
+    let bytes = crate::builtins::datei_lesen(pfad, "LOADSOUND")?;
     StaticSoundData::from_cursor(std::io::Cursor::new(bytes))
         .map_err(|e| format!("{}: {}", pfad, kira_text(&e)))
 }

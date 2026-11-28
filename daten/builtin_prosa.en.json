@@ -1033,7 +1033,7 @@
   "GUI_RICHTEXT_SELECT_ALL": "select everything (like Ctrl+A)",
   "GUI_RICHTEXT_SET": "groesse (base font size), codeschrift (FONT handle for code blocks) and the colours of the code blocks farbe_kommentar/farbe_text/farbe_zahl/farbe_schluessel/farbe_name/farbe_operator (-1 = default matching the background)",
   "GUI_RICHTEXT_SET_TEXT": "set new Markdown source (GUI_SET_TEXT does the same)",
-  "GUI_RULE": "attach a validation rule: pflicht (required), zahl (number), ganz (integer), bereich a b (range), laenge min max (length), email, datum (date), muster regex$ (pattern) — see Form validation",
+  "GUI_RULE": "attach a validation rule (after it, depending on the kind, a, b or pattern$, last an optional message): pflicht (required), zahl (number), ganz (integer), bereich a b (range), laenge min max (length), email, datum (date), muster regex$ (pattern) — see Form validation",
   "GUI_RULES_CLEAR": "a label shows the message / check when leaving a field / remove the rules",
   "GUI_SAVE": "save a window as a JSON file",
   "GUI_SCALE": "display scale (0.5–4.0), before the first window",

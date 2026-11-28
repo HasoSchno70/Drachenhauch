@@ -21,7 +21,7 @@ IMPORT "tiled"
 DIM m AS TILED_MAP
 m = TILED_LOAD("missing.json")
 --- fehler
-TILED_LOAD: Datei nicht gefunden: missing.json
+TILED_LOAD: Datei 'missing.json' nicht gefunden
 
 === load invalid json
 IMPORT "tiled"

@@ -360,7 +360,7 @@ WRITE_BYTES: Datei wurde nicht im Schreib-Modus geoeffnet
 PRINT BUFFER_LEN(READALL_BYTES("gibt_es_nicht_xyz.dat"))
 --- fehler
 READALL_BYTES:
-(gibt_es_nicht_xyz.dat)
+READALL_BYTES: Datei 'gibt_es_nicht_xyz.dat' nicht gefunden
 
 === jedes byte ueberlebt den dateiweg
 ' Die Kernzusage von WP B: alle 256 Bytewerte gehen unveraendert durch

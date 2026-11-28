@@ -130,7 +130,7 @@ AUTOMATION_PLAY("gibtsnicht.txt")
 --- umgebung
 DHRT_FRAMES=12
 --- fehler
-AUTOMATION_PLAY: 'gibtsnicht.txt' nicht gefunden
+AUTOMATION_PLAY: Datei 'gibtsnicht.txt' nicht gefunden
 
 === recording blocks playback
 SCREEN(160, 120, "Auto", 1)

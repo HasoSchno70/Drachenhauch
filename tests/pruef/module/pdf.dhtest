@@ -327,7 +327,7 @@ DIM p AS PDF
 p = PDF_NEW()
 PDF_FONT_LOAD(p, "gibtsnicht.ttf", "x")
 --- fehler
-PDF_FONT_LOAD: gibtsnicht.ttf:
+PDF_FONT_LOAD: Datei 'gibtsnicht.ttf' nicht gefunden
 
 === pdf_page auf der noch leeren ersten seite legt keine zweite an
 ' PDF_NEW legt die erste Seite schon an; wer wie bei anderen Bibliotheken

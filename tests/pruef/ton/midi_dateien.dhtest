@@ -129,7 +129,7 @@ SUB probe(was AS STRING)
             CASE "handle" : PRINT MIDI_FILE_TRACKS(9)
         END SELECT
     CATCH e
-        IF was = "fehlt" THEN e = LEFT$(e, 34)
+        IF was = "fehlt" THEN e = LEFT$(e, INSTR(e, " (gesucht"))
         PRINT e
     END TRY
 END SUB
@@ -153,7 +153,7 @@ TVRoZAAAAAYAAAABAGBNVHJrAAAAOwD/WAQEAhgI
 --- erwartet
 MIDI_FILE_LOAD: fremd.mid: keine MIDI-Datei (der Kopf "MThd" fehlt)
 MIDI_FILE_LOAD: kurz.mid: Spur 0: die Datei ist abgeschnitten (8 von 59 Bytes)
-MIDI_FILE_LOAD: gibt-es-nicht.mid:
+MIDI_FILE_LOAD: Datei 'gibt-es-nicht.mid' nicht gefunden
 MIDI_FILE_NEW: 10 Ticks je Viertel ausserhalb 24..32767
 MIDI_FILE_ADD_NOTE: Spur 128 ausserhalb 0..127
 MIDI_FILE_ADD_NOTE: Kanal muss zwischen 1 und 16 liegen, war 17

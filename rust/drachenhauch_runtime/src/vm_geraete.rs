@@ -103,10 +103,8 @@ impl<'p> Vm<'p> {
     pub(super) fn try_video_impl(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
         let v = match name {
             "video_load" => {
-                let pfad = bi_str(a, 0, "VIDEO_LOAD")?.to_string();
-                if !std::path::Path::new(&pfad).exists() {
-                    return Err(format!("VIDEO_LOAD: Datei '{}' nicht gefunden", pfad));
-                }
+                let pfad = crate::builtins::resolve_asset_path(bi_str(a, 0, "VIDEO_LOAD")?);
+                crate::builtins::datei_da(&pfad, "VIDEO_LOAD")?;
                 let video = crate::video::Video::oeffnen(&pfad)?;
                 if self.gfx.is_none() {
                     self.gfx = Some(crate::graphics::Graphics::new_headless()
@@ -245,7 +243,7 @@ impl<'p> Vm<'p> {
             "midi_file_load" => {
                 const F: &str = "MIDI_FILE_LOAD";
                 let pfad = bi_str(a, 0, F)?;
-                let b = std::fs::read(pfad).map_err(|e| format!("{}: {}: {}", F, pfad, e))?;
+                let b = crate::builtins::datei_lesen(pfad, F)?;
                 let d = Datei::lesen(&b).map_err(|e| format!("{}: {}: {}", F, pfad, e))?;
                 self.midi_dateien.push(Some(d));
                 Value::Int((self.midi_dateien.len() - 1) as i64)

@@ -1,0 +1,74 @@
+' Ein Weg, eine Datei zu lesen (Bericht 2, C1, C2): jeder Befehl, der eine
+' Datei liest, findet sie wie FILE_EXISTS (`resolve_asset_path` -- ein
+' exportiertes Programm sucht `../assets/x` im Buendel unter `assets/x`) und
+' meldet eine fehlende Datei mit demselben Satz ("NAME: Datei 'x' nicht
+' gefunden (gesucht relativ zu ...)"). Bis 2026.54 gingen acht Lader am
+' Pfad-Helfer vorbei, sechs Textlader an `text_lesen` (BOM, Kodierung), und
+' "Datei fehlt" hatte neun Wortlaute.
+' Format: docs/werkzeuge.md.
+
+=== jeder lader findet eine datei wie file_exists
+' "../w.txt" gibt es nicht; ohne das "../" liegt sie im Fallordner -- so
+' sieht ein exportiertes Programm seine Dateien.
+IMPORT "midi"
+IMPORT "smtp"
+IMPORT "db"
+WRITEALL("w.txt", "hallo")
+DIM mf AS MIDI_FILE = MIDI_FILE_NEW()
+MIDI_FILE_ADD_NOTE(mf, 0, 1, 60, 100, 0, 1)
+MIDI_FILE_SAVE(mf, "lied.mid")
+DIM d AS DB_CONN = DB_OPEN("daten.db")
+DB_EXEC(d, "CREATE TABLE t (x INTEGER)")
+DB_CLOSE(d)
+PRINT FILE_EXISTS("../w.txt")
+PRINT TYPEOF(MIDI_FILE_LOAD("../lied.mid"))
+DIM m AS SMTP = SMTP_NEW()
+SMTP_ATTACH(m, "../w.txt")
+PRINT "anhang ok"
+DIM e AS DB_CONN = DB_OPEN("../daten.db")
+DIM r AS DB_RESULT = DB_QUERY(e, "SELECT COUNT(*) FROM sqlite_master WHERE name = 't'")
+DB_NEXT(r)
+PRINT "tabelle "; DB_GET_INT(r, 0)
+--- erwartet
+TRUE
+MIDI_FILE
+anhang ok
+tabelle 1
+
+=== eine fehlende datei meldet sich ueberall gleich
+FUNCTION probe$(n AS INTEGER) AS STRING
+    TRY
+        SELECT CASE n
+            CASE 1 : PRINT FILE_SIZE("fehlt.txt")
+            CASE 2 : PRINT LEN(ZIP_LIST("fehlt.zip"))
+            CASE 3 : PRINT LEN(FILE_READ_BYTES("fehlt.bin"))
+            CASE 4 : PRINT FILE_ENCODING$("fehlt.txt")
+            CASE 5 : PRINT MD5_FILE$("fehlt.txt")
+        END SELECT
+        RETURN "kein fehler"
+    CATCH e
+        RETURN LEFT$(e, INSTR(e, " (gesucht"))
+    END TRY
+END FUNCTION
+DIM n AS INTEGER
+FOR n = 1 TO 5
+    PRINT probe$(n)
+NEXT
+--- erwartet
+FILE_SIZE: Datei 'fehlt.txt' nicht gefunden
+ZIP_LIST: Datei 'fehlt.zip' nicht gefunden
+FILE_READ_BYTES: Datei 'fehlt.bin' nicht gefunden
+FILE_ENCODING$: Datei 'fehlt.txt' nicht gefunden
+MD5_FILE$: Datei 'fehlt.txt' nicht gefunden
+
+=== textlader lesen ein bom wie json_load
+' Notepad und Excel schreiben ein BOM vorn; bis 2026.54 las JSON_LOAD es,
+' TILED_LOAD scheiterte an derselben Datei.
+IMPORT "tiled"
+WRITEALL("karte.json", CHR$(65279) + "{""type"": ""map"", ""width"": 2, ""height"": 1, ""tilewidth"": 8, ""tileheight"": 8, ""tilesets"": [], ""layers"": []}")
+DIM k AS TILED_MAP = TILED_LOAD("karte.json")
+PRINT TILED_WIDTH(k)
+TRY : DIM k2 AS TILED_MAP = TILED_LOAD("fehlt.json") : CATCH e : PRINT LEFT$(e, INSTR(e, " (gesucht")) : END TRY
+--- erwartet
+2
+TILED_LOAD: Datei 'fehlt.json' nicht gefunden

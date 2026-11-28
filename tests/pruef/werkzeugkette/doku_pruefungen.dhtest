@@ -525,8 +525,8 @@ abdeckung ueber 45 % TRUE
 
 === signaturen nennen ihre parameter
 ' Bis 2026-09-22 stand bei 62 Befehlen nur "N..M Argumente" -- so zeigte es
-' auch der Hover der IDE und jede Fehlermeldung. Nur GUI_RULE bleibt so: dort
-' haengt die Argumentzahl an der Art der Regel.
+' auch der Hover der IDE und jede Fehlermeldung. Seit 2026.54 auch GUI_RULE
+' nicht mehr (`GUI_RULE(field: GUI_WIDGET, kind$, ...)`, Bericht 2).
 IMPORT "json"
 CHDIR(ARG$(0))
 DIM j AS JSON_HANDLE
@@ -545,7 +545,7 @@ PRINT "ohne parameternamen: "; TRIM$(ohne)
 --- argumente
 {sammlung}/../../..
 --- erwartet
-ohne parameternamen: GUI_RULE
+ohne parameternamen: 
 
 === die englische fassung folgt der deutschen
 ' docs/en ist eine Uebersetzung von docs: jede Datei hat ihr deutsches

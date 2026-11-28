@@ -76,7 +76,7 @@ fn annex_b(daten: &[u8], laenge: usize, ziel: &mut Vec<u8>) {
 
 impl Video {
     pub fn oeffnen(pfad: &str) -> Result<Video, String> {
-        let f = File::open(pfad).map_err(|e| format!("VIDEO_LOAD: '{}' laesst sich nicht oeffnen ({})", pfad, e))?;
+        let f = File::open(pfad).map_err(|e| crate::builtins::datei_fehler("VIDEO_LOAD", pfad, &e))?;
         let groesse = f.metadata().map(|m| m.len()).unwrap_or(0);
         let leser = mp4::Mp4Reader::read_header(BufReader::new(f), groesse)
             .map_err(|e| format!("VIDEO_LOAD: '{}' ist kein lesbares MP4 ({})", pfad, e))?;

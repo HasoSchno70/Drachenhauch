@@ -7024,9 +7024,8 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     // --- LOAD_ASSETS: Bilder aus JSON-Manifest vorladen (Alias/Pfad-Cache) ---
     pub fn load_assets(&mut self, manifest_path: &str) -> Result<i64, String> {
         let resolved = crate::builtins::resolve_asset_path(manifest_path);
+        let text = crate::builtins::text_lesen(manifest_path, None, "LOAD_ASSETS")?;
         let manifest_path = resolved.as_str();
-        let text = std::fs::read_to_string(manifest_path)
-            .map_err(|_| format!("LOAD_ASSETS: Manifest nicht gefunden: {}", manifest_path))?;
         let json: serde_json::Value = serde_json::from_str(&text)
             .map_err(|e| format!("LOAD_ASSETS: Manifest-Lesefehler '{}': {}", manifest_path, e))?;
         let dir = std::path::Path::new(manifest_path).parent().map(|p| p.to_path_buf()).unwrap_or_default();
@@ -7057,9 +7056,8 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     // --- Sprite-Atlas ---
     pub fn atlas_load(&mut self, manifest_path: &str) -> Result<i64, String> {
         let resolved = crate::builtins::resolve_asset_path(manifest_path);
+        let text = crate::builtins::text_lesen(manifest_path, None, "ATLAS_LOAD")?;
         let manifest_path = resolved.as_str();
-        let text = std::fs::read_to_string(manifest_path)
-            .map_err(|_| format!("ATLAS_LOAD: Manifest nicht gefunden: {}", manifest_path))?;
         let json: serde_json::Value = serde_json::from_str(&text)
             .map_err(|e| format!("ATLAS_LOAD: {}", e))?;
         let dir = std::path::Path::new(manifest_path).parent().map(|p| p.to_path_buf()).unwrap_or_default();
@@ -7680,9 +7678,7 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         if self.auto_recording {
             return Err("AUTOMATION_PLAY: laeuft noch eine Aufnahme (erst AUTOMATION_STOP)".into());
         }
-        if !std::path::Path::new(path).exists() {
-            return Err(format!("AUTOMATION_PLAY: '{}' nicht gefunden", path));
-        }
+        crate::builtins::datei_da(path, "AUTOMATION_PLAY")?;
         // Hinweis: die alte Liste wird beim Zuweisen unten freigegeben. raylib
         // haelt zwar noch seinen internen Zeiger darauf, liest ihn aber NUR
         // waehrend einer laufenden Aufnahme -- und eine solche schliesst der

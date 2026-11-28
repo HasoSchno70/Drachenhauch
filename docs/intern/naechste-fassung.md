@@ -295,6 +295,20 @@ die Reste aus `docs/intern/inkonsistenzen-runtime.md`, Zweig
   JSON_HANDLE (aus JSON_PARSE), erhalten STRING“.
 * `PHYS2D_BODY_*` und `PHYS3D_*` nennen in der Meldung den neuen Namen
   `PHYS2D_BODY_FREE`/`PHYS3D_BODY_FREE` statt `PHYS2D_REMOVE`.
+* **Dateien lesen über einen Weg.** `MIDI_FILE_LOAD`, `SMTP_ATTACH`,
+  `PDF_FONT_LOAD`, `HTTPD_SEND_FILE`, `GUI_LOAD`, `GUI_STYLESHEET_LOAD`,
+  `VIDEO_LOAD` und `DB_OPEN` (SQLite-Datei) finden eine Datei wie
+  `FILE_EXISTS` -- auch `../assets/x` im exportierten Bündel; bis 2026.54
+  brachen sie dort ab. `TILED_LOAD`, `GUI_LOAD`, `GUI_STYLESHEET_LOAD`, die
+  Manifeste von `LOAD_ASSETS`/`ATLAS_LOAD` und `SPELL_LOAD` lesen wie
+  `JSON_LOAD` (ein BOM vorn stört nicht mehr).
+* Eine fehlende Datei meldet sich überall „`NAME: Datei 'x' nicht gefunden
+  (gesucht relativ zu …)`“ (ein Verzeichnis: „Verzeichnis 'x' nicht
+  gefunden“) -- vorher neun Wortlaute, bei `ZIP_*` ohne Befehlsnamen, bei
+  `FILE_SIZE`/`GUI_LOAD` ohne Pfad, bei `TILED_LOAD` „Datei nicht gefunden:
+  x“, bei `WINDOW_OPEN` „(Pfad relativ zum laufenden Programm)“. Andere
+  Lesefehler: „`NAME: 'x': <Grund des Systems>`“. Die Meldungen der `ZIP_*`
+  beginnen mit dem Befehl.
 * Der Sprachserver übersteht eine URI mit einer kaputten Prozent-Folge vor
   einem Umlaut (`%aÄ`); bis 2026.54 beendete sie `dhrt lsp`.
 

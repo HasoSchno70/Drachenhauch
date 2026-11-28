@@ -1013,7 +1013,6 @@ SPRITE: unbekannte Animation '{}' (definiert: {})	SPRITE: unknown animation '{}'
 {}: Component '{}' fehlt bei Entity {}	{}: component '{}' is missing on entity {}
 TILED_LOAD: base64-codierte Tile-Daten werden nicht unterstuetzt. In Tiled: Edit -> Preferences -> 'Store tile layer data as: CSV' und Map neu speichern.	TILED_LOAD: base64-encoded tile data is not supported. In Tiled: Edit -> Preferences -> 'Store tile layer data as: CSV' and save the map again.
 TILED_LOAD: Layer '{}' hat {} Tile(s), erwartet {}x{}={}	TILED_LOAD: layer '{}' has {} tile(s), expected {}x{}={}
-TILED_LOAD: Datei nicht gefunden: {}	TILED_LOAD: file not found: {}
 TILED_LOAD: Manifest muss JSON-Object sein	TILED_LOAD: the manifest must be a JSON object
 TILED_LOAD: erwartet eine Tiled-Map (type='map'), erhalten type='{}'	TILED_LOAD: expected a Tiled map (type='map'), got type='{}'
 TILED_LOAD: External-Tileset '{}' nicht ladbar: {}	TILED_LOAD: external tileset '{}' cannot be loaded: {}
@@ -1113,7 +1112,6 @@ PROCESS_WRITE: die Eingabe von '{}' ist geschlossen	PROCESS_WRITE: the input of 
 PROCESS_WRITE: '{}' nimmt nichts mehr an: {}	PROCESS_WRITE: '{}' accepts nothing more: {}
 {}: eine Nachricht ist EINE Zeile -- kein Zeilenumbruch darin (schick zwei Nachrichten oder JSON)	{}: a message is ONE line -- no line break in it (send two messages or JSON)
 {}: die Gegenseite ist weg	{}: the other side is gone
-WINDOW_OPEN: Datei '{}' nicht gefunden (Pfad relativ zum laufenden Programm)	WINDOW_OPEN: file '{}' not found (path relative to the running program)
 WINDOW_OPEN: kein freier Port auf 127.0.0.1: {}	WINDOW_OPEN: no free port on 127.0.0.1: {}
 Windows hat das Symbol nicht angenommen	Windows did not accept the icon
 Windows hat die Mitteilung nicht angenommen	Windows did not accept the notification
@@ -1269,9 +1267,7 @@ IMAGE_DRAW_IMAGE: Quellbreite und -hoehe muessen > 0 sein	IMAGE_DRAW_IMAGE: sour
 IMAGE_SAVE_GIF: Bildgroesse {}x{} geht nicht	IMAGE_SAVE_GIF: image size {}x{} does not work
 {}: '{}' liess sich nicht schreiben (Verzeichnis vorhanden? schreibbar?)	{}: '{}' could not be written (does the folder exist? is it writable?)
 {}: '{}' -- die Endung entscheidet ueber das Format, moeglich sind {}	{}: '{}' -- the extension decides the format, possible are {}
-LOAD_ASSETS: Manifest nicht gefunden: {}	LOAD_ASSETS: manifest not found: {}
 LOAD_ASSETS: Pfad muss STRING sein	LOAD_ASSETS: path must be a STRING
-ATLAS_LOAD: Manifest nicht gefunden: {}	ATLAS_LOAD: manifest not found: {}
 ATLAS_LOAD: 'image' fehlt im Manifest	ATLAS_LOAD: 'image' is missing from the manifest
 ATLAS_LOAD: rect muss [x,y,w,h] sein	ATLAS_LOAD: rect must be [x,y,w,h]
 ATLAS_DRAW: Sprite '{}' nicht im Atlas	ATLAS_DRAW: sprite '{}' is not in the atlas
@@ -1660,7 +1656,6 @@ IMAGE_ENHANCE: unbekannte Art '{}' -- moeglich sind helligkeit, kontrast, saetti
 IMAGE_ENHANCE: der Faktor muss eine Zahl ab 0 sein	IMAGE_ENHANCE: the factor must be a number from 0 up
 {} liefert nie "{}" -- der Vergleich trifft nie. Moeglich sind: {}.	{} never returns "{}" -- the comparison never matches. Possible are: {}.
 FILE_SAVE_DIALOG: das zweite Argument ist der vorgeschlagene Dateiname, nicht die Endung -- "{}" wird so zum Namen der Datei. Mit Filter: FILE_SAVE_DIALOG(titel, "name.{}", "{}") (anders als FILE_OPEN_DIALOG(titel, endungen)).	FILE_SAVE_DIALOG: the second argument is the suggested file name, not the extension -- "{}" becomes the name of the file. With a filter: FILE_SAVE_DIALOG(title, "name.{}", "{}") (unlike FILE_OPEN_DIALOG(title, extensions)).
-{}: '{}' laesst sich nicht lesen: {}	{}: '{}' cannot be read: {}
 {}: '{}' ist kein Hunspell-Woerterbuch: {}	{}: '{}' is not a Hunspell dictionary: {}
 {}: kein Woerterbuch fuer '{}' -- {}	{}: no dictionary for '{}' -- {}
 {}: keine Rechtschreibung fuer '{}' -- {}	{}: no spell checking for '{}' -- {}
@@ -2344,3 +2339,5 @@ PHYS2D_REMOVE: einen Koerper {} gibt es in dieser Welt nicht	PHYS2D_REMOVE: ther
 PHYS3D_REMOVE: einen Koerper {} gibt es in dieser Welt nicht	PHYS3D_REMOVE: there is no body {} in this world
 {}-Handle	{} handle
 {}: Argument {} erwartet ein {}-Handle, erhalten {}	{}: argument {} expects a {} handle, got {}
+{}: Verzeichnis '{}' nicht gefunden (gesucht relativ zu {})	{}: directory '{}' not found (searched relative to {})
+RMDIR: '{}': {} -- fuer ein Verzeichnis MIT Inhalt: RMDIR(pfad, TRUE)	RMDIR: '{}': {} -- for a directory WITH content: RMDIR(path, TRUE)

@@ -40,7 +40,13 @@ impl<'p> Vm<'p> {
         use crate::db;
         let v = match name {
             "db_open" => {
-                let conn = db::open(bi_str(a, 0, "DB_OPEN")?)?;
+                // Eine SQLite-Datei findet sich wie jede andere (`../daten/x.db`
+                // im exportierten Buendel); Server-Adressen bleiben, wie sie sind.
+                let ziel = bi_str(a, 0, "DB_OPEN")?;
+                let ziel = if db::art_von(ziel) == "sqlite" && ziel != ":memory:" {
+                    crate::builtins::resolve_asset_path(ziel)
+                } else { ziel.to_string() };
+                let conn = db::open(&ziel)?;
                 self.db_conns.push(Some(conn));
                 Value::Int((self.db_conns.len() - 1) as i64)
             }
@@ -397,8 +403,7 @@ impl<'p> Vm<'p> {
             "smtp_attach" => {
                 let i = bi_int(a, 0, "SMTP_ATTACH")?;
                 let pfad = bi_str(a, 1, "SMTP_ATTACH")?.to_string();
-                let daten = std::fs::read(&pfad)
-                    .map_err(|e| format!("SMTP_ATTACH: {} ({})", e, pfad))?;
+                let daten = crate::builtins::datei_lesen(&pfad, "SMTP_ATTACH")?;
                 let anzeige = match a.get(2) {
                     Some(Value::Str(s)) => s.to_string(),
                     None => std::path::Path::new(&pfad).file_name()
@@ -625,8 +630,7 @@ impl<'p> Vm<'p> {
                 let i = bi_int(a, 0, "PDF_FONT_LOAD")?;
                 let pfad = bi_str(a, 1, "PDF_FONT_LOAD")?.to_string();
                 let name = bi_str(a, 2, "PDF_FONT_LOAD")?.to_string();
-                let daten = std::fs::read(&pfad)
-                    .map_err(|e| format!("PDF_FONT_LOAD: {}: {}", pfad, e))?;
+                let daten = crate::builtins::datei_lesen(&pfad, "PDF_FONT_LOAD")?;
                 self.pdf_d(i, "pdf_font_load")?.schrift_laden(&name, daten)
                     .map_err(|e| format!("PDF_FONT_LOAD: {}", e))?;
                 Value::Nil
@@ -914,8 +918,7 @@ impl<'p> Vm<'p> {
                 let i = bi_int(a, 0, "HTTPD_SEND_FILE")?;
                 let code = bi_int(a, 1, "HTTPD_SEND_FILE")?;
                 let pfad = bi_str(a, 2, "HTTPD_SEND_FILE")?.to_string();
-                let inhalt = std::fs::read(&pfad)
-                    .map_err(|e| format!("HTTPD_SEND_FILE: {}: {}", pfad, e))?;
+                let inhalt = crate::builtins::datei_lesen(&pfad, "HTTPD_SEND_FILE")?;
                 let typ = httpd::typ_aus_endung(&pfad);
                 httpd::antworten(self.httpd_srv(i, name)?, code, typ, &inhalt)?;
                 Value::Nil
