@@ -83,7 +83,7 @@ module.exports = (H) => [
   H.h3("Ein Monat, den es so nicht gibt"),
 
   H.code(zeilen("kap22/fehler_monat.dh")),
-  H.code(["Laufzeitfehler in fehler_monat.dh:7: ARRAY_AVG: Array ist leer"], { out: true }),
+  H.code(["fehler_monat.dh:7: Laufzeitfehler: ARRAY_AVG: Array ist leer"], { out: true }),
 
   H.p("Im Datum steht der Juli als „2025-07“, mit führender Null; gesucht wird „2025-7“. Kein Tag passt, das WHERE lässt nichts durch, und die Comprehension ist leer. Ein Mittel von nichts gibt es nicht. Eine Comprehension mit WHERE kann immer leer sein — wer danach ein Mittel, einen Höchstwert oder das erste Element nimmt, fragt vorher LEN. Beim Schreiben dieses Kapitels hieß die Meldung noch „nur ARRAY OF INTEGER/FLOAT“, was auf eine ganz falsche Spur führte; jetzt sagt sie, was los ist."),
 

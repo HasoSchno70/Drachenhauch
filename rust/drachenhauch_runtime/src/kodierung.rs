@@ -257,6 +257,7 @@ pub fn prozent_auf(s: &str, plus_ist_leer: bool) -> String {
 /// Daten melden sich). Bis 2026.54 blieb `%zz` still stehen. Der Webserver
 /// liest weiter nachsichtig (`prozent_auf`) -- ein Abbruch dort hiesse, ein
 /// fremder Aufruf legt ihn lahm.
+#[cfg_attr(not(feature = "http"), allow(dead_code))]
 pub fn prozent_streng(s: &str, fn_: &str) -> Result<String, String> {
     fn hex(b: u8) -> Option<u8> { (b as char).to_digit(16).map(|d| d as u8) }
     let b = s.as_bytes();

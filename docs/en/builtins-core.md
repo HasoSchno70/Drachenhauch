@@ -138,7 +138,7 @@ returns `2.68`.
 | Function | Returns | Purpose |
 |---|---|---|
 | `CENT(amount)` | INTEGER | convert an amount into whole cents — **rounds** instead of truncating; also accepts written amounts (`"19,99"`, `"1.234,56"`) |
-| `EURO$(cent [, symbol$])` | STRING | display a cent amount in German notation (`1999` becomes `19,99 €`) |
+| `EURO$(cents [, symbol$])` | STRING | display a cent amount in German notation (`1999` becomes `19,99 €`) |
 
 
 **Floating point and money do not mix.** This is not a quirk of
@@ -1100,10 +1100,10 @@ so that a few kilobytes cannot blow up memory.
 
 | Function | Purpose |
 |---|---|
-| `BUFFER_GET_I16/U16/I32/U32/I64(b, pos [, reihenfolge$])` → INTEGER | read an integer |
-| `BUFFER_GET_F32/F64(b, pos [, reihenfolge$])` → FLOAT | read a floating-point number |
-| `BUFFER_SET_I16/U16/I32/U32/I64(b, pos, wert [, reihenfolge$])` | write an integer |
-| `BUFFER_SET_F32/F64(b, pos, wert [, reihenfolge$])` | write a floating-point number |
+| `BUFFER_GET_I16/U16/I32/U32/I64(buffer, position [, order$])` → INTEGER | read an integer |
+| `BUFFER_GET_F32/F64(buffer, position [, order$])` → FLOAT | read a floating-point number |
+| `BUFFER_SET_I16/U16/I32/U32/I64(buffer, position, value [, order$])` | write an integer |
+| `BUFFER_SET_F32/F64(buffer, position, value [, order$])` | write a floating-point number |
 
 `reihenfolge$` is `"le"` (little-endian, **default**) or `"be"`
 (big-endian):

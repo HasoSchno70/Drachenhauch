@@ -38,7 +38,8 @@ IMPORT "json"
 | `JSON_SET_BOOL(h, path$, value)` | set a field as a truth value |
 | `JSON_SET_NULL(h, path$)` | set a field to null |
 | `JSON_SET_JSON(h, path$, other)` | insert a whole document (**copy**) |
-| `JSON_APPEND_STRING/INT/FLOAT/BOOL/JSON(h, pfad$, wert)` | append to the array at the path |
+| `JSON_APPEND_STRING/INT/FLOAT/BOOL(h, path$, value)` | append to the array at the path |
+| `JSON_APPEND_JSON(h, path$, other)` | append a whole document to the array at the path (**copy**) |
 | `JSON_APPEND_NULL(h, path$)` | append a `null` to the array at the path — for lists with empty slots |
 | `JSON_REMOVE(h, path$)` | remove → BOOLEAN (was anything there?) |
 

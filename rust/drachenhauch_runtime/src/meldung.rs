@@ -304,6 +304,25 @@ fn vorlage_bauen(de: &str, en: &str) -> Option<Vorlage> {
                    muster: Regex::new(&muster).ok()?, anker, gewicht })
 }
 
+/// Passt die Vorlage `de` als GANZES auf `text`? Fuer `dhrt pruef
+/// meldungen`: eine Vorlage, die auf kein Literal des Quelltexts passt, ist
+/// verwaist -- auch wenn jedes ihrer Stuecke irgendwo vorkommt (Bericht 2,
+/// D2: `{}: erwartet {} oder {} Argument(e), erhalten {}` galt als belegt).
+/// Gesucht wird auch IN einem Literal: eine Vorlage fuer ein Stueck
+/// ("Meintest du {}?") steht meist in einem laengeren. Liefert eine Probe,
+/// die das Muster einmal baut; das laengste feste Stueck filtert vor.
+pub fn vorlage_probe(de: &str) -> Option<impl Fn(&str) -> bool> {
+    let teile = stuecke(&de.replace("[[", "").replace("]]", ""));
+    let mut muster = String::from("(?s)");
+    for (i, t) in teile.iter().enumerate() {
+        if i > 0 { muster.push_str("(.*?)"); }
+        muster.push_str(&regex::escape(t));
+    }
+    let anker = teile.iter().max_by_key(|t| t.len()).cloned().unwrap_or_default();
+    let r = Regex::new(&muster).ok()?;
+    Some(move |text: &str| text.contains(anker.as_str()) && r.is_match(text))
+}
+
 pub fn vorlagen() -> &'static [Vorlage] {
     static V: OnceLock<Vec<Vorlage>> = OnceLock::new();
     V.get_or_init(|| {

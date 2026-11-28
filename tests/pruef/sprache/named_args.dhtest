@@ -110,7 +110,7 @@ SUB f(a AS INTEGER)
 END SUB
 f(a: 1, a: 2)
 --- fehler
-f: Parameter 'a' doppelt belegt
+f: Parameter 'a' ist doppelt belegt
 
 === positional and named overlap raises
 ' Slot via positional UND named ist auch 'doppelt belegt'.
@@ -118,14 +118,14 @@ SUB f(a AS INTEGER, b AS INTEGER)
 END SUB
 f(1, a: 2)
 --- fehler
-f: Parameter 'a' doppelt belegt
+f: Parameter 'a' ist doppelt belegt
 
 === positional after named raises
 SUB f(a AS INTEGER, b AS INTEGER)
 END SUB
 f(a: 1, 2)
 --- fehler
-f: positional Argument nach Named-Arg
+f: nach einem benannten Argument muessen alle weiteren benannt sein
 
 === missing required param raises
 SUB f(a AS INTEGER, b AS INTEGER)
@@ -284,7 +284,7 @@ PRINT anteil()
 --- erwartet
 3
 --- fehler
-fall.dh:2: Integer-Division durch 0
+fall.dh:2: Laufzeitfehler: Integer-Division durch 0
 
 === ein parameter nimmt auch seinen zweitnamen
 ' Rangliste Punkt 9 (B6): die Parameternamen im Index sind zugesagt, aber

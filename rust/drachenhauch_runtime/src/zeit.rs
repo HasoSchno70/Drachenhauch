@@ -272,9 +272,14 @@ pub fn format_pruefen(t: i64, muster: &str) -> Result<String, String> {
     let (j, mo, d, h, mi, s) = in_teile(t);
     let wt = wochentag(t);
 
-    const KURZ: [&str; 7] = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
-    const LANG: [&str; 7] = ["Montag", "Dienstag", "Mittwoch", "Donnerstag",
-                             "Freitag", "Samstag", "Sonntag"];
+    // Die Namen folgen der Sprache der Laufzeit wie der Kalender der gui
+    // ("Mo Tu We" auf einem englischen System); bis 2026.54 fest deutsch
+    // (Bericht 2, D6).
+    let en = crate::meldung::englisch();
+    let kurz: [&str; 7] = if en { ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"] }
+                          else { ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"] };
+    let lang: [&str; 7] = if en { ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] }
+                          else { ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"] };
 
     // Laengere Platzhalter zuerst, sonst frisst "MM" das "M" von "WTAG" nicht,
     // aber "WT" wuerde vor "WTAG" greifen und "AG" stehen lassen.
@@ -292,8 +297,8 @@ pub fn format_pruefen(t: i64, muster: &str) -> Result<String, String> {
                 'H' => aus.push_str(&format!("{:02}", h)),
                 'M' => aus.push_str(&format!("{:02}", mi)),
                 'S' => aus.push_str(&format!("{:02}", s)),
-                'a' => aus.push_str(KURZ[(wt - 1) as usize]),
-                'A' => aus.push_str(LANG[(wt - 1) as usize]),
+                'a' => aus.push_str(kurz[(wt - 1) as usize]),
+                'A' => aus.push_str(lang[(wt - 1) as usize]),
                 '%' => aus.push('%'),
                 _ => return Err(format!(
                     "ZEIT_FORMAT$: '%{}' kennt das Muster nicht -- %Y %y %m %d %H %M %S %a %A %% oder JJJJ MM TT hh mm ss WT WTAG", c)),
@@ -303,8 +308,8 @@ pub fn format_pruefen(t: i64, muster: &str) -> Result<String, String> {
         }
         let rest: String = zeichen[i..].iter().collect();
         if rest.starts_with("JJJJ") { aus.push_str(&format!("{:04}", j)); i += 4; }
-        else if rest.starts_with("WTAG") { aus.push_str(LANG[(wt - 1) as usize]); i += 4; }
-        else if rest.starts_with("WT") { aus.push_str(KURZ[(wt - 1) as usize]); i += 2; }
+        else if rest.starts_with("WTAG") { aus.push_str(lang[(wt - 1) as usize]); i += 4; }
+        else if rest.starts_with("WT") { aus.push_str(kurz[(wt - 1) as usize]); i += 2; }
         else if rest.starts_with("MM") { aus.push_str(&format!("{:02}", mo)); i += 2; }
         else if rest.starts_with("TT") { aus.push_str(&format!("{:02}", d)); i += 2; }
         else if rest.starts_with("hh") { aus.push_str(&format!("{:02}", h)); i += 2; }

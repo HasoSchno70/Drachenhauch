@@ -128,7 +128,7 @@ module.exports = (H) => [
   H.h3("Einen Teil eines VEC2 setzen"),
 
   H.code(zeilen("kap09/fehler_vec2.dh")),
-  H.code(["Laufzeitfehler in fehler_vec2.dh:4: VEC2 ist unveraenderlich: '.y'",
+  H.code(["fehler_vec2.dh:4: Laufzeitfehler: VEC2 ist unveraenderlich: '.y'",
           "laesst sich lesen, aber nicht setzen -- einen neuen Wert bauen, etwa",
           "v = VEC2_NEW(...)"], { out: true }),
 

@@ -257,7 +257,7 @@ impl<'p> Vm<'p> {
                 if a.len() != 1 { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::Float(self.gui.window_native_scale(self.gfx.as_ref(), gi(a,0,n)?)?) }
             "gui_popup_windows" => {
-                if !a.is_empty() { return Err("GUI_POPUP_WINDOWS: erwartet keine Argumente".into()); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("GUI_POPUP_WINDOWS", a.len())); }
                 Value::Int(self.gui.popup_windows()) }
             "gui_window_front" => { self.gui.window_front(gi(a,0,"GUI_WINDOW_FRONT")?)?; Value::Nil }
             "gui_window_visible" => { self.gui.window_visible(gi(a,0,"GUI_WINDOW_VISIBLE")?, gbool(a,1,"GUI_WINDOW_VISIBLE")?)?; Value::Nil }
@@ -620,7 +620,7 @@ impl<'p> Vm<'p> {
                         }
                     } else {
                         let ueberschreiben = a.len() > 5 && gbool(a,5,fn_)?;
-                        if a.len() > 6 { return Err(format!("{}: zu viele Argumente", fn_)); }
+                        if a.len() > 6 { return Err(crate::vm::falsche_argumente(fn_, a.len())); }
                         let werte = self.gui.form_get_typisiert(win, &form)?;
                         let mut params: Vec<crate::db::Param> = Vec::new();
                         for (_, wv) in &werte { params.push(crate::db::dh_to_sql(wv, fn_)?); }
@@ -713,7 +713,7 @@ impl<'p> Vm<'p> {
                     _ => {}
                 }
                 if a.len() > rest { meldung = gs(a,rest,"GUI_RULE")?; }
-                if a.len() > rest + 1 { return Err("GUI_RULE: zu viele Argumente".into()); }
+                if a.len() > rest + 1 { return Err(crate::vm::falsche_argumente("GUI_RULE", a.len())); }
                 self.gui.rule_add(feld, &art, x, y, muster, meldung)?; Value::Nil
             }
             "gui_rules_clear" => { self.gui.rules_clear(gi(a,0,"GUI_RULES_CLEAR")?)?; Value::Nil }
@@ -969,7 +969,7 @@ impl<'p> Vm<'p> {
                 if a.len() != 1 { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 self.gui.stylesheet_clock(&gs(a,0,n)?)?; Value::Nil }
             "gui_stylesheet_error$" => { let n = "GUI_STYLESHEET_ERROR$";
-                if !a.is_empty() { return Err(format!("{}: erwartet keine Argumente", n)); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::str_rc(&self.gui.stylesheet_error()) }
             "gui_set_name" => { self.gui.set_name(gi(a,0,"GUI_SET_NAME")?, &gs(a,1,"GUI_SET_NAME")?)?; Value::Nil }
             "gui_get_name$" => Value::str_rc(&self.gui.get_name(gi(a,0,"GUI_GET_NAME$")?)?),
@@ -1145,7 +1145,7 @@ impl<'p> Vm<'p> {
                 if a.len() != 2 { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::Int(self.gui.style_get(&gs(a,0,n)?, &gs(a,1,n)?)?) }
             "gui_system_dark" => { let n = "GUI_SYSTEM_DARK";
-                if !a.is_empty() { return Err(format!("{}: erwartet keine Argumente", n)); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::Bool(crate::systemaussehen::jetzt().dunkel == Some(true)) }
             "gui_sound" => { let n = "GUI_SOUND";
                 if a.is_empty() || a.len() > 2 { return Err(crate::vm::falsche_argumente(n, a.len())); }
@@ -1156,17 +1156,17 @@ impl<'p> Vm<'p> {
                 if a.len() != 1 { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 self.gui.set_sounds(gbool(a,0,n)?); Value::Nil }
             "gui_sounds" => { let n = "GUI_SOUNDS";
-                if !a.is_empty() { return Err(format!("{}: erwartet keine Argumente", n)); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::Bool(self.gui.sounds()) }
             "gui_sound_log$" => { let n = "GUI_SOUND_LOG$";
-                if !a.is_empty() { return Err(format!("{}: erwartet keine Argumente", n)); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::str_rc(&self.gui.sound_log()) }
             "gui_burst" => { let n = "GUI_BURST";
                 if a.len() < 2 || a.len() > 3 { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 let anzahl = if a.len() == 3 { Some(gi(a,2,n)?) } else { None };
                 self.gui.burst(gi(a,0,n)?, &gs(a,1,n)?, anzahl)?; Value::Nil }
             "gui_bursting" => { let n = "GUI_BURSTING";
-                if !a.is_empty() { return Err(format!("{}: erwartet keine Argumente", n)); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::Int(self.gui.bursting()) }
             "gui_palette" => { let n = "GUI_PALETTE";
                 if a.len() > 1 { return Err(crate::vm::falsche_argumente(n, a.len())); }
@@ -1178,13 +1178,13 @@ impl<'p> Vm<'p> {
                 if a.len() != 1 { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 self.gui.palette_filter(&gs(a,0,n)?)?; Value::Nil }
             "gui_palette_items$" => { let n = "GUI_PALETTE_ITEMS$";
-                if !a.is_empty() { return Err(format!("{}: erwartet keine Argumente", n)); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::str_rc(&self.gui.palette_items()) }
             "gui_palette_entries" => { let n = "GUI_PALETTE_ENTRIES";
-                if !a.is_empty() { return Err(format!("{}: erwartet keine Argumente", n)); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 crate::builtins::new_str_array(self.gui.palette_items().lines().filter(|t| !t.is_empty()).map(str::to_string).collect()) }
             "gui_system_reduced_motion" => { let n = "GUI_SYSTEM_REDUCED_MOTION";
-                if !a.is_empty() { return Err(format!("{}: erwartet keine Argumente", n)); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::Bool(crate::systemaussehen::weniger_bewegung()) }
             "gui_a11y_check$" => { let n = "GUI_A11Y_CHECK$";
                 if a.len() > 1 { return Err(crate::vm::falsche_argumente(n, a.len())); }
@@ -1194,31 +1194,31 @@ impl<'p> Vm<'p> {
                 if a.len() != 1 { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 self.gui.set_contrast(&gs(a,0,n)?)?; Value::Nil }
             "gui_high_contrast" => { let n = "GUI_HIGH_CONTRAST";
-                if !a.is_empty() { return Err(format!("{}: erwartet keine Argumente", n)); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::Bool(self.gui.high_contrast()) }
             "gui_system_high_contrast" => { let n = "GUI_SYSTEM_HIGH_CONTRAST";
-                if !a.is_empty() { return Err(format!("{}: erwartet keine Argumente", n)); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::Bool(crate::systemaussehen::hoher_kontrast()) }
             "gui_set_motion" => { let n = "GUI_SET_MOTION";
                 if a.len() != 1 { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 self.gui.set_motion(&gs(a,0,n)?)?; Value::Nil }
             "gui_get_motion_mode$" => { let n = "GUI_GET_MOTION_MODE$";
-                if !a.is_empty() { return Err(format!("{}: erwartet keine Argumente", n)); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::str_rc(self.gui.motion_mode()) }
             "gui_motion" => { let n = "GUI_MOTION";
-                if !a.is_empty() { return Err(format!("{}: erwartet keine Argumente", n)); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::Bool(self.gui.bewegung_offen()) }
             "gui_inspector" => { let n = "GUI_INSPECTOR";
                 if a.len() > 1 { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 if a.len() == 1 { self.gui.inspector(gbool(a,0,n)?); Value::Nil } else { Value::Bool(self.gui.inspector_on()) } }
             "gui_inspector_selected" => { let n = "GUI_INSPECTOR_SELECTED";
-                if !a.is_empty() { return Err(format!("{}: erwartet keine Argumente", n)); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::Int(self.gui.inspector_selected()) }
             "gui_inspect$" => { let n = "GUI_INSPECT$";
                 if a.len() != 1 { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::str_rc(&self.gui.inspect(gi(a,0,n)?)?) }
             "gui_system_accent" => { let n = "GUI_SYSTEM_ACCENT";
-                if !a.is_empty() { return Err(format!("{}: erwartet keine Argumente", n)); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::Int(crate::systemaussehen::jetzt().akzent.unwrap_or(-1)) }
             "gui_apply_style" => { self.gui.apply_style(gi(a,0,"GUI_APPLY_STYLE")?, &gs(a,1,"GUI_APPLY_STYLE")?)?; Value::Nil }
             "gui_hit_test" => Value::Int(self.gui.hit_test(gi(a,0,"GUI_HIT_TEST")? as i32, gi(a,1,"GUI_HIT_TEST")? as i32)),
@@ -1673,7 +1673,7 @@ impl<'p> Vm<'p> {
                 if a.len() != 1 { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::Bool(self.gui.window_is_rtl(gi(a,0,n)?)?) }
             "gui_state$" => { let n = "GUI_STATE$";
-                if !a.is_empty() { return Err(format!("{}: erwartet keine Argumente", n)); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::str_rc(&self.gui.state_text()) }
             "gui_gliding" => { let n = "GUI_GLIDING";
                 if a.len() != 1 { return Err(crate::vm::falsche_argumente(n, a.len())); }
@@ -1688,7 +1688,7 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "gui_canvas_end" => {
-                if !a.is_empty() { return Err("GUI_CANVAS_END: erwartet keine Argumente".into()); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("GUI_CANVAS_END", a.len())); }
                 let g = self.gfx.as_mut().ok_or("GUI_CANVAS_END: vor SCREEN aufgerufen")?;
                 self.gui.canvas_end(g)?;
                 Value::Nil
@@ -1995,7 +1995,11 @@ impl<'p> Vm<'p> {
                 // ist ein eigener Knopfsatz: "Speichern|Verwerfen|Abbrechen".
                 let knoepfe: Vec<String> = match stil.to_lowercase().as_str() {
                     "" | "ok" => vec!["OK".into()],
-                    "janein" | "ja/nein" | "frage" => vec!["Ja".into(), "Nein".into()],
+                    // Die Knoepfe in der Sprache der Laufzeit wie beim
+                    // Assistenten (bis 2026.54 fest "Ja/Nein", Bericht 2, D6);
+                    // das Stilwort auch englisch.
+                    "janein" | "ja/nein" | "frage" | "yesno" | "yes/no" | "question" =>
+                        vec![crate::meldung::text("Ja", "Yes").into(), crate::meldung::text("Nein", "No").into()],
                     _ if stil.contains('|') => stil.split('|').map(|k| k.trim().to_string()).collect(),
                     other => return Err(format!(
                         "GUI_DIALOG: '{}' ist kein Stil -- moeglich sind \"ok\" (Vorgabe), \"janein\" \
@@ -2010,7 +2014,7 @@ impl<'p> Vm<'p> {
                 let vorgabe = if a.len() > 2 { gs(a, 2, "GUI_PROMPT")? } else { String::new() };
                 let knoepfe: Vec<String> = if a.len() > 3 {
                     gs(a, 3, "GUI_PROMPT")?.split('|').map(|k| k.trim().to_string()).collect()
-                } else { vec!["OK".into(), "Abbrechen".into()] };
+                } else { vec!["OK".into(), crate::meldung::text("Abbrechen", "Cancel").into()] };
                 let g = self.gfx.as_ref().ok_or("GUI_PROMPT: vor SCREEN aufgerufen")?;
                 Value::Int(self.gui.dialog_frei(g, titel, text, knoepfe, Some(vorgabe))
                     .map_err(|e| e.replace("GUI_DIALOG", "GUI_PROMPT"))?)

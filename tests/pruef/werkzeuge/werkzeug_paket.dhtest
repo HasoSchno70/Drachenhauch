@@ -256,7 +256,7 @@ DIM bsp AS STRING : bsp = "home/Documents/Drachenhauch/examples"
 PRINT "beispiele kopiert "; FILEEXISTS(bsp + "/183_sfx_generator.dh"); " "; FILEEXISTS(bsp + "/assets/editor_tileset.png")
 PRINT "gleich viele "; (LEN(DIRLIST_REC(bsp)) = LEN(DIRLIST_REC(app + "/Resources/examples")))
 ' Die IDE lief bis zu ihrem Fenster: der Fehler steht in ide.dh.
-PRINT "die ide lief "; (INSTR(a, "Laufzeitfehler in ide.dh:") >= 0)
+PRINT "die ide lief "; (INSTR(a, "ide.dh:") >= 0 AND INSTR(a, ": Laufzeitfehler: ") >= 0)
 PRINT "keine verwendung "; (INSTR(a, "Verwendung") < 0)
 ' Gegenprobe: MIT Argument ist es wieder ein gewoehnliches dhrt.
 DIM s2 AS INTEGER : s2 = PROCESS_START(app + "/MacOS/dhrt", hier + "/hallo.dh")

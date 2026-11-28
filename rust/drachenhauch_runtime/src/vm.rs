@@ -337,6 +337,11 @@ fn vm_top(stack: &[Value]) -> R<&Value> {
 // die Regeln stehen in `argument.rs`.
 fn bi_int(a: &[Value], i: usize, fn_: &str) -> R<i64> { crate::argument::a_int(a, i, fn_) }
 fn bi_str<'x>(a: &'x [Value], i: usize, fn_: &str) -> R<&'x str> { crate::argument::a_text(a, i, fn_) }
+thread_local! {
+    /// (geschriebener Name, Name im Index) des letzten umbenannten Fehlers.
+    pub(crate) static ZULETZT_UMBENANNT: std::cell::RefCell<Option<(String, String)>> = const { std::cell::RefCell::new(None) };
+}
+
 /// Den Befehlsnamen vorn in einer Meldung (`ALT: ...`, `ALT ...`) und in
 /// Anfuehrungszeichen (`'ALT'`) durch den geschriebenen ersetzen. Die
 /// Laufzeit kennt nur den alten Namen; mit und ohne `$` gilt er als derselbe.
@@ -345,6 +350,10 @@ pub(crate) fn builtin_name_einsetzen(e: String, alt: &str, neu: &str) -> String 
     let neu_g = neu.to_uppercase();
     let ohne = alt_g.trim_end_matches('$').to_string();
     let formen = [alt_g.clone(), ohne.clone(), format!("{}$", ohne)];
+    // Fuer die Aufrufform an der Ausgabe (`mit_signatur`): welcher Befehl des
+    // Index hinter dem geschriebenen Namen steht. Bis 2026.54 fehlte sie bei
+    // `IMPORT "json" AS j` -- J_PARSE steht nicht im Index (Bericht 2, D7).
+    ZULETZT_UMBENANNT.with(|z| *z.borrow_mut() = Some((neu_g.clone(), alt_g.clone())));
     let mut aus = e;
     for f in &formen {
         if let Some(rest) = aus.strip_prefix(f.as_str()) {
@@ -574,6 +583,27 @@ pub(crate) fn braucht_zeile(name: &str) -> bool {
 /// Zahl der Befehlsfamilien in `Vm::familie_rufen`; die letzte sind die reinen.
 pub(crate) const BUILTIN_FAMILIEN: u8 = 34;
 
+
+/// Der Name einer eigenen Funktion vorn in einer Meldung, wie er im
+/// Quelltext steht ("RECHNE: erwartet 1 Argument(e)" -> "Rechne: ...").
+/// Nur, wenn es ein Name des Programms ist und kein Builtin (Bericht 2, D3).
+pub fn namen_einsetzen(msg: &str, namen: &std::collections::HashMap<String, String>) -> String {
+    let Some((kopf, rest)) = msg.split_once(": ") else { return msg.to_string() };
+    if kopf.is_empty() || !kopf.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '.') { return msg.to_string(); }
+    let klein = kopf.to_lowercase();
+    if crate::compiler::is_known_builtin(&klein) { return msg.to_string(); }
+    // Ein Zweitname eines Befehls (`j_parse` bei `IMPORT "json" AS j`) ist
+    // kein eigener Name des Programms -- er bleibt in der Form des Befehls.
+    if ZULETZT_UMBENANNT.with(|z| z.borrow().as_ref().is_some_and(|(neu, _)| neu.eq_ignore_ascii_case(kopf))) {
+        return msg.to_string();
+    }
+    // "Klasse.Methode": jede Haelfte fuer sich.
+    let geschrieben: Option<String> = if klein.contains('.') {
+        let teile: Vec<String> = klein.split('.').map(|t| namen.get(t).cloned().unwrap_or_else(|| t.to_string())).collect();
+        Some(teile.join("."))
+    } else { namen.get(&klein).cloned() };
+    match geschrieben { Some(g) => format!("{}: {}", g, rest), None => msg.to_string() }
+}
 
 /// Modulwoerter, mit denen Meldungen aus den Rechenkernen beginnen
 /// ("USB: hidapi-Init fehlgeschlagen", "WIFI: 'netsh' nicht gefunden"). Im
@@ -844,6 +874,11 @@ pub struct Vm<'p> {
     // genau diesem THROW stammt und nicht von einem frueheren.
     throw_code: String,
     throw_active: bool,
+    /// Kam der letzte Fehler aus einem THROW des Programms? Dann gehoert sein
+    /// Text dem Programm und wird an der Ausgabe nicht uebersetzt (Bericht 2,
+    /// D6: `THROW "Kunde: erwartet Zahl"` kam englisch als "Kunde: expected a
+    /// number" an).
+    fehler_von_throw: bool,
     /// Von FIN_END gesetzt: der naechste Fehler ist ein WEITERgeworfener und
     /// bringt seine Angaben (Zeile, Code) schon mit.
     rethrow: bool,
@@ -1166,6 +1201,7 @@ impl<'p> Vm<'p> {
             error_code: String::new(),
             throw_code: String::new(),
             throw_active: false,
+            fehler_von_throw: false,
             rethrow: false,
             assert_geprueft: 0,
             assert_fehler: 0,
@@ -1403,6 +1439,12 @@ impl<'p> Vm<'p> {
     /// lesen -- das konsumiert die VM.
     pub fn exit_code(&self) -> Option<i32> {
         self.exit_code
+    }
+
+    /// Kam der Fehler, der den Lauf beendet, aus einem THROW? (Vor
+    /// `take_output()` lesen.)
+    pub fn fehler_von_throw(&self) -> bool {
+        self.fehler_von_throw
     }
 
     /// Hinweis fuers Programmende, oder None. Siehe `Graphics::nie_gezeigt`.
@@ -1984,7 +2026,7 @@ impl<'p> Vm<'p> {
         let v = self.plus(a, b)?;
         // Ab hier wie STORE_FIELD.
         let s = self_obj.ok_or_else(|| format!("STORE_FIELD '{}' ausserhalb Methodenkontext", name))?;
-        let Value::Instance(rc) = s else { return Err("STORE_FIELD: self ist keine Instanz".into()) };
+        let Value::Instance(rc) = s else { return Err("Feld setzen: hier gibt es kein Self -- ein Feld setzt nur eine Methode".into()) };
         let langsam_ty = {
             let mut rcb = rc.borrow_mut();
             let i = feld_platz(instr, &rcb, name)
@@ -2573,6 +2615,7 @@ impl<'p> Vm<'p> {
                         } else {
                             String::new()
                         };
+                        self.fehler_von_throw = self.throw_active;
                         self.throw_active = false;
                     }
                     // Erst der innerste Rahmen, dann nach aussen -- wie frueher,
@@ -3715,7 +3758,7 @@ impl<'p> Vm<'p> {
                             let cv = coerce(v, &ty, &format!("Zuweisung an Feld {}", name))?;
                             rc.borrow_mut().fields[i] = cv;
                         }
-                    } else { return Err("STORE_FIELD: self ist keine Instanz".into()); }
+                    } else { return Err("Feld setzen: hier gibt es kein Self -- ein Feld setzt nur eine Methode".into()); }
                 }
                 op::LOAD_MEMBER => {
                     // Der langsame Weg liegt in `member_laden` (eigene
@@ -4020,7 +4063,7 @@ impl<'p> Vm<'p> {
                     if !(0..64).contains(&y) { return Err(format!("SHR: Schiebeweite muss 0..63 sein, erhalten {}", y)); }
                     stack.push(Value::Int(x >> y));
                 }
-                op::BNOT => { let v = vm_pop(stack)?; match v { Value::Int(i) => stack.push(Value::Int(!i)), _ => return Err("BNOT erwartet INTEGER".into()) } }
+                op::BNOT => { let v = vm_pop(stack)?; match v { Value::Int(i) => stack.push(Value::Int(!i)), other => return Err(format!("Operator 'BNOT': erwartet INTEGER, erhalten {}", other.type_name())) } }
 
 
                 // --- Tupel ---
@@ -4048,7 +4091,7 @@ impl<'p> Vm<'p> {
                         }
                         for v in items.iter().rev() { stack.push(v.clone()); }
                     } else {
-                        return Err(format!("UNPACK_TUPLE: Erwartet TUPLE, erhalten {}", t.type_name()));
+                        return Err(format!("Tupel entpacken: rechts steht kein TUPLE, sondern {}", t.type_name()));
                     }
                 }
                 op::BUILD_TUPLE_DYN => {

@@ -270,7 +270,7 @@ einem propagierenden Fehler bleibt die **innerste** fehlschlagende Zeile
 stehen. `dhrt run` kennt den Quell-Dateinamen, sodass die Meldung lautet:
 
 ```
-Laufzeitfehler in spiel.dh:42: Index 10 ausserhalb [0..2] in Dimension 1
+spiel.dh:42: Laufzeitfehler: Index 10 ausserhalb [0..2] in Dimension 1
 ```
 
 `dhrt <datei.dhc>` ohne Label nutzt den `.dhc`-Pfad. Zeile `0` (untracked) →
@@ -291,7 +291,7 @@ Ein Programm fragt sie mit `RUNTIME_LANGUAGE$()`, die des Systems mit
 `SYSTEM_LANGUAGE$()`. Englisch sieht so aus:
 
 ```
-Runtime error in game.dh:42: Index 10 outside [0..2] in dimension 1
+game.dh:42: Runtime error: Index 10 outside [0..2] in dimension 1
 game.dh:3: Parse error (12): Expected END IF, reached the end of the program
 ```
 

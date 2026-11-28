@@ -105,7 +105,7 @@ module.exports = (H) => [
   H.p("Kommt eine Zeile in die Tabelle, aber kein Eintrag ins Feld, laufen beide auseinander: Die Tabelle hat elf Zeilen, das Feld zehn Einträge. Sichtbar wird das erst, wenn jemand die neue Zeile anfasst:"),
 
   H.code(stueck("kap03/fehler_nur_tabelle.dh", "' Aufgenommen", "PRINT mediathek[z].titel")),
-  H.code(["Laufzeitfehler in fehler_nur_tabelle.dh:22: Index 10 ausserhalb",
+  H.code(["fehler_nur_tabelle.dh:22: Laufzeitfehler: Index 10 ausserhalb",
           "[0..9] in Dimension 1 -- Felder zaehlen ab 0: DIM a[10] hat a[0]",
           "bis a[9]"], { out: true }),
 

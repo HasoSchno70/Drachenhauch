@@ -576,7 +576,7 @@ an.
 
 | Funktion | Rückgabe | Zweck |
 |---|---|---|
-| `GUI_DIALOG(title$, text$[, style$])` | GUI_WINDOW | modalen Dialog öffnen (`"ok"` = Vorgabe, `"janein"`, oder **eigene Knöpfe** mit `\|` getrennt: `"Speichern\|Verwerfen\|Abbrechen"`); höchstens 640 breit, längere Zeilen brechen an Wortgrenzen um |
+| `GUI_DIALOG(title$, text$[, style$])` | GUI_WINDOW | modalen Dialog öffnen (`"ok"` = Vorgabe, `"janein"`/`"yesno"` -- die Knöpfe in der Sprache der Laufzeit --, oder **eigene Knöpfe** mit `\|` getrennt: `"Speichern\|Verwerfen\|Abbrechen"`); höchstens 640 breit, längere Zeilen brechen an Wortgrenzen um |
 | `GUI_PROMPT(title$, text$[, default$[, buttons$]])` | GUI_WINDOW | Frage **mit Eingabefeld** (Vorgabe markiert; ohne `buttons$` OK/Abbrechen) |
 | `GUI_ANSWER(dialog)` | INTEGER | `0` = noch offen, sonst die **Nummer des Knopfs** (1-basiert): `1` = OK/Ja, `2` = Abbrechen/Nein |
 | `GUI_DIALOG_TEXT(dialog)` | STRING | was in das Eingabefeld eines `GUI_PROMPT` getippt wurde — auch nach der Antwort |
@@ -2945,7 +2945,7 @@ stabil (Löschen markiert nur als „tot", verschiebt keine Indizes).
 | Builtin | Wirkung |
 |---|---|
 | `GUI_SET_BOUNDS(widget, x, y, w, h)` | Widget verschieben/skalieren (fenster-relativ) |
-| `GUI_GET_X/Y/W/H(wdg)` → INTEGER | aktuelle Maße lesen |
+| `GUI_GET_X/Y/W/H(widget)` → INTEGER | aktuelle Maße lesen |
 | `GUI_SET_VISIBLE(widget, on)` / `GUI_VISIBLE(widget)` → BOOLEAN | ein-/ausblenden (unsichtbar = nicht gezeichnet, nicht interaktiv) |
 | `GUI_SHOWN(widget)` → BOOLEAN | ist es jetzt zu sehen? Zählt anders als `GUI_VISIBLE` auch das Fenster und verdeckte Reiterseiten (Fenster und Reiterwerk) mit -- eine Zeichenfläche auf einer Seite im Hintergrund zeichnet damit nicht |
 | `GUI_DESTROY(widget)` | Widget entfernen (Handle wird ungültig, andere bleiben gültig) |

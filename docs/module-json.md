@@ -38,7 +38,8 @@ IMPORT "json"
 | `JSON_SET_BOOL(h, path$, value)` | Feld als Wahrheitswert setzen |
 | `JSON_SET_NULL(h, path$)` | Feld auf null setzen |
 | `JSON_SET_JSON(h, path$, other)` | ganzes Dokument einhängen (**Kopie**) |
-| `JSON_APPEND_STRING/INT/FLOAT/BOOL/JSON(h, pfad$, wert)` | an das Array am Pfad anhängen |
+| `JSON_APPEND_STRING/INT/FLOAT/BOOL(h, path$, value)` | an das Array am Pfad anhängen |
+| `JSON_APPEND_JSON(h, path$, other)` | ein ganzes Dokument an das Array am Pfad anhängen (**Kopie**) |
 | `JSON_APPEND_NULL(h, path$)` | ein `null` an das Array am Pfad anhängen — für Listen mit leeren Plätzen |
 | `JSON_REMOVE(h, path$)` | entfernen → BOOLEAN (war etwas da?) |
 

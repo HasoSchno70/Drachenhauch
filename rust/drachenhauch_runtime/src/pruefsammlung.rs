@@ -1413,7 +1413,7 @@ PRINT 1
     #[test]
     fn fehlerfall_braucht_rueckgabewert_und_meldung() {
         let f = &parsen(BEISPIEL).unwrap()[1];
-        assert_eq!(bewerten(f, 1, "", "Laufzeitfehler in x.dh:1: Division durch Null\n", false), Ergebnis::Ok);
+        assert_eq!(bewerten(f, 1, "", "x.dh:1: Laufzeitfehler: Division durch Null\n", false), Ergebnis::Ok);
         assert!(matches!(bewerten(f, 0, "", "", false), Ergebnis::Fehl(_)));
         assert!(matches!(bewerten(f, 1, "", "etwas anderes", false), Ergebnis::Fehl(_)));
     }

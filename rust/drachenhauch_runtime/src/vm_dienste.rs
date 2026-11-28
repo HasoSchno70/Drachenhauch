@@ -238,7 +238,7 @@ impl<'p> Vm<'p> {
         };
         let v = match name {
             "geld_neu" => {
-                if a.len() != 1 { return Err(format!("GELD_NEU: erwartet 1 Argument, erhalten {}", a.len())); }
+                if a.len() != 1 { return Err(crate::vm::falsche_argumente("GELD_NEU", a.len())); }
                 let w = match &a[0] {
                     Value::Str(s) => geld::aus_text(s).map_err(|e| format!("GELD_NEU: {}", e))?,
                     Value::Geld(w) => *w,
@@ -331,9 +331,7 @@ impl<'p> Vm<'p> {
                 let i = bi_int(a, 0, "SMTP_SERVER")?;
                 let host = bi_str(a, 1, "SMTP_SERVER")?.trim().to_string();
                 let port = bi_int(a, 2, "SMTP_SERVER")?;
-                if !(1..=65535).contains(&port) {
-                    return Err(format!("SMTP_SERVER: {} ist keine Portnummer", port));
-                }
+                crate::argument::port(port, "SMTP_SERVER", false)?;
                 let sicher = match a.get(3) {
                     Some(Value::Str(s)) => Sicherheit::aus_name(s)
                         .map_err(|e| format!("SMTP_SERVER: {}", e))?,
@@ -1199,7 +1197,7 @@ impl<'p> Vm<'p> {
                 Value::Int(self.http_abruf_starten(anfrage))
             }
             "http_bytes" => {
-                if !a.is_empty() { return Err(format!("HTTP_BYTES: erwartet 0 Argumente, erhalten {}", a.len())); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("HTTP_BYTES", a.len())); }
                 Value::Buffer(Rc::new(RefCell::new(self.http_body.clone())))
             }
             "http_timeout" => {
@@ -1484,7 +1482,7 @@ impl<'p> Vm<'p> {
                 if a.len() < 4 { return Err(crate::vm::falsche_argumente(F, a.len())); }
                 let host = bi_str(a, 1, F)?.to_string();
                 let port = bi_int(a, 2, F)?;
-                if !(1..=65535).contains(&port) { return Err(format!("{}: Port {} ausserhalb 1..65535", F, port)); }
+                crate::argument::port(port, F, false)?;
                 let adresse = bi_str(a, 3, F)?.to_string();
                 if !adresse.starts_with('/') { return Err(format!("{}: eine OSC-Adresse beginnt mit /, nicht {:?}", F, adresse)); }
                 let mut werte = Vec::new();
@@ -1583,7 +1581,7 @@ impl<'p> Vm<'p> {
                 let n = bi_str(a, 0, F)?.to_string();
                 let d = bi_str(a, 1, F)?.to_string();
                 let port = bi_int(a, 2, F)?;
-                if !(1..=65535).contains(&port) { return Err(format!("{}: Port {} ausserhalb 1..65535", F, port)); }
+                crate::argument::port(port, F, false)?;
                 if n.is_empty() || n.contains('.') { return Err(format!("{}: der Name darf nicht leer sein und keinen Punkt enthalten, nicht {:?}", F, n)); }
                 if !d.starts_with('_') { return Err(format!("{}: ein Diensttyp sieht aus wie \"_http._tcp\", nicht {:?}", F, d)); }
                 let txt = if a.len() >= 4 { mdns::txt_aus_text(bi_str(a, 3, F)?) } else { Vec::new() };

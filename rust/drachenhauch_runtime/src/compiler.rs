@@ -588,6 +588,17 @@ pub(crate) fn builtin_eintraege() -> &'static Vec<(String, String, String)> {
 /// Bewusst nur eine WARNUNG und bewusst nur dort, wo die Signatur eindeutig
 /// ist: der Index wird von Hand gepflegt, eine zu enge Angabe darf kein
 /// laufendes Programm zerstoeren.
+/// (min, max) eines Builtins laut Index (klein, auch ein neuer Name), fuer
+/// die Meldungen der Laufzeit (`vm::falsche_argumente`).
+pub(crate) fn arity_von(name: &str) -> Option<(usize, usize)> {
+    let low = name.to_lowercase();
+    let m = builtin_arity();
+    m.get(&low).copied()
+        .or_else(|| crate::namen::kanonisch(&low).and_then(|k| m.get(k).copied()))
+        .or_else(|| m.get(&format!("{}$", low)).copied())
+        .or_else(|| low.strip_suffix('$').and_then(|o| m.get(o).copied()))
+}
+
 fn builtin_arity() -> &'static std::collections::HashMap<String, (usize, usize)> {
     use std::sync::OnceLock;
     static MAP: OnceLock<std::collections::HashMap<String, (usize, usize)>> = OnceLock::new();
@@ -662,7 +673,13 @@ fn parse_arity(sig: &str) -> Option<(usize, usize)> {
         tok.clear();
     };
 
+    // Ein Komma in einer Vorgabe ("," bei CSV_LOAD) trennt keine Parameter --
+    // bis zur Pruefrunde 2 zaehlte es mit, und CSV_LOAD mit einem Argument zu
+    // viel ging durch (Bericht 2, D4).
+    let mut in_text = false;
     for c in inner.chars() {
+        if c == '"' { in_text = !in_text; tok.push(c); continue; }
+        if in_text { tok.push(c); continue; }
         match c {
             '[' => {
                 if tok.trim().is_empty() { optional_ab = true; } else { naechste_optional = true; }
@@ -906,6 +923,9 @@ pub(crate) const PARAM_UMBENANNT: &[(&str, &str, &str)] = &[
     ("boxrot", "angle", "angle_deg"), ("draw_box_rot", "angle", "angle_deg"),
     ("ngon", "angle", "angle_deg"), ("ngonoutline", "angle", "angle_deg"), ("ngon_outline", "angle", "angle_deg"),
     ("billboard_ex", "angle", "angle_deg"),
+    // `cent` war ein deutsch-englischer Zwitter (Bericht 2, E5).
+    ("euro$", "cent", "cents"), ("euro", "cent", "cents"),
+    ("geld_aus_cent", "cent", "cents"), ("money_from_cents", "cent", "cents"),
 ];
 
 /// Die Stelle des Parameters, den `key` ueber einen Zweitnamen meint, bei
@@ -930,8 +950,9 @@ fn param_zweitname<'a>(befehle: &[&str], namen: impl Iterator<Item = &'a str> + 
 /// Variadische Signaturen ("...") liefern `usize::MAX` als Obergrenze. Ohne den
 /// mittleren Zweig stand die dann ausgeschrieben in der Meldung:
 /// "erwartet werden 2 bis 18446744073709551615".
-fn arity_text(min: usize, max: usize) -> String {
-    if min == max { format!("{} Argument(e)", min) }
+pub(crate) fn arity_text(min: usize, max: usize) -> String {
+    if min == 0 && max == 0 { "keine Argumente".to_string() }
+    else if min == max { format!("{} Argument(e)", min) }
     else if max == usize::MAX { format!("mindestens {} Argument(e)", min) }
     else { format!("{} bis {} Argumente", min, max) }
 }
@@ -6076,16 +6097,22 @@ enum ByrefCap {
 /// fuellt Defaults. Wie compiler._resolve_named_args.
 fn resolve_args_with_sig<'a>(sig: &FnSig, name: &str, args: &'a [Node])
     -> Result<Vec<RArg<'a>>, String> {
+    // Im Wortlaut der Builtins und mit dem Namen gross wie dort; die Ausgabe
+    // setzt die geschriebene Schreibweise ein (`vm::namen_einsetzen`). Bis
+    // 2026.54: "rechne: positional Argument nach Named-Arg", "doppelt
+    // belegt" ohne "ist", klein hier, gross zur Laufzeit (Bericht 2, D3).
+    let gross = name.to_uppercase();
+    let name = gross.as_str();
     let n = sig.n_params;
     let mut slots: Vec<Option<RArg<'a>>> = (0..n).map(|_| None).collect();
     let pos_count = args.iter().position(|a| matches!(a, Node::NamedArg { .. }))
         .unwrap_or(args.len());
     if pos_count > n {
-        return Err(format!("{}: zu viele Argumente (max {})", name, n));
+        return Err(format!("{}: erwartet {}, erhalten {}", name, arity_text(sig.n_required, n), pos_count));
     }
     for j in pos_count..args.len() {
         if !matches!(args[j], Node::NamedArg { .. }) {
-            return Err(format!("{}: positional Argument nach Named-Arg", name));
+            return Err(format!("{}: nach einem benannten Argument muessen alle weiteren benannt sein (name: wert)", name));
         }
     }
     for i in 0..pos_count { slots[i] = Some(RArg::Expr(&args[i])); }
@@ -6099,7 +6126,7 @@ fn resolve_args_with_sig<'a>(sig: &FnSig, name: &str, args: &'a [Node])
                     crate::aehnlich::hinweis_klein(&key, sig.param_names.iter().map(|p| p.as_str())),
                     sig.param_names.join(", ")))?;
             if slots[idx].is_some() {
-                return Err(format!("{}: Parameter '{}' doppelt belegt", name, an));
+                return Err(format!("{}: Parameter '{}' ist doppelt belegt", name, an));
             }
             slots[idx] = Some(RArg::Expr(value));
         }

@@ -32,7 +32,7 @@ fn err(msg: impl Into<String>) -> R {
 fn tileset_nr(anzahl: usize, v: &Value, fn_: &str) -> Result<usize, String> {
     let i = need_int(v, fn_)?;
     if i < 0 || i as usize >= anzahl {
-        return Err(format!("{}: Index {} ausserhalb [0..{}]", fn_, i, anzahl as i64 - 1));
+        return Err(crate::argument::index_ausserhalb(fn_, "Index", i, anzahl as usize));
     }
     Ok(i as usize)
 }
@@ -1299,14 +1299,15 @@ fn call_inner(name: &str, a: &[Value]) -> R {
                 // Die Aufrufform haengt mit_signatur aus dem Index an (bis
                 // 2026.53 eine zweite, eigene Tabelle builtin_signature --
                 // die Meldung trug sie dann doppelt).
-                return err(format!("{}: erwartet {} Argument(e), erhalten {}", name.to_uppercase(), $n, a.len()));
+                // Derselbe Wortlaut wie der Compiler (arity_text).
+                return err(format!("{}: erwartet {}, erhalten {}", name.to_uppercase(), crate::compiler::arity_text($n, $n), a.len()));
             }
         };
         // Spanne, fuer Builtins mit optionalen Argumenten.
         ($lo:expr, $hi:expr) => {
             if !($lo..=$hi).contains(&a.len()) {
-                return err(format!("{}: erwartet {} bis {} Argumente, erhalten {}",
-                                   name.to_uppercase(), $lo, $hi, a.len()));
+                return err(format!("{}: erwartet {}, erhalten {}",
+                                   name.to_uppercase(), crate::compiler::arity_text($lo, $hi), a.len()));
             }
         };
     }
@@ -2143,13 +2144,17 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "repeat$" => {
             arity!(2);
             let s = need_str_an(a, 0, "REPEAT$")?;
-            let n = crate::argument::nicht_negativ(need_int_an(a, 1, "REPEAT$")? as f64, "REPEAT$", "count")? as usize;
+            let n = need_int_an(a, 1, "REPEAT$")?;
+            if n < 0 { return err(format!("REPEAT$: count muss >= 0 sein, erhalten {}", n)); }
+            let n = n as usize;
             text_laenge_pruefen("REPEAT$", s.len().checked_mul(n))?;
             Ok(Value::str_rc(&s.repeat(n)))
         }
         "space$" | "space" => {
             arity!(1);
-            let n = crate::argument::nicht_negativ(need_int_an(a, 0, "SPACE$")? as f64, "SPACE$", "n")? as usize;
+            let n = need_int_an(a, 0, "SPACE$")?;
+            if n < 0 { return err(format!("SPACE$: n muss >= 0 sein, erhalten {}", n)); }
+            let n = n as usize;
             text_laenge_pruefen("SPACE$", Some(n))?;
             Ok(Value::str_rc(&" ".repeat(n)))
         }
@@ -4741,7 +4746,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let i = need_int_an(a, 1, "XML_CHILD")?;
             let kinder: Vec<_> = k.kinder().cloned().collect();
             if i < 0 || i as usize >= kinder.len() {
-                return err(format!("XML_CHILD: Index {} ausserhalb (0..{})", i, kinder.len()));
+                return err(crate::argument::index_ausserhalb("XML_CHILD", "Index", i, kinder.len()));
             }
             Ok(Value::Xml(kinder[i as usize].clone()))
         }
@@ -5422,7 +5427,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // Kachel: (map, gid, key[, wert]) -- Objekt: (map, ebene, idx, key[, wert])
             let n = if kachel { 3 } else { 4 } + if setzen { 1 } else { 0 };
             if a.len() != n {
-                return err(format!("{}: erwartet {} Argumente, bekam {}", fn_, n, a.len()));
+                return err(crate::vm::falsche_argumente(fn_, a.len()));
             }
             let wert = if setzen { Some(prop_val(&a[n - 1], fn_)?) } else { None };
             let m = tiled_h(&a[0], fn_)?;
@@ -5665,7 +5670,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let fn_ = if kachel { "TILED_TILE_PROP_KEYS" } else { "TILED_OBJECT_PROP_KEYS" };
             let n = if kachel { 2 } else { 3 };
             if a.len() != n {
-                return err(format!("{}: erwartet {} Argumente, bekam {}", fn_, n, a.len()));
+                return err(crate::vm::falsche_argumente(fn_, a.len()));
             }
             let m = tiled_h(&a[0], fn_)?;
             let mb = m.borrow();
@@ -6553,9 +6558,8 @@ fn json_eltern<'a>(root: &'a mut serde_json::Value, path: &str, fn_: &str)
                 let laenge = arr.len();
                 let idx: usize = seg.parse().map_err(|_| format!(
                     "{}: '{}' ist ein Array, '{}' ist kein Index", fn_, bisher, seg))?;
-                cur = arr.get_mut(idx).ok_or_else(|| format!(
-                    "{}: Index {} liegt ausserhalb von '{}' (Laenge {})",
-                    fn_, idx, bisher, laenge))?;
+                cur = arr.get_mut(idx).ok_or_else(|| format!("{} (in '{}')",
+                    crate::argument::index_ausserhalb(fn_, "Index", idx as i64, laenge), bisher))?;
             }
             _ => return Err(format!(
                 "{}: '{}' ist {} -- da laesst sich nichts hineinschreiben",
@@ -6622,9 +6626,7 @@ fn json_setze(h: &Value, path: &str, wert: serde_json::Value, fn_: &str) -> R {
                 "{}: Ziel ist ein Array, '{}' ist kein Index", fn_, letztes))?;
             match arr.get_mut(idx) {
                 Some(slot) => *slot = wert,
-                None => return Err(format!(
-                    "{}: Index {} liegt ausserhalb (Laenge {}) -- zum Anhaengen JSON_APPEND_* nehmen",
-                    fn_, idx, laenge)),
+                None => return Err(format!("{} -- zum Anhaengen JSON_APPEND_* nehmen", crate::argument::index_ausserhalb(fn_, "Index", idx as i64, laenge))),
             }
         }
         _ => return Err(format!(
@@ -6647,8 +6649,7 @@ fn json_haenge_an(h: &Value, path: &str, wert: serde_json::Value, fn_: &str) -> 
                            let laenge = arr.len();
                            let idx: usize = letztes.parse().map_err(|_| format!(
                                "{}: Ziel ist ein Array, '{}' ist kein Index", fn_, letztes))?;
-                           arr.get_mut(idx).ok_or_else(|| format!(
-                               "{}: Index {} liegt ausserhalb (Laenge {})", fn_, idx, laenge))?
+                           arr.get_mut(idx).ok_or_else(|| crate::argument::index_ausserhalb(fn_, "Index", idx as i64, laenge))?
                        }
                        _ => return Err(format!(
                            "{}: '{}' ist {}", fn_, path, json_art(eltern))),

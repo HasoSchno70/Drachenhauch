@@ -438,6 +438,45 @@ die Reste aus `docs/intern/inkonsistenzen-runtime.md`, Zweig
   "d"]]`) schreibt eine Zeile je Feld -- vorher stand „<ARRAY[2] OF
   STRING>“ in jeder Zelle.
 
+* **Meldungen nach einer Form (Bericht 2, D1-D7).** Die Kopfzeile eines
+  Laufzeitfehlers nennt den Ort vorn wie jede andere: „`spiel.dh:12:
+  Laufzeitfehler: …`“ (englisch „`Runtime error`“) -- bis 2026.54
+  „Laufzeitfehler in spiel.dh:12: …“. Operatoren melden „`Operator '-':
+  erwartet Zahlen, erhalten STRING und INTEGER`“ und „`Operator 'BAND':
+  erwartet INTEGER, erhalten FLOAT und INTEGER`“ (vorher drei Formen, `BAND`
+  und `BNOT` ohne Doppelpunkt). Ein Index außerhalb heißt überall „`Index 5
+  ausserhalb [0..1]`“, bei einem leeren Ding „`Index 0 gibt es nicht
+  (leer)`“ (`XML_CHILD` nannte „(0..1)“ mit der Länge, JSON „liegt
+  ausserhalb (Laenge 2)“, Struct-Felder „liegt ausserhalb 0..1“). Ports:
+  „`Port 0 liegt ausserhalb 1..65535 -- 0 (das System waehlt) geht nur beim
+  Lauschen`“ in allen Modulen; Port 0 beim Verbinden ist überall ein Fehler,
+  `HTTPD_START(70000)` meldet deutsch. Tupel entpacken: „`Tupel entpacken:
+  rechts steht kein TUPLE, sondern INTEGER`“ (vorher „UNPACK_TUPLE: …“).
+* **Die Argumentzahl hat einen Wortlaut:** „`CSV_LOAD: erwartet 1 bis 3
+  Argumente, erhalten 4`“, „`DELTA: erwartet keine Argumente, erhalten 1`“ --
+  auch bei eigenen Funktionen, die mit ihrem geschriebenen Namen melden wie
+  ein Builtin: „`Rechne: Parameter 'x' ist doppelt belegt`“, „`Rechne: nach
+  einem benannten Argument muessen alle weiteren benannt sein (name: wert)`“,
+  „`Rechne: erwartet 1 Argument(e), erhalten 0`“ (bis 2026.54 „rechne:“
+  klein beim Übersetzen, „RECHNE:“ zur Laufzeit, „zu viele Argumente (max
+  1)“, „positional Argument nach Named-Arg“). Ein Komma in einer Vorgabe
+  (`separator$ = ","`) zählt nicht mehr als Parameter: `CSV_LOAD` mit vier
+  Argumenten ist jetzt ein Fehler beim Übersetzen, er ging still durch.
+* **Englisch:** jede Meldung hat eine englische Vorlage (bis 2026.54 kamen
+  rund 90 deutsch an); `dhrt test`, `fmt`, `paket`, `aufnehmen`, `doku` und
+  die Hilfe sprechen englisch, „Verwendung:“ heißt „Aufruf:“. Ein
+  `THROW`-Text gehört dem Programm und wird nicht mehr übersetzt
+  (`THROW "Kunde: erwartet Zahl"` kam als „Kunde: expected a number“ an).
+  Die Wochentage in `ZEIT_FORMAT$` folgen der Sprache (englisch „Thursday
+  Th“, bis 2026.54 fest deutsch); `GUI_DIALOG(…, "janein")` und
+  `GUI_PROMPT` beschriften Ja/Nein/Abbrechen in der Sprache der Laufzeit,
+  `"yesno"` geht als Zweitwort. Bei `IMPORT "json" AS j` nennen Meldungen
+  die Aufrufform mit dem Zweitnamen („-- Aufruf: J_PARSE(s: STRING)“).
+* Der Parameter von `EURO$`, `GELD_AUS_CENT` und `MONEY_FROM_CENTS` heißt
+  `cents` (benannt: `EURO$(cents: 1999)`); `cent:` gilt weiter.
+* Im Index heißt eine Zahl `NUMBER` (vorher „Zahl“ an 138 Stellen) -- nur
+  Hover und Vervollständigung sehen es.
+
 ## Neu
 
 * `GUI_TREE_COUNT`, `GUI_TREE_SET_LABEL`, `GUI_TREE_REMOVE`,
@@ -495,6 +534,21 @@ die Reste aus `docs/intern/inkonsistenzen-runtime.md`, Zweig
 * Regel 13 in `docs/builtins-namen.md`: Fehlerformen (Meldungen, kaputte
   Daten, Bereiche, Senden, Text als Bytes, Lesen mit Vorgabe, Speichern,
   Dateien, Listen).
+* Halbe Familien vervollständigt (Regel 1/2, die alten Namen bleiben):
+  `WINDOW_SET_ICON`, `WINDOW_SET_MIN_SIZE`, `WINDOW_SET_MAX_SIZE`,
+  `WINDOW_SET_OPACITY`, `WINDOW_SET_RESIZABLE`, `WINDOW_SET_TOPMOST`,
+  `WINDOW_SET_UNDECORATED`, `GUI_WINDOW_SET_RESIZABLE`/`_CLOSABLE`/`_MODAL`/
+  `_ZOOM`, `TEXT_SET_STYLE`, `TEXT_SET_SPACING`, `MOUSE_SET_CURSOR`/
+  `_OFFSET`/`_SCALE`, `GUI_MENU_SET_TEXT`/`_ICON`/`_SHORTCUT`,
+  `GUI_LISTBOX_SET_COLOR`/`_ICON`/`_TIP`, `AUDIO_SET_CHANNEL_COUNT`,
+  `PDF_SET_COLOR`/`_FONT`/`_OPACITY`, `GUI_GET_SCALE`, `GUI_GET_FONT`,
+  `MOUSE_GET_CURSOR$`, `LIGHTING_ENABLE`; Freigeben heißt `_FREE`:
+  `PDF_FREE`, `XLSX_FREE`, `SMTP_FREE`, `DB_RESULT_FREE`, Schließen `_CLOSE`:
+  `HTTPD_CLOSE`, `WS_SERVER_CLOSE`; das Ding vor dem Verb:
+  `TILED_LAYER_REMOVE`, `TILED_OBJECT_REMOVE`, `TILED_LAYER_MOVE`,
+  `NET_LISTENER_CLOSE`; mit Bereich: `WINDOW_GET_TIME`, `SPEAK_IS_ACTIVE`,
+  `GESTURE_GET$`, `PRINTER_NAMES`, `RND_INT`. Der Hover von `DIMSIZE`
+  empfiehlt `ARRAY_DIM_LEN` (vorher das abgelöste `ARRAY_DIM_SIZE`).
 * `CAMERA3D_UPDATE` nimmt den Modus als Wort: "free"/"frei",
   "orbital"/"umkreisend", "first_person"/"ego", "third_person"/"verfolger",
   "custom"/"eigen".

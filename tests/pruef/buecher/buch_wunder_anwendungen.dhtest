@@ -357,12 +357,12 @@ IMPORT "{sammlung}/../_hilfen/nodelauf.dh"
 const { wrap } = require("../../_i18n/i18n");
 const roh = { code: (z) => z, table: (r) => r };
 const H = wrap(roh, { "der Taktgeber": "the clock", "Division durch 0": "FALSCH" }, {
-  "Laufzeitfehler in x.dh:3: Zuweisung an 'g': FLOAT passt nicht verlustfrei in INTEGER":
-    "Runtime error in x.dh:3: assignment to 'g': FLOAT does not fit into INTEGER without loss",
+  "x.dh:3: Laufzeitfehler: Zuweisung an 'g': FLOAT passt nicht verlustfrei in INTEGER":
+    "x.dh:3: Runtime error: assignment to 'g': FLOAT does not fit into INTEGER without loss",
   "mitzahlen: uebersetzt": "mitzahlen: compiled",
 });
 const zeig = (z) => z.map((x) => "[" + x + "]").join(" ");
-console.log("meldung " + zeig(H.code(["Laufzeitfehler in x.dh:3: Zuweisung an 'g': FLOAT",
+console.log("meldung " + zeig(H.code(["x.dh:3: Laufzeitfehler: Zuweisung an 'g': FLOAT",
                                        "passt nicht verlustfrei in INTEGER"], { out: true })));
 console.log("werkzeug " + zeig(H.code(["mitzahlen: uebersetzt", "bild: VM: unbekannt"], { out: true })));
 console.log("programm " + zeig(H.code(["Ergebnis: 4"], { out: true })));
@@ -370,7 +370,7 @@ console.log("liste " + zeig(H.code(["kap26/", "  demo.dh        der Taktgeber"],
 console.log("ohne liste " + zeig(H.code(["  demo.dh        der Taktgeber"], { out: true })));
 console.log("zelle " + H.table([[{ text: "Division durch 0", roh: true }]])[0][0].text);
 --- erwartet
-meldung [Runtime error in x.dh:3: assignment to 'g': FLOAT] [does not fit into INTEGER without loss]
+meldung [x.dh:3: Runtime error: assignment to 'g': FLOAT] [does not fit into INTEGER without loss]
 werkzeug [mitzahlen: compiled] [bild: VM: unbekannt]
 programm [Ergebnis: 4]
 liste [kap26/] [  demo.dh        the clock]

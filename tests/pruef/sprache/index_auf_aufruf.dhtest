@@ -122,7 +122,7 @@ FUNCTION f() AS ARRAY OF P
 END FUNCTION
 PRINT f()[5].x
 --- fehler
-f(...)[].x: Index 5 liegt ausserhalb 0..1
+f(...)[].x: Index 5 ausserhalb [0..1]
 
 === zuweisen in das ergebnis aendert das original
 STRUCT P LAYOUT C

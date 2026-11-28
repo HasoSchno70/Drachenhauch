@@ -5,7 +5,7 @@
 //
 // Ein Ausgabe-Block (`{ out: true }`) zeigt entweder, was ein PROGRAMM
 // ausgibt -- das folgt dem Code und bleibt, wie der Code ist --, oder was
-// DHRT sagt: eine Meldung ("Laufzeitfehler in x.dh:3: ...", "x.dh:2:
+// DHRT sagt: eine Meldung ("x.dh:3: Laufzeitfehler: ...", "x.dh:2:
 // Warnung: ...") oder die Ausgabe eines Werkzeugs (der Block davor ist eine
 // Befehlszeile `dhrt --jit x.dh`). Fuer diese beiden laeuft das Programm
 // hier zweimal, mit DHRT_LANG=de und mit der Zielsprache, und die Zeile, die

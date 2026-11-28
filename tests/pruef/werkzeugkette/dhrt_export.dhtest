@@ -182,7 +182,7 @@ DIM n AS INTEGER : n = nutzlast(b)
 PRINT "nutzlast gefunden "; (n > 0)
 WRITEALL_BYTES(exe, BUFFER_SLICE(b, 0, BUFFER_LEN(b) - 16 - n))
 programmLauf(exe)
-PRINT "verwendung "; (INSTR(lpAus + lpErr, "Verwendung") >= 0)
+PRINT "verwendung "; (INSTR(lpAus + lpErr, "Aufruf:") >= 0)
 PRINT "nicht gespielt "; (INSTR(lpAus, "immer noch da") < 0)
 --- datei spiel.dh
 PRINT "immer noch da"

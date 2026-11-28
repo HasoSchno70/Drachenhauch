@@ -670,11 +670,13 @@ END SUB
 
 GUI_TABLE_SET(t, "feste_spalten", 99)
 PRINT STR$(GUI_TABLE_GET(t, "feste_spalten"))
-GUI_TABLE_SET(t, "feste_spalten", -3)
+' Eine negative Zahl ist seit Pruefrunde 2 ein Fehler statt still 0 (Regel 13).
+TRY : GUI_TABLE_SET(t, "feste_spalten", -3) : CATCH e : PRINT e : END TRY
 PRINT STR$(GUI_TABLE_GET(t, "feste_spalten"))
 --- erwartet
 99
-0
+GUI_TABLE_SET: feste_spalten muss >= 0 sein, erhalten -3
+99
 
 === spalte verschieben laesst die daten unberuehrt
 ' Der Kernpunkt, genau wie beim Sortieren der Zeilen: eine gemerkte

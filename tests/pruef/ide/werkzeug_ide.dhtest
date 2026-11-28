@@ -3039,7 +3039,7 @@ DIM prBild AS INTEGER : prBild = 0
 --- einschub nach hbInhaltNachziehen()
 prBild = prBild + 1
 IF prBild = 10 THEN
-    ausgabe("Laufzeitfehler in haupt.dh:99999999999999999999: zu gross")
+    ausgabe("haupt.dh:99999999999999999999: Laufzeitfehler: zu gross")
     dlgZeile = GUI_PROMPT("Gehe zu Zeile", "Zeile:", "99999999999999999999")
 END IF
 IF prBild = 60 THEN

@@ -115,4 +115,4 @@ PRINT UPPER$(5)
 --- umgebung
 DHRT_LANG=en
 --- fehler
-Runtime error in fall.dh:1: UPPER$: expected STRING (argument 1), got INTEGER -- usage: UPPER$(s: STRING)
+fall.dh:1: Runtime error: UPPER$: expected STRING (argument 1), got INTEGER -- usage: UPPER$(s: STRING)

@@ -21,6 +21,54 @@
 
 /// `(neu, bisher)`, klein geschrieben wie der Lexer Namen liefert.
 pub const NEU: &[(&str, &str)] = &[
+    // ---- Regel 1: der Bereich vorn, das Verb hinten (Bericht 2, E5)
+    ("tiled_layer_remove", "tiled_remove_layer"),
+    ("tiled_object_remove", "tiled_remove_object"),
+    ("tiled_layer_move", "tiled_move_layer"),
+    ("net_listener_close", "net_close_listener"),
+    ("window_get_time", "get_time"),
+    ("speak_is_active", "speaking"),
+    ("gesture_get$", "gesture$"),
+    ("printer_names", "printers"),
+    ("rnd_int", "randint"),
+    // ---- Speicher freigeben heisst _FREE, einen Dienst schliessen _CLOSE (Bericht 2, E4)
+    ("pdf_free", "pdf_close"),
+    ("xlsx_free", "xlsx_close"),
+    ("smtp_free", "smtp_close"),
+    ("db_result_free", "db_close_result"),
+    ("httpd_close", "httpd_stop"),
+    ("ws_server_close", "ws_stop"),
+    // ---- Familien vollstaendig: Setzen heisst SET, Lesen GET (Bericht 2, E3)
+    ("window_set_icon", "window_icon"),
+    ("window_set_min_size", "window_min_size"),
+    ("window_set_max_size", "window_max_size"),
+    ("window_set_opacity", "window_opacity"),
+    ("window_set_resizable", "window_resizable"),
+    ("window_set_topmost", "window_topmost"),
+    ("window_set_undecorated", "window_undecorated"),
+    ("gui_window_set_resizable", "gui_window_resizable"),
+    ("gui_window_set_closable", "gui_window_closable"),
+    ("gui_window_set_modal", "gui_window_modal"),
+    ("gui_window_set_zoom", "gui_window_zoom"),
+    ("text_set_style", "text_style"),
+    ("text_set_spacing", "text_spacing"),
+    ("mouse_set_cursor", "mouse_cursor"),
+    ("mouse_set_offset", "mouse_offset"),
+    ("mouse_set_scale", "mouse_scale"),
+    ("gui_menu_set_text", "gui_menu_text"),
+    ("gui_menu_set_icon", "gui_menu_icon"),
+    ("gui_menu_set_shortcut", "gui_menu_shortcut"),
+    ("gui_listbox_set_color", "gui_listbox_color"),
+    ("gui_listbox_set_icon", "gui_listbox_icon"),
+    ("gui_listbox_set_tip", "gui_listbox_tip"),
+    ("audio_set_channel_count", "audio_set_num_channels"),
+    ("pdf_set_color", "pdf_color"),
+    ("pdf_set_font", "pdf_font"),
+    ("pdf_set_opacity", "pdf_opacity"),
+    ("gui_get_scale", "gui_scale_get"),
+    ("gui_get_font", "gui_font_get"),
+    ("mouse_get_cursor$", "mouse_cursor_get$"),
+    ("lighting_enable", "light_enable"),
     // ---- gehalten / gerade gedrueckt / losgelassen: _DOWN, _HIT, _RELEASED
     ("key_down", "keypressed"),
     ("key_hit", "keyhit"),
@@ -192,7 +240,6 @@ pub const NEU: &[(&str, &str)] = &[
     ("map_items", "mapitems"),
     ("map_count", "mapsize"),
     ("array_dim_count", "dimcount"),
-    ("array_dim_size", "dimsize"),
     ("mqtt_unacked_count", "mqtt_pending"),
     ("move_toward", "movetoward"),
     // ---- Englisch statt Deutsch (Module zeit und geld, FFI-Zeiger)
@@ -304,6 +351,9 @@ const MODULE: &[(&str, &str)] = &[("time", "zeit"), ("money", "geld"),
 /// nennt sie nicht als "neuen Namen".
 const GLEICH: &[(&str, &str)] = &[
     ("batch_draw", "atlas_draw"),
+    // Zwei neue Namen zeigten auf DIMSIZE; der Hover empfahl den ersten,
+    // abgeloesten (Bericht 2, E7). Empfohlen ist ARRAY_DIM_LEN (Regel 4).
+    ("array_dim_size", "dimsize"),
     ("sprite_collide", "sprite_collides"),
     ("eof", "endoffile"),
 ];
@@ -342,6 +392,36 @@ pub fn neu(name: &str) -> Option<&'static str> {
 /// Kanonischer Modulname (`time` -> `zeit`); sonst unveraendert.
 pub fn modul(name: &str) -> &str {
     MODULE.iter().find(|(e, _)| *e == name).map(|(_, d)| *d).unwrap_or(name)
+}
+
+#[cfg(test)]
+mod signatur_tests {
+    /// Ein neuer Name hat dieselbe Signatur wie sein alter, die Rueckgabe
+    /// eingeschlossen -- sonst zeigen Hover und Signaturhilfe des
+    /// EMPFOHLENEN Namens weniger (Bericht 2, E6: 37 neuen Namen fehlte das
+    /// `AS` ihres alten).
+    #[test]
+    fn neuer_name_traegt_die_signatur_des_alten() {
+        let index: serde_json::Value = serde_json::from_str(include_str!("../../../daten/builtin_index.json")).unwrap();
+        let mut sig: std::collections::HashMap<String, Vec<String>> = Default::default();
+        for e in index["builtins"].as_array().unwrap() {
+            sig.entry(e["name"].as_str().unwrap().to_lowercase()).or_default()
+                .push(e["signature"].as_str().unwrap().to_string());
+        }
+        // Ohne Namen: alles ab der ersten Klammer, Leerraum vereinheitlicht.
+        let rumpf = |s: &str| s[s.find('(').unwrap_or(0)..].split_whitespace().collect::<Vec<_>>().join(" ");
+        // GUI_PALETTE(on) wurde in Frage und Setzen geteilt.
+        let geteilt = ["gui_palette_is_open", "gui_palette_set_open"];
+        for (neu, alt) in super::NEU {
+            if geteilt.contains(neu) { continue; }
+            let n = sig.get(*neu).unwrap_or_else(|| panic!("{} steht nicht im Index", neu));
+            let a = sig.get(*alt).unwrap_or_else(|| panic!("{} steht nicht im Index", alt));
+            let alte: Vec<String> = a.iter().map(|x| rumpf(x)).collect();
+            for x in n {
+                assert!(alte.contains(&rumpf(x)), "{}: {} -- der alte {} sagt {:?}", neu, x, alt, a);
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -421,7 +501,12 @@ mod tests {
         let (_, sig) = index();
         for (n, s) in &sig {
             assert!(!s.contains(") ->"), "{}: Rueckgabe mit -> statt AS: {}", n, s);
-            if n.ends_with('$') {
+            // SPLIT$ heisst seit jeher so und liefert ein Feld (Bericht 2,
+            // H2: der Index sagte AS STRING, `--check` liess
+            // `s = SPLIT$(...)` mit `DIM s AS STRING` durch).
+            if n == "split$" {
+                assert!(s.to_uppercase().trim_end().ends_with("AS ARRAY OF STRING"), "{}: {}", n, s);
+            } else if n.ends_with('$') {
                 assert!(s.to_uppercase().trim_end().ends_with("AS STRING"), "{}: ohne AS STRING: {}", n, s);
             }
         }

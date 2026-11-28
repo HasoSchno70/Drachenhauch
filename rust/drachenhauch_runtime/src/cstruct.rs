@@ -371,7 +371,7 @@ pub fn befehl(name: &str, a: &[Value]) -> Option<Result<Value, String>> {
             let (i, n) = (&a[0], zahl(&a[1]));
             match i {
                 Value::Int(k) if *k >= 0 && *k < n => Ok(Value::Int(*k)),
-                Value::Int(k) => Err(format!("{}: Index {} liegt ausserhalb 0..{}", text(&a[2]), k, n - 1)),
+                Value::Int(k) => Err(crate::argument::index_ausserhalb(&text(&a[2]), "Index", *k, n.max(0) as usize)),
                 v => Err(format!("{}: der Index muss INTEGER sein, erhalten {}", text(&a[2]), v.type_name())),
             }
         }
@@ -394,8 +394,7 @@ pub fn befehl(name: &str, a: &[Value]) -> Option<Result<Value, String>> {
             };
             match &a[0] {
                 Value::Int(k) if *k >= 0 && *k < n => Ok(Value::Int(*k)),
-                Value::Int(k) if n == 0 => Err(format!("{}: Index {} -- das Feld ist leer", wo, k)),
-                Value::Int(k) => Err(format!("{}: Index {} liegt ausserhalb 0..{}", wo, k, n - 1)),
+                Value::Int(k) => Err(crate::argument::index_ausserhalb(&wo, "Index", *k, n.max(0) as usize)),
                 v => Err(format!("{}: der Index muss INTEGER sein, erhalten {}", wo, v.type_name())),
             }
         }

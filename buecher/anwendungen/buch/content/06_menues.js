@@ -82,7 +82,7 @@ module.exports = (H) => [
   H.h3("Der Dialog als 0"),
 
   H.code(stueck("kap06/fehler_null.dh", "DIM frage AS GUI_WINDOW", "IF frage >= 0")),
-  H.code(["Laufzeitfehler in fehler_null.dh:8: GUI_ANSWER: das Fenster ist kein",
+  H.code(["fehler_null.dh:8: Laufzeitfehler: GUI_ANSWER: das Fenster ist kein",
           "Dialog (GUI_DIALOG/GUI_PROMPT)"], { out: true }),
 
   H.p("Wer sich „kein Dialog offen“ mit 0 merkt statt mit -1, fragt GUI_ANSWER nach dem Fenster 0 — und das ist das erste Fenster des Programms, das Hauptfenster. Fenstergriffe zählen ab 0. GUI_ANSWER merkt, dass dieses Fenster kein Dialog ist, und sagt es. Mit -1 liefert GUI_ANSWER einfach 0, „keine Antwort“, und die Abfrage in der Schleife darf auch dann laufen, wenn gar nichts offen ist."),

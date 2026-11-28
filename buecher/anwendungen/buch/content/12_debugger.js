@@ -81,7 +81,7 @@ module.exports = (H) => [
 
   H.p("Läuft das Programm unter dem Debugger auf einen Laufzeitfehler, hält es an der Fehlerstelle, statt sich zu beenden. Das Ausleihfenster aus Kapitel 11 ohne die Abfrage, ob es offen ist, meldet beim ersten Klick auf Momo:"),
 
-  H.code(["Laufzeitfehler in AusleihFenster.anzeigen, Zeile 4: GUI_SET_TEXT:",
+  H.code(["AusleihFenster.anzeigen, Zeile 4: Laufzeitfehler: GUI_SET_TEXT:",
           "erwartet INTEGER (Arg 1), erhalten NIL -- das Widget oder Fenster",
           "gibt es noch nicht (ein Fenster aus dem Studio legt seine Controls",
           "erst mit Zeigen an)"], { out: true }),

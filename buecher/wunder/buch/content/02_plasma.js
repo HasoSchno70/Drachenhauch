@@ -83,7 +83,7 @@ module.exports = (H) => [
   H.h3("Das Ende vergessen"),
 
   H.code(zeilen("kap02/fehler_ohne_ende.dh")),
-  H.code(["Laufzeitfehler in fehler_ohne_ende.dh:7: FLIP: ein Render-Ziel ist",
+  H.code(["fehler_ohne_ende.dh:7: Laufzeitfehler: FLIP: ein Render-Ziel ist",
           "noch offen -- nach RENDERTARGET_BEGIN fehlt RENDERTARGET_END(). Bis",
           "dahin geht alles Gezeichnete ins Ziel statt auf den Bildschirm"], { out: true }),
 

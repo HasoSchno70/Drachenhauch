@@ -250,4 +250,4 @@ DIM a AS INTEGER
 DIM b AS INTEGER
 t.laut(a, b)
 --- fehler
-HUND.laut: die Methode der Klasse
+Hund.laut: die Methode der Klasse

@@ -100,7 +100,7 @@ module.exports = (H) => [
   H.h3("Zu viele Argumente"),
 
   H.code(zeilen("kap03/fehler_argumente.dh")),
-  H.code(["fehler_argumente.dh:7: Compile-Fehler: flaeche: zu viele Argumente (max 2)"], { out: true }),
+  H.code(["fehler_argumente.dh:7: Compile-Fehler: flaeche: erwartet 1 bis 2 Argumente, erhalten 3"], { out: true }),
 
   H.p("Bemerkenswert ist, was nicht passiert: Auch die drei richtigen PRINT davor laufen nicht. Drachenhauch übersetzt das ganze Programm, bevor es die erste Zeile ausführt, und ein Fehler beim Übersetzen hält alles an. In der IDE steht er schon vor dem Start in der Problemliste. Die drei anderen Aufrufe zeigen nebenbei, was erlaubt ist: beide Werte, nur den ersten (die Höhe ist dann 1,0), oder beide mit Namen in beliebiger Reihenfolge."),
 

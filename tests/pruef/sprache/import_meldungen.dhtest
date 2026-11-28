@@ -191,7 +191,7 @@ END SUB
 --- erwartet
 a
 --- fehler
-Laufzeitfehler in hilfe.dh:3: Integer-Division durch 0
+hilfe.dh:3: Laufzeitfehler: Integer-Division durch 0
 
 === ein laufzeitfehler hinter dem import nennt die zeile der hauptdatei
 IMPORT "hilfe.dh"
@@ -208,4 +208,4 @@ END FUNCTION
 --- erwartet
 2
 --- fehler
-Laufzeitfehler in fall.dh:4: Integer-Division durch 0
+fall.dh:4: Laufzeitfehler: Integer-Division durch 0

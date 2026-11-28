@@ -145,7 +145,7 @@ module.exports = (H) => [
   H.p("Dasselbe Aufräumen wie oben, nur in der Richtung, die man zuerst hinschreibt:"),
 
   H.code(zeilen("kap05/fehler_vorwaerts.dh")),
-  H.code(["Laufzeitfehler in fehler_vorwaerts.dh:4: Index 3 ausserhalb [0..2]",
+  H.code(["fehler_vorwaerts.dh:4: Laufzeitfehler: Index 3 ausserhalb [0..2]",
           "in Dimension 1 -- Felder zaehlen ab 0: DIM a[3] hat a[0] bis a[2]"], { out: true }),
 
   H.pmix(["Hier geschehen zwei Dinge. Bei ", ["i = 1", true], " wird die erste Null gelöscht; die zweite Null rutscht auf Platz 1 — den die Schleife gerade erledigt hat. Im nächsten Durchgang steht ", ["i", true], " auf 2 und sieht die 7. Die zweite Null wird übersprungen. Und weil ", ["LEN(zahlen) - 1", true], " nur einmal ausgerechnet wird, als das Feld noch vier Elemente hatte, läuft die Schleife bis ", ["i = 3", true], ", obwohl es nur noch die Plätze 0 bis 2 gibt. Das meldet dhrt."]),
@@ -172,7 +172,7 @@ module.exports = (H) => [
   H.p("Eine Halbierung, die mit 200 tadellos läuft:"),
 
   H.code(zeilen("kap05/fehler_teilen.dh")),
-  H.code(["Laufzeitfehler in fehler_teilen.dh:3: Zuweisung an 'halb': FLOAT",
+  H.code(["fehler_teilen.dh:3: Laufzeitfehler: Zuweisung an 'halb': FLOAT",
           "127.5 passt nicht verlustfrei in INTEGER -- fuer ganzzahlige",
           "Division \\ statt / nehmen, sonst mit INT()/ROUND() runden"], { out: true }),
 

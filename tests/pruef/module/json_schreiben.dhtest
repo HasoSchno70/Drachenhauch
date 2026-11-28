@@ -308,7 +308,7 @@ DIM h AS JSON_HANDLE
 h = JSON_NEW_ARRAY()
 JSON_SET_INT(h, "0", 1)
 --- fehler
-JSON_SET_INT: Index 0 liegt ausserhalb (Laenge 0) -- zum Anhaengen JSON_APPEND_* nehmen
+JSON_SET_INT: Index 0 gibt es nicht (leer) -- zum Anhaengen JSON_APPEND_* nehmen
 
 === anhaengen an ein nicht array ist ein fehler
 IMPORT "json"

@@ -100,7 +100,7 @@ module.exports = (H) => [
   H.h3("Licht für ein Modell, bevor es Licht gibt"),
 
   H.code(zeilen("kap24/fehler_licht.dh")),
-  H.code(["Laufzeitfehler in fehler_licht.dh:6: MODEL_LIT: zuerst LIGHT_ENABLE() /",
+  H.code(["fehler_licht.dh:6: Laufzeitfehler: MODEL_LIT: zuerst LIGHT_ENABLE() /",
           "ein Licht hinzufuegen"], { out: true }),
 
   H.p("MODEL_LIT verbindet ein Modell mit der Beleuchtung — und die gibt es erst nach LIGHT_ENABLE. Die Reihenfolge ist also immer: Licht einschalten, Lichter setzen, dann die Modelle beleuchten."),

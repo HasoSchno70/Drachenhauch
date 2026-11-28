@@ -85,7 +85,7 @@ module.exports = (H) => [
   H.code(zeilen("kap21/fehler_ende.dh")),
   H.code(["warten: 1.5",
           "warten: 2.0"], { out: true }),
-  H.code(["Laufzeitfehler in fehler_ende.dh:10: Zuweisung an 'warte': Erwartet",
+  H.code(["fehler_ende.dh:10: Laufzeitfehler: Zuweisung an 'warte': Erwartet",
           "FLOAT, erhalten NIL"], { out: true }),
 
   H.p("Das letzte CORO_RESUME, das die Koroutine beendet, liefert ihren RETURN-Wert. Eine SUB hat keinen, also kommt NIL zurück — und NIL passt nicht in eine FLOAT-Variable. Darum ist szene eine FUNCTION … AS FLOAT mit RETURN 0 am Ende: Der letzte Wert ist eine Wartezeit wie jede andere."),

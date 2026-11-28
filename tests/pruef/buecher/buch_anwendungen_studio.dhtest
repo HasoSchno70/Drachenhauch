@@ -540,7 +540,7 @@ slStarten(log2, CWD$() + "/ev2.txt", slBild + 20, pf)
 SETENV("DHRT_PLAYBACK", "")
 FOR EACH z IN slProtokoll(log2)
     IF LEFT$(z, 11) = "angehalten " OR z = "variable Self = <AusleihFenster>" OR z = "variable gewaehlt = NIL" THEN PRINT z
-    IF z = "variable offen = FALSE" OR INSTR(z, "Laufzeitfehler in AusleihFenster.anzeigen") >= 0 THEN PRINT z
+    IF z = "variable offen = FALSE" OR INSTR(z, "AusleihFenster.anzeigen, Zeile 4: Laufzeitfehler") >= 0 THEN PRINT z
 NEXT
 
 ' Die Korrektur: nach Entfernen folgt das Ausleihfenster der Tabelle.
@@ -601,7 +601,7 @@ variable e = NIL
 angehalten AusleihFenster.folgen, Zeile 1
 debug stop
 debug ende
-ausgabe Laufzeitfehler in AusleihFenster.anzeigen, Zeile 4: GUI_SET_TEXT: erwartet INTEGER (Arg 1), erhalten NIL -- das Widget oder Fenster gibt es noch nicht (ein Fenster aus dem Studio legt seine Controls erst mit Zeigen an)
+ausgabe AusleihFenster.anzeigen, Zeile 4: Laufzeitfehler: GUI_SET_TEXT: erwartet INTEGER (Arg 1), erhalten NIL -- das Widget oder Fenster gibt es noch nicht (ein Fenster aus dem Studio legt seine Controls erst mit Zeigen an)
 variable Self = <AusleihFenster>
 variable offen = FALSE
 variable gewaehlt = NIL

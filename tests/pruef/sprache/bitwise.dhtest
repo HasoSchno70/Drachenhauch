@@ -171,32 +171,32 @@ PRINT 1 BOR (2 BAND 3)
 === band rejects float (1)
 PRINT 1.5 BAND 1
 --- fehler
-BAND erwartet INTEGER, erhalten FLOAT / INTEGER
+Operator 'BAND': erwartet INTEGER, erhalten FLOAT und INTEGER
 
 === band rejects float (2)
 PRINT 1.5 BAND 1
 --- fehler
-BAND erwartet INTEGER, erhalten FLOAT / INTEGER
+Operator 'BAND': erwartet INTEGER, erhalten FLOAT und INTEGER
 
 === band rejects bool (1)
 PRINT TRUE BAND 1
 --- fehler
-BAND erwartet INTEGER, erhalten BOOLEAN / INTEGER
+Operator 'BAND': erwartet INTEGER, erhalten BOOLEAN und INTEGER
 
 === band rejects bool (2)
 PRINT TRUE BAND 1
 --- fehler
-BAND erwartet INTEGER, erhalten BOOLEAN / INTEGER
+Operator 'BAND': erwartet INTEGER, erhalten BOOLEAN und INTEGER
 
 === bnot rejects float (1)
 PRINT BNOT 1.5
 --- fehler
-BNOT erwartet INTEGER
+Operator 'BNOT': erwartet INTEGER
 
 === bnot rejects float (2)
 PRINT BNOT 1.5
 --- fehler
-BNOT erwartet INTEGER
+Operator 'BNOT': erwartet INTEGER
 
 === bitwise with variables (1)
 DIM mask AS INTEGER

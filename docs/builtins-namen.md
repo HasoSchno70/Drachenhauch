@@ -201,19 +201,19 @@ sind Rückruf-Zeitgeber aus dem Modul `timer`.
 
 | Name | Was es tut |
 |---|---|
-| `KEY_DOWN(key: Code oder Buchstabe)` | TRUE solange die Taste `key` (eine `KEY_*`-Konstante oder ein Buchstabe) gehalten wird — jedes Frame erneut. Für Bewegen/Lenken — bisher `KEYPRESSED` |
-| `KEY_HIT(key: Code oder Buchstabe)` | TRUE nur in dem einen Frame, in dem die Taste heruntergeht. Für Schießen, Springen, Umschalten — bisher `KEYHIT` |
-| `KEY_RELEASED(key: Code oder Buchstabe)` | TRUE in dem Frame, in dem die Taste losgelassen wird — etwa „aufladen und beim Loslassen feuern“ — bisher `KEYRELEASED` |
-| `KEY_REPEAT(key: Code oder Buchstabe)` | wie KEYHIT, feuert beim Halten aber zusätzlich mit der System-Tastenwiederholung. Für Textcursor und … — bisher `KEYREPEAT` |
+| `KEY_DOWN(key: KEY)` | TRUE solange die Taste `key` (eine `KEY_*`-Konstante oder ein Buchstabe) gehalten wird — jedes Frame erneut. Für Bewegen/Lenken — bisher `KEYPRESSED` |
+| `KEY_HIT(key: KEY)` | TRUE nur in dem einen Frame, in dem die Taste heruntergeht. Für Schießen, Springen, Umschalten — bisher `KEYHIT` |
+| `KEY_RELEASED(key: KEY)` | TRUE in dem Frame, in dem die Taste losgelassen wird — etwa „aufladen und beim Loslassen feuern“ — bisher `KEYRELEASED` |
+| `KEY_REPEAT(key: KEY)` | wie KEYHIT, feuert beim Halten aber zusätzlich mit der System-Tastenwiederholung. Für Textcursor und … — bisher `KEYREPEAT` |
 | `KEY_WAIT()` | hält an, bis eine Taste kommt, und liefert ihren Code (-1, wenn das Fenster geschlossen wird) — bisher `WAITKEY` |
-| `MOUSE_DOWN(n: Zahl)` | TRUE wenn Maustaste n gedrückt — 0=links, 1=rechts, 2=mitte (raylib-Reihenfolge: rechts vor mitte!) — bisher `MOUSEBUTTON` |
+| `MOUSE_DOWN(n: NUMBER)` | TRUE wenn Maustaste n gedrückt — 0=links, 1=rechts, 2=mitte (raylib-Reihenfolge: rechts vor mitte!) — bisher `MOUSEBUTTON` |
 | `MOUSE_X()` | aktuelle Mausposition (in logischen Pixeln) — bisher `MOUSEX` |
 | `MOUSE_Y()` | aktuelle Mausposition (in logischen Pixeln) — bisher `MOUSEY` |
 | `MOUSE_WHEEL()` | Mausrad-Delta seit dem letzten Aufruf (+ hoch / − runter / 0) — bisher `MOUSEWHEEL` |
 | `MOUSE_WHEEL_X()` | Rad in beiden Achsen und als Kommazahl; MOUSEWHEEL() kennt nur die senkrechte und rundet — feine … — bisher `MOUSEWHEEL_X` |
 | `MOUSE_WHEEL_Y()` | Rad in beiden Achsen und als Kommazahl; MOUSEWHEEL() kennt nur die senkrechte und rundet — feine … — bisher `MOUSEWHEEL_Y` |
 | `MOUSE_SET_VISIBLE(on: BOOLEAN)` | OS-Cursor zeigen/verstecken — verstecken, wenn das Spiel ein eigenes Fadenkreuz/Cursor-Sprite zeichnet — bisher `MOUSE_VISIBLE` |
-| `JOYSTICK_DOWN(idx: Zahl, btn: Zahl)` | wird der Knopf gehalten? — bisher `JOYSTICK_BUTTON` |
+| `JOYSTICK_DOWN(idx: NUMBER, btn: NUMBER)` | wird der Knopf gehalten? — bisher `JOYSTICK_BUTTON` |
 | `INPUT_DOWN(action: STRING)` | BOOLEAN — Aktuell gedrueckt — bisher `INPUT_HELD` |
 | `INPUT_HIT(action: STRING)` | BOOLEAN — Edge: gerade JETZT gedrueckt — bisher `INPUT_PRESSED` |
 
@@ -298,7 +298,7 @@ sind Rückruf-Zeitgeber aus dem Modul `timer`.
 | `IMAGE_GET_PIXEL(image, x, y)` | Pixelfarbe (&HRRGGBB) an (x, y) lesen; -1 bei Index außerhalb. Gegenstück zu PLOT (schreiben) — für … — bisher `GETPIXEL` |
 | `IMAGE_GET_ALPHA(image, x, y)` | Deckkraft an (x, y), 0..255; -1 bei Index außerhalb. Nötig, weil GETPIXEL eine Farbe liefert und dort … — bisher `GETALPHA` |
 | `FONT_LOAD(path$, size[, chars$])` | TTF/OTF/TTC laden → FONT-Handle (INTEGER); chars$ = Schriftblöcke ("kyrillisch, griechisch", … — bisher `LOADFONT` |
-| `FONT_LOAD_IMAGE(image: IMAGE, separator_color: Zahl, first_char: Zahl)` | Lädt eine Pixelschrift aus einem PNG, in dem die Zeichen durch eine Trennfarbe voneinander abgesetzt sind — bisher `LOADFONT_IMAGE` |
+| `FONT_LOAD_IMAGE(image: IMAGE, separator_color: NUMBER, first_char: NUMBER)` | Lädt eine Pixelschrift aus einem PNG, in dem die Zeichen durch eine Trennfarbe voneinander abgesetzt sind — bisher `LOADFONT_IMAGE` |
 | `FONT_SET(font: INTEGER [, size: INTEGER])` | aktive Schrift setzen; SETFONT(-1) = Default-Font. Ohne size gilt danach die Größe, mit der die Schrift … — bisher `SETFONT` |
 | `SOUND_LOAD(path: STRING)` | Sample laden (kurze Effekte: WAV, OGG) — bisher `LOADSOUND` |
 | `SOUND_PLAY(s[, loops[, volume]])` | abspielen, default loops=0, volume=1.0 — bisher `PLAYSOUND` |
@@ -405,7 +405,7 @@ sind Rückruf-Zeitgeber aus dem Modul `timer`.
 | `MONEY_NEW(amount)` | aus Text ("19,99", "1.234,56") oder Zahl — bisher `GELD_NEU` |
 | `MONEY_ABS(g: GELD)` | Betrag ohne Vorzeichen — bisher `GELD_ABS` |
 | `MONEY_CENTS(g: GELD)` | in ganze Cent, kaufmännisch gerundet — bisher `GELD_CENT` |
-| `MONEY_FROM_CENTS(cent: INTEGER)` | aus ganzen Cent — bisher `GELD_AUS_CENT` |
+| `MONEY_FROM_CENTS(cents: INTEGER)` | aus ganzen Cent — bisher `GELD_AUS_CENT` |
 | `MONEY_ROUND(g: GELD [, digits])` | kaufmännisch, Vorgabe 2 Stellen — bisher `GELD_RUNDEN` |
 | `MONEY_SPLIT(g: GELD, count)` | aufteilen, ohne einen Cent zu verlieren — bisher `GELD_TEILEN` |
 | `MONEY_TEXT$(g: GELD [, symbol$])` | 19,99 €, Symbol wählbar — bisher `GELD_TEXT$` |
@@ -432,6 +432,15 @@ sind Rückruf-Zeitgeber aus dem Modul `timer`.
 | `SYSTEM_EXE_PATH$() AS STRING` | Pfad der laufenden Programmdatei — bisher `EXEPATH$` |
 | `CLOUD_LEADERBOARD_SUBMIT(board$, name$, score[, best_low])` | Punkte einreichen; best_low = TRUE für „kleiner ist besser“ — bisher `LEADERBOARD_SUBMIT` |
 | `CLOUD_LEADERBOARD_FETCH(board$, n[, ascending]) AS ARRAY OF TUPLE` | Die besten n Einträge als (name$, score)-Tupel, sortiert (Standard absteigend) — bisher `LEADERBOARD_FETCH` |
+| `TILED_LAYER_REMOVE(m, idx)` | eine Ebene entfernen — bisher `TILED_REMOVE_LAYER` |
+| `TILED_OBJECT_REMOVE(m, layer$, idx)` | ein Objekt entfernen — bisher `TILED_REMOVE_OBJECT` |
+| `TILED_LAYER_MOVE(m, from, to)` | eine Ebene an eine andere Stelle setzen — bisher `TILED_MOVE_LAYER` |
+| `NET_LISTENER_CLOSE(lst)` | Listener schliessen — bisher `NET_CLOSE_LISTENER` |
+| `WINDOW_GET_TIME()` | wie `GET_TIME` — bisher `GET_TIME` |
+| `SPEAK_IS_ACTIVE()` | läuft oder wartet noch eine Ansage? — bisher `SPEAKING` |
+| `GESTURE_GET$()` | erkannte Geste: `tap`, `doubletap`, `hold`, `drag`, `swipe_left`, `swipe_right`, `swipe_up`, `swipe_down`, `pinch_in`, `pinch_out` — `""` wenn keine — bisher `GESTURE$` |
+| `PRINTER_NAMES()` | wie `PRINTERS` — bisher `PRINTERS` |
+| `RND_INT(lo, hi)` | Zufalls-INT in `[lo, hi]` (inklusiv) — bisher `RANDINT` |
 
 ### Setzen heißt SET, Lesen heißt GET
 
@@ -449,11 +458,11 @@ sind Rückruf-Zeitgeber aus dem Modul `timer`.
 | `AUDIO_SET_PITCH(ch, factor)` | Tonhoehe/Geschwindigkeit: 1.0 = normal, 2.0 = Oktave hoeher, 0.5 = tiefer — bisher `AUDIO_PITCH` |
 | `AUDIO_SET_PAN_POS(ch, p)` | Position direkt setzen, 0 = links .. 1 = rechts (beendet eine laufende Animation) — bisher `AUDIO_PAN_POS` |
 | `AUDIO_BUS_SET_VOLUME(bus$, vol)` | Master-Lautstaerke eines Busses (0..1) — bisher `AUDIO_BUS_VOLUME` |
-| `AUDIO_BUS_SET_PAN(bus: STRING, pos: Zahl)` | Verschiebt einen ganzen Bus im Stereobild (-1 = links, 0 = Mitte, +1 = rechts). — bisher `AUDIO_BUS_PAN` |
+| `AUDIO_BUS_SET_PAN(bus: STRING, pos: NUMBER)` | Verschiebt einen ganzen Bus im Stereobild (-1 = links, 0 = Mitte, +1 = rechts). — bisher `AUDIO_BUS_PAN` |
 | `SPEAK_SET_RATE(factor)` | Tempo 0.5 (halb so schnell) .. 2.0 (doppelt), Vorgabe 1.0 — bisher `SPEAK_RATE` |
 | `SPRITE_SET_TINT(sp: ?, color: INTEGER)` | Farb-Tint (RGB-Multi) — bisher `SPRITE_TINT` |
 | `MODEL_SET_TEXTURE(model, image: IMAGE)` | ein Bild als Oberfläche auflegen — bisher `MODEL_TEXTURE` |
-| `TEXT_SET_SIZE(size: Zahl)` | Schriftgröße für folgende TEXT-Aufrufe (4–400) — bisher `TEXT_SIZE` |
+| `TEXT_SET_SIZE(size: NUMBER)` | Schriftgröße für folgende TEXT-Aufrufe (4–400) — bisher `TEXT_SIZE` |
 | `MOUSE_SET_LOCK(on: BOOLEAN)` | Cursor fangen: verstecken + im Fenster einsperren (relative Bewegung) — für … — bisher `MOUSE_LOCK` |
 | `BLEND_SET_MODE(name: STRING)` | Mischmodus für folgende Draws: "alpha" (Standard), "add" (additiv – Glow/Licht), "mult" (multiplikativ – … — bisher `BLEND_MODE` |
 | `GUI_WINDOW_SET_TITLE(win: GUI_WINDOW, title$)` | Titelleiste nachträglich beschriften (Name des Dokuments, „Befehle" / „Datei öffnen") — bisher `GUI_WINDOW_TITLE` |
@@ -479,6 +488,36 @@ sind Rückruf-Zeitgeber aus dem Modul `timer`.
 | `GUI_WINDOW_IS_CLOSED(win: GUI_WINDOW)` | ist das Fenster geschlossen? (ein Zustand, kein Ereignis eines Bildes) — bisher `GUI_WINDOW_CLOSED` |
 | `WINDOW_GET_WAIT_EVENTS() AS FLOAT` | wie lange das Fenster ohne Ereignis schläft (ms) — bisher `WINDOW_WAIT_EVENTS` (Sekunden) |
 | `WINDOW_SET_WAIT_EVENTS(ms)` | im Leerlauf bis zu so viele ms auf ein Ereignis warten — bisher `WINDOW_WAIT_EVENTS` (Sekunden) |
+| `WINDOW_SET_ICON(image: IMAGE)` | wie `WINDOW_ICON` — bisher `WINDOW_ICON` |
+| `WINDOW_SET_MIN_SIZE(w, h)` | kleinste Fenstergröße beim Ziehen — bisher `WINDOW_MIN_SIZE` |
+| `WINDOW_SET_MAX_SIZE(w, h)` | größte Fenstergröße beim Ziehen — bisher `WINDOW_MAX_SIZE` |
+| `WINDOW_SET_OPACITY(value: NUMBER)` | wie `WINDOW_OPACITY` — bisher `WINDOW_OPACITY` |
+| `WINDOW_SET_RESIZABLE(flag)` | darf der Nutzer das Fenster ziehen? (Vorgabe: nein) — bisher `WINDOW_RESIZABLE` |
+| `WINDOW_SET_TOPMOST(flag)` | Fenster immer im Vordergrund halten — bisher `WINDOW_TOPMOST` |
+| `WINDOW_SET_UNDECORATED(flag)` | Fensterrahmen/Titelleiste aus (`TRUE`) / ein (`FALSE`) — bisher `WINDOW_UNDECORATED` |
+| `GUI_WINDOW_SET_RESIZABLE(win, flag)` | am unteren-rechten Griff größenveränderbar (Default: aus) — bisher `GUI_WINDOW_RESIZABLE` |
+| `GUI_WINDOW_SET_CLOSABLE(win, flag)` | Schließen-Button anzeigen (Default: aus) — bisher `GUI_WINDOW_CLOSABLE` |
+| `GUI_WINDOW_SET_MODAL(win, on)` | ein **eigenes** Fenster modal schalten: alles andere liegt hinter dem Schleier und nimmt keine Eingabe an — bisher `GUI_WINDOW_MODAL` |
+| `GUI_WINDOW_SET_ZOOM(win, factor)` | ein Fenster im Entwurfsmodus vergrößert zeichnen (0.25 bis 4): die Lage bleibt, die Fläche wächst. Geometrie nach außen bleibt unvergrößert, `GUI_HIT_TEST` und `GUI_WINDOW_AT` rechnen die Maus zurück. Gezeichnet wird über eine Zwischenfläche, die weich vergrößert wird — Schrift ist bei 150–200 % etwas weich. Außerhalb des Entwurfsmodus ein Fehler (das Fenster nähme Eingaben an, und die Maus träfe daneben) — bisher `GUI_WINDOW_ZOOM` |
+| `TEXT_SET_STYLE(style$)` | Stil für folgende `TEXT`-Aufrufe: `fett`, `kursiv`, `unterstrichen`, `durchgestrichen`, verbunden mit `+` (`"fett+unterstrichen"`); `"normal"` schaltet zurück — bisher `TEXT_STYLE` |
+| `TEXT_SET_SPACING(px)` | Buchstabenabstand für TTF (nativ) — bisher `TEXT_SPACING` |
+| `MOUSE_SET_CURSOR(form$)` | Zeigerform: `default`, `ibeam`, `crosshair`, `hand`, `resize_ew`, `resize_ns`, `resize_nwse`, `resize_nesw`, `resize_all`, `not_allowed`, dazu `warten`, `arbeitet`, `hilfe` (unter Windows die echten Systemzeiger, die Sanduhr dreht sich), `kopieren`, `stift`, `pipette` und eigene aus `MOUSE_CURSOR_NEW`; bleibt stehen und hat Vorrang vor der gui, `auto` gibt den Zeiger an die gui zurück — bisher `MOUSE_CURSOR` |
+| `MOUSE_SET_OFFSET(x, y)` | Versatz, der auf die Mauslage addiert wird, bevor `MOUSE_SCALE` gilt — wenn das Bild versetzt im Fenster liegt — bisher `MOUSE_OFFSET` |
+| `MOUSE_SET_SCALE(sx, sy)` | Massstab für die Mauslage: `MOUSEX()` = (roh + Versatz) · sx — wenn ein kleines Bild vergrößert gezeigt wird; 1 = wie vorher — bisher `MOUSE_SCALE` |
+| `GUI_MENU_SET_TEXT(item, label$)` | Beschriftung ändern („Pause" / „Weiter") — bisher `GUI_MENU_TEXT` |
+| `GUI_MENU_SET_ICON(item, image)` | Sinnbild links vom Text (Name eines eingebauten Sinnbilds oder Textur-Handle wie bei `GUI_ICON_BUTTON`, -1 entfernt) — bisher `GUI_MENU_ICON` |
+| `GUI_MENU_SET_SHORTCUT(item, shortcut$)` | Kürzel setzen oder mit `""` entfernen — bisher `GUI_MENU_SHORTCUT` |
+| `GUI_LISTBOX_SET_COLOR(lb: GUI_WIDGET, i, color)` | wie `GUI_LISTBOX_COLOR` — bisher `GUI_LISTBOX_COLOR` |
+| `GUI_LISTBOX_SET_ICON(lb, i, image)` | Sinnbild und Textfarbe je Eintrag (-1 = keins / Thema) — bisher `GUI_LISTBOX_ICON` |
+| `GUI_LISTBOX_SET_TIP(lb, i, text$)` | Tooltip je Eintrag. Ohne ihn zeigt ein Eintrag, der nicht in die Zeile passt (er endet mit „...“), beim Überfahren seinen ganzen Text — bisher `GUI_LISTBOX_TIP` |
+| `AUDIO_SET_CHANNEL_COUNT(n)` | merkt sich die Zahl für `AUDIO_NUM_CHANNELS` -- **begrenzt nichts**: Kira spielt so viele Klänge gleichzeitig, wie gestartet werden (ein Rest aus der Mixer-Zeit) — bisher `AUDIO_SET_NUM_CHANNELS` |
+| `PDF_SET_COLOR(p, color)` | `RGB(…)` — gilt für Text, Striche und Flächen; eine Farbe mit Deckkraft ist ein Fehler (die setzt `PDF_OPACITY`) — bisher `PDF_COLOR` |
+| `PDF_SET_FONT(p, font$, size_pt)` | Schrift und Größe — bisher `PDF_FONT` |
+| `PDF_SET_OPACITY(p, opacity)` | Deckkraft 0..1 für alles Folgende (Wasserzeichen) — bisher `PDF_OPACITY` |
+| `GUI_GET_SCALE()` | aktueller Maßstab — bisher `GUI_SCALE_GET` |
+| `GUI_GET_FONT()` | `(font, groesse)` der eigenen Schrift, `(-1, 0)` ohne — bisher `GUI_FONT_GET` |
+| `MOUSE_GET_CURSOR$()` | die Zeigerform, die gerade gilt (die des Programms, sonst die der gui, sonst `default`) — bisher `MOUSE_CURSOR_GET$` |
+| `LIGHTING_ENABLE()` | Beleuchtung einschalten (einmalig; es gibt kein Gegenstück zum Ausschalten) — bisher `LIGHT_ENABLE` |
 
 ### Zählen, fertig, empfangen: `_COUNT`, `_LEN`, `_DONE`, `_NEXT`
 
@@ -516,3 +555,9 @@ sind Rückruf-Zeitgeber aus dem Modul `timer`.
 | `PHYS3D_BODY_FREE(w, idx)` | einen Körper aus der Welt nehmen — bisher `PHYS3D_REMOVE` |
 | `BT_CLOSE(handle)` | die Verbindung schließen (wie DB_CLOSE, NET_CLOSE) — bisher `BT_DISCONNECT` |
 | `MQTT_CLOSE(handle)` | die Verbindung schließen (wie DB_CLOSE, NET_CLOSE) — bisher `MQTT_DISCONNECT` |
+| `PDF_FREE(p)` | Speicher freigeben — bisher `PDF_CLOSE` |
+| `XLSX_FREE(x)` | Speicher freigeben — bisher `XLSX_CLOSE` |
+| `SMTP_FREE(m)` | Speicher freigeben — bisher `SMTP_CLOSE` |
+| `DB_RESULT_FREE(r)` | Ergebnis freigeben, wenn man es nicht zu Ende liest — bisher `DB_CLOSE_RESULT` |
+| `HTTPD_CLOSE(s)` | Server beenden — bisher `HTTPD_STOP` |
+| `WS_SERVER_CLOSE(server)` | den Server schließen (angenommene Verbindungen bleiben) — bisher `WS_STOP` |

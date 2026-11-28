@@ -978,7 +978,7 @@ machine and aborting on the next.
 Whoever exceeds the limit gets a perfectly normal error that can be caught with `TRY`/`CATCH`:
 
 ```
-Laufzeitfehler in spiel.dh:12: Maximale Aufruftiefe (1000) ueberschritten -- unendliche Rekursion?
+spiel.dh:12: Laufzeitfehler: Maximale Aufruftiefe (1000) ueberschritten -- unendliche Rekursion?
 ```
 
 For most tasks that is plenty. Where it gets tight -- a recursive
@@ -1489,7 +1489,7 @@ number 5 in that place stops the program where it is put in, not only at the
 next method call:
 
 ```
-Laufzeitfehler in spiel.dh:12: Zuweisung an 't': Erwartet TIER (oder eine Unterklasse), erhalten AUTO
+spiel.dh:12: Laufzeitfehler: Zuweisung an 't': Erwartet TIER (oder eine Unterklasse), erhalten AUTO
 ```
 
 Going down (`DIM h AS Hund : h = someAnimal`) works if `someAnimal` really

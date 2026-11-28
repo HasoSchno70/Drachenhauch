@@ -411,7 +411,7 @@ END SUB
 
 ' --- Von der Ausgabe an die Stelle ------------------------------------
 ' Meldungen der Laufzeit nennen ihre Stelle als `datei.dh:zeile:` --
-' "Laufzeitfehler in spiel.dh:3: ...", "lib.dh:1: Parse-Fehler ...". Ein
+' "spiel.dh:3: Laufzeitfehler: ...", "lib.dh:1: Parse-Fehler ...". Ein
 ' Doppelklick (oder Enter) auf so eine Zeile oeffnet die Datei dort.
 ' Der Name kann Leerzeichen tragen (C:\Users\Hans Gaming\x.dh), und davor
 ' steht beliebiger Text: genommen wird das LAENGSTE Stueck vor ".dh:", das

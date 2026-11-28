@@ -96,7 +96,7 @@ module.exports = (H) => [
   H.h3("Ein Körper, den es nicht mehr gibt"),
 
   H.code(zeilen("kap10/fehler_entfernt.dh")),
-  H.code(["Laufzeitfehler in fehler_entfernt.dh:8: PHYS2D_BODY_X: einen Koerper 0",
+  H.code(["fehler_entfernt.dh:8: Laufzeitfehler: PHYS2D_BODY_X: einen Koerper 0",
           "gibt es nicht -- nie angelegt oder mit PHYS2D_BODY_FREE entfernt",
           "(PHYS2D_BODY_EXISTS fragt danach)"], { out: true }),
 

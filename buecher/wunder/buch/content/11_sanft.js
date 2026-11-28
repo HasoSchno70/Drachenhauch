@@ -88,7 +88,7 @@ module.exports = (H) => [
   H.h3("Ein vertippter Kurvenname"),
 
   H.code(zeilen("kap11/fehler_kurve.dh")),
-  H.code(["Laufzeitfehler in fehler_kurve.dh:3: TWEEN_NEW: unbekanntes",
+  H.code(["fehler_kurve.dh:3: Laufzeitfehler: TWEEN_NEW: unbekanntes",
           "easing 'out_bonce'. Meintest du out_bounce, inout_bounce, out_back?",
           "Alle Kurven nennt TWEEN_EASINGS()"], { out: true }),
 

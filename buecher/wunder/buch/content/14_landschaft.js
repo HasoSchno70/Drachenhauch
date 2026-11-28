@@ -63,7 +63,7 @@ module.exports = (H) => [
   H.h3("Eine Kommazahl in einem INTEGER"),
 
   H.code(zeilen("kap14/fehler_ganzzahl.dh")),
-  H.code(["Laufzeitfehler in fehler_ganzzahl.dh:4: Zuweisung an 'g': FLOAT",
+  H.code(["fehler_ganzzahl.dh:4: Laufzeitfehler: Zuweisung an 'g': FLOAT",
           "143.875 passt nicht verlustfrei in INTEGER -- fuer ganzzahlige",
           "Division \\ statt / nehmen, sonst mit INT()/ROUND() runden"], { out: true }),
 

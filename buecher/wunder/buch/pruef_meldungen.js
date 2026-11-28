@@ -7,7 +7,7 @@
 // geprueft:
 //
 //   * Ein Ausgabe-Block, dessen erste Zeile wie eine Meldung von dhrt
-//     anfaengt ("Laufzeitfehler in x.dh:4: ..." oder "x.dh:2: Compile-
+//     anfaengt ("x.dh:4: Laufzeitfehler: ..." oder "x.dh:2: Compile-
 //     Fehler: ..."), nennt seine Datei. Die liegt irgendwo unter ../code.
 //   * Die Datei laeuft mit `dhrt run` in ihrem Ordner.
 //   * Die Zeilen des Blocks, mit Leerzeichen verbunden, muessen eine Zeile

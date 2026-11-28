@@ -98,7 +98,7 @@ DIM p AS INTEGER : p = PROCESS_START("dhrt", "run", CWD$() + "/spiel.dh")
 DIM aus AS STRING : aus = lauf$(p)
 PRINT "rueckgabe "; PROCESS_CODE(p)
 PRINT "vorher ausgegeben "; (INSTR(aus, "vor dem fenster") >= 0)
-PRINT "mit zeile und befehl "; (INSTR(aus, "spiel.dh:2: SCREEN: Kein Fenster moeglich") >= 0)
+PRINT "mit zeile und befehl "; (INSTR(aus, "spiel.dh:2: Laufzeitfehler: SCREEN: Kein Fenster moeglich") >= 0)
 PRINT "kein panic "; (INSTR(aus, "panicked") < 0 AND INSTR(aus, "RUST_BACKTRACE") < 0)
 PRINT "nichts danach "; (INSTR(aus, "nach dem fenster") < 0)
 --- datei spiel.dh

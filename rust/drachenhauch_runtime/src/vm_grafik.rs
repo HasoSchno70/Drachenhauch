@@ -133,8 +133,7 @@ impl<'p> Vm<'p> {
         /// eine mitgegebene Stueckzahl also wirkungslos verschluckt.
         fn bulk_count(a: &[Value], idx: usize, n: usize, fn_: &str) -> R<usize> {
             if a.len() > idx + 1 {
-                return Err(format!("{}: zu viele Argumente ({} statt hoechstens {})",
-                                   fn_, a.len(), idx + 1));
+                return Err(crate::vm::falsche_argumente(fn_, a.len()));
             }
             match a.get(idx) {
                 None => Ok(n),
@@ -413,7 +412,7 @@ impl<'p> Vm<'p> {
                 if let Err(e) = crate::ablage::bild_setzen(b, h, px) { return Err(if crate::bau::fehlt_im_bau(&e) { e } else { format!("{}: {}", n, e) }); }
                 Value::Nil }
             "clipboard_get_image" => { let n = "CLIPBOARD_GET_IMAGE";
-                if !a.is_empty() { return Err(format!("{}: erwartet keine Argumente", n)); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 match crate::ablage::bild_holen() {
                     Some(b) => {
                         let bild = g!().image_new(b.b as i32, b.h as i32, Some(0))?;
@@ -423,14 +422,14 @@ impl<'p> Vm<'p> {
                     None => Value::Int(-1),
                 } }
             "clipboard_has_image" => {
-                if !a.is_empty() { return Err("CLIPBOARD_HAS_IMAGE: erwartet keine Argumente".into()); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("CLIPBOARD_HAS_IMAGE", a.len())); }
                 Value::Bool(crate::ablage::bild_holen().is_some()) }
             "clipboard_set_files" => { let n = "CLIPBOARD_SET_FILES";
                 if a.len() != 1 { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 if let Err(e) = crate::ablage::dateien_setzen(&crate::builtins::str_array(&a[0], n)?) { return Err(if crate::bau::fehlt_im_bau(&e) { e } else { format!("{}: {}", n, e) }); }
                 Value::Nil }
             "clipboard_get_files" => {
-                if !a.is_empty() { return Err("CLIPBOARD_GET_FILES: erwartet keine Argumente".into()); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("CLIPBOARD_GET_FILES", a.len())); }
                 crate::builtins::new_str_array(crate::ablage::dateien_holen()) }
             "drag_out_files" => { let n = "DRAG_OUT_FILES";
                 if a.len() != 1 { return Err(crate::vm::falsche_argumente(n, a.len())); }
@@ -938,7 +937,7 @@ impl<'p> Vm<'p> {
             // bei Sekunden. Bis 2026.54 waren sie nur Zweitnamen mit Sekunden
             // (Bericht 2, B3).
             "window_get_wait_events" => {
-                if !a.is_empty() { return Err(format!("WINDOW_GET_WAIT_EVENTS: erwartet keine Argumente, erhalten {}", a.len())); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("WINDOW_GET_WAIT_EVENTS", a.len())); }
                 Value::Float(g!().wait_events_get() * 1000.0)
             }
             "window_set_wait_events" => {
@@ -2636,7 +2635,7 @@ wie viele Plaetze gelten", i + 1)),
             }
 
             "chart_draw" => {
-                if a.len() != 1 { return Err("CHART_DRAW: erwartet 1 Argument -- Aufruf: CHART_DRAW(diagramm)".into()); }
+                if a.len() != 1 { return Err(crate::vm::falsche_argumente("CHART_DRAW", a.len())); }
                 let c = crate::builtins::chart_h(&a[0], "CHART_DRAW")?.clone();
                 // CHART_DRAW wertet auch die Maus aus und schreibt Hover/Klick
                 // ins Handle zurueck -> veraenderlicher Zugriff.

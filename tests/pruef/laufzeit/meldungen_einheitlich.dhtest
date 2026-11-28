@@ -1,0 +1,130 @@
+' Meldungen nach einer Form (Bericht 2, D1-D7): jede kommt im Englischen
+' an, eigene Funktionen melden wie Builtins, die Argumentzahl hat einen
+' Wortlaut, ein THROW-Text gehoert dem Programm, Operatoren, Indizes und
+' Ports melden gleich, der Ort steht vorn.
+' Format: docs/werkzeuge.md.
+
+=== jede meldung hat eine englische vorlage
+' dhrt pruef meldungen --offen fuellt jedes Literal "NAME: ..." und
+' uebersetzt es; bis 2026.54 sah es 25 von 111 deutschen Meldungen
+' (Bericht 2, D1). `dhrt pruef` laesst es seitdem mitlaufen.
+IMPORT "helfer.dh"
+CHDIR(ARG$(0))
+dlStarten(["pruef", "meldungen", "--offen"])
+DIM alles AS STRING : alles = dlAus + dlErr
+PRINT INSTR(alles, CHR$(10) + "0 Meldung(en) ohne englische Vorlage") >= 0
+IF INSTR(alles, CHR$(10) + "0 Meldung(en)") < 0 THEN PRINT alles
+--- argumente
+{sammlung}/../../..
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- erwartet
+TRUE
+
+=== eine englische meldung kommt englisch an
+PRINT ROUND_HALF_UP(1.5, -1)
+--- umgebung
+DHRT_LANG=en
+--- fehler
+ROUND_HALF_UP: decimals must be >= 0
+
+=== ein throw-text gehoert dem programm
+' Bis 2026.54 kam `THROW "Kunde: erwartet Zahl"` im Englischen als
+' "Kunde: expected a number" an (Bericht 2, D6).
+THROW "Kunde: erwartet Zahl, erhalten Text"
+--- umgebung
+DHRT_LANG=en
+--- fehler
+fall.dh:3: Runtime error: Kunde: erwartet Zahl, erhalten Text
+
+=== wochentage folgen der sprache
+' Bis 2026.54 lieferte ZEIT_FORMAT$ fest "Donnerstag Do", der Kalender der
+' gui englisch "Mo Tu We" (Bericht 2, D6).
+IMPORT "zeit"
+PRINT ZEIT_FORMAT$(0, "%A %a")
+--- umgebung
+DHRT_LANG=en
+--- erwartet
+Thursday Th
+
+=== eine eigene funktion meldet wie ein builtin
+' Bis 2026.54: "rechne: Parameter 'x' fehlt" klein beim Uebersetzen,
+' "RECHNE: ..." gross zur Laufzeit, "positional Argument nach Named-Arg",
+' "doppelt belegt" ohne "ist" (Bericht 2, D3). Jetzt der geschriebene Name
+' und der Wortlaut der Builtins.
+FUNCTION Rechne(x AS INTEGER, y AS INTEGER = 1) AS INTEGER
+    RETURN x + y
+END FUNCTION
+PRINT Rechne(x: 1, 2)
+--- fehler
+Rechne: nach einem benannten Argument muessen alle weiteren benannt sein (name: wert)
+
+=== doppelt belegt wie bei einem builtin
+FUNCTION Rechne(x AS INTEGER) AS INTEGER
+    RETURN x
+END FUNCTION
+PRINT Rechne(x: 1, x: 2)
+--- fehler
+Rechne: Parameter 'x' ist doppelt belegt
+
+=== zur laufzeit dieselbe schreibweise
+FUNCTION Rechne(x AS INTEGER) AS INTEGER
+    RETURN x
+END FUNCTION
+DIM f AS FUNCREF = Rechne
+PRINT f()
+--- fehler
+fall.dh:5: Laufzeitfehler: Rechne: erwartet 1 Argument(e), erhalten 0
+
+=== ein komma in einer vorgabe zaehlt nicht als parameter
+' CSV_LOAD(path$[, separator$ = ","[, encoding$]]) -- das Komma in der
+' Vorgabe zaehlte bis 2026.54 als Trenner, ein Argument zu viel ging beim
+' Uebersetzen durch (Bericht 2, D4).
+PRINT CSV_LOAD("a.csv", ";", "utf-8", 5)
+--- fehler
+Compile-Fehler: CSV_LOAD: erwartet 1 bis 3 Argumente, erhalten 4
+
+=== operatoren melden in einer form
+' Bis 2026.54 drei Formen: "Operator '-' erwartet Zahlen, erhalten X / Y",
+' "BAND erwartet INTEGER" ohne Doppelpunkt, "BNOT erwartet INTEGER"
+' (Bericht 2, D7).
+DIM s AS STRING = "a"
+DIM v AS FLOAT = 1.5
+TRY : PRINT s - 1 : CATCH e : PRINT e : END TRY
+TRY : PRINT v BAND 1 : CATCH e : PRINT e : END TRY
+TRY : PRINT BNOT v : CATCH e : PRINT e : END TRY
+--- erwartet
+Operator '-': erwartet Zahlen, erhalten STRING und INTEGER
+Operator 'BAND': erwartet INTEGER, erhalten FLOAT und INTEGER
+Operator 'BNOT': erwartet INTEGER, erhalten FLOAT
+
+=== ein index ausserhalb und ein port ausserhalb melden gleich
+' XML_CHILD nannte "(0..1)" mit der Laenge statt des letzten Index, JSON
+' "liegt ausserhalb (Laenge 2)"; Ports hatten neun Pruefungen mit drei
+' Bereichen, HTTPD_START(70000) meldete englisch "invalid port value".
+IMPORT "xml"
+IMPORT "json"
+IMPORT "net"
+IMPORT "httpd"
+DIM x AS XML_HANDLE = XML_PARSE("<a><b/></a>")
+TRY : DIM k AS XML_HANDLE = XML_CHILD(x, 5) : CATCH e : PRINT e : END TRY
+DIM j AS JSON_HANDLE = JSON_PARSE("[1, 2]")
+TRY : JSON_SET_INT(j, "5", 1) : CATCH e : PRINT e : END TRY
+TRY : DIM s AS NET_SOCKET = NET_TCP_CONNECT("127.0.0.1", 0) : CATCH e : PRINT e : END TRY
+TRY : DIM h AS HTTPD = HTTPD_START(70000) : CATCH e : PRINT e : END TRY
+--- erwartet
+XML_CHILD: Index 5 ausserhalb [0..0]
+JSON_SET_INT: Index 5 ausserhalb [0..1] -- zum Anhaengen JSON_APPEND_* nehmen
+NET_TCP_CONNECT: Port 0 liegt ausserhalb 1..65535 -- 0 (das System waehlt) geht nur beim Lauschen
+HTTPD_START: Port 70000 liegt ausserhalb 0..65535
+
+=== ein modul mit zweitnamen bekommt seine aufrufform
+' Bei `IMPORT "json" AS j` fehlte "-- Aufruf: ..." -- J_PARSE steht nicht
+' im Index (Bericht 2, D7). Im CATCH bleibt der Text ohne Aufrufform.
+IMPORT "json" AS j
+TRY : DIM a AS JSON_HANDLE = j_parse(5) : CATCH e : PRINT e : END TRY
+DIM b AS JSON_HANDLE = j_parse(5)
+--- erwartet
+J_PARSE: erwartet STRING (Arg 1), erhalten INTEGER
+--- fehler
+J_PARSE: erwartet STRING (Arg 1), erhalten INTEGER -- Aufruf: J_PARSE(

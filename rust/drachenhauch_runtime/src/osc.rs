@@ -212,7 +212,7 @@ pub struct Osc {
 }
 
 pub fn oeffnen(port: i64, bind: &str) -> Result<Osc, String> {
-    if !(0..=65535).contains(&port) { return Err(format!("OSC_OPEN: Port {} ausserhalb 0..65535", port)); }
+    crate::argument::port(port, "OSC_OPEN", true)?;
     let sock = UdpSocket::bind((bind, port as u16)).map_err(|e| format!("OSC_OPEN: {}:{} -- {}", bind, port, e))?;
     sock.set_nonblocking(true).map_err(|e| format!("OSC_OPEN: {}", e))?;
     sock.set_broadcast(true).ok();

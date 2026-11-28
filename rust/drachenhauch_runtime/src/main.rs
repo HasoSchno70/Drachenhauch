@@ -387,6 +387,47 @@ Entwickler-Einstiege: --tokens, --ast, --dumpbc, --preprocess, --typen, --jit,
 
 Handbuch: docs/README.md";
 
+/// Die Uebersicht auf Englisch (Bericht 2, D7: bis 2026.54 waren die
+/// Werkzeuge nur deutsch). `hilfe()` waehlt nach der Sprache der Laufzeit.
+const HILFE_EN: &str = "\
+dhrt -- the Drachenhauch runtime
+
+  dhrt <file.dh>               run a program (like `run`)
+  dhrt run <file.dh> [-- ...]  run; everything after `--` belongs to the program
+  dhrt run --bilder N <file.dh>  end by itself after N frames (headless checks)
+  dhrt test [path ...]         find and run check programs
+                               (--schnell without slow collections, --filter TEXT)
+  dhrt aufnehmen <program.dh> <collection.dhtest> [\"case\"] [--bilder N]
+                               record operation and append it as a check case
+  dhrt fmt <file ...>          write keywords in capitals
+                               (--einruecken also fixes the indentation,
+                                --pruefen does not write, only reports)
+  dhrt --check <file.dh> ...   only compile and report problems as JSON
+  dhrt --export <file.dh> [target]  bundle into a stand-alone .exe, with the
+                               smallest runtime that lacks nothing (--voll: the whole one,
+                               --mit-daten: take SQLite databases along too)
+  dhrt debug <file.dh>         debug session (JSON protocol, for the editor)
+  dhrt profile <file.dh>       measure the run time per line
+  dhrt lsp                     language server (LSP over stdin/stdout, for VS Code)
+  dhrt doku <prosa|grammatik|aenderungen|referenz>  documentation tools (dhrt doku for the overview)
+  dhrt pruef [bloecke|namen|parameter|zaehlungen|konstanten|pfade|uebersetzung|
+              beispiele|meldungen [--offen]|tray]  documentation against reality
+  dhrt paket <hole|entferne|liste|neu>  fetch and share libraries (dhrt paket for the overview)
+  dhrt bild <file> <target.png> [frames]
+                               save a picture of the running program
+  dhrt --version               version and built-in parts
+  dhrt --help                  this overview
+
+  dhrt call <file.dh> <function> [argument]
+                               call a function, result as JSON (TASK_START)
+
+Developer entries: --tokens, --ast, --dumpbc, --preprocess, --typen, --jit,
+--verschmolzen, --fehlende
+
+Manual: docs/en/README.md";
+
+fn hilfe() -> &'static str { meldung::wort(HILFE, HILFE_EN) }
+
 /// Unterbefehle und Schalter, die ein Argument brauchen -- ohne es meldet
 /// `main` die passende Zeile der Hilfe.
 const UNTERBEFEHLE: &[&str] = &["run", "debug", "profile", "bild", "call", "--check", "--export",
@@ -417,7 +458,7 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         if raw.len() >= 2 && matches!(raw[1].as_str(), "--help" | "-h" | "/?") {
-            println!("{}", HILFE);
+            println!("{}", hilfe());
             return ExitCode::SUCCESS;
         }
         if raw.len() >= 3 && raw[1] == "--tokens" {
@@ -730,7 +771,7 @@ fn main() -> ExitCode {
         // ein zweiter Panic direkt im Fehlerpfad. `argv[0]` als Programmname
         // ist per Konvention ohnehin praesent, `.get(0)` mit Fallback ist der
         // billige, sichere Weg.
-        eprintln!("Verwendung: {} <datei.dh|datei.dhc>", args.first().map(String::as_str).unwrap_or("dhrt"));
+        eprintln!("{} {} <{}>", meldung::wort("Aufruf:", "Usage:"), args.first().map(String::as_str).unwrap_or("dhrt"), meldung::wort("datei.dh|datei.dhc", "file.dh|file.dhc"));
         return ExitCode::from(1);
     }
     let path = &args[1];
@@ -739,7 +780,7 @@ fn main() -> ExitCode {
     // wirklich so heisst, laeuft weiter wie bisher.
     if UNTERBEFEHLE.contains(&path.as_str()) && !std::path::Path::new(path).exists() {
         eprintln!("{}", meldung::t(&format!("dhrt {}: es fehlt, was der Befehl braucht", path)));
-        for z in HILFE.lines().filter(|z| z.trim_start().starts_with(&format!("dhrt {} ", path))
+        for z in hilfe().lines().filter(|z| z.trim_start().starts_with(&format!("dhrt {} ", path))
                                          || z.trim_start() == format!("dhrt {}", path)) {
             eprintln!("{}", z);
         }
@@ -1036,7 +1077,7 @@ fn formatiere(quelle: &str, einruecken: bool, einheit: &str) -> Option<String> {
 /// (`schreibweise.rs`) -- nur, was in der Datei selbst angelegt ist.
 fn fmt_main(dateien: &[String], nur_pruefen: bool, einruecken: bool, schreibweise: bool) -> ExitCode {
     if dateien.is_empty() {
-        eprintln!("Verwendung: dhrt fmt [--pruefen] [--einruecken] [--schreibweise] <datei.dh ...>");
+        eprintln!("{} dhrt fmt [--pruefen] [--einruecken] [--schreibweise] <{}>", meldung::wort("Aufruf:", "Usage:"), meldung::wort("datei.dh ...", "file.dh ..."));
         return ExitCode::from(2);
     }
     let mut geaendert = 0usize;
@@ -1291,16 +1332,21 @@ fn sammlung_bericht(name: &str, r: Result<(usize, usize, usize, Vec<String>), St
 {
     match r {
         Ok((ok, fehl, ueber, meldungen)) => {
-            let zusatz = if ueber > 0 { format!(", {} uebersprungen", ueber) } else { String::new() };
+            // Der Rahmen in der Sprache der Laufzeit (Bericht 2, D7).
+            let en = meldung::englisch();
+            let zusatz = if ueber > 0 { format!(", {} {}", ueber, if en { "skipped" } else { "uebersprungen" }) } else { String::new() };
             let mut s = if fehl > 0 {
-                format!("  FEHLER  {}  ({} von {} Faellen{}, {:.2}s)\n", name, fehl, ok + fehl + ueber, zusatz, dauer)
+                if en { format!("  FAILED  {}  ({} of {} cases{}, {:.2}s)\n", name, fehl, ok + fehl + ueber, zusatz, dauer) }
+                else { format!("  FEHLER  {}  ({} von {} Faellen{}, {:.2}s)\n", name, fehl, ok + fehl + ueber, zusatz, dauer) }
+            } else if en {
+                format!("  ok      {}  ({} cases{}, {:.2}s)\n", name, ok + ueber, zusatz, dauer)
             } else {
                 format!("  ok      {}  ({} Faelle{}, {:.2}s)\n", name, ok + ueber, zusatz, dauer)
             };
             for m in meldungen { s.push_str(&format!("          {}\n", m)); }
             (s, ok, fehl, ueber, fehl > 0)
         }
-        Err(e) => (format!("  FEHLER  {}  ({})\n", name, e), 0, 0, 0, true),
+        Err(e) => (format!("  {}  {}  ({})\n", meldung::wort("FEHLER", "FAILED"), name, meldung::t(&e)), 0, 0, 0, true),
     }
 }
 
@@ -1771,14 +1817,14 @@ fn test_main(args: &[String]) -> ExitCode {
         match r {
             Ok(l) if l.abgelaufen => {
                 fehler += 1;
-                println!("  FEHLER  {}  ({}, {:.2}s)", name, zeitgrenze_meldung(grenze.unwrap_or(0), "Pruefprogramm", &l), dauer);
+                println!("  {}  {}  ({}, {:.2}s)", meldung::wort("FEHLER", "FAILED"), name, meldung::t(&zeitgrenze_meldung(grenze.unwrap_or(0), "Pruefprogramm", &l)), dauer);
             }
             Ok(l) if l.code == 0 => {
                 println!("  ok      {}  ({:.2}s)", name, dauer);
             }
             Ok(l) => {
                 fehler += 1;
-                println!("  FEHLER  {}  (Rueckgabewert {}, {:.2}s)", name, l.code, dauer);
+                println!("  {}  {}  ({} {}, {:.2}s)", meldung::wort("FEHLER", "FAILED"), name, meldung::wort("Rueckgabewert", "return value"), l.code, dauer);
                 // Beide Kanaele zeigen: die Bilanz einer Pruefung geht nach
                 // stdout, die einzelnen Fehlschlaege nach stderr (WP E).
                 for text in [&l.out, &l.err] {
@@ -1789,7 +1835,7 @@ fn test_main(args: &[String]) -> ExitCode {
             }
             Err(e) => {
                 fehler += 1;
-                println!("  FEHLER  {}  ({})", name, e);
+                println!("  {}  {}  ({})", meldung::wort("FEHLER", "FAILED"), name, meldung::t(&e));
             }
         }
     }
@@ -1798,14 +1844,27 @@ fn test_main(args: &[String]) -> ExitCode {
     // Bilanz liest, soll sehen, dass nicht alles gelaufen ist.
     let gelaufen = dateien.len() - ausgelassen.len();
     if !ausgelassen.is_empty() {
-        println!("\n--schnell: {} langsame Sammlung(en) ausgelassen (die volle Pruefung laeuft in der CI):",
-                 ausgelassen.len());
-        for a in &ausgelassen { println!("  langsam {}", a); }
+        println!("\n--schnell: {} {}:", ausgelassen.len(),
+                 meldung::wort("langsame Sammlung(en) ausgelassen (die volle Pruefung laeuft in der CI)",
+                               "slow collection(s) left out (the full check runs in the CI)"));
+        for a in &ausgelassen { println!("  {} {}", meldung::wort("langsam", "slow"), a); }
     }
     if faelle > 0 {
-        println!("\n{} Datei(en), {} ok, {} mit Fehlern; {} Faelle, {} ok, {} fehl, {} uebersprungen  ({:.2}s)",
-                 gelaufen, gelaufen - fehler, fehler,
-                 faelle, faelle_ok, faelle_fehl, faelle_ueber, start.elapsed().as_secs_f64());
+        // Die Bilanz in der Sprache der Laufzeit (Bericht 2, D7); die
+        // Einzelheiten eines Fehlschlags bleiben woertlich -- sie zeigen
+        // erwartete und erhaltene Ausgaben.
+        if meldung::englisch() {
+            println!("\n{} file(s), {} ok, {} failed; {} cases, {} ok, {} failed, {} skipped  ({:.2}s)",
+                     gelaufen, gelaufen - fehler, fehler,
+                     faelle, faelle_ok, faelle_fehl, faelle_ueber, start.elapsed().as_secs_f64());
+        } else {
+            println!("\n{} Datei(en), {} ok, {} mit Fehlern; {} Faelle, {} ok, {} fehl, {} uebersprungen  ({:.2}s)",
+                     gelaufen, gelaufen - fehler, fehler,
+                     faelle, faelle_ok, faelle_fehl, faelle_ueber, start.elapsed().as_secs_f64());
+        }
+    } else if meldung::englisch() {
+        println!("\n{} file(s), {} ok, {} failed  ({:.2}s)",
+                 gelaufen, gelaufen - fehler, fehler, start.elapsed().as_secs_f64());
     } else {
         println!("\n{} Datei(en), {} ok, {} mit Fehlern  ({:.2}s)",
                  gelaufen, gelaufen - fehler, fehler, start.elapsed().as_secs_f64());
@@ -1887,7 +1946,10 @@ fn compile_source(raw_source: &str, base: &std::path::Path, label: &str) -> Resu
 
 /// Wie `compile_source`, aber gleich das Programm fuer die VM (ohne JSON-Umweg).
 fn compile_source_programm(raw_source: &str, base: &std::path::Path, label: &str) -> Result<model::Program, ExitCode> {
-    compile_source_mit(raw_source, base, label, compiler::compile_to_program)
+    let mut prog = compile_source_mit(raw_source, base, label, compiler::compile_to_program)?;
+    // Die Schreibweisen fuer die Meldungen eigener Funktionen (D3).
+    prog.schreibweisen = crate::debugger::variablen_namen(raw_source);
+    Ok(prog)
 }
 
 /// Der letzte Schritt einer Uebersetzung: ins .dhc-JSON oder direkt ins Programm.
@@ -1948,7 +2010,8 @@ fn compile_source_mit<T>(raw_source: &str, base: &std::path::Path, label: &str,
             Ok(j)
         }
         Err((line, msg)) => {
-            let msg = meldung::t(&namensraum::lesbar_text(&msg));
+            let namen = crate::debugger::variablen_namen(&source);
+            let msg = meldung::t(&crate::vm::namen_einsetzen(&namensraum::lesbar_text(&msg), &namen));
             let art = meldung::wort("Compile-Fehler", "Compile error");
             if line > 0 { eprintln!("{}: {}: {}", wo(line), art, msg); }
             else { eprintln!("{}: {}: {}", label, art, msg); }
@@ -2940,6 +3003,7 @@ fn run_program_value(json: serde_json::Value, source_label: &str) -> ExitCode {
 }
 
 fn run_program(prog: model::Program, source_label: &str) -> ExitCode {
+    let schreibweisen = prog.schreibweisen.clone();
 
     let mut machine = vm::Vm::new(&prog);
     match machine.run() {
@@ -2962,6 +3026,7 @@ fn run_program(prog: model::Program, source_label: &str) -> ExitCode {
             // "Laufzeitfehler" auf stderr, sondern nur der Rueckgabewert.
             // Ebenfalls vor take_output() lesen.
             let exit = machine.exit_code();
+            let von_throw = machine.fehler_von_throw();
             // Bei Laufzeitfehler trotzdem bisherige Ausgabe zeigen.
             let out = machine.take_output();
             let stdout = std::io::stdout();
@@ -2971,14 +3036,18 @@ fn run_program(prog: model::Program, source_label: &str) -> ExitCode {
             if let Some(code) = exit {
                 return ExitCode::from(code as u8);
             }
-            let e = meldung::t(&crate::vm::mit_signatur(&e));
-            let art = meldung::wort("Laufzeitfehler in", "Runtime error in");
+            // Ein THROW-Text gehoert dem Programm: nicht uebersetzt (D6).
+            let e = if von_throw { e } else { meldung::t(&crate::vm::namen_einsetzen(&crate::vm::mit_signatur(&e), &schreibweisen)) };
+            // Der Ort vorn wie bei jeder anderen Meldung ("x.dh:3:
+            // Compile-Fehler: ..."); bis 2026.54 "Laufzeitfehler in x.dh:3:"
+            // (Bericht 2, D7).
+            let art = meldung::wort("Laufzeitfehler", "Runtime error");
             if line != 0 {
                 let wo = preprocess::lauf_stelle(line)
                     .unwrap_or_else(|| format!("{}:{}", source_label, line));
-                eprintln!("{} {}: {}", art, wo, e);
+                eprintln!("{}: {}: {}", wo, art, e);
             } else {
-                eprintln!("{} {}: {}", art, source_label, e);
+                eprintln!("{}: {}: {}", source_label, art, e);
             }
             ExitCode::from(2)
         }

@@ -426,7 +426,7 @@ DHRT_JIT=aus
 --- erwartet
 8 9
 NIL
-Operator '+' erwartet Zahlen, 
+Operator '+': erwartet Zahlen,
 
 === funktion ohne return liefert nil (maschinencode)
 FUNCTION vielleicht(a AS INTEGER) AS INTEGER
@@ -448,7 +448,7 @@ DHRT_JIT_STATS=1
 --- erwartet
 8 9
 NIL
-Operator '+' erwartet Zahlen, 
+Operator '+': erwartet Zahlen,
 --- stderr
 jit: 2 Funktionen, 0 Schleifen, 0 Schleifenlaeufe
 
@@ -7511,7 +7511,7 @@ FF7F007F -11 -4 4611686018427387904
 3416
 1024
 gefangen: SHL: Schiebeweite muss 0..63 sein, erhalten 64 zeile 25
-gefangen: BAND erwartet INTEGER, erhalten INTEGER / STRING
+gefangen: Operator 'BAND': erwartet INTEGER, erhalten INTEGER und STRING
 
 === bit-operatoren in funktion und schleife (maschinencode)
 ' Wie oben, mit Maschinencode: dieselbe Ausgabe, und die Funktionen und
@@ -7561,7 +7561,7 @@ FF7F007F -11 -4 4611686018427387904
 3416
 1024
 gefangen: SHL: Schiebeweite muss 0..63 sein, erhalten 64 zeile 24
-gefangen: BAND erwartet INTEGER, erhalten INTEGER / STRING
+gefangen: Operator 'BAND': erwartet INTEGER, erhalten INTEGER und STRING
 --- stderr
 jit: 3 Funktionen, 2 Schleifen, 2 Schleifenlaeufe
 

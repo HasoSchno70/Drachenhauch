@@ -222,7 +222,7 @@ END CLASS
 --- erwartet
 beendet TRUE
 laufzeitfehler App.Geoeffnet, Zeile 3
-ausgabe Laufzeitfehler in projekt/App.dh:7: Index 5 ausserhalb [0..1] in Dimension 1
+ausgabe projekt/App.dh:7: Laufzeitfehler: Index 5 ausserhalb [0..1] in Dimension 1
 
 === ein uebersetzungsfehler haelt den start an, ein klick springt hin
 ' Ein offenes IF bemerkt der Uebersetzer erst am END SUB -- der Befund

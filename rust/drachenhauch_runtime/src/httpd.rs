@@ -85,6 +85,7 @@ pub fn kopfzeile_setzen(s: &mut Server, name: &str, wert: &str) -> Result<(), St
 }
 
 pub fn starten(port: i64, bind: &str) -> Result<Server, String> {
+    crate::argument::port(port, "HTTPD_START", true)?;
     let addr = if bind.is_empty() { "0.0.0.0" } else { bind };
     let l = TcpListener::bind(format!("{}:{}", addr, port))
         .map_err(|e| format!("HTTPD_START: Port {} nicht belegbar: {}", port, e))?;

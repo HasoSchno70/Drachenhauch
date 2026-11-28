@@ -347,7 +347,7 @@ SUB dbgHalt(j AS JSON_HANDLE)
     IF grund = "error" THEN
         DIM msg AS STRING : msg = IIF(JSON_HAS(j, "message"), JSON_GET_STRING(j, "message"), tr$("Fehler"))
         GUI_SET_TEXT(lblDbg, trf$("Fehler in {0}: {1}", [wo, msg]))
-        ausgabe(trf$("Laufzeitfehler in {0}: {1}", [wo, msg]), &HE86060)
+        ausgabe(trf$("{0}: Laufzeitfehler: {1}", [wo, msg]), &HE86060)
     ELSE
         GUI_SET_TEXT(lblDbg, trf$("Hält in {0}", [wo]))
     END IF

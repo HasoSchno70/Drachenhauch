@@ -74,7 +74,7 @@ SPRITE_DRAW(hero)
 | `ANIM_FSM_UPDATE(fsm, sprite, dt_ms) AS BOOLEAN` | advance the animation, evaluate transitions, play on a change. TRUE = state changed |
 | `ANIM_FSM_STEP(fsm, sprite, dt) AS BOOLEAN` | the same with the step in seconds like `DELTA()` |
 | `ANIM_FSM_FORCE(fsm, sprite, state$) AS BOOLEAN` | force a state (without conditions) — e.g. reset/respawn |
-| `ANIM_FSM_SET_BOOL/FLOAT/INT(fsm, name$, wert)` | set a parameter |
+| `ANIM_FSM_SET_BOOL/FLOAT/INT(fsm, name$, value)` | set a parameter |
 | `ANIM_FSM_TRIGGER(fsm, name$)` | fire a trigger (consumed by the next UPDATE) |
 | `ANIM_FSM_STATE(fsm) AS STRING` | name of the current state |
 | `ANIM_FSM_GET_FLOAT/INT/BOOL(fsm, name$)` | read a parameter back |

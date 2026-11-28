@@ -190,6 +190,26 @@ pub(crate) fn boolean(v: &Value, fn_: &str, nr: Option<usize>) -> R<bool> {
     }
 }
 
+/// Ein Index ausserhalb: EIN Wortlaut ("NAME: Index 5 ausserhalb [0..1]",
+/// leer: "... -- leer"). Bis 2026.54 sieben Formen ("(0..1)" mit der Laenge
+/// statt des letzten Index, "liegt ausserhalb (Laenge 2)", "ausserhalb des
+/// Bereichs" ...; Bericht 2, D7).
+pub(crate) fn index_ausserhalb(fn_: &str, was: &str, i: i64, n: usize) -> String {
+    if n == 0 { return format!("{}: {} {} gibt es nicht (leer)", fn_, was, i); }
+    format!("{}: {} {} ausserhalb [0..{}]", fn_, was, i, n - 1)
+}
+
+/// Ein Port: 1..65535 beim Verbinden, 0..65535 beim Lauschen (0 = das
+/// System waehlt einen freien). EINE Pruefung fuer alle Module -- bis 2026.54
+/// neun mit drei Bereichen und fuenf Wortlauten; HTTPD_START(70000) meldete
+/// englisch "invalid port value" (Bericht 2, D7).
+pub(crate) fn port(p: i64, fn_: &str, lauschen: bool) -> R<u16> {
+    let von = if lauschen { 0 } else { 1 };
+    if (von..=65535).contains(&p) { return Ok(p as u16); }
+    let hinweis = if p == 0 { " -- 0 (das System waehlt) geht nur beim Lauschen" } else { "" };
+    Err(format!("{}: Port {} liegt ausserhalb {}..65535{}", fn_, p, von, hinweis))
+}
+
 /// Eine Zahl so, wie sie in einer Meldung steht: ganz ohne `.0`.
 fn zahl_text(x: f64) -> String {
     if x.is_finite() && x.fract() == 0.0 && x.abs() < 1e15 { format!("{}", x as i64) } else { format!("{}", x) }

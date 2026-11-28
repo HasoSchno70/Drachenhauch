@@ -980,7 +980,7 @@ Wer die Grenze reisst, bekommt einen ganz normalen, mit `TRY`/`CATCH`
 fangbaren Fehler:
 
 ```
-Laufzeitfehler in spiel.dh:12: Maximale Aufruftiefe (1000) ueberschritten -- unendliche Rekursion?
+spiel.dh:12: Laufzeitfehler: Maximale Aufruftiefe (1000) ueberschritten -- unendliche Rekursion?
 ```
 
 Fuer die meisten Aufgaben reicht das weit. Wo es knapp wird -- ein rekursiver
@@ -1492,7 +1492,7 @@ nichts. Ein `Auto` oder die Zahl 5 an dieser Stelle bricht dort ab, wo sie
 hineinkommen soll, nicht erst beim nächsten Methodenaufruf:
 
 ```
-Laufzeitfehler in spiel.dh:12: Zuweisung an 't': Erwartet TIER (oder eine Unterklasse), erhalten AUTO
+spiel.dh:12: Laufzeitfehler: Zuweisung an 't': Erwartet TIER (oder eine Unterklasse), erhalten AUTO
 ```
 
 Herunter (`DIM h AS Hund : h = einTier`) geht, wenn in `einTier` wirklich

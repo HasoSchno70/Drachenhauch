@@ -400,7 +400,7 @@ ohne privates TRUE
 IMPORT "helfer.dh"
 dlStarten(["doku", "referenz"])
 PRINT "ohne datei: rueckgabe "; dlCode
-PRINT "ohne datei: verwendung "; (INSTR(dlAus, "Verwendung") >= 0)
+PRINT "ohne datei: verwendung "; (INSTR(dlAus, "Aufruf") >= 0)
 dlStarten(["doku"])
 PRINT "ohne unterbefehl: rueckgabe "; dlCode
 DIM woerter AS ARRAY OF STRING : woerter = ["prosa", "grammatik", "referenz"]

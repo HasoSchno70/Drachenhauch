@@ -137,7 +137,7 @@ liefert `2.68`.
 | Funktion | Rückgabe | Zweck |
 |---|---|---|
 | `CENT(amount)` | INTEGER | einen Betrag in ganze Cent umrechnen — **rundet**, statt abzuschneiden; nimmt auch geschriebene Beträge (`"19,99"`, `"1.234,56"`) |
-| `EURO$(cent [, symbol$])` | STRING | Cent-Betrag in deutscher Schreibweise anzeigen (`1999` wird zu `19,99 €`) |
+| `EURO$(cents [, symbol$])` | STRING | Cent-Betrag in deutscher Schreibweise anzeigen (`1999` wird zu `19,99 €`) |
 
 
 **Fließkomma und Geld vertragen sich nicht.** Das ist keine Eigenheit von
@@ -1101,10 +1101,10 @@ damit wenige Kilobyte nicht den Speicher sprengen.
 
 | Funktion | Zweck |
 |---|---|
-| `BUFFER_GET_I16/U16/I32/U32/I64(b, pos [, reihenfolge$])` → INTEGER | Ganzzahl lesen |
-| `BUFFER_GET_F32/F64(b, pos [, reihenfolge$])` → FLOAT | Gleitkomma lesen |
-| `BUFFER_SET_I16/U16/I32/U32/I64(b, pos, wert [, reihenfolge$])` | Ganzzahl schreiben |
-| `BUFFER_SET_F32/F64(b, pos, wert [, reihenfolge$])` | Gleitkomma schreiben |
+| `BUFFER_GET_I16/U16/I32/U32/I64(buffer, position [, order$])` → INTEGER | Ganzzahl lesen |
+| `BUFFER_GET_F32/F64(buffer, position [, order$])` → FLOAT | Gleitkomma lesen |
+| `BUFFER_SET_I16/U16/I32/U32/I64(buffer, position, value [, order$])` | Ganzzahl schreiben |
+| `BUFFER_SET_F32/F64(buffer, position, value [, order$])` | Gleitkomma schreiben |
 
 `reihenfolge$` ist `"le"` (little-endian, **Vorgabe**) oder `"be"`
 (big-endian):

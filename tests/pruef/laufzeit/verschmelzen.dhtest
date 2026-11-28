@@ -99,7 +99,7 @@ lauf()
 gefangen: Ganzzahl-Ueberlauf bei '+' (INTEGER ist 64-bit; Wertebereich ueberschritten)
 9223372036854775807
 --- fehler
-fall.dh:13: Ganzzahl-Ueberlauf bei '+'
+fall.dh:13: Laufzeitfehler: Ganzzahl-Ueberlauf bei '+'
 
 === ueberlauf meldet sich in seiner zeile (ohne verschmelzen)
 SUB lauf()
@@ -122,7 +122,7 @@ DHRT_NO_FUSION=1
 gefangen: Ganzzahl-Ueberlauf bei '+' (INTEGER ist 64-bit; Wertebereich ueberschritten)
 9223372036854775807
 --- fehler
-fall.dh:12: Ganzzahl-Ueberlauf bei '+'
+fall.dh:12: Laufzeitfehler: Ganzzahl-Ueberlauf bei '+'
 
 === umwandeln beim speichern und division durch null
 ' Ein INTEGER-Ergebnis in eine FLOAT-Variable braucht eine Umwandlung, eine

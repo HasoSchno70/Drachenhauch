@@ -51,7 +51,7 @@ impl<'p> Vm<'p> {
             // Unix-Zeit (UTC, mit Bruchteil) -- die Zahl, die andere Programme,
             // Web-APIs und Dateiformate meinen (Pythons time.time())
             "zeit_unix" => {
-                if !a.is_empty() { return Err("ZEIT_UNIX: erwartet keine Argumente".into()); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("ZEIT_UNIX", a.len())); }
                 let d = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
                 Value::Float(d.as_secs_f64())
             }
@@ -143,7 +143,7 @@ impl<'p> Vm<'p> {
         if name == "sleep" {
             // Millisekunden, auch mit Komma (SLEEP(1.5)) -- bis 2026.53 nur
             // INTEGER, obwohl der Index "SLEEP(ms: Zahl)" versprach.
-            if a.len() != 1 { return Err(format!("SLEEP: erwartet 1 Argument, erhalten {}", a.len())); }
+            if a.len() != 1 { return Err(crate::vm::falsche_argumente("SLEEP", a.len())); }
             let ms = crate::argument::a_ms_f(a, 0, "SLEEP")?;
             // Was vor der Pause ausgegeben wurde, steht waehrend der Pause da.
             self.flush_out();
@@ -203,7 +203,7 @@ impl<'p> Vm<'p> {
                 return Err(EXIT_REQUEST.into());
             }
             "eprint" => {
-                if a.len() != 1 { return Err(format!("EPRINT: erwartet 1 Argument, erhalten {}", a.len())); }
+                if a.len() != 1 { return Err(crate::vm::falsche_argumente("EPRINT", a.len())); }
                 let text = crate::builtins::str_of(&a[0]);
                 self.flush_out();
                 use std::io::Write;
@@ -654,11 +654,11 @@ impl<'p> Vm<'p> {
                 }
             }
             "shell_code" => {
-                if !a.is_empty() { return Err(format!("SHELL_CODE: erwartet 0 Argumente, erhalten {}", a.len())); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("SHELL_CODE", a.len())); }
                 Value::Int(self.shell_letzter_code)
             }
             "shell_err$" => {
-                if !a.is_empty() { return Err(format!("SHELL_ERR$: erwartet 0 Argumente, erhalten {}", a.len())); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("SHELL_ERR$", a.len())); }
                 Value::str_rc(&self.shell_letzter_fehler)
             }
             "shell_cancel" => { self.shell_auftraege.abbrechen(bi_int(a, 0, "SHELL_CANCEL")?, "SHELL_CANCEL")?; Value::Nil }
@@ -680,11 +680,11 @@ impl<'p> Vm<'p> {
             // WP F -- Angaben zum zuletzt aufgetretenen Fehler. Im CATCH-Zweig
             // gedacht; ausserhalb liefern sie den letzten Stand (0 bzw. "").
             "error_line" => {
-                if !a.is_empty() { return Err("ERROR_LINE: erwartet 0 Argumente".into()); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("ERROR_LINE", a.len())); }
                 Value::Int(self.error_line as i64)
             }
             "error_code$" => {
-                if !a.is_empty() { return Err("ERROR_CODE$: erwartet 0 Argumente".into()); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("ERROR_CODE$", a.len())); }
                 Value::str_rc(&self.error_code)
             }
             "assert" => {
@@ -729,17 +729,17 @@ impl<'p> Vm<'p> {
                 self.assert_werten(ok, meldung)?
             }
             "assert_collect" => {
-                if a.len() != 1 { return Err(format!("ASSERT_COLLECT: erwartet 1 Argument, erhalten {}", a.len())); }
+                if a.len() != 1 { return Err(crate::vm::falsche_argumente("ASSERT_COLLECT", a.len())); }
                 self.assert_sammeln = match &a[0] {
                     Value::Bool(b) => *b,
                     andere => return Err(format!("ASSERT_COLLECT: erwartet BOOLEAN, erhalten {}", andere.type_name())),
                 };
                 Value::Nil
             }
-            "assert_count" => { if !a.is_empty() { return Err("ASSERT_COUNT: erwartet 0 Argumente".into()); } Value::Int(self.assert_geprueft) }
-            "assert_failed" => { if !a.is_empty() { return Err("ASSERT_FAILED: erwartet 0 Argumente".into()); } Value::Int(self.assert_fehler) }
+            "assert_count" => { if !a.is_empty() { return Err(crate::vm::falsche_argumente("ASSERT_COUNT", a.len())); } Value::Int(self.assert_geprueft) }
+            "assert_failed" => { if !a.is_empty() { return Err(crate::vm::falsche_argumente("ASSERT_FAILED", a.len())); } Value::Int(self.assert_fehler) }
             "assert_report" => {
-                if !a.is_empty() { return Err("ASSERT_REPORT: erwartet 0 Argumente".into()); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("ASSERT_REPORT", a.len())); }
                 // Die Bilanz gehoert zu den Nutzdaten (stdout), nicht zu den
                 // Meldungen: sie ist das Ergebnis des Pruefprogramms.
                 let zeile = if self.assert_fehler == 0 {
@@ -752,7 +752,7 @@ impl<'p> Vm<'p> {
                 Value::Int(self.assert_fehler)
             }
             "log_debug" | "log_info" | "log_warn" | "log_error" => {
-                if a.len() != 1 { return Err(format!("{}: erwartet 1 Argument, erhalten {}", name.to_uppercase(), a.len())); }
+                if a.len() != 1 { return Err(crate::vm::falsche_argumente(&name.to_uppercase(), a.len())); }
                 let stufe = match name { "log_debug" => 0u8, "log_info" => 1, "log_warn" => 2, _ => 3 };
                 if stufe >= self.log_schwelle() {
                     let (_, _, _, h, mi, s) = crate::builtins::local_datetime();

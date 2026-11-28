@@ -78,7 +78,7 @@ module.exports = (H) => [
   H.h3("Eine Rekursion ohne Ende"),
 
   H.code(zeilen("kap12/fehler_rekursion.dh")),
-  H.code(["Laufzeitfehler in fehler_rekursion.dh:3: Maximale Aufruftiefe (1000)",
+  H.code(["fehler_rekursion.dh:3: Laufzeitfehler: Maximale Aufruftiefe (1000)",
           "ueberschritten -- unendliche Rekursion?"], { out: true }),
 
   H.p("Die Tiefe wird kleiner, aber niemand fragt, ob sie schon 0 ist. Drachenhauch zählt, wie tief die Aufrufe ineinanderstecken, und hält bei 1000 an — das ist weit mehr, als ein sinnvoller Baum braucht, und viel weniger, als den Rechner in Schwierigkeiten brächte. Die Meldung kommt nach Bruchteilen einer Sekunde."),

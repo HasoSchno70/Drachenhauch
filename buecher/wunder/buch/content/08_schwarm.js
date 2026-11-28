@@ -103,7 +103,7 @@ module.exports = (H) => [
   H.p("Mit den Funken aus Kapitel 5 im Kopf liegt diese Schleife nahe:"),
 
   H.code(zeilen("kap08/fehler_ohne_new.dh")),
-  H.code(["Laufzeitfehler in fehler_ohne_new.dh:15: Methodenaufruf '.bewegen'",
+  H.code(["fehler_ohne_new.dh:15: Laufzeitfehler: Methodenaufruf '.bewegen'",
           "bei NIL-Referenz -- die Variable ist noch NIL: eine Klasse muss mit",
           "NEW angelegt werden (p = NEW Klasse())"], { out: true }),
 
@@ -114,7 +114,7 @@ module.exports = (H) => [
   H.p("Fehlt in umschauen die Zeile mit Self, steht das Programm im ersten Bild:"),
 
   H.code(stueck("kap08/fehler_selbst.dh", "FOR EACH v IN alle", "NEXT")),
-  H.code(["Laufzeitfehler in fehler_selbst.dh:60: Division durch 0"], { out: true }),
+  H.code(["fehler_selbst.dh:60: Laufzeitfehler: Division durch 0"], { out: true }),
 
   H.p("Jeder Vogel findet sich selbst im Feld alle, im Abstand 0. Das ist weniger als NAEHE, und dx / (d * d) teilt durch 0. Ohne die Teilung wäre der Fehler stiller: Der Vogel zählte sich als eigenen Nachbarn mit und zöge den Durchschnitt zu sich hin. Das Teilen durch 0 ist hier ein Glück — es zeigt die Stelle."),
 

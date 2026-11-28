@@ -196,19 +196,19 @@ hand are callback timers from the `timer` module.
 
 | Name | What it does |
 |---|---|
-| `KEY_DOWN(key: Code oder Buchstabe)` | TRUE as long as the key `key` (a `KEY_*` constant or a letter) is held — every frame again. For moving/steering — formerly `KEYPRESSED` |
-| `KEY_HIT(key: Code oder Buchstabe)` | TRUE only in the one frame in which the key goes down. For shooting, jumping, toggling — formerly `KEYHIT` |
-| `KEY_RELEASED(key: Code oder Buchstabe)` | TRUE in the frame in which the key is released — for “charge up and fire on release”, say — formerly `KEYRELEASED` |
-| `KEY_REPEAT(key: Code oder Buchstabe)` | like KEYHIT, but while held it also fires with the system key repeat. For text cursors and quantity input — formerly `KEYREPEAT` |
+| `KEY_DOWN(key: KEY)` | TRUE as long as the key `key` (a `KEY_*` constant or a letter) is held — every frame again. For moving/steering — formerly `KEYPRESSED` |
+| `KEY_HIT(key: KEY)` | TRUE only in the one frame in which the key goes down. For shooting, jumping, toggling — formerly `KEYHIT` |
+| `KEY_RELEASED(key: KEY)` | TRUE in the frame in which the key is released — for “charge up and fire on release”, say — formerly `KEYRELEASED` |
+| `KEY_REPEAT(key: KEY)` | like KEYHIT, but while held it also fires with the system key repeat. For text cursors and quantity input — formerly `KEYREPEAT` |
 | `KEY_WAIT()` | stops until a key arrives and returns its code (-1 if the window is closed) — formerly `WAITKEY` |
-| `MOUSE_DOWN(n: Zahl)` | TRUE if mouse button n is pressed — 0=left, 1=right, 2=middle (raylib order: right before middle!) — formerly `MOUSEBUTTON` |
+| `MOUSE_DOWN(n: NUMBER)` | TRUE if mouse button n is pressed — 0=left, 1=right, 2=middle (raylib order: right before middle!) — formerly `MOUSEBUTTON` |
 | `MOUSE_X()` | current mouse position (in logical pixels) — formerly `MOUSEX` |
 | `MOUSE_Y()` | current mouse position (in logical pixels) — formerly `MOUSEY` |
 | `MOUSE_WHEEL()` | mouse wheel delta since the last call (+ up / − down / 0) — formerly `MOUSEWHEEL` |
 | `MOUSE_WHEEL_X()` | wheel in both axes and as a decimal number; MOUSEWHEEL() only knows the vertical one and rounds — fine … — formerly `MOUSEWHEEL_X` |
 | `MOUSE_WHEEL_Y()` | wheel in both axes and as a decimal number; MOUSEWHEEL() only knows the vertical one and rounds — fine … — formerly `MOUSEWHEEL_Y` |
 | `MOUSE_SET_VISIBLE(on: BOOLEAN)` | show/hide the OS cursor — hide it when the game draws its own crosshair/cursor sprite — formerly `MOUSE_VISIBLE` |
-| `JOYSTICK_DOWN(idx: Zahl, btn: Zahl)` | is the button being held? — formerly `JOYSTICK_BUTTON` |
+| `JOYSTICK_DOWN(idx: NUMBER, btn: NUMBER)` | is the button being held? — formerly `JOYSTICK_BUTTON` |
 | `INPUT_DOWN(action: STRING)` | BOOLEAN — currently pressed — formerly `INPUT_HELD` |
 | `INPUT_HIT(action: STRING)` | BOOLEAN — edge: pressed RIGHT NOW — formerly `INPUT_PRESSED` |
 
@@ -293,7 +293,7 @@ hand are callback timers from the `timer` module.
 | `IMAGE_GET_PIXEL(image, x, y)` | read the pixel colour (&HRRGGBB) at (x, y); -1 for an index outside. Counterpart to PLOT (write) — for … — formerly `GETPIXEL` |
 | `IMAGE_GET_ALPHA(image, x, y)` | opacity at (x, y), 0..255; -1 for an index outside. Needed because GETPIXEL returns a colour, and there … — formerly `GETALPHA` |
 | `FONT_LOAD(path$, size[, chars$])` | load TTF/OTF/TTC → FONT handle (INTEGER); chars$ = script blocks ("kyrillisch, griechisch", "japanisch", … — formerly `LOADFONT` |
-| `FONT_LOAD_IMAGE(image: IMAGE, separator_color: Zahl, first_char: Zahl)` | Loads a pixel font from a PNG in which the characters are set apart by a separator colour — formerly `LOADFONT_IMAGE` |
+| `FONT_LOAD_IMAGE(image: IMAGE, separator_color: NUMBER, first_char: NUMBER)` | Loads a pixel font from a PNG in which the characters are set apart by a separator colour — formerly `LOADFONT_IMAGE` |
 | `FONT_SET(font: INTEGER [, size: INTEGER])` | set the active font; SETFONT(-1) = default font. Without size the size the font was loaded at applies … — formerly `SETFONT` |
 | `SOUND_LOAD(path: STRING)` | load a sample (short effects: WAV, OGG) — formerly `LOADSOUND` |
 | `SOUND_PLAY(s[, loops[, volume]])` | play, default loops=0, volume=1.0 — formerly `PLAYSOUND` |
@@ -400,7 +400,7 @@ hand are callback timers from the `timer` module.
 | `MONEY_NEW(amount)` | from text ("19,99", "1.234,56") or a number — formerly `GELD_NEU` |
 | `MONEY_ABS(g: GELD)` | amount without sign — formerly `GELD_ABS` |
 | `MONEY_CENTS(g: GELD)` | to whole cents, rounded commercially (half up) — formerly `GELD_CENT` |
-| `MONEY_FROM_CENTS(cent: INTEGER)` | from whole cents — formerly `GELD_AUS_CENT` |
+| `MONEY_FROM_CENTS(cents: INTEGER)` | from whole cents — formerly `GELD_AUS_CENT` |
 | `MONEY_ROUND(g: GELD [, digits])` | commercial rounding, 2 places by default — formerly `GELD_RUNDEN` |
 | `MONEY_SPLIT(g: GELD, count)` | split up without losing a cent — formerly `GELD_TEILEN` |
 | `MONEY_TEXT$(g: GELD [, symbol$])` | 19,99 €, symbol selectable — formerly `GELD_TEXT$` |
@@ -427,6 +427,15 @@ hand are callback timers from the `timer` module.
 | `SYSTEM_EXE_PATH$() AS STRING` | path of the running program file — formerly `EXEPATH$` |
 | `CLOUD_LEADERBOARD_SUBMIT(board$, name$, score[, best_low])` | submit a score; best_low = TRUE for "lower is better" — formerly `LEADERBOARD_SUBMIT` |
 | `CLOUD_LEADERBOARD_FETCH(board$, n[, ascending]) AS ARRAY OF TUPLE` | the best n entries as (name$, score) tuples, sorted (descending by default) — formerly `LEADERBOARD_FETCH` |
+| `TILED_LAYER_REMOVE(m, idx)` | remove a layer — formerly `TILED_REMOVE_LAYER` |
+| `TILED_OBJECT_REMOVE(m, layer$, idx)` | remove an object — formerly `TILED_REMOVE_OBJECT` |
+| `TILED_LAYER_MOVE(m, from, to)` | move a layer to another position — formerly `TILED_MOVE_LAYER` |
+| `NET_LISTENER_CLOSE(lst)` | close the listener — formerly `NET_CLOSE_LISTENER` |
+| `WINDOW_GET_TIME()` | like `GET_TIME` — formerly `GET_TIME` |
+| `SPEAK_IS_ACTIVE()` | is an announcement still running or waiting? — formerly `SPEAKING` |
+| `GESTURE_GET$()` | recognized gesture: `tap`, `doubletap`, `hold`, `drag`, `swipe_left`, `swipe_right`, `swipe_up`, `swipe_down`, `pinch_in`, `pinch_out` — `""` if none — formerly `GESTURE$` |
+| `PRINTER_NAMES()` | like `PRINTERS` — formerly `PRINTERS` |
+| `RND_INT(lo, hi)` | random INT in `[lo, hi]` (inclusive) — formerly `RANDINT` |
 
 ### Setting is SET, reading is GET
 
@@ -444,11 +453,11 @@ hand are callback timers from the `timer` module.
 | `AUDIO_SET_PITCH(ch, factor)` | pitch/speed: 1.0 = normal, 2.0 = an octave higher, 0.5 = lower — formerly `AUDIO_PITCH` |
 | `AUDIO_SET_PAN_POS(ch, p)` | set the position directly, 0 = left .. 1 = right (ends a running animation) — formerly `AUDIO_PAN_POS` |
 | `AUDIO_BUS_SET_VOLUME(bus$, vol)` | master volume of a bus (0..1) — formerly `AUDIO_BUS_VOLUME` |
-| `AUDIO_BUS_SET_PAN(bus: STRING, pos: Zahl)` | Moves a whole bus in the stereo image (-1 = left, 0 = centre, +1 = right). — formerly `AUDIO_BUS_PAN` |
+| `AUDIO_BUS_SET_PAN(bus: STRING, pos: NUMBER)` | Moves a whole bus in the stereo image (-1 = left, 0 = centre, +1 = right). — formerly `AUDIO_BUS_PAN` |
 | `SPEAK_SET_RATE(factor)` | rate 0.5 (half as fast) .. 2.0 (double), default 1.0 — formerly `SPEAK_RATE` |
 | `SPRITE_SET_TINT(sp: ?, color: INTEGER)` | colour tint (RGB multiply) — formerly `SPRITE_TINT` |
 | `MODEL_SET_TEXTURE(model, image: IMAGE)` | apply an image as the surface — formerly `MODEL_TEXTURE` |
-| `TEXT_SET_SIZE(size: Zahl)` | font size for subsequent TEXT calls (4–400) — formerly `TEXT_SIZE` |
+| `TEXT_SET_SIZE(size: NUMBER)` | font size for subsequent TEXT calls (4–400) — formerly `TEXT_SIZE` |
 | `MOUSE_SET_LOCK(on: BOOLEAN)` | capture the cursor: hide it + lock it into the window (relative movement) — for first-person/camera mouse … — formerly `MOUSE_LOCK` |
 | `BLEND_SET_MODE(name: STRING)` | blend mode for subsequent draws: "alpha" (default), "add" (additive – glow/light), "mult" (multiplicative – … — formerly `BLEND_MODE` |
 | `GUI_WINDOW_SET_TITLE(win: GUI_WINDOW, title$)` | change the title bar text later (name of the document, "Commands" / "Open file") — formerly `GUI_WINDOW_TITLE` |
@@ -474,6 +483,36 @@ hand are callback timers from the `timer` module.
 | `GUI_WINDOW_IS_CLOSED(win: GUI_WINDOW)` | is the window closed? (a state, not an event of one frame) — formerly `GUI_WINDOW_CLOSED` |
 | `WINDOW_GET_WAIT_EVENTS() AS FLOAT` | how long the window sleeps without an event (ms) — formerly `WINDOW_WAIT_EVENTS` (seconds) |
 | `WINDOW_SET_WAIT_EVENTS(ms)` | wait up to this many ms for an event when idle — formerly `WINDOW_WAIT_EVENTS` (seconds) |
+| `WINDOW_SET_ICON(image: IMAGE)` | like `WINDOW_ICON` — formerly `WINDOW_ICON` |
+| `WINDOW_SET_MIN_SIZE(w, h)` | smallest window size when dragging — formerly `WINDOW_MIN_SIZE` |
+| `WINDOW_SET_MAX_SIZE(w, h)` | largest window size when dragging — formerly `WINDOW_MAX_SIZE` |
+| `WINDOW_SET_OPACITY(value: NUMBER)` | like `WINDOW_OPACITY` — formerly `WINDOW_OPACITY` |
+| `WINDOW_SET_RESIZABLE(flag)` | may the user drag the window's size? (default: no) — formerly `WINDOW_RESIZABLE` |
+| `WINDOW_SET_TOPMOST(flag)` | keep the window always in the foreground — formerly `WINDOW_TOPMOST` |
+| `WINDOW_SET_UNDECORATED(flag)` | window frame/title bar off (`TRUE`) / on (`FALSE`) — formerly `WINDOW_UNDECORATED` |
+| `GUI_WINDOW_SET_RESIZABLE(win, flag)` | resizable by the lower-right grip (default: off) — formerly `GUI_WINDOW_RESIZABLE` |
+| `GUI_WINDOW_SET_CLOSABLE(win, flag)` | show a close button (default: off) — formerly `GUI_WINDOW_CLOSABLE` |
+| `GUI_WINDOW_SET_MODAL(win, on)` | make one of **your own** windows modal: everything else lies behind the overlay and accepts no input — formerly `GUI_WINDOW_MODAL` |
+| `GUI_WINDOW_SET_ZOOM(win, factor)` | draw a window in design mode magnified (0.25 to 4): the position stays, the area grows. Geometry seen from outside stays unmagnified, `GUI_HIT_TEST` and `GUI_WINDOW_AT` convert the mouse back. Drawing goes through an intermediate surface that is magnified smoothly — text is somewhat soft at 150–200 %. Outside design mode it is an error (the window would accept input, and the mouse would miss) — formerly `GUI_WINDOW_ZOOM` |
+| `TEXT_SET_STYLE(style$)` | style for subsequent `TEXT` calls: `fett` (bold), `kursiv` (italic), `unterstrichen` (underlined), `durchgestrichen` (strikethrough), joined with `+` (`"fett+unterstrichen"`); `"normal"` switches back — formerly `TEXT_STYLE` |
+| `TEXT_SET_SPACING(px)` | letter spacing for TTF (native) — formerly `TEXT_SPACING` |
+| `MOUSE_SET_CURSOR(form$)` | pointer shape: `default`, `ibeam`, `crosshair`, `hand`, `resize_ew`, `resize_ns`, `resize_nwse`, `resize_nesw`, `resize_all`, `not_allowed`, plus `warten` (wait), `arbeitet` (busy), `hilfe` (help) (under Windows the real system pointers, the hourglass spins), `kopieren` (copy), `stift` (pen), `pipette` (eyedropper) and your own from `MOUSE_CURSOR_NEW`; stays in place and takes precedence over the gui, `auto` hands the pointer back to the gui — formerly `MOUSE_CURSOR` |
+| `MOUSE_SET_OFFSET(x, y)` | offset added to the mouse position before `MOUSE_SCALE` applies — when the picture sits offset in the window — formerly `MOUSE_OFFSET` |
+| `MOUSE_SET_SCALE(sx, sy)` | scale for the mouse position: `MOUSEX()` = (raw + offset) · sx — when a small picture is shown enlarged; 1 = as before — formerly `MOUSE_SCALE` |
+| `GUI_MENU_SET_TEXT(item, label$)` | change the label ("Pause" / "Continue") — formerly `GUI_MENU_TEXT` |
+| `GUI_MENU_SET_ICON(item, image)` | icon to the left of the text (name of a built-in icon or texture handle as with `GUI_ICON_BUTTON`, -1 removes it) — formerly `GUI_MENU_ICON` |
+| `GUI_MENU_SET_SHORTCUT(item, shortcut$)` | set a shortcut or remove it with `""` — formerly `GUI_MENU_SHORTCUT` |
+| `GUI_LISTBOX_SET_COLOR(lb: GUI_WIDGET, i, color)` | like `GUI_LISTBOX_COLOR` — formerly `GUI_LISTBOX_COLOR` |
+| `GUI_LISTBOX_SET_ICON(lb, i, image)` | icon and text colour per entry (-1 = none / theme) — formerly `GUI_LISTBOX_ICON` |
+| `GUI_LISTBOX_SET_TIP(lb, i, text$)` | tooltip per entry. Without one, an entry that does not fit the row (it ends with "...") shows its whole text when hovered — formerly `GUI_LISTBOX_TIP` |
+| `AUDIO_SET_CHANNEL_COUNT(n)` | remembers the number for `AUDIO_NUM_CHANNELS` -- **limits nothing**: Kira plays as many sounds at once as are started (a leftover from the mixer era) — formerly `AUDIO_SET_NUM_CHANNELS` |
+| `PDF_SET_COLOR(p, color)` | `RGB(…)` — applies to text, strokes and fills; a colour with opacity is an error (`PDF_OPACITY` sets that) — formerly `PDF_COLOR` |
+| `PDF_SET_FONT(p, font$, size_pt)` | font and size — formerly `PDF_FONT` |
+| `PDF_SET_OPACITY(p, opacity)` | opacity 0..1 for everything that follows (watermarks) — formerly `PDF_OPACITY` |
+| `GUI_GET_SCALE()` | current scale — formerly `GUI_SCALE_GET` |
+| `GUI_GET_FONT()` | `(font, groesse)` of the own font, `(-1, 0)` without — formerly `GUI_FONT_GET` |
+| `MOUSE_GET_CURSOR$()` | the pointer shape currently in effect (the program's, otherwise the gui's, otherwise `default`) — formerly `MOUSE_CURSOR_GET$` |
+| `LIGHTING_ENABLE()` | switch lighting on (once; there is no counterpart for switching it off) — formerly `LIGHT_ENABLE` |
 
 ### Counting, done, receiving: `_COUNT`, `_LEN`, `_DONE`, `_NEXT`
 
@@ -511,3 +550,9 @@ hand are callback timers from the `timer` module.
 | `PHYS3D_BODY_FREE(w, idx)` | take a body out of the world — formerly `PHYS3D_REMOVE` |
 | `BT_CLOSE(handle)` | close the connection (like DB_CLOSE, NET_CLOSE) — formerly `BT_DISCONNECT` |
 | `MQTT_CLOSE(handle)` | close the connection (like DB_CLOSE, NET_CLOSE) — formerly `MQTT_DISCONNECT` |
+| `PDF_FREE(p)` | free the memory — formerly `PDF_CLOSE` |
+| `XLSX_FREE(x)` | free memory — formerly `XLSX_CLOSE` |
+| `SMTP_FREE(m)` | free the memory — formerly `SMTP_CLOSE` |
+| `DB_RESULT_FREE(r)` | release a result if you do not read it to the end — formerly `DB_CLOSE_RESULT` |
+| `HTTPD_CLOSE(s)` | stop the server — formerly `HTTPD_STOP` |
+| `WS_SERVER_CLOSE(server)` | close the server (accepted connections stay) — formerly `WS_STOP` |

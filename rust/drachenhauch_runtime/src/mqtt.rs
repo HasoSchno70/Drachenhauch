@@ -266,8 +266,8 @@ pub fn connect(
     wille: Option<&Wille>,
     ca: Option<&str>,
 ) -> Result<Client, String> {
-    if !(0..=65535).contains(&port) {
-        return Err(format!("MQTT_CONNECT: Port {} ausserhalb 0..65535", port));
+    {
+        crate::argument::port(port, "MQTT_CONNECT", false)?;
     }
     let (host, tls) = ziel_lesen(host);
     let host = host.as_str();

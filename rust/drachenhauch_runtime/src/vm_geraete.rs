@@ -795,7 +795,7 @@ impl<'p> Vm<'p> {
         use crate::webcam;
         let v = match name {
             "webcam_devices" => {
-                if !a.is_empty() { return Err(format!("WEBCAM_DEVICES: erwartet keine Argumente, erhalten {}", a.len())); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("WEBCAM_DEVICES", a.len())); }
                 let namen = webcam::geraete()?;
                 let n = namen.len() as i64;
                 let mut arr = crate::value::DhArray::new("string".to_string(), vec![n], || Value::str_rc(""));
@@ -881,7 +881,7 @@ impl<'p> Vm<'p> {
             Ok(arr)
         }
         fn keine_args(a: &[Value], f: &str) -> R<()> {
-            if a.is_empty() { Ok(()) } else { Err(format!("{}: erwartet keine Argumente, erhalten {}", f, a.len())) }
+            if a.is_empty() { Ok(()) } else { Err(crate::vm::falsche_argumente(f, a.len())) }
         }
         // Was nur mit laufendem Eingang einen Sinn hat: ohne ihn waere eine
         // stille Null von "es ist leise" nicht zu unterscheiden.
@@ -974,7 +974,7 @@ impl<'p> Vm<'p> {
             }
             "mic_record_save" => {
                 let pfad = bi_str(a, 0, "MIC_RECORD_SAVE")?.to_string();
-                if a.len() > 1 { return Err(format!("MIC_RECORD_SAVE: erwartet 1 Argument, erhalten {}", a.len())); }
+                if a.len() > 1 { return Err(crate::vm::falsche_argumente("MIC_RECORD_SAVE", a.len())); }
                 let rate = lauf!("MIC_RECORD_SAVE").rate;
                 let werte = mic::aufnahme_nehmen()
                     .ok_or("MIC_RECORD_SAVE: es laeuft keine Aufnahme -- erst MIC_RECORD_START")?;

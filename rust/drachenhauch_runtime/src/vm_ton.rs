@@ -524,22 +524,22 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "speak_stop" => {
-                if !a.is_empty() { return Err("SPEAK_STOP: erwartet keine Argumente".into()); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("SPEAK_STOP", a.len())); }
                 if let Some(au) = self.audio.as_mut() { self.sprecher.stopp(au); }
                 Value::Nil
             }
             "speaking" => {
-                if !a.is_empty() { return Err("SPEAKING: erwartet keine Argumente".into()); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("SPEAKING", a.len())); }
                 Value::Bool(self.sprecher.spricht())
             }
             "speak_wait" => {
-                if !a.is_empty() { return Err("SPEAK_WAIT: erwartet keine Argumente".into()); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("SPEAK_WAIT", a.len())); }
                 if let Some(au) = self.audio.as_mut() { self.sprecher.warten(au); }
                 Value::Nil
             }
             "speak_voice" => { self.sprecher.stimme_setzen(&gs(a, 0, "SPEAK_VOICE")?)?; Value::Nil }
             "speak_voices" => {
-                if !a.is_empty() { return Err("SPEAK_VOICES: erwartet keine Argumente".into()); }
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("SPEAK_VOICES", a.len())); }
                 let namen = self.sprecher.stimmen()?;
                 let n = namen.len() as i64;
                 let mut arr = DhArray::new("string".to_string(), vec![n], || Value::str_rc(""));

@@ -105,14 +105,14 @@ DIM x AS INTEGER
 DIM y AS INTEGER
 (x, y) = 42
 --- fehler
-UNPACK_TUPLE: Erwartet TUPLE, erhalten INTEGER
+Tupel entpacken: rechts steht kein TUPLE, sondern INTEGER
 
 === destructure non tuple throws (2)
 DIM x AS INTEGER
 DIM y AS INTEGER
 (x, y) = 42
 --- fehler
-UNPACK_TUPLE: Erwartet TUPLE, erhalten INTEGER
+Tupel entpacken: rechts steht kein TUPLE, sondern INTEGER
 
 === function returns tuple (1)
 FUNCTION minmax(a AS INTEGER, b AS INTEGER) AS TUPLE

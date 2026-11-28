@@ -94,7 +94,7 @@ module.exports = (H) => [
   H.h3("Ein Schlüssel, den es als Spalte nicht gibt"),
 
   H.code(stueck("kap05/fehler_spalte.dh", "GUI_BIND(titel", "PRINT GUI_FORM_SAVE")),
-  H.code(["Laufzeitfehler in fehler_spalte.dh:14: GUI_FORM_SAVE: table eintrag",
+  H.code(["fehler_spalte.dh:14: Laufzeitfehler: GUI_FORM_SAVE: table eintrag",
           "has no column named name"], { out: true }),
 
   H.p("GUI_FORM_SAVE baut sein SQL aus den Schlüsseln. Heißt ein Schlüssel anders als die Spalte, kennt die Datenbank die Spalte nicht, und sie sagt es auf Englisch: Die Tabelle eintrag hat keine Spalte name. Der Schlüssel ist darum immer genau der Spaltenname."),

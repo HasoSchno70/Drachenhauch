@@ -257,7 +257,7 @@ fn verbinden(host: &str, port: u16, fn_: &str) -> Result<TcpStream, String> {
 
 pub fn tcp(host: &str, port: i64, einheit: i64) -> Result<Geraet, String> {
     const F: &str = "MODBUS_TCP";
-    if !(1..=65535).contains(&port) { return Err(format!("{}: Port {} ausserhalb 1..65535", F, port)); }
+    crate::argument::port(port, F, false)?;
     let einheit = einheit_pruefen(einheit, F)?;
     let s = verbinden(host, port as u16, F)?;
     Ok(Geraet { leitung: Leitung::Tcp(s), rtu: false, einheit, zeitgrenze: Duration::from_millis(1000), kennung: 0 })

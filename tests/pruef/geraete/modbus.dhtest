@@ -214,7 +214,7 @@ probe("feld")
 probe("wert")
 probe("handle")
 --- erwartet
-MODBUS_TCP: Port 0 ausserhalb 1..65535
+MODBUS_TCP: Port 0 liegt ausserhalb 1..65535 -- 0 (das System waehlt) geht nur beim Lauschen
 MODBUS_TCP: Geraeteadresse 300 ausserhalb 0..255
 MODBUS_RTU: "tcp:127.0.0.1" ist kein Netzziel -- so: "tcp:192.168.1.60:502"
 MODBUS_RTU: Format "8X1" -- so: "8N1", "8E1", "8O1", "8N2"

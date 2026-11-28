@@ -168,6 +168,9 @@ Ohne Muster (`""`) kommt die Normalform heraus, genau wie bei `ZEIT_TEXT$`.
 
 **Die Schreibweise von C, Python und PHP geht auch:** `%Y` `%m` `%d` `%H` `%M`
 `%S`, dazu `%y` (Jahr zweistellig), `%a`/`%A` (Wochentag kurz/lang) und `%%`.
+Die Wochentage (`WT`, `WTAG`, `%a`, `%A`) folgen der Sprache der Laufzeit wie
+der Kalender der gui: auf einem englischen System `Th`/`Thursday` statt
+`Do`/`Donnerstag`.
 `ZEIT_FORMAT$(a, "%Y-%m-%d %H:%M:%S")` ist dasselbe wie die Normalform. Ein
 `%`-Platzhalter, den es nicht gibt (`%j`), ist ein **Fehler** -- bis 2026.30
 kam er wörtlich wieder heraus, und eine CSV-Datei bekam in jeder Zeile den
