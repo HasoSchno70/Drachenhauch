@@ -374,12 +374,18 @@ WHILE leer < 5 AND MILLIS() - t0 < 20000
         NET_SEND(s, BUFFER_FROM_HEX("E02A03"))
         gemeldet = TRUE
     END IF
+    ' PROCESS_READ$ liefert, was seit dem letzten Abruf kam -- unter Last
+    ' mehrere Zeilen auf einmal ("Oeffne ..." samt "Firmware: ..."), darum
+    ' Zeile fuer Zeile filtern.
     DIM z AS STRING : z = PROCESS_READ$(p)
     IF z = "" THEN
         IF NOT PROCESS_RUNNING(p) THEN leer = leer + 1
         SLEEP(10)
-    ELSEIF INSTR(z, "Oeffne") < 0 THEN
-        aus = aus + TRIM$(z) + CHR$(10)
+    ELSE
+        DIM zeile AS STRING
+        FOR EACH zeile IN SPLIT$(REPLACE$(z, CHR$(13), ""), CHR$(10))
+            IF TRIM$(zeile) <> "" AND INSTR(zeile, "Oeffne") < 0 THEN aus = aus + TRIM$(zeile) + CHR$(10)
+        NEXT
     END IF
 WEND
 PRINT aus;
