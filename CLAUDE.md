@@ -115,7 +115,7 @@ Neuer Builtin:
 
 Module sind in `rust/drachenhauch_runtime/src/<modul>.rs` implementiert, Dispatch
 in `vm.rs` (`familie_rufen`) und `try_<modul>` im passenden `vm_*.rs`, externe
-Typen + ihr Default in `vm.rs`/`value.rs`. Eine Methode in einer Teildatei ist
+Typen in `vm.rs`/`value.rs`, ihre Vorgabe in `model.rs` (`neutrales_element`). Eine Methode in einer Teildatei ist
 `pub(super)`, damit `vm.rs` und die Geschwister sie sehen (ebenso bei `gui_*.rs`).
 Neues Modul: `.rs` schreiben, im Dispatch einhängen, den Namen in
 `preprocess.rs` MODULES ergänzen (sonst kennt der Preprocessor `IMPORT "modul"`

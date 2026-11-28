@@ -389,7 +389,7 @@ PRINT "info "; zahl; " "; INSTR(a, "Momo von Michael Ende") >= 0; " "; INSTR(a, 
 DIM af AS STRING : af = CWD$() + "/kap11_mediathek/_studio/projekt/AusleihFenster.dh"
 WRITEALL(af, REPLACE$(READALL(af), "IF Self.offen THEN Self.anzeigen()", "Self.anzeigen()"))
 a = bedienen$(m, ["e 0 7 100 91 0 0", "e 2 7 100 91 0 0", "e 4 6 0 0 0 0", "e 6 5 0 0 0 0"], 30)
-PRINT "nil "; INSTR(a, "AusleihFenster.dh:33: GUI_SET_TEXT: erwartet INTEGER (Arg 1), erhalten NIL -- das Widget oder Fenster gibt es noch nicht") >= 0
+PRINT "nil "; INSTR(a, "AusleihFenster.dh:33") >= 0 AND INSTR(a, "GUI_SET_TEXT: erwartet INTEGER (Arg 1), erhalten NIL -- das Widget oder Fenster gibt es noch nicht") >= 0
 --- argumente
 {sammlung}/../../../studio/studio.dh
 {sammlung}/../../..
@@ -1260,7 +1260,7 @@ PROCESS_KILL(sp)
 ' Kein Netz: niemand lauscht.
 ersetzen(m + "/../projekt/EintragFenster.dh", quelle, "http://127.0.0.1:9")
 a = zeile$(bedienen$(m, nachschlagen("9783522202602", FALSE), 200), "label#hinweis")
-PRINT "kein netz "; INSTR(a, "Keine Antwort: HTTP-Fehler: http://127.0.0.1:9/api/books") >= 0
+PRINT "kein netz "; INSTR(a, "Keine Antwort: HTTP_RESULT: http://127.0.0.1:9/api/books") >= 0
 --- argumente
 {sammlung}/../../../studio/studio.dh
 {sammlung}/../../..

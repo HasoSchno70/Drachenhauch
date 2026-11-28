@@ -194,7 +194,7 @@ DIM z AS STRING
 FOR EACH z IN slAnfang(log, "laufzeitfehler ")
     PRINT z
 NEXT
-FOR EACH z IN slAnfang(log, "ausgabe Laufzeitfehler")
+FOR EACH z IN slAnfang(log, "ausgabe projekt/App.dh")
     PRINT z
 NEXT
 --- argumente

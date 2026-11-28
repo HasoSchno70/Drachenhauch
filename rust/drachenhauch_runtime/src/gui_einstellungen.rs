@@ -322,6 +322,10 @@ impl Gui {
         let h = Self::enc_widget(wi, idx);
         for (k, v) in m {
             if let Some(x) = v.as_f64() {
+                // Was der Lader schon gesetzt hat (Textbereich `formatiert`
+                // samt Stilen), nicht noch einmal -- ein zweites Setzen baute
+                // die Stile neu und verlor die Formate.
+                if self.einstellung_get(art, h, k).is_ok_and(|ist| ist == x) { continue; }
                 self.einstellung_set(art, h, k, x).map_err(|e| format!("GUI_LOAD: {}", e))?;
             }
         }

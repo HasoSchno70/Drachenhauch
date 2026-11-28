@@ -119,7 +119,7 @@ SUB aufnehmen()
     ' >>> neu
     DIM z AS INTEGER : z = zeile_anhaengen(neu)
     ' <<< neu
-    GUI_TABLE_SET_SELECTED(tabelle, z)
+    GUI_TABLE_SET_SELECTED(tabelle, IIF(z < GUI_TABLE_ROW_COUNT(tabelle), z, -1))
     GUI_SET_TEXT(status, STR$(LEN(mediathek)) + " Einträge")
     GUI_SET_TEXT(titel, "")
     GUI_SET_TEXT(urheber, "")
