@@ -6814,19 +6814,6 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     /// sichern (`AUDIO_SAVE_WAV`), Bild bis hierher gar nicht -- `SAVESCREENSHOT`
     /// sichert den BILDSCHIRM, nicht ein Bild.
     pub fn image_save(&mut self, idx: i64, pfad: &str, ohne_alpha: bool) -> Result<(), String> {
-        const ENDUNGEN: [&str; 4] = ["png", "bmp", "jpg", "tga"];
-        let endung = std::path::Path::new(pfad).extension()
-            .and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
-        if !ENDUNGEN.contains(&endung.as_str()) {
-            return Err(std::format!(
-                "IMAGE_SAVE: '{}' -- die Endung entscheidet ueber das Format, moeglich sind {}",
-                pfad, ENDUNGEN.join(", ")));
-        }
-        // Ob die Datei vorher schon da war, muss VOR dem Schreiben feststehen:
-        // die Bindung wirft raylibs Erfolgs-Flag weg (`export_image` liefert
-        // `()`), es bleibt also nur, hinterher an der Datei nachzusehen -- und
-        // eine stehengebliebene alte Datei sonst als Erfolg zu lesen.
-        let vorher = std::fs::metadata(pfad).ok().map(|m| (m.len(), m.modified().ok()));
         let img = self.src_image(idx, "IMAGE_SAVE")?;
         if ohne_alpha {
             // Ohne Deckkraft-Kanal (RGB): Druckdienste lehnen ein PNG mit
@@ -6835,16 +6822,9 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
             // legt das Bild vorher mit IMAGE_DRAW_IMAGE auf ein deckendes.
             let mut kopie = img.clone();
             kopie.set_format(raylib::consts::PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8);
-            kopie.export_image(pfad);
+            bild_schreiben(&kopie, pfad, "IMAGE_SAVE")
         } else {
-            img.export_image(pfad);
-        }
-        match std::fs::metadata(pfad) {
-            Ok(m) if m.len() > 0
-                && Some((m.len(), m.modified().ok())) != vorher => Ok(()),
-            _ => Err(std::format!(
-                "IMAGE_SAVE: '{}' liess sich nicht schreiben (Verzeichnis vorhanden? schreibbar?)",
-                pfad)),
+            bild_schreiben(&img, pfad, "IMAGE_SAVE")
         }
     }
 
@@ -7982,7 +7962,7 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     pub fn fps(&self) -> i64 { self.rl.get_fps() as i64 }
     pub fn set_target_fps(&mut self, n: i64) { self.rl.set_target_fps(n.max(0) as u32); }
     pub fn set_window_title(&mut self, title: &str) { self.titel = title.to_string(); self.rl.set_window_title(&self.thread, title); }
-    pub fn save_screenshot(&mut self, path: &str) { self.write_screenshot(path); }
+    pub fn save_screenshot(&mut self, path: &str) -> Result<(), String> { self.write_screenshot(path, "SAVESCREENSHOT") }
 
     /// Schreibt einen Screenshot robust unter `path` (relativ = zum cwd).
     /// raylibs `take_screenshot` stellt intern `CORE.Storage.basePath` voran und
@@ -8042,7 +8022,9 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         let abs = if p.is_absolute() { p.to_path_buf() }
                   else { std::env::current_dir().map(|d| d.join(p)).unwrap_or_else(|_| p.to_path_buf()) };
         let abs = crate::strip_extended_prefix(abs);
-        blatt.export_image(&abs.to_string_lossy());
+        if let Err(e) = bild_schreiben(&blatt, &abs.to_string_lossy(), "DHRT_CONTACT") {
+            eprintln!("{}", crate::meldung::t(&e));
+        }
     }
 
     // --- GFX_PUSH / GFX_POP ------------------------------------------------
@@ -8134,7 +8116,7 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     /// Wie tief ist der Stapel? (Zum Pruefen im Test und fuer Fehlersuche.)
     pub fn gfx_depth(&self) -> i64 { self.gfx_stack.len() as i64 }
 
-    fn write_screenshot(&mut self, path: &str) {
+    fn write_screenshot(&mut self, path: &str, befehl: &str) -> Result<(), String> {
         let p = std::path::Path::new(path);
         let abs = if p.is_absolute() {
             p.to_path_buf()
@@ -8143,7 +8125,9 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         };
         let abs = crate::strip_extended_prefix(abs);
         let img = self.rl.load_image_from_screen(&self.thread);
-        img.export_image(&abs.to_string_lossy());
+        // Die Meldung nennt den Pfad, wie das Programm ihn schrieb.
+        bild_schreiben(&img, &abs.to_string_lossy(), befehl)
+            .map_err(|e| e.replace(&*abs.to_string_lossy(), path))
     }
     /// SET_FULLSCREEN(an) -- Vollbild an/aus, OHNE raylibs `toggle_fullscreen()`
     /// (exklusiver Video-Mode-Wechsel): der ist auf manchen Setups unzuverlaessig
@@ -9171,7 +9155,9 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         // Headless-Screenshot beim Erreichen der Frame-Grenze.
         if let (Some(mx), Some(path), false) = (self.max_frames, self.screenshot.clone(), self.shot_taken) {
             if self.frame_count >= mx {
-                self.write_screenshot(&path);
+                if let Err(e) = self.write_screenshot(&path, "DHRT_SCREENSHOT") {
+                    eprintln!("{}", crate::meldung::t(&e));
+                }
                 self.shot_taken = true;
                 // `dhrt bild`: das Bild ist gesichert, mehr war nicht verlangt.
                 // Ohne das liefe ein Programm, das nicht nach QUITREQUESTED
@@ -11628,4 +11614,31 @@ pub fn torus_fuer_raylib(radius: f32, dicke: f32) -> (f32, f32) {
 pub fn knoten_fuer_raylib(radius: f32, dicke: f32) -> (f32, f32) {
     let groesse = radius / 0.85;
     ((dicke / (0.2 * groesse)).clamp(0.5, 1.0), groesse)
+}
+
+/// Ein Bild in eine Datei schreiben -- EIN Weg fuer IMAGE_SAVE,
+/// SAVESCREENSHOT, `DHRT_SCREENSHOT` und den Kontaktbogen. Die Endung
+/// entscheidet ueber das Format; ob es geklappt hat, sagt nur die Datei
+/// selbst (die Bindung wirft raylibs Erfolgs-Flag weg, `export_image` liefert
+/// `()`), darum wird VOR dem Schreiben festgehalten, was vorher da war -- eine
+/// stehengebliebene alte Datei gilt sonst als Erfolg. Bis 2026.54 schwieg
+/// SAVESCREENSHOT bei fehlendem Ordner und bei `.gif` (Bericht 2, C6).
+fn bild_schreiben(img: &Image, pfad: &str, befehl: &str) -> Result<(), String> {
+    const ENDUNGEN: [&str; 4] = ["png", "bmp", "jpg", "tga"];
+    let endung = std::path::Path::new(pfad).extension()
+        .and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if !ENDUNGEN.contains(&endung.as_str()) {
+        return Err(std::format!(
+            "{}: '{}' -- die Endung entscheidet ueber das Format, moeglich sind {}",
+            befehl, pfad, ENDUNGEN.join(", ")));
+    }
+    let vorher = std::fs::metadata(pfad).ok().map(|m| (m.len(), m.modified().ok()));
+    img.export_image(pfad);
+    match std::fs::metadata(pfad) {
+        Ok(m) if m.len() > 0
+            && Some((m.len(), m.modified().ok())) != vorher => Ok(()),
+        _ => Err(std::format!(
+            "{}: '{}' liess sich nicht schreiben (Verzeichnis vorhanden? schreibbar?)",
+            befehl, pfad)),
+    }
 }

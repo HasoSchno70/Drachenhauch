@@ -231,6 +231,23 @@ die Reste aus `docs/intern/inkonsistenzen-runtime.md`, Zweig
 * `daten/builtin_index.json` hat kein Feld `kind` und kein `count` mehr
   (niemand las sie; `kind` passte nicht zu `module`).
 
+**Zweite Prüfrunde** (`docs/intern/inkonsistenzen-runtime-2.md`)
+
+* `FORMAT$` mit `%d`/`%i` nimmt eine Zahl nach der Regel aller INTEGER-
+  Argumente: 2.0 geht, 2.7 ist ein Fehler („erwartet INTEGER, erhalten FLOAT
+  2.7“) wie schon bei `%x`. Bis 2026.54 schnitt `%d` still auf 2 ab; ein
+  BOOLEAN meldet sich jetzt ebenso („erwartet INTEGER, erhalten BOOLEAN“
+  statt „%d erwartet Zahl“).
+* `TILED_TILESET_TILES` mit einer Nummer außerhalb ist ein Fehler wie bei
+  `TILED_TILESET_IMAGE` (vorher lieferte -5 still Tileset 0 und 99 still 0);
+  `TILED_TILESET_FIRSTGID` nennt dabei die Nummer und den Bereich.
+* `SAVESCREENSHOT` meldet einen fehlenden Ordner und eine Endung, die es
+  nicht schreiben kann (`.gif`), wie `IMAGE_SAVE` -- bis 2026.54 schwieg es,
+  die Datei entstand nicht. `DHRT_SCREENSHOT` und der Kontaktbogen
+  (`DHRT_CONTACT`) schreiben in diesen Fällen eine Warnung auf stderr.
+* Der Sprachserver übersteht eine URI mit einer kaputten Prozent-Folge vor
+  einem Umlaut (`%aÄ`); bis 2026.54 beendete sie `dhrt lsp`.
+
 ## Neu
 
 * `GUI_TREE_COUNT`, `GUI_TREE_SET_LABEL`, `GUI_TREE_REMOVE`,

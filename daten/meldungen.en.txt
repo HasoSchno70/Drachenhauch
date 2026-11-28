@@ -1308,7 +1308,8 @@ IMAGE_CHANNEL: der Kanal ist 0 (rot), 1 (gruen), 2 (blau) oder 3 (Deckkraft), ni
 IMAGE_CHANNEL: raylib hat kein Bild geliefert	IMAGE_CHANNEL: raylib returned no image
 IMAGE_DRAW_IMAGE: Quellbreite und -hoehe muessen > 0 sein	IMAGE_DRAW_IMAGE: source width and height must be > 0
 IMAGE_SAVE_GIF: Bildgroesse {}x{} geht nicht	IMAGE_SAVE_GIF: image size {}x{} does not work
-IMAGE_SAVE: '{}' liess sich nicht schreiben (Verzeichnis vorhanden? schreibbar?)	IMAGE_SAVE: '{}' could not be written (does the folder exist? is it writable?)
+{}: '{}' liess sich nicht schreiben (Verzeichnis vorhanden? schreibbar?)	{}: '{}' could not be written (does the folder exist? is it writable?)
+{}: '{}' -- die Endung entscheidet ueber das Format, moeglich sind {}	{}: '{}' -- the extension decides the format, possible are {}
 LOAD_ASSETS: Manifest nicht gefunden: {}	LOAD_ASSETS: manifest not found: {}
 LOAD_ASSETS: Pfad muss STRING sein	LOAD_ASSETS: path must be a STRING
 ATLAS_LOAD: Manifest nicht gefunden: {}	ATLAS_LOAD: manifest not found: {}
