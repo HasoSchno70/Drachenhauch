@@ -18,6 +18,9 @@ DIM namen AS ARRAY OF STRING : namen = ["--fehlende", "len", "db_open", "screen"
 PRINT "mini: "; REPLACE$(TRIM$(lauf$(mini$(), namen)), CHR$(10), " ")
 PRINT "konsole: "; REPLACE$(TRIM$(lauf$(konsole$(), namen)), CHR$(10), " ")
 PRINT "spiel: "; REPLACE$(TRIM$(lauf$(spiel$(), namen)), CHR$(10), " ")
+' Die volle Laufzeit der CI ist ohne Hardware gebaut: dort fehlt firmata_ports
+' zu Recht. Gefragt wird sie nur, wenn diese Laufzeit seriell kann.
+IF NOT MODULE_AVAILABLE("serial") THEN ARRAY_POP(namen)
 PRINT "voll: ["; TRIM$(lauf$(EXEPATH$(), namen)); "]"
 --- datei lauf.dh
 IMPORT "{sammlung}/../_hilfen/schlanklauf.dh"

@@ -1255,10 +1255,8 @@ pub fn meldungen_offen(wurzel: &Path) -> Vec<(String, usize, String)> {
     for p in pfade {
         let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         if auslassen.contains(&name.as_str()) { continue; }
-        let Ok(mut text) = std::fs::read_to_string(&p) else { continue };
-        // Ab dem ersten Testmodul (`mod tests`, `mod ein_weg_zum_lesen` ...)
-        // stehen keine Meldungen mehr.
-        if let Some(i) = text.find("#[cfg(test)]\nmod ") { text.truncate(i); }
+        let Ok(text) = std::fs::read_to_string(&p) else { continue };
+        let text = ohne_testmodule(&text);
         let mut gesehen: HashSet<String> = HashSet::new();
         for (zeile, lit) in rust_literale_mit_zeile(&text) {
             if lit.contains('\n') || lit.chars().count() < 12 || !lit.contains(' ') { continue; }
@@ -1286,6 +1284,17 @@ pub fn meldungen_offen(wurzel: &Path) -> Vec<(String, usize, String)> {
         }
     }
     aus
+}
+
+/// Der Quelltext bis zum ersten Testmodul (`#[cfg(test)]` vor `mod tests`,
+/// `mod ein_weg_zum_lesen` ...): danach stehen keine Meldungen mehr. Die
+/// Zeilenenden werden vorher LF -- ein Windows-Klon mit `core.autocrlf`
+/// (der CI-Laeufer) hat CRLF, und dann fand die Suche das Testmodul nicht
+/// und hielt Texte aus Tests fuer Meldungen.
+fn ohne_testmodule(text: &str) -> String {
+    let mut t = text.replace("\r\n", "\n");
+    if let Some(i) = t.find("#[cfg(test)]\nmod ") { t.truncate(i); }
+    t
 }
 
 /// Sieht das Literal wie eine ganze Meldung aus? Der Befehl (oder ein
@@ -1323,6 +1332,17 @@ fn rust_literale_mit_zeile(text: &str) -> Vec<(usize, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn testmodule_auch_mit_crlf_abgeschnitten() {
+        let lf = "fn a() { f(\"X: Meldung\") }\n#[cfg(test)]\nmod tests {\n    g(\"Y: aus dem Test\")\n}\n";
+        let crlf = lf.replace('\n', "\r\n");
+        for t in [lf.to_string(), crlf] {
+            let ohne = ohne_testmodule(&t);
+            assert!(ohne.contains("X: Meldung"));
+            assert!(!ohne.contains("aus dem Test"), "{:?}", ohne);
+        }
+    }
 
     #[test]
     fn literale_und_stuecke() {
