@@ -69,7 +69,7 @@ DIM s AS SPRITE
 s = SPRITE_NEW(img, 16, 16)
 SPRITE_PLAY(s, "fly")
 --- fehler
-SPRITE: unbekannte Animation 'fly' (definiert: keine)
+SPRITE_PLAY: unbekannte Animation 'fly' (definiert: keine)
 
 === walk loops
 IMPORT "sprite"

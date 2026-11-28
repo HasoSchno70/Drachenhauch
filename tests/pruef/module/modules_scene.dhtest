@@ -166,7 +166,7 @@ ok
 IMPORT "scene"
 SCENE_SET_INT("x", 1)
 --- fehler
-Scene-Stack ist leer - SCENE_PUSH oder SCENE_SWITCH zuerst
+SCENE_SET_INT: keine Szene offen -- erst SCENE_PUSH oder SCENE_SWITCH
 
 === data does not leak between scenes
 IMPORT "scene"

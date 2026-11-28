@@ -169,7 +169,7 @@ impl Gui {
     /// GUI_FORM_GET: alle gebundenen Werte eines Formulars, als Text.
     pub fn form_get(&self, win: i64, form: &str) -> Result<Vec<(String, String)>, String> {
         let wi = win as usize;
-        self.windows.get(wi).ok_or("GUI_FORM_GET: erwartet GUI_WINDOW")?;
+        self.windows.get(wi).ok_or_else(|| crate::handle::ungueltig("GUI_FORM_GET", "GUI_WINDOW", wi as i64))?;
         Ok(self.form_widgets(wi, form).into_iter()
             .map(|(k, i)| (k, self.wert_text(&self.windows[wi].widgets[i]))).collect())
     }
@@ -177,7 +177,7 @@ impl Gui {
     #[cfg_attr(not(feature = "db"), allow(dead_code))]
     pub fn form_get_typisiert(&self, win: i64, form: &str) -> Result<Vec<(String, Value)>, String> {
         let wi = win as usize;
-        self.windows.get(wi).ok_or("GUI_FORM_SAVE: erwartet GUI_WINDOW")?;
+        self.windows.get(wi).ok_or_else(|| crate::handle::ungueltig("GUI_FORM_SAVE", "GUI_WINDOW", wi as i64))?;
         Ok(self.form_widgets(wi, form).into_iter()
             .map(|(k, i)| (k, self.wert_typisiert(&self.windows[wi].widgets[i]))).collect())
     }
@@ -185,7 +185,7 @@ impl Gui {
     /// bleibt stehen. Danach gilt der Stand als sauber.
     pub fn form_set(&mut self, win: i64, form: &str, werte: &[(String, Value)]) -> Result<(), String> {
         let wi = win as usize;
-        self.windows.get(wi).ok_or("GUI_FORM_SET: erwartet GUI_WINDOW")?;
+        self.windows.get(wi).ok_or_else(|| crate::handle::ungueltig("GUI_FORM_SET", "GUI_WINDOW", wi as i64))?;
         for (k, i) in self.form_widgets(wi, form) {
             if let Some((_, v)) = werte.iter().find(|(wk, _)| wk.eq_ignore_ascii_case(&k)) {
                 self.wert_setzen(wi, i, v);
@@ -202,7 +202,7 @@ impl Gui {
     /// Klappliste ohne Auswahl, Regler auf Minimum). Danach sauber.
     pub fn form_clear(&mut self, win: i64, form: &str) -> Result<(), String> {
         let wi = win as usize;
-        self.windows.get(wi).ok_or("GUI_FORM_CLEAR: erwartet GUI_WINDOW")?;
+        self.windows.get(wi).ok_or_else(|| crate::handle::ungueltig("GUI_FORM_CLEAR", "GUI_WINDOW", wi as i64))?;
         for (_, i) in self.form_widgets(wi, form) {
             let w = &mut self.windows[wi].widgets[i];
             match w.kind {
@@ -220,14 +220,14 @@ impl Gui {
     /// GUI_FORM_CLEAN: der jetzige Stand gilt als gespeichert.
     pub fn form_clean(&mut self, win: i64, form: &str) -> Result<(), String> {
         let wi = win as usize;
-        self.windows.get(wi).ok_or("GUI_FORM_CLEAN: erwartet GUI_WINDOW")?;
+        self.windows.get(wi).ok_or_else(|| crate::handle::ungueltig("GUI_FORM_CLEAN", "GUI_WINDOW", wi as i64))?;
         for (_, i) in self.form_widgets(wi, form) { self.form_stand_merken(wi, i); }
         Ok(())
     }
     /// GUI_FORM_CHANGED: weicht ein gebundener Wert vom sauberen Stand ab?
     pub fn form_changed(&self, win: i64, form: &str) -> Result<bool, String> {
         let wi = win as usize;
-        let w = self.windows.get(wi).ok_or("GUI_FORM_CHANGED: erwartet GUI_WINDOW")?;
+        let w = self.windows.get(wi).ok_or_else(|| crate::handle::ungueltig("GUI_FORM_CHANGED", "GUI_WINDOW", wi as i64))?;
         for (k, i) in self.form_widgets(wi, form) {
             let jetzt = self.wert_text(&w.widgets[i]);
             let alt = w.form_stand.iter().find(|(f, kk, _)| f == form && *kk == k).map(|(_, _, t)| t.as_str()).unwrap_or("");
@@ -248,7 +248,7 @@ impl Gui {
     /// Stand vom Laden traegt. Leer schaltet ab.
     pub fn form_version_setzen(&mut self, win: i64, form: &str, spalte: &str) -> Result<(), String> {
         let wi = win as usize;
-        self.windows.get(wi).ok_or("GUI_FORM_VERSION: erwartet GUI_WINDOW")?;
+        self.windows.get(wi).ok_or_else(|| crate::handle::ungueltig("GUI_FORM_VERSION", "GUI_WINDOW", wi as i64))?;
         if !spalte.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
             return Err(format!("GUI_FORM_VERSION: '{}' ist kein Spaltenname (Buchstaben, Ziffern, _)", spalte));
         }
@@ -277,14 +277,14 @@ impl Gui {
     }
     /// GUI_FORM_CONFLICT$: "" (gespeichert), "geaendert" oder "geloescht".
     pub fn form_konflikt(&self, win: i64, form: &str) -> Result<String, String> {
-        let w = self.windows.get(win as usize).ok_or("GUI_FORM_CONFLICT$: erwartet GUI_WINDOW")?;
+        let w = self.windows.get(win as usize).ok_or_else(|| crate::handle::ungueltig("GUI_FORM_CONFLICT$", "GUI_WINDOW", win as i64))?;
         Ok(w.form_db.iter().find(|f| f.form == form).map(|f| f.konflikt.clone()).unwrap_or_default())
     }
     /// Die Schluessel eines Formulars (fuer SELECT/INSERT/UPDATE in der VM).
     #[cfg_attr(not(feature = "db"), allow(dead_code))]
     pub fn form_keys(&self, win: i64, form: &str) -> Result<Vec<String>, String> {
         let wi = win as usize;
-        self.windows.get(wi).ok_or("GUI_FORM_LOAD: erwartet GUI_WINDOW")?;
+        self.windows.get(wi).ok_or_else(|| crate::handle::ungueltig("GUI_FORM_LOAD", "GUI_WINDOW", wi as i64))?;
         Ok(self.form_widgets(wi, form).into_iter().map(|(k, _)| k).collect())
     }
 

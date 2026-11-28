@@ -26,6 +26,7 @@ On other platforms (BSD, ...) every call raises a runtime error with a clear hin
 | `WIFI_CONNECT(ssid$, password$)` | BOOLEAN (create profile + issue connect command) | connect to a network -- creates a profile in the process; FALSE if the system refuses |
 | `WIFI_DISCONNECT()` | BOOLEAN | disconnect |
 | `WIFI_PROFILES()` | STRING (multi-line list of saved profiles) | which networks are saved? |
+| `WIFI_PROFILE_NAMES()` | ARRAY OF STRING | the same list as an array |
 | `WIFI_DELETE_PROFILE(name$)` | BOOLEAN | forget a saved network |
 
 ## Localisation (Windows)

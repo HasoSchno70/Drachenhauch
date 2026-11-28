@@ -154,8 +154,8 @@ impl<'p> Vm<'p> {
             }
             "video_loop" => {
                 let i = self.video_z(a, "VIDEO_LOOP")?;
-                let an = match a.get(1) { Some(Value::Bool(b)) => *b, Some(Value::Int(n)) => *n != 0,
-                    _ => return Err(crate::vm::falsche_argumente("VIDEO_LOOP", a.len())) };
+                if a.len() != 2 { return Err(crate::vm::falsche_argumente("VIDEO_LOOP", a.len())); }
+                let an = crate::argument::a_schalter(a, 1, "VIDEO_LOOP")?;
                 self.videos[i].as_mut().unwrap().schleife = an;
                 Value::Nil
             }
@@ -386,7 +386,7 @@ impl<'p> Vm<'p> {
             "midi_start" | "midi_stop" | "midi_continue" => {
                 let (b, f) = match name { "midi_start" => (0xFA, "MIDI_START"), "midi_stop" => (0xFC, "MIDI_STOP"), _ => (0xFB, "MIDI_CONTINUE") };
                 let i = bi_int(a, 0, f)?;
-                midi::send(self.midi_out(i, name)?, &[b])?;
+                midi::send(self.midi_out(i, name)?, &[b], &name.to_uppercase())?;
                 Value::Nil
             }
             "midi_song_position" => {
@@ -394,7 +394,7 @@ impl<'p> Vm<'p> {
                 let i = bi_int(a, 0, F)?;
                 let p = bi_int(a, 1, F)?;
                 if !(0..=16383).contains(&p) { return Err(format!("{}: {} Sechzehntel ausserhalb 0..16383", F, p)); }
-                midi::send(self.midi_out(i, name)?, &[0xF2, (p & 0x7F) as u8, (p >> 7) as u8])?;
+                midi::send(self.midi_out(i, name)?, &[0xF2, (p & 0x7F) as u8, (p >> 7) as u8], &name.to_uppercase())?;
                 Value::Nil
             }
             // --- Eine Datei abspielen ---
@@ -472,14 +472,14 @@ impl<'p> Vm<'p> {
                 let k = midi::kanal_byte(bi_int(a, 1, "MIDI_NOTE_ON")?, "MIDI_NOTE_ON")?;
                 let n = midi::sieben_bit(bi_int(a, 2, "MIDI_NOTE_ON")?, "Note", "MIDI_NOTE_ON")?;
                 let v = midi::sieben_bit(bi_int(a, 3, "MIDI_NOTE_ON")?, "Anschlag", "MIDI_NOTE_ON")?;
-                midi::send(self.midi_out(i, name)?, &[0x90 | k, n, v])?;
+                midi::send(self.midi_out(i, name)?, &[0x90 | k, n, v], &name.to_uppercase())?;
                 Value::Nil
             }
             "midi_note_off" => {
                 let i = bi_int(a, 0, "MIDI_NOTE_OFF")?;
                 let k = midi::kanal_byte(bi_int(a, 1, "MIDI_NOTE_OFF")?, "MIDI_NOTE_OFF")?;
                 let n = midi::sieben_bit(bi_int(a, 2, "MIDI_NOTE_OFF")?, "Note", "MIDI_NOTE_OFF")?;
-                midi::send(self.midi_out(i, name)?, &[0x80 | k, n, 0])?;
+                midi::send(self.midi_out(i, name)?, &[0x80 | k, n, 0], &name.to_uppercase())?;
                 Value::Nil
             }
             "midi_cc" => {
@@ -487,7 +487,7 @@ impl<'p> Vm<'p> {
                 let k = midi::kanal_byte(bi_int(a, 1, "MIDI_CC")?, "MIDI_CC")?;
                 let nr = midi::sieben_bit(bi_int(a, 2, "MIDI_CC")?, "Reglernummer", "MIDI_CC")?;
                 let w = midi::sieben_bit(bi_int(a, 3, "MIDI_CC")?, "Reglerwert", "MIDI_CC")?;
-                midi::send(self.midi_out(i, name)?, &[0xB0 | k, nr, w])?;
+                midi::send(self.midi_out(i, name)?, &[0xB0 | k, nr, w], &name.to_uppercase())?;
                 Value::Nil
             }
             // Roher Ausweg fuer alles, wofuer es oben keinen Namen gibt.
@@ -499,7 +499,7 @@ impl<'p> Vm<'p> {
                 }
                 let d1 = midi::sieben_bit(bi_int(a, 2, "MIDI_SEND")?, "Datenbyte 1", "MIDI_SEND")?;
                 let d2 = midi::sieben_bit(bi_int(a, 3, "MIDI_SEND")?, "Datenbyte 2", "MIDI_SEND")?;
-                midi::send(self.midi_out(i, name)?, &[st as u8, d1, d2])?;
+                midi::send(self.midi_out(i, name)?, &[st as u8, d1, d2], &name.to_uppercase())?;
                 Value::Nil
             }
             _ => return Ok(None),
@@ -1148,6 +1148,8 @@ impl<'p> Vm<'p> {
             // Dieselbe Port-Liste wie SERIAL_PORTS() (serialport::available_ports) --
             // eigener Name, damit ein firmata-only-Script nicht extra IMPORT "serial" braucht.
             "firmata_ports" => Value::str_rc(firmata::ports()?),
+            // Die Listen als ARRAY OF STRING (Regel 13).
+            "firmata_devices" => crate::builtins::new_str_array(firmata::ports()?.split(", ").filter(|t| !t.is_empty()).map(str::to_string).collect()),
             "firmata_open" => {
                 let ziel = bi_str(a, 0, "FIRMATA_OPEN")?;
                 // Ueber das Netz zaehlt keine Baudrate -- dort darf sie fehlen.
@@ -1320,6 +1322,7 @@ impl<'p> Vm<'p> {
             "wifi_connect" => Value::Bool(wifi::connect(bi_str(a, 0, "WIFI_CONNECT")?, bi_str(a, 1, "WIFI_CONNECT")?)?),
             "wifi_disconnect" => Value::Bool(wifi::disconnect()?),
             "wifi_profiles" => Value::str_rc(wifi::profiles()?),
+            "wifi_profile_names" => crate::builtins::new_str_array(wifi::profiles()?.lines().filter(|t| !t.is_empty()).map(str::to_string).collect()),
             "wifi_delete_profile" => Value::Bool(wifi::delete_profile(bi_str(a, 0, "WIFI_DELETE_PROFILE")?)?),
             _ => return Ok(None),
         };
@@ -1356,7 +1359,9 @@ impl<'p> Vm<'p> {
             "bt_disconnect" => { let i = bi_int(a, 0, "BT_DISCONNECT")?; if Self::schon_frei(&self.bt_periphs, i) { return Ok(Some(Value::Nil)); } bt::disconnect(self.bt_periph(i, name)?)?; if let Some(s) = self.bt_periphs.get_mut(i as usize) { *s = None; } Value::Nil }
             "bt_is_connected" => { let i = bi_int(a, 0, "BT_IS_CONNECTED")?; Value::Bool(crate::handle::zustand(&self.bt_periphs, i, "BT_IS_CONNECTED", "BT_HANDLE")?.is_some_and(bt::is_connected)) }
             "bt_services" => { let i = bi_int(a, 0, "BT_SERVICES")?; Value::str_rc(bt::services(self.bt_periph(i, name)?)?) }
+            "bt_service_uuids" => { let i = bi_int(a, 0, "BT_SERVICE_UUIDS")?; crate::builtins::new_str_array(bt::services(self.bt_periph(i, name)?)?.lines().filter(|t| !t.is_empty()).map(str::to_string).collect()) }
             "bt_characteristics" => { let i = bi_int(a, 0, "BT_CHARACTERISTICS")?; let s = bi_str(a, 1, "BT_CHARACTERISTICS")?.to_string(); Value::str_rc(bt::characteristics(self.bt_periph(i, name)?, &s)?) }
+            "bt_characteristic_uuids" => { let i = bi_int(a, 0, "BT_CHARACTERISTIC_UUIDS")?; let s = bi_str(a, 1, "BT_CHARACTERISTIC_UUIDS")?.to_string(); crate::builtins::new_str_array(bt::characteristics(self.bt_periph(i, name)?, &s)?.lines().filter(|t| !t.is_empty()).map(str::to_string).collect()) }
             "bt_read_bytes" => { let i = bi_int(a, 0, "BT_READ_BYTES")?; let c = bi_str(a, 1, "BT_READ_BYTES")?.to_string(); crate::argument::buffer_wert(bt::read_bytes(self.bt_periph(i, name)?, &c)?) }
             "bt_write_bytes" => { let i = bi_int(a, 0, "BT_WRITE_BYTES")?; let c = bi_str(a, 1, "BT_WRITE_BYTES")?.to_string(); let d = crate::argument::a_bytes(a, 2, "BT_WRITE_BYTES")?; bt::write_bytes(self.bt_periph(i, name)?, &c, &d)?; Value::Nil }
             "bt_read" => { let i = bi_int(a, 0, "BT_READ")?; let c = bi_str(a, 1, "BT_READ")?.to_string(); Value::str_rc(bt::read(self.bt_periph(i, name)?, &c)?) }

@@ -41,6 +41,7 @@ capability query from the full protocol are not included.
 | Function | Returns | Meaning |
 |---|---|---|
 | `FIRMATA_PORTS()` | STRING (comma-separated list of available ports, like `SERIAL_PORTS()`) | which serial ports are there? |
+| `FIRMATA_DEVICES()` | ARRAY OF STRING | the same list as an array (like `SERIAL_DEVICES()`) |
 | `FIRMATA_OPEN(target$ [, baud])` | FIRMATA_HANDLE | establish the connection to the board: serial port or `tcp:host:port` |
 | `FIRMATA_CLOSE(handle)` | — | close the connection |
 | `FIRMATA_IS_OPEN(handle)` | BOOLEAN | is the connection still up? |

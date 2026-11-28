@@ -133,6 +133,11 @@ pub const NEU: &[(&str, &str)] = &[
     ("font_load_sdf", "loadfont_sdf"),
     ("mic_peak", "mic_level"),
     // ---- Dateien (mit Pfad), Dateien (mit Handle), Ordner, Pfade
+    // ---- Lesen mit Vorgabe: <BEREICH>_GET_<TYP>_OR (Regel 13)
+    ("ecs_get_int_or", "ecs_get_or_int"),
+    ("ecs_get_float_or", "ecs_get_or_float"),
+    ("ecs_get_string_or", "ecs_get_or_string"),
+    ("ecs_get_bool_or", "ecs_get_or_bool"),
     ("file_exists", "fileexists"),
     ("file_size", "filesize"),
     ("file_time", "filetime"),

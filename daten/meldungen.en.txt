@@ -433,7 +433,6 @@ Array hat {} Dimension(en), erhalten {} Index/-e	The array has {} dimension(s), 
 {}: Index {} ausserhalb [0..{}]	{}: index {} outside [0..{}]
 {}: Index {} ausserhalb [{}..{}]	{}: index {} outside [{}..{}]
 MAP-Schluessel muss STRING sein, erhalten {}	MAP key must be STRING, got {}
-Schluessel '{}' nicht in der MAP -- vorher mit MAPHAS(m, "{}") fragen oder MAPGETOR(m, "{}", vorgabe) nehmen	Key '{}' is not in the MAP -- ask first with MAPHAS(m, "{}") or use MAPGETOR(m, "{}", default)
 Index-Zugriff auf NIL	Index access on NIL
 Index-Zugriff auf Nicht-Array ({})	Index access on a non-array ({})
 Index-Zuweisung an einen Text: Texte lassen sich nicht stellenweise aendern -- neu zusammensetzen, z.B. s = LEFT$(s, i) + "x" + MID$(s, i + 1)	Index assignment to a string: strings cannot be changed in place -- put them together again, e.g. s = LEFT$(s, i) + "x" + MID$(s, i + 1)
@@ -569,7 +568,6 @@ TASK_START: dieses Lambda traegt Werte aus seiner Umgebung mit, und ein Auftrag 
 # ================================================================ Runde 2
 # ---------------------------------------------------------------- Befehle: Typen der Argumente
 {}: erwartet ARRAY	{}: expected ARRAY
-{}: erwartet MAP	{}: expected MAP
 {}: erwartet BUFFER	{}: expected BUFFER
 {} erwartet CHART	{} expects CHART
 {} erwartet TWEEN	{} expects TWEEN
@@ -605,7 +603,6 @@ TASK_START: dieses Lambda traegt Werte aus seiner Umgebung mit, und ein Auftrag 
 {}: erwartet eine Datei aus FILE_OPEN, erhalten {}	{}: expected a file from FILE_OPEN, got {}
 {}: erwartet eine MAP OF INTEGER als Menge	{}: expected a MAP OF INTEGER as a set
 {}: Arg {} muss Zahl sein	{}: argument {} must be a number
-{}: Argument muss INTEGER sein	{}: the argument must be INTEGER
 {}: der Wert muss BOOLEAN, INTEGER, FLOAT oder STRING sein	{}: the value must be BOOLEAN, INTEGER, FLOAT or STRING
 {}: das Symbol muss ein STRING sein, erhalten {}	{}: the symbol must be a STRING, got {}
 {}: 2. Argument muss BOOLEAN (absteigend) oder FUNCREF (Comparator) sein	{}: the 2nd argument must be BOOLEAN (descending) or FUNCREF (comparator)
@@ -674,7 +671,6 @@ unerwartete Zahlendarstellung {}	unexpected number format {}
 {}: ungueltiger Codepoint {}	{}: invalid code point {}
 {}: die Markierungen duerfen nicht leer sein	{}: the markers must not be empty
 {}: die Startstelle steht in Drachenhauch HINTEN -- INSTR(text, suche, start), und gezaehlt wird ab 0 (nicht gefunden = -1)	{}: in Drachenhauch the start position comes LAST -- INSTR(text, search, start), and counting starts at 0 (not found = -1)
-Ungueltige Regex '{}': {}	Invalid regex '{}': {}
 {}: '{}' ist keine Farbe -- erwartet #RGB, #RRGGBB oder #AARRGGBB	{}: '{}' is not a color -- expected #RGB, #RRGGBB or #AARRGGBB
 {}: '{}' hat {} Stellen -- erlaubt sind 3, 6 oder 8	{}: '{}' has {} digits -- allowed are 3, 6 or 8
 {}: '{}' liess sich nicht lesen	{}: '{}' could not be read
@@ -814,8 +810,6 @@ erhalten {}, erwartet {}	got {}, expected {}
 {}: Arg 2 muss ein 1D-ARRAY OF MAT4 sein	{}: argument 2 must be a 1D ARRAY OF MAT4
 {}: Arg 2 muss ARRAY OF MAT4 oder TUPLE von MAT4 sein	{}: argument 2 must be an ARRAY OF MAT4 or a TUPLE of MAT4
 {}: Element {} ist kein MAT4 (sondern {})	{}: element {} is not a MAT4 (but {})
-{}: 3. Argument muss BOOLEAN sein	{}: the 3rd argument must be BOOLEAN
-{}: 4. Argument muss BOOLEAN sein	{}: the 4th argument must be BOOLEAN
 {}: value muss BOOLEAN sein	{}: value must be BOOLEAN
 {}: value muss INTEGER sein	{}: value must be INTEGER
 {}: value muss STRING sein	{}: value must be STRING
@@ -875,7 +869,6 @@ erhalten {}, erwartet {}	got {}, expected {}
 {}: der Stapel ist leer -- zu jedem AUDIO_POP gehoert ein AUDIO_PUSH	{}: the stack is empty -- every AUDIO_POP needs an AUDIO_PUSH
 {}: der Stapel ist leer -- zu jedem GFX_POP gehoert ein GFX_PUSH	{}: the stack is empty -- every GFX_POP needs a GFX_PUSH
 {}: es ist kein Clip offen -- zu jedem SCISSOR_END gehoert ein SCISSOR	{}: no clip is open -- every SCISSOR_END needs a SCISSOR
-Scene-Stack ist leer - SCENE_PUSH oder SCENE_SWITCH zuerst	the scene stack is empty - SCENE_PUSH or SCENE_SWITCH first
 {}: Key '{}' nicht in Scene	{}: key '{}' is not in the scene
 Action '{}' nicht gebunden	action '{}' is not bound
 {}: Action '{}' nicht gebunden	{}: action '{}' is not bound
@@ -1407,15 +1400,7 @@ GUI_LAYOUT_ADD: das Widget ist ein Behaelter, in dem dieses Layout schon steckt	
 GUI_LAYOUT_SET: ausrichtung ist 0 (Anfang), 1 (Mitte) oder 2 (Ende)	GUI_LAYOUT_SET: ausrichtung is 0 (start), 1 (middle) or 2 (end)
 GUI_LOAD: unbekannter Widget-Typ '{}'	GUI_LOAD: unknown widget type '{}'
 GUI_LOAD: ungueltiges JSON: {}	GUI_LOAD: invalid JSON: {}
-GUI_TABS: erwartet GUI_WINDOW	GUI_TABS: expects a GUI_WINDOW
-GUI_WINDOW_SHOWN: erwartet GUI_WINDOW	GUI_WINDOW_SHOWN: expects a GUI_WINDOW
-GUI_ACTIVE_TAB: erwartet GUI_WINDOW	GUI_ACTIVE_TAB: expects a GUI_WINDOW
-GUI_TABS_CLOSABLE: erwartet GUI_WINDOW	GUI_TABS_CLOSABLE: expects a GUI_WINDOW
 GUI_CONTEXT_TABS: erwartet ein Menue aus GUI_CONTEXT	GUI_CONTEXT_TABS: expects a menu from GUI_CONTEXT
-GUI_TAB_CONTEXT: erwartet GUI_WINDOW	GUI_TAB_CONTEXT: expects a GUI_WINDOW
-GUI_TAB_CLOSED: erwartet GUI_WINDOW	GUI_TAB_CLOSED: expects a GUI_WINDOW
-GUI_SET_ACTIVE_TAB: erwartet GUI_WINDOW	GUI_SET_ACTIVE_TAB: expects a GUI_WINDOW
-GUI_WINDOW_SCROLLABLE: erwartet GUI_WINDOW	GUI_WINDOW_SCROLLABLE: expects a GUI_WINDOW
 GUI_CONTEXT_WIDGET: Menue und Widget liegen in verschiedenen Fenstern	GUI_CONTEXT_WIDGET: menu and widget are in different windows
 GUI_CONTEXT_WIDGET: erwartet ein Menue aus GUI_CONTEXT	GUI_CONTEXT_WIDGET: expects a menu from GUI_CONTEXT
 {}: der Textbereich ist nicht formatiert -- erst GUI_TEXTAREA_SET(ta, "formatiert", 1)	{}: the text area is not formatted -- call GUI_TEXTAREA_SET(ta, "formatiert", 1) first
@@ -1424,13 +1409,6 @@ GUI_TEXTAREA_SHARE: ein Textbereich kann keine Ansicht auf sich selbst sein	GUI_
 GUI_TEXTAREA_SHARE: `von` ist selbst eine Ansicht -- nimm dessen Besitzer	GUI_TEXTAREA_SHARE: `von` is itself a view -- take its owner
 GUI_BIND: der Schluessel darf nur Buchstaben, Ziffern und _ enthalten -- er wird ein Spaltenname	GUI_BIND: the key may only contain letters, digits and _ -- it becomes a column name
 GUI_BIND: dieses Widget traegt keinen Wert (Textfeld, Kaestchen, Klappliste, Regler, Datum, Farbe)	GUI_BIND: this widget carries no value (text field, check box, dropdown, slider, date, color)
-GUI_FORM_GET: erwartet GUI_WINDOW	GUI_FORM_GET: expects a GUI_WINDOW
-GUI_FORM_SAVE: erwartet GUI_WINDOW	GUI_FORM_SAVE: expects a GUI_WINDOW
-GUI_FORM_SET: erwartet GUI_WINDOW	GUI_FORM_SET: expects a GUI_WINDOW
-GUI_FORM_CLEAR: erwartet GUI_WINDOW	GUI_FORM_CLEAR: expects a GUI_WINDOW
-GUI_FORM_CLEAN: erwartet GUI_WINDOW	GUI_FORM_CLEAN: expects a GUI_WINDOW
-GUI_FORM_CHANGED: erwartet GUI_WINDOW	GUI_FORM_CHANGED: expects a GUI_WINDOW
-GUI_FORM_LOAD: erwartet GUI_WINDOW	GUI_FORM_LOAD: expects a GUI_WINDOW
 GUI_RULE: '{}' ist keine Regel -- pflicht, zahl, ganz, bereich, laenge, email, datum oder muster	GUI_RULE: '{}' is not a rule -- pflicht, zahl, ganz, bereich, laenge, email, datum or muster
 GUI_RULE: bereich -- von muss <= bis sein	GUI_RULE: bereich -- from must be <= to
 GUI_RULE: laenge -- min muss zwischen 0 und max liegen	GUI_RULE: laenge -- min must be between 0 and max
@@ -1613,7 +1591,6 @@ den Typ {} liest Drachenhauch (noch) nicht -- in der Abfrage mit ::text umwandel
 ein Nullzeichen im Text -- PostgreSQL nimmt es nicht	a null character in the text -- PostgreSQL does not accept it
 Spalte {} ({}): {}	column {} ({}): {}
 MQTT_WILL: das Topic darf nicht leer sein und keine Platzhalter (# +) enthalten	MQTT_WILL: the topic must not be empty or contain wildcards (# +)
-MQTT_WILL: retain ist TRUE oder FALSE	MQTT_WILL: retain is TRUE or FALSE
 Monat {} gibt es nicht (1..12)	month {} does not exist (1..12)
 Tag {} gibt es im Monat {} nicht (1..{})	day {} does not exist in month {} (1..{})
 weiterzaehlen geht mit ZEIT_PLUS	to count on, use ZEIT_PLUS
@@ -1999,7 +1976,6 @@ GUI_GET_COLOR: Rolle '{}' gibt es nicht -- bg, fg, border, accent, hover oder pr
 {}: time_ms muss > 0 sein, erhalten {}	{}: time_ms must be > 0, got {}
 {}: Farbe muss 0..&HFFFFFFFF sein	{}: the colour must be 0..&HFFFFFFFF
 {}: Pakete aus dem Netz gibt es in dieser Laufzeit nicht (ohne http gebaut)	{}: packages from the net do not exist in this runtime (built without http)
-{}: STRING enthaelt Zeichen > 0xFF. Nur Bytes 0..255 sind erlaubt (latin-1) -- fuer Binaeres die _BYTES-Fassung mit BUFFER	{}: the STRING contains characters > 0xFF. Only bytes 0..255 are allowed (latin-1) -- for binary data use the _BYTES version with a BUFFER
 {}: im Feld steht an Stelle {} keine ganze Zahl ({})	{}: the array has no whole number at position {} ({})
 {}: erwartet ein Feld aus Zahlen oder einen BUFFER, nicht {}	{}: expected an array of numbers or a BUFFER, not {}
 {}: die Bytes fehlen	{}: the bytes are missing
@@ -2164,7 +2140,6 @@ GUI_WINDOW_SET_NAME: Name '{}' -- erlaubt sind Buchstaben, Ziffern, _ und -	GUI_
 GUI_TABLE_ROW_COLOR: nicht in einer virtuellen Tabelle -- GUI_TABLE_CELL_COLOR je gelieferter Zelle	GUI_TABLE_ROW_COLOR: not in a virtual table -- use GUI_TABLE_CELL_COLOR for each supplied cell
 GUI_TABLE_ADD_ROW: die Tabelle ist virtuell -- Zeilenzahl mit GUI_TABLE_VIRTUAL, Inhalt mit GUI_TABLE_SUPPLY	GUI_TABLE_ADD_ROW: the table is virtual -- row count with GUI_TABLE_VIRTUAL, content with GUI_TABLE_SUPPLY
 GUI_TABLE_REMOVE_ROW: die Tabelle ist virtuell -- Zeilenzahl mit GUI_TABLE_VIRTUAL	GUI_TABLE_REMOVE_ROW: the table is virtual -- row count with GUI_TABLE_VIRTUAL
-GUI_TABLE_SET: spalten laesst sich nur abfragen -- Spalten setzt GUI_TABLE_SET_HEADERS	GUI_TABLE_SET: spalten can only be queried -- columns are set with GUI_TABLE_SET_HEADERS
 GUI_TABLE_COL_TYPE: '{}' unbekannt -- text, ganz, zahl, auswahl, datum	GUI_TABLE_COL_TYPE: '{}' unknown -- text, ganz, zahl, auswahl, datum
 GUI_TABLE_SUPPLY: die Tabelle ist nicht virtuell (GUI_TABLE_VIRTUAL)	GUI_TABLE_SUPPLY: the table is not virtual (GUI_TABLE_VIRTUAL)
 {}: Seite '{}' gibt es nicht -- unten, oben, rechts oder links	{}: side '{}' does not exist -- unten, oben, rechts or links
@@ -2348,3 +2323,16 @@ PDF_COLOR: erwartet eine Farbe ohne Deckkraft (0..&HFFFFFF), erhalten &H{} -- di
 CAMERA_SHAKE: strength muss >= 0 sein	CAMERA_SHAKE: strength must be >= 0
 IMAGE_ROTATE: dreht um ganze Grad, erhalten {}	IMAGE_ROTATE: turns by whole degrees, got {}
 {}: die Schwelle liegt zwischen 0 und 1 (nicht {})	{}: the threshold lies between 0 and 1 (not {})
+{}: {} liegt ausserhalb {}..{}, erhalten {}	{}: {} lies outside {}..{}, got {}
+{}: {} muss >= 0 sein, erhalten {}	{}: {} must be >= 0, got {}
+{}: ungueltiges Muster '{}' -- {}	{}: invalid pattern '{}' -- {}
+WRITEALL: die Kodierung einer offenen Datei steht schon bei FILE_OPEN(pfad, modus, kodierung)	WRITEALL: the encoding of an open file is already given at FILE_OPEN(path, mode, encoding)
+READLINES: die Kodierung einer offenen Datei steht schon bei FILE_OPEN(pfad, modus, kodierung)	READLINES: the encoding of an open file is already given at FILE_OPEN(path, mode, encoding)
+Zeile {}: das Anfuehrungszeichen wird nicht geschlossen	line {}: the quotation mark is not closed
+GUI_TABLE_SET: spalten laesst sich nur abfragen -- Spalten setzt GUI_TABLE_HEADERS	GUI_TABLE_SET: spalten can only be queried -- GUI_TABLE_HEADERS sets the columns
+der Rumpf der Antwort liess sich nicht lesen: {}	the body of the response could not be read: {}
+{}: die Bytes sind kein UTF-8-Text -- {} liefert sie roh	{}: the bytes are not UTF-8 text -- {} returns them raw
+{}: '{}' an Stelle {} ist keine Prozent-Folge (%XX)	{}: '{}' at position {} is not a percent sequence (%XX)
+{}: die dekodierten Bytes sind kein UTF-8	{}: the decoded bytes are not UTF-8
+{}: keine Szene offen -- erst SCENE_PUSH oder SCENE_SWITCH	{}: no scene open -- SCENE_PUSH or SCENE_SWITCH first
+Schluessel '{}' nicht in der MAP -- vorher mit MAP_HAS(m, "{}") fragen oder MAP_GET_OR(m, "{}", vorgabe) nehmen	Key '{}' is not in the MAP -- ask first with MAP_HAS(m, "{}") or use MAP_GET_OR(m, "{}", default)

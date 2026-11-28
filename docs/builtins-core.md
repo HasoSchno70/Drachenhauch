@@ -780,10 +780,10 @@ Mueller;"Berlin; Mitte";42      SPLIT$(";") -> vier Felder statt drei
 
 | Funktion | Zweck |
 |---|---|
-| `CSV_PARSE(text$[, separator$])` → ARRAY OF STRING | Text zerlegen, 2D (Zeilen × Spalten) |
+| `CSV_PARSE(text$[, separator$])` → ARRAY OF STRING | Text zerlegen, 2D (Zeilen × Spalten); eine Anführung, die nicht schließt, ist ein Fehler mit der Zeile (bis 2026.54 las sie still bis zum Ende) |
 | `CSV_LOAD(path$[, separator$[, encoding$]])` → ARRAY OF STRING | Datei lesen, 2D |
 | `CSV_FORMAT$(table[, separator$])` → STRING | 2D-Array als CSV-Text |
-| `CSV_SAVE(path$, table[, separator$[, encoding$]])` | 2D-Array in eine Datei |
+| `CSV_SAVE(path$, table[, separator$[, encoding$]])` | 2D-Array in eine Datei; auch `CSV_SAVE(table, path$, …)` (das Ding zuerst wie überall, Regel 13) |
 | `CSV_ROW$(fields[, separator$])` → STRING | eine einzelne Zeile aus 1D-Array |
 
 ```basic

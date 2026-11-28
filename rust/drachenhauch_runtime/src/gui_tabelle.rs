@@ -297,27 +297,30 @@ impl Gui {
         let skal = |v: i32| if ms == 1.0 { v } else { ((v as f64 * ms).round() as i32).max(1) };
         let t = self.tbl_mut(h, "GUI_TABLE_SET")?;
         let n = wert as i32;
+        // Ein Schalter ist an, wenn der Wert nicht 0 ist -- wie bei jeder Art
+        // (bis 2026.54 schnitt die Tabelle ab: 0.5 war aus, Bericht 2, C4).
+        let an = wert != 0.0;
         match super::einstellungen::schluessel("GUI_TABLE_SET", key, super::einstellungen::TABLE)? {
             // Untergrenze: eine Zeilenhoehe von 0 waere eine Division durch null
             // im Treffertest, eine negative ein Absturz beim Zeichnen.
-            "zeilenhoehe" => t.row_h = skal(n.clamp(8, 400)),
-            "kopfhoehe" => t.header_h = skal(n.clamp(0, 200)),
-            "zebra" => t.zebra = n != 0,
-            "gitter" => t.grid = n != 0,
-            "filterzeile" => { t.filter_row = n != 0; if n == 0 { t.filter_focus = -1; } }
-            "sortierbar" => t.sortable = n != 0,
-            "spalten_ziehbar" => t.resizable_cols = n != 0,
-            "feste_spalten" => t.frozen = n.max(0),
-            "spalten_verschiebbar" => t.reorderable = n != 0,
-            "baum" => { t.baum = n != 0; t.rebuild_view(); }
+            "zeilenhoehe" => t.row_h = skal(crate::argument::bereich(n as f64, 8.0, 400.0, "GUI_TABLE_SET", "zeilenhoehe")? as i32),
+            "kopfhoehe" => t.header_h = skal(crate::argument::bereich(n as f64, 0.0, 200.0, "GUI_TABLE_SET", "kopfhoehe")? as i32),
+            "zebra" => t.zebra = an,
+            "gitter" => t.grid = an,
+            "filterzeile" => { t.filter_row = an; if !an { t.filter_focus = -1; } }
+            "sortierbar" => t.sortable = an,
+            "spalten_ziehbar" => t.resizable_cols = an,
+            "feste_spalten" => t.frozen = crate::argument::nicht_negativ(n as f64, "GUI_TABLE_SET", "feste_spalten")? as i32,
+            "spalten_verschiebbar" => t.reorderable = an,
+            "baum" => { t.baum = an; t.rebuild_view(); }
             "zellmodus" => {
-                t.zellmodus = n != 0;
+                t.zellmodus = an;
                 if !t.zellmodus { t.ber_r = -1; t.ber_c = -1; }
             }
-            "zeilen_anhaengen" => t.zeilen_anhaengen = n != 0,
-            "spalten" => return Err("GUI_TABLE_SET: spalten laesst sich nur abfragen -- Spalten setzt GUI_TABLE_SET_HEADERS".into()),
+            "zeilen_anhaengen" => t.zeilen_anhaengen = an,
+            "spalten" => return Err("GUI_TABLE_SET: spalten laesst sich nur abfragen -- Spalten setzt GUI_TABLE_HEADERS".into()),
             "mehrfachauswahl" => {
-                t.multi = n != 0;
+                t.multi = an;
                 // Beim Einschalten die bisherige Einzelauswahl uebernehmen,
                 // sonst waere sie nach dem Umschalten ploetzlich weg.
                 if t.multi {

@@ -54,11 +54,22 @@ fn finish(resp: ureq::Response) -> Result<HttpResult, HttpErr> {
         }),
         Ok(_) => Ok(HttpResult { status, headers, body }),
         Err(e) => Err(HttpErr {
-            msg: format!("HTTP-Fehler beim Lesen des Response-Body: {}", e),
+            msg: format!("der Rumpf der Antwort liess sich nicht lesen: {}", e),
             status,
             headers,
         }),
     }
+}
+
+/// Die Meldung eines Abrufs mit dem gerufenen Befehl vorn -- wie NET, WS und
+/// MQTT (`NET_TCP_CONNECT: keine Verbindung ...`). Bis 2026.54 begann sie mit
+/// "HTTP-Fehler:" bzw. "HTTP 404 ..." ohne Befehl (Bericht 2, C3). Eine
+/// Meldung, die schon einen Befehl nennt (`HTTP_REQUEST: unbekannte
+/// Methode`), bleibt.
+pub fn meldung(fn_: &str, msg: String) -> String {
+    let hat_befehl = msg.split_once(": ").is_some_and(|(k, _)| !k.is_empty()
+        && k.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_' || c == '$'));
+    if hat_befehl { msg } else { format!("{}: {}", fn_, msg) }
 }
 
 fn map_err(e: ureq::Error, url: &str) -> HttpErr {
@@ -90,9 +101,9 @@ fn map_err(e: ureq::Error, url: &str) -> HttpErr {
             // liess; sonst stand sie doppelt da (Buch "Fenster, Formulare,
             // Daten", Kapitel 16).
             let msg = if t.url().is_some() {
-                format!("HTTP-Fehler: {}{}", t, hinweis)
+                format!("{}{}", t, hinweis)
             } else {
-                format!("HTTP-Fehler: {} - {}{}", t, url, hinweis)
+                format!("{} - {}{}", t, url, hinweis)
             };
             HttpErr { msg, status: 0, headers: vec![] }
         }
@@ -270,10 +281,8 @@ pub fn url_encode(s: &str) -> String {
     out
 }
 
-/// URL_DECODE: `%XX` zurueck, `+` bleibt (anders als ein Formular).
-pub fn url_decode(s: &str) -> String {
-    crate::kodierung::prozent_auf(s, false)
-}
+// URL_DECODE dekodiert streng (`kodierung::prozent_streng`, Regel 13):
+// `%XX` zurueck, `+` bleibt (anders als ein Formular).
 
 // --- HTML-Entities ----------------------------------------------------------
 

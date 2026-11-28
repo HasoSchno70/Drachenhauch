@@ -4683,7 +4683,7 @@ impl Gui {
             return Err("GUI_COLORPICKER_SET: das Widget ist kein GUI_COLORPICKER".into());
         }
         match einstellungen::schluessel("GUI_COLORPICKER_SET", key, einstellungen::COLORPICKER)? {
-            "deckkraft" => w.alpha_an = wert as i32 != 0,
+            "deckkraft" => w.alpha_an = wert != 0.0,
             _ => unreachable!("Tafel und Arme laufen auseinander"),
         }
         Ok(())
@@ -4699,7 +4699,7 @@ impl Gui {
             // 0 = Montag ... 6 = Sonntag. In Deutschland beginnt die Woche am
             // Montag, in den USA am Sonntag -- eine feste Wahl waere fuer die
             // eine Haelfte der Welt falsch.
-            "wochenbeginn" => w.wochenbeginn = (wert as i32).clamp(0, 6),
+            "wochenbeginn" => w.wochenbeginn = crate::argument::bereich(wert, 0.0, 6.0, "GUI_DATEPICKER_SET", "wochenbeginn")? as i32,
             _ => unreachable!("Tafel und Arme laufen auseinander"),
         }
         Ok(())
@@ -5253,7 +5253,7 @@ impl Gui {
             // Aus per Vorgabe, damit die Tastatur-Navigation ueberall sonst
             // bleibt, wie sie ist.
             "tab_fuegt_ein" => wd.tab_fuegt_ein = n != 0,
-            "tabbreite" => wd.tabbreite = n.clamp(1, 16),
+            "tabbreite" => wd.tabbreite = crate::argument::bereich(n as f64, 1.0, 16.0, "GUI_TEXTAREA_SET", "tabbreite")? as i32,
             // Umbruch an Wortgrenzen -- fuer Notizen und Briefe, nicht fuer
             // Code. Mit Umbruch gibt es keinen waagerechten Versatz mehr.
             "umbruch" => { wd.umbruch = n != 0; if wd.umbruch { wd.scroll_x = 0; } }

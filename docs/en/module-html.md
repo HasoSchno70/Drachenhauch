@@ -33,7 +33,7 @@ when it only read pages.
 | HTTP (background) | `HTTP_PENDING()` | INTEGER (open requests) |  |
 | HTTP (background) | `HTTP_URL$(request)` | STRING |  |
 | URL | `URL_ENCODE(s$)` | STRING | make text safe for a URL (spaces, umlauts, `&`) |
-| URL | `URL_DECODE(s$)` | STRING | the counterpart — turn encoded text back |
+| URL | `URL_DECODE(s$)` | STRING | the counterpart — turn encoded text back; a `%` without two hex digits is an error (until 2026.54 it silently stayed) |
 | HTML | `HTML_TEXT(s$)` | STRING (tags removed, entities decoded) |  |
 | HTML | `HTML_FIND_ALL(s$, tag$)` | ARRAY OF STRING |  |
 | HTML | `HTML_GET_ATTR(s$, attr$)` | STRING |  |

@@ -233,5 +233,5 @@ SUB tw(args AS ARRAY OF STRING)
 END SUB
 --- erwartet
 2 textwerk: unbekannter Schalter -x
-2 textwerk: Muster kaputt: Ungueltige Rege
+2 textwerk: Muster kaputt: REGEX_TEST: ung
 2 textwerk: unbekannter Befehl gibtsnicht

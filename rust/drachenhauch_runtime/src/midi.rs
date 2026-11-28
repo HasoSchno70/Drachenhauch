@@ -257,8 +257,8 @@ pub fn is_note_off(e: &Eingang) -> bool { ist_note_aus(nachricht(e)) }
 pub fn is_cc(e: &Eingang) -> bool { ist_regler(nachricht(e)) }
 
 #[cfg(feature = "midi")]
-pub fn send(a: &mut Ausgang, bytes: &[u8]) -> Result<(), String> {
-    senden_ueber(&a.conn, bytes).map_err(|e| format!("MIDI_SEND: {}", e))
+pub fn send(a: &mut Ausgang, bytes: &[u8], fn_: &str) -> Result<(), String> {
+    senden_ueber(&a.conn, bytes).map_err(|e| format!("{}: {}", fn_, e))
 }
 
 #[cfg(feature = "midi")]

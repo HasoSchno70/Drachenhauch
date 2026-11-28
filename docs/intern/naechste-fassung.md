@@ -393,6 +393,50 @@ die Reste aus `docs/intern/inkonsistenzen-runtime.md`, Zweig
 * Die gui-Metrik `caret_period` (Sechzigstelsekunden) heißt `caret_period_ms`
   und zählt ms; der alte Name rechnet um. In der Liste der Metriken steht nur
   der neue.
+* **Meldungen mit dem gerufenen Befehl vorn (Regel 13).** Ein Typfehler
+  nennt die Stelle: „`MID$: erwartet INTEGER (Arg 2), erhalten STRING`“ --
+  bis 2026.54 ließen rund 830 Prüfungen der Kernbefehle sie weg, 24 Feld-
+  und MAP-Befehle auch, was kam („`ARRAY_PUSH: erwartet ARRAY`“). Ein
+  kaputtes Muster heißt „`REGEX_TEST: ungueltiges Muster '(' -- unclosed
+  group`“ (vorher „Ungueltige Regex '^(?:()$': regex parse error: …“ über
+  drei Zeilen). HTTP meldet „`HTTP_GET: HTTP 404 Not Found - url`“ bzw.
+  „`HTTP_GET: <url>: Connection Failed -- keine Verbindung …`“ (vorher
+  „HTTP-Fehler: …“ und „HTTP 404 …“ ohne Befehl). Szenen: „`SCENE_SET_INT:
+  keine Szene offen -- erst SCENE_PUSH oder SCENE_SWITCH`“ (vorher
+  „Scene-Stack ist leer“). Meldungen, die mit dem Modul begannen (`USB:`,
+  `WIFI:`, `BT:`, `WEBCAM:`, `FIRMATA:`, `MIDI:`, `SPRITE:`, `ANIM_FSM:` …),
+  nennen den Befehl; `MIDI_NOTE_ON` & Co. sagen nicht mehr `MIDI_SEND:`,
+  `ASTAR_PATH_X` nicht `ASTAR_PATH:`, `ECS_GET_OR_INT` nicht `ECS_GET_OR:`.
+  Die m3d-Helfer schreiben „erwartet“ klein. Wer im `CATCH` den Text
+  vergleicht, prüft nach.
+* Schalter nehmen überall BOOLEAN oder Zahl: `XLSX_BOLD`, `XLSX_BOLD_ROW`,
+  `MQTT_WILL` (retain 1.0), `VIDEO_LOOP`, `GUI_SLIDER_SET(…, "einrasten",
+  TRUE)`, `GUI_DOCK_SET`. „An“ heißt in jeder gui-Art „nicht 0“ -- bis 2026.54
+  war 0.5 bei Akkordeon, Assistent, Tabelle und Farbwähler aus, sonst an.
+* **Werte außerhalb des Bereichs melden sich** statt still geklemmt zu
+  werden: `HSV` (s, v 0..1; der Farbton läuft weiter im Kreis), `FBM`/`FBM3`
+  (1..12 Oktaven), `NUMFMT$` (0..15 Stellen), `REPEAT$`/`SPACE$` (negativ),
+  `CHAR_SET_MOVE_SPEED`/`_MAX_FALL`/`_COYOTE_TIME`/`_JUMP_BUFFER` (negativ),
+  `CHAR_SET_VARIABLE_JUMP_CUT` (0..1), `GUI_DATEPICKER_SET("wochenbeginn")`,
+  `GUI_TEXTAREA_SET("tabbreite")`, `GUI_TABLE_SET("zeilenhoehe",
+  "kopfhoehe", "feste_spalten")`.
+* **Kaputte Daten melden sich:** `URL_DECODE("50%zz")` ist ein Fehler (vorher
+  blieb `%zz` stehen); `CSV_PARSE`/`CSV_LOAD` mit einer Anführung, die nicht
+  schließt, melden die Zeile (vorher las es still bis zum Ende, der Rest der
+  Datei landete in einem Feld). `VAL` und INI bleiben nachsichtig.
+* **Senden über eine Verbindung, die abriss,** ist bei `SERIAL_WRITE`,
+  `SERIAL_WRITE_BYTES`, `USB_WRITE` und `USB_WRITE_BYTES` kein Fehler mehr:
+  sie liefern 0 Bytes wie `NET_SEND`.
+* **USB und Bluetooth nehmen Text als UTF-8** wie alle anderen (bis 2026.54
+  latin-1): `USB_WRITE(dev, CHR$(200))` schickt zwei Bytes; einzelne Bytes
+  gehen mit `USB_WRITE_BYTES`/`BT_WRITE_BYTES`. `USB_READ` und `BT_READ`
+  melden Bytes, die kein UTF-8 sind („… -- USB_READ_BYTES liefert sie roh“),
+  statt sie als latin-1-Zeichen zu liefern.
+* `CSV_SAVE` und `INI_SAVE` nehmen auch das Ding zuerst (`CSV_SAVE(tabelle,
+  pfad)`); `FILE_READ_LINES` und `FILE_WRITE` nehmen auch ein offenes
+  FILE-Handle. `CSV_SAVE` mit einem Feld aus Feldern (`[["a", "b"], ["c",
+  "d"]]`) schreibt eine Zeile je Feld -- vorher stand „<ARRAY[2] OF
+  STRING>“ in jeder Zelle.
 
 ## Neu
 
@@ -443,6 +487,14 @@ die Reste aus `docs/intern/inkonsistenzen-runtime.md`, Zweig
   `NET_SET_CONNECT_TIMEOUT`/`NET_GET_CONNECT_TIMEOUT`.
 * `MIDI_FILE_ADD_EVENT(…, channel)`: der Kanal 1..16 wie `MIDI_FILE_EVENT`
   ihn liefert, `status` dann ohne Kanal.
+* Lesen mit Vorgabe: `JSON_GET_INT_OR`, `JSON_GET_FLOAT_OR`,
+  `JSON_GET_STRING_OR`, `JSON_GET_BOOL_OR`; neue Namen `ECS_GET_INT_OR` …
+  für `ECS_GET_OR_INT` … (Regel 13: `<BEREICH>_GET_<TYP>_OR`).
+* Listen als ARRAY OF STRING: `FIRMATA_DEVICES`, `WIFI_PROFILE_NAMES`,
+  `BT_SERVICE_UUIDS`, `BT_CHARACTERISTIC_UUIDS`, `GUI_PALETTE_ENTRIES`.
+* Regel 13 in `docs/builtins-namen.md`: Fehlerformen (Meldungen, kaputte
+  Daten, Bereiche, Senden, Text als Bytes, Lesen mit Vorgabe, Speichern,
+  Dateien, Listen).
 * `CAMERA3D_UPDATE` nimmt den Modus als Wort: "free"/"frei",
   "orbital"/"umkreisend", "first_person"/"ego", "third_person"/"verfolger",
   "custom"/"eigen".

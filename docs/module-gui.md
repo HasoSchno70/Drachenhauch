@@ -2752,6 +2752,7 @@ Knopf, den schon ein Menü nennt, steht nur einmal da.
 | `GUI_PALETTE_KEY(on)` | — | Strg+Umschalt+P an (Vorgabe) oder aus |
 | `GUI_PALETTE_FILTER(text$)` | — | die Suche setzen (die Palette muss offen sein) |
 | `GUI_PALETTE_ITEMS$()` | STRING | die passenden Einträge, je Zeile der Text und, wenn es eins gibt, TAB und Kürzel; der gewählte beginnt mit `>` |
+| `GUI_PALETTE_ENTRIES()` | ARRAY OF STRING | dieselben Einträge als Feld |
 
 Ein eigenes Kürzel geht vor: hat ein Menü des Programms selbst
 Strg+Umschalt+P (wie die IDE mit ihrer eigenen Palette), löst es seinen

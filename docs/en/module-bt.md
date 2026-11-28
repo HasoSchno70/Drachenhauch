@@ -29,8 +29,10 @@ On Windows this works with the built-in BT stack from Win 10 onwards — the Blu
 | `BT_DISCONNECT(handle)` | — | disconnect |
 | `BT_IS_CONNECTED(handle)` | BOOLEAN | is the connection still up? |
 | `BT_SERVICES(handle)` | STRING (multi-line UUIDs) | which services does the device offer? |
+| `BT_SERVICE_UUIDS(handle)` | ARRAY OF STRING | the same list as an array |
 | `BT_CHARACTERISTICS(handle, svc_uuid$)` | STRING (multi-line `uuid|properties`) | which characteristics does a service have -- and what can be done with them? |
-| `BT_READ(handle, char_uuid$)` | STRING (bytes as latin-1) | read the value of a characteristic |
+| `BT_CHARACTERISTIC_UUIDS(handle, svc_uuid$)` | ARRAY OF STRING | the same list as an array (per entry `uuid|properties`) |
+| `BT_READ(handle, char_uuid$)` | STRING (UTF-8) | read the value of a characteristic |
 | `BT_READ_BYTES(handle, char_uuid$)` | BUFFER | read the value of a characteristic as a BUFFER |
 | `BT_WRITE(handle, char_uuid$, payload$)` | — | write the value of a characteristic |
 | `BT_WRITE_BYTES(handle, char_uuid$, data)` | — | write the value as a BUFFER or an array of numbers 0..255 |
@@ -43,13 +45,14 @@ All calls except `BT_SCAN` (which has its own time window, chosen by you) have a
 
 ## Bytes ↔ STRING
 
-GATT values are raw bytes. As in the USB module, they are packed into Drachenhauch STRINGs with **latin-1**, round-trip safe:
+GATT values are raw bytes: `BT_READ_BYTES` returns them as a BUFFER.
+`BT_READ`/`BT_WRITE` take text as UTF-8 like the USB module (rule 13; until
+2026.54 latin-1).
 
 ```basic
-DIM raw$ AS STRING
-raw$ = BT_READ(dev, "00002a19-0000-1000-8000-00805f9b34fb")  ' Battery Level
-' raw$ is 1 byte; value via ASC(...)
-PRINT "Akku: ", ASC(raw$), "%"
+DIM roh AS BUFFER
+roh = BT_READ_BYTES(dev, "00002a19-0000-1000-8000-00805f9b34fb")  ' Battery Level
+PRINT "Akku: ", BUFFER_GET(roh, 0), "%"
 ```
 
 ## Example — scan
@@ -131,4 +134,4 @@ See [examples/38_bt.dh](../../examples/38_bt.dh).
 
 ## In the native runtime (dhrt)
 
-`bt` runs natively with the Cargo feature `bt` (crate `btleplug`; async is driven synchronously through an internal tokio runtime). Bytes ↔ STRING via latin-1. **Note:** `BT_CONNECT(addr$)` needs an address previously seen by `BT_SCAN`. `BT_SCAN` validates `timeout_sek` strictly (finite number 0..300) — a NaN/infinity value (e.g. from a calculation chain such as `POW(10,1000)`) throws a clean error instead of crashing the runtime. Build: `python rust/build_runtime.py --hardware`. Pulls in heavy dependencies (tokio/btleplug/windows) — hence not in the standard dev build.
+`bt` runs natively with the Cargo feature `bt` (crate `btleplug`; async is driven synchronously through an internal tokio runtime). Text as UTF-8, bytes via the `_BYTES` commands. **Note:** `BT_CONNECT(addr$)` needs an address previously seen by `BT_SCAN`. `BT_SCAN` validates `timeout_sek` strictly (finite number 0..300) — a NaN/infinity value (e.g. from a calculation chain such as `POW(10,1000)`) throws a clean error instead of crashing the runtime. Build: `python rust/build_runtime.py --hardware`. Pulls in heavy dependencies (tokio/btleplug/windows) — hence not in the standard dev build.

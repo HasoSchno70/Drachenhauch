@@ -190,6 +190,25 @@ pub(crate) fn boolean(v: &Value, fn_: &str, nr: Option<usize>) -> R<bool> {
     }
 }
 
+/// Eine Zahl so, wie sie in einer Meldung steht: ganz ohne `.0`.
+fn zahl_text(x: f64) -> String {
+    if x.is_finite() && x.fract() == 0.0 && x.abs() < 1e15 { format!("{}", x as i64) } else { format!("{}", x) }
+}
+
+/// Eine Zahl in `von..=bis`; ausserhalb ein Fehler, nie still geklemmt
+/// (Regel 13). Bis 2026.54 klemmten HSV, FBM, NUMFMT$, CHAR_SET_* und
+/// einige gui-Werte still, andere meldeten (Bericht 2, C5).
+pub(crate) fn bereich(x: f64, von: f64, bis: f64, fn_: &str, was: &str) -> R<f64> {
+    if x.is_finite() && x >= von && x <= bis { return Ok(x); }
+    Err(format!("{}: {} liegt ausserhalb {}..{}, erhalten {}", fn_, was, zahl_text(von), zahl_text(bis), zahl_text(x)))
+}
+
+/// Eine Zahl >= 0; negativ ein Fehler (Regel 13).
+pub(crate) fn nicht_negativ(x: f64, fn_: &str, was: &str) -> R<f64> {
+    if x.is_finite() && x >= 0.0 { return Ok(x); }
+    Err(format!("{}: {} muss >= 0 sein, erhalten {}", fn_, was, zahl_text(x)))
+}
+
 // ---- dieselben Regeln fuer "Argument i aus der Liste a" (i ab 0) ----------
 
 fn an<'a>(a: &'a [Value], i: usize, fn_: &str) -> R<&'a Value> {

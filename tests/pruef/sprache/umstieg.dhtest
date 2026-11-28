@@ -243,7 +243,7 @@ Erwartet INTEGER, erhalten STRING
 DIM m AS MAP OF INTEGER
 PRINT m["weg"]
 --- fehler
-Schluessel 'weg' nicht in der MAP -- vorher mit MAPHAS
+Schluessel 'weg' nicht in der MAP -- vorher mit MAP_HAS(m, "weg") fragen oder MAP_GET_OR(m, "weg", vorgabe) nehmen
 
 === ein feld ohne groesse ist leer statt nil
 DIM a AS ARRAY OF INTEGER

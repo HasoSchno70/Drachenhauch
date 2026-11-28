@@ -155,8 +155,8 @@ END SUB
 DIM i AS INTEGER
 FOR i = 1 TO 4 : probe(i) : NEXT
 --- erwartet
-FILE_EXISTS: erwartet STRING, erhalten INTEGER
-FILEEXISTS: erwartet STRING, erhalten INTEGER
+FILE_EXISTS: erwartet STRING (Arg 1), erhalten INTEGER
+FILEEXISTS: erwartet STRING (Arg 1), erhalten INTEGER
 TIME_PART: 'x' ist kein Feld -- moeglich sind year/jahr, month/monat, day/tag, hour/stunde, minute, second/sekunde, weekday/wochentag
 SET_COUNT: erwartet eine MAP OF INTEGER als Menge
 
@@ -186,7 +186,7 @@ CATCH e
     PRINT e
 END TRY
 --- erwartet
-J_PARSE: erwartet STRING, erhalten INTEGER
+J_PARSE: erwartet STRING (Arg 1), erhalten INTEGER
 
 === der compiler-fehler nennt den geschriebenen namen
 PRINT MONEY_CENTS()
@@ -196,4 +196,4 @@ MONEY_CENTS: erwartet 1 Argument(e), erhalten 0
 === der neue name in der meldung bekommt seine aufrufform
 PRINT FILE_EXISTS(5)
 --- fehler
-FILE_EXISTS: erwartet STRING, erhalten INTEGER -- Aufruf: FILE_EXISTS(p: STRING)
+FILE_EXISTS: erwartet STRING (Arg 1), erhalten INTEGER -- Aufruf: FILE_EXISTS(p: STRING)

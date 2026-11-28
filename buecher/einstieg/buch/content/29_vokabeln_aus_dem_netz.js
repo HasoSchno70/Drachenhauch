@@ -73,7 +73,7 @@ module.exports = (H) => [
   H.pmix(["Passiert das, bricht ", ["HTTP_GET", true], " das Programm ab — nachgemessen mit einer Adresse, in der ein Buchstabe fehlte (", ["katalo.txt", true], " statt ", ["katalog.txt", true], "):"]),
 
   H.code([
-    "Laufzeitfehler in typo.dh:5: HTTP 404 Not Found -",
+    "Laufzeitfehler in typo.dh:5: HTTP_GET: HTTP 404 Not Found -",
     "https://raw.githubusercontent.com/HasoSchno70/Drachenhauch/main/",
     "buch-einstieg/vokabellisten/katalo.txt",
   ], { out: true }),

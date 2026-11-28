@@ -1007,6 +1007,11 @@
    "module": "bt"
   },
   {
+   "name": "BT_CHARACTERISTIC_UUIDS",
+   "signature": "BT_CHARACTERISTIC_UUIDS(handle: BT_HANDLE, svc_uuid: STRING) AS ARRAY OF STRING",
+   "module": "bt"
+  },
+  {
    "name": "BT_CONNECT",
    "signature": "BT_CONNECT(address: STRING) AS BT_HANDLE",
    "module": "bt"
@@ -1049,6 +1054,11 @@
   {
    "name": "BT_SERVICES",
    "signature": "BT_SERVICES(handle: BT_HANDLE) AS STRING",
+   "module": "bt"
+  },
+  {
+   "name": "BT_SERVICE_UUIDS",
+   "signature": "BT_SERVICE_UUIDS(handle: BT_HANDLE) AS ARRAY OF STRING",
    "module": "bt"
   },
   {
@@ -2842,8 +2852,18 @@
    "module": "ecs"
   },
   {
+   "name": "ECS_GET_BOOL_OR",
+   "signature": "ECS_GET_BOOL_OR(world, ent, name, default) AS BOOLEAN",
+   "module": "ecs"
+  },
+  {
    "name": "ECS_GET_OR_FLOAT",
    "signature": "ECS_GET_OR_FLOAT(world, ent, name, default) AS FLOAT",
+   "module": "ecs"
+  },
+  {
+   "name": "ECS_GET_FLOAT_OR",
+   "signature": "ECS_GET_FLOAT_OR(world, ent, name, default) AS FLOAT",
    "module": "ecs"
   },
   {
@@ -2852,8 +2872,18 @@
    "module": "ecs"
   },
   {
+   "name": "ECS_GET_INT_OR",
+   "signature": "ECS_GET_INT_OR(world, ent, name, default) AS INTEGER",
+   "module": "ecs"
+  },
+  {
    "name": "ECS_GET_OR_STRING",
    "signature": "ECS_GET_OR_STRING(world, ent, name, default) AS STRING",
+   "module": "ecs"
+  },
+  {
+   "name": "ECS_GET_STRING_OR",
+   "signature": "ECS_GET_STRING_OR(world, ent, name, default) AS STRING",
    "module": "ecs"
   },
   {
@@ -3299,6 +3329,11 @@
   {
    "name": "FIRMATA_PORTS",
    "signature": "FIRMATA_PORTS() AS STRING",
+   "module": "firmata"
+  },
+  {
+   "name": "FIRMATA_DEVICES",
+   "signature": "FIRMATA_DEVICES() AS ARRAY OF STRING",
    "module": "firmata"
   },
   {
@@ -4139,6 +4174,11 @@
   {
    "name": "GUI_PALETTE_ITEMS$",
    "signature": "GUI_PALETTE_ITEMS$() AS STRING",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_PALETTE_ENTRIES",
+   "signature": "GUI_PALETTE_ENTRIES() AS ARRAY OF STRING",
    "module": "gui"
   },
   {
@@ -8192,13 +8232,28 @@
    "module": "json"
   },
   {
+   "name": "JSON_GET_BOOL_OR",
+   "signature": "JSON_GET_BOOL_OR(h: JSON_HANDLE, path: STRING, default) AS BOOLEAN",
+   "module": "json"
+  },
+  {
    "name": "JSON_GET_FLOAT",
    "signature": "JSON_GET_FLOAT(h: ?, path: STRING) AS FLOAT",
    "module": "json"
   },
   {
+   "name": "JSON_GET_FLOAT_OR",
+   "signature": "JSON_GET_FLOAT_OR(h: JSON_HANDLE, path: STRING, default) AS FLOAT",
+   "module": "json"
+  },
+  {
    "name": "JSON_GET_INT",
    "signature": "JSON_GET_INT(h: ?, path: STRING) AS INTEGER",
+   "module": "json"
+  },
+  {
+   "name": "JSON_GET_INT_OR",
+   "signature": "JSON_GET_INT_OR(h: JSON_HANDLE, path: STRING, default) AS INTEGER",
    "module": "json"
   },
   {
@@ -8209,6 +8264,11 @@
   {
    "name": "JSON_GET_STRING",
    "signature": "JSON_GET_STRING(h: ?, path: STRING) AS STRING",
+   "module": "json"
+  },
+  {
+   "name": "JSON_GET_STRING_OR",
+   "signature": "JSON_GET_STRING_OR(h: JSON_HANDLE, path: STRING, default) AS STRING",
    "module": "json"
   },
   {
@@ -13249,6 +13309,11 @@
   {
    "name": "WIFI_PROFILES",
    "signature": "WIFI_PROFILES() AS STRING",
+   "module": "wifi"
+  },
+  {
+   "name": "WIFI_PROFILE_NAMES",
+   "signature": "WIFI_PROFILE_NAMES() AS ARRAY OF STRING",
    "module": "wifi"
   },
   {

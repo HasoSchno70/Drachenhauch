@@ -4,7 +4,7 @@
 IMPORT "html"
 PRINT HTTP_GET("not-a-url")
 --- fehler
-HTTP-Fehler: Bad URL: failed to parse URL: RelativeUrlWithoutBase: relative URL without a base - not-a-url
+HTTP_GET: Bad URL: failed to parse URL: RelativeUrlWithoutBase: relative URL without a base - not-a-url
 
 === url encode special chars
 IMPORT "html"
@@ -201,7 +201,7 @@ PROCESS_KILL(VAL(srv[1]))
 --- argumente
 {sammlung}/../_hilfen/gegenserver.dh
 --- enthaelt
-fehler: HTTP 404
+fehler: HTTP_GET: HTTP 404
 
 === http post sends body
 ' Gegenserver: tests/pruef/_hilfen/gegenserver.dh (Bis Stufe 48 in test_modules_html.py.)
@@ -297,7 +297,7 @@ PROCESS_KILL(VAL(srv[1]))
 --- argumente
 {sammlung}/../_hilfen/gegenserver.dh
 --- enthaelt
-fehler: HTTP-Fehler beim Lesen des Response-Body
+fehler: HTTP_GET: der Rumpf der Antwort liess sich nicht lesen
 
 === http download truncated body raises and removes partial file
 ' Gegenserver: tests/pruef/_hilfen/gegenserver.dh (Bis Stufe 48 in test_modules_html.py.)
@@ -617,7 +617,7 @@ PROCESS_KILL(VAL(srv[1]))
 --- argumente
 {sammlung}/../_hilfen/gegenserver.dh
 --- enthaelt
-fehler: HTTP 404
+fehler: HTTP_RESULT: HTTP 404
 
 === find all nimmt ein kleiner-zeichen im text als text
 ' Der Fix aus 2026.27 (ein `<` ohne Buchstaben dahinter ist Text) stand nur in

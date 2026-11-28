@@ -73,31 +73,34 @@ impl<'p> Vm<'p> {
             "scene_has" => { let n = sa(a, 0, "SCENE_HAS")?; Value::Bool(self.scene_stack.iter().any(|(x, _)| x == n)) }
             "scene_reset" => { self.scene_stack.clear(); Value::Nil }
             "scene_set_int" | "scene_set_float" | "scene_set_string" | "scene_set_bool" => {
-                let key = sa(a, 0, "SCENE_SET")?.to_string();
+                let f = name.to_uppercase();
+                let key = sa(a, 0, &f)?.to_string();
                 let v = match name {
                     "scene_set_int" => match a.get(1) { Some(Value::Int(i)) => Value::Int(*i), _ => return Err("SCENE_SET_INT: value muss INTEGER sein".into()) },
                     "scene_set_float" => match a.get(1) { Some(Value::Int(i)) => Value::Float(*i as f64), Some(Value::Float(f)) => Value::Float(*f), _ => return Err("SCENE_SET_FLOAT: value muss Zahl sein".into()) },
                     "scene_set_string" => match a.get(1) { Some(Value::Str(s)) => Value::Str(s.clone()), _ => return Err("SCENE_SET_STRING: value muss STRING sein".into()) },
                     _ => match a.get(1) { Some(Value::Bool(b)) => Value::Bool(*b), _ => return Err("SCENE_SET_BOOL: value muss BOOLEAN sein".into()) },
                 };
-                self.scene_top_mut()?.1.insert(key, v); Value::Nil
+                self.scene_top_mut(&name.to_uppercase())?.1.insert(key, v); Value::Nil
             }
             "scene_get_int" | "scene_get_float" | "scene_get_string" | "scene_get_bool" => {
-                let key = sa(a, 0, "SCENE_GET")?;
-                let data = &self.scene_top()?.1;
+                let f = name.to_uppercase();
+                let key = sa(a, 0, &f)?;
+                let data = &self.scene_top(&name.to_uppercase())?.1;
                 let val = data.get(key).ok_or_else(|| format!("{}: Key '{}' nicht in Scene", name.to_uppercase(), key))?;
                 let ok = scene_type_ok(val, name);
                 if !ok { return Err(format!("{}: Key '{}' hat falschen Typ", name.to_uppercase(), key)); }
                 val.clone()
             }
             "scene_get_int_or" | "scene_get_float_or" | "scene_get_string_or" | "scene_get_bool_or" => {
-                let key = sa(a, 0, "SCENE_GET_OR")?;
+                let f = name.to_uppercase();
+                let key = sa(a, 0, &f)?;
                 let def = a.get(1).cloned().unwrap_or(Value::Nil);
-                let data = &self.scene_top()?.1;
+                let data = &self.scene_top(&name.to_uppercase())?.1;
                 match data.get(key) { Some(v) if scene_type_ok(v, name) => v.clone(), _ => def }
             }
-            "scene_has_key" => { let key = sa(a, 0, "SCENE_HAS_KEY")?; Value::Bool(self.scene_top()?.1.contains_key(key)) }
-            "scene_delete" => { let key = sa(a, 0, "SCENE_DELETE")?.to_string(); self.scene_top_mut()?.1.remove(&key); Value::Nil }
+            "scene_has_key" => { let key = sa(a, 0, "SCENE_HAS_KEY")?; Value::Bool(self.scene_top(&name.to_uppercase())?.1.contains_key(key)) }
+            "scene_delete" => { let key = sa(a, 0, "SCENE_DELETE")?.to_string(); self.scene_top_mut(&name.to_uppercase())?.1.remove(&key); Value::Nil }
             _ => return Ok(None),
         };
         Ok(Some(r))

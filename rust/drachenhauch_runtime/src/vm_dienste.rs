@@ -500,16 +500,14 @@ impl<'p> Vm<'p> {
             }
             "xlsx_bold" => {
                 let (i, z, s) = Self::xlsx_zelle(a, "XLSX_BOLD")?;
-                let an = match a.get(3) { Some(Value::Bool(b)) => *b, None => true,
-                                          Some(_) => return Err("XLSX_BOLD: 4. Argument muss BOOLEAN sein".into()) };
+                let an = crate::argument::a_schalter_oder(a, 3, true, "XLSX_BOLD")?;
                 self.xlsx_m(i, name)?.setze_fett(z, s, an);
                 Value::Nil
             }
             "xlsx_bold_row" => {
                 let i = bi_int(a, 0, "XLSX_BOLD_ROW")?;
                 let z = Self::xlsx_index(a, 1, "XLSX_BOLD_ROW", "Zeile")?;
-                let an = match a.get(2) { Some(Value::Bool(b)) => *b, None => true,
-                                          Some(_) => return Err("XLSX_BOLD_ROW: 3. Argument muss BOOLEAN sein".into()) };
+                let an = crate::argument::a_schalter_oder(a, 2, true, "XLSX_BOLD_ROW")?;
                 self.xlsx_m(i, name)?.setze_zeile_fett(z, an);
                 Value::Nil
             }
@@ -1015,8 +1013,7 @@ impl<'p> Vm<'p> {
                     return Err("MQTT_WILL: das Topic darf nicht leer sein und keine Platzhalter (# +) enthalten".into());
                 }
                 let inhalt = bi_str(a, 1, "MQTT_WILL")?.as_bytes().to_vec();
-                let retain = match a.get(2) { Some(Value::Bool(b)) => *b, Some(Value::Int(n)) => *n != 0, None => false,
-                    _ => return Err("MQTT_WILL: retain ist TRUE oder FALSE".into()) };
+                let retain = crate::argument::a_schalter_oder(a, 2, false, "MQTT_WILL")?;
                 self.mqtt_wille = Some(mqtt::Wille { topic, inhalt, retain });
                 Value::Nil
             }
@@ -1106,7 +1103,7 @@ impl<'p> Vm<'p> {
     }
 
     #[cfg(feature = "http")]
-    pub(super) fn http_antwort(&mut self, r: Result<crate::html::HttpResult, crate::html::HttpErr>) -> R<Value> {
+    pub(super) fn http_antwort(&mut self, fn_: &str, r: Result<crate::html::HttpResult, crate::html::HttpErr>) -> R<Value> {
         match r {
             Ok(r) => {
                 self.http_status = r.status;
@@ -1125,7 +1122,7 @@ impl<'p> Vm<'p> {
                 // Sonst gehoerte der Rumpf der VORIGEN Antwort und HTTP_BYTES
                 // lieferte nach einem Fehlschlag alte Daten als neue aus.
                 self.http_body.clear();
-                Err(e.msg)
+                Err(crate::html::meldung(fn_, e.msg))
             }
         }
     }
@@ -1179,7 +1176,7 @@ impl<'p> Vm<'p> {
                 anfrage.timeout = self.http_timeout;
                 anfrage.header = self.http_default_header.clone();
                 let r = html::http_request(&anfrage);
-                self.http_antwort(r)?
+                self.http_antwort("HTTP_GET", r)?
             }
             "http_post" => {
                 let mut anfrage = html::Anfrage::neu("POST", bi_str(a, 0, "HTTP_POST")?);
@@ -1189,13 +1186,13 @@ impl<'p> Vm<'p> {
                 anfrage.header.push(("Content-Type".to_string(),
                                      "application/x-www-form-urlencoded; charset=utf-8".to_string()));
                 let r = html::http_request(&anfrage);
-                self.http_antwort(r)?
+                self.http_antwort("HTTP_POST", r)?
             }
             // --- WP C: eine Anfrage, wie sie eine echte API braucht ---
             "http_request" => {
                 let anfrage = self.http_anfrage("HTTP_REQUEST", a)?;
                 let r = html::http_request(&anfrage);
-                self.http_antwort(r)?
+                self.http_antwort("HTTP_REQUEST", r)?
             }
             "http_request_start" => {
                 let anfrage = self.http_anfrage("HTTP_REQUEST_START", a)?;
@@ -1250,7 +1247,7 @@ impl<'p> Vm<'p> {
                 match html::http_download(&anfrage, &path) {
                     Ok(r) => { self.http_status = r.status; self.http_headers = r.headers; Value::Int(r.bytes) }
                     // Ohne Antwort Status 0 (siehe http_antwort).
-                    Err(e) => { self.http_status = e.status; self.http_headers = e.headers; return Err(e.msg); }
+                    Err(e) => { self.http_status = e.status; self.http_headers = e.headers; return Err(html::meldung("HTTP_DOWNLOAD", e.msg)); }
                 }
             }
             // --- Abrufe im Hintergrund: starten, nachsehen, abholen ---
@@ -1264,7 +1261,7 @@ impl<'p> Vm<'p> {
             "http_result" => {
                 let id = bi_int(a, 0, "HTTP_RESULT")?;
                 match self.http_abrufe.abholen(id, "HTTP_RESULT")? {
-                    Some(r) => self.http_antwort(r)?,
+                    Some(r) => self.http_antwort("HTTP_RESULT", r)?,
                     // Abholen ohne vorheriges HTTP_READY ist der haeufigste
                     // Anfaengerfehler -- deshalb sagt die Meldung, was fehlt.
                     None => return Err(format!(
@@ -1281,7 +1278,7 @@ impl<'p> Vm<'p> {
                 Value::str_rc(self.http_headers.iter().find(|(k, _)| *k == n).map(|(_, v)| v.as_str()).unwrap_or(""))
             }
             "url_encode" => Value::str_rc(html::url_encode(bi_str(a, 0, "URL_ENCODE")?)),
-            "url_decode" => Value::str_rc(html::url_decode(bi_str(a, 0, "URL_DECODE")?)),
+            "url_decode" => Value::str_rc(&crate::kodierung::prozent_streng(bi_str(a, 0, "URL_DECODE")?, "URL_DECODE")?),
             "html_text" => Value::str_rc(html::html_text(bi_str(a, 0, "HTML_TEXT")?)),
             "html_get_attr" => Value::str_rc(html::html_get_attr(bi_str(a, 0, "HTML_GET_ATTR")?, bi_str(a, 1, "HTML_GET_ATTR")?)),
             "html_find_all" => {

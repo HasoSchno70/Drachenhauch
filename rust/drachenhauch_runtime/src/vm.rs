@@ -574,6 +574,24 @@ pub(crate) fn braucht_zeile(name: &str) -> bool {
 /// Zahl der Befehlsfamilien in `Vm::familie_rufen`; die letzte sind die reinen.
 pub(crate) const BUILTIN_FAMILIEN: u8 = 34;
 
+
+/// Modulwoerter, mit denen Meldungen aus den Rechenkernen beginnen
+/// ("USB: hidapi-Init fehlgeschlagen", "WIFI: 'netsh' nicht gefunden"). Im
+/// Fehlerweg wird daraus der gerufene Befehl -- bis 2026.54 sagten 36
+/// Meldungen nur das Modul (Bericht 2, C3). Keines davon ist selbst ein
+/// Befehl; eine Meldung mit einem echten Befehlsnamen vorn (auch aus einem
+/// Rueckruf) bleibt, wie sie ist.
+const MODUL_VORN: &[&str] = &["USB", "WIFI", "BT", "WEBCAM", "FIRMATA", "MDNS", "MIDI", "IMAGE",
+    "TWEEN", "ANIM_FSM", "SPRITE"];
+
+fn befehl_vorn(name: &str, e: String) -> String {
+    match e.split_once(": ") {
+        Some((kopf, rest)) if MODUL_VORN.contains(&kopf) => format!("{}: {}", name.to_uppercase(), rest),
+        _ => e,
+    }
+}
+
+
 /// Ruft ein reines Builtin auf und faengt einen evtl. Rust-Panic ab (z.B.
 /// Index-out-of-bounds bei zu wenigen Argumenten in variadischen Builtins),
 /// damit ein Tippfehler im DH-Programm NICHT die Runtime abstuerzen laesst,
@@ -2284,7 +2302,7 @@ impl<'p> Vm<'p> {
             // nichts dafuer.
             Err(e) => Err(match crate::bau::befehl_fehlt(name) {
                 Some(f) if !crate::bau::fehlt_im_bau(&e) => crate::bau::fehlt_meldung(name, f),
-                _ => crate::handle::wert_statt_handle(name, a).unwrap_or(e),
+                _ => crate::handle::wert_statt_handle(name, a).unwrap_or_else(|| befehl_vorn(name, e)),
             }),
         }
     }
@@ -4513,11 +4531,13 @@ impl<'p> Vm<'p> {
         self.err_line_set = true;
     }
 
-    fn scene_top(&self) -> R<&(String, HashMap<String, Value>)> {
-        self.scene_stack.last().ok_or_else(|| "Scene-Stack ist leer - SCENE_PUSH oder SCENE_SWITCH zuerst".to_string())
+    // Mit dem Befehl vorn (bis 2026.54 "Scene-Stack ist leer" ohne ihn,
+    // Bericht 2, C3).
+    fn scene_top(&self, fn_: &str) -> R<&(String, HashMap<String, Value>)> {
+        self.scene_stack.last().ok_or_else(|| format!("{}: keine Szene offen -- erst SCENE_PUSH oder SCENE_SWITCH", fn_))
     }
-    fn scene_top_mut(&mut self) -> R<&mut (String, HashMap<String, Value>)> {
-        self.scene_stack.last_mut().ok_or_else(|| "Scene-Stack ist leer - SCENE_PUSH oder SCENE_SWITCH zuerst".to_string())
+    fn scene_top_mut(&mut self, fn_: &str) -> R<&mut (String, HashMap<String, Value>)> {
+        self.scene_stack.last_mut().ok_or_else(|| format!("{}: keine Szene offen -- erst SCENE_PUSH oder SCENE_SWITCH", fn_))
     }
 
     /// Gemeinsamer Handle-Lookup fuer die Netz-/Geraete-Module: `vec[idx]`

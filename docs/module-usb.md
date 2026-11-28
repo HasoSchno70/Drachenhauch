@@ -28,7 +28,7 @@ python rust/build_runtime.py --hardware
 | `USB_CLOSE(handle)` | — | Geraet schliessen |
 | `USB_WRITE(handle, data$)` | INTEGER (geschriebene Bytes) | Bericht an das Geraet senden |
 | `USB_WRITE_BYTES(handle, data)` | INTEGER (geschriebene Bytes) | Bericht als BUFFER oder Feld aus Zahlen 0..255 senden |
-| `USB_READ(handle, n [, timeout_ms = 1000])` | STRING (Bytes als latin-1) | bis zu n Bytes lesen; nach `timeout_ms` kommt zurueck, was da ist (`0` = nicht warten, `-1` = ohne Frist) |
+| `USB_READ(handle, n [, timeout_ms = 1000])` | STRING (UTF-8) | bis zu n Bytes lesen; nach `timeout_ms` kommt zurueck, was da ist (`0` = nicht warten, `-1` = ohne Frist) |
 | `USB_READ_BYTES(handle, n[, timeout_ms])` | BUFFER | bis zu n Bytes als BUFFER lesen |
 | `USB_PRODUCT(handle)` | STRING | Produktname laut Geraet |
 | `USB_MANUFACTURER(handle)` | STRING | Herstellername laut Geraet |
@@ -36,19 +36,17 @@ python rust/build_runtime.py --hardware
 
 ## Bytes ↔ STRING
 
-USB-HID-Reports sind Roh-Bytes. Damit beliebige Bytewerte verlustfrei durch Drachenhauch-STRINGs laufen, kodiert dieses Modul mit **latin-1** — jeder Codepoint 0..255 entspricht einem Byte:
+USB-HID-Reports sind Roh-Bytes. Die liest und schreibt man mit den
+`_BYTES`-Befehlen als BUFFER; `USB_WRITE`/`USB_READ` nehmen Text als UTF-8
+wie `SERIAL_WRITE` (Regel 13). Bytes, die beim Lesen kein UTF-8 sind,
+melden sich, statt still zu verfälschen. Bis 2026.54 liefen Text und Bytes
+hier als latin-1 (ein Zeichen 0..255 = ein Byte).
 
 ```basic
-DIM data$ AS STRING
-data$ = USB_READ(dev, 8, 500)
-' data$[0] ist das erste Report-Byte als Zeichen mit Codepoint 0..255
-PRINT ASC(data$)         ' erstes Byte als Integer
-```
-
-Schreiben funktioniert symmetrisch — der STRING darf Zeichen mit Codepoint 0..255 enthalten:
-
-```basic
-USB_WRITE(dev, CHR$(&H01) + CHR$(&HFF) + CHR$(&H00))
+DIM bericht AS BUFFER
+bericht = USB_READ_BYTES(dev, 8, 500)
+PRINT BUFFER_GET(bericht, 0)          ' erstes Byte als Zahl
+USB_WRITE_BYTES(dev, [&H01, &HFF, &H00])
 ```
 
 Wird ein Zeichen >255 übergeben, wirft `USB_WRITE`.
@@ -122,4 +120,4 @@ Siehe [examples/37_usb.dh](../examples/37_usb.dh).
 
 ## In der nativen Runtime (dhrt)
 
-`usb` laeuft nativ mit dem Cargo-Feature `usb` (Crate `hidapi`). Bytes ↔ STRING per latin-1. Bauen: `python rust/build_runtime.py --hardware` (oder `--full`).
+`usb` laeuft nativ mit dem Cargo-Feature `usb` (Crate `hidapi`). Text als UTF-8, Bytes über die `_BYTES`-Befehle. Bauen: `python rust/build_runtime.py --hardware` (oder `--full`).

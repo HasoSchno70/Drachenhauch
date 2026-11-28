@@ -73,7 +73,7 @@ CATCH e
     PRINT e
 END TRY
 --- erwartet
-JSON_SET_BOOL: erwartet BOOLEAN, erhalten INTEGER
+JSON_SET_BOOL: erwartet BOOLEAN (Arg 3), erhalten INTEGER
 
 === ein wort ist kein schalter
 DIM a AS ARRAY OF INTEGER = [3, 1, 2]
@@ -108,11 +108,11 @@ CODE_FORMAT$: erwartet BOOLEAN oder Zahl (Arg 2), erhalten STRING
 ' Aufrufform -- gerade die haeufigsten Typfehler blieben ohne Hilfe.
 PRINT UPPER$(5)
 --- fehler
-UPPER$: erwartet STRING, erhalten INTEGER -- Aufruf: UPPER$(
+UPPER$: erwartet STRING (Arg 1), erhalten INTEGER -- Aufruf: UPPER$(s: STRING)
 
 === dieselbe form auf englisch
 PRINT UPPER$(5)
 --- umgebung
 DHRT_LANG=en
 --- fehler
-UPPER$: expected STRING, got INTEGER -- usage: UPPER$(
+Runtime error in fall.dh:1: UPPER$: expected STRING (argument 1), got INTEGER -- usage: UPPER$(s: STRING)

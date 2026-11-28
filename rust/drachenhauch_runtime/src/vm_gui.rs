@@ -500,7 +500,7 @@ impl<'p> Vm<'p> {
             "gui_breadcrumb_first_visible" => Value::Int(self.gui.breadcrumb_first_visible(gi(a,0,"GUI_BREADCRUMB_FIRST_VISIBLE")?)?),
             "gui_toolbar_overflow" => Value::Int(self.gui.toolbar_overflow(gi(a,0,"GUI_TOOLBAR_OVERFLOW")?)?),
             "gui_button_variant" => { self.gui.set_button_variant(gi(a,0,"GUI_BUTTON_VARIANT")?, &gs(a,1,"GUI_BUTTON_VARIANT")?)?; Value::Nil }
-            "gui_button_get_variant$" => Value::str_rc(&self.gui.button_variant(gi(a,0,"GUI_BUTTON_GET_VARIANT")?)?),
+            "gui_button_get_variant$" => Value::str_rc(&self.gui.button_variant(gi(a,0,"GUI_BUTTON_GET_VARIANT$")?)?),
             "gui_double_clicked" => Value::Bool(self.gui.double_clicked(gi(a,0,"GUI_DOUBLE_CLICKED")?)?),
             "gui_layout" => Value::Int(self.gui.layout_new(gi(a,0,"GUI_LAYOUT")?, &gs(a,1,"GUI_LAYOUT")?,
                 gi(a,2,"GUI_LAYOUT")? as i32, gi(a,3,"GUI_LAYOUT")? as i32, gi(a,4,"GUI_LAYOUT")? as i32, gi(a,5,"GUI_LAYOUT")? as i32)?),
@@ -987,7 +987,7 @@ impl<'p> Vm<'p> {
                     _ => return Err(crate::vm::falsche_argumente(n, a.len())) };
                 self.gui.label_set(gi(a,0,n)?, &gs(a,1,n)?, &wert)?; Value::Nil }
             "gui_label_selection$" => Value::str_rc(&self.gui.label_selection(gi(a,0,"GUI_LABEL_SELECTION$")?)?),
-            "gui_slider_set" => { let n = "GUI_SLIDER_SET"; self.gui.slider_set(gi(a,0,n)?, &gs(a,1,n)?, gnum(a,2,n)?)?; Value::Nil }
+            "gui_slider_set" => { let n = "GUI_SLIDER_SET"; self.gui.slider_set(gi(a,0,n)?, &gs(a,1,n)?, gwert(a,2,n)?)?; Value::Nil }
             "gui_slider_mark" => { let n = "GUI_SLIDER_MARK";
                 let t = if a.len() > 2 { gs(a,2,n)? } else { String::new() };
                 self.gui.slider_mark(gi(a,0,n)?, gnum(a,1,n)?, t)?; Value::Nil }
@@ -1180,6 +1180,9 @@ impl<'p> Vm<'p> {
             "gui_palette_items$" => { let n = "GUI_PALETTE_ITEMS$";
                 if !a.is_empty() { return Err(format!("{}: erwartet keine Argumente", n)); }
                 Value::str_rc(&self.gui.palette_items()) }
+            "gui_palette_entries" => { let n = "GUI_PALETTE_ENTRIES";
+                if !a.is_empty() { return Err(format!("{}: erwartet keine Argumente", n)); }
+                crate::builtins::new_str_array(self.gui.palette_items().lines().filter(|t| !t.is_empty()).map(str::to_string).collect()) }
             "gui_system_reduced_motion" => { let n = "GUI_SYSTEM_REDUCED_MOTION";
                 if !a.is_empty() { return Err(format!("{}: erwartet keine Argumente", n)); }
                 Value::Bool(crate::systemaussehen::weniger_bewegung()) }
@@ -1464,12 +1467,12 @@ impl<'p> Vm<'p> {
             "gui_accordion_title$" => Value::str_rc(&self.gui.accordion_title(gi(a,0,"GUI_ACCORDION_TITLE$")?, gi(a,1,"GUI_ACCORDION_TITLE$")?)?),
             "gui_accordion_set_title" => { self.gui.accordion_set_title(gi(a,0,"GUI_ACCORDION_SET_TITLE")?, gi(a,1,"GUI_ACCORDION_SET_TITLE")?, gs(a,2,"GUI_ACCORDION_SET_TITLE")?)?; Value::Nil }
             "gui_accordion_toggled" => Value::Int(self.gui.accordion_toggled(gi(a,0,"GUI_ACCORDION_TOGGLED")?)?),
-            "gui_accordion_set" => { self.gui.accordion_set(gi(a,0,"GUI_ACCORDION_SET")?, &gs(a,1,"GUI_ACCORDION_SET")?, gwert(a,2,"GUI_ACCORDION_SET")? as i64)?; Value::Nil }
+            "gui_accordion_set" => { self.gui.accordion_set(gi(a,0,"GUI_ACCORDION_SET")?, &gs(a,1,"GUI_ACCORDION_SET")?, gwert(a,2,"GUI_ACCORDION_SET")?)?; Value::Nil }
             "gui_accordion_set_height" => { self.gui.accordion_set_height(gi(a,0,"GUI_ACCORDION_SET_HEIGHT")?, gi(a,1,"GUI_ACCORDION_SET_HEIGHT")?, gi(a,2,"GUI_ACCORDION_SET_HEIGHT")?)?; Value::Nil }
             // --- Dock (gui_dock.rs) ---
             "gui_dock" => { self.gui.dock(gi(a,0,"GUI_DOCK")?, gi(a,1,"GUI_DOCK")? as i32, gi(a,2,"GUI_DOCK")? as i32,
                 gi(a,3,"GUI_DOCK")? as i32, gi(a,4,"GUI_DOCK")? as i32)?; Value::Nil }
-            "gui_dock_set" => { self.gui.dock_set(gi(a,0,"GUI_DOCK_SET")?, &gs(a,1,"GUI_DOCK_SET")?, gi(a,2,"GUI_DOCK_SET")? as i32)?; Value::Nil }
+            "gui_dock_set" => { self.gui.dock_set(gi(a,0,"GUI_DOCK_SET")?, &gs(a,1,"GUI_DOCK_SET")?, gwert(a,2,"GUI_DOCK_SET")?.round() as i32)?; Value::Nil }
             "gui_dock_panel" => { self.gui.dock_panel(gi(a,0,"GUI_DOCK_PANEL")?, &gs(a,1,"GUI_DOCK_PANEL")?, &gs(a,2,"GUI_DOCK_PANEL")?, &gs(a,3,"GUI_DOCK_PANEL")?)?; Value::Nil }
             "gui_dock_tab" => { self.gui.dock_tab(gi(a,0,"GUI_DOCK_TAB")?, &gs(a,1,"GUI_DOCK_TAB")?, &gs(a,2,"GUI_DOCK_TAB")?, &gs(a,3,"GUI_DOCK_TAB")?)?; Value::Nil }
             "gui_dock_add" => { self.gui.dock_add(gi(a,0,"GUI_DOCK_ADD")?, &gs(a,1,"GUI_DOCK_ADD")?, gi(a,2,"GUI_DOCK_ADD")?)?; Value::Nil }
@@ -1530,7 +1533,7 @@ impl<'p> Vm<'p> {
             "gui_wizard_finished" => Value::Bool(self.gui.wizard_finished(gi(a,0,"GUI_WIZARD_FINISHED")?)?),
             "gui_wizard_cancelled" => Value::Bool(self.gui.wizard_cancelled(gi(a,0,"GUI_WIZARD_CANCELLED")?)?),
             "gui_wizard_enable_next" => { self.gui.wizard_enable_next(gi(a,0,"GUI_WIZARD_ENABLE_NEXT")?, gbool(a,1,"GUI_WIZARD_ENABLE_NEXT")?)?; Value::Nil }
-            "gui_wizard_set" => { self.gui.wizard_set(gi(a,0,"GUI_WIZARD_SET")?, &gs(a,1,"GUI_WIZARD_SET")?, gwert(a,2,"GUI_WIZARD_SET")? as i64)?; Value::Nil }
+            "gui_wizard_set" => { self.gui.wizard_set(gi(a,0,"GUI_WIZARD_SET")?, &gs(a,1,"GUI_WIZARD_SET")?, gwert(a,2,"GUI_WIZARD_SET")?)?; Value::Nil }
             "gui_wizard_labels" => {
                 let f = "GUI_WIZARD_LABELS";
                 if a.len() != 5 { return Err(crate::vm::falsche_argumente(f, a.len())); }

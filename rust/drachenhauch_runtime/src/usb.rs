@@ -75,9 +75,11 @@ pub fn open_path(path: &str) -> Result<HidDevice, String> {
         .map_err(|e| format!("USB_OPEN_PATH: '{}' nicht erreichbar ({})", path, e))
 }
 
+/// Text als UTF-8 wie bei SERIAL_WRITE und NET_SEND (Regel 13; bis 2026.54
+/// latin-1 -- einzelne Bytes schickt USB_WRITE_BYTES). Ein abgezogenes Geraet
+/// ist kein Fehler: 0 Bytes gingen hinaus.
 pub fn write(d: &HidDevice, data: &str) -> Result<i64, String> {
-    let bytes = crate::kodierung::latin1_schreiben(data, "USB_WRITE")?;
-    d.write(&bytes).map(|n| n as i64).map_err(|e| format!("USB_WRITE: {}", e))
+    Ok(d.write(data.as_bytes()).map(|n| n as i64).unwrap_or(0))
 }
 
 /// Obergrenze fuer USB_READ(dev, n, ...) -- ohne Cap loest ein versehentlich
@@ -88,7 +90,7 @@ const MAX_READ_BYTES: i64 = 64 * 1024 * 1024;
 
 /// Bytes, wie sie sind (USB_WRITE_BYTES, BUFFER statt latin-1-Text).
 pub fn write_bytes(d: &HidDevice, data: &[u8]) -> Result<i64, String> {
-    d.write(data).map(|n| n as i64).map_err(|e| format!("USB_WRITE_BYTES: {}", e))
+    Ok(d.write(data).map(|n| n as i64).unwrap_or(0))
 }
 
 /// Bis zu `n` Bytes als BUFFER (USB_READ_BYTES).
@@ -117,7 +119,7 @@ pub fn read(d: &HidDevice, n: i64, timeout_ms: i64) -> Result<String, String> {
     // ungewollt "blockiere fuer immer" ausloesen. Stattdessen clampen.
     let timeout_i32 = timeout_ms.clamp(i32::MIN as i64, i32::MAX as i64) as i32;
     let got = d.read_timeout(&mut buf, timeout_i32).map_err(|e| format!("USB_READ: {}", e))?;
-    Ok(crate::kodierung::latin1_lesen(&buf[..got]))
+    crate::kodierung::utf8_oder_fehler(&buf[..got], "USB_READ", "USB_READ_BYTES")
 }
 
 pub fn product(d: &HidDevice) -> String {

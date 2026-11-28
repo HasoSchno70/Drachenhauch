@@ -1304,7 +1304,8 @@ impl<'p> Vm<'p> {
                 // MODEL_MATRIX(handle, mat [, tint]) -- Welt-Transform aus m3d MAT4.
                 let mat = match a.get(1) {
                     Some(Value::Mat4(m)) => m.clone(),
-                    _ => return Err("MODEL_MATRIX: Arg 2 muss MAT4 sein".into()),
+                    Some(v) => return Err(crate::argument::erwartet("MODEL_MATRIX", "MAT4", Some(2), v)),
+                    None => return Err(crate::argument::fehlt("MODEL_MATRIX", 2)),
                 };
                 let tint = if a.len() >= 3 { gi(a, 2, "MODEL_MATRIX")? } else { 0xFF_FFFF };
                 g!().draw_model_matrix(gi(a, 0, "MODEL_MATRIX")?, mat, tint)?;
@@ -1314,7 +1315,8 @@ impl<'p> Vm<'p> {
                 // CUBE_MATRIX_WIRES(mat [, farbe]) -- Kanten eines Einheitswuerfels.
                 let mat = match a.first() {
                     Some(Value::Mat4(m)) => m.clone(),
-                    _ => return Err("CUBE_MATRIX_WIRES: Arg 1 muss MAT4 sein".into()),
+                    Some(v) => return Err(crate::argument::erwartet("CUBE_MATRIX_WIRES", "MAT4", Some(1), v)),
+                    None => return Err(crate::argument::fehlt("CUBE_MATRIX_WIRES", 1)),
                 };
                 let farbe = if a.len() >= 2 { gi(a, 1, "CUBE_MATRIX_WIRES")? } else { 0xFF_FFFF };
                 g!().draw_cube_matrix_wires(mat, farbe);

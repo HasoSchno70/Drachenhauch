@@ -18,6 +18,7 @@ IMPORT "json"
 | `JSON_GET_INT(h, path$)` | INTEGER | read the value at the path as a whole number |
 | `JSON_GET_FLOAT(h, path$)` | FLOAT | read the value at the path as a decimal number |
 | `JSON_GET_BOOL(h, path$)` | BOOLEAN | read the value at the path as a truth value |
+| `JSON_GET_INT_OR(h, path$, default)` / `JSON_GET_FLOAT_OR` / `JSON_GET_STRING_OR` / `JSON_GET_BOOL_OR` | like the getter | the value at the path, or `default` when the path does not exist or the type does not fit (rule 13) |
 | `JSON_HAS(h, path$)` | BOOLEAN | is there anything at the path at all? |
 | `JSON_LEN(h, path$)` | INTEGER | length of a list or number of fields of an object |
 | `JSON_TYPE(h, path$)` | STRING | what is at the path? (`object`, `array`, `string`, `number`, `boolean`, `null`) |

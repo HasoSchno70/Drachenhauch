@@ -688,12 +688,12 @@ impl Gui {
     pub fn accordion_toggled(&self, h: i64) -> Result<i64, String> {
         Ok(self.akk_ref(h, "GUI_ACCORDION_TOGGLED")?.akk.as_ref().map(|a| a.umgeschaltet as i64).unwrap_or(-1))
     }
-    pub fn accordion_set(&mut self, h: i64, key: &str, v: i64) -> Result<(), String> {
+    pub fn accordion_set(&mut self, h: i64, key: &str, v: f64) -> Result<(), String> {
         let w = self.akk_mut(h, "GUI_ACCORDION_SET")?;
         let a = w.akk.get_or_insert_with(Default::default);
         match super::einstellungen::schluessel("GUI_ACCORDION_SET", key, super::einstellungen::ACCORDION)? {
             "mehrere" => {
-                a.mehrere = v != 0;
+                a.mehrere = v != 0.0;
                 // Aus "mehrere" zurueck zu einem: nur der erste offene bleibt.
                 if !a.mehrere {
                     let mut gesehen = false;
@@ -883,11 +883,11 @@ impl Gui {
         let w = self.wz_mut(h, "GUI_WIZARD_ENABLE_NEXT")?;
         w.wz.get_or_insert_with(Default::default).weiter_aus = !an; Ok(())
     }
-    pub fn wizard_set(&mut self, h: i64, key: &str, v: i64) -> Result<(), String> {
+    pub fn wizard_set(&mut self, h: i64, key: &str, v: f64) -> Result<(), String> {
         let w = self.wz_mut(h, "GUI_WIZARD_SET")?;
         let z = w.wz.get_or_insert_with(Default::default);
         match super::einstellungen::schluessel("GUI_WIZARD_SET", key, super::einstellungen::WIZARD)? {
-            "pruefen" => z.pruefen = v != 0,
+            "pruefen" => z.pruefen = v != 0.0,
             _ => unreachable!("Tafel und Arme laufen auseinander"),
         }
         Ok(())

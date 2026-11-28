@@ -161,7 +161,7 @@ impl Gui {
     }
     /// Reiter (Tabs) eines Fensters setzen (Labels). Aktiver Reiter -> 0.
     pub fn set_tabs(&mut self, win: i64, labels: Vec<String>) -> Result<(), String> {
-        let w = self.windows.get_mut(win as usize).ok_or("GUI_TABS: erwartet GUI_WINDOW")?;
+        let w = self.windows.get_mut(win as usize).ok_or_else(|| crate::handle::ungueltig("GUI_TABS", "GUI_WINDOW", win as i64))?;
         w.tabs = labels;
         w.active_tab = 0;
         Ok(())
@@ -178,11 +178,10 @@ impl Gui {
     /// und liegt daneben, sobald der Nutzer das Fenster ueber sein Kreuz
     /// schliesst. Ein zerstoertes Fenster ist nicht sichtbar.
     pub fn window_shown(&self, win: i64) -> Result<bool, String> {
-        self.windows.get(win as usize).map(|w| w.alive && w.visible)
-            .ok_or("GUI_WINDOW_SHOWN: erwartet GUI_WINDOW".into())
+        self.windows.get(win as usize).map(|w| w.alive && w.visible).ok_or_else(|| crate::handle::ungueltig("GUI_WINDOW_SHOWN", "GUI_WINDOW", win as i64))
     }
     pub fn active_tab(&self, win: i64) -> Result<i64, String> {
-        self.windows.get(win as usize).map(|w| w.active_tab as i64).ok_or("GUI_ACTIVE_TAB: erwartet GUI_WINDOW".into())
+        self.windows.get(win as usize).map(|w| w.active_tab as i64).ok_or_else(|| crate::handle::ungueltig("GUI_ACTIVE_TAB", "GUI_WINDOW", win as i64))
     }
     /// Reiter mit Kreuz (GUI_TABS_CLOSABLE).
     ///
@@ -191,7 +190,7 @@ impl Gui {
     /// Programm: an ihm haengen seine Widgets, und vielleicht will es vorher
     /// fragen, ob Ungesichertes verloren gehen darf.
     pub fn tabs_closable(&mut self, win: i64, an: bool) -> Result<(), String> {
-        let w = self.windows.get_mut(win as usize).ok_or("GUI_TABS_CLOSABLE: erwartet GUI_WINDOW")?;
+        let w = self.windows.get_mut(win as usize).ok_or_else(|| crate::handle::ungueltig("GUI_TABS_CLOSABLE", "GUI_WINDOW", win as i64))?;
         w.tabs_closable = an;
         Ok(())
     }
@@ -211,22 +210,20 @@ impl Gui {
     /// GUI_TAB_CONTEXT(win): auf welchem Reiter das Kontextmenue der
     /// Reiterleiste zuletzt aufging (-1 = noch nie).
     pub fn tab_context(&self, win: i64) -> Result<i64, String> {
-        self.windows.get(win as usize).map(|w| w.tab_kontext as i64)
-            .ok_or("GUI_TAB_CONTEXT: erwartet GUI_WINDOW".into())
+        self.windows.get(win as usize).map(|w| w.tab_kontext as i64).ok_or_else(|| crate::handle::ungueltig("GUI_TAB_CONTEXT", "GUI_WINDOW", win as i64))
     }
     pub fn tab_closed(&self, win: i64) -> Result<i64, String> {
-        self.windows.get(win as usize).map(|w| w.tab_zu as i64)
-            .ok_or("GUI_TAB_CLOSED: erwartet GUI_WINDOW".into())
+        self.windows.get(win as usize).map(|w| w.tab_zu as i64).ok_or_else(|| crate::handle::ungueltig("GUI_TAB_CLOSED", "GUI_WINDOW", win as i64))
     }
 
     pub fn set_active_tab(&mut self, win: i64, i: i32) -> Result<(), String> {
-        let w = self.windows.get_mut(win as usize).ok_or("GUI_SET_ACTIVE_TAB: erwartet GUI_WINDOW")?;
+        let w = self.windows.get_mut(win as usize).ok_or_else(|| crate::handle::ungueltig("GUI_SET_ACTIVE_TAB", "GUI_WINDOW", win as i64))?;
         if i >= 0 && (i as usize) < w.tabs.len() { w.active_tab = i; }
         Ok(())
     }
     /// Inhalt eines Fensters scrollbar machen (Mausrad + Scrollbalken).
     pub fn window_scrollable(&mut self, win: i64, flag: bool) -> Result<(), String> {
-        let w = self.windows.get_mut(win as usize).ok_or("GUI_WINDOW_SCROLLABLE: erwartet GUI_WINDOW")?;
+        let w = self.windows.get_mut(win as usize).ok_or_else(|| crate::handle::ungueltig("GUI_WINDOW_SCROLLABLE", "GUI_WINDOW", win as i64))?;
         w.scrollable = flag;
         if !flag { w.scroll_y = 0; }
         Ok(())

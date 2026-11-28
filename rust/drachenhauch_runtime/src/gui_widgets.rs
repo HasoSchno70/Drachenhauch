@@ -1499,7 +1499,7 @@ impl Gui {
         w.variante = k as u8; Ok(())
     }
     pub fn button_variant(&self, h: i64) -> Result<String, String> {
-        let w = self.wdg(h, "GUI_BUTTON_VARIANT$")?;
+        let w = self.wdg(h, "GUI_BUTTON_GET_VARIANT$")?;
         Ok(KNOPF_ARTEN[w.variante.min(KNOPF_ARTEN.len() as u8 - 1) as usize].to_string())
     }
     /// Grundfarbe eines gefuellten Knopfes -- eigene Farbe vor Knopfart; None =

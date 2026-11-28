@@ -41,6 +41,7 @@ Capability-Abfrage aus dem vollen Protokoll sind nicht dabei.
 | Funktion | Rückgabe | Bedeutung |
 |---|---|---|
 | `FIRMATA_PORTS()` | STRING (komma-getrennte Liste verfügbarer Ports, wie `SERIAL_PORTS()`) | welche seriellen Anschluesse gibt es? |
+| `FIRMATA_DEVICES()` | ARRAY OF STRING | dieselbe Liste als Feld (wie `SERIAL_DEVICES()`) |
 | `FIRMATA_OPEN(target$ [, baud])` | FIRMATA_HANDLE | Verbindung zum Board aufbauen: serieller Port oder `tcp:host:port` |
 | `FIRMATA_CLOSE(handle)` | — | Verbindung schliessen |
 | `FIRMATA_IS_OPEN(handle)` | BOOLEAN | steht die Verbindung noch? |

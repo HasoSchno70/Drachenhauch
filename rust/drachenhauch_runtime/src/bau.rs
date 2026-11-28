@@ -125,7 +125,7 @@ pub(crate) fn befehl_fehlt(name: &str) -> Option<&'static str> {
 /// mit SQLite), stehen nicht hier -- sie melden sich mit `fehlt_meldung`.
 const TEILE: &[(&str, &str)] = &[
     ("gui_form_load", "db"), ("gui_form_save", "db"),
-    ("firmata_ports", "serial"), ("modbus_rtu", "serial"),
+    ("firmata_ports", "serial"), ("firmata_devices", "serial"), ("modbus_rtu", "serial"),
     ("clipboard_set_image", "dialogs"), ("clipboard_set_files", "dialogs"),
     ("pdf_image", "graphics"), ("pdf_preview", "graphics"),
 ];

@@ -93,10 +93,10 @@ Ist die Entity bereits Halter, wird der Wert ueberschrieben. Component-Name muss
 | `ECS_GET_STRING(world, ent, name$)` | STRING |
 | `ECS_GET_BOOL(world, ent, name$)` | BOOLEAN |
 | `ECS_GET(world, ent, name$)` | beliebig (ungetypt) |
-| `ECS_GET_OR_INT(world, ent, name$, default)` | INTEGER |
-| `ECS_GET_OR_FLOAT(world, ent, name$, default)` | FLOAT |
-| `ECS_GET_OR_STRING(world, ent, name$, default)` | STRING |
-| `ECS_GET_OR_BOOL(world, ent, name$, default)` | BOOLEAN |
+| `ECS_GET_INT_OR(world, ent, name$, default)` (alt `ECS_GET_OR_INT`) | INTEGER |
+| `ECS_GET_FLOAT_OR(world, ent, name$, default)` (alt `ECS_GET_OR_FLOAT`) | FLOAT |
+| `ECS_GET_STRING_OR(world, ent, name$, default)` (alt `ECS_GET_OR_STRING`) | STRING |
+| `ECS_GET_BOOL_OR(world, ent, name$, default)` (alt `ECS_GET_OR_BOOL`) | BOOLEAN |
 
 `GET_OR_*` liefert `default` auch wenn der Component existiert, aber vom falschen Typ ist (z.B. STRING wo INT erwartet). Das ist defensiv — wer Type-Konflikte als Bug sehen will, nutzt die strikte `GET_*`-Variante.
 

@@ -2738,6 +2738,7 @@ names appears only once.
 | `GUI_PALETTE_KEY(on)` | — | Ctrl+Shift+P on (default) or off |
 | `GUI_PALETTE_FILTER(text$)` | — | set the search (the palette must be open) |
 | `GUI_PALETTE_ITEMS$()` | STRING | the matching entries, per line the text and, if there is one, TAB and shortcut; the selected one starts with `>` |
+| `GUI_PALETTE_ENTRIES()` | ARRAY OF STRING | the same entries as an array |
 
 A shortcut of your own wins: if a menu of the program itself has
 Ctrl+Shift+P (like the IDE with its own palette), that entry fires and the

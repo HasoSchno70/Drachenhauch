@@ -138,6 +138,48 @@ Signaturhilfe kennen beide.
     ab 1). Wer „keinen Gast“ annimmt, bekommt je nach Modul NIL
     (`NET_TCP_ACCEPT`), -1 (`WS_ACCEPT`) oder FALSE (`HTTPD_ACCEPT`); `INSTR`
     nimmt einen negativen Start als 0, `INSTRREV` liefert dann -1.
+13. **Fehlerformen:** Derselbe Fehlerfall meldet sich überall gleich.
+    - **Jede Meldung beginnt mit dem gerufenen Befehl** (`HTTP_GET: …`,
+      `REGEX_TEST: ungueltiges Muster '(' -- …`, `USB_OPEN: …`) -- nicht mit
+      dem Modul und nicht mit einem Nachbarn; ein Typfehler nennt die Stelle
+      und was kam (`MID$: erwartet INTEGER (Arg 2), erhalten STRING`).
+    - **Kaputte Daten** sind beim Lesen eines Datenformats ein Fehler
+      (`JSON_PARSE`, `XML_PARSE`, `CSV_PARSE` -- auch eine offene
+      Anführung --, `TIME_PARSE`, `MONEY_NEW`, `BASE64_DECODE`,
+      `URL_DECODE`, ein Muster bei `REGEX_*`). Nachsichtig mit Absicht
+      bleiben `VAL` (liest die Zahl vorn; `ISNUMERIC` fragt vorher) und INI
+      (eine Einstellungsdatei bearbeitet ein Mensch: eine Zeile ohne `=`
+      fällt weg).
+    - **Außerhalb des Bereichs** ist ein Fehler, nie still geklemmt (`HSV`,
+      `FBM`, `NUMFMT$`, `REPEAT$`, `SPACE$`, `CHAR_SET_*`, die
+      `GUI_<W>_SET`-Werte). Ausnahme: ein Farbton läuft im Kreis (`HSV(370,
+      …)` = `HSV(10, …)`), ein Anteil `t` beim Mischen (`COLOR_LERP`,
+      `LERP`) wird auf 0..1 begrenzt.
+    - **Senden** über eine Verbindung, die abriss, ist kein Fehler: Ströme
+      liefern die Zahl der Bytes (`NET_SEND`, `SERIAL_WRITE`, `USB_WRITE`;
+      0 = nichts ging hinaus), Nachrichten TRUE oder FALSE (`WS_SEND`,
+      `MQTT_PUBLISH`). Ein Fehler ist ein Handle, das es nie gab.
+    - **Text als Bytes** ist UTF-8, auch bei USB und Bluetooth; einzelne
+      Bytes schicken und lesen die `…_BYTES`-Befehle. Was beim Lesen kein
+      UTF-8 ist, meldet sich (`USB_READ`, `BT_READ`) statt still zu
+      verfälschen.
+    - **Lesen mit Vorgabe** heißt `<BEREICH>_GET_<TYP>_OR(…, vorgabe)`
+      (`SAVE_GET_INT_OR`, `JSON_GET_INT_OR`, `ECS_GET_INT_OR`,
+      `SCENE_GET_INT_OR`); `MAP_GET_OR` ohne Typ.
+    - **Speichern:** das Ding zuerst, der Pfad danach (`IMAGE_SAVE(b,
+      pfad)`, `SAVE_WRITE(s, pfad)`). `CSV_SAVE` und `INI_SAVE` nannten den
+      Pfad zuerst; sie nehmen beide Reihenfolgen.
+    - **Dateien:** Was eine ganze Datei liest oder schreibt
+      (`FILE_READ$`, `FILE_READ_LINES`, `FILE_WRITE`), nimmt einen Pfad
+      oder ein offenes FILE-Handle.
+    - **Listen** liefern ein ARRAY OF STRING; die alten Befehle mit Text
+      (`SERIAL_PORTS`, `USB_LIST`, `WIFI_SCAN`, `FIRMATA_PORTS`,
+      `WIFI_PROFILES`, `BT_SERVICES`, `BT_CHARACTERISTICS`,
+      `GUI_PALETTE_ITEMS$`) haben einen Zwilling mit Feld
+      (`SERIAL_DEVICES`, `USB_DEVICES`, `WIFI_NETWORKS`,
+      `FIRMATA_DEVICES`, `WIFI_PROFILE_NAMES`, `BT_SERVICE_UUIDS`,
+      `BT_CHARACTERISTIC_UUIDS`, `GUI_PALETTE_ENTRIES`).
+
 
 ## Der empfohlene Weg je Bereich
 
@@ -284,9 +326,9 @@ sind Rückruf-Zeitgeber aus dem Modul `timer`.
 | `FILE_SAME(a$, b$)` | meinen beide Pfade dieselbe Datei? Ein Textvergleich irrt bei / gegen \, bei einem .. im Pfad, bei kurzen … — bisher `SAMEFILE` |
 | `FILE_APPEND(p: STRING, text: STRING [, encoding$])` | Text ans Ende hängen (legt die Datei an) — bisher `APPENDFILE` |
 | `FILE_READ$(f [, encoding$])` | Rest komplett lesen — bisher `READALL$` |
-| `FILE_READ_LINES(path [, encoding$])` | Datei als Zeilen-Array lesen — bisher `READLINES` |
+| `FILE_READ_LINES(path [, encoding$])` | Datei als Zeilen-Array lesen (auch den Rest einer offenen Datei, Regel 13) — bisher `READLINES` |
 | `FILE_READ_BYTES(path)` | ganze Datei als Bytes — bisher `READALL_BYTES` |
-| `FILE_WRITE(path, text [, encoding$])` | Text komplett schreiben (überschreibt/erzeugt) — bisher `WRITEALL` |
+| `FILE_WRITE(path, text [, encoding$])` | Text komplett schreiben (überschreibt/erzeugt; mit einem offenen FILE-Handle wie `FILE_WRITE_TEXT`) — bisher `WRITEALL` |
 | `FILE_WRITE_BYTES(path, buffer)` | Bytes in eine Datei (überschreibt) — bisher `WRITEALL_BYTES` |
 | `FILE_OPEN(path: STRING, mode: STRING [, encoding$])` | Modi: "r" lesen, "w" neu schreiben, "a" anhängen — bisher `OPENFILE` |
 | `FILE_CLOSE(f)` | schließt — bisher `CLOSEFILE` |
@@ -325,6 +367,10 @@ sind Rückruf-Zeitgeber aus dem Modul `timer`.
 |---|---|
 | `MAP_GET(m, key)` | lesen, wirft wenn Schlüssel fehlt — bisher `MAPGET` |
 | `MAP_GET_OR(m, key, default)` | lesen mit Default — bisher `MAPGETOR` |
+| `ECS_GET_INT_OR(world, ent, name, default)` | Komponente lesen mit Vorgabe — bisher `ECS_GET_OR_INT` |
+| `ECS_GET_FLOAT_OR(world, ent, name, default)` | Komponente lesen mit Vorgabe — bisher `ECS_GET_OR_FLOAT` |
+| `ECS_GET_STRING_OR(world, ent, name, default)` | Komponente lesen mit Vorgabe — bisher `ECS_GET_OR_STRING` |
+| `ECS_GET_BOOL_OR(world, ent, name, default)` | Komponente lesen mit Vorgabe — bisher `ECS_GET_OR_BOOL` |
 | `MAP_PUT(m, key, value)` | setzen / überschreiben — bisher `MAPPUT` |
 | `MAP_HAS(m, key)` | Existenz — bisher `MAPHAS` |
 | `MAP_REMOVE(m, key)` | TRUE wenn entfernt — bisher `MAPREMOVE` |

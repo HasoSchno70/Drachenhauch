@@ -779,10 +779,10 @@ Mueller;"Berlin; Mitte";42      SPLIT$(";") -> vier Felder statt drei
 
 | Function | Purpose |
 |---|---|
-| `CSV_PARSE(text$[, separator$])` → ARRAY OF STRING | split text, 2D (rows × columns) |
+| `CSV_PARSE(text$[, separator$])` → ARRAY OF STRING | split text, 2D (rows × columns); a quotation that does not close is an error with the line (until 2026.54 it silently read to the end) |
 | `CSV_LOAD(path$[, separator$[, encoding$]])` → ARRAY OF STRING | read a file, 2D |
 | `CSV_FORMAT$(table[, separator$])` → STRING | 2D array as CSV text |
-| `CSV_SAVE(path$, table[, separator$[, encoding$]])` | 2D array into a file |
+| `CSV_SAVE(path$, table[, separator$[, encoding$]])` | 2D array into a file; also `CSV_SAVE(table, path$, …)` (the thing first as everywhere, rule 13) |
 | `CSV_ROW$(fields[, separator$])` → STRING | a single row from a 1D array |
 
 ```basic

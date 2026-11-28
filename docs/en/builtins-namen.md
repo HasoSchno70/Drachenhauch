@@ -136,6 +136,45 @@ shows the new one; completion and signature help know both.
     (`GUI_TEXTAREA_GET_VIEW` from 1). Accepting "no guest" gives NIL
     (`NET_TCP_ACCEPT`), -1 (`WS_ACCEPT`) or FALSE (`HTTPD_ACCEPT`) depending on
     the module; `INSTR` takes a negative start as 0, `INSTRREV` returns -1 then.
+13. **Error forms:** the same error case reports the same way everywhere.
+    - **Every message begins with the command called** (`HTTP_GET: …`,
+      `REGEX_TEST: invalid pattern '(' -- …`, `USB_OPEN: …`) -- not with the
+      module and not with a neighbour; a type error names the position and
+      what came (`MID$: expected INTEGER (argument 2), got STRING`).
+    - **Broken data** is an error when reading a data format (`JSON_PARSE`,
+      `XML_PARSE`, `CSV_PARSE` -- an open quote too --, `TIME_PARSE`,
+      `MONEY_NEW`, `BASE64_DECODE`, `URL_DECODE`, a pattern for `REGEX_*`).
+      Lenient on purpose stay `VAL` (reads the number at the front;
+      `ISNUMERIC` asks beforehand) and INI (a settings file is edited by a
+      person: a line without `=` is skipped).
+    - **Out of range** is an error, never silently clamped (`HSV`, `FBM`,
+      `NUMFMT$`, `REPEAT$`, `SPACE$`, `CHAR_SET_*`, the `GUI_<W>_SET`
+      values). Exception: a hue runs in a circle (`HSV(370, …)` =
+      `HSV(10, …)`), a share `t` when mixing (`COLOR_LERP`, `LERP`) is
+      limited to 0..1.
+    - **Sending** over a connection that broke is not an error: streams
+      return the number of bytes (`NET_SEND`, `SERIAL_WRITE`, `USB_WRITE`;
+      0 = nothing went out), messages TRUE or FALSE (`WS_SEND`,
+      `MQTT_PUBLISH`). An error is a handle that never existed.
+    - **Text as bytes** is UTF-8, also for USB and Bluetooth; single bytes
+      are sent and read by the `…_BYTES` commands. What is not UTF-8 when
+      reading reports itself (`USB_READ`, `BT_READ`) instead of silently
+      changing.
+    - **Reading with a default** is called `<AREA>_GET_<TYPE>_OR(…, default)`
+      (`SAVE_GET_INT_OR`, `JSON_GET_INT_OR`, `ECS_GET_INT_OR`,
+      `SCENE_GET_INT_OR`); `MAP_GET_OR` without a type.
+    - **Saving:** the thing first, the path after (`IMAGE_SAVE(b, path)`,
+      `SAVE_WRITE(s, path)`). `CSV_SAVE` and `INI_SAVE` named the path first;
+      they take both orders.
+    - **Files:** what reads or writes a whole file (`FILE_READ$`,
+      `FILE_READ_LINES`, `FILE_WRITE`) takes a path or an open FILE handle.
+    - **Lists** return an ARRAY OF STRING; the old commands with text
+      (`SERIAL_PORTS`, `USB_LIST`, `WIFI_SCAN`, `FIRMATA_PORTS`,
+      `WIFI_PROFILES`, `BT_SERVICES`, `BT_CHARACTERISTICS`,
+      `GUI_PALETTE_ITEMS$`) have a twin with an array (`SERIAL_DEVICES`,
+      `USB_DEVICES`, `WIFI_NETWORKS`, `FIRMATA_DEVICES`, `WIFI_PROFILE_NAMES`,
+      `BT_SERVICE_UUIDS`, `BT_CHARACTERISTIC_UUIDS`, `GUI_PALETTE_ENTRIES`).
+
 
 ## The recommended way per area
 
@@ -282,9 +321,9 @@ hand are callback timers from the `timer` module.
 | `FILE_SAME(a$, b$)` | do both paths mean the same file? A text comparison goes wrong with / versus \, with a .. in the path, … — formerly `SAMEFILE` |
 | `FILE_APPEND(p: STRING, text: STRING [, encoding$])` | append text at the end (creates the file) — formerly `APPENDFILE` |
 | `FILE_READ$(f [, encoding$])` | read the whole rest — formerly `READALL$` |
-| `FILE_READ_LINES(path [, encoding$])` | read a file as an array of lines — formerly `READLINES` |
+| `FILE_READ_LINES(path [, encoding$])` | read a file as an array of lines (also the rest of an open file, rule 13) — formerly `READLINES` |
 | `FILE_READ_BYTES(path)` | the whole file as bytes — formerly `READALL_BYTES` |
-| `FILE_WRITE(path, text [, encoding$])` | write text completely (overwrites/creates) — formerly `WRITEALL` |
+| `FILE_WRITE(path, text [, encoding$])` | write text completely (overwrites/creates; with an open FILE handle like `FILE_WRITE_TEXT`) — formerly `WRITEALL` |
 | `FILE_WRITE_BYTES(path, buffer)` | bytes into a file (overwrites) — formerly `WRITEALL_BYTES` |
 | `FILE_OPEN(path: STRING, mode: STRING [, encoding$])` | modes: "r" read, "w" write anew, "a" append — formerly `OPENFILE` |
 | `FILE_CLOSE(f)` | formerly `CLOSEFILE` |
@@ -323,6 +362,10 @@ hand are callback timers from the `timer` module.
 |---|---|
 | `MAP_GET(m, key)` | read, throws if the key is missing — formerly `MAPGET` |
 | `MAP_GET_OR(m, key, default)` | read with a default — formerly `MAPGETOR` |
+| `ECS_GET_INT_OR(world, ent, name, default)` | read a component with a default — formerly `ECS_GET_OR_INT` |
+| `ECS_GET_FLOAT_OR(world, ent, name, default)` | read a component with a default — formerly `ECS_GET_OR_FLOAT` |
+| `ECS_GET_STRING_OR(world, ent, name, default)` | read a component with a default — formerly `ECS_GET_OR_STRING` |
+| `ECS_GET_BOOL_OR(world, ent, name, default)` | read a component with a default — formerly `ECS_GET_OR_BOOL` |
 | `MAP_PUT(m, key, value)` | set / overwrite — formerly `MAPPUT` |
 | `MAP_HAS(m, key)` | existence — formerly `MAPHAS` |
 | `MAP_REMOVE(m, key)` | TRUE if removed — formerly `MAPREMOVE` |
