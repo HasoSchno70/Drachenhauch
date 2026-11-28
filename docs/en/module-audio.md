@@ -20,6 +20,7 @@ program could set.
 | `AUDIO_INIT([frequency[, channels[, buffer]]])` | makes sure the audio system is running. **Accepts arguments and ignores them** -- they date from the mixer era and are only tolerated for compatibility |
 | `AUDIO_SET_NUM_CHANNELS(n)` | remembers the number for `AUDIO_NUM_CHANNELS` -- **limits nothing**: Kira plays as many sounds at once as are started (a leftover from the mixer era) |
 | `AUDIO_NUM_CHANNELS()` → INTEGER | the remembered number (default 16) |
+| `AUDIO_LOFI(on [, bits = 8 [, cutoff_hz]])` | lo-fi like an Amiga (Paula) for all sound: bit depth and low-pass; `on` FALSE switches it off |
 | `AUDIO_BUSY_CHANNELS()` → INTEGER | how many channels are playing right now |
 
 So a program does not set latency or the number of voices; `AUDIO_INIT()`

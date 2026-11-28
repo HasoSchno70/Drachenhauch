@@ -33,6 +33,10 @@ Wenn das `camera`-Modul aktiv ist und `CAMERA_SET` aufgerufen wurde, interpretie
 | `WINDOW_MAXIMIZE()` | Fenster auf Bildschirmgröße bringen |
 | `WINDOW_MINIMIZE()` | Fenster in die Leiste legen |
 | `WINDOW_RESTORE()` | aus maximiert oder minimiert zurückholen |
+| `WINDOW_RESIZED()` → BOOLEAN | hat das Fenster seit dem letzten Bild seine Größe geändert? |
+| `SCROLL(dx, dy)` | verschiebt nichts -- jedes Bild wird neu gezeichnet; ein Fehler mit dem Hinweis auf `CAMERA_SET` und Render-Ziele |
+| `LOAD_ASSETS(manifest_path)` → INTEGER | Bilder und Klänge aus einem JSON-Manifest vorab laden (siehe Asset-Preloader) |
+| `IMAGE_CONVOLVE(image, kernel)` → IMAGE | Faltung mit einem quadratischen Kern (3×3, 5×5 …, `ARRAY OF FLOAT`) -- ein neues Bild |
 | `SETWINDOWTITLE(title$)` | Fenstertitel im Lauf ändern — etwa für den Dateinamen oder den Punktestand |
 | `SET_FULLSCREEN(fs)` | Vollbild ein- oder ausschalten |
 | `WINDOW_IS_FULLSCREEN()` → BOOLEAN | läuft es gerade im Vollbild? |

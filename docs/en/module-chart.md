@@ -79,6 +79,13 @@ CHART_LABEL(c, 0, "Mo")                ' label a category
 | `CHART_ZONE(chart, from, to, color [, name$])` / `CHART_ZONE_CLEAR(chart)` | colour zones of the gauge scale, optionally labelled |
 | `CHART_UPDATE(chart, seconds)` | keep the animation running (see below) |
 | `CHART_DRAW(chart)` | draw (needs `SCREEN`) |
+| `CHART_NEW(kind, x, y, width, height)` → CHART | create a chart of kind `kind` (see the kinds above) |
+| `CHART_THEME(chart, theme)` | all colour roles and the palette at once: `"dark"`, `"light"`, `"neon"`, `"pastel"` (German too) |
+| `CHART_PALETTE(chart, colors)` | the colours of the series (array of colours) |
+| `CHART_SET(chart, property, value)` | set a property as text (title, legend, alignment …) |
+| `CHART_SET_NUM(chart, property, value)` | set a property as a number |
+| `CHART_SET_FLAG(chart, property, on)` | switch a property on or off |
+| `CHART_SET_COLOR(chart, property, color)` | set the colour of a role |
 
 ## Configuring the look
 

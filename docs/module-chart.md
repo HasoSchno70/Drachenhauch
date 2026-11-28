@@ -79,6 +79,13 @@ CHART_LABEL(c, 0, "Mo")                ' Kategorie beschriften
 | `CHART_ZONE(chart, from, to, color [, name$])` / `CHART_ZONE_CLEAR(chart)` | Farbzonen der Tacho-Skala, wahlweise beschriftet |
 | `CHART_UPDATE(chart, seconds)` | Animation weiterlaufen lassen (siehe unten) |
 | `CHART_DRAW(chart)` | Zeichnen (braucht `SCREEN`) |
+| `CHART_NEW(kind, x, y, width, height)` → CHART | ein Diagramm der Art `kind` anlegen (siehe die Arten oben) |
+| `CHART_THEME(chart, theme)` | alle Farbrollen und die Palette auf einmal: `"dark"`, `"light"`, `"neon"`, `"pastel"` (auch deutsch) |
+| `CHART_PALETTE(chart, colors)` | die Farben der Reihen (Feld von Farben) |
+| `CHART_SET(chart, property, value)` | eine Eigenschaft als Text setzen (Titel, Legende, Ausrichtung …) |
+| `CHART_SET_NUM(chart, property, value)` | eine Eigenschaft als Zahl setzen |
+| `CHART_SET_FLAG(chart, property, on)` | eine Eigenschaft ein- oder ausschalten |
+| `CHART_SET_COLOR(chart, property, color)` | die Farbe einer Rolle setzen |
 
 ## Aussehen einstellen
 

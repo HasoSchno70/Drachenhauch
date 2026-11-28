@@ -199,6 +199,10 @@ IMPORT "gui"
 | `GUI_WINDOW_CANCEL(win, button)` | — | cancel button: ESC triggers it (-1 = none) |
 | `GUI_CHECKBOX(win, label$, x, y[, default])` | GUI_WIDGET | toggle |
 | `GUI_SLIDER(win, x, y, w, min, max[, default])` | GUI_WIDGET | value slider |
+| `GUI_KNOB(win, x, y, size, min, max, value = 0)` | GUI_WIDGET | rotary knob (value via `GUI_VALUE`) |
+| `GUI_TOGGLE(win, text, x, y, on = FALSE)` | GUI_WIDGET | toggle switch (state via `GUI_CHECKED`) |
+| `GUI_PROGRESS(win, x, y, w, h)` | GUI_WIDGET | progress bar (value via `GUI_SET_VALUE`) |
+| `GUI_SKIN(kind, image, border = 0)` | — | an image skin (nine-slice) for all widgets of a kind; `image` -1 removes it |
 | `GUI_SPINNER(win, x, y, w, min, max[, default[, step]])` | GUI_WIDGET | number field with +/- (click/mouse wheel/arrow keys; value via `GUI_VALUE`). With the focus it also takes typed numbers (comma like point): the first keystroke replaces the selected value, a number within the range applies while typing, Enter or moving the focus clamps to min/max (Enter reports `GUI_ENTERED`), Esc brings back the earlier value; an integer field stays integer |
 | `GUI_SPLITTER(win, x, y, length, orient$, min, max)` | GUI_WIDGET | movable divider (`"v"`/`"h"`); position via `GUI_VALUE` |
 | `GUI_PANEL(win, x, y, w, h[, title$])` | GUI_WIDGET | container (decoration) |
@@ -429,7 +433,7 @@ A **text area** has scrolled three lines per step since 2026-09-18 (before
 that not at all); the cursor does not pull the view back as long as neither
 it nor the text changes -- a key that moves it pulls the view back to it.
 
-**Submenus** are created with `GUI_SUBMENU` and receive their entries like any menu; they open on hover and stay open while you move diagonally across (only another entry on the same level closes them). In the `.dhform` they are stored **nested** on the entry (`items`), shortcuts as `shortcut`, check marks as `checkable`/`checked`. Icons are texture handles and, as with `GUI_IMAGE`, are not saved. In Drachenhauch Studio they are made in the menu editor.
+**Submenus** are created with `GUI_SUBMENU` and receive their entries like any menu; they open on hover and stay open while you move diagonally across (only another entry on the same level closes them). In the `.dhform` they are stored **nested** on the entry (`items`), shortcuts as `shortcut`, check marks as `checkable`/`checked`. Built-in symbols are stored as `symbol`; images are texture handles and, as with `GUI_IMAGE`, are not saved. In Drachenhauch Studio they are made in the menu editor.
 
 ### Tabs + keyboard navigation
 

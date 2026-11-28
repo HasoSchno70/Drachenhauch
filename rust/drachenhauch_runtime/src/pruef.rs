@@ -6,6 +6,7 @@
 //!   dhrt pruef bloecke [ordner]      jeden ```basic-Block durch die Front-End-Kette
 //!   dhrt pruef namen [ordner] [--nur datei ...]   `NAME(` in Prosa/Tabellen muss ein Builtin sein
 //!   dhrt pruef parameter [ordner]    Parameternamen in Befehlstabellen wie im Index
+//!   dhrt pruef abdeckung [ordner]    jeder Befehl des Index hat eine Tabellenzeile
 //!   dhrt pruef zaehlungen            "39 Module", "183 Beispiele" im README
 //!   dhrt pruef konstanten [ordner]   jede Tasten-Konstante steht in der Doku
 //!   dhrt pruef pfade [ordner] [--nur datei ...]   Pfade und Links zeigen auf Dateien, die es gibt
@@ -254,6 +255,46 @@ fn sammel_namen(kopf: &str, index: &std::collections::HashMap<String, Vec<String
         if !stamm.is_empty() { v.push(format!("{}_{}", stamm, t)); }
     }
     v
+}
+
+/// Befehle ohne eigene Zeile, mit Grund. Leer -- wer hier etwas eintraegt,
+/// schreibt dazu, warum der Befehl nicht ins Handbuch gehoert.
+const OHNE_ZEILE: &[&str] = &[];
+
+/// Jeder Befehl des Index hat eine Tabellenzeile im Handbuch -- sonst prueft
+/// niemand seine Parameternamen, und Hover und Hilfe haben keinen Text. Bis
+/// 2026.54 fehlten 20 (CHART_NEW, GUI_KNOB, SCROLL ...; Bericht 2, H3).
+/// Eine Sammelzeile (`GUI_GET_X/Y/W/H(...)`, `BUFFER_GET_*(...)`) zaehlt fuer
+/// jeden ihrer Befehle; mit und ohne `$` gilt als derselbe Name.
+pub fn abdeckung(wurzel: &Path, ordner: &Path) -> Vec<Befund> {
+    static NAME: OnceLock<Regex> = OnceLock::new();
+    let name = re(r"`([A-Za-z_][A-Za-z0-9_]*\$?(?:/[A-Za-z0-9_]+\$?)*\*?)[(`]", &NAME);
+    let raw = lesen(&wurzel.join("daten/builtin_index.json"));
+    let mut index: std::collections::HashMap<String, Vec<String>> = Default::default();
+    let mut namen_liste: Vec<String> = Vec::new();
+    if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
+        for e in v["builtins"].as_array().map(|a| a.as_slice()).unwrap_or(&[]) {
+            let Some(n) = e["name"].as_str() else { continue };
+            index.insert(n.to_uppercase(), Vec::new());
+            namen_liste.push(n.to_string());
+        }
+    }
+    let ohne = |s: &str| s.trim_end_matches('$').to_uppercase();
+    let mut gesehen: std::collections::HashSet<String> = Default::default();
+    for datei in md_dateien(ordner, None) {
+        for z in lesen(&datei).lines() {
+            let t = z.trim();
+            if !t.starts_with('|') || t.starts_with("|---") || t.starts_with("| ---") { continue; }
+            for k in name.captures_iter(t) {
+                for n in sammel_namen(&k[1], &index) { gesehen.insert(ohne(&n)); }
+            }
+        }
+    }
+    let ort = ordner.strip_prefix(wurzel).unwrap_or(ordner).to_string_lossy().replace('\\', "/");
+    namen_liste.into_iter()
+        .filter(|n| !n.starts_with("__") && !OHNE_ZEILE.contains(&n.as_str()) && !gesehen.contains(&ohne(n)))
+        .map(|n| (format!("{}/", ort), 0, n, "keine Tabellenzeile im Handbuch -- Kurzbeschreibung mit den Parametern des Index (`| `NAME(args)` | was es tut |`)".to_string()))
+        .collect()
 }
 
 pub fn parameter(wurzel: &Path, ordner: &Path) -> Vec<Befund> {
@@ -820,6 +861,7 @@ dhrt pruef bloecke [ordner]     jeden ```basic-Block durch die Front-End-Kette (
 dhrt pruef namen [ordner] [--nur datei ...]
                                 `NAME(` in Prosa und Tabellen muss ein Builtin sein
 dhrt pruef parameter [ordner]   Parameternamen in Befehlstabellen wie im Index
+dhrt pruef abdeckung [ordner]   jeder Befehl des Index hat eine Tabellenzeile
 dhrt pruef zaehlungen           Zahlen im README (Beispiele, Module) nachzaehlen
 dhrt pruef konstanten [ordner]  jede Tasten-Konstante steht in der Doku
 dhrt pruef pfade [ordner] [--nur datei ...]
@@ -838,6 +880,7 @@ dhrt pruef bloecke [folder]     every ```basic block through the front-end chain
 dhrt pruef namen [folder] [--nur file ...]
                                 `NAME(` in prose and tables must be a builtin
 dhrt pruef parameter [folder]   parameter names in command tables as in the index
+dhrt pruef abdeckung [folder]   every command of the index has a table row
 dhrt pruef zaehlungen           recount numbers in the README (examples, modules)
 dhrt pruef konstanten [folder]  every key constant is in the documentation
 dhrt pruef pfade [folder] [--nur file ...]
@@ -874,6 +917,11 @@ pub fn main(args: &[String]) -> ExitCode {
             let (ordner, _) = ordner_und_nur(&wurzel, &rest);
             let f = parameter(&wurzel, &ordner);
             println!("Parameternamen geprueft -- {} Befund(e)", f.len()); ausgeben(&f); code(&f)
+        }
+        Some("abdeckung") => {
+            let (ordner, _) = ordner_und_nur(&wurzel, &rest);
+            let f = abdeckung(&wurzel, &ordner);
+            println!("Abdeckung geprueft -- {} Befund(e)", f.len()); ausgeben(&f); code(&f)
         }
         Some("zaehlungen") => { let f = zaehlungen(&wurzel); println!("Zaehlungen geprueft -- {} Befund(e)", f.len()); ausgeben(&f); code(&f) }
         Some("konstanten") => {
@@ -926,6 +974,7 @@ pub fn main(args: &[String]) -> ExitCode {
             let claude = vec!["CLAUDE.md".to_string()];
             funde.extend(namen(&wurzel, &docs, None));
             funde.extend(parameter(&wurzel, &docs));
+            funde.extend(abdeckung(&wurzel, &docs));
             funde.extend(zaehlungen(&wurzel));
             funde.extend(konstanten(&docs));
             funde.extend(pfade(&wurzel, &docs, None));
@@ -952,6 +1001,7 @@ pub fn main(args: &[String]) -> ExitCode {
                 funde.extend(f_en);
                 funde.extend(namen(&wurzel, &en, None));
                 funde.extend(parameter(&wurzel, &en));
+                funde.extend(abdeckung(&wurzel, &en));
                 funde.extend(pfade(&wurzel, &en, None));
                 funde.extend(uebersetzung(&wurzel).1);
             }

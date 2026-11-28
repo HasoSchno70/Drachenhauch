@@ -33,6 +33,10 @@ When the `camera` module is active and `CAMERA_SET` has been called, all drawing
 | `WINDOW_MAXIMIZE()` | bring the window to screen size |
 | `WINDOW_MINIMIZE()` | put the window into the taskbar |
 | `WINDOW_RESTORE()` | bring it back from maximized or minimized |
+| `WINDOW_RESIZED()` → BOOLEAN | did the window change its size since the last frame? |
+| `SCROLL(dx, dy)` | moves nothing -- every frame is drawn anew; an error pointing to `CAMERA_SET` and render targets |
+| `LOAD_ASSETS(manifest_path)` → INTEGER | preload images and sounds from a JSON manifest (see asset preloader) |
+| `IMAGE_CONVOLVE(image, kernel)` → IMAGE | convolution with a square kernel (3×3, 5×5 …, `ARRAY OF FLOAT`) -- a new image |
 | `SETWINDOWTITLE(title$)` | change the window title while running — for the file name or the score, say |
 | `SET_FULLSCREEN(fs)` | switch fullscreen on or off |
 | `WINDOW_IS_FULLSCREEN()` → BOOLEAN | is it running in fullscreen right now? |

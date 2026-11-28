@@ -200,6 +200,25 @@ IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 docs: rueckgabe 0
 docs/en: rueckgabe 0
 
+=== jeder befehl des index hat eine tabellenzeile
+' Bis 2026.54 fehlten 20 Befehle (CHART_NEW, GUI_KNOB, SCROLL ...) jede
+' Tabellenzeile; ihre Parameternamen prueft sonst niemand (Bericht 2, H3).
+IMPORT "helfer.dh"
+CHDIR(ARG$(0))
+dlStarten(["pruef", "abdeckung"])
+IF dlCode <> 0 THEN PRINT dlAus; dlErr
+PRINT "docs: rueckgabe "; dlCode
+dlStarten(["pruef", "abdeckung", "docs/en"])
+IF dlCode <> 0 THEN PRINT dlAus; dlErr
+PRINT "docs/en: rueckgabe "; dlCode
+--- argumente
+{sammlung}/../../..
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- erwartet
+docs: rueckgabe 0
+docs/en: rueckgabe 0
+
 === die parameterpruefung schlaegt an
 ' Gegenprobe: ein falscher Name faellt auf, ein richtiger nicht, ebenso wenig
 ' eine Zeile mit Werten statt Namen oder der Leser `GUI_TOOLTIP$` neben dem

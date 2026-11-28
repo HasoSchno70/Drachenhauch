@@ -199,6 +199,10 @@ IMPORT "gui"
 | `GUI_WINDOW_CANCEL(win, button)` | — | Abbrechen-Knopf: ESC löst ihn aus (-1 = keiner) |
 | `GUI_CHECKBOX(win, label$, x, y[, default])` | GUI_WIDGET | Toggle |
 | `GUI_SLIDER(win, x, y, w, min, max[, default])` | GUI_WIDGET | Wert-Schieber |
+| `GUI_KNOB(win, x, y, size, min, max, value = 0)` | GUI_WIDGET | Drehknopf (Wert über `GUI_VALUE`) |
+| `GUI_TOGGLE(win, text, x, y, on = FALSE)` | GUI_WIDGET | Kippschalter (Zustand über `GUI_CHECKED`) |
+| `GUI_PROGRESS(win, x, y, w, h)` | GUI_WIDGET | Fortschrittsbalken (Wert über `GUI_SET_VALUE`) |
+| `GUI_SKIN(kind, image, border = 0)` | — | eine Bildhaut (Neun-Teile-Bild) für alle Widgets einer Art; `image` -1 nimmt sie weg |
 | `GUI_SPINNER(win, x, y, w, min, max[, default[, step]])` | GUI_WIDGET | Zahlenfeld mit +/- (Klick/Mausrad/Pfeiltasten; Wert via `GUI_VALUE`). Mit dem Fokus nimmt es auch getippte Zahlen (Komma wie Punkt): das erste Getippte ersetzt den markierten Wert, eine Zahl im Bereich gilt schon beim Tippen, Enter oder Fokus woanders klemmt auf min/max (meldet `GUI_ENTERED`), ESC holt den Wert von vorher zurück; ganzzahlig bleibt ganz |
 | `GUI_SPLITTER(win, x, y, length, orient$, min, max)` | GUI_WIDGET | verschiebbare Trennlinie (`"v"`/`"h"`); Position via `GUI_VALUE` |
 | `GUI_PANEL(win, x, y, w, h[, title$])` | GUI_WIDGET | Container (Deko) |
@@ -429,7 +433,7 @@ Ein **Textbereich** rollt seit 2026-09-18 drei Zeilen je Schritt (vorher gar
 nicht); die Marke holt den Ausschnitt nicht zurück, solange sie und der Text
 sich nicht ändern -- eine Taste, die sie bewegt, zieht ihn wieder zu ihr.
 
-**Untermenüs** entstehen mit `GUI_SUBMENU` und bekommen ihre Einträge wie jedes Menü; sie öffnen beim Überfahren und bleiben offen, solange man schräg hinüberfährt (erst ein anderer Eintrag derselben Ebene schließt sie). In der `.dhform` liegen sie **verschachtelt** am Eintrag (`items`), Kürzel als `shortcut`, Häkchen als `checkable`/`checked`. Sinnbilder sind Textur-Handles und werden wie bei `GUI_IMAGE` nicht gespeichert. Im Drachenhauch Studio entstehen sie im Menü-Editor.
+**Untermenüs** entstehen mit `GUI_SUBMENU` und bekommen ihre Einträge wie jedes Menü; sie öffnen beim Überfahren und bleiben offen, solange man schräg hinüberfährt (erst ein anderer Eintrag derselben Ebene schließt sie). In der `.dhform` liegen sie **verschachtelt** am Eintrag (`items`), Kürzel als `shortcut`, Häkchen als `checkable`/`checked`. Eingebaute Sinnbilder stehen als `symbol` darin; Bilder sind Textur-Handles und werden wie bei `GUI_IMAGE` nicht gespeichert. Im Drachenhauch Studio entstehen sie im Menü-Editor.
 
 ### Reiter (Tabs) + Tastatur-Navigation
 

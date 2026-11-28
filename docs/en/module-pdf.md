@@ -32,6 +32,7 @@ PDF_SAVE(p, "rechnung.pdf")
 | `PDF_PAGE_WIDTH(p)` / `PDF_PAGE_HEIGHT(p)` → FLOAT | page size in mm |
 | `PDF_TITLE(p, title$)` | title in the document information |
 | `PDF_FONT(p, font$, size_pt)` | font and size |
+| `PRINTER_DEFAULT$()` → STRING | the name of the default printer (`""` = none) |
 | `PDF_FONT_LOAD(p, path$, name$)` | load your own TrueType/OpenType font, afterwards available to `PDF_FONT` as `name$` |
 | `PDF_COLOR(p, color)` | `RGB(…)` — applies to text, strokes and fills; a colour with opacity is an error (`PDF_OPACITY` sets that) |
 | `PDF_DASH(p, dash_mm[, gap_mm])` | dashed for all following lines and outlines; without a gap as long as the dash, `PDF_DASH(p, 0)` solid again |

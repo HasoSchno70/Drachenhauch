@@ -1091,6 +1091,9 @@ PRINT CORO_RESUME(c)     ' 99  (jetzt beendet: CORO_DONE(c) = TRUE)
 | `CORO_DONE(c)` | `BOOLEAN` — ob die Coroutine beendet ist. |
 | `CORO_RESULT(c)` | Finaler `RETURN`-Wert (wirft, wenn noch nicht beendet). |
 | `CORO_CLOSE(c)` | Suspendierte Coroutine abbauen. |
+| `ERROR_CODE$()` | im `CATCH`: der Code des Fehlers |
+| `ERROR_LINE()` | im `CATCH`: die Zeile des Fehlers |
+| `IS_NIL(v)` | `BOOLEAN` — ist der Wert `NIL`? |
 
 **`YIELD` ist ein Ausdruck.** Als Statement (`YIELD v`) verwirft es den Sende-Wert; als Ausdruck liefert es den via `CORO_SEND` übergebenen Wert:
 

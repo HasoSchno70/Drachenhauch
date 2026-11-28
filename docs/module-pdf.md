@@ -31,6 +31,7 @@ PDF_SAVE(p, "rechnung.pdf")
 | `PDF_PAGE_WIDTH(p)` / `PDF_PAGE_HEIGHT(p)` → FLOAT | Seitenmaß in mm |
 | `PDF_TITLE(p, title$)` | Titel in den Dokument-Angaben |
 | `PDF_FONT(p, font$, size_pt)` | Schrift und Größe |
+| `PRINTER_DEFAULT$()` → STRING | der Name des Standarddruckers (`""` = keiner) |
 | `PDF_FONT_LOAD(p, path$, name$)` | eine eigene TrueType-/OpenType-Schrift laden, danach unter `name$` für `PDF_FONT` da |
 | `PDF_COLOR(p, color)` | `RGB(…)` — gilt für Text, Striche und Flächen; eine Farbe mit Deckkraft ist ein Fehler (die setzt `PDF_OPACITY`) |
 | `PDF_LINE_WIDTH(p, mm)` | Strichstärke |
