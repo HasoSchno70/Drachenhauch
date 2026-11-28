@@ -39,6 +39,22 @@ END FUNCTION
 ueber 100 bloecke TRUE
 rueckgabe 0
 
+=== jede handle-familie traegt ihre art am ersten parameter
+' Bis 2026.54 fehlte die Art an rund 250 Parametern, und ein Handle der
+' falschen Art traf still ein fremdes Ding (MODEL_FREE mit einem Bild gab das
+' Modell 0 frei, Bericht 2, A1). `dhrt pruef handles` misst es am Index.
+IMPORT "helfer.dh"
+CHDIR(ARG$(0))
+dlStarten(["pruef", "handles"])
+PRINT "rueckgabe "; dlCode
+IF dlCode <> 0 THEN PRINT dlAus + dlErr
+--- argumente
+{sammlung}/../../..
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- erwartet
+rueckgabe 0
+
 === notation in codebloecken gilt nicht als fehler
 ' `...`, `[optional]` und `FOR each` sind Schreibweise, kein Programm -- ohne
 ' den Filter meldete der Pruefer 27 Fehler, die mit Absicht so dastehen. Ein

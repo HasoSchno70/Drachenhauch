@@ -673,6 +673,75 @@ fn ausgeben(funde: &[Befund]) {
     }
 }
 
+/// Befehle einer Handle-Familie, deren erster Parameter keine Art traegt.
+///
+/// Die Art eines Handle-Parameters steht in der Signatur des Index
+/// (`handle.rs` prueft nur dort). Bis 2026.54 fehlte sie an rund 250 Stellen
+/// (`SOUND_PLAY(s)`, `AUDIO_*(ch)`, `GUI_TREETABLE_*(tt)` ...), und ein
+/// Handle der falschen Art traf still ein fremdes Ding (Bericht 2, A1).
+/// Eine Familie ist ein Namenspraefix mit genau einer Art: der Name eines
+/// Erzeugers plus `_` (`GUI_SLIDER` liefert GUI_WIDGET -> `GUI_SLIDER_*`)
+/// und das erste Wort davor (`SOUND_LOAD` -> `SOUND_*`). Ein Befehl darin,
+/// der etwas anderes nimmt, steht in `KEIN_HANDLE_VORN`.
+fn handles(wurzel: &Path) -> Vec<Befund> {
+    const KEIN_HANDLE_VORN: &[&str] = &[
+        // Umrechner und Einstellungen eines Moduls, kein Ding.
+        "MODBUS_INT16", "MODBUS_INT32", "MODBUS_UINT32", "MODBUS_FLOAT", "MODBUS_INT32_REGS",
+        "MODBUS_FLOAT_REGS", "MIC_FFT", "MIC_WAVE", "MIC_RECORD_SAVE", "OSC_MATCH",
+        "CLIPBOARD_SET_FILES", "HTTP_REQUEST", "HTTP_SET_HEADER", "HTTP_TIMEOUT",
+        "HTTP_SET_TIMEOUT", "LIGHT_ENV_HDR", "MQTT_TLS_CA", "MQTT_WILL", "SHELL_OUT$",
+        "SPEAK_RATE", "SPEAK_SET_RATE", "SPEAK_VOICE", "WINDOW_MAX_SIZE", "WINDOW_MIN_SIZE",
+        "WINDOW_SET_WAIT_EVENTS", "IMAGE_LOAD_GIF", "IMAGE_GIF_DELAYS", "DB_QUERY_START",
+        "BT_SCAN", "BT_SCAN_MS", "LIGHT_AMBIENT", "LIGHT_ENV", "LIGHT_FOG",
+        // WINDOW_* meint meist das Hauptfenster; nur WINDOW_OPEN/SEND/RECV$/
+        // CLOSE sprechen ein Kindfenster (CHILD_WINDOW).
+        "WINDOW_SET_FPS", "WINDOW_SET_MONITOR", "WINDOW_SET_POS", "WINDOW_OPACITY",
+        // Liefert eine System-PID, keine Platznummer (docs/builtins-core.md).
+        "PROCESS_START_DETACHED",
+    ];
+    let pfad = wurzel.join("daten").join("builtin_index.json");
+    let Ok(text) = std::fs::read_to_string(&pfad) else { return vec![] };
+    let Ok(j) = serde_json::from_str::<serde_json::Value>(&text) else { return vec![] };
+    let Some(liste) = j["builtins"].as_array() else { return vec![] };
+    let eintraege: Vec<(String, String)> = liste.iter().filter_map(|e| Some((
+        e["name"].as_str()?.to_string(), e["signature"].as_str()?.to_string()))).collect();
+    // Familien: Praefix -> Arten
+    let mut fam: std::collections::BTreeMap<String, std::collections::BTreeSet<u16>> = Default::default();
+    for (name, sig) in &eintraege {
+        if let Some(a) = crate::handle::lesen(sig).liefert {
+            fam.entry(format!("{}_", name)).or_default().insert(a);
+            if let Some((erstes, _)) = name.split_once('_') {
+                fam.entry(format!("{}_", erstes)).or_default().insert(a);
+            }
+        }
+    }
+    let fam: Vec<(String, u16)> = fam.into_iter()
+        .filter(|(_, a)| a.len() == 1).map(|(p, a)| (p, *a.iter().next().unwrap())).collect();
+    let mut funde = Vec::new();
+    for (name, sig) in &eintraege {
+        let Some((praefix, art)) = fam.iter().filter(|(p, _)| name.starts_with(p.as_str()))
+            .max_by_key(|(p, _)| p.len()) else { continue };
+        if KEIN_HANDLE_VORN.contains(&name.as_str()) { continue; }
+        let b = crate::handle::lesen(sig);
+        if b.nimmt.iter().any(|(s, _)| *s == 0) || b.liefert == Some(*art) { continue; }
+        // Ohne Parameter (GUI_FOCUSED()) gibt es nichts zu pruefen.
+        let innen = sig.split_once('(').map(|(_, r)| r).unwrap_or("");
+        let erster = innen.split([',', '[', ']', ')']).next().unwrap_or("").trim();
+        if erster.is_empty() || erster.starts_with("...") || erster.contains("Argumente") { continue; }
+        // Ein ausdruecklich anders getypter Parameter (`flag: BOOLEAN`,
+        // `path$: STRING`) ist kein Handle; INTEGER/Zahl koennen eins verstecken.
+        let typ = erster.split_once(':').map(|(_, t)| t)
+            .or_else(|| erster.split_once(" AS ").map(|(_, t)| t))
+            .map(|t| t.split('=').next().unwrap_or("").trim());
+        if typ.is_some_and(|t| !t.is_empty() && !matches!(t, "INTEGER" | "Zahl" | "?")) { continue; }
+        if erster.trim_end().ends_with('$') { continue; }
+        funde.push(("daten/builtin_index.json".to_string(), 0, sig.clone(),
+            format!("Familie {} nimmt ein {}-Handle -- der erste Parameter traegt keine Art \
+                     (oder in KEIN_HANDLE_VORN, pruef.rs)", praefix, crate::handle::name(*art))));
+    }
+    funde
+}
+
 fn code(funde: &[Befund]) -> ExitCode { if funde.is_empty() { ExitCode::SUCCESS } else { ExitCode::from(1) } }
 
 /// `[ordner] [--nur datei ...]` zerlegen; ohne Ordner `docs/` des Repos.
@@ -701,6 +770,7 @@ dhrt pruef beispiele [repo]     Zahl der versionierten Beispiele
 dhrt pruef uebersetzung         docs/en gegen docs: Gegenstueck, gleiche Codebloecke, Verweise samt Marken
 dhrt pruef meldungen            den englischen Katalog gegen den Quelltext pruefen
 dhrt pruef meldungen --offen    Meldungen im Quelltext, die noch deutsch bleiben
+dhrt pruef handles              jede Handle-Familie traegt ihre Art am ersten Parameter
   Rueckgabe 0 = sauber, 1 = Befund";
 
 pub fn main(args: &[String]) -> ExitCode {
@@ -763,6 +833,11 @@ pub fn main(args: &[String]) -> ExitCode {
             println!("{} englische Vorlagen geprueft -- {} Befund(e)", n, f.len());
             ausgeben(&f); code(&f)
         }
+        Some("handles") => {
+            let f = handles(&wurzel);
+            println!("Handle-Arten im Index geprueft -- {} Befund(e)", f.len());
+            ausgeben(&f); code(&f)
+        }
         Some("--help") | Some("-h") => { println!("{}", HILFE); ExitCode::SUCCESS }
         Some(x) => { eprintln!("dhrt pruef: unbekannt: {}\n{}", x, HILFE); ExitCode::from(2) }
         None => {
@@ -782,6 +857,7 @@ pub fn main(args: &[String]) -> ExitCode {
             funde.extend(namen(&wurzel, &wurzel, Some(&claude)));
             funde.extend(pfade(&wurzel, &wurzel, Some(&claude)));
             funde.extend(meldungen(&wurzel).1);
+            funde.extend(handles(&wurzel));
             // Die englische Fassung mit denselben Regeln -- ohne die
             // Tasten-Konstanten: die verlangen jede Konstante im Ordner, und
             // was unuebersetzt ist, liegt nur in docs/.
