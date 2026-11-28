@@ -88,3 +88,31 @@ FF0000
 TRUE
 GUI_SET_ANCHOR: Anker 'oben' -- erwartet Buchstaben l, r, t, b (links, rechts, oben, unten), z.B. "lt" oder "lrtb"
 off
+
+=== die art des worts kommt englisch an
+' Bis Pruefrunde 2 blieb das Wort fuer die Art (Ausrichtung, Preset, Modus)
+' in der englischen Meldung deutsch.
+IMPORT "gui"
+DIM w AS GUI_WINDOW = GUI_WINDOW("T", 0, 0, 300, 200)
+DIM l AS GUI_WIDGET = GUI_LABEL(w, "x", 10, 10)
+GUI_SET_ALIGN(l, "schraeg")
+--- umgebung
+DHRT_LANG=en
+--- fehler
+GUI_SET_ALIGN: alignment 'schraeg' does not exist -- possible are left (links), center (mitte/zentriert/centre), right (rechts)
+
+=== preset und modus kommen englisch an
+IMPORT "gui"
+GUI_THEME_PRESET("quietschbunt")
+--- umgebung
+DHRT_LANG=en
+--- fehler
+GUI_THEME_PRESET: preset 'quietschbunt' does not exist -- possible are dark (dunkel)
+
+=== modus kommt englisch an
+IMPORT "particles"
+PARTICLE_SET_MODE(PARTICLE_SYSTEM_NEW(0, 0), "wolke")
+--- umgebung
+DHRT_LANG=en
+--- fehler
+PARTICLE_SET_MODE: mode 'wolke' does not exist -- possible are circle (kreis)

@@ -2376,3 +2376,6 @@ NET_SET_TLS_CA: {} -- eine eigene CA braucht den Bau mit net	NET_SET_TLS_CA: {} 
 {} enthaelt einen Zeilenumbruch -- damit liessen sich weitere Kopfzeilen einschmuggeln	{} contains a line break -- it could smuggle in further headers
 SPEAK: die Sprachausgabe lieferte kein lesbares WAV -- {}	SPEAK: the speech output did not return a readable WAV -- {}
 MQTT_TLS_CA: die Datei {} gibt es nicht	MQTT_TLS_CA: the file {} does not exist
+{}: [[Ausrichtung]] '{}' gibt es nicht -- moeglich sind {}	{}: alignment '{}' does not exist -- possible are {}
+{}: [[Preset]] '{}' gibt es nicht -- moeglich sind {}	{}: preset '{}' does not exist -- possible are {}
+{}: [[Modus]] '{}' gibt es nicht -- moeglich sind {}	{}: mode '{}' does not exist -- possible are {}
