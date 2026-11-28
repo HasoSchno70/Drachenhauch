@@ -236,7 +236,7 @@ mod tests {
     fn teile_kennen_ihr_feature() {
         for (b, f) in TEILE {
             assert!(feature(f).is_some(), "{}: Feature {} fehlt in FEATURES", b, f);
-            assert!(crate::compiler::modul_von_builtin(b).is_some(), "{} steht nicht im Index", b);
+            assert!(crate::compiler::is_known_builtin(b), "{} steht nicht im Index", b);
         }
     }
 

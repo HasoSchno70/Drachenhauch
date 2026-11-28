@@ -3402,12 +3402,13 @@ mod tests {
     }
 
     #[test]
-    fn deckkraft_wird_geklemmt() {
+    fn deckkraft_ausserhalb_ist_ein_fehler() {
+        // 0..1 wie ueberall; bis 2026.54 still geklemmt (Bericht 2, B6).
         let mut c = ChartObj::new(Kind::Bar, 0, 0, 100, 100);
-        c.set_num("deckkraft", 5.0).unwrap();
-        assert_eq!(c.style.deckkraft, 1.0);
-        c.set_num("deckkraft", -1.0).unwrap();
-        assert_eq!(c.style.deckkraft, 0.0);
+        assert!(c.set_num("deckkraft", 5.0).is_err());
+        assert!(c.set_num("deckkraft", -1.0).is_err());
+        c.set_num("deckkraft", 0.4).unwrap();
+        assert_eq!(c.style.deckkraft, 0.4);
     }
 
     #[test]
