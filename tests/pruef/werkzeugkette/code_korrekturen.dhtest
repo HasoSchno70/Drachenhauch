@@ -117,7 +117,8 @@ DIM still AS INTEGER : still = 0
 WHILE still < 5
     DIM zz AS STRING : zz = PROCESS_READ$(pr)
     IF zz <> "" THEN aus = aus + TRIM$(zz) : still = 0
-    IF zz = "" AND NOT PROCESS_RUNNING(pr) THEN still = still + 1 : SLEEP(30)
+    IF zz = "" AND NOT PROCESS_RUNNING(pr) THEN still = still + 1
+    IF zz = "" THEN SLEEP(20)
 WEND
 PRINT "lauf "; aus
 --- erwartet

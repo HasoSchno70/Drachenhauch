@@ -8,14 +8,20 @@
 ' Format: docs/werkzeuge.md, dhrt test.
 
 === vor einer pause steht die ausgabe schon da (windows)
-WRITEALL("kind.dh", "PRINT " + CHR$(34) + "eins" + CHR$(34) + CHR$(10) + "SLEEP(1500)" + CHR$(10) + "PRINT " + CHR$(34) + "zwei" + CHR$(34) + CHR$(10))
+WRITEALL("kind.dh", "PRINT " + CHR$(34) + "eins" + CHR$(34) + CHR$(10) + "SLEEP(6000)" + CHR$(10) + "PRINT " + CHR$(34) + "zwei" + CHR$(34) + CHR$(10))
 WRITEALL("lauf.cmd", "@echo off" + CHR$(13) + CHR$(10) + "set DHRT_LIVE=" + CHR$(13) + CHR$(10) + CHR$(34) + EXEPATH$() + CHR$(34) + " run kind.dh > aus.txt" + CHR$(13) + CHR$(10))
 DIM p AS INTEGER
 p = PROCESS_START("cmd", "/c", CWD$() + "\lauf.cmd")
-SLEEP(900)
-DIM mitten AS STRING
-IF FILEEXISTS("aus.txt") THEN mitten = REPLACE$(REPLACE$(READALL$(OPENFILE("aus.txt", "r")), CHR$(13), ""), CHR$(10), "/")
-PRINT "nach 0,9 s ["; mitten; "]"
+' Warten, bis die erste Zeile da ist -- solange das Kind noch in seiner
+' Pause steckt (6 s). Bis 2026.54 nach fester SLEEP(900): die Startzeit des
+' Kindes stand in der Erwartung (Bericht 3, A11).
+DIM mitten AS STRING : mitten = ""
+DIM t0 AS INTEGER : t0 = MILLIS()
+WHILE MILLIS() - t0 < 5000 AND INSTR(mitten, "eins") < 0
+    SLEEP(50)
+    IF FILEEXISTS("aus.txt") THEN mitten = REPLACE$(REPLACE$(READALL$(OPENFILE("aus.txt", "r")), CHR$(13), ""), CHR$(10), "/")
+WEND
+PRINT "vor dem ende ["; mitten; "] laeuft noch "; PROCESS_RUNNING(p)
 WHILE PROCESS_RUNNING(p)
     SLEEP(50)
 WEND
@@ -24,18 +30,24 @@ ende = REPLACE$(REPLACE$(READALL$(OPENFILE("aus.txt", "r")), CHR$(13), ""), CHR$
 PRINT "am ende ["; ende; "]"
 --- system windows
 --- erwartet
-nach 0,9 s [eins/]
+vor dem ende [eins/] laeuft noch TRUE
 am ende [eins/zwei/]
 
 === vor einer pause steht die ausgabe schon da (posix)
-WRITEALL("kind.dh", "PRINT " + CHR$(34) + "eins" + CHR$(34) + CHR$(10) + "SLEEP(1500)" + CHR$(10) + "PRINT " + CHR$(34) + "zwei" + CHR$(34) + CHR$(10))
+WRITEALL("kind.dh", "PRINT " + CHR$(34) + "eins" + CHR$(34) + CHR$(10) + "SLEEP(6000)" + CHR$(10) + "PRINT " + CHR$(34) + "zwei" + CHR$(34) + CHR$(10))
 WRITEALL("lauf.sh", "unset DHRT_LIVE" + CHR$(10) + CHR$(34) + EXEPATH$() + CHR$(34) + " run kind.dh > aus.txt" + CHR$(10))
 DIM p AS INTEGER
 p = PROCESS_START("sh", "lauf.sh")
-SLEEP(900)
-DIM mitten AS STRING
-IF FILEEXISTS("aus.txt") THEN mitten = REPLACE$(REPLACE$(READALL$(OPENFILE("aus.txt", "r")), CHR$(13), ""), CHR$(10), "/")
-PRINT "nach 0,9 s ["; mitten; "]"
+' Warten, bis die erste Zeile da ist -- solange das Kind noch in seiner
+' Pause steckt (6 s). Bis 2026.54 nach fester SLEEP(900): die Startzeit des
+' Kindes stand in der Erwartung (Bericht 3, A11).
+DIM mitten AS STRING : mitten = ""
+DIM t0 AS INTEGER : t0 = MILLIS()
+WHILE MILLIS() - t0 < 5000 AND INSTR(mitten, "eins") < 0
+    SLEEP(50)
+    IF FILEEXISTS("aus.txt") THEN mitten = REPLACE$(REPLACE$(READALL$(OPENFILE("aus.txt", "r")), CHR$(13), ""), CHR$(10), "/")
+WEND
+PRINT "vor dem ende ["; mitten; "] laeuft noch "; PROCESS_RUNNING(p)
 WHILE PROCESS_RUNNING(p)
     SLEEP(50)
 WEND
@@ -44,7 +56,7 @@ ende = REPLACE$(REPLACE$(READALL$(OPENFILE("aus.txt", "r")), CHR$(13), ""), CHR$
 PRINT "am ende ["; ende; "]"
 --- system posix
 --- erwartet
-nach 0,9 s [eins/]
+vor dem ende [eins/] laeuft noch TRUE
 am ende [eins/zwei/]
 
 === viele zeilen bleiben vollstaendig und in der reihenfolge

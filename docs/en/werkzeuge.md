@@ -332,6 +332,29 @@ count as failed is skipped; a case that EXPECTS the message stays green
 or stderr, and the reason then appears in the summary. This is meant for
 external tools that are not present everywhere (node, git, cargo); the
 alternative would be to **invent** the expected lines — green and worthless.
+
+**Time in check cases.** `dhrt test` runs up to eight files side by side,
+and many cases start children -- the scheduler can interrupt a measurement
+by the wall clock. An expectation on the clock is therefore a **lower**
+bound ("has waited") or an upper one with plenty of room (factor 5 against
+the normal value, for speed comparisons the best of several runs). Whoever
+checks that a child has already done something waits for it (with a
+deadline) instead of sleeping a fixed pause; whoever checks that it does
+**not** do something first makes sure it runs. A wait loop on a child
+sleeps in every round without new output (`werkzeugkette/pruefregeln.dhtest`
+holds this).
+
+**Line endings.** The Windows CI checks out with CRLF. A checked-in text
+file that a case compares byte for byte with the output of a tool is listed
+with `text eol=lf` in `.gitattributes` (`werkzeugkette/zeilenenden.dhtest`).
+Before a release the window-dependent collections run once on a CRLF copy:
+
+```text
+dhrt run tests/pruef/_hilfen/crlf_kopie.dh -- C:/crlf_kopie
+cd C:/crlf_kopie
+dhrt test tests/pruef/fenster tests/pruef/gui tests/pruef/ide tests/pruef/studio tests/pruef/werkzeuge
+```
+
 The summary names files and cases:
 
 ```text

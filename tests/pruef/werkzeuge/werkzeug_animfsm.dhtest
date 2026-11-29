@@ -1060,7 +1060,8 @@ DIM stille AS INTEGER : stille = 0
 WHILE MILLIS() < bis AND stille < 5
     DIM z AS STRING : z = PROCESS_READ$(pc)
     IF z <> "" THEN befund = befund + z : stille = 0
-    IF z = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+    IF z = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+    IF z = "" THEN SLEEP(20)
 WEND
 PRINT "check " + TRIM$(befund)
 DIM pb AS INTEGER : pb = PROCESS_START("dhrt", "bild", "held_vorschau.dh", "v.png", "5")

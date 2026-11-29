@@ -35,19 +35,29 @@ eltern zu ende, datei noch nicht da TRUE
 das kind schrieb TRUE
 
 === ein kind aus process_start endet mit den eltern
-' Der Unterschied, um den es geht: dieselben Eltern mit PROCESS_START.
+' Der Unterschied, um den es geht: dieselben Eltern mit PROCESS_START. Die
+' Eltern enden erst, wenn das Kind sicher laeuft (start.txt) -- sonst waere
+' "schrieb FALSE" auch bei einem nur langsam startenden Kind gruen, ohne
+' dass das Beenden geprueft waere (bis 2026.54, Bericht 3, A11).
 DIM e AS INTEGER : e = PROCESS_START("dhrt", "run", "eltern.dh")
 WHILE PROCESS_RUNNING(e)
     SLEEP(20)
 WEND
-SLEEP(3500)
+PRINT "das kind lief "; FILEEXISTS("start.txt")
+SLEEP(4500)
 PRINT "das kind schrieb "; FILEEXISTS("kind.txt")
 --- datei eltern.dh
 DIM p AS INTEGER : p = PROCESS_START("dhrt", "run", "kind.dh")
+DIM t0 AS INTEGER : t0 = MILLIS()
+WHILE NOT FILEEXISTS("start.txt") AND MILLIS() - t0 < 30000
+    SLEEP(10)
+WEND
 --- datei kind.dh
+WRITEALL("start.txt", "1")
 SLEEP(1500)
 WRITEALL("kind.txt", "da")
 --- erwartet
+das kind lief TRUE
 das kind schrieb FALSE
 
 === ein programm, das es nicht gibt, ist ein fehler

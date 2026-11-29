@@ -324,7 +324,31 @@ nie geprüft worden). **Ein Fall darf sich auch selbst überspringen**: die Zeil
 `UEBERSPRINGEN: <grund>` auf stdout oder stderr, dann steht der Grund in der
 Bilanz. Das ist für fremde Werkzeuge gedacht, die nicht überall liegen (node,
 git, cargo); die Alternative wäre, die erwarteten Zeilen zu **erfinden** — grün
-und wertlos. Die Bilanz nennt Dateien und Fälle:
+und wertlos.
+
+**Zeit in Prüffällen.** `dhrt test` fährt bis zu acht Dateien nebeneinander,
+und viele Fälle starten Kinder -- eine Messung an der Wanduhr kann der Planer
+unterbrechen. Eine Erwartung an die Uhr ist darum eine **untere** Grenze („hat
+gewartet“) oder eine obere mit viel Luft (Faktor 5 gegen den Normalwert, bei
+Tempovergleichen das Beste aus mehreren Läufen). Wer prüft, dass ein Kind
+etwas schon getan hat, wartet darauf (mit Frist), statt eine feste Pause zu
+schlafen; wer prüft, dass es etwas **nicht** tut, sorgt erst dafür, dass es
+läuft. Eine Warteschleife auf ein Kind schläft in jeder Runde ohne neue
+Ausgabe (`werkzeugkette/pruefregeln.dhtest` hält das fest).
+
+**Zeilenenden.** Die Windows-CI checkt mit CRLF aus. Eine eingecheckte
+Textdatei, die ein Fall Byte für Byte mit der Ausgabe eines Werkzeugs
+vergleicht, steht mit `text eol=lf` in `.gitattributes`
+(`werkzeugkette/zeilenenden.dhtest`). Vor einer Fassung laufen die
+fensterabhängigen Sammlungen einmal auf einer CRLF-Kopie:
+
+```text
+dhrt run tests/pruef/_hilfen/crlf_kopie.dh -- C:/crlf_kopie
+cd C:/crlf_kopie
+dhrt test tests/pruef/fenster tests/pruef/gui tests/pruef/ide tests/pruef/studio tests/pruef/werkzeuge
+```
+
+Die Bilanz nennt Dateien und Fälle:
 
 ```text
   ok      tests\pruef\sprache\coroutines.dhtest  (13 Faelle, 0.61s)
