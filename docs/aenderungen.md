@@ -7,6 +7,22 @@ sich ändern darf, sagt [Stabilität](stabilitaet.md).
 *Erzeugt mit `dhrt doku aenderungen` aus `docs/releases/`; Änderungen gehören
 in die Notizen, nicht hierher.*
 
+## 2026.56
+
+* **Mindestfassung:** Nennt die `paket.json` eines Pakets
+  `"dhrt": ">= 2026.60"`, holt eine ältere Laufzeit es nicht mehr, und
+  `IMPORT` einer Datei aus dem Paket ist ein Fehler mit beiden Nummern. Ein
+  Paket ohne `"dhrt"` geht wie bisher.
+* **`IMPORT "name"`**, das weder eine Datei noch ein eingebautes Modul
+  trifft, sucht jetzt auch eine Bibliothek `name.dll` / `libname.so` /
+  `libname.dylib` (ein eigenes Modul), bevor es „Datei nicht gefunden“
+  meldet.
+* **`IMPORT "x"` nimmt nur eine Datei:** ein Ordner `x` neben dem Programm
+  brach bis 2026.55 mit „Zugriff verweigert“ ab -- jetzt gilt das
+  eingebaute bzw. eigene Modul.
+
+[Alle Notizen zu 2026.56](releases/release-2026.56.md)
+
 ## 2026.55
 
 **Zahlen**

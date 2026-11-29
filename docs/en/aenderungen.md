@@ -7,6 +7,21 @@ described in [Stability](stabilitaet.md).
 *Generated with `dhrt doku aenderungen` from `docs/releases/`; changes belong
 in the release notes, not here.*
 
+## 2026.56
+
+* **Oldest version:** if the `paket.json` of a package says
+  `"dhrt": ">= 2026.60"`, an older runtime no longer fetches it, and
+  `IMPORT` of a file from the package is an error naming both numbers. A
+  package without `"dhrt"` works as before.
+* **`IMPORT "name"`** that hits neither a file nor a built-in module now
+  also looks for a library `name.dll` / `libname.so` / `libname.dylib` (a
+  module of your own) before reporting "file not found".
+* **`IMPORT "x"` only takes a file:** a folder `x` next to the program
+  aborted with "access denied" up to 2026.55 -- now the built-in or own
+  module applies.
+
+[All notes for 2026.56](../releases/release-2026.56.en.md)
+
 ## 2026.55
 
 **Numbers**
