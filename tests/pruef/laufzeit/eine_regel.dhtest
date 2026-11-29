@@ -92,3 +92,41 @@ Index 9 ausserhalb [1..3]
 ARRAY_INSERT: Index 9 ausserhalb [1..4]
 Index 5 ausserhalb [0..1] in Dimension 2
 Index 3 ausserhalb [0..2] -- Felder zaehlen ab 0: DIM a[3] hat a[0] bis a[2]
+
+=== ohne fenster antwortet jeder bau gleich
+' Bericht 3, B1: ohne Grafik (dhrt-mini, dhrt-konsole, die posix-CI) fehlten
+' Befehle, die auch im vollen Bau ohne Fenster eine Antwort haben. Der Fall
+' faengt die Meldung selbst und gibt nur den Namen aus: mit der Meldung
+' "gibt es in dieser Laufzeit nicht" in der Ausgabe wuerde ihn `dhrt test`
+' ohne Grafik ueberspringen statt fallen lassen.
+TRY
+  PRINT DELTA(); " ["; INKEY$(); "] "; JOYSTICK_COUNT(); " "; MOUSEWHEEL()
+  CLIPBOARD_SET("hallo")
+  PRINT CLIPBOARD_GET$()
+CATCH e
+  PRINT "fehlt: " + LEFT$(e, INSTR(e, ":"))
+END TRY
+--- umgebung
+DHRT_CLIPBOARD=privat
+--- erwartet
+0.0 [] 0 0
+hallo
+
+=== fehlende kennt die neuen namen
+' Bericht 3, B4: `dhrt --fehlende` hielt jeden neuen Namen (MONEY_NEW,
+' TIME_NOW ...) fuer fehlend, in jedem Bau.
+PRINT "[" + TRIM$(SHELL_OUT$(EXEPATH$(), "--fehlende", "money_new", "time_now", "geld_neu", "file_exists")) + "]"
+--- erwartet
+[]
+
+=== version spricht englisch
+' Bericht 3, B5: `dhrt --version` war auch unter DHRT_LANG=en deutsch.
+DIM v AS STRING : v = SHELL_OUT$(EXEPATH$(), "--version")
+' Kopfwoerter und Feature-Namen (die der Cargo-Features, nicht "grafik").
+PRINT INSTR(v, "included: ") >= 0; " "; INSTR(v, "dabei:") >= 0
+PRINT INSTR(v, "graphics") >= 0; " "; INSTR(v, "grafik") >= 0
+--- umgebung
+DHRT_LANG=en
+--- erwartet
+TRUE FALSE
+TRUE FALSE

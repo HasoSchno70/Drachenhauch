@@ -248,8 +248,8 @@ END FUNCTION
 
 ' Nachrichten des Plugins abholen und verarbeiten, `ms` Millisekunden lang.
 SUB PROBE_LAUFEN(ms AS INTEGER)
-    DIM bis AS FLOAT : bis = GET_TIME() + ms / 1000.0
-    WHILE GET_TIME() < bis
+    DIM bis AS FLOAT : bis = TIMER() + ms / 1000.0
+    WHILE TIMER() < bis
         IF prbLeitung < 0 THEN RETURN
         DIM z AS STRING : z = WINDOW_RECV$(prbLeitung)
         IF z = "" THEN
@@ -264,8 +264,8 @@ END SUB
 ' (hoechstens `ms`). TRUE, wenn sie kam.
 FUNCTION PROBE_WARTEN(art AS STRING, ms AS INTEGER = 3000) AS BOOLEAN
     DIM vorher AS INTEGER : vorher = LEN(prbAlle)
-    DIM bis AS FLOAT : bis = GET_TIME() + ms / 1000.0
-    WHILE GET_TIME() < bis
+    DIM bis AS FLOAT : bis = TIMER() + ms / 1000.0
+    WHILE TIMER() < bis
         PROBE_LAUFEN(20)
         DIM i AS INTEGER
         FOR i = vorher TO LEN(prbAlle) - 1
@@ -319,8 +319,8 @@ FUNCTION PROBE_HOVER$(wort AS STRING, zeile AS INTEGER, spalte AS INTEGER, ms AS
     JSON_SET_INT(j, "spalte", spalte)
     JSON_SET_STRING(j, "datei", prbDatei)
     prbSenden(j)
-    DIM bis AS FLOAT : bis = GET_TIME() + ms / 1000.0
-    WHILE NOT prbHoverDa AND GET_TIME() < bis
+    DIM bis AS FLOAT : bis = TIMER() + ms / 1000.0
+    WHILE NOT prbHoverDa AND TIMER() < bis
         PROBE_LAUFEN(20)
     WEND
     RETURN prbHoverText
@@ -338,8 +338,8 @@ FUNCTION PROBE_VORSCHLAEGE(wort AS STRING, zeile AS INTEGER, spalte AS INTEGER, 
     JSON_SET_INT(j, "spalte", spalte)
     JSON_SET_STRING(j, "datei", prbDatei)
     prbSenden(j)
-    DIM bis AS FLOAT : bis = GET_TIME() + ms / 1000.0
-    WHILE NOT prbVorschlaegeDa AND GET_TIME() < bis
+    DIM bis AS FLOAT : bis = TIMER() + ms / 1000.0
+    WHILE NOT prbVorschlaegeDa AND TIMER() < bis
         PROBE_LAUFEN(20)
     WEND
     RETURN prbVorschlaege
@@ -349,8 +349,8 @@ END FUNCTION
 SUB PROBE_ENDE()
     IF prbLeitung < 0 THEN RETURN
     prbSenden(JSON_PARSE("{" + CHR$(34) + "art" + CHR$(34) + ":" + CHR$(34) + "ende" + CHR$(34) + "}"))
-    DIM bis AS FLOAT : bis = GET_TIME() + 3.0
-    WHILE WINDOW_ALIVE(prbLeitung) AND GET_TIME() < bis
+    DIM bis AS FLOAT : bis = TIMER() + 3.0
+    WHILE WINDOW_ALIVE(prbLeitung) AND TIMER() < bis
         PROBE_LAUFEN(20)
     WEND
     TRY

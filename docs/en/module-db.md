@@ -236,7 +236,7 @@ See [examples/25_db.dh](../../examples/25_db.dh) — shows CREATE, INSERT with b
 
 ## In the native runtime (dhrt)
 
-`db` runs natively with the Cargo feature `db` (SQLite via `rusqlite`, bundled — no system SQLite needed). Bit-identical to the Python paths for standard SQL (CRUD, `?` binding, transactions, typed getters). `DB_QUERY` loads the rows eagerly into memory; `DB_CLOSE_RESULT` releases them again. Build: `python rust/build_runtime.py` (the `db` feature is already part of the standard dev build). If the feature is missing, the built-in reports “not available”.
+`db` runs natively with the Cargo feature `db` (SQLite via `rusqlite`, bundled — no system SQLite needed). Bit-identical to the Python paths for standard SQL (CRUD, `?` binding, transactions, typed getters). `DB_QUERY` loads the rows eagerly into memory; `DB_CLOSE_RESULT` releases them again. Build: `python rust/build_runtime.py` (the `db` feature is already part of the standard dev build). If the feature is missing, every command reports "does not exist in this runtime (built without db)".
 
 
 ## Queries in the background

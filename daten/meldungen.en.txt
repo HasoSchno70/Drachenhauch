@@ -2371,3 +2371,4 @@ Layer	layer
 Objekt	object
 Animation	animation
 Joystick	joystick
+Modul '{}' ist in dieser Laufzeit nur zum Teil enthalten -- es rechnet, zeichnen geht nicht (ohne {} gebaut)	Module '{}' is only partly contained in this runtime -- it computes, drawing does not work (built without {})

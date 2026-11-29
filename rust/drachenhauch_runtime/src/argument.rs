@@ -292,12 +292,14 @@ mod index_meldung_tests {
 
 /// Richtungen -- EINE Tafel: der Fensterglanz nahm down/up, GUI_POPOVER
 /// bottom/top, keiner das Wort des anderen (Bericht 3, E3).
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur Grafik/Ton
 pub(crate) const RICHTUNGEN: &Woerter = &[
     ("right", &["rechts"]),
     ("left", &["links"]),
     ("bottom", &["unten", "down"]),
     ("top", &["oben", "up"]),
 ];
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur Grafik/Ton
 pub(crate) fn richtung(fn_: &str, was: &str, wort: &str) -> R<&'static str> { optionswort(fn_, was, wort, RICHTUNGEN) }
 
 /// Hoch- oder Querformat einer Seite.
@@ -309,15 +311,18 @@ pub(crate) const FORMATE: &Woerter = &[
 /// Die Busse des Tons (Regel 14: beide Sprachen, ein Leser). Bis 2026.54
 /// vier Kopien der Liste mit zwei Meldungen, nur englisch, Leerraum zaehlte
 /// (Bericht 3, E3/C14).
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur Grafik/Ton
 pub(crate) const BUSSE: &Woerter = &[
     ("sfx", &["effekte", "klaenge"]),
     ("music", &["musik"]),
     ("master", &["gesamt"]),
     ("speech", &["sprache"]),
 ];
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur Grafik/Ton
 pub(crate) fn bus(fn_: &str, wort: &str) -> R<&'static str> { optionswort(fn_, "Bus", wort, BUSSE) }
 
 /// Die Busse mit Effektkette (Filter, Hall, Modulation): alle ausser speech.
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur Grafik/Ton
 pub(crate) fn bus_mit_effekten(fn_: &str, wort: &str) -> R<&'static str> {
     match bus(fn_, wort)? {
         "speech" => Err(format!("{}: der Bus speech hat keine Effektkette -- Effekte gehen auf sfx, music und master", fn_)),
@@ -341,6 +346,7 @@ pub(crate) const KURVEN: &Woerter = &[
 pub(crate) fn kurve(fn_: &str, wort: &str) -> R<&'static str> { optionswort(fn_, "Easing", wort, KURVEN) }
 
 /// Eine Kurve fuer einen Ton-Fade: Kira kann linear und die quadratischen.
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur Grafik/Ton
 pub(crate) fn ton_kurve(fn_: &str, wort: &str) -> R<&'static str> {
     match kurve(fn_, wort)? {
         k @ ("linear" | "in_quad" | "out_quad" | "inout_quad") => Ok(k),

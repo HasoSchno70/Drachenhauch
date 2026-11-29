@@ -114,8 +114,10 @@ DHRT_FRAMES=1
 FF0000 141414 141414 FF00
 141414 141414 141414 FF
 
-=== image rotate verliert die punkte
-' Die Gegenprobe, und der Grund fuer die beiden neuen Befehle:
+=== image rotate um 90 grad dreht exakt wie cw
+' Bis 2026.54 verlor IMAGE_ROTATE(b, 90.0) hier die Punkte (der Grund fuer
+' die beiden Befehle oben); seit 2026.55 dreht es bei Vielfachen von 90 Grad
+' exakt (Bericht 3, F1) -- dasselbe Bild wie IMAGE_ROTATE_CW:
 IMPORT "imgfx"
 DIM b AS IMAGE : b = IMAGE_NEW(4, 2, RGB(20, 20, 20))
 IMAGE_DRAW_RECT(b, 0, 0, 1, 1, RGB(255, 0, 0))
@@ -139,10 +141,10 @@ zeig(IMAGE_ROTATE(b, 90.0))
 DHRT_FRAMES=1
 --- erwartet
 2x4
-0 141414
-0 141414
-0 141414
-0 FE
+141414 FF0000
+141414 141414
+141414 141414
+FF FF00
 
 === das quellbild bleibt unberuehrt
 ' imgfx ist unveraenderlich -- eine Drehung liefert ein NEUES Bild.

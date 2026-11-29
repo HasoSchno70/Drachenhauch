@@ -207,7 +207,7 @@ Für manches gibt es mehrere Wege, die gewachsen sind. Empfohlen ist:
 |---|---|---|
 | Ton | `AUDIO_*` (Busse, Effekte, räumlich, Musik mit `AUDIO_MUSIC_*`) | `SOUND_LOAD`/`SOUND_PLAY`, `MUSIC_PLAY` als Kurzform für ein schnelles Geräusch; `SAMPLE_*` für Instrumente |
 | Eingabe | `INPUT_BIND` und `INPUT_DOWN`/`INPUT_HIT` — Tastatur und Gamepad in einem | `KEY_*`, `MOUSE_*`, `JOYSTICK_*` für rohe Abfragen |
-| Uhr | `MILLIS()` für Abläufe im Programm, `TIME_NOW()` für Datum und Uhrzeit | `TIMER()` (dieselbe Uhr in Sekunden, beide zählen ab dem Start des Programms), `GET_TIME()` (zählt erst ab `SCREEN`), `DATE$()`, `TIME$()` |
+| Uhr | `MILLIS()` für Abläufe im Programm, `TIME_NOW()` für Datum und Uhrzeit | `TIMER()` (dieselbe Uhr in Sekunden, beide zählen ab dem Start des Programms), `GET_TIME()` (zählt erst ab `SCREEN`; mit `DHRT_FRAMES` 1/60 s je Bild wie `DELTA`), `DATE$()`, `TIME$()`. Ein Ablauf, der in einem Testlauf bildgenau sein muss (Animation, „0,6 s nach dem Öffnen“), nimmt `GET_TIME`/`DELTA`; Fristen und Messungen (Warteschleifen, Bildrate) nehmen `MILLIS`/`TIMER` |
 | Dateien | `FILE_READ$`, `FILE_WRITE`, `FILE_READ_LINES` mit Pfad | `FILE_OPEN`/`FILE_READ_LINE$`/`FILE_CLOSE` mit Handle für große Dateien |
 
 `TIMER()` ist eine Uhr; die Familie `TIMER_EVERY`, `TIMER_AFTER` … dagegen

@@ -13,9 +13,29 @@ fn ganze(v: &Value, fn_: &str) -> R<Vec<i64>> {
 }
 
 impl<'p> Vm<'p> {
+    /// Ohne Grafik antworten die Befehle, die auch im vollen Bau ohne
+    /// Fenster eine Antwort haben, mit derselben Antwort -- bis 2026.54
+    /// fehlten sie ganz ("gibt es in dieser Laufzeit nicht"), und dasselbe
+    /// Konsolenprogramm lief in dhrt-mini/-konsole anders (Bericht 3, B1).
+    /// QUITREQUESTED und NOTIFY bleiben am Fenster: ohne Bildlimit liefe eine
+    /// `WHILE NOT QUITREQUESTED()`-Schleife endlos.
     #[cfg(not(feature = "graphics"))]
-    pub(super) fn try_graphics(&mut self, _name: &str, _args: &[Value]) -> R<Option<Value>> {
-        Ok(None)
+    pub(super) fn try_graphics(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
+        Ok(Some(match name {
+            "delta" => Value::Float(0.0),
+            "inkey$" | "inkey" => Value::str_rc(""),
+            "joystick_count" => Value::Int(0),
+            "mousewheel" => Value::Int(0),
+            "openurl" => { crate::drucken::oeffnen(crate::argument::a_text(a, 0, "OPENURL")?)?; Value::Nil }
+            "clipboard_get" if crate::ablage::private_text().is_some() =>
+                Value::str_rc(&crate::ablage::private_text().unwrap().lock().map(|t| t.clone()).unwrap_or_default()),
+            "clipboard_set" if crate::ablage::private_text().is_some() => {
+                let t = crate::argument::a_text(a, 0, "CLIPBOARD_SET")?.to_string();
+                if let Ok(mut g) = crate::ablage::private_text().unwrap().lock() { *g = t; }
+                Value::Nil
+            }
+            _ => return Ok(None),
+        }))
     }
 
     #[cfg(not(feature = "graphics"))]

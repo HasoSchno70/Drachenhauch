@@ -1014,11 +1014,27 @@ fn unterschied(erwartet: &str, ist: &str) -> String {
         let b = i.get(n).copied();
         if a != b {
             return format!("Ausgabezeile {}: erwartet {}, erhalten {}", n + 1,
-                           a.map(|s| format!("'{}'", s)).unwrap_or_else(|| "(nichts mehr)".into()),
-                           b.map(|s| format!("'{}'", s)).unwrap_or_else(|| "(nichts mehr)".into()));
+                           a.map(|s| format!("'{}'", sichtbar(s))).unwrap_or_else(|| "(nichts mehr)".into()),
+                           b.map(|s| format!("'{}'", sichtbar(s))).unwrap_or_else(|| "(nichts mehr)".into()));
         }
     }
     "Ausgabe weicht ab".into()
+}
+
+/// Steuerzeichen in einer Meldung sichtbar: ein `\r` mitten in der Zeile
+/// ueberschrieb sich im Terminal selbst, und „erwartet 'wert', erhalten
+/// 'wert'“ sah gleich aus (bis 2026.54, Bericht 3, A7).
+fn sichtbar(s: &str) -> String {
+    let mut r = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '\r' => r.push_str("\\r"),
+            '\t' => r.push_str("\\t"),
+            c if (c as u32) < 0x20 || c == '\u{7f}' => r.push_str(&format!("\\u{{{:x}}}", c as u32)),
+            c => r.push(c),
+        }
+    }
+    r
 }
 
 /// Einen abgeschlossenen Lauf bewerten. `ohne_grafik`: ist `DHRT_NO_GRAPHICS`
@@ -1533,6 +1549,15 @@ fertig
     /// Bericht 3, A1: uebersprungen wird nur, was sonst FEHL waere, nur fuer
     /// die Features, die dem Lauf fehlen duerfen, und nie an der Warnung
     /// beim IMPORT.
+    #[test]
+    fn steuerzeichen_in_der_meldung_sichtbar() {
+        let f = &parsen("=== a\nPRINT 1\n--- erwartet\nwert\n").unwrap()[0];
+        match bewerten(f, 0, "we\rrt\n", "", false) {
+            Ergebnis::Fehl(m) => assert!(m.contains("erhalten 'we\\rrt'"), "{}", m),
+            andere => panic!("{:?}", andere),
+        }
+    }
+
     #[test]
     fn ohne_grafik_ueberspringt_nur_fehlendes_grafik_feature_am_ergebnis() {
         let f = &parsen("=== a

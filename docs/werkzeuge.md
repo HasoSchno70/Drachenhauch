@@ -13,12 +13,13 @@ dhrt --help
 
 ```text
 $ dhrt --version
-dhrt 2026.8
-dabei: grafik, dialoge, datenbank, netz, http, seriell, usb, bluetooth, wlan
+dhrt 2026.55
+dabei: grafik, dialoge, tray, video, datenbank, postgres, mysql, netz, http, mail, maschinencode, ffi, pdf, schriften, physik, seriell, usb, bluetooth, wlan, midi
 ```
 
-Die zweite Zeile ist kein Beiwerk. Ein Bau **ohne** `--hardware` lässt
-`serial`, `usb`, `bt` und `wifi` weg, ohne dass man es dem Programm ansieht —
+(Mit `DHRT_LANG=en` heißen die Zeilen `included:`/`missing:`, mit den Namen
+der Cargo-Features.) Die zweite Zeile ist kein Beiwerk. Ein Bau **ohne** `--hardware` lässt
+`serial`, `usb`, `bt`, `wifi` und `midi` weg, ohne dass man es dem Programm ansieht —
 die Meldung kam bisher erst beim ersten Aufruf, tief im Programm:
 
 ```text
@@ -29,6 +30,23 @@ Die Fassung kommt aus `rust/drachenhauch_runtime/Cargo.toml` (dort mit drei
 Stellen, `2026.13.0` heißt nach außen `2026.13`); bis 2026-09-21 standen
 `pyproject.toml` und die Python-Fassung daneben. `tests/pruef/werkzeugkette/dhrt_werkzeuge.dhtest`
 prüft, dass die Laufzeit meldet, was dort steht.
+
+Welche Module in welcher Laufzeit stecken (die kleinen Laufzeiten nimmt
+`dhrt --export` von selbst, `LAUFZEITEN` in `rust/build_runtime.py`, der
+Web-Bau `FEATURES` in `rust/build_wasm.py`):
+
+| Module | voll | spiel | konsole | mini | Web |
+|---|---|---|---|---|---|
+| Kern (json, xml, ini, csv, zip, zeit, geld, regex, save, ecs, tween, timer, astar, scene …) | ja | ja | ja | ja | ja |
+| Grafik, gui, ui, imgfx, g3d, audio, input, camera, webcam | ja | ja | nein | nein | ja |
+| sprite, particles, chart, m3d | ganz | ganz | rechnen | rechnen | ganz |
+| Dialoge (FILE_OPEN_DIALOG …) | ja | ja | nein | nein | nein |
+| video | ja | nein | nein | nein | nein |
+| physics2d, physics3d | ja | ja | nein | nein | ja |
+| pdf | ja | nein | nein | nein | nein |
+| db, net, mqtt, websocket, httpd, html, cloud, smtp | ja | nein | ja | nein | nein |
+| serial, usb, bt, wifi, MIDI-Geräte | mit `--hardware` | nein | nein | nein | nein |
+| Maschinencode, FFI | ja | ja | ja | ja | nein |
 
 ## `dhrt bild` — ein Bild vom laufenden Programm
 

@@ -81,7 +81,8 @@ Vorspann, der danach schwarz würde, blitzte beim Übergang.
   neu ansetzen; `VIDEO_SEEK` nach hinten und die Schleife kosten darum bei
   langen Videos einen Moment. Vorwärts geht es Bild für Bild weiter.
 - Nicht im Web-Bau (`dhrt` als WebAssembly) und nicht in einem Bau ohne das
-  Feature `video` -- dort sind die Befehle unbekannt.
+  Feature `video` -- dort meldet jeder Befehl „gibt es in dieser Laufzeit
+  nicht (ohne video gebaut)“.
 - H.264 ist patentbelastet. Cisco übernimmt die Lizenzgebühren nur für die
   fertigen openh264-Bibliotheken, die Cisco selbst verteilt; diese Laufzeit
   übersetzt openh264 aus dem Quelltext. Wer ein Programm mit Videos verkauft

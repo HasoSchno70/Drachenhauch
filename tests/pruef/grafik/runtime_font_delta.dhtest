@@ -109,3 +109,23 @@ SCREEN(160, 100, "t")
 SETFONT(LOADFONT("sans", 20), 0)
 --- fehler
 SETFONT: groesse muss mindestens 1 sein, erhalten 0
+
+=== get time folgt mit fester bildzahl der spieluhr
+' Bericht 3, A12: GET_TIME lief unter DHRT_FRAMES nach der Wanduhr, DELTA
+' nach der Spieluhr -- ein Ablauf, der nach GET_TIME plante, lag auf einem
+' belasteten Laeufer in einem anderen Bild als die Klicks einer Aufnahme.
+' Das SLEEP hier macht die Wanduhr absichtlich langsamer als die Bilder.
+SCREEN(80, 60, "t")
+DIM t0 AS FLOAT : t0 = GET_TIME()
+DIM summe AS FLOAT : summe = 0
+DIM i AS INTEGER
+FOR i = 1 TO 30
+  SLEEP(20)
+  FLIP()
+  summe = summe + DELTA()
+NEXT
+PRINT ROUND(GET_TIME() - t0, 3); " "; ROUND(summe, 3)
+--- umgebung
+DHRT_FRAMES=60
+--- erwartet
+0.5 0.5

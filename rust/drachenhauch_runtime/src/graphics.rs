@@ -488,12 +488,7 @@ const MAX_LIGHTS: usize = 4;
 /// 84 % der Zeit eines vollen Laufs. Mit einer eigenen Ablage je Prozess
 /// duerfen sie parallel laufen. Wer die echte Ablage prueft, setzt in
 /// `--- umgebung` `DHRT_CLIPBOARD=system`.
-fn private_ablage() -> Option<&'static std::sync::Mutex<String>> {
-    static ABLAGE: std::sync::OnceLock<Option<std::sync::Mutex<String>>> = std::sync::OnceLock::new();
-    ABLAGE.get_or_init(|| {
-        (matches!(crate::umgebung::var("DHRT_CLIPBOARD").as_deref().map(str::trim), Ok("private" | "privat"))).then(|| std::sync::Mutex::new(String::new()))
-    }).as_ref()
-}
+fn private_ablage() -> Option<&'static std::sync::Mutex<String>> { crate::ablage::private_text() }
 
 const CLIP_VERSUCHE: u32 = 4;
 const CLIP_WARTE_MS: u64 = 150;
@@ -6209,7 +6204,21 @@ impl Graphics {
     }
     pub fn image_rotate(&mut self, idx: i64, degrees: f32) -> Result<i64, String> {
         let mut img = self.src_image(idx, "IMAGE_ROTATE")?;
-        img.rotate(degrees as i32);
+        // Vielfache von 90 Grad drehen exakt wie IMAGE_ROTATE_CW/_CCW -- das
+        // Neuabtasten verlor dort einen Streifen und verschob das Bild
+        // (Bericht 3, F1). Nur andere Winkel tasten neu ab.
+        let d = (degrees as f64).rem_euclid(360.0);
+        let viertel = (d / 90.0).round();
+        if (d - viertel * 90.0).abs() < 1e-6 {
+            match viertel as i64 % 4 {
+                1 => img.rotate_cw(),
+                2 => { img.rotate_cw(); img.rotate_cw(); }
+                3 => img.rotate_ccw(),
+                _ => {}
+            }
+        } else {
+            img.rotate(degrees as i32);
+        }
         self.push_tex_from_image(img)
     }
     /// IMAGE_ROTATE_CW / IMAGE_ROTATE_CCW: EXAKTE Vierteldrehung.
@@ -8482,8 +8491,15 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         self.fenster_symbol = Some(img);
         Ok(())
     }
-    /// GET_TIME(): Sekunden seit Programmstart (monoton, unabhaengig von DELTA).
-    pub fn get_time(&self) -> f64 { self.rl.get_time() }
+    /// GET_TIME / WINDOW_GET_TIME: Sekunden seit dem Fenster. Mit fester
+    /// Bildzahl (`DHRT_FRAMES`) 1/60 s je Bild wie DELTA, TWEEN und die gui
+    /// (`uhr_jetzt`) -- bis 2026.54 nach der Wanduhr, und ein Ablauf, den die IDE nach
+    /// GET_TIME plante, lag auf einem belasteten Laeufer in einem anderen
+    /// Bild als die Klicks der Aufnahme (Bericht 3, A12). MILLIS/TIMER
+    /// bleiben die Wanduhr (Messen, Fristen).
+    pub fn get_time(&self) -> f64 {
+        self.uhr_jetzt()
+    }
 
     /// OPENURL(adresse$): Adresse im Standardbrowser oeffnen (Itch-Seite,
     /// Anleitung, Mitmach-Link aus dem Spiel heraus).

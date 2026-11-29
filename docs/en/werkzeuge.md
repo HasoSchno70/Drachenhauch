@@ -13,12 +13,13 @@ dhrt --help
 
 ```text
 $ dhrt --version
-dhrt 2026.8
-dabei: grafik, dialoge, datenbank, netz, http, seriell, usb, bluetooth, wlan
+dhrt 2026.55
+dabei: grafik, dialoge, tray, video, datenbank, postgres, mysql, netz, http, mail, maschinencode, ffi, pdf, schriften, physik, seriell, usb, bluetooth, wlan, midi
 ```
 
-The second line is not decoration. A build **without** `--hardware` leaves
-out `serial`, `usb`, `bt` and `wifi`, and nothing about the program tells you
+(With `DHRT_LANG=en` the lines read `included:`/`missing:` with the names of
+the Cargo features.) The second line is not decoration. A build **without**
+`--hardware` leaves out `serial`, `usb`, `bt`, `wifi` and `midi`, and nothing about the program tells you
 so — until now the message only came with the first call, deep inside the
 program:
 
@@ -31,6 +32,23 @@ with three parts; `2026.13.0` is `2026.13` to the outside world); until
 2026-09-21 `pyproject.toml` and the Python version stood next to it.
 `tests/pruef/werkzeugkette/dhrt_werkzeuge.dhtest` checks that the runtime reports what is
 written there.
+
+Which modules are in which runtime (`dhrt --export` takes the small
+runtimes by itself, `LAUFZEITEN` in `rust/build_runtime.py`, the web build
+`FEATURES` in `rust/build_wasm.py`):
+
+| Modules | full | spiel | konsole | mini | Web |
+|---|---|---|---|---|---|
+| core (json, xml, ini, csv, zip, zeit, geld, regex, save, ecs, tween, timer, astar, scene …) | yes | yes | yes | yes | yes |
+| graphics, gui, ui, imgfx, g3d, audio, input, camera, webcam | yes | yes | no | no | yes |
+| sprite, particles, chart, m3d | whole | whole | compute | compute | whole |
+| dialogs (FILE_OPEN_DIALOG …) | yes | yes | no | no | no |
+| video | yes | no | no | no | no |
+| physics2d, physics3d | yes | yes | no | no | yes |
+| pdf | yes | no | no | no | no |
+| db, net, mqtt, websocket, httpd, html, cloud, smtp | yes | no | yes | no | no |
+| serial, usb, bt, wifi, MIDI devices | with `--hardware` | no | no | no | no |
+| machine code, FFI | yes | yes | yes | yes | no |
 
 ## `dhrt bild` — a picture of the running program
 

@@ -202,7 +202,7 @@ Some things can be done in several ways that grew over time. Recommended:
 |---|---|---|
 | Sound | `AUDIO_*` (buses, effects, spatial, music with `AUDIO_MUSIC_*`) | `SOUND_LOAD`/`SOUND_PLAY`, `MUSIC_PLAY` as the short form for a quick sound; `SAMPLE_*` for instruments |
 | Input | `INPUT_BIND` and `INPUT_DOWN`/`INPUT_HIT` — keyboard and gamepad in one | `KEY_*`, `MOUSE_*`, `JOYSTICK_*` for raw queries |
-| Clock | `MILLIS()` for timing inside the program, `TIME_NOW()` for date and time of day | `TIMER()` (the same clock in seconds, both count from the start of the program), `GET_TIME()` (counts only from `SCREEN`), `DATE$()`, `TIME$()` |
+| Clock | `MILLIS()` for timing inside the program, `TIME_NOW()` for date and time of day | `TIMER()` (the same clock in seconds, both count from the start of the program), `GET_TIME()` (counts only from `SCREEN`; with `DHRT_FRAMES` 1/60 s per frame like `DELTA`), `DATE$()`, `TIME$()`. A sequence that must be frame-exact in a test run (animation, "0.6 s after opening") uses `GET_TIME`/`DELTA`; deadlines and measurements (wait loops, frame rate) use `MILLIS`/`TIMER` |
 | Files | `FILE_READ$`, `FILE_WRITE`, `FILE_READ_LINES` by path | `FILE_OPEN`/`FILE_READ_LINE$`/`FILE_CLOSE` with a handle for large files |
 
 `TIMER()` is a clock; the family `TIMER_EVERY`, `TIMER_AFTER` … on the other

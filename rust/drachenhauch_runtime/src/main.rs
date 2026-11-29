@@ -2594,8 +2594,15 @@ fn fehlende_main(namen: &[String]) -> ExitCode {
     let alter_haken = std::panic::take_hook();
     std::panic::set_hook(Box::new(|_| {}));
     for roh in namen {
-        let n = roh.to_lowercase();
-        let fehlt = if matches!(n.as_str(), "waitkey" | "inkey$" | "inkey") {
+        // Neue Namen auf den Befehl der Laufzeit abbilden wie der Compiler
+        // (namen.rs) -- bis 2026.54 hielt --fehlende jeden neuen Namen fuer
+        // fehlend, auch in jedem vollen Bau (Bericht 3, B4).
+        let klein = roh.to_lowercase();
+        let n = crate::namen::kanonisch(&klein).map(str::to_string).unwrap_or(klein);
+        // WAITKEY wartet auf eine Taste -- ohne Grafik gibt es sie nicht,
+        // und ein Aufruf hier wartete ewig. INKEY$ antwortet seit 2026.55
+        // auch ohne Grafik (leer, Bericht 3, B1).
+        let fehlt = if n == "waitkey" {
             !cfg!(feature = "graphics")
         } else {
             let merk = std::cell::Cell::new(0u8);
@@ -2604,7 +2611,7 @@ fn fehlende_main(namen: &[String]) -> ExitCode {
                 _ => false,
             }
         };
-        if fehlt { println!("{}", n); }
+        if fehlt { println!("{}", roh.to_lowercase()); }
     }
     std::panic::set_hook(alter_haken);
     use std::io::Write;

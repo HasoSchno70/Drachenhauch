@@ -12,7 +12,7 @@ IMPORT "imgfx"
 |---|---|
 | `IMAGE_SCALE(image, w, h [, filter$])` | IMAGE (new, in `w × h`) — **bilinearly smoothed**; with `filter$` (`lanczos`, `bicubic`, `box`, `hamming`, `linear`) computed like Pillow's `Image.resize`, number for number |
 | `IMAGE_SCALE_NN(image, w, h)` | IMAGE (new, in `w × h`) — **without interpolation** (nearest neighbour), for pixel art |
-| `IMAGE_ROTATE(image, angle_deg)` | IMAGE (new, bounding box grows if needed) — **resamples**, see below; whole degrees only (a fraction is an error) |
+| `IMAGE_ROTATE(image, angle_deg)` | IMAGE (new, bounding box grows if needed) — **resamples**, multiples of 90° exactly, see below; whole degrees only (a fraction is an error) |
 | `IMAGE_ROTATE_CW(image)` | IMAGE (new, rotated 90° clockwise) — **exact**, `w × h` → `h × w` |
 | `IMAGE_ROTATE_CCW(image)` | IMAGE (new, rotated 90° counter-clockwise) — **exact** |
 | `IMAGE_FLIP(image, flip_x, flip_y)` | IMAGE (new, mirrored) |
@@ -321,13 +321,13 @@ DIM r90 AS IMAGE
 r90 = IMAGE_ROTATE(hero, 90.0)               ' 16x16 again
 ```
 
-> **`IMAGE_ROTATE` is useless for pixel art — even at 90°.** It computes
-> trigonometrically and resamples in the process. Measured on a 16×16 image
-> with four differently coloured corner points: after
-> `IMAGE_ROTATE(b, 90.0)` **all four have vanished**, and even the
-> single-coloured area comes back washed out (`0x141414` → `0x131413`).
+> **`IMAGE_ROTATE` resamples -- except at multiples of 90°.** For any angle
+> it computes trigonometrically; a pixel image comes back washed out. At
+> 90°, 180° and 270° (also -90°) it has turned exactly like
+> `IMAGE_ROTATE_CW` / `IMAGE_ROTATE_CCW` since 2026.55; before, it lost a
+> stripe there too and shifted the image.
 >
-> For quarter turns therefore use `IMAGE_ROTATE_CW` / `IMAGE_ROTATE_CCW`: they
+> For quarter turns there are `IMAGE_ROTATE_CW` / `IMAGE_ROTATE_CCW`: they
 > only rearrange the points, so they lose nothing and invent nothing.
 > Width and height swap in the process — 16×32 becomes 32×16. The same
 > distinction as `IMAGE_SCALE` versus `IMAGE_SCALE_NN`; it is only more

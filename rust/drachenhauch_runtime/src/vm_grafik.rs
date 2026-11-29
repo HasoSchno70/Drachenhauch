@@ -1078,8 +1078,13 @@ impl<'p> Vm<'p> {
             #[cfg(not(feature = "dialogs"))]
             "file_open_dialog" | "file_save_dialog" | "folder_dialog"
             | "gui_message" | "gui_confirm" => {
-                return Err(format!("{} -- native Dialoge gibt es nur auf dem Desktop, nicht im Browser",
-                                   crate::bau::fehlt_meldung(name, "dialogs")));
+                // Der Zusatz gilt nur im Browser; ein Desktop-Bau ohne
+                // `dialogs` meldet den einen Satz (Bericht 3, B5).
+                if cfg!(target_arch = "wasm32") {
+                    return Err(format!("{} -- native Dialoge gibt es nur auf dem Desktop, nicht im Browser",
+                                       crate::bau::fehlt_meldung(name, "dialogs")));
+                }
+                return Err(crate::bau::fehlt_meldung(name, "dialogs"));
             }
 
             // --- Monitore / Display-Infos ---

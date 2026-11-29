@@ -81,7 +81,8 @@ intro that went black afterwards would flash at the transition.
   `VIDEO_SEEK` backwards and looping therefore take a moment with long videos.
   Forwards it continues frame by frame.
 - Not in the web build (`dhrt` as WebAssembly) and not in a build without the
-  feature `video` -- there the commands are unknown.
+  feature `video` -- there every command reports "does not exist in this
+  runtime (built without video)".
 - H.264 is encumbered by patents. Cisco only covers the licence fees for the
   ready-made openh264 libraries that Cisco distributes itself; this runtime
   compiles openh264 from source. If you sell a program with videos or

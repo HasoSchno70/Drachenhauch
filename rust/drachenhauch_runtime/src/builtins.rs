@@ -5860,7 +5860,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "char_set_variable_jump" => {
             arity!(2);
             let c = char_h(&a[0], "CHAR_SET_VARIABLE_JUMP")?;
-            c.borrow_mut().variable_jump = a_boolean(a, 1, "CHAR_SET_VARIABLE_JUMP")?;
+            c.borrow_mut().variable_jump = crate::argument::a_schalter(a, 1, "CHAR_SET_VARIABLE_JUMP")?;   // wie jeder Schalter auch 0/1 (Bericht 3, F7)
             Ok(Value::Nil)
         }
         "char_set_variable_jump_cut" => {
@@ -5873,8 +5873,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(4);
             let c = char_h(&a[0], "CHAR_SET_INPUT")?;
             let ax = a_int(a, 1, "CHAR_SET_INPUT")?;
-            let jp = a_boolean(a, 2, "CHAR_SET_INPUT")?;
-            let jh = a_boolean(a, 3, "CHAR_SET_INPUT")?;
+            let jp = crate::argument::a_schalter(a, 2, "CHAR_SET_INPUT")?;
+            let jh = crate::argument::a_schalter(a, 3, "CHAR_SET_INPUT")?;
             c.borrow_mut().set_input(ax, jp, jh);
             Ok(Value::Nil)
         }
