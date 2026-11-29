@@ -28,7 +28,7 @@ s()
 === der startwert laeuft durch die typpruefung
 DIM i AS INTEGER = "fuenf"
 --- fehler
-Erwartet INTEGER, erhalten STRING
+erwartet INTEGER, erhalten STRING
 
 === ein startwert gilt fuer eine variable
 DIM a, b AS INTEGER = 3
@@ -66,7 +66,7 @@ Ein Startwert gilt fuer genau eine Variable
 === der startwert jeder gruppe laeuft durch die typpruefung
 DIM s AS STRING = "a", i AS INTEGER = "fuenf"
 --- fehler
-Erwartet INTEGER, erhalten STRING
+erwartet INTEGER, erhalten STRING
 
 === eine gruppe ohne typ sagt wie es heisst
 DIM n AS INTEGER, rest
@@ -237,7 +237,7 @@ PRINT m["a"]; " "; m["b"]; " "; LEN(m)
 DIM m AS MAP OF INTEGER
 m["a"] = "x"
 --- fehler
-Erwartet INTEGER, erhalten STRING
+erwartet INTEGER, erhalten STRING
 
 === fehlender map-schluessel nennt maphas
 DIM m AS MAP OF INTEGER

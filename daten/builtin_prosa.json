@@ -74,7 +74,7 @@
   "ATAN2": "Arcus-Tangens",
   "ATLAS_DRAW": "einzelnes Sub-Sprite zeichnen (Camera-aware)",
   "ATLAS_DRAW_FLIPPED": "Sub-Sprite mit Spiegelung (X/Y, je TRUE/FALSE oder 1/0); optional tint",
-  "ATLAS_FREE": "den Atlas und sein Bild freigeben (das Bild nur, wenn kein anderer Atlas es braucht); doppelt freigeben ist still",
+  "ATLAS_FREE": "den Atlas und sein Bild freigeben (das Bild nur, wenn kein anderer Atlas es braucht und das Programm es nicht selbst mit LOADIMAGE geladen hat); doppelt freigeben ist still",
   "ATLAS_LOAD": "Atlas aus JSON-Manifest laden",
   "AUDIO_AUTOPAN": "endloses Pendeln links↔rechts (startet links); depth 0..1 = Auslenkung um die Mitte, period_s <= 0 schaltet ab",
   "AUDIO_AUTOPAN_MS": "wie AUDIO_AUTOPAN, die Periode in Millisekunden",

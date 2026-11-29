@@ -1300,7 +1300,7 @@ impl Gui {
             return Err(format!("{}: das Widget ist kein GUI_TABCONTROL", fn_));
         }
         if seite < 0 || seite as usize >= w.items.len() {
-            return Err(format!("{}: Seite {} ausserhalb [0..{}]", fn_, seite, w.items.len() as i64 - 1));
+            return Err(crate::argument::index_ausserhalb(fn_, "Seite", seite, w.items.len()));
         }
         let (wi, _) = Self::dec_widget(h);
         let (ax, ay, bw, _) = self.abs_rect(wi, w);
@@ -1317,7 +1317,7 @@ impl Gui {
         let w = self.wdg(h, fn_)?;
         let t = match w.tree.as_ref() { Some(t) if w.kind == Kind::Tree => t, _ => return Err(format!("{}: das Widget ist kein GUI_TREE", fn_)) };
         if node < 0 || node as usize >= t.nodes.len() {
-            return Err(format!("{}: Knoten {} ausserhalb [0..{}]", fn_, node, t.nodes.len() as i64 - 1));
+            return Err(crate::argument::index_ausserhalb(fn_, "Knoten", node, t.nodes.len()));
         }
         let (wi, _) = Self::dec_widget(h);
         let vis = Self::tree_visible(t);

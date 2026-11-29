@@ -56,7 +56,7 @@ impl<'p> Vm<'p> {
             }
             "db_last_rowid" => Value::Int(self.db_conn(a_int(a, 0, "DB_LAST_ROWID")?, name)?.letzte_id()?),
             "db_kind$" => Value::str_rc(self.db_conn(a_int(a, 0, "DB_KIND$")?, name)?.art()),
-            "db_ping" => Value::Bool(self.db_conn(a_int(a, 0, "DB_PING")?, name)?.lebt()),
+            "db_ping" => Value::Bool(crate::handle::zustand_mut(&mut self.db_conns, a_int(a, 0, "DB_PING")?, "DB_PING", "DB_CONN")?.is_some_and(|d| d.lebt())),
             "db_exec" => {
                 let params = db_params(a.get(2..).unwrap_or(&[]), "DB_EXEC")?;
                 let sql = a_text(a, 1, "DB_EXEC")?.to_string();
@@ -584,17 +584,12 @@ impl<'p> Vm<'p> {
                 let art = match a.first() { Some(Value::Str(s)) => s.to_string(), _ => "a4".to_string() };
                 let quer = match a.get(1) {
                     None => false,
-                    Some(Value::Str(s)) => {
-                        let l = s.to_lowercase();
-                        match l.as_str() {
-                            "quer" | "querformat" | "landscape" => true,
-                            "hoch" | "hochformat" | "portrait" | "" => false,
-                            _ => return Err(format!(
-                                "PDF_NEW: '{}' kenne ich nicht -- \"hoch\" oder \"quer\"", s)),
-                        }
-                    }
+                    // argument::FORMATE: Leerraum und Gross/klein zaehlen
+                    // nicht, die Meldung nennt beide Sprachen (Bericht 3, E3).
+                    Some(Value::Str(s)) => crate::argument::optionswort("PDF_NEW", "Format", s, crate::argument::FORMATE)? == "landscape",
                     Some(_) => return Err("PDF_NEW: 2. Argument ist \"hoch\" oder \"quer\"".to_string()),
                 };
+                let art = art.trim().to_lowercase();
                 let (b, h) = pdf::seitenmass(&art, quer).ok_or_else(|| format!(
                     "PDF_NEW: Seitengroesse '{}' kenne ich nicht -- a0 bis a6, letter, legal", art))?;
                 self.pdf_dok.push(Some(pdf::Dokument::neu(b, h)));
@@ -1269,7 +1264,7 @@ impl<'p> Vm<'p> {
             }
             "http_cancel" => { self.http_abrufe.abbrechen(a_int(a, 0, "HTTP_CANCEL")?, "HTTP_CANCEL")?; Value::Nil }
             "http_pending" => Value::Int(self.http_abrufe.offen()),
-            "http_url$" => Value::str_rc(&self.http_abrufe.was(a_int(a, 0, "HTTP_URL$")?)),
+            "http_url$" => Value::str_rc(&self.http_abrufe.was(a_int(a, 0, "HTTP_URL$")?, "HTTP_URL$")?),
 
             "http_status" => Value::Int(self.http_status),
             "http_header" => {
@@ -1455,8 +1450,14 @@ impl<'p> Vm<'p> {
                 }
                 let grund = if a.len() >= 3 { a_text(a, 2, F)?.to_string() } else { String::new() };
                 let i = a_int(a, 0, F)?;
+                // Wie NET_CLOSE und MQTT_CLOSE: schliessen UND den Platz
+                // freigeben -- doppelt still, danach meldet sich das Handle.
+                // Bis 2026.54 blieb die Verbindung samt Socket bis zum
+                // Programmende im Vorrat, und WS_SEND lieferte danach still
+                // FALSE (Bericht 3, D4).
+                if i >= 0 && matches!(self.ws_verbindungen.get(i as usize), Some(None)) { return Ok(Some(Value::Nil)); }
                 vb!(F).schliessen(code as u16, &grund);
-                let _ = i;
+                crate::handle::freigeben(&mut self.ws_verbindungen, i, F, "WEBSOCKET")?;
                 Value::Nil
             }
             _ => return Ok(None),

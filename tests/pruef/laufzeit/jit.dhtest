@@ -162,6 +162,8 @@ Division durch 0
 jit: 5 Funktionen, 0 Schleifen, 0 Schleifenlaeufe
 
 === kleinste zahl durch minus eins
+' MIN MOD -1 ist 0 (bis 2026.54 ein Ueberlauf-Fehler, Bericht 3, C7); MIN \ -1
+' laeuft wirklich ueber.
 FUNCTION q(a AS INTEGER, b AS INTEGER) AS INTEGER
     RETURN a \ b
 END FUNCTION
@@ -193,7 +195,7 @@ DHRT_JIT=aus
 --- erwartet
 -4611686018427387904 1 9223372036854775807
 Ganzzahl-Ueberlauf bei '\' (INTEGER ist 64-bit; Wertebereich ueberschritten)
-Ganzzahl-Ueberlauf bei 'MOD' (INTEGER ist 64-bit; Wertebereich ueberschritten)
+0
 Ganzzahl-Ueberlauf bei '-' (INTEGER ist 64-bit; Wertebereich ueberschritten)
 
 === kleinste zahl durch minus eins (maschinencode)
@@ -229,7 +231,7 @@ DHRT_JIT_STATS=1
 --- erwartet
 -4611686018427387904 1 9223372036854775807
 Ganzzahl-Ueberlauf bei '\' (INTEGER ist 64-bit; Wertebereich ueberschritten)
-Ganzzahl-Ueberlauf bei 'MOD' (INTEGER ist 64-bit; Wertebereich ueberschritten)
+0
 Ganzzahl-Ueberlauf bei '-' (INTEGER ist 64-bit; Wertebereich ueberschritten)
 --- stderr
 jit: 3 Funktionen, 0 Schleifen, 0 Schleifenlaeufe
@@ -591,6 +593,8 @@ DHRT_JIT_STATS=1
 jit: 4 Funktionen, 0 Schleifen, 0 Schleifenlaeufe
 
 === for am ende des zahlenbereichs
+' Der Schritt hinter i64::MAX liegt hinter jeder Grenze: die Schleife endet
+' (bis 2026.54 ein Ueberlauf-Fehler nach der letzten Runde, Bericht 3, C7).
 FUNCTION bis(n AS INTEGER) AS INTEGER
     DIM i AS INTEGER
     DIM z AS INTEGER
@@ -607,7 +611,7 @@ END TRY
 --- umgebung
 DHRT_JIT=aus
 --- erwartet
-Ganzzahl-Ueberlauf bei '+' (INTEGER ist 64-bit; Wertebereich ueberschritten)
+3
 
 === for am ende des zahlenbereichs (maschinencode)
 FUNCTION bis(n AS INTEGER) AS INTEGER
@@ -627,7 +631,7 @@ END TRY
 DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
-Ganzzahl-Ueberlauf bei '+' (INTEGER ist 64-bit; Wertebereich ueberschritten)
+3
 --- stderr
 jit: 1 Funktionen, 1 Schleifen, 0 Schleifenlaeufe
 jit: 1 mal mitten in einer Schleife ausgestiegen
@@ -3036,7 +3040,7 @@ PRINT t
 DHRT_JIT=aus
 --- erwartet
 --- fehler
-Zuweisung an 't': Erwartet STRING, erhalten INTEGER
+Zuweisung an 't': erwartet STRING, erhalten INTEGER
 
 === eine zahl in eine textvariable ist ein fehler (maschinencode)
 DIM w AS TUPLE
@@ -3053,7 +3057,7 @@ DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
 --- fehler
-Zuweisung an 't': Erwartet STRING, erhalten INTEGER
+Zuweisung an 't': erwartet STRING, erhalten INTEGER
 
 === zahlen aus text in getypte variablen
 DIM f AS FLOAT
@@ -4728,6 +4732,8 @@ jit: 0 Funktionen, 3 Schleifen, 0 Schleifenlaeufe
 jit: 3 mal mitten in einer Schleife ausgestiegen
 
 === min und max mit gemischten arten
+' Die Art folgt den Argumenten, nicht dem Gewinner: ist eins eine Kommazahl,
+' ist das Ergebnis FLOAT (bis 2026.54 hing sie am Wert, Bericht 3, C5).
 DIM i AS INTEGER
 DIM s AS STRING
 FOR i = 0 TO 4
@@ -4737,7 +4743,7 @@ PRINT s
 --- umgebung
 DHRT_JIT=aus
 --- erwartet
-0 2;1 2;2 2.0;2.5 3.0;2.5 4.0;
+0.0 2.0;1.0 2.0;2.0 2.0;2.5 3.0;2.5 4.0;
 
 === min und max mit gemischten arten (maschinencode)
 DIM i AS INTEGER
@@ -4750,7 +4756,7 @@ PRINT s
 DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
-0 2;1 2;2 2.0;2.5 3.0;2.5 4.0;
+0.0 2.0;1.0 2.0;2.0 2.0;2.5 3.0;2.5 4.0;
 --- stderr
 jit: 0 Funktionen, 1 Schleifen, 1 Schleifenlaeufe
 
@@ -7209,7 +7215,7 @@ END TRY
 DHRT_JIT=aus
 --- erwartet
 a,b,c,d,
-gefangen: Zuweisung an 'w': Erwartet STRING, erhalten INTEGER
+gefangen: Zuweisung an 'w': erwartet STRING, erhalten INTEGER
 
 === zahl in ein text-local einer sub (maschinencode)
 SUB rechne(t AS TUPLE)
@@ -7233,7 +7239,7 @@ DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
 a,b,c,d,
-gefangen: Zuweisung an 'w': Erwartet STRING, erhalten INTEGER
+gefangen: Zuweisung an 'w': erwartet STRING, erhalten INTEGER
 --- stderr
 jit: 0 Funktionen, 1 Schleifen, 1 Schleifenlaeufe
 jit: 1 mal mitten in einer Schleife ausgestiegen
@@ -8193,7 +8199,7 @@ PRINT s
 --- umgebung
 DHRT_JIT=aus
 --- fehler
-Zuweisung an 'f': Erwartet FORM (oder eine Unterklasse), erhalten AUTO
+Zuweisung an 'f': erwartet FORM (oder eine Unterklasse), erhalten AUTO
 
 === fremde klasse in einer variable der oberklasse (maschinencode)
 CLASS Form
@@ -8222,7 +8228,7 @@ PRINT s
 DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- fehler
-Zuweisung an 'f': Erwartet FORM (oder eine Unterklasse), erhalten AUTO
+Zuweisung an 'f': erwartet FORM (oder eine Unterklasse), erhalten AUTO
 
 === variable mit fuenf moeglichen klassen
 ' Mehr als vier Klassen (FAMILIE_MAX): der Platz bekommt keine Familie, der

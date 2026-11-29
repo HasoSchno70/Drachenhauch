@@ -586,6 +586,7 @@ wie getippt über die Tipp-Warteschlange, die 256 Zeichen je Bild fasst
 | Funktion | Zweck |
 |---|---|
 | `LOADIMAGE(path$)` → IMAGE | Datei laden (PNG, JPG, BMP, …) |
+| `IMAGE_FREE(image)` | das Bild und seine Grafikspeicher-Textur freigeben -- das Handle ist sofort ungültig; was in diesem Bild schon damit gezeichnet wurde, erscheint beim `FLIP` noch |
 | `IMAGEWIDTH(image)`, `IMAGEHEIGHT(image)` → INTEGER | Pixelgröße; gleichwertig `IMAGE_WIDTH`/`IMAGE_HEIGHT` im Namensschema der übrigen `IMAGE_*`-Befehle |
 | `GETPIXEL(image, x, y)` → INTEGER | Pixelfarbe (`&HRRGGBB`) an `(x, y)` lesen; `-1` bei Index außerhalb. Gegenstück zu `PLOT` (schreiben) — für Kollision per Pixel, Maskierung, Farb-Sampling |
 | `GETALPHA(image, x, y)` → INTEGER | Deckkraft an `(x, y)`, `0..255`; `-1` bei Index außerhalb. Nötig, weil `GETPIXEL` eine **Farbe** liefert und dort Deckkraft 0 *deckend* bedeutet — ein durchsichtiger Punkt käme als schwarzer zurück |
@@ -667,7 +668,7 @@ Ein **Sprite-Atlas** ist EIN großes Bild mit benannten Sub-Rects (`x, y, w, h`)
 | Funktion | Zweck |
 |---|---|
 | `ATLAS_LOAD(path$)` → SPRITE_ATLAS | Atlas aus JSON-Manifest laden |
-| `ATLAS_FREE(atlas)` | den Atlas und sein Bild freigeben (das Bild nur, wenn kein anderer Atlas es braucht); doppelt freigeben ist still |
+| `ATLAS_FREE(atlas)` | den Atlas und sein Bild freigeben (das Bild nur, wenn kein anderer Atlas es braucht und das Programm es nicht selbst mit `LOADIMAGE` geladen hat); doppelt freigeben ist still |
 | `ATLAS_DRAW(atlas, name$, x, y[, tint])` | einzelnes Sub-Sprite zeichnen (Camera-aware) |
 | `ATLAS_DRAW_FLIPPED(atlas, name$, x, y[, flip_x[, flip_y[, tint]]])` | Sub-Sprite mit Spiegelung (X/Y, je `TRUE`/`FALSE` oder `1`/`0`); optional `tint` |
 | `BATCH_DRAW(atlas, name$, x, y[, tint])` | **Zweitname für `ATLAS_DRAW`** — zeichnet sofort, sammelt nichts |

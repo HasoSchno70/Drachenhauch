@@ -155,7 +155,7 @@ IMPORT "gui"
 DIM w AS GUI_WINDOW
 w = GUI_FROM_JSON("{nope")
 --- fehler
-GUI_LOAD: ungueltiges JSON: key must be a string at line 1 column 2
+GUI_LOAD: kein gueltiges JSON (Zeile 1, Spalte 2)
 
 === load missing file raises
 IMPORT "gui"

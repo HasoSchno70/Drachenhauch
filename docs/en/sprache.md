@@ -177,6 +177,9 @@ hex = &HFF                ' Hex (0..F, case-insensitive: &hff)
 DIM bin AS INTEGER
 bin = &B11010110          ' binary
 
+DIM okt AS INTEGER
+okt = &O755               ' octal (like VAL("&O755"))
+
 DIM f AS FLOAT
 f = 3.14
 f = 1.5e3                 ' exponent: 1500.0 (also 2.5E-3, 1e9)
@@ -280,8 +283,9 @@ DIM x AS XLSX = XLSX_NEW("Blatt")
   returns (`IMAGE_LOAD_GIF`) carry it too.
 - **Freeing** (`_FREE`, `_CLOSE`, `_STOP`, `_CANCEL`) is silent, also twice;
   only a number that never existed is an error. Afterwards every command with
-  the handle reports "`NAME: the PDF handle 0 was closed with PDF_CLOSE`", a
-  number that was never handed out "`NAME: invalid PDF handle 7`".
+  the handle reports "`NAME: the PDF handle 0 was freed with PDF_FREE`" (the
+  freeing command always appears under its new name), a number that was never
+  handed out "`NAME: invalid PDF handle 7`".
 - **State queries** (`NET_IS_CONNECTED`, `SERIAL_IS_OPEN`, `MQTT_IS_CONNECTED`
   …) say `FALSE` after closing; a number that never existed is an error there
   too.
@@ -1248,8 +1252,11 @@ NEXT
 >
 > **Index access is strict, slicing clamps.** A direct index outside the
 > bounds throws a run-time error (`Index 5 ausserhalb [0..2]`). A **slice**,
-> on the other hand, is silently clamped to the valid bounds: `arr[0:99]` on a
-> 3-element array returns 3 elements without an error. (Slicing exists only for 1D arrays.)
+> on the other hand, is silently clamped to the valid bounds, at both ends:
+> `arr[0:99]` and `arr[-5:99]` on a 3-element array return 3 elements without
+> an error. (Slicing exists only for 1D arrays.) A slice and `ARRAY_FILTER`
+> return a **new** array starting at 0 -- its places do not match those of
+> the source; `ARRAY_MAP` and `ARRAY_COPY` keep the lower bound.
 
 **The element type also applies on assignment.** An `ARRAY OF INTEGER` does
 not end up in an `ARRAY OF STRING` — for variables, parameters and return values

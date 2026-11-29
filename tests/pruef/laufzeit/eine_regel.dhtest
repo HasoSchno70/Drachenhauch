@@ -1,0 +1,94 @@
+' Eine Regel statt vieler (Bericht 3, E1, E2, E3, E5): Vorgaben der
+' `_OR`-Getter, Text als Wahrheitswert, Optionswoerter ueber den gemeinsamen
+' Leser, Indexmeldungen ueber `argument::index_ausserhalb`.
+' Format: docs/werkzeuge.md.
+
+=== jede typisierte vorgabe wird mit dem leser ihres typs gelesen
+' Bis 2026.54 pruefte nur SAVE: JSON_GET_INT_OR(j, "x", "text") lieferte einen
+' STRING, ebenso ECS, SCENE und MAP_GET_OR in einer MAP OF INTEGER.
+IMPORT "json"
+IMPORT "ecs"
+IMPORT "scene"
+DIM j AS JSON_HANDLE = JSON_PARSE("{""a"": 5}")
+PRINT JSON_GET_INT_OR(j, "a", 0); " "; JSON_GET_INT_OR(j, "x", 7); " "; JSON_GET_INT_OR(j, "x", 7.0)
+TRY : PRINT JSON_GET_INT_OR(j, "x", "text") : CATCH e : PRINT e : END TRY
+DIM w AS ECS_WORLD = ECS_NEW_WORLD()
+DIM en AS INTEGER = ECS_NEW_ENTITY(w)
+TRY : PRINT ECS_GET_OR_INT(w, en, "hp", "text") : CATCH e : PRINT e : END TRY
+SCENE_PUSH("s")
+TRY : PRINT SCENE_GET_INT_OR("x", "text") : CATCH e : PRINT e : END TRY
+DIM m AS MAP OF INTEGER
+PRINT TYPEOF(MAP_GET_OR(m, "x", 2.0))
+TRY : PRINT MAP_GET_OR(m, "x", "text") : CATCH e : PRINT LEFT$(e, INSTR(e, ",")) : END TRY
+--- erwartet
+5 7 7
+JSON_GET_INT_OR: erwartet INTEGER (Arg 3), erhalten STRING
+ECS_GET_OR_INT: erwartet INTEGER (Arg 4), erhalten STRING
+SCENE_GET_INT_OR: erwartet INTEGER (Arg 2), erhalten STRING
+INTEGER
+MAP_GET_OR: erwartet INTEGER
+
+=== input liest wahrheitswerte mit der liste jedes schalters
+' Bis 2026.54 war "on" bei INPUT FALSE (bei DHRT_* an), ein unbekanntes Wort
+' still FALSE.
+DIM b AS BOOLEAN
+INPUT "", b
+PRINT b
+INPUT "", b
+PRINT b
+TRY
+    INPUT "", b
+CATCH e
+    PRINT e
+END TRY
+--- eingabe
+on
+nein
+vielleicht
+
+--- erwartet
+? TRUE
+? FALSE
+? Eingabe 'vielleicht' passt nicht zu BOOLEAN
+
+=== kurven und busse lesen beide sprachen und den leerraum
+' Bis 2026.54 kannte TWEEN nur in_quad, der Ton nur in; die Busse nur
+' englisch; PDF_NEW nahm " Quer " nicht (Bericht 3, E3).
+IMPORT "tween"
+IMPORT "pdf"
+DIM t AS TWEEN = TWEEN_NEW(0, 1, 100, "in")
+DIM t2 AS TWEEN = TWEEN_NEW(0, 1, 100, " Out_Quad ")
+PRINT "tween ok"
+TRY : t = TWEEN_NEW(0, 1, 100, "out_bonce") : CATCH e : PRINT RIGHT$(e, LEN(e) - INSTR(e, "Meintest")) : END TRY
+DIM p AS PDF = PDF_NEW("A4 ", " Quer ")
+PRINT "pdf ok"
+TRY : p = PDF_NEW("a4", "schraeg") : CATCH e : PRINT LEFT$(e, INSTR(e, " -- ")) : END TRY
+--- erwartet
+tween ok
+Meintest du out_bounce, inout_bounce, out_back?
+pdf ok
+PDF_NEW: Format 'schraeg' gibt es nicht
+
+=== ein leeres feld und eine untergrenze in jeder indexmeldung
+' Bis 2026.54 meldete ein leeres Feld „[0..-1]“, beim Schreiben dazu „DIM
+' a[0] hat a[0] bis a[-1]“, und „in Dimension 1“ stand auch bei einem
+' eindimensionalen Feld (Bericht 3, E5).
+DIM a AS ARRAY OF INTEGER
+TRY : PRINT a[5] : CATCH e : PRINT e : END TRY
+TRY : a[0] = 1 : CATCH e : PRINT e : END TRY
+TRY : ARRAY_REMOVE_AT(a, 0) : CATCH e : PRINT e : END TRY
+DIM f[1 TO 3] AS INTEGER
+TRY : PRINT f[9] : CATCH e : PRINT e : END TRY
+TRY : ARRAY_INSERT(f, 9, 1) : CATCH e : PRINT e : END TRY
+DIM z[2, 2] AS INTEGER
+TRY : PRINT z[0, 5] : CATCH e : PRINT e : END TRY
+DIM g[3] AS INTEGER
+TRY : PRINT g[3] : CATCH e : PRINT e : END TRY
+--- erwartet
+Index 5 gibt es nicht -- das Feld ist leer
+Index 0 gibt es nicht -- das Feld ist leer
+ARRAY_REMOVE_AT: Index 0 gibt es nicht (leer)
+Index 9 ausserhalb [1..3]
+ARRAY_INSERT: Index 9 ausserhalb [1..4]
+Index 5 ausserhalb [0..1] in Dimension 2
+Index 3 ausserhalb [0..2] -- Felder zaehlen ab 0: DIM a[3] hat a[0] bis a[2]

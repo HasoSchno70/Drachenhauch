@@ -311,7 +311,7 @@ fn make_coro(callee: &Func, args: Vec<Value>, self_obj: Option<Value>) -> Value 
 fn expect_coro(v: &Value, fname: &str) -> R<Rc<RefCell<CoroState>>> {
     match v {
         Value::Coroutine(rc) => Ok(rc.clone()),
-        _ => Err(format!("{}: Erwartet COROUTINE, erhalten {}", fname, v.type_name())),
+        _ => Err(format!("{}: erwartet COROUTINE, erhalten {}", fname, v.type_name())),
     }
 }
 
@@ -3257,17 +3257,33 @@ impl<'p> Vm<'p> {
                     if let (Some(st), Some(en)) = (step_int, end_int) {
                         if !var_global {
                             if let Value::Int(cur) = &locals[var_idx] {
-                                let next = cur.checked_add(st).ok_or_else(|| int_overflow_msg("+"))?;
-                                locals[var_idx] = Value::Int(next);
-                                exit = Some(if neg { next < en } else { next > en });
+                                // Liefe der naechste Schritt ueber den
+                                // Zahlenbereich, liegt er auch hinter der
+                                // Grenze: die Schleife ist zu Ende, die
+                                // Laufvariable bleibt auf dem letzten Wert.
+                                // Bis 2026.54 brach `FOR i = big - 2 TO big`
+                                // nach der letzten Runde mit Ueberlauf ab
+                                // (Bericht 3, C7); der Maschinencode steigt
+                                // dort aus, und die VM endet so.
+                                match cur.checked_add(st) {
+                                    Some(next) => {
+                                        locals[var_idx] = Value::Int(next);
+                                        exit = Some(if neg { next < en } else { next > en });
+                                    }
+                                    None => exit = Some(true),
+                                }
                             }
                         } else if let Some(slot) = self.global_slots[var_idx].as_ref() {
                             let mut sb = slot.borrow_mut();
                             if !sb.is_const {
                                 if let Value::Int(cur) = &sb.value {
-                                    let next = cur.checked_add(st).ok_or_else(|| int_overflow_msg("+"))?;
-                                    sb.value = Value::Int(next);
-                                    exit = Some(if neg { next < en } else { next > en });
+                                    match cur.checked_add(st) {
+                                        Some(next) => {
+                                            sb.value = Value::Int(next);
+                                            exit = Some(if neg { next < en } else { next > en });
+                                        }
+                                        None => exit = Some(true),
+                                    }
                                 }
                             }
                         }

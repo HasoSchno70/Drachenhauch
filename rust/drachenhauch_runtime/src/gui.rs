@@ -1638,10 +1638,10 @@ impl TableState {
         let kind = self.cell(r, c).map(|x| x.kind()).unwrap_or(CellKind::Text);
         match kind {
             CellKind::Check => {
-                let v = match s.trim().to_lowercase().as_str() {
-                    "1" | "ja" | "true" | "wahr" | "x" => 1.0,
-                    "0" | "nein" | "false" | "falsch" | "" => 0.0,
-                    _ => return false,
+                let v = match crate::argument::schalter_wort(s) {
+                    Some(true) => 1.0,
+                    Some(false) => 0.0,
+                    None => return false,
                 };
                 if let Some(x) = self.cell_mut(r, c) { x.set_value(v); }
                 true
@@ -5587,12 +5587,11 @@ impl Gui {
             }
             _ => {
                 let r = match (zahl, text.to_lowercase().as_str()) {
-                    (_, "rechts" | "right") => 0,
-                    (_, "links" | "left") => 1,
-                    (_, "unten" | "down") => 2,
-                    (_, "oben" | "up") => 3,
                     (Some(z), _) if (0.0..=3.0).contains(&z) => z as u8,
-                    _ => return Err(format!("{}: richtung ist rechts, links, unten oder oben (nicht '{}')", n, text)),
+                    // argument::RICHTUNGEN (auch bottom/top, Bericht 3, E3)
+                    _ => match crate::argument::richtung(n, "richtung", text)? {
+                        "right" => 0, "left" => 1, "bottom" => 2, _ => 3,
+                    },
                 };
                 w.glanz.richtung = r;
             }

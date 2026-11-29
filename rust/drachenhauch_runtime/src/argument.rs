@@ -195,8 +195,171 @@ pub(crate) fn boolean(v: &Value, fn_: &str, nr: Option<usize>) -> R<bool> {
 /// statt des letzten Index, "liegt ausserhalb (Laenge 2)", "ausserhalb des
 /// Bereichs" ...; Bericht 2, D7).
 pub(crate) fn index_ausserhalb(fn_: &str, was: &str, i: i64, n: usize) -> String {
+    index_ausserhalb_ab(fn_, was, i, 0, n)
+}
+
+/// Dasselbe mit eigener Untergrenze (`DIM f[1 TO 5]`, ARRAY_INSERT): die
+/// Grenzen sind die Indizes des Feldes. Jede Indexmeldung geht hier durch
+/// -- bis 2026.54 rechneten 20 Stellen selbst und meldeten ein leeres Feld
+/// als „[0..-1]“ (Bericht 3, E5; `index_meldungen_nur_hier` haelt es fest).
+pub(crate) fn index_ausserhalb_ab(fn_: &str, was: &str, i: i64, unten: i64, n: usize) -> String {
     if n == 0 { return format!("{}: {} {} gibt es nicht (leer)", fn_, was, i); }
-    format!("{}: {} {} ausserhalb [0..{}]", fn_, was, i, n - 1)
+    format!("{}: {} {} ausserhalb [{}..{}]", fn_, was, i, unten, unten + n as i64 - 1)
+}
+
+/// Sperrklinken fuer die gemeinsamen Leser (Bericht 3, Abschnitt J): Wie oft
+/// geht der Quelltext an `erwartet` und `optionswort` vorbei? Die Zahl darf
+/// nur sinken -- wer eine Stelle umstellt, setzt die Grenze herunter; wer eine
+/// neue Umgehung schreibt, sieht hier rot. Nach Runde 2 gab es die Helfer,
+/// aber keine Pruefung, und Runde 3 fand die Umgehungen wieder.
+#[cfg(test)]
+mod sperrklinken {
+    fn zaehlen(pruefe: impl Fn(&str, &str) -> usize) -> usize {
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut n = 0;
+        for e in std::fs::read_dir(&src).unwrap().flatten() {
+            let p = e.path();
+            let name = p.file_name().unwrap().to_string_lossy().into_owned();
+            if !name.ends_with(".rs") { continue; }
+            let text = std::fs::read_to_string(&p).unwrap();
+            for z in text.lines() {
+                if z.trim_start().starts_with("//") { continue; }
+                n += pruefe(&name, z);
+            }
+        }
+        n
+    }
+
+    /// „NAME: param muss INTEGER sein“ statt `erwartet(...)` (ohne Stelle und
+    /// ohne was kam) und „NAME: erwartet X“ ohne „erhalten“.
+    #[test]
+    fn typfehler_an_erwartet_vorbei() {
+        const WOERTER: &[&str] = &["muss INTEGER", "muss STRING", "muss BOOLEAN", "muss FLOAT", "muss Zahl", "muss FUNCREF", "muss ein", "muss eine"];
+        let muss = zaehlen(|n, z| if n == "argument.rs" { 0 } else if z.contains(" sein") && WOERTER.iter().any(|w| z.contains(w)) { 1 } else { 0 });
+        let ohne = zaehlen(|n, z| {
+            if n == "argument.rs" { return 0; }
+            z.match_indices("\"{}: erwartet ").filter(|(i, _)| {
+                let rest = &z[i + 1..];
+                let ende = rest.find('"').unwrap_or(rest.len());
+                !rest[..ende].contains("erhalten")
+            }).count()
+        });
+        assert!(muss <= 48, "{} Typfehler der Form 'muss X sein' -- hoechstens 48 (argument::erwartet nehmen)", muss);
+        assert!(ohne <= 32, "{} Meldungen 'erwartet X' ohne 'erhalten' -- hoechstens 32 (argument::erwartet nehmen)", ohne);
+    }
+
+    /// Ein Optionswort, das mit `to_lowercase().as_str()` selbst gelesen wird,
+    /// statt `optionswort` mit einer `Woerter`-Tafel (Regel 14).
+    #[test]
+    fn optionswoerter_an_optionswort_vorbei() {
+        let n = zaehlen(|n, z| if n == "argument.rs" { 0 } else { z.matches("to_lowercase().as_str() {").count() });
+        assert!(n <= 32, "{} eigene Wortleser -- hoechstens 32 (argument::optionswort nehmen)", n);
+    }
+}
+
+#[cfg(test)]
+mod index_meldung_tests {
+    #[test]
+    fn leer_und_untergrenze() {
+        assert_eq!(super::index_ausserhalb("X", "Index", 5, 0), "X: Index 5 gibt es nicht (leer)");
+        assert_eq!(super::index_ausserhalb("X", "Index", 5, 3), "X: Index 5 ausserhalb [0..2]");
+        assert_eq!(super::index_ausserhalb_ab("X", "Index", 9, 1, 3), "X: Index 9 ausserhalb [1..3]");
+    }
+
+    /// Keine Stelle baut den Satz „… ausserhalb [lo..hi]“ selbst: die Grenzen
+    /// rechnet sonst jede anders, und ein leeres Feld wird „[0..-1]“.
+    #[test]
+    fn index_meldungen_nur_hier() {
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut funde = Vec::new();
+        for e in std::fs::read_dir(&src).unwrap().flatten() {
+            let p = e.path();
+            let name = p.file_name().unwrap().to_string_lossy().into_owned();
+            // argument.rs ist der Helfer, value.rs der Feldzugriff (eigener
+            // Satz mit Dimension), compiler.rs warnt vor dem Lauf.
+            if !name.ends_with(".rs") || matches!(name.as_str(), "argument.rs" | "value.rs" | "compiler.rs" | "jit.rs") { continue; }
+            let text = std::fs::read_to_string(&p).unwrap();
+            for (nr, z) in text.lines().enumerate() {
+                if z.trim_start().starts_with("//") { continue; }
+                if z.contains("ausserhalb [0..{}]") || z.contains("ausserhalb [{}..{}]") {
+                    funde.push(format!("{}:{}", name, nr + 1));
+                }
+            }
+        }
+        assert!(funde.is_empty(), "eigene Indexmeldungen statt argument::index_ausserhalb: {:?}", funde);
+    }
+}
+
+/// Richtungen -- EINE Tafel: der Fensterglanz nahm down/up, GUI_POPOVER
+/// bottom/top, keiner das Wort des anderen (Bericht 3, E3).
+pub(crate) const RICHTUNGEN: &Woerter = &[
+    ("right", &["rechts"]),
+    ("left", &["links"]),
+    ("bottom", &["unten", "down"]),
+    ("top", &["oben", "up"]),
+];
+pub(crate) fn richtung(fn_: &str, was: &str, wort: &str) -> R<&'static str> { optionswort(fn_, was, wort, RICHTUNGEN) }
+
+/// Hoch- oder Querformat einer Seite.
+pub(crate) const FORMATE: &Woerter = &[
+    ("portrait", &["hoch", "hochformat", ""]),
+    ("landscape", &["quer", "querformat"]),
+];
+
+/// Die Busse des Tons (Regel 14: beide Sprachen, ein Leser). Bis 2026.54
+/// vier Kopien der Liste mit zwei Meldungen, nur englisch, Leerraum zaehlte
+/// (Bericht 3, E3/C14).
+pub(crate) const BUSSE: &Woerter = &[
+    ("sfx", &["effekte", "klaenge"]),
+    ("music", &["musik"]),
+    ("master", &["gesamt"]),
+    ("speech", &["sprache"]),
+];
+pub(crate) fn bus(fn_: &str, wort: &str) -> R<&'static str> { optionswort(fn_, "Bus", wort, BUSSE) }
+
+/// Die Busse mit Effektkette (Filter, Hall, Modulation): alle ausser speech.
+pub(crate) fn bus_mit_effekten(fn_: &str, wort: &str) -> R<&'static str> {
+    match bus(fn_, wort)? {
+        "speech" => Err(format!("{}: der Bus speech hat keine Effektkette -- Effekte gehen auf sfx, music und master", fn_)),
+        b => Ok(b),
+    }
+}
+
+/// Die Kurven eines Uebergangs -- EINE Tafel fuer TWEEN und die Ton-Fades.
+/// Die kurzen Namen des Tons (`in`, `out`, `inout`) sind Zweitnamen der
+/// quadratischen Kurven; bis 2026.54 kannte TWEEN nur die langen, der Ton
+/// nur die kurzen (Bericht 3, E3/C3).
+pub(crate) const KURVEN: &Woerter = &[
+    ("linear", &[""]),
+    ("in_quad", &["in"]), ("out_quad", &["out"]), ("inout_quad", &["inout", "in_out"]),
+    ("in_cubic", &[]), ("out_cubic", &[]), ("inout_cubic", &[]),
+    ("in_sine", &[]), ("out_sine", &[]), ("inout_sine", &[]),
+    ("in_bounce", &[]), ("out_bounce", &[]), ("inout_bounce", &[]),
+    ("in_elastic", &[]), ("out_elastic", &[]), ("inout_elastic", &[]),
+    ("in_back", &[]), ("out_back", &[]), ("inout_back", &[]),
+];
+pub(crate) fn kurve(fn_: &str, wort: &str) -> R<&'static str> { optionswort(fn_, "Easing", wort, KURVEN) }
+
+/// Eine Kurve fuer einen Ton-Fade: Kira kann linear und die quadratischen.
+pub(crate) fn ton_kurve(fn_: &str, wort: &str) -> R<&'static str> {
+    match kurve(fn_, wort)? {
+        k @ ("linear" | "in_quad" | "out_quad" | "inout_quad") => Ok(k),
+        k => Err(format!("{}: die Kurve {} gibt es fuer Ton nicht -- moeglich sind linear, in_quad (in), out_quad (out), inout_quad (inout)", fn_, k)),
+    }
+}
+
+/// Ein Wahrheitswert als TEXT -- EINE zweisprachige Liste fuer jeden Leser
+/// (Schalter einer gui-Einstellung, INPUT in BOOLEAN, Formularbindung,
+/// Hakenzelle, DHRT_*-Schalter). Bis 2026.54 hatte jede Stelle ihre Liste:
+/// `GUI_LABEL_SET(l, "selectable", "aus")` schaltete EIN, INPUT las "on"
+/// als FALSE, das Formular "yes" als FALSE (Bericht 3, E2). None: kein
+/// Schalterwort -- der Leser meldet es oder entscheidet selbst.
+pub(crate) fn schalter_wort(s: &str) -> Option<bool> {
+    match s.trim().to_lowercase().as_str() {
+        "an" | "on" | "ja" | "yes" | "true" | "wahr" | "1" | "x" => Some(true),
+        "aus" | "off" | "nein" | "no" | "false" | "falsch" | "0" | "" => Some(false),
+        _ => None,
+    }
 }
 
 /// Eine Tafel von Optionswoertern: (englisches Wort, Zweitnamen). Das

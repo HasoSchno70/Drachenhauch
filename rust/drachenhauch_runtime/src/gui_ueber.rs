@@ -117,10 +117,9 @@ impl Gui {
     pub fn popover(&mut self, anker: i64, b: i32, h: i32, seite: &str) -> Result<i64, String> {
         let f = "GUI_POPOVER";
         self.wdg(anker, f)?;
-        let s = match seite.to_lowercase().as_str() {
-            "" | "unten" | "bottom" => 0, "oben" | "top" => 1,
-            "rechts" | "right" => 2, "links" | "left" => 3,
-            _ => return Err(format!("{}: Seite '{}' gibt es nicht -- unten, oben, rechts oder links", f, seite)),
+        // argument::RICHTUNGEN (auch down/up, Bericht 3, E3); leer = unten.
+        let s = match if seite.trim().is_empty() { "bottom" } else { crate::argument::richtung(f, "Seite", seite)? } {
+            "bottom" => 0, "top" => 1, "right" => 2, _ => 3,
         };
         if b < 8 || h < 8 { return Err(format!("{}: Breite und Hoehe muessen mindestens 8 sein", f)); }
         let fokus = self.focus_window;

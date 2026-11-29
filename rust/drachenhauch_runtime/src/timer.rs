@@ -54,8 +54,11 @@ impl Timers {
         crate::handle::freigeben(&mut self.entries, id, "TIMER_CANCEL", "TIMER_HANDLE").map(|_| ())
     }
 
-    pub fn active(&self, id: i64) -> bool {
-        id >= 0 && matches!(self.entries.get(id as usize), Some(Some(_)))
+    /// TIMER_ACTIVE: abgelaufen oder abgebrochen ist FALSE, eine Nummer, die
+    /// es nie gab, ein Fehler -- wie TIMER_CANCEL (bis 2026.54 still FALSE,
+    /// Bericht 3, D9).
+    pub fn active(&self, id: i64) -> Result<bool, String> {
+        Ok(crate::handle::zustand(&self.entries, id, "TIMER_ACTIVE", "TIMER_HANDLE")?.is_some())
     }
 
     pub fn count(&self) -> i64 {
@@ -133,9 +136,9 @@ mod tests {
     fn after_fires_once_and_clears() {
         let mut t = Timers::default();
         let id = t.after(0, cb("f"));             // ms=0 -> sofort faellig
-        assert!(t.active(id));
+        assert!(t.active(id).unwrap());
         assert_eq!(namen(t.take_due()), vec!["f"]);
-        assert!(!t.active(id));                   // AFTER raeumt sich weg
+        assert!(!t.active(id).unwrap());          // AFTER raeumt sich weg
         assert!(t.take_due().is_empty());
         assert_eq!(t.count(), 0);
     }
@@ -149,9 +152,10 @@ mod tests {
         assert_eq!(namen(t.take_due()), vec!["e"]);        // EVERY bleibt
         t.cancel(e).unwrap();
         assert!(t.take_due().is_empty());
-        assert!(t.active(a));                     // Tombstone: a-ID unberuehrt
+        assert!(t.active(a).unwrap());            // Tombstone: a-ID unberuehrt
         t.cancel(e).unwrap();                     // doppelt canceln = still
         assert!(t.cancel(999).is_err());          // nie vergeben = Fehler
+        assert!(t.active(999).is_err());          // ... auch beim Fragen (Bericht 3, D9)
     }
 
     #[test]

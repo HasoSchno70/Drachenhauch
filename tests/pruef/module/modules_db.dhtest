@@ -197,7 +197,7 @@ r = DB_QUERY(c, "SELECT 1")
 DB_CLOSE_RESULT(r)
 PRINT DB_NEXT(r)
 --- fehler
-DB_NEXT: das DB_RESULT-Handle 0 wurde mit DB_CLOSE_RESULT geschlossen
+DB_NEXT: das DB_RESULT-Handle 0 wurde mit DB_RESULT_FREE freigegeben
 
 
 === get buffer reads a blob byte for byte

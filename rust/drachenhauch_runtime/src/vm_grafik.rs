@@ -44,11 +44,9 @@ pub(super) fn gb(a: &[Value], i: usize, fn_: &str) -> R<bool> {
 // Initialisierung -> golden-testbar (wie die Bus-Namen-Checks).
 #[cfg(feature = "graphics")]
 pub(super) fn easing_name(a: &[Value], i: usize, fn_: &str) -> R<String> {
-    let name = if a.len() > i { gs(a, i, fn_)?.to_lowercase() } else { "linear".to_string() };
-    if !matches!(name.as_str(), "linear" | "in" | "out" | "inout") {
-        return Err(format!("{}: unbekanntes Easing '{}' (linear, in, out, inout)", fn_, name));
-    }
-    Ok(name)
+    // Dieselbe Tafel wie TWEEN (argument::KURVEN), Bericht 3, E3.
+    let name = if a.len() > i { gs(a, i, fn_)?.to_string() } else { "linear".to_string() };
+    Ok(crate::argument::ton_kurve(fn_, &name)?.to_string())
 }
 
 impl<'p> Vm<'p> {
@@ -83,9 +81,11 @@ impl<'p> Vm<'p> {
         // bestimmt allein die Deckkraft -- auch 0, was sich als Farbe nicht
         // schreiben laesst.
         fn lw_farbe(a: &[Value], i: usize, deck: Option<usize>, fn_: &str) -> R<[u8; 4]> {
+            // Eine Farbe ist eine Ganzzahl (argument::int, auch 255.0);
+            // bis 2026.54 nur INTEGER, mit eigenem Satz (Bericht 3, C6/E6).
             let v = match a.get(i) {
-                Some(Value::Int(n)) => *n,
-                _ => return Err(format!("{}: Argument {} muss eine Farbe sein", fn_, i + 1)),
+                Some(v) => crate::argument::int(v, fn_, Some(i + 1))?,
+                None => return Err(crate::vm::falsche_argumente(fn_, a.len())),
             };
             let mut c = crate::farbraum::rgba(v);
             if let Some(k) = deck.filter(|k| *k < a.len()) {
@@ -1620,10 +1620,10 @@ impl<'p> Vm<'p> {
             "image_mipmaps" => Value::Int(g!().image_mipmaps(gi(a, 0, "IMAGE_MIPMAPS")?)?),
             "light_directional" => Value::Int(g!().light_add(
                 0, a_num(a,0,"LIGHT_DIRECTIONAL")? as f32, a_num(a,1,"LIGHT_DIRECTIONAL")? as f32,
-                a_num(a,2,"LIGHT_DIRECTIONAL")? as f32, gi(a,3,"LIGHT_DIRECTIONAL")?)),
+                a_num(a,2,"LIGHT_DIRECTIONAL")? as f32, gi(a,3,"LIGHT_DIRECTIONAL")?, "LIGHT_DIRECTIONAL")?),
             "light_point" => Value::Int(g!().light_add(
                 1, a_num(a,0,"LIGHT_POINT")? as f32, a_num(a,1,"LIGHT_POINT")? as f32,
-                a_num(a,2,"LIGHT_POINT")? as f32, gi(a,3,"LIGHT_POINT")?)),
+                a_num(a,2,"LIGHT_POINT")? as f32, gi(a,3,"LIGHT_POINT")?, "LIGHT_POINT")?),
             "light_set_pos" => { g!().light_set_pos(gi(a,0,"LIGHT_SET_POS")?,
                 a_num(a,1,"LIGHT_SET_POS")? as f32, a_num(a,2,"LIGHT_SET_POS")? as f32, a_num(a,3,"LIGHT_SET_POS")? as f32)?; Value::Nil }
             "light_set_color" => { g!().light_set_color(gi(a,0,"LIGHT_SET_COLOR")?, gi(a,1,"LIGHT_SET_COLOR")?)?; Value::Nil }

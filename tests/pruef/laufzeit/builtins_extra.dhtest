@@ -37,11 +37,14 @@ PRINT RGB(255, 128, 64)
 16744512
 
 === wrap
+' Mit lauter Ganzzahlen eine Ganzzahl (bis 2026.54 immer FLOAT, Bericht 3, C5).
 PRINT WRAP(370, 0, 360)
 PRINT WRAP(-10, 0, 360)
+PRINT WRAP(370.0, 0, 360)
 --- erwartet
+10
+350
 10.0
-350.0
 
 === pingpong
 PRINT PINGPONG(0.5, 2)

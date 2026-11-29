@@ -107,7 +107,7 @@ DIM a AS ARRAY OF BOOLEAN
 ARRAY_PUSH(a, TRUE)
 ARRAY_INSERT(a, 0, 1)
 --- fehler
-ARRAY_INSERT: Erwartet BOOLEAN, erhalten INTEGER
+ARRAY_INSERT: erwartet BOOLEAN, erhalten INTEGER
 
 === array insert remove at
 DIM a[3] AS INTEGER

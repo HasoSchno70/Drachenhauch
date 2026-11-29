@@ -29,7 +29,7 @@ impl<'p> Vm<'p> {
                 Value::Int(self.timers.every(ms, t_func(a, 1, "TIMER_EVERY")?))
             }
             "timer_cancel" => { self.timers.cancel(a_int(a, 0, "TIMER_CANCEL")?)?; Value::Nil }
-            "timer_active" => Value::Bool(self.timers.active(a_int(a, 0, "TIMER_ACTIVE")?)),
+            "timer_active" => Value::Bool(self.timers.active(a_int(a, 0, "TIMER_ACTIVE")?)?),
             "timer_count" => Value::Int(self.timers.count()),
             "timer_clear" => { self.timers.clear(); Value::Nil }
             "timer_update" => {
@@ -70,10 +70,13 @@ impl<'p> Vm<'p> {
                 let f = name.to_uppercase();
                 let key = sa(a, 0, &f)?.to_string();
                 let v = match name {
-                    "scene_set_int" => match a.get(1) { Some(Value::Int(i)) => Value::Int(*i), _ => return Err("SCENE_SET_INT: value muss INTEGER sein".into()) },
-                    "scene_set_float" => match a.get(1) { Some(Value::Int(i)) => Value::Float(*i as f64), Some(Value::Float(f)) => Value::Float(*f), _ => return Err("SCENE_SET_FLOAT: value muss Zahl sein".into()) },
-                    "scene_set_string" => match a.get(1) { Some(Value::Str(s)) => Value::Str(s.clone()), _ => return Err("SCENE_SET_STRING: value muss STRING sein".into()) },
-                    _ => match a.get(1) { Some(Value::Bool(b)) => Value::Bool(*b), _ => return Err("SCENE_SET_BOOL: value muss BOOLEAN sein".into()) },
+                    // Die Leser aus argument.rs: dieselbe Regel und Meldung wie
+                    // SAVE_SET_* (bis 2026.54 nahm SCENE_SET_INT keine 2.0
+                    // und meldete "value muss INTEGER sein", Bericht 3, C6/E6).
+                    "scene_set_int" => Value::Int(crate::argument::a_int(a, 1, &f)?),
+                    "scene_set_float" => Value::Float(crate::argument::a_num(a, 1, &f)?),
+                    "scene_set_string" => Value::str_rc(crate::argument::a_text(a, 1, &f)?),
+                    _ => Value::Bool(crate::argument::a_boolean(a, 1, &f)?),
                 };
                 self.scene_top_mut(&name.to_uppercase())?.1.insert(key, v); Value::Nil
             }
@@ -89,7 +92,7 @@ impl<'p> Vm<'p> {
             "scene_get_int_or" | "scene_get_float_or" | "scene_get_string_or" | "scene_get_bool_or" => {
                 let f = name.to_uppercase();
                 let key = sa(a, 0, &f)?;
-                let def = a.get(1).cloned().unwrap_or(Value::Nil);
+                let def = crate::builtins::vorgabe_typ(name, a, 1, &f)?;
                 let data = &self.scene_top(&name.to_uppercase())?.1;
                 match data.get(key) { Some(v) if scene_type_ok(v, name) => v.clone(), _ => def }
             }

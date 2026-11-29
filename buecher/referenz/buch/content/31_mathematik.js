@@ -95,7 +95,7 @@ module.exports = (H) => [
       'PRINT PINGPONG(2.5, 2)',
       'PRINT MOVETOWARD(0, 10, 3)',
     ],
-    { out: ["10.0", "1.5", "3.0"] }),
+    { out: ["10", "1.5", "3.0"] }),
 
   H.h2("Konstanten"),
   H.p("Zwei Kreiszahl-Konstanten stehen bereit: PI (3,14159…) und TAU (= 2·PI, der volle Kreis im Bogenmaß). Eine Konstante E gibt es bewusst NICHT, weil e ein beliebter Name für die Fehlervariable in CATCH ist – nutze stattdessen EXP(1)."),

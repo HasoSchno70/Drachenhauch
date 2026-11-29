@@ -2274,7 +2274,7 @@ impl Compiler {
         let zeile = self.ctx.cur_line;
         let erwartet = self.erwartet_text(ziel_typ);
         self.warnings.push((zeile, format!(
-            "'{}' ist als {} angesagt, rechts steht {}. Das bricht beim Laufen ab ('Erwartet {}, erhalten {}').{}",
+            "'{}' ist als {} angesagt, rechts steht {}. Das bricht beim Laufen ab ('erwartet {}, erhalten {}').{}",
             ziel, Self::typ_klartext(ziel_typ), Self::typ_klartext(&quelle),
             erwartet, Self::laufzeit_erhalten(&quelle, ziel_typ),
             Self::typ_hinweis(&quelle, ziel_typ))));
@@ -2370,7 +2370,7 @@ impl Compiler {
         let zeile = self.ctx.cur_line;
         let erwartet = self.erwartet_text(&ziel);
         self.warnings.push((zeile, format!(
-            "Diese Funktion ist als {} angesagt, hier steht {} hinter RETURN. Das bricht beim Laufen ab ('Erwartet {}, erhalten {}').{}",
+            "Diese Funktion ist als {} angesagt, hier steht {} hinter RETURN. Das bricht beim Laufen ab ('erwartet {}, erhalten {}').{}",
             Self::typ_klartext(&ziel), Self::typ_klartext(&quelle),
             erwartet, Self::laufzeit_erhalten(&quelle, &ziel),
             Self::typ_hinweis(&quelle, &ziel))));
@@ -2446,7 +2446,7 @@ impl Compiler {
             let Some(quelle) = self.statischer_typ(wert) else { continue };
             if !self.passt_nie(&quelle, ziel_typ) && !Self::ganzzahlfeld_an_float(&quelle, ziel_typ, wert) { continue; }
             raus.push((self.ctx.cur_line, format!(
-                "{}: Parameter '{}' ist als {} angesagt, hier steht {}. Das bricht beim Laufen ab ('Erwartet {}, erhalten {}').{}",
+                "{}: Parameter '{}' ist als {} angesagt, hier steht {}. Das bricht beim Laufen ab ('erwartet {}, erhalten {}').{}",
                 wo, pname, Self::typ_klartext(ziel_typ), Self::typ_klartext(&quelle),
                 self.erwartet_text(ziel_typ), Self::laufzeit_erhalten(&quelle, ziel_typ),
                 Self::typ_hinweis(&quelle, ziel_typ))));

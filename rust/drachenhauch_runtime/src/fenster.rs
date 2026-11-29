@@ -190,9 +190,13 @@ impl Fenster {
         Ok(self.kind(k, "WINDOW_RECV$")?.leitung.empfangen().unwrap_or_default())
     }
     /// Laeuft der Prozess noch? (Nicht: ist der Kanal verbunden.)
+    /// Geschlossen ist FALSE, nie vergeben ein Fehler (handle::zustand,
+    /// Bericht 3, D9).
     pub fn lebt(&mut self, k: i64) -> Result<bool, String> {
-        let kind = self.kind(k, "WINDOW_ALIVE")?;
-        Ok(matches!(kind.prozess.try_wait(), Ok(None)))
+        Ok(match crate::handle::zustand_mut(&mut self.kinder, k, "WINDOW_ALIVE", "CHILD_WINDOW")? {
+            Some(kind) => matches!(kind.prozess.try_wait(), Ok(None)),
+            None => false,
+        })
     }
     pub fn schliessen(&mut self, k: i64) -> Result<(), String> {
         // Doppelt schliessen ist still (die Handle-Regel, CLAUDE.md).

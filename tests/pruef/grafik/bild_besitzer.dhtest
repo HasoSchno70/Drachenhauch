@@ -1,0 +1,109 @@
+' Wem ein Bild gehoert (Bericht 3, D1, D2, D3, D5, D6): ein Modell, das eine
+' freigegebene Textur hielt, zeigt kein fremdes Bild; ein Atlas gibt kein
+' Bild frei, das das Programm selbst geladen hat; Lichter machen ihren Platz
+' frei; die gui prueft die Bilder, die sie ablegt.
+' Format: docs/werkzeuge.md.
+
+=== ein modell zeigt nach image_free seiner textur kein fremdes bild
+' Bis 2026.54 bekam das naechste Bild die GL-ID der freigegebenen Textur, und
+' der Wuerfel war gruen statt rot (oder weiss).
+IMPORT "g3d"
+IMPORT "imgfx"
+SCREEN(160, 120, "t")
+DIM m AS MODEL = MESH_CUBE(2, 2, 2)
+DIM rot AS IMAGE = IMAGE_NEW(8, 8, RED)
+MODEL_TEXTURE(m, rot)
+IMAGE_FREE(rot)
+DIM gruen AS IMAGE = IMAGE_NEW(8, 8, GREEN)
+DO
+    CLS(BLACK)
+    CAMERA3D(3, 3, 3, 0, 0, 0, 45)
+    MODEL(m, 0, 0, 0, 1, WHITE)
+    FLIP()
+LOOP UNTIL QUITREQUESTED()
+--- umgebung
+DHRT_FRAMES=4
+--- bild
+80 60 #FFFFFF +-40
+
+=== atlas_free laesst das bild des programms stehen
+' Der Lade-Cache gibt LOADIMAGE und ATLAS_LOAD dasselbe Bild; ATLAS_FREE gab
+' es bis 2026.54 frei, obwohl das Programm es in der Hand hatte (D2).
+IMPORT "imgfx"
+SCREEN(80, 60, "t")
+IMAGE_SAVE(IMAGE_NEW(16, 8, RED), "blatt.png")
+WRITEALL("blatt.json", "{""image"": ""blatt.png"", ""sprites"": {""a"": [0, 0, 8, 8]}}")
+DIM meins AS IMAGE = LOADIMAGE("blatt.png")
+DIM at AS SPRITE_ATLAS = ATLAS_LOAD("blatt.json")
+ATLAS_FREE(at)
+PRINT "eigenes bild "; IMAGE_WIDTH(meins)
+' ein Atlas allein gibt sein Blatt weiter frei
+IMAGE_SAVE(IMAGE_NEW(4, 4, BLUE), "zwei.png")
+WRITEALL("zwei.json", "{""image"": ""zwei.png"", ""sprites"": {""b"": [0, 0, 4, 4]}}")
+DIM at2 AS SPRITE_ATLAS = ATLAS_LOAD("zwei.json")
+ATLAS_FREE(at2)
+WRITEALL("kaputt.json", "{kaputt")
+TRY : PRINT ATLAS_LOAD("kaputt.json") : CATCH e : PRINT e : END TRY
+--- erwartet
+eigenes bild 16
+ATLAS_LOAD: 'kaputt.json': kein gueltiges JSON (Zeile 1, Spalte 2)
+
+=== lichter machen ihren platz frei, ueber der grenze ein fehler
+' Bis 2026.54 lieferte das fuenfte Licht still -1, und ein freigegebenes
+' zaehlte weiter gegen die Grenze von vier (D3).
+IMPORT "g3d"
+SCREEN(80, 60, "t")
+DIM l AS ARRAY OF INTEGER
+DIM i AS INTEGER
+FOR i = 1 TO 4
+    ARRAY_PUSH(l, LIGHT_POINT(0, 1, 0, WHITE))
+NEXT
+TRY : PRINT LIGHT_POINT(0, 1, 0, WHITE) : CATCH e : PRINT e : END TRY
+LIGHT_FREE(l[0])
+DIM n AS INTEGER = LIGHT_POINT(1, 1, 1, RED)
+PRINT "neu "; n
+TRY : LIGHT_SET_POS(l[0], 1, 1, 1) : CATCH e : PRINT e : END TRY
+LIGHT_SET_POS(n, 2, 2, 2)
+LIGHT_FREE(l[0])
+PRINT "fertig"
+--- umgebung
+DHRT_FRAMES=2
+--- erwartet
+LIGHT_POINT: mehr als 4 Lichter gleichzeitig gibt es nicht -- erst eines mit LIGHT_FREE freigeben
+neu 4
+LIGHT_SET_POS: das LIGHT-Handle 0 wurde mit LIGHT_FREE freigegeben
+fertig
+
+=== die gui prueft jedes bild und jede schrift, die sie ablegt
+' Bis 2026.54 pruefte nur GUI_SET_IMAGE; GUI_IMAGE, GUI_CARD, GUI_ICON_BUTTON
+' und GUI_SET_ICON zeichneten eine fremde Nummer still, und GUI_SET_FONT
+' nannte eine freigegebene Schrift "ungueltig" (D6).
+IMPORT "gui"
+IMPORT "imgfx"
+SCREEN(160, 120, "t")
+DIM w AS GUI_WINDOW = GUI_WINDOW("t", 0, 0, 160, 120)
+TRY : PRINT GUI_IMAGE(w, 0, 0, 10, 10, 9999) : CATCH e : PRINT e : END TRY
+TRY : PRINT GUI_CARD(w, 0, 0, 10, 10, 9999, "x") : CATCH e : PRINT e : END TRY
+TRY : PRINT GUI_ICON_BUTTON(w, 0, 0, 10, 10, 9999) : CATCH e : PRINT e : END TRY
+DIM k AS GUI_WIDGET = GUI_BUTTON(w, "k", 0, 0, 10, 10)
+TRY : GUI_SET_ICON(k, 9999) : CATCH e : PRINT e : END TRY
+DIM b AS IMAGE = IMAGE_NEW(4, 4, RED)
+PRINT "lebt "; (GUI_IMAGE(w, 0, 0, 10, 10, b) >= 0); " keins "; (GUI_IMAGE(w, 0, 0, 10, 10, -1) >= 0)
+IMAGE_FREE(b)
+TRY : PRINT GUI_IMAGE(w, 0, 0, 10, 10, b) : CATCH e : PRINT e : END TRY
+DIM f AS INTEGER = LOADFONT("sans", 12)
+FONT_FREE(f)
+DIM lb AS GUI_WIDGET = GUI_LABEL(w, "x", 0, 0)
+TRY : GUI_SET_FONT(lb, f) : CATCH e : PRINT e : END TRY
+TRY : GUI_SET_FONT(lb, 77) : CATCH e : PRINT e : END TRY
+--- umgebung
+DHRT_FRAMES=2
+--- erwartet
+GUI_IMAGE: ungueltiges IMAGE-Handle 9999
+GUI_CARD: ungueltiges IMAGE-Handle 9999
+GUI_ICON_BUTTON: ungueltiges IMAGE-Handle 9999
+GUI_SET_ICON: ungueltiges IMAGE-Handle 9999
+lebt TRUE keins TRUE
+GUI_IMAGE: das IMAGE-Handle 0 wurde mit IMAGE_FREE freigegeben
+GUI_SET_FONT: das FONT-Handle 1 wurde mit FONT_FREE freigegeben
+GUI_SET_FONT: ungueltiges FONT-Handle 77

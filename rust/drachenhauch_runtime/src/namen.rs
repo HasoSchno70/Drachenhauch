@@ -396,6 +396,59 @@ pub fn modul(name: &str) -> &str {
     MODULE.iter().find(|(e, _)| *e == name).map(|(_, d)| *d).unwrap_or(name)
 }
 
+/// Kein Meldungstext nennt einen abgeloesten Namen: ein grossgeschriebenes
+/// Literal `"ALT"` oder `ALT` hinter „mit“/„geht mit“ in einem `format!` steht
+/// ausserhalb dieser Tafel nicht im Quelltext (Bericht 3, D11 -- bis 2026.54
+/// nannten Grabsteine und Hinweise PDF_CLOSE, ZEIT_PLUS ...). Ausnahmen sind
+/// Stellen, die den alten Namen ausdruecklich als alten nennen.
+#[cfg(test)]
+mod alte_namen_in_meldungen {
+    #[test]
+    fn kein_alter_name_als_freigeber_oder_hinweis() {
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut funde = Vec::new();
+        for e in std::fs::read_dir(&src).unwrap().flatten() {
+            let p = e.path();
+            if p.extension().and_then(|x| x.to_str()) != Some("rs") { continue; }
+            let name = p.file_name().unwrap().to_string_lossy().into_owned();
+            if matches!(name.as_str(), "namen.rs" | "umstieg.rs" | "lsp.rs" | "doku.rs" | "pruef.rs") { continue; }
+            let text = std::fs::read_to_string(&p).unwrap();
+            for (nr, zeile) in text.lines().enumerate() {
+                let z = zeile.trim_start();
+                if z.starts_with("//") { continue; }
+                for (_, alt) in super::NEU {
+                    let gross = alt.to_ascii_uppercase();
+                    // nur echte Befehlsnamen mit Unterstrich: "INT" o. ae. waere
+                    // ueberall
+                    if !gross.contains('_') { continue; }
+                    // Ein Hinweis „... mit ALT“/„... geht mit ALT“ in einem
+                    // Text. Der Freigeber in `griff`/`frei_meldung` ist durch
+                    // `handle::frei_meldung` abgedeckt (er bildet alte Namen
+                    // auf neue ab), und ein Literal als Befehlsname vorn
+                    // ersetzt `builtin_name_einsetzen` durch den geschriebenen.
+                    let muster = format!("mit {}", gross);
+                    if let Some(i) = zeile.find(&muster) {
+                        let danach = zeile[i + muster.len()..].chars().next();
+                        if danach.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_') { continue; }
+                        funde.push(format!("{}:{}: {}", name, nr + 1, gross));
+                    }
+                }
+            }
+        }
+        assert!(funde.is_empty(), "alte Namen in Meldungen:\n{}", funde.join("\n"));
+    }
+
+    #[test]
+    fn grabstein_nennt_den_neuen_freigeber() {
+        assert_eq!(crate::handle::frei_meldung("PDF_TEXT", "PDF", 0, "PDF_CLOSE"),
+                   "PDF_TEXT: das PDF-Handle 0 wurde mit PDF_FREE freigegeben");
+        assert_eq!(crate::handle::frei_meldung("HTTPD_PORT", "HTTPD", 1, "HTTPD_STOP"),
+                   "HTTPD_PORT: das HTTPD-Handle 1 wurde mit HTTPD_CLOSE geschlossen");
+        assert_eq!(crate::handle::frei_meldung("X", "MODEL", 2, "MODEL_FREE"),
+                   "X: das MODEL-Handle 2 wurde mit MODEL_FREE freigegeben");
+    }
+}
+
 #[cfg(test)]
 mod signatur_tests {
     /// Ein neuer Name hat dieselbe Signatur wie sein alter, die Rueckgabe

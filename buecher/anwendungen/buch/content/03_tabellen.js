@@ -106,8 +106,7 @@ module.exports = (H) => [
 
   H.code(stueck("kap03/fehler_nur_tabelle.dh", "' Aufgenommen", "PRINT mediathek[z].titel")),
   H.code(["fehler_nur_tabelle.dh:22: Laufzeitfehler: Index 10 ausserhalb",
-          "[0..9] in Dimension 1 -- Felder zaehlen ab 0: DIM a[10] hat a[0]",
-          "bis a[9]"], { out: true }),
+          "[0..9] -- Felder zaehlen ab 0: DIM a[10] hat a[0] bis a[9]"], { out: true }),
 
   H.p("Die Tabelle hat eine Zeile 10, das Feld nicht. Schlimmer ist der umgekehrte Fall — ein Eintrag fehlt in der Tabelle, und ab da zeigt jede Zeile dahinter auf den Eintrag danach. Dann gibt es keine Meldung, sondern ein Doppelklick auf „Tetris“ zeigt „Kind of Blue“. Wer Daten und Anzeige getrennt hält, ändert sie darum immer an derselben Stelle zusammen: in einer SUB wie aufnehmen, nie verteilt über das Programm."),
 

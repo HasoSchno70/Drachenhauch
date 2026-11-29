@@ -257,7 +257,7 @@ c = ohne_yield()
 1.0
 nil geht
 --- fehler
-Zuweisung an 'c': Erwartet COROUTINE, erhalten FLOAT -- eine Koroutine liefert nur der Aufruf einer FUNCTION oder SUB, die YIELD enthaelt
+Zuweisung an 'c': erwartet COROUTINE, erhalten FLOAT -- eine Koroutine liefert nur der Aufruf einer FUNCTION oder SUB, die YIELD enthaelt
 
 === comprehension erst ueber ein feld, dann ueber eine koroutine
 ' Dieselbe Comprehension-Stelle: die Aufrufstelle merkte sich beim Feld die

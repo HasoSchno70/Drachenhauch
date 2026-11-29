@@ -178,7 +178,7 @@ DATA "nicht eine zahl"
 DIM x AS INTEGER
 READ x
 --- fehler
-Zuweisung an 'x': Erwartet INTEGER, erhalten STRING
+Zuweisung an 'x': erwartet INTEGER, erhalten STRING
 
 === multiline call in parens
 ' Zeilenumbrueche innerhalb offener Klammern ignoriert der Parser.
@@ -249,7 +249,13 @@ Hex-Literal
 === amp without h or b errors
 PRINT &Z
 --- fehler
-Erwartet H oder B nach '&'
+erwartet H, O oder B nach '&'
+
+=== oktal literal wie val
+' &O wie VAL und ISNUMERIC (bis 2026.54 nur dort, Bericht 3, C3).
+PRINT &O17; " "; VAL("&O17"); " "; &o755
+--- erwartet
+15 15 493
 
 === hex used in arithmetic
 PRINT &H10 + &H20

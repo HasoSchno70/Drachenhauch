@@ -103,7 +103,9 @@ impl Gui {
             Kind::Checkbox | Kind::Toggle => {
                 w.checked = match v {
                     Value::Bool(b) => *b,
-                    _ => zahl.map(|x| x != 0.0).unwrap_or_else(|| matches!(text.to_ascii_lowercase().as_str(), "true" | "ja" | "wahr" | "x")),
+                    // argument::schalter_wort; ein fremdes Wort ist aus (Daten
+                    // aus einer Datenbank sollen das Formular nicht anhalten).
+                    _ => zahl.map(|x| x != 0.0).unwrap_or_else(|| crate::argument::schalter_wort(&text).unwrap_or(false)),
                 };
                 if w.kind == Kind::Toggle { w.value = if w.checked { 1.0 } else { 0.0 }; }
             }

@@ -227,6 +227,11 @@ pub fn ungueltig(fn_: &str, art: &str, nr: i64) -> String {
 /// Freigeber (`_CLOSE`/`_DISCONNECT` schliessen, `_STOP` stoppt, `_CANCEL`
 /// bricht ab).
 pub fn frei_meldung(fn_: &str, art: &str, nr: i64, frei: &str) -> String {
+    // Der Freigeber heisst, wie ihn ein neues Programm schreibt: hat er
+    // einen neuen Namen (namen.rs), steht der da -- bis 2026.54 hiess es
+    // nach PDF_FREE „wurde mit PDF_CLOSE geschlossen“ (Bericht 3, D11).
+    let neu = crate::namen::neu(&frei.to_ascii_lowercase()).map(|n| n.to_ascii_uppercase());
+    let frei: &str = neu.as_deref().unwrap_or(frei);
     let f = frei.to_ascii_uppercase();
     if f.ends_with("_CLOSE") || f.ends_with("_DISCONNECT") || f.ends_with("_CLOSE_RESULT")
         || f.ends_with("_CLOSE_LISTENER") {

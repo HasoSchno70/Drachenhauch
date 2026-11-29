@@ -31,15 +31,15 @@ IMPORT "tween"
 DIM t AS TWEEN
 t = TWEEN_NEW(0.0, 1.0, 100, "schwurbel")
 --- fehler
-TWEEN_NEW: unbekanntes easing 'schwurbel'. Alle Kurven nennt TWEEN_EASINGS()
+TWEEN_NEW: Easing 'schwurbel' gibt es nicht -- moeglich sind linear, in_quad (in), out_quad (out), inout_quad (inout/in_out), in_cubic, out_cubic, inout_cubic, in_sine, out_sine, inout_sine, in_bounce, out_bounce, inout_bounce, in_elastic, out_elastic, inout_elastic, in_back, out_back, inout_back
 
 === ein vertippter kurvenname bekommt einen vorschlag
 IMPORT "tween"
 DIM t AS TWEEN
 t = TWEEN_NEW(0.0, 1.0, 100, "out_bonce")
 --- fehler
-TWEEN_NEW: unbekanntes easing 'out_bonce'. Meintest du out_bounce, inout_bounce, out_back? Alle Kurven nennt TWEEN_EASINGS()
-Alle Kurven nennt TWEEN_EASINGS()
+TWEEN_NEW: Easing 'out_bonce' gibt es nicht -- moeglich sind linear, in_quad (in), out_quad (out), inout_quad (inout/in_out), in_cubic, out_cubic, inout_cubic, in_sine, out_sine, inout_sine, in_bounce, out_bounce, inout_bounce, in_elastic, out_elastic, inout_elastic, in_back, out_back, inout_back Meintest du out_bounce, inout_bounce, out_back?
+TWEEN_NEW: Easing 'out_bonce' gibt es nicht -- moeglich sind linear, in_quad (in), out_quad (out), inout_quad (inout/in_out), in_cubic, out_cubic, inout_cubic, in_sine, out_sine, inout_sine, in_bounce, out_bounce, inout_bounce, in_elastic, out_elastic, inout_elastic, in_back, out_back, inout_back Meintest du out_bounce, inout_bounce, out_back?
 
 === easing names are case insensitive
 IMPORT "tween"

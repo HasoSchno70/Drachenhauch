@@ -583,6 +583,7 @@ of 16 would have silently shortened a confirmed sentence).
 | Function | Purpose |
 |---|---|
 | `LOADIMAGE(path$)` → IMAGE | load a file (PNG, JPG, BMP, …) |
+| `IMAGE_FREE(image)` | release the image and its graphics-memory texture -- the handle is invalid at once; whatever this frame already drew with it still appears at `FLIP` |
 | `IMAGEWIDTH(image)`, `IMAGEHEIGHT(image)` → INTEGER | pixel size; equivalently `IMAGE_WIDTH`/`IMAGE_HEIGHT` in the naming scheme of the other `IMAGE_*` commands |
 | `GETPIXEL(image, x, y)` → INTEGER | read the pixel colour (`&HRRGGBB`) at `(x, y)`; `-1` for an index outside. Counterpart to `PLOT` (write) — for per-pixel collision, masking, colour sampling |
 | `GETALPHA(image, x, y)` → INTEGER | opacity at `(x, y)`, `0..255`; `-1` for an index outside. Needed because `GETPIXEL` returns a **colour**, and there opacity 0 means *opaque* — a transparent pixel would come back as a black one |
@@ -664,7 +665,7 @@ A **sprite atlas** is ONE big image with named sub-rects (`x, y, w, h`). Instead
 | Function | Purpose |
 |---|---|
 | `ATLAS_LOAD(path$)` → SPRITE_ATLAS | load an atlas from a JSON manifest |
-| `ATLAS_FREE(atlas)` | release the atlas and its image (the image only if no other atlas needs it); releasing twice is silent |
+| `ATLAS_FREE(atlas)` | release the atlas and its image (the image only if no other atlas needs it and the program did not load it itself with `LOADIMAGE`); releasing twice is silent |
 | `ATLAS_DRAW(atlas, name$, x, y[, tint])` | draw a single sub-sprite (camera-aware) |
 | `ATLAS_DRAW_FLIPPED(atlas, name$, x, y[, flip_x[, flip_y[, tint]]])` | sub-sprite with mirroring (X/Y, each `TRUE`/`FALSE` or `1`/`0`); optional `tint` |
 | `BATCH_DRAW(atlas, name$, x, y[, tint])` | **second name for `ATLAS_DRAW`** — draws immediately, collects nothing |

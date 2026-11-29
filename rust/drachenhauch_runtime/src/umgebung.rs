@@ -86,7 +86,7 @@ pub fn schalter(neu: &str) -> bool {
 
 /// Heisst dieser Wert "aus"?
 pub fn ist_aus(v: &str) -> bool {
-    matches!(v.trim().to_lowercase().as_str(), "" | "0" | "false" | "no" | "off" | "nein" | "aus")
+    crate::argument::schalter_wort(v) == Some(false)
 }
 
 /// Eine Zahl aus der Umgebung (Leerraum egal), None ohne oder bei Unsinn.

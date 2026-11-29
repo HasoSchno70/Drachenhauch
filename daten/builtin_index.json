@@ -7944,7 +7944,7 @@
   {
    "name": "IMAGE_FREE",
    "signature": "IMAGE_FREE(image: IMAGE)",
-   "module": "imgfx"
+   "module": "core"
   },
   {
    "name": "IMAGE_GRADIENT",

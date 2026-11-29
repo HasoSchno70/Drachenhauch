@@ -1,0 +1,174 @@
+' Ganzzahlen bleiben exakt (Bericht 3, C1, C2, C7): Vergleiche, MIN/MAX,
+' Runden und die Raender des Zahlenbereichs. Oberhalb von 2^53 hat eine
+' Kommazahl keine Einerstellen mehr -- wer dort ueber f64 rechnet, liefert
+' still einen Nachbarn. Jeder Fall steht zweimal: in der VM (DHRT_JIT=aus)
+' und mit Maschinencode (DHRT_JIT=immer), die Erwartung ist dieselbe.
+' Format: docs/werkzeuge.md.
+
+=== min max clamp und vergleiche ueber 2 hoch 53
+FUNCTION mx(a AS INTEGER, b AS INTEGER) AS INTEGER
+    RETURN MAX(a, b)
+END FUNCTION
+FUNCTION mn(a AS INTEGER, b AS INTEGER) AS INTEGER
+    RETURN MIN(a, b)
+END FUNCTION
+FUNCTION kl(a AS INTEGER, lo AS INTEGER, hi AS INTEGER) AS INTEGER
+    RETURN CLAMP(a, lo, hi)
+END FUNCTION
+DIM a AS INTEGER = 9007199254740993
+DIM b AS INTEGER = 9007199254740992
+PRINT MAX(b, a); " "; MIN(a, b); " "; CLAMP(a, 0, b)
+PRINT mx(b, a); " "; mn(a, b); " "; kl(a, 0, b)
+PRINT ARRAY_MAX([b, a, b]); " "; ARRAY_MIN([a, b, a])
+PRINT (a = b); " "; (a > b); " "; ARRAY_INDEXOF([b], a)
+DIM s AS ARRAY OF INTEGER = [a, b]
+SORT(s)
+PRINT s[0]
+--- umgebung
+DHRT_JIT=aus
+--- erwartet
+9007199254740993 9007199254740992 9007199254740992
+9007199254740993 9007199254740992 9007199254740992
+9007199254740993 9007199254740992
+FALSE TRUE -1
+9007199254740992
+
+=== min max clamp und vergleiche ueber 2 hoch 53 (maschinencode)
+FUNCTION mx(a AS INTEGER, b AS INTEGER) AS INTEGER
+    RETURN MAX(a, b)
+END FUNCTION
+FUNCTION mn(a AS INTEGER, b AS INTEGER) AS INTEGER
+    RETURN MIN(a, b)
+END FUNCTION
+FUNCTION kl(a AS INTEGER, lo AS INTEGER, hi AS INTEGER) AS INTEGER
+    RETURN CLAMP(a, lo, hi)
+END FUNCTION
+DIM a AS INTEGER = 9007199254740993
+DIM b AS INTEGER = 9007199254740992
+PRINT MAX(b, a); " "; MIN(a, b); " "; CLAMP(a, 0, b)
+PRINT mx(b, a); " "; mn(a, b); " "; kl(a, 0, b)
+PRINT ARRAY_MAX([b, a, b]); " "; ARRAY_MIN([a, b, a])
+PRINT (a = b); " "; (a > b); " "; ARRAY_INDEXOF([b], a)
+DIM s AS ARRAY OF INTEGER = [a, b]
+SORT(s)
+PRINT s[0]
+--- umgebung
+DHRT_JIT=immer
+DHRT_JIT_STATS=1
+--- erwartet
+9007199254740993 9007199254740992 9007199254740992
+9007199254740993 9007199254740992 9007199254740992
+9007199254740993 9007199254740992
+FALSE TRUE -1
+9007199254740992
+--- stderr
+jit: 3 Funktionen, 0 Schleifen, 0 Schleifenlaeufe
+
+=== runden einer ganzzahl laesst sie stehen
+' Jeder Befehl hat seine Stelle: wer ueber f64 rechnet, liefert hier -1111
+' (die Fehler heben sich nicht gegenseitig auf).
+FUNCTION g(a AS INTEGER) AS INTEGER
+    RETURN (INT(a) - a) + (FLOOR(a) - a) * 10 + (CEIL(a) - a) * 100 + (ROUND(a) - a) * 1000
+END FUNCTION
+DIM a AS INTEGER = 9007199254740993
+PRINT INT(a); " "; FLOOR(a); " "; CEIL(a); " "; ROUND(a)
+PRINT INT(9223372036854775807); " "; FLOOR(-9223372036854775807 - 1)
+PRINT g(a)
+PRINT INT(2.7); " "; FLOOR(-2.5); " "; CEIL(2.1); " "; ROUND(2.5)
+--- umgebung
+DHRT_JIT=aus
+--- erwartet
+9007199254740993 9007199254740993 9007199254740993 9007199254740993
+9223372036854775807 -9223372036854775808
+0
+2 -3 3 2
+
+=== runden einer ganzzahl laesst sie stehen (maschinencode)
+' Jeder Befehl hat seine Stelle: wer ueber f64 rechnet, liefert hier -1111
+' (die Fehler heben sich nicht gegenseitig auf).
+FUNCTION g(a AS INTEGER) AS INTEGER
+    RETURN (INT(a) - a) + (FLOOR(a) - a) * 10 + (CEIL(a) - a) * 100 + (ROUND(a) - a) * 1000
+END FUNCTION
+DIM a AS INTEGER = 9007199254740993
+PRINT INT(a); " "; FLOOR(a); " "; CEIL(a); " "; ROUND(a)
+PRINT INT(9223372036854775807); " "; FLOOR(-9223372036854775807 - 1)
+PRINT g(a)
+PRINT INT(2.7); " "; FLOOR(-2.5); " "; CEIL(2.1); " "; ROUND(2.5)
+--- umgebung
+DHRT_JIT=immer
+DHRT_JIT_STATS=1
+--- erwartet
+9007199254740993 9007199254740993 9007199254740993 9007199254740993
+9223372036854775807 -9223372036854775808
+0
+2 -3 3 2
+--- stderr
+jit: 1 Funktionen, 0 Schleifen, 0 Schleifenlaeufe
+
+=== ein leser fuer zahlen: val isnumeric und das literal
+' Bericht 3, C3: VAL hoerte bei einem Ueberlauf still nach 15 Hexziffern auf,
+' ISNUMERIC sagte FALSE, das Literal -1. Jetzt ein 64-Bit-Muster ueberall.
+PRINT VAL("&HFFFFFFFFFFFFFFFF"); " "; &HFFFFFFFFFFFFFFFF; " "; ISNUMERIC("&HFFFFFFFFFFFFFFFF"); " "; TRYVAL("&HFFFFFFFFFFFFFFFF", 0)
+PRINT TYPEOF(VAL("-9223372036854775808")); " "; VAL("-9223372036854775808")
+PRINT VAL("&O17"); " "; VAL("-&HFF"); " "; VAL("3 Aepfel"); " "; TYPEOF(VAL("&H1FFFFFFFFFFFFFFFF"))
+--- erwartet
+-1 -1 TRUE -1
+INTEGER -9223372036854775808
+15 -255 3 FLOAT
+
+=== input nimmt was isnumeric bejaht
+' Bericht 3, C3: INPUT in INTEGER lehnte 1e3 und &HFF ab, in FLOAT nahm es inf.
+DIM i AS INTEGER
+INPUT "", i
+PRINT i
+INPUT "", i
+PRINT i
+DIM f AS FLOAT
+TRY
+    INPUT "", f
+    PRINT f
+CATCH e
+    PRINT e
+END TRY
+--- eingabe
+1e3
+&HFF
+inf
+
+--- erwartet
+? 1000
+? 255
+? Eingabe 'inf' passt nicht zu FLOAT
+
+=== die art folgt den argumenten
+' Bericht 3, C5: MAX(3, 2.0) war INTEGER, MAX(1, 2.0) FLOAT; WRAP lieferte
+' fuer Ganzzahlen immer FLOAT.
+PRINT TYPEOF(MAX(1, 2.0)); " "; TYPEOF(MAX(3, 2.0)); " "; TYPEOF(MAX(3, 2)); " "; TYPEOF(CLAMP(12, 0, 10)); " "; TYPEOF(CLAMP(12, 0.0, 10))
+PRINT WRAP(12, 0, 10); " "; TYPEOF(WRAP(12, 0, 10)); " "; WRAP(-3, 0, 10); " "; WRAP(5, 10, 0); " "; WRAP(5.0, 10, 0); " "; WRAP(12.5, 0, 10)
+--- erwartet
+FLOAT FLOAT INTEGER INTEGER FLOAT
+2 INTEGER 7 -5 -5.0 2.5
+
+=== eine glatte kommazahl gilt, wo eine ganzzahl hingehoert
+' Bericht 3, C6: EXIT, SCENE_SET_INT, ECS_ADD_INT und ENUM_NAME nahmen nur
+' INTEGER -- alle anderen INTEGER-Parameter auch 2.0.
+IMPORT "scene"
+IMPORT "ecs"
+ENUM Farbe
+    Rot = 1
+    Blau = 2
+END ENUM
+SCENE_PUSH("a")
+SCENE_SET_INT("i", 4 / 2)
+PRINT SCENE_GET_INT("i")
+TRY : SCENE_SET_INT("i", 2.5) : CATCH e : PRINT LEFT$(e, INSTR(e, " --")) : END TRY
+DIM w AS ECS_WORLD = ECS_NEW_WORLD()
+DIM en AS INTEGER = ECS_NEW_ENTITY(w)
+ECS_ADD_INT(w, en, "hp", 4.0)
+PRINT ECS_GET_INT(w, en, "hp"); " "; ENUM_NAME(Farbe, 2.0)
+EXIT(3.0)
+--- rueckgabe 3
+--- erwartet
+2
+SCENE_SET_INT: erwartet INTEGER (Arg 2), erhalten FLOAT 2.5
+4 BLAU

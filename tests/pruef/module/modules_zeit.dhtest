@@ -355,8 +355,8 @@ CATCH e
 END TRY
 --- erwartet
 2024-02-29 23:59:59
-ZEIT_AUS_TEILEN: Monat 13 gibt es nicht (1..12) -- weiterzaehlen geht mit ZEIT_PLUS
-ZEIT_AUS_TEILEN: Tag 29 gibt es im Monat 2 nicht (1..28) -- weiterzaehlen geht mit ZEIT_PLUS
+ZEIT_AUS_TEILEN: Monat 13 gibt es nicht (1..12) -- weiterzaehlen geht mit TIME_ADD
+ZEIT_AUS_TEILEN: Tag 29 gibt es im Monat 2 nicht (1..28) -- weiterzaehlen geht mit TIME_ADD
 ZEIT_AUS_TEILEN: Uhrzeit 24:00:00 gibt es nicht (0..23, 0..59, 0..59)
 
 === aus teilen meldet auf englisch
@@ -365,7 +365,7 @@ PRINT ZEIT_AUS_TEILEN(2026, 13, 1)
 --- umgebung
 DHRT_LANG=en
 --- fehler
-ZEIT_AUS_TEILEN: month 13 does not exist (1..12) -- to count on, use ZEIT_PLUS
+ZEIT_AUS_TEILEN: month 13 does not exist (1..12) -- to count on, use TIME_ADD
 
 === time_part nimmt die teile auch englisch
 ' Bericht A14.4: bis 2026.53 scheiterte TIME_PART(t, "year").

@@ -895,16 +895,21 @@ impl Gui {
         let li = self.dock_leiste(win, name, "GUI_DOCK_SHOWN")?;
         Ok(self.dock_ref(win, "GUI_DOCK_SHOWN")?.leisten[li].sichtbar)
     }
-    /// GUI_DOCK_WHERE$(win, name$): links, rechts, unten, schwebend oder zu.
+    /// GUI_DOCK_WHERE$(win, name$): left, right, bottom, floating, window
+    /// oder closed -- englisch wie jeder Getter (Regel 14). Bis 2026.54
+    /// deutsch (links, schwebend, zu ...), obwohl GUI_DOCK_MOVE/PANEL
+    /// left/right/bottom nehmen (Bericht 3, E4). Die Dateiform
+    /// (GUI_DOCK_STATE$) schreibt weiter deutsch und liest beides.
     pub fn dock_where(&self, win: i64, name: &str) -> Result<String, String> {
+        const ORTE: [&str; 3] = ["left", "right", "bottom"];
         let li = self.dock_leiste(win, name, "GUI_DOCK_WHERE$")?;
         let d = self.dock_ref(win, "GUI_DOCK_WHERE$")?;
-        if d.leisten[li].zu { return Ok("zu".into()); }
+        if d.leisten[li].zu { return Ok("closed".into()); }
         Ok(match d.ort_von(li) {
-            Some(Ort::Bereich(b, _)) => BEREICH_NAMEN[b].into(),
-            Some(Ort::Schwebe(k)) if d.schweben[k].raus.is_some() => "fenster".into(),
-            Some(Ort::Schwebe(_)) => "schwebend".into(),
-            None => "zu".into(),
+            Some(Ort::Bereich(b, _)) => ORTE[b].into(),
+            Some(Ort::Schwebe(k)) if d.schweben[k].raus.is_some() => "window".into(),
+            Some(Ort::Schwebe(_)) => "floating".into(),
+            None => "closed".into(),
         })
     }
     /// GUI_DOCK_SHOW(win, name$, an): ausblenden bzw. wieder zeigen (dann vorn).
@@ -1029,7 +1034,7 @@ impl Gui {
         Ok(d.stand(&unsk).to_string())
     }
     pub fn dock_set_state(&mut self, win: i64, s: &str) -> Result<(), String> {
-        let v: serde_json::Value = serde_json::from_str(s).map_err(|e| format!("GUI_DOCK_SET_STATE: ungueltiges JSON: {}", e))?;
+        let v: serde_json::Value = serde_json::from_str(s).map_err(|e| format!("GUI_DOCK_SET_STATE: {}", crate::builtins::json_fehler_text(&e)))?;
         let faktor = self.scale;
         let sk = move |n: i32| (n as f64 * faktor).round() as i32;
         let d = self.dock_mut(win, "GUI_DOCK_SET_STATE")?;

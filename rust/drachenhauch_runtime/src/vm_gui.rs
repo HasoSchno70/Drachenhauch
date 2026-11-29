@@ -90,7 +90,8 @@ impl<'p> Vm<'p> {
             let (f, n) = self.gui.schrift.unwrap_or((-1, 0));
             return Ok(Value::Tuple(std::rc::Rc::new(vec![Value::Int(f), Value::Int(n as i64)])));
         }
-        let f = match a.first() { Some(Value::Int(n)) => *n,
+        let f = match a.first() {
+            Some(v @ (Value::Int(_) | Value::Handle(..) | Value::Float(_))) => crate::argument::int(v, "GUI_FONT", Some(1))?,
             _ => return Err("GUI_FONT: erwartet ein Font-Handle (LOADFONT) oder -1 (Arg 1)".into()) };
         if f < 0 { self.gui.schrift = None; self.gui_pixel = true; return Ok(Value::Nil); }
         let g = self.gfx.as_ref().ok_or("GUI_FONT: vor SCREEN aufgerufen")?;
@@ -742,16 +743,15 @@ impl<'p> Vm<'p> {
             "gui_drop_index" => Value::Int(self.gui.drop_index()),
             "gui_drag_index" => Value::Int(self.gui.drag_index()),
             // --- Image + Canvas ---
-            "gui_image" => Value::Int(self.gui.image(gi(a,0,"GUI_IMAGE")?, gi(a,1,"GUI_IMAGE")? as i32,
-                gi(a,2,"GUI_IMAGE")? as i32, gi(a,3,"GUI_IMAGE")? as i32, gi(a,4,"GUI_IMAGE")? as i32, gi(a,5,"GUI_IMAGE")?)?),
+            "gui_image" => {
+                let t = gi(a,5,"GUI_IMAGE")?;
+                self.gui_bild_pruefen(t, "GUI_IMAGE")?;
+                Value::Int(self.gui.image(gi(a,0,"GUI_IMAGE")?, gi(a,1,"GUI_IMAGE")? as i32,
+                    gi(a,2,"GUI_IMAGE")? as i32, gi(a,3,"GUI_IMAGE")? as i32, gi(a,4,"GUI_IMAGE")? as i32, t)?)
+            }
             "gui_set_image" => {
                 let t = gi(a,1,"GUI_SET_IMAGE")?;
-                if t != -1 {
-                    match self.gfx.as_ref() {
-                        Some(g) => g.bild_pruefen(t, "GUI_SET_IMAGE")?,
-                        None => return Err(crate::handle::ungueltig("GUI_SET_IMAGE", "IMAGE", t)),
-                    }
-                }
+                self.gui_bild_pruefen(t, "GUI_SET_IMAGE")?;
                 self.gui.set_image(gi(a,0,"GUI_SET_IMAGE")?, t)?; Value::Nil }
             "gui_card" => {
                 // GUI_CARD(win, x, y, w, h, bild [, titel$ [, text$]]) -- bild -1 = keins
@@ -759,7 +759,7 @@ impl<'p> Vm<'p> {
                 let titel = if a.len() >= 7 { gs(a,6,f)? } else { String::new() };
                 let text = if a.len() >= 8 { gs(a,7,f)? } else { String::new() };
                 Value::Int(self.gui.card(gi(a,0,f)?, gi(a,1,f)? as i32, gi(a,2,f)? as i32,
-                    gi(a,3,f)? as i32, gi(a,4,f)? as i32, gi(a,5,f)?, titel, text)?)
+                    gi(a,3,f)? as i32, gi(a,4,f)? as i32, { let t = gi(a,5,f)?; self.gui_bild_pruefen(t, f)?; t }, titel, text)?)
             }
             "gui_card_set_text" => { self.gui.card_set_text(gi(a,0,"GUI_CARD_SET_TEXT")?, gs(a,1,"GUI_CARD_SET_TEXT")?)?; Value::Nil }
             "gui_card_text$" => Value::str_rc(&self.gui.card_text(gi(a,0,"GUI_CARD_TEXT$")?)?),
@@ -767,6 +767,7 @@ impl<'p> Vm<'p> {
             "gui_icon_button" => {
                 let text = if a.len() >= 7 { gs(a,6,"GUI_ICON_BUTTON")? } else { String::new() };
                 let (sym, tex) = gsym(a,5,"GUI_ICON_BUTTON")?;
+                if sym.is_none() { self.gui_bild_pruefen(tex, "GUI_ICON_BUTTON")?; }
                 let h = self.gui.icon_button(gi(a,0,"GUI_ICON_BUTTON")?, gi(a,1,"GUI_ICON_BUTTON")? as i32,
                     gi(a,2,"GUI_ICON_BUTTON")? as i32, gi(a,3,"GUI_ICON_BUTTON")? as i32, gi(a,4,"GUI_ICON_BUTTON")? as i32,
                     tex, text)?;
@@ -782,7 +783,7 @@ impl<'p> Vm<'p> {
             "gui_set_icon" => {
                 match gsym(a,1,"GUI_SET_ICON")? {
                     (Some(s), _) => self.gui.set_icon_symbol(gi(a,0,"GUI_SET_ICON")?, &s)?,
-                    (None, t) => self.gui.set_icon(gi(a,0,"GUI_SET_ICON")?, t)?,
+                    (None, t) => { self.gui_bild_pruefen(t, "GUI_SET_ICON")?; self.gui.set_icon(gi(a,0,"GUI_SET_ICON")?, t)? }
                 }
                 Value::Nil
             }
@@ -1155,8 +1156,10 @@ impl<'p> Vm<'p> {
                 // Ein Font, den es nicht gibt, ist ein Fehler wie bei GUI_FONT
                 // (bis 2026.54 still angenommen; Bericht 2, F7).
                 let f = gi(a,1,"GUI_SET_FONT")?;
-                if f != -1 && !self.gfx.as_ref().is_some_and(|g| g.font_gueltig(f)) {
-                    return Err(crate::handle::ungueltig("GUI_SET_FONT", "FONT", f));
+                match self.gfx.as_ref() {
+                    Some(g) => g.font_pruefen(f, "GUI_SET_FONT")?,
+                    None if f != -1 => return Err(crate::handle::ungueltig("GUI_SET_FONT", "FONT", f)),
+                    None => {}
                 }
                 self.gui.set_font(gi(a,0,"GUI_SET_FONT")?, f)?; Value::Nil }
             "gui_set_font_style" => { self.gui.set_font_style(gi(a,0,"GUI_SET_FONT_STYLE")?, &gs(a,1,"GUI_SET_FONT_STYLE")?)?; Value::Nil }
@@ -2400,6 +2403,21 @@ impl<'p> Vm<'p> {
             g.box_fill(hx, hs_y + 2, hx + handle_w - 1, hs_y + SCR - 3, if drag_h { 0x80C0FF } else { 0x60607A });
         }
         Ok(Value::Int(clicked_row as i64))
+    }
+}
+
+impl<'p> Vm<'p> {
+    /// Ein IMAGE-Handle, das ein gui-Befehl nur ablegt (GUI_IMAGE, GUI_CARD,
+    /// GUI_ICON_BUTTON, GUI_SET_ICON, GUI_SET_IMAGE): -1 heisst keins, sonst
+    /// muss es leben. Bis 2026.54 pruefte nur GUI_SET_IMAGE, die anderen
+    /// zeichneten eine fremde Nummer still (Bericht 3, D6).
+    #[cfg(feature = "graphics")]
+    fn gui_bild_pruefen(&self, t: i64, f: &str) -> R<()> {
+        if t == -1 { return Ok(()); }
+        match self.gfx.as_ref() {
+            Some(g) => g.bild_pruefen(t, f),
+            None => Err(crate::handle::ungueltig(f, "IMAGE", t)),
+        }
     }
 }
 

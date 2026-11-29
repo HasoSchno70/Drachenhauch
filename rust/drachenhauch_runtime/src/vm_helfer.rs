@@ -402,13 +402,15 @@ pub(super) fn eval_in(needle: &Value, hay: &Value) -> R<bool> {
 }
 
 pub(super) fn apply_slice(target: &Value, lo: Option<&Value>, hi: Option<&Value>) -> R<Value> {
+    // Slicing klemmt an BEIDEN Enden, auch unter 0 -- wie BUFFER_SLICE und
+    // wie es `docs/sprache.md` sagt. Bis 2026.54 war `a[-1:2]` ein Fehler
+    // („Slice: negativer Index“, ohne Befehl und ohne englische Vorlage),
+    // `a[1:99]` klemmte (Bericht 3, C8).
     let to_idx = |o: Option<&Value>, def: i64| -> R<i64> {
         match o {
             None => Ok(def),
-            Some(Value::Int(i)) => {
-                if *i < 0 { Err("Slice: negativer Index".into()) } else { Ok(*i) }
-            }
-            Some(v) => Err(format!("Slice-Index muss INTEGER sein, erhalten {}", v.type_name())),
+            Some(Value::Int(i)) => Ok(*i),
+            Some(v) => Err(crate::argument::erwartet("Slice", "INTEGER", None, v)),
         }
     };
     match target {
@@ -435,7 +437,7 @@ pub(super) fn apply_slice(target: &Value, lo: Option<&Value>, hi: Option<&Value>
                     match o {
                         None => Ok(def),
                         Some(Value::Int(i)) => Ok(i.saturating_sub(u)),
-                        Some(v) => Err(format!("Slice-Index muss INTEGER sein, erhalten {}", v.type_name())),
+                        Some(v) => Err(crate::argument::erwartet("Slice", "INTEGER", None, v)),
                     }
                 };
                 (feld(lo, 0)?.min(n).max(0), feld(hi, n)?.min(n).max(0))
@@ -446,7 +448,7 @@ pub(super) fn apply_slice(target: &Value, lo: Option<&Value>, hi: Option<&Value>
             new.cells = slice;
             Ok(Value::Array(Rc::new(RefCell::new(new))))
         }
-        v => Err(format!("Slice-Zugriff: Erwartet STRING oder ARRAY, erhalten {}", v.type_name())),
+        v => Err(format!("Slice-Zugriff: erwartet STRING oder ARRAY, erhalten {}", v.type_name())),
     }
 }
 
@@ -718,7 +720,7 @@ pub(super) fn module_op(op: char, a: &Value, b: &Value) -> Option<R<Value>> {
 pub(super) fn geld_mischt_nicht(op: char) -> String {
     format!("{} : GELD und eine gewoehnliche Zahl mischen sich nicht -- genau \
              dafuer gibt es den Typ. Entweder MONEY_NEW(zahl) daraus machen \
-             oder mit GELD_ZAHL(betrag) bewusst herausgehen.", op)
+             oder mit MONEY_VALUE(betrag) bewusst herausgehen.", op)
 }
 
 pub(super) fn int_overflow_msg(op: &str) -> String {
@@ -984,7 +986,10 @@ pub(super) fn modulo(a: Value, b: Value) -> R<Value> {
     match (&a, &b) {
         (Value::Int(x), Value::Int(y)) => {
             if *y == 0 { return Err("MOD durch 0".into()); }
-            let m = x.checked_rem(*y).ok_or_else(|| int_overflow_msg("MOD"))?;
+            // Nur MIN MOD -1 hat kein `checked_rem` -- der Rest ist dort 0
+            // (bis 2026.54 ein Ueberlauf-Fehler, Bericht 3, C7; `\` laeuft
+            // dort wirklich ueber).
+            let m = x.checked_rem(*y).unwrap_or(0);
             let m = if m != 0 && (m < 0) != (*y < 0) { m + y } else { m };
             Ok(Value::Int(m))
         }
@@ -1031,7 +1036,7 @@ pub(crate) fn cmp(a: &Value, b: &Value, op: char) -> R<bool> {
         // warum es den Typ gibt.
         Some(x.cmp(y))
     } else if is_num(a) && is_num(b) {
-        as_f64(a).partial_cmp(&as_f64(b))
+        crate::value::zahl_ordnung(a, b)
     } else if let (Value::Str(x), Value::Str(y)) = (a, b) {
         Some(x.as_ref().cmp(y.as_ref()))
     } else {
@@ -1069,13 +1074,24 @@ pub(super) fn read_input_line() -> String {
 /// INPUT-Rohwert auf den Ziel-Typ coercen (Semantik 1:1 aus interpreter).
 pub(super) fn coerce_input(raw: &str, ty: &str) -> R<Value> {
     match ty {
-        "integer" => raw.trim().parse::<i64>().map(Value::Int)
-            .map_err(|_| format!("Eingabe '{}' passt nicht zu INTEGER", raw)),
-        "float" => raw.trim().parse::<f64>().map(Value::Float)
-            .map_err(|_| format!("Eingabe '{}' passt nicht zu FLOAT", raw)),
+        // Was ISNUMERIC bejaht, nimmt INPUT -- mit demselben Leser
+        // (`&HFF`, `1e3` fuer eine ganze Zahl, kein `inf`/`NaN`). Bis 2026.54
+        // las INPUT mit Rusts eigenem Leser: `1e3` war keine Ganzzahl, `inf`
+        // eine Kommazahl (Bericht 3, C3).
+        "integer" => match crate::builtins::zahl_ganz_lesen(raw) {
+            Some(Value::Int(n)) => Ok(Value::Int(n)),
+            Some(Value::Float(f)) if f.fract() == 0.0 && f.abs() < 9_223_372_036_854_775_808.0 => Ok(Value::Int(f as i64)),
+            _ => Err(format!("Eingabe '{}' passt nicht zu INTEGER", raw)),
+        },
+        "float" => match crate::builtins::zahl_ganz_lesen(raw) {
+            Some(v) => Ok(Value::Float(crate::value::as_f64(&v))),
+            None => Err(format!("Eingabe '{}' passt nicht zu FLOAT", raw)),
+        },
         "string" => Ok(Value::str_rc(raw)),
-        "boolean" => Ok(Value::Bool(matches!(
-            raw.trim().to_lowercase().as_str(), "true" | "wahr" | "yes" | "ja" | "1"))),
+        // Dieselbe Liste wie jeder Schalter (argument::schalter_wort); ein
+        // anderes Wort passt nicht -- bis 2026.54 still FALSE (Bericht 3, E2).
+        "boolean" => crate::argument::schalter_wort(raw).map(Value::Bool)
+            .ok_or_else(|| format!("Eingabe '{}' passt nicht zu BOOLEAN", raw)),
         _ => Err(format!("Unbekannter Typ: {}", ty)),
     }
 }
@@ -1102,33 +1118,33 @@ pub(crate) fn coerce(value: Value, target: &str, ctx: &str) -> R<Value> {
                     Err(format!("{}: {}", ctx, int_overflow_msg("Zuweisung")))
                 }
             }
-            Value::Bool(_) => Err(format!("{}: Erwartet INTEGER, erhalten BOOLEAN", ctx)),
-            _ => Err(format!("{}: Erwartet INTEGER, erhalten {}", ctx, value.type_name())),
+            Value::Bool(_) => Err(format!("{}: erwartet INTEGER, erhalten BOOLEAN", ctx)),
+            _ => Err(format!("{}: erwartet INTEGER, erhalten {}", ctx, value.type_name())),
         },
         "float" => match value {
             Value::Float(_) => Ok(value),
             Value::Int(i) | Value::Handle(_, i) => Ok(Value::Float(i as f64)),
-            Value::Bool(_) => Err(format!("{}: Erwartet FLOAT, erhalten BOOLEAN", ctx)),
-            _ => Err(format!("{}: Erwartet FLOAT, erhalten {}", ctx, value.type_name())),
+            Value::Bool(_) => Err(format!("{}: erwartet FLOAT, erhalten BOOLEAN", ctx)),
+            _ => Err(format!("{}: erwartet FLOAT, erhalten {}", ctx, value.type_name())),
         },
         "string" => match value {
             Value::Str(_) => Ok(value),
-            _ => Err(format!("{}: Erwartet STRING, erhalten {}", ctx, value.type_name())),
+            _ => Err(format!("{}: erwartet STRING, erhalten {}", ctx, value.type_name())),
         },
         "boolean" => match value {
             Value::Bool(_) => Ok(value),
-            _ => Err(format!("{}: Erwartet BOOLEAN, erhalten {}", ctx, value.type_name())),
+            _ => Err(format!("{}: erwartet BOOLEAN, erhalten {}", ctx, value.type_name())),
         },
         // Pascal-Striktheit (dhrt-Haertung): TUPLE/FUNCREF nur mit passendem
         // Wert zuweisbar. Nil bleibt erlaubt (uninitialisierter DECLARE-Default
         // umgeht coerce ohnehin, aber explizite Nil-Zuweisung soll nicht crashen).
         "tuple" => match value {
             Value::Tuple(_) | Value::Nil => Ok(value),
-            _ => Err(format!("{}: Erwartet TUPLE, erhalten {}", ctx, value.type_name())),
+            _ => Err(format!("{}: erwartet TUPLE, erhalten {}", ctx, value.type_name())),
         },
         "funcref" => match value {
             Value::FuncRef(_) | Value::BoundMethod(_) | Value::Closure(_) | Value::Nil => Ok(value),
-            _ => Err(format!("{}: Erwartet FUNCREF, erhalten {}", ctx, value.type_name())),
+            _ => Err(format!("{}: erwartet FUNCREF, erhalten {}", ctx, value.type_name())),
         },
         // Eine Koroutine ist ein eigener Wert. Bis dahin nahm eine
         // COROUTINE-Variable alles, und eine Funktion ohne YIELD lieferte ihre
@@ -1137,7 +1153,7 @@ pub(crate) fn coerce(value: Value, target: &str, ctx: &str) -> R<Value> {
         "coroutine" => match value {
             Value::Coroutine(_) | Value::Nil => Ok(value),
             _ => Err(format!(
-                "{}: Erwartet COROUTINE, erhalten {} -- eine Koroutine liefert nur der Aufruf einer FUNCTION oder SUB, die YIELD enthaelt",
+                "{}: erwartet COROUTINE, erhalten {} -- eine Koroutine liefert nur der Aufruf einer FUNCTION oder SUB, die YIELD enthaelt",
                 ctx, value.type_name())),
         },
         // GELD ist streng, anders als die uebrigen Modul-Typen: eine Zahl
@@ -1146,9 +1162,9 @@ pub(crate) fn coerce(value: Value, target: &str, ctx: &str) -> R<Value> {
         "geld" => match value {
             Value::Geld(_) | Value::Nil => Ok(value),
             v if is_num(&v) => Err(format!(
-                "{}: Erwartet GELD, erhalten {} -- mit MONEY_NEW({}) einen Betrag daraus machen",
+                "{}: erwartet GELD, erhalten {} -- mit MONEY_NEW({}) einen Betrag daraus machen",
                 ctx, v.type_name(), v.fmt())),
-            v => Err(format!("{}: Erwartet GELD, erhalten {}", ctx, v.type_name())),
+            v => Err(format!("{}: erwartet GELD, erhalten {}", ctx, v.type_name())),
         },
         // Modul-Typen -> Durchreichen (Referenz-Typen); eine MAP prueft
         // coerce_map wie ein Feld coerce_array; eine Klasse
@@ -1177,7 +1193,7 @@ fn handle_annehmen(value: Value, target: &str, ctx: &str) -> R<Value> {
         Value::Nil => Ok(value),
         Value::Handle(a, _) if a == art => Ok(value),
         Value::Int(n) => Ok(Value::Handle(art, n)),
-        v => Err(format!("{}: Erwartet {}, erhalten {}", ctx, crate::handle::name(art), v.type_name())),
+        v => Err(format!("{}: erwartet {}, erhalten {}", ctx, crate::handle::name(art), v.type_name())),
     }
 }
 
@@ -1208,7 +1224,7 @@ pub(super) fn coerce_map(value: Value, vt: &str, ctx: &str) -> R<Value> {
     let ziel = format!("MAP OF {}", typ_lesbar(vt));
     let m = match &value {
         Value::Map(m) => m,
-        _ => return Err(format!("{}: Erwartet {}, erhalten {}", ctx, ziel, value.type_name())),
+        _ => return Err(format!("{}: erwartet {}, erhalten {}", ctx, ziel, value.type_name())),
     };
     if vt.is_empty() || vt == "any" { return Ok(value); }
     let ist = m.borrow().value_type.clone();
@@ -1230,7 +1246,7 @@ pub(super) fn coerce_map(value: Value, vt: &str, ctx: &str) -> R<Value> {
         }
         return Ok(value);
     }
-    Err(format!("{}: Erwartet {}, erhalten MAP OF {}", ctx, ziel, typ_lesbar(&ist)))
+    Err(format!("{}: erwartet {}, erhalten MAP OF {}", ctx, ziel, typ_lesbar(&ist)))
 }
 
 /// Zuweisung an ein ARRAY-Ziel pruefen (`DIM a AS ARRAY OF STRING : a = ...`).
@@ -1266,7 +1282,7 @@ pub(super) fn coerce_array(value: Value, elem: &str, ctx: &str) -> R<Value> {
                else { format!("ARRAY OF {}", typ_lesbar(elem)) };
     let arr = match &value {
         Value::Array(a) => a,
-        _ => return Err(format!("{}: Erwartet {}, erhalten {}",
+        _ => return Err(format!("{}: erwartet {}, erhalten {}",
                                 ctx, ziel, value.type_name())),
     };
     // Ziel ohne Elementtyp (ARRAY OF ANY) nimmt jedes Array.
@@ -1315,7 +1331,7 @@ pub(super) fn coerce_array(value: Value, elem: &str, ctx: &str) -> R<Value> {
         && arr.borrow().cells.to_values().into_iter().all(|v| coerce(v, elem, ctx).is_ok()) {
         return any_feld_annehmen(value, elem, ctx);
     }
-    Err(format!("{}: Erwartet {}, erhalten ARRAY OF {}", ctx, ziel, typ_lesbar(&ist)))
+    Err(format!("{}: erwartet {}, erhalten ARRAY OF {}", ctx, ziel, typ_lesbar(&ist)))
 }
 
 /// Ein Typ, den kein einfacher Wert, Feld, MAP oder TUPLE beschreibt: ein

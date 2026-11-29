@@ -184,10 +184,11 @@ impl<'p> Vm<'p> {
         let v = match name {
             "exit" => {
                 if a.len() > 1 { return Err(format!("EXIT: erwartet 0 bis 1 Argumente, erhalten {}", a.len())); }
+                // Wie jeder INTEGER-Parameter: auch eine glatte Kommazahl
+                // (`argument::int`; bis 2026.54 nur INTEGER, Bericht 3, C6).
                 let code = match a.first() {
                     None => 0,
-                    Some(Value::Int(n)) => *n,
-                    _ => return Err("EXIT: erwartet INTEGER (Rueckgabewert)".into()),
+                    Some(v) => crate::argument::int(v, "EXIT", Some(1))?,
                 };
                 // Betriebssysteme uebertragen nur das untere Byte eines
                 // Rueckgabewerts. Statt `EXIT(256)` still zu 0 werden zu lassen
@@ -320,7 +321,10 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "process_close_input" => { self.prozess(a, "PROCESS_CLOSE_INPUT")?.eingabe_schliessen(); Value::Nil }
-            "process_running" => Value::Bool(self.prozess(a, "PROCESS_RUNNING")?.laeuft()),
+            // Eine Ja/Nein-Frage: geschlossen ist FALSE, nie vergeben ein
+            // Fehler (handle::zustand; bis 2026.54 auch nach PROCESS_CLOSE
+            // ein Fehler, Bericht 3, D9).
+            "process_running" => Value::Bool(crate::handle::zustand_mut(&mut self.prozesse, a_int(a, 0, "PROCESS_RUNNING")?, "PROCESS_RUNNING", "PROCESS")?.is_some_and(|p| p.laeuft())),
             "process_code" => Value::Int(self.prozess(a, "PROCESS_CODE")?.code()),
             "process_kill" => { self.prozess(a, "PROCESS_KILL")?.beenden(); Value::Nil }
             "process_front" => Value::Bool(self.prozess(a, "PROCESS_FRONT")?.nach_vorn()),

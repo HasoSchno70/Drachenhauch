@@ -56,7 +56,7 @@ impl DbResult {
         }
         let row = &self.rows[self.pos as usize];
         if idx < 0 || idx as usize >= row.len() {
-            return Err(format!("{}: Spalten-Index {} ausserhalb [0..{}]", fn_, idx, row.len() as i64 - 1));
+            return Err(crate::argument::index_ausserhalb(fn_, "Spalte", idx, row.len()));
         }
         Ok(&row[idx as usize])
     }
@@ -123,7 +123,7 @@ impl DbResult {
     }
     pub fn col_name(&self, idx: i64) -> Result<String, String> {
         if idx < 0 || idx as usize >= self.columns.len() {
-            return Err(format!("DB_COL_NAME: Index {} ausserhalb [0..{}]", idx, self.columns.len() as i64 - 1));
+            return Err(crate::argument::index_ausserhalb("DB_COL_NAME", "Spalte", idx, self.columns.len()));
         }
         Ok(self.columns[idx as usize].clone())
     }

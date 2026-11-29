@@ -697,14 +697,12 @@ enum FadeCurve { Linear, In, Out, InOut }
 
 impl FadeCurve {
     fn parse(name: &str, fn_: &str) -> Result<Self, String> {
-        match name.to_lowercase().as_str() {
-            "" | "linear" => Ok(Self::Linear),
-            "in" => Ok(Self::In),
-            "out" => Ok(Self::Out),
-            "inout" => Ok(Self::InOut),
-            other => Err(format!(
-                "{}: unbekanntes Easing '{}' (linear, in, out, inout)", fn_, other)),
-        }
+        Ok(match crate::argument::ton_kurve(fn_, name)? {
+            "in_quad" => Self::In,
+            "out_quad" => Self::Out,
+            "inout_quad" => Self::InOut,
+            _ => Self::Linear,
+        })
     }
     fn to_kira(self) -> Easing {
         match self {
@@ -939,6 +937,8 @@ pub struct Audio {
     // Clocks (kein remove_listener()/remove_spatial_sub_track() -- nur Drop).
     listeners: Vec<Option<ListenerHandle>>,
     emitters: Vec<Option<SpatialTrackHandle>>,
+    /// Zu jedem Emitter sein Listener (AUDIO_LISTENER_FREE nimmt sie mit).
+    emitter_hoerer: Vec<i64>,
     // Modulatoren (AUDIO_LFO_* / AUDIO_TWEENER_*): Kira faehrt sie auf dem
     // Audio-Thread und speist damit Parameter -- das DH-Programm muss pro Frame
     // NICHTS nachrechnen. Gleiches Tombstone-Vec-Pattern wie Clocks (Kira kennt
@@ -1007,7 +1007,7 @@ impl Audio {
             bus_values: [BusValues::default(); 3], audio_stack: Vec::new(),
             sounds: Vec::new(), samples: Vec::new(), sample_frei: Vec::new(),
             sample_cache: HashMap::new(), klang_cache: HashMap::new(), klang_stand: HashMap::new(), clocks: Vec::new(),
-            listeners: Vec::new(), emitters: Vec::new(), mods: Vec::new(), mod_bindungen: Vec::new(), num_channels: 16,
+            listeners: Vec::new(), emitters: Vec::new(), emitter_hoerer: Vec::new(), mods: Vec::new(), mod_bindungen: Vec::new(), num_channels: 16,
             bands: Vec::new(), agc: 1e-4, fft_zuletzt: None,
             lofi: false, lofi_bits: 8, lofi_cutoff: 3300.0,
             music_source: None, music_handle: None, music_vol: 1.0, music_pitch: 1.0,
@@ -1162,6 +1162,16 @@ impl Audio {
         if idx < 0 { return Err(crate::handle::ungueltig(fn_, "SOUND", idx)); }
         self.sounds.get_mut(idx as usize)
             .ok_or_else(|| crate::handle::ungueltig(fn_, "SOUND", idx))
+    }
+    /// Der Platz eines LEBENDEN Klangs -- fuer Setzer (Lautstaerke, Tonhoehe,
+    /// Pan). Nach SOUND_FREE ist Setzen ein Fehler wie bei jedem Handle; nur
+    /// Fragen und Stoppen bleiben still. Bis 2026.54 setzten AUDIO_VOLUME,
+    /// AUDIO_PITCH und AUDIO_PAN still ins Leere (Bericht 3, D7).
+    fn lebt_mut(&mut self, idx: i64, fn_: &str) -> Result<&mut SoundSlot, String> {
+        if self.slot(idx, fn_)?.data.is_none() {
+            return Err(crate::handle::frei_meldung(fn_, "SOUND", idx, "SOUND_FREE"));
+        }
+        self.slot_mut(idx, fn_)
     }
 
     /// Startet einen Slot neu (stoppt die alte Instanz) mit gegebener
@@ -1408,12 +1418,10 @@ schwingt von selbst und faehrt nicht zu einem Ziel".into()),
                 output_range: (db(lo.max(0.0)), db(hi.max(0.0))),
                 easing: Easing::Linear,
             });
-            match bus.to_lowercase().as_str() {
+            match crate::argument::bus_mit_effekten("AUDIO_MODULATE", bus)? {
                 "sfx" => self.sfx_track.set_volume(v, tween_now()),
                 "music" => self.music_track.set_volume(v, tween_now()),
-                "master" => self.manager.main_track().set_volume(v, tween_now()),
-                other => return Err(format!(
-                    "AUDIO_MODULATE: unbekannter Bus '{}' -- erwartet sfx/music/master", other)),
+                _ => self.manager.main_track().set_volume(v, tween_now()),
             }
             return Ok(());
         }
@@ -1551,11 +1559,17 @@ resonance/reverb/distortion", other)),
         Ok(())
     }
     /// AUDIO_LISTENER_REMOVE -- Kira hat kein remove_listener(), nur Handle-
-    /// Drop. Emitter, die noch auf diesen Listener zeigen, liefern danach
-    /// keine sinnvolle Panning-Berechnung mehr (kein Crash, aber undefiniert
-    /// -- vor dem Entfernen erst alle abhaengigen Emitter entfernen).
+    /// Drop. Die Emitter dieses Listeners gehen mit (wie die Widgets eines
+    /// Fensters): ohne ihn haetten sie keine sinnvolle Rechnung mehr. Bis
+    /// 2026.54 spielten sie still weiter, undefiniert (Bericht 3, D8).
     pub fn listener_remove(&mut self, idx: i64) -> Result<(), String> {
-        crate::handle::freigeben(&mut self.listeners, idx, "AUDIO_LISTENER_REMOVE", "AUDIO_LISTENER").map(|_| ())
+        let weg = crate::handle::freigeben(&mut self.listeners, idx, "AUDIO_LISTENER_REMOVE", "AUDIO_LISTENER")?;
+        if weg.is_some() {
+            for (k, &l) in self.emitter_hoerer.iter().enumerate() {
+                if l == idx { if let Some(e) = self.emitters.get_mut(k) { *e = None; } }
+            }
+        }
+        Ok(())
     }
 
     /// AUDIO_EMITTER_NEW(listener, x, y, z[, min_dist[, max_dist]]) ->
@@ -1573,6 +1587,7 @@ resonance/reverb/distortion", other)),
             .map_err(|e| format!(
                 "AUDIO_EMITTER_NEW: Emitter konnte nicht angelegt werden (Limit erreicht?): {}", kira_text(&e)))?;
         self.emitters.push(Some(handle));
+        self.emitter_hoerer.push(listener_idx);
         Ok((self.emitters.len() - 1) as i64)
     }
     pub fn emitter_set_position(&mut self, idx: i64, x: f64, y: f64, z: f64) -> Result<(), String> {
@@ -1642,41 +1657,37 @@ resonance/reverb/distortion", other)),
     /// einzelnen Sound-/Musik-Volumes (Kira-Mixer).
     pub fn set_bus_volume(&mut self, bus: &str, v: f64) -> Result<(), String> {
         let vol = lautstaerke(v, "AUDIO_BUS_VOLUME")?;
-        if bus.eq_ignore_ascii_case("speech") {
+        let bus = crate::argument::bus("AUDIO_BUS_VOLUME", bus)?;
+        if bus == "speech" {
             self.speech_bus = vol as f32;
             self.speech_track.set_volume(db(vol), tween_now());
             return Ok(());
         }
         self.bus_values[Self::bus_idx(bus, "AUDIO_BUS_VOLUME")?].volume = vol;
-        match bus.to_lowercase().as_str() {
+        match bus {
             "sfx" => { self.sfx_bus = vol as f32; self.sfx_track.set_volume(db(vol), tween_now()); }
             "music" => { self.music_bus = vol as f32; self.music_track.set_volume(db(vol), tween_now()); }
-            "master" => {
+            _ => {
                 self.master_bus = vol as f32;
                 MASTER_GAIN.store((vol as f32).to_bits(), Relaxed);
                 self.manager.main_track().set_volume(db(vol), tween_now());
             }
-            other => return Err(format!(
-                "AUDIO_BUS_VOLUME: unbekannter Bus '{}' (sfx, music, master, speech)", other)),
         }
         Ok(())
     }
     pub fn get_bus_volume(&self, bus: &str) -> Result<f64, String> {
-        Ok(match bus.to_lowercase().as_str() {
+        Ok(match crate::argument::bus("AUDIO_BUS_GET_VOLUME", bus)? {
             "sfx" => self.sfx_bus,
             "music" => self.music_bus,
             "master" => self.master_bus,
-            "speech" => self.speech_bus,
-            other => return Err(format!(
-                "AUDIO_BUS_GET_VOLUME: unbekannter Bus '{}' (sfx, music, master, speech)", other)),
+            _ => self.speech_bus,
         } as f64)
     }
 
     /// Bus-Name -> Index in `bus_values` (0 sfx, 1 music, 2 master).
     fn bus_idx(bus: &str, fn_: &str) -> Result<usize, String> {
-        match bus.to_lowercase().as_str() {
-            "sfx" => Ok(0), "music" => Ok(1), "master" => Ok(2),
-            other => Err(format!("{}: unbekannter Bus '{}' (sfx, music, master)", fn_, other)),
+        match crate::argument::bus_mit_effekten(fn_, bus)? {
+            "sfx" => Ok(0), "music" => Ok(1), _ => Ok(2),
         }
     }
 
@@ -1726,11 +1737,10 @@ resonance/reverb/distortion", other)),
     pub fn audio_depth(&self) -> i64 { self.audio_stack.len() as i64 }
 
     fn bus_fx(&mut self, bus: &str, fn_: &str) -> Result<&mut BusFx, String> {
-        match bus.to_lowercase().as_str() {
+        match crate::argument::bus_mit_effekten(fn_, bus)? {
             "sfx" => Ok(&mut self.sfx_fx),
             "music" => Ok(&mut self.music_fx),
-            "master" => Ok(&mut self.master_fx),
-            other => Err(format!("{}: unbekannter Bus '{}' (sfx, music, master)", fn_, other)),
+            _ => Ok(&mut self.master_fx),
         }
     }
 
@@ -2257,14 +2267,23 @@ resonance/reverb/distortion", other)),
         crate::handle::griff_merker(fn_, "SAMPLE", "SAMPLE_FREE", idx, &self.sample_frei)
     }
 
-    /// SAMPLE_FREE: die Daten freigeben. Still, auch doppelt. Was schon
-    /// klingt, hat seine eigene Kopie und klingt zu Ende.
+    /// SAMPLE_FREE: die Daten freigeben -- samt den Klaengen, die
+    /// SAMPLE_PLAY fuer jede Tonhoehe selbst angelegt hat (bis 2026.54 blieben
+    /// sie liegen, ein Leck in langen Programmen, Bericht 3, D8). Still, auch
+    /// doppelt. Was schon klingt, hat seine eigene Kopie und klingt zu Ende.
     pub fn sample_free(&mut self, idx: i64) -> Result<(), String> {
         if idx >= 0 && (idx as usize) < self.sample_frei.len() && self.sample_frei[idx as usize] { return Ok(()); }
         let i = self.sample_griff(idx, "SAMPLE_FREE")?;
         self.sample_frei[i] = true;
         self.samples[i].data = Vec::new();
+        let eigene: Vec<i64> = self.sample_cache.iter().filter(|(k, _)| k.0 == i).map(|(_, &v)| v).collect();
         self.sample_cache.retain(|k, _| k.0 != i);
+        for snd in eigene {
+            if let Some(s) = self.sounds.get_mut(snd as usize) {
+                s.data = None;
+                s.schleife = None;
+            }
+        }
         Ok(())
     }
 
@@ -2418,7 +2437,7 @@ resonance/reverb/distortion", other)),
     }
     pub fn ch_set_volume(&mut self, idx: i64, v: f64) -> Result<(), String> {
         let vol = lautstaerke(v, "AUDIO_VOLUME")?;
-        let s = self.slot_mut(idx, "AUDIO_VOLUME")?;
+        let s = self.lebt_mut(idx, "AUDIO_VOLUME")?;
         s.vol = vol as f32;
         for h in s.alle() { h.set_volume(db(vol), tween_now()); }
         Ok(())
@@ -2430,7 +2449,7 @@ resonance/reverb/distortion", other)),
     /// 2.0 Oktave hoeher, 0.5 tiefer). Kira braucht &mut auf dem Handle; die VM
     /// ruft ueber audio_mut() (=&mut Audio), daher ist die Signatur &mut self.
     pub fn ch_pitch(&mut self, idx: i64, factor: f64) -> Result<(), String> {
-        for h in self.slot_mut(idx, "AUDIO_PITCH")?.alle() {
+        for h in self.lebt_mut(idx, "AUDIO_PITCH")?.alle() {
             h.set_playback_rate(factor, tween_now());
         }
         Ok(())
@@ -2440,7 +2459,7 @@ resonance/reverb/distortion", other)),
         let r = lautstaerke(right, "AUDIO_PAN")?;
         let vol = l.max(r);
         let pos = if l + r > 0.0 { r / (l + r) } else { 0.5 };  // 0=links,1=rechts
-        let s = self.slot_mut(idx, "AUDIO_PAN")?;
+        let s = self.lebt_mut(idx, "AUDIO_PAN")?;
         s.vol = vol as f32;
         s.pan_anim = None;
         for h in s.alle() {
@@ -2450,7 +2469,7 @@ resonance/reverb/distortion", other)),
         Ok(())
     }
     pub fn ch_pan_pos(&mut self, idx: i64, p: f64, fn_: &str) -> Result<(), String> {
-        let s = self.slot_mut(idx, fn_)?;
+        let s = self.lebt_mut(idx, fn_)?;
         s.pan_anim = None;
         for h in s.alle() { h.set_panning(pan_of(p), tween_now()); }
         Ok(())
@@ -2459,7 +2478,7 @@ resonance/reverb/distortion", other)),
                         easing: &str, fn_: &str) -> Result<(), String> {
         let curve = FadeCurve::parse(easing, fn_)?;
         let (from, to) = (from.clamp(0.0, 1.0), to.clamp(0.0, 1.0));
-        let s = self.slot_mut(idx, "AUDIO_PAN_SLIDE")?;
+        let s = self.lebt_mut(idx, "AUDIO_PAN_SLIDE")?;
         s.pan_anim = None;
         for h in s.alle() {
             h.set_panning(pan_of(from), tween_now());                    // Startpunkt
@@ -2468,7 +2487,8 @@ resonance/reverb/distortion", other)),
         Ok(())
     }
     pub fn ch_autopan(&mut self, idx: i64, period_s: f64, depth: f64, fn_: &str) -> Result<(), String> {
-        let s = self.slot_mut(idx, fn_)?;
+        // Einschalten ist Setzen (Fehler nach SOUND_FREE), Ausschalten (0) still.
+        let s = if period_s > 0.0 { self.lebt_mut(idx, fn_)? } else { self.slot_mut(idx, fn_)? };
         s.pan_anim = if period_s <= 0.0 { None } else {
             Some(Pendulum { period_s, depth: depth.clamp(0.0, 1.0), start: std::time::Instant::now() })
         };

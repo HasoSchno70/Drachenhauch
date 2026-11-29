@@ -104,7 +104,7 @@ g()
 CONST ZAHL AS INTEGER = "sieben"
 PRINT ZAHL
 --- fehler
-Erwartet INTEGER
+erwartet INTEGER
 
 === ein gefalteter ausdruck wird zur fertigen zahl
 ' Bis 2026-10-30 gemessen (`x + 2 * FAKTOR` gegen `x + 6`, bester von drei

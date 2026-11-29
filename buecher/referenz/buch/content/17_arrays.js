@@ -228,7 +228,7 @@ module.exports = (H) => [
     ],
     { out: ["-20 bis 40", "1 bis 3", "10 30"] }),
   H.p("Die Grenzen gehören zum Array, nicht zur Variablen: Gibst du es an eine Funktion weiter oder schreibst b = a, behält es seine Nummerierung. Ein Array-Literal dagegen beginnt immer bei 0 – nach tage = [1, 2, 3] hat tage die Indizes 0 bis 2."),
-  H.warn("Ein Index außerhalb der Grenzen bricht auch hier ab, und die Meldung nennt die Grenzen aus dem DIM: tage[0] ergibt „Index 0 ausserhalb [1..31] in Dimension 1“. Steht ein fester Index wie tage[0] sicher daneben, warnen dhrt --check und die IDE schon beim Schreiben."),
+  H.warn("Ein Index außerhalb der Grenzen bricht auch hier ab, und die Meldung nennt die Grenzen aus dem DIM: tage[0] ergibt „Index 0 ausserhalb [1..31]“. Steht ein fester Index wie tage[0] sicher daneben, warnen dhrt --check und die IDE schon beim Schreiben."),
 
   H.tip("Arrays oder Map?", "Ein Array nummeriert seine Werte mit ganzen Zahlen ab 0 – ideal, wenn die Reihenfolge zählt oder du der Reihe nach durchläufst. Brauchst du stattdessen benannte Schlüssel (\"spieler1\" → 42), ist eine Map die bessere Wahl. Die lernst du im nächsten Kapitel kennen."),
 ];

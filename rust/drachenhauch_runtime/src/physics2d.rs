@@ -267,6 +267,12 @@ impl Phys2dWorld {
         self.handle(idx).is_some_and(|h| self.bodies.get(h).is_some())
     }
 
+    /// Wurde diese Nummer je vergeben (auch wenn der Koerper inzwischen
+    /// entfernt ist)? Trennt „nie angelegt“ von „entfernt“ in der Meldung.
+    pub fn je_angelegt(&self, idx: i64) -> bool {
+        idx >= 0 && (idx as usize) < self.handles.len()
+    }
+
     /// Ein Punkt der Welt, ausgedrueckt im Koerper `h` (fuer Gelenk-Anker).
     fn lokal(&self, h: RigidBodyHandle, x: f32, y: f32) -> Vector {
         self.bodies[h].position().inverse_transform_point(Vector::new(x, y))
@@ -302,13 +308,16 @@ impl Phys2dWorld {
     }
 
     /// Ein Gelenk loesen. Was schon weg ist (auch mit einem seiner Koerper
-    /// entfernt), schadet nicht.
-    pub fn remove_joint(&mut self, j: i64) {
-        let i = j as usize;
-        if j < 0 || i >= self.gelenke.len() { return; }
-        if let Some(h) = self.gelenke[i].take() {
+    /// entfernt), schadet nicht; ein Gelenk, das es nie gab, ist ein Fehler
+    /// (die Handle-Regel; bis 2026.54 still, Bericht 3, D9).
+    pub fn remove_joint(&mut self, j: i64) -> Result<(), String> {
+        if j < 0 || j as usize >= self.gelenke.len() {
+            return Err(format!("PHYS2D_REMOVE_JOINT: ein Gelenk {} gibt es in dieser Welt nicht", j));
+        }
+        if let Some(h) = self.gelenke[j as usize].take() {
             self.impulse_joints.remove(h, true);
         }
+        Ok(())
     }
 
     pub fn count(&self) -> i64 {

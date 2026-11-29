@@ -52,7 +52,7 @@ DIM t AS Tier
 t = NEW Auto()
 PRINT "nicht erreicht"
 --- fehler
-Erwartet TIER (oder eine Unterklasse), erhalten AUTO
+erwartet TIER (oder eine Unterklasse), erhalten AUTO
 
 === herunter in die falsche unterklasse
 CLASS Tier
@@ -65,7 +65,7 @@ DIM t AS Tier : t = NEW Katze()
 DIM h AS Hund
 h = t
 --- fehler
-Erwartet HUND (oder eine Unterklasse), erhalten KATZE
+erwartet HUND (oder eine Unterklasse), erhalten KATZE
 
 === zahl an einen klassenparameter
 CLASS Datei
@@ -79,7 +79,7 @@ END SUB
 zeige(NEW Datei())
 zeige(5)
 --- fehler
-Erwartet DATEI (oder eine Unterklasse), erhalten INTEGER
+erwartet DATEI (oder eine Unterklasse), erhalten INTEGER
 
 === lokale variable in einer sub
 CLASS A
@@ -92,7 +92,7 @@ SUB probe()
 END SUB
 probe()
 --- fehler
-Erwartet A (oder eine Unterklasse), erhalten B
+erwartet A (oder eine Unterklasse), erhalten B
 
 === feld eines objekts
 CLASS Person
@@ -105,7 +105,7 @@ w.besitzer = NEW Person()
 PRINT "person ok"
 w.besitzer = NEW Auto()
 --- fehler
-Erwartet PERSON (oder eine Unterklasse), erhalten AUTO
+erwartet PERSON (oder eine Unterklasse), erhalten AUTO
 
 === feld im eigenen objekt ohne self
 CLASS Person
@@ -119,7 +119,7 @@ END CLASS
 DIM w AS Auto : w = NEW Auto()
 w.falsch()
 --- fehler
-Erwartet PERSON (oder eine Unterklasse), erhalten AUTO
+erwartet PERSON (oder eine Unterklasse), erhalten AUTO
 
 === feldelement per array_push und per index
 CLASS Form
@@ -190,7 +190,7 @@ FUNCTION gib() AS Tier
 END FUNCTION
 DIM t AS Tier : t = gib()
 --- fehler
-Erwartet TIER (oder eine Unterklasse), erhalten AUTO
+erwartet TIER (oder eine Unterklasse), erhalten AUTO
 
 === struct an struct
 STRUCT PosA
@@ -204,7 +204,7 @@ DIM b AS PosB
 b.x = 3
 a = b
 --- fehler
-Erwartet POSA (oder eine Unterklasse), erhalten POSB
+erwartet POSA (oder eine Unterklasse), erhalten POSB
 
 === klasse aus einem namensraum
 IMPORT "kern.dh" AS kern
@@ -272,7 +272,7 @@ FOR k = 1 TO 100
     END IF
 NEXT
 --- fehler
-Erwartet FORM (oder eine Unterklasse), erhalten AUTO
+erwartet FORM (oder eine Unterklasse), erhalten AUTO
 
 === im maschinencode wie in der vm ohne maschinencode
 CLASS Form
@@ -292,7 +292,7 @@ NEXT
 --- umgebung
 DHRT_JIT=aus
 --- fehler
-Erwartet FORM (oder eine Unterklasse), erhalten AUTO
+erwartet FORM (oder eine Unterklasse), erhalten AUTO
 
 === check warnt bei sicher falschen klassen
 IMPORT "json"
@@ -304,7 +304,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -335,10 +336,10 @@ zeige(5)
 DIM w AS Auto : w = NEW Auto()
 w.besitzer = "Rex"
 --- erwartet
-11: Diese Funktion ist als TIER angesagt, hier steht AUTO hinter RETURN. Das bricht beim Laufen ab ('Erwartet TIER (oder eine Unterklasse), erhalten AUTO').
-14: 't' ist als TIER angesagt, rechts steht AUTO. Das bricht beim Laufen ab ('Erwartet TIER (oder eine Unterklasse), erhalten AUTO').
-15: zeige: Parameter 't' ist als TIER angesagt, hier steht INTEGER. Das bricht beim Laufen ab ('Erwartet TIER (oder eine Unterklasse), erhalten INTEGER').
-17: 'w.besitzer' ist als TIER angesagt, rechts steht STRING. Das bricht beim Laufen ab ('Erwartet TIER (oder eine Unterklasse), erhalten STRING').
+11: Diese Funktion ist als TIER angesagt, hier steht AUTO hinter RETURN. Das bricht beim Laufen ab ('erwartet TIER (oder eine Unterklasse), erhalten AUTO').
+14: 't' ist als TIER angesagt, rechts steht AUTO. Das bricht beim Laufen ab ('erwartet TIER (oder eine Unterklasse), erhalten AUTO').
+15: zeige: Parameter 't' ist als TIER angesagt, hier steht INTEGER. Das bricht beim Laufen ab ('erwartet TIER (oder eine Unterklasse), erhalten INTEGER').
+17: 'w.besitzer' ist als TIER angesagt, rechts steht STRING. Das bricht beim Laufen ab ('erwartet TIER (oder eine Unterklasse), erhalten STRING').
 
 === check schweigt bei verwandten klassen und nil
 IMPORT "json"
@@ -349,7 +350,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -420,8 +422,8 @@ CATCH e
     PRINT e
 END TRY
 --- erwartet
-Zuweisung an 'rex': Erwartet TIER (oder eine Unterklasse), erhalten AUTO
-Zuweisung an 'mein': Erwartet TIER (oder eine Unterklasse), erhalten AUTO
-Parameter 't' von futter: Erwartet TIER (oder eine Unterklasse), erhalten AUTO
-RETURN von finde: Erwartet TIER (oder eine Unterklasse), erhalten AUTO
-Zuweisung an 'zahl': Erwartet INTEGER, erhalten STRING
+Zuweisung an 'rex': erwartet TIER (oder eine Unterklasse), erhalten AUTO
+Zuweisung an 'mein': erwartet TIER (oder eine Unterklasse), erhalten AUTO
+Parameter 't' von futter: erwartet TIER (oder eine Unterklasse), erhalten AUTO
+RETURN von finde: erwartet TIER (oder eine Unterklasse), erhalten AUTO
+Zuweisung an 'zahl': erwartet INTEGER, erhalten STRING

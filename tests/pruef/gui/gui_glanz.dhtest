@@ -168,7 +168,7 @@ GUI_WINDOW_GLOW_SET(w, "rand", FALSE)
 PRINT "ok"
 --- erwartet
 GUI_WINDOW_GLOW_SET: unbekannter Schluessel 'farbton' -- moeglich sind farbe/color, dauer/duration, pause/repeat, breite/width, staerke/strength, rand/border, art/kind, richtung/direction
-GUI_WINDOW_GLOW_SET: richtung ist rechts, links, unten oder oben (nicht 'quer')
+GUI_WINDOW_GLOW_SET: richtung 'quer' gibt es nicht -- moeglich sind right (rechts), left (links), bottom (unten/down), top (oben/up)
 GUI_WINDOW_GLOW: die Dauer muss groesser als 0 ms sein
 GUI_WINDOW_GLOW_SET: art ist streif, lampe oder rahmen (nicht 'nebel')
 GUI_WINDOW_GLOW_SET: staerke liegt ausserhalb 0..1, erhalten 5

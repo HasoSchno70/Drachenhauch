@@ -74,7 +74,7 @@
   "ATAN2": "Arc tangent",
   "ATLAS_DRAW": "draw a single sub-sprite (camera-aware)",
   "ATLAS_DRAW_FLIPPED": "sub-sprite with mirroring (X/Y, each TRUE/FALSE or 1/0); optional tint",
-  "ATLAS_FREE": "release the atlas and its image (the image only if no other atlas needs it); releasing twice is silent",
+  "ATLAS_FREE": "release the atlas and its image (the image only if no other atlas needs it and the program did not load it itself with LOADIMAGE); releasing twice is silent",
   "ATLAS_LOAD": "load an atlas from a JSON manifest",
   "AUDIO_AUTOPAN": "endless swinging left↔right (starts left); depth 0..1 = deflection around the centre, period_s <= 0 switches it off",
   "AUDIO_AUTOPAN_MS": "like AUDIO_AUTOPAN, the period in milliseconds",

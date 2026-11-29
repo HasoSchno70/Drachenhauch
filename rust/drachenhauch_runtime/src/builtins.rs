@@ -587,7 +587,7 @@ pub(crate) fn numfmt(n: f64, decimals: i64) -> String {
 fn numeric_1d_array<'a>(v: &'a Value, fn_: &str) -> Result<std::cell::Ref<'a, DhArray>, String> {
     let arr = match v {
         Value::Array(arr) => arr.borrow(),
-        _ => return Err(format!("{}: erwartet ARRAY", fn_)),
+        _ => return Err(crate::argument::erwartet(fn_, "ARRAY", None, v)),
     };
     if arr.dims.len() != 1 { return Err(format!("{}: nur 1D-Arrays", fn_)); }
     // Ein leeres Feld ohne Elementtyp -- etwa aus einer Comprehension, deren
@@ -627,6 +627,9 @@ fn type_default(t: &str) -> Value {
 /// Ist der GANZE Text eine Zahl (ISNUMERIC, TRYVAL)? Dieselben Schreibweisen
 /// wie VAL -- auch `&HFF`, `&O17`, `&B101`, `0x`, `0b` --, aber keine
 /// "inf"/"NaN" (Rusts f64-Leser nahm sie bis 2026.53 an, VAL nicht).
+/// Ist der GANZE Text eine Zahl -- fuer INPUT (vm_helfer::coerce_input).
+pub(crate) fn zahl_ganz_lesen(s: &str) -> Option<Value> { parse_number(s) }
+
 fn parse_number(s: &str) -> Option<Value> {
     let t = s.trim();
     if t.is_empty() { return None; }
@@ -634,9 +637,7 @@ fn parse_number(s: &str) -> Option<Value> {
     let klein = rest.to_ascii_lowercase();
     for (vor, basis) in [("&h", 16), ("0x", 16), ("&o", 8), ("&b", 2), ("0b", 2)] {
         if let Some(z) = klein.strip_prefix(vor) {
-            let z: String = z.chars().filter(|c| *c != '_').collect();
-            if z.is_empty() { return None; }
-            return i64::from_str_radix(&z, basis).ok().map(|n| Value::Int(if neg { -n } else { n }));
+            return ziffern_muster(z, basis).map(|n| Value::Int(if neg { n.wrapping_neg() } else { n }));
         }
     }
     if !t.contains('.') && !t.contains('e') && !t.contains('E') {
@@ -1217,7 +1218,7 @@ fn format_one(mask: &str, v: &Value) -> R {
 fn tiled_h(v: &Value, fn_: &str) -> Result<Rc<RefCell<TiledMap>>, String> {
     match v {
         Value::Tiled(m) => Ok(m.clone()),
-        _ => Err(format!("{}: erwartet TILED_MAP", fn_)),
+        _ => Err(crate::argument::erwartet(fn_, "TILED_MAP", None, v)),
     }
 }
 
@@ -1237,7 +1238,7 @@ fn prop_val(v: &Value, fn_: &str) -> Result<crate::tiled::PropVal, String> {
 
 fn layer_by_idx<'a>(m: &'a TiledMap, idx: i64, fn_: &str) -> Result<&'a TiledLayer, String> {
     if idx < 0 || idx as usize >= m.layers.len() {
-        return Err(format!("{}: Layer-Index {} ausserhalb [0..{}]", fn_, idx, m.layers.len() as i64 - 1));
+        return Err(crate::argument::index_ausserhalb(fn_, "Layer", idx, m.layers.len()));
     }
     Ok(&m.layers[idx as usize])
 }
@@ -1263,7 +1264,7 @@ fn get_obj<'a>(m: &'a TiledMap, name: &str, idx: i64, fn_: &str) -> Result<&'a T
         return Err(format!("{}: Layer '{}' ist kein Object-Layer", fn_, name));
     }
     if idx < 0 || idx as usize >= layer.objects.len() {
-        return Err(format!("{}: Object-Index {} ausserhalb [0..{}]", fn_, idx, layer.objects.len() as i64 - 1));
+        return Err(crate::argument::index_ausserhalb(fn_, "Objekt", idx, layer.objects.len()));
     }
     Ok(&layer.objects[idx as usize])
 }
@@ -1279,7 +1280,7 @@ fn need_flag(v: &Value, fn_: &str) -> Result<bool, String> {
 fn char_h(v: &Value, fn_: &str) -> Result<Rc<RefCell<crate::controller::CharController>>, String> {
     match v {
         Value::CharController(c) => Ok(c.clone()),
-        _ => Err(format!("{}: erwartet CHAR_CONTROLLER", fn_)),
+        _ => Err(crate::argument::erwartet(fn_, "CHAR_CONTROLLER", None, v)),
     }
 }
 
@@ -1316,6 +1317,11 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(1);
             Ok(val_lesen(a_text(a, 0, "VAL")?))
         }
+        // INT/FLOOR/CEIL/ROUND einer Ganzzahl: sie selbst. Bis 2026.54 ging
+        // auch sie ueber f64 -- `INT(2^53 + 1)` verlor die letzte Stelle,
+        // `INT(9223372036854775807)` meldete Ueberlauf (Bericht 3, C2). Der
+        // Maschinencode macht es genauso (`jit::zahl_rechnen`).
+        "int" | "floor" | "ceil" | "round" if a.len() == 1 && matches!(a[0], Value::Int(_)) => Ok(a[0].clone()),
         "int" => {
             arity!(1);
             Ok(Value::Int(ganz_aus(a_num(a, 0, "INT")?.floor(), "INT")?))
@@ -1839,20 +1845,24 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "min" | "max" => {
             if a.is_empty() { return err(format!("{}: erwartet mindestens 1 Argument(e), erhalten 0", name.to_uppercase())); }
-            for v in a { if !is_num(v) { return err(format!("{}: erwartet Zahl", name.to_uppercase())); } }
+            for (i, v) in a.iter().enumerate() { if !is_num(v) { return err(crate::argument::erwartet(&name.to_uppercase(), "Zahl", Some(i + 1), v)); } }
             let want_min = name == "min";
             let mut best = a[0].clone();
             for v in &a[1..] {
-                let take = if want_min { as_f64(v) < as_f64(&best) } else { as_f64(v) > as_f64(&best) };
+                let o = crate::value::zahl_ordnung(v, &best);
+                let take = if want_min { o == Some(std::cmp::Ordering::Less) } else { o == Some(std::cmp::Ordering::Greater) };
                 if take { best = v.clone(); }
             }
-            Ok(best)
+            Ok(typ_der_argumente(best, a))
         }
         "clamp" => {
             arity!(3);
-            let (v, lo, hi) = (as_f64(&a[0]), as_f64(&a[1]), as_f64(&a[2]));
             for (i, x) in a[..3].iter().enumerate() { if !is_num(x) { return err(crate::argument::erwartet("CLAMP", "Zahl", Some(i + 1), x)); } }
-            if v < lo { Ok(a[1].clone()) } else if v > hi { Ok(a[2].clone()) } else { Ok(a[0].clone()) }
+            use std::cmp::Ordering::{Greater, Less};
+            let r = if crate::value::zahl_ordnung(&a[0], &a[1]) == Some(Less) { a[1].clone() }
+                    else if crate::value::zahl_ordnung(&a[0], &a[2]) == Some(Greater) { a[2].clone() }
+                    else { a[0].clone() };
+            Ok(typ_der_argumente(r, &a[..3]))
         }
         "sign" | "sgn" => {   // SGN = BASIC-Alias fuer SIGN
             arity!(1);
@@ -1897,6 +1907,17 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // WRAP(v, lo, hi): v zyklisch in [lo, hi) falten (Winkel/Index-Umlauf).
             arity!(3);
             let (v, lo, hi) = (a_num(a, 0, "WRAP")?, a_num(a, 1, "WRAP")?, a_num(a, 2, "WRAP")?);
+            // Lauter Ganzzahlen: exakt und als INTEGER (bis 2026.54 immer
+            // FLOAT, `WRAP(12, 0, 10)` = 2.0, Bericht 3, C5).
+            if let (Value::Int(v), Value::Int(lo), Value::Int(hi)) = (&a[0], &a[1], &a[2]) {
+                let range = (*hi as i128) - (*lo as i128);
+                if range == 0 { return Ok(Value::Int(*lo)); }
+                // dieselbe Regel wie die Kommazahl darunter (Rest mit dem
+                // Vorzeichen des Geteilten, dann einmal verschoben)
+                let mut t = ((*v as i128) - (*lo as i128)) % range;
+                if t < 0 { t += range; }
+                return Ok(Value::Int((*lo as i128 + t) as i64));
+            }
             let range = hi - lo;
             if range == 0.0 { return Ok(Value::Float(lo)); }
             let mut t = (v - lo) % range;
@@ -1984,14 +2005,9 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(2);
             let ns = match &a[0] {
                 Value::Namespace(n) => n.clone(),
-                v => return err(format!(
-                    "ENUM_NAME: erwartet ein ENUM als erstes Argument, erhalten {}", v.type_name())),
+                v => return err(crate::argument::erwartet("ENUM_NAME", "ENUM", Some(1), v)),
             };
-            let gesucht = match &a[1] {
-                Value::Int(i) => *i,
-                v => return err(format!(
-                    "ENUM_NAME: erwartet INTEGER als Wert, erhalten {}", v.type_name())),
-            };
+            let gesucht = a_int(a, 1, "ENUM_NAME")?;
             let mut treffer: Vec<&String> = ns.members.iter()
                 .filter(|(_, v)| matches!(v, Value::Int(i) if *i == gesucht))
                 .map(|(k, _)| k).collect();
@@ -2160,7 +2176,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "hex$" | "hex" => {
             arity!(1);
             let n = a_int(a, 0, "HEX$")?;
-            Ok(Value::str_rc(&if n < 0 { format!("-{:X}", -n) } else { format!("{:X}", n) }))
+            Ok(Value::str_rc(&if n < 0 { format!("-{:X}", n.unsigned_abs()) } else { format!("{:X}", n) }))
         }
         // --- Map ---
         "mapput" => {
@@ -2183,7 +2199,10 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(3);
             if let Value::Map(m) = &a[0] {
                 let k = a_text(a, 1, "MAPGETOR")?;
-                Ok(m.borrow().get(k).cloned().unwrap_or_else(|| a[2].clone()))
+                // Die Vorgabe passt sich dem Werttyp an wie bei MAP_PUT
+                // (bis 2026.54 kam ein Text aus einer MAP OF INTEGER, E1).
+                let vorgabe = coerce_map_value(&a[2], &m.borrow().value_type, "MAPGETOR")?;
+                Ok(m.borrow().get(k).cloned().unwrap_or(vorgabe))
             } else { err(crate::argument::erwartet("MAPGETOR", "MAP", Some(1), &a[0])) }
         }
         "maphas" => {
@@ -2347,7 +2366,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let mut best = arr.cells.get(0);
             for i in 1..arr.cells.len() {
                 let v = arr.cells.get(i);
-                let take = if want_min { as_f64(&v) < as_f64(&best) } else { as_f64(&v) > as_f64(&best) };
+                let o = crate::value::zahl_ordnung(&v, &best);
+                let take = if want_min { o == Some(std::cmp::Ordering::Less) } else { o == Some(std::cmp::Ordering::Greater) };
                 if take { best = v; }
             }
             Ok(best)
@@ -2416,7 +2436,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
                 let n = b.cells.len() as i64;
                 let lo = b.unten_von(0);
                 let rel = idx.wrapping_sub(lo);
-                if rel < 0 || rel > n { return err(format!("ARRAY_INSERT: Index {} ausserhalb [{}..{}]", idx, lo, lo + n)); }
+                if rel < 0 || rel > n { return err(crate::argument::index_ausserhalb_ab("ARRAY_INSERT", "Index", idx, lo, n as usize + 1)); }
                 b.cells.insert(rel as usize, v);
                 Ok(Value::Int(laenge_setzen(&mut b)))
             } else { err(crate::argument::erwartet("ARRAY_INSERT", "ARRAY", Some(1), &a[0])) }
@@ -2430,7 +2450,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
                 let n = b.cells.len() as i64;
                 let lo = b.unten_von(0);
                 let rel = idx.wrapping_sub(lo);
-                if rel < 0 || rel >= n { return err(format!("ARRAY_REMOVE_AT: Index {} ausserhalb [{}..{}]", idx, lo, lo + n - 1)); }
+                if rel < 0 || rel >= n { return err(crate::argument::index_ausserhalb_ab("ARRAY_REMOVE_AT", "Index", idx, lo, n as usize)); }
                 let v = b.cells.remove(rel as usize);
                 laenge_setzen(&mut b);
                 Ok(v)
@@ -3021,7 +3041,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let i = a_int(a, 1, fn_)?;
             let pc = b.pair_count();
             if i < 0 || i >= pc {
-                return err(format!("{}: Index {} ausserhalb [0..{}]", fn_, i, pc - 1));
+                return err(crate::argument::index_ausserhalb(fn_, "Index", i, pc.max(0) as usize));
             }
             Ok(Value::Int(if name == "physics_broad_pair_a" { b.pair_a(i as usize) } else { b.pair_b(i as usize) }))
         }
@@ -3327,7 +3347,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "phys2d_remove_joint" => {
             arity!(2);
             phys2d_h(&a[0], "PHYS2D_REMOVE_JOINT")?.borrow_mut()
-                .remove_joint(a_int(a, 1, "PHYS2D_REMOVE_JOINT")?);
+                .remove_joint(a_int(a, 1, "PHYS2D_REMOVE_JOINT")?)?;
             Ok(Value::Nil)
         }
         #[cfg(feature = "physik")]
@@ -4631,16 +4651,20 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let (easing, kurve) = match a.get(3) {
                 None => ("linear".to_string(), None),
                 Some(v) if crate::value::Rueckruf::aus_wert(v).is_some() => ("funktion".to_string(), Some(v.clone())),
-                Some(Value::Str(s)) => (s.to_lowercase(), None),
+                // Dieselbe Tafel wie die Ton-Fades (argument::KURVEN): "in"
+                // ist in_quad. Mit Vorschlag: "out_bonce" ist fast immer
+                // "out_bounce" (Bericht 3, E3).
+                Some(Value::Str(s)) => match crate::argument::kurve(&fn_, s) {
+                    Ok(k) => (k.to_string(), None),
+                    Err(e) => {
+                        let w = s.trim().to_lowercase();
+                        return err(format!("{}{}", e, crate::aehnlich::hinweis_klein(&w, EASINGS.split(", "))));
+                    }
+                },
                 Some(v) => return err(format!("{}: die Kurve ist ein Name wie \"out_quad\" oder eine Funktion, nicht {}",
                                               name.to_uppercase(), v.type_name())),
             };
-            if kurve.is_none() && !is_easing(&easing) {
-                // Mit Vorschlag: "out_bonce" ist fast immer "out_bounce".
-                let namen = EASINGS.split(", ");
-                return err(format!("{}: unbekanntes easing '{}'.{} Alle Kurven nennt TWEEN_EASINGS()",
-                                   fn_, easing, crate::aehnlich::hinweis_klein(&easing, namen)));
-            }
+            debug_assert!(kurve.is_some() || is_easing(&easing));
             Ok(Value::Tween(Rc::new(RefCell::new(TweenObj { start, end, duration, easing, start_ms: now_ms(), paused_at: None, mode: mode.to_string(), kurve }))))
         }
         "tween_value" => {
@@ -4802,7 +4826,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let path = a_text(a, 0, "JSON_LOAD")?;
             let kod = match a.get(1) { Some(v) => Some(need_str(v, "JSON_LOAD")?), None => None };
             let text = text_lesen(path, kod, "JSON_LOAD")?;
-            let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("JSON_LOAD: {}: {}", path, json_fehler_text(&e)))?;
+            let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("JSON_LOAD: '{}': {}", path, json_fehler_text(&e)))?;
             Ok(json_wert(v))
         }
         "json_stringify" => { arity!(1); Ok(Value::str_rc(serde_json::to_string(&*json_h(&a[0], "JSON_STRINGIFY")?.borrow()).unwrap_or_default())) }
@@ -4831,11 +4855,12 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "json_get_int_or" | "json_get_float_or" | "json_get_string_or" | "json_get_bool_or" => {
             arity!(3);
             let f = name.to_uppercase();
+            let vorgabe = vorgabe_typ(name, a, 2, &f)?;
             let da = { let h = json_h(&a[0], &f)?.borrow(); json_try_resolve(&h, a_text(a, 1, &f)?).is_some() };
-            if !da { return Ok(a[2].clone()); }
+            if !da { return Ok(vorgabe); }
             match call_builtin(name.trim_end_matches("_or"), &a[..2]) {
                 Some(Ok(v)) => Ok(v),
-                _ => Ok(a[2].clone()),
+                _ => Ok(vorgabe),
             }
         }
         "json_has" => {
@@ -5082,7 +5107,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "astar_path_x" | "astar_path_y" => {
             let f = name.to_uppercase();
             arity!(2); let g = astar_h(&a[0], &f)?.borrow(); let idx = a_int(a, 1, &f)?;
-            if idx < 0 || idx as usize >= g.path_len() { return err(format!("{}: Index {} ausserhalb [0..{}]", name.to_uppercase(), idx, g.path_len() as i64 - 1)); }
+            if idx < 0 || idx as usize >= g.path_len() { return err(crate::argument::index_ausserhalb(&name.to_uppercase(), "Index", idx, g.path_len())); }
             Ok(Value::Int(if name == "astar_path_x" { g.path_x(idx as usize) } else { g.path_y(idx as usize) } as i64))
         }
         "astar_path_cost" => { arity!(1); Ok(Value::Float(astar_h(&a[0], "ASTAR_PATH_COST")?.borrow().path_cost())) }
@@ -5350,7 +5375,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "ecs_destroy" => { arity!(2); Ok(Value::Bool(ecs_h(&a[0], "ECS_DESTROY")?.borrow_mut().destroy(a_int(a, 1, "ECS_DESTROY")?))) }
         "ecs_alive" => { arity!(2); Ok(Value::Bool(ecs_h(&a[0], "ECS_ALIVE")?.borrow().alive(a_int(a, 1, "ECS_ALIVE")?))) }
         "ecs_count" => { arity!(1); Ok(Value::Int(ecs_h(&a[0], "ECS_COUNT")?.borrow().count() as i64)) }
-        "ecs_add_int" => { arity!(4); let v = match &a[3] { Value::Int(i) => Value::Int(*i), _ => return err("ECS_ADD_INT: erwartet value (INTEGER)") }; ecs_set(&a[0], &a[1], &a[2], v, "ECS_ADD_INT") }
+        "ecs_add_int" => { arity!(4); let v = Value::Int(a_int(a, 3, "ECS_ADD_INT")?); ecs_set(&a[0], &a[1], &a[2], v, "ECS_ADD_INT") }
         "ecs_add_float" => { arity!(4); let v = Value::Float(a_num(a, 3, "ECS_ADD_FLOAT")?); ecs_set(&a[0], &a[1], &a[2], v, "ECS_ADD_FLOAT") }
         "ecs_add_string" => { arity!(4); let v = Value::str_rc(a_text(a, 3, "ECS_ADD_STRING")?); ecs_set(&a[0], &a[1], &a[2], v, "ECS_ADD_STRING") }
         "ecs_add_bool" => { arity!(4); let v = Value::Bool(a_boolean(a, 3, "ECS_ADD_BOOL")?); ecs_set(&a[0], &a[1], &a[2], v, "ECS_ADD_BOOL") }
@@ -5362,10 +5387,10 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "ecs_get_float" => { arity!(3); let v = ecs_get_v(&a, "ECS_GET_FLOAT")?; if is_num(&v) { Ok(Value::Float(as_f64(&v))) } else { err("ECS_GET_FLOAT: Component ist nicht Zahl") } }
         "ecs_get_string" => { arity!(3); match ecs_get_v(&a, "ECS_GET_STRING")? { Value::Str(s) => Ok(Value::Str(s)), _ => err("ECS_GET_STRING: Component ist nicht STRING") } }
         "ecs_get_bool" => { arity!(3); match ecs_get_v(&a, "ECS_GET_BOOL")? { Value::Bool(b) => Ok(Value::Bool(b)), _ => err("ECS_GET_BOOL: Component ist nicht BOOLEAN") } }
-        "ecs_get_or_int" => { arity!(4); match ecs_or(&a, &name.to_uppercase())? { Some(Value::Int(i)) => Ok(Value::Int(i)), _ => Ok(a[3].clone()) } }
-        "ecs_get_or_float" => { arity!(4); match ecs_or(&a, &name.to_uppercase())? { Some(v) if is_num(&v) => Ok(Value::Float(as_f64(&v))), _ => Ok(a[3].clone()) } }
-        "ecs_get_or_string" => { arity!(4); match ecs_or(&a, &name.to_uppercase())? { Some(Value::Str(s)) => Ok(Value::Str(s)), _ => Ok(a[3].clone()) } }
-        "ecs_get_or_bool" => { arity!(4); match ecs_or(&a, &name.to_uppercase())? { Some(Value::Bool(b)) => Ok(Value::Bool(b)), _ => Ok(a[3].clone()) } }
+        "ecs_get_or_int" => { arity!(4); let vorgabe = vorgabe_typ(name, a, 3, &name.to_uppercase())?; match ecs_or(&a, &name.to_uppercase())? { Some(Value::Int(i)) => Ok(Value::Int(i)), _ => Ok(vorgabe) } }
+        "ecs_get_or_float" => { arity!(4); let vorgabe = vorgabe_typ(name, a, 3, &name.to_uppercase())?; match ecs_or(&a, &name.to_uppercase())? { Some(v) if is_num(&v) => Ok(Value::Float(as_f64(&v))), _ => Ok(vorgabe) } }
+        "ecs_get_or_string" => { arity!(4); let vorgabe = vorgabe_typ(name, a, 3, &name.to_uppercase())?; match ecs_or(&a, &name.to_uppercase())? { Some(Value::Str(s)) => Ok(Value::Str(s)), _ => Ok(vorgabe) } }
+        "ecs_get_or_bool" => { arity!(4); let vorgabe = vorgabe_typ(name, a, 3, &name.to_uppercase())?; match ecs_or(&a, &name.to_uppercase())? { Some(Value::Bool(b)) => Ok(Value::Bool(b)), _ => Ok(vorgabe) } }
         "ecs_query" => { arity!(2); Ok(int_array(ecs_h(&a[0], "ECS_QUERY")?.borrow().query(&[a_text(a, 1, "ECS_QUERY")?]))) }
         "ecs_query2" => { arity!(3); Ok(int_array(ecs_h(&a[0], "ECS_QUERY2")?.borrow().query(&[a_text(a, 1, "Q")?, a_text(a, 2, "Q")?]))) }
         "ecs_query3" => { arity!(4); Ok(int_array(ecs_h(&a[0], "ECS_QUERY3")?.borrow().query(&[a_text(a, 1, "Q")?, a_text(a, 2, "Q")?, a_text(a, 3, "Q")?]))) }
@@ -6042,7 +6067,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
 }
 
 fn ecs_h<'a>(v: &'a Value, fn_: &str) -> Result<&'a Rc<RefCell<crate::ecs::World>>, String> {
-    match v { Value::Ecs(w) => Ok(w), _ => Err(format!("{}: erwartet ECS_WORLD", fn_)) }
+    match v { Value::Ecs(w) => Ok(w), _ => Err(crate::argument::erwartet(fn_, "ECS_WORLD", None, v)) }
 }
 fn ecs_set(w: &Value, ent: &Value, name: &Value, value: Value, fn_: &str) -> R {
     let ent = need_int(ent, fn_)?;
@@ -6177,11 +6202,11 @@ fn fnv1a64(data: &[u8]) -> u64 {
 }
 
 fn psys<'a>(v: &'a Value, fn_: &str) -> Result<&'a Rc<RefCell<ParticleSys>>, String> {
-    match v { Value::Particles(p) => Ok(p), _ => Err(format!("{}: erwartet PARTICLE_SYSTEM", fn_)) }
+    match v { Value::Particles(p) => Ok(p), _ => Err(crate::argument::erwartet(fn_, "PARTICLE_SYSTEM", None, v)) }
 }
 
 pub(crate) fn chart_h<'a>(v: &'a Value, fn_: &str) -> Result<&'a Rc<RefCell<crate::chart::ChartObj>>, String> {
-    match v { Value::Chart(c) => Ok(c), _ => Err(format!("{}: erwartet CHART", fn_)) }
+    match v { Value::Chart(c) => Ok(c), _ => Err(crate::argument::erwartet(fn_, "CHART", None, v)) }
 }
 
 pub(crate) fn rng_uniform(a: f64, b: f64) -> f64 {
@@ -6195,21 +6220,21 @@ fn rng_randint(a: i32, b: i32) -> i32 {
 }
 
 fn astar_h<'a>(v: &'a Value, fn_: &str) -> Result<&'a Rc<RefCell<crate::astar::AStarGrid>>, String> {
-    match v { Value::AStar(g) => Ok(g), _ => Err(format!("{}: erwartet ASTAR_GRID", fn_)) }
+    match v { Value::AStar(g) => Ok(g), _ => Err(crate::argument::erwartet(fn_, "ASTAR_GRID", None, v)) }
 }
 
 fn broad_h<'a>(v: &'a Value, fn_: &str) -> Result<&'a Rc<RefCell<crate::physics::BroadPhase>>, String> {
-    match v { Value::PhysicsBroad(b) => Ok(b), _ => Err(format!("{}: erwartet PHYSICS_BROAD", fn_)) }
+    match v { Value::PhysicsBroad(b) => Ok(b), _ => Err(crate::argument::erwartet(fn_, "PHYSICS_BROAD", None, v)) }
 }
 
 #[cfg(feature = "physik")]
 fn phys3d_h<'a>(v: &'a Value, fn_: &str) -> Result<&'a Rc<RefCell<crate::physics3d::Phys3dWorld>>, String> {
-    match v { Value::Phys3d(w) => Ok(w), _ => Err(format!("{}: erwartet PHYS_WORLD", fn_)) }
+    match v { Value::Phys3d(w) => Ok(w), _ => Err(crate::argument::erwartet(fn_, "PHYS_WORLD", None, v)) }
 }
 
 #[cfg(feature = "physik")]
 fn phys2d_h<'a>(v: &'a Value, fn_: &str) -> Result<&'a Rc<RefCell<crate::physics2d::Phys2dWorld>>, String> {
-    match v { Value::Phys2d(w) => Ok(w), _ => Err(format!("{}: erwartet PHYS2D_WORLD", fn_)) }
+    match v { Value::Phys2d(w) => Ok(w), _ => Err(crate::argument::erwartet(fn_, "PHYS2D_WORLD", None, v)) }
 }
 
 /// Wie `phys2d_koerper`: eine Koerpernummer, die es nicht gibt, ist ein
@@ -6219,7 +6244,7 @@ fn phys2d_h<'a>(v: &'a Value, fn_: &str) -> Result<&'a Rc<RefCell<crate::physics
 fn phys3d_koerper(w: &crate::physics3d::Phys3dWorld, v: &Value, fn_: &str) -> Result<i64, String> {
     let idx = need_int(v, fn_)?;
     if w.gibt_es(idx) { return Ok(idx); }
-    Err(format!("{}: einen Koerper {} gibt es nicht -- nie angelegt oder mit PHYS3D_BODY_FREE entfernt", fn_, idx))
+    Err(koerper_fehlt(fn_, idx, w.je_angelegt(idx), "PHYS3D_BODY_FREE"))
 }
 
 /// Die Nummer eines Koerpers, den es gibt -- sonst eine Meldung statt der
@@ -6228,7 +6253,20 @@ fn phys3d_koerper(w: &crate::physics3d::Phys3dWorld, v: &Value, fn_: &str) -> Re
 fn phys2d_koerper(w: &crate::physics2d::Phys2dWorld, v: &Value, fn_: &str) -> Result<i64, String> {
     let idx = need_int(v, fn_)?;
     if w.gibt_es(idx) { return Ok(idx); }
-    Err(format!("{}: einen Koerper {} gibt es nicht -- nie angelegt oder mit PHYS2D_BODY_FREE entfernt (PHYS2D_BODY_EXISTS fragt danach)", fn_, idx))
+    Err(koerper_fehlt(fn_, idx, w.je_angelegt(idx), "PHYS2D_BODY_FREE"))
+}
+
+/// Ein Koerper, den es nicht (mehr) gibt -- nach der Handle-Regel getrennt:
+/// entfernt („wurde mit … entfernt“) oder nie angelegt („gibt es in dieser
+/// Welt nicht“, wie PHYS2D_BODY_FREE einer fremden Nummer). Bis 2026.54 ein
+/// Satz fuer beides und ein dritter beim Entfernen (Bericht 3, D12).
+#[cfg(feature = "physik")]
+fn koerper_fehlt(fn_: &str, idx: i64, angelegt: bool, frei: &str) -> String {
+    if angelegt {
+        format!("{}: der Koerper {} wurde mit {} entfernt", fn_, idx, frei)
+    } else {
+        format!("{}: einen Koerper {} gibt es in dieser Welt nicht", fn_, idx)
+    }
 }
 
 fn astar_xy(g: &crate::astar::AStarGrid, x: &Value, y: &Value, fn_: &str) -> Result<(), String> {
@@ -6709,7 +6747,7 @@ pub(crate) fn elemente_pruefen(fn_: &str, n: i64) -> Result<(), String> {
 }
 
 pub(crate) fn buf_h<'a>(v: &'a Value, fn_: &str) -> Result<&'a Rc<RefCell<Vec<u8>>>, String> {
-    match v { Value::Buffer(b) => Ok(b), _ => Err(format!("{}: erwartet BUFFER", fn_)) }
+    match v { Value::Buffer(b) => Ok(b), _ => Err(crate::argument::erwartet(fn_, "BUFFER", None, v)) }
 }
 
 pub(crate) fn neuer_buffer(bytes: Vec<u8>) -> Value {
@@ -6814,7 +6852,7 @@ fn zahl_breite(name: &str) -> usize {
 }
 
 fn tween_h<'a>(v: &'a Value, fn_: &str) -> Result<&'a Rc<RefCell<TweenObj>>, String> {
-    match v { Value::Tween(t) => Ok(t), _ => Err(format!("{}: erwartet TWEEN", fn_)) }
+    match v { Value::Tween(t) => Ok(t), _ => Err(crate::argument::erwartet(fn_, "TWEEN", None, v)) }
 }
 
 /// Zeitbasis der Tweens -- dieselbe monotone Uhr wie MILLIS. Mit der
@@ -7241,6 +7279,18 @@ fn ray_circle(rx: f64, ry: f64, dx: f64, dy: f64, cx: f64, cy: f64, cr: f64) -> 
     t1.max(0.0)
 }
 
+/// Ziffern einer Basis (16, 8, 2) als 64-Bit-Muster -- EINE Regel fuer das
+/// Literal (`lexer::radix_i64`), VAL, ISNUMERIC/TRYVAL und INPUT:
+/// `&HFFFFFFFFFFFFFFFF` ist -1 (Zweierkomplement), mehr als 64 Bit sind
+/// None. Bis 2026.54 hoerte VAL beim Ueberlauf still nach 15 Ziffern auf
+/// (`VAL("&HFFFFFFFFFFFFFFFF")` = 1152921504606846975) und ISNUMERIC sagte
+/// FALSE (Bericht 3, C3).
+pub(crate) fn ziffern_muster(ziffern: &str, basis: u32) -> Option<i64> {
+    let z: String = ziffern.chars().filter(|c| *c != '_').collect();
+    if z.is_empty() { return None; }
+    u64::from_str_radix(&z, basis).ok().map(|v| v as i64)
+}
+
 /// Map-Wert-Coercion (`_coerce_map_value`).
 /// `VAL(text)` wie in klassischem BASIC: die Zahl AM ANFANG des Textes
 /// (`VAL("3 Aepfel")` = 3, `VAL("1e3")` = 1000.0), `&H`/`&O`/`&B` und
@@ -7264,24 +7314,22 @@ pub(crate) fn val_lesen(text: &str) -> Value {
         }
     } else { None };
     if let Some(b) = basis {
-        let mut n: i64 = 0;
         let mut j = i + 2;
-        let mut stellen = 0;
-        while j < t.len() {
-            match t[j].to_digit(b) {
-                Some(d) => {
-                    n = match n.checked_mul(b as i64).and_then(|x| x.checked_add(d as i64)) {
-                        Some(x) => x,
-                        None => break,
-                    };
-                    stellen += 1;
+        while j < t.len() && (t[j].is_digit(b) || t[j] == '_') { j += 1; }
+        let ziffern: String = t[i + 2..j].iter().collect();
+        if ziffern.chars().any(|c| c != '_') {
+            // Wie das Literal: ein 64-Bit-Muster. Mehr als 64 Bit sind keine
+            // Ganzzahl -- dann die Kommazahl des Betrags, wie bei zu langen
+            // Dezimalzahlen, nie still ein Bruchstueck.
+            return match ziffern_muster(&ziffern, b) {
+                Some(n) => Value::Int(if neg { n.wrapping_neg() } else { n }),
+                None => {
+                    let f = ziffern.chars().filter(|c| *c != '_')
+                        .fold(0.0f64, |acc, c| acc * b as f64 + c.to_digit(b).unwrap_or(0) as f64);
+                    Value::Float(if neg { -f } else { f })
                 }
-                None if t[j] == '_' => {}
-                None => break,
-            }
-            j += 1;
+            };
         }
-        if stellen > 0 { return Value::Int(if neg { -n } else { n }); }
         // "0b" ohne Ziffern dahinter: dann ist es die Zahl 0 mit Rest.
     }
     let anfang = i;
@@ -7306,8 +7354,11 @@ pub(crate) fn val_lesen(text: &str) -> Value {
         let f = zahl.parse::<f64>().unwrap_or(0.0);
         Value::Float(if neg { -f } else { f })
     } else {
-        match zahl.parse::<i64>() {
-            Ok(n) => Value::Int(if neg { -n } else { n }),
+        // Mit Vorzeichen lesen: "-9223372036854775808" ist eine Ganzzahl
+        // (bis 2026.54 lief der Betrag ueber und es wurde eine Kommazahl).
+        let mit = if neg { format!("-{}", zahl) } else { zahl.clone() };
+        match mit.parse::<i64>() {
+            Ok(n) => Value::Int(n),
             // Zu gross fuer INTEGER: als Kommazahl statt still 0.
             Err(_) => {
                 let f = zahl.parse::<f64>().unwrap_or(0.0);
@@ -7323,11 +7374,36 @@ pub(crate) fn coerce_map_value(v: &Value, vt: &str, ctx: &str) -> R {
     crate::vm::coerce(v.clone(), vt, ctx)
 }
 
+/// MIN/MAX/CLAMP liefern einen der Werte -- seine Art folgt den ARGUMENTEN,
+/// nicht dem Gewinner: ist eins eine Kommazahl, ist das Ergebnis FLOAT.
+/// Bis 2026.54 war `MAX(1, 2.0)` FLOAT, `MAX(3, 2.0)` INTEGER (Bericht 3, C5)
+/// -- derselbe Grund, aus dem `/` seit 2026-09 immer FLOAT liefert.
+fn typ_der_argumente(w: Value, a: &[Value]) -> Value {
+    if a.iter().any(|v| matches!(v, Value::Float(_))) {
+        if let Value::Int(i) = w { return Value::Float(i as f64); }
+    }
+    w
+}
+
+/// Die Vorgabe eines typisierten `…_GET_<TYP>_OR`, gelesen mit dem Leser
+/// seines Typs -- EINE Regel fuer JSON, ECS, SCENE und SAVE. Bis 2026.54
+/// pruefte nur SAVE: `JSON_GET_INT_OR(j, "x", "text")` lieferte einen Text
+/// (Bericht 3, E1). Der Typ steht im Namen (`_int_`, `_float_`, `_string_`,
+/// `_bool_`).
+pub(crate) fn vorgabe_typ(name: &str, a: &[Value], i: usize, fn_: &str) -> Result<Value, String> {
+    let n = name.to_ascii_lowercase();
+    Ok(if n.contains("_int") { Value::Int(a_int(a, i, fn_)?) }
+       else if n.contains("_float") { Value::Float(a_num(a, i, fn_)?) }
+       else if n.contains("_string") { Value::str_rc(a_text(a, i, fn_)?) }
+       else if n.contains("_bool") { Value::Bool(a_boolean(a, i, fn_)?) }
+       else { a.get(i).cloned().unwrap_or(Value::Nil) })
+}
+
 /// Ordering fuer SORT (homogene Arrays).
 fn cmp_value(x: &Value, y: &Value) -> std::cmp::Ordering {
     use std::cmp::Ordering::Equal;
     if is_num(x) && is_num(y) {
-        as_f64(x).partial_cmp(&as_f64(y)).unwrap_or(Equal)
+        crate::value::zahl_ordnung(x, y).unwrap_or(Equal)
     } else if let (Value::Str(a), Value::Str(b)) = (x, y) {
         a.as_ref().cmp(b.as_ref())
     } else {

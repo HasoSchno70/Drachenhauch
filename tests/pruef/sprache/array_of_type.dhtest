@@ -71,7 +71,7 @@ alle = [NEW Hund(), NEW Katze()]
 DIM katzen AS ARRAY OF Katze
 katzen = ARRAY_OF_TYPE(alle, Hund)
 --- fehler
-Zuweisung an 'katzen': Erwartet ARRAY OF KATZE, erhalten ARRAY OF HUND
+Zuweisung an 'katzen': erwartet ARRAY OF KATZE, erhalten ARRAY OF HUND
 
 === werttypen aus einem gemischten feld
 DIM gemischt AS ARRAY OF ANY
@@ -197,7 +197,7 @@ alle = [NEW Hund()]
 DIM n AS INTEGER
 n = ARRAY_OF_TYPE(alle, Hund)
 --- fehler
-Erwartet INTEGER, erhalten ARRAY
+erwartet INTEGER, erhalten ARRAY
 
 === auf englisch
 DIM s AS STRING
@@ -215,7 +215,7 @@ q = q + "DIM alle AS ARRAY OF Tier" + CHR$(10) + "DIM n AS INTEGER" + CHR$(10) +
 DIM r AS STRING
 r = CODE_CHECK$(q)
 PRINT INSTR(r, "rechts steht ARRAY OF HUND") >= 0
-PRINT INSTR(r, "'Erwartet INTEGER, erhalten ARRAY'") >= 0
+PRINT INSTR(r, "'erwartet INTEGER, erhalten ARRAY'") >= 0
 --- erwartet
 TRUE
 TRUE

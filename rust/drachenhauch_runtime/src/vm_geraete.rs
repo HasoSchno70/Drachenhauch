@@ -113,6 +113,7 @@ impl<'p> Vm<'p> {
                 let g = self.gfx.as_mut().unwrap();
                 let bild = g.image_new(video.breite as i32, video.hoehe as i32, Some(0))?;
                 g.image_punkte_setzen(bild, &video.rgba)?;
+                g.bild_besitzer_setzen(bild, "VIDEO_FREE");
                 let geschrieben = video.bild_nr;
                 self.videos.push(Some(VideoZustand {
                     video, bild, zeit: 0.0, spielt: false, schleife: false, fertig: false,
@@ -180,8 +181,9 @@ impl<'p> Vm<'p> {
                 }
                 Value::Nil
             }
-            "video_playing" => { let i = self.video_z(a, "VIDEO_PLAYING")?; Value::Bool(self.videos[i].as_ref().unwrap().spielt) }
-            "video_done" => { let i = self.video_z(a, "VIDEO_DONE")?; Value::Bool(self.videos[i].as_ref().unwrap().fertig) }
+            // Ja/Nein-Fragen: freigegeben ist FALSE (handle::zustand, Bericht 3, D9).
+            "video_playing" => Value::Bool(crate::handle::zustand(&self.videos, a_int(a, 0, "VIDEO_PLAYING")?, "VIDEO_PLAYING", "VIDEO")?.is_some_and(|z| z.spielt)),
+            "video_done" => Value::Bool(crate::handle::zustand(&self.videos, a_int(a, 0, "VIDEO_DONE")?, "VIDEO_DONE", "VIDEO")?.is_some_and(|z| z.fertig)),
             "video_position" => { let i = self.video_z(a, "VIDEO_POSITION")?; Value::Float(self.videos[i].as_ref().unwrap().zeit) }
             "video_duration" => { let i = self.video_z(a, "VIDEO_DURATION")?; Value::Float(self.videos[i].as_ref().unwrap().video.dauer) }
             "video_width" => { let i = self.video_z(a, "VIDEO_WIDTH")?; Value::Int(self.videos[i].as_ref().unwrap().video.breite as i64) }
@@ -194,7 +196,7 @@ impl<'p> Vm<'p> {
                 if Self::schon_frei(&self.videos, a_int(a, 0, "VIDEO_FREE")?) { return Ok(Some(Value::Nil)); }
                 let i = self.video_z(a, "VIDEO_FREE")?;
                 let z = self.videos[i].take().unwrap();
-                if let Some(g) = self.gfx.as_mut() { let _ = g.image_free(z.bild); }
+                if let Some(g) = self.gfx.as_mut() { let _ = g.bild_freigeben_durch(z.bild, "VIDEO_FREE"); }
                 Value::Nil
             }
             _ => return Ok(None),
@@ -779,8 +781,10 @@ impl<'p> Vm<'p> {
         let (alt_bild, alt_mass) = (z.bild, z.mass);
         let g = self.gfx.as_mut().ok_or("WEBCAM: kein Bild ohne Grafik")?;
         let bild = if alt_bild >= 0 && alt_mass == (b, h) { alt_bild } else {
-            if alt_bild >= 0 { let _ = g.image_free(alt_bild); }
-            g.image_new(b as i32, h as i32, Some(0))?
+            if alt_bild >= 0 { let _ = g.bild_freigeben_durch(alt_bild, "WEBCAM_CLOSE"); }
+            let neu = g.image_new(b as i32, h as i32, Some(0))?;
+            g.bild_besitzer_setzen(neu, "WEBCAM_CLOSE");
+            neu
         };
         let r = g.image_punkte_setzen(bild, &px);
         let z = self.webcams[i].as_mut().unwrap();
@@ -823,6 +827,7 @@ impl<'p> Vm<'p> {
                 let g = self.gfx.as_mut().ok_or("WEBCAM_OPEN: kein Bild ohne Grafik")?;
                 let (mb, mh) = (mass.0.max(1), mass.1.max(1));
                 let bild = g.image_new(mb as i32, mh as i32, Some(0))?;
+                g.bild_besitzer_setzen(bild, "WEBCAM_CLOSE");
                 self.webcams.push(Some(WebcamZustand { kamera, bild, mass: (mb, mh), px: Vec::new() }));
                 Value::Int((self.webcams.len() - 1) as i64)
             }
@@ -830,7 +835,7 @@ impl<'p> Vm<'p> {
                 if Self::schon_frei(&self.webcams, a_int(a, 0, "WEBCAM_CLOSE")?) { return Ok(Some(Value::Nil)); }
                 let i = self.webcam_z(a, "WEBCAM_CLOSE")?;
                 if let Some(z) = self.webcams[i].take() {
-                    if let Some(g) = self.gfx.as_mut() { let _ = g.image_free(z.bild); }
+                    if let Some(g) = self.gfx.as_mut() { let _ = g.bild_freigeben_durch(z.bild, "WEBCAM_CLOSE"); }
                 }
                 Value::Nil
             }
