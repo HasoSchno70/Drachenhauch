@@ -453,7 +453,10 @@ fn process_inner(
                 if kandidat.is_file() { joined = kandidat; break; }
             }
         }
-        let exists = joined.exists();
+        // Nur eine DATEI wird eingefuegt: ein Ordner gleichen Namens (das
+        // Cargo-Projekt eines eigenen Moduls neben dem Programm, ein Ordner
+        // `json`) brach bis 2026.55 mit "Zugriff verweigert" ab.
+        let exists = joined.is_file();
         // Resolve (wie Python `.resolve()`) fuer den seen-Schluessel -- nur
         // sinnvoll, wenn die Datei existiert.
         let canon = if exists {
@@ -618,6 +621,19 @@ mod tests {
         assert!(typen.contains("json_handle") && typen.contains("j_handle"));
         assert_eq!(aliase, vec![("j".to_string(), "json".to_string())]);
         assert!(module.contains("json"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Ein ORDNER gleichen Namens neben dem Programm ist keine Datei: das
+    /// eingebaute Modul gilt weiter (bis 2026.55 "Zugriff verweigert" --
+    /// `dhrt modul neu demo` legt genau so einen Ordner neben das Programm).
+    #[test]
+    fn ordner_gleichen_namens_ist_keine_datei() {
+        let d = ordner("ordner");
+        std::fs::create_dir_all(d.join("json")).unwrap();
+        let (text, imports, _, _) = process("IMPORT \"json\"", &d).unwrap();
+        assert_eq!(text, "' === IMPORT MODULE json ===");
+        assert_eq!(imports, vec![("json".to_string(), None)]);
         let _ = std::fs::remove_dir_all(&d);
     }
 
