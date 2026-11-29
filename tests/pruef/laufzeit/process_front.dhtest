@@ -17,13 +17,13 @@ FOR i = 1 TO 300
     IF NOT PROCESS_RUNNING(p) THEN BREAK
     SLEEP(50)
 NEXT
-' Ein Rechner ohne OpenGL (die Windows-Laeufer der CI mal so, mal so) gibt
-' dem Kind kein Fenster -- dann ist hier nichts zu pruefen.
+' Ein Rechner ohne OpenGL (die Windows-Laeufer der CI mal so, mal so) oder
+' ein Bau ohne Grafik gibt dem Kind kein Fenster -- dann ist hier nichts zu
+' pruefen. Die Meldung des Kindes geht in die Ausgabe; `dhrt test` erkennt
+' sie dort und ueberspringt den Fall nach EINER Regel fuer alle Arten
+' (bis 2026.54 kannte diese Weiche nur "Kein Fenster", Bericht 3, A4).
 fehler = fehler + PROCESS_ERR$(p)
-IF NOT gefunden AND INSTR(fehler, "Kein Fenster") >= 0 THEN
-    PRINT "UEBERSPRINGEN: das Kind bekommt kein Fenster"
-    END
-END IF
+IF NOT gefunden THEN PRINT TRIM$(fehler)
 PRINT "gefunden "; gefunden
 PROCESS_KILL(p)
 PRINT "nach dem ende "; PROCESS_FRONT(p)

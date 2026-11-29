@@ -586,11 +586,81 @@ pub const KEIN_FENSTER: &[&str] = &[
     "does not appear to support OpenGL",
     "Failed to initialize Window",
     "Failed to initialize platform",
+];
+
+/// Meldungen einer Maschine ohne Tonausgabe -- dieselbe Regel wie
+/// [`KEIN_FENSTER`], aber mit eigenem Grund in der Bilanz (bis 2026.54 hiess
+/// auch das "kein Fenster moeglich", Bericht 3, A4).
+pub const KEIN_TON: &[&str] = &[
     "NoDefaultOutputDevice",
     // Kira/cpal ohne Tonausgabe unter Linux (GitHubs Laeufer, 2026-11-06):
     // ALSA meldet dort kein Standardgeraet, sondern ein nicht verfuegbares.
     "Audio-Geraet konnte nicht initialisiert werden",
 ];
+
+/// Die Features, die einem Lauf mit `DHRT_NO_GRAPHICS=1` fehlen duerfen --
+/// so heissen sie in der Meldung „(ohne grafik gebaut)“ (`bau::FEATURES`).
+/// Ein Fall, dem ein ANDERES Feature fehlt (seriell, netz ...), ist auch
+/// dort falsch: die Featureliste der CI soll nicht still schrumpfen koennen.
+const OHNE_GRAFIK_FEHLT: &[&str] = &["grafik", "grafik (OpenGL ES)", "dialoge", "video",
+                                    "graphics", "dialogs"];
+
+/// Ist die Zeile die Warnung beim IMPORT eines Moduls, das hier fehlt
+/// („Modul 'x' gibt es in dieser Laufzeit nicht …“, `bau::import_warnung`)?
+fn ist_import_warnung(z: &str) -> bool {
+    z.contains("Modul '") || z.contains("Module '")
+}
+
+/// Das Feature einer Laufzeitmeldung „NAME: gibt es in dieser Laufzeit nicht
+/// (ohne X gebaut)“ (auch englisch, auch die Formen von ffi und Paketen).
+/// Die Warnung beim IMPORT zaehlt hier NICHT (siehe `fehlt_erlaubt`).
+pub fn fehlendes_feature(zeile: &str) -> Option<&str> {
+    let z = zeile.trim();
+    if ist_import_warnung(z) { return None; }
+    feature_in(z)
+}
+
+fn feature_in(z: &str) -> Option<&str> {
+    for (vor, nach) in [("in dieser Laufzeit nicht (ohne ", " gebaut)"),
+                        ("in this runtime (built without ", ")")] {
+        if let Some(i) = z.find(vor) {
+            let rest = &z[i + vor.len()..];
+            if let Some(j) = rest.find(nach) { return Some(&rest[..j]); }
+        }
+    }
+    None
+}
+
+/// Steht in der Ausgabe ein fehlender Befehl, dessen Feature diesem Lauf
+/// fehlen darf? Nur mit `DHRT_NO_GRAPHICS` -- sonst ist nichts erlaubt.
+/// `warnung`: auch die Warnung beim IMPORT eines Grafik-Moduls zaehlt. Das
+/// gilt nur am ERGEBNIS (ein sonst falscher Fall): ein Kind, das `gui` oder
+/// `imgfx` importiert, gibt die Warnung mit aus, und der Vergleich seiner
+/// Ausgabe stimmt dann nicht. Ein Fall, der nur importiert und sonst stimmt,
+/// laeuft -- bis 2026.54 wurde jeder Fall mit irgendeiner Warnung
+/// uebersprungen, auch ein falscher, auch fuer seriell oder netz (Bericht 3,
+/// A1).
+fn fehlt_erlaubt(ohne_grafik: bool, stdout: &str, stderr: &str, warnung: bool) -> Option<String> {
+    if !ohne_grafik { return None; }
+    stderr.lines().chain(stdout.lines())
+        .filter_map(|z| if warnung && ist_import_warnung(z) { feature_in(z.trim()) } else { fehlendes_feature(z) })
+        .map(|f| f.to_lowercase())
+        .find(|f| OHNE_GRAFIK_FEHLT.contains(&f.as_str()))
+        .map(|f| format!("ohne {} gebaut", f))
+}
+
+/// Warum der Lauf hier nicht pruefbar ist -- an Meldungen erkannt, die es
+/// nur auf einer Maschine ohne Bildschirm, ohne Tonausgabe oder in einem Bau
+/// ohne Grafik gibt. EINE Regel fuer alle drei Arten (Bericht 3, A4).
+fn nicht_pruefbar(stdout: &str, stderr: &str, ohne_grafik: bool, warnung: bool) -> Option<String> {
+    if let Some(m) = KEIN_FENSTER.iter().find(|m| stderr.contains(*m) || stdout.contains(*m)) {
+        return Some(format!("kein Fenster moeglich ({})", m));
+    }
+    if let Some(m) = KEIN_TON.iter().find(|m| stderr.contains(*m) || stdout.contains(*m)) {
+        return Some(format!("keine Tonausgabe ({})", m));
+    }
+    fehlt_erlaubt(ohne_grafik, stdout, stderr, warnung)
+}
 
 #[derive(PartialEq, Clone, Copy)]
 enum Abschnitt { Quelle, Erwartet, Enthaelt, Fehler, Datei, Verzeichnis, Umgebung, Bild, Ton, Eingabe, Argumente, Stderr, Inhalt, Nachher, Vorher, Zwischen, Nochmal, Einschub, Ersetzen }
@@ -970,8 +1040,8 @@ fn unterschied(erwartet: &str, ist: &str) -> String {
 pub fn bewerten(fall: &Fall, code: i32, stdout: &str, stderr: &str, ohne_grafik: bool) -> Ergebnis {
     let e = bewerten_roh(fall, code, stdout, stderr, ohne_grafik);
     if matches!(e, Ergebnis::Fehl(_)) {
-        if let Some(m) = KEIN_FENSTER.iter().find(|m| stderr.contains(*m) || stdout.contains(*m)) {
-            return Ergebnis::Uebersprungen(format!("kein Fenster moeglich ({})", m));
+        if let Some(grund) = nicht_pruefbar(stdout, stderr, ohne_grafik, true) {
+            return Ergebnis::Uebersprungen(grund);
         }
     }
     e
@@ -993,21 +1063,18 @@ fn bewerten_roh(fall: &Fall, code: i32, stdout: &str, stderr: &str, ohne_grafik:
     // umgekehrten Fall (Fall laeuft durch, das KIND bekam kein Fenster) faengt
     // `bewerten` am Ergebnis ab, siehe dort.
     if code != 0 {
-        if let Some(m) = KEIN_FENSTER.iter().find(|m| stderr.contains(*m) || stdout.contains(*m)) {
-            return Ergebnis::Uebersprungen(format!("kein Fenster moeglich ({})", m));
+        if let Some(grund) = nicht_pruefbar(stdout, stderr, ohne_grafik, false) {
+            return Ergebnis::Uebersprungen(grund);
         }
     }
-    // Ein Bau ohne Grafik/Audio meldet den fehlenden Befehl im Klartext -- auch
+    // Ein Bau ohne Grafik meldet den fehlenden Befehl im Klartext -- auch
     // dann, wenn das Programm die Meldung selbst faengt und AUSGIBT (`TRY ...
-    // CATCH e : PRINT e`) und mit 0 endet. Die Zeile ist unverwechselbar.
-    // Englisch heisst sie "... does not exist in this runtime" (DHRT_LANG=en).
-    // Seit 2026.54 "NAME: gibt es in dieser Laufzeit nicht (ohne grafik
-    // gebaut)" (bau.rs) -- fuer jedes fehlende Feature, vorher "... im
-    // Rust-Kern noch nicht verfuegbar".
-    let fehlt = |t: &str| t.contains("gibt es in dieser Laufzeit nicht (ohne") || t.contains("does not exist in this runtime (built without");
-    if ohne_grafik && (fehlt(stderr) || fehlt(stdout)) {
-        return Ergebnis::Uebersprungen("Build ohne Grafik".into());
-    }
+    // CATCH e : PRINT e`) und mit 0 endet. Das faengt `bewerten` am Ergebnis
+    // ab, wie ein fehlendes Fenster: nur was sonst FEHL waere, wird
+    // uebersprungen. Bis 2026.54 stand die Pruefung hier, VOR den
+    // Erwartungen, und galt fuer jedes Feature -- auf Linux und macOS lief
+    // so jeder Fall mit einer IMPORT-Warnung nie, auch ein falscher
+    // (Bericht 3, A1).
     let out = glatt(&ohne_logzeilen(stdout));
     if let Some(muster) = &fall.fehler {
         if code == 0 {
@@ -1454,7 +1521,48 @@ PRINT 1
         assert!(matches!(bewerten(f, 1, "", "SCREEN: No window possible -- there is no display", false), Ergebnis::Uebersprungen(_)));
         // der Satz seit 2026.54 (bau.rs), deutsch und englisch
         assert!(matches!(bewerten(f, 1, "", "SCREEN: gibt es in dieser Laufzeit nicht (ohne grafik gebaut)", true), Ergebnis::Uebersprungen(_)));
-        assert!(matches!(bewerten(f, 0, "VIDEO_LOAD: does not exist in this runtime (built without video)", "", true), Ergebnis::Uebersprungen(_)));
+        let mit = &parsen("=== b
+PRINT 1
+--- erwartet
+fertig
+").unwrap()[0];
+        assert!(matches!(bewerten(mit, 0, "VIDEO_LOAD: does not exist in this runtime (built without video)", "", true), Ergebnis::Uebersprungen(_)));
         assert!(matches!(bewerten(f, 1, "", "SCREEN: gibt es in dieser Laufzeit nicht (ohne grafik gebaut)", false), Ergebnis::Fehl(_)));
+    }
+
+    /// Bericht 3, A1: uebersprungen wird nur, was sonst FEHL waere, nur fuer
+    /// die Features, die dem Lauf fehlen duerfen, und nie an der Warnung
+    /// beim IMPORT.
+    #[test]
+    fn ohne_grafik_ueberspringt_nur_fehlendes_grafik_feature_am_ergebnis() {
+        let f = &parsen("=== a
+PRINT 2
+--- erwartet
+2
+").unwrap()[0];
+        let warnung = "Warnung: Modul 'serial' gibt es in dieser Laufzeit nicht (ohne seriell gebaut) -- jeder Aufruf meldet einen Fehler";
+        let gui_warnung = "x.dh:1: Warnung: Modul 'gui' gibt es in dieser Laufzeit nicht (ohne grafik gebaut)";
+        // richtige Ausgabe trotz Warnung: gruen
+        assert_eq!(bewerten(f, 0, "2", warnung, true), Ergebnis::Ok);
+        assert_eq!(bewerten(f, 0, "2", gui_warnung, true), Ergebnis::Ok);
+        // falsche Ausgabe mit der Warnung eines Moduls, das nicht an der
+        // Grafik haengt: FEHL; mit der eines Grafik-Moduls: uebersprungen
+        // (die Warnung steht oft in der verglichenen Ausgabe eines Kindes)
+        assert!(matches!(bewerten(f, 0, "3", warnung, true), Ergebnis::Fehl(_)));
+        assert_eq!(bewerten(f, 0, "3", gui_warnung, true), Ergebnis::Uebersprungen("ohne grafik gebaut".into()));
+        assert!(matches!(bewerten(f, 0, "3", gui_warnung, false), Ergebnis::Fehl(_)));
+        // ein anderes Feature als Grafik fehlt: FEHL auch ohne Grafik
+        assert!(matches!(bewerten(f, 1, "", "USB_LIST: gibt es in dieser Laufzeit nicht (ohne usb gebaut)", true), Ergebnis::Fehl(_)));
+        assert!(matches!(bewerten(f, 0, "SERIAL_LIST: gibt es in dieser Laufzeit nicht (ohne seriell gebaut)", "", true), Ergebnis::Fehl(_)));
+        // ein Grafik-Befehl fehlt und die Ausgabe stimmt deshalb nicht: uebersprungen
+        assert_eq!(bewerten(f, 0, "GUI_WINDOW: gibt es in dieser Laufzeit nicht (ohne grafik gebaut)", "", true),
+                   Ergebnis::Uebersprungen("ohne grafik gebaut".into()));
+        // ... und stimmt sie trotzdem, bleibt er gruen
+        assert_eq!(bewerten(f, 0, "2", "SCREEN: gibt es in dieser Laufzeit nicht (ohne grafik gebaut)", true), Ergebnis::Ok);
+        // ffi und Pakete (eigene Satzform), englisch
+        assert_eq!(fehlendes_feature("X: foreign libraries (DECLARE ... LIB) do not exist in this runtime (built without ffi)"), Some("ffi"));
+        assert_eq!(fehlendes_feature("Module 'gui' does not exist in this runtime (built without graphics)"), None);
+        // keine Tonausgabe hat ihren eigenen Grund
+        assert_eq!(bewerten(f, 1, "", "AUDIO_INIT: NoDefaultOutputDevice", false), Ergebnis::Uebersprungen("keine Tonausgabe (NoDefaultOutputDevice)".into()));
     }
 }

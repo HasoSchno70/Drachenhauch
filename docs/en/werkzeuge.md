@@ -315,8 +315,14 @@ off. Check programs (`*_pruefung.dh`) have the same default. A case that fails o
 a display or sound card counts as skipped, not as failed (recognized by the
 message "Kein Fenster moeglich" (no window possible), which `dhrt` prints
 instead of crashing; `DHRT_NO_WINDOW=1` fakes exactly this error, for
-checking on a computer with a display); with `DHRT_NO_GRAPHICS=1` also one
-that is missing a graphics command in the build without raylib. **This also
+checking on a computer with a display). Likewise one without sound output
+(reason "keine Tonausgabe") and, with `DHRT_NO_GRAPHICS=1`, one that is
+missing a command of graphics, dialogs or video in the build without raylib
+(reason "ohne grafik gebaut"). If another feature is missing (serial, net
+…), the case fails there too. The warning on IMPORT of a module stops no
+case: if its output is right, it is green; only an otherwise failing case
+with the warning of a graphics module counts as skipped (a child that
+imports `gui` puts the warning into the compared output). **This also
 holds when the case itself ends with 0** and only its CHILD got no window — a
 case that starts a program catches its failure, after all, and prints it as
 text. The decision is therefore made on the result: only what would otherwise
