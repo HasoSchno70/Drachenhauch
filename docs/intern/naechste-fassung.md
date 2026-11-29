@@ -53,6 +53,11 @@ Abschnitt L):
 - **Uhren:** unter `DHRT_FRAMES` geht `GET_TIME` mit den Bildern (1/60 s je
   Bild) wie `DELTA`; wer unter fester Bildzahl die Wanduhr braucht
   (Fristen, Bildrate), nimmt `TIMER`/`MILLIS`.
+- **Zeilenenden:** eine Zeile endet an LF und verliert genau ein CR davor,
+  in `READLINE`, `READLINES`, `SERIAL_READLINE` und `INPUT` gleich. Bis
+  2026.54 schnitt `READLINE` jedes CR am Ende ab (eine Zeile `a` + CR + CR +
+  LF heißt jetzt `a` + CR), und `SERIAL_READLINE` lieferte die Zeile mit
+  CR und LF. `SPLIT$` bleibt wörtlich.
 - **Prozesse:** `PROCESS_RUNNING` wird erst FALSE, wenn die Ausgabe des
   Kindes ganz abgelegt ist -- das „fünfmal leer weiterlesen“ ist nicht mehr
   nötig.
@@ -74,6 +79,9 @@ Abschnitt L):
   `DHRT_LANG=en` die Cargo-Features.
 
 ## Neu
+
+- `TEXT_LINES(text)` zerlegt Text in Zeilen nach der Regel der Zeilenleser
+  (statt `SPLIT$(t, CHR$(10))` mit einem `REPLACE$` für jedes CR).
 
 - Englische Zweitnamen für die Schalter der Kommandozeile: `--frames`
   (`--bilder`), `--quick` (`--schnell`), `--timeout` (`--zeitgrenze`),

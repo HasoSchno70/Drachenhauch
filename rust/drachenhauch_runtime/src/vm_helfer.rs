@@ -1065,9 +1065,7 @@ pub(super) fn read_input_line() -> String {
     use std::io::BufRead;
     let mut line = String::new();
     let _ = std::io::stdin().lock().read_line(&mut line);
-    while line.ends_with('\n') || line.ends_with('\r') {
-        line.pop();
-    }
+    crate::kodierung::zeilenende_ab_text(&mut line);   // die Regel der Zeilenleser
     line
 }
 

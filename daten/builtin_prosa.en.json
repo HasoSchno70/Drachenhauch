@@ -1,6 +1,6 @@
 {
  "_comment": "Erzeugt aus docs/en und dem englischen Buch von `dhrt doku prosa` -- NICHT von Hand aendern. Der Hover nimmt sie mit DHRT_LANG=en.",
- "count": 2897,
+ "count": 2898,
  "docs": {
   "ABS": "Absolute value.",
   "ACOS": "Arc sine/cosine (x in [-1, 1])",
@@ -2348,7 +2348,7 @@
   "SERIAL_OPEN": "SERIAL_HANDLE open a port (baud must match the other side)",
   "SERIAL_PORTS": "STRING (comma-separated list of available ports) which serial ports are there?",
   "SERIAL_READ": "STRING (up to n bytes, max. 64 MiB) read up to n bytes",
-  "SERIAL_READLINE": "STRING (up to newline) read a line -- up to the line break or until the timeout kicks in",
+  "SERIAL_READLINE": "STRING (without the line end) read a line -- up to the line break or until the timeout kicks in; the \\n and one \\r before it are dropped as with READLINE (until 2026.54 the line came with \\r\\n)",
   "SERIAL_READ_BYTES": "BUFFER (up to n bytes) read bytes as they come (SERIAL_READ decodes UTF-8 and turns 0xFF into a replacement character)",
   "SERIAL_SET_TIMEOUT": "the same read limit in milliseconds — like every time limit; SERIAL_TIMEOUT counts seconds",
   "SERIAL_TIMEOUT": "— (set the read timeout, default 1.0 s) how long a read waits at most",
@@ -2516,6 +2516,7 @@
   "TEXT_GET_STYLE$": "the current style as text, in English, e.g. \"bold+italic\"",
   "TEXT_HEIGHT": "line height of the active font",
   "TEXT_ITALIC": "switch only bold or italic on or off; the rest of the style stays",
+  "TEXT_LINES": "text as lines: a line ends at \\n and loses exactly one \\r before it, as with READLINE, READLINES and SERIAL_READLINE; a line end at the very end makes no empty line. SPLIT$(t, CHR$(10)) splits literally instead",
   "TEXT_LINE_SPACING": "line spacing for multi-line text",
   "TEXT_REMOVE_SPACES$": "remove all whitespace (spaces, tabs, line breaks) — for input like \"DE89 3704 0044\" — formerly NOSPACES$",
   "TEXT_SET_SIZE": "font size for subsequent TEXT calls (4–400) — formerly TEXT_SIZE",

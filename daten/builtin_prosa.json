@@ -1,6 +1,6 @@
 {
  "_comment": "Erzeugt aus docs/ von `dhrt doku prosa` -- NICHT von Hand aendern. Ausfuehrlichere Texte gehoeren in builtin_docs.json (die gewinnen), Korrekturen an einer Beschreibung in das jeweilige docs/module-*.md.",
- "count": 2904,
+ "count": 2905,
  "docs": {
   "ABS": "Absolutbetrag.",
   "ACOS": "Arcus-Sinus/-Cosinus (x in [-1, 1])",
@@ -2352,7 +2352,7 @@
   "SERIAL_OPEN": "SERIAL_HANDLE Anschluss oeffnen (baud muss zur Gegenstelle passen)",
   "SERIAL_PORTS": "STRING (komma-getrennte Liste verfügbarer Ports) welche seriellen Anschluesse gibt es?",
   "SERIAL_READ": "STRING (bis zu n Bytes, max. 64 MiB) bis zu n Bytes lesen",
-  "SERIAL_READLINE": "STRING (bis Newline) eine Zeile lesen -- bis zum Zeilenumbruch oder bis der Timeout greift",
+  "SERIAL_READLINE": "STRING (ohne Zeilenende) eine Zeile lesen -- bis zum Zeilenumbruch oder bis der Timeout greift; das \\n und ein \\r davor fallen weg wie bei READLINE (bis 2026.54 kam die Zeile mit \\r\\n)",
   "SERIAL_READ_BYTES": "BUFFER (bis zu n Bytes) Bytes lesen, wie sie kommen (SERIAL_READ dekodiert UTF-8 und macht aus 0xFF ein Ersatzzeichen)",
   "SERIAL_SET_TIMEOUT": "dieselbe Lesefrist in Millisekunden — wie jede Frist; SERIAL_TIMEOUT zählt Sekunden",
   "SERIAL_TIMEOUT": "— (Read-Timeout setzen, Default 1.0 s) wie lange ein Lesen hoechstens wartet",
@@ -2522,6 +2522,7 @@
   "TEXT_GET_STYLE$": "der gesetzte Stil als Text, englisch, z. B. \"bold+italic\"",
   "TEXT_HEIGHT": "Zeilenhöhe der aktiven Schrift",
   "TEXT_ITALIC": "nur Fett bzw. Kursiv an- oder ausschalten, der Rest des Stils bleibt",
+  "TEXT_LINES": "Text in Zeilen: eine Zeile endet an \\n und verliert genau ein \\r davor, wie bei READLINE, READLINES und SERIAL_READLINE; ein Zeilenende am Schluss macht keine leere Zeile. SPLIT$(t, CHR$(10)) trennt dagegen wörtlich",
   "TEXT_LINE_SPACING": "Zeilenabstand für mehrzeiligen Text",
   "TEXT_REMOVE_SPACES$": "jeden Leerraum entfernen (Leerzeichen, Tabulator, Umbruch) — für Eingaben wie \"DE89 3704 0044\" — bisher NOSPACES$",
   "TEXT_SET_SIZE": "Schriftgröße für folgende TEXT-Aufrufe (4–400) — bisher TEXT_SIZE",

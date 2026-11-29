@@ -325,6 +325,7 @@ Erweiterungen:
 | `TEXT_STARTS_WITH(s, prefix)`, `TEXT_ENDS_WITH(s, suffix)` → BOOLEAN | Anfang/Ende prüfen — bisher `STARTSWITH`, `ENDSWITH` |
 | `TEXT_CONTAINS(s, part)` → BOOLEAN | Teilstring enthalten? (Funktionsform von `part IN s`) — bisher `CONTAINS` |
 | `TEXT_COUNT(text, part)` → INTEGER | Anzahl nicht-überlappender Vorkommen von `part` — bisher `COUNT` |
+| `TEXT_LINES(text)` → ARRAY OF STRING | Text in Zeilen: eine Zeile endet an `\n` und verliert genau ein `\r` davor, wie bei `READLINE`, `READLINES` und `SERIAL_READLINE`; ein Zeilenende am Schluss macht keine leere Zeile. `SPLIT$(t, CHR$(10))` trennt dagegen wörtlich |
 | `TITLE$(s)` | Anfangsbuchstabe jedes Wortes groß, Rest klein |
 | `CAMEL$(s)`, `SNAKE$(s)`, `PASCAL$(s)` | Schreibweisen für Bezeichner: aus `"max hp"`, `"MaxHp"`, `"max_hp"` oder `"max-hp"` wird `maxHp`, `max_hp`, `MaxHp`. Wörter trennen Leerraum, `_`, `-`, `.`, der Wechsel von klein auf groß und das Ende einer Abkürzung (`HTTPServer` → `http_server`) |
 | `BETWEEN$(text, left, right[, from])` | was zwischen dem ersten `left` (ab Zeichen `from`, 0-basiert wie `MID$`) und dem nächsten `right` steht; `""`, wenn eins fehlt |

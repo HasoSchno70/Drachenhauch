@@ -3646,7 +3646,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
                     // Dekodieren zerschneidet also nie ein Zeichen.
                     let mut roh: Vec<u8> = Vec::new();
                     r.read_until(b'\n', &mut roh).map_err(|e| format!("READLINE: {}", e))?;
-                    while roh.last() == Some(&b'\n') || roh.last() == Some(&b'\r') { roh.pop(); }
+                    crate::kodierung::zeilenende_ab(&mut roh);   // eine Regel fuer alle Zeilenleser
                     let line = crate::kodierung::dekodieren(&roh, kod, "READLINE", &pfad)?;
                     let line = if anfang { crate::kodierung::ohne_bom(line) } else { line };
                     Ok(Value::str_rc(&line))
@@ -3886,12 +3886,19 @@ fn call_inner(name: &str, a: &[Value]) -> R {
                 }
                 let rest = match call_builtin("readall$", &a[..1]) { Some(Ok(v)) => v, Some(Err(e)) => return err(e.replace("READALL$", "READLINES")), None => Value::Nil };
                 let t = match &rest { Value::Str(t) => t.to_string(), _ => String::new() };
-                return Ok(new_str_array(t.lines().map(|l| l.to_string()).collect()));
+                return Ok(new_str_array(crate::kodierung::zeilen(&t)));
             }
             let pfad = a_text(a, 0, "READLINES")?;
             let kod = if a.len() > 1 { Some(a_text(a, 1, "READLINES")?) } else { None };
             let text = text_lesen(pfad, kod, "READLINES")?;
-            Ok(new_str_array(text.lines().map(|l| l.to_string()).collect()))
+            Ok(new_str_array(crate::kodierung::zeilen(&text)))
+        }
+        // TEXT_LINES(text$): Text in Zeilen nach der Regel der Zeilenleser --
+        // statt SPLIT$(t, CHR$(10)) mit einem REPLACE$ fuer jedes \r danach
+        // (42 Stellen im Repo, Bericht 3, F9). SPLIT$ bleibt woertlich.
+        "text_lines" => {
+            arity!(1);
+            Ok(new_str_array(crate::kodierung::zeilen(a_text(a, 0, "TEXT_LINES")?)))
         }
         // FILE_ENCODING$(pfad$) -- welche Kodierung "auto" fuer diese Datei
         // waehlt (2026-10-14, Texteditor-Runde). Ohne die Antwort liest ein

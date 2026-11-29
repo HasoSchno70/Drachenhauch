@@ -2362,6 +2362,11 @@
    "module": "core"
   },
   {
+   "name": "TEXT_LINES",
+   "signature": "TEXT_LINES(text) AS ARRAY OF STRING",
+   "module": "core"
+  },
+  {
    "name": "CRC32",
    "signature": "CRC32(s: STRING) AS INTEGER",
    "module": "core"

@@ -326,6 +326,7 @@ Extensions:
 | `TEXT_STARTS_WITH(s, prefix)`, `TEXT_ENDS_WITH(s, suffix)` → BOOLEAN | check start/end — formerly `STARTSWITH`, `ENDSWITH` |
 | `TEXT_CONTAINS(s, part)` → BOOLEAN | substring contained? (function form of `part IN s`) — formerly `CONTAINS` |
 | `TEXT_COUNT(text, part)` → INTEGER | number of non-overlapping occurrences of `part` — formerly `COUNT` |
+| `TEXT_LINES(text)` → ARRAY OF STRING | text as lines: a line ends at `\n` and loses exactly one `\r` before it, as with `READLINE`, `READLINES` and `SERIAL_READLINE`; a line end at the very end makes no empty line. `SPLIT$(t, CHR$(10))` splits literally instead |
 | `TITLE$(s)` | first letter of each word upper case, the rest lower case |
 | `CAMEL$(s)`, `SNAKE$(s)`, `PASCAL$(s)` | identifier notations: `"max hp"`, `"MaxHp"`, `"max_hp"` or `"max-hp"` become `maxHp`, `max_hp`, `MaxHp`. Words are separated by whitespace, `_`, `-`, `.`, the change from lower to upper case and the end of an abbreviation (`HTTPServer` → `http_server`) |
 | `BETWEEN$(text, left, right[, from])` | what lies between the first `left` (from character `from`, 0-based like `MID$`) and the next `right`; `""` if one of them is missing |

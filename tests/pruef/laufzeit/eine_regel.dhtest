@@ -222,3 +222,36 @@ PRINT LEN(REPEAT$("ab", 0)); " "; LEN(SPACE$(0)); " "; REPEAT$("ab", 2); "|"; SP
 --- erwartet
 [x]
 0 0 abab|  |
+
+=== eine zeilenregel fuer jeden zeilenleser
+' Bericht 3, F9 (entschieden 2026-11-29): READLINE schnitt jedes CR am Ende
+' ab, READLINES genau eins, SERIAL_READLINE keins, SPLIT$ woertlich. Jetzt
+' endet eine Zeile an LF und verliert genau EIN CR davor -- in READLINE,
+' READLINES und dem neuen TEXT_LINES gleich; SPLIT$ bleibt woertlich.
+FUNCTION zeig$(z AS ARRAY OF STRING) AS STRING
+  DIM aus AS STRING : aus = ""
+  DIM t AS STRING
+  FOR EACH t IN z
+    aus = aus + "[" + REPLACE$(t, CHR$(13), "<r>") + "]"
+  NEXT
+  RETURN aus
+END FUNCTION
+DIM text AS STRING : text = !"eins\r\ndrei\r\r\nvier\rfuenf\r\n\r\n"
+WRITEALL("z.txt", text)
+DIM f AS FILE : f = OPENFILE("z.txt", "r")
+DIM gelesen AS ARRAY OF STRING
+WHILE NOT EOF(f)
+  ARRAY_PUSH(gelesen, READLINE(f))
+WEND
+CLOSEFILE(f)
+PRINT "READLINE   "; zeig$(gelesen)
+PRINT "READLINES  "; zeig$(READLINES("z.txt"))
+PRINT "TEXT_LINES "; zeig$(TEXT_LINES(text))
+PRINT "SPLIT$     "; LEN(SPLIT$(text, CHR$(10)))
+PRINT LEN(TEXT_LINES("")); " "; LEN(TEXT_LINES("a")); " "; LEN(TEXT_LINES(!"a\n"))
+--- erwartet
+READLINE   [eins][drei<r>][vier<r>fuenf][]
+READLINES  [eins][drei<r>][vier<r>fuenf][]
+TEXT_LINES [eins][drei<r>][vier<r>fuenf][]
+SPLIT$     5
+0 1 1

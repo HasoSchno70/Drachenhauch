@@ -1489,7 +1489,7 @@ impl<'p> Vm<'p> {
             if let Some(r) = f.leser() {
                 let mut roh: Vec<u8> = Vec::new();
                 let _ = r.read_until(b'\n', &mut roh);
-                while roh.last() == Some(&b'\n') || roh.last() == Some(&b'\r') { roh.pop(); }
+                crate::kodierung::zeilenende_ab(&mut roh);
                 let z = crate::kodierung::dekodieren(&roh, kod, "INPUT", &pfad)
                     .unwrap_or_else(|_| String::from_utf8_lossy(&roh).into_owned());
                 return if anfang { crate::kodierung::ohne_bom(z) } else { z };

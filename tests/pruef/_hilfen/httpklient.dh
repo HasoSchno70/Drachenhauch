@@ -18,7 +18,7 @@ FUNCTION serverStarten(datei AS STRING) AS INTEGER
         ' Ein Aufruf kann mehrere Zeilen liefern -- bricht der Server gleich
         ' nach der Portzeile ab, steht seine Meldung in derselben Portion.
         DIM z AS STRING : z = PROCESS_ERR$(srvProzess)
-        DIM zeilen AS ARRAY OF STRING : zeilen = SPLIT$(REPLACE$(z, CHR$(13), ""), CHR$(10))
+        DIM zeilen AS ARRAY OF STRING : zeilen = TEXT_LINES(z)
         DIM port AS INTEGER : port = 0
         DIM i AS INTEGER
         FOR i = 0 TO LEN(zeilen) - 1

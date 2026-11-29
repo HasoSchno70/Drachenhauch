@@ -40,7 +40,7 @@ DIM roh AS INTEGER : roh = 0
 DIM lf AS INTEGER : lf = 0
 DIM crlf AS INTEGER : crlf = 0
 DIM zeile AS STRING
-FOR EACH zeile IN SPLIT$(REPLACE$(aus, CHR$(13), ""), CHR$(10))
+FOR EACH zeile IN TEXT_LINES(aus)
     IF zeile = "" THEN CONTINUE
     ' "i/lf    w/lf    attr/text eol=lf      <TAB>pfad"
     DIM tab AS INTEGER : tab = INSTR(zeile, CHR$(9))
