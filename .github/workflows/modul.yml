@@ -1,0 +1,134 @@
+# Baut ein eigenes Modul (docs/eigene-module.md) fuer Windows, Linux
+# (x86_64, aarch64) und macOS und packt es als ZIP, das `dhrt paket hole`
+# nimmt: <name>/<system>/<bibliothek> samt paket.json und README.md.
+#
+# Wiederverwendbar -- aus diesem Repository (release.yml, das QR-Modul) und
+# aus dem Repository eines Modul-Autors (`dhrt modul neu` legt einen
+# Workflow an, der hierher verweist):
+#
+#   jobs:
+#     bauen:
+#       uses: HasoSchno70/Drachenhauch/.github/workflows/modul.yml@v2026.56
+#       with:
+#         name: qr
+#
+# Ergebnis: das Artefakt `modul-<name>` (oder `artefakt`) mit `<zip>`.
+# Die Unterordner heissen wie `nachgeladen::plattform()` sie sucht.
+
+name: Modul bauen
+
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: "Name des Moduls (klein, wie im IMPORT)"
+        type: string
+        required: true
+      pfad:
+        description: "Ordner mit Cargo.toml"
+        type: string
+        default: "."
+      ref:
+        description: "Stand, aus dem gebaut wird (leer: der des Aufrufs)"
+        type: string
+        default: ""
+      zip:
+        description: "Name des ZIPs (leer: <name>.zip)"
+        type: string
+        default: ""
+      artefakt:
+        description: "Name des Artefakts (leer: modul-<name>)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  bauen:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            plattform: windows-x86_64
+          - os: ubuntu-latest
+            plattform: linux-x86_64
+          - os: ubuntu-24.04-arm
+            plattform: linux-aarch64
+          - os: macos-latest
+            plattform: macos-aarch64
+    runs-on: ${{ matrix.os }}
+    env:
+      MODUL: ${{ inputs.name }}
+      PFAD: ${{ inputs.pfad }}
+      PLATTFORM: ${{ matrix.plattform }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Bauen
+        shell: bash
+        working-directory: ${{ inputs.pfad }}
+        run: cargo build --release --lib --locked || cargo build --release --lib
+
+      - name: Ablegen
+        shell: bash
+        run: |
+          case "$PLATTFORM" in
+            windows-*) datei="$MODUL.dll" ;;
+            macos-*)   datei="lib$MODUL.dylib" ;;
+            *)         datei="lib$MODUL.so" ;;
+          esac
+          mkdir -p "aus/$PLATTFORM"
+          cp "$PFAD/target/release/$datei" "aus/$PLATTFORM/"
+          ls -l "aus/$PLATTFORM"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: teil-${{ inputs.name }}-${{ matrix.plattform }}
+          path: aus
+          if-no-files-found: error
+          retention-days: 3
+
+  packen:
+    needs: bauen
+    runs-on: ubuntu-latest
+    env:
+      MODUL: ${{ inputs.name }}
+      PFAD: ${{ inputs.pfad }}
+      ZIP: ${{ inputs.zip || format('{0}.zip', inputs.name) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: teil-${{ inputs.name }}-*
+          path: paket/${{ inputs.name }}
+          merge-multiple: true
+
+      - name: Packen
+        shell: bash
+        run: |
+          for f in paket.json README.md LICENSE LICENSE-MIT LICENSE-APACHE; do
+            if [ -f "$PFAD/$f" ]; then cp "$PFAD/$f" "paket/$MODUL/"; fi
+          done
+          # Je System genau eine Bibliothek -- sonst fehlte dort das Modul.
+          for p in windows-x86_64 linux-x86_64 linux-aarch64 macos-aarch64; do
+            n=$(ls "paket/$MODUL/$p" 2>/dev/null | wc -l)
+            if [ "$n" != "1" ]; then echo "::error::$p: $n Dateien statt einer"; exit 1; fi
+          done
+          (cd paket && zip -r "../$ZIP" "$MODUL")
+          unzip -l "$ZIP"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.artefakt || format('modul-{0}', inputs.name) }}
+          path: ${{ env.ZIP }}
+          if-no-files-found: error
+          retention-days: 14

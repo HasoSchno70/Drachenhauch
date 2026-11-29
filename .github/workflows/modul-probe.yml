@@ -1,0 +1,26 @@
+# Probe fuer modul.yml: baut das Modul qr auf allen vier Systemen, wenn ein
+# PR das Modul, die Schnittstelle oder den Bau-Workflow anfasst -- sonst
+# faellt ein kaputter Bau erst beim Release auf (release.yml, Job modul_qr).
+# Nicht Pflicht fuer main.
+
+name: Modul-Probe
+
+on:
+  pull_request:
+    paths:
+      - "rust/module/**"
+      - "rust/drachenhauch_modul/**"
+      - ".github/workflows/modul.yml"
+      - ".github/workflows/modul-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qr:
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: qr
+      pfad: rust/module/qr
+      zip: drachenhauch-modul-qr.zip
