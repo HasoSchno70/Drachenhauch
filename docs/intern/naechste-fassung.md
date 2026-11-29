@@ -42,7 +42,8 @@ Geschichte dieser Datei (git).
   `MODULE_EVENT_DATA$`, `MODULE_EVENT_COUNT`), Felder, MAPs und BUFFER
   hinüber und zurück, Rückrufe in das Programm während eines Befehls (nie im
   Maschinencode), Hilfe für Hover/F1/Vervollständigung und englische
-  Meldungen (`doku!`). Module für Schnittstelle 1 laden weiter.
+  Meldungen (`doku!`), Bilder lesen und schreiben (RGBA-Kopie) und neue
+  Bilder zurückgeben. Module für Schnittstelle 1 laden weiter.
 - **Modul qr** (`rust/module/qr`): QR-Codes erzeugen, als PNG/SVG
   ausgeben und lesen; hängt als `drachenhauch-modul-qr.zip` am Release und
   steht im Paketverzeichnis.

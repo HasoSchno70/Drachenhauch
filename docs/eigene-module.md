@@ -127,7 +127,7 @@ was nicht passt: eine Nummer, die es nie gab („ungültiges COUNTER-Handle
 freigegeben“) oder ein Handle eines anderen Typs. `r.handle_frei(i, art)`
 gibt es frei (doppelt ist still) und ruft dabei `drop` des Rust-Typs.
 
-## Schnittstelle 2: Ereignisse, Felder, Rückrufe, Hilfe
+## Schnittstelle 2: Ereignisse, Felder, Rückrufe, Hilfe, Bilder
 
 Was ein Modul mit `modul!(..., abi: 2)` zusätzlich kann. Eine Laufzeit mit
 Schnittstelle 2 lädt auch jedes Modul für 1; ein Modul für 2 lädt nicht in
@@ -141,6 +141,7 @@ einer älteren und sagt das mit beiden Nummern.
 | Rückrufe | `r.rufe(i, &[Wert::Ganz(5)])` -- die Signatur nennt den Parameter `fn: FUNCREF` | eine Funktion, ein Lambda oder eine gebundene Methode als Argument |
 | Hilfe im Editor | `doku!(befehle: [("NAME", "deutsch", "english")], meldungen: [...])` | Hover, F1 und Vervollständigung kennen den Befehl |
 | Englische Meldungen | `doku!(..., meldungen: [("deutsche Vorlage {}", "english {}")])` | unter `DHRT_LANG=en` englisch; im `CATCH` bleibt es deutsch wie jede Meldung |
+| Bilder | `r.bild(i)` (RGBA-Kopie als `Bild`), `r.bild_setzen(i, &rgba)`, `r.gib_bild(&bild)` | ein `IMAGE` als Argument oder Ergebnis (`AS IMAGE`); ohne Grafik ein Fehler wie bei jedem Bildbefehl |
 
 ```basic
 IMPORT "counter"
@@ -170,7 +171,9 @@ PRINT COUNTER_APPLY(c, FUNCTION(x) x * 2)
 
 Das Beispiel `counter` zeigt alles davon (`COUNTER_TICKER`, `COUNTER_SUM`,
 `COUNTER_STEPS`, `COUNTER_INFO`, `COUNTER_KEYS$`, `COUNTER_REVERSE`,
-`COUNTER_APPLY`). Der Entwurf steht in
+`COUNTER_APPLY`, `COUNTER_CALL`, `COUNTER_INVERT`, `COUNTER_GRADIENT`).
+Ein Bild wird als Kopie gelesen und geschrieben; nach dem Schreiben lädt
+die Grafik es beim nächsten `FLIP` neu hoch. Der Entwurf steht in
 [intern/entwurf-module-2.md](intern/entwurf-module-2.md).
 
 ## Wo die Bibliothek liegt

@@ -128,7 +128,7 @@ what does not fit: a number that never existed ("invalid COUNTER handle
 a handle of another type. `r.handle_frei(i, art)` frees it (twice is
 silent) and calls `drop` of the Rust type.
 
-## Interface 2: events, arrays, callbacks, help
+## Interface 2: events, arrays, callbacks, help, images
 
 What a module with `modul!(..., abi: 2)` can do in addition. A runtime with
 interface 2 also loads every module for 1; a module for 2 does not load in
@@ -142,6 +142,7 @@ an older one and says so with both numbers.
 | Callbacks | `r.rufe(i, &[Wert::Ganz(5)])` -- the signature names the parameter `fn: FUNCREF` | a function, a lambda or a bound method as argument |
 | Help in the editor | `doku!(befehle: [("NAME", "deutsch", "english")], meldungen: [...])` | hover, F1 and completion know the command |
 | English messages | `doku!(..., meldungen: [("deutsche Vorlage {}", "english {}")])` | in English under `DHRT_LANG=en`; in `CATCH` it stays German like every message |
+| Images | `r.bild(i)` (an RGBA copy as `Bild`), `r.bild_setzen(i, &rgba)`, `r.gib_bild(&bild)` | an `IMAGE` as argument or result (`AS IMAGE`); without graphics an error like every image command |
 
 ```basic
 IMPORT "counter"
@@ -170,7 +171,9 @@ PRINT COUNTER_APPLY(c, FUNCTION(x) x * 2)
 
 The example `counter` shows all of it (`COUNTER_TICKER`, `COUNTER_SUM`,
 `COUNTER_STEPS`, `COUNTER_INFO`, `COUNTER_KEYS$`, `COUNTER_REVERSE`,
-`COUNTER_APPLY`). The design is in
+`COUNTER_APPLY`, `COUNTER_CALL`, `COUNTER_INVERT`, `COUNTER_GRADIENT`).
+An image is read and written as a copy; after writing, the graphics upload
+it again at the next `FLIP`. The design is in
 [intern/entwurf-module-2.md](../intern/entwurf-module-2.md) (German).
 
 ## Where the library lies

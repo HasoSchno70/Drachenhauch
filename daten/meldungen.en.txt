@@ -2430,3 +2430,6 @@ MODULE_EVENT_NEXT: kein geladenes Modul '{}' -- erst IMPORT "{}"	MODULE_EVENT_NE
 {}: das Modul gibt eine MAP mit falschem Schluessel oder Wert zurueck	{}: the module returns a MAP with a wrong key or value
 die Hilfe von '{}' nennt den Befehl {}, den es nicht hat	the help of '{}' names the command {}, which it does not have
 ARRAY oder MAP	ARRAY or MAP
+{}: das Modul liest {} Bytes, das Bild hat {}	{}: the module reads {} bytes, the image has {}
+{}: das Modul schreibt {} Bytes, das Bild hat {}	{}: the module writes {} bytes, the image has {}
+{}: das Modul gibt ein Bild {}x{} mit {} Bytes zurueck	{}: the module returns an image {}x{} with {} bytes

@@ -23,7 +23,21 @@ Handbuch [eigene-module.md](../eigene-module.md)). Beim Bauen wich ab:
   `MODULE_EVENT_KIND$`, `MODULE_EVENT_DATA$`, `MODULE_EVENT_COUNT`; ein
   Überlauf meldet sich als Ereignis `lost` mit der Zahl.
 
-Offen bleibt 2e (Bilder der Laufzeit).
+- **2e Bilder** gingen danach doch noch hinein: lesen und schreiben als
+  RGBA-Kopie (`bild_groesse`, `bild_lesen`, `bild_schreiben`), ein neues
+  Bild zurück (`gib_bild`). Die Laufzeit gibt das über `nachgeladen::Wirt`
+  weiter (umgesetzt von `Vm`, zusammen mit den Rückrufen), ohne Grafik ist
+  es der Fehler jedes Bildbefehls („ohne grafik gebaut“). Eine Kopie statt
+  eines Zeigers auf die Punkte: die Grafik darf ein Bild jederzeit umbauen
+  (Format, Größe), und ein Modul kann keinen Zeiger behalten, der danach
+  ins Leere zeigt.
+
+**Gefunden beim Bauen:** ein Modul, gegen eine längere `DhApi` gebaut, rief
+in einer Laufzeit mit derselben `abi`-Nummer, aber kürzerer Tafel einen
+Zeiger hinter dem Ende auf -- Absturz. Darum: **jede neue Funktion in
+`DhApi` erhöht `ABI`**, auch wenn sie nur hinten dazukommt. Innerhalb einer
+Fassung von dhrt ist das gleichgültig (alles aus 2a bis 2e kommt zusammen
+als 2), zwischen zwei Fassungen nicht.
 
 ## Wo Schnittstelle 1 aufhört
 
