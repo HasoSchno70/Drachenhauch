@@ -14,6 +14,9 @@ name = "dhrt"
 path = "src/main.rs"
 
 [dependencies]
+# Die Schnittstelle eigener Module (nachgeladen.rs): dieselben Typen, mit
+# denen ein Modul gebaut wird.
+drachenhauch_modul = { path = "../drachenhauch_modul" }
 # preserve_order: JSON-Objekt-Keys behalten Einfuege-Reihenfolge (wie Python
 # json) -- noetig fuer bit-identisches JSON_STRINGIFY.
 serde = "1"

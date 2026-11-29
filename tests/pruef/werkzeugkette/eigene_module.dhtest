@@ -1,0 +1,158 @@
+' Eigene Module (2026-11-29): eine Bibliothek mit `dh_modul_v1`
+' (rust/drachenhauch_modul) bringt Befehle und Handle-Arten mit, ohne dass
+' dhrt neu gebaut wird. Entwurf: docs/intern/entwurf-module.md, Handbuch:
+' docs/eigene-module.md.
+'
+' Jeder Fall baut das Beispiel `counter` mit cargo in seinen eigenen Ordner
+' (ein paar Sekunden) und legt die Bibliothek dorthin, wo IMPORT sucht.
+' Die Laufzeit-Seite ohne Bibliothek pruefen die Rust-Tests
+' (`nachgeladen::tests`).
+--- langsam
+
+=== ein modul bauen, importieren und rufen
+IMPORT "helfer.dh"
+modulBauen(CWD$(), MODUL_QUELLE)
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "counter"
+DIM c AS COUNTER = COUNTER_NEW(10)
+PRINT COUNTER_ADD(c, step: 5)
+PRINT COUNTER_ADD(c)
+PRINT COUNTER_GET(c); " "; TYPEOF(c); " "; c IS COUNTER
+PRINT COUNTER_SCALE(c, factor: 0.25) = 4.0
+PRINT COUNTER_LABEL$(c, "Stand: "); "|"; COUNTER_LABEL$(c); "|"
+PRINT COUNTER_IS_ZERO(COUNTER_NEW())
+COUNTER_FREE(c)
+COUNTER_FREE(c)
+TRY
+    PRINT COUNTER_GET(c)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT COUNTER_GET(99)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT COUNTER_LABEL$(COUNTER_NEW(), 5)
+CATCH e
+    PRINT e
+END TRY
+DIM gross AS COUNTER = COUNTER_NEW(9223372036854775807)
+TRY
+    PRINT COUNTER_ADD(gross)
+CATCH e
+    PRINT e
+END TRY
+' Eine nackte Nummer an eine COUNTER-Variable wird zum Handle (Nummer 1
+' ist der Zaehler aus COUNTER_IS_ZERO oben, er steht auf 0).
+DIM nackt AS INTEGER = 1
+DIM z AS COUNTER = nackt
+PRINT TYPEOF(z); " "; COUNTER_GET(z)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
+--- erwartet
+0
+15
+16
+16 COUNTER TRUE
+TRUE
+Stand: 16|16|
+TRUE
+COUNTER_GET: das COUNTER-Handle 0 wurde mit COUNTER_FREE freigegeben
+COUNTER_GET: ungueltiges COUNTER-Handle 99
+COUNTER_LABEL$: erwartet STRING (Arg 2), erhalten INTEGER
+COUNTER_ADD: der Zaehler laeuft ueber
+COUNTER 0
+
+=== die signatur gilt beim uebersetzen
+' Zu viele oder zu wenige Argumente sind wie bei einem eingebauten Befehl
+' ein Fehler, bevor das Programm laeuft -- mit der Aufrufform des Moduls.
+' Ein Handle eines anderen Typs ist zur Laufzeit ein Fehler, der beide nennt.
+IMPORT "helfer.dh"
+modulBauen(CWD$(), MODUL_QUELLE)
+dlStarten(["zu_viele.dh"])
+PRINT dlCode; " "; INSTR(dlErr, "COUNTER_GET: erwartet 1 Argument") >= 0; " "; INSTR(dlErr, "Aufruf: COUNTER_GET(counter: COUNTER)") >= 0
+PRINT "lief nicht: "; INSTR(dlAus, "vorher") < 0
+dlStarten(["falsche_art.dh"])
+PRINT dlCode; " "; INSTR(dlErr, "COUNTER_GET: Argument 1 erwartet ein COUNTER-Handle") >= 0
+dlStarten(["kein_modul.dh"])
+PRINT dlCode; " "; INSTR(dlErr, "IMPORT: Datei nicht gefunden: gibtsnicht") >= 0
+--- datei zu_viele.dh
+IMPORT "counter"
+PRINT "vorher"
+DIM c AS COUNTER = COUNTER_NEW()
+PRINT COUNTER_GET(c, 2)
+--- datei falsche_art.dh
+IMPORT "counter"
+IMPORT "xlsx"
+PRINT COUNTER_GET(XLSX_NEW())
+--- datei kein_modul.dh
+IMPORT "gibtsnicht"
+PRINT 1
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
+--- erwartet
+3 TRUE TRUE
+lief nicht: TRUE
+2 TRUE
+2 TRUE
+
+=== ein modul als paket mit mindestfassung
+' In pakete/counter/ findet IMPORT es wie ein Paket aus .dh-Dateien. Nennt
+' dessen paket.json eine neuere Laufzeit, ist das der Fehler beim IMPORT.
+IMPORT "helfer.dh"
+MKDIR("projekt")
+MKDIR("projekt/pakete")
+MKDIR("projekt/pakete/counter")
+modulBauen(CWD$() + "/projekt/pakete/counter", MODUL_QUELLE)
+datei("projekt/main.dh", "IMPORT " + Q + "counter" + Q + NL + "PRINT COUNTER_GET(COUNTER_NEW(7))")
+CHDIR("projekt")
+dlStarten(["main.dh"])
+PRINT dlCode; " "; TRIM$(dlAus)
+datei("pakete/counter/paket.json", "{" + Q + "name" + Q + ": " + Q + "counter" + Q + ", " + Q + "dhrt" + Q + ": " + Q + ">= 9999.1" + Q + "}")
+dlStarten(["main.dh"])
+PRINT dlCode; " "; INSTR(dlErr, "das Paket 'counter' braucht dhrt >= 9999.1, diese Laufzeit ist " + VERSION$()) >= 0
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/pakete.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
+--- erwartet
+0 7
+2 TRUE
+
+=== export nimmt das modul mit
+' Die .dhc in der Exe nennt ihre Module, die Laufzeit laedt sie vor dem
+' Lauf von neben der Exe -- dorthin legt --export die Bibliothek.
+IMPORT "helfer.dh"
+MKDIR("quelle")
+modulBauen(CWD$() + "/quelle", MODUL_QUELLE)
+datei("quelle/prog.dh", "IMPORT " + Q + "counter" + Q + NL + "DIM c AS COUNTER = COUNTER_NEW(40)" + NL + "PRINT COUNTER_ADD(c, 2); " + Q + " " + Q + "; TYPEOF(c)")
+dlStarten(["--export", CWD$() + "/quelle/prog.dh", CWD$() + "/dist"])
+PRINT "export "; dlCode; " "; FILEEXISTS("dist/" + modulDatei$())
+' Die Quelle samt Bibliothek ist weg -- die Exe hat, was sie braucht.
+FILE_DELETE("quelle/" + modulDatei$())
+programmLauf(CWD$() + "/dist/" + exeName$("prog"))
+PRINT "lauf "; lpCode; " "; TRIM$(lpAus)
+FILE_DELETE("dist/" + modulDatei$())
+programmLauf(CWD$() + "/dist/" + exeName$("prog"))
+PRINT "ohne "; lpCode; " "; INSTR(lpErr, "braucht das Modul 'counter'") >= 0
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/exportlauf.dh"
+IMPORT "{sammlung}/../_hilfen/pakete.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
+--- erwartet
+export 0 TRUE
+lauf 0 42 COUNTER
+ohne 1 TRUE

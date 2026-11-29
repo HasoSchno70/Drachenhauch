@@ -1,0 +1,18 @@
+[package]
+name = "drachenhauch_modul"
+# Die Fassung der SCHNITTSTELLE, nicht der Laufzeit: sie steigt nur, wenn
+# sich etwas an der ABI aendert (docs/stabilitaet.md, nachladbare Module).
+version = "1.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Write native modules for Drachenhauch (dhrt) in Rust: commands, handles and messages through a stable C ABI."
+
+[lib]
+path = "src/lib.rs"
+
+# Das Beispiel ist ein vollstaendiges Modul: `cargo build --example counter`
+# legt counter.dll / libcounter.so / libcounter.dylib nach
+# target/debug/examples/.
+[[example]]
+name = "counter"
+crate-type = ["cdylib"]

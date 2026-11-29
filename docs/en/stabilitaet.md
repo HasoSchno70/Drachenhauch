@@ -14,6 +14,7 @@ programs in each version is listed in the [change log](aenderungen.md).
 | Arguments | What a command takes today, it keeps taking. New parameters are added at the end and are optional. |
 | Parameter names | The names for named arguments (`CIRCLE(x: 10, y: 20, r: 5)`) stay as they are. |
 | Files | What a program writes (save games with `save`, `.dhform` forms, Studio projects) is read by every later version as well. |
+| Modules of your own | The interface for [modules of your own](eigene-module.md) has a version of its own (`ABI` = 1, crate `drachenhauch_modul`). A module that loads today loads with every later version; a change would get a new version of the interface next to the old one. |
 | Exported programs | They carry their runtime with them and keep running, whatever comes out afterwards. |
 | Command line | `dhrt run`, `dhrt --export`, `dhrt --check`, `dhrt test` and their switches stay. A default only changes when the result does the same (since 2026.52 `dhrt --export` uses the smallest runtime that fits; `--schlank` still works, `--voll` takes the full one). |
 

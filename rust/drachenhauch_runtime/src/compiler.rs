@@ -597,6 +597,7 @@ pub(crate) fn arity_von(name: &str) -> Option<(usize, usize)> {
         .or_else(|| crate::namen::kanonisch(&low).and_then(|k| m.get(k).copied()))
         .or_else(|| m.get(&format!("{}$", low)).copied())
         .or_else(|| low.strip_suffix('$').and_then(|o| m.get(o).copied()))
+        .or_else(|| crate::nachgeladen::arity(&low))
 }
 
 fn builtin_arity() -> &'static std::collections::HashMap<String, (usize, usize)> {
@@ -615,7 +616,7 @@ fn builtin_arity() -> &'static std::collections::HashMap<String, (usize, usize)>
 ///   `GUI_SPLITTER(7 Argumente)` -> (7, 7)
 ///   `PLOTS(xs, ys, farbe [, anzahl])` -> (3, 4)
 /// Nicht erkannt: `BILLBOARD(*args)` -- dort ist die Zahl absichtlich offen.
-fn parse_arity(sig: &str) -> Option<(usize, usize)> {
+pub(crate) fn parse_arity(sig: &str) -> Option<(usize, usize)> {
     let start = sig.find('(')?;
     // Bis zur SCHLIESSENDEN Klammer der Parameterliste (Rueckgabetypen wie
     // "-> VEC3" oder "AS BOOLEAN" haengen dahinter).
@@ -816,7 +817,7 @@ fn builtin_params_von(name: &str, kanonisch: &str) -> Option<&'static (Vec<Built
         };
         if let Some(p) = m.get(&anders) { return Some(p); }
     }
-    None
+    crate::nachgeladen::params(name)
 }
 
 /// Herkunfts-Modul je Builtin (lowercase), aus `builtin_index.json`. `core`
@@ -1005,7 +1006,13 @@ pub(crate) fn builtin_kanonisch(name: &str) -> String {
 pub(crate) fn is_known_builtin(name: &str) -> bool {
     if name.starts_with("__") { return true; }
     let set = known_builtins();
-    set.is_empty() || set.contains(&name.to_lowercase())
+    set.is_empty() || set.contains(&name.to_lowercase()) || crate::nachgeladen::kennt(name)
+}
+
+/// Steht `name` (klein) im Befehlsverzeichnis der Laufzeit selbst? Ein
+/// nachgeladenes Modul darf keinen solchen Namen bringen.
+pub(crate) fn ist_eingebauter_befehl(name: &str) -> bool {
+    known_builtins().contains(name)
 }
 
 /// "Meintest du ...?" zu einem Namen, den das Befehlsverzeichnis nicht kennt.
@@ -4238,7 +4245,8 @@ impl Compiler {
             //
             // Ein Verhaltensbit im Index waere die genauere Variante -- aber
             // auch wieder eine von Hand gepflegte Liste neben dem Quelltext.
-            else if let Some(&(min, max)) = builtin_arity().get(&bname) {
+            else if let Some((min, max)) = builtin_arity().get(&bname).copied()
+                .or_else(|| crate::nachgeladen::arity(&bname)) {
                 // Seit 2026.54 ein Fehler beim Uebersetzen (bis dahin eine
                 // Warnung): zu viele brachen bei zwei Dritteln der Builtins zur
                 // Laufzeit ab und wurden beim Rest still verworfen, zu wenige
@@ -4258,7 +4266,7 @@ impl Compiler {
             // Ein Handle an einem Parameter einer anderen Art (ein PDF an
             // XLSX_*): die Laufzeit bricht dort ab (`handle.rs`); kennt der
             // Compiler die Art der Variablen schon, sagt er es vorher.
-            if let Some(hb) = crate::handle::tafel().get(&bname) {
+            if let Some(hb) = crate::handle::befehl(&bname) {
                 for &(stelle, soll) in &hb.nimmt {
                     let Some(arg) = args.get(stelle) else { continue };
                     let Some(ist) = self.statischer_typ(arg).and_then(|t| crate::handle::art(&t)) else { continue };
@@ -5081,6 +5089,11 @@ impl Compiler {
     }
 
     fn finish(self, data: Vec<Value>) -> Value {
+        // Die eigenen Module, die das Programm importiert: die .dhc nennt
+        // sie, `model::load_program` laedt sie vor dem Lauf.
+        let mut nachgeladen: Vec<String> = self.importierte_module.iter()
+            .filter(|m| crate::nachgeladen::ist_modul(m)).cloned().collect();
+        nachgeladen.sort();
         let (main, fns, classes, n_globals, global_names) = self.teile();
         let mut functions = Map::new();
         for (name, f) in fns {
@@ -5107,7 +5120,7 @@ impl Compiler {
                 "fields": fields, "methods": Value::Object(methods), "properties": props,
             }));
         }
-        json!({
+        let mut dhc = json!({
             "format": "dhc", "version": 1,
             // Die Fassung, die uebersetzt hat: Bytecode gehoert zu ihr
             // (docs/stabilitaet.md), `model::load_program` weist eine
@@ -5117,7 +5130,9 @@ impl Compiler {
             "global_names": global_names,
             "main": main.zu_json(), "functions": Value::Object(functions),
             "classes": Value::Object(klassen), "data": data,
-        })
+        });
+        if !nachgeladen.is_empty() { dhc["nachgeladen"] = json!(nachgeladen); }
+        dhc
     }
 
     /// Wie `finish`, aber gleich das Programm fuer die VM -- ohne das JSON

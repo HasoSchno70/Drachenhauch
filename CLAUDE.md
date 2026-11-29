@@ -28,6 +28,7 @@ rust/drachenhauch_runtime/   # die Runtime dhrt (Rust/raylib/Kira)
   src/vm_*.rs gui_*.rs       # Methoden von Vm bzw. Gui nach Themen (Typen bleiben in vm.rs/gui.rs)
   src/jit.rs                 # Maschinencode (Cranelift)
   src/lsp.rs symbole.rs doku.rs pruef.rs pruefsammlung.rs   # Werkzeuge in dhrt
+rust/drachenhauch_modul/     # Schnittstelle eigener Module (C-ABI, Makros, Beispiel counter)
 rust/build_runtime.py        # Bau der Runtime (Python 3, nur Standardbibliothek)
 rust/build_wasm.py           # Bau fuer den Browser (dito)
 daten/                       # builtin_index/docs/prosa.json, meldungen.en.txt (eingebettet), bilder/, schriften/
@@ -120,7 +121,13 @@ Typen in `vm.rs`/`value.rs`, ihre Vorgabe in `model.rs` (`neutrales_element`). E
 Neues Modul: `.rs` schreiben, im Dispatch einhängen, den Namen in
 `preprocess.rs` MODULES ergänzen (sonst kennt der Preprocessor `IMPORT "modul"`
 nicht), Fall in einer Prüfsammlung, `builtin_index.json`, `docs/module-*.md`
-deutsch und englisch. Rechenkerne als eigene Module mit Rust-`#[test]`s, ohne
+deutsch und englisch. **Eigene Module ohne Bau** (`nachgeladen.rs`, Crate
+`rust/drachenhauch_modul`, `docs/eigene-module.md`): die Caches des
+Index sind eingefroren -- wer eine neue Stelle baut, die den Index fragt
+(Arity, Parameter, Handle-Arten, Typen), fragt `nachgeladen` mit, sonst
+kennt sie die Befehle eigener Module nicht. Die Schnittstelle (`ABI` 1)
+fällt unter `docs/stabilitaet.md`.
+Rechenkerne als eigene Module mit Rust-`#[test]`s, ohne
 Fenster pruefbar (Beispiele: `farbraum.rs`, `kalender.rs`, `leinwand.rs`,
 `schnitt.rs`, `midifile.rs`).
 
@@ -128,7 +135,8 @@ Fenster pruefbar (Beispiele: `farbraum.rs`, `kalender.rs`, `leinwand.rs`,
 anzuhängen: (1) gibt es den Pfad als Datei -> textuell einfügen
 (`IMPORT "helfer.dh"`), (2) sonst ein eingebautes Modul -> Zeile wird
 Kommentar, (3) sonst `pakete/` von der importierenden Datei aufwärts
-(`dhrt paket`), (4) sonst Fehler. `IMPORT "json"` nimmt also IMMER das
+(`dhrt paket`), (4) sonst ein eigenes Modul (`name.dll`/`libname.so`,
+`nachgeladen.rs`), (5) sonst Fehler. `IMPORT "json"` nimmt also IMMER das
 eingebaute Modul. `IMPORT "x.dh" AS name` = Namensraum (`name.Funktion`,
 `namensraum.rs`); bei einem eingebauten Modul gibt `AS` dem Präfix einen
 Zweitnamen (`IMPORT "json" AS j` -> `j_parse`, `preprocess.rs`),

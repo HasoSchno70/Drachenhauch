@@ -40,12 +40,16 @@ pub fn arten() -> &'static [&'static str] {
 
 /// Der Name einer Art (`TYPEOF`, Meldungen).
 pub fn name(art: u16) -> &'static str {
-    arten().get(art as usize).copied().unwrap_or("HANDLE")
+    let a = art as usize;
+    arten().get(a).copied()
+        .or_else(|| a.checked_sub(arten().len()).and_then(crate::nachgeladen::art_name))
+        .unwrap_or("HANDLE")
 }
 
 /// Die Art zu einem Typnamen (jede Schreibweise), sonst `None`.
 pub fn art(typ: &str) -> Option<u16> {
     arten().iter().position(|a| a.eq_ignore_ascii_case(typ)).map(|i| i as u16)
+        .or_else(|| crate::nachgeladen::art_von(typ).map(|i| (arten().len() + i) as u16))
 }
 
 /// Was der Index ueber die Handles eines Befehls sagt.
@@ -85,6 +89,12 @@ pub fn tafel() -> &'static FxHashMap<String, Befehl> {
     })
 }
 
+/// Was die Signatur eines Befehls ueber Handles sagt: aus dem Index oder,
+/// fuer einen Befehl eines nachgeladenen Moduls, aus dessen Signatur.
+pub fn befehl(name: &str) -> Option<&'static Befehl> {
+    tafel().get(name).or_else(|| crate::nachgeladen::handle_befehl(name))
+}
+
 /// Bit in `liefert` (je Aufrufstelle, `model::handle_merk`): das Ergebnis
 /// ist ein Feld, dessen Elemente die Art bekommen.
 pub const FELD: usize = 1 << 16;
@@ -93,7 +103,7 @@ pub const FELD: usize = 1 << 16;
 /// Aufrufstelle, damit die Laufzeit nicht bei jedem Aufruf nachschlaegt.)
 /// Die Art + 1 (0 = keine), bei einem Feld dazu `FELD`.
 pub fn liefert(name: &str) -> usize {
-    tafel().get(name).and_then(|b| b.liefert.map(|a| a as usize + 1 + if b.feld { FELD } else { 0 }))
+    befehl(name).and_then(|b| b.liefert.map(|a| a as usize + 1 + if b.feld { FELD } else { 0 }))
         .unwrap_or(0)
 }
 
@@ -163,7 +173,7 @@ pub fn lesen(sig: &str) -> Befehl {
 /// stehen in den Signaturen des Index, `tafel`).
 pub fn arten_pruefen(name: &str, a: &[crate::value::Value]) -> Result<(), String> {
     use crate::value::Value;
-    if let Some(b) = tafel().get(name) {
+    if let Some(b) = befehl(name) {
         for &(stelle, soll) in &b.nimmt {
             if let Some(Value::Handle(ist, _)) = a.get(stelle) {
                 if *ist != soll { return Err(verwechselt(name, stelle, soll, *ist)); }
@@ -179,7 +189,7 @@ pub fn arten_pruefen(name: &str, a: &[crate::value::Value]) -> Result<(), String
 /// erhalten JSON_HANDLE" -- der Befehl will aber ein NET_LISTENER (Bericht 2,
 /// A7). Nur im Fehlerweg: der gelungene Aufruf zahlt nichts dafuer.
 pub fn wert_statt_handle(name: &str, a: &[crate::value::Value]) -> Option<String> {
-    let b = tafel().get(name)?;
+    let b = befehl(name)?;
     for &(stelle, soll) in &b.nimmt {
         let v = a.get(stelle)?;
         if crate::typtafel::typ(v.type_name()).is_some_and(|t| t.art == crate::typtafel::Art::Wert) {

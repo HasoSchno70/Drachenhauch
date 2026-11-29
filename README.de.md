@@ -139,7 +139,8 @@ Nachzulesen im [Handbuch](docs/README.md); wie es dazu kam, steht in der
 
 - **Fragen** gehören unter [Q&A](https://github.com/HasoSchno70/Drachenhauch/discussions/categories/q-a) in den Discussions -- keine Frage ist zu klein, und die Antwort hilft dem Nächsten mit.
 - **Etwas gebaut?** Zeig es unter [Show and tell](https://github.com/HasoSchno70/Drachenhauch/discussions/categories/show-and-tell); Programme zum Ausprobieren kommen in die [Galerie](docs/galerie.md).
-- **Bibliotheken** zum Holen mit `dhrt paket`: [Bestenliste, Menü, Dialogbox](docs/pakete.md#pakete-zum-anfangen) und eigene -- siehe [bibliotheken/](bibliotheken/).
+- **Bibliotheken** zum Holen mit `dhrt paket`: [Bestenliste, Menü, Dialogbox](docs/pakete.md#pakete-zum-anfangen) und eigene -- siehe [bibliotheken/](bibliotheken/) und das [Paketverzeichnis](https://hasoschno70.github.io/Drachenhauch/de/paketverzeichnis.html) (`dhrt paket suche`).
+- **Eigene Module in Rust**, ohne die Laufzeit neu zu bauen: Befehle mit Signatur und Handle-Typen, geladen per `IMPORT` ([Handbuch](docs/eigene-module.md)).
 - **Fehler und Wünsche** als [Issue](https://github.com/HasoSchno70/Drachenhauch/issues/new/choose); wie man mithilft, steht in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Herunterladen

@@ -1,0 +1,39 @@
+' Fuer eigene_module.dhtest: das Beispielmodul `counter`
+' (rust/drachenhauch_modul/examples/counter.rs) mit cargo bauen und die
+' Bibliothek nach `ziel` legen. Gebaut wird in einen Ordner des Falls --
+' kein geteilter target/-Ordner, den zwei Faelle gleichzeitig anfassen.
+' Braucht dhrtlauf.dh davor (dlPfadTrenner$). `manifest` ist der Weg zu
+' rust/drachenhauch_modul/Cargo.toml (die helfer.dh des Falls kennt ihn ueber
+' {sammlung}).
+
+' So heisst die Bibliothek auf diesem System (wie cargo sie anlegt).
+FUNCTION modulDatei$() AS STRING
+    IF dlPfadTrenner$() = ";" THEN RETURN "counter.dll"
+    IF FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN RETURN "libcounter.dylib"
+    RETURN "libcounter.so"
+END FUNCTION
+
+SUB modulBauen(ziel AS STRING, manifestWeg AS STRING)
+    DIM manifest AS STRING : manifest = REALPATH$(manifestWeg)
+    DIM bau AS STRING : bau = PATHJOIN(CWD$(), "_cargo")
+    DIM p AS INTEGER : p = PROCESS_START("cargo", "build", "--quiet", "--example", "counter", "--manifest-path", manifest, "--target-dir", bau)
+    DIM aus AS STRING
+    DIM leer AS INTEGER : leer = 0
+    DIM t0 AS INTEGER : t0 = MILLIS()
+    WHILE MILLIS() - t0 < 240000 AND leer < 5
+        DIM a AS STRING : a = PROCESS_READ$(p) + PROCESS_ERR$(p)
+        IF a <> "" THEN
+            aus = aus + a
+            leer = 0
+        ELSEIF NOT PROCESS_RUNNING(p) THEN
+            leer = leer + 1
+        END IF
+        SLEEP(50)
+    WEND
+    DIM datei AS STRING : datei = PATHJOIN(bau, "debug", "examples", modulDatei$())
+    IF PROCESS_CODE(p) <> 0 OR NOT FILEEXISTS(datei) THEN
+        PRINT "cargo: "; PROCESS_CODE(p); " "; aus
+        EXIT(1)
+    END IF
+    COPYFILE(datei, PATHJOIN(ziel, modulDatei$()))
+END SUB

@@ -1,5 +1,6 @@
 ' website.dh -- die Website zu Drachenhauch: eine Startseite (englisch und
-' deutsch), das Handbuch aus docs/en und docs/ als HTML, dazu llms.txt,
+' deutsch), das Handbuch aus docs/en und docs/ als HTML, das Verzeichnis
+' der Pakete (aus bibliotheken/verzeichnis.json), dazu llms.txt,
 ' llms-full.txt, sitemap.xml und robots.txt.
 '
 '     dhrt run tools/website.dh -- [--wurzel REPO] [--ziel ORDNER] [--adresse URL]
@@ -27,6 +28,7 @@
 ' dem nichts liegt, waere schlechter als keiner.
 
 IMPORT "regex"
+IMPORT "json"
 
 CONST REPO = "https://github.com/HasoSchno70/Drachenhauch"
 CONST ROH = "https://raw.githubusercontent.com/HasoSchno70/Drachenhauch/main/"
@@ -68,6 +70,9 @@ IF spielwiese <> "" THEN
         END IF
     NEXT
 END IF
+' Das Verzeichnis der Pakete gibt es, wenn das Repository es hat -- ohne
+' Datei keine Seite und kein Verweis darauf.
+DIM mitPaketen AS BOOLEAN : mitPaketen = FILEEXISTS(PATHJOIN(wurzel, "bibliotheken", "verzeichnis.json"))
 ' Verweis auf die Spielwiese, in der Sprache der Seite
 FUNCTION spielwieseUrl$(zurWurzel AS STRING, sprache AS STRING) AS STRING
     RETURN zurWurzel + "spielwiese/index.html?lang=" + sprache
@@ -602,6 +607,7 @@ FUNCTION kopf$(sprache AS STRING, titel AS STRING, beschreibung AS STRING, pfad 
     h = h + "<header class=" + q + "leiste" + q + "><a class=" + q + "marke" + q + " href=" + q + zurWurzel + IIF(sprache = "en", "index.html", "de.html") + q + "><img src=" + q + zurWurzel + "bilder/logo.png" + q + " alt=" + q + q + " width=" + q + "28" + q + " height=" + q + "28" + q + ">Drachenhauch</a><nav>"
     h = h + "<a href=" + q + handbuch + q + ">" + IIF(sprache = "en", "Manual", "Handbuch") + "</a>"
     IF mitSpielwiese THEN h = h + "<a href=" + q + spielwieseUrl$(zurWurzel, sprache) + q + ">" + IIF(sprache = "en", "Try it", "Ausprobieren") + "</a>"
+    IF mitPaketen THEN h = h + "<a href=" + q + zurWurzel + sprache + "/paketverzeichnis.html" + q + ">" + IIF(sprache = "en", "Packages", "Pakete") + "</a>"
     h = h + "<a href=" + q + REPO + "/releases/latest" + q + ">Download</a>"
     h = h + "<a href=" + q + REPO + q + ">GitHub</a>"
     IF andere <> "" THEN h = h + "<a class=" + q + "sprache" + q + " href=" + q + zurWurzel + andere + q + " hreflang=" + q + IIF(sprache = "en", "de", "en") + q + ">" + IIF(sprache = "en", "Deutsch", "English") + "</a>"
@@ -820,6 +826,50 @@ SUB startseite(sprache AS STRING)
     schreiben(pfad, h + fuss$(sprache))
 END SUB
 
+' --- Das Verzeichnis der Pakete --------------------------------------------
+' Gelesen aus bibliotheken/verzeichnis.json -- derselben Datei, die
+' `dhrt paket suche` liest. Eingereicht wird per Pull Request auf diese
+' Datei oder in den Discussions; einen eigenen Server gibt es nicht.
+SUB paketverzeichnis(sprache AS STRING)
+    IF NOT mitPaketen THEN EXIT SUB
+    DIM quelle AS STRING : quelle = PATHJOIN(wurzel, "bibliotheken", "verzeichnis.json")
+    DIM en AS BOOLEAN : en = sprache = "en"
+    DIM q AS STRING : q = CHR$(34)
+    DIM j AS JSON_HANDLE : j = JSON_LOAD(quelle)
+    DIM pfad AS STRING : pfad = sprache + "/paketverzeichnis.html"
+    DIM titel AS STRING : titel = IIF(en, "Package directory – Drachenhauch", "Paketverzeichnis – Drachenhauch")
+    DIM beschreibung AS STRING : beschreibung = IIF(en, "Libraries for Drachenhauch programs, fetched with dhrt paket hole.", "Bibliotheken für Drachenhauch-Programme, geholt mit dhrt paket hole.")
+    DIM h AS STRING : h = kopf$(sprache, titel, beschreibung, pfad, IIF(en, "de/", "en/") + "paketverzeichnis.html", "../", "")
+    h = h + "<main class=" + q + "seite" + q + ">" + CHR$(10)
+    h = h + "<h1>" + IIF(en, "Package directory", "Paketverzeichnis") + "</h1>" + CHR$(10)
+    IF en THEN
+        h = h + "<p>Libraries for Drachenhauch programs. Copy the line under a package into a terminal in your project folder; after that <code>IMPORT " + CHR$(34) + "name/file.dh" + CHR$(34) + "</code> finds it. <code>dhrt paket suche word</code> searches the same list from the command line. More in the <a href=" + q + "pakete.html" + q + ">package manual</a>.</p>" + CHR$(10)
+        h = h + "<p>A package is foreign code that may do everything a program may do. Each one here is pinned to a fixed tag; <code>paket.lock.json</code> notices if its content ever changes.</p>" + CHR$(10)
+    ELSE
+        h = h + "<p>Bibliotheken für Drachenhauch-Programme. Die Zeile unter einem Paket im Projektordner in ein Terminal kopieren; danach findet <code>IMPORT " + CHR$(34) + "name/datei.dh" + CHR$(34) + "</code> es. <code>dhrt paket suche wort</code> durchsucht dieselbe Liste von der Kommandozeile aus. Mehr im <a href=" + q + "pakete.html" + q + ">Paket-Handbuch</a>.</p>" + CHR$(10)
+        h = h + "<p>Ein Paket ist fremder Code, der alles darf, was ein Programm darf. Jedes hier steht auf einem festen Tag; <code>paket.lock.json</code> merkt, wenn sich sein Inhalt je ändert.</p>" + CHR$(10)
+    END IF
+    h = h + "<div class=" + q + "tabelle" + q + "><table><thead><tr><th>" + IIF(en, "Package", "Paket") + "</th><th>" + IIF(en, "What it does", "Was es tut") + "</th></tr></thead><tbody>" + CHR$(10)
+    DIM i AS INTEGER
+    FOR i = 0 TO JSON_COUNT(j, "pakete") - 1
+        DIM p AS STRING : p = "pakete." + STR$(i) + "."
+        DIM text AS STRING : text = JSON_GET_STRING(j, p + IIF(en, "description", "beschreibung"))
+        DIM mindest AS STRING : mindest = JSON_GET_STRING_OR(j, p + "dhrt", "")
+        IF mindest <> "" THEN text = text + " (" + IIF(en, "needs", "braucht") + " dhrt " + mindest + ")"
+        h = h + "<tr><td><strong>" + esc$(JSON_GET_STRING(j, p + "name")) + "</strong></td><td>" + esc$(text)
+        h = h + "<br><code>dhrt paket hole " + esc$(JSON_GET_STRING(j, p + "quelle")) + "</code></td></tr>" + CHR$(10)
+    NEXT
+    h = h + "</tbody></table></div>" + CHR$(10)
+    h = h + "<h2>" + IIF(en, "Add a package", "Ein Paket eintragen") + "</h2>" + CHR$(10)
+    IF en THEN
+        h = h + "<p>Put the package in a public repository and give it a version tag. Then add an entry to <a href=" + q + REPO + "/blob/main/bibliotheken/verzeichnis.json" + q + "><code>bibliotheken/verzeichnis.json</code></a> by pull request (name, source with <code>@tag</code>, German and English description, keywords, and <code>" + q + "dhrt" + q + ": " + q + "&gt;= 2026.56" + q + "</code> if it needs a newer runtime), or suggest it in the <a href=" + q + REPO + "/discussions/categories/show-and-tell" + q + ">Discussions</a>.</p>" + CHR$(10)
+    ELSE
+        h = h + "<p>Das Paket in ein öffentliches Repository legen und ihm einen Fassungs-Tag geben. Dann einen Eintrag in <a href=" + q + REPO + "/blob/main/bibliotheken/verzeichnis.json" + q + "><code>bibliotheken/verzeichnis.json</code></a> per Pull Request ergänzen (Name, Quelle mit <code>@tag</code>, Beschreibung deutsch und englisch, Stichworte und <code>" + q + "dhrt" + q + ": " + q + "&gt;= 2026.56" + q + "</code>, wenn es eine neuere Laufzeit braucht) oder es in den <a href=" + q + REPO + "/discussions/categories/show-and-tell" + q + ">Discussions</a> vorschlagen.</p>" + CHR$(10)
+    END IF
+    h = h + "</main>" + CHR$(10)
+    schreiben(pfad, h + fuss$(sprache))
+END SUB
+
 ' --- Aussehen ---------------------------------------------------------------
 DIM STIL AS STRING : STIL = ":root{--grund:#fbfaf7;--text:#1d1b22;--leise:#5d5866;--akzent:#c2410c;--fl:#f1eee8;--rand:#e2ddd3;--code:#16141c;--codetext:#ece8f4}" _
     + "@media (prefers-color-scheme:dark){:root{--grund:#131118;--text:#e9e5ef;--leise:#a39cad;--akzent:#fb923c;--fl:#1d1a24;--rand:#2e2a36;--code:#0c0b10;--codetext:#ece8f4}}" _
@@ -891,6 +941,8 @@ FOR ni = 0 TO LEN(namen) - 1
 NEXT
 startseite("en")
 startseite("de")
+paketverzeichnis("en")
+paketverzeichnis("de")
 WRITEALL(PATHJOIN(ziel, "stil.css"), STIL + CHR$(10))
 WRITEALL(PATHJOIN(ziel, "llms.txt"), llms$())
 WRITEALL(PATHJOIN(ziel, "llms-full.txt"), voll)

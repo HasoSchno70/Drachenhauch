@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "pakete": [
+    {
+      "name": "highscores",
+      "quelle": "github:HasoSchno70/Drachenhauch@v2026.55#bibliotheken/highscores",
+      "beschreibung": "eine Bestenliste in einer Datei",
+      "description": "a high-score table in a file",
+      "stichworte": ["spiel", "game", "bestenliste", "punkte", "score"]
+    },
+    {
+      "name": "menu",
+      "quelle": "github:HasoSchno70/Drachenhauch@v2026.55#bibliotheken/menu",
+      "beschreibung": "ein Titel- oder Pausenmenü",
+      "description": "a title or pause menu",
+      "stichworte": ["spiel", "game", "menü", "pause", "titel", "title"]
+    },
+    {
+      "name": "dialogbox",
+      "quelle": "github:HasoSchno70/Drachenhauch@v2026.55#bibliotheken/dialogbox",
+      "beschreibung": "ein Textkasten, der Buchstabe für Buchstabe tippt",
+      "description": "a text box that types letter by letter",
+      "stichworte": ["spiel", "game", "dialog", "text", "rpg"]
+    }
+  ]
+}

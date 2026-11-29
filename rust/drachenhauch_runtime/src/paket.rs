@@ -106,6 +106,141 @@ pub fn name_pruefen(name: &str) -> Result<(), String> {
 
 fn hex(b: &[u8]) -> String { crate::kodierung::hex_klein(b) }
 
+// --- Welche Fassung ein Paket braucht (Plan 2026-11-28, Stufe 2) ----------
+
+/// Eine Fassung `Jahr.Nummer[.Flick]` als vergleichbares Tripel.
+pub fn fassung_lesen(t: &str) -> Option<(u32, u32, u32)> {
+    let t = t.trim().trim_start_matches('v');
+    let mut teile = t.split('.');
+    let jahr = teile.next()?.parse().ok()?;
+    let nummer = teile.next()?.parse().ok()?;
+    let flick = match teile.next() { Some(f) => f.parse().ok()?, None => 0 };
+    if teile.next().is_some() { return None; }
+    Some((jahr, nummer, flick))
+}
+
+/// Die Fassung dieser Laufzeit, wie ein Mensch sie nennt (`2026.55`).
+pub fn diese_fassung() -> String {
+    let v = env!("CARGO_PKG_VERSION");
+    v.strip_suffix(".0").unwrap_or(v).to_string()
+}
+
+/// `"dhrt": ">= 2026.60"` lesen. Erlaubt ist nur die kleinste Fassung
+/// (`>=` oder die blosse Nummer) -- Bereiche gibt es ohne Verzeichnis der
+/// Fassungen nicht (docs/intern/entwurf-pakete.md).
+pub fn mindestfassung_lesen(t: &str) -> Result<(u32, u32, u32), String> {
+    let roh = t.trim();
+    let nummer = roh.strip_prefix(">=").unwrap_or(roh).trim();
+    fassung_lesen(nummer).ok_or_else(|| format!(
+        "\"dhrt\": \"{}\" -- erwartet die kleinste Fassung, mit der das Paket laeuft (\">= 2026.60\")", roh))
+}
+
+/// Nennt die paket.json in `dir` eine Fassung, die neuer ist als diese
+/// Laufzeit, ist das ein Fehler mit beiden Nummern -- statt dass das Paket
+/// spaeter an einem Befehl scheitert, den es hier noch nicht gibt.
+pub fn mindestfassung_pruefen(dir: &Path, name: &str) -> Result<(), String> {
+    let pj = dir.join(PAKET_JSON);
+    if !pj.is_file() { return Ok(()); }
+    let v = json_lesen(&pj)?;
+    let Some(wunsch) = v.get("dhrt") else { return Ok(()) };
+    let Some(t) = wunsch.as_str() else {
+        return Err(format!("{}: \"dhrt\" ist ein Text wie \">= 2026.60\"", pj.display()));
+    };
+    let braucht = mindestfassung_lesen(t).map_err(|e| format!("{}: {}", pj.display(), e))?;
+    let hier = fassung_lesen(env!("CARGO_PKG_VERSION")).unwrap_or((0, 0, 0));
+    if hier < braucht {
+        return Err(format!(
+            "das Paket '{}' braucht dhrt {}, diese Laufzeit ist {} -- eine neuere Fassung gibt es unter {}",
+            name, t.trim(), diese_fassung(), "https://github.com/HasoSchno70/Drachenhauch/releases"));
+    }
+    Ok(())
+}
+
+/// Das Paket, zu dem eine Datei gehoert: der Ordner direkt unter dem
+/// naechsten `pakete/` ueber ihr (`.../pakete/spielkiste/lib/a.dh` ->
+/// `.../pakete/spielkiste`).
+pub fn paket_der_datei(datei: &Path) -> Option<PathBuf> {
+    let mut kind: Option<&Path> = None;
+    for d in datei.ancestors().skip(1) {
+        if d.file_name().map(|n| n == ORDNER).unwrap_or(false) {
+            return kind.map(Path::to_path_buf);
+        }
+        kind = Some(d);
+    }
+    None
+}
+
+// --- Das Verzeichnis der Pakete (Plan 2026-11-28, Stufe 1) -----------------
+
+/// Woher `dhrt paket suche` das Verzeichnis liest, wenn weder
+/// `--verzeichnis` noch `DHRT_PAKETVERZEICHNIS` etwas anderes sagt. Die
+/// Datei liegt im Repository und wird per PR ergaenzt -- kein eigener Server.
+pub const VERZEICHNIS_URL: &str =
+    "https://raw.githubusercontent.com/HasoSchno70/Drachenhauch/main/bibliotheken/verzeichnis.json";
+
+/// Ein Eintrag im Verzeichnis.
+#[derive(Debug, Clone)]
+pub struct Eintrag {
+    pub name: String,
+    pub quelle: String,
+    pub beschreibung: String,
+    pub description: String,
+    pub stichworte: Vec<String>,
+    pub dhrt: Option<String>,
+}
+
+/// Das Verzeichnis lesen und pruefen: jeder Name taugt als Paketname und
+/// kommt einmal vor, jede Quelle ist eine aus dem Netz mit festem Stand,
+/// jede Beschreibung gibt es deutsch und englisch.
+pub fn verzeichnis_lesen(text: &str) -> Result<Vec<Eintrag>, String> {
+    let v: Value = serde_json::from_str(text).map_err(|e| format!("Paketverzeichnis: kein gueltiges JSON ({})", e))?;
+    if v.get("format").and_then(Value::as_i64) != Some(1) {
+        return Err("Paketverzeichnis: erwartet \"format\": 1".into());
+    }
+    let liste = v.get("pakete").and_then(Value::as_array).ok_or("Paketverzeichnis: erwartet eine Liste \"pakete\"")?;
+    let mut aus: Vec<Eintrag> = Vec::new();
+    for (i, e) in liste.iter().enumerate() {
+        let feld = |k: &str| e.get(k).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+        let name = feld("name").ok_or_else(|| format!("Paketverzeichnis: Eintrag {} hat keinen Namen", i + 1))?;
+        name_pruefen(&name)?;
+        if aus.iter().any(|a| a.name.eq_ignore_ascii_case(&name)) {
+            return Err(format!("Paketverzeichnis: '{}' steht zweimal darin", name));
+        }
+        let quelle = feld("quelle").ok_or_else(|| format!("Paketverzeichnis: '{}' hat keine Quelle", name))?;
+        let q = quelle_lesen(&quelle, Path::new("."))?;
+        if matches!(q.art, Art::Lokal(_)) {
+            return Err(format!("Paketverzeichnis: '{}' -- die Quelle muss aus dem Netz kommen, nicht '{}'", name, quelle));
+        }
+        let beschreibung = feld("beschreibung").ok_or_else(|| format!("Paketverzeichnis: '{}' hat keine Beschreibung", name))?;
+        let description = feld("description").ok_or_else(|| format!("Paketverzeichnis: '{}' hat keine englische Beschreibung (description)", name))?;
+        let stichworte = e.get("stichworte").and_then(Value::as_array).map(|a| a.iter()
+            .filter_map(|s| s.as_str().map(str::to_string)).collect()).unwrap_or_default();
+        let dhrt = feld("dhrt");
+        if let Some(d) = &dhrt { mindestfassung_lesen(d).map_err(|x| format!("Paketverzeichnis: '{}': {}", name, x))?; }
+        aus.push(Eintrag { name, quelle, beschreibung, description, stichworte, dhrt });
+    }
+    Ok(aus)
+}
+
+/// Passt ein Eintrag zu allen Suchwoertern (Name, Beschreibungen,
+/// Stichworte; ohne Gross/klein)?
+pub fn eintrag_passt(e: &Eintrag, woerter: &[String]) -> bool {
+    let heu = format!("{} {} {} {}", e.name, e.beschreibung, e.description, e.stichworte.join(" ")).to_lowercase();
+    woerter.iter().all(|w| heu.contains(&w.to_lowercase()))
+}
+
+/// Das Verzeichnis holen: eine Adresse aus dem Netz oder eine Datei.
+fn verzeichnis_laden(ort: &str) -> Result<String, String> {
+    if ort.starts_with("https://") || ort.starts_with("http://") {
+        let tmp = std::env::temp_dir().join(format!("dhrt_paketverzeichnis_{}.json", std::process::id()));
+        let r = laden(ort, &tmp).and_then(|_| std::fs::read_to_string(&tmp).map_err(|e| e.to_string()));
+        let _ = std::fs::remove_file(&tmp);
+        r
+    } else {
+        std::fs::read_to_string(ort).map_err(|e| format!("{}: {}", ort, e))
+    }
+}
+
 /// Pruefsumme eines Ordners: die Dateien sortiert nach ihrem Weg, je Weg
 /// und Inhalt -- so haengt sie nicht an der Reihenfolge, in der das
 /// Dateisystem sie liefert.
@@ -268,6 +403,9 @@ pub fn holen(q: &Quelle, ziel: &Path, erwartet: Option<&str>, kette: &mut Vec<St
         // Die Pruefsumme geht ueber den INHALT, nicht ueber die geladenen
         // Bytes: ein Server darf dasselbe ZIP neu packen (GitHub hat das 2023
         // getan), ohne dass sich etwas geaendert hat.
+        // Eine zu alte Laufzeit merkt man hier, nicht erst beim Laufen --
+        // und das alte Paket bleibt stehen.
+        mindestfassung_pruefen(&neu, &q.name)?;
         let sha256 = ordner_summe(&neu)?;
         if let Some(e) = erwartet {
             if e != sha256 {
@@ -379,6 +517,7 @@ dhrt paket hole <quelle> [--als name]  ein Paket dazunehmen
 dhrt paket entferne <name>             ein Paket wieder herausnehmen
 dhrt paket liste                       was das Projekt hat
 dhrt paket neu [name]                  eine paket.json anlegen
+dhrt paket suche [wort ...]            im Verzeichnis der Pakete suchen
 dhrt paket -C <ordner> ...             wie oben, als stuende man in <ordner>
 
 Quellen: github:nutzer/repo@stand, https://.../paket.zip, https://.../datei.dh,
@@ -387,7 +526,11 @@ Quellen: github:nutzer/repo@stand, https://.../paket.zip, https://.../datei.dh,
 Die Pakete landen in pakete/<name>/ neben der paket.json; danach findet
 IMPORT \"name/datei.dh\" sie. paket.lock.json haelt fest, was geholt wurde
 (SHA-256). Beim Holen wird nichts ausgefuehrt -- aber ein Paket ist fremder
-Code, der beim Laufen alles darf, was ein Programm darf.";
+Code, der beim Laufen alles darf, was ein Programm darf.
+Nennt die paket.json eines Pakets \"dhrt\": \">= 2026.60\", holt eine aeltere
+Laufzeit es nicht. Das Verzeichnis (--verzeichnis ort, sonst
+DHRT_PAKETVERZEICHNIS, sonst bibliotheken/verzeichnis.json im Repository)
+waechst per Pull Request.";
 
 /// Dieselbe Hilfe auf Englisch (Bericht 2, D7).
 pub const HILFE_EN: &str = "\
@@ -396,6 +539,7 @@ dhrt package hole <source> [--als name]  add a package
 dhrt package entferne <name>             take a package out again
 dhrt package liste                       what the project has
 dhrt package neu [name]                  create a paket.json
+dhrt package suche [word ...]            search the package directory
 dhrt package -C <folder> ...             as above, as if standing in <folder>
 
 Sources: github:user/repo@ref, https://.../paket.zip, https://.../file.dh,
@@ -404,7 +548,11 @@ Sources: github:user/repo@ref, https://.../paket.zip, https://.../file.dh,
 The packages land in pakete/<name>/ next to paket.json; after that
 IMPORT \"name/file.dh\" finds them. paket.lock.json records what was fetched
 (SHA-256). Nothing is run while fetching -- but a package is foreign
-code that may do everything a program may do when it runs.";
+code that may do everything a program may do when it runs.
+If a package's paket.json says \"dhrt\": \">= 2026.60\", an older runtime
+does not fetch it. The directory (--verzeichnis place, else
+DHRT_PAKETVERZEICHNIS, else bibliotheken/verzeichnis.json in the repository)
+grows by pull request.";
 
 /// Die Hilfe in der Sprache der Laufzeit.
 pub fn hilfe() -> &'static str { crate::meldung::wort(HILFE, HILFE_EN) }
@@ -430,6 +578,7 @@ pub fn main(args: &[String]) -> ExitCode {
         Some("entferne") => entferne(&args[1..], &mut melden),
         Some("liste") => liste(&mut melden),
         Some("neu") => neu(&args[1..], &mut melden),
+        Some("suche") => suche(&args[1..], &mut melden),
         Some("--help") | Some("-h") | None => { println!("{}", hilfe()); Ok(()) }
         Some(x) => Err(format!("unbekannt: {}\n{}", x, hilfe())),
     };
@@ -529,6 +678,41 @@ fn entferne(args: &[String], melden: &mut dyn FnMut(&str)) -> Result<(), String>
     Ok(())
 }
 
+/// `dhrt paket suche [--verzeichnis ort] [wort ...]`: die Pakete des
+/// Verzeichnisses, die zu allen Woertern passen (ohne Wort: alle).
+fn suche(args: &[String], melden: &mut dyn FnMut(&str)) -> Result<(), String> {
+    let mut ort: Option<String> = None;
+    let mut woerter: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == "--verzeichnis" {
+            ort = Some(args.get(i + 1).cloned().ok_or("--verzeichnis braucht eine Datei oder Adresse")?);
+            i += 2;
+        } else { woerter.push(args[i].clone()); i += 1; }
+    }
+    let ort = ort.or_else(|| crate::umgebung::var("DHRT_PAKETVERZEICHNIS").ok().filter(|s| !s.is_empty()))
+        .unwrap_or_else(|| VERZEICHNIS_URL.to_string());
+    let eintraege = verzeichnis_lesen(&verzeichnis_laden(&ort)?)?;
+    let englisch = crate::meldung::englisch();
+    let hier = fassung_lesen(env!("CARGO_PKG_VERSION")).unwrap_or((0, 0, 0));
+    let mut gefunden = 0;
+    for e in eintraege.iter().filter(|e| eintrag_passt(e, &woerter)) {
+        gefunden += 1;
+        melden(&format!("{}  -- {}", e.name, if englisch { &e.description } else { &e.beschreibung }));
+        melden(&format!("    dhrt paket hole {}", e.quelle));
+        if let Some(d) = &e.dhrt {
+            if mindestfassung_lesen(d).map(|b| hier < b).unwrap_or(false) {
+                melden(&crate::meldung::t(&format!("    braucht dhrt {}, diese Laufzeit ist {}", d, diese_fassung())));
+            }
+        }
+    }
+    if gefunden == 0 {
+        melden(&crate::meldung::t(&format!("nichts gefunden zu '{}' (das Verzeichnis kennt {} Pakete)",
+                                           woerter.join(" "), eintraege.len())));
+    }
+    Ok(())
+}
+
 fn liste(melden: &mut dyn FnMut(&str)) -> Result<(), String> {
     let wurzel = projekt();
     let pj = wurzel.join(PAKET_JSON);
@@ -573,6 +757,64 @@ mod tests {
         assert_ne!(schluessel(&a), schluessel(&z));
         for schlecht in ["../repo#", "../repo#../x", "../repo#/x", "../repo#a//b"] {
             assert!(quelle_lesen(schlecht, b).is_err(), "{}", schlecht);
+        }
+    }
+
+    #[test]
+    fn fassungen() {
+        assert_eq!(fassung_lesen("2026.55"), Some((2026, 55, 0)));
+        assert_eq!(fassung_lesen("v2026.9.1"), Some((2026, 9, 1)));
+        assert!(fassung_lesen("2026.9") < fassung_lesen("2026.10"), "numerisch, nicht als Text");
+        assert_eq!(fassung_lesen("2026"), None);
+        assert_eq!(mindestfassung_lesen(">= 2026.60"), Ok((2026, 60, 0)));
+        assert_eq!(mindestfassung_lesen("2026.60"), Ok((2026, 60, 0)));
+        for schlecht in ["^2026.60", "< 2026.60", ">= neu", "2026.60 - 2027.1"] {
+            assert!(mindestfassung_lesen(schlecht).is_err(), "{}", schlecht);
+        }
+    }
+
+    #[test]
+    fn paket_einer_datei() {
+        let p = Path::new("/projekt/pakete/kiste/lib/a.dh");
+        assert_eq!(paket_der_datei(p), Some(PathBuf::from("/projekt/pakete/kiste")));
+        let tief = Path::new("/projekt/pakete/kiste/pakete/innen/b.dh");
+        assert_eq!(paket_der_datei(tief), Some(PathBuf::from("/projekt/pakete/kiste/pakete/innen")));
+        assert_eq!(paket_der_datei(Path::new("/projekt/main.dh")), None);
+    }
+
+    #[test]
+    fn verzeichnis() {
+        let gut = r#"{"format": 1, "pakete": [
+            {"name": "kiste", "quelle": "github:a/b@v1#kiste", "beschreibung": "eine Kiste",
+             "description": "a box", "stichworte": ["Spiel"], "dhrt": ">= 2026.50"}]}"#;
+        let e = verzeichnis_lesen(gut).unwrap();
+        assert_eq!(e[0].name, "kiste");
+        assert!(eintrag_passt(&e[0], &["KISTE".into()]));
+        assert!(eintrag_passt(&e[0], &["box".into(), "spiel".into()]));
+        assert!(!eintrag_passt(&e[0], &["box".into(), "netz".into()]));
+        let fehler = |t: &str| verzeichnis_lesen(t).unwrap_err();
+        assert!(fehler(r#"{"pakete": []}"#).contains("format"));
+        assert!(fehler(r#"{"format": 1, "pakete": [{"name": "a", "quelle": "github:a/b", "beschreibung": "x", "description": "x"}]}"#).contains("Stand fehlt"));
+        assert!(fehler(r#"{"format": 1, "pakete": [{"name": "a", "quelle": "../a", "beschreibung": "x", "description": "x"}]}"#).contains("aus dem Netz"));
+        assert!(fehler(r#"{"format": 1, "pakete": [{"name": "a", "quelle": "github:a/b@1", "beschreibung": "x"}]}"#).contains("englische"));
+        let doppelt = r#"{"format": 1, "pakete": [
+            {"name": "a", "quelle": "github:a/b@1", "beschreibung": "x", "description": "x"},
+            {"name": "A", "quelle": "github:a/c@1", "beschreibung": "x", "description": "x"}]}"#;
+        assert!(fehler(doppelt).contains("zweimal"));
+    }
+
+    /// Das Verzeichnis im Repository liest sich -- sonst faende `dhrt paket
+    /// suche` bei jedem Nutzer nichts.
+    #[test]
+    fn verzeichnis_des_repositorys() {
+        let t = include_str!("../../../bibliotheken/verzeichnis.json");
+        let e = verzeichnis_lesen(t).unwrap();
+        assert!(e.len() >= 3);
+        for x in &e {
+            let ordner = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bibliotheken").join(&x.name);
+            if x.quelle.contains("HasoSchno70/Drachenhauch@") {
+                assert!(ordner.is_dir(), "{} steht im Verzeichnis, aber nicht in bibliotheken/", x.name);
+            }
         }
     }
 

@@ -91,10 +91,52 @@ with the lock file, `dhrt paket hole` fetches exactly the same thing again.
 | `dhrt paket entferne <name>` | remove it from both files and from `pakete/` |
 | `dhrt paket liste` | what the project has, with checksum |
 | `dhrt paket neu [name]` | create an empty `paket.json` |
+| `dhrt paket suche [wort ...]` | search the package directory (without a word: all) |
 
 The project is the nearest folder with a `paket.json`, searched upwards from
 the working folder. With `dhrt paket -C <ordner> ...`, `<ordner>` counts as
 the working folder (as with git) -- that is how the IDE calls it.
+
+## The package directory
+
+Which packages exist is recorded in a file of this repository,
+[`bibliotheken/verzeichnis.json`](../../bibliotheken/verzeichnis.json): name,
+source with a fixed ref, description in German and English, keywords and
+the oldest version a package needs. The website shows it as the
+[package directory](https://hasoschno70.github.io/Drachenhauch/en/paketverzeichnis.html),
+and `dhrt paket suche` searches it:
+
+```bash
+dhrt paket suche menü
+```
+
+Each hit gives a line with name and description, below it the command that
+fetches it (`dhrt paket hole github:HasoSchno70/Drachenhauch@v2026.55#bibliotheken/menu`).
+
+All words must match (name, description, keywords; case does not matter).
+The file is read from the repository on the network; `--verzeichnis
+<file or address>` or the environment variable `DHRT_PAKETVERZEICHNIS`
+name another one, such as a list of your own without network.
+
+Adding a package: a pull request that adds an entry to
+`verzeichnis.json`, or a suggestion in the
+[Discussions](https://github.com/HasoSchno70/Drachenhauch/discussions/categories/show-and-tell).
+There is no server of our own -- the file is the directory.
+
+## Which version a package needs
+
+A package that uses a newer command names in its `paket.json` the oldest
+version it runs with:
+
+```json
+{"name": "spielkiste", "dhrt": ">= 2026.56"}
+```
+
+An older runtime then does not fetch it, and `IMPORT` reports it with both
+numbers ("the package 'spielkiste' needs dhrt >= 2026.56, this runtime is
+2026.55") instead of the program failing later on a command that does not
+exist yet. Only the oldest version is allowed (`>=` or the bare number);
+there are no ranges between packages.
 
 ## In the IDE
 
@@ -130,7 +172,7 @@ IF best.Qualifies(1200) THEN PRINT best.Add("Ada", 1200)
 `README.md`. A library of your own for this list: a pull request with a
 folder under `bibliotheken/` plus a test case in
 `tests/pruef/werkzeugkette/bibliotheken.dhtest`, or a repository of your own
-and a line here.
+and an entry in the [directory](#the-package-directory).
 
 ## Offering a package of your own
 
@@ -139,6 +181,9 @@ package needs packages itself, it gets a `paket.json` of its own.
 `dhrt paket hole` fetches them into **its** `pakete/`, and there the package
 finds them first, even if the project has a different version of the same
 package.
+
+A package can also be a module of your own in Rust -- commands that behave
+like built-in ones, as a library in the package ([eigene-module.md](eigene-module.md)).
 
 A local path in this `paket.json` is relative to the folder the package came
 from. A downloaded package cannot refer to local paths. A cycle (A needs B, B

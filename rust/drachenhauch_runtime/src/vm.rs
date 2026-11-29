@@ -578,7 +578,7 @@ pub(crate) fn braucht_zeile(name: &str) -> bool {
 }
 
 /// Zahl der Befehlsfamilien in `Vm::familie_rufen`; die letzte sind die reinen.
-pub(crate) const BUILTIN_FAMILIEN: u8 = 34;
+pub(crate) const BUILTIN_FAMILIEN: u8 = 35;
 
 
 /// Der Name einer eigenen Funktion vorn in einer Meldung, wie er im
@@ -2411,6 +2411,9 @@ impl<'p> Vm<'p> {
             31 => self.try_webcam(name, a),
             32 => self.try_netzdienste(name, a),
             33 => self.try_geraete(name, a),
+            // Befehle eigener Module (nachgeladen.rs) -- vor den reinen,
+            // ihre Namen beginnen mit dem Modul und stossen an keinen.
+            34 => crate::nachgeladen::rufen(name, a),
             // Ohne eigenen Fang: `builtin_rufen` faengt schon (ein zweiter
             // kostete in builtins.dh messbar).
             _ => match crate::builtins::call_builtin(name, a) {

@@ -133,6 +133,7 @@ mod syntax;
 mod symbole;
 mod lsp;
 mod paket;
+mod nachgeladen;
 mod aufnahme;
 mod meldung;
 mod doku;
@@ -2542,7 +2543,8 @@ fn gerufene_befehle(json: &serde_json::Value) -> std::collections::BTreeSet<Stri
             serde_json::Value::Array(a) => {
                 if a.len() == 2 && a[0].as_i64() == Some(model::op::CALL_BUILTIN as i64) {
                     if let Some(n) = a[1].as_array().and_then(|x| x.first()).and_then(|x| x.as_str()) {
-                        if !n.starts_with("__") { namen.insert(n.to_string()); }
+                        // Befehle eigener Module kennt keine Laufzeit selbst.
+                        if !n.starts_with("__") && !nachgeladen::kennt(n) { namen.insert(n.to_string()); }
                     }
                 }
                 for x in a { gehen(x, namen); }
@@ -2873,6 +2875,18 @@ fn export_main(path: &str, out_dir: Option<&str>, mit_daten: bool, schlank: bool
             Ok(Some(datei)) => println!("{}", meldung::t(&format!("  Bibliothek \"{}\" mitkopiert: {}", lib, datei))),
             Ok(None) => println!("{}", meldung::t(&format!("  Hinweis: Bibliothek \"{}\" liegt nicht neben dem Programm -- der Zielrechner muss sie haben (eine Systembibliothek wie kernel32 hat er)", lib))),
             Err(e) => eprintln!("{}", meldung::t(&format!("Warnung: Bibliothek \"{}\" nicht kopiert: {}", lib, e))),
+        }
+    }
+    // 4a') Eigene Module (IMPORT "name" einer Bibliothek): neben die Exe,
+    // dort sucht `nachgeladen::fuer_lauf` zuerst.
+    if let Some(m) = json.get("nachgeladen").and_then(|v| v.as_array()) {
+        for n in m.iter().filter_map(|x| x.as_str()) {
+            let Some(von) = nachgeladen::pfad(n) else { continue };
+            let datei = nachgeladen::dateiname(n);
+            match std::fs::copy(&von, out.join(&datei)) {
+                Ok(_) => println!("{}", meldung::t(&format!("  Modul \"{}\" mitkopiert: {}", n, datei))),
+                Err(e) => eprintln!("{}", meldung::t(&format!("Warnung: Modul \"{}\" nicht kopiert: {}", n, e))),
+            }
         }
     }
     // 4b) Zusaetzlich alle im Quelltext referenzierten Dateien einsammeln --

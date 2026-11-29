@@ -107,7 +107,8 @@ designed, recommended; none of it is decided.
 
 ### Tools
 
-- **[Packages](pakete.md)** — `dhrt paket hole github:nutzer/repo@stand`: fetch libraries, pin them and share them
+- **[Packages](pakete.md)** — `dhrt paket hole github:nutzer/repo@stand`: fetch libraries, pin them and share them; `dhrt paket suche` in the package directory
+- **[Modules of your own in Rust](eigene-module.md)** — commands and handle types as a library that `IMPORT` loads, without rebuilding dhrt
 - **[The tools around the language](werkzeuge.md)** — `dhrt --version`, `dhrt test` (run test programs), `dhrt fmt` (uniform formatting), `dhrt --check`, `dhrt doku referenz` (reference generated from the source)
 - **[IDE](ide.md)** — the development environment, written in Drachenhauch: tabs, project tree, debugger, profiler, project-wide search, refactorings
 - **[Plugins of the IDE](ide-plugins.md)** — own commands, panels, events and code helpers as a program of their own
@@ -142,6 +143,7 @@ Working notes, not user documentation — they explain why something is the way 
 - **[Design: applications and speed](../intern/entwurf-anwendungen-und-tempo.md)** (German) — measured against Python: string appending is quadratic, built-ins are looked up by name; what a GUI application still lacks, and in which order
 - **[Design: machine code](../intern/entwurf-maschinencode.md)** (German) — how Drachenhauch becomes really fast as a compiled language: a typed intermediate stage, a typed VM, then a Cranelift JIT with the VM as the reference
 - **[Design: two new books](../intern/entwurf-buecher.md)** (German) — "Small Wonders" (the language through programs with a wow) and "Windows, Forms, Data" (applications with IDE and Studio, built around a media library): outline chapter by chapter, exercises, pictures by script, effort
+- **[Design: modules of your own](../intern/entwurf-module.md)** (German) — modules in Rust without a build of your own: C interface, handles in the runtime, loading at IMPORT; built as `drachenhauch_modul`
 - **[Design: packages](../intern/entwurf-pakete.md)** (German) — fetch and share libraries without a server of our own: sources, storage in the project, lock file with checksum; built as `dhrt paket`
 - **[Design: foreign libraries](../intern/entwurf-ffi.md)** (German) — `DECLARE FUNCTION … LIB` as in VB6/FreeBASIC: types, loading, calling via Cranelift, structs via BUFFER, what remains tricky; built including callbacks, struct layout and variable argument counts
 - **[Design: SPEAK](../intern/entwurf-speak.md)** (German) — speech output for games without the gui: WinRT delivers the better voices and a sound instead of a speaker output (12–35 ms per sentence, measured); recommendation: synthesis to PCM through Kira, screen readers first
