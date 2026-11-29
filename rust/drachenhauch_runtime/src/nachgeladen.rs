@@ -316,16 +316,26 @@ pub fn dateiname(name: &str) -> String {
 /// exportiertes Programm hat sie dort).
 pub fn suchorte(name: &str, base: &Path) -> Vec<PathBuf> {
     let datei = dateiname(name);
-    let mut orte = vec![base.join(&datei)];
-    for p in crate::preprocess::paketpfade(base) { orte.push(p.join(name).join(&datei)); }
+    let mut ordner = vec![base.to_path_buf()];
+    for p in crate::preprocess::paketpfade(base) { ordner.push(p.join(name)); }
     for p in crate::preprocess::bibliothekspfade() {
-        orte.push(p.join(&datei));
-        orte.push(p.join(name).join(&datei));
+        ordner.push(p.clone());
+        ordner.push(p.join(name));
     }
     if let Some(d) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) {
-        orte.push(d.join(&datei));
+        ordner.push(d);
     }
-    orte
+    // In jedem Ordner erst der Unterordner dieses Systems (ein Paket bringt
+    // die Bibliotheken fuer mehrere mit: `linux-x86_64/libqr.so`,
+    // `linux-aarch64/libqr.so` ...), dann die Datei selbst.
+    let pl = plattform();
+    ordner.iter().flat_map(|o| [o.join(&pl).join(&datei), o.join(&datei)]).collect()
+}
+
+/// Der Unterordner der Bibliothek fuer dieses System in einem Paket
+/// (`windows-x86_64`, `linux-aarch64`, `macos-aarch64` ...).
+pub fn plattform() -> String {
+    format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH)
 }
 
 /// `IMPORT "name"`: gibt es die Bibliothek, wird sie geladen (einmal je
