@@ -54,7 +54,7 @@ sie spätestens nach 50 ms hinaus -- vor `SLEEP`, `INPUT`, `EPRINT` und bei
 | `CHR$(n)` → STRING | Unicode-Codepoint zu 1-Zeichen-String. `CHR$(65)` = `"A"`. |
 | `ASC(s$)` → INTEGER | Codepoint des ersten Zeichens. `ASC("Anna")` = 65. |
 | `RGB(r, g, b)` → INTEGER | 3 Zahlen (0..255) zu 24-Bit-Farbe. `RGB(255, 128, 0)` = `&HFF8000`. Kommazahlen werden **gerundet** (`x * 255 / 640` geht also) -- geklemmt wird nicht, 255.6 ist weiterhin zu gross. |
-| `HEX$(n)` → STRING | INT zu Hex-Großbuchstaben (ohne Präfix). `HEX$(255)` = `"FF"`. |
+| `HEX$(n)` → STRING | INT zu Hex-Großbuchstaben (ohne Präfix). `HEX$(255)` = `"FF"`; eine negative Zahl als 64-Bit-Muster wie das Literal: `HEX$(-1)` = `"FFFFFFFFFFFFFFFF"`, `VAL("&H" + HEX$(n))` = `n`. |
 | `NUMFMT$(number [, decimals])` → STRING | grosse Zahlen kurz schreiben (`1.2K`, `3.4M`) — für Punktestände und Idle-Spiele |
 | `NUMBER_TEXT$(number [, digits])` → STRING | Zahl deutsch mit Tausenderpunkten und Dezimalkomma (`400.000`, `1.234.567,89`); mit `digits` kaufmännisch gerundet — bisher `ZAHL$` |
 | `ENUM_NAME(enum, value)` → STRING | zu einem ENUM-Wert seinen Namen zurückgeben — für Anzeige und Fehlersuche |
@@ -330,7 +330,7 @@ Erweiterungen:
 | `BETWEEN$(text, left, right[, from])` | was zwischen dem ersten `left` (ab Zeichen `from`, 0-basiert wie `MID$`) und dem nächsten `right` steht; `""`, wenn eins fehlt |
 | `REPLACE_BETWEEN$(text, left, right, new)` | jedes Stück zwischen `left` und `right` durch `new` ersetzen, die Markierungen bleiben (`"{{name}}"` → `"{{?}}"`) |
 | `TEXT_REMOVE_SPACES$(s)` | jeden Leerraum entfernen (Leerzeichen, Tabulator, Umbruch) — für Eingaben wie `"DE89 3704 0044"` — bisher `NOSPACES$` |
-| `BIN$(n)`, `OCT$(n)` | INTEGER als Binär-/Oktalstring (mit Vorzeichen) |
+| `BIN$(n)`, `OCT$(n)` | INTEGER als Binär-/Oktalstring; eine negative Zahl als 64-Bit-Muster wie `HEX$` |
 | `IS_NUMERIC(s)` → BOOLEAN | als Zahl parsebar? — bisher `ISNUMERIC` |
 | `TRYVAL(s, default)` → INTEGER/FLOAT | robustes `VAL`: bei Parse-Fehler `default` statt still `0` |
 

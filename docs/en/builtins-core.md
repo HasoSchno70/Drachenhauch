@@ -55,7 +55,7 @@ the pause begins.
 | `CHR$(n)` → STRING | Unicode code point to a 1-character string. `CHR$(65)` = `"A"`. |
 | `ASC(s$)` → INTEGER | Code point of the first character. `ASC("Anna")` = 65. |
 | `RGB(r, g, b)` → INTEGER | 3 numbers (0..255) to a 24-bit colour. `RGB(255, 128, 0)` = `&HFF8000`. Decimal numbers are **rounded** (so `x * 255 / 640` works) -- there is no clamping, 255.6 is still too large. |
-| `HEX$(n)` → STRING | INT to upper-case hex (without prefix). `HEX$(255)` = `"FF"`. |
+| `HEX$(n)` → STRING | INT to upper-case hex (without prefix). `HEX$(255)` = `"FF"`; a negative number as its 64-bit pattern like the literal: `HEX$(-1)` = `"FFFFFFFFFFFFFFFF"`, `VAL("&H" + HEX$(n))` = `n`. |
 | `NUMFMT$(number [, decimals])` → STRING | write large numbers briefly (`1.2K`, `3.4M`) — for scores and idle games |
 | `NUMBER_TEXT$(number [, digits])` → STRING | a number in German notation with dots between thousands and a decimal comma (`400.000`, `1.234.567,89`); with `digits` rounded commercially — formerly `ZAHL$` |
 | `ENUM_NAME(enum, value)` → STRING | return the name for an ENUM value — for display and debugging |
@@ -331,7 +331,7 @@ Extensions:
 | `BETWEEN$(text, left, right[, from])` | what lies between the first `left` (from character `from`, 0-based like `MID$`) and the next `right`; `""` if one of them is missing |
 | `REPLACE_BETWEEN$(text, left, right, new)` | replace every piece between `left` and `right` with `new`, the markers stay (`"{{name}}"` → `"{{?}}"`) |
 | `TEXT_REMOVE_SPACES$(s)` | remove all whitespace (spaces, tabs, line breaks) — for input like `"DE89 3704 0044"` — formerly `NOSPACES$` |
-| `BIN$(n)`, `OCT$(n)` | INTEGER as a binary/octal string (with sign) |
+| `BIN$(n)`, `OCT$(n)` | INTEGER as a binary/octal string; a negative number as its 64-bit pattern like `HEX$` |
 | `IS_NUMERIC(s)` → BOOLEAN | parseable as a number? — formerly `ISNUMERIC` |
 | `TRYVAL(s, default)` → INTEGER/FLOAT | robust `VAL`: on a parse error `default` instead of a silent `0` |
 

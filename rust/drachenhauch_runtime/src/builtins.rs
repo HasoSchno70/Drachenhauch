@@ -2172,8 +2172,11 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "hex$" | "hex" => {
             arity!(1);
+            // Eine negative Zahl als 64-Bit-Muster wie das Literal: HEX$(-1) =
+            // "FFFFFFFFFFFFFFFF", und VAL("&H" + HEX$(n)) = n. Bis 2026.54 mit
+            // Vorzeichen ("-1"), was kein Literal zurueckliest (Bericht 3, C4).
             let n = a_int(a, 0, "HEX$")?;
-            Ok(Value::str_rc(&if n < 0 { format!("-{:X}", n.unsigned_abs()) } else { format!("{:X}", n) }))
+            Ok(Value::str_rc(&format!("{:X}", n as u64)))
         }
         // --- Map ---
         "mapput" => {
@@ -2707,12 +2710,12 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "bin$" | "bin" => {
             arity!(1);
             let n = a_int(a, 0, "BIN$")?;
-            Ok(Value::str_rc(&if n < 0 { format!("-{:b}", (n as i128).unsigned_abs()) } else { format!("{:b}", n) }))
+            Ok(Value::str_rc(&format!("{:b}", n as u64)))   // wie HEX$: 64-Bit-Muster
         }
         "oct$" | "oct" => {
             arity!(1);
             let n = a_int(a, 0, "OCT$")?;
-            Ok(Value::str_rc(&if n < 0 { format!("-{:o}", (n as i128).unsigned_abs()) } else { format!("{:o}", n) }))
+            Ok(Value::str_rc(&format!("{:o}", n as u64)))   // wie HEX$: 64-Bit-Muster
         }
         "isnumeric" => { arity!(1); Ok(Value::Bool(parse_number(a_text(a, 0, "ISNUMERIC")?).is_some())) }
         "tryval" => {

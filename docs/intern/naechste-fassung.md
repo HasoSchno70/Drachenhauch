@@ -20,6 +20,9 @@ Abschnitt L):
   `VAL("&HFFFFFFFFFFFFFFFF")` liest das 64-Bit-Muster (-1), `&O` gibt es
   auch im Quelltext. `MIN MOD -1` ist 0, eine FOR-Schleife bis an den Rand
   von INTEGER endet. Slicing klemmt auch unter 0.
+  `HEX$`, `BIN$` und `OCT$` zeigen eine negative Zahl als 64-Bit-Muster
+  wie das Literal (`HEX$(-1)` = `FFFFFFFFFFFFFFFF`, bis 2026.54 `-1`);
+  `VAL("&H" + HEX$(n))` ergibt wieder `n`.
 - **Wahrheitswerte als Text:** `"aus"`, `"nein"`, `"off"` heißen überall
   FALSE (bis 2026.54 schaltete `GUI_LABEL_SET(…, "selectable", "aus")` die
   Auswahl ein); INPUT in eine BOOLEAN-Variable liest dieselbe Liste.

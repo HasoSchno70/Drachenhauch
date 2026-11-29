@@ -172,3 +172,23 @@ EXIT(3.0)
 2
 SCENE_SET_INT: erwartet INTEGER (Arg 2), erhalten FLOAT 2.5
 4 BLAU
+
+=== hex bin oct zeigen das 64-bit-muster und lesen sich zurueck
+' Bericht 3, C4 (entschieden 2026-11-29): HEX$(-1) war "-1" -- kein Literal,
+' das VAL zurueckliest. Jetzt das Muster wie &HFFFFFFFFFFFFFFFF, auch fuer
+' den kleinsten INTEGER ohne Ueberlauf.
+DIM m AS INTEGER : m = -9223372036854775807 - 1
+PRINT HEX$(-1); " "; HEX$(m); " "; HEX$(255)
+PRINT BIN$(-1) = REPEAT$("1", 64); " "; OCT$(-8)
+DIM z AS INTEGER
+FOR EACH z IN [-1, -255, m, 0, 42]
+  PRINT VAL("&H" + HEX$(z)) = z; " "; VAL("&B" + BIN$(z)) = z; " "; VAL("&O" + OCT$(z)) = z
+NEXT
+--- erwartet
+FFFFFFFFFFFFFFFF 8000000000000000 FF
+TRUE 1777777777777777777770
+TRUE TRUE TRUE
+TRUE TRUE TRUE
+TRUE TRUE TRUE
+TRUE TRUE TRUE
+TRUE TRUE TRUE
