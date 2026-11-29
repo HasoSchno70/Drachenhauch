@@ -295,6 +295,16 @@ Einzelheiten stehen in der Geschichte des Bereichs.
   die Naht. Platzhalter im Englischen nur `{}` und `{Zahl}`.
 - Wer `docs/<datei>.md` ändert, zieht `docs/en/<datei>.md` mit
   (`dhrt pruef uebersetzung`: Überschriften, Tabellenzeilen, Codeblöcke).
+- Eine Tabellenzeile nennt vorn den NEUEN Befehlsnamen, dahinter
+  „— bisher `ALT`“ (`dhrt pruef` meldet eine Zeile mit nur dem alten);
+  `dhrt doku prosa` gibt dem alten Namen den Text des neuen.
+- Gemeinsame Helfer haben Sperrklinken (`argument.rs`, `sperrklinken`):
+  Typfehler über `erwartet`, Optionswörter über `optionswort`, Indizes über
+  `index_ausserhalb`, Namen in Argumentlesern sind Befehle. Wer eine Stelle
+  umstellt, senkt die Grenze; wer eine neue Umgehung schreibt, sieht rot.
+- Werkzeugzeilen (`dhrt test`, `paket`, `aufnehmen` …) gehen durch
+  `meldung::t` und beginnen mit „dhrt <unterbefehl>:“; ein neuer Schalter
+  kommt mit englischem Zweitnamen in `argument::SCHALTER`.
 - `dhrt pruef` prüft Codeblöcke, Namen, Pfade und Sprungmarken in `docs/` und
   dieser Datei -- ein Pfad, den es nicht mehr gibt, ist ein Befund.
 - Die Website baut `tools/website.dh` (`.github/workflows/website.yml`), samt
@@ -335,6 +345,19 @@ Einzelheiten stehen in der Geschichte des Bereichs.
   aufgibt (das Kind kann schon beendet sein, bevor die letzte Zeile da ist).
 - Fehlertexte des Betriebssystems sind lokalisiert -- in `--- fehler` nur den
   eigenen Teil der Meldung.
+- Ohne Grafik überspringt `dhrt test` nur am ERGEBNIS: ein Fall, der sonst
+  fiele und eine Meldung „gibt es in dieser Laufzeit nicht“ ausgibt. Ein Fall,
+  der gerade das Fehlen prüft, fängt die Meldung selbst und gibt nur den
+  Namen aus -- sonst gilt er als übersprungen statt als gefallen.
+- Eine Datei, die ein Fall byteweise vergleicht, steht unter `eol=lf`
+  (`werkzeugkette/zeilenenden`); eine Warteschleife auf ein Kind schläft
+  jede Runde (`werkzeugkette/pruefregeln`).
+- Uhren: was in einem Testlauf bildgenau sein muss, nimmt `GET_TIME`/
+  `DELTA` (unter `DHRT_FRAMES` 1/60 s je Bild); Fristen und Messungen nehmen
+  `TIMER`/`MILLIS` -- eine Frist auf `GET_TIME` steht unter fester
+  Bildzahl still.
+- Zeitmessende Fälle (`laufzeit/builtin_familien`) gegen den release-Bau:
+  das Gegenprobe-Profil ohne LTO ist dort dreimal langsamer.
 
 **IDE, Studio, Werkzeuge**
 - Im Layout eines Studio-Fensters zählt `h` die Titelleiste mit (nur das

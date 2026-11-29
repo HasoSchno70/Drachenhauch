@@ -1482,3 +1482,97 @@ weitere Runde.
 - **Die Läufe der Durchgänge 1, 3, 5 und 6** liefen zum Teil mit dem
   installierten `dhrt 2026.54` statt mit dem frischen Bau. Die schwersten
   Befunde habe ich am frischen Bau nachgestellt.
+
+---
+
+## L. Stand der Umsetzung (2026-11-29)
+
+Umgesetzt auf dem Zweig dieser Runde, je Punkt ein Commit. Jeder neue Fall
+hat eine Gegenprobe (die eine Stelle verfälscht, mit `--gegenprobe` gebaut,
+der Fall fällt); Fälle für Bauten ohne Grafik auch gegen den CI-artigen Bau.
+
+### Umgesetzt
+
+| Punkte | Was jetzt gilt |
+|---|---|
+| A1, A4 | `dhrt test` überspringt ohne Grafik nur am Ergebnis, eine Regel (`nicht_pruefbar`) für Fenster, Ton und Features |
+| A2 | jede byteweise verglichene Datei steht unter `eol=lf`; `werkzeugkette/zeilenenden` prüft es |
+| A3 | die Buch-Werkzeuge prüfen die laufende Laufzeit (`EXEPATH$()`) |
+| A6 | `build_runtime.py` lehnt unbekannte Schalter ab; eine Featureliste ohne Grafik |
+| A7 | der Unterschied in `dhrt test` zeigt Steuerzeichen sichtbar |
+| A8, A9, A11 | CRLF-Nachbau (`_hilfen/crlf_kopie.dh`), Warteschleifen schlafen, keine Wanduhr-Grenzen als Erwartung |
+| A10 | `PROCESS_RUNNING` ist FALSE erst, wenn die Ausgabe abgelegt ist (höchstens 500 ms nach dem Ende) |
+| A12 | `GET_TIME` geht unter `DHRT_FRAMES` mit den Bildern wie `DELTA`; Fristen und Messungen in IDE-Plugins, Nachtflug und Lichterglanz nehmen `TIMER` |
+| B1 | ohne Grafik antworten `DELTA`, `INKEY$`, `JOYSTICK_COUNT`, `MOUSEWHEEL`, `OPENURL` und die private Zwischenablage wie im vollen Bau ohne Fenster |
+| B2 | `--version` nennt „tray“ nur, wenn `TRAY_*` da sind |
+| B3 | `IMPORT "sprite"`/`particles`/`chart`/`m3d` ohne Grafik warnt |
+| B4 | `dhrt --fehlende` kennt die neuen Namen |
+| B5 | `--version` englisch, mit den Namen der Cargo-Features |
+| B6 | Doku: Modul × Laufzeit (`docs/werkzeuge.md`), `MODULE_AVAILABLE` |
+| C1–C3, C5, C7, C8 | INTEGER vergleichen und runden exakt; ein Leser für `&H`/`&O`/`&B`; der Rückgabetyp folgt den Argumenten; `MIN MOD -1`, FOR bis an den Rand; Slicing klemmt auch unter 0 |
+| D1–D7, D9, D11 | ein Besitzer je Bild; Lichter, WS, Video/Webcam, gui-Handles, SOUND-Setzer; Zustandsfragen über `handle::zustand`; Grabsteine nennen den neuen Freigeber |
+| E1–E6 | Vorgaben mit dem Leser ihres Typs; ein zweisprachiger Schalterleser; Optionswörter, Indexmeldungen und Typfehler über die Helfer, mit Sperrklinken |
+| E7 | die Meldung nennt den gerufenen Befehl (SQRT, SGN, ECS_*, INPUT_*, CHART_SET_NUM); Sperrklinke: jeder Name in einem Argumentleser ist ein Befehl |
+| E8 (Stellen) | Nachkommastellen über `argument::stellen`, ein Satz mit dem Parameternamen des Index |
+| E9 | „fehlt“ und „falscher Typ“ in MAP, SAVE, SCENE und JSON in je einem Satz, der sagt, womit man vorher fragt; SCENE_POP wie GFX_POP |
+| E10 | BUFFER_INDEXOF nennt die Stelle; ARRAY_MAP & Co. nehmen Zahl und Aufrufform aus dem Index |
+| F1 | `IMAGE_ROTATE` um Vielfache von 90° dreht exakt |
+| F3 | Gestenwinkel im Uhrzeigersinn wie PIE (Regel 10), die Doku nennt die Einheit |
+| F7 | `CHAR_SET_INPUT`/`CHAR_SET_VARIABLE_JUMP` nehmen 0/1 |
+| G1 | Werkzeugzeilen über den Katalog, vorn „dhrt <unterbefehl>:“; englische Zweitnamen der Schalter (`--frames`, `--quick`, `--timeout`, `--case`, `--check`, `--indent`, `--full`, `--with-data`, `--spelling`), die englische Hilfe nennt sie; `dhrt bild x y abc` ist ein Fehler; `repo_wurzel` nennt das fragende Werkzeug |
+| G2 | der Sprachserver zerlegt Text mit einer Funktion ohne `\r`; eingefügter Text nimmt das Zeilenende des Dokuments |
+| G3 | `DHRT_PARENT_PORT` (die Tafel liest `DHRT_ELTERN_PORT` weiter) |
+| G4 | 261 Tabellenzeilen nennen vorn den neuen Namen, „— bisher `ALT`“ dahinter; `dhrt doku prosa` gibt dem alten Namen den Text des neuen (ein Test hält fest, dass kein alter Name seinen Hover verliert); `dhrt pruef` meldet eine Zeile mit nur dem alten Namen |
+| G5 | GENTEX nimmt `w`/`width` und `h`/`height` in jedem Befehl (Zweitnamen) |
+| G6 | Index: ROUND, ARRAY_SUM und TRYVAL ohne falsches `AS`, VEC2/3/4_NEW, QUAT_NEW und MAT4_IDENTITY mit `AS`; „(nur native Runtime)“ aus dem Handbuch |
+
+### Geprüft vor dem PR
+
+- `dhrt test tests/pruef --schnell` mit dem vollen Bau: 438 von 440 Dateien
+  grün; `gui_klammern` (echte Fensternachrichten) fiel nur unter Last,
+  `builtin_familien` misst im Gegenprobe-Profil ohne LTO dreimal langsamer
+  und ist im release-Bau grün.
+- Die langsamen Sammlungen (fenster, gui, ide, studio, werkzeuge, buecher,
+  werkzeugkette, beispiele) einzeln, dazu im CRLF-Nachbau
+  (`_hilfen/crlf_kopie.dh`): grün bis auf zwei Artefakte der Umgebung -- die
+  Kopie ist kein git-Repo (`werkzeug_ide_sitzung_profil`), und der Paketbau
+  sucht die Laufzeit unter `target/release` (`werkzeug_paket`, mit
+  `--laufzeit` grün).
+- Der CI-artige Bau ohne Grafik (`DHRT_NO_GRAPHICS=1`, Features wie der
+  posix-Job): laufzeit, sprache, module, werkzeugkette grün bis auf
+  `builtin_familien` (Profil).
+- `cargo check` ohne `jit` mit den CI-Features und mit Grafik;
+  `cargo test --bin dhrt` ohne Features (581) und mit den CI-Features (655).
+- `dhrt pruef`: 0 Befunde, auch im CRLF-Nachbau; `dhrt doku prosa`/
+  `grammatik --pruefen` aktuell.
+
+### Restliste -- bewusst nicht umgesetzt
+
+| Punkt | Warum nicht |
+|---|---|
+| A5 | Ton ohne raylib bräuchte einen eigenen Bau des Ton-Features; das ist ein Umbau der Featureliste, kein örtlicher Eingriff. |
+| A7 (Rest) | Ein `\r` vor dem `\n` lässt sich im Vergleich nicht von einem CRLF der Quelle unterscheiden; die Ausgabe wird vorher geglättet. |
+| B3 (Rest) | `MODULE_AVAILABLE` sagt für ein Modul, das rechnet, aber nicht zeichnet, weiter TRUE -- ein Programm, das damit die Rechenteile prüft, bräche sonst. Die IMPORT-Warnung sagt jetzt, was fehlt. |
+| QUITREQUESTED, NOTIFY ohne Grafik | Ohne Bildlimit liefe `WHILE NOT QUITREQUESTED()` endlos; beide bleiben am Fenster. |
+| C4 | `HEX$(-1)` mit Vorzeichen statt Zweierkomplement: eine Änderung verschöbe jede gespeicherte Ausgabe -- Produktentscheidung. |
+| C6 | Die Pixelregel der gui und des chart (Rand innen oder außen) ändert das Aussehen jedes Formulars; sie braucht eine Entscheidung für alle Widgets zugleich. |
+| D2 (Rest) | Zwei `LOADIMAGE` desselben Pfads teilen ein Handle (dokumentiert); ein eigenes Handle je Aufruf kostete Speicher in jedem Spiel, das in einer Schleife lädt. |
+| D8 | `DB_CLOSE` mit offenem Ergebnis: ob es das Ergebnis mitnimmt oder ablehnt, ist eine Entscheidung über die Datenbank-Schnittstelle. |
+| D10 | „Kein Handle“ als NIL oder -1: beides ist zugesagt (Rückgaben bleiben, `docs/stabilitaet.md`). |
+| D12 | Eine Aufräumregel für alle Abhängigen und `GUI_MENU_ITEM_FREE` sind Neubau, kein Angleichen. |
+| E3/E6 (Rest) | Die Sperrklinken halten die verbliebenen Umgehungen fest (48/32/32); die Grenzen sinken mit jeder Umstellung. |
+| E4 | Getter, die ein Optionswort als Zahl liefern, tun es zugesagt; ein Text-Getter daneben wäre ein neuer Name. |
+| E8 (Anzahl) | Runde 2 hat REPEAT$/SPACE$ mit negativer Anzahl zum Fehler gemacht (Regel 13), dieser Bericht schlug Klemmen vor; LEFT$/MID$/PADL$ klemmen. Welche Regel für alle gilt, ist eine Produktentscheidung -- LEFT$ zum Fehler zu machen bräche Programme. |
+| E8 (chart) | Die stillen Grenzen von `CHART_SET_NUM` (innenradius, nachkomma …) zum Fehler zu machen bräche die Zusage „was ein Befehl heute nimmt, nimmt er weiter“. |
+| E10 (Rest) | Die Vergleichsform `SORT(arr, comparator)` steht im Handbuch; der Index kennt eine Signatur je Name. Rund 40 Arity-Meldungen stehen neben `falsche_argumente`, ihre Zahlen stimmen. |
+| F2 | RECTROUND legt den Umriss bewusst einen Punkt außen (Auswahlrahmen im Fließlayout, Rundweg zu raylib 6.0); ändern hieße jede Auswahl neu ausrichten. |
+| F4 | `week_start` 1..7 statt 0..6 deutete 1..6 um -- das bräche jedes Programm, das den Wochenbeginn setzt. |
+| F5 | Deckkraft 0 = deckend in `GUI_TEXTAREA_LINE_COLORS` machte jedes Farbband deckend; das braucht den Parameter `opacity` und eine Entscheidung zur Vorgabe. |
+| F6 | „Keiner“ = -1, leere Behälter -1, ein Rechteck für „keins“: alle drei ändern zugesagte Rückgaben. |
+| F8 | Die Viertel heißen `start`/`duration`/`time` -- Parameternamen sind zugesagt; Zweitnamen `…_beats` gingen, der Kanal 0..15 neben 1..16 aber nicht ohne Bruch. |
+| F9 | Eine Zeilenregel für READLINE, READLINES und SERIAL_READLINE ändert, was bestehende Leser liefern; ein neuer Befehl TEXT_LINES braucht eine Namensentscheidung. |
+| G1 (Rest) | Rückgabecodes (2 = falscher Aufruf, 1 = Fehler) und deutsche Unterbefehle (`aufnehmen`, `bild`, `pruef`, `doku`, `paket`): Skripte prüfen darauf -- Produktentscheidung. |
+| G3 (Rest) | `DH_IDE_WURZEL` gehört zur Familie der IDE (`DH_IDE_KONFIG`, `DH_IDE_LOG`), `DH_PYTHON_DLL` ist ein Name des Beispielprogramms, nicht der Laufzeit. |
+| G5 (Rest) | Handle-Namen anderer Familien (`handle`/`model`, `target`/`rt`, `pdf`/`p`, `file`/`f`, `x` bei XLSX): Zweitnamen gingen, `x` kollidiert aber mit der Koordinate -- je Familie zu entscheiden. |
+| G6 (Rest) | `REVERSE(arr) AS STRING` bleibt: ohne `AS STRING` ginge `REVERSE$` verloren (Regel 5). Rund 30 Leser ohne `GET` brauchten neue Namen. |
+| TWEEN | Der fehlende Punkt vor „Meintest du“ ist kosmetisch und hängt an `aehnlich.rs` für alle Meldungen. |

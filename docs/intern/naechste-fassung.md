@@ -10,4 +10,66 @@ Geschichte dieser Datei (git).
 
 ## Was sich für bestehende Programme ändert
 
+Aus der dritten Prüfrunde der Runtime (`docs/intern/inkonsistenzen-runtime-3.md`,
+Abschnitt L):
+
+- **Zahlen:** zwei INTEGER vergleichen sich exakt (`MIN`, `MAX`, `CLAMP`,
+  `ARRAY_MIN`/`MAX`, `SORT`, `=`), auch jenseits von 2^53; `INT`/`FLOOR`/
+  `CEIL`/`ROUND` eines INTEGER lassen ihn stehen. `MIN`/`MAX`/`CLAMP`/`WRAP`
+  liefern den Typ ihrer Argumente (zwei INTEGER ergeben INTEGER).
+  `VAL("&HFFFFFFFFFFFFFFFF")` liest das 64-Bit-Muster (-1), `&O` gibt es
+  auch im Quelltext. `MIN MOD -1` ist 0, eine FOR-Schleife bis an den Rand
+  von INTEGER endet. Slicing klemmt auch unter 0.
+- **Wahrheitswerte als Text:** `"aus"`, `"nein"`, `"off"` heißen überall
+  FALSE (bis 2026.54 schaltete `GUI_LABEL_SET(…, "selectable", "aus")` die
+  Auswahl ein); INPUT in eine BOOLEAN-Variable liest dieselbe Liste.
+- **Vorgaben:** die typisierten `_OR`-Getter (`JSON_GET_INT_OR` & Co.)
+  melden eine Vorgabe falschen Typs, statt sie zurückzugeben.
+- **Englische Wörter aus Gettern:** `GUI_DOCK_WHERE$` liefert `left`,
+  `right`, `bottom`, `floating`, `window`, `closed` (bis 2026.54 deutsch).
+- **Handles:** `ATLAS_FREE` gibt ein Bild, das das Programm selbst geladen
+  hat, nicht mehr mit frei; ein Modell zeichnet nach `IMAGE_FREE` seiner
+  Textur die Standardtextur; `LIGHT_POINT` über der Grenze ist ein Fehler
+  statt -1; `WS_CLOSE` gibt den Platz frei; Grabstein-Meldungen nennen den
+  neuen Freigeber (`… wurde mit IMAGE_FREE freigegeben`).
+- **Uhren:** unter `DHRT_FRAMES` geht `GET_TIME` mit den Bildern (1/60 s je
+  Bild) wie `DELTA`; wer unter fester Bildzahl die Wanduhr braucht
+  (Fristen, Bildrate), nimmt `TIMER`/`MILLIS`.
+- **Prozesse:** `PROCESS_RUNNING` wird erst FALSE, wenn die Ausgabe des
+  Kindes ganz abgelegt ist -- das „fünfmal leer weiterlesen“ ist nicht mehr
+  nötig.
+- **Bilder und Gesten:** `IMAGE_ROTATE` um 90/180/270 Grad dreht exakt wie
+  `IMAGE_ROTATE_CW` (bis 2026.54 fehlte ein Streifen); `GESTURE_DRAG_ANGLE`
+  und `GESTURE_PINCH_ANGLE` zählen im Uhrzeigersinn wie `PIE` (nach unten =
+  90, bis 2026.54 270).
+- **Meldungen:** Typfehler schreiben „erwartet“ klein und nennen, was kam;
+  jede Indexmeldung hat eine Form (ein leeres Feld „gibt es nicht“ statt
+  „[0..-1]“, „in Dimension 1“ nur bei mehreren Dimensionen); ein fehlender
+  Schlüssel in MAP, SAVE, SCENE oder JSON sagt, womit man vorher fragt; die
+  Meldung nennt den gerufenen Befehl (SQRT statt SQR, die ECS-Befehle statt
+  „Q:“). Wer in `CATCH` auf einen genauen Text prüft, prüft auf den neuen.
+- **Umgebung:** die Laufzeit gibt einem Fenster-Kind `DHRT_PARENT_PORT`
+  (bisher `DHRT_ELTERN_PORT`, wird weiter gelesen).
+- **Kommandozeile:** Fehlerzeilen der Werkzeuge beginnen mit „dhrt
+  <unterbefehl>:“ und kommen unter `DHRT_LANG=en` englisch; `dhrt bild x y
+  abc` ist ein Fehler statt still 90 Bilder; `dhrt --version` nennt unter
+  `DHRT_LANG=en` die Cargo-Features.
+
 ## Neu
+
+- Englische Zweitnamen für die Schalter der Kommandozeile: `--frames`
+  (`--bilder`), `--quick` (`--schnell`), `--timeout` (`--zeitgrenze`),
+  `--case` (`--fall`), `--check` (`--pruefen`), `--indent`
+  (`--einruecken`), `--spelling` (`--schreibweise`), `--full` (`--voll`),
+  `--with-data` (`--mit-daten`).
+- Bauten ohne Grafik (`dhrt-mini`, `dhrt-konsole`, Linux/macOS-CI) kennen
+  `DELTA`, `INKEY$`, `JOYSTICK_COUNT`, `MOUSEWHEEL`, `OPENURL` und die
+  private Zwischenablage; `IMPORT "sprite"` (und `particles`, `chart`,
+  `m3d`) warnt dort, dass das Zeichnen fehlt.
+- GENTEX: jeder Befehl nimmt `w`/`width` und `h`/`height`.
+- `CHAR_SET_INPUT`/`CHAR_SET_VARIABLE_JUMP` nehmen 0/1 wie jeder Schalter.
+- Handbuch: die Tabellen nennen vorn den neuen Befehlsnamen, „— bisher …“
+  dahinter; der Hover kennt beide. `dhrt pruef` meldet eine Zeile, die nur
+  den alten nennt.
+- `dhrt test` zeigt Steuerzeichen im Unterschied sichtbar, überspringt
+  ohne Grafik nur, was sonst fiele, und meldet die Gründe gleich.
