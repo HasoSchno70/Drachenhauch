@@ -895,6 +895,9 @@ fn befehl_im_bereich(f: u8, name: &str) -> bool {
         // Eine Funktion einer Bibliothek koennte einen vergebenen Rueckruf
         // rufen (siehe `ffi::ohne_drachenhauch_code`, das je Aufruf fragt).
         && (name != "__ffi" || !crate::ffi::rueckrufe_vergeben())
+        // Ein Befehl eines eigenen Moduls mit FUNCREF-Parameter ruft
+        // Drachenhauch-Code (Schnittstelle 2b, nachgeladen::ruft_code).
+        && !crate::nachgeladen::ruft_code(name)
 }
 
 /// Ein eingebauter Befehl aus der Familie der REINEN (`builtins::call_builtin`
@@ -1169,7 +1172,8 @@ fn gerufenes_harmlos<'a>(prog: &'a Program, f: &'a Func, b: &Bereich, start: Vec
                     if n == "sort" || n == "__comp_iter" || n.starts_with("coro_") || n.starts_with("task_")
                         || n == "tween_value"
                         || n == "gui_update" || n == "timer_update" || n == "exit" || n == "end"
-                        || (n == "__ffi" && crate::ffi::rueckrufe_vergeben()) {
+                        || (n == "__ffi" && crate::ffi::rueckrufe_vergeben())
+                        || crate::nachgeladen::ruft_code(n) {
                         return Err(format!("{}: {} ruft {}", name, g.name, n.to_uppercase()));
                     }
                 },
@@ -4684,5 +4688,20 @@ impl Drop for Jit {
                 eprintln!("{}", crate::meldung::t(&format!("jit: {} Runden in der VM -- {}", n, wo)));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod modul_tests {
+    /// Ein Befehl eines eigenen Moduls, der Drachenhauch-Code ruft (FUNCREF
+    /// in der Signatur), darf nicht in einen Maschinencode-Bereich -- der
+    /// Rueckruf saehe sonst die Globalen, die der Bereich gerade haelt. Ein
+    /// Drachenhauch-Programm loest das heute nicht aus (eine Funktion mit
+    /// FUNCREF-Wert bleibt ganz in der VM); die Sicherung ist trotzdem da.
+    #[test]
+    fn befehl_eines_moduls_mit_rueckruf_bleibt_draussen() {
+        crate::nachgeladen::pruefmodul_mit_rueckruf();
+        assert!(!super::befehl_im_bereich(34, "pruefrueckruf_each"));
+        assert!(super::befehl_im_bereich(34, "pruefrueckruf_get"));
     }
 }

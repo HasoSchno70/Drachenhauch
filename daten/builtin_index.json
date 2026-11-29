@@ -3202,6 +3202,26 @@
    "module": "core"
   },
   {
+   "name": "MODULE_EVENT_NEXT",
+   "signature": "MODULE_EVENT_NEXT(module$) AS BOOLEAN",
+   "module": "core"
+  },
+  {
+   "name": "MODULE_EVENT_KIND$",
+   "signature": "MODULE_EVENT_KIND$() AS STRING",
+   "module": "core"
+  },
+  {
+   "name": "MODULE_EVENT_DATA$",
+   "signature": "MODULE_EVENT_DATA$() AS STRING",
+   "module": "core"
+  },
+  {
+   "name": "MODULE_EVENT_COUNT",
+   "signature": "MODULE_EVENT_COUNT(module$) AS INTEGER",
+   "module": "core"
+  },
+  {
    "name": "EXIT",
    "signature": "EXIT(code = 0)",
    "module": "core"

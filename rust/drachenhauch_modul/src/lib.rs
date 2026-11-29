@@ -37,7 +37,7 @@ use std::ffi::{c_char, c_void};
 /// `DhApi::abi` sagt dem Modul, wie viel die Laufzeit kann -- wer eine
 /// Funktion braucht, die erst mit Fassung n dazukam, fragt `api.abi >= n`
 /// (docs/intern/entwurf-module-2.md).
-pub const ABI: u32 = 1;
+pub const ABI: u32 = 2;
 
 /// Die Art eines Arguments (`DhArg::typ`).
 pub mod typ {
@@ -51,8 +51,18 @@ pub mod typ {
     /// `text`/`laenge`: UTF-8, ohne abschliessende Null, gueltig fuer die
     /// Dauer des Aufrufs.
     pub const STRING: u32 = 4;
-    /// Alles andere (Feld, MAP, Objekt ...): `text` nennt den Typ.
+    /// Alles andere (Objekt, Tupel ...): `text` nennt den Typ.
     pub const ANDERES: u32 = 5;
+    /// Ab Schnittstelle 2: ein Feld, `ganz` = Zahl der Elemente; lesen mit
+    /// `DhApi::element`. (Eine Laufzeit mit 1 meldet es als ANDERES.)
+    pub const FELD: u32 = 6;
+    /// Ab 2: eine MAP, `ganz` = Zahl der Eintraege; `schluessel`/`element`.
+    pub const MAP: u32 = 7;
+    /// Ab 2: ein BUFFER, `text`/`laenge` die Bytes (gueltig fuer den Aufruf).
+    pub const BYTES: u32 = 8;
+    /// Ab 2: eine Funktion des Programms (FUNCREF, Lambda, gebundene
+    /// Methode); rufen mit `DhApi::rufen`.
+    pub const FUNKTION: u32 = 9;
 }
 
 /// Ein Argument.
@@ -101,6 +111,35 @@ pub struct DhApi {
     /// Der Typfehler im Wortlaut der Laufzeit: `NAME: erwartet WAS (Arg n),
     /// erhalten TYP` (`was` als UTF-8, etwa "INTEGER").
     pub fehler_typ: unsafe extern "C" fn(*mut DhRuf, usize, *const u8, usize),
+    // ---- ab Schnittstelle 2 (nur benutzen, wenn `abi >= 2`) ----
+    /// Ein Ereignis ablegen -- aus JEDEM Faden, auch ausserhalb eines
+    /// Aufrufs: Name des Moduls, Art (`"tick"`), Daten (Text), je UTF-8.
+    /// Das Programm holt es mit `MODULE_EVENT_NEXT(modul)`. 1 = abgelegt,
+    /// 0 = die Warteschlange war voll (das aelteste fiel weg), -1 = kein
+    /// geladenes Modul dieses Namens. `DhApi` lebt so lange wie der Prozess;
+    /// ein Modul darf den Zeiger aufheben.
+    pub melden: unsafe extern "C" fn(*const u8, usize, *const u8, usize, *const u8, usize) -> i32,
+    /// Element `i` des Felds (bzw. Wert des Eintrags `i` der MAP) am
+    /// Argument `stelle` nach `aus`. 1 = da, 0 = Fehler (gesetzt). Ein Text
+    /// darin gilt fuer die Dauer des Aufrufs.
+    pub element: unsafe extern "C" fn(*mut DhRuf, usize, usize, *mut DhArg) -> i32,
+    /// Schluessel des Eintrags `i` der MAP am Argument `stelle` (als STRING).
+    pub schluessel: unsafe extern "C" fn(*mut DhRuf, usize, usize, *mut DhArg) -> i32,
+    /// Ein Feld zurueckgeben: Elementart `typ` (INTEGER, FLOAT, BOOLEAN,
+    /// STRING), `n` Werte.
+    pub gib_feld: unsafe extern "C" fn(*mut DhRuf, u32, *const DhArg, usize),
+    /// Eine MAP zurueckgeben: Werteart `typ`, `n` Schluessel (STRING) und Werte.
+    pub gib_map: unsafe extern "C" fn(*mut DhRuf, u32, *const DhArg, *const DhArg, usize),
+    /// Bytes als BUFFER zurueckgeben (kopiert).
+    pub gib_bytes: unsafe extern "C" fn(*mut DhRuf, *const u8, usize),
+    /// Die Funktion am Argument `stelle` mit `n` Argumenten rufen, ihr
+    /// Ergebnis nach `aus` (einfache Werte; ein Text gilt fuer den Aufruf).
+    /// Nur WAEHREND des eigenen Befehls und in seinem Faden. 1 = gelungen,
+    /// 0 = Fehler (gesetzt -- auch ein Fehler in der Funktion selbst).
+    /// Ein Befehl, der das tut, hat in seiner Signatur einen Parameter
+    /// `AS FUNCREF` -- sonst liefe er im Maschinencode und saehe Globale,
+    /// die der gerade haelt.
+    pub rufen: unsafe extern "C" fn(*mut DhRuf, usize, *const DhArg, usize, *mut DhArg) -> i32,
 }
 
 /// Ein Befehl: 0 = gelungen, sonst Fehler (mit `fehler`/`fehler_typ` gesetzt).
@@ -146,7 +185,61 @@ unsafe impl Sync for DhModul {}
 /// Der Name des Einstiegs, den die Laufzeit sucht.
 pub const EINSTIEG: &[u8] = b"dh_modul_v1\0";
 
+// ---- ab Schnittstelle 2: Hilfe und Meldungen (freiwillig) ----
+//
+// Ein eigener Einstieg `dh_modul_doku`, nicht ein Feld in `DhModul`: so
+// bleibt die Tafel eines Moduls fuer 1 Byte fuer Byte, wie sie war, und ein
+// Modul ohne Hilfe exportiert ihn einfach nicht.
+
+/// Die Kurzbeschreibung eines Befehls fuer Hover, F1 und Vervollstaendigung,
+/// deutsch und englisch (nullterminiert).
+#[repr(C)]
+pub struct DhDoku {
+    pub name: *const c_char,
+    pub de: *const c_char,
+    pub en: *const c_char,
+}
+
+/// Eine Meldung des Moduls: deutsche Vorlage und englische, mit `{}` fuer
+/// eingesetzte Stuecke -- wie `daten/meldungen.en.txt` der Laufzeit. Das
+/// Modul meldet deutsch, die Laufzeit uebersetzt beim Ausgeben.
+#[repr(C)]
+pub struct DhMeldung {
+    pub de: *const c_char,
+    pub en: *const c_char,
+}
+
+/// Was `dh_modul_doku` liefert.
+#[repr(C)]
+pub struct DhDokuTafel {
+    pub befehle: *const DhDoku,
+    pub n_befehle: usize,
+    pub meldungen: *const DhMeldung,
+    pub n_meldungen: usize,
+}
+
+unsafe impl Sync for DhDoku {}
+unsafe impl Sync for DhMeldung {}
+unsafe impl Sync for DhDokuTafel {}
+
+/// Der Name des Einstiegs fuer Hilfe und Meldungen.
+pub const EINSTIEG_DOKU: &[u8] = b"dh_modul_doku\0";
+
 // ---------------------------------------------------------------- bequem
+
+/// Ein einfacher Wert in einem Feld oder einer MAP (Schnittstelle 2).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Wert {
+    Nil,
+    Bool(bool),
+    Ganz(i64),
+    Zahl(f64),
+    Text(String),
+    /// Etwas, das nicht hinueber geht (Objekt, Feld im Feld ...).
+    Anderes,
+}
+
+const LEER: DhArg = DhArg { typ: typ::NIL, _frei: 0, ganz: 0, zahl: 0.0, text: std::ptr::null(), laenge: 0 };
 
 /// Der Fehler ist gesetzt; der Befehl gibt nur noch auf.
 #[derive(Debug)]
@@ -238,6 +331,145 @@ impl<'a> Ruf<'a> {
         }
     }
 
+    fn braucht_2(&self, was: &str) -> Result<(), Fehler> {
+        if self.api.abi < 2 {
+            return Err(self.fehler(&format!("{} brauchen die Schnittstelle 2, diese Laufzeit hat {}", was, self.api.abi)));
+        }
+        Ok(())
+    }
+
+    fn arg_aus(a: &DhArg) -> Wert {
+        match a.typ {
+            typ::BOOLEAN => Wert::Bool(a.ganz != 0),
+            typ::INTEGER => Wert::Ganz(a.ganz),
+            typ::FLOAT => Wert::Zahl(a.zahl),
+            typ::STRING => {
+                let b = if a.laenge == 0 { &[][..] } else { unsafe { std::slice::from_raw_parts(a.text, a.laenge) } };
+                Wert::Text(String::from_utf8_lossy(b).into_owned())
+            }
+            typ::NIL => Wert::Nil,
+            _ => Wert::Anderes,
+        }
+    }
+
+    /// Ein Feld (Schnittstelle 2): die Elemente als `Wert`.
+    pub fn feld(&self, i: usize) -> Result<Vec<Wert>, Fehler> {
+        self.braucht_2("Felder")?;
+        let a = match self.args.get(i) {
+            Some(a) if a.typ == typ::FELD => *a,
+            _ => return Err(self.typfehler(i, "ARRAY")),
+        };
+        let mut aus = Vec::with_capacity(a.ganz.max(0) as usize);
+        for k in 0..a.ganz.max(0) as usize {
+            let mut e = LEER;
+            if unsafe { (self.api.element)(self.ruf, i, k, &mut e) } != 1 { return Err(Fehler); }
+            aus.push(Self::arg_aus(&e));
+        }
+        Ok(aus)
+    }
+
+    /// Eine MAP (Schnittstelle 2): Schluessel und Werte in ihrer Reihenfolge.
+    pub fn map(&self, i: usize) -> Result<Vec<(String, Wert)>, Fehler> {
+        self.braucht_2("MAPs")?;
+        let a = match self.args.get(i) {
+            Some(a) if a.typ == typ::MAP => *a,
+            _ => return Err(self.typfehler(i, "MAP")),
+        };
+        let mut aus = Vec::new();
+        for k in 0..a.ganz.max(0) as usize {
+            let (mut s, mut w) = (LEER, LEER);
+            if unsafe { (self.api.schluessel)(self.ruf, i, k, &mut s) } != 1 { return Err(Fehler); }
+            if unsafe { (self.api.element)(self.ruf, i, k, &mut w) } != 1 { return Err(Fehler); }
+            let schl = match Self::arg_aus(&s) { Wert::Text(t) => t, _ => String::new() };
+            aus.push((schl, Self::arg_aus(&w)));
+        }
+        Ok(aus)
+    }
+
+    /// Ein BUFFER (Schnittstelle 2): die Bytes, gueltig fuer den Aufruf.
+    pub fn bytes(&self, i: usize) -> Result<&'a [u8], Fehler> {
+        self.braucht_2("Bytes")?;
+        match self.args.get(i) {
+            Some(a) if a.typ == typ::BYTES => Ok(if a.laenge == 0 { &[][..] } else { unsafe { std::slice::from_raw_parts(a.text, a.laenge) } }),
+            _ => Err(self.typfehler(i, "BUFFER")),
+        }
+    }
+
+    fn arg_von(w: &Wert, texte: &mut Vec<String>) -> DhArg {
+        let mut a = LEER;
+        match w {
+            Wert::Nil | Wert::Anderes => {}
+            Wert::Bool(b) => { a.typ = typ::BOOLEAN; a.ganz = *b as i64; }
+            Wert::Ganz(n) => { a.typ = typ::INTEGER; a.ganz = *n; }
+            Wert::Zahl(x) => { a.typ = typ::FLOAT; a.zahl = *x; }
+            Wert::Text(t) => {
+                // Der Text muss bis zum gib_* leben: in `texte` gehalten,
+                // dessen Strings ihren Speicher beim Wachsen nicht verlieren.
+                texte.push(t.clone());
+                let t = texte.last().unwrap();
+                a.typ = typ::STRING; a.text = t.as_ptr(); a.laenge = t.len();
+            }
+        }
+        a
+    }
+
+    /// Ein Feld zurueckgeben (Schnittstelle 2), Elementart
+    /// `typ::INTEGER`, `FLOAT`, `BOOLEAN` oder `STRING`.
+    pub fn gib_feld(&self, elementart: u32, werte: &[Wert]) -> Result<(), Fehler> {
+        self.braucht_2("Felder")?;
+        let mut texte = Vec::with_capacity(werte.len());
+        let args: Vec<DhArg> = werte.iter().map(|w| Self::arg_von(w, &mut texte)).collect();
+        unsafe { (self.api.gib_feld)(self.ruf, elementart, args.as_ptr(), args.len()) };
+        Ok(())
+    }
+
+    /// Eine MAP zurueckgeben (Schnittstelle 2), Werteart `typ`.
+    pub fn gib_map(&self, werteart: u32, eintraege: &[(String, Wert)]) -> Result<(), Fehler> {
+        self.braucht_2("MAPs")?;
+        let mut texte = Vec::with_capacity(eintraege.len() * 2);
+        let schl: Vec<DhArg> = eintraege.iter().map(|(k, _)| Self::arg_von(&Wert::Text(k.clone()), &mut texte)).collect();
+        let werte: Vec<DhArg> = eintraege.iter().map(|(_, w)| Self::arg_von(w, &mut texte)).collect();
+        unsafe { (self.api.gib_map)(self.ruf, werteart, schl.as_ptr(), werte.as_ptr(), werte.len()) };
+        Ok(())
+    }
+
+    /// Die Funktion am Argument `i` mit `args` rufen (Schnittstelle 2); ihr
+    /// Ergebnis als `Wert`. Die Signatur des Befehls nennt den Parameter
+    /// `AS FUNCREF`.
+    pub fn rufe(&self, i: usize, args: &[Wert]) -> Result<Wert, Fehler> {
+        self.braucht_2("Rueckrufe")?;
+        match self.args.get(i) {
+            Some(a) if a.typ == typ::FUNKTION => {}
+            _ => return Err(self.typfehler(i, "FUNCREF")),
+        }
+        let mut texte = Vec::with_capacity(args.len());
+        let roh: Vec<DhArg> = args.iter().map(|w| Self::arg_von(w, &mut texte)).collect();
+        let mut aus = LEER;
+        if unsafe { (self.api.rufen)(self.ruf, i, roh.as_ptr(), roh.len(), &mut aus) } != 1 { return Err(Fehler); }
+        Ok(Self::arg_aus(&aus))
+    }
+
+    /// Bytes als BUFFER zurueckgeben (Schnittstelle 2).
+    pub fn gib_bytes(&self, b: &[u8]) -> Result<(), Fehler> {
+        self.braucht_2("Bytes")?;
+        unsafe { (self.api.gib_bytes)(self.ruf, b.as_ptr(), b.len()) };
+        Ok(())
+    }
+
+    /// Wie viel die Laufzeit kann (`DhApi::abi`).
+    pub fn abi(&self) -> u32 { self.api.abi }
+
+    /// Ein `Melder` fuer Ereignisse des Moduls `modul` -- er darf in einen
+    /// anderen Faden. Braucht eine Laufzeit mit Schnittstelle 2; sonst ein
+    /// Fehler mit beiden Nummern.
+    pub fn melder(&self, modul: &str) -> Result<Melder, Fehler> {
+        if self.api.abi < 2 {
+            return Err(self.fehler(&format!(
+                "Ereignisse brauchen die Schnittstelle 2, diese Laufzeit hat {}", self.api.abi)));
+        }
+        Ok(Melder { api: self.api as *const DhApi, modul: modul.to_string() })
+    }
+
     pub fn gib_ganz(&self, n: i64) { unsafe { (self.api.gib_ganz)(self.ruf, n) } }
     pub fn gib_zahl(&self, x: f64) { unsafe { (self.api.gib_zahl)(self.ruf, x) } }
     pub fn gib_bool(&self, b: bool) { unsafe { (self.api.gib_bool)(self.ruf, b as i32) } }
@@ -253,6 +485,28 @@ impl<'a> Ruf<'a> {
     pub fn fehler(&self, text: &str) -> Fehler {
         unsafe { (self.api.fehler)(self.ruf, text.as_ptr(), text.len()) };
         Fehler
+    }
+}
+
+/// Legt Ereignisse eines Moduls ab, aus jedem Faden (Schnittstelle 2).
+pub struct Melder {
+    api: *const DhApi,
+    modul: String,
+}
+
+// `DhApi` ist ein `static` der Laufzeit und lebt so lange wie der Prozess;
+// `melden` ist dort fadenfest.
+unsafe impl Send for Melder {}
+unsafe impl Sync for Melder {}
+
+impl Melder {
+    /// Ein Ereignis: Art und Daten. `false`, wenn die Warteschlange voll war
+    /// (das aelteste fiel weg) oder das Modul nicht geladen ist.
+    pub fn melden(&self, art: &str, daten: &str) -> bool {
+        unsafe {
+            ((*self.api).melden)(self.modul.as_ptr(), self.modul.len(), art.as_ptr(), art.len(),
+                                 daten.as_ptr(), daten.len()) == 1
+        }
     }
 }
 
@@ -318,14 +572,46 @@ macro_rules! art {
     };
 }
 
-/// Das Modul: legt `dh_modul_v1` an.
+/// Hilfe und englische Meldungen (Schnittstelle 2): legt `dh_modul_doku` an.
+///
+/// ```ignore
+/// doku!(befehle: [("COUNTER_NEW", "ein neuer Zaehler", "a new counter")],
+///       meldungen: [("der Zaehler laeuft ueber", "the counter overflows")]);
+/// ```
+#[macro_export]
+macro_rules! doku {
+    (befehle: [$(($n:expr, $de:expr, $en:expr)),* $(,)?], meldungen: [$(($mde:expr, $men:expr)),* $(,)?] $(,)?) => {
+        const DH_DOKU: &[$crate::DhDoku] = &[$($crate::DhDoku {
+            name: concat!($n, "\0").as_ptr() as *const ::std::ffi::c_char,
+            de: concat!($de, "\0").as_ptr() as *const ::std::ffi::c_char,
+            en: concat!($en, "\0").as_ptr() as *const ::std::ffi::c_char,
+        }),*];
+        const DH_MELDUNGEN: &[$crate::DhMeldung] = &[$($crate::DhMeldung {
+            de: concat!($mde, "\0").as_ptr() as *const ::std::ffi::c_char,
+            en: concat!($men, "\0").as_ptr() as *const ::std::ffi::c_char,
+        }),*];
+        static DH_DOKU_TAFEL: $crate::DhDokuTafel = $crate::DhDokuTafel {
+            befehle: DH_DOKU.as_ptr(), n_befehle: DH_DOKU.len(),
+            meldungen: DH_MELDUNGEN.as_ptr(), n_meldungen: DH_MELDUNGEN.len(),
+        };
+        #[no_mangle]
+        pub extern "C" fn dh_modul_doku() -> *const $crate::DhDokuTafel { &DH_DOKU_TAFEL }
+    };
+}
+
+/// Das Modul: legt `dh_modul_v1` an. `abi: 2` dahinter, wenn es etwas aus
+/// Schnittstelle 2 braucht (Ereignisse) -- ohne laedt es auch in einer
+/// Laufzeit mit 1.
 #[macro_export]
 macro_rules! modul {
     ($name:expr, befehle: [$($b:expr),* $(,)?], arten: [$($a:expr),* $(,)?] $(,)?) => {
+        $crate::modul!($name, befehle: [$($b),*], arten: [$($a),*], abi: 1);
+    };
+    ($name:expr, befehle: [$($b:expr),* $(,)?], arten: [$($a:expr),* $(,)?], abi: $abi:expr $(,)?) => {
         const DH_BEFEHLE: &[$crate::DhBefehl] = &[$($b),*];
         const DH_ARTEN: &[$crate::DhArt] = &[$($a),*];
         static DH_MODUL: $crate::DhModul = $crate::DhModul {
-            abi: $crate::ABI,
+            abi: $abi,
             name: concat!($name, "\0").as_ptr() as *const ::std::ffi::c_char,
             befehle: DH_BEFEHLE.as_ptr(),
             n_befehle: DH_BEFEHLE.len(),

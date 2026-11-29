@@ -2421,3 +2421,12 @@ Warnung: Modul "{}" nicht kopiert: {}	Warning: module "{}" not copied: {}
 welcher Name? dhrt modul neu <name> [ordner]	which name? dhrt modul neu <name> [folder]
 {}: hier gibt es schon ein Cargo.toml	{}: there already is a Cargo.toml here
 angelegt: {} (Modul {})	created: {} (module {})
+MODULE_EVENT_NEXT: kein geladenes Modul '{}' -- erst IMPORT "{}"	MODULE_EVENT_NEXT: no loaded module '{}' -- IMPORT "{}" first
+{}: Argument {} hat kein Element {}	{}: argument {} has no element {}
+{}: Argument {} hat keinen Eintrag {}	{}: argument {} has no entry {}
+{}: das Modul gibt ein Feld der Art {} zurueck -- erwartet INTEGER, FLOAT, BOOLEAN oder STRING	{}: the module returns an array of kind {} -- expected INTEGER, FLOAT, BOOLEAN or STRING
+{}: das Modul gibt ein Feld der Art {} zurueck, Element {} hat Art {}	{}: the module returns an array of kind {}, element {} has kind {}
+{}: das Modul gibt eine MAP der Art {} zurueck -- erwartet INTEGER, FLOAT, BOOLEAN oder STRING	{}: the module returns a MAP of kind {} -- expected INTEGER, FLOAT, BOOLEAN or STRING
+{}: das Modul gibt eine MAP mit falschem Schluessel oder Wert zurueck	{}: the module returns a MAP with a wrong key or value
+die Hilfe von '{}' nennt den Befehl {}, den es nicht hat	the help of '{}' names the command {}, which it does not have
+ARRAY oder MAP	ARRAY or MAP

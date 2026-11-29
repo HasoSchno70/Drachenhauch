@@ -15,7 +15,7 @@
 //! COUNTER_FREE(c)
 //! ```
 
-use drachenhauch_modul::{art, befehl, modul, Fehler, Ruf};
+use drachenhauch_modul::{art, befehl, doku, modul, typ, Fehler, Ruf, Wert};
 
 /// Was hinter einem COUNTER-Handle steht.
 struct Zaehler {
@@ -66,6 +66,100 @@ fn is_zero(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// COUNTER_TICKER(count, ms): ein eigener Faden meldet `count` Ereignisse
+/// "tick" (Daten 1, 2, ...) im Abstand von `ms` und zuletzt "fertig" --
+/// Schnittstelle 2, das Programm holt sie mit MODULE_EVENT_NEXT("counter").
+fn ticker(r: &mut Ruf) -> Result<(), Fehler> {
+    let n = r.ganz(0)?;
+    let ms = r.ganz_oder(1, 10)?;
+    if n < 0 || ms < 0 { return Err(r.fehler("count und ms duerfen nicht negativ sein")); }
+    let melder = r.melder("counter")?;
+    std::thread::spawn(move || {
+        for i in 1..=n {
+            if ms > 0 { std::thread::sleep(std::time::Duration::from_millis(ms as u64)); }
+            melder.melden("tick", &i.to_string());
+        }
+        melder.melden("fertig", &n.to_string());
+    });
+    Ok(())
+}
+
+/// COUNTER_SUM(values): die Summe eines Felds von Zahlen (Schnittstelle 2).
+fn sum(r: &mut Ruf) -> Result<(), Fehler> {
+    let mut summe = 0.0;
+    for w in r.feld(0)? {
+        summe += match w {
+            Wert::Ganz(n) => n as f64,
+            Wert::Zahl(x) => x,
+            andere => return Err(r.fehler(&format!("im Feld steht {:?}, erwartet Zahlen", andere))),
+        };
+    }
+    r.gib_zahl(summe);
+    Ok(())
+}
+
+/// COUNTER_STEPS(counter, count): die naechsten `count` Staende als Feld,
+/// ohne den Zaehler zu veraendern.
+fn steps(r: &mut Ruf) -> Result<(), Fehler> {
+    let n = r.ganz(1)?;
+    let z: &mut Zaehler = r.handle(0, COUNTER)?;
+    let start = z.wert;
+    let werte: Vec<Wert> = (1..=n.max(0)).map(|i| Wert::Ganz(start + i)).collect();
+    r.gib_feld(typ::INTEGER, &werte)
+}
+
+/// COUNTER_INFO(counter): eine MAP mit Stand und Text.
+fn info(r: &mut Ruf) -> Result<(), Fehler> {
+    let z: &mut Zaehler = r.handle(0, COUNTER)?;
+    let w = z.wert;
+    r.gib_map(typ::STRING, &[
+        ("value".into(), Wert::Text(w.to_string())),
+        ("even".into(), Wert::Text(if w % 2 == 0 { "yes" } else { "no" }.into())),
+    ])
+}
+
+/// COUNTER_KEYS$(m): die Schluessel einer MAP mit ihren Werten, "k=v;...".
+fn keys(r: &mut Ruf) -> Result<(), Fehler> {
+    let t: Vec<String> = r.map(0)?.into_iter().map(|(k, w)| match w {
+        Wert::Text(t) => format!("{}={}", k, t),
+        Wert::Ganz(n) => format!("{}={}", k, n),
+        andere => format!("{}={:?}", k, andere),
+    }).collect();
+    r.gib_text(&t.join(";"));
+    Ok(())
+}
+
+/// COUNTER_REVERSE(bytes): die Bytes eines BUFFER rueckwaerts.
+fn reverse(r: &mut Ruf) -> Result<(), Fehler> {
+    let mut b = r.bytes(0)?.to_vec();
+    b.reverse();
+    r.gib_bytes(&b)
+}
+
+/// COUNTER_APPLY(counter, fn): der Stand wird fn(Stand) -- ein Rueckruf in
+/// das Programm (Schnittstelle 2), waehrend der Befehl laeuft.
+fn apply(r: &mut Ruf) -> Result<(), Fehler> {
+    let z: &mut Zaehler = r.handle(0, COUNTER)?;
+    let alt = z.wert;
+    let neu = match r.rufe(1, &[Wert::Ganz(alt)])? {
+        Wert::Ganz(n) => n,
+        andere => return Err(r.fehler(&format!("die Funktion liefert {:?}, erwartet INTEGER", andere))),
+    };
+    let z: &mut Zaehler = r.handle(0, COUNTER)?;
+    z.wert = neu;
+    r.gib_ganz(neu);
+    Ok(())
+}
+
+/// COUNTER_CALL(fn, x): fn(x) -- ein Rueckruf ohne Handle, nur mit Zahlen.
+fn call(r: &mut Ruf) -> Result<(), Fehler> {
+    let x = r.ganz(1)?;
+    match r.rufe(0, &[Wert::Ganz(x)])? {
+        Wert::Ganz(n) => { r.gib_ganz(n); Ok(()) }
+        andere => Err(r.fehler(&format!("die Funktion liefert {:?}, erwartet INTEGER", andere))),
+    }
+}
+
 fn free(r: &mut Ruf) -> Result<(), Fehler> {
     r.handle_frei(0, COUNTER)?;
     Ok(())
@@ -80,5 +174,30 @@ modul!("counter",
         befehl!("COUNTER_LABEL$", "COUNTER_LABEL$(counter: COUNTER, prefix: STRING = \"\") AS STRING", label),
         befehl!("COUNTER_IS_ZERO", "COUNTER_IS_ZERO(counter: COUNTER) AS BOOLEAN", is_zero),
         befehl!("COUNTER_FREE", "COUNTER_FREE(counter: COUNTER)", free),
+        befehl!("COUNTER_TICKER", "COUNTER_TICKER(count: INTEGER, ms: INTEGER = 10)", ticker),
+        befehl!("COUNTER_SUM", "COUNTER_SUM(values: ARRAY) AS FLOAT", sum),
+        befehl!("COUNTER_STEPS", "COUNTER_STEPS(counter: COUNTER, count: INTEGER) AS ARRAY OF INTEGER", steps),
+        befehl!("COUNTER_INFO", "COUNTER_INFO(counter: COUNTER) AS MAP", info),
+        befehl!("COUNTER_KEYS$", "COUNTER_KEYS$(m: MAP) AS STRING", keys),
+        befehl!("COUNTER_REVERSE", "COUNTER_REVERSE(bytes: BUFFER) AS BUFFER", reverse),
+        befehl!("COUNTER_APPLY", "COUNTER_APPLY(counter: COUNTER, fn: FUNCREF) AS INTEGER", apply),
+        befehl!("COUNTER_CALL", "COUNTER_CALL(fn: FUNCREF, x: INTEGER) AS INTEGER", call),
     ],
-    arten: [art!("COUNTER", "COUNTER_FREE", Zaehler)]);
+    arten: [art!("COUNTER", "COUNTER_FREE", Zaehler)],
+    abi: 2);
+
+// Hilfe im Editor (Hover, F1, Vervollstaendigung) und englische Meldungen --
+// Schnittstelle 2, freiwillig.
+doku!(
+    befehle: [
+        ("COUNTER_NEW", "ein neuer Zaehler, Startwert start", "a new counter, starting value start"),
+        ("COUNTER_ADD", "zaehlt step dazu und liefert den neuen Stand", "adds step and returns the new value"),
+        ("COUNTER_GET", "der Stand des Zaehlers", "the value of the counter"),
+        ("COUNTER_APPLY", "der Stand wird fn(Stand), ein Rueckruf in das Programm", "the value becomes fn(value), a callback into the program"),
+        ("COUNTER_TICKER", "ein Faden meldet count Ereignisse \"tick\" (MODULE_EVENT_NEXT)", "a thread reports count events \"tick\" (MODULE_EVENT_NEXT)"),
+    ],
+    meldungen: [
+        ("der Zaehler laeuft ueber", "the counter overflows"),
+        ("im Feld steht {}, erwartet Zahlen", "the array holds {}, expected numbers"),
+        ("die Funktion liefert {}, erwartet INTEGER", "the function returns {}, expected INTEGER"),
+    ]);

@@ -2413,7 +2413,10 @@ impl<'p> Vm<'p> {
             33 => self.try_geraete(name, a),
             // Befehle eigener Module (nachgeladen.rs) -- vor den reinen,
             // ihre Namen beginnen mit dem Modul und stossen an keinen.
-            34 => crate::nachgeladen::rufen(name, a),
+            34 => {
+                let anzeige = name.to_uppercase();
+                crate::nachgeladen::rufen(name, a, &mut |f, args| self.wert_rufen(f, args, &anzeige))
+            }
             // Ohne eigenen Fang: `builtin_rufen` faengt schon (ein zweiter
             // kostete in builtins.dh messbar).
             _ => match crate::builtins::call_builtin(name, a) {

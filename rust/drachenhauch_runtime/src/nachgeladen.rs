@@ -39,6 +39,12 @@ struct Befehl {
     arity: Option<(usize, usize)>,
     params: Option<&'static (Vec<crate::compiler::BuiltinParam>, bool)>,
     handles: &'static crate::handle::Befehl,
+    /// Kurzbeschreibung deutsch und englisch (Schnittstelle 2, `dh_modul_doku`).
+    doku: Option<(String, String)>,
+    /// Ein Parameter `AS FUNCREF` in der Signatur: der Befehl ruft
+    /// Drachenhauch-Code (`ruft_code`).
+    #[cfg_attr(not(feature = "jit"), allow(dead_code))]
+    ruft_code: bool,
 }
 
 /// Eine Handle-Art eines Moduls samt Vorrat (Zeiger; `None` = Grabstein).
@@ -107,6 +113,56 @@ pub fn params(name: &str) -> Option<&'static (Vec<crate::compiler::BuiltinParam>
     finden(&sperren(), name).and_then(|b| b.params)
 }
 
+/// Signatur und Kurzbeschreibung (deutsch, englisch) fuer Hover und F1.
+pub fn doku(name: &str) -> Option<(String, String, String)> {
+    if !GELADEN.load(Ordering::Relaxed) { return None; }
+    finden(&sperren(), name).map(|b| {
+        let (de, en) = b.doku.clone().unwrap_or_default();
+        (b.signatur.clone(), de, en)
+    })
+}
+
+/// Alle Befehle geladener Module (Name gross) -- die Vervollstaendigung.
+pub fn befehle() -> Vec<String> {
+    if !GELADEN.load(Ordering::Relaxed) { return Vec::new(); }
+    let mut v: Vec<String> = sperren().befehle.values().map(|b| b.anzeige.clone()).collect();
+    v.sort();
+    v
+}
+
+/// Hilfe und Meldungen eines Moduls eintragen (`dh_modul_doku`). Ein Name,
+/// den das Modul nicht hat, ist ein Fehler -- sonst stuende die Hilfe still
+/// neben dem Befehl.
+///
+/// # Safety
+/// `t` und alles, worauf es zeigt, lebt so lange wie die Bibliothek.
+unsafe fn doku_eintragen(t: &abi::DhDokuTafel, modul: &str) -> Result<(), String> {
+    let mut texte = Vec::new();
+    for i in 0..t.n_befehle {
+        let d = &*t.befehle.add(i);
+        let n = c_text(d.name, "der Name in der Hilfe")?;
+        let de = c_text(d.de, "die deutsche Hilfe")?;
+        let en = c_text(d.en, "die englische Hilfe")?;
+        texte.push((n, de, en));
+    }
+    let mut meldungen = Vec::new();
+    for i in 0..t.n_meldungen {
+        let m = &*t.meldungen.add(i);
+        meldungen.push((c_text(m.de, "eine deutsche Meldung")?, c_text(m.en, "eine englische Meldung")?));
+    }
+    {
+        let mut reg = sperren();
+        for (n, de, en) in texte {
+            match reg.befehle.get_mut(&schluessel(&n)) {
+                Some(b) => b.doku = Some((de, en)),
+                None => return Err(format!("die Hilfe von '{}' nennt den Befehl {}, den es nicht hat", modul, n)),
+            }
+        }
+    }
+    crate::meldung::vorlagen_dazu(&meldungen);
+    Ok(())
+}
+
 /// Die Signatur (fuer " -- Aufruf: ...").
 pub fn signatur(name: &str) -> Option<String> {
     if !GELADEN.load(Ordering::Relaxed) { return None; }
@@ -158,6 +214,12 @@ struct Ruf<'a> {
     art_anzahl: usize,
     ergebnis: Value,
     fehler: Option<String>,
+    /// Elemente, die das Modul gelesen hat (`element`, `schluessel`): ihre
+    /// Texte muessen bis zum Ende des Aufrufs leben.
+    halter: Vec<Value>,
+    /// Ruft eine Funktion des Programms (`Vm::wert_rufen`) -- Schnittstelle
+    /// 2b; nur waehrend dieses Aufrufs gueltig.
+    rufer: &'a mut dyn FnMut(&Value, Vec<Value>) -> Result<Value, String>,
 }
 
 unsafe fn ruf<'a>(r: *mut abi::DhRuf) -> &'a mut Ruf<'a> { &mut *(r as *mut Ruf) }
@@ -260,14 +322,241 @@ unsafe extern "C" fn fehler_typ(r: *mut abi::DhRuf, stelle: usize, p: *const u8,
     });
 }
 
+// ------------------------------------------------------------- Werte hinueber
+
+const LEER: abi::DhArg = abi::DhArg { typ: abi::typ::NIL, _frei: 0, ganz: 0, zahl: 0.0, text: std::ptr::null(), laenge: 0 };
+
+/// Ein Wert als `DhArg`. Texte und Bytes zeigen in den Wert selbst -- er
+/// lebt bis zum Ende des Aufrufs (`a` bzw. `Ruf::halter`).
+fn arg_von(v: &Value) -> abi::DhArg {
+    let mut x = LEER;
+    match v {
+        Value::Nil => {}
+        Value::Bool(b) => { x.typ = abi::typ::BOOLEAN; x.ganz = *b as i64; }
+        Value::Int(n) | Value::Handle(_, n) => { x.typ = abi::typ::INTEGER; x.ganz = *n; }
+        Value::Float(f) => { x.typ = abi::typ::FLOAT; x.zahl = *f; }
+        Value::Str(s) => { x.typ = abi::typ::STRING; x.text = s.as_ptr(); x.laenge = s.len(); }
+        // Schnittstelle 2c: Felder, MAPs, Bytes.
+        Value::Array(f) => { x.typ = abi::typ::FELD; x.ganz = f.borrow().cells.len() as i64; }
+        Value::Map(m) => { x.typ = abi::typ::MAP; x.ganz = m.borrow().len() as i64; }
+        Value::Buffer(b) => { let b = b.borrow(); x.typ = abi::typ::BYTES; x.text = b.as_ptr(); x.laenge = b.len(); }
+        Value::FuncRef(_) | Value::BoundMethod(_) | Value::Closure(_) => { x.typ = abi::typ::FUNKTION; }
+        // type_name ist 'static: der Zeiger bleibt gueltig.
+        andere => { let tn = andere.type_name(); x.typ = abi::typ::ANDERES; x.text = tn.as_ptr(); x.laenge = tn.len(); }
+    }
+    x
+}
+
+/// Ein `DhArg` des Moduls als Wert (fuer `gib_feld`/`gib_map`).
+unsafe fn wert_von(a: &abi::DhArg) -> Value {
+    match a.typ {
+        abi::typ::BOOLEAN => Value::Bool(a.ganz != 0),
+        abi::typ::INTEGER => Value::Int(a.ganz),
+        abi::typ::FLOAT => Value::Float(a.zahl),
+        abi::typ::STRING => Value::str_rc(text_von(a.text, a.laenge)),
+        _ => Value::Nil,
+    }
+}
+
+fn typname(t: u32) -> Option<&'static str> {
+    match t {
+        abi::typ::INTEGER => Some("integer"),
+        abi::typ::FLOAT => Some("float"),
+        abi::typ::BOOLEAN => Some("boolean"),
+        abi::typ::STRING => Some("string"),
+        _ => None,
+    }
+}
+
+/// Element `i` des Felds bzw. Wert des Eintrags `i` der MAP am Argument
+/// `stelle`.
+unsafe extern "C" fn element(r: *mut abi::DhRuf, stelle: usize, i: usize, aus: *mut abi::DhArg) -> i32 {
+    let ruf = ruf(r);
+    let w = match ruf.args.get(stelle) {
+        Some(Value::Array(f)) => {
+            let f = f.borrow();
+            if i >= f.cells.len() { None } else { Some(f.cells.get(i)) }
+        }
+        Some(Value::Map(m)) => m.borrow().entries().get_index(i).map(|(_, v)| v.clone()),
+        Some(v) => {
+            ruf.fehler = Some(crate::argument::erwartet(ruf.name, "ARRAY oder MAP", Some(stelle + 1), v));
+            return 0;
+        }
+        None => { ruf.fehler = Some(crate::argument::fehlt(ruf.name, stelle + 1)); return 0; }
+    };
+    let Some(w) = w else {
+        ruf.fehler = Some(format!("{}: Argument {} hat kein Element {}", ruf.name, stelle + 1, i));
+        return 0;
+    };
+    ruf.halter.push(w);
+    *aus = arg_von(ruf.halter.last().expect("eben abgelegt"));
+    1
+}
+
+/// Schluessel des Eintrags `i` der MAP am Argument `stelle`.
+unsafe extern "C" fn map_schluessel(r: *mut abi::DhRuf, stelle: usize, i: usize, aus: *mut abi::DhArg) -> i32 {
+    let ruf = ruf(r);
+    let k = match ruf.args.get(stelle) {
+        Some(Value::Map(m)) => m.borrow().entries().get_index(i).map(|(k, _)| k.clone()),
+        Some(v) => { ruf.fehler = Some(crate::argument::erwartet(ruf.name, "MAP", Some(stelle + 1), v)); return 0; }
+        None => { ruf.fehler = Some(crate::argument::fehlt(ruf.name, stelle + 1)); return 0; }
+    };
+    let Some(k) = k else {
+        ruf.fehler = Some(format!("{}: Argument {} hat keinen Eintrag {}", ruf.name, stelle + 1, i));
+        return 0;
+    };
+    ruf.halter.push(Value::str_rc(k));
+    *aus = arg_von(ruf.halter.last().expect("eben abgelegt"));
+    1
+}
+
+unsafe extern "C" fn gib_feld(r: *mut abi::DhRuf, t: u32, werte: *const abi::DhArg, n: usize) {
+    let ruf = ruf(r);
+    let Some(tn) = typname(t) else {
+        ruf.fehler = Some(format!("{}: das Modul gibt ein Feld der Art {} zurueck -- erwartet INTEGER, FLOAT, BOOLEAN oder STRING", ruf.name, t));
+        return;
+    };
+    let werte = if n == 0 || werte.is_null() { &[][..] } else { std::slice::from_raw_parts(werte, n) };
+    let mut f = crate::value::DhArray::new(tn.to_string(), vec![n as i64], || Value::str_rc(""));
+    for (i, a) in werte.iter().enumerate() {
+        if a.typ != t {
+            ruf.fehler = Some(format!("{}: das Modul gibt ein Feld der Art {} zurueck, Element {} hat Art {}", ruf.name, t, i, a.typ));
+            return;
+        }
+        f.cells.set(i, wert_von(a));
+    }
+    ruf.ergebnis = Value::Array(std::rc::Rc::new(std::cell::RefCell::new(f)));
+}
+
+unsafe extern "C" fn gib_map(r: *mut abi::DhRuf, t: u32, schl: *const abi::DhArg, werte: *const abi::DhArg, n: usize) {
+    let ruf = ruf(r);
+    let Some(tn) = typname(t) else {
+        ruf.fehler = Some(format!("{}: das Modul gibt eine MAP der Art {} zurueck -- erwartet INTEGER, FLOAT, BOOLEAN oder STRING", ruf.name, t));
+        return;
+    };
+    let (schl, werte) = if n == 0 || schl.is_null() || werte.is_null() { (&[][..], &[][..]) }
+                        else { (std::slice::from_raw_parts(schl, n), std::slice::from_raw_parts(werte, n)) };
+    let mut m = crate::value::DhMap::new(tn.to_string());
+    for (k, w) in schl.iter().zip(werte) {
+        if k.typ != abi::typ::STRING || w.typ != t {
+            ruf.fehler = Some(format!("{}: das Modul gibt eine MAP mit falschem Schluessel oder Wert zurueck", ruf.name));
+            return;
+        }
+        m.put(text_von(k.text, k.laenge), wert_von(w));
+    }
+    ruf.ergebnis = Value::Map(std::rc::Rc::new(std::cell::RefCell::new(m)));
+}
+
+unsafe extern "C" fn gib_bytes(r: *mut abi::DhRuf, p: *const u8, n: usize) {
+    let b = if n == 0 || p.is_null() { Vec::new() } else { std::slice::from_raw_parts(p, n).to_vec() };
+    ruf(r).ergebnis = Value::Buffer(std::rc::Rc::new(std::cell::RefCell::new(b)));
+}
+
+/// Die Funktion am Argument `stelle` rufen (Schnittstelle 2b).
+unsafe extern "C" fn rueckruf(r: *mut abi::DhRuf, stelle: usize, args: *const abi::DhArg, n: usize,
+                              aus: *mut abi::DhArg) -> i32 {
+    let ruf = ruf(r);
+    let Some(f) = ruf.args.get(stelle).cloned() else {
+        ruf.fehler = Some(crate::argument::fehlt(ruf.name, stelle + 1));
+        return 0;
+    };
+    let werte: Vec<Value> = if n == 0 || args.is_null() { Vec::new() }
+                            else { std::slice::from_raw_parts(args, n).iter().map(|a| wert_von(a)).collect() };
+    match (ruf.rufer)(&f, werte) {
+        Ok(v) => {
+            ruf.halter.push(v);
+            *aus = arg_von(ruf.halter.last().expect("eben abgelegt"));
+            1
+        }
+        Err(e) => { ruf.fehler = Some(e); 0 }
+    }
+}
+
+// ------------------------------------------------------------- Ereignisse
+//
+// Schnittstelle 2a (docs/intern/entwurf-module-2.md): ein Modul legt aus
+// JEDEM Faden ein Ereignis ab, das Programm holt es in seiner Schleife
+// (MODULE_EVENT_NEXT). So laeuft nie Drachenhauch-Code in einem fremden
+// Faden, und die Regeln des Maschinencodes bleiben, wie sie sind.
+
+/// So viele Ereignisse haelt die Schlange je Modul; darueber faellt das
+/// aelteste weg, und das Programm bekommt als naechstes `lost` mit der Zahl.
+pub const SCHLANGE_MAX: usize = 10_000;
+
+#[derive(Default)]
+struct Schlange {
+    q: std::collections::VecDeque<(String, String)>,
+    verloren: u64,
+}
+
+fn schlangen() -> &'static Mutex<HashMap<String, Schlange>> {
+    static S: OnceLock<Mutex<HashMap<String, Schlange>>> = OnceLock::new();
+    S.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Ein Ereignis ablegen (auch aus Rust, ohne Modul: die Tests).
+pub fn ereignis_ablegen(modul: &str, art: &str, daten: &str) -> i32 {
+    let modul = modul.to_ascii_lowercase();
+    if !ist_modul(&modul) { return -1; }
+    let mut alle = schlangen().lock().unwrap_or_else(|e| e.into_inner());
+    let s = alle.entry(modul).or_default();
+    let mut rc = 1;
+    if s.q.len() >= SCHLANGE_MAX {
+        s.q.pop_front();
+        s.verloren += 1;
+        rc = 0;
+    }
+    s.q.push_back((art.to_string(), daten.to_string()));
+    rc
+}
+
+/// Das naechste Ereignis eines Moduls. Fiel etwas weg, kommt zuerst
+/// `("lost", zahl)`.
+pub fn ereignis_naechstes(modul: &str) -> Option<(String, String)> {
+    let mut alle = schlangen().lock().unwrap_or_else(|e| e.into_inner());
+    let s = alle.get_mut(&modul.to_ascii_lowercase())?;
+    if s.verloren > 0 {
+        let n = std::mem::take(&mut s.verloren);
+        return Some(("lost".to_string(), n.to_string()));
+    }
+    s.q.pop_front()
+}
+
+/// Wie viele Ereignisse warten (ein `lost` zaehlt mit).
+pub fn ereignis_anzahl(modul: &str) -> usize {
+    let alle = schlangen().lock().unwrap_or_else(|e| e.into_inner());
+    alle.get(&modul.to_ascii_lowercase()).map(|s| s.q.len() + (s.verloren > 0) as usize).unwrap_or(0)
+}
+
+unsafe extern "C" fn melden(m: *const u8, ml: usize, a: *const u8, al: usize, d: *const u8, dl: usize) -> i32 {
+    // Kein Panik ueber die Grenze: ein fremder Faden haette niemanden, der
+    // sie faengt.
+    std::panic::catch_unwind(|| ereignis_ablegen(&text_von(m, ml), &text_von(a, al), &text_von(d, dl)))
+        .unwrap_or(-1)
+}
+
 static API: abi::DhApi = abi::DhApi {
     abi: abi::ABI,
     gib_ganz, gib_zahl, gib_bool, gib_text, gib_handle, handle, handle_frei, fehler, fehler_typ,
+    melden, element, schluessel: map_schluessel, gib_feld, gib_map, gib_bytes, rufen: rueckruf,
 };
 
+/// Ruft ein Befehl eines Moduls Drachenhauch-Code? Ja, wenn seine Signatur
+/// einen Parameter `AS FUNCREF` hat (Schnittstelle 2b) -- dann darf er nicht
+/// in einen Maschinencode-Bereich (`jit::befehl_im_bereich`,
+/// `gerufenes_harmlos`), sonst saehe der Rueckruf Globale, die der Bereich
+/// gerade in seinen Plaetzen haelt.
+#[cfg_attr(not(feature = "jit"), allow(dead_code))] // nur der Maschinencode fragt
+pub fn ruft_code(name: &str) -> bool {
+    if !GELADEN.load(Ordering::Relaxed) { return false; }
+    finden(&sperren(), name).is_some_and(|b| b.ruft_code)
+}
+
 /// Einen Befehl rufen, wenn ein geladenes Modul ihn hat (`None` sonst --
-/// die Familie sagt nur am Namen ab).
-pub fn rufen(name: &str, a: &[Value]) -> Result<Option<Value>, String> {
+/// die Familie sagt nur am Namen ab). `rufer` ruft eine Funktion des
+/// Programms (Rueckrufe, Schnittstelle 2b).
+pub fn rufen(name: &str, a: &[Value], rufer: &mut dyn FnMut(&Value, Vec<Value>) -> Result<Value, String>)
+    -> Result<Option<Value>, String> {
     if !GELADEN.load(Ordering::Relaxed) { return Ok(None); }
     let (f, anzeige, art_basis, art_anzahl) = {
         let reg = sperren();
@@ -278,20 +567,9 @@ pub fn rufen(name: &str, a: &[Value]) -> Result<Option<Value>, String> {
     };
     // Die Texte leben in `a` (Rc<String>) bis zum Ende des Aufrufs; was
     // kein einfacher Wert ist, kommt mit seinem Typnamen.
-    let typnamen: Vec<String> = a.iter().map(|v| v.type_name().to_string()).collect();
-    let args: Vec<abi::DhArg> = a.iter().zip(&typnamen).map(|(v, tn)| {
-        let mut x = abi::DhArg { typ: abi::typ::NIL, _frei: 0, ganz: 0, zahl: 0.0, text: std::ptr::null(), laenge: 0 };
-        match v {
-            Value::Nil => {}
-            Value::Bool(b) => { x.typ = abi::typ::BOOLEAN; x.ganz = *b as i64; }
-            Value::Int(n) | Value::Handle(_, n) => { x.typ = abi::typ::INTEGER; x.ganz = *n; }
-            Value::Float(f) => { x.typ = abi::typ::FLOAT; x.zahl = *f; }
-            Value::Str(s) => { x.typ = abi::typ::STRING; x.text = s.as_ptr(); x.laenge = s.len(); }
-            _ => { x.typ = abi::typ::ANDERES; x.text = tn.as_ptr(); x.laenge = tn.len(); }
-        }
-        x
-    }).collect();
-    let mut ruf = Ruf { name: &anzeige, args: a, art_basis, art_anzahl, ergebnis: Value::Nil, fehler: None };
+    let args: Vec<abi::DhArg> = a.iter().map(arg_von).collect();
+    let mut ruf = Ruf { name: &anzeige, args: a, art_basis, art_anzahl, ergebnis: Value::Nil, fehler: None,
+                        halter: Vec::new(), rufer };
     let rc = unsafe { f(&API, &mut ruf as *mut Ruf as *mut abi::DhRuf, args.as_ptr(), args.len()) };
     match (rc, ruf.fehler) {
         (_, Some(e)) => Err(e),
@@ -383,6 +661,15 @@ fn laden(name: &str, pfad: &Path) -> Result<String, String> {
     let m = unsafe { einstieg() };
     if m.is_null() { return Err(format!("{}: dh_modul_v1 liefert nichts", kanon.display())); }
     let geladen = unsafe { eintragen(&*m, name, &kanon) }?;
+    // Hilfe und Meldungen, wenn das Modul sie hat (Schnittstelle 2).
+    let doku: Option<libloading::Symbol<unsafe extern "C" fn() -> *const abi::DhDokuTafel>> =
+        unsafe { lib.get(abi::EINSTIEG_DOKU) }.ok();
+    if let Some(d) = doku {
+        let t = unsafe { d() };
+        if !t.is_null() {
+            unsafe { doku_eintragen(&*t, name) }.map_err(|e| format!("{}: {}", kanon.display(), e))?;
+        }
+    }
     sperren().module.last_mut().expect("eben eingetragen")._lib = Some(lib);
     Ok(geladen)
 }
@@ -390,6 +677,18 @@ fn laden(name: &str, pfad: &Path) -> Result<String, String> {
 #[cfg(not(feature = "ffi"))]
 fn laden(_name: &str, pfad: &Path) -> Result<String, String> {
     Err(format!("{}: eigene Module gibt es in dieser Laufzeit nicht (ohne ffi gebaut)", pfad.display()))
+}
+
+/// Hat eine Signatur einen Parameter vom Typ FUNCREF (`fn AS FUNCREF`,
+/// `fn: FUNCREF`)?
+fn signatur_ruft_code(sig: &str) -> bool {
+    let Some(auf) = sig.find('(') else { return false };
+    let zu = sig.rfind(')').unwrap_or(sig.len());
+    sig[auf + 1..zu.max(auf + 1)].split(',').any(|p| {
+        let p = p.to_ascii_uppercase();
+        p.split_once(" AS ").map(|(_, t)| t).or_else(|| p.split_once(':').map(|(_, t)| t))
+            .is_some_and(|t| t.trim().trim_end_matches(']').split('=').next().unwrap_or("").trim() == "FUNCREF")
+    })
 }
 
 /// Laedt eine Laufzeit mit der Schnittstelle `laufzeit` ein Modul, das fuer
@@ -481,12 +780,23 @@ unsafe fn eintragen(m: &abi::DhModul, erwartet: &str, pfad: &Path) -> Result<Str
         let params = crate::compiler::signatur_params(&sig).map(|p| &*Box::leak(Box::new(p)));
         (schluessel(&bn), Befehl {
             anzeige: bn, arity: crate::compiler::parse_arity(&sig), params, handles,
-            signatur: sig, rufen: f, art_basis, art_anzahl: arten.len(),
+            ruft_code: signatur_ruft_code(&sig),
+            signatur: sig, rufen: f, art_basis, art_anzahl: arten.len(), doku: None,
         })
     }).collect();
     let mut reg = sperren();
     for (k, b) in fertig { reg.befehle.insert(k, b); }
     Ok(name)
+}
+
+/// Fuer Tests anderer Teile (jit.rs): ein Modul `pruefrueckruf` mit einem
+/// Befehl, der Drachenhauch-Code ruft (`PRUEFRUECKRUF_EACH(fn: FUNCREF)`),
+/// und einem, der es nicht tut (`PRUEFRUECKRUF_GET`). Einmal je Prozess.
+#[cfg(test)]
+pub(crate) fn pruefmodul_mit_rueckruf() {
+    static EINMAL: std::sync::Once = std::sync::Once::new();
+    EINMAL.call_once(|| unsafe { eintragen(&tests::RUECKRUF_MODUL, "pruefrueckruf", Path::new("pruefrueckruf.dll")) }
+        .map(|_| ()).expect("pruefrueckruf eintragen"));
 }
 
 #[cfg(test)]
@@ -515,12 +825,92 @@ mod tests {
         befehle: BEFEHLE.as_ptr(), n_befehle: BEFEHLE.len(), arten: ARTEN.as_ptr(), n_arten: ARTEN.len(),
     };
 
+    /// Ereignisse: in Reihenfolge, Ueberlauf meldet sich als `lost`, ein
+    /// unbekanntes Modul nimmt nichts an.
+    #[test]
+    fn ereignisse() {
+        unsafe { eintragen(&EREIGNIS_MODUL, "pruefereignis", Path::new("pruefereignis.dll")) }.unwrap();
+        assert_eq!(ereignis_ablegen("pruefereignis", "tick", "1"), 1);
+        assert_eq!(ereignis_ablegen("PRUEFEREIGNIS", "tick", "2"), 1);
+        assert_eq!(ereignis_ablegen("gibtsnicht", "tick", "1"), -1);
+        assert_eq!(ereignis_anzahl("pruefereignis"), 2);
+        assert_eq!(ereignis_naechstes("pruefereignis"), Some(("tick".into(), "1".into())));
+        assert_eq!(ereignis_naechstes("pruefereignis"), Some(("tick".into(), "2".into())));
+        assert_eq!(ereignis_naechstes("pruefereignis"), None);
+        for i in 0..SCHLANGE_MAX + 3 { ereignis_ablegen("pruefereignis", "x", &i.to_string()); }
+        assert_eq!(ereignis_anzahl("pruefereignis"), SCHLANGE_MAX + 1);
+        assert_eq!(ereignis_naechstes("pruefereignis"), Some(("lost".into(), "3".into())));
+        assert_eq!(ereignis_naechstes("pruefereignis"), Some(("x".into(), "3".into())));
+    }
+
+    fn nichts(_: &mut R) -> Result<(), Fehler> { Ok(()) }
+    const RUECKRUF_BEFEHLE: &[abi::DhBefehl] = &[
+        befehl!("PRUEFRUECKRUF_EACH", "PRUEFRUECKRUF_EACH(fn: FUNCREF)", nichts),
+        befehl!("PRUEFRUECKRUF_GET", "PRUEFRUECKRUF_GET(n: INTEGER) AS INTEGER", nichts),
+    ];
+    pub(super) static RUECKRUF_MODUL: abi::DhModul = abi::DhModul {
+        abi: 2, name: c"pruefrueckruf".as_ptr(),
+        befehle: RUECKRUF_BEFEHLE.as_ptr(), n_befehle: 2, arten: LEER_ARTEN.as_ptr(), n_arten: 0,
+    };
+
+    #[test]
+    fn rueckruf_befehl_ruft_code() {
+        super::pruefmodul_mit_rueckruf();
+        assert!(ruft_code("pruefrueckruf_each"));
+        assert!(!ruft_code("pruefrueckruf_get"));
+    }
+
+    const LEER_BEFEHLE: &[abi::DhBefehl] = &[];
+    const LEER_ARTEN: &[abi::DhArt] = &[];
+    static EREIGNIS_MODUL: abi::DhModul = abi::DhModul {
+        abi: 2, name: c"pruefereignis".as_ptr(),
+        befehle: LEER_BEFEHLE.as_ptr(), n_befehle: 0, arten: LEER_ARTEN.as_ptr(), n_arten: 0,
+    };
+
+    const HILFE_BEFEHLE: &[abi::DhBefehl] = &[
+        befehl!("PRUEFHILFE_GET", "PRUEFHILFE_GET(n: INTEGER) AS INTEGER", wert_hilfe),
+    ];
+    fn wert_hilfe(r: &mut R) -> Result<(), Fehler> { let n = r.ganz(0)?; r.gib_ganz(n); Ok(()) }
+    static HILFE_MODUL: abi::DhModul = abi::DhModul {
+        abi: 2, name: c"pruefhilfe".as_ptr(),
+        befehle: HILFE_BEFEHLE.as_ptr(), n_befehle: 1, arten: LEER_ARTEN.as_ptr(), n_arten: 0,
+    };
+
+    /// Hilfe und Meldungen eines Moduls: Hover findet den Text, die
+    /// Uebersetzung die Vorlage; ein Name, den es nicht gibt, ist ein Fehler.
+    #[test]
+    fn hilfe_und_meldungen() {
+        unsafe { eintragen(&HILFE_MODUL, "pruefhilfe", Path::new("pruefhilfe.dll")) }.unwrap();
+        const D: &[abi::DhDoku] = &[abi::DhDoku { name: c"PRUEFHILFE_GET".as_ptr(), de: c"der Inhalt".as_ptr(), en: c"the content".as_ptr() }];
+        const M: &[abi::DhMeldung] = &[abi::DhMeldung { de: c"die Hilfe {} klemmt".as_ptr(), en: c"help {} is stuck".as_ptr() }];
+        let t = abi::DhDokuTafel { befehle: D.as_ptr(), n_befehle: 1, meldungen: M.as_ptr(), n_meldungen: 1 };
+        unsafe { doku_eintragen(&t, "pruefhilfe") }.unwrap();
+        let (sig, de, en) = doku("pruefhilfe_get").unwrap();
+        assert_eq!((sig.as_str(), de.as_str(), en.as_str()), ("PRUEFHILFE_GET(n: INTEGER) AS INTEGER", "der Inhalt", "the content"));
+        assert!(befehle().contains(&"PRUEFHILFE_GET".to_string()));
+        assert_eq!(crate::meldung::uebersetzen("PRUEFHILFE_GET: die Hilfe 3 klemmt"), "PRUEFHILFE_GET: help 3 is stuck");
+        const FALSCH: &[abi::DhDoku] = &[abi::DhDoku { name: c"PRUEFHILFE_GIBTSNICHT".as_ptr(), de: c"x".as_ptr(), en: c"x".as_ptr() }];
+        let t = abi::DhDokuTafel { befehle: FALSCH.as_ptr(), n_befehle: 1, meldungen: M.as_ptr(), n_meldungen: 0 };
+        assert!(unsafe { doku_eintragen(&t, "pruefhilfe") }.is_err());
+    }
+
     #[test]
     fn schnittstellen() {
         assert!(abi_passt(1, 1));
         assert!(abi_passt(1, 2), "ein aelteres Modul laedt in einer neueren Laufzeit");
         assert!(!abi_passt(2, 1), "ein neueres Modul nicht");
         assert!(!abi_passt(0, 1));
+    }
+
+    fn kein_rufer(_: &Value, _: Vec<Value>) -> Result<Value, String> { Err("kein Rueckruf".into()) }
+
+    #[test]
+    fn funcref_in_der_signatur() {
+        assert!(signatur_ruft_code("X_EACH(a: INTEGER, fn AS FUNCREF)"));
+        assert!(signatur_ruft_code("X_EACH(fn: FUNCREF) AS INTEGER"));
+        assert!(signatur_ruft_code("X_EACH(a [, fn AS FUNCREF])"));
+        assert!(!signatur_ruft_code("X_GET(a: INTEGER) AS FUNCREF"));
+        assert!(!signatur_ruft_code("X_FUNCREF_NAME$(a$) AS STRING"));
     }
 
     fn fehler_von(r: Result<Option<Value>, String>) -> String {
@@ -534,24 +924,24 @@ mod tests {
         assert!(kennt("pruefkiste_new") && kennt("pruefkiste_hello") && kennt("PRUEFKISTE_HELLO$"));
         assert_eq!(arity("pruefkiste_new"), Some((0, 1)));
         assert_eq!(typen("pruefkiste"), vec!["pruefkiste".to_string()]);
-        let h = rufen("pruefkiste_new", &[]).unwrap().unwrap();
+        let h = rufen("pruefkiste_new", &[], &mut kein_rufer).unwrap().unwrap();
         let Value::Handle(art, nr) = h else { panic!("kein Handle") };
         assert_eq!(crate::handle::name(art), "PRUEFKISTE");
         assert_eq!(crate::handle::art("Pruefkiste"), Some(art));
-        assert!(matches!(rufen("pruefkiste_get", &[Value::Int(nr)]).unwrap(), Some(Value::Int(7))));
-        assert!(matches!(rufen("pruefkiste_free", &[Value::Int(nr)]).unwrap(), Some(Value::Nil)));
+        assert!(matches!(rufen("pruefkiste_get", &[Value::Int(nr)], &mut kein_rufer).unwrap(), Some(Value::Int(7))));
+        assert!(matches!(rufen("pruefkiste_free", &[Value::Int(nr)], &mut kein_rufer).unwrap(), Some(Value::Nil)));
         // doppelt freigeben ist still, danach ist es ein Grabstein
-        assert!(rufen("pruefkiste_free", &[Value::Int(nr)]).is_ok());
-        let e = fehler_von(rufen("pruefkiste_get", &[Value::Int(nr)]));
+        assert!(rufen("pruefkiste_free", &[Value::Int(nr)], &mut kein_rufer).is_ok());
+        let e = fehler_von(rufen("pruefkiste_get", &[Value::Int(nr)], &mut kein_rufer));
         assert!(e.contains("PRUEFKISTE_GET") && e.contains("PRUEFKISTE_FREE"), "{}", e);
-        let e = fehler_von(rufen("pruefkiste_get", &[Value::Int(99)]));
+        let e = fehler_von(rufen("pruefkiste_get", &[Value::Int(99)], &mut kein_rufer));
         assert!(e.contains("ungueltig"), "{}", e);
-        let e = fehler_von(rufen("pruefkiste_hello$", &[Value::Int(1)]));
+        let e = fehler_von(rufen("pruefkiste_hello$", &[Value::Int(1)], &mut kein_rufer));
         assert_eq!(e, "PRUEFKISTE_HELLO$: erwartet STRING (Arg 1), erhalten INTEGER");
-        let t = rufen("pruefkiste_hello", &[Value::str_rc("du")]).unwrap().unwrap();
+        let t = rufen("pruefkiste_hello", &[Value::str_rc("du")], &mut kein_rufer).unwrap().unwrap();
         assert_eq!(t.fmt(), "hallo du");
-        assert_eq!(fehler_von(rufen("pruefkiste_fail", &[])), "PRUEFKISTE_FAIL: geht nicht");
-        assert!(rufen("pruefkiste_gibts_nicht", &[]).unwrap().is_none());
+        assert_eq!(fehler_von(rufen("pruefkiste_fail", &[], &mut kein_rufer)), "PRUEFKISTE_FAIL: geht nicht");
+        assert!(rufen("pruefkiste_gibts_nicht", &[], &mut kein_rufer).unwrap().is_none());
         // ein zweites Mal aus einer anderen Datei ist ein Fehler
         assert!(unsafe { eintragen(&MODUL, "pruefkiste", Path::new("anders.dll")) }.is_err());
     }
