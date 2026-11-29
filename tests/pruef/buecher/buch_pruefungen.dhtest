@@ -120,7 +120,7 @@ IF NOT nodeDa() THEN
     PRINT "UEBERSPRINGEN: node fehlt"
     EXIT(0)
 END IF
-nlStarten(buch, buch + "/pruef_codebloecke.js")
+nlPruefen(buch, buch + "/pruef_codebloecke.js")
 PRINT "rueckgabe "; nlCode
 PRINT "ohne befund "; (INSTR(nlAus, "0 mit Befund") >= 0)
 ' Schranke gegen den leeren Lauf: ohne sie meldete ein kaputter Sammler
@@ -145,7 +145,7 @@ IF NOT nodeDa() THEN
     PRINT "UEBERSPRINGEN: node fehlt"
     EXIT(0)
 END IF
-nlStarten(buch, buch + "/pruef_ausgaben.js")
+nlPruefen(buch, buch + "/pruef_ausgaben.js")
 PRINT "rueckgabe "; nlCode
 PRINT "ohne befund "; (INSTR(nlAus, "0 mit Befund") >= 0)
 ' Die Schranke faengt den LEEREN Lauf, sie nagelt die Zahl nicht fest: die CI
