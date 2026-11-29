@@ -100,7 +100,8 @@ jobs:
     env:
       MODUL: ${{ inputs.name }}
       PFAD: ${{ inputs.pfad }}
-      ZIP: ${{ inputs.zip || format('{0}.zip', inputs.name) }}
+      # Nicht ZIP: Info-ZIP liest eine Variable dieses Namens als Optionen.
+      ZIPDATEI: ${{ inputs.zip || format('{0}.zip', inputs.name) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -123,12 +124,12 @@ jobs:
             n=$(ls "paket/$MODUL/$p" 2>/dev/null | wc -l)
             if [ "$n" != "1" ]; then echo "::error::$p: $n Dateien statt einer"; exit 1; fi
           done
-          (cd paket && zip -r "../$ZIP" "$MODUL")
-          unzip -l "$ZIP"
+          (cd paket && zip -r "$GITHUB_WORKSPACE/$ZIPDATEI" "$MODUL")
+          unzip -l "$ZIPDATEI"
 
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.artefakt || format('modul-{0}', inputs.name) }}
-          path: ${{ env.ZIP }}
+          path: ${{ env.ZIPDATEI }}
           if-no-files-found: error
           retention-days: 14
