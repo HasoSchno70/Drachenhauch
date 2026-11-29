@@ -122,6 +122,9 @@ Laufzeiten des Installers haben `ffi`.
 
 ## Was bewusst fehlt
 
+Wie es weitergeht: [entwurf-module-2.md](entwurf-module-2.md).
+
+
 - **Rückrufe in Drachenhauch-Code.** Sie bräuchten die Regeln von
   `jit::befehl_im_bereich` und `gerufenes_harmlos` an der Schnittstelle;
   Fassung 1 bleibt ohne.
