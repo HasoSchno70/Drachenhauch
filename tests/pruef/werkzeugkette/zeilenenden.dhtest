@@ -1,0 +1,125 @@
+' Zeilenenden, die ueberall gleich sein muessen (Bericht 3, A2).
+'
+' Die Windows-CI checkt mit `core.autocrlf=true` aus: jede Textdatei ohne
+' `eol=lf`-Regel kommt dort mit CRLF an. Vergleicht ein Fall eine
+' eingecheckte Datei BYTE FUER BYTE mit der Ausgabe eines Werkzeugs (das LF
+' schreibt), ist er dort rot -- 2026-09-20 fuer *.xsb und zwei JSONs
+' nachgetragen, 2026-11 fehlten sheet.json und player_atlas.json des
+' Plattformers (rot, sobald der Laeufer OpenGL hatte). Die Liste in
+' `.gitattributes` wurde von Hand gepflegt; dieser Fall haelt sie fest:
+' jede Datei, die ein Fall per bytegleich() oder BUFFER_TO_HEX$ mit einem
+' Argument vergleicht und die Text ist, hat `eol=lf`.
+' Format: docs/werkzeuge.md.
+
+=== jede byteweise verglichene textdatei hat eol lf
+DIM wurzel AS STRING : wurzel = REPLACE$(ARG$(0), CHR$(92), "/")
+DIM endungen AS ARRAY OF STRING = [".json", ".xsb", ".txt", ".md", ".csv", ".ini", ".xml", ".svg", ".dh", ".tsv"]
+
+' git fragen, welches Zeilenende die Datei im Checkout bekommt.
+FUNCTION eol$(pfad AS STRING) AS STRING
+    DIM p AS INTEGER : p = PROCESS_START("git", "-C", wurzel, "check-attr", "eol", "--", pfad)
+    DIM aus AS STRING : aus = ""
+    DIM leer AS INTEGER : leer = 0
+    DIM t0 AS INTEGER : t0 = MILLIS()
+    WHILE MILLIS() - t0 < 20000 AND leer < 5
+        DIM teil AS STRING : teil = PROCESS_READ$(p)
+        IF teil <> "" THEN
+            aus = aus + teil
+            leer = 0
+        ELSEIF NOT PROCESS_RUNNING(p) THEN
+            leer = leer + 1
+        END IF
+        SLEEP(20)
+    WEND
+    aus = TRIM$(REPLACE$(aus, CHR$(13), ""))
+    RETURN MID$(aus, INSTRREV(aus, ": ") + 2)
+END FUNCTION
+
+FUNCTION ist_text(pfad AS STRING) AS BOOLEAN
+    DIM e AS STRING
+    FOR EACH e IN endungen
+        IF ENDSWITH(LOWER$(pfad), e) THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
+' Die Argumente eines Falls: die Zeilen unter `--- argumente`.
+FUNCTION argumente(fall AS STRING, ordner AS STRING) AS ARRAY OF STRING
+    DIM r AS ARRAY OF STRING
+    DIM zeilen AS ARRAY OF STRING = SPLIT$(REPLACE$(fall, CHR$(13), ""), CHR$(10))
+    DIM drin AS BOOLEAN : drin = FALSE
+    DIM z AS STRING
+    FOR EACH z IN zeilen
+        IF STARTSWITH(z, "--- argumente") THEN
+            drin = TRUE
+        ELSEIF STARTSWITH(z, "---") OR STARTSWITH(z, "===") THEN
+            drin = FALSE
+        ELSEIF drin AND TRIM$(z) <> "" THEN
+            ARRAY_PUSH(r, REPLACE$(TRIM$(z), "{sammlung}", ordner))
+        END IF
+    NEXT
+    RETURN r
+END FUNCTION
+
+DIM geprueft AS INTEGER : geprueft = 0
+DIM fehlt AS INTEGER : fehlt = 0
+IF eol$(wurzel + "/.gitattributes") = "" THEN
+    PRINT "UEBERSPRINGEN: git fehlt oder kein Checkout"
+    END
+END IF
+DIM datei AS STRING
+FOR EACH datei IN DIRLIST_REC(wurzel + "/tests/pruef")
+    datei = wurzel + "/tests/pruef/" + REPLACE$(datei, CHR$(92), "/")
+    IF NOT ENDSWITH(datei, ".dhtest") THEN CONTINUE
+    DIM ordner AS STRING : ordner = LEFT$(datei, INSTRREV(datei, "/"))
+    DIM text AS STRING : text = READALL$(datei)
+    DIM faelle AS ARRAY OF STRING = SPLIT$(text, CHR$(10) + "=== ")
+    DIM fall AS STRING
+    FOR EACH fall IN faelle
+        ' Ein Bytevergleich: bytegleich() oder zwei Puffer als Hex verglichen.
+        IF INSTR(fall, "bytegleich(") < 0 AND INSTR(fall, "BUFFER_TO_HEX$(") < 0 THEN CONTINUE
+        DIM args AS ARRAY OF STRING = argumente(fall, ordner)
+        ' ARG$(k) + "/name" und ARG$(k) allein
+        DIM k AS INTEGER
+        FOR k = 0 TO LEN(args) - 1
+            DIM ziele AS ARRAY OF STRING
+            ziele = []
+            DIM marke AS STRING : marke = "ARG$(" + STR$(k) + ")"
+            DIM pos AS INTEGER : pos = INSTR(fall, marke)
+            WHILE pos >= 0
+                DIM rest AS STRING : rest = MID$(fall, pos + LEN(marke))
+                ' Nur im Vergleich: direkt in READALL_BYTES( oder auf einer
+                ' Zeile mit bytegleich( (nicht etwa als Programm fuer dhrt run).
+                DIM vorn AS STRING : vorn = LEFT$(fall, pos)
+                DIM zeile AS STRING : zeile = MID$(vorn, INSTRREV(vorn, CHR$(10)) + 1)
+                DIM im_vergleich AS BOOLEAN : im_vergleich = ENDSWITH(vorn, "READALL_BYTES(") OR INSTR(zeile, "bytegleich(") >= 0
+                IF NOT im_vergleich THEN
+                    ' weiter zur naechsten Stelle
+                ELSEIF STARTSWITH(rest, " + " + CHR$(34) + "/") THEN
+                    DIM name AS STRING : name = MID$(rest, 4)
+                    name = LEFT$(name, INSTR(name, CHR$(34)))
+                    ARRAY_PUSH(ziele, args[k] + name)
+                ELSEIF STARTSWITH(rest, ")") THEN
+                    ARRAY_PUSH(ziele, args[k])
+                END IF
+                pos = INSTR(fall, marke, pos + 1)
+            WEND
+            DIM ziel AS STRING
+            FOR EACH ziel IN ziele
+                IF ist_text(ziel) AND FILEEXISTS(ziel) THEN
+                    geprueft = geprueft + 1
+                    IF eol$(ziel) <> "lf" THEN
+                        fehlt = fehlt + 1
+                        PRINT "ohne eol=lf: "; MID$(ziel, LEN(wurzel) + 1); " ("; MID$(datei, LEN(wurzel) + 1); ")"
+                    END IF
+                END IF
+            NEXT
+        NEXT
+    NEXT
+NEXT
+' Schranke gegen den leeren Lauf: ohne sie meldete ein kaputter Sammler Erfolg.
+PRINT "geprueft "; (geprueft >= 5); " ohne eol=lf "; fehlt
+--- argumente
+{sammlung}/../../..
+--- erwartet
+geprueft TRUE ohne eol=lf 0

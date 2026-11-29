@@ -16,3 +16,8 @@ installer/posix/* text eol=lf
 buecher/referenz/buch/i18n/*.json text eol=lf
 spiele/circuitrunner/assets/tiles.json text eol=lf
 spiele/circuitrunner/levels/circuit_runner.json text eol=lf
+# 2026-11-29 (Bericht 3, A2): der Plattformer-Generator, rot sobald der
+# Windows-Laeufer OpenGL hatte. Seitdem haelt `werkzeugkette/zeilenenden`
+# fest, dass jede byteweise verglichene Textdatei hier steht.
+examples/platformer/sheet.json text eol=lf
+examples/assets/player_atlas.json text eol=lf
