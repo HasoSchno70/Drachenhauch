@@ -15,7 +15,7 @@
 //! COUNTER_FREE(c)
 //! ```
 
-use drachenhauch_modul::{art, befehl, doku, modul, typ, Fehler, Ruf, Wert};
+use drachenhauch_modul::{art, befehl, doku, modul, typ, Bild, Fehler, Ruf, Wert};
 
 /// Was hinter einem COUNTER-Handle steht.
 struct Zaehler {
@@ -160,6 +160,36 @@ fn call(r: &mut Ruf) -> Result<(), Fehler> {
     }
 }
 
+/// COUNTER_INVERT(image): die Farben eines Bildes umkehren, an Ort und
+/// Stelle (Schnittstelle 2e).
+fn invert(r: &mut Ruf) -> Result<(), Fehler> {
+    let mut b = r.bild(0)?;
+    for p in b.rgba.chunks_exact_mut(4) {
+        p[0] = 255 - p[0];
+        p[1] = 255 - p[1];
+        p[2] = 255 - p[2];
+    }
+    r.bild_setzen(0, &b.rgba)
+}
+
+/// COUNTER_GRADIENT(width, height): ein neues Bild, Rot von links nach
+/// rechts, Blau von oben nach unten.
+fn gradient(r: &mut Ruf) -> Result<(), Fehler> {
+    let (w, h) = (r.ganz(0)?, r.ganz(1)?);
+    if !(1..=4096).contains(&w) || !(1..=4096).contains(&h) {
+        return Err(r.fehler(&format!("width und height muessen zwischen 1 und 4096 liegen, nicht {}x{}", w, h)));
+    }
+    let mut rgba = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        for x in 0..w {
+            let rot = if w > 1 { (x * 255 / (w - 1)) as u8 } else { 0 };
+            let blau = if h > 1 { (y * 255 / (h - 1)) as u8 } else { 0 };
+            rgba.extend_from_slice(&[rot, 0, blau, 255]);
+        }
+    }
+    r.gib_bild(&Bild { breite: w as u32, hoehe: h as u32, rgba })
+}
+
 fn free(r: &mut Ruf) -> Result<(), Fehler> {
     r.handle_frei(0, COUNTER)?;
     Ok(())
@@ -182,6 +212,8 @@ modul!("counter",
         befehl!("COUNTER_REVERSE", "COUNTER_REVERSE(bytes: BUFFER) AS BUFFER", reverse),
         befehl!("COUNTER_APPLY", "COUNTER_APPLY(counter: COUNTER, fn: FUNCREF) AS INTEGER", apply),
         befehl!("COUNTER_CALL", "COUNTER_CALL(fn: FUNCREF, x: INTEGER) AS INTEGER", call),
+        befehl!("COUNTER_INVERT", "COUNTER_INVERT(image: IMAGE)", invert),
+        befehl!("COUNTER_GRADIENT", "COUNTER_GRADIENT(width: INTEGER, height: INTEGER) AS IMAGE", gradient),
     ],
     arten: [art!("COUNTER", "COUNTER_FREE", Zaehler)],
     abi: 2);

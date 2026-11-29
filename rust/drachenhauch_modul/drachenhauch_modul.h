@@ -43,6 +43,10 @@ typedef struct DhApi {
     void (*gib_map)(DhRuf *, uint32_t typ, const DhArg *schluessel, const DhArg *werte, size_t n);
     void (*gib_bytes)(DhRuf *, const uint8_t *, size_t);
     int32_t (*rufen)(DhRuf *, size_t stelle, const DhArg *args, size_t n, DhArg *aus);
+    int32_t (*bild_groesse)(DhRuf *, size_t stelle, int32_t *breite, int32_t *hoehe);
+    int32_t (*bild_lesen)(DhRuf *, size_t stelle, uint8_t *ziel, size_t laenge);
+    int32_t (*bild_schreiben)(DhRuf *, size_t stelle, const uint8_t *quelle, size_t laenge);
+    int32_t (*gib_bild)(DhRuf *, int32_t breite, int32_t hoehe, const uint8_t *rgba, size_t laenge);
 } DhApi;
 
 typedef int32_t (*DhBefehlFn)(const DhApi *, DhRuf *, const DhArg *, size_t);

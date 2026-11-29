@@ -140,6 +140,16 @@ pub struct DhApi {
     /// `AS FUNCREF` -- sonst liefe er im Maschinencode und saehe Globale,
     /// die der gerade haelt.
     pub rufen: unsafe extern "C" fn(*mut DhRuf, usize, *const DhArg, usize, *mut DhArg) -> i32,
+    /// Breite und Hoehe des Bildes (IMAGE) am Argument `stelle`. 1 = da,
+    /// 0 = Fehler (gesetzt; ohne Grafik: "gibt es in dieser Laufzeit nicht").
+    pub bild_groesse: unsafe extern "C" fn(*mut DhRuf, usize, *mut i32, *mut i32) -> i32,
+    /// Die Punkte als RGBA (Zeile fuer Zeile, Breite*Hoehe*4 Bytes) nach `ziel`.
+    pub bild_lesen: unsafe extern "C" fn(*mut DhRuf, usize, *mut u8, usize) -> i32,
+    /// Die Punkte aus `quelle` (RGBA, ebenso gross) in das Bild; es wird beim
+    /// naechsten FLIP neu hochgeladen.
+    pub bild_schreiben: unsafe extern "C" fn(*mut DhRuf, usize, *const u8, usize) -> i32,
+    /// Ein neues Bild Breite x Hoehe aus RGBA zurueckgeben (ein IMAGE-Handle).
+    pub gib_bild: unsafe extern "C" fn(*mut DhRuf, i32, i32, *const u8, usize) -> i32,
 }
 
 /// Ein Befehl: 0 = gelungen, sonst Fehler (mit `fehler`/`fehler_typ` gesetzt).
@@ -226,6 +236,15 @@ unsafe impl Sync for DhDokuTafel {}
 pub const EINSTIEG_DOKU: &[u8] = b"dh_modul_doku\0";
 
 // ---------------------------------------------------------------- bequem
+
+/// Ein Bild als RGBA, Zeile fuer Zeile (Schnittstelle 2).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Bild {
+    pub breite: u32,
+    pub hoehe: u32,
+    /// breite * hoehe * 4 Bytes: Rot, Gruen, Blau, Deckkraft (255 = deckend).
+    pub rgba: Vec<u8>,
+}
 
 /// Ein einfacher Wert in einem Feld oder einer MAP (Schnittstelle 2).
 #[derive(Debug, Clone, PartialEq)]
@@ -447,6 +466,35 @@ impl<'a> Ruf<'a> {
         let mut aus = LEER;
         if unsafe { (self.api.rufen)(self.ruf, i, roh.as_ptr(), roh.len(), &mut aus) } != 1 { return Err(Fehler); }
         Ok(Self::arg_aus(&aus))
+    }
+
+    /// Das Bild (IMAGE) am Argument `i` als RGBA-Kopie (Schnittstelle 2).
+    /// Ohne Grafik ein Fehler wie bei jedem Bildbefehl.
+    pub fn bild(&self, i: usize) -> Result<Bild, Fehler> {
+        self.braucht_2("Bilder")?;
+        let (mut w, mut h) = (0i32, 0i32);
+        if unsafe { (self.api.bild_groesse)(self.ruf, i, &mut w, &mut h) } != 1 { return Err(Fehler); }
+        let mut rgba = vec![0u8; (w.max(0) as usize) * (h.max(0) as usize) * 4];
+        if unsafe { (self.api.bild_lesen)(self.ruf, i, rgba.as_mut_ptr(), rgba.len()) } != 1 { return Err(Fehler); }
+        Ok(Bild { breite: w as u32, hoehe: h as u32, rgba })
+    }
+
+    /// Die Punkte des Bildes am Argument `i` ersetzen (RGBA, so gross wie das
+    /// Bild).
+    pub fn bild_setzen(&self, i: usize, rgba: &[u8]) -> Result<(), Fehler> {
+        self.braucht_2("Bilder")?;
+        if unsafe { (self.api.bild_schreiben)(self.ruf, i, rgba.as_ptr(), rgba.len()) } != 1 { return Err(Fehler); }
+        Ok(())
+    }
+
+    /// Ein neues Bild zurueckgeben (Schnittstelle 2); die Signatur sagt
+    /// `AS IMAGE`.
+    pub fn gib_bild(&self, bild: &Bild) -> Result<(), Fehler> {
+        self.braucht_2("Bilder")?;
+        if unsafe { (self.api.gib_bild)(self.ruf, bild.breite as i32, bild.hoehe as i32, bild.rgba.as_ptr(), bild.rgba.len()) } != 1 {
+            return Err(Fehler);
+        }
+        Ok(())
     }
 
     /// Bytes als BUFFER zurueckgeben (Schnittstelle 2).

@@ -2413,10 +2413,7 @@ impl<'p> Vm<'p> {
             33 => self.try_geraete(name, a),
             // Befehle eigener Module (nachgeladen.rs) -- vor den reinen,
             // ihre Namen beginnen mit dem Modul und stossen an keinen.
-            34 => {
-                let anzeige = name.to_uppercase();
-                crate::nachgeladen::rufen(name, a, &mut |f, args| self.wert_rufen(f, args, &anzeige))
-            }
+            34 => crate::nachgeladen::rufen(name, a, self),
             // Ohne eigenen Fang: `builtin_rufen` faengt schon (ein zweiter
             // kostete in builtins.dh messbar).
             _ => match crate::builtins::call_builtin(name, a) {
@@ -4720,3 +4717,39 @@ pub(crate) const DEFAULT_KEYS: &[(&str, i64)] = &[
     ("joy_button_lstick", -108), ("joy_button_rstick", -109),
     ("joy_dpad_up", -200), ("joy_dpad_down", -201), ("joy_dpad_left", -202), ("joy_dpad_right", -203),
 ];
+
+/// Was ein Befehl eines eigenen Moduls von der VM braucht (nachgeladen.rs):
+/// Rueckrufe (Schnittstelle 2b) und Bilder (2e).
+impl<'p> crate::nachgeladen::Wirt for Vm<'p> {
+    fn rufen(&mut self, f: &Value, args: Vec<Value>, kontext: &str) -> R<Value> {
+        self.wert_rufen(f, args, kontext)
+    }
+
+    #[cfg(feature = "graphics")]
+    fn bild(&mut self, nr: i64, kontext: &str, schreiben: bool,
+            f: &mut dyn FnMut(&mut [u8], i32, i32)) -> R<()> {
+        // Wie jeder Bildbefehl: ohne SCREEN ein verstecktes Fenster (g!()).
+        if self.gfx.is_none() {
+            self.gfx = Some(crate::graphics::Graphics::new_headless().map_err(|e| format!("{}: {}", kontext, e))?);
+        }
+        self.gfx.as_mut().expect("eben angelegt").image_punkte_zugriff(nr, kontext, schreiben, f)
+    }
+
+    #[cfg(not(feature = "graphics"))]
+    fn bild(&mut self, _: i64, kontext: &str, _: bool, _: &mut dyn FnMut(&mut [u8], i32, i32)) -> R<()> {
+        Err(crate::bau::fehlt_meldung(kontext, "graphics"))
+    }
+
+    #[cfg(feature = "graphics")]
+    fn bild_neu(&mut self, w: i32, h: i32, kontext: &str) -> R<i64> {
+        if self.gfx.is_none() {
+            self.gfx = Some(crate::graphics::Graphics::new_headless().map_err(|e| format!("{}: {}", kontext, e))?);
+        }
+        self.gfx.as_mut().expect("eben angelegt").image_new(w, h, None)
+    }
+
+    #[cfg(not(feature = "graphics"))]
+    fn bild_neu(&mut self, _: i32, _: i32, kontext: &str) -> R<i64> {
+        Err(crate::bau::fehlt_meldung(kontext, "graphics"))
+    }
+}

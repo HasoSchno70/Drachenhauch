@@ -206,6 +206,19 @@ pub fn pfad(name: &str) -> Option<PathBuf> {
 
 // ------------------------------------------------------------- Aufruf
 
+/// Was ein Befehl eines Moduls von der laufenden VM braucht: Rueckrufe
+/// (Schnittstelle 2b) und Bilder (2e). `Vm` setzt es um; ohne VM (Tests)
+/// sagt jede Methode, dass es das hier nicht gibt.
+pub trait Wirt {
+    /// Eine Funktion des Programms rufen (`Vm::wert_rufen`).
+    fn rufen(&mut self, f: &Value, args: Vec<Value>, kontext: &str) -> Result<Value, String>;
+    /// Die Punkte des Bildes `nr` als RGBA an `f` (`Graphics::image_punkte_zugriff`).
+    fn bild(&mut self, nr: i64, kontext: &str, schreiben: bool,
+            f: &mut dyn FnMut(&mut [u8], i32, i32)) -> Result<(), String>;
+    /// Ein neues, durchsichtiges Bild; liefert seine Nummer.
+    fn bild_neu(&mut self, w: i32, h: i32, kontext: &str) -> Result<i64, String>;
+}
+
 /// Ein Aufruf, wie die Funktionen von `DhApi` ihn sehen.
 struct Ruf<'a> {
     name: &'a str,
@@ -217,9 +230,9 @@ struct Ruf<'a> {
     /// Elemente, die das Modul gelesen hat (`element`, `schluessel`): ihre
     /// Texte muessen bis zum Ende des Aufrufs leben.
     halter: Vec<Value>,
-    /// Ruft eine Funktion des Programms (`Vm::wert_rufen`) -- Schnittstelle
-    /// 2b; nur waehrend dieses Aufrufs gueltig.
-    rufer: &'a mut dyn FnMut(&Value, Vec<Value>) -> Result<Value, String>,
+    /// Die laufende VM: Rueckrufe (2b) und Bilder (2e); nur waehrend dieses
+    /// Aufrufs gueltig.
+    wirt: &'a mut dyn Wirt,
 }
 
 unsafe fn ruf<'a>(r: *mut abi::DhRuf) -> &'a mut Ruf<'a> { &mut *(r as *mut Ruf) }
@@ -462,7 +475,7 @@ unsafe extern "C" fn rueckruf(r: *mut abi::DhRuf, stelle: usize, args: *const ab
     };
     let werte: Vec<Value> = if n == 0 || args.is_null() { Vec::new() }
                             else { std::slice::from_raw_parts(args, n).iter().map(|a| wert_von(a)).collect() };
-    match (ruf.rufer)(&f, werte) {
+    match ruf.wirt.rufen(&f, werte, ruf.name) {
         Ok(v) => {
             ruf.halter.push(v);
             *aus = arg_von(ruf.halter.last().expect("eben abgelegt"));
@@ -470,6 +483,80 @@ unsafe extern "C" fn rueckruf(r: *mut abi::DhRuf, stelle: usize, args: *const ab
         }
         Err(e) => { ruf.fehler = Some(e); 0 }
     }
+}
+
+// ------------------------------------------------------------- Bilder (2e)
+
+/// Die Nummer des Bildes am Argument `stelle`, sonst der Fehler (gesetzt).
+fn bild_nummer(ruf: &mut Ruf, stelle: usize) -> Option<i64> {
+    match ruf.args.get(stelle) {
+        Some(Value::Int(n)) | Some(Value::Handle(_, n)) => Some(*n),
+        Some(v) => { ruf.fehler = Some(crate::argument::erwartet(ruf.name, "IMAGE", Some(stelle + 1), v)); None }
+        None => { ruf.fehler = Some(crate::argument::fehlt(ruf.name, stelle + 1)); None }
+    }
+}
+
+unsafe extern "C" fn bild_groesse(r: *mut abi::DhRuf, stelle: usize, bw: *mut i32, bh: *mut i32) -> i32 {
+    let ruf = ruf(r);
+    let Some(nr) = bild_nummer(ruf, stelle) else { return 0 };
+    let mut groesse = (0, 0);
+    match ruf.wirt.bild(nr, ruf.name, false, &mut |_, w, h| groesse = (w, h)) {
+        Ok(()) => { *bw = groesse.0; *bh = groesse.1; 1 }
+        Err(e) => { ruf.fehler = Some(e); 0 }
+    }
+}
+
+unsafe extern "C" fn bild_lesen(r: *mut abi::DhRuf, stelle: usize, ziel: *mut u8, laenge: usize) -> i32 {
+    let ruf = ruf(r);
+    let Some(nr) = bild_nummer(ruf, stelle) else { return 0 };
+    let mut falsch = None;
+    let name = ruf.name;
+    let r2 = ruf.wirt.bild(nr, name, false, &mut |px, _, _| {
+        if px.len() != laenge || ziel.is_null() { falsch = Some(px.len()); return; }
+        std::ptr::copy_nonoverlapping(px.as_ptr(), ziel, laenge);
+    });
+    match (r2, falsch) {
+        (Err(e), _) => { ruf.fehler = Some(e); 0 }
+        (Ok(()), Some(n)) => { ruf.fehler = Some(format!("{}: das Modul liest {} Bytes, das Bild hat {}", ruf.name, laenge, n)); 0 }
+        (Ok(()), None) => 1,
+    }
+}
+
+unsafe extern "C" fn bild_schreiben(r: *mut abi::DhRuf, stelle: usize, quelle: *const u8, laenge: usize) -> i32 {
+    let ruf = ruf(r);
+    let Some(nr) = bild_nummer(ruf, stelle) else { return 0 };
+    let mut falsch = None;
+    let name = ruf.name;
+    let r2 = ruf.wirt.bild(nr, name, true, &mut |px, _, _| {
+        if px.len() != laenge || quelle.is_null() { falsch = Some(px.len()); return; }
+        std::ptr::copy_nonoverlapping(quelle, px.as_mut_ptr(), laenge);
+    });
+    match (r2, falsch) {
+        (Err(e), _) => { ruf.fehler = Some(e); 0 }
+        (Ok(()), Some(n)) => { ruf.fehler = Some(format!("{}: das Modul schreibt {} Bytes, das Bild hat {}", ruf.name, laenge, n)); 0 }
+        (Ok(()), None) => 1,
+    }
+}
+
+unsafe extern "C" fn gib_bild(r: *mut abi::DhRuf, w: i32, h: i32, quelle: *const u8, laenge: usize) -> i32 {
+    let ruf = ruf(r);
+    if w <= 0 || h <= 0 || laenge != (w as usize) * (h as usize) * 4 || quelle.is_null() {
+        ruf.fehler = Some(format!("{}: das Modul gibt ein Bild {}x{} mit {} Bytes zurueck", ruf.name, w, h, laenge));
+        return 0;
+    }
+    let name = ruf.name;
+    let nr = match ruf.wirt.bild_neu(w, h, name) {
+        Ok(n) => n,
+        Err(e) => { ruf.fehler = Some(e); return 0; }
+    };
+    if let Err(e) = ruf.wirt.bild(nr, name, true, &mut |px, _, _| {
+        if px.len() == laenge { std::ptr::copy_nonoverlapping(quelle, px.as_mut_ptr(), laenge); }
+    }) {
+        ruf.fehler = Some(e);
+        return 0;
+    }
+    ruf.ergebnis = match crate::handle::art("IMAGE") { Some(a) => Value::Handle(a, nr), None => Value::Int(nr) };
+    1
 }
 
 // ------------------------------------------------------------- Ereignisse
@@ -539,6 +626,7 @@ static API: abi::DhApi = abi::DhApi {
     abi: abi::ABI,
     gib_ganz, gib_zahl, gib_bool, gib_text, gib_handle, handle, handle_frei, fehler, fehler_typ,
     melden, element, schluessel: map_schluessel, gib_feld, gib_map, gib_bytes, rufen: rueckruf,
+    bild_groesse, bild_lesen, bild_schreiben, gib_bild,
 };
 
 /// Ruft ein Befehl eines Moduls Drachenhauch-Code? Ja, wenn seine Signatur
@@ -553,10 +641,9 @@ pub fn ruft_code(name: &str) -> bool {
 }
 
 /// Einen Befehl rufen, wenn ein geladenes Modul ihn hat (`None` sonst --
-/// die Familie sagt nur am Namen ab). `rufer` ruft eine Funktion des
-/// Programms (Rueckrufe, Schnittstelle 2b).
-pub fn rufen(name: &str, a: &[Value], rufer: &mut dyn FnMut(&Value, Vec<Value>) -> Result<Value, String>)
-    -> Result<Option<Value>, String> {
+/// die Familie sagt nur am Namen ab). `wirt` ist die laufende VM
+/// (Rueckrufe, Bilder).
+pub fn rufen(name: &str, a: &[Value], wirt: &mut dyn Wirt) -> Result<Option<Value>, String> {
     if !GELADEN.load(Ordering::Relaxed) { return Ok(None); }
     let (f, anzeige, art_basis, art_anzahl) = {
         let reg = sperren();
@@ -569,7 +656,7 @@ pub fn rufen(name: &str, a: &[Value], rufer: &mut dyn FnMut(&Value, Vec<Value>) 
     // kein einfacher Wert ist, kommt mit seinem Typnamen.
     let args: Vec<abi::DhArg> = a.iter().map(arg_von).collect();
     let mut ruf = Ruf { name: &anzeige, args: a, art_basis, art_anzahl, ergebnis: Value::Nil, fehler: None,
-                        halter: Vec::new(), rufer };
+                        halter: Vec::new(), wirt };
     let rc = unsafe { f(&API, &mut ruf as *mut Ruf as *mut abi::DhRuf, args.as_ptr(), args.len()) };
     match (rc, ruf.fehler) {
         (_, Some(e)) => Err(e),
@@ -902,7 +989,12 @@ mod tests {
         assert!(!abi_passt(0, 1));
     }
 
-    fn kein_rufer(_: &Value, _: Vec<Value>) -> Result<Value, String> { Err("kein Rueckruf".into()) }
+    struct KeinWirt;
+    impl Wirt for KeinWirt {
+        fn rufen(&mut self, _: &Value, _: Vec<Value>, _: &str) -> Result<Value, String> { Err("kein Rueckruf".into()) }
+        fn bild(&mut self, _: i64, k: &str, _: bool, _: &mut dyn FnMut(&mut [u8], i32, i32)) -> Result<(), String> { Err(format!("{}: kein Bild", k)) }
+        fn bild_neu(&mut self, _: i32, _: i32, k: &str) -> Result<i64, String> { Err(format!("{}: kein Bild", k)) }
+    }
 
     #[test]
     fn funcref_in_der_signatur() {
@@ -924,24 +1016,24 @@ mod tests {
         assert!(kennt("pruefkiste_new") && kennt("pruefkiste_hello") && kennt("PRUEFKISTE_HELLO$"));
         assert_eq!(arity("pruefkiste_new"), Some((0, 1)));
         assert_eq!(typen("pruefkiste"), vec!["pruefkiste".to_string()]);
-        let h = rufen("pruefkiste_new", &[], &mut kein_rufer).unwrap().unwrap();
+        let h = rufen("pruefkiste_new", &[], &mut KeinWirt).unwrap().unwrap();
         let Value::Handle(art, nr) = h else { panic!("kein Handle") };
         assert_eq!(crate::handle::name(art), "PRUEFKISTE");
         assert_eq!(crate::handle::art("Pruefkiste"), Some(art));
-        assert!(matches!(rufen("pruefkiste_get", &[Value::Int(nr)], &mut kein_rufer).unwrap(), Some(Value::Int(7))));
-        assert!(matches!(rufen("pruefkiste_free", &[Value::Int(nr)], &mut kein_rufer).unwrap(), Some(Value::Nil)));
+        assert!(matches!(rufen("pruefkiste_get", &[Value::Int(nr)], &mut KeinWirt).unwrap(), Some(Value::Int(7))));
+        assert!(matches!(rufen("pruefkiste_free", &[Value::Int(nr)], &mut KeinWirt).unwrap(), Some(Value::Nil)));
         // doppelt freigeben ist still, danach ist es ein Grabstein
-        assert!(rufen("pruefkiste_free", &[Value::Int(nr)], &mut kein_rufer).is_ok());
-        let e = fehler_von(rufen("pruefkiste_get", &[Value::Int(nr)], &mut kein_rufer));
+        assert!(rufen("pruefkiste_free", &[Value::Int(nr)], &mut KeinWirt).is_ok());
+        let e = fehler_von(rufen("pruefkiste_get", &[Value::Int(nr)], &mut KeinWirt));
         assert!(e.contains("PRUEFKISTE_GET") && e.contains("PRUEFKISTE_FREE"), "{}", e);
-        let e = fehler_von(rufen("pruefkiste_get", &[Value::Int(99)], &mut kein_rufer));
+        let e = fehler_von(rufen("pruefkiste_get", &[Value::Int(99)], &mut KeinWirt));
         assert!(e.contains("ungueltig"), "{}", e);
-        let e = fehler_von(rufen("pruefkiste_hello$", &[Value::Int(1)], &mut kein_rufer));
+        let e = fehler_von(rufen("pruefkiste_hello$", &[Value::Int(1)], &mut KeinWirt));
         assert_eq!(e, "PRUEFKISTE_HELLO$: erwartet STRING (Arg 1), erhalten INTEGER");
-        let t = rufen("pruefkiste_hello", &[Value::str_rc("du")], &mut kein_rufer).unwrap().unwrap();
+        let t = rufen("pruefkiste_hello", &[Value::str_rc("du")], &mut KeinWirt).unwrap().unwrap();
         assert_eq!(t.fmt(), "hallo du");
-        assert_eq!(fehler_von(rufen("pruefkiste_fail", &[], &mut kein_rufer)), "PRUEFKISTE_FAIL: geht nicht");
-        assert!(rufen("pruefkiste_gibts_nicht", &[], &mut kein_rufer).unwrap().is_none());
+        assert_eq!(fehler_von(rufen("pruefkiste_fail", &[], &mut KeinWirt)), "PRUEFKISTE_FAIL: geht nicht");
+        assert!(rufen("pruefkiste_gibts_nicht", &[], &mut KeinWirt).unwrap().is_none());
         // ein zweites Mal aus einer anderen Datei ist ein Fehler
         assert!(unsafe { eintragen(&MODUL, "pruefkiste", Path::new("anders.dll")) }.is_err());
     }

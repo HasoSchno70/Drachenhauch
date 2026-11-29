@@ -405,3 +405,40 @@ DHRT_LANG=en
 2
 COUNTER_ADD: der Zaehler laeuft ueber
 TRUE
+
+=== ein modul liest und schreibt bilder
+' Schnittstelle 2e: COUNTER_INVERT liest die Punkte eines IMAGE als RGBA
+' und schreibt sie umgekehrt zurueck; COUNTER_GRADIENT gibt ein neues Bild
+' zurueck. Ohne Grafik meldet das Kind "gibt es in dieser Laufzeit nicht
+' (ohne grafik gebaut)" -- dann ist der Fall uebersprungen.
+IMPORT "helfer.dh"
+modulBauen(CWD$(), MODUL_QUELLE)
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "counter"
+IMPORT "imgfx"
+DIM b AS IMAGE = IMAGE_NEW(2, 1, RGB(10, 20, 30))
+COUNTER_INVERT(b)
+PRINT IMAGE_GET_PIXEL(b, 0, 0) = RGB(245, 235, 225); " "; IMAGE_GET_PIXEL(b, 1, 0) = RGB(245, 235, 225)
+DIM v AS IMAGE = COUNTER_GRADIENT(3, 2)
+PRINT IMAGE_WIDTH(v); " "; IMAGE_HEIGHT(v); " "; TYPEOF(v); " "; v IS IMAGE
+PRINT IMAGE_GET_PIXEL(v, 0, 0) = RGB(0, 0, 0); " "; IMAGE_GET_PIXEL(v, 2, 1) = RGB(255, 0, 255)
+IMAGE_FREE(b)
+TRY
+    COUNTER_INVERT(b)
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
+--- erwartet
+0
+TRUE TRUE
+3 2 IMAGE TRUE
+TRUE TRUE
+COUNTER_INVERT: das IMAGE-Handle 0 wurde mit IMAGE_FREE freigegeben
