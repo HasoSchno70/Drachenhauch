@@ -141,6 +141,8 @@ fn bild_unlesbar_aus(pfad: &str, befehl: &str, laenge: u64, kopf: &[u8]) -> Stri
 // geseedet -- Laeufe sind dann bewusst nicht reproduzierbar.
 thread_local! {
     static RNG: std::cell::Cell<u64> = std::cell::Cell::new(seed_from_time());
+    /// Das zuletzt mit MODULE_EVENT_NEXT geholte Ereignis (Art, Daten).
+    static EREIGNIS: std::cell::RefCell<(String, String)> = std::cell::RefCell::new((String::new(), String::new()));
 }
 fn seed_from_time() -> u64 {
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -4633,6 +4635,32 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // Startverzeichnis, DHRT_START_DIR) fand sie gar nicht.
             let p = std::env::current_exe().map_err(|e| format!("EXEPATH$: {}", e))?;
             Ok(Value::str_rc(p.to_string_lossy().into_owned()))
+        }
+        // Ereignisse eigener Module (Schnittstelle 2a, nachgeladen.rs): das
+        // naechste holen, dann Art und Daten lesen.
+        "module_event_next" => {
+            arity!(1);
+            let m = a_text(a, 0, "MODULE_EVENT_NEXT")?;
+            if !crate::nachgeladen::ist_modul(m) {
+                return err(format!("MODULE_EVENT_NEXT: kein geladenes Modul '{}' -- erst IMPORT \"{}\"", m, m));
+            }
+            let e = crate::nachgeladen::ereignis_naechstes(m);
+            let da = e.is_some();
+            EREIGNIS.with(|x| *x.borrow_mut() = e.unwrap_or_default());
+            Ok(Value::Bool(da))
+        }
+        "module_event_kind$" | "module_event_kind" => {
+            arity!(0);
+            Ok(Value::str_rc(&EREIGNIS.with(|x| x.borrow().0.clone())))
+        }
+        "module_event_data$" | "module_event_data" => {
+            arity!(0);
+            Ok(Value::str_rc(&EREIGNIS.with(|x| x.borrow().1.clone())))
+        }
+        "module_event_count" => {
+            arity!(1);
+            let m = a_text(a, 0, "MODULE_EVENT_COUNT")?;
+            Ok(Value::Int(crate::nachgeladen::ereignis_anzahl(m) as i64))
         }
         "module_available" => {
             arity!(1);

@@ -6589,6 +6589,18 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     /// die alte zeigte, sieht die Aenderung dann nicht (siehe `reupload_tex`).
     pub fn image_leinwand(&mut self, idx: i64, fn_: &str,
                           f: impl FnOnce(&mut crate::leinwand::Leinwand<'_>)) -> Result<(), String> {
+        let mut f = Some(f);
+        self.image_punkte_zugriff(idx, fn_, true, &mut |px, w, h| {
+            if let (Some(f), Some(mut l)) = (f.take(), crate::leinwand::Leinwand::neu(px, w, h)) { f(&mut l); }
+        })
+    }
+
+    /// Die Punkte eines Bildes als RGBA, Zeile fuer Zeile (`f(punkte, breite,
+    /// hoehe)`) -- die Leinwand oben und eigene Module (nachgeladen.rs,
+    /// Schnittstelle 2e) gehen hier durch. `schreiben`: danach wird die Textur
+    /// beim naechsten FLIP neu hochgeladen.
+    pub fn image_punkte_zugriff(&mut self, idx: i64, fn_: &str, schreiben: bool,
+                      f: &mut dyn FnMut(&mut [u8], i32, i32)) -> Result<(), String> {
         if !self.tex_ok(idx) { return Err(self.tex_fehler(idx, fn_)); }
         let i = idx as usize;
         let rgba = raylib::consts::PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
@@ -6602,10 +6614,8 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         let (w, h) = (t.img.width, t.img.height);
         let n = (w.max(0) as usize) * (h.max(0) as usize) * 4;
         let px: &mut [u8] = unsafe { std::slice::from_raw_parts_mut(t.img.data as *mut u8, n) };
-        if let Some(mut l) = crate::leinwand::Leinwand::neu(px, w, h) {
-            f(&mut l);
-        }
-        if !self.tex_veraltet.contains(&i) {
+        f(px, w, h);
+        if schreiben && !self.tex_veraltet.contains(&i) {
             self.tex_veraltet.push(i);
         }
         Ok(())

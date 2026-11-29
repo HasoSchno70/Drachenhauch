@@ -216,3 +216,229 @@ zweimal: 1 TRUE
 eingebaut: 1 TRUE
 gross: 1
 0 5 Hallo Welt aus demo / Hallo Ada aus demo
+
+=== ein modul meldet ereignisse aus einem eigenen faden
+' Schnittstelle 2a: COUNTER_TICKER startet einen Faden im Modul, der
+' Ereignisse ablegt; das Programm holt sie in seiner Schleife. Nie laeuft
+' Drachenhauch-Code im fremden Faden.
+IMPORT "helfer.dh"
+modulBauen(CWD$(), MODUL_QUELLE)
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "counter"
+PRINT MODULE_EVENT_COUNT("counter"); " "; MODULE_EVENT_NEXT("counter")
+COUNTER_TICKER(5, ms: 2)
+DIM t0 AS INTEGER = MILLIS()
+DIM fertig AS BOOLEAN = FALSE
+DIM ticks AS STRING
+WHILE NOT fertig AND MILLIS() - t0 < 20000
+    IF MODULE_EVENT_NEXT("counter") THEN
+        IF MODULE_EVENT_KIND$() = "tick" THEN ticks = ticks + MODULE_EVENT_DATA$() + " "
+        IF MODULE_EVENT_KIND$() = "fertig" THEN fertig = TRUE
+    ELSE
+        SLEEP(5)
+    END IF
+WEND
+PRINT ticks; "| "; fertig; " "; MODULE_EVENT_DATA$()
+' Ohne Abstand landen alle, bevor das Programm liest -- die Schlange haelt sie.
+COUNTER_TICKER(300, ms: 0)
+t0 = MILLIS()
+WHILE MODULE_EVENT_COUNT("counter") < 301 AND MILLIS() - t0 < 20000
+    SLEEP(5)
+WEND
+PRINT MODULE_EVENT_COUNT("counter")
+TRY
+    PRINT MODULE_EVENT_NEXT("gibtsnicht")
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
+--- erwartet
+0
+0 FALSE
+1 2 3 4 5 | TRUE 5
+301
+MODULE_EVENT_NEXT: kein geladenes Modul 'gibtsnicht' -- erst IMPORT "gibtsnicht"
+
+=== felder, maps und bytes gehen hinueber
+' Schnittstelle 2c: ein Modul liest ein Feld, eine MAP und einen BUFFER und
+' gibt Feld, MAP und BUFFER zurueck -- mit dem Typ, den die Laufzeit kennt.
+IMPORT "helfer.dh"
+modulBauen(CWD$(), MODUL_QUELLE)
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "counter"
+DIM zahlen AS ARRAY OF FLOAT = [1.5, 2.5, 4.0]
+DIM ganz AS ARRAY OF INTEGER = [1, 2, 3]
+PRINT COUNTER_SUM(zahlen); " "; COUNTER_SUM(ganz); " "; COUNTER_SUM([])
+DIM c AS COUNTER = COUNTER_NEW(10)
+DIM s AS ARRAY OF INTEGER = COUNTER_STEPS(c, 3)
+PRINT LEN(s); " "; s[0]; " "; s[2]; " "; TYPEOF(s)
+DIM m AS MAP OF STRING = COUNTER_INFO(c)
+PRINT MAPGET(m, "value"); " "; MAPGET(m, "even")
+DIM n AS MAP OF STRING = {}
+MAPPUT(n, "a", "1")
+MAPPUT(n, "b", "zwei")
+PRINT COUNTER_KEYS$(n)
+DIM b AS BUFFER = BUFFER_FROM_STRING("abc")
+PRINT BUFFER_TO_STRING$(COUNTER_REVERSE(b))
+TRY
+    PRINT COUNTER_SUM(["x"])
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT COUNTER_SUM(5)
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
+--- erwartet
+0
+8.0 6.0 0.0
+3 11 13 ARRAY
+10 yes
+a=1;b=zwei
+cba
+COUNTER_SUM: im Feld steht Text("x"), erwartet Zahlen
+COUNTER_SUM: erwartet ARRAY (Arg 1), erhalten INTEGER
+
+=== ein modul ruft eine funktion des programms
+' Schnittstelle 2b: COUNTER_APPLY ruft fn(Stand), waehrend der Befehl laeuft;
+' in einer Schleife sieht der Rueckruf die Globale g mit ihrem jetzigen
+' Wert. Dass ein solcher Befehl nie in einen Maschinencode-Bereich kommt,
+' prueft jit::modul_tests (ein Programm loest es heute nicht aus).
+IMPORT "helfer.dh"
+modulBauen(CWD$(), MODUL_QUELLE)
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "counter"
+DIM g AS INTEGER = 0
+FUNCTION plus_g(x AS INTEGER) AS INTEGER
+    RETURN x + g
+END FUNCTION
+FUNCTION doppelt(x AS INTEGER) AS INTEGER
+    RETURN x * 2
+END FUNCTION
+FUNCTION kaputt(x AS INTEGER) AS INTEGER
+    RETURN x \ 0
+END FUNCTION
+FUNCTION falsch(x AS INTEGER) AS STRING
+    RETURN "text"
+END FUNCTION
+SUB lauf()
+    DIM i AS INTEGER
+    DIM z AS COUNTER = COUNTER_NEW(0)
+    FOR i = 1 TO 2000
+        g = i
+        COUNTER_APPLY(z, plus_g)
+    NEXT
+    PRINT COUNTER_GET(z)
+END SUB
+DIM c AS COUNTER = COUNTER_NEW(1)
+PRINT COUNTER_APPLY(c, doppelt); " "; COUNTER_APPLY(c, FUNCTION(x) x + 100)
+lauf()
+TRY
+    COUNTER_APPLY(c, kaputt)
+CATCH e
+    PRINT INSTR(e, "Integer-Division durch 0") >= 0
+END TRY
+TRY
+    COUNTER_APPLY(c, falsch)
+CATCH e
+    PRINT e
+END TRY
+PRINT COUNTER_GET(c)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
+--- erwartet
+0
+2 102
+2001000
+TRUE
+COUNTER_APPLY: die Funktion liefert Text("text"), erwartet INTEGER
+102
+
+=== das modul meldet sich auf englisch
+' Schnittstelle 2d: das Modul bringt englische Vorlagen fuer seine
+' Meldungen mit (dh_modul_doku); unter DHRT_LANG=en uebersetzt die
+' Laufzeit sie beim Ausgeben. Im Programm (CATCH) bleiben sie deutsch.
+IMPORT "helfer.dh"
+modulBauen(CWD$(), MODUL_QUELLE)
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT INSTR(dlErr, "COUNTER_ADD: the counter overflows") >= 0
+--- datei main.dh
+IMPORT "counter"
+DIM c AS COUNTER = COUNTER_NEW(9223372036854775807)
+TRY
+    COUNTER_ADD(c)
+CATCH e
+    PRINT e
+END TRY
+COUNTER_ADD(c)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
+--- umgebung
+DHRT_LANG=en
+--- erwartet
+2
+COUNTER_ADD: der Zaehler laeuft ueber
+TRUE
+
+=== ein modul liest und schreibt bilder
+' Schnittstelle 2e: COUNTER_INVERT liest die Punkte eines IMAGE als RGBA
+' und schreibt sie umgekehrt zurueck; COUNTER_GRADIENT gibt ein neues Bild
+' zurueck. Ohne Grafik meldet das Kind "gibt es in dieser Laufzeit nicht
+' (ohne grafik gebaut)" -- dann ist der Fall uebersprungen.
+IMPORT "helfer.dh"
+modulBauen(CWD$(), MODUL_QUELLE)
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "counter"
+IMPORT "imgfx"
+DIM b AS IMAGE = IMAGE_NEW(2, 1, RGB(10, 20, 30))
+COUNTER_INVERT(b)
+PRINT IMAGE_GET_PIXEL(b, 0, 0) = RGB(245, 235, 225); " "; IMAGE_GET_PIXEL(b, 1, 0) = RGB(245, 235, 225)
+DIM v AS IMAGE = COUNTER_GRADIENT(3, 2)
+PRINT IMAGE_WIDTH(v); " "; IMAGE_HEIGHT(v); " "; TYPEOF(v); " "; v IS IMAGE
+PRINT IMAGE_GET_PIXEL(v, 0, 0) = RGB(0, 0, 0); " "; IMAGE_GET_PIXEL(v, 2, 1) = RGB(255, 0, 255)
+IMAGE_FREE(b)
+TRY
+    COUNTER_INVERT(b)
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
+--- erwartet
+0
+TRUE TRUE
+3 2 IMAGE TRUE
+TRUE TRUE
+COUNTER_INVERT: das IMAGE-Handle 0 wurde mit IMAGE_FREE freigegeben

@@ -37,6 +37,13 @@ Geschichte dieser Datei (git).
   wiederverwendbare Workflow `.github/workflows/modul.yml` baut ein Modul
   für Windows, Linux x86_64/aarch64 und macOS; Pakete tragen die
   Bibliotheken in `<system>/`-Unterordnern.
+- **Schnittstelle 2 für eigene Module** (`docs/intern/entwurf-module-2.md`):
+  Ereignisse aus jedem Faden (`MODULE_EVENT_NEXT`, `MODULE_EVENT_KIND$`,
+  `MODULE_EVENT_DATA$`, `MODULE_EVENT_COUNT`), Felder, MAPs und BUFFER
+  hinüber und zurück, Rückrufe in das Programm während eines Befehls (nie im
+  Maschinencode), Hilfe für Hover/F1/Vervollständigung und englische
+  Meldungen (`doku!`), Bilder lesen und schreiben (RGBA-Kopie) und neue
+  Bilder zurückgeben. Module für Schnittstelle 1 laden weiter.
 - **Modul qr** (`rust/module/qr`): QR-Codes erzeugen, als PNG/SVG
   ausgeben und lesen; hängt als `drachenhauch-modul-qr.zip` am Release und
   steht im Paketverzeichnis.

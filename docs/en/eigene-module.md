@@ -128,6 +128,54 @@ what does not fit: a number that never existed ("invalid COUNTER handle
 a handle of another type. `r.handle_frei(i, art)` frees it (twice is
 silent) and calls `drop` of the Rust type.
 
+## Interface 2: events, arrays, callbacks, help, images
+
+What a module with `modul!(..., abi: 2)` can do in addition. A runtime with
+interface 2 also loads every module for 1; a module for 2 does not load in
+an older one and says so with both numbers.
+
+| What | In the module | In the program |
+|---|---|---|
+| Events from any thread | `let m = r.melder("name")?;` then `m.melden("tick", "1")` | `MODULE_EVENT_NEXT("name")`, `MODULE_EVENT_KIND$()`, `MODULE_EVENT_DATA$()`, `MODULE_EVENT_COUNT("name")` |
+| Reading arrays, MAPs, bytes | `r.feld(i)`, `r.map(i)`, `r.bytes(i)` (values as `Wert`) | an `ARRAY`, a `MAP`, a `BUFFER` as argument |
+| Returning arrays, MAPs, bytes | `r.gib_feld(typ::INTEGER, &werte)`, `r.gib_map(...)`, `r.gib_bytes(...)` | `DIM s AS ARRAY OF INTEGER = ...` |
+| Callbacks | `r.rufe(i, &[Wert::Ganz(5)])` -- the signature names the parameter `fn: FUNCREF` | a function, a lambda or a bound method as argument |
+| Help in the editor | `doku!(befehle: [("NAME", "deutsch", "english")], meldungen: [...])` | hover, F1 and completion know the command |
+| English messages | `doku!(..., meldungen: [("deutsche Vorlage {}", "english {}")])` | in English under `DHRT_LANG=en`; in `CATCH` it stays German like every message |
+| Images | `r.bild(i)` (an RGBA copy as `Bild`), `r.bild_setzen(i, &rgba)`, `r.gib_bild(&bild)` | an `IMAGE` as argument or result (`AS IMAGE`); without graphics an error like every image command |
+
+```basic
+IMPORT "counter"
+COUNTER_TICKER(5, ms: 10)
+DIM fertig AS BOOLEAN = FALSE
+WHILE NOT fertig
+    IF MODULE_EVENT_NEXT("counter") THEN
+        IF MODULE_EVENT_KIND$() = "fertig" THEN fertig = TRUE ELSE PRINT MODULE_EVENT_DATA$()
+    ELSE
+        SLEEP(10)
+    END IF
+WEND
+DIM c AS COUNTER = COUNTER_NEW(20)
+PRINT COUNTER_APPLY(c, FUNCTION(x) x * 2)
+```
+
+* **Events:** the queue holds 10,000 per module; if it overflows, the
+  oldest one is dropped, and `MODULE_EVENT_NEXT` first returns an event
+  `lost` with the number. No Drachenhauch code runs in the module's thread.
+* **Callbacks** only work while your own command runs, and in its thread.
+  A command with a `FUNCREF` parameter never runs as machine code -- the
+  callback sees the globals as the program has them right now. An error in
+  the function comes back as an error of the command.
+* **Arrays** returned have a fixed element type (`INTEGER`, `FLOAT`,
+  `BOOLEAN`, `STRING`), like every array in Drachenhauch.
+
+The example `counter` shows all of it (`COUNTER_TICKER`, `COUNTER_SUM`,
+`COUNTER_STEPS`, `COUNTER_INFO`, `COUNTER_KEYS$`, `COUNTER_REVERSE`,
+`COUNTER_APPLY`, `COUNTER_CALL`, `COUNTER_INVERT`, `COUNTER_GRADIENT`).
+An image is read and written as a copy; after writing, the graphics upload
+it again at the next `FLIP`. The design is in
+[intern/entwurf-module-2.md](../intern/entwurf-module-2.md) (German).
+
 ## Where the library lies
 
 `IMPORT "counter"` searches, when there is neither a file `counter` nor a
@@ -202,7 +250,7 @@ whose source you know.
 
 ## Promise
 
-The interface has a version of its own (`ABI` = 1). A module that loads
+The interface has a version of its own (`ABI` = 2; modules for 1 keep loading). A module that loads
 today loads with every later version of dhrt ([stabilitaet.md](stabilitaet.md)).
 The design with its decisions is in
 [intern/entwurf-module.md](../intern/entwurf-module.md) (German).

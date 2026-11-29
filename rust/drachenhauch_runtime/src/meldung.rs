@@ -184,7 +184,7 @@ fn tief(text: &str, tiefe: usize) -> (String, usize) {
 /// Zeichen (die Liste ist danach sortiert).
 fn treffer(kern: &str, tiefe: usize) -> Option<(usize, String)> {
     let mut best: Option<(usize, String)> = None;
-    for v in vorlagen() {
+    for v in vorlagen().iter().chain(eigene_vorlagen().iter()) {
         if !kern.contains(v.anker.as_str()) { continue; }
         let Some(c) = v.muster.captures(kern) else { continue };
         let mut gewicht = v.gewicht;
@@ -321,6 +321,26 @@ pub fn vorlage_probe(de: &str) -> Option<impl Fn(&str) -> bool> {
     let anker = teile.iter().max_by_key(|t| t.len()).cloned().unwrap_or_default();
     let r = Regex::new(&muster).ok()?;
     Some(move |text: &str| text.contains(anker.as_str()) && r.is_match(text))
+}
+
+/// Vorlagen eigener Module (nachgeladen.rs, Schnittstelle 2). Jede neue
+/// Liste ersetzt die alte als Ganzes -- gelesen wird ohne Sperre ueber die
+/// Uebersetzung hinweg (sie ruft sich selbst fuer jedes Stueck).
+static EIGENE: std::sync::RwLock<&'static [Vorlage]> = std::sync::RwLock::new(&[]);
+
+fn eigene_vorlagen() -> &'static [Vorlage] {
+    EIGENE.read().map(|g| *g).unwrap_or(&[])
+}
+
+/// Vorlagen eines Moduls dazunehmen (deutsch, englisch).
+pub fn vorlagen_dazu(paare: &[(String, String)]) {
+    let mut w = EIGENE.write().unwrap_or_else(|e| e.into_inner());
+    let mut neu: Vec<Vorlage> = w.iter().map(|v| Vorlage {
+        englisch: v.englisch.clone(), muster: v.muster.clone(), anker: v.anker.clone(), gewicht: v.gewicht,
+    }).collect();
+    neu.extend(paare.iter().filter_map(|(de, en)| vorlage_bauen(de, en)));
+    neu.sort_by(|a, b| b.gewicht.cmp(&a.gewicht));
+    *w = Box::leak(neu.into_boxed_slice());
 }
 
 pub fn vorlagen() -> &'static [Vorlage] {

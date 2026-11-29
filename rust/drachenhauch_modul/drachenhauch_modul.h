@@ -7,9 +7,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define DH_ABI 1
+#define DH_ABI 2
 
-enum { DH_NIL = 0, DH_BOOLEAN = 1, DH_INTEGER = 2, DH_FLOAT = 3, DH_STRING = 4, DH_ANDERES = 5 };
+enum { DH_NIL = 0, DH_BOOLEAN = 1, DH_INTEGER = 2, DH_FLOAT = 3, DH_STRING = 4, DH_ANDERES = 5,
+       DH_FELD = 6, DH_MAP = 7, DH_BYTES = 8, DH_FUNKTION = 9 /* ab Schnittstelle 2 */ };
 
 typedef struct DhArg {
     uint32_t typ;
@@ -33,6 +34,19 @@ typedef struct DhApi {
     int32_t (*handle_frei)(DhRuf *, size_t stelle, uint32_t art);
     void (*fehler)(DhRuf *, const uint8_t *, size_t);
     void (*fehler_typ)(DhRuf *, size_t stelle, const uint8_t *was, size_t laenge);
+    /* ab Schnittstelle 2 (abi >= 2): ein Ereignis, aus jedem Faden */
+    int32_t (*melden)(const uint8_t *modul, size_t modul_laenge, const uint8_t *art, size_t art_laenge,
+                      const uint8_t *daten, size_t daten_laenge);
+    int32_t (*element)(DhRuf *, size_t stelle, size_t i, DhArg *aus);
+    int32_t (*schluessel)(DhRuf *, size_t stelle, size_t i, DhArg *aus);
+    void (*gib_feld)(DhRuf *, uint32_t typ, const DhArg *werte, size_t n);
+    void (*gib_map)(DhRuf *, uint32_t typ, const DhArg *schluessel, const DhArg *werte, size_t n);
+    void (*gib_bytes)(DhRuf *, const uint8_t *, size_t);
+    int32_t (*rufen)(DhRuf *, size_t stelle, const DhArg *args, size_t n, DhArg *aus);
+    int32_t (*bild_groesse)(DhRuf *, size_t stelle, int32_t *breite, int32_t *hoehe);
+    int32_t (*bild_lesen)(DhRuf *, size_t stelle, uint8_t *ziel, size_t laenge);
+    int32_t (*bild_schreiben)(DhRuf *, size_t stelle, const uint8_t *quelle, size_t laenge);
+    int32_t (*gib_bild)(DhRuf *, int32_t breite, int32_t hoehe, const uint8_t *rgba, size_t laenge);
 } DhApi;
 
 typedef int32_t (*DhBefehlFn)(const DhApi *, DhRuf *, const DhArg *, size_t);
@@ -60,5 +74,16 @@ typedef struct DhModul {
 
 /* Der Einstieg, den die Laufzeit sucht. */
 const DhModul *dh_modul_v1(void);
+
+/* ab Schnittstelle 2, freiwillig: Hilfe und englische Meldungen */
+typedef struct DhDoku { const char *name; const char *de; const char *en; } DhDoku;
+typedef struct DhMeldung { const char *de; const char *en; } DhMeldung;
+typedef struct DhDokuTafel {
+    const DhDoku *befehle;
+    size_t n_befehle;
+    const DhMeldung *meldungen;
+    size_t n_meldungen;
+} DhDokuTafel;
+const DhDokuTafel *dh_modul_doku(void);
 
 #endif

@@ -939,6 +939,11 @@ pub fn builtin_doku(name: &str) -> Option<(String, String)> {
 }
 
 fn builtin_doku_ohne_namen(name: &str) -> Option<(String, String)> {
+    // Ein Befehl eines eigenen Moduls: seine Signatur und seine Hilfe
+    // (Schnittstelle 2, `dh_modul_doku`).
+    if let Some((sig, de, en)) = crate::nachgeladen::doku(name) {
+        return Some((sig, if crate::meldung::englisch() { en } else { de }));
+    }
     let klein = name.to_lowercase();
     // Auf Englisch: die englische Kurzbeschreibung, sonst nur die Signatur --
     // die Handdoku und die deutsche Prosa sind deutsch.
@@ -1029,6 +1034,7 @@ pub fn vervollstaendigung(text: &str, basis: Option<&Path>, z0: usize, c0: usize
         add(&d.name, art, d.art);
     }
     for e in crate::compiler::builtin_eintraege() { add(&e.0.to_uppercase(), CK_FUNCTION, "Built-in"); }
+    for n in crate::nachgeladen::befehle() { add(&n, CK_FUNCTION, "Modul"); }
     add("PI", CK_CONSTANT, "Konstante");
     add("TAU", CK_CONSTANT, "Konstante");
     for (n, _) in crate::vm::DEFAULT_COLORS { add(&n.to_uppercase(), CK_CONSTANT, "Konstante"); }
@@ -1447,6 +1453,7 @@ fn ort(uri: &str, zeile: usize, spalte: usize, spalte_ende: usize) -> Value {
 fn eingebaut(wort: &str) -> bool {
     crate::vm::ist_vorbelegter_name(&wort.to_lowercase())
         || crate::compiler::builtin_eintraege().iter().any(|(n, _, _)| n.eq_ignore_ascii_case(wort))
+        || crate::nachgeladen::kennt(wort)
 }
 
 pub fn umbenennen(text: &str, z0: usize, c0: usize, neu: &str) -> Option<String> {
