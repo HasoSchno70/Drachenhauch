@@ -11,6 +11,20 @@ Für eine einzelne C-Funktion reicht weiter `DECLARE … LIB`
 verwaltet (Verbindungen, Geräte, Dokumente) oder mehrere Programme sie
 benutzen sollen.
 
+## Ein Modul anfangen
+
+```bash
+dhrt modul neu wetter
+```
+
+legt den Ordner `wetter/` an: ein Cargo-Projekt mit zwei Beispielbefehlen
+(`WETTER_ADD`, `WETTER_HELLO$`), eine `paket.json` mit der Fassung dieser
+Laufzeit, eine `README.md` und den Workflow `.github/workflows/bauen.yml`,
+der das Modul für alle Systeme baut (siehe unten). Die Schnittstelle kommt
+als git-Abhängigkeit mit dem Tag dieser Fassung. Danach
+`cargo build --release` in `wetter/`, die Bibliothek neben das Programm
+legen, fertig.
+
 ## Ein Modul in zehn Minuten
 
 ```toml
@@ -125,18 +139,60 @@ eingebautes Modul gibt, in dieser Reihenfolge:
    direkt oder in `counter/`,
 4. neben der Laufzeit.
 
+In jedem dieser Ordner zuerst im Unterordner für dieses System
+(`windows-x86_64`, `linux-x86_64`, `linux-aarch64`, `macos-aarch64`), dann
+direkt darin. So bringt ein Paket die Bibliotheken für alle Systeme mit;
+`dhrt modul plattform` nennt den Unterordner des eigenen.
+
+Ein Ordner gleichen Namens neben dem Programm (das Cargo-Projekt
+`counter/`) stört nicht: `IMPORT` nimmt nur Dateien.
+
 `dhrt --check`, der Sprachserver und die IDE laden das Modul beim IMPORT
 genauso. `dhrt --export` legt die Bibliothek neben die Exe, und eine
 `.dhc` nennt ihre Module und lädt sie vor dem Lauf (neben der Laufzeit oder
 im Arbeitsordner).
 
-## Als Paket
+## Als Paket für alle Systeme
 
-Ein Modul ist ein gewöhnliches Paket: ein Repository, in dem die gebauten
-Bibliotheken für die Systeme liegen, die es unterstützt, samt
-`paket.json` mit der kleinsten Fassung (`"dhrt": ">= 2026.56"`). `dhrt
-paket hole` baut nichts -- wer das Paket anbietet, legt die Bibliotheken
-bei.
+`dhrt paket hole` baut nichts -- wer ein Modul anbietet, legt die
+Bibliotheken bei. Das übernimmt der wiederverwendbare Workflow
+[`.github/workflows/modul.yml`](../.github/workflows/modul.yml) dieses
+Repositorys: er baut auf Windows, Linux (x86_64 und aarch64) und macOS und
+packt ein ZIP mit `name/<system>/<bibliothek>`, `paket.json` und
+`README.md`. Den Workflow, der ihn ruft und das ZIP an das Release eines
+Tags hängt, legt `dhrt modul neu` schon an:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+Wer das Modul benutzt:
+
+```bash
+dhrt paket hole https://github.com/nutzer/wetter/releases/download/v0.1.0/wetter.zip
+```
+
+Ins [Verzeichnis der Pakete](pakete.md#das-verzeichnis-der-pakete) kommt es
+mit einem Eintrag in `bibliotheken/verzeichnis.json`. Die Bibliotheken für
+Linux sind auf dem Ubuntu der Läufer gebaut und brauchen eine ähnlich neue
+glibc.
+
+## Das Modul qr
+
+Das erste echte Modul liegt in
+[`rust/module/qr`](../rust/module/qr/README.md): QR-Codes erzeugen
+(`QR_NEW`), abfragen (`QR_SIZE`, `QR_GET`), als PNG oder SVG ausgeben
+(`QR_SAVE_PNG`, `QR_SVG$`) und aus Bildern lesen (`QR_READ$`). Jede Fassung
+hängt es als `drachenhauch-modul-qr.zip` an ihr Release; `dhrt paket suche
+qr` nennt den Befehl, der es holt.
+
+```basic
+IMPORT "qr"
+DIM q AS QR = QR_NEW("https://hasoschno70.github.io/Drachenhauch/")
+QR_SAVE_PNG(q, "code.png", scale: 8)
+PRINT QR_READ$("code.png")
+```
 
 ## Sicherheit
 

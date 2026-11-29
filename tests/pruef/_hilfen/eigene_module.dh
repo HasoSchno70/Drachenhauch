@@ -13,6 +13,39 @@ FUNCTION modulDatei$() AS STRING
     RETURN "libcounter.so"
 END FUNCTION
 
+' So heisst die Bibliothek des Moduls `name` auf diesem System.
+FUNCTION bibliothek$(name AS STRING) AS STRING
+    IF dlPfadTrenner$() = ";" THEN RETURN name + ".dll"
+    IF FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN RETURN "lib" + name + ".dylib"
+    RETURN "lib" + name + ".so"
+END FUNCTION
+
+' Ein Modul-Projekt (Cargo.toml unter `manifestWeg`) bauen und seine
+' Bibliothek nach `ziel` legen.
+SUB cargoBauen(manifestWeg AS STRING, name AS STRING, ziel AS STRING)
+    DIM bau AS STRING : bau = PATHJOIN(CWD$(), "_cargo_" + name)
+    DIM p AS INTEGER : p = PROCESS_START("cargo", "build", "--quiet", "--lib", "--manifest-path", REALPATH$(manifestWeg), "--target-dir", bau)
+    DIM aus AS STRING
+    DIM leer AS INTEGER : leer = 0
+    DIM t0 AS INTEGER : t0 = MILLIS()
+    WHILE MILLIS() - t0 < 280000 AND leer < 5
+        DIM a AS STRING : a = PROCESS_READ$(p) + PROCESS_ERR$(p)
+        IF a <> "" THEN
+            aus = aus + a
+            leer = 0
+        ELSEIF NOT PROCESS_RUNNING(p) THEN
+            leer = leer + 1
+        END IF
+        SLEEP(50)
+    WEND
+    DIM datei AS STRING : datei = PATHJOIN(bau, "debug", bibliothek$(name))
+    IF PROCESS_CODE(p) <> 0 OR NOT FILEEXISTS(datei) THEN
+        PRINT "cargo: "; PROCESS_CODE(p); " "; aus
+        EXIT(1)
+    END IF
+    COPYFILE(datei, PATHJOIN(ziel, bibliothek$(name)))
+END SUB
+
 SUB modulBauen(ziel AS STRING, manifestWeg AS STRING)
     DIM manifest AS STRING : manifest = REALPATH$(manifestWeg)
     DIM bau AS STRING : bau = PATHJOIN(CWD$(), "_cargo")

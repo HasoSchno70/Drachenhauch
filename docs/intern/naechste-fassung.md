@@ -16,6 +16,9 @@ Geschichte dieser Datei (git).
 - `IMPORT "name"`, das weder eine Datei noch ein eingebautes Modul trifft,
   sucht jetzt auch eine Bibliothek `name.dll`/`libname.so`/`libname.dylib`
   (eigenes Modul), bevor es „Datei nicht gefunden“ meldet.
+- `IMPORT "x"` nimmt nur eine Datei: ein Ordner `x` neben dem Programm
+  brach bis 2026.55 mit „Zugriff verweigert“ ab, jetzt gilt das eingebaute
+  bzw. eigene Modul.
 
 ## Neu
 
@@ -29,3 +32,11 @@ Geschichte dieser Datei (git).
   `art!`, `modul!`), Beispiel `counter`; Befehle mit Signatur, Handles mit
   eigenem Typ und Grabsteinen, `.dhc` und `--export` nehmen die Bibliothek
   mit (`docs/eigene-module.md`).
+- `dhrt modul neu <name>`: ein Modul-Projekt aus der Vorlage (Cargo,
+  `paket.json`, Bau-Workflow); `dhrt modul plattform`. Der
+  wiederverwendbare Workflow `.github/workflows/modul.yml` baut ein Modul
+  für Windows, Linux x86_64/aarch64 und macOS; Pakete tragen die
+  Bibliotheken in `<system>/`-Unterordnern.
+- **Modul qr** (`rust/module/qr`): QR-Codes erzeugen, als PNG/SVG
+  ausgeben und lesen; hängt als `drachenhauch-modul-qr.zip` am Release und
+  steht im Paketverzeichnis.

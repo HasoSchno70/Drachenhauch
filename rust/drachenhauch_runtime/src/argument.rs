@@ -369,6 +369,7 @@ pub(crate) const SCHALTER: &[(&str, &str)] = &[
 /// entschieden 2026-11-29). Die deutschen bleiben (docs/stabilitaet.md).
 pub(crate) const UNTERBEFEHLE_EN: &[(&str, &str)] = &[
     ("aufnehmen", "record"), ("bild", "image"), ("pruef", "lint"), ("doku", "docs"), ("paket", "package"),
+    ("modul", "module"),
 ];
 
 /// Der deutsche Unterbefehl zu einem englischen Zweitnamen (sonst None).

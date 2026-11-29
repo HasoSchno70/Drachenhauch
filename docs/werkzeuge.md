@@ -21,6 +21,7 @@ die deutschen bleiben gültig.
 | `dhrt pruef` | `dhrt lint` |
 | `dhrt doku` | `dhrt docs` |
 | `dhrt paket` | `dhrt package` |
+| `dhrt modul` | `dhrt module` |
 | `--bilder`, `--schnell`, `--zeitgrenze`, `--fall` | `--frames`, `--quick`, `--timeout`, `--case` |
 | `--pruefen`, `--einruecken`, `--schreibweise` | `--check`, `--indent`, `--spelling` |
 | `--voll`, `--mit-daten` | `--full`, `--with-data` |

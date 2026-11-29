@@ -1,0 +1,35 @@
+//! Das Modul {{name}} fuer Drachenhauch. Handbuch: docs/eigene-module.md im
+//! Repository von Drachenhauch, ein groesseres Beispiel mit Handles:
+//! rust/drachenhauch_modul/examples/counter.rs dort.
+//!
+//!     cargo build --release
+//!
+//! legt die Bibliothek nach target/release/; neben ein Programm gelegt geht
+//! `IMPORT "{{name}}"`.
+
+use drachenhauch_modul::{befehl, modul, Fehler, Ruf};
+
+/// {{NAME}}_ADD(a, b): die Summe zweier ganzer Zahlen.
+fn add(r: &mut Ruf) -> Result<(), Fehler> {
+    let a = r.ganz(0)?;
+    let b = r.ganz(1)?;
+    let summe = a.checked_add(b).ok_or_else(|| r.fehler("die Summe ist zu gross"))?;
+    r.gib_ganz(summe);
+    Ok(())
+}
+
+/// {{NAME}}_HELLO$(name): ein Gruss.
+fn hello(r: &mut Ruf) -> Result<(), Fehler> {
+    let name = if r.anzahl() > 0 { r.text(0)? } else { "Welt" };
+    r.gib_text(&format!("Hallo {} aus {{name}}", name));
+    Ok(())
+}
+
+// Jeder Befehl beginnt mit dem Modulnamen und _; die Signatur sagt dem
+// Compiler, wie viele Argumente es gibt und wie sie heissen.
+modul!("{{name}}",
+    befehle: [
+        befehl!("{{NAME}}_ADD", "{{NAME}}_ADD(a: INTEGER, b: INTEGER) AS INTEGER", add),
+        befehl!("{{NAME}}_HELLO$", "{{NAME}}_HELLO$(name: STRING = \"Welt\") AS STRING", hello),
+    ],
+    arten: []);

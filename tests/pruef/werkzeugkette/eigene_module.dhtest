@@ -156,3 +156,63 @@ CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
 export 0 TRUE
 lauf 0 42 COUNTER
 ohne 1 TRUE
+
+=== im paket liegt die bibliothek je system in einem unterordner
+' Ein Paket bringt die Bibliotheken fuer mehrere Systeme mit
+' (pakete/counter/linux-x86_64/libcounter.so ...); IMPORT nimmt die des
+' eigenen. `dhrt modul plattform` nennt den Ordner.
+IMPORT "helfer.dh"
+dlStarten(["modul", "plattform"])
+DIM pl AS STRING : pl = TRIM$(dlAus)
+PRINT "plattform: "; dlCode; " "; INSTR(pl, "-") > 0
+MKDIR("projekt")
+MKDIR("projekt/pakete")
+MKDIR("projekt/pakete/counter")
+MKDIR("projekt/pakete/counter/" + pl)
+modulBauen(CWD$() + "/projekt/pakete/counter/" + pl, MODUL_QUELLE)
+datei("projekt/main.dh", "IMPORT " + Q + "counter" + Q + NL + "PRINT COUNTER_ADD(COUNTER_NEW(1), 1)")
+CHDIR("projekt")
+dlStarten(["main.dh"])
+PRINT dlCode; " "; TRIM$(dlAus)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/pakete.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
+--- erwartet
+plattform: 0 TRUE
+0 2
+
+=== dhrt modul neu legt ein modul an, das baut und laeuft
+' Die Vorlage (rust/drachenhauch_modul/vorlage/) mit Namen gefuellt:
+' Cargo-Projekt, paket.json, Bau-Workflow. DHRT_MODUL_CRATE nimmt die
+' Schnittstelle von der Platte statt vom Tag auf GitHub.
+IMPORT "helfer.dh"
+dlStarten(["modul", "neu", "demo"])
+PRINT "neu: "; dlCode; " "; FILEEXISTS("demo/Cargo.toml"); " "; FILEEXISTS("demo/src/lib.rs"); " "; FILEEXISTS("demo/paket.json"); " "; FILEEXISTS("demo/.github/workflows/bauen.yml")
+PRINT "pfad: "; INSTR(READALL$(OPENFILE("demo/Cargo.toml", "r")), "drachenhauch_modul = { path = ") >= 0
+PRINT "workflow: "; INSTR(READALL$(OPENFILE("demo/.github/workflows/bauen.yml", "r")), ".github/workflows/modul.yml@v" + VERSION$()) >= 0
+dlStarten(["modul", "neu", "demo"])
+PRINT "zweimal: "; dlCode; " "; INSTR(dlErr, "gibt es schon ein Cargo.toml") >= 0
+dlStarten(["modul", "neu", "json"])
+PRINT "eingebaut: "; dlCode; " "; INSTR(dlErr, "ist ein eingebautes Modul") >= 0
+dlStarten(["modul", "neu", "Gross"])
+PRINT "gross: "; dlCode
+cargoBauen(CWD$() + "/demo/Cargo.toml", "demo", CWD$())
+datei("main.dh", "IMPORT " + Q + "demo" + Q + NL + "PRINT DEMO_ADD(2, 3); " + Q + " " + Q + "; DEMO_HELLO$(); " + Q + " / " + Q + "; DEMO_HELLO$(name: " + Q + "Ada" + Q + ")")
+dlStarten(["main.dh"])
+PRINT dlCode; " "; TRIM$(dlAus)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/pakete.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+--- umgebung
+DHRT_MODUL_CRATE={sammlung}/../../../rust/drachenhauch_modul
+--- erwartet
+neu: 0 TRUE TRUE TRUE TRUE
+pfad: TRUE
+workflow: TRUE
+zweimal: 1 TRUE
+eingebaut: 1 TRUE
+gross: 1
+0 5 Hallo Welt aus demo / Hallo Ada aus demo

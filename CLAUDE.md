@@ -28,7 +28,8 @@ rust/drachenhauch_runtime/   # die Runtime dhrt (Rust/raylib/Kira)
   src/vm_*.rs gui_*.rs       # Methoden von Vm bzw. Gui nach Themen (Typen bleiben in vm.rs/gui.rs)
   src/jit.rs                 # Maschinencode (Cranelift)
   src/lsp.rs symbole.rs doku.rs pruef.rs pruefsammlung.rs   # Werkzeuge in dhrt
-rust/drachenhauch_modul/     # Schnittstelle eigener Module (C-ABI, Makros, Beispiel counter)
+rust/drachenhauch_modul/     # Schnittstelle eigener Module (C-ABI, Makros, Beispiel counter, vorlage/)
+rust/module/qr/              # das Modul qr (eigenes Modul, baut release.yml ueber modul.yml)
 rust/build_runtime.py        # Bau der Runtime (Python 3, nur Standardbibliothek)
 rust/build_wasm.py           # Bau fuer den Browser (dito)
 daten/                       # builtin_index/docs/prosa.json, meldungen.en.txt (eingebettet), bilder/, schriften/

@@ -102,8 +102,19 @@ jobs:
       ref: ${{ inputs.tag || github.ref_name }}
     secrets: inherit
 
+  # Das QR-Modul (rust/module/qr) als Paket fuer `dhrt paket hole` --
+  # das Paketverzeichnis verweist auf diese Datei des Releases.
+  modul_qr:
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: qr
+      pfad: rust/module/qr
+      ref: ${{ inputs.tag || github.ref_name }}
+      zip: drachenhauch-modul-qr.zip
+      artefakt: drachenhauch-ide-modul-qr
+
   veroeffentlichen:
-    needs: [windows, pakete]
+    needs: [windows, pakete, modul_qr]
     if: ${{ github.event_name == 'push' || !inputs.probe }}
     runs-on: ubuntu-latest
     permissions:
@@ -125,7 +136,7 @@ jobs:
           fassung="${TAG#v}"
           ls -l dist
           # Je System genau ein Paket, alle mit der Fassung im Namen.
-          for muster in "Setup-$fassung.exe" "-$fassung-macos-arm64.dmg" "-$fassung-linux-x86_64.tar.gz" "-$fassung-linux-aarch64.tar.gz"; do
+          for muster in "Setup-$fassung.exe" "-$fassung-macos-arm64.dmg" "-$fassung-linux-x86_64.tar.gz" "-$fassung-linux-aarch64.tar.gz" "drachenhauch-modul-qr.zip"; do
             n=$(ls dist | grep -c -F -- "$muster" || true)
             if [ "$n" != "1" ]; then echo "::error::$muster: $n Dateien statt einer"; exit 1; fi
           done

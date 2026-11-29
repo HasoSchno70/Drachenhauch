@@ -1,0 +1,19 @@
+[package]
+name = "{{name}}"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Eine dynamische Bibliothek: {{name}}.dll / lib{{name}}.so / lib{{name}}.dylib
+[lib]
+crate-type = ["cdylib"]
+
+# Kein Teil eines fremden Workspace: das Modul baut fuer sich.
+[workspace]
+
+[dependencies]
+{{abhaengigkeit}}
+
+[profile.release]
+lto = true
+strip = true

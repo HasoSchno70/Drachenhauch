@@ -1,0 +1,37 @@
+# Baut das Modul {{name}} fuer Windows, Linux (x86_64, aarch64) und macOS
+# und haengt {{name}}.zip an das Release eines Tags. Der Bau selbst ist der
+# wiederverwendbare Workflow von Drachenhauch.
+name: Modul bauen
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bauen:
+    uses: HasoSchno70/Drachenhauch/.github/workflows/modul.yml@v{{fassung}}
+    with:
+      name: {{name}}
+
+  veroeffentlichen:
+    needs: bauen
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: modul-{{name}}
+          path: dist
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "{{name}} $GITHUB_REF_NAME" --notes "Das Modul {{name}} fuer Drachenhauch."
+          fi

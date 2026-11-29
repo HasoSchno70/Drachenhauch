@@ -1,0 +1,29 @@
+# {{name}}
+
+Ein eigenes Modul fuer [Drachenhauch](https://github.com/HasoSchno70/Drachenhauch).
+
+```basic
+IMPORT "{{name}}"
+PRINT {{NAME}}_ADD(2, 3)
+PRINT {{NAME}}_HELLO$("Ada")
+```
+
+## Bauen
+
+    cargo build --release
+
+legt `{{name}}.dll` (Windows), `lib{{name}}.so` (Linux) oder `lib{{name}}.dylib`
+(macOS) nach `target/release/`. Neben das Programm gelegt, findet
+`IMPORT "{{name}}"` die Bibliothek.
+
+## Als Paket veroeffentlichen
+
+Ein Tag (`git tag v0.1.0 && git push origin v0.1.0`) startet
+`.github/workflows/bauen.yml`: es baut die Bibliothek fuer Windows, Linux
+(x86_64, aarch64) und macOS und haengt `{{name}}.zip` an das Release des
+Tags. Wer das Modul benutzt:
+
+    dhrt paket hole https://github.com/<nutzer>/<repo>/releases/download/v0.1.0/{{name}}.zip
+
+Fuer das [Paketverzeichnis](https://hasoschno70.github.io/Drachenhauch/de/paketverzeichnis.html):
+ein Pull Request mit einem Eintrag in `bibliotheken/verzeichnis.json`.

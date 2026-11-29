@@ -21,6 +21,14 @@
       "beschreibung": "ein Textkasten, der Buchstabe für Buchstabe tippt",
       "description": "a text box that types letter by letter",
       "stichworte": ["spiel", "game", "dialog", "text", "rpg"]
+    },
+    {
+      "name": "qr",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.56/drachenhauch-modul-qr.zip",
+      "beschreibung": "QR-Codes erzeugen, als PNG oder SVG speichern und aus Bildern lesen (eigenes Modul in Rust)",
+      "description": "create QR codes, save them as PNG or SVG and read them from images (a module of its own in Rust)",
+      "stichworte": ["qr", "barcode", "code", "etikett", "label", "anwendung", "app", "modul", "module"],
+      "dhrt": ">= 2026.56"
     }
   ]
 }

@@ -134,6 +134,7 @@ mod symbole;
 mod lsp;
 mod paket;
 mod nachgeladen;
+mod modulvorlage;
 mod aufnahme;
 mod meldung;
 mod doku;
@@ -374,7 +375,8 @@ dhrt -- die Drachenhauch-Runtime
   dhrt doku <prosa|grammatik|aenderungen|referenz>  Doku-Werkzeuge (dhrt doku fuer die Uebersicht)
   dhrt pruef [bloecke|namen|parameter|zaehlungen|konstanten|pfade|uebersetzung|
               beispiele|meldungen [--offen]|tray]  Doku gegen die Wirklichkeit
-  dhrt paket <hole|entferne|liste|neu>  Bibliotheken holen und teilen (dhrt paket fuer die Uebersicht)
+  dhrt paket <hole|entferne|liste|neu|suche>  Bibliotheken holen und teilen (dhrt paket fuer die Uebersicht)
+  dhrt modul <neu <name> [ordner]|plattform>  ein eigenes Modul in Rust anfangen
   dhrt bild <datei> <ziel.png> [bilder]
                                ein Bild vom laufenden Programm sichern
   dhrt --version               Fassung und eingebaute Bestandteile
@@ -416,7 +418,8 @@ dhrt -- the Drachenhauch runtime
   dhrt docs <prosa|grammatik|aenderungen|referenz>  documentation tools (dhrt docs for the overview)
   dhrt lint [bloecke|namen|parameter|zaehlungen|konstanten|pfade|uebersetzung|
               beispiele|meldungen [--offen]|tray]  documentation against reality
-  dhrt package <hole|entferne|liste|neu>  fetch and share libraries (dhrt package for the overview)
+  dhrt package <hole|entferne|liste|neu|suche>  fetch and share libraries (dhrt package for the overview)
+  dhrt module <neu <name> [folder]|plattform>  start a module of your own in Rust
   dhrt image <file> <target.png> [frames]
                                save a picture of the running program
   dhrt --version               version and built-in parts
@@ -607,6 +610,10 @@ fn main() -> ExitCode {
         // `dhrt paket ...` -- Bibliotheken holen und teilen.
         if raw.len() >= 2 && raw[1] == "paket" {
             return paket::main(&raw[2..]);
+        }
+        // `dhrt modul neu <name>` -- ein eigenes Modul anfangen.
+        if raw.len() >= 2 && raw[1] == "modul" {
+            return modulvorlage::main(&raw[2..]);
         }
         if raw.len() >= 3 && raw[1] == "run" {
             // `--bilder N`: nach N Bildern hoert das Programm von selbst auf --

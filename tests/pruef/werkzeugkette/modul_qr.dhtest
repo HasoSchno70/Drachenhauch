@@ -1,0 +1,73 @@
+' Das QR-Modul (rust/module/qr): ein eigenes Modul, das die Laufzeit nicht
+' kennt, gebaut mit cargo und geladen per IMPORT "qr". Erzeugen, Module
+' abfragen, als PNG speichern und wieder lesen, SVG, Fehler und Grabstein.
+' Das Release baut es fuer alle Systeme (release.yml, Job modul_qr).
+--- langsam
+
+=== qr-codes erzeugen, speichern und lesen
+IMPORT "helfer.dh"
+cargoBauen(QR_QUELLE, "qr", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "qr"
+DIM q AS QR = QR_NEW("Drachenhauch")
+' Fassung 1 hat 21 Module je Seite; oben links beginnt ein Suchmuster
+' (dunkel), sein innerer Rand ist hell, ausserhalb ist alles hell.
+PRINT QR_SIZE(q); " "; QR_GET(q, 0, 0); " "; QR_GET(q, 1, 1); " "; QR_GET(q, 2, 2); " "; QR_GET(q, -1, 0); " "; QR_GET(q, 21, 0)
+PRINT TYPEOF(q); " "; q IS QR
+QR_SAVE_PNG(q, "code.png", scale: 4, border: 2)
+PRINT FILEEXISTS("code.png"); " "; QR_READ$("code.png")
+DIM s AS STRING = QR_SVG$(q, 2, 1)
+PRINT LEFT$(s, 4); " "; INSTR(s, "width=" + CHR$(34) + "46" + CHR$(34)) >= 0
+DIM lang AS QR = QR_NEW("https://hasoschno70.github.io/Drachenhauch/de/paketverzeichnis.html", ecc: "H")
+PRINT QR_SIZE(lang) > 21
+QR_SAVE_PNG(lang, "lang.png")
+PRINT QR_READ$("lang.png")
+PRINT "[" + QR_READ$("{sammlung}/../../../daten/bilder/logo.png") + "]"
+TRY
+    DIM x AS QR = QR_NEW("a", "X")
+CATCH e
+    PRINT e
+END TRY
+TRY
+    DIM y AS QR = QR_NEW(REPEAT$("a", 4000), "H")
+CATCH e
+    PRINT LEFT$(e, INSTR(e, " ("))
+END TRY
+TRY
+    PRINT QR_READ$("gibtsnicht.png")
+CATCH e
+    PRINT LEFT$(e, INSTR(e, " ("))
+END TRY
+TRY
+    QR_SAVE_PNG(q, "x.png", scale: 0)
+CATCH e
+    PRINT e
+END TRY
+QR_FREE(q)
+TRY
+    PRINT QR_SIZE(q)
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST QR_QUELLE = "{sammlung}/../../../rust/module/qr/Cargo.toml"
+--- erwartet
+0
+21 TRUE FALSE TRUE FALSE FALSE
+QR TRUE
+TRUE Drachenhauch
+<svg TRUE
+TRUE
+https://hasoschno70.github.io/Drachenhauch/de/paketverzeichnis.html
+[]
+QR_NEW: Fehlerkorrektur 'X' -- erwartet L, M, Q oder H
+QR_NEW: der Text passt nicht in einen QR-Code
+QR_READ$: 'gibtsnicht.png' laesst sich nicht als Bild lesen
+QR_SAVE_PNG: scale muss zwischen 1 und 100 liegen, nicht 0
+QR_SIZE: das QR-Handle 0 wurde mit QR_FREE freigegeben

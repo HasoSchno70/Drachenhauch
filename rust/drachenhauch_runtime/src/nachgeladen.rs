@@ -316,16 +316,26 @@ pub fn dateiname(name: &str) -> String {
 /// exportiertes Programm hat sie dort).
 pub fn suchorte(name: &str, base: &Path) -> Vec<PathBuf> {
     let datei = dateiname(name);
-    let mut orte = vec![base.join(&datei)];
-    for p in crate::preprocess::paketpfade(base) { orte.push(p.join(name).join(&datei)); }
+    let mut ordner = vec![base.to_path_buf()];
+    for p in crate::preprocess::paketpfade(base) { ordner.push(p.join(name)); }
     for p in crate::preprocess::bibliothekspfade() {
-        orte.push(p.join(&datei));
-        orte.push(p.join(name).join(&datei));
+        ordner.push(p.clone());
+        ordner.push(p.join(name));
     }
     if let Some(d) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) {
-        orte.push(d.join(&datei));
+        ordner.push(d);
     }
-    orte
+    // In jedem Ordner erst der Unterordner dieses Systems (ein Paket bringt
+    // die Bibliotheken fuer mehrere mit: `linux-x86_64/libqr.so`,
+    // `linux-aarch64/libqr.so` ...), dann die Datei selbst.
+    let pl = plattform();
+    ordner.iter().flat_map(|o| [o.join(&pl).join(&datei), o.join(&datei)]).collect()
+}
+
+/// Der Unterordner der Bibliothek fuer dieses System in einem Paket
+/// (`windows-x86_64`, `linux-aarch64`, `macos-aarch64` ...).
+pub fn plattform() -> String {
+    format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH)
 }
 
 /// `IMPORT "name"`: gibt es die Bibliothek, wird sie geladen (einmal je
@@ -382,6 +392,15 @@ fn laden(_name: &str, pfad: &Path) -> Result<String, String> {
     Err(format!("{}: eigene Module gibt es in dieser Laufzeit nicht (ohne ffi gebaut)", pfad.display()))
 }
 
+/// Laedt eine Laufzeit mit der Schnittstelle `laufzeit` ein Modul, das fuer
+/// `modul` gebaut ist? Ja, solange es nicht NEUER ist: die Schnittstelle
+/// waechst nur hinten an (docs/intern/entwurf-module-2.md) -- ein Modul fuer
+/// 1 findet in einer Laufzeit mit 2 alles, was es kennt. Ein neueres Modul
+/// faende Felder nicht, die es braucht. 0 gibt es nicht.
+pub fn abi_passt(modul: u32, laufzeit: u32) -> bool {
+    modul >= 1 && modul <= laufzeit
+}
+
 unsafe fn c_text(p: *const std::ffi::c_char, was: &str) -> Result<String, String> {
     if p.is_null() { return Err(format!("{} fehlt", was)); }
     CStr::from_ptr(p).to_str().map(str::to_string).map_err(|_| format!("{} ist kein UTF-8", was))
@@ -394,7 +413,7 @@ unsafe fn c_text(p: *const std::ffi::c_char, was: &str) -> Result<String, String
 /// `m` und alles, worauf es zeigt, lebt so lange wie die Bibliothek.
 unsafe fn eintragen(m: &abi::DhModul, erwartet: &str, pfad: &Path) -> Result<String, String> {
     let wo = pfad.display().to_string();
-    if m.abi != abi::ABI {
+    if !abi_passt(m.abi, abi::ABI) {
         return Err(format!("{}: das Modul ist fuer die Schnittstelle {} gebaut, diese Laufzeit hat {}",
                            wo, m.abi, abi::ABI));
     }
@@ -495,6 +514,14 @@ mod tests {
         abi: abi::ABI, name: c"pruefkiste".as_ptr(),
         befehle: BEFEHLE.as_ptr(), n_befehle: BEFEHLE.len(), arten: ARTEN.as_ptr(), n_arten: ARTEN.len(),
     };
+
+    #[test]
+    fn schnittstellen() {
+        assert!(abi_passt(1, 1));
+        assert!(abi_passt(1, 2), "ein aelteres Modul laedt in einer neueren Laufzeit");
+        assert!(!abi_passt(2, 1), "ein neueres Modul nicht");
+        assert!(!abi_passt(0, 1));
+    }
 
     fn fehler_von(r: Result<Option<Value>, String>) -> String {
         match r { Err(e) => e, Ok(_) => panic!("kein Fehler") }
