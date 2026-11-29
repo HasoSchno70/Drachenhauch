@@ -10,6 +10,20 @@ For a single C function, `DECLARE … LIB` is still enough
 ([ffi.md](ffi.md)). A module pays off when a library manages things
 (connections, devices, documents) or several programs are to use it.
 
+## Starting a module
+
+```bash
+dhrt modul neu wetter
+```
+
+creates the folder `wetter/`: a Cargo project with two example commands
+(`WETTER_ADD`, `WETTER_HELLO$`), a `paket.json` with the version of this
+runtime, a `README.md` and the workflow `.github/workflows/bauen.yml`,
+which builds the module for every system (see below). The interface comes
+as a git dependency with the tag of this version. Then
+`cargo build --release` in `wetter/`, put the library next to the program,
+done.
+
 ## A module in ten minutes
 
 ```toml
@@ -126,17 +140,59 @@ built-in module, in this order:
    directly or in `counter/`,
 4. next to the runtime.
 
+In each of these folders first in the subfolder for this system
+(`windows-x86_64`, `linux-x86_64`, `linux-aarch64`, `macos-aarch64`), then
+directly in it. This way a package brings the libraries for every system;
+`dhrt modul plattform` names the subfolder of your own.
+
+A folder of the same name next to the program (the Cargo project
+`counter/`) does not get in the way: `IMPORT` only takes files.
+
 `dhrt --check`, the language server and the IDE load the module at the
 IMPORT in the same way. `dhrt --export` puts the library next to the exe,
 and a `.dhc` names its modules and loads them before the run (next to the
 runtime or in the working folder).
 
-## As a package
+## As a package for every system
 
-A module is an ordinary package: a repository holding the built libraries
-for the systems it supports, together with a `paket.json` naming the
-oldest version (`"dhrt": ">= 2026.56"`). `dhrt paket hole` builds nothing
--- whoever offers the package includes the libraries.
+`dhrt paket hole` builds nothing -- whoever offers a module includes the
+libraries. The reusable workflow
+[`.github/workflows/modul.yml`](../../.github/workflows/modul.yml) of this
+repository does that: it builds on Windows, Linux (x86_64 and aarch64) and
+macOS and packs a ZIP with `name/<system>/<library>`, `paket.json` and
+`README.md`. `dhrt modul neu` already creates the workflow that calls it
+and attaches the ZIP to the release of a tag:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+Whoever uses the module:
+
+```bash
+dhrt paket hole https://github.com/nutzer/wetter/releases/download/v0.1.0/wetter.zip
+```
+
+It gets into the [package directory](pakete.md#the-package-directory) with
+an entry in `bibliotheken/verzeichnis.json`. The Linux libraries are built
+on the Ubuntu of the runners and need a similarly recent glibc.
+
+## The module qr
+
+The first real module lives in
+[`rust/module/qr`](../../rust/module/qr/README.md): create QR codes
+(`QR_NEW`), query them (`QR_SIZE`, `QR_GET`), output them as PNG or SVG
+(`QR_SAVE_PNG`, `QR_SVG$`) and read them from images (`QR_READ$`). Every
+version attaches it to its release as `drachenhauch-modul-qr.zip`; `dhrt
+paket suche qr` names the command that fetches it.
+
+```basic
+IMPORT "qr"
+DIM q AS QR = QR_NEW("https://hasoschno70.github.io/Drachenhauch/")
+QR_SAVE_PNG(q, "code.png", scale: 8)
+PRINT QR_READ$("code.png")
+```
 
 ## Security
 

@@ -115,7 +115,8 @@ Je Treffer eine Zeile mit Name und Beschreibung, darunter der Befehl, der
 es holt (`dhrt paket hole github:HasoSchno70/Drachenhauch@v2026.55#bibliotheken/menu`).
 
 Alle Wörter müssen passen (Name, Beschreibung, Stichworte; ohne Groß und
-klein). Gelesen wird die Datei aus dem Repository im Netz; `--verzeichnis
+klein). Heißt ein Paket anders als seine Quelle, steht `--als name` im
+Befehl. Gelesen wird die Datei aus dem Repository im Netz; `--verzeichnis
 <datei oder adresse>` oder die Umgebungsvariable `DHRT_PAKETVERZEICHNIS`
 nennen eine andere, etwa eine eigene Liste ohne Netz.
 

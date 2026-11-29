@@ -114,6 +114,8 @@ Each hit gives a line with name and description, below it the command that
 fetches it (`dhrt paket hole github:HasoSchno70/Drachenhauch@v2026.55#bibliotheken/menu`).
 
 All words must match (name, description, keywords; case does not matter).
+If a package is named differently from its source, the command carries
+`--als name`.
 The file is read from the repository on the network; `--verzeichnis
 <file or address>` or the environment variable `DHRT_PAKETVERZEICHNIS`
 name another one, such as a list of your own without network.

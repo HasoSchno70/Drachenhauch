@@ -2415,3 +2415,9 @@ das Modul '{}' ist schon aus {} geladen, nicht noch einmal aus {}	the module '{}
 {}: die Signatur von {} ('{}') -- erwartet {}(a, b [, c]) mit Namen	{}: the signature of {} ('{}') -- expected {}(a, b [, c]) with names
 Modul "{}" mitkopiert: {}	Module "{}" copied along: {}
 Warnung: Modul "{}" nicht kopiert: {}	Warning: module "{}" not copied: {}
+# ---------------------------------------------------------------- dhrt modul (2026-11-29)
+'{}' taugt nicht als Modulname -- klein, Buchstaben, Ziffern und _, vorn ein Buchstabe	'{}' is not usable as a module name -- lower case, letters, digits and _, a letter first
+'{}' ist ein eingebautes Modul -- IMPORT "{}" naehme immer das	'{}' is a built-in module -- IMPORT "{}" would always take that one
+welcher Name? dhrt modul neu <name> [ordner]	which name? dhrt modul neu <name> [folder]
+{}: hier gibt es schon ein Cargo.toml	{}: there already is a Cargo.toml here
+angelegt: {} (Modul {})	created: {} (module {})
