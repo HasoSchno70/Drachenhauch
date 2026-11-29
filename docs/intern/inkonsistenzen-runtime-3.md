@@ -1526,6 +1526,33 @@ der Fall fällt); Fälle für Bauten ohne Grafik auch gegen den CI-artigen Bau.
 | G5 | GENTEX nimmt `w`/`width` und `h`/`height` in jedem Befehl (Zweitnamen) |
 | G6 | Index: ROUND, ARRAY_SUM und TRYVAL ohne falsches `AS`, VEC2/3/4_NEW, QUAT_NEW und MAT4_IDENTITY mit `AS`; „(nur native Runtime)“ aus dem Handbuch |
 
+### Entschieden und umgesetzt (2026-11-29, zweiter Teil)
+
+Sieben Punkte der Restliste hat der Nutzer entschieden; sie sind
+nachgezogen, je Punkt ein Commit mit Gegenprobe.
+
+| Punkt | Entscheidung und was jetzt gilt |
+|---|---|
+| C4 | `HEX$`/`BIN$`/`OCT$` zeigen eine negative Zahl als 64-Bit-Muster wie das Literal (`HEX$(-1)` = `FFFFFFFFFFFFFFFF`); `VAL("&H" + HEX$(n))` = `n`, auch für den kleinsten INTEGER |
+| C6 | Eine Regel je Rolle (`docs/stolpersteine.md`, D5): Index und Feldgröße nur INTEGER, auch in `ARRAY_REMOVE_AT`, `ARRAY_INSERT`, `REDIM`, `DIMSIZE` (`argument::index`); Stellen und Anzahlen eine glatte Kommazahl (`PARTICLE_EMIT` rundet nicht mehr); Pixel überall über `argument::koord`, auch in gui (60 Befehle) und chart (`CHART_NEW`, `CHART_BOUNDS`, neu `CHART_GET_BOUNDS`) |
+| D8 | Der Besitzer nimmt mit: `DB_CLOSE` schließt die offenen Ergebnisse seiner Verbindung, `SAMPLE_FREE` lässt die Klänge von `SAMPLE_PLAY` verstummen, `AUDIO_LISTENER_FREE` nimmt seine Emitter mit; ein Kind nennt danach den Besitzer im Grabstein |
+| E8 (Anzahl) | Überall klemmen: eine negative Anzahl ist in jedem Textbefehl 0, auch in `REPEAT$` und `SPACE$` -- Regel 13 aus Runde 2 ist für Textbefehle zurückgenommen |
+| F5 | `GUI_TEXTAREA_LINE_COLORS` liest die Farbe wie überall (Deckkraft 0 = deckend), mal dem neuen `opacity = 0.25`; neu `GUI_TEXTAREA_LINE_COLOR_GET`. IDE und Studio, die ihre Deckkraft selbst mitgeben, nehmen `opacity` 1.0 |
+| F9 | Eine Zeile endet an LF und verliert genau ein CR davor, in `READLINE`, `READLINES`, `SERIAL_READLINE` und `INPUT` gleich (`kodierung::zeilenende_ab`); neu `TEXT_LINES`; `SPLIT$` bleibt wörtlich; zehn Stellen im Repo umgestellt, wo es eindeutig dasselbe ist (nicht: chip8-Assembler, Buch-Bau, Python-Beispiel) |
+| G1 (Rest) | Rückgabecodes der Werkzeuge: 2 = falscher Aufruf, 1 = Fehler bei der Arbeit; das Ergebnis eines Programms unter `dhrt run` (2 bei Übersetzungs- oder Laufzeitfehler, darauf prüft die CI) bleibt. Englische Zweitnamen `record`, `image`, `lint`, `docs`, `package`; die englische Hilfe und `docs/werkzeuge.md` nennen sie |
+
+Geprüft für diesen Teil: jeder neue Fall mit Gegenprobe (C4, E8, D8 dreimal,
+F5, F9 zweimal, G1 viermal, C6 dreimal; der Index-Teil von C6 auch im Bau
+ohne Grafik); `dhrt test tests/pruef --schnell` 438/440 (die zwei sind die
+bekannte Zeitmessung ohne LTO und ein alter Fall zu `GUI_WINDOW` mit 2.5,
+nachgezogen); der CI-artige Bau ohne Grafik (laufzeit, sprache, module,
+werkzeugkette, ton); die langsamen Sammlungen gui, fenster, ide, studio,
+werkzeuge und beispiele (`zwischenablage_bilder` zieht über die echte Maus
+des Rechners und lief einmal in die Zeitgrenze, einzeln grün;
+`werkzeug_paket` braucht `target/release`); der CRLF-Nachbau (werkzeugkette, laufzeit, studio,
+Plugins, Zeilenfarben, Datenbank); `cargo test` (582 ohne Features, 656 mit
+den CI-Features), `cargo check` ohne `jit`; `dhrt pruef` 0 Befunde.
+
 ### Geprüft vor dem PR
 
 - `dhrt test tests/pruef --schnell` mit dem vollen Bau: 438 von 440 Dateien
@@ -1554,24 +1581,17 @@ der Fall fällt); Fälle für Bauten ohne Grafik auch gegen den CI-artigen Bau.
 | A7 (Rest) | Ein `\r` vor dem `\n` lässt sich im Vergleich nicht von einem CRLF der Quelle unterscheiden; die Ausgabe wird vorher geglättet. |
 | B3 (Rest) | `MODULE_AVAILABLE` sagt für ein Modul, das rechnet, aber nicht zeichnet, weiter TRUE -- ein Programm, das damit die Rechenteile prüft, bräche sonst. Die IMPORT-Warnung sagt jetzt, was fehlt. |
 | QUITREQUESTED, NOTIFY ohne Grafik | Ohne Bildlimit liefe `WHILE NOT QUITREQUESTED()` endlos; beide bleiben am Fenster. |
-| C4 | `HEX$(-1)` mit Vorzeichen statt Zweierkomplement: eine Änderung verschöbe jede gespeicherte Ausgabe -- Produktentscheidung. |
-| C6 | Die Pixelregel der gui und des chart (Rand innen oder außen) ändert das Aussehen jedes Formulars; sie braucht eine Entscheidung für alle Widgets zugleich. |
 | D2 (Rest) | Zwei `LOADIMAGE` desselben Pfads teilen ein Handle (dokumentiert); ein eigenes Handle je Aufruf kostete Speicher in jedem Spiel, das in einer Schleife lädt. |
-| D8 | `DB_CLOSE` mit offenem Ergebnis: ob es das Ergebnis mitnimmt oder ablehnt, ist eine Entscheidung über die Datenbank-Schnittstelle. |
 | D10 | „Kein Handle“ als NIL oder -1: beides ist zugesagt (Rückgaben bleiben, `docs/stabilitaet.md`). |
 | D12 | Eine Aufräumregel für alle Abhängigen und `GUI_MENU_ITEM_FREE` sind Neubau, kein Angleichen. |
 | E3/E6 (Rest) | Die Sperrklinken halten die verbliebenen Umgehungen fest (48/32/32); die Grenzen sinken mit jeder Umstellung. |
 | E4 | Getter, die ein Optionswort als Zahl liefern, tun es zugesagt; ein Text-Getter daneben wäre ein neuer Name. |
-| E8 (Anzahl) | Runde 2 hat REPEAT$/SPACE$ mit negativer Anzahl zum Fehler gemacht (Regel 13), dieser Bericht schlug Klemmen vor; LEFT$/MID$/PADL$ klemmen. Welche Regel für alle gilt, ist eine Produktentscheidung -- LEFT$ zum Fehler zu machen bräche Programme. |
 | E8 (chart) | Die stillen Grenzen von `CHART_SET_NUM` (innenradius, nachkomma …) zum Fehler zu machen bräche die Zusage „was ein Befehl heute nimmt, nimmt er weiter“. |
 | E10 (Rest) | Die Vergleichsform `SORT(arr, comparator)` steht im Handbuch; der Index kennt eine Signatur je Name. Rund 40 Arity-Meldungen stehen neben `falsche_argumente`, ihre Zahlen stimmen. |
 | F2 | RECTROUND legt den Umriss bewusst einen Punkt außen (Auswahlrahmen im Fließlayout, Rundweg zu raylib 6.0); ändern hieße jede Auswahl neu ausrichten. |
 | F4 | `week_start` 1..7 statt 0..6 deutete 1..6 um -- das bräche jedes Programm, das den Wochenbeginn setzt. |
-| F5 | Deckkraft 0 = deckend in `GUI_TEXTAREA_LINE_COLORS` machte jedes Farbband deckend; das braucht den Parameter `opacity` und eine Entscheidung zur Vorgabe. |
 | F6 | „Keiner“ = -1, leere Behälter -1, ein Rechteck für „keins“: alle drei ändern zugesagte Rückgaben. |
 | F8 | Die Viertel heißen `start`/`duration`/`time` -- Parameternamen sind zugesagt; Zweitnamen `…_beats` gingen, der Kanal 0..15 neben 1..16 aber nicht ohne Bruch. |
-| F9 | Eine Zeilenregel für READLINE, READLINES und SERIAL_READLINE ändert, was bestehende Leser liefern; ein neuer Befehl TEXT_LINES braucht eine Namensentscheidung. |
-| G1 (Rest) | Rückgabecodes (2 = falscher Aufruf, 1 = Fehler) und deutsche Unterbefehle (`aufnehmen`, `bild`, `pruef`, `doku`, `paket`): Skripte prüfen darauf -- Produktentscheidung. |
 | G3 (Rest) | `DH_IDE_WURZEL` gehört zur Familie der IDE (`DH_IDE_KONFIG`, `DH_IDE_LOG`), `DH_PYTHON_DLL` ist ein Name des Beispielprogramms, nicht der Laufzeit. |
 | G5 (Rest) | Handle-Namen anderer Familien (`handle`/`model`, `target`/`rt`, `pdf`/`p`, `file`/`f`, `x` bei XLSX): Zweitnamen gingen, `x` kollidiert aber mit der Koordinate -- je Familie zu entscheiden. |
 | G6 (Rest) | `REVERSE(arr) AS STRING` bleibt: ohne `AS STRING` ginge `REVERSE$` verloren (Regel 5). Rund 30 Leser ohne `GET` brauchten neue Namen. |
