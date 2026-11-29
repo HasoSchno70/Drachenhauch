@@ -2,8 +2,9 @@
 ' (rust/drachenhauch_modul/examples/counter.rs) mit cargo bauen und die
 ' Bibliothek nach `ziel` legen. Gebaut wird in einen Ordner des Falls --
 ' kein geteilter target/-Ordner, den zwei Faelle gleichzeitig anfassen.
-' Braucht dhrtlauf.dh davor (dlPfadTrenner$) und eine Variable modulQuelle
-' mit dem Weg zu rust/drachenhauch_modul/Cargo.toml.
+' Braucht dhrtlauf.dh davor (dlPfadTrenner$). `manifest` ist der Weg zu
+' rust/drachenhauch_modul/Cargo.toml (die helfer.dh des Falls kennt ihn ueber
+' {sammlung}).
 
 ' So heisst die Bibliothek auf diesem System (wie cargo sie anlegt).
 FUNCTION modulDatei$() AS STRING
@@ -12,9 +13,8 @@ FUNCTION modulDatei$() AS STRING
     RETURN "libcounter.so"
 END FUNCTION
 
-SUB modulBauen(ziel AS STRING)
-    ' modulQuelle setzt die helfer.dh des Falls (dort gilt {sammlung}).
-    DIM manifest AS STRING : manifest = REALPATH$(modulQuelle)
+SUB modulBauen(ziel AS STRING, manifestWeg AS STRING)
+    DIM manifest AS STRING : manifest = REALPATH$(manifestWeg)
     DIM bau AS STRING : bau = PATHJOIN(CWD$(), "_cargo")
     DIM p AS INTEGER : p = PROCESS_START("cargo", "build", "--quiet", "--example", "counter", "--manifest-path", manifest, "--target-dir", bau)
     DIM aus AS STRING

@@ -11,7 +11,7 @@
 
 === ein modul bauen, importieren und rufen
 IMPORT "helfer.dh"
-modulBauen(CWD$())
+modulBauen(CWD$(), MODUL_QUELLE)
 dlStarten(["main.dh"])
 PRINT dlCode
 PRINT dlAus;
@@ -55,8 +55,8 @@ DIM z AS COUNTER = nackt
 PRINT TYPEOF(z); " "; COUNTER_GET(z)
 --- datei helfer.dh
 IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
-DIM modulQuelle AS STRING = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
 IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
 --- erwartet
 0
 15
@@ -76,7 +76,7 @@ COUNTER 0
 ' ein Fehler, bevor das Programm laeuft -- mit der Aufrufform des Moduls.
 ' Ein Handle eines anderen Typs ist zur Laufzeit ein Fehler, der beide nennt.
 IMPORT "helfer.dh"
-modulBauen(CWD$())
+modulBauen(CWD$(), MODUL_QUELLE)
 dlStarten(["zu_viele.dh"])
 PRINT dlCode; " "; INSTR(dlErr, "COUNTER_GET: erwartet 1 Argument") >= 0; " "; INSTR(dlErr, "Aufruf: COUNTER_GET(counter: COUNTER)") >= 0
 PRINT "lief nicht: "; INSTR(dlAus, "vorher") < 0
@@ -98,8 +98,8 @@ IMPORT "gibtsnicht"
 PRINT 1
 --- datei helfer.dh
 IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
-DIM modulQuelle AS STRING = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
 IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
 --- erwartet
 3 TRUE TRUE
 lief nicht: TRUE
@@ -113,7 +113,7 @@ IMPORT "helfer.dh"
 MKDIR("projekt")
 MKDIR("projekt/pakete")
 MKDIR("projekt/pakete/counter")
-modulBauen(CWD$() + "/projekt/pakete/counter")
+modulBauen(CWD$() + "/projekt/pakete/counter", MODUL_QUELLE)
 datei("projekt/main.dh", "IMPORT " + Q + "counter" + Q + NL + "PRINT COUNTER_GET(COUNTER_NEW(7))")
 CHDIR("projekt")
 dlStarten(["main.dh"])
@@ -124,8 +124,8 @@ PRINT dlCode; " "; INSTR(dlErr, "das Paket 'counter' braucht dhrt >= 9999.1, die
 --- datei helfer.dh
 IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 IMPORT "{sammlung}/../_hilfen/pakete.dh"
-DIM modulQuelle AS STRING = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
 IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
 --- erwartet
 0 7
 2 TRUE
@@ -135,7 +135,7 @@ IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
 ' Lauf von neben der Exe -- dorthin legt --export die Bibliothek.
 IMPORT "helfer.dh"
 MKDIR("quelle")
-modulBauen(CWD$() + "/quelle")
+modulBauen(CWD$() + "/quelle", MODUL_QUELLE)
 datei("quelle/prog.dh", "IMPORT " + Q + "counter" + Q + NL + "DIM c AS COUNTER = COUNTER_NEW(40)" + NL + "PRINT COUNTER_ADD(c, 2); " + Q + " " + Q + "; TYPEOF(c)")
 dlStarten(["--export", CWD$() + "/quelle/prog.dh", CWD$() + "/dist"])
 PRINT "export "; dlCode; " "; FILEEXISTS("dist/" + modulDatei$())
@@ -150,8 +150,8 @@ PRINT "ohne "; lpCode; " "; INSTR(lpErr, "braucht das Modul 'counter'") >= 0
 IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 IMPORT "{sammlung}/../_hilfen/exportlauf.dh"
 IMPORT "{sammlung}/../_hilfen/pakete.dh"
-DIM modulQuelle AS STRING = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
 IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
 --- erwartet
 export 0 TRUE
 lauf 0 42 COUNTER
