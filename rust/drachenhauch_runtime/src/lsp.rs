@@ -151,7 +151,7 @@ pub fn typ_hinweise(text: &str, basis: &Path) -> Vec<(u32, String, String)> {
 fn diagnose_uebersetzer(text: &str, basis: &Path, kx: &KorrKontext) -> Vec<Value> {
     let roh = crate::check_source(text, basis, "<editor>");
     let herkunft = crate::preprocess::process(text, basis).ok().map(|r| r.2);
-    let zeilen: Vec<&str> = text.split('\n').collect();
+    let zeilen: Vec<&str> = zeilen_von(text);
     roh.into_iter().map(|d| {
         let phase = d.get("phase").and_then(|p| p.as_str()).unwrap_or("compile").to_string();
         let mut zeile = d.get("line").and_then(|l| l.as_u64()).unwrap_or(0).max(1) as usize;
@@ -308,7 +308,7 @@ fn blockende_stelle(zeilen: &[&str], schluss: &str) -> Option<(usize, String)> {
 /// globale kann eine andere Datei benutzen, die diese importiert. Als
 /// (Zeile ab 0, Name).
 pub fn unbenutzte(text: &str) -> Vec<(usize, String)> {
-    let zeilen: Vec<&str> = text.split('\n').collect();
+    let zeilen: Vec<&str> = zeilen_von(text);
     let mut aus = Vec::new();
     for b in crate::symbole::bereiche(text) {
         if !matches!(b.art, "sub" | "function" | "property") { continue; }
@@ -472,7 +472,7 @@ pub struct KorrKontext<'a> {
 impl<'a> KorrKontext<'a> {
     pub fn neu(text: &'a str) -> Self {
         KorrKontext {
-            text, zeilen: text.split('\n').collect(),
+            text, zeilen: zeilen_von(text),
             bereiche: std::cell::OnceCell::new(), kopf: std::cell::OnceCell::new(),
             namen: std::cell::RefCell::new(std::collections::HashMap::new()),
         }
@@ -809,6 +809,26 @@ fn typ_raten(name: &str, rechts: Option<&str>) -> &'static str {
 /// (`quickfix`), je eine mit ihrer Meldung als Bezug. Die Diagnose laeuft
 /// dafuer frisch -- sie kostet Millisekunden, und ein zwischengespeicherter
 /// Stand koennte zu einem anderen Text gehoeren.
+/// Die Zeilen eines Dokuments, jede OHNE ein `\r` am Ende -- EINE Stelle fuer
+/// den ganzen Sprachserver. Bis 2026.54 behielt jede Zeile ihr `\r`, und in
+/// einem CRLF-Dokument (die Vorgabe von VS Code unter Windows) markierte ein
+/// Fehler am Zeilenende das unsichtbare `\r` statt des Zeichens davor
+/// (Bericht 3, G2).
+fn zeilen_von(text: &str) -> Vec<&str> {
+    text.split('\n').map(|z| z.strip_suffix('\r').unwrap_or(z)).collect()
+}
+
+/// Eine Zeile davon (ab 0).
+fn zeile_von(text: &str, z0: usize) -> Option<&str> {
+    text.split('\n').nth(z0).map(|z| z.strip_suffix('\r').unwrap_or(z))
+}
+
+/// Eingefuegter Text bekommt das Zeilenende des Dokuments: in ein
+/// CRLF-Dokument kein nacktes `\n` (die Korrektur "DIM ... anlegen").
+fn mit_zeilenende(dokument: &str, t: &str) -> String {
+    if dokument.contains("\r\n") { t.replace("\r\n", "\n").replace('\n', "\r\n") } else { t.to_string() }
+}
+
 pub fn schnellkorrekturen(text: &str, uri: &str, von: u64, bis: u64) -> Vec<Value> {
     let mut aus = Vec::new();
     for d in diagnose(text, &basis_von(uri)) {
@@ -819,7 +839,7 @@ pub fn schnellkorrekturen(text: &str, uri: &str, von: u64, bis: u64) -> Vec<Valu
             let edits: Vec<Value> = k["aenderungen"].as_array().cloned().unwrap_or_default().iter().map(|a| json!({
                 "range": {"start": {"line": a["zeile"], "character": a["von"]},
                           "end": {"line": a["bis_zeile"], "character": a["bis"]}},
-                "newText": a["text"],
+                "newText": a["text"].as_str().map(|t| mit_zeilenende(text, t)).unwrap_or_default(),
             })).collect();
             let mut aenderung = serde_json::Map::new();
             aenderung.insert(uri.to_string(), Value::Array(edits));
@@ -947,7 +967,7 @@ pub fn vervollstaendigung(text: &str, basis: Option<&Path>, z0: usize, c0: usize
     // Klasse kennt; sonst wie ueberall. Nur mit `basis`: dafuer wird der
     // ganze Text uebersetzt (CODE_COMPLETE ohne basis$ bleibt beim Text).
     if let (Some(basis), Some((a, e))) = (basis, mitglied_stelle(text, z0, c0, false)) {
-        let z: Vec<char> = text.split('\n').nth(z0).unwrap_or("").chars().collect();
+        let z: Vec<char> = zeile_von(text, z0).unwrap_or("").chars().collect();
         let pl: String = z[a..c0.min(z.len())].iter().collect::<String>().to_lowercase();
         if let Some((_, defs)) = namensraum_mitglieder(text, basis, &wort_vor_punkt(&z, a)) {
             return defs.iter().filter(|d| d.name.to_lowercase().starts_with(&pl)).map(|d| {
@@ -957,7 +977,7 @@ pub fn vervollstaendigung(text: &str, basis: Option<&Path>, z0: usize, c0: usize
             }).collect();
         }
         if let Some(fund) = mitglied_fund(text, basis, z0, a, e) {
-            let z: Vec<char> = text.split('\n').nth(z0).unwrap_or("").chars().collect();
+            let z: Vec<char> = zeile_von(text, z0).unwrap_or("").chars().collect();
             let pl: String = z[a..c0.min(z.len())].iter().collect::<String>().to_lowercase();
             let namen = quell_namen(text, basis, &fund);
             return fund.mitglieder.iter()
@@ -975,7 +995,7 @@ pub fn vervollstaendigung(text: &str, basis: Option<&Path>, z0: usize, c0: usize
     // dorthin. Sonst nahm `DIM w AS GUI_WIN` den ersten passenden Befehl in
     // der Reihenfolge des Index, und ein neuer Befehl GUI_WINDOW_RTL schob
     // sich vor den Typ GUI_WINDOW.
-    let zeile: Vec<char> = text.split('\n').nth(z0).unwrap_or("").chars().collect();
+    let zeile: Vec<char> = zeile_von(text, z0).unwrap_or("").chars().collect();
     let davor: String = zeile[..anfang.min(zeile.len())].iter().collect();
     if hinter_as(&davor) { return typ_vorschlaege(text, &pl); }
     let mut gesehen: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -1082,7 +1102,7 @@ pub fn hover(text: &str, basis: Option<&Path>, z0: usize, c0: usize) -> Option<V
 /// `ganz` = das ganze Wort (Hover), sonst nur bis zur Marke (Vervollstaendigung).
 /// Vor dem Punkt muss ein Name, `)` oder `]` stehen -- `1.5` ist keins.
 fn mitglied_stelle(text: &str, z0: usize, c0: usize, ganz: bool) -> Option<(usize, usize)> {
-    let z: Vec<char> = text.split('\n').nth(z0)?.chars().collect();
+    let z: Vec<char> = zeile_von(text, z0)?.chars().collect();
     // Ersetzt wird immer das ganze Wort, auch rechts der Marke -- sonst
     // haengte die Marke vor dem Rest und hiesse anders.
     let (_, wa, e) = symbole::wort_bei(text, z0, c0);
@@ -1145,7 +1165,7 @@ fn namensraum_mitglieder(text: &str, basis: &Path, alias: &str) -> Option<(Strin
         .filter(|(_, a)| a.eq_ignore_ascii_case(alias)).map(|(d, _)| d.clone()).collect();
     if dateien.is_empty() { return None; }
     let bereiche = symbole::bereiche(&quelle);
-    let zeilen: Vec<&str> = quelle.split('\n').collect();
+    let zeilen: Vec<&str> = zeilen_von(&quelle);
     let mut gesehen = std::collections::HashSet::new();
     let defs = symbole::definitionen(&quelle).into_iter().filter(|d| {
         let aus_raum = herkunft.get(d.zeile.saturating_sub(1)).map(|h| dateien.contains(&h.datei)).unwrap_or(false);
@@ -1161,7 +1181,7 @@ fn namensraum_mitglieder(text: &str, basis: &Path, alias: &str) -> Option<(Strin
 /// Hover auf `kern.Name`: die Definition im Namensraum.
 fn namensraum_hover(text: &str, basis: &Path, z0: usize, c0: usize, wort: &str) -> Option<String> {
     let (a, _) = mitglied_stelle(text, z0, c0, true)?;
-    let z: Vec<char> = text.split('\n').nth(z0)?.chars().collect();
+    let z: Vec<char> = zeile_von(text, z0)?.chars().collect();
     let alias = wort_vor_punkt(&z, a);
     let (quelle, defs) = namensraum_mitglieder(text, basis, &alias)?;
     let Some(d) = defs.iter().find(|d| d.name.eq_ignore_ascii_case(wort)) else {
@@ -1249,7 +1269,7 @@ fn typ_hinter_as(stueck: &str) -> String {
 pub fn klassen_struktur(quelle: &str) -> Value {
     static BASIS: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let basis_re = BASIS.get_or_init(|| regex::Regex::new(r"(?i)\bEXTENDS\s+([A-Za-z_][A-Za-z0-9_.]*)").expect("Regex"));
-    let zeilen: Vec<&str> = quelle.split('\n').collect();
+    let zeilen: Vec<&str> = zeilen_von(&quelle);
     let bereiche = symbole::bereiche(quelle);
     let alle = symbole::definitionen(quelle);
     let mut aus = Vec::new();
@@ -1810,6 +1830,19 @@ WEND";
         // Auf oberster Ebene gibt es nur die eine.
         let k = korrekturen("x = 1", 0, 0, 1, "'x' wird hier beschrieben, aber nirgends im Programm mit DIM oder CONST angelegt.");
         assert_eq!(k.len(), 1);
+    }
+
+    #[test]
+    fn crlf_markiert_wie_lf_und_fuegt_crlf_ein() {
+        // Bericht 3, G2: derselbe Fehler, dieselbe Stelle -- mit LF und CRLF.
+        let basis = std::path::Path::new(".");
+        let lf = diagnose("DIM a AS INTEGER\nPRINT 1 +", basis);
+        let crlf = diagnose("DIM a AS INTEGER\r\nPRINT 1 +", basis);
+        assert!(!lf.is_empty());
+        assert_eq!(lf[0]["range"], crlf[0]["range"]);
+        assert_eq!(mit_zeilenende("a\r\nb", "DIM x AS INTEGER\n"), "DIM x AS INTEGER\r\n");
+        assert_eq!(mit_zeilenende("a\nb", "DIM x AS INTEGER\n"), "DIM x AS INTEGER\n");
+        assert_eq!(zeilen_von("a\r\nb\r\n"), vec!["a", "b", ""]);
     }
 
     #[test]

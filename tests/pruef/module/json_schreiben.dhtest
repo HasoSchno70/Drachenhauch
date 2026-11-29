@@ -132,7 +132,7 @@ IMPORT "json"
 DIM h AS JSON_HANDLE : h = JSON_PARSE("{""a"":1}")
 DIM x AS JSON_HANDLE : x = JSON_GET_JSON(h, "b.c")
 --- fehler
-JSON_GET_JSON: Pfad 'b.c' nicht aufloesbar
+JSON_GET_JSON: Pfad 'b.c' gibt es nicht -- vorher mit JSON_HAS fragen
 
 === sich selbst einhaengen geht
 ' Quelle und Ziel duerfen dasselbe Handle sein (RefCell-Falle).

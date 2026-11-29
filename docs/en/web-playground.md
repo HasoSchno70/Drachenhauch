@@ -140,7 +140,7 @@ Checked in the browser:
 
 | | |
 |---|---|
-| Schedule driven by `AUDIO_MUSIC_POSITION` | runs in real time |
+| Schedule driven by `AUDIO_MUSIC_GET_POSITION` | runs in real time — formerly `AUDIO_MUSIC_POSITION` |
 | Tracker module (261 KB `.mod`) | is played, **audible** (after the first click) |
 | Spectrum bars, sine scroller, logo | complete |
 | Scene jumps with the number keys | work |

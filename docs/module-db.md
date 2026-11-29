@@ -23,7 +23,7 @@ IMPORT "db"
 | `DB_IS_NULL(r, idx)` | BOOLEAN | steht in dieser Spalte NULL? |
 | `DB_COL_COUNT(r)` | INTEGER | Anzahl der Spalten im Ergebnis |
 | `DB_COL_NAME(r, idx)` | STRING | Name der Spalte (Index ab 0) |
-| `DB_CLOSE_RESULT(r)` | — | Ergebnis freigeben, wenn man es nicht zu Ende liest |
+| `DB_RESULT_FREE(r)` | — | Ergebnis freigeben, wenn man es nicht zu Ende liest — bisher `DB_CLOSE_RESULT` |
 | `DB_LAST_ROWID(conn)` | INTEGER | Kennung der zuletzt eingefuegten Zeile (SQLite rowid, MySQL `AUTO_INCREMENT`, PostgreSQL `lastval()`) |
 | `DB_KIND$(conn)` | STRING | welche Datenbank: `sqlite`, `postgres` oder `mysql` |
 | `DB_PING(conn)` | BOOLEAN | steht die Verbindung noch? (eine Datei immer; ein Server antwortet in 5 s oder nicht) |

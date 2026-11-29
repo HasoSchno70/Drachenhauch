@@ -441,3 +441,45 @@ sagt es TRUE zeigt die zeile TRUE
 englisch TRUE
 auch die werkzeuge TRUE
 hilfe TRUE TRUE TRUE
+
+=== die schalter haben englische zweitnamen
+' Bericht 3, G1: deutsche Schalter (--bilder, --pruefen, --schnell ...) neben
+' englischen (--filter, --stoppable). Die deutschen bleiben, jeder hat einen
+' englischen Zweitnamen.
+IMPORT "helfer.dh"
+WRITEALL("a.dh", !"print 1\n")
+dlStarten(["fmt", "--check", CWD$() + "/a.dh"])
+PRINT "fmt --check: "; dlCode; " "; (dlText$("a.dh") = !"print 1\n")
+WRITEALL("ok.dhtest", !"=== eins\nPRINT 1\n--- erwartet\n1\n")
+dlStarten(["test", "--quick", "--timeout", "60", CWD$() + "/ok.dhtest"])
+PRINT "test --quick --timeout: "; dlCode
+WRITEALL("b.dh", !"PRINT 2\n")
+dlStarten(["run", "--frames", "1", CWD$() + "/b.dh"])
+PRINT "run --frames: "; dlCode; " "; TRIM$(dlAus)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- erwartet
+fmt --check: 1 TRUE
+test --quick --timeout: 0
+run --frames: 0 2
+
+=== werkzeugzeilen sprechen englisch und nennen den unterbefehl
+' Bericht 3, G1: "dhrt test: '...' gibt es nicht", "run --bilder: erwartet
+' eine Zahl" blieben unter DHRT_LANG=en deutsch, und `dhrt bild x y abc`
+' nahm still 90 Bilder.
+IMPORT "helfer.dh"
+dlStarten(["test", CWD$() + "/gibtsnicht"])
+PRINT INSTR(dlErr, "dhrt test: '") >= 0; " "; INSTR(dlErr, "' does not exist") >= 0
+dlStarten(["run", "--frames", "abc", "x.dh"])
+PRINT dlCode; " "; TRIM$(dlErr)
+WRITEALL("b.dh", !"PRINT 2\n")
+dlStarten(["bild", CWD$() + "/b.dh", "b.png", "abc"])
+PRINT dlCode; " "; TRIM$(dlErr)
+--- umgebung
+DHRT_LANG=en
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- erwartet
+TRUE TRUE
+2 dhrt run: --frames expected a number
+2 dhrt bild: the frame count is a whole number, not 'abc'

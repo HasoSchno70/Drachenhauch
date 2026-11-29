@@ -243,7 +243,7 @@ erwartet INTEGER, erhalten STRING
 DIM m AS MAP OF INTEGER
 PRINT m["weg"]
 --- fehler
-Schluessel 'weg' nicht in der MAP -- vorher mit MAP_HAS(m, "weg") fragen oder MAP_GET_OR(m, "weg", vorgabe) nehmen
+Schluessel 'weg' gibt es nicht in der MAP -- vorher mit MAP_HAS(m, "weg") fragen oder MAP_GET_OR(m, "weg", vorgabe) nehmen
 
 === ein feld ohne groesse ist leer statt nil
 DIM a AS ARRAY OF INTEGER
@@ -995,7 +995,7 @@ Felder zaehlen ab 0: DIM a[3] hat a[0] bis a[2]
 DIM a[3] AS INTEGER
 PRINT a[99]
 --- fehler
-Index 99 ausserhalb [0..2] in Dimension 1
+Index 99 ausserhalb [0..2]
 
 === eine taste als buchstabe
 ' Bis 2026.27 ein Fehler mit dem Hinweis auf KEY_A -- seither meint ein

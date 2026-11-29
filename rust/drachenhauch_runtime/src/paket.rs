@@ -416,7 +416,7 @@ pub fn main(args: &[String]) -> ExitCode {
     let mut args = args;
     if args.first().map(String::as_str) == Some("-C") {
         let Some(ordner) = args.get(1) else {
-            eprintln!("dhrt paket: -C braucht einen Ordner");
+            eprintln!("{}", crate::meldung::t("dhrt paket: -C braucht einen Ordner"));
             return ExitCode::from(1);
         };
         if let Err(e) = std::env::set_current_dir(ordner) {

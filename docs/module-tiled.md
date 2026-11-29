@@ -69,7 +69,7 @@ IMPORT "tiled"
 | `TILED_TILESET_FIRSTGID(m, idx)` | INTEGER | erste GID dieses Tilesets -- damit ordnet man eine GID ihrem Tileset zu |
 | `TILED_FILL_RECT(m, layer_idx, tx, ty, w, h, gid)` | INTEGER | Rechteck mit einer GID füllen; liefert die Zahl geänderter Kacheln |
 | `TILED_REPLACE(m, layer_idx, from_gid, to_gid)` | INTEGER | jede GID `from_gid` durch `to_gid` ersetzen — Tileset tauschen ohne Schleife |
-| `TILED_COUNT_GID(m, layer_idx, gid)` | INTEGER | wie oft kommt diese GID in der Ebene vor? |
+| `TILED_GID_COUNT(m, layer_idx, gid)` | INTEGER | wie oft kommt diese GID in der Ebene vor? — bisher `TILED_COUNT_GID` |
 | `TILED_FLOOD_FILL(m, layer_idx, tx, ty, gid)` | INTEGER | Farbeimer: die zusammenhängende Fläche ab `(tx,ty)` umfärben |
 
 ## Karten anlegen und speichern
@@ -86,7 +86,7 @@ IMPORT "tiled"
 | `TILED_TILE_REMOVE_PROP(m, gid, key$)` | — | Eigenschaft einer Kachel entfernen |
 | `TILED_OBJECT_SET_PROP(m, layer$, idx, key$, value)` | — | Eigenschaft eines Objekts setzen |
 | `TILED_OBJECT_REMOVE_PROP(m, layer$, idx, key$)` | — | Eigenschaft eines Objekts entfernen |
-| `TILED_REMOVE_OBJECT(m, layer$, idx)` | — | ein Objekt entfernen |
+| `TILED_OBJECT_REMOVE(m, layer$, idx)` | — | ein Objekt entfernen — bisher `TILED_REMOVE_OBJECT` |
 | `TILED_OBJECT_SET_NAME(m, layer$, idx, name$)` | — | ein Objekt umbenennen |
 | `TILED_OBJECT_SET_TYPE(m, layer$, idx, type$)` | — | seinen Typ aendern |
 | `TILED_OBJECT_SET_RECT(m, layer$, idx, x, y, w, h)` | — | Lage und Groesse aendern |
@@ -184,8 +184,8 @@ Tippfehler in der Groesse nicht den Speicher frisst.
 | `TILED_LAYER_RENAME(m, idx, name$)` | — | eine Ebene umbenennen |
 | `TILED_LAYER_VISIBLE(m, idx)` | BOOLEAN | ist die Ebene eingeblendet? |
 | `TILED_LAYER_SET_VISIBLE(m, idx, on)` | — | Ebene ein- oder ausblenden |
-| `TILED_REMOVE_LAYER(m, idx)` | — | eine Ebene entfernen |
-| `TILED_MOVE_LAYER(m, from, to)` | — | eine Ebene an eine andere Stelle setzen |
+| `TILED_LAYER_REMOVE(m, idx)` | — | eine Ebene entfernen — bisher `TILED_REMOVE_LAYER` |
+| `TILED_LAYER_MOVE(m, from, to)` | — | eine Ebene an eine andere Stelle setzen — bisher `TILED_MOVE_LAYER` |
 
 Die Sichtbarkeit ist **nicht nur Anzeige** -- Tiled speichert sie in der Datei.
 Ohne `TILED_LAYER_SET_VISIBLE` liess sich eine ausgeblendete Ebene also gar nicht

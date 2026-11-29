@@ -31,9 +31,9 @@ END TRY
 DHRT_JIT=aus
 --- erwartet
 5 7 31
-Index 0 ausserhalb [1..31] in Dimension 1
-Index 32 ausserhalb [1..31] in Dimension 1
-Index 3 ausserhalb [0..2] in Dimension 1 -- Felder zaehlen ab 0: DIM a[3] hat a[0] bis a[2]
+Index 0 ausserhalb [1..31]
+Index 32 ausserhalb [1..31]
+Index 3 ausserhalb [0..2] -- Felder zaehlen ab 0: DIM a[3] hat a[0] bis a[2]
 
 === lesen und schreiben an beiden raendern (maschinencode)
 DIM tage[1 TO 31] AS INTEGER
@@ -60,9 +60,9 @@ END TRY
 DHRT_JIT=immer
 --- erwartet
 5 7 31
-Index 0 ausserhalb [1..31] in Dimension 1
-Index 32 ausserhalb [1..31] in Dimension 1
-Index 3 ausserhalb [0..2] in Dimension 1 -- Felder zaehlen ab 0: DIM a[3] hat a[0] bis a[2]
+Index 0 ausserhalb [1..31]
+Index 32 ausserhalb [1..31]
+Index 3 ausserhalb [0..2] -- Felder zaehlen ab 0: DIM a[3] hat a[0] bis a[2]
 
 === zwei dimensionen negativ und gemischt
 DIM f[-2 TO 2, -1 TO 1] AS STRING
@@ -709,8 +709,8 @@ DHRT_JIT_STATS=1
 --- erwartet
 1001000
 -19.0 23.0
-Index 1001 ausserhalb [1..1000] in Dimension 1
-Index 0 ausserhalb [1..1000] in Dimension 1
+Index 1001 ausserhalb [1..1000]
+Index 0 ausserhalb [1..1000]
 --- stderr
 jit: 0 Funktionen, 6 Schleifen, 4 Schleifenlaeufe
 jit: 2 mal mitten in einer Schleife ausgestiegen
@@ -737,7 +737,7 @@ DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
 2 26
-Index 0 ausserhalb [1..5] in Dimension 1
+Index 0 ausserhalb [1..5]
 --- stderr
 jit: 1 Funktionen, 1 Schleifen, 1 Schleifenlaeufe
 

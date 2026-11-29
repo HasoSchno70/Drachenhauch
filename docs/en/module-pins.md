@@ -172,8 +172,8 @@ I2C_CLOSE(bus)
 | `SPI_TRANSFER(spi, data)` | Sends bytes and returns what came back at the same time — SPI always exchanges |
 | `SPI_WRITE(spi, data)` | Sends bytes, the answer is dropped |
 | `SPI_READ(spi, count)` | Sends zeros and returns the answer |
-| `SPI_SPEED(spi, clock_hz)` | Changes the clock |
-| `SPI_MODE(spi, mode)` | Changes the mode (0–3, clock polarity and phase) |
+| `SPI_SET_SPEED(spi, clock_hz)` | Changes the clock — formerly `SPI_SPEED` |
+| `SPI_SET_MODE(spi, mode)` | Changes the mode (0–3, clock polarity and phase) — formerly `SPI_MODE` |
 
 ### An analogue-to-digital converter (MCP3008)
 

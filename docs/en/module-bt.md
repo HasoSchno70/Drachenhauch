@@ -26,7 +26,7 @@ On Windows this works with the built-in BT stack from Win 10 onwards — the Blu
 | `BT_SCAN(timeout_s)` | STRING (multi-line `addr|name|rssi`), 0..300s | search for devices in range |
 | `BT_SCAN_MS(timeout_ms)` | ARRAY OF STRING, per device `addr|name|rssi` | the same search, the duration in milliseconds, the result as an array |
 | `BT_CONNECT(address$)` | BT_HANDLE | establish a connection to a device |
-| `BT_DISCONNECT(handle)` | — | disconnect |
+| `BT_CLOSE(handle)` | — | disconnect — formerly `BT_DISCONNECT` |
 | `BT_IS_CONNECTED(handle)` | BOOLEAN | is the connection still up? |
 | `BT_SERVICES(handle)` | STRING (multi-line UUIDs) | which services does the device offer? |
 | `BT_SERVICE_UUIDS(handle)` | ARRAY OF STRING | the same list as an array |

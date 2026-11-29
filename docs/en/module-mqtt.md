@@ -29,7 +29,7 @@ message that must arrive (a command that stops a motor).
 |---|---|---|
 | `MQTT_CONNECT(host$, port, client_id$[, keepalive_s[, user$[, pass$]]])` | MQTT_HANDLE | establish the connection to the broker (`keepalive_s` default 60); `mqtts://host` connects encrypted |
 | `MQTT_TLS_CA(path$)` | — | your own CA (PEM file) for every following `mqtts://`, `wss://` and `https://` connection (new name `NET_SET_TLS_CA`); `""` = the public roots again |
-| `MQTT_DISCONNECT(handle)` | — | close the connection |
+| `MQTT_CLOSE(handle)` | — | close the connection — formerly `MQTT_DISCONNECT` |
 | `MQTT_IS_CONNECTED(handle)` | BOOLEAN | is the connection still up? |
 | `MQTT_PUBLISH(handle, topic$, payload$[, retain[, qos]])` | BOOLEAN | send a message to a topic; with `retain` the broker keeps it for later subscribers, `qos` 0 or 1. FALSE if the connection is gone The payload may be a BUFFER. |
 | `MQTT_SUBSCRIBE(handle, topic$[, qos])` | BOOLEAN | subscribe to a topic -- incoming messages are then fetched by `MQTT_UPDATE`; `qos` 0 or 1. FALSE if the connection is gone |
@@ -38,9 +38,9 @@ message that must arrive (a command that stops a motor).
 | `MQTT_FLUSH(handle[, ms])` | BOOLEAN | wait until all QoS 1 messages are acknowledged (default 2000 ms); FALSE when the time is up |
 | `MQTT_WILL(topic$, content$[, retain])` | — | the **last will** for the next `MQTT_CONNECT`: if the connection breaks without a disconnect, the broker publishes this message |
 | `MQTT_UPDATE(handle)` | — | **call once per frame**: reads in received messages and keeps the connection alive with PINGREQ |
-| `MQTT_NEXT_MESSAGE(handle)` | BOOLEAN | advance by one message; FALSE when the queue is empty |
-| `MQTT_MESSAGE_TOPIC(handle)` | STRING | topic of the current message |
-| `MQTT_MESSAGE_PAYLOAD(handle)` | STRING | content of the current message |
+| `MQTT_NEXT(handle)` | BOOLEAN | advance by one message; FALSE when the queue is empty — formerly `MQTT_NEXT_MESSAGE` |
+| `MQTT_TOPIC$(handle)` | STRING | topic of the current message — formerly `MQTT_MESSAGE_TOPIC` |
+| `MQTT_MESSAGE$(handle)` | STRING | content of the current message — formerly `MQTT_MESSAGE_PAYLOAD` |
 
 `keepalive_s` (default 60) is the MQTT keepalive interval in seconds —
 `MQTT_UPDATE` automatically sends a PINGREQ as soon as more than half of

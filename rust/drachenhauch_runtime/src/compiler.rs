@@ -864,6 +864,9 @@ pub(crate) fn modul_von_builtin(name: &str) -> Option<String> {
 enum ZweitZiel { Alle, Nur(&'static [&'static str]) }
 const DATEI_P: &[&str] = &["appendfile", "file_append", "basename", "path_base", "dirname", "path_dir", "fileexists", "file_exists"];
 const ANZAHL_N: &[&str] = &["left$", "right$", "mid$", "repeat$", "space$", "serial_read", "serial_read_bytes", "usb_read", "usb_read_bytes"];
+/// Die GENTEX-Familie hiess halb `width, height`, halb `w, h` (Bericht 3, G5).
+const GENTEX: &[&str] = &["gentex_color", "gentex_checked", "gentex_gradient", "gentex_perlin",
+    "gentex_cellular", "gentex_gradient_box", "gentex_noise", "gentex_radial"];
 const ZAHL_V: &[&str] = &["abs", "clamp", "clamp01", "flt", "int", "remap", "sign", "sqr", "wrap", "str$"];
 const PARAM_ZWEITNAMEN: &[(&str, &str, ZweitZiel)] = &[
     ("p", "path", ZweitZiel::Alle), ("path", "p", ZweitZiel::Nur(DATEI_P)),
@@ -878,6 +881,8 @@ const PARAM_ZWEITNAMEN: &[(&str, &str, ZweitZiel)] = &[
     ("flag", "on", ZweitZiel::Alle), ("on", "flag", ZweitZiel::Alle),
     ("bind", "bind_addr", ZweitZiel::Alle),
     ("wdg", "widget", ZweitZiel::Alle),
+    ("w", "width", ZweitZiel::Nur(GENTEX)), ("width", "w", ZweitZiel::Nur(GENTEX)),
+    ("h", "height", ZweitZiel::Nur(GENTEX)), ("height", "h", ZweitZiel::Nur(GENTEX)),
     // AUDIO_SFX hiess "atk, sus, dec, vib_d, vib_s" -- "sus" ist dort eine
     // Zeit, bei AUDIO_NOTE ein Pegel (Bericht A8.6); die alten Namen bleiben.
     ("atk", "attack_ms", ZweitZiel::Alle), ("sus", "sustain_ms", ZweitZiel::Alle),

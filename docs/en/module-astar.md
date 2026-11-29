@@ -20,7 +20,7 @@ IMPORT "astar"
 | `ASTAR_SET_HEURISTIC(g, name$)` | `"manhattan"` \| `"euclid"` \| `"chebyshev"` |
 | `ASTAR_SET_DIAGONAL_COST(g, cost)` | default `√2` ≈ 1.414 |
 | `ASTAR_FIND(g, sx, sy, ex, ey)` | BOOLEAN — `TRUE` if a path was found |
-| `ASTAR_PATH_LEN(g)` | INTEGER — `0` if there is no path |
+| `ASTAR_PATH_COUNT(g)` | INTEGER — `0` if there is no path — formerly `ASTAR_PATH_LEN` |
 | `ASTAR_PATH_X(g, idx)` / `ASTAR_PATH_Y(g, idx)` | INTEGER — tile coordinate of the waypoint (0 = start) |
 | `ASTAR_PATH_COST(g)` | FLOAT — total cost |
 | `ASTAR_CLEAR_PATH(g)` | delete only the path data, walls stay |

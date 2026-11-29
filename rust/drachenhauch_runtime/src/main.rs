@@ -394,18 +394,18 @@ dhrt -- the Drachenhauch runtime
 
   dhrt <file.dh>               run a program (like `run`)
   dhrt run <file.dh> [-- ...]  run; everything after `--` belongs to the program
-  dhrt run --bilder N <file.dh>  end by itself after N frames (headless checks)
+  dhrt run --frames N <file.dh>  end by itself after N frames (headless checks)
   dhrt test [path ...]         find and run check programs
-                               (--schnell without slow collections, --filter TEXT)
-  dhrt aufnehmen <program.dh> <collection.dhtest> [\"case\"] [--bilder N]
+                               (--quick without slow collections, --filter TEXT)
+  dhrt aufnehmen <program.dh> <collection.dhtest> [\"case\"] [--frames N]
                                record operation and append it as a check case
   dhrt fmt <file ...>          write keywords in capitals
-                               (--einruecken also fixes the indentation,
-                                --pruefen does not write, only reports)
+                               (--indent also fixes the indentation,
+                                --check does not write, only reports)
   dhrt --check <file.dh> ...   only compile and report problems as JSON
   dhrt --export <file.dh> [target]  bundle into a stand-alone .exe, with the
-                               smallest runtime that lacks nothing (--voll: the whole one,
-                               --mit-daten: take SQLite databases along too)
+                               smallest runtime that lacks nothing (--full: the whole one,
+                               --with-data: take SQLite databases along too)
   dhrt debug <file.dh>         debug session (JSON protocol, for the editor)
   dhrt profile <file.dh>       measure the run time per line
   dhrt lsp                     language server (LSP over stdin/stdout, for VS Code)
@@ -552,9 +552,9 @@ fn main() -> ExitCode {
         }
         // `dhrt fmt [--pruefen] <datei ...>` -- Einrueckung richten.
         if raw.len() >= 2 && raw[1] == "fmt" {
-            let nur_pruefen = raw[2..].iter().any(|a| a == "--pruefen");
-            let einruecken = raw[2..].iter().any(|a| a == "--einruecken");
-            let schreibweise = raw[2..].iter().any(|a| a == "--schreibweise");
+            let nur_pruefen = raw[2..].iter().any(|a| crate::argument::schalter_ist(a, "--pruefen"));
+            let einruecken = raw[2..].iter().any(|a| crate::argument::schalter_ist(a, "--einruecken"));
+            let schreibweise = raw[2..].iter().any(|a| crate::argument::schalter_ist(a, "--schreibweise"));
             let dateien: Vec<String> = raw[2..].iter()
                 .filter(|a| !a.starts_with("--")).cloned().collect();
             return fmt_main(&dateien, nur_pruefen, einruecken, schreibweise);
@@ -605,11 +605,11 @@ fn main() -> ExitCode {
             // hier. Ein Programm, das QUITREQUESTED gar nicht fragt, laeuft
             // weiter -- genau daran erkennt man es.
             let mut i = 2;
-            while i < raw.len() && raw[i] == "--bilder" {
+            while i < raw.len() && crate::argument::schalter_ist(&raw[i], "--bilder") {
                 match raw.get(i + 1).and_then(|s| s.parse::<u32>().ok()) {
                     Some(n) => std::env::set_var("DHRT_FRAMES", n.to_string()),
                     None => {
-                        eprintln!("run --bilder: erwartet eine Zahl");
+                        eprintln!("{}", crate::meldung::t("dhrt run: --bilder erwartet eine Zahl"));
                         return ExitCode::from(2);
                     }
                 }
@@ -632,7 +632,18 @@ fn main() -> ExitCode {
         // gestartetes Spiel nicht nach N Bildern stirbt. Als eigener Befehl
         // ist es auch die ehrlichere Form: wer ein Bild will, sagt das.
         if raw.len() >= 4 && raw[1] == "bild" {
-            let bilder = raw.get(4).and_then(|s| s.parse::<u32>().ok()).unwrap_or(90);
+            // Eine Bildzahl, die keine ist, meldet sich wie bei `run --bilder`
+            // -- bis 2026.54 nahm `dhrt bild x y abc` still 90 (Bericht 3, G1).
+            let bilder = match raw.get(4) {
+                None => 90,
+                Some(s) => match s.parse::<u32>() {
+                    Ok(n) => n,
+                    Err(_) => {
+                        eprintln!("{}", crate::meldung::t(&format!("dhrt bild: die Bildzahl ist eine ganze Zahl, nicht '{}'", s)));
+                        return ExitCode::from(2);
+                    }
+                },
+            };
             std::env::set_var("DHRT_FRAMES", bilder.to_string());
             // Ein relatives Ziel liegt neben der Quelle (dhrt bild wechselt
             // dorthin); DHRT_SCREENSHOT selbst gilt vom Startort aus.
@@ -683,7 +694,7 @@ fn main() -> ExitCode {
             setze_programm_args(&raw);
             match raw[2..].iter().find(|a| !a.starts_with("--")) {
                 Some(p) => return profile_main(p, stoppable),
-                None => { eprintln!("profile: keine Datei angegeben"); return ExitCode::from(1); }
+                None => { eprintln!("{}", crate::meldung::t("dhrt profile: keine Datei angegeben")); return ExitCode::from(1); }
             }
         }
         // Stufe B (Phase 3c): `dhrt debug datei.dh` -- interaktiver Debugger ueber
@@ -699,11 +710,11 @@ fn main() -> ExitCode {
             // `--mit-daten` darf an beliebiger Stelle stehen und ist KEIN
             // Ausgabeverzeichnis -- sonst landete das Bundle in einem Ordner
             // namens "--mit-daten".
-            let mit_daten = raw.iter().any(|a| a == "--mit-daten");
+            let mit_daten = raw.iter().any(|a| crate::argument::schalter_ist(a, "--mit-daten"));
             // Seit 2026.52 schlank von selbst: die kleinste Laufzeit, der
             // nichts fehlt ("Hallo Welt" brachte sonst 45 MB mit). `--voll`
             // nimmt die ganze, `--schlank` bleibt erlaubt.
-            let schlank = !raw.iter().any(|a| a == "--voll");
+            let schlank = !raw.iter().any(|a| crate::argument::schalter_ist(a, "--voll"));
             let out = raw.iter().skip(3).find(|a| !a.starts_with("--")).map(|s| s.as_str());
             return export_main(&raw[2], out, mit_daten, schlank);
         }
@@ -1083,7 +1094,7 @@ fn formatiere(quelle: &str, einruecken: bool, einheit: &str) -> Option<String> {
 /// (`schreibweise.rs`) -- nur, was in der Datei selbst angelegt ist.
 fn fmt_main(dateien: &[String], nur_pruefen: bool, einruecken: bool, schreibweise: bool) -> ExitCode {
     if dateien.is_empty() {
-        eprintln!("{} dhrt fmt [--pruefen] [--einruecken] [--schreibweise] <{}>", meldung::wort("Aufruf:", "Usage:"), meldung::wort("datei.dh ...", "file.dh ..."));
+        eprintln!("{} dhrt fmt {} <{}>", meldung::wort("Aufruf:", "Usage:"), meldung::wort("[--pruefen] [--einruecken] [--schreibweise]", "[--check] [--indent] [--spelling]"), meldung::wort("datei.dh ...", "file.dh ..."));
         return ExitCode::from(2);
     }
     let mut geaendert = 0usize;
@@ -1720,13 +1731,13 @@ fn test_main(args: &[String]) -> ExitCode {
     let mut i = 0;
     while i < args.len() {
         if args[i] == "--filter" && i + 1 < args.len() { filter = Some(args[i + 1].clone()); i += 2; continue; }
-        if args[i] == "--fall" && i + 1 < args.len() { filter = Some(args[i + 1].clone()); genau = true; i += 2; continue; }
-        if args[i] == "--schnell" { schnell = true; i += 1; continue; }
-        if args[i] == "--zeitgrenze" && i + 1 < args.len() {
+        if crate::argument::schalter_ist(&args[i], "--fall") && i + 1 < args.len() { filter = Some(args[i + 1].clone()); genau = true; i += 2; continue; }
+        if crate::argument::schalter_ist(&args[i], "--schnell") { schnell = true; i += 1; continue; }
+        if crate::argument::schalter_ist(&args[i], "--zeitgrenze") && i + 1 < args.len() {
             match args[i + 1].parse::<u64>() {
                 Ok(0) => grenze = None,
                 Ok(n) => grenze = Some(n),
-                Err(_) => { eprintln!("dhrt test: --zeitgrenze braucht ganze Sekunden (0 = ohne), nicht '{}'", args[i + 1]); return ExitCode::from(2); }
+                Err(_) => { eprintln!("{}", crate::meldung::t(&format!("dhrt test: --zeitgrenze braucht ganze Sekunden (0 = ohne), nicht '{}'", args[i + 1]))); return ExitCode::from(2); }
             }
             i += 2; continue;
         }
@@ -1745,7 +1756,7 @@ fn test_main(args: &[String]) -> ExitCode {
             // so heisst -- wer sie hinschreibt, meint sie.
             dateien.push(p.to_path_buf());
         } else {
-            eprintln!("dhrt test: '{}' gibt es nicht", z);
+            eprintln!("{}", crate::meldung::t(&format!("dhrt test: '{}' gibt es nicht", z)));
             return ExitCode::from(2);
         }
     }

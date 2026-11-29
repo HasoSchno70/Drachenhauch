@@ -92,7 +92,7 @@ NEXT
 IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 --- erwartet
 p.dh:1: Runtime error: BUFFER_NEW: size -1 is negative
-p.dh:1: Runtime error: MAPGET: key 'x' is not in the map
+p.dh:1: Runtime error: MAPGET: there is no key 'x' -- ask first with MAP_HAS or use MAP_GET_OR
 p.dh:1: Runtime error: ARRAY_POP: the array is empty
 p.dh:1: Runtime error: FORMAT$: unknown specifier %q
 p.dh:1: Compile error: REPEAT$: expected 2 argument(s), got 1 -- usage: REPEAT$(s, n)

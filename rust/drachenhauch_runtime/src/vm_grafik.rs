@@ -1840,7 +1840,7 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "input_held" | "input_pressed" | "input_released" => {
-                let action = gs(a, 0, "INPUT")?.to_lowercase();
+                let action = gs(a, 0, &name.to_uppercase())?.to_lowercase();
                 let keys = self.input_state.actions.get(&action)
                     .ok_or_else(|| format!("{}: Action '{}' nicht gebunden", name.to_uppercase(), action))?;
                 let (cur, prev) = (&self.input_state.cur, &self.input_state.prev);

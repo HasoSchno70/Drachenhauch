@@ -49,8 +49,8 @@ END IF
 
 | Funktion | Wirkung |
 |---|---|
-| `LEADERBOARD_SUBMIT(board$, name$, score[, best_low])` → BOOLEAN | Score einreichen; `best_low` = TRUE für "kleiner ist besser" (z. B. Speedrun-Zeiten), Standard FALSE = "größer ist besser". Liefert TRUE, wenn es ein neuer Bestwert war |
-| `LEADERBOARD_FETCH(board$, n[, ascending])` → ARRAY OF TUPLE | Die besten `n` Einträge als `(name$, score)`-Tupel, sortiert (Standard absteigend) |
+| `CLOUD_LEADERBOARD_SUBMIT(board$, name$, score[, best_low])` → BOOLEAN | Score einreichen; `best_low` = TRUE für "kleiner ist besser" (z. B. Speedrun-Zeiten), Standard FALSE = "größer ist besser". Liefert TRUE, wenn es ein neuer Bestwert war — bisher `LEADERBOARD_SUBMIT` |
+| `CLOUD_LEADERBOARD_FETCH(board$, n[, ascending])` → ARRAY OF TUPLE | Die besten `n` Einträge als `(name$, score)`-Tupel, sortiert (Standard absteigend) — bisher `LEADERBOARD_FETCH` |
 
 Pro `board$` gibt es **einen** Eintrag je `name$` — ein erneutes `SUBMIT`
 überschreibt ihn nur, wenn der neue Wert besser ist (der bisherige Bestwert

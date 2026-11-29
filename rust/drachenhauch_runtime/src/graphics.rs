@@ -8063,10 +8063,13 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     }
     pub fn gesture_drag_x(&self) -> f64 { self.rl.get_gesture_drag_vector().x as f64 }
     pub fn gesture_drag_y(&self) -> f64 { self.rl.get_gesture_drag_vector().y as f64 }
-    pub fn gesture_drag_angle(&self) -> f64 { self.rl.get_gesture_drag_angle() as f64 }
+    /// Winkel in Grad, im Uhrzeigersinn auf dem Schirm wie PIE und ARC
+    /// (Regel 10); raylib zaehlt gegen den Uhrzeigersinn -- bis 2026.54 kam
+    /// ein Zug nach unten als 270 an (Bericht 3, F3).
+    pub fn gesture_drag_angle(&self) -> f64 { crate::argument::uhrzeigersinn(self.rl.get_gesture_drag_angle() as f64) }
     pub fn gesture_pinch_x(&self) -> f64 { self.rl.get_gesture_pinch_vector().x as f64 }
     pub fn gesture_pinch_y(&self) -> f64 { self.rl.get_gesture_pinch_vector().y as f64 }
-    pub fn gesture_pinch_angle(&self) -> f64 { self.rl.get_gesture_pinch_angle() as f64 }
+    pub fn gesture_pinch_angle(&self) -> f64 { crate::argument::uhrzeigersinn(self.rl.get_gesture_pinch_angle() as f64) }
     /// GESTURE_HOLD_TIME(): wie lange wird schon gehalten (Sekunden)?
     pub fn gesture_hold_time(&self) -> f64 { self.rl.get_gesture_hold_duration() as f64 }
 

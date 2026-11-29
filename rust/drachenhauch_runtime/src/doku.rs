@@ -30,7 +30,7 @@ fn re(q: &'static str, zelle: &'static OnceLock<Regex>) -> &'static Regex {
 }
 
 /// Das Repo: von hier aufwaerts der erste Ordner mit `docs/` und dem Index.
-pub fn repo_wurzel() -> Result<PathBuf, String> {
+pub fn repo_wurzel(werkzeug: &str) -> Result<PathBuf, String> {
     let start = std::env::current_dir().map_err(|e| e.to_string())?;
     let mut p: Option<&Path> = Some(&start);
     while let Some(d) = p {
@@ -39,8 +39,10 @@ pub fn repo_wurzel() -> Result<PathBuf, String> {
         }
         p = d.parent();
     }
-    Err("dhrt doku: kein Drachenhauch-Repo ueber dem aktuellen Verzeichnis (docs/ und \
-         daten/builtin_index.json fehlen)".into())
+    // Der Name des fragenden Werkzeugs -- bis 2026.54 meldete auch `dhrt
+    // pruef` "dhrt doku: ..." (Bericht 3, G1).
+    Err(crate::meldung::t(&format!("dhrt {}: kein Drachenhauch-Repo ueber dem aktuellen Verzeichnis (docs/ und \
+         daten/builtin_index.json fehlen)", werkzeug)))
 }
 
 /// Index von der Platte (nicht der eingebettete): wer den Index aendert,
@@ -106,7 +108,9 @@ fn quellen(docs: &Path) -> Vec<PathBuf> {
     alle.retain(|p| !aus.is_match(&p.file_name().unwrap().to_string_lossy()));
     let (vorn, rest): (Vec<PathBuf>, Vec<PathBuf>) = alle.into_iter().partition(|p| {
         let n = p.file_name().unwrap().to_string_lossy().to_string();
-        n.starts_with("module-") || n.starts_with("builtins-")
+        // Die Namensliste nach den Modulseiten: ihre Zeilen sagen nur
+        // "neu fuer alt", die Modulseite sagt, was der Befehl tut.
+        (n.starts_with("module-") || n.starts_with("builtins-")) && n != "builtins-namen.md"
     });
     vorn.into_iter().chain(rest).collect()
 }
@@ -221,6 +225,19 @@ pub fn prosa_sammeln(wurzel: &Path, en: bool) -> Result<BTreeMap<String, String>
             }
         }
     }
+    // Eine Zeile nennt vorn den neuen Namen (Bericht 3, G4) -- der alte
+    // behaelt seinen Hover-Text: den des neuen, ohne das angehaengte
+    // "— bisher ALT". Vor dem Buch, damit der Text aus dem Handbuch gewinnt.
+    static BISHER: OnceLock<Regex> = OnceLock::new();
+    let bisher = re(r"\s+[—–-]+\s+(?:bisher|formerly)\s+[`A-Z0-9_$, ]+$", &BISHER);
+    for (neu, alt) in crate::namen::NEU {
+        let (n, a) = (neu.to_uppercase(), alt.to_uppercase());
+        // Nur der genaue Name: `GUI_TOOLTIP` (setzt) und `GUI_TOOLTIP$`
+        // (liest) sind zwei Befehle.
+        if raus.contains_key(&a) || !ist_builtin(&a, &namen) { continue; }
+        let text = raus.get(&n).or_else(|| raus.get(n.trim_end_matches('$'))).map(|t| bisher.replace(t, "").into_owned());
+        if let Some(t) = text { if t.chars().count() >= 8 { raus.insert(a, t); } }
+    }
     for (name, text) in aus_dem_referenzbuch(wurzel, &namen, en) {
         raus.entry(name).or_insert(text);
     }
@@ -269,7 +286,7 @@ pub fn node_da() -> bool {
 }
 
 fn prosa_main(pruefen: bool) -> ExitCode {
-    let wurzel = match repo_wurzel() { Ok(w) => w, Err(e) => { eprintln!("{}", e); return ExitCode::from(2); } };
+    let wurzel = match repo_wurzel("doku") { Ok(w) => w, Err(e) => { eprintln!("{}", e); return ExitCode::from(2); } };
     let daten = match prosa_sammeln(&wurzel, false) { Ok(d) => d, Err(e) => { eprintln!("{}", e); return ExitCode::from(2); } };
     let kopf = "Erzeugt aus docs/ von `dhrt doku prosa` -- NICHT von Hand aendern. Ausfuehrlichere \
                 Texte gehoeren in builtin_docs.json (die gewinnen), Korrekturen an einer \
@@ -369,7 +386,7 @@ pub fn grammatik(wurzel: &Path) -> Result<Value, String> {
 }
 
 fn grammatik_main(pruefen: bool) -> ExitCode {
-    let wurzel = match repo_wurzel() { Ok(w) => w, Err(e) => { eprintln!("{}", e); return ExitCode::from(2); } };
+    let wurzel = match repo_wurzel("doku") { Ok(w) => w, Err(e) => { eprintln!("{}", e); return ExitCode::from(2); } };
     let g = match grammatik(&wurzel) { Ok(g) => g, Err(e) => { eprintln!("{}", e); return ExitCode::from(2); } };
     let mut text = serde_json::to_string_pretty(&g).unwrap_or_default();
     text.push('\n');
@@ -605,7 +622,7 @@ in the release notes, not here.*
 }
 
 fn aenderungen_main(pruefen: bool) -> ExitCode {
-    let wurzel = match repo_wurzel() { Ok(w) => w, Err(e) => { eprintln!("{}", e); return ExitCode::from(2); } };
+    let wurzel = match repo_wurzel("doku") { Ok(w) => w, Err(e) => { eprintln!("{}", e); return ExitCode::from(2); } };
     let (de, en) = match aenderungen(&wurzel) { Ok(t) => t, Err(e) => { eprintln!("{}", e); return ExitCode::from(2); } };
     let a = abliefern(&wurzel.join("docs/aenderungen.md"), &de, pruefen, "Änderungsprotokoll", "dhrt doku aenderungen");
     let b = abliefern(&wurzel.join("docs/en/aenderungen.md"), &en, pruefen, "Change log", "dhrt doku aenderungen");
@@ -633,7 +650,7 @@ dhrt doku referenz <file.dh ...> [-o target.md]
 pub fn hilfe() -> &'static str { crate::meldung::wort(HILFE, HILFE_EN) }
 
 pub fn main(args: &[String]) -> ExitCode {
-    let pruefen = args.iter().any(|a| a == "--pruefen");
+    let pruefen = args.iter().any(|a| crate::argument::schalter_ist(a, "--pruefen"));
     match args.first().map(String::as_str) {
         Some("prosa") => prosa_main(pruefen),
         Some("grammatik") => grammatik_main(pruefen),
@@ -646,6 +663,24 @@ pub fn main(args: &[String]) -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ein_alter_name_behaelt_seinen_hover_text() {
+        // Bericht 3, G4: die Tabellenzeilen nennen vorn den neuen Namen; der
+        // alte darf dadurch seinen Text nicht verlieren (lsp::builtin_doku
+        // faellt fuer ihn nicht auf den neuen zurueck).
+        for (datei, roh) in [("de", include_str!("../../../daten/builtin_prosa.json")),
+                             ("en", include_str!("../../../daten/builtin_prosa.en.json"))] {
+            let v: serde_json::Value = serde_json::from_str(roh).unwrap();
+            let docs = &v["docs"];
+            let mut fehlt = Vec::new();
+            for (neu, alt) in crate::namen::NEU {
+                let (n, a) = (neu.to_uppercase(), alt.to_uppercase());
+                if docs.get(&n).is_some() && docs.get(&a).is_none() { fehlt.push(a); }
+            }
+            assert!(fehlt.is_empty(), "{}: alte Namen ohne Text, deren neuer einen hat: {:?}", datei, fehlt);
+        }
+    }
 
     #[test]
     fn aenderungen_nimmt_den_abschnitt_und_richtet_verweise() {

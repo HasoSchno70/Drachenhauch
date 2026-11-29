@@ -138,7 +138,7 @@ DIM h AS JSON_HANDLE
 h = JSON_PARSE("{""x"": 1}")
 PRINT JSON_GET_INT(h, "x.y")
 --- fehler
-JSON_GET_INT: Pfad 'x.y' nicht aufloesbar
+JSON_GET_INT: Pfad 'x.y' gibt es nicht -- vorher mit JSON_HAS fragen
 
 === handle check in get
 IMPORT "json"

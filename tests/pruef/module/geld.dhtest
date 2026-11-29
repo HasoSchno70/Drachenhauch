@@ -223,7 +223,7 @@ PRINT ROUND_HALF_UP(2.675, 2)
 === negative stellenzahl
 PRINT ROUND_HALF_UP(1.5, -1)
 --- fehler
-ROUND_HALF_UP: Nachkommastellen muessen >= 0 sein
+ROUND_HALF_UP: decimals muss >= 0 sein, erhalten -1
 
 === eine ganze rechnung geht auf (1)
 ' Der Sinn der Uebung: in Cent summiert stimmt am Ende der Cent.

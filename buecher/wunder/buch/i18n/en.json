@@ -3327,7 +3327,7 @@
   "Zuweisung an 'g': FLOAT 143.875 passt nicht verlustfrei in INTEGER -- fuer ganzzahlige Division \\ statt / nehmen, sonst mit INT()/ROUND() runden": "Zuweisung an 'g': FLOAT 143.875 passt nicht verlustfrei in INTEGER -- fuer ganzzahlige Division \\ statt / nehmen, sonst mit INT()/ROUND() runden",
   "Tupel entpacken: links stehen 2 Namen, das Tupel hat aber 3 Werte": "Tupel entpacken: links stehen 2 Namen, das Tupel hat aber 3 Werte",
   "AUDIO_FFT: das Feld hat keine Plaetze -- es bekommt so viele Werte, wie es Plaetze hat: DIM werte[64] AS FLOAT": "AUDIO_FFT: das Feld hat keine Plaetze -- es bekommt so viele Werte, wie es Plaetze hat: DIM werte[64] AS FLOAT",
-  "Zuweisung an 'warte': Erwartet FLOAT, erhalten NIL": "Zuweisung an 'warte': Erwartet FLOAT, erhalten NIL",
+  "Zuweisung an 'warte': erwartet FLOAT, erhalten NIL": "Zuweisung an 'warte': erwartet FLOAT, erhalten NIL",
   "ARRAY_AVG: Array ist leer": "ARRAY_AVG: Array ist leer",
   "LOADIMAGE: 'bilder/halb.png' beginnt wie ein PNG-Bild, ist aber beschaedigt oder unvollstaendig (6662 Byte)": "LOADIMAGE: 'bilder/halb.png' beginnt wie ein PNG-Bild, ist aber beschaedigt oder unvollstaendig (6662 Byte)",
   "MODEL_LIT: zuerst LIGHT_ENABLE() / ein Licht hinzufuegen": "MODEL_LIT: zuerst LIGHT_ENABLE() / ein Licht hinzufuegen",

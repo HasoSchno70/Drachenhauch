@@ -13,7 +13,7 @@ IMPORT "camera"
 | `CAMERA_SET(x, y[, zoom[, rotation_deg]])` | Camera-Position (Welt-Punkt für Bildschirm-Top-Left), Zoom und optional Rotation |
 | `CAMERA_RESET()` | wieder Identität (0, 0, 1.0, 0°) |
 | `CAMERA_SET_ROTATION(rotation_deg)` | nur die Rotation setzen (x/y/zoom unverändert) |
-| `CAMERA_X()`, `CAMERA_Y()`, `CAMERA_ZOOM()`, `CAMERA_ROTATION()` → FLOAT | aktuelle Werte lesen |
+| `CAMERA_X()`, `CAMERA_Y()`, `CAMERA_ZOOM()`, `CAMERA_GET_ROTATION()` → FLOAT | aktuelle Werte lesen — bisher `CAMERA_ROTATION` |
 | `CAMERA_FOLLOW(target_x, target_y, screen_w, screen_h)` | zentriert Camera auf target (Rotation bleibt unverändert) |
 | `CAMERA_S2W_X(sx[, sy])`, `CAMERA_S2W_Y(sy[, sx])` → FLOAT | Screen-Pixel zu Welt-Koordinate (z.B. für Maus-Klick) |
 | `CAMERA_SHAKE(strength[, duration_ms])` | Screen-Shake: zufälliger Kamera-Ruckel (Welt-Pixel), klingt linear über `duration_ms` ab (Default 300) — läuft selbstständig, kein Pro-Frame-Code. `strength = 0` stoppt sofort |

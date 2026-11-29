@@ -510,7 +510,7 @@ Kann '{}' nicht lesen: {}	Cannot read '{}': {}
 Kann {} nicht lesen: {}	Cannot read {}: {}
 nicht lesbar: {}	not readable: {}
 run: keine Datei angegeben	run: no file given
-run --bilder: erwartet eine Zahl	run --bilder: expected a number
+dhrt run: --bilder erwartet eine Zahl	dhrt run: --frames expected a number
 run: {} erreicht das Programm nicht -- seine Argumente stehen hinter einem `--`: dhrt run {} -- {}	run: {} does not reach the program -- its arguments go after a `--`: dhrt run {} -- {}
 profile: keine Datei angegeben	profile: no file given
 dhrt fmt: {}: laesst sich nicht lesen (Syntaxfehler?) -- unveraendert gelassen	dhrt fmt: {}: cannot be read (syntax error?) -- left unchanged
@@ -587,11 +587,8 @@ TASK_START: dieses Lambda traegt Werte aus seiner Umgebung mit, und ein Auftrag 
 {}: das Symbol muss ein STRING sein, erhalten {}	{}: the symbol must be a STRING, got {}
 {}: 2. Argument muss BOOLEAN (absteigend) oder FUNCREF (Comparator) sein	{}: the 2nd argument must be BOOLEAN (descending) or FUNCREF (comparator)
 {}: 2. Argument muss BOOLEAN sein (Inhalt mitloeschen?)	{}: the 2nd argument must be BOOLEAN (delete the contents too?)
-{}: kein BOOLEAN	{}: not a BOOLEAN
 {}: kein Boolean	{}: not a boolean
-{}: kein INTEGER	{}: not an INTEGER
 {}: kein Integer	{}: not an integer
-{}: kein STRING	{}: not a STRING
 {}: keine Zahl	{}: not a number
 {}: Component ist nicht BOOLEAN	{}: the component is not BOOLEAN
 {}: Component ist nicht INTEGER	{}: the component is not INTEGER
@@ -600,7 +597,6 @@ TASK_START: dieses Lambda traegt Werte aus seiner Umgebung mit, und ein Auftrag 
 {}: weder Array, Objekt noch String	{}: neither array, object nor string
 {}: Elemente sind INTEGER oder STRING, nicht {}	{}: elements are INTEGER or STRING, not {}
 # ---------------------------------------------------------------- Befehle: Argumentzahl
-{}: erwartet {} Argumente, erhalten {} -- Aufruf: {}	{}: expected {} arguments, got {} -- usage: {}
 {}: erwartet 0, 1 oder 3 Argumente, erhalten {}	{}: expected 0, 1 or 3 arguments, got {}
 {}: erwartet {} bis {} Argumente, erhalten {}	{}: expected {} to {} arguments, got {}
 {}: erwartet {} oder {} Argumente	{}: expected {} or {} arguments
@@ -614,7 +610,6 @@ TASK_START: dieses Lambda traegt Werte aus seiner Umgebung mit, und ein Auftrag 
 {}: nicht-INTEGER-Element	{}: an element that is not an INTEGER
 {}: Dimension {} ausserhalb	{}: dimension {} out of range
 {}: Groesse darf nicht negativ sein	{}: the size must not be negative
-{}: Schluessel '{}' nicht in Map	{}: key '{}' is not in the map
 {}: werte und gewichte muessen gleich lang sein	{}: values and weights must have the same length
 {}: Summe der Gewichte muss > 0 sein	{}: the sum of the weights must be > 0
 {}: lo darf nicht groesser als hi sein	{}: lo must not be greater than hi
@@ -632,10 +627,8 @@ __closure: erwartet den Funktionsnamen	__closure: expected the function name
 {}: Argument muss > 0 sein	{}: the argument must be > 0
 {}: Argument muss in [-1, 1] liegen	{}: the argument must be in [-1, 1]
 {}: Basis muss > 0 und <> 1 sein	{}: the base must be > 0 and <> 1
-{}: decimals muss >= 0 sein	{}: decimals must be >= 0
 {}: default muss eine Zahl sein	{}: default must be a number
 {}: in_lo und in_hi duerfen nicht gleich sein	{}: in_lo and in_hi must not be equal
-{}: mehr als 15 Nachkommastellen kann eine FLOAT-Zahl nicht halten	{}: a FLOAT cannot hold more than 15 decimal places
 {}: Matrix nicht invertierbar (Determinante 0)	{}: the matrix cannot be inverted (determinant 0)
 {}: row/col muss 0..3 sein	{}: row/col must be 0..3
 {}: erwartet GANZE CENT, keine Kommazahl -- aus {} macht CENT({}) die Zahl {}	{}: expected WHOLE CENTS, not a decimal -- CENT({}) turns {} into the number {}
@@ -684,7 +677,6 @@ unerwartete Zahlendarstellung {}	unexpected number format {}
 {}: unbekanntes Format "{}" (erlaubt: "zlib", "roh")	{}: unknown format "{}" (allowed: "zlib", "roh")
 {}: keine gueltigen {}-Daten	{}: not valid {} data
 # ---------------------------------------------------------------- JSON, XML, Speicherstaende
-{}: Pfad '{}' nicht aufloesbar	{}: path '{}' cannot be resolved
 {}: Pfad '{}' ist kein String	{}: path '{}' is not a string
 {}: '{}' ist {}, kein Array	{}: '{}' is {}, not an array
 {}: '{}' ist {}, kein Objekt	{}: '{}' is {}, not an object
@@ -698,7 +690,6 @@ unerwartete Zahlendarstellung {}	unexpected number format {}
 {}: leerer Pfad -- das Dokument selbst laesst sich nicht ersetzen	{}: empty path -- the document itself cannot be replaced
 {}: '{}' gibt es unter <{}> nicht -- mit XML_HAS vorher fragen	{}: '{}' does not exist under <{}> -- ask first with XML_HAS
 {}: '{}' gibt es {}-mal, gefragt war Nummer {}	{}: '{}' exists {} time(s), number {} was asked for
-{}: Schluessel '{}' nicht im Save	{}: key '{}' is not in the save
 {}: Save-Datei muss ein JSON-Objekt sein	{}: the save file must be a JSON object
 {}: '{}' ist {}	{}: '{}' is {}
 # ---------------------------------------------------------------- Spiele-Module (Tiled, Sprites, Raster, Physik)
@@ -719,7 +710,6 @@ unerwartete Zahlendarstellung {}	unexpected number format {}
 {}: first >= 0 und last >= first noetig	{}: first >= 0 and last >= first are required
 {}: fps muss >= 0 sein	{}: fps must be >= 0
 {}: idx muss >= 0 sein	{}: idx must be >= 0
-{}: count muss >= 0 sein	{}: count must be >= 0
 {}: Radius muss >= 0 sein	{}: the radius must be >= 0
 {}: max muss >= min sein	{}: max must be >= min
 {}: min >= 1 und max >= min noetig	{}: min >= 1 and max >= min are required
@@ -821,11 +811,9 @@ erhalten {}, erwartet {}	got {}, expected {}
 {}: bits muss 1..16 sein	{}: bits must be 1..16
 {}: vol muss 0..4 sein	{}: vol must be 0..4
 # ---------------------------------------------------------------- Laufzeit: Handles, Stapel, Zustand
-{}: Stack ist bereits leer	{}: the stack is already empty
 {}: der Stapel ist leer -- zu jedem AUDIO_POP gehoert ein AUDIO_PUSH	{}: the stack is empty -- every AUDIO_POP needs an AUDIO_PUSH
 {}: der Stapel ist leer -- zu jedem GFX_POP gehoert ein GFX_PUSH	{}: the stack is empty -- every GFX_POP needs a GFX_PUSH
 {}: es ist kein Clip offen -- zu jedem SCISSOR_END gehoert ein SCISSOR	{}: no clip is open -- every SCISSOR_END needs a SCISSOR
-{}: Key '{}' nicht in Scene	{}: key '{}' is not in the scene
 Action '{}' nicht gebunden	action '{}' is not bound
 {}: Action '{}' nicht gebunden	{}: action '{}' is not bound
 {}: keine DATA-Werte mehr (benutze RESTORE zum Reset)	{}: no more DATA values (use RESTORE to reset)
@@ -873,7 +861,6 @@ GUI_FORM_VERSION: '{}' ist an ein Widget gebunden -- die Versionsspalte fuehrt d
 {}: 2. Argument ist "hoch" oder "quer"	{}: the 2nd argument is "hoch" (portrait) or "quer" (landscape)
 {}: Seitengroesse '{}' kenne ich nicht -- a0 bis a6, letter, legal	{}: unknown page size '{}' -- a0 to a6, letter, legal
 {}: Seite {} gibt es nicht (1..{})	{}: page {} does not exist (1..{})
-{}: 0 bis 4 Nachkommastellen (mehr haelt ein Betrag nicht)	{}: 0 to 4 decimal places (an amount holds no more)
 {}: Betrag zu gross	{}: amount too large
 {} : GELD und eine gewoehnliche Zahl mischen sich nicht -- genau dafuer gibt es den Typ. Entweder MONEY_NEW(zahl) daraus machen oder mit MONEY_VALUE(betrag) bewusst herausgehen.	{} : GELD and an ordinary number do not mix -- that is exactly what the type is for. Either make one with MONEY_NEW(number) or deliberately leave with MONEY_VALUE(amount).
 * : GELD mal GELD ergibt keinen Betrag (Euro mal Euro waeren Quadrat-Euro). Mit einer Zahl multiplizieren.	* : GELD times GELD is not an amount (euro times euro would be square euros). Multiply by a number.
@@ -1848,7 +1835,7 @@ jit: {} Runden in der VM -- {}	jit: {} rounds in the VM -- {}
 {}: das Aufloesen von '{}' hat laenger als {} s gedauert	{}: resolving '{}' took longer than {} s
 {}: das Widget ist kein {}	{}: the widget is not a {}
 RGB: die Werte muessen 0..255 sein, erhalten {}	RGB: the values must be 0..255, got {}
-SQR: erwartet eine Zahl >= 0, erhalten {}	SQR: expected a number >= 0, got {}
+{}: erwartet eine Zahl >= 0, erhalten {}	{}: expected a number >= 0, got {}
 {}: erwartet ein 1D- oder 2D-ARRAY, erhalten {}D	{}: expected a 1D or 2D ARRAY, got {}D
 {}: [[kein gueltiges JSON]] (Zeile {}, Spalte {})	{}: not valid JSON (line {}, column {})
 {}: [[der Text endet mitten im JSON]] (Zeile {}, Spalte {})	{}: the text ends in the middle of the JSON (line {}, column {})
@@ -1896,9 +1883,9 @@ die Datei liess sich nicht lesen	the file could not be read
 AUDIO_RECORD_START: max_sekunden muss 0 < x <= 3600 sein	AUDIO_RECORD_START: max_sekunden must be 0 < x <= 3600
 AUDIO_RECORD_STOP: es laeuft kein Mitschnitt -- erst AUDIO_RECORD_START	AUDIO_RECORD_STOP: no recording is running -- first AUDIO_RECORD_START
 SAMPLE_FROM_SOUND: der Klang ist leer	SAMPLE_FROM_SOUND: the sound is empty
-aufnehmen --bilder: erwartet eine Zahl	aufnehmen --bilder: expected a number
-aufnehmen: keine Aufnahme -- oeffnet das Programm ein Fenster mit SCREEN?	aufnehmen: no recording -- does the program open a window with SCREEN?
-aufnehmen: kein Zustand der gui -- benutzt das Programm IMPORT "gui" und SCREEN?	aufnehmen: no gui state -- does the program use IMPORT "gui" and SCREEN?
+dhrt aufnehmen: --bilder erwartet eine Zahl	dhrt aufnehmen: --frames expected a number
+dhrt aufnehmen: keine Aufnahme -- oeffnet das Programm ein Fenster mit SCREEN?	dhrt aufnehmen: no recording -- does the program open a window with SCREEN?
+dhrt aufnehmen: kein Zustand der gui -- benutzt das Programm IMPORT "gui" und SCREEN?	dhrt aufnehmen: no gui state -- does the program use IMPORT "gui" and SCREEN?
 gibt es in dieser Laufzeit nicht	does not exist in this runtime
 Unbekannter Befehl	Unknown command
 {}: dt {} ist in Sekunden gemeint (DELTA() liefert Sekunden) -- fuer Millisekunden durch 1000 teilen	{}: dt {} is meant in seconds (DELTA() returns seconds) -- divide by 1000 for milliseconds
@@ -2067,7 +2054,7 @@ nicht geschrieben (kein Bildschirmfoto? IMAGE_SAVE nicht aufgerufen?)	not writte
 Datei '{}' wurde nicht geschrieben	file '{}' was not written
 Ton '{}': nicht geschrieben (AUDIO_SAVE_WAV nicht aufgerufen?)	sound '{}': not written (AUDIO_SAVE_WAV not called?)
 dhrt test: eigenen Pfad nicht gefunden: {}	dhrt test: own path not found: {}
-dhrt test: --zeitgrenze braucht ganze Sekunden (0 = ohne), nicht '{}'	dhrt test: --zeitgrenze needs whole seconds (0 = none), not '{}'
+dhrt test: --zeitgrenze braucht ganze Sekunden (0 = ohne), nicht '{}'	dhrt test: --timeout needs whole seconds (0 = none), not '{}'
 dhrt test: keine Pruefprogramme gefunden (gesucht wird nach *{} und *{})	dhrt test: no test programs found (looking for *{} and *{})
 Arg: erwartet Ints	Arg: expected Ints
 Arg: erwartet List	Arg: expected List
@@ -2191,7 +2178,7 @@ SAMPLE_NOTE: duration_ms muss 1..600000 sein	SAMPLE_NOTE: duration_ms must be 1.
 {}: {} ms ist weniger als eine Millisekunde -- dt_ms zaehlt Millisekunden, DELTA() liefert Sekunden: DELTA() * 1000 (oder {}_STEP mit Sekunden)	{}: {} ms is less than a millisecond -- dt_ms counts milliseconds, DELTA() returns seconds: DELTA() * 1000 (or {}_STEP with seconds)
 {}: dt muss eine Zahl >= 0 sein (Sekunden), erhalten {}	{}: dt must be a number >= 0 (seconds), got {}
 CHART_SET_NUM: {} ist eine Dauer in ms >= 0, erhalten {}	CHART_SET_NUM: {} is a duration in ms >= 0, got {}
-CHART_SET: {} ist 0..1, erhalten {}	CHART_SET: {} is 0..1, got {}
+CHART_SET_NUM: {} ist 0..1, erhalten {}	CHART_SET_NUM: {} is 0..1, got {}
 Zeile {}: die Deckkraft ist 0..1, erhalten {}	line {}: the opacity is 0..1, got {}
 Zeile {}: animation: die Anzahl ist 1 oder mehr ('3x'), erhalten '{}'	line {}: animation: the count is 1 or more ('3x'), got '{}'
 Zeile {}: animation: '{}' -- eine Dauer schreibt man 600ms oder 0.6s, eine Anzahl 3x	line {}: animation: '{}' -- a duration is written 600ms or 0.6s, a count 3x
@@ -2220,7 +2207,7 @@ der Rumpf der Antwort liess sich nicht lesen: {}	the body of the response could 
 {}: '{}' an Stelle {} ist keine Prozent-Folge (%XX)	{}: '{}' at position {} is not a percent sequence (%XX)
 {}: die dekodierten Bytes sind kein UTF-8	{}: the decoded bytes are not UTF-8
 {}: keine Szene offen -- erst SCENE_PUSH oder SCENE_SWITCH	{}: no scene open -- SCENE_PUSH or SCENE_SWITCH first
-Schluessel '{}' nicht in der MAP -- vorher mit MAP_HAS(m, "{}") fragen oder MAP_GET_OR(m, "{}", vorgabe) nehmen	Key '{}' is not in the MAP -- ask first with MAP_HAS(m, "{}") or use MAP_GET_OR(m, "{}", default)
+Schluessel '{}' gibt es nicht in der MAP -- vorher mit MAP_HAS(m, "{}") fragen oder MAP_GET_OR(m, "{}", vorgabe) nehmen	there is no key '{}' in the MAP -- ask first with MAP_HAS(m, "{}") or use MAP_GET_OR(m, "{}", default)
 ANIM_FSM_LOAD: Condition ohne 'param'	ANIM_FSM_LOAD: condition without 'param'
 ANIM_FSM_LOAD: Parameter ohne 'name'	ANIM_FSM_LOAD: parameter without 'name'
 ANIM_FSM_LOAD: State ohne 'name'	ANIM_FSM_LOAD: state without 'name'
@@ -2267,7 +2254,6 @@ NET_RECV_BYTES: max_bytes {} ueberschreitet das Limit von {} Byte	NET_RECV_BYTES
 POLYGON: Punkte muessen INTEGER sein	POLYGON: points must be INTEGER
 POLYGON: Punkte muessen ein ARRAY OF INTEGER sein	POLYGON: points must be an ARRAY OF INTEGER
 POLYGON: braucht mindestens 3 Punkte (6 Werte)	POLYGON: needs at least 3 points (6 values)
-ROUND_HALF_UP: Nachkommastellen muessen >= 0 sein	ROUND_HALF_UP: decimals must be >= 0
 SAMPLE_FROM_BUFFER: ungerade Laenge {} -- 16-Bit-PCM hat zwei Bytes je Wert	SAMPLE_FROM_BUFFER: odd length {} -- 16-bit PCM has two bytes per value
 SAMPLE_NOTE: attack/decay/release muessen >= 0 sein	SAMPLE_NOTE: attack/decay/release must be >= 0
 SAMPLE_PLAY: leeres Sample	SAMPLE_PLAY: empty sample
@@ -2372,3 +2358,20 @@ Objekt	object
 Animation	animation
 Joystick	joystick
 Modul '{}' ist in dieser Laufzeit nur zum Teil enthalten -- es rechnet, zeichnen geht nicht (ohne {} gebaut)	Module '{}' is only partly contained in this runtime -- it computes, drawing does not work (built without {})
+{}: Schluessel '{}' gibt es nicht -- vorher mit {} fragen oder {} nehmen	{}: there is no key '{}' -- ask first with {} or use {}
+{}: Pfad '{}' gibt es nicht -- vorher mit {} fragen	{}: there is no path '{}' -- ask first with {}
+{}: '{}' ist {}, nicht {}	{}: '{}' is {}, not {}
+SCENE_POP: der Stapel ist leer -- zu jedem SCENE_POP gehoert ein SCENE_PUSH	SCENE_POP: the stack is empty -- every SCENE_POP needs a SCENE_PUSH
+dhrt test: '{}' gibt es nicht	dhrt test: '{}' does not exist
+dhrt bild: die Bildzahl ist eine ganze Zahl, nicht '{}'	dhrt bild: the frame count is a whole number, not '{}'
+dhrt aufnehmen: Aufruf: dhrt aufnehmen programm.dh ziel.dhtest [name] [--bilder N]	dhrt aufnehmen: usage: dhrt aufnehmen program.dh target.dhtest [name] [--frames N]
+dhrt aufnehmen: '{}' gibt es nicht	dhrt aufnehmen: '{}' does not exist
+dhrt aufnehmen: {}	dhrt aufnehmen: {}
+dhrt aufnehmen: '{}' -- bedienen, dann das Fenster schliessen	dhrt aufnehmen: '{}' -- use it, then close the window
+dhrt aufnehmen: das Programm endete mit {}	dhrt aufnehmen: the program ended with {}
+dhrt aufnehmen: '{}' -- {}	dhrt aufnehmen: '{}' -- {}
+dhrt aufnehmen: Fall '{}' mit {} Ereignissen -> {}	dhrt aufnehmen: case '{}' with {} events -> {}
+dhrt paket: -C braucht einen Ordner	dhrt paket: -C needs a folder
+dhrt profile: keine Datei angegeben	dhrt profile: no file given
+dhrt {}: kein Drachenhauch-Repo ueber dem aktuellen Verzeichnis (docs/ und daten/builtin_index.json fehlen)	dhrt {}: no Drachenhauch repo above the current folder (docs/ and daten/builtin_index.json are missing)
+{}: count muss >= 0 sein	{}: count must be >= 0

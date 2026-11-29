@@ -249,7 +249,7 @@ Hex-Literal
 === amp without h or b errors
 PRINT &Z
 --- fehler
-erwartet H, O oder B nach '&'
+Erwartet H, O oder B nach '&'
 
 === oktal literal wie val
 ' &O wie VAL und ISNUMERIC (bis 2026.54 nur dort, Bericht 3, C3).

@@ -26,7 +26,7 @@ IMPORT "net"
 | `NET_SET_CONNECT_TIMEOUT(ms)` | — | die Frist für den **Aufbau** jeder Verbindung (NET, WebSocket, MQTT, SMTP, Modbus, Firmata, Datenbank-Server), Vorgabe 5000; `-1` = ohne Frist |
 | `NET_GET_CONNECT_TIMEOUT()` | INTEGER | die eingestellte Frist in ms |
 | `NET_CLOSE(sock)` | — | Socket schliessen |
-| `NET_CLOSE_LISTENER(lst)` | — | Listener schliessen |
+| `NET_LISTENER_CLOSE(lst)` | — | Listener schliessen — bisher `NET_CLOSE_LISTENER` |
 
 ### UDP
 

@@ -2862,15 +2862,10 @@ impl<'p> Vm<'p> {
     /// unveraendert -- MAP und FILTER liefern ein neues.
     fn array_mit_funktion(&mut self, name: &str, a: &[Value]) -> R<Value> {
         let gross = name.to_uppercase();
-        let (soll, form) = match name {
-            "array_reduce" => (3, "ARRAY_REDUCE(feld, funktion, start)"),
-            "array_map" => (2, "ARRAY_MAP(feld, funktion)"),
-            "array_filter" => (2, "ARRAY_FILTER(feld, funktion)"),
-            _ => (2, "ARRAY_FIND(feld, funktion)"),
-        };
-        if a.len() != soll {
-            return Err(format!("{}: erwartet {} Argumente, erhalten {} -- Aufruf: {}", gross, soll, a.len(), form));
-        }
+        // Zahl und Aufrufform aus dem Index wie bei jedem Befehl -- bis 2026.54
+        // von Hand, mit deutschen Parameternamen (Bericht 3, E10).
+        let soll = if name == "array_reduce" { 3 } else { 2 };
+        if a.len() != soll { return Err(crate::vm::falsche_argumente(&gross, a.len())); }
         let arr = match &a[0] {
             Value::Array(x) => x.clone(),
             andere => return Err(format!("{}: erwartet ARRAY, erhalten {}", gross, andere.type_name())),

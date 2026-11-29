@@ -606,3 +606,4 @@ neben die Quelle). `DHRT_CLIPBOARD` nimmt `private` (auch `privat`).
 | `DHRT_DROP` | `DHRT_ABLEGEN` |
 | `DHRT_JIT_STATS` | `DHRT_JIT_BILANZ` |
 | `DHRT_IDE_EXAMPLES` | `DH_IDE_BEISPIELE` |
+| `DHRT_PARENT_PORT` | `DHRT_ELTERN_PORT` |

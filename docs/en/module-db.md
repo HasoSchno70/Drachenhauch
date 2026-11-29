@@ -23,7 +23,7 @@ IMPORT "db"
 | `DB_IS_NULL(r, idx)` | BOOLEAN | is this column NULL? |
 | `DB_COL_COUNT(r)` | INTEGER | number of columns in the result |
 | `DB_COL_NAME(r, idx)` | STRING | name of the column (index from 0) |
-| `DB_CLOSE_RESULT(r)` | — | release a result if you do not read it to the end |
+| `DB_RESULT_FREE(r)` | — | release a result if you do not read it to the end — formerly `DB_CLOSE_RESULT` |
 | `DB_LAST_ROWID(conn)` | INTEGER | ID of the most recently inserted row (SQLite rowid, MySQL `AUTO_INCREMENT`, PostgreSQL `lastval()`) |
 | `DB_KIND$(conn)` | STRING | which database: `sqlite`, `postgres` or `mysql` |
 | `DB_PING(conn)` | BOOLEAN | is the connection still up? (a file always is; a server answers within 5 s or not) |

@@ -130,3 +130,85 @@ DHRT_LANG=en
 --- erwartet
 TRUE FALSE
 TRUE FALSE
+
+=== die meldung nennt den gerufenen befehl
+' Bericht 3, E7: SQRT meldete sich als SQR, SGN als SIGN, die ECS-Befehle
+' als "Q:", "I:", "C:" ... -- Namen, die im Programm nirgends stehen.
+IMPORT "ecs"
+DIM w AS ECS_WORLD = ECS_NEW_WORLD()
+SUB zeig(e AS STRING)
+  PRINT LEFT$(e, INSTR(e, ":"))
+END SUB
+TRY : PRINT SQRT("x") : CATCH e : zeig(e) : END TRY
+TRY : PRINT SQRT(-1) : CATCH e : zeig(e) : END TRY
+TRY : PRINT SGN("x") : CATCH e : zeig(e) : END TRY
+TRY : PRINT ECS_QUERY2(w, 5, "pos") : CATCH e : zeig(e) : END TRY
+TRY : PRINT ECS_REMOVE_DEAD(w, 5, 0) : CATCH e : zeig(e) : END TRY
+TRY : PRINT ECS_CLAMP_FLOAT(w, 5, 0, 1) : CATCH e : zeig(e) : END TRY
+--- erwartet
+SQRT
+SQRT
+SGN
+ECS_QUERY2
+ECS_REMOVE_DEAD
+ECS_CLAMP_FLOAT
+
+=== speicher sagen fehlt und falscher typ in einem satz
+' Bericht 3, E9: "nicht in Map", "nicht im Save", "Key ... nicht in Scene",
+' "nicht aufloesbar" -- jetzt ein Satz, der sagt, womit man vorher fragt.
+IMPORT "json"
+IMPORT "save"
+IMPORT "scene"
+DIM m AS MAP OF INTEGER
+TRY : PRINT MAP_GET(m, "x") : CATCH e : PRINT e : END TRY
+DIM s AS SAVE_HANDLE : s = SAVE_NEW()
+SAVE_SET_STRING(s, "name", "Ada")
+TRY : PRINT SAVE_GET_INT(s, "x") : CATCH e : PRINT e : END TRY
+TRY : PRINT SAVE_GET_INT(s, "name") : CATCH e : PRINT e : END TRY
+SCENE_PUSH("menue")
+SCENE_SET_STRING("titel", "Start")
+TRY : PRINT SCENE_GET_INT("x") : CATCH e : PRINT e : END TRY
+TRY : PRINT SCENE_GET_INT("titel") : CATCH e : PRINT e : END TRY
+SCENE_POP()
+TRY : SCENE_POP() : CATCH e : PRINT e : END TRY
+DIM j AS JSON_HANDLE : j = JSON_PARSE("{}")
+TRY : PRINT JSON_GET_STRING(j, "b") : CATCH e : PRINT e : END TRY
+--- erwartet
+MAP_GET: Schluessel 'x' gibt es nicht -- vorher mit MAP_HAS fragen oder MAP_GET_OR nehmen
+SAVE_GET_INT: Schluessel 'x' gibt es nicht -- vorher mit SAVE_HAS fragen oder SAVE_GET_INT_OR nehmen
+SAVE_GET_INT: 'name' ist STRING, nicht INTEGER
+SCENE_GET_INT: Schluessel 'x' gibt es nicht -- vorher mit SCENE_HAS_KEY fragen oder SCENE_GET_INT_OR nehmen
+SCENE_GET_INT: 'titel' ist STRING, nicht INTEGER
+SCENE_POP: der Stapel ist leer -- zu jedem SCENE_POP gehoert ein SCENE_PUSH
+JSON_GET_STRING: Pfad 'b' gibt es nicht -- vorher mit JSON_HAS fragen
+
+=== nachkommastellen mit einer regel
+' Bericht 3, E8: die Nachkommastellen hatten fuenf Saetze (ROUND "decimals
+' muss >= 0 sein" ohne Wert, ROUND_HALF_UP, ZAHL$ und GELD_RUNDEN eigene).
+TRY : PRINT ROUND(1.5, -1) : CATCH e : PRINT e : END TRY
+TRY : PRINT ROUND_HALF_UP(1.5, 16) : CATCH e : PRINT e : END TRY
+TRY : PRINT ZAHL$(1.5, 16) : CATCH e : PRINT e : END TRY
+TRY : PRINT NUMFMT$(1.5, -2) : CATCH e : PRINT e : END TRY
+PRINT ROUND(1.25, 40)
+--- erwartet
+ROUND: digits muss >= 0 sein, erhalten -1
+ROUND_HALF_UP: decimals liegt ausserhalb 0..15, erhalten 16
+ZAHL$: digits liegt ausserhalb 0..15, erhalten 16
+NUMFMT$: decimals muss >= 0 sein, erhalten -2
+1.25
+
+=== buffer indexof nennt die nadel
+' Bericht 3, E10: "erwartet BUFFER" ohne Stelle las sich, als sei der
+' Heuhaufen falsch.
+DIM b AS BUFFER : b = BUFFER_FROM_STRING("hallo")
+TRY : PRINT BUFFER_INDEXOF(b, "ll") : CATCH e : PRINT e : END TRY
+--- erwartet
+BUFFER_INDEXOF: erwartet BUFFER (Arg 2), erhalten STRING
+
+=== der satz fuer fehlende schluessel kommt englisch an
+DIM m AS MAP OF INTEGER
+PRINT MAP_GET(m, "x")
+--- umgebung
+DHRT_LANG=en
+--- fehler
+MAP_GET: there is no key 'x' -- ask first with MAP_HAS or use MAP_GET_OR

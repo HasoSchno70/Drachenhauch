@@ -32,7 +32,7 @@ one `USB_OPEN` takes) comes first, followed by the product name.
 | `HOTPLUG_ADDED()` → BOOLEAN | TRUE = plugged in, FALSE = unplugged |
 | `HOTPLUG_LIST(kind$)` → ARRAY OF STRING | what of this kind is present right now, sorted |
 | `HOTPLUG_KINDS()` → ARRAY OF STRING | which kinds this build watches |
-| `HOTPLUG_INTERVAL(ms)` | how often to look (100..10000, default 500) |
+| `HOTPLUG_SET_INTERVAL(ms)` | how often to look (100..10000, default 500) — formerly `HOTPLUG_INTERVAL` |
 
 ```basic
 IMPORT "hotplug"

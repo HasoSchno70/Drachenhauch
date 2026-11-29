@@ -49,6 +49,7 @@ pub const UMBENANNT: &[(&str, &[&str])] = &[
     ("DHRT_JIT_STATS", &["DHRT_JIT_BILANZ"]),
     ("DHRT_NO_AUDIO", &["DHRT_OHNE_AUDIO", "DH_OHNE_AUDIO"]),
     ("DHRT_IDE_EXAMPLES", &["DH_IDE_BEISPIELE"]),
+    ("DHRT_PARENT_PORT", &["DHRT_ELTERN_PORT"]),
 ];
 
 fn alte(neu: &str) -> &'static [&'static str] {

@@ -22,7 +22,7 @@ Nothing has to be installed on the user's machine.
 | `VIDEO_PAUSE(video)` | pause, the frame stays where it is |
 | `VIDEO_STOP(video)` | stop and go back to the start |
 | `VIDEO_SEEK(video, seconds)` | jump to a position (clamped to the duration) |
-| `VIDEO_LOOP(video, on)` | start over at the end instead of stopping |
+| `VIDEO_SET_LOOP(video, on)` | start over at the end instead of stopping — formerly `VIDEO_LOOP` |
 | `VIDEO_UPDATE(video)` | advance the video's clock by `DELTA()` without drawing |
 | `VIDEO_DRAW(video, x, y [, width, height])` | advance and draw the current frame |
 | `VIDEO_PLAYING(video)` | is it playing right now? |

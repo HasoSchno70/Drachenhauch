@@ -57,7 +57,7 @@ the pause begins.
 | `RGB(r, g, b)` → INTEGER | 3 numbers (0..255) to a 24-bit colour. `RGB(255, 128, 0)` = `&HFF8000`. Decimal numbers are **rounded** (so `x * 255 / 640` works) -- there is no clamping, 255.6 is still too large. |
 | `HEX$(n)` → STRING | INT to upper-case hex (without prefix). `HEX$(255)` = `"FF"`. |
 | `NUMFMT$(number [, decimals])` → STRING | write large numbers briefly (`1.2K`, `3.4M`) — for scores and idle games |
-| `ZAHL$(number [, digits])` → STRING | a number in German notation with dots between thousands and a decimal comma (`400.000`, `1.234.567,89`); with `digits` rounded commercially |
+| `NUMBER_TEXT$(number [, digits])` → STRING | a number in German notation with dots between thousands and a decimal comma (`400.000`, `1.234.567,89`); with `digits` rounded commercially — formerly `ZAHL$` |
 | `ENUM_NAME(enum, value)` → STRING | return the name for an ENUM value — for display and debugging |
 
 ```basic
@@ -106,7 +106,7 @@ PRINT HEX$(RGB(255, 0, 0))  ' "FF0000"
 | `CLAMP01(v)` | restrict to `[0, 1]` |
 | `WRAP(v, lo, hi)` | fold v cyclically into `[lo, hi)` (angle/index wrap-around) |
 | `PINGPONG(t, len)` | swing back and forth in `[0, len]` (triangle wave) |
-| `MOVETOWARD(cur, target, maxdelta)` | move cur by at most `maxd` towards `target` |
+| `MOVE_TOWARD(cur, target, maxdelta)` | move cur by at most `maxd` towards `target` — formerly `MOVETOWARD` |
 | `SMOOTHSTEP(edge0, edge1, x)` | smooth 0→1 transition (Hermite), clamped |
 | `APPROX(a, b[, eps])` → BOOLEAN | `\|a-b\| ≤ eps` (default `1e-6`) |
 
@@ -316,23 +316,23 @@ Functions with a `$` suffix also exist without it (`UPPER$` ≡ `UPPER`).
 > `MID$(s, LEN(prefix) + 1)` cuts off one character too many (correct:
 > `MID$(s, LEN(prefix))`).
 
-Extensions *(native runtime only)*:
+Extensions:
 
 | Function | Purpose |
 |---|---|
 | `LTRIM$(s)`, `RTRIM$(s)` | remove whitespace on the left only / right only |
 | `REVERSE$(s)` | reverse the characters |
 | `TEXT_VISUAL$(text[, direction])` | the text as it is displayed: right-to-left runs reversed, Arabic in its joined forms; `direction` = `auto` (default, first strong character), `ltr` or `rtl`. For your own output -- `TEXT` and the gui do this themselves |
-| `STARTSWITH(s, prefix)`, `ENDSWITH(s, suffix)` → BOOLEAN | check start/end |
-| `CONTAINS(s, part)` → BOOLEAN | substring contained? (function form of `part IN s`) |
-| `COUNT(text, part)` → INTEGER | number of non-overlapping occurrences of `part` |
+| `TEXT_STARTS_WITH(s, prefix)`, `TEXT_ENDS_WITH(s, suffix)` → BOOLEAN | check start/end — formerly `STARTSWITH`, `ENDSWITH` |
+| `TEXT_CONTAINS(s, part)` → BOOLEAN | substring contained? (function form of `part IN s`) — formerly `CONTAINS` |
+| `TEXT_COUNT(text, part)` → INTEGER | number of non-overlapping occurrences of `part` — formerly `COUNT` |
 | `TITLE$(s)` | first letter of each word upper case, the rest lower case |
 | `CAMEL$(s)`, `SNAKE$(s)`, `PASCAL$(s)` | identifier notations: `"max hp"`, `"MaxHp"`, `"max_hp"` or `"max-hp"` become `maxHp`, `max_hp`, `MaxHp`. Words are separated by whitespace, `_`, `-`, `.`, the change from lower to upper case and the end of an abbreviation (`HTTPServer` → `http_server`) |
 | `BETWEEN$(text, left, right[, from])` | what lies between the first `left` (from character `from`, 0-based like `MID$`) and the next `right`; `""` if one of them is missing |
 | `REPLACE_BETWEEN$(text, left, right, new)` | replace every piece between `left` and `right` with `new`, the markers stay (`"{{name}}"` → `"{{?}}"`) |
-| `NOSPACES$(s)` | remove all whitespace (spaces, tabs, line breaks) — for input like `"DE89 3704 0044"` |
+| `TEXT_REMOVE_SPACES$(s)` | remove all whitespace (spaces, tabs, line breaks) — for input like `"DE89 3704 0044"` — formerly `NOSPACES$` |
 | `BIN$(n)`, `OCT$(n)` | INTEGER as a binary/octal string (with sign) |
-| `ISNUMERIC(s)` → BOOLEAN | parseable as a number? |
+| `IS_NUMERIC(s)` → BOOLEAN | parseable as a number? — formerly `ISNUMERIC` |
 | `TRYVAL(s, default)` → INTEGER/FLOAT | robust `VAL`: on a parse error `default` instead of a silent `0` |
 
 ```basic
@@ -406,11 +406,11 @@ See also [Language reference → Arrays](sprache.md#arrays).
 | `LEN(v)` → INTEGER | number of elements (1st dimension) |
 | `LBOUND(arr [, dimension])` → INTEGER | smallest index; dimension counts from 1, the first if omitted. 0, except with `DIM a[1 TO 31]` |
 | `UBOUND(arr [, dimension])` → INTEGER | largest index; for an empty array `LBOUND - 1` |
-| `DIMCOUNT(arr)` → INTEGER | number of dimensions |
-| `DIMSIZE(arr, n)` → INTEGER | size of the n-th dimension (0-based) |
+| `ARRAY_DIM_COUNT(arr)` → INTEGER | number of dimensions — formerly `DIMCOUNT` |
+| `ARRAY_DIM_LEN(arr, n)` → INTEGER | size of the n-th dimension (0-based) — formerly `DIMSIZE` |
 | `SORT(arr[, descending])`, `REVERSE(arr)` | sort / reverse a 1D array IN PLACE |
-| `SORT(arr, descending)` | sort descending with a BOOLEAN flag *(native runtime only)* |
-| `SORT(arr, comparator)` | sort with a FUNCREF comparator `cmp(a, b)` → INTEGER (<0/0/>0), stable. A bound method (`regel.cmp`) is allowed too *(native runtime only)* |
+| `SORT(arr, descending)` | sort descending with a BOOLEAN flag |
+| `SORT(arr, comparator)` | sort with a FUNCREF comparator `cmp(a, b)` → INTEGER (<0/0/>0), stable. A bound method (`regel.cmp`) is allowed too |
 | `ARRAY_INDEXOF(arr, value)` → INTEGER | first index of v, otherwise -1 (`LBOUND - 1` for an array with a lower bound of its own) |
 | `ARRAY_MAP(arr, function)` → ARRAY | new array with `function(x)` for each element, e.g. `ARRAY_MAP(a, FUNCTION(x) x * 2)`; keeps a lower bound of its own |
 | `ARRAY_FILTER(arr, function)` → ARRAY | new array with the elements for which `function(x)` returns TRUE (same element type) |
@@ -471,14 +471,14 @@ PRINT LEN(stack)                 ' 1
 
 | Function | Purpose |
 |---|---|
-| `MAPPUT(m, key$, value)` | set / overwrite |
-| `MAPGET(m, key$)` → T | read, **throws** if the key is missing |
-| `MAPGETOR(m, key$, default)` → T | read with a default |
-| `MAPHAS(m, key$)` → BOOLEAN | existence |
-| `MAPREMOVE(m, key$)` → BOOLEAN | TRUE if removed |
-| `MAPSIZE(m)` → INTEGER | count |
-| `MAPKEYS(m)` → ARRAY OF STRING | all keys |
-| `MAPCLEAR(m)` | empty |
+| `MAP_PUT(m, key$, value)` | set / overwrite — formerly `MAPPUT` |
+| `MAP_GET(m, key$)` → T | read, **throws** if the key is missing — formerly `MAPGET` |
+| `MAP_GET_OR(m, key$, default)` → T | read with a default — formerly `MAPGETOR` |
+| `MAP_HAS(m, key$)` → BOOLEAN | existence — formerly `MAPHAS` |
+| `MAP_REMOVE(m, key$)` → BOOLEAN | TRUE if removed — formerly `MAPREMOVE` |
+| `MAP_COUNT(m)` → INTEGER | count — formerly `MAPSIZE` |
+| `MAP_KEYS(m)` → ARRAY OF STRING | all keys — formerly `MAPKEYS` |
+| `MAP_CLEAR(m)` | empty — formerly `MAPCLEAR` |
 
 ```basic
 DIM scores AS MAP OF INTEGER
@@ -708,7 +708,7 @@ What you need to know:
   60 Hz), because the child reads its mail once per frame — that is the design,
   not the channel; whoever needs it faster sets `SETFPS(0)` in the child.
 - The channel is a TCP connection on `127.0.0.1` (port in the environment variable
-  `DHRT_ELTERN_PORT`), not stdin/stdout — the child may keep using `PRINT`.
+  `DHRT_PARENT_PORT`), not stdin/stdout — the child may keep using `PRINT`.
   The web build has no processes; there `WINDOW_OPEN` is an
   error.
 
@@ -736,7 +736,7 @@ PRINT SET_SIZE(gesehen)
 | `SET_ADD(set, value)` | add; already in it = no effect |
 | `SET_HAS(set, value)` → BOOLEAN | membership |
 | `SET_REMOVE(set, value)` → BOOLEAN | remove; `TRUE` if it was in it |
-| `SET_SIZE(set)` → INTEGER | number of elements |
+| `SET_COUNT(set)` → INTEGER | number of elements — formerly `SET_SIZE` |
 | `SET_ITEMS(set)` → ARRAY | elements in insertion order |
 | `SET_CLEAR(set)` | remove all elements |
 
@@ -961,42 +961,42 @@ not an addendum to this one.
 
 | Function | Purpose |
 |---|---|
-| `OPENFILE(path$, mode$[, encoding$])` → FILE | modes: `"r"` read, `"w"` write anew, `"a"` append |
-| `CLOSEFILE(f)` | closes |
-| `READLINE(f)` → STRING | next line (without `\n`); at the end of the file `""` like an empty line, so ask `EOF(f)` |
+| `FILE_OPEN(path$, mode$[, encoding$])` → FILE | modes: `"r"` read, `"w"` write anew, `"a"` append — formerly `OPENFILE` |
+| `FILE_CLOSE(f)` | closes the file — formerly `CLOSEFILE` |
+| `FILE_READ_LINE$(f)` → STRING | next line (without `\n`); at the end of the file `""` like an empty line, so ask `EOF(f)` — formerly `READLINE` |
 | `EOF(f)` → BOOLEAN | TRUE when there is nothing more to read from the file: `WHILE NOT EOF(f) : PRINT READLINE(f) : WEND` |
-| `READALL$(f[, encoding$])` → STRING | read the whole rest |
-| `ENDOFFILE(f)` → BOOLEAN | at the end? |
-| `WRITELINE(f, text$)` | writes + `\n` |
-| `WRITE(f, text$)` | writes without `\n` |
-| `FILEEXISTS(p$)` → BOOLEAN | file present? |
+| `FILE_READ$(f[, encoding$])` → STRING | read the whole rest — formerly `READALL$` |
+| `FILE_EOF(f)` → BOOLEAN | at the end? — formerly `ENDOFFILE` |
+| `FILE_WRITE_LINE(f, text$)` | writes + `\n` — formerly `WRITELINE` |
+| `FILE_WRITE_TEXT(f, text$)` | writes without `\n` — formerly `WRITE` |
+| `FILE_EXISTS(p$)` → BOOLEAN | file present? — formerly `FILEEXISTS` |
 
-Path-based, without a FILE handle *(native runtime only)*:
+Path-based, without a FILE handle:
 
 | Function | Purpose |
 |---|---|
-| `WRITEALL(path$, text$[, encoding$])` | write text completely (overwrites/creates) |
-| `READLINES(path$[, encoding$])` → ARRAY OF STRING | read a file as an array of lines |
-| `READALL$(f$[, encoding$])` → STRING | read a whole file as text |
-| `FILESIZE(path$)` → INTEGER | size in bytes |
+| `FILE_WRITE(path$, text$[, encoding$])` | write text completely (overwrites/creates) — formerly `WRITEALL` |
+| `FILE_READ_LINES(path$[, encoding$])` → ARRAY OF STRING | read a file as an array of lines — formerly `READLINES` |
+| `FILE_READ$(f$[, encoding$])` → STRING | read a whole file as text — formerly `READALL$` |
+| `FILE_SIZE(path$)` → INTEGER | size in bytes — formerly `FILESIZE` |
 | `FILE_ENCODING$(path$)` → STRING | what `"auto"` would choose: `utf8`, `utf8bom`, `cp1252` or `binaer` (see encodings) |
-| `DELETEFILE(path$)`, `RENAME(old$, new$)` | delete / rename·move |
-| `DIREXISTS(path$)` → BOOLEAN | directory present? |
-| `DIRLIST(path$, pattern$ = "", recursive = FALSE)` → ARRAY OF STRING | entry names (sorted), optionally filtered; with `recursive: TRUE` like `DIRLIST_REC` |
-| `DIRLIST_REC(path$[, pattern$])` → ARRAY OF STRING | as above, but recursive — files only, relative paths with `/` |
-| `RMDIR(path$[, with_content])` | delete a directory (empty; with `TRUE` including its contents) |
-| `FILETIME(path$)` → INTEGER | last modified, seconds as in the module `zeit` |
-| `TEMPDIR$()` → STRING | the system's temp directory |
+| `FILE_DELETE(path$)`, `FILE_RENAME(old$, new$)` | delete / rename·move — formerly `DELETEFILE`, `RENAME` |
+| `DIR_EXISTS(path$)` → BOOLEAN | directory present? — formerly `DIREXISTS` |
+| `DIR_LIST(path$, pattern$ = "", recursive = FALSE)` → ARRAY OF STRING | entry names (sorted), optionally filtered; with `recursive: TRUE` like `DIRLIST_REC` — formerly `DIRLIST` |
+| `DIR_LIST_REC(path$[, pattern$])` → ARRAY OF STRING | as above, but recursive — files only, relative paths with `/` — formerly `DIRLIST_REC` |
+| `DIR_DELETE(path$[, with_content])` | delete a directory (empty; with `TRUE` including its contents) — formerly `RMDIR` |
+| `FILE_TIME(path$)` → INTEGER | last modified, seconds as in the module `zeit` — formerly `FILETIME` |
+| `DIR_TEMP$()` → STRING | the system's temp directory — formerly `TEMPDIR$` |
 | `DIR_USER_DATA$(app$)` → STRING | the folder for the user's data, created if missing: Windows `%APPDATA%\app`, macOS `~/Library/Application Support/app`, otherwise `$XDG_DATA_HOME/app` or `~/.local/share/app` — that is where an installed program keeps its database and settings, not next to the executable |
-| `TEMPFILE$([prefix$[, extension$]])` → STRING | a free name in the temp directory, **created empty** |
-| `MKDIR(path$)` | create a directory (including parents) |
-| `COPYFILE(src$, dst$)` | copy a file |
-| `APPENDFILE(p$, text$[, encoding$])` | append text at the end (creates the file) |
-| `PATHJOIN(a$, b$, …)` → STRING | join path parts with `/` |
-| `BASENAME(p$)` → STRING | last path component (file/folder name) |
-| `DIRNAME(p$)` → STRING | directory part (without the last component) |
-| `REALPATH$(path$)` → STRING | the full, cleaned-up path: absolute, `.`/`..` resolved, in the spelling on disk; if the file does not exist, only made absolute and cleaned up |
-| `SAMEFILE(a$, b$)` → BOOLEAN | do both paths mean the same file? A text comparison goes wrong with `/` versus `\`, with a `..` in the path, with short 8.3 names and (on Windows) with upper/lower case |
+| `FILE_TEMP$([prefix$[, extension$]])` → STRING | a free name in the temp directory, **created empty** — formerly `TEMPFILE$` |
+| `DIR_CREATE(path$)` | create a directory (including parents) — formerly `MKDIR` |
+| `FILE_COPY(src$, dst$)` | copy a file — formerly `COPYFILE` |
+| `FILE_APPEND(p$, text$[, encoding$])` | append text at the end (creates the file) — formerly `APPENDFILE` |
+| `PATH_JOIN(a$, b$, …)` → STRING | join path parts with `/` — formerly `PATHJOIN` |
+| `PATH_BASE(p$)` → STRING | last path component (file/folder name) — formerly `BASENAME` |
+| `PATH_DIR(p$)` → STRING | directory part (without the last component) — formerly `DIRNAME` |
+| `PATH_REAL$(path$)` → STRING | the full, cleaned-up path: absolute, `.`/`..` resolved, in the spelling on disk; if the file does not exist, only made absolute and cleaned up — formerly `REALPATH$` |
+| `FILE_SAME(a$, b$)` → BOOLEAN | do both paths mean the same file? A text comparison goes wrong with `/` versus `\`, with a `..` in the path, with short 8.3 names and (on Windows) with upper/lower case — formerly `SAMEFILE` |
 
 ```basic
 ' Writing
@@ -1016,7 +1016,7 @@ IF FILEEXISTS("scores.txt") THEN
     CLOSEFILE(inp)
 END IF
 
-' Path-based (native runtime)
+' Path-based
 MKDIR(PATHJOIN("saves", "level1"))
 WRITEALL(PATHJOIN("saves/level1", "progress.txt"), "score=42")
 DIM zeilen AS ARRAY OF STRING
@@ -1128,12 +1128,12 @@ number would come back out.
 
 | Function | Purpose |
 |---|---|
-| `READALL_BYTES(path$)` → BUFFER | the whole file as bytes |
-| `WRITEALL_BYTES(path$, buffer)` | bytes into a file (overwrites) |
-| `READ_BYTES(file, count)` → BUFFER | up to `count` bytes from the handle |
-| `WRITE_BYTES(file, buffer)` | bytes to the handle |
-| `SEEK(file, position)` | set the position (0 = start) |
-| `TELL(file)` → INTEGER | current position |
+| `FILE_READ_BYTES(path$)` → BUFFER | the whole file as bytes — formerly `READALL_BYTES` |
+| `FILE_WRITE_BYTES(path$, buffer)` | bytes into a file (overwrites) — formerly `WRITEALL_BYTES` |
+| `FILE_READ_BLOCK(file, count)` → BUFFER | up to `count` bytes from the handle — formerly `READ_BYTES` |
+| `FILE_WRITE_BLOCK(file, buffer)` | bytes to the handle — formerly `WRITE_BYTES` |
+| `FILE_SEEK(file, position)` | set the position (0 = start) — formerly `SEEK` |
+| `FILE_TELL(file)` → INTEGER | current position — formerly `TELL` |
 
 ```basic
 ' Piece by piece through a large file without loading it fully into memory
@@ -1172,15 +1172,15 @@ worked.
 |---|---|
 | `ARGC()` → INTEGER | number of arguments for this program |
 | `ARG$(number)` → STRING | argument no. `n` (0-based); out of range → `""` |
-| `ARGPATH$(number)` → STRING | argument no. `n` as a **path from where the program was called** (see below) |
-| `STARTDIR$()` → STRING | the folder the program was called from |
-| `GETENV$(name$ [, default$])` → STRING | read an environment variable |
-| `SETENV(name$, value$)` | set an environment variable (this program + its children) |
+| `ARG_PATH$(number)` → STRING | argument no. `n` as a **path from where the program was called** (see below) — formerly `ARGPATH$` |
+| `START_DIR$()` → STRING | the folder the program was called from — formerly `STARTDIR$` |
+| `ENV_GET$(name$ [, default$])` → STRING | read an environment variable — formerly `GETENV$` |
+| `ENV_SET(name$, value$)` | set an environment variable (this program + its children) — formerly `SETENV` |
 | `SYSTEM_LANGUAGE$()` → STRING | the language of the system as two letters (`"de"`, `"en"`, `"fr"` …), `""` if unknown — e.g. to pick a program's texts |
 | `RUNTIME_LANGUAGE$()` → STRING | the language the runtime currently writes its messages in: `"de"` or `"en"` — `DHRT_LANG`, otherwise the system (German only on a German system) |
-| `CWD$()` → STRING | current working directory |
-| `CHDIR(path$)` | change the working directory |
-| `EXEPATH$()` → STRING | path of the running program file |
+| `DIR_CURRENT$()` → STRING | current working directory — formerly `CWD$` |
+| `DIR_CHANGE(path$)` | change the working directory — formerly `CHDIR` |
+| `SYSTEM_EXE_PATH$()` → STRING | path of the running program file — formerly `EXEPATH$` |
 | `MODULE_AVAILABLE(module$)` → BOOLEAN | is the module in this runtime? (hardware modules are missing without `--hardware`, in `dhrt-mini` also graphics, network and database). If only a part is missing: `sprite`, `particles`, `chart` and `m3d` say TRUE without graphics (they compute, they do not draw), `midi` without the feature FALSE (files and notes work anyway) -- the warning on IMPORT names the missing part |
 | `EXIT([code])` | end immediately, `code` = return value (0..255, default 0) |
 | `EPRINT(text)` | line to **stderr** instead of stdout |
@@ -1531,7 +1531,7 @@ DHRT_LOG=debug dhrt run werkzeug.dh
 | `VERSION$()` → STRING | the version of the runtime that is currently running (the same number as `dhrt --version`) |
 | `RND([n])` → FLOAT | random number in `[0, 1)` |
 | `RND(n)` → INTEGER | random INT in `[0, n)` |
-| `RANDINT(lo, hi)` → INTEGER | random INT in `[lo, hi]` (inclusive) |
+| `RND_INT(lo, hi)` → INTEGER | random INT in `[lo, hi]` (inclusive) — formerly `RANDINT` |
 | `RANDF(lo, hi)` → FLOAT | random FLOAT in `[lo, hi)` |
 | `CHOICE(arr)` → T | random element of a 1D array |
 | `WEIGHTED_CHOICE(values, weights)` → T | element from `values`, chosen in proportion to `weights` (1D arrays of equal length, weights ≥ 0). Loot tables. |
@@ -1567,7 +1567,7 @@ NEXT
 | Function | Purpose |
 |---|---|
 | `TYPEOF(x)` → STRING | runtime type name, e.g. `"INTEGER"`, `"STRING"`, `"VEC3"`, `"MAT4"`. For an instance the **class name** in upper case (`"HUND"`) |
-| `ISNUM(x)`, `ISINT(x)`, `ISSTR(x)`, `ISBOOL(x)` → BOOLEAN | type predicates (a bool is NOT a number) |
+| `IS_NUM(x)`, `IS_INT(x)`, `IS_STR(x)`, `IS_BOOL(x)` → BOOLEAN | type predicates (a bool is NOT a number) — formerly `ISNUM`, `ISINT`, `ISSTR`, `ISBOOL` |
 | `BASE64_ENCODE(s$)` → STRING | Base64-encode UTF-8 text |
 | `BASE64_DECODE(s$)` → STRING | Base64 to UTF-8 text (throws on invalid input) |
 | `CRC32(s$)` → INTEGER | CRC-32 checksum of the UTF-8 bytes |
@@ -1671,7 +1671,7 @@ For more complex sprite collision see the [sprite module](module-sprite.md) with
 
 ## Aliases & naming conventions
 
-**BASIC aliases** (same behaviour, classic spelling — native runtime only):
+**BASIC aliases** (same behaviour, classic spelling):
 
 | Alias | Canonical |
 |---|---|

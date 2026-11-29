@@ -256,13 +256,9 @@ impl<'p> Vm<'p> {
                 let stellen = match a.get(1) {
                     None => 2,
                     Some(v) => {
-                        let n = a_int(a, 1, "GELD_RUNDEN")?;
                         let _ = v;
-                        if !(0..=4).contains(&n) {
-                            return Err("GELD_RUNDEN: 0 bis 4 Nachkommastellen \
-                                        (mehr haelt ein Betrag nicht)".to_string());
-                        }
-                        n as u32
+                        // Mehr als 4 Stellen haelt ein Betrag nicht.
+                        crate::argument::stellen(a_int(a, 1, "GELD_RUNDEN")?, 4, "GELD_RUNDEN", "digits")? as u32
                     }
                 };
                 Value::Geld(geld::runden(w, stellen))

@@ -140,7 +140,7 @@ Im Browser nachgesehen:
 
 | | |
 |---|---|
-| Ablaufplan an `AUDIO_MUSIC_POSITION` | laeuft in Echtzeit |
+| Ablaufplan an `AUDIO_MUSIC_GET_POSITION` | laeuft in Echtzeit — bisher `AUDIO_MUSIC_POSITION` |
 | Tracker-Modul (261 KB `.mod`) | wird gespielt, **hoerbar** (nach dem ersten Klick) |
 | Spektrum-Saeulen, Sinus-Scroller, Logo | vollstaendig |
 | Szenen-Spruenge mit den Zifferntasten | funktionieren |

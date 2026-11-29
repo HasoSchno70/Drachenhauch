@@ -16,8 +16,8 @@ IMPORT "input"
 | `INPUT_UNBIND(action)` | — | delete an action |
 | `INPUT_RESET()` | — | clear all bindings + state |
 | `INPUT_UPDATE()` | — | frame snapshot (required every frame, also polls gamepads) |
-| `INPUT_HELD(action)` | BOOLEAN | currently pressed |
-| `INPUT_PRESSED(action)` | BOOLEAN | edge: pressed RIGHT NOW |
+| `INPUT_DOWN(action)` | BOOLEAN | currently pressed — formerly `INPUT_HELD` |
+| `INPUT_HIT(action)` | BOOLEAN | edge: pressed RIGHT NOW — formerly `INPUT_PRESSED` |
 | `INPUT_RELEASED(action)` | BOOLEAN | edge: just released |
 | `INPUT_AXIS(neg_action, pos_action)` | INTEGER | `-1 / 0 / 1` as a virtual axis |
 | `INPUT_BOUND(action)` | BOOLEAN | is the action registered? |

@@ -43,7 +43,7 @@ already covers.
 | `XLSX_FORMAT(x, row, column, pattern$)` | number format |
 | `XLSX_COL_WIDTH(x, column, width)` | column width in characters |
 | `XLSX_SAVE(x, path$)` | write |
-| `XLSX_CLOSE(x)` | free memory |
+| `XLSX_FREE(x)` | free memory — formerly `XLSX_CLOSE` |
 
 **Row and column are 0-based** — as everywhere in Drachenhauch. Excel
 itself counts from 1 and names columns with letters; so `(0, 0)` is `A1`,

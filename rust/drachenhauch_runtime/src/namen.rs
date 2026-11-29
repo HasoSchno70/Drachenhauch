@@ -556,6 +556,10 @@ mod tests {
         let (_, sig) = index();
         for (n, s) in &sig {
             assert!(!s.contains(") ->"), "{}: Rueckgabe mit -> statt AS: {}", n, s);
+            // "AS INTEGER/FLOAT" ist keine Typform; wer je nach Wert anders
+            // liefert, nennt kein AS (Bericht 3, G6: ROUND, ARRAY_SUM, TRYVAL).
+            assert!(!s.contains("INTEGER/FLOAT"), "{}: keine Typform: {}", n, s);
+            if n.eq_ignore_ascii_case("round") { assert!(!s.contains(" AS "), "ROUND liefert INTEGER oder FLOAT: {}", s); }
             // SPLIT$ heisst seit jeher so und liefert ein Feld (Bericht 2,
             // H2: der Index sagte AS STRING, `--check` liess
             // `s = SPLIT$(...)` mit `DIM s AS STRING` durch).

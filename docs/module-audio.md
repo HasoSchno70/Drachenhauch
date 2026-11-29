@@ -18,8 +18,8 @@ Programm einstellen koennte.
 | Funktion | Wirkung |
 |---|---|
 | `AUDIO_INIT([frequency[, channels[, buffer]]])` | stellt sicher, dass das Audio-System laeuft. **Nimmt Argumente entgegen und ignoriert sie** -- sie stammen aus der Mixer-Zeit und sind nur der Vertraeglichkeit halber geduldet |
-| `AUDIO_SET_NUM_CHANNELS(n)` | merkt sich die Zahl für `AUDIO_NUM_CHANNELS` -- **begrenzt nichts**: Kira spielt so viele Klänge gleichzeitig, wie gestartet werden (ein Rest aus der Mixer-Zeit) |
-| `AUDIO_NUM_CHANNELS()` → INTEGER | die gemerkte Zahl (Vorgabe 16) |
+| `AUDIO_SET_CHANNEL_COUNT(n)` | merkt sich die Zahl für `AUDIO_NUM_CHANNELS` -- **begrenzt nichts**: Kira spielt so viele Klänge gleichzeitig, wie gestartet werden (ein Rest aus der Mixer-Zeit) — bisher `AUDIO_SET_NUM_CHANNELS` |
+| `AUDIO_CHANNEL_COUNT()` → INTEGER | die gemerkte Zahl (Vorgabe 16) — bisher `AUDIO_NUM_CHANNELS` |
 | `AUDIO_LOFI(on [, bits = 8 [, cutoff_hz]])` | Lo-Fi wie ein Amiga (Paula) für den ganzen Ton: Bittiefe und Tiefpass; `on` FALSE schaltet ab |
 | `AUDIO_BUSY_CHANNELS()` → INTEGER | wie viele Channels gerade spielen |
 
@@ -45,10 +45,10 @@ Spielt einen SOUND ab und liefert einen Channel-Handle zurueck. Mit dem kann man
 | `AUDIO_STOP(ch[, fade_out_ms[, easing$]])` | Channel stoppen, optional ausfaden |
 | `AUDIO_IS_PLAYING(ch)` → BOOLEAN | Klingt der Sound gerade? Ein mit `AUDIO_PLAY_AT` geplanter erst ab seinem Tick |
 | `AUDIO_IS_WAITING(sound)` → BOOLEAN | mit `AUDIO_PLAY_AT` geplant, aber die Uhr hat den Tick noch nicht erreicht |
-| `AUDIO_VOLUME(ch, volume)` | Lautstaerke 0..1 setzen |
+| `AUDIO_SET_VOLUME(ch, volume)` | Lautstaerke 0..1 setzen — bisher `AUDIO_VOLUME` |
 | `AUDIO_GET_VOLUME(ch)` → FLOAT | aktuelle Lautstaerke |
 | `AUDIO_PAN(ch, left, right)` | Pegel links und rechts (beide 0..1) -- setzt damit auch die Lautstärke (die größere der beiden); nur die Lage: `AUDIO_SET_PAN` |
-| `AUDIO_PITCH(ch, factor)` | Tonhoehe/Geschwindigkeit: 1.0 = normal, 2.0 = Oktave hoeher, 0.5 = tiefer |
+| `AUDIO_SET_PITCH(ch, factor)` | Tonhoehe/Geschwindigkeit: 1.0 = normal, 2.0 = Oktave hoeher, 0.5 = tiefer — bisher `AUDIO_PITCH` |
 
 **Pause/Resume global:**
 
@@ -101,7 +101,7 @@ pro Frame (FLIP), nicht-blockierend:
 
 | Funktion | Wirkung |
 |---|---|
-| `AUDIO_PAN_POS(ch, p)` | Position direkt setzen, 0 = links .. 1 = rechts (beendet eine laufende Animation) |
+| `AUDIO_SET_PAN_POS(ch, p)` | Position direkt setzen, 0 = links .. 1 = rechts (beendet eine laufende Animation) — bisher `AUDIO_PAN_POS` |
 | `AUDIO_SET_PAN(ch, pan)` | Position in der Skala -1 (links) .. 0 (Mitte) .. 1 (rechts) wie `AUDIO_BUS_PAN` und `AUDIO_SOUND_MIX` |
 | `AUDIO_PAN_SLIDE(ch, from, to, duration_ms[, easing$])` | einmalige Wanderung von → nach; bleibt am Ziel stehen |
 | `AUDIO_SET_PAN_SLIDE(ch, from, to, duration_ms[, easing$])` | dieselbe Wanderung in der Skala -1..1 |
@@ -136,11 +136,11 @@ Die native Runtime hat einen separaten Music-Channel fuer lange Tracks (laedt st
 | `AUDIO_MUSIC_STOP([fade_out_ms[, easing$]])` | stoppen, optional ausfaden (nicht-blockierend) |
 | `AUDIO_MUSIC_PAUSE()` | pausieren |
 | `AUDIO_MUSIC_RESUME()` | weiter |
-| `AUDIO_MUSIC_VOLUME(volume)` | 0..1 |
+| `AUDIO_MUSIC_SET_VOLUME(volume)` | Lautstärke der Musik 0..1 — bisher `AUDIO_MUSIC_VOLUME` |
 | `AUDIO_MUSIC_GET_VOLUME()` → FLOAT | aktuell |
-| `AUDIO_MUSIC_PITCH(factor)` | Musik-Pitch (1.0 = normal; ueberlebt LOAD/QUEUE — Slow-Motion-Effekt) |
+| `AUDIO_MUSIC_SET_PITCH(factor)` | Musik-Pitch (1.0 = normal; ueberlebt LOAD/QUEUE — Slow-Motion-Effekt) — bisher `AUDIO_MUSIC_PITCH` |
 | `AUDIO_MUSIC_GET_PITCH()` → FLOAT | aktueller Pitch |
-| `AUDIO_MUSIC_POSITION()` → FLOAT | Sekunden seit Start (von Position 0) |
+| `AUDIO_MUSIC_GET_POSITION()` → FLOAT | Sekunden seit Start (von Position 0) — bisher `AUDIO_MUSIC_POSITION` |
 | `AUDIO_MUSIC_SEEK(seconds)` | an diese Stelle springen (Sekunden ab Anfang) |
 | `AUDIO_MUSIC_BUSY()` → BOOLEAN | Spielt gerade? |
 | `AUDIO_MUSIC_QUEUE(path$)` | naechster Track, sobald der aktuelle endet |
@@ -380,7 +380,7 @@ Drum-Sample wird so ein ganzes Instrument.
 | `SAMPLE_NOTE(sample, semitones, duration_ms, attack_ms, decay_ms, sustain, release_ms, vol[, slide_semitones])` → SOUND | eine Note als Klang bauen (nicht abspielen), Huellkurve wie `AUDIO_NOTE` |
 | `SAMPLE_SET_LOOP(sample, start, end[, kind$])` | Loop-Region in Frames (fuer gehaltene Noten), `kind$` = `vorwaerts` (Vorgabe) oder `pingpong` |
 | `SAMPLE_SET_LOOP_TIME(sample, start_s, end_s[, kind$])` | dieselbe Loop-Region in Sekunden (wie `SAMPLE_LEN`) statt Frames |
-| `SAMPLE_LEN(sample)` → FLOAT | Laenge in Sekunden bei Originaltonhoehe |
+| `SAMPLE_DURATION(sample)` → FLOAT | Laenge in Sekunden bei Originaltonhoehe — bisher `SAMPLE_LEN` |
 
 `halbtoene` ist relativ zur Originaltonhoehe des Samples: `0` = wie aufgenommen,
 `12` = eine Oktave hoeher, `-12` = eine Oktave tiefer (auch krumme/Float-Werte).
@@ -481,7 +481,7 @@ unabhaengig von den Einzel-Lautstaerken (sie multiplizieren sich im Mixer).
 
 | Funktion | Wirkung |
 |---|---|
-| `AUDIO_BUS_VOLUME(bus$, vol)` | Master-Lautstaerke eines Busses (0..1) |
+| `AUDIO_BUS_SET_VOLUME(bus$, vol)` | Master-Lautstaerke eines Busses (0..1) — bisher `AUDIO_BUS_VOLUME` |
 | `AUDIO_IS_SILENT()` | läuft der Ton stumm? Mit `DHRT_NO_AUDIO=1` (alte Namen `DHRT_OHNE_AUDIO`, `DH_OHNE_AUDIO`) wird der Mix in Echtzeit gerechnet, aber nicht ausgegeben -- Positionen, Pegel und `AUDIO_SAVE_WAV` laufen wie mit Soundkarte |
 | `AUDIO_BUS_GET_VOLUME(bus$)` → FLOAT | aktuelle Bus-Lautstaerke |
 
@@ -598,7 +598,7 @@ ist der Unterschied zum `timer`-Modul, das pro Bild abgearbeitet wird.
 | `AUDIO_CLOCK_TICKING(clock)` | BOOLEAN | läuft sie gerade? |
 | `AUDIO_CLOCK_TICKS(clock)` | INTEGER | wie viele Ticks sind vergangen? |
 | `AUDIO_CLOCK_SET_SPEED(clock, ticks_per_second)` | — | Tempo im Lauf ändern |
-| `AUDIO_CLOCK_REMOVE(clock)` | — | Uhr abbauen |
+| `AUDIO_CLOCK_FREE(clock)` | — | Uhr abbauen — bisher `AUDIO_CLOCK_REMOVE` |
 
 Die Umrechnung von BPM macht man selbst — `bpm / 60 * unterteilungen`:
 
@@ -648,10 +648,10 @@ Klangquelle im Raum. Lautstärke und Panning rechnet die Audio-Schicht selbst.
 | `AUDIO_LISTENER_NEW(x, y, z)` | AUDIO_LISTENER | das Ohr setzen; ungedreht blickt es entlang **-Z** |
 | `AUDIO_LISTENER_SET_POSITION(listener, x, y, z)` | — | Ohr bewegen (etwa der Kamera nach) |
 | `AUDIO_LISTENER_SET_ORIENTATION(listener, yaw_deg)` | — | Blickrichtung um die Y-Achse, **in Grad** |
-| `AUDIO_LISTENER_REMOVE(listener)` | — | Listener abbauen |
+| `AUDIO_LISTENER_FREE(listener)` | — | Listener abbauen — bisher `AUDIO_LISTENER_REMOVE` |
 | `AUDIO_EMITTER_NEW(listener, x, y, z [, min_dist [, max_dist]])` | AUDIO_EMITTER | Klangquelle im Raum; bis `min_dist` voll laut, ab `max_dist` lautlos |
 | `AUDIO_EMITTER_SET_POSITION(emitter, x, y, z)` | — | Quelle bewegen |
-| `AUDIO_EMITTER_REMOVE(emitter)` | — | Quelle abbauen |
+| `AUDIO_EMITTER_FREE(emitter)` | — | Quelle abbauen — bisher `AUDIO_EMITTER_REMOVE` |
 
 Abgespielt wird mit `AUDIO_PLAY_ON(sound, emitter, ...)`. Der zurückgegebene
 Kanal lässt sich danach wie jeder andere behandeln (`AUDIO_PAUSE`, `AUDIO_STOP`,
@@ -672,11 +672,11 @@ Lernspiel für Kinder, die noch nicht lesen, den Sprecher im Strategiespiel
 |---|---|---|
 | `SPEAK(text$[, interrupt])` | — | spricht `text$`; `interrupt` = die laufende Ansage abbrechen und sofort sprechen, sonst hinten anhängen |
 | `SPEAK_STOP()` | — | alles Laufende und Geplante verwerfen |
-| `SPEAKING()` | BOOLEAN | läuft oder wartet noch eine Ansage? |
+| `SPEAK_IS_ACTIVE()` | BOOLEAN | läuft oder wartet noch eine Ansage? — bisher `SPEAKING` |
 | `SPEAK_WAIT()` | — | blockiert, bis alles gesprochen ist (für Konsolenprogramme vor `INPUT`; im Spiel lieber `SPEAKING()` abfragen) |
 | `SPEAK_VOICE(name$)` | — | Stimme wählen (ein Name aus `SPEAK_VOICES()`, Groß/Klein egal); leer = Systemstimme. Unbekannt = Fehler |
 | `SPEAK_VOICES()` | ARRAY OF STRING | die installierten Stimmen, z. B. `Katja`, `Stefan`, `Hedda` |
-| `SPEAK_RATE(factor)` | — | Tempo 0.5 (halb so schnell) .. 2.0 (doppelt), Vorgabe 1.0 |
+| `SPEAK_SET_RATE(factor)` | — | Tempo 0.5 (halb so schnell) .. 2.0 (doppelt), Vorgabe 1.0 — bisher `SPEAK_RATE` |
 | `SPEAK_SOUND(text$)` | SOUND | nur synthetisieren — ein Klang wie aus `AUDIO_NOTE`, für `AUDIO_PLAY`, `AUDIO_PLAY_ON(emitter)`, `AUDIO_SOUND_MIX`, `AUDIO_SAVE_WAV` |
 
 ```basic

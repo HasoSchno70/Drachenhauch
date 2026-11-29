@@ -297,6 +297,53 @@ pub fn abdeckung(wurzel: &Path, ordner: &Path) -> Vec<Befund> {
         .collect()
 }
 
+/// Eine Tabellenzeile, deren erste Spalte nur den ALTEN Namen eines Befehls
+/// nennt (namen.rs `NEU`) -- neue Programme nehmen die neuen, und der Hover
+/// des neuen zieht seinen Text aus genau diesen Zeilen. Bis 2026.54 waren es
+/// 261 Zeilen (Bericht 3, G4). Die Form: vorn der neue Name, in der
+/// Beschreibung "— bisher `ALT`".
+pub fn alte_namen(wurzel: &Path, ordner: &Path) -> Vec<Befund> {
+    static KOPF: OnceLock<Regex> = OnceLock::new();
+    let kopf = re(r"`\s*([A-Za-z][A-Za-z0-9_]*\$?)[(`]", &KOPF);
+    const AUSSER: &[&str] = &["builtins-namen.md", "aenderungen.md", "stabilitaet.md"];
+    let mut funde = Vec::new();
+    for datei in md_dateien(ordner, None) {
+        let datei_name = datei.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        // Berichte und Fassungsnotizen sind Geschichte: sie nennen den Namen von damals.
+        let ordner_name = datei.parent().and_then(|d| d.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        if FREMDE_FORMEN.contains(&datei_name.as_str()) || AUSSER.contains(&datei_name.as_str())
+            || datei_name.starts_with("entwurf-") || ordner_name == "intern" || ordner_name == "releases" { continue; }
+        for (i, z) in lesen(&datei).lines().enumerate() {
+            let t = z.trim();
+            if !t.starts_with('|') || t.starts_with("|---") || t.starts_with("| ---") { continue; }
+            let Some(erste) = t.trim_start_matches('|').split('|').next() else { continue };
+            let zeile_klein = t.to_lowercase();
+            for k in kopf.captures_iter(erste) {
+                let alt = k[1].to_lowercase();
+                let alt_ohne = alt.trim_end_matches('$');
+                let neue: Vec<&str> = crate::namen::NEU.iter()
+                    .filter(|(_, a)| a.trim_end_matches('$') == alt_ohne).map(|(n, _)| *n).collect();
+                if neue.is_empty() { continue; }
+                let da = neue.iter().any(|n| {
+                    let n = n.trim_end_matches('$');
+                    zeile_klein.match_indices(n).any(|(p, _)| {
+                        let vor = zeile_klein[..p].chars().last();
+                        let nach = zeile_klein[p + n.len()..].chars().next();
+                        !vor.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_')
+                            && !nach.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_')
+                    })
+                });
+                if !da {
+                    funde.push((name_von(&datei, wurzel), i + 1, k[1].to_string(),
+                        format!("nennt nur den alten Namen -- vorn `{}`, in der Beschreibung \"— bisher `{}`\"",
+                                neue[0].to_uppercase(), k[1].to_uppercase())));
+                }
+            }
+        }
+    }
+    funde
+}
+
 pub fn parameter(wurzel: &Path, ordner: &Path) -> Vec<Befund> {
     use crate::compiler::signatur_params;
     // Jeder Befehl in Backticks, in jeder Spalte ausser der letzten (dort
@@ -896,7 +943,7 @@ dhrt pruef handles              every handle family carries its kind on the firs
 pub fn hilfe() -> &'static str { crate::meldung::wort(HILFE, HILFE_EN) }
 
 pub fn main(args: &[String]) -> ExitCode {
-    let wurzel = match repo_wurzel() { Ok(w) => w, Err(e) => { eprintln!("{}", e); return ExitCode::from(2); } };
+    let wurzel = match repo_wurzel("pruef") { Ok(w) => w, Err(e) => { eprintln!("{}", e); return ExitCode::from(2); } };
     let rest: Vec<String> = args.iter().skip(1).cloned().collect();
     match args.first().map(String::as_str) {
         Some("bloecke") => {
@@ -975,6 +1022,7 @@ pub fn main(args: &[String]) -> ExitCode {
             funde.extend(namen(&wurzel, &docs, None));
             funde.extend(parameter(&wurzel, &docs));
             funde.extend(abdeckung(&wurzel, &docs));
+            funde.extend(alte_namen(&wurzel, &docs));
             funde.extend(zaehlungen(&wurzel));
             funde.extend(konstanten(&docs));
             funde.extend(pfade(&wurzel, &docs, None));
@@ -1002,6 +1050,7 @@ pub fn main(args: &[String]) -> ExitCode {
                 funde.extend(namen(&wurzel, &en, None));
                 funde.extend(parameter(&wurzel, &en));
                 funde.extend(abdeckung(&wurzel, &en));
+                funde.extend(alte_namen(&wurzel, &en));
                 funde.extend(pfade(&wurzel, &en, None));
                 funde.extend(uebersetzung(&wurzel).1);
             }
@@ -1402,6 +1451,22 @@ mod tests {
         assert!(msgs.iter().any(|m| m.contains("Ueberschriften weichen")), "{:?}", msgs);
         assert!(msgs.iter().any(|m| m.contains("Tabellen haben")), "{:?}", msgs);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn eine_zeile_mit_nur_dem_alten_namen_ist_ein_befund() {
+        // Bericht 3, G4: vorn der neue Name, "— bisher ALT" dahinter.
+        let dir = std::env::temp_dir().join(format!("dh_pruef_alt_{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        std::fs::write(dir.join("x.md"), "| Befehl | Wirkung |\n|---|---|\n\
+            | `ZEIT_JETZT()` | jetzt |\n\
+            | `TIME_UNIX()` | Unix-Zeit — bisher `ZEIT_UNIX` |\n\
+            | `GUI_PALETTE_IS_OPEN()` | offen? — bisher `GUI_PALETTE()` |\n").unwrap();
+        let f = alte_namen(&dir, &dir);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(f.len(), 1, "{:?}", f);
+        assert_eq!(f[0].2, "ZEIT_JETZT");
+        assert!(f[0].3.contains("TIME_NOW"), "{}", f[0].3);
     }
 
     #[test]

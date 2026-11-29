@@ -3477,5 +3477,5 @@ fn ms_pruefen(v: f64, was: &str) -> Result<f64, String> {
 /// 2026.54 still geklemmt (Bericht 2, B6).
 fn deckkraft_pruefen(v: f64, was: &str) -> Result<f64, String> {
     if v.is_finite() && (0.0..=1.0).contains(&v) { Ok(v) }
-    else { Err(format!("CHART_SET: {} ist 0..1, erhalten {}", was, v)) }
+    else { Err(format!("CHART_SET_NUM: {} ist 0..1, erhalten {}", was, v)) }
 }

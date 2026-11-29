@@ -124,7 +124,7 @@ das DIM von 'feld' ist noch nicht gelaufen
 DIM a AS ARRAY OF INTEGER
 a = "nein"
 --- fehler
-Erwartet
+Zuweisung an 'a': erwartet ARRAY OF INTEGER, erhalten STRING
 
 === ein globales feld ist so schnell wie ein lokales
 ' Vorher 165 gegen 75 ms je Million Zugriffe. Die Grenze laesst Luft fuer

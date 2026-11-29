@@ -29,14 +29,14 @@ schreiben und weiß dann, was man tut.
 
 | Funktion | Zweck |
 |---|---|
-| `GELD_NEU(amount)` → GELD | aus Text (`"19,99"`, `"1.234,56"`) oder Zahl |
-| `GELD_AUS_CENT(cents)` → GELD | aus ganzen Cent |
-| `GELD_CENT(g)` → INTEGER | in ganze Cent, kaufmännisch gerundet |
-| `GELD_ZAHL(g)` → FLOAT | bewusst herausgehen (Anzeige in Diagrammen o. Ä.) |
-| `GELD_TEXT$(g [, symbol$])` → STRING | `19,99 €`, Symbol wählbar |
-| `GELD_RUNDEN(g [, digits])` → GELD | kaufmännisch, Vorgabe 2 Stellen |
-| `GELD_TEILEN(g, count)` → ARRAY OF GELD | aufteilen, **ohne einen Cent zu verlieren** |
-| `GELD_ABS(g)` → GELD | Betrag ohne Vorzeichen |
+| `MONEY_NEW(amount)` → GELD | aus Text (`"19,99"`, `"1.234,56"`) oder Zahl — bisher `GELD_NEU` |
+| `MONEY_FROM_CENTS(cents)` → GELD | aus ganzen Cent — bisher `GELD_AUS_CENT` |
+| `MONEY_CENTS(g)` → INTEGER | in ganze Cent, kaufmännisch gerundet — bisher `GELD_CENT` |
+| `MONEY_VALUE(g)` → FLOAT | bewusst herausgehen (Anzeige in Diagrammen o. Ä.) — bisher `GELD_ZAHL` |
+| `MONEY_TEXT$(g [, symbol$])` → STRING | `19,99 €`, Symbol wählbar — bisher `GELD_TEXT$` |
+| `MONEY_ROUND(g [, digits])` → GELD | kaufmännisch, Vorgabe 2 Stellen — bisher `GELD_RUNDEN` |
+| `MONEY_SPLIT(g, count)` → ARRAY OF GELD | aufteilen, **ohne einen Cent zu verlieren** — bisher `GELD_TEILEN` |
+| `MONEY_ABS(g)` → GELD | Betrag ohne Vorzeichen — bisher `GELD_ABS` |
 
 Dazu die Operatoren: `+` `-` zwischen zwei Beträgen, `*` `/` mit einer Zahl,
 `/` zwischen zwei Beträgen (ergibt ein Verhältnis als FLOAT), unäres `-`, und

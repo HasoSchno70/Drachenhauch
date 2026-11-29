@@ -340,7 +340,7 @@ pub(crate) fn load_index(arr: &Value, idx_vals: &[Value]) -> R<Value> {
             };
             let m = m.borrow();
             m.get(&k).cloned().ok_or_else(|| format!(
-                "Schluessel '{}' nicht in der MAP -- vorher mit MAP_HAS(m, \"{}\") fragen oder MAP_GET_OR(m, \"{}\", vorgabe) nehmen",
+                "Schluessel '{}' gibt es nicht in der MAP -- vorher mit MAP_HAS(m, \"{}\") fragen oder MAP_GET_OR(m, \"{}\", vorgabe) nehmen",
                 k, k, k))
         }
         Value::Nil => Err("Index-Zugriff auf NIL".into()),

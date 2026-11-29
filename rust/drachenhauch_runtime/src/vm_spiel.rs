@@ -60,7 +60,7 @@ impl<'p> Vm<'p> {
         }
         let r = match name {
             "scene_push" => { self.scene_stack.push((sa(a, 0, "SCENE_PUSH")?.to_string(), HashMap::new())); Value::Nil }
-            "scene_pop" => { if self.scene_stack.is_empty() { return Err("SCENE_POP: Stack ist bereits leer".into()); } self.scene_stack.pop(); Value::Nil }
+            "scene_pop" => { if self.scene_stack.is_empty() { return Err("SCENE_POP: der Stapel ist leer -- zu jedem SCENE_POP gehoert ein SCENE_PUSH".into()); } self.scene_stack.pop(); Value::Nil }
             "scene_switch" => { let n = sa(a, 0, "SCENE_SWITCH")?.to_string(); self.scene_stack.clear(); self.scene_stack.push((n, HashMap::new())); Value::Nil }
             "scene_current" => Value::str_rc(self.scene_stack.last().map(|(n, _)| n.as_str()).unwrap_or("")),
             "scene_depth" => Value::Int(self.scene_stack.len() as i64),
@@ -84,9 +84,13 @@ impl<'p> Vm<'p> {
                 let f = name.to_uppercase();
                 let key = sa(a, 0, &f)?;
                 let data = &self.scene_top(&name.to_uppercase())?.1;
-                let val = data.get(key).ok_or_else(|| format!("{}: Key '{}' nicht in Scene", name.to_uppercase(), key))?;
+                let val = data.get(key).ok_or_else(|| crate::argument::schluessel_fehlt(&f, key,
+                    "SCENE_HAS_KEY", &format!("{}_OR", f)))?;
                 let ok = scene_type_ok(val, name);
-                if !ok { return Err(format!("{}: Key '{}' hat falschen Typ", name.to_uppercase(), key)); }
+                if !ok {
+                    let soll = match name { "scene_get_int" => "INTEGER", "scene_get_float" => "FLOAT", "scene_get_string" => "STRING", _ => "BOOLEAN" };
+                    return Err(crate::argument::schluessel_typ(&f, key, val.type_name(), soll));
+                }
                 val.clone()
             }
             "scene_get_int_or" | "scene_get_float_or" | "scene_get_string_or" | "scene_get_bool_or" => {

@@ -18,8 +18,8 @@ program could set.
 | Function | Effect |
 |---|---|
 | `AUDIO_INIT([frequency[, channels[, buffer]]])` | makes sure the audio system is running. **Accepts arguments and ignores them** -- they date from the mixer era and are only tolerated for compatibility |
-| `AUDIO_SET_NUM_CHANNELS(n)` | remembers the number for `AUDIO_NUM_CHANNELS` -- **limits nothing**: Kira plays as many sounds at once as are started (a leftover from the mixer era) |
-| `AUDIO_NUM_CHANNELS()` → INTEGER | the remembered number (default 16) |
+| `AUDIO_SET_CHANNEL_COUNT(n)` | remembers the number for `AUDIO_NUM_CHANNELS` -- **limits nothing**: Kira plays as many sounds at once as are started (a leftover from the mixer era) — formerly `AUDIO_SET_NUM_CHANNELS` |
+| `AUDIO_CHANNEL_COUNT()` → INTEGER | the remembered number (default 16) — formerly `AUDIO_NUM_CHANNELS` |
 | `AUDIO_LOFI(on [, bits = 8 [, cutoff_hz]])` | lo-fi like an Amiga (Paula) for all sound: bit depth and low-pass; `on` FALSE switches it off |
 | `AUDIO_BUSY_CHANNELS()` → INTEGER | how many channels are playing right now |
 
@@ -45,10 +45,10 @@ Plays a SOUND and returns a channel handle. With it you can pause the sound, sto
 | `AUDIO_STOP(ch[, fade_out_ms[, easing$]])` | stop the channel, optionally fade out |
 | `AUDIO_IS_PLAYING(ch)` → BOOLEAN | Is the sound audible right now? One scheduled with `AUDIO_PLAY_AT` only from its tick on |
 | `AUDIO_IS_WAITING(sound)` → BOOLEAN | scheduled with `AUDIO_PLAY_AT`, but the clock has not reached the tick yet |
-| `AUDIO_VOLUME(ch, volume)` | set the volume 0..1 |
+| `AUDIO_SET_VOLUME(ch, volume)` | set the volume 0..1 — formerly `AUDIO_VOLUME` |
 | `AUDIO_GET_VOLUME(ch)` → FLOAT | current volume |
 | `AUDIO_PAN(ch, left, right)` | left and right level (both 0..1) -- this also sets the volume (the larger of the two); position only: `AUDIO_SET_PAN` |
-| `AUDIO_PITCH(ch, factor)` | pitch/speed: 1.0 = normal, 2.0 = an octave higher, 0.5 = lower |
+| `AUDIO_SET_PITCH(ch, factor)` | pitch/speed: 1.0 = normal, 2.0 = an octave higher, 0.5 = lower — formerly `AUDIO_PITCH` |
 
 **Global pause/resume:**
 
@@ -101,7 +101,7 @@ frame (FLIP), non-blocking:
 
 | Function | Effect |
 |---|---|
-| `AUDIO_PAN_POS(ch, p)` | set the position directly, 0 = left .. 1 = right (ends a running animation) |
+| `AUDIO_SET_PAN_POS(ch, p)` | set the position directly, 0 = left .. 1 = right (ends a running animation) — formerly `AUDIO_PAN_POS` |
 | `AUDIO_SET_PAN(ch, pan)` | position on the scale -1 (left) .. 0 (centre) .. 1 (right) like `AUDIO_BUS_PAN` and `AUDIO_SOUND_MIX` |
 | `AUDIO_PAN_SLIDE(ch, from, to, duration_ms[, easing$])` | one-time move from → to; stays at the target |
 | `AUDIO_SET_PAN_SLIDE(ch, from, to, duration_ms[, easing$])` | the same move on the scale -1..1 |
@@ -135,11 +135,11 @@ The native runtime has a separate music channel for long tracks (loads by stream
 | `AUDIO_MUSIC_STOP([fade_out_ms[, easing$]])` | stop, optionally fade out (non-blocking) |
 | `AUDIO_MUSIC_PAUSE()` | pause |
 | `AUDIO_MUSIC_RESUME()` | continue |
-| `AUDIO_MUSIC_VOLUME(volume)` | 0..1 |
+| `AUDIO_MUSIC_SET_VOLUME(volume)` | music volume 0..1 — formerly `AUDIO_MUSIC_VOLUME` |
 | `AUDIO_MUSIC_GET_VOLUME()` → FLOAT | current |
-| `AUDIO_MUSIC_PITCH(factor)` | music pitch (1.0 = normal; survives LOAD/QUEUE — slow-motion effect) |
+| `AUDIO_MUSIC_SET_PITCH(factor)` | music pitch (1.0 = normal; survives LOAD/QUEUE — slow-motion effect) — formerly `AUDIO_MUSIC_PITCH` |
 | `AUDIO_MUSIC_GET_PITCH()` → FLOAT | current pitch |
-| `AUDIO_MUSIC_POSITION()` → FLOAT | seconds since start (from position 0) |
+| `AUDIO_MUSIC_GET_POSITION()` → FLOAT | seconds since start (from position 0) — formerly `AUDIO_MUSIC_POSITION` |
 | `AUDIO_MUSIC_SEEK(seconds)` | jump to this point (seconds from the beginning) |
 | `AUDIO_MUSIC_BUSY()` → BOOLEAN | Playing right now? |
 | `AUDIO_MUSIC_QUEUE(path$)` | next track, as soon as the current one ends |
@@ -378,7 +378,7 @@ instrument.
 | `SAMPLE_NOTE(sample, semitones, duration_ms, attack_ms, decay_ms, sustain, release_ms, vol[, slide_semitones])` → SOUND | build a note as a sound (not play it), envelope like `AUDIO_NOTE` |
 | `SAMPLE_SET_LOOP(sample, start, end[, kind$])` | loop region in frames (for held notes), `kind$` = `vorwaerts` (forwards, default) or `pingpong` |
 | `SAMPLE_SET_LOOP_TIME(sample, start_s, end_s[, kind$])` | the same loop region in seconds (like `SAMPLE_LEN`) instead of frames |
-| `SAMPLE_LEN(sample)` → FLOAT | length in seconds at the original pitch |
+| `SAMPLE_DURATION(sample)` → FLOAT | length in seconds at the original pitch — formerly `SAMPLE_LEN` |
 
 `halbtoene` is relative to the sample's original pitch: `0` = as recorded,
 `12` = an octave higher, `-12` = an octave lower (fractional/float values too).
@@ -479,7 +479,7 @@ independent of the individual volumes (they multiply in the mixer).
 
 | Function | Effect |
 |---|---|
-| `AUDIO_BUS_VOLUME(bus$, vol)` | master volume of a bus (0..1) |
+| `AUDIO_BUS_SET_VOLUME(bus$, vol)` | master volume of a bus (0..1) — formerly `AUDIO_BUS_VOLUME` |
 | `AUDIO_IS_SILENT()` | is the sound silent? With `DHRT_NO_AUDIO=1` (old names `DHRT_OHNE_AUDIO`, `DH_OHNE_AUDIO`) the mix is computed in real time but not output -- positions, levels and `AUDIO_SAVE_WAV` run as with a sound card |
 | `AUDIO_BUS_GET_VOLUME(bus$)` → FLOAT | current bus volume |
 
@@ -597,7 +597,7 @@ per frame.
 | `AUDIO_CLOCK_TICKING(clock)` | BOOLEAN | is it running right now? |
 | `AUDIO_CLOCK_TICKS(clock)` | INTEGER | how many ticks have passed? |
 | `AUDIO_CLOCK_SET_SPEED(clock, ticks_per_second)` | — | change the tempo while running |
-| `AUDIO_CLOCK_REMOVE(clock)` | — | dismantle the clock |
+| `AUDIO_CLOCK_FREE(clock)` | — | dismantle the clock — formerly `AUDIO_CLOCK_REMOVE` |
 
 You do the conversion from BPM yourself — `bpm / 60 * unterteilungen`
 (subdivisions):
@@ -649,10 +649,10 @@ source in space. The audio layer computes volume and panning itself.
 | `AUDIO_LISTENER_NEW(x, y, z)` | AUDIO_LISTENER | place the ear; unrotated it looks along **-Z** |
 | `AUDIO_LISTENER_SET_POSITION(listener, x, y, z)` | — | move the ear (e.g. following the camera) |
 | `AUDIO_LISTENER_SET_ORIENTATION(listener, yaw_deg)` | — | viewing direction around the Y axis, **in degrees** |
-| `AUDIO_LISTENER_REMOVE(listener)` | — | dismantle the listener |
+| `AUDIO_LISTENER_FREE(listener)` | — | dismantle the listener — formerly `AUDIO_LISTENER_REMOVE` |
 | `AUDIO_EMITTER_NEW(listener, x, y, z [, min_dist [, max_dist]])` | AUDIO_EMITTER | sound source in space; at full volume up to `min_dist`, silent from `max_dist` |
 | `AUDIO_EMITTER_SET_POSITION(emitter, x, y, z)` | — | move the source |
-| `AUDIO_EMITTER_REMOVE(emitter)` | — | dismantle the source |
+| `AUDIO_EMITTER_FREE(emitter)` | — | dismantle the source — formerly `AUDIO_EMITTER_REMOVE` |
 
 Playback is done with `AUDIO_PLAY_ON(sound, emitter, ...)`. The returned
 channel can then be treated like any other (`AUDIO_PAUSE`, `AUDIO_STOP`,
@@ -673,11 +673,11 @@ game (“unit ready"). Before, this was only possible with prerecorded files.
 |---|---|---|
 | `SPEAK(text$[, interrupt])` | — | speaks `text$`; `interrupt` (interrupt) = abort the running announcement and speak immediately, otherwise append at the end |
 | `SPEAK_STOP()` | — | discard everything running and scheduled |
-| `SPEAKING()` | BOOLEAN | is an announcement still running or waiting? |
+| `SPEAK_IS_ACTIVE()` | BOOLEAN | is an announcement still running or waiting? — formerly `SPEAKING` |
 | `SPEAK_WAIT()` | — | blocks until everything has been spoken (for console programs before `INPUT`; in a game better ask `SPEAKING()`) |
 | `SPEAK_VOICE(name$)` | — | choose a voice (a name from `SPEAK_VOICES()`, case does not matter); empty = system voice. Unknown = error |
 | `SPEAK_VOICES()` | ARRAY OF STRING | the installed voices, e.g. `Katja`, `Stefan`, `Hedda` |
-| `SPEAK_RATE(factor)` | — | rate 0.5 (half as fast) .. 2.0 (double), default 1.0 |
+| `SPEAK_SET_RATE(factor)` | — | rate 0.5 (half as fast) .. 2.0 (double), default 1.0 — formerly `SPEAK_RATE` |
 | `SPEAK_SOUND(text$)` | SOUND | synthesize only — a sound as from `AUDIO_NOTE`, for `AUDIO_PLAY`, `AUDIO_PLAY_ON(emitter)`, `AUDIO_SOUND_MIX`, `AUDIO_SAVE_WAV` |
 
 ```basic

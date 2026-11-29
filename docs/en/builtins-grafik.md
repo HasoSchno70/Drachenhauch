@@ -25,11 +25,11 @@ When the `camera` module is active and `CAMERA_SET` has been called, all drawing
 | `FLIP()` | output the frame to the screen (synchronized to 60 FPS) |
 | `CLS([color])` | fill the buffer with `color` (default: black); in a transparent window (`SCREEN_TRANSPARENT`) the top byte counts literally as opacity, 0 = see-through -- elsewhere 0 means opaque |
 | `SLEEP(ms)` | waits ms milliseconds without freezing the window |
-| `QUITREQUESTED()` → BOOLEAN | TRUE when the program should end: window X / Alt+F4, the frame limit of `DHRT_FRAMES`/`--bilder` — **and, by raylib default, also `ESC`**, EXCEPT in a program with `gui`: there `ESC` belongs to the widgets from the first `GUI_UPDATE` on (cancel a dialog, close a dropdown), otherwise every cancel would end the whole program. `WINDOW_ESC_QUIT` sets it explicitly |
+| `QUIT_REQUESTED()` → BOOLEAN | TRUE when the program should end: window X / Alt+F4, the frame limit of `DHRT_FRAMES`/`--bilder` — **and, by raylib default, also `ESC`**, EXCEPT in a program with `gui`: there `ESC` belongs to the widgets from the first `GUI_UPDATE` on (cancel a dialog, close a dropdown), otherwise every cancel would end the whole program. `WINDOW_ESC_QUIT` sets it explicitly — formerly `QUITREQUESTED` |
 | `WINDOW_CLOSE_REQUESTED()` → BOOLEAN | TRUE when the USER wants to close the window (the X, Alt+F4, the quit key) -- without the frame limit. The window stays open: a program with unsaved work asks first and then ends itself. An event, not a state -- it holds for one frame |
-| `WINDOW_RESIZABLE(flag)` | may the user drag the window's size? (default: no) |
-| `WINDOW_MIN_SIZE(w, h)` | smallest window size when dragging |
-| `WINDOW_MAX_SIZE(w, h)` | largest window size when dragging |
+| `WINDOW_SET_RESIZABLE(flag)` | may the user drag the window's size? (default: no) — formerly `WINDOW_RESIZABLE` |
+| `WINDOW_SET_MIN_SIZE(w, h)` | smallest window size when dragging — formerly `WINDOW_MIN_SIZE` |
+| `WINDOW_SET_MAX_SIZE(w, h)` | largest window size when dragging — formerly `WINDOW_MAX_SIZE` |
 | `WINDOW_MAXIMIZE()` | bring the window to screen size |
 | `WINDOW_MINIMIZE()` | put the window into the taskbar |
 | `WINDOW_RESTORE()` | bring it back from maximized or minimized |
@@ -37,8 +37,8 @@ When the `camera` module is active and `CAMERA_SET` has been called, all drawing
 | `SCROLL(dx, dy)` | moves nothing -- every frame is drawn anew; an error pointing to `CAMERA_SET` and render targets |
 | `LOAD_ASSETS(manifest_path)` → INTEGER | preload images and sounds from a JSON manifest (see asset preloader) |
 | `IMAGE_CONVOLVE(image, kernel)` → IMAGE | convolution with a square kernel (3×3, 5×5 …, `ARRAY OF FLOAT`) -- a new image |
-| `SETWINDOWTITLE(title$)` | change the window title while running — for the file name or the score, say |
-| `SET_FULLSCREEN(fs)` | switch fullscreen on or off |
+| `WINDOW_SET_TITLE(title$)` | change the window title while running — for the file name or the score, say — formerly `SETWINDOWTITLE` |
+| `WINDOW_SET_FULLSCREEN(fs)` | switch fullscreen on or off — formerly `SET_FULLSCREEN` |
 | `WINDOW_IS_FULLSCREEN()` → BOOLEAN | is it running in fullscreen right now? |
 | `WINDOW_FOCUSED()` → BOOLEAN | is the window in the foreground? — use it to pause when the user clicks away |
 | `WINDOW_MINIMIZED()` / `WINDOW_MAXIMIZED()` / `WINDOW_HIDDEN()` → BOOLEAN | query the window's state |
@@ -46,8 +46,8 @@ When the `camera` module is active and `CAMERA_SET` has been called, all drawing
 | `WINDOW_HIDE()` / `WINDOW_SHOW()` | make the window disappear, from the taskbar too, and bring it back — for tools that live in the tray |
 | `TRAY_SHOW([image[, hint$]])` | show an icon in the notification area — on Windows in the taskbar, on macOS in the menu bar, on Linux in the desktop's panel (via D-Bus); without an image the one from `WINDOW_ICON`, otherwise the default icon; the hint appears on hover (default: the window title) |
 | `TRAY_HIDE()` / `TRAY_SHOWN()` → BOOLEAN | remove the icon; is it showing right now? It disappears by itself when the program ends |
-| `TRAY_TOOLTIP(hint$)` | change the hint (to show progress, say) |
-| `TRAY_MENU(entries$)` | the right-click menu (on macOS also Ctrl+click); the entries stand in one text separated by vertical bars, a single `-` is a separator, at most 64 entries |
+| `TRAY_SET_TOOLTIP(hint$)` | change the hint (to show progress, say) — formerly `TRAY_TOOLTIP` |
+| `TRAY_SET_MENU(entries$)` | the right-click menu (on macOS also Ctrl+click); the entries stand in one text separated by vertical bars, a single `-` is a separator, at most 64 entries — formerly `TRAY_MENU` |
 | `TRAY_CLICKED()` / `TRAY_DOUBLE_CLICKED()` → BOOLEAN | was the icon clicked in this frame? Holds for exactly one frame, like `GUI_CLICKED`; Linux does not report a double click |
 | `TRAY_MENU_CLICKED$()` → STRING | the text of the menu entry chosen in this frame, otherwise `""` |
 | `NOTIFY(title$[, text$])` | a system notification — under Windows at the tray icon (without an icon it creates one), under macOS via `osascript`, under Linux via `notify-send` |
@@ -59,8 +59,8 @@ When the `camera` module is active and `CAMERA_SET` has been called, all drawing
 | `WINDOW_GET_WAIT_EVENTS()` → FLOAT | the limit set, in ms |
 | `WINDOW_IDLE_WAIT()` → FLOAT | how long the last `FLIP` was allowed to wait at most (seconds, 0 = not at all) |
 | `FPS()` → INTEGER | measured frames per second |
-| `DRAWFPS(x, y[, color])` | show the frame rate as “60 FPS” in the built-in font, in screen coordinates (the camera does not apply); without a colour green, below 30 orange, below 15 red |
-| `SETFPS(n)` | target frame rate; `0` = as fast as possible |
+| `DRAW_FPS(x, y[, color])` | show the frame rate as “60 FPS” in the built-in font, in screen coordinates (the camera does not apply); without a colour green, below 30 orange, below 15 red — formerly `DRAWFPS` |
+| `WINDOW_SET_FPS(n)` | target frame rate; `0` = as fast as possible — formerly `SETFPS` |
 | `FILES_DROPPED()` → INTEGER | how many files were dragged into the window in this frame or (macOS) handed over by the Finder? Holds for exactly one frame, can be queried any number of times |
 | `FILE_DROPPED(i)` → STRING | path of the `i`-th of them |
 | `CLIPBOARD_GET()` → STRING | read text from the clipboard; empty if another program is holding it right now |
@@ -183,9 +183,9 @@ Display information and placing the program window on the desktop. The monitor i
 | `MONITOR_REFRESH(i)` → INTEGER | refresh rate of monitor `i` (Hz) |
 | `MONITOR_NAME(i)` → STRING | display name of monitor `i` |
 | `MONITOR_X(i)`, `MONITOR_Y(i)` → INTEGER | position of monitor `i` in the virtual desktop (px) |
-| `SET_WINDOW_MONITOR(i)` | move the window to monitor `i` (an invalid index is ignored) |
+| `WINDOW_SET_MONITOR(i)` | move the window to monitor `i` (an invalid index is ignored) — formerly `SET_WINDOW_MONITOR` |
 | `WINDOW_X()`, `WINDOW_Y()` → INTEGER | position of the window's top left corner (px) |
-| `SET_WINDOW_POS(x, y)` | put the window at the OS pixel position `(x, y)` |
+| `WINDOW_SET_POS(x, y)` | put the window at the OS pixel position `(x, y)` — formerly `SET_WINDOW_POS` |
 
 ### Real native fullscreen
 
@@ -217,8 +217,8 @@ The window background can show through so that the desktop stays visible — for
 | Function | Purpose |
 |---|---|
 | `SCREEN_TRANSPARENT(w, h[, title$[, scale]])` | opens a window with a **transparent** background; `w`/`h` = 0 → the whole current monitor (fullscreen overlay) |
-| `WINDOW_UNDECORATED(flag)` | window frame/title bar off (`TRUE`) / on (`FALSE`) |
-| `WINDOW_TOPMOST(flag)` | keep the window always in the foreground |
+| `WINDOW_SET_UNDECORATED(flag)` | window frame/title bar off (`TRUE`) / on (`FALSE`) — formerly `WINDOW_UNDECORATED` |
+| `WINDOW_SET_TOPMOST(flag)` | keep the window always in the foreground — formerly `WINDOW_TOPMOST` |
 | `WINDOW_ESC_QUIT(on)` | `ESC` as the window close key on/off (raylib default: **on**, with `gui` **off** from the first `GUI_UPDATE` on). With `FALSE`, `ESC` is a completely normal key (`QUITREQUESTED` is then only triggered by window X / Alt+F4) — for games that use `ESC` for the pause/main menu. An explicit `WINDOW_ESC_QUIT(TRUE)` applies with `gui` too |
 | `WINDOW_PASSTHROUGH(flag)` | **pass** mouse clicks through to the desktop (click-through widget) |
 
@@ -282,35 +282,35 @@ Colours are given as a 24-bit INTEGER (`&HRRGGBB`), most easily via `RGB(r, g, b
 | `LINEW(x1, y1, x2, y2, width[, color])` | line with a stroke width (float) |
 | `BOX(x1, y1, x2, y2[, color])` | filled rectangle |
 | `RECT(x1, y1, x2, y2[, color])` | rectangle outline (1px) |
-| `BOXROUND(x1, y1, x2, y2, radius[, color])` | filled rectangle with rounded corners |
-| `RECTROUND(x1, y1, x2, y2, radius[, color])` | rectangle outline with rounded corners |
-| `GRADIENTV(x1, y1, x2, y2, color1, color2)` | rectangle with a **vertical** colour gradient (top→bottom) |
-| `GRADIENTH(x1, y1, x2, y2, color1, color2)` | rectangle with a **horizontal** colour gradient (left→right) |
+| `BOX_ROUND(x1, y1, x2, y2, radius[, color])` | filled rectangle with rounded corners — formerly `BOXROUND` |
+| `RECT_ROUND(x1, y1, x2, y2, radius[, color])` | rectangle outline with rounded corners — formerly `RECTROUND` |
+| `DRAW_GRADIENT_V(x1, y1, x2, y2, color1, color2)` | rectangle with a **vertical** colour gradient (top→bottom) — formerly `GRADIENTV` |
+| `DRAW_GRADIENT_H(x1, y1, x2, y2, color1, color2)` | rectangle with a **horizontal** colour gradient (left→right) — formerly `GRADIENTH` |
 | `GRADIENT4(x1, y1, x2, y2, top_left, top_right, bottom_right, bottom_left)` | rectangle with one colour in each corner, clockwise from top left; mixed in between |
-| `BOXROT(x, y, width, height, angle_deg[, color])` | filled rectangle **centred** on (x, y), rotated about its centre (degrees, clockwise like `DRAWIMAGEROT`) |
+| `DRAW_BOX_ROT(x, y, width, height, angle_deg[, color])` | filled rectangle **centred** on (x, y), rotated about its centre (degrees, clockwise like `DRAWIMAGEROT`) — formerly `BOXROT` |
 | `CIRCLE(x, y, r[, color])` | filled circle |
-| `CIRCLEOUTLINE(x, y, r[, color])` | circle as outline only (counterpart to `CIRCLE`) |
+| `CIRCLE_OUTLINE(x, y, r[, color])` | circle as outline only (counterpart to `CIRCLE`) — formerly `CIRCLEOUTLINE` |
 | `CIRCLE_GRADIENT(x, y, r, inner, outer)` | circle with a gradient from the centre (`inner`) to the edge (`outer`); with `RGBA` as the edge colour, a soft glow |
 | `PIE(x, y, r, from_deg, to_deg[, color])` | filled circle sector (pie slice); angles in **degrees**, 0 = right, clockwise |
-| `PIEOUTLINE(x, y, r, from_deg, to_deg[, color])` | circle sector as outline only, with both radii |
+| `PIE_OUTLINE(x, y, r, from_deg, to_deg[, color])` | circle sector as outline only, with both radii — formerly `PIEOUTLINE` |
 | `NGON(x, y, corners, r, angle_deg[, color])` | filled regular polygon (3..1000 corners) around (x, y), radius out to the corners, rotated by `angle_deg` degrees |
-| `NGONOUTLINE(x, y, corners, r, angle_deg[, color[, width]])` | regular polygon as outline only; `width` as with `LINEW` |
-| `LINEDASHED(x1, y1, x2, y2, dash, gap[, color])` | dashed line, dash and gap length in pixels |
+| `NGON_OUTLINE(x, y, corners, r, angle_deg[, color[, width]])` | regular polygon as outline only; `width` as with `LINEW` — formerly `NGONOUTLINE` |
+| `DRAW_LINE_DASHED(x1, y1, x2, y2, dash, gap[, color])` | dashed line, dash and gap length in pixels — formerly `LINEDASHED` |
 | `SPLINE(xs, ys[, color[, width]])` | smooth Catmull-Rom curve through the points; `xs`/`ys` are `ARRAY OF INTEGER` of equal length |
 | `SPLINE_BASIS(xs, ys[, color[, width]])` | B-spline: even smoother than `SPLINE`, but does **not** run through the points, it is pulled by them (at least 4) |
 | `SPLINE_BEZIER(xs, ys[, color[, width]])` | chain of cubic Bézier curves: start, then two control points and one end each (4, 7, 10 … points) — the way drawing programs store paths |
 | `BEZIER(x1, y1, kx, ky, x2, y2[, color[, width]])` | quadratic Bézier curve from (x1, y1) to (x2, y2), bent towards the control point (kx, ky) |
 | `BEZIER3(x1, y1, k1x, k1y, k2x, k2y, x2, y2[, color[, width]])` | cubic Bézier curve with two control points (S-curves, connecting lines between nodes) |
 | `TRIANGLE(x1, y1, x2, y2, x3, y3[, color])` | filled triangle |
-| `TRIANGLEOUTLINE(x1, y1, x2, y2, x3, y3[, color[, width]])` | triangle as outline only |
+| `TRIANGLE_OUTLINE(x1, y1, x2, y2, x3, y3[, color[, width]])` | triangle as outline only — formerly `TRIANGLEOUTLINE` |
 | `POLYGON(points[, color])` | filled polygon — `points` is an `ARRAY OF INTEGER` with `[x1, y1, x2, y2, …]` (at least 3 points) |
-| `POLYGONOUTLINE(points[, color[, width]])` | polygon as outline only |
+| `POLYGON_OUTLINE(points[, color[, width]])` | polygon as outline only — formerly `POLYGONOUTLINE` |
 | `ELLIPSE(x1, y1, x2, y2[, color])` | filled ellipse, fitted into the bounding box |
-| `ELLIPSEOUTLINE(x1, y1, x2, y2[, color[, width]])` | ellipse as outline only |
+| `ELLIPSE_OUTLINE(x1, y1, x2, y2[, color[, width]])` | ellipse as outline only — formerly `ELLIPSEOUTLINE` |
 | `ARC(x1, y1, x2, y2, start_rad, end_rad[, color[, width]])` | arc segment in the bounding box; angles in radians, counter-clockwise. `width` (float, optional) = stroke width; without it 1px (independent of zoom), with it scaled with the `CAMERA_SET` zoom like `LINEW`/`SPLINE` |
 | `ARC_DEG(x1, y1, x2, y2, from_deg, to_deg[, color[, width]])` | the same arc in **degrees**, 0 = right, clockwise -- like `PIE` |
 | `TEXT(x, y, s$[, color])` | text at (x, y) |
-| `TEXTROT(x, y, s$, angle_deg[, scale[, color]])` | text **centred** on (x, y), rotated about the centre (degrees, like `DRAWIMAGEROT`) and scaled — for score pop-ups, slanted labels. Uses the active font/size |
+| `DRAW_TEXT_ROT(x, y, s$, angle_deg[, scale[, color]])` | text **centred** on (x, y), rotated about the centre (degrees, like `DRAWIMAGEROT`) and scaled — for score pop-ups, slanted labels. Uses the active font/size — formerly `TEXTROT` |
 
 > **Corner order does not matter:** filled `TRIANGLE` and `POLYGON` draw
 > regardless of the winding — whether the points are given clockwise or
@@ -354,7 +354,7 @@ Colours can carry an **alpha channel** (`&Haarrggbb`, top byte = opacity):
 |---|---|
 | `RGBA(r, g, b, a)` → INTEGER | colour with alpha (`a` 0..255, 255 = fully opaque) |
 | `ALPHA(color)` → INTEGER | read the alpha channel (0..255) from a colour |
-| `BLEND_MODE(name$)` | blend mode for subsequent draws: `"alpha"` (default), `"add"` (additive – glow/light), `"mult"` (multiplicative – shadow/tint), `"subtract"` (background minus colour, times its opacity – the background keeps its opacity) |
+| `BLEND_SET_MODE(name$)` | blend mode for subsequent draws: `"alpha"` (default), `"add"` (additive – glow/light), `"mult"` (multiplicative – shadow/tint), `"subtract"` (background minus colour, times its opacity – the background keeps its opacity) — formerly `BLEND_MODE` |
 
 `BLEND_MODE` applies until the next call — after an effect, set it back with `BLEND_MODE("alpha")`.
 
@@ -403,25 +403,25 @@ a second canvas with its own memory, where a rectangle is enough.
 | Function | Effect |
 |---|---|
 | `TEXT(x, y, s$[, color])` | text at (x, y) in the active font |
-| `TEXT_SIZE(size)` | font size for subsequent `TEXT` calls (4–400) |
+| `TEXT_SET_SIZE(size)` | font size for subsequent `TEXT` calls (4–400) — formerly `TEXT_SIZE` |
 | `TEXT_WIDTH(s$)` | pixel width of `s$` in the active font/size |
 | `TEXT_HEIGHT()` | line height of the active font |
-| `TEXT_STYLE(style$)` | style for subsequent `TEXT` calls: `fett` (bold), `kursiv` (italic), `unterstrichen` (underlined), `durchgestrichen` (strikethrough), joined with `+` (`"fett+unterstrichen"`); `"normal"` switches back |
+| `TEXT_SET_STYLE(style$)` | style for subsequent `TEXT` calls: `fett` (bold), `kursiv` (italic), `unterstrichen` (underlined), `durchgestrichen` (strikethrough), joined with `+` (`"fett+unterstrichen"`); `"normal"` switches back — formerly `TEXT_STYLE` |
 | `TEXT_GET_STYLE$()` | the current style as text, in English, e.g. `"bold+italic"` |
 | `TEXT_BOLD(on)` / `TEXT_ITALIC(on)` | switch only bold or italic on or off; the rest of the style stays |
 | `FONT_STYLE(font, style$)` → FONT | the real bold/italic face of a loaded font (looks for the file next to it, e.g. `segoeuib.ttf` for `segoeui.ttf`); if there is none, `font` itself comes back |
 | `FONT_HAS_STYLE(font, style$)` | TRUE if this face exists as a file -- otherwise the runtime imitates it |
-| `LOADFONT(path$, size[, chars$])` → FONT | load TTF/OTF/TTC → FONT handle (INTEGER); `chars$` = script blocks (`"kyrillisch, griechisch"`, `"japanisch"`, `"emoji"` …) or the characters themselves that should be baked. Instead of a path a **built-in font** works too: `"sans"`, `"serif"`, `"mono"` (DejaVu, each with `-fett`, `-kursiv`, `-fett-kursiv`) and `"noten"` (Noto Music: clefs, note heads, rests, accidentals from the "Musical Symbols" block, SIL OFL). A character that was not baked is fetched from the same file in the next frame |
+| `FONT_LOAD(path$, size[, chars$])` → FONT | load TTF/OTF/TTC → FONT handle (INTEGER); `chars$` = script blocks (`"kyrillisch, griechisch"`, `"japanisch"`, `"emoji"` …) or the characters themselves that should be baked. Instead of a path a **built-in font** works too: `"sans"`, `"serif"`, `"mono"` (DejaVu, each with `-fett`, `-kursiv`, `-fett-kursiv`) and `"noten"` (Noto Music: clefs, note heads, rests, accidentals from the "Musical Symbols" block, SIL OFL). A character that was not baked is fetched from the same file in the next frame — formerly `LOADFONT` |
 | `FONT_FREE(font)` | release the font with its styles (`FONT_STYLE`) — the handle is invalid at once; if it was the active one, the built-in font applies again; releasing twice is silent |
-| `LOADFONT_SDF(path$, size[, chars$])` → FONT | a font that stays sharp at **any** size: baked as a distance field, drawn with a shader that keeps the edge soft by one pixel. An ordinary font blurs as soon as it is drawn larger than it was baked (titles, camera zoom). Without `chars$` ASCII and Latin-1 including €; baking costs more per character than with `LOADFONT` (about 130 ms for this selection) |
+| `FONT_LOAD_SDF(path$, size[, chars$])` → FONT | a font that stays sharp at **any** size: baked as a distance field, drawn with a shader that keeps the edge soft by one pixel. An ordinary font blurs as soon as it is drawn larger than it was baked (titles, camera zoom). Without `chars$` ASCII and Latin-1 including €; baking costs more per character than with `LOADFONT` (about 130 ms for this selection) — formerly `LOADFONT_SDF` |
 | `FONT_HAS_GLYPH(font, char$)` → BOOLEAN | does the font itself have a glyph for it? If not, `TEXT` draws it with the fallback font; `-1` = built-in font |
 | `FONT_GLYPH_WIDTH(font, chars$, size)` → FLOAT | how far `TEXT` advances after this character at `size` points — measured like `TEXT_WIDTH`, without switching the active font |
 | `FONT_GLYPH_BOX(font, char$, size)` → TUPLE | the rectangle `(x, y, width, height)` the glyph really covers, relative to the point where `TEXT(x, y, char$)` puts it at `size` — read from the font file. That places a character exactly: centred in a button, a clef on its line |
 | `FONT_BASELINE(font, size)` → FLOAT | how far below the top edge where `TEXT` puts the text the baseline lies |
 | `FONT_TO_IMAGE(font[, first[, last]])` → IMAGE | the characters `first`..`last` (default 32..126, at most 256) as an image in the format of `LOADFONT_IMAGE`: each character white in a transparent field, magenta (`&HFF00FF`) outside and in between. That turns a vector font into a pixel font that you can touch up and load again with `LOADFONT_IMAGE(bild, &HFF00FF, first)` |
 | `FONT_LIGATURES(font, on)` | switch the **ligatures** and kerning of a font loaded with `LOADFONT` on or off: its text then goes through text shaping (fi ligatures, the joined characters of a programming font, tighter pairs like “AV”) |
-| `SETFONT(font[, size])` | set the active font; `SETFONT(-1)` = default font. Without `size` the size the font was loaded at applies afterwards; with `size` everything is drawn at that size from now on (like `SETFONT` + `TEXT_SIZE`) -- load sharp, draw small: `SETFONT(LOADFONT("sans", 32), 16)` |
-| `TEXT_SPACING(px)` | letter spacing for TTF (native) |
+| `FONT_SET(font[, size])` | set the active font; `SETFONT(-1)` = default font. Without `size` the size the font was loaded at applies afterwards; with `size` everything is drawn at that size from now on (like `SETFONT` + `TEXT_SIZE`) -- load sharp, draw small: `SETFONT(LOADFONT("sans", 32), 16)` — formerly `SETFONT` |
+| `TEXT_SET_SPACING(px)` | letter spacing for TTF (native) — formerly `TEXT_SPACING` |
 | `TEXT_LINE_SPACING(px)` | line spacing for multi-line text |
 
 `LOADFONT` loads a TrueType/OpenType font of your own; `TEXT_SIZE` then
@@ -582,17 +582,17 @@ of 16 would have silently shortened a confirmed sentence).
 
 | Function | Purpose |
 |---|---|
-| `LOADIMAGE(path$)` → IMAGE | load a file (PNG, JPG, BMP, …) |
+| `IMAGE_LOAD(path$)` → IMAGE | load a file (PNG, JPG, BMP, …) — formerly `LOADIMAGE` |
 | `IMAGE_FREE(image)` | release the image and its graphics-memory texture -- the handle is invalid at once; whatever this frame already drew with it still appears at `FLIP` |
 | `IMAGEWIDTH(image)`, `IMAGEHEIGHT(image)` → INTEGER | pixel size; equivalently `IMAGE_WIDTH`/`IMAGE_HEIGHT` in the naming scheme of the other `IMAGE_*` commands |
-| `GETPIXEL(image, x, y)` → INTEGER | read the pixel colour (`&HRRGGBB`) at `(x, y)`; `-1` for an index outside. Counterpart to `PLOT` (write) — for per-pixel collision, masking, colour sampling |
-| `GETALPHA(image, x, y)` → INTEGER | opacity at `(x, y)`, `0..255`; `-1` for an index outside. Needed because `GETPIXEL` returns a **colour**, and there opacity 0 means *opaque* — a transparent pixel would come back as a black one |
+| `IMAGE_GET_PIXEL(image, x, y)` → INTEGER | read the pixel colour (`&HRRGGBB`) at `(x, y)`; `-1` for an index outside. Counterpart to `PLOT` (write) — for per-pixel collision, masking, colour sampling — formerly `GETPIXEL` |
+| `IMAGE_GET_ALPHA(image, x, y)` → INTEGER | opacity at `(x, y)`, `0..255`; `-1` for an index outside. Needed because `GETPIXEL` returns a **colour**, and there opacity 0 means *opaque* — a transparent pixel would come back as a black one — formerly `GETALPHA` |
 | `DRAWIMAGE(image, x, y, w = -1, h = -1, angle_deg = 0.0, tint = -1, flip_x = FALSE, flip_y = FALSE, sx = 0, sy = 0, sw = -1, sh = -1)` | draw the image at (x, y). Everything else goes by name: `w`/`h` target size, `angle_deg` degrees about the centre, `tint` tint (its alpha is the opacity), `flip_x`/`flip_y` mirror, `sx, sy, sw, sh` a section — e.g. `DRAW_IMAGE(hero, x, y, angle_deg: 30, flip_x: TRUE)` |
-| `DRAWIMAGEPART(image, sx, sy, sw, sh, x, y)` | draw a sub-rectangle from a sheet |
-| `DRAWIMAGEPARTEX(image, sx, sy, sw, sh, x, y, w, h [, color])` | a sub-rectangle stretched to `w` x `h`; `color` tints it, its alpha is the opacity (`RGBA(255, 255, 255, 128)` = half transparent) |
-| `DRAWIMAGEFLIPPED(image, x, y[, flip_x[, flip_y]])` | with mirroring |
-| `DRAWIMAGEROT(image, x, y, angle_deg[, scale[, tint]])` | **centred** on (x,y), rotated by `angle_deg` **degrees** (about the centre), optionally scaled + tinted. Ideal for rotated sprites / `physics2d` (`angle_deg = DEG(PHYS2D_BODY_ANGLE(...))`). Camera-aware. |
-| `DRAWIMAGE9(image, x, y, width, height, left, top, right, bottom[, tint])` | **9-slice**: the image stretched into the rectangle, the four corners at their own size, the edges in one direction only, the centre in both — for frames, panels and buttons that grow to any size without distorting. Edges in pixels of the image; if the target does not fit, the corners shrink proportionally. Camera-aware. |
+| `DRAW_IMAGE_PART(image, sx, sy, sw, sh, x, y)` | draw a sub-rectangle from a sheet — formerly `DRAWIMAGEPART` |
+| `DRAW_IMAGE_PART_EX(image, sx, sy, sw, sh, x, y, w, h [, color])` | a sub-rectangle stretched to `w` x `h`; `color` tints it, its alpha is the opacity (`RGBA(255, 255, 255, 128)` = half transparent) — formerly `DRAWIMAGEPARTEX` |
+| `DRAW_IMAGE_FLIPPED(image, x, y[, flip_x[, flip_y]])` | with mirroring — formerly `DRAWIMAGEFLIPPED` |
+| `DRAW_IMAGE_ROT(image, x, y, angle_deg[, scale[, tint]])` | **centred** on (x,y), rotated by `angle_deg` **degrees** (about the centre), optionally scaled + tinted. Ideal for rotated sprites / `physics2d` (`angle_deg = DEG(PHYS2D_BODY_ANGLE(...))`). Camera-aware. — formerly `DRAWIMAGEROT` |
+| `DRAW_IMAGE_9(image, x, y, width, height, left, top, right, bottom[, tint])` | **9-slice**: the image stretched into the rectangle, the four corners at their own size, the edges in one direction only, the centre in both — for frames, panels and buttons that grow to any size without distorting. Edges in pixels of the image; if the target does not fit, the corners shrink proportionally. Camera-aware. — formerly `DRAWIMAGE9` |
 
 ```basic
 SCREEN(320, 240, "Bilder", 2)
@@ -825,13 +825,13 @@ WEND
 
 | Function | Purpose |
 |---|---|
-| `LOADSOUND(path$)` → SOUND | load a sample (short effects: WAV, OGG) |
-| `PLAYSOUND(s[, loops[, volume]])` | play: `loops` 0 once (default), -1 endless, n repetitions as with `AUDIO_PLAY` (up to 2026.53 `loops` was lost); volume=1.0 |
-| `STOPSOUND(s)` | stop |
-| `UNLOADSOUND(s)` | stop the sound **and free its buffer** — against buffers piling up with many `AUDIO_TONE`/`AUDIO_SFX`/`AUDIO_NOISE` notes (a long song). The handle stays valid; playing it again raises an error |
+| `SOUND_LOAD(path$)` → SOUND | load a sample (short effects: WAV, OGG) — formerly `LOADSOUND` |
+| `SOUND_PLAY(s[, loops[, volume]])` | play: `loops` 0 once (default), -1 endless, n repetitions as with `AUDIO_PLAY` (up to 2026.53 `loops` was lost); volume=1.0 — formerly `PLAYSOUND` |
+| `SOUND_STOP(s)` | stop the sound — formerly `STOPSOUND` |
+| `SOUND_FREE(s)` | stop the sound **and free its buffer** — against buffers piling up with many `AUDIO_TONE`/`AUDIO_SFX`/`AUDIO_NOISE` notes (a long song). The handle stays valid; playing it again raises an error — formerly `UNLOADSOUND` |
 | `AUDIO_SOUND_COUNT()` → INTEGER | number of live (not freed) sound slots — diagnostics against sound leaks |
-| `PLAYMUSIC(path$[, loops[, volume]])` | stream a longer file (`.ogg`/`.mp3`/`.flac` **+ tracker modules `.mod`/`.xm`** — real Amiga sound); `loops` n > 0 repetitions, 0 and -1 endless (the default; 0 as in old programs) |
-| `STOPMUSIC()` | stop |
+| `MUSIC_PLAY(path$[, loops[, volume]])` | stream a longer file (`.ogg`/`.mp3`/`.flac` **+ tracker modules `.mod`/`.xm`** — real Amiga sound); `loops` n > 0 repetitions, 0 and -1 endless (the default; 0 as in old programs) — formerly `PLAYMUSIC` |
+| `MUSIC_STOP()` | stop — formerly `STOPMUSIC` |
 
 ```basic
 DIM coin_snd AS SOUND
@@ -929,34 +929,34 @@ sampler would stay black.
 
 | Function | Purpose |
 |---|---|
-| `KEYPRESSED(key)` → BOOLEAN | TRUE **as long as** the key `key` (a `KEY_*` constant or a letter) is held — every frame again. For moving/steering. |
-| `KEYHIT(key)` → BOOLEAN | TRUE only in **the one frame** in which the key goes down. For shooting, jumping, toggling. |
+| `KEY_DOWN(key)` → BOOLEAN | TRUE **as long as** the key `key` (a `KEY_*` constant or a letter) is held — every frame again. For moving/steering. — formerly `KEYPRESSED` |
+| `KEY_HIT(key)` → BOOLEAN | TRUE only in **the one frame** in which the key goes down. For shooting, jumping, toggling. — formerly `KEYHIT` |
 | | *Letters:* `KEY_A`…`KEY_Z` are the clear spelling. `ASC("s")` and `ASC("S")` both mean the same key — until 2026-08-31 the **upper-case** spelling silently hit nothing at all, which looked like a forgotten call. |
 | | *Position or label:* a key code means the **position** of the key on the US keyboard — `KEY_Z` is the key labelled Y on a German keyboard, the one labelled W on a French one. That is right for WASD. For shortcuts like Ctrl+Z write the **letter as text**: `KEYHIT("z")` means the key the Z is printed on (also for `KEYPRESSED`, `KEYRELEASED`, `KEYREPEAT`; letters, digits and the space). |
-| `KEYRELEASED(key)` → BOOLEAN | TRUE in the frame in which the key is released — for “charge up and fire on release”, say |
-| `KEYREPEAT(key)` → BOOLEAN | like `KEYHIT`, but while held it also fires with the system key repeat. For text cursors and quantity input. |
-| `MOUSEX()`, `MOUSEY()` → INTEGER | current mouse position (in logical pixels) |
-| `MOUSEBUTTON(n)` → BOOLEAN | TRUE if mouse button n is pressed — **`0`=left, `1`=right, `2`=middle** (raylib order: right before middle!) |
-| `MOUSEWHEEL()` → INTEGER | mouse wheel delta since the last call (+ up / − down / 0) |
-| `MOUSE_VISIBLE(on)` | show/hide the OS cursor — hide it when the game draws its own crosshair/cursor sprite |
-| `MOUSE_LOCK(on)` | **capture** the cursor: hide it + lock it into the window (relative movement) — for first-person/camera mouse control; `FALSE` releases it |
+| `KEY_RELEASED(key)` → BOOLEAN | TRUE in the frame in which the key is released — for “charge up and fire on release”, say — formerly `KEYRELEASED` |
+| `KEY_REPEAT(key)` → BOOLEAN | like `KEYHIT`, but while held it also fires with the system key repeat. For text cursors and quantity input. — formerly `KEYREPEAT` |
+| `MOUSE_X()`, `MOUSE_Y()` → INTEGER | current mouse position (in logical pixels) — formerly `MOUSEX`, `MOUSEY` |
+| `MOUSE_DOWN(n)` → BOOLEAN | TRUE if mouse button n is pressed — **`0`=left, `1`=right, `2`=middle** (raylib order: right before middle!) — formerly `MOUSEBUTTON` |
+| `MOUSE_WHEEL()` → INTEGER | mouse wheel delta since the last call (+ up / − down / 0) — formerly `MOUSEWHEEL` |
+| `MOUSE_SET_VISIBLE(on)` | show/hide the OS cursor — hide it when the game draws its own crosshair/cursor sprite — formerly `MOUSE_VISIBLE` |
+| `MOUSE_SET_LOCK(on)` | **capture** the cursor: hide it + lock it into the window (relative movement) — for first-person/camera mouse control; `FALSE` releases it — formerly `MOUSE_LOCK` |
 | `MOUSE_HIDDEN()` → BOOLEAN | is the cursor hidden/captured right now? |
-| `SCREENWIDTH()`, `SCREENHEIGHT()` → INTEGER | logical window size (as passed to `SCREEN`); 0 before `SCREEN` |
+| `SCREEN_WIDTH()`, `SCREEN_HEIGHT()` → INTEGER | logical window size (as passed to `SCREEN`); 0 before `SCREEN` — formerly `SCREENWIDTH`, `SCREENHEIGHT` |
 | `MOUSE_HIT(n)` → BOOLEAN | TRUE only in **the one frame** in which the mouse button goes down |
 | `MOUSE_RELEASED(n)` → BOOLEAN | TRUE in the frame in which it is released |
 | `MOUSE_DELTA_X()`, `MOUSE_DELTA_Y()` → FLOAT | how far the mouse has moved since the last frame — with `MOUSE_LOCK`, `MOUSEX`/`MOUSEY` stand still and only this still moves |
-| `MOUSEWHEEL_X()`, `MOUSEWHEEL_Y()` → FLOAT | wheel in **both** axes and as a decimal number; `MOUSEWHEEL()` only knows the vertical one and rounds — fine touchpad steps drop to 0 there |
+| `MOUSE_WHEEL_X()`, `MOUSE_WHEEL_Y()` → FLOAT | wheel in **both** axes and as a decimal number; `MOUSEWHEEL()` only knows the vertical one and rounds — fine touchpad steps drop to 0 there — formerly `MOUSEWHEEL_X`, `MOUSEWHEEL_Y` |
 | `MOUSE_SET_POS(x, y)` | put the pointer at a position |
-| `MOUSE_OFFSET(x, y)` | offset added to the mouse position before `MOUSE_SCALE` applies — when the picture sits offset in the window |
-| `MOUSE_SCALE(sx, sy)` | scale for the mouse position: `MOUSEX()` = (raw + offset) · sx — when a small picture is shown enlarged; 1 = as before |
+| `MOUSE_SET_OFFSET(x, y)` | offset added to the mouse position before `MOUSE_SCALE` applies — when the picture sits offset in the window — formerly `MOUSE_OFFSET` |
+| `MOUSE_SET_SCALE(sx, sy)` | scale for the mouse position: `MOUSEX()` = (raw + offset) · sx — when a small picture is shown enlarged; 1 = as before — formerly `MOUSE_SCALE` |
 | `MOUSE_ON_SCREEN()` → BOOLEAN | is the pointer in the window at all? |
-| `MOUSE_CURSOR(form$)` | pointer shape: `default`, `ibeam`, `crosshair`, `hand`, `resize_ew`, `resize_ns`, `resize_nwse`, `resize_nesw`, `resize_all`, `not_allowed`, plus `warten` (wait), `arbeitet` (busy), `hilfe` (help) (under Windows the real system pointers, the hourglass spins), `kopieren` (copy), `stift` (pen), `pipette` (eyedropper) and your own from `MOUSE_CURSOR_NEW`; stays in place and takes precedence over the gui, `auto` hands the pointer back to the gui |
-| `MOUSE_CURSOR_GET$()` | the pointer shape currently in effect (the program's, otherwise the gui's, otherwise `default`), in English (`wait`, `pencil` …) |
+| `MOUSE_SET_CURSOR(form$)` | pointer shape: `default`, `ibeam`, `crosshair`, `hand`, `resize_ew`, `resize_ns`, `resize_nwse`, `resize_nesw`, `resize_all`, `not_allowed`, plus `warten` (wait), `arbeitet` (busy), `hilfe` (help) (under Windows the real system pointers, the hourglass spins), `kopieren` (copy), `stift` (pen), `pipette` (eyedropper) and your own from `MOUSE_CURSOR_NEW`; stays in place and takes precedence over the gui, `auto` hands the pointer back to the gui — formerly `MOUSE_CURSOR` |
+| `MOUSE_GET_CURSOR$()` | the pointer shape currently in effect (the program's, otherwise the gui's, otherwise `default`), in English (`wait`, `pencil` …) — formerly `MOUSE_CURSOR_GET$` |
 | `MOUSE_CURSOR_NEW(image, bx, by)` | a pointer from an image (up to 256x256, hot spot `bx`,`by`); returns the name (`eigen1` ...) which then works for `MOUSE_CURSOR` and `GUI_SET_CURSOR`. The image is copied |
 | `KEY_ANY_HIT()` → INTEGER | code of the last key pressed, `-1` = none — for key-binding dialogs |
 | `KEY_NAME$(code)` → STRING | display name of a key (`LEER`, `LINKS`, `UMSCHALT`, `F5` …) |
 | `INKEY$()` → STRING | last typed character or `""` — does **not** wait, for text input during gameplay |
-| `WAITKEY()` → INTEGER | **stops** until a key arrives and returns its code (`-1` if the window is closed): special keys like the constants (`WAITKEY() = KEY_LEFT`), letters and digits as ASCII capital (`ASC("A")`) |
+| `KEY_WAIT()` → INTEGER | **stops** until a key arrives and returns its code (`-1` if the window is closed): special keys like the constants (`WAITKEY() = KEY_LEFT`), letters and digits as ASCII capital (`ASC("A")`) — formerly `WAITKEY` |
 
 **A click between two frames is not lost.** If press and release arrive
 before the next frame begins (a tap on the touchpad, a played-back click, a
@@ -1025,7 +1025,7 @@ held” and “pressed right now”.
 |---|---|
 | `JOYSTICK_COUNT()` → INTEGER | how many devices are connected? |
 | `JOYSTICK_NAME(idx)` → STRING | name of the device, as it reports itself |
-| `JOYSTICK_BUTTON(idx, btn)` → BOOLEAN | is the button being **held**? |
+| `JOYSTICK_DOWN(idx, btn)` → BOOLEAN | is the button being **held**? — formerly `JOYSTICK_BUTTON` |
 | `JOYSTICK_HIT(idx, btn)` → BOOLEAN | pressed in exactly this frame |
 | `JOYSTICK_RELEASED(idx, btn)` → BOOLEAN | released in exactly this frame |
 | `JOYSTICK_ANY_BUTTON()` → INTEGER | last button pressed, `-1` = none — for key-binding dialogs |
@@ -1058,11 +1058,11 @@ IF ABS(ax) < 0.15 THEN ax = 0.0
 | `TOUCH_COUNT()` → INTEGER | how many fingers are touching? |
 | `TOUCH_X(i)` / `TOUCH_Y(i)` → FLOAT | position of the `i`-th finger |
 | `TOUCH_ID(i)` → INTEGER | identifier of this finger — stays the same across frames as long as it stays down |
-| `GESTURE$()` → STRING | recognized gesture: `tap`, `doubletap`, `hold`, `drag`, `swipe_left`, `swipe_right`, `swipe_up`, `swipe_down`, `pinch_in`, `pinch_out` — `""` if none |
+| `GESTURE_GET$()` → STRING | recognized gesture: `tap`, `doubletap`, `hold`, `drag`, `swipe_left`, `swipe_right`, `swipe_up`, `swipe_down`, `pinch_in`, `pinch_out` — `""` if none — formerly `GESTURE$` |
 | `GESTURE_DRAG_X()` / `GESTURE_DRAG_Y()` → FLOAT | direction of a drag |
-| `GESTURE_DRAG_ANGLE()` → FLOAT | its angle |
+| `GESTURE_DRAG_ANGLE()` → FLOAT | its angle in degrees, clockwise from "to the right" (down = 90, like `PIE`) |
 | `GESTURE_PINCH_X()` / `GESTURE_PINCH_Y()` → FLOAT | distance when pinching open and closed |
-| `GESTURE_PINCH_ANGLE()` → FLOAT | its angle |
+| `GESTURE_PINCH_ANGLE()` → FLOAT | its angle, counted the same way |
 | `GESTURE_HOLD_TIME()` → FLOAT | how long it has been held (seconds) |
 
 `TOUCH_ID` is the difference between “two fingers” and “which finger”: when

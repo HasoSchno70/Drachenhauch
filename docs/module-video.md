@@ -22,7 +22,7 @@ mitübersetzt). Beim Nutzer muss nichts installiert sein.
 | `VIDEO_PAUSE(video)` | anhalten, das Bild bleibt stehen |
 | `VIDEO_STOP(video)` | anhalten und an den Anfang |
 | `VIDEO_SEEK(video, seconds)` | an eine Stelle springen (auf die Dauer begrenzt) |
-| `VIDEO_LOOP(video, on)` | am Ende von vorn beginnen statt stehenzubleiben |
+| `VIDEO_SET_LOOP(video, on)` | am Ende von vorn beginnen statt stehenzubleiben — bisher `VIDEO_LOOP` |
 | `VIDEO_UPDATE(video)` | die Uhr des Videos um `DELTA()` weiterstellen, ohne zu zeichnen |
 | `VIDEO_DRAW(video, x, y [, width, height])` | weiterstellen und das aktuelle Bild zeichnen |
 | `VIDEO_PLAYING(video)` | spielt es gerade? |

@@ -134,18 +134,18 @@ PRINT LEN(formen)
 TRY
     ARRAY_PUSH(formen, NEW Auto())
 CATCH e
-    PRINT "push: "; INSTR(e, "Erwartet FORM (oder eine Unterklasse), erhalten AUTO") >= 0
+    PRINT "push: "; INSTR(e, "erwartet FORM (oder eine Unterklasse), erhalten AUTO") >= 0
 END TRY
 TRY
     formen[0] = NEW Auto()
 CATCH e
-    PRINT "index: "; INSTR(e, "Erwartet FORM (oder eine Unterklasse), erhalten AUTO") >= 0
+    PRINT "index: "; INSTR(e, "erwartet FORM (oder eine Unterklasse), erhalten AUTO") >= 0
 END TRY
 DIM feste[2] AS Form
 TRY
     feste[1] = "text"
 CATCH e
-    PRINT "fest: "; INSTR(e, "Erwartet FORM (oder eine Unterklasse), erhalten STRING") >= 0
+    PRINT "fest: "; INSTR(e, "erwartet FORM (oder eine Unterklasse), erhalten STRING") >= 0
 END TRY
 PRINT LEN(formen); " "; TYPEOF(formen[0])
 --- erwartet
@@ -166,12 +166,12 @@ PRINT MAPSIZE(m)
 TRY
     m["b"] = NEW Auto()
 CATCH e
-    PRINT "index: "; INSTR(e, "Erwartet FORM (oder eine Unterklasse), erhalten AUTO") >= 0
+    PRINT "index: "; INSTR(e, "erwartet FORM (oder eine Unterklasse), erhalten AUTO") >= 0
 END TRY
 TRY
     MAPPUT(m, "c", 7)
 CATCH e
-    PRINT "mapput: "; INSTR(e, "Erwartet FORM (oder eine Unterklasse), erhalten INTEGER") >= 0
+    PRINT "mapput: "; INSTR(e, "erwartet FORM (oder eine Unterklasse), erhalten INTEGER") >= 0
 END TRY
 PRINT MAPSIZE(m)
 --- erwartet
@@ -218,7 +218,7 @@ k = NEW Fremd()
 CLASS Knoten
 END CLASS
 --- fehler
-Erwartet KERN.KNOTEN (oder eine Unterklasse), erhalten FREMD
+Zuweisung an 'k': erwartet KERN.KNOTEN (oder eine Unterklasse), erhalten FREMD
 
 === der fehler laesst sich fangen
 CLASS Tier

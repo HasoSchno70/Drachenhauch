@@ -203,7 +203,7 @@
   },
   {
    "name": "ARRAY_SUM",
-   "signature": "ARRAY_SUM(arr) AS INTEGER/FLOAT",
+   "signature": "ARRAY_SUM(arr)",
    "module": "core"
   },
   {
@@ -8878,7 +8878,7 @@
   },
   {
    "name": "MAT4_IDENTITY",
-   "signature": "MAT4_IDENTITY()",
+   "signature": "MAT4_IDENTITY() AS MAT4",
    "module": "m3d"
   },
   {
@@ -10753,7 +10753,7 @@
   },
   {
    "name": "QUAT_NEW",
-   "signature": "QUAT_NEW(x, y, z, w)",
+   "signature": "QUAT_NEW(x, y, z, w) AS QUAT",
    "module": "m3d"
   },
   {
@@ -11148,7 +11148,7 @@
   },
   {
    "name": "ROUND",
-   "signature": "ROUND(x[, digits]) AS FLOAT",
+   "signature": "ROUND(x[, digits])",
    "module": "core"
   },
   {
@@ -12848,7 +12848,7 @@
   },
   {
    "name": "TRYVAL",
-   "signature": "TRYVAL(s, default) AS INTEGER/FLOAT",
+   "signature": "TRYVAL(s, default)",
    "module": "core"
   },
   {
@@ -13168,7 +13168,7 @@
   },
   {
    "name": "VEC2_NEW",
-   "signature": "VEC2_NEW(x: NUMBER, y: NUMBER)",
+   "signature": "VEC2_NEW(x: NUMBER, y: NUMBER) AS VEC2",
    "module": "vec2"
   },
   {
@@ -13238,7 +13238,7 @@
   },
   {
    "name": "VEC3_NEW",
-   "signature": "VEC3_NEW(x, y, z)",
+   "signature": "VEC3_NEW(x, y, z) AS VEC3",
    "module": "m3d"
   },
   {
@@ -13308,7 +13308,7 @@
   },
   {
    "name": "VEC4_NEW",
-   "signature": "VEC4_NEW(x, y, z, w)",
+   "signature": "VEC4_NEW(x, y, z, w) AS VEC4",
    "module": "m3d"
   },
   {

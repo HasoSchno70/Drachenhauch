@@ -213,6 +213,17 @@ pub(crate) fn index_ausserhalb_ab(fn_: &str, was: &str, i: i64, unten: i64, n: u
 /// neue Umgehung schreibt, sieht hier rot. Nach Runde 2 gab es die Helfer,
 /// aber keine Pruefung, und Runde 3 fand die Umgehungen wieder.
 #[cfg(test)]
+mod winkel_tests {
+    #[test]
+    fn gestenwinkel_im_uhrzeigersinn() {
+        // raylib: nach rechts 0, nach oben 90, nach unten 270.
+        assert_eq!(super::uhrzeigersinn(0.0), 0.0);
+        assert_eq!(super::uhrzeigersinn(270.0), 90.0);   // nach unten
+        assert_eq!(super::uhrzeigersinn(90.0), 270.0);   // nach oben
+    }
+}
+
+#[cfg(test)]
 mod sperrklinken {
     fn zaehlen(pruefe: impl Fn(&str, &str) -> usize) -> usize {
         let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -246,6 +257,28 @@ mod sperrklinken {
         });
         assert!(muss <= 48, "{} Typfehler der Form 'muss X sein' -- hoechstens 48 (argument::erwartet nehmen)", muss);
         assert!(ohne <= 32, "{} Meldungen 'erwartet X' ohne 'erhalten' -- hoechstens 32 (argument::erwartet nehmen)", ohne);
+    }
+
+    /// Der Name, den ein Argumentleser (`a_text(a, 1, "NAME")` ...) in seine
+    /// Meldung schreibt, ist ein Befehl des Index -- bis 2026.54 meldeten die
+    /// ECS-Befehle sich als „Q:“, „I:“, „C:“, „F:“ und „R:“, INPUT_HELD als
+    /// „INPUT:“ (Bericht 3, E7).
+    #[test]
+    fn argumentleser_nennen_einen_befehl() {
+        let muster = regex::Regex::new(r#"\b(?:a_\w+|gs|need_\w+)\(\s*&?a(?:rgs)?\s*,\s*\d+\s*,\s*"([^"]+)""#).unwrap();
+        let fremd = std::cell::RefCell::new(Vec::new());
+        zaehlen(|n, z| {
+            for c in muster.captures_iter(z) {
+                let name = c[1].to_lowercase();
+                let ohne = name.trim_end_matches('$');
+                if ![name.as_str(), ohne, &format!("{}$", ohne)].iter().any(|k| crate::compiler::is_known_builtin(k)) {
+                    fremd.borrow_mut().push(format!("{}: {}", n, &c[1]));
+                }
+            }
+            0
+        });
+        let fremd = fremd.into_inner();
+        assert!(fremd.is_empty(), "Argumentleser mit einem Namen, den es nicht gibt:\n{}", fremd.join("\n"));
     }
 
     /// Ein Optionswort, das mit `to_lowercase().as_str()` selbst gelesen wird,
@@ -302,7 +335,27 @@ pub(crate) const RICHTUNGEN: &Woerter = &[
 #[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur Grafik/Ton
 pub(crate) fn richtung(fn_: &str, was: &str, wort: &str) -> R<&'static str> { optionswort(fn_, was, wort, RICHTUNGEN) }
 
+/// Ein Winkel gegen den Uhrzeigersinn (raylib, Mathematik) als Winkel im
+/// Uhrzeigersinn auf dem Schirm, 0..360 (Regel 10; Gesten, Bericht 3, F3).
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur Grafik
+pub(crate) fn uhrzeigersinn(grad: f64) -> f64 { (360.0 - grad).rem_euclid(360.0) }
+
+/// Die Schalter der Kommandozeile: der deutsche Name und sein englischer
+/// Zweitname (Bericht 3, G1). Die deutschen bleiben (docs/stabilitaet.md),
+/// `--help` nennt die englischen.
+pub(crate) const SCHALTER: &[(&str, &str)] = &[
+    ("--bilder", "--frames"), ("--voll", "--full"), ("--mit-daten", "--with-data"),
+    ("--schnell", "--quick"), ("--zeitgrenze", "--timeout"), ("--fall", "--case"),
+    ("--pruefen", "--check"), ("--einruecken", "--indent"), ("--schreibweise", "--spelling"),
+];
+
+/// Ist `arg` der Schalter `deutsch` (oder sein englischer Zweitname)?
+pub(crate) fn schalter_ist(arg: &str, deutsch: &str) -> bool {
+    arg == deutsch || SCHALTER.iter().any(|(d, e)| *d == deutsch && arg == *e)
+}
+
 /// Hoch- oder Querformat einer Seite.
+#[cfg_attr(not(feature = "pdf"), allow(dead_code))] // nur pdf
 pub(crate) const FORMATE: &Woerter = &[
     ("portrait", &["hoch", "hochformat", ""]),
     ("landscape", &["quer", "querformat"]),
@@ -413,6 +466,33 @@ fn zahl_text(x: f64) -> String {
 pub(crate) fn bereich(x: f64, von: f64, bis: f64, fn_: &str, was: &str) -> R<f64> {
     if x.is_finite() && x >= von && x <= bis { return Ok(x); }
     Err(format!("{}: {} liegt ausserhalb {}..{}, erhalten {}", fn_, was, zahl_text(von), zahl_text(bis), zahl_text(x)))
+}
+
+/// Nachkommastellen (ROUND, ROUND_HALF_UP, NUMFMT$, ZAHL$, GELD_RUNDEN):
+/// 0 bis `max`, EIN Satz -- bis 2026.54 hatte jeder Befehl seinen eigenen
+/// (Bericht 3, E8), mit den Saetzen von `nicht_negativ` und `bereich`.
+/// `max` = i64::MAX: keine Obergrenze; `was` ist der Parametername des Index.
+pub(crate) fn stellen(n: i64, max: i64, fn_: &str, was: &str) -> R<i64> {
+    nicht_negativ(n as f64, fn_, was)?;
+    if n > max { bereich(n as f64, 0.0, max as f64, fn_, was)?; }
+    Ok(n)
+}
+
+/// Ein Schluessel, den es in einem Speicher (MAP, SAVE, SCENE) nicht gibt
+/// -- EIN Satz fuer alle: womit man vorher fragt, und welcher Befehl eine
+/// Vorgabe nimmt. Bis 2026.54 gab es fuenf Saetze (Bericht 3, E9).
+pub(crate) fn schluessel_fehlt(fn_: &str, k: &str, frage: &str, oder: &str) -> String {
+    format!("{}: Schluessel '{}' gibt es nicht -- vorher mit {} fragen oder {} nehmen", fn_, k, frage, oder)
+}
+
+/// Dasselbe fuer einen Pfad in JSON.
+pub(crate) fn pfad_fehlt(fn_: &str, pfad: &str, frage: &str) -> String {
+    format!("{}: Pfad '{}' gibt es nicht -- vorher mit {} fragen", fn_, pfad, frage)
+}
+
+/// Ein Schluessel mit einem Wert anderen Typs.
+pub(crate) fn schluessel_typ(fn_: &str, k: &str, ist: &str, soll: &str) -> String {
+    format!("{}: '{}' ist {}, nicht {}", fn_, k, ist, soll)
 }
 
 /// Eine Zahl >= 0; negativ ein Fehler (Regel 13).

@@ -1334,7 +1334,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
                 return err(format!("NUMFMT$: erwartet 1 bis 2 Argumente, erhalten {}", a.len()));
             }
             let n = a_num(a, 0, "NUMFMT$")?;
-            let dec = if a.len() == 2 { crate::argument::bereich(a_int(a, 1, "NUMFMT$")? as f64, 0.0, 15.0, "NUMFMT$", "decimals")? as i64 } else { 2 };
+            let dec = if a.len() == 2 { crate::argument::stellen(a_int(a, 1, "NUMFMT$")?, 15, "NUMFMT$", "decimals")? } else { 2 };
             Ok(Value::str_rc(numfmt(n, dec)))
         }
         "abs" => {
@@ -1618,8 +1618,11 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "sqr" | "sqrt" => {   // SQRT = BASIC-Alias fuer SQR
             arity!(1);
-            let x = a_num(a, 0, "SQR")?;
-            if x < 0.0 { return err(format!("SQR: erwartet eine Zahl >= 0, erhalten {}", x)); }
+            // Die Meldung nennt den gerufenen Namen -- bis 2026.54 meldete
+            // SQRT("x") sich als "SQR" (Bericht 3, E7).
+            let fn_ = name.to_uppercase();
+            let x = a_num(a, 0, &fn_)?;
+            if x < 0.0 { return err(format!("{}: erwartet eine Zahl >= 0, erhalten {}", fn_, x)); }
             Ok(Value::Float(x.sqrt()))
         }
         "upper$" | "upper" => { arity!(1); Ok(Value::str_rc(a_text(a, 0, "UPPER$")?.to_uppercase())) }
@@ -1713,8 +1716,9 @@ fn call_inner(name: &str, a: &[Value]) -> R {
                 Ok(Value::Int(ganz_aus(round_half_even(a_num(a, 0, "ROUND")?), "ROUND")?))
             } else if a.len() == 2 {
                 let x = a_num(a, 0, "ROUND")?;
-                let n = a_int(a, 1, "ROUND")?;
-                if n < 0 { return err("ROUND: decimals muss >= 0 sein".to_string()); }
+                // Mehr als 15 Stellen kann ein FLOAT nicht halten; ROUND nahm
+                // sie immer schon (sie aendern nichts) und behaelt das.
+                let n = crate::argument::stellen(a_int(a, 1, "ROUND")?, i64::MAX, "ROUND", "digits")?;
                 // Auf n Nachkommastellen runden via Decimal-Formatierung
                 // (Half-to-even) -- exakt wie Python f"{x:.{n}f}". Ein FLOAT
                 // hat hoechstens 1074 Nachkommastellen; mehr aendern nichts,
@@ -1747,11 +1751,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let stellen = match a.get(1) {
                 None => None,
                 Some(v) => {
-                    let n = need_int(v, "ZAHL$")?;
-                    if !(0..=15).contains(&n) {
-                        return err(format!("ZAHL$: Nachkommastellen {} -- erlaubt sind 0 bis 15", n));
-                    }
-                    Some(n as usize)
+                    Some(crate::argument::stellen(need_int(v, "ZAHL$")?, 15, "ZAHL$", "digits")? as usize)
                 }
             };
             Ok(Value::str_rc(zahl_text(&a[0], stellen).map_err(|e| format!("ZAHL$: {}", e))?))
@@ -1786,11 +1786,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             }
             let x = a_num(a, 0, "ROUND_HALF_UP")?;
             let n = if a.len() == 2 {
-                let n = a_int(a, 1, "ROUND_HALF_UP")?;
-                if n < 0 { return err("ROUND_HALF_UP: Nachkommastellen muessen >= 0 sein".to_string()); }
-                if n > 15 { return err("ROUND_HALF_UP: mehr als 15 Nachkommastellen \
-                                        kann eine FLOAT-Zahl nicht halten".to_string()); }
-                n as usize
+                crate::argument::stellen(a_int(a, 1, "ROUND_HALF_UP")?, 15, "ROUND_HALF_UP", "decimals")? as usize
             } else { 0 };
             let (neg, ganz, bruch) = dez_runden(x, n)
                 .map_err(|e| format!("ROUND_HALF_UP: {}", e))?;
@@ -1866,7 +1862,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "sign" | "sgn" => {   // SGN = BASIC-Alias fuer SIGN
             arity!(1);
-            let v = a_num(a, 0, "SIGN")?;
+            let v = a_num(a, 0, &name.to_uppercase())?;
             Ok(Value::Int(if v > 0.0 { 1 } else if v < 0.0 { -1 } else { 0 }))
         }
         "asin" => {
@@ -2136,8 +2132,9 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // direkt -> Panic statt Fehlermeldung) und keine Untergrenze fuer
             // `n` (PADL$("x", -1) liess `n - count` als riesigen `take()`-
             // Count durchlaufen -> capacity-overflow-Panic beim Allozieren).
-            // Jedes andere PAD-artige Builtin in dieser Datei (REPEAT$,
-            // SPACE$, LEFT$, RIGHT$) clampt bereits mit `.max(0)`.
+            // LEFT$ und RIGHT$ klemmen mit `.max(0)`; REPEAT$ und SPACE$
+            // melden eine negative Anzahl seit 2026.54 (Regel 13). Welche
+            // Regel fuer alle gilt, ist offen (Bericht 3, E8, Restliste).
             let fn_ = if name.starts_with("padl") { "PADL$" } else { "PADR$" };
             if a.len() < 2 || a.len() > 3 {
                 return err(format!("{}: erwartet 2 bis 3 Argumente, erhalten {}", fn_, a.len()));
@@ -2192,7 +2189,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(2);
             if let Value::Map(m) = &a[0] {
                 let k = a_text(a, 1, "MAPGET")?;
-                m.borrow().get(k).cloned().ok_or_else(|| format!("MAPGET: Schluessel '{}' nicht in Map", k))
+                m.borrow().get(k).cloned().ok_or_else(|| crate::argument::schluessel_fehlt("MAPGET", k, "MAP_HAS", "MAP_GET_OR"))
             } else { err(crate::argument::erwartet("MAPGET", "MAP", Some(1), &a[0])) }
         }
         "mapgetor" => {
@@ -4286,7 +4283,9 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // BUFFER_INDEXOF(heu, nadel [, ab]) -> Position oder -1.
             if a.len() < 2 || a.len() > 3 { return err(format!("BUFFER_INDEXOF: erwartet 2 bis 3 Argumente, erhalten {}", a.len())); }
             let heu = buf_h(&a[0], "BUFFER_INDEXOF")?;
-            let nadel = buf_h(&a[1], "BUFFER_INDEXOF")?;
+            // Die Nadel mit Stelle: "erwartet BUFFER" ohne sie las sich, als
+            // sei der Heuhaufen falsch (Bericht 3, E10).
+            let nadel = match &a[1] { Value::Buffer(b) => b, v => return err(crate::argument::erwartet("BUFFER_INDEXOF", "BUFFER", Some(2), v)) };
             let ab = if a.len() == 3 { a_int(a, 2, "BUFFER_INDEXOF")?.max(0) as usize } else { 0 };
             let h = heu.borrow();
             let n_eigen;
@@ -5041,10 +5040,10 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "save_set_float" => { arity!(3); let k = a_text(a, 1, "SAVE_SET_FLOAT")?.to_string(); let v = Value::Float(a_num(a, 2, "SAVE_SET_FLOAT")?); save_h(&a[0], "SAVE_SET_FLOAT")?.borrow_mut().set(k, v); Ok(Value::Nil) }
         "save_set_string" => { arity!(3); let k = a_text(a, 1, "SAVE_SET_STRING")?.to_string(); let v = Value::str_rc(a_text(a, 2, "SAVE_SET_STRING")?); save_h(&a[0], "SAVE_SET_STRING")?.borrow_mut().set(k, v); Ok(Value::Nil) }
         "save_set_bool" => { arity!(3); let k = a_text(a, 1, "SAVE_SET_BOOL")?.to_string(); let v = Value::Bool(a_boolean(a, 2, "SAVE_SET_BOOL")?); save_h(&a[0], "SAVE_SET_BOOL")?.borrow_mut().set(k, v); Ok(Value::Nil) }
-        "save_get_int" => { arity!(2); let s = save_h(&a[0], "SAVE_GET_INT")?.borrow(); let k = a_text(a, 1, "SAVE_GET_INT")?; match s.get(k) { Some(Value::Int(i)) => Ok(Value::Int(*i)), Some(Value::Float(f)) if f.fract() == 0.0 => Ok(Value::Int(*f as i64)), Some(_) => err("SAVE_GET_INT: kein INTEGER"), None => err(format!("SAVE_GET_INT: Schluessel '{}' nicht im Save", k)) } }
-        "save_get_float" => { arity!(2); let s = save_h(&a[0], "SAVE_GET_FLOAT")?.borrow(); let k = a_text(a, 1, "SAVE_GET_FLOAT")?; match s.get(k) { Some(v) if is_num(v) => Ok(Value::Float(as_f64(v))), Some(_) => err("SAVE_GET_FLOAT: keine Zahl"), None => err(format!("SAVE_GET_FLOAT: Schluessel '{}' nicht im Save", k)) } }
-        "save_get_string" => { arity!(2); let s = save_h(&a[0], "SAVE_GET_STRING")?.borrow(); let k = a_text(a, 1, "SAVE_GET_STRING")?; match s.get(k) { Some(Value::Str(st)) => Ok(Value::Str(st.clone())), Some(_) => err("SAVE_GET_STRING: kein STRING"), None => err(format!("SAVE_GET_STRING: Schluessel '{}' nicht im Save", k)) } }
-        "save_get_bool" => { arity!(2); let s = save_h(&a[0], "SAVE_GET_BOOL")?.borrow(); let k = a_text(a, 1, "SAVE_GET_BOOL")?; match s.get(k) { Some(Value::Bool(b)) => Ok(Value::Bool(*b)), Some(_) => err("SAVE_GET_BOOL: kein BOOLEAN"), None => err(format!("SAVE_GET_BOOL: Schluessel '{}' nicht im Save", k)) } }
+        "save_get_int" => { arity!(2); let s = save_h(&a[0], "SAVE_GET_INT")?.borrow(); let k = a_text(a, 1, "SAVE_GET_INT")?; match s.get(k) { Some(Value::Int(i)) => Ok(Value::Int(*i)), Some(Value::Float(f)) if f.fract() == 0.0 => Ok(Value::Int(*f as i64)), Some(v) => err(crate::argument::schluessel_typ("SAVE_GET_INT", k, v.type_name(), "INTEGER")), None => err(crate::argument::schluessel_fehlt("SAVE_GET_INT", k, "SAVE_HAS", "SAVE_GET_INT_OR")) } }
+        "save_get_float" => { arity!(2); let s = save_h(&a[0], "SAVE_GET_FLOAT")?.borrow(); let k = a_text(a, 1, "SAVE_GET_FLOAT")?; match s.get(k) { Some(v) if is_num(v) => Ok(Value::Float(as_f64(v))), Some(v) => err(crate::argument::schluessel_typ("SAVE_GET_FLOAT", k, v.type_name(), "FLOAT")), None => err(crate::argument::schluessel_fehlt("SAVE_GET_FLOAT", k, "SAVE_HAS", "SAVE_GET_FLOAT_OR")) } }
+        "save_get_string" => { arity!(2); let s = save_h(&a[0], "SAVE_GET_STRING")?.borrow(); let k = a_text(a, 1, "SAVE_GET_STRING")?; match s.get(k) { Some(Value::Str(st)) => Ok(Value::Str(st.clone())), Some(v) => err(crate::argument::schluessel_typ("SAVE_GET_STRING", k, v.type_name(), "STRING")), None => err(crate::argument::schluessel_fehlt("SAVE_GET_STRING", k, "SAVE_HAS", "SAVE_GET_STRING_OR")) } }
+        "save_get_bool" => { arity!(2); let s = save_h(&a[0], "SAVE_GET_BOOL")?.borrow(); let k = a_text(a, 1, "SAVE_GET_BOOL")?; match s.get(k) { Some(Value::Bool(b)) => Ok(Value::Bool(*b)), Some(v) => err(crate::argument::schluessel_typ("SAVE_GET_BOOL", k, v.type_name(), "BOOLEAN")), None => err(crate::argument::schluessel_fehlt("SAVE_GET_BOOL", k, "SAVE_HAS", "SAVE_GET_BOOL_OR")) } }
         // Die Vorgabe hat den Typ des Getters -- bis 2026.53 pruefte das nur
         // FLOAT_OR; SAVE_GET_INT_OR(s, k, "kein int") lieferte den Text aus
         // einem INT-Getter. Dazu nannten die Meldungen "S" statt des Befehls.
@@ -5392,15 +5391,15 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "ecs_get_or_string" => { arity!(4); let vorgabe = vorgabe_typ(name, a, 3, &name.to_uppercase())?; match ecs_or(&a, &name.to_uppercase())? { Some(Value::Str(s)) => Ok(Value::Str(s)), _ => Ok(vorgabe) } }
         "ecs_get_or_bool" => { arity!(4); let vorgabe = vorgabe_typ(name, a, 3, &name.to_uppercase())?; match ecs_or(&a, &name.to_uppercase())? { Some(Value::Bool(b)) => Ok(Value::Bool(b)), _ => Ok(vorgabe) } }
         "ecs_query" => { arity!(2); Ok(int_array(ecs_h(&a[0], "ECS_QUERY")?.borrow().query(&[a_text(a, 1, "ECS_QUERY")?]))) }
-        "ecs_query2" => { arity!(3); Ok(int_array(ecs_h(&a[0], "ECS_QUERY2")?.borrow().query(&[a_text(a, 1, "Q")?, a_text(a, 2, "Q")?]))) }
-        "ecs_query3" => { arity!(4); Ok(int_array(ecs_h(&a[0], "ECS_QUERY3")?.borrow().query(&[a_text(a, 1, "Q")?, a_text(a, 2, "Q")?, a_text(a, 3, "Q")?]))) }
-        "ecs_integrate_float" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_INTEGRATE_FLOAT")?.borrow_mut().integrate_float(a_text(a, 1, "I")?, a_text(a, 2, "I")?))) }
-        "ecs_integrate_int" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_INTEGRATE_INT")?.borrow_mut().integrate_int(a_text(a, 1, "I")?, a_text(a, 2, "I")?))) }
+        "ecs_query2" => { arity!(3); Ok(int_array(ecs_h(&a[0], "ECS_QUERY2")?.borrow().query(&[a_text(a, 1, "ECS_QUERY2")?, a_text(a, 2, "ECS_QUERY2")?]))) }
+        "ecs_query3" => { arity!(4); Ok(int_array(ecs_h(&a[0], "ECS_QUERY3")?.borrow().query(&[a_text(a, 1, "ECS_QUERY3")?, a_text(a, 2, "ECS_QUERY3")?, a_text(a, 3, "ECS_QUERY3")?]))) }
+        "ecs_integrate_float" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_INTEGRATE_FLOAT")?.borrow_mut().integrate_float(a_text(a, 1, "ECS_INTEGRATE_FLOAT")?, a_text(a, 2, "ECS_INTEGRATE_FLOAT")?))) }
+        "ecs_integrate_int" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_INTEGRATE_INT")?.borrow_mut().integrate_int(a_text(a, 1, "ECS_INTEGRATE_INT")?, a_text(a, 2, "ECS_INTEGRATE_INT")?))) }
         "ecs_scale_float" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_SCALE_FLOAT")?.borrow_mut().scale_float(a_text(a, 1, "ECS_SCALE_FLOAT")?, a_num(a, 2, "ECS_SCALE_FLOAT")?))) }
-        "ecs_fill_float" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_FILL_FLOAT")?.borrow_mut().fill_float(a_text(a, 1, "F")?, a_num(a, 2, "ECS_FILL_FLOAT")?))) }
-        "ecs_fill_int" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_FILL_INT")?.borrow_mut().fill_int(a_text(a, 1, "F")?, a_int(a, 2, "ECS_FILL_INT")?))) }
-        "ecs_clamp_float" => { arity!(4); let n = ecs_h(&a[0], "ECS_CLAMP_FLOAT")?.borrow_mut().clamp_float(a_text(a, 1, "C")?, a_num(a, 2, "C")?, a_num(a, 3, "C")?)?; Ok(Value::Int(n)) }
-        "ecs_remove_dead" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_REMOVE_DEAD")?.borrow_mut().remove_dead(a_text(a, 1, "R")?, a_num(a, 2, "ECS_REMOVE_DEAD")?))) }
+        "ecs_fill_float" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_FILL_FLOAT")?.borrow_mut().fill_float(a_text(a, 1, "ECS_FILL_FLOAT")?, a_num(a, 2, "ECS_FILL_FLOAT")?))) }
+        "ecs_fill_int" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_FILL_INT")?.borrow_mut().fill_int(a_text(a, 1, "ECS_FILL_INT")?, a_int(a, 2, "ECS_FILL_INT")?))) }
+        "ecs_clamp_float" => { arity!(4); let n = ecs_h(&a[0], "ECS_CLAMP_FLOAT")?.borrow_mut().clamp_float(a_text(a, 1, "ECS_CLAMP_FLOAT")?, a_num(a, 2, "ECS_CLAMP_FLOAT")?, a_num(a, 3, "ECS_CLAMP_FLOAT")?)?; Ok(Value::Int(n)) }
+        "ecs_remove_dead" => { arity!(3); Ok(Value::Int(ecs_h(&a[0], "ECS_REMOVE_DEAD")?.borrow_mut().remove_dead(a_text(a, 1, "ECS_REMOVE_DEAD")?, a_num(a, 2, "ECS_REMOVE_DEAD")?))) }
         "ecs_count_with" => { arity!(2); Ok(Value::Int(ecs_h(&a[0], "ECS_COUNT_WITH")?.borrow().count_with(a_text(a, 1, "ECS_COUNT_WITH")?))) }
 
         // --- tiled-Modul (TILED_*) ---
@@ -6324,7 +6323,7 @@ fn json_h<'a>(v: &'a Value, fn_: &str) -> Result<&'a Rc<RefCell<serde_json::Valu
 
 /// Navigiert den Pfad ("user.name" / "items.0"); Fehler wenn nicht gefunden.
 fn json_resolve<'a>(root: &'a serde_json::Value, path: &str, fn_: &str) -> Result<&'a serde_json::Value, String> {
-    json_try_resolve(root, path).ok_or_else(|| format!("{}: Pfad '{}' nicht aufloesbar", fn_, path))
+    json_try_resolve(root, path).ok_or_else(|| crate::argument::pfad_fehlt(fn_, path, "JSON_HAS"))
 }
 
 /// Die Segmente eines Pfads: getrennt an `.`, aber `\.` ist ein Punkt IM

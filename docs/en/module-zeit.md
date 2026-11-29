@@ -35,14 +35,14 @@ outside Windows: `TIME$()` ran two hours behind in Berlin in summer, and
 
 | Function | Effect |
 |---|---|
-| `ZEIT_JETZT()` → INTEGER | now, as a point in time |
-| `ZEIT_UNIX()` → FLOAT | now as **Unix time**: seconds since 1970 in UTC, with fraction (like Python's `time.time()`) |
-| `ZEIT_AUS_UNIX(unix_seconds)` → INTEGER | Unix seconds to a point in local time (with that day's daylight saving time) |
-| `ZEIT_NACH_UNIX(time)` → INTEGER | point in local time to Unix seconds |
-| `ZEIT_PARSE(text$)` → INTEGER | text to point in time; aborts on anything unreadable |
-| `ZEIT_LESBAR(text$)` → BOOLEAN | could the text be read? (asks, does not abort) |
-| `ZEIT_TEXT$(time)` → STRING | point in time as `JJJJ-MM-TT hh:mm:ss` (YYYY-MM-DD hh:mm:ss) |
-| `ZEIT_AUS_TEILEN(year, month, day [, hour, minute, second])` → INTEGER | point in time from individual values |
+| `TIME_NOW()` → INTEGER | now, as a point in time — formerly `ZEIT_JETZT` |
+| `TIME_UNIX()` → FLOAT | now as **Unix time**: seconds since 1970 in UTC, with fraction (like Python's `time.time()`) — formerly `ZEIT_UNIX` |
+| `TIME_FROM_UNIX(unix_seconds)` → INTEGER | Unix seconds to a point in local time (with that day's daylight saving time) — formerly `ZEIT_AUS_UNIX` |
+| `TIME_TO_UNIX(time)` → INTEGER | point in local time to Unix seconds — formerly `ZEIT_NACH_UNIX` |
+| `TIME_PARSE(text$)` → INTEGER | text to point in time; aborts on anything unreadable — formerly `ZEIT_PARSE` |
+| `TIME_CAN_PARSE(text$)` → BOOLEAN | could the text be read? (asks, does not abort) — formerly `ZEIT_LESBAR` |
+| `TIME_TEXT$(time)` → STRING | point in time as `JJJJ-MM-TT hh:mm:ss` (YYYY-MM-DD hh:mm:ss) — formerly `ZEIT_TEXT$` |
+| `TIME_FROM_PARTS(year, month, day [, hour, minute, second])` → INTEGER | point in time from individual values — formerly `ZEIT_AUS_TEILEN` |
 
 `ZEIT_PARSE` understands the notations you come across in databases and web
 APIs:
@@ -92,9 +92,9 @@ can be written to the database this way and calculated back out again.
 
 | Function | Effect |
 |---|---|
-| `ZEIT_PLUS(time, seconds)` → INTEGER | add seconds (negative = back) |
-| `ZEIT_DIFF(time, earlier)` → INTEGER | distance in seconds (negative if `time` is earlier) |
-| `ZEIT_DAUER$(seconds)` → STRING | seconds as a readable span |
+| `TIME_ADD(time, seconds)` → INTEGER | add seconds (negative = back) — formerly `ZEIT_PLUS` |
+| `TIME_DIFF(time, earlier)` → INTEGER | distance in seconds (negative if `time` is earlier) — formerly `ZEIT_DIFF` |
+| `TIME_DURATION$(seconds)` → STRING | seconds as a readable span — formerly `ZEIT_DAUER$` |
 
 ```basic
 IMPORT "zeit"
@@ -134,9 +134,9 @@ long to go" and "how long ago".
 
 | Function | Effect |
 |---|---|
-| `ZEIT_TEIL(time, part$)` → INTEGER | one field: `jahr`, `monat`, `tag`, `stunde`, `minute`, `sekunde` (year, month, day, hour, minute, second) |
-| `ZEIT_WOCHENTAG(time)` → INTEGER | 1 = Monday … 7 = Sunday |
-| `ZEIT_FORMAT$(time, pattern$)` → STRING | point in time according to a pattern |
+| `TIME_PART(time, part$)` → INTEGER | one field: `jahr`, `monat`, `tag`, `stunde`, `minute`, `sekunde` (year, month, day, hour, minute, second) — formerly `ZEIT_TEIL` |
+| `TIME_WEEKDAY(time)` → INTEGER | 1 = Monday … 7 = Sunday — formerly `ZEIT_WOCHENTAG` |
+| `TIME_FORMAT$(time, pattern$)` → STRING | point in time according to a pattern — formerly `ZEIT_FORMAT$` |
 
 The patterns are written in the same language as the display itself:
 
