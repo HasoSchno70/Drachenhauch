@@ -1,0 +1,152 @@
+# Eigene Module in Rust
+
+Ein eigenes Modul bringt Befehle, die sich wie eingebaute verhalten, ohne
+dass man dhrt neu baut: eine dynamische Bibliothek, die `IMPORT "name"`
+lädt. Der Compiler prüft ihre Argumente nach der Signatur, benannte
+Argumente gehen, ihre Handles tragen einen eigenen Typ, und ein
+freigegebenes Handle meldet sich mit demselben Satz wie jedes eingebaute.
+
+Für eine einzelne C-Funktion reicht weiter `DECLARE … LIB`
+([ffi.md](ffi.md)). Ein Modul lohnt sich, wenn eine Bibliothek Dinge
+verwaltet (Verbindungen, Geräte, Dokumente) oder mehrere Programme sie
+benutzen sollen.
+
+## Ein Modul in zehn Minuten
+
+```toml
+# Cargo.toml
+[package]
+name = "counter"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+drachenhauch_modul = { git = "https://github.com/HasoSchno70/Drachenhauch", tag = "v2026.56" }
+```
+
+```rust
+// src/lib.rs
+use drachenhauch_modul::{art, befehl, modul, Fehler, Ruf};
+
+struct Zaehler { wert: i64 }
+const COUNTER: u32 = 0;   // die Stelle in arten: [...] unten
+
+fn neu(r: &mut Ruf) -> Result<(), Fehler> {
+    let start = r.ganz_oder(0, 0)?;
+    r.gib_handle(COUNTER, Box::new(Zaehler { wert: start }));
+    Ok(())
+}
+
+fn add(r: &mut Ruf) -> Result<(), Fehler> {
+    let schritt = r.ganz_oder(1, 1)?;
+    let z: &mut Zaehler = r.handle(0, COUNTER)?;
+    z.wert = z.wert.checked_add(schritt).ok_or_else(|| r.fehler("der Zaehler laeuft ueber"))?;
+    r.gib_ganz(z.wert);
+    Ok(())
+}
+
+fn free(r: &mut Ruf) -> Result<(), Fehler> {
+    r.handle_frei(0, COUNTER)?;
+    Ok(())
+}
+
+modul!("counter",
+    befehle: [
+        befehl!("COUNTER_NEW", "COUNTER_NEW(start: INTEGER = 0) AS COUNTER", neu),
+        befehl!("COUNTER_ADD", "COUNTER_ADD(counter: COUNTER, step: INTEGER = 1) AS INTEGER", add),
+        befehl!("COUNTER_FREE", "COUNTER_FREE(counter: COUNTER)", free),
+    ],
+    arten: [art!("COUNTER", "COUNTER_FREE", Zaehler)]);
+```
+
+`cargo build --release` legt `counter.dll` (Windows), `libcounter.so`
+(Linux) oder `libcounter.dylib` (macOS) nach `target/release/`. Neben das
+Programm gelegt:
+
+```basic
+IMPORT "counter"
+DIM c AS COUNTER = COUNTER_NEW(10)
+PRINT COUNTER_ADD(c, step: 5)     ' 15
+PRINT TYPEOF(c)                   ' COUNTER
+COUNTER_FREE(c)
+```
+
+Das ganze Beispiel mit mehr Befehlen (FLOAT, Text, BOOLEAN) steht in
+[`rust/drachenhauch_modul/examples/counter.rs`](../rust/drachenhauch_modul/examples/counter.rs).
+
+## Regeln
+
+| Was | Regel |
+|---|---|
+| Modulname | klein, wie im `IMPORT`; nicht der Name eines eingebauten Moduls (das gewinnt immer) |
+| Befehle | groß, beginnen mit dem Modulnamen und `_` (`COUNTER_ADD`); ein Text-Befehl darf auf `$` enden; kein Name eines eingebauten Befehls |
+| Signatur | wie im Befehlsverzeichnis: `NAME(a: TYP, b: TYP = vorgabe) AS TYP`; optionale Parameter mit `[...]` oder Vorgabe. Daraus prüft der Compiler die Argumentzahl und kennt die Namen für benannte Argumente |
+| Handle-Arten | ein Typname in Großbuchstaben (`COUNTER`), der Befehl, der sie freigibt, und der Rust-Typ dahinter |
+| Fehler | `r.fehler("...")` -- die Laufzeit setzt `NAME: ` davor; ein falscher Typ über `r.ganz(i)` & Co. heißt wie bei jedem Befehl `NAME: erwartet INTEGER (Arg 1), erhalten STRING` |
+| Panik | wird zum Fehler `NAME: Panik im Modul: ...`, das Programm kann sie mit `TRY` fangen |
+
+## Argumente und Ergebnis
+
+| Lesen | Nimmt |
+|---|---|
+| `r.ganz(i)` / `r.ganz_oder(i, vorgabe)` | INTEGER |
+| `r.zahl(i)` | INTEGER oder FLOAT |
+| `r.schalter(i)` | BOOLEAN |
+| `r.text(i)` | STRING |
+| `r.handle::<T>(i, art)` | ein Handle dieser Art |
+| `r.anzahl()` | wie viele Argumente kamen (fehlende optionale kommen nicht) |
+
+Zurück geht ein Wert mit `r.gib_ganz`, `gib_zahl`, `gib_bool`, `gib_text`
+oder `gib_handle(art, Box::new(ding))`; ohne `gib_*` liefert der Befehl
+nichts. Felder und MAPs gehen in dieser Fassung der Schnittstelle nicht
+hinüber -- als Text (JSON) schon.
+
+## Handles
+
+`gib_handle` übergibt der Laufzeit das Ding; sie vergibt die Nummer und
+merkt sich den Typ. `r.handle(i, art)` holt es zurück und meldet selbst,
+was nicht passt: eine Nummer, die es nie gab („ungültiges COUNTER-Handle
+7“), ein freigegebenes („das COUNTER-Handle 0 wurde mit COUNTER_FREE
+freigegeben“) oder ein Handle eines anderen Typs. `r.handle_frei(i, art)`
+gibt es frei (doppelt ist still) und ruft dabei `drop` des Rust-Typs.
+
+## Wo die Bibliothek liegt
+
+`IMPORT "counter"` sucht, wenn es weder eine Datei `counter` noch ein
+eingebautes Modul gibt, in dieser Reihenfolge:
+
+1. neben der importierenden Datei,
+2. in `pakete/counter/` von dort nach oben (ein Paket, siehe
+   [pakete.md](pakete.md)),
+3. in den Bibliothekspfaden (`DHRT_PATH`, `~/.drachenhauch/bibliothek`),
+   direkt oder in `counter/`,
+4. neben der Laufzeit.
+
+`dhrt --check`, der Sprachserver und die IDE laden das Modul beim IMPORT
+genauso. `dhrt --export` legt die Bibliothek neben die Exe, und eine
+`.dhc` nennt ihre Module und lädt sie vor dem Lauf (neben der Laufzeit oder
+im Arbeitsordner).
+
+## Als Paket
+
+Ein Modul ist ein gewöhnliches Paket: ein Repository, in dem die gebauten
+Bibliotheken für die Systeme liegen, die es unterstützt, samt
+`paket.json` mit der kleinsten Fassung (`"dhrt": ">= 2026.56"`). `dhrt
+paket hole` baut nichts -- wer das Paket anbietet, legt die Bibliotheken
+bei.
+
+## Sicherheit
+
+Ein Modul ist Maschinencode und darf alles, was ein Programm auf dem
+Rechner darf, ohne die Grenzen, die ein Drachenhauch-Programm hat. Lade nur
+Module, deren Quelle du kennst.
+
+## Zusage
+
+Die Schnittstelle hat eine eigene Fassung (`ABI` = 1). Ein Modul, das heute
+lädt, lädt mit jeder späteren Fassung von dhrt ([stabilitaet.md](stabilitaet.md)).
+Der Entwurf mit den Entscheidungen steht in
+[intern/entwurf-module.md](intern/entwurf-module.md).

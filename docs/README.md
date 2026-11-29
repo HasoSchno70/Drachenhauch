@@ -106,7 +106,8 @@ entworfen, empfohlen; entschieden ist nichts davon.
 
 ### Werkzeug
 
-- **[Pakete](pakete.md)** — `dhrt paket hole github:nutzer/repo@stand`: Bibliotheken holen, festhalten und teilen
+- **[Pakete](pakete.md)** — `dhrt paket hole github:nutzer/repo@stand`: Bibliotheken holen, festhalten und teilen; `dhrt paket suche` im Verzeichnis der Pakete
+- **[Eigene Module in Rust](eigene-module.md)** — Befehle und Handle-Typen als Bibliothek, die `IMPORT` lädt, ohne dhrt neu zu bauen
 - **[Die Werkzeuge um die Sprache](werkzeuge.md)** — `dhrt --version`, `dhrt test` (Prüfprogramme laufen lassen), `dhrt fmt` (einheitlich schreiben), `dhrt --check`, `dhrt doku referenz` (Referenz aus dem Quelltext)
 - **[IDE](ide.md)** — die Entwicklungsumgebung, geschrieben in Drachenhauch: Reiter, Projektbaum, Debugger, Profil, Suche im Projekt, Umbauten
 - **[Plugins der IDE](ide-plugins.md)** — eigene Befehle, Leisten, Ereignisse und Code-Hilfen als eigenes Programm
@@ -142,6 +143,7 @@ Arbeitsnotizen, keine Anwender-Doku — sie erklären, warum etwas so ist, wie e
 - **[Entwurf: Anwendungen und Tempo](intern/entwurf-anwendungen-und-tempo.md)** — gemessen gegen Python: Zeichenketten-Anhängen ist quadratisch, Builtins werden am Namen gesucht; was einer GUI-Anwendung noch fehlt, und in welcher Reihenfolge
 - **[Entwurf: Maschinencode](intern/entwurf-maschinencode.md)** — wie Drachenhauch als übersetzte Sprache richtig schnell wird: getypte Zwischenstufe, getypte VM, dann Cranelift-JIT mit der VM als Referenz
 - **[Entwurf: zwei neue Bücher](intern/entwurf-buecher.md)** — „Kleine Wunder“ (die Sprache an Programmen mit Wow) und „Fenster, Formulare, Daten“ (Anwendungen mit IDE und Studio an einer Mediathek): Gliederung Kapitel für Kapitel, Übungen, Bilder per Skript, Aufwand
+- **[Entwurf: eigene Module](intern/entwurf-module.md)** — Module in Rust ohne eigenen Bau: C-Schnittstelle, Handles in der Laufzeit, Laden beim IMPORT; gebaut als `drachenhauch_modul`
 - **[Entwurf: Pakete](intern/entwurf-pakete.md)** — Bibliotheken holen und teilen ohne eigenen Server: Quellen, Ablage im Projekt, Sperrdatei mit Prüfsumme; gebaut als `dhrt paket`
 - **[Entwurf: Fremde Bibliotheken](intern/entwurf-ffi.md)** — `DECLARE FUNCTION … LIB` wie in VB6/FreeBASIC: Typen, Laden, Aufruf über Cranelift, Structs über BUFFER, was heikel bleibt; gebaut samt Rückrufen, Struct-Lage und variabler Argumentzahl
 - **[Entwurf: SPEAK](intern/entwurf-speak.md)** — Sprachausgabe fuer Spiele ohne gui: WinRT liefert die besseren Stimmen und einen Klang statt eines Lautsprecherausgangs (12–35 ms je Satz, gemessen); Empfehlung: Synthese zu PCM durch Kira, Bildschirmleser zuerst

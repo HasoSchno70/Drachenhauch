@@ -1,0 +1,152 @@
+# Modules of your own in Rust
+
+A module of your own brings commands that behave like built-in ones,
+without rebuilding dhrt: a dynamic library that `IMPORT "name"` loads. The
+compiler checks their arguments against the signature, named arguments
+work, their handles carry a type of their own, and a freed handle reports
+itself with the same sentence as every built-in one.
+
+For a single C function, `DECLARE … LIB` is still enough
+([ffi.md](ffi.md)). A module pays off when a library manages things
+(connections, devices, documents) or several programs are to use it.
+
+## A module in ten minutes
+
+```toml
+# Cargo.toml
+[package]
+name = "counter"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+drachenhauch_modul = { git = "https://github.com/HasoSchno70/Drachenhauch", tag = "v2026.56" }
+```
+
+```rust
+// src/lib.rs
+use drachenhauch_modul::{art, befehl, modul, Fehler, Ruf};
+
+struct Zaehler { wert: i64 }
+const COUNTER: u32 = 0;   // die Stelle in arten: [...] unten
+
+fn neu(r: &mut Ruf) -> Result<(), Fehler> {
+    let start = r.ganz_oder(0, 0)?;
+    r.gib_handle(COUNTER, Box::new(Zaehler { wert: start }));
+    Ok(())
+}
+
+fn add(r: &mut Ruf) -> Result<(), Fehler> {
+    let schritt = r.ganz_oder(1, 1)?;
+    let z: &mut Zaehler = r.handle(0, COUNTER)?;
+    z.wert = z.wert.checked_add(schritt).ok_or_else(|| r.fehler("der Zaehler laeuft ueber"))?;
+    r.gib_ganz(z.wert);
+    Ok(())
+}
+
+fn free(r: &mut Ruf) -> Result<(), Fehler> {
+    r.handle_frei(0, COUNTER)?;
+    Ok(())
+}
+
+modul!("counter",
+    befehle: [
+        befehl!("COUNTER_NEW", "COUNTER_NEW(start: INTEGER = 0) AS COUNTER", neu),
+        befehl!("COUNTER_ADD", "COUNTER_ADD(counter: COUNTER, step: INTEGER = 1) AS INTEGER", add),
+        befehl!("COUNTER_FREE", "COUNTER_FREE(counter: COUNTER)", free),
+    ],
+    arten: [art!("COUNTER", "COUNTER_FREE", Zaehler)]);
+```
+
+`cargo build --release` puts `counter.dll` (Windows), `libcounter.so`
+(Linux) or `libcounter.dylib` (macOS) into `target/release/`. Placed next
+to the program:
+
+```basic
+IMPORT "counter"
+DIM c AS COUNTER = COUNTER_NEW(10)
+PRINT COUNTER_ADD(c, step: 5)     ' 15
+PRINT TYPEOF(c)                   ' COUNTER
+COUNTER_FREE(c)
+```
+
+The whole example with more commands (FLOAT, text, BOOLEAN) is in
+[`rust/drachenhauch_modul/examples/counter.rs`](../../rust/drachenhauch_modul/examples/counter.rs).
+The names in the crate are German (`Ruf` = call, `ganz` = whole number,
+`gib_*` = give, `fehler` = error, `befehl` = command, `art` = kind).
+
+## Rules
+
+| What | Rule |
+|---|---|
+| Module name | lower case, as in the `IMPORT`; not the name of a built-in module (that always wins) |
+| Commands | upper case, starting with the module name and `_` (`COUNTER_ADD`); a text command may end in `$`; no name of a built-in command |
+| Signature | as in the command index: `NAME(a: TYPE, b: TYPE = default) AS TYPE`; optional parameters with `[...]` or a default. From it the compiler checks the argument count and knows the names for named arguments |
+| Handle kinds | a type name in capitals (`COUNTER`), the command that frees it, and the Rust type behind it |
+| Errors | `r.fehler("...")` -- the runtime puts `NAME: ` in front; a wrong type through `r.ganz(i)` & co. reads as with every command, `NAME: expected INTEGER (argument 1), got STRING` |
+| Panic | becomes the error `NAME: Panik im Modul: ...` (the crate writes it in German), the program can catch it with `TRY` |
+
+## Arguments and result
+
+| Read | Takes |
+|---|---|
+| `r.ganz(i)` / `r.ganz_oder(i, vorgabe)` | INTEGER |
+| `r.zahl(i)` | INTEGER or FLOAT |
+| `r.schalter(i)` | BOOLEAN |
+| `r.text(i)` | STRING |
+| `r.handle::<T>(i, art)` | a handle of this kind |
+| `r.anzahl()` | how many arguments came (missing optional ones do not come) |
+
+A value goes back with `r.gib_ganz`, `gib_zahl`, `gib_bool`, `gib_text`
+or `gib_handle(art, Box::new(thing))`; without `gib_*` the command returns
+nothing. Arrays and MAPs do not cross over in this version of the
+interface -- as text (JSON) they do.
+
+## Handles
+
+`gib_handle` hands the thing to the runtime; it assigns the number and
+remembers the type. `r.handle(i, art)` gets it back and reports by itself
+what does not fit: a number that never existed ("invalid COUNTER handle
+7"), a freed one ("the COUNTER handle 0 was released with COUNTER_FREE") or
+a handle of another type. `r.handle_frei(i, art)` frees it (twice is
+silent) and calls `drop` of the Rust type.
+
+## Where the library lies
+
+`IMPORT "counter"` searches, when there is neither a file `counter` nor a
+built-in module, in this order:
+
+1. next to the importing file,
+2. in `pakete/counter/` from there upwards (a package, see
+   [pakete.md](pakete.md)),
+3. in the library paths (`DHRT_PATH`, `~/.drachenhauch/bibliothek`),
+   directly or in `counter/`,
+4. next to the runtime.
+
+`dhrt --check`, the language server and the IDE load the module at the
+IMPORT in the same way. `dhrt --export` puts the library next to the exe,
+and a `.dhc` names its modules and loads them before the run (next to the
+runtime or in the working folder).
+
+## As a package
+
+A module is an ordinary package: a repository holding the built libraries
+for the systems it supports, together with a `paket.json` naming the
+oldest version (`"dhrt": ">= 2026.56"`). `dhrt paket hole` builds nothing
+-- whoever offers the package includes the libraries.
+
+## Security
+
+A module is machine code and may do everything a program may do on the
+computer, without the limits a Drachenhauch program has. Only load modules
+whose source you know.
+
+## Promise
+
+The interface has a version of its own (`ABI` = 1). A module that loads
+today loads with every later version of dhrt ([stabilitaet.md](stabilitaet.md)).
+The design with its decisions is in
+[intern/entwurf-module.md](../intern/entwurf-module.md) (German).

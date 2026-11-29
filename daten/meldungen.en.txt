@@ -2377,3 +2377,41 @@ dhrt paket: -C braucht einen Ordner	dhrt paket: -C needs a folder
 dhrt profile: keine Datei angegeben	dhrt profile: no file given
 dhrt {}: kein Drachenhauch-Repo ueber dem aktuellen Verzeichnis (docs/ und daten/builtin_index.json fehlen)	dhrt {}: no Drachenhauch repo above the current folder (docs/ and daten/builtin_index.json are missing)
 {}: count muss >= 0 sein	{}: count must be >= 0
+# ---------------------------------------------------------------- Pakete: Verzeichnis, Mindestfassung, eigene Module (2026-11-29)
+"dhrt": "{}" -- erwartet die kleinste Fassung, mit der das Paket laeuft (">= 2026.60")	"dhrt": "{}" -- expected the oldest version the package runs with (">= 2026.60")
+{}: "dhrt" ist ein Text wie ">= 2026.60"	{}: "dhrt" is a text like ">= 2026.60"
+das Paket '{}' braucht dhrt {}, diese Laufzeit ist {} -- eine neuere Fassung gibt es unter {}	the package '{}' needs dhrt {}, this runtime is {} -- a newer version is available at {}
+Paketverzeichnis: kein gueltiges JSON ({})	package directory: not valid JSON ({})
+Paketverzeichnis: erwartet "format": 1	package directory: expected "format": 1
+Paketverzeichnis: erwartet eine Liste "pakete"	package directory: expected a list "pakete"
+Paketverzeichnis: Eintrag {} hat keinen Namen	package directory: entry {} has no name
+Paketverzeichnis: '{}' steht zweimal darin	package directory: '{}' is in it twice
+Paketverzeichnis: '{}' hat keine Quelle	package directory: '{}' has no source
+Paketverzeichnis: '{}' -- die Quelle muss aus dem Netz kommen, nicht '{}'	package directory: '{}' -- the source must come from the network, not '{}'
+Paketverzeichnis: '{}' hat keine Beschreibung	package directory: '{}' has no description
+Paketverzeichnis: '{}' hat keine englische Beschreibung (description)	package directory: '{}' has no English description (description)
+Paketverzeichnis: '{}': {}	package directory: '{}': {}
+--verzeichnis braucht eine Datei oder Adresse	--verzeichnis needs a file or an address
+    braucht dhrt {}, diese Laufzeit ist {}	    needs dhrt {}, this runtime is {}
+nichts gefunden zu '{}' (das Verzeichnis kennt {} Pakete)	nothing found for '{}' (the directory knows {} packages)
+IMPORT {}: {}	IMPORT {}: {}
+IMPORT "{}" AS ...: ein eigenes Modul hat keinen Namensraum -- seine Befehle beginnen schon mit {}_	IMPORT "{}" AS ...: a module of your own has no namespace -- its commands already start with {}_
+{}: das Modul gibt ein Handle der Art {} zurueck, es hat {} Arten	{}: the module returns a handle of kind {}, it has {} kinds
+{}: das Modul fragt nach der Art {}, es hat {} Arten	{}: the module asks for kind {}, it has {} kinds
+{}: das Modul meldet Fehler {} ohne Text	{}: the module reports error {} without text
+das Programm braucht das Modul '{}', aber {} liegt weder neben der Laufzeit noch im Arbeitsordner	the program needs the module '{}', but {} is neither next to the runtime nor in the working folder
+das Modul '{}' ist schon aus {} geladen, nicht noch einmal aus {}	the module '{}' is already loaded from {}, not again from {}
+{}: laesst sich nicht laden ({})	{}: cannot be loaded ({})
+{}: keine Funktion dh_modul_v1 -- ist das ein Drachenhauch-Modul?	{}: no function dh_modul_v1 -- is this a Drachenhauch module?
+{}: dh_modul_v1 liefert nichts	{}: dh_modul_v1 returns nothing
+{}: eigene Module gibt es in dieser Laufzeit nicht (ohne ffi gebaut)	{}: this runtime has no modules of your own (built without ffi)
+{}: das Modul ist fuer die Schnittstelle {} gebaut, diese Laufzeit hat {}	{}: the module is built for interface {}, this runtime has {}
+{}: das Modul heisst '{}', importiert wurde '{}'	{}: the module is called '{}', '{}' was imported
+{}: '{}' ist ein eingebautes Modul	{}: '{}' is a built-in module
+{}: die Art '{}' -- ein Typname aus grossen Buchstaben, Ziffern und _	{}: the kind '{}' -- a type name of capital letters, digits and _
+{}: den Typ {} gibt es schon	{}: the type {} already exists
+{}: der Befehl '{}' -- gross, und er beginnt mit {}	{}: the command '{}' -- upper case, and it starts with {}
+{}: den Befehl {} gibt es schon	{}: the command {} already exists
+{}: die Signatur von {} ('{}') -- erwartet {}(a, b [, c]) mit Namen	{}: the signature of {} ('{}') -- expected {}(a, b [, c]) with names
+Modul "{}" mitkopiert: {}	Module "{}" copied along: {}
+Warnung: Modul "{}" nicht kopiert: {}	Warning: module "{}" not copied: {}

@@ -164,6 +164,12 @@ nach oben gesucht; `hole` ohne `paket.json` legt sie im Arbeitsordner an.
 Beschlossen am 2026-11-28, nach der dritten Pruefrunde „aus einem Guss“
 anzugehen, in dieser Reihenfolge. Die Fassungen heissen weiter Jahr.Nummer.
 
+Alle drei gebaut am 2026-11-29: das Verzeichnis als
+`bibliotheken/verzeichnis.json` mit `dhrt paket suche` und der Seite
+`paketverzeichnis.html` der Website; die Mindestfassung (`"dhrt"` in der
+`paket.json`, geprüft beim Holen und beim IMPORT); eigene Module nach
+[entwurf-module.md](entwurf-module.md).
+
 1. **Ein Verzeichnis der Pakete.** Heute muss man die Quelle kennen. Eine
    Seite auf der Website (`tools/website.dh`) listet die Pakete mit Name,
    Quelle (`github:…@stand#ordner`) und Beschreibung, gelesen aus einer

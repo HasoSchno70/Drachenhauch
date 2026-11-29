@@ -92,10 +92,52 @@ genau dasselbe wieder.
 | `dhrt paket entferne <name>` | aus beiden Dateien und aus `pakete/` nehmen |
 | `dhrt paket liste` | was das Projekt hat, mit Prüfsumme |
 | `dhrt paket neu [name]` | eine leere `paket.json` anlegen |
+| `dhrt paket suche [wort ...]` | im Verzeichnis der Pakete suchen (ohne Wort: alle) |
 
 Das Projekt ist der nächste Ordner mit `paket.json`, vom Arbeitsordner aus
 nach oben gesucht. Mit `dhrt paket -C <ordner> ...` gilt `<ordner>` als
 Arbeitsordner (wie bei git) -- so ruft die IDE es auf.
+
+## Das Verzeichnis der Pakete
+
+Welche Pakete es gibt, steht in einer Datei dieses Repositorys,
+[`bibliotheken/verzeichnis.json`](../bibliotheken/verzeichnis.json): Name,
+Quelle mit festem Stand, Beschreibung deutsch und englisch, Stichworte und
+die kleinste Fassung, die ein Paket braucht. Die Website zeigt sie als
+[Paketverzeichnis](https://hasoschno70.github.io/Drachenhauch/de/paketverzeichnis.html),
+und `dhrt paket suche` durchsucht sie:
+
+```bash
+dhrt paket suche menü
+```
+
+Je Treffer eine Zeile mit Name und Beschreibung, darunter der Befehl, der
+es holt (`dhrt paket hole github:HasoSchno70/Drachenhauch@v2026.55#bibliotheken/menu`).
+
+Alle Wörter müssen passen (Name, Beschreibung, Stichworte; ohne Groß und
+klein). Gelesen wird die Datei aus dem Repository im Netz; `--verzeichnis
+<datei oder adresse>` oder die Umgebungsvariable `DHRT_PAKETVERZEICHNIS`
+nennen eine andere, etwa eine eigene Liste ohne Netz.
+
+Ein Paket eintragen: ein Pull Request, der einen Eintrag in
+`verzeichnis.json` ergänzt, oder ein Vorschlag in den
+[Discussions](https://github.com/HasoSchno70/Drachenhauch/discussions/categories/show-and-tell).
+Einen eigenen Server gibt es nicht -- die Datei ist das Verzeichnis.
+
+## Welche Fassung ein Paket braucht
+
+Ein Paket, das einen neueren Befehl benutzt, nennt in seiner `paket.json`
+die kleinste Fassung, mit der es läuft:
+
+```json
+{"name": "spielkiste", "dhrt": ">= 2026.56"}
+```
+
+Eine ältere Laufzeit holt es dann nicht, und `IMPORT` meldet es mit beiden
+Nummern („das Paket 'spielkiste' braucht dhrt >= 2026.56, diese Laufzeit
+ist 2026.55“), statt dass das Programm später an einem Befehl scheitert,
+den es noch nicht gibt. Erlaubt ist nur die kleinste Fassung (`>=` oder die
+bloße Nummer); Bereiche zwischen Paketen gibt es nicht.
 
 ## In der IDE
 
@@ -131,7 +173,7 @@ Fassung (`@v2026.53` und später). Jedes Paket beschreibt sich in seiner
 `README.md`. Eine eigene Bibliothek für diese Liste: ein Pull Request mit
 einem Ordner unter `bibliotheken/` samt Prüffall in
 `tests/pruef/werkzeugkette/bibliotheken.dhtest`, oder ein eigenes Repository
-und eine Zeile hier.
+und ein Eintrag im [Verzeichnis](#das-verzeichnis-der-pakete).
 
 ## Ein eigenes Paket anbieten
 
@@ -139,6 +181,9 @@ Ein Ordner mit `.dh`-Dateien genügt, am besten ein Repository mit Tags.
 Braucht das Paket selbst Pakete, bekommt es eine eigene `paket.json`.
 `dhrt paket hole` holt sie in **sein** `pakete/`, und dort findet das Paket
 sie zuerst, auch wenn das Projekt eine andere Fassung desselben Pakets hat.
+
+Ein Paket kann auch ein eigenes Modul in Rust sein -- Befehle, die sich wie
+eingebaute verhalten, als Bibliothek im Paket ([eigene-module.md](eigene-module.md)).
 
 Ein lokaler Pfad in dieser `paket.json` gilt ab dem Ordner, aus dem das
 Paket kam. Ein heruntergeladenes Paket kann nicht auf lokale Pfade
