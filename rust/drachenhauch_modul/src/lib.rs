@@ -32,7 +32,11 @@
 
 use std::ffi::{c_char, c_void};
 
-/// Die Fassung der Schnittstelle.
+/// Die Fassung der Schnittstelle. Sie waechst nur hinten an: eine Laufzeit
+/// laedt jedes Modul, dessen `abi` nicht groesser ist als ihre, und
+/// `DhApi::abi` sagt dem Modul, wie viel die Laufzeit kann -- wer eine
+/// Funktion braucht, die erst mit Fassung n dazukam, fragt `api.abi >= n`
+/// (docs/intern/entwurf-module-2.md).
 pub const ABI: u32 = 1;
 
 /// Die Art eines Arguments (`DhArg::typ`).

@@ -392,6 +392,15 @@ fn laden(_name: &str, pfad: &Path) -> Result<String, String> {
     Err(format!("{}: eigene Module gibt es in dieser Laufzeit nicht (ohne ffi gebaut)", pfad.display()))
 }
 
+/// Laedt eine Laufzeit mit der Schnittstelle `laufzeit` ein Modul, das fuer
+/// `modul` gebaut ist? Ja, solange es nicht NEUER ist: die Schnittstelle
+/// waechst nur hinten an (docs/intern/entwurf-module-2.md) -- ein Modul fuer
+/// 1 findet in einer Laufzeit mit 2 alles, was es kennt. Ein neueres Modul
+/// faende Felder nicht, die es braucht. 0 gibt es nicht.
+pub fn abi_passt(modul: u32, laufzeit: u32) -> bool {
+    modul >= 1 && modul <= laufzeit
+}
+
 unsafe fn c_text(p: *const std::ffi::c_char, was: &str) -> Result<String, String> {
     if p.is_null() { return Err(format!("{} fehlt", was)); }
     CStr::from_ptr(p).to_str().map(str::to_string).map_err(|_| format!("{} ist kein UTF-8", was))
@@ -404,7 +413,7 @@ unsafe fn c_text(p: *const std::ffi::c_char, was: &str) -> Result<String, String
 /// `m` und alles, worauf es zeigt, lebt so lange wie die Bibliothek.
 unsafe fn eintragen(m: &abi::DhModul, erwartet: &str, pfad: &Path) -> Result<String, String> {
     let wo = pfad.display().to_string();
-    if m.abi != abi::ABI {
+    if !abi_passt(m.abi, abi::ABI) {
         return Err(format!("{}: das Modul ist fuer die Schnittstelle {} gebaut, diese Laufzeit hat {}",
                            wo, m.abi, abi::ABI));
     }
@@ -505,6 +514,14 @@ mod tests {
         abi: abi::ABI, name: c"pruefkiste".as_ptr(),
         befehle: BEFEHLE.as_ptr(), n_befehle: BEFEHLE.len(), arten: ARTEN.as_ptr(), n_arten: ARTEN.len(),
     };
+
+    #[test]
+    fn schnittstellen() {
+        assert!(abi_passt(1, 1));
+        assert!(abi_passt(1, 2), "ein aelteres Modul laedt in einer neueren Laufzeit");
+        assert!(!abi_passt(2, 1), "ein neueres Modul nicht");
+        assert!(!abi_passt(0, 1));
+    }
 
     fn fehler_von(r: Result<Option<Value>, String>) -> String {
         match r { Err(e) => e, Ok(_) => panic!("kein Fehler") }
