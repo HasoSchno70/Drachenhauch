@@ -1183,6 +1183,10 @@ worked.
 | `DIR_CHANGE(path$)` | change the working directory — formerly `CHDIR` |
 | `SYSTEM_EXE_PATH$()` → STRING | path of the running program file — formerly `EXEPATH$` |
 | `MODULE_AVAILABLE(module$)` → BOOLEAN | is the module in this runtime? (hardware modules are missing without `--hardware`, in `dhrt-mini` also graphics, network and database). If only a part is missing: `sprite`, `particles`, `chart` and `m3d` say TRUE without graphics (they compute, they do not draw), `midi` without the feature FALSE (files and notes work anyway) -- the warning on IMPORT names the missing part |
+| `MODULE_EVENT_NEXT(module$)` → BOOLEAN | fetches the next event of a [module of your own](eigene-module.md) (FALSE: none there); then `MODULE_EVENT_KIND$` and `MODULE_EVENT_DATA$` read it. If the queue (10,000) overflowed, `lost` with the number comes first |
+| `MODULE_EVENT_KIND$()` → STRING | the kind of the event fetched last (`tick`, `lost` ...) |
+| `MODULE_EVENT_DATA$()` → STRING | the data of the event fetched last |
+| `MODULE_EVENT_COUNT(module$)` → INTEGER | how many events of the module are waiting |
 | `EXIT([code])` | end immediately, `code` = return value (0..255, default 0) |
 | `EPRINT(text)` | line to **stderr** instead of stdout |
 | `SHELL(program$, ...)` → INTEGER | start a program, wait, return value |

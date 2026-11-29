@@ -127,6 +127,52 @@ was nicht passt: eine Nummer, die es nie gab („ungültiges COUNTER-Handle
 freigegeben“) oder ein Handle eines anderen Typs. `r.handle_frei(i, art)`
 gibt es frei (doppelt ist still) und ruft dabei `drop` des Rust-Typs.
 
+## Schnittstelle 2: Ereignisse, Felder, Rückrufe, Hilfe
+
+Was ein Modul mit `modul!(..., abi: 2)` zusätzlich kann. Eine Laufzeit mit
+Schnittstelle 2 lädt auch jedes Modul für 1; ein Modul für 2 lädt nicht in
+einer älteren und sagt das mit beiden Nummern.
+
+| Was | Im Modul | Im Programm |
+|---|---|---|
+| Ereignisse aus jedem Faden | `let m = r.melder("name")?;` dann `m.melden("tick", "1")` | `MODULE_EVENT_NEXT("name")`, `MODULE_EVENT_KIND$()`, `MODULE_EVENT_DATA$()`, `MODULE_EVENT_COUNT("name")` |
+| Felder, MAPs, Bytes lesen | `r.feld(i)`, `r.map(i)`, `r.bytes(i)` (Werte als `Wert`) | ein `ARRAY`, eine `MAP`, ein `BUFFER` als Argument |
+| Felder, MAPs, Bytes zurück | `r.gib_feld(typ::INTEGER, &werte)`, `r.gib_map(...)`, `r.gib_bytes(...)` | `DIM s AS ARRAY OF INTEGER = ...` |
+| Rückrufe | `r.rufe(i, &[Wert::Ganz(5)])` -- die Signatur nennt den Parameter `fn: FUNCREF` | eine Funktion, ein Lambda oder eine gebundene Methode als Argument |
+| Hilfe im Editor | `doku!(befehle: [("NAME", "deutsch", "english")], meldungen: [...])` | Hover, F1 und Vervollständigung kennen den Befehl |
+| Englische Meldungen | `doku!(..., meldungen: [("deutsche Vorlage {}", "english {}")])` | unter `DHRT_LANG=en` englisch; im `CATCH` bleibt es deutsch wie jede Meldung |
+
+```basic
+IMPORT "counter"
+COUNTER_TICKER(5, ms: 10)
+DIM fertig AS BOOLEAN = FALSE
+WHILE NOT fertig
+    IF MODULE_EVENT_NEXT("counter") THEN
+        IF MODULE_EVENT_KIND$() = "fertig" THEN fertig = TRUE ELSE PRINT MODULE_EVENT_DATA$()
+    ELSE
+        SLEEP(10)
+    END IF
+WEND
+DIM c AS COUNTER = COUNTER_NEW(20)
+PRINT COUNTER_APPLY(c, FUNCTION(x) x * 2)
+```
+
+* **Ereignisse:** Die Warteschlange hält je Modul 10 000; läuft sie über,
+  fällt das älteste weg, und `MODULE_EVENT_NEXT` liefert zuerst ein
+  Ereignis `lost` mit der Zahl. Kein Drachenhauch-Code läuft im Faden des
+  Moduls.
+* **Rückrufe** gehen nur, während der eigene Befehl läuft, und in seinem
+  Faden. Ein Befehl mit `FUNCREF`-Parameter läuft nie als Maschinencode --
+  der Rückruf sieht die Globalen so, wie das Programm sie gerade hat. Ein
+  Fehler in der Funktion kommt als Fehler des Befehls zurück.
+* **Felder** zurück haben eine feste Elementart (`INTEGER`, `FLOAT`,
+  `BOOLEAN`, `STRING`), wie jedes Feld in Drachenhauch.
+
+Das Beispiel `counter` zeigt alles davon (`COUNTER_TICKER`, `COUNTER_SUM`,
+`COUNTER_STEPS`, `COUNTER_INFO`, `COUNTER_KEYS$`, `COUNTER_REVERSE`,
+`COUNTER_APPLY`). Der Entwurf steht in
+[intern/entwurf-module-2.md](intern/entwurf-module-2.md).
+
 ## Wo die Bibliothek liegt
 
 `IMPORT "counter"` sucht, wenn es weder eine Datei `counter` noch ein
@@ -202,7 +248,7 @@ Module, deren Quelle du kennst.
 
 ## Zusage
 
-Die Schnittstelle hat eine eigene Fassung (`ABI` = 1). Ein Modul, das heute
+Die Schnittstelle hat eine eigene Fassung (`ABI` = 2; Module für 1 laden weiter). Ein Modul, das heute
 lädt, lädt mit jeder späteren Fassung von dhrt ([stabilitaet.md](stabilitaet.md)).
 Der Entwurf mit den Entscheidungen steht in
 [intern/entwurf-module.md](intern/entwurf-module.md).

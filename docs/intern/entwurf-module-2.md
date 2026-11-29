@@ -1,8 +1,29 @@
 # Entwurf: die nächste Fassung der Modul-Schnittstelle
 
 Stand 2026-11-29. Nachfolger von [entwurf-module.md](entwurf-module.md)
-(Schnittstelle 1, gebaut). Noch nichts davon ist gebaut außer der Regel in
-„Wie die Schnittstelle wächst“, die schon Fassung 1 braucht.
+(Schnittstelle 1, gebaut).
+
+**Gebaut am selben Tag:** 2a, 2b, 2c und 2d als Schnittstelle 2 (`ABI` = 2,
+Handbuch [eigene-module.md](../eigene-module.md)). Beim Bauen wich ab:
+
+- **Hilfe und Meldungen kommen über einen eigenen Einstieg**
+  `dh_modul_doku` (Makro `doku!`), nicht als Feld hinten in `DhModul`. Ein
+  Modul für 1 hat eine kleinere `DhModul`; schon eine Referenz über das Ende
+  hinaus wäre in Rust undefiniert. Ein eigener, freiwilliger Einstieg
+  braucht keine Größe zu kennen.
+- **Ein Modul nennt die Fassung, die es braucht** (`modul!(..., abi: 2)`;
+  ohne: 1), nicht die der Crate -- so lädt ein Modul ohne Neues weiter in
+  einer Laufzeit mit 1. Die Helfer der Crate (`melder`, `feld`, `rufe` ...)
+  fragen `api.abi` selbst und melden eine zu alte Laufzeit.
+- **Ob ein Befehl Drachenhauch-Code ruft**, steht nicht in einer eigenen
+  Tafel, sondern in seiner Signatur: ein Parameter `fn: FUNCREF`
+  (`nachgeladen::ruft_code`). Das steht ohnehin da, und eine zweite Angabe
+  könnte ihr widersprechen.
+- Die Ereignisse heißen im Programm `MODULE_EVENT_NEXT`,
+  `MODULE_EVENT_KIND$`, `MODULE_EVENT_DATA$`, `MODULE_EVENT_COUNT`; ein
+  Überlauf meldet sich als Ereignis `lost` mit der Zahl.
+
+Offen bleibt 2e (Bilder der Laufzeit).
 
 ## Wo Schnittstelle 1 aufhört
 
