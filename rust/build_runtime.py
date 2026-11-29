@@ -16,8 +16,8 @@ Aufruf:
     python rust\\build_runtime.py --no-graphics
     python rust\\build_runtime.py --debug
     python rust\\build_runtime.py --hardware  # + serial/usb/bt/wifi/midi
-    python rust\\build_runtime.py --laufzeiten  # + die zwei kleinen Laufzeiten
-                                              #   fuer `dhrt --export --schlank`
+    python rust\\build_runtime.py --laufzeiten  # + die drei kleinen Laufzeiten (LAUFZEITEN)
+                                              #   fuer `dhrt --export`
     python rust\\build_runtime.py --gegenprobe  # Profil `gegenprobe`: ohne LTO,
                                               #   inkrementell, nach target/gegenprobe/
 
@@ -118,8 +118,19 @@ def _setup_unix_toolchain(env: dict[str, str]) -> int:
     return 0
 
 
+# Die Schalter, die dieses Skript kennt. Ein anderer ist ein Fehler: bis
+# 2026.54 ging er still durch, und ein vertippter `--hardwre` (oder das
+# `--full` aus zwei Handbuchseiten) baute ohne Hardware (Bericht 3, A6).
+SCHALTER = ["--no-graphics", "--debug", "--gegenprobe", "--test", "--no-data",
+            "--hardware", "--laufzeiten"]
+
+
 def main() -> int:
     args = sys.argv[1:]
+    fremd = [a for a in args if a not in SCHALTER]
+    if fremd:
+        print("FEHLER: unbekannte(r) Schalter " + " ".join(fremd) + " -- bekannt sind " + " ".join(SCHALTER))
+        return 2
     graphics = "--no-graphics" not in args
     release = "--debug" not in args
     system = platform.system()
@@ -166,6 +177,11 @@ def main() -> int:
     # PDF und Physik gehoeren zum vollen Bau; nur die kleinen Laufzeiten
     # (LAUFZEITEN unten) lassen sie weg.
     feats += ["pdf", "physik"]
+    if not graphics:
+        # Ohne Grafik wie der posix-Job der CI (`ci.yml`): `tray` haengt
+        # nicht an raylib und gehoert dazu, sonst liefe `dhrt pruef tray`
+        # lokal anders als dort (Bericht 3, A6).
+        feats += ["tray"]
     if "--no-data" not in args:
         feats += ["db", "pg", "mysql", "net", "http", "smtp", "jit", "ffi"]
     if "--hardware" in args:

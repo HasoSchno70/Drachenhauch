@@ -109,4 +109,4 @@ Siehe [examples/35_serial.dh](../examples/35_serial.dh).
 
 ## In der nativen Runtime (dhrt)
 
-`serial` laeuft nativ mit dem Cargo-Feature `serial` (Crate `serialport` — **kein** `pyserial` noetig). Bauen: `python rust/build_runtime.py --hardware` (oder `--full`). Fehlt das Feature, meldet der Builtin „nicht verfuegbar“.
+`serial` laeuft nativ mit dem Cargo-Feature `serial` (Crate `serialport` — **kein** `pyserial` noetig). Bauen: `python rust/build_runtime.py --hardware`. Fehlt das Feature, meldet jeder Befehl „gibt es in dieser Laufzeit nicht (ohne seriell gebaut)“.

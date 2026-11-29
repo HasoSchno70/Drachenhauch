@@ -108,4 +108,4 @@ See [examples/35_serial.dh](../../examples/35_serial.dh).
 
 ## In the native runtime (dhrt)
 
-`serial` runs natively with the Cargo feature `serial` (crate `serialport` — **no** `pyserial` needed). Build: `python rust/build_runtime.py --hardware` (or `--full`). If the feature is missing, the built-in reports "not available".
+`serial` runs natively with the Cargo feature `serial` (crate `serialport` — **no** `pyserial` needed). Build: `python rust/build_runtime.py --hardware`. If the feature is missing, every command reports "does not exist in this runtime (built without serial)".

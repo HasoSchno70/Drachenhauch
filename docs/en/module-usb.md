@@ -120,4 +120,4 @@ See [examples/37_usb.dh](../../examples/37_usb.dh).
 
 ## In the native runtime (dhrt)
 
-`usb` runs natively with the Cargo feature `usb` (crate `hidapi`). Text as UTF-8, bytes via the `_BYTES` commands. Build: `python rust/build_runtime.py --hardware` (or `--full`).
+`usb` runs natively with the Cargo feature `usb` (crate `hidapi`). Text as UTF-8, bytes via the `_BYTES` commands. Build: `python rust/build_runtime.py --hardware`.

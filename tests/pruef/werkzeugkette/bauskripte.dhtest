@@ -99,3 +99,45 @@ PRINT "skript gibt das profil weiter "; INSTR(skript, "[" + CHR$(34) + "--profil
 --- erwartet
 profil da TRUE erbt release TRUE ohne lto TRUE
 skript gibt das profil weiter TRUE
+
+=== das handbuch nennt nur schalter, die das bauskript kennt
+' Bericht 3, A6: docs/module-serial.md und module-usb.md empfahlen
+' `build_runtime.py --full`, das es nie gab -- und das Skript nahm unbekannte
+' Schalter still hin, der Bau kam ohne Hardware heraus. Jetzt lehnt es sie ab
+' (SCHALTER), und jeder Schalter, den das Handbuch nennt, steht dort.
+IMPORT "regex"
+DIM wurzel AS STRING : wurzel = ARG$(0)
+DIM skript AS STRING : skript = READALL$(wurzel + "/rust/build_runtime.py")
+DIM ab AS INTEGER : ab = INSTR(skript, "SCHALTER = [")
+DIM liste AS STRING : liste = MID$(skript, ab, INSTR(MID$(skript, ab), "]") + 1)
+PRINT "liste da "; (ab >= 0); " prueft "; (INSTR(skript, "unbekannte(r) Schalter") >= 0)
+DIM fremd AS INTEGER : fremd = 0
+DIM n AS INTEGER : n = 0
+DIM ordner AS STRING
+FOR EACH ordner IN ["/docs", "/docs/en"]
+    DIM d AS STRING
+    FOR EACH d IN DIRLIST(wurzel + ordner)
+        IF NOT ENDSWITH(d, ".md") THEN CONTINUE
+        DIM text AS STRING : text = READALL$(wurzel + ordner + "/" + d)
+        DIM t AS ARRAY OF STRING = REGEX_FIND_ALL(text, "build_runtime\.py((?: --[a-z-]+)+)")
+        DIM treffer AS STRING
+        FOR EACH treffer IN t
+            DIM s AS STRING
+            ' REGEX_FIND_ALL liefert mit einer Gruppe die Gruppe: " --hardware --test"
+            FOR EACH s IN SPLIT$(TRIM$(treffer), " ")
+                IF s = "" THEN CONTINUE
+                n = n + 1
+                IF INSTR(liste, CHR$(34) + s + CHR$(34)) < 0 THEN
+                    fremd = fremd + 1
+                    PRINT "unbekannt: "; s; " in "; ordner; "/"; d
+                END IF
+            NEXT
+        NEXT
+    NEXT
+NEXT
+PRINT "genannt "; (n >= 10); " unbekannt "; fremd
+--- argumente
+{sammlung}/../../..
+--- erwartet
+liste da TRUE prueft TRUE
+genannt TRUE unbekannt 0
