@@ -212,3 +212,13 @@ PRINT MAP_GET(m, "x")
 DHRT_LANG=en
 --- fehler
 MAP_GET: there is no key 'x' -- ask first with MAP_HAS or use MAP_GET_OR
+
+=== eine negative anzahl ist in jedem textbefehl null
+' Bericht 3, E8 (entschieden 2026-11-29): LEFT$, MID$ und PADL$ klemmten,
+' REPEAT$ und SPACE$ meldeten seit 2026.54 einen Fehler (Regel 13 aus Runde
+' 2). Jetzt klemmen alle wie klassisches BASIC.
+PRINT "[" + REPEAT$("ab", -2) + SPACE$(-1) + LEFT$("abc", -1) + RIGHT$("abc", -5) + MID$("abc", 1, -1) + PADL$("x", -3) + "]"
+PRINT LEN(REPEAT$("ab", 0)); " "; LEN(SPACE$(0)); " "; REPEAT$("ab", 2); "|"; SPACE$(2); "|"
+--- erwartet
+[x]
+0 0 abab|  |

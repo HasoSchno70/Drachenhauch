@@ -59,7 +59,8 @@ XLSX_BOLD: erwartet BOOLEAN oder Zahl (Arg 4), erhalten STRING
 
 === werte ausserhalb melden sich statt still zu klemmen
 ' Bis 2026.54 still geklemmt: HSV(0, 2, 1) war HSV(0, 1, 1), FBM mit 0
-' Oktaven eine, NUMFMT$ mit 20 Stellen 15, REPEAT$ mit -1 "".
+' Oktaven eine, NUMFMT$ mit 20 Stellen 15. (REPEAT$/SPACE$ mit negativer
+' Anzahl klemmen seit 2026.55 auf "" wie jeder Textbefehl, Bericht 3, E8.)
 IMPORT "controller"
 PRINT HEX$(HSV(370, 1, 1)) = HEX$(HSV(10, 1, 1))
 TRY : PRINT HSV(0, 2, 1) : CATCH e : PRINT e : END TRY
@@ -75,8 +76,8 @@ TRUE
 HSV: s liegt ausserhalb 0..1, erhalten 2
 FBM: octaves liegt ausserhalb 1..12, erhalten 0
 NUMFMT$: decimals liegt ausserhalb 0..15, erhalten 20
-REPEAT$: count muss >= 0 sein, erhalten -1
-SPACE$: n muss >= 0 sein, erhalten -2
+
+
 CHAR_SET_MOVE_SPEED: speed muss >= 0 sein, erhalten -1
 CHAR_SET_VARIABLE_JUMP_CUT: factor liegt ausserhalb 0..1, erhalten 1.5
 

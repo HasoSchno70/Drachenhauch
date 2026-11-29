@@ -304,8 +304,8 @@ Functions with a `$` suffix also exist without it (`UPPER$` ≡ `UPPER`).
 | `SPLIT$(s, delim)` → ARRAY OF STRING | split |
 | `JOIN$(arr, delim)` → STRING | join; numbers and booleans in the array are written as with `STR$` |
 | `PADL$(s, width[, fill])`, `PADR$(...)` | pad on the left/right |
-| `REPEAT$(s, n)` | concatenate s n times |
-| `SPACE$(n)` | n spaces |
+| `REPEAT$(s, n)` | concatenate s n times; a negative count is 0 like in `LEFT$` |
+| `SPACE$(n)` | n spaces (negative: none) |
 | `HEX$(n)` | INT as a hex string |
 | `FORMAT$(value, mask)` | printf style. `FORMAT$(42, "%05d")` → `"00042"`. Six specifiers: `%d`/`%i`, `%f`, `%x`, `%X`, `%s` — plus `%%` for a literal percent sign. Width, zeros and precision as usual (`%05d`, `%-6d`, `%.2f`). Anything else reports "unknown specifier", and a mask without any placeholder (such as the VB mask `"#,##0.00"`) is an error too -- dots between thousands come from `ZAHL$` |
 

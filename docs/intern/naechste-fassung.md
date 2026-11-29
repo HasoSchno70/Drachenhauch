@@ -23,6 +23,10 @@ Abschnitt L):
   `HEX$`, `BIN$` und `OCT$` zeigen eine negative Zahl als 64-Bit-Muster
   wie das Literal (`HEX$(-1)` = `FFFFFFFFFFFFFFFF`, bis 2026.54 `-1`);
   `VAL("&H" + HEX$(n))` ergibt wieder `n`.
+- **Negative Anzahl in Textbefehlen:** `REPEAT$` und `SPACE$` klemmen eine
+  negative Anzahl auf 0 wie `LEFT$`, `RIGHT$`, `MID$` und `PADL$` -- 2026.54
+  hatte sie zum Fehler gemacht (Regel 13 aus Runde 2), das ist
+  zurückgenommen: jeder Textbefehl klemmt.
 - **Wahrheitswerte als Text:** `"aus"`, `"nein"`, `"off"` heißen überall
   FALSE (bis 2026.54 schaltete `GUI_LABEL_SET(…, "selectable", "aus")` die
   Auswahl ein); INPUT in eine BOOLEAN-Variable liest dieselbe Liste.

@@ -2132,9 +2132,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // direkt -> Panic statt Fehlermeldung) und keine Untergrenze fuer
             // `n` (PADL$("x", -1) liess `n - count` als riesigen `take()`-
             // Count durchlaufen -> capacity-overflow-Panic beim Allozieren).
-            // LEFT$ und RIGHT$ klemmen mit `.max(0)`; REPEAT$ und SPACE$
-            // melden eine negative Anzahl seit 2026.54 (Regel 13). Welche
-            // Regel fuer alle gilt, ist offen (Bericht 3, E8, Restliste).
+            // Jeder Textbefehl (LEFT$, RIGHT$, MID$, REPEAT$, SPACE$) klemmt
+            // eine negative Laenge oder Anzahl auf 0 (Bericht 3, E8).
             let fn_ = if name.starts_with("padl") { "PADL$" } else { "PADR$" };
             if a.len() < 2 || a.len() > 3 {
                 return err(format!("{}: erwartet 2 bis 3 Argumente, erhalten {}", fn_, a.len()));
@@ -2156,17 +2155,17 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "repeat$" => {
             arity!(2);
             let s = a_text(a, 0, "REPEAT$")?;
-            let n = a_int(a, 1, "REPEAT$")?;
-            if n < 0 { return err(format!("REPEAT$: count muss >= 0 sein, erhalten {}", n)); }
-            let n = n as usize;
+            // Eine Anzahl unter 0 ist 0 wie in jedem Textbefehl (LEFT$, MID$,
+            // PADL$ ...). 2026.54 machte REPEAT$/SPACE$ zum Fehler (Regel 13
+            // aus Runde 2); entschieden ist seit 2026.55 Klemmen fuer alle
+            // (Bericht 3, E8).
+            let n = a_int(a, 1, "REPEAT$")?.max(0) as usize;
             text_laenge_pruefen("REPEAT$", s.len().checked_mul(n))?;
             Ok(Value::str_rc(&s.repeat(n)))
         }
         "space$" | "space" => {
             arity!(1);
-            let n = a_int(a, 0, "SPACE$")?;
-            if n < 0 { return err(format!("SPACE$: n muss >= 0 sein, erhalten {}", n)); }
-            let n = n as usize;
+            let n = a_int(a, 0, "SPACE$")?.max(0) as usize;   // wie REPEAT$
             text_laenge_pruefen("SPACE$", Some(n))?;
             Ok(Value::str_rc(&" ".repeat(n)))
         }

@@ -303,8 +303,8 @@ Funktionen mit `$`-Suffix gibt es auch ohne (`UPPER$` ≡ `UPPER`).
 | `SPLIT$(s, delim)` → ARRAY OF STRING | Zerlegen |
 | `JOIN$(arr, delim)` → STRING | Vereinen; Zahlen und Wahrheitswerte im Feld werden wie mit `STR$` geschrieben |
 | `PADL$(s, width[, fill])`, `PADR$(...)` | Auffüllen links/rechts |
-| `REPEAT$(s, n)` | s n-mal aneinanderhängen |
-| `SPACE$(n)` | n Leerzeichen |
+| `REPEAT$(s, n)` | s n-mal aneinanderhängen; eine negative Anzahl ist 0 wie bei `LEFT$` |
+| `SPACE$(n)` | n Leerzeichen (negativ: keins) |
 | `HEX$(n)` | INT als Hex-String |
 | `FORMAT$(value, mask)` | printf-Stil. `FORMAT$(42, "%05d")` → `"00042"`. Sechs Spezifizierer: `%d`/`%i`, `%f`, `%x`, `%X`, `%s` — dazu `%%` für ein wörtliches Prozentzeichen. Breite, Nullen und Genauigkeit wie gewohnt (`%05d`, `%-6d`, `%.2f`). Alles andere meldet „unbekannter Spezifizierer“, eine Maske ganz ohne Platzhalter (etwa die VB-Maske `"#,##0.00"`) ebenfalls einen Fehler -- Tausenderpunkte schreibt `ZAHL$` |
 
