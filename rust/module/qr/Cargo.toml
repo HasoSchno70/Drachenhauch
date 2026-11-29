@@ -1,0 +1,24 @@
+[package]
+name = "qr"
+version = "1.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "QR codes for Drachenhauch: create, draw, save as PNG/SVG and read from images (a module of its own, docs/eigene-module.md)."
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+# Kein Teil eines fremden Workspace: das Modul baut fuer sich.
+[workspace]
+
+[dependencies]
+drachenhauch_modul = { path = "../../drachenhauch_modul" }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
+qrcode = { version = "0.15.0", default-features = false }
+rqrr = "0.11.0"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true

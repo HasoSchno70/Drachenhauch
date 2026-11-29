@@ -370,6 +370,10 @@ dlStarten(["paket", "suche", "--verzeichnis", v, "spiel", "score"])
 PRINT "zwei woerter: "; dlZaehle(dlAus, "dhrt paket hole "); " "; LEFT$(dlAus, 10)
 dlStarten(["paket", "suche", "--verzeichnis", v])
 PRINT "alle: "; dlZaehle(dlAus, "dhrt paket hole ")
+' Heisst das Paket anders als seine Quelle (drachenhauch-modul-qr.zip),
+' nennt der Befehl --als, damit IMPORT "qr" es findet.
+dlStarten(["paket", "suche", "--verzeichnis", v, "qr"])
+PRINT "als: "; INSTR(dlAus, "drachenhauch-modul-qr.zip --als qr") >= 0; " "; INSTR(dlAus, "#bibliotheken/menu --als") < 0
 dlStarten(["paket", "suche", "--verzeichnis", v, "gibtsnicht"])
 PRINT "nichts: "; dlCode; " "; TRIM$(dlAus)
 datei("schlecht.json", "{" + Q + "format" + Q + ": 1, " + Q + "pakete" + Q + ": [{" + Q + "name" + Q + ": " + Q + "a" + Q + ", " + Q + "quelle" + Q + ": " + Q + "../a" + Q + ", " + Q + "beschreibung" + Q + ": " + Q + "x" + Q + ", " + Q + "description" + Q + ": " + Q + "x" + Q + "}]}")
@@ -389,7 +393,8 @@ DHRT_PAKETVERZEICHNIS=neu.json
 menu  -- ein Titel- oder Pausenmenü
     dhrt paket hole github:HasoSchno70/Drachenhauch@v2026.55#bibliotheken/menu
 zwei woerter: 1 highscores
-alle: 3
-nichts: 0 nichts gefunden zu 'gibtsnicht' (das Verzeichnis kennt 3 Pakete)
+alle: 4
+als: TRUE TRUE
+nichts: 0 nichts gefunden zu 'gibtsnicht' (das Verzeichnis kennt 4 Pakete)
 schlecht: 1 TRUE
 umgebung: TRUE TRUE

@@ -699,7 +699,15 @@ fn suche(args: &[String], melden: &mut dyn FnMut(&str)) -> Result<(), String> {
     for e in eintraege.iter().filter(|e| eintrag_passt(e, &woerter)) {
         gefunden += 1;
         melden(&format!("{}  -- {}", e.name, if englisch { &e.description } else { &e.beschreibung }));
-        melden(&format!("    dhrt paket hole {}", e.quelle));
+        // Heisst das Paket anders als der letzte Teil seiner Quelle (ein
+        // ZIP `drachenhauch-modul-qr.zip`), nennt der Befehl den Namen --
+        // sonst laege es in pakete/drachenhauch-modul-qr, und IMPORT "qr"
+        // faende es nicht.
+        let als = match quelle_lesen(&e.quelle, Path::new(".")) {
+            Ok(q) if q.name != e.name => format!(" --als {}", e.name),
+            _ => String::new(),
+        };
+        melden(&format!("    dhrt paket hole {}{}", e.quelle, als));
         if let Some(d) = &e.dhrt {
             if mindestfassung_lesen(d).map(|b| hier < b).unwrap_or(false) {
                 melden(&crate::meldung::t(&format!("    braucht dhrt {}, diese Laufzeit ist {}", d, diese_fassung())));
