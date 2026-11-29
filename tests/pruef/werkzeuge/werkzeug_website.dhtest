@@ -113,6 +113,39 @@ llms.txt TRUE
 sitemap TRUE
 robots TRUE
 
+=== das verzeichnis der pakete wird eine seite
+' bibliotheken/verzeichnis.json -- dieselbe Datei, die `dhrt paket suche`
+' liest -- wird je Sprache eine Seite, und die Kopfleiste verweist darauf.
+' Ohne die Datei gibt es weder Seite noch Verweis.
+--- programm ../../../tools/website.dh
+--- argumente
+--wurzel
+{fall}/repo
+--ziel
+{fall}/site
+--- datei repo/docs/en/README.md
+# Manual
+--- datei repo/docs/README.md
+# Handbuch
+--- datei repo/bibliotheken/verzeichnis.json
+{"format": 1, "pakete": [
+  {"name": "kiste", "quelle": "github:a/kiste@v1", "beschreibung": "eine <Kiste>", "description": "a box", "dhrt": ">= 2026.60"}]}
+--- nachher
+FUNCTION hat(datei AS STRING, teil AS STRING) AS BOOLEAN
+    RETURN INSTR(JOIN$(READLINES(datei), CHR$(10)), teil) >= 0
+END FUNCTION
+PRINT "deutsch "; hat("site/de/paketverzeichnis.html", "eine &lt;Kiste&gt; (braucht dhrt &gt;= 2026.60)")
+PRINT "befehl "; hat("site/de/paketverzeichnis.html", "<code>dhrt paket hole github:a/kiste@v1</code>")
+PRINT "englisch "; hat("site/en/paketverzeichnis.html", "a box (needs dhrt &gt;= 2026.60)")
+PRINT "kopfleiste "; hat("site/en/index.html", "href=" + CHR$(34) + "../en/paketverzeichnis.html" + CHR$(34) + ">Packages</a>")
+PRINT "sitemap "; hat("site/sitemap.xml", "de/paketverzeichnis.html")
+--- erwartet
+deutsch TRUE
+befehl TRUE
+englisch TRUE
+kopfleiste TRUE
+sitemap TRUE
+
 === jeder verweis des echten handbuchs trifft
 ' Baut die Seite aus dem Repository und folgt jedem href/src, das nicht
 ' nach draussen zeigt: die Datei muss es geben, eine Sprungmarke als id in

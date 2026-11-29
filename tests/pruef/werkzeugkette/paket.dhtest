@@ -317,3 +317,79 @@ geholt: 0 TRUE TRUE FALSE
 liste: kiste  ../libs/kiste
 fehlt: 1 TRUE
 ohne ordner: 2 TRUE
+
+=== ein paket nennt die kleinste fassung, die es braucht
+' `"dhrt": ">= 2026.60"` in der paket.json eines Pakets: eine aeltere
+' Laufzeit holt es nicht (das alte bleibt stehen), und IMPORT meldet es mit
+' beiden Nummern -- statt dass es spaeter an einem fehlenden Befehl
+' scheitert (Plan 2026-11-28, Stufe 2).
+IMPORT "helfer.dh"
+datei("libs/neu/neu.dh", "PRINT " + Q + "neu" + Q)
+datei("libs/neu/paket.json", "{" + Q + "name" + Q + ": " + Q + "neu" + Q + ", " + Q + "dhrt" + Q + ": " + Q + ">= 9999.1" + Q + "}")
+datei("libs/alt/alt.dh", "PRINT " + Q + "alt" + Q)
+datei("libs/alt/paket.json", "{" + Q + "name" + Q + ": " + Q + "alt" + Q + ", " + Q + "dhrt" + Q + ": " + Q + ">= 2026.1" + Q + "}")
+datei("libs/kaputt/k.dh", "PRINT 1")
+datei("libs/kaputt/paket.json", "{" + Q + "dhrt" + Q + ": " + Q + "^2026.60" + Q + "}")
+MKDIR("projekt")
+CHDIR("projekt")
+dlStarten(["paket", "hole", "../libs/neu"])
+PRINT "neu: "; dlCode; " "; INSTR(dlErr, "das Paket 'neu' braucht dhrt >= 9999.1, diese Laufzeit ist " + VERSION$()) >= 0; " "; DIREXISTS("pakete/neu")
+dlStarten(["paket", "hole", "../libs/alt"])
+PRINT "alt: "; dlCode
+dlStarten(["paket", "hole", "../libs/kaputt"])
+PRINT "kaputt: "; dlCode; " "; INSTR(dlErr, "erwartet die kleinste Fassung") >= 0
+' Von Hand hineingelegt (ein kopiertes pakete/): IMPORT prueft selbst.
+datei("pakete/neu/neu.dh", "PRINT " + Q + "neu" + Q)
+datei("pakete/neu/paket.json", "{" + Q + "dhrt" + Q + ": " + Q + ">= 9999.1" + Q + "}")
+datei("main.dh", "IMPORT " + Q + "alt/alt.dh" + Q + NL + "IMPORT " + Q + "neu/neu.dh" + Q)
+dlStarten(["main.dh"])
+PRINT "import: "; dlCode; " "; INSTR(dlErr, "IMPORT neu/neu.dh: das Paket 'neu' braucht dhrt >= 9999.1") >= 0; " "; TRIM$(dlAus) = ""
+datei("main.dh", "IMPORT " + Q + "alt/alt.dh" + Q)
+dlStarten(["main.dh"])
+PRINT "passt: "; dlCode; " "; TRIM$(dlAus)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/pakete.dh"
+--- erwartet
+neu: 1 TRUE FALSE
+alt: 0
+kaputt: 1 TRUE
+import: 2 TRUE TRUE
+passt: 0 alt
+
+=== im verzeichnis der pakete suchen
+' `dhrt paket suche` liest bibliotheken/verzeichnis.json (dieselbe Datei
+' baut die Seite der Website); --verzeichnis oder DHRT_PAKETVERZEICHNIS
+' nennen eine andere Datei oder Adresse. Alle Woerter muessen passen.
+IMPORT "helfer.dh"
+DIM v AS STRING : v = REALPATH$(verzeichnisDatei)
+dlStarten(["paket", "suche", "--verzeichnis", v, "MENU"])
+PRINT dlCode
+PRINT dlAus;
+dlStarten(["paket", "suche", "--verzeichnis", v, "spiel", "score"])
+PRINT "zwei woerter: "; dlZaehle(dlAus, "dhrt paket hole "); " "; LEFT$(dlAus, 10)
+dlStarten(["paket", "suche", "--verzeichnis", v])
+PRINT "alle: "; dlZaehle(dlAus, "dhrt paket hole ")
+dlStarten(["paket", "suche", "--verzeichnis", v, "gibtsnicht"])
+PRINT "nichts: "; dlCode; " "; TRIM$(dlAus)
+datei("schlecht.json", "{" + Q + "format" + Q + ": 1, " + Q + "pakete" + Q + ": [{" + Q + "name" + Q + ": " + Q + "a" + Q + ", " + Q + "quelle" + Q + ": " + Q + "../a" + Q + ", " + Q + "beschreibung" + Q + ": " + Q + "x" + Q + ", " + Q + "description" + Q + ": " + Q + "x" + Q + "}]}")
+dlStarten(["paket", "suche", "--verzeichnis", "schlecht.json"])
+PRINT "schlecht: "; dlCode; " "; INSTR(dlErr, "die Quelle muss aus dem Netz kommen") >= 0
+datei("neu.json", "{" + Q + "format" + Q + ": 1, " + Q + "pakete" + Q + ": [{" + Q + "name" + Q + ": " + Q + "zukunft" + Q + ", " + Q + "quelle" + Q + ": " + Q + "github:a/zukunft@v1" + Q + ", " + Q + "beschreibung" + Q + ": " + Q + "aus der Zukunft" + Q + ", " + Q + "description" + Q + ": " + Q + "from the future" + Q + ", " + Q + "dhrt" + Q + ": " + Q + ">= 9999.1" + Q + "}]}")
+dlStarten(["paket", "suche", "zukunft"])
+PRINT "umgebung: "; INSTR(dlAus, "zukunft  -- aus der Zukunft") >= 0; " "; INSTR(dlAus, "braucht dhrt >= 9999.1, diese Laufzeit ist " + VERSION$()) >= 0
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/pakete.dh"
+DIM verzeichnisDatei AS STRING = "{sammlung}/../../../bibliotheken/verzeichnis.json"
+--- umgebung
+DHRT_PAKETVERZEICHNIS=neu.json
+--- erwartet
+0
+menu  -- ein Titel- oder Pausenmenü
+    dhrt paket hole github:HasoSchno70/Drachenhauch@v2026.55#bibliotheken/menu
+zwei woerter: 1 highscores
+alle: 3
+nichts: 0 nichts gefunden zu 'gibtsnicht' (das Verzeichnis kennt 3 Pakete)
+schlecht: 1 TRUE
+umgebung: TRUE TRUE

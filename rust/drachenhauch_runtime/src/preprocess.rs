@@ -504,6 +504,15 @@ fn process_inner(
             msg: format!("IMPORT: Lesefehler bei {}: {}", rel, e),
         })?;
         seen.insert(canon.clone());
+        // Gehoert die Datei zu einem Paket, das eine neuere Laufzeit nennt
+        // (`"dhrt": ">= 2026.60"` in seiner paket.json), ist das hier der
+        // Fehler -- mit beiden Nummern, statt spaeter an einem Befehl, den
+        // es in dieser Fassung noch nicht gibt.
+        if let Some(paket) = crate::paket::paket_der_datei(&canon) {
+            let name = paket.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            crate::paket::mindestfassung_pruefen(&paket, &name)
+                .map_err(|msg| PreprocessError { line: line_idx, msg: format!("IMPORT {}: {}", rel, msg) })?;
+        }
         // WP I.1: `AS` an einer QUELLDATEI eroeffnet einen Namensraum -- und
         // zwar nur fuer die genannte Datei selbst. Was SIE ihrerseits
         // importiert, behaelt seinen eigenen Dateinamen und bleibt flach.
