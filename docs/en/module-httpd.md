@@ -35,7 +35,7 @@ lies beneath it.
 | `HTTPD_SET_HEADER(s, name$, value$)` | a header for **all** following replies; an empty value removes it |
 | `HTTPD_SEND_FILE(s, code, path$)` | serve a specific file |
 | `HTTPD_SEND_DIR(s, folder$[, start$])` → BOOLEAN | resolve the requested path **safely** inside the folder |
-| `HTTPD_STOP(s)` | stop the server |
+| `HTTPD_CLOSE(s)` | stop the server — formerly `HTTPD_STOP` |
 
 ## The pattern
 

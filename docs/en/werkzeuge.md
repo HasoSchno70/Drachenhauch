@@ -9,16 +9,40 @@ An overview of all subcommands is built into the runtime itself:
 dhrt --help
 ```
 
+### English names and exit codes
+
+Every German subcommand and switch has an English alias; the German ones
+stay valid.
+
+| German | English |
+|---|---|
+| `dhrt aufnehmen` | `dhrt record` |
+| `dhrt bild` | `dhrt image` |
+| `dhrt pruef` | `dhrt lint` |
+| `dhrt doku` | `dhrt docs` |
+| `dhrt paket` | `dhrt package` |
+| `--bilder`, `--schnell`, `--zeitgrenze`, `--fall` | `--frames`, `--quick`, `--timeout`, `--case` |
+| `--pruefen`, `--einruecken`, `--schreibweise` | `--check`, `--indent`, `--spelling` |
+| `--voll`, `--mit-daten` | `--full`, `--with-data` |
+
+The tools end with **0** when all went well, with **2** for a wrong call (a
+switch without a value, a missing argument, an unknown subcommand such as `dhrt lint xyz`) and with
+**1** for an error during the work (a file is missing, a checker has
+findings, a folder cannot be created). A program under `dhrt run` ends as
+before with 2 when it does not compile or stops with an error, otherwise
+with the value of `EXIT`.
+
 ## `dhrt --version` — what is inside this binary?
 
 ```text
 $ dhrt --version
-dhrt 2026.8
-dabei: grafik, dialoge, datenbank, netz, http, seriell, usb, bluetooth, wlan
+dhrt 2026.55
+dabei: grafik, dialoge, tray, video, datenbank, postgres, mysql, netz, http, mail, maschinencode, ffi, pdf, schriften, physik, seriell, usb, bluetooth, wlan, midi
 ```
 
-The second line is not decoration. A build **without** `--hardware` leaves
-out `serial`, `usb`, `bt` and `wifi`, and nothing about the program tells you
+(With `DHRT_LANG=en` the lines read `included:`/`missing:` with the names of
+the Cargo features.) The second line is not decoration. A build **without**
+`--hardware` leaves out `serial`, `usb`, `bt`, `wifi` and `midi`, and nothing about the program tells you
 so — until now the message only came with the first call, deep inside the
 program:
 
@@ -31,6 +55,23 @@ with three parts; `2026.13.0` is `2026.13` to the outside world); until
 2026-09-21 `pyproject.toml` and the Python version stood next to it.
 `tests/pruef/werkzeugkette/dhrt_werkzeuge.dhtest` checks that the runtime reports what is
 written there.
+
+Which modules are in which runtime (`dhrt --export` takes the small
+runtimes by itself, `LAUFZEITEN` in `rust/build_runtime.py`, the web build
+`FEATURES` in `rust/build_wasm.py`):
+
+| Modules | full | spiel | konsole | mini | Web |
+|---|---|---|---|---|---|
+| core (json, xml, ini, csv, zip, zeit, geld, regex, save, ecs, tween, timer, astar, scene …) | yes | yes | yes | yes | yes |
+| graphics, gui, ui, imgfx, g3d, audio, input, camera, webcam | yes | yes | no | no | yes |
+| sprite, particles, chart, m3d | whole | whole | compute | compute | whole |
+| dialogs (FILE_OPEN_DIALOG …) | yes | yes | no | no | no |
+| video | yes | no | no | no | no |
+| physics2d, physics3d | yes | yes | no | no | yes |
+| pdf | yes | no | no | no | no |
+| db, net, mqtt, websocket, httpd, html, cloud, smtp | yes | no | yes | no | no |
+| serial, usb, bt, wifi, MIDI devices | with `--hardware` | no | no | no | no |
+| machine code, FFI | yes | yes | yes | yes | no |
 
 ## `dhrt bild` — a picture of the running program
 
@@ -315,8 +356,14 @@ off. Check programs (`*_pruefung.dh`) have the same default. A case that fails o
 a display or sound card counts as skipped, not as failed (recognized by the
 message "Kein Fenster moeglich" (no window possible), which `dhrt` prints
 instead of crashing; `DHRT_NO_WINDOW=1` fakes exactly this error, for
-checking on a computer with a display); with `DHRT_NO_GRAPHICS=1` also one
-that is missing a graphics command in the build without raylib. **This also
+checking on a computer with a display). Likewise one without sound output
+(reason "keine Tonausgabe") and, with `DHRT_NO_GRAPHICS=1`, one that is
+missing a command of graphics, dialogs or video in the build without raylib
+(reason "ohne grafik gebaut"). If another feature is missing (serial, net
+…), the case fails there too. The warning on IMPORT of a module stops no
+case: if its output is right, it is green; only an otherwise failing case
+with the warning of a graphics module counts as skipped (a child that
+imports `gui` puts the warning into the compared output). **This also
 holds when the case itself ends with 0** and only its CHILD got no window — a
 case that starts a program catches its failure, after all, and prints it as
 text. The decision is therefore made on the result: only what would otherwise
@@ -326,6 +373,29 @@ count as failed is skipped; a case that EXPECTS the message stays green
 or stderr, and the reason then appears in the summary. This is meant for
 external tools that are not present everywhere (node, git, cargo); the
 alternative would be to **invent** the expected lines — green and worthless.
+
+**Time in check cases.** `dhrt test` runs up to eight files side by side,
+and many cases start children -- the scheduler can interrupt a measurement
+by the wall clock. An expectation on the clock is therefore a **lower**
+bound ("has waited") or an upper one with plenty of room (factor 5 against
+the normal value, for speed comparisons the best of several runs). Whoever
+checks that a child has already done something waits for it (with a
+deadline) instead of sleeping a fixed pause; whoever checks that it does
+**not** do something first makes sure it runs. A wait loop on a child
+sleeps in every round without new output (`werkzeugkette/pruefregeln.dhtest`
+holds this).
+
+**Line endings.** The Windows CI checks out with CRLF. A checked-in text
+file that a case compares byte for byte with the output of a tool is listed
+with `text eol=lf` in `.gitattributes` (`werkzeugkette/zeilenenden.dhtest`).
+Before a release the window-dependent collections run once on a CRLF copy:
+
+```text
+dhrt run tests/pruef/_hilfen/crlf_kopie.dh -- C:/crlf_kopie
+cd C:/crlf_kopie
+dhrt test tests/pruef/fenster tests/pruef/gui tests/pruef/ide tests/pruef/studio tests/pruef/werkzeuge
+```
+
 The summary names files and cases:
 
 ```text
@@ -565,3 +635,4 @@ the source). `DHRT_CLIPBOARD` takes `private` (also `privat`).
 | `DHRT_DROP` | `DHRT_ABLEGEN` |
 | `DHRT_JIT_STATS` | `DHRT_JIT_BILANZ` |
 | `DHRT_IDE_EXAMPLES` | `DH_IDE_BEISPIELE` |
+| `DHRT_PARENT_PORT` | `DHRT_ELTERN_PORT` |

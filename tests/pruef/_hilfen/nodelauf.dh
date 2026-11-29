@@ -37,6 +37,17 @@ SUB nlStarten(ordner AS STRING, skript AS STRING)
     nlWarten(PROCESS_START("node", skript), 1800000)
 END SUB
 
+' Ein Pruefwerkzeug des Buches (pruef_*.js) mit DIESER Laufzeit: die
+' Werkzeuge nehmen dhrt als erstes Argument, sonst suchen sie es unter
+' rust/drachenhauch_runtime/target/release -- dann pruefte eine Gegenprobe
+' (target/gegenprobe/dhrt test) oder ein Worktree mit eigenem Zielordner das
+' Buch gegen einen ANDEREN Bau, oder der Fall fiel, weil dort keiner lag
+' (bis 2026.54, Bericht 3, A3).
+SUB nlPruefen(ordner AS STRING, skript AS STRING)
+    CHDIR(ordner)
+    nlWarten(PROCESS_START("node", skript, EXEPATH$()), 1800000)
+END SUB
+
 ' Gibt es Node ueberhaupt? Ohne es laesst sich das Buch nicht lesen.
 FUNCTION nodeDa() AS BOOLEAN
     TRY

@@ -126,8 +126,8 @@ FUNCTION sprachtafelErgaenzen(code AS STRING) AS INTEGER
     IF FILEEXISTS(pfad) THEN
         alt = READALL(pfad)
         DIM z AS STRING
-        FOR EACH z IN SPLIT$(alt, CHR$(10))
-            z = REPLACE$(REPLACE$(z, CHR$(13), ""), CHR$(&HFEFF), "")
+        FOR EACH z IN TEXT_LINES(alt)
+            z = REPLACE$(z, CHR$(&HFEFF), "")
             DIM tab AS INTEGER : tab = INSTR(z, CHR$(9))
             IF tab > 0 THEN MAPPUT(bekannt, LEFT$(z, tab), 1)
         NEXT

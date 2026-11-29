@@ -94,8 +94,8 @@ CATCH e
     PRINT e
 END TRY
 --- erwartet
-AUDIO_BUS_VOLUME: unbekannter Bus 'foo' (sfx, music, master, speech)
-AUDIO_BUS_GET_VOLUME: unbekannter Bus 'bar' (sfx, music, master, speech)
+AUDIO_BUS_VOLUME: Bus 'foo' gibt es nicht -- moeglich sind sfx (effekte/klaenge), music (musik), master (gesamt), speech (sprache)
+AUDIO_BUS_GET_VOLUME: Bus 'bar' gibt es nicht -- moeglich sind sfx (effekte/klaenge), music (musik), master (gesamt), speech (sprache)
 
 === bus effects validation
 IMPORT "audio"
@@ -115,9 +115,9 @@ CATCH e
     PRINT e
 END TRY
 --- erwartet
-AUDIO_FILTER: unbekannter Bus 'nope' (sfx, music, master)
-AUDIO_REVERB: unbekannter Bus 'nope' (sfx, music, master)
-AUDIO_DELAY: unbekannter Bus 'nope' (sfx, music, master)
+AUDIO_FILTER: Bus 'nope' gibt es nicht -- moeglich sind sfx (effekte/klaenge), music (musik), master (gesamt), speech (sprache)
+AUDIO_REVERB: Bus 'nope' gibt es nicht -- moeglich sind sfx (effekte/klaenge), music (musik), master (gesamt), speech (sprache)
+AUDIO_DELAY: Bus 'nope' gibt es nicht -- moeglich sind sfx (effekte/klaenge), music (musik), master (gesamt), speech (sprache)
 
 === bus dynamics eq validation
 IMPORT "audio"
@@ -137,9 +137,9 @@ CATCH e
     PRINT e
 END TRY
 --- erwartet
-AUDIO_DISTORTION: unbekannter Bus 'nope' (sfx, music, master)
-AUDIO_COMPRESSOR: unbekannter Bus 'nope' (sfx, music, master)
-AUDIO_EQ: unbekannter Bus 'nope' (sfx, music, master)
+AUDIO_DISTORTION: Bus 'nope' gibt es nicht -- moeglich sind sfx (effekte/klaenge), music (musik), master (gesamt), speech (sprache)
+AUDIO_COMPRESSOR: Bus 'nope' gibt es nicht -- moeglich sind sfx (effekte/klaenge), music (musik), master (gesamt), speech (sprache)
+AUDIO_EQ: Bus 'nope' gibt es nicht -- moeglich sind sfx (effekte/klaenge), music (musik), master (gesamt), speech (sprache)
 
 === unloadsound is wired
 UNLOADSOUND()
@@ -217,11 +217,11 @@ CATCH e
     PRINT e
 END TRY
 --- erwartet
-AUDIO_PLAY: unbekanntes Easing 'bounce' (linear, in, out, inout)
-AUDIO_STOP: unbekanntes Easing 'bounce' (linear, in, out, inout)
-AUDIO_PAN_SLIDE: unbekanntes Easing 'bounce' (linear, in, out, inout)
-AUDIO_MUSIC_PLAY: unbekanntes Easing 'bounce' (linear, in, out, inout)
-AUDIO_MUSIC_STOP: unbekanntes Easing 'bounce' (linear, in, out, inout)
+AUDIO_PLAY: Easing 'bounce' gibt es nicht -- moeglich sind linear, in_quad (in), out_quad (out), inout_quad (inout/in_out), in_cubic, out_cubic, inout_cubic, in_sine, out_sine, inout_sine, in_bounce, out_bounce, inout_bounce, in_elastic, out_elastic, inout_elastic, in_back, out_back, inout_back
+AUDIO_STOP: Easing 'bounce' gibt es nicht -- moeglich sind linear, in_quad (in), out_quad (out), inout_quad (inout/in_out), in_cubic, out_cubic, inout_cubic, in_sine, out_sine, inout_sine, in_bounce, out_bounce, inout_bounce, in_elastic, out_elastic, inout_elastic, in_back, out_back, inout_back
+AUDIO_PAN_SLIDE: Easing 'bounce' gibt es nicht -- moeglich sind linear, in_quad (in), out_quad (out), inout_quad (inout/in_out), in_cubic, out_cubic, inout_cubic, in_sine, out_sine, inout_sine, in_bounce, out_bounce, inout_bounce, in_elastic, out_elastic, inout_elastic, in_back, out_back, inout_back
+AUDIO_MUSIC_PLAY: Easing 'bounce' gibt es nicht -- moeglich sind linear, in_quad (in), out_quad (out), inout_quad (inout/in_out), in_cubic, out_cubic, inout_cubic, in_sine, out_sine, inout_sine, in_bounce, out_bounce, inout_bounce, in_elastic, out_elastic, inout_elastic, in_back, out_back, inout_back
+AUDIO_MUSIC_STOP: Easing 'bounce' gibt es nicht -- moeglich sind linear, in_quad (in), out_quad (out), inout_quad (inout/in_out), in_cubic, out_cubic, inout_cubic, in_sine, out_sine, inout_sine, in_bounce, out_bounce, inout_bounce, in_elastic, out_elastic, inout_elastic, in_back, out_back, inout_back
 
 === easing defaults to linear when omitted
 IMPORT "audio"
@@ -277,7 +277,7 @@ CATCH e
 END TRY
 --- erwartet
 AUDIO_PLAY_ON: eine Dauer in ms ist eine Zahl >= 0 (Arg 5), erhalten -5
-AUDIO_PLAY_ON: unbekanntes Easing 'bounce' (linear, in, out, inout)
+AUDIO_PLAY_ON: Easing 'bounce' gibt es nicht -- moeglich sind linear, in_quad (in), out_quad (out), inout_quad (inout/in_out), in_cubic, out_cubic, inout_cubic, in_sine, out_sine, inout_sine, in_bounce, out_bounce, inout_bounce, in_elastic, out_elastic, inout_elastic, in_back, out_back, inout_back
 
 === music seek validation
 IMPORT "audio"

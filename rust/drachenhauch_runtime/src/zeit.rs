@@ -56,11 +56,11 @@ pub fn datum_aus_tagen(tage: i64) -> (i64, i64, i64) {
 /// waehrend ZEIT_PARSE("2026-13-01") ablehnte.
 pub fn teile_pruefen(jahr: i64, monat: i64, tag: i64, stunde: i64, minute: i64, sekunde: i64) -> Result<(), String> {
     if !(1..=12).contains(&monat) {
-        return Err(format!("Monat {} gibt es nicht (1..12) -- weiterzaehlen geht mit ZEIT_PLUS", monat));
+        return Err(format!("Monat {} gibt es nicht (1..12) -- weiterzaehlen geht mit TIME_ADD", monat));
     }
     let tage = tage_im_monat(jahr, monat);
     if tag < 1 || tag > tage {
-        return Err(format!("Tag {} gibt es im Monat {} nicht (1..{}) -- weiterzaehlen geht mit ZEIT_PLUS", tag, monat, tage));
+        return Err(format!("Tag {} gibt es im Monat {} nicht (1..{}) -- weiterzaehlen geht mit TIME_ADD", tag, monat, tage));
     }
     if !(0..=23).contains(&stunde) || !(0..=59).contains(&minute) || !(0..=60).contains(&sekunde) {
         return Err(format!("Uhrzeit {}:{:02}:{:02} gibt es nicht (0..23, 0..59, 0..59)", stunde, minute, sekunde));

@@ -265,7 +265,7 @@ END TRY
 60.0 3
 1.0
 2
-Zuweisung an 'zahlen': Erwartet ARRAY OF INTEGER, erhalten ARRAY OF FLOAT
+Zuweisung an 'zahlen': erwartet ARRAY OF INTEGER, erhalten ARRAY OF FLOAT
 
 === lesende feld-befehle nehmen eine comprehension
 ' Eine Comprehension ist ein TUPLE; `ARRAY_AVG([...])` hiess "erwartet

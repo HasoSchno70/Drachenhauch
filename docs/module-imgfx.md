@@ -12,7 +12,7 @@ IMPORT "imgfx"
 |---|---|
 | `IMAGE_SCALE(image, w, h [, filter$])` | IMAGE (neu, in `w × h`) — **bilinear geglättet**; mit `filter$` (`lanczos`, `bikubisch`, `box`, `hamming`, `linear`) gerechnet wie Pillows `Image.resize`, Zahl für Zahl |
 | `IMAGE_SCALE_NN(image, w, h)` | IMAGE (neu, in `w × h`) — **ohne Interpolation** (Nearest-Neighbour), für Pixelgrafik |
-| `IMAGE_ROTATE(image, angle_deg)` | IMAGE (neu, Bounding-Box wächst ggf.) — **tastet neu ab**, siehe unten; nur ganze Grad (ein Rest ist ein Fehler) |
+| `IMAGE_ROTATE(image, angle_deg)` | IMAGE (neu, Bounding-Box wächst ggf.) — **tastet neu ab**, Vielfache von 90° exakt, siehe unten; nur ganze Grad (ein Rest ist ein Fehler) |
 | `IMAGE_ROTATE_CW(image)` | IMAGE (neu, um 90° im Uhrzeigersinn) — **exakt**, `w × h` → `h × w` |
 | `IMAGE_ROTATE_CCW(image)` | IMAGE (neu, um 90° gegen den Uhrzeigersinn) — **exakt** |
 | `IMAGE_FLIP(image, flip_x, flip_y)` | IMAGE (neu, gespiegelt) |
@@ -136,8 +136,7 @@ und ueberhaupt nichts speichern.
 | `IMAGE_CLEAR(image [, x, y, w, h])` | einen Bereich vollstaendig durchsichtig machen — der Radierer; ohne Rechteck das ganze Bild |
 | `IMAGE_DRAW_IMAGE(target, source, x, y [, qx, qy, qw, qh] [, tint])` | ein Bild in ein anderes zeichnen, mit Deckkraft gemischt; wahlweise nur ein Ausschnitt der Quelle (`qw`/`qh` = -1: bis zum Rand, so geht auch `tint:` allein) |
 | `IMAGE_SAVE(image, path$ [, with_alpha])` | das Bild in eine Datei schreiben (`.png`, `.bmp`, `.jpg`, `.tga`); mit `FALSE` ohne Deckkraft-Kanal (RGB) — Druckdienste lehnen ein PNG mit Alphakanal ab, auch wenn jeder Punkt deckend ist. Die Deckkraft wird dabei weggelassen, nicht verrechnet: wer einen Grund will, legt das Bild vorher auf ein deckendes |
-| `GETALPHA(image, x, y)` | Deckkraft eines Bildpunkts, 0..255; `-1` ausserhalb (core, kein IMPORT noetig) |
-| `IMAGE_FREE(image)` | das Bild und seine Grafikspeicher-Textur freigeben -- das Handle ist sofort ungültig; was in diesem Bild schon damit gezeichnet wurde, erscheint beim `FLIP` noch |
+| `IMAGE_GET_ALPHA(image, x, y)` | Deckkraft eines Bildpunkts, 0..255; `-1` ausserhalb (core, kein IMPORT noetig) — bisher `GETALPHA` |
 | `IMAGE_FROM_BUFFER(buffer)` | IMAGE — ein Bild aus den Bytes einer Bilddatei (PNG, JPG, BMP, GIF, QOI, DDS), etwa aus `HTTP_BYTES` oder `BUFFER_FROM_BASE64`; das Format steht in den ersten Bytes |
 | `IMAGE_TO_BUFFER(image [, with_alpha])` | BUFFER — das Bild als PNG-Bytes, ohne Umweg über eine Datei; mit `FALSE` ohne Deckkraft-Kanal wie bei `IMAGE_SAVE` |
 | `IMAGE_MIPMAPS(image)` | INTEGER — verkleinerte Stufen für die Textur anlegen und trilinear filtern: ein feines Muster auf einer fernen 3D-Fläche flimmert dann nicht mehr. Liefert die Zahl der Stufen; nach `IMAGE_DRAW_*` werden sie nachgezogen |
@@ -322,13 +321,13 @@ DIM r90 AS IMAGE
 r90 = IMAGE_ROTATE(hero, 90.0)               ' wieder 16x16
 ```
 
-> **`IMAGE_ROTATE` ist für Pixelgrafik nicht zu gebrauchen — auch nicht bei
-> 90°.** Sie rechnet trigonometrisch und tastet dabei neu ab. Gemessen an
-> einem 16×16-Bild mit vier verschiedenfarbigen Eckpunkten: nach
-> `IMAGE_ROTATE(b, 90.0)` sind **alle vier verschwunden**, und selbst die
-> einfarbige Fläche kommt verwaschen zurück (`0x141414` → `0x131413`).
+> **`IMAGE_ROTATE` tastet neu ab -- außer bei Vielfachen von 90°.** Für
+> einen beliebigen Winkel rechnet sie trigonometrisch; ein Pixelbild kommt
+> dabei verwaschen zurück. Bei 90°, 180° und 270° (auch -90°) dreht sie seit
+> 2026.55 exakt wie `IMAGE_ROTATE_CW` / `IMAGE_ROTATE_CCW`; bis dahin verlor
+> sie auch dort einen Streifen und verschob das Bild.
 >
-> Für Vierteldrehungen deshalb `IMAGE_ROTATE_CW` / `IMAGE_ROTATE_CCW`: die
+> Für Vierteldrehungen gibt es `IMAGE_ROTATE_CW` / `IMAGE_ROTATE_CCW`: die
 > sortieren die Punkte nur um, verlieren also nichts und erfinden nichts.
 > Breite und Höhe tauschen dabei — aus 16×32 wird 32×16. Dieselbe
 > Unterscheidung wie `IMAGE_SCALE` gegen `IMAGE_SCALE_NN`; sie fällt hier nur

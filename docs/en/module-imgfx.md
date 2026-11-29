@@ -12,7 +12,7 @@ IMPORT "imgfx"
 |---|---|
 | `IMAGE_SCALE(image, w, h [, filter$])` | IMAGE (new, in `w × h`) — **bilinearly smoothed**; with `filter$` (`lanczos`, `bicubic`, `box`, `hamming`, `linear`) computed like Pillow's `Image.resize`, number for number |
 | `IMAGE_SCALE_NN(image, w, h)` | IMAGE (new, in `w × h`) — **without interpolation** (nearest neighbour), for pixel art |
-| `IMAGE_ROTATE(image, angle_deg)` | IMAGE (new, bounding box grows if needed) — **resamples**, see below; whole degrees only (a fraction is an error) |
+| `IMAGE_ROTATE(image, angle_deg)` | IMAGE (new, bounding box grows if needed) — **resamples**, multiples of 90° exactly, see below; whole degrees only (a fraction is an error) |
 | `IMAGE_ROTATE_CW(image)` | IMAGE (new, rotated 90° clockwise) — **exact**, `w × h` → `h × w` |
 | `IMAGE_ROTATE_CCW(image)` | IMAGE (new, rotated 90° counter-clockwise) — **exact** |
 | `IMAGE_FLIP(image, flip_x, flip_y)` | IMAGE (new, mirrored) |
@@ -136,8 +136,7 @@ at all could be saved.
 | `IMAGE_CLEAR(image [, x, y, w, h])` | make an area completely transparent — the eraser; without a rectangle the whole image |
 | `IMAGE_DRAW_IMAGE(target, source, x, y [, qx, qy, qw, qh] [, tint])` | draw one image into another, blended with opacity; optionally only a section of the source (`qw`/`qh` = -1: up to the edge, so `tint:` alone works too) |
 | `IMAGE_SAVE(image, path$ [, with_alpha])` | write the image to a file (`.png`, `.bmp`, `.jpg`, `.tga`); with `FALSE` without an opacity channel (RGB) — print services reject a PNG with an alpha channel, even if every point is opaque. The opacity is simply left out, not blended in: anyone who wants a background lays the image onto an opaque one first |
-| `GETALPHA(image, x, y)` | opacity of an image point, 0..255; `-1` outside (core, no IMPORT needed) |
-| `IMAGE_FREE(image)` | release the image and its graphics-memory texture -- the handle is invalid at once; whatever this frame already drew with it still appears at `FLIP` |
+| `IMAGE_GET_ALPHA(image, x, y)` | opacity of an image point, 0..255; `-1` outside (core, no IMPORT needed) — formerly `GETALPHA` |
 | `IMAGE_FROM_BUFFER(buffer)` | IMAGE — an image from the bytes of an image file (PNG, JPG, BMP, GIF, QOI, DDS), for example from `HTTP_BYTES` or `BUFFER_FROM_BASE64`; the format is in the first bytes |
 | `IMAGE_TO_BUFFER(image [, with_alpha])` | BUFFER — the image as PNG bytes, without a detour through a file; with `FALSE` without an opacity channel as with `IMAGE_SAVE` |
 | `IMAGE_MIPMAPS(image)` | INTEGER — create downscaled levels for the texture and filter trilinearly: a fine pattern on a distant 3D surface then no longer flickers. Returns the number of levels; after `IMAGE_DRAW_*` they are updated |
@@ -322,13 +321,13 @@ DIM r90 AS IMAGE
 r90 = IMAGE_ROTATE(hero, 90.0)               ' 16x16 again
 ```
 
-> **`IMAGE_ROTATE` is useless for pixel art — even at 90°.** It computes
-> trigonometrically and resamples in the process. Measured on a 16×16 image
-> with four differently coloured corner points: after
-> `IMAGE_ROTATE(b, 90.0)` **all four have vanished**, and even the
-> single-coloured area comes back washed out (`0x141414` → `0x131413`).
+> **`IMAGE_ROTATE` resamples -- except at multiples of 90°.** For any angle
+> it computes trigonometrically; a pixel image comes back washed out. At
+> 90°, 180° and 270° (also -90°) it has turned exactly like
+> `IMAGE_ROTATE_CW` / `IMAGE_ROTATE_CCW` since 2026.55; before, it lost a
+> stripe there too and shifted the image.
 >
-> For quarter turns therefore use `IMAGE_ROTATE_CW` / `IMAGE_ROTATE_CCW`: they
+> For quarter turns there are `IMAGE_ROTATE_CW` / `IMAGE_ROTATE_CCW`: they
 > only rearrange the points, so they lose nothing and invent nothing.
 > Width and height swap in the process — 16×32 becomes 32×16. The same
 > distinction as `IMAGE_SCALE` versus `IMAGE_SCALE_NN`; it is only more

@@ -22,7 +22,7 @@ PRINT "davor"
 DIM s AS STRING
 s = 5
 --- fehler
-Zuweisung an 's': Erwartet STRING, erhalten INTEGER
+Zuweisung an 's': erwartet STRING, erhalten INTEGER
 
 === zu viele argumente werden gemeldet
 ' (Bis Stufe 47 in test_compiler_warnungen.py.)
@@ -35,7 +35,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -91,7 +92,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -144,7 +146,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -209,7 +212,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -264,7 +268,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -320,7 +325,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -375,7 +381,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -437,7 +444,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -502,7 +510,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -555,7 +564,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -611,7 +621,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -667,7 +678,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -724,7 +736,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -781,7 +794,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -842,7 +856,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -902,7 +917,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -962,7 +978,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -1021,7 +1038,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -1077,7 +1095,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -1131,7 +1150,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -1188,7 +1208,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -1242,7 +1263,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -1298,7 +1320,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -1352,7 +1375,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -1408,7 +1432,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -1463,7 +1488,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -1520,7 +1546,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -1576,7 +1603,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -1639,7 +1667,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -1699,7 +1728,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -1758,7 +1788,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -1816,7 +1847,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -1877,7 +1909,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -1946,7 +1979,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -2011,7 +2045,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -2065,7 +2100,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -2124,7 +2160,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -2180,7 +2217,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -2241,7 +2279,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -2304,7 +2343,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -2364,7 +2404,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -2420,7 +2461,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -2480,7 +2522,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -2541,7 +2584,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -2605,7 +2649,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -2665,7 +2710,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -2727,7 +2773,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -2784,7 +2831,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -2842,7 +2890,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -2898,7 +2947,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -2956,7 +3006,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -3017,7 +3068,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -3079,7 +3131,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -3136,7 +3189,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -3196,7 +3250,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -3263,7 +3318,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -3333,7 +3389,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -3410,7 +3467,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -3480,7 +3538,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -3545,7 +3604,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -3620,7 +3680,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -3689,7 +3750,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -3755,7 +3817,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -3822,7 +3885,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -3902,7 +3966,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -3942,7 +4007,7 @@ DIM n AS INTEGER : n = zahlen[0]
 15: GARN hat kein Mitglied 'rgb' -- weder GARN selbst noch eine ihrer Eltern- oder Kindklassen. Dieses Feld gibt es nicht, der Zugriff bricht beim Laufen ab.
 17: GARN hat kein Mitglied 'rbg' -- weder GARN selbst noch eine ihrer Eltern- oder Kindklassen. Dieses Feld gibt es nicht, der Zugriff bricht beim Laufen ab.
 19: GARN hat kein Mitglied 'farb' -- weder GARN selbst noch eine ihrer Eltern- oder Kindklassen. Dieses Feld gibt es nicht, der Zugriff bricht beim Laufen ab. Meintest du 'farbe'?
-20: 's' ist als STRING angesagt, rechts steht INTEGER. Das bricht beim Laufen ab ('Erwartet STRING, erhalten INTEGER'). Mit STR$() in Text umwandeln.
+20: 's' ist als STRING angesagt, rechts steht INTEGER. Das bricht beim Laufen ab ('erwartet STRING, erhalten INTEGER'). Mit STR$() in Text umwandeln.
 gesamt: 4
 
 === eine methode, die eine geerbte mit anderen parametern ueberschreibt
@@ -4080,7 +4145,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION
@@ -4167,7 +4233,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION

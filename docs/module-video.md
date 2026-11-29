@@ -22,7 +22,7 @@ mitübersetzt). Beim Nutzer muss nichts installiert sein.
 | `VIDEO_PAUSE(video)` | anhalten, das Bild bleibt stehen |
 | `VIDEO_STOP(video)` | anhalten und an den Anfang |
 | `VIDEO_SEEK(video, seconds)` | an eine Stelle springen (auf die Dauer begrenzt) |
-| `VIDEO_LOOP(video, on)` | am Ende von vorn beginnen statt stehenzubleiben |
+| `VIDEO_SET_LOOP(video, on)` | am Ende von vorn beginnen statt stehenzubleiben — bisher `VIDEO_LOOP` |
 | `VIDEO_UPDATE(video)` | die Uhr des Videos um `DELTA()` weiterstellen, ohne zu zeichnen |
 | `VIDEO_DRAW(video, x, y [, width, height])` | weiterstellen und das aktuelle Bild zeichnen |
 | `VIDEO_PLAYING(video)` | spielt es gerade? |
@@ -81,7 +81,8 @@ Vorspann, der danach schwarz würde, blitzte beim Übergang.
   neu ansetzen; `VIDEO_SEEK` nach hinten und die Schleife kosten darum bei
   langen Videos einen Moment. Vorwärts geht es Bild für Bild weiter.
 - Nicht im Web-Bau (`dhrt` als WebAssembly) und nicht in einem Bau ohne das
-  Feature `video` -- dort sind die Befehle unbekannt.
+  Feature `video` -- dort meldet jeder Befehl „gibt es in dieser Laufzeit
+  nicht (ohne video gebaut)“.
 - H.264 ist patentbelastet. Cisco übernimmt die Lizenzgebühren nur für die
   fertigen openh264-Bibliotheken, die Cisco selbst verteilt; diese Laufzeit
   übersetzt openh264 aus dem Quelltext. Wer ein Programm mit Videos verkauft

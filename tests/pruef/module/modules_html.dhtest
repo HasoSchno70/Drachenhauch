@@ -437,7 +437,10 @@ FUNCTION starten$(modus AS STRING, verz AS STRING, schl AS STRING) AS STRING
     WEND
     RETURN "|" + STR$(p)
 END FUNCTION
-DIM srv AS ARRAY OF STRING : srv = SPLIT$(starten$("langsam", "300", "-"), "|")
+' Jede Antwort braucht 1 s: parallel sind beide nach gut 1 s da, nacheinander
+' nach 2 s -- die Grenze 1800 ms laesst Luft fuer einen belasteten Laeufer
+' (bis 2026.54: 300 ms je Antwort, Grenze 550 ms, Bericht 3, A11).
+DIM srv AS ARRAY OF STRING : srv = SPLIT$(starten$("langsam", "1000", "-"), "|")
 DIM basis AS STRING : basis = srv[0]
 DIM t0 AS INTEGER : t0 = MILLIS()
 DIM a AS INTEGER : a = HTTP_GET_START(basis + "/a")
@@ -452,7 +455,7 @@ WHILE HTTP_PENDING() > 0
         IF HTTP_READY(b) THEN PRINT "b: " + HTTP_RESULT(b) : b = -1
     END IF
 WEND
-PRINT MILLIS() - t0 < 550
+PRINT MILLIS() - t0 < 1800
 PRINT HTTP_PENDING()
 PROCESS_KILL(VAL(srv[1]))
 --- argumente

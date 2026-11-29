@@ -1151,7 +1151,7 @@ SUB waermeFeld(t AS INTEGER)
             ARRAY_PUSH(waermeHinweise, NEW WaermeHinweis(ta, LEN(zl) - 1, text))
         NEXT
     END IF
-    GUI_TEXTAREA_LINE_COLORS(ta, zl, fa)
+    GUI_TEXTAREA_LINE_COLORS(ta, zl, fa, 1.0)   ' die Waerme traegt ihre Deckkraft selbst
     hinweiseZeigen(ta)
     IF LEN(zl) > 0 THEN protokoll("waerme " + BASENAME(pfad) + " " + STR$(LEN(zl)))
 END SUB

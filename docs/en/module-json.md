@@ -20,7 +20,7 @@ IMPORT "json"
 | `JSON_GET_BOOL(h, path$)` | BOOLEAN | read the value at the path as a truth value |
 | `JSON_GET_INT_OR(h, path$, default)` / `JSON_GET_FLOAT_OR` / `JSON_GET_STRING_OR` / `JSON_GET_BOOL_OR` | like the getter | the value at the path, or `default` when the path does not exist or the type does not fit (rule 13) |
 | `JSON_HAS(h, path$)` | BOOLEAN | is there anything at the path at all? |
-| `JSON_LEN(h, path$)` | INTEGER | length of a list or number of fields of an object |
+| `JSON_COUNT(h, path$)` | INTEGER | length of a list or number of fields of an object — formerly `JSON_LEN` |
 | `JSON_TYPE(h, path$)` | STRING | what is at the path? (`object`, `array`, `string`, `number`, `boolean`, `null`) |
 | `JSON_KEYS(h, path$)` | ARRAY OF STRING | field names of an object |
 | `JSON_KEY$(name$)` | STRING | field name as a path segment: dot and backslash escaped so that names from `JSON_KEYS` can be addressed again |

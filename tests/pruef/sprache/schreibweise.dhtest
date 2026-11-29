@@ -127,7 +127,8 @@ FUNCTION lesen$(pc AS INTEGER) AS STRING
     WHILE MILLIS() < bis AND stille < 5
         DIM zz AS STRING : zz = PROCESS_READ$(pc)
         IF zz <> "" THEN r = r + zz : stille = 0
-        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
     WEND
     RETURN r
 END FUNCTION

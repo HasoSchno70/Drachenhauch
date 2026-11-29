@@ -711,7 +711,7 @@ CATCH e
 END TRY
 --- erwartet
 GUI_TOAST: Art 'rot' gibt es nicht -- bekannt sind: info, erfolg, warnung, fehler
-GUI_POPOVER: Seite 'mitte' gibt es nicht -- unten, oben, rechts oder links
+GUI_POPOVER: Seite 'mitte' gibt es nicht -- moeglich sind right (rechts), left (links), bottom (unten/down), top (oben/up)
 GUI_POPOVER_SHOW: dieses Fenster ist kein Popover (GUI_POPOVER)
 GUI_TEXTINPUT_ICON: ein Sinnbild 'lupe' gibt es nicht -- bekannt
 GUI_TEXTINPUT_ICON: das Widget ist kein GUI_TEXTINPUT

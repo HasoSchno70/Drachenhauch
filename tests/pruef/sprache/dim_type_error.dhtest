@@ -53,7 +53,7 @@ END TRY
 DIM k AS JSON_HANDLE = JSON_PARSE("[1]")
 PRINT JSON_LEN(k, "")
 --- erwartet
-Zuweisung an 'j': Erwartet JSON_HANDLE, erhalten INTEGER
-Zuweisung an 'v': Erwartet VEC2, erhalten STRING
+Zuweisung an 'j': erwartet JSON_HANDLE, erhalten INTEGER
+Zuweisung an 'v': erwartet VEC2, erhalten STRING
 1
 

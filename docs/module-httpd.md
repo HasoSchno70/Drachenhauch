@@ -34,7 +34,7 @@ und es war der kleinste von allen, weil `NET_TCP_LISTEN` schon darunter liegt.
 | `HTTPD_SET_HEADER(s, name$, value$)` | eine Kopfzeile für **alle** folgenden Antworten; leerer Wert entfernt sie |
 | `HTTPD_SEND_FILE(s, code, path$)` | eine bestimmte Datei ausliefern |
 | `HTTPD_SEND_DIR(s, folder$[, start$])` → BOOLEAN | den angefragten Pfad **sicher** im Ordner auflösen |
-| `HTTPD_STOP(s)` | Server beenden |
+| `HTTPD_CLOSE(s)` | Server beenden — bisher `HTTPD_STOP` |
 
 ## Das Muster
 

@@ -49,6 +49,7 @@ pub const UMBENANNT: &[(&str, &[&str])] = &[
     ("DHRT_JIT_STATS", &["DHRT_JIT_BILANZ"]),
     ("DHRT_NO_AUDIO", &["DHRT_OHNE_AUDIO", "DH_OHNE_AUDIO"]),
     ("DHRT_IDE_EXAMPLES", &["DH_IDE_BEISPIELE"]),
+    ("DHRT_PARENT_PORT", &["DHRT_ELTERN_PORT"]),
 ];
 
 fn alte(neu: &str) -> &'static [&'static str] {
@@ -86,7 +87,7 @@ pub fn schalter(neu: &str) -> bool {
 
 /// Heisst dieser Wert "aus"?
 pub fn ist_aus(v: &str) -> bool {
-    matches!(v.trim().to_lowercase().as_str(), "" | "0" | "false" | "no" | "off" | "nein" | "aus")
+    crate::argument::schalter_wort(v) == Some(false)
 }
 
 /// Eine Zahl aus der Umgebung (Leerraum egal), None ohne oder bei Unsinn.

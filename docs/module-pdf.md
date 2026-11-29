@@ -30,10 +30,10 @@ PDF_SAVE(p, "rechnung.pdf")
 | `PDF_PAGE_COUNT(p)` → INTEGER | wie viele bisher |
 | `PDF_PAGE_WIDTH(p)` / `PDF_PAGE_HEIGHT(p)` → FLOAT | Seitenmaß in mm |
 | `PDF_TITLE(p, title$)` | Titel in den Dokument-Angaben |
-| `PDF_FONT(p, font$, size_pt)` | Schrift und Größe |
+| `PDF_SET_FONT(p, font$, size_pt)` | Schrift und Größe — bisher `PDF_FONT` |
 | `PRINTER_DEFAULT$()` → STRING | der Name des Standarddruckers (`""` = keiner) |
 | `PDF_FONT_LOAD(p, path$, name$)` | eine eigene TrueType-/OpenType-Schrift laden, danach unter `name$` für `PDF_FONT` da |
-| `PDF_COLOR(p, color)` | `RGB(…)` — gilt für Text, Striche und Flächen; eine Farbe mit Deckkraft ist ein Fehler (die setzt `PDF_OPACITY`) |
+| `PDF_SET_COLOR(p, color)` | `RGB(…)` — gilt für Text, Striche und Flächen; eine Farbe mit Deckkraft ist ein Fehler (die setzt `PDF_OPACITY`) — bisher `PDF_COLOR` |
 | `PDF_LINE_WIDTH(p, mm)` | Strichstärke |
 | `PDF_DASH(p, dash_mm[, gap_mm])` | gestrichelt für alle folgenden Linien und Umrisse; ohne Lücke so lang wie der Strich, `PDF_DASH(p, 0)` wieder durchgezogen |
 | `PDF_TEXT(p, x_mm, y_mm, text$[, angle_deg])` | Text setzen; `angle_deg` in Grad gegen den Uhrzeigersinn, gedreht um (x, y) |
@@ -42,12 +42,12 @@ PDF_SAVE(p, "rechnung.pdf")
 | `PDF_RECT(p, x, y, width, height)` / `PDF_RECT_FILL(…)` | Umriss / Fläche |
 | `PDF_CIRCLE(p, x, y, r)` / `PDF_CIRCLE_FILL(…)` | Kreis um (x, y), Umriss / Fläche |
 | `PDF_POLYGON(p, xs, ys)` / `PDF_POLYGON_FILL(…)` | geschlossenes Vieleck aus zwei gleich langen Feldern, mindestens drei Punkte |
-| `PDF_OPACITY(p, opacity)` / `PDF_GET_OPACITY(p)` → FLOAT | Deckkraft 0..1 für alles Folgende (Wasserzeichen) |
+| `PDF_SET_OPACITY(p, opacity)` / `PDF_GET_OPACITY(p)` → FLOAT | Deckkraft 0..1 für alles Folgende (Wasserzeichen) — bisher `PDF_OPACITY` |
 | `PDF_IMAGE(pdf, image, x, y, width[, height])` | ein Bild (`IMAGE`) in das Rechteck setzen, Maße in mm; ohne `h` nach dem Seitenverhältnis |
 | `PDF_SAVE(p, path$)` | schreiben |
 | `PDF_PRINT(p[, printer$[, copies[, target_file$]]])` | **drucken** — Windows über GDI, macOS/Linux über CUPS; siehe [Drucken](#drucken-und-vorschau) |
 | `PDF_PREVIEW(p, page[, width_px])` → IMAGE | die Seite als Bild, für eine Vorschau im Fenster; Seiten zählen ab 1 wie im Druck |
-| `PDF_CLOSE(p)` | Speicher freigeben |
+| `PDF_FREE(p)` | Speicher freigeben — bisher `PDF_CLOSE` |
 
 Schrift, Größe, Farbe, Strichstärke und Deckkraft sind Einstellungen des
 **Dokuments**, nicht der Seite — sie gelten nach `PDF_PAGE` weiter. Die

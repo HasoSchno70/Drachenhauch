@@ -21,12 +21,12 @@ IMPORT "controller"
 | Funktion | Rueckgabe | Bedeutung |
 |---|---|---|
 | `CHAR_NEW(x, y, w, h)` | CHAR_CONTROLLER | Controller anlegen -- (x,y) linke obere Ecke, (w,h) Groesse in Pixeln |
-| `CHAR_X(c)` / `CHAR_Y(c)` | FLOAT | aktuelle Position |
-| `CHAR_W(c)` / `CHAR_H(c)` | FLOAT | Groesse der Kollisionsbox |
-| `CHAR_VX(c)` / `CHAR_VY(c)` | FLOAT | aktuelle Geschwindigkeit je Achse |
+| `CHAR_GET_X(c)` / `CHAR_GET_Y(c)` | FLOAT | aktuelle Position — bisher `CHAR_X`, `CHAR_Y` |
+| `CHAR_GET_W(c)` / `CHAR_GET_H(c)` | FLOAT | Groesse der Kollisionsbox — bisher `CHAR_W`, `CHAR_H` |
+| `CHAR_GET_VX(c)` / `CHAR_GET_VY(c)` | FLOAT | aktuelle Geschwindigkeit je Achse — bisher `CHAR_VX`, `CHAR_VY` |
 | `CHAR_ON_GROUND(c)` | BOOLEAN | steht die Figur auf festem Boden? |
 | `CHAR_ON_WALL_LEFT(c)` / `CHAR_ON_WALL_RIGHT(c)` | BOOLEAN | beruehrt sie links bzw. rechts eine Wand? |
-| `CHAR_FACING(c)` | INTEGER (-1 = links, +1 = rechts) | Blickrichtung -- fuer das Spiegeln des Sprites |
+| `CHAR_GET_FACING(c)` | INTEGER (-1 = links, +1 = rechts) | Blickrichtung -- fuer das Spiegeln des Sprites — bisher `CHAR_FACING` |
 
 ### Frame-Input + Update
 

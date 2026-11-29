@@ -58,7 +58,7 @@ FUNCTION einLauf(exe AS STRING, datei AS STRING) AS FLOAT
         PRINT "  FEHLER ("; BASENAME(datei); "): "; LEFT$(TRIM$(fehlertext + aus), 200)
         RETURN -1
     END IF
-    DIM zeilen AS ARRAY OF STRING : zeilen = SPLIT$(REPLACE$(aus, CHR$(13), ""), CHR$(10))
+    DIM zeilen AS ARRAY OF STRING : zeilen = TEXT_LINES(aus)
     DIM z AS INTEGER
     FOR z = 0 TO LEN(zeilen) - 1
         IF LEFT$(zeilen[z], 5) = "ZEIT " THEN RETURN VAL(MID$(zeilen[z], 5))

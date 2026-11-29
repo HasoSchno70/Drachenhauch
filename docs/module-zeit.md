@@ -35,14 +35,14 @@ und `ZEIT_PARSE("…Z")` rechnete nicht um.
 
 | Funktion | Wirkung |
 |---|---|
-| `ZEIT_JETZT()` → INTEGER | jetzt, als Zeitpunkt |
-| `ZEIT_UNIX()` → FLOAT | jetzt als **Unix-Zeit**: Sekunden seit 1970 in UTC, mit Bruchteil (wie Pythons `time.time()`) |
-| `ZEIT_AUS_UNIX(unix_seconds)` → INTEGER | Unix-Sekunden zu Zeitpunkt in Ortszeit (samt Sommerzeit jenes Tages) |
-| `ZEIT_NACH_UNIX(time)` → INTEGER | Zeitpunkt in Ortszeit zu Unix-Sekunden |
-| `ZEIT_PARSE(text$)` → INTEGER | Text zu Zeitpunkt; bricht bei Unlesbarem ab |
-| `ZEIT_LESBAR(text$)` → BOOLEAN | ließe sich der Text lesen? (fragt, bricht nicht ab) |
-| `ZEIT_TEXT$(time)` → STRING | Zeitpunkt als `JJJJ-MM-TT hh:mm:ss` |
-| `ZEIT_AUS_TEILEN(year, month, day [, hour, minute, second])` → INTEGER | Zeitpunkt aus Einzelwerten |
+| `TIME_NOW()` → INTEGER | jetzt, als Zeitpunkt — bisher `ZEIT_JETZT` |
+| `TIME_UNIX()` → FLOAT | jetzt als **Unix-Zeit**: Sekunden seit 1970 in UTC, mit Bruchteil (wie Pythons `time.time()`) — bisher `ZEIT_UNIX` |
+| `TIME_FROM_UNIX(unix_seconds)` → INTEGER | Unix-Sekunden zu Zeitpunkt in Ortszeit (samt Sommerzeit jenes Tages) — bisher `ZEIT_AUS_UNIX` |
+| `TIME_TO_UNIX(time)` → INTEGER | Zeitpunkt in Ortszeit zu Unix-Sekunden — bisher `ZEIT_NACH_UNIX` |
+| `TIME_PARSE(text$)` → INTEGER | Text zu Zeitpunkt; bricht bei Unlesbarem ab — bisher `ZEIT_PARSE` |
+| `TIME_CAN_PARSE(text$)` → BOOLEAN | ließe sich der Text lesen? (fragt, bricht nicht ab) — bisher `ZEIT_LESBAR` |
+| `TIME_TEXT$(time)` → STRING | Zeitpunkt als `JJJJ-MM-TT hh:mm:ss` — bisher `ZEIT_TEXT$` |
+| `TIME_FROM_PARTS(year, month, day [, hour, minute, second])` → INTEGER | Zeitpunkt aus Einzelwerten — bisher `ZEIT_AUS_TEILEN` |
 
 `ZEIT_PARSE` versteht die Schreibweisen, die einem in Datenbanken und Web-APIs
 begegnen:
@@ -93,9 +93,9 @@ also so in die Datenbank schreiben und wieder herausrechnen.
 
 | Funktion | Wirkung |
 |---|---|
-| `ZEIT_PLUS(time, seconds)` → INTEGER | Sekunden dazu (negativ = zurück) |
-| `ZEIT_DIFF(time, earlier)` → INTEGER | Abstand in Sekunden (negativ, wenn `time` früher liegt) |
-| `ZEIT_DAUER$(seconds)` → STRING | Sekunden als lesbare Spanne |
+| `TIME_ADD(time, seconds)` → INTEGER | Sekunden dazu (negativ = zurück) — bisher `ZEIT_PLUS` |
+| `TIME_DIFF(time, earlier)` → INTEGER | Abstand in Sekunden (negativ, wenn `time` früher liegt) — bisher `ZEIT_DIFF` |
+| `TIME_DURATION$(seconds)` → STRING | Sekunden als lesbare Spanne — bisher `ZEIT_DAUER$` |
 
 ```basic
 IMPORT "zeit"
@@ -135,9 +135,9 @@ wie lange" und „wie lange her".
 
 | Funktion | Wirkung |
 |---|---|
-| `ZEIT_TEIL(time, part$)` → INTEGER | ein Feld: `jahr`, `monat`, `tag`, `stunde`, `minute`, `sekunde` |
-| `ZEIT_WOCHENTAG(time)` → INTEGER | 1 = Montag … 7 = Sonntag |
-| `ZEIT_FORMAT$(time, pattern$)` → STRING | Zeitpunkt nach Muster |
+| `TIME_PART(time, part$)` → INTEGER | ein Feld: `jahr`, `monat`, `tag`, `stunde`, `minute`, `sekunde` — bisher `ZEIT_TEIL` |
+| `TIME_WEEKDAY(time)` → INTEGER | 1 = Montag … 7 = Sonntag — bisher `ZEIT_WOCHENTAG` |
+| `TIME_FORMAT$(time, pattern$)` → STRING | Zeitpunkt nach Muster — bisher `ZEIT_FORMAT$` |
 
 Die Muster stehen in derselben Sprache wie die Anzeige selbst:
 

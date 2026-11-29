@@ -11,7 +11,7 @@
 //! Kindes: das Kind soll weiter PRINT benutzen duerfen, ohne dass seine
 //! Ausgabe als Nachricht ankommt, und ein zusaetzliches geerbtes Handle waere
 //! unter Windows und POSIX zweierlei. Die Eltern lauschen auf einem freien
-//! Port, reichen ihn dem Kind in der Umgebung (`DHRT_ELTERN_PORT`), das Kind
+//! Port, reichen ihn dem Kind in der Umgebung (`DHRT_PARENT_PORT`), das Kind
 //! verbindet sich beim ersten `PARENT_*`-Aufruf. Gemessen ist eine Runde
 //! Eltern -> Kind -> Eltern auf dieser Strecke ein Bruchteil einer
 //! Millisekunde (siehe tests/pruef/fenster/fenster_prozess.dhtest).
@@ -34,7 +34,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-pub const ENV_PORT: &str = "DHRT_ELTERN_PORT";
+/// Englisch wie jede Variable der Laufzeit; das Kind liest auch den alten
+/// Namen `DHRT_ELTERN_PORT` (umgebung.rs, Bericht 3, G3).
+pub const ENV_PORT: &str = "DHRT_PARENT_PORT";
 const PUFFER: usize = 1024;
 /// Wie lange die Eltern auf die Verbindung des Kindes warten -- ein Kind, das
 /// nie `PARENT_*` ruft, verbindet sich nie; danach bleibt es ein Fenster ohne
@@ -190,9 +192,13 @@ impl Fenster {
         Ok(self.kind(k, "WINDOW_RECV$")?.leitung.empfangen().unwrap_or_default())
     }
     /// Laeuft der Prozess noch? (Nicht: ist der Kanal verbunden.)
+    /// Geschlossen ist FALSE, nie vergeben ein Fehler (handle::zustand,
+    /// Bericht 3, D9).
     pub fn lebt(&mut self, k: i64) -> Result<bool, String> {
-        let kind = self.kind(k, "WINDOW_ALIVE")?;
-        Ok(matches!(kind.prozess.try_wait(), Ok(None)))
+        Ok(match crate::handle::zustand_mut(&mut self.kinder, k, "WINDOW_ALIVE", "CHILD_WINDOW")? {
+            Some(kind) => matches!(kind.prozess.try_wait(), Ok(None)),
+            None => false,
+        })
     }
     pub fn schliessen(&mut self, k: i64) -> Result<(), String> {
         // Doppelt schliessen ist still (die Handle-Regel, CLAUDE.md).
@@ -226,7 +232,7 @@ impl Eltern {
     /// wurde (Port in der Umgebung). Sonst None -- das Programm laeuft dann
     /// ganz normal allein.
     pub fn verbinden() -> Option<Eltern> {
-        let port: u16 = std::env::var(ENV_PORT).ok()?.parse().ok()?;
+        let port: u16 = crate::umgebung::var(ENV_PORT).ok()?.parse().ok()?;
         let stream = TcpStream::connect(("127.0.0.1", port)).ok()?;
         let leitung = Leitung::neu(true);
         leitung.verbinden(stream);

@@ -28,7 +28,7 @@ SUB sitzung(datei AS STRING, kommandos AS ARRAY OF STRING)
         SLEEP(20)
     WEND
     IF PROCESS_RUNNING(p) THEN PROCESS_KILL(p)
-    DIM zeilen AS ARRAY OF STRING : zeilen = SPLIT$(REPLACE$(rest, CHR$(13), ""), CHR$(10))
+    DIM zeilen AS ARRAY OF STRING : zeilen = TEXT_LINES(rest)
     FOR i = 0 TO LEN(zeilen) - 1
         IF TRIM$(zeilen[i]) <> "" THEN ARRAY_PUSH(ereignisse, TRIM$(zeilen[i]))
     NEXT

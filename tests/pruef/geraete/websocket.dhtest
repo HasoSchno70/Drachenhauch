@@ -52,6 +52,33 @@ gross 100005
 zu FALSE 4001 tschuess
 senden danach FALSE
 
+=== ws_close gibt den platz frei
+' Bericht 3, D4: bis 2026.54 blieb die Verbindung samt Socket nach WS_CLOSE
+' bis zum Programmende im Vorrat, WS_SEND lieferte danach still FALSE. Jetzt
+' wie NET_CLOSE: freigegeben, doppelt still, danach meldet sich das Handle.
+IMPORT "websocket"
+IMPORT "hilfe.dh"
+DIM p AS INTEGER : p = PROCESS_START("dhrt", "run", "echo.dh")
+DIM port AS INTEGER : port = portVon(p)
+DIM w AS WEBSOCKET
+w = WS_CONNECT("ws://127.0.0.1:" + STR$(port) + "/")
+PRINT WS_SEND(w, "hallo")
+PRINT antwort$(w)
+WS_CLOSE(w)
+WS_CLOSE(w)
+PRINT "offen "; WS_CONNECTED(w)
+TRY : PRINT WS_SEND(w, "noch was") : CATCH e : PRINT e : END TRY
+PROCESS_KILL(p)
+--- datei hilfe.dh
+IMPORT "{sammlung}/../_hilfen/wshilfe.dh"
+--- datei echo.dh
+IMPORT "{sammlung}/../_hilfen/wsecho.dh"
+--- erwartet
+TRUE
+echo:hallo
+offen FALSE
+WS_SEND: das WEBSOCKET-Handle 0 wurde mit WS_CLOSE geschlossen
+
 === der server nimmt einen client an
 IMPORT "websocket"
 DIM s AS WS_SERVER

@@ -3635,8 +3635,8 @@ fn erzeugen(modul: &mut JITModule, prog: &Program, glob: &Globale, f: &Func, an:
 fn zahl_rechnen(bau: &mut Bauer, name: &str, args: &[(CWert, Art)]) -> (CWert, Art) {
     let arts: Vec<Art> = args.iter().map(|(_, a)| *a).collect();
     let art = zahl_befehl(name, &arts).unwrap();
-    // `need_num`: eine Ganzzahl geht als Kommazahl hinein, auch wo das
-    // Ergebnis wieder eine Ganzzahl ist (INT(2^53 + 1) rundet wie in der VM).
+    // `need_num`: eine Ganzzahl geht als Kommazahl hinein -- ausser bei
+    // INT/FLOOR/CEIL/ROUND (bleibt, wie sie ist) und MIN/MAX/CLAMP (exakt).
     let f: Vec<CWert> = args.iter().map(|(w, a)| bau.als_f(*w, *a)).collect();
     let m1 = |bau: &mut Bauer, k: i64, x: CWert| -> CWert {
         let c = bau.iconst(k);
@@ -3655,6 +3655,8 @@ fn zahl_rechnen(bau: &mut Bauer, name: &str, args: &[(CWert, Art)]) -> (CWert, A
         // steigt der Maschinencode aus, und die VM meldet den Ueberlauf
         // (builtins::ganz_aus). Bis 2026.53 saettigten FLOOR/CEIL/ROUND hier
         // wie in der VM still auf i64::MAX.
+        // Eine Ganzzahl bleibt, wie sie ist (wie builtins.rs, Bericht 3, C2).
+        "int" | "floor" | "ceil" | "round" if args[0].1 == Art::I => args[0].0,
         "int" | "floor" | "ceil" | "round" => {
             let r = match name {
                 "int" | "floor" => bau.b.ins().floor(f[0]),
@@ -3746,9 +3748,19 @@ fn zahl_rechnen(bau: &mut Bauer, name: &str, args: &[(CWert, Art)]) -> (CWert, A
             let m = bau.b.ins().fmul(d, f[2]);
             bau.b.ins().fadd(f[0], m)
         }
+        // Wie builtins.rs (`value::zahl_ordnung`): der erste gewinnt bei
+        // Gleichstand, geliefert wird der WERT; lauter Ganzzahlen vergleichen
+        // sich exakt (bis 2026.54 auch hier ueber f64, Bericht 3, C1).
+        "min" | "max" if art == Art::I => {
+            let cc = if name == "min" { IntCC::SignedLessThan } else { IntCC::SignedGreaterThan };
+            let mut best = args[0].0;
+            for i in 1..args.len() {
+                let take = bau.b.ins().icmp(cc, args[i].0, best);
+                best = bau.b.ins().select(take, args[i].0, best);
+            }
+            best
+        }
         "min" | "max" => {
-            // Wie builtins.rs: der erste gewinnt bei Gleichstand, verglichen
-            // wird ueber f64, geliefert wird der WERT.
             let cc = if name == "min" { FloatCC::LessThan } else { FloatCC::GreaterThan };
             let (mut best, mut bf) = (args[0].0, f[0]);
             for i in 1..args.len() {
@@ -3757,6 +3769,12 @@ fn zahl_rechnen(bau: &mut Bauer, name: &str, args: &[(CWert, Art)]) -> (CWert, A
                 bf = bau.b.ins().select(take, f[i], bf);
             }
             best
+        }
+        "clamp" if art == Art::I => {
+            let u = bau.b.ins().icmp(IntCC::SignedLessThan, args[0].0, args[1].0);
+            let o = bau.b.ins().icmp(IntCC::SignedGreaterThan, args[0].0, args[2].0);
+            let r = bau.b.ins().select(o, args[2].0, args[0].0);
+            bau.b.ins().select(u, args[1].0, r)
         }
         "clamp" => {
             let u = bau.b.ins().fcmp(FloatCC::LessThan, f[0], f[1]);

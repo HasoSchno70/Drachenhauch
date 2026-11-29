@@ -98,15 +98,20 @@ PRINT s[lo:hi]
 --- erwartet
 String
 
-=== string slice negative throws (1)
+=== string slice negative clamps (1)
+' Slicing klemmt an beiden Enden, auch unter 0 -- wie BUFFER_SLICE und wie
+' docs/sprache.md es sagt (bis 2026.54 war ein negativer Anfang ein Fehler,
+' Bericht 3, C8).
 PRINT "abc"[-1:2]
---- fehler
-Slice: negativer Index
+--- erwartet
+ab
 
-=== string slice negative throws (2)
-PRINT "abc"[-1:2]
---- fehler
-Slice: negativer Index
+=== string slice negative clamps (2)
+DIM a AS ARRAY OF INTEGER = [10, 20, 30]
+DIM t AS ARRAY OF INTEGER = a[-5:2]
+PRINT LEN(t); " "; t[0]; " "; t[1]; " "; LEN(a[-9:-3])
+--- erwartet
+2 10 20 0
 
 === array slice basic (1)
 DIM a[5] AS INTEGER

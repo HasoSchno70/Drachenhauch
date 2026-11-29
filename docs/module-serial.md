@@ -38,7 +38,7 @@ Monitor** mit Kurve (Ansicht → Serieller Monitor, Alt+4, siehe
 | `SERIAL_WRITE_BYTES(handle, data)` | INTEGER (geschriebene Bytes) | Bytes senden, wie sie sind: ein BUFFER oder ein Feld aus Zahlen 0..255 (`SERIAL_WRITE` schickt Text als UTF-8) |
 | `SERIAL_READ(handle, n)` | STRING (bis zu n Bytes, max. 64 MiB) | bis zu n Bytes lesen |
 | `SERIAL_READ_BYTES(handle, n)` | BUFFER (bis zu n Bytes) | Bytes lesen, wie sie kommen (`SERIAL_READ` dekodiert UTF-8 und macht aus 0xFF ein Ersatzzeichen) |
-| `SERIAL_READLINE(handle)` | STRING (bis Newline) | eine Zeile lesen -- bis zum Zeilenumbruch oder bis der Timeout greift |
+| `SERIAL_READLINE(handle)` | STRING (ohne Zeilenende) | eine Zeile lesen -- bis zum Zeilenumbruch oder bis der Timeout greift; das `\n` und ein `\r` davor fallen weg wie bei `READLINE` (bis 2026.54 kam die Zeile mit `\r\n`) |
 | `SERIAL_AVAILABLE(handle)` | INTEGER (wartende Bytes im Eingangspuffer) | wie viel liegt bereit? (ohne zu warten) |
 | `SERIAL_FLUSH(handle)` | — (Eingangs- und Ausgangspuffer leeren) | Puffer verwerfen |
 | `SERIAL_TIMEOUT(handle, seconds)` | — (Read-Timeout setzen, Default 1.0 s) | wie lange ein Lesen hoechstens wartet |
@@ -109,4 +109,4 @@ Siehe [examples/35_serial.dh](../examples/35_serial.dh).
 
 ## In der nativen Runtime (dhrt)
 
-`serial` laeuft nativ mit dem Cargo-Feature `serial` (Crate `serialport` — **kein** `pyserial` noetig). Bauen: `python rust/build_runtime.py --hardware` (oder `--full`). Fehlt das Feature, meldet der Builtin „nicht verfuegbar“.
+`serial` laeuft nativ mit dem Cargo-Feature `serial` (Crate `serialport` — **kein** `pyserial` noetig). Bauen: `python rust/build_runtime.py --hardware`. Fehlt das Feature, meldet jeder Befehl „gibt es in dieser Laufzeit nicht (ohne seriell gebaut)“.

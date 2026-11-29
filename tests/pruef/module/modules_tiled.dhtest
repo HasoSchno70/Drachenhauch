@@ -83,7 +83,7 @@ PRINT TILED_LAYER_NAME(m, 99)
 --- datei level.json
 {"type": "map", "width": 4, "height": 3, "tilewidth": 16, "tileheight": 16, "tilesets": [{"firstgid": 1, "name": "tiles", "tilewidth": 16, "tileheight": 16, "columns": 4, "image": "tiles.png", "imagewidth": 64, "imageheight": 32, "tiles": []}], "layers": [{"type": "tilelayer", "name": "ground", "width": 4, "height": 3, "data": [0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1], "visible": true, "opacity": 1.0}]}
 --- fehler
-TILED_LAYER_NAME: Layer-Index 99 ausserhalb [0..0]
+TILED_LAYER_NAME: Layer 99 ausserhalb [0..0]
 
 === tile at returns gid
 IMPORT "tiled"
@@ -201,7 +201,7 @@ PRINT TILED_OBJECT_NAME(m, "obj", 99)
 --- datei level.json
 {"type": "map", "width": 4, "height": 3, "tilewidth": 16, "tileheight": 16, "tilesets": [{"firstgid": 1, "name": "tiles", "tilewidth": 16, "tileheight": 16, "columns": 4, "image": "tiles.png", "imagewidth": 64, "imageheight": 32, "tiles": []}], "layers": [{"type": "tilelayer", "name": "ground", "width": 4, "height": 3, "data": [0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1], "visible": true, "opacity": 1.0}, {"type": "objectgroup", "name": "obj", "objects": []}]}
 --- fehler
-TILED_OBJECT_NAME: Object-Index 99 ausserhalb [0..-1]
+TILED_OBJECT_NAME: Objekt 99 gibt es nicht (leer)
 
 === tileset firstgid
 IMPORT "tiled"

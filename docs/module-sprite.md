@@ -19,12 +19,12 @@ IMPORT "sprite"
 | `SPRITE_PLAY(sp, name$)` | Animation starten (looping) |
 | `SPRITE_PLAY_ONCE(sp, name$)` | Animation einmal abspielen |
 | `SPRITE_CURRENT_ANIM(sp)` → STRING | aktueller Anim-Name |
-| `SPRITE_IS_FINISHED(sp)` → BOOLEAN | bei PLAY_ONCE-Anim am Ende? |
+| `SPRITE_DONE(sp)` → BOOLEAN | bei PLAY_ONCE-Anim am Ende? — bisher `SPRITE_IS_FINISHED` |
 | `SPRITE_SET_FRAME(sp, idx)` | Frame manuell setzen |
 | `SPRITE_GET_FRAME(sp)` → INTEGER | aktueller Frame |
 | `SPRITE_SET_FLIP(sp, fx, fy)` | Spiegelung |
 | `SPRITE_SET_SCALE(sp, sx, sy)` | Skalierung (rein visuell) |
-| `SPRITE_TINT(sp, color)` | Farb-Tint (RGB-Multi) |
+| `SPRITE_SET_TINT(sp, color)` | Farb-Tint (RGB-Multi) — bisher `SPRITE_TINT` |
 | `SPRITE_TINT_CLEAR(sp)` | Tint zurück |
 | `SPRITE_UPDATE(sp, dt_ms)` | Position + Animation fortschreiben |
 | `SPRITE_STEP(sp, dt)` | dasselbe mit dem Schritt in Sekunden wie `DELTA()` (ein Wert ab 1 ist ein Fehler) |

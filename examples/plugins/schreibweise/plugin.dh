@@ -70,9 +70,9 @@ FUNCTION wortUm(zeile AS STRING, spalte AS INTEGER) AS TUPLE
 END FUNCTION
 
 FUNCTION zeileVon$(text AS STRING, z AS INTEGER) AS STRING
-    DIM zl AS ARRAY OF STRING : zl = SPLIT$(text, CHR$(10))
+    DIM zl AS ARRAY OF STRING : zl = TEXT_LINES(text)
     IF z < 1 OR z > LEN(zl) THEN RETURN ""
-    RETURN REPLACE$(zl[z - 1], CHR$(13), "")
+    RETURN zl[z - 1]
 END FUNCTION
 
 SUB pruefen()

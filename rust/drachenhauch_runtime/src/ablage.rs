@@ -27,6 +27,14 @@ pub struct Bild {
 static PRIVAT_BILD: Mutex<Option<(u32, u32, Vec<u8>)>> = Mutex::new(None);
 static PRIVAT_DATEIEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
+/// Die private Text-Ablage (`DHRT_CLIPBOARD=privat`) -- auch im Bau ohne
+/// Grafik, damit CLIPBOARD_GET$/_SET dort antworten wie im vollen Bau ohne
+/// Fenster (Bericht 3, B1).
+pub fn private_text() -> Option<&'static std::sync::Mutex<String>> {
+    static ABLAGE: std::sync::OnceLock<Option<std::sync::Mutex<String>>> = std::sync::OnceLock::new();
+    ABLAGE.get_or_init(|| privat().then(|| std::sync::Mutex::new(String::new()))).as_ref()
+}
+
 fn privat() -> bool {
     matches!(crate::umgebung::var("DHRT_CLIPBOARD").as_deref().map(str::trim), Ok("private" | "privat"))
 }

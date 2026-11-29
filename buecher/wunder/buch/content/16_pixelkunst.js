@@ -115,8 +115,8 @@ module.exports = (H) => [
   H.h3("Eine Nummer ohne Farbe"),
 
   H.code(zeilen("kap16/fehler_palette.dh")),
-  H.code(["fehler_palette.dh:5: Laufzeitfehler: Index 3 ausserhalb [0..2] in",
-          "Dimension 1 -- Felder zaehlen ab 0: DIM a[3] hat a[0] bis a[2]"], { out: true }),
+  H.code(["fehler_palette.dh:5: Laufzeitfehler: Index 3 ausserhalb [0..2]",
+          "-- Felder zaehlen ab 0: DIM a[3] hat a[0] bis a[2]"], { out: true }),
 
   H.p("Die Palette hat drei Farben, Nummer 0, 1 und 2. Wer eine neue Nummer einführt, muss auch eine Farbe ans Ende der Palette schreiben — die Übungen tun das jedes Mal. Die Meldung kommt erst, wenn ein Punkt mit dieser Nummer gezeichnet wird; ein Bild, in dem die Nummer nur selten vorkommt, läuft also eine Weile und bricht dann ab."),
 

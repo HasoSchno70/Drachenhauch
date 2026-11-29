@@ -274,16 +274,16 @@ impl Lexer {
 
         if ch == '&' {
             let nxt = self.peek(1);
-            if matches!(nxt, 'H' | 'h' | 'B' | 'b') {
+            if matches!(nxt, 'H' | 'h' | 'B' | 'b' | 'O' | 'o') {
                 return self.scan_hex_or_binary(line, col);
             }
             if matches!(nxt, ' ' | '\t' | '"') {
                 return Err(self.err(
-                    "'&' verbindet hier keine Texte -- das macht +: \"a\" + \"b\" (&H/&B leiten Hex-/Binaerzahlen ein)",
+                    "'&' verbindet hier keine Texte -- das macht +: \"a\" + \"b\" (&H/&O/&B leiten Hex-/Oktal-/Binaerzahlen ein)",
                     line, col));
             }
             return Err(self.err(
-                "Erwartet H oder B nach '&' (Hex-/Binaer-Literal)", line, col));
+                "Erwartet H, O oder B nach '&' (Hex-/Oktal-/Binaer-Literal)", line, col));
         }
 
         if (ch == 'f' || ch == 'F') && self.peek(1) == '"' {
@@ -448,6 +448,13 @@ impl Lexer {
                 return Err(self.err("Hex-Literal &H ohne Ziffern", line, col));
             }
             value = self.radix_i64(&s, 16, "Hex", line, col)?;
+        } else if marker == 'O' || marker == 'o' {
+            // &O wie VAL und ISNUMERIC (bis 2026.54 nur dort, Bericht 3, C3).
+            while matches!(self.peek(0), '0'..='7') { s.push(self.advance()); }
+            if s.is_empty() {
+                return Err(self.err("Oktal-Literal &O ohne Ziffern", line, col));
+            }
+            value = self.radix_i64(&s, 8, "Oktal", line, col)?;
         } else {
             while matches!(self.peek(0), '0' | '1') { s.push(self.advance()); }
             if s.is_empty() {

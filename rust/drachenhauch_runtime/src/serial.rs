@@ -116,7 +116,9 @@ pub fn readline(p: &mut Port) -> Result<String, String> {
     // hier kein Dauerzustand, daher genuegt eine einmalige lossy Dekodierung
     // OHNE Rest fuer den naechsten Aufruf aufzuheben (sonst wuerde ein echt
     // kaputtes letztes Byte vor einem Timeout den naechsten READLINE-Aufruf
-    // unbemerkt verunreinigen).
+    // unbemerkt verunreinigen). Das Zeilenende faellt nach der Regel aller
+    // Zeilenleser weg -- bis 2026.54 kam die Zeile MIT "\r\n" (Bericht 3, F9).
+    crate::kodierung::zeilenende_ab(&mut out);
     Ok(String::from_utf8_lossy(&out).into_owned())
 }
 

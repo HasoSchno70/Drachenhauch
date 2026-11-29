@@ -90,7 +90,9 @@ DIM messSumme AS FLOAT
 DIM messLetzt AS FLOAT
 SUB gueteNachziehen(sh AS INTEGER)
     IF festeStufe >= 0 OR sh < 0 OR sh > 63 THEN RETURN
-    DIM jetzt AS FLOAT : jetzt = GET_TIME()
+    ' gemessen wird an der Wanduhr: GET_TIME geht unter fester Bildzahl
+    ' (DHRT_FRAMES) mit den Bildern, TIMER nicht
+    DIM jetzt AS FLOAT : jetzt = TIMER()
     IF sh <> letzterShader THEN
         letzterShader = sh
         IF stufeJe[sh] < 0 THEN stufeJe[sh] = MAX(0, tiefsteStufe - 1)
@@ -502,8 +504,8 @@ IF tonDa() THEN
     DIM bild AS INTEGER
     DIM fertig AS BOOLEAN
     WHILE NOT fertig AND NOT QUITREQUESTED() AND NOT KEYHIT(KEY_ESCAPE)
-        DIM t0 AS FLOAT : t0 = GET_TIME()
-        WHILE GET_TIME() - t0 < 0.012
+        DIM t0 AS FLOAT : t0 = TIMER()
+        WHILE TIMER() - t0 < 0.012
             IF NOT vorbauen() THEN
                 fertig = TRUE
                 EXIT WHILE

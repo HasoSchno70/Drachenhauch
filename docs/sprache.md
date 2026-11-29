@@ -179,6 +179,9 @@ hex = &HFF                ' Hex (0..F, case-insensitive: &hff)
 DIM bin AS INTEGER
 bin = &B11010110          ' Binaer
 
+DIM okt AS INTEGER
+okt = &O755               ' Oktal (wie VAL("&O755"))
+
 DIM f AS FLOAT
 f = 3.14
 f = 1.5e3                 ' Exponent: 1500.0 (auch 2.5E-3, 1e9)
@@ -281,8 +284,9 @@ DIM x AS XLSX = XLSX_NEW("Blatt")
   eines Felds, das ein Befehl liefert (`IMAGE_LOAD_GIF`), tragen sie.
 - **Freigeben** (`_FREE`, `_CLOSE`, `_STOP`, `_CANCEL`) ist still, auch
   doppelt; nur eine Nummer, die es nie gab, ist ein Fehler. Danach meldet jeder
-  Befehl mit dem Handle „`NAME: das PDF-Handle 0 wurde mit PDF_CLOSE
-  geschlossen`“, eine nie vergebene Nummer „`NAME: ungueltiges PDF-Handle 7`“.
+  Befehl mit dem Handle „`NAME: das PDF-Handle 0 wurde mit PDF_FREE
+  freigegeben`“ (der Freigeber heißt dort immer mit seinem neuen Namen), eine
+  nie vergebene Nummer „`NAME: ungueltiges PDF-Handle 7`“.
 - **Zustandsabfragen** (`NET_IS_CONNECTED`, `SERIAL_IS_OPEN`, `MQTT_IS_CONNECTED`
   …) sagen nach dem Schließen `FALSE`; eine Nummer, die es nie gab, ist auch
   dort ein Fehler.
@@ -1251,8 +1255,11 @@ NEXT
 >
 > **Index-Zugriff ist streng, Slicing klemmt.** Ein direkter Index außerhalb der
 > Grenzen wirft einen Laufzeitfehler (`Index 5 ausserhalb [0..2]`). Ein **Slice**
-> dagegen wird still auf die gültigen Grenzen geklemmt: `arr[0:99]` auf ein
-> 3er-Array liefert ohne Fehler 3 Elemente. (Slicing gibt es nur für 1D-Arrays.)
+> dagegen wird still auf die gültigen Grenzen geklemmt, an beiden Enden:
+> `arr[0:99]` und `arr[-5:99]` auf ein 3er-Array liefern ohne Fehler 3
+> Elemente. (Slicing gibt es nur für 1D-Arrays.) Ein Slice und `ARRAY_FILTER`
+> liefern ein **neues** Feld ab 0 -- seine Plätze entsprechen nicht denen der
+> Quelle; `ARRAY_MAP` und `ARRAY_COPY` behalten die Untergrenze.
 
 **Der Elementtyp gilt auch bei der Zuweisung.** Ein `ARRAY OF INTEGER` landet
 nicht in einem `ARRAY OF STRING` — bei Variablen, Parametern und Rückgabewerten

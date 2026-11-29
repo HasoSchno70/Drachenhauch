@@ -1,0 +1,66 @@
+' Eine Kopie des Repos, wie die Windows-CI sie auscheckt (Bericht 3, A8).
+'
+' Die Windows-Laeufer checken mit `core.autocrlf=true` aus: jede Textdatei
+' ohne `eol=lf`-Regel bekommt dort CRLF. Lokal ist alles LF, und die
+' Windows-CI hat nicht immer OpenGL -- ein Fall, der an CRLF UND an einem
+' Fenster haengt, faellt dann nur an manchen Tagen (2026-11: der Plattformer).
+' Vor einer Fassung laeuft deshalb einmal:
+'
+'   dhrt run tests/pruef/_hilfen/crlf_kopie.dh -- C:/crlf_kopie
+'   cd C:/crlf_kopie
+'   <laufzeit>/dhrt test tests/pruef/fenster tests/pruef/gui tests/pruef/ide tests/pruef/studio tests/pruef/werkzeuge
+'
+' Kopiert wird, was git kennt (`git ls-files --eol`): Binaeres unveraendert,
+' Text mit `eol=lf` unveraendert, jeder andere Text mit CRLF.
+DIM ziel AS STRING : ziel = REPLACE$(ARGPATH$(0), CHR$(92), "/")
+IF ziel = "" THEN
+    EPRINT("Aufruf: dhrt run tests/pruef/_hilfen/crlf_kopie.dh -- <zielordner>")
+    EXIT(2)
+END IF
+DIM wurzel AS STRING : wurzel = REPLACE$(STARTDIR$(), CHR$(92), "/")
+DIM p AS INTEGER : p = PROCESS_START("git", "-C", wurzel, "ls-files", "--eol")
+DIM aus AS STRING : aus = ""
+DIM leer AS INTEGER : leer = 0
+DIM t0 AS INTEGER : t0 = MILLIS()
+WHILE MILLIS() - t0 < 60000 AND leer < 5
+    DIM teil AS STRING : teil = PROCESS_READ$(p)
+    IF teil <> "" THEN
+        aus = aus + teil
+        leer = 0
+    ELSEIF NOT PROCESS_RUNNING(p) THEN
+        leer = leer + 1
+    END IF
+    SLEEP(20)
+WEND
+IF PROCESS_CODE(p) <> 0 THEN
+    EPRINT("git ls-files scheiterte -- ist " + wurzel + " ein Checkout?")
+    EXIT(1)
+END IF
+DIM roh AS INTEGER : roh = 0
+DIM lf AS INTEGER : lf = 0
+DIM crlf AS INTEGER : crlf = 0
+DIM zeile AS STRING
+FOR EACH zeile IN TEXT_LINES(aus)
+    IF zeile = "" THEN CONTINUE
+    ' "i/lf    w/lf    attr/text eol=lf      <TAB>pfad"
+    DIM tab AS INTEGER : tab = INSTR(zeile, CHR$(9))
+    IF tab < 0 THEN CONTINUE
+    DIM kopf AS STRING : kopf = LEFT$(zeile, tab)
+    DIM pfad AS STRING : pfad = MID$(zeile, tab + 1)
+    DIM quelle AS STRING : quelle = wurzel + "/" + pfad
+    IF NOT FILEEXISTS(quelle) THEN CONTINUE
+    DIM nach AS STRING : nach = ziel + "/" + pfad
+    DIM ordner AS STRING : ordner = LEFT$(nach, INSTRREV(nach, "/"))
+    IF NOT FILEEXISTS(ordner) THEN MKDIR(ordner)
+    IF INSTR(kopf, "i/-text") >= 0 OR INSTR(kopf, "eol=lf") >= 0 OR INSTR(kopf, "-text") >= 0 THEN
+        WRITEALL_BYTES(nach, READALL_BYTES(quelle))
+        IF INSTR(kopf, "eol=lf") >= 0 THEN lf = lf + 1 ELSE roh = roh + 1
+    ELSE
+        ' latin1 hin und zurueck laesst jedes Byte, wie es ist (auch eine
+        ' cp1252-Datei); nur die Zeilenenden werden zu CRLF.
+        DIM text AS STRING : text = READALL$(quelle, "latin1")
+        WRITEALL(nach, REPLACE$(REPLACE$(text, CHR$(13) + CHR$(10), CHR$(10)), CHR$(10), CHR$(13) + CHR$(10)), "latin1")
+        crlf = crlf + 1
+    END IF
+NEXT
+PRINT "kopiert nach "; ziel; ": "; crlf; " mit CRLF, "; lf; " mit LF (eol=lf), "; roh; " binaer"

@@ -218,9 +218,9 @@ soll, ein Feld von Bytes, ein Struct. Drei Befehle verbinden `ZEIGER` und
 
 | Befehl | was es tut |
 |---|---|
-| `TEXT_AUS_ZEIGER$(pointer [, wide])` | kopiert den Text hinter einem Zeiger bis zum Nullzeichen (UTF-8; mit `wide` = TRUE `wchar_t`, also UTF-16 unter Windows); 0 ergibt `""` |
-| `BUFFER_AUS_ZEIGER(pointer, length)` | kopiert `length` Bytes hinter einem Zeiger in einen neuen BUFFER; 0 Bytes ergeben einen leeren, ein Nullzeiger mit Länge ist ein Fehler |
-| `BUFFER_ZEIGER(buffer)` | die Adresse der Bytes eines BUFFER, für ein Struct-Feld, das auf einen anderen Puffer zeigt; ein leerer Puffer ergibt 0 |
+| `TEXT_FROM_POINTER$(pointer [, wide])` | kopiert den Text hinter einem Zeiger bis zum Nullzeichen (UTF-8; mit `wide` = TRUE `wchar_t`, also UTF-16 unter Windows); 0 ergibt `""` — bisher `TEXT_AUS_ZEIGER$` |
+| `BUFFER_FROM_POINTER(pointer, length)` | kopiert `length` Bytes hinter einem Zeiger in einen neuen BUFFER; 0 Bytes ergeben einen leeren, ein Nullzeiger mit Länge ist ein Fehler — bisher `BUFFER_AUS_ZEIGER` |
+| `BUFFER_POINTER(buffer)` | die Adresse der Bytes eines BUFFER, für ein Struct-Feld, das auf einen anderen Puffer zeigt; ein leerer Puffer ergibt 0 — bisher `BUFFER_ZEIGER` |
 
 ```basic
 DECLARE FUNCTION malloc LIB "c" (n AS ZEIGER) AS ZEIGER

@@ -69,7 +69,7 @@ IMPORT "tiled"
 | `TILED_TILESET_FIRSTGID(m, idx)` | INTEGER | first GID of this tileset -- this is how you map a GID to its tileset |
 | `TILED_FILL_RECT(m, layer_idx, tx, ty, w, h, gid)` | INTEGER | fill a rectangle with a GID; returns the number of changed tiles |
 | `TILED_REPLACE(m, layer_idx, from_gid, to_gid)` | INTEGER | replace every GID `from_gid` with `to_gid` — swap a tileset without a loop |
-| `TILED_COUNT_GID(m, layer_idx, gid)` | INTEGER | how often does this GID occur in the layer? |
+| `TILED_GID_COUNT(m, layer_idx, gid)` | INTEGER | how often does this GID occur in the layer? — formerly `TILED_COUNT_GID` |
 | `TILED_FLOOD_FILL(m, layer_idx, tx, ty, gid)` | INTEGER | paint bucket: recolour the connected area starting at `(tx,ty)` |
 
 ## Creating and saving maps
@@ -86,7 +86,7 @@ IMPORT "tiled"
 | `TILED_TILE_REMOVE_PROP(m, gid, key$)` | — | remove a property of a tile |
 | `TILED_OBJECT_SET_PROP(m, layer$, idx, key$, value)` | — | set a property of an object |
 | `TILED_OBJECT_REMOVE_PROP(m, layer$, idx, key$)` | — | remove a property of an object |
-| `TILED_REMOVE_OBJECT(m, layer$, idx)` | — | remove an object |
+| `TILED_OBJECT_REMOVE(m, layer$, idx)` | — | remove an object — formerly `TILED_REMOVE_OBJECT` |
 | `TILED_OBJECT_SET_NAME(m, layer$, idx, name$)` | — | rename an object |
 | `TILED_OBJECT_SET_TYPE(m, layer$, idx, type$)` | — | change its type |
 | `TILED_OBJECT_SET_RECT(m, layer$, idx, x, y, w, h)` | — | change position and size |
@@ -184,8 +184,8 @@ typo in the size does not eat up the memory.
 | `TILED_LAYER_RENAME(m, idx, name$)` | — | rename a layer |
 | `TILED_LAYER_VISIBLE(m, idx)` | BOOLEAN | is the layer shown? |
 | `TILED_LAYER_SET_VISIBLE(m, idx, on)` | — | show or hide a layer |
-| `TILED_REMOVE_LAYER(m, idx)` | — | remove a layer |
-| `TILED_MOVE_LAYER(m, from, to)` | — | move a layer to another position |
+| `TILED_LAYER_REMOVE(m, idx)` | — | remove a layer — formerly `TILED_REMOVE_LAYER` |
+| `TILED_LAYER_MOVE(m, from, to)` | — | move a layer to another position — formerly `TILED_MOVE_LAYER` |
 
 Visibility is **not just display** -- Tiled saves it in the file.
 Without `TILED_LAYER_SET_VISIBLE`, a hidden layer therefore could not be saved

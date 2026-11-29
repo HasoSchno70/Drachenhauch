@@ -304,6 +304,19 @@ TRUE
 4.0
 TRUE
 
+=== gentex nimmt w und width
+' Bericht 3, G5: GENTEX_COLOR/CHECKED/GRADIENT/PERLIN hiessen width, height,
+' GENTEX_NOISE/CELLULAR/GRADIENT_BOX/RADIAL w, h -- GENTEX_COLOR(w: 8, ...)
+' war ein Compile-Fehler. Jetzt nimmt jeder beide.
+SCREEN(40, 30, "t")
+DIM a AS IMAGE : a = GENTEX_COLOR(w: 8, h: 4, color: 255)
+DIM b AS IMAGE : b = GENTEX_NOISE(width: 6, height: 3, fraction: 0.5)
+PRINT IMAGEWIDTH(a); "x"; IMAGEHEIGHT(a); " "; IMAGEWIDTH(b); "x"; IMAGEHEIGHT(b)
+--- umgebung
+DHRT_FRAMES=1
+--- erwartet
+8x4 6x3
+
 === ein unbekannter name bleibt ein fehler
 PRINT ROUND(5.678, stellen: 1)
 --- fehler

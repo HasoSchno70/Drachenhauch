@@ -30,11 +30,11 @@ IMPORT "{sammlung}/../_hilfen/dockaufbau.dh"
 --- umgebung
 DHRT_FRAMES=2
 --- erwartet
-projekt: 8 22 224 173 TRUE links
-gliederung: 8 225 224 173 TRUE links
-ausgabe: 8 422 388 178 TRUE unten
-terminal: 0 0 0 0 FALSE unten
-probleme: 404 422 388 178 TRUE unten
+projekt: 8 22 224 173 TRUE left
+gliederung: 8 225 224 173 TRUE left
+ausgabe: 8 422 388 178 TRUE bottom
+terminal: 0 0 0 0 FALSE bottom
+probleme: 404 422 388 178 TRUE bottom
 mitte: 240 0 560 398
 groessen 240 200
 getroffen wird die vordere liste TRUE
@@ -109,7 +109,7 @@ IMPORT "{sammlung}/../_hilfen/dockaufbau.dh"
 --- umgebung
 DHRT_FRAMES=60
 --- erwartet
-probleme rechts 568 22 224 376
+probleme right 568 22 224 376
 ausgabe 8 422 784 178
 mitte 240 0 320 398
 
@@ -141,7 +141,7 @@ IMPORT "{sammlung}/../_hilfen/dockaufbau.dh"
 --- umgebung
 DHRT_FRAMES=60
 --- erwartet
-ausgabe schwebend 471 211 306 197
+ausgabe floating 471 211 306 197
 terminal kommt nach vorn TRUE
 in der schwebenden leiste TRUE
 daneben die mitte TRUE
@@ -174,8 +174,8 @@ IMPORT "{sammlung}/../_hilfen/dockaufbau.dh"
 --- umgebung
 DHRT_FRAMES=60
 --- erwartet
-vorher schwebend
-nachher unten
+vorher floating
+nachher bottom
 
 === die trennlinie zieht den bereich breiter
 IMPORT "hilfe.dh"
@@ -242,9 +242,9 @@ IMPORT "{sammlung}/../_hilfen/dockaufbau.dh"
 DHRT_FRAMES=60
 --- erwartet
 gemeldet probleme;
-jetzt zu FALSE
+jetzt closed FALSE
 ausgabe nimmt den platz 8 422 784 178
-wieder unten 404 422 388 178
+wieder bottom 404 422 388 178
 
 === der stand geht hin und zurueck
 IMPORT "hilfe.dh"
@@ -285,8 +285,8 @@ IMPORT "{sammlung}/../_hilfen/dockaufbau.dh"
 DHRT_FRAMES=2
 --- erwartet
 gleich TRUE
-projekt=links:8 22 224 376 gliederung=schwebend:301 142 258 157 ausgabe=unten:8 422 784 178 terminal=zu:0 0 0 0 probleme=rechts:608 22 184 376
-spaeter angemeldet rechts
+projekt=left:8 22 224 376 gliederung=floating:301 142 258 157 ausgabe=bottom:8 422 784 178 terminal=closed:0 0 0 0 probleme=right:608 22 184 376
+spaeter angemeldet right
 
 === ein fenster als leiste liegt auf ihr und ueber dem gastfenster
 IMPORT "hilfe.dh"

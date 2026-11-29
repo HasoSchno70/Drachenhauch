@@ -54,7 +54,7 @@ IF art = "kreuz" THEN PRINT "geschlossen |"; zu; "|"
 --- system windows
 --- erwartet
 gesendet
-wo fenster nativ TRUE
+wo window nativ TRUE
 
 === ihr kopf ueber einen bereich gezogen dockt sie wieder an
 ' Die Leiste steht als Fenster dort, wo sie schwebte (200, 100 im
@@ -98,7 +98,7 @@ IF art = "kreuz" THEN PRINT "geschlossen |"; zu; "|"
 --- system windows
 --- erwartet
 gesendet
-wo links nativ FALSE
+wo left nativ FALSE
 
 === das kreuz der abgerissenen leiste schliesst sie
 ' WM_CLOSE (16) -- Alt+F4 oder das Kreuz in ihrem Kopf: wie das Kreuz am
@@ -139,7 +139,7 @@ IF art = "kreuz" THEN PRINT "geschlossen |"; zu; "|"
 --- system windows
 --- erwartet
 gesendet
-wo zu nativ FALSE
+wo closed nativ FALSE
 geschlossen |plug|
 
 === der stand merkt sich das eigene fenster
@@ -176,10 +176,10 @@ PRINT "wieder "; GUI_DOCK_WHERE$(w, "plug"); " "; GUI_WINDOW_IS_NATIVE(p)
 DHRT_FRAMES=40
 --- system windows
 --- erwartet
-raus fenster TRUE
+raus window TRUE
 im stand TRUE lage 2
-zurueck rechts FALSE
-wieder fenster TRUE
+zurueck right FALSE
+wieder window TRUE
 
 === ohne echte fenster bleibt die leiste schwebend
 ' Der Rueckfall: wo es keine echten Fenster gibt (Browser, macOS, hier
@@ -201,7 +201,7 @@ DHRT_FRAMES=5
 DHRT_NO_NATIVE_WINDOWS=1
 --- system windows
 --- erwartet
-schwebend
+floating
 
 === eine leiste aus widgets des gastfensters reisst ab
 ' Stufe 3b: die Leiste ist ein Ausschnitt des Gastfensters (GUI_DOCK_ADD).
@@ -271,7 +271,7 @@ PRINT "text |"; GUI_TEXT(tf); "|"
 --- system windows
 --- erwartet
 gesendet
-wo fenster klicks liste 0 haupt 0
+wo window klicks liste 0 haupt 0
 text ||
 
 === ein klick in die teilflaeche trifft den knopf der leiste
@@ -342,7 +342,7 @@ PRINT "text |"; GUI_TEXT(tf); "|"
 --- system windows
 --- erwartet
 gesendet
-wo fenster klicks liste 1 haupt 0
+wo window klicks liste 1 haupt 0
 text ||
 
 === im hauptfenster ist die stelle der abgerissenen leiste frei
@@ -414,7 +414,7 @@ PRINT "text |"; GUI_TEXT(tf); "|"
 --- system windows
 --- erwartet
 gesendet
-wo fenster klicks liste 0 haupt 1
+wo window klicks liste 0 haupt 1
 text ||
 
 === tippen in der teilflaeche
@@ -484,7 +484,7 @@ PRINT "text |"; GUI_TEXT(tf); "|"
 --- system windows
 --- erwartet
 gesendet
-wo fenster klicks liste 0 haupt 0
+wo window klicks liste 0 haupt 0
 text |hi|
 
 === tab bleibt in der teilflaeche
@@ -558,7 +558,7 @@ PRINT "text |"; GUI_TEXT(tf); "|"
 --- system windows
 --- erwartet
 gesendet
-wo fenster klicks liste 1 haupt 0
+wo window klicks liste 1 haupt 0
 text ||
 
 === die teilflaeche zeigt ihre leiste
@@ -638,7 +638,7 @@ PRINT "text |"; GUI_TEXT(tf); "|"
 --- erwartet
 groesse 400x180
 300,100 #FF00FF
-wo fenster klicks liste 0 haupt 0
+wo window klicks liste 0 haupt 0
 text ||
 
 === der kopf der teilflaeche dockt sie wieder an
@@ -711,7 +711,7 @@ PRINT "text |"; GUI_TEXT(tf); "|"
 --- system windows
 --- erwartet
 gesendet
-wo rechts klicks liste 0 haupt 0
+wo right klicks liste 0 haupt 0
 text ||
 
 === ein fremder leser bedient die teilflaeche
@@ -791,7 +791,7 @@ PRINT "text |"; GUI_TEXT(tf); "|"
 --- erwartet
 knopf der leiste TRUE
 ohne das hauptfenster TRUE
-wo fenster klicks liste 1 haupt 0
+wo window klicks liste 1 haupt 0
 text ||
 
 === eine zeichenflaeche in der teilflaeche zeigt, was das programm malt
@@ -865,5 +865,5 @@ PRINT "druck auf der flaeche "; gedrueckt
 --- erwartet
 60,60 #FF0000
 300,150 #18222E
-wo fenster
+wo window
 druck auf der flaeche 48,27

@@ -43,7 +43,7 @@ den CSV schon deckt.
 | `XLSX_FORMAT(x, row, column, pattern$)` | Zahlenformat |
 | `XLSX_COL_WIDTH(x, column, width)` | Spaltenbreite in Zeichen |
 | `XLSX_SAVE(x, path$)` | schreiben |
-| `XLSX_CLOSE(x)` | Speicher freigeben |
+| `XLSX_FREE(x)` | Speicher freigeben — bisher `XLSX_CLOSE` |
 
 **Zeile und Spalte sind 0-basiert** — wie überall in Drachenhauch. Excel
 selbst zählt ab 1 und benennt Spalten mit Buchstaben; `(0, 0)` ist also `A1`,

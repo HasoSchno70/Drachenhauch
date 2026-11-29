@@ -60,8 +60,8 @@ Capability-Abfrage aus dem vollen Protokoll sind nicht dabei.
 | `FIRMATA_I2C_DATA(handle, address [, register])` | ARRAY OF INTEGER | die zuletzt gemeldeten Bytes, leer wenn noch nichts kam |
 | `FIRMATA_I2C_STOP(handle, address)` | — | fortlaufendes Lesen beenden |
 | `FIRMATA_STEPPER_CONFIG(handle, motor, kind$, pin1, pin2 [, pin3, pin4])` | — | Schrittmotor 0..9 einrichten: `treiber` (Schritt + Richtung), `zweidraht`, `dreidraht`, `vierdraht` |
-| `FIRMATA_STEPPER_SPEED(handle, motor, steps_per_s)` | — | Hoechstgeschwindigkeit |
-| `FIRMATA_STEPPER_ACCEL(handle, motor, steps_per_s2)` | — | Beschleunigung, 0 = ohne |
+| `FIRMATA_STEPPER_SET_SPEED(handle, motor, steps_per_s)` | — | Hoechstgeschwindigkeit — bisher `FIRMATA_STEPPER_SPEED` |
+| `FIRMATA_STEPPER_SET_ACCEL(handle, motor, steps_per_s2)` | — | Beschleunigung, 0 = ohne — bisher `FIRMATA_STEPPER_ACCEL` |
 | `FIRMATA_STEPPER_MOVE(handle, motor, steps)` | — | um so viele Schritte fahren, das Vorzeichen ist die Richtung |
 | `FIRMATA_STEPPER_TO(handle, motor, target)` | — | zu einer Lage fahren |
 | `FIRMATA_STEPPER_STOP(handle, motor)` | — | anhalten |

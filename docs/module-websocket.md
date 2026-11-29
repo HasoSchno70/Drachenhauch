@@ -67,7 +67,7 @@ WEND
 | `WS_LISTEN(port [, bind$])` → WS_SERVER | einen Server öffnen; Port 0 = ein freier, `bind$` Vorgabe `"0.0.0.0"` (alle Netze) |
 | `WS_PORT(server)` → INTEGER | der Port des Servers (nach Port 0 der gewählte) |
 | `WS_ACCEPT(server)` → WEBSOCKET | eine wartende Verbindung annehmen, sonst -1; wartet nie. Eine Anfrage, die kein WebSocket will, bekommt 400 und zählt nicht |
-| `WS_STOP(server)` | den Server schließen (angenommene Verbindungen bleiben) |
+| `WS_SERVER_CLOSE(server)` | den Server schließen (angenommene Verbindungen bleiben) — bisher `WS_STOP` |
 | `WS_SEND(ws, data)` → BOOLEAN | eine Nachricht schicken: ein Text als Textnachricht, ein `BUFFER` als binäre. FALSE, wenn die Verbindung zu ist |
 | `WS_NEXT(ws)` → BOOLEAN | die nächste angekommene Nachricht holen; FALSE, wenn keine da ist |
 | `WS_MESSAGE$(ws)` → STRING | die geholte Nachricht als Text |

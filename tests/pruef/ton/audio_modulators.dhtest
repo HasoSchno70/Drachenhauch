@@ -143,7 +143,7 @@ DIM m AS AUDIO_MOD
 m = AUDIO_LFO_NEW("sine", 1.0)
 AUDIO_MODULATE("gitarre", "filter", m, 0.0, 1.0)
 --- fehler
-AUDIO_MODULATE: unbekannter Bus 'gitarre' (sfx, music, master)
+AUDIO_MODULATE: Bus 'gitarre' gibt es nicht -- moeglich sind sfx (effekte/klaenge), music (musik), master (gesamt), speech (sprache)
 
 === all modulation targets are accepted
 IMPORT "audio"
@@ -177,7 +177,7 @@ DIM m AS AUDIO_MOD
 m = AUDIO_TWEENER_NEW(0.0)
 AUDIO_TWEENER_TO(m, 1.0, 10.0, "huepfend")
 --- fehler
-AUDIO_TWEENER_TO: unbekanntes Easing 'huepfend' (linear, in, out, inout)
+AUDIO_TWEENER_TO: Easing 'huepfend' gibt es nicht -- moeglich sind linear, in_quad (in), out_quad (out), inout_quad (inout/in_out), in_cubic, out_cubic, inout_cubic, in_sine, out_sine, inout_sine, in_bounce, out_bounce, inout_bounce, in_elastic, out_elastic, inout_elastic, in_back, out_back, inout_back
 
 === volume modulation produces a tremolo
 IMPORT "audio"
@@ -245,7 +245,7 @@ ok
 IMPORT "audio"
 AUDIO_BUS_PAN("gitarre", 0.0)
 --- fehler
-AUDIO_BUS_PAN: unbekannter Bus 'gitarre' (sfx, music, master)
+AUDIO_BUS_PAN: Bus 'gitarre' gibt es nicht -- moeglich sind sfx (effekte/klaenge), music (musik), master (gesamt), speech (sprache)
 
 === modulation target list names the new targets
 IMPORT "audio"

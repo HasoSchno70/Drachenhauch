@@ -455,10 +455,11 @@ impl Gui {
         let z = self.bau_mut(h, f)?;
         match super::einstellungen::schluessel(f, key, super::einstellungen::LABEL)? {
             "kuerzen" => z.kuerzen = match wert.trim().to_lowercase().as_str() {
-                "" | "0" | "aus" | "none" | "false" => 0, "1" | "ende" | "end" => 1, "2" | "mitte" | "middle" => 2, "3" | "anfang" | "start" => 3,
-                _ => return Err(format!("{}: kuerzen ist aus, ende, mitte oder anfang (0..3) -- nicht '{}'", f, wert)),
+                "" | "0" | "aus" | "off" | "none" | "false" => 0, "1" | "ende" | "end" => 1, "2" | "mitte" | "middle" => 2, "3" | "anfang" | "start" => 3,
+                _ => return Err(format!("{}: ellipsize ist off, end, middle oder start (aus, ende, mitte, anfang; 0..3) -- nicht '{}'", f, wert)),
             },
-            _ => z.auswaehlbar = !matches!(wert.trim(), "" | "0" | "false" | "FALSE"),
+            _ => z.auswaehlbar = crate::argument::schalter_wort(wert).ok_or_else(||
+                format!("{}: selectable ist an oder aus (on/off, ja/nein, true/false, 1/0) -- nicht '{}'", f, wert))?,
         }
         Ok(())
     }

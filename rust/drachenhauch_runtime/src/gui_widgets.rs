@@ -1077,7 +1077,7 @@ impl Gui {
             return Err(format!("{}: das Widget ist kein GUI_LISTBOX", fn_));
         }
         if k < 0 || k as usize >= w.items.len() {
-            return Err(format!("{}: Eintrag {} ausserhalb [0..{}]", fn_, k, w.items.len() as i64 - 1));
+            return Err(crate::argument::index_ausserhalb(fn_, "Eintrag", k, w.items.len()));
         }
         let (wi, _) = Self::dec_widget(h);
         let pos = match liste_ansicht(&w.items, w.list.as_deref()).iter().position(|&x| x == k as usize) {

@@ -27,7 +27,7 @@ FUNCTION auslesen$(p AS INTEGER, grenzeMs AS INTEGER) AS STRING
         SLEEP(30)
     WEND
     IF PROCESS_RUNNING(p) THEN PROCESS_KILL(p)
-    DIM zeilen AS ARRAY OF STRING : zeilen = SPLIT$(REPLACE$(roh, CHR$(13), ""), CHR$(10))
+    DIM zeilen AS ARRAY OF STRING : zeilen = TEXT_LINES(roh)
     DIM aus AS STRING : aus = ""
     DIM i AS INTEGER
     FOR i = 0 TO LEN(zeilen) - 1

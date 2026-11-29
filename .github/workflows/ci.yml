@@ -71,9 +71,10 @@ jobs:
       # die Sorte Abweichung, die man erst bemerkt, wenn sie auseinanderlaeuft.
       #
       # MIT Grafik, nicht ohne: ohne das `graphics`-Feature liefert
-      # `try_graphics` in vm.rs nur `Ok(None)`, SCREEN & Co. gelten dann als
-      # unbekannte Builtins -- die Grafik-Tests wuerden FEHLSCHLAGEN statt zu
-      # ueberspringen.
+      # `try_graphics` in vm.rs nur `Ok(None)`, SCREEN & Co. melden dann
+      # "gibt es in dieser Laufzeit nicht (ohne grafik gebaut)" -- ohne
+      # DHRT_NO_GRAPHICS wuerden die Grafik-Tests hier FEHLSCHLAGEN statt zu
+      # ueberspringen (die Regel steht in `pruefsammlung::nicht_pruefbar`).
       - uses: dtolnay/rust-toolchain@stable
 
       - name: Rust-Abhaengigkeiten cachen
@@ -81,7 +82,8 @@ jobs:
         with:
           workspaces: rust/drachenhauch_runtime
 
-      # --laufzeiten baut die zwei kleinen Laufzeiten mit -- ohne sie
+      # --laufzeiten baut die kleinen Laufzeiten mit (LAUFZEITEN in
+      # rust/build_runtime.py) -- ohne sie
       # uebersprange sich tests/pruef/werkzeugkette/export_schlank.dhtest.
       - name: dhrt bauen (Runtime fuer die Pruefsammlungen)
         run: python rust/build_runtime.py --laufzeiten
@@ -290,5 +292,7 @@ jobs:
       # MAX_PATH -- zwei kaputte Tests (gui.rs, gifschreiber.rs) lagen so
       # unbemerkt herum. Ohne Grafik-Feature, wie die Checks davor; die
       # Grafik-Tests laufen lokal mit CARGO_TARGET_DIR=C:/dht.
+      # Dieselbe Featureliste wie der posix-Bau oben (dort mit tray) und wie
+      # `build_runtime.py --no-graphics`, dazu webcam (Bericht 3, A6).
       - name: cargo test (ohne Grafik)
-        run: cargo test --locked --features "db pg mysql net http smtp pdf physik jit ffi webcam"
+        run: cargo test --locked --features "db pg mysql net http smtp pdf physik jit ffi tray webcam"

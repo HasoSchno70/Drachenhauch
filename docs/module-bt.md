@@ -26,7 +26,7 @@ Auf Windows funktioniert das mit dem eingebauten BT-Stack ab Win 10 — Bluetoot
 | `BT_SCAN(timeout_s)` | STRING (multi-line `addr|name|rssi`), 0..300s | nach Geraeten in Reichweite suchen |
 | `BT_SCAN_MS(timeout_ms)` | ARRAY OF STRING, je Gerät `addr|name|rssi` | dieselbe Suche, die Dauer in Millisekunden, das Ergebnis als Feld |
 | `BT_CONNECT(address$)` | BT_HANDLE | Verbindung zu einem Geraet aufbauen |
-| `BT_DISCONNECT(handle)` | — | Verbindung trennen |
+| `BT_CLOSE(handle)` | — | Verbindung trennen — bisher `BT_DISCONNECT` |
 | `BT_IS_CONNECTED(handle)` | BOOLEAN | steht die Verbindung noch? |
 | `BT_SERVICES(handle)` | STRING (multi-line UUIDs) | welche Dienste bietet das Geraet an? |
 | `BT_SERVICE_UUIDS(handle)` | ARRAY OF STRING | dieselbe Liste als Feld |

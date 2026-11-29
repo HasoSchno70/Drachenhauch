@@ -864,6 +864,9 @@ pub(crate) fn modul_von_builtin(name: &str) -> Option<String> {
 enum ZweitZiel { Alle, Nur(&'static [&'static str]) }
 const DATEI_P: &[&str] = &["appendfile", "file_append", "basename", "path_base", "dirname", "path_dir", "fileexists", "file_exists"];
 const ANZAHL_N: &[&str] = &["left$", "right$", "mid$", "repeat$", "space$", "serial_read", "serial_read_bytes", "usb_read", "usb_read_bytes"];
+/// Die GENTEX-Familie hiess halb `width, height`, halb `w, h` (Bericht 3, G5).
+const GENTEX: &[&str] = &["gentex_color", "gentex_checked", "gentex_gradient", "gentex_perlin",
+    "gentex_cellular", "gentex_gradient_box", "gentex_noise", "gentex_radial"];
 const ZAHL_V: &[&str] = &["abs", "clamp", "clamp01", "flt", "int", "remap", "sign", "sqr", "wrap", "str$"];
 const PARAM_ZWEITNAMEN: &[(&str, &str, ZweitZiel)] = &[
     ("p", "path", ZweitZiel::Alle), ("path", "p", ZweitZiel::Nur(DATEI_P)),
@@ -878,6 +881,8 @@ const PARAM_ZWEITNAMEN: &[(&str, &str, ZweitZiel)] = &[
     ("flag", "on", ZweitZiel::Alle), ("on", "flag", ZweitZiel::Alle),
     ("bind", "bind_addr", ZweitZiel::Alle),
     ("wdg", "widget", ZweitZiel::Alle),
+    ("w", "width", ZweitZiel::Nur(GENTEX)), ("width", "w", ZweitZiel::Nur(GENTEX)),
+    ("h", "height", ZweitZiel::Nur(GENTEX)), ("height", "h", ZweitZiel::Nur(GENTEX)),
     // AUDIO_SFX hiess "atk, sus, dec, vib_d, vib_s" -- "sus" ist dort eine
     // Zeit, bei AUDIO_NOTE ein Pegel (Bericht A8.6); die alten Namen bleiben.
     ("atk", "attack_ms", ZweitZiel::Alle), ("sus", "sustain_ms", ZweitZiel::Alle),
@@ -2274,7 +2279,7 @@ impl Compiler {
         let zeile = self.ctx.cur_line;
         let erwartet = self.erwartet_text(ziel_typ);
         self.warnings.push((zeile, format!(
-            "'{}' ist als {} angesagt, rechts steht {}. Das bricht beim Laufen ab ('Erwartet {}, erhalten {}').{}",
+            "'{}' ist als {} angesagt, rechts steht {}. Das bricht beim Laufen ab ('erwartet {}, erhalten {}').{}",
             ziel, Self::typ_klartext(ziel_typ), Self::typ_klartext(&quelle),
             erwartet, Self::laufzeit_erhalten(&quelle, ziel_typ),
             Self::typ_hinweis(&quelle, ziel_typ))));
@@ -2370,7 +2375,7 @@ impl Compiler {
         let zeile = self.ctx.cur_line;
         let erwartet = self.erwartet_text(&ziel);
         self.warnings.push((zeile, format!(
-            "Diese Funktion ist als {} angesagt, hier steht {} hinter RETURN. Das bricht beim Laufen ab ('Erwartet {}, erhalten {}').{}",
+            "Diese Funktion ist als {} angesagt, hier steht {} hinter RETURN. Das bricht beim Laufen ab ('erwartet {}, erhalten {}').{}",
             Self::typ_klartext(&ziel), Self::typ_klartext(&quelle),
             erwartet, Self::laufzeit_erhalten(&quelle, &ziel),
             Self::typ_hinweis(&quelle, &ziel))));
@@ -2446,7 +2451,7 @@ impl Compiler {
             let Some(quelle) = self.statischer_typ(wert) else { continue };
             if !self.passt_nie(&quelle, ziel_typ) && !Self::ganzzahlfeld_an_float(&quelle, ziel_typ, wert) { continue; }
             raus.push((self.ctx.cur_line, format!(
-                "{}: Parameter '{}' ist als {} angesagt, hier steht {}. Das bricht beim Laufen ab ('Erwartet {}, erhalten {}').{}",
+                "{}: Parameter '{}' ist als {} angesagt, hier steht {}. Das bricht beim Laufen ab ('erwartet {}, erhalten {}').{}",
                 wo, pname, Self::typ_klartext(ziel_typ), Self::typ_klartext(&quelle),
                 self.erwartet_text(ziel_typ), Self::laufzeit_erhalten(&quelle, ziel_typ),
                 Self::typ_hinweis(&quelle, ziel_typ))));

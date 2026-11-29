@@ -139,9 +139,9 @@ fn ruhig_vom_system() -> Option<bool> { None }
 
 fn dunkel_aus_text(v: &str) -> Option<bool> {
     match v.trim().to_lowercase().as_str() {
-        "1" | "ja" | "true" | "dunkel" | "dark" => Some(true),
-        "0" | "nein" | "false" | "hell" | "light" => Some(false),
-        _ => None,
+        "dunkel" | "dark" => Some(true),
+        "hell" | "light" => Some(false),
+        andere => crate::argument::schalter_wort(andere),
     }
 }
 

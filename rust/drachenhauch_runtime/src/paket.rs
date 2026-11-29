@@ -391,12 +391,12 @@ Code, der beim Laufen alles darf, was ein Programm darf.";
 
 /// Dieselbe Hilfe auf Englisch (Bericht 2, D7).
 pub const HILFE_EN: &str = "\
-dhrt paket hole [--erneuern]           fetch everything from paket.json (--erneuern: accept new content)
-dhrt paket hole <source> [--als name]  add a package
-dhrt paket entferne <name>             take a package out again
-dhrt paket liste                       what the project has
-dhrt paket neu [name]                  create a paket.json
-dhrt paket -C <folder> ...             as above, as if standing in <folder>
+dhrt package hole [--erneuern]           fetch everything from paket.json (--erneuern: accept new content)
+dhrt package hole <source> [--als name]  add a package
+dhrt package entferne <name>             take a package out again
+dhrt package liste                       what the project has
+dhrt package neu [name]                  create a paket.json
+dhrt package -C <folder> ...             as above, as if standing in <folder>
 
 Sources: github:user/repo@ref, https://.../paket.zip, https://.../file.dh,
          a local folder or a local ZIP; #folder after it takes only
@@ -416,8 +416,8 @@ pub fn main(args: &[String]) -> ExitCode {
     let mut args = args;
     if args.first().map(String::as_str) == Some("-C") {
         let Some(ordner) = args.get(1) else {
-            eprintln!("dhrt paket: -C braucht einen Ordner");
-            return ExitCode::from(1);
+            eprintln!("{}", crate::meldung::t("dhrt paket: -C braucht einen Ordner"));
+            return ExitCode::from(2);   // falscher Aufruf (Bericht 3, G1)
         };
         if let Err(e) = std::env::set_current_dir(ordner) {
             eprintln!("dhrt paket: {}: {}", ordner, e);

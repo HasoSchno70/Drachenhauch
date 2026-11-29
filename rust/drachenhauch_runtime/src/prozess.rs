@@ -41,9 +41,19 @@ pub struct Prozess {
     stderr: Arc<Mutex<String>>,
     code: Option<i64>,
     was: String,
+    /// Je Lesefaden: hat er das Ende seiner Leitung gesehen?
+    leser_fertig: Vec<Arc<std::sync::atomic::AtomicBool>>,
+    /// Wann das Kind beendet war (fuer die Frist, siehe `laeuft`).
+    beendet_um: Option<std::time::Instant>,
 }
 
-fn sammler<R: Read + Send + 'static>(quelle: R, ziel: Arc<Mutex<String>>) {
+/// Wie lange PROCESS_RUNNING nach dem Ende des Kindes noch auf die Lesefaeden
+/// wartet -- ein Enkel kann die Leitung offen halten, dann kaeme ihr Ende nie.
+const LESER_FRIST: std::time::Duration = std::time::Duration::from_millis(500);
+
+fn sammler<R: Read + Send + 'static>(quelle: R, ziel: Arc<Mutex<String>>) -> Arc<std::sync::atomic::AtomicBool> {
+    let fertig = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let merker = Arc::clone(&fertig);
     std::thread::spawn(move || {
         let mut leser = BufReader::new(quelle);
         let mut zeile = Vec::new();
@@ -57,7 +67,9 @@ fn sammler<R: Read + Send + 'static>(quelle: R, ziel: Arc<Mutex<String>>) {
                 }
             }
         }
+        merker.store(true, std::sync::atomic::Ordering::SeqCst);
     });
+    fertig
 }
 
 /// Der Befehl fuer ein Kind: "dhrt" meint diese Runtime -- so startet die
@@ -135,10 +147,11 @@ impl Prozess {
         let mut kind = cmd.spawn().map_err(|e| format!("PROCESS_START: '{}' laesst sich nicht starten: {}", programm, e))?;
         let stdout = Arc::new(Mutex::new(String::new()));
         let stderr = Arc::new(Mutex::new(String::new()));
-        if let Some(o) = kind.stdout.take() { sammler(o, Arc::clone(&stdout)); }
-        if let Some(e) = kind.stderr.take() { sammler(e, Arc::clone(&stderr)); }
+        let mut leser_fertig = Vec::new();
+        if let Some(o) = kind.stdout.take() { leser_fertig.push(sammler(o, Arc::clone(&stdout))); }
+        if let Some(e) = kind.stderr.take() { leser_fertig.push(sammler(e, Arc::clone(&stderr))); }
         let stdin = kind.stdin.take();
-        Ok(Prozess { kind, stdin, stdout, stderr, code: None, was: programm.to_string() })
+        Ok(Prozess { kind, stdin, stdout, stderr, code: None, was: programm.to_string(), leser_fertig, beendet_um: None })
     }
 
     /// PROCESS_START_DETACHED: losgeloest starten. Keine Leitungen (niemand
@@ -191,14 +204,23 @@ impl Prozess {
     /// sein Dateiende.
     pub fn eingabe_schliessen(&mut self) { self.stdin = None; }
 
-    /// Laeuft es noch? Merkt sich den Rueckgabewert, sobald es endet.
+    /// Laeuft es noch? Merkt sich den Rueckgabewert, sobald es endet. FALSE
+    /// erst, wenn das Kind beendet ist UND seine Ausgabe ganz abgelegt ist
+    /// (beide Lesefaeden am Ende, hoechstens LESER_FRIST lang gewartet) --
+    /// bis 2026.54 war es schon FALSE, waehrend der Lesefaden die letzte
+    /// Zeile noch ablegte, und jeder Aufrufer musste "fuenf leere Abfragen"
+    /// lang weiterlesen (Bericht 3, A10).
     pub fn laeuft(&mut self) -> bool {
-        if self.code.is_some() { return false; }
-        match self.kind.try_wait() {
-            Ok(Some(status)) => { self.code = Some(status.code().map(|c| c as i64).unwrap_or(-1)); false }
-            Ok(None) => true,
-            Err(_) => { self.code = Some(-1); false }
+        if self.code.is_none() {
+            match self.kind.try_wait() {
+                Ok(Some(status)) => self.code = Some(status.code().map(|c| c as i64).unwrap_or(-1)),
+                Ok(None) => return true,
+                Err(_) => self.code = Some(-1),
+            }
+            self.beendet_um = Some(std::time::Instant::now());
         }
+        let fertig = self.leser_fertig.iter().all(|f| f.load(std::sync::atomic::Ordering::SeqCst));
+        !(fertig || self.beendet_um.map_or(true, |t| t.elapsed() >= LESER_FRIST))
     }
 
     /// Rueckgabewert; -1, solange das Programm laeuft (oder ohne Wert endete).
@@ -209,7 +231,10 @@ impl Prozess {
 
     pub fn beenden(&mut self) {
         if self.code.is_none() {
-            if self.laeuft() { baum_beenden(self.kind.id()); }
+            // Das Kind selbst fragen, nicht `laeuft` (das wartet nach dem Ende
+            // noch auf die Lesefaeden) -- ein beendetes Kind hat seine Nummer
+            // vielleicht schon abgegeben.
+            if matches!(self.kind.try_wait(), Ok(None)) { baum_beenden(self.kind.id()); }
             let _ = self.kind.kill();
             let _ = self.kind.wait();
             self.code = Some(-1);
@@ -330,6 +355,26 @@ mod tests {
         assert!(aus.contains("hallo"), "{:?}", aus);
         assert_eq!(p.code(), 0);
         assert!(p.lesen().is_empty(), "zweiter Abruf liefert nichts Neues");
+    }
+
+    /// Bericht 3, A10: ist das Kind beendet, seine Leitung aber noch offen
+    /// (ein Enkel haelt sie), sagt `laeuft` noch TRUE -- die Ausgabe ist ja
+    /// nicht ganz da --, nach der Frist FALSE. Bis 2026.54 sofort FALSE.
+    #[test]
+    fn laeuft_bis_die_ausgabe_da_ist() {
+        let (prog, args): (&str, Vec<String>) = if cfg!(windows) {
+            ("cmd", vec!["/c".into(), "start /b ping -n 3 127.0.0.1".into()])
+        } else {
+            ("sh", vec!["-c".into(), "sleep 2 & exit 0".into()])
+        };
+        let mut p = Prozess::starten(prog, &args).unwrap();
+        let start = std::time::Instant::now();
+        while matches!(p.kind.try_wait(), Ok(None)) && start.elapsed().as_secs() < 20 {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(p.laeuft(), "das Kind ist beendet, die Leitung aber offen -- noch nicht fertig");
+        std::thread::sleep(LESER_FRIST + std::time::Duration::from_millis(100));
+        assert!(!p.laeuft(), "nach der Frist fertig, auch wenn ein Enkel die Leitung haelt");
     }
 
     #[test]

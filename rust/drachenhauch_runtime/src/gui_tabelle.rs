@@ -647,7 +647,7 @@ impl Gui {
         let t = self.tbl_ref(h, fn_)?;
         let n = t.zeilen_zahl() as i64;
         if row < 0 || row >= n {
-            return Err(format!("{}: Zeile {} ausserhalb [0..{}]", fn_, row, n - 1));
+            return Err(crate::argument::index_ausserhalb(fn_, "Zeile", row, n.max(0) as usize));
         }
         let ansicht = match (0..t.ansicht_len()).find(|&r| t.ansicht(r) == Some(row as usize)) {
             Some(r) => r as i32,

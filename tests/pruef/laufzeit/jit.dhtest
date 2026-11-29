@@ -162,6 +162,8 @@ Division durch 0
 jit: 5 Funktionen, 0 Schleifen, 0 Schleifenlaeufe
 
 === kleinste zahl durch minus eins
+' MIN MOD -1 ist 0 (bis 2026.54 ein Ueberlauf-Fehler, Bericht 3, C7); MIN \ -1
+' laeuft wirklich ueber.
 FUNCTION q(a AS INTEGER, b AS INTEGER) AS INTEGER
     RETURN a \ b
 END FUNCTION
@@ -193,7 +195,7 @@ DHRT_JIT=aus
 --- erwartet
 -4611686018427387904 1 9223372036854775807
 Ganzzahl-Ueberlauf bei '\' (INTEGER ist 64-bit; Wertebereich ueberschritten)
-Ganzzahl-Ueberlauf bei 'MOD' (INTEGER ist 64-bit; Wertebereich ueberschritten)
+0
 Ganzzahl-Ueberlauf bei '-' (INTEGER ist 64-bit; Wertebereich ueberschritten)
 
 === kleinste zahl durch minus eins (maschinencode)
@@ -229,7 +231,7 @@ DHRT_JIT_STATS=1
 --- erwartet
 -4611686018427387904 1 9223372036854775807
 Ganzzahl-Ueberlauf bei '\' (INTEGER ist 64-bit; Wertebereich ueberschritten)
-Ganzzahl-Ueberlauf bei 'MOD' (INTEGER ist 64-bit; Wertebereich ueberschritten)
+0
 Ganzzahl-Ueberlauf bei '-' (INTEGER ist 64-bit; Wertebereich ueberschritten)
 --- stderr
 jit: 3 Funktionen, 0 Schleifen, 0 Schleifenlaeufe
@@ -591,6 +593,8 @@ DHRT_JIT_STATS=1
 jit: 4 Funktionen, 0 Schleifen, 0 Schleifenlaeufe
 
 === for am ende des zahlenbereichs
+' Der Schritt hinter i64::MAX liegt hinter jeder Grenze: die Schleife endet
+' (bis 2026.54 ein Ueberlauf-Fehler nach der letzten Runde, Bericht 3, C7).
 FUNCTION bis(n AS INTEGER) AS INTEGER
     DIM i AS INTEGER
     DIM z AS INTEGER
@@ -607,7 +611,7 @@ END TRY
 --- umgebung
 DHRT_JIT=aus
 --- erwartet
-Ganzzahl-Ueberlauf bei '+' (INTEGER ist 64-bit; Wertebereich ueberschritten)
+3
 
 === for am ende des zahlenbereichs (maschinencode)
 FUNCTION bis(n AS INTEGER) AS INTEGER
@@ -627,7 +631,7 @@ END TRY
 DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
-Ganzzahl-Ueberlauf bei '+' (INTEGER ist 64-bit; Wertebereich ueberschritten)
+3
 --- stderr
 jit: 1 Funktionen, 1 Schleifen, 0 Schleifenlaeufe
 jit: 1 mal mitten in einer Schleife ausgestiegen
@@ -1606,7 +1610,7 @@ PRINT s; " "; n
 --- umgebung
 DHRT_JIT=aus
 --- erwartet
-Index 10 ausserhalb [0..9] in Dimension 1 -- Felder zaehlen ab 0: DIM a[10] hat a[0] bis a[9]
+Index 10 ausserhalb [0..9] -- Felder zaehlen ab 0: DIM a[10] hat a[0] bis a[9]
 10 10
 
 === index ausserhalb mitten in der schleife (maschinencode)
@@ -1630,7 +1634,7 @@ PRINT s; " "; n
 DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
-Index 10 ausserhalb [0..9] in Dimension 1 -- Felder zaehlen ab 0: DIM a[10] hat a[0] bis a[9]
+Index 10 ausserhalb [0..9] -- Felder zaehlen ab 0: DIM a[10] hat a[0] bis a[9]
 10 10
 --- stderr
 jit: 0 Funktionen, 2 Schleifen, 1 Schleifenlaeufe
@@ -1771,7 +1775,7 @@ PRINT "nie"
 DHRT_JIT=aus
 --- erwartet
 --- fehler
-Index 5 ausserhalb [0..4] in Dimension 1 -- Felder zaehlen ab 0: DIM a[5] hat a[0] bis a[4]
+Index 5 ausserhalb [0..4] -- Felder zaehlen ab 0: DIM a[5] hat a[0] bis a[4]
 
 === fehler im feld ohne try (maschinencode)
 DIM a[5] AS INTEGER
@@ -1785,7 +1789,7 @@ DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
 --- fehler
-Index 5 ausserhalb [0..4] in Dimension 1 -- Felder zaehlen ab 0: DIM a[5] hat a[0] bis a[4]
+Index 5 ausserhalb [0..4] -- Felder zaehlen ab 0: DIM a[5] hat a[0] bis a[4]
 
 === feld in einer funktion
 FUNCTION summe(n AS INTEGER) AS INTEGER
@@ -2052,7 +2056,7 @@ PRINT zaehler; " "; a[9]; " "; i
 --- umgebung
 DHRT_JIT=aus
 --- erwartet
-Index 10 ausserhalb [0..9] in Dimension 1 -- Felder zaehlen ab 0: DIM a[10] hat a[0] bis a[9]
+Index 10 ausserhalb [0..9] -- Felder zaehlen ab 0: DIM a[10] hat a[0] bis a[9]
 22 20 10
 
 === globaler zaehler und aussteigen (maschinencode)
@@ -2072,7 +2076,7 @@ PRINT zaehler; " "; a[9]; " "; i
 DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
-Index 10 ausserhalb [0..9] in Dimension 1 -- Felder zaehlen ab 0: DIM a[10] hat a[0] bis a[9]
+Index 10 ausserhalb [0..9] -- Felder zaehlen ab 0: DIM a[10] hat a[0] bis a[9]
 22 20 10
 --- stderr
 jit: 0 Funktionen, 1 Schleifen, 0 Schleifenlaeufe
@@ -2094,7 +2098,7 @@ PRINT s; " "; i
 --- umgebung
 DHRT_JIT=aus
 --- erwartet
-Index 4 ausserhalb [0..3] in Dimension 1 -- Felder zaehlen ab 0: DIM a[4] hat a[0] bis a[3]
+Index 4 ausserhalb [0..3] -- Felder zaehlen ab 0: DIM a[4] hat a[0] bis a[3]
 40 4
 
 === feld liest am index ausserhalb (maschinencode)
@@ -2114,7 +2118,7 @@ PRINT s; " "; i
 DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
-Index 4 ausserhalb [0..3] in Dimension 1 -- Felder zaehlen ab 0: DIM a[4] hat a[0] bis a[3]
+Index 4 ausserhalb [0..3] -- Felder zaehlen ab 0: DIM a[4] hat a[0] bis a[3]
 40 4
 --- stderr
 jit: 0 Funktionen, 2 Schleifen, 1 Schleifenlaeufe
@@ -2139,7 +2143,7 @@ PRINT f(10); " "; f(3)
 --- umgebung
 DHRT_JIT=aus
 --- erwartet
-Index 5 ausserhalb [0..4] in Dimension 1 -- Felder zaehlen ab 0: DIM a[5] hat a[0] bis a[4]
+Index 5 ausserhalb [0..4] -- Felder zaehlen ab 0: DIM a[5] hat a[0] bis a[4]
 5062 4040
 
 === aussteigen in einer funktion mit locals (maschinencode)
@@ -2162,7 +2166,7 @@ PRINT f(10); " "; f(3)
 DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
-Index 5 ausserhalb [0..4] in Dimension 1 -- Felder zaehlen ab 0: DIM a[5] hat a[0] bis a[4]
+Index 5 ausserhalb [0..4] -- Felder zaehlen ab 0: DIM a[5] hat a[0] bis a[4]
 5062 4040
 --- stderr
 jit: 0 Funktionen, 1 Schleifen, 1 Schleifenlaeufe
@@ -2959,7 +2963,7 @@ PRINT z; " "; i; " "; k
 --- umgebung
 DHRT_JIT=aus
 --- erwartet
-gefangen: MAPGET: Schluessel 'c' nicht in Map zeile 9
+gefangen: MAPGET: Schluessel 'c' gibt es nicht -- vorher mit MAP_HAS fragen oder MAP_GET_OR nehmen zeile 9
 30 2 c
 
 === fehler eines befehls mitten in der schleife (maschinencode)
@@ -2981,7 +2985,7 @@ PRINT z; " "; i; " "; k
 DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
-gefangen: MAPGET: Schluessel 'c' nicht in Map zeile 9
+gefangen: MAPGET: Schluessel 'c' gibt es nicht -- vorher mit MAP_HAS fragen oder MAP_GET_OR nehmen zeile 9
 30 2 c
 --- stderr
 jit: 0 Funktionen, 1 Schleifen, 0 Schleifenlaeufe
@@ -3036,7 +3040,7 @@ PRINT t
 DHRT_JIT=aus
 --- erwartet
 --- fehler
-Zuweisung an 't': Erwartet STRING, erhalten INTEGER
+Zuweisung an 't': erwartet STRING, erhalten INTEGER
 
 === eine zahl in eine textvariable ist ein fehler (maschinencode)
 DIM w AS TUPLE
@@ -3053,7 +3057,7 @@ DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
 --- fehler
-Zuweisung an 't': Erwartet STRING, erhalten INTEGER
+Zuweisung an 't': erwartet STRING, erhalten INTEGER
 
 === zahlen aus text in getypte variablen
 DIM f AS FLOAT
@@ -3314,7 +3318,7 @@ PRINT n; " "; i; " "; SCENE_DEPTH()
 --- umgebung
 DHRT_JIT=aus
 --- erwartet
-gefangen: SCENE_POP: Stack ist bereits leer zeile 8
+gefangen: SCENE_POP: der Stapel ist leer -- zu jedem SCENE_POP gehoert ein SCENE_PUSH zeile 8
 6 4 0
 
 === befehl einer familie scheitert mitten in der schleife (maschinencode)
@@ -3335,7 +3339,7 @@ PRINT n; " "; i; " "; SCENE_DEPTH()
 DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
-gefangen: SCENE_POP: Stack ist bereits leer zeile 8
+gefangen: SCENE_POP: der Stapel ist leer -- zu jedem SCENE_POP gehoert ein SCENE_PUSH zeile 8
 6 4 0
 --- stderr
 jit: 0 Funktionen, 1 Schleifen, 0 Schleifenlaeufe
@@ -3355,7 +3359,7 @@ PRINT n
 DHRT_JIT=aus
 --- erwartet
 --- fehler
-SCENE_POP: Stack ist bereits leer
+SCENE_POP: der Stapel ist leer -- zu jedem SCENE_POP gehoert ein SCENE_PUSH
 
 === befehl einer familie scheitert ohne try (maschinencode)
 IMPORT "scene"
@@ -3372,7 +3376,7 @@ DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
 --- fehler
-SCENE_POP: Stack ist bereits leer
+SCENE_POP: der Stapel ist leer -- zu jedem SCENE_POP gehoert ein SCENE_PUSH
 
 === timer_update in der schleife bleibt in der vm
 IMPORT "timer"
@@ -4728,6 +4732,8 @@ jit: 0 Funktionen, 3 Schleifen, 0 Schleifenlaeufe
 jit: 3 mal mitten in einer Schleife ausgestiegen
 
 === min und max mit gemischten arten
+' Die Art folgt den Argumenten, nicht dem Gewinner: ist eins eine Kommazahl,
+' ist das Ergebnis FLOAT (bis 2026.54 hing sie am Wert, Bericht 3, C5).
 DIM i AS INTEGER
 DIM s AS STRING
 FOR i = 0 TO 4
@@ -4737,7 +4743,7 @@ PRINT s
 --- umgebung
 DHRT_JIT=aus
 --- erwartet
-0 2;1 2;2 2.0;2.5 3.0;2.5 4.0;
+0.0 2.0;1.0 2.0;2.0 2.0;2.5 3.0;2.5 4.0;
 
 === min und max mit gemischten arten (maschinencode)
 DIM i AS INTEGER
@@ -4750,7 +4756,7 @@ PRINT s
 DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
-0 2;1 2;2 2.0;2.5 3.0;2.5 4.0;
+0.0 2.0;1.0 2.0;2.0 2.0;2.5 3.0;2.5 4.0;
 --- stderr
 jit: 0 Funktionen, 1 Schleifen, 1 Schleifenlaeufe
 
@@ -5399,7 +5405,7 @@ PRINT s; " "; i
 --- umgebung
 DHRT_JIT=aus
 --- erwartet
-gefangen: JSON_GET_INT: Pfad '9' nicht aufloesbar zeile 9
+gefangen: JSON_GET_INT: Pfad '9' gibt es nicht -- vorher mit JSON_HAS fragen zeile 9
 ...... 6
 
 === fehler eines spaet gebundenen befehls (maschinencode)
@@ -5421,7 +5427,7 @@ PRINT s; " "; i
 DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
-gefangen: JSON_GET_INT: Pfad '9' nicht aufloesbar zeile 9
+gefangen: JSON_GET_INT: Pfad '9' gibt es nicht -- vorher mit JSON_HAS fragen zeile 9
 ...... 6
 --- stderr
 jit: 0 Funktionen, 1 Schleifen, 0 Schleifenlaeufe
@@ -5718,7 +5724,7 @@ PRINT i; " "; s
 --- umgebung
 DHRT_JIT=aus
 --- erwartet
-gefangen: Index 4 ausserhalb [0..3] in Dimension 1 -- Felder zaehlen ab 0: DIM a[4] hat a[0] bis a[3]
+gefangen: Index 4 ausserhalb [0..3] -- Felder zaehlen ab 0: DIM a[4] hat a[0] bis a[3]
 4 5
 
 === funktion liest ein globales feld ausserhalb (maschinencode)
@@ -5741,7 +5747,7 @@ PRINT i; " "; s
 DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
-gefangen: Index 4 ausserhalb [0..3] in Dimension 1 -- Felder zaehlen ab 0: DIM a[4] hat a[0] bis a[3]
+gefangen: Index 4 ausserhalb [0..3] -- Felder zaehlen ab 0: DIM a[4] hat a[0] bis a[3]
 4 5
 --- stderr
 jit: 1 Funktionen, 1 Schleifen, 0 Schleifenlaeufe
@@ -6200,7 +6206,7 @@ PRINT i; " "; t
 --- umgebung
 DHRT_JIT=aus
 --- erwartet
-gefangen: Index 3 ausserhalb [0..2] in Dimension 1 -- Felder zaehlen ab 0: DIM a[3] hat a[0] bis a[2]
+gefangen: Index 3 ausserhalb [0..2] -- Felder zaehlen ab 0: DIM a[3] hat a[0] bis a[2]
 3 n0n1n2
 
 === funktion ueber die vm mit laufzeitfehler (maschinencode)
@@ -6223,7 +6229,7 @@ PRINT i; " "; t
 DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
-gefangen: Index 3 ausserhalb [0..2] in Dimension 1 -- Felder zaehlen ab 0: DIM a[3] hat a[0] bis a[2]
+gefangen: Index 3 ausserhalb [0..2] -- Felder zaehlen ab 0: DIM a[3] hat a[0] bis a[2]
 3 n0n1n2
 --- stderr
 jit: 0 Funktionen, 1 Schleifen, 0 Schleifenlaeufe
@@ -7209,7 +7215,7 @@ END TRY
 DHRT_JIT=aus
 --- erwartet
 a,b,c,d,
-gefangen: Zuweisung an 'w': Erwartet STRING, erhalten INTEGER
+gefangen: Zuweisung an 'w': erwartet STRING, erhalten INTEGER
 
 === zahl in ein text-local einer sub (maschinencode)
 SUB rechne(t AS TUPLE)
@@ -7233,7 +7239,7 @@ DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- erwartet
 a,b,c,d,
-gefangen: Zuweisung an 'w': Erwartet STRING, erhalten INTEGER
+gefangen: Zuweisung an 'w': erwartet STRING, erhalten INTEGER
 --- stderr
 jit: 0 Funktionen, 1 Schleifen, 1 Schleifenlaeufe
 jit: 1 mal mitten in einer Schleife ausgestiegen
@@ -8193,7 +8199,7 @@ PRINT s
 --- umgebung
 DHRT_JIT=aus
 --- fehler
-Zuweisung an 'f': Erwartet FORM (oder eine Unterklasse), erhalten AUTO
+Zuweisung an 'f': erwartet FORM (oder eine Unterklasse), erhalten AUTO
 
 === fremde klasse in einer variable der oberklasse (maschinencode)
 CLASS Form
@@ -8222,7 +8228,7 @@ PRINT s
 DHRT_JIT=immer
 DHRT_JIT_STATS=1
 --- fehler
-Zuweisung an 'f': Erwartet FORM (oder eine Unterklasse), erhalten AUTO
+Zuweisung an 'f': erwartet FORM (oder eine Unterklasse), erhalten AUTO
 
 === variable mit fuenf moeglichen klassen
 ' Mehr als vier Klassen (FAMILIE_MAX): der Platz bekommt keine Familie, der

@@ -21,12 +21,12 @@ IMPORT "controller"
 | Function | Returns | Meaning |
 |---|---|---|
 | `CHAR_NEW(x, y, w, h)` | CHAR_CONTROLLER | create a controller -- (x,y) top-left corner, (w,h) size in pixels |
-| `CHAR_X(c)` / `CHAR_Y(c)` | FLOAT | current position |
-| `CHAR_W(c)` / `CHAR_H(c)` | FLOAT | size of the collision box |
-| `CHAR_VX(c)` / `CHAR_VY(c)` | FLOAT | current velocity per axis |
+| `CHAR_GET_X(c)` / `CHAR_GET_Y(c)` | FLOAT | current position — formerly `CHAR_X`, `CHAR_Y` |
+| `CHAR_GET_W(c)` / `CHAR_GET_H(c)` | FLOAT | size of the collision box — formerly `CHAR_W`, `CHAR_H` |
+| `CHAR_GET_VX(c)` / `CHAR_GET_VY(c)` | FLOAT | current velocity per axis — formerly `CHAR_VX`, `CHAR_VY` |
 | `CHAR_ON_GROUND(c)` | BOOLEAN | is the character standing on solid ground? |
 | `CHAR_ON_WALL_LEFT(c)` / `CHAR_ON_WALL_RIGHT(c)` | BOOLEAN | is it touching a wall on the left or right? |
-| `CHAR_FACING(c)` | INTEGER (-1 = left, +1 = right) | facing direction -- for mirroring the sprite |
+| `CHAR_GET_FACING(c)` | INTEGER (-1 = left, +1 = right) | facing direction -- for mirroring the sprite — formerly `CHAR_FACING` |
 
 ### Per-frame input + update
 

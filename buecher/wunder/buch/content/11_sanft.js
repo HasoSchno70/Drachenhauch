@@ -88,11 +88,14 @@ module.exports = (H) => [
   H.h3("Ein vertippter Kurvenname"),
 
   H.code(zeilen("kap11/fehler_kurve.dh")),
-  H.code(["fehler_kurve.dh:3: Laufzeitfehler: TWEEN_NEW: unbekanntes",
-          "easing 'out_bonce'. Meintest du out_bounce, inout_bounce, out_back?",
-          "Alle Kurven nennt TWEEN_EASINGS()"], { out: true }),
+  H.code(["fehler_kurve.dh:3: Laufzeitfehler: TWEEN_NEW: Easing 'out_bonce'",
+          "gibt es nicht -- moeglich sind linear, in_quad (in), out_quad (out),",
+          "inout_quad (inout/in_out), in_cubic, out_cubic, inout_cubic, in_sine,",
+          "out_sine, inout_sine, in_bounce, out_bounce, inout_bounce, in_elastic,",
+          "out_elastic, inout_elastic, in_back, out_back, inout_back Meintest du",
+          "out_bounce, inout_bounce, out_back?"], { out: true }),
 
-  H.p("Kurven sind Namen in einer Zeichenkette, und eine Zeichenkette prüft Drachenhauch erst, wenn die Zeile läuft. Die Meldung schlägt die nächsten Namen vor. (Bis zur Fassung 2026.52 sagte sie nur „unbekanntes easing“ — ohne Vorschlag, und die Liste der Namen musste man im Handbuch suchen. Und eine eigene Funktion statt eines Namens ging gar nicht. Beides ist beim Schreiben dieses Kapitels entstanden.)"),
+  H.p("Kurven sind Namen in einer Zeichenkette, und eine Zeichenkette prüft Drachenhauch erst, wenn die Zeile läuft. Die Meldung zählt alle Kurven auf und schlägt die nächsten Namen vor. (Bis zur Fassung 2026.52 sagte sie nur „unbekanntes easing“ — ohne Vorschlag, und die Liste der Namen musste man im Handbuch suchen. Und eine eigene Funktion statt eines Namens ging gar nicht. Beides ist beim Schreiben dieses Kapitels entstanden.)"),
 
   H.h3("Eine Kurve mit zwei Werten"),
 

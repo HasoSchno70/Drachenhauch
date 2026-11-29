@@ -25,7 +25,7 @@ Es gibt zwei Sorten, beide mit demselben Handle-Typ `AUDIO_MOD`:
 | `AUDIO_TWEENER_NEW([start_value])` | AUDIO_MOD | Modulator, der auf Kommando zu einem Ziel fährt |
 | `AUDIO_TWEENER_TO(mod, target [, duration_ms [, easing$]])` | — | dorthin fahren (`linear`, `in`, `out`, `inout`) |
 | `AUDIO_MODULATE(bus$, target$, mod, min, max)` | — | Modulator an einen Bus-Parameter binden; sein Bereich wird auf `min..max` abgebildet |
-| `AUDIO_MOD_REMOVE(mod)` | — | Modulator freigeben — der Parameter kehrt zu seinem festen Wert zurück |
+| `AUDIO_MOD_FREE(mod)` | — | Modulator freigeben — der Parameter kehrt zu seinem festen Wert zurück — bisher `AUDIO_MOD_REMOVE` |
 
 ## LFO
 

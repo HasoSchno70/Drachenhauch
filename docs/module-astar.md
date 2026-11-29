@@ -20,7 +20,7 @@ IMPORT "astar"
 | `ASTAR_SET_HEURISTIC(g, name$)` | `"manhattan"` \| `"euclid"` \| `"chebyshev"` |
 | `ASTAR_SET_DIAGONAL_COST(g, cost)` | Default `√2` ≈ 1.414 |
 | `ASTAR_FIND(g, sx, sy, ex, ey)` | BOOLEAN — `TRUE` wenn Pfad gefunden |
-| `ASTAR_PATH_LEN(g)` | INTEGER — `0` wenn kein Pfad |
+| `ASTAR_PATH_COUNT(g)` | INTEGER — `0` wenn kein Pfad — bisher `ASTAR_PATH_LEN` |
 | `ASTAR_PATH_X(g, idx)` / `ASTAR_PATH_Y(g, idx)` | INTEGER — Kachel-Koordinate des Wegpunkts (0 = Start) |
 | `ASTAR_PATH_COST(g)` | FLOAT — Gesamtkosten |
 | `ASTAR_CLEAR_PATH(g)` | nur Pfad-Daten löschen, Walls bleiben |

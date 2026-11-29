@@ -1,0 +1,41 @@
+' Ja/Nein-Fragen an ein Handle (Bericht 3, D9): geschlossen ist FALSE, eine
+' Nummer, die es nie gab, ein Fehler -- dieselbe Regel fuer jede Art (Bericht
+' 2, A5, galt bis 2026.54 nur fuer Netz und Geraete). Und Grabsteine nennen
+' den Freigeber, wie ein neues Programm ihn schreibt (D11).
+' Format: docs/werkzeuge.md.
+
+=== process_running nach dem schliessen ist false
+DIM p AS INTEGER = PROCESS_START("dhrt", "--version")
+DIM t AS INTEGER = MILLIS()
+WHILE PROCESS_RUNNING(p) AND MILLIS() - t < 20000
+    SLEEP(20)
+WEND
+PROCESS_CLOSE(p)
+PRINT "geschlossen "; PROCESS_RUNNING(p)
+TRY : PRINT PROCESS_RUNNING(999) : CATCH e : PRINT e : END TRY
+--- erwartet
+geschlossen FALSE
+PROCESS_RUNNING: ungueltiges PROCESS-Handle 999
+
+=== timer_active einer nie vergebenen nummer ist ein fehler
+IMPORT "timer"
+SUB nix()
+END SUB
+DIM t AS INTEGER = TIMER_AFTER(60000, nix)
+PRINT TIMER_ACTIVE(t)
+TIMER_CANCEL(t)
+PRINT TIMER_ACTIVE(t)
+TRY : PRINT TIMER_ACTIVE(999) : CATCH e : PRINT e : END TRY
+--- erwartet
+TRUE
+FALSE
+TIMER_ACTIVE: ungueltiges TIMER_HANDLE 999
+
+=== der grabstein nennt den neuen freigeber
+' Bis 2026.54: „das PDF-Handle 0 wurde mit PDF_CLOSE geschlossen“ nach PDF_FREE.
+IMPORT "pdf"
+DIM p AS PDF = PDF_NEW("a4")
+PDF_FREE(p)
+TRY : PDF_TEXT(p, 10, 10, "x") : CATCH e : PRINT e : END TRY
+--- erwartet
+PDF_TEXT: das PDF-Handle 0 wurde mit PDF_FREE freigegeben

@@ -124,19 +124,26 @@ das DIM von 'feld' ist noch nicht gelaufen
 DIM a AS ARRAY OF INTEGER
 a = "nein"
 --- fehler
-Erwartet
+Zuweisung an 'a': erwartet ARRAY OF INTEGER, erhalten STRING
 
 === ein globales feld ist so schnell wie ein lokales
 ' Vorher 165 gegen 75 ms je Million Zugriffe. Die Grenze laesst Luft fuer
-' Streuung und faellt beim Weg ueber den Namen trotzdem.
+' Streuung und faellt beim Weg ueber den Namen trotzdem. Verglichen wird das
+' Beste aus drei Laeufen je Seite: eine einzelne Messung kann der Planer
+' unterbrechen, wenn `dhrt test` acht Faelle nebeneinander faehrt (bis
+' 2026.54 je eine Messung, Bericht 3, A11).
 DIM g[1000] AS INTEGER
 DIM i AS INTEGER
 DIM t AS INTEGER
-t = MILLIS()
-FOR i = 0 TO 999999
-    g[i MOD 1000] = g[i MOD 1000] + 1
+DIM r AS INTEGER
+DIM global_ms AS INTEGER : global_ms = 1000000
+FOR r = 1 TO 3
+    t = MILLIS()
+    FOR i = 0 TO 999999
+        g[i MOD 1000] = g[i MOD 1000] + 1
+    NEXT
+    global_ms = MIN(global_ms, MILLIS() - t)
 NEXT
-DIM global_ms AS INTEGER : global_ms = MILLIS() - t
 FUNCTION lokal() AS INTEGER
     DIM f[1000] AS INTEGER
     DIM k AS INTEGER
@@ -146,7 +153,7 @@ FUNCTION lokal() AS INTEGER
     NEXT
     RETURN MILLIS() - t0
 END FUNCTION
-DIM lokal_ms AS INTEGER : lokal_ms = lokal()
+DIM lokal_ms AS INTEGER : lokal_ms = MIN(lokal(), lokal(), lokal())
 PRINT g[5]; " "; global_ms < lokal_ms * 3 / 2 + 15
 --- erwartet
-1000 TRUE
+3000 TRUE

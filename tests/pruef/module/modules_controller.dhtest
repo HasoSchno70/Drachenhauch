@@ -159,6 +159,31 @@ TRUE
 -6.0
 FALSE
 
+=== jump from ground mit 0 und 1 als schalter
+' Bericht 3, F7: CHAR_SET_INPUT/CHAR_SET_VARIABLE_JUMP nahmen nur TRUE/FALSE,
+' jeder andere Schalter auch 0/1.
+IMPORT "tiled"
+IMPORT "tile_collide"
+IMPORT "controller"
+DIM m AS TILED_MAP
+m = TILED_LOAD("level.json")
+DIM c AS CHAR_CONTROLLER
+c = CHAR_NEW(50.0, 104.0, 8.0, 8.0)
+CHAR_SET_INPUT(c, 0, 0, 0)
+CHAR_UPDATE(c, m, 0)
+PRINT CHAR_ON_GROUND(c)
+CHAR_SET_VARIABLE_JUMP(c, 1)
+CHAR_SET_INPUT(c, 0, 1, 1)
+CHAR_UPDATE(c, m, 0)
+PRINT CHAR_VY(c)
+PRINT CHAR_ON_GROUND(c)
+--- datei level.json
+{"type": "map", "width": 10, "height": 8, "tilewidth": 16, "tileheight": 16, "tilesets": [{"firstgid": 1, "name": "t", "tilewidth": 16, "tileheight": 16, "columns": 1, "image": "x.png", "imagewidth": 16, "imageheight": 16, "tiles": [{"id": 0, "properties": [{"name": "solid", "type": "bool", "value": true}]}]}], "layers": [{"type": "tilelayer", "name": "ground", "width": 10, "height": 8, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}]}
+--- erwartet
+TRUE
+-6.0
+FALSE
+
 === jump no ground no action
 IMPORT "tiled"
 IMPORT "tile_collide"

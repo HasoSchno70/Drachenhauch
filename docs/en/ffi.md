@@ -218,9 +218,9 @@ an array of bytes, a struct. Three commands connect `ZEIGER` and
 
 | Command | what it does |
 |---|---|
-| `TEXT_AUS_ZEIGER$(pointer [, wide])` | copies the text behind a pointer up to the null character (UTF-8; with `wide` (wide) = TRUE `wchar_t`, i.e. UTF-16 on Windows); 0 gives `""` |
-| `BUFFER_AUS_ZEIGER(pointer, length)` | copies `length` (length) bytes behind a pointer into a new BUFFER; 0 bytes give an empty one, a null pointer with a length is an error |
-| `BUFFER_ZEIGER(buffer)` | the address of the bytes of a BUFFER, for a struct field that points to another buffer; an empty buffer gives 0 |
+| `TEXT_FROM_POINTER$(pointer [, wide])` | copies the text behind a pointer up to the null character (UTF-8; with `wide` (wide) = TRUE `wchar_t`, i.e. UTF-16 on Windows); 0 gives `""` — formerly `TEXT_AUS_ZEIGER$` |
+| `BUFFER_FROM_POINTER(pointer, length)` | copies `length` (length) bytes behind a pointer into a new BUFFER; 0 bytes give an empty one, a null pointer with a length is an error — formerly `BUFFER_AUS_ZEIGER` |
+| `BUFFER_POINTER(buffer)` | the address of the bytes of a BUFFER, for a struct field that points to another buffer; an empty buffer gives 0 — formerly `BUFFER_ZEIGER` |
 
 ```basic
 DECLARE FUNCTION malloc LIB "c" (n AS ZEIGER) AS ZEIGER

@@ -16,8 +16,8 @@ IMPORT "input"
 | `INPUT_UNBIND(action)` | — | Action loeschen |
 | `INPUT_RESET()` | — | Alle Bindings + State leeren |
 | `INPUT_UPDATE()` | — | Frame-Snapshot (Pflicht jeden Frame, pollt auch Gamepads) |
-| `INPUT_HELD(action)` | BOOLEAN | Aktuell gedrueckt |
-| `INPUT_PRESSED(action)` | BOOLEAN | Edge: gerade JETZT gedrueckt |
+| `INPUT_DOWN(action)` | BOOLEAN | Aktuell gedrueckt — bisher `INPUT_HELD` |
+| `INPUT_HIT(action)` | BOOLEAN | Edge: gerade JETZT gedrueckt — bisher `INPUT_PRESSED` |
 | `INPUT_RELEASED(action)` | BOOLEAN | Edge: gerade losgelassen |
 | `INPUT_AXIS(neg_action, pos_action)` | INTEGER | `-1 / 0 / 1` als virtuelle Achse |
 | `INPUT_BOUND(action)` | BOOLEAN | Ist die Action registriert? |

@@ -22,7 +22,7 @@ Nothing has to be installed on the user's machine.
 | `VIDEO_PAUSE(video)` | pause, the frame stays where it is |
 | `VIDEO_STOP(video)` | stop and go back to the start |
 | `VIDEO_SEEK(video, seconds)` | jump to a position (clamped to the duration) |
-| `VIDEO_LOOP(video, on)` | start over at the end instead of stopping |
+| `VIDEO_SET_LOOP(video, on)` | start over at the end instead of stopping — formerly `VIDEO_LOOP` |
 | `VIDEO_UPDATE(video)` | advance the video's clock by `DELTA()` without drawing |
 | `VIDEO_DRAW(video, x, y [, width, height])` | advance and draw the current frame |
 | `VIDEO_PLAYING(video)` | is it playing right now? |
@@ -81,7 +81,8 @@ intro that went black afterwards would flash at the transition.
   `VIDEO_SEEK` backwards and looping therefore take a moment with long videos.
   Forwards it continues frame by frame.
 - Not in the web build (`dhrt` as WebAssembly) and not in a build without the
-  feature `video` -- there the commands are unknown.
+  feature `video` -- there every command reports "does not exist in this
+  runtime (built without video)".
 - H.264 is encumbered by patents. Cisco only covers the licence fees for the
   ready-made openh264 libraries that Cisco distributes itself; this runtime
   compiles openh264 from source. If you sell a program with videos or

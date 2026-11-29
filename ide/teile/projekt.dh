@@ -570,7 +570,7 @@ SUB pakFuellen()
         RETURN
     END TRY
     DIM z AS STRING
-    FOR EACH z IN SPLIT$(REPLACE$(roh, CHR$(13), ""), CHR$(10))
+    FOR EACH z IN TEXT_LINES(roh)
         IF TRIM$(z) = "" OR LEFT$(z, 4) = "hier" THEN CONTINUE
         DIM t AS ARRAY OF STRING : t = SPLIT$(z, "  ")
         IF LEN(t) < 3 THEN CONTINUE

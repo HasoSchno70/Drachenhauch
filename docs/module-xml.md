@@ -33,7 +33,7 @@ text = "<name>" + XML_ESCAPE$(kunde) + "</name>"
 | `XML_ATTR$(k, name$[, default$])` → STRING | ein Attribut |
 | `XML_HAS(k, path$)` → BOOLEAN | gibt es den Pfad? |
 | `XML_FIND(k, path$)` → XML_HANDLE | dorthin springen |
-| `XML_COUNT(k, path$)` → INTEGER | wie viele gleichnamige? |
+| `XML_NAME_COUNT(k, path$)` → INTEGER | wie viele gleichnamige? — bisher `XML_COUNT` |
 | `XML_AT(k, path$, i)` → XML_HANDLE | der i-te davon (0-basiert) |
 | `XML_CHILD_COUNT(k)` / `XML_CHILD(k, i)` | einen unbekannten Baum durchlaufen |
 | `XML_ATTR_NAMES(k)` → ARRAY OF STRING | alle Attributnamen |

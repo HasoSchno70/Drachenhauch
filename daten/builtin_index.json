@@ -203,7 +203,7 @@
   },
   {
    "name": "ARRAY_SUM",
-   "signature": "ARRAY_SUM(arr) AS INTEGER/FLOAT",
+   "signature": "ARRAY_SUM(arr)",
    "module": "core"
   },
   {
@@ -1767,6 +1767,11 @@
    "module": "chart"
   },
   {
+   "name": "CHART_GET_BOUNDS",
+   "signature": "CHART_GET_BOUNDS(chart) AS ARRAY OF INTEGER",
+   "module": "chart"
+  },
+  {
    "name": "CHART_CLEAR",
    "signature": "CHART_CLEAR(chart)",
    "module": "chart"
@@ -2359,6 +2364,11 @@
   {
    "name": "TEXT_COUNT",
    "signature": "TEXT_COUNT(text$, part$) AS INTEGER",
+   "module": "core"
+  },
+  {
+   "name": "TEXT_LINES",
+   "signature": "TEXT_LINES(text) AS ARRAY OF STRING",
    "module": "core"
   },
   {
@@ -6658,12 +6668,17 @@
   },
   {
    "name": "GUI_TEXTAREA_LINE_COLORS",
-   "signature": "GUI_TEXTAREA_LINE_COLORS(ta: GUI_WIDGET, lines, colors)",
+   "signature": "GUI_TEXTAREA_LINE_COLORS(ta: GUI_WIDGET, lines, colors, opacity = 0.25)",
    "module": "gui"
   },
   {
    "name": "GUI_TEXTAREA_LINE_COLORS_GET",
    "signature": "GUI_TEXTAREA_LINE_COLORS_GET(ta: GUI_WIDGET)",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_TEXTAREA_LINE_COLOR_GET",
+   "signature": "GUI_TEXTAREA_LINE_COLOR_GET(ta: GUI_WIDGET, line) AS INTEGER",
    "module": "gui"
   },
   {
@@ -7944,7 +7959,7 @@
   {
    "name": "IMAGE_FREE",
    "signature": "IMAGE_FREE(image: IMAGE)",
-   "module": "imgfx"
+   "module": "core"
   },
   {
    "name": "IMAGE_GRADIENT",
@@ -8878,7 +8893,7 @@
   },
   {
    "name": "MAT4_IDENTITY",
-   "signature": "MAT4_IDENTITY()",
+   "signature": "MAT4_IDENTITY() AS MAT4",
    "module": "m3d"
   },
   {
@@ -10753,7 +10768,7 @@
   },
   {
    "name": "QUAT_NEW",
-   "signature": "QUAT_NEW(x, y, z, w)",
+   "signature": "QUAT_NEW(x, y, z, w) AS QUAT",
    "module": "m3d"
   },
   {
@@ -11148,7 +11163,7 @@
   },
   {
    "name": "ROUND",
-   "signature": "ROUND(x[, digits]) AS FLOAT",
+   "signature": "ROUND(x[, digits])",
    "module": "core"
   },
   {
@@ -12848,7 +12863,7 @@
   },
   {
    "name": "TRYVAL",
-   "signature": "TRYVAL(s, default) AS INTEGER/FLOAT",
+   "signature": "TRYVAL(s, default)",
    "module": "core"
   },
   {
@@ -13168,7 +13183,7 @@
   },
   {
    "name": "VEC2_NEW",
-   "signature": "VEC2_NEW(x: NUMBER, y: NUMBER)",
+   "signature": "VEC2_NEW(x: NUMBER, y: NUMBER) AS VEC2",
    "module": "vec2"
   },
   {
@@ -13238,7 +13253,7 @@
   },
   {
    "name": "VEC3_NEW",
-   "signature": "VEC3_NEW(x, y, z)",
+   "signature": "VEC3_NEW(x, y, z) AS VEC3",
    "module": "m3d"
   },
   {
@@ -13308,7 +13323,7 @@
   },
   {
    "name": "VEC4_NEW",
-   "signature": "VEC4_NEW(x, y, z, w)",
+   "signature": "VEC4_NEW(x, y, z, w) AS VEC4",
    "module": "m3d"
   },
   {

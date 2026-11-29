@@ -61,7 +61,7 @@ and guide lines. Anyone who needs the same shape often uses a model (see below).
 
 | Function | Returns | Meaning |
 |---|---|---|
-| `LOADMODEL(path$)` | INTEGER | load a model from a file (OBJ, GLTF, IQM …); a missing or unreadable file is an error |
+| `MODEL_LOAD(path$)` | INTEGER | load a model from a file (OBJ, GLTF, IQM …); a missing or unreadable file is an error — formerly `LOADMODEL` |
 | `MODEL_FREE(model)` | — | release the model (meshes and graphics memory) — the handle is invalid at once, whatever this frame already drew with it still appears at `FLIP`; releasing twice is silent |
 | `MESH_CUBE(width, height, depth)` | INTEGER | box as a model — without a file |
 | `MESH_SPHERE(radius, rings, segments)` | INTEGER | sphere; more rings and segments = rounder and more expensive |
@@ -80,7 +80,7 @@ and guide lines. Anyone who needs the same shape often uses a model (see below).
 | `MODEL_MATRIX_WIRES(handle, mat [, color])` | — | wireframe with a world matrix from `m3d`, the counterpart of `MODEL_MATRIX` -- for rotated bodies (physics, bones); `MODEL_WIRES` only knows position and size. Every triangle is drawn, so a cube shows its diagonals -- for its 12 edges use `CUBE_MATRIX_WIRES`. If the wireframe lies exactly on the faces it looks dashed -- then scale the matrix half a percent larger |
 | `MODEL_BBOX(model)` | TUPLE | bounding box `(min_x, min_y, min_z, max_x, max_y, max_z)` in the model's own coordinates (without the position and scale used when drawing) — for collisions and for standing a model on the ground |
 | `MODEL_SAVE(model, path$)` | — | write all parts of the model as Wavefront OBJ (`.obj`) — keep editing a maze from `MESH_CUBICMAP` or a terrain in Blender, bring it back with `LOADMODEL`. Without material, texture and animation; the texture coordinates are written so that they are the right way round again after `LOADMODEL` |
-| `MODEL_TEXTURE(model, image)` | — | apply an image as the surface |
+| `MODEL_SET_TEXTURE(model, image)` | — | apply an image as the surface — formerly `MODEL_TEXTURE` |
 | `MODEL_TEXTURE_NORMAL(model, image)` | — | normal map for surface structure (only works with `MODEL_LIT`) |
 
 ### Animated models (skeleton)
@@ -99,7 +99,7 @@ and guide lines. Anyone who needs the same shape often uses a model (see below).
 
 | Function | Returns | Meaning |
 |---|---|---|
-| `LIGHT_ENABLE()` | — | switch lighting on (once; there is no counterpart for switching it off) |
+| `LIGHTING_ENABLE()` | — | switch lighting on (once; there is no counterpart for switching it off) — formerly `LIGHT_ENABLE` |
 | `LIGHT_AMBIENT(color, strength)` | — | base brightness, so that shadow sides do not sink into black |
 | `LIGHT_DIRECTIONAL(x, y, z, color)` | INTEGER | light from one direction, like the sun — returns the light number |
 | `LIGHT_POINT(x, y, z, color)` | INTEGER | light from a point, like a lamp; weaker with distance: about half as bright at 4 units, a fifth at 10 (up to 2026.52 it fell off with 1/d² and was almost dark at 4 units already) |

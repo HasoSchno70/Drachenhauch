@@ -222,6 +222,48 @@ pub fn erkennen(bytes: &[u8]) -> &'static str {
 /// Excel schreibt es, und ohne dieses Abschneiden heisst die erste Spalte
 /// fuer immer `\u{feff}Name`. Stand vorher nur in `CSV_LOAD`; jetzt gilt es
 /// fuer jeden Textleser, denn dieselbe Datei liest man mal so und mal so.
+/// Die Zeilenregel fuer alle Zeilenleser (READLINE, READLINES, TEXT_LINES,
+/// SERIAL_READLINE, INPUT): eine Zeile endet an `\n` und verliert genau EIN
+/// `\r` davor. Bis 2026.54 gab es fuenf Regeln -- READLINE schnitt jedes
+/// `\r` am Ende ab, SERIAL_READLINE keins (Bericht 3, F9). Ein `\r` mitten in
+/// der Zeile oder am Ende ohne `\n` bleibt.
+pub fn zeilenende_ab(roh: &mut Vec<u8>) {
+    if roh.last() == Some(&b'\n') {
+        roh.pop();
+        if roh.last() == Some(&b'\r') { roh.pop(); }
+    }
+}
+
+/// Dasselbe fuer Text.
+pub fn zeilenende_ab_text(z: &mut String) {
+    if z.ends_with('\n') {
+        z.pop();
+        if z.ends_with('\r') { z.pop(); }
+    }
+}
+
+/// Text in Zeilen nach derselben Regel (TEXT_LINES, READLINES): ein
+/// Zeilenende am Schluss macht keine leere Zeile mehr.
+pub fn zeilen(text: &str) -> Vec<String> {
+    // `str::lines` trennt an `\n` und nimmt genau ein `\r` davor mit.
+    text.lines().map(str::to_string).collect()
+}
+
+#[cfg(test)]
+mod zeilen_tests {
+    #[test]
+    fn eine_regel_fuer_jedes_zeilenende() {
+        let t = "eins\r\ndrei\r\r\nvier\rfuenf\r\n\r\n";
+        assert_eq!(super::zeilen(t), vec!["eins", "drei\r", "vier\rfuenf", ""]);
+        let mut b = b"drei\r\r\n".to_vec();
+        super::zeilenende_ab(&mut b);
+        assert_eq!(b, b"drei\r");
+        let mut s = String::from("x\r");
+        super::zeilenende_ab_text(&mut s);
+        assert_eq!(s, "x\r");
+    }
+}
+
 pub fn ohne_bom(s: String) -> String {
     match s.strip_prefix('\u{feff}') {
         Some(rest) => rest.to_string(),

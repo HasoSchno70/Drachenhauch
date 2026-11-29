@@ -75,9 +75,25 @@ pub(crate) fn int(v: &Value, fn_: &str, nr: Option<usize>) -> R<i64> {
     }
 }
 
+/// Ein Index oder eine Groesse eines Feldes: nur INTEGER, auch 2.0 nicht --
+/// wie `a[4 / 2]`, das schon immer ein Fehler war. Bis 2026.54 nahmen
+/// ARRAY_REMOVE_AT, ARRAY_INSERT, REDIM und DIMSIZE eine glatte Kommazahl
+/// (Bericht 3, C6: eine Regel je Rolle; Stellen und Anzahlen in Text-
+/// befehlen nehmen weiter eine glatte Kommazahl, Pixel gehen ueber `koord`).
+pub(crate) fn index(v: &Value, fn_: &str, nr: Option<usize>) -> R<i64> {
+    match v {
+        Value::Int(i) => Ok(*i),
+        Value::Float(_) => Err(format!("{}{}", erwartet(fn_, "INTEGER", nr, v), INDEX_GANZ_HINWEIS)),
+        _ => Err(text_statt_zahl(fn_, "INTEGER", nr, v)),
+    }
+}
+
+/// Der Hinweis zu einem Index aus `/`.
+pub(crate) const INDEX_GANZ_HINWEIS: &str = " -- ein Index oder eine Feldgroesse ist immer eine ganze Zahl; \\ teilt ganzzahlig, INT(x) schneidet ab";
+
 /// Eine Grafik-Zahl (Koordinate, Groesse, Handle): Nachkommastellen fallen
-/// zur Null hin weg -- die Regel der Zeichenbefehle seit GameBasic.
-#[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur die Grafik
+/// zur Null hin weg -- die Regel der Zeichenbefehle seit GameBasic, seit
+/// 2026.55 auch in gui und chart (Bericht 3, C6).
 pub(crate) fn koord(v: &Value, fn_: &str, nr: Option<usize>) -> R<i64> {
     match v {
         Value::Int(i) | Value::Handle(_, i) => Ok(*i),
@@ -195,8 +211,246 @@ pub(crate) fn boolean(v: &Value, fn_: &str, nr: Option<usize>) -> R<bool> {
 /// statt des letzten Index, "liegt ausserhalb (Laenge 2)", "ausserhalb des
 /// Bereichs" ...; Bericht 2, D7).
 pub(crate) fn index_ausserhalb(fn_: &str, was: &str, i: i64, n: usize) -> String {
+    index_ausserhalb_ab(fn_, was, i, 0, n)
+}
+
+/// Dasselbe mit eigener Untergrenze (`DIM f[1 TO 5]`, ARRAY_INSERT): die
+/// Grenzen sind die Indizes des Feldes. Jede Indexmeldung geht hier durch
+/// -- bis 2026.54 rechneten 20 Stellen selbst und meldeten ein leeres Feld
+/// als „[0..-1]“ (Bericht 3, E5; `index_meldungen_nur_hier` haelt es fest).
+pub(crate) fn index_ausserhalb_ab(fn_: &str, was: &str, i: i64, unten: i64, n: usize) -> String {
     if n == 0 { return format!("{}: {} {} gibt es nicht (leer)", fn_, was, i); }
-    format!("{}: {} {} ausserhalb [0..{}]", fn_, was, i, n - 1)
+    format!("{}: {} {} ausserhalb [{}..{}]", fn_, was, i, unten, unten + n as i64 - 1)
+}
+
+/// Sperrklinken fuer die gemeinsamen Leser (Bericht 3, Abschnitt J): Wie oft
+/// geht der Quelltext an `erwartet` und `optionswort` vorbei? Die Zahl darf
+/// nur sinken -- wer eine Stelle umstellt, setzt die Grenze herunter; wer eine
+/// neue Umgehung schreibt, sieht hier rot. Nach Runde 2 gab es die Helfer,
+/// aber keine Pruefung, und Runde 3 fand die Umgehungen wieder.
+#[cfg(test)]
+mod winkel_tests {
+    #[test]
+    fn gestenwinkel_im_uhrzeigersinn() {
+        // raylib: nach rechts 0, nach oben 90, nach unten 270.
+        assert_eq!(super::uhrzeigersinn(0.0), 0.0);
+        assert_eq!(super::uhrzeigersinn(270.0), 90.0);   // nach unten
+        assert_eq!(super::uhrzeigersinn(90.0), 270.0);   // nach oben
+    }
+}
+
+#[cfg(test)]
+mod sperrklinken {
+    fn zaehlen(pruefe: impl Fn(&str, &str) -> usize) -> usize {
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut n = 0;
+        for e in std::fs::read_dir(&src).unwrap().flatten() {
+            let p = e.path();
+            let name = p.file_name().unwrap().to_string_lossy().into_owned();
+            if !name.ends_with(".rs") { continue; }
+            let text = std::fs::read_to_string(&p).unwrap();
+            for z in text.lines() {
+                if z.trim_start().starts_with("//") { continue; }
+                n += pruefe(&name, z);
+            }
+        }
+        n
+    }
+
+    /// „NAME: param muss INTEGER sein“ statt `erwartet(...)` (ohne Stelle und
+    /// ohne was kam) und „NAME: erwartet X“ ohne „erhalten“.
+    #[test]
+    fn typfehler_an_erwartet_vorbei() {
+        const WOERTER: &[&str] = &["muss INTEGER", "muss STRING", "muss BOOLEAN", "muss FLOAT", "muss Zahl", "muss FUNCREF", "muss ein", "muss eine"];
+        let muss = zaehlen(|n, z| if n == "argument.rs" { 0 } else if z.contains(" sein") && WOERTER.iter().any(|w| z.contains(w)) { 1 } else { 0 });
+        let ohne = zaehlen(|n, z| {
+            if n == "argument.rs" { return 0; }
+            z.match_indices("\"{}: erwartet ").filter(|(i, _)| {
+                let rest = &z[i + 1..];
+                let ende = rest.find('"').unwrap_or(rest.len());
+                !rest[..ende].contains("erhalten")
+            }).count()
+        });
+        assert!(muss <= 48, "{} Typfehler der Form 'muss X sein' -- hoechstens 48 (argument::erwartet nehmen)", muss);
+        assert!(ohne <= 32, "{} Meldungen 'erwartet X' ohne 'erhalten' -- hoechstens 32 (argument::erwartet nehmen)", ohne);
+    }
+
+    /// Der Name, den ein Argumentleser (`a_text(a, 1, "NAME")` ...) in seine
+    /// Meldung schreibt, ist ein Befehl des Index -- bis 2026.54 meldeten die
+    /// ECS-Befehle sich als „Q:“, „I:“, „C:“, „F:“ und „R:“, INPUT_HELD als
+    /// „INPUT:“ (Bericht 3, E7).
+    #[test]
+    fn argumentleser_nennen_einen_befehl() {
+        let muster = regex::Regex::new(r#"\b(?:a_\w+|gs|need_\w+)\(\s*&?a(?:rgs)?\s*,\s*\d+\s*,\s*"([^"]+)""#).unwrap();
+        let fremd = std::cell::RefCell::new(Vec::new());
+        zaehlen(|n, z| {
+            for c in muster.captures_iter(z) {
+                let name = c[1].to_lowercase();
+                let ohne = name.trim_end_matches('$');
+                if ![name.as_str(), ohne, &format!("{}$", ohne)].iter().any(|k| crate::compiler::is_known_builtin(k)) {
+                    fremd.borrow_mut().push(format!("{}: {}", n, &c[1]));
+                }
+            }
+            0
+        });
+        let fremd = fremd.into_inner();
+        assert!(fremd.is_empty(), "Argumentleser mit einem Namen, den es nicht gibt:\n{}", fremd.join("\n"));
+    }
+
+    /// Ein Optionswort, das mit `to_lowercase().as_str()` selbst gelesen wird,
+    /// statt `optionswort` mit einer `Woerter`-Tafel (Regel 14).
+    #[test]
+    fn optionswoerter_an_optionswort_vorbei() {
+        let n = zaehlen(|n, z| if n == "argument.rs" { 0 } else { z.matches("to_lowercase().as_str() {").count() });
+        assert!(n <= 32, "{} eigene Wortleser -- hoechstens 32 (argument::optionswort nehmen)", n);
+    }
+}
+
+#[cfg(test)]
+mod index_meldung_tests {
+    #[test]
+    fn leer_und_untergrenze() {
+        assert_eq!(super::index_ausserhalb("X", "Index", 5, 0), "X: Index 5 gibt es nicht (leer)");
+        assert_eq!(super::index_ausserhalb("X", "Index", 5, 3), "X: Index 5 ausserhalb [0..2]");
+        assert_eq!(super::index_ausserhalb_ab("X", "Index", 9, 1, 3), "X: Index 9 ausserhalb [1..3]");
+    }
+
+    /// Keine Stelle baut den Satz „… ausserhalb [lo..hi]“ selbst: die Grenzen
+    /// rechnet sonst jede anders, und ein leeres Feld wird „[0..-1]“.
+    #[test]
+    fn index_meldungen_nur_hier() {
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut funde = Vec::new();
+        for e in std::fs::read_dir(&src).unwrap().flatten() {
+            let p = e.path();
+            let name = p.file_name().unwrap().to_string_lossy().into_owned();
+            // argument.rs ist der Helfer, value.rs der Feldzugriff (eigener
+            // Satz mit Dimension), compiler.rs warnt vor dem Lauf.
+            if !name.ends_with(".rs") || matches!(name.as_str(), "argument.rs" | "value.rs" | "compiler.rs" | "jit.rs") { continue; }
+            let text = std::fs::read_to_string(&p).unwrap();
+            for (nr, z) in text.lines().enumerate() {
+                if z.trim_start().starts_with("//") { continue; }
+                if z.contains("ausserhalb [0..{}]") || z.contains("ausserhalb [{}..{}]") {
+                    funde.push(format!("{}:{}", name, nr + 1));
+                }
+            }
+        }
+        assert!(funde.is_empty(), "eigene Indexmeldungen statt argument::index_ausserhalb: {:?}", funde);
+    }
+}
+
+/// Richtungen -- EINE Tafel: der Fensterglanz nahm down/up, GUI_POPOVER
+/// bottom/top, keiner das Wort des anderen (Bericht 3, E3).
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur Grafik/Ton
+pub(crate) const RICHTUNGEN: &Woerter = &[
+    ("right", &["rechts"]),
+    ("left", &["links"]),
+    ("bottom", &["unten", "down"]),
+    ("top", &["oben", "up"]),
+];
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur Grafik/Ton
+pub(crate) fn richtung(fn_: &str, was: &str, wort: &str) -> R<&'static str> { optionswort(fn_, was, wort, RICHTUNGEN) }
+
+/// Ein Winkel gegen den Uhrzeigersinn (raylib, Mathematik) als Winkel im
+/// Uhrzeigersinn auf dem Schirm, 0..360 (Regel 10; Gesten, Bericht 3, F3).
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur Grafik
+pub(crate) fn uhrzeigersinn(grad: f64) -> f64 { (360.0 - grad).rem_euclid(360.0) }
+
+/// Die Schalter der Kommandozeile: der deutsche Name und sein englischer
+/// Zweitname (Bericht 3, G1). Die deutschen bleiben (docs/stabilitaet.md),
+/// `--help` nennt die englischen.
+pub(crate) const SCHALTER: &[(&str, &str)] = &[
+    ("--bilder", "--frames"), ("--voll", "--full"), ("--mit-daten", "--with-data"),
+    ("--schnell", "--quick"), ("--zeitgrenze", "--timeout"), ("--fall", "--case"),
+    ("--pruefen", "--check"), ("--einruecken", "--indent"), ("--schreibweise", "--spelling"),
+];
+
+/// Die deutschen Unterbefehle und ihr englischer Zweitname (Bericht 3, G1,
+/// entschieden 2026-11-29). Die deutschen bleiben (docs/stabilitaet.md).
+pub(crate) const UNTERBEFEHLE_EN: &[(&str, &str)] = &[
+    ("aufnehmen", "record"), ("bild", "image"), ("pruef", "lint"), ("doku", "docs"), ("paket", "package"),
+];
+
+/// Der deutsche Unterbefehl zu einem englischen Zweitnamen (sonst None).
+pub(crate) fn unterbefehl_de(arg: &str) -> Option<&'static str> {
+    UNTERBEFEHLE_EN.iter().find(|(_, e)| *e == arg).map(|(d, _)| *d)
+}
+
+/// Der englische Zweitname eines deutschen Unterbefehls (sonst None).
+pub(crate) fn unterbefehl_en(arg: &str) -> Option<&'static str> {
+    UNTERBEFEHLE_EN.iter().find(|(d, _)| *d == arg).map(|(_, e)| *e)
+}
+
+/// Ist `arg` der Schalter `deutsch` (oder sein englischer Zweitname)?
+pub(crate) fn schalter_ist(arg: &str, deutsch: &str) -> bool {
+    arg == deutsch || SCHALTER.iter().any(|(d, e)| *d == deutsch && arg == *e)
+}
+
+/// Hoch- oder Querformat einer Seite.
+#[cfg_attr(not(feature = "pdf"), allow(dead_code))] // nur pdf
+pub(crate) const FORMATE: &Woerter = &[
+    ("portrait", &["hoch", "hochformat", ""]),
+    ("landscape", &["quer", "querformat"]),
+];
+
+/// Die Busse des Tons (Regel 14: beide Sprachen, ein Leser). Bis 2026.54
+/// vier Kopien der Liste mit zwei Meldungen, nur englisch, Leerraum zaehlte
+/// (Bericht 3, E3/C14).
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur Grafik/Ton
+pub(crate) const BUSSE: &Woerter = &[
+    ("sfx", &["effekte", "klaenge"]),
+    ("music", &["musik"]),
+    ("master", &["gesamt"]),
+    ("speech", &["sprache"]),
+];
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur Grafik/Ton
+pub(crate) fn bus(fn_: &str, wort: &str) -> R<&'static str> { optionswort(fn_, "Bus", wort, BUSSE) }
+
+/// Die Busse mit Effektkette (Filter, Hall, Modulation): alle ausser speech.
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur Grafik/Ton
+pub(crate) fn bus_mit_effekten(fn_: &str, wort: &str) -> R<&'static str> {
+    match bus(fn_, wort)? {
+        "speech" => Err(format!("{}: der Bus speech hat keine Effektkette -- Effekte gehen auf sfx, music und master", fn_)),
+        b => Ok(b),
+    }
+}
+
+/// Die Kurven eines Uebergangs -- EINE Tafel fuer TWEEN und die Ton-Fades.
+/// Die kurzen Namen des Tons (`in`, `out`, `inout`) sind Zweitnamen der
+/// quadratischen Kurven; bis 2026.54 kannte TWEEN nur die langen, der Ton
+/// nur die kurzen (Bericht 3, E3/C3).
+pub(crate) const KURVEN: &Woerter = &[
+    ("linear", &[""]),
+    ("in_quad", &["in"]), ("out_quad", &["out"]), ("inout_quad", &["inout", "in_out"]),
+    ("in_cubic", &[]), ("out_cubic", &[]), ("inout_cubic", &[]),
+    ("in_sine", &[]), ("out_sine", &[]), ("inout_sine", &[]),
+    ("in_bounce", &[]), ("out_bounce", &[]), ("inout_bounce", &[]),
+    ("in_elastic", &[]), ("out_elastic", &[]), ("inout_elastic", &[]),
+    ("in_back", &[]), ("out_back", &[]), ("inout_back", &[]),
+];
+pub(crate) fn kurve(fn_: &str, wort: &str) -> R<&'static str> { optionswort(fn_, "Easing", wort, KURVEN) }
+
+/// Eine Kurve fuer einen Ton-Fade: Kira kann linear und die quadratischen.
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur Grafik/Ton
+pub(crate) fn ton_kurve(fn_: &str, wort: &str) -> R<&'static str> {
+    match kurve(fn_, wort)? {
+        k @ ("linear" | "in_quad" | "out_quad" | "inout_quad") => Ok(k),
+        k => Err(format!("{}: die Kurve {} gibt es fuer Ton nicht -- moeglich sind linear, in_quad (in), out_quad (out), inout_quad (inout)", fn_, k)),
+    }
+}
+
+/// Ein Wahrheitswert als TEXT -- EINE zweisprachige Liste fuer jeden Leser
+/// (Schalter einer gui-Einstellung, INPUT in BOOLEAN, Formularbindung,
+/// Hakenzelle, DHRT_*-Schalter). Bis 2026.54 hatte jede Stelle ihre Liste:
+/// `GUI_LABEL_SET(l, "selectable", "aus")` schaltete EIN, INPUT las "on"
+/// als FALSE, das Formular "yes" als FALSE (Bericht 3, E2). None: kein
+/// Schalterwort -- der Leser meldet es oder entscheidet selbst.
+pub(crate) fn schalter_wort(s: &str) -> Option<bool> {
+    match s.trim().to_lowercase().as_str() {
+        "an" | "on" | "ja" | "yes" | "true" | "wahr" | "1" | "x" => Some(true),
+        "aus" | "off" | "nein" | "no" | "false" | "falsch" | "0" | "" => Some(false),
+        _ => None,
+    }
 }
 
 /// Eine Tafel von Optionswoertern: (englisches Wort, Zweitnamen). Das
@@ -246,6 +500,33 @@ pub(crate) fn bereich(x: f64, von: f64, bis: f64, fn_: &str, was: &str) -> R<f64
     Err(format!("{}: {} liegt ausserhalb {}..{}, erhalten {}", fn_, was, zahl_text(von), zahl_text(bis), zahl_text(x)))
 }
 
+/// Nachkommastellen (ROUND, ROUND_HALF_UP, NUMFMT$, ZAHL$, GELD_RUNDEN):
+/// 0 bis `max`, EIN Satz -- bis 2026.54 hatte jeder Befehl seinen eigenen
+/// (Bericht 3, E8), mit den Saetzen von `nicht_negativ` und `bereich`.
+/// `max` = i64::MAX: keine Obergrenze; `was` ist der Parametername des Index.
+pub(crate) fn stellen(n: i64, max: i64, fn_: &str, was: &str) -> R<i64> {
+    nicht_negativ(n as f64, fn_, was)?;
+    if n > max { bereich(n as f64, 0.0, max as f64, fn_, was)?; }
+    Ok(n)
+}
+
+/// Ein Schluessel, den es in einem Speicher (MAP, SAVE, SCENE) nicht gibt
+/// -- EIN Satz fuer alle: womit man vorher fragt, und welcher Befehl eine
+/// Vorgabe nimmt. Bis 2026.54 gab es fuenf Saetze (Bericht 3, E9).
+pub(crate) fn schluessel_fehlt(fn_: &str, k: &str, frage: &str, oder: &str) -> String {
+    format!("{}: Schluessel '{}' gibt es nicht -- vorher mit {} fragen oder {} nehmen", fn_, k, frage, oder)
+}
+
+/// Dasselbe fuer einen Pfad in JSON.
+pub(crate) fn pfad_fehlt(fn_: &str, pfad: &str, frage: &str) -> String {
+    format!("{}: Pfad '{}' gibt es nicht -- vorher mit {} fragen", fn_, pfad, frage)
+}
+
+/// Ein Schluessel mit einem Wert anderen Typs.
+pub(crate) fn schluessel_typ(fn_: &str, k: &str, ist: &str, soll: &str) -> String {
+    format!("{}: '{}' ist {}, nicht {}", fn_, k, ist, soll)
+}
+
 /// Eine Zahl >= 0; negativ ein Fehler (Regel 13).
 pub(crate) fn nicht_negativ(x: f64, fn_: &str, was: &str) -> R<f64> {
     if x.is_finite() && x >= 0.0 { return Ok(x); }
@@ -276,6 +557,7 @@ pub(crate) fn a_frist_i64(a: &[Value], i: usize, fn_: &str) -> R<i64> {
 /// Eine Dauer in ms (`ms`), mit Komma.
 pub(crate) fn a_ms_f(a: &[Value], i: usize, fn_: &str) -> R<f64> { ms(an(a, i, fn_)?, fn_, Some(i + 1)) }
 #[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur die Grafik
+pub(crate) fn a_index(a: &[Value], i: usize, fn_: &str) -> R<i64> { index(an(a, i, fn_)?, fn_, Some(i + 1)) }
 pub(crate) fn a_koord(a: &[Value], i: usize, fn_: &str) -> R<i64> { koord(an(a, i, fn_)?, fn_, Some(i + 1)) }
 pub(crate) fn a_num(a: &[Value], i: usize, fn_: &str) -> R<f64> { num(an(a, i, fn_)?, fn_, Some(i + 1)) }
 pub(crate) fn a_text<'a>(a: &'a [Value], i: usize, fn_: &str) -> R<&'a str> { text(an(a, i, fn_)?, fn_, Some(i + 1)) }

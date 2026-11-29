@@ -147,27 +147,18 @@ impl<'p> Vm<'p> {
             "audio_bus_volume" => {
                 // AUDIO_BUS_VOLUME(bus$, vol) -- Master pro Bus (sfx/music/master).
                 // Bus-Name VOR der Audio-Initialisierung pruefen (golden-testbar).
-                let bus = gs(a, 0, "AUDIO_BUS_VOLUME")?.to_lowercase();
-                if !matches!(bus.as_str(), "sfx" | "music" | "master" | "speech") {
-                    return Err(format!("AUDIO_BUS_VOLUME: unbekannter Bus '{}' (sfx, music, master, speech)", bus));
-                }
+                let bus = crate::argument::bus("AUDIO_BUS_VOLUME", gs(a, 0, "AUDIO_BUS_VOLUME")?)?.to_string();
                 let v = a_num(a, 1, "AUDIO_BUS_VOLUME")?;
                 self.audio_mut()?.set_bus_volume(&bus, v)?;
                 Value::Nil
             }
             "audio_bus_get_volume" => {
-                let bus = gs(a, 0, "AUDIO_BUS_GET_VOLUME")?.to_lowercase();
-                if !matches!(bus.as_str(), "sfx" | "music" | "master" | "speech") {
-                    return Err(format!("AUDIO_BUS_GET_VOLUME: unbekannter Bus '{}' (sfx, music, master, speech)", bus));
-                }
+                let bus = crate::argument::bus("AUDIO_BUS_GET_VOLUME", gs(a, 0, "AUDIO_BUS_GET_VOLUME")?)?.to_string();
                 Value::Float(round_audio(self.audio_mut()?.get_bus_volume(&bus)?))
             }
             "audio_filter" => {
                 // AUDIO_FILTER(bus$, cutoff_hz[, resonance]) -- Tiefpass.
-                let bus = gs(a, 0, "AUDIO_FILTER")?.to_lowercase();
-                if !matches!(bus.as_str(), "sfx" | "music" | "master") {
-                    return Err(format!("AUDIO_FILTER: unbekannter Bus '{}' (sfx, music, master)", bus));
-                }
+                let bus = crate::argument::bus_mit_effekten("AUDIO_FILTER", gs(a, 0, "AUDIO_FILTER")?)?.to_string();
                 let cutoff = a_num(a, 1, "AUDIO_FILTER")?;
                 let res = if a.len() >= 3 { a_num(a, 2, "AUDIO_FILTER")? } else { 0.0 };
                 self.audio_mut()?.set_filter(&bus, cutoff, res)?;
@@ -175,10 +166,7 @@ impl<'p> Vm<'p> {
             }
             "audio_reverb" => {
                 // AUDIO_REVERB(bus$, mix[, feedback[, damping]]) -- Hall.
-                let bus = gs(a, 0, "AUDIO_REVERB")?.to_lowercase();
-                if !matches!(bus.as_str(), "sfx" | "music" | "master") {
-                    return Err(format!("AUDIO_REVERB: unbekannter Bus '{}' (sfx, music, master)", bus));
-                }
+                let bus = crate::argument::bus_mit_effekten("AUDIO_REVERB", gs(a, 0, "AUDIO_REVERB")?)?.to_string();
                 let mix = a_num(a, 1, "AUDIO_REVERB")?;
                 let fb = if a.len() >= 3 { a_num(a, 2, "AUDIO_REVERB")? } else { 0.9 };
                 let damp = if a.len() >= 4 { a_num(a, 3, "AUDIO_REVERB")? } else { 0.1 };
@@ -187,10 +175,7 @@ impl<'p> Vm<'p> {
             }
             "audio_delay" => {
                 // AUDIO_DELAY(bus$, mix[, feedback]) -- Echo (300 ms).
-                let bus = gs(a, 0, "AUDIO_DELAY")?.to_lowercase();
-                if !matches!(bus.as_str(), "sfx" | "music" | "master") {
-                    return Err(format!("AUDIO_DELAY: unbekannter Bus '{}' (sfx, music, master)", bus));
-                }
+                let bus = crate::argument::bus_mit_effekten("AUDIO_DELAY", gs(a, 0, "AUDIO_DELAY")?)?.to_string();
                 let mix = a_num(a, 1, "AUDIO_DELAY")?;
                 let fb = if a.len() >= 3 { a_num(a, 2, "AUDIO_DELAY")? } else { 0.5 };
                 // Fehlend heisst die Vorgabe -- wie beim feedback (bis 2026.53
@@ -202,10 +187,7 @@ impl<'p> Vm<'p> {
             }
             "audio_distortion" => {
                 // AUDIO_DISTORTION(bus$, amount[, mix]) -- Overdrive/Fuzz.
-                let bus = gs(a, 0, "AUDIO_DISTORTION")?.to_lowercase();
-                if !matches!(bus.as_str(), "sfx" | "music" | "master") {
-                    return Err(format!("AUDIO_DISTORTION: unbekannter Bus '{}' (sfx, music, master)", bus));
-                }
+                let bus = crate::argument::bus_mit_effekten("AUDIO_DISTORTION", gs(a, 0, "AUDIO_DISTORTION")?)?.to_string();
                 let amount = a_num(a, 1, "AUDIO_DISTORTION")?;
                 let mix = if a.len() >= 3 { a_num(a, 2, "AUDIO_DISTORTION")? } else { 1.0 };
                 self.audio_mut()?.set_distortion(&bus, amount, mix)?;
@@ -213,10 +195,7 @@ impl<'p> Vm<'p> {
             }
             "audio_compressor" => {
                 // AUDIO_COMPRESSOR(bus$, threshold_db, ratio[, makeup_db]).
-                let bus = gs(a, 0, "AUDIO_COMPRESSOR")?.to_lowercase();
-                if !matches!(bus.as_str(), "sfx" | "music" | "master") {
-                    return Err(format!("AUDIO_COMPRESSOR: unbekannter Bus '{}' (sfx, music, master)", bus));
-                }
+                let bus = crate::argument::bus_mit_effekten("AUDIO_COMPRESSOR", gs(a, 0, "AUDIO_COMPRESSOR")?)?.to_string();
                 let thresh = a_num(a, 1, "AUDIO_COMPRESSOR")?;
                 let ratio = a_num(a, 2, "AUDIO_COMPRESSOR")?;
                 let makeup = if a.len() >= 4 { a_num(a, 3, "AUDIO_COMPRESSOR")? } else { 0.0 };
@@ -225,10 +204,7 @@ impl<'p> Vm<'p> {
             }
             "audio_eq" => {
                 // AUDIO_EQ(bus$, freq_hz, gain_db[, q]) -- parametrischer Bell-EQ.
-                let bus = gs(a, 0, "AUDIO_EQ")?.to_lowercase();
-                if !matches!(bus.as_str(), "sfx" | "music" | "master") {
-                    return Err(format!("AUDIO_EQ: unbekannter Bus '{}' (sfx, music, master)", bus));
-                }
+                let bus = crate::argument::bus_mit_effekten("AUDIO_EQ", gs(a, 0, "AUDIO_EQ")?)?.to_string();
                 let freq = a_num(a, 1, "AUDIO_EQ")?;
                 let gain = a_num(a, 2, "AUDIO_EQ")?;
                 let q = if a.len() >= 4 { a_num(a, 3, "AUDIO_EQ")? } else { 1.0 };

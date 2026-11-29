@@ -26,7 +26,11 @@ pub(crate) struct Feature {
 pub(crate) const FEATURES: &[Feature] = &[
     Feature { name: "graphics", anzeige: if cfg!(feature = "gles") { "grafik (OpenGL ES)" } else { "grafik" }, da: cfg!(feature = "graphics") },
     Feature { name: "dialogs", anzeige: "dialoge", da: cfg!(feature = "dialogs") },
-    Feature { name: "tray", anzeige: "tray", da: cfg!(feature = "tray") },
+    // Das Tray-Symbol braucht die Grafik (TRAY_* stehen in try_graphics);
+    // das Feature `tray` allein baut nur den Selbsttest `dhrt pruef tray`.
+    // Bis 2026.54 nannte --version "tray" auch dann, und TRAY_SHOW fehlte
+    // (Bericht 3, B2). Unter Windows braucht es kein eigenes Feature.
+    Feature { name: "tray", anzeige: "tray", da: cfg!(feature = "graphics") && (cfg!(windows) || cfg!(feature = "tray")) },
     Feature { name: "video", anzeige: "video", da: cfg!(feature = "video") },
     Feature { name: "db", anzeige: "datenbank", da: cfg!(feature = "db") },
     Feature { name: "pg", anzeige: "postgres", da: cfg!(feature = "pg") },
@@ -115,8 +119,11 @@ pub(crate) fn befehl_fehlt(name: &str) -> Option<&'static str> {
     if let Some((_, f)) = TEILE.iter().find(|(b, _)| *b == low) {
         if !da(f) { return Some(f); }
     }
-    // Das Tray-Symbol: unter Windows in jedem Bau, sonst mit `tray`.
-    if low.starts_with("tray_") && !cfg!(windows) && !da("tray") { return Some("tray"); }
+    // Das Tray-Symbol und NOTIFY: mit Grafik, unter macOS/Linux dazu `tray`.
+    if low.starts_with("tray_") || low == "notify" {
+        if !da("graphics") { return Some("graphics"); }
+        if !da("tray") { return Some("tray"); }
+    }
     None
 }
 
@@ -129,6 +136,10 @@ const TEILE: &[(&str, &str)] = &[
     ("clipboard_set_image", "dialogs"), ("clipboard_set_files", "dialogs"),
     ("pdf_image", "graphics"), ("pdf_preview", "graphics"),
 ];
+
+/// Module, die ohne Grafik rechnen, aber nicht zeichnen (`MODULE_AVAILABLE`
+/// sagt TRUE, der IMPORT warnt vor dem fehlenden Teil).
+const ZEICHNEN_FEHLT: &[&str] = &["sprite", "particles", "chart", "m3d"];
 
 /// Die Teile von midi, die ohne das Feature gehen (vm_geraete.rs `try_midi`).
 fn midi_ohne_geraet(name: &str) -> bool {
@@ -170,7 +181,12 @@ pub(crate) fn fehlt_meldung(befehl: &str, feature: &str) -> String {
 
 /// Die Warnung beim IMPORT eines Moduls, das hier fehlt.
 pub(crate) fn import_warnung(modul: &str, feature: &str) -> String {
-    let teil = if modul == "midi" {
+    let teil = if ZEICHNEN_FEHLT.contains(&modul) {
+        // Rechnen geht, Zeichnen nicht -- bis 2026.54 warnte der IMPORT gar
+        // nicht, und erst SPRITE_DRAW meldete sich (Bericht 3, B3).
+        format!("Modul '{}' ist in dieser Laufzeit nur zum Teil enthalten -- es rechnet, zeichnen geht nicht (ohne {} gebaut)",
+                modul, anzeige(feature))
+    } else if modul == "midi" {
         // MIDI-Dateien und die Notenrechnung brauchen kein Geraet.
         format!("Modul 'midi' ist in dieser Laufzeit nur zum Teil enthalten -- MIDI-Dateien und \
                  MIDI_NOTE_NAME$/MIDI_NOTE_FREQ gehen, Ein- und Ausgaenge nicht (ohne {} gebaut)", anzeige(feature))
@@ -191,19 +207,26 @@ pub(crate) fn import_warnung(modul: &str, feature: &str) -> String {
 /// (midi zaehlt mit, obwohl es nur zum Teil fehlt.)
 pub(crate) fn import_fehlt(modul: &str) -> Option<&'static str> {
     if modul == "midi" && !da("midi") { return Some("midi"); }
+    if ZEICHNEN_FEHLT.contains(&modul) && !da("graphics") { return Some("graphics"); }
     modul_fehlt(modul)
 }
 
 /// `dhrt --version`: was dabei ist und was fehlt.
 pub(crate) fn version_zeilen() -> String {
-    let an: Vec<&str> = FEATURES.iter().filter(|f| f.da).map(|f| f.anzeige).collect();
-    let aus: Vec<&str> = FEATURES.iter().filter(|f| !f.da).map(|f| f.anzeige).collect();
-    let mut s = format!("dabei: {}", if an.is_empty() { "nichts".to_string() } else { an.join(", ") });
+    // Englisch mit den Namen der Cargo-Features (bis 2026.54 auch unter
+    // DHRT_LANG=en deutsch, Bericht 3, B5).
+    let en = crate::meldung::englisch();
+    let wort = |f: &Feature| if en { f.name } else { f.anzeige };
+    let an: Vec<&str> = FEATURES.iter().filter(|f| f.da).map(wort).collect();
+    let aus: Vec<&str> = FEATURES.iter().filter(|f| !f.da).map(wort).collect();
+    let mut s = format!("{} {}", crate::meldung::wort("dabei:", "included:"),
+                        if an.is_empty() { crate::meldung::wort("nichts", "nothing").to_string() } else { an.join(", ") });
     if !aus.is_empty() {
         let hw = FEATURES.iter().any(|f| !f.da && HARDWARE.contains(&f.name));
         let zusatz = if entwicklerbau() && hw { " (neu bauen mit: python rust/build_runtime.py --hardware)" } else { "" };
         // (`dhrt-mini` ohne Grafik: dort brachte --hardware nichts zurueck.)
-        s.push_str(&format!("\nfehlt: {}{}", aus.join(", "), zusatz));
+        s.push_str(&format!("\n{} {}{}", crate::meldung::wort("fehlt:", "missing:"), aus.join(", "),
+                            if en { zusatz.replace("neu bauen mit", "rebuild with") } else { zusatz.to_string() }));
     }
     s
 }
@@ -237,6 +260,20 @@ mod tests {
         for (b, f) in TEILE {
             assert!(feature(f).is_some(), "{}: Feature {} fehlt in FEATURES", b, f);
             assert!(crate::compiler::is_known_builtin(b), "{} steht nicht im Index", b);
+        }
+    }
+
+    #[test]
+    fn ohne_grafik_fehlen_tray_und_zeichnen() {
+        // Bericht 3, B2/B3: ohne Grafik hiess es "tray: dabei", und ein IMPORT
+        // "sprite" warnte nicht. (Laeuft mit --no-default-features.)
+        if da("graphics") { return; }
+        assert!(!da("tray"));
+        assert_eq!(befehl_fehlt("tray_show"), Some("graphics"));
+        assert_eq!(befehl_fehlt("notify"), Some("graphics"));
+        for m in ZEICHNEN_FEHLT {
+            assert_eq!(import_fehlt(m), Some("graphics"), "{}", m);
+            assert!(import_warnung(m, "graphics").contains("zeichnen geht nicht"), "{}", m);
         }
     }
 

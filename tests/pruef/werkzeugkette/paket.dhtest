@@ -316,4 +316,4 @@ IMPORT "{sammlung}/../_hilfen/pakete.dh"
 geholt: 0 TRUE TRUE FALSE
 liste: kiste  ../libs/kiste
 fehlt: 1 TRUE
-ohne ordner: 1 TRUE
+ohne ordner: 2 TRUE

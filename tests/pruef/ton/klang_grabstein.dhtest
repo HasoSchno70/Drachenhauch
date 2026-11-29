@@ -1,0 +1,76 @@
+' Freigegebene Klaenge und was an ihnen haengt (Bericht 3, D7, D8): Setzen
+' auf einem freigegebenen SOUND ist ein Fehler, Stoppen still; SAMPLE_FREE
+' nimmt die Klaenge mit, die SAMPLE_PLAY angelegt hat; AUDIO_LISTENER_FREE
+' die Emitter des Listeners.
+' Format: docs/werkzeuge.md.
+
+=== setzen auf einem freigegebenen klang meldet den grabstein
+IMPORT "audio"
+DIM s AS SOUND = AUDIO_TONE(440, 100)
+SOUND_FREE(s)
+TRY : AUDIO_SET_VOLUME(s, 0.5) : CATCH e : PRINT e : END TRY
+TRY : AUDIO_PITCH(s, 2.0) : CATCH e : PRINT e : END TRY
+TRY : AUDIO_PAN(s, 1.0, 0.0) : CATCH e : PRINT e : END TRY
+AUDIO_STOP(s)
+AUDIO_PAUSE(s)
+PRINT "stoppen still"
+--- umgebung
+DHRT_NO_AUDIO=1
+--- erwartet
+AUDIO_SET_VOLUME: das SOUND-Handle 0 wurde mit SOUND_FREE freigegeben
+AUDIO_PITCH: das SOUND-Handle 0 wurde mit SOUND_FREE freigegeben
+AUDIO_PAN: das SOUND-Handle 0 wurde mit SOUND_FREE freigegeben
+stoppen still
+
+=== sample_free nimmt die klaenge von sample_play mit
+' Bis 2026.54 blieben die Klaenge jeder Tonhoehe liegen (ein Leck).
+IMPORT "audio"
+DIM sm AS SAMPLE = SAMPLE_FROM_SOUND(AUDIO_TONE(440, 100))
+DIM k AS INTEGER
+DIM x AS INTEGER
+FOR k = 0 TO 5
+    x = SAMPLE_PLAY(sm, k)
+NEXT
+DIM vor AS INTEGER = AUDIO_SOUND_COUNT()
+SAMPLE_FREE(sm)
+SAMPLE_FREE(sm)
+PRINT "vorher "; vor; " nachher "; AUDIO_SOUND_COUNT()
+--- umgebung
+DHRT_NO_AUDIO=1
+--- erwartet
+vorher 7 nachher 1
+
+=== ein listener nimmt seine emitter mit
+' Bericht 3, D8 (entschieden): der Grabstein nennt den Besitzer, der ihn
+' mitgenommen hat.
+IMPORT "audio"
+DIM ho AS AUDIO_LISTENER = AUDIO_LISTENER_NEW(0, 0, 0)
+DIM em AS AUDIO_EMITTER = AUDIO_EMITTER_NEW(ho, 1, 0, 0)
+AUDIO_EMITTER_SET_POSITION(em, 2, 0, 0)
+AUDIO_LISTENER_FREE(ho)
+TRY : AUDIO_EMITTER_SET_POSITION(em, 3, 0, 0) : CATCH e : PRINT e : END TRY
+AUDIO_EMITTER_FREE(em)
+PRINT "doppelt still"
+--- umgebung
+DHRT_NO_AUDIO=1
+--- erwartet
+AUDIO_EMITTER_SET_POSITION: das AUDIO_EMITTER-Handle 0 wurde mit AUDIO_LISTENER_FREE freigegeben
+doppelt still
+
+=== die klaenge eines samples verstummen und nennen sample_free
+' Bericht 3, D8 (entschieden 2026-11-29): der Besitzer nimmt mit wie gui
+' und ATLAS -- was SAMPLE_PLAY angelegt hat, verstummt mit SAMPLE_FREE, und
+' ein Setzer darauf nennt SAMPLE_FREE statt SOUND_FREE.
+IMPORT "audio"
+DIM sm AS SAMPLE = SAMPLE_FROM_SOUND(AUDIO_TONE(440, 2000))
+DIM x AS INTEGER = SAMPLE_PLAY(sm, 0)
+PRINT "klingt "; AUDIO_IS_PLAYING(x)
+SAMPLE_FREE(sm)
+PRINT "danach "; AUDIO_IS_PLAYING(x)
+TRY : AUDIO_VOLUME(x, 0.5) : CATCH e : PRINT e : END TRY
+--- umgebung
+DHRT_NO_AUDIO=1
+--- erwartet
+klingt TRUE
+danach FALSE
+AUDIO_VOLUME: das SOUND-Handle 1 wurde mit SAMPLE_FREE freigegeben

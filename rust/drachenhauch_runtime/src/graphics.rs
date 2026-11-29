@@ -488,12 +488,7 @@ const MAX_LIGHTS: usize = 4;
 /// 84 % der Zeit eines vollen Laufs. Mit einer eigenen Ablage je Prozess
 /// duerfen sie parallel laufen. Wer die echte Ablage prueft, setzt in
 /// `--- umgebung` `DHRT_CLIPBOARD=system`.
-fn private_ablage() -> Option<&'static std::sync::Mutex<String>> {
-    static ABLAGE: std::sync::OnceLock<Option<std::sync::Mutex<String>>> = std::sync::OnceLock::new();
-    ABLAGE.get_or_init(|| {
-        (matches!(crate::umgebung::var("DHRT_CLIPBOARD").as_deref().map(str::trim), Ok("private" | "privat"))).then(|| std::sync::Mutex::new(String::new()))
-    }).as_ref()
-}
+fn private_ablage() -> Option<&'static std::sync::Mutex<String>> { crate::ablage::private_text() }
 
 const CLIP_VERSUCHE: u32 = 4;
 const CLIP_WARTE_MS: u64 = 150;
@@ -1437,6 +1432,9 @@ pub struct Graphics {
     lights: Vec<LightData>,
     /// Freigegebene Lichter (LIGHT_FREE) -- ihr Platz bleibt, aus.
     light_frei: Vec<bool>,
+    /// Handle -> Platz im Shader (`lights`). Die Nummer wird nie neu
+    /// vergeben, der Platz eines freigegebenen Lichts schon (Bericht 3, D3).
+    licht_platz: Vec<Option<usize>>,
     light_ambient: [f32; 4],
     light_fog: [f32; 4],
     light_fog_density: f32,
@@ -1580,6 +1578,16 @@ pub struct Graphics {
     text_spacing: f32,
     textures: Vec<Tex>,
     image_cache: HashMap<String, i64>,
+    /// Bilder, die das PROGRAMM in der Hand hat (LOADIMAGE, LOAD_ASSETS) --
+    /// ein Atlas, der dasselbe Bild ueber den Cache bekam, gibt es beim
+    /// ATLAS_FREE dann nicht mit frei (Bericht 3, D2).
+    bild_vom_programm: std::collections::HashSet<i64>,
+    /// Bilder, die einem anderen Handle gehoeren (VIDEO_IMAGE, WEBCAM_IMAGE):
+    /// Handle -> der Befehl, der sie freigibt. IMAGE_FREE darauf ist ein
+    /// Fehler; nach dessen Freigeben nennt die Meldung ihn (Bericht 3, D5).
+    bild_besitzer: HashMap<i64, &'static str>,
+    /// Wer ein Bild freigegeben hat, wenn nicht IMAGE_FREE (fuer die Meldung).
+    bild_frei_durch: HashMap<i64, &'static str>,
     /// Groesse und Aenderungszeit der Datei, als LOADIMAGE sie las -- je
     /// Handle. Hat sich die Datei seitdem geaendert, gilt der Cache nicht.
     bild_stand: HashMap<i64, (u64, Option<std::time::SystemTime>)>,
@@ -2444,6 +2452,7 @@ impl Graphics {
             loc_emissive: -1,
             lights: Vec::new(),
             light_frei: Vec::new(),
+            licht_platz: Vec::new(),
             light_ambient: [0.1, 0.1, 0.1, 1.0],
             light_fog: [0.0, 0.0, 0.0, 1.0],
             light_fog_density: 0.0,
@@ -2519,6 +2528,9 @@ impl Graphics {
             text_spacing: 0.0,
             textures: Vec::new(),
             image_cache: HashMap::new(),
+            bild_vom_programm: std::collections::HashSet::new(),
+            bild_besitzer: HashMap::new(),
+            bild_frei_durch: HashMap::new(),
             bild_stand: HashMap::new(),
             tex_frei: Vec::new(),
             tex_veraltet: Vec::new(),
@@ -2812,6 +2824,18 @@ impl Graphics {
 
     /// Ist `h` ein gueltiges Font-Handle (-1 = Standardschrift)?
     pub fn font_gueltig(&self, h: i64) -> bool { h == -1 || (h >= 0 && (h as usize) < self.fonts.len() && !self.font_frei[h as usize]) }
+
+    /// Ein FONT-Handle, das ein Befehl nur ablegt (GUI_SET_FONT): -1 heisst
+    /// keins; freigegeben und nie vergeben melden sich verschieden -- wie
+    /// bei SETFONT (bis 2026.54 hiess beides "ungueltig", Bericht 3, D6).
+    pub fn font_pruefen(&self, h: i64, fn_: &str) -> Result<(), String> {
+        if self.font_gueltig(h) { return Ok(()); }
+        if h >= 0 && self.font_frei.get(h as usize) == Some(&true) {
+            Err(crate::handle::frei_meldung(fn_, "FONT", h, "FONT_FREE"))
+        } else {
+            Err(crate::handle::ungueltig(fn_, "FONT", h))
+        }
+    }
 
     /// FONT_FREE: die Schrift und ihre Schnitte (FONT_STYLE) freigeben. Still,
     /// auch doppelt. Ist sie die aktive, gilt wieder die eingebaute; eine
@@ -3722,7 +3746,7 @@ impl Graphics {
         let s = crate::handle::griff_merker(fn_, "MODEL_ANIMS", "MODEL_ANIMS_FREE", set, &self.anims_frei)?;
         let cnt = self.model_anims[s].len() as i64;
         if idx < 0 || idx >= cnt {
-            return Err(format!("{}: Animations-Index {} ausserhalb [0..{}]", fn_, idx, cnt - 1));
+            return Err(crate::argument::index_ausserhalb(fn_, "Animation", idx, cnt.max(0) as usize));
         }
         Ok((s, idx as usize))
     }
@@ -4647,13 +4671,21 @@ impl Graphics {
             1.0,
         ];
     }
-    /// Fuegt ein Licht hinzu (kind: 0=directional, 1=point). Liefert den Index
-    /// oder -1 wenn MAX_LIGHTS erreicht. Bei directional ist (x,y,z) die
+    /// Fuegt ein Licht hinzu (kind: 0=directional, 1=point) und liefert sein
+    /// Handle. Der Shader hat MAX_LIGHTS Plaetze; ein freigegebenes Licht
+    /// macht seinen Platz frei. Sind alle belegt, ist das ein Fehler -- bis
+    /// 2026.54 lieferte es still -1, und freigegebene Lichter zaehlten weiter
+    /// gegen die Grenze (Bericht 3, D3). Bei directional ist (x,y,z) die
     /// Richtung (Ziel), die Position liegt im Ursprung.
-    pub fn light_add(&mut self, kind: i64, x: f32, y: f32, z: f32, col_: i64) -> i64 {
+    pub fn light_add(&mut self, kind: i64, x: f32, y: f32, z: f32, col_: i64, fn_: &str) -> Result<i64, String> {
         if self.light_shader.is_none() { self.light_enable(); }
-        if self.lights.len() >= MAX_LIGHTS { return -1; }
-        let i = self.lights.len();
+        let belegt: Vec<usize> = self.licht_platz.iter().flatten().copied().collect();
+        let i = match (0..self.lights.len()).find(|k| !belegt.contains(k)) {
+            Some(k) => k,
+            None if self.lights.len() < MAX_LIGHTS => self.lights.len(),
+            None => return Err(format!(
+                "{}: mehr als {} Lichter gleichzeitig gibt es nicht -- erst eines mit LIGHT_FREE freigeben", fn_, MAX_LIGHTS)),
+        };
         let v = col_ as u32;
         let color = [((v >> 16) & 0xFF) as f32 / 255.0, ((v >> 8) & 0xFF) as f32 / 255.0,
                      (v & 0xFF) as f32 / 255.0, 1.0];
@@ -4671,9 +4703,10 @@ impl Graphics {
             loc_target:  sh.get_shader_location(&format!("lights[{}].target", i)),
             loc_color:   sh.get_shader_location(&format!("lights[{}].color", i)),
         };
-        self.lights.push(ld);
+        if i < self.lights.len() { self.lights[i] = ld; } else { self.lights.push(ld); }
         self.light_frei.push(false);
-        i as i64
+        self.licht_platz.push(Some(i));
+        Ok((self.licht_platz.len() - 1) as i64)
     }
     /// LIGHT_FREE: das Licht geht aus und sein Platz bleibt frei (die
     /// Handle-Regel: doppelt still, nie vergeben ein Fehler). Bis 2026.54 gab
@@ -4681,13 +4714,14 @@ impl Graphics {
     pub fn light_free(&mut self, idx: i64) -> Result<(), String> {
         if idx >= 0 && self.light_frei.get(idx as usize) == Some(&true) { return Ok(()); }
         let i = crate::handle::griff_merker("LIGHT_FREE", "LIGHT", "LIGHT_FREE", idx, &self.light_frei)?;
-        self.lights[i].enabled = false;
+        if let Some(p) = self.licht_platz[i].take() { self.lights[p].enabled = false; }
         self.light_frei[i] = true;
         Ok(())
     }
     fn licht(&mut self, idx: i64, fn_: &str) -> Result<&mut LightData, String> {
         let i = crate::handle::griff_merker(fn_, "LIGHT", "LIGHT_FREE", idx, &self.light_frei)?;
-        Ok(&mut self.lights[i])
+        let p = self.licht_platz[i].ok_or_else(|| crate::handle::frei_meldung(fn_, "LIGHT", idx, "LIGHT_FREE"))?;
+        Ok(&mut self.lights[p])
     }
     pub fn light_set_pos(&mut self, idx: i64, x: f32, y: f32, z: f32) -> Result<(), String> {
         let l = self.licht(idx, "LIGHT_SET_POS")?;
@@ -5940,7 +5974,17 @@ impl Graphics {
         self.rl.set_text_line_spacing(px.clamp(0, 4096) as i32);
     }
 
+    /// LOADIMAGE: ein Bild fuer das Programm (der Cache gibt fuer denselben
+    /// Pfad dasselbe Handle -- IMAGE_FREE gibt es dann fuer alle frei).
     pub fn load_texture(&mut self, path: &str) -> Result<i64, String> {
+        let h = self.load_texture_intern(path)?;
+        self.bild_vom_programm.insert(h);
+        Ok(h)
+    }
+
+    /// Ein Bild laden oder aus dem Cache nehmen, ohne es dem Programm
+    /// zuzuschreiben (ein Atlas laedt sein Blatt so).
+    fn load_texture_intern(&mut self, path: &str) -> Result<i64, String> {
         let resolved = crate::builtins::resolve_asset_path(path);
         let path = resolved.as_str();
         // Der Cache gilt, solange die Datei dieselbe ist. Wer sie neu
@@ -5994,7 +6038,7 @@ impl Graphics {
     /// anderen haelt, sucht an der falschen Stelle.
     fn tex_fehler(&self, idx: i64, fn_: &str) -> String {
         if idx >= 0 && (idx as usize) < self.textures.len() && self.tex_frei[idx as usize] {
-            crate::handle::frei_meldung(fn_, "IMAGE", idx, "IMAGE_FREE")
+            crate::handle::frei_meldung(fn_, "IMAGE", idx, self.bild_frei_durch.get(&idx).copied().unwrap_or("IMAGE_FREE"))
         } else {
             crate::handle::ungueltig(fn_, "IMAGE", idx)
         }
@@ -6007,13 +6051,34 @@ impl Graphics {
     /// ein 1x1-Platzhalter -- das eigentliche Bild und seine GPU-Textur sind
     /// weg, sobald das alte `Tex` fallengelassen wird.
     ///
-    /// **Was das NICHT aufraeumt:** eine Textur, die per MODEL_TEXTURE an ein
-    /// Modell gegeben wurde, lebt dort als reine ID weiter (raylibs
-    /// Texture2D ist ein Struct ohne Zaehlung). Ein solches Modell zeigt
-    /// danach auf eine freigegebene Textur. Dasselbe gilt fuer Bilder, die
-    /// noch in einem Widget oder einem Sprite-Atlas stecken -- die melden
-    /// sich immerhin, weil ihr Zeichenweg das Handle prueft.
+    /// Eine Textur, die per MODEL_TEXTURE/MODEL_TEXTURE_NORMAL in einem
+    /// Modell steckt, haelt das Modell nur als GL-ID (raylibs Texture2D ist
+    /// ein Struct ohne Zaehlung). Beim Abraeumen loest `textur_abraeumen`
+    /// diese Verbindung: das Modell zeigt dann die weisse Standardtextur.
+    /// Bis 2026.54 zeigte es auf die freigegebene ID -- und damit auf das
+    /// naechste Bild, das sie bekam (Bericht 3, D1).
     pub fn image_free(&mut self, idx: i64) -> Result<(), String> {
+        if let Some(frei) = self.bild_besitzer.get(&idx) {
+            if !(idx >= 0 && self.tex_frei.get(idx as usize) == Some(&true)) {
+                return Err(format!("IMAGE_FREE: das Bild {} gehoert einem anderen Handle -- es geht mit {} weg", idx, frei));
+            }
+        }
+        self.bild_freigeben(idx)
+    }
+
+    /// Ein Bild gehoert ab jetzt einem anderen Handle (VIDEO, WEBCAM).
+    pub fn bild_besitzer_setzen(&mut self, idx: i64, frei: &'static str) {
+        self.bild_besitzer.insert(idx, frei);
+    }
+
+    /// Ein Bild, das einem anderen Handle gehoert, mit ihm freigeben.
+    pub fn bild_freigeben_durch(&mut self, idx: i64, frei: &'static str) -> Result<(), String> {
+        self.bild_besitzer.remove(&idx);
+        self.bild_frei_durch.insert(idx, frei);
+        self.bild_freigeben(idx)
+    }
+
+    fn bild_freigeben(&mut self, idx: i64) -> Result<(), String> {
         // Freigeben ist still, auch doppelt (die Handle-Regel, CLAUDE.md);
         // bis 2026.53 war das zweite IMAGE_FREE ein Fehler.
         if idx >= 0 && (idx as usize) < self.textures.len() && self.tex_frei[idx as usize] { return Ok(()); }
@@ -6039,11 +6104,40 @@ impl Graphics {
     /// Die Textur eines freigegebenen Platzes durch einen 1x1-Platzhalter
     /// ersetzen -- erst damit sind Bild und GPU-Textur wirklich weg.
     fn textur_abraeumen(&mut self, i: usize) -> Result<(), String> {
+        self.textur_aus_modellen(self.textures[i].tex.id);
         let leer = Image::gen_image_color(1, 1, Color::new(0, 0, 0, 0));
         let tex = self.rl.load_texture_from_image(&self.thread, &leer)
             .map_err(|e| format!("IMAGE_FREE: {}", e))?;
         self.textures[i] = Tex { tex, img: leer };
         Ok(())
+    }
+
+    /// Jede Materialkarte eines Modells, die diese GL-Textur zeigt, bekommt
+    /// raylibs weisse Standardtextur -- die ID wird gleich frei und dann an
+    /// ein anderes Bild vergeben.
+    fn textur_aus_modellen(&mut self, gl_id: u32) {
+        if gl_id == 0 { return; }
+        let standard = unsafe { raylib::ffi::rlGetTextureIdDefault() };
+        for m in self.models.iter_mut() {
+            unsafe {
+                let mdl: &mut raylib::ffi::Model = m.as_mut();
+                if mdl.materials.is_null() { continue; }
+                for k in 0..mdl.materialCount as isize {
+                    let mat = &mut *mdl.materials.offset(k);
+                    if mat.maps.is_null() { continue; }
+                    // raylib legt MAX_MATERIAL_MAPS (12) Karten je Material an.
+                    for j in 0..12isize {
+                        let karte = &mut *mat.maps.offset(j);
+                        if karte.texture.id == gl_id {
+                            karte.texture.id = standard;
+                            karte.texture.width = 1;
+                            karte.texture.height = 1;
+                            karte.texture.mipmaps = 1;
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// Die Punkte eines Bildes als RGBA (Zeile fuer Zeile) -- fuer PDF_IMAGE.
@@ -6110,7 +6204,21 @@ impl Graphics {
     }
     pub fn image_rotate(&mut self, idx: i64, degrees: f32) -> Result<i64, String> {
         let mut img = self.src_image(idx, "IMAGE_ROTATE")?;
-        img.rotate(degrees as i32);
+        // Vielfache von 90 Grad drehen exakt wie IMAGE_ROTATE_CW/_CCW -- das
+        // Neuabtasten verlor dort einen Streifen und verschob das Bild
+        // (Bericht 3, F1). Nur andere Winkel tasten neu ab.
+        let d = (degrees as f64).rem_euclid(360.0);
+        let viertel = (d / 90.0).round();
+        if (d - viertel * 90.0).abs() < 1e-6 {
+            match viertel as i64 % 4 {
+                1 => img.rotate_cw(),
+                2 => { img.rotate_cw(); img.rotate_cw(); }
+                3 => img.rotate_ccw(),
+                _ => {}
+            }
+        } else {
+            img.rotate(degrees as i32);
+        }
         self.push_tex_from_image(img)
     }
     /// IMAGE_ROTATE_CW / IMAGE_ROTATE_CCW: EXAKTE Vierteldrehung.
@@ -7030,7 +7138,7 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         let text = crate::builtins::text_lesen(manifest_path, None, "LOAD_ASSETS")?;
         let manifest_path = resolved.as_str();
         let json: serde_json::Value = serde_json::from_str(&text)
-            .map_err(|e| format!("LOAD_ASSETS: Manifest-Lesefehler '{}': {}", manifest_path, e))?;
+            .map_err(|e| format!("LOAD_ASSETS: '{}': {}", manifest_path, crate::builtins::json_fehler_text(&e)))?;
         let dir = std::path::Path::new(manifest_path).parent().map(|p| p.to_path_buf()).unwrap_or_default();
         let mut count = 0i64;
         if let Some(images) = json.get("images") {
@@ -7062,12 +7170,12 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         let text = crate::builtins::text_lesen(manifest_path, None, "ATLAS_LOAD")?;
         let manifest_path = resolved.as_str();
         let json: serde_json::Value = serde_json::from_str(&text)
-            .map_err(|e| format!("ATLAS_LOAD: {}", e))?;
+            .map_err(|e| format!("ATLAS_LOAD: '{}': {}", manifest_path, crate::builtins::json_fehler_text(&e)))?;
         let dir = std::path::Path::new(manifest_path).parent().map(|p| p.to_path_buf()).unwrap_or_default();
         let image = json.get("image").and_then(|v| v.as_str())
             .ok_or("ATLAS_LOAD: 'image' fehlt im Manifest")?;
         let full = dir.join(image);
-        let tex_idx = self.load_texture(&full.to_string_lossy())? as usize;
+        let tex_idx = self.load_texture_intern(&full.to_string_lossy())? as usize;
         let mut frames = HashMap::new();
         if let Some(sprites) = json.get("sprites").and_then(|v| v.as_object()) {
             for (name, rect) in sprites {
@@ -7082,16 +7190,20 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         Ok((self.atlases.len() - 1) as i64)
     }
 
-    /// ATLAS_FREE: den Atlas und sein Bild freigeben (das Bild nur, wenn kein
-    /// anderer Atlas es noch braucht). Still, auch doppelt.
+    /// ATLAS_FREE: den Atlas und sein Bild freigeben -- das Bild nur, wenn
+    /// kein anderer Atlas es noch braucht und das Programm es nicht selbst
+    /// geladen hat (bis 2026.54 gab ATLAS_FREE auch ein Bild frei, das das
+    /// Programm per LOADIMAGE in der Hand hatte, Bericht 3, D2). Still,
+    /// auch doppelt.
     pub fn atlas_free(&mut self, idx: i64) -> Result<(), String> {
         if idx >= 0 && (idx as usize) < self.atlas_frei.len() && self.atlas_frei[idx as usize] { return Ok(()); }
         let i = griff("ATLAS_FREE", "SPRITE_ATLAS", "ATLAS_FREE", idx, &self.atlas_frei)?;
         self.atlas_frei[i] = true;
         self.atlases[i].frames.clear();
         let tex = self.atlases[i].tex_idx;
-        let geteilt = self.atlases.iter().enumerate().any(|(k, a)| k != i && !self.atlas_frei[k] && a.tex_idx == tex);
-        if !geteilt { self.image_free(tex as i64)?; }
+        let geteilt = self.atlases.iter().enumerate().any(|(k, a)| k != i && !self.atlas_frei[k] && a.tex_idx == tex)
+            || self.bild_vom_programm.contains(&(tex as i64));
+        if !geteilt { self.bild_freigeben_durch(tex as i64, "ATLAS_FREE")?; }
         Ok(())
     }
     pub fn atlas_draw(&mut self, atlas: i64, name: &str, x: i32, y: i32, flip_h: bool,
@@ -7320,7 +7432,7 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         if idx < 0 || !pad_da(idx as i32) {
             let n = self.joy_count();
             return Err(if n > 0 {
-                format!("{}: Joystick-Index {} ausserhalb [0..{}]", fn_, idx, n - 1)
+                crate::argument::index_ausserhalb(fn_, "Joystick", idx, n.max(0) as usize)
             } else {
                 format!("{}: Joystick-Index {} - kein Gamepad angeschlossen", fn_, idx)
             });
@@ -7951,10 +8063,13 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
     }
     pub fn gesture_drag_x(&self) -> f64 { self.rl.get_gesture_drag_vector().x as f64 }
     pub fn gesture_drag_y(&self) -> f64 { self.rl.get_gesture_drag_vector().y as f64 }
-    pub fn gesture_drag_angle(&self) -> f64 { self.rl.get_gesture_drag_angle() as f64 }
+    /// Winkel in Grad, im Uhrzeigersinn auf dem Schirm wie PIE und ARC
+    /// (Regel 10); raylib zaehlt gegen den Uhrzeigersinn -- bis 2026.54 kam
+    /// ein Zug nach unten als 270 an (Bericht 3, F3).
+    pub fn gesture_drag_angle(&self) -> f64 { crate::argument::uhrzeigersinn(self.rl.get_gesture_drag_angle() as f64) }
     pub fn gesture_pinch_x(&self) -> f64 { self.rl.get_gesture_pinch_vector().x as f64 }
     pub fn gesture_pinch_y(&self) -> f64 { self.rl.get_gesture_pinch_vector().y as f64 }
-    pub fn gesture_pinch_angle(&self) -> f64 { self.rl.get_gesture_pinch_angle() as f64 }
+    pub fn gesture_pinch_angle(&self) -> f64 { crate::argument::uhrzeigersinn(self.rl.get_gesture_pinch_angle() as f64) }
     /// GESTURE_HOLD_TIME(): wie lange wird schon gehalten (Sekunden)?
     pub fn gesture_hold_time(&self) -> f64 { self.rl.get_gesture_hold_duration() as f64 }
 
@@ -8379,8 +8494,15 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         self.fenster_symbol = Some(img);
         Ok(())
     }
-    /// GET_TIME(): Sekunden seit Programmstart (monoton, unabhaengig von DELTA).
-    pub fn get_time(&self) -> f64 { self.rl.get_time() }
+    /// GET_TIME / WINDOW_GET_TIME: Sekunden seit dem Fenster. Mit fester
+    /// Bildzahl (`DHRT_FRAMES`) 1/60 s je Bild wie DELTA, TWEEN und die gui
+    /// (`uhr_jetzt`) -- bis 2026.54 nach der Wanduhr, und ein Ablauf, den die IDE nach
+    /// GET_TIME plante, lag auf einem belasteten Laeufer in einem anderen
+    /// Bild als die Klicks der Aufnahme (Bericht 3, A12). MILLIS/TIMER
+    /// bleiben die Wanduhr (Messen, Fristen).
+    pub fn get_time(&self) -> f64 {
+        self.uhr_jetzt()
+    }
 
     /// OPENURL(adresse$): Adresse im Standardbrowser oeffnen (Itch-Seite,
     /// Anleitung, Mitmach-Link aus dem Spiel heraus).

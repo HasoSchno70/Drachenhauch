@@ -28,8 +28,8 @@ then subtract one or the prefix.
 |---|---|
 | `MODBUS_TCP(host$ [, port [, unit]])` → MODBUS | Modbus TCP over the network; port default 502, device address default 1 |
 | `MODBUS_RTU(port$ [, baud [, format$ [, unit]]])` → MODBUS | Modbus RTU over RS-485: `"COM4"`/`"/dev/ttyUSB0"` (feature `serial`), baud default 9600, format default `"8N1"` (`"8E1"`, `"8O1"`, `"8N2"`, ...); or `"tcp:host:port"` for an RTU converter on the network |
-| `MODBUS_UNIT(m, unit)` | device address for the following requests (0..255; with RTU, 0 means "to all", and no answer comes) |
-| `MODBUS_TIMEOUT(m, ms)` | how long to wait for an answer (10..60000, default 1000) |
+| `MODBUS_SET_UNIT(m, unit)` | device address for the following requests (0..255; with RTU, 0 means "to all", and no answer comes) — formerly `MODBUS_UNIT` |
+| `MODBUS_SET_TIMEOUT(m, ms)` | how long to wait for an answer (10..60000, default 1000) — formerly `MODBUS_TIMEOUT` |
 | `MODBUS_SET_TIMEOUT(m, ms)` | new name for `MODBUS_TIMEOUT` (time limits are called `_SET_TIMEOUT` and count ms) |
 | `MODBUS_CLOSE(m)` | close |
 

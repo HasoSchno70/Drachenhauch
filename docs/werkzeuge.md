@@ -9,16 +9,40 @@ Ein Überblick über alle Unterbefehle steht in der Runtime selbst:
 dhrt --help
 ```
 
+### Englische Namen und Rückgabecodes
+
+Jeder deutsche Unterbefehl und Schalter hat einen englischen Zweitnamen;
+die deutschen bleiben gültig.
+
+| Deutsch | Englisch |
+|---|---|
+| `dhrt aufnehmen` | `dhrt record` |
+| `dhrt bild` | `dhrt image` |
+| `dhrt pruef` | `dhrt lint` |
+| `dhrt doku` | `dhrt docs` |
+| `dhrt paket` | `dhrt package` |
+| `--bilder`, `--schnell`, `--zeitgrenze`, `--fall` | `--frames`, `--quick`, `--timeout`, `--case` |
+| `--pruefen`, `--einruecken`, `--schreibweise` | `--check`, `--indent`, `--spelling` |
+| `--voll`, `--mit-daten` | `--full`, `--with-data` |
+
+Die Werkzeuge enden mit **0**, wenn alles gut ging, mit **2** bei einem
+falschen Aufruf (Schalter ohne Wert, fehlendes Argument, ein unbekannter
+Unterbefehl wie `dhrt pruef xyz`) und mit **1** bei einem Fehler während der Arbeit (eine Datei
+fehlt, ein Prüfer hat Befunde, ein Ordner lässt sich nicht anlegen). Ein
+Programm unter `dhrt run` endet wie bisher mit 2, wenn es nicht übersetzt
+oder mit einem Fehler abbricht, sonst mit dem Wert von `EXIT`.
+
 ## `dhrt --version` — was steckt in diesem Binary?
 
 ```text
 $ dhrt --version
-dhrt 2026.8
-dabei: grafik, dialoge, datenbank, netz, http, seriell, usb, bluetooth, wlan
+dhrt 2026.55
+dabei: grafik, dialoge, tray, video, datenbank, postgres, mysql, netz, http, mail, maschinencode, ffi, pdf, schriften, physik, seriell, usb, bluetooth, wlan, midi
 ```
 
-Die zweite Zeile ist kein Beiwerk. Ein Bau **ohne** `--hardware` lässt
-`serial`, `usb`, `bt` und `wifi` weg, ohne dass man es dem Programm ansieht —
+(Mit `DHRT_LANG=en` heißen die Zeilen `included:`/`missing:`, mit den Namen
+der Cargo-Features.) Die zweite Zeile ist kein Beiwerk. Ein Bau **ohne** `--hardware` lässt
+`serial`, `usb`, `bt`, `wifi` und `midi` weg, ohne dass man es dem Programm ansieht —
 die Meldung kam bisher erst beim ersten Aufruf, tief im Programm:
 
 ```text
@@ -29,6 +53,23 @@ Die Fassung kommt aus `rust/drachenhauch_runtime/Cargo.toml` (dort mit drei
 Stellen, `2026.13.0` heißt nach außen `2026.13`); bis 2026-09-21 standen
 `pyproject.toml` und die Python-Fassung daneben. `tests/pruef/werkzeugkette/dhrt_werkzeuge.dhtest`
 prüft, dass die Laufzeit meldet, was dort steht.
+
+Welche Module in welcher Laufzeit stecken (die kleinen Laufzeiten nimmt
+`dhrt --export` von selbst, `LAUFZEITEN` in `rust/build_runtime.py`, der
+Web-Bau `FEATURES` in `rust/build_wasm.py`):
+
+| Module | voll | spiel | konsole | mini | Web |
+|---|---|---|---|---|---|
+| Kern (json, xml, ini, csv, zip, zeit, geld, regex, save, ecs, tween, timer, astar, scene …) | ja | ja | ja | ja | ja |
+| Grafik, gui, ui, imgfx, g3d, audio, input, camera, webcam | ja | ja | nein | nein | ja |
+| sprite, particles, chart, m3d | ganz | ganz | rechnen | rechnen | ganz |
+| Dialoge (FILE_OPEN_DIALOG …) | ja | ja | nein | nein | nein |
+| video | ja | nein | nein | nein | nein |
+| physics2d, physics3d | ja | ja | nein | nein | ja |
+| pdf | ja | nein | nein | nein | nein |
+| db, net, mqtt, websocket, httpd, html, cloud, smtp | ja | nein | ja | nein | nein |
+| serial, usb, bt, wifi, MIDI-Geräte | mit `--hardware` | nein | nein | nein | nein |
+| Maschinencode, FFI | ja | ja | ja | ja | nein |
 
 ## `dhrt bild` — ein Bild vom laufenden Programm
 
@@ -308,8 +349,14 @@ sie ab. Prüfprogramme (`*_pruefung.dh`) haben dieselbe Vorgabe. Ein Fall, der a
 ohne Bildschirm oder Soundkarte scheitert, gilt als übersprungen, nicht als
 falsch (erkannt an der Meldung „Kein Fenster moeglich“, die `dhrt` dann
 statt eines Absturzes ausgibt; `DHRT_NO_WINDOW=1` täuscht genau diesen
-Fehler vor, zum Prüfen auf einem Rechner mit Bildschirm); mit `DHRT_NO_GRAPHICS=1` auch einer, dem im Bau ohne raylib ein
-Grafik-Befehl fehlt. **Das gilt auch, wenn der Fall selbst mit 0 endet** und
+Fehler vor, zum Prüfen auf einem Rechner mit Bildschirm). Ebenso einer ohne
+Tonausgabe (Grund „keine Tonausgabe“) und, mit `DHRT_NO_GRAPHICS=1`, einer,
+dem im Bau ohne raylib ein Befehl der Grafik, der Dialoge oder des Videos
+fehlt (Grund „ohne grafik gebaut“). Fehlt ein anderes Feature (seriell, netz
+…), ist der Fall auch dort falsch. Die Warnung beim IMPORT eines Moduls hält
+keinen Fall an: Stimmt seine Ausgabe, ist er grün; nur ein sonst falscher
+Fall mit der Warnung eines Grafik-Moduls gilt als übersprungen (ein Kind,
+das `gui` importiert, gibt die Warnung in die verglichene Ausgabe). **Das gilt auch, wenn der Fall selbst mit 0 endet** und
 nur sein KIND kein Fenster bekam — ein Fall, der ein Programm startet, fängt
 dessen Scheitern ja ab und gibt es als Text aus. Entschieden wird deshalb am
 Ergebnis: nur was sonst als falsch gälte, wird übersprungen; ein Fall, der die
@@ -318,7 +365,31 @@ nie geprüft worden). **Ein Fall darf sich auch selbst überspringen**: die Zeil
 `UEBERSPRINGEN: <grund>` auf stdout oder stderr, dann steht der Grund in der
 Bilanz. Das ist für fremde Werkzeuge gedacht, die nicht überall liegen (node,
 git, cargo); die Alternative wäre, die erwarteten Zeilen zu **erfinden** — grün
-und wertlos. Die Bilanz nennt Dateien und Fälle:
+und wertlos.
+
+**Zeit in Prüffällen.** `dhrt test` fährt bis zu acht Dateien nebeneinander,
+und viele Fälle starten Kinder -- eine Messung an der Wanduhr kann der Planer
+unterbrechen. Eine Erwartung an die Uhr ist darum eine **untere** Grenze („hat
+gewartet“) oder eine obere mit viel Luft (Faktor 5 gegen den Normalwert, bei
+Tempovergleichen das Beste aus mehreren Läufen). Wer prüft, dass ein Kind
+etwas schon getan hat, wartet darauf (mit Frist), statt eine feste Pause zu
+schlafen; wer prüft, dass es etwas **nicht** tut, sorgt erst dafür, dass es
+läuft. Eine Warteschleife auf ein Kind schläft in jeder Runde ohne neue
+Ausgabe (`werkzeugkette/pruefregeln.dhtest` hält das fest).
+
+**Zeilenenden.** Die Windows-CI checkt mit CRLF aus. Eine eingecheckte
+Textdatei, die ein Fall Byte für Byte mit der Ausgabe eines Werkzeugs
+vergleicht, steht mit `text eol=lf` in `.gitattributes`
+(`werkzeugkette/zeilenenden.dhtest`). Vor einer Fassung laufen die
+fensterabhängigen Sammlungen einmal auf einer CRLF-Kopie:
+
+```text
+dhrt run tests/pruef/_hilfen/crlf_kopie.dh -- C:/crlf_kopie
+cd C:/crlf_kopie
+dhrt test tests/pruef/fenster tests/pruef/gui tests/pruef/ide tests/pruef/studio tests/pruef/werkzeuge
+```
+
+Die Bilanz nennt Dateien und Fälle:
 
 ```text
   ok      tests\pruef\sprache\coroutines.dhtest  (13 Faelle, 0.61s)
@@ -558,3 +629,4 @@ neben die Quelle). `DHRT_CLIPBOARD` nimmt `private` (auch `privat`).
 | `DHRT_DROP` | `DHRT_ABLEGEN` |
 | `DHRT_JIT_STATS` | `DHRT_JIT_BILANZ` |
 | `DHRT_IDE_EXAMPLES` | `DH_IDE_BEISPIELE` |
+| `DHRT_PARENT_PORT` | `DHRT_ELTERN_PORT` |

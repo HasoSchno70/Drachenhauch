@@ -1,0 +1,287 @@
+' Eine Regel statt vieler (Bericht 3, E1, E2, E3, E5): Vorgaben der
+' `_OR`-Getter, Text als Wahrheitswert, Optionswoerter ueber den gemeinsamen
+' Leser, Indexmeldungen ueber `argument::index_ausserhalb`.
+' Format: docs/werkzeuge.md.
+
+=== jede typisierte vorgabe wird mit dem leser ihres typs gelesen
+' Bis 2026.54 pruefte nur SAVE: JSON_GET_INT_OR(j, "x", "text") lieferte einen
+' STRING, ebenso ECS, SCENE und MAP_GET_OR in einer MAP OF INTEGER.
+IMPORT "json"
+IMPORT "ecs"
+IMPORT "scene"
+DIM j AS JSON_HANDLE = JSON_PARSE("{""a"": 5}")
+PRINT JSON_GET_INT_OR(j, "a", 0); " "; JSON_GET_INT_OR(j, "x", 7); " "; JSON_GET_INT_OR(j, "x", 7.0)
+TRY : PRINT JSON_GET_INT_OR(j, "x", "text") : CATCH e : PRINT e : END TRY
+DIM w AS ECS_WORLD = ECS_NEW_WORLD()
+DIM en AS INTEGER = ECS_NEW_ENTITY(w)
+TRY : PRINT ECS_GET_OR_INT(w, en, "hp", "text") : CATCH e : PRINT e : END TRY
+SCENE_PUSH("s")
+TRY : PRINT SCENE_GET_INT_OR("x", "text") : CATCH e : PRINT e : END TRY
+DIM m AS MAP OF INTEGER
+PRINT TYPEOF(MAP_GET_OR(m, "x", 2.0))
+TRY : PRINT MAP_GET_OR(m, "x", "text") : CATCH e : PRINT LEFT$(e, INSTR(e, ",")) : END TRY
+--- erwartet
+5 7 7
+JSON_GET_INT_OR: erwartet INTEGER (Arg 3), erhalten STRING
+ECS_GET_OR_INT: erwartet INTEGER (Arg 4), erhalten STRING
+SCENE_GET_INT_OR: erwartet INTEGER (Arg 2), erhalten STRING
+INTEGER
+MAP_GET_OR: erwartet INTEGER
+
+=== input liest wahrheitswerte mit der liste jedes schalters
+' Bis 2026.54 war "on" bei INPUT FALSE (bei DHRT_* an), ein unbekanntes Wort
+' still FALSE.
+DIM b AS BOOLEAN
+INPUT "", b
+PRINT b
+INPUT "", b
+PRINT b
+TRY
+    INPUT "", b
+CATCH e
+    PRINT e
+END TRY
+--- eingabe
+on
+nein
+vielleicht
+
+--- erwartet
+? TRUE
+? FALSE
+? Eingabe 'vielleicht' passt nicht zu BOOLEAN
+
+=== kurven und busse lesen beide sprachen und den leerraum
+' Bis 2026.54 kannte TWEEN nur in_quad, der Ton nur in; die Busse nur
+' englisch; PDF_NEW nahm " Quer " nicht (Bericht 3, E3).
+IMPORT "tween"
+IMPORT "pdf"
+DIM t AS TWEEN = TWEEN_NEW(0, 1, 100, "in")
+DIM t2 AS TWEEN = TWEEN_NEW(0, 1, 100, " Out_Quad ")
+PRINT "tween ok"
+TRY : t = TWEEN_NEW(0, 1, 100, "out_bonce") : CATCH e : PRINT RIGHT$(e, LEN(e) - INSTR(e, "Meintest")) : END TRY
+DIM p AS PDF = PDF_NEW("A4 ", " Quer ")
+PRINT "pdf ok"
+TRY : p = PDF_NEW("a4", "schraeg") : CATCH e : PRINT LEFT$(e, INSTR(e, " -- ")) : END TRY
+--- erwartet
+tween ok
+Meintest du out_bounce, inout_bounce, out_back?
+pdf ok
+PDF_NEW: Format 'schraeg' gibt es nicht
+
+=== ein leeres feld und eine untergrenze in jeder indexmeldung
+' Bis 2026.54 meldete ein leeres Feld „[0..-1]“, beim Schreiben dazu „DIM
+' a[0] hat a[0] bis a[-1]“, und „in Dimension 1“ stand auch bei einem
+' eindimensionalen Feld (Bericht 3, E5).
+DIM a AS ARRAY OF INTEGER
+TRY : PRINT a[5] : CATCH e : PRINT e : END TRY
+TRY : a[0] = 1 : CATCH e : PRINT e : END TRY
+TRY : ARRAY_REMOVE_AT(a, 0) : CATCH e : PRINT e : END TRY
+DIM f[1 TO 3] AS INTEGER
+TRY : PRINT f[9] : CATCH e : PRINT e : END TRY
+TRY : ARRAY_INSERT(f, 9, 1) : CATCH e : PRINT e : END TRY
+DIM z[2, 2] AS INTEGER
+TRY : PRINT z[0, 5] : CATCH e : PRINT e : END TRY
+DIM g[3] AS INTEGER
+TRY : PRINT g[3] : CATCH e : PRINT e : END TRY
+--- erwartet
+Index 5 gibt es nicht -- das Feld ist leer
+Index 0 gibt es nicht -- das Feld ist leer
+ARRAY_REMOVE_AT: Index 0 gibt es nicht (leer)
+Index 9 ausserhalb [1..3]
+ARRAY_INSERT: Index 9 ausserhalb [1..4]
+Index 5 ausserhalb [0..1] in Dimension 2
+Index 3 ausserhalb [0..2] -- Felder zaehlen ab 0: DIM a[3] hat a[0] bis a[2]
+
+=== ohne fenster antwortet jeder bau gleich
+' Bericht 3, B1: ohne Grafik (dhrt-mini, dhrt-konsole, die posix-CI) fehlten
+' Befehle, die auch im vollen Bau ohne Fenster eine Antwort haben. Der Fall
+' faengt die Meldung selbst und gibt nur den Namen aus: mit der Meldung
+' "gibt es in dieser Laufzeit nicht" in der Ausgabe wuerde ihn `dhrt test`
+' ohne Grafik ueberspringen statt fallen lassen.
+TRY
+  PRINT DELTA(); " ["; INKEY$(); "] "; JOYSTICK_COUNT(); " "; MOUSEWHEEL()
+  CLIPBOARD_SET("hallo")
+  PRINT CLIPBOARD_GET$()
+CATCH e
+  PRINT "fehlt: " + LEFT$(e, INSTR(e, ":"))
+END TRY
+--- umgebung
+DHRT_CLIPBOARD=privat
+--- erwartet
+0.0 [] 0 0
+hallo
+
+=== fehlende kennt die neuen namen
+' Bericht 3, B4: `dhrt --fehlende` hielt jeden neuen Namen (MONEY_NEW,
+' TIME_NOW ...) fuer fehlend, in jedem Bau.
+PRINT "[" + TRIM$(SHELL_OUT$(EXEPATH$(), "--fehlende", "money_new", "time_now", "geld_neu", "file_exists")) + "]"
+--- erwartet
+[]
+
+=== version spricht englisch
+' Bericht 3, B5: `dhrt --version` war auch unter DHRT_LANG=en deutsch.
+DIM v AS STRING : v = SHELL_OUT$(EXEPATH$(), "--version")
+' Kopfwoerter und Feature-Namen (die der Cargo-Features, nicht "grafik").
+PRINT INSTR(v, "included: ") >= 0; " "; INSTR(v, "dabei:") >= 0
+PRINT INSTR(v, "graphics") >= 0; " "; INSTR(v, "grafik") >= 0
+--- umgebung
+DHRT_LANG=en
+--- erwartet
+TRUE FALSE
+TRUE FALSE
+
+=== die meldung nennt den gerufenen befehl
+' Bericht 3, E7: SQRT meldete sich als SQR, SGN als SIGN, die ECS-Befehle
+' als "Q:", "I:", "C:" ... -- Namen, die im Programm nirgends stehen.
+IMPORT "ecs"
+DIM w AS ECS_WORLD = ECS_NEW_WORLD()
+SUB zeig(e AS STRING)
+  PRINT LEFT$(e, INSTR(e, ":"))
+END SUB
+TRY : PRINT SQRT("x") : CATCH e : zeig(e) : END TRY
+TRY : PRINT SQRT(-1) : CATCH e : zeig(e) : END TRY
+TRY : PRINT SGN("x") : CATCH e : zeig(e) : END TRY
+TRY : PRINT ECS_QUERY2(w, 5, "pos") : CATCH e : zeig(e) : END TRY
+TRY : PRINT ECS_REMOVE_DEAD(w, 5, 0) : CATCH e : zeig(e) : END TRY
+TRY : PRINT ECS_CLAMP_FLOAT(w, 5, 0, 1) : CATCH e : zeig(e) : END TRY
+--- erwartet
+SQRT
+SQRT
+SGN
+ECS_QUERY2
+ECS_REMOVE_DEAD
+ECS_CLAMP_FLOAT
+
+=== speicher sagen fehlt und falscher typ in einem satz
+' Bericht 3, E9: "nicht in Map", "nicht im Save", "Key ... nicht in Scene",
+' "nicht aufloesbar" -- jetzt ein Satz, der sagt, womit man vorher fragt.
+IMPORT "json"
+IMPORT "save"
+IMPORT "scene"
+DIM m AS MAP OF INTEGER
+TRY : PRINT MAP_GET(m, "x") : CATCH e : PRINT e : END TRY
+DIM s AS SAVE_HANDLE : s = SAVE_NEW()
+SAVE_SET_STRING(s, "name", "Ada")
+TRY : PRINT SAVE_GET_INT(s, "x") : CATCH e : PRINT e : END TRY
+TRY : PRINT SAVE_GET_INT(s, "name") : CATCH e : PRINT e : END TRY
+SCENE_PUSH("menue")
+SCENE_SET_STRING("titel", "Start")
+TRY : PRINT SCENE_GET_INT("x") : CATCH e : PRINT e : END TRY
+TRY : PRINT SCENE_GET_INT("titel") : CATCH e : PRINT e : END TRY
+SCENE_POP()
+TRY : SCENE_POP() : CATCH e : PRINT e : END TRY
+DIM j AS JSON_HANDLE : j = JSON_PARSE("{}")
+TRY : PRINT JSON_GET_STRING(j, "b") : CATCH e : PRINT e : END TRY
+--- erwartet
+MAP_GET: Schluessel 'x' gibt es nicht -- vorher mit MAP_HAS fragen oder MAP_GET_OR nehmen
+SAVE_GET_INT: Schluessel 'x' gibt es nicht -- vorher mit SAVE_HAS fragen oder SAVE_GET_INT_OR nehmen
+SAVE_GET_INT: 'name' ist STRING, nicht INTEGER
+SCENE_GET_INT: Schluessel 'x' gibt es nicht -- vorher mit SCENE_HAS_KEY fragen oder SCENE_GET_INT_OR nehmen
+SCENE_GET_INT: 'titel' ist STRING, nicht INTEGER
+SCENE_POP: der Stapel ist leer -- zu jedem SCENE_POP gehoert ein SCENE_PUSH
+JSON_GET_STRING: Pfad 'b' gibt es nicht -- vorher mit JSON_HAS fragen
+
+=== nachkommastellen mit einer regel
+' Bericht 3, E8: die Nachkommastellen hatten fuenf Saetze (ROUND "decimals
+' muss >= 0 sein" ohne Wert, ROUND_HALF_UP, ZAHL$ und GELD_RUNDEN eigene).
+TRY : PRINT ROUND(1.5, -1) : CATCH e : PRINT e : END TRY
+TRY : PRINT ROUND_HALF_UP(1.5, 16) : CATCH e : PRINT e : END TRY
+TRY : PRINT ZAHL$(1.5, 16) : CATCH e : PRINT e : END TRY
+TRY : PRINT NUMFMT$(1.5, -2) : CATCH e : PRINT e : END TRY
+PRINT ROUND(1.25, 40)
+--- erwartet
+ROUND: digits muss >= 0 sein, erhalten -1
+ROUND_HALF_UP: decimals liegt ausserhalb 0..15, erhalten 16
+ZAHL$: digits liegt ausserhalb 0..15, erhalten 16
+NUMFMT$: decimals muss >= 0 sein, erhalten -2
+1.25
+
+=== buffer indexof nennt die nadel
+' Bericht 3, E10: "erwartet BUFFER" ohne Stelle las sich, als sei der
+' Heuhaufen falsch.
+DIM b AS BUFFER : b = BUFFER_FROM_STRING("hallo")
+TRY : PRINT BUFFER_INDEXOF(b, "ll") : CATCH e : PRINT e : END TRY
+--- erwartet
+BUFFER_INDEXOF: erwartet BUFFER (Arg 2), erhalten STRING
+
+=== der satz fuer fehlende schluessel kommt englisch an
+DIM m AS MAP OF INTEGER
+PRINT MAP_GET(m, "x")
+--- umgebung
+DHRT_LANG=en
+--- fehler
+MAP_GET: there is no key 'x' -- ask first with MAP_HAS or use MAP_GET_OR
+
+=== eine negative anzahl ist in jedem textbefehl null
+' Bericht 3, E8 (entschieden 2026-11-29): LEFT$, MID$ und PADL$ klemmten,
+' REPEAT$ und SPACE$ meldeten seit 2026.54 einen Fehler (Regel 13 aus Runde
+' 2). Jetzt klemmen alle wie klassisches BASIC.
+PRINT "[" + REPEAT$("ab", -2) + SPACE$(-1) + LEFT$("abc", -1) + RIGHT$("abc", -5) + MID$("abc", 1, -1) + PADL$("x", -3) + "]"
+PRINT LEN(REPEAT$("ab", 0)); " "; LEN(SPACE$(0)); " "; REPEAT$("ab", 2); "|"; SPACE$(2); "|"
+--- erwartet
+[x]
+0 0 abab|  |
+
+=== eine zeilenregel fuer jeden zeilenleser
+' Bericht 3, F9 (entschieden 2026-11-29): READLINE schnitt jedes CR am Ende
+' ab, READLINES genau eins, SERIAL_READLINE keins, SPLIT$ woertlich. Jetzt
+' endet eine Zeile an LF und verliert genau EIN CR davor -- in READLINE,
+' READLINES und dem neuen TEXT_LINES gleich; SPLIT$ bleibt woertlich.
+FUNCTION zeig$(z AS ARRAY OF STRING) AS STRING
+  DIM aus AS STRING : aus = ""
+  DIM t AS STRING
+  FOR EACH t IN z
+    aus = aus + "[" + REPLACE$(t, CHR$(13), "<r>") + "]"
+  NEXT
+  RETURN aus
+END FUNCTION
+DIM text AS STRING : text = !"eins\r\ndrei\r\r\nvier\rfuenf\r\n\r\n"
+WRITEALL("z.txt", text)
+DIM f AS FILE : f = OPENFILE("z.txt", "r")
+DIM gelesen AS ARRAY OF STRING
+WHILE NOT EOF(f)
+  ARRAY_PUSH(gelesen, READLINE(f))
+WEND
+CLOSEFILE(f)
+PRINT "READLINE   "; zeig$(gelesen)
+PRINT "READLINES  "; zeig$(READLINES("z.txt"))
+PRINT "TEXT_LINES "; zeig$(TEXT_LINES(text))
+PRINT "SPLIT$     "; LEN(SPLIT$(text, CHR$(10)))
+PRINT LEN(TEXT_LINES("")); " "; LEN(TEXT_LINES("a")); " "; LEN(TEXT_LINES(!"a\n"))
+--- erwartet
+READLINE   [eins][drei<r>][vier<r>fuenf][]
+READLINES  [eins][drei<r>][vier<r>fuenf][]
+TEXT_LINES [eins][drei<r>][vier<r>fuenf][]
+SPLIT$     5
+0 1 1
+
+=== eine regel je rolle fuer ganze zahlen
+' Bericht 3, C6 (entschieden 2026-11-29): Index und Feldgroesse nur INTEGER
+' (wie a[4 / 2]), auch in den Feldbefehlen; Stellen und Anzahlen eine glatte
+' Kommazahl. Bis 2026.54 ging ARRAY_REMOVE_AT(a, 2.0). Ohne gui, damit der
+' Fall auch im Bau ohne Grafik laeuft.
+DIM a AS ARRAY OF INTEGER = [1, 2, 3, 4]
+TRY : PRINT ARRAY_REMOVE_AT(a, 4 / 2) : CATCH e : PRINT LEFT$(e, INSTR(e, " --")) : END TRY
+TRY : REDIM(a, 6 / 2) : CATCH e : PRINT LEFT$(e, INSTR(e, " --")) : END TRY
+PRINT ARRAY_REMOVE_AT(a, 4 \ 2); " "; LEN(a)
+PRINT MID$("drachen", 4 / 2, 2); " "; LEFT$("drachen", 6 / 2)
+--- erwartet
+ARRAY_REMOVE_AT: erwartet INTEGER (Arg 2), erhalten FLOAT 2.0
+REDIM: erwartet INTEGER (Arg 2), erhalten FLOAT 3.0
+3 3
+ac dra
+
+=== pixel werden auch in gui und chart abgeschnitten
+' Bericht 3, C6: GUI_BUTTON(..., 50.5, ...) war ein Fehler, CHART_NEW
+' rundete 50.5 auf 51, IMAGE_NEW schnitt ab. Jetzt ueberall abgeschnitten.
+IMPORT "gui"
+IMPORT "chart"
+DIM w AS GUI_WINDOW : w = GUI_WINDOW("t", 0, 0, 300, 200)
+DIM b AS GUI_WIDGET : b = GUI_BUTTON(w, "ok", 101 / 2, 10.9, 80, 24)
+PRINT GUI_GET_X(b); " "; GUI_GET_Y(b)
+DIM c AS CHART : c = CHART_NEW("linie", 101 / 2, 0, 100, 100)
+PRINT CHART_GET_BOUNDS(c)[0]
+--- erwartet
+50 10
+50

@@ -60,7 +60,7 @@ Hilfslinien. Wer dieselbe Form oft braucht, nimmt ein Modell (siehe unten).
 
 | Funktion | Rückgabe | Bedeutung |
 |---|---|---|
-| `LOADMODEL(path$)` | INTEGER | Modell aus einer Datei laden (OBJ, GLTF, IQM …); eine fehlende oder unlesbare Datei ist ein Fehler |
+| `MODEL_LOAD(path$)` | INTEGER | Modell aus einer Datei laden (OBJ, GLTF, IQM …); eine fehlende oder unlesbare Datei ist ein Fehler — bisher `LOADMODEL` |
 | `MODEL_FREE(model)` | — | das Modell freigeben (Netze und Grafikspeicher) — das Handle ist sofort ungültig, was in diesem Bild schon damit gezeichnet wurde, erscheint beim `FLIP` noch; doppelt freigeben ist still |
 | `MESH_CUBE(width, height, depth)` | INTEGER | Quader als Modell — ohne Datei |
 | `MESH_SPHERE(radius, rings, segments)` | INTEGER | Kugel; mehr Ringe und Segmente = runder und teurer |
@@ -79,7 +79,7 @@ Hilfslinien. Wer dieselbe Form oft braucht, nimmt ein Modell (siehe unten).
 | `MODEL_MATRIX_WIRES(handle, mat [, color])` | — | Drahtgitter mit einer Welt-Matrix aus `m3d`, das Gegenstück zu `MODEL_MATRIX` -- für gedrehte Körper (Physik, Bones); `MODEL_WIRES` kennt nur Lage und Größe. Gezeichnet wird jedes Dreieck, ein Würfel also mit Diagonalen -- für seine 12 Kanten `CUBE_MATRIX_WIRES`. Liegt das Gitter genau auf den Flächen, wirkt es gestrichelt -- dann die Matrix um ein halbes Prozent größer skalieren |
 | `MODEL_BBOX(model)` | TUPLE | Hüllquader `(min_x, min_y, min_z, max_x, max_y, max_z)` in den eigenen Koordinaten des Modells (ohne Lage und Skala beim Zeichnen) — für Kollisionen und um ein Modell auf den Boden zu stellen |
 | `MODEL_SAVE(model, path$)` | — | alle Teile des Modells als Wavefront-OBJ schreiben (`.obj`) — ein Labyrinth aus `MESH_CUBICMAP` oder ein Gelände in Blender weiterbearbeiten, mit `LOADMODEL` zurückholen. Ohne Material, Textur und Animation; die Texturkoordinaten werden so geschrieben, dass sie nach `LOADMODEL` wieder richtig herum stehen |
-| `MODEL_TEXTURE(model, image)` | — | ein Bild als Oberfläche auflegen |
+| `MODEL_SET_TEXTURE(model, image)` | — | ein Bild als Oberfläche auflegen — bisher `MODEL_TEXTURE` |
 | `MODEL_TEXTURE_NORMAL(model, image)` | — | Normal-Map für Oberflächenstruktur (wirkt nur mit `MODEL_LIT`) |
 
 ### Bewegte Modelle (Skelett)
@@ -98,7 +98,7 @@ Hilfslinien. Wer dieselbe Form oft braucht, nimmt ein Modell (siehe unten).
 
 | Funktion | Rückgabe | Bedeutung |
 |---|---|---|
-| `LIGHT_ENABLE()` | — | Beleuchtung einschalten (einmalig; es gibt kein Gegenstück zum Ausschalten) |
+| `LIGHTING_ENABLE()` | — | Beleuchtung einschalten (einmalig; es gibt kein Gegenstück zum Ausschalten) — bisher `LIGHT_ENABLE` |
 | `LIGHT_AMBIENT(color, strength)` | — | Grundhelligkeit, damit Schattenseiten nicht schwarz absaufen |
 | `LIGHT_DIRECTIONAL(x, y, z, color)` | INTEGER | Licht aus einer Richtung, wie die Sonne — liefert die Lichtnummer |
 | `LIGHT_POINT(x, y, z, color)` | INTEGER | Licht von einem Punkt aus, wie eine Lampe; mit der Entfernung schwächer: in 4 Einheiten etwa halb so hell, in 10 ein Fünftel (bis 2026.52 fiel es mit 1/d² ab und war schon in 4 Einheiten fast dunkel) |

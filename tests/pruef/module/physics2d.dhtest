@@ -228,7 +228,17 @@ DIM b AS INTEGER : b = PHYS2D_ADD_BOX(w, 100.0, 100.0, 10.0, 10.0, TRUE, 0.2)
 PHYS2D_REMOVE(w, b)
 PRINT PHYS2D_BODY_X(w, b)
 --- fehler
-PHYS2D_BODY_X: einen Koerper 0 gibt es nicht
+PHYS2D_BODY_X: der Koerper 0 wurde mit PHYS2D_BODY_FREE entfernt
+
+=== ein koerper, den es nie gab, meldet sich anders als ein entfernter
+' Bericht 3, D12: bis 2026.54 ein Satz fuer beides.
+IMPORT "physics2d"
+DIM w AS PHYS2D_WORLD : w = PHYS2D_NEW()
+TRY : PRINT PHYS2D_BODY_X(w, 42) : CATCH e : PRINT e : END TRY
+TRY : PHYS2D_REMOVE_JOINT(w, 42) : CATCH e : PRINT e : END TRY
+--- erwartet
+PHYS2D_BODY_X: einen Koerper 42 gibt es in dieser Welt nicht
+PHYS2D_REMOVE_JOINT: ein Gelenk 42 gibt es in dieser Welt nicht
 
 === scharnier haelt ein pendel auf abstand
 ' Ein Kasten haengt 100 neben einem festen Anker am Scharnier: er schwingt

@@ -796,7 +796,7 @@ impl Gui {
     /// Aus JSON ein neues Fenster bauen, Handle zurueck (GUI_LOAD/FROM_JSON).
     pub fn from_json(&mut self, s: &str) -> Result<i64, String> {
         let v: serde_json::Value = serde_json::from_str(s)
-            .map_err(|e| format!("GUI_LOAD: ungueltiges JSON: {}", e))?;
+            .map_err(|e| format!("GUI_LOAD: {}", crate::builtins::json_fehler_text(&e)))?;
         let gi = |k: &str, d: i64| v[k].as_i64().unwrap_or(d) as i32;
         let title = v["title"].as_str().unwrap_or("").to_string();
         let h = self.new_window(title, gi("x", 0), gi("y", 0), gi("w", 200), gi("h", 150));

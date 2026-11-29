@@ -11,7 +11,7 @@ IMPORT "db"
 | Function | Returns | Meaning |
 |---|---|---|
 | `DB_OPEN(target$)` | DB_CONN | open a database: a file (created if it does not exist; `":memory:"` = volatile), `postgres://...` or `mysql://...` |
-| `DB_CLOSE(conn)` | — | close the connection |
+| `DB_CLOSE(conn)` | — | close the connection, together with its open results (a `DB_RESULT` then names `DB_CLOSE`; one from `DB_QUERY_START` stays) |
 | `DB_EXEC(conn, sql$, ...)` | INTEGER (rowcount) | SQL without a result set (INSERT/UPDATE/DELETE/CREATE); bind values with `?`, returns the number of affected rows |
 | `DB_QUERY(conn, sql$, ...)` | DB_RESULT | run a SELECT and return a cursor on the result |
 | `DB_NEXT(result)` | BOOLEAN | advance by one row; FALSE when there are no more |
@@ -23,7 +23,7 @@ IMPORT "db"
 | `DB_IS_NULL(r, idx)` | BOOLEAN | is this column NULL? |
 | `DB_COL_COUNT(r)` | INTEGER | number of columns in the result |
 | `DB_COL_NAME(r, idx)` | STRING | name of the column (index from 0) |
-| `DB_CLOSE_RESULT(r)` | — | release a result if you do not read it to the end |
+| `DB_RESULT_FREE(r)` | — | release a result if you do not read it to the end — formerly `DB_CLOSE_RESULT` |
 | `DB_LAST_ROWID(conn)` | INTEGER | ID of the most recently inserted row (SQLite rowid, MySQL `AUTO_INCREMENT`, PostgreSQL `lastval()`) |
 | `DB_KIND$(conn)` | STRING | which database: `sqlite`, `postgres` or `mysql` |
 | `DB_PING(conn)` | BOOLEAN | is the connection still up? (a file always is; a server answers within 5 s or not) |
@@ -236,7 +236,7 @@ See [examples/25_db.dh](../../examples/25_db.dh) — shows CREATE, INSERT with b
 
 ## In the native runtime (dhrt)
 
-`db` runs natively with the Cargo feature `db` (SQLite via `rusqlite`, bundled — no system SQLite needed). Bit-identical to the Python paths for standard SQL (CRUD, `?` binding, transactions, typed getters). `DB_QUERY` loads the rows eagerly into memory; `DB_CLOSE_RESULT` releases them again. Build: `python rust/build_runtime.py` (the `db` feature is already part of the standard dev build). If the feature is missing, the built-in reports “not available”.
+`db` runs natively with the Cargo feature `db` (SQLite via `rusqlite`, bundled — no system SQLite needed). Bit-identical to the Python paths for standard SQL (CRUD, `?` binding, transactions, typed getters). `DB_QUERY` loads the rows eagerly into memory; `DB_CLOSE_RESULT` releases them again. Build: `python rust/build_runtime.py` (the `db` feature is already part of the standard dev build). If the feature is missing, every command reports "does not exist in this runtime (built without db)".
 
 
 ## Queries in the background

@@ -94,7 +94,7 @@ FOR i = 0 TO LEN(L) - 1
 NEXT
 --- erwartet
 plugins 1
-pr angemeldet plugin:test:hallo plugin.test.leiste rechts
+pr angemeldet plugin:test:hallo plugin.test.leiste right
 pr schnipsel TRUE
 pr faerbung TRUE
 pr leiste auf dem rechteck TRUE

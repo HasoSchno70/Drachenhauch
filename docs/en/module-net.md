@@ -26,7 +26,7 @@ IMPORT "net"
 | `NET_SET_CONNECT_TIMEOUT(ms)` | — | the time limit for **setting up** any connection (NET, WebSocket, MQTT, SMTP, Modbus, Firmata, database server), default 5000; `-1` = no limit |
 | `NET_GET_CONNECT_TIMEOUT()` | INTEGER | the limit set, in ms |
 | `NET_CLOSE(sock)` | — | close the socket |
-| `NET_CLOSE_LISTENER(lst)` | — | close the listener |
+| `NET_LISTENER_CLOSE(lst)` | — | close the listener — formerly `NET_CLOSE_LISTENER` |
 
 ### UDP
 

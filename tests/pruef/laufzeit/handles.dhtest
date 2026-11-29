@@ -73,9 +73,9 @@ END TRY
 DIM x AS XLSX = XLSX_NEW("B")
 DIM p AS PDF = x
 --- erwartet
-Zuweisung an 'd': Erwartet PDF, erhalten BOOLEAN
+Zuweisung an 'd': erwartet PDF, erhalten BOOLEAN
 --- fehler
-Zuweisung an 'p': Erwartet PDF, erhalten XLSX
+Zuweisung an 'p': erwartet PDF, erhalten XLSX
 
 === check meldet die verwechslung vorher
 ' Kennt der Compiler die Art der Variablen, sagt `dhrt --check` es, bevor
@@ -133,7 +133,7 @@ PROCESS_CLOSE: ungueltiges PROCESS-Handle 99
 TASK_CANCEL: ungueltiges TASK_JOB-Handle 99
 SPELL_FREE: ungueltiges SPELL_DICT-Handle 99
 doppelt still
-PDF_PAGE: das PDF-Handle 0 wurde mit PDF_CLOSE geschlossen
+PDF_PAGE: das PDF-Handle 0 wurde mit PDF_FREE freigegeben
 
 === auch prozess, timer und auftrag tragen ihre art
 ' Bis 2026.54 waren sie nackte INTEGER (Bericht 2, A2): eine Prozessnummer an

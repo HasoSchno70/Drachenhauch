@@ -55,7 +55,7 @@ END FUNCTION
 ' "vervollstaendigen" oder "ende".
 FUNCTION PLUGIN_EREIGNIS$() AS STRING
     DIM zeile AS STRING : zeile = ""
-    DIM bis AS FLOAT : bis = GET_TIME() + 0.05
+    DIM bis AS FLOAT : bis = TIMER() + 0.05
     WHILE zeile = ""
         IF LEN(plgWarte) > 0 THEN
             zeile = plgWarte[0]
@@ -64,7 +64,7 @@ FUNCTION PLUGIN_EREIGNIS$() AS STRING
             zeile = PARENT_RECV$()
         END IF
         IF zeile = "" THEN
-            IF GET_TIME() >= bis OR NOT PARENT_ALIVE() THEN RETURN ""
+            IF TIMER() >= bis OR NOT PARENT_ALIVE() THEN RETURN ""
             SLEEP(5)
         END IF
     WEND
@@ -86,8 +86,8 @@ END FUNCTION
 ' Nachrichten zu verlieren -- sie kommen danach ueber PLUGIN_EREIGNIS$.
 SUB plgHalloAbwarten()
     IF plgIde <> "" OR NOT PARENT_ALIVE() THEN RETURN
-    DIM bis AS FLOAT : bis = GET_TIME() + 1.0
-    WHILE plgIde = "" AND GET_TIME() < bis
+    DIM bis AS FLOAT : bis = TIMER() + 1.0
+    WHILE plgIde = "" AND TIMER() < bis
         DIM z AS STRING : z = PARENT_RECV$()
         IF z = "" THEN
             SLEEP(5)
@@ -355,8 +355,8 @@ FUNCTION plgFrage$(was AS STRING) AS STRING
     JSON_SET_INT(j, "nr", plgNr)
     JSON_SET_STRING(j, "was", was)
     plgSenden(j)
-    DIM bis AS FLOAT : bis = GET_TIME() + 2.0
-    WHILE GET_TIME() < bis AND PARENT_ALIVE()
+    DIM bis AS FLOAT : bis = TIMER() + 2.0
+    WHILE TIMER() < bis AND PARENT_ALIVE()
         DIM z AS STRING : z = PARENT_RECV$()
         IF z = "" THEN
             SLEEP(2)

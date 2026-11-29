@@ -31,10 +31,10 @@ PDF_SAVE(p, "rechnung.pdf")
 | `PDF_PAGE_COUNT(p)` → INTEGER | how many so far |
 | `PDF_PAGE_WIDTH(p)` / `PDF_PAGE_HEIGHT(p)` → FLOAT | page size in mm |
 | `PDF_TITLE(p, title$)` | title in the document information |
-| `PDF_FONT(p, font$, size_pt)` | font and size |
+| `PDF_SET_FONT(p, font$, size_pt)` | font and size — formerly `PDF_FONT` |
 | `PRINTER_DEFAULT$()` → STRING | the name of the default printer (`""` = none) |
 | `PDF_FONT_LOAD(p, path$, name$)` | load your own TrueType/OpenType font, afterwards available to `PDF_FONT` as `name$` |
-| `PDF_COLOR(p, color)` | `RGB(…)` — applies to text, strokes and fills; a colour with opacity is an error (`PDF_OPACITY` sets that) |
+| `PDF_SET_COLOR(p, color)` | `RGB(…)` — applies to text, strokes and fills; a colour with opacity is an error (`PDF_OPACITY` sets that) — formerly `PDF_COLOR` |
 | `PDF_DASH(p, dash_mm[, gap_mm])` | dashed for all following lines and outlines; without a gap as long as the dash, `PDF_DASH(p, 0)` solid again |
 | `PDF_LINE_WIDTH(p, mm)` | stroke width |
 | `PDF_TEXT(p, x_mm, y_mm, text$[, angle_deg])` | set text; `angle_deg` in degrees counter-clockwise, rotated about (x, y) |
@@ -43,12 +43,12 @@ PDF_SAVE(p, "rechnung.pdf")
 | `PDF_RECT(p, x, y, width, height)` / `PDF_RECT_FILL(…)` | outline / fill |
 | `PDF_CIRCLE(p, x, y, r)` / `PDF_CIRCLE_FILL(…)` | circle around (x, y), outline / fill |
 | `PDF_POLYGON(p, xs, ys)` / `PDF_POLYGON_FILL(…)` | closed polygon from two arrays of equal length, at least three points |
-| `PDF_OPACITY(p, opacity)` / `PDF_GET_OPACITY(p)` → FLOAT | opacity 0..1 for everything that follows (watermarks) |
+| `PDF_SET_OPACITY(p, opacity)` / `PDF_GET_OPACITY(p)` → FLOAT | opacity 0..1 for everything that follows (watermarks) — formerly `PDF_OPACITY` |
 | `PDF_IMAGE(pdf, image, x, y, width[, height])` | place an image (`IMAGE`) in the rectangle, sizes in mm; without `h` by the aspect ratio |
 | `PDF_SAVE(p, path$)` | write |
 | `PDF_PRINT(p[, printer$[, copies[, target_file$]]])` | **print** — Windows via GDI, macOS/Linux via CUPS; see [Printing](#printing-and-preview) |
 | `PDF_PREVIEW(p, page[, width_px])` → IMAGE | the page as an image, for a preview in a window; pages count from 1 as in print |
-| `PDF_CLOSE(p)` | free the memory |
+| `PDF_FREE(p)` | free the memory — formerly `PDF_CLOSE` |
 
 Font, size, colour, stroke width and opacity are settings of the
 **document**, not of the page — they stay in effect after `PDF_PAGE`. The

@@ -94,21 +94,21 @@ pub fn main(args: &[String]) -> ExitCode {
     let mut bilder: Option<u64> = None;
     let mut i = 0;
     while i < args.len() {
-        if args[i] == "--bilder" {
+        if crate::argument::schalter_ist(&args[i], "--bilder") {
             match args.get(i + 1).and_then(|s| s.parse::<u64>().ok()) {
                 Some(n) => bilder = Some(n),
-                None => { eprintln!("aufnehmen --bilder: erwartet eine Zahl"); return ExitCode::from(2); }
+                None => { eprintln!("{}", crate::meldung::t("dhrt aufnehmen: --bilder erwartet eine Zahl")); return ExitCode::from(2); }
             }
             i += 2;
         } else { frei.push(&args[i]); i += 1; }
     }
     if frei.len() < 2 {
-        eprintln!("Aufruf: dhrt aufnehmen programm.dh ziel.dhtest [name] [--bilder N]");
+        eprintln!("{}", crate::meldung::t("dhrt aufnehmen: Aufruf: dhrt aufnehmen programm.dh ziel.dhtest [name] [--bilder N]"));
         return ExitCode::from(2);
     }
     let programm = PathBuf::from(frei[0]);
     let ziel = PathBuf::from(frei[1]);
-    if !programm.is_file() { eprintln!("aufnehmen: '{}' gibt es nicht", programm.display()); return ExitCode::from(2); }
+    if !programm.is_file() { eprintln!("{}", crate::meldung::t(&format!("dhrt aufnehmen: '{}' gibt es nicht", programm.display()))); return ExitCode::from(1); }
     let name = frei.get(2).map(|s| s.to_string()).unwrap_or_else(|| {
         format!("aufnahme {} {}", programm.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(), heute())
     });
@@ -116,28 +116,28 @@ pub fn main(args: &[String]) -> ExitCode {
     let _ = std::fs::create_dir_all(&tmp);
     let ev = tmp.join("ereignisse.txt");
     let zu = tmp.join("zustand.txt");
-    let exe = match std::env::current_exe() { Ok(e) => e, Err(e) => { eprintln!("aufnehmen: {}", e); return ExitCode::from(1); } };
+    let exe = match std::env::current_exe() { Ok(e) => e, Err(e) => { eprintln!("{}", crate::meldung::t(&format!("dhrt aufnehmen: {}", e))); return ExitCode::from(1); } };
     let mut cmd = std::process::Command::new(exe);
     cmd.arg("run");
     if let Some(n) = bilder { cmd.arg("--bilder").arg(n.to_string()); }
     cmd.arg(&programm).env("DHRT_RECORD", &ev).env("DHRT_GUI_STATE_FILE", &zu)
         .env_remove("DHRT_FRAMES").env_remove("DHRT_PLAYBACK").env_remove("DHRT_ABSPIELEN");
-    eprintln!("aufnehmen: '{}' -- bedienen, dann das Fenster schliessen", programm.display());
-    let status = match cmd.status() { Ok(s) => s, Err(e) => { eprintln!("aufnehmen: {}", e); return ExitCode::from(1); } };
-    if !status.success() { eprintln!("aufnehmen: das Programm endete mit {}", status); }
+    eprintln!("{}", crate::meldung::t(&format!("dhrt aufnehmen: '{}' -- bedienen, dann das Fenster schliessen", programm.display())));
+    let status = match cmd.status() { Ok(s) => s, Err(e) => { eprintln!("{}", crate::meldung::t(&format!("dhrt aufnehmen: {}", e))); return ExitCode::from(1); } };
+    if !status.success() { eprintln!("{}", crate::meldung::t(&format!("dhrt aufnehmen: das Programm endete mit {}", status))); }
     // Keine Datei heisst: es wurde nichts aufgenommen (kein SCREEN, oder die
     // Laufzeit hat die Aufnahme am Ende nicht geschrieben) -- kein Fall.
     let text = match std::fs::read_to_string(&ev) {
         Ok(t) => t,
         Err(_) => {
-            eprintln!("aufnehmen: keine Aufnahme -- oeffnet das Programm ein Fenster mit SCREEN?");
+            eprintln!("{}", crate::meldung::t(&format!("dhrt aufnehmen: keine Aufnahme -- oeffnet das Programm ein Fenster mit SCREEN?")));
             let _ = std::fs::remove_dir_all(&tmp);
             return ExitCode::from(1);
         }
     };
     let (ereignisse, letztes) = ereignisse_vorbereiten(&text);
     let zustand: Vec<String> = std::fs::read_to_string(&zu).unwrap_or_default().lines().map(|s| s.to_string()).collect();
-    if zustand.is_empty() { eprintln!("aufnehmen: kein Zustand der gui -- benutzt das Programm IMPORT \"gui\" und SCREEN?"); }
+    if zustand.is_empty() { eprintln!("{}", crate::meldung::t(&format!("dhrt aufnehmen: kein Zustand der gui -- benutzt das Programm IMPORT \"gui\" und SCREEN?"))); }
     let bilder_fall = (letztes + 30).max(bilder.unwrap_or(0)).max(30);
     let ordner = ziel.parent().map(|p| if p.as_os_str().is_empty() { Path::new(".") } else { p }).unwrap_or(Path::new("."));
     let abs = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
@@ -151,9 +151,9 @@ pub fn main(args: &[String]) -> ExitCode {
         if alt.ends_with("\n\n") || alt.is_empty() { alt } else if alt.ends_with('\n') { alt + "\n" } else { alt + "\n\n" }
     };
     inhalt.push_str(&fall);
-    if let Err(e) = std::fs::write(&ziel, inhalt) { eprintln!("aufnehmen: '{}' -- {}", ziel.display(), e); return ExitCode::from(1); }
+    if let Err(e) = std::fs::write(&ziel, inhalt) { eprintln!("{}", crate::meldung::t(&format!("dhrt aufnehmen: '{}' -- {}", ziel.display(), e))); return ExitCode::from(1); }
     let _ = std::fs::remove_dir_all(&tmp);
-    eprintln!("aufnehmen: Fall '{}' mit {} Ereignissen -> {}", name, ereignisse.len(), ziel.display());
+    eprintln!("{}", crate::meldung::t(&format!("dhrt aufnehmen: Fall '{}' mit {} Ereignissen -> {}", name, ereignisse.len(), ziel.display())));
     ExitCode::SUCCESS
 }
 

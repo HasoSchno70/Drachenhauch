@@ -21,7 +21,7 @@ Meintest du {}?	Did you mean {}?
 in {}: (Zeile {}) {}	in {}: (line {}) {}
 # ---------------------------------------------------------------- Lexer
 {}-Literal zu gross (INTEGER ist 64-bit)	{} literal too large (INTEGER is 64-bit)
-Erwartet H oder B nach '&' (Hex-/Binaer-Literal)	Expected H or B after '&' (hex/binary literal)
+Erwartet H, O oder B nach '&' (Hex-/Oktal-/Binaer-Literal)	Expected H, O or B after '&' (hex/octal/binary literal)
 Zeichenkette endet mitten in einer Escape-Folge	String ends in the middle of an escape sequence
 \u braucht genau vier Hexziffern (z. B. \u00E4)	\u needs exactly four hex digits (e.g. \u00E4)
 \u{} ist kein gueltiges Zeichen	\u{} is not a valid character
@@ -31,7 +31,7 @@ Zeilenumbruch im String nicht erlaubt -- das Anfuehrungszeichen am Ende fehlt; m
 Unterminierter f-String	Unterminated f-string
 Zeilenumbruch im f-String nicht erlaubt	Line break in an f-string is not allowed
 Unbekanntes Zeichen: {}	Unknown character: {}
-'&' verbindet hier keine Texte -- das macht +: "a" + "b" (&H/&B leiten Hex-/Binaerzahlen ein)	'&' does not join strings here -- + does that: "a" + "b" (&H/&B start hex/binary numbers)
+'&' verbindet hier keine Texte -- das macht +: "a" + "b" (&H/&O/&B leiten Hex-/Oktal-/Binaerzahlen ein)	'&' does not join strings here -- + does that: "a" + "b" (&H/&O/&B start hex/octal/binary numbers)
 Typ-Zeichen wie {} hinter einem Namen gibt es nicht -- den Typ sagt DIM: DIM x AS INTEGER (oder FLOAT, STRING)	There are no type characters like {} after a name -- DIM gives the type: DIM x AS INTEGER (or FLOAT, STRING)
 Den Rest einer Division liefert MOD: 7 MOD 3 (ein %-Zeichen gibt es nicht)	MOD gives the remainder of a division: 7 MOD 3 (there is no % sign)
 '#' kommt in Drachenhauch nicht vor -- Kommentare beginnen mit ' (Hochkomma), und Dateien haben keine Nummern (f = FILE_OPEN("name.txt", "w"))	'#' does not occur in Drachenhauch -- comments start with ' (apostrophe), and files have no numbers (f = FILE_OPEN("name.txt", "w"))
@@ -43,6 +43,7 @@ Kommazahl-Literal zu gross (FLOAT reicht bis etwa 1.8e308)	Float literal too lar
 {}: ein Text meint den Buchstaben oder die Ziffer auf der Taste -- "{}" ist keins (Sondertasten als Konstante: KEY_ENTER, KEY_LEFT, ...)	{}: a text means the letter or digit printed on the key -- "{}" is neither (special keys as a constant: KEY_ENTER, KEY_LEFT, ...)
 Hex-Literal &H ohne Ziffern	Hex literal &H without digits
 Binaer-Literal &B ohne Ziffern	Binary literal &B without digits
+Oktal-Literal &O ohne Ziffern	Octal literal &O without digits
 Einzelnes '}' im f-String (verwende '}}}}')	Single '}' in an f-string (use '}}}}')
 Leerer f-String-Ausdruck {{}}	Empty f-string expression {{}}
 Unterminierter Ausdruck im f-String	Unterminated expression in an f-string
@@ -242,15 +243,15 @@ Mit STR$() in Text umwandeln.	Convert to text with STR$().
 Mit VAL() in eine Zahl umwandeln.	Convert to a number with VAL().
 Ein Vergleich wie `x > 0` liefert einen BOOLEAN.	A comparison like `x > 0` gives a BOOLEAN.
 BOOLEAN ist in Drachenhauch keine Zahl -- mit IIF(b, 1, 0) umwandeln.	BOOLEAN is not a number in Drachenhauch -- convert with IIF(b, 1, 0).
-'{}' ist als {} angesagt, rechts steht {}. Das bricht beim Laufen ab ('Erwartet {}, erhalten {}').{}	'{}' is declared as {}, the right side is {}. That stops the program when it runs ('expected {}, got {}').{}
+'{}' ist als {} angesagt, rechts steht {}. Das bricht beim Laufen ab ('erwartet {}, erhalten {}').{}	'{}' is declared as {}, the right side is {}. That stops the program when it runs ('expected {}, got {}').{}
 {} hat kein Mitglied '{}' -- weder {} selbst noch eine ihrer Eltern- oder Kindklassen. [[Diese Methode]] gibt es nicht, der Zugriff bricht beim Laufen ab.{}	{1} has no member '{2}' -- neither {3} itself nor one of its parent or child classes. This method does not exist, the access stops the program when it runs.{4}
 {} hat kein Mitglied '{}' -- weder {} selbst noch eine ihrer Eltern- oder Kindklassen. [[Dieses Feld]] gibt es nicht, der Zugriff bricht beim Laufen ab.{}	{1} has no member '{2}' -- neither {3} itself nor one of its parent or child classes. This field does not exist, the access stops the program when it runs.{4}
 Meintest du '{}'?	Did you mean '{}'?
 Diese Funktion ist als INTEGER angesagt, hinter RETURN steht eine Kommazahl. Das bricht beim Laufen ab, sobald der Wert nicht ganzzahlig ist ('passt nicht verlustfrei in INTEGER').{}	This function is declared as INTEGER, RETURN is followed by a decimal number. That stops the program as soon as the value is not a whole number ('does not fit into INTEGER without loss').{}
-Diese Funktion ist als {} angesagt, hier steht {} hinter RETURN. Das bricht beim Laufen ab ('Erwartet {}, erhalten {}').{}	This function is declared as {}, here RETURN is followed by {}. That stops the program when it runs ('expected {}, got {}').{}
+Diese Funktion ist als {} angesagt, hier steht {} hinter RETURN. Das bricht beim Laufen ab ('erwartet {}, erhalten {}').{}	This function is declared as {}, here RETURN is followed by {}. That stops the program when it runs ('expected {}, got {}').{}
 '{}' ist als {} angesagt, hat aber kein einziges RETURN mit Wert. Die Funktion liefert damit still NIL -- und NIL ist kein {}. Der Fehler faellt erst beim Aufrufer auf.	'{}' is declared as {}, but has not a single RETURN with a value. So the function silently returns NIL -- and NIL is not a {}. The error only shows up at the caller.
 {}: Parameter '{}' ist als INTEGER angesagt, hier steht eine Kommazahl. Das bricht beim Laufen ab, sobald der Wert nicht ganzzahlig ist ('passt nicht verlustfrei in INTEGER').{}	{}: parameter '{}' is declared as INTEGER, here it is a decimal number. That stops the program as soon as the value is not a whole number ('does not fit into INTEGER without loss').{}
-{}: Parameter '{}' ist als {} angesagt, hier steht {}. Das bricht beim Laufen ab ('Erwartet {}, erhalten {}').{}	{}: parameter '{}' is declared as {}, here it is {}. That stops the program when it runs ('expected {}, got {}').{}
+{}: Parameter '{}' ist als {} angesagt, hier steht {}. Das bricht beim Laufen ab ('erwartet {}, erhalten {}').{}	{}: parameter '{}' is declared as {}, here it is {}. That stops the program when it runs ('expected {}, got {}').{}
 '{}' wurde in {} schon als {} angelegt, hier als {}. [[Das Hauptprogramm kennt]] nur EINE Variable dieses Namens (Gross-/Kleinschreibung zaehlt nicht) -- einer der beiden Verwendungszwecke bekommt den falschen Typ. Zweiten Namen vergeben.	'{}' was already declared in {} as {}, here as {}. The main program knows only ONE variable of this name (upper/lower case does not count) -- one of the two uses gets the wrong type. Choose a second name.
 '{}' wurde in {} schon als {} angelegt, hier als {}. [[Diese Funktion kennt]] nur EINE Variable dieses Namens (Gross-/Kleinschreibung zaehlt nicht) -- einer der beiden Verwendungszwecke bekommt den falschen Typ. Zweiten Namen vergeben.	'{}' was already declared in {} as {}, here as {}. This function knows only ONE variable of this name (upper/lower case does not count) -- one of the two uses gets the wrong type. Choose a second name.
 '{}' wurde in {} schon angelegt, hier noch einmal (gleicher Typ {}). Beide DIM meinen [[im Hauptprogramm]] DIESELBE Variable (Gross-/Kleinschreibung zaehlt nicht) -- was die erste Stelle darin ablegt, ueberschreibt die zweite still. Zweiten Namen vergeben oder das zweite DIM streichen.	'{}' was already declared in {}, here once more (same type {}). In the main program both DIMs mean THE SAME variable (upper/lower case does not count) -- the second place silently overwrites what the first stores there. Choose a second name or remove the second DIM.
@@ -380,8 +381,8 @@ eine Farbe aus Hex-Text kommt aus COLOR_FROM_HEX("{}"); im Quelltext geht auch &
 ein ganzes Thema setzt GUI_THEME_PRESET("{}"); GUI_THEME nimmt nur die Akzentfarbe	a whole theme is set by GUI_THEME_PRESET("{}"); GUI_THEME only takes the accent colour
 # ---------------------------------------------------------------- Laufzeit: Typen und Werte
 {} (oder eine Unterklasse)	{} (or a subclass)
-{}: Erwartet {}, erhalten {}	{}: expected {}, got {}
-{}: Erwartet {}, erhalten ARRAY OF {}	{}: expected {}, got ARRAY OF {}
+{}: erwartet {}, erhalten {}	{}: expected {}, got {}
+{}: erwartet {}, erhalten ARRAY OF {}	{}: expected {}, got ARRAY OF {}
 {}: FLOAT {} passt nicht verlustfrei in INTEGER -- fuer ganzzahlige Division \ statt / nehmen, sonst mit INT()/ROUND() runden	{}: FLOAT {} does not fit into INTEGER without loss -- use \ instead of / for integer division, otherwise round with INT()/ROUND()
 Parameter {}	parameter {}
 Parameter '{}' von {}	parameter '{}' of {}
@@ -418,8 +419,7 @@ CONST kann nicht ueberschrieben werden	A CONST cannot be overwritten
 Array-Index muss INTEGER sein, erhalten {}	Array index must be INTEGER, got {}
 String-Index muss INTEGER sein, erhalten {}	String index must be INTEGER, got {}
 Tupel-Index muss INTEGER sein, erhalten {}	Tuple index must be INTEGER, got {}
-Slice-Index muss INTEGER sein, erhalten {}	Slice index must be INTEGER, got {}
-Index {} ausserhalb [{}..{}] in Dimension {}{}	Index {} outside [{}..{}] in dimension {}{}
+Index {} ausserhalb [{}..{}]{}{}	Index {} outside [{}..{}]{}{}
 Index {} liegt ausserhalb [{}..{}] in Dimension {} von '{}' -- das bricht beim Laufen ab, solange das Feld so angelegt bleibt	Index {} lies outside [{}..{}] in dimension {} of '{}' -- this aborts at run time as long as the array stays declared like this
 Index {} liegt ausserhalb [{}..{}] von '{}' -- das bricht beim Laufen ab, solange das Feld so angelegt bleibt	Index {} lies outside [{}..{}] of '{}' -- this aborts at run time as long as the array stays declared like this
 Felder zaehlen ab 0: DIM a[{}] hat a[0] bis a[{}]	arrays count from 0: DIM a[{}] has a[0] to a[{}]
@@ -431,7 +431,7 @@ Index-Zugriff auf NIL	Index access on NIL
 Index-Zugriff auf Nicht-Array ({})	Index access on a non-array ({})
 Index-Zuweisung an einen Text: Texte lassen sich nicht stellenweise aendern -- neu zusammensetzen, z.B. s = LEFT$(s, i) + "x" + MID$(s, i + 1)	Index assignment to a string: strings cannot be changed in place -- put them together again, e.g. s = LEFT$(s, i) + "x" + MID$(s, i + 1)
 Slicing nur fuer 1D-Arrays	Slicing only for 1D arrays
-Slice-Zugriff: Erwartet STRING oder ARRAY, erhalten {}	Slice access: expected STRING or ARRAY, got {}
+Slice-Zugriff: erwartet STRING oder ARRAY, erhalten {}	Slice access: expected STRING or ARRAY, got {}
 Array-Groesse muss INTEGER >= 0 sein	Array size must be INTEGER >= 0
 Array-Groesse zu gross ({} Elemente, max. {})	Array size too large ({} elements, at most {})
 Zugriff auf '.{}' bei NIL-Referenz{}	Access to '.{}' on a NIL reference{}
@@ -440,10 +440,8 @@ Zuweisung an '.{}' bei NIL-Referenz{}	Assignment to '.{}' on a NIL reference{}
 Zuweisung an '.{}' bei nicht-Objekt ({})	Assignment to '.{}' on a non-object ({})
 {} ist unveraenderlich: '.{}' laesst sich lesen, aber nicht setzen -- einen neuen Wert bauen, etwa v = {}_NEW(...)	{} is immutable: '.{}' can be read but not set -- build a new value, e.g. v = {}_NEW(...)
 {} hat kein Teil '{}' -- es gibt {}	{} has no component '{}' -- there are {}
-{}: einen Koerper {} gibt es nicht -- nie angelegt oder mit PHYS3D_BODY_FREE entfernt	{}: there is no body {} -- never created or removed with PHYS3D_BODY_FREE
 GFX_PUSH: mehr als 64 Ebenen -- fehlt ein GFX_POP?	GFX_PUSH: more than 64 levels -- is a GFX_POP missing?
 AUDIO_PUSH: mehr als 64 Ebenen -- fehlt ein AUDIO_POP?	AUDIO_PUSH: more than 64 levels -- is an AUDIO_POP missing?
-{}: einen Koerper {} gibt es nicht -- nie angelegt oder mit PHYS2D_BODY_FREE entfernt (PHYS2D_BODY_EXISTS fragt danach)	{}: there is no body {} -- never created or removed with PHYS2D_BODY_FREE (PHYS2D_BODY_EXISTS asks)
 {}: ein Koerper kann nicht mit sich selbst verbunden werden ({})	{}: a body cannot be joined to itself ({})
 {}: die Laenge muss 0 oder mehr sein, nicht {}	{}: the length must be 0 or more, not {}
 {}: die Kurve ist ein Name wie "out_quad" oder eine Funktion, nicht {}	{}: the curve is a name like "out_quad" or a function, not {}
@@ -474,7 +472,6 @@ Im gewoehnlichen Lauf heisst das: das DIM von '{}' ist noch nicht gelaufen -- st
 {}: zu wenige Argumente	{}: too few arguments
 {}: interner Fehler der Laufzeit ({}{}) -- bitte als Fehler in dhrt melden	{}: internal runtime error ({}{}) -- please report it as a bug in dhrt
 {}: erwartet {} (Arg {}), erhalten {}	{}: expected {} (argument {}), got {}
-{}: erwartet {}, erhalten {}	{}: expected {}, got {}
 Zahl	a number
 BOOLEAN oder Zahl	BOOLEAN or a number
 eine endliche Zahl	a finite number
@@ -513,7 +510,7 @@ Kann '{}' nicht lesen: {}	Cannot read '{}': {}
 Kann {} nicht lesen: {}	Cannot read {}: {}
 nicht lesbar: {}	not readable: {}
 run: keine Datei angegeben	run: no file given
-run --bilder: erwartet eine Zahl	run --bilder: expected a number
+dhrt run: --bilder erwartet eine Zahl	dhrt run: --frames expected a number
 run: {} erreicht das Programm nicht -- seine Argumente stehen hinter einem `--`: dhrt run {} -- {}	run: {} does not reach the program -- its arguments go after a `--`: dhrt run {} -- {}
 profile: keine Datei angegeben	profile: no file given
 dhrt fmt: {}: laesst sich nicht lesen (Syntaxfehler?) -- unveraendert gelassen	dhrt fmt: {}: cannot be read (syntax error?) -- left unchanged
@@ -562,16 +559,8 @@ TASK_START: dieses Lambda traegt Werte aus seiner Umgebung mit, und ein Auftrag 
 # ---------------------------------------------------------------- Befehle: Typen der Argumente
 {}: erwartet ARRAY	{}: expected ARRAY
 {}: erwartet BUFFER	{}: expected BUFFER
-{} erwartet CHART	{} expected CHART
 {} erwartet TWEEN	{} expected TWEEN
-{} erwartet TILED_MAP	{} expected TILED_MAP
-{} erwartet ASTAR_GRID	{} expected ASTAR_GRID
-{} erwartet ECS_WORLD	{} expected ECS_WORLD
-{} erwartet CHAR_CONTROLLER	{} expected CHAR_CONTROLLER
 {} erwartet PARTICLE_SYSTEM	{} expected PARTICLE_SYSTEM
-{} erwartet PHYS2D_WORLD	{} expected PHYS2D_WORLD
-{} erwartet PHYS_WORLD	{} expected PHYS_WORLD
-{} erwartet PHYSICS_BROAD	{} expected PHYSICS_BROAD
 {} erwartet ARRAY OF STRING	{} expected ARRAY OF STRING
 {} erwartet ANIM_FSM, erhalten {}	{} expected ANIM_FSM, got {}
 {} erwartet SPRITE, erhalten {}	{} expected SPRITE, got {}
@@ -584,7 +573,6 @@ TASK_START: dieses Lambda traegt Werte aus seiner Umgebung mit, und ein Auftrag 
 {} erwartet zwei ARRAYs	{} expected two ARRAYs
 {} erwartet nicht-leeren STRING	{} expected a non-empty STRING
 {} erwartet positives INTEGER	{} expected a positive INTEGER
-{} erwartet value (INTEGER)	{} expected value (INTEGER)
 {} erwartet STRING, TUPLE, ARRAY oder MAP	{} expected STRING, TUPLE, ARRAY or MAP
 {} erwartet STRING, TUPLE, ARRAY oder MAP -- die Stellen einer Zahl: LEN(STR$(zahl))	{} expected STRING, TUPLE, ARRAY or MAP -- the digits of a number: LEN(STR$(number))
 {} auf NIL -- die Variable hat noch keinen Wert	{} on NIL -- the variable has no value yet
@@ -599,11 +587,8 @@ TASK_START: dieses Lambda traegt Werte aus seiner Umgebung mit, und ein Auftrag 
 {}: das Symbol muss ein STRING sein, erhalten {}	{}: the symbol must be a STRING, got {}
 {}: 2. Argument muss BOOLEAN (absteigend) oder FUNCREF (Comparator) sein	{}: the 2nd argument must be BOOLEAN (descending) or FUNCREF (comparator)
 {}: 2. Argument muss BOOLEAN sein (Inhalt mitloeschen?)	{}: the 2nd argument must be BOOLEAN (delete the contents too?)
-{}: kein BOOLEAN	{}: not a BOOLEAN
 {}: kein Boolean	{}: not a boolean
-{}: kein INTEGER	{}: not an INTEGER
 {}: kein Integer	{}: not an integer
-{}: kein STRING	{}: not a STRING
 {}: keine Zahl	{}: not a number
 {}: Component ist nicht BOOLEAN	{}: the component is not BOOLEAN
 {}: Component ist nicht INTEGER	{}: the component is not INTEGER
@@ -612,7 +597,6 @@ TASK_START: dieses Lambda traegt Werte aus seiner Umgebung mit, und ein Auftrag 
 {}: weder Array, Objekt noch String	{}: neither array, object nor string
 {}: Elemente sind INTEGER oder STRING, nicht {}	{}: elements are INTEGER or STRING, not {}
 # ---------------------------------------------------------------- Befehle: Argumentzahl
-{}: erwartet {} Argumente, erhalten {} -- Aufruf: {}	{}: expected {} arguments, got {} -- usage: {}
 {}: erwartet 0, 1 oder 3 Argumente, erhalten {}	{}: expected 0, 1 or 3 arguments, got {}
 {}: erwartet {} bis {} Argumente, erhalten {}	{}: expected {} to {} arguments, got {}
 {}: erwartet {} oder {} Argumente	{}: expected {} or {} arguments
@@ -626,7 +610,6 @@ TASK_START: dieses Lambda traegt Werte aus seiner Umgebung mit, und ein Auftrag 
 {}: nicht-INTEGER-Element	{}: an element that is not an INTEGER
 {}: Dimension {} ausserhalb	{}: dimension {} out of range
 {}: Groesse darf nicht negativ sein	{}: the size must not be negative
-{}: Schluessel '{}' nicht in Map	{}: key '{}' is not in the map
 {}: werte und gewichte muessen gleich lang sein	{}: values and weights must have the same length
 {}: Summe der Gewichte muss > 0 sein	{}: the sum of the weights must be > 0
 {}: lo darf nicht groesser als hi sein	{}: lo must not be greater than hi
@@ -644,10 +627,8 @@ __closure: erwartet den Funktionsnamen	__closure: expected the function name
 {}: Argument muss > 0 sein	{}: the argument must be > 0
 {}: Argument muss in [-1, 1] liegen	{}: the argument must be in [-1, 1]
 {}: Basis muss > 0 und <> 1 sein	{}: the base must be > 0 and <> 1
-{}: decimals muss >= 0 sein	{}: decimals must be >= 0
 {}: default muss eine Zahl sein	{}: default must be a number
 {}: in_lo und in_hi duerfen nicht gleich sein	{}: in_lo and in_hi must not be equal
-{}: mehr als 15 Nachkommastellen kann eine FLOAT-Zahl nicht halten	{}: a FLOAT cannot hold more than 15 decimal places
 {}: Matrix nicht invertierbar (Determinante 0)	{}: the matrix cannot be inverted (determinant 0)
 {}: row/col muss 0..3 sein	{}: row/col must be 0..3
 {}: erwartet GANZE CENT, keine Kommazahl -- aus {} macht CENT({}) die Zahl {}	{}: expected WHOLE CENTS, not a decimal -- CENT({}) turns {} into the number {}
@@ -696,7 +677,6 @@ unerwartete Zahlendarstellung {}	unexpected number format {}
 {}: unbekanntes Format "{}" (erlaubt: "zlib", "roh")	{}: unknown format "{}" (allowed: "zlib", "roh")
 {}: keine gueltigen {}-Daten	{}: not valid {} data
 # ---------------------------------------------------------------- JSON, XML, Speicherstaende
-{}: Pfad '{}' nicht aufloesbar	{}: path '{}' cannot be resolved
 {}: Pfad '{}' ist kein String	{}: path '{}' is not a string
 {}: '{}' ist {}, kein Array	{}: '{}' is {}, not an array
 {}: '{}' ist {}, kein Objekt	{}: '{}' is {}, not an object
@@ -710,15 +690,12 @@ unerwartete Zahlendarstellung {}	unexpected number format {}
 {}: leerer Pfad -- das Dokument selbst laesst sich nicht ersetzen	{}: empty path -- the document itself cannot be replaced
 {}: '{}' gibt es unter <{}> nicht -- mit XML_HAS vorher fragen	{}: '{}' does not exist under <{}> -- ask first with XML_HAS
 {}: '{}' gibt es {}-mal, gefragt war Nummer {}	{}: '{}' exists {} time(s), number {} was asked for
-{}: Schluessel '{}' nicht im Save	{}: key '{}' is not in the save
 {}: Save-Datei muss ein JSON-Objekt sein	{}: the save file must be a JSON object
 {}: '{}' ist {}	{}: '{}' is {}
 # ---------------------------------------------------------------- Spiele-Module (Tiled, Sprites, Raster, Physik)
 {}: Layer '{}' nicht gefunden	{}: layer '{}' not found
 {}: Layer '{}' ist kein Object-Layer	{}: layer '{}' is not an object layer
 {}: Layer {} ('{}') ist kein Tile-Layer	{}: layer {} ('{}') is not a tile layer
-{}: Layer-Index {} ausserhalb [0..{}]	{}: layer index {} outside [0..{}]
-{}: Object-Index {} ausserhalb [0..{}]	{}: object index {} outside [0..{}]
 {}: ({}, {}) ausserhalb des Grids [{}x{}]	{}: ({}, {}) outside the grid [{}x{}]
 {}: Grid zu gross ({}x{} Zellen, max. {})	{}: grid too large ({}x{} cells, at most {})
 {}: cost muss > 0 sein (erhalten {})	{}: cost must be > 0 (got {})
@@ -733,13 +710,10 @@ unerwartete Zahlendarstellung {}	unexpected number format {}
 {}: first >= 0 und last >= first noetig	{}: first >= 0 and last >= first are required
 {}: fps muss >= 0 sein	{}: fps must be >= 0
 {}: idx muss >= 0 sein	{}: idx must be >= 0
-{}: count muss >= 0 sein	{}: count must be >= 0
 {}: Radius muss >= 0 sein	{}: the radius must be >= 0
 {}: max muss >= min sein	{}: max must be >= min
 {}: min >= 1 und max >= min noetig	{}: min >= 1 and max >= min are required
 {}: ms_min >= 0 und ms_max >= ms_min noetig	{}: ms_min >= 0 and ms_max >= ms_min are required
-{}: unbekanntes easing '{}'	{}: unknown easing '{}'
-{}: unbekanntes easing '{}'.{} Alle Kurven nennt TWEEN_EASINGS()	{}: unknown easing '{}'.{} TWEEN_EASINGS() names all curves
 {}: unbekannter Modus '{}'	{}: unknown mode '{}'
 {}: unbekannte Art '{}' (gueltig: kuchen, balken, linie, tacho)	{}: unknown kind '{}' (valid: kuchen, balken, linie, tacho)
 {}: unbekannte Kennzahl '{}' (gueltig: anzahl, summe, mittel, min, max)	{}: unknown statistic '{}' (valid: anzahl, summe, mittel, min, max)
@@ -769,7 +743,6 @@ keine Verbindung: kein Netz, oder der Server ist nicht erreichbar	no connection:
 keine Antwort in der Zeitgrenze (HTTP_TIMEOUT)	no answer within the time limit (HTTP_TIMEOUT)
 das Widget oder Fenster gibt es noch nicht (ein Fenster aus dem Studio legt seine Controls erst mit Zeigen an)	the widget or window does not exist yet (a window from the Studio only creates its controls when Zeigen shows it)
 {}: erwartet den Namen eines Sinnbilds (STRING) oder ein Bild (Arg {})	{}: expected the name of a symbol (STRING) or an image (argument {})
-{}: erwartet INTEGER (Rueckgabewert)	{}: expected INTEGER (return value)
 {}: erwartet STRING	{}: expected STRING
 {}: erwartet STRING (Kodierung)	{}: expected STRING (encoding)
 {}: erwartet MAT4 (Modul m3d)	{}: expected MAT4 (module m3d)
@@ -781,7 +754,6 @@ das Widget oder Fenster gibt es noch nicht (ein Fenster aus dem Studio legt sein
 {}: erwartet eine Funktion als erstes Argument, bekommen {}. Schreib den Namen ohne Klammern: TASK_START(Rechne, 42)	{}: expected a function as the first argument, got {}. Write the name without parentheses: TASK_START(Calc, 42)
 {}: erwartet eine Funktion, z.B. TASK_START(Rechne, 42)	{}: expected a function, e.g. TASK_START(Calc, 42)
 erhalten {}, erwartet {}	got {}, expected {}
-{}: Argument {} muss eine Farbe sein	{}: argument {} must be a color
 {}: Argument {} muss eine endliche Zahl sein, nicht {}	{}: argument {} must be a finite number, not {}
 {}: Arg 1 muss MAT4 sein	{}: argument 1 must be MAT4
 {}: Arg 2 muss MAT4 sein	{}: argument 2 must be MAT4
@@ -789,10 +761,6 @@ erhalten {}, erwartet {}	got {}, expected {}
 {}: Arg 2 muss ein 1D-ARRAY OF MAT4 sein	{}: argument 2 must be a 1D ARRAY OF MAT4
 {}: Arg 2 muss ARRAY OF MAT4 oder TUPLE von MAT4 sein	{}: argument 2 must be an ARRAY OF MAT4 or a TUPLE of MAT4
 {}: Element {} ist kein MAT4 (sondern {})	{}: element {} is not a MAT4 (but {})
-{}: value muss BOOLEAN sein	{}: value must be BOOLEAN
-{}: value muss INTEGER sein	{}: value must be INTEGER
-{}: value muss STRING sein	{}: value must be STRING
-{}: value muss Zahl sein	{}: value must be a number
 {}: id muss STRING sein	{}: id must be a STRING
 {}: handler muss FUNCREF sein	{}: handler must be a FUNCREF
 {}: color muss INTEGER oder ARRAY sein	{}: color must be INTEGER or ARRAY
@@ -843,11 +811,9 @@ erhalten {}, erwartet {}	got {}, expected {}
 {}: bits muss 1..16 sein	{}: bits must be 1..16
 {}: vol muss 0..4 sein	{}: vol must be 0..4
 # ---------------------------------------------------------------- Laufzeit: Handles, Stapel, Zustand
-{}: Stack ist bereits leer	{}: the stack is already empty
 {}: der Stapel ist leer -- zu jedem AUDIO_POP gehoert ein AUDIO_PUSH	{}: the stack is empty -- every AUDIO_POP needs an AUDIO_PUSH
 {}: der Stapel ist leer -- zu jedem GFX_POP gehoert ein GFX_PUSH	{}: the stack is empty -- every GFX_POP needs a GFX_PUSH
 {}: es ist kein Clip offen -- zu jedem SCISSOR_END gehoert ein SCISSOR	{}: no clip is open -- every SCISSOR_END needs a SCISSOR
-{}: Key '{}' nicht in Scene	{}: key '{}' is not in the scene
 Action '{}' nicht gebunden	action '{}' is not bound
 {}: Action '{}' nicht gebunden	{}: action '{}' is not bound
 {}: keine DATA-Werte mehr (benutze RESTORE zum Reset)	{}: no more DATA values (use RESTORE to reset)
@@ -892,24 +858,19 @@ GUI_FORM_VERSION: '{}' ist an ein Widget gebunden -- die Versionsspalte fuehrt d
 {}: '{}' ist kein Stil -- moeglich sind "ok" (Vorgabe) und "janein"	{}: '{}' is not a style -- possible are "ok" (default) and "janein"
 {}: '{}' ist kein Stil -- moeglich sind "ok" (Vorgabe), "janein" oder eigene Knoepfe mit | getrennt ("Speichern|Verwerfen|Abbrechen")	{}: '{}' is not a style -- possible are "ok" (default), "janein" or your own buttons separated by | ("Save|Discard|Cancel")
 {}: '{}' ist kein Zeitpunkt -- erwartet 'JJJJ-MM-TT hh:mm:ss' (auch mit T, ohne Sekunden, nur Datum oder mit Zeitzone) oder 'Sat, 28 Aug 2026 20:30:00 +0200'	{}: '{}' is not a point in time -- expected 'YYYY-MM-DD hh:mm:ss' (also with T, without seconds, just the date or with a time zone) or 'Sat, 28 Aug 2026 20:30:00 +0200'
-{}: '{}' kenne ich nicht -- "hoch" oder "quer"	{}: '{}' is unknown -- "hoch" (portrait) or "quer" (landscape)
 {}: 2. Argument ist "hoch" oder "quer"	{}: the 2nd argument is "hoch" (portrait) or "quer" (landscape)
 {}: Seitengroesse '{}' kenne ich nicht -- a0 bis a6, letter, legal	{}: unknown page size '{}' -- a0 to a6, letter, legal
 {}: Seite {} gibt es nicht (1..{})	{}: page {} does not exist (1..{})
-{}: 0 bis 4 Nachkommastellen (mehr haelt ein Betrag nicht)	{}: 0 to 4 decimal places (an amount holds no more)
 {}: Betrag zu gross	{}: amount too large
-{} : GELD und eine gewoehnliche Zahl mischen sich nicht -- genau dafuer gibt es den Typ. Entweder MONEY_NEW(zahl) daraus machen oder mit GELD_ZAHL(betrag) bewusst herausgehen.	{} : GELD and an ordinary number do not mix -- that is exactly what the type is for. Either make one with MONEY_NEW(number) or deliberately leave with GELD_ZAHL(amount).
+{} : GELD und eine gewoehnliche Zahl mischen sich nicht -- genau dafuer gibt es den Typ. Entweder MONEY_NEW(zahl) daraus machen oder mit MONEY_VALUE(betrag) bewusst herausgehen.	{} : GELD and an ordinary number do not mix -- that is exactly what the type is for. Either make one with MONEY_NEW(number) or deliberately leave with MONEY_VALUE(amount).
 * : GELD mal GELD ergibt keinen Betrag (Euro mal Euro waeren Quadrat-Euro). Mit einer Zahl multiplizieren.	* : GELD times GELD is not an amount (euro times euro would be square euros). Multiply by a number.
 / : Zahl durch GELD ergibt keinen Betrag	/ : a number divided by GELD is not an amount
 + : inkompatible Vektor-Operanden (gleicher Vektor-Typ erwartet)	+ : incompatible vector operands (same vector type expected)
 - : inkompatible Vektor-Operanden (gleicher Vektor-Typ erwartet)	- : incompatible vector operands (same vector type expected)
 * : nicht unterstuetzte Operanden (Vektor*Zahl, QUAT*QUAT, MAT4*MAT4/VEC4/VEC3)	* : unsupported operands (vector*number, QUAT*QUAT, MAT4*MAT4/VEC4/VEC3)
 / : erwartet Vektor / Zahl	/ : expected vector / number
-{}: unbekannter Bus '{}' (sfx, music, master)	{}: unknown bus '{}' (sfx, music, master)
-{}: unbekannter Bus '{}' (sfx, music, master, speech)	{}: unknown bus '{}' (sfx, music, master, speech)
 {}: unbekannter Schluessel '{}'	{}: unknown key '{}'
 {}: unbekannte Achse '{}' (erlaubt: left_x, left_y, right_x, right_y, lt, rt)	{}: unknown axis '{}' (allowed: left_x, left_y, right_x, right_y, lt, rt)
-{}: unbekanntes Easing '{}' (linear, in, out, inout)	{}: unknown easing '{}' (linear, in, out, inout)
 {}: unbekanntes Preset '{}'	{}: unknown preset '{}'
 {}: der Anzeigename muss ein STRING sein	{}: the display name must be a STRING
 {}: entweder ohne Daten oder mit headers UND cells aufrufen	{}: call either without data or with headers AND cells
@@ -1005,7 +966,6 @@ Blattname '{}' enthaelt '{}' -- Excel erlaubt kein []:*?/\	sheet name '{}' conta
 Blattname '{}' darf nicht mit einem Apostroph anfangen oder enden	sheet name '{}' must not start or end with an apostrophe
 Es gibt schon ein Blatt '{}' -- Excel unterscheidet die Namen nicht nach Gross- und Kleinschreibung	there is already a sheet '{}' -- Excel does not tell names apart by upper and lower case
 # ---------------------------------------------------------------- Datenbank, Netz, HTTP, Cloud, MQTT, Mail
-{}: Spalten-Index {} ausserhalb [0..{}]	{}: column index {} outside [0..{}]
 DB_GET_INT: Spalte {} ist {}, nicht INTEGER	DB_GET_INT: column {} is {}, not INTEGER
 DB_GET_FLOAT: Spalte {} ist {}, nicht Zahl	DB_GET_FLOAT: column {} is {}, not a number
 DB_GET_BOOL: Spalte {} ist {}, nicht 0/1	DB_GET_BOOL: column {} is {}, not 0/1
@@ -1151,7 +1111,6 @@ Sprach-Bus konnte nicht angelegt werden: {}	Speech bus could not be created: {}
 AUDIO_LFO_SET: dieses Handle ist ein Tweener, kein LFO	AUDIO_LFO_SET: this handle is a tweener, not an LFO
 AUDIO_LFO_WAVEFORM: dieses Handle ist ein Tweener, kein LFO	AUDIO_LFO_WAVEFORM: this handle is a tweener, not an LFO
 AUDIO_TWEENER_TO: dieses Handle ist ein LFO, kein Tweener -- ein LFO schwingt von selbst und faehrt nicht zu einem Ziel	AUDIO_TWEENER_TO: this handle is an LFO, not a tweener -- an LFO oscillates by itself and does not move to a target
-AUDIO_MODULATE: unbekannter Bus '{}' -- erwartet sfx/music/master	AUDIO_MODULATE: unknown bus '{}' -- expected sfx/music/master
 AUDIO_MODULATE: unbekanntes Ziel '{}' -- erwartet volume/pan/filter/resonance/reverb/distortion	AUDIO_MODULATE: unknown target '{}' -- expected volume/pan/filter/resonance/reverb/distortion
 AUDIO_CLOCK_NEW: Uhr konnte nicht angelegt werden (Limit erreicht?): {}	AUDIO_CLOCK_NEW: clock could not be created (limit reached?): {}
 AUDIO_LISTENER_NEW: Listener konnte nicht angelegt werden (Limit erreicht?): {}	AUDIO_LISTENER_NEW: listener could not be created (limit reached?): {}
@@ -1284,7 +1243,6 @@ GUI_WINDOW_GLOW: die Dauer muss groesser als 0 ms sein	GUI_WINDOW_GLOW: the dura
 {}: '{}' erwartet eine Zahl	{}: '{}' expected a number
 {}: die Dauer muss groesser als 0 ms sein	{}: the duration must be greater than 0 ms
 {}: art ist streif, lampe oder rahmen (nicht '{}')	{}: art is streif, lampe or rahmen (not '{}')
-{}: richtung ist rechts, links, unten oder oben (nicht '{}')	{}: richtung is rechts, links, unten or oben (not '{}')
 {}: unbekannter Schluessel '{}' (bekannt: {})	{}: unknown key '{}' (known: {})
 GUI_WINDOW_ZOOM: nur fuer ein Fenster im Entwurfsmodus (GUI_WINDOW_DESIGN) -- es nimmt sonst Eingaben an, und die Maus traefe daneben	GUI_WINDOW_ZOOM: only for a window in design mode (GUI_WINDOW_DESIGN) -- otherwise it takes input, and the mouse would miss
 GUI_SPLITTER: orientation muss "v"/"vertical" oder "h"/"horizontal" sein	GUI_SPLITTER: orientation must be "v"/"vertical" or "h"/"horizontal"
@@ -1341,7 +1299,6 @@ GUI_LAYOUT_ADD: ein Layout kann sich nicht selbst aufnehmen	GUI_LAYOUT_ADD: a la
 GUI_LAYOUT_ADD: das Widget ist ein Behaelter, in dem dieses Layout schon steckt	GUI_LAYOUT_ADD: the widget is a container this layout is already in
 GUI_LAYOUT_SET: ausrichtung ist 0 (Anfang), 1 (Mitte) oder 2 (Ende)	GUI_LAYOUT_SET: ausrichtung is 0 (start), 1 (middle) or 2 (end)
 GUI_LOAD: unbekannter Widget-Typ '{}'	GUI_LOAD: unknown widget type '{}'
-GUI_LOAD: ungueltiges JSON: {}	GUI_LOAD: invalid JSON: {}
 GUI_CONTEXT_TABS: erwartet ein Menue aus GUI_CONTEXT	GUI_CONTEXT_TABS: expected a menu from GUI_CONTEXT
 GUI_CONTEXT_WIDGET: Menue und Widget liegen in verschiedenen Fenstern	GUI_CONTEXT_WIDGET: menu and widget are in different windows
 GUI_CONTEXT_WIDGET: erwartet ein Menue aus GUI_CONTEXT	GUI_CONTEXT_WIDGET: expected a menu from GUI_CONTEXT
@@ -1530,7 +1487,7 @@ Spalte {} ({}): {}	column {} ({}): {}
 MQTT_WILL: das Topic darf nicht leer sein und keine Platzhalter (# +) enthalten	MQTT_WILL: the topic must not be empty or contain wildcards (# +)
 Monat {} gibt es nicht (1..12)	month {} does not exist (1..12)
 Tag {} gibt es im Monat {} nicht (1..{})	day {} does not exist in month {} (1..{})
-weiterzaehlen geht mit ZEIT_PLUS	to count on, use ZEIT_PLUS
+weiterzaehlen geht mit TIME_ADD	to count on, use TIME_ADD
 Uhrzeit {}:{}:{} gibt es nicht (0..23, 0..59, 0..59)	time {}:{}:{} does not exist (0..23, 0..59, 0..59)
 ZEIT_FORMAT$: '%{}' kennt das Muster nicht -- %Y %y %m %d %H %M %S %a %A %% oder JJJJ MM TT hh mm ss WT WTAG	ZEIT_FORMAT$: '%{}' is not a known pattern -- %Y %y %m %d %H %M %S %a %A %% or JJJJ MM TT hh mm ss WT WTAG
 CHART_X: {} x-Werte fuer {} Punkte -- erst CHART_DATA, dann CHART_X mit gleich vielen	CHART_X: {} x values for {} points -- first CHART_DATA, then CHART_X with as many
@@ -1544,6 +1501,8 @@ das Bild ist leer	the image is empty
 '{}' ist keine eingebaute Schrift	'{}' is not a built-in font
 GENTEX_RADIAL: dichte {} liegt nicht in 0..1 -- sie ist der Anteil des Radius in voller Innenfarbe (0 = weicher Verlauf ab der Mitte, 1 = Scheibe)	GENTEX_RADIAL: dichte {} is not in 0..1 -- it is the share of the radius in full inner colour (0 = soft gradient from the centre, 1 = disc)
 {}: erwartet INTEGER (Arg {}), erhalten {}[[ -- keine ganze Zahl; INT(x) schneidet ab, ROUND(x) rundet, \ teilt ganzzahlig]]	{}: expected INTEGER (argument {}), got {} -- not a whole number; INT(x) cuts off, ROUND(x) rounds, \ divides as integers
+{}: erwartet INTEGER (Arg {}), erhalten {}[[ -- ein Index oder eine Feldgroesse ist immer eine ganze Zahl; \ teilt ganzzahlig, INT(x) schneidet ab]]	{}: expected INTEGER (argument {}), got {} -- an index or an array size is always a whole number; \ divides as integers, INT(x) cuts off
+ein Index oder eine Feldgroesse ist immer eine ganze Zahl; \ teilt ganzzahlig, INT(x) schneidet ab	an index or an array size is always a whole number; \ divides as integers, INT(x) cuts off
 {} -- {} ist eine Sekunde spaeter noch nicht zurueckgekehrt, darum steht der Fehler schon jetzt hier; Rueckrufe, die scheitern duerfen, mit TRY ... CATCH umgeben	{} -- {} has not returned one second later, so the error is shown here already; wrap callbacks that may fail in TRY ... CATCH
 {} (Zeile {})	{} (line {})
 {}.{} hat BYREF-Parameter, aber beim Uebersetzen war die Klasse des Objekts nicht bekannt -- die Werte kaemen nicht zurueck. Das Objekt in einer Variablen mit Typ halten (DIM x AS {}) und darueber aufrufen.	{}.{} has BYREF parameters, but the class of the object was not known at compile time -- the values would not come back. Hold the object in a typed variable (DIM x AS {}) and call through it.
@@ -1737,7 +1696,7 @@ GUI_FILETREE_ICON: kein Muster -- so: "*.dh", "*.json;*.ini" oder "/" fuer Ordne
 {}: '{}' beginnt wie ein {}-Bild, ist aber beschaedigt oder unvollstaendig ({} Byte)	{}: '{}' starts like a {} image but is damaged or incomplete ({} bytes)
 {}: '{}' ist kein Bild, das sich lesen laesst -- gelesen werden PNG, JPG, BMP, GIF und QOI	{}: '{}' is not an image that can be read -- readable formats are PNG, JPG, BMP, GIF and QOI
 TRY ohne CATCH und ohne FINALLY verschluckt jeden Fehler still -- danach weiss niemand, dass einer da war. Mit CATCH e den Fehler ansehen (oder ausdruecklich schlucken: ein leeres CATCH); FINALLY raeumt nur auf und reicht ihn weiter	TRY without CATCH and without FINALLY silently swallows every error -- afterwards nobody knows there was one. Look at the error with CATCH e (or swallow it on purpose: an empty CATCH); FINALLY only cleans up and passes it on
-{}: Erwartet COROUTINE, erhalten {} -- eine Koroutine liefert nur der Aufruf einer FUNCTION oder SUB, die YIELD enthaelt	{}: expected COROUTINE, got {} -- only a call of a FUNCTION or SUB that contains YIELD gives a coroutine
+{}: erwartet COROUTINE, erhalten {} -- eine Koroutine liefert nur der Aufruf einer FUNCTION oder SUB, die YIELD enthaelt	{}: expected COROUTINE, got {} -- only a call of a FUNCTION or SUB that contains YIELD gives a coroutine
 {}: '{}' unbekannt -- fg (Schrift) oder bg (Flaeche)	{}: '{}' unknown -- fg (text) or bg (area)
 {}: {} -- eine andere Verbindung schreibt gerade in die Datei (ein zweites Programm oder eine Transaktion ohne DB_COMMIT); nach 5 Sekunden aufgegeben	{}: {} -- another connection is writing to the file right now (a second program or a transaction without DB_COMMIT); gave up after 5 seconds
 {}: {} -- steht ein ' in einem eingeklebten Wert? Werte mit ? uebergeben: DB_EXEC(db, "... VALUES (?)", wert)	{}: {} -- is there a ' in a value pasted into the SQL? Pass values with ?: DB_EXEC(db, "... VALUES (?)", value)
@@ -1878,9 +1837,7 @@ jit: {} Runden in der VM -- {}	jit: {} rounds in the VM -- {}
 {}: das Aufloesen von '{}' hat laenger als {} s gedauert	{}: resolving '{}' took longer than {} s
 {}: das Widget ist kein {}	{}: the widget is not a {}
 RGB: die Werte muessen 0..255 sein, erhalten {}	RGB: the values must be 0..255, got {}
-SQR: erwartet eine Zahl >= 0, erhalten {}	SQR: expected a number >= 0, got {}
-{}: erwartet INTEGER als Wert, erhalten {}	{}: expected INTEGER as the value, got {}
-{}: erwartet ein ENUM als erstes Argument, erhalten {}	{}: expected an ENUM as the first argument, got {}
+{}: erwartet eine Zahl >= 0, erhalten {}	{}: expected a number >= 0, got {}
 {}: erwartet ein 1D- oder 2D-ARRAY, erhalten {}D	{}: expected a 1D or 2D ARRAY, got {}D
 {}: [[kein gueltiges JSON]] (Zeile {}, Spalte {})	{}: not valid JSON (line {}, column {})
 {}: [[der Text endet mitten im JSON]] (Zeile {}, Spalte {})	{}: the text ends in the middle of the JSON (line {}, column {})
@@ -1928,9 +1885,9 @@ die Datei liess sich nicht lesen	the file could not be read
 AUDIO_RECORD_START: max_sekunden muss 0 < x <= 3600 sein	AUDIO_RECORD_START: max_sekunden must be 0 < x <= 3600
 AUDIO_RECORD_STOP: es laeuft kein Mitschnitt -- erst AUDIO_RECORD_START	AUDIO_RECORD_STOP: no recording is running -- first AUDIO_RECORD_START
 SAMPLE_FROM_SOUND: der Klang ist leer	SAMPLE_FROM_SOUND: the sound is empty
-aufnehmen --bilder: erwartet eine Zahl	aufnehmen --bilder: expected a number
-aufnehmen: keine Aufnahme -- oeffnet das Programm ein Fenster mit SCREEN?	aufnehmen: no recording -- does the program open a window with SCREEN?
-aufnehmen: kein Zustand der gui -- benutzt das Programm IMPORT "gui" und SCREEN?	aufnehmen: no gui state -- does the program use IMPORT "gui" and SCREEN?
+dhrt aufnehmen: --bilder erwartet eine Zahl	dhrt aufnehmen: --frames expected a number
+dhrt aufnehmen: keine Aufnahme -- oeffnet das Programm ein Fenster mit SCREEN?	dhrt aufnehmen: no recording -- does the program open a window with SCREEN?
+dhrt aufnehmen: kein Zustand der gui -- benutzt das Programm IMPORT "gui" und SCREEN?	dhrt aufnehmen: no gui state -- does the program use IMPORT "gui" and SCREEN?
 gibt es in dieser Laufzeit nicht	does not exist in this runtime
 Unbekannter Befehl	Unknown command
 {}: dt {} ist in Sekunden gemeint (DELTA() liefert Sekunden) -- fuer Millisekunden durch 1000 teilen	{}: dt {} is meant in seconds (DELTA() returns seconds) -- divide by 1000 for milliseconds
@@ -1992,7 +1949,6 @@ GUI_SET_SHAPE: Form '{}' unbekannt -- rechteck, pille, kreis, raute, bild oder "
 GUI_SET_SHAPE: nur fuer Knoepfe (GUI_BUTTON)	GUI_SET_SHAPE: only for buttons (GUI_BUTTON)
 GUI_ANIMATE: '{}' unbekannt -- puls, wackeln, schweben, huepfen, drehen, ein @ablauf der Stildatei oder ""	GUI_ANIMATE: '{}' unknown -- puls, wackeln, schweben, huepfen, drehen, an @ablauf of the stylesheet or ""
 GUI_LAYOUT_SELECT: das Widget gehoert nicht zu diesem Layout	GUI_LAYOUT_SELECT: the widget does not belong to this layout
-{}: kuerzen ist aus, ende, mitte oder anfang (0..3) -- nicht '{}'	{}: kuerzen is aus, ende, mitte or anfang (0..3) -- not '{}'
 {}: marken ist 0 oder 2..101	{}: marken is 0 or 2..101
 {}: stellen ist 0..6	{}: stellen is 0..6
 GUI_BUSY: der Durchmesser muss mindestens 8 sein	GUI_BUSY: the diameter must be at least 8
@@ -2010,7 +1966,6 @@ GUI_DOCK_SET_STATE: erwartet ein JSON-Objekt	GUI_DOCK_SET_STATE: expected a JSON
 {}: ein Fenster mit eigenem Dock kann nicht angedockt werden	{}: a window with its own dock cannot be docked
 GUI_DOCK_SHARE: der Anteil muss groesser als 0 sein	GUI_DOCK_SHARE: the share must be greater than 0
 {}: unbekannter Bereich '{}' (links, rechts, unten)	{}: unknown area '{}' (links, rechts, unten)
-GUI_DOCK_SET_STATE: ungueltiges JSON: {}	GUI_DOCK_SET_STATE: invalid JSON: {}
 Zeile {}: klang '{}' -- erwartet name [lautstaerke%]	line {}: klang '{}' -- expected name [volume%]
 Zeile {}: klang '{}' unbekannt -- {} oder eine Datei (.wav, .ogg)	line {}: klang '{}' unknown -- {} or a file (.wav, .ogg)
 {}: anzahl {} muss 1..500 sein (0 = Vorgabe)	{}: anzahl {} must be 1..500 (0 = default)
@@ -2062,7 +2017,6 @@ GUI_TABLE_ADD_ROW: die Tabelle ist virtuell -- Zeilenzahl mit GUI_TABLE_VIRTUAL,
 GUI_TABLE_REMOVE_ROW: die Tabelle ist virtuell -- Zeilenzahl mit GUI_TABLE_VIRTUAL	GUI_TABLE_REMOVE_ROW: the table is virtual -- row count with GUI_TABLE_VIRTUAL
 GUI_TABLE_COL_TYPE: '{}' unbekannt -- text, ganz, zahl, auswahl, datum	GUI_TABLE_COL_TYPE: '{}' unknown -- text, ganz, zahl, auswahl, datum
 GUI_TABLE_SUPPLY: die Tabelle ist nicht virtuell (GUI_TABLE_VIRTUAL)	GUI_TABLE_SUPPLY: the table is not virtual (GUI_TABLE_VIRTUAL)
-{}: Seite '{}' gibt es nicht -- unten, oben, rechts oder links	{}: side '{}' does not exist -- unten, oben, rechts or links
 {}: Breite und Hoehe muessen mindestens 8 sein	{}: width and height must be at least 8
 {}: dieses Fenster ist kein Popover (GUI_POPOVER)	{}: this window is not a popover (GUI_POPOVER)
 GUI_SET_IMAGE: das Widget ist kein GUI_IMAGE oder GUI_CARD	GUI_SET_IMAGE: the widget is not a GUI_IMAGE or GUI_CARD
@@ -2102,7 +2056,7 @@ nicht geschrieben (kein Bildschirmfoto? IMAGE_SAVE nicht aufgerufen?)	not writte
 Datei '{}' wurde nicht geschrieben	file '{}' was not written
 Ton '{}': nicht geschrieben (AUDIO_SAVE_WAV nicht aufgerufen?)	sound '{}': not written (AUDIO_SAVE_WAV not called?)
 dhrt test: eigenen Pfad nicht gefunden: {}	dhrt test: own path not found: {}
-dhrt test: --zeitgrenze braucht ganze Sekunden (0 = ohne), nicht '{}'	dhrt test: --zeitgrenze needs whole seconds (0 = none), not '{}'
+dhrt test: --zeitgrenze braucht ganze Sekunden (0 = ohne), nicht '{}'	dhrt test: --timeout needs whole seconds (0 = none), not '{}'
 dhrt test: keine Pruefprogramme gefunden (gesucht wird nach *{} und *{})	dhrt test: no test programs found (looking for *{} and *{})
 Arg: erwartet Ints	Arg: expected Ints
 Arg: erwartet List	Arg: expected List
@@ -2226,7 +2180,7 @@ SAMPLE_NOTE: duration_ms muss 1..600000 sein	SAMPLE_NOTE: duration_ms must be 1.
 {}: {} ms ist weniger als eine Millisekunde -- dt_ms zaehlt Millisekunden, DELTA() liefert Sekunden: DELTA() * 1000 (oder {}_STEP mit Sekunden)	{}: {} ms is less than a millisecond -- dt_ms counts milliseconds, DELTA() returns seconds: DELTA() * 1000 (or {}_STEP with seconds)
 {}: dt muss eine Zahl >= 0 sein (Sekunden), erhalten {}	{}: dt must be a number >= 0 (seconds), got {}
 CHART_SET_NUM: {} ist eine Dauer in ms >= 0, erhalten {}	CHART_SET_NUM: {} is a duration in ms >= 0, got {}
-CHART_SET: {} ist 0..1, erhalten {}	CHART_SET: {} is 0..1, got {}
+CHART_SET_NUM: {} ist 0..1, erhalten {}	CHART_SET_NUM: {} is 0..1, got {}
 Zeile {}: die Deckkraft ist 0..1, erhalten {}	line {}: the opacity is 0..1, got {}
 Zeile {}: animation: die Anzahl ist 1 oder mehr ('3x'), erhalten '{}'	line {}: animation: the count is 1 or more ('3x'), got '{}'
 Zeile {}: animation: '{}' -- eine Dauer schreibt man 600ms oder 0.6s, eine Anzahl 3x	line {}: animation: '{}' -- a duration is written 600ms or 0.6s, a count 3x
@@ -2255,7 +2209,7 @@ der Rumpf der Antwort liess sich nicht lesen: {}	the body of the response could 
 {}: '{}' an Stelle {} ist keine Prozent-Folge (%XX)	{}: '{}' at position {} is not a percent sequence (%XX)
 {}: die dekodierten Bytes sind kein UTF-8	{}: the decoded bytes are not UTF-8
 {}: keine Szene offen -- erst SCENE_PUSH oder SCENE_SWITCH	{}: no scene open -- SCENE_PUSH or SCENE_SWITCH first
-Schluessel '{}' nicht in der MAP -- vorher mit MAP_HAS(m, "{}") fragen oder MAP_GET_OR(m, "{}", vorgabe) nehmen	Key '{}' is not in the MAP -- ask first with MAP_HAS(m, "{}") or use MAP_GET_OR(m, "{}", default)
+Schluessel '{}' gibt es nicht in der MAP -- vorher mit MAP_HAS(m, "{}") fragen oder MAP_GET_OR(m, "{}", vorgabe) nehmen	there is no key '{}' in the MAP -- ask first with MAP_HAS(m, "{}") or use MAP_GET_OR(m, "{}", default)
 ANIM_FSM_LOAD: Condition ohne 'param'	ANIM_FSM_LOAD: condition without 'param'
 ANIM_FSM_LOAD: Parameter ohne 'name'	ANIM_FSM_LOAD: parameter without 'name'
 ANIM_FSM_LOAD: State ohne 'name'	ANIM_FSM_LOAD: state without 'name'
@@ -2302,7 +2256,6 @@ NET_RECV_BYTES: max_bytes {} ueberschreitet das Limit von {} Byte	NET_RECV_BYTES
 POLYGON: Punkte muessen INTEGER sein	POLYGON: points must be INTEGER
 POLYGON: Punkte muessen ein ARRAY OF INTEGER sein	POLYGON: points must be an ARRAY OF INTEGER
 POLYGON: braucht mindestens 3 Punkte (6 Werte)	POLYGON: needs at least 3 points (6 values)
-ROUND_HALF_UP: Nachkommastellen muessen >= 0 sein	ROUND_HALF_UP: decimals must be >= 0
 SAMPLE_FROM_BUFFER: ungerade Laenge {} -- 16-Bit-PCM hat zwei Bytes je Wert	SAMPLE_FROM_BUFFER: odd length {} -- 16-bit PCM has two bytes per value
 SAMPLE_NOTE: attack/decay/release muessen >= 0 sein	SAMPLE_NOTE: attack/decay/release must be >= 0
 SAMPLE_PLAY: leeres Sample	SAMPLE_PLAY: empty sample
@@ -2337,7 +2290,6 @@ Zeile {}: leerer Selektor	line {}: empty selector
 {}: Layout ohne Zustand	{}: layout without state
 {}: Mesh-Modell fehlgeschlagen: {}	{}: mesh model failed: {}
 {}: Wert '{}'	{}: value '{}'
-{}: Zeile {} ausserhalb [0..{}]	{}: row {} outside [0..{}]
 {}: das Widget gehoert zu einem anderen Fenster als das Dock	{}: the widget belongs to another window than the dock
 {}: der Anzeigename	{}: the display name
 {}: der Knopf gehoert zu einem anderen Fenster	{}: the button belongs to another window
@@ -2350,7 +2302,7 @@ Zeile {}: leerer Selektor	line {}: empty selector
 {}: {} liegt ausserhalb des Reglers ({}..{})	{}: {} lies outside the slider ({}..{})
 {}: {} {} liegt jenseits dessen, was Excel kann (bis {})	{}: {} {} lies beyond what Excel can do (up to {})
 {}: {} {} gibt es nicht (leer)	{}: there is no {} {} (empty)
-{}: {} {} ausserhalb [0..{}]	{}: {} {} outside [0..{}]
+{}: {} {} ausserhalb [{}..{}]	{}: {} {} outside [{}..{}]
 {}: Port {} liegt ausserhalb {}..65535{}	{}: port {} lies outside {}..65535{}
 0 (das System waehlt) geht nur beim Lauschen	0 (the system chooses) only works when listening
 {} -- zum Anhaengen JSON_APPEND_* nehmen	{} -- to append, use JSON_APPEND_*
@@ -2379,3 +2331,49 @@ MQTT_TLS_CA: die Datei {} gibt es nicht	MQTT_TLS_CA: the file {} does not exist
 {}: [[Ausrichtung]] '{}' gibt es nicht -- moeglich sind {}	{}: alignment '{}' does not exist -- possible are {}
 {}: [[Preset]] '{}' gibt es nicht -- moeglich sind {}	{}: preset '{}' does not exist -- possible are {}
 {}: [[Modus]] '{}' gibt es nicht -- moeglich sind {}	{}: mode '{}' does not exist -- possible are {}
+# ---------------------------------------------------------------- Bericht 3 (2026-11-29)
+IMAGE_FREE: das Bild {} gehoert einem anderen Handle -- es geht mit {} weg	IMAGE_FREE: the image {} belongs to another handle -- it goes away with {}
+{}: mehr als {} Lichter gleichzeitig gibt es nicht -- erst eines mit LIGHT_FREE freigeben	{}: there are no more than {} lights at once -- free one with LIGHT_FREE first
+{}: einen Koerper {} gibt es in dieser Welt nicht	{}: there is no body {} in this world
+{}: der Koerper {} wurde mit {} entfernt	{}: the body {} was removed with {}
+PHYS2D_REMOVE_JOINT: ein Gelenk {} gibt es in dieser Welt nicht	PHYS2D_REMOVE_JOINT: there is no joint {} in this world
+{}: ellipsize ist off, end, middle oder start (aus, ende, mitte, anfang; 0..3) -- nicht '{}'	{}: ellipsize is off, end, middle or start (aus, ende, mitte, anfang; 0..3) -- not '{}'
+{}: selectable ist an oder aus (on/off, ja/nein, true/false, 1/0) -- nicht '{}'	{}: selectable is on or off (an/aus, yes/no, true/false, 1/0) -- not '{}'
+Eingabe '{}' passt nicht zu BOOLEAN	Input '{}' does not fit BOOLEAN
+{}: [[Bus]] '{}' gibt es nicht -- moeglich sind {}	{}: bus '{}' does not exist -- possible are {}
+{}: [[Easing]] '{}' gibt es nicht -- moeglich sind {}	{}: easing '{}' does not exist -- possible are {}
+{}: [[Seite]] '{}' gibt es nicht -- moeglich sind {}	{}: side '{}' does not exist -- possible are {}
+{}: [[richtung]] '{}' gibt es nicht -- moeglich sind {}	{}: direction '{}' does not exist -- possible are {}
+{}: [[Format]] '{}' gibt es nicht -- moeglich sind {}	{}: format '{}' does not exist -- possible are {}
+{}: der Bus speech hat keine Effektkette -- Effekte gehen auf sfx, music und master	{}: the bus speech has no effect chain -- effects go on sfx, music and master
+{}: die Kurve {} gibt es fuer Ton nicht -- moeglich sind linear, in_quad (in), out_quad (out), inout_quad (inout)	{}: the curve {} does not exist for sound -- possible are linear, in_quad (in), out_quad (out), inout_quad (inout)
+ in Dimension {}	 in dimension {}
+Index {} gibt es nicht -- das Feld ist leer	Index {} does not exist -- the array is empty
+Index	index
+Eintrag	entry
+Zeile	row
+Knoten	node
+Seite	page
+Spalte	column
+Layer	layer
+Objekt	object
+Animation	animation
+Joystick	joystick
+Modul '{}' ist in dieser Laufzeit nur zum Teil enthalten -- es rechnet, zeichnen geht nicht (ohne {} gebaut)	Module '{}' is only partly contained in this runtime -- it computes, drawing does not work (built without {})
+{}: Schluessel '{}' gibt es nicht -- vorher mit {} fragen oder {} nehmen	{}: there is no key '{}' -- ask first with {} or use {}
+{}: Pfad '{}' gibt es nicht -- vorher mit {} fragen	{}: there is no path '{}' -- ask first with {}
+{}: '{}' ist {}, nicht {}	{}: '{}' is {}, not {}
+SCENE_POP: der Stapel ist leer -- zu jedem SCENE_POP gehoert ein SCENE_PUSH	SCENE_POP: the stack is empty -- every SCENE_POP needs a SCENE_PUSH
+dhrt test: '{}' gibt es nicht	dhrt test: '{}' does not exist
+dhrt bild: die Bildzahl ist eine ganze Zahl, nicht '{}'	dhrt bild: the frame count is a whole number, not '{}'
+dhrt aufnehmen: Aufruf: dhrt aufnehmen programm.dh ziel.dhtest [name] [--bilder N]	dhrt aufnehmen: usage: dhrt aufnehmen program.dh target.dhtest [name] [--frames N]
+dhrt aufnehmen: '{}' gibt es nicht	dhrt aufnehmen: '{}' does not exist
+dhrt aufnehmen: {}	dhrt aufnehmen: {}
+dhrt aufnehmen: '{}' -- bedienen, dann das Fenster schliessen	dhrt aufnehmen: '{}' -- use it, then close the window
+dhrt aufnehmen: das Programm endete mit {}	dhrt aufnehmen: the program ended with {}
+dhrt aufnehmen: '{}' -- {}	dhrt aufnehmen: '{}' -- {}
+dhrt aufnehmen: Fall '{}' mit {} Ereignissen -> {}	dhrt aufnehmen: case '{}' with {} events -> {}
+dhrt paket: -C braucht einen Ordner	dhrt paket: -C needs a folder
+dhrt profile: keine Datei angegeben	dhrt profile: no file given
+dhrt {}: kein Drachenhauch-Repo ueber dem aktuellen Verzeichnis (docs/ und daten/builtin_index.json fehlen)	dhrt {}: no Drachenhauch repo above the current folder (docs/ and daten/builtin_index.json are missing)
+{}: count muss >= 0 sein	{}: count must be >= 0

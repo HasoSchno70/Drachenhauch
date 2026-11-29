@@ -993,7 +993,7 @@ SUB feldBefunde(r AS Reiter)
             END IF
         NEXT
         IF dbgMeth IS NOT NIL AND r.meth = dbgMeth AND dbgZeile > 0 THEN
-            GUI_TEXTAREA_LINE_COLORS(r.feld, [dbgZeile], [&H60E8C040])
+            GUI_TEXTAREA_LINE_COLORS(r.feld, [dbgZeile], [&H60E8C040], 1.0)
         ELSE
             GUI_TEXTAREA_LINE_COLORS(r.feld, [], [])
         END IF

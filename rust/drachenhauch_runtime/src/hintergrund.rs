@@ -107,13 +107,13 @@ impl<T: Send + 'static> Auftraege<T> {
         self.eintraege.iter().filter(|e| e.is_some()).count() as i64
     }
 
-    /// Die Kurzbeschreibung eines Auftrags (`HTTP_URL$`); leer, wenn es die
-    /// Nummer nicht (mehr) gibt.
+    /// Die Kurzbeschreibung eines Auftrags (`HTTP_URL$`); leer, wenn er schon
+    /// abgeholt ist, ein Fehler bei einer Nummer, die es nie gab (bis 2026.54
+    /// auch dann leer, Bericht 3, D9).
     #[cfg_attr(not(feature = "http"), allow(dead_code))]
-    pub fn was(&self, id: i64) -> String {
-        if id < 0 { return String::new(); }
-        self.eintraege.get(id as usize).and_then(|e| e.as_ref())
-            .map(|e| e.was.clone()).unwrap_or_default()
+    pub fn was(&self, id: i64, fn_: &str) -> Result<String, String> {
+        Ok(crate::handle::zustand(&self.eintraege, id, fn_, self.art)?
+            .map(|e| e.was.clone()).unwrap_or_default())
     }
 }
 

@@ -11,7 +11,7 @@ IMPORT "db"
 | Funktion | Rückgabe | Bedeutung |
 |---|---|---|
 | `DB_OPEN(target$)` | DB_CONN | Datenbank oeffnen: eine Datei (angelegt, wenn es sie nicht gibt; `":memory:"` = fluechtig), `postgres://...` oder `mysql://...` |
-| `DB_CLOSE(conn)` | — | Verbindung schliessen |
+| `DB_CLOSE(conn)` | — | Verbindung schliessen, samt ihren offenen Ergebnissen (ein `DB_RESULT` nennt danach `DB_CLOSE`; eins aus `DB_QUERY_START` bleibt) |
 | `DB_EXEC(conn, sql$, ...)` | INTEGER (rowcount) | SQL ohne Ergebnismenge (INSERT/UPDATE/DELETE/CREATE); Werte mit `?` binden, liefert die Zahl betroffener Zeilen |
 | `DB_QUERY(conn, sql$, ...)` | DB_RESULT | SELECT ausfuehren und einen Cursor auf das Ergebnis liefern |
 | `DB_NEXT(result)` | BOOLEAN | eine Zeile weiterruecken; FALSE, wenn keine mehr kommt |
@@ -23,7 +23,7 @@ IMPORT "db"
 | `DB_IS_NULL(r, idx)` | BOOLEAN | steht in dieser Spalte NULL? |
 | `DB_COL_COUNT(r)` | INTEGER | Anzahl der Spalten im Ergebnis |
 | `DB_COL_NAME(r, idx)` | STRING | Name der Spalte (Index ab 0) |
-| `DB_CLOSE_RESULT(r)` | — | Ergebnis freigeben, wenn man es nicht zu Ende liest |
+| `DB_RESULT_FREE(r)` | — | Ergebnis freigeben, wenn man es nicht zu Ende liest — bisher `DB_CLOSE_RESULT` |
 | `DB_LAST_ROWID(conn)` | INTEGER | Kennung der zuletzt eingefuegten Zeile (SQLite rowid, MySQL `AUTO_INCREMENT`, PostgreSQL `lastval()`) |
 | `DB_KIND$(conn)` | STRING | welche Datenbank: `sqlite`, `postgres` oder `mysql` |
 | `DB_PING(conn)` | BOOLEAN | steht die Verbindung noch? (eine Datei immer; ein Server antwortet in 5 s oder nicht) |
@@ -236,7 +236,7 @@ Siehe [examples/25_db.dh](../examples/25_db.dh) — zeigt CREATE, INSERT mit Bin
 
 ## In der nativen Runtime (dhrt)
 
-`db` laeuft nativ mit dem Cargo-Feature `db` (SQLite via `rusqlite`, gebuendelt — kein System-SQLite noetig). Bit-identisch zu den Python-Pfaden fuer Standard-SQL (CRUD, `?`-Binding, Transaktionen, typisierte Getter). `DB_QUERY` laedt die Zeilen eager in den Speicher; `DB_CLOSE_RESULT` gibt sie wieder frei. Bauen: `python rust/build_runtime.py` (Feature `db` ist im Standard-Dev-Build bereits dabei). Fehlt das Feature, meldet der Builtin „nicht verfuegbar“.
+`db` laeuft nativ mit dem Cargo-Feature `db` (SQLite via `rusqlite`, gebuendelt — kein System-SQLite noetig). Bit-identisch zu den Python-Pfaden fuer Standard-SQL (CRUD, `?`-Binding, Transaktionen, typisierte Getter). `DB_QUERY` laedt die Zeilen eager in den Speicher; `DB_CLOSE_RESULT` gibt sie wieder frei. Bauen: `python rust/build_runtime.py` (Feature `db` ist im Standard-Dev-Build bereits dabei). Fehlt das Feature, meldet jeder Befehl „gibt es in dieser Laufzeit nicht (ohne datenbank gebaut)“.
 
 
 ## Abfragen im Hintergrund

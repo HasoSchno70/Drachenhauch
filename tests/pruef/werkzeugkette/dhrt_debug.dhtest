@@ -260,7 +260,7 @@ PRINT x
 --- erwartet
 fehler set: 'maxi' nicht gefunden
 fehler set: 'gibtsnicht' nicht gefunden
-fehler x: Erwartet INTEGER, erhalten STRING
+fehler x: erwartet INTEGER, erhalten STRING
 gesetzt x 21
 ausgabe 21
 

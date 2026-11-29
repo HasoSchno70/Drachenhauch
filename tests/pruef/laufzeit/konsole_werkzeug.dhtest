@@ -28,7 +28,7 @@ ZAHL$: erwartet eine Zahl
 === zahl mit zu vielen stellen
 PRINT ZAHL$(1.5, 16)
 --- fehler
-erlaubt sind 0 bis 15
+ZAHL$: digits liegt ausserhalb 0..15, erhalten 16
 
 === format ohne platzhalter ist ein fehler
 ' Bis 2026.28 kam die Maske selbst zurueck, und der Wert verschwand still.

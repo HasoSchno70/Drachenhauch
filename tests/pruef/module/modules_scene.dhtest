@@ -36,7 +36,7 @@ menu
 IMPORT "scene"
 SCENE_POP()
 --- fehler
-SCENE_POP: Stack ist bereits leer
+SCENE_POP: der Stapel ist leer -- zu jedem SCENE_POP gehoert ein SCENE_PUSH
 
 === switch replaces stack
 IMPORT "scene"
@@ -102,7 +102,7 @@ IMPORT "scene"
 SCENE_PUSH("s")
 PRINT SCENE_GET_INT("fehlt")
 --- fehler
-SCENE_GET_INT: Key 'fehlt' nicht in Scene
+SCENE_GET_INT: Schluessel 'fehlt' gibt es nicht -- vorher mit SCENE_HAS_KEY fragen oder SCENE_GET_INT_OR nehmen
 
 === get wrong type raises
 IMPORT "scene"
@@ -110,7 +110,7 @@ SCENE_PUSH("s")
 SCENE_SET_INT("x", 1)
 PRINT SCENE_GET_STRING("x")
 --- fehler
-SCENE_GET_STRING: Key 'x' hat falschen Typ
+SCENE_GET_STRING: 'x' ist INTEGER, nicht STRING
 
 === get or returns default when missing
 IMPORT "scene"

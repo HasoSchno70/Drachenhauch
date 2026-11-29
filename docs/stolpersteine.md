@@ -154,6 +154,18 @@ mit dem Feld -- als Parameter, Rückgabe, über `b = a` --, aber
 eine Stelle sucht, vergleicht mit `LBOUND`: `ARRAY_INDEXOF` liefert bei „nicht
 gefunden" `LBOUND - 1`, bei einem Feld ab 0 also wie immer `-1`.
 
+### D5. Ganze Zahlen: eine Regel je Rolle
+Wo eine ganze Zahl hingehört, entscheidet ihre Rolle (seit 2026.55):
+
+| Rolle | Was geht | Beispiele |
+|---|---|---|
+| Index und Feldgröße | nur INTEGER -- auch `2.0` ist ein Fehler | `a[i]`, `DIM a[n]`, `ARRAY_REMOVE_AT`, `ARRAY_INSERT`, `REDIM`, `DIMSIZE` |
+| Stelle oder Anzahl in einem Befehl | eine glatte Kommazahl (`2.0` geht, `2.5` nicht) | `MID$`, `LEFT$`, `REPEAT$`, `CHR$`, `PARTICLE_EMIT` |
+| Pixel | jede Zahl, die Nachkommastellen fallen weg | Zeichenbefehle, `IMAGE_NEW`, alle gui-Lagen und -Größen, `CHART_NEW` |
+
+`/` liefert immer FLOAT: für einen Index `\` nehmen (`a[n \ 2]`). Eine
+negative Anzahl ist in jedem Textbefehl 0.
+
 ---
 
 ## E — Kleinere Inkonsistenzen

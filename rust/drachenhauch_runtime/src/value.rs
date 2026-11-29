@@ -580,15 +580,21 @@ impl DhArray {
                 // (oder `FOR i = 1 TO LEN(a)`). Der Satz steht nur dann da --
                 // bei Index 99 in einem Feld mit 3 Plaetzen hilft er nicht,
                 // und bei einem Feld mit eigener Untergrenze waere er falsch.
+                // Leer: kein Bereich und kein Hinweis -- bis 2026.54 hiess das
+                // „ausserhalb [0..-1] ... DIM a[0] hat a[0] bis a[-1]“ (E5).
+                if self.dims[k] == 0 {
+                    return Err(format!("Index {} gibt es nicht -- das Feld ist leer", idx));
+                }
                 let ab_null = if lo == 0 && idx == self.dims[k] {
                     format!(" -- Felder zaehlen ab 0: DIM a[{}] hat a[0] bis a[{}]",
                             self.dims[k], self.dims[k] - 1)
                 } else { String::new() };
                 // Die Dimension zaehlt ab 1, wie man sie liest: `a[x, y]`
                 // hat x in der ersten und y in der zweiten.
+                let dim = if self.dims.len() > 1 { format!(" in Dimension {}", k + 1) } else { String::new() };
                 return Err(format!(
-                    "Index {} ausserhalb [{}..{}] in Dimension {}{}",
-                    idx, lo, lo + self.dims[k] - 1, k + 1, ab_null
+                    "Index {} ausserhalb [{}..{}]{}{}",
+                    idx, lo, lo + self.dims[k] - 1, dim, ab_null
                 ));
             }
             flat += rel * self.strides[k];
@@ -788,10 +794,10 @@ pub(crate) fn klasse_pruefen(value: &Value, target: &str, ctx: &str) -> Result<(
     // Handle-Nummer (IMAGE, PDF, GUI_WIDGET ...) bleiben bei INTEGER.
     if let Some(soll) = wert_typ(target) {
         if value.type_name() == soll { return Ok(()); }
-        return Err(format!("{}: Erwartet {}, erhalten {}", ctx, soll, ist));
+        return Err(format!("{}: erwartet {}, erhalten {}", ctx, soll, ist));
     }
     if !ist_klasse(target) { return Ok(()); }
-    Err(format!("{}: Erwartet {} (oder eine Unterklasse), erhalten {}",
+    Err(format!("{}: erwartet {} (oder eine Unterklasse), erhalten {}",
         ctx, crate::namensraum::lesbar_text(&target.to_uppercase()), ist))
 }
 
@@ -1052,6 +1058,18 @@ pub fn as_f64(v: &Value) -> f64 {
     }
 }
 
+/// Die Ordnung zweier Zahlen: zwei INTEGER EXAKT, sonst ueber f64 (None bei
+/// NaN). Bis 2026.54 ging jeder Vergleich ueber f64 -- oberhalb von 2^53
+/// lieferte `MAX(b, a)` den kleineren Wert, `a = b` war fuer zwei
+/// verschiedene Zahlen TRUE (Bericht 3, C1). Jeder Zahlvergleich (`cmp`,
+/// `value_eq`, SORT, MIN/MAX/CLAMP, ARRAY_MIN/MAX) geht hier durch.
+pub fn zahl_ordnung(a: &Value, b: &Value) -> Option<std::cmp::Ordering> {
+    match (a, b) {
+        (Value::Int(x), Value::Int(y)) => Some(x.cmp(y)),
+        _ => as_f64(a).partial_cmp(&as_f64(b)),
+    }
+}
+
 /// Python `==`: cross-numeric (1 == 1.0), sonst typgleich; Tupel elementweise.
 pub fn value_eq(a: &Value, b: &Value) -> bool {
     match (a, b) {
@@ -1120,7 +1138,7 @@ pub fn value_eq(a: &Value, b: &Value) -> bool {
         // gleich, wenn sie seine Nummer ist (`IF bild = 0`).
         (Value::Handle(x, n), Value::Handle(y, m)) => x == y && n == m,
         (Value::Handle(_, n), v) | (v, Value::Handle(_, n)) => value_eq(&Value::Int(*n), v),
-        _ if is_num(a) && is_num(b) => as_f64(a) == as_f64(b),
+        _ if is_num(a) && is_num(b) => zahl_ordnung(a, b) == Some(std::cmp::Ordering::Equal),
         _ => false,
     }
 }

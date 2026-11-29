@@ -22,8 +22,8 @@ IMPORT "gui"
 | Funktion | Rückgabe | Zweck |
 |---|---|---|
 | `GUI_WINDOW(title$, x, y, w, h)` | GUI_WINDOW | Fenster anlegen |
-| `GUI_WINDOW_MOVABLE(win, flag)` | — | per Titelleiste verschiebbar (Default: an) |
-| `GUI_WINDOW_TITLE(win, title$)` | — | Titelleiste nachträglich beschriften (Name des Dokuments, „Befehle" / „Datei öffnen") |
+| `GUI_WINDOW_SET_MOVABLE(win, flag)` | — | per Titelleiste verschiebbar (Default: an) — bisher `GUI_WINDOW_MOVABLE` |
+| `GUI_WINDOW_SET_TITLE(win, title$)` | — | Titelleiste nachträglich beschriften (Name des Dokuments, „Befehle" / „Datei öffnen") — bisher `GUI_WINDOW_TITLE` |
 | `GUI_WINDOW_GLOW(win [, color [, duration_ms]])` | — | ein Lichtstreif zieht über das Fenster (Vorgabe warm, 1200 ms, von links nach rechts) -- siehe [Lichtstreif](#lichtstreif) |
 | `GUI_WINDOW_GLOW_SET(win, key$, value)` | — | Lichtstreif einstellen: `farbe`, `dauer`, `pause` (ms bis zur Wiederkehr, 0 = einmal), `richtung` (rechts/links/unten/oben), `breite`, `staerke` (0..1), `rand`, `art` (`streif`, `lampe` oder `rahmen`) |
 | `GUI_WINDOW_GLOW_STOP(win)` | — | den Lichtstreif anhalten |
@@ -51,38 +51,38 @@ IMPORT "gui"
 | `GUI_DOCK_HEAD_RECT(win, name$)` | TUPLE | der freie Teil des Kopfs rechts neben den Reitern -- Platz für Filter, Zähler, Knöpfe der Leiste |
 | `GUI_DOCK_CENTER(win)` | TUPLE | das Rechteck der Mitte (x, y, b, h) |
 | `GUI_DOCK_SHOWN(win, name$)` | BOOLEAN | ist der Inhalt der Leiste zu sehen (vorderer Reiter, Bereich an, nicht ausgeblendet)? |
-| `GUI_DOCK_WHERE$(win, name$)` | STRING | `links`, `rechts`, `unten`, `schwebend`, `fenster` (abgerissen, ein eigenes Fenster des Systems) oder `zu` |
+| `GUI_DOCK_WHERE$(win, name$)` | STRING | `left`, `right`, `bottom`, `floating`, `window` (abgerissen, ein eigenes Fenster des Systems) oder `closed` -- englisch wie jedes Wort, das ein Getter liefert (bis 2026.54 deutsch); `GUI_DOCK_MOVE` nimmt beide Sprachen |
 | `GUI_DOCK_SHOW(win, name$, on)` | — | eine Leiste ausblenden bzw. wieder zeigen (dann vorn) |
 | `GUI_DOCK_ACTIVATE(win, name$)` | — | den Reiter der Leiste nach vorn holen |
-| `GUI_DOCK_TITLE(win, name$, title$)` | — | den Reiter neu beschriften |
-| `GUI_DOCK_TITLE$(win, name$)` | STRING | die Beschriftung des Reiters |
+| `GUI_DOCK_SET_TITLE(win, name$, title$)` | — | den Reiter neu beschriften — bisher `GUI_DOCK_TITLE` |
+| `GUI_DOCK_GET_TITLE$(win, name$)` | STRING | die Beschriftung des Reiters — bisher `GUI_DOCK_TITLE$` |
 | `GUI_DOCK_CLOSABLE(win, name$, on)` | — | ein Kreuz am Reiter: ein Klick blendet die Leiste aus und meldet sie |
 | `GUI_DOCK_CLOSED$(win)` | STRING | die Leiste, deren Kreuz in diesem Bild geklickt wurde ("" = keine) |
 | `GUI_DOCK_CHANGED(win)` | BOOLEAN | hat sich in diesem Bild ein Rechteck geändert (gezogen, umgeschaltet, abgetrennt)? Dann die Inhalte neu verteilen |
 | `GUI_DOCK_AREA(win, area$, on)` | — | einen Bereich ein- oder ausblenden |
 | `GUI_DOCK_AREA_SHOWN(win, area$)` | BOOLEAN | zeigt der Bereich etwas? |
-| `GUI_DOCK_SIZE(win, area$, px)` | — | Breite (links/rechts) bzw. Höhe (unten) eines Bereichs |
+| `GUI_DOCK_SET_SIZE(win, area$, px)` | — | Breite (links/rechts) bzw. Höhe (unten) eines Bereichs — bisher `GUI_DOCK_SIZE` |
 | `GUI_DOCK_SHARE(win, name$, fraction)` | — | der Anteil der Gruppe der Leiste an ihrem Bereich, verglichen mit den anderen Gruppen dort |
 | `GUI_DOCK_GET_SIZE(win, area$)` | INTEGER | Breite bzw. Höhe eines Bereichs |
 | `GUI_DOCK_FLOAT(win, name$, x, y, w, h)` | — | eine Leiste abtrennen (schwebend an dieser Stelle) |
 | `GUI_DOCK_MOVE(win, name$, area$ [, beside$])` | — | eine Leiste andocken: als neue Gruppe im Bereich oder als Reiter beside `beside$`; `fenster` reißt sie als eigenes Fenster ab (wo es keine echten Fenster gibt, bleibt sie schwebend) |
 | `GUI_DOCK_STATE$(win)` | STRING | die Anordnung als JSON (Bereiche, Gruppen, Reiter vorn, Größen, schwebende, ausgeblendete) |
 | `GUI_DOCK_SET_STATE(win, state$)` | — | eine Anordnung übernehmen; Leisten, die es noch nicht gibt, bekommen ihren Platz, sobald sie angemeldet werden |
-| `GUI_WINDOW_CLOSABLE(win, flag)` | — | Schließen-Button anzeigen (Default: aus) |
+| `GUI_WINDOW_SET_CLOSABLE(win, flag)` | — | Schließen-Button anzeigen (Default: aus) — bisher `GUI_WINDOW_CLOSABLE` |
 | `GUI_WINDOW_NATIVE(win, on)` | BOOLEAN | das Fenster als **echtes OS-Fenster** (eigene Titelleiste, Taskleiste, zweiter Monitor) bzw. zurück ins Hauptfenster; `FALSE` heißt bei `on`: Rückfall, es bleibt ein gui-Fenster |
 | `GUI_WINDOW_IS_NATIVE(win)` | BOOLEAN | ist es gerade ein echtes OS-Fenster? |
 | `GUI_WINDOW_NATIVE_SCALE(win)` | FLOAT | um wie viel das native Fenster auf seinem Schirm größer gezeichnet wird als im Hauptfenster (Pixeldichte seines Schirms durch die des Hauptfensters); 1.0 im Hauptfenster |
 | `GUI_POPUP_WINDOWS()` | INTEGER | wie viele Popups gerade als eigenes Fenster über den Rand ihres nativen Fensters stehen (0 = alle in ihrem Fenster) |
-| `GUI_WINDOW_VISIBLE(win, flag)` | — | Sichtbarkeit setzen |
+| `GUI_WINDOW_SET_VISIBLE(win, flag)` | — | Sichtbarkeit setzen — bisher `GUI_WINDOW_VISIBLE` |
 | `GUI_WINDOW_FRONT(win)` | — | Fenster nach vorn holen, ohne ihm den Fokus zu geben -- fuer eine Vorschlagsliste oder einen Tooltip, der beim Tippen ueber dem Text liegen soll. Per `GUI_WINDOW_VISIBLE` eingeblendet liegt ein Fenster sonst hinter dem zuletzt angeklickten |
 | `GUI_WINDOW_BACKGROUND(win, on)` | — | Hintergrundfenster: es bleibt hinter allen anderen Fenstern, auch wenn man hineinklickt oder `GUI_WINDOW_FRONT` ruft (den Fokus bekommt es trotzdem). Für ein randloses Hauptfenster, über dem Unterfenster liegen -- ohne das holte der erste Klick ins Hauptfenster es nach vorn, und es verdeckte die Unterfenster samt ihren Klicks |
 | `GUI_WINDOW_IS_BACKGROUND(win)` | BOOLEAN | ist es ein Hintergrundfenster? |
 | `GUI_WINDOW_SHOWN(win)` | BOOLEAN | ist das Fenster gerade sichtbar? Das Gegenstueck zum Setzer -- ohne den Getter muesste ein Programm sich merken, was es selbst gesetzt hat, und laege daneben, sobald der Nutzer das Fenster ueber sein Kreuz schliesst |
-| `GUI_WINDOW_RESIZABLE(win, flag)` | — | am unteren-rechten Griff größenveränderbar (Default: aus) |
+| `GUI_WINDOW_SET_RESIZABLE(win, flag)` | — | am unteren-rechten Griff größenveränderbar (Default: aus) — bisher `GUI_WINDOW_RESIZABLE` |
 | `GUI_WINDOW_SCROLLABLE(win, flag)` | — | Inhalt scrollt, wenn er höher als das Fenster ist (Mausrad + Scrollbalken). Inhaltshöhe automatisch aus den Widgets. Default: aus |
 | `GUI_WINDOW_CHROME(win, flag)` | — | Titelleiste/Rahmen/Buttons zeichnen? Aus = randlos, Inhalt ab oben (damit eine Form das OS-Fenster ausfüllen kann). Default: an |
 | `GUI_WINDOW_DESIGN(win, flag)` | — | Entwurfsmodus: das Fenster wird gezeichnet, aber seine Widgets bekommen keine Eingabe (kein Hover, Klick, Fokus, Rückruf; auch kein Ziehen am Rahmen). Ein Form-Designer legt so echte Widgets auf die Fläche und verwaltet die Maus selbst — `GUI_HIT_TEST` und alle Setter gehen weiter. Default: aus |
-| `GUI_WINDOW_ZOOM(win, factor)` | — | ein Fenster im Entwurfsmodus vergrößert zeichnen (0.25 bis 4): die Lage bleibt, die Fläche wächst. Geometrie nach außen bleibt unvergrößert, `GUI_HIT_TEST` und `GUI_WINDOW_AT` rechnen die Maus zurück. Gezeichnet wird über eine Zwischenfläche, die weich vergrößert wird — Schrift ist bei 150–200 % etwas weich. Außerhalb des Entwurfsmodus ein Fehler (das Fenster nähme Eingaben an, und die Maus träfe daneben) |
+| `GUI_WINDOW_SET_ZOOM(win, factor)` | — | ein Fenster im Entwurfsmodus vergrößert zeichnen (0.25 bis 4): die Lage bleibt, die Fläche wächst. Geometrie nach außen bleibt unvergrößert, `GUI_HIT_TEST` und `GUI_WINDOW_AT` rechnen die Maus zurück. Gezeichnet wird über eine Zwischenfläche, die weich vergrößert wird — Schrift ist bei 150–200 % etwas weich. Außerhalb des Entwurfsmodus ein Fehler (das Fenster nähme Eingaben an, und die Maus träfe daneben) — bisher `GUI_WINDOW_ZOOM` |
 | `GUI_WINDOW_GET_ZOOM(win)` | FLOAT | der Faktor von `GUI_WINDOW_ZOOM` |
 | `GUI_WINDOW_CLIP(win, x, y, b, h)` | — | ein Fenster im Entwurfsmodus nur in diesem Teil des Schirms zeigen (logische Punkte wie `GUI_WINDOW_SET_BOUNDS`): was draußen liegt, wird nicht gezeichnet und trifft keinen Klick (`GUI_HIT_TEST`, `GUI_WINDOW_AT`). `b` oder `h` ≤ 0 hebt den Zuschnitt auf. Außerhalb des Entwurfsmodus ein Fehler |
 | `GUI_WINDOW_SET_MIN_SIZE(win, w, h)` | — | Mindestgröße beim Resizen (0 = keine) |
@@ -104,7 +104,7 @@ IMPORT "gui"
 | `GUI_TEXT_WIDTH(widget, text)` | INTEGER | wie breit das Widget `text` zeichnet (seine Schrift, Größe, Stil; logisch) — für Spalten- und Knopfbreiten, statt an der Zeichenzahl zu schätzen |
 | `GUI_RULE(field, kind$, ...)` | — | **Prüfregel** anhängen (dahinter je nach Art `a, b` oder `muster$`, zuletzt optional die Meldung): `pflicht`, `zahl`, `ganz`, `bereich a b`, `laenge min max`, `email`, `datum`, `muster regex$` — siehe [Formularprüfung](#formularprüfung) |
 | `GUI_VALIDATE(win)` / `GUI_VALIDATE_WIDGET(field)` | INTEGER / STRING | alle Regeln des Fensters prüfen (Zahl der Fehler, erstes Feld bekommt den Fokus) / ein Feld (Meldung oder "") |
-| `GUI_ERROR(field)` / `GUI_SET_ERROR(field, message$)` / `GUI_CLEAR_ERRORS(win)` | STRING / — / — | Meldung lesen, von außen setzen (z. B. aus der Datenbank), alle löschen |
+| `GUI_GET_ERROR$(field)` / `GUI_SET_ERROR(field, message$)` / `GUI_CLEAR_ERRORS(win)` | STRING / — / — | Meldung lesen, von außen setzen (z. B. aus der Datenbank), alle löschen — bisher `GUI_ERROR` |
 | `GUI_ERROR_LABEL(field, label)` / `GUI_VALIDATE_LIVE(win, on)` / `GUI_RULES_CLEAR(field)` | — | Beschriftung zeigt die Meldung / beim Verlassen eines Feldes prüfen / Regeln entfernen |
 | `GUI_VSLIDER(win, x, y, h, min, max, default)` | GUI_WIDGET | **senkrechter Schieber** — `h` ist die Länge, der Wert wächst nach oben |
 | `GUI_PROGRESS_SET(progress, "unbestimmt", 1)` | — | laufendes Band statt Wert, für alles, dessen Dauer man nicht kennt |
@@ -142,7 +142,7 @@ IMPORT "gui"
 | `GUI_AUTOSIZE(widget)` | — | Breite und Höhe aus dem Inhalt; Breite oder Höhe `0` beim Anlegen heißt dasselbe |
 | `GUI_SET_ANCHOR(widget, edges$)` | — | Anchoring: an welchen Kanten das Widget klebt (Teilmenge von `"lrtb"`, Default `"lt"` = oben-links). Beim Fenster-Resize fließen die Widgets mit: links+rechts → dehnen, nur rechts → mitwandern, keiner → zentrieren (analog oben/unten). |
 | `GUI_GET_ANCHOR$(widget)` | STRING | die Kanten, an denen es klebt, in der Reihenfolge `"lrtb"` (Vorgabe `"lt"`) |
-| `GUI_WINDOW_CLOSED(win)` | BOOLEAN | wurde das Fenster geschlossen? |
+| `GUI_WINDOW_IS_CLOSED(win)` | BOOLEAN | wurde das Fenster geschlossen? — bisher `GUI_WINDOW_CLOSED` |
 | `GUI_BUTTON(win, text$, x, y, w, h)` | GUI_WIDGET | Knopf |
 | `GUI_BUTTON_VARIANT(button, kind$)` | — | Knopfart: `standard`, `primaer`, `erfolg`, `warnung`, `gefahr`, `umriss`, `flach`, `link` |
 | `GUI_BUTTON_GET_VARIANT$(button)` | STRING | die Knopfart als Name, englisch (`primary`) |
@@ -172,10 +172,10 @@ IMPORT "gui"
 | `GUI_TOOLBAR_OVERFLOW(tb)` | INTEGER | wie viele Knöpfe gerade im »-Menü stehen (0 = alles passt) |
 | `GUI_STATUSBAR(win, x, y, w, h[, text$])` | GUI_WIDGET | Statusleiste; `text$` ist das erste Feld |
 | `GUI_STATUSBAR_ADD(sb, text$, width[, align$])` | INTEGER | Feld anhängen: `width` in Punkten, 0 = teilt sich den Rest; `links`/`mitte`/`rechts`. Passt ein Text nicht, endet er mit `...` |
-| `GUI_STATUSBAR_SET(sb, field, text$)` | — | Text eines Feldes (`GUI_SET_TEXT` meint Feld 0) |
+| `GUI_STATUSBAR_SET_TEXT(sb, field, text$)` | — | Text eines Feldes (`GUI_SET_TEXT` meint Feld 0) — bisher `GUI_STATUSBAR_SET` |
 | `GUI_STATUSBAR_TEXT$(sb, field)` | STRING | Text eines Feldes |
-| `GUI_STATUSBAR_TIP(sb, field, tip$)` | — | Tooltip eines Feldes |
-| `GUI_STATUSBAR_TIP$(sb, field)` | STRING | Tooltip eines Feldes lesen |
+| `GUI_STATUSBAR_SET_TIP(sb, field, tip$)` | — | Tooltip eines Feldes — bisher `GUI_STATUSBAR_TIP` |
+| `GUI_STATUSBAR_GET_TIP$(sb, field)` | STRING | Tooltip eines Feldes lesen — bisher `GUI_STATUSBAR_TIP$` |
 | `GUI_STATUSBAR_CLICKABLE(sb, field, on)` | — | Feld anklickbar machen |
 | `GUI_STATUSBAR_CLICKED(sb)` | INTEGER | Nummer des Feldes, das in diesem Bild geklickt wurde, sonst -1 |
 | `GUI_STATUSBAR_COUNT(sb)` | INTEGER | Zahl der Felder |
@@ -183,7 +183,7 @@ IMPORT "gui"
 | `GUI_STATUSBAR_FIELD_W(sb, field)` | INTEGER | Breite eines Feldes |
 | `GUI_BREADCRUMB(win, x, y, w, h)` | GUI_WIDGET | Pfadleiste (Brotkrumen) |
 | `GUI_BREADCRUMB_ADD(bc, text$[, value$])` | INTEGER | Teil anhängen, mit unsichtbarem Wert |
-| `GUI_BREADCRUMB_SET(bc, parts)` | — | alle Teile auf einmal (ARRAY OF STRING); derselbe Pfad noch einmal ändert nichts |
+| `GUI_BREADCRUMB_SET_ITEMS(bc, parts)` | — | alle Teile auf einmal (ARRAY OF STRING); derselbe Pfad noch einmal ändert nichts — bisher `GUI_BREADCRUMB_SET` |
 | `GUI_BREADCRUMB_CLEAR(bc)` | — | alle Teile entfernen |
 | `GUI_BREADCRUMB_COUNT(bc)` | INTEGER | Zahl der Teile |
 | `GUI_BREADCRUMB_CLICKED(bc)` | INTEGER | Nummer des Teils, der in diesem Bild geklickt wurde, sonst -1 |
@@ -304,7 +304,7 @@ IMPORT "gui"
 | `GUI_RICHTEXT_FIND_PREV(rt, text$)` | INTEGER | vorige Fundstelle, mit Umlauf; y der Zeile oder -1 |
 | `GUI_RICHTEXT_MARK_ALL(rt, text$)` | INTEGER | alle Fundstellen schwach hervorheben (leer = aus); liefert ihre Zahl |
 | `GUI_TIMEPICKER(win, x, y, w = 0, h = 0)` | GUI_WIDGET | Uhrzeit: Felder mit Pfeilen für Stunde, Minute und (auf Wunsch) Sekunde |
-| `GUI_TIME$(tp)` | STRING | die Uhrzeit als `HH:MM:SS` — wie `TIME$()`, auch ohne Sekundenfeld |
+| `GUI_GET_TIME$(tp)` | STRING | die Uhrzeit als `HH:MM:SS` — wie `TIME$()`, auch ohne Sekundenfeld — bisher `GUI_TIME$` |
 | `GUI_SET_TIME(tp, time$)` | — | Uhrzeit setzen (`HH:MM` oder `HH:MM:SS`; krumme Werte sind ein Fehler) |
 | `GUI_TIMEPICKER_SET(tp, key$, value)` | — | `sekunden` (drittes Feld) und `schritt` (Schrittweite der Minute) |
 | `GUI_TIMEPICKER_GET(tp, key$)` | Zahl | liest jede Einstellung von `GUI_TIMEPICKER_SET` zurück (Schalter als 1/0) |
@@ -357,13 +357,13 @@ IMPORT "gui"
 | `GUI_DRAW_WINDOW(win)` | — | EIN Fenster noch einmal zeichnen, über allem, was seit `GUI_DRAW` dazugekommen ist |
 | `GUI_CLICKED(widget)` | BOOLEAN | in diesem Frame angeklickt? Gilt für Button, Menü-Eintrag, **Checkbox, Toggle und Radio** und für einen Klick auf einen Listeneintrag -- auch auf den schon gewählten |
 | `GUI_CHANGED(widget)` | BOOLEAN | hat die **Bedienung** das Widget im letzten `GUI_UPDATE` geändert (Auswahl -- auch der Knoten eines Baums --, Wert, Text, Haken)? Was das Programm selbst setzt, zählt nicht. Der erste Aufruf beginnt zu beobachten und liefert FALSE |
-| `GUI_CHECKED(widget)` | BOOLEAN | Checkbox-Zustand |
-| `GUI_VALUE(widget)` | FLOAT | Slider-Wert |
-| `GUI_TEXT(widget)` | STRING | Text (Label/Button/TextInput) |
+| `GUI_GET_CHECKED(widget)` | BOOLEAN | Checkbox-Zustand — bisher `GUI_CHECKED` |
+| `GUI_GET_VALUE(widget)` | FLOAT | Slider-Wert — bisher `GUI_VALUE` |
+| `GUI_GET_TEXT$(widget)` | STRING | Text (Label/Button/TextInput) — bisher `GUI_TEXT` |
 | `GUI_HOVERED(widget)` | BOOLEAN | Maus über dem Widget? |
 | `GUI_SET_TEXT(widget, text$)` | — | Text setzen |
-| `GUI_TOOLTIP(widget, text$)` | — | Hover-Hilfetext (mehrzeilig via `\n`; "" entfernt ihn) |
-| `GUI_TOOLTIP$(widget)` | STRING | der gesetzte Hilfetext ("" ohne) |
+| `GUI_SET_TOOLTIP(widget, text$)` | — | Hover-Hilfetext (mehrzeilig via `\n`; "" entfernt ihn) — bisher `GUI_TOOLTIP` |
+| `GUI_GET_TOOLTIP$(widget)` | STRING | der gesetzte Hilfetext ("" ohne) — bisher `GUI_TOOLTIP$` |
 | `GUI_SET_CHECKED(widget, flag)` | — | Checkbox setzen |
 | `GUI_SET_VALUE(widget, value)` | — | Slider-Wert setzen (wird geclamped) |
 | `GUI_ON_CLICK(widget, handler)` | — | FUNCREF-Callback bei Klick (Button/Checkbox) |
@@ -395,13 +395,13 @@ IMPORT "gui"
 | `GUI_MENU_ITEM(menu, label$[, shortcut$])` | Item-Handle | Eintrag anhängen — Handle für `GUI_CLICKED`; `shortcut$` z. B. `"Strg+S"` |
 | `GUI_MENU_SEPARATOR(menu)` | — | Trennlinie anhängen |
 | `GUI_MENU_FREE(menu)` | — | das Menü samt Einträgen freigeben (Leiste, Kontext, Untermenü): es verschwindet, seine Handles melden sich als freigegeben; doppelt still |
-| `GUI_MENU_SHORTCUT(item, shortcut$)` | — | Kürzel setzen oder mit `""` entfernen |
-| `GUI_MENU_ENABLE(item, on)` | — | Eintrag sperren (grau, kein Klick, kein Kürzel) oder freigeben |
+| `GUI_MENU_SET_SHORTCUT(item, shortcut$)` | — | Kürzel setzen oder mit `""` entfernen — bisher `GUI_MENU_SHORTCUT` |
+| `GUI_MENU_SET_ENABLED(item, on)` | — | Eintrag sperren (grau, kein Klick, kein Kürzel) oder freigeben — bisher `GUI_MENU_ENABLE` |
 | `GUI_MENU_ENABLED(item)` | BOOLEAN | ist der Eintrag bedienbar? |
-| `GUI_MENU_CHECK(item, on)` | — | macht den Eintrag zum **Häkchen-Eintrag** und setzt ihn; ein Klick kippt ihn danach selbst |
+| `GUI_MENU_SET_CHECKED(item, on)` | — | macht den Eintrag zum **Häkchen-Eintrag** und setzt ihn; ein Klick kippt ihn danach selbst — bisher `GUI_MENU_CHECK` |
 | `GUI_MENU_CHECKED(item)` | BOOLEAN | Zustand des Häkchens |
-| `GUI_MENU_ICON(item, image)` | — | Sinnbild links vom Text (Name eines eingebauten Sinnbilds oder Textur-Handle wie bei `GUI_ICON_BUTTON`, -1 entfernt) |
-| `GUI_MENU_TEXT(item, label$)` | — | Beschriftung ändern („Pause" / „Weiter") |
+| `GUI_MENU_SET_ICON(item, image)` | — | Sinnbild links vom Text (Name eines eingebauten Sinnbilds oder Textur-Handle wie bei `GUI_ICON_BUTTON`, -1 entfernt) — bisher `GUI_MENU_ICON` |
+| `GUI_MENU_SET_TEXT(item, label$)` | — | Beschriftung ändern („Pause" / „Weiter") — bisher `GUI_MENU_TEXT` |
 
 Klick-Auswertung wie bei Buttons über `GUI_CLICKED(item)`. Die Menüleiste schiebt den Fensterinhalt automatisch nach unten; Klick auf ein Menü öffnet das Dropdown, Klick daneben schließt es. Komplettes Beispiel: [`examples/129_gui_menu.dh`](../examples/129_gui_menu.dh).
 
@@ -441,7 +441,7 @@ sich nicht ändern -- eine Taste, die sie bewegt, zieht ihn wieder zu ihr.
 |---|---|---|
 | `GUI_TABS(win, labels)` | — | Reiter-Leiste anlegen (`labels` = ARRAY/TUPLE von Strings); aktiver Reiter → 0 |
 | `GUI_SET_TAB(widget, page)` | — | Widget einem Reiter zuordnen (`-1` = auf allen Reitern sichtbar) |
-| `GUI_ACTIVE_TAB(win)` | INTEGER | aktiver Reiter-Index |
+| `GUI_GET_ACTIVE_TAB(win)` | INTEGER | aktiver Reiter-Index — bisher `GUI_ACTIVE_TAB` |
 | `GUI_SET_ACTIVE_TAB(win, i)` | — | Reiter umschalten |
 
 Nur die Widgets des aktiven Reiters (plus die mit `tab_page = -1`) werden gezeichnet und sind bedienbar. **Tastatur:** `TAB` / `SHIFT+TAB` wechselt den Fokus zwischen **allen bedienbaren Widgets** des aktiven Fensters — siehe [Bedienung ohne Maus](#bedienung-ohne-maus). Beispiel: [`examples/131_gui_tabs.dh`](../examples/131_gui_tabs.dh).
@@ -461,7 +461,7 @@ Native, blockierende Standarddialoge (kein IMPORT nötig — wie die Datei-Dialo
 | `GUI_DROPDOWN_TEXT(dd)` | STRING | Text der Auswahl |
 | `GUI_DROPDOWN_COUNT(dd)` / `GUI_DROPDOWN_ITEM(dd, i)` | INTEGER / STRING | wie viele Einträge, und Eintrag i (ab 0) |
 | `GUI_DROPDOWN_SET_SELECTED(dd, i)` | — | Auswahl vom Programm aus setzen |
-| `GUI_SET_DROPDOWN(dd, items)` | — | Eintraege ersetzen |
+| `GUI_DROPDOWN_ITEMS(dd, items)` | — | Eintraege ersetzen — bisher `GUI_SET_DROPDOWN` |
 | `GUI_DROPDOWN_PLACEHOLDER(dd, text$)` | — | Hinweis in der Box, solange nichts gewählt ist („Bitte wählen“) |
 | `GUI_DROPDOWN_PLACEHOLDER$(dd)` | STRING | der gesetzte Hinweis (`""` = keiner) |
 | `GUI_DROPDOWN_SET(dd, key$, value)` | — | Einstellung der Klappliste; `bearbeitbar` = in das Feld darf getippt werden, auch was nicht in der Liste steht (Combobox) |
@@ -470,12 +470,12 @@ Native, blockierende Standarddialoge (kein IMPORT nötig — wie die Datei-Dialo
 | `GUI_LISTBOX_SELECTED(lb)` | INTEGER | Index der Auswahl (`-1` = keine) |
 | `GUI_LISTBOX_TEXT(lb)` | STRING | Text der Auswahl |
 | `GUI_LISTBOX_SET_SELECTED(lb, i)` | — | Auswahl vom Programm aus setzen |
-| `GUI_SET_LISTBOX(lb, items)` | — | Eintraege ersetzen |
+| `GUI_LISTBOX_ITEMS(lb, items)` | — | Eintraege ersetzen — bisher `GUI_SET_LISTBOX` |
 | `GUI_LISTBOX_ADD(lb, text$[, pos])` / `GUI_LISTBOX_REMOVE(lb, i)` / `GUI_LISTBOX_CLEAR(lb)` | INTEGER / — / — | Einträge einzeln (auch bei Klapplisten); `pos` weglassen = hinten anhängen |
 | `GUI_LISTBOX_COUNT(lb)` / `GUI_LISTBOX_ITEM(lb, i)` / `GUI_LISTBOX_SET_ITEM(lb, i, text$)` / `GUI_LISTBOX_MOVE(lb, from, to)` | — | zählen, lesen, umbeschriften, verschieben |
 | `GUI_LISTBOX_SET(lb, key$, value)` | — | `mehrfachauswahl`, `kaestchen`, `bearbeitbar` (F2 benennt um) |
 | `GUI_LISTBOX_GET(lb, key$)` | Zahl | liest jede Einstellung von `GUI_LISTBOX_SET` zurück (Schalter als 1/0) |
-| `GUI_LISTBOX_ICON(lb, i, image)` / `GUI_LISTBOX_COLOR(lb, i, color)` | — | Sinnbild und Textfarbe je Eintrag (-1 = keins / Thema) |
+| `GUI_LISTBOX_SET_ICON(lb, i, image)` / `GUI_LISTBOX_SET_COLOR(lb, i, color)` | — | Sinnbild und Textfarbe je Eintrag (-1 = keins / Thema) — bisher `GUI_LISTBOX_ICON`, `GUI_LISTBOX_COLOR` |
 | `GUI_LISTBOX_CHECKED(lb, i)` / `GUI_LISTBOX_SET_CHECKED(lb, i, on)` | BOOLEAN / — | Haken je Eintrag (mit `kaestchen`) |
 | `GUI_LISTBOX_IS_SELECTED(lb, i)` / `GUI_LISTBOX_SELECT(lb, i, on)` / `GUI_LISTBOX_SEL_COUNT(lb)` / `GUI_LISTBOX_SEL_ROW(lb, k)` / `GUI_LISTBOX_CLEAR_SELECTION(lb)` | — | Mehrfachauswahl wie bei der Tabelle |
 | `GUI_LISTBOX_SET_DATA(lb, i, value$)` | — | unsichtbarer Wert je Eintrag (eine ID, ein Pfad, ein Steuersatz) -- auch für Klapplisten; eine gebundene Klappliste mit Werten bindet den Wert statt der Nummer |
@@ -484,8 +484,8 @@ Native, blockierende Standarddialoge (kein IMPORT nötig — wie die Datei-Dialo
 | `GUI_LISTBOX_DETAIL(lb, i, text$)` | — | Zusatztext rechts im Eintrag, gedämpft (Kürzel, Größe, Zeilennummer) |
 | `GUI_LISTBOX_ITEM_RECT(lb, i)` | TUPLE | wo Eintrag i steht (x, y, b, h), logisch auf dem Schirm wie `GUI_WINDOW_GET_X` (dorthin legt man Fenster und Popups; die Lage im Fenster ist das minus `GUI_WINDOW_GET_X`/`_Y` und die Titelleiste); weggefiltert (0, 0, 0, 0) (bis 2026.53 in Bildschirmpunkten) |
 | `GUI_LISTBOX_ITEM_SCREEN_RECT(lb, i)` | TUPLE | wo Eintrag i auf dem Bildschirm steht (x, y, b, h), in Bildschirmpunkten wie `GUI_HIT_TEST`; weggefiltert (0, 0, 0, 0) -- für Prüfungen mit echten Klicks, die Zeilenhöhe hängt an Schrift und Stildatei |
-| `GUI_LISTBOX_TIP(lb, i, text$)` | — | Tooltip je Eintrag. Ohne ihn zeigt ein Eintrag, der nicht in die Zeile passt (er endet mit „...“), beim Überfahren seinen ganzen Text |
-| `GUI_LISTBOX_ENABLE(lb, i, on)` | — | Eintrag sperren: sichtbar, aber weder anklickbar noch mit Pfeilen erreichbar |
+| `GUI_LISTBOX_SET_TIP(lb, i, text$)` | — | Tooltip je Eintrag. Ohne ihn zeigt ein Eintrag, der nicht in die Zeile passt (er endet mit „...“), beim Überfahren seinen ganzen Text — bisher `GUI_LISTBOX_TIP` |
+| `GUI_LISTBOX_SET_ENABLED(lb, i, on)` | — | Eintrag sperren: sichtbar, aber weder anklickbar noch mit Pfeilen erreichbar — bisher `GUI_LISTBOX_ENABLE` |
 | `GUI_LISTBOX_ENABLED(lb, i)` | BOOLEAN | ob ein Eintrag wählbar ist |
 | `GUI_LISTBOX_HEADER(lb, i, on)` | — | Eintrag zum Gruppenkopf machen: gliedert, ist nicht wählbar |
 | `GUI_LISTBOX_FILTER(lb, text$)` | — | nur Einträge zeigen, deren Text oder Zusatztext den Teiltext enthält (leer = alle) |
@@ -514,10 +514,10 @@ Native, blockierende Standarddialoge (kein IMPORT nötig — wie die Datei-Dialo
 | `GUI_CANVAS_BEGIN(canvas)` / `GUI_CANVAS_END()` | — | die Zeichenbefehle dazwischen gehen in die Flaeche: zugeschnitten auf sie, und steht sie in einem echten Fenster, in dessen Bild |
 | `GUI_CANVAS_MOUSE(canvas)` | TUPLE | (x, y, gedrueckt): der Zeiger relativ zur Flaeche und die linke Taste -- auch in einem echten Fenster |
 | `GUI_SET_ENABLED(widget, on)` | — | Widget bedienbar machen oder sperren (gesperrt = ausgegraut, nimmt keine Klicks) |
-| `GUI_ENABLED(widget)` | BOOLEAN | ist es bedienbar? |
+| `GUI_GET_ENABLED(widget)` | BOOLEAN | ist es bedienbar? — bisher `GUI_ENABLED` |
 | `GUI_SET_FONT(widget, font)` | — | eigene Schrift fuer dieses Widget |
 | `GUI_FONT(font [, size])` | — | die eigene Schrift der ganzen gui: gemessen und gezeichnet wird mit ihr, egal welche Schrift das Programm gerade mit `SETFONT` aktiv hat (ohne `size` die aktuelle Textgröße); `-1` = die aktive des Programms, auch die Pixelschrift (ohne `GUI_FONT` und ohne `SETFONT` nimmt die gui die eingebaute Sans) |
-| `GUI_FONT_GET()` | TUPLE | `(font, groesse)` der eigenen Schrift, `(-1, 0)` ohne |
+| `GUI_GET_FONT()` | TUPLE | `(font, groesse)` der eigenen Schrift, `(-1, 0)` ohne — bisher `GUI_FONT_GET` |
 | `GUI_SET_FONT_SIZE(widget, px)` | — | eigene Schriftgroesse fuer dieses Widget |
 | `GUI_GET_FONT_SIZE(widget)` | INTEGER | die eigene Schriftgröße, 0 = die des Themas |
 | `GUI_SET_FONT_STYLE(widget, style$)` | — | Schriftstil fuer dieses Widget: `fett`, `kursiv`, `unterstrichen`, `durchgestrichen`, verbunden mit `+`; `"normal"` nimmt ihn weg. Echte Schnitte, wo es sie als Datei gibt, sonst nachgebildet |
@@ -585,7 +585,7 @@ an.
 | `GUI_ANSWER(dialog)` | INTEGER | `0` = noch offen, sonst die **Nummer des Knopfs** (1-basiert): `1` = OK/Ja, `2` = Abbrechen/Nein |
 | `GUI_DIALOG_TEXT(dialog)` | STRING | was in das Eingabefeld eines `GUI_PROMPT` getippt wurde — auch nach der Antwort |
 | `GUI_MODAL()` | BOOLEAN | steht gerade ein Dialog oder ein modales Fenster? |
-| `GUI_WINDOW_MODAL(win, on)` | — | ein **eigenes** Fenster modal schalten: alles andere liegt hinter dem Schleier und nimmt keine Eingabe an |
+| `GUI_WINDOW_SET_MODAL(win, on)` | — | ein **eigenes** Fenster modal schalten: alles andere liegt hinter dem Schleier und nimmt keine Eingabe an — bisher `GUI_WINDOW_MODAL` |
 
 **Eigene Knöpfe** (seit 2026-09-04): ein bis fünf Beschriftungen, mit `|`
 getrennt. Die Antwort ist die Nummer des Knopfs. **Enter drückt den ersten,
@@ -2661,7 +2661,7 @@ Drei Hilfen fürs Gestalten und für die Barrierefreiheit:
 | `GUI_STATE$()` | STRING | der Zustand aller sichtbaren Fenster als Text: je Widget mit Zustand eine Zeile (Texte, Haken, Werte, Auswahl, Zeilen einer Tabelle, Titel und Beschreibung einer Kachel; am Ende die letzte Ansage an den Bildschirmleser) -- die Erwartung, die `dhrt aufnehmen` schreibt ([werkzeuge.md](werkzeuge.md#dhrt-aufnehmen--bedienung-als-prüffall)) |
 | `GUI_SET_MOTION(mode$)` | — | `"system"` (Vorgabe): wie das Betriebssystem; `"an"`: Animationen immer; `"aus"`: nie |
 | `GUI_GET_MOTION_MODE$()` | STRING | der Modus aus `GUI_SET_MOTION`: `"system"`, `"on"` oder `"off"` (`GUI_GET_MOTION` sagt dagegen, ob gerade bewegt wird) |
-| `GUI_MOTION()` | BOOLEAN | spielt die gui gerade Bewegung ab? |
+| `GUI_GET_MOTION()` | BOOLEAN | spielt die gui gerade Bewegung ab? — bisher `GUI_MOTION` |
 
 **Inspektor.** Wie die Entwicklerwerkzeuge eines Browsers: ist er offen,
 umrandet er das Widget unter dem Zeiger und nennt Art, Name und Größe; ein
@@ -2711,7 +2711,7 @@ Stildatei mehr und sechs Befehle.
 | `klang: klick \| tick \| ping \| plopp \| fehler \| erfolg \| datei.wav [NN%]` | ein Klang zum Anlass der Regel: **ohne Zustand beim Klick**, `:hover` beim Hineinfahren, `:active` beim Drücken, `:focus` beim Fokus. Eingebaute Klänge brauchen keine Datei; `NN%` ist die Lautstärke (0..100) |
 | `effekt: funken \| konfetti \| sterne` | Teilchen zu denselben Anlässen, gezeichnet über allem |
 | `GUI_SOUND(name$ [, volume = 1.0])` | einen Klang der gui spielen (dieselben Namen, Lautstärke 0..1 wie alle Ton-Befehle) |
-| `GUI_SET_SOUNDS(on)` / `GUI_SOUNDS()` | alle Klänge der gui an oder aus -- für einen Schalter „Töne“ in den Einstellungen |
+| `GUI_SET_SOUNDS(on)` / `GUI_GET_SOUNDS()` | alle Klänge der gui an oder aus -- für einen Schalter „Töne“ in den Einstellungen — bisher `GUI_SOUNDS` |
 | `GUI_SOUND_LOG$()` | die gewünschten Klänge seit dem letzten Aufruf, durch Komma getrennt, englisch (`click`, `pop` …) (auch ohne Soundkarte -- für Prüfungen) |
 | `GUI_BURST(widget, kind$ [, count])` | Funken, Konfetti oder Sterne an einem Widget, etwa nach dem Speichern (`count` 1..500, ohne = passend zur Art) |
 | `GUI_BURSTING()` | wie viele Teilchen gerade fliegen |
@@ -2752,7 +2752,8 @@ Knopf, den schon ein Menü nennt, steht nur einmal da.
 
 | Befehl | Rückgabe | Wirkung |
 |---|---|---|
-| `GUI_PALETTE([on])` | BOOLEAN ohne Argument | öffnen (`TRUE`) oder schließen; ohne Argument: ist sie offen? |
+| `GUI_PALETTE_SET_OPEN(on)` | — | öffnen (`TRUE`) oder schließen — bisher `GUI_PALETTE(on)` |
+| `GUI_PALETTE_IS_OPEN()` | BOOLEAN | ist sie offen? — bisher `GUI_PALETTE()` |
 | `GUI_PALETTE_KEY(on)` | — | Strg+Umschalt+P an (Vorgabe) oder aus |
 | `GUI_PALETTE_FILTER(text$)` | — | die Suche setzen (die Palette muss offen sein) |
 | `GUI_PALETTE_ITEMS$()` | STRING | die passenden Einträge, je Zeile der Text und, wenn es eins gibt, TAB und Kürzel; der gewählte beginnt mit `>` |
@@ -2950,18 +2951,18 @@ stabil (Löschen markiert nur als „tot", verschiebt keine Indizes).
 |---|---|
 | `GUI_SET_BOUNDS(widget, x, y, w, h)` | Widget verschieben/skalieren (fenster-relativ) |
 | `GUI_GET_X/Y/W/H(widget)` → INTEGER | aktuelle Maße lesen |
-| `GUI_SET_VISIBLE(widget, on)` / `GUI_VISIBLE(widget)` → BOOLEAN | ein-/ausblenden (unsichtbar = nicht gezeichnet, nicht interaktiv) |
+| `GUI_SET_VISIBLE(widget, on)` / `GUI_GET_VISIBLE(widget)` → BOOLEAN | ein-/ausblenden (unsichtbar = nicht gezeichnet, nicht interaktiv) — bisher `GUI_VISIBLE` |
 | `GUI_SHOWN(widget)` → BOOLEAN | ist es jetzt zu sehen? Zählt anders als `GUI_VISIBLE` auch das Fenster und verdeckte Reiterseiten (Fenster und Reiterwerk) mit -- eine Zeichenfläche auf einer Seite im Hintergrund zeichnet damit nicht |
-| `GUI_DESTROY(widget)` | Widget entfernen (Handle wird ungültig, andere bleiben gültig) |
+| `GUI_WIDGET_FREE(widget)` | Widget entfernen (Handle wird ungültig, andere bleiben gültig) — bisher `GUI_DESTROY` |
 | `GUI_KIND(widget)` → STRING | `"button"`/`"label"`/`"checkbox"`/`"slider"`/`"textinput"`/`"panel"`/`"table"` |
 | `GUI_FOCUS(widget)` | Tastatur-Fokus setzen (z.B. auf ein TextInput); `GUI_FOCUS(-1)` gibt ihn frei, die Tasten gehören dann dem Programm |
 | `GUI_FOCUSED()` → GUI_WIDGET | welches Widget hat den Tastatur-Fokus? (`-1` = keins) |
 | `GUI_SCALE(factor)` | Anzeige-Maßstab (0.5–4.0), **vor** dem ersten Fenster |
-| `GUI_SCALE_GET()` → FLOAT | aktueller Maßstab |
+| `GUI_GET_SCALE()` → FLOAT | aktueller Maßstab — bisher `GUI_SCALE_GET` |
 | `GUI_HIT_TEST(x, y)` → GUI_WIDGET | oberstes Widget am Bildschirmpunkt, oder `-1` (Selektion im Editor) |
 | `GUI_WINDOW_AT(x, y)` → GUI_WINDOW | oberstes sichtbares Fenster am Bildschirmpunkt, oder `-1` -- wer das Mausrad selbst auswertet, fragt hier, ob seine Fläche gerade oben liegt |
 | `GUI_WINDOW_SET_BOUNDS(win, x, y, w, h)` / `GUI_WINDOW_GET_X/Y/W/H(win)` | Fenster bewegen/skalieren/lesen |
-| `GUI_WINDOW_DESTROY(win)` | Fenster + Inhalt entfernen |
+| `GUI_WINDOW_FREE(win)` | Fenster + Inhalt entfernen — bisher `GUI_WINDOW_DESTROY` |
 | `GUI_WINDOW_WIDGET_COUNT(win)` → INTEGER | Anzahl lebender Widgets |
 | `GUI_WINDOW_WIDGET(win, n)` → GUI_WIDGET | n-tes lebendes Widget (Enumeration/Serialisierung), oder `-1` |
 
@@ -4089,7 +4090,8 @@ einem brauchbaren Code-Feld.
 | `GUI_TEXTAREA_SELECTION_RANGE(ta)` → (z1, s1, z2, s2) | Anfang und Ende der Auswahl (ab 1, geordnet); ohne Auswahl steht die Marke an beiden Enden — damit weiß ein Editor, WELCHE Zeilen er einrücken oder auskommentieren soll |
 | `GUI_TEXTAREA_INSERT(ta, text$)` | ersetzt die Auswahl bzw. fügt an der Marke ein — ein eigener Undo-Schritt, `GUI_ON_CHANGE` feuert wie beim Tippen |
 | `GUI_TEXTAREA_MARKS(ta, lines, colors)` | Marken je Zeile: ein Punkt in der Nummernspalte und ein Farbhauch über der Zeile — Haltepunkte, die angehaltene Zeile, Fehlerzeilen. Ersetzt alle bisherigen, zwei leere Felder löschen; wird im Feld bearbeitet, wandern sie mit ihrer Zeile |
-| `GUI_TEXTAREA_LINE_COLORS(ta, lines, colors)` | ein Farbband hinter ganzen Zeilen (Zeilen ab 1, Farben mit Deckkraft im obersten Byte, ohne sie ein Viertel) -- etwa ein Profil als Wärme im Code; getrennt von den Marken, wandert mit seiner Zeile, leere Listen löschen |
+| `GUI_TEXTAREA_LINE_COLORS(ta, lines, colors, opacity = 0.25)` | ein Farbband hinter ganzen Zeilen (Zeilen ab 1) -- etwa ein Profil als Wärme im Code; die Farbe gilt wie überall (Deckkraft 0 = deckend), mal `opacity`, damit der Text lesbar bleibt; getrennt von den Marken, wandert mit seiner Zeile, leere Listen löschen |
+| `GUI_TEXTAREA_LINE_COLOR_GET(ta, line)` | die Farbe des Bands hinter der Zeile, wie es gezeichnet wird (Deckkraft im obersten Byte, mit `opacity` verrechnet), -1 ohne Band |
 | `GUI_TEXTAREA_LINE_COLORS_GET(ta)` | die Zeilen der Zeilenfarben, wie sie jetzt stehen (in der Reihenfolge des Setzens) |
 | `GUI_TEXTAREA_MARKS_GET(ta)` | die Zeilen der Marken, wie sie jetzt stehen (ARRAY OF INTEGER, in der Reihenfolge des Setzens) -- so erfährt ein Programm, wohin sein Haltepunkt beim Tippen gerutscht ist |
 | `GUI_TEXTAREA_BACKGROUND(ta, image, opacity = 0.1)` | ein Bild schwach hinter den Text legen: eingepasst in den Innenbereich, mittig, rollt nicht mit. Deckkraft 0..1, `image` < 0 nimmt es weg -- die IDE legt so den Schriftzug hinter den Code |
@@ -4261,11 +4263,11 @@ nachbauen müsste.
 | Funktion | Wirkung |
 |---|---|
 | `GUI_COLORPICKER(win, x, y, w, h)` → GUI_WIDGET | Sättigungs-/Helligkeitsfeld plus Ton-Streifen |
-| `GUI_PICKED_COLOR(picker)` → INTEGER | gewählte Farbe (`0xRRGGBB`) |
+| `GUI_GET_PICKED_COLOR(picker)` → INTEGER | gewählte Farbe (`0xRRGGBB`) — bisher `GUI_PICKED_COLOR` |
 | `GUI_SET_PICKED_COLOR(picker, color)` | Farbe setzen |
 | `GUI_DATEPICKER(win, x, y, w, h)` → GUI_WIDGET | Monatsgitter mit Blätterpfeilen |
 | `GUI_DATEFIELD(win, x, y, w, h)` → GUI_WIDGET | Datumsfeld: zeigt das Datum und klappt beim Klick (Leertaste, F4, Alt+Ab) den Monat auf; ein Tag übernimmt, ESC klappt nur zu, Enter gilt zugeklappt dem Formular -- sonst wie GUI_DATEPICKER |
-| `GUI_DATE(picker)` → STRING | gewähltes Datum als `JJJJ-MM-TT` |
+| `GUI_GET_DATE$(picker)` → STRING | gewähltes Datum als `JJJJ-MM-TT` — bisher `GUI_DATE` |
 | `GUI_SET_DATE(picker, date$)` | Datum setzen |
 | `GUI_COLORPICKER_SET(picker, key$, value)` | `alpha` (0/1) — Deckkraft-Streifen zeigen |
 | `GUI_COLORPICKER_GET(picker, key$)` | Zahl | liest jede Einstellung von `GUI_COLORPICKER_SET` zurück (Schalter als 1/0) |
@@ -4408,7 +4410,7 @@ Feiner steuerbar:
 
 | Funktion | Wirkung |
 |---|---|
-| `SETFONT(font[, size])` | die aktive Schrift — gilt für die ganze Oberfläche |
+| `FONT_SET(font[, size])` | die aktive Schrift — gilt für die ganze Oberfläche — bisher `SETFONT` |
 | `GUI_SET_FONT(widget, font)` | eigene Schrift nur für dieses Widget |
 | `GUI_SET_FONT_SIZE(widget, px)` | eigene Größe nur für dieses Widget |
 | `GUI_SET_FONT_STYLE(widget, style$)` | fett, kursiv, unterstrichen, durchgestrichen nur für dieses Widget (steht auch in der `.dhform` als `font_style`) |
@@ -4887,7 +4889,7 @@ einen Bereich des Docks gezogen, zeigt der Hinweis das Ziel, und beim
 Loslassen dockt sie dort an; ein Doppelklick auf den Kopf holt sie in ihren
 Bereich. Ihr Kreuz (und Alt+F4) schließt sie wie das Kreuz am Reiter.
 `GUI_DOCK_MOVE(w, name$, "fenster")` reißt vom Programm aus ab,
-`GUI_DOCK_WHERE$` sagt dann `fenster`, und `GUI_DOCK_STATE$` merkt sich die
+`GUI_DOCK_WHERE$` sagt dann `window`, und `GUI_DOCK_STATE$` merkt sich die
 Lage auf dem Bildschirm. Wo es keine echten Fenster gibt, bleibt die Leiste
 schwebend im Gastfenster.
 

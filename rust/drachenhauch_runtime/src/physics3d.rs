@@ -126,6 +126,12 @@ impl Phys3dWorld {
         self.handle(idx).is_some_and(|h| self.bodies.get(h).is_some())
     }
 
+    /// Wurde diese Nummer je vergeben (auch wenn der Koerper inzwischen
+    /// entfernt ist)? Trennt „nie angelegt“ von „entfernt“ in der Meldung.
+    pub fn je_angelegt(&self, idx: i64) -> bool {
+        idx >= 0 && (idx as usize) < self.handles.len()
+    }
+
     /// Position (x,y,z) eines Koerpers, oder (0,0,0) bei ungueltigem Index.
     pub fn pos(&self, idx: i64) -> (f32, f32, f32) {
         if let Some(h) = self.handle(idx) {

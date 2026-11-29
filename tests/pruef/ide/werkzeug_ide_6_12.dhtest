@@ -4387,7 +4387,8 @@ DIM stille AS INTEGER : stille = 0
 WHILE MILLIS() < bis AND stille < 5
     DIM zz AS STRING : zz = PROCESS_READ$(pc)
     IF zz <> "" THEN befund = befund + zz : stille = 0
-    IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+    IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+    IF zz = "" THEN SLEEP(20)
 WEND
 PRINT "check " + TRIM$(befund)
 --- erwartet

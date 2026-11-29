@@ -32,7 +32,7 @@ Bei `serial` und MIDI sind die Namen dieselben, die `SERIAL_PORTS` und
 | `HOTPLUG_ADDED()` → BOOLEAN | TRUE = angesteckt, FALSE = abgezogen |
 | `HOTPLUG_LIST(kind$)` → ARRAY OF STRING | was von dieser Art gerade da ist, geordnet |
 | `HOTPLUG_KINDS()` → ARRAY OF STRING | welche Arten dieser Bau beobachtet |
-| `HOTPLUG_INTERVAL(ms)` | wie oft nachgesehen wird (100..10000, Vorgabe 500) |
+| `HOTPLUG_SET_INTERVAL(ms)` | wie oft nachgesehen wird (100..10000, Vorgabe 500) — bisher `HOTPLUG_INTERVAL` |
 
 ```basic
 IMPORT "hotplug"

@@ -1,0 +1,31 @@
+' Regeln fuer die Pruefsammlungen selbst (Bericht 3, A9).
+' Format: docs/werkzeuge.md.
+
+=== eine warteschleife auf ein kind schlaeft jede runde
+' 179 Schleifen schliefen nur, wenn das Kind schon beendet war:
+'   IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1 : SLEEP(30)
+' Solange es lief, fragten sie ohne Pause (drei Millionen Abfragen in 1,7 s,
+' ein Kern voll) -- und `dhrt test` vergibt Plaetze je Fall, nicht je Prozess.
+' Das Muster darf nicht zurueckkommen.
+IMPORT "regex"
+DIM wurzel AS STRING : wurzel = REPLACE$(ARG$(0), CHR$(92), "/")
+DIM funde AS INTEGER : funde = 0
+DIM n AS INTEGER : n = 0
+DIM datei AS STRING
+FOR EACH datei IN DIRLIST_REC(wurzel + "/tests/pruef")
+    datei = REPLACE$(datei, CHR$(92), "/")
+    IF NOT ENDSWITH(datei, ".dhtest") AND NOT ENDSWITH(datei, ".dh") THEN CONTINUE
+    IF ENDSWITH(datei, "pruefregeln.dhtest") THEN CONTINUE   ' zitiert das Muster oben
+    n = n + 1
+    DIM text AS STRING : text = READALL$(wurzel + "/tests/pruef/" + datei)
+    DIM t AS ARRAY OF STRING = REGEX_FIND_ALL(text, "NOT PROCESS_RUNNING\(\w+\) THEN (\w+) = \w+ \+ 1 : SLEEP\(")
+    IF LEN(t) > 0 THEN
+        funde = funde + LEN(t)
+        PRINT "dreht bis zum Ende: "; datei
+    END IF
+NEXT
+PRINT "dateien "; (n > 400); " drehende schleifen "; funde
+--- argumente
+{sammlung}/../../..
+--- erwartet
+dateien TRUE drehende schleifen 0
