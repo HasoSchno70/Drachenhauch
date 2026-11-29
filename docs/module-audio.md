@@ -373,7 +373,7 @@ Drum-Sample wird so ein ganzes Instrument.
 | Funktion | Wirkung |
 |---|---|
 | `SAMPLE_LOAD(path$)` → SAMPLE | WAV/OGG laden, auf Mono normalisiert |
-| `SAMPLE_FREE(sample)` | die Daten des Samples freigeben — was schon klingt, klingt zu Ende; doppelt freigeben ist still |
+| `SAMPLE_FREE(sample)` | die Daten des Samples freigeben, samt den Klängen, die `SAMPLE_PLAY` angelegt hat: sie verstummen, ein Setzer darauf nennt `SAMPLE_FREE`; doppelt freigeben ist still |
 | `SAMPLE_FROM_BUFFER(buffer, sample_rate)` → SAMPLE | Sample aus rohem 16-Bit-PCM (little endian, vorzeichenbehaftet, mono) |
 | `SAMPLE_FROM_SOUND(sound)` → SAMPLE | ein SOUND (aus `SPEAK_SOUND`, `AUDIO_NOTE`, `LOADSOUND` ...) als Sample, Kanäle auf Mono gemittelt, Abtastrate übernommen |
 | `SAMPLE_PLAY(sample, semitones[, vol[, dur_ms]])` → AUDIO_CHANNEL | bei relativer Tonhoehe abspielen |
@@ -648,7 +648,7 @@ Klangquelle im Raum. Lautstärke und Panning rechnet die Audio-Schicht selbst.
 | `AUDIO_LISTENER_NEW(x, y, z)` | AUDIO_LISTENER | das Ohr setzen; ungedreht blickt es entlang **-Z** |
 | `AUDIO_LISTENER_SET_POSITION(listener, x, y, z)` | — | Ohr bewegen (etwa der Kamera nach) |
 | `AUDIO_LISTENER_SET_ORIENTATION(listener, yaw_deg)` | — | Blickrichtung um die Y-Achse, **in Grad** |
-| `AUDIO_LISTENER_FREE(listener)` | — | Listener abbauen — bisher `AUDIO_LISTENER_REMOVE` |
+| `AUDIO_LISTENER_FREE(listener)` | — | Listener abbauen, samt seinen Emittern (ein Emitter nennt danach `AUDIO_LISTENER_FREE`) — bisher `AUDIO_LISTENER_REMOVE` |
 | `AUDIO_EMITTER_NEW(listener, x, y, z [, min_dist [, max_dist]])` | AUDIO_EMITTER | Klangquelle im Raum; bis `min_dist` voll laut, ab `max_dist` lautlos |
 | `AUDIO_EMITTER_SET_POSITION(emitter, x, y, z)` | — | Quelle bewegen |
 | `AUDIO_EMITTER_FREE(emitter)` | — | Quelle abbauen — bisher `AUDIO_EMITTER_REMOVE` |

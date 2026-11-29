@@ -766,6 +766,9 @@ struct SoundSlot {
     /// Theremin flatterte viermal je Sekunde, gemessen -6 dB fuer zwei
     /// Halbwellen).
     schleife: Option<StaticSoundData>,
+    /// Wer ihn freigegeben hat, wenn nicht SOUND_FREE selbst: SAMPLE_FREE
+    /// nimmt die Klaenge seiner Tonhoehen mit (Bericht 3, D8).
+    frei_von: Option<&'static str>,
 }
 
 impl SoundSlot {
@@ -939,6 +942,9 @@ pub struct Audio {
     emitters: Vec<Option<SpatialTrackHandle>>,
     /// Zu jedem Emitter sein Listener (AUDIO_LISTENER_FREE nimmt sie mit).
     emitter_hoerer: Vec<i64>,
+    /// Je Emitter: hat AUDIO_LISTENER_FREE ihn mitgenommen? Dann nennt der
+    /// Grabstein den Hoerer (Bericht 3, D8).
+    emitter_mit_hoerer: Vec<bool>,
     // Modulatoren (AUDIO_LFO_* / AUDIO_TWEENER_*): Kira faehrt sie auf dem
     // Audio-Thread und speist damit Parameter -- das DH-Programm muss pro Frame
     // NICHTS nachrechnen. Gleiches Tombstone-Vec-Pattern wie Clocks (Kira kennt
@@ -1007,7 +1013,7 @@ impl Audio {
             bus_values: [BusValues::default(); 3], audio_stack: Vec::new(),
             sounds: Vec::new(), samples: Vec::new(), sample_frei: Vec::new(),
             sample_cache: HashMap::new(), klang_cache: HashMap::new(), klang_stand: HashMap::new(), clocks: Vec::new(),
-            listeners: Vec::new(), emitters: Vec::new(), emitter_hoerer: Vec::new(), mods: Vec::new(), mod_bindungen: Vec::new(), num_channels: 16,
+            listeners: Vec::new(), emitters: Vec::new(), emitter_hoerer: Vec::new(), emitter_mit_hoerer: Vec::new(), mods: Vec::new(), mod_bindungen: Vec::new(), num_channels: 16,
             bands: Vec::new(), agc: 1e-4, fft_zuletzt: None,
             lofi: false, lofi_bits: 8, lofi_cutoff: 3300.0,
             music_source: None, music_handle: None, music_vol: 1.0, music_pitch: 1.0,
@@ -1075,7 +1081,7 @@ impl Audio {
     }
 
     fn push_slot(&mut self, data: StaticSoundData, vol: f32) -> i64 {
-        self.sounds.push(SoundSlot { data: Some(data), handle: None, geplant: Vec::new(), start: None, vol, loops: 0, pan_anim: None, schleife: None });
+        self.sounds.push(SoundSlot { data: Some(data), handle: None, geplant: Vec::new(), start: None, vol, loops: 0, pan_anim: None, schleife: None, frei_von: None });
         (self.sounds.len() - 1) as i64
     }
 
@@ -1168,8 +1174,9 @@ impl Audio {
     /// Fragen und Stoppen bleiben still. Bis 2026.54 setzten AUDIO_VOLUME,
     /// AUDIO_PITCH und AUDIO_PAN still ins Leere (Bericht 3, D7).
     fn lebt_mut(&mut self, idx: i64, fn_: &str) -> Result<&mut SoundSlot, String> {
-        if self.slot(idx, fn_)?.data.is_none() {
-            return Err(crate::handle::frei_meldung(fn_, "SOUND", idx, "SOUND_FREE"));
+        let s = self.slot(idx, fn_)?;
+        if s.data.is_none() {
+            return Err(crate::handle::frei_meldung(fn_, "SOUND", idx, s.frei_von.unwrap_or("SOUND_FREE")));
         }
         self.slot_mut(idx, fn_)
     }
@@ -1534,7 +1541,10 @@ resonance/reverb/distortion", other)),
         crate::handle::griff_mut(&mut self.listeners, idx, fn_, "AUDIO_LISTENER", "AUDIO_LISTENER_FREE")
     }
     fn emitter_slot_mut(&mut self, idx: i64, fn_: &str) -> Result<&mut SpatialTrackHandle, String> {
-        crate::handle::griff_mut(&mut self.emitters, idx, fn_, "AUDIO_EMITTER", "AUDIO_EMITTER_FREE")
+        let frei = if idx >= 0 && self.emitter_mit_hoerer.get(idx as usize).copied().unwrap_or(false) {
+            "AUDIO_LISTENER_FREE"
+        } else { "AUDIO_EMITTER_FREE" };
+        crate::handle::griff_mut(&mut self.emitters, idx, fn_, "AUDIO_EMITTER", frei)
     }
 
     /// AUDIO_LISTENER_NEW(x, y, z) -> AUDIO_LISTENER -- das "Ohr" der Szene
@@ -1566,7 +1576,11 @@ resonance/reverb/distortion", other)),
         let weg = crate::handle::freigeben(&mut self.listeners, idx, "AUDIO_LISTENER_REMOVE", "AUDIO_LISTENER")?;
         if weg.is_some() {
             for (k, &l) in self.emitter_hoerer.iter().enumerate() {
-                if l == idx { if let Some(e) = self.emitters.get_mut(k) { *e = None; } }
+                if l == idx {
+                    if let Some(e) = self.emitters.get_mut(k) {
+                        if e.take().is_some() { self.emitter_mit_hoerer[k] = true; }
+                    }
+                }
             }
         }
         Ok(())
@@ -1588,6 +1602,7 @@ resonance/reverb/distortion", other)),
                 "AUDIO_EMITTER_NEW: Emitter konnte nicht angelegt werden (Limit erreicht?): {}", kira_text(&e)))?;
         self.emitters.push(Some(handle));
         self.emitter_hoerer.push(listener_idx);
+        self.emitter_mit_hoerer.push(false);
         Ok((self.emitters.len() - 1) as i64)
     }
     pub fn emitter_set_position(&mut self, idx: i64, x: f64, y: f64, z: f64) -> Result<(), String> {
@@ -2270,7 +2285,8 @@ resonance/reverb/distortion", other)),
     /// SAMPLE_FREE: die Daten freigeben -- samt den Klaengen, die
     /// SAMPLE_PLAY fuer jede Tonhoehe selbst angelegt hat (bis 2026.54 blieben
     /// sie liegen, ein Leck in langen Programmen, Bericht 3, D8). Still, auch
-    /// doppelt. Was schon klingt, hat seine eigene Kopie und klingt zu Ende.
+    /// doppelt. Der Besitzer nimmt mit wie gui und ATLAS: was noch klingt,
+    /// verstummt, und ein Setzer auf einem dieser Klaenge nennt SAMPLE_FREE.
     pub fn sample_free(&mut self, idx: i64) -> Result<(), String> {
         if idx >= 0 && (idx as usize) < self.sample_frei.len() && self.sample_frei[idx as usize] { return Ok(()); }
         let i = self.sample_griff(idx, "SAMPLE_FREE")?;
@@ -2280,8 +2296,15 @@ resonance/reverb/distortion", other)),
         self.sample_cache.retain(|k, _| k.0 != i);
         for snd in eigene {
             if let Some(s) = self.sounds.get_mut(snd as usize) {
+                for h in s.alle() { h.stop(tween_now()); }
+                // Gestoppt und losgelassen: AUDIO_IS_PLAYING fragt die Griffe,
+                // und ein gestoppter Griff meldet sich erst nach dem naechsten
+                // Takt des Mischers als still.
+                s.handle = None;
+                s.geplant.clear();
                 s.data = None;
                 s.schleife = None;
+                s.frei_von = Some("SAMPLE_FREE");
             }
         }
         Ok(())

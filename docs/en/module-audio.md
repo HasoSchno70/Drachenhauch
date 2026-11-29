@@ -371,7 +371,7 @@ instrument.
 | Function | Effect |
 |---|---|
 | `SAMPLE_LOAD(path$)` → SAMPLE | load WAV/OGG, normalized to mono |
-| `SAMPLE_FREE(sample)` | release the sample's data — whatever already sounds plays to the end; releasing twice is silent |
+| `SAMPLE_FREE(sample)` | release the sample's data, together with the sounds `SAMPLE_PLAY` created: they stop, and a setter on one names `SAMPLE_FREE`; releasing twice is silent |
 | `SAMPLE_FROM_BUFFER(buffer, sample_rate)` → SAMPLE | sample from raw 16-bit PCM (little endian, signed, mono) |
 | `SAMPLE_FROM_SOUND(sound)` → SAMPLE | a SOUND (from `SPEAK_SOUND`, `AUDIO_NOTE`, `LOADSOUND` ...) as a sample, channels averaged to mono, sample rate kept |
 | `SAMPLE_PLAY(sample, semitones[, vol[, dur_ms]])` → AUDIO_CHANNEL | play at a relative pitch |
@@ -649,7 +649,7 @@ source in space. The audio layer computes volume and panning itself.
 | `AUDIO_LISTENER_NEW(x, y, z)` | AUDIO_LISTENER | place the ear; unrotated it looks along **-Z** |
 | `AUDIO_LISTENER_SET_POSITION(listener, x, y, z)` | — | move the ear (e.g. following the camera) |
 | `AUDIO_LISTENER_SET_ORIENTATION(listener, yaw_deg)` | — | viewing direction around the Y axis, **in degrees** |
-| `AUDIO_LISTENER_FREE(listener)` | — | dismantle the listener — formerly `AUDIO_LISTENER_REMOVE` |
+| `AUDIO_LISTENER_FREE(listener)` | — | dismantle the listener, together with its emitters (an emitter then names `AUDIO_LISTENER_FREE`) — formerly `AUDIO_LISTENER_REMOVE` |
 | `AUDIO_EMITTER_NEW(listener, x, y, z [, min_dist [, max_dist]])` | AUDIO_EMITTER | sound source in space; at full volume up to `min_dist`, silent from `max_dist` |
 | `AUDIO_EMITTER_SET_POSITION(emitter, x, y, z)` | — | move the source |
 | `AUDIO_EMITTER_FREE(emitter)` | — | dismantle the source — formerly `AUDIO_EMITTER_REMOVE` |

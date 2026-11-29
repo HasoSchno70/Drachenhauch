@@ -9,6 +9,26 @@ DB_EXEC(c, "SELECT 1")
 --- fehler
 DB_EXEC: das DB_CONN-Handle 0 wurde mit DB_CLOSE geschlossen
 
+=== db_close nimmt seine ergebnisse mit
+' Bericht 3, D8 (entschieden 2026-11-29): bis 2026.54 liess sich ein
+' DB_RESULT nach DB_CLOSE seiner Verbindung weiter lesen. Jetzt nimmt der
+' Besitzer mit wie gui und ATLAS; ein Ergebnis einer anderen Verbindung
+' bleibt.
+IMPORT "db"
+DIM c AS DB_CONN : c = DB_OPEN(":memory:")
+DIM d AS DB_CONN : d = DB_OPEN(":memory:")
+DIM r AS DB_RESULT : r = DB_QUERY(c, "SELECT 1")
+DIM q AS DB_RESULT : q = DB_QUERY(d, "SELECT 2")
+DB_CLOSE(c)
+TRY : PRINT DB_NEXT(r) : CATCH e : PRINT e : END TRY
+PRINT DB_NEXT(q); " "; DB_GET_INT(q, 0)
+DB_CLOSE_RESULT(r)
+PRINT "still"
+--- erwartet
+DB_NEXT: das DB_RESULT-Handle 0 wurde mit DB_CLOSE geschlossen
+TRUE 2
+still
+
 === ein ergebnis doppelt schliessen ist still
 ' Die Handle-Regel (CLAUDE.md): Freigeben ist still, auch doppelt -- bis
 ' 2026.53 war das zweite DB_CLOSE_RESULT ein Fehler.

@@ -24,14 +24,14 @@ impl<'p> Vm<'p> {
     pub(super) fn db_res(&self, idx: i64, fn_: &str) -> R<&crate::db::DbResult> {
         let r = self.db_results.get(idx as usize)
             .ok_or_else(|| crate::handle::ungueltig(&fn_.to_uppercase(), "DB_RESULT", idx))?;
-        if r.closed { return Err(crate::handle::frei_meldung(&fn_.to_uppercase(), "DB_RESULT", idx, "DB_CLOSE_RESULT")); }
+        if r.closed { return Err(crate::handle::frei_meldung(&fn_.to_uppercase(), "DB_RESULT", idx, r.zu_durch)); }
         Ok(r)
     }
     #[cfg(feature = "db")]
     pub(super) fn db_res_mut(&mut self, idx: i64, fn_: &str) -> R<&mut crate::db::DbResult> {
         let r = self.db_results.get_mut(idx as usize)
             .ok_or_else(|| crate::handle::ungueltig(&fn_.to_uppercase(), "DB_RESULT", idx))?;
-        if r.closed { return Err(crate::handle::frei_meldung(&fn_.to_uppercase(), "DB_RESULT", idx, "DB_CLOSE_RESULT")); }
+        if r.closed { return Err(crate::handle::frei_meldung(&fn_.to_uppercase(), "DB_RESULT", idx, r.zu_durch)); }
         Ok(r)
     }
 
@@ -51,7 +51,17 @@ impl<'p> Vm<'p> {
                 Value::Int((self.db_conns.len() - 1) as i64)
             }
             "db_close" => {
-                crate::handle::freigeben(&mut self.db_conns, a_int(a, 0, "DB_CLOSE")?, "DB_CLOSE", "DB_CONN")?;
+                // Der Besitzer nimmt mit wie gui und ATLAS: offene Ergebnisse
+                // dieser Verbindung sind danach Grabsteine, die DB_CLOSE nennen
+                // -- bis 2026.54 liessen sie sich weiter lesen (Bericht 3, D8).
+                let k = a_int(a, 0, "DB_CLOSE")?;
+                if crate::handle::freigeben(&mut self.db_conns, k, "DB_CLOSE", "DB_CONN")?.is_some() {
+                    for r in self.db_results.iter_mut().filter(|r| r.von == Some(k) && !r.closed) {
+                        r.closed = true;
+                        r.rows = Vec::new();
+                        r.zu_durch = "DB_CLOSE";
+                    }
+                }
                 Value::Nil
             }
             "db_last_rowid" => Value::Int(self.db_conn(a_int(a, 0, "DB_LAST_ROWID")?, name)?.letzte_id()?),
@@ -65,7 +75,9 @@ impl<'p> Vm<'p> {
             "db_query" => {
                 let params = db_params(a.get(2..).unwrap_or(&[]), "DB_QUERY")?;
                 let sql = a_text(a, 1, "DB_QUERY")?.to_string();
-                let res = self.db_conn(a_int(a, 0, "DB_QUERY")?, name)?.query(&sql, &params, "DB_QUERY")?;
+                let k = a_int(a, 0, "DB_QUERY")?;
+                let mut res = self.db_conn(k, name)?.query(&sql, &params, "DB_QUERY")?;
+                res.von = Some(k);
                 self.db_results.push(res);
                 Value::Int((self.db_results.len() - 1) as i64)
             }

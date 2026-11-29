@@ -38,7 +38,12 @@ Abschnitt L):
   hat, nicht mehr mit frei; ein Modell zeichnet nach `IMAGE_FREE` seiner
   Textur die Standardtextur; `LIGHT_POINT` über der Grenze ist ein Fehler
   statt -1; `WS_CLOSE` gibt den Platz frei; Grabstein-Meldungen nennen den
-  neuen Freigeber (`… wurde mit IMAGE_FREE freigegeben`).
+  neuen Freigeber (`… wurde mit IMAGE_FREE freigegeben`). Ein Besitzer
+  nimmt seine Kinder mit wie gui und ATLAS: `DB_CLOSE` schließt die offenen
+  Ergebnisse seiner Verbindung (bis 2026.54 ließen sie sich weiter lesen),
+  `SAMPLE_FREE` lässt die Klänge von `SAMPLE_PLAY` verstummen,
+  `AUDIO_LISTENER_FREE` nimmt seine Emitter mit; ein Kind nennt danach den
+  Besitzer im Grabstein.
 - **Uhren:** unter `DHRT_FRAMES` geht `GET_TIME` mit den Bildern (1/60 s je
   Bild) wie `DELTA`; wer unter fester Bildzahl die Wanduhr braucht
   (Fristen, Bildrate), nimmt `TIMER`/`MILLIS`.

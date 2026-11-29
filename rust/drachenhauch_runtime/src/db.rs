@@ -47,6 +47,11 @@ pub struct DbResult {
     pub rows: Vec<Vec<DbVal>>,
     pub pos: i64, // -1 vor dem ersten DB_NEXT
     pub closed: bool,
+    /// Die Verbindung, aus der es kommt (None: eigene, DB_QUERY_START) --
+    /// DB_CLOSE nimmt ihre Ergebnisse mit (Bericht 3, D8).
+    pub von: Option<i64>,
+    /// Wer es geschlossen hat, fuer den Grabstein.
+    pub zu_durch: &'static str,
 }
 
 impl DbResult {
@@ -404,7 +409,7 @@ fn sqlite_query(conn: &Connection, sql: &str, params: &[Param]) -> Result<DbResu
         }
         out_rows.push(r);
     }
-    Ok(DbResult { columns, rows: out_rows, pos: -1, closed: false })
+    Ok(DbResult { columns, rows: out_rows, pos: -1, closed: false, von: None, zu_durch: "DB_CLOSE_RESULT" })
 }
 
 // ------------------------------------------------------------------ Ziele und SQL
@@ -780,7 +785,7 @@ mod pg {
             }
             rows.push(r);
         }
-        Ok(DbResult { columns, rows, pos: -1, closed: false })
+        Ok(DbResult { columns, rows, pos: -1, closed: false, von: None, zu_durch: "DB_CLOSE_RESULT" })
     }
 }
 
@@ -948,7 +953,7 @@ mod my {
                 zelle(v, typ, binaer)
             }).collect());
         }
-        Ok(DbResult { columns: spalten.into_iter().map(|s| s.0).collect(), rows, pos: -1, closed: false })
+        Ok(DbResult { columns: spalten.into_iter().map(|s| s.0).collect(), rows, pos: -1, closed: false, von: None, zu_durch: "DB_CLOSE_RESULT" })
     }
 }
 
@@ -1043,7 +1048,7 @@ mod tests {
 
     #[test]
     fn dezimalzahlen_bleiben_genau() {
-        let r = DbResult { columns: vec!["a".into()], rows: vec![vec![DbVal::Zahl("19.99".into())], vec![DbVal::Zahl("12.000".into())]], pos: 0, closed: false };
+        let r = DbResult { columns: vec!["a".into()], rows: vec![vec![DbVal::Zahl("19.99".into())], vec![DbVal::Zahl("12.000".into())]], pos: 0, closed: false, von: None, zu_durch: "DB_CLOSE_RESULT" };
         assert_eq!(r.get_string(0).unwrap(), "19.99");
         assert_eq!(r.get_float(0).unwrap(), 19.99);
         assert!(r.get_int(0).unwrap_err().contains("Dezimalzahl"));

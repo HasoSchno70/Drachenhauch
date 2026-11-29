@@ -11,7 +11,7 @@ IMPORT "db"
 | Funktion | Rückgabe | Bedeutung |
 |---|---|---|
 | `DB_OPEN(target$)` | DB_CONN | Datenbank oeffnen: eine Datei (angelegt, wenn es sie nicht gibt; `":memory:"` = fluechtig), `postgres://...` oder `mysql://...` |
-| `DB_CLOSE(conn)` | — | Verbindung schliessen |
+| `DB_CLOSE(conn)` | — | Verbindung schliessen, samt ihren offenen Ergebnissen (ein `DB_RESULT` nennt danach `DB_CLOSE`; eins aus `DB_QUERY_START` bleibt) |
 | `DB_EXEC(conn, sql$, ...)` | INTEGER (rowcount) | SQL ohne Ergebnismenge (INSERT/UPDATE/DELETE/CREATE); Werte mit `?` binden, liefert die Zahl betroffener Zeilen |
 | `DB_QUERY(conn, sql$, ...)` | DB_RESULT | SELECT ausfuehren und einen Cursor auf das Ergebnis liefern |
 | `DB_NEXT(result)` | BOOLEAN | eine Zeile weiterruecken; FALSE, wenn keine mehr kommt |

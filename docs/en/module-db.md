@@ -11,7 +11,7 @@ IMPORT "db"
 | Function | Returns | Meaning |
 |---|---|---|
 | `DB_OPEN(target$)` | DB_CONN | open a database: a file (created if it does not exist; `":memory:"` = volatile), `postgres://...` or `mysql://...` |
-| `DB_CLOSE(conn)` | — | close the connection |
+| `DB_CLOSE(conn)` | — | close the connection, together with its open results (a `DB_RESULT` then names `DB_CLOSE`; one from `DB_QUERY_START` stays) |
 | `DB_EXEC(conn, sql$, ...)` | INTEGER (rowcount) | SQL without a result set (INSERT/UPDATE/DELETE/CREATE); bind values with `?`, returns the number of affected rows |
 | `DB_QUERY(conn, sql$, ...)` | DB_RESULT | run a SELECT and return a cursor on the result |
 | `DB_NEXT(result)` | BOOLEAN | advance by one row; FALSE when there are no more |
