@@ -1269,6 +1269,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "117240f60069e65410b3ae1bb213295bd828f707b5bec6596a1afc8793ce0cbc"
 
 [[package]]
+name = "drachenhauch_modul"
+version = "1.0.0"
+
+[[package]]
 name = "drachenhauch_runtime"
 version = "2026.55.0"
 dependencies = [
@@ -1286,6 +1290,7 @@ dependencies = [
  "cranelift-module",
  "cranelift-native",
  "dejavu",
+ "drachenhauch_modul",
  "foldhash",
  "futures",
  "getrandom 0.4.3",

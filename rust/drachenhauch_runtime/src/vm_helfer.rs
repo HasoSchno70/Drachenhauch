@@ -49,6 +49,10 @@ pub(crate) fn mit_signatur(msg: &str) -> String {
             return format!("{} -- Aufruf: {}", msg, aufrufform(&sig));
         }
     }
+    // Ein Befehl eines eigenen Moduls: seine Signatur.
+    if let Some(sig) = crate::nachgeladen::signatur(&low) {
+        return format!("{} -- Aufruf: {}", msg, aufrufform(&sig));
+    }
     // Ein Name, den es nur im Programm gibt (`IMPORT "json" AS j` ->
     // J_PARSE): die Aufrufform des Befehls dahinter, mit dem geschriebenen
     // Namen (Bericht 2, D7).

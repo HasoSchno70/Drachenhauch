@@ -41,6 +41,8 @@ pub(crate) fn modul_typen() -> impl Iterator<Item = &'static str> {
 
 /// Die Typen, die `IMPORT "modul"` bringt (klein).
 fn typen_des_moduls(modul: &str) -> Vec<String> {
+    let eigen = crate::nachgeladen::typen(modul);
+    if !eigen.is_empty() { return eigen; }
     crate::typtafel::TYPEN.iter().filter(|t| t.module.contains(&modul))
         .map(|t| t.name.to_lowercase()).collect()
 }
@@ -166,6 +168,7 @@ fn nur_optional(modul: &str) -> bool {
 /// eingebautes Modul, dessen Feature (bei den Hardware-Modulen) einkompiliert
 /// ist. Unbekannte Namen: FALSE.
 pub fn modul_verfuegbar(name: &str) -> bool {
+    if crate::nachgeladen::ist_modul(name) { return true; }
     let low = name.to_lowercase();
     is_known_module(&low) && hardware_module_compiled(&low)
 }
@@ -182,6 +185,9 @@ fn modul_fehlt_hier(m: &str) -> bool {
 
 /// Existiert das Built-in-Modul? (entspricht `load_module(rel) == True`).
 /// Modul-Aufloesung ist case-insensitiv (Python importiert `name.lower()`).
+/// Ist `name` ein eingebautes Modul (auch unter seinem englischen Namen)?
+pub(crate) fn ist_eingebautes_modul(name: &str) -> bool { is_known_module(name) }
+
 fn is_known_module(rel: &str) -> bool {
     let low = rel.to_lowercase();
     MODULES.contains(&crate::namen::modul(&low))
@@ -481,6 +487,28 @@ fn process_inner(
                     imports.push(entry);
                 }
                 continue;
+            }
+            // Ein eigenes Modul (docs/module-eigene.md): eine Bibliothek
+            // name.dll / libname.so / libname.dylib neben der Datei, in
+            // pakete/name/ oder in den Bibliothekspfaden. Geladen wird
+            // JETZT, damit der Compiler ihre Befehle und Typen kennt.
+            if looks_like_module_name(&rel) {
+                match crate::nachgeladen::importieren(&rel.to_lowercase(), base) {
+                    Ok(Some(name)) => {
+                        if alias.is_some() {
+                            return Err(PreprocessError { line: line_idx, msg: format!(
+                                "IMPORT \"{}\" AS ...: ein eigenes Modul hat keinen Namensraum -- seine Befehle beginnen schon mit {}_",
+                                rel, name.to_uppercase()) });
+                        }
+                        out.push(format!("' === IMPORT MODUL {} (eigenes) ===", rel));
+                        herkunft.push(Herkunft { datei: datei.to_string(), zeile: line_idx as u32, pfad: pfad.to_string() });
+                        let entry = (name, None);
+                        if !imports.contains(&entry) { imports.push(entry); }
+                        continue;
+                    }
+                    Ok(None) => {}
+                    Err(msg) => return Err(PreprocessError { line: line_idx, msg: format!("IMPORT {}: {}", rel, msg) }),
+                }
             }
             // OPTIONAL an einer Datei: fehlt sie, faellt die Zeile weg (etwa
             // eine eigene Einstellungsdatei, die nicht jeder hat).
