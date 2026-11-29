@@ -385,6 +385,9 @@ dhrt -- die Drachenhauch-Runtime
 Entwickler-Einstiege: --tokens, --ast, --dumpbc, --preprocess, --typen, --jit,
 --verschmolzen, --fehlende
 
+Englische Zweitnamen: record, image, lint, docs, package; Schalter --frames,
+--quick, --timeout, --case, --check, --indent, --spelling, --full, --with-data.
+
 Handbuch: docs/README.md";
 
 /// Die Uebersicht auf Englisch (Bericht 2, D7: bis 2026.54 waren die
@@ -397,7 +400,7 @@ dhrt -- the Drachenhauch runtime
   dhrt run --frames N <file.dh>  end by itself after N frames (headless checks)
   dhrt test [path ...]         find and run check programs
                                (--quick without slow collections, --filter TEXT)
-  dhrt aufnehmen <program.dh> <collection.dhtest> [\"case\"] [--frames N]
+  dhrt record <program.dh> <collection.dhtest> [\"case\"] [--frames N]
                                record operation and append it as a check case
   dhrt fmt <file ...>          write keywords in capitals
                                (--indent also fixes the indentation,
@@ -409,11 +412,11 @@ dhrt -- the Drachenhauch runtime
   dhrt debug <file.dh>         debug session (JSON protocol, for the editor)
   dhrt profile <file.dh>       measure the run time per line
   dhrt lsp                     language server (LSP over stdin/stdout, for VS Code)
-  dhrt doku <prosa|grammatik|aenderungen|referenz>  documentation tools (dhrt doku for the overview)
-  dhrt pruef [bloecke|namen|parameter|zaehlungen|konstanten|pfade|uebersetzung|
+  dhrt docs <prosa|grammatik|aenderungen|referenz>  documentation tools (dhrt docs for the overview)
+  dhrt lint [bloecke|namen|parameter|zaehlungen|konstanten|pfade|uebersetzung|
               beispiele|meldungen [--offen]|tray]  documentation against reality
-  dhrt paket <hole|entferne|liste|neu>  fetch and share libraries (dhrt paket for the overview)
-  dhrt bild <file> <target.png> [frames]
+  dhrt package <hole|entferne|liste|neu>  fetch and share libraries (dhrt package for the overview)
+  dhrt image <file> <target.png> [frames]
                                save a picture of the running program
   dhrt --version               version and built-in parts
   dhrt --help                  this overview
@@ -423,6 +426,9 @@ dhrt -- the Drachenhauch runtime
 
 Developer entries: --tokens, --ast, --dumpbc, --preprocess, --typen, --jit,
 --verschmolzen, --fehlende
+
+The German names (aufnehmen, bild, pruef, doku, paket; --bilder, --schnell ...)
+still work.
 
 Manual: docs/en/README.md";
 
@@ -447,7 +453,12 @@ fn main() -> ExitCode {
         // (auf Unix moeglich, z.B. ein Dateiname in Latin-1) -- `args_os()` +
         // verlustbehaftete Konvertierung crasht dort nie, sondern ersetzt nur
         // ungueltige Bytes.
-        let raw: Vec<String> = std::env::args_os().map(|s| s.to_string_lossy().into_owned()).collect();
+        let mut raw: Vec<String> = std::env::args_os().map(|s| s.to_string_lossy().into_owned()).collect();
+        // Englische Zweitnamen der Unterbefehle (`dhrt lint` = `dhrt pruef`).
+        // Eine Datei, die wirklich so heisst, laeuft weiter wie bisher.
+        if raw.len() >= 2 && !std::path::Path::new(&raw[1]).exists() {
+            if let Some(de) = crate::argument::unterbefehl_de(&raw[1]) { raw[1] = de.to_string(); }
+        }
         // Bewusst in DIESEM Block (nur wenn keine Exe mit eingebettetem
         // Programm vorliegt): eine exportierte .exe IST das Programm, ihr
         // gehoeren alle Argumente -- `meinspiel.exe --version` soll das
@@ -694,7 +705,7 @@ fn main() -> ExitCode {
             setze_programm_args(&raw);
             match raw[2..].iter().find(|a| !a.starts_with("--")) {
                 Some(p) => return profile_main(p, stoppable),
-                None => { eprintln!("{}", crate::meldung::t("dhrt profile: keine Datei angegeben")); return ExitCode::from(1); }
+                None => { eprintln!("{}", crate::meldung::t("dhrt profile: keine Datei angegeben")); return ExitCode::from(2); }
             }
         }
         // Stufe B (Phase 3c): `dhrt debug datei.dh` -- interaktiver Debugger ueber
@@ -789,7 +800,7 @@ fn main() -> ExitCode {
         // ist per Konvention ohnehin praesent, `.get(0)` mit Fallback ist der
         // billige, sichere Weg.
         eprintln!("{} {} <{}>", meldung::wort("Aufruf:", "Usage:"), args.first().map(String::as_str).unwrap_or("dhrt"), meldung::wort("datei.dh|datei.dhc", "file.dh|file.dhc"));
-        return ExitCode::from(1);
+        return ExitCode::from(2);   // falscher Aufruf (Bericht 3, G1)
     }
     let path = &args[1];
     // Ein Unterbefehl, dem sein Argument fehlt (`dhrt run`): seine Zeile aus
@@ -797,8 +808,9 @@ fn main() -> ExitCode {
     // wirklich so heisst, laeuft weiter wie bisher.
     if UNTERBEFEHLE.contains(&path.as_str()) && !std::path::Path::new(path).exists() {
         eprintln!("{}", meldung::t(&format!("dhrt {}: es fehlt, was der Befehl braucht", path)));
-        for z in hilfe().lines().filter(|z| z.trim_start().starts_with(&format!("dhrt {} ", path))
-                                         || z.trim_start() == format!("dhrt {}", path)) {
+        let namen: Vec<&str> = std::iter::once(path.as_str()).chain(crate::argument::unterbefehl_en(path)).collect();
+        for z in hilfe().lines().filter(|z| namen.iter().any(|n| z.trim_start().starts_with(&format!("dhrt {} ", n))
+                                         || z.trim_start() == format!("dhrt {}", n))) {
             eprintln!("{}", z);
         }
         return ExitCode::from(2);
@@ -1127,7 +1139,7 @@ fn fmt_main(dateien: &[String], nur_pruefen: bool, einruecken: bool, schreibweis
             println!("gerichtet: {}", d);
         }
     }
-    if fehler > 0 { return ExitCode::from(2); }
+    if fehler > 0 { return ExitCode::from(1); }   // Fehler bei der Arbeit (Bericht 3, G1)
     // `--pruefen` ist fuer eine Kette gedacht: "es gibt noch etwas zu tun"
     // muss sich am Rueckgabewert ablesen lassen.
     if nur_pruefen && geaendert > 0 { return ExitCode::from(1); }
@@ -1712,7 +1724,7 @@ fn sammlung_laufen(exe: &std::path::Path, pfad: &std::path::Path, filter: Option
 fn test_main(args: &[String]) -> ExitCode {
     let exe = match std::env::current_exe() {
         Ok(p) => p,
-        Err(e) => { eprintln!("dhrt test: eigenen Pfad nicht gefunden: {}", e); return ExitCode::from(2); }
+        Err(e) => { eprintln!("dhrt test: eigenen Pfad nicht gefunden: {}", e); return ExitCode::from(1); }
     };
     // `--filter text`: nur die Faelle einer Sammlung, deren Name den Text
     // enthaelt -- zum Nachstellen eines einzelnen Fehlschlags.
@@ -1757,7 +1769,9 @@ fn test_main(args: &[String]) -> ExitCode {
             dateien.push(p.to_path_buf());
         } else {
             eprintln!("{}", crate::meldung::t(&format!("dhrt test: '{}' gibt es nicht", z)));
-            return ExitCode::from(2);
+            // Eine Datei, die fehlt, ist ein Fehler bei der Arbeit wie bei
+            // `dhrt run` (1); 2 heisst falscher Aufruf (Bericht 3, G1).
+            return ExitCode::from(1);
         }
     }
     if dateien.is_empty() {

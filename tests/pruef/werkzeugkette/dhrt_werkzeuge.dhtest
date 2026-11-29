@@ -137,7 +137,9 @@ rueckgabe 0
 bilanz TRUE
 
 === nichts gefunden ist kein fehlschlag, ein falscher pfad schon
-' Sonst faellt eine Kette ueber ein noch leeres Projekt.
+' Sonst faellt eine Kette ueber ein noch leeres Projekt. Ein Pfad, den es
+' nicht gibt, ist ein Fehler bei der Arbeit (1) wie bei `dhrt run` -- bis
+' 2026.54 war es 2 (Bericht 3, G1).
 IMPORT "helfer.dh"
 dlStarten(["test", CWD$() + "/leer"])
 PRINT "leer: rueckgabe "; dlCode
@@ -151,7 +153,7 @@ IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 --- erwartet
 leer: rueckgabe 0
 leer: meldet sich TRUE
-weg: rueckgabe 2
+weg: rueckgabe 1
 weg: meldet sich TRUE
 
 === ein vergessenes input haengt nicht
@@ -323,7 +325,8 @@ sauber: rueckgabe 0
 sauber: still TRUE
 
 === fmt fasst eine kaputte datei nicht an
-' An kaputtem Code herumzuruecken hilft niemandem.
+' An kaputtem Code herumzuruecken hilft niemandem. Rueckgabe 1: ein Fehler bei
+' der Arbeit, 2 hiesse falscher Aufruf (Bericht 3, G1; bis 2026.54 2).
 IMPORT "helfer.dh"
 DIM quelle AS STRING : quelle = "PRINT " + CHR$(34) + "unbeendete Zeichenkette" + CHR$(10)
 WRITEALL("a.dh", quelle)
@@ -334,7 +337,7 @@ PRINT "sagt es "; (INSTR(dlErr, "unveraendert") >= 0)
 --- datei helfer.dh
 IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 --- erwartet
-rueckgabe 2
+rueckgabe 1
 unveraendert TRUE
 sagt es TRUE
 
@@ -483,3 +486,38 @@ IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 TRUE TRUE
 2 dhrt run: --frames expected a number
 2 dhrt bild: the frame count is a whole number, not 'abc'
+
+=== die unterbefehle haben englische zweitnamen
+' Bericht 3, G1 (entschieden 2026-11-29): aufnehmen, bild, pruef, doku und
+' paket heissen auch record, image, lint, docs und package; die englische
+' Hilfe nennt die englischen. Ein falscher Aufruf endet mit 2.
+IMPORT "helfer.dh"
+' Ausserhalb eines Repos: lint erkennt sich und meldet einen Fehler bei der
+' Arbeit (1), statt "lint" als Datei lesen zu wollen.
+dlStarten(["lint"])
+PRINT "lint ohne repo: "; dlCode; " "; (INSTR(dlErr, "no Drachenhauch repo") >= 0)
+dlStarten(["docs"])
+PRINT "docs: "; dlCode; " "; (INSTR(dlAus + dlErr, "dhrt docs prosa") >= 0)
+dlStarten(["package"])
+PRINT "package: "; (INSTR(dlAus + dlErr, "dhrt package") >= 0)
+dlStarten(["record"])
+PRINT "record: "; dlCode
+dlStarten(["profile", "--stoppable"])
+PRINT "profile ohne datei: "; dlCode
+dlStarten(["--help"])
+PRINT "hilfe: "; (INSTR(dlAus, "dhrt lint") >= 0); " "; (INSTR(dlAus, "dhrt image") >= 0); " "; (INSTR(dlAus, "dhrt pruef") < 0)
+WRITEALL("b.dh", "SCREEN(40, 30, " + CHR$(34) + "t" + CHR$(34) + ")" + CHR$(10) + "FLIP()" + CHR$(10))
+dlStarten(["image", CWD$() + "/b.dh", "b.png", "abc"])
+PRINT "image abc: "; dlCode
+--- umgebung
+DHRT_LANG=en
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- erwartet
+lint ohne repo: 1 TRUE
+docs: 2 TRUE
+package: TRUE
+record: 2
+profile ohne datei: 2
+hilfe: TRUE TRUE TRUE
+image abc: 2

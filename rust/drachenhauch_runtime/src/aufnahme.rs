@@ -108,7 +108,7 @@ pub fn main(args: &[String]) -> ExitCode {
     }
     let programm = PathBuf::from(frei[0]);
     let ziel = PathBuf::from(frei[1]);
-    if !programm.is_file() { eprintln!("{}", crate::meldung::t(&format!("dhrt aufnehmen: '{}' gibt es nicht", programm.display()))); return ExitCode::from(2); }
+    if !programm.is_file() { eprintln!("{}", crate::meldung::t(&format!("dhrt aufnehmen: '{}' gibt es nicht", programm.display()))); return ExitCode::from(1); }
     let name = frei.get(2).map(|s| s.to_string()).unwrap_or_else(|| {
         format!("aufnahme {} {}", programm.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(), heute())
     });

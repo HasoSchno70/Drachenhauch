@@ -9,6 +9,29 @@ Ein Überblick über alle Unterbefehle steht in der Runtime selbst:
 dhrt --help
 ```
 
+### Englische Namen und Rückgabecodes
+
+Jeder deutsche Unterbefehl und Schalter hat einen englischen Zweitnamen;
+die deutschen bleiben gültig.
+
+| Deutsch | Englisch |
+|---|---|
+| `dhrt aufnehmen` | `dhrt record` |
+| `dhrt bild` | `dhrt image` |
+| `dhrt pruef` | `dhrt lint` |
+| `dhrt doku` | `dhrt docs` |
+| `dhrt paket` | `dhrt package` |
+| `--bilder`, `--schnell`, `--zeitgrenze`, `--fall` | `--frames`, `--quick`, `--timeout`, `--case` |
+| `--pruefen`, `--einruecken`, `--schreibweise` | `--check`, `--indent`, `--spelling` |
+| `--voll`, `--mit-daten` | `--full`, `--with-data` |
+
+Die Werkzeuge enden mit **0**, wenn alles gut ging, mit **2** bei einem
+falschen Aufruf (Schalter ohne Wert, fehlendes Argument, ein unbekannter
+Unterbefehl wie `dhrt pruef xyz`) und mit **1** bei einem Fehler während der Arbeit (eine Datei
+fehlt, ein Prüfer hat Befunde, ein Ordner lässt sich nicht anlegen). Ein
+Programm unter `dhrt run` endet wie bisher mit 2, wenn es nicht übersetzt
+oder mit einem Fehler abbricht, sonst mit dem Wert von `EXIT`.
+
 ## `dhrt --version` — was steckt in diesem Binary?
 
 ```text

@@ -349,6 +349,22 @@ pub(crate) const SCHALTER: &[(&str, &str)] = &[
     ("--pruefen", "--check"), ("--einruecken", "--indent"), ("--schreibweise", "--spelling"),
 ];
 
+/// Die deutschen Unterbefehle und ihr englischer Zweitname (Bericht 3, G1,
+/// entschieden 2026-11-29). Die deutschen bleiben (docs/stabilitaet.md).
+pub(crate) const UNTERBEFEHLE_EN: &[(&str, &str)] = &[
+    ("aufnehmen", "record"), ("bild", "image"), ("pruef", "lint"), ("doku", "docs"), ("paket", "package"),
+];
+
+/// Der deutsche Unterbefehl zu einem englischen Zweitnamen (sonst None).
+pub(crate) fn unterbefehl_de(arg: &str) -> Option<&'static str> {
+    UNTERBEFEHLE_EN.iter().find(|(_, e)| *e == arg).map(|(d, _)| *d)
+}
+
+/// Der englische Zweitname eines deutschen Unterbefehls (sonst None).
+pub(crate) fn unterbefehl_en(arg: &str) -> Option<&'static str> {
+    UNTERBEFEHLE_EN.iter().find(|(d, _)| *d == arg).map(|(_, e)| *e)
+}
+
 /// Ist `arg` der Schalter `deutsch` (oder sein englischer Zweitname)?
 pub(crate) fn schalter_ist(arg: &str, deutsch: &str) -> bool {
     arg == deutsch || SCHALTER.iter().any(|(d, e)| *d == deutsch && arg == *e)

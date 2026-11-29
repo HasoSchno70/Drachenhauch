@@ -9,6 +9,29 @@ An overview of all subcommands is built into the runtime itself:
 dhrt --help
 ```
 
+### English names and exit codes
+
+Every German subcommand and switch has an English alias; the German ones
+stay valid.
+
+| German | English |
+|---|---|
+| `dhrt aufnehmen` | `dhrt record` |
+| `dhrt bild` | `dhrt image` |
+| `dhrt pruef` | `dhrt lint` |
+| `dhrt doku` | `dhrt docs` |
+| `dhrt paket` | `dhrt package` |
+| `--bilder`, `--schnell`, `--zeitgrenze`, `--fall` | `--frames`, `--quick`, `--timeout`, `--case` |
+| `--pruefen`, `--einruecken`, `--schreibweise` | `--check`, `--indent`, `--spelling` |
+| `--voll`, `--mit-daten` | `--full`, `--with-data` |
+
+The tools end with **0** when all went well, with **2** for a wrong call (a
+switch without a value, a missing argument, an unknown subcommand such as `dhrt lint xyz`) and with
+**1** for an error during the work (a file is missing, a checker has
+findings, a folder cannot be created). A program under `dhrt run` ends as
+before with 2 when it does not compile or stops with an error, otherwise
+with the value of `EXIT`.
+
 ## `dhrt --version` — what is inside this binary?
 
 ```text

@@ -922,28 +922,28 @@ dhrt pruef handles              jede Handle-Familie traegt ihre Art am ersten Pa
 
 /// Dieselbe Hilfe auf Englisch (Bericht 2, D7).
 pub const HILFE_EN: &str = "\
-dhrt pruef                      all checks (docs/ and CLAUDE.md)
-dhrt pruef bloecke [folder]     every ```basic block through the front-end chain (syntax only)
-dhrt pruef namen [folder] [--nur file ...]
+dhrt lint                      all checks (docs/ and CLAUDE.md)
+dhrt lint bloecke [folder]     every ```basic block through the front-end chain (syntax only)
+dhrt lint namen [folder] [--nur file ...]
                                 `NAME(` in prose and tables must be a builtin
-dhrt pruef parameter [folder]   parameter names in command tables as in the index
-dhrt pruef abdeckung [folder]   every command of the index has a table row
-dhrt pruef zaehlungen           recount numbers in the README (examples, modules)
-dhrt pruef konstanten [folder]  every key constant is in the documentation
-dhrt pruef pfade [folder] [--nur file ...]
+dhrt lint parameter [folder]   parameter names in command tables as in the index
+dhrt lint abdeckung [folder]   every command of the index has a table row
+dhrt lint zaehlungen           recount numbers in the README (examples, modules)
+dhrt lint konstanten [folder]  every key constant is in the documentation
+dhrt lint pfade [folder] [--nur file ...]
                                 paths and links point to files that exist
-dhrt pruef beispiele [repo]     number of versioned examples
-dhrt pruef uebersetzung         docs/en against docs: counterpart, same code blocks, links with anchors
-dhrt pruef meldungen            check the English catalogue against the source
-dhrt pruef meldungen --offen    messages in the source that stay German
-dhrt pruef handles              every handle family carries its kind on the first parameter
+dhrt lint beispiele [repo]     number of versioned examples
+dhrt lint uebersetzung         docs/en against docs: counterpart, same code blocks, links with anchors
+dhrt lint meldungen            check the English catalogue against the source
+dhrt lint meldungen --offen    messages in the source that stay German
+dhrt lint handles              every handle family carries its kind on the first parameter
   return 0 = clean, 1 = finding";
 
 /// Die Hilfe in der Sprache der Laufzeit.
 pub fn hilfe() -> &'static str { crate::meldung::wort(HILFE, HILFE_EN) }
 
 pub fn main(args: &[String]) -> ExitCode {
-    let wurzel = match repo_wurzel("pruef") { Ok(w) => w, Err(e) => { eprintln!("{}", e); return ExitCode::from(2); } };
+    let wurzel = match repo_wurzel("pruef") { Ok(w) => w, Err(e) => { eprintln!("{}", e); return ExitCode::from(1); } };
     let rest: Vec<String> = args.iter().skip(1).cloned().collect();
     match args.first().map(String::as_str) {
         Some("bloecke") => {

@@ -76,10 +76,19 @@ Abschnitt L):
 - **Kommandozeile:** Fehlerzeilen der Werkzeuge beginnen mit „dhrt
   <unterbefehl>:“ und kommen unter `DHRT_LANG=en` englisch; `dhrt bild x y
   abc` ist ein Fehler statt still 90 Bilder; `dhrt --version` nennt unter
-  `DHRT_LANG=en` die Cargo-Features.
+  `DHRT_LANG=en` die Cargo-Features. Die Werkzeuge enden mit 2 bei einem
+  falschen Aufruf und mit 1 bei einem Fehler während der Arbeit: `dhrt test`
+  mit einem Pfad, den es nicht gibt, und `dhrt fmt` mit einer kaputten Datei
+  enden jetzt mit 1 (bis 2026.54 mit 2), `dhrt paket -C` ohne Ordner und
+  `dhrt profile` ohne Datei mit 2 (bis 2026.54 mit 1), `dhrt doku`/`pruef`
+  außerhalb eines Repos mit 1. Ein Programm unter `dhrt run` endet weiter
+  mit 2, wenn es nicht übersetzt oder abbricht.
 
 ## Neu
 
+- Englische Zweitnamen der Unterbefehle: `dhrt record` (`aufnehmen`),
+  `dhrt image` (`bild`), `dhrt lint` (`pruef`), `dhrt docs` (`doku`),
+  `dhrt package` (`paket`); die englische Hilfe nennt sie.
 - `TEXT_LINES(text)` zerlegt Text in Zeilen nach der Regel der Zeilenleser
   (statt `SPLIT$(t, CHR$(10))` mit einem `REPLACE$` für jedes CR).
 

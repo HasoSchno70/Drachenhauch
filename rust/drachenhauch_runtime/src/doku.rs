@@ -286,15 +286,15 @@ pub fn node_da() -> bool {
 }
 
 fn prosa_main(pruefen: bool) -> ExitCode {
-    let wurzel = match repo_wurzel("doku") { Ok(w) => w, Err(e) => { eprintln!("{}", e); return ExitCode::from(2); } };
-    let daten = match prosa_sammeln(&wurzel, false) { Ok(d) => d, Err(e) => { eprintln!("{}", e); return ExitCode::from(2); } };
+    let wurzel = match repo_wurzel("doku") { Ok(w) => w, Err(e) => { eprintln!("{}", e); return ExitCode::from(1); } };
+    let daten = match prosa_sammeln(&wurzel, false) { Ok(d) => d, Err(e) => { eprintln!("{}", e); return ExitCode::from(1); } };
     let kopf = "Erzeugt aus docs/ von `dhrt doku prosa` -- NICHT von Hand aendern. Ausfuehrlichere \
                 Texte gehoeren in builtin_docs.json (die gewinnen), Korrekturen an einer \
                 Beschreibung in das jeweilige docs/module-*.md.";
     let text = eins_eingerueckt(&json!({"_comment": kopf, "count": daten.len(), "docs": daten}));
     let ziel = wurzel.join("daten/builtin_prosa.json");
     // Dieselbe Sammlung auf Englisch: docs/en und das englische Buch.
-    let daten_en = match prosa_sammeln(&wurzel, true) { Ok(d) => d, Err(e) => { eprintln!("{}", e); return ExitCode::from(2); } };
+    let daten_en = match prosa_sammeln(&wurzel, true) { Ok(d) => d, Err(e) => { eprintln!("{}", e); return ExitCode::from(1); } };
     let kopf_en = "Erzeugt aus docs/en und dem englischen Buch von `dhrt doku prosa` -- NICHT von Hand \
                    aendern. Der Hover nimmt sie mit DHRT_LANG=en.";
     let text_en = eins_eingerueckt(&json!({"_comment": kopf_en, "count": daten_en.len(), "docs": daten_en}));
@@ -386,8 +386,8 @@ pub fn grammatik(wurzel: &Path) -> Result<Value, String> {
 }
 
 fn grammatik_main(pruefen: bool) -> ExitCode {
-    let wurzel = match repo_wurzel("doku") { Ok(w) => w, Err(e) => { eprintln!("{}", e); return ExitCode::from(2); } };
-    let g = match grammatik(&wurzel) { Ok(g) => g, Err(e) => { eprintln!("{}", e); return ExitCode::from(2); } };
+    let wurzel = match repo_wurzel("doku") { Ok(w) => w, Err(e) => { eprintln!("{}", e); return ExitCode::from(1); } };
+    let g = match grammatik(&wurzel) { Ok(g) => g, Err(e) => { eprintln!("{}", e); return ExitCode::from(1); } };
     let mut text = serde_json::to_string_pretty(&g).unwrap_or_default();
     text.push('\n');
     let ziel = wurzel.join("vscode-drachenhauch/syntaxes/drachenhauch.tmLanguage.json");
@@ -622,8 +622,8 @@ in the release notes, not here.*
 }
 
 fn aenderungen_main(pruefen: bool) -> ExitCode {
-    let wurzel = match repo_wurzel("doku") { Ok(w) => w, Err(e) => { eprintln!("{}", e); return ExitCode::from(2); } };
-    let (de, en) = match aenderungen(&wurzel) { Ok(t) => t, Err(e) => { eprintln!("{}", e); return ExitCode::from(2); } };
+    let wurzel = match repo_wurzel("doku") { Ok(w) => w, Err(e) => { eprintln!("{}", e); return ExitCode::from(1); } };
+    let (de, en) = match aenderungen(&wurzel) { Ok(t) => t, Err(e) => { eprintln!("{}", e); return ExitCode::from(1); } };
     let a = abliefern(&wurzel.join("docs/aenderungen.md"), &de, pruefen, "Änderungsprotokoll", "dhrt doku aenderungen");
     let b = abliefern(&wurzel.join("docs/en/aenderungen.md"), &en, pruefen, "Change log", "dhrt doku aenderungen");
     if a == ExitCode::SUCCESS && b == ExitCode::SUCCESS { ExitCode::SUCCESS } else { ExitCode::from(1) }
@@ -639,10 +639,10 @@ dhrt doku referenz <datei.dh ...> [-o ziel.md]
 
 /// Dieselbe Hilfe auf Englisch (Bericht 2, D7).
 pub const HILFE_EN: &str = "\
-dhrt doku prosa [--pruefen]        create builtin_prosa.json from docs/ and the reference book
-dhrt doku grammatik [--pruefen]    create the VS Code grammar from keywords and the index
-dhrt doku aenderungen [--pruefen]  change log (docs/aenderungen.md, docs/en/) from the release notes
-dhrt doku referenz <file.dh ...> [-o target.md]
+dhrt docs prosa [--pruefen]        create builtin_prosa.json from docs/ and the reference book
+dhrt docs grammatik [--pruefen]    create the VS Code grammar from keywords and the index
+dhrt docs aenderungen [--pruefen]  change log (docs/aenderungen.md, docs/en/) from the release notes
+dhrt docs referenz <file.dh ...> [-o target.md]
                                    reference from the source (signatures + comment blocks)
   --pruefen writes nothing and returns 1 when the file no longer fits";
 
