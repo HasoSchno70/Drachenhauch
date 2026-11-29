@@ -32,6 +32,12 @@ Abschnitt L):
   Auswahl ein); INPUT in eine BOOLEAN-Variable liest dieselbe Liste.
 - **Vorgaben:** die typisierten `_OR`-Getter (`JSON_GET_INT_OR` & Co.)
   melden eine Vorgabe falschen Typs, statt sie zurückzugeben.
+- **Zeilenbänder im Textbereich:** `GUI_TEXTAREA_LINE_COLORS` liest die Farbe
+  wie überall (Deckkraft 0 = deckend) und teilt sie mit dem neuen
+  Parameter `opacity` (Vorgabe 0.25). Eine Farbe ohne Deckkraft sieht aus
+  wie bisher; wer die Deckkraft im obersten Byte selbst mitgibt, gibt
+  `opacity: 1.0` dazu, sonst wird sein Band ein Viertel so kräftig.
+  `GUI_TEXTAREA_LINE_COLOR_GET(ta, line)` sagt, welche Farbe gezeichnet wird.
 - **Englische Wörter aus Gettern:** `GUI_DOCK_WHERE$` liefert `left`,
   `right`, `bottom`, `floating`, `window`, `closed` (bis 2026.54 deutsch).
 - **Handles:** `ATLAS_FREE` gibt ein Bild, das das Programm selbst geladen

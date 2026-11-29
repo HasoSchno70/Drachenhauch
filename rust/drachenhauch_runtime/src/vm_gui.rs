@@ -1888,9 +1888,15 @@ impl<'p> Vm<'p> {
             }
             "gui_textarea_line_colors" => {
                 let n = "GUI_TEXTAREA_LINE_COLORS";
-                if a.len() != 3 { return Err(crate::vm::falsche_argumente(n, a.len())); }
-                self.gui.textarea_line_colors(gi(a, 0, n)?, ganze(&a[1], n)?, ganze(&a[2], n)?)?;
+                if !(3..=4).contains(&a.len()) { return Err(crate::vm::falsche_argumente(n, a.len())); }
+                let op = if a.len() == 4 { crate::argument::bereich(crate::argument::a_num(a, 3, n)?, 0.0, 1.0, n, "opacity")? } else { 0.25 };
+                self.gui.textarea_line_colors(gi(a, 0, n)?, ganze(&a[1], n)?, ganze(&a[2], n)?, op)?;
                 Value::Nil
+            }
+            "gui_textarea_line_color_get" => {
+                let n = "GUI_TEXTAREA_LINE_COLOR_GET";
+                if a.len() != 2 { return Err(crate::vm::falsche_argumente(n, a.len())); }
+                Value::Int(self.gui.textarea_line_color_get(gi(a, 0, n)?, gi(a, 1, n)?)?)
             }
             "gui_textarea_line_colors_get" => {
                 let n = "GUI_TEXTAREA_LINE_COLORS_GET";

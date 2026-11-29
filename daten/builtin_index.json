@@ -6658,12 +6658,17 @@
   },
   {
    "name": "GUI_TEXTAREA_LINE_COLORS",
-   "signature": "GUI_TEXTAREA_LINE_COLORS(ta: GUI_WIDGET, lines, colors)",
+   "signature": "GUI_TEXTAREA_LINE_COLORS(ta: GUI_WIDGET, lines, colors, opacity = 0.25)",
    "module": "gui"
   },
   {
    "name": "GUI_TEXTAREA_LINE_COLORS_GET",
    "signature": "GUI_TEXTAREA_LINE_COLORS_GET(ta: GUI_WIDGET)",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_TEXTAREA_LINE_COLOR_GET",
+   "signature": "GUI_TEXTAREA_LINE_COLOR_GET(ta: GUI_WIDGET, line) AS INTEGER",
    "module": "gui"
   },
   {

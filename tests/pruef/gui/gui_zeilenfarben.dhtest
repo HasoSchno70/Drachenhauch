@@ -38,7 +38,7 @@ FUNCTION rot(zeile AS INTEGER) AS INTEGER
     RETURN summe \ n
 END FUNCTION
 PRINT "ohne "; rot(2) > 40
-GUI_TEXTAREA_LINE_COLORS(ta, [2], [&HC0FF2020])
+GUI_TEXTAREA_LINE_COLORS(ta, [2], [&HC0FF2020], 1.0)
 PRINT "zeile 2 "; rot(2) > 40
 PRINT "zeile 1 "; rot(1) > 40
 PRINT "wo "; GUI_TEXTAREA_LINE_COLORS_GET(ta)[0]
@@ -79,3 +79,22 @@ END TRY
 --- erwartet
 2
 GUI_TEXTAREA_LINE_COLORS: beide Listen muessen gleich lang sein (2 Zeilen, 1 Farben)
+
+=== die bandfarbe gilt wie ueberall mal opacity
+' Bericht 3, F5 (entschieden 2026-11-29): bis 2026.54 hiess Deckkraft 0 hier
+' "ein Viertel", ueberall sonst "deckend", und eine eigene Deckkraft galt
+' ungeteilt. Jetzt die Farbe wie ueberall, mal opacity (Vorgabe 0.25) --
+' RGB-Farben sehen aus wie bisher.
+IMPORT "gui"
+DIM w AS GUI_WINDOW : w = GUI_WINDOW("T", 0, 0, 300, 200)
+DIM ta AS GUI_WIDGET : ta = GUI_TEXTAREA(w, 0, 0, 280, 180)
+GUI_SET_TEXT(ta, "a" + CHR$(10) + "b" + CHR$(10) + "c")
+GUI_TEXTAREA_LINE_COLORS(ta, [1, 2], [&HFF0000, &H80008000])
+PRINT HEX$(GUI_TEXTAREA_LINE_COLOR_GET(ta, 1)); " "; HEX$(GUI_TEXTAREA_LINE_COLOR_GET(ta, 2)); " "; GUI_TEXTAREA_LINE_COLOR_GET(ta, 3)
+GUI_TEXTAREA_LINE_COLORS(ta, [1, 2], [&HFF0000, &H80008000], 1.0)
+PRINT HEX$(GUI_TEXTAREA_LINE_COLOR_GET(ta, 1)); " "; HEX$(GUI_TEXTAREA_LINE_COLOR_GET(ta, 2))
+TRY : GUI_TEXTAREA_LINE_COLORS(ta, [1], [&HFF0000], 2) : CATCH e : PRINT e : END TRY
+--- erwartet
+40FF0000 20008000 -1
+FFFF0000 80008000
+GUI_TEXTAREA_LINE_COLORS: opacity liegt ausserhalb 0..1, erhalten 2

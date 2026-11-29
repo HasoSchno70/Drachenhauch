@@ -687,10 +687,15 @@ fn in_der_aenderung(a_ch: &[char], n_ch: &[char], a: usize, ende_alt: usize,
 
 /// Marken eines Textbereichs an seinen jetzigen Text anpassen (siehe
 /// `marken`). Billig, wenn sich nichts geaendert hat.
-/// Deckkraft einer Zeilenfarbe: 0 im obersten Byte wuerde den Text
-/// verdecken (0 = deckend), also dann ein Viertel.
-fn zeilenfarbe_deckkraft(c: i64) -> i64 {
-    if (c >> 24) & 0xFF == 0 { 0x40_000000 | (c & 0xFF_FFFF) } else { c & 0xFFFF_FFFF }
+/// Die Farbe eines Zeilenbands: die Farbe gilt wie ueberall (Deckkraft 0 im
+/// obersten Byte = deckend), mal `opacity` (Vorgabe 0.25, damit der Text
+/// lesbar bleibt). Bis 2026.54 hiess 0 hier "ein Viertel" und eine eigene
+/// Deckkraft galt ungeteilt (Bericht 3, F5). Ein Band, das ganz durchsichtig
+/// wuerde, behaelt Deckkraft 1 -- 0 hiesse in der gui "deckend".
+fn zeilenfarbe_deckkraft(c: i64, opacity: f64) -> i64 {
+    let a = match (c >> 24) & 0xFF { 0 => 255.0, x => x as f64 };
+    let eff = ((a * opacity).round() as i64).clamp(1, 255);
+    (eff << 24) | (c & 0xFF_FFFF)
 }
 
 /// Hoechstens so viele Schritte im Rueckgaengig-Verlauf ...
@@ -768,9 +773,13 @@ mod mischen_tests {
 mod zeilenfarben_tests {
     use super::zeilenfarbe_deckkraft;
     #[test]
-    fn ohne_deckkraft_ein_viertel() {
-        assert_eq!(zeilenfarbe_deckkraft(0xFF3030), 0x40FF3030);
-        assert_eq!(zeilenfarbe_deckkraft(0x80FF3030), 0x80FF3030);
+    fn die_farbe_gilt_wie_ueberall_mal_opacity() {
+        // deckend (0) mal ein Viertel = 0x40, wie bisher ohne Deckkraft
+        assert_eq!(zeilenfarbe_deckkraft(0xFF3030, 0.25), 0x40FF3030);
+        // eine eigene Deckkraft wird mitgeteilt
+        assert_eq!(zeilenfarbe_deckkraft(0x80FF3030, 0.25), 0x20FF3030);
+        assert_eq!(zeilenfarbe_deckkraft(0x80FF3030, 1.0), 0x80FF3030);
+        assert_eq!(zeilenfarbe_deckkraft(0xFF3030, 0.0), 0x01FF3030);
     }
 }
 
@@ -4906,7 +4915,7 @@ impl Gui {
     /// Zeilenfarben setzen (ersetzt alle; leere Listen loeschen). Die Farbe
     /// traegt ihre Deckkraft im obersten Byte; 0 (= deckend in der uebrigen
     /// gui) hiesse hier, den Text zu verdecken -- dann gilt 0x40.
-    pub fn textarea_line_colors(&mut self, h: i64, zeilen: Vec<i64>, farben: Vec<i64>) -> Result<(), String> {
+    pub fn textarea_line_colors(&mut self, h: i64, zeilen: Vec<i64>, farben: Vec<i64>, opacity: f64) -> Result<(), String> {
         if zeilen.len() != farben.len() {
             return Err(format!(
                 "GUI_TEXTAREA_LINE_COLORS: beide Listen muessen gleich lang sein ({} Zeilen, {} Farben)",
@@ -4918,7 +4927,7 @@ impl Gui {
         }
         wd.zeilenfarben = zeilen.iter().zip(&farben)
             .filter(|(&z, _)| z >= 1)
-            .map(|(&z, &c)| ((z - 1) as usize, zeilenfarbe_deckkraft(c)))
+            .map(|(&z, &c)| ((z - 1) as usize, zeilenfarbe_deckkraft(c, opacity)))
             .collect();
         wd.zeilenfarben_text = wd.text.clone();
         Ok(())
@@ -4934,6 +4943,18 @@ impl Gui {
         }
         marken_abgleichen(wd);
         Ok(wd.zeilenfarben.iter().map(|&(z, _)| z as i64 + 1).collect())
+    }
+
+    /// GUI_TEXTAREA_LINE_COLOR_GET(ta, line): die Farbe des Bands hinter
+    /// dieser Zeile, wie es gezeichnet wird (Deckkraft im obersten Byte,
+    /// schon mit `opacity` verrechnet), -1 ohne Band (Bericht 3, F5).
+    pub fn textarea_line_color_get(&mut self, h: i64, zeile: i64) -> Result<i64, String> {
+        let wd = self.wdg_mut(h, "GUI_TEXTAREA_LINE_COLOR_GET")?;
+        if wd.kind != Kind::TextArea {
+            return Err("GUI_TEXTAREA_LINE_COLOR_GET: das Widget ist kein GUI_TEXTAREA".into());
+        }
+        marken_abgleichen(wd);
+        Ok(wd.zeilenfarben.iter().find(|&&(z, _)| z as i64 + 1 == zeile).map(|&(_, c)| c).unwrap_or(-1))
     }
 
     /// Die Zeilen der Marken, wie sie JETZT stehen (GUI_TEXTAREA_MARKS_GET):

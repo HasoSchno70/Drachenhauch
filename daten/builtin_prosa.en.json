@@ -1,6 +1,6 @@
 {
  "_comment": "Erzeugt aus docs/en und dem englischen Buch von `dhrt doku prosa` -- NICHT von Hand aendern. Der Hover nimmt sie mit DHRT_LANG=en.",
- "count": 2896,
+ "count": 2897,
  "docs": {
   "ABS": "Absolute value.",
   "ACOS": "Arc sine/cosine (x in [-1, 1])",
@@ -1267,8 +1267,9 @@
   "GUI_TEXTAREA_HINT_COUNT": "how many lines carry a hint",
   "GUI_TEXTAREA_INDENT_WORDS": "three word lists for indentation: the line starts with it, it ends with it, or the word alone in a line moves it back (while typing; a pasted block with several lines stays as it is)",
   "GUI_TEXTAREA_INSERT": "replaces the selection or inserts at the cursor — an undo step of its own, GUI_ON_CHANGE fires as when typing",
-  "GUI_TEXTAREA_LINE_COLORS": "a colour band behind whole lines (lines from 1, colours with opacity in the top byte, without it a quarter) -- for example a profile as heat in the code; separate from the markers, moves with its line, empty lists clear",
+  "GUI_TEXTAREA_LINE_COLORS": "a colour band behind whole lines (lines from 1) -- for example a profile as heat in the code; the colour counts as everywhere (opacity 0 = opaque), times opacity, so the text stays readable; separate from the markers, moves with its line, empty lists clear",
   "GUI_TEXTAREA_LINE_COLORS_GET": "the lines of the line colours as they stand now (in the order they were set)",
+  "GUI_TEXTAREA_LINE_COLOR_GET": "the colour of the band behind the line as it is drawn (opacity in the top byte, opacity applied), -1 without a band",
   "GUI_TEXTAREA_MARKDOWN$": "the text including formatting as Markdown",
   "GUI_TEXTAREA_MARKS": "markers per line: a dot in the line-number column and a tint of colour over the line — breakpoints, the stopped line, error lines. Replaces all previous ones, two empty arrays clear; when the field is edited, they move with their line",
   "GUI_TEXTAREA_MARKS_GET": "the lines of the markers as they stand now (ARRAY OF INTEGER, in the order they were set) -- this is how a program learns where its breakpoint has slipped to while typing",
