@@ -131,6 +131,9 @@ impl<'p> Vm<'p> {
     pub(super) fn try_gui_innen(&mut self, name: &str, a: &[Value]) -> R<Option<Value>> {
         // Die Regeln stehen in argument.rs (INTEGER: auch eine glatte Kommazahl).
         fn gi(a: &[Value], i: usize, f: &str) -> R<i64> { gui_ganzzahl(a, i, f) }
+        // Pixel: abgeschnitten wie in der Grafik (Bericht 3, C6).
+        #[allow(dead_code)]
+        fn gk(a: &[Value], i: usize, f: &str) -> R<i64> { crate::argument::a_koord(a, i, f) }
         fn gs(a: &[Value], i: usize, f: &str) -> R<String> {
             crate::argument::a_text(a, i, f).map(|s| s.to_string())
         }
@@ -221,8 +224,8 @@ impl<'p> Vm<'p> {
         }
         let r = match name {
             "gui_window" => Value::Int(self.gui.new_window(
-                gs(a,0,"GUI_WINDOW")?, gi(a,1,"GUI_WINDOW")? as i32, gi(a,2,"GUI_WINDOW")? as i32,
-                gi(a,3,"GUI_WINDOW")? as i32, gi(a,4,"GUI_WINDOW")? as i32)),
+                gs(a,0,"GUI_WINDOW")?, gk(a, 1,"GUI_WINDOW")? as i32, gk(a, 2,"GUI_WINDOW")? as i32,
+                gk(a, 3,"GUI_WINDOW")? as i32, gk(a, 4,"GUI_WINDOW")? as i32)),
             "gui_window_movable" => { self.gui.window_movable(gi(a,0,"GUI_WINDOW_MOVABLE")?, a_schalter(a,1,"GUI_WINDOW_MOVABLE")?)?; Value::Nil }
             "gui_window_title" => { self.gui.window_title(gi(a,0,"GUI_WINDOW_TITLE")?, &gs(a,1,"GUI_WINDOW_TITLE")?)?; Value::Nil }
             "gui_window_set_name" => { self.gui.window_set_name(gi(a,0,"GUI_WINDOW_SET_NAME")?, &gs(a,1,"GUI_WINDOW_SET_NAME")?)?; Value::Nil }
@@ -279,86 +282,86 @@ impl<'p> Vm<'p> {
             "gui_window_chrome" => { self.gui.window_chrome(gi(a,0,"GUI_WINDOW_CHROME")?, a_schalter(a,1,"GUI_WINDOW_CHROME")?)?; Value::Nil }
             "gui_window_zoom" => { self.gui.window_zoom(gi(a,0,"GUI_WINDOW_ZOOM")?, a_num(a,1,"GUI_WINDOW_ZOOM")?)?; Value::Nil }
             "gui_window_clip" => {
-                self.gui.window_clip(gi(a,0,"GUI_WINDOW_CLIP")?, gi(a,1,"GUI_WINDOW_CLIP")? as i32, gi(a,2,"GUI_WINDOW_CLIP")? as i32, gi(a,3,"GUI_WINDOW_CLIP")? as i32, gi(a,4,"GUI_WINDOW_CLIP")? as i32)?;
+                self.gui.window_clip(gi(a,0,"GUI_WINDOW_CLIP")?, gk(a, 1,"GUI_WINDOW_CLIP")? as i32, gk(a, 2,"GUI_WINDOW_CLIP")? as i32, gk(a, 3,"GUI_WINDOW_CLIP")? as i32, gk(a, 4,"GUI_WINDOW_CLIP")? as i32)?;
                 Value::Nil
             }
             "gui_window_get_zoom" => Value::Float(self.gui.window_get_zoom(gi(a,0,"GUI_WINDOW_GET_ZOOM")?)?),
             "gui_window_design" => { self.gui.window_design(gi(a,0,"GUI_WINDOW_DESIGN")?, a_schalter(a,1,"GUI_WINDOW_DESIGN")?)?; Value::Nil }
-            "gui_window_set_min_size" => { self.gui.window_min_size(gi(a,0,"GUI_WINDOW_SET_MIN_SIZE")?, gi(a,1,"GUI_WINDOW_SET_MIN_SIZE")? as i32, gi(a,2,"GUI_WINDOW_SET_MIN_SIZE")? as i32)?; Value::Nil }
-            "gui_window_set_max_size" => { self.gui.window_max_size(gi(a,0,"GUI_WINDOW_SET_MAX_SIZE")?, gi(a,1,"GUI_WINDOW_SET_MAX_SIZE")? as i32, gi(a,2,"GUI_WINDOW_SET_MAX_SIZE")? as i32)?; Value::Nil }
+            "gui_window_set_min_size" => { self.gui.window_min_size(gi(a,0,"GUI_WINDOW_SET_MIN_SIZE")?, gk(a, 1,"GUI_WINDOW_SET_MIN_SIZE")? as i32, gk(a, 2,"GUI_WINDOW_SET_MIN_SIZE")? as i32)?; Value::Nil }
+            "gui_window_set_max_size" => { self.gui.window_max_size(gi(a,0,"GUI_WINDOW_SET_MAX_SIZE")?, gk(a, 1,"GUI_WINDOW_SET_MAX_SIZE")? as i32, gk(a, 2,"GUI_WINDOW_SET_MAX_SIZE")? as i32)?; Value::Nil }
             "gui_window_closed" => Value::Bool(self.gui.window_closed(gi(a,0,"GUI_WINDOW_CLOSED")?)?),
             "gui_button" => Value::Int(self.gui.button(gi(a,0,"GUI_BUTTON")?, gs(a,1,"GUI_BUTTON")?,
-                gi(a,2,"GUI_BUTTON")? as i32, gi(a,3,"GUI_BUTTON")? as i32,
-                gi(a,4,"GUI_BUTTON")? as i32, gi(a,5,"GUI_BUTTON")? as i32)?),
+                gk(a, 2,"GUI_BUTTON")? as i32, gk(a, 3,"GUI_BUTTON")? as i32,
+                gk(a, 4,"GUI_BUTTON")? as i32, gk(a, 5,"GUI_BUTTON")? as i32)?),
             "gui_label" => {
                 let color = if a.len() >= 5 { Some(gi(a,4,"GUI_LABEL")?) } else { None };
                 Value::Int(self.gui.label(gi(a,0,"GUI_LABEL")?, gs(a,1,"GUI_LABEL")?,
-                    gi(a,2,"GUI_LABEL")? as i32, gi(a,3,"GUI_LABEL")? as i32, color)?)
+                    gk(a, 2,"GUI_LABEL")? as i32, gk(a, 3,"GUI_LABEL")? as i32, color)?)
             }
             "gui_checkbox" => {
                 let def = if a.len() >= 5 { a_schalter(a,4,"GUI_CHECKBOX")? } else { false };
                 Value::Int(self.gui.checkbox(gi(a,0,"GUI_CHECKBOX")?, gs(a,1,"GUI_CHECKBOX")?,
-                    gi(a,2,"GUI_CHECKBOX")? as i32, gi(a,3,"GUI_CHECKBOX")? as i32, def)?)
+                    gk(a, 2,"GUI_CHECKBOX")? as i32, gk(a, 3,"GUI_CHECKBOX")? as i32, def)?)
             }
             "gui_toggle" => {
                 let def = if a.len() >= 5 { a_schalter(a,4,"GUI_TOGGLE")? } else { false };
                 Value::Int(self.gui.toggle(gi(a,0,"GUI_TOGGLE")?, gs(a,1,"GUI_TOGGLE")?,
-                    gi(a,2,"GUI_TOGGLE")? as i32, gi(a,3,"GUI_TOGGLE")? as i32, def)?)
+                    gk(a, 2,"GUI_TOGGLE")? as i32, gk(a, 3,"GUI_TOGGLE")? as i32, def)?)
             }
             "gui_knob" => {
                 let mn = a_num(a,4,"GUI_KNOB")?; let mx = a_num(a,5,"GUI_KNOB")?;
                 let def = if a.len() >= 7 { a_num(a,6,"GUI_KNOB")? } else { mn };
-                Value::Int(self.gui.knob(gi(a,0,"GUI_KNOB")?, gi(a,1,"GUI_KNOB")? as i32,
-                    gi(a,2,"GUI_KNOB")? as i32, gi(a,3,"GUI_KNOB")? as i32, mn, mx, def)?)
+                Value::Int(self.gui.knob(gi(a,0,"GUI_KNOB")?, gk(a, 1,"GUI_KNOB")? as i32,
+                    gk(a, 2,"GUI_KNOB")? as i32, gk(a, 3,"GUI_KNOB")? as i32, mn, mx, def)?)
             }
             "gui_slider" => {
                 let mn = a_num(a,4,"GUI_SLIDER")?; let mx = a_num(a,5,"GUI_SLIDER")?;
                 let def = if a.len() >= 7 { a_num(a,6,"GUI_SLIDER")? } else { mn };
-                Value::Int(self.gui.slider(gi(a,0,"GUI_SLIDER")?, gi(a,1,"GUI_SLIDER")? as i32,
-                    gi(a,2,"GUI_SLIDER")? as i32, gi(a,3,"GUI_SLIDER")? as i32, mn, mx, def)?)
+                Value::Int(self.gui.slider(gi(a,0,"GUI_SLIDER")?, gk(a, 1,"GUI_SLIDER")? as i32,
+                    gk(a, 2,"GUI_SLIDER")? as i32, gk(a, 3,"GUI_SLIDER")? as i32, mn, mx, def)?)
             }
             "gui_spinner" => {
                 let mn = a_num(a,4,"GUI_SPINNER")?; let mx = a_num(a,5,"GUI_SPINNER")?;
                 let def = if a.len() >= 7 { a_num(a,6,"GUI_SPINNER")? } else { mn };
                 let step = if a.len() >= 8 { a_num(a,7,"GUI_SPINNER")? } else { 1.0 };
-                Value::Int(self.gui.spinner(gi(a,0,"GUI_SPINNER")?, gi(a,1,"GUI_SPINNER")? as i32,
-                    gi(a,2,"GUI_SPINNER")? as i32, gi(a,3,"GUI_SPINNER")? as i32, mn, mx, def, step)?)
+                Value::Int(self.gui.spinner(gi(a,0,"GUI_SPINNER")?, gk(a, 1,"GUI_SPINNER")? as i32,
+                    gk(a, 2,"GUI_SPINNER")? as i32, gk(a, 3,"GUI_SPINNER")? as i32, mn, mx, def, step)?)
             }
             "gui_splitter" => {
-                Value::Int(self.gui.splitter(gi(a,0,"GUI_SPLITTER")?, gi(a,1,"GUI_SPLITTER")? as i32,
-                    gi(a,2,"GUI_SPLITTER")? as i32, gi(a,3,"GUI_SPLITTER")? as i32, gs(a,4,"GUI_SPLITTER")?,
+                Value::Int(self.gui.splitter(gi(a,0,"GUI_SPLITTER")?, gk(a, 1,"GUI_SPLITTER")? as i32,
+                    gk(a, 2,"GUI_SPLITTER")? as i32, gk(a, 3,"GUI_SPLITTER")? as i32, gs(a,4,"GUI_SPLITTER")?,
                     gi(a,5,"GUI_SPLITTER")? as i32, gi(a,6,"GUI_SPLITTER")? as i32)?)
             }
             "gui_panel" => {
                 let title = if a.len() >= 6 { gs(a,5,"GUI_PANEL")? } else { String::new() };
-                Value::Int(self.gui.panel(gi(a,0,"GUI_PANEL")?, gi(a,1,"GUI_PANEL")? as i32, gi(a,2,"GUI_PANEL")? as i32,
-                    gi(a,3,"GUI_PANEL")? as i32, gi(a,4,"GUI_PANEL")? as i32, title)?)
+                Value::Int(self.gui.panel(gi(a,0,"GUI_PANEL")?, gk(a, 1,"GUI_PANEL")? as i32, gk(a, 2,"GUI_PANEL")? as i32,
+                    gk(a, 3,"GUI_PANEL")? as i32, gk(a, 4,"GUI_PANEL")? as i32, title)?)
             }
             "gui_separator" => Value::Int(self.gui.separator(gi(a,0,"GUI_SEPARATOR")?,
-                gi(a,1,"GUI_SEPARATOR")? as i32, gi(a,2,"GUI_SEPARATOR")? as i32, gi(a,3,"GUI_SEPARATOR")? as i32)?),
+                gk(a, 1,"GUI_SEPARATOR")? as i32, gk(a, 2,"GUI_SEPARATOR")? as i32, gk(a, 3,"GUI_SEPARATOR")? as i32)?),
             "gui_groupbox" => {
                 let title = if a.len() >= 6 { gs(a,5,"GUI_GROUPBOX")? } else { String::new() };
-                Value::Int(self.gui.groupbox(gi(a,0,"GUI_GROUPBOX")?, gi(a,1,"GUI_GROUPBOX")? as i32, gi(a,2,"GUI_GROUPBOX")? as i32,
-                    gi(a,3,"GUI_GROUPBOX")? as i32, gi(a,4,"GUI_GROUPBOX")? as i32, title)?)
+                Value::Int(self.gui.groupbox(gi(a,0,"GUI_GROUPBOX")?, gk(a, 1,"GUI_GROUPBOX")? as i32, gk(a, 2,"GUI_GROUPBOX")? as i32,
+                    gk(a, 3,"GUI_GROUPBOX")? as i32, gk(a, 4,"GUI_GROUPBOX")? as i32, title)?)
             }
             "gui_textinput" => {
                 let ph = if a.len() >= 6 { gs(a,5,"GUI_TEXTINPUT")? } else { String::new() };
-                Value::Int(self.gui.textinput(gi(a,0,"GUI_TEXTINPUT")?, gi(a,1,"GUI_TEXTINPUT")? as i32, gi(a,2,"GUI_TEXTINPUT")? as i32,
-                    gi(a,3,"GUI_TEXTINPUT")? as i32, gi(a,4,"GUI_TEXTINPUT")? as i32, ph)?)
+                Value::Int(self.gui.textinput(gi(a,0,"GUI_TEXTINPUT")?, gk(a, 1,"GUI_TEXTINPUT")? as i32, gk(a, 2,"GUI_TEXTINPUT")? as i32,
+                    gk(a, 3,"GUI_TEXTINPUT")? as i32, gk(a, 4,"GUI_TEXTINPUT")? as i32, ph)?)
             }
             "gui_textarea" => {
                 let ph = if a.len() >= 6 { gs(a,5,"GUI_TEXTAREA")? } else { String::new() };
-                Value::Int(self.gui.textarea(gi(a,0,"GUI_TEXTAREA")?, gi(a,1,"GUI_TEXTAREA")? as i32, gi(a,2,"GUI_TEXTAREA")? as i32,
-                    gi(a,3,"GUI_TEXTAREA")? as i32, gi(a,4,"GUI_TEXTAREA")? as i32, ph)?)
+                Value::Int(self.gui.textarea(gi(a,0,"GUI_TEXTAREA")?, gk(a, 1,"GUI_TEXTAREA")? as i32, gk(a, 2,"GUI_TEXTAREA")? as i32,
+                    gk(a, 3,"GUI_TEXTAREA")? as i32, gk(a, 4,"GUI_TEXTAREA")? as i32, ph)?)
             }
             // --- Formular-Widgets (Phase 3) ---
             "gui_radio" => Value::Int(self.gui.radio(gi(a,0,"GUI_RADIO")?, gs(a,1,"GUI_RADIO")?, gs(a,2,"GUI_RADIO")?,
-                gi(a,3,"GUI_RADIO")? as i32, gi(a,4,"GUI_RADIO")? as i32)?),
+                gk(a, 3,"GUI_RADIO")? as i32, gk(a, 4,"GUI_RADIO")? as i32)?),
             "gui_radio_selected" => Value::Int(self.gui.radio_selected(gi(a,0,"GUI_RADIO_SELECTED")?)?),
-            "gui_progress" => Value::Int(self.gui.progress(gi(a,0,"GUI_PROGRESS")?, gi(a,1,"GUI_PROGRESS")? as i32,
-                gi(a,2,"GUI_PROGRESS")? as i32, gi(a,3,"GUI_PROGRESS")? as i32, gi(a,4,"GUI_PROGRESS")? as i32)?),
-            "gui_dropdown" => Value::Int(self.gui.dropdown(gi(a,0,"GUI_DROPDOWN")?, gi(a,1,"GUI_DROPDOWN")? as i32,
-                gi(a,2,"GUI_DROPDOWN")? as i32, gi(a,3,"GUI_DROPDOWN")? as i32, gi(a,4,"GUI_DROPDOWN")? as i32,
+            "gui_progress" => Value::Int(self.gui.progress(gi(a,0,"GUI_PROGRESS")?, gk(a, 1,"GUI_PROGRESS")? as i32,
+                gk(a, 2,"GUI_PROGRESS")? as i32, gk(a, 3,"GUI_PROGRESS")? as i32, gk(a, 4,"GUI_PROGRESS")? as i32)?),
+            "gui_dropdown" => Value::Int(self.gui.dropdown(gi(a,0,"GUI_DROPDOWN")?, gk(a, 1,"GUI_DROPDOWN")? as i32,
+                gk(a, 2,"GUI_DROPDOWN")? as i32, gk(a, 3,"GUI_DROPDOWN")? as i32, gk(a, 4,"GUI_DROPDOWN")? as i32,
                 gstrs(a,5,"GUI_DROPDOWN")?)?),
             "gui_dropdown_selected" => Value::Int(self.gui.dropdown_selected(gi(a,0,"GUI_DROPDOWN_SELECTED")?, "GUI_DROPDOWN_SELECTED")?),
             "gui_dropdown_text" => Value::str_rc(&self.gui.dropdown_text(gi(a,0,"GUI_DROPDOWN_TEXT")?, "GUI_DROPDOWN_TEXT")?),
@@ -367,8 +370,8 @@ impl<'p> Vm<'p> {
             "gui_dropdown_set_selected" => { self.gui.dropdown_set_selected(gi(a,0,"GUI_DROPDOWN_SET_SELECTED")?, gi(a,1,"GUI_DROPDOWN_SET_SELECTED")?, "GUI_DROPDOWN_SET_SELECTED")?; Value::Nil }
             "gui_set_dropdown" => { self.gui.set_dropdown_items(gi(a,0,"GUI_SET_DROPDOWN")?, gstrs(a,1,"GUI_SET_DROPDOWN")?)?; Value::Nil }
             // --- ListBox (teilt die item-Logik mit Dropdown) ---
-            "gui_listbox" => Value::Int(self.gui.listbox(gi(a,0,"GUI_LISTBOX")?, gi(a,1,"GUI_LISTBOX")? as i32,
-                gi(a,2,"GUI_LISTBOX")? as i32, gi(a,3,"GUI_LISTBOX")? as i32, gi(a,4,"GUI_LISTBOX")? as i32,
+            "gui_listbox" => Value::Int(self.gui.listbox(gi(a,0,"GUI_LISTBOX")?, gk(a, 1,"GUI_LISTBOX")? as i32,
+                gk(a, 2,"GUI_LISTBOX")? as i32, gk(a, 3,"GUI_LISTBOX")? as i32, gk(a, 4,"GUI_LISTBOX")? as i32,
                 gstrs(a,5,"GUI_LISTBOX")?)?),
             "gui_listbox_selected" => Value::Int(self.gui.dropdown_selected(gi(a,0,"GUI_LISTBOX_SELECTED")?, "GUI_LISTBOX_SELECTED")?),
             "gui_listbox_text" => Value::str_rc(&self.gui.dropdown_text(gi(a,0,"GUI_LISTBOX_TEXT")?, "GUI_LISTBOX_TEXT")?),
@@ -472,12 +475,12 @@ impl<'p> Vm<'p> {
             // --- Stufe 28: Statusleiste, Pfadleiste, Ueberlauf ---
             "gui_statusbar" => {
                 let t = if a.len() > 5 { gs(a,5,"GUI_STATUSBAR")? } else { String::new() };
-                Value::Int(self.gui.statusbar(gi(a,0,"GUI_STATUSBAR")?, gi(a,1,"GUI_STATUSBAR")? as i32,
-                    gi(a,2,"GUI_STATUSBAR")? as i32, gi(a,3,"GUI_STATUSBAR")? as i32, gi(a,4,"GUI_STATUSBAR")? as i32, t)?)
+                Value::Int(self.gui.statusbar(gi(a,0,"GUI_STATUSBAR")?, gk(a, 1,"GUI_STATUSBAR")? as i32,
+                    gk(a, 2,"GUI_STATUSBAR")? as i32, gk(a, 3,"GUI_STATUSBAR")? as i32, gk(a, 4,"GUI_STATUSBAR")? as i32, t)?)
             }
             "gui_statusbar_add" => {
                 let ausr = if a.len() > 3 { gs(a,3,"GUI_STATUSBAR_ADD")? } else { String::new() };
-                Value::Int(self.gui.statusbar_add(gi(a,0,"GUI_STATUSBAR_ADD")?, gs(a,1,"GUI_STATUSBAR_ADD")?, gi(a,2,"GUI_STATUSBAR_ADD")?, &ausr)?)
+                Value::Int(self.gui.statusbar_add(gi(a,0,"GUI_STATUSBAR_ADD")?, gs(a,1,"GUI_STATUSBAR_ADD")?, gk(a, 2,"GUI_STATUSBAR_ADD")?, &ausr)?)
             }
             "gui_statusbar_set" => { self.gui.statusbar_set(gi(a,0,"GUI_STATUSBAR_SET")?, gi(a,1,"GUI_STATUSBAR_SET")?, gs(a,2,"GUI_STATUSBAR_SET")?)?; Value::Nil }
             "gui_statusbar_text$" => Value::str_rc(&self.gui.statusbar_text(gi(a,0,"GUI_STATUSBAR_TEXT")?, gi(a,1,"GUI_STATUSBAR_TEXT")?)?),
@@ -490,8 +493,8 @@ impl<'p> Vm<'p> {
             "gui_statusbar_count" => Value::Int(self.gui.statusbar_count(gi(a,0,"GUI_STATUSBAR_COUNT")?)?),
             "gui_statusbar_field_x" => Value::Int(self.gui.statusbar_field_rect(gi(a,0,"GUI_STATUSBAR_FIELD_X")?, gi(a,1,"GUI_STATUSBAR_FIELD_X")?)?.0),
             "gui_statusbar_field_w" => Value::Int(self.gui.statusbar_field_rect(gi(a,0,"GUI_STATUSBAR_FIELD_W")?, gi(a,1,"GUI_STATUSBAR_FIELD_W")?)?.1),
-            "gui_breadcrumb" => Value::Int(self.gui.breadcrumb(gi(a,0,"GUI_BREADCRUMB")?, gi(a,1,"GUI_BREADCRUMB")? as i32,
-                gi(a,2,"GUI_BREADCRUMB")? as i32, gi(a,3,"GUI_BREADCRUMB")? as i32, gi(a,4,"GUI_BREADCRUMB")? as i32)?),
+            "gui_breadcrumb" => Value::Int(self.gui.breadcrumb(gi(a,0,"GUI_BREADCRUMB")?, gk(a, 1,"GUI_BREADCRUMB")? as i32,
+                gk(a, 2,"GUI_BREADCRUMB")? as i32, gk(a, 3,"GUI_BREADCRUMB")? as i32, gk(a, 4,"GUI_BREADCRUMB")? as i32)?),
             "gui_breadcrumb_add" => {
                 let wert = if a.len() > 2 { gs(a,2,"GUI_BREADCRUMB_ADD")? } else { String::new() };
                 Value::Int(self.gui.breadcrumb_add(gi(a,0,"GUI_BREADCRUMB_ADD")?, gs(a,1,"GUI_BREADCRUMB_ADD")?, wert)?)
@@ -508,7 +511,7 @@ impl<'p> Vm<'p> {
             "gui_button_get_variant$" => Value::str_rc(&self.gui.button_variant(gi(a,0,"GUI_BUTTON_GET_VARIANT$")?)?),
             "gui_double_clicked" => Value::Bool(self.gui.double_clicked(gi(a,0,"GUI_DOUBLE_CLICKED")?)?),
             "gui_layout" => Value::Int(self.gui.layout_new(gi(a,0,"GUI_LAYOUT")?, &gs(a,1,"GUI_LAYOUT")?,
-                gi(a,2,"GUI_LAYOUT")? as i32, gi(a,3,"GUI_LAYOUT")? as i32, gi(a,4,"GUI_LAYOUT")? as i32, gi(a,5,"GUI_LAYOUT")? as i32)?),
+                gk(a, 2,"GUI_LAYOUT")? as i32, gk(a, 3,"GUI_LAYOUT")? as i32, gk(a, 4,"GUI_LAYOUT")? as i32, gk(a, 5,"GUI_LAYOUT")? as i32)?),
             "gui_layout_add" => {
                 let gew = if a.len() > 2 { gi(a,2,"GUI_LAYOUT_ADD")? } else { 0 };
                 self.gui.layout_add(gi(a,0,"GUI_LAYOUT_ADD")?, gi(a,1,"GUI_LAYOUT_ADD")?, gew)?; Value::Nil
@@ -730,8 +733,8 @@ impl<'p> Vm<'p> {
             "gui_error_label" => { self.gui.error_label(gi(a,0,"GUI_ERROR_LABEL")?, gi(a,1,"GUI_ERROR_LABEL")?)?; Value::Nil }
             "gui_validate_live" => { self.gui.validate_live(gi(a,0,"GUI_VALIDATE_LIVE")?, a_schalter(a,1,"GUI_VALIDATE_LIVE")?)?; Value::Nil }
             // --- Punkt 6: senkrechter Schieber, Fortschritt, Bildmodi, Cursor, Baum, Panel, Ziehen ---
-            "gui_vslider" => Value::Int(self.gui.vslider(gi(a,0,"GUI_VSLIDER")?, gi(a,1,"GUI_VSLIDER")? as i32,
-                gi(a,2,"GUI_VSLIDER")? as i32, gi(a,3,"GUI_VSLIDER")? as i32,
+            "gui_vslider" => Value::Int(self.gui.vslider(gi(a,0,"GUI_VSLIDER")?, gk(a, 1,"GUI_VSLIDER")? as i32,
+                gk(a, 2,"GUI_VSLIDER")? as i32, gk(a, 3,"GUI_VSLIDER")? as i32,
                 a_num(a,4,"GUI_VSLIDER")?, a_num(a,5,"GUI_VSLIDER")?, a_num(a,6,"GUI_VSLIDER")?)?),
             "gui_progress_set" => { self.gui.progress_set(gi(a,0,"GUI_PROGRESS_SET")?, &gs(a,1,"GUI_PROGRESS_SET")?, gwert(a,2,"GUI_PROGRESS_SET")?)?; Value::Nil }
             "gui_image_mode" => { self.gui.image_mode(gi(a,0,"GUI_IMAGE_MODE")?, &gs(a,1,"GUI_IMAGE_MODE")?)?; Value::Nil }
@@ -752,7 +755,7 @@ impl<'p> Vm<'p> {
             "gui_tree_color" => { self.gui.tree_color(gi(a,0,"GUI_TREE_COLOR")?, gi(a,1,"GUI_TREE_COLOR")?, gi(a,2,"GUI_TREE_COLOR")?)?; Value::Nil }
             "gui_panel_add" => { self.gui.panel_add(gi(a,0,"GUI_PANEL_ADD")?, gi(a,1,"GUI_PANEL_ADD")?)?; Value::Nil }
             "gui_panel_remove" => { self.gui.panel_remove(gi(a,0,"GUI_PANEL_REMOVE")?, gi(a,1,"GUI_PANEL_REMOVE")?)?; Value::Nil }
-            "gui_panel_scroll" => { self.gui.panel_scroll(gi(a,0,"GUI_PANEL_SCROLL")?, gi(a,1,"GUI_PANEL_SCROLL")? as i32)?; Value::Nil }
+            "gui_panel_scroll" => { self.gui.panel_scroll(gi(a,0,"GUI_PANEL_SCROLL")?, gk(a, 1,"GUI_PANEL_SCROLL")? as i32)?; Value::Nil }
             "gui_panel_scroll_get" => Value::Int(self.gui.panel_scroll_get(gi(a,0,"GUI_PANEL_SCROLL_GET")?)?),
             "gui_draggable" => { self.gui.draggable(gi(a,0,"GUI_DRAGGABLE")?, a_schalter(a,1,"GUI_DRAGGABLE")?)?; Value::Nil }
             "gui_drop_target" => { self.gui.drop_target(gi(a,0,"GUI_DROP_TARGET")?, a_schalter(a,1,"GUI_DROP_TARGET")?)?; Value::Nil }
@@ -766,8 +769,8 @@ impl<'p> Vm<'p> {
             "gui_image" => {
                 let t = gi(a,5,"GUI_IMAGE")?;
                 self.gui_bild_pruefen(t, "GUI_IMAGE")?;
-                Value::Int(self.gui.image(gi(a,0,"GUI_IMAGE")?, gi(a,1,"GUI_IMAGE")? as i32,
-                    gi(a,2,"GUI_IMAGE")? as i32, gi(a,3,"GUI_IMAGE")? as i32, gi(a,4,"GUI_IMAGE")? as i32, t)?)
+                Value::Int(self.gui.image(gi(a,0,"GUI_IMAGE")?, gk(a, 1,"GUI_IMAGE")? as i32,
+                    gk(a, 2,"GUI_IMAGE")? as i32, gk(a, 3,"GUI_IMAGE")? as i32, gk(a, 4,"GUI_IMAGE")? as i32, t)?)
             }
             "gui_set_image" => {
                 let t = gi(a,1,"GUI_SET_IMAGE")?;
@@ -778,18 +781,18 @@ impl<'p> Vm<'p> {
                 let f = "GUI_CARD";
                 let titel = if a.len() >= 7 { gs(a,6,f)? } else { String::new() };
                 let text = if a.len() >= 8 { gs(a,7,f)? } else { String::new() };
-                Value::Int(self.gui.card(gi(a,0,f)?, gi(a,1,f)? as i32, gi(a,2,f)? as i32,
-                    gi(a,3,f)? as i32, gi(a,4,f)? as i32, { let t = gi(a,5,f)?; self.gui_bild_pruefen(t, f)?; t }, titel, text)?)
+                Value::Int(self.gui.card(gi(a,0,f)?, gk(a, 1,f)? as i32, gk(a, 2,f)? as i32,
+                    gk(a, 3,f)? as i32, gk(a, 4,f)? as i32, { let t = gi(a,5,f)?; self.gui_bild_pruefen(t, f)?; t }, titel, text)?)
             }
             "gui_card_set_text" => { self.gui.card_set_text(gi(a,0,"GUI_CARD_SET_TEXT")?, gs(a,1,"GUI_CARD_SET_TEXT")?)?; Value::Nil }
             "gui_card_text$" => Value::str_rc(&self.gui.card_text(gi(a,0,"GUI_CARD_TEXT$")?)?),
-            "gui_window_at" => Value::Int(self.gui.window_at(gi(a,0,"GUI_WINDOW_AT")? as i32, gi(a,1,"GUI_WINDOW_AT")? as i32)),
+            "gui_window_at" => Value::Int(self.gui.window_at(gk(a, 0,"GUI_WINDOW_AT")? as i32, gk(a, 1,"GUI_WINDOW_AT")? as i32)),
             "gui_icon_button" => {
                 let text = if a.len() >= 7 { gs(a,6,"GUI_ICON_BUTTON")? } else { String::new() };
                 let (sym, tex) = gsym(a,5,"GUI_ICON_BUTTON")?;
                 if sym.is_none() { self.gui_bild_pruefen(tex, "GUI_ICON_BUTTON")?; }
-                let h = self.gui.icon_button(gi(a,0,"GUI_ICON_BUTTON")?, gi(a,1,"GUI_ICON_BUTTON")? as i32,
-                    gi(a,2,"GUI_ICON_BUTTON")? as i32, gi(a,3,"GUI_ICON_BUTTON")? as i32, gi(a,4,"GUI_ICON_BUTTON")? as i32,
+                let h = self.gui.icon_button(gi(a,0,"GUI_ICON_BUTTON")?, gk(a, 1,"GUI_ICON_BUTTON")? as i32,
+                    gk(a, 2,"GUI_ICON_BUTTON")? as i32, gk(a, 3,"GUI_ICON_BUTTON")? as i32, gk(a, 4,"GUI_ICON_BUTTON")? as i32,
                     tex, text)?;
                 if let Some(s) = sym { self.gui.set_icon_symbol(h, &s)?; }
                 Value::Int(h)
@@ -836,10 +839,10 @@ impl<'p> Vm<'p> {
                 zahl_wert(self.gui.toolbar_get(gi(a,0,n)?, &gs(a,1,n)?)?) }
             "gui_toolbar_item_x" => Value::Int(self.gui.toolbar_item_rect(gi(a,0,"GUI_TOOLBAR_ITEM_X")?, gi(a,1,"GUI_TOOLBAR_ITEM_X")?)?.0),
             "gui_toolbar_item_w" => Value::Int(self.gui.toolbar_item_rect(gi(a,0,"GUI_TOOLBAR_ITEM_W")?, gi(a,1,"GUI_TOOLBAR_ITEM_W")?)?.1),
-            "gui_toolbar" => Value::Int(self.gui.toolbar(gi(a,0,"GUI_TOOLBAR")?, gi(a,1,"GUI_TOOLBAR")? as i32,
-                gi(a,2,"GUI_TOOLBAR")? as i32, gi(a,3,"GUI_TOOLBAR")? as i32, gi(a,4,"GUI_TOOLBAR")? as i32)?),
-            "gui_canvas" => Value::Int(self.gui.canvas(gi(a,0,"GUI_CANVAS")?, gi(a,1,"GUI_CANVAS")? as i32,
-                gi(a,2,"GUI_CANVAS")? as i32, gi(a,3,"GUI_CANVAS")? as i32, gi(a,4,"GUI_CANVAS")? as i32)?),
+            "gui_toolbar" => Value::Int(self.gui.toolbar(gi(a,0,"GUI_TOOLBAR")?, gk(a, 1,"GUI_TOOLBAR")? as i32,
+                gk(a, 2,"GUI_TOOLBAR")? as i32, gk(a, 3,"GUI_TOOLBAR")? as i32, gk(a, 4,"GUI_TOOLBAR")? as i32)?),
+            "gui_canvas" => Value::Int(self.gui.canvas(gi(a,0,"GUI_CANVAS")?, gk(a, 1,"GUI_CANVAS")? as i32,
+                gk(a, 2,"GUI_CANVAS")? as i32, gk(a, 3,"GUI_CANVAS")? as i32, gk(a, 4,"GUI_CANVAS")? as i32)?),
             // Die Zeichenflaeche: logisch unter dem alten Namen, in
             // Bildschirmpixeln (fuer die Zeichenbefehle) als GUI_CANVAS_SCREEN_*.
             // Bis 2026.53 lieferte der alte Name Pixel.
@@ -896,7 +899,7 @@ impl<'p> Vm<'p> {
             "gui_on_enter" => { self.gui.on_enter(gi(a,0,"GUI_ON_ENTER")?, gfunc(a,1,"GUI_ON_ENTER")?)?; Value::Nil }
             "gui_entered" => Value::Bool(self.gui.entered(gi(a,0,"GUI_ENTERED")?)?),
             "gui_set_align" => { self.gui.set_align(gi(a,0,"GUI_SET_ALIGN")?, &gs(a,1,"GUI_SET_ALIGN")?)?; Value::Nil }
-            "gui_set_wrap" => { self.gui.set_wrap(gi(a,0,"GUI_SET_WRAP")?, gi(a,1,"GUI_SET_WRAP")? as i32)?; Value::Nil }
+            "gui_set_wrap" => { self.gui.set_wrap(gi(a,0,"GUI_SET_WRAP")?, gk(a, 1,"GUI_SET_WRAP")? as i32)?; Value::Nil }
             "gui_get_align$" => { let n = "GUI_GET_ALIGN$";
                 if a.len() != 1 { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::str_rc(&self.gui.get_align(gi(a,0,n)?)?) }
@@ -947,7 +950,7 @@ impl<'p> Vm<'p> {
             "gui_popover" => { let n = "GUI_POPOVER";
                 if a.len() < 3 || a.len() > 4 { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 let seite = if a.len() == 4 { gs(a,3,n)? } else { String::new() };
-                Value::Int(self.gui.popover(gi(a,0,n)?, gi(a,1,n)? as i32, gi(a,2,n)? as i32, &seite)?) }
+                Value::Int(self.gui.popover(gi(a,0,n)?, gk(a, 1,n)? as i32, gk(a, 2,n)? as i32, &seite)?) }
             "gui_popover_show" => { self.gui.popover_show(gi(a,0,"GUI_POPOVER_SHOW")?)?; Value::Nil }
             "gui_popover_hide" => { self.gui.popover_hide(gi(a,0,"GUI_POPOVER_HIDE")?)?; Value::Nil }
             "gui_popover_closed" => Value::Bool(self.gui.popover_closed(gi(a,0,"GUI_POPOVER_CLOSED")?)?),
@@ -1005,7 +1008,7 @@ impl<'p> Vm<'p> {
                 let t = if a.len() > 2 { gs(a,2,n)? } else { String::new() };
                 self.gui.slider_mark(gi(a,0,n)?, a_num(a,1,n)?, t)?; Value::Nil }
             "gui_slider_clear_marks" => { self.gui.slider_clear_marks(gi(a,0,"GUI_SLIDER_CLEAR_MARKS")?)?; Value::Nil }
-            "gui_busy" => { let n = "GUI_BUSY"; Value::Int(self.gui.busy(gi(a,0,n)?, gi(a,1,n)? as i32, gi(a,2,n)? as i32, gi(a,3,n)? as i32)?) }
+            "gui_busy" => { let n = "GUI_BUSY"; Value::Int(self.gui.busy(gi(a,0,n)?, gk(a, 1,n)? as i32, gk(a, 2,n)? as i32, gk(a, 3,n)? as i32)?) }
             "gui_date_mark" => { let n = "GUI_DATE_MARK";
                 let c = if a.len() > 2 { gi(a,2,n)? } else { -1 };
                 self.gui.date_mark(gi(a,0,n)?, &gs(a,1,n)?, c)?; Value::Nil }
@@ -1063,7 +1066,7 @@ impl<'p> Vm<'p> {
             "gui_modal" => Value::Bool(self.gui.modal_offen()),
             "gui_reset" => { self.gui.reset(); Value::Nil }
             // --- Laufzeit-Manipulation (Geometrie / Lifecycle / Hit-Test) ---
-            "gui_set_bounds" => { self.gui.set_bounds(gi(a,0,"GUI_SET_BOUNDS")?, gi(a,1,"GUI_SET_BOUNDS")? as i32, gi(a,2,"GUI_SET_BOUNDS")? as i32, gi(a,3,"GUI_SET_BOUNDS")? as i32, gi(a,4,"GUI_SET_BOUNDS")? as i32)?; Value::Nil }
+            "gui_set_bounds" => { self.gui.set_bounds(gi(a,0,"GUI_SET_BOUNDS")?, gk(a, 1,"GUI_SET_BOUNDS")? as i32, gk(a, 2,"GUI_SET_BOUNDS")? as i32, gk(a, 3,"GUI_SET_BOUNDS")? as i32, gk(a, 4,"GUI_SET_BOUNDS")? as i32)?; Value::Nil }
             "gui_get_x" => Value::Int(self.gui.widget_bounds(gi(a,0,"GUI_GET_X")?, "GUI_GET_X")?.0 as i64),
             "gui_get_y" => Value::Int(self.gui.widget_bounds(gi(a,0,"GUI_GET_Y")?, "GUI_GET_Y")?.1 as i64),
             "gui_get_w" => Value::Int(self.gui.widget_bounds(gi(a,0,"GUI_GET_W")?, "GUI_GET_W")?.2 as i64),
@@ -1076,9 +1079,9 @@ impl<'p> Vm<'p> {
             "gui_focus" => { self.gui.focus(gi(a,0,"GUI_FOCUS")?)?; Value::Nil }
             "gui_focused" => Value::Int(self.gui.focused()),
             "gui_colorpicker" => Value::Int(self.gui.colorpicker(
-                gi(a,0,"GUI_COLORPICKER")?, gi(a,1,"GUI_COLORPICKER")? as i32,
-                gi(a,2,"GUI_COLORPICKER")? as i32, gi(a,3,"GUI_COLORPICKER")? as i32,
-                gi(a,4,"GUI_COLORPICKER")? as i32)?),
+                gi(a,0,"GUI_COLORPICKER")?, gk(a, 1,"GUI_COLORPICKER")? as i32,
+                gk(a, 2,"GUI_COLORPICKER")? as i32, gk(a, 3,"GUI_COLORPICKER")? as i32,
+                gk(a, 4,"GUI_COLORPICKER")? as i32)?),
             "gui_picked_color" => Value::Int(self.gui.picked_color(gi(a,0,"GUI_PICKED_COLOR")?)?),
             "gui_set_picked_color" => {
                 self.gui.set_picked_color(gi(a,0,"GUI_SET_PICKED_COLOR")?,
@@ -1086,13 +1089,13 @@ impl<'p> Vm<'p> {
                 Value::Nil
             }
             "gui_datefield" => Value::Int(self.gui.datefield(
-                gi(a,0,"GUI_DATEFIELD")?, gi(a,1,"GUI_DATEFIELD")? as i32,
-                gi(a,2,"GUI_DATEFIELD")? as i32, gi(a,3,"GUI_DATEFIELD")? as i32,
-                gi(a,4,"GUI_DATEFIELD")? as i32)?),
+                gi(a,0,"GUI_DATEFIELD")?, gk(a, 1,"GUI_DATEFIELD")? as i32,
+                gk(a, 2,"GUI_DATEFIELD")? as i32, gk(a, 3,"GUI_DATEFIELD")? as i32,
+                gk(a, 4,"GUI_DATEFIELD")? as i32)?),
             "gui_datepicker" => Value::Int(self.gui.datepicker(
-                gi(a,0,"GUI_DATEPICKER")?, gi(a,1,"GUI_DATEPICKER")? as i32,
-                gi(a,2,"GUI_DATEPICKER")? as i32, gi(a,3,"GUI_DATEPICKER")? as i32,
-                gi(a,4,"GUI_DATEPICKER")? as i32)?),
+                gi(a,0,"GUI_DATEPICKER")?, gk(a, 1,"GUI_DATEPICKER")? as i32,
+                gk(a, 2,"GUI_DATEPICKER")? as i32, gk(a, 3,"GUI_DATEPICKER")? as i32,
+                gk(a, 4,"GUI_DATEPICKER")? as i32)?),
             "gui_date" => Value::str_rc(&self.gui.date(gi(a,0,"GUI_DATE")?)?),
             "gui_colorpicker_set" => {
                 self.gui.colorpicker_set(gi(a,0,"GUI_COLORPICKER_SET")?,
@@ -1184,7 +1187,7 @@ impl<'p> Vm<'p> {
                 self.gui.set_font(gi(a,0,"GUI_SET_FONT")?, f)?; Value::Nil }
             "gui_set_font_style" => { self.gui.set_font_style(gi(a,0,"GUI_SET_FONT_STYLE")?, &gs(a,1,"GUI_SET_FONT_STYLE")?)?; Value::Nil }
             "gui_get_font_style$" => Value::Str(self.gui.font_style(gi(a,0,"GUI_GET_FONT_STYLE$")?)?.into()),
-            "gui_set_font_size" => { self.gui.set_font_size(gi(a,0,"GUI_SET_FONT_SIZE")?, gi(a,1,"GUI_SET_FONT_SIZE")?)?; Value::Nil }
+            "gui_set_font_size" => { self.gui.set_font_size(gi(a,0,"GUI_SET_FONT_SIZE")?, gk(a, 1,"GUI_SET_FONT_SIZE")?)?; Value::Nil }
             "gui_set_anchor" => { self.gui.set_anchor(gi(a,0,"GUI_SET_ANCHOR")?, &gs(a,1,"GUI_SET_ANCHOR")?)?; Value::Nil }
             "gui_style_set" => { self.gui.style_set(gs(a,0,"GUI_STYLE_SET")?, gs(a,1,"GUI_STYLE_SET")?, gi(a,2,"GUI_STYLE_SET")?)?; Value::Nil }
             "gui_get_font_size" => { let n = "GUI_GET_FONT_SIZE";
@@ -1273,8 +1276,8 @@ impl<'p> Vm<'p> {
                 if !a.is_empty() { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::Int(crate::systemaussehen::jetzt().akzent.unwrap_or(-1)) }
             "gui_apply_style" => { self.gui.apply_style(gi(a,0,"GUI_APPLY_STYLE")?, &gs(a,1,"GUI_APPLY_STYLE")?)?; Value::Nil }
-            "gui_hit_test" => Value::Int(self.gui.hit_test(gi(a,0,"GUI_HIT_TEST")? as i32, gi(a,1,"GUI_HIT_TEST")? as i32)),
-            "gui_window_set_bounds" => { self.gui.window_set_bounds(gi(a,0,"GUI_WINDOW_SET_BOUNDS")?, gi(a,1,"GUI_WINDOW_SET_BOUNDS")? as i32, gi(a,2,"GUI_WINDOW_SET_BOUNDS")? as i32, gi(a,3,"GUI_WINDOW_SET_BOUNDS")? as i32, gi(a,4,"GUI_WINDOW_SET_BOUNDS")? as i32)?; Value::Nil }
+            "gui_hit_test" => Value::Int(self.gui.hit_test(gk(a, 0,"GUI_HIT_TEST")? as i32, gk(a, 1,"GUI_HIT_TEST")? as i32)),
+            "gui_window_set_bounds" => { self.gui.window_set_bounds(gi(a,0,"GUI_WINDOW_SET_BOUNDS")?, gk(a, 1,"GUI_WINDOW_SET_BOUNDS")? as i32, gk(a, 2,"GUI_WINDOW_SET_BOUNDS")? as i32, gk(a, 3,"GUI_WINDOW_SET_BOUNDS")? as i32, gk(a, 4,"GUI_WINDOW_SET_BOUNDS")? as i32)?; Value::Nil }
             "gui_window_get_x" => Value::Int(self.gui.window_bounds(gi(a,0,"GUI_WINDOW_GET_X")?, "GUI_WINDOW_GET_X")?.0 as i64),
             "gui_window_get_y" => Value::Int(self.gui.window_bounds(gi(a,0,"GUI_WINDOW_GET_Y")?, "GUI_WINDOW_GET_Y")?.1 as i64),
             "gui_window_get_w" => Value::Int(self.gui.window_bounds(gi(a,0,"GUI_WINDOW_GET_W")?, "GUI_WINDOW_GET_W")?.2 as i64),
@@ -1298,8 +1301,8 @@ impl<'p> Vm<'p> {
             }
             // --- Tabelle ---
             "gui_table" => {
-                let h = self.gui.table(gi(a,0,"GUI_TABLE")?, gi(a,1,"GUI_TABLE")? as i32, gi(a,2,"GUI_TABLE")? as i32,
-                    gi(a,3,"GUI_TABLE")? as i32, gi(a,4,"GUI_TABLE")? as i32)?;
+                let h = self.gui.table(gi(a,0,"GUI_TABLE")?, gk(a, 1,"GUI_TABLE")? as i32, gk(a, 2,"GUI_TABLE")? as i32,
+                    gk(a, 3,"GUI_TABLE")? as i32, gk(a, 4,"GUI_TABLE")? as i32)?;
                 if a.len() == 7 {
                     self.gui.table_set_headers(h, gstrs(a,5,"GUI_TABLE")?)?;
                     self.gui.table_set_rows(h, gstrs2(a,6,"GUI_TABLE")?)?;
@@ -1311,8 +1314,8 @@ impl<'p> Vm<'p> {
             // --- Stufe 30: Gitter ---
             "gui_grid" => {
                 let n = if a.len() > 6 { gi(a,6,"GUI_GRID")? } else { 0 };
-                Value::Int(self.gui.grid(gi(a,0,"GUI_GRID")?, gi(a,1,"GUI_GRID")? as i32, gi(a,2,"GUI_GRID")? as i32,
-                    gi(a,3,"GUI_GRID")? as i32, gi(a,4,"GUI_GRID")? as i32, gstrs(a,5,"GUI_GRID")?, n)?)
+                Value::Int(self.gui.grid(gi(a,0,"GUI_GRID")?, gk(a, 1,"GUI_GRID")? as i32, gk(a, 2,"GUI_GRID")? as i32,
+                    gk(a, 3,"GUI_GRID")? as i32, gk(a, 4,"GUI_GRID")? as i32, gstrs(a,5,"GUI_GRID")?, n)?)
             }
             "gui_table_current_row" => Value::Int(self.gui.table_current(gi(a,0,"GUI_TABLE_CURRENT_ROW")?, false)?),
             "gui_table_current_col" => Value::Int(self.gui.table_current(gi(a,0,"GUI_TABLE_CURRENT_COL")?, true)?),
@@ -1405,8 +1408,8 @@ impl<'p> Vm<'p> {
                 let zeilen = match gstrs2(a,2,n) { Ok(z) => z, Err(_) => vec![gstrs(a,2,n)?] };
                 self.gui.table_supply(gi(a,0,n)?, gi(a,1,n)?, zeilen)?; Value::Nil }
             "gui_table_row_count" => Value::Int(self.gui.table_row_count(gi(a,0,"GUI_TABLE_ROW_COUNT")?)?),
-            "gui_tree" => Value::Int(self.gui.tree(gi(a,0,"GUI_TREE")?, gi(a,1,"GUI_TREE")? as i32,
-                gi(a,2,"GUI_TREE")? as i32, gi(a,3,"GUI_TREE")? as i32, gi(a,4,"GUI_TREE")? as i32)?),
+            "gui_tree" => Value::Int(self.gui.tree(gi(a,0,"GUI_TREE")?, gk(a, 1,"GUI_TREE")? as i32,
+                gk(a, 2,"GUI_TREE")? as i32, gk(a, 3,"GUI_TREE")? as i32, gk(a, 4,"GUI_TREE")? as i32)?),
             "gui_tree_add" => Value::Int(self.gui.tree_add(gi(a,0,"GUI_TREE_ADD")?, gi(a,1,"GUI_TREE_ADD")?, gs(a,2,"GUI_TREE_ADD")?)?),
             "gui_tree_clear" => { self.gui.tree_clear(gi(a,0,"GUI_TREE_CLEAR")?)?; Value::Nil }
             "gui_tree_selected" => Value::Int(self.gui.tree_selected(gi(a,0,"GUI_TREE_SELECTED")?)?),
@@ -1426,8 +1429,8 @@ impl<'p> Vm<'p> {
             "gui_tree_checked" => Value::Bool(self.gui.tree_checked(gi(a,0,"GUI_TREE_CHECKED")?, gi(a,1,"GUI_TREE_CHECKED")?)?),
             "gui_tree_set_checked" => { self.gui.tree_set_checked(gi(a,0,"GUI_TREE_SET_CHECKED")?, gi(a,1,"GUI_TREE_SET_CHECKED")?, a_schalter(a,2,"GUI_TREE_SET_CHECKED")?)?; Value::Nil }
             // --- Dateibaum ---
-            "gui_filetree" => Value::Int(self.gui.filetree(gi(a,0,"GUI_FILETREE")?, gi(a,1,"GUI_FILETREE")? as i32,
-                gi(a,2,"GUI_FILETREE")? as i32, gi(a,3,"GUI_FILETREE")? as i32, gi(a,4,"GUI_FILETREE")? as i32,
+            "gui_filetree" => Value::Int(self.gui.filetree(gi(a,0,"GUI_FILETREE")?, gk(a, 1,"GUI_FILETREE")? as i32,
+                gk(a, 2,"GUI_FILETREE")? as i32, gk(a, 3,"GUI_FILETREE")? as i32, gk(a, 4,"GUI_FILETREE")? as i32,
                 if a.len() > 5 { gs(a,5,"GUI_FILETREE")? } else { ".".to_string() })?),
             "gui_filetree_set" => { self.gui.filetree_set(gi(a,0,"GUI_FILETREE_SET")?, &gs(a,1,"GUI_FILETREE_SET")?, gwert(a,2,"GUI_FILETREE_SET")?)?; Value::Nil }
             "gui_filetree_filter" => { self.gui.filetree_filter(gi(a,0,"GUI_FILETREE_FILTER")?, &gs(a,1,"GUI_FILETREE_FILTER")?)?; Value::Nil }
@@ -1450,16 +1453,16 @@ impl<'p> Vm<'p> {
             "gui_filetree_checked_count" => Value::Int(self.gui.filetree_checked_count(gi(a,0,"GUI_FILETREE_CHECKED_COUNT")?)?),
             "gui_filetree_checked_path$" => Value::str_rc(&self.gui.filetree_checked_path(gi(a,0,"GUI_FILETREE_CHECKED_PATH")?, gi(a,1,"GUI_FILETREE_CHECKED_PATH")?)?),
             // --- Uhrzeit ---
-            "gui_timepicker" => Value::Int(self.gui.timepicker(gi(a,0,"GUI_TIMEPICKER")?, gi(a,1,"GUI_TIMEPICKER")? as i32,
-                gi(a,2,"GUI_TIMEPICKER")? as i32,
-                if a.len() > 3 { gi(a,3,"GUI_TIMEPICKER")? as i32 } else { 0 },
-                if a.len() > 4 { gi(a,4,"GUI_TIMEPICKER")? as i32 } else { 0 })?),
+            "gui_timepicker" => Value::Int(self.gui.timepicker(gi(a,0,"GUI_TIMEPICKER")?, gk(a, 1,"GUI_TIMEPICKER")? as i32,
+                gk(a, 2,"GUI_TIMEPICKER")? as i32,
+                if a.len() > 3 { gk(a, 3,"GUI_TIMEPICKER")? as i32 } else { 0 },
+                if a.len() > 4 { gk(a, 4,"GUI_TIMEPICKER")? as i32 } else { 0 })?),
             "gui_time$" => Value::str_rc(&self.gui.time_get(gi(a,0,"GUI_TIME")?)?),
             "gui_set_time" => { self.gui.set_time(gi(a,0,"GUI_SET_TIME")?, &gs(a,1,"GUI_SET_TIME")?)?; Value::Nil }
             "gui_timepicker_set" => { self.gui.timepicker_set(gi(a,0,"GUI_TIMEPICKER_SET")?, &gs(a,1,"GUI_TIMEPICKER_SET")?, gwert(a,2,"GUI_TIMEPICKER_SET")?)?; Value::Nil }
             // --- Gesetzter Text ---
-            "gui_richtext" => Value::Int(self.gui.richtext(gi(a,0,"GUI_RICHTEXT")?, gi(a,1,"GUI_RICHTEXT")? as i32,
-                gi(a,2,"GUI_RICHTEXT")? as i32, gi(a,3,"GUI_RICHTEXT")? as i32, gi(a,4,"GUI_RICHTEXT")? as i32,
+            "gui_richtext" => Value::Int(self.gui.richtext(gi(a,0,"GUI_RICHTEXT")?, gk(a, 1,"GUI_RICHTEXT")? as i32,
+                gk(a, 2,"GUI_RICHTEXT")? as i32, gk(a, 3,"GUI_RICHTEXT")? as i32, gk(a, 4,"GUI_RICHTEXT")? as i32,
                 if a.len() > 5 { gs(a,5,"GUI_RICHTEXT")? } else { String::new() })?),
             "gui_richtext_set_text" => { self.gui.richtext_set_text(gi(a,0,"GUI_RICHTEXT_SET_TEXT")?, gs(a,1,"GUI_RICHTEXT_SET_TEXT")?)?; Value::Nil }
             "gui_richtext_set" => { self.gui.richtext_set(gi(a,0,"GUI_RICHTEXT_SET")?, &gs(a,1,"GUI_RICHTEXT_SET")?, gwert(a,2,"GUI_RICHTEXT_SET")?)?; Value::Nil }
@@ -1482,7 +1485,7 @@ impl<'p> Vm<'p> {
             "gui_richtext_heading_at" => Value::Int(self.gui.richtext_heading_at(gi(a,0,"GUI_RICHTEXT_HEADING_AT")?)?),
             // Blickversatz, Inhaltshoehe und gefundene y sind logisch wie alle
             // Lagen nach aussen (bis 2026.53 Pixel: bei GUI_SCALE(2) das Doppelte).
-            "gui_richtext_scroll" => { let y = self.gui.pixel(gi(a,1,"GUI_RICHTEXT_SCROLL")?); self.gui.richtext_scroll(gi(a,0,"GUI_RICHTEXT_SCROLL")?, y)?; Value::Nil }
+            "gui_richtext_scroll" => { let y = self.gui.pixel(gk(a, 1,"GUI_RICHTEXT_SCROLL")?); self.gui.richtext_scroll(gi(a,0,"GUI_RICHTEXT_SCROLL")?, y)?; Value::Nil }
             "gui_richtext_scroll_get" => Value::Int(self.gui.logisch(self.gui.richtext_scroll_get(gi(a,0,"GUI_RICHTEXT_SCROLL_GET")?)?)),
             "gui_richtext_height" => Value::Int(self.gui.logisch(self.gui.richtext_height(gi(a,0,"GUI_RICHTEXT_HEIGHT")?)?)),
             "gui_richtext_link$" => Value::str_rc(&self.gui.richtext_link(gi(a,0,"GUI_RICHTEXT_LINK")?)?),
@@ -1492,8 +1495,8 @@ impl<'p> Vm<'p> {
                 Value::Int(self.gui.logisch(y))
             }
             // --- Reiter im Fenster ---
-            "gui_tabcontrol" => Value::Int(self.gui.tabcontrol(gi(a,0,"GUI_TABCONTROL")?, gi(a,1,"GUI_TABCONTROL")? as i32,
-                gi(a,2,"GUI_TABCONTROL")? as i32, gi(a,3,"GUI_TABCONTROL")? as i32, gi(a,4,"GUI_TABCONTROL")? as i32)?),
+            "gui_tabcontrol" => Value::Int(self.gui.tabcontrol(gi(a,0,"GUI_TABCONTROL")?, gk(a, 1,"GUI_TABCONTROL")? as i32,
+                gk(a, 2,"GUI_TABCONTROL")? as i32, gk(a, 3,"GUI_TABCONTROL")? as i32, gk(a, 4,"GUI_TABCONTROL")? as i32)?),
             "gui_tabcontrol_add" => Value::Int(self.gui.tabcontrol_add(gi(a,0,"GUI_TABCONTROL_ADD")?, gs(a,1,"GUI_TABCONTROL_ADD")?)?),
             "gui_tabcontrol_count" => Value::Int(self.gui.tabcontrol_count(gi(a,0,"GUI_TABCONTROL_COUNT")?)?),
             "gui_tabcontrol_page" => Value::Int(self.gui.tabcontrol_page(gi(a,0,"GUI_TABCONTROL_PAGE")?)?),
@@ -1509,8 +1512,8 @@ impl<'p> Vm<'p> {
             "gui_tabcontrol_closed" => Value::Int(self.gui.tabcontrol_closed(gi(a,0,"GUI_TABCONTROL_CLOSED")?)?),
             "gui_tabcontrol_remove" => { self.gui.tabcontrol_remove(gi(a,0,"GUI_TABCONTROL_REMOVE")?, gi(a,1,"GUI_TABCONTROL_REMOVE")?)?; Value::Nil }
             // --- Akkordeon ---
-            "gui_accordion" => Value::Int(self.gui.accordion(gi(a,0,"GUI_ACCORDION")?, gi(a,1,"GUI_ACCORDION")? as i32,
-                gi(a,2,"GUI_ACCORDION")? as i32, gi(a,3,"GUI_ACCORDION")? as i32, gi(a,4,"GUI_ACCORDION")? as i32)?),
+            "gui_accordion" => Value::Int(self.gui.accordion(gi(a,0,"GUI_ACCORDION")?, gk(a, 1,"GUI_ACCORDION")? as i32,
+                gk(a, 2,"GUI_ACCORDION")? as i32, gk(a, 3,"GUI_ACCORDION")? as i32, gk(a, 4,"GUI_ACCORDION")? as i32)?),
             "gui_accordion_add" => Value::Int(self.gui.accordion_add(gi(a,0,"GUI_ACCORDION_ADD")?, gs(a,1,"GUI_ACCORDION_ADD")?)?),
             "gui_accordion_add_widget" => { self.gui.accordion_add_widget(gi(a,0,"GUI_ACCORDION_ADD_WIDGET")?, gi(a,1,"GUI_ACCORDION_ADD_WIDGET")?, gi(a,2,"GUI_ACCORDION_ADD_WIDGET")?)?; Value::Nil }
             "gui_accordion_open" => { self.gui.accordion_open(gi(a,0,"GUI_ACCORDION_OPEN")?, gi(a,1,"GUI_ACCORDION_OPEN")?, a_schalter(a,2,"GUI_ACCORDION_OPEN")?)?; Value::Nil }
@@ -1520,10 +1523,10 @@ impl<'p> Vm<'p> {
             "gui_accordion_set_title" => { self.gui.accordion_set_title(gi(a,0,"GUI_ACCORDION_SET_TITLE")?, gi(a,1,"GUI_ACCORDION_SET_TITLE")?, gs(a,2,"GUI_ACCORDION_SET_TITLE")?)?; Value::Nil }
             "gui_accordion_toggled" => Value::Int(self.gui.accordion_toggled(gi(a,0,"GUI_ACCORDION_TOGGLED")?)?),
             "gui_accordion_set" => { self.gui.accordion_set(gi(a,0,"GUI_ACCORDION_SET")?, &gs(a,1,"GUI_ACCORDION_SET")?, gwert(a,2,"GUI_ACCORDION_SET")?)?; Value::Nil }
-            "gui_accordion_set_height" => { self.gui.accordion_set_height(gi(a,0,"GUI_ACCORDION_SET_HEIGHT")?, gi(a,1,"GUI_ACCORDION_SET_HEIGHT")?, gi(a,2,"GUI_ACCORDION_SET_HEIGHT")?)?; Value::Nil }
+            "gui_accordion_set_height" => { self.gui.accordion_set_height(gi(a,0,"GUI_ACCORDION_SET_HEIGHT")?, gi(a,1,"GUI_ACCORDION_SET_HEIGHT")?, gk(a, 2,"GUI_ACCORDION_SET_HEIGHT")?)?; Value::Nil }
             // --- Dock (gui_dock.rs) ---
-            "gui_dock" => { self.gui.dock(gi(a,0,"GUI_DOCK")?, gi(a,1,"GUI_DOCK")? as i32, gi(a,2,"GUI_DOCK")? as i32,
-                gi(a,3,"GUI_DOCK")? as i32, gi(a,4,"GUI_DOCK")? as i32)?; Value::Nil }
+            "gui_dock" => { self.gui.dock(gi(a,0,"GUI_DOCK")?, gk(a, 1,"GUI_DOCK")? as i32, gk(a, 2,"GUI_DOCK")? as i32,
+                gk(a, 3,"GUI_DOCK")? as i32, gk(a, 4,"GUI_DOCK")? as i32)?; Value::Nil }
             "gui_dock_set" => { self.gui.dock_set(gi(a,0,"GUI_DOCK_SET")?, &gs(a,1,"GUI_DOCK_SET")?, gwert(a,2,"GUI_DOCK_SET")?.round() as i32)?; Value::Nil }
             "gui_dock_panel" => { self.gui.dock_panel(gi(a,0,"GUI_DOCK_PANEL")?, &gs(a,1,"GUI_DOCK_PANEL")?, &gs(a,2,"GUI_DOCK_PANEL")?, &gs(a,3,"GUI_DOCK_PANEL")?)?; Value::Nil }
             "gui_dock_tab" => { self.gui.dock_tab(gi(a,0,"GUI_DOCK_TAB")?, &gs(a,1,"GUI_DOCK_TAB")?, &gs(a,2,"GUI_DOCK_TAB")?, &gs(a,3,"GUI_DOCK_TAB")?)?; Value::Nil }
@@ -1563,10 +1566,10 @@ impl<'p> Vm<'p> {
             "gui_dock_changed" => Value::Bool(self.gui.dock_changed(gi(a,0,"GUI_DOCK_CHANGED")?)?),
             "gui_dock_area" => { self.gui.dock_area(gi(a,0,"GUI_DOCK_AREA")?, &gs(a,1,"GUI_DOCK_AREA")?, a_schalter(a,2,"GUI_DOCK_AREA")?)?; Value::Nil }
             "gui_dock_area_shown" => Value::Bool(self.gui.dock_area_shown(gi(a,0,"GUI_DOCK_AREA_SHOWN")?, &gs(a,1,"GUI_DOCK_AREA_SHOWN")?)?),
-            "gui_dock_size" => { self.gui.dock_size(gi(a,0,"GUI_DOCK_SIZE")?, &gs(a,1,"GUI_DOCK_SIZE")?, gi(a,2,"GUI_DOCK_SIZE")? as i32)?; Value::Nil }
+            "gui_dock_size" => { self.gui.dock_size(gi(a,0,"GUI_DOCK_SIZE")?, &gs(a,1,"GUI_DOCK_SIZE")?, gk(a, 2,"GUI_DOCK_SIZE")? as i32)?; Value::Nil }
             "gui_dock_get_size" => Value::Int(self.gui.dock_get_size(gi(a,0,"GUI_DOCK_GET_SIZE")?, &gs(a,1,"GUI_DOCK_GET_SIZE")?)? as i64),
-            "gui_dock_float" => { self.gui.dock_float(gi(a,0,"GUI_DOCK_FLOAT")?, &gs(a,1,"GUI_DOCK_FLOAT")?, gi(a,2,"GUI_DOCK_FLOAT")? as i32,
-                gi(a,3,"GUI_DOCK_FLOAT")? as i32, gi(a,4,"GUI_DOCK_FLOAT")? as i32, gi(a,5,"GUI_DOCK_FLOAT")? as i32)?; Value::Nil }
+            "gui_dock_float" => { self.gui.dock_float(gi(a,0,"GUI_DOCK_FLOAT")?, &gs(a,1,"GUI_DOCK_FLOAT")?, gk(a, 2,"GUI_DOCK_FLOAT")? as i32,
+                gk(a, 3,"GUI_DOCK_FLOAT")? as i32, gk(a, 4,"GUI_DOCK_FLOAT")? as i32, gk(a, 5,"GUI_DOCK_FLOAT")? as i32)?; Value::Nil }
             "gui_dock_move" => {
                 let neben = if a.len() > 3 { gs(a,3,"GUI_DOCK_MOVE")? } else { String::new() };
                 self.gui.dock_move(gi(a,0,"GUI_DOCK_MOVE")?, &gs(a,1,"GUI_DOCK_MOVE")?, &gs(a,2,"GUI_DOCK_MOVE")?, &neben)?; Value::Nil
@@ -1574,8 +1577,8 @@ impl<'p> Vm<'p> {
             "gui_dock_state$" => Value::str_rc(self.gui.dock_state(gi(a,0,"GUI_DOCK_STATE$")?)?),
             "gui_dock_set_state" => { self.gui.dock_set_state(gi(a,0,"GUI_DOCK_SET_STATE")?, &gs(a,1,"GUI_DOCK_SET_STATE")?)?; Value::Nil }
             // --- Assistent ---
-            "gui_wizard" => Value::Int(self.gui.wizard(gi(a,0,"GUI_WIZARD")?, gi(a,1,"GUI_WIZARD")? as i32,
-                gi(a,2,"GUI_WIZARD")? as i32, gi(a,3,"GUI_WIZARD")? as i32, gi(a,4,"GUI_WIZARD")? as i32)?),
+            "gui_wizard" => Value::Int(self.gui.wizard(gi(a,0,"GUI_WIZARD")?, gk(a, 1,"GUI_WIZARD")? as i32,
+                gk(a, 2,"GUI_WIZARD")? as i32, gk(a, 3,"GUI_WIZARD")? as i32, gk(a, 4,"GUI_WIZARD")? as i32)?),
             "gui_wizard_add" => Value::Int(self.gui.wizard_add(gi(a,0,"GUI_WIZARD_ADD")?, gs(a,1,"GUI_WIZARD_ADD")?)?),
             "gui_wizard_add_widget" => { self.gui.wizard_add_widget(gi(a,0,"GUI_WIZARD_ADD_WIDGET")?, gi(a,1,"GUI_WIZARD_ADD_WIDGET")?, gi(a,2,"GUI_WIZARD_ADD_WIDGET")?)?; Value::Nil }
             "gui_wizard_count" => Value::Int(self.gui.wizard_count(gi(a,0,"GUI_WIZARD_COUNT")?)?),
@@ -1596,7 +1599,7 @@ impl<'p> Vm<'p> {
             // --- Baum mit Spalten ---
             "gui_treetable" => {
                 let f = "GUI_TREETABLE";
-                let h = self.gui.treetable(gi(a,0,f)?, gi(a,1,f)? as i32, gi(a,2,f)? as i32, gi(a,3,f)? as i32, gi(a,4,f)? as i32)?;
+                let h = self.gui.treetable(gi(a,0,f)?, gk(a, 1,f)? as i32, gk(a, 2,f)? as i32, gk(a, 3,f)? as i32, gk(a, 4,f)? as i32)?;
                 if a.len() > 5 { self.gui.table_set_headers(h, gstrs(a,5,f)?)?; }
                 Value::Int(h)
             }
@@ -1705,7 +1708,7 @@ impl<'p> Vm<'p> {
             "gui_custom" => { let n = "GUI_CUSTOM";
                 if a.len() < 5 || a.len() > 6 { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 let rolle = if a.len() == 6 { gs(a,5,n)?.to_string() } else { String::new() };
-                Value::Int(self.gui.custom(gi(a,0,n)?, gi(a,1,n)? as i32, gi(a,2,n)? as i32, gi(a,3,n)? as i32, gi(a,4,n)? as i32, &rolle)?) }
+                Value::Int(self.gui.custom(gi(a,0,n)?, gk(a, 1,n)? as i32, gk(a, 2,n)? as i32, gk(a, 3,n)? as i32, gk(a, 4,n)? as i32, &rolle)?) }
             "gui_custom_key" => { let n = "GUI_CUSTOM_KEY";
                 if a.len() != 1 { return Err(crate::vm::falsche_argumente(n, a.len())); }
                 Value::Int(self.gui.custom_key(gi(a,0,n)?)?) }
@@ -1781,7 +1784,7 @@ impl<'p> Vm<'p> {
             "gui_textarea_pos_at" => {
                 let g = self.gfx.as_ref().ok_or("GUI_TEXTAREA_POS_AT: vor SCREEN aufgerufen")?;
                 let (z, s) = self.gui.textarea_pos_at(g, gi(a, 0, "GUI_TEXTAREA_POS_AT")?,
-                    gi(a, 1, "GUI_TEXTAREA_POS_AT")?, gi(a, 2, "GUI_TEXTAREA_POS_AT")?)?;
+                    gk(a, 1, "GUI_TEXTAREA_POS_AT")?, gk(a, 2, "GUI_TEXTAREA_POS_AT")?)?;
                 Value::Tuple(std::rc::Rc::new(vec![Value::Int(z), Value::Int(s)]))
             }
             "gui_textarea_goto" => {
@@ -2181,6 +2184,9 @@ impl<'p> Vm<'p> {
         // Dieselbe Regel wie in try_gui_innen (ein noch leeres Widget-Feld
         // meldet sich mit Hinweis) -- bis 2026.54 zwei verschiedene `gi`.
         fn gi(a: &[Value], i: usize, f: &str) -> R<i64> { gui_ganzzahl(a, i, f) }
+        // Pixel: abgeschnitten wie in der Grafik (Bericht 3, C6).
+        #[allow(dead_code)]
+        fn gk(a: &[Value], i: usize, f: &str) -> R<i64> { crate::argument::a_koord(a, i, f) }
         fn gid(a: &[Value], f: &str) -> R<String> {
             match a.first() { Some(Value::Str(s)) => Ok(s.to_string()), _ => Err(format!("{}: id muss STRING sein", f)) }
         }

@@ -255,3 +255,29 @@ READLINES  [eins][drei<r>][vier<r>fuenf][]
 TEXT_LINES [eins][drei<r>][vier<r>fuenf][]
 SPLIT$     5
 0 1 1
+
+=== eine regel je rolle fuer ganze zahlen
+' Bericht 3, C6 (entschieden 2026-11-29): Index und Feldgroesse nur INTEGER
+' (wie a[4 / 2]), auch in den Feldbefehlen; Stellen und Anzahlen eine glatte
+' Kommazahl; Pixel abgeschnitten wie in der Grafik, auch in gui und chart.
+' Bis 2026.54 ging ARRAY_REMOVE_AT(a, 2.0), GUI_BUTTON(..., 50.5, ...) war
+' ein Fehler, und CHART_NEW rundete 50.5 auf 51.
+IMPORT "gui"
+IMPORT "chart"
+DIM a AS ARRAY OF INTEGER = [1, 2, 3, 4]
+TRY : PRINT ARRAY_REMOVE_AT(a, 4 / 2) : CATCH e : PRINT LEFT$(e, INSTR(e, " --")) : END TRY
+TRY : REDIM(a, 6 / 2) : CATCH e : PRINT LEFT$(e, INSTR(e, " --")) : END TRY
+PRINT ARRAY_REMOVE_AT(a, 4 \ 2); " "; LEN(a)
+PRINT MID$("drachen", 4 / 2, 2); " "; LEFT$("drachen", 6 / 2)
+DIM w AS GUI_WINDOW : w = GUI_WINDOW("t", 0, 0, 300, 200)
+DIM b AS GUI_WIDGET : b = GUI_BUTTON(w, "ok", 101 / 2, 10.9, 80, 24)
+PRINT GUI_GET_X(b); " "; GUI_GET_Y(b)
+DIM c AS CHART : c = CHART_NEW("linie", 101 / 2, 0, 100, 100)
+PRINT CHART_GET_BOUNDS(c)[0]
+--- erwartet
+ARRAY_REMOVE_AT: erwartet INTEGER (Arg 2), erhalten FLOAT 2.0
+REDIM: erwartet INTEGER (Arg 2), erhalten FLOAT 3.0
+3 3
+ac dra
+50 10
+50

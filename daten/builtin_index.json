@@ -1767,6 +1767,11 @@
    "module": "chart"
   },
   {
+   "name": "CHART_GET_BOUNDS",
+   "signature": "CHART_GET_BOUNDS(chart) AS ARRAY OF INTEGER",
+   "module": "chart"
+  },
+  {
    "name": "CHART_CLEAR",
    "signature": "CHART_CLEAR(chart)",
    "module": "chart"

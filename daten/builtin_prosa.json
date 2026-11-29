@@ -1,6 +1,6 @@
 {
  "_comment": "Erzeugt aus docs/ von `dhrt doku prosa` -- NICHT von Hand aendern. Ausfuehrlichere Texte gehoeren in builtin_docs.json (die gewinnen), Korrekturen an einer Beschreibung in das jeweilige docs/module-*.md.",
- "count": 2905,
+ "count": 2906,
  "docs": {
   "ABS": "Absolutbetrag.",
   "ACOS": "Arcus-Sinus/-Cosinus (x in [-1, 1])",
@@ -286,7 +286,7 @@
   "CEIL": "INT-Konvertierung",
   "CENT": "INTEGER — einen Betrag in ganze Cent umrechnen — rundet, statt abzuschneiden; nimmt auch geschriebene Beträge (\"19,99\", \"1.234,56\")",
   "CHART_ADD": "Kategorie + Wert in Reihe 0 → Index; die Farbe gilt für das Segment, bei einem Balken mit einer Reihe für den Balken",
-  "CHART_BOUNDS": "Feld verschieben/skalieren",
+  "CHART_BOUNDS": "Feld verschieben/skalieren (Pixel: eine Kommazahl wird abgeschnitten wie in der Grafik)",
   "CHART_CLEAR": "Daten verwerfen",
   "CHART_CLICKED": "in diesem Bild angeklickter Punkt, sonst -1",
   "CHART_CLICKED_SERIES": "zugehörige Reihe",
@@ -294,6 +294,7 @@
   "CHART_DATA": "Werte einer Reihe komplett ersetzen (ARRAY OF FLOAT); die Punktzahl folgt der Liste, auch nach unten",
   "CHART_DRAW": "Zeichnen (braucht SCREEN)",
   "CHART_GET": "Wert auslesen",
+  "CHART_GET_BOUNDS": "wo das Feld liegt: [x, y, breite, höhe]",
   "CHART_HOVER": "Punkt unter der Maus, -1 = keiner",
   "CHART_HOVER_LABEL$": "Beschriftung dieses Punktes (\"\" = keiner)",
   "CHART_HOVER_SERIES": "Reihe unter der Maus, -1 = keine",

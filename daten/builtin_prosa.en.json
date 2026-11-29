@@ -1,6 +1,6 @@
 {
  "_comment": "Erzeugt aus docs/en und dem englischen Buch von `dhrt doku prosa` -- NICHT von Hand aendern. Der Hover nimmt sie mit DHRT_LANG=en.",
- "count": 2898,
+ "count": 2899,
  "docs": {
   "ABS": "Absolute value.",
   "ACOS": "Arc sine/cosine (x in [-1, 1])",
@@ -287,7 +287,7 @@
   "CEIL": "INT conversion",
   "CENT": "INTEGER — convert an amount into whole cents — rounds instead of truncating; also accepts written amounts (\"19,99\", \"1.234,56\")",
   "CHART_ADD": "category + value in series 0 → index; the colour applies to the slice, for a bar chart with one series to the bar",
-  "CHART_BOUNDS": "move/resize the area",
+  "CHART_BOUNDS": "move/resize the area (pixels: a decimal number is cut off as in graphics)",
   "CHART_CLEAR": "discard the data",
   "CHART_CLICKED": "point clicked in this frame, otherwise -1",
   "CHART_CLICKED_SERIES": "the corresponding series",
@@ -295,6 +295,7 @@
   "CHART_DATA": "replace all values of a series (ARRAY OF FLOAT); the number of points follows the list, downwards too",
   "CHART_DRAW": "draw (needs SCREEN)",
   "CHART_GET": "read a value",
+  "CHART_GET_BOUNDS": "where the area lies: [x, y, width, height]",
   "CHART_HOVER": "point under the mouse, -1 = none",
   "CHART_HOVER_LABEL$": "label of this point (\"\" = none)",
   "CHART_HOVER_SERIES": "series under the mouse, -1 = none",

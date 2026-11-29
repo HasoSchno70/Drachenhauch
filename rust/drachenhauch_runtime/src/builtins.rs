@@ -1591,7 +1591,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(2);
             if let Value::Array(arr) = &a[0] {
                 let arr = arr.borrow();
-                let n = a_int(a, 1, "DIMSIZE")?;
+                let n = crate::argument::a_index(a, 1, "DIMSIZE")?;
                 if n < 0 || n as usize >= arr.dims.len() {
                     return err(format!("DIMSIZE: Dimension {} ausserhalb", n));
                 }
@@ -2430,7 +2430,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             if let Value::Array(arr) = &a[0] {
                 let mut b = arr.borrow_mut();
                 if b.dims.len() != 1 { return err("ARRAY_INSERT: nur 1D-Arrays".to_string()); }
-                let idx = a_int(a, 1, "ARRAY_INSERT")?;
+                let idx = crate::argument::a_index(a, 1, "ARRAY_INSERT")?;
                 let v = coerce_elem(a[2].clone(), &b.element_type, "ARRAY_INSERT")?;
                 let n = b.cells.len() as i64;
                 let lo = b.unten_von(0);
@@ -2444,7 +2444,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(2);
             if let Value::Array(arr) = &a[0] {
                 { let b = arr.borrow(); if b.dims.len() != 1 { return err("ARRAY_REMOVE_AT: nur 1D-Arrays".to_string()); } }
-                let idx = a_int(a, 1, "ARRAY_REMOVE_AT")?;
+                let idx = crate::argument::a_index(a, 1, "ARRAY_REMOVE_AT")?;
                 let mut b = arr.borrow_mut();
                 let n = b.cells.len() as i64;
                 let lo = b.unten_von(0);
@@ -2461,7 +2461,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(2);
             if let Value::Array(arr) = &a[0] {
                 let et = { let b = arr.borrow(); if b.dims.len() != 1 { return err("REDIM: nur 1D-Arrays".to_string()); } b.element_type.clone() };
-                let new_len = a_int(a, 1, "REDIM")?;
+                let new_len = crate::argument::a_index(a, 1, "REDIM")?;
                 if new_len < 0 { return err("REDIM: Groesse darf nicht negativ sein".to_string()); }
                 elemente_pruefen("REDIM", new_len)?;
                 let mut b = arr.borrow_mut();
@@ -5129,8 +5129,9 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let art = a_text(a, 0, "CHART_NEW")?;
             let kind = crate::chart::Kind::parse(art).ok_or_else(|| format!(
                 "CHART_NEW: unbekannte Art '{}' (gueltig: kuchen, balken, linie, tacho)", art))?;
-            let (x, y) = (a_int_gerundet(a, 1, "CHART_NEW")?, a_int_gerundet(a, 2, "CHART_NEW")?);
-            let (w, h) = (a_int_gerundet(a, 3, "CHART_NEW")?, a_int_gerundet(a, 4, "CHART_NEW")?);
+            // Pixel wie ueberall: abgeschnitten (bis 2026.54 gerundet, Bericht 3, C6).
+            let (x, y) = (crate::argument::a_koord(a, 1, "CHART_NEW")?, crate::argument::a_koord(a, 2, "CHART_NEW")?);
+            let (w, h) = (crate::argument::a_koord(a, 3, "CHART_NEW")?, crate::argument::a_koord(a, 4, "CHART_NEW")?);
             if w <= 0 || h <= 0 { return err("CHART_NEW: Breite und Hoehe muessen > 0 sein"); }
             Ok(Value::Chart(Rc::new(RefCell::new(crate::chart::ChartObj::new(
                 kind, x as i32, y as i32, w as i32, h as i32)))))
@@ -5138,11 +5139,19 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "chart_bounds" => {
             arity!(5);
             let c = chart_h(&a[0], "CHART_BOUNDS")?; let mut c = c.borrow_mut();
-            c.x = a_int_gerundet(a, 1, "CHART_BOUNDS")? as i32;
-            c.y = a_int_gerundet(a, 2, "CHART_BOUNDS")? as i32;
-            c.w = (a_int_gerundet(a, 3, "CHART_BOUNDS")? as i32).max(1);
-            c.h = (a_int_gerundet(a, 4, "CHART_BOUNDS")? as i32).max(1);
+            c.x = crate::argument::a_koord(a, 1, "CHART_BOUNDS")? as i32;
+            c.y = crate::argument::a_koord(a, 2, "CHART_BOUNDS")? as i32;
+            c.w = (crate::argument::a_koord(a, 3, "CHART_BOUNDS")? as i32).max(1);
+            c.h = (crate::argument::a_koord(a, 4, "CHART_BOUNDS")? as i32).max(1);
             Ok(Value::Nil)
+        }
+        // CHART_GET_BOUNDS(chart) -> [x, y, breite, hoehe]: die Abfrage zu
+        // CHART_NEW/CHART_BOUNDS (Bericht 3, C6 -- ohne sie liess sich nicht
+        // fragen, wohin ein Diagramm gelegt wurde).
+        "chart_get_bounds" => {
+            arity!(1);
+            let c = chart_h(&a[0], "CHART_GET_BOUNDS")?; let c = c.borrow();
+            Ok(new_int_array(vec![c.x as i64, c.y as i64, c.w as i64, c.h as i64]))
         }
         "chart_series" => {
             if a.len() < 2 || a.len() > 3 { return err(format!("CHART_SERIES: erwartet 2 bis 3 Argumente, erhalten {}", a.len())); }
@@ -5345,7 +5354,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "particle_set_gravity" => { arity!(3); let s = psys(&a[0], "PARTICLE_SET_GRAVITY")?; let mut s = s.borrow_mut(); s.gravity_x = a_num(a, 1, "PARTICLE_SET_GRAVITY")?; s.gravity_y = a_num(a, 2, "PARTICLE_SET_GRAVITY")?; Ok(Value::Nil) }
         "particle_set_color" => { arity!(2); let c = a_int(a, 1, "PARTICLE_SET_COLOR")?; if !(0..=0xFFFF_FFFF).contains(&c) { return err("PARTICLE_SET_COLOR: Farbe muss 0..&HFFFFFFFF sein"); } psys(&a[0], "PARTICLE_SET_COLOR")?.borrow_mut().color = c; Ok(Value::Nil) }
         "particle_set_size" => {
-            arity!(3); let (mi, ma) = (a_int_gerundet(a, 1, "PARTICLE_SET_SIZE")? as i32, a_int_gerundet(a, 2, "PARTICLE_SET_SIZE")? as i32);
+            arity!(3); let (mi, ma) = (crate::argument::a_koord(a, 1, "PARTICLE_SET_SIZE")? as i32, crate::argument::a_koord(a, 2, "PARTICLE_SET_SIZE")? as i32);
             if mi < 1 || ma < mi { return err("PARTICLE_SET_SIZE: min >= 1 und max >= min noetig"); }
             let s = psys(&a[0], "PARTICLE_SET_SIZE")?; let mut s = s.borrow_mut(); s.size_min = mi; s.size_max = ma; Ok(Value::Nil)
         }
@@ -5359,7 +5368,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         }
         "particle_set_color_end" => { arity!(2); let c = a_int(a, 1, "PARTICLE_SET_COLOR_END")?; if !(0..=0xFFFF_FFFF).contains(&c) { return err("PARTICLE_SET_COLOR_END: Farbe muss 0..&HFFFFFFFF sein"); } let s = psys(&a[0], "PARTICLE_SET_COLOR_END")?; let mut s = s.borrow_mut(); s.color_end = c; s.has_color_end = true; Ok(Value::Nil) }
         "particle_emit" => {
-            arity!(2); let count = a_int_gerundet(a, 1, "PARTICLE_EMIT")?;
+            arity!(2); let count = a_int(a, 1, "PARTICLE_EMIT")?;   // eine Anzahl: glatte Kommazahl (Bericht 3, C6)
             if count < 0 { return err("PARTICLE_EMIT: count muss >= 0 sein"); }
             elemente_pruefen("PARTICLE_EMIT", count)?;
             let s = psys(&a[0], "PARTICLE_EMIT")?; let mut s = s.borrow_mut();

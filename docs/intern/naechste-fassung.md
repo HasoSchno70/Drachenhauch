@@ -23,6 +23,13 @@ Abschnitt L):
   `HEX$`, `BIN$` und `OCT$` zeigen eine negative Zahl als 64-Bit-Muster
   wie das Literal (`HEX$(-1)` = `FFFFFFFFFFFFFFFF`, bis 2026.54 `-1`);
   `VAL("&H" + HEX$(n))` ergibt wieder `n`.
+- **Ganze Zahlen nach ihrer Rolle:** ein Index oder eine Feldgröße nimmt
+  nur INTEGER, auch in `ARRAY_REMOVE_AT`, `ARRAY_INSERT`, `REDIM` und
+  `DIMSIZE` (bis 2026.54 ging dort `2.0`); Pixel schneiden Nachkommastellen
+  ab, jetzt auch in der gui (bis 2026.54 war `GUI_BUTTON(w, "ok", 50.5, …)`
+  ein Fehler) und im chart (`CHART_NEW` rundete, jetzt abgeschnitten wie in
+  der Grafik); `PARTICLE_EMIT` nimmt eine Anzahl als glatte Kommazahl statt
+  zu runden. Die Regel steht in `docs/stolpersteine.md` (D5).
 - **Negative Anzahl in Textbefehlen:** `REPEAT$` und `SPACE$` klemmen eine
   negative Anzahl auf 0 wie `LEFT$`, `RIGHT$`, `MID$` und `PADL$` -- 2026.54
   hatte sie zum Fehler gemacht (Regel 13 aus Runde 2), das ist
@@ -89,6 +96,7 @@ Abschnitt L):
 - Englische Zweitnamen der Unterbefehle: `dhrt record` (`aufnehmen`),
   `dhrt image` (`bild`), `dhrt lint` (`pruef`), `dhrt docs` (`doku`),
   `dhrt package` (`paket`); die englische Hilfe nennt sie.
+- `CHART_GET_BOUNDS(chart)` fragt, wo ein Diagramm liegt.
 - `TEXT_LINES(text)` zerlegt Text in Zeilen nach der Regel der Zeilenleser
   (statt `SPLIT$(t, CHR$(10))` mit einem `REPLACE$` für jedes CR).
 

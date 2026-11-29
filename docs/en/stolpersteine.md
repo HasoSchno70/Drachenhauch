@@ -154,6 +154,18 @@ bounds travel with the array -- as a parameter, a return value, via
 at 0. When looking for a position, compare with `LBOUND`: `ARRAY_INDEXOF`
 returns `LBOUND - 1` for "not found", so `-1` as always for an array from 0.
 
+### D5. Whole numbers: one rule per role
+Where a whole number belongs, its role decides (since 2026.55):
+
+| Role | What works | Examples |
+|---|---|---|
+| Index and array size | INTEGER only -- even `2.0` is an error | `a[i]`, `DIM a[n]`, `ARRAY_REMOVE_AT`, `ARRAY_INSERT`, `REDIM`, `DIMSIZE` |
+| Position or count in a command | a decimal number without a fraction (`2.0` works, `2.5` does not) | `MID$`, `LEFT$`, `REPEAT$`, `CHR$`, `PARTICLE_EMIT` |
+| Pixels | any number, the fraction is cut off | drawing commands, `IMAGE_NEW`, all gui positions and sizes, `CHART_NEW` |
+
+`/` always returns FLOAT: for an index use `\` (`a[n \ 2]`). A negative
+count is 0 in every text command.
+
 ---
 
 ## E — Smaller inconsistencies

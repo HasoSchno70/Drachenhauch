@@ -75,9 +75,25 @@ pub(crate) fn int(v: &Value, fn_: &str, nr: Option<usize>) -> R<i64> {
     }
 }
 
+/// Ein Index oder eine Groesse eines Feldes: nur INTEGER, auch 2.0 nicht --
+/// wie `a[4 / 2]`, das schon immer ein Fehler war. Bis 2026.54 nahmen
+/// ARRAY_REMOVE_AT, ARRAY_INSERT, REDIM und DIMSIZE eine glatte Kommazahl
+/// (Bericht 3, C6: eine Regel je Rolle; Stellen und Anzahlen in Text-
+/// befehlen nehmen weiter eine glatte Kommazahl, Pixel gehen ueber `koord`).
+pub(crate) fn index(v: &Value, fn_: &str, nr: Option<usize>) -> R<i64> {
+    match v {
+        Value::Int(i) => Ok(*i),
+        Value::Float(_) => Err(format!("{}{}", erwartet(fn_, "INTEGER", nr, v), INDEX_GANZ_HINWEIS)),
+        _ => Err(text_statt_zahl(fn_, "INTEGER", nr, v)),
+    }
+}
+
+/// Der Hinweis zu einem Index aus `/`.
+pub(crate) const INDEX_GANZ_HINWEIS: &str = " -- ein Index oder eine Feldgroesse ist immer eine ganze Zahl; \\ teilt ganzzahlig, INT(x) schneidet ab";
+
 /// Eine Grafik-Zahl (Koordinate, Groesse, Handle): Nachkommastellen fallen
-/// zur Null hin weg -- die Regel der Zeichenbefehle seit GameBasic.
-#[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur die Grafik
+/// zur Null hin weg -- die Regel der Zeichenbefehle seit GameBasic, seit
+/// 2026.55 auch in gui und chart (Bericht 3, C6).
 pub(crate) fn koord(v: &Value, fn_: &str, nr: Option<usize>) -> R<i64> {
     match v {
         Value::Int(i) | Value::Handle(_, i) => Ok(*i),
@@ -541,6 +557,7 @@ pub(crate) fn a_frist_i64(a: &[Value], i: usize, fn_: &str) -> R<i64> {
 /// Eine Dauer in ms (`ms`), mit Komma.
 pub(crate) fn a_ms_f(a: &[Value], i: usize, fn_: &str) -> R<f64> { ms(an(a, i, fn_)?, fn_, Some(i + 1)) }
 #[cfg_attr(not(feature = "graphics"), allow(dead_code))] // nur die Grafik
+pub(crate) fn a_index(a: &[Value], i: usize, fn_: &str) -> R<i64> { index(an(a, i, fn_)?, fn_, Some(i + 1)) }
 pub(crate) fn a_koord(a: &[Value], i: usize, fn_: &str) -> R<i64> { koord(an(a, i, fn_)?, fn_, Some(i + 1)) }
 pub(crate) fn a_num(a: &[Value], i: usize, fn_: &str) -> R<f64> { num(an(a, i, fn_)?, fn_, Some(i + 1)) }
 pub(crate) fn a_text<'a>(a: &'a [Value], i: usize, fn_: &str) -> R<&'a str> { text(an(a, i, fn_)?, fn_, Some(i + 1)) }

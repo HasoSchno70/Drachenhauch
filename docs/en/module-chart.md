@@ -75,7 +75,8 @@ CHART_LABEL(c, 0, "Mo")                ' label a category
 | `CHART_COUNT(chart)` / `CHART_SERIES_COUNT(chart)` | number of points / series |
 | `CHART_CLEAR(chart)` | discard the data |
 | `CHART_STAT(chart, series, stat$)` | `anzahl`/`summe`/`mittel`/`min`/`max` (count/sum/mean/min/max) |
-| `CHART_BOUNDS(chart, x, y, width, height)` | move/resize the area |
+| `CHART_BOUNDS(chart, x, y, width, height)` | move/resize the area (pixels: a decimal number is cut off as in graphics) |
+| `CHART_GET_BOUNDS(chart)` → ARRAY OF INTEGER | where the area lies: `[x, y, width, height]` |
 | `CHART_ZONE(chart, from, to, color [, name$])` / `CHART_ZONE_CLEAR(chart)` | colour zones of the gauge scale, optionally labelled |
 | `CHART_UPDATE(chart, seconds)` | keep the animation running (see below) |
 | `CHART_DRAW(chart)` | draw (needs `SCREEN`) |
