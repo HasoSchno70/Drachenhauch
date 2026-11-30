@@ -40,6 +40,10 @@ on:
         description: "Name des Artefakts (leer: modul-<name>)"
         type: string
         default: ""
+      pruefen:
+        description: "vor dem Bau `cargo test --release --lib` (die Rust-Tests des Moduls)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -69,6 +73,12 @@ jobs:
           ref: ${{ inputs.ref }}
 
       - uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust-Tests
+        if: ${{ inputs.pruefen }}
+        shell: bash
+        working-directory: ${{ inputs.pfad }}
+        run: cargo test --release --lib --locked
 
       - name: Bauen
         shell: bash

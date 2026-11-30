@@ -243,6 +243,15 @@ QR_SAVE_PNG(q, "code.png", scale: 8)
 PRINT QR_READ$("code.png")
 ```
 
+## Das Modul grid
+
+Spielfelder für Strategie- und Brettspiele liegen in
+[`rust/module/spielfeld`](../rust/module/spielfeld/README.md): Hex-,
+Quadrat- und Dreiecksraster mit Koordinaten, Pixeln, Wegsuche,
+Reichweite und Sichtfeld -- ein reines Rechenmodul ohne fremde Crates.
+Das Handbuch dazu ist [Spielfelder: das Modul grid](modul-grid.md); jede
+Fassung hängt es als `drachenhauch-modul-grid.zip` an ihr Release.
+
 ## Sicherheit
 
 Ein Modul ist Maschinencode und darf alles, was ein Programm auf dem
