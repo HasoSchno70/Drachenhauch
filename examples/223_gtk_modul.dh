@@ -1,4 +1,4 @@
-' GTK 3 als eigenes Modul -- eine PROBE (docs/intern/entwurf-modul-gtk.md)
+' GTK 3 als eigenes Modul: zwei Schleifen (docs/intern/entwurf-modul-gtk.md)
 '
 ' Dasselbe Fenster wie examples/207_gtk.dh (dort ueber DECLARE ... LIB), hier
 ' aber ueber das Modul rust/module/gtk: Widgets sind Handles (GTKWIDGET),
@@ -66,7 +66,7 @@ DIM schritt AS INTEGER = 0
 FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
     SELECT CASE tag
         CASE "gruss"
-            DIM name AS STRING = TRIM$(GTK_TEXT$(feld))
+            DIM name AS STRING = TRIM$(GTK_GET_TEXT$(feld))
             IF name = "" THEN name = "Welt"
             gruesse = gruesse + 1
             GTK_SET_TEXT(ausgabe, "Hallo, " + name + "! (" + STR$(gruesse) + ". Gruss)")
@@ -77,13 +77,13 @@ FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
             SELECT CASE schritt
                 CASE 1
                     GTK_SET_TEXT(feld, "Drache")
-                    GTK_CLICK(gruss)
+                    GTK_BUTTON_CLICK(gruss)
                 CASE 2
-                    GTK_CLICK(gruss)
+                    GTK_BUTTON_CLICK(gruss)
                 CASE 3
-                    PRINT GTK_TEXT$(ausgabe)
-                    PRINT "Knopf breit: "; GTK_WIDTH(gruss) > 0
-                    GTK_CLICK(ende)
+                    PRINT GTK_GET_TEXT$(ausgabe)
+                    PRINT "Knopf breit: "; GTK_GET_WIDTH(gruss) > 0
+                    GTK_BUTTON_CLICK(ende)
             END SELECT
             IF schritt < 3 THEN GTK_TIMEOUT(150, "probe")
     END SELECT

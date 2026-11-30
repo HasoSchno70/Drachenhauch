@@ -242,9 +242,10 @@ FOR i = 0 TO LEN(roh) - 1
     ' Ein Projekt des Studios (projekt.dhstudio daneben) ist erst zusammen
     ' mit der erzeugten Basis ein Programm: das prueft werkzeug_studio_beispiel.
     IF FILEEXISTS(ordner + "/" + DIRNAME(roh[i]) + "/projekt.dhstudio") THEN CONTINUE
-    ' Ein Beispiel fuer ein eigenes Modul, das man erst baut und daneben
-    ' legt (rust/module/gtk) -- ohne die Bibliothek ist sein IMPORT ein Fehler.
-    IF BASENAME(roh[i]) = "223_gtk_modul.dh" THEN CONTINUE
+    ' Beispiele fuer ein eigenes Modul, das man erst baut und daneben legt
+    ' (rust/module/gtk) -- ohne die Bibliothek ist ihr IMPORT ein Fehler.
+    ' modul_gtk.dhtest prueft sie mit dem gebauten Modul.
+    IF INSTR(READALL(ordner + "/" + roh[i]), "IMPORT " + CHR$(34) + "gtk" + CHR$(34)) >= 0 THEN CONTINUE
     DIM d AS STRING : d = DIRNAME(DIRNAME(roh[i]))
     DIM teil AS BOOLEAN : teil = FALSE
     WHILE d <> "" AND d <> "."
