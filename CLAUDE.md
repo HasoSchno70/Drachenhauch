@@ -431,6 +431,14 @@ sagt darum wenig (der MSVC-Linker schluckt, was ld64 ablehnt). Vor dem Push
 auch `cargo check` ohne das Feature `jit` (ein verrutschtes `cfg` fällt sonst
 erst in der CI auf).
 
+Ein PR, der nur Pakete (`bibliotheken/`), eigene Module (`rust/module/`),
+das Handbuch oder deren Sammlungen anfasst, nimmt den **schmalen Weg**
+(`.github/ci-umfang.sh`, Job `umfang`): allein Linux baut dhrt und läuft
+die Sammlungen der Pakete, Module und Doku; die anderen Pflichtprüfungen
+überspringen ihre Schritte. Wer dort eine Pfadregel ändert, zieht
+`tests/pruef/werkzeugkette/ci_umfang.dhtest` mit. Der Lauf auf `main` nach
+dem Merge ist immer der volle.
+
 Eine Fassung: PR mit Nummer (`Cargo.toml`), Notizen deutsch und englisch
 (`docs/releases/release-<fassung>.md` und `.en.md`, im Release englisch zuerst;
 der erste Abschnitt „Was sich für bestehende Programme ändert“ landet über

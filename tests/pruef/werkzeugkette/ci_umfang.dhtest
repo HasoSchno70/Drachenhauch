@@ -1,0 +1,96 @@
+' Der schmale Weg der CI (.github/ci-umfang.sh, Job `umfang` in ci.yml):
+' welche Pull Requests ohne die volle Runtime-CI auskommen und welche
+' Sammlungen dann laufen. Ein Fehler hier liesse eine Aenderung an der
+' Runtime ungeprueft nach main -- darum jede Grenze einzeln: neue gegen
+' geaenderte Hilfen, Sammlungen der Pakete gegen andere, Umbenennung,
+' Zeilenende CRLF, leere Liste.
+
+=== was den schmalen weg nimmt und was nicht
+IMPORT "helfer.dh"
+DIM sh AS STRING = bashPfad$()
+IF sh = "" THEN
+    PRINT "UEBERSPRINGEN: kein bash"
+    EXIT(0)
+END IF
+SUB probe(titel AS STRING, zeilen AS STRING)
+    WRITEALL("liste.txt", zeilen)
+    DIM p AS INTEGER = PROCESS_START(sh, UMFANG, CWD$() + "/liste.txt")
+    DIM aus AS STRING = ""
+    DIM leer AS INTEGER = 0
+    WHILE leer < 5
+        DIM t AS STRING = PROCESS_READ$(p) + PROCESS_ERR$(p)
+        IF t <> "" THEN
+            aus = aus + t
+            leer = 0
+        ELSEIF NOT PROCESS_RUNNING(p) THEN
+            leer = leer + 1
+        END IF
+        SLEEP(10)
+    WEND
+    aus = REPLACE$(aus, CHR$(13), "")
+    DIM z AS STRING
+    DIM schmal AS STRING = "?"
+    DIM dazu AS STRING = ""
+    FOR EACH z IN SPLIT(aus, CHR$(10))
+        IF LEFT$(z, 7) = "schmal=" THEN schmal = MID$(z, 7)
+        IF LEFT$(z, 11) = "sammlungen=" THEN
+            ' Die vier Sammlungen, die immer laufen, nur zaehlen.
+            DIM s AS STRING
+            DIM immer AS INTEGER = 0
+            FOR EACH s IN SPLIT(MID$(z, 11), " ")
+                IF s = "tests/pruef/werkzeugkette/bibliotheken.dhtest" OR s = "tests/pruef/werkzeugkette/paket.dhtest" OR s = "tests/pruef/werkzeugkette/doku_pruefungen.dhtest" OR s = "tests/pruef/werkzeuge/werkzeug_website.dhtest" THEN
+                    immer = immer + 1
+                ELSEIF s <> "" THEN
+                    dazu = dazu + " +" + s
+                END IF
+            NEXT
+            dazu = " (" + STR$(immer) + ")" + dazu
+        END IF
+    NEXT
+    PRINT titel; ": "; schmal; dazu
+END SUB
+DIM TB AS STRING = CHR$(9)
+DIM NL AS STRING = CHR$(10)
+probe("paket", "M" + TB + "bibliotheken/claude/claude.dh" + NL + "A" + TB + "tests/pruef/_hilfen/claude_attrappe.dh" + NL + "M" + TB + "tests/pruef/werkzeugkette/paket.dhtest" + NL + "A" + TB + "tests/pruef/werkzeugkette/bibliothek_claude.dhtest" + NL)
+probe("modul", "M" + TB + "rust/module/qr/src/lib.rs" + NL + "M" + TB + "bibliotheken/verzeichnis.json" + NL)
+probe("handbuch", "M" + TB + "docs/pakete.md" + NL + "M" + TB + "docs/en/pakete.md" + NL + "M" + TB + "README.md" + NL + "M" + TB + ".github/workflows/modul.yml" + NL)
+probe("umbenannt", "D" + TB + "docs/alt.md" + NL + "A" + TB + "docs/neu.md" + NL)
+probe("crlf", "M" + TB + "README.md" + CHR$(13) + NL + "M" + TB + "tests/pruef/werkzeugkette/paket.dhtest" + CHR$(13) + NL)
+probe("ohne zeilenende", "M" + TB + "docs/a.md")
+probe("geloeschte sammlung", "D" + TB + "tests/pruef/werkzeugkette/bibliothek_alt.dhtest" + NL)
+probe("runtime", "M" + TB + "docs/a.md" + NL + "M" + TB + "rust/drachenhauch_runtime/src/vm.rs" + NL)
+probe("sdk", "M" + TB + "rust/drachenhauch_modul/src/lib.rs" + NL)
+probe("geaenderte hilfe", "M" + TB + "bibliotheken/claude/claude.dh" + NL + "M" + TB + "tests/pruef/_hilfen/dhrtlauf.dh" + NL)
+probe("geloeschte hilfe", "D" + TB + "tests/pruef/_hilfen/alt.dh" + NL)
+probe("andere sammlung", "M" + TB + "tests/pruef/gui/gui_dialog.dhtest" + NL)
+probe("ci selbst", "M" + TB + ".github/workflows/ci.yml" + NL)
+probe("das skript", "M" + TB + ".github/ci-umfang.sh" + NL)
+probe("daten", "M" + TB + "daten/builtin_index.json" + NL)
+probe("leer", "")
+--- datei helfer.dh
+CONST UMFANG = "{sammlung}/../../../.github/ci-umfang.sh"
+FUNCTION bashPfad$() AS STRING
+    DIM k AS ARRAY OF STRING = ["/bin/bash", "/usr/bin/bash", "C:/Program Files/Git/bin/bash.exe", "C:/Program Files/Git/usr/bin/bash.exe"]
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(k) - 1
+        IF FILEEXISTS(k[i]) THEN RETURN k[i]
+    NEXT
+    RETURN ""
+END FUNCTION
+--- erwartet
+paket: true (4) +tests/pruef/werkzeugkette/bibliothek_claude.dhtest
+modul: true (4) +tests/pruef/werkzeugkette/modul_qr.dhtest
+handbuch: true (4)
+umbenannt: true (4)
+crlf: true (4)
+ohne zeilenende: true (4)
+geloeschte sammlung: true (4)
+runtime: false (4)
+sdk: false (4)
+geaenderte hilfe: false (4)
+geloeschte hilfe: false (4)
+andere sammlung: false (4)
+ci selbst: false (4)
+das skript: false (4)
+daten: false (4)
+leer: false (4)
