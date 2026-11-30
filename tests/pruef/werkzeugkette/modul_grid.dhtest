@@ -2,8 +2,9 @@
 ' gebaut mit cargo und geladen per IMPORT "grid". Hex-, Quadrat- und
 ' Dreiecksraster: Koordinaten, Pixel, Nachbarn, Linie, Ring, Karte mit
 ' Kosten, Wegsuche, Reichweite, Sicht, Fehler und Grabstein. Die Mathematik
-' pruefen dazu die Rust-Tests in src/raster.rs. Das Release baut das Modul
-' fuer alle Systeme (release.yml, Job modul_grid).
+' pruefen dazu die Rust-Tests in src/raster.rs. Dazu das Beispiel
+' examples/hexkarte (--check und Bild). Das Release baut das Modul fuer
+' alle Systeme (release.yml, Job modul_grid).
 --- langsam
 
 === spielfelder rechnen
@@ -270,3 +271,54 @@ DHRT_LANG=en
 2
 TRUE
 TRUE
+
+=== das beispiel hexkarte besteht --check
+' examples/hexkarte braucht das Modul; der Lauf ueber alle Beispiele
+' (dhrt_check.dhtest) uebergeht es darum, hier wird es mit dem frisch
+' gebauten geprueft.
+IMPORT "helfer.dh"
+COPYFILE(BEISPIEL, "main.dh")
+cargoBauen(GRID_QUELLE, "grid", CWD$())
+dlStarten(["--check", "main.dh"])
+PRINT dlCode
+PRINT dlAus;
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GRID_QUELLE = "{sammlung}/../../../rust/module/spielfeld/Cargo.toml"
+CONST BEISPIEL = "{sammlung}/../../../examples/hexkarte/main.dh"
+--- erwartet
+0
+[]
+
+=== das beispiel hexkarte zeigt den weg zum geklickten feld
+' Ein Klick (klick(x, y) wie bei MOUSE_HIT) knapp neben die Mitte des
+' Feldes Spalte 13, Reihe 7: GRID_FROM_PIXEL findet es, GRID_PATH den Weg
+' ueber die Furt. Mit Sichtfeld: was Wald und Entfernung verdecken, ist
+' dunkel. Das Modul liegt in lib/ (DHRT_PATH), gebaut von --- vorher.
+DIM zo AS ARRAY OF INTEGER = GRID_FROM_OFFSET(g, 13, 7)
+DIM ziel AS ARRAY OF FLOAT = GRID_TO_PIXEL(g, zo[0], zo[1])
+klick(ziel[0] + 5, ziel[1] - 5)
+sichtAn = TRUE
+PRINT LEN(weg) \ 2; " "; GRID_PATH_COST(g, weg); " "; zielQ; ","; zielR
+--- programm ../../../examples/hexkarte/main.dh nach SETFPS(60)
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("lib")
+cargoBauen(GRID_QUELLE, "grid", PATHJOIN(CWD$(), "lib"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GRID_QUELLE = "{sammlung}/../../../rust/module/spielfeld/Cargo.toml"
+--- umgebung
+DHRT_PATH={fall}/lib
+--- erwartet
+18 23.0 10,7
+--- bild
+groesse 920 450
+44 188 #C82828 +-30
+314 224 #EB3C37 +-40
+605 296 #EB3C37 +-40
+86 188 #5FA54B +-30
+668 44 #27441F +-30
+480 296 #102D15 +-30
