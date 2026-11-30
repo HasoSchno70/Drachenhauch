@@ -109,7 +109,7 @@ trägt), und die Punkte 2 bis 5 der Reihenfolge.
 | Stand | 3.24, nur noch Fehlerbehebungen; die C-Schnittstelle ändert sich seit Jahren nicht | 4.24 (Herbst 2026), wird ausgebaut |
 | Rust-Anbindung | gtk-rs 0.18.2 (Dez. 2024) ist die letzte; `gtk`, `gdk`, `gtk-sys` & Co. sind als nicht gepflegt gemeldet (RUSTSEC-2024-0413 bis -0420) | gtk4-rs 0.11.x, gepflegt (0.11.4 im Juni 2026) |
 | Linux | auf praktisch jedem Desktop installiert (Ubuntu 24.04: `libgtk-3-0t64`) | auf neuen Desktops da, auf älteren oder schlanken nicht immer |
-| Windows | kein fertiger Bau: MSYS2 (`mingw-w64-ucrt-x86_64-gtk3`), selbst bauen mit gvsbuild, oder aus einem Programm, das es mitbringt (Inkscape) | gvsbuild bietet ein fertiges ZIP (samt libadwaita, Sinnbildern) und `winget` |
+| Windows | MSYS2 (`mingw-w64-ucrt-x86_64-gtk3`), seit gvsbuild 2026.10.0 auch ein fertiges ZIP (319 MB, MSVC; beim Schreiben dieses Entwurfs übersehen, nachgetragen 2026-11-30), oder aus einem Programm, das es mitbringt (Inkscape) | gvsbuild bietet ein fertiges ZIP (299 MB, samt libadwaita, Sinnbildern) und `winget` |
 | Schleife | `gtk_main`, `gtk_main_iteration_do`, `gtk_dialog_run` (blockierend) | kein `gtk_main`; `g_main_context_iteration` oder `GtkApplication`; Dialoge nur noch ohne Warten (Antwort über Signal) |
 | Bauweise | Kisten mit `pack_start(dehnen, füllen)`, Raster, Menüleisten, `GtkTreeView` | `gtk_box_append` und Ausrichtung je Widget, Menüs als Modell, Listen über `GtkListView` + Fabriken |
 | Zeichnen | Cairo in der CPU | GPU (OpenGL/Vulkan), unter Windows schwerer |
@@ -277,7 +277,7 @@ Woher:
 | Quelle | Bewertung |
 |---|---|
 | MSYS2, `pacman -S mingw-w64-ucrt-x86_64-gtk3`, dann die DLLs nach `ldd` einsammeln | der übliche Weg, in einem Workflow automatisierbar; MinGW-Bau wie bei Inkscape |
-| gvsbuild selbst bauen (`gvsbuild build gtk3`, Visual Studio) | MSVC-Bau, aber das fertige ZIP gibt es nur für GTK 4; der Bau dauert lange |
+| gvsbuild: seit 2026.10.0 ein fertiges ZIP `GTK3_Gvsbuild_…_x64.zip` (319 MB), sonst selbst bauen (`gvsbuild build gtk3`, Visual Studio) | MSVC-Bau, ohne MSYS2 und ohne `ldd`; gemessen ist er nicht (die Messung für GTK 4 aus demselben Release steht in [entwurf-modul-gtk4.md](entwurf-modul-gtk4.md#windows)) |
 | Inkscape | gut zum Ausprobieren (die Probe und `207_gtk.dh` nehmen es), aber keine Quelle zum Weitergeben |
 
 Lizenz: GTK, GLib, Pango, ATK, gdk-pixbuf, fribidi, libiconv, libintl
@@ -437,6 +437,7 @@ Gruesse: 2
 
 ## Offen
 
+- GTK 4: Entwurf und Probe in [entwurf-modul-gtk4.md](entwurf-modul-gtk4.md).
 - Woher die Windows-Laufzeit kommt (MSYS2 im Workflow oder gvsbuild) und
   ob sie überhaupt als Paket angeboten wird -- eine Entscheidung des
   Projekts, weil damit Lizenzpflichten für fremde Bibliotheken kommen.
