@@ -100,6 +100,8 @@ Grafik bei rund 28 MB, egal wie man schneidet.
 unter `cfg(feature = "net")`, `http_anfrage` und `try_html_impl` in
 `vm_dienste.rs` benutzen es unter `cfg(feature = "http")`. Keine der
 heutigen Laufzeiten baut diese Mischung, darum fiel es nicht auf.
+Behoben mit diesem Entwurf: das Feld steht jetzt unter
+`any(feature = "net", feature = "http")`.
 
 ## Welche Module gingen hinaus
 
@@ -308,9 +310,9 @@ Darum in Stufen, jede für sich nützlich und jede ein Halt:
 
 ### Stufe 0: was ohne Schnittstelle geht (klein)
 
-- Den Nebenbefund beheben: `tls_ca` unter `any(feature = "net", feature
-  = "http")`, und `cargo check` für die Mischungen der `LAUFZEITEN` und
-  „ohne je ein Feature“ in die CI.
+- `cargo check` für die Mischungen der `LAUFZEITEN` und „ohne je ein
+  Feature“ in die CI -- dann fällt eine Mischung wie die des
+  Nebenbefunds auf, bevor jemand sie baut.
 - **Die Schriften als Dateien neben dhrt statt in der Exe** (5,4 MB in
   `voll` und `dhrt-spiel`). Daten brauchen keine Schnittstelle: `LOADFONT`
   und `pdf` lesen sie beim ersten Gebrauch, `--export` kopiert sie nur,
