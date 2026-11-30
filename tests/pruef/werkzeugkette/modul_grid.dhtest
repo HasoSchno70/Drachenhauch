@@ -1,0 +1,272 @@
+' Das Modul grid (rust/module/spielfeld): Spielfelder als eigenes Modul,
+' gebaut mit cargo und geladen per IMPORT "grid". Hex-, Quadrat- und
+' Dreiecksraster: Koordinaten, Pixel, Nachbarn, Linie, Ring, Karte mit
+' Kosten, Wegsuche, Reichweite, Sicht, Fehler und Grabstein. Die Mathematik
+' pruefen dazu die Rust-Tests in src/raster.rs. Das Release baut das Modul
+' fuer alle Systeme (release.yml, Job modul_grid).
+--- langsam
+
+=== spielfelder rechnen
+IMPORT "helfer.dh"
+cargoBauen(GRID_QUELLE, "grid", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "grid"
+FUNCTION z$(a AS ARRAY OF INTEGER) AS STRING
+    RETURN JOIN$(a, ",")
+END FUNCTION
+
+' Hex, Spitze oben, Karte 6x5 in odd-r.
+DIM g AS GRID = GRID_NEW("hex", 6, 5)
+PRINT TYPEOF(g); " "; g IS GRID; " "; GRID_WIDTH(g); "x"; GRID_HEIGHT(g); " "; GRID_DIRECTION_COUNT(g)
+DIM alle AS ARRAY OF INTEGER = GRID_CELLS(g)
+PRINT "felder "; LEN(alle) \ 2; " "; alle[12]; ","; alle[13]; " "; alle[58]; ","; alle[59]
+PRINT "index "; GRID_INDEX(g, 0, 1); " "; GRID_INDEX(g, -1, 0); " "; GRID_INSIDE(g, 5, 0); " "; GRID_INSIDE(g, 6, 0); " "; GRID_INSIDE(g, -2, 4)
+' Versetzte Koordinaten in allen vier Formen.
+PRINT "odd-r "; z$(GRID_TO_OFFSET(g, -1, 3)); " "; z$(GRID_FROM_OFFSET(g, 0, 3))
+DIM ev AS GRID = GRID_NEW("hex", 0, 0, "even")
+DIM fl AS GRID = GRID_NEW(kind: "hex-flat", width: 4, height: 3)
+DIM fe AS GRID = GRID_NEW("hex-flat", 0, 0, offset: "even")
+PRINT "even-r "; z$(GRID_TO_OFFSET(ev, 0, 1)); " odd-q "; z$(GRID_TO_OFFSET(fl, 2, -1)); " even-q "; z$(GRID_TO_OFFSET(fe, 1, 0))
+PRINT "wuerfel "; z$(GRID_TO_CUBE(g, 2, -5)); " "; z$(GRID_FROM_CUBE(g, 1, 2, -3))
+' Schirm: Mitte von (0, 0) bei (100, 50), Mitte bis Ecke 20.
+GRID_SET_LAYOUT(g, 20, 100, 50)
+DIM p AS ARRAY OF FLOAT = GRID_TO_PIXEL(g, 3, 2)
+PRINT "pixel "; ROUND(p[0], 2); " "; p[1]; " "; z$(GRID_FROM_PIXEL(g, p[0], p[1])); " "; z$(GRID_FROM_PIXEL(g, 100 + 16, 50 - 8))
+PRINT "ecken "; z$(GRID_CORNERS(g, 0, 0)); " / "; z$(GRID_CORNERS(g, 0, 0, scale: 0.5))
+DIM sq AS GRID = GRID_NEW("square", 7, 5)
+GRID_SET_LAYOUT(sq, 10, 5, 5)
+PRINT "quadrat "; z$(GRID_CORNERS(sq, 0, 0)); " "; z$(GRID_CENTERS(sq, [0, 0, 1, 0, 2, 3])); " "; z$(GRID_FROM_PIXEL(sq, 14.9, 25.1))
+DIM tr AS GRID = GRID_NEW("triangle")
+GRID_SET_LAYOUT(tr, 30)
+PRINT "dreieck "; z$(GRID_CORNERS(tr, 0, 0)); " / "; z$(GRID_CORNERS(tr, 1, 0)); " "; GRID_DIRECTION_COUNT(tr)
+' Nachbarn und Abstaende.
+DIM s8 AS GRID = GRID_NEW("square8")
+PRINT "nachbar "; z$(GRID_NEIGHBOR(g, 2, 2, 0)); " "; z$(GRID_NEIGHBOR(g, 2, 2, 5)); " "; z$(GRID_NEIGHBORS(g, 0, 0)); " "; z$(GRID_NEIGHBORS(tr, 0, 0)); " "; z$(GRID_NEIGHBORS(tr, 1, 0))
+PRINT "abstand "; GRID_DISTANCE(g, 0, 0, 3, -1); " "; GRID_DISTANCE(sq, 0, 0, 3, -2); " "; GRID_DISTANCE(s8, 0, 0, 3, -2); " "; GRID_DISTANCE(tr, 0, 0, 0, 2)
+PRINT "linie "; z$(GRID_LINE(g, 0, 0, 3, 0)); " "; z$(GRID_LINE(sq, 0, 0, 2, 1)); " "; z$(GRID_LINE(s8, 0, 0, 3, 1))
+PRINT "ring "; z$(GRID_RING(ev, 0, 0, 1)); " "; LEN(GRID_RING(ev, 5, 5, 3)) \ 2; " "; LEN(GRID_RANGE(ev, 5, 5, 3)) \ 2; " "; z$(GRID_RANGE(g, 0, 0, 1))
+' Die Karte: eine Mauer mit Luecke unten.
+DIM y AS INTEGER
+FOR y = 0 TO 3
+    GRID_SET_BLOCKED(sq, 3, y)
+NEXT
+DIM w AS ARRAY OF INTEGER = GRID_PATH(sq, 0, 0, 6, 0)
+PRINT "weg "; LEN(w) \ 2; " "; GRID_PATH_COST(sq, w); " "; z$(GRID_PATH(sq, 2, 4, 4, 4))
+GRID_SET_COST(sq, 3, 4, 5)
+PRINT "teuer "; GRID_PATH_COST(sq, GRID_PATH(sq, 0, 0, 6, 0)); " "; GRID_GET_COST(sq, 3, 4); " "; GRID_GET_COST(sq, 0, 0)
+PRINT "gesperrt "; GRID_GET_BLOCKED(sq, 3, 0); " "; GRID_GET_BLOCKED(sq, 0, 0); " "; GRID_GET_BLOCKED(sq, -1, 0); " "; GRID_GET_BLOCKED(s8, 99, 99)
+GRID_SET_BLOCKED(sq, 3, 4)
+PRINT "zu "; LEN(GRID_PATH(sq, 0, 0, 6, 0)); " ziel gesperrt "; LEN(GRID_PATH(sq, 0, 0, 3, 4)); " "; LEN(GRID_PATH(sq, 0, 0, 0, 0)) \ 2
+GRID_SET_BLOCKED(sq, 3, 4, FALSE)
+PRINT "auf "; LEN(GRID_PATH(sq, 0, 0, 6, 0)) \ 2
+' Die ganze Karte auf einmal.
+DIM kosten AS ARRAY OF INTEGER
+DIM i AS INTEGER
+FOR i = 1 TO 35
+    ARRAY_PUSH(kosten, 2)
+NEXT
+GRID_SET_ALL(sq, "cost", kosten)
+DIM k AS ARRAY OF FLOAT = GRID_GET_ALL(sq, "cost")
+DIM b AS ARRAY OF BOOLEAN = GRID_GET_ALL(sq, "blocked")
+PRINT "alle "; ARRAY_SUM(k); " "; GRID_PATH_COST(sq, GRID_PATH(sq, 0, 0, 6, 0)); " "; b[3]; " "; b[4]
+DIM frei AS ARRAY OF BOOLEAN
+FOR i = 1 TO 35
+    ARRAY_PUSH(frei, FALSE)
+NEXT
+GRID_SET_ALL(sq, "blocked", frei)
+PRINT "frei "; LEN(GRID_PATH(sq, 0, 0, 6, 0)) \ 2; " "; GRID_PATH_COST(sq, GRID_PATH(sq, 0, 0, 6, 0))
+GRID_CLEAR(sq)
+PRINT "leer "; GRID_PATH_COST(sq, GRID_PATH(sq, 0, 0, 6, 0)); " "; GRID_GET_COST(sq, 3, 4)
+' Diagonalen: keine Ecke schneiden, Diagonale teurer machen.
+DIM d AS GRID = GRID_NEW("square8", 3, 3)
+PRINT "diagonal "; z$(GRID_PATH(d, 0, 0, 1, 1));
+GRID_SET_BLOCKED(d, 1, 0)
+PRINT " / "; z$(GRID_PATH(d, 0, 0, 1, 1));
+GRID_SET_BLOCKED(d, 1, 0, FALSE)
+GRID_SET_DIAGONAL_COST(d, 3)
+PRINT " / "; z$(GRID_PATH(d, 0, 0, 1, 1)); " "; GRID_PATH_COST(d, [0, 0, 1, 1])
+' Reichweite und Sicht.
+DIM h AS GRID = GRID_NEW("hex", 9, 9)
+DIM m AS ARRAY OF INTEGER = GRID_FROM_OFFSET(h, 4, 4)
+PRINT "reichweite "; LEN(GRID_REACHABLE(h, m[0], m[1], 2)) \ 2;
+GRID_SET_COST(h, m[0] + 1, m[1], 3)
+DIM rw AS ARRAY OF INTEGER = GRID_REACHABLE(h, m[0], m[1], 2)
+PRINT " "; LEN(rw) \ 2; " "; rw[0] = m[0] AND rw[1] = m[1]; " "; LEN(GRID_REACHABLE(h, m[0], m[1], 0)) \ 2
+DIM s AS GRID = GRID_NEW("square8", 11, 11)
+PRINT "sicht "; LEN(GRID_FOV(s, 5, 5, 3)) \ 2;
+FOR y = 3 TO 7
+    GRID_SET_OPAQUE(s, 6, y)
+NEXT
+DIM fov AS ARRAY OF INTEGER = GRID_FOV(s, 5, 5, 3)
+PRINT " "; LEN(fov) \ 2; " "; GRID_GET_OPAQUE(s, 6, 5); " "; GRID_GET_OPAQUE(s, 5, 5); " "; GRID_GET_OPAQUE(s, 11, 0)
+DIM sieht AS STRING = ""
+FOR i = 0 TO LEN(fov) - 1 STEP 2
+    IF fov[i + 1] = 5 THEN sieht = sieht + STR$(fov[i]) + " "
+NEXT
+PRINT "reihe 5: "; sieht
+' Fehler.
+TRY
+    DIM x AS GRID = GRID_NEW("hexagon")
+CATCH e
+    PRINT e
+END TRY
+TRY
+    DIM x2 AS GRID = GRID_NEW("hex", 5, 0)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    DIM x3 AS GRID = GRID_NEW("hex", 3, 3, "middle")
+CATCH e
+    PRINT e
+END TRY
+TRY
+    DIM x4 AS GRID = GRID_NEW("square", 10001, 2)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT GRID_RANGE(g, 0, 0, 1001)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    GRID_SET_COST(g, 9, 9, 1)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    GRID_SET_COST(g, 0, 0, -1)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    GRID_SET_BLOCKED(ev, 0, 0)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    GRID_SET_ALL(sq, "cost", [1, 2])
+CATCH e
+    PRINT e
+END TRY
+TRY
+    GRID_SET_ALL(sq, "height", [1, 2])
+CATCH e
+    PRINT e
+END TRY
+TRY
+    kosten[7] = -3
+    GRID_SET_ALL(sq, "cost", kosten)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT GRID_PATH_COST(sq, [1, 2, 3])
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT GRID_FROM_CUBE(g, 1, 1, 1)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT GRID_TO_CUBE(sq, 0, 0)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT GRID_NEIGHBOR(tr, 0, 0, 3)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    GRID_SET_LAYOUT(g, 0)
+CATCH e
+    PRINT e
+END TRY
+GRID_FREE(g)
+GRID_FREE(g)
+TRY
+    PRINT GRID_WIDTH(g)
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GRID_QUELLE = "{sammlung}/../../../rust/module/spielfeld/Cargo.toml"
+--- erwartet
+0
+GRID TRUE 6x5 6
+felder 30 0,1 3,4
+index 6 -1 TRUE FALSE TRUE
+odd-r 0,3 -1,3
+even-r 1,1 odd-q 2,0 even-q 1,1
+wuerfel 2,-5,3 1,2
+pixel 238.56 110.0 3,2 0,0
+ecken 117,40,117,60,100,70,83,60,83,40,100,30 / 109,45,109,55,100,60,91,55,91,45,100,40
+quadrat 0,0,10,0,10,10,0,10 5,5,15,5,25,35 1,2
+dreieck 0,-17,15,9,-15,9 / 0,-17,30,-17,15,9 3
+nachbar 3,2 2,3 1,0,0,1 1,0,0,1,-1,0 2,0,1,-1,0,0
+abstand 3 5 3 4
+linie 0,0,1,0,2,0,3,0 0,0,1,0,1,1,2,1 0,0,1,0,2,1,3,1
+ring 1,0,1,-1,0,-1,-1,0,-1,1,0,1 18 37 0,0,1,0,0,1
+weg 15 14.0 2,4,3,4,4,4
+teuer 18.0 5.0 1.0
+gesperrt TRUE FALSE TRUE FALSE
+zu 0 ziel gesperrt 0 1
+auf 15
+alle 70.0 28.0 TRUE FALSE
+frei 7 12.0
+leer 6.0 1.0
+diagonal 0,0,1,1 / 0,0,0,1,1,1 / 0,0,1,0,1,1 3.0
+reichweite 19 17 TRUE 1
+sicht 49 33 TRUE FALSE TRUE
+reihe 5: 5 6 4 3 2 
+GRID_NEW: unbekannte Art 'hexagon' -- erwartet hex, hex-pointy, hex-flat, square, square8 oder triangle
+GRID_NEW: width und height sind beide 0 (ohne Karte) oder beide groesser, nicht 5x0
+GRID_NEW: Versatz 'middle' -- erwartet odd oder even
+GRID_NEW: width und height muessen zwischen 0 und 10000 liegen, nicht 10001x2
+GRID_RANGE: radius muss zwischen 0 und 1000 liegen, nicht 1001
+GRID_SET_COST: das Feld (9, 9) liegt nicht auf der Karte
+GRID_SET_COST: die Kosten muessen 0 oder mehr sein, nicht -1
+GRID_SET_BLOCKED: das Raster hat keine Karte (GRID_NEW mit width und height)
+GRID_SET_ALL: 2 Werte fuer 35 Felder
+GRID_SET_ALL: unbekannte Angabe 'height' -- erwartet cost, blocked oder opaque
+GRID_SET_ALL: Element 7 ist keine Zahl >= 0
+GRID_PATH_COST: die Felderliste hat 3 Werte -- erwartet Paare (q, r)
+GRID_FROM_CUBE: Wuerfelkoordinaten (1, 1, 1) -- die Summe muss 0 sein
+GRID_TO_CUBE: nur fuer Hexfelder (hex, hex-flat), dieses Raster ist square
+GRID_NEIGHBOR: direction muss zwischen 0 und 2 liegen, nicht 3
+GRID_SET_LAYOUT: size muss groesser als 0 sein, nicht 0
+GRID_WIDTH: das GRID-Handle 0 wurde mit GRID_FREE freigegeben
+
+=== das modul meldet sich auf englisch
+' Die englischen Vorlagen kommen aus doku! (dh_modul_doku): unter
+' DHRT_LANG=en uebersetzt die Laufzeit die Meldung beim Ausgeben.
+IMPORT "helfer.dh"
+cargoBauen(GRID_QUELLE, "grid", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT INSTR(dlErr, "GRID_SET_COST: the cell (7, 1) is not on the map") >= 0
+PRINT INSTR(dlErr, "liegt nicht") < 0
+--- datei main.dh
+IMPORT "grid"
+DIM g AS GRID = GRID_NEW("square", 3, 3)
+GRID_SET_COST(g, 7, 1, 2)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GRID_QUELLE = "{sammlung}/../../../rust/module/spielfeld/Cargo.toml"
+--- umgebung
+DHRT_LANG=en
+--- erwartet
+2
+TRUE
+TRUE
