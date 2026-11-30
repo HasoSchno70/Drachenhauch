@@ -282,6 +282,26 @@ Reichweite und Sichtfeld -- ein reines Rechenmodul ohne fremde Crates.
 Das Handbuch dazu ist [Spielfelder: das Modul grid](modul-grid.md); jede
 Fassung hängt es als `drachenhauch-modul-grid.zip` an ihr Release.
 
+## Das Modul score
+
+Ein Notensatz in
+[`rust/module/score`](../rust/module/score/README.md): ein Stück als
+Notentext (`SCORE_NEW`, `SCORE_ADD`) oder Ton für Ton (`SCORE_ADD_NOTE`),
+gesetzt nach den Regeln des Notenstichs (`SCORE_LAYOUT`) und zurück als
+Zeichen der eingebauten Notenschrift, Linien und Dreiecke
+(`SCORE_GLYPHS`, `SCORE_LINES`, `SCORE_SHAPES`), dazu die Ereignisse zum
+Abspielen (`SCORE_EVENTS`). Das Modul rechnet, das Programm zeichnet und
+spielt -- wie, zeigt
+[`examples/notensatz/main.dh`](../examples/notensatz/main.dh). Noch ohne
+Paket im Release: `cargo build --release` im Ordner des Moduls.
+
+```basic
+IMPORT "score"
+DIM s AS SCORE = SCORE_NEW("time=3/4 key=G d5/4 g4/8 a b c5 | d5/4 g4 g |")
+DIM hoehe AS FLOAT = SCORE_LAYOUT(s, 60)
+DIM g AS ARRAY OF FLOAT = SCORE_GLYPHS(s)
+```
+
 ## Sicherheit
 
 Ein Modul ist Maschinencode und darf alles, was ein Programm auf dem

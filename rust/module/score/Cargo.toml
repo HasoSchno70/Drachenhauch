@@ -1,0 +1,25 @@
+[package]
+name = "score"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Music engraving for Drachenhauch: a piece as note text, laid out as glyphs, lines and triangles, and events to play (a module of its own, docs/eigene-module.md)."
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+# Kein Teil eines fremden Workspace: das Modul baut fuer sich.
+[workspace]
+
+[dependencies]
+drachenhauch_modul = { path = "../../drachenhauch_modul" }
+
+[dev-dependencies]
+# Nur fuer den Test, der die Tafel der Zeichen mit Noto Music vergleicht.
+ttf-parser = "0.25"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true

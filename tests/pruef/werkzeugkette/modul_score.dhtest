@@ -1,0 +1,203 @@
+' Das Notensatz-Modul (rust/module/score): ein eigenes Modul, das die
+' Laufzeit nicht kennt, gebaut mit cargo und geladen per IMPORT "score".
+' Notentext lesen und schreiben, Schreibweise nach der Tonart, Satz
+' (Vorzeichen-Regeln, Felder), Ereignisse, Spielkopf, Fehler, Grabstein --
+' und das Beispiel examples/notensatz, das ein Stueck zeichnet und abspielt.
+' Der Entwurf: docs/intern/entwurf-modul-notensatz.md.
+--- langsam
+
+=== notentext, satz, ereignisse und fehler
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+' Vorzeichen in G-Dur: f# zeigt keins, fn eine Aufloesung, das f danach im
+' selben Takt keins; c#5 ein Kreuz, seine uebergebundene Fortsetzung im
+' naechsten Takt keins; dort f wieder eine Aufloesung und f# ein Kreuz.
+DIM s AS SCORE = SCORE_NEW("time=3/4 key=G tempo=90 !p f#4/4 fn/8 f c#5/4~ | c#5/4 f4 f# | r/4 bb4/2 |")
+PRINT TYPEOF(s); " "; s IS SCORE
+PRINT SCORE_COUNT(s); " "; SCORE_MEASURES(s); " "; SCORE_BEATS(s); " "; SCORE_TEMPO(s)
+DIM h AS FLOAT = SCORE_LAYOUT(s, 80)
+PRINT "hoehe "; h > 4 AND h < 30
+
+FUNCTION zahl(feld AS ARRAY OF FLOAT, code AS INTEGER) AS INTEGER
+    DIM n AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(feld) - 1 STEP 5
+        IF INT(feld[i]) = code AND feld[i + 4] = 0 THEN n = n + 1
+    NEXT
+    RETURN n
+END FUNCTION
+DIM g AS ARRAY OF FLOAT = SCORE_GLYPHS(s)
+' Das Kreuz der Tonart zaehlt mit.
+PRINT "kreuze "; zahl(g, &H266F); " aufloesungen "; zahl(g, &H266E); " be "; zahl(g, &H266D)
+PRINT "koepfe "; zahl(g, &H1D158) + zahl(g, &H1D157); " schluessel "; zahl(g, &H1D11E); " pausen "; zahl(g, &H1D13D)
+DIM l AS ARRAY OF FLOAT = SCORE_LINES(s)
+DIM d AS ARRAY OF FLOAT = SCORE_SHAPES(s)
+PRINT "saetze "; LEN(g) MOD 5; " "; LEN(l) MOD 5; " "; LEN(d) MOD 6
+' Die Taktart: zwei Textzeichen
+DIM i AS INTEGER
+DIM taktart AS STRING = ""
+FOR i = 0 TO LEN(g) - 1 STEP 5
+    IF g[i + 4] = 1 THEN taktart = taktart + CHR$(INT(g[i]))
+NEXT
+PRINT "taktart "; taktart
+' Alles liegt im Blatt: 0 <= y <= Hoehe, x bis zur Breite.
+DIM drin AS BOOLEAN = TRUE
+FOR i = 0 TO LEN(l) - 1 STEP 5
+    IF l[i + 1] < 0 OR l[i + 3] > h OR l[i + 2] > 80.01 THEN drin = FALSE
+NEXT
+PRINT "im blatt "; drin
+
+DIM ev AS ARRAY OF FLOAT = SCORE_EVENTS(s)
+FOR i = 0 TO LEN(ev) - 1 STEP 5
+    PRINT "ton "; ev[i]; " "; ev[i + 1]; " "; INT(ev[i + 2]); " "; INT(ev[i + 3]); " "; INT(ev[i + 4])
+NEXT
+
+DIM c0 AS ARRAY OF FLOAT = SCORE_CURSOR(s, 0)
+DIM c1 AS ARRAY OF FLOAT = SCORE_CURSOR(s, 1.25)
+DIM c2 AS ARRAY OF FLOAT = SCORE_CURSOR(s, 8)
+PRINT "spielkopf "; LEN(c1); " "; c0[0] < c1[0] AND c1[0] < c2[0]; " "; c1[1] < c1[2]
+
+' Ton fuer Ton: in F-Dur ist 70 ein B (aus der Tonart), 66 ein Ges; eine
+' Dauer, die keinen Notenwert hat, wird zu uebergebundenen.
+DIM t AS SCORE = SCORE_NEW("key=F")
+SCORE_ADD_NOTE(t, 70, 1.5)
+SCORE_ADD_NOTE(t, 66, 0.5, TRUE)
+SCORE_ADD_NOTE(t, 66, 2.5)
+SCORE_ADD_REST(t, 0.5)
+PRINT REPLACE$(SCORE_TEXT$(t), CHR$(10), " / ")
+DIM zurueck AS SCORE = SCORE_NEW(SCORE_TEXT$(s))
+PRINT "rundweg "; SCORE_TEXT$(zurueck) = SCORE_TEXT$(s)
+' Nach einer Aenderung setzt das Modul mit der letzten Breite neu.
+SCORE_LAYOUT(t, 40)
+DIM n1 AS INTEGER = LEN(SCORE_GLYPHS(t))
+SCORE_ADD(t, "c5/4 d e f")
+PRINT "neu gesetzt "; LEN(SCORE_GLYPHS(t)) > n1; " "; SCORE_COUNT(t)
+TRY
+    SCORE_ADD(t, "g5/4 x")
+CATCH e
+    PRINT e
+END TRY
+PRINT "unveraendert "; SCORE_COUNT(t)
+DIM f AS SCORE = SCORE_LOAD("stueck.txt")
+PRINT "geladen "; SCORE_COUNT(f); " "; SCORE_MEASURES(f)
+
+TRY
+    DIM x AS SCORE = SCORE_NEW("c4/4 d |")
+CATCH e
+    PRINT e
+END TRY
+TRY
+    DIM x AS SCORE = SCORE_NEW("c4/3")
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT LEN(SCORE_GLYPHS(zurueck))
+CATCH e
+    PRINT e
+END TRY
+TRY
+    SCORE_LAYOUT(t, 5)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    SCORE_ADD_NOTE(t, 60, 0.3)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    SCORE_ADD_NOTE(t, 130, 1)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    DIM y AS SCORE = SCORE_LOAD("gibtsnicht.txt")
+CATCH e
+    PRINT LEFT$(e, INSTR(e, " ("))
+END TRY
+SCORE_FREE(s)
+TRY
+    PRINT SCORE_COUNT(s)
+CATCH e
+    PRINT e
+END TRY
+--- datei stueck.txt
+% ein Stueck aus einer Datei
+time=2/4 clef=bass
+c3/4 d | e/2 |
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+SCORE TRUE
+9 3 9.0 90.0
+hoehe TRUE
+kreuze 3 aufloesungen 2 be 1
+koepfe 8 schluessel 1 pausen 1
+saetze 0 0 0
+taktart 34
+im blatt TRUE
+ton 0.0 1.0 66 49 0
+ton 1.0 0.5 65 49 0
+ton 1.5 0.5 65 49 0
+ton 2.0 2.0 73 49 0
+ton 4.0 1.0 65 49 0
+ton 5.0 1.0 66 49 0
+ton 7.0 2.0 70 49 0
+spielkopf 3 TRUE TRUE
+time=4/4 key=F clef=treble tempo=120 / bb4/4. gb4/8~ gb4/2~ gb4/8 r/8 / 
+rundweg TRUE
+neu gesetzt TRUE 8
+SCORE_ADD: 'x' ist weder Note noch Pause -- erwartet etwa c4/4, r/8 oder |
+unveraendert 8
+geladen 3 2
+SCORE_NEW: Taktstrich in Takt 1: der Takt hat erst 2 von 4 Vierteln
+SCORE_NEW: 'c4/3': Dauer /3 -- erwartet /1 /2 /4 /8 /16 /32 oder /64
+SCORE_GLYPHS: das Stueck ist noch nicht gesetzt -- erst SCORE_LAYOUT(score, width)
+SCORE_LAYOUT: width 5 -- erwartet 10 bis 10000 Linienabstaende
+SCORE_ADD_NOTE: Dauer 0.3 Viertel laesst sich nicht in Vierundsechzigsteln schreiben
+SCORE_ADD_NOTE: Ton 130 -- erwartet MIDI 0 bis 127
+SCORE_LOAD: 'gibtsnicht.txt' laesst sich nicht lesen
+SCORE_COUNT: das SCORE-Handle 0 wurde mit SCORE_FREE freigegeben
+
+=== das beispiel setzt ein stueck und spielt es ab
+' examples/notensatz: das Modul baut `--- vorher` nach pakete/score/ im
+' Fallordner -- IMPORT sucht dort von _programm/ aus. Das Bild: Notenlinien
+' beider Systeme (die erste Zeile auf volle Breite gestreckt, die zweite
+' nicht), der Schlussstrich dick neben dem duennen, darunter leeres Papier.
+' Der Spielkopf (rot) wandert in Echtzeit und bleibt darum ungeprueft.
+--- programm ../../../examples/notensatz/main.dh
+--- vorher
+IMPORT "helfer.dh"
+MKDIR("pakete")
+MKDIR(PATHJOIN("pakete", "score"))
+cargoBauen(SCORE_QUELLE, "score", PATHJOIN(CWD$(), "pakete", "score"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- umgebung
+DHRT_FRAMES=30
+DHRT_NO_AUDIO=1
+--- enthaelt
+9 Takte, 34 Noten und Pausen, 32 Ereignisse
+--- bild
+groesse 1000 600
+950 75 #202020 +-40
+950 81 #F7F3EA +-10
+950 120 #202020 +-40
+958 92 #202020 +-40
+511 201 #202020 +-60
+514 201 #F7F3EA +-10
+519 201 #202020 +-40
+700 201 #F7F3EA +-10
+700 300 #F7F3EA +-10
