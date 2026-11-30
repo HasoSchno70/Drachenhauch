@@ -243,6 +243,36 @@ QR_SAVE_PNG(q, "code.png", scale: 8)
 PRINT QR_READ$("code.png")
 ```
 
+## Das Modul gtk
+
+[`rust/module/gtk`](../rust/module/gtk/README.md) bringt Fenster mit GTK 3:
+Kisten, Raster und Reiter, die üblichen Widgets, Menüs mit Tastenkürzeln,
+Meldungsdialog und die Dateiwahl des Systems, jede Eigenschaft von GTK
+(`GTK_SET_PROPERTY`), Oberflächen aus Glade oder Cambalache
+(`GTK_BUILDER`) und CSS. Signale tragen ein Kennwort: `GTK_MAIN` ruft für
+jedes eine Funktion des Programms, `GTK_ITERATE` macht sie zu Ereignissen
+für die eigene Schleife (auch neben `SCREEN`). Das Modul lädt GTK erst beim
+Start -- unter Linux hat das System es, unter macOS Homebrew, unter Windows
+liegt es in einem Ordner neben dem Modul (`gtk3/bin`) oder in
+`DHRT_GTK_PATH`. Beispiele: `examples/223_gtk_modul.dh`,
+`examples/224_gtk_notizen.dh`; wofür sich GTK neben der eigenen gui lohnt,
+steht im [Entwurf](intern/entwurf-modul-gtk.md).
+
+```basic
+IMPORT "gtk"
+IF NOT GTK_INIT() THEN END
+DIM f AS GTKWIDGET = GTK_WINDOW("Hallo", 320, 120)
+DIM k AS GTKWIDGET = GTK_BUTTON("_Klick")
+GTK_ADD(f, k)
+GTK_CONNECT(k, "clicked", "knopf")
+GTK_SHOW(f)
+FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
+    PRINT tag; " "; signal
+    RETURN FALSE
+END FUNCTION
+GTK_MAIN(beiSignal)
+```
+
 ## Sicherheit
 
 Ein Modul ist Maschinencode und darf alles, was ein Programm auf dem

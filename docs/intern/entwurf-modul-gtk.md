@@ -8,6 +8,68 @@ Grundlage sind Schnittstelle 2 ([eigene-module.md](../eigene-module.md),
 mit GTK 3 ([entwurf-gui-wie-gtk.md](entwurf-gui-wie-gtk.md)). Heute geht GTK
 nur über FFI ([`examples/207_gtk.dh`](../../examples/207_gtk.dh)).
 
+**Stufe 1 ist gebaut** (2026-11-30, mit GTK 3): das Modul `gtk` 1.0 mit 61
+Befehlen und zwei Handle-Typen (`GTKWIDGET`, `GTKBUILDER`), Befehle und
+Beispiele im [README](../../rust/module/gtk/README.md), Handbuch
+[eigene-module.md](../eigene-module.md#das-modul-gtk), Beispiele
+[`223_gtk_modul.dh`](../../examples/223_gtk_modul.dh) (beide Schleifen) und
+[`224_gtk_notizen.dh`](../../examples/224_gtk_notizen.dh) (Menü,
+Textbereich, Dateiwahl, Glade-Dialog, CSS), Prüfsammlung
+[`modul_gtk.dhtest`](../../tests/pruef/werkzeugkette/modul_gtk.dhtest)
+(grün unter Windows mit dem GTK aus Inkscape und unter Linux mit WSLg und
+mit `xvfb-run`; ohne GTK überspringt sich der Fall mit Fenstern). Release
+und Modul-Probe bauen es wie `qr` (`modul_gtk`). Gegen den Plan unten wich
+ab:
+
+- **Namen nach [builtins-namen.md](../builtins-namen.md)**: `GTK_GET_TEXT$`
+  statt `GTK_TEXT$`, `GTK_BUTTON_CLICK`, `GTK_GET_WIDTH`, `GTK_BUILDER_GET`
+  statt `GTK_OBJECT`, `GTK_SET_PROPERTY` und vier Leser
+  (`GTK_GET_PROPERTY$`, `_INT`, `_FLOAT`, `_BOOL`) statt `GTK_SET`/`GTK_GET`.
+  Werte haben je Sorte einen festen Typ: `GTK_GET_VALUE` (FLOAT: Regler,
+  Drehfeld, Fortschritt), `GTK_GET_CHECKED` (BOOLEAN), `GTK_GET_SELECTED`
+  (INTEGER: Klappliste, Reiter) -- eine Stelle als FLOAT taugte nicht als
+  Index.
+- **Die Art eines Widgets kommt aus seinem GType** (`g_type_is_a`, Unterart
+  vor Eltern: Drehfeld vor Eingabefeld, Kästchen vor Knopf), nicht aus dem
+  Befehl, der es anlegte -- so gehen Widgets aus einer Oberflächendatei wie
+  selbst angelegte, und `GTK_GET_TYPE$` nennt den Typ.
+- **Signale aus Glade:** `GTK_BUILDER` verbindet jedes `<signal
+  handler="x">` mit dem Kennwort `x` (`gtk_builder_connect_signals_full`).
+- **Fenster zählen**, wenn das Modul sie anlegt oder `GTK_BUILDER_GET` sie
+  holt; Dialoge (`GtkDialog`) nie -- ein verborgener Dialog aus einer
+  Oberfläche hielte `GTK_MAIN` sonst ewig offen.
+- **Suche nach GTK:** `GTK_INIT` mit Ordner oder `DHRT_GTK_PATH` sucht nur
+  dort (so prüft der Test „ohne GTK“ auch auf einem Linux mit GTK); sonst
+  neben dem Modul in `gtk3/bin` (dort läge eine mitgegebene Laufzeit), dann
+  im Suchweg des Systems, unter macOS in Homebrew. Die Krücke der Probe
+  (Inkscape) ist weg; der Test nimmt Inkscape selbst, wenn es da ist.
+- Ein unbekanntes Signal prüft das Modul vorher (`g_signal_parse_name`) --
+  sonst meldete GLib zusätzlich `CRITICAL` auf stderr.
+
+Gefunden beim Bauen:
+
+- **Unter Windows bricht GTK den Prozess ab** („Bail out!“), sobald es ein
+  SVG-Sinnbild braucht (das Häkchen eines Kästchens): GTK lädt dafür selbst
+  einen Bildlader aus `lib/gdk-pixbuf-2.0`, und der findet `librsvg` nicht,
+  weil der GTK-Ordner nicht im DLL-Suchweg steht. Das eigene Laden mit
+  `LOAD_WITH_ALTERED_SEARCH_PATH` reicht dafür nicht; das Modul setzt den
+  Ordner vorher mit `SetDllDirectoryW`. Die Probe sah das nicht, weil sie
+  kein Kästchen hatte.
+- **Was GTK beim Zerstören abräumt, ist danach leer**: der Text eines
+  Menüpunkts gehört seinem Kind, und das ist mit dem Fenster weg
+  (`GTK_GET_TEXT$` liefert ""); eine Beschriftung behält ihren Text.
+  Das Handle bleibt gültig, kein Absturz.
+- `notify::value` gibt es an einem Regler nicht (der Wert liegt in seinem
+  `GtkAdjustment`); `value-changed` nehmen. `notify::<eigenschaft>` geht für
+  jede echte Eigenschaft des Widgets.
+- Meldungen des Moduls stehen deutsch und englisch in `doku!`; englisch
+  erscheinen sie wie jede Meldung nur ungefangen -- im `CATCH` bleibt der
+  Text deutsch.
+
+Offen nach Stufe 1: macOS (nicht ausprobiert), die Windows-Laufzeit als
+Paket, ein Eintrag im Paketverzeichnis (erst wenn ein Release das ZIP
+trägt), und die Punkte 2 bis 5 der Reihenfolge.
+
 ## Ergebnis in Kürze
 
 - **Es geht, und zwar mit der Schnittstelle, wie sie ist.** Fenster, Knopf,
@@ -94,7 +156,7 @@ GTK_ITERATE()       arbeitet ab, was ansteht (hoechstens 1000 Schritte), und
 ```
 
 Ein Signal, das ausgelöst wird, während kein `GTK_MAIN` läuft (auch eines,
-das ein Befehl des Programms selbst auslöst, `GTK_CLICK` oder
+das ein Befehl des Programms selbst auslöst, `GTK_BUTTON_CLICK` oder
 `GTK_SET_TEXT` → `changed`), wird immer ein Ereignis. Die Wahl liegt also
 beim Programm, nicht bei jedem Signal.
 
@@ -112,7 +174,7 @@ changed` eines Reglers) liest das Programm danach über eine Abfrage.
 | echte Mausklicks (3 Klicks über `SendInput`) | 3 von 3 gerufen | 3 von 3 als Ereignis |
 | raylib-Fenster daneben | steht still (kein `FLIP`), gilt aber nach > 5 s **nicht** als „reagiert nicht“ (`IsHungAppWindow` FALSE) -- GDK holt alle Nachrichten des Fadens ab | läuft weiter: 660 Bilder in 11,0 s (60/s); 3 Klicks ins raylib-Fenster kommen als `MOUSE_HIT` an |
 | GTK-Fenster an der Titelleiste ziehen | -- | die Schleife steht für die ganze Dauer (2507 ms gezogen, längste Lücke 2515 ms): Windows zieht in einer eigenen Schleife |
-| Signal im Rückruf (`GTK_CLICK` im Handler) | angestellt, nach dem Rückruf gerufen | ein Ereignis wie jedes |
+| Signal im Rückruf (`GTK_BUTTON_CLICK` im Handler) | angestellt, nach dem Rückruf gerufen | ein Ereignis wie jedes |
 | Fehler im Handler | beendet `GTK_MAIN`, kommt als Fehler des Befehls, `TRY` fängt ihn | ein gewöhnlicher Fehler im Programm |
 | Maschinencode | `GTK_MAIN` hat einen `FUNCREF`-Parameter, läuft also nie in einem Maschinencode-Bereich | `GTK_ITERATE` ruft keinen Drachenhauch-Code |
 | `GTK_INIT` | 400--425 ms (drei Läufe, 45 DLLs aus `Program Files`); das erste Fenster ist nach 75--80 ms zu sehen | |
@@ -148,7 +210,7 @@ Laufzeit war ohne Grafik).
 GTK kennt seine Vererbung selbst; im Programm genügt ein Typ, und
 `GTK_ADD` fragt, ob der Behälter Kinder nimmt. Das Modul hält eine eigene
 Referenz (`g_object_ref_sink`): ein Widget eines geschlossenen Fensters lässt
-sich weiter fragen (`GTK_TEXT$` einer Beschriftung liefert ihren Text), nur
+sich weiter fragen (`GTK_GET_TEXT$` einer Beschriftung liefert ihren Text), nur
 nicht mehr anzeigen. `GTK_FREE` zerstört das Widget und gibt die Referenz
 ab; danach meldet die Laufzeit den Grabstein wie bei jedem Handle
 („das GTKWIDGET-Handle 0 wurde mit GTK_FREE freigegeben“).
@@ -331,7 +393,7 @@ nicht, wandert nur dann in die gui, wenn es auch ohne GTK gebraucht wird.
 
 ## Reihenfolge
 
-1. **Stufe 1, Modul `gtk` 1.0** (Linux und Windows): die Befehle oben,
+1. **Stufe 1, Modul `gtk` 1.0** (gebaut, siehe oben): die Befehle oben,
    `GTK_BUILDER`, `GTK_SET`/`GTK_GET…`, Formular-Widgets, Menüs,
    Dateiwahl, CSS; Hilfe über `doku!` deutsch und englisch; ein Fall in
    `tests/pruef/werkzeugkette/` wie `modul_qr.dhtest` (bauen, `--check` des
@@ -346,7 +408,7 @@ nicht, wandert nur dann in die gui, wenn es auch ohne GTK gebraucht wird.
 5. Danach je nach Bedarf: `GtkTreeView`, WebKitGTK als eigenes Modul, ein
    `gtk4` mit denselben Befehlen.
 
-## Die Probe ausprobieren
+## Ausprobieren
 
 ```text
 cd rust/module/gtk
@@ -356,13 +418,15 @@ cd ..\..\..\examples
 dhrt run 223_gtk_modul.dh                    GTK_MAIN, von Hand bedienen
 dhrt run 223_gtk_modul.dh -- --probe         drueckt sich selbst
 dhrt run 223_gtk_modul.dh -- --schleife      raylib-Fenster daneben
+dhrt run 224_gtk_notizen.dh                  die Anwendung
 ```
 
-Unter Windows sucht die Probe GTK im Ordner, den `GTK_INIT` als Argument bekommt, `DHRT_GTK_PATH`, im
-Suchweg des Systems und zuletzt im Ordner von Inkscape -- der letzte Ort ist
-eine Krücke der Probe und fällt in Stufe 1 weg.
+Unter Windows muss GTK dafür im Suchweg stehen, neben dem Modul in
+`gtk3/bin` liegen oder über `DHRT_GTK_PATH` genannt sein (zum Ausprobieren
+etwa der Ordner `bin` von Inkscape).
 
-Ausgabe von `--probe` (Windows und Linux gleich, bis auf die Fassung):
+Ausgabe von `223_gtk_modul.dh -- --probe` (Windows und Linux gleich, bis auf
+die Fassung):
 
 ```text
 GTK 3.24.51
@@ -376,6 +440,7 @@ Gruesse: 2
 - Woher die Windows-Laufzeit kommt (MSYS2 im Workflow oder gvsbuild) und
   ob sie überhaupt als Paket angeboten wird -- eine Entscheidung des
   Projekts, weil damit Lizenzpflichten für fremde Bibliotheken kommen.
-- macOS: auf einem Mac ausprobieren, bevor Stufe 1 es verspricht.
-- GTK 3 oder gleich GTK 4 für Stufe 1: der Entwurf empfiehlt GTK 3 und hält
-  den Weg zu GTK 4 offen.
+- macOS: auf einem Mac ausprobieren; bis dahin verspricht das Modul dort
+  nichts.
+- Entschieden (2026-11-30): Stufe 1 mit GTK 3; der Weg zu GTK 4 bleibt
+  offen.
