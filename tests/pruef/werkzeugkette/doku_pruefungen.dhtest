@@ -160,10 +160,12 @@ CLAUDE.md: rueckgabe 0
 
 === die namenspruefung schlaegt an
 ' Gegenprobe: ein erfundener Befehl faellt auf, ein Schluesselwort nicht.
+' Befehle eigener Module (rust/module/*, befehl!) gelten als bekannt, ein
+' Tippfehler darin nicht.
 IMPORT "helfer.dh"
 DIM fall AS STRING : fall = CWD$()
 MKDIR("probe")
-WRITEALL("probe/probe.md", "Mit `GIBTSNICHT_XY(1)` und `PRINT(1)` und `ABS(x)`." + CHR$(10))
+WRITEALL("probe/probe.md", "Mit `GIBTSNICHT_XY(1)` und `PRINT(1)` und `ABS(x)`, `GRID_PATH(g)` und `GRID_PAHT(g)`." + CHR$(10))
 CHDIR(ARG$(0))
 dlStarten(["pruef", "namen", fall + "/probe"])
 DIM alles AS STRING : alles = dlAus + dlErr
@@ -171,6 +173,8 @@ DIM befunde AS STRING : befunde = MID$(alles, INSTR(alles, "Befund"))
 PRINT "rueckgabe "; dlCode
 PRINT "erfundener befehl gemeldet "; (INSTR(alles, "GIBTSNICHT_XY") >= 0)
 PRINT "print nicht gemeldet "; (INSTR(befunde, "PRINT") < 0)
+PRINT "modulbefehl nicht gemeldet "; (INSTR(befunde, "GRID_PATH") < 0)
+PRINT "tippfehler im modul gemeldet "; (INSTR(befunde, "GRID_PAHT") >= 0)
 --- argumente
 {sammlung}/../../..
 --- datei helfer.dh
@@ -179,6 +183,8 @@ IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 rueckgabe 1
 erfundener befehl gemeldet TRUE
 print nicht gemeldet TRUE
+modulbefehl nicht gemeldet TRUE
+tippfehler im modul gemeldet TRUE
 
 === parameternamen in befehlstabellen wie im index
 ' Seit Builtins benannte Argumente nehmen, sind die Namen Schnittstelle: eine

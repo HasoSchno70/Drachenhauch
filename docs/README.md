@@ -108,6 +108,7 @@ entworfen, empfohlen; entschieden ist nichts davon.
 
 - **[Pakete](pakete.md)** — `dhrt paket hole github:nutzer/repo@stand`: Bibliotheken holen, festhalten und teilen; `dhrt paket suche` im Verzeichnis der Pakete
 - **[Eigene Module in Rust](eigene-module.md)** — Befehle und Handle-Typen als Bibliothek, die `IMPORT` lädt, ohne dhrt neu zu bauen
+- **[Spielfelder: das Modul grid](modul-grid.md)** — Hexfelder, Quadrate und Dreiecke: Koordinaten, Pixel, Linie, Ring, Wegsuche mit Kosten, Reichweite, Sichtfeld (ein eigenes Modul)
 - **[Die Werkzeuge um die Sprache](werkzeuge.md)** — `dhrt --version`, `dhrt test` (Prüfprogramme laufen lassen), `dhrt fmt` (einheitlich schreiben), `dhrt --check`, `dhrt doku referenz` (Referenz aus dem Quelltext)
 - **[IDE](ide.md)** — die Entwicklungsumgebung, geschrieben in Drachenhauch: Reiter, Projektbaum, Debugger, Profil, Suche im Projekt, Umbauten
 - **[Plugins der IDE](ide-plugins.md)** — eigene Befehle, Leisten, Ereignisse und Code-Hilfen als eigenes Programm
@@ -144,6 +145,7 @@ Arbeitsnotizen, keine Anwender-Doku — sie erklären, warum etwas so ist, wie e
 - **[Entwurf: Maschinencode](intern/entwurf-maschinencode.md)** — wie Drachenhauch als übersetzte Sprache richtig schnell wird: getypte Zwischenstufe, getypte VM, dann Cranelift-JIT mit der VM als Referenz
 - **[Entwurf: zwei neue Bücher](intern/entwurf-buecher.md)** — „Kleine Wunder“ (die Sprache an Programmen mit Wow) und „Fenster, Formulare, Daten“ (Anwendungen mit IDE und Studio an einer Mediathek): Gliederung Kapitel für Kapitel, Übungen, Bilder per Skript, Aufwand
 - **[Entwurf: Modul-Schnittstelle 2](intern/entwurf-module-2.md)** — wie die Schnittstelle verträglich wächst: Ereignisse, Rückrufe, Felder, Hilfe im Editor
+- **[Entwurf: das Modul grid](intern/entwurf-modul-spielfeld.md)** — Spielfelder als eigenes Modul: ein Handle für alle Rasterarten, axiale Koordinaten, Felderlisten als Paare, Regeln für Wege und Sicht; gebaut als `rust/module/spielfeld`
 - **[Entwurf: eigene Module](intern/entwurf-module.md)** — Module in Rust ohne eigenen Bau: C-Schnittstelle, Handles in der Laufzeit, Laden beim IMPORT; gebaut als `drachenhauch_modul`
 - **[Entwurf: Pakete](intern/entwurf-pakete.md)** — Bibliotheken holen und teilen ohne eigenen Server: Quellen, Ablage im Projekt, Sperrdatei mit Prüfsumme; gebaut als `dhrt paket`
 - **[Entwurf: Fremde Bibliotheken](intern/entwurf-ffi.md)** — `DECLARE FUNCTION … LIB` wie in VB6/FreeBASIC: Typen, Laden, Aufruf über Cranelift, Structs über BUFFER, was heikel bleibt; gebaut samt Rückrufen, Struct-Lage und variabler Argumentzahl
