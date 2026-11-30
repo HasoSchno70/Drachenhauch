@@ -1,0 +1,12 @@
+' Chapter 20, what can go wrong: a typo in the announced method.
+CLASS Effect
+    ABSTRACT FUNCTION spawn() AS INTEGER
+END CLASS
+
+CLASS Sparks EXTENDS Effect
+    FUNCTION spawns() AS INTEGER
+        RETURN 1
+    END FUNCTION
+END CLASS
+
+DIM f AS Sparks : f = NEW Sparks()

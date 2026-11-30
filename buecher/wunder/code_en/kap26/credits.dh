@@ -1,0 +1,42 @@
+' Chapter 26 -- the last scene, included as the namespace credits:
+' lines that drift slowly upwards, like at the end of a film.
+
+CONST WIDTH = 800
+CONST HEIGHT = 500
+
+DIM rows AS ARRAY OF STRING
+
+SUB prepare()
+    rows = ["Little Wonders", "", "Music", "AUDIO_NOTE, eight bars", _
+              "", _
+              "Sparks and stars", "two arrays and a SIN", "", _
+              "Mountains", "FBM and MESH_HEIGHTMAP", "", _
+              "Forest", "900 trees, one MODEL_INSTANCED", "", _
+              "Glow", "a shader from Chapter 15", "", "", _
+              "Programmed by you.", "", "Thanks for watching!"]
+END SUB
+
+' One frame of the scene; t is the seconds since it began.
+SUB draw(t AS FLOAT)
+    CLS(RGB(8, 8, 16))
+    TEXT_SIZE(24)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(rows) - 1
+        ' Each line 36 pixels below the previous one, all moving 40
+        ' pixels per
+        ' second upwards.
+        DIM y AS FLOAT : y = HEIGHT + i * 36 - t * 40
+        IF y > -40 AND y < HEIGHT THEN
+            ' Headings warm, the lines below them pale.
+            DIM colour AS INTEGER : colour = RGBA(255, 255, 255, 170)
+            IF i = 0 THEN
+                colour = RGB(255, 200, 120)
+            ELSEIF rows[i - 1] = "" THEN
+                colour = RGB(255, 200, 120)
+            END IF
+            DIM x AS FLOAT : x = (WIDTH - TEXT_WIDTH(rows[i])) / 2
+            TEXT(x, y, rows[i], colour)
+        END IF
+    NEXT
+    TEXT_SIZE(16)
+END SUB

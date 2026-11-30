@@ -1,0 +1,63 @@
+' Chapter 26 -- the demo's music, included as the namespace music:
+' eight bars that repeat. Drum and hiss keep the beat,
+' a soft pad carries the chords, and above it a melody.
+IMPORT "audio"
+
+' A beat lasts 600 ms -- a hundred beats per minute.
+CONST BEAT = 600
+CONST BARS = 8
+
+' The frequency of a note, counted in semitones above the A (440 Hz).
+PRIVATE FUNCTION tone(semitones AS INTEGER) AS FLOAT
+    RETURN 440 * 2 ^ (semitones / 12)
+END FUNCTION
+
+' How long the piece is, in seconds -- for the scenes next door.
+FUNCTION duration() AS FLOAT
+    RETURN BARS * 4 * BEAT / 1000
+END FUNCTION
+
+FUNCTION piece() AS SOUND
+    DIM s AS SOUND : s = AUDIO_SOUND_NEW(BARS * 4 * BEAT)
+    DIM drum AS SOUND
+    drum = AUDIO_NOTE("sine", 110, 40, 1, 140, 0, 60, 1, _
+                         0, 0, 0, -24)
+    DIM hiss AS SOUND
+    hiss = AUDIO_NOTE("noise", 1, 10, 1, 30, 0, 20, 0.2)
+    ' One chord per bar: A minor, F, C, G -- as semitones below the A.
+    DIM basis AS ARRAY OF INTEGER : basis = [-12, -16, -9, -14]
+    ' The melody, one note per beat, counted above the A; -99 is a rest.
+    DIM song AS ARRAY OF INTEGER
+    song = [0, 3, 7, 5, 3, -99, 0, -2, _
+            -4, -99, 0, 3, 5, 3, -2, -99, _
+            3, 7, 10, 8, 7, -99, 3, 5, _
+            7, 5, 3, 0, -2, -99, -99, -99]
+    DIM t AS INTEGER
+    FOR t = 0 TO BARS - 1
+        DIM onset AS INTEGER : onset = t * 4 * BEAT
+        ' The pad: root and fifth, for a whole bar.
+        DIM g AS INTEGER : g = basis[t MOD 4]
+        DIM pad AS SOUND
+        pad = AUDIO_NOTE("triangle", tone(g), 4 * BEAT, 300, 400, _
+                             0.6, 600, 0.15)
+        AUDIO_SOUND_MIX(s, pad, onset)
+        DIM fifth AS SOUND
+        fifth = AUDIO_NOTE("triangle", tone(g + 7), 4 * BEAT, 300, _
+                            400, 0.6, 600, 0.1)
+        AUDIO_SOUND_MIX(s, fifth, onset)
+        DIM k AS INTEGER
+        FOR k = 0 TO 3
+            DIM now AS INTEGER : now = onset + k * BEAT
+            IF k MOD 2 = 0 THEN AUDIO_SOUND_MIX(s, drum, now, 0.5)
+            AUDIO_SOUND_MIX(s, hiss, now + BEAT \ 2, 0.3)
+            DIM m AS INTEGER : m = song[(t * 4 + k) MOD LEN(song)]
+            IF m > -99 THEN
+                DIM note AS SOUND
+                note = AUDIO_NOTE("sine", tone(m), BEAT, 10, 200, _
+                                  0.5, 250, 0.25, 0.004, 5)
+                AUDIO_SOUND_MIX(s, note, now)
+            END IF
+        NEXT
+    NEXT
+    RETURN s
+END FUNCTION

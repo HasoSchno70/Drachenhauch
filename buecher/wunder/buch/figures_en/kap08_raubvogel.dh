@@ -1,0 +1,3 @@
+' Bild fuer Kapitel 8, Erfinden: ein Raubvogel jagt den Schwarm.
+RANDOMIZE(3)
+IMPORT "../../code_en/loesungen/kap08_bird_of_prey.dh"

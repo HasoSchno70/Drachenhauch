@@ -1,0 +1,6 @@
+' Chapter 26, what can go wrong: a scene that uses a constant of the
+' main program. Included with AS, it does not see it.
+CONST WIDTH = 800
+IMPORT "error_scene.dh" AS scene
+SCREEN(WIDTH, 500, "Namespace")
+scene.draw()

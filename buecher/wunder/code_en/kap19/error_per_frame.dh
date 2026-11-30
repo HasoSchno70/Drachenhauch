@@ -1,0 +1,18 @@
+' Chapter 19, what can go wrong: smoothed per frame instead of by
+' time. For half a second a value follows 1 -- at 30, 60 and
+' 144 frames per second.
+DIM fps AS INTEGER
+FOR EACH fps IN [30, 60, 144]
+    DIM per_frame AS FLOAT
+    DIM by_time AS FLOAT
+    ' How far the value gets per frame if it is to cover two thirds
+    ' of the distance in 0.25 s.
+    DIM portion AS FLOAT : portion = 1 - EXP(-(1 / fps) / 0.25)
+    DIM picture AS INTEGER
+    FOR picture = 1 TO fps \ 2
+        per_frame = per_frame + (1 - per_frame) * 0.1
+        by_time = by_time + (1 - by_time) * portion
+    NEXT
+    PRINT fps; " frames/s: per frame "; FORMAT$(per_frame, "%.2f"); _
+          ", by time "; FORMAT$(by_time, "%.2f")
+NEXT

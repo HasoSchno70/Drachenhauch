@@ -1,0 +1,116 @@
+' Solution to Chapter 6, Invent: each cell remembers how many
+' generations it has been alive and is coloured by that -- young cells
+' glow yellow, old ones turn deep blue.
+' The new parts are marked between >>> and <<<.
+CONST B = 80
+CONST H = 50
+CONST CELL = 10
+CONST TICK = 0.1
+
+DIM now[1 TO B, 1 TO H] AS INTEGER
+DIM after[1 TO B, 1 TO H] AS INTEGER
+
+' >>> neu
+' The arrays now hold the age: 0 dead, 1 just born, 2 means ...
+' alive for two generations. For the rules, all that counts is: is it
+' alive?
+FUNCTION alive(x AS INTEGER, y AS INTEGER) AS INTEGER
+    IF x < 1 OR x > B OR y < 1 OR y > H THEN RETURN 0
+    RETURN IIF(now[x, y] > 0, 1, 0)
+END FUNCTION
+' <<< neu
+
+' How many of the eight neighbours are alive?
+FUNCTION neighbours(x AS INTEGER, y AS INTEGER) AS INTEGER
+    DIM n AS INTEGER : n = 0
+    DIM dx AS INTEGER
+    DIM dy AS INTEGER
+    FOR dy = -1 TO 1
+        FOR dx = -1 TO 1
+            n = n + alive(x + dx, y + dy)
+        NEXT
+    NEXT
+    ' The loop has counted the cell itself as well.
+    ' >>> neu
+    RETURN n - alive(x, y)
+    ' <<< neu
+END FUNCTION
+
+' One generation: every cell by the rules into the SECOND array.
+SUB advance()
+    DIM x AS INTEGER
+    DIM y AS INTEGER
+    FOR y = 1 TO H
+        FOR x = 1 TO B
+            DIM n AS INTEGER : n = neighbours(x, y)
+            ' >>> neu
+            IF now[x, y] > 0 THEN
+                ' A cell that survives gets one generation older.
+                after[x, y] = IIF(n = 2 OR n = 3, now[x, y] + 1, 0)
+            ELSE
+                ' A cell that is born is one generation old.
+                after[x, y] = IIF(n = 3, 1, 0)
+            END IF
+            ' <<< neu
+        NEXT
+    NEXT
+    ' Swap: from now on the new array is the current one.
+    DIM t AS ARRAY OF INTEGER : t = now
+    now = after
+    after = t
+END SUB
+
+SUB draw()
+    CLS(RGB(10, 14, 24))
+    DIM x AS INTEGER
+    DIM y AS INTEGER
+    FOR y = 1 TO H
+        FOR x = 1 TO B
+            IF now[x, y] > 0 THEN
+                DIM px AS INTEGER : px = (x - 1) * CELL
+                DIM py AS INTEGER : py = (y - 1) * CELL
+                ' >>> neu
+                ' Hue 60 (yellow) to 240 (blue) over 30 generations.
+                DIM tone AS INTEGER : tone = 60 + MIN(now[x, y], 30) * 6
+                DIM colour AS INTEGER : colour = HSV(tone, 0.7, 1.0)
+                ' <<< neu
+                DIM ex AS INTEGER : ex = px + CELL - 1
+                DIM ey AS INTEGER : ey = py + CELL - 1
+                BOX(px + 1, py + 1, ex, ey, colour)
+            END IF
+        NEXT
+    NEXT
+    TEXT(8, 8, "Generation " + STR$(generation), RGB(200, 210, 230))
+    FLIP()
+END SUB
+
+' About every fourth cell is alive at the start.
+SUB randomise()
+    DIM x AS INTEGER
+    DIM y AS INTEGER
+    FOR y = 1 TO H
+        FOR x = 1 TO B
+            now[x, y] = IIF(RND() < 0.25, 1, 0)
+        NEXT
+    NEXT
+    generation = 0
+END SUB
+
+DIM generation AS INTEGER
+DIM pause AS BOOLEAN
+randomise()
+SCREEN(B * CELL, H * CELL, "Game of Life")
+DIM clock AS FLOAT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    IF KEY_HIT(KEY_R) THEN randomise()
+    IF KEY_HIT(KEY_SPACE) THEN pause = NOT pause
+    clock = clock + DELTA()
+    IF clock >= TICK THEN
+        IF NOT pause THEN
+            advance()
+            generation = generation + 1
+        END IF
+        clock = clock - TICK
+    END IF
+    draw()
+WEND

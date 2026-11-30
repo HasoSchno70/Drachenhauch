@@ -1,0 +1,61 @@
+' Solution to Chapter 1, Extend 2: while the space bar is held
+' down, we fly six times as fast -- speeding up and slowing down gently.
+' The new parts are marked between >>> and <<<.
+CONST AMOUNT = 400
+CONST FOCAL_LENGTH = 300.0
+CONST DEPTH = 1000
+CONST SPEED = 250.0
+
+DIM sx[AMOUNT] AS FLOAT
+DIM sy[AMOUNT] AS FLOAT
+DIM sz[AMOUNT] AS FLOAT
+
+' A star at a random place, z of your choice.
+SUB newStar(i AS INTEGER, z AS FLOAT)
+    sx[i] = RANDINT(-400, 400)
+    sy[i] = RANDINT(-250, 250)
+    sz[i] = z
+END SUB
+
+DIM i AS INTEGER
+FOR i = 0 TO AMOUNT - 1
+    newStar(i, RANDINT(1, DEPTH))
+NEXT
+
+SCREEN(800, 500, "Starflight")
+' >>> neu
+DIM flight AS FLOAT : flight = SPEED
+' <<< neu
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM dt AS FLOAT : dt = DELTA()
+    ' >>> neu
+    ' The target jumps; flight follows it in about half a second.
+    ' (flight, not speed: that would be the same name as CONST SPEED.)
+    DIM target AS FLOAT : target = SPEED
+    IF KEY_DOWN(KEY_SPACE) THEN target = SPEED * 6
+    flight = flight + (target - flight) * MIN(1.0, 4 * dt)
+    ' <<< neu
+    CLS(RGB(0, 0, 0))
+    FOR i = 0 TO AMOUNT - 1
+        ' >>> neu
+        sz[i] = sz[i] - flight * dt
+        ' <<< neu
+        IF sz[i] < 1 THEN newStar(i, sz[i] + DEPTH)
+        DIM px AS FLOAT : px = 400 + sx[i] * FOCAL_LENGTH / sz[i]
+        DIM py AS FLOAT : py = 250 + sy[i] * FOCAL_LENGTH / sz[i]
+        ' Near means: small z. nearness is 0 at the very back, 1 at the
+        ' very front.
+        DIM nearness AS FLOAT : nearness = 1 - sz[i] / DEPTH
+        DIM bright AS INTEGER : bright = INT(60 + nearness * 195)
+        ' The tail reaches back to where the star was a short
+        ' moment ago: the same calculation with a larger z.
+        ' >>> neu
+        DIM hz AS FLOAT : hz = sz[i] + flight * 0.15
+        ' <<< neu
+        DIM hx AS FLOAT : hx = 400 + sx[i] * FOCAL_LENGTH / hz
+        DIM hy AS FLOAT : hy = 250 + sy[i] * FOCAL_LENGTH / hz
+        LINEW(hx, hy, px, py, 0.5 + nearness * 3, RGB(bright, bright, _
+            bright))
+    NEXT
+    FLIP()
+WEND

@@ -22,10 +22,11 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 
 const HERE = __dirname;
-const CODE = path.join(HERE, "..", "code");
-const DHRT = process.argv[2] || path.join(HERE, "..", "..", "..", "rust",
-  "drachenhauch_runtime", "target", "release",
-  process.platform === "win32" ? "dhrt.exe" : "dhrt");
+// Aufruf auch mit --lang en (sprache.js): die englische Ausgabe des Buchs,
+// gegen die Programme unter code_en/ und dhrt auf Englisch.
+const SP = require("./sprache")({});
+const CODE = SP.code;
+const DHRT = SP.dhrt;
 
 const bloecke = [];
 let datei = "";
@@ -38,7 +39,7 @@ const H = new Proxy({
 const flach = (a, acc) => { for (const x of a) Array.isArray(x) ? flach(x, acc) : acc.push(x); return acc; };
 for (const f of fs.readdirSync(path.join(HERE, "content")).filter((n) => n.endsWith(".js")).sort()) {
   datei = f;
-  flach(require(path.join(HERE, "content", f))(H), []);
+  flach(require(path.join(HERE, "content", f))(require("./sprache")(H).H), []);
 }
 
 function suchen(ordner, name) {
@@ -63,11 +64,11 @@ for (const b of bloecke) {
     console.log(`--- ${b.datei}: ${m[1]} liegt nicht unter code/`);
     continue;
   }
-  const r = spawnSync(DHRT, ["run", path.basename(quelle)], { cwd: path.dirname(quelle), encoding: "utf8" });
+  const r = spawnSync(DHRT, ["run", path.basename(quelle)], { cwd: path.dirname(quelle), encoding: "utf8", env: { ...process.env, DHRT_LANG: SP.lang } });
   const ist = ((r.stdout || "") + "\n" + (r.stderr || "")).replace(/\r/g, "").split("\n").map((z) => z.trim());
   // Ohne Bildschirm (CI) bricht ein Fensterprogramm schon bei SCREEN ab --
   // dann ist ueber seine Meldung nichts zu sagen.
-  if (ist.some((z) => z.includes("Kein Fenster moeglich"))) { geprueft--; ohneFenster++; continue; }
+  if (ist.some((z) => /Kein Fenster moeglich|No window possible/.test(z))) { geprueft--; ohneFenster++; continue; }
   if (!ist.includes(soll)) {
     befunde++;
     console.log(`--- ${b.datei}: ${m[1]}\n    im Buch: ${soll}\n    dhrt:    ${ist.filter((z) => z.includes(m[1])).join(" | ") || "(keine Meldung zu der Datei)"}`);

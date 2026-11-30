@@ -1,0 +1,150 @@
+' Chapter 9 -- a suspension bridge made of point masses: deck, main
+' cable
+' and hangers. Grab a point with the mouse and pull.
+IMPORT "vec2"
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST SEGMENTS = 24
+CONST GRAVITY = 900.0
+CONST TICK = 1.0 / 60
+CONST PASSES = 20
+
+DIM pos AS ARRAY OF VEC2
+DIM old AS ARRAY OF VEC2
+DIM fixed AS ARRAY OF BOOLEAN
+' The links: which two points, how long, and how to draw them.
+DIM linkA AS ARRAY OF INTEGER
+DIM linkB AS ARRAY OF INTEGER
+DIM linkL AS ARRAY OF FLOAT
+DIM linkThickness AS ARRAY OF FLOAT
+DIM linkColour AS ARRAY OF INTEGER
+
+' Create a point; returns its number.
+FUNCTION point(x AS FLOAT, y AS FLOAT, isFixed AS BOOLEAN) AS INTEGER
+    ARRAY_PUSH(pos, VEC2_NEW(x, y))
+    ARRAY_PUSH(old, VEC2_NEW(x, y))
+    ARRAY_PUSH(fixed, isFixed)
+    RETURN LEN(pos) - 1
+END FUNCTION
+
+' Connect two points -- as long as they are apart right now.
+SUB connect(a AS INTEGER, b AS INTEGER, thickness AS FLOAT,
+              colour AS INTEGER)
+    ARRAY_PUSH(linkA, a)
+    ARRAY_PUSH(linkB, b)
+    ARRAY_PUSH(linkL, VEC2_DISTANCE(pos[a], pos[b]))
+    ARRAY_PUSH(linkThickness, thickness)
+    ARRAY_PUSH(linkColour, colour)
+END SUB
+
+' The bridge: deck at height 330, main cable as an arc between the
+' tower tops (height 130), vertical hangers in between.
+DIM track AS ARRAY OF INTEGER
+DIM rope AS ARRAY OF INTEGER
+DIM i AS INTEGER
+FOR i = 0 TO SEGMENTS
+    DIM x AS FLOAT : x = 100 + i * 600 / SEGMENTS
+    DIM rim AS BOOLEAN : rim = (i = 0 OR i = SEGMENTS)
+    DIM t AS FLOAT : t = (x - 400) / 300
+    ARRAY_PUSH(track, point(x, 330, rim))
+    ARRAY_PUSH(rope, point(x, 130 + 160 * (1 - t * t), rim))
+NEXT
+' The links in the order in which they are drawn: hangers
+' first, the deck last (on top).
+DIM grey AS INTEGER : grey = RGB(60, 60, 70)
+DIM wood AS INTEGER : wood = RGB(120, 80, 45)
+FOR i = 1 TO SEGMENTS
+    IF i < SEGMENTS THEN connect(rope[i], track[i], 1, grey)
+    connect(rope[i - 1], rope[i], 3, grey)
+    connect(track[i - 1], track[i], 9, wood)
+NEXT
+
+DIM grabbed AS INTEGER : grabbed = -1
+
+FUNCTION holds(k AS INTEGER) AS BOOLEAN
+    RETURN fixed[k] OR k = grabbed
+END FUNCTION
+
+' Verlet: the velocity lies in pos - alt.
+SUB fly()
+    DIM g AS VEC2 : g = VEC2_NEW(0, GRAVITY * TICK * TICK)
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(pos) - 1
+        IF NOT holds(k) THEN
+            DIM before AS VEC2 : before = pos[k]
+            pos[k] = pos[k] + (pos[k] - old[k]) * 0.995 + g
+            old[k] = before
+        END IF
+    NEXT
+END SUB
+
+' Bring link k back to its length.
+SUB pull(k AS INTEGER)
+    DIM a AS INTEGER : a = linkA[k]
+    DIM b AS INTEGER : b = linkB[k]
+    DIM d AS VEC2 : d = pos[b] - pos[a]
+    DIM l AS FLOAT : l = VEC2_LENGTH(d)
+    IF l = 0 THEN RETURN
+    DIM excess AS VEC2 : excess = d * ((l - linkL[k]) / l)
+    IF holds(a) AND holds(b) THEN RETURN
+    IF holds(a) THEN
+        pos[b] = pos[b] - excess
+    ELSEIF holds(b) THEN
+        pos[a] = pos[a] + excess
+    ELSE
+        pos[a] = pos[a] + excess / 2
+        pos[b] = pos[b] - excess / 2
+    END IF
+END SUB
+
+SUB advance()
+    fly()
+    DIM r AS INTEGER
+    DIM k AS INTEGER
+    FOR r = 1 TO PASSES
+        FOR k = 0 TO LEN(linkA) - 1
+            pull(k)
+        NEXT
+    NEXT
+END SUB
+
+FUNCTION pointAt(m AS VEC2) AS INTEGER
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(pos) - 1
+        IF VEC2_DISTANCE(pos[k], m) < 15 THEN RETURN k
+    NEXT
+    RETURN -1
+END FUNCTION
+
+SUB draw()
+    CLS(RGB(150, 190, 225))
+    BOX(0, 420, WIDTH, HEIGHT, RGB(50, 90, 140))
+    ' The towers
+    BOX(90, 120, 110, 440, RGB(90, 90, 100))
+    BOX(690, 120, 710, 440, RGB(90, 90, 100))
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(linkA) - 1
+        DIM a AS VEC2 : a = pos[linkA[k]]
+        DIM b AS VEC2 : b = pos[linkB[k]]
+        LINEW(a.x, a.y, b.x, b.y, linkThickness[k], linkColour[k])
+    NEXT
+    FLIP()
+END SUB
+
+SCREEN(WIDTH, HEIGHT, "Suspension bridge")
+DIM clock AS FLOAT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM mouse AS VEC2 : mouse = VEC2_NEW(MOUSE_X(), MOUSE_Y())
+    IF MOUSE_HIT(0) THEN grabbed = pointAt(mouse)
+    IF MOUSE_RELEASED(0) THEN grabbed = -1
+    clock = MIN(clock + DELTA(), 0.1)
+    WHILE clock >= TICK
+        IF grabbed >= 0 THEN
+            old[grabbed] = pos[grabbed]
+            pos[grabbed] = mouse
+        END IF
+        advance()
+        clock = clock - TICK
+    WEND
+    draw()
+WEND

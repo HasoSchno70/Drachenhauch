@@ -1,0 +1,4 @@
+' Chapter 16 -- the blue part, 20 brighter. Not like this:
+DIM colour AS INTEGER : colour = RGB(255, 160, 32)
+DIM blue_part AS INTEGER : blue_part = colour BAND 255 + 20
+PRINT "Blue: "; blue_part

@@ -345,6 +345,8 @@ FOR i = 0 TO LEN(roh) - 1
     ' um genau diese Warnung zu zeigen. Keine Falschmeldung.
     DIM rel AS STRING : rel = REPLACE$(roh[i], CHR$(92), "/")
     IF LEFT$(rel, 8) = "buecher/" AND LEFT$(BASENAME(rel), 7) = "fehler_" THEN CONTINUE
+    ' Ebenso ihre englischen Fassungen (buecher/wunder/code_en/*/error_*.dh).
+    IF LEFT$(rel, 8) = "buecher/" AND LEFT$(BASENAME(rel), 6) = "error_" THEN CONTINUE
     ARRAY_PUSH(dateien, wurzel + "/" + roh[i])
 NEXT
 PRINT "genug dateien "; (LEN(dateien) > 300)

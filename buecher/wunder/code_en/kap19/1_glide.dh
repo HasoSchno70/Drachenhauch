@@ -1,0 +1,24 @@
+' Chapter 19, Step 1 -- a tone glides up seven octaves in eight
+' seconds, and the spectrum shows where it is right now.
+IMPORT "audio"
+CONST BANDS = 48
+CONST GROUND = 420
+
+SCREEN(800, 500, "Spectrum")
+DIM sp[BANDS] AS FLOAT
+' A sine at 55 Hz, eight seconds long, gliding up by 84 semitones.
+DIM tone AS SOUND
+tone = AUDIO_NOTE("sine", 55, 8000, 5, 0, 1, 50, 0.6, 0, 0, 0, 84)
+AUDIO_PLAY(tone, -1)
+
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    AUDIO_FFT(sp)
+    CLS(RGB(10, 8, 24))
+    DIM i AS INTEGER
+    FOR i = 0 TO BANDS - 1
+        DIM x AS FLOAT : x = i * 800 / BANDS
+        BOX(x + 1, GROUND - sp[i] * 350, x + 800 / BANDS - 1, GROUND, _
+            HSV(i / BANDS * 280, 0.7, 1))
+    NEXT
+    FLIP()
+WEND

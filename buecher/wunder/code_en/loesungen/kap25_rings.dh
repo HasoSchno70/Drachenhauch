@@ -1,0 +1,210 @@
+' Solution to Chapter 25, Invent: rings to fly through. Eight
+' golden rings float above the land; the next one glows, and whoever
+' flies through it gets the one after.
+' The new parts are marked between >>> and <<<.
+IMPORT "g3d"
+IMPORT "m3d"
+IMPORT "imgfx"
+CONST N = 128
+CONST WORLD = 400
+CONST MOUNTAINS = 60
+CONST SCALE = 0.02
+
+SCREEN(800, 500, "Flight over a landscape")
+RANDOMIZE(25)
+
+' The heights, one value per point of the map, 0 (valley) to 1 (peak).
+' The noise lies roughly between -0.3 and 0.3; squared, the valleys
+' become flat and the peaks pointed.
+DIM height[0 TO N - 1, 0 TO N - 1] AS FLOAT
+DIM x AS INTEGER
+DIM z AS INTEGER
+FOR z = 0 TO N - 1
+    FOR x = 0 TO N - 1
+        DIM h AS FLOAT : h = FBM(x * SCALE + 3, z * SCALE + 7, 6)
+        DIM t AS FLOAT : t = CLAMP((h + 0.3) / 0.62, 0, 1)
+        height[x, z] = t * t
+    NEXT
+NEXT
+
+' The colour for a height: meadow, forest, rock, snow.
+FUNCTION colour(h AS FLOAT) AS INTEGER
+    IF h < 0.2 THEN RETURN COLOR_LERP(&H6AA84E, &H3E7A3A, h / 0.2)
+    IF h < 0.45 THEN
+        RETURN COLOR_LERP(&H3E7A3A, &H7A6E62, (h - 0.2) / 0.25)
+    END IF
+    IF h < 0.65 THEN
+        RETURN COLOR_LERP(&H7A6E62, &H9A948E, (h - 0.45) / 0.2)
+    END IF
+    RETURN COLOR_LERP(&H9A948E, &HF4F6FA, CLAMP((h - 0.65) / 0.1, 0, 1))
+END FUNCTION
+
+' Two pictures from the heights: grey for the shape, coloured for the
+' colour.
+DIM grey AS IMAGE : grey = IMAGE_NEW(N, N)
+DIM colourful AS IMAGE : colourful = IMAGE_NEW(N, N)
+FOR z = 0 TO N - 1
+    FOR x = 0 TO N - 1
+        DIM g AS INTEGER : g = INT(height[x, z] * 255)
+        IMAGE_DRAW_RECT(grey, x, z, 1, 1, RGB(g, g, g))
+        IMAGE_DRAW_RECT(colourful, x, z, 1, 1, colour(height[x, z]))
+    NEXT
+NEXT
+DIM land AS INTEGER : land = MESH_HEIGHTMAP(grey, WORLD, MOUNTAINS, _
+    WORLD)
+MODEL_TEXTURE(land, colourful)
+
+' How high the ground is at a place in the world: blended from the four
+' map points around it.
+FUNCTION ground(wx AS FLOAT, wz AS FLOAT) AS FLOAT
+    DIM fx AS FLOAT : fx = CLAMP(wx / WORLD * (N - 1), 0, N - 1.001)
+    DIM fz AS FLOAT : fz = CLAMP(wz / WORLD * (N - 1), 0, N - 1.001)
+    DIM ix AS INTEGER : ix = INT(fx)
+    DIM iz AS INTEGER : iz = INT(fz)
+    DIM a AS FLOAT : a = LERP(height[ix, iz], height[ix + 1, iz], fx _
+        - ix)
+    DIM b AS FLOAT
+    b = LERP(height[ix, iz + 1], height[ix + 1, iz + 1], fx - ix)
+    RETURN LERP(a, b, fz - iz) * MOUNTAINS
+END FUNCTION
+
+' Trees: where there is forest, scattered at random -- each as a matrix.
+DIM crowns AS ARRAY OF MAT4
+DIM trunks AS ARRAY OF MAT4
+WHILE LEN(crowns) < 1500
+    DIM bx AS FLOAT : bx = RND() * WORLD
+    DIM bz AS FLOAT : bz = RND() * WORLD
+    DIM by AS FLOAT : by = ground(bx, bz)
+    IF by > 0.08 * MOUNTAINS AND by < 0.4 * MOUNTAINS THEN
+        DIM gr AS FLOAT : gr = 0.7 + RND() * 0.6
+        DIM big AS MAT4 : big = MAT4_SCALE(gr, gr, gr)
+        DIM bottom AS MAT4 : bottom = MAT4_TRANSLATE(bx, by, bz)
+        DIM top AS MAT4 : top = MAT4_TRANSLATE(bx, by + 0.8 * gr, bz)
+        ARRAY_PUSH(trunks, MAT4_MUL(bottom, big))
+        ARRAY_PUSH(crowns, MAT4_MUL(top, big))
+    END IF
+WEND
+DIM trunk AS INTEGER : trunk = MESH_CYLINDER(0.25, 1, 6)
+DIM crown AS INTEGER : crown = MESH_CONE(1.2, 3.5, 8)
+' >>> neu
+' Eight rings on a large circle, each twelve units above the
+' ground. A torus stands upright and faces z.
+CONST RINGS = 8
+DIM ring AS INTEGER : ring = MESH_TORUS(4, 0.5, 12, 32)
+DIM rx AS ARRAY OF FLOAT
+DIM ry AS ARRAY OF FLOAT
+DIM rz AS ARRAY OF FLOAT
+DIM rw AS ARRAY OF FLOAT
+DIM r AS INTEGER
+FOR r = 0 TO RINGS - 1
+    DIM w AS FLOAT : w = r / RINGS * 2 * PI
+    ARRAY_PUSH(rx, WORLD / 2 + COS(w) * 120)
+    ARRAY_PUSH(rz, WORLD / 2 + SIN(w) * 120)
+    ARRAY_PUSH(ry, ground(rx[r], rz[r]) + 12)
+    ' Turned about y until it faces along the circle -- so on the round
+    ' you fly from one ring through the next.
+    ARRAY_PUSH(rw, -DEG(w))
+NEXT
+DIM following AS INTEGER
+' <<< neu
+
+' The sky: six pictures side by side -- right, left, top, bottom,
+' back, front. The sides deep blue at the top, the colour of the haze
+' towards the horizon; the top all blue, the bottom all haze.
+CONST HAZE = &HBED2E8
+CONST BLUE_PART = &H4A7CC8
+CONST S = 64
+DIM sky AS IMAGE : sky = IMAGE_NEW(6 * S, S)
+DIM side AS INTEGER
+FOR side = 0 TO 5
+    DIM l AS INTEGER : l = side * S
+    IF side = 2 THEN
+        IMAGE_FILL_RECT(sky, l, 0, l + S - 1, S - 1, BLUE_PART)
+    ELSEIF side = 3 THEN
+        IMAGE_FILL_RECT(sky, l, 0, l + S - 1, S - 1, HAZE)
+    ELSE
+        IMAGE_GRADIENT(sky, l, 0, l + S - 1, S - 1, BLUE_PART, HAZE)
+    END IF
+NEXT
+SKYBOX_IMAGE(sky)
+
+' Light and haze.
+LIGHT_ENABLE()
+LIGHT_AMBIENT(RGB(150, 170, 200), 0.35)
+DIM sun AS INTEGER
+sun = LIGHT_DIRECTIONAL(-0.5, -1, -0.3, RGB(255, 245, 225))
+MODEL_LIT(land)
+' >>> neu
+MODEL_LIT(ring)
+' <<< neu
+LIGHT_FOG(HAZE, 0.0045)
+
+' Where we are and where we are flying.
+DIM px AS FLOAT : px = 40
+DIM pz AS FLOAT : pz = 40
+DIM py AS FLOAT : py = 70
+DIM course AS FLOAT : course = 0.8
+DIM speed AS FLOAT : speed = 25
+' >>> neu
+' We start sixty units before the first ring, heading towards it.
+px = rx[0]
+pz = rz[0] - 60
+py = ry[0]
+course = PI / 2
+' <<< neu
+
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM dt AS FLOAT : dt = DELTA()
+    IF KEY_DOWN(KEY_LEFT) THEN course = course - 1.2 * dt
+    IF KEY_DOWN(KEY_RIGHT) THEN course = course + 1.2 * dt
+    IF KEY_DOWN(KEY_UP) THEN py = py + 15 * dt
+    IF KEY_DOWN(KEY_DOWN) THEN py = py - 15 * dt
+    speed = IIF(KEY_DOWN(KEY_SPACE), 60, 25)
+    px = px + COS(course) * speed * dt
+    pz = pz + SIN(course) * speed * dt
+    ' At the edge of the world the flight turns back.
+    IF px < 0 OR px > WORLD OR pz < 0 OR pz > WORLD THEN
+        course = course + PI
+        px = CLAMP(px, 0, WORLD)
+        pz = CLAMP(pz, 0, WORLD)
+    END IF
+    ' Never lower than three units above the ground.
+    py = MAX(py, ground(px, pz) + 3)
+    ' >>> neu
+    ' Flown through when we are close to the centre of the next ring.
+    IF following < RINGS THEN
+        DIM dx AS FLOAT : dx = px - rx[following]
+        DIM dy AS FLOAT : dy = py - ry[following]
+        DIM dz AS FLOAT : dz = pz - rz[following]
+        IF SQR(dx * dx + dy * dy + dz * dz) < 4 THEN
+            following = following + 1
+        END IF
+    END IF
+    ' <<< neu
+
+    CLS(HAZE)
+    CAMERA3D(px, py, pz, px + COS(course) * 10, py - 2, _
+             pz + SIN(course) * 10, 60)
+    MODEL(land, 0, 0, 0, 1.0, RGB(255, 255, 255))
+    MODEL_INSTANCED(trunk, trunks, RGB(110, 80, 50))
+    MODEL_INSTANCED(crown, crowns, RGB(40, 100, 50))
+    ' >>> neu
+    ' The rings: completed ones pale, the next one golden, the rest
+    ' yellow.
+    FOR r = 0 TO RINGS - 1
+        DIM gold AS INTEGER : gold = RGB(240, 210, 90)
+        IF r < following THEN gold = RGBA(255, 255, 255, 60)
+        IF r = following THEN gold = RGB(255, 170, 30)
+        MODEL_EX(ring, rx[r], ry[r], rz[r], 0, 1, 0, rw[r], 1.0, gold)
+    NEXT
+    IF following < RINGS THEN
+        TEXT(12, 36, f"Ring {following + 1} of {RINGS}", _
+             RGB(255, 200, 80))
+    ELSE
+        TEXT(12, 36, "All rings!", RGB(255, 200, 80))
+    END IF
+    ' <<< neu
+    TEXT(12, 12, f"Height above ground: {py - ground(px, pz):.0f}", _
+         RGBA(0, 0, 0, 150))
+    FLIP()
+WEND

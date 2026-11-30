@@ -1,0 +1,15 @@
+' How many different x values do the 800 pixels of a
+' row get, the deeper you zoom in?
+DIM centre AS FLOAT : centre = -0.743643887037151
+FOR EACH e IN [30, 40, 46, 48, 50, 52]
+    DIM extent AS FLOAT : extent = 3.2 / 2 ^ e
+    DIM before AS FLOAT : before = centre - extent / 2
+    DIM distinct AS INTEGER : distinct = 1
+    DIM px AS INTEGER
+    FOR px = 1 TO 799
+        DIM cx AS FLOAT : cx = centre - extent / 2 + px * extent / 800
+        IF cx <> before THEN distinct = distinct + 1
+        before = cx
+    NEXT
+    PRINT "2 to the power "; e; ": "; distinct; " different values"
+NEXT

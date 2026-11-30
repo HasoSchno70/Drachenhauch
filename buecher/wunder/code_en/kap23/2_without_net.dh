@@ -1,0 +1,12 @@
+' Chapter 23, Step 2 -- first without a net: load every file named
+' like an image, and say how big it is.
+DIM filenames AS ARRAY OF STRING : filenames = DIRLIST("bilder")
+SORT(filenames)
+DIM filename AS STRING
+FOR EACH filename IN filenames
+    IF RIGHT$(filename, 4) <> ".png" THEN CONTINUE
+    DIM picture AS IMAGE : picture = LOADIMAGE("bilder/" + filename)
+    PRINT _
+        f"{filename}: {IMAGE_WIDTH(picture)} x {IMAGE_HEIGHT(picture)}"
+NEXT
+PRINT "done"

@@ -39,12 +39,13 @@ const H = new Proxy({ code: merke, cmd: (_n, _s, _d, c) => merke(c || []) },
 const contentDir = path.join(HIER, "content");
 for (const m of fs.readdirSync(contentDir).filter((f) => f.endsWith(".js")).sort()) {
   aktuelleDatei = m;
-  const bloecke_ = require(path.join(contentDir, m))(H);
+  // Auch mit --lang en (sprache.js): dann gegen code_en/.
+  const bloecke_ = require(path.join(contentDir, m))(require("./sprache")(H).H);
   void bloecke_;
 }
 
 // ------------------------------------------------------------ Dateien sammeln
-const codeDir = path.join(HIER, "..", "code");
+const codeDir = require("./sprache")({}).code;
 const dateien = [];
 for (const kap of fs.readdirSync(codeDir)) {
   const d = path.join(codeDir, kap);

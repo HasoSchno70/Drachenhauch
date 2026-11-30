@@ -1,0 +1,71 @@
+' Solution to Chapter 26, Extend 2: P pauses the demo -- the picture
+' stands still, the music falls silent -- and P lets it carry on.
+' The new parts are marked between >>> and <<<.
+IMPORT "audio"
+IMPORT "../kap26/music.dh" AS music
+IMPORT "../kap26/title.dh" AS headline
+IMPORT "../kap26/flight.dh" AS flight
+IMPORT "../kap26/credits.dh" AS credits
+
+CONST WIDTH = 800
+CONST HEIGHT = 500
+' How long each scene lasts, and how long it goes dark in between.
+CONST FADE_TIME = 1.0
+DIM duration AS ARRAY OF FLOAT : duration = [9.6, 19.2, 16]
+
+SCREEN(WIDTH, HEIGHT, "Little Wonders -- the demo")
+RANDOMIZE(26)
+headline.prepare()
+flight.prepare()
+credits.prepare()
+
+' The glow from Chapter 15, laid over every frame.
+DIM shine AS INTEGER : shine = SHADER_LOAD("../kap26/assets/glanz.fs")
+SHADER_SET2(shine, "groesse", WIDTH, HEIGHT)
+SHADER_SET(shine, "staerke", 1.2)
+POSTFX(shine)
+
+DIM channel AS AUDIO_CHANNEL : channel = AUDIO_PLAY(music.piece(), -1)
+DIM scene AS INTEGER
+DIM elapsed AS FLOAT
+' >>> neu
+DIM pause AS BOOLEAN
+' <<< neu
+
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE) _
+      AND scene < LEN(duration)
+    ' >>> neu
+    IF KEY_HIT(KEY_P) THEN
+        pause = NOT pause
+        IF pause THEN AUDIO_PAUSE(channel) ELSE AUDIO_RESUME(channel)
+    END IF
+    ' During the pause, time stands still.
+    IF NOT pause THEN elapsed = elapsed + DELTA()
+    ' <<< neu
+    IF KEY_HIT(KEY_SPACE) THEN elapsed = duration[scene]
+    ' When the scene is over, the next one comes.
+    IF elapsed >= duration[scene] THEN
+        IF scene = 1 THEN flight.shutdown()
+        scene = scene + 1
+        elapsed = 0
+        ' Over the landscape it glows less, otherwise it dazzles.
+        SHADER_SET(shine, "staerke", IIF(scene = 1, 0.4, 1.2))
+        IF scene = 2 THEN AUDIO_STOP(channel, INT(duration[2] * 1000))
+        IF scene = LEN(duration) THEN EXIT WHILE
+    END IF
+
+    SELECT CASE scene
+        CASE 0 : headline.draw(elapsed)
+        CASE 1 : flight.draw(elapsed)
+        CASE 2 : credits.draw(elapsed)
+    END SELECT
+
+    ' The fade: at the start and end of each scene a black that
+    ' comes and goes.
+    DIM residue AS FLOAT : residue = MIN(elapsed, duration[scene] _
+        - elapsed)
+    DIM darkness AS FLOAT : darkness = CLAMP(1 - residue / FADE_TIME, _
+        0, 1)
+    BOX(0, 0, WIDTH, HEIGHT, RGBA(0, 0, 0, INT(darkness * 255)))
+    FLIP()
+WEND

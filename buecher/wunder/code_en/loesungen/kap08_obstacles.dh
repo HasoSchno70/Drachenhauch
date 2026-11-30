@@ -1,0 +1,196 @@
+' Solution to Chapter 8, Extend 2: three rocks that the flock
+' flies around.
+' The new parts are marked between >>> and <<<.
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST AMOUNT = 150
+CONST FLIGHT_SPEED = 120.0
+CONST SPEED_MIN = 80.0
+CONST SPEED_MAX = 180.0
+' How far a bird can see, and when another one is too close.
+CONST SIGHT = 60.0
+CONST NEARNESS = 18.0
+' How strongly each rule steers.
+CONST FORCE_DISTANCE = 4000.0
+CONST FORCE_DIRECTION = 1.5
+CONST FORCE_CENTRE = 0.8
+' >>> neu
+CONST FORCE_ROCK = 2500.0
+' How far from the edge a bird starts to swerve.
+CONST CAUTION = 45.0
+' The rocks: centre and radius.
+DIM rockX AS ARRAY OF FLOAT : rockX = [200.0, 470.0, 640.0]
+DIM rockY AS ARRAY OF FLOAT : rockY = [330.0, 160.0, 380.0]
+DIM rockR AS ARRAY OF FLOAT : rockR = [55.0, 70.0, 40.0]
+' <<< neu
+
+CLASS Bird
+    DIM x AS FLOAT
+    DIM y AS FLOAT
+    DIM vx AS FLOAT
+    DIM vy AS FLOAT
+    ' What the bird saw when it looked around.
+    DIM neighbours AS INTEGER
+    DIM totalX AS FLOAT
+    DIM totalY AS FLOAT
+    DIM totalVx AS FLOAT
+    DIM totalVy AS FLOAT
+    DIM awayX AS FLOAT
+    DIM awayY AS FLOAT
+    ' The new velocity -- only takes effect after move.
+    DIM newVx AS FLOAT
+    DIM newVy AS FLOAT
+
+    ' A new bird: somewhere, in some direction.
+    SUB Init()
+        x = RND() * WIDTH
+        y = RND() * HEIGHT
+        DIM w AS FLOAT : w = RND() * 2 * PI
+        vx = COS(w) * FLIGHT_SPEED
+        vy = SIN(w) * FLIGHT_SPEED
+    END SUB
+
+    ' Look at all the others and add up what is in sight.
+    SUB lookAround(all AS ARRAY OF Bird)
+        neighbours = 0
+        totalX = 0 : totalY = 0 : totalVx = 0 : totalVy = 0
+        awayX = 0 : awayY = 0
+        FOR EACH v IN all
+            IF v = Self THEN CONTINUE
+            DIM dx AS FLOAT : dx = v.x - x
+            DIM dy AS FLOAT : dy = v.y - y
+            DIM d AS FLOAT : d = HYPOT(dx, dy)
+            IF d < SIGHT THEN
+                neighbours = neighbours + 1
+                totalX = totalX + v.x
+                totalY = totalY + v.y
+                totalVx = totalVx + v.vx
+                totalVy = totalVy + v.vy
+                ' The closer, the harder the push away from it.
+                IF d < NEARNESS THEN
+                    awayX = awayX - dx / (d * d)
+                    awayY = awayY - dy / (d * d)
+                END IF
+            END IF
+        NEXT
+    END SUB
+
+    ' Rule 1, separation: away from those that are too close.
+    SUB keepDistance(dt AS FLOAT)
+        newVx = newVx + awayX * FORCE_DISTANCE * dt
+        newVy = newVy + awayY * FORCE_DISTANCE * dt
+    END SUB
+
+    ' Rule 2, alignment: fly like the neighbours.
+    SUB align(dt AS FLOAT)
+        DIM mx AS FLOAT : mx = totalVx / neighbours
+        DIM my AS FLOAT : my = totalVy / neighbours
+        newVx = newVx + (mx - vx) * FORCE_DIRECTION * dt
+        newVy = newVy + (my - vy) * FORCE_DIRECTION * dt
+    END SUB
+
+    ' Rule 3, cohesion: towards the centre of the neighbours.
+    SUB stayTogether(dt AS FLOAT)
+        DIM mx AS FLOAT : mx = totalX / neighbours
+        DIM my AS FLOAT : my = totalY / neighbours
+        newVx = newVx + (mx - x) * FORCE_CENTRE * dt
+        newVy = newVy + (my - y) * FORCE_CENTRE * dt
+    END SUB
+
+    ' >>> neu
+    ' Rule 4: away from every rock the bird gets too close to -- the
+    ' closer to the edge, the stronger.
+    SUB avoid(dt AS FLOAT)
+        DIM k AS INTEGER
+        FOR k = 0 TO LEN(rockX) - 1
+            DIM dx AS FLOAT : dx = x - rockX[k]
+            DIM dy AS FLOAT : dy = y - rockY[k]
+            DIM d AS FLOAT : d = HYPOT(dx, dy)
+            DIM rim AS FLOAT : rim = d - rockR[k]
+            IF rim < CAUTION THEN
+                DIM st AS FLOAT : st = (CAUTION - rim) / CAUTION
+                newVx = newVx + dx / d * st * FORCE_ROCK * dt
+                newVy = newVy + dy / d * st * FORCE_ROCK * dt
+            END IF
+        NEXT
+    END SUB
+    ' <<< neu
+
+    ' Never too slow, never too fast.
+    SUB keepSpeed()
+        DIM t AS FLOAT : t = HYPOT(newVx, newVy)
+        DIM wanted AS FLOAT : wanted = CLAMP(t, SPEED_MIN, SPEED_MAX)
+        newVx = newVx * wanted / t
+        newVy = newVy * wanted / t
+    END SUB
+
+    ' Look around and choose the new direction by the three rules.
+    SUB decide(all AS ARRAY OF Bird, dt AS FLOAT)
+        lookAround(all)
+        newVx = vx
+        newVy = vy
+        IF neighbours > 0 THEN
+            keepDistance(dt)
+            align(dt)
+            stayTogether(dt)
+        END IF
+        ' >>> neu
+        avoid(dt)
+        ' <<< neu
+        keepSpeed()
+    END SUB
+
+    SUB move(dt AS FLOAT)
+        vx = newVx
+        vy = newVy
+        x = x + vx * dt
+        y = y + vy * dt
+        ' Whoever flies out comes back in on the other side.
+        IF x < 0 THEN x = x + WIDTH
+        IF x >= WIDTH THEN x = x - WIDTH
+        IF y < 0 THEN y = y + HEIGHT
+        IF y >= HEIGHT THEN y = y - HEIGHT
+    END SUB
+
+    ' A narrow triangle pointing in the direction of flight.
+    SUB draw()
+        DIM w AS FLOAT : w = ATAN2(vy, vx)
+        DIM sx AS FLOAT : sx = x + COS(w) * 8
+        DIM sy AS FLOAT : sy = y + SIN(w) * 8
+        DIM lx AS FLOAT : lx = x + COS(w + 2.5) * 5
+        DIM ly AS FLOAT : ly = y + SIN(w + 2.5) * 5
+        DIM rx AS FLOAT : rx = x + COS(w - 2.5) * 5
+        DIM ry AS FLOAT : ry = y + SIN(w - 2.5) * 5
+        TRIANGLE(sx, sy, lx, ly, rx, ry, RGB(230, 236, 250))
+    END SUB
+END CLASS
+
+DIM flock AS ARRAY OF Bird
+DIM i AS INTEGER
+FOR i = 1 TO AMOUNT
+    ARRAY_PUSH(flock, NEW Bird())
+NEXT
+
+SCREEN(WIDTH, HEIGHT, "Flock")
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    ' Don't jump far after a stutter.
+    DIM dt AS FLOAT : dt = MIN(DELTA(), 0.05)
+    ' First ALL of them decide, then all of them move.
+    FOR EACH v IN flock
+        v.decide(flock, dt)
+    NEXT
+    FOR EACH v IN flock
+        v.move(dt)
+    NEXT
+    CLS(RGB(18, 26, 48))
+    ' >>> neu
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(rockX) - 1
+        CIRCLE(rockX[k], rockY[k], rockR[k], RGB(70, 80, 104))
+    NEXT
+    ' <<< neu
+    FOR EACH v IN flock
+        v.draw()
+    NEXT
+    FLIP()
+WEND

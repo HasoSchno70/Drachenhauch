@@ -1,0 +1,183 @@
+' Solution to Chapter 23, Invent: a slideshow that watches its folder.
+' Every two seconds it takes a look; new pictures are added,
+' changed ones are reloaded, and a broken file is tried
+' again as soon as something about it changes. Plus an error of its
+' own: pictures less than 64 pixels wide are too small.
+' The new parts are marked between >>> and <<<.
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST DURATION = 4.0
+CONST FADE_TIME = 0.8
+
+' The extension of a file, in lower case: "Bild.PNG" -> "png".
+FUNCTION extension$(filename AS STRING) AS STRING
+    RETURN LOWER$(MID$(filename, INSTRREV(filename, ".") + 1))
+END FUNCTION
+
+' >>> neu
+' Load an image -- and check what LOADIMAGE does not check: under 64
+' pixels wide, it is too small for the slideshow. That is our
+' own error, with its own code.
+FUNCTION load_picture(path AS STRING) AS IMAGE
+    DIM b AS IMAGE : b = LOADIMAGE(path)
+    IF IMAGE_WIDTH(b) < 64 THEN
+        THROW "SMALL", f"{path}: only {IMAGE_WIDTH(b)} pixels wide"
+    END IF
+    RETURN b
+END FUNCTION
+' <<< neu
+
+' The titles from a file: "filename;title" per line. A line without a
+' semicolon is an error in the file -- we report it with our own
+' code and our own line number instead of quietly reading on.
+FUNCTION read_headlines(path AS STRING) AS MAP OF STRING
+    DIM headline AS MAP OF STRING
+    DIM f AS FILE : f = OPENFILE(path, "r")
+    TRY
+        DIM num AS INTEGER
+        WHILE NOT EOF(f)
+            DIM row AS STRING : row = READLINE(f)
+            num = num + 1
+            DIM separator AS INTEGER : separator = INSTR(row, ";")
+            IF separator < 0 THEN
+                THROW "TITLE", f"{path}, line {num}: no semicolon"
+            END IF
+            headline[LEFT$(row, separator)] = MID$(row, separator + 1)
+        WEND
+    FINALLY
+        ' The file must always be closed, even after the THROW.
+        CLOSEFILE(f)
+    END TRY
+    RETURN headline
+END FUNCTION
+
+' The pictures are kept with the chapter.
+CHDIR("../kap23")
+SCREEN(WIDTH, HEIGHT, "Slideshow")
+TEXT_SIZE(16)
+
+' What could be loaded, and what could not.
+DIM pictures AS ARRAY OF IMAGE
+DIM names AS ARRAY OF STRING
+DIM problems AS ARRAY OF STRING
+' >>> neu
+' At most one open problem per file, and what we saw
+' of the file last time.
+DIM pending AS MAP OF STRING
+DIM seen AS MAP OF STRING
+' <<< neu
+
+' >>> neu
+' Load every image file that is new or has changed -- recognised by
+' time and size. A problem disappears as soon as the
+' file can be loaded.
+SUB inspect()
+    DIM filenames AS ARRAY OF STRING : filenames = DIRLIST("bilder")
+    SORT(filenames)
+    DIM filename AS STRING
+    FOR EACH filename IN filenames
+        DIM kind AS STRING : kind = extension$(filename)
+        IF kind <> "png" AND kind <> "jpg" THEN CONTINUE
+        DIM path AS STRING : path = "bilder/" + filename
+        DIM status AS STRING
+        status = f"{FILE_TIME(path)} {FILE_SIZE(path)}"
+        IF MAP_GET_OR(seen, filename, "") = status THEN CONTINUE
+        seen[filename] = status
+        TRY
+            DIM b AS IMAGE : b = load_picture(path)
+            DIM k AS INTEGER : k = ARRAY_INDEXOF(names, filename)
+            IF k >= 0 THEN
+                pictures[k] = b
+            ELSE
+                ARRAY_PUSH(pictures, b)
+                ARRAY_PUSH(names, filename)
+            END IF
+            MAP_REMOVE(pending, filename)
+        CATCH failure
+            pending[filename] = failure
+        END TRY
+    NEXT
+END SUB
+inspect()
+DIM view AS FLOAT
+' <<< neu
+
+' The titles are optional: if the file is missing, that is not an error
+' --
+' we ask beforehand. If it is broken, that goes to the problems.
+DIM headline AS MAP OF STRING
+IF FILEEXISTS("bilder/titel.txt") THEN
+    TRY
+        headline = read_headlines("bilder/titel.txt")
+    CATCH failure
+        IF ERROR_CODE$() <> "TITLE" THEN THROW failure
+        ' >>> neu
+        pending["titel.txt"] = failure
+        ' <<< neu
+    END TRY
+END IF
+
+DIM num AS INTEGER
+DIM elapsed AS FLOAT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    ' >>> neu
+    ' Look into the folder every two seconds.
+    view = view + DELTA()
+    IF view > 2 THEN
+        inspect()
+        view = 0
+    END IF
+    ' <<< neu
+    CLS(RGB(16, 16, 22))
+    IF LEN(pictures) = 0 THEN
+        ' Without a single image there is nothing to show -- and no
+        ' pictures[0] either. We do not catch this error, we avoid
+        ' it.
+        TEXT(40, 40, "No pictures in bilder/", RGB(255, 255, 255))
+    ELSE
+        elapsed = elapsed + DELTA()
+        IF KEY_HIT(KEY_RIGHT) THEN elapsed = DURATION
+        IF KEY_HIT(KEY_LEFT) THEN
+            num = (num + LEN(pictures) - 1) MOD LEN(pictures)
+            elapsed = 0
+        END IF
+        IF elapsed >= DURATION THEN
+            num = (num + 1) MOD LEN(pictures)
+            elapsed = 0
+        END IF
+        ' The image, and in the final stretch the next one on top of it,
+        ' less and less see-through.
+        DRAWIMAGE(pictures[num], 80, 16)
+        IF elapsed > DURATION - FADE_TIME THEN
+            DIM cover AS FLOAT : cover = (elapsed - DURATION _
+                + FADE_TIME) / FADE_TIME
+            DIM upcoming AS INTEGER : upcoming = (num _
+                + 1) MOD LEN(pictures)
+            DRAWIMAGE(pictures[upcoming], 80, 16, -1, -1, 0, _
+                      RGBA(255, 255, 255, INT(cover * 255)))
+        END IF
+        TEXT(80, 426, MAP_GET_OR(headline, names[num], names[num]), _
+             RGB(255, 255, 255))
+        DIM side AS STRING : side = f"{num + 1} / {LEN(pictures)}"
+        TEXT(720 - TEXT_WIDTH(side), 426, side, _
+             RGBA(255, 255, 255, 140))
+    END IF
+    ' >>> neu
+    ' The list at the bottom is what is open right now.
+    problems = MAP_VALUES(pending)
+    ' <<< neu
+    ' At the bottom, small: what did not work. There is room for four
+    ' lines; if
+    ' there are more, the fourth says how many more there are.
+    TEXT_SIZE(12)
+    DIM k AS INTEGER
+    FOR k = 0 TO MIN(LEN(problems), 4) - 1
+        DIM row AS STRING : row = problems[k]
+        IF k = 3 AND LEN(problems) > 4 THEN
+            row = f"... and {LEN(problems) - 3} more"
+        END IF
+        TEXT(80, 448 + k * 13, row, RGBA(255, 150, 120, 200))
+    NEXT
+    TEXT_SIZE(16)
+    FLIP()
+WEND

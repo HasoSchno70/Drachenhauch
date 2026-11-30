@@ -1,0 +1,47 @@
+' Chapter 22, Step 1 -- a year of weather for an invented place,
+' day by day: lowest and highest temperature, rain in millimetres,
+' sun in hours. Invented, but with seasons, warm and cold
+' weeks and rain that mostly falls on cool days. The fixed seed
+' makes sure the same file comes out every time.
+RANDOMIZE(2025)
+
+DIM rows AS ARRAY OF STRING
+ARRAY_PUSH(rows, "datum;min;max;regen;sonne")
+DIM days AS ARRAY OF INTEGER
+days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+
+' How much warmer or colder than usual: drifts slowly, so
+' warm and cold weeks appear instead of chance from day to day.
+DIM deviation AS FLOAT
+DIM day AS INTEGER
+DIM month AS INTEGER
+FOR month = 1 TO 12
+    DIM t AS INTEGER
+    FOR t = 1 TO days[month - 1]
+        ' The season: on average 0 degrees mid-January, 20 mid-July.
+        DIM centre AS FLOAT
+        centre = 10 - 10 * COS(2 * PI * (day - 15) / 365)
+        deviation = deviation * 0.85 + (RND() - 0.5) * 3.6
+        ' In summer, day and night lie further apart.
+        DIM spread AS FLOAT : spread = 6 + 5 * (centre / 20)
+        DIM low AS FLOAT : low = centre - spread / 2 + deviation
+        DIM high AS FLOAT
+        high = centre + spread / 2 + deviation + RND() * 2
+        ' Rain more likely on cool days, and then in varying amounts.
+        DIM rain AS FLOAT : rain = 0
+        IF RND() < 0.32 - deviation * 0.04 THEN
+            rain = -LOG(1 - RND()) * 5.5
+        END IF
+        ' Sun: as long as the day, less when it rains.
+        DIM daylight AS FLOAT
+        daylight = 12 - 4 * COS(2 * PI * (day + 10) / 365)
+        DIM sun AS FLOAT
+        sun = daylight * IIF(rain > 0, 0.15, 0.3 + RND() * 0.45)
+        ARRAY_PUSH(rows, f"2025-{month:02d}-{t:02d};{low:.1f};" _
+                   + f"{high:.1f};{rain:.1f};{sun:.1f}")
+        day = day + 1
+    NEXT
+NEXT
+
+FILE_WRITE("wetter.csv", JOIN$(rows, CHR$(10)) + CHR$(10))
+PRINT f"{LEN(rows) - 1} days written"

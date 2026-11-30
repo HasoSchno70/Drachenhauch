@@ -1,0 +1,17 @@
+' Chapter 17, what can go wrong: the old mouse position is only
+' updated while painting.
+SCREEN(800, 500, "Jump")
+DIM sheet AS INTEGER : sheet = RENDERTARGET_NEW(800, 500, TRUE)
+DIM old_x AS FLOAT
+DIM old_y AS FLOAT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    IF MOUSE_DOWN(0) THEN
+        RENDERTARGET_BEGIN(sheet)
+        LINEW(old_x, old_y, MOUSE_X(), MOUSE_Y(), 6, RGB(255, 200, 60))
+        RENDERTARGET_END()
+        old_x = MOUSE_X()
+        old_y = MOUSE_Y()
+    END IF
+    RENDERTARGET_DRAW(sheet, 0, 0)
+    FLIP()
+WEND

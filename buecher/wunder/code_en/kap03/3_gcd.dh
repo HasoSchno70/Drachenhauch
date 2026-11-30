@@ -1,0 +1,8 @@
+' Chapter 3 -- Euclid to watch: each round writes down its numbers.
+FUNCTION gcd(a AS INTEGER, b AS INTEGER) AS INTEGER
+    PRINT "gcd("; a; ", "; b; ")"
+    IF b = 0 THEN RETURN a
+    RETURN gcd(b, a MOD b)
+END FUNCTION
+
+PRINT "Result: "; gcd(220, 84)

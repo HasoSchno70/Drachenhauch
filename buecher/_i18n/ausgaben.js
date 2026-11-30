@@ -38,6 +38,18 @@ const SPRACHE = ARGS.find((a, i) => !a.startsWith("--") && ARGS[i - 1] !== "--dh
 const ZIEL = path.join(HERE, "i18n", `ausgaben.${SPRACHE}.json`);
 
 const MELDUNG = /^(?:Laufzeitfehler in )?([\w.-]+\.dh):\d+: /;
+// Ein Buch, dessen Programme in der Zielsprache eigene Namen haben
+// (buecher/wunder/buch/englisch.js): dort laeuft fuer die Zielsprache das
+// Programm aus code_<sprache>/ -- dhrt nennt dann die Namen, die auch im
+// Buch stehen.
+const EIGEN = SPRACHE !== "de" && fs.existsSync(path.join(HERE, "englisch.js"))
+  ? require(path.join(HERE, "englisch.js")) : null;
+function gegenstueck(quelle, args) {
+  if (!EIGEN) return [quelle, args];
+  const rel = path.relative(CODE, quelle).split(path.sep).join("/");
+  const neu = path.join(HERE, "..", `code_${SPRACHE}`, EIGEN.datei(rel));
+  return [neu, args.map((a) => (a.endsWith(".dh") ? path.basename(EIGEN.datei(a)) : a))];
+}
 // Pfade schreibt das Buch, wie Windows sie zeigt (demo_dist\demo.exe); auf
 // macOS/Linux heisst dieselbe Zeile demo_dist/demo. Verglichen wird ohne
 // diesen Unterschied.
@@ -115,7 +127,8 @@ for (let i = 0; i < bloecke.length; i++) {
   if (!quelle) { befunde.push(`${b.datei}: ${name} liegt nicht unter code/`); continue; }
   const de = laufen(quelle, args, "de");
   if (de.some((z) => KEIN_FENSTER.test(z))) { ohneFenster++; continue; }
-  const aus = laufen(quelle, args, SPRACHE);
+  const [quelleZ, argsZ] = gegenstueck(quelle, args);
+  const aus = laufen(quelleZ, argsZ, SPRACHE);
   gelaufen++;
   if (de.length !== aus.length) {
     befunde.push(`${b.datei}: ${name} gibt deutsch ${de.length}, ${SPRACHE} ${aus.length} Zeilen aus`);

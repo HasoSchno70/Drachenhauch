@@ -1,0 +1,31 @@
+' Chapter 1, Step 1 -- two hundred stars fly towards us.
+' Each star is three numbers: x, y and its distance z.
+CONST AMOUNT = 200
+CONST FOCAL_LENGTH = 300.0
+CONST DEPTH = 1000
+CONST SPEED = 250.0
+
+DIM sx[AMOUNT] AS FLOAT
+DIM sy[AMOUNT] AS FLOAT
+DIM sz[AMOUNT] AS FLOAT
+
+DIM i AS INTEGER
+FOR i = 0 TO AMOUNT - 1
+    sx[i] = RANDINT(-400, 400)
+    sy[i] = RANDINT(-250, 250)
+    sz[i] = RANDINT(1, DEPTH)
+NEXT
+
+SCREEN(800, 500, "Starflight")
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM dt AS FLOAT : dt = DELTA()
+    CLS(RGB(0, 0, 0))
+    FOR i = 0 TO AMOUNT - 1
+        sz[i] = sz[i] - SPEED * dt
+        IF sz[i] < 1 THEN sz[i] = sz[i] + DEPTH
+        DIM px AS FLOAT : px = 400 + sx[i] * FOCAL_LENGTH / sz[i]
+        DIM py AS FLOAT : py = 250 + sy[i] * FOCAL_LENGTH / sz[i]
+        CIRCLE(px, py, 1, RGB(255, 255, 255))
+    NEXT
+    FLIP()
+WEND

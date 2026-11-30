@@ -1,0 +1,80 @@
+' Chapter 7, Step 1 -- sand trickles from a nozzle and piles up
+' into a cone.
+CONST B = 200
+CONST H = 125
+CONST CELL = 4
+CONST TICK = 1.0 / 60
+
+ENUM Material
+    EMPTY
+    SAND
+END ENUM
+
+DIM world[1 TO B, 1 TO H] AS Material
+
+' Is (x, y) inside the grid and empty?
+FUNCTION vacant(x AS INTEGER, y AS INTEGER) AS BOOLEAN
+    IF x < 1 OR x > B OR y < 1 OR y > H THEN RETURN FALSE
+    RETURN world[x, y] = Material.EMPTY
+END FUNCTION
+
+SUB exchange(x1 AS INTEGER, y1 AS INTEGER, x2 AS INTEGER, y2 AS INTEGER)
+    DIM t AS Material : t = world[x1, y1]
+    world[x1, y1] = world[x2, y2]
+    world[x2, y2] = t
+END SUB
+
+' Sand falls; if it can't, it slides diagonally down.
+SUB sandFalls(x AS INTEGER, y AS INTEGER)
+    DIM s AS INTEGER : s = IIF(RND() < 0.5, -1, 1)
+    IF vacant(x, y + 1) THEN
+        exchange(x, y, x, y + 1)
+    ELSEIF vacant(x + s, y + 1) THEN
+        exchange(x, y, x + s, y + 1)
+    ELSEIF vacant(x - s, y + 1) THEN
+        exchange(x, y, x - s, y + 1)
+    END IF
+END SUB
+
+' One step of the world: from bottom to top, row by row.
+SUB advance()
+    DIM x AS INTEGER
+    DIM y AS INTEGER
+    FOR y = H - 1 TO 1 STEP -1
+        FOR x = 1 TO B
+            IF world[x, y] = Material.SAND THEN sandFalls(x, y)
+        NEXT
+    NEXT
+    ' The nozzle at the top centre
+    world[B \ 2 + RANDINT(-1, 1), 1] = Material.SAND
+END SUB
+
+SUB draw(picture AS INTEGER)
+    RENDERTARGET_BEGIN(picture)
+    CLS(RGB(14, 16, 26))
+    DIM x AS INTEGER
+    DIM y AS INTEGER
+    FOR y = 1 TO H
+        FOR x = 1 TO B
+            IF world[x, y] = Material.SAND THEN
+                PLOT(x - 1, y - 1, RGB(230, 190, 110))
+            END IF
+        NEXT
+    NEXT
+    RENDERTARGET_END()
+    RENDERTARGET_DRAW(picture, 0, 0, CELL)
+    FLIP()
+END SUB
+
+SCREEN(B * CELL, H * CELL, "Sand")
+DIM picture AS INTEGER : picture = RENDERTARGET_NEW(B, H)
+DIM clock AS FLOAT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    ' Fixed steps, 60 per second, even if the frame rate wobbles.
+    clock = MIN(clock + DELTA(), 0.1)
+    WHILE clock >= TICK
+        advance()
+        clock = clock - TICK
+    WEND
+    draw(picture)
+WEND

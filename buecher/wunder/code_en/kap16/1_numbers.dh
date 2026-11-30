@@ -1,0 +1,18 @@
+' Chapter 16, Step 1 -- a colour is a number. Here one is
+' taken apart and put back together.
+DIM colour AS INTEGER : colour = RGB(255, 160, 32)
+PRINT "decimal:  "; colour
+PRINT "hex:      "; HEX$(colour)
+PRINT "binary:   "; BIN$(colour)
+
+' Red sits 16 digits further left than blue, green 8. SHR shifts the
+' digits to the right, BAND 255 keeps only the last eight.
+DIM red_part AS INTEGER : red_part = (colour SHR 16) BAND 255
+DIM green_part AS INTEGER : green_part = (colour SHR 8) BAND 255
+DIM blue_part AS INTEGER : blue_part = colour BAND 255
+PRINT "red "; red_part; ", green "; green_part; ", blue "; blue_part
+
+' Back together with SHL (shift left) and BOR (combine).
+DIM rebuilt AS INTEGER
+rebuilt = (red_part SHL 16) BOR (green_part SHL 8) BOR blue_part
+PRINT "combined: "; HEX$(rebuilt); " -- equal? "; rebuilt = colour

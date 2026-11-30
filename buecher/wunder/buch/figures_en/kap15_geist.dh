@@ -1,0 +1,42 @@
+' Bild fuer Kapitel 15, "Was schiefgehen kann": Verblassen nur mit
+' "mult". Was die Lichter vor Sekunden gezogen haben, bleibt als graue
+' Spur stehen -- das Gluehen macht sie erst richtig sichtbar.
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST RESIDUE = 0.4
+CONST ADVANCE = 1 / 60
+CONST LIGHTS = 5
+SCREEN(WIDTH, HEIGHT, "Ghost trails")
+CHDIR("../../code/kap15")
+DIM sheet AS INTEGER : sheet = RENDERTARGET_NEW(WIDTH, HEIGHT, TRUE)
+DIM glow AS INTEGER : glow = SHADER_LOAD("glow.fs")
+SHADER_SET2(glow, "groesse", WIDTH, HEIGHT)
+SHADER_SET(glow, "staerke", 2.5)
+POSTFX(glow)
+DIM factor AS INTEGER : factor = ROUND(255 * RESIDUE ^ ADVANCE)
+FUNCTION track_x(num AS INTEGER, t AS FLOAT) AS FLOAT
+    RETURN WIDTH / 2 + 330 * SIN(t * (0.7 + num * 0.23))
+END FUNCTION
+FUNCTION track_y(num AS INTEGER, t AS FLOAT) AS FLOAT
+    RETURN HEIGHT / 2 + 200 * SIN(t * (1.1 + num * 0.17) + num)
+END FUNCTION
+DIM elapsed AS FLOAT
+DIM before AS FLOAT
+WHILE NOT QUITREQUESTED()
+    before = elapsed
+    elapsed = elapsed + ADVANCE
+    RENDERTARGET_BEGIN(sheet)
+    BLEND_MODE("mult")
+    BOX(0, 0, WIDTH, HEIGHT, RGB(factor, factor, factor))
+    BLEND_MODE("alpha")
+    DIM num AS INTEGER
+    FOR num = 0 TO LIGHTS - 1
+        DIM colour AS INTEGER
+        colour = HSV(num * 360 / LIGHTS + elapsed * 20, 0.8, 1)
+        LINEW(track_x(num, before), track_y(num, before), _
+              track_x(num, elapsed), track_y(num, elapsed), 5, colour)
+    NEXT
+    RENDERTARGET_END()
+    RENDERTARGET_DRAW(sheet, 0, 0)
+    FLIP()
+WEND

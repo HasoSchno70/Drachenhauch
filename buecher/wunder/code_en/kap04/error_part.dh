@@ -1,0 +1,3 @@
+IMPORT "time"
+DIM elapsed AS INTEGER : elapsed = TIME_NOW()
+PRINT TIME_PART(elapsed, "stunden")

@@ -1,0 +1,12 @@
+' Chapter 21, what can go wrong: the script as a SUB, without RETURN.
+SUB scene()
+    YIELD 1.5
+    YIELD 2
+END SUB
+
+DIM sequence AS COROUTINE : sequence = scene()
+DIM wait AS FLOAT
+WHILE NOT CORO_DONE(sequence)
+    wait = CORO_RESUME(sequence)
+    PRINT "waiting: "; wait
+WEND

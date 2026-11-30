@@ -1,0 +1,135 @@
+' Solution to Chapter 21, Extend 2: a tutorial that waits for the
+' player. Before each sneeze the dragon says which key sets it
+' off, and the script waits until it comes.
+' The new parts are marked between >>> and <<<.
+IMPORT "../kap21/character.dh"
+
+' YIELD with this number means: wait until nobody is walking any more.
+CONST UNTIL_ALL_STOP = -1
+' >>> neu
+' YIELD with this number means: wait until the space bar is pressed.
+CONST UNTIL_KEY = -2
+' <<< neu
+
+DIM dragon AS Character
+dragon = NEW Character("dragon", -80, 34, RGB(90, 180, 110), 120)
+DIM hedgehog AS Character
+hedgehog = NEW Character("hedgehog", WIDTH + 60, 26, RGB(150, 110, _
+    80), 70)
+
+' The dragon's sparks.
+DIM fx AS ARRAY OF FLOAT
+DIM fy AS ARRAY OF FLOAT
+DIM fvx AS ARRAY OF FLOAT
+DIM fvy AS ARRAY OF FLOAT
+DIM flife AS ARRAY OF FLOAT
+
+SUB sparks(n AS INTEGER)
+    DIM k AS INTEGER
+    FOR k = 1 TO n
+        ARRAY_PUSH(fx, dragon.x + dragon.facing * 40)
+        ARRAY_PUSH(fy, GROUND - 40)
+        ARRAY_PUSH(fvx, dragon.facing * (60 + RND() * 160))
+        ARRAY_PUSH(fvy, -60 - RND() * 120)
+        ARRAY_PUSH(flife, 0.6 + RND() * 0.6)
+    NEXT
+END SUB
+
+' At the end the stars slowly come out.
+DIM stars AS FLOAT
+DIM stars_on AS BOOLEAN
+
+' The script. Every YIELD says how long to wait; after that it carries
+' on with the next line, as if nothing had happened.
+FUNCTION scene() AS FLOAT
+    YIELD 1
+    dragon.go_to(260)
+    YIELD UNTIL_ALL_STOP
+    YIELD say(dragon, "Is anybody here?")
+    dragon.text = ""
+    YIELD 1.5
+    hedgehog.go_to(560)
+    YIELD UNTIL_ALL_STOP
+    YIELD say(hedgehog, "Psst! You'll wake the whole forest.")
+    hedgehog.text = ""
+    YIELD say(dragon, "Sorry. I'm only practising fire.")
+    dragon.text = ""
+    ' Three attempts, each a little stronger.
+    DIM attempt AS INTEGER
+    FOR attempt = 1 TO 3
+        ' >>> neu
+        dragon.text = "Space: sneeze (" + STR$(attempt) + " of 3)"
+        YIELD UNTIL_KEY
+        dragon.text = ""
+        ' <<< neu
+        sparks(attempt * attempt * 8)
+        YIELD 1
+    NEXT
+    YIELD say(hedgehog, "Was that ... a sneeze?")
+    hedgehog.text = ""
+    stars_on = TRUE
+    YIELD say(dragon, "At least it glows now.")
+    dragon.text = ""
+    hedgehog.go_to(430)
+    YIELD UNTIL_ALL_STOP
+    YIELD say(hedgehog, "All right. Good night, dragon.")
+    hedgehog.text = ""
+    RETURN 0
+END FUNCTION
+
+SCREEN(WIDTH, HEIGHT, "Stories That Wait")
+DIM sequence AS COROUTINE : sequence = scene()
+DIM wait AS FLOAT
+
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM dt AS FLOAT : dt = DELTA()
+
+    ' Once the waiting is over, the script moves on by one line.
+    IF NOT CORO_DONE(sequence) THEN
+        DIM proceed AS BOOLEAN
+        ' >>> neu
+        IF wait = UNTIL_ALL_STOP THEN
+            proceed = NOT dragon.walking() AND NOT hedgehog.walking()
+        ELSEIF wait = UNTIL_KEY THEN
+            proceed = KEY_HIT(KEY_SPACE)
+        ELSE
+            wait = wait - dt
+            proceed = wait <= 0 OR KEY_HIT(KEY_SPACE)
+        END IF
+        ' <<< neu
+        IF proceed THEN wait = CORO_RESUME(sequence)
+    END IF
+
+    dragon.advance(dt)
+    hedgehog.advance(dt)
+    IF stars_on THEN stars = MIN(1, stars + dt * 0.4)
+
+    clearing()
+    DIM s AS INTEGER
+    FOR s = 0 TO 40
+        CIRCLE((s * 197) MOD WIDTH, (s * 89) MOD 260, 1.5, _
+               RGBA(255, 255, 230, stars * 220))
+    NEXT
+    dragon.draw()
+    hedgehog.draw()
+
+    ' The sparks: fly, fall, go out.
+    DIM k AS INTEGER
+    FOR k = LEN(fx) - 1 TO 0 STEP -1
+        fvy[k] = fvy[k] + 300 * dt
+        fx[k] = fx[k] + fvx[k] * dt
+        fy[k] = fy[k] + fvy[k] * dt
+        flife[k] = flife[k] - dt
+        IF flife[k] <= 0 THEN
+            ARRAY_REMOVE_AT(fx, k)
+            ARRAY_REMOVE_AT(fy, k)
+            ARRAY_REMOVE_AT(fvx, k)
+            ARRAY_REMOVE_AT(fvy, k)
+            ARRAY_REMOVE_AT(flife, k)
+        ELSE
+            CIRCLE(fx[k], fy[k], 3, _
+                   RGBA(255, 200, 80, MIN(1, flife[k]) * 255))
+        END IF
+    NEXT
+    FLIP()
+WEND

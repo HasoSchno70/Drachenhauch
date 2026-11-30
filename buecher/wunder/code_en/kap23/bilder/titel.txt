@@ -1,0 +1,6 @@
+1_morgen.png;Morning in the mountains
+2_mittag.png;Midday
+3_abend.png;Sunset glow
+4_nacht.png;Full moon
+5_nebel.png;Fog in the valley
+6_schnee.png;The first snow

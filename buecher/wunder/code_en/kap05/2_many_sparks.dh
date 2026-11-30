@@ -1,0 +1,56 @@
+' Chapter 5, Step 2 -- many sparks in an array. Every two
+' seconds a hundred of them burst out of the centre; a mouse click
+' sets off an explosion where the mouse is.
+CONST GRAVITY = 120.0
+
+STRUCT Spark
+    DIM x AS FLOAT
+    DIM y AS FLOAT
+    DIM vx AS FLOAT
+    DIM vy AS FLOAT
+    DIM life AS FLOAT
+END STRUCT
+
+DIM sparks AS ARRAY OF Spark
+
+SUB explosion(x AS FLOAT, y AS FLOAT)
+    DIM i AS INTEGER
+    FOR i = 1 TO 100
+        DIM f AS Spark
+        DIM angle AS FLOAT : angle = RND() * 2 * PI
+        DIM speed AS FLOAT : speed = 40 + RND() * 140
+        f.x = x
+        f.y = y
+        f.vx = COS(angle) * speed
+        f.vy = SIN(angle) * speed
+        f.life = 1.5
+        ARRAY_PUSH(sparks, f)
+    NEXT
+END SUB
+
+SCREEN(800, 500, "Many sparks")
+DIM clock AS FLOAT : clock = 0
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM dt AS FLOAT : dt = DELTA()
+    clock = clock - dt
+    IF clock <= 0 THEN
+        explosion(400, 200)
+        clock = 2
+    END IF
+    IF MOUSE_HIT(0) THEN explosion(MOUSE_X(), MOUSE_Y())
+    DIM i AS INTEGER
+    FOR i = LEN(sparks) - 1 TO 0 STEP -1
+        sparks[i].vy = sparks[i].vy + GRAVITY * dt
+        sparks[i].x = sparks[i].x + sparks[i].vx * dt
+        sparks[i].y = sparks[i].y + sparks[i].vy * dt
+        sparks[i].life = sparks[i].life - dt
+        IF sparks[i].life <= 0 THEN ARRAY_REMOVE_AT(sparks, i)
+    NEXT
+    CLS(RGB(8, 10, 24))
+    FOR i = 0 TO LEN(sparks) - 1
+        CIRCLE(INT(sparks[i].x), INT(sparks[i].y), 2, RGB(255, 220, _
+            120))
+    NEXT
+    TEXT(10, 10, "Sparks: " + STR$(LEN(sparks)), RGB(120, 130, 160))
+    FLIP()
+WEND

@@ -1,0 +1,8 @@
+' Chapter 20, what can go wrong: three lambdas in a loop of the
+' main program -- they see i as it is NOW, not as it was.
+DIM times AS ARRAY OF FUNCREF
+DIM i AS INTEGER
+FOR i = 1 TO 3
+    ARRAY_PUSH(times, FUNCTION(x) x * i)
+NEXT
+PRINT times[0](10); " "; times[1](10); " "; times[2](10)

@@ -1,0 +1,261 @@
+' Chapter 20 -- the particle machine: fire, smoke, snow and magic from
+' one construction kit. Fire, smoke and snow are subclasses of an
+' effect; the magic is a recipe made of three lambdas. It follows the
+' mouse; the space bar changes its recipe.
+CONST WIDTH = 800
+CONST HEIGHT = 500
+
+' A particle: just data. What it does is up to its effect.
+CLASS Particle
+    DIM x AS FLOAT
+    DIM y AS FLOAT
+    DIM vx AS FLOAT
+    DIM vy AS FLOAT
+    DIM age AS FLOAT
+    DIM life AS FLOAT
+    DIM size AS FLOAT
+
+    SUB Init(px AS FLOAT, py AS FLOAT, pvx AS FLOAT, pvy AS FLOAT, _
+             plife AS FLOAT, psize AS FLOAT)
+        x = px
+        y = py
+        vx = pvx
+        vy = pvy
+        life = plife
+        size = psize
+    END SUB
+
+    ' How far it is through its life: 0 at the start, 1 at the end.
+    FUNCTION portion() AS FLOAT
+        RETURN age / life
+    END FUNCTION
+END CLASS
+
+' An effect emits particles, moves and draws them and clears away the
+' used-up ones. How a particle begins is known only to the
+' subclass.
+CLASS Effect
+    DIM x AS FLOAT
+    DIM y AS FLOAT
+    ' How many new particles appear per second.
+    DIM rate AS FLOAT
+    DIM parts AS ARRAY OF Particle
+    ' Partial particles: at 160 per second there are 2.7 per frame.
+    DIM supply AS FLOAT
+    ' Glow: colours add up where particles overlap.
+    DIM luminous AS BOOLEAN
+    ' A resting effect emits nothing new; its particles fade
+    ' out.
+    DIM resting AS BOOLEAN
+
+    SUB Init(px AS FLOAT, py AS FLOAT, prate AS FLOAT)
+        x = px
+        y = py
+        rate = prate
+    END SUB
+
+    ' A new particle -- every subclass has to say that itself.
+    ABSTRACT FUNCTION spawn() AS Particle
+
+    ' How a particle moves: in a straight line. Subclasses may do it
+    ' differently, usually on top of that.
+    SUB move(t AS Particle, dt AS FLOAT)
+        t.x = t.x + t.vx * dt
+        t.y = t.y + t.vy * dt
+    END SUB
+
+    ' What colour it has: white, fading with age.
+    FUNCTION colour(t AS Particle) AS INTEGER
+        RETURN RGBA(255, 255, 255, 255 * (1 - t.portion()))
+    END FUNCTION
+
+    SUB advance(dt AS FLOAT)
+        IF NOT resting THEN supply = supply + rate * dt
+        WHILE supply >= 1
+            ARRAY_PUSH(parts, spawn())
+            supply = supply - 1
+        WEND
+        ' From back to front, so that removing skips nothing.
+        DIM i AS INTEGER
+        FOR i = LEN(parts) - 1 TO 0 STEP -1
+            DIM t AS Particle : t = parts[i]
+            t.age = t.age + dt
+            IF t.age >= t.life THEN
+                ARRAY_REMOVE_AT(parts, i)
+            ELSE
+                move(t, dt)
+            END IF
+        NEXT
+    END SUB
+
+    SUB draw()
+        IF luminous THEN BLEND_MODE("add")
+        DIM t AS Particle
+        FOR EACH t IN parts
+            CIRCLE(t.x, t.y, t.size, colour(t))
+        NEXT
+        BLEND_MODE("alpha")
+    END SUB
+END CLASS
+
+' Fire: flames rise, grow narrower and go from yellow through
+' orange to red.
+CLASS Fire EXTENDS Effect
+    SUB Init(px AS FLOAT, py AS FLOAT)
+        SUPER.Init(px, py, 160)
+        luminous = TRUE
+    END SUB
+
+    FUNCTION spawn() AS Particle
+        RETURN NEW Particle(x + (RND() - 0.5) * 70, y, _
+                            (RND() - 0.5) * 40, -90 - RND() * 110, _
+                            0.7 + RND() * 0.7, 10 + RND() * 8)
+    END FUNCTION
+
+    SUB move(t AS Particle, dt AS FLOAT)
+        SUPER.move(t, dt)
+        ' Pulled to the middle and smaller: that makes the flame
+        ' pointed.
+        t.vx = t.vx + (x - t.x) * 2 * dt
+        t.size = t.size * (1 - 1.2 * dt)
+    END SUB
+
+    FUNCTION colour(t AS Particle) AS INTEGER
+        DIM a AS FLOAT : a = t.portion()
+        RETURN RGBA(255, MAX(0, 200 - a * 240), MAX(0, 70 - a * 160), _
+                    80 * (1 - a))
+    END FUNCTION
+END CLASS
+
+' Smoke: rises slowly, grows, drifts in the wind and turns paler.
+CLASS Smoke EXTENDS Effect
+    SUB Init(px AS FLOAT, py AS FLOAT)
+        SUPER.Init(px, py, 25)
+    END SUB
+
+    FUNCTION spawn() AS Particle
+        RETURN NEW Particle(x + (RND() - 0.5) * 20, y, 0, _
+                            -35 - RND() * 15, 4, 8)
+    END FUNCTION
+
+    SUB move(t AS Particle, dt AS FLOAT)
+        SUPER.move(t, dt)
+        t.size = t.size + 9 * dt
+        t.vx = t.vx + 12 * dt
+    END SUB
+
+    FUNCTION colour(t AS Particle) AS INTEGER
+        RETURN RGBA(150, 150, 160, 90 * (1 - t.portion()))
+    END FUNCTION
+END CLASS
+
+' Snow: falls across the whole width, swaying as it goes.
+CLASS Snow EXTENDS Effect
+    SUB Init()
+        SUPER.Init(0, -10, 40)
+    END SUB
+
+    FUNCTION spawn() AS Particle
+        RETURN NEW Particle(RND() * WIDTH, y, 0, 30 + RND() * 30, 16, _
+                            1.5 + RND() * 2)
+    END FUNCTION
+
+    SUB move(t AS Particle, dt AS FLOAT)
+        SUPER.move(t, dt)
+        t.x = t.x + SIN(t.age * 1.5 + t.size * 3) * 25 * dt
+    END SUB
+
+    ' White until just before the end, then fade.
+    FUNCTION colour(t AS Particle) AS INTEGER
+        RETURN RGBA(240, 245, 255, 230 * MIN(1, (1 - t.portion()) * 8))
+    END FUNCTION
+END CLASS
+
+' An effect from a recipe: three lambdas instead of a new class --
+' how a particle begins, what else moves it, what colour it
+' has.
+CLASS Recipe EXTENDS Effect
+    DIM initial AS FUNCREF
+    DIM tug AS FUNCREF
+    DIM tint AS FUNCREF
+
+    SUB Init(prate AS FLOAT, pinitial AS FUNCREF, ptug AS FUNCREF, _
+             ptint AS FUNCREF)
+        SUPER.Init(0, 0, prate)
+        initial = pinitial
+        tug = ptug
+        tint = ptint
+        luminous = TRUE
+    END SUB
+
+    FUNCTION spawn() AS Particle
+        RETURN initial(x, y)
+    END FUNCTION
+
+    SUB move(t AS Particle, dt AS FLOAT)
+        SUPER.move(t, dt)
+        tug(t, dt)
+    END SUB
+
+    FUNCTION colour(t AS Particle) AS INTEGER
+        RETURN tint(t)
+    END FUNCTION
+END CLASS
+
+' For the whirl one line is not enough -- so the lambda calls a
+' named SUB.
+SUB orbit(t AS Particle, dt AS FLOAT)
+    DIM w AS FLOAT : w = t.age * 7
+    t.vx = COS(w) * 90
+    t.vy = SIN(w) * 90 - 30
+END SUB
+
+' Three recipes for the magic.
+DIM magic AS ARRAY OF Recipe
+ARRAY_PUSH(magic, NEW Recipe(150, _
+    FUNCTION(x, y) NEW Particle(x, y, (RND() - 0.5) * 220, _
+                                -RND() * 220, 1.4, 3), _
+    SUB(t, dt) t.vy = t.vy + 320 * dt, _
+    FUNCTION(t) HSV(t.age * 300, 0.6, 1)))
+ARRAY_PUSH(magic, NEW Recipe(120, _
+    FUNCTION(x, y) NEW Particle(x, y, 0, 0, 1.6, 3), _
+    SUB(t, dt) orbit(t, dt), _
+    FUNCTION(t) RGBA(180, 120, 255, 220 * (1 - t.portion()))))
+ARRAY_PUSH(magic, NEW Recipe(40, _
+    FUNCTION(x, y) NEW Particle(x + (RND() - 0.5) * 30, y, 0, -50, _
+                                2.5, 2 + RND() * 6), _
+    SUB(t, dt) t.x = t.x + SIN(t.age * 5 + t.size) * 40 * dt, _
+    FUNCTION(t) RGBA(120, 190, 255, 160 * (1 - t.portion()))))
+
+SCREEN(WIDTH, HEIGHT, "Particle machine")
+DIM effects AS ARRAY OF Effect
+ARRAY_PUSH(effects, NEW Smoke(240, 320))
+ARRAY_PUSH(effects, NEW Fire(240, 425))
+ARRAY_PUSH(effects, NEW Snow())
+DIM which AS INTEGER
+
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    IF KEY_HIT(KEY_SPACE) THEN which = (which + 1) MOD LEN(magic)
+    DIM spell AS Recipe : spell = magic[which]
+    spell.x = MOUSE_X()
+    spell.y = MOUSE_Y()
+
+    CLS(RGB(12, 14, 30))
+    ' The ground the fire burns on.
+    BOX(0, 430, WIDTH, HEIGHT, RGB(30, 26, 34))
+    DIM e AS Effect
+    FOR EACH e IN effects
+        e.advance(DELTA())
+        e.draw()
+    NEXT
+    ' All recipes keep running so that their particles fade out; only
+    ' the
+    ' chosen one emits new ones.
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(magic) - 1
+        magic[k].resting = (k <> which)
+        magic[k].advance(DELTA())
+        magic[k].draw()
+    NEXT
+    FLIP()
+WEND

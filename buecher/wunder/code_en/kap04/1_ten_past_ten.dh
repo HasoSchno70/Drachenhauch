@@ -1,0 +1,10 @@
+' Chapter 4, Step 1 -- the clock at a fixed time: ten past ten,
+' the time that clocks show in every advert.
+IMPORT "clock_parts.dh"
+
+SCREEN(800, 500, "Clock face")
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    CLS(&H0B0E18)
+    drawClock(10, 10, 30)
+    FLIP()
+WEND

@@ -1,0 +1,43 @@
+' Solution to Chapter 4, Invent: a clock with a moon phase, as on
+' expensive wristwatches -- a small window below the 12 shows how
+' much of the moon is lit right now.
+IMPORT "time"
+IMPORT "../kap04/clock_parts.dh"
+
+' A new moon we know: 6 January 2000, 18:14 (UTC), as
+' Unix time. From there everything repeats every 29.53 days.
+CONST NEW_MOON = 947182440
+CONST MONTH = 29.530588
+
+' How far the moon is through its month: 0 new moon, 0.5 full moon.
+FUNCTION moonphase(unix AS FLOAT) AS FLOAT
+    DIM days AS FLOAT : days = (unix - NEW_MOON) / 86400
+    DIM passes AS FLOAT : passes = days / MONTH
+    RETURN passes - INT(passes)
+END FUNCTION
+
+' The moon: a bright disc with a dark one sliding across it.
+SUB drawMoon(mx AS FLOAT, my AS FLOAT, r AS FLOAT, phase AS FLOAT)
+    CIRCLE(mx, my, r, &HF2E8C0)
+    ' Waxing, the shadow moves away from right to left; waning,
+    ' it comes back from the right. At 0.5 it is fully outside.
+    DIM offset AS FLOAT : offset = phase * 4 * r
+    IF phase > 0.5 THEN offset = (phase - 1) * 4 * r
+    CIRCLE(mx - offset, my, r * 1.02, SHEET)
+END SUB
+
+SCREEN(800, 500, "Moon phase")
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM now AS FLOAT : now = TIME_UNIX()
+    DIM elapsed AS INTEGER : elapsed = TIME_FROM_UNIX(INT(now))
+    CLS(&H0B0E18)
+    dial(CLOCK_X, CLOCK_Y, CLOCK_R)
+    ' The moon window: behind the hands, below the 12.
+    ' Draw only inside the window: the shadow is bigger.
+    SCISSOR(CLOCK_X - 30, CLOCK_Y - 125, 60, 60)
+    drawMoon(CLOCK_X, CLOCK_Y - 95, 24, moonphase(now))
+    SCISSOR_END()
+    allHands(TIME_PART(elapsed, "stunde"), TIME_PART(elapsed, "minute"),
+               TIME_PART(elapsed, "sekunde"), CLOCK_X, CLOCK_Y, CLOCK_R)
+    FLIP()
+WEND

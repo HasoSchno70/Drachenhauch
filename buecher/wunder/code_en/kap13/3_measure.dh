@@ -1,0 +1,56 @@
+' Chapter 13, for measuring -- the same picture computed twice: once
+' with
+' two numbers x and y, once with a VEC2 z as in Chapter 9.
+IMPORT "vec2"
+
+FUNCTION withNumbers(cx AS FLOAT, cy AS FLOAT) AS INTEGER
+    DIM x AS FLOAT : x = 0
+    DIM y AS FLOAT : y = 0
+    DIM n AS INTEGER : n = 0
+    DO WHILE n < 100
+        DIM xx AS FLOAT : xx = x * x
+        DIM yy AS FLOAT : yy = y * y
+        IF xx + yy > 4 THEN EXIT DO
+        y = 2 * x * y + cy
+        x = xx - yy + cx
+        n = n + 1
+    LOOP
+    RETURN n
+END FUNCTION
+
+FUNCTION withVec2(c AS VEC2) AS INTEGER
+    DIM z AS VEC2 : z = VEC2_ZERO()
+    DIM n AS INTEGER : n = 0
+    DO WHILE n < 100
+        IF VEC2_LENGTH_SQ(z) > 4 THEN EXIT DO
+        z = VEC2_NEW(z.x * z.x - z.y * z.y, 2 * z.x * z.y) + c
+        n = n + 1
+    LOOP
+    RETURN n
+END FUNCTION
+
+' 800 by 500 points, the steps added up.
+FUNCTION picture(kind AS STRING) AS INTEGER
+    DIM total AS INTEGER
+    DIM px AS INTEGER
+    DIM py AS INTEGER
+    FOR py = 0 TO 499
+        FOR px = 0 TO 799
+            DIM cx AS FLOAT : cx = -2.2 + px * 3.2 / 800
+            DIM cy AS FLOAT : cy = -1.0 + py * 2.0 / 500
+            IF kind = "numbers" THEN
+                total = total + withNumbers(cx, cy)
+            ELSE
+                total = total + withVec2(VEC2_NEW(cx, cy))
+            END IF
+        NEXT
+    NEXT
+    RETURN total
+END FUNCTION
+
+FOR EACH kind IN ["numbers", "vec2"]
+    DIM t AS FLOAT : t = TIMER()
+    DIM s AS INTEGER : s = picture(kind)
+    PRINT kind; ": "; s; " steps in "; FORMAT$(TIMER() - t, _
+        "%.2f"); " s"
+NEXT
