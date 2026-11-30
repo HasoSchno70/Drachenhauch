@@ -286,11 +286,14 @@ Fassung hängt es als `drachenhauch-modul-grid.zip` an ihr Release.
 
 Ein Notensatz in
 [`rust/module/score`](../rust/module/score/README.md): ein Stück als
-Notentext (`SCORE_NEW`, `SCORE_ADD`) oder Ton für Ton (`SCORE_ADD_NOTE`),
+Notentext mit Akkorden (`SCORE_NEW`, `SCORE_ADD`), aus MusicXML
+(`SCORE_LOAD`, auch `.mxl`) oder Ton für Ton (`SCORE_ADD_NOTE`,
+`SCORE_ADD_CHORD`),
 gesetzt nach den Regeln des Notenstichs (`SCORE_LAYOUT`) und zurück als
 Zeichen der eingebauten Notenschrift, Linien und Dreiecke
 (`SCORE_GLYPHS`, `SCORE_LINES`, `SCORE_SHAPES`), dazu die Ereignisse zum
-Abspielen (`SCORE_EVENTS`). Das Modul rechnet, das Programm zeichnet und
+Abspielen (`SCORE_EVENTS`); `SCORE_SAVE` schreibt MusicXML für MuseScore
+und andere Programme. Das Modul rechnet, das Programm zeichnet und
 spielt -- wie, zeigt
 [`examples/notensatz/main.dh`](../examples/notensatz/main.dh). Noch ohne
 Paket im Release: `cargo build --release` im Ordner des Moduls.
