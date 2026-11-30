@@ -242,6 +242,25 @@ QR_SAVE_PNG(q, "code.png", scale: 8)
 PRINT QR_READ$("code.png")
 ```
 
+## The module score
+
+Music engraving in
+[`rust/module/score`](../../rust/module/score/README.md): a piece as note
+text (`SCORE_NEW`, `SCORE_ADD`) or pitch by pitch (`SCORE_ADD_NOTE`), laid
+out by the rules of engraving (`SCORE_LAYOUT`) and returned as glyphs of
+the built-in music font, lines and triangles (`SCORE_GLYPHS`,
+`SCORE_LINES`, `SCORE_SHAPES`), plus the events to play (`SCORE_EVENTS`).
+The module computes, the program draws and plays -- how is shown by
+[`examples/notensatz/main.dh`](../../examples/notensatz/main.dh). Not yet a
+package in the release: `cargo build --release` in the module's folder.
+
+```basic
+IMPORT "score"
+DIM s AS SCORE = SCORE_NEW("time=3/4 key=G d5/4 g4/8 a b c5 | d5/4 g4 g |")
+DIM hoehe AS FLOAT = SCORE_LAYOUT(s, 60)
+DIM g AS ARRAY OF FLOAT = SCORE_GLYPHS(s)
+```
+
 ## Security
 
 A module is machine code and may do everything a program may do on the

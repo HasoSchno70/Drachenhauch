@@ -30,6 +30,7 @@ rust/drachenhauch_runtime/   # die Runtime dhrt (Rust/raylib/Kira)
   src/lsp.rs symbole.rs doku.rs pruef.rs pruefsammlung.rs   # Werkzeuge in dhrt
 rust/drachenhauch_modul/     # Schnittstelle eigener Module (C-ABI, Makros, Beispiel counter, vorlage/)
 rust/module/qr/              # das Modul qr (eigenes Modul, baut release.yml ueber modul.yml)
+rust/module/score/           # Notensatz (eigenes Modul, Stufe 1; Beispiel examples/notensatz/)
 rust/build_runtime.py        # Bau der Runtime (Python 3, nur Standardbibliothek)
 rust/build_wasm.py           # Bau fuer den Browser (dito)
 daten/                       # builtin_index/docs/prosa.json, meldungen.en.txt (eingebettet), bilder/, schriften/
@@ -490,7 +491,9 @@ rust\drachenhauch_runtime\target\release\dhrt pruef      # Doku, Namen, Pfade, M
   Lauf über alle `.dh` des Repos ist ein Test
   (`tests/pruef/werkzeugkette/dhrt_check.dhtest`) -- neue Fehlalarme fallen
   dort auf. Unter-Projekte (`examples/bastelzentrale/bereiche/`,
-  `ide/teile/`, Studio-Projekte) sind ausgenommen.
+  `ide/teile/`, Studio-Projekte) sind ausgenommen, ebenso Programme, die
+  ein eigenes Modul aus `rust/module/` importieren (sie prüft die Sammlung
+  des Moduls mit gebauter Bibliothek, `modul_score.dhtest`).
 - `JSON_LEN` wirft bei einem Pfad, den es nicht gibt -- vorher `JSON_HAS`; ein
   Punkt im Schlüssel ist ein Pfad, maskiert mit `JSON_KEY$`.
 - `PROCESS_START` nimmt Kindern `DHRT_FRAMES`/`DHRT_SCREENSHOT` ab und setzt

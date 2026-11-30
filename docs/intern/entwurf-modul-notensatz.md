@@ -7,7 +7,27 @@ soll, was besser Drachenhauch bleibt -- und was Stufe 1 davon baut.
 
 **Stufe 1 ist gebaut** (unten, „Stufen“): `rust/module/score/`, Prüffall
 `tests/pruef/werkzeugkette/modul_score.dhtest`, Beispiel
-`examples/notensatz/main.dh`.
+`examples/notensatz/main.dh`. Beim Bauen wich ab bzw. fiel auf:
+
+- **y = 0 ist die Oberkante des höchsten Zeichens**, nicht die oberste
+  Linie -- sonst hätte jedes Programm negative y (Schlüssel, hohe Noten)
+  erst suchen müssen.
+- **Der Vorschub der Zeichen kommt aus der Schriftdatei**, nicht aus
+  `FONT_GLYPH_WIDTH` (das rundet über das gerasterte Zeichen, 703,6 statt
+  711 beim G-Schlüssel). Die Maße der Tinte stimmen mit der Datei auf die
+  Einheit überein; der Test `tafel_passt_zur_schrift` hält das fest.
+- **Fähnchen, Punkte, Balken und Bögen sind Dreiecke**, keine Zeichen: die
+  Schrift hat Fähnchen nur für den Hals nach oben (die „combining flags“),
+  und Bögen und Balken hängen ohnehin an den Lagen der Noten.
+- **Das Beispiel liegt in einem Unterordner** (`examples/notensatz/`) und
+  übersetzt nur mit der gebauten Bibliothek daneben. `dhrt_check.dhtest`
+  übergeht darum Programme, die ein eigenes Modul aus `rust/module/`
+  importieren; `modul_score.dhtest` baut das Modul und prüft sie. In
+  `examples/kategorien.json` steht es nicht (die IDE zeigte sonst ein
+  Beispiel, das ohne Bau nicht läuft).
+- **Die Modul-Probe** (`.github/workflows/modul-probe.yml`) baut `score` auf
+  allen vier Systemen und lässt seine Rust-Tests laufen; ein Paket im
+  Release (wie `qr`) gibt es noch nicht.
 
 ## Was es schon gibt
 
@@ -83,28 +103,29 @@ importiert.
 
 | Befehl | Was es tut |
 |---|---|
-| `SCORE_NEW(text = "") AS SCORE` | ein Stück aus Notentext (unten) |
-| `SCORE_LOAD(path) AS SCORE` | dasselbe aus einer Datei |
-| `SCORE_ADD(score, text)` | Noten anhängen |
-| `SCORE_ADD_NOTE(score, pitch, beats, tie = FALSE)` | ein MIDI-Ton, Dauer in Vierteln; Cis oder Des nach der Tonart |
-| `SCORE_ADD_REST(score, beats)` | eine Pause |
-| `SCORE_TEXT$(score)` | das Stück als Notentext (Rundweg) |
-| `SCORE_COUNT(score)`, `SCORE_MEASURES(score)`, `SCORE_BEATS(score)`, `SCORE_TEMPO(score)` | Noten und Pausen, Takte, Länge in Vierteln, Tempo |
-| `SCORE_LAYOUT(score, width) AS FLOAT` | setzt das Stück auf Zeilen der Breite `width` (Linienabstände), liefert die Höhe |
-| `SCORE_GLYPHS(score)` | je Zeichen 5 Zahlen: Zeichen, x, y, Größe, Schrift (0 = Noten, 1 = Text) |
-| `SCORE_LINES(score)` | je Linie 5: x1, y1, x2, y2, Dicke |
-| `SCORE_SHAPES(score)` | je Dreieck 6: x1, y1, x2, y2, x3, y3 (Balken, Bögen, Fähnchen, Punkte) |
-| `SCORE_CURSOR(score, beat)` | x, oben, unten des Spielkopfs bei Schlag `beat` |
-| `SCORE_EVENTS(score)` | je Ereignis 5: Schlag, Dauer, Ton, Stärke, Stimme |
-| `SCORE_FREE(score)` | freigeben |
+| `SCORE_NEW` (text = "") → SCORE | ein Stück aus Notentext (unten) |
+| `SCORE_LOAD` (path) → SCORE | dasselbe aus einer Datei |
+| `SCORE_ADD` (score, text) | Noten anhängen |
+| `SCORE_ADD_NOTE` (score, pitch, beats, tie = FALSE) | ein MIDI-Ton, Dauer in Vierteln; Cis oder Des nach der Tonart |
+| `SCORE_ADD_REST` (score, beats) | eine Pause |
+| `SCORE_TEXT$` (score) | das Stück als Notentext (Rundweg) |
+| `SCORE_COUNT` (score), `SCORE_MEASURES` (score), `SCORE_BEATS` (score), `SCORE_TEMPO` (score) | Noten und Pausen, Takte, Länge in Vierteln, Tempo |
+| `SCORE_LAYOUT` (score, width) → FLOAT | setzt das Stück auf Zeilen der Breite `width` (Linienabstände), liefert die Höhe |
+| `SCORE_GLYPHS` (score) | je Zeichen 5 Zahlen: Zeichen, x, y, Größe, Schrift (0 = Noten, 1 = Text) |
+| `SCORE_LINES` (score) | je Linie 5: x1, y1, x2, y2, Dicke |
+| `SCORE_SHAPES` (score) | je Dreieck 6: x1, y1, x2, y2, x3, y3 (Balken, Bögen, Fähnchen, Punkte) |
+| `SCORE_CURSOR` (score, beat) | x, oben, unten des Spielkopfs bei Schlag `beat` |
+| `SCORE_EVENTS` (score) | je Ereignis 5: Schlag, Dauer, Ton, Stärke, Stimme |
+| `SCORE_FREE` (score) | freigeben |
 
 **Warum flache FLOAT-Felder:** die Schnittstelle gibt Felder einer
 Elementart zurück, keine Tupel und keine Objekte. Ein Feld je Art mit fester
 Satzlänge ist in DH eine Schleife mit `STEP 5`; einzelne Abfragen je Glyphe
-(`SCORE_GLYPH(s, i)`) wären hunderte Aufrufe je Bild.
+(`SCORE_GLYPH` (s, i)) wären hunderte Aufrufe je Bild.
 
-**Koordinaten:** in Linienabständen, y nach unten, die oberste Linie des
-ersten Systems bei y = 0. Ein Musikzeichen (Schrift 0) steht mit `TEXT` bei
+**Koordinaten:** in Linienabständen, y nach unten, y = 0 an der Oberkante
+des höchsten Zeichens (das Programm zeichnet ab seinem Rand, ohne erst die
+Ausdehnung nach oben zu suchen); `SCORE_LAYOUT` liefert die Höhe. Ein Musikzeichen (Schrift 0) steht mit `TEXT` bei
 (x, y) in der Notenschrift der Größe `Größe` × Linienabstand -- das Modul
 hat die Oberlänge von Noto Music schon eingerechnet (dieselbe Rechnung wie
 `glyphAn` in 199). Ein Textzeichen (Schrift 1, Taktart) ist bei (x, y)
@@ -173,7 +194,7 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
 - **Keine Ereignisse nötig:** der Satz rechnet im Aufruf (Millisekunden),
   ein Faden lohnt nicht.
 - **Kein Treffertest von selbst:** ein Editor braucht „welche Note ist an
-  dieser Stelle“ -- dafür kommt in Stufe 2 `SCORE_HIT(score, x, y)`.
+  dieser Stelle“ -- dafür kommt in Stufe 2 `SCORE_HIT` (score, x, y).
 - Ein Feld zurück hat EINE Elementart; darum Zahlen für Zeichen (Code) statt
   Text.
 
