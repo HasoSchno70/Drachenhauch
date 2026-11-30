@@ -642,7 +642,8 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
                 let Some(ziel) = n.koepfe.iter().find(|q| q.ton.midi() == kp.ton.midi()) else { continue };
                 let s = bogen_richtung(t, i);
                 let y = y_von(kp.p) + s * bogen_abstand(t);
-                let x1 = t.kopf_x(kp) + t.kopf().b() + 0.12;
+                // Punktiert: der Bogen beginnt hinter den Punkten.
+                let x1 = if t.punkte > 0 { t.rechts() + 0.45 + 0.5 * (t.punkte - 1) as f64 + 0.35 } else { t.kopf_x(kp) + t.kopf().b() + 0.12 };
                 if n.system == z {
                     haltebogen(&mut a, x1, n.kopf_x(ziel) - 0.12, y, s);
                 } else {
