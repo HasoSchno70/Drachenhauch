@@ -30,6 +30,7 @@ rust/drachenhauch_runtime/   # die Runtime dhrt (Rust/raylib/Kira)
   src/lsp.rs symbole.rs doku.rs pruef.rs pruefsammlung.rs   # Werkzeuge in dhrt
 rust/drachenhauch_modul/     # Schnittstelle eigener Module (C-ABI, Makros, Beispiel counter, vorlage/)
 rust/module/qr/              # das Modul qr (eigenes Modul, baut release.yml ueber modul.yml)
+rust/module/gtk/             # das Modul gtk (GTK 3, zur Laufzeit geladen; Entwurf docs/intern/entwurf-modul-gtk.md)
 rust/module/score/           # Notensatz (eigenes Modul, Stufe 1; Beispiel examples/notensatz/)
 rust/build_runtime.py        # Bau der Runtime (Python 3, nur Standardbibliothek)
 rust/build_wasm.py           # Bau fuer den Browser (dito)
@@ -407,6 +408,10 @@ Einzelheiten stehen in der Geschichte des Bereichs.
   signiert mit Hardened Runtime und `installer/posix/dhrt.entitlements`
   (Maschinencode, Mikrofon, Kamera).
 - Pakete und Installer nehmen nur, was git kennt (`gitFremdSammeln`).
+- Ein eigenes Modul, das eine Bibliothek samt ihren DLLs erst zur Laufzeit
+  lädt (`rust/module/gtk`), setzt unter Windows deren Ordner mit
+  `SetDllDirectoryW` -- was die Bibliothek selbst nachlädt (GTKs Bildlader),
+  sucht sonst nicht dort, und GTK bricht beim ersten Sinnbild den Prozess ab.
 - Der Web-Bau schaltet `graphics schriften physik` ein (`FEATURES` in
   `rust/build_wasm.py`); was dort nicht übersetzt, fällt in der Website-CI
   auf. Wer ein Feature abspaltet, das ein Beispiel der Spielwiese braucht,

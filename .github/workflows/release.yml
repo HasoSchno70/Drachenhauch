@@ -113,6 +113,17 @@ jobs:
       zip: drachenhauch-modul-qr.zip
       artefakt: drachenhauch-ide-modul-qr
 
+  # Das GTK-Modul (rust/module/gtk) ebenso. Es baut ohne GTK (laedt es erst
+  # zur Laufzeit), darum auf denselben Laeufern wie qr.
+  modul_gtk:
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: gtk
+      pfad: rust/module/gtk
+      ref: ${{ inputs.tag || github.ref_name }}
+      zip: drachenhauch-modul-gtk.zip
+      artefakt: drachenhauch-ide-modul-gtk
+
   # Das Modul grid (rust/module/spielfeld): Spielfelder, ebenso als Paket;
   # vor dem Bau laufen seine Rust-Tests (pruefen).
   modul_grid:
@@ -126,7 +137,7 @@ jobs:
       pruefen: true
 
   veroeffentlichen:
-    needs: [windows, pakete, modul_qr, modul_grid]
+    needs: [windows, pakete, modul_qr, modul_gtk, modul_grid]
     if: ${{ github.event_name == 'push' || !inputs.probe }}
     runs-on: ubuntu-latest
     permissions:
@@ -148,7 +159,7 @@ jobs:
           fassung="${TAG#v}"
           ls -l dist
           # Je System genau ein Paket, alle mit der Fassung im Namen.
-          for muster in "Setup-$fassung.exe" "-$fassung-macos-arm64.dmg" "-$fassung-linux-x86_64.tar.gz" "-$fassung-linux-aarch64.tar.gz" "drachenhauch-modul-qr.zip" "drachenhauch-modul-grid.zip"; do
+          for muster in "Setup-$fassung.exe" "-$fassung-macos-arm64.dmg" "-$fassung-linux-x86_64.tar.gz" "-$fassung-linux-aarch64.tar.gz" "drachenhauch-modul-qr.zip" "drachenhauch-modul-gtk.zip" "drachenhauch-modul-grid.zip"; do
             n=$(ls dist | grep -c -F -- "$muster" || true)
             if [ "$n" != "1" ]; then echo "::error::$muster: $n Dateien statt einer"; exit 1; fi
           done

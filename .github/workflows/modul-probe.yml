@@ -1,6 +1,7 @@
-# Probe fuer modul.yml: baut die Module qr, grid und score auf allen vier Systemen, wenn ein
+# Probe fuer modul.yml: baut die Module qr, gtk, grid und score auf allen vier Systemen, wenn ein
 # PR das Modul, die Schnittstelle oder den Bau-Workflow anfasst -- sonst
-# faellt ein kaputter Bau erst beim Release auf (release.yml, Job modul_qr).
+# faellt ein kaputter Bau erst beim Release auf (release.yml, Jobs modul_qr,
+# modul_gtk und modul_grid).
 # Nicht Pflicht fuer main.
 
 name: Modul-Probe
@@ -24,6 +25,14 @@ jobs:
       name: qr
       pfad: rust/module/qr
       zip: drachenhauch-modul-qr.zip
+
+  gtk:
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: gtk
+      pfad: rust/module/gtk
+      zip: drachenhauch-modul-gtk.zip
+
   grid:
     uses: ./.github/workflows/modul.yml
     with:
@@ -31,6 +40,7 @@ jobs:
       pfad: rust/module/spielfeld
       zip: drachenhauch-modul-grid.zip
       pruefen: true
+
   score:
     uses: ./.github/workflows/modul.yml
     with:
