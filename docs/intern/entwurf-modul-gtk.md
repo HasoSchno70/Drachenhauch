@@ -1,0 +1,381 @@
+# Entwurf: GTK 3 als eigenes Modul
+
+Stand 2026-11-30. Vor dem vollen Modul steht eine Probe:
+[`rust/module/gtk`](../../rust/module/gtk/src/lib.rs) (23 Befehle, ein
+Handle-Typ) und [`examples/223_gtk_modul.dh`](../../examples/223_gtk_modul.dh).
+Grundlage sind Schnittstelle 2 ([eigene-module.md](../eigene-module.md),
+[entwurf-module-2.md](entwurf-module-2.md)) und der Vergleich der eigenen gui
+mit GTK 3 ([entwurf-gui-wie-gtk.md](entwurf-gui-wie-gtk.md)). Heute geht GTK
+nur über FFI ([`examples/207_gtk.dh`](../../examples/207_gtk.dh)).
+
+## Ergebnis in Kürze
+
+- **Es geht, und zwar mit der Schnittstelle, wie sie ist.** Fenster, Knopf,
+  Eingabefeld, Beschriftung, Kiste und Raster als Handles; ein Signal ruft
+  eine FUNCREF des Programms; ein Meldungsdialog. Ausprobiert unter Windows
+  (GTK 3.24.51 aus Inkscape) und unter Linux (WSLg, GTK 3.24.41 des Systems),
+  macOS nicht.
+- **GTK wird erst zur Laufzeit geladen** (`libloading` und eine eigene Tafel
+  der C-Funktionen), nicht beim Bau gebunden und ohne gtk-rs. Das Modul baut
+  in 2 s auf jedem Läufer, ohne GTK, pkg-config oder Importbibliotheken;
+  `libgtk.so` hängt nur an libc. Fehlt GTK, sagt `GTK_INIT` das in einem
+  Satz.
+- **Beide Schleifen tragen**, auch neben einem raylib-Fenster im selben
+  Faden: `GTK_MAIN` (mit einem Handler) blockiert und ruft zurück, `GTK_ITERATE` pumpt
+  aus der Schleife des Programms und liefert Signale als Ereignisse. Stufe 1
+  bekommt beide.
+- **Drei Lücken der Schnittstelle** zeigten sich: eine FUNCREF lässt sich
+  nicht über den Befehl hinaus halten, ein Modul kennt die Nummer seiner
+  eigenen Handles nicht, und ob ein Rückruf verschachtelt rufen darf, ist
+  nicht festgelegt. Die Probe umgeht alle drei (Kennwörter statt Funktionen
+  je Signal, Signale im Rückruf werden angestellt). Dazu zwei Lücken der
+  Laufzeit: `melden` weckt `WINDOW_WAIT_EVENTS` nicht, und `--export` nimmt
+  die GTK-Laufzeit nicht mit.
+- **Das Schwierige ist die Verteilung unter Windows**: GTK braucht dort
+  45 DLLs mit 29,4 MB (gemessen), dazu Sinnbilder und Bildlader, und es gibt
+  keinen fertigen GTK-3-Bau zum Mitgeben.
+- **Wofür es sich lohnt:** Linux-Programme, die wie der Desktop aussehen
+  sollen, vorhandene Glade-Oberflächen, und Bibliotheken, die es nur als
+  GTK-Widget gibt (WebKitGTK, GtkSourceView, VTE). Für Spiele, für
+  Programme, die überall gleich laufen sollen, für die Spielwiese und für
+  Tests bleibt die eigene gui besser.
+
+## GTK 3 oder GTK 4
+
+| | GTK 3 | GTK 4 |
+|---|---|---|
+| Stand | 3.24, nur noch Fehlerbehebungen; die C-Schnittstelle ändert sich seit Jahren nicht | 4.24 (Herbst 2026), wird ausgebaut |
+| Rust-Anbindung | gtk-rs 0.18.2 (Dez. 2024) ist die letzte; `gtk`, `gdk`, `gtk-sys` & Co. sind als nicht gepflegt gemeldet (RUSTSEC-2024-0413 bis -0420) | gtk4-rs 0.11.x, gepflegt (0.11.4 im Juni 2026) |
+| Linux | auf praktisch jedem Desktop installiert (Ubuntu 24.04: `libgtk-3-0t64`) | auf neuen Desktops da, auf älteren oder schlanken nicht immer |
+| Windows | kein fertiger Bau: MSYS2 (`mingw-w64-ucrt-x86_64-gtk3`), selbst bauen mit gvsbuild, oder aus einem Programm, das es mitbringt (Inkscape) | gvsbuild bietet ein fertiges ZIP (samt libadwaita, Sinnbildern) und `winget` |
+| Schleife | `gtk_main`, `gtk_main_iteration_do`, `gtk_dialog_run` (blockierend) | kein `gtk_main`; `g_main_context_iteration` oder `GtkApplication`; Dialoge nur noch ohne Warten (Antwort über Signal) |
+| Bauweise | Kisten mit `pack_start(dehnen, füllen)`, Raster, Menüleisten, `GtkTreeView` | `gtk_box_append` und Ausrichtung je Widget, Menüs als Modell, Listen über `GtkListView` + Fabriken |
+| Zeichnen | Cairo in der CPU | GPU (OpenGL/Vulkan), unter Windows schwerer |
+
+**Was man mit GTK 3 gewinnt:** es ist auf jedem Linux schon da, die
+Schnittstelle ist einfach und still (ein blockierender Dialog ist ein
+Aufruf), und Glade-Dateien, Anleitungen und Beispiele gibt es dafür am
+meisten. **Was man verliert:** es entwickelt sich nicht mehr; neue
+Bibliotheken (libadwaita, neue Portale) gibt es nur für GTK 4; unter
+Windows muss man die Laufzeit selbst bauen oder aus MSYS2 zusammensuchen.
+
+**Die Rust-Frage stellt sich nicht:** die Probe benutzt keine Anbindung,
+sondern lädt die Bibliothek und nimmt die Funktionen über eine eigene Tafel
+(`tafel!` in `lib.rs`), wie `DECLARE … LIB` es tut. Das hat sich bewährt:
+
+- kein Bau gegen GTK -- der Workflow `modul.yml` baut das Modul auf allen
+  Systemen ohne GTK, und `cargo audit` sieht keine ungepflegten Crates;
+- nur die Funktionen, die das Modul wirklich ruft (die Probe: 39);
+- eine Laufzeit ohne GTK ergibt einen Satz, nicht „Die Anwendung konnte
+  nicht gestartet werden“ des Betriebssystems;
+- der Preis: die Signaturen stehen von Hand da, ohne Prüfung durch den
+  Compiler. Für die stabile C-Schnittstelle von GTK 3 ist das tragbar; ein
+  Fehler fällt sofort in der Probe auf.
+
+**Empfehlung:** Stufe 1 mit GTK 3, wie gewünscht -- es ist das, was auf
+Linux überall läuft. Den Entwurf so halten, dass ein Modul `gtk4` danach
+dieselben Befehle mit einer anderen Tafel bekommen kann (Handles, Signale
+mit Kennwort, zwei Schleifen sind dort gleich). Ein Bau über gtk-rs käme
+erst mit GTK 4 in Frage, und auch dort kostet er den Bau ohne GTK.
+
+## Die Schleife
+
+### Was gebaut ist
+
+```text
+GTK_MAIN(handler)   gtk_main laeuft im Befehl; jedes Signal ruft
+                    handler(tag$, signal$) ueber DhApi::rufen. TRUE als
+                    Antwort heisst fuer GTK "erledigt" (delete-event:
+                    nicht schliessen). Das letzte Fenster beendet GTK_MAIN
+                    von selbst, GTK_QUIT() vorher.
+GTK_ITERATE()       arbeitet ab, was ansteht (hoechstens 1000 Schritte), und
+                    kehrt zurueck; Signale werden Ereignisse:
+                    MODULE_EVENT_NEXT("gtk"), Art = Signal, Daten = tag.
+```
+
+Ein Signal, das ausgelöst wird, während kein `GTK_MAIN` läuft (auch eines,
+das ein Befehl des Programms selbst auslöst, `GTK_CLICK` oder
+`GTK_SET_TEXT` → `changed`), wird immer ein Ereignis. Die Wahl liegt also
+beim Programm, nicht bei jedem Signal.
+
+Ein Rückruf an GTK hat je Signal eine andere Form (`clicked`: Objekt,
+Daten; `delete-event`: Objekt, Ereignis, Daten -> gboolean). Die Probe
+verbindet mit `G_CONNECT_SWAPPED`: dann kommen die Daten **zuerst**, und
+eine einzige Funktion `signal_kam(daten, a, b) -> gboolean` passt auf jedes
+Signal mit bis zu zwei weiteren Argumenten. Signale mit Werten (`value-
+changed` eines Reglers) liest das Programm danach über eine Abfrage.
+
+### Gemessen (Windows 11, GTK 3.24.51, dhrt 2026.56)
+
+| | `GTK_MAIN` mit Handler | `GTK_ITERATE` + Ereignisse |
+|---|---|---|
+| echte Mausklicks (3 Klicks über `SendInput`) | 3 von 3 gerufen | 3 von 3 als Ereignis |
+| raylib-Fenster daneben | steht still (kein `FLIP`), gilt aber nach > 5 s **nicht** als „reagiert nicht“ (`IsHungAppWindow` FALSE) -- GDK holt alle Nachrichten des Fadens ab | läuft weiter: 660 Bilder in 11,0 s (60/s); 3 Klicks ins raylib-Fenster kommen als `MOUSE_HIT` an |
+| GTK-Fenster an der Titelleiste ziehen | -- | die Schleife steht für die ganze Dauer (2507 ms gezogen, längste Lücke 2515 ms): Windows zieht in einer eigenen Schleife |
+| Signal im Rückruf (`GTK_CLICK` im Handler) | angestellt, nach dem Rückruf gerufen | ein Ereignis wie jedes |
+| Fehler im Handler | beendet `GTK_MAIN`, kommt als Fehler des Befehls, `TRY` fängt ihn | ein gewöhnlicher Fehler im Programm |
+| Maschinencode | `GTK_MAIN` hat einen `FUNCREF`-Parameter, läuft also nie in einem Maschinencode-Bereich | `GTK_ITERATE` ruft keinen Drachenhauch-Code |
+| `GTK_INIT` | 400--425 ms (drei Läufe, 45 DLLs aus `Program Files`); das erste Fenster ist nach 75--80 ms zu sehen | |
+
+Unter Linux (WSLg) liefen dieselben Proben ohne Unterschied im Ergebnis;
+ohne Bildschirm (`DISPLAY` und `WAYLAND_DISPLAY` leer) liefert `GTK_INIT`
+FALSE. Die Messungen mit raylib daneben gibt es dort nicht (die gebaute
+Laufzeit war ohne Grafik).
+
+### Was daraus folgt
+
+- **Ein reines GTK-Programm nimmt `GTK_MAIN`**: kein Bild wird umsonst
+  gezeichnet, Dialoge und Ziehen laufen in GTKs eigener Schleife (GDK hält
+  sie auch beim Ziehen am Leben).
+- **Wer GTK neben `SCREEN` oder der gui will, pumpt mit `GTK_ITERATE`** in
+  seiner Bildschleife. Das Ziehen eines Fensters hält dann alles an -- wie
+  heute schon beim Ziehen des raylib-Fensters unter Windows.
+- **`WINDOW_WAIT_EVENTS` und `GTK_ITERATE`**: `melden` weckt das Warten von
+  `FLIP` nicht (`leerlauf.rs` kennt nur die eigene Frist). Unter Windows
+  landen die Nachrichten des GTK-Fensters in derselben Warteschlange des
+  Fadens und wecken GLFW vermutlich ohnehin (nicht gemessen); unter Linux
+  hat GTK eine eigene Verbindung zum Bildschirm, ein Klick bliebe bis zur
+  Frist liegen. Abhilfe in der Laufzeit, ohne Änderung der Schnittstelle:
+  `ereignis_ablegen` weckt den Leerlauf (`glfwPostEmptyEvent`).
+- **macOS** ist offen: Cocoa will GTK im Hauptfaden, und raylib/GLFW
+  beanspruchen dieselbe `NSApplication`. Ein reines GTK-Programm geht dort
+  wahrscheinlich, GTK neben `SCREEN` vielleicht nicht. Vor Stufe 1 auf einem
+  Mac ausprobieren.
+
+## Widgets, Signale, Layout, Dialoge
+
+**Ein Handle-Typ für alles** (`GTKWIDGET`), die Art merkt sich das Modul.
+GTK kennt seine Vererbung selbst; im Programm genügt ein Typ, und
+`GTK_ADD` fragt, ob der Behälter Kinder nimmt. Das Modul hält eine eigene
+Referenz (`g_object_ref_sink`): ein Widget eines geschlossenen Fensters lässt
+sich weiter fragen (`GTK_TEXT$` einer Beschriftung liefert ihren Text), nur
+nicht mehr anzeigen. `GTK_FREE` zerstört das Widget und gibt die Referenz
+ab; danach meldet die Laufzeit den Grabstein wie bei jedem Handle
+(„das GTKWIDGET-Handle 0 wurde mit GTK_FREE freigegeben“).
+
+**Signale mit Kennwort.** `GTK_CONNECT` mit Widget, Signal und Kennwort (`"speichern"`); der
+Handler bekommt `("speichern", "clicked")`. Eine Funktion je Signal
+(`GTK_CONNECT` mit `speichern` statt `"speichern"`) wäre schöner, geht aber mit
+Schnittstelle 2 nicht -- siehe unten. Ein Signal, das es an dem Widget
+nicht gibt, ist ein Fehler (`g_signal_connect_data` liefert 0).
+
+**Layout** wie in GTK, nicht wie in der gui: Kiste (`GTK_BOX`, waagrecht
+oder senkrecht, `GTK_ADD` mit `expand`) und Raster (`GTK_GRID`,
+`GTK_ATTACH` mit Spalte und Zeile); keine Koordinaten. Das ist der
+größte Unterschied für Leute, die die gui kennen, und der Grund, warum der
+Form-Designer des Studios für GTK nicht taugt -- dafür gibt es Glade bzw.
+Cambalache.
+
+**Dialoge** blockieren über `gtk_dialog_run`: `GTK_MESSAGE$(fenster, text,
+"question")` liefert `"yes"`/`"no"`. Die Funktion von GTK ist variadisch
+(`gtk_message_dialog_new(..., format, ...)`); Rust ruft sie als
+`unsafe extern "C" fn(..., *const c_char, ...)` mit `"%s"` und dem Text --
+so kann im Text kein `%` stören. Während der Dialog wartet, laufen Signale
+weiter (eine eigene Schleife in GTK).
+
+### Stufe 1
+
+Aus der Probe übernommen: `GTK_INIT`, `GTK_VERSION$`, `GTK_WINDOW`,
+`GTK_BOX`, `GTK_GRID`, `GTK_ATTACH`, `GTK_ADD`, `GTK_BUTTON`, `GTK_ENTRY`,
+`GTK_LABEL`, `GTK_SET_TEXT`, `GTK_TEXT$`, `GTK_SHOW`, `GTK_CONNECT`,
+`GTK_TIMEOUT`, `GTK_MAIN`, `GTK_QUIT`, `GTK_ITERATE`, `GTK_WINDOW_COUNT`,
+`GTK_MESSAGE$`, `GTK_FREE`. Neu:
+
+| Was | Warum |
+|---|---|
+| `GTK_BUILDER` (Datei oder Text) + `GTK_OBJECT` (Builder, id) | ganze Oberflächen aus Glade/Cambalache (`gtk_builder_new_from_string`) -- mit zwei Befehlen der größte Teil von GTK, ohne je Widget einen Befehl |
+| `GTK_SET` (Widget, Eigenschaft, Wert) / `GTK_GET…` | jede GObject-Eigenschaft (`sensitive`, `tooltip-text`, `visible`, `xalign` …) über `g_object_set_property`; den Typ liefert `g_object_class_find_property`, das Modul wandelt den Wert des Programms danach |
+| Kästchen, Klappliste (`GtkComboBoxText`), Textbereich (`GtkTextView`), Regler, Drehfeld, Fortschritt | was ein Formular braucht |
+| Menüleiste und Menü | eine Anwendung ohne Menü ist keine |
+| Datei wählen (`GtkFileChooserNative`) | der echte Dialog des Systems -- auch unter Windows |
+| `GTK_CSS` (Text) | Aussehen über `GtkCssProvider` |
+
+Später (Stufe 2): Listen und Tabellen (`GtkTreeView` mit `GtkListStore` --
+eine große Schnittstelle, die erst lohnt, wenn jemand sie braucht),
+Zeichenfläche (`GtkDrawingArea` mit einem `IMAGE` des Programms über
+Schnittstelle 2e), Ziehen und Ablegen.
+
+## Verteilung
+
+### Windows
+
+Gemessen am laufenden Beispiel (`Get-Process … .Modules`): GTK 3 lädt
+**45 DLLs mit 29,4 MB**. Die größten: `libgtk-3-0.dll` 7,2 MB,
+`libstdc++-6.dll` 2,5 MB, `libgio-2.0-0.dll` 1,9 MB, `libepoxy-0.dll`
+1,8 MB, `libglib-2.0-0.dll` 1,6 MB, `libharfbuzz-0.dll` 1,5 MB,
+`libgdk-3-0.dll` 1,4 MB. Dazu Dateien, die GTK zur Laufzeit liest (Größen
+aus dem Inkscape-Bau): Sinnbilder `share/icons/Adwaita` 5,0 MB (ein Teil
+genügt), Bildlader `lib/gdk-pixbuf-2.0` 4,4 MB, `share/glib-2.0/schemas`
+mit `gschemas.compiled` (sonst stürzt die Dateiwahl ab), deutsche
+Übersetzung `gtk30.mo` 0,1 MB. Zusammen also gut 35 MB, gepackt etwa die
+Hälfte -- mehr als dhrt selbst (rund 45 MB).
+
+Woher:
+
+| Quelle | Bewertung |
+|---|---|
+| MSYS2, `pacman -S mingw-w64-ucrt-x86_64-gtk3`, dann die DLLs nach `ldd` einsammeln | der übliche Weg, in einem Workflow automatisierbar; MinGW-Bau wie bei Inkscape |
+| gvsbuild selbst bauen (`gvsbuild build gtk3`, Visual Studio) | MSVC-Bau, aber das fertige ZIP gibt es nur für GTK 4; der Bau dauert lange |
+| Inkscape | gut zum Ausprobieren (die Probe und `207_gtk.dh` nehmen es), aber keine Quelle zum Weitergeben |
+
+Lizenz: GTK, GLib, Pango, ATK, gdk-pixbuf, fribidi, libiconv, libintl
+LGPL-2.1+; cairo LGPL-2.1 oder MPL-1.1; harfbuzz, pixman, libepoxy MIT;
+freetype FTL; libpng, zlib, pcre2, expat freizügig; libstdc++/libgcc GPL mit
+Laufzeit-Ausnahme. Als eigene DLLs gelinkt ist LGPL für jedes Programm
+erlaubt; mitzugeben sind die Lizenztexte und ein Weg zu den Quellen (bei
+MSYS2: die Quellpakete der Fassung). `installer/lizenzen.dh` sammelt das
+für die Laufzeit; ein GTK-Paket bräuchte eine eigene Liste.
+
+### Linux
+
+Das System hat GTK 3 (`libgtk-3.so.0`). Das Modul bringt nichts mit und
+hängt beim Bau an nichts (`ldd libgtk.so`: libc, libgcc_s). Ein Paket
+bräuchte höchstens den Hinweis auf `libgtk-3-0`.
+
+### macOS
+
+`brew install gtk+3` legt GTK nach `/opt/homebrew/lib`; die Probe sucht dort
+(nicht ausprobiert). Für ein weitergegebenes Programm müsste man die
+dylibs ins Bundle kopieren und ihre Einbindepfade umschreiben
+(`install_name_tool`, `dylibbundler`) und alles mitsignieren -- ein eigenes
+Stück Arbeit, und das Hauptfaden-Problem oben kommt dazu.
+
+### Was `dhrt --export` tun müsste
+
+Heute kopiert `--export` die Bibliothek des Moduls neben die Exe
+(`main.rs`, Schritt 4a'), nicht aber die GTK-Laufzeit. Vorschlag:
+
+1. **Beilagen eines Moduls**: ein Paket nennt in `paket.json` Ordner, die zur
+   Bibliothek gehören (`"beilagen": ["gtk3-laufzeit"]`, je System im
+   Unterordner wie die Bibliothek). `--export` kopiert sie mit, `dhrt paket
+   hole` holt sie mit.
+2. **Das Modul sucht zuerst neben sich** (`<ordner des moduls>/gtk3-laufzeit/
+   bin`), dann `DHRT_GTK_PATH`, dann den Suchweg des Systems. Den eigenen
+   Ordner findet ein Modul selbst (`GetModuleHandleExW` mit einer eigenen
+   Adresse, `dladdr`); bequemer wäre er in der `DhApi`.
+3. **Die Laufzeit-DLLs als eigenes Paket** (`drachenhauch-gtk3-laufzeit-
+   windows.zip`), gebaut in einem Workflow aus MSYS2 -- nicht in jedem
+   Release des Moduls neu, und nur für Windows.
+
+## Was der Schnittstelle fehlt
+
+Gefunden beim Bauen der Probe, in der Reihenfolge ihres Gewichts:
+
+1. **Eine FUNCREF halten.** `rufen` nimmt nur ein Argument des laufenden
+   Befehls. Ein `GTK_CONNECT` mit Funktion müsste sie
+   aber bis zum Signal aufheben. Vorschlag für Schnittstelle 3:
+   `funktion_halten(ruf, stelle) -> id`, `rufen_gehalten(ruf, id, args, n,
+   aus)` (weiter nur während eines Befehls des Moduls und in dessen Faden)
+   und `funktion_loslassen(id)`. Dann muss die Laufzeit wissen, welche
+   Befehle gehaltene Funktionen rufen (heute schließt sie es aus dem
+   `FUNCREF`-Parameter): `GTK_ITERATE` hätte keinen, riefe aber Code --
+   also eine eigene Angabe, etwa eine Tafel der Befehle, die Code rufen.
+2. **Die Nummer eines eigenen Handles.** `gib_handle` sagt dem Modul nicht,
+   welche Nummer die Laufzeit vergeben hat, und weder `rufen` noch `melden`
+   können ein Handle übergeben. Darum kommt im Handler ein Kennwort an und
+   nicht das Widget. Vorschlag: eine Art `HANDLE` in `DhArg` (Art + Nummer)
+   für Argumente von `rufen` und eine Abfrage `handle_nummer(zeiger)`; ein
+   Ereignis könnte die Nummer als Text tragen.
+3. **Verschachtelte Rückrufe** sind nicht festgelegt: darf ein Modul
+   `rufen` mit demselben `DhRuf` aufrufen, während schon ein `rufen` darauf
+   läuft (der Handler löst über einen anderen Befehl ein Signal aus)? Die
+   Probe vermeidet es und stellt solche Signale hinten an -- dafür geht ihre
+   Antwort an GTK verloren (immer FALSE). Festlegen und in
+   `eigene_module.dhtest` prüfen.
+4. **`melden` weckt den Leerlauf nicht** (siehe Schleife) -- eine Änderung
+   der Laufzeit, nicht der Schnittstelle.
+5. **Beilagen für Export und Pakete** (siehe Verteilung).
+6. Klein: der Ordner des Moduls in der `DhApi` (das Modul kann ihn selbst
+   finden, aber jedes Modul mit Beilagen bräuchte denselben Code).
+
+Was **nicht** fehlte: Rückrufe während eines langen Befehls (GTK_MAIN läuft
+beliebig lange und ruft beliebig oft), Fehler aus dem Rückruf (kommen als
+Fehler des Befehls und lassen sich fangen), Ereignisse aus GTKs Schleife,
+Grabsteine.
+
+## Abwägung gegen die eigene gui
+
+Die gui deckt nach [entwurf-gui-wie-gtk.md](entwurf-gui-wie-gtk.md) das
+meiste von GTK 3 ab -- Tabellen mit 100 000 Zeilen, Dock, Stildatei,
+Barrierefreiheit über AccessKit, Rechts nach links, Rechtschreibung,
+Drucken. Was sie GTK voraus hat:
+
+- sie läuft überall gleich, auch im Browser (Spielwiese), ohne 35 MB
+  Laufzeit unter Windows;
+- sie liegt im selben Fenster wie die Grafik (Zeichenfläche, Spiel-HUD);
+- sie lässt sich ohne Bildschirm prüfen (`DHRT_FRAMES`, Bildvergleiche,
+  Aufnahmen) -- für GTK gäbe es nur echte Fenster und Klicks von außen;
+- das Studio entwirft sie, und die Handbücher und Bücher beschreiben sie.
+
+Was GTK ihr voraus hat, und wofür sich das Modul wirklich lohnt:
+
+1. **Linux-Programme, die aussehen sollen wie der Desktop**: Thema, dunkle
+   Einstellung, Schriften und Skalierung des Systems, die Portale (Dateiwahl
+   unter Flatpak). Wer ein Werkzeug für GNOME schreibt, will das.
+2. **Bibliotheken, die es nur als GTK-Widget gibt**: WebKitGTK (eine
+   Webansicht -- das stärkste Argument, die gui hat keine), GtkSourceView,
+   VTE (ein Terminal), Poppler (PDF anzeigen), GStreamer-Video. Ein Modul
+   mit GTK-Grundlage kann sie später einzeln aufnehmen.
+3. **Vorhandene Oberflächen aus Glade/Cambalache** mit `GTK_BUILDER` laden,
+   und Umsteiger, die GTK schon kennen.
+4. **Mehrere echte Fenster, Ziehen aus dem Programm hinaus, Bilder über die
+   Zwischenablage** -- in der gui bewusst nicht da oder nur über
+   `WINDOW_OPEN`/echte Fenster.
+
+Nicht lohnen wird es sich für Spiele, für Programme, die unter Windows,
+macOS und im Browser gleich laufen sollen, und als Ersatz für die gui in
+der IDE oder im Studio. **Folgerung:** GTK bleibt ein eigenes Modul neben
+der Laufzeit (wie `qr`), nicht ein Teil von dhrt, mit Schwerpunkt Linux.
+Der Ausbau der gui richtet sich nicht danach; was GTK kann und die gui
+nicht, wandert nur dann in die gui, wenn es auch ohne GTK gebraucht wird.
+
+## Reihenfolge
+
+1. **Stufe 1, Modul `gtk` 1.0** (Linux und Windows): die Befehle oben,
+   `GTK_BUILDER`, `GTK_SET`/`GTK_GET…`, Formular-Widgets, Menüs,
+   Dateiwahl, CSS; Hilfe über `doku!` deutsch und englisch; ein Fall in
+   `tests/pruef/werkzeugkette/` wie `modul_qr.dhtest` (bauen, `--check` des
+   Beispiels, ohne GTK die Meldung von `GTK_INIT`), auf dem Linux-Läufer
+   unter `xvfb-run` auch mit Fenster. Gebaut über `modul.yml` wie `qr`.
+2. **Laufzeit**: `melden` weckt den Leerlauf; Beilagen in `paket.json` und
+   `--export`.
+3. **Windows-Laufzeit** als eigenes Paket aus MSYS2 (Lizenzliste dazu).
+4. **Schnittstelle 3**: Funktionen halten, Handles als Werte, verschachtelte
+   Rückrufe festgelegt -- danach `GTK_CONNECT` mit Funktion und das Widget
+   im Handler.
+5. Danach je nach Bedarf: `GtkTreeView`, WebKitGTK als eigenes Modul, ein
+   `gtk4` mit denselben Befehlen.
+
+## Die Probe ausprobieren
+
+```text
+cd rust/module/gtk
+cargo build --release
+copy target\release\gtk.dll ..\..\..\examples\      (Linux: libgtk.so)
+cd ..\..\..\examples
+dhrt run 223_gtk_modul.dh                    GTK_MAIN, von Hand bedienen
+dhrt run 223_gtk_modul.dh -- --probe         drueckt sich selbst
+dhrt run 223_gtk_modul.dh -- --schleife      raylib-Fenster daneben
+```
+
+Unter Windows sucht die Probe GTK im Ordner, den `GTK_INIT` als Argument bekommt, `DHRT_GTK_PATH`, im
+Suchweg des Systems und zuletzt im Ordner von Inkscape -- der letzte Ort ist
+eine Krücke der Probe und fällt in Stufe 1 weg.
+
+Ausgabe von `--probe` (Windows und Linux gleich, bis auf die Fassung):
+
+```text
+GTK 3.24.51
+Hallo, Drache! (2. Gruss)
+Knopf breit: TRUE
+Gruesse: 2
+```
+
+## Offen
+
+- Woher die Windows-Laufzeit kommt (MSYS2 im Workflow oder gvsbuild) und
+  ob sie überhaupt als Paket angeboten wird -- eine Entscheidung des
+  Projekts, weil damit Lizenzpflichten für fremde Bibliotheken kommen.
+- macOS: auf einem Mac ausprobieren, bevor Stufe 1 es verspricht.
+- GTK 3 oder gleich GTK 4 für Stufe 1: der Entwurf empfiehlt GTK 3 und hält
+  den Weg zu GTK 4 offen.
