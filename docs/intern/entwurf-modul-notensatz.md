@@ -1,0 +1,191 @@
+# Entwurf: ein Notensatz-Modul (`score`)
+
+Stand 2026-11-30. Ziel: ein Notensatzprogramm, das über MIDI oder den
+eigenen Klang abspielt. Die Frage hier ist, was ein eigenes Modul in Rust
+(Schnittstelle 2, [eigene-module.md](../eigene-module.md)) dazu beitragen
+soll, was besser Drachenhauch bleibt -- und was Stufe 1 davon baut.
+
+**Stufe 1 ist gebaut** (unten, „Stufen“): `rust/module/score/`, Prüffall
+`tests/pruef/werkzeugkette/modul_score.dhtest`, Beispiel
+`examples/notensatz/main.dh`.
+
+## Was es schon gibt
+
+| Stück | Was es kann | Was ihm fehlt |
+|---|---|---|
+| `examples/199_notenblatt.dh` (~2100 Zeilen DH) | Editor: Klick setzt Noten, Ziehen, Rückgängig, Spuren, Instrumente, Abspielen auf einer Audio-Uhr, Tracker-Export, JSON `dhscore-song` | **kein Notensatz**: x ist proportional zur Zeit (`PPB` Pixel je Viertel), kein Zeilenumbruch, Vorzeichen nur „schwarze Taste?“ (kein Vorzeichen der Tonart, keins, das im Takt weiter gilt, kein Auflösungszeichen), Balken nur innerhalb einer ganzen Zahl Viertel, Noten über den Taktstrich werden nicht geteilt, keine Tonart, Taktart fest 4/4 |
+| Noto Music (`LOADFONT("noten")`, `schriften.rs`) | Schlüssel, Köpfe, Pausen, Vorzeichen, Fähnchen, Dynamik -- der Unicode-Block „Musical Symbols“ (U+1D100…) und U+266D–266F | **keine SMuFL-Zeichen** (U+E000…, nachgemessen: `FONT_GLYPH_BOX` kennt U+E0A4 nicht), keine Taktart-Ziffern, keine Fähnchen nach unten (nur die „combining flags“, für Hals nach oben gezeichnet) |
+| `midifile.rs` (Modul `midi`, in jedem Bau) | `.mid` lesen und schreiben, Spuren, Tempowechsel, Noten als (Start, Dauer, Kanal, Ton, Anschlag, Spur) in Sekunden bzw. Schlägen, `MIDI_FILE_ADD_NOTE`, Abspielen an einem Ausgang (`MIDI_FILE_PLAY`) | nichts über Notation: keine Tonart, keine Schreibweise (Cis oder Des), keine Quantisierung |
+| `AUDIO_NOTE`, Audio-Uhr, `190_tracker.dh` | eigener Klang, Planen auf Schlägen (`AUDIO_PLAY_AT`) | -- |
+
+Die Lücke ist also genau der **Satz**: aus Tönen und Dauern ein Notenbild
+mit den Regeln des Notenstichs machen. Abspielen, Dateien `.mid` und
+Zeichnen kann die Laufzeit schon.
+
+## Was das Modul tut -- und was nicht
+
+Ein Modul kann nicht ins Fenster zeichnen und nicht an den Ton der
+Laufzeit (Schnittstelle 2). Das passt: **das Modul rechnet, das Programm
+zeichnet und spielt.**
+
+| Vorschlag | Entscheidung |
+|---|---|
+| Stück als Handle (Stimmen, Takte, Noten, Pausen, Vorzeichen, Bögen, Balken) | **ja**, aber das Handle hält nur, was der Mensch eingibt (Ton mit Schreibweise, Dauer, Haltebogen, Stärke). Takte, Balken, geteilte Noten und sichtbare Vorzeichen sind ERGEBNIS des Satzes, nicht Daten -- sonst muss jede Bearbeitung sie nachführen |
+| MusicXML lesen und schreiben | **ja, Stufe 2** -- das ist der Weg zu MuseScore, Finale, Dorico und zu allen Noten im Netz; in DH mit dem Modul `xml` wäre das viel Code für wenig Gewinn |
+| `.mid` lesen und schreiben | **schreiben nein** (die Ereignisliste geht direkt in `MIDI_FILE_ADD_NOTE`, drei Zeilen DH). **Lesen als Notation ja, Stufe 3**: das Schwere ist nicht das Dateiformat (hat `midifile.rs`), sondern Quantisieren, Stimmen trennen und Schreibweise wählen -- das gehört ins Modul (es bekommt die Noten über `MIDI_FILE_NOTE` als Feld vom Programm, liest die Datei also nicht selbst) |
+| Layout als Feld von Glyphen und Linien | **ja**, aber als Unicode-Zeichen von Noto Music, nicht SMuFL (die Schrift hat keine). Dazu Dreiecke für Balken, Bögen, Fähnchen und Punkte -- alles in Linienabständen, das Programm multipliziert mit seiner Größe |
+| Ereignisliste (Zeit, Ton, Länge, Stärke, Spur) | **ja**, in Schlägen (Viertel), wie `MIDI_FILE_ADD_NOTE` und die Audio-Uhr sie wollen; Haltebögen schon zusammengezogen |
+
+**Was besser DH bleibt** (vergleiche 199): die ganze Bedienung (Maus,
+Tastatur, Eingabemarke, Werkzeuge, Rückgängig), Instrumente und Klang
+(`AUDIO_NOTE`-Presets, Audio-Uhr), das Zeichnen selbst (Farben,
+Auswahl, Spielkopf), Dateiauswahl und Projektformat. Das sind Dinge, die
+sich je Programm unterscheiden und die DH gut kann. Ins Modul gehört, was
+Regelwissen ist und als DH langsam oder lang wäre: Notenstich-Regeln,
+Zeilenumbruch, MusicXML, Quantisieren.
+
+Für 199 heißt das: es könnte später das Modul fragen (Layout statt
+`xBeat`), behält aber Bedienung und JSON. Nicht in Stufe 1 -- 199 muss
+ohne das Modul laufen (es ist ein Werkzeug jeder Installation, das Modul
+ein Paket).
+
+## Rust-Crates
+
+Stand der Suche 2026-11-30 (Lizenzen vor einer Übernahme an der Quelle
+nachsehen).
+
+| Crate | Was | Lizenz | Urteil |
+|---|---|---|---|
+| [`musicxml`](https://docs.rs/crate/musicxml/latest) | MusicXML und `.mxl` lesen/schreiben, vollständige Typen nach dem Schema | MIT (1.0.x; die neueste Fassung nachsehen) | Kandidat für Stufe 2, aber groß (das ganze Schema als Typen). Alternative: `quick-xml` (MIT, liegt schon im Cargo-Cache) und nur die Teilmenge, die das Modell kennt -- vermutlich kleiner und robuster gegen schludrige Dateien |
+| [`acorde`](https://docs.rs/crate/acorde/0.4.0) | Partitur-Modell mit MusicXML | MIT OR Apache-2.0 | jung, eigenes Modell -- ansehen, nicht darauf bauen |
+| `muxml` | MusicXML | GPL-3.0 | **nein** (Lizenz) |
+| [`verovio`](https://docs.rs/verovio) / `verovioxide` | Bindungen an Verovio, die einzige ernsthafte freie Satz-Engine mit Rust-Anschluss; liefert SVG | Verovio selbst LGPL-3.0, braucht C++20 | **nein**: LGPL in einer cdylib, die ein Paket verteilt, C++-Bau auf vier Systemen, mehrere MB, und SVG passt nicht zum Zeichnen mit `TEXT`/`LINE`. Als Maßstab für die Regeln brauchbar |
+| `midly` | MIDI-Dateien | MIT/Unlicense | nicht nötig, `midifile.rs` hat das |
+| `ttf-parser` | Glyphenmaße aus der Schrift | MIT/Apache | nicht nötig: das Modul kennt die Maße der ~25 Zeichen als Tafel (unten) |
+
+Ergebnis: **Stufe 1 braucht keine fremde Crate** (nur
+`drachenhauch_modul`). Stufe 2 nimmt `quick-xml` (oder `zip` für `.mxl`).
+
+## Größe
+
+| | Stufe 1 | mit 2 und 3 |
+|---|---|---|
+| Rust | ~1500 Zeilen (Eingabe ~300, Satz ~800, Rest Schnittstelle, Tests) | ~4000 |
+| Bibliothek (release, LTO, strip) | ~300 KB | ~1 MB mit quick-xml/zip |
+
+Zum Vergleich: `qr` ist mit `image`, `qrcode`, `rqrr` gut 1 MB.
+
+## Die Schnittstelle (Stufe 1)
+
+Modul `score`, Typ `SCORE`. Der Name ist englisch wie alle Befehle; ein
+Spiel mit einer Variablen `score` stört nur, wenn es das Modul auch
+importiert.
+
+| Befehl | Was es tut |
+|---|---|
+| `SCORE_NEW(text = "") AS SCORE` | ein Stück aus Notentext (unten) |
+| `SCORE_LOAD(path) AS SCORE` | dasselbe aus einer Datei |
+| `SCORE_ADD(score, text)` | Noten anhängen |
+| `SCORE_ADD_NOTE(score, pitch, beats, tie = FALSE)` | ein MIDI-Ton, Dauer in Vierteln; Cis oder Des nach der Tonart |
+| `SCORE_ADD_REST(score, beats)` | eine Pause |
+| `SCORE_TEXT$(score)` | das Stück als Notentext (Rundweg) |
+| `SCORE_COUNT(score)`, `SCORE_MEASURES(score)`, `SCORE_BEATS(score)`, `SCORE_TEMPO(score)` | Noten und Pausen, Takte, Länge in Vierteln, Tempo |
+| `SCORE_LAYOUT(score, width) AS FLOAT` | setzt das Stück auf Zeilen der Breite `width` (Linienabstände), liefert die Höhe |
+| `SCORE_GLYPHS(score)` | je Zeichen 5 Zahlen: Zeichen, x, y, Größe, Schrift (0 = Noten, 1 = Text) |
+| `SCORE_LINES(score)` | je Linie 5: x1, y1, x2, y2, Dicke |
+| `SCORE_SHAPES(score)` | je Dreieck 6: x1, y1, x2, y2, x3, y3 (Balken, Bögen, Fähnchen, Punkte) |
+| `SCORE_CURSOR(score, beat)` | x, oben, unten des Spielkopfs bei Schlag `beat` |
+| `SCORE_EVENTS(score)` | je Ereignis 5: Schlag, Dauer, Ton, Stärke, Stimme |
+| `SCORE_FREE(score)` | freigeben |
+
+**Warum flache FLOAT-Felder:** die Schnittstelle gibt Felder einer
+Elementart zurück, keine Tupel und keine Objekte. Ein Feld je Art mit fester
+Satzlänge ist in DH eine Schleife mit `STEP 5`; einzelne Abfragen je Glyphe
+(`SCORE_GLYPH(s, i)`) wären hunderte Aufrufe je Bild.
+
+**Koordinaten:** in Linienabständen, y nach unten, die oberste Linie des
+ersten Systems bei y = 0. Ein Musikzeichen (Schrift 0) steht mit `TEXT` bei
+(x, y) in der Notenschrift der Größe `Größe` × Linienabstand -- das Modul
+hat die Oberlänge von Noto Music schon eingerechnet (dieselbe Rechnung wie
+`glyphAn` in 199). Ein Textzeichen (Schrift 1, Taktart) ist bei (x, y)
+**mittig**, so hoch wie `Größe` -- seine Maße kennt nur das Programm.
+
+### Der Notentext
+
+```
+time=3/4 key=G clef=treble tempo=96
+d5/4 g4/8 a b c5 | d5/4 g4 g | e5/4 c5/8 d e f# | g5/4 g4~ g/8 r |
+```
+
+| Form | Bedeutung |
+|---|---|
+| `c d e f g a b` (auch `h`) | Ton; groß oder klein |
+| `#`, `##`, `b`, `bb`, `n` danach | Kreuz, Doppelkreuz, B, Doppel-B, Auflösung (erzwingt das Zeichen) |
+| Ziffer | Oktave wie MIDI: `c4` = eingestrichenes C = 60; fehlt sie, gilt die letzte |
+| `/1 /2 /4 /8 /16 /32 /64`, dahinter `.` oder `..` | Dauer, punktiert; fehlt sie, gilt die letzte |
+| `~` | Haltebogen zur nächsten Note |
+| `r/4` | Pause; `R` füllt den Rest des Takts |
+| <code>&#124;</code> | Taktstrich-Probe: ein Fehler, wenn der Takt nicht voll ist |
+| `!pp !p !mp !mf !f !ff` | Stärke ab hier (33 … 112), steht unter dem System |
+| `time=`, `key=`, `clef=`, `tempo=` | Kopf, nur vor der ersten Note; `key=` als Name (`Bb`, `F#m`) oder Zahl (-7…7) |
+| `% …` | Kommentar bis zum Zeilenende |
+
+LilyPond-ähnlich, aber kleiner (absolute Oktaven, keine Befehle mit `\`).
+Es ist das Format für Tests, Beispiele und Programme, die Noten als Text
+halten; MusicXML (Stufe 2) ist das Austauschformat.
+
+## Was der Satz in Stufe 1 kann
+
+- Taktart, Tonart (Vorzeichen am Zeilenanfang), Violin-, Bass- und
+  Altschlüssel.
+- Noten über den Taktstrich und nicht schreibbare Dauern (5/8) werden in
+  übergebundene geteilt; der letzte Takt wird mit Pausen aufgefüllt; eine
+  Pause über den ganzen Takt wird die Ganztaktpause in der Mitte.
+- Vorzeichen nach den Regeln: die Tonart gilt, ein Zeichen gilt bis zum
+  Taktende in seiner Oktave, Auflösungszeichen, kein Zeichen an einer
+  übergebundenen Fortsetzung.
+- Hälse nach der Lage (ab der Mittellinie nach unten), bis zur Mittellinie
+  verlängert bei Hilfslinien-Noten; Hilfslinien.
+- Balken je Schlag (zusammengesetzte Takte: je punktierte Viertel; in 4/4
+  Achtel je halber Takt), Richtung nach der weitesten Note, Neigung höchstens
+  ein halber Linienabstand, zweite und dritte Balkenlinie samt Stümpfen;
+  Fähnchen an Noten ohne Balken.
+- Abstände nach der Dauer (Wurzel-artig wachsend), Platz für Vorzeichen,
+  Zeilenumbruch nach Takten, Zeilen auf volle Breite gestreckt (die letzte
+  nur, wenn sie schon fast voll ist).
+- Haltebögen, auch über den Zeilenumbruch (zwei Hälften).
+- Punkte (auf einer Linie in den Zwischenraum darüber).
+- Dynamik als Zeichen unter dem System.
+
+## Was die Schnittstelle nicht kann
+
+- **Nicht zeichnen:** das Programm muss die drei Felder zeichnen. Bei
+  tausenden Zeichen kostet das je Bild einige Millisekunden; ein Programm
+  zeichnet das Blatt darum einmal in ein Render-Ziel und nur bei
+  Änderungen neu.
+- **Keine Schriftmaße der Laufzeit:** das Modul sieht `FONT_GLYPH_BOX`
+  nicht. Es hat eine eigene Tafel der Maße von Noto Music (aus
+  `FONT_GLYPH_BOX` bei Größe 1787 abgelesen). Wechselt die Laufzeit die
+  Schrift, muss das Modul mit (ein Rust-Test vergleicht die Tafel mit
+  `daten/schriften/NotoMusic-Regular.ttf`). Textzeichen (Taktart) misst das Programm selbst.
+- **Kein Ton:** Abspielen ist Sache des Programms (`AUDIO_PLAY_AT`,
+  `MIDI_FILE_*`, `MIDI_SEND`) -- es bekommt die Ereignisse fertig.
+- **Keine Ereignisse nötig:** der Satz rechnet im Aufruf (Millisekunden),
+  ein Faden lohnt nicht.
+- **Kein Treffertest von selbst:** ein Editor braucht „welche Note ist an
+  dieser Stelle“ -- dafür kommt in Stufe 2 `SCORE_HIT(score, x, y)`.
+- Ein Feld zurück hat EINE Elementart; darum Zahlen für Zeichen (Code) statt
+  Text.
+
+## Stufen
+
+1. **gebaut**: eine Stimme auf einem System, Notentext, Satz (oben),
+   Ereignisse, Rundweg als Text. Keine Akkorde, Triolen, Bögen über mehrere
+   Noten (Legato), Artikulation, Wechsel von Takt-/Tonart mitten im Stück.
+2. Akkorde, mehrere Stimmen und Systeme (Klavier: zwei Systeme mit
+   Klammer), Triolen, Legatobögen, Staccato/Akzent, Takt- und
+   Tonartwechsel, Wiederholungen; MusicXML lesen und schreiben;
+   `SCORE_HIT` und `SCORE_NOTE_*` für Editoren.
+3. Notation aus MIDI (Quantisieren, Stimmen trennen, Schreibweise),
+   Seitenumbruch und Titel, Liedtext; 199 bekommt einen Schalter
+   „gesetzt anzeigen“, wenn das Modul da ist.
