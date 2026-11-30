@@ -1,0 +1,144 @@
+' Solution to Chapter 17, Invent: a wallpaper. The window is divided
+' into eight tiles; each stroke is rotated and mirrored about the centre
+' of its tile and appears in all eight. S saves the sheet
+' as a PNG -- without guide lines, because they are not on it.
+' The new parts are marked between >>> and <<<.
+' >>> neu
+IMPORT "imgfx"
+' <<< neu
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST CENTRE_X = WIDTH / 2
+CONST CENTRE_Y = HEIGHT / 2
+CONST BASIS = &H0C0A18
+
+SCREEN(WIDTH, HEIGHT, "Kaleidoscope")
+' The sheet: a render target that stays put from frame to frame.
+DIM sheet AS INTEGER : sheet = RENDERTARGET_NEW(WIDTH, HEIGHT, TRUE)
+RENDERTARGET_CLEAR(sheet, BASIS)
+
+DIM parts AS INTEGER : parts = 6
+DIM mirrored AS BOOLEAN : mirrored = TRUE
+DIM help AS BOOLEAN : help = TRUE
+DIM thickness AS INTEGER : thickness = 4
+DIM hue AS FLOAT
+
+' >>> neu
+' The wallpaper: COLUMNS x ROWS tiles, each with its own centre.
+CONST COLUMNS = 4
+CONST ROWS = 2
+CONST TILE_W = WIDTH / COLUMNS
+CONST TILE_H = HEIGHT / ROWS
+
+' As in the chapter, only with the centre (mx, my) as a parameter.
+SUB segment(mx AS FLOAT, my AS FLOAT, wa AS FLOAT, ra AS FLOAT, _
+          wb AS FLOAT, rb AS FLOAT, colour AS INTEGER)
+    DIM xa AS FLOAT : xa = mx + ra * COS(wa)
+    DIM ya AS FLOAT : ya = my + ra * SIN(wa)
+    DIM xb AS FLOAT : xb = mx + rb * COS(wb)
+    DIM yb AS FLOAT : yb = my + rb * SIN(wb)
+    LINEW(xa, ya, xb, yb, thickness, colour)
+    CIRCLE(xb, yb, thickness / 2, colour)
+END SUB
+
+' The centre of the tile that (x, y) lies in.
+FUNCTION tile_x(x AS FLOAT) AS FLOAT
+    RETURN (CLAMP(FLOOR(x / TILE_W), 0, COLUMNS - 1) + 0.5) * TILE_W
+END FUNCTION
+FUNCTION tile_y(y AS FLOAT) AS FLOAT
+    RETURN (CLAMP(FLOOR(y / TILE_H), 0, ROWS - 1) + 0.5) * TILE_H
+END FUNCTION
+
+' The stroke takes its angle and distance from the centre of its tile;
+' it is then drawn around EVERY centre.
+SUB stroke(x1 AS FLOAT, y1 AS FLOAT, x2 AS FLOAT, y2 AS FLOAT, _
+           colour AS INTEGER)
+    DIM mx AS FLOAT : mx = tile_x(x1)
+    DIM my AS FLOAT : my = tile_y(y1)
+    DIM w1 AS FLOAT : w1 = ATAN2(y1 - my, x1 - mx)
+    DIM r1 AS FLOAT : r1 = HYPOT(x1 - mx, y1 - my)
+    DIM w2 AS FLOAT : w2 = ATAN2(y2 - my, x2 - mx)
+    DIM r2 AS FLOAT : r2 = HYPOT(x2 - mx, y2 - my)
+    DIM sp AS INTEGER
+    DIM ze AS INTEGER
+    FOR ze = 0 TO ROWS - 1
+        FOR sp = 0 TO COLUMNS - 1
+            DIM cx AS FLOAT : cx = (sp + 0.5) * TILE_W
+            DIM cy AS FLOAT : cy = (ze + 0.5) * TILE_H
+            DIM k AS INTEGER
+            FOR k = 0 TO parts - 1
+                DIM turn AS FLOAT : turn = k * 2 * PI / parts
+                segment(cx, cy, w1 + turn, r1, w2 + turn, r2, colour)
+                IF mirrored THEN
+                    segment(cx, cy, turn - w1, r1, turn - w2, r2, _
+                        colour)
+                END IF
+            NEXT
+        NEXT
+    NEXT
+END SUB
+
+' The help: the borders of the tiles and a ring around each centre.
+SUB draw_help(x AS FLOAT, y AS FLOAT)
+    DIM sp AS INTEGER
+    FOR sp = 1 TO COLUMNS - 1
+        LINE(sp * TILE_W, 0, sp * TILE_W, HEIGHT, _
+             RGBA(255, 255, 255, 40))
+    NEXT
+    DIM ze AS INTEGER
+    FOR ze = 1 TO ROWS - 1
+        LINE(0, ze * TILE_H, WIDTH, ze * TILE_H, _
+             RGBA(255, 255, 255, 40))
+    NEXT
+    CIRCLE_OUTLINE(tile_x(x), tile_y(y), 4, _
+                   RGBA(255, 255, 255, 120))
+    DIM row AS STRING : row = STR$(parts) + " parts"
+    IF mirrored THEN row = row + ", mirrored"
+    TEXT(10, 10, row + ", thickness " + STR$(thickness) + ", S saves", _
+         RGBA(255, 255, 255, 160))
+END SUB
+' <<< neu
+
+' Where the mouse was in the last frame: every stroke goes from there to
+' here.
+DIM old_x AS FLOAT : old_x = MOUSE_X()
+DIM old_y AS FLOAT : old_y = MOUSE_Y()
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM x AS FLOAT : x = MOUSE_X()
+    DIM y AS FLOAT : y = MOUSE_Y()
+
+    ' The keys: each one acts once, when it goes down.
+    DIM n AS INTEGER
+    FOR n = 2 TO 9
+        IF KEY_HIT(STR$(n)) THEN parts = n
+    NEXT
+    IF KEY_HIT(KEY_M) THEN mirrored = NOT mirrored
+    IF KEY_HIT(KEY_H) THEN help = NOT help
+    ' >>> neu
+    IF KEY_HIT(KEY_S) THEN
+        DIM photo AS IMAGE : photo = RENDERTARGET_IMAGE(sheet)
+        IMAGE_SAVE(photo, "tapete.png")
+        IMAGE_FREE(photo)
+    END IF
+    ' <<< neu
+    IF KEY_HIT(KEY_SPACE) THEN RENDERTARGET_CLEAR(sheet, BASIS)
+    thickness = CLAMP(thickness + ROUND(MOUSE_WHEEL()), 1, 20)
+
+    ' Painting: onto the sheet, so that it stays. The colour moves round
+    ' the
+    ' colour wheel while you paint -- once around in three seconds.
+    IF MOUSE_DOWN(0) THEN
+        hue = hue + DELTA() * 120
+        RENDERTARGET_BEGIN(sheet)
+        stroke(old_x, old_y, x, y, HSV(hue, 0.7, 1))
+        RENDERTARGET_END()
+    END IF
+    old_x = x
+    old_y = y
+
+    ' Every frame: first the sheet, then the help on top -- the help
+    ' is gone again in the next frame, the sheet is not.
+    RENDERTARGET_DRAW(sheet, 0, 0)
+    IF help THEN draw_help(x, y)
+    FLIP()
+WEND

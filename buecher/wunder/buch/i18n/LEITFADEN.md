@@ -3,7 +3,7 @@
 The German book teaches the Drachenhauch language (a BASIC dialect) through
 programs that are fun to watch. The English edition is built from the SAME
 chapter sources; every German text goes through a catalogue. You translate
-text strings; code is never translated.
+text strings; code is translated by a table, never by hand (see below).
 
 ## Decisions made while translating Part I (2026-11-23)
 
@@ -12,7 +12,9 @@ text strings; code is never translated.
 - Kommazahl -> decimal number, ganze Zahl -> whole number; 400 000 -> 400,000.
 - Strahlensatz -> intercept theorem; Handgriffe -> moves; Leisten -> bars.
 - Further-reading labels follow the headings of docs/en ("Manual, Language → Arrays: ").
-- Output blocks: what a PROGRAM prints stays as it is (the code is German).
+- Output blocks: what a PROGRAM prints follows its displayed strings (the
+  build uses the `texte` of namen.en.json; `pruef_ausgaben.js --lang en` runs
+  the English code and compares).
   What DHRT says -- messages, the output of `dhrt --jit`/`--export` -- is not
   translated by hand: `node ausgaben.js en` runs every such program with
   DHRT_LANG=de and =en and writes i18n/ausgaben.en.json; the build puts
@@ -47,11 +49,22 @@ punctuation/space exactly.
 
 - Drachenhauch commands and keywords: `SCREEN`, `CIRCLE`, `FLIP`, `DELTA()`,
   `QUITREQUESTED()`, `FOR`, `NEXT`, `DIM … AS FLOAT`, `RGB`, `HSV`, `KEY_ESCAPE` …
-- Identifiers from the programs (they stay German in the code): `drehung`,
-  `stern`, `funken`, variable/function/file names like `1_farbkreis.dh`,
-  `fehler_tippfehler.dh`. Write them exactly as in the German text.
-- Strings that the program shows (window titles like "Farbkreis") stay as
-  they are, since the code is German.
+- Identifiers from the programs are ENGLISH in the English edition (since
+  2026-11-30): the programs under `code_en/` are generated from `code/` by
+  `englisch.js`, using the table `i18n/namen.en.json` (names, displayed
+  strings, file names). In prose write the English name from that table:
+  `drehung` -> `rotation`, `funken` -> `sparks`, `1_ein_funke.dh` ->
+  `1_one_spark.dh`, paths `code_en/kap05/...`. A new German name in a
+  program gets its entry in the table first (unique, not a command or
+  keyword -- `node englisch.js --pruefen` checks that).
+- Code in the chapters (code blocks, inline code in pmix, table cells that
+  are code) is converted by the build itself; you never translate it by
+  hand. Comments in printed code go through this catalogue as before;
+  comments that are only in the files (head comments, parts not printed)
+  are in `i18n/code.en.json` (a whole block per key).
+- Strings that the program shows are translated in the table (`texte`),
+  also what it prints; values the runtime expects (`CHART_NEW("balken")`,
+  shader uniforms, CSV columns, data file names under `code/`) stay.
 - Numbers, units, formulas, inline code. But: German decimal comma becomes a
   decimal point in prose (0,017 -> 0.017; 2,5 -> 2.5).
 - A dhrt message quoted in prose is written as dhrt says it in English

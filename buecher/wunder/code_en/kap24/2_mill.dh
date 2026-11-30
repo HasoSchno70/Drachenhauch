@@ -1,0 +1,109 @@
+' Chapter 24 -- a windmill in a meadow, with sun, shadow and
+' haze in the distance. The sails hang on the hub, the hub on the
+' mill: every part has a matrix built on the matrix of the part
+' that carries it. Hold the mouse button down to turn the camera round
+' the scene,
+' the mouse wheel brings it closer.
+IMPORT "g3d"
+IMPORT "m3d"
+CONST WIDTH = 800
+CONST HEIGHT = 500
+
+SCREEN(WIDTH, HEIGHT, "The windmill")
+RANDOMIZE(24)
+
+' The parts, each built once and then drawn as often as we like.
+DIM ground AS INTEGER : ground = MESH_PLANE(160, 160, 1, 1)
+DIM tower AS INTEGER : tower = MESH_CYLINDER(1.3, 5, 24)
+DIM roof AS INTEGER : roof = MESH_CONE(1.6, 1.6, 24)
+DIM hub AS INTEGER : hub = MESH_SPHERE(0.3, 12, 16)
+DIM sails AS INTEGER : sails = MESH_CUBE(0.5, 3.4, 0.08)
+DIM house AS INTEGER : house = MESH_CUBE(2, 1.6, 1.6)
+DIM gable AS INTEGER : gable = MESH_CONE(1.5, 1.1, 4)
+DIM trunk AS INTEGER : trunk = MESH_CYLINDER(0.15, 0.8, 8)
+DIM crown AS INTEGER : crown = MESH_CONE(0.8, 2.2, 10)
+
+' Light: a sun shining down at a slant, a little ambient light, haze.
+LIGHT_ENABLE()
+LIGHT_AMBIENT(RGB(120, 140, 170), 0.35)
+DIM sun AS INTEGER
+sun = LIGHT_DIRECTIONAL(-0.6, -1, -0.4, RGB(255, 240, 215))
+LIGHT_FOG(RGB(185, 210, 235), 0.02)
+SHADOW_ENABLE(2048)
+SHADOW_AREA(30, 40)
+SHADOW_TARGET(0, 0, 0)
+DIM m AS INTEGER
+FOR EACH m IN [ground, tower, roof, hub, sails, house, gable, trunk, _
+               crown]
+    MODEL_LIT(m)
+NEXT
+
+' Where the trees stand: at random, but not on the mill and not
+' inside the houses (at -7, 3 and 6, -5).
+DIM treeX AS ARRAY OF FLOAT
+DIM treeZ AS ARRAY OF FLOAT
+WHILE LEN(treeX) < 24
+    DIM bx AS FLOAT : bx = RND() * 40 - 20
+    DIM bz AS FLOAT : bz = RND() * 40 - 20
+    IF SQR(bx * bx + bz * bz) > 5 AND ABS(bx + 7) + ABS(bz - 3) > 3 _
+       AND ABS(bx - 6) + ABS(bz + 5) > 3 THEN
+        ARRAY_PUSH(treeX, bx)
+        ARRAY_PUSH(treeZ, bz)
+    END IF
+WEND
+
+' The camera: an angle around the mill, a height and a distance.
+DIM angle AS FLOAT : angle = 0.7
+DIM high AS FLOAT : high = 5
+DIM spacing AS FLOAT : spacing = 16
+DIM rotation AS FLOAT
+
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    IF MOUSE_DOWN(0) THEN
+        angle = angle - MOUSE_DELTA_X() * 0.01
+        high = CLAMP(high + MOUSE_DELTA_Y() * 0.05, 1, 15)
+    END IF
+    spacing = CLAMP(spacing - MOUSE_WHEEL() * 1.5, 6, 30)
+    rotation = rotation + DELTA() * 0.8
+
+    CLS(RGB(185, 210, 235))
+    CAMERA3D(COS(angle) * spacing, high, SIN(angle) * spacing, _
+             0, 2.5, 0, 45)
+
+    MODEL(ground, 0, 0, 0, 1.0, RGB(110, 170, 80))
+    MODEL(tower, 0, 0, 0, 1.0, RGB(235, 225, 205))
+    MODEL(roof, 0, 5, 0, 1.0, RGB(150, 70, 50))
+
+    ' The hub sits at the front of the roof and turns about its axis.
+    DIM atHub AS MAT4
+    atHub = MAT4_MUL(MAT4_TRANSLATE(0, 5.2, 1.5), _
+                      MAT4_ROTATE_Z(rotation))
+    MODEL_MATRIX(hub, atHub, RGB(90, 70, 60))
+    ' Each sail: first pushed outwards, then turned by k quarters about
+    ' the hub (MAT4_MUL applies the right-hand matrix first) --
+    ' and all of that in the position of the hub.
+    DIM k AS INTEGER
+    FOR k = 0 TO 3
+        DIM f AS MAT4
+        f = MAT4_MUL(atHub, MAT4_MUL(MAT4_ROTATE_Z(k * PI / 2), _
+                                      MAT4_TRANSLATE(0, 1.9, 0.15)))
+        MODEL_MATRIX(sails, f, RGB(245, 240, 230))
+    NEXT
+
+    ' Two houses -- a box stands around its centre, so it sits half as
+    ' high
+    ' above the ground as it is tall -- and the trees.
+    MODEL(house, -7, 0.8, 3, 1.0, RGB(230, 200, 160))
+    MODEL_EX(gable, -7, 1.6, 3, 0, 1, 0, 45, 1.0, RGB(170, 60, 50))
+    MODEL(house, 6, 0.8, -5, 1.0, RGB(220, 215, 200))
+    MODEL_EX(gable, 6, 1.6, -5, 0, 1, 0, 45, 1.0, RGB(90, 90, 110))
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(treeX) - 1
+        MODEL(trunk, treeX[i], 0, treeZ[i], 1.0, RGB(100, 70, 40))
+        MODEL(crown, treeX[i], 0.6, treeZ[i], 1.0, RGB(50, 120, 60))
+    NEXT
+
+    TEXT(12, 12, "Drag mouse: turn   Wheel: closer", _
+         RGBA(0, 0, 0, 140))
+    FLIP()
+WEND

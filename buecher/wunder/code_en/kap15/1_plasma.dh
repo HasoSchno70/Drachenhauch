@@ -1,0 +1,22 @@
+' Chapter 15, Step 1 -- the plasma from Chapter 2, but calculated by
+' the graphics card: every pixel, at full size, in every frame.
+CONST WIDTH = 800
+CONST HEIGHT = 500
+
+SCREEN(WIDTH, HEIGHT, "Plasma on the graphics card")
+DIM plasma AS INTEGER : plasma = SHADER_LOAD("plasma.fs")
+IF plasma < 0 THEN
+    PRINT "plasma.fs could not be loaded"
+    END
+END IF
+SHADER_SET2(plasma, "groesse", WIDTH, HEIGHT)
+' From now on every finished frame goes through the shader.
+POSTFX(plasma)
+
+DIM elapsed AS FLOAT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    elapsed = elapsed + DELTA()
+    SHADER_SET(plasma, "zeit", elapsed)
+    CLS()
+    FLIP()
+WEND

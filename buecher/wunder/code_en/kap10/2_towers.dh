@@ -1,0 +1,122 @@
+' Chapter 10 -- three towers of blocks and a slingshot. Pull the ball
+' on the left back with the mouse and let go. R rebuilds everything.
+IMPORT "physics2d"
+IMPORT "vec2"
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST TICK = 1.0 / 60
+CONST STONE = 14
+CONST GROUND = 480
+
+DIM world AS PHYS2D_WORLD
+DIM bodies AS ARRAY OF INTEGER
+DIM circular AS ARRAY OF BOOLEAN
+DIM halfW AS ARRAY OF FLOAT
+DIM halfH AS ARRAY OF FLOAT
+DIM colour AS ARRAY OF INTEGER
+
+' Create a body and remember what it looks like.
+SUB remember(k AS INTEGER, isRound AS BOOLEAN, hb AS FLOAT, _
+    hh AS FLOAT, _
+           f AS INTEGER)
+    ARRAY_PUSH(bodies, k)
+    ARRAY_PUSH(circular, isRound)
+    ARRAY_PUSH(halfW, hb)
+    ARRAY_PUSH(halfH, hh)
+    ARRAY_PUSH(colour, f)
+END SUB
+
+' A block: half width hb, half height hh, hardly any bounce.
+SUB block(x AS FLOAT, y AS FLOAT, hb AS FLOAT, hh AS FLOAT)
+    DIM k AS INTEGER
+    k = PHYS2D_ADD_BOX(world, x, y, hb, hh, TRUE, 0.05)
+    remember(k, FALSE, hb, hh, HSV(RANDINT(20, 40), 0.65, 0.85))
+END SUB
+
+' A tower: two columns of HIGH bricks each, with a plank on top.
+SUB tower(x AS FLOAT, high AS INTEGER)
+    DIM i AS INTEGER
+    FOR i = 0 TO high - 1
+        DIM y AS FLOAT : y = GROUND - STONE - i * STONE * 2
+        block(x - 24, y, STONE, STONE)
+        block(x + 24, y, STONE, STONE)
+    NEXT
+    block(x, GROUND - high * STONE * 2 - 6, 46, 6)
+END SUB
+
+SUB setup()
+    world = PHYS2D_NEW()
+    bodies = [] : circular = [] : halfW = [] : halfH = [] : colour = []
+    ' The floor: 800 wide, 20 high, fixed.
+    PHYS2D_ADD_BOX(world, 400, GROUND + 10, 400, 10, FALSE, 0.2)
+    tower(480, 4)
+    tower(590, 6)
+    tower(700, 3)
+END SUB
+
+' The slingshot
+DIM sling AS VEC2 : sling = VEC2_NEW(110, 360)
+DIM aiming AS BOOLEAN
+
+' Where the ball has been pulled to while aiming -- at most 100 away.
+FUNCTION tug() AS VEC2
+    DIM d AS VEC2 : d = VEC2_NEW(MOUSE_X(), MOUSE_Y()) - sling
+    IF VEC2_LENGTH(d) > 100 THEN d = VEC2_NORMALIZE(d) * 100
+    RETURN d
+END FUNCTION
+
+SUB shoot()
+    DIM k AS INTEGER
+    k = PHYS2D_ADD_CIRCLE(world, sling.x, sling.y, 14, TRUE, 0.3)
+    ' Opposite to the pull; the further it is pulled, the faster.
+    DIM v AS VEC2 : v = tug() * -12
+    PHYS2D_SET_VEL(world, k, v.x, v.y)
+    remember(k, TRUE, 14, 14, RGB(220, 70, 60))
+END SUB
+
+SUB draw()
+    CLS(RGB(150, 190, 225))
+    BOX(0, GROUND, WIDTH, HEIGHT, RGB(90, 140, 70))
+    ' The slingshot: a post and, while aiming, the rubber band and the
+    ' ball.
+    DIM wood AS INTEGER : wood = RGB(110, 80, 50)
+    BOX(sling.x - 4, sling.y, sling.x + 4, GROUND, wood)
+    IF aiming THEN
+        DIM b AS VEC2 : b = sling + tug()
+        LINEW(sling.x, sling.y, b.x, b.y, 3, RGB(70, 40, 30))
+        CIRCLE(b.x, b.y, 14, RGB(220, 70, 60))
+    ELSE
+        CIRCLE(sling.x, sling.y, 14, RGB(220, 70, 60))
+    END IF
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(bodies) - 1
+        DIM x AS FLOAT : x = PHYS2D_BODY_X(world, bodies[i])
+        DIM y AS FLOAT : y = PHYS2D_BODY_Y(world, bodies[i])
+        DIM w AS FLOAT : w = PHYS2D_BODY_ANGLE(world, bodies[i])
+        IF circular[i] THEN
+            CIRCLE(x, y, halfW[i], colour[i])
+        ELSE
+            BOXROT(x, y, halfW[i] * 2, halfH[i] * 2, DEG(w), colour[i])
+        END IF
+    NEXT
+    FLIP()
+END SUB
+
+setup()
+SCREEN(WIDTH, HEIGHT, "Towers")
+DIM clock AS FLOAT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM mouse AS VEC2 : mouse = VEC2_NEW(MOUSE_X(), MOUSE_Y())
+    IF MOUSE_HIT(0) THEN aiming = VEC2_DISTANCE(mouse, sling) < 30
+    IF MOUSE_RELEASED(0) AND aiming THEN
+        shoot()
+        aiming = FALSE
+    END IF
+    IF KEY_HIT(KEY_R) THEN setup()
+    clock = MIN(clock + DELTA(), 0.1)
+    WHILE clock >= TICK
+        PHYS2D_STEP(world, TICK)
+        clock = clock - TICK
+    WEND
+    draw()
+WEND

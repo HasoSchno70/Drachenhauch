@@ -1,0 +1,20 @@
+' Chapter 21, what can go wrong: a helper with YIELD, called in the
+' scene
+' as a statement.
+SUB idle(seconds AS FLOAT)
+    YIELD seconds
+END SUB
+
+FUNCTION scene() AS FLOAT
+    PRINT "The dragon is coming."
+    YIELD 1
+    PRINT "The dragon waits."
+    idle(2)
+    PRINT "The dragon speaks."
+    RETURN 0
+END FUNCTION
+
+DIM c AS COROUTINE : c = scene()
+WHILE NOT CORO_DONE(c)
+    PRINT "-> waiting "; CORO_RESUME(c)
+WEND

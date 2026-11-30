@@ -82,29 +82,76 @@ IMPORT "{sammlung}/../_hilfen/einstieg.dh"
 wunder 0 TRUE
 anwendungen 0 TRUE
 
+=== little wonders: code_en folgt aus code und der namentafel
+' Die englischen Programme werden erzeugt (buch/englisch.js aus code/,
+' i18n/namen.en.json, en.json und code.en.json), nicht gepflegt. Wer ein
+' deutsches Programm aendert, laesst `node englisch.js` laufen -- sonst
+' faellt dieser Fall: eine veraltete Datei, ein Kommentar ohne
+' Uebersetzung, zwei deutsche Namen auf demselben englischen oder ein
+' englischer Name, der wie ein Befehl heisst.
+IMPORT "helfer.dh"
+buchWerkzeugMit(ARG$(0), "wunder", "englisch.js", "--pruefen", "--pruefen")
+PRINT nlCode; " "; (zahlVor(nlAus, "Dateien") >= 300)
+IF nlCode <> 0 THEN PRINT nlAus; nlErr
+--- argumente
+{sammlung}/../../..
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/einstieg.dh"
+--- erwartet
+0 TRUE
+
+=== little wonders: codebloecke, abdrucke, ausgaben und meldungen auf englisch
+' Dieselben vier Pruefungen wie oben fuer die englische Ausgabe (--lang en,
+' buch/sprache.js): die Kapitel gehen durch die Uebersetzungsschicht samt
+' englischen Namen, verglichen wird mit code_en/ und mit dem, was dhrt auf
+' Englisch sagt.
+IMPORT "helfer.dh"
+DIM s AS STRING
+FOR EACH s IN ["pruef_codebloecke.js Codebloecke", "pruef_abdruck.js Abdrucke", "pruef_ausgaben.js ausgefuehrt", "pruef_meldungen.js Meldungen"]
+    DIM t AS ARRAY OF STRING : t = SPLIT$(s, " ")
+    buchWerkzeugMit(ARG$(0), "wunder", t[0], "--lang", "en")
+    PRINT t[0]; " "; nlCode; " "; (zahlVor(nlAus, t[1]) >= 1)
+    IF nlCode <> 0 THEN PRINT nlAus; nlErr
+NEXT
+--- argumente
+{sammlung}/../../..
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/einstieg.dh"
+--- erwartet
+pruef_codebloecke.js 0 TRUE
+pruef_abdruck.js 0 TRUE
+pruef_ausgaben.js 0 TRUE
+pruef_meldungen.js 0 TRUE
+
 === jedes programm und jede loesung uebersetzt ohne befund
 ' Auch ohne Warnung: ein Leser tippt es ab und soll keine Wellenlinie
 ' sehen. Die Fehlerbeispiele (fehler_*) sind ausgenommen, sie sollen
 ' scheitern.
+' Je acht Dateien ein Aufruf (dlCheckViele): einzeln riss der Fall auf
+' macOS die Zeitgrenze, seit code_en/ die Zahl verdoppelt (2026-11-30).
 IMPORT "helfer.dh"
 DIM w AS STRING : w = ARG$(0) + "/buecher/"
-DIM n AS INTEGER : n = 0
+DIM dateien AS ARRAY OF STRING : dateien = []
 DIM o AS STRING
 FOR EACH o IN ordner(w)
     DIM f AS STRING
     FOR EACH f IN DIRLIST(w + o)
-        IF RIGHT$(f, 3) = ".dh" AND LEFT$(f, 7) <> "fehler_" THEN
-            nlWarten(PROCESS_START("dhrt", "--check", w + o + "/" + f), 60000)
-            IF TRIM$(nlAus) <> "[]" THEN PRINT o; "/"; f; ": "; nlAus
-            n = n + 1
+        IF RIGHT$(f, 3) = ".dh" AND LEFT$(f, 7) <> "fehler_" AND LEFT$(f, 6) <> "error_" THEN
+            ARRAY_PUSH(dateien, w + o + "/" + f)
         END IF
     NEXT
 NEXT
-PRINT "genug "; n >= 15
+DIM z AS STRING
+FOR EACH z IN dlCheckViele(dateien)
+    DIM e AS JSON_HANDLE : e = JSON_PARSE(z)
+    IF JSON_COUNT(e, "probleme") > 0 THEN PRINT JSON_GET_STRING(e, "datei"); ": "; JSON_STRINGIFY(JSON_GET_JSON(e, "probleme"))
+NEXT
+PRINT "genug "; LEN(dateien) >= 15
 --- argumente
 {sammlung}/../../..
 --- datei helfer.dh
 IMPORT "{sammlung}/../_hilfen/nodelauf.dh"
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 ' Jeder Ordner unter code/ beider Buecher (Kapitel, Loesungen) und ihre
 ' figures/ -- ein neues Kapitel ist so von selbst dabei. Projekte des
 ' Studios liegen eine Ebene tiefer und bleiben aussen vor.
@@ -118,6 +165,13 @@ FUNCTION ordner(w AS STRING) AS ARRAY OF STRING
         NEXT
         ARRAY_PUSH(aus, b + "/buch/figures")
     NEXT
+    ' Little Wonders: dieselben Programme mit englischen Namen (code_en/,
+    ' figures_en/, erzeugt von buecher/wunder/buch/englisch.js).
+    DIM e AS STRING
+    FOR EACH e IN DIRLIST(w + "wunder/code_en")
+        IF DIREXISTS(w + "wunder/code_en/" + e) THEN ARRAY_PUSH(aus, "wunder/code_en/" + e)
+    NEXT
+    ARRAY_PUSH(aus, "wunder/buch/figures_en")
     RETURN aus
 END FUNCTION
 --- erwartet

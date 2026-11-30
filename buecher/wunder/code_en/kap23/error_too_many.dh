@@ -1,0 +1,16 @@
+' Chapter 23, what can go wrong: a TRY that catches too much. The
+' error is in the program itself -- a width is missing --, but the
+' CATCH takes it for a broken file.
+DIM filenames AS ARRAY OF STRING
+filenames = ["1_morgen.png", "2_mittag.png", "3_abend.png"]
+DIM widths AS ARRAY OF INTEGER : widths = [640, 640]
+DIM i AS INTEGER
+FOR i = 0 TO LEN(filenames) - 1
+    TRY
+        DIM picture AS IMAGE : picture = LOADIMAGE("bilder/" _
+            + filenames[i])
+        PRINT f"{filenames[i]}: {widths[i]} pixels wide"
+    CATCH
+        PRINT f"{filenames[i]}: broken, skipped"
+    END TRY
+NEXT

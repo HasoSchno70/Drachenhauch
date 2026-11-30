@@ -1,0 +1,170 @@
+' Solution to Chapter 22, Extend 1: the mean of the highest
+' temperatures per month, as small bars to the right of the circle.
+' The new parts are marked between >>> and <<<.
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST MX = 420
+CONST MY = 255
+
+' Read the file and split it into columns with comprehensions.
+DIM rows AS ARRAY OF STRING
+rows = READLINES("../kap22/wetter.csv")
+DIM days AS ARRAY OF STRING
+days = [z FOR z IN rows WHERE z <> "" AND LEFT$(z, 5) <> "datum"]
+DIM dates AS ARRAY OF STRING
+dates = [SPLIT$(z, ";")[0] FOR z IN days]
+
+' A column as numbers: the num-th piece of every row.
+FUNCTION column(num AS INTEGER) AS ARRAY OF FLOAT
+    RETURN [VAL(SPLIT$(z, ";")[num]) FOR z IN days]
+END FUNCTION
+DIM low AS ARRAY OF FLOAT : low = column(1)
+DIM high AS ARRAY OF FLOAT : high = column(2)
+DIM rain AS ARRAY OF FLOAT : rain = column(3)
+DIM sun AS ARRAY OF FLOAT : sun = column(4)
+DIM amount AS INTEGER : amount = LEN(days)
+
+' What sums up the year, one line each.
+DIM hottest AS INTEGER : hottest = ARRAY_INDEXOF(high, ARRAY_MAX(high))
+DIM coldest AS INTEGER : coldest = ARRAY_INDEXOF(low, ARRAY_MIN(low))
+DIM wet AS ARRAY OF FLOAT : wet = [r FOR r IN rain WHERE r > 0]
+DIM months AS TUPLE : months = {LEFT$(d, 7) FOR d IN dates}
+
+' >>> neu
+' The average for each month: a loop sums and counts -- clearer than
+' a comprehension inside a comprehension (see "Why like this?").
+DIM total AS MAP OF FLOAT
+DIM tally AS MAP OF INTEGER
+DIM k AS INTEGER
+FOR k = 0 TO amount - 1
+    DIM m AS STRING : m = LEFT$(dates[k], 7)
+    total[m] = MAP_GET_OR(total, m, 0.0) + high[k]
+    tally[m] = MAP_GET_OR(tally, m, 0) + 1
+NEXT
+DIM mean AS ARRAY OF FLOAT
+mean = [total[m] / tally[m] FOR m IN months]
+' <<< neu
+
+' The month names, for the labels and the display.
+DIM names AS ARRAY OF STRING
+names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", _
+         "Sep", "Oct", "Nov", "Dec"]
+
+' A date like 2025-07-15 becomes "15. Jul".
+FUNCTION pretty$(d AS STRING) AS STRING
+    RETURN f"{VAL(MID$(d, 8, 2))} {names[VAL(MID$(d, 5, 2)) - 1]}"
+END FUNCTION
+
+' The temperature as distance from the centre: -10 degrees inside, 30
+' outside.
+FUNCTION radius(degrees AS FLOAT) AS FLOAT
+    RETURN 60 + (degrees + 10) * 4
+END FUNCTION
+
+' The colour by warmth: blue, green, yellow, red.
+FUNCTION colour(degrees AS FLOAT) AS INTEGER
+    RETURN HSV(240 - CLAMP((degrees + 5) / 35, 0, 1) * 240, 0.75, 1)
+END FUNCTION
+
+' Where day i points: January at the top, then clockwise.
+FUNCTION angle(i AS INTEGER) AS FLOAT
+    RETURN -PI / 2 + i / amount * 2 * PI
+END FUNCTION
+
+' Circles for 0, 10, 20 and 30 degrees, ticks and names of the months.
+SUB grid()
+    DIM g AS INTEGER
+    FOR g = 0 TO 30 STEP 10
+        CIRCLE_OUTLINE(MX, MY, radius(g), RGBA(255, 255, 255, 30))
+    NEXT
+    TEXT_SIZE(13)
+    DIM m AS INTEGER
+    FOR m = 0 TO 11
+        DIM w AS FLOAT : w = -PI / 2 + m / 12 * 2 * PI
+        LINE(MX + COS(w) * 60, MY + SIN(w) * 60, MX + COS(w) * 225, _
+             MY + SIN(w) * 225, RGBA(255, 255, 255, 18))
+        ' The name halfway through the month, centred on its middle.
+        DIM wm AS FLOAT : wm = w + PI / 12
+        TEXT(MX + COS(wm) * 46 - TEXT_WIDTH(names[m]) / 2, _
+             MY + SIN(wm) * 46 - 7, names[m], RGBA(255, 255, 255, 140))
+    NEXT
+    TEXT_SIZE(16)
+END SUB
+
+' The degree numbers come last, otherwise a ray covers them.
+SUB ticks()
+    DIM g AS INTEGER
+    FOR g = 0 TO 30 STEP 10
+        TEXT(MX + 4, MY - radius(g) - 14, f"{g}", _
+             RGBA(255, 255, 255, 160))
+    NEXT
+END SUB
+
+SCREEN(WIDTH, HEIGHT, "A year of weather")
+TEXT_SIZE(16)
+DIM elapsed AS FLOAT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    IF KEY_HIT(KEY_SPACE) THEN elapsed = 0
+    elapsed = elapsed + DELTA()
+    ' Through the whole year in twelve seconds.
+    DIM till AS INTEGER : till = MIN(amount, INT(elapsed / 12 * amount))
+
+    CLS(RGB(14, 16, 28))
+    grid()
+    DIM i AS INTEGER
+    FOR i = 0 TO till - 1
+        DIM w AS FLOAT : w = angle(i)
+        DIM inner AS FLOAT : inner = radius(low[i])
+        DIM outer AS FLOAT : outer = radius(high[i])
+        LINEW(MX + COS(w) * inner, MY + SIN(w) * inner, _
+              MX + COS(w) * outer, MY + SIN(w) * outer, _
+              2.5, colour(high[i]))
+        IF rain[i] > 0 THEN
+            CIRCLE(MX + COS(w) * 230, MY + SIN(w) * 230, _
+                   1 + SQR(rain[i]), RGBA(110, 170, 255, 200))
+        END IF
+    NEXT
+    ticks()
+
+    ' Left: the whole year in numbers.
+    TEXT(14, 16, "2025", RGBA(255, 255, 255, 220))
+    TEXT(14, 46, f"warmest day: {high[hottest]:.1f} degrees", _
+         RGBA(255, 160, 120, 220))
+    TEXT(14, 66, f"  on {pretty$(dates[hottest])}", _
+         RGBA(255, 255, 255, 150))
+    TEXT(14, 92, f"coldest: {low[coldest]:.1f} degrees", _
+         RGBA(140, 180, 255, 220))
+    TEXT(14, 112, f"  on {pretty$(dates[coldest])}", _
+         RGBA(255, 255, 255, 150))
+    TEXT(14, 138, f"Rain: {ARRAY_SUM(rain):.0f} mm", _
+         RGBA(110, 170, 255, 220))
+    TEXT(14, 158, f"  on {LEN(wet)} days", RGBA(255, 255, 255, 150))
+    TEXT(14, 184, f"Sun: {ARRAY_SUM(sun):.0f} hours", _
+         RGBA(255, 220, 120, 220))
+    TEXT(14, 210, f"{LEN(months)} months, {amount} days", _
+         RGBA(255, 255, 255, 110))
+
+    ' Bottom left: the day the circle has just reached.
+    IF till > 0 THEN
+        DIM h AS INTEGER : h = till - 1
+        TEXT(14, HEIGHT - 50, pretty$(dates[h]), _
+             RGBA(255, 255, 255, 220))
+        DIM row AS STRING
+        row = f"{low[h]:.1f} to {high[h]:.1f} degrees, " _
+                + f"{rain[h]:.1f} mm"
+        TEXT(14, HEIGHT - 28, row, RGBA(255, 255, 255, 150))
+    END IF
+    ' >>> neu
+    ' On the right: one bar per month, as long as its average.
+    TEXT(668, 16, "Mean", RGBA(255, 255, 255, 150))
+    DIM j AS INTEGER
+    FOR j = 0 TO LEN(mean) - 1
+        DIM y AS FLOAT : y = 44 + j * 24
+        TEXT(668, y, names[j], RGBA(255, 255, 255, 140))
+        BOX(700, y + 2, 700 + mean[j] * 3, y + 14, colour(mean[j]))
+        TEXT(704 + mean[j] * 3, y, f"{mean[j]:.0f}", _
+             RGBA(255, 255, 255, 120))
+    NEXT
+    ' <<< neu
+    FLIP()
+WEND

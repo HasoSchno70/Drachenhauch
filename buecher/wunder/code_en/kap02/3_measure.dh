@@ -1,0 +1,22 @@
+' Chapter 2 -- how long does the plasma formula take for a whole frame,
+' without drawing? Measured over ten frames with MILLIS.
+CONST WIDTH = 800
+CONST HEIGHT = 500
+DIM total AS FLOAT
+DIM start AS INTEGER : start = MILLIS()
+DIM picture AS INTEGER
+FOR picture = 1 TO 10
+    DIM t AS FLOAT : t = picture * 0.1
+    DIM y AS INTEGER
+    FOR y = 0 TO HEIGHT - 1
+        DIM x AS INTEGER
+        FOR x = 0 TO WIDTH - 1
+            DIM v AS FLOAT
+            v = SIN(x / 40 + t) + SIN(y / 30 - t)
+            v = v + SIN((x + y) / 60 + t)
+            total = total + v
+        NEXT
+    NEXT
+NEXT
+DIM ms AS INTEGER : ms = MILLIS() - start
+PRINT "Computing one frame: "; ms \ 10; " ms"

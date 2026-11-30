@@ -1,0 +1,51 @@
+' Solution to Chapter 12, Extend 2: the seasons -- at the
+' branch tips leaves grow, turn dark, yellow, red and fall off.
+' A year lasts twelve seconds.
+' The new parts are marked between >>> and <<<.
+CONST WIDTH = 800
+CONST HEIGHT = 500
+' >>> neu
+' Where we are in the year: 0 spring, 1 summer, 2 autumn, 3 winter (and
+' everything in between).
+DIM year AS FLOAT
+
+' The colour of a leaf in the season; -1: none.
+FUNCTION sheet(j AS FLOAT) AS INTEGER
+    SELECT CASE INT(j)
+        CASE 0 : RETURN HSV(100, 0.5 + j * 0.3, 0.85)
+        CASE 1 : RETURN HSV(120, 0.8, 0.75 - (j - 1) * 0.2)
+        CASE 2 : RETURN HSV(55 - (j - 2) * 50, 0.85, 0.9)
+    END SELECT
+    RETURN -1
+END FUNCTION
+' <<< neu
+
+' A branch from (x, y) in direction `angle` (degrees, 0 = upwards). If
+' there is depth left, two shorter ones grow at its tip.
+SUB branch(x AS FLOAT, y AS FLOAT, angle AS FLOAT, length AS FLOAT, _
+        depth AS INTEGER)
+    DIM ex AS FLOAT : ex = x + SIN(RAD(angle)) * length
+    DIM ey AS FLOAT : ey = y - COS(RAD(angle)) * length
+    DIM colour AS INTEGER : colour = HSV(30 + (10 - depth) * 10, 0.6, _
+        0.7)
+    LINEW(x, y, ex, ey, MAX(1, depth), colour)
+    ' >>> neu
+    IF depth = 0 AND sheet(year) <> -1 THEN
+        CIRCLE(ex, ey, 4, sheet(year))
+    END IF
+    ' <<< neu
+    IF depth > 0 THEN
+        branch(ex, ey, angle - 25, length * 0.72, depth - 1)
+        branch(ex, ey, angle + 25, length * 0.72, depth - 1)
+    END IF
+END SUB
+
+SCREEN(WIDTH, HEIGHT, "Tree")
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    ' >>> neu
+    year = (TIMER() / 3) MOD 4
+    CLS(IIF(year >= 3, RGB(235, 240, 248), RGB(225, 235, 245)))
+    ' <<< neu
+    branch(WIDTH / 2, HEIGHT - 20, 0, 110, 9)
+    FLIP()
+WEND

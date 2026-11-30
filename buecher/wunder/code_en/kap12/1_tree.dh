@@ -1,0 +1,26 @@
+' Chapter 12, Step 1 -- a tree from a single rule: a branch
+' carries two shorter branches, which carry two more, and so on.
+CONST WIDTH = 800
+CONST HEIGHT = 500
+
+' A branch from (x, y) in direction `angle` (degrees, 0 = upwards). If
+' there is depth left, two shorter ones grow at its tip.
+SUB branch(x AS FLOAT, y AS FLOAT, angle AS FLOAT, length AS FLOAT, _
+        depth AS INTEGER)
+    DIM ex AS FLOAT : ex = x + SIN(RAD(angle)) * length
+    DIM ey AS FLOAT : ey = y - COS(RAD(angle)) * length
+    DIM colour AS INTEGER : colour = HSV(30 + (10 - depth) * 10, 0.6, _
+        0.7)
+    LINEW(x, y, ex, ey, MAX(1, depth), colour)
+    IF depth > 0 THEN
+        branch(ex, ey, angle - 25, length * 0.72, depth - 1)
+        branch(ex, ey, angle + 25, length * 0.72, depth - 1)
+    END IF
+END SUB
+
+SCREEN(WIDTH, HEIGHT, "Tree")
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    CLS(RGB(225, 235, 245))
+    branch(WIDTH / 2, HEIGHT - 20, 0, 110, 9)
+    FLIP()
+WEND

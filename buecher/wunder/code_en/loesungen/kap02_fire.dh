@@ -1,0 +1,36 @@
+' Solution to Chapter 2, Extend 1: a plasma in fire colours. The
+' hue stays between red and yellow, the brightness moves along.
+' The new parts are marked between >>> and <<<.
+CONST SCALE = 4
+CONST SMALL_W = 800 \ SCALE
+CONST SMALL_H = 500 \ SCALE
+
+SCREEN(800, 500, "Plasma")
+DIM small AS INTEGER : small = RENDERTARGET_NEW(SMALL_W, SMALL_H)
+DIM t AS FLOAT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    t = t + DELTA()
+    ' Everything up to RENDERTARGET_END draws into the small picture.
+    RENDERTARGET_BEGIN(small)
+    DIM y AS INTEGER
+    FOR y = 0 TO SMALL_H - 1
+        DIM x AS INTEGER
+        FOR x = 0 TO SMALL_W - 1
+            ' The same formula with the positions in the large picture.
+            DIM gx AS FLOAT : gx = x * SCALE
+            DIM gy AS FLOAT : gy = y * SCALE
+            DIM v AS FLOAT
+            v = SIN(gx / 40 + t) + SIN(gy / 30 - t)
+            v = v + SIN((gx + gy) / 60 + t)
+            ' >>> neu
+            ' v lies between -3 and 3; w is the same from 0 to 1.
+            DIM w AS FLOAT : w = (v + 3) / 6
+            PLOT(x, y, HSV(w * 55, 1.0, 0.3 + w * 0.7))
+            ' <<< neu
+        NEXT
+    NEXT
+    RENDERTARGET_END()
+    RENDERTARGET_DRAW(small, 0, 0, SCALE)
+    TEXT(10, 10, STR$(FPS()) + " frames per second", RGB(255, 255, 255))
+    FLIP()
+WEND

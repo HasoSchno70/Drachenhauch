@@ -1,0 +1,11 @@
+' Chapter 15 -- a uniform with the wrong name: the plasma stands still.
+SCREEN(800, 500, "Plasma")
+DIM plasma AS INTEGER : plasma = SHADER_LOAD("plasma.fs")
+SHADER_SET2(plasma, "groesse", 800, 500)
+POSTFX(plasma)
+DIM picture AS INTEGER
+FOR picture = 1 TO 120
+    SHADER_SET(plasma, "Zeit", picture / 60)
+    CLS()
+    FLIP()
+NEXT

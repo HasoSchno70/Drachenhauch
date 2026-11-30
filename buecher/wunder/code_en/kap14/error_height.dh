@@ -1,0 +1,5 @@
+CONST WIDTH = 400
+CONST HEIGHT = 250
+' The heights of the landscape, one value per point:
+DIM height[0 TO WIDTH - 1, 0 TO HEIGHT - 1] AS FLOAT
+PRINT "created"

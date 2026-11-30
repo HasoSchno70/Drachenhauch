@@ -1,0 +1,31 @@
+' Solution to Chapter 4, Extend 2: a stopwatch. The space bar starts
+' and stops, R resets to zero. The red hand shows the seconds,
+' the long white one the minutes.
+IMPORT "../kap04/clock_parts.dh"
+
+DIM stopped AS FLOAT
+DIM running AS BOOLEAN
+
+SCREEN(800, 500, "Stopwatch")
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM dt AS FLOAT : dt = DELTA()
+    IF KEY_HIT(KEY_SPACE) THEN running = NOT running
+    IF KEY_HIT(KEY_R) THEN
+        running = FALSE
+        stopped = 0
+    END IF
+    IF running THEN stopped = stopped + dt
+    DIM minutes AS INTEGER : minutes = INT(stopped / 60)
+    DIM seconds AS FLOAT : seconds = stopped - minutes * 60
+    CLS(&H0B0E18)
+    ' The hour stays at 0, so the hour hand points up.
+    drawClock(0, minutes, seconds)
+    TEXT_SIZE(28)
+    ' printf masks: two digits with a leading zero; four characters with
+    ' one
+    ' decimal place.
+    DIM readout AS STRING : readout = FORMAT$(minutes, "%02d")
+    readout = readout + ":" + FORMAT$(seconds, "%04.1f")
+    TEXT(CLOCK_X - TEXT_WIDTH(readout) / 2, CLOCK_Y + 90, readout, INK)
+    FLIP()
+WEND

@@ -64,20 +64,34 @@ vollständig übersetzt, samt Kommentaren in den abgedruckten Programmen.
 Meldungen von dhrt und die Ausgaben seiner Werkzeuge stehen so im Buch, wie
 dhrt sie auf Englisch sagt: `node ausgaben.js en` lässt jedes dieser
 Programme mit `DHRT_LANG=de` und `=en` laufen und legt das Ergebnis in
-`buch/i18n/ausgaben.en.json` ab. Noch deutsch sind die Programme selbst
-(Namen und Texte im Code) und darum auch, was sie ausgeben. Begriffe und
-Entscheidungen stehen in `buch/i18n/LEITFADEN.md`. Die Werkzeuge teilt das Buch mit dem Lehrbuch
-(`buecher/_i18n/`):
+`buch/i18n/ausgaben.en.json` ab. Begriffe und Entscheidungen stehen in
+`buch/i18n/LEITFADEN.md`.
+
+Die Programme gibt es englisch unter [`code_en/`](code_en) — mit englischen
+Namen, Texten, Kommentaren und Dateinamen (`code_en/kap05/3_fireworks.dh`).
+Sie werden **erzeugt**, nicht gepflegt: `buch/englisch.js` übersetzt jede
+Datei unter `code/` nach der Tafel `buch/i18n/namen.en.json` (Namen, Texte,
+Dateinamen), die Kommentare über `en.json` bzw. `buch/i18n/code.en.json`,
+und bricht zu lange Zeilen um. Wer ein deutsches Programm ändert, lässt
+danach `node englisch.js` laufen; `node englisch.js --pruefen` (und die
+Prüfsammlung) meldet eine veraltete Datei, einen Kommentar ohne Übersetzung
+oder einen englischen Namen, der wie ein Befehl heißt. Das englische Buch
+druckt aus `code_en/`, seine Ausgaben, Meldungen und Bilder (`buch/images/en/`,
+`shoot.dh -- --en name …`) stammen von den englischen Programmen. Die
+Werkzeuge teilt das Buch mit dem Lehrbuch (`buecher/_i18n/`):
 
 ```
 cd buecher/wunder/buch
 node extract_strings.js en          # neue Texte in den Katalog
 node fehlend.js en                  # was je Kapitel noch fehlt
 node offen.js en 05_feuerwerk       # die offenen Texte eines Kapitels
+node englisch.js                    # code_en/ und figures_en/ neu erzeugen
 node ausgaben.js en                 # Meldungen von dhrt auf Englisch holen
+node pruef_ausgaben.js --lang en    # ebenso pruef_codebloecke/abdruck/meldungen
 dhrt run ../../referenz/buch/i18n/apply.dh -- patch.json i18n/en.json
 node build_epub.js --lang en        # Drachenhauch-Wonders.epub
 ```
 
-Bilder, die es nur englisch gibt (die IDE mit englischer Oberfläche),
-liegen in `buch/images/en/` und kommen mit `ide_bilder.dh -- --lang en`.
+Bilder, die es nur englisch gibt (die IDE mit englischer Oberfläche, jedes
+Programmbild mit Text), liegen in `buch/images/en/`; sie kommen mit
+`ide_bilder.dh -- --lang en` bzw. `dhrt run shoot.dh -- --en name …`.

@@ -1,0 +1,26 @@
+' Chapter 10, what can go wrong: full instead of half sizes.
+IMPORT "physics2d"
+CONST STONE = 28
+DIM world AS PHYS2D_WORLD : world = PHYS2D_NEW()
+PHYS2D_ADD_BOX(world, 400, 490, 400, 10, FALSE, 0.2)
+DIM stones AS ARRAY OF INTEGER
+DIM i AS INTEGER
+FOR i = 0 TO 5
+    ' WRONG: PHYS2D_ADD_BOX wants HALF the width and height.
+    ARRAY_PUSH(stones, PHYS2D_ADD_BOX(world, 400, 466 - i * STONE, _
+                                      STONE, STONE, TRUE, 0.05))
+NEXT
+
+SCREEN(800, 500, "Full instead of half sizes")
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    PHYS2D_STEP(world, 1.0 / 60)
+    CLS(RGB(150, 190, 225))
+    BOX(0, 480, 800, 500, RGB(90, 140, 70))
+    FOR EACH s IN stones
+        DIM x AS FLOAT : x = PHYS2D_BODY_X(world, s)
+        DIM y AS FLOAT : y = PHYS2D_BODY_Y(world, s)
+        DIM w AS FLOAT : w = DEG(PHYS2D_BODY_ANGLE(world, s))
+        BOXROT(x, y, STONE, STONE, w, RGB(220, 150, 80))
+    NEXT
+    FLIP()
+WEND

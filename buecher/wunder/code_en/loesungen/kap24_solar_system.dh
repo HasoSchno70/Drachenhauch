@@ -1,0 +1,71 @@
+' Solution to Chapter 24, Extend 1: a solar system. The sun
+' shines by itself and is also the lamp for the others; the Earth
+' circles it and spins as it goes, the Moon circles the Earth, Mars
+' further out and more slowly. Each orbit is a matrix that builds on
+' the matrix of the body it belongs to.
+IMPORT "g3d"
+IMPORT "m3d"
+SCREEN(800, 500, "A solar system")
+RANDOMIZE(8)
+
+DIM globe AS INTEGER : globe = MESH_SPHERE(1, 24, 32)
+DIM sun AS INTEGER : sun = MESH_SPHERE(1.4, 32, 48)
+
+' A point light in the middle: the planets are bright on the side
+' that faces the sun.
+LIGHT_ENABLE()
+LIGHT_AMBIENT(RGB(60, 70, 110), 0.08)
+DIM light AS INTEGER : light = LIGHT_POINT(0, 0, 0, RGB(255, 240, 220))
+MODEL_LIT(globe)
+MODEL_EMISSIVE(sun, RGB(255, 200, 90), 1.0)
+
+' Stars: fixed points far out.
+DIM sx AS ARRAY OF FLOAT
+DIM sy AS ARRAY OF FLOAT
+DIM sz AS ARRAY OF FLOAT
+DIM i AS INTEGER
+FOR i = 1 TO 300
+    DIM w AS FLOAT : w = RND() * 2 * PI
+    DIM h AS FLOAT : h = RND() * 2 - 1
+    ARRAY_PUSH(sx, COS(w) * SQR(1 - h * h) * 60)
+    ARRAY_PUSH(sy, h * 60)
+    ARRAY_PUSH(sz, SIN(w) * SQR(1 - h * h) * 60)
+NEXT
+
+DIM t AS FLOAT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    t = t + DELTA()
+    CLS(RGB(4, 5, 14))
+    CAMERA3D(0, 9, 16, 0, 0, 0, 45)
+    FOR i = 0 TO LEN(sx) - 1
+        POINT3D(sx[i], sy[i], sz[i], RGB(220, 220, 255))
+    NEXT
+    CIRCLE3D(0, 0, 0, 6, RGBA(255, 255, 255, 40))
+    CIRCLE3D(0, 0, 0, 10, RGBA(255, 255, 255, 40))
+
+    MODEL(sun, 0, 0, 0, 1.0, RGB(255, 210, 120))
+
+    ' The Earth's orbit: rotated around the sun, then moved outwards.
+    ' The
+    ' Earth itself also spins on its own axis within it.
+    DIM track AS MAT4
+    track = MAT4_MUL(MAT4_ROTATE_Y(t * 0.5), MAT4_TRANSLATE(6, 0, 0))
+    DIM earth AS MAT4
+    earth = MAT4_MUL(track, MAT4_MUL(MAT4_ROTATE_Y(t * 3), _
+                                   MAT4_SCALE(0.5, 0.5, 0.5)))
+    MODEL_MATRIX(globe, earth, RGB(70, 130, 230))
+    ' The Moon hangs on the Earth's orbit, not on its spin --
+    ' otherwise it would race round once every Earth day.
+    DIM moon AS MAT4
+    moon = MAT4_MUL(track, MAT4_MUL(MAT4_ROTATE_Y(t * 2), _
+                    MAT4_MUL(MAT4_TRANSLATE(1.2, 0, 0), _
+                             MAT4_SCALE(0.15, 0.15, 0.15))))
+    MODEL_MATRIX(globe, moon, RGB(200, 200, 200))
+    ' Mars: further out, slower, smaller, red.
+    DIM mars AS MAT4
+    mars = MAT4_MUL(MAT4_ROTATE_Y(t * 0.27), _
+                    MAT4_MUL(MAT4_TRANSLATE(10, 0, 0), _
+                             MAT4_SCALE(0.35, 0.35, 0.35)))
+    MODEL_MATRIX(globe, mars, RGB(210, 100, 60))
+    FLIP()
+WEND

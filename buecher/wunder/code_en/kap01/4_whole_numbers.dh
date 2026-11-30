@@ -1,0 +1,6 @@
+' Chapter 1 -- / and \ compared.
+DIM i AS INTEGER : i = 7
+PRINT i / 2
+PRINT i \ 2
+PRINT -7 \ 2
+PRINT 8 / 2

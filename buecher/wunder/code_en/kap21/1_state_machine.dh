@@ -1,0 +1,73 @@
+' Chapter 21, Step 1 -- the start of the scene as a state machine:
+' Each section of the sequence is a state with a number, and in
+' every frame the program asks whether the state is over and which
+' one comes next.
+IMPORT "character.dh"
+
+DIM dragon AS Character
+dragon = NEW Character("dragon", -80, 34, RGB(90, 180, 110), 120)
+DIM hedgehog AS Character
+hedgehog = NEW Character("hedgehog", WIDTH + 60, 26, RGB(150, 110, _
+    80), 70)
+
+DIM state AS INTEGER
+' How long the state has lasted so far, and how long it should last.
+DIM clock AS FLOAT
+DIM duration AS FLOAT
+
+SUB following(z AS INTEGER)
+    state = z
+    clock = 0
+END SUB
+
+SCREEN(WIDTH, HEIGHT, "State machine")
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM dt AS FLOAT : dt = DELTA()
+    clock = clock + dt
+    SELECT CASE state
+    CASE 0
+        ' Silence at the start.
+        IF clock > 1 THEN
+            dragon.go_to(260)
+            following(1)
+        END IF
+    CASE 1
+        ' The dragon walks -- until he stands still.
+        IF NOT dragon.walking() THEN
+            duration = say(dragon, "Is anybody here?")
+            following(2)
+        END IF
+    CASE 2
+        ' The dragon speaks.
+        IF clock > duration THEN
+            dragon.text = ""
+            following(3)
+        END IF
+    CASE 3
+        ' A pause.
+        IF clock > 1.5 THEN
+            hedgehog.go_to(560)
+            following(4)
+        END IF
+    CASE 4
+        ' The hedgehog walks.
+        IF NOT hedgehog.walking() THEN
+            duration = say(hedgehog, _
+                "Psst! You'll wake the whole forest.")
+            following(5)
+        END IF
+    CASE 5
+        ' The hedgehog speaks -- and then what?
+        IF clock > duration THEN
+            hedgehog.text = ""
+            following(6)
+        END IF
+    END SELECT
+
+    dragon.advance(dt)
+    hedgehog.advance(dt)
+    clearing()
+    dragon.draw()
+    hedgehog.draw()
+    FLIP()
+WEND

@@ -1,0 +1,215 @@
+' Solution to Chapter 18, Invent: a second voice. With Z a fifth
+' above the note sounds along; R switches it between the fifth
+' of the piano (7 semitones) and the pure fifth (3 : 2).
+' The new parts are marked between >>> and <<<.
+IMPORT "audio"
+CONST WIDTH = 800
+CONST HEIGHT = 500
+' The lowest note (an A) and how many octaves span the width.
+CONST LOW = 110
+CONST OCTAVES = 4
+' This is how quiet it is at the very top, in decibels.
+CONST QUIET_DB = -40
+
+' The note names, starting at C like the octaves.
+DIM names AS ARRAY OF STRING
+names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", _
+         "A#", "B"]
+
+' How high at position x: every octave is equally wide, and one
+' octave higher means twice as many oscillations.
+FUNCTION frequency(x AS FLOAT) AS FLOAT
+    RETURN LOW * 2 ^ (x / WIDTH * OCTAVES)
+END FUNCTION
+
+' How loud at position y: QUIET_DB at the top, 0 dB at the bottom. The
+' decibels
+' become the factor the wave is multiplied by.
+FUNCTION decibels(y AS FLOAT) AS FLOAT
+    RETURN QUIET_DB * (1 - y / HEIGHT)
+END FUNCTION
+FUNCTION factor(db AS FLOAT) AS FLOAT
+    RETURN 10 ^ (db / 20)
+END FUNCTION
+
+' The nearest note to frequency f and how far off f is. Counted
+' in semitones as in MIDI: the A at 440 Hz is number 69.
+FUNCTION notename$(f AS FLOAT) AS STRING
+    DIM half AS FLOAT : half = 69 + 12 * LOG(f / 440) / LOG(2)
+    DIM n AS INTEGER : n = ROUND(half)
+    DIM cent AS INTEGER : cent = ROUND((half - n) * 100)
+    RETURN names[n MOD 12] + STR$(n \ 12 - 1) + "  " _
+           + IIF(cent >= 0, "+", "") + STR$(cent) + " cents"
+END FUNCTION
+
+SCREEN(WIDTH, HEIGHT, "Theremin")
+
+' The tone: one second of sine at LOW Hz -- exactly 110 oscillations.
+' So the end fits seamlessly onto the start, and it runs endlessly
+' (-1) without clicking on every round. It starts silent.
+' >>> neu
+' Sawtooth instead of sine: it has all the overtones, and they let you
+' hear
+' whether two notes fit together.
+DIM tone AS SOUND : tone = AUDIO_TONE(LOW, 1000, "saw")
+' <<< neu
+DIM channel AS AUDIO_CHANNEL : channel = AUDIO_PLAY(tone, -1, 0)
+' >>> neu
+' The second voice needs a sound of its own: AUDIO_PLAY plays a
+' sound only once at any one time.
+DIM tone2 AS SOUND : tone2 = AUDIO_TONE(LOW, 1000, "saw")
+DIM channel2 AS AUDIO_CHANNEL : channel2 = AUDIO_PLAY(tone2, -1, 0)
+DIM duet AS BOOLEAN
+DIM pure AS BOOLEAN
+' <<< neu
+
+' The tremolo: a modulator that swings six times per second and moves
+' the
+' volume of the SFX bus between 40 and 100 percent.
+DIM tremolo AS AUDIO_MOD
+DIM jitter AS BOOLEAN
+
+' A grid for aiming: vertically the semitones (the Cs bright and
+' labelled), horizontally every 10 dB.
+SUB grid()
+    DIM h AS INTEGER
+    FOR h = 0 TO OCTAVES * 12
+        DIM x AS FLOAT : x = h * WIDTH / (OCTAVES * 12)
+        ' LOW is an A, the next C is three semitones higher.
+        IF (h - 3) MOD 12 = 0 THEN
+            LINE(x, 0, x, HEIGHT, RGBA(255, 255, 255, 70))
+            TEXT(x + 4, HEIGHT - 20, "C" + STR$((h - 3) \ 12 + 3), _
+                 RGBA(255, 255, 255, 120))
+        ELSE
+            LINE(x, 0, x, HEIGHT, RGBA(255, 255, 255, 18))
+        END IF
+    NEXT
+    DIM db AS INTEGER
+    FOR db = -10 TO QUIET_DB STEP -10
+        DIM y AS FLOAT : y = HEIGHT * (1 - db / QUIET_DB)
+        LINE(0, y, WIDTH, y, RGBA(255, 255, 255, 18))
+        TEXT(WIDTH - 60, y + 4, STR$(db) + " dB", _
+             RGBA(255, 255, 255, 90))
+    NEXT
+END SUB
+
+' One colour further on per octave: an A is always the same distance
+' round.
+FUNCTION colour_of(f AS FLOAT) AS INTEGER
+    RETURN HSV(LOG(f / LOW) / LOG(2) * 80, 0.7, 1)
+END FUNCTION
+
+' The same colour, but translucent: split up as in Chapter 16.
+FUNCTION with_alpha(colour AS INTEGER, a AS FLOAT) AS INTEGER
+    RETURN RGBA((colour SHR 16) BAND 255, (colour SHR 8) BAND 255, _
+                colour BAND 255, a)
+END FUNCTION
+
+' The trail: where the mouse was in the last two seconds, and how loud.
+CONST TRAIL = 120
+DIM trail_x AS ARRAY OF FLOAT
+DIM trail_y AS ARRAY OF FLOAT
+DIM trail_v AS ARRAY OF FLOAT
+
+' How strong a factor sounds: 0 at QUIET_DB and below, 1 at
+' 0 dB -- measured in decibels, the way the ear hears.
+FUNCTION strength(v AS FLOAT) AS FLOAT
+    IF v <= 0 THEN RETURN 0
+    RETURN CLAMP(1 - 20 * LOG10(v) / QUIET_DB, 0, 1)
+END FUNCTION
+
+SUB draw_trail()
+    DIM i AS INTEGER
+    FOR i = 1 TO LEN(trail_x) - 1
+        ' The older, the paler; the louder, the thicker.
+        DIM age AS FLOAT : age = i / LEN(trail_x)
+        DIM s AS FLOAT : s = strength(trail_v[i])
+        IF s > 0 THEN
+            DIM colour AS INTEGER
+            colour = colour_of(frequency(trail_x[i]))
+            LINEW(trail_x[i - 1], trail_y[i - 1], trail_x[i], _
+                trail_y[i], _
+                  1 + s * 18, with_alpha(colour, age * 220))
+            CIRCLE(trail_x[i], trail_y[i], (1 + s * 18) / 2, _
+                   with_alpha(colour, age * 220))
+        END IF
+    NEXT
+END SUB
+
+' The wave as it sounds -- greatly slowed down: higher means narrower,
+' louder means a taller swing.
+SUB wave(f AS FLOAT, v AS FLOAT, phase AS FLOAT)
+    DIM length AS FLOAT : length = 20000 / f
+    DIM colour AS INTEGER : colour = colour_of(f)
+    DIM old_y AS FLOAT : old_y = HEIGHT / 2
+    DIM x AS INTEGER
+    FOR x = 0 TO WIDTH STEP 2
+        DIM y AS FLOAT
+        y = HEIGHT / 2 - v * 200 * SIN(phase + x / length * 2 * PI)
+        IF x > 0 THEN LINEW(x - 2, old_y, x, y, 3, colour)
+        old_y = y
+    NEXT
+END SUB
+
+DIM v AS FLOAT
+DIM phase AS FLOAT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM x AS FLOAT : x = CLAMP(MOUSE_X(), 0, WIDTH)
+    DIM y AS FLOAT : y = CLAMP(MOUSE_Y(), 0, HEIGHT)
+    DIM f AS FLOAT : f = frequency(x)
+
+    ' The volume does not jump, it glides to the target: each frame a
+    ' quarter of the way, so the tone starts softly and fades out
+    ' softly.
+    DIM target AS FLOAT : target = 0
+    IF MOUSE_DOWN(0) THEN target = factor(decibels(y))
+    v = v + (target - v) * MIN(1, DELTA() * 15)
+    ARRAY_PUSH(trail_x, x)
+    ARRAY_PUSH(trail_y, y)
+    ARRAY_PUSH(trail_v, v)
+    IF LEN(trail_x) > TRAIL THEN
+        ARRAY_REMOVE_AT(trail_x, 0)
+        ARRAY_REMOVE_AT(trail_y, 0)
+        ARRAY_REMOVE_AT(trail_v, 0)
+    END IF
+    AUDIO_PITCH(channel, f / LOW)
+    AUDIO_VOLUME(channel, v)
+    ' >>> neu
+    IF KEY_HIT(KEY_Z) THEN duet = NOT duet
+    IF KEY_HIT(KEY_R) THEN pure = NOT pure
+    DIM fifth AS FLOAT : fifth = 2 ^ (7 / 12)
+    IF pure THEN fifth = 3 / 2
+    AUDIO_PITCH(channel2, f * fifth / LOW)
+    AUDIO_VOLUME(channel2, IIF(duet, v * 0.7, 0))
+    ' <<< neu
+
+    IF KEY_HIT(KEY_T) THEN
+        jitter = NOT jitter
+        IF jitter THEN
+            tremolo = AUDIO_LFO_NEW("sine", 6)
+            AUDIO_MODULATE("sfx", "volume", tremolo, 0.4, 1.0)
+        ELSE
+            ' Without a modulator the bus returns
+            ' to its fixed volume.
+            AUDIO_MOD_REMOVE(tremolo)
+        END IF
+    END IF
+
+    CLS(RGB(14, 12, 26))
+    grid()
+    phase = phase + DELTA() * 6
+    wave(f, v, phase)
+    draw_trail()
+    CIRCLE(x, y, 6 + v * 24, RGBA(255, 255, 255, 60 + v * 160))
+    TEXT(10, 10, notename$(f) + "   " + FORMAT$(f, "%.1f") + " Hz   " _
+         + FORMAT$(decibels(y), "%.0f") + " dB", _
+         RGBA(255, 255, 255, 200))
+    IF jitter THEN TEXT(10, 32, "Tremolo", RGBA(255, 200, 120, 200))
+    ' >>> neu
+    IF duet THEN
+        TEXT(10, 54, IIF(pure, "pure fifth 3:2", _
+             "Fifth, 7 semitones"), RGBA(120, 220, 255, 200))
+    END IF
+    ' <<< neu
+    FLIP()
+WEND

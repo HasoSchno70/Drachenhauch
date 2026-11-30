@@ -18,9 +18,8 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 
 const HERE = __dirname;
-const DHRT = process.argv[2] || path.join(HERE, "..", "..", "..", "rust",
-  "drachenhauch_runtime", "target", "release",
-  process.platform === "win32" ? "dhrt.exe" : "dhrt");
+// Aufruf auch mit --lang en (sprache.js): die englische Ausgabe des Buchs.
+const DHRT = require("./sprache")({}).dhrt;
 
 // --------------------------------------------------------------- Einsammeln
 const bloecke = [];      // {datei, nr, zeilen}
@@ -59,7 +58,7 @@ function flatten(a, acc) { for (const x of a) Array.isArray(x) ? flatten(x, acc)
 
 for (const m of mods) {
   aktuelleDatei = m;
-  flatten(require(path.join(contentDir, m))(H), []);
+  flatten(require(path.join(contentDir, m))(require("./sprache")(H).H), []);
 }
 
 // ----------------------------------------------------------------- Pruefen

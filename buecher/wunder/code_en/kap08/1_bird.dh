@@ -1,0 +1,61 @@
+' Chapter 8, Step 1 -- birds that fly straight ahead. Not a
+' flock yet: each one flies on its own.
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST AMOUNT = 150
+CONST FLIGHT_SPEED = 120.0
+
+CLASS Bird
+    DIM x AS FLOAT
+    DIM y AS FLOAT
+    DIM vx AS FLOAT
+    DIM vy AS FLOAT
+
+    ' A new bird: somewhere, in some direction.
+    SUB Init()
+        x = RND() * WIDTH
+        y = RND() * HEIGHT
+        DIM w AS FLOAT : w = RND() * 2 * PI
+        vx = COS(w) * FLIGHT_SPEED
+        vy = SIN(w) * FLIGHT_SPEED
+    END SUB
+
+    SUB move(dt AS FLOAT)
+        x = x + vx * dt
+        y = y + vy * dt
+        ' Whoever flies out comes back in on the other side.
+        IF x < 0 THEN x = x + WIDTH
+        IF x >= WIDTH THEN x = x - WIDTH
+        IF y < 0 THEN y = y + HEIGHT
+        IF y >= HEIGHT THEN y = y - HEIGHT
+    END SUB
+
+    ' A narrow triangle pointing in the direction of flight.
+    SUB draw()
+        DIM w AS FLOAT : w = ATAN2(vy, vx)
+        DIM sx AS FLOAT : sx = x + COS(w) * 8
+        DIM sy AS FLOAT : sy = y + SIN(w) * 8
+        DIM lx AS FLOAT : lx = x + COS(w + 2.5) * 5
+        DIM ly AS FLOAT : ly = y + SIN(w + 2.5) * 5
+        DIM rx AS FLOAT : rx = x + COS(w - 2.5) * 5
+        DIM ry AS FLOAT : ry = y + SIN(w - 2.5) * 5
+        TRIANGLE(sx, sy, lx, ly, rx, ry, RGB(230, 236, 250))
+    END SUB
+END CLASS
+
+DIM flock AS ARRAY OF Bird
+DIM i AS INTEGER
+FOR i = 1 TO AMOUNT
+    ARRAY_PUSH(flock, NEW Bird())
+NEXT
+
+SCREEN(WIDTH, HEIGHT, "Birds")
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM dt AS FLOAT : dt = DELTA()
+    CLS(RGB(18, 26, 48))
+    FOR EACH v IN flock
+        v.move(dt)
+        v.draw()
+    NEXT
+    FLIP()
+WEND

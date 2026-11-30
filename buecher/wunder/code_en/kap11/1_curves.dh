@@ -1,0 +1,73 @@
+' Chapter 11, Step 1 -- seven curves side by side. Each point
+' travels from left to right in 1.5 seconds; every twentieth of a second
+' it leaves a stamp behind. Where they lie far apart, it was fast.
+IMPORT "tween"
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST LEFT_X = 160
+CONST RIGHT_X = 740
+CONST STAMP = 0.05
+
+DIM names AS ARRAY OF STRING
+names = ["linear", "in_quad", "out_quad", "inout_sine", _
+         "out_back", "out_elastic", "out_bounce"]
+DIM n AS INTEGER : n = LEN(names)
+DIM ride AS ARRAY OF TWEEN
+DIM i AS INTEGER
+FOR i = 0 TO n - 1
+    ARRAY_PUSH(ride, TWEEN_NEW(LEFT_X, RIGHT_X, 1500, names[i]))
+NEXT
+
+' The trail: at most 40 stamps per curve.
+DIM trail[0 TO 6, 0 TO 39] AS FLOAT
+DIM stamps AS INTEGER
+DIM clock AS FLOAT
+DIM pause AS FLOAT
+
+SUB draw()
+    CLS(RGB(24, 26, 36))
+    DIM k AS INTEGER
+    DIM j AS INTEGER
+    FOR k = 0 TO n - 1
+        DIM y AS FLOAT : y = 60 + k * 62
+        TEXT(16, y - 8, names[k], RGB(200, 205, 220))
+        LINE(LEFT_X, y, RIGHT_X, y, RGB(60, 64, 80))
+        FOR j = 0 TO stamps - 1
+            CIRCLE(trail[k, j], y, 3, RGB(110, 140, 220))
+        NEXT
+        CIRCLE(TWEEN_VALUE(ride[k]), y, 9, RGB(250, 200, 90))
+    NEXT
+    FLIP()
+END SUB
+
+SCREEN(WIDTH, HEIGHT, "Curves")
+' A tween runs from the moment it is created -- opening the window takes
+' a moment. So start again from the beginning here.
+FOR i = 0 TO n - 1
+    TWEEN_RESTART(ride[i])
+NEXT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM dt AS FLOAT : dt = DELTA()
+    ' Stamps while the ride is running.
+    clock = clock + dt
+    IF clock >= STAMP AND NOT TWEEN_DONE(ride[0]) AND stamps < 40 THEN
+        FOR i = 0 TO n - 1
+            trail[i, stamps] = TWEEN_VALUE(ride[i])
+        NEXT
+        stamps = stamps + 1
+        clock = clock - STAMP
+    END IF
+    ' At the end leave it standing for a second, then start again.
+    IF TWEEN_DONE(ride[0]) THEN
+        pause = pause + dt
+        IF pause > 1.0 THEN
+            FOR i = 0 TO n - 1
+                TWEEN_RESTART(ride[i])
+            NEXT
+            stamps = 0
+            pause = 0
+            clock = 0
+        END IF
+    END IF
+    draw()
+WEND

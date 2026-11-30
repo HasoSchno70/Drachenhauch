@@ -1,0 +1,152 @@
+' Solution to Chapter 23, Extend 1: three ways to change, in turn --
+' fade, slide, grow.
+' The new parts are marked between >>> and <<<.
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST DURATION = 4.0
+CONST FADE_TIME = 0.8
+
+' The extension of a file, in lower case: "Bild.PNG" -> "png".
+FUNCTION extension$(filename AS STRING) AS STRING
+    RETURN LOWER$(MID$(filename, INSTRREV(filename, ".") + 1))
+END FUNCTION
+
+' The titles from a file: "filename;title" per line. A line without a
+' semicolon is an error in the file -- we report it with our own
+' code and our own line number instead of quietly reading on.
+FUNCTION read_headlines(path AS STRING) AS MAP OF STRING
+    DIM headline AS MAP OF STRING
+    DIM f AS FILE : f = OPENFILE(path, "r")
+    TRY
+        DIM num AS INTEGER
+        WHILE NOT EOF(f)
+            DIM row AS STRING : row = READLINE(f)
+            num = num + 1
+            DIM separator AS INTEGER : separator = INSTR(row, ";")
+            IF separator < 0 THEN
+                THROW "TITLE", f"{path}, line {num}: no semicolon"
+            END IF
+            headline[LEFT$(row, separator)] = MID$(row, separator + 1)
+        WEND
+    FINALLY
+        ' The file must always be closed, even after the THROW.
+        CLOSEFILE(f)
+    END TRY
+    RETURN headline
+END FUNCTION
+
+' The pictures are kept with the chapter.
+CHDIR("../kap23")
+SCREEN(WIDTH, HEIGHT, "Slideshow")
+TEXT_SIZE(16)
+
+' What could be loaded, and what could not.
+DIM pictures AS ARRAY OF IMAGE
+DIM names AS ARRAY OF STRING
+DIM problems AS ARRAY OF STRING
+
+' Try every file with an image extension. Whatever goes wrong
+' comes from outside -- from the file, not from the program. So
+' we catch it, note it down and carry on with the next one.
+DIM filenames AS ARRAY OF STRING : filenames = DIRLIST("bilder")
+SORT(filenames)
+DIM filename AS STRING
+FOR EACH filename IN filenames
+    IF extension$(filename) <> "png" _
+        AND extension$(filename) <> "jpg" THEN CONTINUE
+    TRY
+        ARRAY_PUSH(pictures, LOADIMAGE("bilder/" + filename))
+        ARRAY_PUSH(names, filename)
+    CATCH failure
+        ARRAY_PUSH(problems, failure)
+    END TRY
+NEXT
+
+' The titles are optional: if the file is missing, that is not an error
+' --
+' we ask beforehand. If it is broken, that goes to the problems.
+DIM headline AS MAP OF STRING
+IF FILEEXISTS("bilder/titel.txt") THEN
+    TRY
+        headline = read_headlines("bilder/titel.txt")
+    CATCH failure
+        IF ERROR_CODE$() <> "TITLE" THEN THROW failure
+        ARRAY_PUSH(problems, failure)
+    END TRY
+END IF
+
+DIM num AS INTEGER
+DIM elapsed AS FLOAT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    CLS(RGB(16, 16, 22))
+    IF LEN(pictures) = 0 THEN
+        ' Without a single image there is nothing to show -- and no
+        ' pictures[0] either. We do not catch this error, we avoid
+        ' it.
+        TEXT(40, 40, "No pictures in bilder/", RGB(255, 255, 255))
+    ELSE
+        elapsed = elapsed + DELTA()
+        IF KEY_HIT(KEY_RIGHT) THEN elapsed = DURATION
+        IF KEY_HIT(KEY_LEFT) THEN
+            num = (num + LEN(pictures) - 1) MOD LEN(pictures)
+            elapsed = 0
+        END IF
+        IF elapsed >= DURATION THEN
+            num = (num + 1) MOD LEN(pictures)
+            elapsed = 0
+        END IF
+        ' >>> neu
+        ' How far along the change is, from 0 to 1 -- starting gently
+        ' and
+        ' slowing down, like the curves in Chapter 11.
+        DIM w AS FLOAT : w = MAX(0, (elapsed - DURATION _
+            + FADE_TIME) / FADE_TIME)
+        w = w * w * (3 - 2 * w)
+        DIM old AS IMAGE : old = pictures[num]
+        DIM fresh AS IMAGE : fresh = pictures[(num _
+            + 1) MOD LEN(pictures)]
+        SELECT CASE num MOD 3
+            CASE 0
+                ' Fade: the next one becomes less and less see-through.
+                DRAWIMAGE(old, 80, 16)
+                DRAWIMAGE(fresh, 80, 16, -1, -1, 0, _
+                          RGBA(255, 255, 255, INT(w * 255)))
+            CASE 1
+                ' Slide: of each image, only the piece inside the frame
+                ' is drawn -- the old one slips out to the left.
+                DIM s AS INTEGER : s = INT(w * 640)
+                DRAW_IMAGE_PART(old, s, 0, 640 - s, 400, 80, 16)
+                IF s > 0 THEN
+                    DRAW_IMAGE_PART(fresh, 0, 0, s, 400, 720 - s, 16)
+                END IF
+            CASE ELSE
+                ' Grow: the next one comes out of the middle, small at
+                ' first.
+                DRAWIMAGE(old, 80, 16)
+                IF w > 0 THEN
+                    DRAWIMAGE(fresh, 400 - 320 * w, 216 - 200 * w, _
+                              640 * w, 400 * w)
+                END IF
+        END SELECT
+        ' <<< neu
+        TEXT(80, 426, MAP_GET_OR(headline, names[num], names[num]), _
+             RGB(255, 255, 255))
+        DIM side AS STRING : side = f"{num + 1} / {LEN(pictures)}"
+        TEXT(720 - TEXT_WIDTH(side), 426, side, _
+             RGBA(255, 255, 255, 140))
+    END IF
+    ' At the bottom, small: what did not work. There is room for four
+    ' lines; if
+    ' there are more, the fourth says how many more there are.
+    TEXT_SIZE(12)
+    DIM k AS INTEGER
+    FOR k = 0 TO MIN(LEN(problems), 4) - 1
+        DIM row AS STRING : row = problems[k]
+        IF k = 3 AND LEN(problems) > 4 THEN
+            row = f"... and {LEN(problems) - 3} more"
+        END IF
+        TEXT(80, 448 + k * 13, row, RGBA(255, 150, 120, 200))
+    NEXT
+    TEXT_SIZE(16)
+    FLIP()
+WEND

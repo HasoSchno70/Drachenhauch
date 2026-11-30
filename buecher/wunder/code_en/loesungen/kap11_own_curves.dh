@@ -1,0 +1,93 @@
+' Solution to Chapter 11, Extend 1: two curves of your own next to the
+' built-in ones -- stairs and a jitter.
+' The new parts are marked between >>> and <<<.
+IMPORT "tween"
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST LEFT_X = 160
+CONST RIGHT_X = 740
+CONST STAMP = 0.05
+
+DIM names AS ARRAY OF STRING
+names = ["linear", "in_quad", "out_quad", "inout_sine", _
+         "out_back", "out_elastic", "out_bounce"]
+DIM ride AS ARRAY OF TWEEN
+DIM i AS INTEGER
+FOR i = 0 TO LEN(names) - 1
+    ARRAY_PUSH(ride, TWEEN_NEW(LEFT_X, RIGHT_X, 1500, names[i]))
+NEXT
+' >>> neu
+' Four steps: the distance in jumps, standing still in between.
+FUNCTION stairs(p AS FLOAT) AS FLOAT
+    RETURN MIN(1.0, FLOOR(p * 4 + 0.999) / 4)
+END FUNCTION
+
+' Straight ahead, but with a tremble that dies away towards the end.
+FUNCTION jitter(p AS FLOAT) AS FLOAT
+    RETURN p + 0.06 * SIN(p * 40) * (1 - p)
+END FUNCTION
+
+ARRAY_PUSH(names, "stairs")
+ARRAY_PUSH(ride, TWEEN_NEW(LEFT_X, RIGHT_X, 1500, stairs))
+ARRAY_PUSH(names, "jitter")
+ARRAY_PUSH(ride, TWEEN_NEW(LEFT_X, RIGHT_X, 1500, jitter))
+' <<< neu
+DIM n AS INTEGER : n = LEN(names)
+
+' The trail: at most 40 stamps per curve.
+' >>> neu
+DIM trail[0 TO 8, 0 TO 39] AS FLOAT
+' <<< neu
+DIM stamps AS INTEGER
+DIM clock AS FLOAT
+DIM pause AS FLOAT
+
+SUB draw()
+    CLS(RGB(24, 26, 36))
+    DIM k AS INTEGER
+    DIM j AS INTEGER
+    FOR k = 0 TO n - 1
+        ' >>> neu
+        DIM y AS FLOAT : y = 40 + k * 52
+        ' <<< neu
+        TEXT(16, y - 8, names[k], RGB(200, 205, 220))
+        LINE(LEFT_X, y, RIGHT_X, y, RGB(60, 64, 80))
+        FOR j = 0 TO stamps - 1
+            CIRCLE(trail[k, j], y, 3, RGB(110, 140, 220))
+        NEXT
+        CIRCLE(TWEEN_VALUE(ride[k]), y, 9, RGB(250, 200, 90))
+    NEXT
+    FLIP()
+END SUB
+
+SCREEN(WIDTH, HEIGHT, "Curves")
+' A tween runs from the moment it is created -- opening the window takes
+' a moment. So start again from the beginning here.
+FOR i = 0 TO n - 1
+    TWEEN_RESTART(ride[i])
+NEXT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM dt AS FLOAT : dt = DELTA()
+    ' Stamps while the ride is running.
+    clock = clock + dt
+    IF clock >= STAMP AND NOT TWEEN_DONE(ride[0]) AND stamps < 40 THEN
+        FOR i = 0 TO n - 1
+            trail[i, stamps] = TWEEN_VALUE(ride[i])
+        NEXT
+        stamps = stamps + 1
+        clock = clock - STAMP
+    END IF
+    ' At the end leave it standing for a second, then start again.
+    IF TWEEN_DONE(ride[0]) THEN
+        pause = pause + dt
+        IF pause > 1.0 THEN
+            FOR i = 0 TO n - 1
+                TWEEN_RESTART(ride[i])
+            NEXT
+            stamps = 0
+            pause = 0
+            clock = 0
+        END IF
+    END IF
+    draw()
+WEND

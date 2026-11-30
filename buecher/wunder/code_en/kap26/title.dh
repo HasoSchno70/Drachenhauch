@@ -1,0 +1,59 @@
+' Chapter 26 -- the first scene, included as the namespace headline: a
+' starry sky from which sparks rise, and a title that slowly
+' grows bright. Everything the scene needs is in this file.
+
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST SPARKS = 160
+
+' Stars and sparks -- the arrays belong to the scene, not the demo.
+DIM sx AS ARRAY OF FLOAT
+DIM sy AS ARRAY OF FLOAT
+DIM fx[SPARKS] AS FLOAT
+DIM fy[SPARKS] AS FLOAT
+DIM fv[SPARKS] AS FLOAT
+DIM fh[SPARKS] AS FLOAT
+
+' Once before the first frame: scatter stars, sparks somewhere low.
+SUB prepare()
+    DIM i AS INTEGER
+    FOR i = 1 TO 200
+        ARRAY_PUSH(sx, RND() * WIDTH)
+        ARRAY_PUSH(sy, RND() * HEIGHT)
+    NEXT
+    FOR i = 0 TO SPARKS - 1
+        fx[i] = RND() * WIDTH
+        fy[i] = HEIGHT + RND() * HEIGHT
+        fv[i] = 40 + RND() * 80
+        fh[i] = 15 + RND() * 30
+    NEXT
+END SUB
+
+' One frame of the scene; t is the seconds since it began.
+SUB draw(t AS FLOAT)
+    CLS(RGB(6, 6, 18))
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(sx) - 1
+        ' Each star twinkles to its own rhythm.
+        DIM bright AS FLOAT : bright = 0.5 + 0.5 * SIN(t * 2 + i)
+        PLOT(sx[i], sy[i], RGBA(255, 255, 255, 60 + bright * 140))
+    NEXT
+    ' The sparks rise, sway and start again at the bottom.
+    FOR i = 0 TO SPARKS - 1
+        fy[i] = fy[i] - fv[i] * DELTA()
+        IF fy[i] < -10 THEN fy[i] = HEIGHT + 10
+        DIM x AS FLOAT : x = fx[i] + SIN(t + i) * 12
+        CIRCLE(x, fy[i], 2, HSV(fh[i], 0.9, 1))
+    NEXT
+    ' The title comes out of the dark in four seconds.
+    DIM a AS INTEGER : a = INT(CLAMP(t / 4, 0, 1) * 255)
+    TEXT_SIZE(64)
+    DIM headline AS STRING : headline = "Little Wonders"
+    TEXT((WIDTH - TEXT_WIDTH(headline)) / 2, 180, headline, _
+         RGBA(255, 200, 120, a))
+    TEXT_SIZE(22)
+    DIM subtitle AS STRING : subtitle = "a demo in Drachenhauch"
+    TEXT((WIDTH - TEXT_WIDTH(subtitle)) / 2, 270, subtitle, _
+         RGBA(255, 255, 255, a * 0.7))
+    TEXT_SIZE(16)
+END SUB

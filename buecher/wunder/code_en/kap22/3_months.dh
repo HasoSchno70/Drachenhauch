@@ -1,0 +1,32 @@
+' Chapter 22, Step 3 -- the average of the highest temperatures per
+' month, calculated twice: as one nested comprehension and
+' as a loop. Both give the same result.
+DIM rows AS ARRAY OF STRING : rows = READLINES("wetter.csv")
+DIM days AS ARRAY OF STRING
+days = [z FOR z IN rows WHERE z <> "" AND LEFT$(z, 5) <> "datum"]
+DIM dates AS ARRAY OF STRING
+dates = [SPLIT$(z, ";")[0] FOR z IN days]
+DIM high AS ARRAY OF FLOAT
+high = [VAL(SPLIT$(z, ";")[2]) FOR z IN days]
+DIM months AS TUPLE : months = {LEFT$(d, 7) FOR d IN dates}
+
+' First: everything in one line.
+DIM mean AS MAP OF FLOAT
+mean = {m: ARRAY_AVG([high[i] FOR i IN RANGE(LEN(high)) _
+          WHERE LEFT$(dates[i], 7) = m]) FOR m IN months}
+
+' Second: a loop that adds up and counts.
+DIM total AS MAP OF FLOAT
+DIM tally AS MAP OF INTEGER
+DIM i AS INTEGER
+FOR i = 0 TO LEN(high) - 1
+    DIM m AS STRING : m = LEFT$(dates[i], 7)
+    total[m] = MAP_GET_OR(total, m, 0.0) + high[i]
+    tally[m] = MAP_GET_OR(tally, m, 0) + 1
+NEXT
+
+DIM month AS STRING
+FOR EACH month IN months
+    DIM secondly AS FLOAT : secondly = total[month] / tally[month]
+    PRINT f"{month}: {mean[month]:5.1f} {secondly:5.1f}"
+NEXT

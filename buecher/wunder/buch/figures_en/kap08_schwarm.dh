@@ -1,0 +1,3 @@
+' Bild fuer Kapitel 8: der Schwarm.
+RANDOMIZE(3)
+IMPORT "../../code_en/kap08/2_flock.dh"

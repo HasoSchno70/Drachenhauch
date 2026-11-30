@@ -1,0 +1,10 @@
+' Chapter 23, what can go wrong: a TRY without CATCH. It catches the
+' error -- and then it is gone, without a trace.
+DIM divisors AS ARRAY OF INTEGER : divisors = [2, 0, 5]
+DIM t AS INTEGER
+FOR EACH t IN divisors
+    TRY
+        PRINT 100 \ t
+    END TRY
+NEXT
+PRINT "done"

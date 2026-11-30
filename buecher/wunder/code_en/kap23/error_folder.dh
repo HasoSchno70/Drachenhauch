@@ -1,0 +1,10 @@
+' Chapter 23, what can go wrong: a typo in a branch that almost
+' never runs. A test run does not find it -- compiling
+' does.
+DIM folder AS STRING : folder = "bilder"
+DIM filenames AS ARRAY OF STRING : filenames = DIRLIST(folder)
+IF LEN(filenames) = 0 THEN
+    PRINT "No pictures in " + foler
+ELSE
+    PRINT f"{LEN(filenames)} files in {folder}"
+END IF

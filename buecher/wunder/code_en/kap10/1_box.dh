@@ -1,0 +1,81 @@
+' Chapter 10, Step 1 -- a box full of balls and blocks. Left
+' mouse button: a ball, right: a block. At the start a few rain down.
+IMPORT "physics2d"
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST TICK = 1.0 / 60
+
+DIM world AS PHYS2D_WORLD : world = PHYS2D_NEW()
+' Floor and two walls: static (FALSE), sizes as HALF width/height.
+PHYS2D_ADD_BOX(world, WIDTH / 2, HEIGHT - 10, WIDTH / 2, 10, FALSE, 0.2)
+PHYS2D_ADD_BOX(world, 10, HEIGHT / 2, 10, HEIGHT / 2, FALSE, 0.2)
+PHYS2D_ADD_BOX(world, WIDTH - 10, HEIGHT / 2, 10, HEIGHT / 2, FALSE, _
+    0.2)
+
+' What the physics does not know: what each body looks like.
+DIM bodies AS ARRAY OF INTEGER
+DIM circular AS ARRAY OF BOOLEAN
+DIM half AS ARRAY OF FLOAT
+DIM colour AS ARRAY OF INTEGER
+
+SUB ball(x AS FLOAT, y AS FLOAT)
+    DIM r AS FLOAT : r = RANDINT(10, 22)
+    ARRAY_PUSH(bodies, PHYS2D_ADD_CIRCLE(world, x, y, r, TRUE, 0.5))
+    ARRAY_PUSH(circular, TRUE)
+    ARRAY_PUSH(half, r)
+    ARRAY_PUSH(colour, HSV(RANDINT(180, 240), 0.6, 0.95))
+END SUB
+
+SUB block(x AS FLOAT, y AS FLOAT)
+    DIM h AS FLOAT : h = RANDINT(12, 26)
+    ARRAY_PUSH(bodies, PHYS2D_ADD_BOX(world, x, y, h, h, TRUE, 0.1))
+    ARRAY_PUSH(circular, FALSE)
+    ARRAY_PUSH(half, h)
+    ARRAY_PUSH(colour, HSV(RANDINT(20, 45), 0.7, 0.9))
+END SUB
+
+SUB draw()
+    CLS(RGB(28, 30, 40))
+    BOX(0, HEIGHT - 20, WIDTH, HEIGHT, RGB(70, 72, 84))
+    BOX(0, 0, 20, HEIGHT, RGB(70, 72, 84))
+    BOX(WIDTH - 20, 0, WIDTH, HEIGHT, RGB(70, 72, 84))
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(bodies) - 1
+        DIM x AS FLOAT : x = PHYS2D_BODY_X(world, bodies[i])
+        DIM y AS FLOAT : y = PHYS2D_BODY_Y(world, bodies[i])
+        DIM w AS FLOAT : w = PHYS2D_BODY_ANGLE(world, bodies[i])
+        DIM h AS FLOAT : h = half[i]
+        IF circular[i] THEN
+            CIRCLE(x, y, h, colour[i])
+            ' A line from the centre -- so you can see it roll.
+            LINE(x, y, x + COS(w) * h, y + SIN(w) * h, RGB(20, 24, 40))
+        ELSE
+            ' BOXROT wants the full width and the angle in degrees.
+            BOXROT(x, y, h * 2, h * 2, DEG(w), colour[i])
+        END IF
+    NEXT
+    TEXT(28, 8, STR$(LEN(bodies)) + " bodies", RGB(200, 205, 220))
+    FLIP()
+END SUB
+
+DIM n AS INTEGER
+FOR n = 1 TO 24
+    IF n MOD 2 = 0 THEN
+        ball(RANDINT(100, 700), RANDINT(-400, 50))
+    ELSE
+        block(RANDINT(100, 700), RANDINT(-400, 50))
+    END IF
+NEXT
+
+SCREEN(WIDTH, HEIGHT, "Box")
+DIM clock AS FLOAT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    IF MOUSE_HIT(0) THEN ball(MOUSE_X(), MOUSE_Y())
+    IF MOUSE_HIT(1) THEN block(MOUSE_X(), MOUSE_Y())
+    clock = MIN(clock + DELTA(), 0.1)
+    WHILE clock >= TICK
+        PHYS2D_STEP(world, TICK)
+        clock = clock - TICK
+    WEND
+    draw()
+WEND

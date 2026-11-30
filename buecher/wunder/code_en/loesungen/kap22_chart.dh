@@ -1,0 +1,80 @@
+' Solution to Chapter 22, Invent: a chart that you click on. Per
+' month two bars -- the average of the lowest and the highest
+' temperature. A click on a month shows underneath what
+' makes it special: the warmest day, the rain, the sun.
+IMPORT "chart"
+CONST WIDTH = 800
+CONST HEIGHT = 500
+
+DIM rows AS ARRAY OF STRING
+rows = READLINES("../kap22/wetter.csv")
+DIM days AS ARRAY OF STRING
+days = [z FOR z IN rows WHERE z <> "" AND LEFT$(z, 5) <> "datum"]
+DIM dates AS ARRAY OF STRING
+dates = [SPLIT$(z, ";")[0] FOR z IN days]
+FUNCTION column(num AS INTEGER) AS ARRAY OF FLOAT
+    RETURN [VAL(SPLIT$(z, ";")[num]) FOR z IN days]
+END FUNCTION
+DIM low AS ARRAY OF FLOAT : low = column(1)
+DIM high AS ARRAY OF FLOAT : high = column(2)
+DIM rain AS ARRAY OF FLOAT : rain = column(3)
+DIM sun AS ARRAY OF FLOAT : sun = column(4)
+DIM months AS TUPLE : months = {LEFT$(d, 7) FOR d IN dates}
+DIM names AS ARRAY OF STRING
+names = ["January", "February", "March", "April", "May", "June", _
+    "July", _
+         "August", "September", "October", "November", "December"]
+
+' The days of a month as numbers -- with them every column fetches its
+' values.
+FUNCTION in_month(m AS STRING) AS ARRAY OF INTEGER
+    RETURN [i FOR i IN RANGE(LEN(dates)) WHERE LEFT$(dates[i], 7) = m]
+END FUNCTION
+
+SCREEN(WIDTH, HEIGHT, "A year of weather: months")
+DIM c AS CHART : c = CHART_NEW("balken", 30, 20, 740, 360)
+CHART_SET(c, "titel", "Mean per month")
+CHART_SET(c, "einheit", " degrees")
+CHART_SET(c, "legende", "oben")
+DIM r_low AS INTEGER
+r_low = CHART_SERIES(c, "lowest", RGB(110, 160, 255))
+DIM r_high AS INTEGER
+r_high = CHART_SERIES(c, "highest", RGB(255, 140, 90))
+DIM mt AS ARRAY OF FLOAT
+mt = [ARRAY_AVG([low[i] FOR i IN in_month(m)]) FOR m IN months]
+DIM mh AS ARRAY OF FLOAT
+mh = [ARRAY_AVG([high[i] FOR i IN in_month(m)]) FOR m IN months]
+CHART_DATA(c, r_low, mt)
+CHART_DATA(c, r_high, mh)
+' At the bottom, three letters per month, from one long string.
+DIM short AS STRING : short = "JanFebMarAprMayJunJulAugSepOctNovDec"
+DIM k AS INTEGER
+FOR k = 0 TO 11
+    CHART_LABEL(c, k, MID$(short, k * 3, 3))
+NEXT
+
+DIM chosen AS INTEGER : chosen = -1
+TEXT_SIZE(18)
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    IF CHART_CLICKED(c) >= 0 THEN chosen = CHART_CLICKED(c)
+    CLS(RGB(20, 22, 32))
+    CHART_DRAW(c)
+    IF chosen < 0 THEN
+        TEXT(40, 410, "Click a month.", _
+             RGBA(255, 255, 255, 150))
+    ELSE
+        ' The days of the month, and which of them was the warmest.
+        DIM tm AS ARRAY OF INTEGER : tm = in_month(months[chosen])
+        DIM warm AS ARRAY OF FLOAT : warm = [high[i] FOR i IN tm]
+        DIM b AS INTEGER : b = tm[ARRAY_INDEXOF(warm, ARRAY_MAX(warm))]
+        DIM wet AS FLOAT : wet = ARRAY_SUM([rain[i] FOR i IN tm])
+        DIM bright AS FLOAT : bright = ARRAY_SUM([sun[i] FOR i IN tm])
+        TEXT(40, 400, names[chosen], RGBA(255, 255, 255, 230))
+        DIM day AS INTEGER : day = VAL(MID$(dates[b], 8, 2))
+        TEXT(40, 428, f"warmest day: {high[b]:.1f} degrees on {day}.", _
+             RGBA(255, 170, 120, 220))
+        TEXT(40, 452, f"Rain: {wet:.0f} mm, sun: {bright:.0f} " _
+             + "Hours", RGBA(255, 255, 255, 170))
+    END IF
+    FLIP()
+WEND

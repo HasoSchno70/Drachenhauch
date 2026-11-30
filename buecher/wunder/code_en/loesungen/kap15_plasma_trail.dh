@@ -1,0 +1,94 @@
+' Solution to Chapter 15, Invent: light paints plasma. The lights
+' draw in white; a shader tints every bright point with the plasma
+' from Step 1 -- shaders can not only create pictures,
+' they can also recolour them. The shader is in kap15_plasmaspur.fs.
+' The new parts are marked between >>> and <<<.
+CONST WIDTH = 800
+CONST HEIGHT = 500
+' This much of a trail is still visible after one second.
+CONST RESIDUE = 0.4
+' Fading happens in fixed steps, 60 times per second.
+CONST ADVANCE = 1 / 60
+' This many lights follow their paths.
+CONST LIGHTS = 5
+
+SCREEN(WIDTH, HEIGHT, "Light trails")
+' A drawing sheet that stays put: TRUE means it is not
+' cleared at the start of every frame.
+DIM sheet AS INTEGER : sheet = RENDERTARGET_NEW(WIDTH, HEIGHT, TRUE)
+
+' >>> neu
+DIM glow AS INTEGER : glow = SHADER_LOAD("kap15_plasmaspur.fs")
+' <<< neu
+SHADER_SET2(glow, "groesse", WIDTH, HEIGHT)
+SHADER_SET(glow, "staerke", 2.5)
+POSTFX(glow)
+DIM glowing AS BOOLEAN : glowing = TRUE
+
+' Each step keeps just enough that REST is left after one second.
+DIM factor AS INTEGER : factor = ROUND(255 * RESIDUE ^ ADVANCE)
+
+' Everything on the sheet is multiplied by factor / 255, so a little
+' darker. Then subtract 1 from every colour -- otherwise a
+' trail stays forever as dark grey (see "What can go wrong").
+SUB fade()
+    BLEND_MODE("mult")
+    BOX(0, 0, WIDTH, HEIGHT, RGB(factor, factor, factor))
+    BLEND_MODE("subtract")
+    BOX(0, 0, WIDTH, HEIGHT, RGB(1, 1, 1))
+    BLEND_MODE("alpha")
+END SUB
+
+' Where a light is at time t: a Lissajous figure, like the
+' spirographs from Chapter 3, only with two different speeds.
+FUNCTION track_x(num AS INTEGER, t AS FLOAT) AS FLOAT
+    RETURN WIDTH / 2 + 330 * SIN(t * (0.7 + num * 0.23))
+END FUNCTION
+FUNCTION track_y(num AS INTEGER, t AS FLOAT) AS FLOAT
+    RETURN HEIGHT / 2 + 200 * SIN(t * (1.1 + num * 0.17) + num)
+END FUNCTION
+
+DIM elapsed AS FLOAT
+DIM before AS FLOAT
+DIM clock AS FLOAT
+DIM mx AS INTEGER : mx = MOUSEX()
+DIM my AS INTEGER : my = MOUSEY()
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    before = elapsed
+    elapsed = elapsed + DELTA()
+    IF KEYHIT(KEY_G) THEN
+        glowing = NOT glowing
+        POSTFX(IIF(glowing, glow, -1))
+    END IF
+    IF KEYHIT(KEY_SPACE) THEN RENDERTARGET_CLEAR(sheet, RGB(0, 0, 0))
+
+    RENDERTARGET_BEGIN(sheet)
+    clock = clock + DELTA()
+    WHILE clock >= ADVANCE
+        clock = clock - ADVANCE
+        fade()
+    WEND
+
+    ' The lights: one line each from before to now.
+    DIM num AS INTEGER
+    FOR num = 0 TO LIGHTS - 1
+        ' >>> neu
+        DIM colour AS INTEGER : colour = RGB(255, 255, 255)
+        ' <<< neu
+        LINEW(track_x(num, before), track_y(num, before), _
+              track_x(num, elapsed), track_y(num, elapsed), 5, colour)
+    NEXT
+    ' Painting with the mouse.
+    IF MOUSEBUTTON(0) THEN
+        LINEW(mx, my, MOUSEX(), MOUSEY(), 6, HSV(elapsed * 60, 0.6, 1))
+    END IF
+    mx = MOUSEX()
+    my = MOUSEY()
+    RENDERTARGET_END()
+
+    RENDERTARGET_DRAW(sheet, 0, 0)
+    ' >>> neu
+    SHADER_SET(glow, "zeit", elapsed)
+    ' <<< neu
+    FLIP()
+WEND

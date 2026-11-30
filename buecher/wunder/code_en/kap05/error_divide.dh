@@ -1,0 +1,4 @@
+DIM a AS INTEGER : a = 255
+DIM half AS INTEGER
+half = a / 2
+PRINT half

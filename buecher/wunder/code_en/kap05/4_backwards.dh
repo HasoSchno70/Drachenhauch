@@ -1,0 +1,8 @@
+' Chapter 5 -- why deleting runs backwards. All the zeros
+' are to disappear from the array.
+DIM numbers AS ARRAY OF INTEGER : numbers = [5, 0, 0, 7]
+DIM i AS INTEGER
+FOR i = LEN(numbers) - 1 TO 0 STEP -1
+    IF numbers[i] = 0 THEN ARRAY_REMOVE_AT(numbers, i)
+NEXT
+PRINT JOIN$(numbers, ", ")

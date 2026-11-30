@@ -286,7 +286,9 @@ const H = { figure, p, pmix, bullet, bulletRich, tip, note, warn, code: codeBloc
 const AUSGABEN_DATEI = path.join(__dirname, "i18n", `ausgaben.${LANG}.json`);
 const AUSGABEN = KATALOG && fs.existsSync(AUSGABEN_DATEI)
   ? JSON.parse(fs.readFileSync(AUSGABEN_DATEI, "utf8")) : {};
-const HX = KATALOG ? require("./i18n").wrap(H, KATALOG, AUSGABEN) : H;
+// Englisch: die Programme haben eigene Namen (englisch.js, code_en/).
+const UMSETZEN = LANG === "en" ? { code: require("./englisch").codeZeile, block: require("./englisch").codeBlock, ausgabe: require("./englisch").ausgabeZeile } : {};
+const HX = KATALOG ? require("./i18n").wrap(H, KATALOG, AUSGABEN, UMSETZEN) : H;
 
 // ===================== Inhalt zusammenstellen =====================
 const children = [];

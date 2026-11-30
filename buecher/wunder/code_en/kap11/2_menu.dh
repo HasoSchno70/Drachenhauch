@@ -1,0 +1,103 @@
+' Chapter 11 -- a menu whose buttons slide in one after another and
+' arrive at their place with a springy bounce. Under the mouse a button
+' moves forward a little; a click sends them all out, the next one
+' brings
+' them back.
+IMPORT "tween"
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST BUTTON_W = 260
+CONST BUTTON_H = 54
+CONST TARGET_X = 270
+CONST DURATION = 1200
+
+DIM captions AS ARRAY OF STRING
+captions = ["New game", "Continue", "Settings", "Quit"]
+
+' Overshoot and spring back -- the same shape as "out_back", written
+' by hand here so that it fits into the curve made by later.
+FUNCTION backOut(p AS FLOAT) AS FLOAT
+    DIM s AS FLOAT : s = 1.70158
+    DIM q AS FLOAT : q = p - 1
+    RETURN 1 + q * q * ((s + 1) * q + s)
+END FUNCTION
+
+' A curve that only sets off after the fraction `delay` of the time,
+' then
+' moves like backOut. The result is a function.
+FUNCTION later(delay AS FLOAT) AS FUNCREF
+    RETURN FUNCTION(p) backOut(MAX(0.0, (p - delay) / (1 - delay)))
+END FUNCTION
+
+' Per button: the ride in and the small nudge under the mouse.
+DIM ride AS ARRAY OF TWEEN
+DIM push AS ARRAY OF TWEEN
+DIM underMouse AS ARRAY OF BOOLEAN
+DIM i AS INTEGER
+FOR i = 0 TO LEN(captions) - 1
+    DIM curve AS FUNCREF : curve = later(i * 0.15)
+    ARRAY_PUSH(ride, TWEEN_NEW(-BUTTON_W, TARGET_X, DURATION, curve))
+    ARRAY_PUSH(push, TWEEN_NEW(0.0, 0.0, 0))
+    ARRAY_PUSH(underMouse, FALSE)
+NEXT
+
+FUNCTION buttonY(k AS INTEGER) AS FLOAT
+    RETURN 170 + k * 72
+END FUNCTION
+
+FUNCTION buttonX(k AS INTEGER) AS FLOAT
+    RETURN TWEEN_VALUE(ride[k]) + TWEEN_VALUE(push[k])
+END FUNCTION
+
+' When the mouse comes onto a button or leaves it, its nudge travels
+' from
+' the CURRENT value to the new target -- not from a fixed start.
+SUB checkMouse()
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(captions) - 1
+        DIM x AS FLOAT : x = buttonX(k)
+        DIM y AS FLOAT : y = buttonY(k)
+        DIM hovered AS BOOLEAN
+        hovered = MOUSE_X() >= x AND MOUSE_X() <= x + BUTTON_W _
+            AND MOUSE_Y() >= y AND MOUSE_Y() <= y + BUTTON_H
+        IF hovered <> underMouse[k] THEN
+            DIM target AS FLOAT : target = IIF(hovered, 18.0, 0.0)
+            DIM now AS FLOAT : now = TWEEN_VALUE(push[k])
+            push[k] = TWEEN_NEW(now, target, 180, "out_quad")
+            underMouse[k] = hovered
+        END IF
+    NEXT
+END SUB
+
+SUB draw()
+    CLS(RGB(30, 34, 54))
+    TEXT_SIZE(40)
+    TEXT(TARGET_X, 70, "Little Wonders", RGB(250, 210, 120))
+    TEXT_SIZE(22)
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(captions) - 1
+        DIM x AS FLOAT : x = buttonX(k)
+        DIM y AS FLOAT : y = buttonY(k)
+        DIM colour AS INTEGER
+        colour = IIF(underMouse[k], RGB(90, 120, 210), RGB(60, 70, 110))
+        BOXROUND(x, y, x + BUTTON_W, y + BUTTON_H, 10, colour)
+        TEXT(x + 24, y + 15, captions[k], RGB(235, 238, 250))
+    NEXT
+    FLIP()
+END SUB
+
+SCREEN(WIDTH, HEIGHT, "Menu")
+FOR i = 0 TO LEN(captions) - 1
+    TWEEN_RESTART(ride[i])
+NEXT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    checkMouse()
+    ' A click sends all buttons out or brings them back:
+    ' TWEEN_REVERSE swaps start and end and starts again.
+    IF MOUSE_HIT(0) THEN
+        FOR i = 0 TO LEN(captions) - 1
+            TWEEN_REVERSE(ride[i])
+        NEXT
+    END IF
+    draw()
+WEND

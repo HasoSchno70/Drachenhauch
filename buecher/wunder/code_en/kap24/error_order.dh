@@ -1,0 +1,20 @@
+' Chapter 24, what can go wrong: the matrices in the wrong
+' order. MAT4_MUL applies the right-hand one first -- so here it
+' rotates first, then moves, and each sail turns about its
+' own centre instead of about the hub.
+IMPORT "g3d"
+IMPORT "m3d"
+SCREEN(800, 500, "Order")
+DIM sails AS INTEGER : sails = MESH_CUBE(0.5, 3.4, 0.08)
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    CLS(RGB(185, 210, 235))
+    CAMERA3D(0, 0, 12, 0, 0, 0, 45)
+    DIM k AS INTEGER
+    FOR k = 0 TO 3
+        DIM f AS MAT4
+        f = MAT4_MUL(MAT4_TRANSLATE(0, 1.9, 0), _
+                     MAT4_ROTATE_Z(k * PI / 2))
+        MODEL_MATRIX(sails, f, RGB(120, 90, 70))
+    NEXT
+    FLIP()
+WEND

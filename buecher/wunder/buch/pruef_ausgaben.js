@@ -27,9 +27,9 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 
 const HERE = __dirname;
-const DHRT = process.argv[2] || path.join(HERE, "..", "..", "..", "rust",
-  "drachenhauch_runtime", "target", "release",
-  process.platform === "win32" ? "dhrt.exe" : "dhrt");
+// Aufruf auch mit --lang en (sprache.js): die englische Ausgabe des Buchs.
+let S = null;
+const DHRT = require("./sprache")({}).dhrt;
 
 // Oeffnet ein Fenster, braucht Geraete oder wartet -- ausfuehren wuerde
 // haengen oder scheitern, ohne etwas ueber das Buch zu sagen.
@@ -48,12 +48,13 @@ const H = {
   },
 };
 const flach = (a, acc) => { for (const x of a) Array.isArray(x) ? flach(x, acc) : acc.push(x); return acc; };
+S = require("./sprache")(H);
 for (const f of fs.readdirSync(path.join(HERE, "content")).filter((n) => n.endsWith(".js")).sort()) {
   datei = f;
   // Ein Kapitel, das sich nicht laden laesst (ein Ausschnitt, dessen
   // Anfang oder Ende es in der Datei nicht mehr gibt), ist ein Befund --
   // still zu ueberspringen hiesse, seine Ausgaben nie zu pruefen.
-  try { flach(require(path.join(HERE, "content", f))(H), []); } catch (e) {
+  try { flach(require(path.join(HERE, "content", f))(S.H), []); } catch (e) {
     process.stderr.write(`FEHLER beim Lesen von ${f}: ${e.message}\n`);
     process.exit(1);
   }
@@ -74,7 +75,7 @@ for (const p of paare) {
   if (NICHT_LAUFFAEHIG.test(quelle)) { uebersprungen++; continue; }
   const f = path.join(tmp, "block.dh");
   fs.writeFileSync(f, quelle, "utf8");
-  const r = spawnSync(DHRT, ["run", f], { encoding: "utf8", timeout: 20000 });
+  const r = spawnSync(DHRT, ["run", f], { encoding: "utf8", timeout: 20000, env: { ...process.env, DHRT_LANG: S.lang } });
   if (r.error || r.status !== 0) { uebersprungen++; continue; }   // Bruchstueck
   geprueft++;
   const ist = (r.stdout || "").split(/\r?\n/).map((s) => s.trim()).filter((s) => s !== "");

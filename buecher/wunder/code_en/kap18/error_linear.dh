@@ -1,0 +1,11 @@
+' Chapter 18, what can go wrong: the frequency spread evenly across the
+' width instead of in octaves.
+CONST WIDTH = 800
+CONST LOW = 110
+CONST HIGH = 1760
+DIM octave AS INTEGER
+FOR octave = 0 TO 4
+    DIM f AS FLOAT : f = LOW * 2 ^ octave
+    DIM x AS FLOAT : x = (f - LOW) / (HIGH - LOW) * WIDTH
+    PRINT "A"; octave + 2; " ("; f; " Hz) at x = "; ROUND(x)
+NEXT

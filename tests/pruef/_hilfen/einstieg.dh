@@ -30,3 +30,12 @@ SUB buchWerkzeugIn(wurzel AS STRING, buch AS STRING, skript AS STRING)
     END IF
     nlPruefen(wurzel + "/buecher/" + buch + "/buch", skript)
 END SUB
+
+' Dasselbe mit zwei Argumenten (`--lang`, `en`: die englische Ausgabe).
+SUB buchWerkzeugMit(wurzel AS STRING, buch AS STRING, skript AS STRING, a AS STRING, b AS STRING)
+    IF NOT nodeDa() THEN
+        PRINT "UEBERSPRINGEN: node fehlt"
+        EXIT(0)
+    END IF
+    nlPruefenMit(wurzel + "/buecher/" + buch + "/buch", skript, a, b)
+END SUB
