@@ -242,6 +242,10 @@ FOR i = 0 TO LEN(roh) - 1
     ' Ein Projekt des Studios (projekt.dhstudio daneben) ist erst zusammen
     ' mit der erzeugten Basis ein Programm: das prueft werkzeug_studio_beispiel.
     IF FILEEXISTS(ordner + "/" + DIRNAME(roh[i]) + "/projekt.dhstudio") THEN CONTINUE
+    ' Ein Projekt, das Pakete braucht (paket.json daneben), uebersetzt erst
+    ' nach `dhrt paket hole`: examples/hexkarte braucht das Modul grid und
+    ' wird in modul_grid.dhtest mit dem frisch gebauten geprueft.
+    IF FILEEXISTS(ordner + "/" + DIRNAME(roh[i]) + "/paket.json") AND NOT DIR_EXISTS(ordner + "/" + DIRNAME(roh[i]) + "/pakete") THEN CONTINUE
     DIM d AS STRING : d = DIRNAME(DIRNAME(roh[i]))
     DIM teil AS BOOLEAN : teil = FALSE
     WHILE d <> "" AND d <> "."

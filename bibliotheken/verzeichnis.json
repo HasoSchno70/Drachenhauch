@@ -29,6 +29,14 @@
       "description": "create QR codes, save them as PNG or SVG and read them from images (a module of its own in Rust)",
       "stichworte": ["qr", "barcode", "code", "etikett", "label", "anwendung", "app", "modul", "module"],
       "dhrt": ">= 2026.56"
+    },
+    {
+      "name": "grid",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.57/drachenhauch-modul-grid.zip",
+      "beschreibung": "Spielfelder: Hexfelder, Quadrate und Dreiecke mit Koordinaten, Wegsuche, Reichweite und Sichtfeld (eigenes Modul in Rust)",
+      "description": "game boards: hex cells, squares and triangles with coordinates, path finding, movement range and field of view (a module of its own in Rust)",
+      "stichworte": ["grid", "hex", "raster", "spielfeld", "karte", "map", "weg", "path", "astar", "strategie", "strategy", "spiel", "game", "modul", "module"],
+      "dhrt": ">= 2026.56"
     }
   ]
 }
