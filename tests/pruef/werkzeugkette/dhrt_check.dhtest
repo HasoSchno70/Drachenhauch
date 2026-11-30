@@ -242,6 +242,10 @@ FOR i = 0 TO LEN(roh) - 1
     ' Ein Projekt des Studios (projekt.dhstudio daneben) ist erst zusammen
     ' mit der erzeugten Basis ein Programm: das prueft werkzeug_studio_beispiel.
     IF FILEEXISTS(ordner + "/" + DIRNAME(roh[i]) + "/projekt.dhstudio") THEN CONTINUE
+    ' Beispiele fuer ein eigenes Modul, das man erst baut und daneben legt
+    ' (rust/module/gtk) -- ohne die Bibliothek ist ihr IMPORT ein Fehler.
+    ' modul_gtk.dhtest prueft sie mit dem gebauten Modul.
+    IF INSTR(READALL(ordner + "/" + roh[i]), "IMPORT " + CHR$(34) + "gtk" + CHR$(34)) >= 0 THEN CONTINUE
     ' Ein Projekt, das Pakete braucht (paket.json daneben), uebersetzt erst
     ' nach `dhrt paket hole`: examples/hexkarte braucht das Modul grid und
     ' wird in modul_grid.dhtest mit dem frisch gebauten geprueft.

@@ -1,0 +1,323 @@
+' Das GTK-Modul (rust/module/gtk): ein eigenes Modul, das GTK 3 erst zur
+' Laufzeit laedt. Gebaut wird es ueberall (ohne GTK), die Beispiele
+' uebersetzen ohne Befund, und ohne GTK meldet GTK_INIT einen Satz.
+' Der Fall mit echten Fenstern braucht GTK 3 und einen Bildschirm: unter
+' Linux ohne Bildschirm holt er sich einen ueber xvfb-run, unter Windows
+' nimmt er das GTK eines installierten Inkscape (DHRT_GTK_PATH); fehlt
+' beides, ueberspringt er sich (UEBERSPRINGEN).
+' Das Release baut das Modul fuer alle Systeme (release.yml, Job modul_gtk).
+--- langsam
+
+=== das modul baut, die beispiele uebersetzen ohne befund
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+COPYFILE(BEISPIELE + "/223_gtk_modul.dh", "a.dh")
+COPYFILE(BEISPIELE + "/224_gtk_notizen.dh", "b.dh")
+dlStarten(["--check", CWD$() + "/a.dh"])
+PRINT "223 "; TRIM$(dlAus)
+dlStarten(["--check", CWD$() + "/b.dh"])
+PRINT "224 "; TRIM$(dlAus)
+' Die Signatur gilt: zu wenige Argumente sind ein Befund des Compilers.
+WRITEALL("c.dh", "IMPORT " + CHR$(34) + "gtk" + CHR$(34) + CHR$(10) + "GTK_ATTACH(GTK_GRID(), GTK_LABEL(" + CHR$(34) + "x" + CHR$(34) + "), 1)" + CHR$(10))
+dlStarten(["--check", CWD$() + "/c.dh"])
+PRINT "zu wenige "; INSTR(dlAus, "GTK_ATTACH") >= 0
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+--- erwartet
+223 []
+224 []
+zu wenige TRUE
+
+=== ohne gtk sagt gtk_init es in einem satz, deutsch und englisch
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+MKDIR("leer")
+' Ein Ordner ohne GTK: dann sucht das Modul nur dort.
+SETENV("DHRT_GTK_PATH", CWD$() + "/leer")
+dlStarten(["run", "main.dh"])
+PRINT dlAus;
+' Englisch spricht dhrt bei Fehlern, die niemand faengt (im CATCH bleibt
+' eine Meldung deutsch wie jede).
+SETENV("DHRT_LANG", "en")
+dlStarten(["run", "ohne_init.dh"])
+PRINT "en "; dlCode <> 0; " "; INSTR(dlErr, "GTK_LABEL: GTK is not ready -- call GTK_INIT() first") >= 0
+dlStarten(["run", "init.dh"])
+PRINT "en "; dlCode <> 0; " "; INSTR(dlErr, "GTK_INIT: GTK 3 not found (") >= 0; " "; INSTR(dlErr, "as GTK_INIT(path) or DHRT_GTK_PATH") >= 0
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    DIM l AS GTKWIDGET = GTK_LABEL("x")
+CATCH e
+    PRINT e
+END TRY
+PRINT "fenster "; GTK_WINDOW_COUNT()
+TRY
+    PRINT GTK_INIT()
+CATCH e
+    PRINT LEFT$(e, INSTR(e, " (")); " "; INSTR(e, "DHRT_GTK_PATH") >= 0
+END TRY
+--- datei ohne_init.dh
+IMPORT "gtk"
+DIM l AS GTKWIDGET = GTK_LABEL("x")
+--- datei init.dh
+IMPORT "gtk"
+PRINT GTK_INIT()
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+--- erwartet
+GTK_LABEL: GTK ist nicht bereit -- erst GTK_INIT() rufen
+fenster 0
+GTK_INIT: GTK 3 nicht gefunden TRUE
+en TRUE TRUE
+en TRUE TRUE TRUE
+
+=== fenster, widgets, eigenschaften, oberflaeche und beide schleifen
+IMPORT "helfer.dh"
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+gtkStarten("main.dh")
+IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+    PRINT "UEBERSPRINGEN: GTK 3 fehlt"
+ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+    PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+ELSE
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+    ' Ein unbekanntes Signal meldet das Modul selbst -- nicht zusaetzlich
+    ' GLib als CRITICAL auf stderr.
+    PRINT "kritisch "; INSTR(dlErr, "CRITICAL") >= 0
+END IF
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+PRINT LEFT$(GTK_VERSION$(), 2)
+DIM f AS GTKWIDGET = GTK_WINDOW("Probe", 360, 240)
+PRINT TYPEOF(f); " "; f IS GTKWIDGET; " fenster "; GTK_WINDOW_COUNT()
+DIM spalte AS GTKWIDGET = GTK_BOX()
+GTK_ADD(f, spalte)
+DIM leiste AS GTKWIDGET = GTK_MENUBAR()
+DIM datei AS GTKWIDGET = GTK_MENU(leiste, "_Datei")
+DIM neu AS GTKWIDGET = GTK_MENU_ITEM(datei, "_Neu", "neu", "<Control>n")
+GTK_MENU_ITEM(datei, "-")
+GTK_ADD(spalte, leiste)
+DIM r AS GTKWIDGET = GTK_GRID()
+GTK_ADD(spalte, r, TRUE)
+DIM feld AS GTKWIDGET = GTK_ENTRY("abc")
+DIM haken AS GTKWIDGET = GTK_CHECKBOX("_Merken", TRUE)
+DIM liste AS GTKWIDGET = GTK_DROPDOWN(["rot", "gruen", "blau"])
+DIM regler AS GTKWIDGET = GTK_SLIDER(0, 100, 5)
+DIM dreh AS GTKWIDGET = GTK_SPINBUTTON(1, 10)
+DIM balken AS GTKWIDGET = GTK_PROGRESS()
+DIM knopf AS GTKWIDGET = GTK_BUTTON("_Los")
+GTK_ATTACH(r, feld, 0, 0)
+GTK_ATTACH(r, haken, 1, 0)
+GTK_ATTACH(r, liste, 0, 1)
+GTK_ATTACH(r, regler, 1, 1)
+GTK_ATTACH(r, dreh, 0, 2)
+GTK_ATTACH(r, balken, 1, 2)
+GTK_ATTACH(r, knopf, 0, 3, 2)
+DIM reiter AS GTKWIDGET = GTK_NOTEBOOK()
+DIM roll AS GTKWIDGET = GTK_SCROLLED()
+DIM text AS GTKWIDGET = GTK_TEXTAREA()
+GTK_ADD(roll, text)
+PRINT "seiten "; GTK_NOTEBOOK_ADD(reiter, roll, "Text"); GTK_NOTEBOOK_ADD(reiter, GTK_LABEL("zwei"), "Zwei")
+GTK_ADD(spalte, reiter)
+DIM rahmen AS GTKWIDGET = GTK_FRAME("Rahmen")
+GTK_ADD(rahmen, GTK_SEPARATOR())
+GTK_ADD(spalte, rahmen)
+DIM info AS GTKWIDGET = GTK_LABEL("Info")
+GTK_ADD(spalte, info)
+GTK_SHOW(f)
+WHILE GTK_ITERATE() > 0
+WEND
+' Die Art kommt aus dem GType: ein Drehfeld ist auch ein Eingabefeld, ein
+' Kaestchen auch ein Knopf -- Werte und Text gehen trotzdem richtig.
+PRINT GTK_GET_TYPE$(dreh); " "; GTK_GET_TYPE$(haken); " "; GTK_GET_TYPE$(datei); " "; GTK_GET_TEXT$(neu)
+PRINT "breit "; GTK_GET_WIDTH(knopf) > 0; " "; GTK_GET_HEIGHT(knopf) > 0
+PRINT GTK_GET_CHECKED(haken); " "; GTK_GET_SELECTED(liste); " "; GTK_GET_TEXT$(liste); " "; GTK_GET_TEXT$(feld)
+GTK_SET_CHECKED(haken, FALSE)
+GTK_DROPDOWN_ADD(liste, "gelb")
+GTK_SET_SELECTED(liste, 3)
+GTK_SET_VALUE(regler, 42)
+GTK_SET_VALUE(dreh, 7)
+GTK_SET_VALUE(balken, 1.5)
+GTK_SET_TEXT(balken, "fertig")
+GTK_SET_TEXT(text, "Zeile 1" + CHR$(10) + "Zeile 2")
+GTK_SET_SELECTED(reiter, 1)
+PRINT GTK_GET_CHECKED(haken); " "; GTK_GET_TEXT$(liste); " "; GTK_GET_VALUE(regler); " "; GTK_GET_VALUE(dreh); " "; GTK_GET_VALUE(balken); " "; GTK_GET_TEXT$(balken); " "; GTK_GET_SELECTED(reiter)
+PRINT "[" + REPLACE$(GTK_GET_TEXT$(text), CHR$(10), "|") + "]"
+' Eigenschaften: Schalter, Text, Aufzaehlung (nach Namen), Zahl
+GTK_SET_PROPERTY(feld, "sensitive", FALSE)
+GTK_SET_PROPERTY(feld, "tooltip-text", "Hilfe")
+GTK_SET_PROPERTY(feld, "halign", "center")
+GTK_SET_PROPERTY(feld, "width-chars", 12)
+GTK_SET_PROPERTY(regler, "digits", 2)
+PRINT GTK_GET_PROPERTY_BOOL(feld, "sensitive"); " "; GTK_GET_PROPERTY$(feld, "tooltip-text"); " "; GTK_GET_PROPERTY$(feld, "halign"); " "; GTK_GET_PROPERTY_INT(feld, "width-chars"); " "; GTK_GET_PROPERTY_INT(regler, "digits"); " "; GTK_GET_PROPERTY_FLOAT(GTK_LABEL("x"), "xalign")
+TRY : GTK_SET_PROPERTY(feld, "gibtsnicht", 1) : CATCH m : PRINT m : END TRY
+TRY : GTK_SET_PROPERTY(feld, "halign", "schief") : CATCH m : PRINT m : END TRY
+TRY : GTK_SET_PROPERTY(feld, "sensitive", 3) : CATCH m : PRINT m : END TRY
+TRY : GTK_GET_PROPERTY_INT(feld, "halign") : CATCH m : PRINT m : END TRY
+TRY : GTK_SET_TEXT(regler, "x") : CATCH m : PRINT m : END TRY
+TRY : GTK_ADD(f, GTK_LABEL("zweites")) : CATCH m : PRINT m : END TRY
+TRY : GTK_ADD(feld, haken) : CATCH m : PRINT m : END TRY
+TRY : GTK_ATTACH(spalte, feld, 0, 0) : CATCH m : PRINT m : END TRY
+TRY : GTK_MENU_ITEM(datei, "x", "x", "<Strg>?") : CATCH m : PRINT m : END TRY
+TRY : GTK_CONNECT(feld, "gibtsnicht", "x") : CATCH m : PRINT m : END TRY
+TRY : GTK_IMAGE("fehlt.png") : CATCH m : PRINT LEFT$(m, INSTR(m, " (")) : END TRY
+TRY : GTK_CSS("button { color: ; ") : CATCH m : PRINT LEFT$(m, 13) : END TRY
+GTK_CSS("button.gross { font-size: 20px; }")
+GTK_ADD_CLASS(knopf, "gross")
+' Eine Oberflaeche aus Text; ihre Signale tragen den Namen des Handlers.
+DIM ui AS STRING = "<interface><object class='GtkWindow' id='w'><property name='title'>Aus Glade</property>"
+ui = ui + "<child><object class='GtkButton' id='b'><property name='label'>Los</property><signal name='clicked' handler='glade_los'/></object></child></object>"
+ui = ui + "<object class='GtkDialog' id='d'/><object class='GtkAdjustment' id='adj'/></interface>"
+DIM b AS GTKBUILDER = GTK_BUILDER(ui)
+DIM w2 AS GTKWIDGET = GTK_BUILDER_GET(b, "w")
+DIM b2 AS GTKWIDGET = GTK_BUILDER_GET(b, "b")
+DIM d2 AS GTKWIDGET = GTK_BUILDER_GET(b, "d")
+PRINT GTK_GET_TEXT$(w2); " "; GTK_GET_TYPE$(b2); " fenster "; GTK_WINDOW_COUNT()
+TRY : GTK_BUILDER_GET(b, "adj") : CATCH m : PRINT m : END TRY
+TRY : GTK_BUILDER_GET(b, "nix") : CATCH m : PRINT m : END TRY
+TRY : GTK_BUILDER("<interface><object class='GtkGibtsNicht'/></interface>") : CATCH m : PRINT LEFT$(m, 52) : END TRY
+GTK_BUILDER_FREE(b)
+TRY : GTK_BUILDER_GET(b, "w") : CATCH m : PRINT m : END TRY
+GTK_SHOW(w2)
+' Ohne GTK_MAIN werden Signale Ereignisse.
+GTK_BUTTON_CLICK(b2)
+GTK_BUTTON_CLICK(knopf)
+GTK_SET_VALUE(regler, 50)
+GTK_CONNECT(regler, "value-changed", "regler")
+GTK_SET_VALUE(regler, 60)
+GTK_ITERATE()
+WHILE MODULE_EVENT_NEXT("gtk")
+    PRINT "ereignis "; MODULE_EVENT_KIND$(); " "; MODULE_EVENT_DATA$()
+WEND
+' GTK_MAIN ruft zurueck; ein Signal, das der Rueckruf ausloest, kommt danach.
+GTK_CONNECT(knopf, "clicked", "knopf")
+GTK_CONNECT(f, "delete-event", "zu")
+DIM schritt AS INTEGER = 0
+FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
+    PRINT "signal "; tag; " "; signal
+    IF tag = "schritt" THEN
+        schritt = schritt + 1
+        IF schritt = 1 THEN
+            GTK_BUTTON_CLICK(knopf)
+            PRINT "nach dem klick"
+            GTK_TIMEOUT(20, "schritt")
+        ELSE
+            GTK_FREE(w2)
+            GTK_FREE(f)
+        END IF
+    END IF
+    RETURN FALSE
+END FUNCTION
+GTK_TIMEOUT(50, "schritt")
+GTK_MAIN(beiSignal)
+PRINT "fenster "; GTK_WINDOW_COUNT()
+TRY : GTK_MAIN(beiSignal) : CATCH m : PRINT m : END TRY
+TRY : PRINT GTK_GET_TEXT$(f) : CATCH m : PRINT m : END TRY
+' GTK raeumt beim Zerstoeren ab, was ihm gehoert (das Kind des Menuepunkts
+' mit seinem Text); das Handle bleibt gueltig, die Beschriftung behaelt ihn.
+PRINT "menuepunkt ["; GTK_GET_TEXT$(neu); "] beschriftung ["; GTK_GET_TEXT$(info); "]"
+' Ein Fehler im Rueckruf beendet GTK_MAIN und laesst sich fangen.
+DIM f3 AS GTKWIDGET = GTK_WINDOW("Fehler")
+FUNCTION kaputt(tag AS STRING, signal AS STRING) AS BOOLEAN
+    DIM a AS ARRAY OF INTEGER = [1]
+    PRINT a[5]
+    RETURN FALSE
+END FUNCTION
+GTK_TIMEOUT(10, "x")
+TRY
+    GTK_MAIN(kaputt)
+CATCH m
+    PRINT "gefangen: "; m
+END TRY
+GTK_FREE(f3)
+GTK_FREE(d2)
+PRINT "ende "; GTK_WINDOW_COUNT()
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+' GTK finden: unter Windows das eines installierten Inkscape; unter Linux
+' ohne Bildschirm einen ueber xvfb-run.
+SUB gtkStarten(datei AS STRING)
+    DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
+    IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", SYSTEM_EXE_PATH$(), "run", datei)
+        dlAus = ""
+        dlErr = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM a AS STRING = PROCESS_READ$(p)
+            DIM e AS STRING = PROCESS_ERR$(p)
+            IF a <> "" OR e <> "" THEN
+                dlAus = dlAus + a
+                dlErr = dlErr + e
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+    ELSE
+        dlStarten(["run", datei])
+    END IF
+END SUB
+--- erwartet
+3.
+GTKWIDGET TRUE fenster 1
+seiten 01
+GtkSpinButton GtkCheckButton GtkMenu _Neu
+breit TRUE TRUE
+TRUE 0 rot abc
+FALSE gelb 42.0 7.0 1.0 fertig 1
+[Zeile 1|Zeile 2]
+FALSE Hilfe center 12 2 0.5
+GTK_SET_PROPERTY: GtkEntry hat keine Eigenschaft 'gibtsnicht'
+GTK_SET_PROPERTY: 'schief' ist kein Wert von GtkAlign (Eigenschaft 'halign')
+GTK_SET_PROPERTY: die Eigenschaft 'sensitive' erwartet BOOLEAN
+GTK_GET_PROPERTY_INT: die Eigenschaft ist ein Text oder Name -- GTK_GET_PROPERTY$
+GTK_SET_TEXT: ein Regler hat keinen Text
+GTK_ADD: ein Fenster hat schon ein Kind -- erst eine Kiste oder ein Raster hinein
+GTK_ADD: ein Eingabefeld nimmt keine Kinder auf
+GTK_ATTACH: eine Kiste ist kein Raster (GTK_GRID)
+GTK_MENU_ITEM: das Kuerzel '<Strg>?' versteht GTK nicht (etwa "<Control>s" oder "F5")
+GTK_CONNECT: GtkEntry hat kein Signal 'gibtsnicht'
+GTK_IMAGE: 'fehlt.png' laesst sich nicht als Bild laden
+GTK_CSS: CSS:
+Aus Glade GtkButton fenster 2
+GTK_BUILDER_GET: 'adj' ist kein Widget, sondern GtkAdjustment
+GTK_BUILDER_GET: kein Objekt 'nix' in der Oberflaeche
+GTK_BUILDER: die Oberflaeche laesst sich nicht laden
+GTK_BUILDER_GET: das GTKBUILDER-Handle 0 wurde mit GTK_BUILDER_FREE freigegeben
+ereignis clicked glade_los
+ereignis value-changed regler
+signal schritt timeout
+nach dem klick
+signal knopf clicked
+signal schritt timeout
+fenster 0
+GTK_MAIN: kein offenes Fenster -- GTK_MAIN kaeme nie zurueck
+GTK_GET_TEXT$: das GTKWIDGET-Handle 0 wurde mit GTK_FREE freigegeben
+menuepunkt [] beschriftung [Info]
+gefangen: Index 5 ausserhalb [0..0]
+ende 0
+kritisch FALSE
