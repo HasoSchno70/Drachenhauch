@@ -15,11 +15,13 @@
 '      Linux:   .../libscore.so     macOS: .../libscore.dylib
 '
 '  Bedienung: Leertaste spielt bzw. haelt an, M schreibt stueck.mid
-'  (Modul midi), ESC beendet. Das Fenster laesst sich groesser ziehen.
+'  (Modul midi), X schreibt stueck.musicxml (fuer MuseScore & Co.), ESC
+'  beendet. Das Fenster laesst sich groesser ziehen.
 '
 '  Aufruf:  dhrt run examples/notensatz/main.dh [-- stueck.txt]
 '  Ein eigenes Stueck: eine Textdatei mit Notentext (Form siehe
-'  rust/module/score/README.md).
+'  rust/module/score/README.md) oder MusicXML (.musicxml, .mxl) -- davon
+'  die erste Stimme des ersten Teils.
 ' ============================================================
 IMPORT "score"
 IMPORT "audio"
@@ -33,11 +35,12 @@ CONST PAPIER = &HF7F3EA
 CONST KOPF = &HC0392B
 
 ' Eine kleine Melodie in G-Dur: punktierte Achtel, Sechzehntel, Balken,
-' ein Aufloesungszeichen und ein Kreuz, Hilfslinien, ein Haltebogen ueber
-' den Taktstrich, Dynamik.
+' ein Aufloesungszeichen und ein Kreuz, Hilfslinien, Akkorde (auch mit
+' Sekunde), ein gebundener Akkord ueber den Taktstrich, Dynamik.
 DIM text AS STRING = "time=3/4 key=G tempo=108" + CHR$(10) + _
     "!mp d4/4 g4/8. a/16 b/8 c5 | d5/4 b4/2 | c5/8 e d c b4 a | g4/4. fn/8 e d# |" + CHR$(10) + _
-    "!mf e4/8 g b d5 g a5 | a4/2 c4/4 | !f g4/8. a/16 b/8 a g f# | g4/2.~ | g/2 r/4 |"
+    "!mf e4/8 g b d5 g a5 | <c4 f# a>/2 <b3 d4 g>/4 | !f g4/8. a/16 <f#4 a c5>/8 <g4 a> <a4 c5> <c4 d f#> |" + CHR$(10) + _
+    "<b3 d4 g>/2.~ | <b3 d4 g>/2 r/4 |"
 DIM stueck AS SCORE
 IF ARGC() > 0 THEN stueck = SCORE_LOAD(ARGPATH$(0)) ELSE stueck = SCORE_NEW(text)
 
@@ -151,7 +154,7 @@ SUB midiSchreiben()
     PRINT "stueck.mid: "; LEN(e) \ 5; " Noten"
 END SUB
 
-PRINT SCORE_MEASURES(stueck); " Takte, "; SCORE_COUNT(stueck); " Noten und Pausen, "; LEN(SCORE_EVENTS(stueck)) \ 5; " Ereignisse"
+PRINT SCORE_MEASURES(stueck); " Takte, "; SCORE_COUNT(stueck); " Noten, Akkorde und Pausen, "; LEN(SCORE_EVENTS(stueck)) \ 5; " Ereignisse"
 abspielen()
 
 WHILE NOT QUITREQUESTED()
@@ -159,6 +162,10 @@ WHILE NOT QUITREQUESTED()
         IF spielt THEN anhalten() ELSE abspielen()
     END IF
     IF KEYHIT(KEY_M) THEN midiSchreiben()
+    IF KEYHIT(KEY_X) THEN
+        SCORE_SAVE(stueck, "stueck.musicxml")
+        PRINT "stueck.musicxml"
+    END IF
     IF SCREENWIDTH() <> gesetztFuer THEN setzen()
     DIM schlag AS FLOAT = 0
     IF spielt THEN
@@ -173,6 +180,6 @@ WHILE NOT QUITREQUESTED()
         LINEW(RAND + kopfLage[0] * SP, oy + kopfLage[1] * SP, RAND + kopfLage[0] * SP, oy + kopfLage[2] * SP, 2, KOPF)
     END IF
     SETFONT(schrift, 16)
-    TEXT(RAND, SCREENHEIGHT() - 30, IIF(spielt, "Leertaste: anhalten", "Leertaste: spielen") + "   M: stueck.mid   ESC: Ende", &H606060)
+    TEXT(RAND, SCREENHEIGHT() - 30, IIF(spielt, "Leertaste: anhalten", "Leertaste: spielen") + "   M: stueck.mid   X: stueck.musicxml   ESC: Ende", &H606060)
     FLIP()
 WEND
