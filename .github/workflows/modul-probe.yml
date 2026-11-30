@@ -1,4 +1,4 @@
-# Probe fuer modul.yml: baut die Module qr und score auf allen vier Systemen, wenn ein
+# Probe fuer modul.yml: baut die Module qr, grid und score auf allen vier Systemen, wenn ein
 # PR das Modul, die Schnittstelle oder den Bau-Workflow anfasst -- sonst
 # faellt ein kaputter Bau erst beim Release auf (release.yml, Job modul_qr).
 # Nicht Pflicht fuer main.
@@ -24,19 +24,17 @@ jobs:
       name: qr
       pfad: rust/module/qr
       zip: drachenhauch-modul-qr.zip
+  grid:
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: grid
+      pfad: rust/module/spielfeld
+      zip: drachenhauch-modul-grid.zip
+      pruefen: true
   score:
     uses: ./.github/workflows/modul.yml
     with:
       name: score
       pfad: rust/module/score
       zip: drachenhauch-modul-score.zip
-  # Die Rust-Tests des Notensatzes (Regeln des Satzes, Tafel der Zeichen
-  # gegen daten/schriften/NotoMusic-Regular.ttf) -- modul.yml baut nur.
-  score-tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - name: cargo test
-        working-directory: rust/module/score
-        run: cargo test --locked
+      pruefen: true

@@ -242,6 +242,15 @@ QR_SAVE_PNG(q, "code.png", scale: 8)
 PRINT QR_READ$("code.png")
 ```
 
+## The module grid
+
+Game boards for strategy and board games are in
+[`rust/module/spielfeld`](../../rust/module/spielfeld/README.md): hex,
+square and triangle grids with coordinates, pixels, path finding, movement
+range and field of view -- a pure computing module without foreign crates.
+Its manual is [Game boards: the grid module](modul-grid.md); every version
+attaches it to its release as `drachenhauch-modul-grid.zip`.
+
 ## The module score
 
 Music engraving in
