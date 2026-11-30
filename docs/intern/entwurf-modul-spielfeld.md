@@ -30,13 +30,12 @@ oder flach, Quadrat mit 4 oder 8 Nachbarn, Dreieck), die **Lage auf dem
 Schirm** (Größe, Ursprung) und, wenn das Raster eine Größe hat, die
 **Karte** (Kosten, gesperrt, sichtdicht je Feld).
 
-Die Alternative waren freie Befehle je Art (`GRID_HEX_DISTANCE(q1, r1, q2,
-r2)`, `GRID_SQUARE_DISTANCE(...)`, dazu Größe und Ursprung bei jedem
+Die Alternative waren freie Befehle je Art (ein `GRID_HEX_DISTANCE` mit vier Zahlen, ein `GRID_SQUARE_DISTANCE`, dazu Größe und Ursprung bei jedem
 Pixelbefehl). Dagegen:
 
 - dreimal derselbe Befehlssatz, und das Programm entscheidet die Art an
   jeder Aufrufstelle statt einmal;
-- `GRID_HEX_TO_PIXEL(q, r, size, ox, oy, "pointy")` -- sechs Argumente für
+- ein `GRID_HEX_TO_PIXEL` mit `q, r, size, ox, oy, "pointy"` -- sechs Argumente für
   eine Frage, die das Programm je Bild hundertfach stellt;
 - Wegsuche und Sichtfeld brauchen ohnehin die Karte im Handle.
 
@@ -186,7 +185,7 @@ aufeinanderfolgende Felder Nachbarn sind.
 
 Im Wortlaut der Laufzeit (`GRID_NEW: ...`), deutsch, mit englischer
 Vorlage in `doku!`: unbekannte Art, Größe negativ oder über 10 000 je
-Seite, Feld außerhalb beim Setzen, Würfelkoordinaten ohne Summe 0, Befehl
+Seite oder über 4 Millionen Felder, Feld außerhalb beim Setzen, Würfelkoordinaten ohne Summe 0, Befehl
 nur für Hex, Radius über 1000, `GRID_SET_ALL` mit falscher Länge oder
 Elementart, unbekanntes `what`.
 

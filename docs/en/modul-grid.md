@@ -151,7 +151,7 @@ In the usual wording, German, English under `DHRT_LANG=en`:
 `GRID_SET_COST: the cell (9, 9) is not on the map`,
 `GRID_NEW: unknown kind 'hexagon' -- expected hex, hex-pointy, hex-flat, square, square8 or triangle`.
 A freed grid reports like every handle
-("the GRID handle 0 was freed with GRID_FREE").
+("the GRID handle 0 was released with GRID_FREE").
 
 The design with its decisions is in
 [intern/entwurf-modul-spielfeld.md](../intern/entwurf-modul-spielfeld.md) (German).
