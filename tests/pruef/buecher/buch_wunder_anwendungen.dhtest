@@ -127,25 +127,31 @@ pruef_meldungen.js 0 TRUE
 ' Auch ohne Warnung: ein Leser tippt es ab und soll keine Wellenlinie
 ' sehen. Die Fehlerbeispiele (fehler_*) sind ausgenommen, sie sollen
 ' scheitern.
+' Je acht Dateien ein Aufruf (dlCheckViele): einzeln riss der Fall auf
+' macOS die Zeitgrenze, seit code_en/ die Zahl verdoppelt (2026-11-30).
 IMPORT "helfer.dh"
 DIM w AS STRING : w = ARG$(0) + "/buecher/"
-DIM n AS INTEGER : n = 0
+DIM dateien AS ARRAY OF STRING : dateien = []
 DIM o AS STRING
 FOR EACH o IN ordner(w)
     DIM f AS STRING
     FOR EACH f IN DIRLIST(w + o)
         IF RIGHT$(f, 3) = ".dh" AND LEFT$(f, 7) <> "fehler_" AND LEFT$(f, 6) <> "error_" THEN
-            nlWarten(PROCESS_START("dhrt", "--check", w + o + "/" + f), 60000)
-            IF TRIM$(nlAus) <> "[]" THEN PRINT o; "/"; f; ": "; nlAus
-            n = n + 1
+            ARRAY_PUSH(dateien, w + o + "/" + f)
         END IF
     NEXT
 NEXT
-PRINT "genug "; n >= 15
+DIM z AS STRING
+FOR EACH z IN dlCheckViele(dateien)
+    DIM e AS JSON_HANDLE : e = JSON_PARSE(z)
+    IF JSON_COUNT(e, "probleme") > 0 THEN PRINT JSON_GET_STRING(e, "datei"); ": "; JSON_STRINGIFY(JSON_GET_JSON(e, "probleme"))
+NEXT
+PRINT "genug "; LEN(dateien) >= 15
 --- argumente
 {sammlung}/../../..
 --- datei helfer.dh
 IMPORT "{sammlung}/../_hilfen/nodelauf.dh"
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 ' Jeder Ordner unter code/ beider Buecher (Kapitel, Loesungen) und ihre
 ' figures/ -- ein neues Kapitel ist so von selbst dabei. Projekte des
 ' Studios liegen eine Ebene tiefer und bleiben aussen vor.

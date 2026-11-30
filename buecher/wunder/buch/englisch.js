@@ -454,7 +454,9 @@ function erzeugen(pruefen) {
     for (const f of [...fehlend].sort()) vorlage[f] = "";
     fs.writeFileSync(process.argv[fi + 1], JSON.stringify(vorlage, null, 2) + "\n");
   }
-  const gleich = (a, b) => Buffer.isBuffer(a) ? Buffer.compare(a, b) === 0 : a === b.toString("utf8");
+  // Ein Windows-Klon mit autocrlf hat CRLF in den Textdateien (.gitattributes:
+  // text=auto) -- verglichen wird der Text, nicht das Zeilenende.
+  const gleich = (a, b) => Buffer.isBuffer(a) ? Buffer.compare(a, b) === 0 : a === b.toString("utf8").replace(/\r/g, "");
   const ist = new Set([...alle(ZIEL), ...alle(FIG_ZIEL)]);
   let anders = 0;
   for (const [z, inhalt] of soll) {
