@@ -1,0 +1,117 @@
+' GTK 3 als eigenes Modul -- eine PROBE (docs/intern/entwurf-modul-gtk.md)
+'
+' Dasselbe Fenster wie examples/207_gtk.dh (dort ueber DECLARE ... LIB), hier
+' aber ueber das Modul rust/module/gtk: Widgets sind Handles (GTKWIDGET),
+' Signale tragen ein Kennwort (tag), und es gibt zwei Schleifen:
+'
+'   ohne Argument   GTK_MAIN(beiSignal) -- die Schleife von GTK; jedes Signal
+'                   ruft beiSignal(tag, signal) WAEHREND GTK_MAIN laeuft
+'   --schleife      die eigene Schleife des Programms mit einem raylib-Fenster
+'                   daneben; GTK_ITERATE() arbeitet GTK ab, Signale kommen
+'                   als Ereignisse (MODULE_EVENT_NEXT("gtk"))
+'   --probe         drueckt sich selbst und endet (mit --schleife kombinierbar)
+'
+'   dhrt run 223_gtk_modul.dh -- --schleife --probe
+'
+' Vorher das Modul bauen und neben dieses Programm legen:
+'   cd rust/module/gtk && cargo build --release
+'   (target/release/gtk.dll, libgtk.so oder libgtk.dylib hierher kopieren)
+' GTK selbst: unter Linux das Paket libgtk-3-0, unter macOS brew install gtk+3,
+' unter Windows ein Ordner mit libgtk-3-0.dll und ihren DLLs (DHRT_GTK_PATH).
+
+IMPORT "gtk"
+
+DIM probe AS BOOLEAN = FALSE
+DIM eigeneSchleife AS BOOLEAN = FALSE
+DIM i AS INTEGER
+FOR i = 0 TO ARGC() - 1
+    IF ARG$(i) = "--probe" THEN probe = TRUE
+    IF ARG$(i) = "--schleife" THEN eigeneSchleife = TRUE
+NEXT
+
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "GTK ist da, findet aber keinen Bildschirm."
+        END
+    END IF
+CATCH e
+    PRINT e
+    END
+END TRY
+PRINT "GTK "; GTK_VERSION$()
+
+DIM fenster AS GTKWIDGET = GTK_WINDOW("Drachenhauch + GTK-Modul", 360, 160)
+DIM spalte AS GTKWIDGET = GTK_BOX(TRUE, 8)
+DIM zeile AS GTKWIDGET = GTK_BOX(FALSE, 8)
+DIM feld AS GTKWIDGET = GTK_ENTRY()
+DIM gruss AS GTKWIDGET = GTK_BUTTON("Grüßen")
+DIM ende AS GTKWIDGET = GTK_BUTTON("Beenden")
+DIM ausgabe AS GTKWIDGET = GTK_LABEL("Wie heißt du?")
+GTK_ADD(zeile, feld, expand: TRUE)
+GTK_ADD(zeile, gruss)
+GTK_ADD(spalte, ausgabe, TRUE)
+GTK_ADD(spalte, zeile)
+GTK_ADD(spalte, ende)
+GTK_ADD(fenster, spalte)
+GTK_CONNECT(gruss, "clicked", "gruss")
+GTK_CONNECT(feld, "activate", "gruss")      ' Enter im Feld
+GTK_CONNECT(ende, "clicked", "ende")
+GTK_SHOW(fenster)
+
+DIM gruesse AS INTEGER = 0
+DIM schritt AS INTEGER = 0
+
+' Ein Signal: das Kennwort aus GTK_CONNECT/GTK_TIMEOUT und der Name des
+' Signals. TRUE hiesse fuer GTK "erledigt" (bei delete-event: nicht schliessen).
+FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "gruss"
+            DIM name AS STRING = TRIM$(GTK_TEXT$(feld))
+            IF name = "" THEN name = "Welt"
+            gruesse = gruesse + 1
+            GTK_SET_TEXT(ausgabe, "Hallo, " + name + "! (" + STR$(gruesse) + ". Gruss)")
+        CASE "ende"
+            GTK_FREE(fenster)        ' das letzte Fenster beendet GTK_MAIN von selbst
+        CASE "probe"
+            schritt = schritt + 1
+            SELECT CASE schritt
+                CASE 1
+                    GTK_SET_TEXT(feld, "Drache")
+                    GTK_CLICK(gruss)
+                CASE 2
+                    GTK_CLICK(gruss)
+                CASE 3
+                    PRINT GTK_TEXT$(ausgabe)
+                    PRINT "Knopf breit: "; GTK_WIDTH(gruss) > 0
+                    GTK_CLICK(ende)
+            END SELECT
+            IF schritt < 3 THEN GTK_TIMEOUT(150, "probe")
+    END SELECT
+    RETURN FALSE
+END FUNCTION
+
+IF probe THEN GTK_TIMEOUT(300, "probe")
+
+IF NOT eigeneSchleife THEN
+    GTK_MAIN(beiSignal)
+ELSE
+    ' Ein raylib-Fenster daneben, im selben Faden: jedes Bild arbeitet GTK
+    ' ab, was ansteht, und holt die Signale als Ereignisse.
+    SCREEN(420, 160, "raylib daneben")
+    DIM bilder AS INTEGER = 0
+    DIM ereignisse AS INTEGER = 0
+    WHILE GTK_WINDOW_COUNT() > 0 AND NOT QUITREQUESTED()
+        GTK_ITERATE()
+        WHILE MODULE_EVENT_NEXT("gtk")
+            ereignisse = ereignisse + 1
+            beiSignal(MODULE_EVENT_DATA$(), MODULE_EVENT_KIND$())
+        WEND
+        bilder = bilder + 1
+        CLS(&H101828)
+        TEXT(20, 20, "Bild " + STR$(bilder) + ", GTK-Ereignisse " + STR$(ereignisse), &HE0ECFF)
+        TEXT(20, 50, "Gruesse: " + STR$(gruesse), &HE0ECFF)
+        FLIP()
+    WEND
+    PRINT "raylib lief weiter: "; bilder > 10
+END IF
+PRINT "Gruesse: "; gruesse
