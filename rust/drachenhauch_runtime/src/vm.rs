@@ -987,7 +987,7 @@ pub struct Vm<'p> {
     /// (alter Name MQTT_TLS_CA). Bis 2026.54 galt sie nur fuer MQTT,
     /// WS_CONNECT nahm fest die oeffentlichen Wurzeln (Bericht 2, G5).
     /// Auch mit `http` allein: HTTP_GET & Co. lesen sie (gesetzt wird sie
-    /// nur mit `net`) -- bis 2026.55 uebersetzte ein Bau mit `http` ohne
+    /// nur mit `net`) -- bis 2026.56 uebersetzte ein Bau mit `http` ohne
     /// `net` darum nicht (docs/intern/entwurf-schlanke-runtime.md).
     #[cfg(any(feature = "net", feature = "http"))]
     tls_ca: Option<String>,
