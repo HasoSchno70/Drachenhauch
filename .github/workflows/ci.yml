@@ -62,6 +62,8 @@ jobs:
             else "M\t\(.filename)" end' > liste.txt || : > liste.txt
           # Die API nennt hoechstens 3000 Dateien; ein groesserer PR geht voll.
           if [ "$(wc -l < liste.txt)" -ge 3000 ]; then : > liste.txt; fi
+          echo "$(wc -l < liste.txt) Dateien im PR:"
+          head -50 liste.txt
           bash .github/ci-umfang.sh liste.txt > umfang.txt || echo "schmal=false" > umfang.txt
           cat umfang.txt
           cat umfang.txt >> "$GITHUB_OUTPUT"
