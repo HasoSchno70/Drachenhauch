@@ -1,0 +1,136 @@
+' GTK 4 als eigenes Modul -- eine PROBE (docs/intern/entwurf-modul-gtk4.md)
+'
+' Was in GTK 4 anders ist als im Modul gtk fuer GTK 3 (examples/224):
+'   Menues      ein Modell mit Aktionen; GTK4_MENU_ITEM$ liefert den Namen
+'               der Aktion ("dh.a0"), Kuerzel wie "<Control>n"
+'   Dialoge     warten nicht: GTK4_MESSAGE meldet die Antwort spaeter als
+'               Signal "response", GTK4_RESULT$(tag) liest sie; GTK4_MESSAGE$
+'               baut das Warten nach (hier mit einer Frist)
+'   Glade       eine Oberflaeche mit <signal handler="x"> laedt GTK 4 nur mit
+'               einem Scope -- das Modul nimmt die Signale vorher heraus und
+'               verbindet sie selbst (Kennwort = Handler)
+'   raylib      GDK 4 macht seinen OpenGL-Kontext aktuell; das Modul stellt
+'               den von raylib danach wieder her (--schleife zeigt es)
+'
+'   dhrt run 225_gtk4_probe.dh                 von Hand bedienen
+'   dhrt run 225_gtk4_probe.dh -- --probe      bedient sich selbst und endet
+'   dhrt run 225_gtk4_probe.dh -- --schleife   mit einem raylib-Fenster daneben
+'
+' Vorher das Modul neben dieses Programm legen (cd rust/module/gtk4 &&
+' cargo build --release, dann gtk4.dll / libgtk4.so hierher). GTK 4: unter
+' Linux das Paket libgtk-4-1, unter Windows der Ordner bin eines GTK-4-Baus
+' (gvsbuild) in DHRT_GTK4_PATH.
+
+IMPORT "gtk4"
+
+DIM probe AS BOOLEAN = FALSE
+DIM eigeneSchleife AS BOOLEAN = FALSE
+DIM i AS INTEGER
+FOR i = 0 TO ARGC() - 1
+    IF ARG$(i) = "--probe" THEN probe = TRUE
+    IF ARG$(i) = "--schleife" THEN eigeneSchleife = TRUE
+NEXT
+
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "GTK 4 ist da, findet aber keinen Bildschirm."
+        END
+    END IF
+CATCH fehler
+    PRINT fehler
+    END
+END TRY
+PRINT "GTK "; GTK4_VERSION$()
+
+' --- Fenster mit Menue ------------------------------------------------------
+DIM fenster AS GTK4WIDGET = GTK4_WINDOW("GTK 4 aus Drachenhauch", 420, 240)
+DIM spalte AS GTK4WIDGET = GTK4_BOX()
+GTK4_ADD(fenster, spalte)
+DIM leiste AS GTK4WIDGET = GTK4_MENUBAR(fenster)
+GTK4_ADD(spalte, leiste)
+DIM datei AS GTK4WIDGET = GTK4_MENU(leiste, "_Datei")
+DIM aktionFrage AS STRING = GTK4_MENU_ITEM$(datei, "_Fragen …", "fragen", "<Control>f")
+GTK4_MENU_ITEM$(datei, "Ö_ffnen …", "oeffnen", "<Control>o")
+GTK4_MENU_ITEM$(datei, "_Beenden", "beenden", "<Control>q")
+
+' --- der Inhalt kommt als Oberflaeche im Format von Glade/Cambalache ----------
+CONST OBERFLAECHE = "<interface><object class='GtkBox' id='inhalt'>" + _
+    "<property name='orientation'>vertical</property><property name='spacing'>6</property>" + _
+    "<child><object class='GtkLabel' id='status'><property name='label'>Bereit.</property></object></child>" + _
+    "<child><object class='GtkEntry' id='name'><property name='text'>Drache</property>" + _
+    "<signal name='activate' handler='gruessen'/></object></child>" + _
+    "<child><object class='GtkButton'><property name='label'>_Grüßen</property>" + _
+    "<property name='use-underline'>True</property><signal name='clicked' handler='gruessen'/></object></child>" + _
+    "</object></interface>"
+DIM inhalt AS GTK4WIDGET = GTK4_BUILDER_WIDGET(OBERFLAECHE, "inhalt")
+GTK4_ADD(spalte, inhalt, TRUE)
+DIM status AS GTK4WIDGET = GTK4_BUILDER_WIDGET(OBERFLAECHE, "status")
+DIM name AS GTK4WIDGET = GTK4_BUILDER_WIDGET(OBERFLAECHE, "name")
+GTK4_SHOW(fenster)
+
+DIM schritt AS INTEGER = 0
+
+' Jedes Signal: Kennwort (tag) und Name des Signals.
+FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "gruessen"
+            GTK4_SET_TEXT(status, "Hallo, " + GTK4_GET_TEXT$(name) + "!")
+        CASE "fragen"
+            GTK4_MESSAGE(fenster, "Weiter so?", "frage")     ' kehrt sofort zurueck
+            GTK4_SET_TEXT(status, "Gefragt ...")
+        CASE "frage"                                         ' die Antwort
+            GTK4_SET_TEXT(status, "Antwort: [" + GTK4_RESULT$("frage") + "]")
+        CASE "oeffnen"
+            GTK4_FILE_OPEN(fenster, "Datei öffnen", "datei")
+        CASE "datei"
+            GTK4_SET_TEXT(status, "Datei: [" + GTK4_RESULT$("datei") + "]")
+        CASE "beenden"
+            GTK4_FREE(fenster)
+        CASE "probe"
+            probeSchritt()
+    END SELECT
+    RETURN FALSE
+END FUNCTION
+
+' --probe: alles ohne Eingabe; Dialoge werden im Programm abgebrochen.
+SUB probeSchritt()
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            GTK4_SET_TEXT(name, "Funke")
+            GTK4_ACTION(fenster, aktionFrage)               ' wie Strg+F
+        CASE 2
+            PRINT "abgebrochen: "; GTK4_DIALOG_CANCEL("frage")
+        CASE 3
+            PRINT GTK4_GET_TEXT$(status)
+            PRINT "wartend: ["; GTK4_MESSAGE$(fenster, "Kurz warten?", 300); "]"
+        CASE 4
+            beiSignal("gruessen", "clicked")
+            PRINT GTK4_GET_TEXT$(status)
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK4_TIMEOUT(250, "probe")
+END SUB
+
+IF probe THEN GTK4_TIMEOUT(400, "probe")
+
+IF NOT eigeneSchleife THEN
+    GTK4_MAIN(beiSignal)
+ELSE
+    SCREEN(360, 160, "raylib neben GTK 4")
+    DIM bilder AS INTEGER = 0
+    WHILE GTK4_WINDOW_COUNT() > 0 AND NOT QUITREQUESTED()
+        GTK4_ITERATE()
+        WHILE MODULE_EVENT_NEXT("gtk4")
+            beiSignal(MODULE_EVENT_DATA$(), MODULE_EVENT_KIND$())
+        WEND
+        bilder = bilder + 1
+        CLS(&H00A040)
+        BOX(110, 40, 250, 120, &HC03020)
+        TEXT(12, 12, "Bild " + STR$(bilder), &HFFFFFF)
+        FLIP()
+    WEND
+    PRINT "raylib lief weiter: "; bilder > 10
+END IF
+PRINT "Ende."
