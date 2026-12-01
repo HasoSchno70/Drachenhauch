@@ -103,6 +103,8 @@ pub(crate) struct Teil {
     x: f64,
     /// Nach rechts gerückt, weil eine andere Stimme zu nah ist.
     verschub: f64,
+    /// Eine Pause, die einer anderen Stimme ausweicht (ganze Linienabstände).
+    pause_dy: f64,
     system: usize,
     hals_ende: f64,
     /// Breiten der Spalten der Vorzeichen, die erste am Akkord.
@@ -114,7 +116,7 @@ fn y_von(p: i32) -> f64 { 4.0 - p as f64 / 2.0 }
 impl Teil {
     fn neu(start: i64, dauer: i64, wert: i64, punkte: u8, koepfe: Vec<TKopf>, e: &Element, stimme: usize, ganztakt: bool) -> Teil {
         Teil { start, dauer, wert, punkte, koepfe, staerke: None, ganztakt, stimme, tuole: e.tuole, unsichtbar: e.unsichtbar,
-               naechster: None, mehr: false, hals_oben: false, gruppe: None, x: 0.0, verschub: 0.0, system: 0,
+               naechster: None, mehr: false, hals_oben: false, gruppe: None, x: 0.0, verschub: 0.0, pause_dy: 0.0, system: 0,
                hals_ende: 0.0, vz_breiten: vec![] }
     }
     pub fn pause(&self) -> bool { self.koepfe.is_empty() }
@@ -169,7 +171,7 @@ impl Teil {
         };
         let schub = if !self.mehr { 0.0 } else if self.wert >= GANZE / 2 { 1.0 } else { 2.0 };
         let dy = if self.stimme % 2 == 0 { -schub } else { schub };
-        (g, y + dy, b)
+        (g, y + dy + self.pause_dy, b)
     }
 }
 
@@ -606,6 +608,33 @@ fn ausweichen(teile: &mut [Teil], spalte: &[usize]) {
     }
 }
 
+/// Eine Pause in einer Spalte mit Noten der anderen Stimme: die untere
+/// Stimme rückt hinunter, die obere hinauf, in ganzen Linienabständen, bis
+/// ein halber Abstand Luft ist.
+fn pausen_ausweichen(teile: &mut [Teil], spalte: &[usize]) {
+    for &k in spalte {
+        let t = &teile[k];
+        if !t.pause() || !t.mehr || !t.sichtbar() { continue; }
+        let unten = t.stimme % 2 == 1;
+        let andere: Vec<usize> = spalte.iter().copied()
+            .filter(|&i| i != k && !teile[i].pause() && teile[i].sichtbar() && (teile[i].stimme % 2 == 1) != unten).collect();
+        if andere.is_empty() { continue; }
+        let (g, y, b) = t.pausen_glyphe();
+        let oben_kante = y - (g.oben - b) / S;
+        let unten_kante = y + (b - g.unten) / S;
+        let mut dy = 0.0;
+        if unten {
+            // die tiefste Note der oberen Stimme, ihr Kopf reicht 0.5 hinab
+            let grenze = andere.iter().map(|&i| y_von(teile[i].p_unten()) + 0.5).fold(f64::MIN, f64::max) + 0.5;
+            while oben_kante + dy < grenze { dy += 1.0; }
+        } else {
+            let grenze = andere.iter().map(|&i| y_von(teile[i].p_oben()) - 0.5).fold(f64::MAX, f64::min) - 0.5;
+            while unten_kante + dy > grenze { dy -= 1.0; }
+        }
+        teile[k].pause_dy = dy;
+    }
+}
+
 /// Der Bogen eines Kopfs: nach unten gewölbt (+1) oder nach oben (-1). Eine
 /// einzelne Note gegen den Hals, im Akkord die untere Hälfte nach unten;
 /// mehrstimmig immer vom anderen Stimmenpaar weg.
@@ -671,6 +700,7 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
         } else {
             for j in 0..spalten.len() {
                 ausweichen(&mut teile, &spalten[j].teile);
+                pausen_ausweichen(&mut teile, &spalten[j].teile);
                 let naechste = spalten.get(j + 1).map(|s| s.start).unwrap_or(takt_start + tl);
                 let s = &mut spalten[j];
                 s.dehnbar = abstand(naechste - s.start);
@@ -1279,6 +1309,20 @@ mod tests {
         let c5 = t.iter().find(|t| t.start == PPQ * 2 && t.stimme == 0).unwrap();
         assert!(!c5.mehr && !c5.hals_oben);
         assert!(t.iter().any(|t| t.unsichtbar));
+    }
+
+    #[test]
+    fn pause_weicht_der_anderen_stimme_aus() {
+        // Die Viertelpause der unteren Stimme (sonst Mitte bei y = 4) neben
+        // einem d4 der oberen (y = 4.5): sie rueckt weiter hinunter.
+        let s = stueck("time=2/4 d4/4 c5/4 | voice=2 r/4 c4/4 |");
+        let z = setzen(&s, 60.0);
+        let frei = setzen(&stueck("time=2/4 c5/4 c5/4 | voice=2 r/4 c4/4 |"), 60.0);
+        let pause_y = |z: &Satz| z.glyphen.iter().find(|g| g[0] as u32 == 0x1D13D).map(|g| g[2]).unwrap();
+        let oben = |z: &Satz| z.linien.iter().filter(|l| l[4] == LINIE).map(|l| l[1]).fold(f64::MAX, f64::min);
+        let ausgewichen = pause_y(&z) - oben(&z);
+        let normal = pause_y(&frei) - oben(&frei);
+        assert!(ausgewichen >= normal + 1.0 - 1e-9, "{} {}", ausgewichen, normal);
     }
 
     #[test]
