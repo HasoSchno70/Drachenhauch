@@ -320,6 +320,14 @@ the same order grid takes -- also a pure computing module. Its manual is
 [Generating maps: the mapgen module](modul-mapgen.md); every version
 attaches it to its release as `drachenhauch-modul-mapgen.zip`.
 
+## The module wfc
+
+Tile synthesis is in [`rust/module/wfc`](../../rust/module/wfc/README.md):
+maps from tiles that fit their neighbours -- by edges (roads, rivers,
+walls) or learned from a small sample, in the same order as grid and
+mapgen. Its manual is [Tile synthesis: the wfc module](modul-wfc.md);
+every version attaches it to its release as `drachenhauch-modul-wfc.zip`.
+
 ## The module score
 
 Music engraving in

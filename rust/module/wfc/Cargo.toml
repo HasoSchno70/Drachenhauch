@@ -1,0 +1,21 @@
+[package]
+name = "wfc"
+version = "1.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Tile synthesis (wave function collapse) for Drachenhauch: tiles with edges or patterns from a sample, square cells in index order (a module of its own, docs/eigene-module.md)."
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+# Kein Teil eines fremden Workspace: das Modul baut fuer sich.
+[workspace]
+
+[dependencies]
+drachenhauch_modul = { path = "../../drachenhauch_modul" }
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true

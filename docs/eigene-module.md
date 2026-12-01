@@ -320,6 +320,15 @@ in derselben Folge, die grid nimmt -- ebenfalls ein reines Rechenmodul.
 Das Handbuch dazu ist [Karten erzeugen: das Modul mapgen](modul-mapgen.md);
 jede Fassung hängt es als `drachenhauch-modul-mapgen.zip` an ihr Release.
 
+## Das Modul wfc
+
+Kachelsynthese liegt in
+[`rust/module/wfc`](../rust/module/wfc/README.md): Karten aus Kacheln, die
+zu ihren Nachbarn passen -- nach Kanten (Straßen, Flüsse, Mauern) oder
+gelernt aus einem kleinen Beispiel, in derselben Folge wie grid und mapgen.
+Das Handbuch dazu ist [Kachelsynthese: das Modul wfc](modul-wfc.md); jede
+Fassung hängt es als `drachenhauch-modul-wfc.zip` an ihr Release.
+
 ## Das Modul score
 
 Ein Notensatz in
