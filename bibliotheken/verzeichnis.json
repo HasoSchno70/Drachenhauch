@@ -45,6 +45,14 @@
       "description": "map generation: islands, caves, regions, rivers and places from one seed (a module of its own in Rust)",
       "stichworte": ["mapgen", "karte", "map", "rauschen", "noise", "perlin", "insel", "island", "höhle", "cave", "fluss", "river", "provinz", "prozedural", "procedural", "strategie", "strategy", "spiel", "game", "modul", "module"],
       "dhrt": ">= 2026.56"
+    },
+    {
+      "name": "wfc",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.57/drachenhauch-modul-wfc.zip",
+      "beschreibung": "Kachelsynthese (Wave Function Collapse): Karten aus Kacheln mit Kanten oder gelernt aus einem Beispiel (eigenes Modul in Rust)",
+      "description": "tile synthesis (wave function collapse): maps from tiles with edges or learned from a sample (a module of its own in Rust)",
+      "stichworte": ["wfc", "kachel", "tile", "tiles", "kachelsynthese", "wave function collapse", "karte", "map", "level", "dungeon", "strasse", "road", "prozedural", "procedural", "spiel", "game", "modul", "module"],
+      "dhrt": ">= 2026.56"
     }
   ]
 }
