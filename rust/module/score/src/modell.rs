@@ -1,6 +1,6 @@
 //! Das Stück, wie der Mensch es eingibt: Kopf (Takt, Tonart, Schlüssel,
-//! Tempo) und eine Folge von Noten und Pausen. Takte, geteilte Noten,
-//! sichtbare Vorzeichen und Balken rechnet erst der Satz (`satz.rs`).
+//! Tempo) und eine Folge von Noten, Akkorden und Pausen. Takte, geteilte
+//! Noten, sichtbare Vorzeichen und Balken rechnet erst der Satz (`satz.rs`).
 
 /// Ticks je Viertel: teilbar bis zur Vierundsechzigstel samt zwei Punkten.
 pub const PPQ: i64 = 960;
@@ -23,11 +23,11 @@ impl Schluessel {
 
 /// Halbtöne der Stammtöne C D E F G A H über C.
 pub const STAMM: [i32; 7] = [0, 2, 4, 5, 7, 9, 11];
-const NAMEN: [char; 7] = ['c', 'd', 'e', 'f', 'g', 'a', 'b'];
+pub const NAMEN: [char; 7] = ['c', 'd', 'e', 'f', 'g', 'a', 'b'];
 
 /// Ein geschriebener Ton: Stufe (0 = C … 6 = H), Vorzeichen (-2 … 2),
-/// Oktave wie MIDI (C4 = 60). `aufloesung`: das Zeichen steht auch, wenn
-/// die Regeln es nicht verlangen.
+/// Oktave wie MIDI (C4 = 60). `aufloesung`: das Auflösungszeichen steht auch,
+/// wenn die Regeln es nicht verlangen (nur bei `alter` 0).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Ton {
     pub stufe: i32,
@@ -41,13 +41,19 @@ impl Ton {
     pub fn diatonisch(&self) -> i32 { self.oktave * 7 + self.stufe }
 }
 
+/// Ein Kopf einer Note oder eines Akkords, mit seinem Haltebogen zur
+/// nächsten Note (zum Kopf gleicher Höhe).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Kopf {
+    pub ton: Ton,
+    pub bogen: bool,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Element {
-    /// None = Pause.
-    pub ton: Option<Ton>,
+    /// Leer = Pause; einer = Note; mehrere = Akkord (aufsteigend).
+    pub koepfe: Vec<Kopf>,
     pub dauer: i64,
-    /// Haltebogen zur nächsten Note.
-    pub bogen: bool,
     /// Stärke ab hier (MIDI-Anschlag).
     pub staerke: Option<u8>,
 }
@@ -55,6 +61,7 @@ pub struct Element {
 pub const STAERKEN: [(&str, u8); 6] = [("pp", 33), ("p", 49), ("mp", 64), ("mf", 80), ("f", 96), ("ff", 112)];
 pub const STAERKE_VORGABE: u8 = 80;
 
+#[derive(Debug)]
 pub struct Stueck {
     pub zaehler: i64,
     pub nenner: i64,
@@ -67,6 +74,8 @@ pub struct Stueck {
     oktave: i32,
     dauer: i64,
     staerke: Option<u8>,
+    /// Ein Akkord, dessen `>` noch aussteht.
+    akkord: Option<Vec<Kopf>>,
 }
 
 /// Ein Fehler im Notentext oder bei einer Angabe -- in Worten für den Nutzer.
@@ -158,11 +167,42 @@ pub fn viertel(t: i64) -> String {
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
+/// Der Notentext in Wörter zerlegt: `|` und `<` stehen allein, ein `>`
+/// nimmt mit, was ohne Leerraum dahinter steht (`>/4.~`).
+fn woerter(zeile: &str) -> Vec<String> {
+    let mut aus = Vec::new();
+    let mut jetzt = String::new();
+    let mut nach_zu = false;
+    for c in zeile.chars() {
+        if c.is_whitespace() {
+            if !jetzt.is_empty() { aus.push(std::mem::take(&mut jetzt)); }
+            nach_zu = false;
+        } else if (c == '|' || c == '<') && !nach_zu {
+            if !jetzt.is_empty() { aus.push(std::mem::take(&mut jetzt)); }
+            aus.push(c.to_string());
+        } else if c == '>' {
+            if !jetzt.is_empty() { aus.push(std::mem::take(&mut jetzt)); }
+            jetzt.push(c);
+            nach_zu = true;
+        } else {
+            if nach_zu && (c == '|' || c == '<') {
+                aus.push(std::mem::take(&mut jetzt));
+                aus.push(c.to_string());
+                nach_zu = false;
+                continue;
+            }
+            jetzt.push(c);
+        }
+    }
+    if !jetzt.is_empty() { aus.push(jetzt); }
+    aus
+}
+
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
             zaehler: 4, nenner: 4, tonart: 0, schluessel: Schluessel::Violin, tempo: 120.0,
-            elemente: Vec::new(), oktave: 4, dauer: PPQ, staerke: None,
+            elemente: Vec::new(), oktave: 4, dauer: PPQ, staerke: None, akkord: None,
         }
     }
 
@@ -191,10 +231,28 @@ impl Stueck {
         Ton { stufe, alter, oktave, aufloesung: false }
     }
 
-    pub fn hinzu(&mut self, ton: Option<Ton>, dauer: i64, bogen: bool) {
+    /// Ein Element anhängen; die Köpfe werden aufsteigend geordnet, ein Ton
+    /// zweimal im selben Akkord zählt einmal.
+    pub fn hinzu(&mut self, mut koepfe: Vec<Kopf>, dauer: i64) {
+        koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
+        koepfe.dedup_by_key(|k| k.ton.midi());
         let staerke = self.staerke.take();
-        self.elemente.push(Element { ton, dauer, bogen, staerke });
+        self.elemente.push(Element { koepfe, dauer, staerke });
     }
+
+    /// Ein Kopf mehr am letzten Element (`<chord/>` in MusicXML); `false`,
+    /// wenn davor keine Note steht.
+    pub fn zum_letzten(&mut self, k: Kopf) -> bool {
+        let Some(e) = self.elemente.last_mut() else { return false };
+        if e.koepfe.is_empty() { return false; }
+        e.koepfe.push(k);
+        e.koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
+        e.koepfe.dedup_by_key(|k| k.ton.midi());
+        true
+    }
+
+    /// Die Stärke für das nächste Element (MusicXML).
+    pub fn staerke_setzen(&mut self, s: u8) { self.staerke = Some(s); }
 
     /// Ticks aus Vierteln, mit der Prüfung, dass es sich schreiben lässt.
     pub fn ticks(beats: f64) -> Ergebnis<i64> {
@@ -212,15 +270,27 @@ impl Stueck {
     pub fn lesen(&mut self, text: &str) -> Ergebnis<()> {
         for zeile in text.lines() {
             let zeile = zeile.split('%').next().unwrap_or("");
-            let zeile = zeile.replace('|', " | ");
-            for wort in zeile.split_whitespace() {
-                self.wort(wort)?;
+            for wort in woerter(zeile) {
+                self.wort(&wort)?;
             }
+        }
+        if self.akkord.take().is_some() {
+            return Err("ein Akkord ist nicht geschlossen -- es fehlt '>'".into());
         }
         Ok(())
     }
 
     fn wort(&mut self, w: &str) -> Ergebnis<()> {
+        if self.akkord.is_some() {
+            return self.im_akkord(w);
+        }
+        if w == "<" {
+            self.akkord = Some(Vec::new());
+            return Ok(());
+        }
+        if w.starts_with('>') {
+            return Err(format!("'{}' ohne '<' davor", w));
+        }
         if let Some((k, v)) = w.split_once('=') {
             return self.kopf(k, v);
         }
@@ -242,22 +312,57 @@ impl Stueck {
         if w == "R" {
             let tl = self.takt_laenge();
             let rest = tl - self.laenge() % tl;
-            self.hinzu(None, rest, false);
+            self.hinzu(Vec::new(), rest);
             return Ok(());
         }
         let z: Vec<char> = w.chars().collect();
-        let erstes = z[0].to_ascii_lowercase();
-        let pause = erstes == 'r';
-        let stufe = match erstes {
-            'r' => -1,
+        if z[0].to_ascii_lowercase() == 'r' {
+            let (d, bogen) = self.dauer_lesen(w, &z, 1)?;
+            if bogen { return Err(format!("'{}': eine Pause hat keinen Haltebogen", w)); }
+            self.hinzu(Vec::new(), d);
+            return Ok(());
+        }
+        let (ton, i) = self.ton_lesen(w, &z)?;
+        let (d, bogen) = self.dauer_lesen(w, &z, i)?;
+        self.hinzu(vec![Kopf { ton, bogen }], d);
+        Ok(())
+    }
+
+    /// Ein Wort zwischen `<` und `>`: ein Ton (mit `~`), oder das Ende.
+    fn im_akkord(&mut self, w: &str) -> Ergebnis<()> {
+        let z: Vec<char> = w.chars().collect();
+        if z[0] == '>' {
+            let koepfe = self.akkord.take().unwrap();
+            if koepfe.is_empty() { return Err("ein leerer Akkord '<>'".into()); }
+            let (d, bogen) = self.dauer_lesen(w, &z, 1)?;
+            let koepfe = koepfe.into_iter().map(|k| Kopf { ton: k.ton, bogen: k.bogen || bogen }).collect();
+            self.hinzu(koepfe, d);
+            return Ok(());
+        }
+        if w == "<" || w == "|" || w.contains('=') || w.starts_with('!') || z[0].to_ascii_lowercase() == 'r' {
+            return Err(format!("'{}' im Akkord -- dort stehen nur Toene, dann '>' mit der Dauer", w));
+        }
+        let (ton, mut i) = self.ton_lesen(w, &z)?;
+        let mut bogen = false;
+        if i < z.len() && z[i] == '~' { bogen = true; i += 1; }
+        if i < z.len() {
+            return Err(format!("'{}': unerwartet '{}' -- die Dauer steht hinter '>'", w, z[i..].iter().collect::<String>()));
+        }
+        self.akkord.as_mut().unwrap().push(Kopf { ton, bogen });
+        Ok(())
+    }
+
+    /// Tonname, Vorzeichen, Oktave; liefert die Stelle dahinter.
+    fn ton_lesen(&mut self, w: &str, z: &[char]) -> Ergebnis<(Ton, usize)> {
+        let stufe = match z[0].to_ascii_lowercase() {
             'h' => 6,
             c => NAMEN.iter().position(|&n| n == c).map(|p| p as i32)
-                .ok_or_else(|| format!("'{}' ist weder Note noch Pause -- erwartet etwa c4/4, r/8 oder |", w))?,
+                .ok_or_else(|| format!("'{}' ist weder Note noch Pause -- erwartet etwa c4/4, r/8, <c4 e g>/2 oder |", w))?,
         };
         let mut i = 1;
         let mut alter = 0;
         let mut aufloesung = false;
-        while !pause && i < z.len() && matches!(z[i], '#' | 'b' | 'n') {
+        while i < z.len() && matches!(z[i], '#' | 'b' | 'n') {
             match z[i] { '#' => alter += 1, 'b' => alter -= 1, _ => aufloesung = true }
             i += 1;
         }
@@ -270,11 +375,19 @@ impl Stueck {
         let anfang = i;
         while i < z.len() && z[i].is_ascii_digit() { i += 1; }
         if i > anfang {
-            if pause { return Err(format!("'{}': eine Pause hat keine Oktave", w)); }
             let o: i32 = z[anfang..i].iter().collect::<String>().parse().unwrap_or(99);
             if o > 9 { return Err(format!("'{}': Oktave {} -- erwartet 0 bis 9", w, o)); }
             self.oktave = o;
         }
+        let ton = Ton { stufe, alter, oktave: self.oktave, aufloesung };
+        if !(0..=127).contains(&ton.midi()) {
+            return Err(format!("'{}' liegt ausserhalb von MIDI 0 bis 127", w));
+        }
+        Ok((ton, i))
+    }
+
+    /// `/n`, Punkte, `~` ab der Stelle `i`; danach muss das Wort zu Ende sein.
+    fn dauer_lesen(&mut self, w: &str, z: &[char], mut i: usize) -> Ergebnis<(i64, bool)> {
         if i < z.len() && z[i] == '/' {
             i += 1;
             let a = i;
@@ -286,9 +399,9 @@ impl Stueck {
             }
             self.dauer = GANZE / n;
         }
-        let mut grund = self.dauer;
         // Punkte gelten nur fuer diese Note; die naechste ohne Dauer nimmt
         // wieder den Grundwert.
+        let mut grund = self.dauer;
         let mut d = grund;
         let mut punkte = 0;
         while i < z.len() && z[i] == '.' {
@@ -302,21 +415,16 @@ impl Stueck {
         }
         let mut bogen = false;
         if i < z.len() && z[i] == '~' {
-            if pause { return Err(format!("'{}': eine Pause hat keinen Haltebogen", w)); }
             bogen = true;
             i += 1;
         }
         if i < z.len() {
+            if z[0].to_ascii_lowercase() == 'r' && i == 1 && z[i].is_ascii_digit() {
+                return Err(format!("'{}': eine Pause hat keine Oktave", w));
+            }
             return Err(format!("'{}': unerwartet '{}'", w, z[i..].iter().collect::<String>()));
         }
-        let ton = if pause { None } else { Some(Ton { stufe, alter, oktave: self.oktave, aufloesung }) };
-        if let Some(t) = ton {
-            if !(0..=127).contains(&t.midi()) {
-                return Err(format!("'{}' liegt ausserhalb von MIDI 0 bis 127", w));
-            }
-        }
-        self.hinzu(ton, d, bogen);
-        Ok(())
+        Ok((d, bogen))
     }
 
     fn kopf(&mut self, k: &str, v: &str) -> Ergebnis<()> {
@@ -328,11 +436,7 @@ impl Stueck {
                 let (a, b) = v.split_once('/').ok_or_else(|| format!("time={} -- erwartet etwa time=3/4", v))?;
                 let a: i64 = a.parse().map_err(|_| format!("time={} -- erwartet etwa time=3/4", v))?;
                 let b: i64 = b.parse().map_err(|_| format!("time={} -- erwartet etwa time=3/4", v))?;
-                if !(1..=32).contains(&a) || ![1, 2, 4, 8, 16, 32].contains(&b) {
-                    return Err(format!("time={} -- Zaehler 1 bis 32, Nenner 1, 2, 4, 8, 16 oder 32", v));
-                }
-                self.zaehler = a;
-                self.nenner = b;
+                self.takt_setzen(a, b)?;
             }
             "key" => self.tonart = tonart_lesen(v)?,
             "clef" => {
@@ -345,13 +449,27 @@ impl Stueck {
             }
             "tempo" => {
                 let t: f64 = v.parse().map_err(|_| format!("tempo={} -- erwartet eine Zahl", v))?;
-                if !(10.0..=1000.0).contains(&t) {
-                    return Err(format!("tempo={} -- erwartet 10 bis 1000 Viertel je Minute", v));
-                }
-                self.tempo = t;
+                self.tempo_setzen(t)?;
             }
             _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef oder tempo", k)),
         }
+        Ok(())
+    }
+
+    pub fn takt_setzen(&mut self, a: i64, b: i64) -> Ergebnis<()> {
+        if !(1..=32).contains(&a) || ![1, 2, 4, 8, 16, 32].contains(&b) {
+            return Err(format!("Taktart {}/{} -- Zaehler 1 bis 32, Nenner 1, 2, 4, 8, 16 oder 32", a, b));
+        }
+        self.zaehler = a;
+        self.nenner = b;
+        Ok(())
+    }
+
+    pub fn tempo_setzen(&mut self, t: f64) -> Ergebnis<()> {
+        if !(10.0..=1000.0).contains(&t) {
+            return Err(format!("Tempo {} -- erwartet 10 bis 1000 Viertel je Minute", zahl(t)));
+        }
+        self.tempo = t;
         Ok(())
     }
 
@@ -363,6 +481,14 @@ impl Stueck {
         let tl = self.takt_laenge();
         let mut pos = 0;
         let mut zeile = String::new();
+        let ton_text = |ton: &Ton| {
+            let mut s = String::new();
+            s.push(NAMEN[ton.stufe as usize]);
+            match ton.alter { -2 => s.push_str("bb"), -1 => s.push('b'), 1 => s.push('#'), 2 => s.push_str("##"), _ => {} }
+            if ton.aufloesung && ton.alter == 0 { s.push('n'); }
+            s.push_str(&ton.oktave.to_string());
+            s
+        };
         for e in &self.elemente {
             if let Some(s) = e.staerke {
                 let n = STAERKEN.iter().find(|(_, v)| *v == s).map(|(n, _)| *n).unwrap_or("mf");
@@ -370,19 +496,29 @@ impl Stueck {
             }
             let teile = zerlegen(e.dauer);
             for (k, (w, punkte, _)) in teile.iter().enumerate() {
+                let letztes = k + 1 == teile.len();
+                let mut dauer = format!("/{}", GANZE / w);
+                for _ in 0..*punkte { dauer.push('.'); }
                 zeile.push(' ');
-                match e.ton {
-                    None => zeile.push('r'),
-                    Some(ton) => {
-                        zeile.push(NAMEN[ton.stufe as usize]);
-                        match ton.alter { -2 => zeile.push_str("bb"), -1 => zeile.push('b'), 1 => zeile.push('#'), 2 => zeile.push_str("##"), _ => {} }
-                        if ton.aufloesung { zeile.push('n'); }
-                        zeile.push_str(&ton.oktave.to_string());
+                match e.koepfe.len() {
+                    0 => { zeile.push('r'); zeile.push_str(&dauer); }
+                    1 => {
+                        zeile.push_str(&ton_text(&e.koepfe[0].ton));
+                        zeile.push_str(&dauer);
+                        if !letztes || e.koepfe[0].bogen { zeile.push('~'); }
+                    }
+                    _ => {
+                        // Alle gebunden: ein `~` hinter dem Akkord, sonst je Ton.
+                        let alle = !letztes || e.koepfe.iter().all(|k| k.bogen);
+                        let toene: Vec<String> = e.koepfe.iter().map(|k| {
+                            let mut s = ton_text(&k.ton);
+                            if !alle && k.bogen { s.push('~'); }
+                            s
+                        }).collect();
+                        zeile.push_str(&format!("<{}>{}", toene.join(" "), dauer));
+                        if alle { zeile.push('~'); }
                     }
                 }
-                zeile.push_str(&format!("/{}", GANZE / w));
-                for _ in 0..*punkte { zeile.push('.'); }
-                if e.ton.is_some() && (k + 1 < teile.len() || e.bogen) { zeile.push('~'); }
             }
             pos += e.dauer;
             if pos % tl == 0 {
@@ -403,28 +539,30 @@ impl Stueck {
     }
 
     /// Was erklingt: (Schlag, Dauer in Vierteln, MIDI-Ton, Stärke, Stimme);
-    /// übergebundene Noten gleicher Höhe sind eine.
+    /// übergebundene Töne gleicher Höhe sind einer, ein Akkord gibt je Ton
+    /// ein Ereignis.
     pub fn ereignisse(&self) -> Vec<[f64; 5]> {
         let mut aus: Vec<[f64; 5]> = Vec::new();
         let mut pos = 0i64;
         let mut staerke = STAERKE_VORGABE;
-        let mut gebunden: Option<(usize, i32)> = None;
+        // Ton -> Ereignis, das ein Haltebogen fortsetzt.
+        let mut gebunden: Vec<(i32, usize)> = Vec::new();
+        let beats = |t: i64| t as f64 / PPQ as f64;
         for e in &self.elemente {
             if let Some(s) = e.staerke { staerke = s; }
-            let beats = |t: i64| t as f64 / PPQ as f64;
-            match e.ton {
-                Some(ton) => {
-                    let m = ton.midi();
-                    match gebunden {
-                        Some((i, vorher)) if vorher == m => aus[i][1] += beats(e.dauer),
-                        _ => aus.push([beats(pos), beats(e.dauer), m as f64, staerke as f64, 0.0]),
-                    }
-                    gebunden = if e.bogen { Some((aus.len() - 1, m)) } else { None };
-                }
-                None => gebunden = None,
+            let mut neu_gebunden = Vec::new();
+            for k in &e.koepfe {
+                let m = k.ton.midi();
+                let i = match gebunden.iter().find(|(t, _)| *t == m) {
+                    Some(&(_, i)) => { aus[i][1] += beats(e.dauer); i }
+                    None => { aus.push([beats(pos), beats(e.dauer), m as f64, staerke as f64, 0.0]); aus.len() - 1 }
+                };
+                if k.bogen { neu_gebunden.push((m, i)); }
             }
+            gebunden = neu_gebunden;
             pos += e.dauer;
         }
+        aus.sort_by(|a, b| a[0].partial_cmp(&b[0]).unwrap().then(a[2].partial_cmp(&b[2]).unwrap()));
         aus
     }
 }
@@ -443,6 +581,8 @@ mod tests {
         s.lesen(t).unwrap();
         s
     }
+
+    fn midi(e: &Element) -> Vec<i32> { e.koepfe.iter().map(|k| k.ton.midi()).collect() }
 
     #[test]
     fn tonarten() {
@@ -468,17 +608,36 @@ mod tests {
         assert_eq!((s.zaehler, s.nenner, s.tonart), (3, 4, 1));
         let e = &s.elemente;
         assert_eq!(e.len(), 8);
-        assert_eq!(e[0].ton.unwrap().midi(), 60);
+        assert_eq!(midi(&e[0]), vec![60]);
         assert_eq!(e[1].dauer, PPQ);           // die Dauer gilt weiter
         assert_eq!(e[2].dauer, PPQ * 3 / 4);   // punktierte Achtel
-        assert_eq!(e[3].ton.unwrap().midi(), 78);
+        assert_eq!(midi(&e[3]), vec![78]);
         assert_eq!(e[3].dauer, PPQ / 4);
-        assert_eq!(e[4].ton.unwrap().midi(), 58);
-        assert!(e[4].bogen);
-        assert_eq!(e[5].ton.unwrap().midi(), 59); // Oktave gilt weiter
-        assert_eq!(e[6].ton, None);
-        assert_eq!(e[7].ton.unwrap().midi(), 69);
-        assert_eq!(e[7].ton.unwrap().stufe, 4);
+        assert_eq!(midi(&e[4]), vec![58]);
+        assert!(e[4].koepfe[0].bogen);
+        assert_eq!(midi(&e[5]), vec![59]); // Oktave gilt weiter
+        assert!(e[6].koepfe.is_empty());
+        assert_eq!(midi(&e[7]), vec![69]);
+        assert_eq!(e[7].koepfe[0].ton.stufe, 4);
+    }
+
+    #[test]
+    fn akkorde_lesen() {
+        let s = stueck("<c4 e g>/2 <g3 b d4~ f>/4.~ <d4 g3 b f4>/8 |<c4 e>");
+        let e = &s.elemente;
+        assert_eq!(e.len(), 4);
+        assert_eq!(midi(&e[0]), vec![60, 64, 67]);
+        assert_eq!(e[0].dauer, 2 * PPQ);
+        // aufsteigend geordnet; ~ hinter > bindet alle, ~ am Ton nur ihn
+        assert_eq!(midi(&e[1]), vec![55, 59, 62, 65]);
+        assert!(e[1].koepfe.iter().all(|k| k.bogen));
+        assert_eq!(midi(&e[2]), vec![55, 59, 62, 65]);
+        assert!(e[2].koepfe.iter().all(|k| !k.bogen));
+        // ohne Dauer: die letzte (Achtel), Taktstrich direkt am Akkord
+        assert_eq!(e[3].dauer, PPQ / 2);
+        let s = stueck("<c4 e~ g>/4");
+        let b: Vec<bool> = s.elemente[0].koepfe.iter().map(|k| k.bogen).collect();
+        assert_eq!(b, vec![false, true, false]);
     }
 
     #[test]
@@ -489,8 +648,14 @@ mod tests {
         assert!(Stueck::neu().lesen("c4/3").unwrap_err().contains("Dauer /3"));
         assert!(Stueck::neu().lesen("c4 time=3/4").unwrap_err().contains("nur vor der ersten Note"));
         assert!(Stueck::neu().lesen("r~").unwrap_err().contains("keinen Haltebogen"));
+        assert!(Stueck::neu().lesen("r4").unwrap_err().contains("keine Oktave"));
         assert!(Stueck::neu().lesen("!fff").unwrap_err().contains("Staerke"));
         assert!(Stueck::neu().lesen("c#n4").unwrap_err().contains("Aufloesung"));
+        assert!(Stueck::neu().lesen("<c4 e").unwrap_err().contains("nicht geschlossen"));
+        assert!(Stueck::neu().lesen("<c4/4 e>").unwrap_err().contains("hinter '>'"));
+        assert!(Stueck::neu().lesen("<c4 r>").unwrap_err().contains("im Akkord"));
+        assert!(Stueck::neu().lesen("<>").unwrap_err().contains("leerer Akkord"));
+        assert!(Stueck::neu().lesen("c4 >/4").unwrap_err().contains("ohne '<'"));
     }
 
     #[test]
@@ -529,9 +694,10 @@ mod tests {
 
     #[test]
     fn rundweg_als_text() {
-        let s = stueck("time=6/8 key=Eb clef=bass tempo=72.5 !p c3/8. d/16 e/8 f/4.~ | f/2. | eb3/4 R");
+        let s = stueck("time=6/8 key=Eb clef=bass tempo=72.5 !p c3/8. d/16 e/8 f/4.~ | f/2. | eb3/4 R | <c3 e g~>/4. <g3 c4>/4. |");
         let t = s.text();
         assert!(t.starts_with("time=6/8 key=Eb clef=bass tempo=72.5\n"), "{}", t);
+        assert!(t.contains("<c3 e3 g3~>/4. <g3 c4>/4. |"), "{}", t);
         let mut zurueck = Stueck::neu();
         zurueck.lesen(&t).unwrap();
         assert_eq!(zurueck.elemente, s.elemente);
@@ -547,6 +713,19 @@ mod tests {
             [1.5, 0.5, 62.0, 80.0, 0.0],
             [3.0, 1.0, 64.0, 96.0, 0.0],
             [4.0, 1.0, 65.0, 96.0, 0.0],
+        ]);
+    }
+
+    #[test]
+    fn ereignisse_von_akkorden() {
+        // c und g gebunden in den naechsten Akkord, e nicht; e4 dort neu.
+        let s = stueck("<c4~ e g~>/4 <c4 e g>/4");
+        let e = s.ereignisse();
+        assert_eq!(e, vec![
+            [0.0, 2.0, 60.0, 80.0, 0.0],
+            [0.0, 1.0, 64.0, 80.0, 0.0],
+            [0.0, 2.0, 67.0, 80.0, 0.0],
+            [1.0, 1.0, 64.0, 80.0, 0.0],
         ]);
     }
 }
