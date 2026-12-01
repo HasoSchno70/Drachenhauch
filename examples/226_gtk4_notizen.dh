@@ -1,0 +1,212 @@
+' GTK 4 als eigenes Modul: eine kleine Anwendung
+'
+' Dieselben Notizen wie examples/224_gtk_notizen.dh (GTK 3), mit dem Modul
+' gtk4: Menue mit Tastenkuerzeln, Textbereich, Dateiwahl, Rueckfrage beim
+' Beenden; das Formular "Einstellungen" kommt als Oberflaeche im Format von
+' Cambalache (GTK4_BUILDER), seine Signale tragen den Namen des Handlers als
+' Kennwort. Die Rueckfrage und das Oeffnen warten nicht (die Antwort kommt
+' als Signal "response"), das Speichern wartet (GTK4_FILE_SAVE$).
+'
+'   dhrt run 226_gtk4_notizen.dh
+'   dhrt run 226_gtk4_notizen.dh -- --probe     bedient sich selbst und endet
+'
+' Vorher das Modul neben dieses Programm legen (rust/module/gtk4, siehe
+' examples/225_gtk4_modul.dh). Die Dialoge brauchen GTK 4.10.
+
+IMPORT "gtk4"
+
+DIM probe AS BOOLEAN = FALSE
+IF ARGC() > 0 THEN probe = (ARG$(0) = "--probe")
+
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "GTK 4 ist da, findet aber keinen Bildschirm."
+        END
+    END IF
+CATCH e
+    PRINT e
+    END
+END TRY
+
+GTK4_CSS(!"textview { font-family: monospace; font-size: 12pt; }\n.status { color: #2a7ab0; }")
+
+' --- Hauptfenster -------------------------------------------------------
+DIM fenster AS GTK4WIDGET = GTK4_WINDOW("Notizen", 560, 380)
+DIM spalte AS GTK4WIDGET = GTK4_BOX(TRUE, 0)
+GTK4_ADD(fenster, spalte)
+' Ohne den Rand, den GTK4_ADD einem Fenster gibt: die Leiste reicht bis an
+' den Fensterrand.
+DIM seite AS STRING
+FOR EACH seite IN ["start", "end", "top", "bottom"]
+    GTK4_SET_PROPERTY(spalte, "margin-" + seite, 0)
+NEXT
+
+DIM leiste AS GTK4WIDGET = GTK4_MENUBAR(fenster)
+DIM datei AS GTK4WIDGET = GTK4_MENU(leiste, "_Datei")
+GTK4_MENU_ITEM(datei, "_Neu", "neu", "<Control>n")
+GTK4_MENU_ITEM(datei, "Ö_ffnen …", "oeffnen", "<Control>o")
+GTK4_MENU_ITEM(datei, "_Speichern unter …", "speichern", "<Control>s")
+GTK4_MENU_ITEM(datei, "-")
+GTK4_MENU_ITEM(datei, "_Beenden", "beenden", "<Control>q")
+DIM extras AS GTK4WIDGET = GTK4_MENU(leiste, "_Extras")
+GTK4_MENU_ITEM(extras, "_Einstellungen …", "einstellungen")
+GTK4_ADD(spalte, leiste)
+
+DIM roll AS GTK4WIDGET = GTK4_SCROLLED()
+DIM text AS GTK4WIDGET = GTK4_TEXTAREA()
+GTK4_SET_PROPERTY(text, "wrap-mode", "word")
+GTK4_SET_PROPERTY(text, "left-margin", 8)
+GTK4_ADD(roll, text)
+GTK4_ADD(spalte, roll, expand: TRUE)
+
+DIM status AS GTK4WIDGET = GTK4_LABEL("Bereit.")
+GTK4_SET_PROPERTY(status, "xalign", 0.0)
+GTK4_SET_PROPERTY(status, "margin-start", 4)
+GTK4_ADD_CLASS(status, "status")
+GTK4_ADD(spalte, status)
+GTK4_CONNECT(fenster, "close-request", "schliessen")
+GTK4_CONNECT(text, "changed", "getippt")
+GTK4_SHOW(fenster)
+
+' --- Einstellungen als Oberflaeche aus Cambalache --------------------------
+' hide-on-close: das Kreuz versteckt das Fenster nur, statt es zu zerstoeren.
+CONST EINSTELLUNGEN = "<interface>" + _
+    "<object class='GtkWindow' id='dialog'><property name='title'>Einstellungen</property>" + _
+    "<property name='hide-on-close'>True</property>" + _
+    "<child><object class='GtkGrid'><property name='row-spacing'>8</property><property name='column-spacing'>8</property>" + _
+    "<property name='margin-start'>12</property><property name='margin-end'>12</property>" + _
+    "<property name='margin-top'>12</property><property name='margin-bottom'>12</property>" + _
+    "<child><object class='GtkLabel'><property name='label'>Schriftgröße</property>" + _
+    "<layout><property name='column'>0</property><property name='row'>0</property></layout></object></child>" + _
+    "<child><object class='GtkSpinButton' id='groesse'><property name='adjustment'>anpassung</property>" + _
+    "<layout><property name='column'>1</property><property name='row'>0</property></layout></object></child>" + _
+    "<child><object class='GtkCheckButton' id='umbruch'><property name='label'>Zeilen umbrechen</property><property name='active'>True</property>" + _
+    "<signal name='toggled' handler='umbruch'/>" + _
+    "<layout><property name='column'>0</property><property name='row'>1</property><property name='column-span'>2</property></layout></object></child>" + _
+    "<child><object class='GtkButton' id='fertig'><property name='label'>Fertig</property><signal name='clicked' handler='einstellungen_fertig'/>" + _
+    "<layout><property name='column'>1</property><property name='row'>2</property></layout></object></child>" + _
+    "</object></child></object>" + _
+    "<object class='GtkAdjustment' id='anpassung'><property name='lower'>8</property><property name='upper'>32</property>" + _
+    "<property name='value'>12</property><property name='step-increment'>1</property></object>" + _
+    "</interface>"
+
+DIM ui AS GTK4BUILDER = GTK4_BUILDER(EINSTELLUNGEN)
+DIM dialog AS GTK4WIDGET = GTK4_BUILDER_GET(ui, "dialog")
+DIM groesse AS GTK4WIDGET = GTK4_BUILDER_GET(ui, "groesse")
+DIM umbruch AS GTK4WIDGET = GTK4_BUILDER_GET(ui, "umbruch")
+DIM fertig AS GTK4WIDGET = GTK4_BUILDER_GET(ui, "fertig")
+GTK4_BUILDER_FREE(ui)               ' die Widgets bleiben
+
+' Der zuletzt geladene oder gespeicherte Text: alles andere ist ungespeichert.
+DIM gespeichert AS STRING = ""
+DIM offen AS BOOLEAN = TRUE
+
+FUNCTION ungespeichert() AS BOOLEAN
+    RETURN GTK4_GET_TEXT$(text) <> gespeichert
+END FUNCTION
+
+SUB melden(t AS STRING)
+    GTK4_SET_TEXT(status, t)
+END SUB
+
+SUB speichernNach(pfad AS STRING)
+    gespeichert = GTK4_GET_TEXT$(text)
+    WRITEALL(pfad, gespeichert)
+    melden("Gespeichert: " + BASENAME(pfad))
+    titelSetzen()
+END SUB
+
+SUB ladenAus(pfad AS STRING)
+    gespeichert = READALL(pfad)
+    GTK4_SET_TEXT(text, gespeichert)
+    melden("Geladen: " + BASENAME(pfad))
+END SUB
+
+SUB titelSetzen()
+    IF ungespeichert() THEN GTK4_SET_TEXT(fenster, "Notizen *") ELSE GTK4_SET_TEXT(fenster, "Notizen")
+END SUB
+
+' Jedes Signal und jeder Menuepunkt landet hier.
+FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "neu"
+            GTK4_SET_TEXT(text, "")
+            melden("Neue Notiz.")
+        CASE "oeffnen"
+            GTK4_FILE_OPEN(fenster, "geoeffnet", "Notiz öffnen", "Text|*.txt;*.md")
+        CASE "geoeffnet"                        ' die Antwort der Dateiwahl
+            IF GTK4_RESULT$("geoeffnet") <> "" THEN ladenAus(GTK4_RESULT$("geoeffnet"))
+        CASE "speichern"
+            DIM ziel AS STRING = GTK4_FILE_SAVE$(fenster, "Notiz speichern", "notiz.txt", "Text|*.txt")
+            IF ziel <> "" THEN speichernNach(ziel)
+        CASE "getippt"
+            ' (ein Signal kann noch nach dem Beenden ankommen)
+            IF offen THEN titelSetzen()
+        CASE "einstellungen"
+            GTK4_SHOW(dialog)
+        CASE "einstellungen_fertig"
+            GTK4_CSS("textview { font-size: " + STR$(INT(GTK4_GET_VALUE(groesse))) + "pt; }")
+            GTK4_SET_PROPERTY(dialog, "visible", FALSE)
+        CASE "umbruch"
+            IF GTK4_GET_CHECKED(umbruch) THEN
+                GTK4_SET_PROPERTY(text, "wrap-mode", "word")
+            ELSE
+                GTK4_SET_PROPERTY(text, "wrap-mode", "none")
+            END IF
+        CASE "schliessen", "beenden"
+            IF ungespeichert() THEN
+                ' fragen, aber nicht warten; offen bleiben, bis die Antwort da ist
+                GTK4_MESSAGE(fenster, "Die Notiz ist nicht gespeichert. Trotzdem beenden?", "wirklich", "Beenden|Abbrechen")
+                RETURN TRUE
+            END IF
+            beenden()
+        CASE "wirklich"
+            IF GTK4_RESULT$("wirklich") = "Beenden" THEN beenden()
+        CASE "probe"
+            probeSchritt()
+    END SELECT
+    RETURN FALSE
+END FUNCTION
+
+SUB beenden()
+    offen = FALSE
+    GTK4_FREE(dialog)
+    GTK4_FREE(fenster)                  ' das letzte Fenster beendet GTK4_MAIN
+END SUB
+
+' --probe: tippt, speichert, laedt, stellt ein, fragt und beendet -- ohne
+' Eingabe von aussen (die Rueckfrage bricht das Programm selbst ab).
+DIM schritt AS INTEGER = 0
+SUB probeSchritt()
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            GTK4_SET_TEXT(text, !"Einkaufen:\nBrot\nÄpfel")
+            speichernNach("_probe_notiz.txt")
+            GTK4_SET_TEXT(text, "")
+            ladenAus("_probe_notiz.txt")
+            PRINT GTK4_GET_TEXT$(status); " / "; LEN(GTK4_GET_TEXT$(text)); " Zeichen"
+        CASE 2
+            GTK4_SHOW(dialog)
+            GTK4_SET_VALUE(groesse, 16)
+            GTK4_SET_CHECKED(umbruch, FALSE)
+            GTK4_BUTTON_CLICK(fertig)
+        CASE 3
+            PRINT "Umbruch: "; GTK4_GET_PROPERTY$(text, "wrap-mode"); ", Groesse: "; GTK4_GET_VALUE(groesse); ", Dialog offen: "; GTK4_GET_PROPERTY_BOOL(dialog, "visible")
+            GTK4_SET_TEXT(text, "noch nicht gespeichert")
+            beiSignal("beenden", "activate")
+        CASE 4
+            PRINT "Titel: "; GTK4_GET_TEXT$(fenster); ", Rueckfragen abgebrochen: "; GTK4_DIALOG_CANCEL("wirklich")
+        CASE 5
+            PRINT "Fenster noch offen: "; GTK4_WINDOW_COUNT()
+            ladenAus("_probe_notiz.txt")
+            FILE_DELETE("_probe_notiz.txt")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK4_TIMEOUT(150, "probe")
+END SUB
+
+IF probe THEN GTK4_TIMEOUT(300, "probe")
+GTK4_MAIN(beiSignal)
+PRINT "Ende."
