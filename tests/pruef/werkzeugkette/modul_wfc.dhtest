@@ -1,0 +1,506 @@
+' Das Modul wfc (rust/module/wfc): Kachelsynthese als eigenes Modul,
+' gebaut mit cargo und geladen per IMPORT "wfc". Kacheln mit Kanten,
+' Drehungen, ausdrueckliche Paare, Rand, Ring, Vorgaben, Schritte, das
+' Beispielmodell, Fehler und Grabstein. Ausgegeben wird, was auf jedem
+' System gleich ist: ob jede Regel in der Ausgabe gilt, und genaue Werte,
+' die nur an den Regeln haengen. Das Verfahren pruefen dazu die Rust-Tests
+' in src/synth.rs. Das Release baut das Modul fuer alle Systeme
+' (release.yml, Job modul_wfc).
+--- langsam
+
+=== kacheln mit kanten
+IMPORT "helfer.dh"
+cargoBauen(WFC_QUELLE, "wfc", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "wfc"
+' Je Kachel die Kanten oben, rechts, unten, links (mit Drehung).
+DIM kO AS ARRAY OF STRING
+DIM kR AS ARRAY OF STRING
+DIM kU AS ARRAY OF STRING
+DIM kL AS ARRAY OF STRING
+SUB merken(w AS WFC, o AS STRING, r AS STRING, u AS STRING, l AS STRING, gewicht AS FLOAT, drehungen AS INTEGER)
+    DIM nr AS INTEGER = WFC_TILE(w, "k" + STR$(LEN(kO)), o, r, u, l, gewicht, drehungen)
+    IF nr <> LEN(kO) THEN PRINT "falsche Nummer "; nr
+    DIM i AS INTEGER
+    FOR i = 1 TO drehungen
+        ARRAY_PUSH(kO, o)
+        ARRAY_PUSH(kR, r)
+        ARRAY_PUSH(kU, u)
+        ARRAY_PUSH(kL, l)
+        ' Viertelumdrehung: links wird oben (umgedreht gelesen).
+        DIM alt AS STRING = o
+        o = REVERSE$(l)
+        l = u
+        u = REVERSE$(r)
+        r = alt
+    NEXT
+END SUB
+SUB strassen(w AS WFC)
+    kO = []
+    kR = []
+    kU = []
+    kL = []
+    merken(w, "g", "g", "g", "g", 6, 1)
+    merken(w, "s", "g", "s", "g", 2, 2)
+    merken(w, "s", "s", "g", "g", 1, 4)
+    merken(w, "s", "s", "g", "s", 0.5, 4)
+    merken(w, "s", "s", "s", "s", 0.3, 1)
+END SUB
+' Gilt jede Kante in der Ausgabe? Mit Ring auch ueber den Rand.
+FUNCTION regelnHalten(a AS ARRAY OF INTEGER, b AS INTEGER, h AS INTEGER, ring AS BOOLEAN) AS BOOLEAN
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(a) - 1
+        IF a[i] < 0 THEN RETURN FALSE
+        DIM x AS INTEGER = i MOD b
+        DIM y AS INTEGER = i \ b
+        IF x < b - 1 OR ring THEN
+            IF kR[a[i]] <> kL[a[y * b + (x + 1) MOD b]] THEN RETURN FALSE
+        END IF
+        IF y < h - 1 OR ring THEN
+            IF kU[a[i]] <> kO[a[((y + 1) MOD h) * b + x]] THEN RETURN FALSE
+        END IF
+    NEXT
+    RETURN TRUE
+END FUNCTION
+FUNCTION z$(a AS ARRAY OF INTEGER) AS STRING
+    RETURN JOIN$(a, ",")
+END FUNCTION
+
+DIM w AS WFC = WFC_NEW(24, 16, seed: 7)
+PRINT TYPEOF(w); " "; w IS WFC; " "; WFC_WIDTH(w); "x"; WFC_HEIGHT(w)
+strassen(w)
+PRINT "kacheln "; WFC_TILE_COUNT(w); " "; WFC_TILE_NAME$(w, 3); " "; WFC_TILE_ROTATION(w, 3); " "; WFC_TILE_ROTATION(w, 6)
+PRINT "lauf "; WFC_RUN(w); " "; regelnHalten(WFC_GET(w), 24, 16, FALSE)
+DIM a AS ARRAY OF INTEGER = WFC_GET(w)
+' Gleicher Keim, gleiche Karte; anderer Keim, andere.
+DIM w2 AS WFC = WFC_NEW(24, 16, 7)
+strassen(w2)
+WFC_RUN(w2)
+DIM w3 AS WFC = WFC_NEW(24, 16, 8)
+strassen(w3)
+WFC_RUN(w3)
+PRINT "keim "; z$(a) = z$(WFC_GET(w2)); " "; z$(a) = z$(WFC_GET(w3))
+WFC_SET_SEED(w3, 7)
+WFC_RUN(w3)
+PRINT "set_seed "; z$(a) = z$(WFC_GET(w3))
+' Viele Keime: jede Ausgabe haelt die Regeln.
+DIM k AS INTEGER
+DIM alle AS BOOLEAN = TRUE
+FOR k = 1 TO 12
+    DIM v AS WFC = WFC_NEW(20, 12, seed: k)
+    strassen(v)
+    IF NOT WFC_RUN(v) THEN alle = FALSE
+    IF NOT regelnHalten(WFC_GET(v), 20, 12, FALSE) THEN alle = FALSE
+    WFC_FREE(v)
+NEXT
+PRINT "zwoelf "; alle
+' Der Rand: keine Strasse laeuft aus der Karte.
+DIM r AS WFC = WFC_NEW(12, 9, seed: 5)
+strassen(r)
+WFC_BORDER(r, "g")
+DIM rand AS BOOLEAN = WFC_RUN(r)
+a = WFC_GET(r)
+DIM i AS INTEGER
+FOR i = 0 TO 11
+    IF kO[a[i]] <> "g" OR kU[a[96 + i]] <> "g" THEN rand = FALSE
+NEXT
+FOR i = 0 TO 8
+    IF kL[a[i * 12]] <> "g" OR kR[a[i * 12 + 11]] <> "g" THEN rand = FALSE
+NEXT
+PRINT "rand "; rand; " "; regelnHalten(a, 12, 9, FALSE)
+' Ring: auch ueber den Rand hinweg.
+DIM q AS WFC = WFC_NEW(10, 8, seed: 3, periodic: TRUE)
+strassen(q)
+PRINT "ring "; WFC_RUN(q, 20); " "; regelnHalten(WFC_GET(q), 10, 8, TRUE)
+' Eine Vorgabe bleibt stehen, die Nachbarn richten sich danach.
+DIM p AS WFC = WFC_NEW(9, 9, seed: 2)
+strassen(p)
+WFC_SET(p, 4, 4, 11)
+a = WFC_GET(p)
+PRINT "vorgabe "; a[40]; " "; a[0]; " "; WFC_OPTIONS(p)[31]; " "; WFC_OPTIONS(p)[0]
+PRINT WFC_RUN(p); " "; WFC_GET(p)[40]; " "; regelnHalten(WFC_GET(p), 9, 9, FALSE)
+' Asymmetrische Kanten: "ab" passt nur an "ab"; gedreht liest sich eine
+' Kante andersherum, wo die Leserichtung kippt.
+DIM s AS WFC = WFC_NEW(8, 8, seed: 6)
+kO = []
+kR = []
+kU = []
+kL = []
+merken(s, "ab", "ab", "ab", "ab", 1, 4)
+PRINT "kanten "; kO[1]; " "; kR[1]; " "; kU[1]; " "; kL[1]; " "; WFC_RUN(s); " "; regelnHalten(WFC_GET(s), 8, 8, FALSE)
+' Ausdruecklich erlaubt: Gras neben Wasser, sonst passen sie nie.
+DIM e AS WFC = WFC_NEW(2, 1)
+DIM gr AS INTEGER = WFC_TILE(e, "gras", "g", "g", "g", "g")
+DIM wa AS INTEGER = WFC_TILE(e, "wasser", "w", "w", "w", "w")
+WFC_SET(e, 0, 0, gr)
+WFC_SET(e, 1, 0, wa)
+PRINT "allow "; WFC_RUN(e);
+WFC_ALLOW(e, gr, wa, "right")
+PRINT " "; WFC_RUN(e); " "; z$(WFC_GET(e))
+' Alle Vorgaben auf einmal, -1 = frei. Erlaubt ist nur Gras links von
+' Wasser, nicht umgekehrt: links bleibt Gras.
+WFC_SET_ALL(e, [-1, gr])
+PRINT "set_all "; WFC_RUN(e); " "; z$(WFC_GET(e))
+' Schrittweise: offene Felder sind -1, ihre Moeglichkeiten mehr als 1.
+DIM st AS WFC = WFC_NEW(16, 16, seed: 4)
+strassen(st)
+PRINT "schritt "; WFC_STEP(st, 3);
+a = WFC_GET(st)
+DIM m AS ARRAY OF INTEGER = WFC_OPTIONS(st)
+DIM offen AS INTEGER = 0
+DIM stimmt AS BOOLEAN = TRUE
+FOR i = 0 TO LEN(a) - 1
+    IF a[i] < 0 THEN offen = offen + 1
+    IF (a[i] >= 0) <> (m[i] = 1) THEN stimmt = FALSE
+NEXT
+PRINT " "; offen > 100; " "; offen < 256; " "; stimmt
+PRINT WFC_STEP(st, 100000); " "; WFC_STEP(st); " "; ARRAY_MAX(WFC_OPTIONS(st))
+WFC_RESET(st)
+PRINT "reset "; ARRAY_MIN(WFC_GET(st)); " "; ARRAY_MAX(WFC_OPTIONS(st))
+' Widerspruechliche Vorgaben: gleich FALSE, Schritt -1.
+DIM x AS WFC = WFC_NEW(3, 1)
+DIM g2 AS INTEGER = WFC_TILE(x, "gras", "g", "g", "g", "g")
+DIM w2a AS INTEGER = WFC_TILE(x, "wasser", "w", "w", "w", "w")
+WFC_SET(x, 0, 0, g2)
+WFC_SET(x, 1, 0, w2a)
+PRINT "widerspruch "; WFC_RUN(x, 1000); " "; WFC_STEP(x)
+' Fehler.
+DIM leer AS WFC = WFC_NEW(4, 4)
+TRY
+    PRINT WFC_RUN(leer)
+CATCH e1
+    PRINT e1
+END TRY
+TRY
+    DIM f1 AS WFC = WFC_NEW(0, 5)
+CATCH e1
+    PRINT e1
+END TRY
+TRY
+    WFC_TILE(w, "x", "a", "a", "a", "a", rotations: 3)
+CATCH e1
+    PRINT e1
+END TRY
+TRY
+    WFC_TILE(w, "x", "a", "a", "a", "a", weight: 0)
+CATCH e1
+    PRINT e1
+END TRY
+TRY
+    WFC_ALLOW(w, 0, 99, "right")
+CATCH e1
+    PRINT e1
+END TRY
+TRY
+    WFC_ALLOW(w, 0, 1, "diagonal")
+CATCH e1
+    PRINT e1
+END TRY
+TRY
+    WFC_SET(w, 24, 0, 1)
+CATCH e1
+    PRINT e1
+END TRY
+TRY
+    WFC_SET_ALL(w, [1, 2, 3])
+CATCH e1
+    PRINT e1
+END TRY
+TRY
+    WFC_BORDER(q, "g")
+CATCH e1
+    PRINT e1
+END TRY
+TRY
+    PRINT WFC_SAMPLE(w, [0, 1, 1, 0], 2, 2, n: 2)
+CATCH e1
+    PRINT e1
+END TRY
+TRY
+    PRINT WFC_STEP(w, 0)
+CATCH e1
+    PRINT e1
+END TRY
+TRY
+    PRINT WFC_RUN(w, 0)
+CATCH e1
+    PRINT e1
+END TRY
+TRY
+    PRINT WFC_SET(leer, 0, 0, 1)
+CATCH e1
+    PRINT e1
+END TRY
+WFC_FREE(w)
+WFC_FREE(w)
+TRY
+    PRINT WFC_WIDTH(w)
+CATCH e1
+    PRINT e1
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST WFC_QUELLE = "{sammlung}/../../../rust/module/wfc/Cargo.toml"
+--- erwartet
+0
+WFC TRUE 24x16
+kacheln 12 k3 0 3
+lauf TRUE TRUE
+keim TRUE FALSE
+set_seed TRUE
+zwoelf TRUE
+rand TRUE TRUE
+ring TRUE TRUE
+vorgabe 11 -1 7 12
+TRUE 11 TRUE
+kanten ba ab ba ab TRUE TRUE
+allow FALSE TRUE 0,1
+set_all TRUE 0,0
+schritt 0 TRUE TRUE TRUE
+1 1 1
+reset -1 12
+widerspruch FALSE -1
+WFC_RUN: es gibt noch keine Regeln -- erst WFC_TILE oder WFC_SAMPLE
+WFC_NEW: width und height muessen zwischen 1 und 4096 liegen, nicht 0x5
+WFC_TILE: rotations muss 1, 2 oder 4 sein, nicht 3
+WFC_TILE: weight muss groesser als 0 sein, nicht 0
+WFC_ALLOW: Kachel 99 gibt es nicht (0 bis 11)
+WFC_ALLOW: unbekannte Richtung 'diagonal' -- erwartet right, down, left oder up
+WFC_SET: das Feld 24,0 liegt ausserhalb der Karte 24x16
+WFC_SET_ALL: 3 Werte fuer 384 Felder
+WFC_BORDER: eine Karte mit periodic hat keinen Rand
+WFC_SAMPLE: diese Karte hat schon Kacheln -- Kacheln und Beispiel nicht mischen
+WFC_STEP: count muss mindestens 1 sein, nicht 0
+WFC_RUN: tries muss zwischen 1 und 1000 liegen, nicht 0
+WFC_SET: es gibt noch keine Regeln -- erst WFC_TILE oder WFC_SAMPLE
+WFC_WIDTH: das WFC-Handle 0 wurde mit WFC_FREE freigegeben
+
+=== aus einem beispiel lernen
+IMPORT "helfer.dh"
+cargoBauen(WFC_QUELLE, "wfc", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "wfc"
+FUNCTION z$(a AS ARRAY OF INTEGER) AS STRING
+    RETURN JOIN$(a, ",")
+END FUNCTION
+' Streifen: senkrecht abwechselnd 0 und 1. Ohne Lagen (symmetry 1) kann
+' daraus nur wieder ein senkrechtes Streifenmuster werden.
+DIM streifen AS ARRAY OF INTEGER = [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]
+DIM w AS WFC = WFC_NEW(10, 6, seed: 3)
+PRINT "ausschnitte "; WFC_SAMPLE(w, streifen, 4, 4, n: 2, symmetry: 1); " "; WFC_TILE_COUNT(w)
+PRINT "lauf "; WFC_RUN(w)
+DIM a AS ARRAY OF INTEGER = WFC_GET(w)
+DIM i AS INTEGER
+DIM stimmt AS BOOLEAN = TRUE
+FOR i = 0 TO LEN(a) - 1
+    IF i MOD 10 < 9 THEN
+        IF a[i] = a[i + 1] THEN stimmt = FALSE
+    END IF
+    IF i < 50 THEN
+        IF a[i] <> a[i + 10] THEN stimmt = FALSE
+    END IF
+NEXT
+PRINT "streifen "; stimmt; " "; LEN(a)
+' Mit allen Lagen gibt es auch waagrechte Streifen.
+PRINT "lagen "; WFC_SAMPLE(w, streifen, 4, 4, n: 2, symmetry: 8)
+' Eine Vorgabe waehlt die Phase: Spalte 0 ist dann 1.
+DIM v AS WFC = WFC_NEW(10, 6, seed: 3)
+WFC_SAMPLE(v, streifen, 4, 4, n: 2, symmetry: 1)
+WFC_SET(v, 0, 5, 1)
+PRINT "vorgabe "; WFC_RUN(v); " "; WFC_GET(v)[0]; " "; WFC_GET(v)[59]
+' Ein Ring aus Streifen geht nur mit gerader Breite.
+DIM r AS WFC = WFC_NEW(9, 4, seed: 1, periodic: TRUE)
+WFC_SAMPLE(r, streifen, 4, 4, n: 2, symmetry: 1)
+PRINT "ring "; WFC_RUN(r, 3)
+DIM r2 AS WFC = WFC_NEW(8, 4, seed: 1, periodic: TRUE)
+WFC_SAMPLE(r2, streifen, 4, 4, n: 2, symmetry: 1)
+PRINT WFC_RUN(r2); " "; z$(WFC_GET(r2))
+' Raeume aus einer Vorlage: jeder Wert stammt aus dem Beispiel.
+DIM zeilen AS ARRAY OF STRING = ["11111111", "10001001", "10000001", "10001001", "11011111", "10000001", "10000001", "11111111"]
+DIM vorlage AS ARRAY OF INTEGER
+DIM zl AS STRING
+FOR EACH zl IN zeilen
+    FOR i = 0 TO 7
+        ARRAY_PUSH(vorlage, VAL(MID$(zl, i, 1)))
+    NEXT
+NEXT
+DIM raum AS WFC = WFC_NEW(30, 20, seed: 5)
+DIM n AS INTEGER = WFC_SAMPLE(raum, vorlage, 8, 8, periodic_input: FALSE)
+PRINT "raeume "; n > 10; " "; WFC_RUN(raum, 50);
+a = WFC_GET(raum)
+PRINT " "; ARRAY_MIN(a); " "; ARRAY_MAX(a)
+' Fehler.
+TRY
+    PRINT WFC_SAMPLE(raum, vorlage, 8, 8, n: 6)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT WFC_SAMPLE(raum, vorlage, 8, 8, symmetry: 3)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT WFC_SAMPLE(raum, vorlage, 7, 8)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT WFC_SAMPLE(raum, [0, -2, 0, 0], 2, 2, n: 2)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT WFC_SAMPLE(raum, [0, 1.5, 0, 0], 2, 2, n: 2)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    WFC_SET(raum, 0, 0, 7)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    WFC_TILE(raum, "x", "a", "a", "a", "a")
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT WFC_TILE_NAME$(raum, 0)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    DIM klein AS WFC = WFC_NEW(2, 2)
+    PRINT WFC_SAMPLE(klein, vorlage, 8, 8)
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST WFC_QUELLE = "{sammlung}/../../../rust/module/wfc/Cargo.toml"
+--- erwartet
+0
+ausschnitte 2 2
+lauf TRUE
+streifen TRUE 60
+lagen 4
+vorgabe TRUE 1 0
+ring FALSE
+TRUE 0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1
+raeume TRUE TRUE 0 1
+WFC_SAMPLE: n muss zwischen 2 und 5 liegen, nicht 6
+WFC_SAMPLE: symmetry muss 1, 2, 4 oder 8 sein, nicht 3
+WFC_SAMPLE: 64 Werte fuer ein Beispiel 7x8
+WFC_SAMPLE: das Beispiel enthaelt -2 -- Werte ab 0
+WFC_SAMPLE: Element 1 von values ist keine ganze Zahl
+WFC_SET: der Wert 7 kommt im Beispiel nicht vor
+WFC_TILE: diese Karte lernt schon aus einem Beispiel -- Kacheln und Beispiel nicht mischen
+WFC_TILE_NAME$: das gibt es nur fuer Kacheln mit Kanten (WFC_TILE)
+WFC_SAMPLE: die Karte 2x2 ist kleiner als n = 3
+
+=== das modul meldet sich auf englisch
+' Die englischen Vorlagen kommen aus doku! (dh_modul_doku): unter
+' DHRT_LANG=en uebersetzt die Laufzeit die Meldung beim Ausgeben.
+IMPORT "helfer.dh"
+cargoBauen(WFC_QUELLE, "wfc", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT INSTR(dlErr, "WFC_RUN: there are no rules yet -- first WFC_TILE or WFC_SAMPLE") >= 0
+PRINT INSTR(dlErr, "keine Regeln") < 0
+--- datei main.dh
+IMPORT "wfc"
+DIM w AS WFC = WFC_NEW(8, 8)
+PRINT WFC_RUN(w)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST WFC_QUELLE = "{sammlung}/../../../rust/module/wfc/Cargo.toml"
+--- umgebung
+DHRT_LANG=en
+--- erwartet
+2
+TRUE
+TRUE
+
+=== das beispiel kachelstadt besteht --check
+' examples/kachelstadt braucht das Modul; der Lauf ueber alle Beispiele
+' (dhrt_check.dhtest) uebergeht es darum, hier wird es mit dem frisch
+' gebauten geprueft.
+IMPORT "helfer.dh"
+COPYFILE(BEISPIEL, "main.dh")
+cargoBauen(WFC_QUELLE, "wfc", CWD$())
+dlStarten(["--check", "main.dh"])
+PRINT dlCode
+PRINT dlAus;
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST WFC_QUELLE = "{sammlung}/../../../rust/module/wfc/Cargo.toml"
+CONST BEISPIEL = "{sammlung}/../../../examples/kachelstadt/main.dh"
+--- erwartet
+0
+[]
+
+=== das beispiel kachelstadt setzt eine stadt
+' Die Karte zu Keim 5, ganz gerechnet: je Art die erste Kachel, und an
+' ihrer Stelle die Farbe (Gras, Dach, Wasser, Bruecke, Baum). Gleicher
+' Keim, gleiche Karte -- die Lagen stehen fest. Das Modul liegt in lib/
+' (DHRT_PATH), gebaut von --- vorher.
+neuStarten(5)
+PRINT WFC_RUN(w); " "; WFC_TILE_COUNT(w)
+ergebnis = WFC_GET(w)
+stand = 1
+' Je Art die erste Kachel: Pixel ihrer Mitte bzw. des Dachs.
+FUNCTION erste(name AS STRING) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(ergebnis) - 1
+        IF kName[ergebnis[i]] = name THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+DIM n AS STRING
+FOR EACH n IN ["gras", "haus", "fluss", "bruecke", "wald"]
+    DIM i AS INTEGER = erste(n)
+    PRINT n; " "; (i MOD SPALTEN) * T; " "; (i \ SPALTEN) * T
+NEXT
+' Das Haus zeigt mit seiner Strasse dorthin, wohin die Drehung es legt.
+DIM hi AS INTEGER = erste("haus")
+PRINT "dach "; kO[ergebnis[hi]]; kR[ergebnis[hi]]; kU[ergebnis[hi]]; kL[ergebnis[hi]]; " "; WFC_TILE_ROTATION(w, ergebnis[hi])
+--- programm ../../../examples/kachelstadt/main.dh nach SETFPS(60)
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("lib")
+cargoBauen(WFC_QUELLE, "wfc", PATHJOIN(CWD$(), "lib"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST WFC_QUELLE = "{sammlung}/../../../rust/module/wfc/Cargo.toml"
+--- umgebung
+DHRT_PATH={fall}/lib
+--- erwartet
+TRUE 25
+gras 0 0
+haus 312 0
+fluss 336 0
+bruecke 336 24
+wald 240 0
+dach gggs 3
+--- bild
+groesse 940 480
+2 2 #6EAA50 +-20
+322 6 #AA3C2D +-30
+348 12 #3C78D2 +-30
+348 36 #968C7D +-30
+256 14 #327337 +-30
+314 12 #968C7D +-30
