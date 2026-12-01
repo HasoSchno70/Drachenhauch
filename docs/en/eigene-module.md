@@ -290,14 +290,24 @@ the same order grid takes -- also a pure computing module. Its manual is
 [Generating maps: the mapgen module](modul-mapgen.md); every version
 attaches it to its release as `drachenhauch-modul-mapgen.zip`.
 
+## The module wfc
+
+Tile synthesis is in [`rust/module/wfc`](../../rust/module/wfc/README.md):
+maps from tiles that fit their neighbours -- by edges (roads, rivers,
+walls) or learned from a small sample, in the same order as grid and
+mapgen. Its manual is [Tile synthesis: the wfc module](modul-wfc.md);
+every version attaches it to its release as `drachenhauch-modul-wfc.zip`.
+
 ## The module score
 
 Music engraving in
 [`rust/module/score`](../../rust/module/score/README.md): a piece as note
-text (`SCORE_NEW`, `SCORE_ADD`) or pitch by pitch (`SCORE_ADD_NOTE`), laid
+text with chords (`SCORE_NEW`, `SCORE_ADD`), from MusicXML (`SCORE_LOAD`,
+also `.mxl`) or pitch by pitch (`SCORE_ADD_NOTE`, `SCORE_ADD_CHORD`), laid
 out by the rules of engraving (`SCORE_LAYOUT`) and returned as glyphs of
 the built-in music font, lines and triangles (`SCORE_GLYPHS`,
-`SCORE_LINES`, `SCORE_SHAPES`), plus the events to play (`SCORE_EVENTS`).
+`SCORE_LINES`, `SCORE_SHAPES`), plus the events to play (`SCORE_EVENTS`);
+`SCORE_SAVE` writes MusicXML for MuseScore and other programs.
 The module computes, the program draws and plays -- how is shown by
 [`examples/notensatz/main.dh`](../../examples/notensatz/main.dh). Not yet a
 package in the release: `cargo build --release` in the module's folder.

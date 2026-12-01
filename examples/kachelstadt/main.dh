@@ -1,0 +1,202 @@
+' Kachelstadt -- das eigene Modul wfc (rust/module/wfc): eine Landschaft
+' aus Kacheln, die zu ihren Nachbarn passen. Strassen treffen sich,
+' Fluesse laufen weiter, wo eine Strasse den Fluss kreuzt, steht eine
+' Bruecke. Die Karte entsteht sichtbar, ein paar Felder je Bild.
+'
+'   Leertaste   neue Karte (naechster Keim)
+'   B           Rand: Gras ringsum an/aus
+'   M           Beispielmodell: Raeume, gelernt aus einer kleinen Vorlage
+'
+' Jede Kachel hat vier Kanten (oben, rechts, unten, links): "g" Gras,
+' "s" Strasse, "w" Wasser. Zwei Kacheln passen nebeneinander, wenn die
+' Kanten gleich sind. Das Modul holt `dhrt paket hole` (paket.json neben
+' dieser Datei).
+
+IMPORT "wfc"
+
+CONST SPALTEN AS INTEGER = 30
+CONST REIHEN AS INTEGER = 20
+CONST T AS INTEGER = 24
+' Das Beispielmodell: feinere Felder.
+CONST MS AS INTEGER = 90
+CONST MR AS INTEGER = 60
+CONST MT AS INTEGER = 8
+
+DIM gras AS INTEGER = RGB(110, 170, 80)
+DIM baum AS INTEGER = RGB(50, 115, 55)
+DIM wasser AS INTEGER = RGB(60, 120, 210)
+DIM strasse AS INTEGER = RGB(150, 140, 125)
+DIM offen AS INTEGER = RGB(36, 40, 50)
+
+' Je Kachelnummer: Name und die vier Kanten (mit Drehung).
+DIM kName AS ARRAY OF STRING
+DIM kO AS ARRAY OF STRING
+DIM kR AS ARRAY OF STRING
+DIM kU AS ARRAY OF STRING
+DIM kL AS ARRAY OF STRING
+
+DIM w AS WFC
+DIM hatKarte AS BOOLEAN = FALSE
+DIM keim AS INTEGER = 1
+DIM randGras AS BOOLEAN = FALSE
+DIM muster AS BOOLEAN = FALSE
+DIM stand AS INTEGER = 0
+DIM versuche AS INTEGER = 1
+DIM ergebnis AS ARRAY OF INTEGER
+
+' Eine Kachel mit Drehungen anlegen und ihre Kanten merken. Eine
+' Viertelumdrehung im Uhrzeigersinn: links wird oben, oben rechts, rechts
+' unten, unten links (Kanten aus einem Zeichen lesen sich in jede Richtung
+' gleich).
+SUB kachel(name AS STRING, o AS STRING, r AS STRING, u AS STRING, l AS STRING, gewicht AS FLOAT, drehungen AS INTEGER)
+    WFC_TILE(w, name, o, r, u, l, weight: gewicht, rotations: drehungen)
+    DIM i AS INTEGER
+    FOR i = 1 TO drehungen
+        ARRAY_PUSH(kName, name)
+        ARRAY_PUSH(kO, o)
+        ARRAY_PUSH(kR, r)
+        ARRAY_PUSH(kU, u)
+        ARRAY_PUSH(kL, l)
+        DIM alt AS STRING = o
+        o = l
+        l = u
+        u = r
+        r = alt
+    NEXT
+END SUB
+
+' Eine Vorlage fuer das Beispielmodell: Raeume (1 = Mauer, 0 = Boden).
+FUNCTION vorlage() AS ARRAY OF INTEGER
+    DIM zeilen AS ARRAY OF STRING = ["1111111111111111", "1000000100000001", "1000000100000001", "1000000100000001", "1000000000000001", "1000000100000001", "1111011111110111", "1000000100000001", "1000000100000001", "1000000000000001", "1000000100000001", "1000000100000001", "1000000111110111", "1000000100000001", "1000000100000001", "1111111111111111"]
+    DIM aus AS ARRAY OF INTEGER
+    DIM z AS STRING
+    FOR EACH z IN zeilen
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(z) - 1
+            ARRAY_PUSH(aus, VAL(MID$(z, i, 1)))
+        NEXT
+    NEXT
+    RETURN aus
+END FUNCTION
+
+SUB neuStarten(k AS INTEGER)
+    keim = k
+    IF hatKarte THEN WFC_FREE(w)
+    hatKarte = TRUE
+    stand = 0
+    versuche = 1
+    IF muster THEN
+        w = WFC_NEW(MS, MR, seed: keim)
+        WFC_SAMPLE(w, vorlage(), 16, 16, n: 3, periodic_input: FALSE)
+    ELSE
+        w = WFC_NEW(SPALTEN, REIHEN, seed: keim)
+        kName = []
+        kO = []
+        kR = []
+        kU = []
+        kL = []
+        kachel("gras", "g", "g", "g", "g", 10, 1)
+        kachel("wald", "g", "g", "g", "g", 3, 1)
+        kachel("gerade", "s", "g", "s", "g", 3, 2)
+        kachel("kurve", "s", "s", "g", "g", 1.5, 4)
+        kachel("t", "s", "s", "g", "s", 0.6, 4)
+        kachel("kreuz", "s", "s", "s", "s", 0.3, 1)
+        kachel("haus", "s", "g", "g", "g", 1, 4)
+        kachel("fluss", "w", "g", "w", "g", 0.8, 2)
+        kachel("flusskurve", "w", "w", "g", "g", 0.4, 4)
+        kachel("bruecke", "s", "w", "s", "w", 0.4, 2)
+        IF randGras THEN WFC_BORDER(w, "g")
+    END IF
+    ergebnis = WFC_GET(w)
+END SUB
+
+' Ein Arm von der Mitte zu jeder Kante, die `art` traegt.
+SUB arme(nr AS INTEGER, x AS INTEGER, y AS INTEGER, art AS STRING, farbe AS INTEGER, breite AS INTEGER)
+    DIM m AS INTEGER = T \ 2
+    DIM h AS INTEGER = breite \ 2
+    IF kO[nr] <> art AND kR[nr] <> art AND kU[nr] <> art AND kL[nr] <> art THEN RETURN
+    BOX(x + m - h, y + m - h, x + m + h - 1, y + m + h - 1, farbe)
+    IF kO[nr] = art THEN BOX(x + m - h, y, x + m + h - 1, y + m, farbe)
+    IF kU[nr] = art THEN BOX(x + m - h, y + m, x + m + h - 1, y + T - 1, farbe)
+    IF kL[nr] = art THEN BOX(x, y + m - h, x + m, y + m + h - 1, farbe)
+    IF kR[nr] = art THEN BOX(x + m, y + m - h, x + T - 1, y + m + h - 1, farbe)
+END SUB
+
+SUB kachelZeichnen(nr AS INTEGER, x AS INTEGER, y AS INTEGER)
+    BOX(x, y, x + T - 1, y + T - 1, gras)
+    IF kName[nr] = "wald" THEN
+        CIRCLE(x + 7, y + 8, 5, baum)
+        CIRCLE(x + 16, y + 14, 6, baum)
+        CIRCLE(x + 8, y + 18, 4, baum)
+    END IF
+    arme(nr, x, y, "w", wasser, 12)
+    arme(nr, x, y, "s", strasse, 8)
+    IF kName[nr] = "bruecke" THEN
+        ' Gelaender laengs der Strasse.
+        IF kO[nr] = "s" THEN
+            LINE(x + 6, y + 4, x + 6, y + T - 5, RGB(90, 60, 35))
+            LINE(x + T - 7, y + 4, x + T - 7, y + T - 5, RGB(90, 60, 35))
+        ELSE
+            LINE(x + 4, y + 6, x + T - 5, y + 6, RGB(90, 60, 35))
+            LINE(x + 4, y + T - 7, x + T - 5, y + T - 7, RGB(90, 60, 35))
+        END IF
+    END IF
+    IF kName[nr] = "haus" THEN
+        BOX(x + 6, y + 7, x + 17, y + 17, RGB(225, 205, 160))
+        BOX(x + 5, y + 5, x + 18, y + 9, RGB(170, 60, 45))
+    END IF
+END SUB
+
+neuStarten(keim)
+SCREEN(SPALTEN * T + 220, REIHEN * T, "Kachelstadt -- Modul wfc")
+SETFPS(60)
+
+WHILE NOT QUITREQUESTED()
+    IF KEY_HIT(KEY_SPACE) THEN neuStarten(keim + 1)
+    IF KEY_HIT(KEY_B) THEN
+        randGras = NOT randGras
+        neuStarten(keim)
+    END IF
+    IF KEY_HIT(KEY_M) THEN
+        muster = NOT muster
+        neuStarten(keim)
+    END IF
+    ' Ein paar Felder je Bild; nach einem Widerspruch von vorn.
+    IF stand = 0 THEN
+        stand = WFC_STEP(w, IIF(muster, 60, 8))
+        IF stand = -1 AND versuche < 20 THEN
+            WFC_RESET(w)
+            versuche = versuche + 1
+            stand = 0
+        END IF
+        ergebnis = WFC_GET(w)
+    END IF
+    CLS(offen)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(ergebnis) - 1
+        DIM v AS INTEGER = ergebnis[i]
+        IF v < 0 THEN CONTINUE
+        IF muster THEN
+            DIM mx AS INTEGER = (i MOD MS) * MT
+            DIM my AS INTEGER = (i \ MS) * MT
+            BOX(mx, my, mx + MT - 1, my + MT - 1, IIF(v = 1, RGB(70, 60, 75), RGB(215, 195, 150)))
+        ELSE
+            kachelZeichnen(v, (i MOD SPALTEN) * T, (i \ SPALTEN) * T)
+        END IF
+    NEXT
+    DIM x0 AS INTEGER = SPALTEN * T + 20
+    TEXT_SET_SIZE(18)
+    TEXT(x0, 20, "Kachelstadt", RGB(240, 240, 240))
+    TEXT_SET_SIZE(14)
+    TEXT(x0, 50, "Keim " + STR$(keim), RGB(200, 200, 200))
+    TEXT(x0, 70, STR$(WFC_TILE_COUNT(w)) + IIF(muster, " Ausschnitte", " Kacheln"), RGB(200, 200, 200))
+    DIM zustand AS STRING = "entsteht ..."
+    IF stand = 1 THEN zustand = "fertig"
+    IF stand = -1 THEN zustand = "Widerspruch"
+    TEXT(x0, 90, zustand + " (Versuch " + STR$(versuche) + ")", RGB(200, 200, 200))
+    TEXT(x0, 140, "Leertaste: neue Karte", RGB(150, 150, 150))
+    TEXT(x0, 160, "B: Rand " + IIF(randGras, "Gras", "frei"), RGB(150, 150, 150))
+    TEXT(x0, 180, "M: " + IIF(muster, "Kacheln", "Beispielmodell"), RGB(150, 150, 150))
+    FLIP()
+WEND
+IF hatKarte THEN WFC_FREE(w)

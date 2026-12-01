@@ -1,7 +1,7 @@
-# Probe fuer modul.yml: baut die Module qr, gtk, grid, mapgen und score auf allen vier Systemen, wenn ein
+# Probe fuer modul.yml: baut die Module qr, gtk, grid, mapgen, wfc und score auf allen vier Systemen, wenn ein
 # PR das Modul, die Schnittstelle oder den Bau-Workflow anfasst -- sonst
 # faellt ein kaputter Bau erst beim Release auf (release.yml, Jobs modul_qr,
-# modul_gtk, modul_grid und modul_mapgen).
+# modul_gtk, modul_grid, modul_mapgen und modul_wfc).
 # Nicht Pflicht fuer main.
 #
 # Gebaut wird nur, was der PR anfasst: ein Modul, dessen Ordner unter
@@ -104,6 +104,14 @@ jobs:
       name: mapgen
       pfad: rust/module/mapgen
       zip: drachenhauch-modul-mapgen.zip
+      pruefen: true
+
+  wfc:
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: wfc
+      pfad: rust/module/wfc
+      zip: drachenhauch-modul-wfc.zip
       pruefen: true
 
   score:

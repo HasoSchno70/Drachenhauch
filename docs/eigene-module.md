@@ -291,15 +291,27 @@ in derselben Folge, die grid nimmt -- ebenfalls ein reines Rechenmodul.
 Das Handbuch dazu ist [Karten erzeugen: das Modul mapgen](modul-mapgen.md);
 jede Fassung hängt es als `drachenhauch-modul-mapgen.zip` an ihr Release.
 
+## Das Modul wfc
+
+Kachelsynthese liegt in
+[`rust/module/wfc`](../rust/module/wfc/README.md): Karten aus Kacheln, die
+zu ihren Nachbarn passen -- nach Kanten (Straßen, Flüsse, Mauern) oder
+gelernt aus einem kleinen Beispiel, in derselben Folge wie grid und mapgen.
+Das Handbuch dazu ist [Kachelsynthese: das Modul wfc](modul-wfc.md); jede
+Fassung hängt es als `drachenhauch-modul-wfc.zip` an ihr Release.
+
 ## Das Modul score
 
 Ein Notensatz in
 [`rust/module/score`](../rust/module/score/README.md): ein Stück als
-Notentext (`SCORE_NEW`, `SCORE_ADD`) oder Ton für Ton (`SCORE_ADD_NOTE`),
+Notentext mit Akkorden (`SCORE_NEW`, `SCORE_ADD`), aus MusicXML
+(`SCORE_LOAD`, auch `.mxl`) oder Ton für Ton (`SCORE_ADD_NOTE`,
+`SCORE_ADD_CHORD`),
 gesetzt nach den Regeln des Notenstichs (`SCORE_LAYOUT`) und zurück als
 Zeichen der eingebauten Notenschrift, Linien und Dreiecke
 (`SCORE_GLYPHS`, `SCORE_LINES`, `SCORE_SHAPES`), dazu die Ereignisse zum
-Abspielen (`SCORE_EVENTS`). Das Modul rechnet, das Programm zeichnet und
+Abspielen (`SCORE_EVENTS`); `SCORE_SAVE` schreibt MusicXML für MuseScore
+und andere Programme. Das Modul rechnet, das Programm zeichnet und
 spielt -- wie, zeigt
 [`examples/notensatz/main.dh`](../examples/notensatz/main.dh). Noch ohne
 Paket im Release: `cargo build --release` im Ordner des Moduls.
