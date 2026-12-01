@@ -37,6 +37,14 @@
       "description": "game boards: hex cells, squares and triangles with coordinates, path finding, movement range and field of view (a module of its own in Rust)",
       "stichworte": ["grid", "hex", "raster", "spielfeld", "karte", "map", "weg", "path", "astar", "strategie", "strategy", "spiel", "game", "modul", "module"],
       "dhrt": ">= 2026.56"
+    },
+    {
+      "name": "mapgen",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.57/drachenhauch-modul-mapgen.zip",
+      "beschreibung": "Karten erzeugen: Inseln, Höhlen, Provinzen, Flüsse und Orte aus einem Keim (eigenes Modul in Rust)",
+      "description": "map generation: islands, caves, regions, rivers and places from one seed (a module of its own in Rust)",
+      "stichworte": ["mapgen", "karte", "map", "rauschen", "noise", "perlin", "insel", "island", "höhle", "cave", "fluss", "river", "provinz", "prozedural", "procedural", "strategie", "strategy", "spiel", "game", "modul", "module"],
+      "dhrt": ">= 2026.56"
     }
   ]
 }

@@ -282,6 +282,15 @@ Reichweite und Sichtfeld -- ein reines Rechenmodul ohne fremde Crates.
 Das Handbuch dazu ist [Spielfelder: das Modul grid](modul-grid.md); jede
 Fassung hängt es als `drachenhauch-modul-grid.zip` an ihr Release.
 
+## Das Modul mapgen
+
+Karten erzeugen liegt in
+[`rust/module/mapgen`](../rust/module/mapgen/README.md): Inseln,
+Kontinente, Höhlen, Provinzen, Flüsse und Orte aus einem Keim, als Ebenen
+in derselben Folge, die grid nimmt -- ebenfalls ein reines Rechenmodul.
+Das Handbuch dazu ist [Karten erzeugen: das Modul mapgen](modul-mapgen.md);
+jede Fassung hängt es als `drachenhauch-modul-mapgen.zip` an ihr Release.
+
 ## Das Modul score
 
 Ein Notensatz in

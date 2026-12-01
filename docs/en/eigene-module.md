@@ -281,6 +281,15 @@ range and field of view -- a pure computing module without foreign crates.
 Its manual is [Game boards: the grid module](modul-grid.md); every version
 attaches it to its release as `drachenhauch-modul-grid.zip`.
 
+## The module mapgen
+
+Map generation is in
+[`rust/module/mapgen`](../../rust/module/mapgen/README.md): islands,
+continents, caves, regions, rivers and places from one seed, as layers in
+the same order grid takes -- also a pure computing module. Its manual is
+[Generating maps: the mapgen module](modul-mapgen.md); every version
+attaches it to its release as `drachenhauch-modul-mapgen.zip`.
+
 ## The module score
 
 Music engraving in

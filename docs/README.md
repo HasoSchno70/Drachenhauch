@@ -108,6 +108,7 @@ entworfen, empfohlen; entschieden ist nichts davon.
 
 - **[Pakete](pakete.md)** — `dhrt paket hole github:nutzer/repo@stand`: Bibliotheken holen, festhalten und teilen; `dhrt paket suche` im Verzeichnis der Pakete
 - **[Eigene Module in Rust](eigene-module.md)** — Befehle und Handle-Typen als Bibliothek, die `IMPORT` lädt, ohne dhrt neu zu bauen
+- **[Karten erzeugen: das Modul mapgen](modul-mapgen.md)** — Inseln, Höhlen, Provinzen, Flüsse und Orte aus einem Keim, als Ebenen in der Folge von grid (ein eigenes Modul)
 - **[Spielfelder: das Modul grid](modul-grid.md)** — Hexfelder, Quadrate und Dreiecke: Koordinaten, Pixel, Linie, Ring, Wegsuche mit Kosten, Reichweite, Sichtfeld (ein eigenes Modul)
 - **[Die Werkzeuge um die Sprache](werkzeuge.md)** — `dhrt --version`, `dhrt test` (Prüfprogramme laufen lassen), `dhrt fmt` (einheitlich schreiben), `dhrt --check`, `dhrt doku referenz` (Referenz aus dem Quelltext)
 - **[IDE](ide.md)** — die Entwicklungsumgebung, geschrieben in Drachenhauch: Reiter, Projektbaum, Debugger, Profil, Suche im Projekt, Umbauten
@@ -146,6 +147,7 @@ Arbeitsnotizen, keine Anwender-Doku — sie erklären, warum etwas so ist, wie e
 - **[Entwurf: zwei neue Bücher](intern/entwurf-buecher.md)** — „Kleine Wunder“ (die Sprache an Programmen mit Wow) und „Fenster, Formulare, Daten“ (Anwendungen mit IDE und Studio an einer Mediathek): Gliederung Kapitel für Kapitel, Übungen, Bilder per Skript, Aufwand
 - **[Entwurf: Schlanke Laufzeit](intern/entwurf-schlanke-runtime.md)** — kann dhrt auf einen Kern schrumpfen und die Module nachladen? Gemessen je Feature (pdf mit Schriften 7,8 MB, Maschinencode 5,7, Datenbank 3,8, Physik 3,5 von 47), welche Module über die Schnittstelle gingen und was ihr fehlt; Empfehlung: Schriften als Dateien, ein Standardmodul erst fest eingebaut über die Schnittstelle, dann pdf und db als Bibliotheken neben dhrt (nicht gebaut)
 - **[Entwurf: Modul-Schnittstelle 2](intern/entwurf-module-2.md)** — wie die Schnittstelle verträglich wächst: Ereignisse, Rückrufe, Felder, Hilfe im Editor
+- **[Entwurf: das Modul mapgen](intern/entwurf-modul-mapgen.md)** — Kartenerzeugung auf Ebenen im Handle statt Felder hin und her, dieselbe Indexfolge wie grid, Karte nur aus dem Keim; gebaut als `rust/module/mapgen`
 - **[Entwurf: das Modul grid](intern/entwurf-modul-spielfeld.md)** — Spielfelder als eigenes Modul: ein Handle für alle Rasterarten, axiale Koordinaten, Felderlisten als Paare, Regeln für Wege und Sicht; gebaut als `rust/module/spielfeld`
 - **[Entwurf: eigene Module](intern/entwurf-module.md)** — Module in Rust ohne eigenen Bau: C-Schnittstelle, Handles in der Laufzeit, Laden beim IMPORT; gebaut als `drachenhauch_modul`
 - **[Entwurf: Pakete](intern/entwurf-pakete.md)** — Bibliotheken holen und teilen ohne eigenen Server: Quellen, Ablage im Projekt, Sperrdatei mit Prüfsumme; gebaut als `dhrt paket`
