@@ -31,7 +31,7 @@ rust/drachenhauch_runtime/   # die Runtime dhrt (Rust/raylib/Kira)
 rust/drachenhauch_modul/     # Schnittstelle eigener Module (C-ABI, Makros, Beispiel counter, vorlage/)
 rust/module/qr/              # das Modul qr (eigenes Modul, baut release.yml ueber modul.yml)
 rust/module/gtk/             # das Modul gtk (GTK 3, zur Laufzeit geladen; Entwurf docs/intern/entwurf-modul-gtk.md)
-rust/module/gtk4/            # Probe fuer GTK 4 (docs/intern/entwurf-modul-gtk4.md)
+rust/module/gtk4/            # das Modul gtk4 (GTK 4, zur Laufzeit geladen; Entwurf docs/intern/entwurf-modul-gtk4.md)
 rust/module/score/           # Notensatz (eigenes Modul, Stufe 1; Beispiel examples/notensatz/)
 rust/build_runtime.py        # Bau der Runtime (Python 3, nur Standardbibliothek)
 rust/build_wasm.py           # Bau fuer den Browser (dito)
@@ -413,6 +413,11 @@ Einzelheiten stehen in der Geschichte des Bereichs.
   lädt (`rust/module/gtk`), setzt unter Windows deren Ordner mit
   `SetDllDirectoryW` -- was die Bibliothek selbst nachlädt (GTKs Bildlader),
   sucht sonst nicht dort, und GTK bricht beim ersten Sinnbild den Prozess ab.
+- GDK 4 lässt seinen OpenGL-Kontext aktuell, das raylib-Fenster daneben
+  bliebe schwarz: `rust/module/gtk4` stellt nach jedem GTK-Befehl (und vor
+  jedem Rückruf) den Kontext des Programms wieder her und ruft vorher
+  `gdk_gl_context_clear_current` -- GDK merkt sich seinen Kontext selbst
+  und machte ihn sonst nicht wieder aktuell.
 - Der Web-Bau schaltet `graphics schriften physik` ein (`FEATURES` in
   `rust/build_wasm.py`); was dort nicht übersetzt, fällt in der Website-CI
   auf. Wer ein Feature abspaltet, das ein Beispiel der Spielwiese braucht,

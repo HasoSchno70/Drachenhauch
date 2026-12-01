@@ -1,13 +1,15 @@
 # Entwurf: GTK 4 als eigenes Modul
 
-Stand 2026-11-30. Nachfolger von [entwurf-modul-gtk.md](entwurf-modul-gtk.md)
-(GTK 3, Stufe 1 gebaut). Vor einem vollen Modul steht eine Probe:
-[`rust/module/gtk4`](../../rust/module/gtk4/src/lib.rs) (35 Befehle, Präfix
-`GTK4_`, Handle-Typ `GTK4WIDGET`) und
-[`examples/225_gtk4_probe.dh`](../../examples/225_gtk4_probe.dh). Gelaufen
-unter Windows (GTK 4.24.1 aus dem fertigen Bau von gvsbuild 2026.10.0) und
-Linux (WSL, GTK 4.14.5 aus Ubuntu 24.04, mit WSLg und über `xvfb-run`);
-macOS nicht. `modul_gtk.dhtest` baut die Probe und übersetzt das Beispiel.
+Stand 2026-12-01: **Stufe 1 ist gebaut** (Abschnitt
+[Stufe 1 gebaut](#stufe-1-gebaut)), das Modul liegt in
+[`rust/module/gtk4`](../../rust/module/gtk4/README.md). Nachfolger von
+[entwurf-modul-gtk.md](entwurf-modul-gtk.md) (GTK 3). Bis 2026-11-30 stand
+hier zuerst eine Probe (35 Befehle, Präfix `GTK4_`, Handle-Typ
+`GTK4WIDGET`, Beispiel `225_gtk4_probe.dh`); die Abschnitte bis zur
+Abwägung beschreiben ihre Messungen und gelten für das Modul weiter.
+Gelaufen unter Windows (GTK 4.24.1 aus dem fertigen Bau von gvsbuild
+2026.10.0) und Linux (WSL, GTK 4.14.5 aus Ubuntu 24.04, mit WSLg und über
+`xvfb-run`); macOS nicht.
 
 ## Ergebnis in Kürze
 
@@ -189,9 +191,9 @@ Workflow lädt das ZIP eines festen gvsbuild-Release (Prüfsumme), nimmt die
 | Ubuntu 22.04 | 4.6 -- zu alt für die Dialoge der Probe |
 | Debian 12 | 4.8 -- ebenso |
 
-Die Probe lädt alle Funktionen beim Start; fehlt eine (GTK vor 4.10), sagt
-`GTK4_INIT` „gtk_alert_dialog_new fehlt“. Ein Modul sollte die Funktionen
-ab 4.10 als freiwillig laden und nur die Dialoge verweigern.
+Die Probe lud alle Funktionen beim Start; fehlte eine (GTK vor 4.10), sagte
+`GTK4_INIT` „gtk_alert_dialog_new fehlt“. Das Modul lädt die Funktionen ab
+4.10 freiwillig und verweigert nur die Dialoge.
 
 ### macOS
 
@@ -236,11 +238,62 @@ von jedem Handler drei Parameter.
 3. Danach gemeinsam für beide: Schnittstelle 3 (Funktionen halten, Handles
    als Werte), `melden` weckt den Leerlauf, Beilagen für `--export`.
 
+## Stufe 1 gebaut
+
+2026-12-01, 67 Befehle in [`rust/module/gtk4`](../../rust/module/gtk4/README.md),
+Beispiele `examples/225_gtk4_modul.dh` (ersetzt die Probe) und
+`examples/226_gtk4_notizen.dh` (die Notizen aus 224 für GTK 4), Prüfsammlung
+`tests/pruef/werkzeugkette/modul_gtk4.dhtest`, Release-Job `modul_gtk4`.
+
+- **Dieselben Befehle wie `gtk`**, wo das Verhalten gleich ist: Fenster,
+  Kisten, Raster, Reiter, Rollbereich, Rahmen, alle Widgets von `gtk`,
+  Text/Wert/Haken/Auswahl, Eigenschaften, CSS, `GTK4_BUILDER` mit Handle.
+  Wer von `gtk` umsteigt, ändert vor allem das Präfix.
+- **Signalnamen aus GTK 3** werden umgesetzt: `delete-event` am Fenster
+  → `close-request`, `changed` an der Klappliste → `notify::selected`,
+  `changed` am Textbereich → sein Puffer. Das Programm sieht den Namen,
+  den es verbunden hat.
+- **Menüs:** `GTK4_MENUBAR` nimmt das Fenster (die Leiste gehört zu
+  Aktionsgruppe und Kürzeln des Fensters), ein Menüpunkt ist seine
+  `GSimpleAction` -- `GTK4_BUTTON_CLICK` löst ihn aus, `GTK4_SET_PROPERTY`
+  mit `"enabled"` und FALSE graut ihn aus, `GTK4_SET_TEXT` setzt ihn neu
+  ins Modell. `"-"`
+  beginnt einen neuen Abschnitt (GTK zeichnet die Linie) und liefert ihn.
+- **Dialoge:** `GTK4_MESSAGE` mit Knöpfen (`"Ja|Nein"`), `GTK4_FILE_OPEN`,
+  `GTK4_FILE_SAVE` (Filter, Vorschlagsname) ohne Warten; dieselben mit `$`
+  warten, mit Frist. ESC gilt als der letzte Knopf. Ein neuer Dialog mit
+  einem Kennwort, das noch offen ist, bricht den alten ab; dessen späte
+  Antwort zählt nicht mehr.
+- **Funktionen ab 4.10 freiwillig:** die Tafel hat einen Teil `frei`; fehlt
+  eine, laufen alle anderen Befehle, und der Dialog sagt „braucht GTK 4.10
+  oder neuer (hier 4.8.x)“.
+- **`GTK4_FREE`:** GTK 4 hat kein `gtk_widget_destroy` -- das Modul nimmt
+  ein Kind auf die Art seines Behälters heraus (Kiste, Raster, Seite des
+  Reiterwerks, Fenster, Rahmen, Rollbereich samt `GtkViewport`).
+- **`GTK4_IMAGE`** zeigt ein `GtkPicture` (in GTK 4 zeigt ein `GtkImage`
+  nur Sinnbilder in Sinnbildgröße); ein Bild, das sich nicht laden lässt,
+  ist ein Fehler.
+- **GL-Wache:** jetzt mit `gdk_gl_context_clear_current` vor dem
+  Wiederherstellen (GDK merkt sich seinen aktuellen Kontext und machte ihn
+  sonst beim nächsten Zeichnen nicht wieder aktuell) und vor jedem Rückruf
+  von `GTK4_MAIN` (der Rückruf darf mit raylib zeichnen). Gemessen unter
+  Windows: die Falle zeigt sich, wenn das GTK-Fenster NACH `SCREEN`
+  entsteht (ohne Wache „mitte 0 ecke 0“, mit „mitte C00000 ecke C000“ --
+  ein Fall der Prüfsammlung). Unter Linux wacht dieselbe Wache über GLX
+  und EGL, aber nur, wenn das Programm sie schon geladen hat
+  (`RTLD_NOLOAD`); gemessen ist das nicht.
+- **Prüfsammlung:** Bau und Signaturen, „ohne GTK“ deutsch und englisch,
+  ein Fenster-Fall mit allem (Windows über `DHRT_GTK4_PATH`, Linux über
+  `xvfb-run`, wenn `libgtk-4-1` ab 4.10 da ist), die beiden Beispiele mit
+  `--probe`, die GL-Wache (nur Windows). Gelaufen unter Windows und in der
+  WSL; Gegenproben: Umsetzen von `changed`, Verbinden der Signale aus einer
+  Oberfläche, Abbruch über `GCancellable`, Wache aus.
+
 ## Offen
 
 - macOS für beide Module.
-- Die GL-Wache unter Linux (EGL/GLX) -- braucht eine Laufzeit mit Grafik
-  unter Linux zum Messen.
+- Die GL-Wache unter Linux (EGL/GLX) messen -- braucht eine Laufzeit mit
+  Grafik unter Linux.
 - Echte Tastenkürzel der Menüs (die Probe löst die Aktionen nur aus dem
   Programm aus).
 - Ob die Windows-Laufzeit als Paket kommt, und für welches der beiden
