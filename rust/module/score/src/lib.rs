@@ -114,10 +114,14 @@ fn musicxml_text(r: &mut Ruf) -> Result<(), Fehler> {
 fn add(r: &mut Ruf) -> Result<(), Fehler> {
     let text = r.text(1)?;
     let p: &mut Partitur = r.handle(0, SCORE)?;
-    // Ein Fehler mitten im Text: die Noten davor fallen wieder weg.
-    let vorher = p.stueck.elemente.len();
+    // Ein Fehler mitten im Text: die Noten davor fallen wieder weg, die
+    // Stimme ist wieder die alte.
+    let vorher: Vec<usize> = p.stueck.stimmen.iter().map(|v| v.len()).collect();
+    let stimme = p.stueck.stimme;
     if let Err(e) = p.stueck.lesen(text) {
-        p.stueck.elemente.truncate(vorher);
+        p.stueck.stimmen.truncate(vorher.len());
+        for (v, n) in vorher.iter().enumerate() { p.stueck.stimmen[v].truncate(*n); }
+        p.stueck.stimme = stimme;
         return Err(r.fehler(&e));
     }
     p.geaendert();
@@ -182,7 +186,7 @@ fn text(r: &mut Ruf) -> Result<(), Fehler> {
 
 fn count(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
-    r.gib_ganz(p.stueck.elemente.len() as i64);
+    r.gib_ganz(p.stueck.anzahl() as i64);
     Ok(())
 }
 

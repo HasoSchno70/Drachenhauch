@@ -305,7 +305,7 @@ fn kopf_lesen(el: &Knoten, takt: &str) -> Ergebnis<Option<Kopf>> {
 }
 
 fn attribute(st: &mut Stueck, el: &Knoten, nr: &str, teilung: &mut f64) -> Ergebnis<()> {
-    let anfang = st.elemente.is_empty();
+    let anfang = st.leer();
     if let Some(d) = el.text_von("divisions") {
         *teilung = d.parse::<f64>().ok().filter(|x| *x > 0.0)
             .ok_or_else(|| format!("MusicXML Takt {}: <divisions> '{}'", nr, d))?;
@@ -357,7 +357,7 @@ fn richtung(st: &mut Stueck, el: &Knoten, nr: &str) -> Ergebnis<()> {
     }
     let mut met = Vec::new();
     el.suche("metronome", &mut met);
-    if let (Some(m), true) = (met.first(), st.elemente.is_empty()) {
+    if let (Some(m), true) = (met.first(), st.leer()) {
         if let Some(pm) = m.text_von("per-minute").and_then(|x| x.parse::<f64>().ok()) {
             let faktor = match m.text_von("beat-unit").unwrap_or("quarter") {
                 "whole" => 4.0, "half" => 2.0, "quarter" => 1.0, "eighth" => 0.5, "16th" => 0.25, _ => 1.0,
@@ -371,7 +371,7 @@ fn richtung(st: &mut Stueck, el: &Knoten, nr: &str) -> Ergebnis<()> {
 
 /// `<sound tempo="96"/>` -- nur vor der ersten Note (ein Tempo je Stück).
 fn tempo_aus(st: &mut Stueck, el: &Knoten, nr: &str) -> Ergebnis<()> {
-    if !st.elemente.is_empty() { return Ok(()); }
+    if !st.leer() { return Ok(()); }
     if let Some(t) = el.attr("tempo").and_then(|x| x.parse::<f64>().ok()) {
         st.tempo_setzen(t).map_err(|e| format!("MusicXML Takt {}: {}", nr, e))?;
     }
@@ -569,7 +569,7 @@ mod tests {
         let z = lesen(&schreiben(&s), 0).unwrap();
         assert_eq!(z.ereignisse(), s.ereignisse());
         // geteilt und gebunden statt einer Note
-        assert!(z.elemente.len() > s.elemente.len());
+        assert!(z.stimmen[0].len() > s.stimmen[0].len());
     }
 
     /// Wie es andere Programme schreiben: zwei Teile, im ersten zwei
@@ -622,13 +622,13 @@ mod tests {
         assert_eq!(s.text(), "time=3/4 key=G clef=treble tempo=80\nd4/4 r/2 | !f <g4~ b4>/4. g4/8 f4/4 | r/2. |\n");
         // Das fn ohne cautionary ist kein erzwungenes Zeichen: die Regeln
         // setzen es ohnehin (G-Dur hat fis).
-        assert!(!s.elemente[4].koepfe[0].ton.aufloesung);
+        assert!(!s.stimmen[0][4].koepfe[0].ton.aufloesung);
         let ev = s.ereignisse();
         assert_eq!(ev.iter().map(|e| e[2] as i32).collect::<Vec<_>>(), vec![62, 67, 71, 65]);
         assert_eq!(ev[1][1], 2.0); // g4 gebunden: 1.5 + 0.5
         assert_eq!(ev[1][3], 96.0); // forte
         let f = lesen(FREMD, 1).unwrap();
-        assert_eq!(f.elemente.len(), 1);
+        assert_eq!(f.stimmen[0].len(), 1);
         assert!(lesen(FREMD, 2).unwrap_err().contains("2 Teile"));
     }
 
