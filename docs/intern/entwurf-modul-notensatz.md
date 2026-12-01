@@ -29,6 +29,37 @@ soll, was besser Drachenhauch bleibt -- und was Stufe 1 davon baut.
   allen vier Systemen und lässt seine Rust-Tests laufen; ein Paket im
   Release (wie `qr`) gibt es noch nicht.
 
+**Stufe 2a ist gebaut: Akkorde und MusicXML** (Rest von Stufe 2 unten).
+Dabei wich ab bzw. fiel auf:
+
+- **Ein Akkord ist ein Element mit mehreren Köpfen**, jeder mit eigenem
+  Haltebogen (`<c4~ e g>/2` bindet nur das c, `<c4 e g>/2~` alle). Bögen
+  verbinden Köpfe gleicher Höhe; die Ereignisse ziehen sie je Ton
+  zusammen.
+- **Satz:** Hals nach der weitesten Note (auch über eine Balkengruppe),
+  Sekunden von der Kopfseite her auf die andere Seite des Halses,
+  Vorzeichen in Spalten von oben (eine Spalte erst ab einer Sexte
+  Abstand), Balken am Kopf gemessen, der ihm am nächsten liegt; Bögen im
+  Akkord: untere Hälfte nach unten, obere nach oben, an punktierten Noten
+  hinter den Punkten.
+- **Kein `quick-xml`, sondern ein eigener kleiner XML-Leser** (~150 Zeilen):
+  MusicXML braucht nur Elemente, Attribute, Text, CDATA und Entitäten; so
+  hängt das Modul an keiner API, die sich zwischen Fassungen ändert (bei
+  quick-xml mehrfach geschehen). Geschrieben wird mit `format!`.
+- **Gelesen wird EINE Stimme**: ein Teil (`part`, `SCORE_PARTS` nennt sie),
+  darin System 1 und die erste `<voice>`, die vorkommt; `<backup>` und
+  andere Stimmen fallen weg, Gnadennoten auch. Ein Auftakt wird zum vollen
+  Takt aufgefüllt (das Modell kennt keinen Auftakt). Was das Modell nicht
+  kann -- Triolen, Wechsel von Takt, Tonart oder Schlüssel mitten im Stück,
+  Vierteltöne -- ist ein Fehler mit der Taktnummer der Datei, kein stilles
+  Weglassen. Tempo zählt nur vor der ersten Note.
+- **Ein Auflösungszeichen ohne `cautionary`** ist kein erzwungenes Zeichen:
+  andere Programme schreiben `<accidental>` an jede Note, die eins zeigt;
+  die Regeln setzen es ohnehin. Nur ein Vorsichtszeichen wird zu `n`.
+- **`.mxl` über die Crate `zip`**, aber nur mit miniz (`deflate-flate2`):
+  das Merkmal `deflate` brachte zopfli und zlib-rs mit, die Bibliothek
+  wuchs von 264 auf 947 KB; so sind es 634 KB.
+
 ## Was es schon gibt
 
 | Stück | Was es kann | Was ihm fehlt |
@@ -84,18 +115,19 @@ nachsehen).
 | `ttf-parser` | Glyphenmaße aus der Schrift | MIT/Apache | nicht nötig: das Modul kennt die Maße der ~25 Zeichen als Tafel (unten) |
 
 Ergebnis: **Stufe 1 braucht keine fremde Crate** (nur
-`drachenhauch_modul`). Stufe 2 nimmt `quick-xml` (oder `zip` für `.mxl`).
+`drachenhauch_modul`). Stufe 2a nahm nur `zip` für `.mxl` (XML liest ein
+eigener kleiner Leser, siehe oben).
 
 ## Größe
 
 | | Stufe 1 | mit 2 und 3 |
 |---|---|---|
 | Rust | ~1500 Zeilen (Eingabe ~300, Satz ~800, Rest Schnittstelle, Tests) | ~4000 |
-| Bibliothek (release, LTO, strip) | ~300 KB | ~1 MB mit quick-xml/zip |
+| Bibliothek (release, LTO, strip) | 264 KB (gemessen) | 634 KB mit Akkorden, MusicXML und zip (gemessen, Stufe 2a) |
 
 Zum Vergleich: `qr` ist mit `image`, `qrcode`, `rqrr` gut 1 MB.
 
-## Die Schnittstelle (Stufe 1)
+## Die Schnittstelle (Stufe 1 und 2a)
 
 Modul `score`, Typ `SCORE`. Der Name ist englisch wie alle Befehle; ein
 Spiel mit einer Variablen `score` stört nur, wenn es das Modul auch
@@ -104,9 +136,13 @@ importiert.
 | Befehl | Was es tut |
 |---|---|
 | `SCORE_NEW` (text = "") → SCORE | ein Stück aus Notentext (unten) |
-| `SCORE_LOAD` (path) → SCORE | dasselbe aus einer Datei |
+| `SCORE_LOAD` (path, part = 0) → SCORE | aus einer Datei: Notentext, MusicXML oder `.mxl` (2a: `part`) |
+| `SCORE_PARTS` (path) → ARRAY OF STRING | die Teile einer MusicXML-Datei (2a) |
+| `SCORE_SAVE` (score, path) | `.musicxml`/`.xml`, `.mxl` oder Notentext (2a) |
+| `SCORE_MUSICXML$` (score) | als MusicXML-Text (2a) |
 | `SCORE_ADD` (score, text) | Noten anhängen |
 | `SCORE_ADD_NOTE` (score, pitch, beats, tie = FALSE) | ein MIDI-Ton, Dauer in Vierteln; Cis oder Des nach der Tonart |
+| `SCORE_ADD_CHORD` (score, pitches, beats, tie = FALSE) | ein Akkord aus MIDI-Tönen (2a) |
 | `SCORE_ADD_REST` (score, beats) | eine Pause |
 | `SCORE_TEXT$` (score) | das Stück als Notentext (Rundweg) |
 | `SCORE_COUNT` (score), `SCORE_MEASURES` (score), `SCORE_BEATS` (score), `SCORE_TEMPO` (score) | Noten und Pausen, Takte, Länge in Vierteln, Tempo |
@@ -144,7 +180,8 @@ d5/4 g4/8 a b c5 | d5/4 g4 g | e5/4 c5/8 d e f# | g5/4 g4~ g/8 r |
 | `#`, `##`, `b`, `bb`, `n` danach | Kreuz, Doppelkreuz, B, Doppel-B, Auflösung (erzwingt das Zeichen) |
 | Ziffer | Oktave wie MIDI: `c4` = eingestrichenes C = 60; fehlt sie, gilt die letzte |
 | `/1 /2 /4 /8 /16 /32 /64`, dahinter `.` oder `..` | Dauer, punktiert; fehlt sie, gilt die letzte |
-| `~` | Haltebogen zur nächsten Note |
+| `<c4 e g>/4` | Akkord (2a): Töne zwischen `<` und `>`, die Dauer dahinter |
+| `~` | Haltebogen zur nächsten Note; im Akkord am Ton oder hinter `>` für alle |
 | `r/4` | Pause; `R` füllt den Rest des Takts |
 | <code>&#124;</code> | Taktstrich-Probe: ein Fehler, wenn der Takt nicht voll ist |
 | `!pp !p !mp !mf !f !ff` | Stärke ab hier (33 … 112), steht unter dem System |
@@ -203,10 +240,13 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
 1. **gebaut**: eine Stimme auf einem System, Notentext, Satz (oben),
    Ereignisse, Rundweg als Text. Keine Akkorde, Triolen, Bögen über mehrere
    Noten (Legato), Artikulation, Wechsel von Takt-/Tonart mitten im Stück.
-2. Akkorde, mehrere Stimmen und Systeme (Klavier: zwei Systeme mit
+2. a) **gebaut**: Akkorde (Notentext, `SCORE_ADD_CHORD`, Satz), MusicXML
+   lesen und schreiben (`SCORE_LOAD` mit `part`, `SCORE_SAVE`,
+   `SCORE_MUSICXML$`, `SCORE_PARTS`, `.mxl`).
+   b) offen: mehrere Stimmen und Systeme (Klavier: zwei Systeme mit
    Klammer), Triolen, Legatobögen, Staccato/Akzent, Takt- und
-   Tonartwechsel, Wiederholungen; MusicXML lesen und schreiben;
-   `SCORE_HIT` und `SCORE_NOTE_*` für Editoren.
+   Tonartwechsel, Wiederholungen; `SCORE_HIT` und `SCORE_NOTE_*` für
+   Editoren.
 3. Notation aus MIDI (Quantisieren, Stimmen trennen, Schreibweise),
    Seitenumbruch und Titel, Liedtext; 199 bekommt einen Schalter
    „gesetzt anzeigen“, wenn das Modul da ist.
