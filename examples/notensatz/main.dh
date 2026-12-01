@@ -35,12 +35,14 @@ CONST PAPIER = &HF7F3EA
 CONST KOPF = &HC0392B
 
 ' Eine kleine Melodie in G-Dur: punktierte Achtel, Sechzehntel, Balken,
-' ein Aufloesungszeichen und ein Kreuz, Hilfslinien, Akkorde (auch mit
-' Sekunde), ein gebundener Akkord ueber den Taktstrich, Dynamik.
+' eine Triole, ein Aufloesungszeichen und ein Kreuz, Hilfslinien, Akkorde
+' (auch mit Sekunde), ein gebundener Akkord ueber den Taktstrich, Dynamik
+' -- und in den ersten vier Takten eine zweite Stimme darunter.
 DIM text AS STRING = "time=3/4 key=G tempo=108" + CHR$(10) + _
-    "!mp d4/4 g4/8. a/16 b/8 c5 | d5/4 b4/2 | c5/8 e d c b4 a | g4/4. fn/8 e d# |" + CHR$(10) + _
+    "!mp d4/4 g4/8. a/16 b/8 c5 | d5/4 {3 b4/8 c5 b4} a4/4 | c5/8 e d c b4 a | g4/4. fn/8 e d# |" + CHR$(10) + _
     "!mf e4/8 g b d5 g a5 | <c4 f# a>/2 <b3 d4 g>/4 | !f g4/8. a/16 <f#4 a c5>/8 <g4 a> <a4 c5> <c4 d f#> |" + CHR$(10) + _
-    "<b3 d4 g>/2.~ | <b3 d4 g>/2 r/4 |"
+    "<b3 d4 g>/2.~ | <b3 d4 g>/2 r/4 |" + CHR$(10) + _
+    "voice=2 r/4 b3/2 | d4/2. | e4/4 g4 fn4 | e4/2 r/4 |"
 DIM stueck AS SCORE
 IF ARGC() > 0 THEN stueck = SCORE_LOAD(ARGPATH$(0)) ELSE stueck = SCORE_NEW(text)
 
