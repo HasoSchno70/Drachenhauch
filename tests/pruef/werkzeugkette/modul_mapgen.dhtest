@@ -275,3 +275,51 @@ DHRT_LANG=en
 2
 TRUE
 TRUE
+
+=== das beispiel inselkarte besteht --check
+' examples/inselkarte braucht das Modul; der Lauf ueber alle Beispiele
+' (dhrt_check.dhtest) uebergeht es darum, hier wird es mit dem frisch
+' gebauten geprueft.
+IMPORT "helfer.dh"
+COPYFILE(BEISPIEL, "main.dh")
+cargoBauen(MAPGEN_QUELLE, "mapgen", CWD$())
+dlStarten(["--check", "main.dh"])
+PRINT dlCode
+PRINT dlAus;
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MAPGEN_QUELLE = "{sammlung}/../../../rust/module/mapgen/Cargo.toml"
+CONST BEISPIEL = "{sammlung}/../../../examples/inselkarte/main.dh"
+--- erwartet
+0
+[]
+
+=== das beispiel inselkarte zeichnet eine insel
+' Die Insel zu Keim 9 (wie die Leertaste vom Start aus): Meer am Rand,
+' Gebirge und Wald, die erste Stadt. Gleicher Keim, gleiche Insel -- die
+' Punkte stehen fest. Das Modul liegt in lib/ (DHRT_PATH), gebaut von
+' --- vorher.
+erzeugen(9)
+DIM sx AS INTEGER = feldX(staedte[0], staedte[1]) + FELD \ 2
+DIM sy AS INTEGER = feldY(staedte[1]) + FELD \ 2
+PRINT keim; " "; LEN(staedte) \ 2; " "; ARRAY_MAX(provinz) + 1; " "; sx; " "; sy
+--- programm ../../../examples/inselkarte/main.dh nach SETFPS(60)
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("lib")
+cargoBauen(MAPGEN_QUELLE, "mapgen", PATHJOIN(CWD$(), "lib"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MAPGEN_QUELLE = "{sammlung}/../../../rust/module/mapgen/Cargo.toml"
+--- umgebung
+DHRT_PATH={fall}/lib
+--- erwartet
+9 14 12 655 241
+--- bild
+groesse 920 440
+15 15 #264E96 +-20
+370 220 #7D7869 +-30
+390 220 #2D7337 +-30
+655 241 #C82828 +-40
