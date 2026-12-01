@@ -272,6 +272,36 @@ END FUNCTION
 GTK_MAIN(beiSignal)
 ```
 
+## The module gtk4
+
+[`rust/module/gtk4`](../../rust/module/gtk4/README.md) is the same for GTK
+4: the commands are those of `gtk` with the prefix `GTK4_` where both
+behave alike. Different are the menus (a model with actions; the bar
+belongs to a window) and the dialogs: they do not wait, the answer comes as
+signal `response` and is read with `GTK4_RESULT$`; the forms with `$`
+(`GTK4_MESSAGE$`, `GTK4_FILE_OPEN$`) wait, optionally with a timeout. User
+interfaces from Cambalache load with their signals. Next to `SCREEN` the
+module restores raylib's OpenGL context after every GTK command. On Linux
+the package is `libgtk-4-1` (the dialogs need GTK 4.10), on Windows the
+module takes the `bin` folder of a GTK 4 build from gvsbuild (`gtk4/bin`
+next to the module or `DHRT_GTK4_PATH`). Examples:
+`examples/225_gtk4_modul.dh`, `examples/226_gtk4_notizen.dh`; measurements
+and the comparison with GTK 3 are in the (German)
+[design](../intern/entwurf-modul-gtk4.md).
+
+```basic
+IMPORT "gtk4"
+IF NOT GTK4_INIT() THEN END
+DIM f AS GTK4WIDGET = GTK4_WINDOW("Hallo", 320, 120)
+GTK4_MESSAGE(f, "Weiter?", "frage", "Ja|Nein")
+FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
+    IF tag = "frage" THEN PRINT GTK4_RESULT$("frage")
+    RETURN FALSE
+END FUNCTION
+GTK4_SHOW(f)
+GTK4_MAIN(beiSignal)
+```
+
 ## The module grid
 
 Game boards for strategy and board games are in

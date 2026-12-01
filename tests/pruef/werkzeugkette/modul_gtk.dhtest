@@ -31,23 +31,6 @@ CONST BEISPIELE = "{sammlung}/../../../examples"
 224 []
 zu wenige TRUE
 
-=== die probe fuer gtk 4 baut, ihr beispiel uebersetzt ohne befund
-' rust/module/gtk4 ist eine Probe (docs/intern/entwurf-modul-gtk4.md):
-' hier nur Bau und Signaturen; gelaufen ist sie von Hand unter Windows und
-' Linux (Entwurf, Abschnitt Gemessen).
-IMPORT "helfer.dh"
-cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
-COPYFILE(BEISPIELE + "/225_gtk4_probe.dh", "a.dh")
-dlStarten(["--check", CWD$() + "/a.dh"])
-PRINT "225 "; TRIM$(dlAus)
---- datei helfer.dh
-IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
-IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
-CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
-CONST BEISPIELE = "{sammlung}/../../../examples"
---- erwartet
-225 []
-
 === ohne gtk sagt gtk_init es in einem satz, deutsch und englisch
 IMPORT "helfer.dh"
 cargoBauen(GTK_QUELLE, "gtk", CWD$())
