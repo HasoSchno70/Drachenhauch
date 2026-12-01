@@ -235,11 +235,8 @@ TRY
 CATCH err
     PRINT err
 END TRY
-TRY
-    DIM t AS SCORE = SCORE_LOAD("triole.musicxml")
-CATCH err
-    PRINT err
-END TRY
+DIM tr AS SCORE = SCORE_LOAD("triole.musicxml")
+PRINT "triole "; REPLACE$(SCORE_TEXT$(tr), CHR$(10), " / ")
 TRY
     DIM n AS SCORE = SCORE_NEW("<c4 e")
 CATCH err
@@ -312,13 +309,151 @@ toene 62@0.0:1.0 66@0.0:1.0 69@0.0:1.0 61@1.0:3.0 64@1.0:2.0 67@1.0:2.0 69@1.0:2
 musicxml <?xml TRUE TRUE
 zurueck TRUE TRUE TRUE TRUE
 teile Klavier, Flöte
-time=2/4 key=F clef=treble tempo=72 / c5/8 r/4. | !p <f4~ a4>/4 f4/8 b4/8 | / 
+time=2/4 key=F clef=treble tempo=72 / voice=1 / c5/8 r/4. | !p <f4~ a4>/4 f4/8 b4/8 | / voice=2 / s/2 | c3/2 | / 
 time=4/4 key=C clef=bass tempo=120 / eb3/2 / 
 SCORE_LOAD: MusicXML hat 2 Teile (part), keinen mit der Nummer 2
-SCORE_LOAD: MusicXML Takt 1: eine Dauer von 1/3 Viertel laesst sich nicht schreiben (Triolen kann das Modul noch nicht)
+triole time=4/4 key=C clef=treble tempo=120 / {3:2 c4/8 } / 
 SCORE_NEW: ein Akkord ist nicht geschlossen -- es fehlt '>'
 SCORE_ADD_CHORD: Ton 200 -- erwartet MIDI 0 bis 127
 SCORE_PARTS: 'a.txt' ist kein MusicXML
+
+=== stimmen und triolen
+' Mehrere Stimmen: Haelse nach der Stimme (h4 laege einstimmig unten, g4
+' oben -- zweistimmig umgekehrt), die Pause der oberen Stimme zwei
+' Linienabstaende hoeher, eine fehlende Stimme unsichtbar statt Ganztakt-
+' pause, SCORE_VOICE/SCORE_ADD_NOTE in die zweite Stimme. Triolen: die Zahl
+' am Balken, eine Klammer ohne Balken, Ereignisse in Dritteln, Rundweg ueber
+' MusicXML.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+FUNCTION gesetzt(text AS STRING) AS SCORE
+    DIM s AS SCORE = SCORE_NEW(text)
+    SCORE_LAYOUT(s, 60)
+    RETURN s
+END FUNCTION
+' Die oberste Notenlinie (Linien der Dicke 0.13).
+FUNCTION oben(l AS ARRAY OF FLOAT) AS FLOAT
+    DIM y AS FLOAT = 1000
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(l) - 1 STEP 5
+        IF ABS(l[i + 4] - 0.13) < 0.001 THEN y = MIN(y, l[i + 1])
+    NEXT
+    RETURN y
+END FUNCTION
+' Die Haelse (Dicke 0.12) als "oben..unten", ab der obersten Linie.
+FUNCTION haelse$(text AS STRING) AS STRING
+    DIM l AS ARRAY OF FLOAT = SCORE_LINES(gesetzt(text))
+    DIM o AS FLOAT = oben(l)
+    DIM teile AS ARRAY OF STRING = []
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(l) - 1 STEP 5
+        IF ABS(l[i + 4] - 0.12) < 0.001 THEN
+            ARRAY_PUSH(teile, FORMAT$(MIN(l[i + 1], l[i + 3]) - o, "%.1f") + ".." + FORMAT$(MAX(l[i + 1], l[i + 3]) - o, "%.1f"))
+        END IF
+    NEXT
+    SORT(teile)
+    RETURN JOIN$(teile, " ")
+END FUNCTION
+FUNCTION zahl(text AS STRING, code AS INTEGER, schrift AS INTEGER) AS INTEGER
+    DIM g AS ARRAY OF FLOAT = SCORE_GLYPHS(gesetzt(text))
+    DIM n AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(g) - 1 STEP 5
+        IF INT(g[i]) = code AND g[i + 4] = schrift THEN n = n + 1
+    NEXT
+    RETURN n
+END FUNCTION
+FUNCTION klammern(text AS STRING) AS INTEGER
+    DIM l AS ARRAY OF FLOAT = SCORE_LINES(gesetzt(text))
+    DIM n AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(l) - 1 STEP 5
+        IF ABS(l[i + 4] - 0.11) < 0.001 THEN n = n + 1
+    NEXT
+    RETURN n
+END FUNCTION
+' Die Lage der Viertelpause ab der obersten Linie.
+FUNCTION pause$(text AS STRING) AS STRING
+    DIM s AS SCORE = gesetzt(text)
+    DIM g AS ARRAY OF FLOAT = SCORE_GLYPHS(s)
+    DIM o AS FLOAT = oben(SCORE_LINES(s))
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(g) - 1 STEP 5
+        IF INT(g[i]) = &H1D13D THEN RETURN FORMAT$(g[i + 2] - o, "%.2f")
+    NEXT
+    RETURN "-"
+END FUNCTION
+
+PRINT "einstimmig "; haelse$("time=1/4 b4/4 | g4/4 |")
+PRINT "zweistimmig "; haelse$("time=1/4 b4/4 | voice=2 g4/4 |")
+PRINT "pause "; pause$("time=2/4 r/4 c5/4 |"); " "; pause$("time=2/4 r/4 c5/4 | voice=2 c4/2 |")
+PRINT "ganztaktpausen "; zahl("c5/1 | d5/1 | voice=2 c4/1 |", &H1D13B, 0)
+
+DIM s AS SCORE = SCORE_NEW("time=2/4 !f c5/2 | d5/2 |")
+SCORE_VOICE(s, 2)
+SCORE_ADD_NOTE(s, 48, 2.0)
+SCORE_ADD(s, "{3 g3/4 a b} |")
+PRINT "stimmen "; SCORE_VOICES(s); " "; SCORE_COUNT(s)
+PRINT REPLACE$(SCORE_TEXT$(s), CHR$(10), " / ")
+DIM ev AS ARRAY OF FLOAT = SCORE_EVENTS(s)
+DIM i AS INTEGER
+DIM z AS STRING = ""
+FOR i = 0 TO LEN(ev) - 1 STEP 5
+    z = z + " " + STR$(INT(ev[i + 2])) + "@" + FORMAT$(ev[i], "%.3f") + "/" + STR$(INT(ev[i + 4]))
+NEXT
+PRINT "toene"; z
+
+PRINT "triole am balken "; zahl("{3 c4/8 d e} f/4 r/2", ASC("3"), 1); " klammer "; klammern("{3 c4/8 d e} f/4 r/2")
+PRINT "triole ohne balken "; zahl("{3 c4/4 d e} f/2", ASC("3"), 1); " klammer "; klammern("{3 c4/4 d e} f/2")
+PRINT "quintole "; zahl("{5 c4/16 d e f g} r/4 r/2", ASC("5"), 1)
+
+SCORE_SAVE(s, "s.musicxml")
+DIM x AS STRING = SCORE_MUSICXML$(s)
+PRINT "musicxml "; INSTR(x, "<backup>") > 0; " "; INSTR(x, "<actual-notes>3</actual-notes>") > 0
+PRINT "zurueck "; SCORE_TEXT$(SCORE_LOAD("s.musicxml")) = SCORE_TEXT$(s)
+
+TRY
+    SCORE_VOICE(s, 5)
+CATCH err
+    PRINT err
+END TRY
+TRY
+    DIM t AS SCORE = SCORE_NEW("{3 c4/8 d")
+CATCH err
+    PRINT err
+END TRY
+TRY
+    DIM t AS SCORE = SCORE_NEW("c4/2. r/8 {3 c/8 d e}")
+CATCH err
+    PRINT err
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+einstimmig -0.5..3.0 2.0..5.5
+zweistimmig -1.5..2.0 3.0..6.5
+pause -1.32 -3.32
+ganztaktpausen 0
+stimmen 2 6
+time=2/4 key=C clef=treble tempo=120 / voice=1 / !f c5/2 | d5/2 | / voice=2 / c3/2 | {3:2 g3/4 a3/4 b3/4 } | / 
+toene 72@0.000/0 48@0.000/1 74@2.000/0 55@2.000/1 57@2.667/1 59@3.333/1
+triole am balken 1 klammer 0
+triole ohne balken 1 klammer 4
+quintole 1
+musicxml TRUE TRUE
+zurueck TRUE
+SCORE_VOICE: Stimme 5 -- erwartet 1 bis 4
+SCORE_NEW: eine Triole ist nicht geschlossen -- es fehlt '}'
+SCORE_NEW: eine 3:2-Gruppe ueber den Taktstrich (Takt 1) -- kann das Modul nicht
 
 === das beispiel setzt ein stueck und spielt es ab
 ' examples/notensatz: das Modul baut `--- vorher` nach pakete/score/ im
@@ -340,15 +475,15 @@ CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
 DHRT_FRAMES=30
 DHRT_NO_AUDIO=1
 --- enthaelt
-9 Takte, 34 Noten, Akkorde und Pausen, 44 Ereignisse
+9 Takte, 45 Noten, Akkorde und Pausen, 53 Ereignisse
 --- bild
 groesse 1000 600
-950 75 #202020 +-40
-950 81 #F7F3EA +-10
-950 120 #202020 +-40
-958 92 #202020 +-40
-511 207 #202020 +-60
-514 207 #F7F3EA +-10
-519 207 #202020 +-40
-700 207 #F7F3EA +-10
-700 300 #F7F3EA +-10
+950 99 #202020 +-40
+950 105 #F7F3EA +-10
+950 144 #202020 +-40
+958 104 #202020 +-40
+511 264 #202020 +-60
+514 264 #F7F3EA +-10
+519 264 #202020 +-40
+700 264 #F7F3EA +-10
+700 400 #F7F3EA +-10
