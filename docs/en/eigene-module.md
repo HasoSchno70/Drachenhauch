@@ -332,7 +332,8 @@ every version attaches it to its release as `drachenhauch-modul-wfc.zip`.
 
 Music engraving in
 [`rust/module/score`](../../rust/module/score/README.md): a piece as note
-text with chords (`SCORE_NEW`, `SCORE_ADD`), from MusicXML (`SCORE_LOAD`,
+text with chords, tuplets and up to four voices (`SCORE_NEW`, `SCORE_ADD`,
+`SCORE_VOICE`), from MusicXML (`SCORE_LOAD`,
 also `.mxl`) or pitch by pitch (`SCORE_ADD_NOTE`, `SCORE_ADD_CHORD`), laid
 out by the rules of engraving (`SCORE_LAYOUT`) and returned as glyphs of
 the built-in music font, lines and triangles (`SCORE_GLYPHS`,

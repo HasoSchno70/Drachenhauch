@@ -333,7 +333,8 @@ Fassung hängt es als `drachenhauch-modul-wfc.zip` an ihr Release.
 
 Ein Notensatz in
 [`rust/module/score`](../rust/module/score/README.md): ein Stück als
-Notentext mit Akkorden (`SCORE_NEW`, `SCORE_ADD`), aus MusicXML
+Notentext mit Akkorden, Triolen und bis zu vier Stimmen (`SCORE_NEW`,
+`SCORE_ADD`, `SCORE_VOICE`), aus MusicXML
 (`SCORE_LOAD`, auch `.mxl`) oder Ton für Ton (`SCORE_ADD_NOTE`,
 `SCORE_ADD_CHORD`),
 gesetzt nach den Regeln des Notenstichs (`SCORE_LAYOUT`) und zurück als

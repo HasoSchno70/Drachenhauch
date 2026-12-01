@@ -60,6 +60,34 @@ Dabei wich ab bzw. fiel auf:
   das Merkmal `deflate` brachte zopfli und zlib-rs mit, die Bibliothek
   wuchs von 264 auf 947 KB; so sind es 634 KB.
 
+**Stufe 2b ist gebaut: mehrere Stimmen und Triolen.** Dabei wich ab bzw.
+fiel auf:
+
+- **Stimmen im Notentext über `voice=n`** (1 bis 4), nicht wie LilyPond
+  `<< { } \\ { } >>`: jede Stimme beginnt am Anfang, `|` und `R` rechnen in
+  ihr; `s/4` ist Luft (LilyPonds Platzhalter). Eine Stimme, die fehlt oder
+  später einsetzt, ist im Satz unsichtbar -- nicht eine Kette von
+  Ganztaktpausen.
+- **Mehrstimmig je Takt**: nur wo im Takt mehr als eine Stimme sichtbar ist,
+  zeigen die Hälse nach der Stimme (1 und 3 oben, 2 und 4 unten), rücken
+  die Pausen auseinander (und weichen Noten der anderen Stimme in ganzen
+  Linienabständen aus), stehen Punkte der unteren Stimme unten; sonst sind
+  die Hälse frei wie einstimmig.
+- **Spalten über alle Stimmen**: der Abstand richtet sich nach der Zeit bis
+  zum nächsten Einsatz irgendeiner Stimme, Vorzeichen nach dem breitesten
+  Teil der Spalte. Zwei Stimmen eine Sekunde (oder weniger) auseinander:
+  die obere rückt nach rechts; gleiche Köpfe im Einklang teilen sich einen.
+- **Triolen `{3 c/8 d e}`, allgemein `{5:4 …}`**, nicht ineinander, nicht über
+  den Taktstrich. Die innere Auflösung stieg dafür von 960 auf 6720 Ticks je
+  Viertel (960 · 7), damit Triolen, Quintolen und Septolen bis zur
+  Vierundsechzigstel aufgehen; nach außen (Viertel, MusicXML-`divisions`)
+  ändert sich nichts. Am Balken steht nur die Zahl, sonst Klammer mit Zahl.
+- **MusicXML**: alle Stimmen von System 1 in der Reihenfolge ihres
+  Auftretens; Triolen über `<time-modification>`, Gruppen nach `<tuplet>`
+  oder, ohne Marken, nach `ist` Noten des ersten Werts. Eine markierte
+  Gruppe über den Taktstrich ist ein Fehler, eine unmarkierte am Taktende
+  nur unvollständig.
+
 ## Was es schon gibt
 
 | Stück | Was es kann | Was ihm fehlt |
@@ -127,7 +155,7 @@ eigener kleiner Leser, siehe oben).
 
 Zum Vergleich: `qr` ist mit `image`, `qrcode`, `rqrr` gut 1 MB.
 
-## Die Schnittstelle (Stufe 1 und 2a)
+## Die Schnittstelle (Stufe 1 und 2)
 
 Modul `score`, Typ `SCORE`. Der Name ist englisch wie alle Befehle; ein
 Spiel mit einer Variablen `score` stört nur, wenn es das Modul auch
@@ -143,6 +171,8 @@ importiert.
 | `SCORE_ADD` (score, text) | Noten anhängen |
 | `SCORE_ADD_NOTE` (score, pitch, beats, tie = FALSE) | ein MIDI-Ton, Dauer in Vierteln; Cis oder Des nach der Tonart |
 | `SCORE_ADD_CHORD` (score, pitches, beats, tie = FALSE) | ein Akkord aus MIDI-Tönen (2a) |
+| `SCORE_VOICE` (score, voice) | die Stimme für `SCORE_ADD*` (2b) |
+| `SCORE_VOICES` (score) → INTEGER | Zahl der Stimmen (2b) |
 | `SCORE_ADD_REST` (score, beats) | eine Pause |
 | `SCORE_TEXT$` (score) | das Stück als Notentext (Rundweg) |
 | `SCORE_COUNT` (score), `SCORE_MEASURES` (score), `SCORE_BEATS` (score), `SCORE_TEMPO` (score) | Noten und Pausen, Takte, Länge in Vierteln, Tempo |
@@ -181,6 +211,8 @@ d5/4 g4/8 a b c5 | d5/4 g4 g | e5/4 c5/8 d e f# | g5/4 g4~ g/8 r |
 | Ziffer | Oktave wie MIDI: `c4` = eingestrichenes C = 60; fehlt sie, gilt die letzte |
 | `/1 /2 /4 /8 /16 /32 /64`, dahinter `.` oder `..` | Dauer, punktiert; fehlt sie, gilt die letzte |
 | `<c4 e g>/4` | Akkord (2a): Töne zwischen `<` und `>`, die Dauer dahinter |
+| `{3 c4/8 d e}`, `{5:4 …}` | Triole, Quintole (2b), in einem Takt |
+| `voice=2`, `s/4` | weitere Stimme, unsichtbare Pause (2b) |
 | `~` | Haltebogen zur nächsten Note; im Akkord am Ton oder hinter `>` für alle |
 | `r/4` | Pause; `R` füllt den Rest des Takts |
 | <code>&#124;</code> | Taktstrich-Probe: ein Fehler, wenn der Takt nicht voll ist |
@@ -243,10 +275,11 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
 2. a) **gebaut**: Akkorde (Notentext, `SCORE_ADD_CHORD`, Satz), MusicXML
    lesen und schreiben (`SCORE_LOAD` mit `part`, `SCORE_SAVE`,
    `SCORE_MUSICXML$`, `SCORE_PARTS`, `.mxl`).
-   b) offen: mehrere Stimmen und Systeme (Klavier: zwei Systeme mit
-   Klammer), Triolen, Legatobögen, Staccato/Akzent, Takt- und
-   Tonartwechsel, Wiederholungen; `SCORE_HIT` und `SCORE_NOTE_*` für
-   Editoren.
+   b) **gebaut**: bis zu vier Stimmen auf einem System (`voice=`,
+   `SCORE_VOICE`, MusicXML), Triolen und andere N-tolen.
+   c) offen: mehrere Systeme (Klavier: zwei Systeme mit Klammer),
+   Legatobögen, Staccato/Akzent, Takt- und Tonartwechsel, Wiederholungen;
+   `SCORE_HIT` und `SCORE_NOTE_*` für Editoren.
 3. Notation aus MIDI (Quantisieren, Stimmen trennen, Schreibweise),
    Seitenumbruch und Titel, Liedtext; 199 bekommt einen Schalter
    „gesetzt anzeigen“, wenn das Modul da ist.
