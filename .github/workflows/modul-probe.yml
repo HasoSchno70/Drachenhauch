@@ -10,7 +10,8 @@
 # Hand. Grund: macOS-Laeufer sind knapp -- baute jeder Modul-PR alle Module,
 # standen je Push fuenf und mehr macOS-Jobs an, und GitHub brach sie nach rund
 # 20 Minuten ohne Laeufer ab (2026-11-30/12-01, auch die Pflicht-Jobs auf
-# main). Ein neues Modul bekommt unten einen Job mit seinem Ordnernamen.
+# main). Ein neues Modul bekommt unten einen Job mit `needs: auswahl` und
+# einem `if:` mit seinem Ordnernamen -- ohne baut es bei jedem Modul-PR mit.
 
 name: Modul-Probe
 
@@ -107,6 +108,8 @@ jobs:
       pruefen: true
 
   wfc:
+    needs: auswahl
+    if: needs.auswahl.outputs.alle == 'true' || contains(needs.auswahl.outputs.ordner, ',wfc,')
     uses: ./.github/workflows/modul.yml
     with:
       name: wfc
