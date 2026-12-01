@@ -88,6 +88,8 @@ jobs:
       zip: drachenhauch-modul-gtk.zip
 
   gtk4:
+    needs: auswahl
+    if: needs.auswahl.outputs.alle == 'true' || contains(needs.auswahl.outputs.ordner, ',gtk4,')
     uses: ./.github/workflows/modul.yml
     with:
       name: gtk4
