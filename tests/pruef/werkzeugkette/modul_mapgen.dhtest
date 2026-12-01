@@ -1,0 +1,277 @@
+' Das Modul mapgen (rust/module/mapgen): Kartenerzeugung als eigenes Modul,
+' gebaut mit cargo und geladen per IMPORT "mapgen". Ebenen aus Rauschen,
+' Rechnen, Insel, Hoehlen, Gebiete, Provinzen, Fluesse, Orte, Fehler und
+' Grabstein. Ausgegeben wird, was auf jedem System gleich ist (Wahrheiten
+' und genaue Werte kleiner Karten). Die Rechnungen pruefen dazu die
+' Rust-Tests in src/karte.rs. Das Release baut das Modul fuer alle Systeme
+' (release.yml, Job modul_mapgen).
+--- langsam
+
+=== karten erzeugen
+IMPORT "helfer.dh"
+cargoBauen(MAPGEN_QUELLE, "mapgen", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "mapgen"
+FUNCTION z$(a AS ARRAY OF INTEGER) AS STRING
+    RETURN JOIN$(a, ",")
+END FUNCTION
+FUNCTION f$(a AS ARRAY OF FLOAT) AS STRING
+    DIM t AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(a) - 1
+        IF i > 0 THEN t = t + ","
+        t = t + STR$(ROUND(a[i], 3))
+    NEXT
+    RETURN t
+END FUNCTION
+
+DIM m AS MAPGEN = MAPGEN_NEW(48, 32, seed: 7, layout: "hex")
+PRINT TYPEOF(m); " "; m IS MAPGEN; " "; MAPGEN_WIDTH(m); "x"; MAPGEN_HEIGHT(m)
+' Gleicher Keim, gleiche Ebene; andere Ebene oder anderer Keim: anders.
+MAPGEN_NOISE(m, "hoehe", scale: 10, octaves: 5)
+DIM a AS ARRAY OF FLOAT = MAPGEN_GET(m, "HOEHE")
+DIM m2 AS MAPGEN = MAPGEN_NEW(48, 32, 7, "hex")
+MAPGEN_NOISE(m2, "Hoehe", 10, 5)
+MAPGEN_NOISE(m2, "feuchte", 10, 5)
+DIM m3 AS MAPGEN = MAPGEN_NEW(48, 32, 8, "hex")
+MAPGEN_NOISE(m3, "hoehe", 10, 5)
+PRINT "keim "; LEN(a); " "; f$(a) = f$(MAPGEN_GET(m2, "hoehe")); " "; f$(a) = f$(MAPGEN_GET(m2, "feuchte")); " "; f$(a) = f$(MAPGEN_GET(m3, "hoehe"))
+PRINT "bereich "; ARRAY_MIN(a) >= 0; " "; ARRAY_MAX(a) <= 1; " "; ARRAY_MAX(a) - ARRAY_MIN(a) > 0.3
+MAPGEN_NOISE(m, "grat", 8, 3, kind: "ridged")
+MAPGEN_NOISE(m, "kuppe", 8, 3, "billow")
+PRINT "arten "; ARRAY_MIN(MAPGEN_GET(m, "grat")) >= 0; " "; ARRAY_MAX(MAPGEN_GET(m, "kuppe")) <= 1; " "; f$(MAPGEN_GET(m, "grat")) = f$(MAPGEN_GET(m, "kuppe"))
+' Rechnen auf einer kleinen Karte.
+DIM k AS MAPGEN = MAPGEN_NEW(4, 2)
+MAPGEN_SET(k, "a", [0.0, 0.25, 0.5, 1.0, 2, 4, 6, 8])
+MAPGEN_SET(k, "b", [1, 1, 1, 1, 0, 0, 0, 0])
+MAPGEN_APPLY(k, "a", "mul", 2)
+PRINT "apply "; f$(MAPGEN_GET(k, "a"));
+MAPGEN_APPLY(k, "a", "min", 4)
+PRINT " / "; f$(MAPGEN_GET(k, "a"));
+MAPGEN_APPLY(k, "a", "step", 1)
+PRINT " / "; f$(MAPGEN_GET(k, "a"))
+MAPGEN_SET(k, "a", [0.0, 0.25, 0.5, 1.0, 2, 4, 6, 8])
+MAPGEN_COMBINE(k, "a", "b", "add", 10)
+PRINT "combine "; f$(MAPGEN_GET(k, "a"));
+MAPGEN_COMBINE(k, "a", "b", op: "lerp", weight: 0.5)
+PRINT " / "; f$(MAPGEN_GET(k, "a"))
+MAPGEN_NORMALIZE(k, "a")
+PRINT "normalize "; f$(MAPGEN_GET(k, "a")); " "; MAPGEN_QUANTILE(k, "a", 0.5)
+MAPGEN_FILL(k, "c", 0)
+MAPGEN_SET(k, "c", [0, 0, 0, 0, 0, 8, 0, 0])
+MAPGEN_SMOOTH(k, "c")
+PRINT "smooth "; f$(MAPGEN_GET(k, "c"))
+PRINT "classify "; z$(MAPGEN_CLASSIFY(k, "a", [0.1, 0.5, 0.9])); " "; z$(MAPGEN_GET_INT(k, "c"))
+MAPGEN_APPLY(k, "c", "invert")
+PRINT "invert "; f$(MAPGEN_GET(k, "c"))
+' Eine Insel: in der Mitte hoch, am Rand Meer.
+DIM q AS MAPGEN = MAPGEN_NEW(9, 9)
+MAPGEN_FILL(q, "h", 1)
+MAPGEN_FALLOFF(q, "h")
+DIM h AS ARRAY OF FLOAT = MAPGEN_GET(q, "h")
+PRINT "falloff "; ROUND(h[40], 3); " "; h[0]; " "; h[4] < 0.1; " "; h[4] > 0.0
+MAPGEN_FILL(q, "h", 1)
+MAPGEN_FALLOFF(q, "h", 0.5, shape: "square")
+h = MAPGEN_GET(q, "h")
+PRINT "square "; ROUND(h[0], 3); " "; ROUND(h[4], 3)
+' Hoehlen: der Rand ist Fels.
+DIM c AS MAPGEN = MAPGEN_NEW(40, 25, seed: 3)
+MAPGEN_CAVES(c, "fels", fill: 0.45, steps: 4)
+DIM fels AS ARRAY OF INTEGER = MAPGEN_GET_INT(c, "fels")
+DIM i AS INTEGER
+DIM rand AS INTEGER = 0
+DIM frei AS INTEGER = 0
+FOR i = 0 TO LEN(fels) - 1
+    IF fels[i] = 0 THEN frei = frei + 1
+    IF (i MOD 40 = 0 OR i MOD 40 = 39 OR i < 40 OR i >= 960) AND fels[i] = 1 THEN rand = rand + 1
+NEXT
+PRINT "hoehlen "; rand; " "; frei > 100; " "; frei < 700
+' Gebiete: groesstes zuerst.
+DIM g AS MAPGEN = MAPGEN_NEW(10, 3)
+MAPGEN_SET(g, "land", [1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1])
+PRINT "label "; MAPGEN_LABEL(g, "teil", "land"); " "; z$(MAPGEN_GET_INT(g, "teil"))
+' Eine Inselkarte: Provinzen, Fluesse, Orte.
+DIM w AS MAPGEN = MAPGEN_NEW(60, 40, seed: 11, layout: "hex")
+MAPGEN_NOISE(w, "hoehe", 14, 5)
+MAPGEN_NORMALIZE(w, "hoehe")
+MAPGEN_FALLOFF(w, "hoehe")
+MAPGEN_NORMALIZE(w, "hoehe")
+DIM meer AS FLOAT = MAPGEN_QUANTILE(w, "hoehe", 0.45)
+MAPGEN_FILL(w, "land", 0)
+MAPGEN_COMBINE(w, "land", "hoehe")
+MAPGEN_APPLY(w, "land", "step", meer + 0.000001)
+DIM land AS ARRAY OF INTEGER = MAPGEN_GET_INT(w, "land")
+DIM nland AS INTEGER = ARRAY_SUM(land)
+PRINT "land "; nland > 1200; " "; nland < 1440
+PRINT "provinzen "; MAPGEN_REGIONS(w, "prov", 8, mask: "land");
+DIM p AS ARRAY OF INTEGER = MAPGEN_GET_INT(w, "prov")
+DIM groesse AS ARRAY OF INTEGER = [0, 0, 0, 0, 0, 0, 0, 0]
+DIM stimmt AS BOOLEAN = TRUE
+FOR i = 0 TO LEN(p) - 1
+    IF (p[i] >= 0) <> (land[i] = 1) THEN stimmt = FALSE
+    IF p[i] >= 0 THEN groesse[p[i]] = groesse[p[i]] + 1
+NEXT
+PRINT " "; stimmt; " "; ARRAY_MIN(groesse) > nland / 8 / 3
+MAPGEN_RIVERS(w, "fluss", "hoehe", sea: meer, min_flow: 20)
+DIM fl AS ARRAY OF FLOAT = MAPGEN_GET(w, "fluss")
+DIM nfl AS INTEGER = 0
+stimmt = TRUE
+FOR i = 0 TO LEN(fl) - 1
+    IF fl[i] > 0 THEN
+        nfl = nfl + 1
+        IF land[i] = 0 OR fl[i] < 20 THEN stimmt = FALSE
+    END IF
+NEXT
+PRINT "fluesse "; nfl > 10; " "; stimmt
+DIM orte AS ARRAY OF INTEGER = MAPGEN_POINTS(w, 10, 8.0, mask: "land")
+stimmt = TRUE
+DIM j AS INTEGER
+FOR i = 0 TO LEN(orte) - 1 STEP 2
+    IF land[orte[i + 1] * 60 + orte[i]] = 0 THEN stimmt = FALSE
+    FOR j = i + 2 TO LEN(orte) - 1 STEP 2
+        ' Hex: versetzte Reihen, Abstand der Mitten.
+        DIM dx AS FLOAT = (orte[i] + 0.5 * (orte[i + 1] MOD 2)) - (orte[j] + 0.5 * (orte[j + 1] MOD 2))
+        DIM dy AS FLOAT = (orte[i + 1] - orte[j + 1]) * 0.8660254
+        IF SQR(dx * dx + dy * dy) < 8 - 0.000001 THEN stimmt = FALSE
+    NEXT
+NEXT
+PRINT "orte "; LEN(orte) \ 2; " "; stimmt; " "; z$(orte) = z$(MAPGEN_POINTS(w, 10, 8.0, mask: "land"))
+' Fehler.
+TRY
+    PRINT MAPGEN_GET(m, "gibtsnicht")
+CATCH e
+    PRINT e
+END TRY
+TRY
+    DIM x1 AS MAPGEN = MAPGEN_NEW(10, 10, layout: "triangle")
+CATCH e
+    PRINT e
+END TRY
+TRY
+    DIM x2 AS MAPGEN = MAPGEN_NEW(0, 10)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    MAPGEN_NOISE(m, "h", octaves: 13)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    MAPGEN_NOISE(m, "h", scale: 0)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    MAPGEN_NOISE(m, "h", kind: "wolke")
+CATCH e
+    PRINT e
+END TRY
+TRY
+    MAPGEN_APPLY(k, "a", "pow", 2)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    MAPGEN_SET(k, "a", [1, 2, 3])
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT MAPGEN_CLASSIFY(k, "a", [0.5, 0.2])
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT MAPGEN_QUANTILE(k, "a", 1.5)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT MAPGEN_REGIONS(k, "p", 0)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT MAPGEN_POINTS(k, 3, 2, mask: "gibtsnicht")
+CATCH e
+    PRINT e
+END TRY
+TRY
+    MAPGEN_SET(k, "a", ["x", 1, 2, 3, 4, 5, 6, 7])
+CATCH e
+    PRINT e
+END TRY
+MAPGEN_FREE(k)
+MAPGEN_FREE(k)
+TRY
+    PRINT MAPGEN_WIDTH(k)
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MAPGEN_QUELLE = "{sammlung}/../../../rust/module/mapgen/Cargo.toml"
+--- erwartet
+0
+MAPGEN TRUE 48x32
+keim 1536 TRUE FALSE FALSE
+bereich TRUE TRUE TRUE
+arten TRUE TRUE FALSE
+apply 0.0,0.5,1.0,2.0,4.0,8.0,12.0,16.0 / 0.0,0.5,1.0,2.0,4.0,4.0,4.0,4.0 / 0.0,0.0,1.0,1.0,1.0,1.0,1.0,1.0
+combine 10.0,10.25,10.5,11.0,2.0,4.0,6.0,8.0 / 5.5,5.625,5.75,6.0,1.0,2.0,3.0,4.0
+normalize 0.9,0.925,0.95,1.0,0.0,0.2,0.4,0.6 0.9
+smooth 0.0,2.0,0.0,0.0,2.667,2.0,2.0,0.0
+classify 3,3,3,3,0,1,1,2 0,2,0,0,3,2,2,0
+invert 1.0,-1.0,1.0,1.0,-1.667,-1.0,-1.0,1.0
+falloff 1.0 0.0 TRUE FALSE
+square 0.5 0.5
+hoehlen 126 TRUE TRUE
+label 4 2,-1,-1,0,0,0,0,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3
+land TRUE TRUE
+provinzen 8 TRUE TRUE
+fluesse TRUE TRUE
+orte 10 TRUE TRUE
+MAPGEN_GET: die Ebene 'gibtsnicht' gibt es nicht
+MAPGEN_NEW: unbekannte Lage 'triangle' -- erwartet square, square8, hex oder hex-flat
+MAPGEN_NEW: width und height muessen zwischen 1 und 4096 liegen, nicht 0x10
+MAPGEN_NOISE: octaves muss zwischen 1 und 12 liegen, nicht 13
+MAPGEN_NOISE: scale muss groesser als 0 sein, nicht 0
+MAPGEN_NOISE: unbekannte Art 'wolke' -- erwartet fbm, ridged oder billow
+MAPGEN_APPLY: unbekannte Rechnung 'pow' -- erwartet add, mul, min, max, invert, step oder abs
+MAPGEN_SET: 3 Werte fuer 8 Felder
+MAPGEN_CLASSIFY: die Schwellen muessen aufsteigen
+MAPGEN_QUANTILE: fraction muss zwischen 0 und 1 liegen, nicht 1.5
+MAPGEN_REGIONS: count muss zwischen 1 und 8 liegen, nicht 0
+MAPGEN_POINTS: die Ebene 'gibtsnicht' gibt es nicht
+MAPGEN_SET: Element 0 von values ist keine Zahl
+MAPGEN_WIDTH: das MAPGEN-Handle 3 wurde mit MAPGEN_FREE freigegeben
+
+=== das modul meldet sich auf englisch
+' Die englischen Vorlagen kommen aus doku! (dh_modul_doku): unter
+' DHRT_LANG=en uebersetzt die Laufzeit die Meldung beim Ausgeben.
+IMPORT "helfer.dh"
+cargoBauen(MAPGEN_QUELLE, "mapgen", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT INSTR(dlErr, "MAPGEN_GET: there is no layer 'wasser'") >= 0
+PRINT INSTR(dlErr, "gibt es nicht") < 0
+--- datei main.dh
+IMPORT "mapgen"
+DIM m AS MAPGEN = MAPGEN_NEW(8, 8)
+PRINT MAPGEN_GET(m, "Wasser")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MAPGEN_QUELLE = "{sammlung}/../../../rust/module/mapgen/Cargo.toml"
+--- umgebung
+DHRT_LANG=en
+--- erwartet
+2
+TRUE
+TRUE
