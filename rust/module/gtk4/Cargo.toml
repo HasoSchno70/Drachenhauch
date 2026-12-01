@@ -1,9 +1,9 @@
 [package]
 name = "gtk4"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
-description = "Probe: GTK 4 windows for Drachenhauch as a module of its own (docs/intern/entwurf-modul-gtk4.md)."
+description = "GTK 4 windows for Drachenhauch: widgets, menus, dialogs without waiting, Builder UIs, CSS (a module of its own, docs/eigene-module.md)."
 publish = false
 
 [lib]
