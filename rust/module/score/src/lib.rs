@@ -169,6 +169,20 @@ fn add_chord(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn voice(r: &mut Ruf) -> Result<(), Fehler> {
+    let n = r.ganz(1)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    p.stueck.stimme_waehlen(n).map_err(|e| r.fehler(&e))?;
+    Ok(())
+}
+
+fn voices(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let n = p.stueck.stimmen.iter().rposition(|v| !v.is_empty()).map(|i| i + 1).unwrap_or(1);
+    r.gib_ganz(n as i64);
+    Ok(())
+}
+
 fn add_rest(r: &mut Ruf) -> Result<(), Fehler> {
     let beats = r.zahl(1)?;
     let d = Stueck::ticks(beats).map_err(|e| r.fehler(&e))?;
@@ -283,6 +297,8 @@ modul!("score",
         befehl!("SCORE_ADD", "SCORE_ADD(score: SCORE, text: STRING)", add),
         befehl!("SCORE_ADD_NOTE", "SCORE_ADD_NOTE(score: SCORE, pitch: INTEGER, beats: FLOAT, tie: BOOLEAN = FALSE)", add_note),
         befehl!("SCORE_ADD_CHORD", "SCORE_ADD_CHORD(score: SCORE, pitches: ARRAY OF INTEGER, beats: FLOAT, tie: BOOLEAN = FALSE)", add_chord),
+        befehl!("SCORE_VOICE", "SCORE_VOICE(score: SCORE, voice: INTEGER)", voice),
+        befehl!("SCORE_VOICES", "SCORE_VOICES(score: SCORE) AS INTEGER", voices),
         befehl!("SCORE_ADD_REST", "SCORE_ADD_REST(score: SCORE, beats: FLOAT)", add_rest),
         befehl!("SCORE_TEXT$", "SCORE_TEXT$(score: SCORE) AS STRING", text),
         befehl!("SCORE_COUNT", "SCORE_COUNT(score: SCORE) AS INTEGER", count),
@@ -302,7 +318,7 @@ modul!("score",
 
 doku!(
     befehle: [
-        ("SCORE_NEW", "ein Stueck aus Notentext (time=3/4 key=G c4/4 <d f a>/8 ...) oder MusicXML", "a piece from note text (time=3/4 key=G c4/4 <d f a>/8 ...) or MusicXML"),
+        ("SCORE_NEW", "ein Stueck aus Notentext (time=3/4 key=G c4/4 <d f a>/8 {3 e/8 f g} voice=2 ...) oder MusicXML", "a piece from note text (time=3/4 key=G c4/4 <d f a>/8 {3 e/8 f g} voice=2 ...) or MusicXML"),
         ("SCORE_LOAD", "ein Stueck aus einer Datei: Notentext, MusicXML (.musicxml, .xml) oder .mxl; part waehlt den Teil", "a piece from a file: note text, MusicXML (.musicxml, .xml) or .mxl; part picks the part"),
         ("SCORE_PARTS", "die Namen der Teile (part) einer MusicXML-Datei", "the names of the parts of a MusicXML file"),
         ("SCORE_SAVE", "speichern: .musicxml/.xml als MusicXML, .mxl gepackt, sonst Notentext", "save: .musicxml/.xml as MusicXML, .mxl packed, else note text"),
@@ -310,6 +326,8 @@ doku!(
         ("SCORE_ADD", "Notentext anhaengen", "append note text"),
         ("SCORE_ADD_NOTE", "einen MIDI-Ton anhaengen, Dauer in Vierteln; Schreibweise nach der Tonart", "append a MIDI pitch, duration in quarter beats; spelled after the key"),
         ("SCORE_ADD_CHORD", "einen Akkord aus MIDI-Toenen anhaengen, Dauer in Vierteln", "append a chord of MIDI pitches, duration in quarter beats"),
+        ("SCORE_VOICE", "die Stimme (1 bis 4), in die SCORE_ADD und SCORE_ADD_NOTE schreiben", "the voice (1 to 4) that SCORE_ADD and SCORE_ADD_NOTE write to"),
+        ("SCORE_VOICES", "Zahl der Stimmen", "number of voices"),
         ("SCORE_ADD_REST", "eine Pause anhaengen, Dauer in Vierteln", "append a rest, duration in quarter beats"),
         ("SCORE_TEXT$", "das Stueck als Notentext", "the piece as note text"),
         ("SCORE_COUNT", "Zahl der Noten, Akkorde und Pausen", "number of notes, chords and rests"),
@@ -332,5 +350,6 @@ doku!(
         ("MusicXML Takt {}: Tonartwechsel -- kann das Modul noch nicht", "MusicXML measure {}: change of key -- not supported yet"),
         ("MusicXML Takt {}: Taktwechsel -- kann das Modul noch nicht", "MusicXML measure {}: change of time -- not supported yet"),
         ("Ton {} -- erwartet MIDI 0 bis 127", "pitch {} -- expected MIDI 0 to 127"),
+        ("Stimme {} -- erwartet 1 bis {}", "voice {} -- expected 1 to {}"),
         ("Taktstrich in Takt {}: der Takt hat erst {} von {} Vierteln", "bar line in measure {}: the measure has only {} of {} quarter beats"),
     ]);

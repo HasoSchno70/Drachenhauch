@@ -363,6 +363,12 @@ impl Stueck {
         true
     }
 
+    /// Eine neue Nummer für eine Triolen-Gruppe (MusicXML).
+    pub fn neue_gruppe(&mut self) -> u32 {
+        self.gruppen += 1;
+        self.gruppen
+    }
+
     /// Die Stärke für das nächste Element (MusicXML).
     pub fn staerke_setzen(&mut self, s: u8) { self.staerke = Some(s); }
 
