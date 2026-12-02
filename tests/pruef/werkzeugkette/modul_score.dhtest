@@ -455,12 +455,139 @@ SCORE_VOICE: Stimme 5 -- erwartet 1 bis 4
 SCORE_NEW: eine Triole ist nicht geschlossen -- es fehlt '}'
 SCORE_NEW: eine 3:2-Gruppe ueber den Taktstrich (Takt 1) -- kann das Modul nicht
 
+=== artikulation, boegen, wechsel, wiederholungen, systeme und editor
+' Stufe 2c: Artikulationszeichen im Satz und im Klang (Staccato halb so
+' lang, Akzent lauter), ein Legatobogen aus 16 Vierecken, Takt- und
+' Tonartwechsel (Aufloesungszeichen), Wiederholung mit Klammern (gespielt
+' A B A C, Spielkopf in gespielter Zeit), zwei Systeme ueber
+' SCORE_SET_STAFF, die Editor-Befehle an einer Note des zweiten Systems,
+' der Rundweg ueber MusicXML und die Fehler.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+FUNCTION gesetzt(text AS STRING) AS SCORE
+    DIM s AS SCORE = SCORE_NEW(text)
+    SCORE_LAYOUT(s, 60)
+    RETURN s
+END FUNCTION
+' Wie oft ein Notenzeichen im Satz steht.
+FUNCTION zeichen(s AS SCORE, code AS INTEGER) AS INTEGER
+    DIM g AS ARRAY OF FLOAT = SCORE_GLYPHS(s)
+    DIM n AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(g) - 1 STEP 5
+        IF INT(g[i]) = code AND g[i + 4] = 0 THEN n = n + 1
+    NEXT
+    RETURN n
+END FUNCTION
+' Linien einer Dicke.
+FUNCTION linien(s AS SCORE, dicke AS FLOAT) AS INTEGER
+    DIM l AS ARRAY OF FLOAT = SCORE_LINES(s)
+    DIM n AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(l) - 1 STEP 5
+        IF ABS(l[i + 4] - dicke) < 0.001 THEN n = n + 1
+    NEXT
+    RETURN n
+END FUNCTION
+' Die Toene der Ereignisse, wie sie erklingen.
+FUNCTION toene$(s AS SCORE) AS STRING
+    DIM ev AS ARRAY OF FLOAT = SCORE_EVENTS(s)
+    DIM teile AS ARRAY OF STRING = []
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(ev) - 1 STEP 5
+        ARRAY_PUSH(teile, STR$(INT(ev[i + 2])) + "/" + STR$(INT(ev[i + 4])))
+    NEXT
+    RETURN JOIN$(teile, " ")
+END FUNCTION
+
+DIM a AS SCORE = gesetzt("c4/4-. d5-> e4-- r-fermata")
+PRINT "artikulation "; zeichen(a, &H1D17C); " "; zeichen(a, &H1D17B); " "; zeichen(a, &H1D17D); " "; zeichen(a, &H1D110)
+DIM ev AS ARRAY OF FLOAT = SCORE_EVENTS(a)
+PRINT "klang "; FORMAT$(ev[1], "%.2f"); " "; INT(ev[8]); " "; FORMAT$(ev[11], "%.2f")
+PRINT "legato "; LEN(SCORE_SHAPES(gesetzt("c4/4( d e f)"))) \ 6
+DIM w AS SCORE = gesetzt("key=D d4/1 | time=3/4 key=C e4/2. |")
+PRINT "wechsel "; SCORE_MEASURES(w); " "; FORMAT$(SCORE_BEATS(w), "%.1f"); " "; zeichen(w, &H266E)
+DIM r AS SCORE = gesetzt("time=1/4 |: c4/4 | [1 d :| [2 e ] |")
+PRINT "wiederholung "; toene$(r); " "; FORMAT$(SCORE_BEATS(r), "%.1f"); " "; linien(r, 0.5)
+DIM k0 AS ARRAY OF FLOAT = SCORE_CURSOR(r, 0.5)
+DIM k2 AS ARRAY OF FLOAT = SCORE_CURSOR(r, 2.5)
+PRINT "spielkopf "; ABS(k0[0] - k2[0]) < 0.001
+
+DIM p AS SCORE = SCORE_NEW("time=2/4 c5/2 | voice=2 e4/2 |")
+SCORE_SET_STAFF(p, 2)
+SCORE_ADD(p, "clef=bass c3/2 |")
+SCORE_ADD_NOTE(p, 43, 2.0)
+PRINT "systeme "; SCORE_STAFF_COUNT(p); " "; SCORE_VOICE_COUNT(p); " "; SCORE_COUNT(p); " "; toene$(p)
+PRINT REPLACE$(SCORE_TEXT$(p), CHR$(10), " / ")
+SCORE_LAYOUT(p, 60)
+DIM q AS ARRAY OF FLOAT = SCORE_NOTE_RECT(p, 2)
+DIM n AS INTEGER = -2
+IF LEN(q) = 4 THEN n = SCORE_NOTE_AT(p, q[0] + q[2] / 2, q[1] + q[3] / 2)
+PRINT "editor "; n; " "; SCORE_NOTE_STAFF(p, 2); " "; SCORE_NOTE_VOICE(p, 2); " "; FORMAT$(SCORE_NOTE_START(p, 3), "%.1f"); " "; FORMAT$(SCORE_NOTE_BEATS(p, 3), "%.1f"); " "; JOIN$(SCORE_NOTE_PITCHES(p, 2), ",")
+SCORE_NOTE_SET_PITCHES(p, 2, [55, 48, 52])
+PRINT "umgestimmt "; JOIN$(SCORE_NOTE_PITCHES(p, 2), ","); " "; SCORE_NOTE_AT(p, -10, -10)
+
+DIM x AS SCORE = SCORE_NEW("time=2/4 key=G |: c4/4-.( d-> | e/2) :| time=3/4 key=F f/2.-fermata | staff=2 clef=bass c3/2 | c3/2 | c3/2. |")
+SCORE_SAVE(x, "x.musicxml")
+DIM y AS SCORE = SCORE_LOAD("x.musicxml")
+PRINT "musicxml "; SCORE_TEXT$(y) = SCORE_TEXT$(x); " "; toene$(y) = toene$(x)
+
+TRY
+    SCORE_SET_STAFF(p, 5)
+CATCH err
+    PRINT err
+END TRY
+TRY
+    PRINT SCORE_NOTE_BEATS(p, 9)
+CATCH err
+    PRINT err
+END TRY
+TRY
+    DIM t AS SCORE = SCORE_NEW("c4/4 time=3/4")
+CATCH err
+    PRINT err
+END TRY
+TRY
+    DIM t AS SCORE = SCORE_NEW("c4/4)")
+CATCH err
+    PRINT err
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+artikulation 1 1 1 1
+klang 0.50 96 1.00
+legato 32
+wechsel 2 7.0 2
+wiederholung 60/0 62/0 60/0 64/0 4.0 3
+spielkopf TRUE
+systeme 2 1 4 72/0 64/1 48/4 43/4
+time=2/4 key=C clef=treble tempo=120 / voice=1 / c5/2 | / voice=2 / e4/2 | / staff=2 clef=bass / c3/2 | g2/2 | / 
+editor 2 2 1 2.0 2.0 48
+umgestimmt 48,52,55 -1
+musicxml TRUE TRUE
+SCORE_SET_STAFF: System 5 -- erwartet 1 bis 4
+SCORE_NOTE_BEATS: index 9 -- erwartet 0 bis 3
+SCORE_NEW: 'time=' in Takt 1: der Takt hat erst 1 von 4 Vierteln
+SCORE_NEW: 'c4/4)': ')' ohne '(' davor
+
 === das beispiel setzt ein stueck und spielt es ab
 ' examples/notensatz: das Modul baut `--- vorher` nach pakete/score/ im
-' Fallordner -- IMPORT sucht dort von _programm/ aus. Das Bild: Notenlinien
-' beider Systeme (die erste Zeile auf volle Breite gestreckt, die zweite
-' nicht), der Schlussstrich dick neben dem duennen, darunter leeres Papier.
-' Der Spielkopf (rot) wandert in Echtzeit und bleibt darum ungeprueft.
+' Fallordner -- IMPORT sucht dort von _programm/ aus. Das Bild: zwei
+' Systeme in der ersten Zeile (auf volle Breite gestreckt), darueber die
+' Klammer der 2. Wiederholung; in der zweiten Zeile (nicht gestreckt) der
+' Schlussstrich dick neben dem duennen, durch beide Systeme, daneben und
+' darunter leeres Papier. Der Spielkopf (rot) wandert in Echtzeit und
+' bleibt darum ungeprueft.
 --- programm ../../../examples/notensatz/main.dh
 --- vorher
 IMPORT "helfer.dh"
@@ -475,15 +602,17 @@ CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
 DHRT_FRAMES=30
 DHRT_NO_AUDIO=1
 --- enthaelt
-9 Takte, 45 Noten, Akkorde und Pausen, 53 Ereignisse
+8 Takte, 2 Systeme, 57 Noten, Akkorde und Pausen, 75 Ereignisse
 --- bild
-groesse 1000 600
-950 99 #202020 +-40
-950 105 #F7F3EA +-10
-950 144 #202020 +-40
-958 104 #202020 +-40
-511 264 #202020 +-60
-514 264 #F7F3EA +-10
-519 264 #202020 +-40
-700 264 #F7F3EA +-10
-700 400 #F7F3EA +-10
+groesse 1000 700
+950 114 #202020 +-40
+950 119 #F7F3EA +-10
+950 290 #202020 +-40
+950 60 #202020 +-40
+950 84 #F7F3EA +-10
+634 420 #202020 +-40
+630 420 #F7F3EA +-10
+627 420 #202020 +-60
+634 475 #202020 +-40
+700 420 #F7F3EA +-10
+700 600 #F7F3EA +-10

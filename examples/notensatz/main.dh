@@ -16,12 +16,14 @@
 '
 '  Bedienung: Leertaste spielt bzw. haelt an, M schreibt stueck.mid
 '  (Modul midi), X schreibt stueck.musicxml (fuer MuseScore & Co.), ESC
-'  beendet. Das Fenster laesst sich groesser ziehen.
+'  beendet. Ein Klick waehlt eine Note, Pfeil hoch/runter stimmt sie um
+'  einen Halbton um (SCORE_NOTE_AT, SCORE_NOTE_SET_PITCHES). Das Fenster
+'  laesst sich groesser ziehen.
 '
 '  Aufruf:  dhrt run examples/notensatz/main.dh [-- stueck.txt]
 '  Ein eigenes Stueck: eine Textdatei mit Notentext (Form siehe
 '  rust/module/score/README.md) oder MusicXML (.musicxml, .mxl) -- davon
-'  die erste Stimme des ersten Teils.
+'  der erste Teil mit seinen Systemen und Stimmen.
 ' ============================================================
 IMPORT "score"
 IMPORT "audio"
@@ -33,20 +35,22 @@ CONST TICKS = 16                ' Ticks der Audio-Uhr je Viertel (64stel gehen a
 CONST TINTE = &H202020
 CONST PAPIER = &HF7F3EA
 CONST KOPF = &HC0392B
+CONST WAHL = &H2E86C1
 
-' Eine kleine Melodie in G-Dur: punktierte Achtel, Sechzehntel, Balken,
-' eine Triole, ein Aufloesungszeichen und ein Kreuz, Hilfslinien, Akkorde
-' (auch mit Sekunde), ein gebundener Akkord ueber den Taktstrich, Dynamik
-' -- und in den ersten vier Takten eine zweite Stimme darunter.
+' Ein kleines Klavierstueck in G-Dur, zwei Systeme mit Klammer: punktierte
+' Achtel, Sechzehntel, Balken, eine Triole, Legatoboegen, Staccato und
+' Akzente, Akkorde (auch mit Sekunde), Dynamik, eine Wiederholung mit 1. und
+' 2. Klammer, danach ein Wechsel nach D-Dur und eine Fermate am Schluss --
+' oben in den ersten vier Takten eine zweite Stimme.
 DIM text AS STRING = "time=3/4 key=G tempo=108" + CHR$(10) + _
-    "!mp d4/4 g4/8. a/16 b/8 c5 | d5/4 {3 b4/8 c5 b4} a4/4 | c5/8 e d c b4 a | g4/4. fn/8 e d# |" + CHR$(10) + _
-    "!mf e4/8 g b d5 g a5 | <c4 f# a>/2 <b3 d4 g>/4 | !f g4/8. a/16 <f#4 a c5>/8 <g4 a> <a4 c5> <c4 d f#> |" + CHR$(10) + _
-    "<b3 d4 g>/2.~ | <b3 d4 g>/2 r/4 |" + CHR$(10) + _
-    "voice=2 r/4 b3/2 | d4/2. | e4/4 g4 fn4 | e4/2 r/4 |"
+    "|: !mp d4/4 g4/8.( a/16 b/8 c5) | d5/4-> {3 b4/8( c5 b4)} a4/4 | [1 c5/8( e d c b4 a) :| [2 g4/4. fn/8 e d# ] ||" + CHR$(10) + _
+    "key=D !mf e4/8-. g-. b-. d5-. g-> a5 | <c#5 f# a>/2 <b4 d5 g>/4 | !f g5/8.( f#/16 e5/8 d c# d) | <f#4 a d5>/2.-fermata |" + CHR$(10) + _
+    "voice=2 r/4 b3/2 | d4/2. | e4/4 g4 fn4 | e4/2 r/4 |" + CHR$(10) + _
+    "staff=2 clef=bass g2/2. | d3/2. | a2/4( c3 d3) | c3/2 b2/4 | a2/2.-- | f#2/2 g2/4 | e2/4-. a2-. a2-. | d2/2.-fermata |"
 DIM stueck AS SCORE
 IF ARGC() > 0 THEN stueck = SCORE_LOAD(ARGPATH$(0)) ELSE stueck = SCORE_NEW(text)
 
-SCREEN(1000, 600, "Drachenhauch - Notensatz", 1)
+SCREEN(1000, 700, "Drachenhauch - Notensatz", 1)
 WINDOW_RESIZABLE(TRUE)
 SETFPS(60)
 
@@ -75,7 +79,7 @@ FOR i = 0 TO LEN(glyphen) - 1 STEP 5
 NEXT
 ' Was ein anderes Stueck noch brauchen koennte (Pausen, Vorzeichen, Dynamik).
 DIM c AS INTEGER
-FOR EACH c IN [&H1D13B, &H1D13C, &H1D13D, &H1D13E, &H1D13F, &H1D140, &H1D141, &H266F, &H266D, &H266E, &H1D12A, &H1D12B, &H1D18F, &H1D190, &H1D191, &H1D121, &H1D122, &H1D157, &H1D15D]
+FOR EACH c IN [&H1D13B, &H1D13C, &H1D13D, &H1D13E, &H1D13F, &H1D140, &H1D141, &H266F, &H266D, &H266E, &H1D12A, &H1D12B, &H1D18F, &H1D190, &H1D191, &H1D121, &H1D122, &H1D157, &H1D15D, &H1D17C, &H1D17B, &H1D17D, &H1D110, &H1D111]
     IF INSTR(zeichen, CHR$(c)) < 0 THEN zeichen = zeichen + CHR$(c)
 NEXT
 DIM noten AS INTEGER = LOADFONT("noten", 160, zeichen)
@@ -156,7 +160,23 @@ SUB midiSchreiben()
     PRINT "stueck.mid: "; LEN(e) \ 5; " Noten"
 END SUB
 
-PRINT SCORE_MEASURES(stueck); " Takte, "; SCORE_COUNT(stueck); " Noten, Akkorde und Pausen, "; LEN(SCORE_EVENTS(stueck)) \ 5; " Ereignisse"
+' ---- Eine Note waehlen und umstimmen: das Modul kennt die Lage jeder Note
+' im Satz (SCORE_NOTE_AT, SCORE_NOTE_RECT) und aendert ihre Toene.
+DIM gewaehlt AS INTEGER = -1
+
+SUB umstimmen(schritt AS INTEGER)
+    IF gewaehlt < 0 THEN RETURN
+    DIM toene AS ARRAY OF INTEGER = SCORE_NOTE_PITCHES(stueck, gewaehlt)
+    IF LEN(toene) = 0 THEN RETURN
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(toene) - 1
+        toene[k] = MAX(0, MIN(127, toene[k] + schritt))
+    NEXT
+    SCORE_NOTE_SET_PITCHES(stueck, gewaehlt, toene)
+    setzen()
+END SUB
+
+PRINT SCORE_MEASURES(stueck); " Takte, "; SCORE_STAFF_COUNT(stueck); " Systeme, "; SCORE_COUNT(stueck); " Noten, Akkorde und Pausen, "; LEN(SCORE_EVENTS(stueck)) \ 5; " Ereignisse"
 abspielen()
 
 WHILE NOT QUITREQUESTED()
@@ -169,19 +189,32 @@ WHILE NOT QUITREQUESTED()
         PRINT "stueck.musicxml"
     END IF
     IF SCREENWIDTH() <> gesetztFuer THEN setzen()
+    DIM oy AS FLOAT = RAND + 20
+    IF MOUSE_HIT(0) THEN gewaehlt = SCORE_NOTE_AT(stueck, (MOUSE_X() - RAND) / SP, (MOUSE_Y() - oy) / SP)
+    IF KEY_HIT(KEY_UP) THEN umstimmen(1)
+    IF KEY_HIT(KEY_DOWN) THEN umstimmen(-1)
     DIM schlag AS FLOAT = 0
     IF spielt THEN
         schlag = AUDIO_CLOCK_TICKS(uhr) / (TICKS * 1.0)
         IF schlag > ende + 1 THEN anhalten()
     END IF
     CLS(PAPIER)
-    DIM oy AS FLOAT = RAND + 20
+    IF gewaehlt >= 0 THEN
+        DIM q AS ARRAY OF FLOAT = SCORE_NOTE_RECT(stueck, gewaehlt)
+        BOX(RAND + (q[0] - 0.4) * SP, oy + (q[1] - 0.4) * SP, RAND + (q[0] + q[2] + 0.4) * SP, oy + (q[1] + q[3] + 0.4) * SP, RGBA(46, 134, 193, 90))
+    END IF
     blattZeichnen(RAND, oy)
     IF spielt THEN
         DIM kopfLage AS ARRAY OF FLOAT = SCORE_CURSOR(stueck, schlag)
         LINEW(RAND + kopfLage[0] * SP, oy + kopfLage[1] * SP, RAND + kopfLage[0] * SP, oy + kopfLage[2] * SP, 2, KOPF)
     END IF
     SETFONT(schrift, 16)
-    TEXT(RAND, SCREENHEIGHT() - 30, IIF(spielt, "Leertaste: anhalten", "Leertaste: spielen") + "   M: stueck.mid   X: stueck.musicxml   ESC: Ende", &H606060)
+    IF gewaehlt >= 0 THEN
+        DIM wahlText AS STRING = "Note " + STR$(gewaehlt) + ": System " + STR$(SCORE_NOTE_STAFF(stueck, gewaehlt)) + _
+            ", Stimme " + STR$(SCORE_NOTE_VOICE(stueck, gewaehlt)) + ", Schlag " + FORMAT$(SCORE_NOTE_START(stueck, gewaehlt), "%.2f") + _
+            ", Dauer " + FORMAT$(SCORE_NOTE_BEATS(stueck, gewaehlt), "%.2f") + ", Toene " + JOIN$(SCORE_NOTE_PITCHES(stueck, gewaehlt), " ")
+        TEXT(RAND, SCREENHEIGHT() - 54, wahlText, WAHL)
+    END IF
+    TEXT(RAND, SCREENHEIGHT() - 30, IIF(spielt, "Leertaste: anhalten", "Leertaste: spielen") + "   Klick: Note waehlen, Pfeile: umstimmen   M: stueck.mid   X: stueck.musicxml   ESC: Ende", &H606060)
     FLIP()
 WEND
