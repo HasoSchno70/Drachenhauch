@@ -338,6 +338,16 @@ Variablen und eigenen Befehlen, Ereignis für Ereignis an das Programm
 [Dialoge und Erzählung: das Modul story](modul-story.md); jede Fassung
 hängt es als `drachenhauch-modul-story.zip` an ihr Release.
 
+## Das Modul behavior
+
+Verhaltensbäume liegen in
+[`rust/module/behavior`](../rust/module/behavior/README.md): Regeln für
+Wachen, Händler und Tiere aus einer kleinen Textdatei (Folgen, Auswahlen
+nach Vorrang, Dekoratoren), Tick für Tick gerechnet; die Aktionen führt
+das Programm aus (`BEHAVIOR_TICK`, `BEHAVIOR_ACTION$`). Das Handbuch dazu
+ist [Verhaltensbäume: das Modul behavior](modul-behavior.md); jede Fassung
+hängt es als `drachenhauch-modul-behavior.zip` an ihr Release.
+
 ## Das Modul score
 
 Ein Notensatz in

@@ -337,6 +337,16 @@ variables and own commands, handed to the program event by event
 [Dialogues and narration: the story module](modul-story.md); every
 version attaches it to its release as `drachenhauch-modul-story.zip`.
 
+## The module behavior
+
+Behavior trees are in
+[`rust/module/behavior`](../../rust/module/behavior/README.md): rules for
+guards, traders and animals from a small text file (sequences, selectors
+by priority, decorators), computed tick by tick; the program carries out
+the actions (`BEHAVIOR_TICK`, `BEHAVIOR_ACTION$`). Its manual is
+[Behavior trees: the behavior module](modul-behavior.md); every version
+attaches it to its release as `drachenhauch-modul-behavior.zip`.
+
 ## The module score
 
 Music engraving in

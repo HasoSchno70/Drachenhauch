@@ -60,6 +60,7 @@ seine Kinder. `tree name` beginnt einen Baum mit genau einer Wurzel;
 | `cooldown s` | 1 | nach dem Ende s Sekunden lang Scheitern, ohne das Kind zu fragen |
 | `timeout s` | 1 | läuft das Kind länger als s Sekunden, Abbruch und Scheitern |
 | `check ausdruck` | -- | Erfolg, wenn der Ausdruck TRUE ist |
+| `require ausdruck` | -- | wie `check`, aber kein Wächter (nur beim Beginn der `sequence` gefragt) |
 | `do name args …` | -- | eine Aktion des Programms (läuft, bis es sie beendet) |
 | `wait s` | -- | läuft s Sekunden, dann Erfolg |
 | `set x = ausdruck` | -- | setzt eine Variable, Erfolg |
@@ -83,7 +84,10 @@ anderen fangen frisch an.
   dem laufenden Kind jeden Tick neu. Gilt einer nicht mehr, scheitert sie
   -- `check sieht` vor `do verfolgen` bricht das Verfolgen ab, sobald die
   Wache den Dieb aus den Augen verliert. Fertige Aktionen laufen nicht
-  noch einmal.
+  noch einmal. Wer eine Bedingung nur zum Beginn will (ein Schlag, der
+  begonnen hat, geht zu Ende), schreibt `require` statt `check` --
+  nachgetragen, als das Beispiel `examples/wache` an der Grenze
+  zwischen Schlagen und Verfolgen flackerte.
 * **Vorrang:** `select` fragt jeden Tick von vorn. Wird ein vorderer Zweig
   wahr, verdrängt er den laufenden dahinter.
 * **Aktionen:** es läuft höchstens eine Aktion je Instanz. `BEHAVIOR_TICK`
