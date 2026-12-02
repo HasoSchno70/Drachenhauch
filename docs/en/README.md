@@ -111,6 +111,7 @@ designed, recommended; none of it is decided.
 - **[Modules of your own in Rust](eigene-module.md)** — commands and handle types as a library that `IMPORT` loads, without rebuilding dhrt
 - **[Generating maps: the mapgen module](modul-mapgen.md)** — islands, caves, regions, rivers and places from one seed, as layers in the order of grid (a module of its own)
 - **[Tile synthesis: the wfc module](modul-wfc.md)** — maps from tiles that fit their neighbours: roads, rivers, rooms, by edges or from a sample (a module of its own)
+- **[Dialogues and narration: the story module](modul-story.md)** — conversations from a text file: nodes, answers with conditions, variables, own commands, saved state (a module of its own)
 - **[Game boards: the grid module](modul-grid.md)** — hex cells, squares and triangles: coordinates, pixels, line, ring, path finding with costs, movement range, field of view (a module of its own)
 - **[The tools around the language](werkzeuge.md)** — `dhrt --version`, `dhrt test` (run test programs), `dhrt fmt` (uniform formatting), `dhrt --check`, `dhrt doku referenz` (reference generated from the source)
 - **[IDE](ide.md)** — the development environment, written in Drachenhauch: tabs, project tree, debugger, profiler, project-wide search, refactorings
@@ -150,6 +151,7 @@ Working notes, not user documentation — they explain why something is the way 
 - **[Design: module interface 2](../intern/entwurf-module-2.md)** (German) — how the interface grows compatibly: events, callbacks, arrays, help in the editor
 - **[Design: the mapgen module](../intern/entwurf-modul-mapgen.md)** (German) — map generation on layers inside the handle instead of arrays back and forth, the same index order as grid, the map from the seed alone; built as `rust/module/mapgen`
 - **[Design: the wfc module](../intern/entwurf-modul-wfc.md)** (German) — tile synthesis (wave function collapse) with edges or a sample model, fewest options instead of entropy for bit-identical maps, fixed cells and steps; built as `rust/module/wfc`
+- **[Design: the story module](../intern/entwurf-modul-story.md)** (German) — dialogues from a text file after the model of Yarn and ink, pulled rather than pushed (`STORY_NEXT`), strict variables, saved state as text; built as `rust/module/story`
 - **[Design: the grid module](../intern/entwurf-modul-spielfeld.md)** (German) — game boards as a module of its own: one handle for every kind of grid, axial coordinates, lists of cells as pairs, rules for paths and sight; built as `rust/module/spielfeld`
 - **[Design: modules of your own](../intern/entwurf-module.md)** (German) — modules in Rust without a build of your own: C interface, handles in the runtime, loading at IMPORT; built as `drachenhauch_modul`
 - **[Design: packages](../intern/entwurf-pakete.md)** (German) — fetch and share libraries without a server of our own: sources, storage in the project, lock file with checksum; built as `dhrt paket`

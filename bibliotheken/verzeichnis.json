@@ -53,6 +53,14 @@
       "description": "tile synthesis (wave function collapse): maps from tiles with edges or learned from a sample (a module of its own in Rust)",
       "stichworte": ["wfc", "kachel", "tile", "tiles", "kachelsynthese", "wave function collapse", "karte", "map", "level", "dungeon", "strasse", "road", "prozedural", "procedural", "spiel", "game", "modul", "module"],
       "dhrt": ">= 2026.56"
+    },
+    {
+      "name": "story",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.57/drachenhauch-modul-story.zip",
+      "beschreibung": "Dialoge und Erzählung aus einer Textdatei: Knoten, Antworten, Bedingungen, Variablen, Spielstand (eigenes Modul in Rust)",
+      "description": "dialogues and narration from a text file: nodes, answers, conditions, variables, saved state (a module of its own in Rust)",
+      "stichworte": ["story", "dialog", "dialoge", "dialogue", "gespräch", "conversation", "erzählung", "narrative", "quest", "adventure", "rollenspiel", "rpg", "yarn", "ink", "spiel", "game", "modul", "module"],
+      "dhrt": ">= 2026.56"
     }
   ]
 }

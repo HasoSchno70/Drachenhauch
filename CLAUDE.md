@@ -32,7 +32,7 @@ rust/drachenhauch_modul/     # Schnittstelle eigener Module (C-ABI, Makros, Beis
 rust/module/qr/              # das Modul qr (eigenes Modul, baut release.yml ueber modul.yml)
 rust/module/gtk/             # das Modul gtk (GTK 3, zur Laufzeit geladen; Entwurf docs/intern/entwurf-modul-gtk.md)
 rust/module/gtk4/            # das Modul gtk4 (GTK 4, zur Laufzeit geladen; Entwurf docs/intern/entwurf-modul-gtk4.md)
-rust/module/score/           # Notensatz (eigenes Modul: Akkorde, Stimmen, Triolen, MusicXML; Beispiel examples/notensatz/)
+rust/module/score/           # Notensatz (eigenes Modul: Akkorde, Stimmen, Systeme, Wiederholungen, MusicXML; Beispiel examples/notensatz/)
 rust/build_runtime.py        # Bau der Runtime (Python 3, nur Standardbibliothek)
 rust/build_wasm.py           # Bau fuer den Browser (dito)
 daten/                       # builtin_index/docs/prosa.json, meldungen.en.txt (eingebettet), bilder/, schriften/

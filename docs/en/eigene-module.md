@@ -359,17 +359,29 @@ walls) or learned from a small sample, in the same order as grid and
 mapgen. Its manual is [Tile synthesis: the wfc module](modul-wfc.md);
 every version attaches it to its release as `drachenhauch-modul-wfc.zip`.
 
+## The module story
+
+Dialogues are in [`rust/module/story`](../../rust/module/story/README.md):
+conversations from a small text file with nodes, answers, conditions,
+variables and own commands, handed to the program event by event
+(`STORY_NEXT`). Its manual is
+[Dialogues and narration: the story module](modul-story.md); every
+version attaches it to its release as `drachenhauch-modul-story.zip`.
+
 ## The module score
 
 Music engraving in
 [`rust/module/score`](../../rust/module/score/README.md): a piece as note
-text with chords, tuplets and up to four voices (`SCORE_NEW`, `SCORE_ADD`,
-`SCORE_VOICE`), from MusicXML (`SCORE_LOAD`,
-also `.mxl`) or pitch by pitch (`SCORE_ADD_NOTE`, `SCORE_ADD_CHORD`), laid
+text with chords, tuplets, articulation, slurs, changes of time and key,
+repeats and up to four staves of four voices each (`SCORE_NEW`,
+`SCORE_ADD`, `SCORE_SET_STAFF`, `SCORE_SET_VOICE`), from MusicXML
+(`SCORE_LOAD`, also `.mxl`) or pitch by pitch (`SCORE_ADD_NOTE`, `SCORE_ADD_CHORD`), laid
 out by the rules of engraving (`SCORE_LAYOUT`) and returned as glyphs of
 the built-in music font, lines and triangles (`SCORE_GLYPHS`,
 `SCORE_LINES`, `SCORE_SHAPES`), plus the events to play (`SCORE_EVENTS`);
-`SCORE_SAVE` writes MusicXML for MuseScore and other programs.
+`SCORE_SAVE` writes MusicXML for MuseScore and other programs. An editor
+asks which note is at a point of the layout and changes its pitches
+(`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`).
 The module computes, the program draws and plays -- how is shown by
 [`examples/notensatz/main.dh`](../../examples/notensatz/main.dh). Not yet a
 package in the release: `cargo build --release` in the module's folder.

@@ -360,19 +360,31 @@ gelernt aus einem kleinen Beispiel, in derselben Folge wie grid und mapgen.
 Das Handbuch dazu ist [Kachelsynthese: das Modul wfc](modul-wfc.md); jede
 Fassung hängt es als `drachenhauch-modul-wfc.zip` an ihr Release.
 
+## Das Modul story
+
+Dialoge liegen in [`rust/module/story`](../rust/module/story/README.md):
+Gespräche aus einer kleinen Textdatei mit Knoten, Antworten, Bedingungen,
+Variablen und eigenen Befehlen, Ereignis für Ereignis an das Programm
+(`STORY_NEXT`). Das Handbuch dazu ist
+[Dialoge und Erzählung: das Modul story](modul-story.md); jede Fassung
+hängt es als `drachenhauch-modul-story.zip` an ihr Release.
+
 ## Das Modul score
 
 Ein Notensatz in
 [`rust/module/score`](../rust/module/score/README.md): ein Stück als
-Notentext mit Akkorden, Triolen und bis zu vier Stimmen (`SCORE_NEW`,
-`SCORE_ADD`, `SCORE_VOICE`), aus MusicXML
-(`SCORE_LOAD`, auch `.mxl`) oder Ton für Ton (`SCORE_ADD_NOTE`,
+Notentext mit Akkorden, Triolen, Artikulation, Legatobögen, Takt- und
+Tonartwechseln, Wiederholungen und bis zu vier Systemen zu je vier Stimmen
+(`SCORE_NEW`, `SCORE_ADD`, `SCORE_SET_STAFF`, `SCORE_SET_VOICE`), aus
+MusicXML (`SCORE_LOAD`, auch `.mxl`) oder Ton für Ton (`SCORE_ADD_NOTE`,
 `SCORE_ADD_CHORD`),
 gesetzt nach den Regeln des Notenstichs (`SCORE_LAYOUT`) und zurück als
 Zeichen der eingebauten Notenschrift, Linien und Dreiecke
 (`SCORE_GLYPHS`, `SCORE_LINES`, `SCORE_SHAPES`), dazu die Ereignisse zum
 Abspielen (`SCORE_EVENTS`); `SCORE_SAVE` schreibt MusicXML für MuseScore
-und andere Programme. Das Modul rechnet, das Programm zeichnet und
+und andere Programme. Ein Editor fragt, welche Note an einer Stelle des
+Satzes steht, und ändert ihre Töne (`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`,
+`SCORE_NOTE_SET_PITCHES`). Das Modul rechnet, das Programm zeichnet und
 spielt -- wie, zeigt
 [`examples/notensatz/main.dh`](../examples/notensatz/main.dh). Noch ohne
 Paket im Release: `cargo build --release` im Ordner des Moduls.
