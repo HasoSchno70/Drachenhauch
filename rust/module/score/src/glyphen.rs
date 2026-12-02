@@ -60,6 +60,8 @@ pub const STACCATO: Glyphe = g(0x1D17C, 50.0, 1409.0, 94.0, 94.0, 0.0);
 pub const AKZENT: Glyphe = g(0x1D17B, 50.0, 1409.0, 416.0, 252.0, 0.0);
 pub const TENUTO: Glyphe = g(0x1D17D, 50.0, 1409.0, 299.0, 38.0, 0.0);
 pub const MARCATO: Glyphe = g(0x1D17F, 50.0, 1409.0, 312.0, 276.0, 0.0);
+pub const SEGNO: Glyphe = g(0x1D10B, 50.0, 550.0, 515.0, 676.0, 615.0);
+pub const CODA: Glyphe = g(0x1D10C, 50.0, 635.0, 443.0, 508.0, 543.0);
 
 /// Alle Zeichen der Tafel (für den Vergleich mit der Schrift).
 #[cfg(test)]
@@ -67,7 +69,7 @@ pub const ALLE: &[Glyphe] = &[
     VIOLINSCHLUESSEL, BASSSCHLUESSEL, ALTSCHLUESSEL, KOPF_SCHWARZ, KOPF_HOHL, KOPF_GANZ,
     PAUSE_1, PAUSE_2, PAUSE_4, PAUSE_8, PAUSE_16, PAUSE_32, PAUSE_64,
     KREUZ, BE, AUFLOESUNG, DOPPELKREUZ, DOPPEL_BE, DYN_P, DYN_M, DYN_F,
-    FERMATE_OBEN, FERMATE_UNTEN, STACCATO, AKZENT, TENUTO, MARCATO,
+    FERMATE_OBEN, FERMATE_UNTEN, STACCATO, AKZENT, TENUTO, MARCATO, SEGNO, CODA,
 ];
 
 /// Wo die Bezugspunkte liegen (Einheiten über der Grundlinie): der

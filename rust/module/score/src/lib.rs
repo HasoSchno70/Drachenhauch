@@ -369,6 +369,13 @@ fn glyphs(r: &mut Ruf) -> Result<(), Fehler> {
     zahlen(r, &s.glyphen)
 }
 
+fn words(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let s = gesetzt(r, p)?;
+    let w: Vec<Wert> = s.woerter.iter().cloned().map(Wert::Text).collect();
+    r.gib_feld(typ::STRING, &w)
+}
+
 fn lines(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let s = gesetzt(r, p)?;
@@ -428,6 +435,7 @@ modul!("score",
         befehl!("SCORE_TEMPO", "SCORE_TEMPO(score: SCORE) AS FLOAT", tempo),
         befehl!("SCORE_LAYOUT", "SCORE_LAYOUT(score: SCORE, width: FLOAT) AS FLOAT", layout),
         befehl!("SCORE_GLYPHS", "SCORE_GLYPHS(score: SCORE) AS ARRAY OF FLOAT", glyphs),
+        befehl!("SCORE_WORDS", "SCORE_WORDS(score: SCORE) AS ARRAY OF STRING", words),
         befehl!("SCORE_LINES", "SCORE_LINES(score: SCORE) AS ARRAY OF FLOAT", lines),
         befehl!("SCORE_SHAPES", "SCORE_SHAPES(score: SCORE) AS ARRAY OF FLOAT", shapes),
         befehl!("SCORE_CURSOR", "SCORE_CURSOR(score: SCORE, beat: FLOAT) AS ARRAY OF FLOAT", cursor),
@@ -468,7 +476,8 @@ doku!(
         ("SCORE_BEATS", "Laenge in Vierteln", "length in quarter beats"),
         ("SCORE_TEMPO", "Tempo in Vierteln je Minute", "tempo in quarter beats per minute"),
         ("SCORE_LAYOUT", "setzt das Stueck auf Zeilen dieser Breite (Linienabstaende), liefert die Hoehe", "lays the piece out on lines of this width (staff spaces), returns the height"),
-        ("SCORE_GLYPHS", "je Zeichen 5 Zahlen: Code, x, y, Groesse, Schrift (0 Noten, 1 Text)", "5 numbers per glyph: code, x, y, size, font (0 music, 1 text)"),
+        ("SCORE_GLYPHS", "je Zeichen 5 Zahlen: Code, x, y, Groesse, Schrift (0 Noten, 1 Text, 2 Wort aus SCORE_WORDS)", "5 numbers per glyph: code, x, y, size, font (0 music, 1 text, 2 word from SCORE_WORDS)"),
+        ("SCORE_WORDS", "die Woerter des Satzes (D.C. al Fine, To Coda ...); Schrift 2 in SCORE_GLYPHS zeigt mit ihrer Nummer darauf, rechtsbuendig", "the words of the layout (D.C. al Fine, To Coda ...); font 2 in SCORE_GLYPHS points to them by number, right-aligned"),
         ("SCORE_LINES", "je Linie 5 Zahlen: x1, y1, x2, y2, Dicke", "5 numbers per line: x1, y1, x2, y2, thickness"),
         ("SCORE_SHAPES", "je Dreieck 6 Zahlen (Balken, Boegen, Faehnchen, Punkte)", "6 numbers per triangle (beams, ties, flags, dots)"),
         ("SCORE_CURSOR", "x, oben, unten des Spielkopfs bei diesem (gespielten) Schlag", "x, top, bottom of the playhead at this (played) beat"),

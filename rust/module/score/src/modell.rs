@@ -128,7 +128,9 @@ impl Element {
 /// Was an einer Taktgrenze steht (Schlüssel: der Tick der Grenze). Takt
 /// und Tonart gelten ab hier; `auf`/`zu` sind Wiederholungszeichen (`zu`
 /// schließt den Takt davor), `volta` beginnt eine Klammer (1., 2. …),
-/// `volta_zu` schließt sie, `doppelt` ist ein Doppelstrich.
+/// `volta_zu` schließt sie, `doppelt` ist ein Doppelstrich. `segno` und
+/// `coda` stehen über dem Takt danach (Ziel eines D.S., Anfang der Coda),
+/// `zur_coda`, `fine` und `sprung` am Ende des Takts davor.
 #[derive(Clone, Default, Debug, PartialEq)]
 pub struct Grenze {
     pub takt: Option<(i64, i64)>,
@@ -138,10 +140,21 @@ pub struct Grenze {
     pub volta: Option<u8>,
     pub volta_zu: bool,
     pub doppelt: bool,
+    pub segno: bool,
+    pub coda: bool,
+    pub zur_coda: bool,
+    pub fine: bool,
+    pub sprung: Option<Sprung>,
 }
+
+/// Ein Sprung zurück: D.C. an den Anfang, D.S. zum Segno.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sprung { DaCapo, DalSegno }
 
 /// Höchstens so viele Stimmen auf einem System und so viele Systeme.
 pub const MAX_STIMMEN: usize = 4;
+/// Die Wörter für Sprünge: Segno, Coda, Zur Coda, Fine, D.C., D.S.
+pub const MARKEN: [&str; 6] = ["segno", "coda", "tocoda", "fine", "dc", "ds"];
 /// So viele Legatobögen dürfen in einer Stimme ineinander offen sein.
 pub const MAX_LEGATO: u8 = 4;
 pub const MAX_SYSTEME: usize = 4;
@@ -698,6 +711,34 @@ impl Stueck {
         Ok(())
     }
 
+    /// Segno, Coda, Zur Coda, Fine, D.C., D.S. an der Grenze der aktuellen
+    /// Stimme.
+    fn marke(&mut self, w: &str) -> Ergebnis<()> {
+        if self.tuole.is_some() { return Err(format!("'{}' in einer Triole -- erst '}}'", w)); }
+        let pos = self.an_grenze(w)?;
+        if pos == 0 && !matches!(w, "segno" | "coda") {
+            return Err(format!("'{}' am Anfang des Stuecks -- es gehoert ans Ende eines Takts", w));
+        }
+        if matches!(w, "dc" | "ds") {
+            if let Some((&p, _)) = self.grenzen.iter().find(|(&p, g)| g.sprung.is_some() && p != pos) {
+                return Err(format!("'{}': das Stueck springt schon bei Schlag {} zurueck -- nur ein D.C. oder D.S.", w, viertel(p)));
+            }
+            if w == "ds" && !self.grenzen.range(..pos).any(|(_, g)| g.segno) {
+                return Err("'ds' ohne 'segno' davor -- D.S. springt zum Segno".into());
+            }
+        }
+        let g = self.grenzen.entry(pos).or_default();
+        match w {
+            "segno" => g.segno = true,
+            "coda" => g.coda = true,
+            "tocoda" => g.zur_coda = true,
+            "fine" => g.fine = true,
+            "dc" => g.sprung = Some(Sprung::DaCapo),
+            _ => g.sprung = Some(Sprung::DalSegno),
+        }
+        Ok(())
+    }
+
     /// Takt- oder Tonartwechsel an der Stelle der aktuellen Stimme.
     fn wechsel(&mut self, k: &str, takt: Option<(i64, i64)>, tonart: Option<i32>) -> Ergebnis<()> {
         if self.leer() {
@@ -778,6 +819,7 @@ impl Stueck {
             self.grenzen.entry(pos).or_default().volta_zu = true;
             return Ok(());
         }
+        if MARKEN.contains(&w) { return self.marke(w); }
         if let Some(v) = w.strip_prefix("voice=") {
             let n: i64 = v.parse().map_err(|_| format!("voice={} -- erwartet 1 bis {}", v, MAX_STIMMEN))?;
             return self.stimme_waehlen(n);
@@ -1029,8 +1071,13 @@ impl Stueck {
         } else if g.auf {
             s.push_str(" |:");
         }
+        if g.zur_coda { s.push_str(" tocoda"); }
+        if g.fine { s.push_str(" fine"); }
+        match g.sprung { Some(Sprung::DaCapo) => s.push_str(" dc"), Some(Sprung::DalSegno) => s.push_str(" ds"), None => {} }
         if let Some((a, b)) = g.takt { s.push_str(&format!(" time={}/{}", a, b)); }
         if let Some(k) = g.tonart { s.push_str(&format!(" key={}", tonart_name(k))); }
+        if g.segno { s.push_str(" segno"); }
+        if g.coda { s.push_str(" coda"); }
         if let Some(n) = g.volta { s.push_str(&format!(" [{}", n)); }
         s
     }
@@ -1159,23 +1206,43 @@ impl Stueck {
 
     /// Die Wiederholungen ausgeschrieben: Läufe (geschrieben von, bis,
     /// gespielt ab) in Ticks. Ohne Wiederholungen ein einziger Lauf.
+    /// Nach einem D.C./D.S. gelten die Wiederholungen nicht mehr (nur die
+    /// letzte Klammer erklingt), Fine beendet, Zur Coda springt zur Coda.
     pub fn ablauf(&self) -> Vec<(i64, i64, i64)> {
         if self.leer() { return vec![(0, 0, 0)]; }
         let takte = self.takte_bis(self.laenge());
         let n = takte.len();
         let g = |p: i64| self.grenzen.get(&p).cloned().unwrap_or_default();
         let volta: Vec<Option<u8>> = self.klammern(&takte).into_iter().map(|k| k.0).collect();
+        let segno = takte.iter().position(|t| g(t.start).segno).unwrap_or(0);
+        let coda = takte.iter().position(|t| g(t.start).coda);
         let mut folge: Vec<usize> = Vec::new();
         let (mut i, mut anfang, mut durchgang) = (0usize, 0usize, 1u8);
+        let mut gesprungen = false;
         let mut schritte = 0;
         while i < n && schritte < 16 * n {
             schritte += 1;
-            if g(takte[i].start).auf && i != anfang { anfang = i; durchgang = 1; }
+            if !gesprungen && g(takte[i].start).auf && i != anfang { anfang = i; durchgang = 1; }
             if volta[i].is_some_and(|k| k != durchgang) { i += 1; continue; }
             folge.push(i);
-            if g(takte[i].ende()).zu {
+            let e = g(takte[i].ende());
+            if gesprungen {
+                if e.fine { break; }
+                if e.zur_coda {
+                    if let Some(c) = coda.filter(|&c| c > i) { i = c; continue; }
+                }
+                i += 1;
+                continue;
+            }
+            if e.zu {
                 if durchgang == 1 { durchgang = 2; i = anfang; continue; }
                 durchgang = 1;
+            }
+            if let Some(sp) = e.sprung {
+                gesprungen = true;
+                durchgang = 2;
+                i = if sp == Sprung::DaCapo { 0 } else { segno };
+                continue;
             }
             i += 1;
         }
@@ -1601,6 +1668,36 @@ mod tests {
         assert!(f("c4/4( d))").contains("ohne '('"));
         assert!(f("c4/4((((( d").contains("mehr als 4"));
         assert!(f("c4/4)(").contains("auf einer Note"));
+    }
+
+    #[test]
+    fn dc_und_ds_lesen_und_spielen() {
+        let takte = |t: &str| -> Vec<i64> {
+            let s = stueck(t);
+            s.ablauf().iter().flat_map(|l| (l.0..l.1).step_by(PPQ as usize)).map(|p| p / PPQ).collect()
+        };
+        // D.C. al Fine: A B C D, dann A B
+        assert_eq!(takte("time=1/4 c4/4 | d fine | e | f dc |"), vec![0, 1, 2, 3, 0, 1]);
+        // D.S. al Coda: A [B C] D, Segno vor B, dann B, zur Coda (E)
+        let t = "time=1/4 c4/4 | segno d | e tocoda | f ds | coda g |";
+        assert_eq!(takte(t), vec![0, 1, 2, 3, 1, 2, 4]);
+        // Nach dem Sprung keine Wiederholung, nur die letzte Klammer
+        assert_eq!(takte("time=1/4 |: c4/4 | [1 d :| [2 e ] | f dc |"), vec![0, 1, 0, 2, 3, 0, 2, 3]);
+        // D.C. ohne Fine: bis zum Ende (ein zweites Mal ueber den Sprung hinweg)
+        assert_eq!(takte("time=1/4 c4/4 | d dc |"), vec![0, 1, 0, 1]);
+        // Text hin und zurueck
+        let s = stueck(t);
+        let txt = s.text();
+        assert!(txt.contains("| segno d4/4 | e4/4 | tocoda f4/4 | ds coda\ng4/4 |"), "{}", txt);
+        let mut w = Stueck::neu();
+        w.lesen(&txt).unwrap();
+        assert_eq!(w.grenzen, s.grenzen);
+        assert_eq!(w.ablauf(), s.ablauf());
+        let f = |t: &str| Stueck::neu().lesen(t).unwrap_err();
+        assert!(f("time=1/4 c4/4 | d ds |").contains("ohne 'segno'"));
+        assert!(f("fine c4/4").contains("am Anfang"));
+        assert!(f("time=1/4 c4/4 | dc d | dc").contains("nur ein D.C."));
+        assert!(f("c4/4 dc").contains("Takt 1"));
     }
 
     #[test]

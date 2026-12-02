@@ -12,7 +12,7 @@
 //! die Zeilen untereinander.
 
 use crate::glyphen::{self as gl, Glyphe, GROESSE, OBERLAENGE, S};
-use crate::modell::{zerlegen, Element, Schluessel, Stueck, Ton, Tuole, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
+use crate::modell::{zerlegen, Element, Schluessel, Sprung, Stueck, Ton, Tuole, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
     STACCATO, TENUTO};
 
 const LINIE: f64 = 0.13;
@@ -39,14 +39,20 @@ const KLAMMER_BREITE: f64 = 1.6;
 /// Breite des Zeichens `|:` (dick, dünn, Punkte) und der Punkte vor `:|`.
 const AUF_BREITE: f64 = 1.3;
 const ZU_BREITE: f64 = 0.8;
+/// Schriftgröße der Wörter (D.C. al Fine …) in Linienabständen.
+const WORT: f64 = 1.5;
 /// Ein Schlüsselwechsel ist so viel kleiner als der Schlüssel am Zeilenanfang.
 const KLEIN: f64 = 0.75;
 
 /// Was der Satz liefert -- die Felder gehen so, wie sie sind, ans Programm.
 #[derive(Default)]
 pub struct Satz {
-    /// Zeichen, Code, x, y, Größe, Schrift (0 Noten, 1 Text).
+    /// Zeichen, Code, x, y, Größe, Schrift (0 Noten, 1 Text, 2 ein Wort
+    /// aus `woerter`: Code = seine Nummer, (x, y) = rechtes Ende seiner
+    /// Grundlinie, Größe = Schriftgröße).
     pub glyphen: Vec<[f64; 5]>,
+    /// Die Wörter (D.C. al Fine, To Coda …), auf die Schrift 2 zeigt.
+    pub woerter: Vec<String>,
     /// x1, y1, x2, y2, Dicke.
     pub linien: Vec<[f64; 5]>,
     /// Dreiecke.
@@ -585,6 +591,8 @@ fn vz_glyphe(alter: i32) -> (Glyphe, f64) {
 #[derive(Default)]
 struct Ausgabe {
     g: Vec<[f64; 5]>,
+    /// Wörter (Schrift 2 in `g` zeigt mit ihrer Nummer hierher).
+    w: Vec<String>,
     l: Vec<[f64; 5]>,
     d: Vec<[f64; 6]>,
     treffer: Vec<(usize, [f64; 4])>,
@@ -610,6 +618,14 @@ impl Ausgabe {
         self.g.push([c as u32 as f64, x, y, hoehe, 1.0]);
         self.y(y - hoehe / 2.0);
         self.y(y + hoehe / 2.0);
+    }
+    /// Ein Wort, rechtsbündig bis `x`, Grundlinie bei `y`, Schriftgröße
+    /// `groesse` (seine Breite kennt nur das Programm).
+    fn wort(&mut self, text: &str, x: f64, y: f64, groesse: f64) {
+        self.g.push([self.w.len() as f64, x, y, groesse, 2.0]);
+        self.w.push(text.to_string());
+        self.y(y - 0.75 * groesse);
+        self.y(y + 0.25 * groesse);
     }
     fn linie(&mut self, x1: f64, y1: f64, x2: f64, y2: f64, dicke: f64) {
         self.l.push([x1, y1, x2, y2, dicke]);
@@ -642,7 +658,9 @@ impl Ausgabe {
     }
     /// Eine andere Ausgabe um (dx, dy) verschoben hinzunehmen.
     fn dazu(&mut self, a: &Ausgabe, dx: f64, dy: f64) {
-        for g in &a.g { self.g.push([g[0], g[1] + dx, g[2] + dy, g[3], g[4]]); }
+        let n = self.w.len() as f64;
+        for g in &a.g { self.g.push([if g[4] == 2.0 { g[0] + n } else { g[0] }, g[1] + dx, g[2] + dy, g[3], g[4]]); }
+        self.w.extend(a.w.iter().cloned());
         for l in &a.l { self.l.push([l[0] + dx, l[1] + dy, l[2] + dx, l[3] + dy, l[4]]); }
         for d in &a.d { self.d.push([d[0] + dx, d[1] + dy, d[2] + dx, d[3] + dy, d[4] + dx, d[5] + dy]); }
         for (e, r) in &a.treffer { self.treffer.push((*e, [r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy])); }
@@ -1127,6 +1145,9 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
     }
 
     let klammern = st.klammern(&mtakte);
+    // Wohin D.C./D.S. führt: bis Fine oder zur Coda.
+    let al = if st.grenzen.values().any(|g| g.fine) { " al Fine" }
+        else if st.grenzen.values().any(|g| g.zur_coda) { " al Coda" } else { "" };
     let letzter_takt = takte.len() - 1;
 
     // Ausgabe je Zeile: jedes System für sich, dann untereinander.
@@ -1310,6 +1331,35 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
             if klammern[m].1 { a.linie(x1, y_volta - VOLTA / 2.0, x1, y_volta + 1.5, VOLTA); }
             m += 1;
         }
+        // Segno und Coda über dem Anfang des Takts, Zur Coda, Fine und
+        // D.C./D.S. über seinem Ende (mehrere übereinander) -- über einer
+        // Klammer der Wiederholung noch höher.
+        for m in r.clone() {
+            let y = if klammern[m].0.is_some() { y_volta - 0.6 } else { (sys_aus[0].oben - 0.8).min(-1.2) };
+            let ga = grenze(takte[m].start);
+            let mut x = takte[m].x_auf + 0.3;
+            for (an, z) in [(ga.segno, gl::SEGNO), (ga.coda, gl::CODA)] {
+                if !an { continue; }
+                a.glyphe(z, x, y, z.unten);
+                x += z.b() + 0.4;
+            }
+            let ge = grenze(takte[m].ende);
+            let x = takte[m].x_ende - 0.3;
+            let mut y = y;
+            if ge.zur_coda {
+                a.glyphe(gl::CODA, x - gl::CODA.b(), y, gl::CODA.unten);
+                a.wort("To Coda", x - gl::CODA.b() - 0.4, y, WORT);
+                y -= WORT * 1.1;
+            }
+            if ge.fine {
+                a.wort("Fine", x, y, WORT);
+                y -= WORT * 1.1;
+            }
+            if let Some(sp) = ge.sprung {
+                let wort = if sp == Sprung::DaCapo { "D.C." } else { "D.S." };
+                a.wort(&format!("{}{}", wort, al), x, y, WORT);
+            }
+        }
         zeilen_aus.push((a, unten_linie));
     }
 
@@ -1323,8 +1373,9 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
             y + (v.unten - a.oben + 1.5).max(v_linie + ZEILEN_ABSTAND - 4.0)
         };
         versatz.push(y);
-        let mut alles = Ausgabe::default();
+        let mut alles = Ausgabe { w: std::mem::take(&mut satz.woerter), ..Default::default() };
         alles.dazu(a, dx, y);
+        satz.woerter = alles.w;
         satz.glyphen.extend(alles.g);
         satz.linien.extend(alles.l);
         satz.dreiecke.extend(alles.d);
@@ -2038,6 +2089,39 @@ mod tests {
         assert!(anfang(aussen) < anfang(innen) - 0.5);
         // ein Bogen, der weitergeht, und einer, der danach beginnt: zwei Boegen, nicht drei
         assert_eq!(setzen(&stueck("time=3/4 c5/4( d)( e)"), 60.0).dreiecke.len(), 64);
+    }
+
+    #[test]
+    fn segno_coda_und_spruenge_im_satz() {
+        let z = setzen(&stueck("time=1/4 c4/4 | segno d | e tocoda | f ds | coda g |"), 80.0);
+        assert_eq!(codes(&z, gl::SEGNO.code), 1);
+        assert_eq!(codes(&z, gl::CODA.code), 2); // Zur Coda + Coda
+        assert_eq!(z.woerter, vec!["To Coda", "D.S. al Coda"]);
+        let w: Vec<&[f64; 5]> = z.glyphen.iter().filter(|g| g[4] == 2.0).collect();
+        assert_eq!(w.iter().map(|g| (g[0], g[3])).collect::<Vec<_>>(), vec![(0.0, WORT), (1.0, WORT)]);
+        // ueber dem System, rechtsbuendig vor dem Taktstrich ihres Takts
+        let striche: Vec<f64> = z.linien.iter().filter(|l| l[4] == TAKTSTRICH && l[0] == l[2]).map(|l| l[0]).collect();
+        let oben = z.linien.iter().filter(|l| l[4] == LINIE).map(|l| l[1]).fold(f64::MAX, f64::min);
+        for (g, platz) in w.iter().zip([0.7 + gl::CODA.b(), 0.0]) {
+            assert!(g[2] < oben - 0.5, "{:?}", g);
+            assert!(striche.iter().any(|&x| (-0.2..0.6).contains(&(x - platz - g[1]))), "{:?} {:?}", g, striche);
+        }
+        // das Segno ueber dem Anfang des zweiten Takts
+        let segno = z.glyphen.iter().find(|g| g[0] as u32 == gl::SEGNO.code).unwrap();
+        assert!(segno[1] > striche[0] && segno[1] < striche[1], "{:?} {:?}", segno, striche);
+        // D.C. al Fine; ueber einer Klammer hoeher als ohne
+        let z = setzen(&stueck("time=1/4 c4/4 | d fine | e | f dc |"), 80.0);
+        assert_eq!(z.woerter, vec!["Fine", "D.C. al Fine"]);
+        let y = |t: &str| {
+            let z = setzen(&stueck(t), 80.0);
+            let oben = z.linien.iter().filter(|l| l[4] == LINIE).map(|l| l[1]).fold(f64::MAX, f64::min);
+            z.glyphen.iter().find(|g| g[4] == 2.0).unwrap()[2] - oben
+        };
+        assert!(y("time=1/4 |: c4/4 | [1 d :| [2 e dc |") < y("time=1/4 |: c4/4 | d :| e dc |") - 0.5);
+        // Woerter mehrerer Zeilen zaehlen durch
+        let z = setzen(&stueck("time=1/4 c4/4 | d fine | e | f | g | a dc |"), 14.0);
+        assert_eq!(z.woerter.len(), 2);
+        assert_eq!(z.glyphen.iter().filter(|g| g[4] == 2.0).map(|g| g[0]).collect::<Vec<_>>(), vec![0.0, 1.0]);
     }
 
     #[test]

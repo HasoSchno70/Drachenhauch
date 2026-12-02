@@ -56,6 +56,7 @@ SETFPS(60)
 
 ' Die Felder des Satzes -- neu, wenn sich die Breite aendert.
 DIM glyphen AS ARRAY OF FLOAT
+DIM woerter AS ARRAY OF STRING
 DIM linien AS ARRAY OF FLOAT
 DIM dreiecke AS ARRAY OF FLOAT
 DIM hoehe AS FLOAT
@@ -64,6 +65,7 @@ DIM gesetztFuer AS INTEGER = -1
 SUB setzen()
     hoehe = SCORE_LAYOUT(stueck, (SCREENWIDTH() - 2 * RAND) / SP)
     glyphen = SCORE_GLYPHS(stueck)
+    woerter = SCORE_WORDS(stueck)
     linien = SCORE_LINES(stueck)
     dreiecke = SCORE_SHAPES(stueck)
     gesetztFuer = SCREENWIDTH()
@@ -85,6 +87,7 @@ NEXT
 DIM noten AS INTEGER = LOADFONT("noten", 160, zeichen)
 DIM ziffern AS INTEGER = LOADFONT("serif-fett", 96)
 DIM schrift AS INTEGER = LOADFONT("sans", 32)
+DIM worte AS INTEGER = LOADFONT("serif-fett-kursiv", 48)
 
 ' Ein Textzeichen (Taktart) mittig bei (cx, cy), `h` Pixel hoch -- die Maße
 ' kennt nur das Programm, das Modul gibt Mitte und Hoehe.
@@ -111,6 +114,12 @@ SUB blattZeichnen(ox AS FLOAT, oy AS FLOAT)
             ' Ein Musikzeichen: (x, y) ist der Punkt, an den TEXT die Zeile setzt.
             SETFONT(noten, INT(glyphen[k + 3] * SP + 0.5))
             TEXT(INT(ox + glyphen[k + 1] * SP + 0.5), INT(oy + glyphen[k + 2] * SP + 0.5), CHR$(INT(glyphen[k])), TINTE)
+        ELSEIF glyphen[k + 4] = 2 THEN
+            ' Ein Wort (D.C. al Fine): rechtsbuendig, (x, y) auf der Grundlinie.
+            DIM px AS INTEGER = INT(glyphen[k + 3] * SP + 0.5)
+            DIM wort AS STRING = woerter[INT(glyphen[k])]
+            SETFONT(worte, px)
+            TEXT(INT(ox + glyphen[k + 1] * SP - TEXT_WIDTH(wort) + 0.5), INT(oy + glyphen[k + 2] * SP - FONT_BASELINE(worte, px) + 0.5), wort, TINTE)
         ELSE
             textZeichen(INT(glyphen[k]), ox + glyphen[k + 1] * SP, oy + glyphen[k + 2] * SP, glyphen[k + 3] * SP)
         END IF
