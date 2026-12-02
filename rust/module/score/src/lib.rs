@@ -27,11 +27,13 @@ use modell::{Kopf, Stueck};
 struct Partitur {
     stueck: Stueck,
     breite: Option<f64>,
+    /// Seitenhöhe des letzten Satzes, 0: keine Seiten.
+    seite: f64,
     satz: Option<satz::Satz>,
 }
 
 impl Partitur {
-    fn neu(stueck: Stueck) -> Partitur { Partitur { stueck, breite: None, satz: None } }
+    fn neu(stueck: Stueck) -> Partitur { Partitur { stueck, breite: None, seite: 0.0, satz: None } }
     /// Etwas hat sich geaendert: der Satz wird beim naechsten Fragen neu gerechnet.
     fn geaendert(&mut self) { self.satz = None; }
 }
@@ -363,9 +365,14 @@ fn layout(r: &mut Ruf) -> Result<(), Fehler> {
     if !(10.0..=10_000.0).contains(&b) {
         return Err(r.fehler(&format!("width {} -- erwartet 10 bis 10000 Linienabstaende", b)));
     }
+    let seite = if r.anzahl() > 2 { r.zahl(2)? } else { 0.0 };
+    if seite != 0.0 && !(10.0..=100_000.0).contains(&seite) {
+        return Err(r.fehler(&format!("page_height {} -- erwartet 0 (keine Seiten) oder 10 bis 100000 Linienabstaende", seite)));
+    }
     let p: &mut Partitur = r.handle(0, SCORE)?;
     p.breite = Some(b);
-    let s = satz::setzen(&p.stueck, b);
+    p.seite = seite;
+    let s = satz::setzen_seiten(&p.stueck, b, seite);
     let h = s.hoehe;
     p.satz = Some(s);
     r.gib_zahl(h);
@@ -378,7 +385,7 @@ fn gesetzt<'a>(r: &Ruf, p: &'a mut Partitur) -> Result<&'a satz::Satz, Fehler> {
         let Some(b) = p.breite else {
             return Err(r.fehler("das Stueck ist noch nicht gesetzt -- erst SCORE_LAYOUT(score, width)"));
         };
-        p.satz = Some(satz::setzen(&p.stueck, b));
+        p.satz = Some(satz::setzen_seiten(&p.stueck, b, p.seite));
     }
     Ok(p.satz.as_ref().unwrap())
 }
@@ -386,6 +393,13 @@ fn gesetzt<'a>(r: &Ruf, p: &'a mut Partitur) -> Result<&'a satz::Satz, Fehler> {
 fn zahlen<const N: usize>(r: &Ruf, saetze: &[[f64; N]]) -> Result<(), Fehler> {
     let w: Vec<Wert> = saetze.iter().flat_map(|s| s.iter().map(|&x| Wert::Zahl(x))).collect();
     r.gib_feld(typ::FLOAT, &w)
+}
+
+fn page_count(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let s = gesetzt(r, p)?;
+    r.gib_ganz(s.seiten as i64);
+    Ok(())
 }
 
 fn glyphs(r: &mut Ruf) -> Result<(), Fehler> {
@@ -460,7 +474,8 @@ modul!("score",
         befehl!("SCORE_MEASURES", "SCORE_MEASURES(score: SCORE) AS INTEGER", measures),
         befehl!("SCORE_BEATS", "SCORE_BEATS(score: SCORE) AS FLOAT", beats),
         befehl!("SCORE_TEMPO", "SCORE_TEMPO(score: SCORE) AS FLOAT", tempo),
-        befehl!("SCORE_LAYOUT", "SCORE_LAYOUT(score: SCORE, width: FLOAT) AS FLOAT", layout),
+        befehl!("SCORE_LAYOUT", "SCORE_LAYOUT(score: SCORE, width: FLOAT, page_height: FLOAT = 0) AS FLOAT", layout),
+        befehl!("SCORE_PAGE_COUNT", "SCORE_PAGE_COUNT(score: SCORE) AS INTEGER", page_count),
         befehl!("SCORE_GLYPHS", "SCORE_GLYPHS(score: SCORE) AS ARRAY OF FLOAT", glyphs),
         befehl!("SCORE_WORDS", "SCORE_WORDS(score: SCORE) AS ARRAY OF STRING", words),
         befehl!("SCORE_LINES", "SCORE_LINES(score: SCORE) AS ARRAY OF FLOAT", lines),
@@ -504,7 +519,8 @@ doku!(
         ("SCORE_MEASURES", "Zahl der Takte", "number of measures"),
         ("SCORE_BEATS", "Laenge in Vierteln", "length in quarter beats"),
         ("SCORE_TEMPO", "Tempo in Vierteln je Minute", "tempo in quarter beats per minute"),
-        ("SCORE_LAYOUT", "setzt das Stueck auf Zeilen dieser Breite (Linienabstaende), liefert die Hoehe", "lays the piece out on lines of this width (staff spaces), returns the height"),
+        ("SCORE_LAYOUT", "setzt das Stueck auf Zeilen dieser Breite (Linienabstaende), liefert die Hoehe; mit page_height auf Seiten: Seite p liegt bei y = p * page_height, keine Zeile ueber die Grenze", "lays the piece out on lines of this width (staff spaces), returns the height; with page_height on pages: page p lies at y = p * page_height, no line crosses the border"),
+        ("SCORE_PAGE_COUNT", "Zahl der Seiten des letzten Satzes (1 ohne page_height)", "number of pages of the last layout (1 without page_height)"),
         ("SCORE_GLYPHS", "je Zeichen 5 Zahlen: Code, x, y, Groesse, Schrift (0 Noten, 1 Text, 2 bis 4 ein Wort aus SCORE_WORDS: rechtsbuendig, mittig, linksbuendig)", "5 numbers per glyph: code, x, y, size, font (0 music, 1 text, 2 to 4 a word from SCORE_WORDS: right-aligned, centered, left-aligned)"),
         ("SCORE_WORDS", "die Woerter des Satzes (Titel, D.C. al Fine, To Coda ...); Schrift 2 bis 4 in SCORE_GLYPHS zeigt mit ihrer Nummer darauf", "the words of the layout (title, D.C. al Fine, To Coda ...); fonts 2 to 4 in SCORE_GLYPHS point to them by number"),
         ("SCORE_LINES", "je Linie 5 Zahlen: x1, y1, x2, y2, Dicke", "5 numbers per line: x1, y1, x2, y2, thickness"),
@@ -530,6 +546,7 @@ doku!(
         ("System {} -- erwartet 1 bis {}", "staff {} -- expected 1 to {}"),
         ("Ton {} -- erwartet MIDI 0 bis 127", "pitch {} -- expected MIDI 0 to 127"),
         ("Stimme {} -- erwartet 1 bis {}", "voice {} -- expected 1 to {}"),
+        ("page_height {} -- erwartet 0 (keine Seiten) oder 10 bis 100000 Linienabstaende", "page_height {} -- expected 0 (no pages) or 10 to 100000 staff spaces"),
         ("field '{}' -- erwartet title, subtitle, composer oder lyricist", "field '{}' -- expected title, subtitle, composer or lyricist"),
         ("Taktstrich in Takt {}: der Takt hat erst {} von {} Vierteln", "bar line in measure {}: the measure has only {} of {} quarter beats"),
     ]);

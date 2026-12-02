@@ -145,6 +145,8 @@ pub struct Grenze {
     pub zur_coda: bool,
     pub fine: bool,
     pub sprung: Option<Sprung>,
+    /// Vor dem Takt ab hier beginnt eine neue Zeile (1) oder Seite (2).
+    pub umbruch: u8,
 }
 
 /// Ein Sprung zurück: D.C. an den Anfang, D.S. zum Segno.
@@ -870,6 +872,13 @@ impl Stueck {
             return Ok(());
         }
         if MARKEN.contains(&w) { return self.marke(w); }
+        if w == "break" || w == "pagebreak" {
+            if self.tuole.is_some() { return Err(format!("'{}' in einer Triole -- erst '}}'", w)); }
+            let pos = self.an_grenze(w)?;
+            if pos == 0 { return Err(format!("'{}' am Anfang des Stuecks -- es steht zwischen zwei Takten", w)); }
+            self.grenzen.entry(pos).or_default().umbruch = if w == "break" { 1 } else { 2 };
+            return Ok(());
+        }
         if let Some(v) = w.strip_prefix("voice=") {
             let n: i64 = v.parse().map_err(|_| format!("voice={} -- erwartet 1 bis {}", v, MAX_STIMMEN))?;
             return self.stimme_waehlen(n);
@@ -1131,6 +1140,7 @@ impl Stueck {
         if g.zur_coda { s.push_str(" tocoda"); }
         if g.fine { s.push_str(" fine"); }
         match g.sprung { Some(Sprung::DaCapo) => s.push_str(" dc"), Some(Sprung::DalSegno) => s.push_str(" ds"), None => {} }
+        match g.umbruch { 1 => s.push_str(" break"), 2 => s.push_str(" pagebreak"), _ => {} }
         if let Some((a, b)) = g.takt { s.push_str(&format!(" time={}/{}", a, b)); }
         if let Some(k) = g.tonart { s.push_str(&format!(" key={}", tonart_name(k))); }
         if g.segno { s.push_str(" segno"); }
@@ -1577,6 +1587,17 @@ mod tests {
 
     #[test]
     fn rundweg_als_text() {
+        // Umbrueche stehen zwischen zwei Takten und gehen mit
+        let u = stueck("time=1/4 c4/4 | d break | e pagebreak | f |");
+        assert_eq!(u.grenzen.get(&PPQ).map_or(0, |g| g.umbruch), 0);
+        assert_eq!(u.grenzen[&(2 * PPQ)].umbruch, 1);
+        assert_eq!(u.grenzen[&(3 * PPQ)].umbruch, 2);
+        assert_eq!(stueck(&u.text()).text(), u.text());
+        let mut f = Stueck::neu();
+        assert!(f.lesen("break c4/4").unwrap_err().contains("Anfang"));
+        let mut f = Stueck::neu();
+        assert!(f.lesen("c4/8 break").unwrap_err().contains("Takt 1"));
+
         // Angaben in Anfuehrungszeichen: Leerzeichen, % und maskierte Zeichen
         let a = stueck("title=\"Alle % meine\" composer=\"Sag \\\"Hallo\\\" \\\\ du\" c4/4 % Kommentar\nsubtitle=\"Kinderlied\"");
         assert_eq!(a.angaben[0], "Alle % meine");

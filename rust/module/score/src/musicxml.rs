@@ -258,6 +258,11 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
             match el.name.as_str() {
                 "attributes" => attribute(&mut st, el, nr, &mut teilung, takt_anfang, takt_anfang + cursor)?,
                 "backup" => cursor = (cursor - roh(el, teilung)?).max(0),
+                "print" if takt_anfang > 0 => {
+                    let ja = |a: &str| el.attr(a) == Some("yes");
+                    let u = if ja("new-page") { 2 } else if ja("new-system") { 1 } else { 0 };
+                    if u > 0 { st.grenzen.entry(takt_anfang).or_default().umbruch = u; }
+                }
                 "direction" => {
                     richtung(&mut st, el, nr)?;
                     marken_aus(el, &mut am_anfang, &mut am_ende);
@@ -902,6 +907,11 @@ pub fn schreiben(st: &Stueck) -> String {
     for (m, takt) in takte.iter().enumerate() {
         x.push_str(&format!("    <measure number=\"{}\">\n", m + 1));
         let ga = grenze(takt.start);
+        match ga.umbruch {
+            1 => x.push_str("      <print new-system=\"yes\"/>\n"),
+            2 => x.push_str("      <print new-page=\"yes\"/>\n"),
+            _ => {}
+        }
         if ga.auf || ga.volta.is_some() {
             x.push_str("      <barline location=\"left\">\n");
             if let Some(n) = ga.volta { x.push_str(&format!("        <ending number=\"{}\" type=\"start\"/>\n", n)); }
@@ -1017,6 +1027,12 @@ mod tests {
 
     #[test]
     fn rundweg_ueber_musicxml() {
+        // Zeilen- und Seitenumbruch als <print>
+        let u = stueck("time=1/4 c4/4 | d break | e pagebreak | f |");
+        let x = schreiben(&u);
+        assert!(x.contains("<print new-system=\"yes\"/>") && x.contains("<print new-page=\"yes\"/>"));
+        assert_eq!(lesen(&x, 0).unwrap().text(), u.text());
+
         // Titel, Untertitel, Komponist und Dichter gehen mit
         let t = stueck("title=\"Alle <meine> & Entchen\" subtitle=\"Kinderlied\" composer=\"Volksweise\" lyricist=\"Unbekannt\" c4/1");
         let x = schreiben(&t);

@@ -63,6 +63,8 @@ pub struct Satz {
     /// Dreiecke.
     pub dreiecke: Vec<[f64; 6]>,
     pub hoehe: f64,
+    /// Zahl der Seiten (1 ohne Seitenhöhe).
+    pub seiten: usize,
     /// Je Spalte: Schlag von, bis, x von, bis, oben, unten.
     pub spalten: Vec<[f64; 6]>,
     /// Je gezeichnetem Teil: Nummer des Elements, x0, y0, x1, y1.
@@ -931,7 +933,11 @@ fn hals_ende(t: &Teil) -> f64 {
 }
 
 /// (4)+(5) Das ganze Stück auf Zeilen der Breite `breite`.
-pub fn setzen(st: &Stueck, breite: f64) -> Satz {
+pub fn setzen(st: &Stueck, breite: f64) -> Satz { setzen_seiten(st, breite, 0.0) }
+
+/// Der Satz auf Seiten der Höhe `seite` (0: eine endlose Seite): Seite p
+/// reicht von y = p · seite bis (p + 1) · seite, keine Zeile über die Grenze.
+pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
     let mut teile = teile(st);
     vorzeichen(st, &mut teile);
     mehrstimmig(&mut teile);
@@ -1031,6 +1037,7 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
         let mut w = kopf_breite(a);
         let mut b = a;
         while b < takte.len() {
+            if b > a && grenze(takte[b].start).umbruch > 0 { break; }
             let tw = takte[b].fest + takte[b].dehnbar + if b > a { takte[b].wechsel } else { 0.0 };
             if b > a && w + tw + warnung(b + 1) > breite { break; }
             w += tw;
@@ -1449,11 +1456,24 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
         kopf_unten = Some(k.unten - k.oben);
         satz.hoehe = k.unten - k.oben;
     }
+    let mut seite_nr = 0usize;
+    let mut erste_auf_seite = true;
     for (z, (a, _)) in zeilen_aus.iter().enumerate() {
         y = if z == 0 { kopf_unten.map(|k| k + 2.0).unwrap_or(0.0) - a.oben } else {
             let (v, v_linie) = &zeilen_aus[z - 1];
             y + (v.unten - a.oben + 1.5).max(v_linie + ZEILEN_ABSTAND - 4.0)
         };
+        // Passt die Zeile nicht mehr auf die Seite (oder verlangt der Text
+        // eine neue), beginnt sie die nächste -- außer sie ist schon die
+        // erste ihrer Seite (dann ragt eine zu hohe Zeile eben hinaus).
+        if seite > 0.0 && z > 0 {
+            let neu = grenze(takte[zeilen[z].start].start).umbruch == 2;
+            if neu || (!erste_auf_seite && y + a.unten > (seite_nr + 1) as f64 * seite) {
+                seite_nr += 1;
+                y = seite_nr as f64 * seite - a.oben;
+            }
+        }
+        erste_auf_seite = false;
         versatz.push(y);
         let mut alles = Ausgabe { w: std::mem::take(&mut satz.woerter), ..Default::default() };
         alles.dazu(a, dx, y);
@@ -1476,6 +1496,7 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
         };
         satz.spalten.push([start as f64 / b, bis as f64 / b, x + dx, x_bis + dx, versatz[z] - 1.0, versatz[z] + zeilen_aus[z].1 + 1.0]);
     }
+    satz.seiten = seite_nr + 1;
     satz
 }
 
@@ -1850,6 +1871,53 @@ mod tests {
 
     fn codes(s: &Satz, code: u32) -> usize {
         s.glyphen.iter().filter(|g| g[0] as u32 == code && g[4] == 0.0).count()
+    }
+
+    /// Die y der obersten Linie je Zeile (ein System: je fünf Linien).
+    fn zeilen_oben(s: &Satz, _breite: f64) -> Vec<f64> {
+        let mut y: Vec<f64> = s.linien.iter().filter(|l| l[1] == l[3] && l[2] - l[0] > 8.0).map(|l| l[1]).collect();
+        y.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        y.dedup_by(|a, b| (*a - *b).abs() < 5.0);
+        y
+    }
+
+    #[test]
+    fn seiten_ohne_zeile_ueber_die_grenze() {
+        let text = "title=\"Lang\" ".to_string() + &"c4/4 d e f | g a b c5 | ".repeat(12);
+        let st = stueck(&text);
+        let eine = setzen(&st, 40.0);
+        assert_eq!(eine.seiten, 1);
+        let z = zeilen_oben(&eine, 40.0).len();
+        assert!(z >= 6, "{} Zeilen", z);
+        let seite = 40.0;
+        let s = setzen_seiten(&st, 40.0, seite);
+        assert!(s.seiten >= 2);
+        assert_eq!(zeilen_oben(&s, 40.0).len(), z);
+        // jede Zeile ganz auf einer Seite: alle Linien, Zeichen und Dreiecke
+        // einer Zeile auf derselben Seite wie ihre oberste Linie
+        let seite_von = |y: f64| (y / seite).floor() as i64;
+        let oben = zeilen_oben(&s, 40.0);
+        for l in &s.linien {
+            let z = oben.iter().rposition(|&o| o <= l[1] + 3.0).unwrap_or(0);
+            assert_eq!(seite_von(l[1]), seite_von(oben[z]), "Linie {:?}", l);
+        }
+        // die letzte Seite ist die der letzten Zeile
+        assert_eq!(seite_von(*oben.last().unwrap()) + 1, s.seiten as i64);
+        // ohne Seitenhoehe dieselben Zeilen dichter
+        assert!(s.hoehe > eine.hoehe);
+    }
+
+    #[test]
+    fn umbruch_von_hand() {
+        let st = stueck("c4/4 d e f | g a b c5 | c5 b4 a g break | f e d c | c d e f pagebreak | g a b c5 |");
+        let s = setzen(&st, 200.0);
+        // breit genug fuer alles, aber zwei Umbrueche: drei Zeilen
+        assert_eq!(zeilen_oben(&s, 200.0).len(), 3);
+        assert_eq!(s.seiten, 1);
+        let p = setzen_seiten(&st, 200.0, 100.0);
+        let oben = zeilen_oben(&p, 200.0);
+        assert_eq!(p.seiten, 2);
+        assert!(oben[1] < 100.0 && oben[2] >= 100.0, "{:?}", oben);
     }
 
     #[test]
