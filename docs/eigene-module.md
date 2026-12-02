@@ -369,14 +369,17 @@ hängt es als `drachenhauch-modul-story.zip` an ihr Release.
 
 Ein Notensatz in
 [`rust/module/score`](../rust/module/score/README.md): ein Stück als
-Notentext mit Akkorden, Triolen, Artikulation, Legatobögen, Takt- und
-Tonartwechseln, Wiederholungen und bis zu vier Systemen zu je vier Stimmen
+Notentext mit Akkorden, Triolen, Artikulation, Legatobögen (auch
+ineinander), Vorschlagsnoten, Takt-, Tonart- und Schlüsselwechseln,
+Wiederholungen, Segno, Coda und D.C./D.S. und bis zu vier Systemen zu je
+vier Stimmen, auch mit Balken über zwei Systeme
 (`SCORE_NEW`, `SCORE_ADD`, `SCORE_SET_STAFF`, `SCORE_SET_VOICE`), aus
 MusicXML (`SCORE_LOAD`, auch `.mxl`) oder Ton für Ton (`SCORE_ADD_NOTE`,
 `SCORE_ADD_CHORD`),
 gesetzt nach den Regeln des Notenstichs (`SCORE_LAYOUT`) und zurück als
 Zeichen der eingebauten Notenschrift, Linien und Dreiecke
-(`SCORE_GLYPHS`, `SCORE_LINES`, `SCORE_SHAPES`), dazu die Ereignisse zum
+(`SCORE_GLYPHS`, `SCORE_LINES`, `SCORE_SHAPES`, Wörter wie „D.C. al Fine“
+in `SCORE_WORDS`), dazu die Ereignisse zum
 Abspielen (`SCORE_EVENTS`); `SCORE_SAVE` schreibt MusicXML für MuseScore
 und andere Programme. Ein Editor fragt, welche Note an einer Stelle des
 Satzes steht, und ändert ihre Töne (`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`,

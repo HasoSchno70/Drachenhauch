@@ -369,13 +369,15 @@ version attaches it to its release as `drachenhauch-modul-story.zip`.
 
 Music engraving in
 [`rust/module/score`](../../rust/module/score/README.md): a piece as note
-text with chords, tuplets, articulation, slurs, changes of time and key,
-repeats and up to four staves of four voices each (`SCORE_NEW`,
+text with chords, tuplets, articulation, slurs (also nested), grace notes,
+changes of time, key and clef, repeats, segno, coda and D.C./D.S. and up to
+four staves of four voices each, also with beams across two staves (`SCORE_NEW`,
 `SCORE_ADD`, `SCORE_SET_STAFF`, `SCORE_SET_VOICE`), from MusicXML
 (`SCORE_LOAD`, also `.mxl`) or pitch by pitch (`SCORE_ADD_NOTE`, `SCORE_ADD_CHORD`), laid
 out by the rules of engraving (`SCORE_LAYOUT`) and returned as glyphs of
 the built-in music font, lines and triangles (`SCORE_GLYPHS`,
-`SCORE_LINES`, `SCORE_SHAPES`), plus the events to play (`SCORE_EVENTS`);
+`SCORE_LINES`, `SCORE_SHAPES`, words like "D.C. al Fine" in `SCORE_WORDS`),
+plus the events to play (`SCORE_EVENTS`);
 `SCORE_SAVE` writes MusicXML for MuseScore and other programs. An editor
 asks which note is at a point of the layout and changes its pitches
 (`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`).

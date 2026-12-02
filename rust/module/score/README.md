@@ -52,7 +52,8 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_BEATS(score)` | length as played (repeats written out) in quarter beats / gespielte Länge in Vierteln |
 | `SCORE_TEMPO(score)` | quarter beats per minute / Viertel je Minute |
 | `SCORE_LAYOUT(score, width) AS FLOAT` | lay out on lines `width` staff spaces wide, returns the height / setzt auf Zeilen dieser Breite, liefert die Höhe |
-| `SCORE_GLYPHS(score)` | per glyph: code, x, y, size, font (0 music, 1 text) / je Zeichen: Code, x, y, Größe, Schrift |
+| `SCORE_GLYPHS(score)` | per glyph: code, x, y, size, font (0 music, 1 text, 2 word) / je Zeichen: Code, x, y, Größe, Schrift |
+| `SCORE_WORDS(score)` | the words of the layout (D.C. al Fine, To Coda …) that font 2 points to / die Wörter des Satzes, auf die Schrift 2 zeigt |
 | `SCORE_LINES(score)` | per line: x1, y1, x2, y2, thickness / je Linie: x1, y1, x2, y2, Dicke |
 | `SCORE_SHAPES(score)` | per triangle: x1, y1, x2, y2, x3, y3 / je Dreieck |
 | `SCORE_CURSOR(score, beat)` | playhead at a played beat: x, top, bottom / Spielkopf bei einem gespielten Schlag |
@@ -62,7 +63,7 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_NOTE_START(score, idx)` | where it starts (beat as written) / wo es beginnt |
 | `SCORE_NOTE_BEATS(score, idx)` | its duration in quarter beats / seine Dauer |
 | `SCORE_NOTE_PITCHES(score, idx)` | its MIDI pitches, empty for a rest / seine Töne |
-| `SCORE_NOTE_VOICE(score, idx)`, `SCORE_NOTE_STAFF(score, idx)` | its voice and staff (from 1) / Stimme und System |
+| `SCORE_NOTE_VOICE(score, idx)`, `SCORE_NOTE_STAFF(score, idx)` | its voice and the staff it stands in (from 1; with `cross=` another than its voice's) / Stimme und System, in dem es steht |
 | `SCORE_NOTE_SET_PITCHES(score, idx, pitches)` | new pitches (empty: a rest), the duration stays / neue Töne |
 | `SCORE_FREE(score)` | free the handle / das Handle freigeben |
 
@@ -70,11 +71,16 @@ All coordinates are in staff spaces, y downwards, 0 at the top of the
 highest glyph. A music glyph (font 0) goes to `TEXT(x, y)` in the built-in
 music font (`LOADFONT("noten", ...)`) at size `size` × staff space -- the
 module has already allowed for the font's ascent. A text glyph (font 1, the
-time signature) is centred on (x, y) and `size` staff spaces high.
+time signature) is centred on (x, y) and `size` staff spaces high. A word
+(font 2) is `SCORE_WORDS(score)[code]`, right-aligned at x with its baseline
+at y, in a font of size `size` × staff space (the example takes bold italic
+serif).
 Alle Koordinaten in Linienabständen, y nach unten, 0 an der Oberkante des
 höchsten Zeichens. Ein Musikzeichen (Schrift 0) steht mit `TEXT(x, y)` in
 der eingebauten Notenschrift der Größe `Größe` × Linienabstand; ein
-Textzeichen (Schrift 1, Taktart) mittig bei (x, y), `Größe` hoch.
+Textzeichen (Schrift 1, Taktart) mittig bei (x, y), `Größe` hoch; ein Wort
+(Schrift 2) ist `SCORE_WORDS(score)[Code]`, rechtsbündig bis x, die
+Grundlinie bei y, in einer Schrift der Größe `Größe` × Linienabstand.
 
 ## Note text / Notentext
 
@@ -93,14 +99,19 @@ staff=2 clef=bass g2/2. | b2/2. | c3/2. | g2/2. |
 | `<c4 e g>/4` | chord: pitches between `<` and `>`, the duration after it / Akkord |
 | `~` | tie to the next note; in a chord after one pitch or after `>` for all / Haltebogen; im Akkord am Ton oder hinter `>` für alle |
 | `-.` `--` `->` `-^` `-fermata` | staccato, tenuto, accent, marcato, fermata (a rest takes only the fermata) / Artikulation |
-| `(` `)` | slur from this note to the one with `)`, may run over several `SCORE_ADD` / Legatobogen |
+| `(` `)` | slur from this note to the one with `)`, may run over several `SCORE_ADD`; nested up to four deep, `((` opens two, the last opened closes first, `)(` ends one and starts the next / Legatobogen, auch ineinander |
+| `{grace d5/16 e}`, `{grace/ c5/8}` | grace notes before the next note (small; `grace/` slashed and short), they take their time from it / Vorschlagsnoten vor der nächsten Note |
 | `r/4`, `R`, `s/4` | rest; `R` fills the measure; `s` is invisible (fills time) / Pause; `R` füllt den Takt; `s` unsichtbar |
 | `{3 c4/8 d e}`, `{5:4 ...}` | tuplet: 3 in the time of 2, 5 in the time of 4; within one measure / Triole, Quintole; in einem Takt |
 | `voice=2` | the following notes go to voice 2 (1 to 4) of the current staff; each voice starts at the beginning / die folgenden Noten in Stimme 2 |
 | `staff=2` | the following notes go to staff 2 (1 to 4), voice 1; `clef=` right after it sets its clef / das zweite System |
+| `cross=2` | the following notes of the voice stand in staff 2 (beams between the staves), `cross=1` returns / die folgenden Noten der Stimme im anderen System |
+| `clef=bass` | in the middle of a piece: a change of clef before the next note (small), at a bar line before the bar line / Schlüsselwechsel |
 | <code>&#124;</code> | bar line check / Taktstrich-Probe |
 | <code>&#124;&#124;</code> <code>&#124;:</code> <code>:&#124;</code> <code>:&#124;:</code> | double bar, start and end of a repeat (without <code>&#124;:</code> from the beginning) / Doppelstrich, Wiederholung |
 | `[1` `[2` `]` | first and second ending at the start of a measure, `]` closes it (else `:|` or the next one does) / 1. und 2. Klammer |
+| `segno` `coda` | at a bar line: the sign over the next measure (target of D.S., start of the coda) / Segno, Coda |
+| `tocoda` `fine` `dc` `ds` | at a bar line, for the measure before: To Coda, Fine, D.C., D.S. (one jump per piece, `ds` after a `segno`); after the jump repeats are not taken and only the last ending sounds / Zur Coda, Fine, D.C., D.S. |
 | `!pp !p !mp !mf !f !ff` | dynamics / Stärke |
 | `time=` `key=` `clef=` `tempo=` | header, before the first note; `key=Bb`, `key=F#m`, `key=-2`; `time=` and `key=` also at any bar line (a change of time in the voice written first) / Kopf, Takt und Tonart auch an jedem Taktstrich |
 | `% ...` | comment / Kommentar |
@@ -118,20 +129,28 @@ dynamics; articulation opposite the stem (in several voices away from the
 other voice), the fermata on top; slurs over the notes in between, across
 line breaks; changes of time and key in the middle of a line (with
 naturals) and in the line's header; repeat signs, first and second
-endings; up to four staves one under the other, bar lines through all of
-them, a brace before two. Playing writes the repeats out; staccato sounds
-half as long, accent and marcato louder. Not yet / noch nicht: changes of
-clef, grace notes, lyrics, cross-staff beams, nested slurs.
+endings; segno, coda, To Coda, Fine, D.C./D.S. (the text as words); up to
+four staves one under the other, bar lines through all of them, a brace
+before two; beams across two staves (`cross=`); changes of clef (small);
+grace notes (small, slashed, with beam or flag); nested slurs (the outer
+one further out). Playing writes the repeats and jumps out; staccato sounds
+half as long, accent and marcato louder, grace notes before the beat of
+their note. Not yet / noch nicht: lyrics, ties and slurs across two
+staves, cautionary key or time at the end of a line.
 
 MusicXML: reading takes one part (`part`) with up to four staves of up to
 four voices, with chords, ties, slurs, articulation, rests, tuplets,
-dynamics, tempo, changes of time and key, repeats and endings, clefs; a
-pickup measure is filled with rests, a voice that starts later begins with
-invisible rests; a change of clef or a tuplet across a bar line is an
-error naming the measure. Writing gives MusicXML 4.0 (`<staves>`,
-`<staff>`, further voices after `<backup>`). MusicXML lesen: ein Teil mit
-bis zu vier Systemen zu je vier Stimmen, mit Wechseln und Wiederholungen;
-ein Schlüsselwechsel ist ein Fehler mit Taktnummer.
+dynamics, tempo, changes of time and key, repeats and endings, clefs and
+changes of clef, grace notes (`<grace/>`), notes in another staff (a voice
+of the same name that continues there), nested slurs (by number), segno,
+coda and jumps (from `<sound>`); a pickup measure is filled with rests, a
+voice that starts later begins with invisible rests; a tuplet across a bar
+line is an error naming the measure. Writing gives MusicXML 4.0
+(`<staves>`, `<staff>` per note, further voices after `<backup>`).
+MusicXML lesen: ein Teil mit bis zu vier Systemen zu je vier Stimmen, mit
+Wechseln, Wiederholungen und Sprüngen, Schlüsselwechseln, Vorschlägen,
+Noten im anderen System und Bögen ineinander; eine Triole über den
+Taktstrich ist ein Fehler mit Taktnummer.
 Plan: [docs/intern/entwurf-modul-notensatz.md](../../../docs/intern/entwurf-modul-notensatz.md).
 
 Source / Quelle: `src/modell.rs` (note text, events), `src/satz.rs`
