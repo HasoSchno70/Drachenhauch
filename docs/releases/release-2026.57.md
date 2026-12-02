@@ -25,10 +25,10 @@ Die Laufzeit selbst hat sich kaum geändert; was neu ist, holt
 
 Alle Module dieser Fassung sind [eigene Module](../eigene-module.md):
 Bibliotheken, die `IMPORT` lädt. Bis auf `score` hängt jedes als ZIP an
-diesem Release; die fünf Spielmodule stehen auch im
+diesem Release und steht auch im
 [Paketverzeichnis](https://hasoschno70.github.io/Drachenhauch/de/paketverzeichnis.html):
-`dhrt paket suche spiel` findet sie, `dhrt paket hole` legt sie nach
-`pakete/`.
+`dhrt paket suche spiel` findet die fünf Spielmodule, `dhrt paket suche gtk`
+die beiden GTK-Module, `dhrt paket hole` legt sie nach `pakete/`.
 
 **Spielfelder: grid** ([Handbuch](../modul-grid.md)) -- Hex (spitz und
 flach), Quadrate mit 4 oder 8 Nachbarn und Dreiecke in einem Handle:

@@ -66,9 +66,9 @@ Gefunden beim Bauen:
   erscheinen sie wie jede Meldung nur ungefangen -- im `CATCH` bleibt der
   Text deutsch.
 
-Offen nach Stufe 1: macOS (nicht ausprobiert), die Windows-Laufzeit als
-Paket, ein Eintrag im Paketverzeichnis (erst wenn ein Release das ZIP
-trägt), und die Punkte 3 bis 5 der Reihenfolge (Punkt 2 ist seit
+Seit 2026.57 stehen `gtk` und `gtk4` im Paketverzeichnis (ZIP am Release
+v2026.57). Offen nach Stufe 1: macOS (nicht ausprobiert), die Windows-Laufzeit als
+Paket und die Punkte 3 bis 5 der Reihenfolge (Punkt 2 ist seit
 2026-12-02 gebaut, siehe [Stufe 2 gebaut](#stufe-2-gebaut-laufzeit)).
 
 ## Ergebnis in Kürze

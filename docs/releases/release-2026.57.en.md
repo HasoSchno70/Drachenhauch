@@ -25,10 +25,10 @@ from this release. The designs are in `docs/intern/entwurf-modul-*.md`.*
 
 All modules of this version are [modules of your own](../en/eigene-module.md):
 libraries that `IMPORT` loads. Except for `score`, each one is attached
-to this release as a ZIP; the five game modules are also in the
+to this release as a ZIP and is also in the
 [package directory](https://hasoschno70.github.io/Drachenhauch/en/paketverzeichnis.html):
-`dhrt paket suche spiel` finds them, `dhrt paket hole` puts them into
-`pakete/`.
+`dhrt paket suche spiel` finds the five game modules, `dhrt paket suche gtk`
+the two GTK modules, `dhrt paket hole` puts them into `pakete/`.
 
 **Game boards: grid** ([manual](../en/modul-grid.md)) -- hex (pointy and
 flat), squares with 4 or 8 neighbours and triangles in one handle:
