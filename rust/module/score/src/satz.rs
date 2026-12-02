@@ -1168,6 +1168,10 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
             if kette.len() > 1 { legati.push((kette, innen)); }
         }
     }
+    // Über zwei Systeme (oder an einem Kreuzbalken, dessen Hälse erst die
+    // Zeile kennt): gezeichnet, wenn die Systeme liegen.
+    let legato_quer: Vec<bool> = legati.iter()
+        .map(|(k, _)| k.iter().any(|&i| teile[i].kreuz || teile[i].system != teile[k[0]].system)).collect();
 
     let klammern = st.klammern(&mtakte);
     // Wohin D.C./D.S. führt: bis Fine oder zur Coda.
@@ -1257,9 +1261,11 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
                     haltebogen(&mut a, (xz - 2.0).max(kopf_x[z] - 0.5), xz - 0.12, y_von(ziel.p) + s * bogen_abstand(t), s);
                 }
             }
-            // (ein Bogen über zwei Systeme fehlt -- das kann der Satz noch nicht)
-            for (kette, innen) in legati.iter().filter(|(k, _)| k.iter().all(|&i| teile[i].system == s)) {
-                legato_zeichnen(&mut a, &teile, kette, *innen, z, kopf_x[z], strich_x);
+            // (Bögen über zwei Systeme oder an einem Kreuzbalken zeichnet die
+            // Zeile, wenn die Systeme liegen.)
+            for (j, (kette, innen)) in legati.iter().enumerate() {
+                if legato_quer[j] || teile[kette[0]].system != s { continue; }
+                legato_zeichnen(&mut a, &teile, kette, *innen, z, kopf_x[z], strich_x, &|_| 0.0, false);
             }
             // Triolen: Klammer mit Zahl; ist die Gruppe genau ein Balken, nur
             // die Zahl am Balken.
@@ -1327,8 +1333,15 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
         }
         // Klammer vor mehreren Systemen: zwei geschweift, mehr gerade.
         // Balken über zwei Systeme: jetzt, wo die Systeme liegen.
-        for g in gruppen.iter().filter(|g| teile[g[0]].kreuz && teile[g[0]].zeile == z) {
-            kreuz_balken(&mut a, &teile, g, &lagen);
+        let kreuz_gruppen: Vec<usize> = (0..gruppen.len()).filter(|&gi| teile[gruppen[gi][0]].kreuz && teile[gruppen[gi][0]].zeile == z).collect();
+        for gi in kreuz_gruppen {
+            let enden = kreuz_balken(&mut a, &teile, &gruppen[gi], &lagen);
+            // die Hälse enden am Balken (für Bögen und Klammern)
+            for (&i, e) in gruppen[gi].iter().zip(enden) { teile[i].hals_ende = e - lagen[teile[i].system]; }
+        }
+        for (j, (kette, innen)) in legati.iter().enumerate() {
+            if !legato_quer[j] { continue; }
+            legato_zeichnen(&mut a, &teile, kette, *innen, z, kopf_x[z], strich_x, &|t: &Teil| lagen[t.system], true);
         }
         // Haltebögen in ein anderes System derselben Zeile: schräg von Kopf
         // zu Kopf, gewölbt wie am ersten.
@@ -1462,8 +1475,11 @@ const LEGATO_STUFE: f64 = 0.7;
 /// Ein Legatobogen über die Teile `kette` (Anfang bis Ende einer Stimme),
 /// soweit er in Zeile `z` liegt. Über den Köpfen, wenn nicht alle Hälse
 /// nach oben zeigen; mehrstimmig von der anderen Stimme weg. Liegen
-/// `innen` Bögen in ihm, rückt er je um `LEGATO_STUFE` nach außen.
-fn legato_zeichnen(a: &mut Ausgabe, teile: &[Teil], kette: &[usize], innen: usize, z: usize, kopf: f64, ende: f64) {
+/// `innen` Bögen in ihm, rückt er je um `LEGATO_STUFE` nach außen. `dy`
+/// verschiebt jeden Teil in die Lage seines Systems (über zwei Systeme;
+/// der Bogen ist dann quer zur Sehne gewölbt).
+fn legato_zeichnen(a: &mut Ausgabe, teile: &[Teil], kette: &[usize], innen: usize, z: usize, kopf: f64, ende: f64,
+                   dy: &dyn Fn(&Teil) -> f64, quer: bool) {
     let erste = &teile[kette[0]];
     let letzte = &teile[*kette.last().unwrap()];
     if erste.zeile > z || letzte.zeile < z { return; }
@@ -1473,13 +1489,14 @@ fn legato_zeichnen(a: &mut Ausgabe, teile: &[Teil], kette: &[usize], innen: usiz
     // Ende an einer Note: am Kopf, oder am Hals, wenn er zum Bogen zeigt.
     let punkt = |t: &Teil| -> (f64, f64) {
         let hals_hier = t.hat_hals() && t.hals_oben != unten;
-        if hals_hier {
+        let (x, y) = if hals_hier {
             (t.hals_x(), t.hals_ende + s * 0.4)
         } else if unten {
             (t.x + t.kopf().b() / 2.0, y_von(t.p_unten()) + 0.8)
         } else {
             (t.x + t.kopf().b() / 2.0, y_von(t.p_oben()) - 0.8)
-        }
+        };
+        (x, y + dy(t))
     };
     let weg = s * LEGATO_STUFE * innen as f64;
     let p_anfang = { let (x, y) = punkt(erste); (x, y + weg) };
@@ -1503,11 +1520,11 @@ fn legato_zeichnen(a: &mut Ausgabe, teile: &[Teil], kette: &[usize], innen: usiz
             if t.hat_hals() && t.hals_oben { e = e.min(t.hals_ende); }
             e - 0.4
         };
-        let kante = kante + weg;
+        let kante = kante + weg + dy(t);
         let noetig = (kante - gerade) * s / (3.0 * u * (1.0 - u) * 4.0 / 3.0);
         h = h.max(noetig);
     }
-    bogen(a, p1, p2, s, h.min(4.0));
+    if quer { bogen_quer(a, p1, p2, s, h.min(4.0)); } else { bogen(a, p1, p2, s, h.min(4.0)); }
 }
 
 /// Artikulation an einem Teil: Staccato und Tenuto am Kopf (in einem
@@ -1717,19 +1734,23 @@ fn vorschlaege_zeichnen(a: &mut Ausgabe, t: &Teil) {
 /// Eine Balkengruppe über zwei Systeme in der Zeile (`lagen`: die Oberkante
 /// jedes Systems): der Balken waagerecht in der Mitte zwischen den Köpfen
 /// oben und unten, die Hälse bis zu ihm.
-fn kreuz_balken(a: &mut Ausgabe, teile: &[Teil], g: &[usize], lagen: &[f64]) {
+fn kreuz_balken(a: &mut Ausgabe, teile: &[Teil], g: &[usize], lagen: &[f64]) -> Vec<f64> {
     let y = |t: &Teil, p: i32| lagen[t.system] + y_von(p);
     let oben = g.iter().filter(|&&i| !teile[i].hals_oben).map(|&i| y(&teile[i], teile[i].p_unten()) + 0.5).fold(f64::MIN, f64::max);
     let unten = g.iter().filter(|&&i| teile[i].hals_oben).map(|&i| y(&teile[i], teile[i].p_oben()) - 0.5).fold(f64::MAX, f64::min);
     let stufen = g.iter().map(|&i| teile[i].balken()).max().unwrap();
     let dicke = BALKEN + (stufen - 1) as f64 * BALKEN_ABSTAND;
     let c = (oben + unten) / 2.0 - dicke / 2.0;
+    let mut enden = Vec::new();
     for &i in g {
         let t = &teile[i];
         let fern = if t.hals_oben { y(t, t.p_unten()) } else { y(t, t.p_oben()) };
-        a.linie(t.hals_x(), fern, t.hals_x(), if t.hals_oben { c } else { c + dicke }, HALS);
+        let ende = if t.hals_oben { c } else { c + dicke };
+        a.linie(t.hals_x(), fern, t.hals_x(), ende, HALS);
+        enden.push(ende);
     }
     balken_zeichnen(a, teile, g, (teile[g[0]].hals_x(), c, 0.0), 1.0);
+    enden
 }
 
 /// Die Balken einer Gruppe: die erste Lage auf der Linie `c + k (x - x0)`,
@@ -2341,6 +2362,26 @@ mod tests {
     /// Die Oberkanten der Systeme (je fünf Linien eine).
     fn system_lagen(z: &Satz) -> Vec<f64> {
         z.linien.iter().filter(|l| l[4] == LINIE).step_by(5).map(|l| l[1]).collect()
+    }
+
+    #[test]
+    fn legatobogen_ueber_zwei_systeme() {
+        // e5 oben bis c3 unten (Hals nach oben, zum Bogen hin)
+        let z = setzen(&stueck("time=2/4 e5/4( cross=2 c3) | g4/2 | staff=2 clef=bass R | R |"), 60.0);
+        let lagen = system_lagen(&z);
+        assert_eq!(z.dreiecke.len(), 64 + 32);
+        let ys: Vec<f64> = z.dreiecke.iter().filter(|d| d[0] > KLAMMER_BREITE).flat_map(|d| [d[1], d[3], d[5]]).collect();
+        let (y0, y1) = ys.iter().fold((f64::MAX, f64::MIN), |(a, b), &y| (a.min(y), b.max(y)));
+        assert!(y0 < lagen[0] + 1.0, "{} {:?}", y0, lagen);
+        assert!(y1 > lagen[1] - 2.0 && y1 < lagen[1] + 1.0, "{} {:?}", y1, lagen);
+        // an einem Kreuzbalken endet der Bogen am Hals, der bis zum Balken reicht
+        let z = setzen(&stueck("time=2/4 c5/8( cross=2 c3) cross=1 r/4 | g4/2 | staff=2 clef=bass R | R |"), 60.0);
+        let lagen = system_lagen(&z);
+        let balken = z.dreiecke.iter().filter(|d| d[0] > KLAMMER_BREITE).take(2)
+            .flat_map(|d| [d[1], d[3], d[5]]).fold(f64::MAX, f64::min);
+        let bogen_unten = z.dreiecke.iter().filter(|d| d[0] > KLAMMER_BREITE).skip(2)
+            .flat_map(|d| [d[1], d[3], d[5]]).fold(f64::MIN, f64::max);
+        assert!(bogen_unten < balken && bogen_unten > lagen[0] + 4.0, "{} {} {:?}", bogen_unten, balken, lagen);
     }
 
     #[test]
