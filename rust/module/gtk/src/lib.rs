@@ -39,6 +39,8 @@ use std::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void, CStr, CString};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+mod wecker;
+
 type P = *mut c_void;
 type GBool = c_int;
 type GType = usize;
@@ -272,6 +274,14 @@ tafel! {
     gobject g_value_get_flags: unsafe extern "C" fn(P) -> c_uint;
     // GLib
     glib g_timeout_add: unsafe extern "C" fn(c_uint, P, P) -> c_uint;
+    // fuer den Wecker (wecker.rs)
+    glib g_main_context_default: F0;
+    glib g_main_context_acquire: FPb;
+    glib g_main_context_release: FP;
+    glib g_main_context_prepare: unsafe extern "C" fn(P, *mut c_int) -> GBool;
+    glib g_main_context_query: unsafe extern "C" fn(P, c_int, *mut c_int, *mut wecker::GPollFD, c_int) -> c_int;
+    glib g_main_context_check: unsafe extern "C" fn(P, c_int, *mut wecker::GPollFD, c_int) -> GBool;
+    glib g_main_context_dispatch: FP;
     glib g_free: FP;
     glib g_error_free: FP;
 }
@@ -783,10 +793,28 @@ fn iterate(r: &mut Ruf) -> Result<(), Fehler> {
             (g.gtk_main_iteration_do)(0);
             n += 1;
         }
+        // Wartet das Programm danach in FLIP, weckt es der Wecker, sobald
+        // GTK wieder etwas zu tun hat (in GTK_MAIN wartet GLib selbst).
+        if (g.gtk_main_level)() == 0 { wecker::nachstellen(&wecker_glib(g), wecken); }
     }
     r.gib_ganz(n);
     Ok(())
 }
+
+fn wecker_glib(g: &Gtk) -> wecker::GLib {
+    wecker::GLib {
+        default: g.g_main_context_default,
+        acquire: g.g_main_context_acquire,
+        release: g.g_main_context_release,
+        prepare: g.g_main_context_prepare,
+        query: g.g_main_context_query,
+        check: g.g_main_context_check,
+        dispatch: g.g_main_context_dispatch,
+    }
+}
+
+/// Aus dem Faden des Weckers: die Laufzeit wecken (eine Meldung ohne Art).
+fn wecken() { if let Some(m) = MELDER.get() { m.wecken(); } }
 
 fn window_count(r: &mut Ruf) -> Result<(), Fehler> {
     r.gib_ganz(FENSTER.with(|f| f.get()));

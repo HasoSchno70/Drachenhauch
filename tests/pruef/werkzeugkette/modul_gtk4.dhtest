@@ -761,16 +761,15 @@ mitte C00000 ecke C000
 ' wartet nach jedem GTK4_ITERATE in einem eigenen Faden auf das, worauf
 ' GLib wartet, und weckt die Laufzeit -- vorher kam der Zeitgeber erst mit
 ' der Frist von WINDOW_WAIT_EVENTS (Gegenprobe: nachstellen leer). Danach
-' weckt er nicht ohne Not: ein ruhiges GTK laesst FLIP warten. Nur unter
-' Windows gemessen (die Laeufer unter Linux und macOS haben keine Grafik).
+' weckt er nicht ohne Not: ein ruhiges GTK laesst FLIP warten. Gemessen
+' unter Windows und Linux (WSL, xvfb: ohne Wecker kam der Zeitgeber erst
+' nach 4,4 s); die Laeufer der CI haben keine Grafik und ueberspringen.
 IMPORT "helfer.dh"
-IF dlPfadTrenner$() <> ";" THEN
-    PRINT "UEBERSPRINGEN: der Wecker ist unter Windows gemessen"
-    END
-END IF
 cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
 gtk4Starten(["run", "main.dh"])
-IF NOT uebersprungen() THEN
+IF INSTR(dlAus, "KEIN FENSTER") >= 0 THEN
+    PRINT "UEBERSPRINGEN: kein Fenster fuer SCREEN"
+ELSEIF NOT uebersprungen() THEN
     PRINT dlAus;
     IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
 END IF
@@ -785,7 +784,12 @@ CATCH e
     PRINT "KEIN GTK "; e
     END
 END TRY
-SCREEN(200, 120, "wecker")
+TRY
+    SCREEN(200, 120, "wecker")
+CATCH e
+    PRINT "KEIN FENSTER"
+    END
+END TRY
 DIM f AS GTK4WIDGET = GTK4_WINDOW("wecker", 200, 100)
 GTK4_SHOW(f)
 WINDOW_WAIT_EVENTS(4)
@@ -816,14 +820,16 @@ DIM dauer AS INTEGER = MILLIS() - t0
 PRINT "da "; da; " schnell "; dauer < 1500
 IF dauer >= 1500 THEN PRINT dauer; " ms, "; bilder; " Bilder"
 ' Ruhig: 1,5 s ohne Arbeit fuer GTK -- der Wecker weckt nicht jedes Bild.
+' Gezaehlt werden nur Bilder, in denen FLIP warten durfte: eine Eingabe
+' (die Maus ueber dem Fenster) schaltet den Nachlauf ein, das Wecken nicht.
 t0 = MILLIS()
 bilder = 0
 WHILE MILLIS() - t0 < 1500
     GTK4_ITERATE()
     WHILE MODULE_EVENT_NEXT("gtk4")
     WEND
+    IF WINDOW_IDLE_WAIT() > 3 THEN bilder = bilder + 1
     FLIP()
-    bilder = bilder + 1
 WEND
 PRINT "ruhig "; bilder < 20
 IF bilder >= 20 THEN PRINT bilder; " Bilder"

@@ -361,3 +361,144 @@ menuepunkt [] beschriftung [Info]
 gefangen: Index 5 ausserhalb [0..0]
 ende 0
 kritisch FALSE
+
+=== ein zeitgeber von gtk weckt das warten von flip
+' Ein Programm mit WINDOW_WAIT_EVENTS wartet in FLIP; GTK hat seine Arbeit
+' in GLib (hier ein Zeitgeber). Der GLib-Wecker des Moduls (wecker.rs)
+' wartet nach jedem GTK_ITERATE in einem eigenen Faden auf das, worauf
+' GLib wartet, und weckt die Laufzeit -- vorher kam der Zeitgeber erst mit
+' der Frist von WINDOW_WAIT_EVENTS (Gegenprobe: nachstellen leer). Danach
+' weckt er nicht ohne Not: ein ruhiges GTK laesst FLIP warten. Gemessen
+' unter Linux (WSL, xvfb: ohne Wecker kam der Zeitgeber erst nach 4,4 s);
+' die Laeufer der CI haben keine Grafik und ueberspringen. Unter Windows
+' weckt GDK 3 den Faden selbst im Takt der Schreibmarke (530 ms, die
+' System-Schreibmarke der Eingabemethode) -- dort kam der Zeitgeber auch
+' ohne Wecker mal nach 404, mal nach 1199 ms; ein Fall waere Zufall.
+IMPORT "helfer.dh"
+IF dlPfadTrenner$() = ";" THEN
+    PRINT "UEBERSPRINGEN: unter Windows weckt GDK 3 selbst"
+    END
+END IF
+cargoBauen(GTK_QUELLE, "gtk", CWD$())
+gtkStarten("main.dh")
+IF INSTR(dlAus, "KEIN FENSTER") >= 0 THEN
+    PRINT "UEBERSPRINGEN: kein Fenster fuer SCREEN"
+ELSEIF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+    PRINT "UEBERSPRINGEN: GTK 3 fehlt"
+ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+    PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+ELSE
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+END IF
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+TRY
+    SCREEN(200, 120, "wecker")
+CATCH e
+    PRINT "KEIN FENSTER"
+    END
+END TRY
+DIM f AS GTKWIDGET = GTK_WINDOW("wecker", 200, 100)
+GTK_SHOW(f)
+WINDOW_WAIT_EVENTS(4)
+' Bis der Nachlauf nach dem Start vorbei ist und FLIP warten darf.
+DIM t0 AS INTEGER = MILLIS()
+WHILE WINDOW_IDLE_WAIT() = 0 AND MILLIS() - t0 < 10000
+    GTK_ITERATE()
+    WHILE MODULE_EVENT_NEXT("gtk")
+    WEND
+    FLIP()
+WEND
+PRINT "darf warten "; WINDOW_IDLE_WAIT() > 3
+GTK_TIMEOUT(400, "uhr")
+t0 = MILLIS()
+DIM bilder AS INTEGER = 0
+DIM da AS BOOLEAN = FALSE
+WHILE NOT da AND MILLIS() - t0 < 20000
+    GTK_ITERATE()
+    WHILE MODULE_EVENT_NEXT("gtk")
+        IF MODULE_EVENT_KIND$() = "timeout" AND MODULE_EVENT_DATA$() = "uhr" THEN da = TRUE
+    WEND
+    IF NOT da THEN
+        FLIP()
+        bilder = bilder + 1
+    END IF
+WEND
+DIM dauer AS INTEGER = MILLIS() - t0
+PRINT "da "; da; " schnell "; dauer < 1500
+IF dauer >= 1500 THEN PRINT dauer; " ms, "; bilder; " Bilder"
+' Ruhig: 1,5 s ohne Arbeit fuer GTK -- der Wecker weckt nicht jedes Bild.
+' Gezaehlt werden nur Bilder, in denen FLIP warten durfte: eine Eingabe
+' (die Maus ueber dem Fenster) schaltet den Nachlauf ein, das Wecken nicht.
+t0 = MILLIS()
+bilder = 0
+WHILE MILLIS() - t0 < 1500
+    GTK_ITERATE()
+    WHILE MODULE_EVENT_NEXT("gtk")
+    WEND
+    IF WINDOW_IDLE_WAIT() > 3 THEN bilder = bilder + 1
+    FLIP()
+WEND
+PRINT "ruhig "; bilder < 20
+IF bilder >= 20 THEN PRINT bilder; " Bilder"
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+' GTK finden: unter Windows das eines installierten Inkscape; unter Linux
+' ohne Bildschirm einen ueber xvfb-run.
+SUB gtkStarten(datei AS STRING)
+    DIM inkscape AS STRING = "C:/Program Files/Inkscape/bin"
+    IF ENV_GET$("DHRT_GTK_PATH") = "" AND FILEEXISTS(inkscape + "/libgtk-3-0.dll") THEN SETENV("DHRT_GTK_PATH", inkscape)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", SYSTEM_EXE_PATH$(), "run", datei)
+        dlAus = ""
+        dlErr = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM a AS STRING = PROCESS_READ$(p)
+            DIM e AS STRING = PROCESS_ERR$(p)
+            IF a <> "" OR e <> "" THEN
+                dlAus = dlAus + a
+                dlErr = dlErr + e
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+    ELSE
+        dlStarten(["run", datei])
+    END IF
+END SUB
+--- erwartet
+darf warten TRUE
+da TRUE schnell TRUE
+ruhig TRUE
+
+=== der wecker ist in gtk und gtk4 dieselbe datei
+' rust/module/gtk/src/wecker.rs und rust/module/gtk4/src/wecker.rs sind eine
+' Datei in zwei Modulen; gemessen wird der Wecker vor allem mit gtk4 (unter
+' Windows) -- eine Aenderung muss in beide.
+IMPORT "wege.dh"
+DIM a AS STRING = READALL(MODULE + "/gtk/src/wecker.rs")
+DIM b AS STRING = READALL(MODULE + "/gtk4/src/wecker.rs")
+PRINT "gleich "; a = b; " "; LEN(a) > 1000
+--- datei wege.dh
+CONST MODULE = "{sammlung}/../../../rust/module"
+--- erwartet
+gleich TRUE TRUE
