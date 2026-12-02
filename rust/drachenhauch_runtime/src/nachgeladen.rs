@@ -645,6 +645,7 @@ pub fn ereignis_ablegen(modul: &str, art: &str, daten: &str) -> i32 {
     drop(alle);
     // Ein Programm, das in FLIP auf Eingaben wartet (WINDOW_WAIT_EVENTS),
     // sieht das Ereignis sonst erst nach seiner Frist.
+    #[cfg(feature = "graphics")]
     crate::leerlauf::wecken();
     rc
 }
