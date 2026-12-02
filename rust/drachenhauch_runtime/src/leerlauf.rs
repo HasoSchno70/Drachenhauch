@@ -96,10 +96,37 @@ unsafe extern "C" {
     fn glfwPostEmptyEvent();
 }
 
+/// Ist das Warten an (`frist` > 0 seit dem letzten Bild)? Unter einem
+/// Schloss, damit `aus` ein `wecken` aus einem fremden Faden nicht
+/// ueberholt (glfwPostEmptyEvent nach glfwTerminate).
+static WARTEN: Mutex<bool> = Mutex::new(false);
+/// Schon geweckt seit dem letzten Bild? Ein Modul, das tausend Ereignisse
+/// in der Sekunde meldet, schickt so nicht tausend leere Nachrichten.
+static GEWECKT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Etwas ist angekommen, das das Programm sehen soll, aber keine Eingabe
+/// am Fenster (ein Ereignis eines eigenen Moduls, `MODULE_EVENT_NEXT`):
+/// das Warten von FLIP beenden. Aus jedem Faden. Zaehlt NICHT als Eingabe
+/// -- es gibt keinen Nachlauf, das naechste Bild darf wieder warten.
+/// Kommt es, waehrend das Programm gerade nicht wartet, bleibt das leere
+/// Ereignis liegen und das naechste FLIP kehrt sofort zurueck: die Meldung
+/// zwischen der Abfrage des Programms und seinem FLIP geht nicht verloren.
+pub fn wecken() {
+    let g = WARTEN.lock().unwrap_or_else(|e| e.into_inner());
+    if !*g || GEWECKT.swap(true, Ordering::SeqCst) { return; }
+    #[cfg(feature = "graphics")]
+    unsafe { glfwPostEmptyEvent(); }
+}
+
 /// Fuer das naechste Bild: `sekunden` > 0 = auf eine Eingabe warten,
 /// hoechstens so lange; 0 = nicht warten.
 #[cfg(feature = "graphics")]
 pub fn frist(sekunden: f64) {
+    {
+        let mut g = WARTEN.lock().unwrap_or_else(|e| e.into_inner());
+        *g = sekunden > 0.0;
+        GEWECKT.store(false, Ordering::SeqCst);
+    }
     let w = wecker();
     {
         let mut g = w.frist.lock().unwrap();
@@ -114,6 +141,7 @@ pub fn frist(sekunden: f64) {
 /// Beim Abraeumen des Fensters: nicht mehr wecken (glfwPostEmptyEvent nach
 /// glfwTerminate meldet einen GLFW-Fehler).
 pub fn aus() {
+    *WARTEN.lock().unwrap_or_else(|e| e.into_inner()) = false;
     let Some(w) = W.get() else { return };
     *w.frist.lock().unwrap() = None;
     w.cv.notify_one();

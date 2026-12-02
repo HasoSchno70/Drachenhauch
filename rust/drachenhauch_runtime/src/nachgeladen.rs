@@ -594,6 +594,10 @@ pub fn ereignis_ablegen(modul: &str, art: &str, daten: &str) -> i32 {
         rc = 0;
     }
     s.q.push_back((art.to_string(), daten.to_string()));
+    drop(alle);
+    // Ein Programm, das in FLIP auf Eingaben wartet (WINDOW_WAIT_EVENTS),
+    // sieht das Ereignis sonst erst nach seiner Frist.
+    crate::leerlauf::wecken();
     rc
 }
 
