@@ -557,6 +557,221 @@ gefangen: Index 5 ausserhalb [0..0]
 ende 0
 kritisch FALSE
 
+=== eine funktion statt des kennworts: mit dem widget, verschachtelt, mitten im befehl
+' Schnittstelle 3 der eigenen Module (docs/intern/entwurf-module-3.md):
+' GTK4_CONNECT und GTK4_TIMEOUT halten eine Funktion und rufen sie im Signal
+' mit dem Widget als Handle des Programms -- in GTK4_ITERATE, GTK4_MAIN und in
+' jedem Befehl, in dem GTK ein Signal ausloest (GTK4_BUTTON_CLICK,
+' GTK4_SET_TEXT). Ein Signal in der Funktion ruft sofort die naechste
+' (verschachtelt); die Schleife mit Maschinencode sieht jede Runde die
+' Globale, die die Funktion aendert (die Befehle stehen in ruft_code!).
+' Nach einem Fehler ruft der Befehl keine weitere Funktion mehr.
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+DIM f AS GTK4WIDGET = GTK4_WINDOW("Funktionen", 300, 120)
+DIM spalte AS GTK4WIDGET = GTK4_BOX()
+GTK4_ADD(f, spalte)
+DIM knopf AS GTK4WIDGET = GTK4_BUTTON("_Los")
+DIM feld AS GTK4WIDGET = GTK4_ENTRY("")
+DIM info AS GTK4WIDGET = GTK4_LABEL("")
+GTK4_ADD(spalte, knopf)
+GTK4_ADD(spalte, feld)
+GTK4_ADD(spalte, info)
+GTK4_SHOW(f)
+WHILE GTK4_ITERATE() > 0
+WEND
+' Die Funktion bekommt das Widget als Handle des Programms -- dasselbe.
+DIM klicks AS INTEGER = 0
+FUNCTION geklickt(w AS GTK4WIDGET) AS BOOLEAN
+    klicks = klicks + 1
+    IF klicks = 1 THEN PRINT "klick "; w = knopf; " "; TYPEOF(w); " "; GTK4_GET_TEXT$(w)
+    RETURN FALSE
+END FUNCTION
+GTK4_CONNECT(knopf, "clicked", geklickt)
+' Verschachtelt: der Knopf setzt den Text des Feldes, dessen "changed"
+' ruft sofort die naechste Funktion (die Beschriftung folgt).
+FUNCTION feldNeu(w AS GTK4WIDGET) AS BOOLEAN
+    GTK4_SET_TEXT(info, "[" + GTK4_GET_TEXT$(w) + "]")
+    RETURN FALSE
+END FUNCTION
+GTK4_CONNECT(feld, "changed", feldNeu)
+FUNCTION setzen(w AS GTK4WIDGET) AS BOOLEAN
+    GTK4_SET_TEXT(feld, "aus " + GTK4_GET_TEXT$(w) + STR$(klicks))
+    IF klicks = 1 THEN PRINT "nach dem setzen "; GTK4_GET_TEXT$(info)
+    RETURN FALSE
+END FUNCTION
+GTK4_CONNECT(knopf, "clicked", setzen)
+GTK4_BUTTON_CLICK(knopf)
+' Die Funktion laeuft mitten im Befehl, auch in einer Schleife mit
+' Maschinencode, die Globale haelt: jede Runde sieht den neuen Wert.
+DIM summe AS INTEGER = 0
+FOR i = 1 TO 2000
+    GTK4_BUTTON_CLICK(knopf)
+    summe = summe + klicks
+NEXT i
+PRINT "klicks "; klicks; " summe "; summe
+' GTK4_BUILDER_GET zweimal: dasselbe Handle.
+DIM b AS GTK4BUILDER = GTK4_BUILDER("<interface><object class='GtkButton' id='k'/></interface>")
+PRINT "builder "; GTK4_BUILDER_GET(b, "k") = GTK4_BUILDER_GET(b, "k")
+' Ein Fehler in der Funktion ist ein Fehler des Befehls, in dem das Signal kam.
+FUNCTION kaputt(w AS GTK4WIDGET) AS BOOLEAN
+    DIM a AS ARRAY OF INTEGER = [1]
+    PRINT a[5]
+    RETURN FALSE
+END FUNCTION
+DIM k2 AS GTK4WIDGET = GTK4_BUTTON("zwei")
+GTK4_CONNECT(k2, "clicked", kaputt)
+GTK4_CONNECT(k2, "clicked", geklickt)
+DIM vorher AS INTEGER = klicks
+TRY
+    GTK4_BUTTON_CLICK(k2)
+CATCH m
+    PRINT "gefangen: "; m; " danach gerufen "; klicks - vorher
+END TRY
+TRY : GTK4_CONNECT(knopf, "clicked", 5) : CATCH m : PRINT m : END TRY
+' Die Funktion nimmt das Widget; eine ohne Parameter ist ein Fehler mit
+' ihrem Namen.
+SUB ohneParameter()
+    PRINT "gerufen"
+END SUB
+DIM k3 AS GTK4WIDGET = GTK4_BUTTON("drei")
+GTK4_CONNECT(k3, "clicked", ohneParameter)
+TRY : GTK4_BUTTON_CLICK(k3) : CATCH m : PRINT m : END TRY
+' Ein Zeitgeber mit Funktion in GTK4_ITERATE und in GTK4_MAIN; das Kennwort
+' geht weiter an den Handler von GTK4_MAIN.
+DIM fertig AS BOOLEAN = FALSE
+FUNCTION zeit() AS BOOLEAN
+    PRINT "zeit"
+    fertig = TRUE
+    RETURN FALSE
+END FUNCTION
+GTK4_TIMEOUT(10, zeit)
+DIM t0 AS INTEGER = MILLIS()
+WHILE NOT fertig AND MILLIS() - t0 < 5000
+    GTK4_ITERATE()
+    SLEEP(5)
+WEND
+FUNCTION ende() AS BOOLEAN
+    PRINT "ende"
+    GTK4_BUTTON_CLICK(knopf)
+    GTK4_FREE(f)
+    RETURN FALSE
+END FUNCTION
+GTK4_CONNECT(knopf, "clicked", "knopf")
+FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
+    PRINT "signal "; tag; " "; signal
+    RETURN FALSE
+END FUNCTION
+GTK4_TIMEOUT(10, ende)
+GTK4_MAIN(beiSignal)
+PRINT "fenster "; GTK4_WINDOW_COUNT()
+' Ein Fehler in einer Funktion direkt aus GTK4_MAIN beendet es.
+DIM f3 AS GTK4WIDGET = GTK4_WINDOW("Fehler")
+GTK4_TIMEOUT(10, kaputt2)
+FUNCTION kaputt2() AS BOOLEAN
+    DIM a AS ARRAY OF INTEGER = [1]
+    PRINT a[7]
+    RETURN FALSE
+END FUNCTION
+TRY
+    GTK4_MAIN(beiSignal)
+CATCH m
+    PRINT "main: "; m
+END TRY
+GTK4_FREE(f3)
+PRINT "ende "; GTK4_WINDOW_COUNT()
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+klick TRUE GTK4WIDGET _Los
+nach dem setzen [aus _Los1]
+klicks 2001 summe 2003000
+builder TRUE
+gefangen: Index 5 ausserhalb [0..0] danach gerufen 0
+GTK4_CONNECT: Argument 3: erwartet ein Kennwort (STRING) oder eine Funktion
+OHNEPARAMETER: erwartet 0 Argument(e), erhalten 1
+zeit
+ende
+signal knopf clicked
+fenster 0
+main: Index 7 ausserhalb [0..0]
+ende 0
+
 === die beispiele bedienen sich selbst
 IMPORT "helfer.dh"
 cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
