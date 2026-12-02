@@ -105,7 +105,7 @@ staff=2 clef=bass g2/2. | b2/2. | c3/2. | g2/2. |
 | `{3 c4/8 d e}`, `{5:4 ...}` | tuplet: 3 in the time of 2, 5 in the time of 4; within one measure / Triole, Quintole; in einem Takt |
 | `voice=2` | the following notes go to voice 2 (1 to 4) of the current staff; each voice starts at the beginning / die folgenden Noten in Stimme 2 |
 | `staff=2` | the following notes go to staff 2 (1 to 4), voice 1; `clef=` right after it sets its clef / das zweite System |
-| `cross=2` | the following notes of the voice stand in staff 2 (beams between the staves), `cross=1` returns / die folgenden Noten der Stimme im anderen System |
+| `cross=2` | the following notes of the voice stand in staff 2 (beams between the staves; ties, slurs and tuplet brackets reach across), `cross=1` returns / die folgenden Noten der Stimme im anderen System |
 | `clef=bass` | in the middle of a piece: a change of clef before the next note (small), at a bar line before the bar line / Schlüsselwechsel |
 | <code>&#124;</code> | bar line check / Taktstrich-Probe |
 | <code>&#124;&#124;</code> <code>&#124;:</code> <code>:&#124;</code> <code>:&#124;:</code> | double bar, start and end of a repeat (without <code>&#124;:</code> from the beginning) / Doppelstrich, Wiederholung |
@@ -128,15 +128,16 @@ the beam or bracket with number; ties per note, across line breaks; dots;
 dynamics; articulation opposite the stem (in several voices away from the
 other voice), the fermata on top; slurs over the notes in between, across
 line breaks; changes of time and key in the middle of a line (with
-naturals) and in the line's header; repeat signs, first and second
+naturals) and in the line's header, announced behind the last bar line of
+the line before; repeat signs, first and second
 endings; segno, coda, To Coda, Fine, D.C./D.S. (the text as words); up to
 four staves one under the other, bar lines through all of them, a brace
-before two; beams across two staves (`cross=`); changes of clef (small);
+before two; beams, ties, slurs and tuplet brackets across two staves
+(`cross=`); changes of clef (small);
 grace notes (small, slashed, with beam or flag); nested slurs (the outer
 one further out). Playing writes the repeats and jumps out; staccato sounds
 half as long, accent and marcato louder, grace notes before the beat of
-their note. Not yet / noch nicht: lyrics, ties and slurs across two
-staves, cautionary key or time at the end of a line.
+their note. Not yet / noch nicht: lyrics, page breaks and titles.
 
 MusicXML: reading takes one part (`part`) with up to four staves of up to
 four voices, with chords, ties, slurs, articulation, rests, tuplets,

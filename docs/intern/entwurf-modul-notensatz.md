@@ -147,8 +147,8 @@ Systeme, verschachtelte Bögen, D.C./D.S.** Dabei wich ab bzw. fiel auf:
 - **Balken über zwei Systeme** (`cross=2`): die Note bleibt in ihrer Stimme
   (Klang, Balkengruppe), steht aber im anderen System. Oben zeigen die Hälse
   nach unten, unten nach oben, der Balken liegt waagerecht dazwischen --
-  gezeichnet erst, wenn die Systeme liegen. Halte- und Legatobögen und
-  Triolenklammern über zwei Systeme fehlen noch. MusicXML: `<staff>` je
+  gezeichnet erst, wenn die Systeme liegen (Bögen und Triolen über zwei
+  Systeme seit 2e). MusicXML: `<staff>` je
   Note; beim Lesen ist eine Note mit anderem `<staff>`, deren Stimme gleichen
   Namens im anderen System genau bis hier reicht, eine solche Note.
 - **Bögen ineinander** (`((`, bis vier): wie ein Stapel -- an einer Note
@@ -164,6 +164,31 @@ Systeme, verschachtelte Bögen, D.C./D.S.** Dabei wich ab bzw. fiel auf:
   Buchstaben auf dieselbe Höhe aufblasen, und die Breite eines Worts kennt
   nur das Programm. MusicXML: das Zeichen bzw. die Worte und `<sound>`;
   gelesen wird nach `<sound>` (Worte allein bedeuten nichts).
+
+**Stufe 2e ist gebaut: Ankündigung am Zeilenende, Halte- und Legatobögen
+und Triolenklammern über zwei Systeme.** Dabei wich ab bzw. fiel auf:
+
+- **Ankündigung** (Warnvorzeichnung): beginnt eine Zeile mit einem Wechsel
+  von Tonart oder Taktart, steht er auch hinter dem letzten Taktstrich der
+  Zeile davor, mit den Auflösungszeichen wie mitten in einer Zeile; die
+  Linien laufen bis dahin weiter. Der Umbruch rechnet den Platz mit ein
+  (ein Takt, der nur ohne Ankündigung passte, rückt in die nächste Zeile).
+  Haltebögen, Legatobögen und der Spielkopf enden am Taktstrich, nicht am
+  Ende der Linien. Ein Schlüsselwechsel stand schon vorher vor dem Taktstrich.
+- **Über zwei Systeme** gezeichnet wird erst, wenn die Systeme einer Zeile
+  untereinander liegen (wie die Kreuzbalken): `legato_zeichnen` und
+  `tuole_zeichnen` bekommen je Teil die Lage seines Systems mit. Dorthin
+  gehört auch jeder Bogen und jede Triole an einem Kreuzbalken, selbst in
+  einem System: dessen Hälse kennt erst die Zeile (`kreuz_balken` gibt ihre
+  Enden in die Teile zurück).
+- **Ein Bogen von System zu System ist steil**: senkrecht gewölbt und dick
+  (wie `bogen`) wäre er fast ein Strich -- `bogen_quer` wölbt quer zur
+  Sehne. Ein Haltebogen über den Zeilenumbruch hat seine zweite Hälfte im
+  System der Note, an der er endet.
+- **Triolen über zwei Systeme** stehen immer mit Klammer über allem: die
+  Zahl allein am Kreuzbalken stieße an die Hälse von oben.
+- Offen gesehen: eine Ganztaktpause im anderen System weicht Noten, die
+  mit `cross=` hinüberkommen, nicht aus.
 
 ## Was es schon gibt
 
@@ -374,8 +399,8 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
    Klammern; `SCORE_NOTE_AT` und `SCORE_NOTE_*` für Editoren.
    d) **gebaut**: Schlüsselwechsel, Vorschlagsnoten, Balken über zwei
    Systeme, verschachtelte Bögen, D.C./D.S. (`SCORE_WORDS`).
-   e) offen: Vorzeichen-Erinnerung am Zeilenende, Halte- und Legatobögen
-   über zwei Systeme.
+   e) **gebaut**: Ankündigung von Tonart und Taktart am Zeilenende,
+   Halte- und Legatobögen und Triolenklammern über zwei Systeme.
 3. Notation aus MIDI (Quantisieren, Stimmen trennen, Schreibweise),
    Seitenumbruch und Titel, Liedtext; 199 bekommt einen Schalter
    „gesetzt anzeigen“, wenn das Modul da ist.
