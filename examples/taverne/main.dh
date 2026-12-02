@@ -1,0 +1,334 @@
+' Taverne -- das eigene Modul story (rust/module/story): ein Gespraech
+' aus einer Textdatei (taverne.story). Die Geschichte sagt, wer was
+' spricht und welche Antworten es gibt; dieses Programm zeichnet die
+' Stube, die Figuren mit ihrem Gesicht (die Marke #froh, #ernst,
+' #fluestert) und den Kasten mit Text und Antworten.
+'
+'   Leertaste, Enter, Klick   weiter (eine laufende Zeile erst ganz zeigen)
+'   1-9, Pfeile, Klick        eine Antwort waehlen
+'   F5 / F9                   Spielstand sichern / laden (spielstand.txt)
+'
+' Eigene Befehle der Geschichte: <<give Karte>> zeigt einen Fund,
+' <<light dunkel>> dimmt die Lampe, <<wait 0.6>> laesst kurz warten.
+' Das Modul holt `dhrt paket hole` (paket.json neben dieser Datei).
+
+IMPORT "story"
+
+CONST BREITE AS INTEGER = 900
+CONST HOEHE AS INTEGER = 560
+CONST KASTEN AS INTEGER = 370
+CONST TEMPO AS FLOAT = 50
+CONST STAND AS STRING = "spielstand.txt"
+
+DIM holz AS INTEGER = RGB(92, 62, 40)
+DIM dunkelholz AS INTEGER = RGB(60, 40, 28)
+DIM kastenfarbe AS INTEGER = RGB(32, 26, 22)
+DIM papier AS INTEGER = RGB(240, 228, 200)
+DIM gruen AS INTEGER = RGB(46, 70, 52)
+DIM goldfarbe AS INTEGER = RGB(230, 180, 60)
+DIM haut AS INTEGER = RGB(236, 190, 150)
+DIM rot AS INTEGER = RGB(170, 50, 45)
+
+DIM s AS STORY
+DIM geladen AS BOOLEAN = FALSE
+DIM keim AS INTEGER = 1
+' Was gerade dran ist: "line", "choices", "wait" oder "end".
+DIM art AS STRING = ""
+DIM sprecher AS STRING = ""
+DIM zeile AS STRING = ""
+DIM stimmung AS STRING = ""
+DIM antworten AS ARRAY OF STRING
+DIM auswahl AS INTEGER = 0
+DIM seit AS FLOAT = 0
+DIM wartenBis AS FLOAT = 0
+DIM licht AS STRING = "warm"
+DIM meldung AS STRING = ""
+DIM meldungBis AS FLOAT = 0
+' Wo die Antworten stehen (auch fuer die Maus).
+CONST ANTWORT_Y AS INTEGER = 396
+CONST ANTWORT_H AS INTEGER = 30
+
+SUB melden(t AS STRING)
+    meldung = t
+    meldungBis = GET_TIME() + 2.5
+END SUB
+
+' Ein eigener Befehl aus der Geschichte.
+SUB befehl()
+    DIM a AS ARRAY OF STRING = STORY_COMMAND_ARGS(s)
+    SELECT CASE STORY_COMMAND$(s)
+    CASE "give"
+        melden("Du erhältst: " + a[0])
+    CASE "light"
+        licht = a[0]
+    CASE "wait"
+        wartenBis = GET_TIME() + VAL(a[0])
+        art = "wait"
+    CASE ELSE
+        melden("unbekannter Befehl: " + STORY_TEXT$(s))
+    END SELECT
+END SUB
+
+' Bis zur naechsten Zeile, Auswahl oder zum Ende; eigene Befehle
+' unterwegs gleich ausfuehren.
+SUB weiter()
+    DO
+        DIM e AS STRING = STORY_NEXT(s)
+        IF e = "command" THEN
+            befehl()
+            IF art = "wait" THEN EXIT SUB
+        ELSE
+            art = e
+            EXIT DO
+        END IF
+    LOOP
+    IF art = "line" THEN
+        sprecher = STORY_SPEAKER$(s)
+        zeile = STORY_TEXT$(s)
+        DIM m AS ARRAY OF STRING = STORY_TAGS(s)
+        stimmung = ""
+        IF LEN(m) > 0 THEN stimmung = m[0]
+        seit = GET_TIME()
+    ELSEIF art = "choices" THEN
+        ' Jetzt spricht der Spieler: niemand leuchtet.
+        antworten = STORY_CHOICES(s)
+        auswahl = 0
+        sprecher = ""
+        stimmung = ""
+    ELSE
+        sprecher = ""
+        zeile = ""
+    END IF
+END SUB
+
+SUB neuStarten()
+    IF geladen THEN STORY_FREE(s)
+    s = STORY_LOAD("taverne.story")
+    geladen = TRUE
+    STORY_SET_SEED(s, keim)
+    keim = keim + 1
+    licht = "warm"
+    STORY_START(s)
+    weiter()
+END SUB
+
+SUB waehlen(i AS INTEGER)
+    STORY_CHOOSE(s, i)
+    weiter()
+END SUB
+
+' Wie viele Zeichen der laufenden Zeile schon zu sehen sind.
+FUNCTION sichtbar() AS INTEGER
+    RETURN MIN(LEN(zeile), INT((GET_TIME() - seit) * TEMPO))
+END FUNCTION
+
+' Text in Zeilen, die hoechstens `breit` Pixel breit sind.
+FUNCTION umbrechen(t AS STRING, breit AS INTEGER) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM jetzt AS STRING = ""
+    DIM w AS STRING
+    FOR EACH w IN SPLIT$(t, " ")
+        DIM probe AS STRING = IIF(jetzt = "", w, jetzt + " " + w)
+        IF TEXT_WIDTH(probe) > breit AND jetzt <> "" THEN
+            ARRAY_PUSH(aus, jetzt)
+            jetzt = w
+        ELSE
+            jetzt = probe
+        END IF
+    NEXT
+    IF jetzt <> "" THEN ARRAY_PUSH(aus, jetzt)
+    RETURN aus
+END FUNCTION
+
+' Ein Gesicht nach der Stimmung: Mund und Augen.
+SUB gesicht(x AS INTEGER, y AS INTEGER, farbe AS INTEGER)
+    CIRCLE(x - 9, y - 4, 3, farbe)
+    CIRCLE(x + 9, y - 4, 3, farbe)
+    SELECT CASE stimmung
+    CASE "froh"
+        LINEW(x - 10, y + 10, x, y + 15, 3, farbe)
+        LINEW(x, y + 15, x + 10, y + 10, 3, farbe)
+    CASE "fluestert"
+        CIRCLE(x, y + 12, 4, farbe)
+    CASE ELSE
+        LINEW(x - 9, y + 12, x + 9, y + 12, 3, farbe)
+    END SELECT
+END SUB
+
+SUB berta(x AS INTEGER, spricht AS BOOLEAN)
+    IF spricht THEN CIRCLE(x, 160, 85, RGBA(255, 220, 140, 45))
+    ' Kleid, Schuerze, Arme
+    BOX_ROUND(x - 55, 200, x + 55, 345, 20, rot)
+    BOX_ROUND(x - 32, 225, x + 32, 340, 10, papier)
+    BOX_ROUND(x - 75, 210, x - 50, 290, 10, haut)
+    BOX_ROUND(x + 50, 210, x + 75, 290, 10, haut)
+    ' Kopf mit Haarknoten
+    CIRCLE(x, 165, 42, haut)
+    CIRCLE(x, 118, 22, RGB(120, 70, 40))
+    BOX_ROUND(x - 44, 125, x + 44, 150, 12, RGB(120, 70, 40))
+    IF spricht THEN
+        gesicht(x, 170, RGB(70, 40, 30))
+    ELSE
+        CIRCLE(x - 9, 166, 3, RGB(70, 40, 30))
+        CIRCLE(x + 9, 166, 3, RGB(70, 40, 30))
+        LINEW(x - 8, 182, x + 8, 182, 3, RGB(70, 40, 30))
+    END IF
+END SUB
+
+SUB fremde(x AS INTEGER, spricht AS BOOLEAN)
+    IF spricht THEN CIRCLE(x, 170, 85, RGBA(160, 255, 180, 35))
+    ' Umhang mit Kapuze, im Schatten nur die Augen
+    TRIANGLE(x, 110, x - 85, 345, x + 85, 345, gruen)
+    CIRCLE(x, 170, 50, gruen)
+    CIRCLE(x, 178, 34, RGB(20, 24, 22))
+    DIM augen AS INTEGER = IIF(spricht, RGB(190, 255, 170), RGB(110, 140, 100))
+    IF spricht THEN
+        gesicht(x, 180, augen)
+    ELSE
+        CIRCLE(x - 9, 176, 3, augen)
+        CIRCLE(x + 9, 176, 3, augen)
+    END IF
+END SUB
+
+SUB stube()
+    DIM wand AS INTEGER = IIF(licht = "dunkel", RGB(52, 38, 30), holz)
+    BOX(0, 0, BREITE, KASTEN, wand)
+    DIM i AS INTEGER
+    FOR i = 0 TO BREITE STEP 60
+        LINEW(i, 0, i, 300, 2, dunkelholz)
+    NEXT
+    BOX(0, 300, BREITE, KASTEN, dunkelholz)
+    ' Fass
+    BOX_ROUND(760, 250, 860, 340, 18, RGB(120, 80, 45))
+    LINEW(760, 275, 860, 275, 3, RGB(70, 70, 70))
+    LINEW(760, 315, 860, 315, 3, RGB(70, 70, 70))
+    ' Lampe
+    DIM hell AS INTEGER = IIF(licht = "dunkel", 40, 90)
+    CIRCLE(450, 60, 70, RGBA(255, 200, 110, hell))
+    CIRCLE(450, 60, 16, IIF(licht = "dunkel", RGB(170, 120, 60), RGB(255, 210, 120)))
+    LINEW(450, 0, 450, 44, 2, RGB(40, 30, 20))
+END SUB
+
+' Die Theke steht vor der Wirtin.
+SUB theke()
+    BOX_ROUND(40, 262, 380, 345, 6, RGB(110, 72, 44))
+    BOX(30, 252, 390, 266, RGB(140, 95, 60))
+    LINEW(40, 300, 380, 300, 2, dunkelholz)
+END SUB
+
+SUB oben()
+    CIRCLE(34, 30, 14, goldfarbe)
+    TEXT_SET_SIZE(20)
+    DIM gold AS INTEGER = STORY_GET(s, "gold")
+    TEXT(56, 20, STR$(gold) + " Gold", papier)
+    DIM karte AS BOOLEAN = STORY_GET(s, "karte")
+    IF karte THEN
+        BOX(150, 18, 186, 42, papier)
+        LINEW(156, 26, 178, 36, 2, rot)
+        TEXT(194, 20, "Karte", papier)
+    END IF
+    IF GET_TIME() < meldungBis THEN
+        DIM b AS INTEGER = TEXT_WIDTH(meldung) + 32
+        BOX_ROUND((BREITE - b) / 2, 14, (BREITE + b) / 2, 48, 10, RGBA(0, 0, 0, 160))
+        TEXT((BREITE - b) / 2 + 16, 20, meldung, goldfarbe)
+    END IF
+END SUB
+
+SUB textkasten()
+    BOX_ROUND(16, KASTEN + 8, BREITE - 16, HOEHE - 14, 14, kastenfarbe)
+    TEXT_SET_SIZE(20)
+    IF art = "line" OR art = "wait" THEN
+        DIM x AS INTEGER = 40
+        IF sprecher <> "" THEN
+            TEXT_BOLD(TRUE)
+            DIM b AS INTEGER = TEXT_WIDTH(sprecher) + 28
+            BOX_ROUND(x - 8, KASTEN - 10, x - 8 + b, KASTEN + 22, 8, IIF(sprecher = "Berta", rot, gruen))
+            TEXT(x + 6, KASTEN - 6, sprecher, papier)
+            TEXT_BOLD(FALSE)
+        END IF
+        ' Erst umbrechen, dann Zeichen fuer Zeichen zeigen: nichts springt.
+        DIM rest AS INTEGER = sichtbar()
+        DIM y AS INTEGER = KASTEN + 36
+        DIM z AS STRING
+        FOR EACH z IN umbrechen(zeile, BREITE - 100)
+            IF rest <= 0 THEN EXIT FOR
+            TEXT(x, y, LEFT$(z, rest), IIF(sprecher = "", RGB(200, 190, 170), papier))
+            rest = rest - LEN(z) - 1
+            y = y + 30
+        NEXT
+        IF art = "line" AND sichtbar() >= LEN(zeile) AND INT(GET_TIME() * 2) MOD 2 = 0 THEN
+            TRIANGLE(BREITE - 54, HOEHE - 50, BREITE - 34, HOEHE - 50, BREITE - 44, HOEHE - 38, goldfarbe)
+        END IF
+    ELSEIF art = "choices" THEN
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(antworten) - 1
+            DIM ay AS INTEGER = ANTWORT_Y + i * ANTWORT_H
+            IF i = auswahl THEN BOX_ROUND(30, ay - 4, BREITE - 30, ay + ANTWORT_H - 6, 8, RGB(90, 62, 34))
+            TEXT(44, ay, STR$(i + 1) + ".  " + antworten[i], IIF(i = auswahl, goldfarbe, papier))
+        NEXT
+    ELSE
+        TEXT(40, KASTEN + 36, "Ende.  Leertaste: noch einmal von vorn", papier)
+    END IF
+    TEXT_SET_SIZE(14)
+    TEXT(BREITE - 330, HOEHE - 34, "Leertaste weiter  1-9 Antwort  F5/F9 Stand", RGB(140, 130, 115))
+END SUB
+
+SUB bedienen()
+    DIM weiterTaste AS BOOLEAN = KEY_HIT(KEY_SPACE) OR KEY_HIT(KEY_ENTER) OR MOUSE_HIT(0)
+    IF art = "wait" THEN
+        IF GET_TIME() >= wartenBis THEN weiter()
+    ELSEIF art = "line" THEN
+        IF weiterTaste THEN
+            IF sichtbar() < LEN(zeile) THEN seit = -1000 ELSE weiter()
+        END IF
+    ELSEIF art = "choices" THEN
+        IF KEY_HIT(KEY_UP) THEN auswahl = MAX(0, auswahl - 1)
+        IF KEY_HIT(KEY_DOWN) THEN auswahl = MIN(LEN(antworten) - 1, auswahl + 1)
+        ' Die Maus waehlt nur, wenn sie ueber einer Antwort steht.
+        DIM my AS INTEGER = MOUSE_Y()
+        DIM unter AS INTEGER = (my - ANTWORT_Y + 4) \ ANTWORT_H
+        DIM drauf AS BOOLEAN = my >= ANTWORT_Y - 4 AND unter < LEN(antworten)
+        IF drauf AND (MOUSE_DELTA_X() <> 0 OR MOUSE_DELTA_Y() <> 0) THEN auswahl = unter
+        DIM i AS INTEGER
+        FOR i = 0 TO MIN(8, LEN(antworten) - 1)
+            IF KEY_HIT(KEY_1 + i) THEN
+                waehlen(i)
+                EXIT SUB
+            END IF
+        NEXT
+        IF KEY_HIT(KEY_ENTER) THEN
+            waehlen(auswahl)
+        ELSEIF MOUSE_HIT(0) AND drauf THEN
+            waehlen(unter)
+        END IF
+    ELSEIF KEY_HIT(KEY_SPACE) OR KEY_HIT(KEY_ENTER) THEN
+        neuStarten()
+    END IF
+    IF KEY_HIT(KEY_F5) THEN
+        FILE_WRITE_TEXT(STAND, STORY_SAVE$(s))
+        melden("Gesichert")
+    END IF
+    IF KEY_HIT(KEY_F9) AND FILE_EXISTS(STAND) THEN
+        STORY_RESTORE(s, FILE_READ$(STAND))
+        licht = "warm"
+        IF STORY_NODE$(s) = "" THEN STORY_START(s)
+        weiter()
+        melden("Geladen")
+    END IF
+END SUB
+
+SCREEN(BREITE, HOEHE, "Taverne -- Modul story")
+neuStarten()
+SETFPS(60)
+
+WHILE NOT QUITREQUESTED()
+    bedienen()
+    CLS(kastenfarbe)
+    stube()
+    berta(220, sprecher = "Berta")
+    theke()
+    fremde(660, sprecher = "Fremde")
+    oben()
+    textkasten()
+    FLIP()
+WEND
