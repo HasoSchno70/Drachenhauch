@@ -227,72 +227,33 @@ jobs:
           DHRT_JIT: aus
         run: rust/drachenhauch_runtime/target/release/dhrt test tests/pruef
 
+      # Auf macOS laufen hier auch die Rust-Pruefungen (cargo check je
+      # Feature, cargo test) -- auf Linux und Windows tut das der Job
+      # `rust-check` unten. Grund: macOS-Laeufer sind knapp (im freien Plan
+      # hoechstens fuenf gleichzeitig), und mit zwei macOS-Jobs je Push brach
+      # GitHub sie im Dezember 2026 reihenweise nach rund 20 Minuten ohne
+      # Laeufer ab. Ein Job je Push wartet halb so oft.
+      - name: Rust-Pruefungen (nur macOS)
+        if: runner.os == 'macOS'
+        uses: ./.github/actions/rust-check
+
   # Cross-Platform-Migration Phase 2: erstes automatisches Signal, ob der
   # Rust-Kern (dhrt) auch auf Linux/macOS ueberhaupt kompiliert -- bisher
   # (Stand 2026-07) lief/baute dhrt ausschliesslich unter Windows, nie in CI
   # verifiziert. Bewusst ohne `graphics` (braucht cmake/ALSA/X11-Wayland-Dev-
-  # Header, ein spaeterer Schritt) -- hier zaehlt erstmal, ob VM-Kern +
-  # Daten-Tier (db/net/http/smtp) + das wifi-Feature (Phase 3: Linux/macOS-Zweige
-  # noch UNGETESTET, dieser Job ist ihr erstes echtes Kompilier-Signal)
-  # plattformunabhaengig sind. serial/usb/bt bleiben vorerst aussen vor --
-  # die brauchen zusaetzliche System-Bibliotheken (libudev/D-Bus) und sind
-  # ein spaeterer Schritt.
+  # Header, ein spaeterer Schritt). Die Schritte stehen in
+  # `.github/actions/rust-check`; macOS faehrt sie im Job `posix-test` mit
+  # (Begruendung dort), darum steht macOS hier nicht in der Matrix.
   rust-check:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        working-directory: rust/drachenhauch_runtime
 
     steps:
       - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: cargo check (VM-Kern, ohne Grafik/Daten/Hardware)
-        run: cargo check --locked
-
-      # Die Feature-Liste folgt dem Daten-Tier aus `feats` in
-      # `rust/build_runtime.py` -- wer dort eines ergaenzt, ergaenzt es hier
-      # mit, sonst kompiliert der neue Modul-Code auf Linux/macOS nie.
-      - name: cargo check (+ db/net/http/smtp)
-        run: cargo check --locked --features "db pg mysql net http smtp"
-
-      - name: cargo check (+ wifi)
-        run: cargo check --locked --features "wifi"
-
-      # Barrierefreiheit: die Adapter fuer UIA (Windows), NSAccessibility
-      # (macOS) und AT-SPI (Linux) haengen am graphics-Feature, das die CI
-      # nicht baut -- als eigenes Feature `a11y` uebersetzt sie jeder Laeufer
-      # fuer SEIN System (ohne raylib). Gebaut, nicht gelaufen: auf dieser
-      # Entwicklungsmaschine gibt es macOS und Linux nicht.
-      - name: cargo check (+ a11y, die AccessKit-Adapter dieses Systems)
-        run: cargo check --locked --features "a11y"
-
-      # Das Tray-Symbol dieses Systems (tray.rs) -- wie a11y ohne raylib.
-      - name: cargo check (+ tray)
-        run: cargo check --locked --features "tray"
-
-      # Die Webcam dieses Systems (webcam.rs: V4L2, Media Foundation,
-      # AVFoundation) -- wie a11y ohne raylib.
-      - name: cargo check (+ webcam)
-        run: cargo check --locked --features "webcam"
-
-      # Die Dialoge dieses Systems (rfd: Windows, AppKit, xdg-Portal mit
-      # zenity) -- wie a11y ohne raylib. Vorher baute nur der Release-Lauf
-      # sie, ein Update von rfd fiel erst dort auf.
-      - name: cargo check (+ dialogs)
-        run: cargo check --locked --features "dialogs"
-
-      # Die Rust-#[test]s liefen bis 2026-09-06 NIRGENDS: die CI prueft nur
-      # (cargo check), und lokal scheiterte `cargo test` an raylibs
-      # MAX_PATH -- zwei kaputte Tests (gui.rs, gifschreiber.rs) lagen so
-      # unbemerkt herum. Ohne Grafik-Feature, wie die Checks davor; die
-      # Grafik-Tests laufen lokal mit CARGO_TARGET_DIR=C:/dht.
-      # Dieselbe Featureliste wie der posix-Bau oben (dort mit tray) und wie
-      # `build_runtime.py --no-graphics`, dazu webcam (Bericht 3, A6).
-      - name: cargo test (ohne Grafik)
-        run: cargo test --locked --features "db pg mysql net http smtp pdf physik jit ffi tray webcam"
+      - uses: ./.github/actions/rust-check
