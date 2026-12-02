@@ -1558,7 +1558,7 @@ pub fn vorschlag_zeiten(e: &Element) -> (i64, Vec<(i64, i64)>) {
 }
 
 /// Eine Taktart, die der Satz schreiben kann.
-fn taktart_pruefen(a: i64, b: i64) -> Ergebnis<()> {
+pub fn taktart_pruefen(a: i64, b: i64) -> Ergebnis<()> {
     if !(1..=32).contains(&a) || ![1, 2, 4, 8, 16, 32].contains(&b) {
         return Err(format!("Taktart {}/{} -- Zaehler 1 bis 32, Nenner 1, 2, 4, 8, 16 oder 32", a, b));
     }

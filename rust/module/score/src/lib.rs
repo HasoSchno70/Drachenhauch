@@ -15,6 +15,7 @@
 //!
 //! Der Entwurf: docs/intern/entwurf-modul-notensatz.md.
 
+mod aus_midi;
 mod glyphen;
 mod modell;
 mod musicxml;
@@ -53,6 +54,24 @@ fn stueck_aus(r: &Ruf, text: &str, teil: usize) -> Result<Stueck, Fehler> {
 fn neu(r: &mut Ruf) -> Result<(), Fehler> {
     let text = if r.anzahl() > 0 { r.text(0)? } else { "" };
     let s = stueck_aus(r, text, 0)?;
+    r.gib_handle(SCORE, Box::new(Partitur::neu(s)));
+    Ok(())
+}
+
+/// Ein Stück aus gespielten Tönen (Notation aus MIDI).
+fn from_notes(r: &mut Ruf) -> Result<(), Fehler> {
+    let mut feld = Vec::new();
+    for w in r.feld(0)? {
+        match w {
+            Wert::Zahl(x) => feld.push(x),
+            Wert::Ganz(n) => feld.push(n as f64),
+            _ => return Err(r.fehler("notes -- erwartet ein Feld von FLOAT (je Note Beginn, Dauer, Ton, Anschlag, Spur)")),
+        }
+    }
+    let wahl = if r.anzahl() > 1 { r.text(1)? } else { "" };
+    let wahl = aus_midi::wahl_lesen(wahl).map_err(|e| r.fehler(&e))?;
+    let noten = aus_midi::noten_lesen(&feld).map_err(|e| r.fehler(&e))?;
+    let s = aus_midi::notieren(&noten, &wahl).map_err(|e| r.fehler(&e))?;
     r.gib_handle(SCORE, Box::new(Partitur::neu(s)));
     Ok(())
 }
@@ -466,6 +485,7 @@ modul!("score",
     befehle: [
         befehl!("SCORE_NEW", "SCORE_NEW(text: STRING = \"\") AS SCORE", neu),
         befehl!("SCORE_LOAD", "SCORE_LOAD(path: STRING, part: INTEGER = 0) AS SCORE", load),
+        befehl!("SCORE_FROM_NOTES", "SCORE_FROM_NOTES(notes: ARRAY OF FLOAT, options: STRING = \"\") AS SCORE", from_notes),
         befehl!("SCORE_PARTS", "SCORE_PARTS(path: STRING) AS ARRAY OF STRING", parts),
         befehl!("SCORE_SAVE", "SCORE_SAVE(score: SCORE, path: STRING)", save),
         befehl!("SCORE_MUSICXML$", "SCORE_MUSICXML$(score: SCORE) AS STRING", musicxml_text),
@@ -512,6 +532,7 @@ doku!(
     befehle: [
         ("SCORE_NEW", "ein Stueck aus Notentext (time=3/4 key=G title=\"...\" lyrics=\"Al-le ...\" c4/4-. <d f a>/8( {3 e/8 f g)} |: voice=2 staff=2 ...) oder MusicXML", "a piece from note text (time=3/4 key=G title=\"...\" lyrics=\"Al-le ...\" c4/4-. <d f a>/8( {3 e/8 f g)} |: voice=2 staff=2 ...) or MusicXML"),
         ("SCORE_LOAD", "ein Stueck aus einer Datei: Notentext, MusicXML (.musicxml, .xml) oder .mxl; part waehlt den Teil", "a piece from a file: note text, MusicXML (.musicxml, .xml) or .mxl; part picks the part"),
+        ("SCORE_FROM_NOTES", "ein Stueck aus gespielten Toenen (je Note Beginn, Dauer in Vierteln, Ton, Anschlag, Spur -- wie SCORE_EVENTS): quantisiert, Triolen, Systeme, Stimmen, Tonart und Schreibweise; options etwa \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2\"", "a piece from played notes (per note start, duration in quarter beats, pitch, velocity, track -- like SCORE_EVENTS): quantized, triplets, staves, voices, key and spelling; options like \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2\""),
         ("SCORE_PARTS", "die Namen der Teile (part) einer MusicXML-Datei", "the names of the parts of a MusicXML file"),
         ("SCORE_SAVE", "speichern: .musicxml/.xml als MusicXML, .mxl gepackt, sonst Notentext", "save: .musicxml/.xml as MusicXML, .mxl packed, else note text"),
         ("SCORE_MUSICXML$", "das Stueck als MusicXML-Text", "the piece as MusicXML text"),
