@@ -15,6 +15,11 @@ Was bis 2026.57 hier stand, ist in die Notizen der jeweiligen Fassung
   `Wert::Handle`. Ein Befehl mit einem Parameter ohne Typ, der darüber eine
   Funktion bekam und sie mit `rufe` rief, ist jetzt ein Fehler: der
   Parameter heißt `fn: FUNCREF`, oder der Befehl steht in `ruft_code!`.
+- Module `gtk` und `gtk4`: sie brauchen Schnittstelle 3, also dhrt 2026.58
+  (die Fassung hebt `"dhrt"` in ihren `paket.json` auf `>= 2026.58`). Ein
+  Widget hat jetzt genau ein Handle: zweimal `GTK_BUILDER_GET` mit derselben
+  id liefert dasselbe (`=` ist TRUE), und nach `GTK_FREE` ist auch das
+  zweite freigegeben.
 
 ## Neu
 
@@ -25,3 +30,7 @@ Was bis 2026.57 hier stand, ist in die Notizen der jeweiligen Fassung
   (`Wert::Handle`). Verschachtelte Rückrufe sind festgelegt. Beispiel
   `counter`: `COUNTER_WATCH`, `COUNTER_UNWATCH`, `COUNTER_PAIR`,
   `COUNTER_LAST`.
+- `gtk`/`gtk4`: `GTK_CONNECT` und `GTK_TIMEOUT` (`GTK4_…`) nehmen statt des
+  Kennworts auch eine Funktion. Das Signal ruft sie mit dem Widget, in
+  beiden Schleifen und mitten in jedem Befehl, der es auslöst, sofort und
+  auch verschachtelt; TRUE aus ihr ist die Antwort an GTK.

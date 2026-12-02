@@ -228,9 +228,15 @@ COUNTER_UNWATCH(c)
   callback may change them.
 * What the module **receives** is still a number (`INTEGER`) -- a handle
   too. Only what it passes to a function can be `Wert::Handle`.
+* **After an error the command calls nothing more.** Once a callback has
+  failed, its error is the command's; every further `rufe` or
+  `rufe_gehalten` of the same command returns `Err` without calling -- a
+  foreign library that keeps sending signals does not overwrite the first
+  error.
 
 The example `counter` shows all of it (`COUNTER_WATCH`, `COUNTER_UNWATCH`,
-`COUNTER_PAIR`, `COUNTER_LAST`). The design is in
+`COUNTER_PAIR`, `COUNTER_LAST`); the modules `gtk` and `gtk4` use it for
+real (`GTK_CONNECT` with a function). The design is in
 [intern/entwurf-module-3.md](../intern/entwurf-module-3.md) (German).
 
 ## Where the library lies
@@ -331,7 +337,9 @@ dialog and the system file chooser, every GTK property
 (`GTK_SET_PROPERTY`), user interfaces from Glade or Cambalache
 (`GTK_BUILDER`) and CSS. Signals carry a tag: `GTK_MAIN` calls a function
 of the program for each one, `GTK_ITERATE` turns them into events for a
-loop of your own (also next to `SCREEN`). The module loads GTK only at
+loop of your own (also next to `SCREEN`). Instead of a tag, `GTK_CONNECT`
+also takes a function: the signal calls it with the widget, in both loops
+and in the middle of every command that raises it. The module loads GTK only at
 start-up -- on Linux the system has it, on macOS Homebrew, on Windows it
 lies in a folder next to the module (`gtk3/bin`, the supplement that
 `--export` takes along) or in `DHRT_GTK_PATH`.

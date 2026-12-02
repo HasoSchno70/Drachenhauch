@@ -229,10 +229,16 @@ COUNTER_UNWATCH(c)
   Dinge loslassen (Werte herauskopieren), der Rückruf kann sie verändern.
 * Was das Modul **bekommt**, ist weiter eine Zahl (`INTEGER`) -- auch ein
   Handle. Nur was es an eine Funktion gibt, kann `Wert::Handle` sein.
+* **Nach einem Fehler ruft der Befehl nichts mehr.** Ist ein Rückruf
+  gescheitert, steht sein Fehler im Befehl; jedes weitere `rufe` oder
+  `rufe_gehalten` desselben Befehls liefert `Err`, ohne zu rufen -- eine
+  fremde Bibliothek, die weiter Signale schickt, überschreibt den ersten
+  Fehler nicht.
 
 Das Beispiel `counter` zeigt alles davon (`COUNTER_WATCH`,
-`COUNTER_UNWATCH`, `COUNTER_PAIR`, `COUNTER_LAST`). Der Entwurf steht in
-[intern/entwurf-module-3.md](intern/entwurf-module-3.md).
+`COUNTER_UNWATCH`, `COUNTER_PAIR`, `COUNTER_LAST`), im Ernst benutzen es
+die Module `gtk` und `gtk4` (`GTK_CONNECT` mit einer Funktion). Der
+Entwurf steht in [intern/entwurf-module-3.md](intern/entwurf-module-3.md).
 
 ## Wo die Bibliothek liegt
 
@@ -333,7 +339,9 @@ Meldungsdialog und die Dateiwahl des Systems, jede Eigenschaft von GTK
 (`GTK_SET_PROPERTY`), Oberflächen aus Glade oder Cambalache
 (`GTK_BUILDER`) und CSS. Signale tragen ein Kennwort: `GTK_MAIN` ruft für
 jedes eine Funktion des Programms, `GTK_ITERATE` macht sie zu Ereignissen
-für die eigene Schleife (auch neben `SCREEN`). Das Modul lädt GTK erst beim
+für die eigene Schleife (auch neben `SCREEN`). Statt des Kennworts nimmt
+`GTK_CONNECT` auch eine Funktion: das Signal ruft sie mit dem Widget, in
+beiden Schleifen und mitten in jedem Befehl, der es auslöst. Das Modul lädt GTK erst beim
 Start -- unter Linux hat das System es, unter macOS Homebrew, unter Windows
 liegt es in einem Ordner neben dem Modul (`gtk3/bin`, die Beilage, die
 `--export` mitnimmt) oder in `DHRT_GTK_PATH`. Beispiele: `examples/223_gtk_modul.dh`,

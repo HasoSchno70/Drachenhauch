@@ -97,3 +97,8 @@ Umbauten, eigene Aufgaben.
 - `tests/pruef/werkzeugkette/eigene_module.dhtest`: das Beispiel `counter`
   (`COUNTER_WATCH`, `COUNTER_LAST`, `COUNTER_PAIR`) in einem Programm, das
   in einer Schleife mit Maschinencode Globale ändert.
+- Der erste echte Nutzer: `gtk` und `gtk4` (`GTK_CONNECT` mit einer
+  Funktion; Fälle in `modul_gtk.dhtest`/`modul_gtk4.dhtest` gegen echtes
+  GTK). Dabei kam eine Regel dazu: hat ein Rückruf den Befehl schon
+  scheitern lassen, ruft er nichts mehr (`nachgeladen::programm_rufen`) --
+  GTK schickt nach einem Fehler weiter Signale.
