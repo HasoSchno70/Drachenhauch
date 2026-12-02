@@ -400,7 +400,11 @@ the built-in music font, lines and triangles (`SCORE_GLYPHS`,
 plus the events to play (`SCORE_EVENTS`);
 `SCORE_SAVE` writes MusicXML for MuseScore and other programs. An editor
 asks which note is at a point of the layout and changes its pitches
-(`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`).
+(`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`). Title,
+composer and lyrics are part of the layout (`SCORE_SET_INFO`,
+`SCORE_ADD_LYRICS`), `SCORE_LAYOUT` breaks onto pages, and
+`SCORE_FROM_NOTES` writes played notes (a `.mid` file, a keyboard) as
+notation: quantized, with triplets, voices, staves, key and spelling.
 The module computes, the program draws and plays -- how is shown by
 [`examples/notensatz/main.dh`](../../examples/notensatz/main.dh). Every
 version from 2026.57 on attaches it to its release as

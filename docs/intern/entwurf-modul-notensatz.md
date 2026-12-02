@@ -191,6 +191,49 @@ und Triolenklammern über zwei Systeme.** Dabei wich ab bzw. fiel auf:
 - Offen gesehen: eine Ganztaktpause im anderen System weicht Noten, die
   mit `cross=` hinüberkommen, nicht aus.
 
+**Stufe 3 ist gebaut: Titel, Seiten, Liedtext, Notation aus gespielten
+Tönen und „gesetzt anzeigen“ in 199.** Dabei wich ab bzw. fiel auf:
+
+- **Titel** (`title=` `subtitle=` `composer=` `lyricist=`, `SCORE_SET_INFO`)
+  stehen über der ersten Zeile als Wörter in drei Ausrichtungen (Schrift 2
+  bis 4): mittig für Titel und Untertitel, linksbündig der Dichter,
+  rechtsbündig der Komponist. Text in Anführungszeichen ist ein Wort für
+  den Notentext; `%` darin ist kein Kommentar.
+- **Seiten**: `SCORE_LAYOUT(…, page_height)` stapelt die Zeilen und rückt
+  eine, die über die Grenze ginge, auf die nächste Seite (außer sie ist
+  allein auf ihrer); `break`/`pagebreak` an einem Taktstrich erzwingen es.
+  Die Seiten liegen untereinander, Seite p ab p × page_height -- das
+  Programm teilt sie beim Drucken.
+- **Liedtext**: die Silben hängen an den Noten (ein Haltebogen-Zweitton
+  nimmt keine), werden beim `hinzu` aus einer Warteschlange je Strophe
+  verteilt und als Folge mit `lyrics=` wieder geschrieben, wo eine Note
+  ohne Silbe die Folge unterbricht. Die Breite einer Silbe schätzt der
+  Satz mit 0,58 Linienabständen je Zeichen (das Programm misst erst beim
+  Zeichnen); lange Silben verbreitern die Spalte. MusicXML: `<extend/>`
+  ohne `type` (MuseScore) setzt das Melisma fort, bis eine Note mit eigener
+  Silbe oder eine Pause kommt.
+- **Notation aus gespielten Tönen** (`SCORE_FROM_NOTES`, `aus_midi.rs`):
+  je Viertel gerade oder als Triole, die Triole nur, wenn sie deutlich
+  besser passt (halber Fehler) -- sonst wurden ungenau gespielte Achtel zu
+  Triolen. Zu lange Töne enden am nächsten Anschlag derselben Stimme,
+  Lücken unter einem Raster werden geschlossen (Legato); ohne das zerfiel
+  jede gebundene Melodie in Pausen und Stimmen. Die höhere Stimme ist
+  Stimme 1, auch wenn die tiefere früher einsetzt. Tonart nach
+  Krumhansl-Kessler, bei Gleichstand die mit weniger Vorzeichen.
+  Schreibweise: leitereigen nach der Tonart, in Moll der Leitton erhöht,
+  sonst nach der Richtung der Melodie. `clefs=` gibt die Schlüssel vor
+  (199 hat sie je Spur).
+- **Das Beispiel schrieb keine MIDI-Datei mehr**: `MIDI_FILE_ADD_NOTE`
+  zählt Kanäle ab 1, `examples/notensatz/main.dh` gab 0 -- M brach mit
+  einem Fehler ab. Aufgefallen erst beim Rundweg Stück → `.mid` → Noten.
+- **199 und das Modul**: 199 läuft in jeder Installation, das Modul ist ein
+  Paket. Ein `IMPORT "score" OPTIONAL` hilft nicht -- fehlt die
+  Bibliothek, übersetzen die `SCORE_*`-Aufrufe nicht. Darum setzt ein
+  zweites Programm (`examples/notensatz/gesetzt.dh`, `WINDOW_OPEN`), und
+  199 fragt vorher `MODULE_AVAILABLE("score")` vom Ordner dieses Fensters
+  aus. Dafür kennt `MODULE_AVAILABLE` jetzt auch ein eigenes Modul, das
+  `IMPORT` finden würde, ohne es zu laden -- vorher nur geladene.
+
 ## Was es schon gibt
 
 | Stück | Was es kann | Was ihm fehlt |
@@ -229,7 +272,8 @@ Zeilenumbruch, MusicXML, Quantisieren.
 Für 199 heißt das: es könnte später das Modul fragen (Layout statt
 `xBeat`), behält aber Bedienung und JSON. Nicht in Stufe 1 -- 199 muss
 ohne das Modul laufen (es ist ein Werkzeug jeder Installation, das Modul
-ein Paket).
+ein Paket). Seit Stufe 3 zeigt es sein Stück gesetzt in einem zweiten
+Fenster, wenn das Modul da ist (oben).
 
 ## Rust-Crates
 
@@ -402,6 +446,6 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
    Systeme, verschachtelte Bögen, D.C./D.S. (`SCORE_WORDS`).
    e) **gebaut**: Ankündigung von Tonart und Taktart am Zeilenende,
    Halte- und Legatobögen und Triolenklammern über zwei Systeme.
-3. Notation aus MIDI (Quantisieren, Stimmen trennen, Schreibweise),
-   Seitenumbruch und Titel, Liedtext; 199 bekommt einen Schalter
-   „gesetzt anzeigen“, wenn das Modul da ist.
+3. **gebaut**: Notation aus MIDI (Quantisieren, Stimmen trennen,
+   Schreibweise), Seitenumbruch und Titel, Liedtext; 199 bekommt einen
+   Schalter „gesetzt anzeigen“, wenn das Modul da ist.

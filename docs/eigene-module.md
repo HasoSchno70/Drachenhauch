@@ -403,7 +403,11 @@ in `SCORE_WORDS`), dazu die Ereignisse zum
 Abspielen (`SCORE_EVENTS`); `SCORE_SAVE` schreibt MusicXML für MuseScore
 und andere Programme. Ein Editor fragt, welche Note an einer Stelle des
 Satzes steht, und ändert ihre Töne (`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`,
-`SCORE_NOTE_SET_PITCHES`). Das Modul rechnet, das Programm zeichnet und
+`SCORE_NOTE_SET_PITCHES`). Titel, Komponist und Liedtext stehen im Satz
+(`SCORE_SET_INFO`, `SCORE_ADD_LYRICS`), `SCORE_LAYOUT` bricht auf Seiten
+um, und `SCORE_FROM_NOTES` schreibt gespielte Töne (eine `.mid`-Datei, ein
+Keyboard) als Noten: quantisiert, mit Triolen, Stimmen, Systemen, Tonart
+und Schreibweise. Das Modul rechnet, das Programm zeichnet und
 spielt -- wie, zeigt
 [`examples/notensatz/main.dh`](../examples/notensatz/main.dh). Jede
 Fassung ab 2026.57 hängt es als `drachenhauch-modul-score.zip` an ihr
