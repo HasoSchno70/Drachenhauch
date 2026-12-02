@@ -24,7 +24,7 @@ impl Schluessel {
     pub fn unten(self) -> i32 {
         match self { Schluessel::Violin => 4 * 7 + 2, Schluessel::Bass => 2 * 7 + 4, Schluessel::Alt => 3 * 7 + 3 }
     }
-    fn lesen(v: &str) -> Ergebnis<Schluessel> {
+    pub fn lesen(v: &str) -> Ergebnis<Schluessel> {
         Ok(match v {
             "treble" | "violin" | "g" => Schluessel::Violin,
             "bass" | "f" => Schluessel::Bass,

@@ -25,6 +25,9 @@ pub struct Wahl {
     /// Höchstens so viele Stimmen je System.
     pub stimmen: usize,
     pub dynamik: bool,
+    /// Die Schluessel der Systeme von oben (`clefs=treble,bass`); fehlt
+    /// einer, nach der Lage.
+    pub schluessel: Vec<Schluessel>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -33,7 +36,7 @@ pub enum Systeme { Auto, Eins, Zwei, Spuren }
 impl Default for Wahl {
     fn default() -> Wahl {
         Wahl { takt: (4, 4), tonart: None, tempo: 120.0, raster: PPQ / 4, tuolen: true, systeme: Systeme::Auto, teilung: 60,
-               stimmen: 2, dynamik: true }
+               stimmen: 2, dynamik: true, schluessel: Vec::new() }
     }
 }
 
@@ -66,6 +69,10 @@ pub fn wahl_lesen(text: &str) -> Ergebnis<Wahl> {
                 w.raster = 4 * PPQ / n;
             }
             "triplets" => w.tuolen = ein_aus(k, v)?,
+            "clefs" => {
+                w.schluessel = v.split(',').map(Schluessel::lesen).collect::<Ergebnis<Vec<_>>>()?;
+                if w.schluessel.len() > MAX_SYSTEME { return Err(format!("clefs={} -- erwartet hoechstens {} Schluessel", v, MAX_SYSTEME)); }
+            }
             "dynamics" => w.dynamik = ein_aus(k, v)?,
             "staves" => w.systeme = match v {
                 "auto" => Systeme::Auto, "1" => Systeme::Eins, "2" => Systeme::Zwei, "tracks" => Systeme::Spuren,
@@ -81,7 +88,7 @@ pub fn wahl_lesen(text: &str) -> Ergebnis<Wahl> {
                 if !(1..=MAX_STIMMEN).contains(&n) { return Err(format!("voices={} -- erwartet 1 bis {}", v, MAX_STIMMEN)); }
                 w.stimmen = n;
             }
-            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, tempo, grid, triplets, staves, split, voices oder dynamics", k)),
+            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, tempo, grid, triplets, staves, split, voices, clefs oder dynamics", k)),
         }
     }
     Ok(w)
@@ -291,7 +298,8 @@ pub fn notieren(noten: &[Gespielt], w: &Wahl) -> Ergebnis<Stueck> {
         let im_system: Vec<&(i64, i64, &Gespielt)> = q.iter().filter(|(_, _, n)| system_von(n) == s).collect();
         // Schlüssel nach der mittleren Lage
         let mitte = if im_system.is_empty() { 60.0 } else { im_system.iter().map(|x| x.2.ton as f64).sum::<f64>() / im_system.len() as f64 };
-        let schluessel = if systeme_art == Systeme::Zwei { if s == 0 { Schluessel::Violin } else { Schluessel::Bass } }
+        let schluessel = if let Some(&g) = w.schluessel.get(s) { g }
+            else if systeme_art == Systeme::Zwei { if s == 0 { Schluessel::Violin } else { Schluessel::Bass } }
             else if mitte < 55.0 { Schluessel::Bass } else { Schluessel::Violin };
         if s > 0 { st.system_waehlen(s as i64 + 1)?; }
         st.schluessel[s] = schluessel;
@@ -544,6 +552,8 @@ mod tests {
         spuren[3][4] = 1.0;
         spuren[4][4] = 1.0;
         assert_eq!(aus(&spuren, "staves=tracks").systeme(), 2);
+        // Schluessel vorgegeben, der fehlende nach der Lage
+        assert_eq!(aus(&spuren, "staves=tracks clefs=alto").schluessel, vec![Schluessel::Alt, Schluessel::Bass]);
     }
 
     #[test]
@@ -563,5 +573,6 @@ mod tests {
         assert!(wahl_lesen("grid=12").unwrap_err().contains("grid"));
         assert!(wahl_lesen("staves=3").unwrap_err().contains("staves"));
         assert!(wahl_lesen("farbe=rot").unwrap_err().contains("unbekannt"));
+        assert!(wahl_lesen("clefs=treble,tenor").unwrap_err().contains("clef"));
     }
 }
