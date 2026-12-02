@@ -386,7 +386,7 @@ Ein Notensatz in
 Notentext mit Akkorden, Triolen, Artikulation, Legatobögen (auch
 ineinander), Vorschlagsnoten, Takt-, Tonart- und Schlüsselwechseln,
 Wiederholungen, Segno, Coda und D.C./D.S. und bis zu vier Systemen zu je
-vier Stimmen, auch mit Balken über zwei Systeme
+vier Stimmen, auch mit Balken, Bögen und Triolen über zwei Systeme
 (`SCORE_NEW`, `SCORE_ADD`, `SCORE_SET_STAFF`, `SCORE_SET_VOICE`), aus
 MusicXML (`SCORE_LOAD`, auch `.mxl`) oder Ton für Ton (`SCORE_ADD_NOTE`,
 `SCORE_ADD_CHORD`),
