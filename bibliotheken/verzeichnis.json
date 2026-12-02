@@ -93,6 +93,14 @@
       "description": "music engraving: chords, voices, staves, repeats, MusicXML; returned as glyphs, lines and events to play (a module of its own in Rust)",
       "stichworte": ["score", "noten", "notes", "notensatz", "engraving", "musik", "music", "musicxml", "partitur", "sheet music", "akkord", "chord", "modul", "module"],
       "dhrt": ">= 2026.56"
+    },
+    {
+      "name": "nav",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.58/drachenhauch-modul-nav.zip",
+      "beschreibung": "Navigation in freien 2D-Welten: Navigationsnetz aus Hindernissen, kürzester Weg um Ecken, Sichtlinien, Figuren, die einander ausweichen (eigenes Modul in Rust)",
+      "description": "navigation in free 2D worlds: a navmesh from obstacles, the shortest path around corners, line of sight, agents that avoid each other (a module of its own in Rust)",
+      "stichworte": ["nav", "navmesh", "navigation", "navigationsnetz", "wegsuche", "pathfinding", "pfad", "path", "ausweichen", "avoidance", "orca", "rvo", "crowd", "menge", "figuren", "agents", "npc", "sicht", "line of sight", "spiel", "game", "modul", "module"],
+      "dhrt": ">= 2026.56"
     }
   ]
 }

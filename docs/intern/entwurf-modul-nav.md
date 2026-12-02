@@ -1,7 +1,9 @@
 # Entwurf: das Modul nav (Navigation in freien Welten)
 
 Stand 2026-12-02. Ein eigenes Modul (`rust/module/nav`, wie grid, mapgen,
-wfc, story und behavior), kein Teil der Laufzeit. Noch nicht gebaut.
+wfc, story und behavior), kein Teil der Laufzeit. Stufen 1 und 2 sind
+gebaut (Handbuch [modul-nav.md](../modul-nav.md)); wo der Bau vom Entwurf
+abweicht, steht unter *Beim Bau* am Ende.
 
 ## Wozu
 
@@ -54,7 +56,8 @@ bekommt eine Nummer: `NAV_ADD_OBSTACLE(nav, punkte, blocks_sight = TRUE)`,
 oder ein- und ausschalten (`NAV_SET_OBSTACLE_ACTIVE`: die Tür geht auf).
 Hindernisse dürfen sich überlappen und konkav sein.
 
-**Flächen mit Kosten** (`NAV_ADD_AREA(nav, punkte, cost)`): Sumpf kostet 3,
+**Flächen mit Kosten** (Stufe 3, noch nicht gebaut;
+`NAV_ADD_AREA` mit Punkten und Kosten): Sumpf kostet 3,
 Straße 0,5. Der Weg meidet teure Flächen, durchquert sie aber, wenn es
 anders nicht geht. Kosten 0 oder weniger sind ein Fehler; gesperrt ist ein
 Hindernis.
@@ -110,16 +113,16 @@ durch: Zaun, Wasser, niedrige Theke. Das entspricht `sichtdicht` in grid.
 1. Start und Ziel werden auf das Netz gezogen, falls sie daneben liegen
    (nächster begehbarer Punkt; eine Figur, die halb in der Wand steht,
    findet so trotzdem heraus).
-2. A* über die Dreiecke, gewichtet mit den Kosten der Flächen.
-3. Der **Trichter-Algorithmus** (Simple Stupid Funnel) zieht die
-   Dreiecksfolge zur kürzesten Linie durch den Korridor straff.
+2. ~~A* über die Dreiecke, dann der Trichter-Algorithmus~~ -- gebaut ist
+   die Suche nach **Polyanya** (Cui, Harabor, Grastien 2017), die den
+   streng kürzesten Weg findet (siehe *Beim Bau*): Knoten sind
+   Kantenstücke, die eine Wurzel ganz sieht; wo die Sicht an einer Ecke am
+   Rand abreißt, wird die Ecke Wurzel.
 
 Ist das Ziel nicht erreichbar (anderer Raum, Tür zu), ist das Feld leer,
 wie bei `GRID_PATH`. `NAV_PATH_TO_NEAREST` geht stattdessen so nah heran
-wie möglich. Bekannte Grenze, wie in Recast: A* über Dreiecke findet den
-besten *Korridor* nach Kantenmitten, nicht immer den streng kürzesten Weg.
-Im Raum fällt das kaum auf. Ein Fall in den Rust-Tests hält fest, wie weit
-er höchstens abweicht.
+wie möglich. Der Rust-Test `weg_ist_der_kuerzeste` vergleicht 300
+Zufallswege mit dem kürzesten Weg im Sichtbarkeitsgraphen.
 
 ## Figuren
 
@@ -149,10 +152,12 @@ Gäste wären nur Verwaltung.
 | `"steer"` | rechnet nur die Geschwindigkeit (`NAV_AGENT_VELOCITY`) | Figuren mit `physics2d`: Das Programm gibt sie dem Körper und meldet die Lage mit `NAV_AGENT_SET_POS` zurück |
 | `"obstacle"` | bewegt nichts, die anderen weichen aus | die Spielfigur, die der Spieler lenkt |
 
-**Was eine Figur sonst tun kann**, statt einem Ziel zu folgen
-(`NAV_AGENT_SET_STEERING(nav, id, art, …)`): `"wander"` (umherstreifen in
-einem Kreis), `"flee"` (fliehen vor einem Punkt, bis Abstand erreicht),
-`"follow"` (einer anderen Figur mit Abstand folgen). Schwärme
+**Was eine Figur sonst tun kann**, statt einem Ziel zu folgen (gebaut als
+je ein Befehl statt eines `NAV_AGENT_SET_STEERING` mit der Art als Text, damit jede
+Art ihre eigenen, benannten Parameter hat): `NAV_AGENT_WANDER`
+(umherstreifen in einem Kreis), `NAV_AGENT_FLEE` (fliehen vor einem Punkt,
+bis Abstand erreicht), `NAV_AGENT_FOLLOW` (einer anderen Figur mit Abstand
+folgen). Schwärme
 (`"flock"`: Trennung, Ausrichtung, Zusammenhalt in einer Gruppe) kommen in
 Stufe 3, siehe unten.
 
@@ -185,19 +190,19 @@ LOOP
 | `NAV_SET_BOUNDS(nav, points)`, `NAV_SET_RECT(nav, x, y, w, h)` | Umriss |
 | `NAV_ADD_OBSTACLE(nav, points, blocks_sight = TRUE)`, `NAV_ADD_RECT(nav, x, y, w, h, blocks_sight = TRUE)`, `NAV_ADD_CIRCLE(nav, x, y, r, blocks_sight = TRUE)` | Hindernis, liefert die Nummer |
 | `NAV_REMOVE_OBSTACLE`, `NAV_SET_OBSTACLE_ACTIVE`, `NAV_OBSTACLE_ACTIVE` | Tür auf, Tür zu |
-| `NAV_ADD_AREA(nav, points, cost)`, `NAV_REMOVE_AREA` | Fläche mit Kosten |
-| `NAV_BUILD(nav)`, `NAV_TRIANGLES(nav) AS ARRAY OF FLOAT`, `NAV_TRIANGLE_COSTS` | Netz bauen und zum Zeichnen (6 Werte je Dreieck) |
+| `NAV_ADD_AREA` (nav, points, cost), `NAV_REMOVE_AREA` | Fläche mit Kosten (Stufe 3) |
+| `NAV_BUILD(nav)`, `NAV_TRIANGLES(nav) AS ARRAY OF FLOAT`, `NAV_TRIANGLE_COUNT` | Netz bauen und zum Zeichnen (6 Werte je Dreieck); die Kosten je Dreieck kommen mit Stufe 3 |
 | `NAV_PATH(nav, x1, y1, x2, y2) AS ARRAY OF FLOAT`, `NAV_PATH_TO_NEAREST`, `NAV_PATH_LENGTH(path)` | Wege |
 | `NAV_IS_WALKABLE(nav, x, y)`, `NAV_NEAREST(nav, x, y) AS ARRAY OF FLOAT`, `NAV_RANDOM_POINT(nav, x = 0, y = 0, r = -1)` | Punkte |
 | `NAV_RAYCAST(nav, x1, y1, x2, y2, mode = "walk") AS ARRAY OF FLOAT`, `NAV_LINE_OF_SIGHT(nav, x1, y1, x2, y2)` | Strahl bis zur Wand (`"walk"` gegen das Netz, `"sight"` gegen echte Umrisse), Sichtlinie |
 | `NAV_AGENT_ADD(nav, x, y, radius, speed)`, `NAV_AGENT_REMOVE`, `NAV_AGENT_COUNT`, `NAV_AGENT_IDS` | Figuren |
-| `NAV_AGENT_SET_TARGET`, `NAV_AGENT_STOP`, `NAV_AGENT_SET_STEERING`, `NAV_AGENT_SET_MODE`, `NAV_AGENT_SET_SPEED`, `NAV_AGENT_SET_POS` | was eine Figur tut |
+| `NAV_AGENT_SET_TARGET`, `NAV_AGENT_STOP`, `NAV_AGENT_WANDER`, `NAV_AGENT_FLEE`, `NAV_AGENT_FOLLOW`, `NAV_AGENT_SET_MODE`, `NAV_AGENT_SET_SPEED`, `NAV_AGENT_SET_POS` | was eine Figur tut |
 | `NAV_UPDATE(nav, dt)` | ein Schritt für alle |
 | `NAV_AGENT_X`, `NAV_AGENT_Y`, `NAV_AGENT_ANGLE`, `NAV_AGENT_VELOCITY`, `NAV_AGENT_STATE$`, `NAV_AGENT_PATH` | Abfragen je Figur |
 | `NAV_AGENT_POSITIONS(nav) AS ARRAY OF FLOAT` | alle auf einmal `[x, y, Winkel, …]` in der Folge von `NAV_AGENT_IDS`, zum Zeichnen in einer Schleife |
 | `NAV_SET_SEED` | Keim für `wander` und `NAV_RANDOM_POINT` |
 
-Rund 36 Befehle. Jede Abfrage, die das Programm je Figur und Bild stellen
+Gebaut sind es 42 Befehle. Jede Abfrage, die das Programm je Figur und Bild stellen
 würde, gibt es auch für alle auf einmal: Ein Modulbefehl kostet rund
 120 ns, bei zweihundert Figuren und drei Abfragen sind das 72 µs je Bild,
 mit `NAV_AGENT_POSITIONS` 1 µs.
@@ -232,9 +237,10 @@ Prozessor anders.
   („NAV_PATH: ungueltiges NAV-Handle 7“).
 * Unbekannte Figur oder Hindernisnummer:
   „NAV_AGENT_X: keine Figur 12 in diesem NAV“.
-* Punkte: ungerade Zahl, weniger als drei, nicht endlich (NaN, ∞). Ein
-  Polygon, das sich selbst schneidet, ist erlaubt (es wird nach
-  Gerade/Ungerade gefüllt), wird aber in der Doku nicht empfohlen.
+* Punkte: ungerade Zahl, weniger als drei, nicht endlich (NaN, ∞), über
+  1e9. Ein Polygon, das sich selbst schneidet oder keine Fläche hat, ist
+  gebaut ein **Fehler** (nicht, wie hier zuerst gedacht, erlaubt): die
+  Zerlegung in konvexe Teile setzt ein einfaches Vieleck voraus.
 * Kein Weg ist kein Fehler (leeres Feld, Zustand `unreachable`).
 
 ## Stufen
@@ -272,10 +278,37 @@ Beispiel mit `--check` und als Bild nach einigen Sekunden.
   Off-Mesh-Links): später möglich als `NAV_ADD_LINK(nav, x1, y1, x2, y2,
   cost)`.
 
-## Zu entscheiden
+## Entschieden (2026-12-02)
 
-1. **Name** `nav`?
-2. **`spade` als Crate** für die Triangulierung, ORCA selbst?
-3. **Ein Radius je Handle**, große Figuren in einem zweiten Handle?
+1. **Name** `nav`: ja.
+2. **`spade` als Crate** für die Triangulierung, ORCA selbst: ja.
+3. **Ein Radius je Handle**, große Figuren in einem zweiten Handle: ja.
 4. **Umfang des ersten PRs:** Stufen 1 und 2 samt Beispiel gaststube,
-   Stufe 3 später?
+   Stufe 3 später: ja.
+
+## Beim Bau
+
+* **spade 2.15** tut, was oben angenommen ist: `add_constraint_and_split`
+  teilt sich kreuzende Zwangskanten am Schnittpunkt. Die Bibliothek ist
+  416 KB groß. 300 Hindernisse bauen in 3,4 ms (Ziel unter 5 ms), also
+  keine Kacheln.
+* **Der Weg ist der streng kürzeste, nicht der nach Kantenmitten.** Der
+  Vergleich mit dem kürzesten Weg im Sichtbarkeitsgraphen über 300
+  Zufallswege (15 Kisten) zeigte, dass „fällt kaum auf“ nicht stimmte:
+  A* über Kantenmitten mit Trichter lag im Mittel 1,7 %, im schlimmsten
+  Fall **60 %** über dem kürzesten Weg -- die Figur ging sichtbar auf der
+  falschen Seite um einen Tisch. Bessere Eintrittspunkte (nächster Punkt
+  der Kante, Schnitt mit der Geraden zum Ziel) drückten das nur auf 24
+  bzw. 17 %. Gebaut ist darum Polyanya, exakt und ohne Trichter; ein Weg
+  quer über das Feld mit 300 Hindernissen kostet im Mittel 143 µs. Dazu
+  braucht das Netz je Ecke ihren Fächer und ob sie am Rand liegt.
+* **Neu planen, wenn die nächste Ecke nicht mehr sichtbar ist.** Achtzig
+  Figuren durch eine Tür: ohne das hingen nach 120 s noch neun, vom
+  Gedränge an eine Wand gedrückt, mit ihrer alten Ecke dahinter. Jetzt
+  fragt jede Figur alle 0,25 s, ob sie ihre Ecke sieht, und sucht sonst
+  neu; alle achtzig kommen in 23 s an.
+* `NAV_AGENT_PATH` ist leer, solange die Figur keinen Weg geht (ruht,
+  angekommen, unerreichbar, flieht geradeaus).
+* Ein Fall „Gegenkurs“ in der Prüfsammlung blieb in der Gegenprobe (ORCA
+  ohne Nachbarn) grün, weil die beiden auf verschiedenen Seiten um den
+  Pfeiler gingen; er läuft jetzt auf derselben Geraden.

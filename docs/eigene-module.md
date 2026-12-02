@@ -411,6 +411,18 @@ DIM hoehe AS FLOAT = SCORE_LAYOUT(s, 60)
 DIM g AS ARRAY OF FLOAT = SCORE_GLYPHS(s)
 ```
 
+## Das Modul nav
+
+Navigation in freien 2D-Welten liegt in
+[`rust/module/nav`](../rust/module/nav/README.md): ein Navigationsnetz aus
+Umriss und Hindernissen (aufgeblasen um den Radius der Figuren), der
+streng kürzeste Weg darauf (`NAV_PATH`), Sichtlinien gegen die echten
+Umrisse und Figuren, die ihrem Weg folgen und einander ausweichen
+(`NAV_AGENT_SET_TARGET`, `NAV_UPDATE`). Das Handbuch dazu ist
+[Navigation in freien Welten: das Modul nav](modul-nav.md), das Beispiel
+[`examples/gaststube`](../examples/gaststube/LIESMICH.md); jede Fassung ab
+2026.58 hängt es als `drachenhauch-modul-nav.zip` an ihr Release.
+
 ## Sicherheit
 
 Ein Modul ist Maschinencode und darf alles, was ein Programm auf dem
