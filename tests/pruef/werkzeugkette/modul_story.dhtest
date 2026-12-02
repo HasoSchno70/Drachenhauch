@@ -276,3 +276,86 @@ DHRT_LANG=en
 2
 TRUE
 TRUE
+
+=== das beispiel taverne besteht --check
+' examples/taverne braucht das Modul; der Lauf ueber alle Beispiele
+' (dhrt_check.dhtest) uebergeht es darum, hier wird es mit dem frisch
+' gebauten geprueft.
+IMPORT "helfer.dh"
+COPYFILE(BEISPIEL, "main.dh")
+cargoBauen(STORY_QUELLE, "story", CWD$())
+dlStarten(["--check", "main.dh"])
+PRINT dlCode
+PRINT dlAus;
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST STORY_QUELLE = "{sammlung}/../../../rust/module/story/Cargo.toml"
+CONST BEISPIEL = "{sammlung}/../../../examples/taverne/main.dh"
+--- erwartet
+0
+[]
+
+=== das beispiel taverne fuehrt ein gespraech
+' Ein Gang durch taverne.story mit festen Antworten: die Geruechte, die
+' Gestalt in der Ecke (das Licht wird dunkel), um die Karte wuerfeln
+' (Keim 1: gewonnen), zurueck zu Berta. Dann steht die Auswahl ohne die
+' Frage nach der Gestalt da, oben Gold und Karte, die Lampe wieder warm.
+' Das Modul liegt in lib/ (DHRT_PATH), die Geschichte neben der Kopie in
+' _programm/, beides von --- vorher.
+weiter()
+weiter()
+PRINT art; " "; JOIN$(antworten, "/")
+waehlen(1)
+PRINT sprecher; ": "; zeile; " #"; stimmung
+weiter()
+weiter()
+weiter()
+PRINT art; " "; JOIN$(antworten, "/")
+waehlen(1)
+PRINT sprecher; ": "; zeile; " #"; stimmung; " "; licht
+weiter()
+weiter()
+waehlen(1)
+PRINT art
+wartenBis = 0
+weiter()
+PRINT sprecher; ": "; zeile
+weiter()
+PRINT sprecher; ": "; zeile; " ["; meldung; "]"
+weiter()
+weiter()
+PRINT art; " "; JOIN$(antworten, "/"); " "; licht; " "; STORY_GET(s, "gold"); " "; STORY_GET(s, "karte")
+--- programm ../../../examples/taverne/main.dh nach SETFPS(60)
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("lib")
+cargoBauen(STORY_QUELLE, "story", PATHJOIN(CWD$(), "lib"))
+IF NOT DIR_EXISTS("_programm") THEN DIR_CREATE("_programm")
+COPYFILE(GESCHICHTE, "_programm/taverne.story")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST STORY_QUELLE = "{sammlung}/../../../rust/module/story/Cargo.toml"
+CONST GESCHICHTE = "{sammlung}/../../../examples/taverne/taverne.story"
+--- umgebung
+DHRT_PATH={fall}/lib
+--- erwartet
+choices Ein Bier, bitte. (2 Gold)/Was gibt es Neues?/Ich gehe.
+Berta: Man sagt, im Wald hinter der Mühle schläft ein Drache. #ernst
+choices Ein Bier, bitte. (2 Gold)/Wer ist die Gestalt in der Ecke?/Ich gehe.
+Fremde: ... #ernst dunkel
+wait
+Fremde: Du würfelst 6, ich 2.
+Fremde: Das Glück ist mit dir. Nimm sie. [Du erhältst: Karte]
+choices Ein Bier, bitte. (2 Gold)/Ich gehe. warm 6 TRUE
+--- bild
+groesse 900 560
+34 30 #E6B43C +-20
+182 22 #F0E4C8 +-20
+700 406 #5A3E22 +-20
+450 60 #FFD278 +-20
+30 100 #5C3E28 +-20
+220 240 #F0E4C8 +-20
+660 300 #2E4634 +-20
+100 520 #201A16 +-20
