@@ -7,6 +7,22 @@ described in [Stability](stabilitaet.md).
 *Generated with `dhrt doku aenderungen` from `docs/releases/`; changes belong
 in the release notes, not here.*
 
+## 2026.57
+
+* **An event of a module wakes `WINDOW_WAIT_EVENTS`:** when a module of
+  your own reports an event from its thread (`MODULE_EVENT_NEXT`), a
+  waiting `FLIP` now returns at once instead of waiting until the
+  deadline. It does not count as input: afterwards `FLIP` waits again
+  right away, without the short time without waiting that follows an
+  input.
+* **`dhrt --export` takes the supplements of a module along:** if the
+  `paket.json` of a module lists folders or files under `"beilagen"` (the
+  GTK runtime for `gtk` and `gtk4`), the export puts them next to the exe.
+  A missing supplement is a hint, a path with `..` or an absolute path a
+  warning.
+
+[All notes for 2026.57](../releases/release-2026.57.en.md)
+
 ## 2026.56
 
 * **Oldest version:** if the `paket.json` of a package says

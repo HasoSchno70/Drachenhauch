@@ -399,8 +399,10 @@ und andere Programme. Ein Editor fragt, welche Note an einer Stelle des
 Satzes steht, und ändert ihre Töne (`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`,
 `SCORE_NOTE_SET_PITCHES`). Das Modul rechnet, das Programm zeichnet und
 spielt -- wie, zeigt
-[`examples/notensatz/main.dh`](../examples/notensatz/main.dh). Noch ohne
-Paket im Release: `cargo build --release` im Ordner des Moduls.
+[`examples/notensatz/main.dh`](../examples/notensatz/main.dh). Jede
+Fassung ab 2026.57 hängt es als `drachenhauch-modul-score.zip` an ihr
+Release (`dhrt paket suche notensatz`); selbst bauen: `cargo build --release`
+im Ordner des Moduls.
 
 ```basic
 IMPORT "score"

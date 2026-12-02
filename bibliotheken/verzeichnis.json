@@ -69,6 +69,30 @@
       "description": "behavior trees from a text file: sequences, selectors, decorators, actions of the program, tick by tick (a module of its own in Rust)",
       "stichworte": ["behavior", "behaviour", "verhalten", "verhaltensbaum", "behavior tree", "ki", "ai", "npc", "gegner", "enemy", "wache", "guard", "spiel", "game", "modul", "module"],
       "dhrt": ">= 2026.56"
+    },
+    {
+      "name": "gtk",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.57/drachenhauch-modul-gtk.zip",
+      "beschreibung": "Oberflächen mit GTK 3: Fenster, Widgets, Menüs, Glade/Cambalache, CSS, Dialoge des Systems; GTK selbst wird gebraucht, unter Windows neben dem Modul (eigenes Modul in Rust)",
+      "description": "user interfaces with GTK 3: windows, widgets, menus, Glade/Cambalache, CSS, system dialogs; needs GTK itself, under Windows next to the module (a module of its own in Rust)",
+      "stichworte": ["gtk", "gtk3", "gui", "oberfläche", "user interface", "fenster", "window", "widgets", "glade", "cambalache", "linux", "gnome", "modul", "module"],
+      "dhrt": ">= 2026.56"
+    },
+    {
+      "name": "gtk4",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.57/drachenhauch-modul-gtk4.zip",
+      "beschreibung": "Oberflächen mit GTK 4: Fenster, Widgets, Menüs als Modell, Cambalache, CSS, Dialoge ohne Warten; GTK selbst wird gebraucht, unter Windows neben dem Modul (eigenes Modul in Rust)",
+      "description": "user interfaces with GTK 4: windows, widgets, menus as a model, Cambalache, CSS, dialogs without waiting; needs GTK itself, under Windows next to the module (a module of its own in Rust)",
+      "stichworte": ["gtk", "gtk4", "gui", "oberfläche", "user interface", "fenster", "window", "widgets", "cambalache", "linux", "gnome", "modul", "module"],
+      "dhrt": ">= 2026.56"
+    },
+    {
+      "name": "score",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.57/drachenhauch-modul-score.zip",
+      "beschreibung": "Notensatz: Akkorde, Stimmen, Systeme, Wiederholungen, MusicXML; zurück als Zeichen, Linien und Ereignisse für die Wiedergabe (eigenes Modul in Rust)",
+      "description": "music engraving: chords, voices, staves, repeats, MusicXML; returned as glyphs, lines and events to play (a module of its own in Rust)",
+      "stichworte": ["score", "noten", "notes", "notensatz", "engraving", "musik", "music", "musicxml", "partitur", "sheet music", "akkord", "chord", "modul", "module"],
+      "dhrt": ">= 2026.56"
     }
   ]
 }

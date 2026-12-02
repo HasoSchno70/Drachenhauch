@@ -363,7 +363,7 @@ passt: 0 alt
 ' nennen eine andere Datei oder Adresse. Alle Woerter muessen passen.
 IMPORT "helfer.dh"
 DIM v AS STRING : v = REALPATH$(verzeichnisDatei)
-dlStarten(["paket", "suche", "--verzeichnis", v, "MENU"])
+dlStarten(["paket", "suche", "--verzeichnis", v, "PAUSE"])
 PRINT dlCode
 PRINT dlAus;
 dlStarten(["paket", "suche", "--verzeichnis", v, "spiel", "score"])
@@ -395,9 +395,9 @@ DHRT_PAKETVERZEICHNIS=neu.json
 menu  -- ein Titel- oder Pausenmenü
     dhrt paket hole github:HasoSchno70/Drachenhauch@v2026.55#bibliotheken/menu
 zwei woerter: 1 highscores
-alle: 9
+alle: 12
 als: TRUE TRUE
 grid: 1 TRUE
-nichts: 0 nichts gefunden zu 'gibtsnicht' (das Verzeichnis kennt 9 Pakete)
+nichts: 0 nichts gefunden zu 'gibtsnicht' (das Verzeichnis kennt 12 Pakete)
 schlecht: 1 TRUE
 umgebung: TRUE TRUE
