@@ -173,7 +173,7 @@ SUB midiSchreiben()
     DIM e AS ARRAY OF FLOAT = SCORE_EVENTS(stueck)
     DIM k AS INTEGER
     FOR k = 0 TO LEN(e) - 1 STEP 5
-        MIDI_FILE_ADD_NOTE(mf, 0, 0, INT(e[k + 2]), INT(e[k + 3]), e[k], e[k + 1])
+        MIDI_FILE_ADD_NOTE(mf, 0, 1, INT(e[k + 2]), INT(e[k + 3]), e[k], e[k + 1])
     NEXT
     MIDI_FILE_SAVE(mf, "stueck.mid")
     MIDI_FILE_FREE(mf)
