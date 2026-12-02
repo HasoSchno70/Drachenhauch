@@ -323,8 +323,8 @@ doku!(
         ("do braucht den Namen einer Aktion, nicht '{}'", "do needs the name of an action, not '{}'"),
         ("run braucht den Namen eines Baums, nicht '{}'", "run needs the name of a tree, not '{}'"),
         ("declare steht vor dem ersten Baum", "declare stands before the first tree"),
-        ("'{}' kenne ich nicht -- es gibt sequence, select, random, invert, always, repeat, retry, cooldown, timeout, check, do, wait, set, succeed, fail und run",
-         "'{}' is unknown -- there are sequence, select, random, invert, always, repeat, retry, cooldown, timeout, check, do, wait, set, succeed, fail and run"),
+        ("'{}' kenne ich nicht -- es gibt sequence, select, random, invert, always, repeat, retry, cooldown, timeout, check, require, do, wait, set, succeed, fail und run",
+         "'{}' is unknown -- there are sequence, select, random, invert, always, repeat, retry, cooldown, timeout, check, require, do, wait, set, succeed, fail and run"),
         ("diese Zeile ist anders eingerueckt als die Knoten ueber ihr", "this line is indented differently from the nodes above it"),
         ("{} braucht einen Knoten darunter (eingerueckt)", "{} needs a node below it (indented)"),
         ("unter {} steht nichts eingerueckt -- Kinder haben nur sequence, select, random und Dekoratoren",
@@ -366,7 +366,6 @@ doku!(
         ("nach dem Ausdruck steht noch {}", "after the expression there is still {}"),
         // Ticks
         ("dt muss eine Zahl >= 0 sein, nicht {}", "dt must be a number >= 0, not {}"),
-        ("check braucht BOOLEAN, nicht {}", "check needs BOOLEAN, not {}"),
         ("{} braucht eine Zahl (Sekunden), nicht {}", "{} needs a number (seconds), not {}"),
         ("{} braucht Sekunden >= 0, nicht {}", "{} needs seconds >= 0, not {}"),
         ("{} braucht mindestens 1, nicht {}", "{} needs at least 1, not {}"),

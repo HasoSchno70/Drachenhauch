@@ -160,6 +160,35 @@ zufall 10 success,success,success,success,success,success,success,success,,succe
 neu [] abstand,punkt,runden,sieht,ziel 13 ,,,,,,,,,,,,
 BEHAVIOR_TICK: das BEHAVIOR-Handle 1 wurde mit BEHAVIOR_FREE freigegeben
 
+=== require prueft einmal, check jeden tick
+' check ist in einer sequence ein Waechter: wird er falsch, bricht die
+' laufende Aktion dahinter ab. require gilt nur beim Beginn der sequence.
+IMPORT "helfer.dh"
+cargoBauen(BEHAVIOR_QUELLE, "behavior", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "behavior"
+DIM q AS STRING = !"declare offen = true\ntree r\n  sequence\n    require offen\n    do gehen\ntree c\n  sequence\n    check offen\n    do gehen\n"
+SUB probe(baum AS STRING)
+    DIM b AS BEHAVIOR = BEHAVIOR_NEW(q, baum)
+    PRINT baum; " "; BEHAVIOR_TICK(b, 0.1); " "; BEHAVIOR_ACTION$(b);
+    BEHAVIOR_SET(b, "offen", FALSE)
+    PRINT " | "; BEHAVIOR_TICK(b, 0.1); " "; BEHAVIOR_ACTION$(b); " ab["; BEHAVIOR_ABORTED$(b); "] "; JOIN$(BEHAVIOR_NODE_STATUS(b), ",")
+END SUB
+probe("r")
+probe("c")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST BEHAVIOR_QUELLE = "{sammlung}/../../../rust/module/behavior/Cargo.toml"
+--- erwartet
+0
+r running gehen | running gehen ab[] running,,running
+c running gehen | failure  ab[gehen] failure,failure,
+
 === fehler mit datei und zeile
 IMPORT "helfer.dh"
 cargoBauen(BEHAVIOR_QUELLE, "behavior", CWD$())
@@ -237,7 +266,7 @@ BEHAVIOR_NEW: kurz:2: den Baum b gibt es nicht
 BEHAVIOR_NEW: kurz:1: vor dem ersten Baum (tree name) steht nur declare ...
 BEHAVIOR_NEW: kurz:2: sequence braucht einen Knoten darunter (eingerueckt)
 BEHAVIOR_NEW: kurz:2: timeout braucht genau einen Knoten darunter, nicht 2
-BEHAVIOR_NEW: kurz:2: 'selekt' kenne ich nicht -- es gibt sequence, select, random, invert, always, repeat, retry, cooldown, timeout, check, do, wait, set, succeed, fail und run
+BEHAVIOR_NEW: kurz:2: 'selekt' kenne ich nicht -- es gibt sequence, select, random, invert, always, repeat, retry, cooldown, timeout, check, require, do, wait, set, succeed, fail und run
 BEHAVIOR_TICK: kurz:2: die Variable gold gibt es nicht
 BEHAVIOR_TICK: kurz:3: n ist INTEGER, nicht STRING
 BEHAVIOR_TICK: kurz:2: wait braucht Sekunden >= 0, nicht -1

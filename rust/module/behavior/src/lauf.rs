@@ -115,7 +115,7 @@ impl Umwelt for Sicht<'_> {
     fn wuerfel(&mut self, n: i64) -> i64 { (naechste_zahl(self.zufall) % n as u64) as i64 + 1 }
 }
 
-/// Ist der Knoten eine reine Bedingung (`check`, auch umgekehrt)? Solche
+/// Ist der Knoten ein Waechter (`check`, auch umgekehrt)? Solche
 /// fragt eine `sequence` als Waechter jeden Tick neu.
 fn rein(b: &Baum, id: usize) -> bool {
     match &b.knoten[id].art {
@@ -433,10 +433,13 @@ impl Instanz {
                 }
             }
             Art::Lauf(_) => self.lauf(b, k.kinder[0])?,
-            Art::Pruefe(a) => match self.rechne(b, id, a)? {
+            Art::Pruefe(a) | Art::Fordere(a) => match self.rechne(b, id, a)? {
                 W::Bool(true) => St::Erfolg,
                 W::Bool(false) => St::Fehl,
-                w => return Err(self.fehler(b, id, format!("check braucht BOOLEAN, nicht {}", w.art()))),
+                w => {
+                    let wort = if matches!(k.art, Art::Pruefe(_)) { "check" } else { "require" };
+                    return Err(self.fehler(b, id, format!("{} braucht BOOLEAN, nicht {}", wort, w.art())));
+                }
             },
             Art::Setze { name, wert } => {
                 let w = self.rechne(b, id, wert)?;
@@ -559,6 +562,17 @@ tree wache\n  select\n    sequence\n      check sieht\n      do verfolgen\n    s
         assert_eq!(w.knoten_status(), ["running", "success", "", "success", "failure", "running"]);
         w.setzen("a", W::Bool(false)).unwrap();
         assert_eq!(t(&mut w, 0.1), s("failure", "", "zwei"));
+        // require gilt nur beim Erreichen: die Aktion laeuft weiter.
+        let mut w = inst("declare a = true\ntree x\n  sequence\n    require a\n    do eins\n");
+        assert_eq!(t(&mut w, 0.1), s("running", "eins", ""));
+        w.setzen("a", W::Bool(false)).unwrap();
+        assert_eq!(t(&mut w, 0.1), s("running", "eins", ""));
+        assert_eq!(w.knoten_status(), ["running", "", "running"]);
+        w.melden(true).unwrap();
+        assert_eq!(t(&mut w, 0.1), s("success", "", ""));
+        assert_eq!(t(&mut w, 0.1), s("failure", "", ""));
+        let mut w = inst("tree x\n  require 2\n");
+        assert_eq!(w.ticken(0.0), Err("t:2: require braucht BOOLEAN, nicht INTEGER".into()));
     }
 
     #[test]

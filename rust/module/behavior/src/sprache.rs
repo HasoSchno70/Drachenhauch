@@ -40,8 +40,11 @@ pub enum Art {
     Frist(A),
     /// `run baum` (Name klein); das eine Kind ist die Kopie des Baums.
     Lauf(String),
-    /// `check ausdruck`
+    /// `check ausdruck`: ein Waechter -- eine `sequence`, die weiterlaeuft,
+    /// fragt ihn jeden Tick neu.
     Pruefe(A),
+    /// `require ausdruck`: gilt nur beim Erreichen, kein Waechter.
+    Fordere(A),
     /// `do name args`
     Tue { name: String, args: Vec<Teil> },
     /// `wait s`
@@ -194,7 +197,7 @@ fn zuweisung(rest: &str, wort: &str) -> Result<(String, A), String> {
     Ok((name.to_string(), uebersetzen(wert)?))
 }
 
-const WOERTER: &str = "sequence, select, random, invert, always, repeat, retry, cooldown, timeout, check, do, wait, set, succeed, fail und run";
+const WOERTER: &str = "sequence, select, random, invert, always, repeat, retry, cooldown, timeout, check, require, do, wait, set, succeed, fail und run";
 
 /// Die Art eines Knotens aus seiner Zeile.
 fn art(z: &Z) -> Result<Art, String> {
@@ -215,6 +218,7 @@ fn art(z: &Z) -> Result<Art, String> {
         "timeout" => Ok(Art::Frist(uebersetzen(&z.rest)?)),
         "wait" => Ok(Art::Warte(uebersetzen(&z.rest)?)),
         "check" => Ok(Art::Pruefe(uebersetzen(&z.rest)?)),
+        "require" => Ok(Art::Fordere(uebersetzen(&z.rest)?)),
         "do" => {
             let (name, args) = match z.rest.find(char::is_whitespace) {
                 Some(p) => (&z.rest[..p], z.rest[p..].trim()),
