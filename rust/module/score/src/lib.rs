@@ -248,8 +248,10 @@ fn note_voice(r: &mut Ruf) -> Result<(), Fehler> {
 
 fn note_staff(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
-    let (v, _, _) = element(r, p, 1)?;
-    r.gib_ganz((v / modell::MAX_STIMMEN + 1) as i64);
+    let (v, k, _) = element(r, p, 1)?;
+    // das System, in dem die Note steht (`cross=`: ein anderes als das ihrer Stimme)
+    let s = p.stueck.stimmen[v][k].kreuz.unwrap_or(v / modell::MAX_STIMMEN);
+    r.gib_ganz((s + 1) as i64);
     Ok(())
 }
 
@@ -487,7 +489,7 @@ doku!(
         ("SCORE_NOTE_BEATS", "die Dauer eines Elements in Vierteln", "the duration of an element in quarter beats"),
         ("SCORE_NOTE_PITCHES", "die MIDI-Toene eines Elements (leer: Pause)", "the MIDI pitches of an element (empty: rest)"),
         ("SCORE_NOTE_VOICE", "die Stimme eines Elements (1 bis 4)", "the voice of an element (1 to 4)"),
-        ("SCORE_NOTE_STAFF", "das System eines Elements (1 bis 4)", "the staff of an element (1 to 4)"),
+        ("SCORE_NOTE_STAFF", "das System, in dem ein Element steht (1 bis 4; mit cross= ein anderes als das seiner Stimme)", "the staff an element stands in (1 to 4; with cross= another than its voice's)"),
         ("SCORE_NOTE_RECT", "x, y, Breite, Hoehe eines Elements im Satz", "x, y, width, height of an element in the layout"),
         ("SCORE_NOTE_SET_PITCHES", "neue MIDI-Toene fuer ein Element (leer: Pause); Dauer bleibt", "new MIDI pitches for an element (empty: rest); the duration stays"),
         ("SCORE_FREE", "das Handle freigeben", "free the handle"),

@@ -174,7 +174,7 @@ SCORE_COUNT: das SCORE-Handle 0 wurde mit SCORE_FREE freigegeben
 ' eines dichten Akkords in Spalten nebeneinander, gebundene Akkordtoene
 ' klingen als ein Ton. MusicXML: speichern und laden (auch .mxl) ergibt
 ' denselben Notentext; eine Datei, wie sie andere Programme schreiben
-' (zwei Teile, zweite Stimme, Auftakt, Gnadennote), liest Teil fuer Teil.
+' (zwei Teile, zweite Stimme, Auftakt, Vorschlagsnote), liest Teil fuer Teil.
 IMPORT "helfer.dh"
 cargoBauen(SCORE_QUELLE, "score", CWD$())
 dlStarten(["main.dh"])
@@ -309,7 +309,7 @@ toene 62@0.0:1.0 66@0.0:1.0 69@0.0:1.0 61@1.0:3.0 64@1.0:2.0 67@1.0:2.0 69@1.0:2
 musicxml <?xml TRUE TRUE
 zurueck TRUE TRUE TRUE TRUE
 teile Klavier, Flöte
-time=2/4 key=F clef=treble tempo=72 / voice=1 / c5/8 r/4. | !p <f4~ a4>/4 f4/8 b4/8 | / voice=2 / s/2 | c3/2 | / 
+time=2/4 key=F clef=treble tempo=72 / voice=1 / c5/8 r/4. | !p {grace g4/8 } <f4~ a4>/4 f4/8 b4/8 | / voice=2 / s/2 | c3/2 | / 
 time=4/4 key=C clef=bass tempo=120 / eb3/2 / 
 SCORE_LOAD: MusicXML hat 2 Teile (part), keinen mit der Nummer 2
 triole time=4/4 key=C clef=treble tempo=120 / {3:2 c4/8 } / 
@@ -579,6 +579,102 @@ SCORE_SET_STAFF: System 5 -- erwartet 1 bis 4
 SCORE_NOTE_BEATS: index 9 -- erwartet 0 bis 3
 SCORE_NEW: 'time=' in Takt 1: der Takt hat erst 1 von 4 Vierteln
 SCORE_NEW: 'c4/4)': ')' ohne '(' davor
+
+=== schluesselwechsel, vorschlaege, balken ueber zwei systeme, verschachtelte boegen und spruenge
+' Stufe 2d: ein Schluesselwechsel mitten im Stueck (der Bassschluessel
+' klein vor der Note, im Text clef=bass), Vorschlagsnoten (vor der Note
+' gespielt, im Satz ein Durchstrich), Noten im anderen System (cross=2,
+' SCORE_NOTE_STAFF sagt, wo sie stehen), zwei Boegen ineinander (zweimal
+' 32 Dreiecke), D.C. al Fine und D.S. al Coda im Klang und als Woerter
+' (Schrift 2, SCORE_WORDS), der Rundweg ueber MusicXML und die Fehler.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+FUNCTION gesetzt(text AS STRING) AS SCORE
+    DIM s AS SCORE = SCORE_NEW(text)
+    SCORE_LAYOUT(s, 60)
+    RETURN s
+END FUNCTION
+' Wie oft ein Zeichen einer Schrift im Satz steht.
+FUNCTION zeichen(s AS SCORE, code AS INTEGER, schrift AS INTEGER) AS INTEGER
+    DIM g AS ARRAY OF FLOAT = SCORE_GLYPHS(s)
+    DIM n AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(g) - 1 STEP 5
+        IF (code < 0 OR INT(g[i]) = code) AND g[i + 4] = schrift THEN n = n + 1
+    NEXT
+    RETURN n
+END FUNCTION
+' Die Toene der Ereignisse, wie sie erklingen (Ton@Schlag).
+FUNCTION toene$(s AS SCORE) AS STRING
+    DIM ev AS ARRAY OF FLOAT = SCORE_EVENTS(s)
+    DIM teile AS ARRAY OF STRING = []
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(ev) - 1 STEP 5
+        ARRAY_PUSH(teile, STR$(INT(ev[i + 2])) + "@" + FORMAT$(ev[i], "%.2f"))
+    NEXT
+    RETURN JOIN$(teile, " ")
+END FUNCTION
+
+DIM k AS SCORE = gesetzt("c4/4 d clef=bass e3 f | g3/1 |")
+PRINT "schluessel "; zeichen(k, &H1D11E, 0); " "; zeichen(k, &H1D122, 0); " "; INSTR(SCORE_TEXT$(k), "d4/4 clef=bass e3/4") >= 0
+
+DIM v AS SCORE = gesetzt("{grace d5/16 e} f5/4 {grace/ c5/8} d5/2.")
+PRINT "vorschlag "; SCORE_COUNT(v); " "; toene$(v)
+PRINT "durchstrich "; (LEN(SCORE_LINES(gesetzt("{grace/ c5/8} d5/1"))) - LEN(SCORE_LINES(gesetzt("{grace c5/8} d5/1")))) \ 5
+
+DIM x AS SCORE = gesetzt("time=2/4 c5/8 cross=2 c3 e3 cross=1 g4 | c5/2 | staff=2 clef=bass R | c3/2 |")
+PRINT "kreuz "; SCORE_NOTE_STAFF(x, 0); SCORE_NOTE_STAFF(x, 1); SCORE_NOTE_STAFF(x, 2); SCORE_NOTE_STAFF(x, 3); " "; SCORE_NOTE_VOICE(x, 1); " "; SCORE_STAFF_COUNT(x)
+
+PRINT "boegen "; LEN(SCORE_SHAPES(gesetzt("time=3/4 c5/4(( d) e)"))) \ 6; " "; LEN(SCORE_SHAPES(gesetzt("time=3/4 c5/4( d)( e)"))) \ 6
+
+DIM f AS SCORE = gesetzt("time=1/4 c4/4 | d fine | e | f dc |")
+PRINT "fine "; toene$(f); " "; FORMAT$(SCORE_BEATS(f), "%.1f"); " "; JOIN$(SCORE_WORDS(f), "+"); " "; zeichen(f, -1, 2)
+DIM d AS SCORE = gesetzt("time=1/4 c4/4 | segno d | e tocoda | f ds | coda g |")
+PRINT "coda "; toene$(d); " "; JOIN$(SCORE_WORDS(d), "+"); " "; zeichen(d, &H1D10B, 0); " "; zeichen(d, &H1D10C, 0)
+
+SCORE_SAVE(SCORE_NEW("time=2/4 c5/8(( {grace/ d5/16} b4) clef=alto a g | segno g/2) ds | staff=2 clef=bass c4/8 cross=1 g4 cross=2 e3 c | c3/2 |"), "a.musicxml")
+DIM y AS SCORE = SCORE_LOAD("a.musicxml")
+DIM z AS SCORE = SCORE_NEW("time=2/4 c5/8(( {grace/ d5/16} b4) clef=alto a g | segno g/2) ds | staff=2 clef=bass c4/8 cross=1 g4 cross=2 e3 c | c3/2 |")
+PRINT "musicxml "; SCORE_TEXT$(y) = SCORE_TEXT$(z); " "; toene$(y) = toene$(z)
+
+TRY
+    DIM t AS SCORE = SCORE_NEW("time=1/4 c4/4 | d ds |")
+CATCH err
+    PRINT err
+END TRY
+TRY
+    DIM t AS SCORE = SCORE_NEW("c4/4((((( d")
+CATCH err
+    PRINT err
+END TRY
+TRY
+    DIM t AS SCORE = SCORE_NEW("{grace c4/8 d4/4")
+CATCH err
+    PRINT err
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+schluessel 1 1 TRUE
+vorschlag 2 74@0.00 76@0.25 77@0.50 72@1.00 74@1.12
+durchstrich 1
+kreuz 1221 1 2
+boegen 64 64
+fine 60@0.00 62@1.00 64@2.00 65@3.00 60@4.00 62@5.00 6.0 Fine+D.C. al Fine 2
+coda 60@0.00 62@1.00 64@2.00 65@3.00 62@4.00 64@5.00 67@6.00 To Coda+D.S. al Coda 1 2
+musicxml TRUE TRUE
+SCORE_NEW: 'ds' ohne 'segno' davor -- D.S. springt zum Segno
+SCORE_NEW: 'c4/4(((((': mehr als 4 Legatoboegen ineinander
+SCORE_NEW: ein Vorschlag ist nicht geschlossen -- es fehlt '}'
 
 === das beispiel setzt ein stueck und spielt es ab
 ' examples/notensatz: das Modul baut `--- vorher` nach pakete/score/ im
