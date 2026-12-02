@@ -163,7 +163,11 @@ PRINT COUNTER_APPLY(c, FUNCTION(x) x * 2)
   Ereignis `lost` mit der Zahl. Kein Drachenhauch-Code läuft im Faden des
   Moduls. Wartet das Programm in `FLIP` auf eine Eingabe
   (`WINDOW_WAIT_EVENTS`), weckt jedes Ereignis es -- es sieht das Ereignis
-  im nächsten Bild, nicht erst nach der Frist.
+  im nächsten Bild, nicht erst nach der Frist. `m.wecken()` (eine Meldung
+  mit leerer Art, ab dhrt 2026.57) weckt nur und legt nichts ab: für ein
+  Modul, dessen Arbeit erst der nächste eigene Befehl im Faden des
+  Programms abholt (die Module `gtk` und `gtk4` wecken so, wenn GLib
+  etwas zu tun hat).
 * **Rückrufe** gehen nur, während der eigene Befehl läuft, und in seinem
   Faden. Ein Befehl mit `FUNCREF`-Parameter läuft nie als Maschinencode --
   der Rückruf sieht die Globalen so, wie das Programm sie gerade hat. Ein

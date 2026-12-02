@@ -93,7 +93,8 @@ trägt), und die Punkte 3 bis 5 der Reihenfolge (Punkt 2 ist seit
   nicht festgelegt. Die Probe umgeht alle drei (Kennwörter statt Funktionen
   je Signal, Signale im Rückruf werden angestellt). Dazu zwei Lücken der
   Laufzeit: `melden` weckt `WINDOW_WAIT_EVENTS` nicht, und `--export` nimmt
-  die GTK-Laufzeit nicht mit.
+  die GTK-Laufzeit nicht mit (beide gebaut 2026-12-02, dazu der GLib-Wecker
+  im Modul: [Stufe 3](#stufe-3-gebaut-der-glib-wecker)).
 - **Das Schwierige ist die Verteilung unter Windows**: GTK braucht dort
   45 DLLs mit 29,4 MB (gemessen), dazu Sinnbilder und Bildlader, und es gibt
   keinen fertigen GTK-3-Bau zum Mitgeben.
@@ -202,8 +203,8 @@ Laufzeit war ohne Grafik).
   `ereignis_ablegen` weckt den Leerlauf (`glfwPostEmptyEvent`) -- gebaut
   2026-12-02, hilft aber nur Modulen mit eigenem Faden: GTK läuft im
   Faden des Programms und meldet erst, wenn `GTK_ITERATE` nach `FLIP`
-  dran ist. Für GTK neben `WINDOW_WAIT_EVENTS` bleibt es dabei, die Frist
-  kurz zu halten (0,05 s); siehe [Stufe 2 gebaut](#stufe-2-gebaut-laufzeit).
+  dran ist. Dafür kam der GLib-Wecker im Modul; siehe
+  [Stufe 3 gebaut](#stufe-3-gebaut-der-glib-wecker).
 - **macOS** ist offen: Cocoa will GTK im Hauptfaden, und raylib/GLFW
   beanspruchen dieselbe `NSApplication`. Ein reines GTK-Programm geht dort
   wahrscheinlich, GTK neben `SCREEN` vielleicht nicht. Vor Stufe 1 auf einem
@@ -433,9 +434,8 @@ nicht, wandert nur dann in die gui, wenn es auch ohne GTK gebraucht wird.
   Windows wecken die Nachrichten der GTK-Fenster GLFW vermutlich selbst
   (dieselbe Warteschlange des Fadens, nicht gemessen); Zeitgeber
   (`GTK_TIMEOUT`) und unter Linux jede Eingabe an GTK warten bis zur Frist.
-  Abhilfe später im Modul: ein Faden, der die Quellen von GLib abfragt
-  (`g_main_context_query` im Hauptfaden nach jedem `GTK_ITERATE`, `poll`
-  bzw. `WaitForMultipleObjects` im Faden) und dann meldet.
+  Abhilfe im Modul: der GLib-Wecker, siehe
+  [Stufe 3 gebaut](#stufe-3-gebaut-der-glib-wecker).
 - **Beilagen.** Die `paket.json` neben der Bibliothek (oder eine Stufe
   höher, wenn die Bibliothek im Unterordner ihres Systems liegt) nennt
   `"beilagen"`; `--export` legt sie unter demselben Namen neben die Exe
@@ -452,6 +452,39 @@ nicht, wandert nur dann in die gui, wenn es auch ohne GTK gebraucht wird.
 - Von Hand unter Windows: Paket mit `gtk4.dll` in `windows-x86_64/` und
   dem `bin` von gvsbuild in `gtk4/gtk4/bin` -- `GTK4_INIT()` findet es ohne
   `DHRT_GTK4_PATH`, `--export` nimmt 845 MB mit, die Exe läuft.
+
+## Stufe 3 gebaut: der GLib-Wecker
+
+2026-12-02, in `gtk` und `gtk4` dieselbe Datei `src/wecker.rs`:
+
+- **Laufzeit:** `melden` mit leerer Art legt nichts ab und weckt nur
+  (`nachgeladen::ereignis_ablegen`, ab 2026.57); in der Crate
+  `Melder::wecken()`. Eine ältere Laufzeit legte ein Ereignis mit leerer
+  Art ab -- harmlos, aber sichtbar.
+- **Modul:** nach jedem `GTK_ITERATE` (nicht in `GTK_MAIN`, dort wartet
+  GLib selbst) ein voller Durchgang `g_main_context_prepare`/`query`/
+  `check`/`dispatch` ohne Warten: `query` sagt, auf welche Dateien bzw.
+  Handles GLib wartet und wann der nächste Zeitgeber fällig ist; was nach
+  der Uhr schon dran ist, läuft gleich. Das geht als Auftrag an einen
+  eigenen Faden, der darauf wartet (`poll` samt einer Pipe als Störer bzw.
+  `WaitForMultipleObjects` samt einem Ereignis; das Handle der
+  Fensternachrichten `G_WIN32_MSG_HANDLE` lässt er aus -- auf die wartet
+  GLFW selbst, und aus einem fremden Faden geht es nicht) und einmal weckt.
+  Dann wartet er auf den nächsten Auftrag; ein neuer stört das Warten.
+  Der Faden liest nichts und ruft nichts von GTK.
+- **Gemessen** (`GTK_TIMEOUT(400)` neben `WINDOW_WAIT_EVENTS(4)`): unter
+  Linux (WSL, xvfb) mit Wecker nach 402 ms, ohne nach 4,4 s, für GTK 3
+  und 4; unter Windows mit GTK 4 nach 401 ms, ohne bis zur Frist. GTK 3
+  unter Windows weckt den Faden selbst im Takt der Schreibmarke (530 ms:
+  die System-Schreibmarke der Eingabemethode schickt Nachrichten) -- dort
+  kam der Zeitgeber auch ohne Wecker mal nach 404, mal nach 1199 ms; der
+  Fall ist dort ausgelassen. Ein ruhiges GTK lässt `FLIP` warten (1–4
+  Bilder in 1,5 s).
+- **Prüfungen:** `modul_gtk.dhtest`/`modul_gtk4.dhtest`, „ein zeitgeber
+  von gtk weckt das warten von flip“ (Gegenproben: `nachstellen` leer →
+  `schnell FALSE`; ein Faden, der ständig weckt → `ruhig FALSE`), dazu
+  „der wecker ist in gtk und gtk4 dieselbe datei“. Die CI hat unter Linux
+  keine Grafik und überspringt; gemessen wird unter Windows und in der WSL.
 
 ## Ausprobieren
 
@@ -483,8 +516,6 @@ Gruesse: 2
 ## Offen
 
 - GTK 4: Stufe 1 gebaut, siehe [entwurf-modul-gtk4.md](entwurf-modul-gtk4.md).
-- GTK neben `WINDOW_WAIT_EVENTS`: ein Faden im Modul, der GLib abfragt und
-  meldet (siehe [Stufe 2 gebaut](#stufe-2-gebaut-laufzeit)).
 - Woher die Windows-Laufzeit kommt (MSYS2 im Workflow oder gvsbuild) und
   ob sie überhaupt als Paket angeboten wird -- eine Entscheidung des
   Projekts, weil damit Lizenzpflichten für fremde Bibliotheken kommen.

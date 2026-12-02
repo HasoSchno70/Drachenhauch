@@ -302,5 +302,3 @@ Beispiele `examples/225_gtk4_modul.dh` (ersetzt die Probe) und
 - Ob die Windows-Laufzeit als Paket kommt, und für welches der beiden
   Module (die Beilage ist vorbereitet: ein ZIP mit `gtk4/gtk4/bin/` neben
   der `paket.json`).
-- GTK neben `WINDOW_WAIT_EVENTS`: GTK meldet erst nach `FLIP`; ein Faden im
-  Modul, der GLib abfragt, wie im Entwurf von `gtk` beschrieben.
