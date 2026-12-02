@@ -203,8 +203,9 @@ Die Probe lud alle Funktionen beim Start; fehlte eine (GTK vor 4.10), sagte
 ## Was der Schnittstelle fehlt
 
 Dieselben Punkte wie beim Modul `gtk` (FUNCREF halten, Handles als Werte,
-verschachtelte Rückrufe, `melden` weckt `WINDOW_WAIT_EVENTS` nicht,
-Beilagen für `--export`). Die Dialoge ohne Warten machen einen davon
+verschachtelte Rückrufe; `melden` weckt `WINDOW_WAIT_EVENTS` und die
+Beilagen für `--export` sind seit 2026-12-02 gebaut, siehe
+[entwurf-modul-gtk.md](entwurf-modul-gtk.md#stufe-2-gebaut-laufzeit)). Die Dialoge ohne Warten machen einen davon
 dringlicher: eine Antwort trägt einen Wert, aber ein Ereignis nur zwei
 Texte (Art, Daten) und der Rückruf nur, was das Modul ihm gibt -- darum
 liegt die Antwort in `GTK4_RESULT$`. Ein Rückruf mit einem dritten Argument
@@ -236,7 +237,9 @@ von jedem Handler drei Parameter.
 2. **Windows-Laufzeit für `gtk4`** als Paket aus dem gvsbuild-ZIP (eine
    Entscheidung des Projekts wegen der Lizenzpflichten).
 3. Danach gemeinsam für beide: Schnittstelle 3 (Funktionen halten, Handles
-   als Werte), `melden` weckt den Leerlauf, Beilagen für `--export`.
+   als Werte), `melden` weckt den Leerlauf, Beilagen für `--export` (die
+   beiden letzten gebaut 2026-12-02: `gtk4` nennt `gtk4` als Beilage und
+   sucht den Ordner auch neben der `paket.json`).
 
 ## Stufe 1 gebaut
 
@@ -297,4 +300,7 @@ Beispiele `examples/225_gtk4_modul.dh` (ersetzt die Probe) und
 - Echte Tastenkürzel der Menüs (die Probe löst die Aktionen nur aus dem
   Programm aus).
 - Ob die Windows-Laufzeit als Paket kommt, und für welches der beiden
-  Module.
+  Module (die Beilage ist vorbereitet: ein ZIP mit `gtk4/gtk4/bin/` neben
+  der `paket.json`).
+- GTK neben `WINDOW_WAIT_EVENTS`: GTK meldet erst nach `FLIP`; ein Faden im
+  Modul, der GLib abfragt, wie im Entwurf von `gtk` beschrieben.

@@ -31,7 +31,8 @@ GTK4_MAIN(beiSignal)         ' closing the last window ends it
 macOS: `brew install gtk4` (not tried yet / noch nicht ausprobiert).
 Windows: the `bin` folder of a GTK 4 build -- the ready-made ZIP of
 [gvsbuild](https://github.com/wingtk/gvsbuild) -- next to the module in
-`gtk4/bin/`, or named by `GTK4_INIT(path)` or `DHRT_GTK4_PATH`. Without
+`gtk4/bin/` (in a package also next to `paket.json`, which names the folder
+as a supplement that `dhrt --export` takes along), or named by `GTK4_INIT(path)` or `DHRT_GTK4_PATH`. Without
 GTK, `GTK4_INIT` says so in one sentence; without a display it returns
 FALSE. Functions from GTK 4.10 on are optional: an older GTK runs
 everything but the dialogs, which name the version they need.

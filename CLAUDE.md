@@ -32,7 +32,7 @@ rust/drachenhauch_modul/     # Schnittstelle eigener Module (C-ABI, Makros, Beis
 rust/module/qr/              # das Modul qr (eigenes Modul, baut release.yml ueber modul.yml)
 rust/module/gtk/             # das Modul gtk (GTK 3, zur Laufzeit geladen; Entwurf docs/intern/entwurf-modul-gtk.md)
 rust/module/gtk4/            # das Modul gtk4 (GTK 4, zur Laufzeit geladen; Entwurf docs/intern/entwurf-modul-gtk4.md)
-rust/module/score/           # Notensatz (eigenes Modul: Akkorde, Stimmen, Triolen, MusicXML; Beispiel examples/notensatz/)
+rust/module/score/           # Notensatz (eigenes Modul: Akkorde, Stimmen, Systeme, Wiederholungen, MusicXML; Beispiel examples/notensatz/)
 rust/build_runtime.py        # Bau der Runtime (Python 3, nur Standardbibliothek)
 rust/build_wasm.py           # Bau fuer den Browser (dito)
 daten/                       # builtin_index/docs/prosa.json, meldungen.en.txt (eingebettet), bilder/, schriften/
@@ -130,7 +130,11 @@ deutsch und englisch. **Eigene Module ohne Bau** (`nachgeladen.rs`, Crate
 Index sind eingefroren -- wer eine neue Stelle baut, die den Index fragt
 (Arity, Parameter, Handle-Arten, Typen), fragt `nachgeladen` mit, sonst
 kennt sie die Befehle eigener Module nicht. Die Schnittstelle (`ABI` 1)
-fällt unter `docs/stabilitaet.md`.
+fällt unter `docs/stabilitaet.md`. Braucht ein Modul Dateien neben sich
+(die GTK-Laufzeit), nennt seine `paket.json` sie unter `"beilagen"` --
+`--export` nimmt sie mit; das Modul sucht sie neben sich und, im
+Unterordner seines Systems, eine Stufe höher. Ein Ereignis (`melden`)
+weckt `WINDOW_WAIT_EVENTS` (`leerlauf::wecken`).
 Rechenkerne als eigene Module mit Rust-`#[test]`s, ohne
 Fenster pruefbar (Beispiele: `farbraum.rs`, `kalender.rs`, `leinwand.rs`,
 `schnitt.rs`, `midifile.rs`).

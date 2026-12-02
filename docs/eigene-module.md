@@ -161,7 +161,9 @@ PRINT COUNTER_APPLY(c, FUNCTION(x) x * 2)
 * **Ereignisse:** Die Warteschlange hält je Modul 10 000; läuft sie über,
   fällt das älteste weg, und `MODULE_EVENT_NEXT` liefert zuerst ein
   Ereignis `lost` mit der Zahl. Kein Drachenhauch-Code läuft im Faden des
-  Moduls.
+  Moduls. Wartet das Programm in `FLIP` auf eine Eingabe
+  (`WINDOW_WAIT_EVENTS`), weckt jedes Ereignis es -- es sieht das Ereignis
+  im nächsten Bild, nicht erst nach der Frist.
 * **Rückrufe** gehen nur, während der eigene Befehl läuft, und in seinem
   Faden. Ein Befehl mit `FUNCREF`-Parameter läuft nie als Maschinencode --
   der Rückruf sieht die Globalen so, wie das Programm sie gerade hat. Ein
@@ -200,6 +202,30 @@ Ein Ordner gleichen Namens neben dem Programm (das Cargo-Projekt
 genauso. `dhrt --export` legt die Bibliothek neben die Exe, und eine
 `.dhc` nennt ihre Module und lädt sie vor dem Lauf (neben der Laufzeit oder
 im Arbeitsordner).
+
+## Beilagen
+
+Braucht ein Modul Dateien neben sich -- eine fremde Laufzeit wie GTK,
+Daten, Lizenztexte --, nennt die `paket.json` sie unter `"beilagen"`:
+
+```json
+{
+  "name": "gtk4",
+  "dhrt": ">= 2026.56",
+  "beilagen": ["gtk4", "LIZENZEN.txt"]
+}
+```
+
+Die `paket.json` liegt neben der Bibliothek oder, wenn die Bibliothek im
+Unterordner ihres Systems steckt, eine Stufe höher. Jede Beilage wird erst
+neben der Bibliothek gesucht, dann neben der `paket.json`. `dhrt --export`
+legt sie unter demselben Namen neben die Exe, wo auch die Bibliothek
+landet; fehlt eine, ist das ein Hinweis (der Zielrechner muss sie dann
+selbst haben). Eine Beilage ist ein Weg nach unten -- kein absoluter Pfad,
+kein `..`. Wo das Modul sie zur Laufzeit sucht, entscheidet es selbst
+(den eigenen Ordner liefern `GetModuleHandleExW` bzw. `dladdr`); damit
+Entwicklung und Export gleich laufen, sucht es neben sich und, im
+Unterordner seines Systems, eine Stufe höher.
 
 ## Als Paket für alle Systeme
 
@@ -253,8 +279,8 @@ Meldungsdialog und die Dateiwahl des Systems, jede Eigenschaft von GTK
 jedes eine Funktion des Programms, `GTK_ITERATE` macht sie zu Ereignissen
 für die eigene Schleife (auch neben `SCREEN`). Das Modul lädt GTK erst beim
 Start -- unter Linux hat das System es, unter macOS Homebrew, unter Windows
-liegt es in einem Ordner neben dem Modul (`gtk3/bin`) oder in
-`DHRT_GTK_PATH`. Beispiele: `examples/223_gtk_modul.dh`,
+liegt es in einem Ordner neben dem Modul (`gtk3/bin`, die Beilage, die
+`--export` mitnimmt) oder in `DHRT_GTK_PATH`. Beispiele: `examples/223_gtk_modul.dh`,
 `examples/224_gtk_notizen.dh`; wofür sich GTK neben der eigenen gui lohnt,
 steht im [Entwurf](intern/entwurf-modul-gtk.md).
 
@@ -285,7 +311,8 @@ Oberflächen aus Cambalache laden mit ihren Signalen. Neben `SCREEN` stellt
 das Modul den OpenGL-Kontext von raylib nach jedem GTK-Befehl wieder her.
 Unter Linux heißt das Paket `libgtk-4-1` (die Dialoge brauchen GTK 4.10),
 unter Windows nimmt das Modul den Ordner `bin` eines GTK-4-Baus von
-gvsbuild (`gtk4/bin` neben dem Modul oder `DHRT_GTK4_PATH`). Beispiele:
+gvsbuild (`gtk4/bin` neben dem Modul, die Beilage, oder `DHRT_GTK4_PATH`).
+Beispiele:
 `examples/225_gtk4_modul.dh`, `examples/226_gtk4_notizen.dh`; Messungen
 und die Abwägung gegen GTK 3 im [Entwurf](intern/entwurf-modul-gtk4.md).
 
@@ -352,15 +379,18 @@ hängt es als `drachenhauch-modul-behavior.zip` an ihr Release.
 
 Ein Notensatz in
 [`rust/module/score`](../rust/module/score/README.md): ein Stück als
-Notentext mit Akkorden, Triolen und bis zu vier Stimmen (`SCORE_NEW`,
-`SCORE_ADD`, `SCORE_VOICE`), aus MusicXML
-(`SCORE_LOAD`, auch `.mxl`) oder Ton für Ton (`SCORE_ADD_NOTE`,
+Notentext mit Akkorden, Triolen, Artikulation, Legatobögen, Takt- und
+Tonartwechseln, Wiederholungen und bis zu vier Systemen zu je vier Stimmen
+(`SCORE_NEW`, `SCORE_ADD`, `SCORE_SET_STAFF`, `SCORE_SET_VOICE`), aus
+MusicXML (`SCORE_LOAD`, auch `.mxl`) oder Ton für Ton (`SCORE_ADD_NOTE`,
 `SCORE_ADD_CHORD`),
 gesetzt nach den Regeln des Notenstichs (`SCORE_LAYOUT`) und zurück als
 Zeichen der eingebauten Notenschrift, Linien und Dreiecke
 (`SCORE_GLYPHS`, `SCORE_LINES`, `SCORE_SHAPES`), dazu die Ereignisse zum
 Abspielen (`SCORE_EVENTS`); `SCORE_SAVE` schreibt MusicXML für MuseScore
-und andere Programme. Das Modul rechnet, das Programm zeichnet und
+und andere Programme. Ein Editor fragt, welche Note an einer Stelle des
+Satzes steht, und ändert ihre Töne (`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`,
+`SCORE_NOTE_SET_PITCHES`). Das Modul rechnet, das Programm zeichnet und
 spielt -- wie, zeigt
 [`examples/notensatz/main.dh`](../examples/notensatz/main.dh). Noch ohne
 Paket im Release: `cargo build --release` im Ordner des Moduls.

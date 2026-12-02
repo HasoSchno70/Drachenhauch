@@ -162,6 +162,9 @@ PRINT COUNTER_APPLY(c, FUNCTION(x) x * 2)
 * **Events:** the queue holds 10,000 per module; if it overflows, the
   oldest one is dropped, and `MODULE_EVENT_NEXT` first returns an event
   `lost` with the number. No Drachenhauch code runs in the module's thread.
+  If the program waits for input in `FLIP` (`WINDOW_WAIT_EVENTS`), every
+  event wakes it -- it sees the event in the next frame, not only after
+  the timeout.
 * **Callbacks** only work while your own command runs, and in its thread.
   A command with a `FUNCREF` parameter never runs as machine code -- the
   callback sees the globals as the program has them right now. An error in
@@ -200,6 +203,30 @@ A folder of the same name next to the program (the Cargo project
 IMPORT in the same way. `dhrt --export` puts the library next to the exe,
 and a `.dhc` names its modules and loads them before the run (next to the
 runtime or in the working folder).
+
+## Supplements
+
+If a module needs files next to itself -- a foreign runtime such as GTK,
+data, licence texts --, its `paket.json` names them under `"beilagen"`:
+
+```json
+{
+  "name": "gtk4",
+  "dhrt": ">= 2026.56",
+  "beilagen": ["gtk4", "LIZENZEN.txt"]
+}
+```
+
+The `paket.json` lies next to the library or, if the library sits in the
+subfolder of its system, one level up. Each supplement is looked for next
+to the library first, then next to the `paket.json`. `dhrt --export` puts
+it under the same name next to the exe, where the library goes too; a
+missing one is a note (the target computer then has to have it itself). A
+supplement is a path downwards -- no absolute path, no `..`. Where the
+module looks for it at run time is its own decision (its own folder comes
+from `GetModuleHandleExW` or `dladdr`); so that development and export
+behave alike, it looks next to itself and, inside the subfolder of its
+system, one level up.
 
 ## As a package for every system
 
@@ -252,7 +279,8 @@ dialog and the system file chooser, every GTK property
 of the program for each one, `GTK_ITERATE` turns them into events for a
 loop of your own (also next to `SCREEN`). The module loads GTK only at
 start-up -- on Linux the system has it, on macOS Homebrew, on Windows it
-lies in a folder next to the module (`gtk3/bin`) or in `DHRT_GTK_PATH`.
+lies in a folder next to the module (`gtk3/bin`, the supplement that
+`--export` takes along) or in `DHRT_GTK_PATH`.
 Examples: `examples/223_gtk_modul.dh`, `examples/224_gtk_notizen.dh`; what
 GTK is worth next to the built-in gui is discussed in the (German)
 [design](../intern/entwurf-modul-gtk.md).
@@ -284,7 +312,7 @@ interfaces from Cambalache load with their signals. Next to `SCREEN` the
 module restores raylib's OpenGL context after every GTK command. On Linux
 the package is `libgtk-4-1` (the dialogs need GTK 4.10), on Windows the
 module takes the `bin` folder of a GTK 4 build from gvsbuild (`gtk4/bin`
-next to the module or `DHRT_GTK4_PATH`). Examples:
+next to the module, the supplement, or `DHRT_GTK4_PATH`). Examples:
 `examples/225_gtk4_modul.dh`, `examples/226_gtk4_notizen.dh`; measurements
 and the comparison with GTK 3 are in the (German)
 [design](../intern/entwurf-modul-gtk4.md).
@@ -351,13 +379,16 @@ attaches it to its release as `drachenhauch-modul-behavior.zip`.
 
 Music engraving in
 [`rust/module/score`](../../rust/module/score/README.md): a piece as note
-text with chords, tuplets and up to four voices (`SCORE_NEW`, `SCORE_ADD`,
-`SCORE_VOICE`), from MusicXML (`SCORE_LOAD`,
-also `.mxl`) or pitch by pitch (`SCORE_ADD_NOTE`, `SCORE_ADD_CHORD`), laid
+text with chords, tuplets, articulation, slurs, changes of time and key,
+repeats and up to four staves of four voices each (`SCORE_NEW`,
+`SCORE_ADD`, `SCORE_SET_STAFF`, `SCORE_SET_VOICE`), from MusicXML
+(`SCORE_LOAD`, also `.mxl`) or pitch by pitch (`SCORE_ADD_NOTE`, `SCORE_ADD_CHORD`), laid
 out by the rules of engraving (`SCORE_LAYOUT`) and returned as glyphs of
 the built-in music font, lines and triangles (`SCORE_GLYPHS`,
 `SCORE_LINES`, `SCORE_SHAPES`), plus the events to play (`SCORE_EVENTS`);
-`SCORE_SAVE` writes MusicXML for MuseScore and other programs.
+`SCORE_SAVE` writes MusicXML for MuseScore and other programs. An editor
+asks which note is at a point of the layout and changes its pitches
+(`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`).
 The module computes, the program draws and plays -- how is shown by
 [`examples/notensatz/main.dh`](../../examples/notensatz/main.dh). Not yet a
 package in the release: `cargo build --release` in the module's folder.

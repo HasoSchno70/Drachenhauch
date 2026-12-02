@@ -88,6 +88,47 @@ fiel auf:
   Gruppe über den Taktstrich ist ein Fehler, eine unmarkierte am Taktende
   nur unvollständig.
 
+**Stufe 2c ist gebaut: Artikulation, Legatobögen, Takt- und Tonartwechsel,
+Wiederholungen, mehrere Systeme, Befehle für Editoren.** Dabei wich ab bzw.
+fiel auf:
+
+- **Taktgrenzen sind Daten, Takte nicht:** was an einer Grenze steht
+  (Taktart, Tonart, `|:`, `:|`, `[1`, `]`, `||`), hält das Stück in einer
+  Tafel nach dem Tick; welcher Takt wo beginnt, rechnet `takt_an` daraus.
+  Ein Taktwechsel geht nur in der Stimme, die zuerst geschrieben wird (an
+  einer Stelle, die keine andere Stimme schon überschritten hat) -- sonst
+  würden ihre schon geprüften Taktstriche ungültig. Die anderen Stimmen
+  dürfen denselben Wechsel wiederholen.
+- **Systeme als Stellen**: Stimme = System · 4 + Stimme im System; `staff=2`
+  wählt das System (darin Stimme 1), `voice=` die Stimme darin. Ein neues
+  System hat den Violinschlüssel, `clef=` gleich dahinter setzt ihn. Die
+  erste Stimme jedes Systems ist immer da (sonst Ganztaktpausen). In
+  `SCORE_EVENTS` zählt die Stimme ab 0, System 2 ab 4.
+- **Wiederholungen beim Abspielen ausgeschrieben**: Ereignisse,
+  `SCORE_BEATS` und `SCORE_CURSOR` rechnen in gespielter Zeit, der
+  Spielkopf springt mit zurück. Eine Klammer reicht bis `]`, `:|`, zur
+  nächsten Klammer oder zum nächsten `|:`; ohne `|:` geht `:|` zum Anfang.
+  Verschachtelte Wiederholungen und D.C./D.S. kann das Modul nicht.
+- **Artikulation** steht gegenüber dem Hals, mehrstimmig von der anderen
+  Stimme weg; Staccato und Tenuto im System in einem Zwischenraum, Akzent,
+  Marcato und Fermate außerhalb; die Fermate immer oben (außer in einer
+  unteren Stimme). Das Marcato zeichnet das Modul als Keil aus Dreiecken:
+  das Zeichen von Noto Music zeigt nur nach oben. Im Klang: Staccato halb
+  so lang, Akzent +16, Marcato +24 Anschlag.
+- **Legatobögen** über Kopf oder Halsende, so hoch, dass die Noten
+  dazwischen frei bleiben; einer je Stimme zugleich (MusicXML: weitere mit
+  anderer Nummer fallen weg), er darf über mehrere `SCORE_ADD` laufen.
+- **Die geschweifte Klammer** vor zwei Systemen besteht aus Kurven, nicht
+  aus dem Zeichen U+1D114: gestreckt auf die Höhe zweier Systeme würde es
+  zwei Linienabstände breit.
+- **Befehlsnamen nach `docs/builtins-namen.md`**: `SCORE_SET_STAFF`,
+  `SCORE_STAFF_COUNT`, und für die Befehle aus 2b neue Namen
+  `SCORE_SET_VOICE`/`SCORE_VOICE_COUNT` (die alten bleiben). Statt des
+  geplanten `SCORE_HIT` heißt der Treffertest `SCORE_NOTE_AT` -- `_HIT`
+  heißt „in diesem Bild gedrückt“.
+- **Ein Punkt hinter „1.“ ist ein Punkt aus Dreiecken**: als Textzeichen
+  blies das Programm ihn auf die Höhe der Ziffer auf.
+
 ## Was es schon gibt
 
 | Stück | Was es kann | Was ihm fehlt |
@@ -150,8 +191,8 @@ eigener kleiner Leser, siehe oben).
 
 | | Stufe 1 | mit 2 und 3 |
 |---|---|---|
-| Rust | ~1500 Zeilen (Eingabe ~300, Satz ~800, Rest Schnittstelle, Tests) | ~4000 |
-| Bibliothek (release, LTO, strip) | 264 KB (gemessen) | 634 KB mit Akkorden, MusicXML und zip (gemessen, Stufe 2a) |
+| Rust | ~1500 Zeilen (Eingabe ~300, Satz ~800, Rest Schnittstelle, Tests) | ~5000 (gemessen nach 2c, mit Tests) |
+| Bibliothek (release, LTO, strip) | 264 KB (gemessen) | 634 KB mit Akkorden, MusicXML und zip (gemessen, Stufe 2a); 197 KB nach 2c (gemessen unter Windows mit `cargo build --release`) |
 
 Zum Vergleich: `qr` ist mit `image`, `qrcode`, `rqrr` gut 1 MB.
 
@@ -171,17 +212,24 @@ importiert.
 | `SCORE_ADD` (score, text) | Noten anhängen |
 | `SCORE_ADD_NOTE` (score, pitch, beats, tie = FALSE) | ein MIDI-Ton, Dauer in Vierteln; Cis oder Des nach der Tonart |
 | `SCORE_ADD_CHORD` (score, pitches, beats, tie = FALSE) | ein Akkord aus MIDI-Tönen (2a) |
-| `SCORE_VOICE` (score, voice) | die Stimme für `SCORE_ADD*` (2b) |
-| `SCORE_VOICES` (score) → INTEGER | Zahl der Stimmen (2b) |
+| `SCORE_SET_VOICE` (score, voice) | die Stimme im aktuellen System für `SCORE_ADD*` (2b als `SCORE_VOICE`) |
+| `SCORE_VOICE_COUNT` (score) → INTEGER | Zahl der Stimmen im aktuellen System (2b als `SCORE_VOICES`) |
+| `SCORE_SET_STAFF` (score, staff) | das System für `SCORE_ADD*`, darin Stimme 1 (2c) |
+| `SCORE_STAFF_COUNT` (score) → INTEGER | Zahl der Systeme (2c) |
 | `SCORE_ADD_REST` (score, beats) | eine Pause |
 | `SCORE_TEXT$` (score) | das Stück als Notentext (Rundweg) |
-| `SCORE_COUNT` (score), `SCORE_MEASURES` (score), `SCORE_BEATS` (score), `SCORE_TEMPO` (score) | Noten und Pausen, Takte, Länge in Vierteln, Tempo |
+| `SCORE_COUNT` (score), `SCORE_MEASURES` (score), `SCORE_BEATS` (score), `SCORE_TEMPO` (score) | Noten und Pausen, Takte, gespielte Länge in Vierteln (2c: mit Wiederholungen), Tempo |
 | `SCORE_LAYOUT` (score, width) → FLOAT | setzt das Stück auf Zeilen der Breite `width` (Linienabstände), liefert die Höhe |
 | `SCORE_GLYPHS` (score) | je Zeichen 5 Zahlen: Zeichen, x, y, Größe, Schrift (0 = Noten, 1 = Text) |
 | `SCORE_LINES` (score) | je Linie 5: x1, y1, x2, y2, Dicke |
 | `SCORE_SHAPES` (score) | je Dreieck 6: x1, y1, x2, y2, x3, y3 (Balken, Bögen, Fähnchen, Punkte) |
-| `SCORE_CURSOR` (score, beat) | x, oben, unten des Spielkopfs bei Schlag `beat` |
-| `SCORE_EVENTS` (score) | je Ereignis 5: Schlag, Dauer, Ton, Stärke, Stimme |
+| `SCORE_CURSOR` (score, beat) | x, oben, unten des Spielkopfs bei Schlag `beat` (gespielt) |
+| `SCORE_EVENTS` (score) | je Ereignis 5: Schlag, Dauer, Ton, Stärke, Stimme -- Wiederholungen ausgeschrieben |
+| `SCORE_NOTE_AT` (score, x, y) → INTEGER | die Nummer der Note an einem Punkt des Satzes, -1: keine (2c) |
+| `SCORE_NOTE_RECT` (score, idx) | ihr Rechteck im Satz: x, y, Breite, Höhe (2c) |
+| `SCORE_NOTE_START` (score, idx), `SCORE_NOTE_BEATS` (score, idx) | Beginn (geschrieben) und Dauer in Vierteln (2c) |
+| `SCORE_NOTE_PITCHES` (score, idx), `SCORE_NOTE_VOICE` (score, idx), `SCORE_NOTE_STAFF` (score, idx) | Töne, Stimme, System (2c) |
+| `SCORE_NOTE_SET_PITCHES` (score, idx, pitches) | neue Töne, leer = Pause (2c) |
 | `SCORE_FREE` (score) | freigeben |
 
 **Warum flache FLOAT-Felder:** die Schnittstelle gibt Felder einer
@@ -213,11 +261,15 @@ d5/4 g4/8 a b c5 | d5/4 g4 g | e5/4 c5/8 d e f# | g5/4 g4~ g/8 r |
 | `<c4 e g>/4` | Akkord (2a): Töne zwischen `<` und `>`, die Dauer dahinter |
 | `{3 c4/8 d e}`, `{5:4 …}` | Triole, Quintole (2b), in einem Takt |
 | `voice=2`, `s/4` | weitere Stimme, unsichtbare Pause (2b) |
+| `staff=2` | weiteres System, `clef=` gleich dahinter (2c) |
+| `-.` `--` `->` `-^` `-fermata` | Staccato, Tenuto, Akzent, Marcato, Fermate (2c) |
+| `(` `)` | Legatobogen (2c) |
+| <code>&#124;&#124;</code> <code>&#124;:</code> <code>:&#124;</code> <code>:&#124;:</code> `[1` `[2` `]` | Doppelstrich, Wiederholung, Klammern (2c) |
 | `~` | Haltebogen zur nächsten Note; im Akkord am Ton oder hinter `>` für alle |
 | `r/4` | Pause; `R` füllt den Rest des Takts |
 | <code>&#124;</code> | Taktstrich-Probe: ein Fehler, wenn der Takt nicht voll ist |
 | `!pp !p !mp !mf !f !ff` | Stärke ab hier (33 … 112), steht unter dem System |
-| `time=`, `key=`, `clef=`, `tempo=` | Kopf, nur vor der ersten Note; `key=` als Name (`Bb`, `F#m`) oder Zahl (-7…7) |
+| `time=`, `key=`, `clef=`, `tempo=` | Kopf, nur vor der ersten Note; `key=` als Name (`Bb`, `F#m`) oder Zahl (-7…7); `time=` und `key=` auch an jedem Taktstrich (2c) |
 | `% …` | Kommentar bis zum Zeilenende |
 
 LilyPond-ähnlich, aber kleiner (absolute Oktaven, keine Befehle mit `\`).
@@ -263,7 +315,8 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
 - **Keine Ereignisse nötig:** der Satz rechnet im Aufruf (Millisekunden),
   ein Faden lohnt nicht.
 - **Kein Treffertest von selbst:** ein Editor braucht „welche Note ist an
-  dieser Stelle“ -- dafür kommt in Stufe 2 `SCORE_HIT` (score, x, y).
+  dieser Stelle“ -- das fragt er seit 2c mit `SCORE_NOTE_AT` (score, x, y)
+  nach dem letzten Satz.
 - Ein Feld zurück hat EINE Elementart; darum Zahlen für Zeichen (Code) statt
   Text.
 
@@ -277,9 +330,11 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
    `SCORE_MUSICXML$`, `SCORE_PARTS`, `.mxl`).
    b) **gebaut**: bis zu vier Stimmen auf einem System (`voice=`,
    `SCORE_VOICE`, MusicXML), Triolen und andere N-tolen.
-   c) offen: mehrere Systeme (Klavier: zwei Systeme mit Klammer),
-   Legatobögen, Staccato/Akzent, Takt- und Tonartwechsel, Wiederholungen;
-   `SCORE_HIT` und `SCORE_NOTE_*` für Editoren.
+   c) **gebaut**: bis zu vier Systeme (Klavier mit geschweifter Klammer),
+   Legatobögen, Artikulation, Takt- und Tonartwechsel, Wiederholungen mit
+   Klammern; `SCORE_NOTE_AT` und `SCORE_NOTE_*` für Editoren.
+   d) offen: Schlüsselwechsel, Vorschlagsnoten, Balken über zwei Systeme,
+   verschachtelte Bögen, D.C./D.S., Vorzeichen-Erinnerung am Zeilenende.
 3. Notation aus MIDI (Quantisieren, Stimmen trennen, Schreibweise),
    Seitenumbruch und Titel, Liedtext; 199 bekommt einen Schalter
    „gesetzt anzeigen“, wenn das Modul da ist.
