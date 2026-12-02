@@ -50,6 +50,34 @@ A signal raised by the program itself while no `GTK_MAIN` runs
 raised inside a handler is queued and handled right after it (its answer to
 GTK is FALSE). / Ein Signal im Handler kommt gleich danach.
 
+## A function instead of a tag / Eine Funktion statt des Kennworts
+
+`GTK_CONNECT` and `GTK_TIMEOUT` also take a function. It is called with the
+widget (`GTK_TIMEOUT`: without arguments) whenever the signal comes -- in
+either loop and in every command in which GTK raises a signal
+(`GTK_BUTTON_CLICK`, `GTK_SET_TEXT` → `changed`), right away, also nested.
+TRUE from it is the answer to GTK (`delete-event`: keep the window open);
+an error in it is an error of the command in which the signal came. The
+module lets the function go when GTK drops the connection (widget
+destroyed, timer done). Needs dhrt with interface 3 of the modules. /
+`GTK_CONNECT` und `GTK_TIMEOUT` nehmen auch eine Funktion. Sie wird mit dem
+Widget gerufen, sobald das Signal kommt -- in beiden Schleifen und in
+jedem Befehl, in dem GTK ein Signal auslöst, sofort, auch verschachtelt.
+TRUE aus ihr ist die Antwort an GTK; ein Fehler in ihr ist ein Fehler des
+Befehls, in dem das Signal kam.
+
+```basic
+FUNCTION geklickt(w AS GTKWIDGET) AS BOOLEAN
+    PRINT GTK_GET_TEXT$(w)
+    RETURN FALSE
+END FUNCTION
+GTK_CONNECT(k, "clicked", geklickt)
+```
+
+A widget has one handle: `GTK_BUILDER_GET` twice returns the same, and the
+function gets the program's handle (`w = k`). / Ein Widget hat ein Handle:
+zweimal `GTK_BUILDER_GET` liefert dasselbe.
+
 ## Commands / Befehle
 
 | Command / Befehl | What it does / Was es tut |
@@ -60,8 +88,8 @@ GTK is FALSE). / Ein Signal im Handler kommt gleich danach.
 | `GTK_QUIT()` | ends `GTK_MAIN` / beendet sie |
 | `GTK_ITERATE() AS INTEGER` | process pending work, signals become events / Anstehendes abarbeiten |
 | `GTK_WINDOW_COUNT()` | open windows (dialogs do not count) / offene Fenster |
-| `GTK_TIMEOUT(ms, tag)` | signal `timeout` once after `ms` / einmal nach `ms` |
-| `GTK_CONNECT(widget, signal, tag)` | `clicked`, `changed`, `toggled`, `value-changed`, `activate`, `delete-event`, `notify::label` ... |
+| `GTK_TIMEOUT(ms, tag)` | signal `timeout` once after `ms`, or calls the function `tag()` / einmal nach `ms`, oder ruft die Funktion |
+| `GTK_CONNECT(widget, signal, tag)` | a tag or a function `tag(widget)` / Kennwort oder Funktion: `clicked`, `changed`, `toggled`, `value-changed`, `activate`, `delete-event`, `notify::label` ... |
 | `GTK_SHOW(widget)` | show with children / samt Kindern zeigen |
 | `GTK_FREE(widget)` | destroy and free the handle / zerstören und freigeben |
 | `GTK_GET_TYPE$(widget)` | `GtkButton` ... |
