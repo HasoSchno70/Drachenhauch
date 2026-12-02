@@ -170,6 +170,7 @@ unsafe fn doku_eintragen(t: &abi::DhDokuTafel, modul: &str) -> Result<(), String
 ///
 /// # Safety
 /// `t` und alles, worauf es zeigt, lebt so lange wie die Bibliothek.
+#[cfg_attr(not(feature = "ffi"), allow(dead_code))] // nur das Laden einer Bibliothek fragt
 unsafe fn ruft_code_eintragen(t: &abi::DhNamen, modul: &str) -> Result<(), String> {
     let mut namen = Vec::new();
     for i in 0..t.n {
