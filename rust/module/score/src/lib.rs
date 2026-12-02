@@ -248,8 +248,10 @@ fn note_voice(r: &mut Ruf) -> Result<(), Fehler> {
 
 fn note_staff(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
-    let (v, _, _) = element(r, p, 1)?;
-    r.gib_ganz((v / modell::MAX_STIMMEN + 1) as i64);
+    let (v, k, _) = element(r, p, 1)?;
+    // das System, in dem die Note steht (`cross=`: ein anderes als das ihrer Stimme)
+    let s = p.stueck.stimmen[v][k].kreuz.unwrap_or(v / modell::MAX_STIMMEN);
+    r.gib_ganz((s + 1) as i64);
     Ok(())
 }
 
@@ -286,8 +288,8 @@ fn note_set_pitches(r: &mut Ruf) -> Result<(), Fehler> {
     e.unsichtbar = false;
     if e.koepfe.is_empty() {
         e.artikel &= modell::FERMATE;
-        e.legato_auf = false;
-        e.legato_zu = false;
+        e.legato_auf = 0;
+        e.legato_zu = 0;
     }
     p.geaendert();
     Ok(())
@@ -369,6 +371,13 @@ fn glyphs(r: &mut Ruf) -> Result<(), Fehler> {
     zahlen(r, &s.glyphen)
 }
 
+fn words(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let s = gesetzt(r, p)?;
+    let w: Vec<Wert> = s.woerter.iter().cloned().map(Wert::Text).collect();
+    r.gib_feld(typ::STRING, &w)
+}
+
 fn lines(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let s = gesetzt(r, p)?;
@@ -428,6 +437,7 @@ modul!("score",
         befehl!("SCORE_TEMPO", "SCORE_TEMPO(score: SCORE) AS FLOAT", tempo),
         befehl!("SCORE_LAYOUT", "SCORE_LAYOUT(score: SCORE, width: FLOAT) AS FLOAT", layout),
         befehl!("SCORE_GLYPHS", "SCORE_GLYPHS(score: SCORE) AS ARRAY OF FLOAT", glyphs),
+        befehl!("SCORE_WORDS", "SCORE_WORDS(score: SCORE) AS ARRAY OF STRING", words),
         befehl!("SCORE_LINES", "SCORE_LINES(score: SCORE) AS ARRAY OF FLOAT", lines),
         befehl!("SCORE_SHAPES", "SCORE_SHAPES(score: SCORE) AS ARRAY OF FLOAT", shapes),
         befehl!("SCORE_CURSOR", "SCORE_CURSOR(score: SCORE, beat: FLOAT) AS ARRAY OF FLOAT", cursor),
@@ -468,7 +478,8 @@ doku!(
         ("SCORE_BEATS", "Laenge in Vierteln", "length in quarter beats"),
         ("SCORE_TEMPO", "Tempo in Vierteln je Minute", "tempo in quarter beats per minute"),
         ("SCORE_LAYOUT", "setzt das Stueck auf Zeilen dieser Breite (Linienabstaende), liefert die Hoehe", "lays the piece out on lines of this width (staff spaces), returns the height"),
-        ("SCORE_GLYPHS", "je Zeichen 5 Zahlen: Code, x, y, Groesse, Schrift (0 Noten, 1 Text)", "5 numbers per glyph: code, x, y, size, font (0 music, 1 text)"),
+        ("SCORE_GLYPHS", "je Zeichen 5 Zahlen: Code, x, y, Groesse, Schrift (0 Noten, 1 Text, 2 Wort aus SCORE_WORDS)", "5 numbers per glyph: code, x, y, size, font (0 music, 1 text, 2 word from SCORE_WORDS)"),
+        ("SCORE_WORDS", "die Woerter des Satzes (D.C. al Fine, To Coda ...); Schrift 2 in SCORE_GLYPHS zeigt mit ihrer Nummer darauf, rechtsbuendig", "the words of the layout (D.C. al Fine, To Coda ...); font 2 in SCORE_GLYPHS points to them by number, right-aligned"),
         ("SCORE_LINES", "je Linie 5 Zahlen: x1, y1, x2, y2, Dicke", "5 numbers per line: x1, y1, x2, y2, thickness"),
         ("SCORE_SHAPES", "je Dreieck 6 Zahlen (Balken, Boegen, Faehnchen, Punkte)", "6 numbers per triangle (beams, ties, flags, dots)"),
         ("SCORE_CURSOR", "x, oben, unten des Spielkopfs bei diesem (gespielten) Schlag", "x, top, bottom of the playhead at this (played) beat"),
@@ -478,7 +489,7 @@ doku!(
         ("SCORE_NOTE_BEATS", "die Dauer eines Elements in Vierteln", "the duration of an element in quarter beats"),
         ("SCORE_NOTE_PITCHES", "die MIDI-Toene eines Elements (leer: Pause)", "the MIDI pitches of an element (empty: rest)"),
         ("SCORE_NOTE_VOICE", "die Stimme eines Elements (1 bis 4)", "the voice of an element (1 to 4)"),
-        ("SCORE_NOTE_STAFF", "das System eines Elements (1 bis 4)", "the staff of an element (1 to 4)"),
+        ("SCORE_NOTE_STAFF", "das System, in dem ein Element steht (1 bis 4; mit cross= ein anderes als das seiner Stimme)", "the staff an element stands in (1 to 4; with cross= another than its voice's)"),
         ("SCORE_NOTE_RECT", "x, y, Breite, Hoehe eines Elements im Satz", "x, y, width, height of an element in the layout"),
         ("SCORE_NOTE_SET_PITCHES", "neue MIDI-Toene fuer ein Element (leer: Pause); Dauer bleibt", "new MIDI pitches for an element (empty: rest); the duration stays"),
         ("SCORE_FREE", "das Handle freigeben", "free the handle"),
@@ -488,7 +499,6 @@ doku!(
         ("'{}' laesst sich nicht lesen ({})", "cannot read '{}' ({})"),
         ("'{}' laesst sich nicht schreiben ({})", "cannot write '{}' ({})"),
         ("'{}' ist kein MusicXML", "'{}' is not MusicXML"),
-        ("MusicXML Takt {}: Schluesselwechsel -- kann das Modul noch nicht", "MusicXML measure {}: change of clef -- not supported yet"),
         ("index {} -- erwartet 0 bis {}", "index {} -- expected 0 to {}"),
         ("System {} -- erwartet 1 bis {}", "staff {} -- expected 1 to {}"),
         ("Ton {} -- erwartet MIDI 0 bis 127", "pitch {} -- expected MIDI 0 to 127"),

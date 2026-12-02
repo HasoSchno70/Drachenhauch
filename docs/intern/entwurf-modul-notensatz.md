@@ -108,7 +108,7 @@ fiel auf:
   `SCORE_BEATS` und `SCORE_CURSOR` rechnen in gespielter Zeit, der
   Spielkopf springt mit zurück. Eine Klammer reicht bis `]`, `:|`, zur
   nächsten Klammer oder zum nächsten `|:`; ohne `|:` geht `:|` zum Anfang.
-  Verschachtelte Wiederholungen und D.C./D.S. kann das Modul nicht.
+  Verschachtelte Wiederholungen kann das Modul nicht (D.C./D.S. seit 2d).
 - **Artikulation** steht gegenüber dem Hals, mehrstimmig von der anderen
   Stimme weg; Staccato und Tenuto im System in einem Zwischenraum, Akzent,
   Marcato und Fermate außerhalb; die Fermate immer oben (außer in einer
@@ -116,8 +116,8 @@ fiel auf:
   das Zeichen von Noto Music zeigt nur nach oben. Im Klang: Staccato halb
   so lang, Akzent +16, Marcato +24 Anschlag.
 - **Legatobögen** über Kopf oder Halsende, so hoch, dass die Noten
-  dazwischen frei bleiben; einer je Stimme zugleich (MusicXML: weitere mit
-  anderer Nummer fallen weg), er darf über mehrere `SCORE_ADD` laufen.
+  dazwischen frei bleiben; einer je Stimme zugleich (seit 2d ineinander),
+  er darf über mehrere `SCORE_ADD` laufen.
 - **Die geschweifte Klammer** vor zwei Systemen besteht aus Kurven, nicht
   aus dem Zeichen U+1D114: gestreckt auf die Höhe zweier Systeme würde es
   zwei Linienabstände breit.
@@ -128,6 +128,42 @@ fiel auf:
   heißt „in diesem Bild gedrückt“.
 - **Ein Punkt hinter „1.“ ist ein Punkt aus Dreiecken**: als Textzeichen
   blies das Programm ihn auf die Höhe der Ziffer auf.
+
+**Stufe 2d ist gebaut: Schlüsselwechsel, Vorschlagsnoten, Balken über zwei
+Systeme, verschachtelte Bögen, D.C./D.S.** Dabei wich ab bzw. fiel auf:
+
+- **Schlüsselwechsel** (`clef=` mitten im Stück) hält das Stück je System
+  und Tick; jede Stimme des Systems liest ihn (`schluessel_an`). Klein
+  (drei Viertel) vor der Note, an einer Taktgrenze vor dem Taktstrich (am
+  Zeilenende zeigt er die nächste Zeile an); der Kopf der Zeile hat den
+  geltenden. Im Text trägt ihn die erste Stimme des Systems, die an der
+  Stelle eine Grenze zwischen Elementen hat. MusicXML: `<clef>` in
+  `<attributes>` mitten im Takt, das Lesen verfolgt dafür die Stelle im
+  Takt (`<backup>`, `<forward>`).
+- **Vorschlagsnoten** (`{grace …}`, durchgestrichen `{grace/ …}`) hängen an
+  der nächsten Note und nehmen ihr die Zeit vorn weg (lang: die geschriebene
+  Dauer, höchstens die Hälfte; durchgestrichen: kurz). Im Satz klein (0,6),
+  mit Balken oder Fähnchen, Hals nach oben; Vorzeichen zählen für den Takt.
+- **Balken über zwei Systeme** (`cross=2`): die Note bleibt in ihrer Stimme
+  (Klang, Balkengruppe), steht aber im anderen System. Oben zeigen die Hälse
+  nach unten, unten nach oben, der Balken liegt waagerecht dazwischen --
+  gezeichnet erst, wenn die Systeme liegen. Halte- und Legatobögen und
+  Triolenklammern über zwei Systeme fehlen noch. MusicXML: `<staff>` je
+  Note; beim Lesen ist eine Note mit anderem `<staff>`, deren Stimme gleichen
+  Namens im anderen System genau bis hier reicht, eine solche Note.
+- **Bögen ineinander** (`((`, bis vier): wie ein Stapel -- an einer Note
+  schließen erst die inneren, dann öffnen neue; der äußere Bogen rückt je
+  inneren um 0,7 nach außen. MusicXML numeriert nach der Tiefe; überkreuzte
+  Bögen aus fremden Dateien werden ineinander gelegt.
+- **Segno, Coda, Fine, D.C./D.S.** (`segno`, `coda`, `tocoda`, `fine`, `dc`,
+  `ds`) stehen an Taktgrenzen wie die Wiederholungen. Nach dem Sprung gelten
+  die Wiederholungen nicht mehr und nur die letzte Klammer erklingt; ein
+  Sprung je Stück. Die Texte („D.C. al Fine“) sind **Wörter**: Schrift 2 in
+  `SCORE_GLYPHS` zeigt mit dem Code auf `SCORE_WORDS`, rechtsbündig, die
+  Grundlinie bei y -- als Textzeichen (Schrift 1) würde das Programm jeden
+  Buchstaben auf dieselbe Höhe aufblasen, und die Breite eines Worts kennt
+  nur das Programm. MusicXML: das Zeichen bzw. die Worte und `<sound>`;
+  gelesen wird nach `<sound>` (Worte allein bedeuten nichts).
 
 ## Was es schon gibt
 
@@ -263,13 +299,16 @@ d5/4 g4/8 a b c5 | d5/4 g4 g | e5/4 c5/8 d e f# | g5/4 g4~ g/8 r |
 | `voice=2`, `s/4` | weitere Stimme, unsichtbare Pause (2b) |
 | `staff=2` | weiteres System, `clef=` gleich dahinter (2c) |
 | `-.` `--` `->` `-^` `-fermata` | Staccato, Tenuto, Akzent, Marcato, Fermate (2c) |
-| `(` `)` | Legatobogen (2c) |
+| `(` `)` | Legatobogen (2c), ineinander (2d) |
+| `{grace d5/16 e}`, `{grace/ c5/8}` | Vorschlagsnoten vor der nächsten Note (2d) |
+| `cross=2` | die folgenden Noten der Stimme im anderen System (2d) |
+| `segno` `coda` `tocoda` `fine` `dc` `ds` | Segno, Coda, Zur Coda, Fine, D.C., D.S. an einer Taktgrenze (2d) |
 | <code>&#124;&#124;</code> <code>&#124;:</code> <code>:&#124;</code> <code>:&#124;:</code> `[1` `[2` `]` | Doppelstrich, Wiederholung, Klammern (2c) |
 | `~` | Haltebogen zur nächsten Note; im Akkord am Ton oder hinter `>` für alle |
 | `r/4` | Pause; `R` füllt den Rest des Takts |
 | <code>&#124;</code> | Taktstrich-Probe: ein Fehler, wenn der Takt nicht voll ist |
 | `!pp !p !mp !mf !f !ff` | Stärke ab hier (33 … 112), steht unter dem System |
-| `time=`, `key=`, `clef=`, `tempo=` | Kopf, nur vor der ersten Note; `key=` als Name (`Bb`, `F#m`) oder Zahl (-7…7); `time=` und `key=` auch an jedem Taktstrich (2c) |
+| `time=`, `key=`, `clef=`, `tempo=` | Kopf, nur vor der ersten Note; `key=` als Name (`Bb`, `F#m`) oder Zahl (-7…7); `time=` und `key=` auch an jedem Taktstrich (2c), `clef=` überall (2d) |
 | `% …` | Kommentar bis zum Zeilenende |
 
 LilyPond-ähnlich, aber kleiner (absolute Oktaven, keine Befehle mit `\`).
@@ -333,8 +372,10 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
    c) **gebaut**: bis zu vier Systeme (Klavier mit geschweifter Klammer),
    Legatobögen, Artikulation, Takt- und Tonartwechsel, Wiederholungen mit
    Klammern; `SCORE_NOTE_AT` und `SCORE_NOTE_*` für Editoren.
-   d) offen: Schlüsselwechsel, Vorschlagsnoten, Balken über zwei Systeme,
-   verschachtelte Bögen, D.C./D.S., Vorzeichen-Erinnerung am Zeilenende.
+   d) **gebaut**: Schlüsselwechsel, Vorschlagsnoten, Balken über zwei
+   Systeme, verschachtelte Bögen, D.C./D.S. (`SCORE_WORDS`).
+   e) offen: Vorzeichen-Erinnerung am Zeilenende, Halte- und Legatobögen
+   über zwei Systeme.
 3. Notation aus MIDI (Quantisieren, Stimmen trennen, Schreibweise),
    Seitenumbruch und Titel, Liedtext; 199 bekommt einen Schalter
    „gesetzt anzeigen“, wenn das Modul da ist.
