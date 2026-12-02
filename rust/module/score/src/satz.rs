@@ -692,6 +692,22 @@ fn bogen(a: &mut Ausgabe, (x1, y1): (f64, f64), (x2, y2): (f64, f64), s: f64, h:
     a.streifen(&aussen, &innen);
 }
 
+/// Ein Bogen zwischen zwei Systemen, steil: gewölbt und dick quer zur
+/// Sehne (nicht senkrecht wie `bogen`), `s` = +1 zur Seite nach unten.
+fn bogen_quer(a: &mut Ausgabe, (x1, y1): (f64, f64), (x2, y2): (f64, f64), s: f64, h: f64) {
+    let (dx, dy) = (x2 - x1, y2 - y1);
+    let l = (dx * dx + dy * dy).sqrt().max(0.5);
+    let (nx, ny) = (-dy / l * s, dx / l * s);
+    let kurve = |h: f64| {
+        let k = h * 4.0 / 3.0;
+        bezier([(x1, y1), (x1 + dx / 4.0 + nx * k, y1 + dy / 4.0 + ny * k),
+                (x2 - dx / 4.0 + nx * k, y2 - dy / 4.0 + ny * k), (x2, y2)], 16)
+    };
+    let aussen = kurve(h);
+    let innen = kurve(h - 0.16);
+    a.streifen(&aussen, &innen);
+}
+
 /// Ein Haltebogen von x1 bis x2 auf Höhe y, `s` = +1 nach unten gewölbt.
 fn haltebogen(a: &mut Ausgabe, x1: f64, x2: f64, y: f64, s: f64) {
     let l = (x2 - x1).max(0.5);
@@ -1215,8 +1231,8 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
                 for (i, kp) in t.koepfe.iter().enumerate() {
                     if !kp.bogen { continue; }
                     let Some(ziel) = n.koepfe.iter().find(|q| q.ton.midi() == kp.ton.midi()) else { continue };
-                    // ein Bogen in ein anderes System: das kann der Satz nicht
-                    if n.system != t.system { continue; }
+                    // in ein anderes System derselben Zeile: erst, wenn die Systeme liegen
+                    if n.zeile == z && n.system != t.system { continue; }
                     let s = bogen_richtung(t, i);
                     let y = y_von(kp.p) + s * bogen_abstand(t);
                     let x1 = bogen_x(t, kp);
@@ -1227,16 +1243,15 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
                     }
                 }
             }
-            // Die zweiten Hälften der Bögen aus der Zeile davor.
-            for t in teile.iter().filter(|t| z > 0 && t.zeile == z - 1 && t.system == s) {
+            // Die zweiten Hälften der Bögen aus der Zeile davor -- im System
+            // der Note, an der sie enden.
+            for t in teile.iter().filter(|t| z > 0 && t.zeile == z - 1) {
                 let Some(nk) = t.naechster else { continue };
                 let n = &teile[nk];
-                if n.zeile != z { continue; }
+                if n.zeile != z || n.system != s { continue; }
                 for (i, kp) in t.koepfe.iter().enumerate() {
                     if !kp.bogen { continue; }
                     let Some(ziel) = n.koepfe.iter().find(|q| q.ton.midi() == kp.ton.midi()) else { continue };
-                    // ein Bogen in ein anderes System: das kann der Satz nicht
-                    if n.system != t.system { continue; }
                     let s = bogen_richtung(t, i);
                     let xz = n.kopf_x(ziel);
                     haltebogen(&mut a, (xz - 2.0).max(kopf_x[z] - 0.5), xz - 0.12, y_von(ziel.p) + s * bogen_abstand(t), s);
@@ -1314,6 +1329,22 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
         // Balken über zwei Systeme: jetzt, wo die Systeme liegen.
         for g in gruppen.iter().filter(|g| teile[g[0]].kreuz && teile[g[0]].zeile == z) {
             kreuz_balken(&mut a, &teile, g, &lagen);
+        }
+        // Haltebögen in ein anderes System derselben Zeile: schräg von Kopf
+        // zu Kopf, gewölbt wie am ersten.
+        for t in teile.iter().filter(|t| t.zeile == z) {
+            let Some(nk) = t.naechster else { continue };
+            let n = &teile[nk];
+            if n.zeile != z || n.system == t.system { continue; }
+            for (i, kp) in t.koepfe.iter().enumerate() {
+                if !kp.bogen { continue; }
+                let Some(ziel) = n.koepfe.iter().find(|q| q.ton.midi() == kp.ton.midi()) else { continue };
+                let s = bogen_richtung(t, i);
+                let p1 = (bogen_x(t, kp), lagen[t.system] + y_von(kp.p) + s * bogen_abstand(t));
+                let p2 = (n.kopf_x(ziel) - 0.12, lagen[n.system] + y_von(ziel.p) + s * bogen_abstand(n));
+                let h = (0.12 * (p2.0 - p1.0).hypot(p2.1 - p1.1) + 0.25).clamp(0.35, 0.9);
+                bogen_quer(&mut a, p1, p2, s, h);
+            }
         }
         if systeme == 2 {
             geschweifte_klammer(&mut a, -0.35, 0.0, unten_linie);
@@ -2305,6 +2336,33 @@ mod tests {
         assert_eq!(haelse, 4);
         // c3 steht im Bassschluessel im zweiten System: ohne Hilfslinie
         assert_eq!(z.linien.iter().filter(|l| l[4] == HILFSLINIE && l[1] == l[3]).count(), 0);
+    }
+
+    /// Die Oberkanten der Systeme (je fünf Linien eine).
+    fn system_lagen(z: &Satz) -> Vec<f64> {
+        z.linien.iter().filter(|l| l[4] == LINIE).step_by(5).map(|l| l[1]).collect()
+    }
+
+    #[test]
+    fn haltebogen_ueber_zwei_systeme() {
+        // c4 oben an c4 unten (im Bassschluessel über dem System)
+        let z = setzen(&stueck("time=2/4 c4/4~ cross=2 c4/4 | g4/2 | staff=2 clef=bass R | R |"), 60.0);
+        let lagen = system_lagen(&z);
+        assert_eq!(z.dreiecke.len(), 64 + 32); // Klammer + ein Bogen
+        let bogen: Vec<&[f64; 6]> = z.dreiecke.iter().filter(|d| d[0] > KLAMMER_BREITE).collect();
+        let (y0, y1) = bogen.iter().flat_map(|d| [d[1], d[3], d[5]]).fold((f64::MAX, f64::MIN), |(a, b), y| (a.min(y), b.max(y)));
+        // beginnt am Kopf im ersten System, endet am Kopf im zweiten
+        assert!(y0 > lagen[0] + 4.0 && y0 < lagen[0] + 7.0, "{} {:?}", y0, lagen);
+        assert!(y1 > lagen[1] - 3.0 && y1 < lagen[1], "{} {:?}", y1, lagen);
+        // über den Zeilenumbruch: die zweite Hälfte im System, in dem der Bogen endet
+        let z = setzen(&stueck("time=2/4 g4/2~ | cross=2 g4/2 | staff=2 clef=bass R | R |"), 12.0);
+        let lagen = system_lagen(&z);
+        assert_eq!(lagen.len(), 4);
+        assert_eq!(z.dreiecke.len(), 2 * 64 + 2 * 32);
+        let haelften: Vec<f64> = z.dreiecke.iter().filter(|d| d[0] > KLAMMER_BREITE).map(|d| d[1]).collect();
+        assert!(haelften.iter().any(|&y| y > lagen[0] && y < lagen[0] + 6.0));
+        assert!(haelften.iter().any(|&y| y > lagen[3] - 3.0 && y < lagen[3] + 4.0), "{:?} {:?}", haelften, lagen);
+        assert!(haelften.iter().all(|&y| !(y > lagen[2] - 1.0 && y < lagen[2] + 6.0)), "{:?} {:?}", haelften, lagen);
     }
 
     #[test]
