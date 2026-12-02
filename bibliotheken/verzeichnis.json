@@ -61,6 +61,14 @@
       "description": "dialogues and narration from a text file: nodes, answers, conditions, variables, saved state (a module of its own in Rust)",
       "stichworte": ["story", "dialog", "dialoge", "dialogue", "gespräch", "conversation", "erzählung", "narrative", "quest", "adventure", "rollenspiel", "rpg", "yarn", "ink", "spiel", "game", "modul", "module"],
       "dhrt": ">= 2026.56"
+    },
+    {
+      "name": "behavior",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.57/drachenhauch-modul-behavior.zip",
+      "beschreibung": "Verhaltensbäume aus einer Textdatei: Folgen, Auswahlen, Dekoratoren, Aktionen des Programms, Tick für Tick (eigenes Modul in Rust)",
+      "description": "behavior trees from a text file: sequences, selectors, decorators, actions of the program, tick by tick (a module of its own in Rust)",
+      "stichworte": ["behavior", "behaviour", "verhalten", "verhaltensbaum", "behavior tree", "ki", "ai", "npc", "gegner", "enemy", "wache", "guard", "spiel", "game", "modul", "module"],
+      "dhrt": ">= 2026.56"
     }
   ]
 }

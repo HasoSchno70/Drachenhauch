@@ -179,8 +179,19 @@ jobs:
       artefakt: drachenhauch-ide-modul-story
       pruefen: true
 
+  # Das Modul behavior (rust/module/behavior): Verhaltensbaeume aus einer Textdatei, ebenso.
+  modul_behavior:
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: behavior
+      pfad: rust/module/behavior
+      ref: ${{ inputs.tag || github.ref_name }}
+      zip: drachenhauch-modul-behavior.zip
+      artefakt: drachenhauch-ide-modul-behavior
+      pruefen: true
+
   veroeffentlichen:
-    needs: [windows, pakete, modul_qr, modul_gtk, modul_gtk4, modul_grid, modul_mapgen, modul_wfc, modul_story]
+    needs: [windows, pakete, modul_qr, modul_gtk, modul_gtk4, modul_grid, modul_mapgen, modul_wfc, modul_story, modul_behavior]
     if: ${{ github.event_name == 'push' || !inputs.probe }}
     runs-on: ubuntu-latest
     permissions:
@@ -202,7 +213,7 @@ jobs:
           fassung="${TAG#v}"
           ls -l dist
           # Je System genau ein Paket, alle mit der Fassung im Namen.
-          for muster in "Setup-$fassung.exe" "-$fassung-macos-arm64.dmg" "-$fassung-linux-x86_64.tar.gz" "-$fassung-linux-aarch64.tar.gz" "drachenhauch-modul-qr.zip" "drachenhauch-modul-gtk.zip" "drachenhauch-modul-gtk4.zip" "drachenhauch-modul-grid.zip" "drachenhauch-modul-mapgen.zip" "drachenhauch-modul-wfc.zip" "drachenhauch-modul-story.zip"; do
+          for muster in "Setup-$fassung.exe" "-$fassung-macos-arm64.dmg" "-$fassung-linux-x86_64.tar.gz" "-$fassung-linux-aarch64.tar.gz" "drachenhauch-modul-qr.zip" "drachenhauch-modul-gtk.zip" "drachenhauch-modul-gtk4.zip" "drachenhauch-modul-grid.zip" "drachenhauch-modul-mapgen.zip" "drachenhauch-modul-wfc.zip" "drachenhauch-modul-story.zip" "drachenhauch-modul-behavior.zip"; do
             n=$(ls dist | grep -c -F -- "$muster" || true)
             if [ "$n" != "1" ]; then echo "::error::$muster: $n Dateien statt einer"; exit 1; fi
           done

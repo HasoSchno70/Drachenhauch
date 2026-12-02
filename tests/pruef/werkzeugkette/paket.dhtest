@@ -395,9 +395,9 @@ DHRT_PAKETVERZEICHNIS=neu.json
 menu  -- ein Titel- oder Pausenmenü
     dhrt paket hole github:HasoSchno70/Drachenhauch@v2026.55#bibliotheken/menu
 zwei woerter: 1 highscores
-alle: 8
+alle: 9
 als: TRUE TRUE
 grid: 1 TRUE
-nichts: 0 nichts gefunden zu 'gibtsnicht' (das Verzeichnis kennt 8 Pakete)
+nichts: 0 nichts gefunden zu 'gibtsnicht' (das Verzeichnis kennt 9 Pakete)
 schlecht: 1 TRUE
 umgebung: TRUE TRUE
