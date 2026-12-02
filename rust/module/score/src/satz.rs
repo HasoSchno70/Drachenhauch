@@ -1141,6 +1141,9 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
             None => tuolen.push((tu, vec![k])),
         }
     }
+    // über zwei Systeme oder an einem Kreuzbalken (wie die Legatobögen)
+    let tuole_quer: Vec<bool> = tuolen.iter()
+        .map(|(_, v)| v.iter().any(|&i| teile[i].kreuz || teile[i].system != teile[v[0]].system)).collect();
 
     // Legatobögen: je Bogen die Teile vom Anfang bis zum Ende (oder bis zum
     // letzten Teil der Stimme, wenn er offen bleibt) und wie viele Bögen
@@ -1269,9 +1272,9 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
             }
             // Triolen: Klammer mit Zahl; ist die Gruppe genau ein Balken, nur
             // die Zahl am Balken.
-            for (tu, v) in &tuolen {
-                if teile[v[0]].zeile != z || v.iter().any(|&i| teile[i].system != s) { continue; }
-                tuole_zeichnen(&mut a, &teile, tu, v, &gruppen);
+            for (j, (tu, v)) in tuolen.iter().enumerate() {
+                if teile[v[0]].zeile != z || tuole_quer[j] || teile[v[0]].system != s { continue; }
+                tuole_zeichnen(&mut a, &teile, tu, v, &gruppen, &|_| 0.0, false);
             }
             // Dynamik unter dem System, unter allem anderen (das f reicht
             // 1.6 über seine Grundlinie).
@@ -1342,6 +1345,10 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
         for (j, (kette, innen)) in legati.iter().enumerate() {
             if !legato_quer[j] { continue; }
             legato_zeichnen(&mut a, &teile, kette, *innen, z, kopf_x[z], strich_x, &|t: &Teil| lagen[t.system], true);
+        }
+        for (j, (tu, v)) in tuolen.iter().enumerate() {
+            if teile[v[0]].zeile != z || !tuole_quer[j] { continue; }
+            tuole_zeichnen(&mut a, &teile, tu, v, &gruppen, &|t: &Teil| lagen[t.system], true);
         }
         // Haltebögen in ein anderes System derselben Zeile: schräg von Kopf
         // zu Kopf, gewölbt wie am ersten.
@@ -1582,25 +1589,31 @@ fn artikulation_zeichnen(a: &mut Ausgabe, t: &Teil) {
     }
 }
 
-fn tuole_zeichnen(a: &mut Ausgabe, teile: &[Teil], tu: &Tuole, v: &[usize], gruppen: &[Vec<usize>]) {
+/// Eine Triolenklammer mit Zahl über (oder unter) den Teilen `v`. `dy`
+/// verschiebt jeden Teil in die Lage seines Systems; über zwei Systeme
+/// (`quer`) steht sie mit Klammer über allem.
+fn tuole_zeichnen(a: &mut Ausgabe, teile: &[Teil], tu: &Tuole, v: &[usize], gruppen: &[Vec<usize>],
+                  dy: &dyn Fn(&Teil) -> f64, quer: bool) {
     let erste = &teile[v[0]];
     let noten: Vec<&Teil> = v.iter().map(|&k| &teile[k]).filter(|t| !t.pause()).collect();
-    let oben = noten.first().map(|t| t.hals_oben).unwrap_or(erste.oben_stimme());
+    let oben = quer || noten.first().map(|t| t.hals_oben).unwrap_or(erste.oben_stimme());
     let zahl = tu.ist.to_string();
     let x0 = teile[v[0]].links() - 0.2;
     let x1 = teile[*v.last().unwrap()].rechts() + 0.2;
     // Genau ein Balken über allen Noten: nur die Zahl, am Balken.
-    let ein_balken = noten.len() == v.len() && v.iter().all(|&k| teile[k].gruppe.is_some())
+    let ein_balken = !quer && noten.len() == v.len() && v.iter().all(|&k| teile[k].gruppe.is_some())
         && v.iter().all(|&k| teile[k].gruppe == teile[v[0]].gruppe)
         && teile[v[0]].gruppe.is_some_and(|g| gruppen[g].len() == v.len());
-    let mut kante: f64 = if oben { 0.0 } else { 4.0 };
+    let mut kante: f64 = if oben { v.iter().map(|&k| dy(&teile[k])).fold(f64::MAX, f64::min) }
+        else { v.iter().map(|&k| dy(&teile[k])).fold(f64::MIN, f64::max) + 4.0 };
     for t in &noten {
+        let d = dy(t);
         if oben {
-            kante = kante.min(y_von(t.p_oben()) - 0.6);
-            if t.hat_hals() && t.hals_oben { kante = kante.min(t.hals_ende); }
+            kante = kante.min(y_von(t.p_oben()) - 0.6 + d);
+            if t.hat_hals() && t.hals_oben { kante = kante.min(t.hals_ende + d); }
         } else {
-            kante = kante.max(y_von(t.p_unten()) + 0.6);
-            if t.hat_hals() && !t.hals_oben { kante = kante.max(t.hals_ende); }
+            kante = kante.max(y_von(t.p_unten()) + 0.6 + d);
+            if t.hat_hals() && !t.hals_oben { kante = kante.max(t.hals_ende + d); }
         }
     }
     let y = if oben { kante - 1.0 } else { kante + 1.0 };
@@ -2382,6 +2395,17 @@ mod tests {
         let bogen_unten = z.dreiecke.iter().filter(|d| d[0] > KLAMMER_BREITE).skip(2)
             .flat_map(|d| [d[1], d[3], d[5]]).fold(f64::MIN, f64::max);
         assert!(bogen_unten < balken && bogen_unten > lagen[0] + 4.0, "{} {} {:?}", bogen_unten, balken, lagen);
+    }
+
+    #[test]
+    fn triole_ueber_zwei_systeme() {
+        let z = setzen(&stueck("time=2/4 {3:2 c5/8 cross=2 e3 g3} cross=1 r/4 | g4/2 | staff=2 clef=bass R | R |"), 60.0);
+        let lagen = system_lagen(&z);
+        let drei: Vec<&[f64; 5]> = z.glyphen.iter().filter(|g| g[4] == 1.0 && g[0] as u32 == '3' as u32).collect();
+        assert_eq!(drei.len(), 1);
+        // mit Klammer über dem oberen System, nicht am Balken zwischen den Systemen
+        assert!(drei[0][2] < lagen[0], "{} {:?}", drei[0][2], lagen);
+        assert_eq!(z.linien.iter().filter(|l| l[4] == KLAMMER).count(), 4);
     }
 
     #[test]
