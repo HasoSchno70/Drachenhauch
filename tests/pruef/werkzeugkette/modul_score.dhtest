@@ -676,11 +676,82 @@ SCORE_NEW: 'ds' ohne 'segno' davor -- D.S. springt zum Segno
 SCORE_NEW: 'c4/4(((((': mehr als 4 Legatoboegen ineinander
 SCORE_NEW: ein Vorschlag ist nicht geschlossen -- es fehlt '}'
 
+=== ankuendigung am zeilenende, boegen und triolen ueber zwei systeme
+' Stufe 2e: endet eine Zeile vor einem Wechsel von Tonart und Taktart,
+' steht er hinter ihrem letzten Taktstrich (Aufloesungszeichen, B und 3/4
+' kommen dann zweimal vor statt einmal). Halte- und Legatoboegen von einem
+' System ins andere (je 32 Dreiecke zur Klammer vor den Systemen, 64), auch
+' ueber den Zeilenumbruch in zwei Haelften; eine Triole ueber zwei Systeme
+' bekommt ihre Zahl; der Rundweg ueber MusicXML.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+FUNCTION gesetzt(text AS STRING, breite AS FLOAT) AS SCORE
+    DIM s AS SCORE = SCORE_NEW(text)
+    SCORE_LAYOUT(s, breite)
+    RETURN s
+END FUNCTION
+' Wie oft ein Zeichen einer Schrift im Satz steht.
+FUNCTION zeichen(s AS SCORE, code AS INTEGER, schrift AS INTEGER) AS INTEGER
+    DIM g AS ARRAY OF FLOAT = SCORE_GLYPHS(s)
+    DIM n AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(g) - 1 STEP 5
+        IF INT(g[i]) = code AND g[i + 4] = schrift THEN n = n + 1
+    NEXT
+    RETURN n
+END FUNCTION
+FUNCTION dreiecke(text AS STRING, breite AS FLOAT) AS INTEGER
+    RETURN LEN(SCORE_SHAPES(gesetzt(text, breite))) \ 6
+END FUNCTION
+' Die Toene der Ereignisse, wie sie erklingen (Ton@Schlag).
+FUNCTION toene$(s AS SCORE) AS STRING
+    DIM ev AS ARRAY OF FLOAT = SCORE_EVENTS(s)
+    DIM teile AS ARRAY OF STRING = []
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(ev) - 1 STEP 5
+        ARRAY_PUSH(teile, STR$(INT(ev[i + 2])) + "@" + FORMAT$(ev[i], "%.2f"))
+    NEXT
+    RETURN JOIN$(teile, " ")
+END FUNCTION
+
+CONST WECHSEL = "key=D d4/1 | time=3/4 key=Bb f4/2. |"
+DIM eng AS SCORE = gesetzt(WECHSEL, 14)
+DIM breit AS SCORE = gesetzt(WECHSEL, 60)
+PRINT "ankuendigung "; zeichen(eng, &H266E, 0); " "; zeichen(eng, &H266D, 0); " "; zeichen(eng, ASC("3"), 1); " / "; zeichen(breit, &H266E, 0); " "; zeichen(breit, &H266D, 0); " "; zeichen(breit, ASC("3"), 1)
+
+PRINT "haltebogen "; dreiecke("time=2/4 c4/4~ cross=2 c4/4 | g4/2 | staff=2 clef=bass R | R |", 60); " "; dreiecke("time=2/4 g4/2~ | cross=2 g4/2 | staff=2 clef=bass R | R |", 12)
+PRINT "legatobogen "; dreiecke("time=2/4 e5/4( cross=2 c3) | g4/2 | staff=2 clef=bass R | R |", 60)
+PRINT "triole "; zeichen(gesetzt("time=2/4 {3:2 c5/8 cross=2 e3 g3} cross=1 r/4 | g4/2 | staff=2 clef=bass R | R |", 60), ASC("3"), 1)
+
+CONST QUER = "time=2/4 c4/4~ cross=2 c4/8( e3 | g3/4) cross=1 {3:2 c5/8 cross=2 e3 g3} | staff=2 clef=bass R | R |"
+SCORE_SAVE(SCORE_NEW(QUER), "a.musicxml")
+DIM y AS SCORE = SCORE_LOAD("a.musicxml")
+DIM z AS SCORE = SCORE_NEW(QUER)
+PRINT "musicxml "; SCORE_TEXT$(y) = SCORE_TEXT$(z); " "; toene$(y) = toene$(z)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+ankuendigung 2 4 2 / 2 2 1
+haltebogen 96 192
+legatobogen 96
+triole 1
+musicxml TRUE TRUE
+
 === das beispiel setzt ein stueck und spielt es ab
 ' examples/notensatz: das Modul baut `--- vorher` nach pakete/score/ im
 ' Fallordner -- IMPORT sucht dort von _programm/ aus. Das Bild: zwei
 ' Systeme in der ersten Zeile (auf volle Breite gestreckt), darueber die
-' Klammer der 2. Wiederholung; in der zweiten Zeile (nicht gestreckt) der
+' Klammer der 2. Wiederholung -- sie endet am Taktstrich, dahinter kuendigt
+' die Zeile D-Dur an (die Linien laufen bis zum Rand); in der zweiten Zeile (nicht gestreckt) der
 ' Schlussstrich dick neben dem duennen, durch beide Systeme, daneben und
 ' darunter leeres Papier. Der Spielkopf (rot) wandert in Echtzeit und
 ' bleibt darum ungeprueft.
@@ -704,7 +775,8 @@ groesse 1000 700
 950 114 #202020 +-40
 950 119 #F7F3EA +-10
 950 290 #202020 +-40
-950 60 #202020 +-40
+900 60 #202020 +-40
+945 60 #F7F3EA +-10
 950 84 #F7F3EA +-10
 634 420 #202020 +-40
 630 420 #F7F3EA +-10
