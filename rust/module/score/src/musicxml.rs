@@ -11,7 +11,7 @@
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
 //! Attribute, Text und die fünf Entitäten -- keine Namensräume, kein Schema.
 
-use crate::modell::{zahl, Ergebnis, Kopf, Schluessel, Stueck, Ton, Tuole, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_STIMMEN,
+use crate::modell::{zahl, Ergebnis, Kopf, Schluessel, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_STIMMEN,
     MAX_SYSTEME, PPQ, STACCATO, STAERKEN, TENUTO};
 use crate::satz;
 
@@ -209,6 +209,8 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
     let mut offen: Vec<Option<(i64, i64, u32, i64, i64, bool)>> = vec![None; alle_stimmen];
     // Je Stimme die Nummer des offenen Legatobogens.
     let mut legato: Vec<Option<String>> = vec![None; alle_stimmen];
+    // Je Stimme die Vorschlagsnoten, die auf ihre Note warten.
+    let mut gnaden: Vec<Vec<Vorschlag>> = vec![Vec::new(); alle_stimmen];
     let mut takt_anfang = 0i64;
     let takte: Vec<&Knoten> = part.alle("measure").collect();
     for (mi, m) in takte.iter().enumerate() {
@@ -216,7 +218,7 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
         let nr = nr.as_str();
         let mut im_takt = vec![0i64; alle_stimmen];
         // Ein <note> mit <chord/> gehört zur Note davor -- aber nur, wenn
-        // die gelesen wurde (nicht übergangen als Gnadennote).
+        // die gelesen wurde (nicht übergangen als Stichnote).
         let mut letzte: Option<usize> = None;
         let mut ende_marken: Vec<&Knoten> = Vec::new();
         // Wo im Takt das Lesen steht (<backup> geht zurück, <forward> vor).
@@ -248,7 +250,23 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
                 }
                 "note" => {
                     let akkord = el.kind("chord").is_some();
-                    let fremd = el.kind("grace").is_some() || el.kind("cue").is_some();
+                    if let (Some(g), None) = (el.kind("grace"), el.kind("cue")) {
+                        // Eine Vorschlagsnote: wartet auf die nächste Note der Stimme.
+                        if !akkord { letzte = None; }
+                        let Some(v) = stimme_aus(&mut st, &mut namen, el) else { continue };
+                        let Some(k) = kopf_lesen(el, nr)? else { continue };
+                        let k = Kopf { ton: k.ton, bogen: false };
+                        match gnaden[v].last_mut() {
+                            Some(letzter) if akkord => {
+                                letzter.koepfe.push(k);
+                                letzter.koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
+                                letzter.koepfe.dedup_by_key(|k| k.ton.midi());
+                            }
+                            _ => gnaden[v].push(Vorschlag { koepfe: vec![k], wert: typ_wert(el), schraeg: g.attr("slash") == Some("yes") }),
+                        }
+                        continue;
+                    }
+                    let fremd = el.kind("cue").is_some();
                     let v = if fremd { None } else { stimme_aus(&mut st, &mut namen, el) };
                     let Some(v) = v else {
                         if !akkord { letzte = None; }
@@ -276,8 +294,12 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
                     aufholen(&mut st, v, takt_anfang + im_takt[v]);
                     st.stimme = v;
                     match kopf_lesen(el, nr)? {
-                        Some(k) => st.hinzu(vec![k], d),
-                        None => st.hinzu(vec![], d),
+                        Some(k) => {
+                            st.hinzu(vec![k], d);
+                            let g = std::mem::take(&mut gnaden[v]);
+                            if let Some(e) = st.stimmen[v].last_mut() { e.vorschlaege = g; }
+                        }
+                        None => { st.hinzu(vec![], d); gnaden[v].clear(); }
                     }
                     notationen_lesen(&mut st, el, v, &mut legato);
                     // Triolen: eine Gruppe beginnt mit <tuplet type="start">
@@ -433,6 +455,22 @@ fn ticks(dauer: f64, teilung: f64, takt: &str, verhaeltnis: Option<(i64, i64)>) 
             takt, zahl(dauer), zahl(teilung)));
     }
     Ok(r as i64)
+}
+
+/// Der geschriebene Wert aus `<type>` und `<dot/>` (Vorschlagsnoten haben
+/// keine Dauer); ohne `<type>` eine Achtel.
+fn typ_wert(el: &Knoten) -> i64 {
+    let w = match el.text_von("type").unwrap_or("eighth") {
+        "whole" => GANZE, "half" => GANZE / 2, "quarter" => GANZE / 4, "16th" => GANZE / 16,
+        "32nd" => GANZE / 32, "64th" => GANZE / 64, _ => GANZE / 8,
+    };
+    let mut d = w;
+    let mut h = w;
+    for _ in 0..el.alle("dot").count().min(2) {
+        h /= 2;
+        if h >= KUERZESTE { d += h; }
+    }
+    d
 }
 
 fn kopf_lesen(el: &Knoten, takt: &str) -> Ergebnis<Option<Kopf>> {
@@ -663,6 +701,20 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, stimme: usize, system: Option<
         }
         x.push_str("      </note>\n");
         return;
+    }
+    for g in &t.vorschlaege {
+        let schraeg = if g.schraeg { " slash=\"yes\"" } else { "" };
+        for (i, k) in g.koepfe.iter().enumerate() {
+            x.push_str(&format!("      <note>\n        <grace{}/>\n", schraeg));
+            if i > 0 { x.push_str("        <chord/>\n"); }
+            x.push_str(&format!("        <pitch>\n          <step>{}</step>\n", ["C", "D", "E", "F", "G", "A", "B"][k.ton.stufe as usize]));
+            if k.ton.alter != 0 { x.push_str(&format!("          <alter>{}</alter>\n", k.ton.alter)); }
+            x.push_str(&format!("          <octave>{}</octave>\n        </pitch>\n", k.ton.oktave));
+            x.push_str(&format!("        <voice>{}</voice>\n        <type>{}</type>\n{}", stimme, typ_name(g.wert), "        <dot/>\n".repeat(g.punkte as usize)));
+            if let Some(v) = k.vorzeichen { x.push_str(&format!("        <accidental>{}</accidental>\n", vz_name(v))); }
+            x.push_str(&staff);
+            x.push_str("      </note>\n");
+        }
     }
     for (i, k) in t.koepfe.iter().enumerate() {
         x.push_str("      <note>\n");
@@ -898,15 +950,17 @@ mod tests {
         assert_eq!((s.zaehler, s.nenner, s.tonart, s.tempo), (3, 4, 1, 80.0));
         // Der Auftakt (ein Viertel) wird zum vollen Takt aufgefuellt.
         // Die zweite Stimme (c3) setzt im zweiten Takt ein: davor Luft.
-        assert_eq!(s.text(), "time=3/4 key=G clef=treble tempo=80\nvoice=1\nd4/4 r/2 | !f <g4~ b4>/4. g4/8 f4/4 | r/2. |\nvoice=2\ns/2. | c3/2. |\n");
+        assert_eq!(s.text(), "time=3/4 key=G clef=treble tempo=80\nvoice=1\nd4/4 r/2 | !f {grace a4/8 } <g4~ b4>/4. g4/8 f4/4 | r/2. |\nvoice=2\ns/2. | c3/2. |\n");
         // Das fn ohne cautionary ist kein erzwungenes Zeichen: die Regeln
         // setzen es ohnehin (G-Dur hat fis).
         assert!(!s.stimmen[0][4].koepfe[0].ton.aufloesung);
         let ev = s.ereignisse();
-        assert_eq!(ev.iter().map(|e| e[2] as i32).collect::<Vec<_>>(), vec![62, 67, 71, 48, 65]);
-        assert_eq!(ev[3][4], 1.0);
-        assert_eq!(ev[1][1], 2.0); // g4 gebunden: 1.5 + 0.5
-        assert_eq!(ev[1][3], 96.0); // forte
+        // der Vorschlag a4 nimmt dem Akkord eine Achtel vorn weg
+        assert_eq!(ev.iter().map(|e| e[2] as i32).collect::<Vec<_>>(), vec![62, 69, 48, 67, 71, 65]);
+        assert_eq!((ev[1][0], ev[1][1], ev[1][3]), (3.0, 0.5, 96.0));
+        assert_eq!(ev[2][4], 1.0);
+        assert_eq!((ev[3][0], ev[3][1]), (3.5, 1.5)); // g4 gebunden: 1.0 + 0.5
+        assert_eq!(ev[3][3], 96.0); // forte
         let f = lesen(FREMD, 1).unwrap();
         assert_eq!(f.stimmen[0].len(), 1);
         assert!(lesen(FREMD, 2).unwrap_err().contains("2 Teile"));
@@ -997,6 +1051,18 @@ mod tests {
         // Takt 1 (Auftakt, aufgefuellt auf 3/4) und in Takt 2 nach 3 von 6 Achteln
         assert_eq!(z.schluessel_wechsel.iter().map(|(&(s, p), &k)| (s, p, k)).collect::<Vec<_>>(),
             vec![(0, 3 * PPQ + 3 * PPQ / 2, Schluessel::Bass)]);
+    }
+
+    #[test]
+    fn vorschlaege_ueber_musicxml() {
+        let s = stueck("key=D c5/4 {grace d5/16 e} f5/4 {grace/ <c5 e>/8} d5 {grace g5/8.} e/4 |");
+        let x = schreiben(&s);
+        assert!(x.contains("<grace/>"), "{}", x);
+        assert!(x.contains("<grace slash=\"yes\"/>\n        <chord/>"), "{}", x);
+        assert!(x.contains("<type>eighth</type>\n        <dot/>"), "{}", x);
+        let z = lesen(&x, 0).unwrap();
+        assert_eq!(z.text(), s.text());
+        assert_eq!(z.ereignisse(), s.ereignisse());
     }
 
     #[test]

@@ -124,6 +124,33 @@ pub(crate) struct TKopf {
     vz_spalte: usize,
 }
 
+/// Eine Vorschlagsnote im Satz.
+#[derive(Clone, Debug)]
+pub(crate) struct TVorschlag {
+    pub koepfe: Vec<TKopf>,
+    /// Grundwert und Punkte, geschrieben.
+    pub wert: i64,
+    pub punkte: u8,
+    pub schraeg: bool,
+}
+
+impl TVorschlag {
+    fn kopf(&self) -> Glyphe { if self.wert >= GANZE / 2 { gl::KOPF_HOHL } else { gl::KOPF_SCHWARZ } }
+    fn balken(&self) -> i32 {
+        let mut n = 0;
+        let mut w = self.wert;
+        while w <= PPQ / 2 { n += 1; w *= 2; }
+        n
+    }
+    /// Platz für das breiteste Vorzeichen davor.
+    fn vz_breite(&self) -> f64 {
+        self.koepfe.iter().filter_map(|k| k.vorzeichen).map(|v| vz_glyphe(v).0.b() * VK + 0.1).fold(0.0, f64::max)
+    }
+}
+
+/// Vorschlagsnoten sind so viel kleiner als Noten.
+const VK: f64 = 0.6;
+
 /// Ein geschriebenes Zeichen: Note, Akkord oder Pause einer Stimme.
 #[derive(Clone, Debug)]
 pub(crate) struct Teil {
@@ -154,6 +181,8 @@ pub(crate) struct Teil {
     pub artikel: u8,
     pub legato_auf: bool,
     pub legato_zu: bool,
+    /// Vorschlagsnoten davor (am ersten Teil eines Elements).
+    pub vorschlaege: Vec<TVorschlag>,
     // ---- vom Satz
     /// Im Takt erklingen mehrere Stimmen: Hälse nach der Stimme.
     mehr: bool,
@@ -178,7 +207,7 @@ impl Teil {
     fn neu(start: i64, dauer: i64, wert: i64, punkte: u8, koepfe: Vec<TKopf>, e: &Element, stimme: usize, ganztakt: bool) -> Teil {
         Teil { start, dauer, wert, punkte, koepfe, staerke: None, ganztakt, stimme, system: stimme / MAX_STIMMEN, takt: 0,
                im_takt: 0, tuole: e.tuole, unsichtbar: e.unsichtbar, naechster: None, element: None, artikel: 0,
-               legato_auf: false, legato_zu: false, mehr: false, hals_oben: false, gruppe: None, x: 0.0, verschub: 0.0,
+               legato_auf: false, legato_zu: false, vorschlaege: vec![], mehr: false, hals_oben: false, gruppe: None, x: 0.0, verschub: 0.0,
                pause_dy: 0.0, zeile: 0, hals_ende: 0.0, vz_breiten: vec![] }
     }
     pub fn pause(&self) -> bool { self.koepfe.is_empty() }
@@ -219,7 +248,12 @@ impl Teil {
         let vz: f64 = if self.vz_breiten.is_empty() { 0.0 } else {
             0.2 + self.vz_breiten.iter().sum::<f64>() + 0.12 * (self.vz_breiten.len() - 1) as f64 + 0.05
         };
-        versetzt + vz
+        versetzt + vz + self.vorschlag_breite()
+    }
+    /// Platz für die Vorschlagsnoten vor allem anderen.
+    fn vorschlag_breite(&self) -> f64 {
+        if self.vorschlaege.is_empty() { return 0.0; }
+        0.15 + self.vorschlaege.iter().map(|g| g.vz_breite() + g.kopf().b() * VK + 0.45).sum::<f64>() + 0.2
     }
     /// Die Pause: Zeichen, Lage, Bezugspunkt. Mehrstimmig rückt die obere
     /// Stimme hinauf, die untere hinunter.
@@ -286,6 +320,15 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
                     t.staerke = e.staerke;
                     t.artikel = e.artikel;
                     t.legato_auf = e.legato_auf;
+                    let unten = st.schluessel_an(v / MAX_STIMMEN, t.start).unten();
+                    t.vorschlaege = e.vorschlaege.iter().map(|g| {
+                        let (wert, punkte, _) = zerlegen(g.wert)[0];
+                        let koepfe = g.koepfe.iter().map(|kp| TKopf {
+                            ton: kp.ton, bogen: false, fortsetzung: false, vorzeichen: None,
+                            p: kp.ton.diatonisch() - unten, versetzt: false, vz_spalte: 0,
+                        }).collect();
+                        TVorschlag { koepfe, wert, punkte, schraeg: g.schraeg }
+                    }).collect();
                 }
                 if letztes { t.legato_zu = e.legato_zu; }
             };
@@ -373,6 +416,15 @@ pub(crate) fn vorzeichen(st: &Stueck, teile: &mut [Teil]) {
                 takt = t.takt;
                 tonart = st.tonart_an(t.start);
                 stand.clear();
+            }
+            // Vorschläge zuerst: sie erklingen vor der Note und zählen im Takt mit.
+            for g in t.vorschlaege.iter_mut() {
+                for k in g.koepfe.iter_mut() {
+                    let d = k.ton.diatonisch();
+                    let gilt = *stand.get(&d).unwrap_or(&crate::modell::tonart_alter(tonart, k.ton.stufe));
+                    if k.ton.alter != gilt || k.ton.aufloesung { k.vorzeichen = Some(k.ton.alter); }
+                    stand.insert(d, k.ton.alter);
+                }
             }
             for k in t.koepfe.iter_mut() {
                 let d = k.ton.diatonisch();
@@ -615,12 +667,15 @@ fn haltebogen(a: &mut Ausgabe, x1: f64, x2: f64, y: f64, s: f64) {
 
 /// Fähnchen am Hals bei x (Mitte), Ende `ey`; `oben`: Hals nach oben, die
 /// Fähnchen hängen nach unten.
-fn faehnchen(a: &mut Ausgabe, x: f64, ey: f64, oben: bool, anzahl: i32) {
+fn faehnchen(a: &mut Ausgabe, x: f64, ey: f64, oben: bool, anzahl: i32) { faehnchen_k(a, x, ey, oben, anzahl, 1.0); }
+
+/// Dasselbe, um `g` verkleinert (Vorschlagsnoten).
+fn faehnchen_k(a: &mut Ausgabe, x: f64, ey: f64, oben: bool, anzahl: i32, g: f64) {
     let s = if oben { 1.0 } else { -1.0 };
-    let x0 = x - HALS / 2.0;
+    let x0 = x - HALS * g / 2.0;
     for k in 0..anzahl {
-        let y0 = ey + s * k as f64 * 0.75;
-        let p = |dx: f64, dy: f64| (x0 + dx, y0 + s * dy);
+        let y0 = ey + s * k as f64 * 0.75 * g;
+        let p = |dx: f64, dy: f64| (x0 + dx * g, y0 + s * dy * g);
         let aussen = bezier([p(0.0, 0.0), p(0.15, 0.9), p(1.25, 1.2), p(0.95, 2.8)], 12);
         let innen = bezier([p(0.0, 0.8), p(0.3, 1.5), p(1.15, 1.8), p(0.95, 2.8)], 12);
         a.streifen(&aussen, &innen);
@@ -1076,6 +1131,7 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
                 .filter(|&k| teile[k].zeile == z && teile[k].system == s && teile[k].sichtbar()).collect();
             for &k in &im_system {
                 teil_zeichnen(&mut a, &teile[k]);
+                vorschlaege_zeichnen(&mut a, &teile[k]);
                 artikulation_zeichnen(&mut a, &teile[k]);
                 if let Some(e) = teile[k].element {
                     let t = &teile[k];
@@ -1457,6 +1513,64 @@ fn teil_zeichnen(a: &mut Ausgabe, t: &Teil) {
     a.linie(hx, t.y_fern(), hx, ende, HALS);
     if t.gruppe.is_none() && t.balken() > 0 {
         faehnchen(a, hx, ende, t.hals_oben, t.balken());
+    }
+}
+
+/// Die Vorschlagsnoten eines Teils, klein und links vor ihm: Hälse nach
+/// oben, mehrere Achtel und kürzere unter einem Balken, eine einzelne mit
+/// Fähnchen; ein durchgestrichener Vorschlag bekommt den Strich am ersten Hals.
+fn vorschlaege_zeichnen(a: &mut Ausgabe, t: &Teil) {
+    let n = t.vorschlaege.len();
+    if n == 0 { return; }
+    let hals = HALS * 0.8;
+    let mut x = t.x - t.vor() + 0.15;
+    let mut xs = Vec::new();
+    for g in &t.vorschlaege {
+        x += g.vz_breite();
+        xs.push(x);
+        x += g.kopf().b() * VK + 0.45;
+    }
+    let p_oben = |g: &TVorschlag| g.koepfe.last().unwrap().p;
+    let p_unten = |g: &TVorschlag| g.koepfe.first().unwrap().p;
+    let balken = n > 1 && t.vorschlaege.iter().all(|g| g.balken() >= 1);
+    let oben_gemeinsam = t.vorschlaege.iter().map(|g| y_von(p_oben(g)) - 2.5).fold(f64::MAX, f64::min);
+    let mut hx_erster = 0.0;
+    let mut top_erster = 0.0;
+    for (i, g) in t.vorschlaege.iter().enumerate() {
+        let kopf = g.kopf();
+        let kb = kopf.b() * VK;
+        let xg = xs[i];
+        // Hilfslinien
+        let mut q = -2;
+        while q >= p_unten(g) { a.linie(xg - 0.25, y_von(q), xg + kb + 0.25, y_von(q), HILFSLINIE * 0.8); q -= 2; }
+        let mut q = 10;
+        while q <= p_oben(g) { a.linie(xg - 0.25, y_von(q), xg + kb + 0.25, y_von(q), HILFSLINIE * 0.8); q += 2; }
+        for k in &g.koepfe {
+            let y = y_von(k.p);
+            a.glyphe_k(kopf, xg, y, kopf.mitte(), VK);
+            if let Some(v) = k.vorzeichen {
+                let (z, b) = vz_glyphe(v);
+                a.glyphe_k(z, xg - 0.1 - z.b() * VK, y, b, VK);
+            }
+        }
+        if g.wert >= GANZE { continue; }
+        let hx = xg + kb - hals / 2.0;
+        let top = if balken { oben_gemeinsam } else { y_von(p_oben(g)) - 2.5 };
+        a.linie(hx, y_von(p_unten(g)), hx, top, hals);
+        if !balken && g.balken() > 0 { faehnchen_k(a, hx, top, true, g.balken(), VK); }
+        if i == 0 { hx_erster = hx; top_erster = top; }
+    }
+    if balken {
+        let stufen = t.vorschlaege.iter().map(|g| g.balken()).min().unwrap();
+        let x0 = xs[0] + t.vorschlaege[0].kopf().b() * VK - hals;
+        let x1 = xs[n - 1] + t.vorschlaege[n - 1].kopf().b() * VK;
+        for st in 0..stufen {
+            let y = oben_gemeinsam + st as f64 * BALKEN_ABSTAND * VK;
+            a.viereck((x0, y), (x1, y), (x1, y + BALKEN * VK), (x0, y + BALKEN * VK));
+        }
+    }
+    if t.vorschlaege[0].schraeg {
+        a.linie(hx_erster - 0.5, top_erster + 1.4, hx_erster + 0.6, top_erster + 0.5, hals);
     }
 }
 
@@ -1932,6 +2046,35 @@ mod tests {
         let koepfe: Vec<f64> = z.glyphen.iter().filter(|q| q[0] as u32 == gl::KOPF_HOHL.code).map(|q| q[1]).collect();
         assert!(koepfe[0] < x_schl && x_schl < koepfe[1], "{:?} {}", koepfe, x_schl);
         assert_eq!(z.linien.iter().filter(|l| l[4] == HILFSLINIE && l[1] == l[3]).count(), 1);
+    }
+
+    #[test]
+    fn vorschlaege_im_satz() {
+        let klein = |z: &Satz| z.glyphen.iter().filter(|q| q[0] as u32 == gl::KOPF_SCHWARZ.code && (q[3] - GROESSE * VK).abs() < 1e-9).count();
+        let gross = |z: &Satz| z.glyphen.iter().filter(|q| q[0] as u32 == gl::KOPF_SCHWARZ.code && (q[3] - GROESSE).abs() < 1e-9).count();
+        // Zwei Sechzehntel unter einem Balken vor dem f, klein und links davon.
+        let z = setzen(&stueck("c5/4 {grace d5/16 e} f5/4 r/2"), 80.0);
+        assert_eq!((klein(&z), gross(&z)), (2, 2));
+        let mut xs: Vec<f64> = z.glyphen.iter().filter(|q| q[0] as u32 == gl::KOPF_SCHWARZ.code).map(|q| q[1]).collect();
+        xs.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let gross_x: Vec<f64> = z.glyphen.iter().filter(|q| q[0] as u32 == gl::KOPF_SCHWARZ.code && q[3] == GROESSE).map(|q| q[1]).collect();
+        assert_eq!(gross_x, vec![xs[0], xs[3]]);
+        // der Balken: ein Viereck (2 Dreiecke) je Stufe, zwei Stufen
+        assert_eq!(z.dreiecke.len(), 4);
+        // Platz: der Abstand c5 -> f5 wird groesser als ohne Vorschlag.
+        let ohne = setzen(&stueck("c5/4 f5/4 r/2"), 80.0);
+        let x_ohne: Vec<f64> = ohne.glyphen.iter().filter(|q| q[0] as u32 == gl::KOPF_SCHWARZ.code).map(|q| q[1]).collect();
+        assert!(xs[3] - xs[0] > x_ohne[1] - x_ohne[0] + 1.5, "{:?} {:?}", xs, x_ohne);
+        // Ein einzelner durchgestrichener: Faehnchen und Strich.
+        let z = setzen(&stueck("{grace/ d5/8} c5/4 r/4 r/2"), 80.0);
+        assert_eq!(klein(&z), 1);
+        assert_eq!(z.dreiecke.len(), 12 * 2);
+        let schraeg = z.linien.iter().filter(|l| l[0] != l[2] && l[1] != l[3]).count();
+        assert_eq!(schraeg, 1);
+        // Vorzeichen am Vorschlag zaehlen im Takt: f#-Vorschlag, dann f# ohne Zeichen.
+        let z = setzen(&stueck("{grace f#5/16} f#5/4 r/4 r/2"), 80.0);
+        let kreuze: Vec<f64> = z.glyphen.iter().filter(|q| q[0] as u32 == gl::KREUZ.code).map(|q| q[3]).collect();
+        assert_eq!(kreuze, vec![GROESSE * VK]);
     }
 
     #[test]

@@ -80,6 +80,15 @@ pub const FERMATE: u8 = 16;
 /// Wie sie im Notentext heißen (`c4/4-.`), in der Reihenfolge der Ausgabe.
 pub const ARTIKEL: [(&str, u8); 5] = [(".", STACCATO), ("-", TENUTO), (">", AKZENT), ("^", MARCATO), ("fermata", FERMATE)];
 
+/// Eine Vorschlagsnote (oder ein Akkord) vor einer Note: geschriebener
+/// Wert (mit Punkten), durchgestrichen (kurz) oder nicht (lang).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Vorschlag {
+    pub koepfe: Vec<Kopf>,
+    pub wert: i64,
+    pub schraeg: bool,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Element {
     /// Leer = Pause; einer = Note; mehrere = Akkord (aufsteigend).
@@ -96,11 +105,14 @@ pub struct Element {
     /// Hier beginnt bzw. endet ein Legatobogen.
     pub legato_auf: bool,
     pub legato_zu: bool,
+    /// Vorschlagsnoten davor (nur an Noten und Akkorden).
+    pub vorschlaege: Vec<Vorschlag>,
 }
 
 impl Element {
     pub fn neu(koepfe: Vec<Kopf>, dauer: i64) -> Element {
-        Element { koepfe, dauer, staerke: None, tuole: None, unsichtbar: false, artikel: 0, legato_auf: false, legato_zu: false }
+        Element { koepfe, dauer, staerke: None, tuole: None, unsichtbar: false, artikel: 0, legato_auf: false, legato_zu: false,
+                  vorschlaege: Vec::new() }
     }
     /// Die geschriebene Dauer (Notenwert): in einer Triole länger als die
     /// klingende.
@@ -172,6 +184,10 @@ pub struct Stueck {
     gruppen: u32,
     /// Je Stimme: ein Legatobogen ist offen.
     legato: Vec<bool>,
+    /// Eine offene Gruppe `{grace`: durchgestrichen, die Noten, die Dauer davor.
+    vorschlag: Option<(bool, Vec<Vorschlag>, i64)>,
+    /// Eine geschlossene Gruppe, die auf ihre Note wartet: Stimme, Noten.
+    wartend: Option<(usize, Vec<Vorschlag>)>,
 }
 
 /// Ein Fehler im Notentext oder bei einer Angabe -- in Worten für den Nutzer.
@@ -318,7 +334,7 @@ impl Stueck {
         Stueck {
             zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), tempo: 120.0,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
-            akkord: None, tuole: None, gruppen: 0, legato: vec![],
+            akkord: None, tuole: None, gruppen: 0, legato: vec![], vorschlag: None, wartend: None,
         }
     }
 
@@ -406,6 +422,7 @@ impl Stueck {
             return Err(format!("Stimme {} -- erwartet 1 bis {}", n, MAX_STIMMEN));
         }
         if self.tuole.is_some() { return Err("voice= in einer offenen Triole -- erst '}'".into()); }
+        self.vorschlag_pruefen("voice=")?;
         let v = self.system() * MAX_STIMMEN + n as usize - 1;
         while self.stimmen.len() <= v { self.stimmen.push(Vec::new()); }
         self.stimme = v;
@@ -419,6 +436,7 @@ impl Stueck {
             return Err(format!("System {} -- erwartet 1 bis {}", n, MAX_SYSTEME));
         }
         if self.tuole.is_some() { return Err("staff= in einer offenen Triole -- erst '}'".into()); }
+        self.vorschlag_pruefen("staff=")?;
         while self.schluessel.len() < n as usize { self.schluessel.push(Schluessel::Violin); }
         let v = (n as usize - 1) * MAX_STIMMEN;
         while self.stimmen.len() <= v { self.stimmen.push(Vec::new()); }
@@ -472,7 +490,25 @@ impl Stueck {
 
     /// Ein Element mit GESCHRIEBENER Dauer: in einer offenen Triole klingt
     /// es kürzer.
-    fn notiert(&mut self, koepfe: Vec<Kopf>, z: &Zusatz, unsichtbar: bool, w: &str) -> Ergebnis<()> {
+    fn notiert(&mut self, mut koepfe: Vec<Kopf>, z: &Zusatz, unsichtbar: bool, w: &str) -> Ergebnis<()> {
+        if let Some((schraeg, liste, _)) = self.vorschlag.as_mut() {
+            if koepfe.is_empty() { return Err(format!("'{}' im Vorschlag -- dort stehen nur Noten und Akkorde", w)); }
+            if z.auf || z.zu || z.artikel != 0 || z.bogen {
+                return Err(format!("'{}': eine Vorschlagsnote hat keine Boegen und keine Artikulation", w));
+            }
+            koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
+            koepfe.dedup_by_key(|k| k.ton.midi());
+            liste.push(Vorschlag { koepfe, wert: z.dauer, schraeg: *schraeg });
+            return Ok(());
+        }
+        let vorschlaege = match self.wartend.take() {
+            Some((_, v)) if koepfe.is_empty() => {
+                let _ = v;
+                return Err(format!("'{}': ein Vorschlag steht vor einer Note, nicht vor einer Pause", w));
+            }
+            Some((_, v)) => v,
+            None => Vec::new(),
+        };
         let d = z.dauer;
         let (dauer, tuole) = match self.tuole {
             Some((ist, soll, gruppe, _)) => {
@@ -502,7 +538,34 @@ impl Stueck {
             e.artikel = z.artikel;
             e.legato_auf = z.auf;
             e.legato_zu = z.zu;
+            e.vorschlaege = vorschlaege;
         }
+        Ok(())
+    }
+
+    /// Eine Gruppe Vorschlagsnoten öffnen (`{grace`, durchgestrichen `{grace/`).
+    fn vorschlag_auf(&mut self, w: &str) -> Ergebnis<()> {
+        let schraeg = match w { "{grace" => false, "{grace/" => true, _ => unreachable!() };
+        if self.vorschlag.is_some() { return Err(format!("'{}': ein Vorschlag ist schon offen -- erst '}}'", w)); }
+        if self.wartend.is_some() { return Err(format!("'{}': der Vorschlag davor hat noch keine Note", w)); }
+        self.vorschlag = Some((schraeg, Vec::new(), self.dauer));
+        Ok(())
+    }
+
+    /// Die Gruppe schließen: sie wartet auf die nächste Note der Stimme. Die
+    /// Dauer gilt wieder wie vor der Gruppe.
+    fn vorschlag_zu(&mut self) -> Ergebnis<()> {
+        let (_, liste, dauer) = self.vorschlag.take().unwrap();
+        if liste.is_empty() { return Err("ein leerer Vorschlag '{grace }'".into()); }
+        self.dauer = dauer;
+        self.wartend = Some((self.stimme, liste));
+        Ok(())
+    }
+
+    /// Kein Wechsel der Stimme, solange ein Vorschlag offen ist oder wartet.
+    fn vorschlag_pruefen(&self, w: &str) -> Ergebnis<()> {
+        if self.vorschlag.is_some() { return Err(format!("{} in einem Vorschlag -- erst '}}'", w)); }
+        if self.wartend.is_some() { return Err(format!("{} nach einem Vorschlag -- erst die Note, zu der er gehoert", w)); }
         Ok(())
     }
 
@@ -645,6 +708,12 @@ impl Stueck {
         if self.tuole.take().is_some() {
             return Err("eine Triole ist nicht geschlossen -- es fehlt '}'".into());
         }
+        if self.vorschlag.take().is_some() {
+            return Err("ein Vorschlag ist nicht geschlossen -- es fehlt '}'".into());
+        }
+        if self.wartend.take().is_some() {
+            return Err("ein Vorschlag ohne Note danach".into());
+        }
         Ok(())
     }
 
@@ -658,6 +727,12 @@ impl Stueck {
         }
         if w.starts_with('>') {
             return Err(format!("'{}' ohne '<' davor", w));
+        }
+        if w == "{grace" || w == "{grace/" { return self.vorschlag_auf(w); }
+        if w == "}" && self.vorschlag.is_some() { return self.vorschlag_zu(); }
+        if self.vorschlag.is_some() && (w.starts_with('{') || w.starts_with('|') || w.starts_with(":|") || w == "R"
+            || w.contains('=') || w.starts_with('[') || w == "]" || w.starts_with('!')) {
+            return Err(format!("'{}' in einem Vorschlag -- dort stehen nur Noten und Akkorde, dann '}}'", w));
         }
         if w.starts_with('{') { return self.tuole_auf(w); }
         if w == "}" { return self.tuole_zu(); }
@@ -693,6 +768,7 @@ impl Stueck {
         }
         if w == "R" {
             if self.tuole.is_some() { return Err("R in einer Triole -- erst '}'".into()); }
+            if self.wartend.is_some() { return Err("R nach einem Vorschlag -- ein Vorschlag steht vor einer Note".into()); }
             let pos = self.laenge_von(self.stimme);
             let t = self.takt_an(pos);
             self.hinzu(Vec::new(), t.ende() - pos);
@@ -973,6 +1049,20 @@ impl Stueck {
                     zeile.push_str(&format!(" {{{}:{}", tu.ist, tu.soll));
                 }
             }
+            if !e.vorschlaege.is_empty() {
+                zeile.push_str(if e.vorschlaege[0].schraeg { " {grace/" } else { " {grace" });
+                for g in &e.vorschlaege {
+                    let (w, punkte, _) = zerlegen(g.wert)[0];
+                    let dauer = format!("/{}{}", GANZE / w, ".".repeat(punkte as usize));
+                    if g.koepfe.len() == 1 {
+                        zeile.push_str(&format!(" {}{}", ton_text(&g.koepfe[0].ton), dauer));
+                    } else {
+                        let toene: Vec<String> = g.koepfe.iter().map(|k| ton_text(&k.ton)).collect();
+                        zeile.push_str(&format!(" <{}>{}", toene.join(" "), dauer));
+                    }
+                }
+                zeile.push_str(" }");
+            }
             let teile = zerlegen(e.geschrieben());
             for (k, (w, punkte, _)) in teile.iter().enumerate() {
                 let letztes = k + 1 == teile.len();
@@ -1115,13 +1205,19 @@ impl Stueck {
             for e in stimme {
                 if let Some(s) = e.staerke { staerke = s; }
                 let laut = if e.artikel & MARCATO != 0 { 24 } else if e.artikel & AKZENT != 0 { 16 } else { 0 };
+                // Vorschläge nehmen der Note die Zeit vorn weg.
+                let (vor, zeiten) = vorschlag_zeiten(e);
+                for (g, (ab, d)) in e.vorschlaege.iter().zip(zeiten) {
+                    for k in &g.koepfe { roh.push((pos + ab, d, k.ton.midi(), staerke, v)); }
+                }
+                let dauer = e.dauer - vor;
                 let mut neu_gebunden = Vec::new();
                 for k in &e.koepfe {
                     let m = k.ton.midi();
-                    let d = if e.artikel & STACCATO != 0 && !k.bogen { e.dauer / 2 } else { e.dauer };
+                    let d = if e.artikel & STACCATO != 0 && !k.bogen { dauer / 2 } else { dauer };
                     let i = match gebunden.iter().find(|(t, _)| *t == m) {
                         Some(&(_, i)) => { roh[i].1 += d; i }
-                        None => { roh.push((pos, d, m, staerke.saturating_add(laut).min(127), v)); roh.len() - 1 }
+                        None => { roh.push((pos + vor, d, m, staerke.saturating_add(laut).min(127), v)); roh.len() - 1 }
                     };
                     if k.bogen { neu_gebunden.push((m, i)); }
                 }
@@ -1160,6 +1256,25 @@ impl Stueck {
 
     /// Die Nummer des ersten Elements einer Stimme.
     pub fn erste_nr(&self, v: usize) -> usize { self.stimmen[..v].iter().map(|s| s.len()).sum() }
+}
+
+/// Wann die Vorschläge eines Elements erklingen: (Zeit, die sie der Note
+/// nehmen, je Vorschlag Beginn und Dauer). Ein durchgestrichener ist eine
+/// Zweiunddreißigstel kurz, ein langer so lang wie geschrieben; zusammen
+/// höchstens die halbe Note.
+pub fn vorschlag_zeiten(e: &Element) -> (i64, Vec<(i64, i64)>) {
+    if e.vorschlaege.is_empty() { return (0, Vec::new()); }
+    let roh: Vec<i64> = e.vorschlaege.iter().map(|g| if g.schraeg { PPQ / 8 } else { g.wert }).collect();
+    let summe: i64 = roh.iter().sum();
+    let grenze = e.dauer / 2;
+    let mut ab = 0;
+    let mut aus = Vec::new();
+    for d in roh {
+        let d = if summe > grenze { d * grenze / summe } else { d };
+        aus.push((ab, d));
+        ab += d;
+    }
+    (ab, aus)
 }
 
 /// Eine Taktart, die der Satz schreiben kann.
@@ -1561,6 +1676,48 @@ mod tests {
         let mut z = Stueck::neu();
         z.lesen(&s.text()).unwrap();
         assert_eq!(z.schluessel_wechsel, s.schluessel_wechsel);
+    }
+
+    #[test]
+    fn vorschlaege_lesen() {
+        let s = stueck("c5/4 {grace d5/16 e} f5/4 {grace/ <c5 e>/8} d5 e/2");
+        let e = &s.stimmen[0];
+        assert_eq!(e.len(), 4);
+        assert_eq!(e[1].vorschlaege.len(), 2);
+        assert_eq!(e[1].vorschlaege[0].wert, PPQ / 4);
+        assert!(!e[1].vorschlaege[0].schraeg);
+        assert_eq!(midi(&e[1]), vec![77]);
+        // Die Dauer nach dem Vorschlag ist wieder die davor (Viertel).
+        assert_eq!(e[1].dauer, PPQ);
+        assert_eq!(e[2].dauer, PPQ);
+        assert!(e[2].vorschlaege[0].schraeg);
+        assert_eq!(e[2].vorschlaege[0].koepfe.len(), 2);
+        assert_eq!(s.laenge(), 5 * PPQ);
+        // Rundweg
+        let t = s.text();
+        assert!(t.contains("c5/4 {grace d5/16 e5/16 } f5/4 {grace/ <c5 e5>/8 } d5/4"), "{}", t);
+        let mut z = Stueck::neu();
+        z.lesen(&t).unwrap();
+        assert_eq!(z.stimmen, s.stimmen);
+        // Im Klang: zwei Sechzehntel vor f (je 1/4), f danach eine halbe
+        // Viertel; der kurze Vorschlag eine Zweiunddreissigstel vor d.
+        let ev = s.ereignisse();
+        let f: Vec<[f64; 3]> = ev.iter().map(|e| [e[0], e[1], e[2]]).collect();
+        assert_eq!(&f[1..4], &[[1.0, 0.25, 74.0], [1.25, 0.25, 76.0], [1.5, 0.5, 77.0]]);
+        assert_eq!(&f[4..7], &[[2.0, 0.125, 72.0], [2.0, 0.125, 76.0], [2.125, 0.875, 74.0]]);
+        let f = |t: &str| Stueck::neu().lesen(t).unwrap_err();
+        assert!(f("{grace d5/16}").contains("ohne Note danach"));
+        assert!(f("{grace d5/16").contains("nicht geschlossen"));
+        assert!(f("{grace }").contains("leerer Vorschlag"));
+        assert!(f("{grace d5/16} r/4").contains("nicht vor einer Pause"));
+        assert!(f("{grace r/16} c4").contains("nur Noten und Akkorde"));
+        assert!(f("{grace d5/16 |} c4").contains("in einem Vorschlag"));
+        assert!(f("{grace d5/16-.} c4").contains("keine Boegen"));
+        assert!(f("{grace d5/16} voice=2 c4").contains("nach einem Vorschlag"));
+        // in einer Triole
+        let s = stueck("{3 c4/8 {grace d/16} e f} g/4 r/2");
+        assert_eq!(s.stimmen[0][1].vorschlaege.len(), 1);
+        assert_eq!(s.stimmen[0][1].dauer, PPQ / 3);
     }
 
     #[test]
