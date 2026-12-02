@@ -297,6 +297,18 @@ fn note_set_pitches(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// Liedtext für die nächsten Noten der aktuellen Stimme.
+fn add_lyrics(r: &mut Ruf) -> Result<(), Fehler> {
+    let text = r.text(1)?.to_string();
+    let n = r.ganz_oder(2, 1)?;
+    if !(1..=modell::MAX_STROPHEN as i64).contains(&n) {
+        return Err(r.fehler(&format!("verse {} -- erwartet 1 bis {}", n, modell::MAX_STROPHEN)));
+    }
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    p.stueck.lied_hinzu((n - 1) as u8, &text);
+    Ok(())
+}
+
 fn add_rest(r: &mut Ruf) -> Result<(), Fehler> {
     let beats = r.zahl(1)?;
     let d = Stueck::ticks(beats).map_err(|e| r.fehler(&e))?;
@@ -467,6 +479,7 @@ modul!("score",
         befehl!("SCORE_SET_STAFF", "SCORE_SET_STAFF(score: SCORE, staff: INTEGER)", staff),
         befehl!("SCORE_STAFF_COUNT", "SCORE_STAFF_COUNT(score: SCORE) AS INTEGER", staves),
         befehl!("SCORE_ADD_REST", "SCORE_ADD_REST(score: SCORE, beats: FLOAT)", add_rest),
+        befehl!("SCORE_ADD_LYRICS", "SCORE_ADD_LYRICS(score: SCORE, text: STRING, verse: INTEGER = 1)", add_lyrics),
         befehl!("SCORE_TEXT$", "SCORE_TEXT$(score: SCORE) AS STRING", text),
         befehl!("SCORE_SET_INFO", "SCORE_SET_INFO(score: SCORE, field: STRING, text: STRING)", set_info),
         befehl!("SCORE_GET_INFO$", "SCORE_GET_INFO$(score: SCORE, field: STRING) AS STRING", get_info),
@@ -497,7 +510,7 @@ modul!("score",
 
 doku!(
     befehle: [
-        ("SCORE_NEW", "ein Stueck aus Notentext (time=3/4 key=G c4/4-. <d f a>/8( {3 e/8 f g)} |: voice=2 staff=2 ...) oder MusicXML", "a piece from note text (time=3/4 key=G c4/4-. <d f a>/8( {3 e/8 f g)} |: voice=2 staff=2 ...) or MusicXML"),
+        ("SCORE_NEW", "ein Stueck aus Notentext (time=3/4 key=G title=\"...\" lyrics=\"Al-le ...\" c4/4-. <d f a>/8( {3 e/8 f g)} |: voice=2 staff=2 ...) oder MusicXML", "a piece from note text (time=3/4 key=G title=\"...\" lyrics=\"Al-le ...\" c4/4-. <d f a>/8( {3 e/8 f g)} |: voice=2 staff=2 ...) or MusicXML"),
         ("SCORE_LOAD", "ein Stueck aus einer Datei: Notentext, MusicXML (.musicxml, .xml) oder .mxl; part waehlt den Teil", "a piece from a file: note text, MusicXML (.musicxml, .xml) or .mxl; part picks the part"),
         ("SCORE_PARTS", "die Namen der Teile (part) einer MusicXML-Datei", "the names of the parts of a MusicXML file"),
         ("SCORE_SAVE", "speichern: .musicxml/.xml als MusicXML, .mxl gepackt, sonst Notentext", "save: .musicxml/.xml as MusicXML, .mxl packed, else note text"),
@@ -512,6 +525,7 @@ doku!(
         ("SCORE_SET_STAFF", "das System (1 bis 4), in das SCORE_ADD und SCORE_ADD_NOTE schreiben, darin Stimme 1", "the staff (1 to 4) that SCORE_ADD and SCORE_ADD_NOTE write to, its voice 1"),
         ("SCORE_STAFF_COUNT", "Zahl der Systeme", "number of staves"),
         ("SCORE_ADD_REST", "eine Pause anhaengen, Dauer in Vierteln", "append a rest, duration in quarter beats"),
+        ("SCORE_ADD_LYRICS", "Liedtext fuer die naechsten Noten der aktuellen Stimme: Silben mit -, _ fuer einen weiteren Ton der Silbe davor; verse 1 bis 4", "lyrics for the next notes of the current voice: syllables joined by -, _ for another note of the syllable before; verse 1 to 4"),
         ("SCORE_TEXT$", "das Stueck als Notentext", "the piece as note text"),
         ("SCORE_SET_INFO", "eine Angabe ueber dem Stueck setzen: field title, subtitle, composer oder lyricist", "set a heading of the piece: field title, subtitle, composer or lyricist"),
         ("SCORE_GET_INFO$", "eine Angabe ueber dem Stueck (title, subtitle, composer, lyricist), leer: keine", "a heading of the piece (title, subtitle, composer, lyricist), empty: none"),
@@ -521,8 +535,8 @@ doku!(
         ("SCORE_TEMPO", "Tempo in Vierteln je Minute", "tempo in quarter beats per minute"),
         ("SCORE_LAYOUT", "setzt das Stueck auf Zeilen dieser Breite (Linienabstaende), liefert die Hoehe; mit page_height auf Seiten: Seite p liegt bei y = p * page_height, keine Zeile ueber die Grenze", "lays the piece out on lines of this width (staff spaces), returns the height; with page_height on pages: page p lies at y = p * page_height, no line crosses the border"),
         ("SCORE_PAGE_COUNT", "Zahl der Seiten des letzten Satzes (1 ohne page_height)", "number of pages of the last layout (1 without page_height)"),
-        ("SCORE_GLYPHS", "je Zeichen 5 Zahlen: Code, x, y, Groesse, Schrift (0 Noten, 1 Text, 2 bis 4 ein Wort aus SCORE_WORDS: rechtsbuendig, mittig, linksbuendig)", "5 numbers per glyph: code, x, y, size, font (0 music, 1 text, 2 to 4 a word from SCORE_WORDS: right-aligned, centered, left-aligned)"),
-        ("SCORE_WORDS", "die Woerter des Satzes (Titel, D.C. al Fine, To Coda ...); Schrift 2 bis 4 in SCORE_GLYPHS zeigt mit ihrer Nummer darauf", "the words of the layout (title, D.C. al Fine, To Coda ...); fonts 2 to 4 in SCORE_GLYPHS point to them by number"),
+        ("SCORE_GLYPHS", "je Zeichen 5 Zahlen: Code, x, y, Groesse, Schrift (0 Noten, 1 Text, 2 bis 4 ein Wort aus SCORE_WORDS: rechtsbuendig, mittig, linksbuendig; 5 eine Silbe des Liedtexts, mittig)", "5 numbers per glyph: code, x, y, size, font (0 music, 1 text, 2 to 4 a word from SCORE_WORDS: right-aligned, centered, left-aligned; 5 a syllable of the lyrics, centered)"),
+        ("SCORE_WORDS", "die Woerter des Satzes (Titel, Liedtext, D.C. al Fine ...); Schrift 2 bis 5 in SCORE_GLYPHS zeigt mit ihrer Nummer darauf", "the words of the layout (title, lyrics, D.C. al Fine ...); fonts 2 to 5 in SCORE_GLYPHS point to them by number"),
         ("SCORE_LINES", "je Linie 5 Zahlen: x1, y1, x2, y2, Dicke", "5 numbers per line: x1, y1, x2, y2, thickness"),
         ("SCORE_SHAPES", "je Dreieck 6 Zahlen (Balken, Boegen, Faehnchen, Punkte)", "6 numbers per triangle (beams, ties, flags, dots)"),
         ("SCORE_CURSOR", "x, oben, unten des Spielkopfs bei diesem (gespielten) Schlag", "x, top, bottom of the playhead at this (played) beat"),
@@ -547,6 +561,7 @@ doku!(
         ("Ton {} -- erwartet MIDI 0 bis 127", "pitch {} -- expected MIDI 0 to 127"),
         ("Stimme {} -- erwartet 1 bis {}", "voice {} -- expected 1 to {}"),
         ("page_height {} -- erwartet 0 (keine Seiten) oder 10 bis 100000 Linienabstaende", "page_height {} -- expected 0 (no pages) or 10 to 100000 staff spaces"),
+        ("verse {} -- erwartet 1 bis {}", "verse {} -- expected 1 to {}"),
         ("field '{}' -- erwartet title, subtitle, composer oder lyricist", "field '{}' -- expected title, subtitle, composer or lyricist"),
         ("Taktstrich in Takt {}: der Takt hat erst {} von {} Vierteln", "bar line in measure {}: the measure has only {} of {} quarter beats"),
     ]);

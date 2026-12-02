@@ -11,7 +11,7 @@
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
 //! Attribute, Text und die fünf Entitäten -- keine Namensräume, kein Schema.
 
-use crate::modell::{zahl, Ergebnis, Kopf, Schluessel, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
+use crate::modell::{zahl, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
     MAX_SYSTEME, PPQ, STACCATO, STAERKEN, TENUTO};
 use crate::satz;
 
@@ -235,6 +235,8 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
     // Je Stimme die Nummer des offenen Legatobogens.
     // Je Stimme die offenen Legatobögen (ihre Nummern, der innerste zuletzt).
     let mut legato: Vec<Vec<String>> = vec![Vec::new(); alle_stimmen];
+    // Je Stimme und Strophe: ein Melisma ist offen (<extend> an der Silbe).
+    let mut melisma = vec![[false; MAX_STROPHEN as usize]; alle_stimmen];
     // Je Stimme die Vorschlagsnoten, die auf ihre Note warten.
     let mut gnaden: Vec<Vec<Vorschlag>> = vec![Vec::new(); alle_stimmen];
     let mut takt_anfang = 0i64;
@@ -338,8 +340,9 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
                             st.hinzu(vec![k], d);
                             let g = std::mem::take(&mut gnaden[v]);
                             if let Some(e) = st.stimmen[v].last_mut() { e.vorschlaege = g; }
+                            lyric_lesen(&mut st, el, v, &mut melisma[v]);
                         }
-                        None => { st.hinzu(vec![], d); gnaden[v].clear(); }
+                        None => { st.hinzu(vec![], d); gnaden[v].clear(); melisma[v] = [false; MAX_STROPHEN as usize]; }
                     }
                     if let Some(e) = st.stimmen[v].last_mut() { e.kreuz = kreuz; }
                     notationen_lesen(&mut st, el, v, &mut legato);
@@ -453,6 +456,36 @@ fn aufholen(st: &mut Stueck, v: usize, bis: i64) {
 }
 
 /// Artikulation, Fermate und Legatobogen an das letzte Element der Stimme.
+/// Die Silben einer Note (`<lyric>`, Strophe nach `number`, sonst nach der
+/// Reihenfolge). Eine Note ohne Silbe in einem offenen Melisma (die Silbe
+/// davor hatte `<extend>`) gehört dazu; eine Fortsetzung eines Haltebogens
+/// nimmt keine Silbe.
+fn lyric_lesen(st: &mut Stueck, el: &Knoten, v: usize, melisma: &mut [bool; MAX_STROPHEN as usize]) {
+    let n = st.stimmen[v].len();
+    let fortsetzung = n >= 2 && st.stimmen[v][n - 1].fortsetzung_von(Some(&st.stimmen[v][n - 2]));
+    if fortsetzung { return; }
+    let e = st.stimmen[v].last_mut().unwrap();
+    let mut gesehen = [false; MAX_STROPHEN as usize];
+    for (i, l) in el.alle("lyric").enumerate() {
+        let nr = l.attr("number").and_then(|z| z.parse::<usize>().ok()).filter(|z| (1..=MAX_STROPHEN as usize).contains(z)).map(|z| z - 1).unwrap_or(i);
+        if nr >= MAX_STROPHEN as usize || gesehen[nr] { continue; }
+        gesehen[nr] = true;
+        let text: Vec<&str> = l.alle("text").map(|t| t.text.trim()).filter(|t| !t.is_empty()).collect();
+        let weiter = l.alle("extend").any(|x| x.attr("type") != Some("stop"));
+        if text.is_empty() {
+            if weiter || melisma[nr] { e.silben.push((nr as u8, Silbe { text: String::new(), trenn: false })); }
+            continue;
+        }
+        let trenn = matches!(l.text_von("syllabic"), Some("begin") | Some("middle"));
+        e.silben.push((nr as u8, Silbe { text: text.join(" "), trenn }));
+        melisma[nr] = weiter && !trenn;
+    }
+    for nr in 0..MAX_STROPHEN as usize {
+        if !gesehen[nr] && melisma[nr] { e.silben.push((nr as u8, Silbe { text: String::new(), trenn: false })); }
+    }
+    e.silben.sort_by_key(|s| s.0);
+}
+
 fn notationen_lesen(st: &mut Stueck, el: &Knoten, v: usize, legato: &mut [Vec<String>]) {
     let Some(e) = st.stimmen[v].last_mut() else { return };
     for n in el.alle("notations") {
@@ -759,7 +792,10 @@ fn richtung_xml(art: &str, klang: &str) -> String {
 /// `<staff>`, wenn das Stück mehrere Systeme hat.
 /// `legato`: wie viele Bögen der Stimme vor dem Teil offen sind (ihre Nummer
 /// ist ihre Tiefe).
-fn note_schreiben(x: &mut String, t: &satz::Teil, stimme: usize, system: Option<usize>, vorher: Option<&satz::Teil>, nachher: Option<&satz::Teil>, legato: &mut u8) {
+/// `lied`: je Strophe, ob die Silbe davor das Wort fortsetzt.
+#[allow(clippy::too_many_arguments)]
+fn note_schreiben(x: &mut String, t: &satz::Teil, stimme: usize, system: Option<usize>, vorher: Option<&satz::Teil>, nachher: Option<&satz::Teil>, legato: &mut u8,
+                  lied: &mut [bool; MAX_STROPHEN as usize]) {
     let staff = system.map(|s| format!("        <staff>{}</staff>\n", s)).unwrap_or_default();
     if t.unsichtbar {
         x.push_str(&format!("      <forward>\n        <duration>{}</duration>\n        <voice>{}</voice>\n{}      </forward>\n", t.dauer, stimme, staff));
@@ -855,7 +891,28 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, stimme: usize, system: Option<
             x.push_str(hier);
             x.push_str("        </notations>\n");
         }
+        if i == 0 { lyric_schreiben(x, t, nachher, lied); }
         x.push_str("      </note>\n");
+    }
+}
+
+/// Die Silben eines Teils als `<lyric>`: Silbe mit `<syllabic>` (single,
+/// begin, middle, end) und `<extend/>`, wenn ein Melisma folgt; ein Ton des
+/// Melismas nur mit `<extend type="continue"/>`.
+fn lyric_schreiben(x: &mut String, t: &satz::Teil, nachher: Option<&satz::Teil>, lied: &mut [bool; MAX_STROPHEN as usize]) {
+    for (n, s) in &t.silben {
+        let i = *n as usize;
+        x.push_str(&format!("        <lyric number=\"{}\">\n", n + 1));
+        if s.melisma() {
+            x.push_str("          <extend type=\"continue\"/>\n");
+        } else {
+            let silbig = match (lied[i], s.trenn) { (false, false) => "single", (false, true) => "begin", (true, true) => "middle", (true, false) => "end" };
+            lied[i] = s.trenn;
+            x.push_str(&format!("          <syllabic>{}</syllabic>\n          <text>{}</text>\n", silbig, xml_text(&s.text)));
+            let weiter = nachher.and_then(|t| t.silben.iter().find(|m| m.0 == *n)).is_some_and(|m| m.1.melisma());
+            if weiter && !s.trenn { x.push_str("          <extend type=\"start\"/>\n"); }
+        }
+        x.push_str("        </lyric>\n");
     }
 }
 
@@ -902,6 +959,7 @@ pub fn schreiben(st: &Stueck) -> String {
     x.push_str("  <part id=\"P1\">\n");
     let stimmen = teile.iter().map(|t| t.stimme).max().unwrap_or(0) + 1;
     let mut legato = vec![0u8; stimmen];
+    let mut lied = vec![[false; MAX_STROPHEN as usize]; stimmen];
     let al = if st.grenzen.values().any(|g| g.fine) { " al Fine" }
         else if st.grenzen.values().any(|g| g.zur_coda) { " al Coda" } else { "" };
     for (m, takt) in takte.iter().enumerate() {
@@ -968,7 +1026,7 @@ pub fn schreiben(st: &Stueck) -> String {
                 let t = &teile[k];
                 let vorher = j.checked_sub(1).map(|i| &teile[im_takt[i]]);
                 let nachher = im_takt.get(j + 1).map(|&i| &teile[i]);
-                note_schreiben(&mut x, t, v + 1, system, vorher, nachher, &mut legato[v]);
+                note_schreiben(&mut x, t, v + 1, system, vorher, nachher, &mut legato[v], &mut lied[v]);
             }
         }
         let ge = grenze(takt.ende());
@@ -1027,6 +1085,25 @@ mod tests {
 
     #[test]
     fn rundweg_ueber_musicxml() {
+        // Liedtext: <lyric> mit Silbentrennung, Melisma und zwei Strophen
+        let l = stueck("lyrics=\"Al-le Ent _ chen\" lyrics2=\"Täub-chen <&>\" c4/4 d e f | g/2 a |");
+        let x = schreiben(&l);
+        assert!(x.contains("<syllabic>begin</syllabic>\n          <text>Al</text>"), "{}", x);
+        assert!(x.contains("<text>Ent</text>\n          <extend type=\"start\"/>"), "{}", x);
+        assert!(x.contains("<text>&lt;&amp;&gt;</text>"), "{}", x);
+        let z = lesen(&x, 0).unwrap();
+        assert_eq!(z.stimmen, l.stimmen);
+        // wie andere Programme: <extend/> an der Silbe, die Toene danach ohne <lyric>
+        let fremd = r#"<score-partwise><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type><lyric number="1"><syllabic>single</syllabic><text>Ah</text><extend/></lyric></note>
+<note><pitch><step>D</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type></note>
+<note><rest/><duration>1</duration><voice>1</voice></note>
+<note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type></note>
+</measure></part></score-partwise>"#;
+        let f = lesen(fremd, 0).unwrap();
+        let m: Vec<Option<String>> = f.stimmen[0].iter().map(|e| e.silbe(0).map(|s| s.text.clone())).collect();
+        assert_eq!(m, vec![Some("Ah".into()), Some("".into()), None, None]);
+
         // Zeilen- und Seitenumbruch als <print>
         let u = stueck("time=1/4 c4/4 | d break | e pagebreak | f |");
         let x = schreiben(&u);
