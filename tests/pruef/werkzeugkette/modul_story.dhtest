@@ -1,0 +1,278 @@
+' Das Modul story (rust/module/story): Dialoge aus einer Textdatei als
+' eigenes Modul, gebaut mit cargo und geladen per IMPORT "story". Eine
+' Geschichte mit jeder Form der Sprache abspielen (Zeilen, Sprecher,
+' Marken, Antworten mit Bedingung und once, if/elseif/else, set, jump,
+' detour, eigene Befehle, dice), Variablen, Besuche, Spielstand hin und
+' zurueck, Fehler mit Datei und Zeile, Grabstein, Englisch, das Beispiel
+' examples/taverne. Die Sprache selbst pruefen dazu die Rust-Tests in
+' src/*.rs. Das Release baut das Modul fuer alle Systeme (release.yml,
+' Job modul_story). Knoten stehen hier als `===name` ohne Leerzeichen --
+' `=== ` am Zeilenanfang beginnt in einer Pruefsammlung einen Fall.
+--- langsam
+
+=== eine geschichte abspielen
+IMPORT "helfer.dh"
+cargoBauen(STORY_QUELLE, "story", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei taverne.story
+<<declare gold = 3>>
+<<declare ruf = 0.5>>
+// Ein Kommentar.
+
+===start
+Wirt: Willkommen, {held}! #froh #laut
+<<if visited("geruechte")>>
+Wirt: Noch mehr Neues?
+<<elseif gold > 100>>
+Wirt: Ein reicher Gast!
+<<else>>
+Es riecht nach Bier.
+<<endif>>
+-> Ein Bier <<if gold >= 2>> #kaufen
+    <<set gold = gold - 2>>
+    <<play "zapfen 2.wav" {gold}>>
+    Wirt: Noch {gold} Gold, Ruf {ruf * 3}.
+-> Neues? <<once>>
+    <<detour geruechte>>
+    Wirt: Mehr weiß ich nicht.
+-> Würfeln
+    <<jump {"wuer" + "fel"}>>
+-> Tschüss #gehen
+    <<stop>>
+<<jump start>>
+
+===geruechte
+Wirt: Ein Drache!
+<<return>>
+Nie gesagt.
+
+===wuerfel
+<<set wurf = dice(6)>>
+Du würfelst {wurf}. <<if wurf >= 1 and wurf <= 6>>
+<<jump start>>
+--- datei main.dh
+IMPORT "story"
+DIM s AS STORY = STORY_LOAD("taverne.story")
+STORY_SET_SEED(s, 7)
+STORY_SET(s, "Held", "Ida")
+DIM g AS INTEGER = STORY_GET(s, "gold")
+DIM r AS FLOAT = STORY_GET(s, "ruf")
+PRINT "knoten "; JOIN$(STORY_NODES(s), ","); " vars "; JOIN$(STORY_VARIABLES(s), ","); " "; g; " "; r
+PRINT "has "; STORY_HAS(s, "HELD"); " "; STORY_HAS(s, "wurf"); " vorher ["; STORY_NODE$(s); "] "; STORY_LINE(s)
+STORY_START(s)
+DIM wahl AS ARRAY OF INTEGER = [1, 0, 0, 1]
+DIM k AS INTEGER = 0
+DIM stand AS STRING = ""
+DO
+    DIM e AS STRING = STORY_NEXT(s)
+    SELECT CASE e
+    CASE "line"
+        PRINT "L "; STORY_LINE(s); " "; STORY_NODE$(s); " ["; STORY_SPEAKER$(s); "] "; STORY_TEXT$(s); " #"; JOIN$(STORY_TAGS(s), ","); " "; STORY_HAS_TAG(s, "FROH")
+    CASE "choices"
+        DIM n AS INTEGER = STORY_CHOICE_COUNT(s)
+        PRINT "C "; STORY_LINE(s); " "; n; " "; JOIN$(STORY_CHOICES(s), "/"); " #"; JOIN$(STORY_CHOICE_TAGS(s, 0), ","); " #"; JOIN$(STORY_CHOICE_TAGS(s, n - 1), ","); " ["; STORY_COMMAND$(s); "]"
+        IF k = 1 THEN stand = STORY_SAVE$(s)
+        STORY_CHOOSE(s, wahl[k])
+        k = k + 1
+    CASE "command"
+        PRINT "B "; STORY_COMMAND$(s); " "; JOIN$(STORY_COMMAND_ARGS(s), "|"); " "; STORY_TEXT$(s); " "; LEN(STORY_CHOICES(s))
+    CASE ELSE
+        PRINT "E "; e; " ["; STORY_NODE$(s); "] "; STORY_LINE(s); " "; STORY_NEXT(s)
+        EXIT DO
+    END SELECT
+LOOP
+PRINT "besuche "; STORY_VISITS(s, "start"); " "; STORY_VISITS(s, "Geruechte"); " "; STORY_VISITS(s, "wuerfel"); " gold "; STORY_GET(s, "gold"); " wurf "; STORY_HAS(s, "wurf")
+' Der Spielstand von der zweiten Auswahl: in einer frischen Geschichte
+' kommt die Auswahl noch einmal, Gold und Besuche wie damals.
+PRINT REPLACE$(REPLACE$(stand, CHR$(9), " "), CHR$(10), "; ")
+DIM t AS STORY = STORY_NEW(FILE_READ$("taverne.story"), "kopie")
+STORY_RESTORE(t, stand)
+PRINT "wieder "; STORY_NEXT(t); " "; JOIN$(STORY_CHOICES(t), "/"); " "; STORY_GET(t, "gold"); " "; STORY_VISITS(t, "geruechte"); " "; STORY_GET(t, "held")
+STORY_CHOOSE(t, 2)
+PRINT "dann "; STORY_NEXT(t); " "; STORY_NEXT(t)
+STORY_FREE(t)
+STORY_FREE(t)
+TRY
+    PRINT STORY_NEXT(t)
+CATCH e1
+    PRINT e1
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST STORY_QUELLE = "{sammlung}/../../../rust/module/story/Cargo.toml"
+--- erwartet
+0
+knoten start,geruechte,wuerfel vars gold,Held,ruf 3 0.5
+has TRUE FALSE vorher [] 0
+L 6 start [Wirt] Willkommen, Ida! #froh,laut TRUE
+L 12 start [] Es riecht nach Bier. # FALSE
+C 14 4 Ein Bier/Neues?/Würfeln/Tschüss #kaufen #gehen []
+L 28 geruechte [Wirt] Ein Drache! # FALSE
+L 20 start [Wirt] Mehr weiß ich nicht. # FALSE
+L 6 start [Wirt] Willkommen, Ida! #froh,laut TRUE
+L 8 start [Wirt] Noch mehr Neues? # FALSE
+C 14 3 Ein Bier/Würfeln/Tschüss #kaufen #gehen []
+B play zapfen 2.wav|1 play "zapfen 2.wav" 1 0
+L 17 start [Wirt] Noch 1 Gold, Ruf 1.5. # FALSE
+L 6 start [Wirt] Willkommen, Ida! #froh,laut TRUE
+L 8 start [Wirt] Noch mehr Neues? # FALSE
+C 14 2 Würfeln/Tschüss # #gehen []
+L 34 wuerfel [] Du würfelst 4. # FALSE
+L 6 start [Wirt] Willkommen, Ida! #froh,laut TRUE
+L 8 start [Wirt] Noch mehr Neues? # FALSE
+C 14 2 Würfeln/Tschüss # #gehen []
+E end [] 0 end
+besuche 4 1 1 gold 1 wurf TRUE
+story 1; var gold i 3; var Held s Ida; var ruf f 0.5; visits start 2; visits geruechte 1; once start#1; seed 7; at start 8; 
+wieder choices Ein Bier/Würfeln/Tschüss 3 1 Ida
+dann end end
+STORY_NEXT: das STORY-Handle 1 wurde mit STORY_FREE freigegeben
+
+=== fehler mit datei und zeile
+IMPORT "helfer.dh"
+cargoBauen(STORY_QUELLE, "story", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "story"
+SUB versuch(q AS STRING)
+    TRY
+        DIM x AS STORY = STORY_NEW(q, "kurz")
+        STORY_START(x)
+        PRINT "ereignis "; STORY_NEXT(x)
+    CATCH e
+        PRINT e
+    END TRY
+END SUB
+versuch(!"=== start\n<<jump wald>>\n")
+versuch(!"Hallo\n=== start\n")
+versuch(!"=== start\n-> Ja\n    <<if gold>>\n")
+versuch(!"=== start\nHallo {gold}\n")
+versuch(!"<<declare gold = 1>>\n=== start\n<<set gold = \"viel\">>\n")
+versuch(!"=== start\n<<if 1 + 1>>\n<<endif>>\n")
+versuch(!"=== anfang\n")
+TRY
+    DIM f AS STORY = STORY_LOAD("fehlt.story")
+CATCH e
+    PRINT LEFT$(e, 40)
+END TRY
+DIM s AS STORY = STORY_NEW(!"<<declare gold = 1>>\n=== start\n-> a #x\n")
+TRY
+    PRINT STORY_NEXT(s)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    STORY_CHOOSE(s, 0)
+CATCH e
+    PRINT e
+END TRY
+STORY_START(s)
+PRINT STORY_NEXT(s); " ["; STORY_TEXT$(s); "] ["; STORY_SPEAKER$(s); "] "; LEN(STORY_TAGS(s))
+TRY
+    PRINT STORY_NEXT(s)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT LEN(STORY_CHOICE_TAGS(s, 1))
+CATCH e
+    PRINT e
+END TRY
+TRY
+    STORY_SET(s, "GOLD", "viel")
+CATCH e
+    PRINT e
+END TRY
+TRY
+    STORY_SET(s, "2x", 1)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    STORY_SET(s, "liste", [1, 2])
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT STORY_GET(s, "nirgends")
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT STORY_VISITS(s, "nirgends")
+CATCH e
+    PRINT e
+END TRY
+TRY
+    STORY_START(s, "nirgends")
+CATCH e
+    PRINT e
+END TRY
+TRY
+    STORY_RESTORE(s, "hallo")
+CATCH e
+    PRINT e
+END TRY
+TRY
+    STORY_RESTORE(s, !"story\t1\nat\tstart\t99\n")
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST STORY_QUELLE = "{sammlung}/../../../rust/module/story/Cargo.toml"
+--- erwartet
+0
+STORY_NEW: kurz:2: den Knoten wald gibt es nicht
+STORY_NEW: kurz:1: vor dem ersten Knoten (=== name) steht nur <<declare ...>>
+STORY_NEW: kurz:3: zu diesem <<if>> fehlt <<endif>>
+STORY_NEXT: kurz:2: die Variable gold gibt es nicht
+STORY_NEXT: kurz:3: gold ist INTEGER, nicht STRING
+STORY_NEXT: kurz:2: eine Bedingung braucht BOOLEAN, nicht INTEGER
+STORY_START: den Knoten start gibt es nicht
+STORY_LOAD: kann fehlt.story nicht lesen
+STORY_NEXT: erst STORY_START
+STORY_CHOOSE: es wartet keine Auswahl
+choices [] [] 0
+STORY_NEXT: die Auswahl wartet -- erst STORY_CHOOSE
+STORY_CHOICE_TAGS: Antwort 1 gibt es nicht (0 bis 0)
+STORY_SET: GOLD ist INTEGER, nicht STRING
+STORY_SET: '2x' ist kein Name einer Variable
+STORY_SET: value muss BOOLEAN, INTEGER, FLOAT oder STRING sein (Arg 3)
+STORY_GET: die Variable nirgends gibt es nicht
+STORY_VISITS: den Knoten nirgends gibt es nicht
+STORY_START: den Knoten nirgends gibt es nicht
+STORY_RESTORE: das ist kein Spielstand von STORY_SAVE$
+STORY_RESTORE: der Spielstand passt nicht zum Knoten start (geaendert?)
+
+=== das modul meldet sich auf englisch
+' Die englischen Vorlagen kommen aus doku! (dh_modul_doku): unter
+' DHRT_LANG=en uebersetzt die Laufzeit die Meldung beim Ausgeben, auch
+' hinter dem Ort kurz:2.
+IMPORT "helfer.dh"
+cargoBauen(STORY_QUELLE, "story", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT INSTR(dlErr, "STORY_NEW: kurz:2: there is no node wald") >= 0
+PRINT INSTR(dlErr, "gibt es nicht") < 0
+--- datei main.dh
+IMPORT "story"
+DIM s AS STORY = STORY_NEW(!"=== start\n<<jump wald>>\n", "kurz")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST STORY_QUELLE = "{sammlung}/../../../rust/module/story/Cargo.toml"
+--- umgebung
+DHRT_LANG=en
+--- erwartet
+2
+TRUE
+TRUE
