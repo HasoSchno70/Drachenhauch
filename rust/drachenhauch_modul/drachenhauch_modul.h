@@ -1,16 +1,17 @@
 /* Eigene Module fuer Drachenhauch in C -- dieselbe Schnittstelle wie die
  * Crate drachenhauch_modul (src/lib.rs, dort die Erklaerungen).
- * Schnittstelle 1 (DH_ABI). docs/eigene-module.md */
+ * Schnittstelle 3 (DH_ABI). docs/eigene-module.md */
 #ifndef DRACHENHAUCH_MODUL_H
 #define DRACHENHAUCH_MODUL_H
 
 #include <stddef.h>
 #include <stdint.h>
 
-#define DH_ABI 2
+#define DH_ABI 3
 
 enum { DH_NIL = 0, DH_BOOLEAN = 1, DH_INTEGER = 2, DH_FLOAT = 3, DH_STRING = 4, DH_ANDERES = 5,
-       DH_FELD = 6, DH_MAP = 7, DH_BYTES = 8, DH_FUNKTION = 9 /* ab Schnittstelle 2 */ };
+       DH_FELD = 6, DH_MAP = 7, DH_BYTES = 8, DH_FUNKTION = 9 /* ab Schnittstelle 2 */,
+       DH_HANDLE = 10 /* ab 3, nur an rufen/rufen_gehalten: ganz = Nummer, _frei = Art */ };
 
 typedef struct DhArg {
     uint32_t typ;
@@ -49,6 +50,13 @@ typedef struct DhApi {
     int32_t (*bild_lesen)(DhRuf *, size_t stelle, uint8_t *ziel, size_t laenge);
     int32_t (*bild_schreiben)(DhRuf *, size_t stelle, const uint8_t *quelle, size_t laenge);
     int32_t (*gib_bild)(DhRuf *, int32_t breite, int32_t hoehe, const uint8_t *rgba, size_t laenge);
+    /* ab Schnittstelle 3 (abi >= 3): gehaltene Funktionen, Handle-Nummern */
+    uint64_t (*funktion_halten)(DhRuf *, size_t stelle);              /* 0 = Fehler */
+    int32_t (*rufen_gehalten)(DhRuf *, uint64_t id, const DhArg *args, size_t n, DhArg *aus);
+    int32_t (*funktion_loslassen)(uint64_t id);                        /* aus jedem Faden */
+    int64_t (*handle_anlegen)(DhRuf *, uint32_t art, void *zeiger);    /* Nummer, -1 = Fehler */
+    int32_t (*gib_handle_nr)(DhRuf *, uint32_t art, int64_t nr);
+    int64_t (*handle_suchen)(DhRuf *, uint32_t art, const void *zeiger); /* -1 = keins */
 } DhApi;
 
 typedef int32_t (*DhBefehlFn)(const DhApi *, DhRuf *, const DhArg *, size_t);
@@ -87,5 +95,11 @@ typedef struct DhDokuTafel {
     size_t n_meldungen;
 } DhDokuTafel;
 const DhDokuTafel *dh_modul_doku(void);
+
+/* ab Schnittstelle 3, freiwillig: Befehle, die gehaltene Funktionen rufen,
+   ohne einen Parameter AS FUNCREF zu haben (sie laufen nie als
+   Maschinencode; wer ruft und hier fehlt, bekommt einen Fehler) */
+typedef struct DhNamen { const char *const *namen; size_t n; } DhNamen;
+const DhNamen *dh_modul_ruft_code(void);
 
 #endif

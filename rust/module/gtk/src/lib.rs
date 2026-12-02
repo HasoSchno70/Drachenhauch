@@ -1,4 +1,4 @@
-//! GTK 3 fuer Drachenhauch -- ein eigenes Modul (Schnittstelle 2,
+//! GTK 3 fuer Drachenhauch -- ein eigenes Modul (Schnittstelle 3,
 //! docs/eigene-module.md). Entwurf, Messungen und was noch fehlt:
 //! `docs/intern/entwurf-modul-gtk.md`; die Befehle: `README.md`.
 //!
@@ -8,8 +8,13 @@
 //! DIM f AS GTKWIDGET = GTK_WINDOW("Hallo", 320, 120)
 //! DIM k AS GTKWIDGET = GTK_BUTTON("Klick")
 //! GTK_ADD(f, k)
-//! GTK_CONNECT(k, "clicked", "knopf")
+//! GTK_CONNECT(k, "clicked", "knopf")      ' Kennwort: an beiSignal
+//! GTK_CONNECT(k, "clicked", geklickt)     ' Funktion: ruft geklickt(k)
 //! GTK_SHOW(f)
+//! FUNCTION geklickt(w AS GTKWIDGET) AS BOOLEAN
+//!     PRINT GTK_GET_TEXT$(w)
+//!     RETURN FALSE
+//! END FUNCTION
 //! FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
 //!     PRINT tag; " "; signal
 //!     RETURN FALSE
@@ -29,12 +34,20 @@
 //!   werden Ereignisse (`MODULE_EVENT_NEXT("gtk")`, Art = Signal, Daten = tag).
 //!   So laeuft GTK neben einer Schleife des Programms (auch neben SCREEN).
 //!
+//! **Kennwort oder Funktion:** `GTK_CONNECT` und `GTK_TIMEOUT` nehmen statt
+//! des Kennworts auch eine Funktion. Das Modul haelt sie (Schnittstelle 3)
+//! und ruft sie im Signal mit dem Widget als Handle -- in jeder der beiden
+//! Schleifen und in jedem Befehl, in dem GTK ein Signal ausloest
+//! (`GTK_SET_TEXT` -> "changed"). Darum stehen diese Befehle in `ruft_code!`.
+//! Ein Widget hat genau ein Handle (`NUMMERN`): GTK_BUILDER_GET zweimal
+//! liefert dasselbe, und der Rueckruf bekommt das Handle des Programms.
+//!
 //! Alles hier laeuft im Faden des Programms; GTK ist nicht fadenfest.
 
-use drachenhauch_modul::{art, befehl, doku, modul, typ, Fehler, Melder, Ruf, Wert};
+use drachenhauch_modul::{art, befehl, doku, modul, mit_ruf, ruft_code, typ, Fehler, Funktion, Melder, Ruf, Wert};
 use libloading::Library;
 use std::cell::{Cell, RefCell};
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void, CStr, CString};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -534,10 +547,17 @@ unsafe fn art_von(g: &Gtk, p: P) -> Art {
 /// Referenz (`g_object_ref_sink`), damit der Zeiger auch nach dem Schliessen
 /// des Fensters gueltig bleibt -- ein geschlossenes Widget laesst sich noch
 /// fragen, nur nicht mehr zeigen.
-struct Widget { p: P, art: Art }
+struct Widget { p: P, art: Art, nr: Cell<i64> }
 
 impl Drop for Widget {
     fn drop(&mut self) {
+        // Nur den eigenen Eintrag: nach GTK_FREE kann der Zeiger schon ein
+        // neues Handle haben, wenn GTK denselben Speicher wieder vergibt.
+        let _ = NUMMERN.try_with(|n| {
+            if let Ok(mut n) = n.try_borrow_mut() {
+                if n.get(&(self.p as usize)) == Some(&self.nr.get()) { n.remove(&(self.p as usize)); }
+            }
+        });
         if let Some(g) = GTK.get() { unsafe { (g.g_object_unref)(self.p) } }
     }
 }
@@ -554,16 +574,29 @@ impl Drop for Builder {
 const WIDGET: u32 = 0;
 const BUILDER: u32 = 1;
 
-/// Ein neues Handle fuer `p`; ein Fenster zaehlt ab jetzt mit.
+/// Das Handle fuer `p` zurueckgeben: das bestehende, sonst ein neues.
 fn neues(r: &Ruf, g: &Gtk, p: P) -> Result<(), Fehler> {
     if p.is_null() { return Err(r.fehler("GTK hat das Widget nicht angelegt")); }
+    let nr = widget_nummer(r, g, p)?;
+    r.gib_handle_nr(WIDGET, nr)
+}
+
+/// Die Nummer des Handles fuer `p`; gibt es keins, ein neues (das Modul
+/// haelt dann eine eigene Referenz, ein Fenster zaehlt ab jetzt mit).
+fn widget_nummer(r: &Ruf, g: &Gtk, p: P) -> Result<i64, Fehler> {
+    if let Some(nr) = NUMMERN.with(|n| n.borrow().get(&(p as usize)).copied()) { return Ok(nr); }
     let art = unsafe {
         (g.g_object_ref_sink)(p);
         art_von(g, p)
     };
     if art == Art::Fenster { unsafe { fenster_zaehlen(g, p) } }
-    r.gib_handle(WIDGET, Box::new(Widget { p, art }));
-    Ok(())
+    let w = Box::new(Widget { p, art, nr: Cell::new(-1) });
+    let zeiger: *const Widget = &*w;
+    let nr = r.handle_anlegen(WIDGET, w)?;
+    // Die Laufzeit haelt den Kasten jetzt; der Zeiger bleibt gueltig.
+    unsafe { (*zeiger).nr.set(nr) };
+    NUMMERN.with(|n| n.borrow_mut().insert(p as usize, nr));
+    Ok(nr)
 }
 
 /// Zeiger und Art des Widgets am Argument `i`.
@@ -578,8 +611,32 @@ fn falsche_art(r: &Ruf, art: Art, was: &str) -> Fehler {
 
 // ------------------------------------------------------------ Signale
 
+/// Wohin ein Signal geht: ein Kennwort (an GTK_MAIN oder als Ereignis)
+/// oder eine gehaltene Funktion des Programms.
+enum Ziel { Kennwort(String), Funktion(Funktion) }
+
+impl Drop for Ziel {
+    /// GTK gibt eine Verbindung frei (Widget zerstoert, Zeitgeber gelaufen):
+    /// die Funktion loslassen -- auch aus einem fremden Faden erlaubt.
+    fn drop(&mut self) {
+        if let Ziel::Funktion(f) = self { f.loslassen() }
+    }
+}
+
 /// Was an einem verbundenen Signal haengt (Daten des Rueckrufs von GTK).
-struct Verbindung { signal: String, tag: String }
+/// `objekt` ist das Widget (null beim Zeitgeber); die Verbindung lebt nicht
+/// laenger als es.
+struct Verbindung { signal: String, ziel: Ziel, objekt: P }
+
+/// Das Kennwort oder die Funktion am Argument `i`; eine Funktion haelt das
+/// Modul ab jetzt.
+fn ziel(r: &Ruf, i: usize) -> Result<Ziel, Fehler> {
+    match r.arg(i).map(|a| a.typ) {
+        Some(typ::FUNKTION) => Ok(Ziel::Funktion(r.halte(i)?)),
+        Some(typ::STRING) => Ok(Ziel::Kennwort(r.text(i)?.to_string())),
+        _ => Err(r.fehler(&format!("Argument {}: erwartet ein Kennwort (STRING) oder eine Funktion", i + 1))),
+    }
+}
 
 thread_local! {
     /// Der Aufruf von `GTK_MAIN`, solange er laeuft: Signale rufen dessen
@@ -595,12 +652,68 @@ thread_local! {
     static FENSTER: Cell<i64> = const { Cell::new(0) };
     /// Ein Signal einer Oberflaechendatei, das sich nicht verbinden liess.
     static BUILDER_FEHLER: RefCell<Option<String>> = const { RefCell::new(None) };
+    /// Das Handle zu jedem Widget, das eins hat (GObject -> Nummer).
+    static NUMMERN: RefCell<HashMap<usize, i64>> = RefCell::new(HashMap::new());
+    /// Wie viele Rueckrufe gerade ineinander laufen. GTK_MAIN und
+    /// GTK_ITERATE merken sich ihre Tiefe: scheitert ein Rueckruf auf
+    /// dieser Tiefe, liegt der Fehler bei ihnen (und nicht bei einem Befehl,
+    /// den ein Rueckruf rief).
+    static TIEFE: Cell<u32> = const { Cell::new(0) };
+    static MAIN_TIEFE: Cell<u32> = const { Cell::new(0) };
+    static FEHLER_TIEFE: Cell<Option<u32>> = const { Cell::new(None) };
 }
 
-/// Ein Signal ist da: in GTK_MAIN die FUNCREF rufen, sonst ein Ereignis.
-/// Das Ergebnis ist die Antwort an GTK (bei "delete-event": TRUE = nicht
-/// schliessen).
-fn ausliefern(tag: &str, signal: &str) -> GBool {
+/// Ein Rueckruf auf Tiefe `tiefe` ist gescheitert (der Fehler steht schon im
+/// innersten Befehl). War das GTK_MAIN selbst, endet die Schleife.
+fn gescheitert(tiefe: u32) {
+    FEHLER_TIEFE.with(|f| f.set(Some(tiefe)));
+    if !LAUFENDER.with(|l| l.get()).is_null() && tiefe == MAIN_TIEFE.with(|m| m.get()) {
+        GESCHEITERT.with(|g| g.set(true));
+        if let Some(g) = GTK.get() { unsafe { (g.gtk_main_quit)() } }
+    }
+}
+
+/// Ein Signal ist da.
+fn ausliefern(v: &Verbindung) -> GBool {
+    match &v.ziel {
+        Ziel::Kennwort(tag) => kennwort_ausliefern(tag, &v.signal),
+        Ziel::Funktion(f) => funktion_ausliefern(*f, v.objekt),
+    }
+}
+
+/// Eine gehaltene Funktion rufen, mit dem Widget als Handle -- ueber den
+/// innersten laufenden Befehl (GTK_MAIN, GTK_ITERATE, GTK_SET_TEXT ...).
+fn funktion_ausliefern(f: Funktion, objekt: P) -> GBool {
+    let tiefe = TIEFE.with(|t| t.get());
+    let vorher = IM_RUECKRUF.with(|i| i.replace(true));
+    TIEFE.with(|t| t.set(tiefe + 1));
+    let erg = mit_ruf(|r| {
+        let args = if objekt.is_null() { Vec::new() } else {
+            let g = gtk(r)?;
+            vec![Wert::Handle(WIDGET, widget_nummer(r, g, objekt)?)]
+        };
+        r.rufe_gehalten(f, &args)
+    });
+    TIEFE.with(|t| t.set(tiefe));
+    IM_RUECKRUF.with(|i| i.set(vorher));
+    let antwort = match erg {
+        Some(Ok(Wert::Bool(true))) => 1,
+        Some(Ok(_)) | None => 0,
+        Some(Err(Fehler)) => { gescheitert(tiefe); 0 }
+    };
+    // Unmittelbar in GTK_MAIN: was die Funktion an Kennwort-Signalen
+    // ausgeloest hat, kommt jetzt.
+    if !vorher {
+        let laufend = LAUFENDER.with(|l| l.get());
+        if !laufend.is_null() { angestelltes_abarbeiten(unsafe { &*(laufend as *const Ruf) }) }
+    }
+    antwort
+}
+
+/// Ein Signal mit Kennwort: in GTK_MAIN dessen FUNCREF rufen, sonst ein
+/// Ereignis. Das Ergebnis ist die Antwort an GTK (bei "delete-event": TRUE =
+/// nicht schliessen).
+fn kennwort_ausliefern(tag: &str, signal: &str) -> GBool {
     let laufend = LAUFENDER.with(|l| l.get());
     if laufend.is_null() {
         if let Some(m) = MELDER.get() { m.melden(signal, tag); }
@@ -615,21 +728,29 @@ fn ausliefern(tag: &str, signal: &str) -> GBool {
     }
     let r: &Ruf = unsafe { &*(laufend as *const Ruf) };
     let antwort = rufen_jetzt(r, tag, signal);
+    angestelltes_abarbeiten(r);
+    antwort
+}
+
+/// Die hinten angestellten Kennwort-Signale an den Handler von GTK_MAIN.
+fn angestelltes_abarbeiten(r: &Ruf) {
     loop {
-        if GESCHEITERT.with(|g| g.get()) { return 0; }
+        if GESCHEITERT.with(|g| g.get()) { return; }
         let naechstes = ANGESTELLT.with(|a| a.borrow_mut().pop_front());
         match naechstes {
             Some((t, s)) => { rufen_jetzt(r, &t, &s); }
             None => break,
         }
     }
-    antwort
 }
 
 fn rufen_jetzt(r: &Ruf, tag: &str, signal: &str) -> GBool {
     if GESCHEITERT.with(|g| g.get()) { return 0; }
     IM_RUECKRUF.with(|i| i.set(true));
+    let tiefe = TIEFE.with(|t| t.get());
+    TIEFE.with(|t| t.set(tiefe + 1));
     let erg = r.rufe(0, &[Wert::Text(tag.to_string()), Wert::Text(signal.to_string())]);
+    TIEFE.with(|t| t.set(tiefe));
     IM_RUECKRUF.with(|i| i.set(false));
     match erg {
         Ok(Wert::Bool(true)) => 1,
@@ -648,7 +769,7 @@ fn rufen_jetzt(r: &Ruf, tag: &str, signal: &str) -> GBool {
 /// einem oder zwei weiteren Argumenten ("clicked", "delete-event" ...).
 unsafe extern "C" fn signal_kam(daten: P, _a: P, _b: P) -> GBool {
     let v = &*(daten as *const Verbindung);
-    std::panic::catch_unwind(|| ausliefern(&v.tag, &v.signal)).unwrap_or(0)
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ausliefern(v))).unwrap_or(0)
 }
 
 unsafe extern "C" fn verbindung_frei(daten: P, _closure: P) {
@@ -657,8 +778,8 @@ unsafe extern "C" fn verbindung_frei(daten: P, _closure: P) {
 
 unsafe extern "C" fn zeit_kam(daten: P) -> GBool {
     let v = Box::from_raw(daten as *mut Verbindung);
-    let _ = std::panic::catch_unwind(|| ausliefern(&v.tag, &v.signal));
-    0 // einmal
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ausliefern(&v)));
+    0 // einmal (die Verbindung faellt hier, eine Funktion wird losgelassen)
 }
 
 unsafe extern "C" fn fenster_weg(_w: P, _d: P) {
@@ -683,21 +804,21 @@ unsafe fn fenster_zaehlen(g: &Gtk, p: P) {
     FENSTER.with(|f| f.set(f.get() + 1));
 }
 
-unsafe fn verbinden_roh(g: &Gtk, p: P, signal: &str, tag: &str) -> bool {
+unsafe fn verbinden_roh(g: &Gtk, p: P, signal: &str, ziel: Ziel) -> bool {
     let Ok(name) = CString::new(signal) else { return false };
     // Erst fragen: ein unbekanntes Signal meldete g_signal_connect sonst
     // zusaetzlich als CRITICAL auf stderr.
     let (mut id, mut detail) = (0 as c_uint, 0u32);
     if (g.g_signal_parse_name)(name.as_ptr(), typ_von(p), &mut id, &mut detail, 1) == 0 { return false; }
-    let v = Box::into_raw(Box::new(Verbindung { signal: signal.to_string(), tag: tag.to_string() }));
+    let v = Box::into_raw(Box::new(Verbindung { signal: signal.to_string(), ziel, objekt: p }));
     let id = (g.g_signal_connect_data)(p, name.as_ptr(), signal_kam as *const () as P, v as P,
                                        verbindung_frei as *const () as P, 2 /* G_CONNECT_SWAPPED */);
     if id == 0 { drop(Box::from_raw(v)); }
     id != 0
 }
 
-fn verbinden(r: &Ruf, g: &Gtk, p: P, signal: &str, tag: &str) -> Result<(), Fehler> {
-    if unsafe { verbinden_roh(g, p, signal, tag) } { Ok(()) } else {
+fn verbinden(r: &Ruf, g: &Gtk, p: P, signal: &str, ziel: Ziel) -> Result<(), Fehler> {
+    if unsafe { verbinden_roh(g, p, signal, ziel) } { Ok(()) } else {
         Err(r.fehler(&format!("{} hat kein Signal '{}'", unsafe { typname(g, typ_von(p)) }, signal)))
     }
 }
@@ -709,7 +830,7 @@ unsafe extern "C" fn builder_verbinden(_b: P, objekt: P, signal: *const c_char, 
                                         _anderes: P, _flags: c_int, _d: P) {
     let Some(g) = GTK.get() else { return };
     let (s, h) = (aus_c(signal), aus_c(handler));
-    if !verbinden_roh(g, objekt, &s, &h) {
+    if !verbinden_roh(g, objekt, &s, Ziel::Kennwort(h.clone())) {
         BUILDER_FEHLER.with(|f| { f.borrow_mut().get_or_insert(format!("das Signal '{}' (handler '{}') laesst sich nicht verbinden", s, h)); });
     }
 }
@@ -769,9 +890,11 @@ fn main(r: &mut Ruf) -> Result<(), Fehler> {
         return Err(r.fehler("kein offenes Fenster -- GTK_MAIN kaeme nie zurueck"));
     }
     GESCHEITERT.with(|x| x.set(false));
+    let vorher_tiefe = MAIN_TIEFE.with(|m| m.replace(TIEFE.with(|t| t.get())));
     LAUFENDER.with(|l| l.set(r as *const Ruf as *const c_void));
     unsafe { (g.gtk_main)() };
     LAUFENDER.with(|l| l.set(std::ptr::null()));
+    MAIN_TIEFE.with(|m| m.set(vorher_tiefe));
     ANGESTELLT.with(|a| a.borrow_mut().clear());
     if GESCHEITERT.with(|x| x.replace(false)) { return Err(Fehler); }
     Ok(())
@@ -786,10 +909,13 @@ fn quit(r: &mut Ruf) -> Result<(), Fehler> {
 fn iterate(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let mut n = 0i64;
+    let tiefe = TIEFE.with(|t| t.get());
+    let gescheitert = || FEHLER_TIEFE.with(|f| f.get()) == Some(tiefe);
+    FEHLER_TIEFE.with(|f| f.set(None));
     // Hoechstens 1000 auf einmal -- ein Zeitgeber mit 0 ms hielte sonst
     // die Schleife des Programms an.
     unsafe {
-        while n < 1000 && (g.gtk_events_pending)() != 0 {
+        while n < 1000 && !gescheitert() && (g.gtk_events_pending)() != 0 {
             (g.gtk_main_iteration_do)(0);
             n += 1;
         }
@@ -797,6 +923,8 @@ fn iterate(r: &mut Ruf) -> Result<(), Fehler> {
         // GTK wieder etwas zu tun hat (in GTK_MAIN wartet GLib selbst).
         if (g.gtk_main_level)() == 0 { wecker::nachstellen(&wecker_glib(g), wecken); }
     }
+    // Eine gescheiterte Funktion: ihr Fehler steht schon in diesem Befehl.
+    if gescheitert() { FEHLER_TIEFE.with(|f| f.set(None)); return Err(Fehler); }
     r.gib_ganz(n);
     Ok(())
 }
@@ -825,8 +953,8 @@ fn timeout(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let ms = r.ganz(0)?;
     if !(0..=u32::MAX as i64).contains(&ms) { return Err(r.fehler(&format!("ms muss zwischen 0 und {} liegen, nicht {}", u32::MAX, ms))); }
-    let tag = r.text(1)?;
-    let v = Box::into_raw(Box::new(Verbindung { signal: "timeout".into(), tag: tag.to_string() }));
+    let ziel = ziel(r, 1)?;
+    let v = Box::into_raw(Box::new(Verbindung { signal: "timeout".into(), ziel, objekt: std::ptr::null_mut() }));
     unsafe { (g.g_timeout_add)(ms as c_uint, zeit_kam as *const () as P, v as P) };
     Ok(())
 }
@@ -834,9 +962,9 @@ fn timeout(r: &mut Ruf) -> Result<(), Fehler> {
 fn connect(r: &mut Ruf) -> Result<(), Fehler> {
     let g = gtk(r)?;
     let signal = r.text(1)?;
-    let tag = r.text(2)?;
     let (p, _) = widget(r, 0)?;
-    verbinden(r, g, p, signal, tag)
+    let ziel = ziel(r, 2)?;
+    verbinden(r, g, p, signal, ziel)
 }
 
 fn show(r: &mut Ruf) -> Result<(), Fehler> {
@@ -852,6 +980,9 @@ fn free(r: &mut Ruf) -> Result<(), Fehler> {
     // Zerstoeren (schliesst ein Fenster, nimmt ein Kind aus dem Behaelter),
     // dann die eigene Referenz abgeben (Drop).
     unsafe { (g.gtk_widget_destroy)(p) };
+    // Nach "destroy" (ein Rueckruf darauf bekam noch dieses Handle): das
+    // Widget hat kein Handle mehr.
+    NUMMERN.with(|n| n.borrow_mut().remove(&(p as usize)));
     r.handle_frei(0, WIDGET)?;
     Ok(())
 }
@@ -1151,7 +1282,7 @@ fn menu_item(r: &mut Ruf) -> Result<(), Fehler> {
     };
     if punkt.is_null() { return Err(r.fehler("GTK hat den Menuepunkt nicht angelegt")); }
     if text != "-" {
-        if !tag.is_empty() { verbinden(r, g, punkt, "activate", tag)?; }
+        if !tag.is_empty() { verbinden(r, g, punkt, "activate", Ziel::Kennwort(tag.to_string()))?; }
         if !kuerzel.is_empty() {
             let k = c_text(r, kuerzel)?;
             let (mut taste, mut mods) = (0 as c_uint, 0 as c_uint);
@@ -1692,8 +1823,8 @@ modul!("gtk",
         befehl!("GTK_QUIT", "GTK_QUIT()", quit),
         befehl!("GTK_ITERATE", "GTK_ITERATE() AS INTEGER", iterate),
         befehl!("GTK_WINDOW_COUNT", "GTK_WINDOW_COUNT() AS INTEGER", window_count),
-        befehl!("GTK_TIMEOUT", "GTK_TIMEOUT(ms: INTEGER, tag: STRING)", timeout),
-        befehl!("GTK_CONNECT", "GTK_CONNECT(widget: GTKWIDGET, signal: STRING, tag: STRING)", connect),
+        befehl!("GTK_TIMEOUT", "GTK_TIMEOUT(ms: INTEGER, tag)", timeout),
+        befehl!("GTK_CONNECT", "GTK_CONNECT(widget: GTKWIDGET, signal: STRING, tag)", connect),
         befehl!("GTK_SHOW", "GTK_SHOW(widget: GTKWIDGET)", show),
         befehl!("GTK_FREE", "GTK_FREE(widget: GTKWIDGET)", free),
         befehl!("GTK_GET_TYPE$", "GTK_GET_TYPE$(widget: GTKWIDGET) AS STRING", get_type),
@@ -1749,7 +1880,17 @@ modul!("gtk",
         befehl!("GTK_FILE_SAVE$", "GTK_FILE_SAVE$(parent: GTKWIDGET, title: STRING = \"\", name: STRING = \"\", filter: STRING = \"\") AS STRING", file_save),
     ],
     arten: [art!("GTKWIDGET", "GTK_FREE", Widget), art!("GTKBUILDER", "GTK_BUILDER_FREE", Builder)],
-    abi: 2);
+    abi: 3);
+
+// Befehle, in denen GTK ein Signal ausloesen kann -- und damit eine Funktion
+// rufen, die GTK_CONNECT/GTK_TIMEOUT haelt (docs/intern/entwurf-module-3.md).
+// Fehlt hier einer, meldet die Laufzeit es beim ersten Signal mit Namen.
+ruft_code![
+    "GTK_MAIN", "GTK_QUIT", "GTK_ITERATE", "GTK_SHOW", "GTK_FREE", "GTK_NOTEBOOK_ADD", "GTK_ADD", "GTK_ATTACH",
+    "GTK_BUTTON_CLICK", "GTK_DROPDOWN_ADD", "GTK_DROPDOWN_CLEAR", "GTK_MENU", "GTK_MENU_ITEM", "GTK_SET_TEXT",
+    "GTK_SET_VALUE", "GTK_SET_CHECKED", "GTK_SET_SELECTED", "GTK_SET_PROPERTY", "GTK_CSS", "GTK_ADD_CLASS",
+    "GTK_REMOVE_CLASS", "GTK_BUILDER_FREE", "GTK_MESSAGE$", "GTK_FILE_OPEN$", "GTK_FILE_SAVE$",
+];
 
 doku!(
     befehle: [
@@ -1759,8 +1900,8 @@ doku!(
         ("GTK_QUIT", "beendet GTK_MAIN", "ends GTK_MAIN"),
         ("GTK_ITERATE", "arbeitet ab, was ansteht; Signale werden Ereignisse (MODULE_EVENT_NEXT(\"gtk\"))", "processes what is pending; signals become events (MODULE_EVENT_NEXT(\"gtk\"))"),
         ("GTK_WINDOW_COUNT", "wie viele Fenster offen sind", "how many windows are open"),
-        ("GTK_TIMEOUT", "nach ms Millisekunden einmal das Signal \"timeout\" mit dem Kennwort", "after ms milliseconds, the signal \"timeout\" with the tag, once"),
-        ("GTK_CONNECT", "verbindet ein Signal (\"clicked\", \"changed\", \"notify::label\" ...) mit einem Kennwort", "connects a signal (\"clicked\", \"changed\", \"notify::label\" ...) to a tag"),
+        ("GTK_TIMEOUT", "nach ms Millisekunden einmal das Signal \"timeout\" mit dem Kennwort -- oder ruft die Funktion tag()", "after ms milliseconds, the signal \"timeout\" with the tag, once -- or calls the function tag()"),
+        ("GTK_CONNECT", "verbindet ein Signal (\"clicked\", \"changed\", \"notify::label\" ...) mit einem Kennwort oder einer Funktion tag(widget), die das Signal ruft; TRUE aus ihr ist die Antwort an GTK", "connects a signal (\"clicked\", \"changed\", \"notify::label\" ...) to a tag or to a function tag(widget) that the signal calls; TRUE from it is the answer to GTK"),
         ("GTK_SHOW", "zeigt das Widget samt Kindern", "shows the widget and its children"),
         ("GTK_FREE", "zerstoert das Widget und gibt das Handle frei", "destroys the widget and frees the handle"),
         ("GTK_GET_TYPE$", "der GTK-Typ, etwa \"GtkButton\"", "the GTK type, such as \"GtkButton\""),
@@ -1822,6 +1963,7 @@ doku!(
         ("GTK_MAIN laeuft schon", "GTK_MAIN is already running"),
         ("kein offenes Fenster -- GTK_MAIN kaeme nie zurueck", "no open window -- GTK_MAIN would never return"),
         ("{} hat kein Signal '{}'", "{} has no signal '{}'"),
+        ("Argument {}: erwartet ein Kennwort (STRING) oder eine Funktion", "argument {}: expected a tag (STRING) or a function"),
         ("{} hat keine Eigenschaft '{}'", "{} has no property '{}'"),
         ("{} hat keinen Text", "{} has no text"),
         ("{} nimmt keine Kinder auf", "{} takes no children"),

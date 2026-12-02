@@ -351,6 +351,15 @@ Gefunden beim Bauen der Probe, in der Reihenfolge ihres Gewichts:
    Probe vermeidet es und stellt solche Signale hinten an -- dafür geht ihre
    Antwort an GTK verloren (immer FALSE). Festlegen und in
    `eigene_module.dhtest` prüfen.
+
+   **1 bis 3 gebaut 2026-12-02** als Schnittstelle 3
+   ([entwurf-module-3.md](entwurf-module-3.md)). `GTK_CONNECT` und
+   `GTK_TIMEOUT` nehmen jetzt auch eine Funktion; das Signal ruft sie mit
+   dem Widget als Handle, sofort und auch verschachtelt, ihre Antwort geht
+   an GTK. Ein Widget hat genau ein Handle (das Modul führt die Nummern).
+   Die Befehle, in denen GTK Signale auslöst, stehen in `ruft_code!`. Ein
+   Kennwort an `GTK_MAIN` wird im Handler weiter hinten angestellt (wie
+   bisher) -- wer die Antwort an GTK braucht, nimmt eine Funktion.
 4. **`melden` weckt den Leerlauf nicht** (siehe Schleife) -- eine Änderung
    der Laufzeit, nicht der Schnittstelle. Gebaut 2026-12-02.
 5. **Beilagen für Export und Pakete** (siehe Verteilung). Gebaut

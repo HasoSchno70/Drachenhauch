@@ -14,8 +14,9 @@
 //! die Nummern der Arten (`Value::Handle`) fuer den ganzen Lauf fest.
 //!
 //! Die Befehle laufen in der Familie `nachgeladen` von `Vm::familie_rufen`;
-//! sie sagen nur am Namen ab (CLAUDE.md, Regel 6) und rufen keinen
-//! Drachenhauch-Code (darum duerfen sie in einen Maschinencode-Bereich).
+//! sie sagen nur am Namen ab (CLAUDE.md, Regel 6). Wer Drachenhauch-Code
+//! ruft (FUNCREF-Parameter oder `ruft_code!`), bleibt aus dem
+//! Maschinencode (`ruft_code`).
 
 use std::collections::HashMap;
 use std::ffi::{c_void, CStr};
@@ -41,8 +42,8 @@ struct Befehl {
     handles: &'static crate::handle::Befehl,
     /// Kurzbeschreibung deutsch und englisch (Schnittstelle 2, `dh_modul_doku`).
     doku: Option<(String, String)>,
-    /// Ein Parameter `AS FUNCREF` in der Signatur: der Befehl ruft
-    /// Drachenhauch-Code (`ruft_code`).
+    /// Der Befehl ruft Drachenhauch-Code: ein Parameter `AS FUNCREF` in der
+    /// Signatur oder ein Eintrag in `dh_modul_ruft_code` (`ruft_code`).
     #[cfg_attr(not(feature = "jit"), allow(dead_code))]
     ruft_code: bool,
 }
@@ -160,6 +161,28 @@ unsafe fn doku_eintragen(t: &abi::DhDokuTafel, modul: &str) -> Result<(), String
         }
     }
     crate::meldung::vorlagen_dazu(&meldungen);
+    Ok(())
+}
+
+/// Die Befehle eines Moduls, die gehaltene Funktionen rufen
+/// (`dh_modul_ruft_code`, Schnittstelle 3). Ein Name, den das Modul nicht
+/// hat, ist ein Fehler.
+///
+/// # Safety
+/// `t` und alles, worauf es zeigt, lebt so lange wie die Bibliothek.
+#[cfg_attr(not(feature = "ffi"), allow(dead_code))] // nur das Laden einer Bibliothek fragt
+unsafe fn ruft_code_eintragen(t: &abi::DhNamen, modul: &str) -> Result<(), String> {
+    let mut namen = Vec::new();
+    for i in 0..t.n {
+        namen.push(c_text(*t.namen.add(i), "ein Name in ruft_code!")?);
+    }
+    let mut reg = sperren();
+    for n in namen {
+        match reg.befehle.get_mut(&schluessel(&n)) {
+            Some(b) => b.ruft_code = true,
+            None => return Err(format!("ruft_code! von '{}' nennt den Befehl {}, den es nicht hat", modul, n)),
+        }
+    }
     Ok(())
 }
 
@@ -281,9 +304,37 @@ struct Ruf<'a> {
     /// Die laufende VM: Rueckrufe (2b) und Bilder (2e); nur waehrend dieses
     /// Aufrufs gueltig.
     wirt: &'a mut dyn Wirt,
+    /// Darf der Befehl Drachenhauch-Code rufen (FUNCREF-Parameter oder
+    /// `ruft_code!`)? Sonst sind `rufen` und `rufen_gehalten` ein Fehler.
+    ruft_code: bool,
 }
 
-unsafe fn ruf<'a>(r: *mut abi::DhRuf) -> &'a mut Ruf<'a> { &mut *(r as *mut Ruf) }
+thread_local! {
+    /// Die laufenden Aufrufe von Modul-Befehlen in diesem Faden, innerster
+    /// zuletzt (Schnittstelle 3). Ein Rueckruf kann einen Befehl desselben
+    /// Moduls rufen; das Modul benutzt dann nur den innersten `DhRuf`.
+    static LAUFEND: std::cell::RefCell<Vec<usize>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Der Aufruf `r`, wenn er der innerste laufende ist. Sonst (ein aeusserer
+/// `DhRuf`, waehrend ein innerer Befehl laeuft, oder einer, der vorbei ist)
+/// `None` -- der Fehler steht dann am innersten Aufruf, falls einer laeuft.
+unsafe fn oben<'a>(r: *mut abi::DhRuf) -> Option<&'a mut Ruf<'a>> {
+    let top = LAUFEND.with(|l| l.borrow().last().copied());
+    match top {
+        Some(t) if t == r as usize => Some(&mut *(r as *mut Ruf)),
+        Some(t) => {
+            let innen = &mut *(t as *mut Ruf);
+            if innen.fehler.is_none() {
+                innen.fehler = Some(format!(
+                    "{}: das Modul benutzt den Aufruf eines anderen Befehls, waehrend {} laeuft -- es darf nur den innersten benutzen",
+                    innen.name, innen.name));
+            }
+            None
+        }
+        None => None,
+    }
+}
 
 unsafe fn text_von(p: *const u8, n: usize) -> String {
     if p.is_null() || n == 0 { return String::new(); }
@@ -293,26 +344,69 @@ unsafe fn text_von(p: *const u8, n: usize) -> String {
 /// Die Art im Wert (`Value::Handle`): hinter den eingebauten.
 fn wert_art(global: usize) -> u16 { (crate::handle::arten().len() + global) as u16 }
 
-unsafe extern "C" fn gib_ganz(r: *mut abi::DhRuf, n: i64) { ruf(r).ergebnis = Value::Int(n); }
-unsafe extern "C" fn gib_zahl(r: *mut abi::DhRuf, x: f64) { ruf(r).ergebnis = Value::Float(x); }
-unsafe extern "C" fn gib_bool(r: *mut abi::DhRuf, b: i32) { ruf(r).ergebnis = Value::Bool(b != 0); }
+unsafe extern "C" fn gib_ganz(r: *mut abi::DhRuf, n: i64) { if let Some(ruf) = oben(r) { ruf.ergebnis = Value::Int(n); } }
+unsafe extern "C" fn gib_zahl(r: *mut abi::DhRuf, x: f64) { if let Some(ruf) = oben(r) { ruf.ergebnis = Value::Float(x); } }
+unsafe extern "C" fn gib_bool(r: *mut abi::DhRuf, b: i32) { if let Some(ruf) = oben(r) { ruf.ergebnis = Value::Bool(b != 0); } }
 unsafe extern "C" fn gib_text(r: *mut abi::DhRuf, p: *const u8, n: usize) {
-    ruf(r).ergebnis = Value::str_rc(&text_von(p, n));
+    if let Some(ruf) = oben(r) { ruf.ergebnis = Value::str_rc(&text_von(p, n)); }
 }
 
 unsafe extern "C" fn gib_handle(r: *mut abi::DhRuf, art: u32, zeiger: *mut c_void) {
-    let ruf = ruf(r);
+    let Some(ruf) = oben(r) else { return };
     if art as usize >= ruf.art_anzahl {
         ruf.fehler = Some(format!("{}: das Modul gibt ein Handle der Art {} zurueck, es hat {} Arten",
                                   ruf.name, art, ruf.art_anzahl));
         return;
     }
     let global = ruf.art_basis + art as usize;
+    let nr = vergeben(global, zeiger);
+    ruf.ergebnis = Value::Handle(wert_art(global), nr);
+}
+
+/// Eine neue Nummer der Art `global` fuer `zeiger`.
+fn vergeben(global: usize, zeiger: *mut c_void) -> i64 {
     let mut reg = sperren();
     let vorrat = &mut reg.arten[global].vorrat;
     vorrat.push(Some(zeiger as usize));
-    let nr = (vorrat.len() - 1) as i64;
-    ruf.ergebnis = Value::Handle(wert_art(global), nr);
+    (vorrat.len() - 1) as i64
+}
+
+// ------------------------------------------------------------- Schnittstelle 3: Handle-Nummern
+
+/// Die Art `art` des Moduls im Register, oder der Fehler (gesetzt).
+fn art_global(ruf: &mut Ruf, art: u32) -> Option<usize> {
+    if art as usize >= ruf.art_anzahl {
+        ruf.fehler = Some(format!("{}: das Modul fragt nach der Art {}, es hat {} Arten", ruf.name, art, ruf.art_anzahl));
+        return None;
+    }
+    Some(ruf.art_basis + art as usize)
+}
+
+unsafe extern "C" fn handle_anlegen(r: *mut abi::DhRuf, art: u32, zeiger: *mut c_void) -> i64 {
+    let Some(ruf) = oben(r) else { return -1 };
+    let Some(global) = art_global(ruf, art) else { return -1 };
+    vergeben(global, zeiger)
+}
+
+unsafe extern "C" fn gib_handle_nr(r: *mut abi::DhRuf, art: u32, nr: i64) -> i32 {
+    let Some(ruf) = oben(r) else { return 0 };
+    let Some(global) = art_global(ruf, art) else { return 0 };
+    let geprueft = {
+        let reg = sperren();
+        let a = &reg.arten[global];
+        crate::handle::griff(&a.vorrat, nr, ruf.name, a.name, &a.frei_befehl).map(|_| ())
+    };
+    match geprueft {
+        Ok(()) => { ruf.ergebnis = Value::Handle(wert_art(global), nr); 1 }
+        Err(e) => { ruf.fehler = Some(e); 0 }
+    }
+}
+
+unsafe extern "C" fn handle_suchen(r: *mut abi::DhRuf, art: u32, zeiger: *const c_void) -> i64 {
+    let Some(ruf) = oben(r) else { return -1 };
+    let Some(global) = art_global(ruf, art) else { return -1 };
+    let reg = sperren();
+    reg.arten[global].vorrat.iter().position(|z| *z == Some(zeiger as usize)).map(|i| i as i64).unwrap_or(-1)
 }
 
 /// Die Nummer am Argument `stelle`, oder der Fehler (gesetzt).
@@ -325,7 +419,7 @@ fn nummer(ruf: &mut Ruf, stelle: usize, art_name: &str) -> Option<i64> {
 }
 
 unsafe extern "C" fn handle(r: *mut abi::DhRuf, stelle: usize, art: u32) -> *mut c_void {
-    let ruf = ruf(r);
+    let Some(ruf) = oben(r) else { return std::ptr::null_mut() };
     if art as usize >= ruf.art_anzahl {
         ruf.fehler = Some(format!("{}: das Modul fragt nach der Art {}, es hat {} Arten", ruf.name, art, ruf.art_anzahl));
         return std::ptr::null_mut();
@@ -344,7 +438,7 @@ unsafe extern "C" fn handle(r: *mut abi::DhRuf, stelle: usize, art: u32) -> *mut
 }
 
 unsafe extern "C" fn handle_frei(r: *mut abi::DhRuf, stelle: usize, art: u32) -> i32 {
-    let ruf = ruf(r);
+    let Some(ruf) = oben(r) else { return -1 };
     if art as usize >= ruf.art_anzahl {
         ruf.fehler = Some(format!("{}: das Modul fragt nach der Art {}, es hat {} Arten", ruf.name, art, ruf.art_anzahl));
         return -1;
@@ -368,14 +462,14 @@ unsafe extern "C" fn handle_frei(r: *mut abi::DhRuf, stelle: usize, art: u32) ->
 }
 
 unsafe extern "C" fn fehler(r: *mut abi::DhRuf, p: *const u8, n: usize) {
-    let ruf = ruf(r);
+    let Some(ruf) = oben(r) else { return };
     let t = text_von(p, n);
     let vorn = format!("{}:", ruf.name);
     ruf.fehler = Some(if t.starts_with(&vorn) { t } else { format!("{} {}", vorn, t) });
 }
 
 unsafe extern "C" fn fehler_typ(r: *mut abi::DhRuf, stelle: usize, p: *const u8, n: usize) {
-    let ruf = ruf(r);
+    let Some(ruf) = oben(r) else { return };
     let was = text_von(p, n);
     ruf.fehler = Some(match ruf.args.get(stelle) {
         Some(v) => crate::argument::erwartet(ruf.name, &was, Some(stelle + 1), v),
@@ -408,6 +502,20 @@ fn arg_von(v: &Value) -> abi::DhArg {
     x
 }
 
+/// Ein Argument des Moduls an eine Funktion des Programms: wie `wert_von`,
+/// dazu Handles des Moduls (Schnittstelle 3). Eine Art, die das Modul nicht
+/// hat, ist ein Fehler.
+unsafe fn arg_ans_programm(ruf: &Ruf, a: &abi::DhArg) -> Result<Value, String> {
+    if a.typ == abi::typ::HANDLE {
+        if a._frei as usize >= ruf.art_anzahl {
+            return Err(format!("{}: das Modul uebergibt ein Handle der Art {}, es hat {} Arten",
+                               ruf.name, a._frei, ruf.art_anzahl));
+        }
+        return Ok(Value::Handle(wert_art(ruf.art_basis + a._frei as usize), a.ganz));
+    }
+    Ok(wert_von(a))
+}
+
 /// Ein `DhArg` des Moduls als Wert (fuer `gib_feld`/`gib_map`).
 unsafe fn wert_von(a: &abi::DhArg) -> Value {
     match a.typ {
@@ -432,7 +540,7 @@ fn typname(t: u32) -> Option<&'static str> {
 /// Element `i` des Felds bzw. Wert des Eintrags `i` der MAP am Argument
 /// `stelle`.
 unsafe extern "C" fn element(r: *mut abi::DhRuf, stelle: usize, i: usize, aus: *mut abi::DhArg) -> i32 {
-    let ruf = ruf(r);
+    let Some(ruf) = oben(r) else { return 0 };
     let w = match ruf.args.get(stelle) {
         Some(Value::Array(f)) => {
             let f = f.borrow();
@@ -456,7 +564,7 @@ unsafe extern "C" fn element(r: *mut abi::DhRuf, stelle: usize, i: usize, aus: *
 
 /// Schluessel des Eintrags `i` der MAP am Argument `stelle`.
 unsafe extern "C" fn map_schluessel(r: *mut abi::DhRuf, stelle: usize, i: usize, aus: *mut abi::DhArg) -> i32 {
-    let ruf = ruf(r);
+    let Some(ruf) = oben(r) else { return 0 };
     let k = match ruf.args.get(stelle) {
         Some(Value::Map(m)) => m.borrow().entries().get_index(i).map(|(k, _)| k.clone()),
         Some(v) => { ruf.fehler = Some(crate::argument::erwartet(ruf.name, "MAP", Some(stelle + 1), v)); return 0; }
@@ -472,7 +580,7 @@ unsafe extern "C" fn map_schluessel(r: *mut abi::DhRuf, stelle: usize, i: usize,
 }
 
 unsafe extern "C" fn gib_feld(r: *mut abi::DhRuf, t: u32, werte: *const abi::DhArg, n: usize) {
-    let ruf = ruf(r);
+    let Some(ruf) = oben(r) else { return };
     let Some(tn) = typname(t) else {
         ruf.fehler = Some(format!("{}: das Modul gibt ein Feld der Art {} zurueck -- erwartet INTEGER, FLOAT, BOOLEAN oder STRING", ruf.name, t));
         return;
@@ -490,7 +598,7 @@ unsafe extern "C" fn gib_feld(r: *mut abi::DhRuf, t: u32, werte: *const abi::DhA
 }
 
 unsafe extern "C" fn gib_map(r: *mut abi::DhRuf, t: u32, schl: *const abi::DhArg, werte: *const abi::DhArg, n: usize) {
-    let ruf = ruf(r);
+    let Some(ruf) = oben(r) else { return };
     let Some(tn) = typname(t) else {
         ruf.fehler = Some(format!("{}: das Modul gibt eine MAP der Art {} zurueck -- erwartet INTEGER, FLOAT, BOOLEAN oder STRING", ruf.name, t));
         return;
@@ -510,20 +618,43 @@ unsafe extern "C" fn gib_map(r: *mut abi::DhRuf, t: u32, schl: *const abi::DhArg
 
 unsafe extern "C" fn gib_bytes(r: *mut abi::DhRuf, p: *const u8, n: usize) {
     let b = if n == 0 || p.is_null() { Vec::new() } else { std::slice::from_raw_parts(p, n).to_vec() };
-    ruf(r).ergebnis = Value::Buffer(std::rc::Rc::new(std::cell::RefCell::new(b)));
+    if let Some(ruf) = oben(r) { ruf.ergebnis = Value::Buffer(std::rc::Rc::new(std::cell::RefCell::new(b))); }
 }
 
 /// Die Funktion am Argument `stelle` rufen (Schnittstelle 2b).
 unsafe extern "C" fn rueckruf(r: *mut abi::DhRuf, stelle: usize, args: *const abi::DhArg, n: usize,
                               aus: *mut abi::DhArg) -> i32 {
-    let ruf = ruf(r);
+    let Some(ruf) = oben(r) else { return 0 };
     let Some(f) = ruf.args.get(stelle).cloned() else {
         ruf.fehler = Some(crate::argument::fehlt(ruf.name, stelle + 1));
         return 0;
     };
-    let werte: Vec<Value> = if n == 0 || args.is_null() { Vec::new() }
-                            else { std::slice::from_raw_parts(args, n).iter().map(|a| wert_von(a)).collect() };
-    match ruf.wirt.rufen(&f, werte, ruf.name) {
+    programm_rufen(ruf, &f, args, n, aus)
+}
+
+/// Eine Funktion des Programms rufen (`rufen`, `rufen_gehalten`): nur aus
+/// einem Befehl, der Code rufen darf -- sonst liefe er vielleicht im
+/// Maschinencode, und die Funktion saehe Globale, die der gerade haelt.
+unsafe fn programm_rufen(ruf: &mut Ruf, f: &Value, args: *const abi::DhArg, n: usize, aus: *mut abi::DhArg) -> i32 {
+    if !ruf.ruft_code {
+        ruf.fehler = Some(format!(
+            "{}: ruft eine Funktion des Programms, hat aber keinen Parameter AS FUNCREF und steht nicht in ruft_code! des Moduls",
+            ruf.name));
+        return 0;
+    }
+    // Steht der Fehler des Befehls schon (ein frueherer Rueckruf ist
+    // gescheitert), ruft er nichts mehr: die naechsten Signale einer fremden
+    // Bibliothek liefen sonst weiter und ueberschrieben den ersten Fehler.
+    if ruf.fehler.is_some() { return 0; }
+    let roh = if n == 0 || args.is_null() { &[][..] } else { std::slice::from_raw_parts(args, n) };
+    let mut werte = Vec::with_capacity(roh.len());
+    for a in roh {
+        match arg_ans_programm(ruf, a) {
+            Ok(v) => werte.push(v),
+            Err(e) => { ruf.fehler = Some(e); return 0; }
+        }
+    }
+    match ruf.wirt.rufen(f, werte, ruf.name) {
         Ok(v) => {
             ruf.halter.push(v);
             *aus = arg_von(ruf.halter.last().expect("eben abgelegt"));
@@ -531,6 +662,77 @@ unsafe extern "C" fn rueckruf(r: *mut abi::DhRuf, stelle: usize, args: *const ab
         }
         Err(e) => { ruf.fehler = Some(e); 0 }
     }
+}
+
+// ------------------------------------------------------------- Gehaltene Funktionen (3)
+//
+// Eine Funktion des Programms ist ein `Value` mit `Rc` -- sie lebt im Faden
+// des Programms. Gehalten wird darum in einer Tafel dieses Fadens; nur das
+// Loslassen darf aus einem anderen kommen (eine fremde Bibliothek gibt ihre
+// Verbindung frei) und wird dann vorgemerkt.
+
+thread_local! {
+    static GEHALTEN: std::cell::RefCell<HashMap<u64, Value>> = std::cell::RefCell::new(HashMap::new());
+}
+
+/// Die naechste Nummer einer gehaltenen Funktion; 0 heisst "Fehler".
+static NAECHSTE_FUNKTION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+/// Losgelassen aus einem fremden Faden, erledigt beim naechsten Befehl.
+fn vorgemerkt() -> &'static Mutex<Vec<u64>> {
+    static V: OnceLock<Mutex<Vec<u64>>> = OnceLock::new();
+    V.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+/// Vorgemerkte loslassen (im Faden des Programms, vor jedem Befehl).
+fn vorgemerkte_loslassen() {
+    let ids = std::mem::take(&mut *vorgemerkt().lock().unwrap_or_else(|e| e.into_inner()));
+    if ids.is_empty() { return; }
+    // Ausserhalb der Tafel fallen lassen: das Ende einer Funktion kann
+    // Drop-Code ausloesen, der die Tafel nicht sehen darf.
+    let weg: Vec<Value> = GEHALTEN.with(|g| { let mut g = g.borrow_mut(); ids.iter().filter_map(|i| g.remove(i)).collect() });
+    drop(weg);
+}
+
+/// Wie viele Funktionen gehalten werden (Tests).
+#[cfg(test)]
+fn gehalten_anzahl() -> usize { GEHALTEN.with(|g| g.borrow().len()) }
+
+unsafe extern "C" fn funktion_halten(r: *mut abi::DhRuf, stelle: usize) -> u64 {
+    let Some(ruf) = oben(r) else { return 0 };
+    let f = match ruf.args.get(stelle) {
+        Some(f @ (Value::FuncRef(_) | Value::BoundMethod(_) | Value::Closure(_))) => f.clone(),
+        Some(v) => { ruf.fehler = Some(crate::argument::erwartet(ruf.name, "FUNCREF", Some(stelle + 1), v)); return 0; }
+        None => { ruf.fehler = Some(crate::argument::fehlt(ruf.name, stelle + 1)); return 0; }
+    };
+    let id = NAECHSTE_FUNKTION.fetch_add(1, Ordering::Relaxed);
+    GEHALTEN.with(|g| g.borrow_mut().insert(id, f));
+    id
+}
+
+unsafe extern "C" fn rufen_gehalten(r: *mut abi::DhRuf, id: u64, args: *const abi::DhArg, n: usize,
+                                    aus: *mut abi::DhArg) -> i32 {
+    let Some(ruf) = oben(r) else { return 0 };
+    let Some(f) = GEHALTEN.with(|g| g.borrow().get(&id).cloned()) else {
+        ruf.fehler = Some(format!("{}: das Modul ruft die gehaltene Funktion {}, die es nicht (mehr) gibt", ruf.name, id));
+        return 0;
+    };
+    programm_rufen(ruf, &f, args, n, aus)
+}
+
+unsafe extern "C" fn funktion_loslassen(id: u64) -> i32 {
+    std::panic::catch_unwind(|| {
+        let weg = GEHALTEN.with(|g| g.try_borrow_mut().ok().and_then(|mut g| g.remove(&id)));
+        match weg {
+            Some(v) => { drop(v); 1 }
+            None => {
+                // Vielleicht aus einem fremden Faden (oder waehrend die
+                // Tafel gerade offen ist): beim naechsten Befehl.
+                vorgemerkt().lock().unwrap_or_else(|e| e.into_inner()).push(id);
+                0
+            }
+        }
+    }).unwrap_or(0)
 }
 
 // ------------------------------------------------------------- Bilder (2e)
@@ -545,7 +747,7 @@ fn bild_nummer(ruf: &mut Ruf, stelle: usize) -> Option<i64> {
 }
 
 unsafe extern "C" fn bild_groesse(r: *mut abi::DhRuf, stelle: usize, bw: *mut i32, bh: *mut i32) -> i32 {
-    let ruf = ruf(r);
+    let Some(ruf) = oben(r) else { return 0 };
     let Some(nr) = bild_nummer(ruf, stelle) else { return 0 };
     let mut groesse = (0, 0);
     match ruf.wirt.bild(nr, ruf.name, false, &mut |_, w, h| groesse = (w, h)) {
@@ -555,7 +757,7 @@ unsafe extern "C" fn bild_groesse(r: *mut abi::DhRuf, stelle: usize, bw: *mut i3
 }
 
 unsafe extern "C" fn bild_lesen(r: *mut abi::DhRuf, stelle: usize, ziel: *mut u8, laenge: usize) -> i32 {
-    let ruf = ruf(r);
+    let Some(ruf) = oben(r) else { return 0 };
     let Some(nr) = bild_nummer(ruf, stelle) else { return 0 };
     let mut falsch = None;
     let name = ruf.name;
@@ -571,7 +773,7 @@ unsafe extern "C" fn bild_lesen(r: *mut abi::DhRuf, stelle: usize, ziel: *mut u8
 }
 
 unsafe extern "C" fn bild_schreiben(r: *mut abi::DhRuf, stelle: usize, quelle: *const u8, laenge: usize) -> i32 {
-    let ruf = ruf(r);
+    let Some(ruf) = oben(r) else { return 0 };
     let Some(nr) = bild_nummer(ruf, stelle) else { return 0 };
     let mut falsch = None;
     let name = ruf.name;
@@ -587,7 +789,7 @@ unsafe extern "C" fn bild_schreiben(r: *mut abi::DhRuf, stelle: usize, quelle: *
 }
 
 unsafe extern "C" fn gib_bild(r: *mut abi::DhRuf, w: i32, h: i32, quelle: *const u8, laenge: usize) -> i32 {
-    let ruf = ruf(r);
+    let Some(ruf) = oben(r) else { return 0 };
     if w <= 0 || h <= 0 || laenge != (w as usize) * (h as usize) * 4 || quelle.is_null() {
         ruf.fehler = Some(format!("{}: das Modul gibt ein Bild {}x{} mit {} Bytes zurueck", ruf.name, w, h, laenge));
         return 0;
@@ -688,10 +890,12 @@ static API: abi::DhApi = abi::DhApi {
     gib_ganz, gib_zahl, gib_bool, gib_text, gib_handle, handle, handle_frei, fehler, fehler_typ,
     melden, element, schluessel: map_schluessel, gib_feld, gib_map, gib_bytes, rufen: rueckruf,
     bild_groesse, bild_lesen, bild_schreiben, gib_bild,
+    funktion_halten, rufen_gehalten, funktion_loslassen, handle_anlegen, gib_handle_nr, handle_suchen,
 };
 
 /// Ruft ein Befehl eines Moduls Drachenhauch-Code? Ja, wenn seine Signatur
-/// einen Parameter `AS FUNCREF` hat (Schnittstelle 2b) -- dann darf er nicht
+/// einen Parameter `AS FUNCREF` hat (Schnittstelle 2b) oder das Modul ihn in
+/// `dh_modul_ruft_code` nennt (3, gehaltene Funktionen) -- dann darf er nicht
 /// in einen Maschinencode-Bereich (`jit::befehl_im_bereich`,
 /// `gerufenes_harmlos`), sonst saehe der Rueckruf Globale, die der Bereich
 /// gerade in seinen Plaetzen haelt.
@@ -706,19 +910,28 @@ pub fn ruft_code(name: &str) -> bool {
 /// (Rueckrufe, Bilder).
 pub fn rufen(name: &str, a: &[Value], wirt: &mut dyn Wirt) -> Result<Option<Value>, String> {
     if !GELADEN.load(Ordering::Relaxed) { return Ok(None); }
-    let (f, anzeige, art_basis, art_anzahl) = {
+    let (f, anzeige, art_basis, art_anzahl, ruft_code) = {
         let reg = sperren();
         match finden(&reg, name) {
-            Some(b) => (b.rufen, b.anzeige.clone(), b.art_basis, b.art_anzahl),
+            Some(b) => (b.rufen, b.anzeige.clone(), b.art_basis, b.art_anzahl, b.ruft_code),
             None => return Ok(None),
         }
     };
+    vorgemerkte_loslassen();
     // Die Texte leben in `a` (Rc<String>) bis zum Ende des Aufrufs; was
     // kein einfacher Wert ist, kommt mit seinem Typnamen.
     let args: Vec<abi::DhArg> = a.iter().map(arg_von).collect();
     let mut ruf = Ruf { name: &anzeige, args: a, art_basis, art_anzahl, ergebnis: Value::Nil, fehler: None,
-                        halter: Vec::new(), wirt };
-    let rc = unsafe { f(&API, &mut ruf as *mut Ruf as *mut abi::DhRuf, args.as_ptr(), args.len()) };
+                        halter: Vec::new(), wirt, ruft_code };
+    let zeiger = &mut ruf as *mut Ruf as *mut abi::DhRuf;
+    // Dieser Aufruf ist jetzt der innerste (Schnittstelle 3); weg auch, wenn
+    // etwas unterwegs abbricht.
+    LAUFEND.with(|l| l.borrow_mut().push(zeiger as usize));
+    struct Weg;
+    impl Drop for Weg { fn drop(&mut self) { LAUFEND.with(|l| { l.borrow_mut().pop(); }); } }
+    let weg = Weg;
+    let rc = unsafe { f(&API, zeiger, args.as_ptr(), args.len()) };
+    drop(weg);
     match (rc, ruf.fehler) {
         (_, Some(e)) => Err(e),
         (0, None) => Ok(Some(ruf.ergebnis)),
@@ -816,6 +1029,15 @@ fn laden(name: &str, pfad: &Path) -> Result<String, String> {
         let t = unsafe { d() };
         if !t.is_null() {
             unsafe { doku_eintragen(&*t, name) }.map_err(|e| format!("{}: {}", kanon.display(), e))?;
+        }
+    }
+    // Befehle, die gehaltene Funktionen rufen (Schnittstelle 3).
+    let tafel: Option<libloading::Symbol<unsafe extern "C" fn() -> *const abi::DhNamen>> =
+        unsafe { lib.get(abi::EINSTIEG_RUFT_CODE) }.ok();
+    if let Some(t) = tafel {
+        let t = unsafe { t() };
+        if !t.is_null() {
+            unsafe { ruft_code_eintragen(&*t, name) }.map_err(|e| format!("{}: {}", kanon.display(), e))?;
         }
     }
     sperren().module.last_mut().expect("eben eingetragen")._lib = Some(lib);
@@ -947,6 +1169,12 @@ pub(crate) fn pruefmodul_mit_rueckruf() {
         .map(|_| ()).expect("pruefrueckruf eintragen"));
 }
 
+/// Fuer Tests anderer Teile (jit.rs): das Modul `pruefhalt` (Schnittstelle
+/// 3), in dem `PRUEFHALT_FIRE` eine gehaltene Funktion ruft, ohne einen
+/// FUNCREF-Parameter zu haben -- es steht in seiner Tafel `ruft_code`.
+#[cfg(test)]
+pub(crate) fn pruefmodul_mit_gehaltener_funktion() { tests::pruefhalt(); }
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1051,6 +1279,7 @@ mod tests {
         assert!(abi_passt(1, 2), "ein aelteres Modul laedt in einer neueren Laufzeit");
         assert!(!abi_passt(2, 1), "ein neueres Modul nicht");
         assert!(!abi_passt(0, 1));
+        assert!(abi_passt(2, 3) && abi_passt(3, 3) && !abi_passt(3, 2));
     }
 
     struct KeinWirt;
@@ -1100,6 +1329,239 @@ mod tests {
         assert!(rufen("pruefkiste_gibts_nicht", &[], &mut KeinWirt).unwrap().is_none());
         // ein zweites Mal aus einer anderen Datei ist ein Fehler
         assert!(unsafe { eintragen(&MODUL, "pruefkiste", Path::new("anders.dll")) }.is_err());
+    }
+
+    // ---- Schnittstelle 3: gehaltene Funktionen, Handle-Nummern, verschachtelt
+
+    use drachenhauch_modul::{Funktion, Wert};
+
+    thread_local! {
+        static HALT: std::cell::RefCell<Vec<Funktion>> = const { std::cell::RefCell::new(Vec::new()) };
+        static AUSSEN: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
+    }
+    struct Teil { n: i64 }
+
+    fn h_watch(r: &mut R) -> Result<(), Fehler> {
+        let f = r.halte(0)?;
+        HALT.with(|h| h.borrow_mut().push(f));
+        r.gib_ganz(HALT.with(|h| h.borrow().len()) as i64 - 1);
+        Ok(())
+    }
+    fn gehaltene(i: i64) -> Funktion { HALT.with(|h| h.borrow()[i as usize]) }
+    fn h_fire(r: &mut R) -> Result<(), Fehler> {
+        let (i, x) = (r.ganz(0)?, r.ganz(1)?);
+        match r.rufe_gehalten(gehaltene(i), &[Wert::Ganz(x)])? { Wert::Ganz(n) => r.gib_ganz(n), _ => r.gib_ganz(-1) }
+        Ok(())
+    }
+    /// Ruft zwei gehaltene Funktionen und uebergeht den Fehler der ersten --
+    /// wie ein Modul, in dem eine fremde Bibliothek weiter Signale schickt.
+    fn h_twice(r: &mut R) -> Result<(), Fehler> {
+        let (i, j) = (r.ganz(0)?, r.ganz(1)?);
+        let _ = r.rufe_gehalten(gehaltene(i), &[Wert::Ganz(1)]);
+        let _ = r.rufe_gehalten(gehaltene(j), &[Wert::Ganz(2)]);
+        Ok(())
+    }
+    fn h_let(r: &mut R) -> Result<(), Fehler> { gehaltene(r.ganz(0)?).loslassen(); Ok(()) }
+    fn h_pair(r: &mut R) -> Result<(), Fehler> {
+        let a = r.handle_anlegen(0, Box::new(Teil { n: 1 }))?;
+        let b = r.handle_anlegen(0, Box::new(Teil { n: 2 }))?;
+        r.gib_feld(drachenhauch_modul::typ::INTEGER, &[Wert::Ganz(a), Wert::Ganz(b)])
+    }
+    fn h_same(r: &mut R) -> Result<(), Fehler> { let nr = r.ganz(0)?; r.gib_handle_nr(0, nr) }
+    fn h_find(r: &mut R) -> Result<(), Fehler> {
+        let t: &mut Teil = r.handle(0, 0)?;
+        let p = t as *const Teil;
+        r.gib_ganz(r.handle_suchen(0, p).unwrap_or(-1));
+        Ok(())
+    }
+    fn h_give(r: &mut R) -> Result<(), Fehler> {
+        let (i, nr) = (r.ganz(0)?, r.ganz(1)?);
+        r.rufe_gehalten(gehaltene(i), &[Wert::Handle(0, nr), Wert::Ganz(nr)]).map(|_| ())
+    }
+    fn h_give_bad(r: &mut R) -> Result<(), Fehler> {
+        let (i, nr) = (r.ganz(0)?, r.ganz(1)?);
+        r.rufe_gehalten(gehaltene(i), &[Wert::Handle(5, nr)]).map(|_| ())
+    }
+    fn h_teil(r: &mut R) -> Result<(), Fehler> { let t: &mut Teil = r.handle(0, 0)?; r.gib_ganz(t.n); Ok(()) }
+    fn h_teil_frei(r: &mut R) -> Result<(), Fehler> { r.handle_frei(0, 0)?; Ok(()) }
+    /// Merkt sich den eigenen DhRuf und ruft dann die gehaltene Funktion --
+    /// die ruft `PRUEFHALT_OUTER`, das den aeusseren DhRuf anfasst.
+    fn h_merk(r: &mut R) -> Result<(), Fehler> {
+        drachenhauch_modul::mit_ruf(|_| ()).expect("innerhalb eines Befehls");
+        let i = r.ganz(0)?;
+        // Den eigenen Aufruf ueber mit_ruf merken (dieselben Zeiger wie r).
+        LAUFEND.with(|l| AUSSEN.with(|a| a.set((0, *l.borrow().last().unwrap()))));
+        r.rufe_gehalten(gehaltene(i), &[Wert::Ganz(0)]).map(|_| ())
+    }
+    fn h_outer(_r: &mut R) -> Result<(), Fehler> {
+        let aussen = AUSSEN.with(|a| a.get()).1 as *mut abi::DhRuf;
+        // Absichtlich falsch: der DhRuf des aeusseren Befehls.
+        unsafe { (API.gib_ganz)(aussen, 5) };
+        Ok(())
+    }
+
+    const HALT_BEFEHLE: &[abi::DhBefehl] = &[
+        befehl!("PRUEFHALT_WATCH", "PRUEFHALT_WATCH(fn: FUNCREF) AS INTEGER", h_watch),
+        befehl!("PRUEFHALT_FIRE", "PRUEFHALT_FIRE(i: INTEGER, x: INTEGER) AS INTEGER", h_fire),
+        befehl!("PRUEFHALT_NOCODE", "PRUEFHALT_NOCODE(i: INTEGER, x: INTEGER) AS INTEGER", h_fire),
+        befehl!("PRUEFHALT_LET", "PRUEFHALT_LET(i: INTEGER)", h_let),
+        befehl!("PRUEFHALT_TWICE", "PRUEFHALT_TWICE(i: INTEGER, j: INTEGER)", h_twice),
+        befehl!("PRUEFHALT_PAIR", "PRUEFHALT_PAIR() AS ARRAY OF INTEGER", h_pair),
+        befehl!("PRUEFHALT_SAME", "PRUEFHALT_SAME(nr: INTEGER) AS PRUEFTEIL", h_same),
+        befehl!("PRUEFHALT_FIND", "PRUEFHALT_FIND(t: PRUEFTEIL) AS INTEGER", h_find),
+        befehl!("PRUEFHALT_GIVE", "PRUEFHALT_GIVE(i: INTEGER, nr: INTEGER)", h_give),
+        befehl!("PRUEFHALT_GIVE_BAD", "PRUEFHALT_GIVE_BAD(i: INTEGER, nr: INTEGER)", h_give_bad),
+        befehl!("PRUEFHALT_TEIL", "PRUEFHALT_TEIL(t: PRUEFTEIL) AS INTEGER", h_teil),
+        befehl!("PRUEFHALT_TEIL_FREE", "PRUEFHALT_TEIL_FREE(t: PRUEFTEIL)", h_teil_frei),
+        befehl!("PRUEFHALT_MERK", "PRUEFHALT_MERK(i: INTEGER)", h_merk),
+        befehl!("PRUEFHALT_OUTER", "PRUEFHALT_OUTER()", h_outer),
+    ];
+    const HALT_ARTEN: &[abi::DhArt] = &[art!("PRUEFTEIL", "PRUEFHALT_TEIL_FREE", Teil)];
+    static HALT_MODUL: abi::DhModul = abi::DhModul {
+        abi: 3, name: c"pruefhalt".as_ptr(),
+        befehle: HALT_BEFEHLE.as_ptr(), n_befehle: HALT_BEFEHLE.len(), arten: HALT_ARTEN.as_ptr(), n_arten: 1,
+    };
+    const HALT_RUFT: &[*const std::ffi::c_char] = &[c"PRUEFHALT_FIRE".as_ptr(), c"PRUEFHALT_GIVE".as_ptr(), c"PRUEFHALT_GIVE_BAD".as_ptr(), c"PRUEFHALT_MERK".as_ptr(), c"PRUEFHALT_TWICE".as_ptr()];
+
+    pub(super) fn pruefhalt() {
+        static EINMAL: std::sync::Once = std::sync::Once::new();
+        EINMAL.call_once(|| unsafe {
+            eintragen(&HALT_MODUL, "pruefhalt", Path::new("pruefhalt.dll")).expect("pruefhalt eintragen");
+            ruft_code_eintragen(&abi::DhNamen { namen: HALT_RUFT.as_ptr(), n: HALT_RUFT.len() }, "pruefhalt")
+                .expect("ruft_code eintragen");
+        });
+    }
+
+    /// Ein Wirt, der Funktionen nach ihrem Namen "ausfuehrt" -- auch
+    /// verschachtelt, indem er selbst wieder Befehle des Moduls ruft.
+    #[derive(Default)]
+    struct HaltWirt { gesehen: Vec<Vec<Value>> }
+    impl Wirt for HaltWirt {
+        fn rufen(&mut self, f: &Value, args: Vec<Value>, k: &str) -> Result<Value, String> {
+            let Value::FuncRef(n) = f else { return Err(format!("{}: keine Funktion", k)) };
+            match &**n {
+                "doppelt" => match args.first() { Some(Value::Int(x)) => Ok(Value::Int(x * 2)), _ => Err("doppelt".into()) },
+                "merken" => { self.gesehen.push(args); Ok(Value::Nil) }
+                "kaputt" => Err("Index 5 ausserhalb [0..0]".into()),
+                // Ein Rueckruf, der wieder einen Befehl des Moduls ruft,
+                // der wieder eine gehaltene Funktion ruft.
+                "innen" => match super::rufen("pruefhalt_fire", &[Value::Int(0), Value::Int(21)], self)? {
+                    Some(Value::Int(x)) => Ok(Value::Int(x + 1)),
+                    andere => Err(format!("innen: {:?}", andere.map(|v| v.fmt()))),
+                },
+                "aussen" => super::rufen("pruefhalt_outer", &[], self).map(|_| Value::Nil),
+                _ => Err(format!("{}: unbekannt", n)),
+            }
+        }
+        fn bild(&mut self, _: i64, k: &str, _: bool, _: &mut dyn FnMut(&mut [u8], i32, i32)) -> Result<(), String> { Err(format!("{}: kein Bild", k)) }
+        fn bild_neu(&mut self, _: i32, _: i32, k: &str) -> Result<i64, String> { Err(format!("{}: kein Bild", k)) }
+    }
+
+    fn funktion(n: &str) -> Value { Value::FuncRef(std::rc::Rc::from(n)) }
+    fn ganz(r: Result<Option<Value>, String>) -> i64 {
+        match r { Ok(Some(Value::Int(n))) => n, andere => panic!("keine Zahl: {:?}", andere.map(|o| o.map(|v| v.fmt()))) }
+    }
+
+    /// Ist ein Rueckruf gescheitert, ruft der Befehl nichts mehr: der erste
+    /// Fehler bleibt, die zweite Funktion laeuft nicht.
+    #[test]
+    fn nach_einem_fehler_ruft_der_befehl_nichts_mehr() {
+        pruefhalt();
+        let mut w = HaltWirt::default();
+        assert_eq!(ganz(rufen("pruefhalt_watch", &[funktion("kaputt")], &mut w)), 0);
+        assert_eq!(ganz(rufen("pruefhalt_watch", &[funktion("merken")], &mut w)), 1);
+        let e = fehler_von(rufen("pruefhalt_twice", &[Value::Int(0), Value::Int(1)], &mut w));
+        assert_eq!(e, "Index 5 ausserhalb [0..0]");
+        assert!(w.gesehen.is_empty(), "nach dem Fehler noch gerufen: {}", w.gesehen.len());
+        // Ohne Fehler laufen beide.
+        rufen("pruefhalt_twice", &[Value::Int(1), Value::Int(1)], &mut w).unwrap();
+        assert_eq!(w.gesehen.len(), 2);
+    }
+
+    /// Eine Funktion halten, nach dem Befehl rufen, verschachtelt rufen,
+    /// loslassen -- auch aus einem fremden Faden.
+    #[test]
+    fn gehaltene_funktionen() {
+        pruefhalt();
+        let mut w = HaltWirt::default();
+        let vorher = gehalten_anzahl();
+        // 0: doppelt, 1: innen, 2: aussen, 3: merken
+        for (i, n) in ["doppelt", "innen", "aussen", "merken"].iter().enumerate() {
+            assert_eq!(ganz(rufen("pruefhalt_watch", &[funktion(n)], &mut w)), i as i64);
+        }
+        assert_eq!(gehalten_anzahl(), vorher + 4);
+        // Der Befehl, der hielt, ist vorbei -- gerufen wird spaeter.
+        assert_eq!(ganz(rufen("pruefhalt_fire", &[Value::Int(0), Value::Int(5)], &mut w)), 10);
+        // Verschachtelt: innen ruft PRUEFHALT_FIRE(0, 21) = 42, +1.
+        assert_eq!(ganz(rufen("pruefhalt_fire", &[Value::Int(1), Value::Int(0)], &mut w)), 43);
+        // Ein Befehl, der weder FUNCREF hat noch in ruft_code! steht, darf
+        // nicht rufen.
+        let e = fehler_von(rufen("pruefhalt_nocode", &[Value::Int(0), Value::Int(5)], &mut w));
+        assert!(e.starts_with("PRUEFHALT_NOCODE:") && e.contains("ruft_code!"), "{}", e);
+        // Halten nimmt nur eine Funktion.
+        let e = fehler_von(rufen("pruefhalt_watch", &[Value::Int(3)], &mut w));
+        assert_eq!(e, "PRUEFHALT_WATCH: erwartet FUNCREF (Arg 1), erhalten INTEGER");
+        // Loslassen: danach ist die Nummer unbekannt; doppelt ist still.
+        rufen("pruefhalt_let", &[Value::Int(0)], &mut w).unwrap();
+        rufen("pruefhalt_let", &[Value::Int(0)], &mut w).unwrap();
+        let e = fehler_von(rufen("pruefhalt_fire", &[Value::Int(0), Value::Int(5)], &mut w));
+        assert!(e.contains("nicht (mehr)"), "{}", e);
+        // Aus einem fremden Faden: vorgemerkt, beim naechsten Befehl erledigt.
+        let f = gehaltene(3);
+        let n = gehalten_anzahl();
+        std::thread::spawn(move || f.loslassen()).join().unwrap();
+        assert_eq!(gehalten_anzahl(), n, "erst vorgemerkt");
+        let _ = rufen("pruefhalt_pair", &[], &mut w);
+        assert_eq!(gehalten_anzahl(), n - 1, "beim naechsten Befehl losgelassen");
+    }
+
+    /// Ein Modul darf im inneren Befehl nicht den DhRuf des aeusseren
+    /// benutzen: der Fehler steht am inneren und kommt durch den Rueckruf
+    /// beim aeusseren an.
+    #[test]
+    fn aeusserer_ruf_im_inneren_befehl() {
+        pruefhalt();
+        let mut w = HaltWirt::default();
+        let i = ganz(rufen("pruefhalt_watch", &[funktion("aussen")], &mut w));
+        let e = fehler_von(rufen("pruefhalt_merk", &[Value::Int(i)], &mut w));
+        assert!(e.contains("PRUEFHALT_OUTER") && e.contains("innersten"), "{}", e);
+        // Ausserhalb jedes Befehls: nichts passiert, kein Absturz.
+        assert!(LAUFEND.with(|l| l.borrow().is_empty()));
+    }
+
+    /// Handles anlegen ohne Rueckgabe, ein bestehendes zurueckgeben, zu
+    /// einem Zeiger suchen, als Argument an eine Funktion geben.
+    #[test]
+    fn handle_nummern() {
+        pruefhalt();
+        let mut w = HaltWirt::default();
+        let paar = rufen("pruefhalt_pair", &[], &mut w).unwrap().unwrap();
+        let Value::Array(f) = paar else { panic!("kein Feld") };
+        let (a, b) = { let f = f.borrow(); (f.cells.get(0), f.cells.get(1)) };
+        let (Value::Int(a), Value::Int(b)) = (a, b) else { panic!("keine Zahlen") };
+        assert_ne!(a, b);
+        assert_eq!(ganz(rufen("pruefhalt_teil", &[Value::Int(b)], &mut w)), 2);
+        // Dasselbe Handle zurueck, als Handle seines Typs.
+        let h = rufen("pruefhalt_same", &[Value::Int(a)], &mut w).unwrap().unwrap();
+        let Value::Handle(art, nr) = h else { panic!("kein Handle") };
+        assert_eq!((crate::handle::name(art), nr), ("PRUEFTEIL", a));
+        // Suchen findet die Nummer zum Zeiger.
+        assert_eq!(ganz(rufen("pruefhalt_find", &[Value::Int(b)], &mut w)), b);
+        // Ein Handle als Argument einer Funktion: als Handle seines Typs;
+        // eine Art, die das Modul nicht hat, ist ein Fehler.
+        let i = ganz(rufen("pruefhalt_watch", &[funktion("merken")], &mut w));
+        rufen("pruefhalt_give", &[Value::Int(i), Value::Int(a)], &mut w).unwrap();
+        let Some(Value::Handle(art, nr)) = w.gesehen[0].first().cloned() else { panic!("kein Handle: {}", w.gesehen[0].len()) };
+        assert_eq!((crate::handle::name(art), nr), ("PRUEFTEIL", a));
+        assert!(matches!(w.gesehen[0][1], Value::Int(n) if n == a), "eine Zahl bleibt eine Zahl");
+        let e = fehler_von(rufen("pruefhalt_give_bad", &[Value::Int(i), Value::Int(a)], &mut w));
+        assert!(e.contains("Art 5"), "{}", e);
+        // Freigegeben: zurueckgeben ist ein Fehler, Suchen findet nichts.
+        rufen("pruefhalt_teil_free", &[Value::Int(a)], &mut w).unwrap();
+        let e = fehler_von(rufen("pruefhalt_same", &[Value::Int(a)], &mut w));
+        assert!(e.contains("PRUEFHALT_TEIL_FREE"), "{}", e);
+        let e = fehler_von(rufen("pruefhalt_same", &[Value::Int(9999)], &mut w));
+        assert!(e.contains("ungueltig"), "{}", e);
     }
 
     #[test]

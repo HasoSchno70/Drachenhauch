@@ -212,6 +212,13 @@ liegt die Antwort in `GTK4_RESULT$`. Ein Rückruf mit einem dritten Argument
 (den Daten des Signals) ginge mit Schnittstelle 2 schon, verlangte aber
 von jedem Handler drei Parameter.
 
+Funktionen halten, Handles als Werte und verschachtelte Rückrufe sind seit
+2026-12-02 gebaut (Schnittstelle 3, [entwurf-module-3.md](entwurf-module-3.md)):
+`GTK4_CONNECT` und `GTK4_TIMEOUT` nehmen auch eine Funktion, die das Signal
+mit dem Objekt als Handle ruft. Eine Funktion mitten in einem Befehl
+bekommt vorher den OpenGL-Kontext des Programms (die Wachen liegen dafür
+auf einem Stapel). Die Antworten der Dialoge bleiben bei `GTK4_RESULT$`.
+
 ## Abwägung: GTK 3 oder GTK 4 -- oder beide
 
 | | `gtk` (GTK 3) | `gtk4` |

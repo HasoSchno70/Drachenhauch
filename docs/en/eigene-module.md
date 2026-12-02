@@ -182,6 +182,63 @@ An image is read and written as a copy; after writing, the graphics upload
 it again at the next `FLIP`. The design is in
 [intern/entwurf-module-2.md](../intern/entwurf-module-2.md) (German).
 
+## Interface 3: holding functions, handle numbers
+
+What a module with `modul!(..., abi: 3)` can do in addition (from dhrt
+2026.58). A runtime with 3 also loads modules for 1 and 2.
+
+| What | In the module | In the program |
+|---|---|---|
+| Holding a function | `let f = r.halte(i)?;` (parameter `fn: FUNCREF`), later `f.loslassen()` | a function, a lambda or a bound method, for example for an observer |
+| Calling a held function | `r.rufe_gehalten(f, &[Wert::Ganz(5)])` -- the command is listed in `ruft_code!` | the function runs during a command of the module |
+| Calling from foreign code | `mit_ruf(\|r\| r.rufe_gehalten(f, &args))` -- the innermost running command | a signal in the middle of `GTK_ITERATE` |
+| Creating a handle without returning it | `let nr = r.handle_anlegen(art, Box::new(ding))?;` | several handles from one command (as numbers in an array) |
+| Returning an existing handle | `r.gib_handle_nr(art, nr)` | `DIM l AS COUNTER = COUNTER_LAST()` |
+| The number of a thing | `r.handle_suchen(art, zeiger)` (`None` = none) | -- |
+| A handle to a function | `Wert::Handle(art, nr)` in `rufe`/`rufe_gehalten` | arrives as a handle of its type (`TYPEOF`, `IS`) |
+
+```basic
+IMPORT "counter"
+SUB zeigen(c AS COUNTER, stand AS INTEGER)
+    PRINT TYPEOF(c); " steht auf "; stand
+END SUB
+DIM c AS COUNTER = COUNTER_NEW(0)
+COUNTER_WATCH(c, zeigen)
+COUNTER_ADD(c, step: 5)
+COUNTER_UNWATCH(c)
+```
+
+* **Whoever calls says so.** A command that calls Drachenhauch code never
+  runs as machine code (the callback would otherwise see globals that the
+  machine code holds in registers). The runtime sees a parameter
+  `fn: FUNCREF` by itself; a command that calls a **held** function often
+  has none (`COUNTER_ADD`, `GTK_ITERATE`) and is therefore listed in
+  `ruft_code!["COUNTER_ADD"]`. A command that calls with neither is an
+  error naming it -- a forgotten entry shows on the first run.
+* **Held functions live in the program's thread.** Calling only works
+  during a command of the module; letting go works from any thread (from a
+  foreign one it is queued and done before the next command) -- typically
+  in `Drop` of the thing behind a handle. Letting go twice is silent; a
+  number is never handed out again.
+* **Nesting** is allowed: a callback may call commands of the same module,
+  even the one that is calling, and may even free its own counter. Every
+  command has its own call; the module uses **only the innermost** one --
+  touching an outer one while an inner one runs is an error. So drop every
+  reference to your own things before the callback (copy values out); the
+  callback may change them.
+* What the module **receives** is still a number (`INTEGER`) -- a handle
+  too. Only what it passes to a function can be `Wert::Handle`.
+* **After an error the command calls nothing more.** Once a callback has
+  failed, its error is the command's; every further `rufe` or
+  `rufe_gehalten` of the same command returns `Err` without calling -- a
+  foreign library that keeps sending signals does not overwrite the first
+  error.
+
+The example `counter` shows all of it (`COUNTER_WATCH`, `COUNTER_UNWATCH`,
+`COUNTER_PAIR`, `COUNTER_LAST`); the modules `gtk` and `gtk4` use it for
+real (`GTK_CONNECT` with a function). The design is in
+[intern/entwurf-module-3.md](../intern/entwurf-module-3.md) (German).
+
 ## Where the library lies
 
 `IMPORT "counter"` searches, when there is neither a file `counter` nor a
@@ -280,7 +337,9 @@ dialog and the system file chooser, every GTK property
 (`GTK_SET_PROPERTY`), user interfaces from Glade or Cambalache
 (`GTK_BUILDER`) and CSS. Signals carry a tag: `GTK_MAIN` calls a function
 of the program for each one, `GTK_ITERATE` turns them into events for a
-loop of your own (also next to `SCREEN`). The module loads GTK only at
+loop of your own (also next to `SCREEN`). Instead of a tag, `GTK_CONNECT`
+also takes a function: the signal calls it with the widget, in both loops
+and in the middle of every command that raises it. The module loads GTK only at
 start-up -- on Linux the system has it, on macOS Homebrew, on Windows it
 lies in a folder next to the module (`gtk3/bin`, the supplement that
 `--export` takes along) or in `DHRT_GTK_PATH`.
@@ -416,7 +475,7 @@ whose source you know.
 
 ## Promise
 
-The interface has a version of its own (`ABI` = 2; modules for 1 keep loading). A module that loads
+The interface has a version of its own (`ABI` = 3; modules for 1 and 2 keep loading). A module that loads
 today loads with every later version of dhrt ([stabilitaet.md](stabilitaet.md)).
 The design with its decisions is in
 [intern/entwurf-module.md](../intern/entwurf-module.md) (German).

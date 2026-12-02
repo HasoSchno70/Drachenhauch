@@ -37,7 +37,7 @@ use std::ffi::{c_char, c_void};
 /// `DhApi::abi` sagt dem Modul, wie viel die Laufzeit kann -- wer eine
 /// Funktion braucht, die erst mit Fassung n dazukam, fragt `api.abi >= n`
 /// (docs/intern/entwurf-module-2.md).
-pub const ABI: u32 = 2;
+pub const ABI: u32 = 3;
 
 /// Die Art eines Arguments (`DhArg::typ`).
 pub mod typ {
@@ -61,8 +61,13 @@ pub mod typ {
     /// Ab 2: ein BUFFER, `text`/`laenge` die Bytes (gueltig fuer den Aufruf).
     pub const BYTES: u32 = 8;
     /// Ab 2: eine Funktion des Programms (FUNCREF, Lambda, gebundene
-    /// Methode); rufen mit `DhApi::rufen`.
+    /// Methode); rufen mit `DhApi::rufen`, halten mit `funktion_halten` (3).
     pub const FUNKTION: u32 = 9;
+    /// Ab 3, nur vom Modul zur Laufzeit (Argumente von `rufen` und
+    /// `rufen_gehalten`): ein Handle des Moduls, `ganz` = Nummer, `_frei` =
+    /// Art (Stelle in `DhModul::arten`). Im Programm kommt es als Handle
+    /// seines Typs an. Was das Modul bekommt, bleibt INTEGER.
+    pub const HANDLE: u32 = 10;
 }
 
 /// Ein Argument.
@@ -150,6 +155,29 @@ pub struct DhApi {
     pub bild_schreiben: unsafe extern "C" fn(*mut DhRuf, usize, *const u8, usize) -> i32,
     /// Ein neues Bild Breite x Hoehe aus RGBA zurueckgeben (ein IMAGE-Handle).
     pub gib_bild: unsafe extern "C" fn(*mut DhRuf, i32, i32, *const u8, usize) -> i32,
+    // ---- ab Schnittstelle 3 (nur benutzen, wenn `abi >= 3`) ----
+    /// Die Funktion am Argument `stelle` halten, ueber das Ende des Befehls
+    /// hinaus. Eine Nummer > 0; 0 = Fehler (gesetzt). Eine Nummer wird nie
+    /// neu vergeben.
+    pub funktion_halten: unsafe extern "C" fn(*mut DhRuf, usize) -> u64,
+    /// Eine gehaltene Funktion rufen, wie `rufen`: nur waehrend eines
+    /// Befehls des Moduls und in seinem Faden. Der Befehl steht in
+    /// `dh_modul_ruft_code` (Makro `ruft_code!`) oder hat einen Parameter
+    /// `AS FUNCREF` -- sonst ist es ein Fehler. 1 = gelungen, 0 = Fehler.
+    pub rufen_gehalten: unsafe extern "C" fn(*mut DhRuf, u64, *const DhArg, usize, *mut DhArg) -> i32,
+    /// Eine gehaltene Funktion loslassen, aus jedem Faden (aus einem fremden
+    /// wird es vorgemerkt und beim naechsten Befehl erledigt). 1 =
+    /// losgelassen, 0 = unbekannt oder vorgemerkt.
+    pub funktion_loslassen: unsafe extern "C" fn(u64) -> i32,
+    /// Ein neues Handle der Art `art` fuer `zeiger` anlegen, OHNE es
+    /// zurueckzugeben: die Nummer, -1 = Fehler (gesetzt).
+    pub handle_anlegen: unsafe extern "C" fn(*mut DhRuf, u32, *mut c_void) -> i64,
+    /// Das bestehende Handle `nr` der Art `art` zurueckgeben. 1 = gelungen,
+    /// 0 = Fehler (ungueltig, freigegeben -- gesetzt).
+    pub gib_handle_nr: unsafe extern "C" fn(*mut DhRuf, u32, i64) -> i32,
+    /// Die Nummer des Handles der Art `art`, das auf `zeiger` zeigt; -1 =
+    /// keins (kein Fehler).
+    pub handle_suchen: unsafe extern "C" fn(*mut DhRuf, u32, *const c_void) -> i64,
 }
 
 /// Ein Befehl: 0 = gelungen, sonst Fehler (mit `fehler`/`fehler_typ` gesetzt).
@@ -235,6 +263,22 @@ unsafe impl Sync for DhDokuTafel {}
 /// Der Name des Einstiegs fuer Hilfe und Meldungen.
 pub const EINSTIEG_DOKU: &[u8] = b"dh_modul_doku\0";
 
+// ---- ab Schnittstelle 3: Befehle, die gehaltene Funktionen rufen ----
+
+/// Eine Liste von Namen (nullterminiert).
+#[repr(C)]
+pub struct DhNamen {
+    pub namen: *const *const c_char,
+    pub n: usize,
+}
+
+unsafe impl Sync for DhNamen {}
+
+/// Der Name des Einstiegs, der die Befehle nennt, die Drachenhauch-Code
+/// rufen, ohne einen Parameter `AS FUNCREF` zu haben (sie rufen gehaltene
+/// Funktionen). Sie laufen nie als Maschinencode.
+pub const EINSTIEG_RUFT_CODE: &[u8] = b"dh_modul_ruft_code\0";
+
 // ---------------------------------------------------------------- bequem
 
 /// Ein Bild als RGBA, Zeile fuer Zeile (Schnittstelle 2).
@@ -256,6 +300,9 @@ pub enum Wert {
     Text(String),
     /// Etwas, das nicht hinueber geht (Objekt, Feld im Feld ...).
     Anderes,
+    /// Ab Schnittstelle 3, nur an `rufe`/`rufe_gehalten`: ein Handle des
+    /// Moduls (Art, Nummer) -- im Programm ein Handle seines Typs.
+    Handle(u32, i64),
 }
 
 const LEER: DhArg = DhArg { typ: typ::NIL, _frei: 0, ganz: 0, zahl: 0.0, text: std::ptr::null(), laenge: 0 };
@@ -350,9 +397,11 @@ impl<'a> Ruf<'a> {
         }
     }
 
-    fn braucht_2(&self, was: &str) -> Result<(), Fehler> {
-        if self.api.abi < 2 {
-            return Err(self.fehler(&format!("{} brauchen die Schnittstelle 2, diese Laufzeit hat {}", was, self.api.abi)));
+    fn braucht_2(&self, was: &str) -> Result<(), Fehler> { self.braucht(2, was) }
+
+    fn braucht(&self, n: u32, was: &str) -> Result<(), Fehler> {
+        if self.api.abi < n {
+            return Err(self.fehler(&format!("{} brauchen die Schnittstelle {}, diese Laufzeit hat {}", was, n, self.api.abi)));
         }
         Ok(())
     }
@@ -418,6 +467,7 @@ impl<'a> Ruf<'a> {
         let mut a = LEER;
         match w {
             Wert::Nil | Wert::Anderes => {}
+            Wert::Handle(art, nr) => { a.typ = typ::HANDLE; a._frei = *art; a.ganz = *nr; }
             Wert::Bool(b) => { a.typ = typ::BOOLEAN; a.ganz = *b as i64; }
             Wert::Ganz(n) => { a.typ = typ::INTEGER; a.ganz = *n; }
             Wert::Zahl(x) => { a.typ = typ::FLOAT; a.zahl = *x; }
@@ -466,6 +516,64 @@ impl<'a> Ruf<'a> {
         let mut aus = LEER;
         if unsafe { (self.api.rufen)(self.ruf, i, roh.as_ptr(), roh.len(), &mut aus) } != 1 { return Err(Fehler); }
         Ok(Self::arg_aus(&aus))
+    }
+
+    /// Die Funktion am Argument `i` halten (Schnittstelle 3) -- ueber das
+    /// Ende des Befehls hinaus. Loslassen mit `Funktion::loslassen`.
+    pub fn halte(&self, i: usize) -> Result<Funktion, Fehler> {
+        self.braucht(3, "Gehaltene Funktionen")?;
+        match self.args.get(i) {
+            Some(a) if a.typ == typ::FUNKTION => {}
+            _ => return Err(self.typfehler(i, "FUNCREF")),
+        }
+        match unsafe { (self.api.funktion_halten)(self.ruf, i) } {
+            0 => Err(Fehler),
+            id => Ok(Funktion { id, api: self.api as *const DhApi }),
+        }
+    }
+
+    /// Eine gehaltene Funktion rufen (Schnittstelle 3). Der Befehl steht in
+    /// `ruft_code!` oder hat einen Parameter `AS FUNCREF`.
+    pub fn rufe_gehalten(&self, f: Funktion, args: &[Wert]) -> Result<Wert, Fehler> {
+        self.braucht(3, "Gehaltene Funktionen")?;
+        let mut texte = Vec::with_capacity(args.len());
+        let roh: Vec<DhArg> = args.iter().map(|w| Self::arg_von(w, &mut texte)).collect();
+        let mut aus = LEER;
+        if unsafe { (self.api.rufen_gehalten)(self.ruf, f.id, roh.as_ptr(), roh.len(), &mut aus) } != 1 {
+            return Err(Fehler);
+        }
+        Ok(Self::arg_aus(&aus))
+    }
+
+    /// Ein neues Handle anlegen, ohne es zurueckzugeben (Schnittstelle 3):
+    /// seine Nummer -- fuer mehrere Handles in einem Befehl, oder um sie
+    /// spaeter an `rufe`/`gib_handle_nr` zu geben.
+    pub fn handle_anlegen<T>(&self, art: u32, ding: Box<T>) -> Result<i64, Fehler> {
+        self.braucht(3, "Handle-Nummern")?;
+        let p = Box::into_raw(ding);
+        let nr = unsafe { (self.api.handle_anlegen)(self.ruf, art, p as *mut c_void) };
+        if nr < 0 {
+            // Die Laufzeit hat es nicht genommen: wieder einsammeln.
+            drop(unsafe { Box::from_raw(p) });
+            return Err(Fehler);
+        }
+        Ok(nr)
+    }
+
+    /// Das bestehende Handle `nr` der Art `art` zurueckgeben (Schnittstelle 3).
+    pub fn gib_handle_nr(&self, art: u32, nr: i64) -> Result<(), Fehler> {
+        self.braucht(3, "Handle-Nummern")?;
+        if unsafe { (self.api.gib_handle_nr)(self.ruf, art, nr) } != 1 { return Err(Fehler); }
+        Ok(())
+    }
+
+    /// Die Nummer des Handles der Art `art`, hinter dem `ding` steckt
+    /// (Schnittstelle 3); `None`, wenn keins darauf zeigt. Auf einer
+    /// aelteren Laufzeit ebenfalls `None`.
+    pub fn handle_suchen<T>(&self, art: u32, ding: *const T) -> Option<i64> {
+        if self.api.abi < 3 { return None; }
+        let nr = unsafe { (self.api.handle_suchen)(self.ruf, art, ding as *const c_void) };
+        if nr < 0 { None } else { Some(nr) }
     }
 
     /// Das Bild (IMAGE) am Argument `i` als RGBA-Kopie (Schnittstelle 2).
@@ -536,6 +644,46 @@ impl<'a> Ruf<'a> {
     }
 }
 
+/// Eine gehaltene Funktion des Programms (Schnittstelle 3, `Ruf::halte`).
+/// Die Nummer darf in einen anderen Faden; rufen geht nur in einem Befehl
+/// (`Ruf::rufe_gehalten`, oder `mit_ruf` aus einem Rueckruf fremden Codes).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Funktion {
+    id: u64,
+    api: *const DhApi,
+}
+
+unsafe impl Send for Funktion {}
+unsafe impl Sync for Funktion {}
+
+impl Funktion {
+    /// Die Nummer, die die Laufzeit vergeben hat (> 0).
+    pub fn id(&self) -> u64 { self.id }
+
+    /// Loslassen -- aus jedem Faden, auch in `frei` einer Handle-Art.
+    /// Doppelt ist still.
+    pub fn loslassen(self) {
+        unsafe { ((*self.api).funktion_loslassen)(self.id) };
+    }
+}
+
+thread_local! {
+    /// Die laufenden Befehle dieses Moduls in diesem Faden, innerster
+    /// zuletzt (Schnittstelle 3: `mit_ruf`).
+    static LAUFEND: std::cell::RefCell<Vec<(*const DhApi, *mut DhRuf)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Der innerste laufende Befehl dieses Moduls, fuer Code, der keinen `Ruf`
+/// in der Hand hat -- ein Rueckruf fremden Codes mitten im Befehl (ein
+/// GTK-Signal waehrend `GTK_ITERATE`). `None` ausserhalb eines Befehls.
+/// Der `Ruf` hat keine Argumente; Ergebnis und Fehler gehoeren dem
+/// innersten Befehl.
+pub fn mit_ruf<T>(f: impl FnOnce(&Ruf) -> T) -> Option<T> {
+    let oben = LAUFEND.with(|l| l.borrow().last().copied())?;
+    let r = Ruf { api: unsafe { &*oben.0 }, ruf: oben.1, args: &[] };
+    Some(f(&r))
+}
+
 /// Legt Ereignisse eines Moduls ab, aus jedem Faden (Schnittstelle 2).
 pub struct Melder {
     api: *const DhApi,
@@ -572,6 +720,12 @@ impl Melder {
 pub unsafe fn rufen(api: *const DhApi, ruf: *mut DhRuf, args: *const DhArg, n: usize,
                     f: fn(&mut Ruf) -> Result<(), Fehler>) -> i32 {
     let mut r = Ruf::neu(api, ruf, args, n);
+    // Fuer `mit_ruf`: dieser Befehl ist jetzt der innerste. Abgeraeumt wird
+    // auch nach einer Panik (sie ist unten schon gefangen).
+    LAUFEND.with(|l| l.borrow_mut().push((api, ruf)));
+    struct Weg;
+    impl Drop for Weg { fn drop(&mut self) { LAUFEND.with(|l| { l.borrow_mut().pop(); }); } }
+    let _weg = Weg;
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&mut r))) {
         Ok(Ok(())) => 0,
         Ok(Err(Fehler)) => 1,
@@ -653,8 +807,28 @@ macro_rules! doku {
     };
 }
 
-/// Das Modul: legt `dh_modul_v1` an. `abi: 2` dahinter, wenn es etwas aus
-/// Schnittstelle 2 braucht (Ereignisse) -- ohne laedt es auch in einer
+/// Die Befehle, die gehaltene Funktionen rufen (Schnittstelle 3), ohne
+/// einen Parameter `AS FUNCREF` zu haben: legt `dh_modul_ruft_code` an.
+/// Die Laufzeit laesst sie nie als Maschinencode laufen; ein Befehl, der
+/// ruft und hier fehlt, meldet einen Fehler.
+///
+/// ```ignore
+/// ruft_code!["GTK_ITERATE", "GTK_MAIN"];
+/// ```
+#[macro_export]
+macro_rules! ruft_code {
+    [$($n:expr),* $(,)?] => {
+        const DH_RUFT_CODE_NAMEN: &[*const ::std::ffi::c_char] = &[$(concat!($n, "\0").as_ptr() as *const ::std::ffi::c_char),*];
+        static DH_RUFT_CODE: $crate::DhNamen = $crate::DhNamen {
+            namen: DH_RUFT_CODE_NAMEN.as_ptr(), n: DH_RUFT_CODE_NAMEN.len(),
+        };
+        #[no_mangle]
+        pub extern "C" fn dh_modul_ruft_code() -> *const $crate::DhNamen { &DH_RUFT_CODE }
+    };
+}
+
+/// Das Modul: legt `dh_modul_v1` an. `abi: 2` (oder 3) dahinter, wenn es
+/// etwas aus Schnittstelle 2 bzw. 3 braucht -- ohne laedt es auch in einer
 /// Laufzeit mit 1.
 #[macro_export]
 macro_rules! modul {

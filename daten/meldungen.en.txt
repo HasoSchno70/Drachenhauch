@@ -2399,6 +2399,10 @@ IMPORT "{}" AS ...: ein eigenes Modul hat keinen Namensraum -- seine Befehle beg
 {}: das Modul gibt ein Handle der Art {} zurueck, es hat {} Arten	{}: the module returns a handle of kind {}, it has {} kinds
 {}: das Modul fragt nach der Art {}, es hat {} Arten	{}: the module asks for kind {}, it has {} kinds
 {}: das Modul meldet Fehler {} ohne Text	{}: the module reports error {} without text
+{}: das Modul benutzt den Aufruf eines anderen Befehls, waehrend {} laeuft -- es darf nur den innersten benutzen	{}: the module uses the call of another command while {} is running -- it may only use the innermost one
+{}: das Modul uebergibt ein Handle der Art {}, es hat {} Arten	{}: the module passes a handle of kind {}, it has {} kinds
+{}: ruft eine Funktion des Programms, hat aber keinen Parameter AS FUNCREF und steht nicht in ruft_code! des Moduls	{}: calls a function of the program, but has no parameter AS FUNCREF and is not listed in the module's ruft_code!
+{}: das Modul ruft die gehaltene Funktion {}, die es nicht (mehr) gibt	{}: the module calls the held function {}, which does not exist (any more)
 das Programm braucht das Modul '{}', aber {} liegt weder neben der Laufzeit noch im Arbeitsordner	the program needs the module '{}', but {} is neither next to the runtime nor in the working folder
 das Modul '{}' ist schon aus {} geladen, nicht noch einmal aus {}	the module '{}' is already loaded from {}, not again from {}
 {}: laesst sich nicht laden ({})	{}: cannot be loaded ({})

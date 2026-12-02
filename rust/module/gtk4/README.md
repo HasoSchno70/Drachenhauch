@@ -91,6 +91,34 @@ DIM a AS STRING = GTK4_MESSAGE$(fenster, "OK?", "OK", 5000)   ' waits, at most 5
 Escape counts as the last button. A dialog opened with a tag that is still
 open cancels the older one. / ESC gilt als der letzte Knopf.
 
+## A function instead of a tag / Eine Funktion statt des Kennworts
+
+`GTK4_CONNECT` and `GTK4_TIMEOUT` also take a function. It is called with the
+widget (`GTK4_TIMEOUT`: without arguments) whenever the signal comes -- in
+either loop and in every command in which GTK raises a signal
+(`GTK4_BUTTON_CLICK`, `GTK4_SET_TEXT` → `changed`), right away, also nested.
+TRUE from it is the answer to GTK (`delete-event`: keep the window open);
+an error in it is an error of the command in which the signal came. The
+module lets the function go when GTK drops the connection (widget
+destroyed, timer done). Needs dhrt with interface 3 of the modules. /
+`GTK4_CONNECT` und `GTK4_TIMEOUT` nehmen auch eine Funktion. Sie wird mit dem
+Widget gerufen, sobald das Signal kommt -- in beiden Schleifen und in
+jedem Befehl, in dem GTK ein Signal auslöst, sofort, auch verschachtelt.
+TRUE aus ihr ist die Antwort an GTK; ein Fehler in ihr ist ein Fehler des
+Befehls, in dem das Signal kam.
+
+```basic
+FUNCTION geklickt(w AS GTK4WIDGET) AS BOOLEAN
+    PRINT GTK4_GET_TEXT$(w)
+    RETURN FALSE
+END FUNCTION
+GTK4_CONNECT(k, "clicked", geklickt)
+```
+
+A widget has one handle: `GTK4_BUILDER_GET` twice returns the same, and the
+function gets the program's handle (`w = k`). / Ein Widget hat ein Handle:
+zweimal `GTK4_BUILDER_GET` liefert dasselbe.
+
 ## Commands / Befehle
 
 | Command / Befehl | What it does / Was es tut |
@@ -101,8 +129,8 @@ open cancels the older one. / ESC gilt als der letzte Knopf.
 | `GTK4_QUIT()` | ends `GTK4_MAIN` / beendet sie |
 | `GTK4_ITERATE() AS INTEGER` | process pending work, signals become events / Anstehendes abarbeiten |
 | `GTK4_WINDOW_COUNT()` | open windows (dialogs do not count) / offene Fenster |
-| `GTK4_TIMEOUT(ms, tag)` | signal `timeout` once after `ms` / einmal nach `ms` |
-| `GTK4_CONNECT(widget, signal, tag)` | `clicked`, `changed`, `toggled`, `value-changed`, `activate`, `close-request`, `notify::label` ... |
+| `GTK4_TIMEOUT(ms, tag)` | signal `timeout` once after `ms`, or calls the function `tag()` / einmal nach `ms`, oder ruft die Funktion |
+| `GTK4_CONNECT(widget, signal, tag)` | a tag or a function `tag(widget)` / Kennwort oder Funktion: `clicked`, `changed`, `toggled`, `value-changed`, `activate`, `close-request`, `notify::label` ... |
 | `GTK4_SHOW(widget)` | present a window, show a hidden widget / Fenster zeigen |
 | `GTK4_FREE(widget)` | close the window or take the widget out of its container, free the handle / schließen oder herausnehmen |
 | `GTK4_GET_TYPE$(widget)` | `GtkButton`, `GMenu`, `GSimpleAction` ... |
