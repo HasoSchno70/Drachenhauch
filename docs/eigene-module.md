@@ -202,6 +202,12 @@ direkt darin. So bringt ein Paket die Bibliotheken für alle Systeme mit;
 Ein Ordner gleichen Namens neben dem Programm (das Cargo-Projekt
 `counter/`) stört nicht: `IMPORT` nimmt nur Dateien.
 
+`MODULE_AVAILABLE("counter")` sagt TRUE, wenn das Modul geladen ist oder
+`IMPORT` es vom Ordner des Programms aus an diesen Orten fände -- ohne es
+zu laden. So fragt ein Programm, das selbst ohne das Modul auskommt,
+bevor es ein anderes startet, das es importiert (`WINDOW_OPEN`; 199 und
+sein Fenster „gesetzt“).
+
 `dhrt --check`, der Sprachserver und die IDE laden das Modul beim IMPORT
 genauso. `dhrt --export` legt die Bibliothek neben die Exe, und eine
 `.dhc` nennt ihre Module und lädt sie vor dem Lauf (neben der Laufzeit oder

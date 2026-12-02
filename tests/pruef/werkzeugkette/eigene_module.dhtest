@@ -106,6 +106,29 @@ lief nicht: TRUE
 2 TRUE
 2 TRUE
 
+=== module_available findet ein eigenes modul, ohne es zu laden
+' Ein Programm, das ein anderes mit dem Modul startet (199 sein Fenster
+' „gesetzt“), fragt vorher, ob IMPORT es faende -- ohne es selbst zu
+' importieren. Wo IMPORT es nicht faende, ist es FALSE.
+IMPORT "helfer.dh"
+modulBauen(CWD$(), MODUL_QUELLE)
+dlStarten(["main.dh"])
+PRINT dlCode; " "; TRIM$(dlAus)
+dlStarten(["unter/main.dh"])
+PRINT dlCode; " "; TRIM$(dlAus)
+--- datei main.dh
+PRINT MODULE_AVAILABLE("counter"); " "; MODULE_AVAILABLE("COUNTER"); " "; MODULE_AVAILABLE("zaehlwerk")
+--- datei unter/main.dh
+' daneben liegt es nicht; ein Pfad ist kein Modulname
+PRINT MODULE_AVAILABLE("counter"); " "; MODULE_AVAILABLE("../counter")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
+--- erwartet
+0 TRUE TRUE FALSE
+0 FALSE FALSE
+
 === ein modul als paket mit mindestfassung
 ' In pakete/counter/ findet IMPORT es wie ein Paket aus .dh-Dateien. Nennt
 ' dessen paket.json eine neuere Laufzeit, ist das der Fehler beim IMPORT.

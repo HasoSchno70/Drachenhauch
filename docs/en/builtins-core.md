@@ -1182,7 +1182,7 @@ worked.
 | `DIR_CURRENT$()` → STRING | current working directory — formerly `CWD$` |
 | `DIR_CHANGE(path$)` | change the working directory — formerly `CHDIR` |
 | `SYSTEM_EXE_PATH$()` → STRING | path of the running program file — formerly `EXEPATH$` |
-| `MODULE_AVAILABLE(module$)` → BOOLEAN | is the module in this runtime? (hardware modules are missing without `--hardware`, in `dhrt-mini` also graphics, network and database). If only a part is missing: `sprite`, `particles`, `chart` and `m3d` say TRUE without graphics (they compute, they do not draw), `midi` without the feature FALSE (files and notes work anyway) -- the warning on IMPORT names the missing part |
+| `MODULE_AVAILABLE(module$)` → BOOLEAN | is the module in this runtime? (hardware modules are missing without `--hardware`, in `dhrt-mini` also graphics, network and database). If only a part is missing: `sprite`, `particles`, `chart` and `m3d` say TRUE without graphics (they compute, they do not draw), `midi` without the feature FALSE (files and notes work anyway) -- the warning on IMPORT names the missing part. An own module: TRUE if it is loaded or `IMPORT` would find it from the program folder -- so a program can ask before it starts another one that imports the module |
 | `MODULE_EVENT_NEXT(module$)` → BOOLEAN | fetches the next event of a [module of your own](eigene-module.md) (FALSE: none there); then `MODULE_EVENT_KIND$` and `MODULE_EVENT_DATA$` read it. If the queue (10,000) overflowed, `lost` with the number comes first |
 | `MODULE_EVENT_KIND$()` → STRING | the kind of the event fetched last (`tick`, `lost` ...) |
 | `MODULE_EVENT_DATA$()` → STRING | the data of the event fetched last |

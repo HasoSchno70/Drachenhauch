@@ -202,6 +202,12 @@ directly in it. This way a package brings the libraries for every system;
 A folder of the same name next to the program (the Cargo project
 `counter/`) does not get in the way: `IMPORT` only takes files.
 
+`MODULE_AVAILABLE("counter")` says TRUE if the module is loaded or
+`IMPORT` would find it in these places from the program's folder --
+without loading it. This way a program that does without the module asks
+before it starts another one that imports it (`WINDOW_OPEN`; 199 and its
+“typeset” window).
+
 `dhrt --check`, the language server and the IDE load the module at the
 IMPORT in the same way. `dhrt --export` puts the library next to the exe,
 and a `.dhc` names its modules and loads them before the run (next to the
