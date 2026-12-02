@@ -784,3 +784,91 @@ groesse 1000 700
 634 475 #202020 +-40
 700 420 #F7F3EA +-10
 700 600 #F7F3EA +-10
+
+=== das notenblatt zeigt sein stueck gesetzt
+' 199 importiert score nicht: es fragt MODULE_AVAILABLE vom Ordner seines
+' Fensters (notensatz/gesetzt.dh) aus, oeffnet es mit WINDOW_OPEN und
+' schickt nach jeder Aenderung das Stueck. Das Fenster setzt es mit
+' SCORE_FROM_NOTES und antwortet mit Takten und Systemen: das Demo-Stueck
+' hat fuenf Takte auf zwei Spuren, eine Note auf Schlag 20 macht einen
+' sechsten. Gewartet wird in echter Zeit (das Bildlimit zaehlt Bilder).
+DIM testSchritt AS INTEGER = 0
+FUNCTION testWarten() AS BOOLEAN
+    DIM t0 AS INTEGER = MILLIS()
+    WHILE MILLIS() - t0 < 60000
+        gesetztPflegen()
+        IF LEFT$(GUI_TEXT(lblStatus), 8) = "Gesetzt:" THEN RETURN TRUE
+        SLEEP(20)
+    WEND
+    protokoll("keine antwort: " + GUI_TEXT(lblStatus))
+    RETURN FALSE
+END FUNCTION
+--- programm ../../../examples/199_notenblatt.dh nach SETFPS(60)
+--- streichen WINDOW_MAXIMIZE()
+--- einschub nach FLIP()
+    IF testSchritt = 0 THEN
+        protokoll("moeglich " + STR$(GUI_MENU_ENABLED(miGesetzt)))
+        GUI_MENU_SET_CHECKED(miGesetzt, TRUE)
+        gesetztSchalten(TRUE)
+        testSchritt = 1
+    ELSEIF testSchritt = 1 THEN
+        IF testWarten() THEN
+            setzen(0, 20.0, 72, FALSE)
+            GUI_SET_TEXT(lblStatus, "")
+        END IF
+        testSchritt = 2
+    ELSEIF testSchritt = 2 THEN
+        IF testWarten() THEN gesetztSchalten(FALSE)
+        testSchritt = 3
+    END IF
+--- vorher
+IMPORT "helfer.dh"
+' Das Modul liegt beim Fenster (wie nach `dhrt paket hole` in
+' examples/notensatz), nicht beim Notenblatt.
+MKDIR(PATHJOIN("_programm", "notensatz"))
+MKDIR(PATHJOIN("_programm", "notensatz", "pakete"))
+MKDIR(PATHJOIN("_programm", "notensatz", "pakete", "score"))
+cargoBauen(SCORE_QUELLE, "score", PATHJOIN(CWD$(), "_programm", "notensatz", "pakete", "score"))
+COPYFILE(GESETZT_QUELLE, PATHJOIN("_programm", "notensatz", "gesetzt.dh"))
+COPYFILE(DEMO_QUELLE, "demo.json")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+CONST GESETZT_QUELLE = "{sammlung}/../../../examples/notensatz/gesetzt.dh"
+CONST DEMO_QUELLE = "{sammlung}/../../../examples/notenblatt_demo.json"
+--- argumente
+demo.json
+--- umgebung
+DHRT_FRAMES=20
+DHRT_NO_AUDIO=1
+DH_SCORE_LOG=score.log
+--- inhalt _programm/score.log
+moeglich TRUE
+gesetzt an
+gesetzt 5 2
+note 0 20 72 1
+gesetzt 6 2
+gesetzt aus
+
+=== ohne das modul bietet das notenblatt nichts gesetztes an
+' Dasselbe Fenster daneben, aber kein score: der Eintrag ist gesperrt und
+' sagt, was fehlt.
+--- programm ../../../examples/199_notenblatt.dh nach SETFPS(60)
+--- streichen WINDOW_MAXIMIZE()
+--- einschub nach FLIP()
+    IF NOT GUI_MENU_ENABLED(miGesetzt) AND NOT beenden THEN
+        protokoll("moeglich FALSE")
+        beenden = TRUE
+    END IF
+--- vorher
+IMPORT "helfer.dh"
+MKDIR(PATHJOIN("_programm", "notensatz"))
+COPYFILE(GESETZT_QUELLE, PATHJOIN("_programm", "notensatz", "gesetzt.dh"))
+--- datei helfer.dh
+CONST GESETZT_QUELLE = "{sammlung}/../../../examples/notensatz/gesetzt.dh"
+--- umgebung
+DHRT_FRAMES=10
+DH_SCORE_LOG=score.log
+--- inhalt _programm/score.log
+moeglich FALSE
