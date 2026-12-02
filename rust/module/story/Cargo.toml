@@ -1,0 +1,21 @@
+[package]
+name = "story"
+version = "1.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Dialogues and narration for Drachenhauch: nodes, lines, choices, conditions and variables from a small text file, event by event (a module of its own, docs/eigene-module.md)."
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+# Kein Teil eines fremden Workspace: das Modul baut fuer sich.
+[workspace]
+
+[dependencies]
+drachenhauch_modul = { path = "../../drachenhauch_modul" }
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
