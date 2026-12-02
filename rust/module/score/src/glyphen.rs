@@ -54,6 +54,12 @@ pub const DOPPEL_BE: Glyphe = g(0x1D12B, 50.0, 774.0, 367.0, 670.0, 467.0);
 pub const DYN_P: Glyphe = g(0x1D18F, -87.0, 755.0, 435.0, 440.0, 372.0);
 pub const DYN_M: Glyphe = g(0x1D190, -26.0, 755.0, 494.0, 284.0, 470.0);
 pub const DYN_F: Glyphe = g(0x1D191, -135.0, 608.0, 516.0, 584.0, 292.0);
+pub const FERMATE_OBEN: Glyphe = g(0x1D110, 50.0, 389.0, 658.0, 352.0, 758.0);
+pub const FERMATE_UNTEN: Glyphe = g(0x1D111, 50.0, 1389.0, 658.0, 354.0, 758.0);
+pub const STACCATO: Glyphe = g(0x1D17C, 50.0, 1409.0, 94.0, 94.0, 0.0);
+pub const AKZENT: Glyphe = g(0x1D17B, 50.0, 1409.0, 416.0, 252.0, 0.0);
+pub const TENUTO: Glyphe = g(0x1D17D, 50.0, 1409.0, 299.0, 38.0, 0.0);
+pub const MARCATO: Glyphe = g(0x1D17F, 50.0, 1409.0, 312.0, 276.0, 0.0);
 
 /// Alle Zeichen der Tafel (für den Vergleich mit der Schrift).
 #[cfg(test)]
@@ -61,6 +67,7 @@ pub const ALLE: &[Glyphe] = &[
     VIOLINSCHLUESSEL, BASSSCHLUESSEL, ALTSCHLUESSEL, KOPF_SCHWARZ, KOPF_HOHL, KOPF_GANZ,
     PAUSE_1, PAUSE_2, PAUSE_4, PAUSE_8, PAUSE_16, PAUSE_32, PAUSE_64,
     KREUZ, BE, AUFLOESUNG, DOPPELKREUZ, DOPPEL_BE, DYN_P, DYN_M, DYN_F,
+    FERMATE_OBEN, FERMATE_UNTEN, STACCATO, AKZENT, TENUTO, MARCATO,
 ];
 
 /// Wo die Bezugspunkte liegen (Einheiten über der Grundlinie): der
@@ -79,6 +86,8 @@ impl Glyphe {
     pub fn b(&self) -> f64 { self.breite / S }
     /// Vorschub in Linienabständen.
     pub fn v(&self) -> f64 { self.vorschub / S }
+    /// Höhe der Tinte in Linienabständen.
+    pub fn h(&self) -> f64 { (self.oben - self.unten) / S }
 }
 
 #[cfg(test)]
