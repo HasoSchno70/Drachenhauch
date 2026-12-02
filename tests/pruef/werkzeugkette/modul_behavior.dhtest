@@ -303,3 +303,79 @@ DHRT_LANG=en
 2
 TRUE
 TRUE
+
+=== das beispiel wache besteht --check
+' examples/wache braucht das Modul; der Lauf ueber alle Beispiele
+' (dhrt_check.dhtest) uebergeht es darum, hier wird es mit dem frisch
+' gebauten geprueft.
+IMPORT "helfer.dh"
+COPYFILE(BEISPIEL, "main.dh")
+cargoBauen(BEHAVIOR_QUELLE, "behavior", CWD$())
+dlStarten(["--check", "main.dh"])
+PRINT dlCode
+PRINT dlAus;
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST BEHAVIOR_QUELLE = "{sammlung}/../../../rust/module/behavior/Cargo.toml"
+CONST BEISPIEL = "{sammlung}/../../../examples/wache/main.dh"
+--- erwartet
+0
+[]
+
+=== das beispiel wache spielt eine halbe minute
+' 26 Sekunden in festen Schritten von 1/60 s: der Dieb schleicht und
+' lauert, stiehlt an der Truhe, wird gesehen, bricht das Stehlen ab,
+' flieht und wird erwischt. Gedruckt wird, was das Programm ueber den
+' Dieb notiert (Aktionen, die beginnen oder abbrechen). Danach laeuft die
+' Hauptschleife, das Bild zeigt Hof, Truhe, Tor und die Baumansicht.
+' Das Modul liegt in lib/ (DHRT_PATH), die Baeume neben der Kopie in
+' _programm/, beides von --- vorher.
+DIM k AS INTEGER
+FOR k = 1 TO 1560
+    schritt(1 / 60)
+NEXT
+DIM z AS STRING
+FOR EACH z IN protokoll
+    IF INSTR(z, "Dieb") >= 0 THEN PRINT z
+NEXT
+PRINT "gefangen "; gefangen; " gold "; BEHAVIOR_GET(figuren[2].b, "gold")
+--- programm ../../../examples/wache/main.dh nach SETFPS(60)
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("lib")
+cargoBauen(BEHAVIOR_QUELLE, "behavior", PATHJOIN(CWD$(), "lib"))
+IF NOT DIR_EXISTS("_programm") THEN DIR_CREATE("_programm")
+COPYFILE(BAEUME, "_programm/hof.behavior")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST BEHAVIOR_QUELLE = "{sammlung}/../../../rust/module/behavior/Cargo.toml"
+CONST BAEUME = "{sammlung}/../../../examples/wache/hof.behavior"
+--- umgebung
+DHRT_PATH={fall}/lib
+--- erwartet
+0.0 Dieb schleichen
+5.9 Dieb bricht schleichen ab
+5.9 Dieb lauern
+7.5 Dieb lauern
+9.1 Dieb lauern
+10.6 Dieb schleichen
+14.6 Dieb bricht schleichen ab
+14.6 Dieb stehlen
+15.6 Dieb bricht stehlen ab
+15.6 Dieb fliehen
+23.1 Wache 1 erwischt den Dieb
+23.1 Dieb schleichen
+gefangen 1 gold 0
+--- bild
+groesse 900 560
+5 300 #4E4844 +-20
+508 70 #ECBA3C +-20
+10 451 #70482A +-20
+150 10 #FFBE50 +-20
+552 512 #5A3A22 +-20
+880 30 #2C303C +-20
+619 527 #FFCE50 +-20
+749 527 #5AC878 +-20
+619 545 #DC5A50 +-20
