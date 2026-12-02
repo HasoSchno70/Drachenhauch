@@ -305,6 +305,17 @@ impl Instanz {
         Ok(s)
     }
 
+    /// Bricht alles ab, was unter `id` (samt `id`) in diesem Tick lief: es
+    /// faengt beim naechsten Mal frisch an, eine Aktion darin ist am Ende
+    /// des Ticks abgebrochen.
+    fn abbrechen(&mut self, b: &Baum, id: usize) {
+        let mut ende = id;
+        while let Some(&l) = b.knoten[ende].kinder.last() { ende = l; }
+        for z in &mut self.zust[id..=ende] {
+            if z.tick == self.tick && z.st == Some(St::Laeuft) { z.st = Some(St::Fehl); }
+        }
+    }
+
     fn lauf(&mut self, b: &Baum, id: usize) -> Result<St, String> {
         let z = &mut self.zust[id];
         let frisch = !(z.tick + 1 == self.tick && z.st == Some(St::Laeuft));
@@ -410,8 +421,16 @@ impl Instanz {
                     let d = self.sekunden(b, id, s, "timeout")?;
                     self.zust[id].dauer = d;
                 }
+                // Das Kind kommt erst dran: meldet es gerade sein Ende, gilt
+                // das noch. Laeuft es dann noch, ist die Zeit um.
+                let st = self.lauf(b, k.kinder[0])?;
                 let z = &self.zust[id];
-                if z.zeit >= z.dauer - EPS { St::Fehl } else { self.lauf(b, k.kinder[0])? }
+                if st == St::Laeuft && z.zeit >= z.dauer - EPS {
+                    self.abbrechen(b, k.kinder[0]);
+                    St::Fehl
+                } else {
+                    st
+                }
             }
             Art::Lauf(_) => self.lauf(b, k.kinder[0])?,
             Art::Pruefe(a) => match self.rechne(b, id, a)? {
@@ -563,7 +582,15 @@ tree wache\n  select\n    sequence\n      check sieht\n      do verfolgen\n    s
         assert_eq!(t(&mut w, 0.25), s("running", "suchen", ""));
         for _ in 0..3 { assert_eq!(t(&mut w, 0.25), s("running", "suchen", "")); }
         assert_eq!(t(&mut w, 0.25), s("failure", "", "suchen"));
+        assert_eq!(w.knoten_status(), ["failure", "failure"]);
         assert_eq!(t(&mut w, 0.25), s("running", "suchen", ""));
+        assert!(w.begonnen());
+        // Ein Ende, das genau mit der Frist kommt, gilt noch.
+        let mut w = inst("tree x\n  timeout 0.5\n    do a\n");
+        assert_eq!(t(&mut w, 0.25), s("running", "a", ""));
+        assert_eq!(t(&mut w, 0.25), s("running", "a", ""));
+        w.melden(true).unwrap();
+        assert_eq!(t(&mut w, 0.25), s("success", "", ""));
     }
 
     #[test]
