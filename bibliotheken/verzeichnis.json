@@ -85,6 +85,14 @@
       "description": "user interfaces with GTK 4: windows, widgets, menus as a model, Cambalache, CSS, dialogs without waiting; needs GTK itself, under Windows next to the module (a module of its own in Rust)",
       "stichworte": ["gtk", "gtk4", "gui", "oberfläche", "user interface", "fenster", "window", "widgets", "cambalache", "linux", "gnome", "modul", "module"],
       "dhrt": ">= 2026.56"
+    },
+    {
+      "name": "score",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.57/drachenhauch-modul-score.zip",
+      "beschreibung": "Notensatz: Akkorde, Stimmen, Systeme, Wiederholungen, MusicXML; zurück als Zeichen, Linien und Ereignisse für die Wiedergabe (eigenes Modul in Rust)",
+      "description": "music engraving: chords, voices, staves, repeats, MusicXML; returned as glyphs, lines and events to play (a module of its own in Rust)",
+      "stichworte": ["score", "noten", "notes", "notensatz", "engraving", "musik", "music", "musicxml", "partitur", "sheet music", "akkord", "chord", "modul", "module"],
+      "dhrt": ">= 2026.56"
     }
   ]
 }

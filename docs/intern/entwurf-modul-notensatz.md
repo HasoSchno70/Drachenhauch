@@ -26,8 +26,9 @@ soll, was besser Drachenhauch bleibt -- und was Stufe 1 davon baut.
   `examples/kategorien.json` steht es nicht (die IDE zeigte sonst ein
   Beispiel, das ohne Bau nicht läuft).
 - **Die Modul-Probe** (`.github/workflows/modul-probe.yml`) baut `score` auf
-  allen vier Systemen und lässt seine Rust-Tests laufen; ein Paket im
-  Release (wie `qr`) gibt es noch nicht.
+  allen vier Systemen und lässt seine Rust-Tests laufen. Seit 2026.57
+  baut `release.yml` es ebenso als `drachenhauch-modul-score.zip` (Job
+  `modul_score`), und es steht im Paketverzeichnis.
 
 **Stufe 2a ist gebaut: Akkorde und MusicXML** (Rest von Stufe 2 unten).
 Dabei wich ab bzw. fiel auf:

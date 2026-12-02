@@ -7,8 +7,12 @@
 '  Programm zeichnet sie mit TEXT, LINEW und TRIANGLE und spielt die
 '  Ereignisse auf einer Audio-Uhr ab.
 '
-'  Das Modul ist eine eigene Bibliothek, keine der Laufzeit. Einmal bauen
-'  und neben dieses Programm legen:
+'  Das Modul ist eine eigene Bibliothek, keine der Laufzeit. Holen (die
+'  paket.json nennt das ZIP am Release, es landet in pakete/score/):
+'
+'      dhrt paket hole
+'
+'  oder einmal bauen und neben dieses Programm legen:
 '
 '      cargo build --release --manifest-path rust/module/score/Cargo.toml
 '      Windows: rust/module/score/target/release/score.dll

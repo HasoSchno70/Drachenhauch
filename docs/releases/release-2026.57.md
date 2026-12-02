@@ -24,11 +24,12 @@ Die Laufzeit selbst hat sich kaum geändert; was neu ist, holt
 ## Neu in dieser Fassung
 
 Alle Module dieser Fassung sind [eigene Module](../eigene-module.md):
-Bibliotheken, die `IMPORT` lädt. Bis auf `score` hängt jedes als ZIP an
-diesem Release und steht auch im
+Bibliotheken, die `IMPORT` lädt. Jedes hängt als ZIP an diesem Release
+und steht auch im
 [Paketverzeichnis](https://hasoschno70.github.io/Drachenhauch/de/paketverzeichnis.html):
 `dhrt paket suche spiel` findet die fünf Spielmodule, `dhrt paket suche gtk`
-die beiden GTK-Module, `dhrt paket hole` legt sie nach `pakete/`.
+die beiden GTK-Module, `dhrt paket suche notensatz` den Notensatz,
+`dhrt paket hole` legt sie nach `pakete/`.
 
 **Spielfelder: grid** ([Handbuch](../modul-grid.md)) -- Hex (spitz und
 flach), Quadrate mit 4 oder 8 Nachbarn und Dreiecke in einem Handle:
@@ -74,8 +75,7 @@ Dauern ein Notenbild nach den Regeln des Notenstichs: Akkorde, bis zu vier
 Stimmen auf bis zu vier Systemen, Triolen, Artikulation, Bögen, Wechsel
 von Takt und Tonart, Wiederholungen, MusicXML lesen und schreiben,
 Befehle für Editoren (`SCORE_NOTE_AT`). 35 Befehle, Beispiel
-`examples/notensatz`. Noch ohne ZIP im Release: selbst bauen mit
-`cargo build --release` in `rust/module/score`.
+`examples/notensatz`.
 
 **Für Modulautoren**
 
@@ -105,7 +105,6 @@ und 984 Rust-Testfunktionen (846), die meisten neuen in den Modulen.
 * Die GTK-Laufzeit für Windows liegt keinem Paket bei (Lizenzfrage); wer
   `gtk` oder `gtk4` nutzt, installiert GTK selbst (etwa aus gvsbuild) oder
   legt es als Beilage neben das Modul.
-* `score` hat noch kein ZIP im Release.
 * Die Module sind unter Windows gebaut und geprüft; Linux und macOS baut
   die CI, mit Fenstern geprüft sind sie dort nicht.
 * Das macOS-Paket ist nicht notarisiert, der Windows-Installer nicht

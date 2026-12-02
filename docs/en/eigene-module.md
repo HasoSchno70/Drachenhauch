@@ -393,8 +393,10 @@ the built-in music font, lines and triangles (`SCORE_GLYPHS`,
 asks which note is at a point of the layout and changes its pitches
 (`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`).
 The module computes, the program draws and plays -- how is shown by
-[`examples/notensatz/main.dh`](../../examples/notensatz/main.dh). Not yet a
-package in the release: `cargo build --release` in the module's folder.
+[`examples/notensatz/main.dh`](../../examples/notensatz/main.dh). Every
+version from 2026.57 on attaches it to its release as
+`drachenhauch-modul-score.zip` (`dhrt paket suche music`); to build it
+yourself: `cargo build --release` in the module's folder.
 
 ```basic
 IMPORT "score"

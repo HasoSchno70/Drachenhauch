@@ -24,11 +24,12 @@ from this release. The designs are in `docs/intern/entwurf-modul-*.md`.*
 ## New in this version
 
 All modules of this version are [modules of your own](../en/eigene-module.md):
-libraries that `IMPORT` loads. Except for `score`, each one is attached
-to this release as a ZIP and is also in the
+libraries that `IMPORT` loads. Each one is attached to this release as a
+ZIP and is also in the
 [package directory](https://hasoschno70.github.io/Drachenhauch/en/paketverzeichnis.html):
 `dhrt paket suche spiel` finds the five game modules, `dhrt paket suche gtk`
-the two GTK modules, `dhrt paket hole` puts them into `pakete/`.
+the two GTK modules, `dhrt paket suche music` the music engraving,
+`dhrt paket hole` puts them into `pakete/`.
 
 **Game boards: grid** ([manual](../en/modul-grid.md)) -- hex (pointy and
 flat), squares with 4 or 8 neighbours and triangles in one handle:
@@ -72,8 +73,6 @@ pitches and durations a score after the rules of music engraving: chords,
 up to four voices on up to four staves, tuplets, articulation, slurs,
 changes of time and key, repeats, reading and writing MusicXML, commands
 for editors (`SCORE_NOTE_AT`). 35 commands, example `examples/notensatz`.
-No ZIP in the release yet: build it yourself with `cargo build --release`
-in `rust/module/score`.
 
 **For module authors**
 
@@ -104,7 +103,6 @@ modules.
 * The GTK runtime for Windows is not in any package (licence question);
   whoever uses `gtk` or `gtk4` installs GTK themselves (for instance from
   gvsbuild) or puts it next to the module as a supplement.
-* `score` has no ZIP in the release yet.
 * The modules are built and tested under Windows; the CI builds them on
   Linux and macOS, with windows they are not tested there.
 * The macOS package is not notarized, the Windows installer not signed
