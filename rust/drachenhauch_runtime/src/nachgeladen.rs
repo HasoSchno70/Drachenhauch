@@ -642,6 +642,10 @@ unsafe fn programm_rufen(ruf: &mut Ruf, f: &Value, args: *const abi::DhArg, n: u
             ruf.name));
         return 0;
     }
+    // Steht der Fehler des Befehls schon (ein frueherer Rueckruf ist
+    // gescheitert), ruft er nichts mehr: die naechsten Signale einer fremden
+    // Bibliothek liefen sonst weiter und ueberschrieben den ersten Fehler.
+    if ruf.fehler.is_some() { return 0; }
     let roh = if n == 0 || args.is_null() { &[][..] } else { std::slice::from_raw_parts(args, n) };
     let mut werte = Vec::with_capacity(roh.len());
     for a in roh {
@@ -1349,6 +1353,14 @@ mod tests {
         match r.rufe_gehalten(gehaltene(i), &[Wert::Ganz(x)])? { Wert::Ganz(n) => r.gib_ganz(n), _ => r.gib_ganz(-1) }
         Ok(())
     }
+    /// Ruft zwei gehaltene Funktionen und uebergeht den Fehler der ersten --
+    /// wie ein Modul, in dem eine fremde Bibliothek weiter Signale schickt.
+    fn h_twice(r: &mut R) -> Result<(), Fehler> {
+        let (i, j) = (r.ganz(0)?, r.ganz(1)?);
+        let _ = r.rufe_gehalten(gehaltene(i), &[Wert::Ganz(1)]);
+        let _ = r.rufe_gehalten(gehaltene(j), &[Wert::Ganz(2)]);
+        Ok(())
+    }
     fn h_let(r: &mut R) -> Result<(), Fehler> { gehaltene(r.ganz(0)?).loslassen(); Ok(()) }
     fn h_pair(r: &mut R) -> Result<(), Fehler> {
         let a = r.handle_anlegen(0, Box::new(Teil { n: 1 }))?;
@@ -1393,6 +1405,7 @@ mod tests {
         befehl!("PRUEFHALT_FIRE", "PRUEFHALT_FIRE(i: INTEGER, x: INTEGER) AS INTEGER", h_fire),
         befehl!("PRUEFHALT_NOCODE", "PRUEFHALT_NOCODE(i: INTEGER, x: INTEGER) AS INTEGER", h_fire),
         befehl!("PRUEFHALT_LET", "PRUEFHALT_LET(i: INTEGER)", h_let),
+        befehl!("PRUEFHALT_TWICE", "PRUEFHALT_TWICE(i: INTEGER, j: INTEGER)", h_twice),
         befehl!("PRUEFHALT_PAIR", "PRUEFHALT_PAIR() AS ARRAY OF INTEGER", h_pair),
         befehl!("PRUEFHALT_SAME", "PRUEFHALT_SAME(nr: INTEGER) AS PRUEFTEIL", h_same),
         befehl!("PRUEFHALT_FIND", "PRUEFHALT_FIND(t: PRUEFTEIL) AS INTEGER", h_find),
@@ -1408,7 +1421,7 @@ mod tests {
         abi: 3, name: c"pruefhalt".as_ptr(),
         befehle: HALT_BEFEHLE.as_ptr(), n_befehle: HALT_BEFEHLE.len(), arten: HALT_ARTEN.as_ptr(), n_arten: 1,
     };
-    const HALT_RUFT: &[*const std::ffi::c_char] = &[c"PRUEFHALT_FIRE".as_ptr(), c"PRUEFHALT_GIVE".as_ptr(), c"PRUEFHALT_GIVE_BAD".as_ptr(), c"PRUEFHALT_MERK".as_ptr()];
+    const HALT_RUFT: &[*const std::ffi::c_char] = &[c"PRUEFHALT_FIRE".as_ptr(), c"PRUEFHALT_GIVE".as_ptr(), c"PRUEFHALT_GIVE_BAD".as_ptr(), c"PRUEFHALT_MERK".as_ptr(), c"PRUEFHALT_TWICE".as_ptr()];
 
     pub(super) fn pruefhalt() {
         static EINMAL: std::sync::Once = std::sync::Once::new();
@@ -1429,6 +1442,7 @@ mod tests {
             match &**n {
                 "doppelt" => match args.first() { Some(Value::Int(x)) => Ok(Value::Int(x * 2)), _ => Err("doppelt".into()) },
                 "merken" => { self.gesehen.push(args); Ok(Value::Nil) }
+                "kaputt" => Err("Index 5 ausserhalb [0..0]".into()),
                 // Ein Rueckruf, der wieder einen Befehl des Moduls ruft,
                 // der wieder eine gehaltene Funktion ruft.
                 "innen" => match super::rufen("pruefhalt_fire", &[Value::Int(0), Value::Int(21)], self)? {
@@ -1446,6 +1460,22 @@ mod tests {
     fn funktion(n: &str) -> Value { Value::FuncRef(std::rc::Rc::from(n)) }
     fn ganz(r: Result<Option<Value>, String>) -> i64 {
         match r { Ok(Some(Value::Int(n))) => n, andere => panic!("keine Zahl: {:?}", andere.map(|o| o.map(|v| v.fmt()))) }
+    }
+
+    /// Ist ein Rueckruf gescheitert, ruft der Befehl nichts mehr: der erste
+    /// Fehler bleibt, die zweite Funktion laeuft nicht.
+    #[test]
+    fn nach_einem_fehler_ruft_der_befehl_nichts_mehr() {
+        pruefhalt();
+        let mut w = HaltWirt::default();
+        assert_eq!(ganz(rufen("pruefhalt_watch", &[funktion("kaputt")], &mut w)), 0);
+        assert_eq!(ganz(rufen("pruefhalt_watch", &[funktion("merken")], &mut w)), 1);
+        let e = fehler_von(rufen("pruefhalt_twice", &[Value::Int(0), Value::Int(1)], &mut w));
+        assert_eq!(e, "Index 5 ausserhalb [0..0]");
+        assert!(w.gesehen.is_empty(), "nach dem Fehler noch gerufen: {}", w.gesehen.len());
+        // Ohne Fehler laufen beide.
+        rufen("pruefhalt_twice", &[Value::Int(1), Value::Int(1)], &mut w).unwrap();
+        assert_eq!(w.gesehen.len(), 2);
     }
 
     /// Eine Funktion halten, nach dem Befehl rufen, verschachtelt rufen,
