@@ -102,9 +102,10 @@ pub struct Element {
     pub unsichtbar: bool,
     /// Artikulation (Bits `STACCATO` …).
     pub artikel: u8,
-    /// Hier beginnt bzw. endet ein Legatobogen.
-    pub legato_auf: bool,
-    pub legato_zu: bool,
+    /// So viele Legatobögen enden hier bzw. beginnen hier (ineinander:
+    /// erst schließen, dann öffnen; der zuletzt geöffnete schließt zuerst).
+    pub legato_auf: u8,
+    pub legato_zu: u8,
     /// Vorschlagsnoten davor (nur an Noten und Akkorden).
     pub vorschlaege: Vec<Vorschlag>,
     /// Steht im anderen System (ab 0), nicht im eigenen der Stimme
@@ -114,7 +115,7 @@ pub struct Element {
 
 impl Element {
     pub fn neu(koepfe: Vec<Kopf>, dauer: i64) -> Element {
-        Element { koepfe, dauer, staerke: None, tuole: None, unsichtbar: false, artikel: 0, legato_auf: false, legato_zu: false,
+        Element { koepfe, dauer, staerke: None, tuole: None, unsichtbar: false, artikel: 0, legato_auf: 0, legato_zu: 0,
                   vorschlaege: Vec::new(), kreuz: None }
     }
     /// Die geschriebene Dauer (Notenwert): in einer Triole länger als die
@@ -141,6 +142,8 @@ pub struct Grenze {
 
 /// Höchstens so viele Stimmen auf einem System und so viele Systeme.
 pub const MAX_STIMMEN: usize = 4;
+/// So viele Legatobögen dürfen in einer Stimme ineinander offen sein.
+pub const MAX_LEGATO: u8 = 4;
 pub const MAX_SYSTEME: usize = 4;
 
 pub const STAERKEN: [(&str, u8); 6] = [("pp", 33), ("p", 49), ("mp", 64), ("mf", 80), ("f", 96), ("ff", 112)];
@@ -186,7 +189,7 @@ pub struct Stueck {
     tuole: Option<(i64, i64, u32, i64)>,
     gruppen: u32,
     /// Je Stimme: ein Legatobogen ist offen.
-    legato: Vec<bool>,
+    legato: Vec<u8>,
     /// Eine offene Gruppe `{grace`: durchgestrichen, die Noten, die Dauer davor.
     vorschlag: Option<(bool, Vec<Vorschlag>, i64)>,
     /// Je Stimme: in welches andere System sie gerade schreibt (`cross=`).
@@ -330,8 +333,8 @@ struct Zusatz {
     dauer: i64,
     bogen: bool,
     artikel: u8,
-    auf: bool,
-    zu: bool,
+    auf: u8,
+    zu: u8,
 }
 
 impl Stueck {
@@ -514,7 +517,7 @@ impl Stueck {
     fn notiert(&mut self, mut koepfe: Vec<Kopf>, z: &Zusatz, unsichtbar: bool, w: &str) -> Ergebnis<()> {
         if let Some((schraeg, liste, _)) = self.vorschlag.as_mut() {
             if koepfe.is_empty() { return Err(format!("'{}' im Vorschlag -- dort stehen nur Noten und Akkorde", w)); }
-            if z.auf || z.zu || z.artikel != 0 || z.bogen {
+            if z.auf > 0 || z.zu > 0 || z.artikel != 0 || z.bogen {
                 return Err(format!("'{}': eine Vorschlagsnote hat keine Boegen und keine Artikulation", w));
             }
             koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
@@ -541,17 +544,22 @@ impl Stueck {
             None => (d, None),
         };
         let v = self.stimme;
-        while self.legato.len() <= v { self.legato.push(false); }
+        while self.legato.len() <= v { self.legato.push(0); }
         let mut offen = self.legato[v];
-        if z.auf && z.zu && !offen { return Err(format!("'{}': ein Legatobogen auf einer Note", w)); }
-        if z.zu {
-            if !offen { return Err(format!("'{}': ')' ohne '(' davor", w)); }
-            offen = false;
+        // Erst schließen, dann öffnen: `)(` und `()` auf einer Note führen
+        // einen Bogen weiter, `(` und `)` um dieselbe Note gibt es nicht.
+        if z.zu > offen {
+            return Err(if z.auf > 0 && offen == 0 {
+                format!("'{}': ein Legatobogen auf einer Note", w)
+            } else {
+                format!("'{}': ')' ohne '(' davor", w)
+            });
         }
-        if z.auf {
-            if offen { return Err(format!("'{}': ein Legatobogen ist schon offen -- erst ')'", w)); }
-            offen = true;
+        offen -= z.zu;
+        if offen + z.auf > MAX_LEGATO {
+            return Err(format!("'{}': mehr als {} Legatoboegen ineinander", w, MAX_LEGATO));
         }
+        offen += z.auf;
         if unsichtbar { self.unsichtbar_hinzu(dauer); } else { self.hinzu(koepfe, dauer); }
         self.legato[v] = offen;
         if let Some(e) = self.stimmen[v].last_mut() {
@@ -804,7 +812,7 @@ impl Stueck {
         if erstes == 'r' || z[0] == 's' {
             let zs = self.dauer_lesen(w, &z, 1)?;
             if zs.bogen { return Err(format!("'{}': eine Pause hat keinen Haltebogen", w)); }
-            if zs.auf || zs.zu { return Err(format!("'{}': eine Pause hat keinen Legatobogen", w)); }
+            if zs.auf > 0 || zs.zu > 0 { return Err(format!("'{}': eine Pause hat keinen Legatobogen", w)); }
             if zs.artikel & !FERMATE != 0 || (z[0] == 's' && zs.artikel != 0) {
                 return Err(format!("'{}': an einer Pause steht nur eine Fermate (-fermata)", w));
             }
@@ -907,8 +915,8 @@ impl Stueck {
         while i < z.len() {
             match z[i] {
                 '~' => { zs.bogen = true; i += 1; }
-                '(' => { zs.auf = true; i += 1; }
-                ')' => { zs.zu = true; i += 1; }
+                '(' => { zs.auf += 1; i += 1; }
+                ')' => { zs.zu += 1; i += 1; }
                 '-' => {
                     let rest: String = z[i + 1..].iter().collect();
                     let Some((name, bit)) = ARTIKEL.iter().find(|(n, _)| rest.starts_with(n)) else {
@@ -1123,8 +1131,8 @@ impl Stueck {
                 if k == 0 {
                     for (name, bit) in ARTIKEL { if e.artikel & bit != 0 { zeile.push('-'); zeile.push_str(name); } }
                 }
-                if letztes && e.legato_zu { zeile.push(')'); }
-                if k == 0 && e.legato_auf { zeile.push('('); }
+                if letztes { for _ in 0..e.legato_zu { zeile.push(')'); } }
+                if k == 0 { for _ in 0..e.legato_auf { zeile.push('('); } }
             }
             if let Some(tu) = e.tuole {
                 if elemente.get(i + 1).and_then(gruppe) != Some(tu.gruppe) { zeile.push_str(" }"); }
@@ -1554,18 +1562,17 @@ mod tests {
         let s = stueck("c4/4-.( d-> e--)-^ <c4 e g>/4-fermata | r/1-fermata");
         let e = &s.stimmen[0];
         assert_eq!(e[0].artikel, STACCATO);
-        assert!(e[0].legato_auf && !e[0].legato_zu);
+        assert!(e[0].legato_auf == 1 && e[0].legato_zu == 0);
         assert_eq!(e[1].artikel, AKZENT);
         assert_eq!(e[2].artikel, TENUTO | MARCATO);
-        assert!(e[2].legato_zu);
+        assert_eq!(e[2].legato_zu, 1);
         assert_eq!(e[3].artikel, FERMATE);
         assert_eq!(e[4].artikel, FERMATE);
         // ein Bogen endet und der naechste beginnt auf derselben Note
         let s = stueck("c4/4( d)( e f)");
-        assert!(s.stimmen[0][1].legato_zu && s.stimmen[0][1].legato_auf);
+        assert!(s.stimmen[0][1].legato_zu == 1 && s.stimmen[0][1].legato_auf == 1);
         let f = |t: &str| Stueck::neu().lesen(t).unwrap_err();
         assert!(f("c4/4)").contains("ohne '('"));
-        assert!(f("c4/4( d(").contains("schon offen"));
         assert!(f("c4/4()").contains("auf einer Note"));
         assert!(f("c4/4-x").contains("unbekannte Artikulation"));
         assert!(f("r/4-.").contains("nur eine Fermate"));
@@ -1573,7 +1580,27 @@ mod tests {
         // ein offener Bogen darf ueber SCORE_ADD hinweg weiterlaufen
         let mut s = stueck("c4/4( d");
         s.lesen("e f)").unwrap();
-        assert!(s.stimmen[0][3].legato_zu);
+        assert_eq!(s.stimmen[0][3].legato_zu, 1);
+    }
+
+    #[test]
+    fn verschachtelte_boegen_lesen() {
+        let s = stueck("c4/4(( d) e( f)) | g/4( a( b) c5) |");
+        let e = &s.stimmen[0];
+        let z: Vec<(u8, u8)> = e.iter().map(|e| (e.legato_auf, e.legato_zu)).collect();
+        assert_eq!(z, vec![(2, 0), (0, 1), (1, 0), (0, 2), (1, 0), (1, 0), (0, 1), (0, 1)]);
+        let t = s.text();
+        assert!(t.contains("c4/4(( d4/4) e4/4( f4/4)) | g4/4( a4/4( b4/4) c5/4) |"), "{}", t);
+        let mut w = Stueck::neu();
+        w.lesen(&t).unwrap();
+        assert_eq!(w.stimmen, s.stimmen);
+        // ein Bogen weiter, und innen ein neuer auf derselben Note
+        let s = stueck("c4/4(( d)( e))");
+        assert_eq!((s.stimmen[0][1].legato_zu, s.stimmen[0][1].legato_auf), (1, 1));
+        let f = |t: &str| Stueck::neu().lesen(t).unwrap_err();
+        assert!(f("c4/4( d))").contains("ohne '('"));
+        assert!(f("c4/4((((( d").contains("mehr als 4"));
+        assert!(f("c4/4)(").contains("auf einer Note"));
     }
 
     #[test]

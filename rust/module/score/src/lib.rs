@@ -286,8 +286,8 @@ fn note_set_pitches(r: &mut Ruf) -> Result<(), Fehler> {
     e.unsichtbar = false;
     if e.koepfe.is_empty() {
         e.artikel &= modell::FERMATE;
-        e.legato_auf = false;
-        e.legato_zu = false;
+        e.legato_auf = 0;
+        e.legato_zu = 0;
     }
     p.geaendert();
     Ok(())

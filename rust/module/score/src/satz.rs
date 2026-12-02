@@ -179,8 +179,8 @@ pub(crate) struct Teil {
     pub element: Option<usize>,
     /// Artikulation (am ersten Teil eines Elements).
     pub artikel: u8,
-    pub legato_auf: bool,
-    pub legato_zu: bool,
+    pub legato_auf: u8,
+    pub legato_zu: u8,
     /// Vorschlagsnoten davor (am ersten Teil eines Elements).
     pub vorschlaege: Vec<TVorschlag>,
     // ---- vom Satz
@@ -210,7 +210,7 @@ impl Teil {
     fn neu(start: i64, dauer: i64, wert: i64, punkte: u8, koepfe: Vec<TKopf>, e: &Element, stimme: usize, ganztakt: bool) -> Teil {
         Teil { start, dauer, wert, punkte, koepfe, staerke: None, ganztakt, stimme, system: stimme / MAX_STIMMEN, takt: 0,
                im_takt: 0, tuole: e.tuole, unsichtbar: e.unsichtbar, naechster: None, element: None, artikel: 0,
-               legato_auf: false, legato_zu: false, vorschlaege: vec![], mehr: false, hals_oben: false, gruppe: None, x: 0.0, verschub: 0.0,
+               legato_auf: 0, legato_zu: 0, vorschlaege: vec![], mehr: false, hals_oben: false, gruppe: None, x: 0.0, verschub: 0.0,
                pause_dy: 0.0, zeile: 0, hals_ende: 0.0, vz_breiten: vec![], kreuz: false }
     }
     pub fn pause(&self) -> bool { self.koepfe.is_empty() }
@@ -1100,20 +1100,30 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
     }
 
     // Legatobögen: je Bogen die Teile vom Anfang bis zum Ende (oder bis zum
-    // letzten Teil der Stimme, wenn er offen bleibt).
-    let mut legati: Vec<Vec<usize>> = Vec::new();
+    // letzten Teil der Stimme, wenn er offen bleibt) und wie viele Bögen
+    // in ihm liegen (so viel höher steht er). Ineinander wie ein Stapel:
+    // an einem Teil schließen erst die inneren, dann öffnen neue.
+    let mut legati: Vec<(Vec<usize>, usize)> = Vec::new();
     for (k, t) in teile.iter().enumerate() {
-        if !t.legato_auf || t.pause() { continue; }
-        let mut kette = vec![k];
-        let mut j = k;
-        while let Some(n) = teile[j].naechster {
-            if teile[n].unsichtbar { break; }
-            kette.push(n);
-            j = n;
-            if teile[n].legato_zu { break; }
+        if t.pause() { continue; }
+        for j in 0..t.legato_auf {
+            // über diesem Bogen offen: die danach auf derselben Note geöffneten
+            let mut tiefe = (t.legato_auf - 1 - j) as usize;
+            let mut innen = tiefe;
+            let mut kette = vec![k];
+            let mut i = k;
+            while let Some(n) = teile[i].naechster {
+                if teile[n].unsichtbar { break; }
+                kette.push(n);
+                i = n;
+                let zu = teile[n].legato_zu as usize;
+                if zu > tiefe { break; }
+                tiefe = tiefe - zu + teile[n].legato_auf as usize;
+                innen = innen.max(tiefe);
+            }
+            while kette.len() > 1 && teile[*kette.last().unwrap()].pause() { kette.pop(); }
+            if kette.len() > 1 { legati.push((kette, innen)); }
         }
-        while kette.len() > 1 && teile[*kette.last().unwrap()].pause() { kette.pop(); }
-        if kette.len() > 1 { legati.push(kette); }
     }
 
     let klammern = st.klammern(&mtakte);
@@ -1199,8 +1209,8 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
                 }
             }
             // (ein Bogen über zwei Systeme fehlt -- das kann der Satz noch nicht)
-            for kette in legati.iter().filter(|k| k.iter().all(|&i| teile[i].system == s)) {
-                legato_zeichnen(&mut a, &teile, kette, z, kopf_x[z], ende);
+            for (kette, innen) in legati.iter().filter(|(k, _)| k.iter().all(|&i| teile[i].system == s)) {
+                legato_zeichnen(&mut a, &teile, kette, *innen, z, kopf_x[z], ende);
             }
             // Triolen: Klammer mit Zahl; ist die Gruppe genau ein Balken, nur
             // die Zahl am Balken.
@@ -1351,10 +1361,14 @@ fn geschweifte_klammer(a: &mut Ausgabe, x: f64, oben: f64, unten: f64) {
     let _ = m;
 }
 
+/// So weit rückt ein Legatobogen je Bogen in ihm nach außen.
+const LEGATO_STUFE: f64 = 0.7;
+
 /// Ein Legatobogen über die Teile `kette` (Anfang bis Ende einer Stimme),
 /// soweit er in Zeile `z` liegt. Über den Köpfen, wenn nicht alle Hälse
-/// nach oben zeigen; mehrstimmig von der anderen Stimme weg.
-fn legato_zeichnen(a: &mut Ausgabe, teile: &[Teil], kette: &[usize], z: usize, kopf: f64, ende: f64) {
+/// nach oben zeigen; mehrstimmig von der anderen Stimme weg. Liegen
+/// `innen` Bögen in ihm, rückt er je um `LEGATO_STUFE` nach außen.
+fn legato_zeichnen(a: &mut Ausgabe, teile: &[Teil], kette: &[usize], innen: usize, z: usize, kopf: f64, ende: f64) {
     let erste = &teile[kette[0]];
     let letzte = &teile[*kette.last().unwrap()];
     if erste.zeile > z || letzte.zeile < z { return; }
@@ -1372,8 +1386,9 @@ fn legato_zeichnen(a: &mut Ausgabe, teile: &[Teil], kette: &[usize], z: usize, k
             (t.x + t.kopf().b() / 2.0, y_von(t.p_oben()) - 0.8)
         }
     };
-    let p_anfang = punkt(erste);
-    let p_ende = punkt(letzte);
+    let weg = s * LEGATO_STUFE * innen as f64;
+    let p_anfang = { let (x, y) = punkt(erste); (x, y + weg) };
+    let p_ende = { let (x, y) = punkt(letzte); (x, y + weg) };
     let p1 = if erste.zeile == z { p_anfang } else { (kopf - 0.5, p_ende.1) };
     let p2 = if letzte.zeile == z { p_ende } else { (ende - 0.3, p1.1) };
     // So hoch, dass die Noten dazwischen frei bleiben.
@@ -1393,6 +1408,7 @@ fn legato_zeichnen(a: &mut Ausgabe, teile: &[Teil], kette: &[usize], z: usize, k
             if t.hat_hals() && t.hals_oben { e = e.min(t.hals_ende); }
             e - 0.4
         };
+        let kante = kante + weg;
         let noetig = (kante - gerade) * s / (3.0 * u * (1.0 - u) * 4.0 / 3.0);
         h = h.max(noetig);
     }
@@ -2003,6 +2019,25 @@ mod tests {
         // als einer ueber g4 g4.
         let hoch = |t: &str| { let z = setzen(&stueck(t), 60.0); z.dreiecke.iter().map(|d| d[1].min(d[3]).min(d[5])).fold(f64::MAX, f64::min) };
         assert!(hoch("time=3/4 c5/4( g5 c5)") < hoch("time=3/4 c5/4( c5 c5)") - 0.5);
+    }
+
+    #[test]
+    fn verschachtelte_boegen_im_satz() {
+        // Hals unten: Boegen oben; der aeussere steht hoeher als der innere.
+        let z = setzen(&stueck("time=3/4 c5/4(( d) e)"), 60.0);
+        assert_eq!(z.dreiecke.len(), 64);
+        let (innen, aussen) = z.dreiecke.split_at(32);
+        let top = |d: &[[f64; 6]]| d.iter().map(|d| d[1].min(d[3]).min(d[5])).fold(f64::MAX, f64::min);
+        let links = |d: &[[f64; 6]]| d.iter().map(|d| d[0].min(d[2]).min(d[4])).fold(f64::MAX, f64::min);
+        let rechts = |d: &[[f64; 6]]| d.iter().map(|d| d[0].max(d[2]).max(d[4])).fold(f64::MIN, f64::max);
+        // welche Haelfte welcher Bogen ist, sagt die Breite
+        let (innen, aussen) = if rechts(innen) - links(innen) < rechts(aussen) - links(aussen) { (innen, aussen) } else { (aussen, innen) };
+        assert!(top(aussen) < top(innen) - 0.5, "{} {}", top(aussen), top(innen));
+        // beide beginnen an derselben Note: der aeussere Anfang liegt hoeher
+        let anfang = |d: &[[f64; 6]]| { let x = links(d); d.iter().flat_map(|d| [(d[0], d[1]), (d[2], d[3]), (d[4], d[5])]).filter(|p| (p.0 - x).abs() < 1e-9).map(|p| p.1).fold(f64::MAX, f64::min) };
+        assert!(anfang(aussen) < anfang(innen) - 0.5);
+        // ein Bogen, der weitergeht, und einer, der danach beginnt: zwei Boegen, nicht drei
+        assert_eq!(setzen(&stueck("time=3/4 c5/4( d)( e)"), 60.0).dreiecke.len(), 64);
     }
 
     #[test]
