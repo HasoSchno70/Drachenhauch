@@ -28,7 +28,7 @@ use std::process::ExitCode;
 use serde_json::{json, Value};
 use sha2::Digest;
 
-const PAKET_JSON: &str = "paket.json";
+pub const PAKET_JSON: &str = "paket.json";
 const SPERRE_JSON: &str = "paket.lock.json";
 const ORDNER: &str = "pakete";
 /// Tiefe der Abhaengigkeiten -- ein Kreis ist schon vorher ein Fehler, das

@@ -157,6 +157,40 @@ export 0 TRUE
 lauf 0 42 COUNTER
 ohne 1 TRUE
 
+=== export nimmt die beilagen des moduls mit
+' Die paket.json neben der Bibliothek nennt "beilagen" -- Ordner und
+' Dateien, die das Modul neben sich sucht (die GTK-Laufzeit von gtk4).
+' --export legt sie unter demselben Namen neben die Exe; fehlt eine, ist
+' das ein Hinweis, kein Fehler. Ein Weg aus dem Paket hinaus ist eine Warnung.
+IMPORT "helfer.dh"
+MKDIR("quelle")
+MKDIR("quelle/laufzeit")
+MKDIR("quelle/laufzeit/bin")
+datei("quelle/laufzeit/bin/teil.txt", "teil")
+datei("quelle/LIZENZEN.txt", "lizenzen")
+modulBauen(CWD$() + "/quelle", MODUL_QUELLE)
+datei("quelle/paket.json", "{" + Q + "name" + Q + ": " + Q + "counter" + Q + ", " + Q + "beilagen" + Q + ": [" + Q + "laufzeit" + Q + ", " + Q + "LIZENZEN.txt" + Q + ", " + Q + "fehlt" + Q + "]}")
+datei("quelle/prog.dh", "IMPORT " + Q + "counter" + Q + NL + "PRINT COUNTER_GET(COUNTER_NEW(3))")
+dlStarten(["--export", CWD$() + "/quelle/prog.dh", CWD$() + "/dist"])
+PRINT "export "; dlCode; " "; FILEEXISTS("dist/" + modulDatei$())
+PRINT "laufzeit "; FILEEXISTS("dist/laufzeit/bin/teil.txt"); " lizenzen "; FILEEXISTS("dist/LIZENZEN.txt")
+PRINT "gemeldet "; INSTR(dlAus, "Beilage " + Q + "laufzeit" + Q + " des Moduls " + Q + "counter" + Q + " mitkopiert") >= 0
+PRINT "hinweis "; INSTR(dlAus, "Beilage " + Q + "fehlt" + Q + " des Moduls " + Q + "counter" + Q + " liegt nicht beim Modul") >= 0
+datei("quelle/paket.json", "{" + Q + "beilagen" + Q + ": [" + Q + "../weg" + Q + "]}")
+dlStarten(["--export", CWD$() + "/quelle/prog.dh", CWD$() + "/dist2"])
+PRINT "hinaus "; dlCode; " "; INSTR(dlErr, "die Beilage " + Q + "../weg" + Q + " muss ein Weg nach unten sein") >= 0
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/pakete.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
+--- erwartet
+export 0 TRUE
+laufzeit TRUE lizenzen TRUE
+gemeldet TRUE
+hinweis TRUE
+hinaus 0 TRUE
+
 === im paket liegt die bibliothek je system in einem unterordner
 ' Ein Paket bringt die Bibliotheken fuer mehrere Systeme mit
 ' (pakete/counter/linux-x86_64/libcounter.so ...); IMPORT nimmt die des

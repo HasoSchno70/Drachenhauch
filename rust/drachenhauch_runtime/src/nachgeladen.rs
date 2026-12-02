@@ -204,6 +204,54 @@ pub fn pfad(name: &str) -> Option<PathBuf> {
     sperren().module.iter().find(|m| m.name.eq_ignore_ascii_case(name)).map(|m| m.pfad.clone())
 }
 
+/// Die Beilagen eines Moduls, dessen Bibliothek bei `bibliothek` liegt:
+/// Ordner oder Dateien, die die `paket.json` des Moduls unter `"beilagen"`
+/// nennt (`["gtk4"]` -- die GTK-Laufzeit, die das Modul neben sich sucht).
+/// Die paket.json liegt neben der Bibliothek oder, wenn die Bibliothek im
+/// Unterordner ihres Systems steckt (`windows-x86_64/`), eine Stufe hoeher.
+/// Gesucht wird jede Beilage erst neben der Bibliothek, dann neben der
+/// paket.json. Je Beilage (Name, Fundort oder None). Ohne paket.json oder
+/// ohne den Eintrag: keine.
+pub fn beilagen_von(bibliothek: &Path) -> Result<Vec<(String, Option<PathBuf>)>, String> {
+    let Some(neben) = bibliothek.parent() else { return Ok(Vec::new()) };
+    let mut json = neben.join(crate::paket::PAKET_JSON);
+    if !json.is_file() && neben.file_name().map(|n| n.to_string_lossy() == plattform()).unwrap_or(false) {
+        if let Some(oben) = neben.parent() { json = oben.join(crate::paket::PAKET_JSON); }
+    }
+    if !json.is_file() { return Ok(Vec::new()); }
+    let text = std::fs::read_to_string(&json).map_err(|e| format!("{}: {}", json.display(), e))?;
+    let wert: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("{}: {}", json.display(), e))?;
+    let Some(liste) = wert.get("beilagen") else { return Ok(Vec::new()) };
+    let Some(liste) = liste.as_array() else {
+        return Err(format!("{}: \"beilagen\" muss eine Liste von Namen sein", json.display()));
+    };
+    let wurzel = json.parent().unwrap_or(neben);
+    let mut aus = Vec::new();
+    for b in liste {
+        let Some(name) = b.as_str() else {
+            return Err(format!("{}: \"beilagen\" muss eine Liste von Namen sein", json.display()));
+        };
+        // Nur Wege nach unten: eine Beilage darf nichts ausserhalb des
+        // Pakets mitnehmen, und im Ziel landet sie unter demselben Namen.
+        let weg = Path::new(name);
+        if name.is_empty() || !weg.components().all(|k| matches!(k, std::path::Component::Normal(_))) {
+            return Err(format!("{}: die Beilage \"{}\" muss ein Weg nach unten sein (kein absoluter Pfad, kein ..)",
+                               json.display(), name));
+        }
+        let fund = [neben.join(weg), wurzel.join(weg)].into_iter().find(|p| p.exists());
+        aus.push((name.to_string(), fund));
+    }
+    Ok(aus)
+}
+
+/// Die Beilagen eines geladenen Moduls (`--export` nimmt sie mit).
+pub fn beilagen(name: &str) -> Result<Vec<(String, Option<PathBuf>)>, String> {
+    match pfad(name) {
+        Some(p) => beilagen_von(&p),
+        None => Ok(Vec::new()),
+    }
+}
+
 // ------------------------------------------------------------- Aufruf
 
 /// Was ein Befehl eines Moduls von der laufenden VM braucht: Rueckrufe
@@ -1040,5 +1088,37 @@ mod tests {
         assert!(rufen("pruefkiste_gibts_nicht", &[], &mut KeinWirt).unwrap().is_none());
         // ein zweites Mal aus einer anderen Datei ist ein Fehler
         assert!(unsafe { eintragen(&MODUL, "pruefkiste", Path::new("anders.dll")) }.is_err());
+    }
+
+    #[test]
+    fn beilagen_stehen_in_der_paket_json() {
+        let d = std::env::temp_dir().join(format!("dh_beilagen_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        // Ein Paket: paket.json oben, die Bibliothek im Unterordner ihres
+        // Systems, die Laufzeit daneben, eine Lizenzdatei oben.
+        let sys = d.join("paket").join(plattform());
+        std::fs::create_dir_all(sys.join("laufzeit").join("bin")).unwrap();
+        let lib = sys.join(dateiname("m"));
+        std::fs::write(&lib, b"").unwrap();
+        std::fs::write(d.join("paket").join("LIZENZEN.txt"), b"x").unwrap();
+        let json = d.join("paket").join("paket.json");
+        std::fs::write(&json, r#"{"name": "m", "beilagen": ["laufzeit", "LIZENZEN.txt", "fehlt"]}"#).unwrap();
+        let b = beilagen_von(&lib).unwrap();
+        assert_eq!(b.len(), 3);
+        assert_eq!(b[0], ("laufzeit".to_string(), Some(sys.join("laufzeit"))));
+        assert_eq!(b[1], ("LIZENZEN.txt".to_string(), Some(d.join("paket").join("LIZENZEN.txt"))));
+        assert_eq!(b[2], ("fehlt".to_string(), None));
+        // Kein Weg aus dem Paket hinaus, keine Liste: ein Fehler mit der Datei.
+        std::fs::write(&json, r#"{"beilagen": ["../x"]}"#).unwrap();
+        let e = beilagen_von(&lib).unwrap_err();
+        assert!(e.contains("paket.json") && e.contains("Weg nach unten"), "{}", e);
+        std::fs::write(&json, r#"{"beilagen": "laufzeit"}"#).unwrap();
+        assert!(beilagen_von(&lib).unwrap_err().contains("Liste"));
+        // Ohne Eintrag oder ohne paket.json: keine.
+        std::fs::write(&json, r#"{"name": "m"}"#).unwrap();
+        assert!(beilagen_von(&lib).unwrap().is_empty());
+        std::fs::remove_file(&json).unwrap();
+        assert!(beilagen_von(&lib).unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&d);
     }
 }
