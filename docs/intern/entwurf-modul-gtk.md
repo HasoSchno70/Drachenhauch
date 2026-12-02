@@ -68,7 +68,8 @@ Gefunden beim Bauen:
 
 Offen nach Stufe 1: macOS (nicht ausprobiert), die Windows-Laufzeit als
 Paket, ein Eintrag im Paketverzeichnis (erst wenn ein Release das ZIP
-trägt), und die Punkte 2 bis 5 der Reihenfolge.
+trägt), und die Punkte 3 bis 5 der Reihenfolge (Punkt 2 ist seit
+2026-12-02 gebaut, siehe [Stufe 2 gebaut](#stufe-2-gebaut-laufzeit)).
 
 ## Ergebnis in Kürze
 
@@ -198,7 +199,11 @@ Laufzeit war ohne Grafik).
   Fadens und wecken GLFW vermutlich ohnehin (nicht gemessen); unter Linux
   hat GTK eine eigene Verbindung zum Bildschirm, ein Klick bliebe bis zur
   Frist liegen. Abhilfe in der Laufzeit, ohne Änderung der Schnittstelle:
-  `ereignis_ablegen` weckt den Leerlauf (`glfwPostEmptyEvent`).
+  `ereignis_ablegen` weckt den Leerlauf (`glfwPostEmptyEvent`) -- gebaut
+  2026-12-02, hilft aber nur Modulen mit eigenem Faden: GTK läuft im
+  Faden des Programms und meldet erst, wenn `GTK_ITERATE` nach `FLIP`
+  dran ist. Für GTK neben `WINDOW_WAIT_EVENTS` bleibt es dabei, die Frist
+  kurz zu halten (0,05 s); siehe [Stufe 2 gebaut](#stufe-2-gebaut-laufzeit).
 - **macOS** ist offen: Cocoa will GTK im Hauptfaden, und raylib/GLFW
   beanspruchen dieselbe `NSApplication`. Ein reines GTK-Programm geht dort
   wahrscheinlich, GTK neben `SCREEN` vielleicht nicht. Vor Stufe 1 auf einem
@@ -304,8 +309,9 @@ Stück Arbeit, und das Hauptfaden-Problem oben kommt dazu.
 
 ### Was `dhrt --export` tun müsste
 
-Heute kopiert `--export` die Bibliothek des Moduls neben die Exe
-(`main.rs`, Schritt 4a'), nicht aber die GTK-Laufzeit. Vorschlag:
+Bis 2026-12-01 kopierte `--export` die Bibliothek des Moduls neben die Exe
+(`main.rs`, Schritt 4a'), nicht aber die GTK-Laufzeit. Vorschlag (1 und 2
+gebaut, mit dem Ordner `gtk3` statt `gtk3-laufzeit`):
 
 1. **Beilagen eines Moduls**: ein Paket nennt in `paket.json` Ordner, die zur
    Bibliothek gehören (`"beilagen": ["gtk3-laufzeit"]`, je System im
@@ -345,8 +351,9 @@ Gefunden beim Bauen der Probe, in der Reihenfolge ihres Gewichts:
    Antwort an GTK verloren (immer FALSE). Festlegen und in
    `eigene_module.dhtest` prüfen.
 4. **`melden` weckt den Leerlauf nicht** (siehe Schleife) -- eine Änderung
-   der Laufzeit, nicht der Schnittstelle.
-5. **Beilagen für Export und Pakete** (siehe Verteilung).
+   der Laufzeit, nicht der Schnittstelle. Gebaut 2026-12-02.
+5. **Beilagen für Export und Pakete** (siehe Verteilung). Gebaut
+   2026-12-02.
 6. Klein: der Ordner des Moduls in der `DhApi` (das Modul kann ihn selbst
    finden, aber jedes Modul mit Beilagen bräuchte denselben Code).
 
@@ -400,13 +407,51 @@ nicht, wandert nur dann in die gui, wenn es auch ohne GTK gebraucht wird.
    Beispiels, ohne GTK die Meldung von `GTK_INIT`), auf dem Linux-Läufer
    unter `xvfb-run` auch mit Fenster. Gebaut über `modul.yml` wie `qr`.
 2. **Laufzeit**: `melden` weckt den Leerlauf; Beilagen in `paket.json` und
-   `--export`.
+   `--export` (gebaut, siehe unten).
 3. **Windows-Laufzeit** als eigenes Paket aus MSYS2 (Lizenzliste dazu).
 4. **Schnittstelle 3**: Funktionen halten, Handles als Werte, verschachtelte
    Rückrufe festgelegt -- danach `GTK_CONNECT` mit Funktion und das Widget
    im Handler.
 5. Danach je nach Bedarf: `GtkTreeView`, WebKitGTK als eigenes Modul, ein
    `gtk4` mit denselben Befehlen.
+
+## Stufe 2 gebaut: Laufzeit
+
+2026-12-02, ohne Änderung der Schnittstelle (`ABI` bleibt 1):
+
+- **Ein Ereignis weckt das Warten.** `nachgeladen::ereignis_ablegen` ruft
+  `leerlauf::wecken`: ein `glfwPostEmptyEvent`, höchstens einmal je Bild
+  und nur, solange `WINDOW_WAIT_EVENTS` an ist (unter einem Schloss mit
+  `leerlauf::aus`, damit kein Wecken nach `glfwTerminate` kommt). Es zählt
+  nicht als Eingabe -- kein Nachlauf, das nächste Bild darf wieder warten.
+  Kommt es zwischen der Abfrage des Programms und seinem `FLIP`, bleibt das
+  leere Ereignis liegen und `FLIP` kehrt sofort zurück. Prüfung:
+  `eigene_module.dhtest`, „ein ereignis des moduls weckt das warten von
+  flip“ (mit `COUNTER_TICKER`: vorher lag das Ereignis bis zur Frist von 3 s).
+- **Was es für GTK nicht löst:** `gtk` und `gtk4` melden aus dem Faden des
+  Programms, während `GTK_ITERATE` läuft -- also erst nach `FLIP`. Unter
+  Windows wecken die Nachrichten der GTK-Fenster GLFW vermutlich selbst
+  (dieselbe Warteschlange des Fadens, nicht gemessen); Zeitgeber
+  (`GTK_TIMEOUT`) und unter Linux jede Eingabe an GTK warten bis zur Frist.
+  Abhilfe später im Modul: ein Faden, der die Quellen von GLib abfragt
+  (`g_main_context_query` im Hauptfaden nach jedem `GTK_ITERATE`, `poll`
+  bzw. `WaitForMultipleObjects` im Faden) und dann meldet.
+- **Beilagen.** Die `paket.json` neben der Bibliothek (oder eine Stufe
+  höher, wenn die Bibliothek im Unterordner ihres Systems liegt) nennt
+  `"beilagen"`; `--export` legt sie unter demselben Namen neben die Exe
+  (`nachgeladen::beilagen_von`, `main.rs` Schritt 4a'). Eine fehlende ist
+  ein Hinweis, ein Weg mit `..` oder ein absoluter eine Warnung. `dhrt
+  paket hole` braucht nichts Neues: die Beilage steckt im ZIP des Pakets.
+  `gtk` nennt `gtk3`, `gtk4` nennt `gtk4`; beide suchen ihren Ordner jetzt
+  auch eine Stufe über dem Unterordner ihres Systems, also neben der
+  `paket.json` -- so laufen Entwicklung im Paket und Export gleich.
+  Prüfungen: `eigene_module.dhtest` („export nimmt die beilagen des moduls
+  mit“), `modul_gtk.dhtest` und `modul_gtk4.dhtest` („eine mitgegebene
+  laufzeit liegt neben der paket.json …“, ohne GTK im System prüft die
+  Fehlermeldung von `GTK_INIT` die Liste der Suchorte).
+- Von Hand unter Windows: Paket mit `gtk4.dll` in `windows-x86_64/` und
+  dem `bin` von gvsbuild in `gtk4/gtk4/bin` -- `GTK4_INIT()` findet es ohne
+  `DHRT_GTK4_PATH`, `--export` nimmt 845 MB mit, die Exe läuft.
 
 ## Ausprobieren
 
@@ -437,7 +482,9 @@ Gruesse: 2
 
 ## Offen
 
-- GTK 4: Entwurf und Probe in [entwurf-modul-gtk4.md](entwurf-modul-gtk4.md).
+- GTK 4: Stufe 1 gebaut, siehe [entwurf-modul-gtk4.md](entwurf-modul-gtk4.md).
+- GTK neben `WINDOW_WAIT_EVENTS`: ein Faden im Modul, der GLib abfragt und
+  meldet (siehe [Stufe 2 gebaut](#stufe-2-gebaut-laufzeit)).
 - Woher die Windows-Laufzeit kommt (MSYS2 im Workflow oder gvsbuild) und
   ob sie überhaupt als Paket angeboten wird -- eine Entscheidung des
   Projekts, weil damit Lizenzpflichten für fremde Bibliotheken kommen.

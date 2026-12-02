@@ -140,6 +140,10 @@ ist 2026.55“), statt dass das Programm später an einem Befehl scheitert,
 den es noch nicht gibt. Erlaubt ist nur die kleinste Fassung (`>=` oder die
 bloße Nummer); Bereiche zwischen Paketen gibt es nicht.
 
+Ein Paket mit einem eigenen Modul nennt dort außerdem seine Beilagen
+(`"beilagen": ["gtk4"]`) -- Ordner und Dateien, die `dhrt --export` neben
+die Exe legt ([eigene Module](eigene-module.md#beilagen)).
+
 ## In der IDE
 
 **Datei → Pakete des Projekts** (Strg+Alt+P) zeigt, was das Projekt hat, und
