@@ -1,0 +1,276 @@
+' Das Modul behavior (rust/module/behavior): Verhaltensbaeume aus einer
+' Textdatei als eigenes Modul, gebaut mit cargo und geladen per
+' IMPORT "behavior". Eine Wache Tick fuer Tick: Aktionen beginnen, laufen,
+' werden vom Programm beendet oder vom Baum abgebrochen (Vorrang, Waechter,
+' cooldown, timeout), Variablen, Kopie, Wechsel des Baums, die Anzeige
+' des Baums, Fehler mit Datei und Zeile, Grabstein, Englisch, das Beispiel
+' examples/wache. Die Regeln im Einzelnen pruefen die Rust-Tests in
+' src/*.rs. Das Release baut das Modul fuer alle Systeme (release.yml,
+' Job modul_behavior).
+--- langsam
+
+=== eine wache tick fuer tick
+IMPORT "helfer.dh"
+cargoBauen(BEHAVIOR_QUELLE, "behavior", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wache.behavior
+// Eine Wache
+declare sieht = false
+declare abstand = 99.0
+declare punkt = 0
+declare runden = 0
+
+tree wache
+    select
+        sequence
+            check sieht and abstand < 2
+            cooldown 1
+                do schlagen
+        sequence
+            check sieht
+            do verfolgen {abstand}
+        sequence
+            do gehe_zu {punkt} "zum Tor"
+            wait 0.5
+            set punkt = (punkt + 1) % 3
+            set runden = runden + 1
+
+tree pause
+    repeat 2
+        always
+            timeout 0.25
+                do schauen
+
+tree wuerfeln
+    sequence
+        run pause
+        random
+            set punkt = 10
+            set punkt = 20
+        invert
+            fail
+--- datei main.dh
+IMPORT "behavior"
+DIM w AS BEHAVIOR = BEHAVIOR_LOAD("wache.behavior")
+PRINT "baeume "; JOIN$(BEHAVIOR_TREES(w), ","); " "; BEHAVIOR_TREE$(w); " vars "; JOIN$(BEHAVIOR_VARIABLES(w), ","); " ["; BEHAVIOR_STATUS$(w); "]"
+
+SUB zeige(b AS BEHAVIOR)
+    DIM st AS STRING = BEHAVIOR_TICK(b, 0.25)
+    PRINT st; " "; BEHAVIOR_ACTION$(b); "("; JOIN$(BEHAVIOR_ACTION_ARGS(b), "|"); ") "; BEHAVIOR_ACTION_STARTED(b); " "; BEHAVIOR_ACTION_TIME(b); " ab["; BEHAVIOR_ABORTED$(b); "] z"; BEHAVIOR_LINE(b)
+END SUB
+
+' Patrouille: gehen, gelingt, warten, weiter zum naechsten Punkt.
+zeige(w)
+zeige(w)
+BEHAVIOR_SUCCEED(w)
+zeige(w)
+zeige(w)
+zeige(w)
+' Den Dieb sehen: verfolgen; nah genug: schlagen verdraengt verfolgen.
+BEHAVIOR_SET(w, "sieht", TRUE)
+BEHAVIOR_SET(w, "abstand", 5)
+zeige(w)
+BEHAVIOR_SET(w, "abstand", 1.5)
+zeige(w)
+BEHAVIOR_SUCCEED(w)
+zeige(w)
+' Abkuehlen: gleich wieder verfolgen statt schlagen.
+zeige(w)
+DIM kn AS ARRAY OF STRING = BEHAVIOR_NODES(w)
+DIM ti AS ARRAY OF INTEGER = BEHAVIOR_NODE_DEPTHS(w)
+DIM sz AS ARRAY OF STRING = BEHAVIOR_NODE_STATUS(w)
+DIM i AS INTEGER
+FOR i = 0 TO LEN(kn) - 1
+    PRINT SPACE$(ti[i] * 2); kn[i]; " ["; sz[i]; "]"
+NEXT
+' Aus den Augen verloren: der Waechter bricht verfolgen ab.
+BEHAVIOR_SET(w, "SIEHT", FALSE)
+zeige(w)
+BEHAVIOR_FAIL(w)
+zeige(w)
+PRINT "status "; BEHAVIOR_STATUS$(w); " has "; BEHAVIOR_HAS(w, "Runden"); " "; BEHAVIOR_HAS(w, "ziel")
+
+' Eine Kopie mit den Variablen, dann ein anderer Baum: run, timeout,
+' repeat, random.
+DIM k AS BEHAVIOR = BEHAVIOR_COPY(w)
+DIM p AS INTEGER = BEHAVIOR_GET(k, "punkt")
+DIM a AS FLOAT = BEHAVIOR_GET(k, "abstand")
+PRINT "kopie "; p; " "; a; " "; BEHAVIOR_GET(k, "runden"); " "; BEHAVIOR_TREE$(k); " ["; BEHAVIOR_STATUS$(k); "]"
+BEHAVIOR_RESET(k, "Wuerfeln")
+BEHAVIOR_SET_SEED(k, 3)
+PRINT BEHAVIOR_TREE$(k)
+zeige(k)
+zeige(k)
+zeige(k)
+BEHAVIOR_SUCCEED(k)
+zeige(k)
+PRINT "zufall "; BEHAVIOR_GET(k, "punkt"); " "; JOIN$(BEHAVIOR_NODE_STATUS(k), ",")
+BEHAVIOR_SET(w, "ziel", "Tor")
+BEHAVIOR_RESET(w)
+PRINT "neu ["; BEHAVIOR_STATUS$(w); "] "; JOIN$(BEHAVIOR_VARIABLES(w), ","); " "; LEN(BEHAVIOR_NODE_STATUS(w)); " "; JOIN$(BEHAVIOR_NODE_STATUS(w), ",")
+BEHAVIOR_FREE(k)
+BEHAVIOR_FREE(k)
+TRY
+    PRINT BEHAVIOR_TICK(k, 0)
+CATCH e1
+    PRINT e1
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST BEHAVIOR_QUELLE = "{sammlung}/../../../rust/module/behavior/Cargo.toml"
+--- erwartet
+0
+baeume wache,pause,wuerfeln wache vars abstand,punkt,runden,sieht []
+running gehe_zu(0|zum Tor) TRUE 0.0 ab[] z17
+running gehe_zu(0|zum Tor) FALSE 0.25 ab[] z17
+running () FALSE 0.0 ab[] z0
+running () FALSE 0.0 ab[] z0
+success () FALSE 0.0 ab[] z0
+running verfolgen(5) TRUE 0.0 ab[] z15
+running schlagen() TRUE 0.0 ab[verfolgen] z12
+success () FALSE 0.0 ab[] z0
+running verfolgen(1.5) TRUE 0.0 ab[] z15
+select [running]
+  sequence [failure]
+    check sieht and abstand < 2 [success]
+    cooldown 1 [failure]
+      do schlagen []
+  sequence [running]
+    check sieht [success]
+    do verfolgen {abstand} [running]
+  sequence []
+    do gehe_zu {punkt} "zum Tor" []
+    wait 0.5 []
+    set punkt = (punkt + 1) % 3 []
+    set runden = runden + 1 []
+running gehe_zu(1|zum Tor) TRUE 0.0 ab[verfolgen] z17
+failure () FALSE 0.0 ab[] z0
+status failure has TRUE FALSE
+kopie 1 1.5 1 wache []
+wuerfeln
+running schauen() TRUE 0.0 ab[] z26
+running () FALSE 0.0 ab[schauen] z0
+running schauen() TRUE 0.0 ab[] z26
+success () FALSE 0.0 ab[] z0
+zufall 10 success,success,success,success,success,success,success,success,,success,failure
+neu [] abstand,punkt,runden,sieht,ziel 13 ,,,,,,,,,,,,
+BEHAVIOR_TICK: das BEHAVIOR-Handle 1 wurde mit BEHAVIOR_FREE freigegeben
+
+=== fehler mit datei und zeile
+IMPORT "helfer.dh"
+cargoBauen(BEHAVIOR_QUELLE, "behavior", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "behavior"
+SUB versuch(q AS STRING)
+    TRY
+        DIM x AS BEHAVIOR = BEHAVIOR_NEW(q, "", "kurz")
+        PRINT "tick "; BEHAVIOR_TICK(x, 0.1)
+    CATCH e
+        PRINT e
+    END TRY
+END SUB
+versuch(!"tree a\n  run b\n")
+versuch(!"hallo\ntree a\n  fail\n")
+versuch(!"tree a\n  sequence\n")
+versuch(!"tree a\n  timeout 1\n    do x\n    do y\n")
+versuch(!"tree a\n  selekt\n")
+versuch(!"tree a\n  check gold > 1\n")
+versuch(!"declare n = 1\ntree a\n  set n = \"viel\"\n")
+versuch(!"tree a\n  wait -1\n")
+TRY
+    DIM f AS BEHAVIOR = BEHAVIOR_LOAD("fehlt.behavior")
+CATCH e
+    PRINT LEFT$(e, 46)
+END TRY
+TRY
+    DIM g AS BEHAVIOR = BEHAVIOR_NEW(!"tree a\n  succeed\n", "c")
+CATCH e
+    PRINT e
+END TRY
+DIM s AS BEHAVIOR = BEHAVIOR_NEW(!"tree a\n  succeed\ntree b\n  do x\n", "b")
+TRY
+    BEHAVIOR_SUCCEED(s)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT BEHAVIOR_TICK(s, -0.5)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    BEHAVIOR_SET(s, "2x", 1)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    BEHAVIOR_SET(s, "liste", [1, 2])
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT BEHAVIOR_GET(s, "nirgends")
+CATCH e
+    PRINT e
+END TRY
+TRY
+    BEHAVIOR_RESET(s, "nirgends")
+CATCH e
+    PRINT e
+END TRY
+PRINT BEHAVIOR_TICK(s, 0); " "; BEHAVIOR_ACTION$(s); " "; BEHAVIOR_TREE$(s)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST BEHAVIOR_QUELLE = "{sammlung}/../../../rust/module/behavior/Cargo.toml"
+--- erwartet
+0
+BEHAVIOR_NEW: kurz:2: den Baum b gibt es nicht
+BEHAVIOR_NEW: kurz:1: vor dem ersten Baum (tree name) steht nur declare ...
+BEHAVIOR_NEW: kurz:2: sequence braucht einen Knoten darunter (eingerueckt)
+BEHAVIOR_NEW: kurz:2: timeout braucht genau einen Knoten darunter, nicht 2
+BEHAVIOR_NEW: kurz:2: 'selekt' kenne ich nicht -- es gibt sequence, select, random, invert, always, repeat, retry, cooldown, timeout, check, do, wait, set, succeed, fail und run
+BEHAVIOR_TICK: kurz:2: die Variable gold gibt es nicht
+BEHAVIOR_TICK: kurz:3: n ist INTEGER, nicht STRING
+BEHAVIOR_TICK: kurz:2: wait braucht Sekunden >= 0, nicht -1
+BEHAVIOR_LOAD: kann fehlt.behavior nicht lesen
+BEHAVIOR_NEW: den Baum c gibt es nicht
+BEHAVIOR_SUCCEED: es laeuft keine Aktion
+BEHAVIOR_TICK: dt muss eine Zahl >= 0 sein, nicht -0.5
+BEHAVIOR_SET: '2x' ist kein Name einer Variable
+BEHAVIOR_SET: value muss BOOLEAN, INTEGER, FLOAT oder STRING sein (Arg 3)
+BEHAVIOR_GET: die Variable nirgends gibt es nicht
+BEHAVIOR_RESET: den Baum nirgends gibt es nicht
+running x b
+
+=== das modul meldet sich auf englisch
+' Die englischen Vorlagen kommen aus doku! (dh_modul_doku): unter
+' DHRT_LANG=en uebersetzt die Laufzeit die Meldung beim Ausgeben, auch
+' hinter dem Ort kurz:2.
+IMPORT "helfer.dh"
+cargoBauen(BEHAVIOR_QUELLE, "behavior", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT INSTR(dlErr, "BEHAVIOR_NEW: kurz:2: there is no tree b") >= 0
+PRINT INSTR(dlErr, "gibt es nicht") < 0
+--- datei main.dh
+IMPORT "behavior"
+DIM s AS BEHAVIOR = BEHAVIOR_NEW(!"tree a\n  run b\n", "", "kurz")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST BEHAVIOR_QUELLE = "{sammlung}/../../../rust/module/behavior/Cargo.toml"
+--- umgebung
+DHRT_LANG=en
+--- erwartet
+2
+TRUE
+TRUE
