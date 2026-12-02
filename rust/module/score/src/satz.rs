@@ -996,6 +996,11 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
     let kopf_breite = |m: usize| -> f64 {
         (0..systeme).map(|s| zeilenkopf(None, st.schluessel_an(s, mtakte[m].start), schl_b, st.tonart_an(mtakte[m].start), kopf_takt(m))).fold(0.0, f64::max)
     };
+    // Endet eine Zeile vor einem Wechsel von Tonart oder Taktart, kündigt
+    // ihr Ende ihn hinter dem Taktstrich an (so breit wie der Wechsel
+    // mitten in einer Zeile).
+    let wechsel_breiten: Vec<f64> = takte.iter().map(|t| t.wechsel).collect();
+    let warnung = |m: usize| wechsel_breiten.get(m).copied().unwrap_or(0.0);
     let mut zeilen: Vec<std::ops::Range<usize>> = Vec::new();
     let mut a = 0;
     while a < takte.len() {
@@ -1003,7 +1008,7 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
         let mut b = a;
         while b < takte.len() {
             let tw = takte[b].fest + takte[b].dehnbar + if b > a { takte[b].wechsel } else { 0.0 };
-            if b > a && w + tw > breite { break; }
+            if b > a && w + tw + warnung(b + 1) > breite { break; }
             w += tw;
             b += 1;
         }
@@ -1014,14 +1019,17 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
     // x je Spalte und Teil, gestreckt auf die Breite; dazu die Spalten für
     // den Spielkopf (Beginn, x) je Zeile.
     let mut zeilen_breite: Vec<f64> = Vec::new();
+    // der letzte Taktstrich der Zeile (dahinter die Ankündigung)
+    let mut zeilen_strich: Vec<f64> = Vec::new();
     let mut kopf_x: Vec<f64> = Vec::new();
     let mut kopf_spalten: Vec<(i64, f64, usize)> = Vec::new();
     let mut zeile_von_takt = vec![0usize; takte.len()];
     for (z, r) in zeilen.iter().enumerate() {
         let kopf = kopf_breite(r.start);
         kopf_x.push(kopf);
+        let ankuendigung = warnung(r.end);
         let fest: f64 = takte[r.clone()].iter().map(|t| t.fest).sum::<f64>()
-            + takte[r.clone()].iter().skip(1).map(|t| t.wechsel).sum::<f64>();
+            + takte[r.clone()].iter().skip(1).map(|t| t.wechsel).sum::<f64>() + ankuendigung;
         let dehnbar: f64 = takte[r.clone()].iter().map(|t| t.dehnbar).sum();
         let natuerlich = kopf + fest + dehnbar;
         let letzte = z + 1 == zeilen.len();
@@ -1062,7 +1070,8 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
             if takt.zu { x += ZU_BREITE; }
             takt.x_ende = x;
         }
-        zeilen_breite.push(x);
+        zeilen_strich.push(x);
+        zeilen_breite.push(x + ankuendigung);
     }
     // Unsichtbare Teile: Zeile wie ihr Takt (für Bögen und Klammern).
     for t in teile.iter_mut() {
@@ -1154,6 +1163,7 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
     let mut zeilen_aus: Vec<(Ausgabe, f64)> = Vec::new(); // (Zeile, Unterkante der letzten Linie)
     for (z, r) in zeilen.iter().enumerate() {
         let ende = zeilen_breite[z];
+        let strich_x = zeilen_strich[z];
         let mut sys_aus: Vec<Ausgabe> = Vec::new();
         for s in 0..systeme {
             let mut a = Ausgabe::neu();
@@ -1166,10 +1176,13 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
                 let (g, y, bezug) = schluessel_glyphe(k);
                 a.glyphe_k(g, x, y, bezug, KLEIN);
             }
-            // Wechsel mitten in der Zeile
-            for m in r.clone().skip(1) {
+            // Wechsel mitten in der Zeile, und hinter ihrem letzten
+            // Taktstrich angekündigt der am Anfang der nächsten
+            let mut orte: Vec<(usize, f64)> = r.clone().skip(1).map(|m| (m, takte[m].x0)).collect();
+            if r.end < takte.len() { orte.push((r.end, strich_x)); }
+            for (m, x0) in orte {
                 let g = grenze(takte[m].start);
-                let mut x = takte[m].x0 + 0.4;
+                let mut x = x0 + 0.4;
                 if let Some(k) = g.tonart {
                     x += tonart_zeichnen(Some(&mut a), x, st.schluessel_an(s, takte[m].start), k, Some(st.tonart_an(takte[m].start - 1)));
                 }
@@ -1210,7 +1223,7 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
                     if n.zeile == z {
                         haltebogen(&mut a, x1, n.kopf_x(ziel) - 0.12, y, s);
                     } else {
-                        haltebogen(&mut a, x1, ende - 0.3, y, s);
+                        haltebogen(&mut a, x1, strich_x - 0.3, y, s);
                     }
                 }
             }
@@ -1231,7 +1244,7 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
             }
             // (ein Bogen über zwei Systeme fehlt -- das kann der Satz noch nicht)
             for (kette, innen) in legati.iter().filter(|(k, _)| k.iter().all(|&i| teile[i].system == s)) {
-                legato_zeichnen(&mut a, &teile, kette, *innen, z, kopf_x[z], ende);
+                legato_zeichnen(&mut a, &teile, kette, *innen, z, kopf_x[z], strich_x);
             }
             // Triolen: Klammer mit Zahl; ist die Gruppe genau ein Balken, nur
             // die Zahl am Balken.
@@ -1389,8 +1402,8 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
     for (j, &(start, x, z)) in kopf_spalten.iter().enumerate() {
         let (bis, x_bis) = match kopf_spalten.get(j + 1) {
             Some(&(s2, x2, z2)) if z2 == z => (s2, x2),
-            Some(&(s2, _, _)) => (s2, zeilen_breite[z]),
-            None => (ende_gesamt, zeilen_breite[z]),
+            Some(&(s2, _, _)) => (s2, zeilen_strich[z]),
+            None => (ende_gesamt, zeilen_strich[z]),
         };
         satz.spalten.push([start as f64 / b, bis as f64 / b, x + dx, x_bis + dx, versatz[z] - 1.0, versatz[z] + zeilen_aus[z].1 + 1.0]);
     }
@@ -2137,7 +2150,33 @@ mod tests {
         assert!(striche.iter().any(|&x| x < x3), "{:?} {}", striche, x3);
         // Am Anfang einer neuen Zeile steht die geltende Tonart im Kopf.
         let z = setzen(&stueck("key=D d4/1 | key=Eb e4/1 | f/1"), 14.0);
-        assert_eq!(codes(&z, gl::BE.code), 3 + 3); // Wechsel + Kopf der dritten Zeile
+        assert_eq!(codes(&z, gl::VIOLINSCHLUESSEL.code), 3);
+        // angekündigt am Ende der ersten Zeile + Kopf der zweiten und dritten
+        assert_eq!(codes(&z, gl::BE.code), 3 + 3 + 3);
+    }
+
+    #[test]
+    fn wechsel_am_zeilenende_angekuendigt() {
+        let z = setzen(&stueck("key=D d4/1 | time=3/4 key=Bb f4/2. |"), 14.0);
+        assert_eq!(codes(&z, gl::VIOLINSCHLUESSEL.code), 2);
+        let text: Vec<char> = z.glyphen.iter().filter(|g| g[4] == 1.0).map(|g| char::from_u32(g[0] as u32).unwrap()).collect();
+        assert_eq!(text, vec!['4', '4', '3', '4', '3', '4']);
+        // am Ende der ersten Zeile: Fis und Cis aufgelöst, B und Es; im Kopf der zweiten B und Es
+        assert_eq!(codes(&z, gl::AUFLOESUNG.code), 2);
+        assert_eq!(codes(&z, gl::BE.code), 2 + 2);
+        // hinter dem letzten Taktstrich der ersten Zeile, die Linien laufen bis dahin weiter
+        let y_zeile2 = z.glyphen.iter().filter(|g| g[0] as u32 == gl::VIOLINSCHLUESSEL.code).map(|g| g[2]).fold(f64::MIN, f64::max);
+        let strich = z.linien.iter().filter(|l| l[4] == TAKTSTRICH && l[0] == l[2] && l[1] < y_zeile2 - 3.0)
+            .map(|l| l[0]).fold(f64::MIN, f64::max);
+        let aufl: Vec<f64> = z.glyphen.iter().filter(|g| g[0] as u32 == gl::AUFLOESUNG.code).map(|g| g[1]).collect();
+        assert!(aufl.iter().all(|&x| x > strich), "{:?} {}", aufl, strich);
+        let drei = z.glyphen.iter().find(|g| g[4] == 1.0 && g[0] as u32 == '3' as u32).unwrap()[1];
+        assert!(drei > strich);
+        let linie = z.linien.iter().filter(|l| l[4] == LINIE && l[1] == l[3] && l[1] < y_zeile2 - 3.0).map(|l| l[2]).fold(f64::MIN, f64::max);
+        assert!(linie > drei + 1.0, "{} {}", linie, drei);
+        // ohne Wechsel keine Ankündigung: die Linien enden am Schlussstrich
+        let z = setzen(&stueck("key=D d4/1 | e4/1 | f/1"), 14.0);
+        assert_eq!(codes(&z, gl::KREUZ.code), 2 * 3);
     }
 
     #[test]
