@@ -93,6 +93,8 @@ MKDIR("pakete/gtk/gtk3/bin")
 cargoBauen(GTK_QUELLE, "gtk", CWD$() + "/pakete/gtk/" + pl)
 COPYFILE(PAKET_JSON, "pakete/gtk/paket.json")
 WRITEALL("pakete/gtk/gtk3/bin/marke.txt", "x")
+' Ein Ordner in DHRT_GTK_PATH hiesse: nur dort suchen.
+SETENV("DHRT_GTK_PATH", "")
 dlStarten(["run", "main.dh"])
 PRINT dlCode; " "; TRIM$(dlAus)
 dlStarten(["--export", CWD$() + "/main.dh", CWD$() + "/dist"])

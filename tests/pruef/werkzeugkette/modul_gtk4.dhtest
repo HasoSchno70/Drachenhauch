@@ -205,6 +205,8 @@ MKDIR("pakete/gtk4/gtk4/bin")
 cargoBauen(GTK4_QUELLE, "gtk4", CWD$() + "/pakete/gtk4/" + pl)
 COPYFILE(PAKET_JSON, "pakete/gtk4/paket.json")
 WRITEALL("pakete/gtk4/gtk4/bin/marke.txt", "x")
+' Ein Ordner in DHRT_GTK4_PATH hiesse: nur dort suchen.
+SETENV("DHRT_GTK4_PATH", "")
 dlStarten(["run", "main.dh"])
 PRINT dlCode; " "; TRIM$(dlAus)
 dlStarten(["--export", CWD$() + "/main.dh", CWD$() + "/dist"])
