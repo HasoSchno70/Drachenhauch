@@ -96,7 +96,10 @@ impl Figur {
     }
 
     /// Der Rest des Weges ab der Figur.
+    /// Lage und die Ecken, die noch kommen; leer, wenn die Figur keinen
+    /// Weg geht (ruht, angekommen, unerreichbar, flieht geradeaus).
     pub fn restweg(&self) -> Vec<P> {
+        if self.zustand != Zustand::Unterwegs || self.weg_i >= self.weg.len() { return Vec::new(); }
         let mut v = vec![self.pos];
         if self.weg_i < self.weg.len() { v.extend_from_slice(&self.weg[self.weg_i..]); }
         v

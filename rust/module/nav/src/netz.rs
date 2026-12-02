@@ -85,6 +85,11 @@ pub struct Netz {
     /// Begehbare Dreiecke und ihre aufsummierten Flaechen (Zufallspunkt).
     pub frei_liste: Vec<usize>,
     pub frei_summe: Vec<f64>,
+    /// Je Ecke die begehbaren Dreiecke um sie herum.
+    pub faecher: Vec<Vec<usize>>,
+    /// Liegt die Ecke am Rand der begehbaren Flaeche? Nur dort knickt ein
+    /// kuerzester Weg ab.
+    pub am_rand: Vec<bool>,
     raster: Raster,
 }
 
@@ -114,6 +119,16 @@ impl Netz {
     }
 
     pub fn begehbar(&self, q: P) -> bool { self.finden(q).is_some() }
+
+    /// Alle begehbaren Dreiecke, in denen q liegt (auf einer Kante zwei,
+    /// auf einer Ecke ihr ganzer Faecher), aufsteigend.
+    pub fn alle_mit(&self, q: P) -> Vec<usize> {
+        if self.frei_liste.is_empty() { return Vec::new(); }
+        let mut v: Vec<usize> = self.raster.bei(q).iter().map(|&t| t as usize).filter(|&t| self.enthaelt(t, q)).collect();
+        v.sort_unstable();
+        v.dedup();
+        v
+    }
 
     /// Der naechste begehbare Punkt (q selbst, wenn begehbar).
     pub fn naechster(&self, q: P) -> Option<P> {
@@ -309,7 +324,18 @@ impl Welt {
             s += geo::orient(ecken[d[0]], ecken[d[1]], ecken[d[2]]).abs() * 0.5;
             frei_summe.push(s);
         }
-        let mut netz = Netz { ecken, dreiecke, nachbarn, rand, frei_liste, frei_summe, raster: Raster::default() };
+        let mut faecher = vec![Vec::new(); ecken.len()];
+        let mut am_rand = vec![false; ecken.len()];
+        for &t in &frei_liste {
+            for k in 0..3 {
+                faecher[dreiecke[t][k]].push(t);
+                if nachbarn[t][k].is_none() {
+                    am_rand[dreiecke[t][k]] = true;
+                    am_rand[dreiecke[t][(k + 1) % 3]] = true;
+                }
+            }
+        }
+        let mut netz = Netz { ecken, dreiecke, nachbarn, rand, frei_liste, frei_summe, faecher, am_rand, raster: Raster::default() };
         let pkt: Vec<P> = netz.frei_liste.iter().flat_map(|&t| [netz.eck(t, 0), netz.eck(t, 1), netz.eck(t, 2)]).collect();
         let (lo, hi) = if pkt.is_empty() { (P::default(), p(1.0, 1.0)) } else { geo::rahmen(&pkt) };
         let mut raster = Raster::neu(lo, hi, netz.frei_liste.len());
