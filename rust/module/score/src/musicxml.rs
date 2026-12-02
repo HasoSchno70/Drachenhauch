@@ -241,7 +241,7 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
                 }
                 "forward" => {
                     cursor += roh(el, teilung)?;
-                    let Some(v) = stimme_aus(&mut st, &mut namen, el) else { continue };
+                    let Some((v, _)) = stimme_aus(&mut st, &mut namen, el, cursor - roh(el, teilung)?, &im_takt) else { continue };
                     let d = ticks(zahl_lesen(el, "duration", nr)?, teilung, nr, None)?;
                     aufholen(&mut st, v, takt_anfang + im_takt[v]);
                     st.stimme = v;
@@ -253,7 +253,7 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
                     if let (Some(g), None) = (el.kind("grace"), el.kind("cue")) {
                         // Eine Vorschlagsnote: wartet auf die nächste Note der Stimme.
                         if !akkord { letzte = None; }
-                        let Some(v) = stimme_aus(&mut st, &mut namen, el) else { continue };
+                        let Some((v, _)) = stimme_aus(&mut st, &mut namen, el, cursor, &im_takt) else { continue };
                         let Some(k) = kopf_lesen(el, nr)? else { continue };
                         let k = Kopf { ton: k.ton, bogen: false };
                         match gnaden[v].last_mut() {
@@ -267,8 +267,9 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
                         continue;
                     }
                     let fremd = el.kind("cue").is_some();
-                    let v = if fremd { None } else { stimme_aus(&mut st, &mut namen, el) };
-                    let Some(v) = v else {
+                    // (bei <chord/> stehen das Lesen und die Stimme schon hinter der Note davor)
+                    let v = if fremd { None } else { stimme_aus(&mut st, &mut namen, el, cursor, &im_takt) };
+                    let Some((v, kreuz)) = v else {
                         if !akkord { letzte = None; }
                         // eine Stichnote braucht Zeit, eine Gnadennote nicht
                         if !akkord && el.kind("grace").is_none() { cursor += roh(el, teilung).unwrap_or(0); }
@@ -301,6 +302,7 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
                         }
                         None => { st.hinzu(vec![], d); gnaden[v].clear(); }
                     }
+                    if let Some(e) = st.stimmen[v].last_mut() { e.kreuz = kreuz; }
                     notationen_lesen(&mut st, el, v, &mut legato);
                     // Triolen: eine Gruppe beginnt mit <tuplet type="start">
                     // oder mit der ersten Note eines anderen Verhältnisses;
@@ -365,12 +367,27 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
 
 /// Die Stimme eines `<note>`/`<forward>`: das System aus `<staff>`, die
 /// Stimme darin nach ihrem Namen (in der Reihenfolge des Auftretens);
-/// mehr als vier Systeme oder Stimmen: keine.
-fn stimme_aus(st: &mut Stueck, namen: &mut [Vec<String>], el: &Knoten) -> Option<usize> {
+/// mehr als vier Systeme oder Stimmen: keine. Eine Stimme gleichen Namens
+/// in einem anderen System, die gerade bis `cursor` reicht (und die eigene
+/// nicht), schreibt hier ins andere System (`Some(System)` -- ein Balken
+/// über zwei Systeme).
+fn stimme_aus(st: &mut Stueck, namen: &mut [Vec<String>], el: &Knoten, cursor: i64, im_takt: &[i64]) -> Option<(usize, Option<usize>)> {
     let sys = el.text_von("staff").and_then(|s| s.parse::<usize>().ok()).unwrap_or(1);
     if !(1..=MAX_SYSTEME).contains(&sys) { return None; }
-    let n = &mut namen[sys - 1];
     let name = el.text_von("voice").unwrap_or("1");
+    let reicht = |s: usize, i: usize| im_takt[s * MAX_STIMMEN + i] == cursor;
+    let heim = namen[sys - 1].iter().position(|x| x == name);
+    if !heim.is_some_and(|i| reicht(sys - 1, i)) {
+        for s2 in (0..MAX_SYSTEME).filter(|&s2| s2 != sys - 1) {
+            if let Some(i) = namen[s2].iter().position(|x| x == name) {
+                if reicht(s2, i) {
+                    while st.schluessel.len() < sys { st.schluessel.push(Schluessel::Violin); }
+                    return Some((s2 * MAX_STIMMEN + i, Some(sys - 1)));
+                }
+            }
+        }
+    }
+    let n = &mut namen[sys - 1];
     let i = match n.iter().position(|x| x == name) {
         Some(i) => i,
         None => {
@@ -380,7 +397,7 @@ fn stimme_aus(st: &mut Stueck, namen: &mut [Vec<String>], el: &Knoten) -> Option
         }
     };
     while st.schluessel.len() < sys { st.schluessel.push(Schluessel::Violin); }
-    Some((sys - 1) * MAX_STIMMEN + i)
+    Some(((sys - 1) * MAX_STIMMEN + i, None))
 }
 
 /// Eine Stimme, die bis `bis` noch nichts hat, mit unsichtbaren Pausen
@@ -822,8 +839,8 @@ pub fn schreiben(st: &Stueck) -> String {
                 x.push_str(&format!("      <backup>\n        <duration>{}</duration>\n      </backup>\n", takt.laenge));
             }
             erste = false;
-            let system = (systeme > 1).then_some(v / MAX_STIMMEN + 1);
             for (j, &k) in im_takt.iter().enumerate() {
+                let system = (systeme > 1).then_some(teile[k].system + 1);
                 for (w, &(s, _, sl)) in mitten.iter().enumerate() {
                     if traeger[w] == Some(k) { x.push_str(&format!("      <attributes>\n{}      </attributes>\n", clef_xml(s, sl, systeme))); }
                 }
@@ -1063,6 +1080,27 @@ mod tests {
         let z = lesen(&x, 0).unwrap();
         assert_eq!(z.text(), s.text());
         assert_eq!(z.ereignisse(), s.ereignisse());
+    }
+
+    #[test]
+    fn balken_ueber_zwei_systeme_ueber_musicxml() {
+        let s = stueck("time=2/4 c5/8 cross=2 c3 e3 cross=1 g4 | c5/2 | staff=2 clef=bass R | c3/2 |");
+        let x = schreiben(&s);
+        assert!(x.contains("<voice>1</voice>\n        <type>eighth</type>\n        <staff>2</staff>"), "{}", x);
+        let z = lesen(&x, 0).unwrap();
+        assert_eq!(z.stimmen, s.stimmen);
+        assert_eq!(z.text(), s.text());
+        // wie MuseScore: Stimme 1 in System 2, eigene Stimme 5 dort nach <backup>
+        let fremd = r#"<score-partwise><part id="P1"><measure number="1"><attributes><divisions>2</divisions><time><beats>2</beats><beat-type>4</beat-type></time><staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef></attributes>
+<note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><staff>1</staff></note>
+<note><pitch><step>C</step><octave>3</octave></pitch><duration>1</duration><voice>1</voice><type>eighth</type><staff>2</staff></note>
+<note><pitch><step>E</step><octave>3</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><staff>2</staff></note>
+<backup><duration>4</duration></backup>
+<note><rest/><duration>4</duration><voice>5</voice><staff>2</staff></note>
+</measure></part></score-partwise>"#;
+        let z = lesen(fremd, 0).unwrap();
+        assert_eq!(z.stimmen[0].iter().map(|e| e.kreuz).collect::<Vec<_>>(), vec![None, Some(1), Some(1)]);
+        assert_eq!(z.stimmen[4].len(), 1);
     }
 
     #[test]

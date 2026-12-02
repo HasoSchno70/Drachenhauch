@@ -107,12 +107,15 @@ pub struct Element {
     pub legato_zu: bool,
     /// Vorschlagsnoten davor (nur an Noten und Akkorden).
     pub vorschlaege: Vec<Vorschlag>,
+    /// Steht im anderen System (ab 0), nicht im eigenen der Stimme
+    /// (`cross=2`) -- für Balken über zwei Systeme.
+    pub kreuz: Option<usize>,
 }
 
 impl Element {
     pub fn neu(koepfe: Vec<Kopf>, dauer: i64) -> Element {
         Element { koepfe, dauer, staerke: None, tuole: None, unsichtbar: false, artikel: 0, legato_auf: false, legato_zu: false,
-                  vorschlaege: Vec::new() }
+                  vorschlaege: Vec::new(), kreuz: None }
     }
     /// Die geschriebene Dauer (Notenwert): in einer Triole länger als die
     /// klingende.
@@ -186,6 +189,8 @@ pub struct Stueck {
     legato: Vec<bool>,
     /// Eine offene Gruppe `{grace`: durchgestrichen, die Noten, die Dauer davor.
     vorschlag: Option<(bool, Vec<Vorschlag>, i64)>,
+    /// Je Stimme: in welches andere System sie gerade schreibt (`cross=`).
+    kreuz: Vec<Option<usize>>,
     /// Eine geschlossene Gruppe, die auf ihre Note wartet: Stimme, Noten.
     wartend: Option<(usize, Vec<Vorschlag>)>,
 }
@@ -334,7 +339,7 @@ impl Stueck {
         Stueck {
             zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), tempo: 120.0,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
-            akkord: None, tuole: None, gruppen: 0, legato: vec![], vorschlag: None, wartend: None,
+            akkord: None, tuole: None, gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
         }
     }
 
@@ -444,6 +449,21 @@ impl Stueck {
         Ok(())
     }
 
+    /// Die nächsten Noten der Stimme stehen im System `n` (ab 1); das eigene
+    /// System kehrt zurück. Ein neues System bekommt den Violinschlüssel.
+    pub fn kreuz_waehlen(&mut self, n: i64) -> Ergebnis<()> {
+        if !(1..=MAX_SYSTEME as i64).contains(&n) {
+            return Err(format!("cross={} -- erwartet 1 bis {}", n, MAX_SYSTEME));
+        }
+        if self.vorschlag.is_some() { return Err("cross= in einem Vorschlag -- erst '}'".into()); }
+        let s = n as usize - 1;
+        while self.schluessel.len() <= s { self.schluessel.push(Schluessel::Violin); }
+        let v = self.stimme;
+        while self.kreuz.len() <= v { self.kreuz.push(None); }
+        self.kreuz[v] = if s == self.system() { None } else { Some(s) };
+        Ok(())
+    }
+
     // ------------------------------------------------------------ Schreibweise
 
     /// Ein MIDI-Ton als geschriebener: die Stufen der Tonart (am Ende der
@@ -478,6 +498,7 @@ impl Stueck {
         koepfe.dedup_by_key(|k| k.ton.midi());
         let mut e = Element::neu(koepfe, dauer);
         e.staerke = self.staerke.take();
+        e.kreuz = self.kreuz.get(self.stimme).copied().flatten();
         self.stimmen[self.stimme].push(e);
     }
 
@@ -753,6 +774,10 @@ impl Stueck {
             let n: i64 = v.parse().map_err(|_| format!("voice={} -- erwartet 1 bis {}", v, MAX_STIMMEN))?;
             return self.stimme_waehlen(n);
         }
+        if let Some(v) = w.strip_prefix("cross=") {
+            let n: i64 = v.parse().map_err(|_| format!("cross={} -- erwartet 1 bis {}", v, MAX_SYSTEME))?;
+            return self.kreuz_waehlen(n);
+        }
         if let Some(v) = w.strip_prefix("staff=") {
             let n: i64 = v.parse().map_err(|_| format!("staff={} -- erwartet 1 bis {}", v, MAX_SYSTEME))?;
             return self.system_waehlen(n);
@@ -978,7 +1003,7 @@ impl Stueck {
             for v in volle {
                 if mehrere { t.push_str(&format!("\nvoice={}", v % MAX_STIMMEN + 1)); }
                 let w: Vec<(i64, Schluessel)> = wechsel.iter().filter(|w| w.0 == v).map(|w| (w.1, w.2)).collect();
-                t.push_str(&self.stimme_text(&self.stimmen[v], v == laengste, &w));
+                t.push_str(&self.stimme_text(v, v == laengste, &w));
             }
         }
         t.push('\n');
@@ -1021,7 +1046,9 @@ impl Stueck {
         aus
     }
 
-    fn stimme_text(&self, elemente: &[Element], marken: bool, schluessel: &[(i64, Schluessel)]) -> String {
+    fn stimme_text(&self, v: usize, marken: bool, schluessel: &[(i64, Schluessel)]) -> String {
+        let elemente: &[Element] = &self.stimmen[v];
+        let mut kreuz: Option<usize> = None;
         let mut t = String::new();
         let mut pos = 0;
         let mut zeile = String::new();
@@ -1040,6 +1067,10 @@ impl Stueck {
         for (i, e) in elemente.iter().enumerate() {
             let gruppe = |e: &Element| e.tuole.map(|t| t.gruppe);
             if pos > 0 { schl(pos, &mut zeile); }
+            if !e.unsichtbar && e.kreuz != kreuz {
+                kreuz = e.kreuz;
+                zeile.push_str(&format!(" cross={}", kreuz.unwrap_or(v / MAX_STIMMEN) + 1));
+            }
             if let Some(s) = e.staerke {
                 let n = STAERKEN.iter().find(|(_, v)| *v == s).map(|(n, _)| *n).unwrap_or("mf");
                 zeile.push_str(&format!(" !{}", n));
@@ -1718,6 +1749,27 @@ mod tests {
         let s = stueck("{3 c4/8 {grace d/16} e f} g/4 r/2");
         assert_eq!(s.stimmen[0][1].vorschlaege.len(), 1);
         assert_eq!(s.stimmen[0][1].dauer, PPQ / 3);
+    }
+
+    #[test]
+    fn noten_im_anderen_system() {
+        let s = stueck("time=2/4 c5/8 cross=2 c3 e3 cross=1 g4 | c5/2 | staff=2 clef=bass R | c3/2 |");
+        let e = &s.stimmen[0];
+        assert_eq!(e.iter().map(|e| e.kreuz).collect::<Vec<_>>(), vec![None, Some(1), Some(1), None, None]);
+        assert_eq!(s.systeme(), 2);
+        assert_eq!(s.schluessel[1], Schluessel::Bass);
+        // im Klang bleibt es die Stimme 1
+        assert!(s.ereignisse().iter().take(4).all(|e| e[4] == 0.0));
+        let t = s.text();
+        assert!(t.contains("c5/8 cross=2 c3/8 e3/8 cross=1 g4/8 |"), "{}", t);
+        let mut z = Stueck::neu();
+        z.lesen(&t).unwrap();
+        assert_eq!(z.stimmen, s.stimmen);
+        // cross= mit dem eigenen System kehrt zurueck; auch ueber SCORE_ADD hinweg
+        let mut s = stueck("c5/4 cross=2 c3/4");
+        s.lesen("d3/4 cross=1 e5/4").unwrap();
+        assert_eq!(s.stimmen[0].iter().map(|e| e.kreuz).collect::<Vec<_>>(), vec![None, Some(1), Some(1), None]);
+        assert!(Stueck::neu().lesen("cross=5").unwrap_err().contains("1 bis 4"));
     }
 
     #[test]

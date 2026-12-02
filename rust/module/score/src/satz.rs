@@ -188,6 +188,9 @@ pub(crate) struct Teil {
     mehr: bool,
     hals_oben: bool,
     gruppe: Option<usize>,
+    /// In einer Balkengruppe über zwei Systeme (Hals und Balken zeichnet
+    /// erst die Zeile, wenn die Systeme liegen).
+    kreuz: bool,
     /// Linke Kante der Köpfe auf der gewohnten Seite des Halses.
     x: f64,
     /// Nach rechts gerückt, weil eine andere Stimme zu nah ist.
@@ -208,7 +211,7 @@ impl Teil {
         Teil { start, dauer, wert, punkte, koepfe, staerke: None, ganztakt, stimme, system: stimme / MAX_STIMMEN, takt: 0,
                im_takt: 0, tuole: e.tuole, unsichtbar: e.unsichtbar, naechster: None, element: None, artikel: 0,
                legato_auf: false, legato_zu: false, vorschlaege: vec![], mehr: false, hals_oben: false, gruppe: None, x: 0.0, verschub: 0.0,
-               pause_dy: 0.0, zeile: 0, hals_ende: 0.0, vz_breiten: vec![] }
+               pause_dy: 0.0, zeile: 0, hals_ende: 0.0, vz_breiten: vec![], kreuz: false }
     }
     pub fn pause(&self) -> bool { self.koepfe.is_empty() }
     fn sichtbar(&self) -> bool { !self.unsichtbar }
@@ -306,6 +309,8 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
     let basis = if v < st.stimmen.len() { st.erste_nr(v) } else { 0 };
     for (ei, e) in elemente.iter().enumerate() {
         let element = (ei < eigene.len()).then_some(basis + ei);
+        // Das System, in dem das Element steht (`cross=`: ein anderes).
+        let sys = e.kreuz.unwrap_or(v / MAX_STIMMEN);
         let mut rest = e.dauer;
         let mut erstes = true;
         while rest > 0 {
@@ -316,11 +321,12 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
                 t.takt = takt.nr as usize;
                 t.im_takt = t.start - takt.start;
                 t.element = element;
+                t.system = sys;
                 if erstes {
                     t.staerke = e.staerke;
                     t.artikel = e.artikel;
                     t.legato_auf = e.legato_auf;
-                    let unten = st.schluessel_an(v / MAX_STIMMEN, t.start).unten();
+                    let unten = st.schluessel_an(sys, t.start).unten();
                     t.vorschlaege = e.vorschlaege.iter().map(|g| {
                         let (wert, punkte, _) = zerlegen(g.wert)[0];
                         let koepfe = g.koepfe.iter().map(|kp| TKopf {
@@ -349,7 +355,7 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
             for (k, (w, punkte, d)) in werte.into_iter().enumerate() {
                 let letztes = rest == 0 && k + 1 == n;
                 // Die Lage nach dem Schlüssel, der zu Beginn des Teils gilt.
-                let unten = st.schluessel_an(v / MAX_STIMMEN, pos).unten();
+                let unten = st.schluessel_an(sys, pos).unten();
                 let tk = e.koepfe.iter().map(|kp| TKopf {
                     ton: kp.ton, bogen: !letztes || kp.bogen, fortsetzung: false, vorzeichen: None,
                     p: kp.ton.diatonisch() - unten, versetzt: false, vz_spalte: 0,
@@ -525,6 +531,16 @@ fn balken_gruppen(st: &Stueck, teile: &mut [Teil]) -> Vec<Vec<usize>> {
         for &i in g {
             teile[i].gruppe = Some(k);
             teile[i].hals_oben = oben;
+        }
+    }
+    // Eine Gruppe über zwei Systeme: oben die Hälse nach unten, unten nach
+    // oben, der Balken dazwischen.
+    for g in &gruppen {
+        let oberstes = g.iter().map(|&i| teile[i].system).min().unwrap();
+        if g.iter().all(|&i| teile[i].system == oberstes) { continue; }
+        for &i in g {
+            teile[i].hals_oben = teile[i].system != oberstes;
+            teile[i].kreuz = true;
         }
     }
     for t in teile.iter_mut() { versetzen(t); }
@@ -1040,6 +1056,7 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
     let mut balken_linien: Vec<(f64, f64, f64)> = Vec::new(); // (x0, y0, Steigung)
     for t in teile.iter_mut() { if t.hat_hals() { t.hals_ende = hals_ende(t); } }
     for g in &gruppen {
+        if teile[g[0]].kreuz { balken_linien.push((0.0, 0.0, 0.0)); continue; }
         let oben = teile[g[0]].hals_oben;
         let mehr = teile[g[0]].mehr;
         let xs: Vec<f64> = g.iter().map(|&i| teile[i].hals_x()).collect();
@@ -1141,7 +1158,10 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
                 }
             }
             for (gi, g) in gruppen.iter().enumerate() {
-                if teile[g[0]].zeile == z && teile[g[0]].system == s { balken_zeichnen(&mut a, &teile, g, balken_linien[gi]); }
+                if teile[g[0]].zeile == z && teile[g[0]].system == s && !teile[g[0]].kreuz {
+                    let r = if teile[g[0]].hals_oben { 1.0 } else { -1.0 };
+                    balken_zeichnen(&mut a, &teile, g, balken_linien[gi], r);
+                }
             }
             // Haltebögen je Kopf, auch über das Zeilenende.
             for &k in &im_system {
@@ -1151,6 +1171,8 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
                 for (i, kp) in t.koepfe.iter().enumerate() {
                     if !kp.bogen { continue; }
                     let Some(ziel) = n.koepfe.iter().find(|q| q.ton.midi() == kp.ton.midi()) else { continue };
+                    // ein Bogen in ein anderes System: das kann der Satz nicht
+                    if n.system != t.system { continue; }
                     let s = bogen_richtung(t, i);
                     let y = y_von(kp.p) + s * bogen_abstand(t);
                     let x1 = bogen_x(t, kp);
@@ -1169,18 +1191,21 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
                 for (i, kp) in t.koepfe.iter().enumerate() {
                     if !kp.bogen { continue; }
                     let Some(ziel) = n.koepfe.iter().find(|q| q.ton.midi() == kp.ton.midi()) else { continue };
+                    // ein Bogen in ein anderes System: das kann der Satz nicht
+                    if n.system != t.system { continue; }
                     let s = bogen_richtung(t, i);
                     let xz = n.kopf_x(ziel);
                     haltebogen(&mut a, (xz - 2.0).max(kopf_x[z] - 0.5), xz - 0.12, y_von(ziel.p) + s * bogen_abstand(t), s);
                 }
             }
-            for kette in legati.iter().filter(|k| teile[k[0]].system == s) {
+            // (ein Bogen über zwei Systeme fehlt -- das kann der Satz noch nicht)
+            for kette in legati.iter().filter(|k| k.iter().all(|&i| teile[i].system == s)) {
                 legato_zeichnen(&mut a, &teile, kette, z, kopf_x[z], ende);
             }
             // Triolen: Klammer mit Zahl; ist die Gruppe genau ein Balken, nur
             // die Zahl am Balken.
             for (tu, v) in &tuolen {
-                if teile[v[0]].zeile != z || teile[v[0]].system != s { continue; }
+                if teile[v[0]].zeile != z || v.iter().any(|&i| teile[i].system != s) { continue; }
                 tuole_zeichnen(&mut a, &teile, tu, v, &gruppen);
             }
             // Dynamik unter dem System, unter allem anderen (das f reicht
@@ -1242,6 +1267,10 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
             }
         }
         // Klammer vor mehreren Systemen: zwei geschweift, mehr gerade.
+        // Balken über zwei Systeme: jetzt, wo die Systeme liegen.
+        for g in gruppen.iter().filter(|g| teile[g[0]].kreuz && teile[g[0]].zeile == z) {
+            kreuz_balken(&mut a, &teile, g, &lagen);
+        }
         if systeme == 2 {
             geschweifte_klammer(&mut a, -0.35, 0.0, unten_linie);
         } else if systeme > 2 {
@@ -1507,7 +1536,7 @@ fn teil_zeichnen(a: &mut Ausgabe, t: &Teil) {
             }
         }
     }
-    if !t.hat_hals() { return; }
+    if !t.hat_hals() || t.kreuz { return; }
     let hx = t.hals_x();
     let ende = t.hals_ende;
     a.linie(hx, t.y_fern(), hx, ende, HALS);
@@ -1574,9 +1603,27 @@ fn vorschlaege_zeichnen(a: &mut Ausgabe, t: &Teil) {
     }
 }
 
-fn balken_zeichnen(a: &mut Ausgabe, teile: &[Teil], g: &[usize], (x0, c, k): (f64, f64, f64)) {
-    let oben = teile[g[0]].hals_oben;
-    let s = if oben { 1.0 } else { -1.0 };
+/// Eine Balkengruppe über zwei Systeme in der Zeile (`lagen`: die Oberkante
+/// jedes Systems): der Balken waagerecht in der Mitte zwischen den Köpfen
+/// oben und unten, die Hälse bis zu ihm.
+fn kreuz_balken(a: &mut Ausgabe, teile: &[Teil], g: &[usize], lagen: &[f64]) {
+    let y = |t: &Teil, p: i32| lagen[t.system] + y_von(p);
+    let oben = g.iter().filter(|&&i| !teile[i].hals_oben).map(|&i| y(&teile[i], teile[i].p_unten()) + 0.5).fold(f64::MIN, f64::max);
+    let unten = g.iter().filter(|&&i| teile[i].hals_oben).map(|&i| y(&teile[i], teile[i].p_oben()) - 0.5).fold(f64::MAX, f64::min);
+    let stufen = g.iter().map(|&i| teile[i].balken()).max().unwrap();
+    let dicke = BALKEN + (stufen - 1) as f64 * BALKEN_ABSTAND;
+    let c = (oben + unten) / 2.0 - dicke / 2.0;
+    for &i in g {
+        let t = &teile[i];
+        let fern = if t.hals_oben { y(t, t.p_unten()) } else { y(t, t.p_oben()) };
+        a.linie(t.hals_x(), fern, t.hals_x(), if t.hals_oben { c } else { c + dicke }, HALS);
+    }
+    balken_zeichnen(a, teile, g, (teile[g[0]].hals_x(), c, 0.0), 1.0);
+}
+
+/// Die Balken einer Gruppe: die erste Lage auf der Linie `c + k (x - x0)`,
+/// weitere zur Seite `s` hin (+1 nach unten).
+fn balken_zeichnen(a: &mut Ausgabe, teile: &[Teil], g: &[usize], (x0, c, k): (f64, f64, f64), s: f64) {
     let bei = |x: f64| c + k * (x - x0);
     let band = |a: &mut Ausgabe, xa: f64, xb: f64, stufe: i32| {
         let o1 = s * (stufe - 1) as f64 * BALKEN_ABSTAND;
@@ -2075,6 +2122,31 @@ mod tests {
         let z = setzen(&stueck("{grace f#5/16} f#5/4 r/4 r/2"), 80.0);
         let kreuze: Vec<f64> = z.glyphen.iter().filter(|q| q[0] as u32 == gl::KREUZ.code).map(|q| q[3]).collect();
         assert_eq!(kreuze, vec![GROESSE * VK]);
+    }
+
+    #[test]
+    fn balken_ueber_zwei_systeme() {
+        let s = stueck("time=2/4 c5/8 cross=2 c3 e3 cross=1 g4 | c5/2 | staff=2 clef=bass R | c3/2 |");
+        let t = gesetzt(&s.text());
+        let gruppe: Vec<&Teil> = t.iter().filter(|t| t.stimme == 0 && t.takt == 0).collect();
+        assert_eq!(gruppe.iter().map(|t| t.system).collect::<Vec<_>>(), vec![0, 1, 1, 0]);
+        // je Schlag eine Gruppe, beide ueber zwei Systeme
+        assert!(gruppe.iter().all(|t| t.kreuz));
+        assert!(gruppe[0].gruppe == gruppe[1].gruppe && gruppe[2].gruppe == gruppe[3].gruppe && gruppe[0].gruppe != gruppe[2].gruppe);
+        assert_eq!(gruppe.iter().map(|t| t.hals_oben).collect::<Vec<_>>(), vec![false, true, true, false]);
+        let z = setzen(&s, 60.0);
+        let linien: Vec<f64> = z.linien.iter().filter(|l| l[4] == LINIE).step_by(5).map(|l| l[1]).collect();
+        let (unten1, oben2) = (linien[0] + 4.0, linien[1]);
+        // die Balken (je ein Viereck) liegen zwischen den Systemen
+        assert_eq!(z.dreiecke.len(), 4 + 64); // + die geschweifte Klammer
+        let balken: Vec<f64> = z.dreiecke.iter().filter(|d| d[0] > KLAMMER_BREITE).flat_map(|d| [d[1], d[3], d[5]]).collect();
+        assert!(balken.iter().all(|&y| y > unten1 && y < oben2), "{:?} {} {}", balken, unten1, oben2);
+        // vier Haelse, die bis an den Balken reichen
+        let ym = balken.iter().sum::<f64>() / balken.len() as f64;
+        let haelse = z.linien.iter().filter(|l| l[4] == HALS && l[0] == l[2] && (l[1] - ym).abs().min((l[3] - ym).abs()) < 0.6).count();
+        assert_eq!(haelse, 4);
+        // c3 steht im Bassschluessel im zweiten System: ohne Hilfslinie
+        assert_eq!(z.linien.iter().filter(|l| l[4] == HILFSLINIE && l[1] == l[3]).count(), 0);
     }
 
     #[test]
