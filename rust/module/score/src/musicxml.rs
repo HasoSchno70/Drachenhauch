@@ -188,6 +188,30 @@ pub fn stimmen(text: &str) -> Ergebnis<Vec<String>> {
     }).collect())
 }
 
+/// Text für XML: `&`, `<`, `>` und `"` maskiert.
+fn xml_text(t: &str) -> String {
+    t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// Titel (`<work-title>`, sonst `<movement-title>`), Untertitel (ein
+/// `<credit>` der Art `subtitle`), Komponist und Dichter (`<creator>`).
+fn angaben_lesen(st: &mut Stueck, w: &Knoten) {
+    let titel = w.kind("work").and_then(|k| k.text_von("work-title")).filter(|t| !t.is_empty())
+        .or_else(|| w.text_von("movement-title"));
+    if let Some(t) = titel { st.angaben[0] = t.to_string(); }
+    for c in w.alle("credit") {
+        if c.text_von("credit-type") == Some("subtitle") {
+            if let Some(t) = c.text_von("credit-words") { st.angaben[1] = t.to_string(); }
+        }
+    }
+    if let Some(id) = w.kind("identification") {
+        for c in id.alle("creator") {
+            let i = match c.attr("type") { Some("composer") => 2, Some("lyricist") | Some("poet") => 3, _ => continue };
+            if st.angaben[i].is_empty() { st.angaben[i] = c.text.trim().to_string(); }
+        }
+    }
+}
+
 /// Ein Stück aus MusicXML: der Teil `teil` (ab 0).
 pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
     let w = parsen(text)?;
@@ -200,6 +224,7 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
     if teile.is_empty() { return Err("MusicXML ohne <part>".into()); }
     let part = teile.get(teil).ok_or_else(|| format!("MusicXML hat {} Teile (part), keinen mit der Nummer {}", teile.len(), teil))?;
     let mut st = Stueck::neu();
+    angaben_lesen(&mut st, &w);
     let mut teilung = 1.0f64;
     let alle_stimmen = MAX_STIMMEN * MAX_SYSTEME;
     // Je System die Namen der Stimmen in der Reihenfolge ihres Auftretens.
@@ -856,7 +881,18 @@ pub fn schreiben(st: &Stueck) -> String {
     x.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n");
     x.push_str("<!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\">\n");
     x.push_str("<score-partwise version=\"4.0\">\n");
-    x.push_str("  <identification>\n    <encoding>\n      <software>Drachenhauch score</software>\n    </encoding>\n  </identification>\n");
+    let [titel, unter, komponist, dichter] = &st.angaben;
+    if !titel.is_empty() {
+        x.push_str(&format!("  <work>\n    <work-title>{}</work-title>\n  </work>\n", xml_text(titel)));
+    }
+    x.push_str("  <identification>\n");
+    for (art, wer) in [("composer", komponist), ("lyricist", dichter)] {
+        if !wer.is_empty() { x.push_str(&format!("    <creator type=\"{}\">{}</creator>\n", art, xml_text(wer))); }
+    }
+    x.push_str("    <encoding>\n      <software>Drachenhauch score</software>\n    </encoding>\n  </identification>\n");
+    if !unter.is_empty() {
+        x.push_str(&format!("  <credit page=\"1\">\n    <credit-type>subtitle</credit-type>\n    <credit-words>{}</credit-words>\n  </credit>\n", xml_text(unter)));
+    }
     x.push_str("  <part-list>\n    <score-part id=\"P1\">\n      <part-name>Musik</part-name>\n    </score-part>\n  </part-list>\n");
     x.push_str("  <part id=\"P1\">\n");
     let stimmen = teile.iter().map(|t| t.stimme).max().unwrap_or(0) + 1;
@@ -981,6 +1017,13 @@ mod tests {
 
     #[test]
     fn rundweg_ueber_musicxml() {
+        // Titel, Untertitel, Komponist und Dichter gehen mit
+        let t = stueck("title=\"Alle <meine> & Entchen\" subtitle=\"Kinderlied\" composer=\"Volksweise\" lyricist=\"Unbekannt\" c4/1");
+        let x = schreiben(&t);
+        assert!(x.contains("<work-title>Alle &lt;meine&gt; &amp; Entchen</work-title>"));
+        assert!(x.contains("<creator type=\"composer\">Volksweise</creator>"));
+        assert_eq!(lesen(&x, 0).unwrap().angaben, t.angaben);
+
         // Ohne Noten ueber den Taktstrich: derselbe Notentext zurueck.
         let s = stueck("time=3/4 key=Bb clef=bass tempo=84 !p bb2/4 <d3 f3 bb3>/4. c3/8 | <c3~ e g>/2 c3/4 | R | en3/8 r/8 R |");
         let x = schreiben(&s);

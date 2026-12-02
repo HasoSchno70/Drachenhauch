@@ -118,12 +118,16 @@ SUB blattZeichnen(ox AS FLOAT, oy AS FLOAT)
             ' Ein Musikzeichen: (x, y) ist der Punkt, an den TEXT die Zeile setzt.
             SETFONT(noten, INT(glyphen[k + 3] * SP + 0.5))
             TEXT(INT(ox + glyphen[k + 1] * SP + 0.5), INT(oy + glyphen[k + 2] * SP + 0.5), CHR$(INT(glyphen[k])), TINTE)
-        ELSEIF glyphen[k + 4] = 2 THEN
-            ' Ein Wort (D.C. al Fine): rechtsbuendig, (x, y) auf der Grundlinie.
+        ELSEIF glyphen[k + 4] >= 2 THEN
+            ' Ein Wort (Titel, D.C. al Fine): (x, y) auf der Grundlinie, x ist
+            ' sein rechtes Ende (2), seine Mitte (3) oder sein Anfang (4).
             DIM px AS INTEGER = INT(glyphen[k + 3] * SP + 0.5)
             DIM wort AS STRING = woerter[INT(glyphen[k])]
             SETFONT(worte, px)
-            TEXT(INT(ox + glyphen[k + 1] * SP - TEXT_WIDTH(wort) + 0.5), INT(oy + glyphen[k + 2] * SP - FONT_BASELINE(worte, px) + 0.5), wort, TINTE)
+            DIM wx AS FLOAT = ox + glyphen[k + 1] * SP
+            IF glyphen[k + 4] = 2 THEN wx = wx - TEXT_WIDTH(wort)
+            IF glyphen[k + 4] = 3 THEN wx = wx - TEXT_WIDTH(wort) / 2.0
+            TEXT(INT(wx + 0.5), INT(oy + glyphen[k + 2] * SP - FONT_BASELINE(worte, px) + 0.5), wort, TINTE)
         ELSE
             textZeichen(INT(glyphen[k]), ox + glyphen[k + 1] * SP, oy + glyphen[k + 2] * SP, glyphen[k + 3] * SP)
         END IF

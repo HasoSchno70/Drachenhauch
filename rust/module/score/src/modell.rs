@@ -153,6 +153,9 @@ pub enum Sprung { DaCapo, DalSegno }
 
 /// Höchstens so viele Stimmen auf einem System und so viele Systeme.
 pub const MAX_STIMMEN: usize = 4;
+
+/// Die Angaben über dem Stück, wie der Notentext sie nennt.
+pub const ANGABEN: [&str; 4] = ["title", "subtitle", "composer", "lyricist"];
 /// Die Wörter für Sprünge: Segno, Coda, Zur Coda, Fine, D.C., D.S.
 pub const MARKEN: [&str; 6] = ["segno", "coda", "tocoda", "fine", "dc", "ds"];
 /// So viele Legatobögen dürfen in einer Stimme ineinander offen sein.
@@ -192,6 +195,8 @@ pub struct Stueck {
     pub stimme: usize,
     /// Was an den Taktgrenzen steht, nach dem Tick.
     pub grenzen: BTreeMap<i64, Grenze>,
+    /// Titel, Untertitel, Komponist, Dichter (Reihenfolge wie `ANGABEN`).
+    pub angaben: [String; 4],
     // Was im Notentext von Note zu Note weiter gilt.
     oktave: i32,
     dauer: i64,
@@ -310,6 +315,18 @@ fn woerter(zeile: &str) -> Vec<String> {
     let mut i = 0;
     while i < z.len() {
         let c = z[i];
+        if c == '"' {
+            // ein Text in Anführungszeichen bleibt ein Wort (samt Leerzeichen)
+            jetzt.push(c);
+            i += 1;
+            while i < z.len() && z[i] != '"' {
+                if z[i] == '\\' && i + 1 < z.len() { jetzt.push(z[i]); i += 1; }
+                jetzt.push(z[i]);
+                i += 1;
+            }
+            if i < z.len() { jetzt.push('"'); i += 1; }
+            continue;
+        }
         if c.is_whitespace() {
             if !jetzt.is_empty() { aus.push(std::mem::take(&mut jetzt)); }
         } else if c == '<' || c == '}' || c == ']' {
@@ -339,6 +356,39 @@ fn woerter(zeile: &str) -> Vec<String> {
     aus
 }
 
+/// Die Zeile bis zum Kommentar (`%`), aber nicht in Anführungszeichen.
+fn ohne_kommentar(zeile: &str) -> &str {
+    let mut in_text = false;
+    let mut vorige = ' ';
+    for (i, c) in zeile.char_indices() {
+        if c == '"' && vorige != '\\' { in_text = !in_text; }
+        if c == '%' && !in_text { return &zeile[..i]; }
+        vorige = if vorige == '\\' && c == '\\' { ' ' } else { c };
+    }
+    zeile
+}
+
+/// Ein Text in Anführungszeichen (`"..."`, darin `\"` und `\`).
+pub fn text_lesen(k: &str, v: &str) -> Ergebnis<String> {
+    let z: Vec<char> = v.chars().collect();
+    if z.len() < 2 || z[0] != '"' || z[z.len() - 1] != '"' {
+        return Err(format!("{}={} -- erwartet einen Text in Anfuehrungszeichen, etwa {}=\"...\"", k, v, k));
+    }
+    let mut aus = String::new();
+    let mut i = 1;
+    while i < z.len() - 1 {
+        if z[i] == '\\' && i + 2 < z.len() { i += 1; }
+        aus.push(z[i]);
+        i += 1;
+    }
+    Ok(aus)
+}
+
+/// Ein Text für den Notentext: in Anführungszeichen, `"` und `\` maskiert.
+pub fn text_schreiben(t: &str) -> String {
+    format!("\"{}\"", t.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
 /// Was hinter der Dauer einer Note steht: Haltebogen, Artikulation,
 /// Legatobogen.
 #[derive(Default)]
@@ -356,6 +406,7 @@ impl Stueck {
             zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), tempo: 120.0,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: None, gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
+            angaben: Default::default(),
         }
     }
 
@@ -767,8 +818,7 @@ impl Stueck {
     /// Notentext lesen und anhängen (Form in docs/intern/entwurf-modul-notensatz.md).
     pub fn lesen(&mut self, text: &str) -> Ergebnis<()> {
         for zeile in text.lines() {
-            let zeile = zeile.split('%').next().unwrap_or("");
-            for wort in woerter(zeile) {
+            for wort in woerter(ohne_kommentar(zeile)) {
                 self.wort(&wort)?;
             }
         }
@@ -1004,7 +1054,11 @@ impl Stueck {
                 let t: f64 = v.parse().map_err(|_| format!("tempo={} -- erwartet eine Zahl", v))?;
                 self.tempo_setzen(t)?;
             }
-            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, staff oder voice", k)),
+            _ if ANGABEN.contains(&k) => {
+                let i = ANGABEN.iter().position(|&a| a == k).unwrap();
+                self.angaben[i] = text_lesen(k, v)?;
+            }
+            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, staff, voice, title, subtitle, composer oder lyricist", k)),
         }
         Ok(())
     }
@@ -1044,6 +1098,9 @@ impl Stueck {
     pub fn text(&self) -> String {
         let mut t = format!("time={}/{} key={} clef={} tempo={}", self.zaehler, self.nenner,
             tonart_name(self.tonart), self.schluessel[0].name(), zahl(self.tempo));
+        for (k, a) in ANGABEN.iter().zip(&self.angaben) {
+            if !a.is_empty() { t.push_str(&format!(" {}={}", k, text_schreiben(a))); }
+        }
         let laengste = (0..self.stimmen.len()).find(|&v| self.laenge_von(v) == self.laenge()).unwrap_or(0);
         for s in 0..self.systeme() {
             if s > 0 { t.push_str(&format!("\nstaff={} clef={}", s + 1, self.schluessel[s].name())); }
@@ -1520,6 +1577,17 @@ mod tests {
 
     #[test]
     fn rundweg_als_text() {
+        // Angaben in Anfuehrungszeichen: Leerzeichen, % und maskierte Zeichen
+        let a = stueck("title=\"Alle % meine\" composer=\"Sag \\\"Hallo\\\" \\\\ du\" c4/4 % Kommentar\nsubtitle=\"Kinderlied\"");
+        assert_eq!(a.angaben[0], "Alle % meine");
+        assert_eq!(a.angaben[1], "Kinderlied");
+        assert_eq!(a.angaben[2], "Sag \"Hallo\" \\ du");
+        let b = stueck(&a.text());
+        assert_eq!(b.angaben, a.angaben);
+        assert_eq!(b.text(), a.text());
+        let mut f = Stueck::neu();
+        assert!(f.lesen("title=Alle").unwrap_err().contains("Anfuehrungszeichen"));
+
         let s = stueck("time=6/8 key=Eb clef=bass tempo=72.5 !p c3/8. d/16 e/8 f/4.~ | f/2. | eb3/4 R | <c3 e g~>/4. <g3 c4>/4. |");
         let t = s.text();
         assert!(t.starts_with("time=6/8 key=Eb clef=bass tempo=72.5\n"), "{}", t);

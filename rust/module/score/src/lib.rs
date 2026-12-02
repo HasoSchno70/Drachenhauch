@@ -304,6 +304,29 @@ fn add_rest(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// Welche Angabe (title, subtitle, composer, lyricist) gemeint ist.
+fn angabe(r: &Ruf, i: usize) -> Result<usize, Fehler> {
+    let k = r.text(i)?;
+    modell::ANGABEN.iter().position(|a| a.eq_ignore_ascii_case(k))
+        .ok_or_else(|| r.fehler(&format!("field '{}' -- erwartet title, subtitle, composer oder lyricist", k)))
+}
+
+fn set_info(r: &mut Ruf) -> Result<(), Fehler> {
+    let i = angabe(r, 1)?;
+    let t = r.text(2)?.to_string();
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    p.stueck.angaben[i] = t;
+    p.geaendert();
+    Ok(())
+}
+
+fn get_info(r: &mut Ruf) -> Result<(), Fehler> {
+    let i = angabe(r, 1)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_text(&p.stueck.angaben[i]);
+    Ok(())
+}
+
 fn text(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
     r.gib_text(&p.stueck.text());
@@ -431,6 +454,8 @@ modul!("score",
         befehl!("SCORE_STAFF_COUNT", "SCORE_STAFF_COUNT(score: SCORE) AS INTEGER", staves),
         befehl!("SCORE_ADD_REST", "SCORE_ADD_REST(score: SCORE, beats: FLOAT)", add_rest),
         befehl!("SCORE_TEXT$", "SCORE_TEXT$(score: SCORE) AS STRING", text),
+        befehl!("SCORE_SET_INFO", "SCORE_SET_INFO(score: SCORE, field: STRING, text: STRING)", set_info),
+        befehl!("SCORE_GET_INFO$", "SCORE_GET_INFO$(score: SCORE, field: STRING) AS STRING", get_info),
         befehl!("SCORE_COUNT", "SCORE_COUNT(score: SCORE) AS INTEGER", count),
         befehl!("SCORE_MEASURES", "SCORE_MEASURES(score: SCORE) AS INTEGER", measures),
         befehl!("SCORE_BEATS", "SCORE_BEATS(score: SCORE) AS FLOAT", beats),
@@ -473,13 +498,15 @@ doku!(
         ("SCORE_STAFF_COUNT", "Zahl der Systeme", "number of staves"),
         ("SCORE_ADD_REST", "eine Pause anhaengen, Dauer in Vierteln", "append a rest, duration in quarter beats"),
         ("SCORE_TEXT$", "das Stueck als Notentext", "the piece as note text"),
+        ("SCORE_SET_INFO", "eine Angabe ueber dem Stueck setzen: field title, subtitle, composer oder lyricist", "set a heading of the piece: field title, subtitle, composer or lyricist"),
+        ("SCORE_GET_INFO$", "eine Angabe ueber dem Stueck (title, subtitle, composer, lyricist), leer: keine", "a heading of the piece (title, subtitle, composer, lyricist), empty: none"),
         ("SCORE_COUNT", "Zahl der Noten, Akkorde und Pausen", "number of notes, chords and rests"),
         ("SCORE_MEASURES", "Zahl der Takte", "number of measures"),
         ("SCORE_BEATS", "Laenge in Vierteln", "length in quarter beats"),
         ("SCORE_TEMPO", "Tempo in Vierteln je Minute", "tempo in quarter beats per minute"),
         ("SCORE_LAYOUT", "setzt das Stueck auf Zeilen dieser Breite (Linienabstaende), liefert die Hoehe", "lays the piece out on lines of this width (staff spaces), returns the height"),
-        ("SCORE_GLYPHS", "je Zeichen 5 Zahlen: Code, x, y, Groesse, Schrift (0 Noten, 1 Text, 2 Wort aus SCORE_WORDS)", "5 numbers per glyph: code, x, y, size, font (0 music, 1 text, 2 word from SCORE_WORDS)"),
-        ("SCORE_WORDS", "die Woerter des Satzes (D.C. al Fine, To Coda ...); Schrift 2 in SCORE_GLYPHS zeigt mit ihrer Nummer darauf, rechtsbuendig", "the words of the layout (D.C. al Fine, To Coda ...); font 2 in SCORE_GLYPHS points to them by number, right-aligned"),
+        ("SCORE_GLYPHS", "je Zeichen 5 Zahlen: Code, x, y, Groesse, Schrift (0 Noten, 1 Text, 2 bis 4 ein Wort aus SCORE_WORDS: rechtsbuendig, mittig, linksbuendig)", "5 numbers per glyph: code, x, y, size, font (0 music, 1 text, 2 to 4 a word from SCORE_WORDS: right-aligned, centered, left-aligned)"),
+        ("SCORE_WORDS", "die Woerter des Satzes (Titel, D.C. al Fine, To Coda ...); Schrift 2 bis 4 in SCORE_GLYPHS zeigt mit ihrer Nummer darauf", "the words of the layout (title, D.C. al Fine, To Coda ...); fonts 2 to 4 in SCORE_GLYPHS point to them by number"),
         ("SCORE_LINES", "je Linie 5 Zahlen: x1, y1, x2, y2, Dicke", "5 numbers per line: x1, y1, x2, y2, thickness"),
         ("SCORE_SHAPES", "je Dreieck 6 Zahlen (Balken, Boegen, Faehnchen, Punkte)", "6 numbers per triangle (beams, ties, flags, dots)"),
         ("SCORE_CURSOR", "x, oben, unten des Spielkopfs bei diesem (gespielten) Schlag", "x, top, bottom of the playhead at this (played) beat"),
@@ -503,5 +530,6 @@ doku!(
         ("System {} -- erwartet 1 bis {}", "staff {} -- expected 1 to {}"),
         ("Ton {} -- erwartet MIDI 0 bis 127", "pitch {} -- expected MIDI 0 to 127"),
         ("Stimme {} -- erwartet 1 bis {}", "voice {} -- expected 1 to {}"),
+        ("field '{}' -- erwartet title, subtitle, composer oder lyricist", "field '{}' -- expected title, subtitle, composer or lyricist"),
         ("Taktstrich in Takt {}: der Takt hat erst {} von {} Vierteln", "bar line in measure {}: the measure has only {} of {} quarter beats"),
     ]);

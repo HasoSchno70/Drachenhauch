@@ -41,15 +41,20 @@ const AUF_BREITE: f64 = 1.3;
 const ZU_BREITE: f64 = 0.8;
 /// Schriftgröße der Wörter (D.C. al Fine …) in Linienabständen.
 const WORT: f64 = 1.5;
+/// Schriftgrößen von Titel, Untertitel und Namen (Komponist, Dichter).
+const TITEL: f64 = 3.0;
+const UNTERTITEL: f64 = 2.0;
+const NAME: f64 = 1.5;
 /// Ein Schlüsselwechsel ist so viel kleiner als der Schlüssel am Zeilenanfang.
 const KLEIN: f64 = 0.75;
 
 /// Was der Satz liefert -- die Felder gehen so, wie sie sind, ans Programm.
 #[derive(Default)]
 pub struct Satz {
-    /// Zeichen, Code, x, y, Größe, Schrift (0 Noten, 1 Text, 2 ein Wort
-    /// aus `woerter`: Code = seine Nummer, (x, y) = rechtes Ende seiner
-    /// Grundlinie, Größe = Schriftgröße).
+    /// Zeichen, Code, x, y, Größe, Schrift (0 Noten, 1 Text, 2 bis 4 ein
+    /// Wort aus `woerter`: Code = seine Nummer, (x, y) auf seiner
+    /// Grundlinie das rechte Ende (2), die Mitte (3) oder der Anfang (4),
+    /// Größe = Schriftgröße).
     pub glyphen: Vec<[f64; 5]>,
     /// Die Wörter (D.C. al Fine, To Coda …), auf die Schrift 2 zeigt.
     pub woerter: Vec<String>,
@@ -621,8 +626,11 @@ impl Ausgabe {
     }
     /// Ein Wort, rechtsbündig bis `x`, Grundlinie bei `y`, Schriftgröße
     /// `groesse` (seine Breite kennt nur das Programm).
-    fn wort(&mut self, text: &str, x: f64, y: f64, groesse: f64) {
-        self.g.push([self.w.len() as f64, x, y, groesse, 2.0]);
+    fn wort(&mut self, text: &str, x: f64, y: f64, groesse: f64) { self.wort_an(text, x, y, groesse, 2.0); }
+    /// Ein Wort, `x` ist sein rechtes Ende (2), seine Mitte (3) oder sein
+    /// Anfang (4).
+    fn wort_an(&mut self, text: &str, x: f64, y: f64, groesse: f64, schrift: f64) {
+        self.g.push([self.w.len() as f64, x, y, groesse, schrift]);
         self.w.push(text.to_string());
         self.y(y - 0.75 * groesse);
         self.y(y + 0.25 * groesse);
@@ -659,7 +667,7 @@ impl Ausgabe {
     /// Eine andere Ausgabe um (dx, dy) verschoben hinzunehmen.
     fn dazu(&mut self, a: &Ausgabe, dx: f64, dy: f64) {
         let n = self.w.len() as f64;
-        for g in &a.g { self.g.push([if g[4] == 2.0 { g[0] + n } else { g[0] }, g[1] + dx, g[2] + dy, g[3], g[4]]); }
+        for g in &a.g { self.g.push([if g[4] >= 2.0 { g[0] + n } else { g[0] }, g[1] + dx, g[2] + dy, g[3], g[4]]); }
         self.w.extend(a.w.iter().cloned());
         for l in &a.l { self.l.push([l[0] + dx, l[1] + dy, l[2] + dx, l[3] + dy, l[4]]); }
         for d in &a.d { self.d.push([d[0] + dx, d[1] + dy, d[2] + dx, d[3] + dy, d[4] + dx, d[5] + dy]); }
@@ -1427,12 +1435,22 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
         zeilen_aus.push((a, unten_linie));
     }
 
-    // Zeilen untereinander, alles um die Klammer nach rechts.
+    // Zeilen untereinander, alles um die Klammer nach rechts; darüber der
+    // Kopf mit Titel und Namen.
     let mut satz = Satz::default();
     let mut versatz = Vec::new();
     let mut y = 0.0;
+    let mut kopf_unten = None;
+    if let Some(k) = titel_zeichnen(st, breite + dx) {
+        let mut alles = Ausgabe::default();
+        alles.dazu(&k, 0.0, -k.oben);
+        satz.woerter = alles.w;
+        satz.glyphen.extend(alles.g);
+        kopf_unten = Some(k.unten - k.oben);
+        satz.hoehe = k.unten - k.oben;
+    }
     for (z, (a, _)) in zeilen_aus.iter().enumerate() {
-        y = if z == 0 { -a.oben } else {
+        y = if z == 0 { kopf_unten.map(|k| k + 2.0).unwrap_or(0.0) - a.oben } else {
             let (v, v_linie) = &zeilen_aus[z - 1];
             y + (v.unten - a.oben + 1.5).max(v_linie + ZEILEN_ABSTAND - 4.0)
         };
@@ -1459,6 +1477,29 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
         satz.spalten.push([start as f64 / b, bis as f64 / b, x + dx, x_bis + dx, versatz[z] - 1.0, versatz[z] + zeilen_aus[z].1 + 1.0]);
     }
     satz
+}
+
+/// Titel und Untertitel mittig, darunter links der Dichter und rechts der
+/// Komponist; `None` ohne Angaben.
+fn titel_zeichnen(st: &Stueck, breite: f64) -> Option<Ausgabe> {
+    let [titel, unter, komponist, dichter] = &st.angaben;
+    if st.angaben.iter().all(|a| a.is_empty()) { return None; }
+    let mut a = Ausgabe::default();
+    let mut y = 0.0;
+    for (t, g) in [(titel, TITEL), (unter, UNTERTITEL)] {
+        if t.is_empty() { continue; }
+        if y > 0.0 { y += 0.5; }
+        y += 0.75 * g;
+        a.wort_an(t, breite / 2.0, y, g, 3.0);
+        y += 0.25 * g;
+    }
+    if !komponist.is_empty() || !dichter.is_empty() {
+        if y > 0.0 { y += 0.8; }
+        y += 0.75 * NAME;
+        if !dichter.is_empty() { a.wort_an(dichter, 0.0, y, NAME, 4.0); }
+        if !komponist.is_empty() { a.wort_an(komponist, breite, y, NAME, 2.0); }
+    }
+    Some(a)
 }
 
 /// Die geschweifte Klammer vor zwei Systemen, rechte Kante bei `x`, von
@@ -1809,6 +1850,27 @@ mod tests {
 
     fn codes(s: &Satz, code: u32) -> usize {
         s.glyphen.iter().filter(|g| g[0] as u32 == code && g[4] == 0.0).count()
+    }
+
+    #[test]
+    fn titel_ueber_dem_stueck() {
+        let ohne = setzen(&stueck("c4/1"), 40.0);
+        let mit = setzen(&stueck("title=\"Lied\" subtitle=\"fuer zwei\" composer=\"K. Ponist\" lyricist=\"D. Ichter\" c4/1"), 40.0);
+        let wort = |s: &Satz, t: &str| -> [f64; 5] {
+            let i = s.woerter.iter().position(|w| w == t).unwrap();
+            *s.glyphen.iter().find(|g| g[4] >= 2.0 && g[0] as usize == i).unwrap()
+        };
+        // mittig, mittig, rechts, links -- untereinander
+        let (l, u, k, d) = (wort(&mit, "Lied"), wort(&mit, "fuer zwei"), wort(&mit, "K. Ponist"), wort(&mit, "D. Ichter"));
+        assert_eq!((l[1], l[4]), (20.0, 3.0));
+        assert_eq!((u[1], u[4]), (20.0, 3.0));
+        assert_eq!((k[1], k[4]), (40.0, 2.0));
+        assert_eq!((d[1], d[4]), (0.0, 4.0));
+        assert!(l[2] < u[2] && u[2] < k[2] && k[2] == d[2]);
+        // die erste Zeile rueckt darunter
+        let oberste = |s: &Satz| s.linien.iter().map(|l| l[1]).fold(f64::MAX, f64::min);
+        assert!(oberste(&mit) > k[2] + 1.5);
+        assert!((mit.hoehe - ohne.hoehe - (oberste(&mit) - oberste(&ohne))).abs() < 1e-9);
     }
 
     fn gesetzt(t: &str) -> Vec<Teil> {
