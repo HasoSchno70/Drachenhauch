@@ -1,0 +1,469 @@
+' Das Modul nav (rust/module/nav): Navmesh, Wege und Figuren als eigenes
+' Modul, gebaut mit cargo und geladen per IMPORT "nav". Netz aus Umriss
+' und Hindernissen (Rechteck, Kreis, Vieleck, an/aus, weg), Wege um Ecken,
+' Fragen (begehbar, naechster Punkt, Zufall, Strahl, Sicht), Figuren mit
+' Ausweichen (Gegenkurs, Hindernis-Figur, steckt, streifen, fliehen,
+' folgen), Fehler und Grabstein, Englisch, das Beispiel examples/gaststube.
+' Die Geometrie im Einzelnen pruefen die Rust-Tests in src/*.rs. Das
+' Release baut das Modul fuer alle Systeme (release.yml, Job modul_nav).
+--- langsam
+
+=== netz wege und fragen
+IMPORT "helfer.dh"
+cargoBauen(NAV_QUELLE, "nav", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "nav"
+FUNCTION z$(a AS ARRAY OF FLOAT) AS STRING
+    DIM s AS STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(a) - 1
+        IF i > 0 THEN s = s + " "
+        s = s + FORMAT$(a[i], "%.1f")
+    NEXT
+    RETURN "[" + s + "]"
+END FUNCTION
+' Ein Raum 400 x 300, eine Wand von oben bis y = 200, ein Kreis, eine
+' niedrige Kiste (blocks_sight = FALSE), Radius 10.
+DIM n AS NAV = NAV_NEW(10)
+NAV_SET_RECT(n, 0, 0, 400, 300)
+DIM wand AS INTEGER = NAV_ADD_RECT(n, 190, 0, 20, 200)
+DIM kreis AS INTEGER = NAV_ADD_CIRCLE(n, 300, 220, 20)
+DIM kiste AS INTEGER = NAV_ADD_RECT(n, 60, 120, 40, 40, FALSE)
+PRINT "hindernisse "; wand; " "; kreis; " "; kiste; " aktiv "; NAV_OBSTACLE_ACTIVE(n, wand)
+NAV_BUILD(n)
+PRINT "dreiecke "; NAV_TRIANGLE_COUNT(n) > 10; " "; LEN(NAV_TRIANGLES(n)) = NAV_TRIANGLE_COUNT(n) * 6
+' Um das Ende der Wand herum: die Ecken beruehren das Achteck.
+DIM w AS ARRAY OF FLOAT = NAV_PATH(n, 50, 50, 350, 50)
+PRINT "weg "; z$(w); " laenge "; FORMAT$(NAV_PATH_LENGTH(w), "%.2f")
+PRINT "frei "; z$(NAV_PATH(n, 20, 20, 150, 20))
+' Begehbar: nicht in der Wand, nicht naeher als 10 an ihr, nicht draussen.
+PRINT "begehbar "; NAV_IS_WALKABLE(n, 50, 50); " "; NAV_IS_WALKABLE(n, 200, 100); " "; NAV_IS_WALKABLE(n, 185, 100); " "; NAV_IS_WALKABLE(n, 175, 100); " "; NAV_IS_WALKABLE(n, 5, 150); " "; NAV_IS_WALKABLE(n, -50, 150)
+PRINT "naechster "; z$(NAV_NEAREST(n, 195, 100)); " "; z$(NAV_NEAREST(n, 50, 50))
+' Ziel in der Wand: es wird auf den naechsten begehbaren Punkt gezogen.
+PRINT "gesperrt "; z$(NAV_PATH(n, 50, 50, 200, 100)); " "; z$(NAV_PATH_TO_NEAREST(n, 50, 50, 200, 100))
+' Strahl: gehen haelt am aufgeblasenen Rand, sehen erst an der echten Wand;
+' ueber die Kiste sieht man, gehen geht nicht.
+PRINT "strahl gehen "; z$(NAV_RAYCAST(n, 50, 100, 350, 100)); " sehen "; z$(NAV_RAYCAST(n, 50, 100, 350, 100, "sight"))
+PRINT "sicht "; NAV_LINE_OF_SIGHT(n, 30, 140, 150, 140); " "; z$(NAV_RAYCAST(n, 30, 140, 150, 140)); " "; NAV_LINE_OF_SIGHT(n, 50, 100, 350, 100); " "; NAV_LINE_OF_SIGHT(n, 50, 250, 350, 250)
+' Zufallspunkte: begehbar, im Kreis, mit festem Keim jedes Mal gleich.
+NAV_SET_SEED(n, 42)
+DIM p1 AS ARRAY OF FLOAT = NAV_RANDOM_POINT(n)
+DIM p2 AS ARRAY OF FLOAT = NAV_RANDOM_POINT(n, 100, 250, 30)
+NAV_SET_SEED(n, 42)
+DIM gut AS BOOLEAN = TRUE
+DIM i AS INTEGER
+DIM q AS ARRAY OF FLOAT = NAV_RANDOM_POINT(n)
+IF q[0] <> p1[0] OR q[1] <> p1[1] THEN gut = FALSE
+FOR i = 1 TO 200
+    DIM r AS ARRAY OF FLOAT = NAV_RANDOM_POINT(n, 100, 250, 30)
+    IF NOT NAV_IS_WALKABLE(n, r[0], r[1]) THEN gut = FALSE
+    IF (r[0] - 100) ^ 2 + (r[1] - 250) ^ 2 > 30.001 ^ 2 THEN gut = FALSE
+NEXT
+PRINT "zufall "; gut; " "; NAV_IS_WALKABLE(n, p1[0], p1[1]); " "; LEN(p2)
+' Die Wand aus: der Weg geht gerade; wieder an, wieder herum; weg damit.
+NAV_SET_OBSTACLE_ACTIVE(n, wand, FALSE)
+PRINT "ohne wand "; z$(NAV_PATH(n, 50, 50, 350, 50)); " "; NAV_OBSTACLE_ACTIVE(n, wand)
+NAV_SET_OBSTACLE_ACTIVE(n, wand, TRUE)
+PRINT "mit wand "; LEN(NAV_PATH(n, 50, 50, 350, 50)) / 2
+NAV_REMOVE_OBSTACLE(n, wand)
+PRINT "entfernt "; z$(NAV_PATH(n, 50, 50, 350, 50))
+' Ein konkaves Vieleck (U, offen nach oben): hinein geht es nur von oben.
+DIM u AS INTEGER = NAV_ADD_OBSTACLE(n, [150.0, 60.0, 170.0, 60.0, 170.0, 120.0, 230.0, 120.0, 230.0, 60.0, 250.0, 60.0, 250.0, 140.0, 150.0, 140.0])
+DIM wu AS ARRAY OF FLOAT = NAV_PATH(n, 200, 200, 200, 95)
+PRINT "u "; u; " "; LEN(wu) / 2; " "; FORMAT$(NAV_PATH_LENGTH(wu), "%.1f"); " "; NAV_IS_WALKABLE(n, 200, 95)
+' Eine Tuer: ein Durchgang, der schmaler ist als der Durchmesser, ist zu.
+DIM t AS NAV = NAV_NEW(10)
+NAV_SET_BOUNDS(t, [0.0, 0.0, 200.0, 0.0, 200.0, 100.0, 0.0, 100.0])
+NAV_ADD_RECT(t, 95, 0, 10, 40)
+NAV_ADD_RECT(t, 95, 55, 10, 45)
+PRINT "schmal "; z$(NAV_PATH(t, 20, 50, 180, 50)); " "; z$(NAV_PATH_TO_NEAREST(t, 20, 50, 180, 50))
+' Ohne Umriss: ein Feld, so weit man will.
+DIM o AS NAV = NAV_NEW()
+NAV_ADD_CIRCLE(o, 0, 0, 10)
+PRINT "offen "; z$(NAV_PATH(o, -100, 0, 100, 0)); " "; NAV_IS_WALKABLE(o, 50000, 50000)
+NAV_FREE(o)
+NAV_FREE(o)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST NAV_QUELLE = "{sammlung}/../../../rust/module/nav/Cargo.toml"
+--- erwartet
+0
+hindernisse 1 2 3 aktiv TRUE
+dreiecke TRUE TRUE
+weg [50.0 50.0 110.0 115.9 180.0 204.1 185.9 210.0 214.1 210.0 220.0 204.1 350.0 50.0] laenge 448.26
+frei [20.0 20.0 150.0 20.0]
+begehbar TRUE FALSE FALSE TRUE FALSE FALSE
+naechster [180.0 100.0] [50.0 50.0]
+gesperrt [50.0 50.0 110.0 115.9 180.0 204.1 185.9 210.0 214.1 210.0 220.0 204.1 220.0 100.0] [50.0 50.0 110.0 115.9 180.0 204.1 185.9 210.0 214.1 210.0 220.0 204.1 220.0 100.0]
+strahl gehen [180.0 100.0] sehen [190.0 100.0]
+sicht TRUE [50.0 140.0] FALSE TRUE
+zufall TRUE TRUE 2
+ohne wand [50.0 50.0 350.0 50.0] FALSE
+mit wand 7.0
+entfernt [50.0 50.0 350.0 50.0]
+u 4 8.0 259.1 TRUE
+schmal [] [20.0 50.0 88.4 47.5]
+offen [-100.0 0.0 -2.0 10.0 2.0 10.0 100.0 0.0] TRUE
+
+=== figuren weichen aus und kommen an
+IMPORT "helfer.dh"
+cargoBauen(NAV_QUELLE, "nav", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "nav"
+FUNCTION f$(x AS FLOAT) AS STRING
+    RETURN FORMAT$(x, "%.1f")
+END FUNCTION
+FUNCTION abstand(n AS NAV, a AS INTEGER, b AS INTEGER) AS FLOAT
+    RETURN SQR((NAV_AGENT_X(n, a) - NAV_AGENT_X(n, b)) ^ 2 + (NAV_AGENT_Y(n, a) - NAV_AGENT_Y(n, b)) ^ 2)
+END FUNCTION
+' Ein Flur 600 x 200 mit einem Pfeiler in der Mitte.
+DIM n AS NAV = NAV_NEW(10)
+NAV_SET_RECT(n, 0, 0, 600, 200)
+NAV_ADD_CIRCLE(n, 300, 100, 30)
+DIM a AS INTEGER = NAV_AGENT_ADD(n, 50, 30, 10, 100)
+DIM b AS INTEGER = NAV_AGENT_ADD(n, 550, 30, 10, 100)
+PRINT "figuren "; a; " "; b; " "; NAV_AGENT_COUNT(n); " "; JOIN$(NAV_AGENT_IDS(n), ","); " "; NAV_AGENT_STATE$(n, a)
+' Auf Gegenkurs auf derselben Geraden ueber dem Pfeiler: sie beruehren sich
+' nie und kommen an.
+NAV_AGENT_SET_TARGET(n, a, 550, 30)
+NAV_AGENT_SET_TARGET(n, b, 50, 30)
+NAV_UPDATE(n, 0)
+PRINT "los "; NAV_AGENT_STATE$(n, a); " weg "; LEN(NAV_AGENT_PATH(n, a))
+DIM naechst AS FLOAT = 1000
+DIM t AS INTEGER
+DIM ankunft AS FLOAT = -1
+FOR t = 1 TO 900
+    NAV_UPDATE(n, 1 / 60)
+    naechst = MIN(naechst, abstand(n, a, b))
+    IF ankunft < 0 AND NAV_AGENT_STATE$(n, a) = "arrived" AND NAV_AGENT_STATE$(n, b) = "arrived" THEN ankunft = t / 60
+NEXT
+PRINT "gegenkurs "; naechst >= 19.99; " "; ankunft > 5 AND ankunft < 9; " "; NAV_AGENT_STATE$(n, a); " "; NAV_AGENT_STATE$(n, b)
+PRINT "lage "; f$(NAV_AGENT_X(n, a)); " "; f$(NAV_AGENT_Y(n, a)); " "; f$(NAV_AGENT_X(n, b)); " "; f$(NAV_AGENT_Y(n, b)); " tempo "; f$(NAV_AGENT_VELOCITY(n, a)[0]); " "; LEN(NAV_AGENT_PATH(n, a))
+' Blickwinkel: 0 nach rechts, 90 nach unten (wie DRAW_IMAGE).
+NAV_AGENT_SET_TARGET(n, a, 550, 180)
+NAV_UPDATE(n, 0.1)
+PRINT "winkel "; f$(NAV_AGENT_ANGLE(n, a)); " "; f$(NAV_AGENT_ANGLE(n, b))
+NAV_AGENT_STOP(n, a)
+NAV_UPDATE(n, 0.1)
+PRINT "halt "; NAV_AGENT_STATE$(n, a); " "; f$(NAV_AGENT_VELOCITY(n, a)[0]); " "; LEN(NAV_AGENT_PATH(n, a))
+' Ein Ziel hinter einer geschlossenen Wand: unreachable.
+DIM w AS INTEGER = NAV_ADD_RECT(n, 400, 0, 20, 200)
+NAV_AGENT_SET_POS(n, a, 350, 30)
+NAV_AGENT_SET_TARGET(n, a, 550, 30)
+NAV_UPDATE(n, 0.1)
+PRINT "zu "; NAV_AGENT_STATE$(n, a); " "; f$(NAV_AGENT_X(n, a)); " "; f$(NAV_AGENT_Y(n, a))
+NAV_REMOVE_OBSTACLE(n, w)
+NAV_AGENT_SET_TARGET(n, a, 550, 30)
+NAV_UPDATE(n, 0.1)
+PRINT "auf "; NAV_AGENT_STATE$(n, a)
+' Hindernis-Figur: b steht im Weg, a geht aussen herum und schiebt nicht.
+NAV_AGENT_SET_POS(n, a, 100, 160)
+NAV_AGENT_SET_POS(n, b, 200, 160)
+NAV_AGENT_SET_MODE(n, b, "obstacle")
+NAV_AGENT_SET_TARGET(n, a, 300, 160)
+naechst = 1000
+FOR t = 1 TO 300
+    NAV_UPDATE(n, 1 / 60)
+    naechst = MIN(naechst, abstand(n, a, b))
+NEXT
+PRINT "hindernis "; NAV_AGENT_STATE$(n, a); " "; naechst >= 19.9; " "; f$(NAV_AGENT_X(n, b)); " "; f$(NAV_AGENT_Y(n, b))
+' Steckt fest: das Ziel ist die Stelle der Hindernis-Figur.
+NAV_AGENT_SET_TARGET(n, a, 200, 160)
+FOR t = 1 TO 300
+    NAV_UPDATE(n, 1 / 60)
+NEXT
+PRINT "steckt "; NAV_AGENT_STATE$(n, a)
+NAV_AGENT_SET_MODE(n, b, "move")
+' Streifen: bleibt im Kreis und bewegt sich.
+NAV_AGENT_WANDER(n, a, 100, 100, 60)
+DIM drin AS BOOLEAN = TRUE
+DIM weg AS FLOAT = 0
+DIM vx AS FLOAT = NAV_AGENT_X(n, a)
+DIM vy AS FLOAT = NAV_AGENT_Y(n, a)
+FOR t = 1 TO 1200
+    NAV_UPDATE(n, 1 / 60)
+    weg = weg + SQR((NAV_AGENT_X(n, a) - vx) ^ 2 + (NAV_AGENT_Y(n, a) - vy) ^ 2)
+    vx = NAV_AGENT_X(n, a)
+    vy = NAV_AGENT_Y(n, a)
+    IF t > 300 AND (vx - 100) ^ 2 + (vy - 100) ^ 2 > 61 ^ 2 THEN drin = FALSE
+NEXT
+PRINT "streifen "; drin; " "; weg > 800; " "; NAV_AGENT_STATE$(n, a)
+' Fliehen: bis 150 weg vom Punkt, dann idle.
+NAV_AGENT_SET_POS(n, b, 120, 100)
+NAV_AGENT_FLEE(n, b, 100, 100, 150)
+FOR t = 1 TO 600
+    NAV_UPDATE(n, 1 / 60)
+NEXT
+PRINT "fliehen "; NAV_AGENT_STATE$(n, b); " "; SQR((NAV_AGENT_X(n, b) - 100) ^ 2 + (NAV_AGENT_Y(n, b) - 100) ^ 2) >= 149
+' Folgen: c folgt b auf Abstand 40, b geht ans andere Ende.
+DIM c AS INTEGER = NAV_AGENT_ADD(n, 30, 30, 8, 140)
+NAV_AGENT_FOLLOW(n, c, b, 40)
+NAV_AGENT_SET_TARGET(n, b, 560, 40)
+DIM nah AS BOOLEAN = TRUE
+FOR t = 1 TO 900
+    NAV_UPDATE(n, 1 / 60)
+    IF t > 420 AND abstand(n, b, c) > 75 THEN nah = FALSE
+NEXT
+PRINT "folgen "; nah; " "; abstand(n, b, c) < 60; " "; abstand(n, b, c) >= 17.9; " "; NAV_AGENT_STATE$(n, b)
+' Tempo: doppelt so schnell = halbe Zeit.
+NAV_AGENT_SET_SPEED(n, c, 50)
+NAV_AGENT_SET_POS(n, c, 420, 180)
+NAV_AGENT_SET_TARGET(n, c, 520, 180)
+NAV_UPDATE(n, 0.5)
+PRINT "tempo "; f$(NAV_AGENT_X(n, c))
+' Wegnehmen; wer c folgt, steht danach still.
+NAV_AGENT_FOLLOW(n, a, c, 30)
+NAV_AGENT_REMOVE(n, c)
+NAV_UPDATE(n, 0.1)
+PRINT "weg "; NAV_AGENT_COUNT(n); " "; JOIN$(NAV_AGENT_IDS(n), ","); " "; NAV_AGENT_STATE$(n, a); " "; LEN(NAV_AGENT_POSITIONS(n))
+' Gleiche Eingaben, gleiche Lagen: alles noch einmal von vorn.
+FUNCTION lauf() AS STRING
+    DIM m AS NAV = NAV_NEW(8)
+    NAV_SET_RECT(m, 0, 0, 300, 300)
+    NAV_SET_SEED(m, 5)
+    DIM i AS INTEGER
+    FOR i = 0 TO 19
+        DIM k AS INTEGER = NAV_AGENT_ADD(m, 20 + (i MOD 5) * 20, 20 + (i \ 5) * 20, 7, 80)
+        NAV_AGENT_SET_TARGET(m, k, 280 - (i MOD 5) * 20, 280 - (i \ 5) * 20)
+    NEXT
+    FOR i = 1 TO 240
+        NAV_UPDATE(m, 1 / 60)
+    NEXT
+    DIM p AS ARRAY OF FLOAT = NAV_AGENT_POSITIONS(m)
+    DIM s AS STRING
+    FOR i = 0 TO LEN(p) - 1
+        s = s + STR$(p[i]) + ","
+    NEXT
+    NAV_FREE(m)
+    RETURN s
+END FUNCTION
+PRINT "gleich "; lauf() = lauf()
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST NAV_QUELLE = "{sammlung}/../../../rust/module/nav/Cargo.toml"
+--- erwartet
+0
+figuren 1 2 2 1,2 idle
+los moving weg 4
+gegenkurs TRUE TRUE arrived arrived
+lage 547.5 30.1 52.5 29.9 tempo 0.0 0
+winkel 89.1 177.8
+halt idle 0.0 0
+zu unreachable 350.0 30.0
+auf moving
+hindernis arrived TRUE 200.0 160.0
+steckt stuck
+streifen TRUE TRUE moving
+fliehen arrived TRUE
+folgen TRUE TRUE TRUE arrived
+tempo 445.0
+weg 2 1,2 idle 6
+gleich TRUE
+
+=== fehler und grabstein
+IMPORT "helfer.dh"
+cargoBauen(NAV_QUELLE, "nav", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "nav"
+DIM n AS NAV = NAV_NEW(5)
+NAV_SET_RECT(n, 0, 0, 100, 100)
+DIM a AS INTEGER = NAV_AGENT_ADD(n, 50, 50, 5, 10)
+SUB versuch(nr AS INTEGER)
+    TRY
+        SELECT CASE nr
+        CASE 1
+            DIM m AS NAV = NAV_NEW(-1)
+        CASE 2
+            NAV_SET_BOUNDS(n, [0.0, 0.0, 1.0, 1.0])
+        CASE 3
+            NAV_SET_BOUNDS(n, [0.0, 0.0, 1.0, 1.0, 2.0])
+        CASE 4
+            NAV_ADD_OBSTACLE(n, [0.0, 0.0, 1.0, 1.0, 2.0, 2.0])
+        CASE 5
+            NAV_ADD_OBSTACLE(n, [0.0, 0.0, 20.0, 10.0, 20.0, 0.0, 0.0, 20.0])
+        CASE 6
+            NAV_ADD_OBSTACLE(n, ["a", "b", "c", "d", "e", "f"])
+        CASE 7
+            NAV_ADD_RECT(n, 10, 10, 0, 5)
+        CASE 8
+            NAV_ADD_CIRCLE(n, 10, 10, 0)
+        CASE 9
+            PRINT NAV_IS_WALKABLE(n, 1e10, 0)
+        CASE 10
+            PRINT NAV_AGENT_X(n, 99)
+        CASE 11
+            NAV_REMOVE_OBSTACLE(n, 99)
+        CASE 12
+            PRINT LEN(NAV_RAYCAST(n, 1, 1, 9, 9, "fliegen"))
+        CASE 13
+            NAV_AGENT_SET_MODE(n, a, "fliegen")
+        CASE 14
+            NAV_AGENT_FOLLOW(n, a, a, 10)
+        CASE 15
+            NAV_AGENT_FOLLOW(n, a, 7, 10)
+        CASE 16
+            NAV_UPDATE(n, -1)
+        CASE 17
+            PRINT NAV_AGENT_ADD(n, 10, 10, 5, -2)
+        CASE 18
+            NAV_AGENT_REMOVE(n, 99)
+        CASE 19
+            NAV_SET_OBSTACLE_ACTIVE(n, 0, FALSE)
+        END SELECT
+        PRINT nr; " kein Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+END SUB
+DIM i AS INTEGER
+FOR i = 1 TO 19
+    versuch(i)
+NEXT
+' Nach einem Fehler ist nichts halb geaendert.
+PRINT NAV_AGENT_COUNT(n); " "; NAV_IS_WALKABLE(n, 50, 50); " "; NAV_AGENT_STATE$(n, a)
+' Freigeben ist still, auch doppelt; danach ist das Handle ein Fehler.
+NAV_FREE(n)
+NAV_FREE(n)
+TRY
+    PRINT LEN(NAV_PATH(n, 1, 1, 9, 9))
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST NAV_QUELLE = "{sammlung}/../../../rust/module/nav/Cargo.toml"
+--- erwartet
+0
+NAV_NEW: radius muss eine Zahl >= 0 sein, nicht -1
+NAV_SET_BOUNDS: ein Vieleck braucht mindestens 3 Punkte, nicht 2
+NAV_SET_BOUNDS: die Punkteliste braucht eine gerade Zahl von Werten (x, y, ...), nicht 5
+NAV_ADD_OBSTACLE: das Vieleck hat keine Flaeche
+NAV_ADD_OBSTACLE: das Vieleck schneidet sich selbst
+NAV_ADD_OBSTACLE: Element 0 der Punkteliste ist keine Zahl
+NAV_ADD_RECT: w und h muessen > 0 sein, nicht 0 und 5
+NAV_ADD_CIRCLE: r muss > 0 sein, nicht 0
+NAV_IS_WALKABLE: Koordinaten muessen endlich sein und hoechstens 1e9 betragen, nicht 10000000000
+NAV_AGENT_X: keine Figur 99 in diesem NAV
+NAV_REMOVE_OBSTACLE: kein Hindernis 99 in diesem NAV
+NAV_RAYCAST: mode ist walk oder sight, nicht 'fliegen'
+NAV_AGENT_SET_MODE: mode ist move, steer oder obstacle, nicht 'fliegen'
+NAV_AGENT_FOLLOW: eine Figur folgt nicht sich selbst
+NAV_AGENT_FOLLOW: keine Figur 7 in diesem NAV
+NAV_UPDATE: dt muss eine Zahl >= 0 sein, nicht -1
+NAV_AGENT_ADD: speed muss eine Zahl >= 0 sein, nicht -2
+NAV_AGENT_REMOVE: keine Figur 99 in diesem NAV
+NAV_SET_OBSTACLE_ACTIVE: kein Hindernis 0 in diesem NAV
+1 TRUE idle
+NAV_PATH: das NAV-Handle 0 wurde mit NAV_FREE freigegeben
+
+=== das modul meldet sich auf englisch
+' Die englischen Vorlagen kommen aus doku! (dh_modul_doku): unter
+' DHRT_LANG=en uebersetzt die Laufzeit die Meldung beim Ausgeben.
+IMPORT "helfer.dh"
+cargoBauen(NAV_QUELLE, "nav", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT INSTR(dlErr, "NAV_ADD_CIRCLE: r must be > 0, not 0") >= 0
+PRINT INSTR(dlErr, "muss") < 0
+--- datei main.dh
+IMPORT "nav"
+DIM n AS NAV = NAV_NEW()
+NAV_ADD_CIRCLE(n, 10, 10, 0)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST NAV_QUELLE = "{sammlung}/../../../rust/module/nav/Cargo.toml"
+--- umgebung
+DHRT_LANG=en
+--- erwartet
+2
+TRUE
+TRUE
+
+=== das beispiel gaststube besteht --check
+' examples/gaststube braucht das Modul; der Lauf ueber alle Beispiele
+' (dhrt_check.dhtest) uebergeht es darum, hier wird es mit dem frisch
+' gebauten geprueft.
+IMPORT "helfer.dh"
+COPYFILE(BEISPIEL, "main.dh")
+cargoBauen(NAV_QUELLE, "nav", CWD$())
+dlStarten(["--check", "main.dh"])
+PRINT dlCode
+PRINT dlAus;
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST NAV_QUELLE = "{sammlung}/../../../rust/module/nav/Cargo.toml"
+CONST BEISPIEL = "{sammlung}/../../../examples/gaststube/main.dh"
+--- erwartet
+0
+[]
+
+=== das beispiel gaststube laeuft eine halbe minute
+' 30 Sekunden in festen Schritten von 1/60 s: Gaeste kommen, setzen sich,
+' werden bedient und gehen; niemand steckt fest. Dann geht die Kuechentuer
+' zu, und der Weg in die Kueche nimmt den unteren Durchgang. Danach laeuft
+' die Hauptschleife, das Bild zeigt Raum, geschlossene Tuer, Kueche und
+' Tische. Das Modul liegt in lib/ (DHRT_PATH), von --- vorher.
+DIM k AS INTEGER
+FOR k = 1 TO 1800
+    schritt(1 / 60)
+NEXT
+DIM steckt AS INTEGER = 0
+DIM id AS INTEGER
+FOR EACH id IN NAV_AGENT_IDS(n)
+    IF NAV_AGENT_STATE$(n, id) = "stuck" THEN steckt = steckt + 1
+NEXT
+PRINT "gaeste "; gekommen; " bedient "; bedient; " gegangen "; gegangen; " figuren "; NAV_AGENT_COUNT(n); " steckt "; steckt
+DIM w AS ARRAY OF FLOAT = NAV_PATH(n, 600, 240, 800, 240)
+PRINT "tuer auf "; LEN(w) / 2; " "; FORMAT$(NAV_PATH_LENGTH(w), "%.1f")
+NAV_SET_OBSTACLE_ACTIVE(n, tuer, TRUE)
+w = NAV_PATH(n, 600, 240, 800, 240)
+DIM tief AS FLOAT = 0
+DIM i AS INTEGER
+FOR i = 1 TO LEN(w) - 1 STEP 2
+    tief = MAX(tief, w[i])
+NEXT
+PRINT "tuer zu "; LEN(w) / 2; " "; FORMAT$(NAV_PATH_LENGTH(w), "%.1f"); " unten "; tief > 460
+NAV_AGENT_SET_TARGET(n, wirt, 30, 30)
+--- programm ../../../examples/gaststube/main.dh nach SETFPS(60)
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("lib")
+cargoBauen(NAV_QUELLE, "nav", PATHJOIN(CWD$(), "lib"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST NAV_QUELLE = "{sammlung}/../../../rust/module/nav/Cargo.toml"
+--- umgebung
+DHRT_PATH={fall}/lib
+--- erwartet
+gaeste 9 bedient 6 gegangen 4 figuren 9 steckt 0
+tuer auf 4.0 204.5
+tuer zu 9.0 524.9 unten TRUE
+--- bild
+groesse 900 560
+60 510 #B0865C +-20
+10 100 #463830 +-20
+708 280 #966032 +-20
+708 500 #B0865C +-20
+800 300 #C4C8CC +-20
+600 58 #6E4628 +-20
+810 65 #5A5A60 +-20
+150 170 #845632 +-20
+600 290 #786E64 +-20

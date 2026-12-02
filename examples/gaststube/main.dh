@@ -1,0 +1,349 @@
+' Gaststube -- das eigene Modul nav (rust/module/nav): ein Gastraum mit
+' Tischen, Theke, Saeule und einer Kueche hinter einer Wand. Gaeste kommen
+' herein, suchen sich einen freien Platz, werden bedient und gehen wieder;
+' drei Kellner laufen zwischen Kueche und Tischen. Das Modul sucht die
+' Wege, laesst die Figuren einander ausweichen und haelt sie von Waenden
+' fern; dieses Programm entscheidet nur, wer wohin will.
+'
+'   Klick          der Wirt (gelb) geht dorthin
+'   T              die Kuechentuer zu / auf (die Wege biegen sich sofort um)
+'   N              Netz und Wege zeigen
+'   Leertaste      anhalten / weiter
+'
+' Das Modul holt `dhrt paket hole` (paket.json neben dieser Datei).
+
+IMPORT "nav"
+
+CONST BREITE AS INTEGER = 900
+CONST HOEHE AS INTEGER = 560
+CONST RADIUS AS FLOAT = 10
+CONST TISCH_R AS FLOAT = 26
+CONST EINGANG_X AS FLOAT = 40
+CONST EINGANG_Y AS FLOAT = 290
+CONST KUECHE_X AS FLOAT = 800
+CONST KUECHE_Y AS FLOAT = 170
+CONST MAX_GAESTE AS INTEGER = 9
+
+DIM boden AS INTEGER = RGB(176, 134, 92)
+DIM dielen AS INTEGER = RGB(160, 120, 80)
+DIM fliesen AS INTEGER = RGB(196, 200, 204)
+DIM wand AS INTEGER = RGB(70, 56, 48)
+DIM holz AS INTEGER = RGB(110, 70, 40)
+DIM tuerfarbe AS INTEGER = RGB(150, 96, 50)
+DIM schrift AS INTEGER = RGB(240, 236, 226)
+DIM netzfarbe AS INTEGER = RGBA(40, 160, 255, 90)
+DIM wegfarbe AS INTEGER = RGBA(255, 255, 255, 140)
+
+DIM n AS NAV
+DIM tuer AS INTEGER
+DIM tischX AS ARRAY OF FLOAT = [150.0, 300.0, 450.0, 150.0, 300.0, 450.0]
+DIM tischY AS ARRAY OF FLOAT = [170.0, 170.0, 170.0, 400.0, 400.0, 400.0]
+' Je Tisch zwei Plaetze, links und rechts; wer dort sitzt (0 = frei).
+DIM platz AS ARRAY OF INTEGER
+
+CLASS Gast
+    DIM id AS INTEGER
+    DIM platz AS INTEGER
+    ' kommt, sitzt, geht
+    DIM phase AS STRING
+    DIM bedient AS BOOLEAN
+    DIM bis AS FLOAT
+END CLASS
+
+CLASS Kellner
+    DIM id AS INTEGER
+    ' holt, wartet, bringt
+    DIM phase AS STRING
+    DIM fuer AS INTEGER
+    DIM bis AS FLOAT
+END CLASS
+
+DIM gaeste AS ARRAY OF Gast
+DIM kellner AS ARRAY OF Kellner
+DIM wirt AS INTEGER
+DIM uhr AS FLOAT = 0
+DIM naechsterGast AS FLOAT = 0
+DIM zufall AS INTEGER = 12345
+DIM netzZeigen AS BOOLEAN = FALSE
+DIM angehalten AS BOOLEAN = FALSE
+' Fuer die Anzeige und fuer Tests.
+DIM gekommen AS INTEGER = 0
+DIM bedient AS INTEGER = 0
+DIM gegangen AS INTEGER = 0
+
+' Ein Wuerfel, der auf jedem System gleich faellt.
+FUNCTION wuerfel(k AS INTEGER) AS INTEGER
+    zufall = (zufall * 1103515245 + 12345) MOD 2147483648
+    RETURN (zufall \ 65536) MOD k
+END FUNCTION
+
+FUNCTION platzX(p AS INTEGER) AS FLOAT
+    RETURN tischX[p \ 2] + IIF(p MOD 2 = 0, -1, 1) * (TISCH_R + RADIUS + 3)
+END FUNCTION
+
+FUNCTION platzY(p AS INTEGER) AS FLOAT
+    RETURN tischY[p \ 2]
+END FUNCTION
+
+SUB welt()
+    n = NAV_NEW(RADIUS)
+    NAV_SET_SEED(n, 7)
+    NAV_SET_RECT(n, 20, 20, 860, 520)
+    ' Die Wand zur Kueche mit zwei Durchgaengen; der obere hat eine Tuer.
+    NAV_ADD_RECT(n, 700, 20, 16, 230)
+    NAV_ADD_RECT(n, 700, 310, 16, 150)
+    tuer = NAV_ADD_RECT(n, 700, 250, 16, 60)
+    NAV_SET_OBSTACLE_ACTIVE(n, tuer, FALSE)
+    ' Theke (niedrig: der Blick geht darueber), Saeule, Tische, Herd.
+    NAV_ADD_RECT(n, 540, 40, 120, 36, FALSE)
+    NAV_ADD_CIRCLE(n, 600, 290, 18)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(tischX) - 1
+        NAV_ADD_CIRCLE(n, tischX[i], tischY[i], TISCH_R)
+    NEXT
+    NAV_ADD_RECT(n, 760, 40, 100, 50)
+    NAV_ADD_OBSTACLE(n, [740.0, 380.0, 860.0, 380.0, 860.0, 440.0, 800.0, 440.0, 800.0, 410.0, 740.0, 410.0])
+END SUB
+
+SUB neuStarten()
+    IF uhr > 0 THEN NAV_FREE(n)
+    welt()
+    DIM leerG AS ARRAY OF Gast
+    DIM leerK AS ARRAY OF Kellner
+    DIM leerP AS ARRAY OF INTEGER
+    gaeste = leerG
+    kellner = leerK
+    platz = leerP
+    DIM i AS INTEGER
+    FOR i = 0 TO 2 * LEN(tischX) - 1
+        ARRAY_PUSH(platz, 0)
+    NEXT
+    FOR i = 0 TO 2
+        DIM k AS Kellner = NEW Kellner()
+        k.id = NAV_AGENT_ADD(n, 760 + i * 30, 250, 9, 110)
+        k.phase = "wartet"
+        k.bis = 0.5 + i * 0.7
+        ARRAY_PUSH(kellner, k)
+    NEXT
+    wirt = NAV_AGENT_ADD(n, 620, 120, 10, 130)
+    uhr = 0.0001
+    naechsterGast = 0
+    gekommen = 0
+    bedient = 0
+    gegangen = 0
+END SUB
+
+FUNCTION freierPlatz() AS INTEGER
+    DIM versuch AS INTEGER
+    FOR versuch = 1 TO 12
+        DIM p AS INTEGER = wuerfel(LEN(platz))
+        IF platz[p] = 0 THEN RETURN p
+    NEXT
+    RETURN -1
+END FUNCTION
+
+SUB gaesteSteuern()
+    IF uhr >= naechsterGast AND LEN(gaeste) < MAX_GAESTE THEN
+        DIM p AS INTEGER = freierPlatz()
+        IF p >= 0 THEN
+            DIM g AS Gast = NEW Gast()
+            g.id = NAV_AGENT_ADD(n, EINGANG_X, EINGANG_Y, 9, 70 + wuerfel(30))
+            g.platz = p
+            g.phase = "kommt"
+            platz[p] = g.id
+            NAV_AGENT_SET_TARGET(n, g.id, platzX(p), platzY(p))
+            ARRAY_PUSH(gaeste, g)
+            gekommen = gekommen + 1
+        END IF
+        naechsterGast = uhr + 2.5 + wuerfel(20) / 10
+    END IF
+    DIM bleiben AS ARRAY OF Gast
+    DIM g2 AS Gast
+    FOR EACH g2 IN gaeste
+        DIM st AS STRING = NAV_AGENT_STATE$(n, g2.id)
+        IF g2.phase = "kommt" AND st = "arrived" THEN
+            ' Sitzen: ein Hindernis, dem die anderen ausweichen.
+            g2.phase = "sitzt"
+            g2.bis = uhr + 25
+            NAV_AGENT_SET_MODE(n, g2.id, "obstacle")
+        ELSEIF g2.phase = "sitzt" AND uhr >= g2.bis THEN
+            g2.phase = "geht"
+            platz[g2.platz] = 0
+            NAV_AGENT_SET_MODE(n, g2.id, "move")
+            NAV_AGENT_SET_TARGET(n, g2.id, EINGANG_X, EINGANG_Y)
+        END IF
+        IF g2.phase = "geht" AND st = "arrived" THEN
+            NAV_AGENT_REMOVE(n, g2.id)
+            gegangen = gegangen + 1
+        ELSE
+            ARRAY_PUSH(bleiben, g2)
+        END IF
+    NEXT
+    gaeste = bleiben
+END SUB
+
+' Der Gast, der am laengsten auf sein Essen wartet und noch niemanden hat.
+FUNCTION wartenderGast() AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(gaeste) - 1
+        IF gaeste[i].phase = "sitzt" AND NOT gaeste[i].bedient THEN
+            DIM schon AS BOOLEAN = FALSE
+            DIM k AS Kellner
+            FOR EACH k IN kellner
+                IF k.phase = "bringt" AND k.fuer = gaeste[i].id THEN schon = TRUE
+            NEXT
+            IF NOT schon THEN RETURN gaeste[i].id
+        END IF
+    NEXT
+    RETURN 0
+END FUNCTION
+
+FUNCTION gastMit(id AS INTEGER) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(gaeste) - 1
+        IF gaeste[i].id = id THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+
+SUB kellnerSteuern()
+    DIM k AS Kellner
+    FOR EACH k IN kellner
+        DIM st AS STRING = NAV_AGENT_STATE$(n, k.id)
+        SELECT CASE k.phase
+        CASE "holt"
+            IF st = "arrived" OR st = "unreachable" THEN
+                k.phase = "wartet"
+                k.bis = uhr + 1
+            END IF
+        CASE "wartet"
+            IF uhr >= k.bis THEN
+                DIM g AS INTEGER = wartenderGast()
+                IF g > 0 THEN
+                    DIM i AS INTEGER = gastMit(g)
+                    k.phase = "bringt"
+                    k.fuer = g
+                    ' an die Tischkante vor den Gast
+                    DIM p AS INTEGER = gaeste[i].platz
+                    NAV_AGENT_SET_TARGET(n, k.id, tischX[p \ 2], tischY[p \ 2] - TISCH_R - RADIUS - 4)
+                ELSE
+                    k.bis = uhr + 0.5
+                END IF
+            END IF
+        CASE "bringt"
+            DIM i2 AS INTEGER = gastMit(k.fuer)
+            IF i2 < 0 THEN
+                k.phase = "holt"
+                NAV_AGENT_SET_TARGET(n, k.id, KUECHE_X, KUECHE_Y)
+            ELSEIF st = "arrived" OR st = "stuck" THEN
+                gaeste[i2].bedient = TRUE
+                gaeste[i2].bis = uhr + 4
+                bedient = bedient + 1
+                k.phase = "holt"
+                NAV_AGENT_SET_TARGET(n, k.id, KUECHE_X - 20 + wuerfel(40), KUECHE_Y + wuerfel(30))
+            END IF
+        END SELECT
+    NEXT
+END SUB
+
+SUB schritt(dt AS FLOAT)
+    uhr = uhr + dt
+    gaesteSteuern()
+    kellnerSteuern()
+    NAV_UPDATE(n, dt)
+END SUB
+
+' ------------------------------------------------------------ Zeichnen
+
+SUB raumZeichnen()
+    CLS(wand)
+    BOX(20, 20, 700, 540, boden)
+    DIM y AS INTEGER
+    FOR y = 20 TO 540 STEP 24
+        LINEW(20, y, 700, y, 1, dielen)
+    NEXT
+    BOX(716, 20, 880, 540, fliesen)
+    ' die Wand zur Kueche, Durchgaenge, Tuer
+    BOX(700, 20, 716, 540, boden)
+    BOX(700, 20, 716, 250, wand)
+    BOX(700, 310, 716, 460, wand)
+    IF NAV_OBSTACLE_ACTIVE(n, tuer) THEN BOX(700, 250, 716, 310, tuerfarbe)
+    ' Eingang links
+    BOX(0, 260, 20, 320, boden)
+    ' Theke, Herd, Anrichte, Saeule, Tische
+    BOX(540, 40, 660, 76, holz)
+    BOX(760, 40, 860, 90, RGB(90, 90, 96))
+    POLYGON([740, 380, 860, 380, 860, 440, 800, 440, 800, 410, 740, 410], RGB(150, 150, 156))
+    CIRCLE(600, 290, 18, RGB(120, 110, 100))
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(tischX) - 1
+        CIRCLE(tischX[i], tischY[i], TISCH_R, holz)
+        CIRCLE(tischX[i], tischY[i], TISCH_R - 6, RGB(132, 86, 50))
+    NEXT
+END SUB
+
+SUB netzZeichnen()
+    DIM d AS ARRAY OF FLOAT = NAV_TRIANGLES(n)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(d) - 1 STEP 6
+        LINEW(d[i], d[i + 1], d[i + 2], d[i + 3], 1, netzfarbe)
+        LINEW(d[i + 2], d[i + 3], d[i + 4], d[i + 5], 1, netzfarbe)
+        LINEW(d[i + 4], d[i + 5], d[i], d[i + 1], 1, netzfarbe)
+    NEXT
+    DIM id AS INTEGER
+    FOR EACH id IN NAV_AGENT_IDS(n)
+        DIM w AS ARRAY OF FLOAT = NAV_AGENT_PATH(n, id)
+        FOR i = 0 TO LEN(w) - 3 STEP 2
+            LINEW(w[i], w[i + 1], w[i + 2], w[i + 3], 2, wegfarbe)
+        NEXT
+    NEXT
+END SUB
+
+SUB figurZeichnen(x AS FLOAT, y AS FLOAT, winkel AS FLOAT, r AS FLOAT, farbe AS INTEGER)
+    DIM w AS FLOAT = RAD(winkel)
+    CIRCLE(x, y, r, farbe)
+    CIRCLE(x + COS(w) * r * 0.55, y + SIN(w) * r * 0.55, r * 0.35, RGB(250, 226, 196))
+END SUB
+
+SUB zeichnen()
+    raumZeichnen()
+    IF netzZeigen THEN netzZeichnen()
+    DIM pos AS ARRAY OF FLOAT = NAV_AGENT_POSITIONS(n)
+    DIM ids AS ARRAY OF INTEGER = NAV_AGENT_IDS(n)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(ids) - 1
+        DIM farbe AS INTEGER = RGB(90, 140, 210)
+        IF ids[i] = wirt THEN farbe = RGB(240, 200, 60)
+        DIM k AS Kellner
+        FOR EACH k IN kellner
+            IF k.id = ids[i] THEN farbe = RGB(40, 40, 46)
+        NEXT
+        DIM g AS INTEGER = gastMit(ids[i])
+        IF g >= 0 THEN
+            IF gaeste[g].bedient THEN farbe = RGB(90, 190, 110)
+        END IF
+        figurZeichnen(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], 9, farbe)
+    NEXT
+    BOX(0, 0, BREITE, 18, RGBA(0, 0, 0, 120))
+    TEXT_SET_SIZE(13)
+    TEXT(8, 2, "Gaeste " + STR$(gekommen) + "   bedient " + STR$(bedient) + "   gegangen " + STR$(gegangen) + "   Wirt: " + NAV_AGENT_STATE$(n, wirt) + "   Klick: Wirt  T: Tuer  N: Netz", schrift)
+    IF angehalten THEN TEXT(330, 270, "angehalten", schrift)
+END SUB
+
+SUB bedienen()
+    IF KEY_HIT(KEY_T) THEN NAV_SET_OBSTACLE_ACTIVE(n, tuer, NOT NAV_OBSTACLE_ACTIVE(n, tuer))
+    IF KEY_HIT(KEY_N) THEN netzZeigen = NOT netzZeigen
+    IF KEY_HIT(KEY_SPACE) THEN angehalten = NOT angehalten
+    IF MOUSE_HIT(0) THEN NAV_AGENT_SET_TARGET(n, wirt, MOUSE_X(), MOUSE_Y())
+END SUB
+
+SCREEN(BREITE, HOEHE, "Gaststube -- Modul nav")
+neuStarten()
+SETFPS(60)
+
+WHILE NOT QUITREQUESTED()
+    bedienen()
+    IF NOT angehalten THEN schritt(MIN(DELTA(), 0.05))
+    zeichnen()
+    FLIP()
+WEND
