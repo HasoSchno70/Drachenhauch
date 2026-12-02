@@ -404,8 +404,10 @@ fn eigener_ordner() -> Option<PathBuf> {
 
 /// Wo GTK gesucht wird. Nennt das Programm einen Ordner (`GTK4_INIT(pfad)`)
 /// oder die Umgebung (`DHRT_GTK4_PATH`), nur dort. Sonst neben dem Modul
-/// (`gtk4/bin`, `gtk4` -- dort liegt eine mitgegebene Laufzeit), dann im
-/// Suchweg des Systems, unter macOS zuletzt in Homebrew.
+/// (`gtk4/bin`, `gtk4` -- dort liegt eine mitgegebene Laufzeit, die
+/// Beilage aus `paket.json`; liegt das Modul im Unterordner seines Systems,
+/// auch eine Stufe hoeher, neben der paket.json), dann im Suchweg des
+/// Systems, unter macOS zuletzt in Homebrew.
 fn ordner(pfad: &str) -> Vec<Option<PathBuf>> {
     if !pfad.is_empty() { return vec![Some(pfad.into())]; }
     if let Ok(p) = std::env::var("DHRT_GTK4_PATH") {
@@ -413,8 +415,13 @@ fn ordner(pfad: &str) -> Vec<Option<PathBuf>> {
     }
     let mut v = Vec::new();
     if let Some(d) = eigener_ordner() {
-        v.push(Some(d.join("gtk4").join("bin")));
-        v.push(Some(d.join("gtk4")));
+        let system = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
+        let oben = d.parent().filter(|_| d.file_name().map(|n| n.to_string_lossy() == system).unwrap_or(false))
+            .map(Path::to_path_buf);
+        for o in std::iter::once(d).chain(oben) {
+            v.push(Some(o.join("gtk4").join("bin")));
+            v.push(Some(o.join("gtk4")));
+        }
     }
     v.push(None);
     if cfg!(target_os = "macos") {

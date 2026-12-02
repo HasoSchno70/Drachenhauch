@@ -130,7 +130,11 @@ deutsch und englisch. **Eigene Module ohne Bau** (`nachgeladen.rs`, Crate
 Index sind eingefroren -- wer eine neue Stelle baut, die den Index fragt
 (Arity, Parameter, Handle-Arten, Typen), fragt `nachgeladen` mit, sonst
 kennt sie die Befehle eigener Module nicht. Die Schnittstelle (`ABI` 1)
-fällt unter `docs/stabilitaet.md`.
+fällt unter `docs/stabilitaet.md`. Braucht ein Modul Dateien neben sich
+(die GTK-Laufzeit), nennt seine `paket.json` sie unter `"beilagen"` --
+`--export` nimmt sie mit; das Modul sucht sie neben sich und, im
+Unterordner seines Systems, eine Stufe höher. Ein Ereignis (`melden`)
+weckt `WINDOW_WAIT_EVENTS` (`leerlauf::wecken`).
 Rechenkerne als eigene Module mit Rust-`#[test]`s, ohne
 Fenster pruefbar (Beispiele: `farbraum.rs`, `kalender.rs`, `leinwand.rs`,
 `schnitt.rs`, `midifile.rs`).

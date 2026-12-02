@@ -25,7 +25,8 @@ GTK_MAIN(beiSignal)          ' closing the last window ends it
 **GTK itself / GTK selbst:** Linux: the package `libgtk-3-0` (installed on
 almost every desktop / auf fast jedem Desktop da). macOS: `brew install
 gtk+3`. Windows: a folder with `libgtk-3-0.dll` and its DLLs -- next to the
-module in `gtk3/bin/`, or named by `GTK_INIT(path)` or `DHRT_GTK_PATH`
+module in `gtk3/bin/` (in a package also next to `paket.json`, which names
+the folder as a supplement that `dhrt --export` takes along), or named by `GTK_INIT(path)` or `DHRT_GTK_PATH`
 (MSYS2: `mingw-w64-ucrt-x86_64-gtk3`). Without GTK, `GTK_INIT` says so in
 one sentence; without a display it returns FALSE.
 

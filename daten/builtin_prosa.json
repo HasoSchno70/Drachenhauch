@@ -2834,7 +2834,7 @@
   "WINDOW_SHOW": "das Fenster verschwinden lassen, auch aus der Taskleiste, und zurückholen — für Werkzeuge, die im Tray leben",
   "WINDOW_TOPMOST": "Fenster immer im Vordergrund halten",
   "WINDOW_UNDECORATED": "Fensterrahmen/Titelleiste aus (TRUE) / ein (FALSE)",
-  "WINDOW_WAIT_EVENTS": "FLIP wartet auf eine Eingabe, höchstens so lange — ein Werkzeug, das nur auf Klicks reagiert, braucht dann kaum Rechenzeit; 0 schaltet ab, ohne Argument: die eingestellte Dauer. Nach einer Eingabe läuft es 0,35 s ohne Warten nach, bei gedrückter Maustaste auch; die gui kürzt die Frist auf ihr nächstes Bild (Schreibmarke, Hilfetext, Animation, Toast — GUI_NEXT_FRAME); mit fester Bildzahl …",
+  "WINDOW_WAIT_EVENTS": "FLIP wartet auf eine Eingabe, höchstens so lange — ein Werkzeug, das nur auf Klicks reagiert, braucht dann kaum Rechenzeit; 0 schaltet ab, ohne Argument: die eingestellte Dauer. Nach einer Eingabe läuft es 0,35 s ohne Warten nach, bei gedrückter Maustaste auch; die gui kürzt die Frist auf ihr nächstes Bild (Schreibmarke, Hilfetext, Animation, Toast — GUI_NEXT_FRAME); ein Ereignis eines eigenen …",
   "WINDOW_X": "Position der linken oberen Fensterecke (px)",
   "WINDOW_Y": "Position der linken oberen Fensterecke (px)",
   "WORLD_TO_SCREEN_X": "FLOAT — wo landet ein Punkt der Welt auf dem Bildschirm? — für Beschriftungen über Figuren",

@@ -140,6 +140,10 @@ numbers ("the package 'spielkiste' needs dhrt >= 2026.56, this runtime is
 exist yet. Only the oldest version is allowed (`>=` or the bare number);
 there are no ranges between packages.
 
+A package with a module of its own also names its supplements there
+(`"beilagen": ["gtk4"]`) -- folders and files that `dhrt --export` puts
+next to the exe ([modules of your own](eigene-module.md#supplements)).
+
 ## In the IDE
 
 **File → Project packages** (Ctrl+Alt+P) shows what the project has, and
