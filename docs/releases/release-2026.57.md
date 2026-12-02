@@ -91,7 +91,7 @@ druckt ihre Programme jetzt mit englischen Namen (`buecher/wunder/code_en/`).
 
 **Zahlen.** 2947 Befehle der Laufzeit (unverändert) in 57 Modulen, dazu
 neun eigene Module mit 300 Befehlen; 241 Beispiele auf der obersten Ebene
-von `examples/` (237), **6625 Fälle in 554 Prüfsammlungen** (6582 in 546)
+von `examples/` (237), **6628 Fälle in 554 Prüfsammlungen** (6582 in 546)
 und 984 Rust-Testfunktionen (846), die meisten neuen in den Modulen.
 
 * Ein Bau mit `http`, aber ohne `net` übersetzt wieder.

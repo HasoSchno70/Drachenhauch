@@ -89,7 +89,7 @@ programs with English names (`buecher/wunder/code_en/`).
 
 **Numbers.** 2947 commands of the runtime (unchanged) in 57 modules, plus
 nine modules of their own with 300 commands; 241 examples at the top
-level of `examples/` (237), **6625 cases in 554 test collections** (6582
+level of `examples/` (237), **6628 cases in 554 test collections** (6582
 in 546) and 984 Rust test functions (846), most of the new ones in the
 modules.
 
