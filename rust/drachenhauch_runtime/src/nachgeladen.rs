@@ -223,19 +223,19 @@ pub fn beilagen_von(bibliothek: &Path) -> Result<Vec<(String, Option<PathBuf>)>,
     let wert: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("{}: {}", json.display(), e))?;
     let Some(liste) = wert.get("beilagen") else { return Ok(Vec::new()) };
     let Some(liste) = liste.as_array() else {
-        return Err(format!("{}: \"beilagen\" muss eine Liste von Namen sein", json.display()));
+        return Err(format!("{}: \"beilagen\" ist keine Liste von Namen", json.display()));
     };
     let wurzel = json.parent().unwrap_or(neben);
     let mut aus = Vec::new();
     for b in liste {
         let Some(name) = b.as_str() else {
-            return Err(format!("{}: \"beilagen\" muss eine Liste von Namen sein", json.display()));
+            return Err(format!("{}: \"beilagen\" ist keine Liste von Namen", json.display()));
         };
         // Nur Wege nach unten: eine Beilage darf nichts ausserhalb des
         // Pakets mitnehmen, und im Ziel landet sie unter demselben Namen.
         let weg = Path::new(name);
         if name.is_empty() || !weg.components().all(|k| matches!(k, std::path::Component::Normal(_))) {
-            return Err(format!("{}: die Beilage \"{}\" muss ein Weg nach unten sein (kein absoluter Pfad, kein ..)",
+            return Err(format!("{}: die Beilage \"{}\" ist kein Weg nach unten (absoluter Pfad oder ..)",
                                json.display(), name));
         }
         let fund = [neben.join(weg), wurzel.join(weg)].into_iter().find(|p| p.exists());

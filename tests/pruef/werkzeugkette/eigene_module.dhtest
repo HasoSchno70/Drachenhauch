@@ -178,7 +178,7 @@ PRINT "gemeldet "; INSTR(dlAus, "Beilage " + Q + "laufzeit" + Q + " des Moduls "
 PRINT "hinweis "; INSTR(dlAus, "Beilage " + Q + "fehlt" + Q + " des Moduls " + Q + "counter" + Q + " liegt nicht beim Modul") >= 0
 datei("quelle/paket.json", "{" + Q + "beilagen" + Q + ": [" + Q + "../weg" + Q + "]}")
 dlStarten(["--export", CWD$() + "/quelle/prog.dh", CWD$() + "/dist2"])
-PRINT "hinaus "; dlCode; " "; INSTR(dlErr, "die Beilage " + Q + "../weg" + Q + " muss ein Weg nach unten sein") >= 0
+PRINT "hinaus "; dlCode; " "; INSTR(dlErr, "die Beilage " + Q + "../weg" + Q + " ist kein Weg nach unten") >= 0
 --- datei helfer.dh
 IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 IMPORT "{sammlung}/../_hilfen/pakete.dh"

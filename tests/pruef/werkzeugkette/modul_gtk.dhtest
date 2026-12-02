@@ -102,7 +102,7 @@ PRINT "export "; dlCode; " "; FILEEXISTS("dist/" + bibliothek$("gtk")); " "; FIL
 --- datei main.dh
 IMPORT "gtk"
 TRY
-    DIM v AS STRING = GTK_INIT()
+    DIM v AS BOOLEAN = GTK_INIT()
     PRINT "oben TRUE"
 CATCH e
     PRINT "oben "; INSTR(REPLACE$(e, "\", "/"), "pakete/gtk/gtk3/bin,") >= 0

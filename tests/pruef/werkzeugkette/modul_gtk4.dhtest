@@ -214,7 +214,7 @@ PRINT "export "; dlCode; " "; FILEEXISTS("dist/" + bibliothek$("gtk4")); " "; FI
 --- datei main.dh
 IMPORT "gtk4"
 TRY
-    DIM v AS STRING = GTK4_INIT()
+    DIM v AS BOOLEAN = GTK4_INIT()
     PRINT "oben TRUE"
 CATCH e
     PRINT "oben "; INSTR(REPLACE$(e, "\", "/"), "pakete/gtk4/gtk4/bin,") >= 0

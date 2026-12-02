@@ -2419,8 +2419,8 @@ Hinweis: Beilage "{}" des Moduls "{}" liegt nicht beim Modul -- der Zielrechner 
 Beilage "{}" des Moduls "{}" mitkopiert	Supplement "{}" of module "{}" copied along
 Warnung: Beilage "{}" des Moduls "{}" nicht kopiert: {}	Warning: supplement "{}" of module "{}" not copied: {}
 Warnung: Beilagen des Moduls "{}": {}	Warning: supplements of module "{}": {}
-{}: "beilagen" muss eine Liste von Namen sein	{}: "beilagen" must be a list of names
-{}: die Beilage "{}" muss ein Weg nach unten sein (kein absoluter Pfad, kein ..)	{}: the supplement "{}" must be a path downwards (no absolute path, no ..)
+{}: "beilagen" ist keine Liste von Namen	{}: "beilagen" is not a list of names
+{}: die Beilage "{}" ist kein Weg nach unten (absoluter Pfad oder ..)	{}: the supplement "{}" is not a path downwards (absolute path or ..)
 # ---------------------------------------------------------------- dhrt modul (2026-11-29)
 '{}' taugt nicht als Modulname -- klein, Buchstaben, Ziffern und _, vorn ein Buchstabe	'{}' is not usable as a module name -- lower case, letters, digits and _, a letter first
 '{}' ist ein eingebautes Modul -- IMPORT "{}" naehme immer das	'{}' is a built-in module -- IMPORT "{}" would always take that one
