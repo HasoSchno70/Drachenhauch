@@ -488,7 +488,6 @@ doku!(
         ("'{}' laesst sich nicht lesen ({})", "cannot read '{}' ({})"),
         ("'{}' laesst sich nicht schreiben ({})", "cannot write '{}' ({})"),
         ("'{}' ist kein MusicXML", "'{}' is not MusicXML"),
-        ("MusicXML Takt {}: Schluesselwechsel -- kann das Modul noch nicht", "MusicXML measure {}: change of clef -- not supported yet"),
         ("index {} -- erwartet 0 bis {}", "index {} -- expected 0 to {}"),
         ("System {} -- erwartet 1 bis {}", "staff {} -- expected 1 to {}"),
         ("Ton {} -- erwartet MIDI 0 bis 127", "pitch {} -- expected MIDI 0 to 127"),

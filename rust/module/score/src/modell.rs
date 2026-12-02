@@ -150,8 +150,10 @@ pub struct Stueck {
     pub nenner: i64,
     /// Vorzeichen der Tonart: > 0 Kreuze, < 0 Be.
     pub tonart: i32,
-    /// Der Schlüssel je System; so viele Systeme hat das Stück.
+    /// Der Schlüssel je System am Anfang; so viele Systeme hat das Stück.
     pub schluessel: Vec<Schluessel>,
+    /// Schlüsselwechsel: (System, Tick) -> der Schlüssel ab hier.
+    pub schluessel_wechsel: BTreeMap<(usize, i64), Schluessel>,
     pub tempo: f64,
     /// Die Stimmen, Stelle = System * 4 + Stimme; jede beginnt bei 0.
     pub stimmen: Vec<Vec<Element>>,
@@ -314,7 +316,7 @@ struct Zusatz {
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
-            zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], tempo: 120.0,
+            zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), tempo: 120.0,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: None, gruppen: 0, legato: vec![],
         }
@@ -355,6 +357,25 @@ impl Stueck {
     pub fn taktart_an(&self, pos: i64) -> (i64, i64) {
         self.grenzen.range(..=pos).rev().find_map(|(_, g)| g.takt).unwrap_or((self.zaehler, self.nenner))
     }
+    /// Der Schlüssel, der im System `s` bei `pos` gilt.
+    pub fn schluessel_an(&self, s: usize, pos: i64) -> Schluessel {
+        self.schluessel_wechsel.range((s, i64::MIN)..=(s, pos)).next_back().map(|(_, &k)| k)
+            .unwrap_or_else(|| self.schluessel.get(s).copied().unwrap_or(Schluessel::Violin))
+    }
+
+    /// Den Schlüssel im System `s` ab `pos` setzen: am Anfang (oder in
+    /// einem System ohne Noten) der erste, sonst ein Wechsel; einer, der
+    /// nichts ändert, entfällt.
+    pub fn schluessel_setzen(&mut self, s: usize, pos: i64, neu: Schluessel) {
+        while self.schluessel.len() <= s { self.schluessel.push(Schluessel::Violin); }
+        if pos == 0 || self.system_leer(s) {
+            self.schluessel[s] = neu;
+            return;
+        }
+        self.schluessel_wechsel.remove(&(s, pos));
+        if self.schluessel_an(s, pos) != neu { self.schluessel_wechsel.insert((s, pos), neu); }
+    }
+
     /// Die Tonart, die bei `pos` gilt.
     pub fn tonart_an(&self, pos: i64) -> i32 {
         self.grenzen.range(..=pos).rev().find_map(|(_, g)| g.tonart).unwrap_or(self.tonart)
@@ -821,11 +842,11 @@ impl Stueck {
                 self.wechsel(k, None, Some(t))?;
             }
             "clef" => {
-                let s = self.system();
-                if !self.system_leer(s) {
-                    return Err("clef= steht nur vor der ersten Note des Systems -- Schluesselwechsel kann das Modul nicht".into());
-                }
-                self.schluessel[s] = Schluessel::lesen(v)?;
+                // vor der ersten Note der Schlüssel des Systems, danach ein
+                // Wechsel an der Stelle der Stimme (auch mitten im Takt)
+                let neu = Schluessel::lesen(v)?;
+                let pos = self.laenge_von(self.stimme);
+                self.schluessel_setzen(self.system(), pos, neu);
             }
             "tempo" => {
                 if !self.leer() { return Err("tempo= steht nur vor der ersten Note".into()); }
@@ -877,9 +898,11 @@ impl Stueck {
             if s > 0 { t.push_str(&format!("\nstaff={} clef={}", s + 1, self.schluessel[s].name())); }
             let volle: Vec<usize> = self.stimmen_von(s).filter(|&v| self.stimmen.get(v).is_some_and(|e| !e.is_empty())).collect();
             let mehrere = volle.len() > 1 || volle.first().is_some_and(|&v| v % MAX_STIMMEN != 0);
+            let wechsel = self.wechsel_traeger(s, &volle);
             for v in volle {
                 if mehrere { t.push_str(&format!("\nvoice={}", v % MAX_STIMMEN + 1)); }
-                t.push_str(&self.stimme_text(&self.stimmen[v], v == laengste));
+                let w: Vec<(i64, Schluessel)> = wechsel.iter().filter(|w| w.0 == v).map(|w| (w.1, w.2)).collect();
+                t.push_str(&self.stimme_text(&self.stimmen[v], v == laengste, &w));
             }
         }
         t.push('\n');
@@ -903,10 +926,32 @@ impl Stueck {
         s
     }
 
-    fn stimme_text(&self, elemente: &[Element], marken: bool) -> String {
+    /// Welche Stimme eines Systems einen Schlüsselwechsel im Text trägt: die
+    /// erste mit einer Grenze zwischen Elementen an der Stelle, sonst die
+    /// erste an der nächsten Grenze danach. (Stimme, Tick, Schlüssel).
+    fn wechsel_traeger(&self, s: usize, volle: &[usize]) -> Vec<(usize, i64, Schluessel)> {
+        let mut aus = Vec::new();
+        let grenzen = |v: usize| -> Vec<i64> {
+            let mut g = vec![0];
+            for e in &self.stimmen[v] { let l = *g.last().unwrap(); g.push(l + e.dauer); }
+            g
+        };
+        for (&(sys, pos), &k) in self.schluessel_wechsel.range((s, i64::MIN)..=(s, i64::MAX)) {
+            let _ = sys;
+            let wahl = volle.iter().find(|&&v| grenzen(v).contains(&pos)).map(|&v| (v, pos))
+                .or_else(|| volle.first().and_then(|&v| grenzen(v).into_iter().find(|&g| g >= pos).map(|g| (v, g))));
+            if let Some((v, p)) = wahl { aus.push((v, p, k)); }
+        }
+        aus
+    }
+
+    fn stimme_text(&self, elemente: &[Element], marken: bool, schluessel: &[(i64, Schluessel)]) -> String {
         let mut t = String::new();
         let mut pos = 0;
         let mut zeile = String::new();
+        let schl = |pos: i64, zeile: &mut String| {
+            for (p, k) in schluessel { if *p == pos { zeile.push_str(&format!(" clef={}", k.name())); } }
+        };
         let ton_text = |ton: &Ton| {
             let mut s = String::new();
             s.push(NAMEN[ton.stufe as usize]);
@@ -918,6 +963,7 @@ impl Stueck {
         if marken { zeile.push_str(&self.grenze_text(0, true)); }
         for (i, e) in elemente.iter().enumerate() {
             let gruppe = |e: &Element| e.tuole.map(|t| t.gruppe);
+            if pos > 0 { schl(pos, &mut zeile); }
             if let Some(s) = e.staerke {
                 let n = STAERKEN.iter().find(|(_, v)| *v == s).map(|(n, _)| *n).unwrap_or("mf");
                 zeile.push_str(&format!(" !{}", n));
@@ -972,6 +1018,7 @@ impl Stueck {
                 }
             }
         }
+        if !elemente.is_empty() { schl(pos, &mut zeile); }
         if !zeile.trim().is_empty() {
             t.push('\n');
             t.push_str(zeile.trim_start());
@@ -1204,7 +1251,7 @@ mod tests {
         assert!(f("x4").contains("weder Note noch Pause"));
         assert!(f("c4/3").contains("Dauer /3"));
         assert!(f("c4 tempo=90").contains("nur vor der ersten Note"));
-        assert!(f("c4 clef=bass").contains("vor der ersten Note des Systems"));
+        assert!(f("c4 clef=x").contains("erwartet treble"));
         assert!(f("r~").contains("keinen Haltebogen"));
         assert!(f("r4").contains("keine Oktave"));
         assert!(f("!fff").contains("Staerke"));
@@ -1482,6 +1529,38 @@ mod tests {
         // ein System ohne Noten bleibt im Text
         let s = stueck("c4/1 | staff=2 clef=bass");
         assert!(s.text().ends_with("staff=2 clef=bass\n"), "{}", s.text());
+    }
+
+    #[test]
+    fn schluesselwechsel_lesen() {
+        let s = stueck("c4/1 | clef=bass c3/1 | d3/2 clef=treble e5/2 |");
+        assert_eq!(s.schluessel_an(0, 0), Schluessel::Violin);
+        assert_eq!(s.schluessel_an(0, 4 * PPQ), Schluessel::Bass);
+        assert_eq!(s.schluessel_an(0, 9 * PPQ), Schluessel::Bass);
+        assert_eq!(s.schluessel_an(0, 10 * PPQ), Schluessel::Violin);
+        // An der Stelle 0 setzt clef= den ersten Schluessel, auch wenn eine
+        // andere Stimme schon Noten hat.
+        let s = stueck("c4/1 | voice=2 clef=alto c4/1 |");
+        assert_eq!(s.schluessel[0], Schluessel::Alt);
+        assert!(s.schluessel_wechsel.is_empty());
+        let mut s = stueck("c4/1 | clef=bass c3/1 | d3/2 clef=treble e5/2 | clef=treble f5/1 |");
+        assert_eq!(s.schluessel_wechsel.len(), 2); // der dritte aendert nichts
+        let t = s.text();
+        assert!(t.contains("| clef=bass c3/1 | d3/2 clef=treble e5/2 |"), "{}", t);
+        let mut z = Stueck::neu();
+        z.lesen(&t).unwrap();
+        assert_eq!(z.schluessel_wechsel, s.schluessel_wechsel);
+        assert_eq!(z.text(), t);
+        // am Ende der Stimme, fuer die naechsten Noten
+        s.lesen("clef=alto").unwrap();
+        assert!(s.text().trim_end().ends_with("|\nclef=alto"), "{}", s.text());
+        // im zweiten System, und in einer zweiten Stimme mitten in deren Takt
+        let s = stueck("c5/1 | staff=2 clef=bass c3/1 | voice=2 c2/2 clef=treble g4/2 |");
+        assert_eq!(s.schluessel_an(1, 2 * PPQ), Schluessel::Violin);
+        assert_eq!(s.schluessel_an(0, 2 * PPQ), Schluessel::Violin);
+        let mut z = Stueck::neu();
+        z.lesen(&s.text()).unwrap();
+        assert_eq!(z.schluessel_wechsel, s.schluessel_wechsel);
     }
 
     #[test]

@@ -39,6 +39,8 @@ const KLAMMER_BREITE: f64 = 1.6;
 /// Breite des Zeichens `|:` (dick, dünn, Punkte) und der Punkte vor `:|`.
 const AUF_BREITE: f64 = 1.3;
 const ZU_BREITE: f64 = 0.8;
+/// Ein Schlüsselwechsel ist so viel kleiner als der Schlüssel am Zeilenanfang.
+const KLEIN: f64 = 0.75;
 
 /// Was der Satz liefert -- die Felder gehen so, wie sie sind, ans Programm.
 #[derive(Default)]
@@ -251,7 +253,6 @@ impl Teil {
 /// Takte der ersten Stimme eines Systems mit Ganztaktpausen, anderer
 /// Stimmen unsichtbar), Haltebögen nur zwischen gleichen Tönen.
 fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
-    let unten = st.schluessel[v / MAX_STIMMEN].unten();
     let mut v_teile: Vec<Teil> = Vec::new();
     let mut pos = 0i64;
     let eigene: &[Element] = st.stimmen.get(v).map(|s| s.as_slice()).unwrap_or(&[]);
@@ -304,6 +305,8 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
             let n = werte.len();
             for (k, (w, punkte, d)) in werte.into_iter().enumerate() {
                 let letztes = rest == 0 && k + 1 == n;
+                // Die Lage nach dem Schlüssel, der zu Beginn des Teils gilt.
+                let unten = st.schluessel_an(v / MAX_STIMMEN, pos).unten();
                 let tk = e.koepfe.iter().map(|kp| TKopf {
                     ton: kp.ton, bogen: !letztes || kp.bogen, fortsetzung: false, vorzeichen: None,
                     p: kp.ton.diatonisch() - unten, versetzt: false, vz_spalte: 0,
@@ -527,10 +530,12 @@ impl Ausgabe {
 
     /// Ein Zeichen mit der linken Kante der Tinte bei `x` und dem Punkt
     /// `bezug` (Einheiten über der Grundlinie) bei `y`.
-    fn glyphe(&mut self, z: Glyphe, x: f64, y: f64, bezug: f64) {
-        self.g.push([z.code as f64, x - z.links / S, y + (bezug - OBERLAENGE) / S, GROESSE, 0.0]);
-        self.y(y - (z.oben - bezug) / S);
-        self.y(y + (bezug - z.unten) / S);
+    fn glyphe(&mut self, z: Glyphe, x: f64, y: f64, bezug: f64) { self.glyphe_k(z, x, y, bezug, 1.0); }
+    /// Dasselbe, um `k` verkleinert (Schlüsselwechsel, Vorschlagsnoten).
+    fn glyphe_k(&mut self, z: Glyphe, x: f64, y: f64, bezug: f64, k: f64) {
+        self.g.push([z.code as f64, x - z.links / S * k, y + (bezug - OBERLAENGE) / S * k, GROESSE * k, 0.0]);
+        self.y(y - (z.oben - bezug) / S * k);
+        self.y(y + (bezug - z.unten) / S * k);
     }
     /// Ein Textzeichen, mittig bei (x, y), `hoehe` hoch.
     fn text(&mut self, c: char, x: f64, y: f64, hoehe: f64) {
@@ -697,6 +702,9 @@ struct Spalte {
     vor: f64,
     dehnbar: f64,
     mindest: f64,
+    /// Platz für einen Schlüsselwechsel vor der Spalte, und wo er beginnt.
+    schl: f64,
+    x_schl: f64,
 }
 
 /// Ein Takt: seine Spalten und Breiten.
@@ -717,6 +725,9 @@ struct Takt {
     x0: f64,
     x_auf: f64,
     x_ende: f64,
+    /// Platz für einen Schlüsselwechsel vor dem Taktstrich am Ende.
+    schl_ende: f64,
+    x_schl: f64,
 }
 
 /// Wie weit ein Teil nach rechts mindestens reicht (Köpfe, Punkte).
@@ -830,7 +841,7 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
         for &k in sichtbar.iter().filter(|&&k| !teile[k].ganztakt) {
             match spalten.iter_mut().find(|s| s.start == teile[k].start) {
                 Some(s) => s.teile.push(k),
-                None => spalten.push(Spalte { start: teile[k].start, teile: vec![k], vor: 0.0, dehnbar: 0.0, mindest: 0.0 }),
+                None => spalten.push(Spalte { start: teile[k].start, teile: vec![k], vor: 0.0, dehnbar: 0.0, mindest: 0.0, schl: 0.0, x_schl: 0.0 }),
             }
         }
         spalten.sort_by_key(|s| s.start);
@@ -859,23 +870,42 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
         if m > 0 {
             if let Some(k) = ga.tonart {
                 let alt = st.tonart_an(mt.start - 1);
-                wechsel += (0..systeme).map(|s| tonart_zeichnen(None, 0.0, st.schluessel[s], k, Some(alt))).fold(0.0, f64::max);
+                wechsel += (0..systeme).map(|s| tonart_zeichnen(None, 0.0, st.schluessel_an(s, mt.start), k, Some(alt))).fold(0.0, f64::max);
             }
             if let Some(t) = ga.takt { wechsel += taktart_zeichnen(None, 0.0, t); }
             if wechsel > 0.0 { wechsel += 0.4; }
         }
         takte.push(Takt { start: mt.start, ende: mt.ende(), spalten, mitte, fest, dehnbar, wechsel, auf: ga.auf, zu: ge.zu,
-                          doppelt: ge.doppelt, x0: 0.0, x_auf: 0.0, x_ende: 0.0 });
+                          doppelt: ge.doppelt, x0: 0.0, x_auf: 0.0, x_ende: 0.0, schl_ende: 0.0, x_schl: 0.0 });
+    }
+
+    // Schlüsselwechsel, verkleinert: an einer Taktgrenze vor dem Taktstrich
+    // (am Zeilenende zeigt er an, was die nächste Zeile bringt), mitten im
+    // Takt vor der Spalte, in der er gilt. (System, Takt, Spalte, Schlüssel)
+    let mut schl_wechsel: Vec<(usize, usize, Option<usize>, Schluessel)> = Vec::new();
+    for (&(s, pos), &k) in &st.schluessel_wechsel {
+        if s >= systeme { continue; }
+        let ort = if let Some(m) = takte.iter().position(|t| t.ende == pos) { (m, None) }
+            else if let Some(m) = takte.iter().position(|t| t.start < pos && pos < t.ende) {
+                (m, takte[m].spalten.iter().position(|sp| sp.start >= pos))
+            } else { continue };
+        let w = schluessel_glyphe(k).0.b() * KLEIN + 0.5;
+        let t = &mut takte[ort.0];
+        match ort.1 {
+            Some(j) => { if w > t.spalten[j].schl { t.fest += w - t.spalten[j].schl; t.spalten[j].schl = w; } }
+            None => { if w > t.schl_ende { t.fest += w - t.schl_ende; t.schl_ende = w; } }
+        }
+        schl_wechsel.push((s, ort.0, ort.1, k));
     }
 
     // Zeilen: so viele Takte, wie passen (mindestens einer). Der Kopf zeigt
     // die Tonart des ersten Takts und die Taktart, wenn sie dort beginnt.
-    let schl_b = st.schluessel.iter().map(|&s| schluessel_glyphe(s).0.b()).fold(0.0, f64::max);
+    let schl_b = st.schluessel.iter().chain(st.schluessel_wechsel.values()).map(|&s| schluessel_glyphe(s).0.b()).fold(0.0, f64::max);
     let kopf_takt = |m: usize| -> Option<(i64, i64)> {
         if m == 0 { Some((st.zaehler, st.nenner)) } else { grenze(mtakte[m].start).takt }
     };
     let kopf_breite = |m: usize| -> f64 {
-        (0..systeme).map(|s| zeilenkopf(None, st.schluessel[s], schl_b, st.tonart_an(mtakte[m].start), kopf_takt(m))).fold(0.0, f64::max)
+        (0..systeme).map(|s| zeilenkopf(None, st.schluessel_an(s, mtakte[m].start), schl_b, st.tonart_an(mtakte[m].start), kopf_takt(m))).fold(0.0, f64::max)
     };
     let mut zeilen: Vec<std::ops::Range<usize>> = Vec::new();
     let mut a = 0;
@@ -923,7 +953,9 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
                 kopf_spalten.push((takt.start, x_inhalt, z));
                 x += takt.dehnbar * f;
             }
-            for s in &takt.spalten {
+            for s in takt.spalten.iter_mut() {
+                s.x_schl = x;
+                x += s.schl;
                 x += s.vor;
                 kopf_spalten.push((s.start, x, z));
                 for &k in &s.teile {
@@ -936,6 +968,8 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
                 teile[k].x = (x_inhalt + x) / 2.0 - gl::PAUSE_1.b() / 2.0;
                 teile[k].zeile = z;
             }
+            takt.x_schl = x;
+            x += takt.schl_ende;
             if takt.zu { x += ZU_BREITE; }
             takt.x_ende = x;
         }
@@ -1022,13 +1056,19 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
             let mut a = Ausgabe::neu();
             for k in 0..5 { a.linie(0.0, k as f64, ende, k as f64, LINIE); }
             let m0 = r.start;
-            zeilenkopf(Some(&mut a), st.schluessel[s], schl_b, st.tonart_an(takte[m0].start), kopf_takt(m0));
+            zeilenkopf(Some(&mut a), st.schluessel_an(s, takte[m0].start), schl_b, st.tonart_an(takte[m0].start), kopf_takt(m0));
+            for &(s2, m, j, k) in &schl_wechsel {
+                if s2 != s || zeile_von_takt[m] != z { continue; }
+                let x = match j { Some(j) => takte[m].spalten[j].x_schl, None => takte[m].x_schl } + 0.2;
+                let (g, y, bezug) = schluessel_glyphe(k);
+                a.glyphe_k(g, x, y, bezug, KLEIN);
+            }
             // Wechsel mitten in der Zeile
             for m in r.clone().skip(1) {
                 let g = grenze(takte[m].start);
                 let mut x = takte[m].x0 + 0.4;
                 if let Some(k) = g.tonart {
-                    x += tonart_zeichnen(Some(&mut a), x, st.schluessel[s], k, Some(st.tonart_an(takte[m].start - 1)));
+                    x += tonart_zeichnen(Some(&mut a), x, st.schluessel_an(s, takte[m].start), k, Some(st.tonart_an(takte[m].start - 1)));
                 }
                 if let Some(t) = g.takt { taktart_zeichnen(Some(&mut a), x, t); }
             }
@@ -1865,6 +1905,33 @@ mod tests {
         let tops: Vec<f64> = z.linien.iter().filter(|l| l[4] == LINIE).step_by(5).map(|l| l[1]).collect();
         assert_eq!(tops.len(), 4);
         assert!(tops[2] > tops[1] + 4.0 + 5.0, "{:?}", tops);
+    }
+
+    #[test]
+    fn schluesselwechsel_im_satz() {
+        let groesse = |z: &Satz, g: Glyphe| z.glyphen.iter().filter(|q| q[0] as u32 == g.code).map(|q| q[3]).collect::<Vec<f64>>();
+        // An der Taktgrenze: klein vor dem Taktstrich; c3 im Bass ohne Hilfslinie.
+        let z = setzen(&stueck("c4/1 | clef=bass c3/1 |"), 80.0);
+        assert_eq!(groesse(&z, gl::BASSSCHLUESSEL), vec![GROESSE * KLEIN]);
+        let hilfs = z.linien.iter().filter(|l| l[4] == HILFSLINIE && l[1] == l[3]).count();
+        assert_eq!(hilfs, 1); // nur das c4 im Violinschluessel
+        let x_schl = z.glyphen.iter().find(|q| q[0] as u32 == gl::BASSSCHLUESSEL.code).unwrap()[1];
+        let striche: Vec<f64> = z.linien.iter().filter(|l| l[4] == TAKTSTRICH && l[0] == l[2]).map(|l| l[0]).collect();
+        assert!(x_schl < striche[0], "{} {:?}", x_schl, striche);
+        let koepfe: Vec<f64> = z.glyphen.iter().filter(|q| q[0] as u32 == gl::KOPF_GANZ.code).map(|q| q[1]).collect();
+        assert!(koepfe[0] < x_schl, "{:?} {}", koepfe, x_schl);
+        // Ein Takt je Zeile: am Ende der ersten klein, im Kopf der zweiten gross.
+        let z = setzen(&stueck("c4/1 | clef=bass c3/1 |"), 14.0);
+        let mut g = groesse(&z, gl::BASSSCHLUESSEL);
+        g.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        assert_eq!(g, vec![GROESSE * KLEIN, GROESSE]);
+        assert_eq!(groesse(&z, gl::VIOLINSCHLUESSEL), vec![GROESSE]);
+        // Mitten im Takt: zwischen den beiden Noten.
+        let z = setzen(&stueck("c4/2 clef=bass c3/2 |"), 80.0);
+        let x_schl = z.glyphen.iter().find(|q| q[0] as u32 == gl::BASSSCHLUESSEL.code).unwrap()[1];
+        let koepfe: Vec<f64> = z.glyphen.iter().filter(|q| q[0] as u32 == gl::KOPF_HOHL.code).map(|q| q[1]).collect();
+        assert!(koepfe[0] < x_schl && x_schl < koepfe[1], "{:?} {}", koepfe, x_schl);
+        assert_eq!(z.linien.iter().filter(|l| l[4] == HILFSLINIE && l[1] == l[3]).count(), 1);
     }
 
     #[test]

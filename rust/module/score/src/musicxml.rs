@@ -4,8 +4,8 @@
 //! zu je bis zu vier Stimmen (`<voice>`, in der Reihenfolge ihres
 //! Auftretens) -- mit Akkorden, Haltebögen, Legatobögen, Artikulation,
 //! Pausen, Triolen, Dynamik, Tempo, Takt- und Tonartwechseln,
-//! Wiederholungen samt Klammern und Schlüsseln. Was das Modell noch nicht
-//! kennt (Schlüsselwechsel, Triolen über den Taktstrich), ist ein Fehler mit
+//! Wiederholungen samt Klammern, Schlüsseln und Schlüsselwechseln. Was das
+//! Modell noch nicht kennt (Triolen über den Taktstrich), ist ein Fehler mit
 //! Taktnummer, kein stilles Weglassen. Geschrieben wird MusicXML 4.0.
 //!
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
@@ -219,9 +219,15 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
         // die gelesen wurde (nicht übergangen als Gnadennote).
         let mut letzte: Option<usize> = None;
         let mut ende_marken: Vec<&Knoten> = Vec::new();
+        // Wo im Takt das Lesen steht (<backup> geht zurück, <forward> vor).
+        let mut cursor = 0i64;
+        let roh = |el: &Knoten, teilung: f64| -> Ergebnis<i64> {
+            Ok((zahl_lesen(el, "duration", nr)? * PPQ as f64 / teilung).round() as i64)
+        };
         for el in &m.kinder {
             match el.name.as_str() {
-                "attributes" => attribute(&mut st, el, nr, &mut teilung, takt_anfang)?,
+                "attributes" => attribute(&mut st, el, nr, &mut teilung, takt_anfang, takt_anfang + cursor)?,
+                "backup" => cursor = (cursor - roh(el, teilung)?).max(0),
                 "direction" => richtung(&mut st, el, nr)?,
                 "sound" => tempo_aus(&mut st, el, nr)?,
                 "barline" => {
@@ -232,6 +238,7 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
                     }
                 }
                 "forward" => {
+                    cursor += roh(el, teilung)?;
                     let Some(v) = stimme_aus(&mut st, &mut namen, el) else { continue };
                     let d = ticks(zahl_lesen(el, "duration", nr)?, teilung, nr, None)?;
                     aufholen(&mut st, v, takt_anfang + im_takt[v]);
@@ -245,6 +252,8 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
                     let v = if fremd { None } else { stimme_aus(&mut st, &mut namen, el) };
                     let Some(v) = v else {
                         if !akkord { letzte = None; }
+                        // eine Stichnote braucht Zeit, eine Gnadennote nicht
+                        if !akkord && el.kind("grace").is_none() { cursor += roh(el, teilung).unwrap_or(0); }
                         continue;
                     };
                     if akkord {
@@ -293,6 +302,7 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
                         None => offen[v] = None,
                     }
                     im_takt[v] += d;
+                    cursor += d;
                     letzte = Some(v);
                 }
                 _ => {}
@@ -452,7 +462,9 @@ fn kopf_lesen(el: &Knoten, takt: &str) -> Ergebnis<Option<Kopf>> {
     Ok(Some(Kopf { ton, bogen }))
 }
 
-fn attribute(st: &mut Stueck, el: &Knoten, nr: &str, teilung: &mut f64, pos: i64) -> Ergebnis<()> {
+/// `<attributes>` am Takt, der bei `pos` beginnt; ein Schlüssel gilt ab
+/// `hier` (wo im Takt das Element steht).
+fn attribute(st: &mut Stueck, el: &Knoten, nr: &str, teilung: &mut f64, pos: i64, hier: i64) -> Ergebnis<()> {
     let anfang = st.leer();
     if let Some(d) = el.text_von("divisions") {
         *teilung = d.parse::<f64>().ok().filter(|x| *x > 0.0)
@@ -490,11 +502,7 @@ fn attribute(st: &mut Stueck, el: &Knoten, nr: &str, teilung: &mut f64, pos: i64
             ("C", "3") => Schluessel::Alt,
             (a, b) => return Err(format!("MusicXML Takt {}: Schluessel {}{} kann das Modul noch nicht", nr, a, b)),
         };
-        while st.schluessel.len() < n { st.schluessel.push(Schluessel::Violin); }
-        let leer = st.stimmen_von(n - 1).all(|v| st.stimmen.get(v).is_none_or(|e| e.is_empty()));
-        if leer { st.schluessel[n - 1] = neu; } else if neu != st.schluessel[n - 1] {
-            return Err(format!("MusicXML Takt {}: Schluesselwechsel -- kann das Modul noch nicht", nr));
-        }
+        st.schluessel_setzen(n - 1, if anfang { 0 } else { hier }, neu);
     }
     Ok(())
 }
@@ -687,6 +695,13 @@ fn schluessel_xml(s: Schluessel) -> (&'static str, i32) {
     match s { Schluessel::Violin => ("G", 2), Schluessel::Bass => ("F", 4), Schluessel::Alt => ("C", 3) }
 }
 
+/// `<clef>` des Systems `s` (ab 0), mit Nummer, wenn es mehrere gibt.
+fn clef_xml(s: usize, k: Schluessel, systeme: usize) -> String {
+    let (zeichen, linie) = schluessel_xml(k);
+    let nummer = if systeme > 1 { format!(" number=\"{}\"", s + 1) } else { String::new() };
+    format!("        <clef{}>\n          <sign>{}</sign>\n          <line>{}</line>\n        </clef>\n", nummer, zeichen, linie)
+}
+
 /// Das Stück als MusicXML 4.0 (`score-partwise`, ein Teil, alle Stimmen
 /// über `<backup>`, mehrere Systeme über `<staves>`/`<staff>`). Noten über
 /// den Taktstrich und nicht schreibbare Dauern stehen als übergebundene
@@ -698,6 +713,7 @@ pub fn schreiben(st: &Stueck) -> String {
     let klammern = st.klammern(&takte);
     let systeme = st.systeme();
     let grenze = |p: i64| st.grenzen.get(&p).cloned().unwrap_or_default();
+    let schl_hier = |p: i64| st.schluessel_wechsel.iter().filter(move |(&(_, q), _)| q == p).map(|(&(s, _), &k)| (s, k));
     let mut x = String::new();
     x.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n");
     x.push_str("<!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\">\n");
@@ -721,23 +737,29 @@ pub fn schreiben(st: &Stueck) -> String {
                 "        <time>\n          <beats>{}</beats>\n          <beat-type>{}</beat-type>\n        </time>\n"),
                 PPQ, st.tonart, st.zaehler, st.nenner));
             if systeme > 1 { x.push_str(&format!("        <staves>{}</staves>\n", systeme)); }
-            for (s, &sl) in st.schluessel.iter().enumerate() {
-                let (zeichen, linie) = schluessel_xml(sl);
-                let nummer = if systeme > 1 { format!(" number=\"{}\"", s + 1) } else { String::new() };
-                x.push_str(&format!("        <clef{}>\n          <sign>{}</sign>\n          <line>{}</line>\n        </clef>\n", nummer, zeichen, linie));
-            }
+            for (s, &sl) in st.schluessel.iter().enumerate() { x.push_str(&clef_xml(s, sl, systeme)); }
             x.push_str("      </attributes>\n");
             x.push_str(&format!(concat!(
                 "      <direction placement=\"above\">\n        <direction-type>\n          <metronome>\n",
                 "            <beat-unit>quarter</beat-unit>\n            <per-minute>{0}</per-minute>\n          </metronome>\n",
                 "        </direction-type>\n        <sound tempo=\"{0}\"/>\n      </direction>\n"), zahl(st.tempo)));
-        } else if ga.takt.is_some() || ga.tonart.is_some() {
+        } else if ga.takt.is_some() || ga.tonart.is_some() || schl_hier(takt.start).next().is_some() {
             x.push_str("      <attributes>\n");
             if let Some(k) = ga.tonart { x.push_str(&format!("        <key>\n          <fifths>{}</fifths>\n        </key>\n", k)); }
             if let Some((z, n)) = ga.takt {
                 x.push_str(&format!("        <time>\n          <beats>{}</beats>\n          <beat-type>{}</beat-type>\n        </time>\n", z, n));
             }
+            for (s, k) in schl_hier(takt.start) { x.push_str(&clef_xml(s, k, systeme)); }
             x.push_str("      </attributes>\n");
+        }
+        // Wechsel mitten im Takt: vor der ersten Note, die dort beginnt
+        // (im System des Wechsels, sonst irgendeiner).
+        let mitten: Vec<(usize, i64, Schluessel)> = st.schluessel_wechsel.iter()
+            .filter(|(&(_, p), _)| p > takt.start && p < takt.ende()).map(|(&(s, p), &k)| (s, p, k)).collect();
+        let mut traeger: Vec<Option<usize>> = Vec::new();
+        for &(s, p, _) in &mitten {
+            let beginnt = |k: &usize| teile[*k].takt == m && teile[*k].start == p;
+            traeger.push((0..teile.len()).find(|k| beginnt(k) && teile[*k].system == s).or_else(|| (0..teile.len()).find(beginnt)));
         }
         let mut erste = true;
         for v in 0..stimmen {
@@ -750,6 +772,9 @@ pub fn schreiben(st: &Stueck) -> String {
             erste = false;
             let system = (systeme > 1).then_some(v / MAX_STIMMEN + 1);
             for (j, &k) in im_takt.iter().enumerate() {
+                for (w, &(s, _, sl)) in mitten.iter().enumerate() {
+                    if traeger[w] == Some(k) { x.push_str(&format!("      <attributes>\n{}      </attributes>\n", clef_xml(s, sl, systeme))); }
+                }
                 let t = &teile[k];
                 let vorher = j.checked_sub(1).map(|i| &teile[im_takt[i]]);
                 let nachher = im_takt.get(j + 1).map(|&i| &teile[i]);
@@ -891,8 +916,6 @@ mod tests {
     fn was_das_modul_noch_nicht_kann() {
         let krumm = FREMD.replace("<divisions>2</divisions>", "<divisions>3</divisions>");
         assert!(lesen(&krumm, 0).unwrap_err().contains("laesst sich nicht schreiben"));
-        let wechsel = FREMD.replace("<measure number=\"2\">", "<measure number=\"2\"><attributes><clef><sign>F</sign><line>4</line></clef></attributes>");
-        assert!(lesen(&wechsel, 0).unwrap_err().contains("Takt 2: Schluesselwechsel"));
         assert!(lesen("<score-timewise/>", 0).unwrap_err().contains("score-timewise"));
         assert!(lesen("<html/>", 0).unwrap_err().contains("kein MusicXML"));
     }
@@ -955,6 +978,25 @@ mod tests {
         assert_eq!(z.text(), s.text());
         assert_eq!(z.grenzen, s.grenzen);
         assert_eq!(z.ereignisse(), s.ereignisse());
+    }
+
+    #[test]
+    fn schluesselwechsel_ueber_musicxml() {
+        // Am Taktanfang und mitten im Takt; in zwei Systemen.
+        let s = stueck("c4/1 | clef=bass c3/1 | d3/2 clef=treble e5/2 | staff=2 clef=bass c3/2 clef=alto c4/2 | c4/1 | c4/1 |");
+        let x = schreiben(&s);
+        assert!(x.contains("<clef number=\"1\">\n          <sign>F</sign>"), "{}", x);
+        assert!(x.contains("<clef number=\"2\">\n          <sign>C</sign>"), "{}", x);
+        let z = lesen(&x, 0).unwrap();
+        assert_eq!(z.schluessel_wechsel, s.schluessel_wechsel);
+        assert_eq!(z.text(), s.text());
+        // Von aussen: ein Wechsel nach einem <backup> mitten im Takt.
+        let fremd = FREMD.replace("<backup><duration>6</duration></backup>",
+            "<backup><duration>3</duration></backup><attributes><clef><sign>F</sign><line>4</line></clef></attributes><backup><duration>3</duration></backup>");
+        let z = lesen(&fremd, 0).unwrap();
+        // Takt 1 (Auftakt, aufgefuellt auf 3/4) und in Takt 2 nach 3 von 6 Achteln
+        assert_eq!(z.schluessel_wechsel.iter().map(|(&(s, p), &k)| (s, p, k)).collect::<Vec<_>>(),
+            vec![(0, 3 * PPQ + 3 * PPQ / 2, Schluessel::Bass)]);
     }
 
     #[test]
