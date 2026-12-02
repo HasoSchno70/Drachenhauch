@@ -556,6 +556,12 @@ impl Melder {
                                  daten.as_ptr(), daten.len()) == 1
         }
     }
+
+    /// Nichts ablegen, nur ein Programm wecken, das in `FLIP` auf eine
+    /// Eingabe wartet (`WINDOW_WAIT_EVENTS`) -- fuer ein Modul, dessen
+    /// Arbeit das Programm selbst abholt (`GTK_ITERATE`). Ab dhrt 2026.57;
+    /// eine aeltere Laufzeit legt ein Ereignis mit leerer Art ab.
+    pub fn wecken(&self) -> bool { self.melden("", "") }
 }
 
 /// Fuer `befehl!`: den Befehl rufen und eine Panik als Fehler melden,

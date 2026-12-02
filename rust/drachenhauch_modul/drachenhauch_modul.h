@@ -34,7 +34,9 @@ typedef struct DhApi {
     int32_t (*handle_frei)(DhRuf *, size_t stelle, uint32_t art);
     void (*fehler)(DhRuf *, const uint8_t *, size_t);
     void (*fehler_typ)(DhRuf *, size_t stelle, const uint8_t *was, size_t laenge);
-    /* ab Schnittstelle 2 (abi >= 2): ein Ereignis, aus jedem Faden */
+    /* ab Schnittstelle 2 (abi >= 2): ein Ereignis, aus jedem Faden; mit
+       leerer Art (art_laenge 0) legt dhrt ab 2026.57 nichts ab und weckt
+       nur ein Programm, das in FLIP wartet (WINDOW_WAIT_EVENTS) */
     int32_t (*melden)(const uint8_t *modul, size_t modul_laenge, const uint8_t *art, size_t art_laenge,
                       const uint8_t *daten, size_t daten_laenge);
     int32_t (*element)(DhRuf *, size_t stelle, size_t i, DhArg *aus);
