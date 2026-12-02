@@ -76,6 +76,44 @@ GTK_INIT: GTK 3 nicht gefunden TRUE
 en TRUE TRUE
 en TRUE TRUE TRUE
 
+=== eine mitgegebene laufzeit liegt neben der paket.json und geht mit dem export
+' Im Paket steckt gtk.dll im Unterordner ihres Systems, die GTK-Laufzeit
+' (die Beilage "gtk3" aus paket.json) eine Stufe hoeher. Das Modul sucht
+' auch dort, und --export legt sie neben die Exe. Hier liegt statt GTK nur
+' eine Markendatei; ohne GTK im System nennt GTK_INIT den Ort in der
+' Liste, mit GTK im System (Linux) findet es das und sagt nichts darueber.
+IMPORT "helfer.dh"
+dlStarten(["modul", "plattform"])
+DIM pl AS STRING = TRIM$(dlAus)
+MKDIR("pakete")
+MKDIR("pakete/gtk")
+MKDIR("pakete/gtk/" + pl)
+MKDIR("pakete/gtk/gtk3")
+MKDIR("pakete/gtk/gtk3/bin")
+cargoBauen(GTK_QUELLE, "gtk", CWD$() + "/pakete/gtk/" + pl)
+COPYFILE(PAKET_JSON, "pakete/gtk/paket.json")
+WRITEALL("pakete/gtk/gtk3/bin/marke.txt", "x")
+dlStarten(["run", "main.dh"])
+PRINT dlCode; " "; TRIM$(dlAus)
+dlStarten(["--export", CWD$() + "/main.dh", CWD$() + "/dist"])
+PRINT "export "; dlCode; " "; FILEEXISTS("dist/" + bibliothek$("gtk")); " "; FILEEXISTS("dist/gtk3/bin/marke.txt")
+--- datei main.dh
+IMPORT "gtk"
+TRY
+    DIM v AS STRING = GTK_INIT()
+    PRINT "oben TRUE"
+CATCH e
+    PRINT "oben "; INSTR(REPLACE$(e, "\", "/"), "pakete/gtk/gtk3/bin,") >= 0
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK_QUELLE = "{sammlung}/../../../rust/module/gtk/Cargo.toml"
+CONST PAKET_JSON = "{sammlung}/../../../rust/module/gtk/paket.json"
+--- erwartet
+0 oben TRUE
+export 0 TRUE TRUE
+
 === fenster, widgets, eigenschaften, oberflaeche und beide schleifen
 IMPORT "helfer.dh"
 cargoBauen(GTK_QUELLE, "gtk", CWD$())

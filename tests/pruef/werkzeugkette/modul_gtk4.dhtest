@@ -188,6 +188,44 @@ GTK4_INIT: GTK 4 nicht gefunden TRUE
 en TRUE TRUE
 en TRUE TRUE TRUE
 
+=== eine mitgegebene laufzeit liegt neben der paket.json und geht mit dem export
+' Im Paket steckt gtk4.dll im Unterordner ihres Systems, die GTK-Laufzeit
+' (die Beilage "gtk4" aus paket.json) eine Stufe hoeher. Das Modul sucht
+' auch dort, und --export legt sie neben die Exe. Hier liegt statt GTK nur
+' eine Markendatei; ohne GTK im System nennt GTK4_INIT den Ort in der
+' Liste, mit GTK im System (Linux) findet es das und sagt nichts darueber.
+IMPORT "helfer.dh"
+dlStarten(["modul", "plattform"])
+DIM pl AS STRING = TRIM$(dlAus)
+MKDIR("pakete")
+MKDIR("pakete/gtk4")
+MKDIR("pakete/gtk4/" + pl)
+MKDIR("pakete/gtk4/gtk4")
+MKDIR("pakete/gtk4/gtk4/bin")
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$() + "/pakete/gtk4/" + pl)
+COPYFILE(PAKET_JSON, "pakete/gtk4/paket.json")
+WRITEALL("pakete/gtk4/gtk4/bin/marke.txt", "x")
+dlStarten(["run", "main.dh"])
+PRINT dlCode; " "; TRIM$(dlAus)
+dlStarten(["--export", CWD$() + "/main.dh", CWD$() + "/dist"])
+PRINT "export "; dlCode; " "; FILEEXISTS("dist/" + bibliothek$("gtk4")); " "; FILEEXISTS("dist/gtk4/bin/marke.txt")
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    DIM v AS STRING = GTK4_INIT()
+    PRINT "oben TRUE"
+CATCH e
+    PRINT "oben "; INSTR(REPLACE$(e, "\", "/"), "pakete/gtk4/gtk4/bin,") >= 0
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST PAKET_JSON = "{sammlung}/../../../rust/module/gtk4/paket.json"
+--- erwartet
+0 oben TRUE
+export 0 TRUE TRUE
+
 === fenster, widgets, menues, eigenschaften, oberflaeche, dialoge und beide schleifen
 ' Die Dialoge oeffnen sich wirklich und werden im Programm abgebrochen
 ' (GTK4_DIALOG_CANCEL, Frist der wartenden Formen) -- keine Eingabe von aussen.
