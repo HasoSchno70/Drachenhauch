@@ -7,6 +7,21 @@ sich ändern darf, sagt [Stabilität](stabilitaet.md).
 *Erzeugt mit `dhrt doku aenderungen` aus `docs/releases/`; Änderungen gehören
 in die Notizen, nicht hierher.*
 
+## 2026.57
+
+* **Ein Ereignis eines Moduls weckt `WINDOW_WAIT_EVENTS`:** Meldet ein
+  eigenes Modul aus seinem Faden ein Ereignis (`MODULE_EVENT_NEXT`), kehrt
+  ein wartendes `FLIP` jetzt gleich zurück, statt bis zur Frist zu warten.
+  Das zählt nicht als Eingabe: danach wartet `FLIP` gleich wieder, ohne
+  die kurze Zeit ohne Warten, die einer Eingabe folgt.
+* **`dhrt --export` nimmt die Beilagen eines Moduls mit:** Nennt die
+  `paket.json` eines Moduls unter `"beilagen"` Ordner oder Dateien (die
+  GTK-Laufzeit für `gtk` und `gtk4`), legt der Export sie neben die Exe.
+  Eine fehlende Beilage ist ein Hinweis, ein Pfad mit `..` oder ein
+  absoluter Pfad eine Warnung.
+
+[Alle Notizen zu 2026.57](releases/release-2026.57.md)
+
 ## 2026.56
 
 * **Mindestfassung:** Nennt die `paket.json` eines Pakets
