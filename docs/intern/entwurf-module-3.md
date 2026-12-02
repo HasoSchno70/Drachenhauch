@@ -47,7 +47,7 @@ Ein Befehl, der Drachenhauch-Code ruft, darf nicht in einen
 Maschinencode-Bereich (er hielte Globale in Registern, der Rückruf sähe
 alte Werte). Bisher stand das in der Signatur (`fn: FUNCREF`). Ein Befehl,
 der eine **gehaltene** Funktion ruft, hat keinen solchen Parameter
-(`GTK_ITERATE()`, `COUNTER_ADD(c)`). Er steht darum in einer eigenen,
+(`GTK_ITERATE`, `COUNTER_ADD`). Er steht darum in einer eigenen,
 freiwilligen Tafel `dh_modul_ruft_code` (Makro `ruft_code!`) -- ein
 eigener Einstieg wie `dh_modul_doku`, damit `DhModul` seine Größe behält.
 

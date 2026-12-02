@@ -129,7 +129,7 @@ deutsch und englisch. **Eigene Module ohne Bau** (`nachgeladen.rs`, Crate
 `rust/drachenhauch_modul`, `docs/eigene-module.md`): die Caches des
 Index sind eingefroren -- wer eine neue Stelle baut, die den Index fragt
 (Arity, Parameter, Handle-Arten, Typen), fragt `nachgeladen` mit, sonst
-kennt sie die Befehle eigener Module nicht. Die Schnittstelle (`ABI` 1)
+kennt sie die Befehle eigener Module nicht. Die Schnittstelle (`ABI` 3)
 fällt unter `docs/stabilitaet.md`. Braucht ein Modul Dateien neben sich
 (die GTK-Laufzeit), nennt seine `paket.json` sie unter `"beilagen"` --
 `--export` nimmt sie mit; das Modul sucht sie neben sich und, im

@@ -182,6 +182,57 @@ An image is read and written as a copy; after writing, the graphics upload
 it again at the next `FLIP`. The design is in
 [intern/entwurf-module-2.md](../intern/entwurf-module-2.md) (German).
 
+## Interface 3: holding functions, handle numbers
+
+What a module with `modul!(..., abi: 3)` can do in addition (from dhrt
+2026.58). A runtime with 3 also loads modules for 1 and 2.
+
+| What | In the module | In the program |
+|---|---|---|
+| Holding a function | `let f = r.halte(i)?;` (parameter `fn: FUNCREF`), later `f.loslassen()` | a function, a lambda or a bound method, for example for an observer |
+| Calling a held function | `r.rufe_gehalten(f, &[Wert::Ganz(5)])` -- the command is listed in `ruft_code!` | the function runs during a command of the module |
+| Calling from foreign code | `mit_ruf(\|r\| r.rufe_gehalten(f, &args))` -- the innermost running command | a signal in the middle of `GTK_ITERATE` |
+| Creating a handle without returning it | `let nr = r.handle_anlegen(art, Box::new(ding))?;` | several handles from one command (as numbers in an array) |
+| Returning an existing handle | `r.gib_handle_nr(art, nr)` | `DIM l AS COUNTER = COUNTER_LAST()` |
+| The number of a thing | `r.handle_suchen(art, zeiger)` (`None` = none) | -- |
+| A handle to a function | `Wert::Handle(art, nr)` in `rufe`/`rufe_gehalten` | arrives as a handle of its type (`TYPEOF`, `IS`) |
+
+```basic
+IMPORT "counter"
+SUB zeigen(c AS COUNTER, stand AS INTEGER)
+    PRINT TYPEOF(c); " steht auf "; stand
+END SUB
+DIM c AS COUNTER = COUNTER_NEW(0)
+COUNTER_WATCH(c, zeigen)
+COUNTER_ADD(c, step: 5)
+COUNTER_UNWATCH(c)
+```
+
+* **Whoever calls says so.** A command that calls Drachenhauch code never
+  runs as machine code (the callback would otherwise see globals that the
+  machine code holds in registers). The runtime sees a parameter
+  `fn: FUNCREF` by itself; a command that calls a **held** function often
+  has none (`COUNTER_ADD`, `GTK_ITERATE`) and is therefore listed in
+  `ruft_code!["COUNTER_ADD"]`. A command that calls with neither is an
+  error naming it -- a forgotten entry shows on the first run.
+* **Held functions live in the program's thread.** Calling only works
+  during a command of the module; letting go works from any thread (from a
+  foreign one it is queued and done before the next command) -- typically
+  in `Drop` of the thing behind a handle. Letting go twice is silent; a
+  number is never handed out again.
+* **Nesting** is allowed: a callback may call commands of the same module,
+  even the one that is calling, and may even free its own counter. Every
+  command has its own call; the module uses **only the innermost** one --
+  touching an outer one while an inner one runs is an error. So drop every
+  reference to your own things before the callback (copy values out); the
+  callback may change them.
+* What the module **receives** is still a number (`INTEGER`) -- a handle
+  too. Only what it passes to a function can be `Wert::Handle`.
+
+The example `counter` shows all of it (`COUNTER_WATCH`, `COUNTER_UNWATCH`,
+`COUNTER_PAIR`, `COUNTER_LAST`). The design is in
+[intern/entwurf-module-3.md](../intern/entwurf-module-3.md) (German).
+
 ## Where the library lies
 
 `IMPORT "counter"` searches, when there is neither a file `counter` nor a
@@ -416,7 +467,7 @@ whose source you know.
 
 ## Promise
 
-The interface has a version of its own (`ABI` = 2; modules for 1 keep loading). A module that loads
+The interface has a version of its own (`ABI` = 3; modules for 1 and 2 keep loading). A module that loads
 today loads with every later version of dhrt ([stabilitaet.md](stabilitaet.md)).
 The design with its decisions is in
 [intern/entwurf-module.md](../intern/entwurf-module.md) (German).

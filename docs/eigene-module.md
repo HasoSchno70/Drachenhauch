@@ -182,6 +182,58 @@ Ein Bild wird als Kopie gelesen und geschrieben; nach dem Schreiben lädt
 die Grafik es beim nächsten `FLIP` neu hoch. Der Entwurf steht in
 [intern/entwurf-module-2.md](intern/entwurf-module-2.md).
 
+## Schnittstelle 3: Funktionen halten, Handle-Nummern
+
+Was ein Modul mit `modul!(..., abi: 3)` zusätzlich kann (ab dhrt 2026.58).
+Eine Laufzeit mit 3 lädt auch Module für 1 und 2.
+
+| Was | Im Modul | Im Programm |
+|---|---|---|
+| Eine Funktion halten | `let f = r.halte(i)?;` (Parameter `fn: FUNCREF`), später `f.loslassen()` | eine Funktion, ein Lambda oder eine gebundene Methode, etwa für einen Beobachter |
+| Eine gehaltene Funktion rufen | `r.rufe_gehalten(f, &[Wert::Ganz(5)])` -- der Befehl steht in `ruft_code!` | die Funktion läuft während eines Befehls des Moduls |
+| Aus fremdem Code rufen | `mit_ruf(\|r\| r.rufe_gehalten(f, &args))` -- der innerste laufende Befehl | ein Signal mitten in `GTK_ITERATE` |
+| Ein Handle anlegen, ohne es zurückzugeben | `let nr = r.handle_anlegen(art, Box::new(ding))?;` | mehrere Handles aus einem Befehl (als Nummern im Feld) |
+| Ein bestehendes Handle zurückgeben | `r.gib_handle_nr(art, nr)` | `DIM l AS COUNTER = COUNTER_LAST()` |
+| Die Nummer zu einem Ding | `r.handle_suchen(art, zeiger)` (`None` = keins) | -- |
+| Ein Handle an eine Funktion | `Wert::Handle(art, nr)` in `rufe`/`rufe_gehalten` | kommt als Handle seines Typs an (`TYPEOF`, `IS`) |
+
+```basic
+IMPORT "counter"
+SUB zeigen(c AS COUNTER, stand AS INTEGER)
+    PRINT TYPEOF(c); " steht auf "; stand
+END SUB
+DIM c AS COUNTER = COUNTER_NEW(0)
+COUNTER_WATCH(c, zeigen)
+COUNTER_ADD(c, step: 5)
+COUNTER_UNWATCH(c)
+```
+
+* **Wer ruft, sagt es.** Ein Befehl, der Drachenhauch-Code ruft, läuft nie
+  als Maschinencode (sonst sähe der Rückruf Globale, die der gerade in
+  Registern hält). Einen Parameter `fn: FUNCREF` sieht die Laufzeit selbst;
+  ein Befehl, der eine **gehaltene** Funktion ruft, hat oft keinen
+  (`COUNTER_ADD`, `GTK_ITERATE`) und steht darum in `ruft_code!["COUNTER_ADD"]`.
+  Ruft ein Befehl, der weder das eine noch das andere hat, ist das ein
+  Fehler mit seinem Namen -- ein vergessener Eintrag fällt beim ersten Lauf
+  auf.
+* **Gehaltene Funktionen leben im Faden des Programms.** Rufen geht nur
+  während eines Befehls des Moduls; loslassen geht aus jedem Faden (aus
+  einem fremden wird es vorgemerkt und vor dem nächsten Befehl erledigt) --
+  typisch in `Drop` des Dings hinter einem Handle. Doppelt loslassen ist
+  still; eine Nummer wird nie neu vergeben.
+* **Verschachtelt** ist erlaubt: ein Rückruf darf Befehle desselben Moduls
+  rufen, auch den, der gerade ruft, und auch seinen eigenen Zähler
+  freigeben. Jeder Befehl hat seinen eigenen Aufruf; das Modul benutzt
+  **nur den innersten** -- den eines äußeren anzufassen, während ein innerer
+  läuft, ist ein Fehler. Darum vor dem Rückruf alle Verweise auf eigene
+  Dinge loslassen (Werte herauskopieren), der Rückruf kann sie verändern.
+* Was das Modul **bekommt**, ist weiter eine Zahl (`INTEGER`) -- auch ein
+  Handle. Nur was es an eine Funktion gibt, kann `Wert::Handle` sein.
+
+Das Beispiel `counter` zeigt alles davon (`COUNTER_WATCH`,
+`COUNTER_UNWATCH`, `COUNTER_PAIR`, `COUNTER_LAST`). Der Entwurf steht in
+[intern/entwurf-module-3.md](intern/entwurf-module-3.md).
+
 ## Wo die Bibliothek liegt
 
 `IMPORT "counter"` sucht, wenn es weder eine Datei `counter` noch ein
@@ -419,7 +471,7 @@ Module, deren Quelle du kennst.
 
 ## Zusage
 
-Die Schnittstelle hat eine eigene Fassung (`ABI` = 2; Module für 1 laden weiter). Ein Modul, das heute
+Die Schnittstelle hat eine eigene Fassung (`ABI` = 3; Module für 1 und 2 laden weiter). Ein Modul, das heute
 lädt, lädt mit jeder späteren Fassung von dhrt ([stabilitaet.md](stabilitaet.md)).
 Der Entwurf mit den Entscheidungen steht in
 [intern/entwurf-module.md](intern/entwurf-module.md).
