@@ -65,6 +65,10 @@ on a text area → its buffer. The program sees the name it asked for.
   events: `MODULE_EVENT_NEXT("gtk4")`, `MODULE_EVENT_KIND$()` = signal,
   `MODULE_EVENT_DATA$()` = tag. Use it next to `SCREEN` or the gui. / Für die
   eigene Schleife, auch neben `SCREEN`; Signale werden Ereignisse.
+  With `WINDOW_WAIT_EVENTS` a thread of the module waits for what GLib waits
+  for (input, timers) and wakes `FLIP` (dhrt 2026.57 or later). / Neben
+  `WINDOW_WAIT_EVENTS` weckt ein Faden des Moduls `FLIP`, sobald GTK etwas
+  zu tun hat.
 
 A signal raised inside a handler is queued and handled right after it.
 **Next to raylib** GDK 4 leaves its own OpenGL context current (on Windows

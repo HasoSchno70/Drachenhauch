@@ -633,6 +633,14 @@ fn schlangen() -> &'static Mutex<HashMap<String, Schlange>> {
 pub fn ereignis_ablegen(modul: &str, art: &str, daten: &str) -> i32 {
     let modul = modul.to_ascii_lowercase();
     if !ist_modul(&modul) { return -1; }
+    // Ohne Art nur wecken (`Melder::wecken`, seit 2026.57): ein Modul, dessen
+    // Arbeit das Programm selbst abholt (GTK_ITERATE), sagt so "jetzt waere
+    // etwas zu tun", ohne dem Programm ein Ereignis unterzuschieben.
+    if art.is_empty() {
+        #[cfg(feature = "graphics")]
+        crate::leerlauf::wecken();
+        return 1;
+    }
     let mut alle = schlangen().lock().unwrap_or_else(|e| e.into_inner());
     let s = alle.entry(modul).or_default();
     let mut rc = 1;
@@ -973,6 +981,9 @@ mod tests {
         assert_eq!(ereignis_ablegen("pruefereignis", "tick", "1"), 1);
         assert_eq!(ereignis_ablegen("PRUEFEREIGNIS", "tick", "2"), 1);
         assert_eq!(ereignis_ablegen("gibtsnicht", "tick", "1"), -1);
+        // Ohne Art nur wecken: nichts in der Schlange.
+        assert_eq!(ereignis_ablegen("pruefereignis", "", "x"), 1);
+        assert_eq!(ereignis_ablegen("gibtsnicht", "", ""), -1);
         assert_eq!(ereignis_anzahl("pruefereignis"), 2);
         assert_eq!(ereignis_naechstes("pruefereignis"), Some(("tick".into(), "1".into())));
         assert_eq!(ereignis_naechstes("pruefereignis"), Some(("tick".into(), "2".into())));

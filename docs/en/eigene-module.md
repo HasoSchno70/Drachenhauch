@@ -164,7 +164,10 @@ PRINT COUNTER_APPLY(c, FUNCTION(x) x * 2)
   `lost` with the number. No Drachenhauch code runs in the module's thread.
   If the program waits for input in `FLIP` (`WINDOW_WAIT_EVENTS`), every
   event wakes it -- it sees the event in the next frame, not only after
-  the timeout.
+  the timeout. `m.wecken()` (a report with an empty kind, from dhrt
+  2026.57) only wakes and queues nothing: for a module whose work is
+  picked up by its next command in the program's thread (the modules
+  `gtk` and `gtk4` wake this way when GLib has something to do).
 * **Callbacks** only work while your own command runs, and in its thread.
   A command with a `FUNCREF` parameter never runs as machine code -- the
   callback sees the globals as the program has them right now. An error in

@@ -754,3 +754,147 @@ FUNCTION ohneFassung$(t AS STRING) AS STRING
 END FUNCTION
 --- erwartet
 mitte C00000 ecke C000
+
+=== ein zeitgeber von gtk weckt das warten von flip
+' Ein Programm mit WINDOW_WAIT_EVENTS wartet in FLIP; GTK hat seine Arbeit
+' in GLib (hier ein Zeitgeber). Der GLib-Wecker des Moduls (wecker.rs)
+' wartet nach jedem GTK4_ITERATE in einem eigenen Faden auf das, worauf
+' GLib wartet, und weckt die Laufzeit -- vorher kam der Zeitgeber erst mit
+' der Frist von WINDOW_WAIT_EVENTS (Gegenprobe: nachstellen leer). Danach
+' weckt er nicht ohne Not: ein ruhiges GTK laesst FLIP warten. Gemessen
+' unter Windows und Linux (WSL, xvfb: ohne Wecker kam der Zeitgeber erst
+' nach 4,4 s); die Laeufer der CI haben keine Grafik und ueberspringen.
+IMPORT "helfer.dh"
+cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
+gtk4Starten(["run", "main.dh"])
+IF INSTR(dlAus, "KEIN FENSTER") >= 0 THEN
+    PRINT "UEBERSPRINGEN: kein Fenster fuer SCREEN"
+ELSEIF NOT uebersprungen() THEN
+    PRINT dlAus;
+    IF dlCode <> 0 THEN PRINT "code "; dlCode; " "; dlErr
+END IF
+--- datei main.dh
+IMPORT "gtk4"
+TRY
+    IF NOT GTK4_INIT() THEN
+        PRINT "KEIN BILDSCHIRM"
+        END
+    END IF
+CATCH e
+    PRINT "KEIN GTK "; e
+    END
+END TRY
+TRY
+    SCREEN(200, 120, "wecker")
+CATCH e
+    PRINT "KEIN FENSTER"
+    END
+END TRY
+DIM f AS GTK4WIDGET = GTK4_WINDOW("wecker", 200, 100)
+GTK4_SHOW(f)
+WINDOW_WAIT_EVENTS(4)
+' Bis der Nachlauf nach dem Start vorbei ist und FLIP warten darf.
+DIM t0 AS INTEGER = MILLIS()
+WHILE WINDOW_IDLE_WAIT() = 0 AND MILLIS() - t0 < 10000
+    GTK4_ITERATE()
+    WHILE MODULE_EVENT_NEXT("gtk4")
+    WEND
+    FLIP()
+WEND
+PRINT "darf warten "; WINDOW_IDLE_WAIT() > 3
+GTK4_TIMEOUT(400, "uhr")
+t0 = MILLIS()
+DIM bilder AS INTEGER = 0
+DIM da AS BOOLEAN = FALSE
+WHILE NOT da AND MILLIS() - t0 < 20000
+    GTK4_ITERATE()
+    WHILE MODULE_EVENT_NEXT("gtk4")
+        IF MODULE_EVENT_KIND$() = "timeout" AND MODULE_EVENT_DATA$() = "uhr" THEN da = TRUE
+    WEND
+    IF NOT da THEN
+        FLIP()
+        bilder = bilder + 1
+    END IF
+WEND
+DIM dauer AS INTEGER = MILLIS() - t0
+PRINT "da "; da; " schnell "; dauer < 1500
+IF dauer >= 1500 THEN PRINT dauer; " ms, "; bilder; " Bilder"
+' Ruhig: 1,5 s ohne Arbeit fuer GTK -- der Wecker weckt nicht jedes Bild.
+' Gezaehlt werden nur Bilder, in denen FLIP warten durfte: eine Eingabe
+' (die Maus ueber dem Fenster) schaltet den Nachlauf ein, das Wecken nicht.
+t0 = MILLIS()
+bilder = 0
+WHILE MILLIS() - t0 < 1500
+    GTK4_ITERATE()
+    WHILE MODULE_EVENT_NEXT("gtk4")
+    WEND
+    IF WINDOW_IDLE_WAIT() > 3 THEN bilder = bilder + 1
+    FLIP()
+WEND
+PRINT "ruhig "; bilder < 20
+IF bilder >= 20 THEN PRINT bilder; " Bilder"
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GTK4_QUELLE = "{sammlung}/../../../rust/module/gtk4/Cargo.toml"
+CONST BEISPIELE = "{sammlung}/../../../examples"
+' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
+' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
+' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+SUB gtk4Starten(args AS ARRAY OF STRING)
+    DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
+    IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM a AS STRING
+        FOR EACH a IN args
+            befehl = befehl + " '" + a + "'"
+        NEXT
+        DIM p AS INTEGER = PROCESS_START("xvfb-run", "-a", "sh", "-c", befehl + " 2>_stderr.txt")
+        dlAus = ""
+        DIM leer AS INTEGER = 0
+        DIM t0 AS INTEGER = MILLIS()
+        WHILE MILLIS() - t0 < 120000 AND leer < 5
+            DIM aus AS STRING = PROCESS_READ$(p)
+            IF aus <> "" THEN
+                dlAus = dlAus + aus
+                leer = 0
+            ELSEIF NOT PROCESS_RUNNING(p) THEN
+                leer = leer + 1
+            END IF
+            SLEEP(20)
+        WEND
+        dlAus = REPLACE$(dlAus, CHR$(13), "")
+        dlCode = PROCESS_CODE(p)
+        dlErr = ""
+        IF FILEEXISTS("_stderr.txt") THEN dlErr = READALL("_stderr.txt")
+    ELSE
+        dlStarten(args)
+    END IF
+END SUB
+' Uebersprungen, wenn GTK 4 fehlt (oder zu alt ist) oder kein Bildschirm da ist.
+FUNCTION uebersprungen() AS BOOLEAN
+    IF INSTR(dlAus, "KEIN GTK") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 fehlt"
+    ELSEIF INSTR(dlAus, "ZU ALT") >= 0 THEN
+        PRINT "UEBERSPRINGEN: GTK 4 vor 4.10"
+    ELSEIF INSTR(dlAus, "KEIN BILDSCHIRM") >= 0 THEN
+        PRINT "UEBERSPRINGEN: kein Bildschirm fuer GTK"
+    ELSE
+        RETURN FALSE
+    END IF
+    RETURN TRUE
+END FUNCTION
+' Die Zeile "GTK 4.x.y" eines Beispiels weglassen.
+FUNCTION ohneFassung$(t AS STRING) AS STRING
+    DIM aus AS STRING = ""
+    DIM z AS STRING
+    FOR EACH z IN SPLIT$(t, CHR$(10))
+        IF LEFT$(z, 6) <> "GTK 4." AND z <> "" THEN aus = aus + z + CHR$(10)
+    NEXT
+    RETURN aus
+END FUNCTION
+--- erwartet
+darf warten TRUE
+da TRUE schnell TRUE
+ruhig TRUE
