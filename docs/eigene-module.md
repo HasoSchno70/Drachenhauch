@@ -329,6 +329,15 @@ gelernt aus einem kleinen Beispiel, in derselben Folge wie grid und mapgen.
 Das Handbuch dazu ist [Kachelsynthese: das Modul wfc](modul-wfc.md); jede
 Fassung hängt es als `drachenhauch-modul-wfc.zip` an ihr Release.
 
+## Das Modul story
+
+Dialoge liegen in [`rust/module/story`](../rust/module/story/README.md):
+Gespräche aus einer kleinen Textdatei mit Knoten, Antworten, Bedingungen,
+Variablen und eigenen Befehlen, Ereignis für Ereignis an das Programm
+(`STORY_NEXT`). Das Handbuch dazu ist
+[Dialoge und Erzählung: das Modul story](modul-story.md); jede Fassung
+hängt es als `drachenhauch-modul-story.zip` an ihr Release.
+
 ## Das Modul score
 
 Ein Notensatz in

@@ -328,6 +328,15 @@ walls) or learned from a small sample, in the same order as grid and
 mapgen. Its manual is [Tile synthesis: the wfc module](modul-wfc.md);
 every version attaches it to its release as `drachenhauch-modul-wfc.zip`.
 
+## The module story
+
+Dialogues are in [`rust/module/story`](../../rust/module/story/README.md):
+conversations from a small text file with nodes, answers, conditions,
+variables and own commands, handed to the program event by event
+(`STORY_NEXT`). Its manual is
+[Dialogues and narration: the story module](modul-story.md); every
+version attaches it to its release as `drachenhauch-modul-story.zip`.
+
 ## The module score
 
 Music engraving in
