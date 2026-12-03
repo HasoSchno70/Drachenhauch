@@ -2045,6 +2045,88 @@ impl Stueck {
         Ok(())
     }
 
+    /// Die Legatobögen einer Stimme (von, bis); einer, der noch offen ist,
+    /// endet bei `usize::MAX`.
+    fn boegen(&self, v: usize) -> Vec<(usize, usize)> {
+        let mut aus: Vec<(usize, usize)> = Vec::new();
+        let mut offen: Vec<usize> = Vec::new();
+        for (i, e) in self.stimmen[v].iter().enumerate() {
+            for _ in 0..e.legato_zu { if let Some(b) = offen.pop() { aus[b].1 = i; } }
+            for _ in 0..e.legato_auf { offen.push(aus.len()); aus.push((i, usize::MAX)); }
+        }
+        aus
+    }
+
+    /// Eine Stimme umbauen: `um` bekommt ihre Elemente und sagt, wo jedes alte
+    /// danach steht (`None`: es ist weg). Die Bögen ziehen mit; wer seine
+    /// Note verliert, beginnt an der nächsten und endet an der vorigen.
+    fn umbauen(&mut self, v: usize, um: impl FnOnce(&mut Vec<Element>) -> Vec<Option<usize>>) {
+        let boegen = self.boegen(v);
+        let neu = um(&mut self.stimmen[v]);
+        let s = &mut self.stimmen[v];
+        for e in s.iter_mut() { e.legato_auf = 0; e.legato_zu = 0; }
+        for (a, b) in boegen {
+            let a = neu[a..].iter().flatten().copied().find(|&i| !s[i].koepfe.is_empty());
+            let b = if b == usize::MAX { Some(b) } else { neu[..=b].iter().rev().flatten().copied().find(|&i| !s[i].koepfe.is_empty()) };
+            let (Some(a), Some(b)) = (a, b) else { continue };
+            if a >= b { continue; }
+            s[a].legato_auf += 1;
+            if b < usize::MAX { s[b].legato_zu += 1; }
+        }
+    }
+
+    /// Ein Element löschen; was danach kommt, rückt auf.
+    pub fn loeschen(&mut self, v: usize, k: usize) -> Ergebnis<()> {
+        if self.stimmen[v][k].tuole.is_some() { return Err("die Note gehoert zu einer Triole -- dort geht nur eine Pause (SCORE_NOTE_SET_PITCHES mit [])".into()); }
+        self.umbauen(v, |s| {
+            let n = s.len();
+            let weg = s.remove(k);
+            // Eine Stärke an ihm gilt für die nächste Note weiter.
+            if let Some(e) = s.get_mut(k) { e.staerke = e.staerke.or(weg.staerke); }
+            (0..n).map(|i| match i.cmp(&k) { std::cmp::Ordering::Less => Some(i), std::cmp::Ordering::Equal => None, _ => Some(i - 1) }).collect()
+        });
+        Ok(())
+    }
+
+    /// Ein Element vor `k` einfügen; was danach kommt, rückt weiter.
+    pub fn einfuegen(&mut self, v: usize, k: usize, neu: Element) -> Ergebnis<()> {
+        let s = &self.stimmen[v];
+        let gruppe = |i: usize| s.get(i).and_then(|e| e.tuole).map(|t| t.gruppe);
+        if k > 0 && gruppe(k).is_some() && gruppe(k) == gruppe(k - 1) { return Err("mitten in einer Triole laesst sich nichts einfuegen".into()); }
+        self.umbauen(v, |s| {
+            let n = s.len();
+            s.insert(k, neu);
+            (0..n).map(|i| Some(if i < k { i } else { i + 1 })).collect()
+        });
+        Ok(())
+    }
+
+    /// Ein Element länger oder kürzer machen, ohne dass sich danach etwas
+    /// verschiebt: kürzer lässt eine Pause, länger nimmt dem Folgenden Zeit.
+    pub fn dauer_aendern(&mut self, v: usize, k: usize, neu: i64) -> Ergebnis<()> {
+        let s = &self.stimmen[v];
+        let alt = s[k].dauer;
+        if neu == alt { return Ok(()); }
+        // Wie weit reicht es: die nächsten `weg` Elemente ganz, vom danach `rest` Ticks.
+        let (mut weg, mut rest) = (0, (neu - alt).max(0));
+        while let Some(e) = s.get(k + 1 + weg).filter(|e| rest > 0 && e.dauer <= rest) { rest -= e.dauer; weg += 1; }
+        let bis = k + weg + (rest > 0 && k + 1 + weg < s.len()) as usize;
+        if s[k..=bis].iter().any(|e| e.tuole.is_some()) { return Err("die Dauer reicht in eine Triole -- dort bleibt jede Note, wie sie ist".into()); }
+        self.umbauen(v, |s| {
+            let n = s.len();
+            s[k].dauer = neu;
+            if neu < alt && k + 1 < n {
+                for h in s[k].koepfe.iter_mut() { h.bogen = false; }
+                s.insert(k + 1, Element::neu(vec![], alt - neu));
+                return (0..n).map(|i| Some(if i <= k { i } else { i + 1 })).collect();
+            }
+            s.drain(k + 1..k + 1 + weg);
+            if let Some(e) = s.get_mut(k + 1) { e.dauer -= rest; }
+            (0..n).map(|i| if i <= k { Some(i) } else if i <= k + weg { None } else { Some(i - weg) }).collect()
+        });
+        Ok(())
+    }
+
     /// Die Nummer des ersten Elements einer Stimme.
     pub fn erste_nr(&self, v: usize) -> usize { self.stimmen[..v].iter().map(|s| s.len()).sum() }
 }
@@ -2843,7 +2925,8 @@ mod tests {
         assert_eq!(t("\"F#dim\" c4/2 g \"N.C.\"", -2), stueck("key=Bb \"Edim\" bb3/2 f4 \"N.C.\"").text());
         // Es-Dur um einen Halbton hoeher ist E-Dur, nicht Fes-Dur
         assert_eq!(t("key=Eb eb4/4 g bb d5", 1), stueck("key=E e4/4 g# b d#5").text());
-        // ein Wechsel fuer sich: As nach A, dahinter Des nach D
+        // ein Wechsel fuer sich: C nach Des, dahinter Des nach D; As nach A
+        assert_eq!(t("c4/1 | key=Db f4/1 |", 1), stueck("key=Db db4/1 | key=D f#4/1 |").text());
         assert_eq!(t("key=Ab ab4/1 | key=Db f4/1 |", 1), stueck("key=A a4/1 | key=D f#4/1 |").text());
         // Oktaven, und zurueck
         assert_eq!(t("key=F#m f#4/4 cn d e#", 12), stueck("key=F#m f#5/4 cn5 d e#").text());
@@ -2859,5 +2942,30 @@ mod tests {
         let mut s = stueck("c1/4 c8");
         assert!(s.transponieren(60).unwrap_err().contains("bei 168"));
         assert_eq!(s.text(), stueck("c1/4 c8").text());
+    }
+
+    #[test]
+    fn noten_einfuegen_loeschen_und_laengen() {
+        let t = |text: &str, was: &dyn Fn(&mut Stueck)| { let mut s = stueck(text); was(&mut s); s.text() };
+        let gleich = |a: String, b: &str| assert_eq!(a, stueck(b).text());
+        // Loeschen: der Bogen beginnt an der naechsten, die Staerke bleibt
+        gleich(t("!p c4/4( d e) f |", &|s| s.loeschen(0, 0).unwrap()), "!p d4/4( e) f");
+        gleich(t("c4/4( d e) f |", &|s| s.loeschen(0, 2).unwrap()), "c4/4( d) f");
+        gleich(t("c4/4( d) e f |", &|s| s.loeschen(0, 1).unwrap()), "c4/4 e f");
+        gleich(t("c4/4(( d) e) f |", &|s| s.loeschen(0, 1).unwrap()), "c4/4( e) f");
+        // Einfuegen vor dem zweiten, in den Bogen hinein
+        gleich(t("c4/4( d) e", &|s| s.einfuegen(0, 1, Element::neu(vec![], PPQ)).unwrap()), "c4/4( r d) e");
+        // Kuerzer laesst eine Pause (am Ende nicht), laenger nimmt weg
+        gleich(t("c4/2~ c/2 |", &|s| s.dauer_aendern(0, 0, PPQ).unwrap()), "c4/4 r c/2 |");
+        gleich(t("c4/2 c/2 |", &|s| s.dauer_aendern(0, 1, PPQ).unwrap()), "c4/2 c/4");
+        gleich(t("c4/4( d/8 e/4) f/4. g/4", &|s| s.dauer_aendern(0, 0, 2 * PPQ).unwrap()), "c4/2( e/8) f/4. g/4");
+        gleich(t("c4/4( d e) f |", &|s| s.dauer_aendern(0, 0, 3 * PPQ).unwrap()), "c4/2. f/4 |");
+        gleich(t("c4/4 d", &|s| s.dauer_aendern(0, 1, 2 * PPQ).unwrap()), "c4/4 d/2");
+        // Triolen bleiben ganz
+        let mut s = stueck("c4/4 {3 d/8 e f } g/4");
+        assert!(s.loeschen(0, 2).is_err() && s.einfuegen(0, 2, Element::neu(vec![], PPQ)).is_err());
+        assert!(s.dauer_aendern(0, 0, PPQ + PPQ / 4).is_err() && s.dauer_aendern(0, 0, PPQ + PPQ / 2).is_err() && s.dauer_aendern(0, 2, PPQ).is_err());
+        assert!(s.einfuegen(0, 1, Element::neu(vec![], PPQ)).is_ok());
+        assert_eq!(s.text(), stueck("c4/4 r {3 d/8 e f } g/4").text());
     }
 }

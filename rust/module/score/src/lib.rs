@@ -165,18 +165,11 @@ fn add_note(r: &mut Ruf) -> Result<(), Fehler> {
 }
 
 fn add_chord(r: &mut Ruf) -> Result<(), Fehler> {
-    let toene = r.feld(1)?;
+    let midi = toene(r, 1)?;
     let beats = r.zahl(2)?;
     let bogen = if r.anzahl() > 3 { r.schalter(3)? } else { false };
-    if toene.is_empty() {
+    if midi.is_empty() {
         return Err(r.fehler("ein Akkord braucht mindestens einen Ton"));
-    }
-    let mut midi = Vec::new();
-    for w in toene {
-        match w {
-            Wert::Ganz(n) => midi.push(midi_ton(r, n)?),
-            _ => return Err(r.fehler("pitches -- erwartet ein Feld von INTEGER (MIDI-Toene)")),
-        }
     }
     let d = Stueck::ticks(beats).map_err(|e| r.fehler(&e))?;
     let p: &mut Partitur = r.handle(0, SCORE)?;
@@ -290,20 +283,10 @@ fn note_rect(r: &mut Ruf) -> Result<(), Fehler> {
 /// Neue Toene fuer ein Element (leer: eine Pause), Dauer und Artikulation
 /// bleiben; geschrieben nach der Tonart an seiner Stelle.
 fn note_set_pitches(r: &mut Ruf) -> Result<(), Fehler> {
-    let toene = r.feld(2)?;
-    let mut midi = Vec::new();
-    for w in toene {
-        match w {
-            Wert::Ganz(n) => midi.push(midi_ton(r, n)?),
-            _ => return Err(r.fehler("pitches -- erwartet ein Feld von INTEGER (MIDI-Toene)")),
-        }
-    }
+    let midi = toene(r, 2)?;
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let (v, k, start) = element(r, p, 1)?;
-    let tonart = p.stueck.tonart_an(start);
-    let mut koepfe: Vec<Kopf> = midi.iter().map(|&m| Kopf { ton: p.stueck.schreibweise_in(m, tonart), bogen: false }).collect();
-    koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
-    koepfe.dedup_by_key(|k| k.ton.midi());
+    let koepfe = koepfe_an(p, &midi, start);
     let e = &mut p.stueck.stimmen[v][k];
     e.koepfe = koepfe;
     e.unsichtbar = false;
@@ -315,6 +298,51 @@ fn note_set_pitches(r: &mut Ruf) -> Result<(), Fehler> {
     }
     p.geaendert();
     Ok(())
+}
+
+fn note_set_beats(r: &mut Ruf) -> Result<(), Fehler> {
+    let d = Stueck::ticks(r.zahl(2)?).map_err(|e| r.fehler(&e))?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    p.stueck.dauer_aendern(v, k, d).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+fn note_delete(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    p.stueck.loeschen(v, k).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+fn note_insert(r: &mut Ruf) -> Result<(), Fehler> {
+    let midi = toene(r, 2)?;
+    let d = Stueck::ticks(r.zahl(3)?).map_err(|e| r.fehler(&e))?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, start) = element(r, p, 1)?;
+    let koepfe = koepfe_an(p, &midi, start);
+    p.stueck.einfuegen(v, k, modell::Element::neu(koepfe, d)).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+/// Ein Feld von MIDI-Toenen.
+fn toene(r: &Ruf, nr: usize) -> Result<Vec<i32>, Fehler> {
+    r.feld(nr)?.into_iter().map(|w| match w {
+        Wert::Ganz(n) => midi_ton(r, n),
+        _ => Err(r.fehler("pitches -- erwartet ein Feld von INTEGER (MIDI-Toene)")),
+    }).collect()
+}
+
+/// Notenkoepfe, geschrieben nach der Tonart an einer Stelle.
+fn koepfe_an(p: &Partitur, midi: &[i32], start: i64) -> Vec<Kopf> {
+    let tonart = p.stueck.tonart_an(start);
+    let mut koepfe: Vec<Kopf> = midi.iter().map(|&m| Kopf { ton: p.stueck.schreibweise_in(m, tonart), bogen: false }).collect();
+    koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
+    koepfe.dedup_by_key(|k| k.ton.midi());
+    koepfe
 }
 
 /// Artikulation und Fingersatz eines Elements, wie im Notentext (`-.-1`);
@@ -598,6 +626,9 @@ modul!("score",
         befehl!("SCORE_NOTE_STAFF", "SCORE_NOTE_STAFF(score: SCORE, idx: INTEGER) AS INTEGER", note_staff),
         befehl!("SCORE_NOTE_RECT", "SCORE_NOTE_RECT(score: SCORE, idx: INTEGER) AS ARRAY OF FLOAT", note_rect),
         befehl!("SCORE_NOTE_SET_PITCHES", "SCORE_NOTE_SET_PITCHES(score: SCORE, idx: INTEGER, pitches: ARRAY OF INTEGER)", note_set_pitches),
+        befehl!("SCORE_NOTE_SET_BEATS", "SCORE_NOTE_SET_BEATS(score: SCORE, idx: INTEGER, beats: FLOAT)", note_set_beats),
+        befehl!("SCORE_NOTE_INSERT", "SCORE_NOTE_INSERT(score: SCORE, idx: INTEGER, pitches: ARRAY OF INTEGER, beats: FLOAT)", note_insert),
+        befehl!("SCORE_NOTE_DELETE", "SCORE_NOTE_DELETE(score: SCORE, idx: INTEGER)", note_delete),
         befehl!("SCORE_NOTE_SET_MARKS", "SCORE_NOTE_SET_MARKS(score: SCORE, idx: INTEGER, marks: STRING)", note_set_marks),
         befehl!("SCORE_NOTE_GET_MARKS$", "SCORE_NOTE_GET_MARKS$(score: SCORE, idx: INTEGER) AS STRING", note_get_marks),
         befehl!("SCORE_ADD_SLUR", "SCORE_ADD_SLUR(score: SCORE, from_idx: INTEGER, to_idx: INTEGER)", add_slur),
@@ -652,6 +683,9 @@ doku!(
         ("SCORE_NOTE_STAFF", "das System, in dem ein Element steht (1 bis 4; mit cross= ein anderes als das seiner Stimme)", "the staff an element stands in (1 to 4; with cross= another than its voice's)"),
         ("SCORE_NOTE_RECT", "x, y, Breite, Hoehe eines Elements im Satz", "x, y, width, height of an element in the layout"),
         ("SCORE_NOTE_SET_PITCHES", "neue MIDI-Toene fuer ein Element (leer: Pause); Dauer bleibt", "new MIDI pitches for an element (empty: rest); the duration stays"),
+        ("SCORE_NOTE_SET_BEATS", "die Dauer eines Elements, ohne dass sich danach etwas verschiebt: kuerzer laesst eine Pause, laenger kuerzt das Folgende", "the duration of an element without moving what follows: shorter leaves a rest, longer takes time from the next ones"),
+        ("SCORE_NOTE_INSERT", "eine Note, ein Akkord (leer: eine Pause) vor diesem Element; der Rest der Stimme rueckt weiter", "a note or chord (empty: a rest) before this element; the rest of the voice moves on"),
+        ("SCORE_NOTE_DELETE", "ein Element loeschen; der Rest der Stimme rueckt auf", "delete an element; the rest of the voice moves up"),
         ("SCORE_NOTE_SET_MARKS", "Artikulation und Fingersatz eines Elements wie im Notentext (\"-.\" \"-tr\" \"-1-3-5\", leer: keine)", "articulation and fingering of an element as in the note text (\"-.\" \"-tr\" \"-1-3-5\", empty: none)"),
         ("SCORE_NOTE_GET_MARKS$", "Artikulation und Fingersatz eines Elements, wie im Notentext", "articulation and fingering of an element, as in the note text"),
         ("SCORE_ADD_SLUR", "ein Legatobogen vom einen Element zum anderen (dieselbe Stimme)", "a slur from one element to the other (same voice)"),
@@ -677,6 +711,9 @@ doku!(
         ("'{}' -- erwartet ein Akkordsymbol, etwa \"Am7\"", "'{}' -- expected a chord symbol, like \"Am7\""),
         ("ein Ton laege bei {} -- erwartet 0 bis 127", "a pitch would be at {} -- expected 0 to 127"),
         ("{} Halbtoene -- erwartet -127 bis 127", "{} semitones -- expected -127 to 127"),
+        ("die Note gehoert zu einer Triole -- dort geht nur eine Pause (SCORE_NOTE_SET_PITCHES mit [])", "the note belongs to a tuplet -- only a rest is possible there (SCORE_NOTE_SET_PITCHES with [])"),
+        ("mitten in einer Triole laesst sich nichts einfuegen", "nothing can be inserted inside a tuplet"),
+        ("die Dauer reicht in eine Triole -- dort bleibt jede Note, wie sie ist", "the duration reaches into a tuplet -- every note there stays as it is"),
         ("partial={} -- erwartet die Laenge des Auftakts, etwa partial=1/4", "partial={} -- expected the length of the pickup, like partial=1/4"),
         ("partial={} -- der Takt dauert nur {} Viertel", "partial={} -- the measure lasts only {} quarter beats"),
         ("partial= an Schlag {}: eine andere Stimme reicht schon weiter -- es steht in der Stimme, die zuerst kommt", "partial= at beat {}: another voice already reaches further -- it belongs in the voice that comes first"),

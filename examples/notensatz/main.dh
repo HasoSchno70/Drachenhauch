@@ -21,8 +21,10 @@
 '  Bedienung: Leertaste spielt bzw. haelt an, M schreibt stueck.mid
 '  (Modul midi), X schreibt stueck.musicxml (fuer MuseScore & Co.), ESC
 '  beendet. Ein Klick waehlt eine Note, Pfeil hoch/runter stimmt sie um
-'  einen Halbton um (SCORE_NOTE_AT, SCORE_NOTE_SET_PITCHES). Das Fenster
-'  laesst sich groesser ziehen.
+'  einen Halbton um (SCORE_NOTE_AT, SCORE_NOTE_SET_PITCHES), rechts/links
+'  macht sie doppelt bzw. halb so lang, Entf loescht sie. T setzt das ganze
+'  Stueck einen Halbton hoeher, Umschalt+T tiefer (SCORE_TRANSPOSE). Das
+'  Fenster laesst sich groesser ziehen.
 '
 '  Aufruf:  dhrt run examples/notensatz/main.dh [-- stueck.txt]
 '  Ein eigenes Stueck: eine Textdatei mit Notentext (Form siehe
@@ -201,6 +203,28 @@ SUB umstimmen(schritt AS INTEGER)
     setzen()
 END SUB
 
+' Laenger und kuerzer (der Rest des Takts bleibt, wo er ist) und loeschen.
+SUB dauerMal(faktor AS FLOAT)
+    IF gewaehlt < 0 THEN RETURN
+    TRY
+        SCORE_NOTE_SET_BEATS(stueck, gewaehlt, SCORE_NOTE_BEATS(stueck, gewaehlt) * faktor)
+    CATCH e
+        PRINT e
+    END TRY
+    setzen()
+END SUB
+
+SUB loeschen()
+    IF gewaehlt < 0 THEN RETURN
+    TRY
+        SCORE_NOTE_DELETE(stueck, gewaehlt)
+        gewaehlt = -1
+    CATCH e
+        PRINT e
+    END TRY
+    setzen()
+END SUB
+
 PRINT SCORE_MEASURES(stueck); " Takte, "; SCORE_STAFF_COUNT(stueck); " Systeme, "; SCORE_COUNT(stueck); " Noten, Akkorde und Pausen, "; LEN(SCORE_EVENTS(stueck)) \ 5; " Ereignisse"
 abspielen()
 
@@ -218,6 +242,13 @@ WHILE NOT QUITREQUESTED()
     IF MOUSE_HIT(0) THEN gewaehlt = SCORE_NOTE_AT(stueck, (MOUSE_X() - RAND) / SP, (MOUSE_Y() - oy) / SP)
     IF KEY_HIT(KEY_UP) THEN umstimmen(1)
     IF KEY_HIT(KEY_DOWN) THEN umstimmen(-1)
+    IF KEY_HIT(KEY_RIGHT) THEN dauerMal(2.0)
+    IF KEY_HIT(KEY_LEFT) THEN dauerMal(0.5)
+    IF KEY_HIT(KEY_DELETE) THEN loeschen()
+    IF KEY_HIT(KEY_T) THEN
+        SCORE_TRANSPOSE(stueck, IIF(KEY_DOWN(KEY_LSHIFT) OR KEY_DOWN(KEY_RSHIFT), -1, 1))
+        setzen()
+    END IF
     DIM schlag AS FLOAT = 0
     IF spielt THEN
         schlag = SCORE_BEAT_AT(stueck, AUDIO_CLOCK_TICKS(uhr) / TICKS)
@@ -240,6 +271,6 @@ WHILE NOT QUITREQUESTED()
             ", Dauer " + FORMAT$(SCORE_NOTE_BEATS(stueck, gewaehlt), "%.2f") + ", Toene " + JOIN$(SCORE_NOTE_PITCHES(stueck, gewaehlt), " ")
         TEXT(RAND, SCREENHEIGHT() - 54, wahlText, WAHL)
     END IF
-    TEXT(RAND, SCREENHEIGHT() - 30, IIF(spielt, "Leertaste: anhalten", "Leertaste: spielen") + "   Klick: Note waehlen, Pfeile: umstimmen   M: stueck.mid   X: stueck.musicxml   ESC: Ende", &H606060)
+    TEXT(RAND, SCREENHEIGHT() - 30, IIF(spielt, "Leertaste: anhalten", "Leertaste: spielen") + "   Klick: Note waehlen, Pfeile/Entf: aendern   T: transponieren   M: stueck.mid   X: stueck.musicxml   ESC: Ende", &H606060)
     FLIP()
 WEND
