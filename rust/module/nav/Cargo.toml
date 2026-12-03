@@ -1,0 +1,23 @@
+[package]
+name = "nav"
+version = "1.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Navigation for Drachenhauch: a navmesh from obstacles, smoothed paths, line of sight and agents that avoid each other (a module of its own, docs/eigene-module.md)."
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+# Kein Teil eines fremden Workspace: das Modul baut fuer sich.
+[workspace]
+
+[dependencies]
+drachenhauch_modul = { path = "../../drachenhauch_modul" }
+# eingeschraenkte Delaunay-Triangulierung mit exakten Praedikaten
+spade = { version = "2.15", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true

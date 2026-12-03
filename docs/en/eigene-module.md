@@ -477,6 +477,19 @@ DIM hoehe AS FLOAT = SCORE_LAYOUT(s, 60)
 DIM g AS ARRAY OF FLOAT = SCORE_GLYPHS(s)
 ```
 
+## The module nav
+
+Navigation in free 2D worlds is in
+[`rust/module/nav`](../../rust/module/nav/README.md): a navmesh from the
+outline and the obstacles (grown by the radius of the agents), the
+strictly shortest path on it (`NAV_PATH`), lines of sight against the real
+outlines, and agents that follow their path and avoid each other
+(`NAV_AGENT_SET_TARGET`, `NAV_UPDATE`). Its manual is
+[Navigation in free worlds: the nav module](modul-nav.md), the example
+[`examples/gaststube`](../../examples/gaststube/LIESMICH.md); every
+version from 2026.58 on attaches it to its release as
+`drachenhauch-modul-nav.zip`.
+
 ## Security
 
 A module is machine code and may do everything a program may do on the
