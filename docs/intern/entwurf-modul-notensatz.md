@@ -188,8 +188,11 @@ und Triolenklammern über zwei Systeme.** Dabei wich ab bzw. fiel auf:
   System der Note, an der er endet.
 - **Triolen über zwei Systeme** stehen immer mit Klammer über allem: die
   Zahl allein am Kreuzbalken stieße an die Hälse von oben.
-- Offen gesehen: eine Ganztaktpause im anderen System weicht Noten, die
-  mit `cross=` hinüberkommen, nicht aus.
+- Noten, die mit `cross=` hinüberkommen, sind im anderen System die Stimme
+  auf der Seite, von der sie kommen: die eigene einzige Stimme nimmt die
+  andere (Hälse, Bögen, Pausen). Vorher galt nur die Nummer der Stimme, und
+  beide schoben sich nach oben. Eine Ganztaktpause weicht aus, was in der
+  Mitte des Takts steht, außerhalb des Systems mit eigener Hilfslinie.
 
 **Stufe 3 ist gebaut: Titel, Seiten, Liedtext, Notation aus gespielten
 Tönen und „gesetzt anzeigen“ in 199.** Dabei wich ab bzw. fiel auf:

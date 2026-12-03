@@ -211,6 +211,8 @@ pub(crate) struct Teil {
     // ---- vom Satz
     /// Im Takt erklingen mehrere Stimmen: Hälse nach der Stimme.
     mehr: bool,
+    /// Die obere Stimme eines Paars (`mehrstimmig`).
+    oben: bool,
     hals_oben: bool,
     gruppe: Option<usize>,
     /// In einer Balkengruppe über zwei Systeme (Hals und Balken zeichnet
@@ -235,13 +237,14 @@ impl Teil {
     fn neu(start: i64, dauer: i64, wert: i64, punkte: u8, koepfe: Vec<TKopf>, e: &Element, stimme: usize, ganztakt: bool) -> Teil {
         Teil { start, dauer, wert, punkte, koepfe, staerke: None, ganztakt, stimme, system: stimme / MAX_STIMMEN, takt: 0,
                im_takt: 0, tuole: e.tuole, unsichtbar: e.unsichtbar, naechster: None, element: None, artikel: 0,
-               legato_auf: 0, legato_zu: 0, vorschlaege: vec![], silben: vec![], mehr: false, hals_oben: false, gruppe: None, x: 0.0, verschub: 0.0,
+               legato_auf: 0, legato_zu: 0, vorschlaege: vec![], silben: vec![], mehr: false, oben: stimme % 2 == 0, hals_oben: false, gruppe: None, x: 0.0, verschub: 0.0,
                pause_dy: 0.0, zeile: 0, hals_ende: 0.0, vz_breiten: vec![], kreuz: false }
     }
     pub fn pause(&self) -> bool { self.koepfe.is_empty() }
     fn sichtbar(&self) -> bool { !self.unsichtbar }
-    /// Obere Stimme eines Paars (1 und 3 eines Systems).
-    fn oben_stimme(&self) -> bool { self.stimme % 2 == 0 }
+    /// Obere Stimme eines Paars (1 und 3 eines Systems; neben Noten aus
+    /// einem anderen System die, die von oben kommt).
+    fn oben_stimme(&self) -> bool { self.oben }
     fn kopf(&self) -> Glyphe {
         if self.wert >= GANZE { gl::KOPF_GANZ } else if self.wert >= GANZE / 2 { gl::KOPF_HOHL } else { gl::KOPF_SCHWARZ }
     }
@@ -492,13 +495,24 @@ fn balken_einheit((zaehler, nenner): (i64, i64)) -> i64 {
 /// als die höchste darüber.
 fn nach_oben(hoechste: i32, tiefste: i32) -> bool { 4 - tiefste > hoechste - 4 }
 
-/// In welchen Takten eines Systems mehrere Stimmen sichtbar sind.
+/// In welchen Takten eines Systems mehrere Stimmen sichtbar sind, und
+/// welche davon oben liegt: Noten aus dem System darüber (`cross=`) sind die
+/// obere Stimme, die eigene einzige dann die untere -- und umgekehrt.
 fn mehrstimmig(teile: &mut [Teil]) {
     let mut stimmen: std::collections::HashMap<(usize, usize), std::collections::HashSet<usize>> = Default::default();
     for t in teile.iter() {
         if t.sichtbar() { stimmen.entry((t.system, t.takt)).or_default().insert(t.stimme); }
     }
-    for t in teile.iter_mut() { t.mehr = stimmen.get(&(t.system, t.takt)).is_some_and(|s| s.len() > 1); }
+    for t in teile.iter_mut() {
+        let Some(da) = stimmen.get(&(t.system, t.takt)) else { continue };
+        t.mehr = da.len() > 1;
+        let heimat = t.stimme / MAX_STIMMEN;
+        if heimat != t.system { t.oben = heimat < t.system; continue; }
+        let eigene = da.iter().filter(|&&v| v / MAX_STIMMEN == t.system).count();
+        let von_oben = da.iter().any(|&v| v / MAX_STIMMEN < t.system);
+        let von_unten = da.iter().any(|&v| v / MAX_STIMMEN > t.system);
+        if eigene == 1 && von_oben != von_unten { t.oben = von_unten; }
+    }
 }
 
 /// (3) Balkengruppen je Stimme: aufeinanderfolgende Achtel und kürzere im
@@ -1143,6 +1157,12 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             for &k in &takt.mitte {
                 teile[k].x = (x_inhalt + x) / 2.0 - gl::PAUSE_1.b() / 2.0;
                 teile[k].zeile = z;
+                // Die Mitte des Takts steht erst jetzt fest: was dort steht, weicht sie aus.
+                let (l, r) = (teile[k].x - 0.3, teile[k].rechts() + 0.3);
+                let mut dort: Vec<usize> = takt.spalten.iter().flat_map(|s| s.teile.iter().copied())
+                    .filter(|&i| !teile[i].pause() && teile[i].x - teile[i].vor() < r && teile[i].rechts() > l).collect();
+                dort.push(k);
+                pausen_ausweichen(&mut teile, &dort);
             }
             takt.x_schl = x;
             x += takt.schl_ende;
@@ -1807,6 +1827,8 @@ fn teil_zeichnen(a: &mut Ausgabe, t: &Teil) {
         // sitzt auf der Mittellinie, die übrigen stehen um sie herum.
         let (g, y, b) = t.pausen_glyphe();
         a.glyphe(g, t.x, y, b);
+        // Ausserhalb des Systems hat die ganze und die halbe ihre eigene Linie.
+        if t.wert >= GANZE / 2 && !(0.0..=4.0).contains(&y) { a.linie(t.x - 0.35, y, t.x + g.b() + 0.35, y, HILFSLINIE); }
         for k in 0..t.punkte {
             a.punkt(t.x + g.b() + 0.45 + 0.5 * k as f64, y - 0.5, 0.2);
         }
@@ -2336,6 +2358,42 @@ mod tests {
         let ausgewichen = pause_y(&z) - oben(&z);
         let normal = pause_y(&frei) - oben(&frei);
         assert!(ausgewichen >= normal + 1.0 - 1e-9, "{} {}", ausgewichen, normal);
+    }
+
+    #[test]
+    fn ganztaktpause_weicht_noten_in_der_mitte_aus() {
+        let pause = |z: &Satz| z.glyphen.iter().filter(|g| g[0] as u32 == gl::PAUSE_1.code).map(|g| g[2]).fold(f64::MIN, f64::max);
+        let im_system = |z: &Satz, n: usize| pause(z) - system_lagen(z)[n];
+        // Das zweite System hat eine Ganztaktpause, die Noten kommen von oben:
+        // tiefe ruecken sie unter das System, hohe nicht weiter als sonst.
+        let tief = setzen(&stueck("time=3/4 c5/4 cross=2 e2/4 cross=1 c5/4 | staff=2 clef=bass R |"), 60.0);
+        let hoch = setzen(&stueck("time=3/4 c5/4 cross=2 a3/4 cross=1 c5/4 | staff=2 clef=bass R |"), 60.0);
+        let frei = setzen(&stueck("time=3/4 c5/4 d5 c5 | staff=2 clef=bass R |"), 60.0);
+        assert!((im_system(&hoch, 1) - im_system(&frei, 1) - 1.0).abs() < 1e-9, "{} {}", im_system(&hoch, 1), im_system(&frei, 1));
+        // e2 liegt unter der untersten Linie (y = 4.5): die Pause mit ihrer eigenen Linie darunter
+        assert!((im_system(&tief, 1) - im_system(&frei, 1) - 5.0).abs() < 1e-9, "{} {}", im_system(&tief, 1), im_system(&frei, 1));
+        let eigene = |z: &Satz| z.linien.iter().filter(|l| l[4] == HILFSLINIE && l[1] == system_lagen(z)[1] + 6.0).count();
+        assert_eq!((eigene(&tief), eigene(&hoch)), (1, 0));
+        // Eine tiefe Note am Rand des Takts stoert nicht.
+        let rand = setzen(&stueck("time=3/4 cross=2 e2/4 cross=1 c5/4 c5/4 | staff=2 clef=bass R |"), 60.0);
+        assert!((im_system(&rand, 1) - im_system(&hoch, 1)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn noten_aus_dem_anderen_system_sind_die_andere_stimme() {
+        // Von oben gekommen: Hals nach oben, die eigene Stimme nach unten --
+        // und umgekehrt.
+        let t = gesetzt("time=2/4 cross=2 g3/4 cross=1 c5/4 | staff=2 clef=bass c3/4 d3 |");
+        let haelse = |t: &[Teil], sys: usize| t.iter().filter(|t| t.system == sys).map(|t| (t.stimme, t.hals_oben)).collect::<Vec<_>>();
+        assert_eq!(haelse(&t, 1), vec![(0, true), (4, false), (4, false)]);
+        let t = gesetzt("time=2/4 g5/4 a5 | staff=2 clef=bass cross=1 c4/4 cross=2 d3 |");
+        assert_eq!(haelse(&t, 0), vec![(0, true), (4, false), (0, true)]);
+        // Auch eine Viertelpause der eigenen Stimme weicht nach unten.
+        let z = setzen(&stueck("time=2/4 cross=2 c3/4 cross=1 c5/4 | staff=2 clef=bass r/4 d3/4 |"), 60.0);
+        let y = z.glyphen.iter().find(|g| g[0] as u32 == gl::PAUSE_4.code).unwrap()[2];
+        let frei = setzen(&stueck("time=2/4 c5/4 c5/4 | staff=2 clef=bass r/4 d3/4 |"), 60.0);
+        let y0 = frei.glyphen.iter().find(|g| g[0] as u32 == gl::PAUSE_4.code).unwrap()[2];
+        assert!(y - system_lagen(&z)[1] >= y0 - system_lagen(&frei)[1] + 2.0 - 1e-9);
     }
 
     #[test]
