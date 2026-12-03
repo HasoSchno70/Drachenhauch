@@ -2400,7 +2400,7 @@ mod tests {
         let l = t.last().unwrap();
         assert!(l[2] == 71.0 && (l[0] + l[1] - 2.0).abs() < 1e-9 && t[1][2] == 72.0, "{:?}", t);
         // Arpeggio: von unten nacheinander, alle enden zugleich
-        let t = stueck("<c4 e g>/1-arp").ereignisse();
+        let t = stueck("<c4 e g>/1-arp | r/1 |").ereignisse();
         assert!(t[0][0] < t[1][0] && t[1][0] < t[2][0] && t[2][2] == 67.0);
         assert!(t.iter().all(|e| (e[0] + e[1] - 4.0).abs() < 1e-9), "{:?}", t);
     }

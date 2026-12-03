@@ -3033,6 +3033,9 @@ mod tests {
         assert_eq!(f.iter().map(|g| g[0] as u8 as char).collect::<String>(), "135");
         assert!(f[0][2] > f[1][2] && f[1][2] > f[2][2] && f[0][2] < z.rechteck(0).unwrap()[1], "{:?}", f);
         // ueber dem Hals, nicht neben ihm; ueber dem Triller
+        let (z, f) = finger("a4/4-1 r r/2");
+        let hals = z.linien.iter().filter(|l| l[4] == HALS).map(|l| l[3]).fold(f64::MAX, f64::min);
+        assert!(f[0][2] + 0.5 < hals, "{:?} {}", f, hals);
         let (z, f) = finger("c4/4-1-tr r r/2");
         let hals = z.linien.iter().filter(|l| l[4] == HALS).map(|l| l[3]).fold(f64::MAX, f64::min);
         let tr = z.glyphen.iter().find(|g| g[0] == gl::TRILLER.code as f64).unwrap();
