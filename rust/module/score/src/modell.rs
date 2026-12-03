@@ -218,6 +218,37 @@ pub struct Grenze {
 pub struct Anweisung {
     /// Ein Akkordsymbol, wie getippt (`Am7/G`).
     pub akkord: Option<String>,
+    pub gabel: Option<Gabel>,
+}
+
+/// Eine Crescendo- oder Diminuendo-Gabel beginnt, oder die offene endet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Gabel { Cresc, Dim, Ende }
+
+/// Eine Gabel von bis (Ticks). `ziel`: die Stärke, die an ihrem Ende steht.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GabelSpanne {
+    pub von: i64,
+    pub bis: i64,
+    pub lauter: bool,
+    pub ziel: Option<u8>,
+}
+
+impl GabelSpanne {
+    /// Die Stärke, auf die sie aus `von` zuläuft: das Ziel, wenn es in ihrer
+    /// Richtung liegt, sonst eine Stufe weiter.
+    fn hin(&self, von: u8) -> u8 {
+        match self.ziel {
+            Some(z) if (z > von) == self.lauter && z != von => z,
+            _ if self.lauter => von.saturating_add(16).min(127),
+            _ => von.saturating_sub(16).max(1),
+        }
+    }
+    /// Die Stärke an der Stelle `pos` in ihr, `von` war die davor.
+    fn bei(&self, von: u8, pos: i64) -> u8 {
+        let u = (pos - self.von) as f64 / (self.bis - self.von).max(1) as f64;
+        (von as f64 + (self.hin(von) as f64 - von as f64) * u).round() as u8
+    }
 }
 
 /// Ein Sprung zurück: D.C. an den Anfang, D.S. zum Segno.
@@ -836,6 +867,55 @@ impl Stueck {
     /// Was an der Stelle `pos` des Systems `s` steht, zum Ändern.
     pub fn anweisung(&mut self, s: usize, pos: i64) -> &mut Anweisung { self.anweisungen.entry((s, pos)).or_default() }
 
+    /// Eine Gabel beginnen oder beenden; eine neue beendet die davor selbst.
+    pub fn gabel_setzen(&mut self, s: usize, pos: i64, g: Gabel) {
+        let a = self.anweisung(s, pos);
+        if g != Gabel::Ende || a.gabel.is_none() { a.gabel = Some(g); }
+    }
+
+    /// Enden von Gabeln weglassen, die sich von selbst ergeben (dort steht
+    /// eine Stärke, oder das Stück ist zu Ende) -- MusicXML nennt jedes.
+    pub fn gabel_enden_kuerzen(&mut self) {
+        let laenge = self.laenge();
+        for s in 0..self.systeme() {
+            let dyn_ = self.staerken_von(s);
+            for (&(_, p), a) in self.anweisungen.range_mut((s, i64::MIN)..=(s, i64::MAX)) {
+                if a.gabel == Some(Gabel::Ende) && (p >= laenge || dyn_.contains_key(&p)) { a.gabel = None; }
+            }
+        }
+        self.anweisungen.retain(|_, a| *a != Anweisung::default());
+    }
+
+    /// Die Gabeln eines Systems: jede reicht bis zum nächsten Zeichen dafür
+    /// (`!end`, eine neue Gabel), zur nächsten Stärke oder bis zum Schluss.
+    pub fn gabeln(&self, s: usize) -> Vec<GabelSpanne> {
+        let dyn_ = self.staerken_von(s);
+        let zeichen: Vec<(i64, Gabel)> = self.anweisungen.range((s, i64::MIN)..=(s, i64::MAX))
+            .filter_map(|(&(_, p), a)| a.gabel.map(|g| (p, g))).collect();
+        let mut aus = Vec::new();
+        for (i, &(von, g)) in zeichen.iter().enumerate() {
+            if g == Gabel::Ende { continue; }
+            let naechstes = zeichen.get(i + 1).map(|z| z.0).unwrap_or(i64::MAX);
+            let d = dyn_.range(von + 1..).next().map(|(&p, _)| p).unwrap_or(i64::MAX);
+            let bis = naechstes.min(d).min(self.laenge());
+            if bis > von { aus.push(GabelSpanne { von, bis, lauter: g == Gabel::Cresc, ziel: dyn_.get(&bis).copied() }); }
+        }
+        aus
+    }
+
+    /// Wo in einem System eine Stärke steht (irgendeine seiner Stimmen).
+    pub fn staerken_von(&self, s: usize) -> BTreeMap<i64, u8> {
+        let mut aus = BTreeMap::new();
+        for v in self.stimmen_von(s) {
+            let mut p = 0;
+            for e in self.stimmen.get(v).map(|s| s.as_slice()).unwrap_or(&[]) {
+                if let Some(st) = e.staerke { aus.insert(p, st); }
+                p += e.dauer;
+            }
+        }
+        aus
+    }
+
     /// Die Anweisungen eines Systems als Notentext: je Stimme der Tick, an dem
     /// sie stehen, und der Text. Getragen von der ersten Stimme mit einer
     /// Grenze zwischen Elementen an der Stelle, sonst von der ersten mit `@`.
@@ -852,6 +932,12 @@ impl Stueck {
             let an = if pos > p { format!("@{}", viertel(pos - p)) } else { String::new() };
             let mut t = String::new();
             if let Some(k) = &a.akkord { t.push_str(&format!(" {}{}", text_schreiben(k), an)); }
+            match a.gabel {
+                Some(Gabel::Cresc) => t.push_str(&format!(" !cresc{}", an)),
+                Some(Gabel::Dim) => t.push_str(&format!(" !dim{}", an)),
+                Some(Gabel::Ende) => t.push_str(&format!(" !end{}", an)),
+                None => {}
+            }
             aus.push((v.unwrap_or(s * MAX_STIMMEN), p, t));
         }
         aus
@@ -1029,8 +1115,14 @@ impl Stueck {
             return self.kopf(k, v);
         }
         if let Some(s) = w.strip_prefix('!') {
+            let (wort, pos) = self.wort_stelle(w)?;
+            if let Some(g) = match wort { "!cresc" => Some(Gabel::Cresc), "!dim" => Some(Gabel::Dim), "!end" => Some(Gabel::Ende), _ => None } {
+                let sys = self.system();
+                self.gabel_setzen(sys, pos, g);
+                return Ok(());
+            }
             let st = STAERKEN.iter().find(|(n, _)| *n == s)
-                .ok_or_else(|| format!("unbekannte Staerke '{}' -- erwartet !pp !p !mp !mf !f !ff", w))?;
+                .ok_or_else(|| format!("unbekannte Staerke '{}' -- erwartet !pp !p !mp !mf !f !ff, !cresc, !dim oder !end", w))?;
             self.staerke = Some(st.1);
             return Ok(());
         }
@@ -1536,7 +1628,8 @@ impl Stueck {
     /// Was erklingt: (Schlag, Dauer in Vierteln, MIDI-Ton, Stärke, Stimme),
     /// in gespielter Zeit (Wiederholungen ausgeschrieben); übergebundene
     /// Töne gleicher Höhe sind einer, ein Akkord gibt je Ton ein Ereignis.
-    /// Staccato klingt halb so lang, Akzent und Marcato lauter.
+    /// Staccato klingt halb so lang, Akzent und Marcato lauter; eine Gabel
+    /// führt von einer Stärke zur nächsten.
     pub fn ereignisse(&self) -> Vec<[f64; 5]> {
         // Geschrieben: (Beginn, Dauer) in Ticks, Ton, Stärke, Stimme.
         let mut roh: Vec<(i64, i64, i32, u8, usize)> = Vec::new();
@@ -1544,10 +1637,18 @@ impl Stueck {
         for (v, stimme) in self.stimmen.iter().enumerate() {
             // Jede Stimme beginnt vorn, mit der Vorgabe-Stärke.
             let mut pos = 0i64;
-            let mut staerke = STAERKE_VORGABE;
+            let mut stufe = STAERKE_VORGABE;
             gebunden.clear();
+            let gabeln = self.gabeln(v / MAX_STIMMEN);
+            let mut gabel = 0;
             for e in stimme {
-                if let Some(s) = e.staerke { staerke = s; }
+                while gabeln.get(gabel).is_some_and(|g| g.bis <= pos) {
+                    let g = gabeln[gabel];
+                    stufe = g.ziel.unwrap_or_else(|| g.hin(stufe));
+                    gabel += 1;
+                }
+                if let Some(s) = e.staerke { stufe = s; }
+                let staerke = gabeln.get(gabel).filter(|g| g.von <= pos).map(|g| g.bei(stufe, pos)).unwrap_or(stufe);
                 let laut = if e.artikel & MARCATO != 0 { 24 } else if e.artikel & AKZENT != 0 { 16 } else { 0 };
                 // Vorschläge nehmen der Note die Zeit vorn weg.
                 let (vor, zeiten) = vorschlag_zeiten(e);
@@ -2207,6 +2308,28 @@ mod tests {
                             ("\"C\"@x c4", "hinter @")] {
             let e = Stueck::neu().lesen(t).unwrap_err();
             assert!(e.contains(fehler), "{} -> {}", t, e);
+        }
+    }
+
+    #[test]
+    fn gabeln_und_ihr_ende() {
+        let s = stueck("!p !cresc c4/4 d !f e f | !dim g/4 a !end b !cresc@0.5 c5 | !dim d/1 |");
+        let g = |a: i64, b: i64, lauter: bool, ziel: Option<u8>| GabelSpanne { von: a * PPQ / 2, bis: b * PPQ / 2, lauter, ziel };
+        // bis zur Staerke, bis !end, bis zur naechsten Gabel, bis zum Schluss
+        assert_eq!(s.gabeln(0), vec![g(0, 4, true, Some(96)), g(8, 12, false, None), g(15, 16, true, None), g(16, 24, false, None)]);
+        assert_eq!(stueck(&s.text()).anweisungen, s.anweisungen);
+        assert!(s.text().contains("!p c4/4") || s.text().contains("!cresc !p c4/4"), "{}", s.text());
+        // gespielt: von p nach f, nach dem Dim eine Stufe leiser bis zur naechsten Staerke
+        let staerken = |t: &str| stueck(t).ereignisse().iter().map(|e| e[3] as i32).collect::<Vec<_>>();
+        assert_eq!(staerken("!p !cresc c4/4 d e f | !f g/1 |"), vec![49, 61, 73, 84, 96]);
+        assert_eq!(staerken("!dim c4/2 d !end e/1 | f/1"), vec![80, 72, 64, 64]);
+        // ein Ziel gegen die Richtung (subito p) zieht nicht
+        assert_eq!(staerken("!cresc c4/2 d | !p e/1 |"), vec![80, 88, 49]);
+        // die Gabel gilt fuer alle Stimmen des Systems
+        let z = stueck("!p !cresc c5/2 d | !f e/1 | voice=2 !p c4/2 d | e/1 |").ereignisse();
+        assert_eq!(z.iter().filter(|e| e[4] == 1.0).map(|e| e[3] as i32).collect::<Vec<_>>(), vec![49, 73, 96]);
+        for (t, fehler) in [("!lauter c4", "!cresc"), ("!cresc@x c4", "hinter @"), ("{grace !dim c4/8 } d/4", "Vorschlag")] {
+            assert!(Stueck::neu().lesen(t).unwrap_err().contains(fehler), "{}", t);
         }
     }
 }

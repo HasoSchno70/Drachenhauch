@@ -11,7 +11,7 @@
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
 //! Attribute, Text und die fünf Entitäten -- keine Namensräume, kein Schema.
 
-use crate::modell::{zahl, Anweisung, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
+use crate::modell::{zahl, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
     MAX_SYSTEME, PPQ, STACCATO, STAERKEN, TENUTO};
 use crate::satz;
 
@@ -267,6 +267,7 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
                 }
                 "direction" => {
                     richtung(&mut st, el, nr)?;
+                    if let Some(s) = system_von(el) { spanner_lesen(&mut st, el, s, takt_anfang + cursor + versatz(el, teilung)); }
                     marken_aus(el, &mut am_anfang, &mut am_ende);
                 }
                 "harmony" => {
@@ -411,7 +412,21 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
         for w in am_ende { marke_setzen(&mut st, takt_anfang, w); }
     }
     st.stimme = 0;
+    st.gabel_enden_kuerzen();
     Ok(st)
+}
+
+/// Gabeln aus einem `<direction>` an der Stelle `pos`.
+fn spanner_lesen(st: &mut Stueck, el: &Knoten, s: usize, pos: i64) {
+    for k in el.alle("direction-type").flat_map(|t| t.kinder.iter()) {
+        let art = k.attr("type").unwrap_or("");
+        match (k.name.as_str(), art) {
+            ("wedge", "crescendo") => st.gabel_setzen(s, pos, Gabel::Cresc),
+            ("wedge", "diminuendo") => st.gabel_setzen(s, pos, Gabel::Dim),
+            ("wedge", "stop") => st.gabel_setzen(s, pos, Gabel::Ende),
+            _ => {}
+        }
+    }
 }
 
 /// Die Stimme eines `<note>`/`<forward>`: das System aus `<staff>`, die
@@ -1008,12 +1023,45 @@ fn lyric_schreiben(x: &mut String, t: &satz::Teil, nachher: Option<&satz::Teil>,
     }
 }
 
-/// Was an einer Stelle eines Systems steht, `offset` Ticks nach der Stelle
-/// im Text.
-fn anweisung_xml(a: &Anweisung, offset: i64, staff: &str) -> String {
-    let mut x = String::new();
-    if let Some(t) = &a.akkord { x.push_str(&harmonie_xml(t, offset, staff)); }
-    x
+/// Was an einer Stelle eines Systems steht: ein Akkordsymbol oder eine
+/// Anweisung (Lage, der Inhalt von `<direction-type>`).
+enum Zeichen { Akkord(String), Richtung(&'static str, String) }
+
+impl Zeichen {
+    /// `offset`: so viele Ticks nach der Stelle im Text.
+    fn xml(&self, offset: i64, staff: &str) -> String {
+        match self {
+            Zeichen::Akkord(t) => harmonie_xml(t, offset, staff),
+            Zeichen::Richtung(lage, art) => {
+                let o = if offset > 0 { format!("        <offset>{}</offset>
+", offset) } else { String::new() };
+                format!("      <direction placement=\"{}\">
+        <direction-type>
+          {}
+        </direction-type>
+{}{}      </direction>
+", lage, art, o, staff)
+            }
+        }
+    }
+}
+
+/// Alle Anweisungen des Stücks: (System, Tick, was), an einer Stelle erst,
+/// was endet, dann was beginnt.
+fn anweisungen_xml(st: &Stueck) -> Vec<(usize, i64, Zeichen)> {
+    let mut aus = Vec::new();
+    for s in 0..st.systeme() {
+        for g in st.gabeln(s) { aus.push((s, g.bis, 0, Zeichen::Richtung("below", "<wedge type=\"stop\"/>".into()))); }
+        for g in st.gabeln(s) {
+            let art = if g.lauter { "crescendo" } else { "diminuendo" };
+            aus.push((s, g.von, 1, Zeichen::Richtung("below", format!("<wedge type=\"{}\"/>", art))));
+        }
+    }
+    for (&(s, p), a) in &st.anweisungen {
+        if let Some(t) = &a.akkord { aus.push((s, p, 2, Zeichen::Akkord(t.clone()))); }
+    }
+    aus.sort_by_key(|a| (a.1, a.0, a.2));
+    aus.into_iter().map(|(s, p, _, z)| (s, p, z)).collect()
 }
 
 fn schluessel_xml(s: Schluessel) -> (&'static str, i32) {
@@ -1060,6 +1108,7 @@ pub fn schreiben(st: &Stueck) -> String {
     let stimmen = teile.iter().map(|t| t.stimme).max().unwrap_or(0) + 1;
     let mut legato = vec![0u8; stimmen];
     let mut lied = vec![[false; MAX_STROPHEN as usize]; stimmen];
+    let anweisungen = anweisungen_xml(st);
     let al = if st.grenzen.values().any(|g| g.fine) { " al Fine" }
         else if st.grenzen.values().any(|g| g.zur_coda) { " al Coda" } else { "" };
     for (m, takt) in takte.iter().enumerate() {
@@ -1116,13 +1165,14 @@ pub fn schreiben(st: &Stueck) -> String {
         let ende_stueck = m + 1 == takte.len();
         let mut zeichen: Vec<(Option<usize>, String)> = Vec::new();
         let mut am_ende = String::new();
-        for (&(s, p), a) in &st.anweisungen {
+        for (s, p, was) in &anweisungen {
+            let (s, p) = (*s, *p);
             if s >= systeme || p < takt.start || (p >= takt.ende() && !ende_stueck) { continue; }
             let staff = if systeme > 1 { format!("        <staff>{}</staff>\n", s + 1) } else { String::new() };
-            if p >= takt.ende() { am_ende.push_str(&anweisung_xml(a, p - takt.ende(), &staff)); continue; }
+            if p >= takt.ende() { am_ende.push_str(&was.xml(p - takt.ende(), &staff)); continue; }
             let beginnt = |k: &usize| teile[*k].takt == m && teile[*k].start == p && !luft[teile[*k].stimme];
             let k = (0..teile.len()).find(|k| beginnt(k) && teile[*k].system == s).or_else(|| (0..teile.len()).find(beginnt));
-            zeichen.push((k, anweisung_xml(a, if k.is_some() { 0 } else { p - takt.start }, &staff)));
+            zeichen.push((k, was.xml(if k.is_some() { 0 } else { p - takt.start }, &staff)));
         }
         for (_, z) in zeichen.iter().filter(|z| z.0.is_none()) { x.push_str(z); }
         let mut erste = true;
@@ -1530,5 +1580,19 @@ mod tests {
         let s = lesen(x, 0).unwrap();
         assert!(s.text().contains("\"C7b9\" \"Am/E\"@2 c4/1"), "{}", s.text());
         assert_eq!(s.anweisungen.len(), 2);
+    }
+
+    #[test]
+    fn gabeln_als_wedge() {
+        let s = stueck("!p !cresc c4/4 d !f e f | !dim@1 g/2 a !end | !cresc b/2 !dim c5/2 | staff=2 !cresc c3/1 | d/2 !end e/2 | f/1 |");
+        let x = schreiben(&s);
+        assert_eq!(x.matches("<wedge type=\"stop\"/>").count(), 5, "{}", x);
+        // an derselben Stelle erst das Ende, dann der Anfang
+        let eins = schreiben(&stueck("!cresc b4/2 !dim c5/2 | d/1 |"));
+        let arten: Vec<&str> = eins.split("<wedge type=\"").skip(1).map(|w| w.split('"').next().unwrap()).collect();
+        assert_eq!(arten, ["crescendo", "stop", "diminuendo", "stop"]);
+        let z = lesen(&x, 0).unwrap();
+        assert_eq!(z.anweisungen, s.anweisungen);
+        assert_eq!(schreiben(&z), x);
     }
 }

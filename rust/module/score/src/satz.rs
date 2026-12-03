@@ -12,7 +12,7 @@
 //! die Zeilen untereinander.
 
 use crate::glyphen::{self as gl, Glyphe, GROESSE, OBERLAENGE, S};
-use crate::modell::{zerlegen, Element, Schluessel, Sprung, Stueck, Ton, Tuole, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
+use crate::modell::{zerlegen, Element, GabelSpanne, Schluessel, Sprung, Stueck, Ton, Tuole, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
     STACCATO, TENUTO};
 
 const LINIE: f64 = 0.13;
@@ -53,6 +53,8 @@ fn silben_breite(t: &str) -> f64 { LIED * LIED_ZEICHEN * t.chars().count() as f6
 /// Die angenommene Breite eines Akkordsymbols.
 fn akkord_breite(t: &str) -> f64 { AKKORD * LIED_ZEICHEN * t.chars().count() as f64 }
 
+/// Halbe Öffnung einer Crescendo-Gabel.
+const GABEL: f64 = 0.6;
 /// Schriftgröße der Akkordsymbole über dem System.
 const AKKORD: f64 = 1.9;
 
@@ -1329,6 +1331,16 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
     }
     lied_reihen.iter_mut().for_each(|r| r.sort_by_key(|&(v, n)| (n, v)));
 
+    // Was nach der Zeit liegt (Gabeln, Pedal …): wo ein Tick in einer Zeile ist.
+    let lage = Lage {
+        spalten: &kopf_spalten,
+        zeilen: zeilen.iter().map(|r| (takte[r.start].start, takte[r.end - 1].ende)).collect(),
+        kopf: &kopf_x,
+        strich: &zeilen_strich,
+        takte: takte.iter().map(|t| (t.ende, t.x_ende)).collect(),
+    };
+    let gabeln: Vec<Vec<GabelSpanne>> = (0..systeme).map(|s| st.gabeln(s)).collect();
+
     // Ausgabe je Zeile: jedes System für sich, dann untereinander.
     let mut zeilen_aus: Vec<(Ausgabe, f64)> = Vec::new(); // (Zeile, Unterkante der letzten Linie)
     for (z, r) in zeilen.iter().enumerate() {
@@ -1426,16 +1438,33 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             // Dynamik unter dem System, unter allem anderen (das f reicht
             // 1.6 über seine Grundlinie).
             let y_dyn = (a.unten + 1.9).max(7.0);
+            let mut dyn_breiten: Vec<(i64, f64, f64)> = Vec::new();
             for &k in &im_system {
                 let Some(v) = teile[k].staerke else { continue };
                 let name = crate::modell::STAERKEN.iter().find(|(_, s)| *s == v).map(|(n, _)| *n).unwrap_or("mf");
                 let mut x = teile[k].links() - 0.2;
+                let x0 = x;
+                let mut x1 = x;
                 for c in name.chars() {
                     let g = match c { 'p' => gl::DYN_P, 'm' => gl::DYN_M, _ => gl::DYN_F };
+                    x1 = x + g.links / S + g.b();
                     // Die Buchstaben stehen auf ihrer Grundlinie, Vorschub wie gesetzt.
                     a.glyphe(g, x + g.links / S, y_dyn, gl::BEZUG_DYNAMIK);
                     x += g.v();
                 }
+                dyn_breiten.push((teile[k].start, x0 - 0.5, x1));
+            }
+            // Gabeln auf derselben Höhe, zwischen den Buchstaben; über das
+            // Zeilenende geht sie in der nächsten weiter auf oder zu.
+            for g in &gabeln[s] {
+                let (Some(x0), Some(x1)) = (lage.anfang(g.von, g.bis, z), lage.ende(g.von, g.bis, z)) else { continue };
+                let x0 = dyn_breiten.iter().find(|d| d.0 == g.von).map(|d| d.2 + 0.3).unwrap_or(x0);
+                let x1 = dyn_breiten.iter().find(|d| d.0 == g.bis).map(|d| x1.min(d.1 - 0.2)).unwrap_or(x1).max(x0 + 1.0);
+                let anteil = |t: i64| (t - g.von) as f64 / (g.bis - g.von) as f64;
+                let (zs, ze) = lage.zeilen[z];
+                let (a0, a1) = (anteil(g.von.max(zs)), anteil(g.bis.min(ze)));
+                let (h0, h1) = if g.lauter { (a0, a1) } else { (1.0 - a0, 1.0 - a1) };
+                for r in [-GABEL, GABEL] { a.linie(x0, y_dyn - 0.6 + r * h0, x1, y_dyn - 0.6 + r * h1, HALS); }
             }
             // Liedtext unter allem anderen, je Stimme und Strophe eine Zeile.
             let y_lied = (a.unten + 0.5 + 0.75 * LIED).max(4.0 + 1.2 + 0.75 * LIED);
@@ -1679,6 +1708,44 @@ fn lied_zeichnen(a: &mut Ausgabe, teile: &[Teil], folge: &[usize], n: u8, y: f64
         if let Some(e) = ende {
             if e > rechts + 0.4 { a.linie(rechts + 0.15, y + 0.1, e, y + 0.1, 0.1); }
         }
+    }
+}
+
+/// Wo ein Tick in einer Zeile liegt: die Spalten (Beginn, x, Zeile), je
+/// Zeile ihre Ticks, wo ihr Kopf endet und wo ihr letzter Taktstrich steht.
+struct Lage<'a> {
+    spalten: &'a [(i64, f64, usize)],
+    zeilen: Vec<(i64, i64)>,
+    kopf: &'a [f64],
+    strich: &'a [f64],
+    /// Je Takt sein Ende und der Taktstrich dort.
+    takte: Vec<(i64, f64)>,
+}
+
+impl Lage<'_> {
+    /// x einer Stelle in der Zeile `z` (zwischen zwei Spalten anteilig).
+    fn x(&self, t: i64, z: usize) -> f64 {
+        let mut vor = (self.zeilen[z].0, self.kopf[z]);
+        for &(s, x, q) in self.spalten.iter().filter(|k| k.2 == z) {
+            debug_assert_eq!(q, z);
+            if s >= t { return if s == t { x } else { vor.1 + (x - vor.1) * (t - vor.0) as f64 / (s - vor.0).max(1) as f64 }; }
+            vor = (s, x);
+        }
+        let ende = self.zeilen[z].1;
+        vor.1 + (self.strich[z] - vor.1) * ((t - vor.0) as f64 / (ende - vor.0).max(1) as f64).min(1.0)
+    }
+    /// Wo etwas von `von` bis `bis` in der Zeile beginnt; `None`: nicht in ihr.
+    fn anfang(&self, von: i64, bis: i64, z: usize) -> Option<f64> {
+        let (a, e) = self.zeilen[z];
+        if von >= e || bis <= a { return None; }
+        Some(if von < a { self.kopf[z] } else { self.x(von, z) })
+    }
+    /// Ebenso, wo es endet (vor dem, was dort beginnt, und vor dem Taktstrich).
+    fn ende(&self, von: i64, bis: i64, z: usize) -> Option<f64> {
+        let (a, e) = self.zeilen[z];
+        if von >= e || bis <= a { return None; }
+        if bis >= e { return Some(self.strich[z] - 0.5); }
+        Some(self.takte.iter().find(|t| t.0 == bis).map(|t| t.1 - 0.5).unwrap_or_else(|| self.x(bis, z) - 0.4))
     }
 }
 
@@ -2870,5 +2937,31 @@ mod tests {
                 for p in w.windows(2) { assert!(p[1].1 - p[0].1 > akkord_breite(&p[0].0) + 0.5, "{} {:?}", t, w); }
             }
         }
+    }
+
+    #[test]
+    fn gabeln_unter_dem_system() {
+        // Zwei Linien: zusammen am Anfang, 2 * GABEL auseinander am Ende
+        // (schraeg, also keine Notenlinien).
+        let schraeg = |z: &Satz| -> Vec<[f64; 5]> { z.linien.iter().copied().filter(|l| l[4] == HALS && l[1] != l[3] && l[0] != l[2]).collect() };
+        let z = setzen(&stueck("!p !cresc c5/4 d e f | !f g/1 |"), 60.0);
+        let l = schraeg(&z);
+        assert_eq!(l.len(), 2, "{:?}", l);
+        assert!((l[0][1] - l[1][1]).abs() < 1e-9 && ((l[0][3] - l[1][3]).abs() - 2.0 * GABEL).abs() < 1e-9, "{:?}", l);
+        // zwischen den Buchstaben p und f, vor dem Taktstrich
+        let dyn_: Vec<f64> = z.glyphen.iter().filter(|g| g[0] == gl::DYN_P.code as f64 || g[0] == gl::DYN_F.code as f64).map(|g| g[1]).collect();
+        let strich = z.linien.iter().filter(|l| l[4] == TAKTSTRICH).map(|l| l[0]).fold(f64::MAX, f64::min);
+        assert!(l[0][0] > dyn_[0] + 1.0 && l[0][2] < dyn_[1] + 0.2 && l[0][2] < strich, "{:?} {:?} {}", l, dyn_, strich);
+        // Diminuendo umgekehrt
+        let l = schraeg(&setzen(&stueck("!dim c5/4 d e !end f"), 60.0));
+        assert!((l[0][3] - l[1][3]).abs() < 1e-9 && ((l[0][1] - l[1][1]).abs() - 2.0 * GABEL).abs() < 1e-9, "{:?}", l);
+        // ueber zwei Zeilen: die zweite geht so weit auf, wie die erste aufhoert
+        let l = schraeg(&setzen(&stueck("!cresc c5/4 d e f | g a b c6 | break d5 e f g | a b c6 d |"), 60.0));
+        assert_eq!(l.len(), 4);
+        let auf = |i: usize, k: usize| (l[i][k] - l[i + 1][k]).abs();
+        assert!((auf(0, 3) - GABEL).abs() < 1e-9 && (auf(2, 1) - GABEL).abs() < 1e-9 && (auf(2, 3) - 2.0 * GABEL).abs() < 1e-9, "{:?}", l);
+        // im zweiten System unter dem zweiten
+        let z = setzen(&stueck("c5/1 | staff=2 !cresc c3/2 d |"), 60.0);
+        assert!(schraeg(&z)[0][1] > 12.0);
     }
 }
