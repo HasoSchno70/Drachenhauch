@@ -23,6 +23,8 @@ const DATEIEN: &[(&str, &str)] = &[
 pub const HILFE: &str = "\
 dhrt modul neu <name> [ordner]   ein eigenes Modul anfangen (Cargo-Projekt, paket.json, Bau-Workflow)
 dhrt modul plattform             der Unterordner fuer dieses System in einem Paket (windows-x86_64 ...)
+dhrt modul liste [ordner] [--json]   die Module, die IMPORT von dort aus findet
+dhrt modul ordner                der Ordner fuer Module, die jedes Programm findet
 
 <name>: klein, Buchstaben, Ziffern und _, nicht der Name eines eingebauten
 Moduls. Ohne Ordner entsteht ./<name>. Danach: cargo build --release, die
@@ -32,6 +34,8 @@ docs/eigene-module.md.";
 pub const HILFE_EN: &str = "\
 dhrt module neu <name> [folder]   start a module of your own (Cargo project, paket.json, build workflow)
 dhrt module plattform             the subfolder for this system in a package (windows-x86_64 ...)
+dhrt module liste [folder] [--json]   the modules IMPORT finds from there
+dhrt module ordner                the folder for modules every program finds
 
 <name>: lower case, letters, digits and _, not the name of a built-in
 module. Without a folder ./<name> is created. Then: cargo build --release,
@@ -49,6 +53,11 @@ pub fn main(args: &[String]) -> ExitCode {
         // Der Unterordner, in dem ein Paket die Bibliothek fuer DIESES
         // System haben muss (nachgeladen::suchorte).
         Some("plattform") => { println!("{}", crate::nachgeladen::plattform()); ExitCode::SUCCESS }
+        Some("liste") | Some("list") => { liste(&args[1..]); ExitCode::SUCCESS }
+        Some("ordner") | Some("folder") => {
+            if let Some(d) = crate::preprocess::eigene_bibliothek() { println!("{}", d.display()); }
+            ExitCode::SUCCESS
+        }
         Some("--help") | Some("-h") | None => { println!("{}", hilfe()); ExitCode::SUCCESS }
         Some(x) => {
             eprintln!("dhrt modul: {}", crate::meldung::t(&format!("unbekannt: {}", x)));
@@ -56,6 +65,51 @@ pub fn main(args: &[String]) -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+/// Was ein Modul tut, in einem Satz: die Ueberschrift seiner README
+/// (`# qr -- QR codes for Drachenhauch / QR-Codes für Drachenhauch`), in der
+/// Sprache von dhrt. Ohne ` / ` gilt sie fuer beide, ohne ` -- ` steht dort
+/// nur der Name.
+pub fn beschreibung(readme: &str, sprache: &str) -> String {
+    let kopf = readme.lines().find(|z| z.starts_with("# ")).unwrap_or("");
+    let Some((_, satz)) = kopf.split_once(" -- ") else { return String::new() };
+    match satz.split_once(" / ") {
+        Some((en, de)) => if sprache == "en" { en } else { de },
+        None => satz,
+    }.trim().to_string()
+}
+
+/// `dhrt modul liste [ordner] [--json]`
+fn liste(args: &[String]) {
+    let als_json = args.iter().any(|a| a == "--json");
+    let base = args.iter().find(|a| !a.starts_with("--")).map(PathBuf::from)
+        .or_else(|| std::env::current_dir().ok()).unwrap_or_else(|| PathBuf::from("."));
+    let base = std::path::absolute(&base).unwrap_or(base);
+    let mut aus = Vec::new();
+    for m in crate::nachgeladen::installierte(&base) {
+        let readme = m.ordner.join("README.md");
+        let text = std::fs::read_to_string(&readme).unwrap_or_default();
+        let satz = beschreibung(&text, crate::meldung::sprache());
+        // Warum IMPORT daran scheiterte -- sonst "".
+        let fehler = match &m.datei {
+            None => format!("keine Bibliothek fuer dieses System ({})", crate::nachgeladen::plattform()),
+            Some(_) => crate::paket::mindestfassung_pruefen(&m.ordner, &m.name).err().unwrap_or_default(),
+        };
+        let fehler = crate::meldung::t(&fehler).to_string();
+        let datei = m.datei.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
+        if als_json {
+            aus.push(serde_json::json!({
+                "name": m.name, "beschreibung": satz, "ordner": m.ordner.display().to_string(),
+                "datei": datei, "fehler": fehler,
+                "readme": if text.is_empty() { String::new() } else { readme.display().to_string() },
+            }));
+        } else {
+            println!("{}  {}{}", m.name, if satz.is_empty() { datei } else { satz },
+                     if fehler.is_empty() { String::new() } else { format!("  -- {}", fehler) });
+        }
+    }
+    if als_json { println!("{}", serde_json::Value::Array(aus)); }
 }
 
 /// Taugt `name` als Modulname?
@@ -114,6 +168,15 @@ mod tests {
     fn namen() {
         assert!(name_pruefen("qr").is_ok() && name_pruefen("mein_modul2").is_ok());
         for n in ["", "QR", "2x", "a-b", "json", "time"] { assert!(name_pruefen(n).is_err(), "{}", n); }
+    }
+
+    #[test]
+    fn beschreibung_aus_der_readme() {
+        let t = "# qr -- QR codes for Drachenhauch / QR-Codes für Drachenhauch\n\nText -- mit / Strich\n";
+        assert_eq!(beschreibung(t, "de"), "QR-Codes für Drachenhauch");
+        assert_eq!(beschreibung(t, "en"), "QR codes for Drachenhauch");
+        assert_eq!(beschreibung("# qr -- QR", "de"), "QR");
+        assert_eq!(beschreibung("# qr\n", "de"), "");
     }
 
     /// Nach dem Fuellen steht kein Platzhalter mehr in der Vorlage, und

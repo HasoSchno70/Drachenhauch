@@ -1604,6 +1604,11 @@ DIM miPlugNeu AS INTEGER : miPlugNeu = GUI_MENU_ITEM(mPlugins, tr$("Plugins neu 
 DIM miPlugOrdner AS INTEGER : miPlugOrdner = GUI_MENU_ITEM(mPlugins, tr$("Plugin-Ordner öffnen"))
 GUI_MENU_SEPARATOR(mPlugins)
 
+' Module: was IMPORT "grid" & Co. finden (teile/module.dh).
+DIM mModule AS INTEGER : mModule = GUI_MENU(win, tr$("Module"))
+DIM miModListe AS INTEGER : miModListe = GUI_MENU_ITEM(mModule, tr$("Installierte Module ..."))
+DIM miModOrdner AS INTEGER : miModOrdner = GUI_MENU_ITEM(mModule, tr$("Modulordner öffnen"))
+
 ' --- Werkzeugleiste ---------------------------------------------------
 ' Was man am haeufigsten braucht, als Sinnbild unter dem Menue. Seit Stand
 ' 26 ist das EIN Widget der Laufzeit: die Leiste verteilt ihre Knoepfe
@@ -2902,6 +2907,7 @@ IMPORT "teile/handbuch.dh"
 IMPORT "teile/befehle.dh"
 
 IMPORT "teile/plugins.dh"
+IMPORT "teile/module.dh"
 
 IMPORT "teile/sichern.dh"
 ' Der Startbildschirm: klassisch oder modern (vor dem Aufbau gerufen).
@@ -3110,6 +3116,7 @@ WHILE NOT beenden
     testNachsehen()
     qvNachziehen()
     pakNachziehen()
+    modNachziehen()
     liveNachziehen()
     testUebersichtNachziehen()
     neuProjektNachziehen()

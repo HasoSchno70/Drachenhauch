@@ -1,0 +1,77 @@
+' `dhrt modul liste` und `dhrt modul ordner`: welche eigenen Module IMPORT von
+' einem Ordner aus findet (die IDE zeigt sie im Menue Module). Die Module
+' sind Attrappen -- die Liste laedt nichts, sie sucht den Einstieg
+' `dh_modul_v1` in der Datei. Der Benutzerordner ist der des Falls, sonst
+' stuenden die Module dieses Rechners mit in der Liste.
+
+=== die liste zeigt, was import findet
+IMPORT "helfer.dh"
+' alpha: ein gewoehnliches Paket mit README in beiden Sprachen.
+modul("heim/.drachenhauch/bibliothek/alpha", PL, "xx dh_modul_v1 yy")
+WRITEALL("heim/.drachenhauch/bibliothek/alpha/README.md", "# alpha -- first letters / erste Buchstaben" + CHR$(10))
+' anderswo: nur eine Bibliothek fuer ein anderes System.
+modul("heim/.drachenhauch/bibliothek/anderswo", "linux-sparc", "dh_modul_v1")
+' fremd: eine Bibliothek, die kein Modul ist; text: ein Paket aus .dh-Dateien.
+modul("heim/.drachenhauch/bibliothek/fremd", PL, "etwas anderes")
+MKDIR("heim/.drachenhauch/bibliothek/text")
+WRITEALL("heim/.drachenhauch/bibliothek/text/text.dh", "PRINT 1")
+' neuer: braucht eine dhrt, die es noch nicht gibt.
+modul("heim/.drachenhauch/bibliothek/neuer", PL, "dh_modul_v1")
+WRITEALL("heim/.drachenhauch/bibliothek/neuer/paket.json", "{""name"": ""neuer"", ""dhrt"": "">= 2999.1""}")
+' projekt: im Projekt geholt, und zwar auch von einem Unterordner aus.
+modul("spiel/pakete/projekt", PL, "dh_modul_v1")
+MKDIR("spiel/teile")
+' daneben: die Bibliothek liegt neben dem Programm.
+WRITEALL("spiel/teile/" + datei$("daneben"), "dh_modul_v1")
+
+dlStarten(["modul", "liste", "spiel/teile", "--json"])
+DIM j AS JSON_HANDLE = JSON_PARSE(dlAus)
+DIM i AS INTEGER
+FOR i = 0 TO JSON_LEN(j, "") - 1
+    DIM p AS STRING = STR$(i) + "."
+    PRINT JSON_GET_STRING(j, p + "name"); " ["; JSON_GET_STRING(j, p + "beschreibung"); "] "; _
+        BASENAME(JSON_GET_STRING(j, p + "ordner")); " "; JSON_GET_STRING(j, p + "datei") <> ""; " "; _
+        JSON_GET_STRING(j, p + "fehler") <> ""; " ("; BASENAME(JSON_GET_STRING(j, p + "readme")); ")"
+NEXT
+PRINT "ohne json:"
+dlStarten(["modul", "liste", "spiel/teile"])
+DIM z AS STRING
+FOR EACH z IN SPLIT$(dlAus, CHR$(10))
+    IF LEFT$(z, 5) = "alpha" THEN PRINT z
+NEXT
+PRINT "ordner:"
+dlStarten(["modul", "ordner"])
+DIM weg AS STRING = REPLACE$(TRIM$(dlAus), CHR$(92), "/")
+PRINT MID$(weg, INSTR(weg, "/heim/"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+dlStarten(["modul", "plattform"])
+DIM PL AS STRING = TRIM$(dlAus)
+FUNCTION datei$(name AS STRING) AS STRING
+    IF LEFT$(PL, 7) = "windows" THEN RETURN name + ".dll"
+    IF LEFT$(PL, 5) = "macos" THEN RETURN "lib" + name + ".dylib"
+    RETURN "lib" + name + ".so"
+END FUNCTION
+SUB ordnerAnlegen(weg AS STRING)
+    IF weg = "" OR weg = "." OR DIREXISTS(weg) THEN RETURN
+    ordnerAnlegen(DIRNAME(weg))
+    MKDIR(weg)
+END SUB
+SUB modul(ordner AS STRING, system AS STRING, inhalt AS STRING)
+    ordnerAnlegen(ordner + "/" + system)
+    WRITEALL(ordner + "/" + system + "/" + datei$(BASENAME(ordner)), inhalt)
+END SUB
+--- umgebung
+USERPROFILE={fall}/heim
+HOME={fall}/heim
+DHRT_PATH=
+--- erwartet
+alpha [erste Buchstaben] alpha TRUE FALSE (README.md)
+anderswo [] anderswo FALSE TRUE ()
+daneben [] teile TRUE FALSE ()
+neuer [] neuer TRUE TRUE ()
+projekt [] projekt TRUE FALSE ()
+ohne json:
+alpha  erste Buchstaben
+ordner:
+/heim/.drachenhauch/bibliothek

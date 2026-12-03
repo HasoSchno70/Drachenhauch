@@ -1,0 +1,144 @@
+' --- Module (Menue Module, docs/eigene-module.md) ----------------------------
+' Was auf diesem Rechner an eigenen Modulen liegt, also was IMPORT "grid" &
+' Co. finden. Die Liste kommt von `dhrt modul liste`, der Ordner von `dhrt
+' modul ordner`: dieselbe Suche wie beim IMPORT, keine zweite in der IDE.
+' Plugins sind etwas anderes (Zusaetze der IDE, teile/plugins.dh) -- bis
+' 2026-12 gab es nur deren Menue, und wer dort seine Module suchte, fand
+' einen leeren Ordner.
+CLASS ModulEintrag
+    DIM name AS STRING
+    DIM readme AS STRING
+    DIM ordner AS STRING
+    DIM fehler AS STRING
+END CLASS
+DIM modEintraege AS ARRAY OF ModulEintrag : modEintraege = []
+
+DIM winMod AS GUI_WINDOW : winMod = GUI_WINDOW(tr$("Module"), 300, 120, 640, 420)
+GUI_WINDOW_CLOSABLE(winMod, TRUE)
+DIM lblMod AS GUI_WIDGET : lblMod = GUI_LABEL(winMod, tr$("Diese Module findet IMPORT. Plugins der IDE stehen im Menü Plugins."), 12, 10)
+DIM lstMod AS GUI_WIDGET : lstMod = GUI_LISTBOX(winMod, 12, 34, 616, 280, [])
+GUI_LISTBOX_PLACEHOLDER(lstMod, tr$("Keine Module -- Modulordner öffnen und ein Modul hineinlegen."))
+DIM btnModEin AS GUI_WIDGET : btnModEin = GUI_BUTTON(winMod, tr$("IMPORT einfügen"), 12, 326, 150, 30)
+GUI_BUTTON_VARIANT(btnModEin, "primaer")
+GUI_TOOLTIP(btnModEin, tr$("Die IMPORT-Zeile des gewählten Moduls in die Datei vorn setzen"))
+DIM btnModDoku AS GUI_WIDGET : btnModDoku = GUI_BUTTON(winMod, tr$("Anleitung"), 170, 326, 110, 30)
+DIM btnModOrdner AS GUI_WIDGET : btnModOrdner = GUI_BUTTON(winMod, tr$("Modulordner öffnen"), 288, 326, 170, 30)
+DIM btnModZu AS GUI_WIDGET : btnModZu = GUI_BUTTON(winMod, tr$("Schließen"), 508, 326, 120, 30)
+GUI_WINDOW_CANCEL(winMod, btnModZu)
+DIM lblModStatus AS GUI_WIDGET : lblModStatus = GUI_LABEL(winMod, "", 12, 366)
+GUI_WINDOW_VISIBLE(winMod, FALSE)
+
+SUB modFuellen()
+    modEintraege = []
+    GUI_LISTBOX_CLEAR(lstMod)
+    GUI_SET_TEXT(lblModStatus, "")
+    DIM von AS STRING : von = pakOrdner$()
+    IF von = "" THEN von = CWD$()
+    DIM j AS JSON_HANDLE
+    TRY
+        j = JSON_PARSE(SHELL_OUT$(EXEPATH$(), "modul", "liste", von, "--json"))
+    CATCH e
+        GUI_SET_TEXT(lblModStatus, tr$("Die Module lassen sich nicht auflisten: ") + e)
+        protokoll("mod fehler " + e)
+        RETURN
+    END TRY
+    DIM namen AS ARRAY OF STRING : namen = []
+    DIM i AS INTEGER
+    FOR i = 0 TO JSON_LEN(j, "") - 1
+        DIM p AS STRING : p = STR$(i) + "."
+        DIM m AS ModulEintrag : m = NEW ModulEintrag()
+        m.name = JSON_GET_STRING(j, p + "name")
+        m.readme = JSON_GET_STRING(j, p + "readme")
+        m.ordner = JSON_GET_STRING(j, p + "ordner")
+        m.fehler = JSON_GET_STRING(j, p + "fehler")
+        ARRAY_PUSH(modEintraege, m)
+        ARRAY_PUSH(namen, m.name)
+        GUI_LISTBOX_ADD(lstMod, m.name)
+        GUI_LISTBOX_DETAIL(lstMod, i, JSON_GET_STRING(j, p + "beschreibung"))
+        GUI_LISTBOX_TIP(lstMod, i, IIF(m.fehler = "", "", m.fehler + NL) + m.ordner)
+        IF m.fehler <> "" THEN GUI_LISTBOX_COLOR(lstMod, i, &HE05050)
+    NEXT
+    protokoll("mod liste " + STR$(LEN(namen)) + " " + JOIN$(namen, ","))
+END SUB
+
+SUB modZeigen()
+    modFuellen()
+    GUI_WINDOW_VISIBLE(winMod, TRUE)
+    GUI_FOCUS(lstMod)
+END SUB
+
+SUB modOrdnerOeffnen()
+    DIM d AS STRING : d = ""
+    TRY
+        d = TRIM$(SHELL_OUT$(EXEPATH$(), "modul", "ordner"))
+        IF NOT DIREXISTS(DIRNAME(d)) THEN MKDIR(DIRNAME(d))
+        IF NOT DIREXISTS(d) THEN MKDIR(d)
+        OPENDOC(d)
+        GUI_SET_TEXT(lblStatus, tr$("Mit dem Programm des Systems geöffnet: ") + d)
+        protokoll("modul-ordner offen")
+    CATCH e
+        GUI_SET_TEXT(lblStatus, tr$("Lässt sich nicht öffnen: ") + d)
+        protokoll("modul-ordner fehler " + e)
+    END TRY
+END SUB
+
+' Die IMPORT-Zeile in die Datei vorn, zu den anderen; die Marke bleibt auf
+' ihrer Zeile, auch wenn die neue darueber steht.
+SUB modEinfuegen(name AS STRING)
+    IF aktiverTab < 0 OR tabAnzahl = 0 THEN
+        GUI_SET_TEXT(lblModStatus, tr$("Keine Datei offen."))
+        RETURN
+    END IF
+    ' Nicht in die Anleitung, die vom vorigen Klick noch vorn steht.
+    IF reiter[aktiverTab].pfad <> "" AND LOWER$(RIGHT$(reiter[aktiverTab].pfad, 3)) <> ".dh" THEN
+        GUI_SET_TEXT(lblModStatus, tr$("Vorn steht keine Drachenhauch-Datei."))
+        protokoll("mod keine dh")
+        RETURN
+    END IF
+    DIM ta AS GUI_WIDGET : ta = reiter[aktiverTab].feld
+    DIM alt AS STRING : alt = GUI_TEXT(ta)
+    DIM zl AS STRING
+    FOR EACH zl IN SPLIT$(alt, NL)
+        IF INSTR(LOWER$(TRIM$(zl)) + " ", "import " + CHR$(34) + name + CHR$(34)) = 0 THEN
+            GUI_SET_TEXT(lblModStatus, tr$("Steht schon in der Datei: ") + name)
+            protokoll("mod schon da " + name)
+            RETURN
+        END IF
+    NEXT
+    DIM neu AS STRING : neu = mitImport$(alt, name)
+    DIM za AS ARRAY OF STRING : za = SPLIT$(alt, NL)
+    DIM zn AS ARRAY OF STRING : zn = SPLIT$(neu, NL)
+    DIM wo AS INTEGER : wo = 0
+    FOR wo = 0 TO LEN(za) - 1
+        IF za[wo] <> zn[wo] THEN EXIT FOR
+    NEXT
+    DIM z AS INTEGER
+    DIM s AS INTEGER
+    (z, s) = GUI_TEXTAREA_CURSOR(ta)
+    feldAustauschen(ta, alt, neu)
+    IF wo < z THEN GUI_TEXTAREA_GOTO(ta, z + 1, s)
+    GUI_SET_TEXT(lblModStatus, tr$("Eingefügt: ") + "IMPORT " + CHR$(34) + name + CHR$(34))
+    protokoll("mod eingefuegt " + name)
+END SUB
+
+SUB modNachziehen()
+    IF NOT GUI_WINDOW_SHOWN(winMod) THEN RETURN
+    IF GUI_CLICKED(btnModZu) THEN GUI_WINDOW_VISIBLE(winMod, FALSE) : RETURN
+    IF GUI_CLICKED(btnModOrdner) THEN modOrdnerOeffnen()
+    DIM ein AS BOOLEAN : ein = GUI_CLICKED(btnModEin)
+    DIM doku AS BOOLEAN : doku = GUI_CLICKED(btnModDoku)
+    IF NOT ein AND NOT doku THEN RETURN
+    DIM k AS INTEGER : k = GUI_LISTBOX_SELECTED(lstMod)
+    IF k < 0 OR k >= LEN(modEintraege) THEN
+        GUI_SET_TEXT(lblModStatus, tr$("Erst ein Modul in der Liste wählen."))
+        RETURN
+    END IF
+    IF ein THEN
+        modEinfuegen(modEintraege[k].name)
+    ELSEIF modEintraege[k].readme = "" THEN
+        GUI_SET_TEXT(lblModStatus, tr$("Das Modul hat keine Anleitung."))
+    ELSE
+        dateiOeffnen(modEintraege[k].readme)
+        GUI_WINDOW_VISIBLE(winMod, FALSE)
+    END IF
+END SUB

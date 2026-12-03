@@ -272,11 +272,15 @@ pub fn bibliothekspfade() -> Vec<std::path::PathBuf> {
     if let Some(p) = crate::umgebung::var_os("DHRT_PATH") {
         raus.extend(std::env::split_paths(&p).filter(|p| !p.as_os_str().is_empty()));
     }
-    let heim = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"));
-    if let Some(h) = heim {
-        raus.push(std::path::Path::new(&h).join(".drachenhauch").join("bibliothek"));
-    }
+    raus.extend(eigene_bibliothek());
     raus
+}
+
+/// Der Ordner im Benutzerordner, dessen Pakete und Module jedes Programm
+/// findet (`~/.drachenhauch/bibliothek`).
+pub fn eigene_bibliothek() -> Option<std::path::PathBuf> {
+    let heim = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))?;
+    Some(std::path::Path::new(&heim).join(".drachenhauch").join("bibliothek"))
 }
 
 /// Aus den importierten Modulen die Hardware-Module heraussuchen, die in diesem

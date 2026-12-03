@@ -2427,6 +2427,7 @@ Warnung: Beilagen des Moduls "{}": {}	Warning: supplements of module "{}": {}
 {}: "beilagen" ist keine Liste von Namen	{}: "beilagen" is not a list of names
 {}: die Beilage "{}" ist kein Weg nach unten (absoluter Pfad oder ..)	{}: the supplement "{}" is not a path downwards (absolute path or ..)
 # ---------------------------------------------------------------- dhrt modul (2026-11-29)
+keine Bibliothek fuer dieses System ({})	no library for this system ({})
 '{}' taugt nicht als Modulname -- klein, Buchstaben, Ziffern und _, vorn ein Buchstabe	'{}' is not usable as a module name -- lower case, letters, digits and _, a letter first
 '{}' ist ein eingebautes Modul -- IMPORT "{}" naehme immer das	'{}' is a built-in module -- IMPORT "{}" would always take that one
 welcher Name? dhrt modul neu <name> [ordner]	which name? dhrt modul neu <name> [folder]
