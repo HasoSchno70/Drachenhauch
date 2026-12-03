@@ -13,10 +13,11 @@
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
 //! Attribute, Text und die fünf Entitäten -- keine Namensräume, kein Schema.
 
-use crate::modell::{zahl, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
+use crate::modell::{zahl, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
     MAX_SYSTEME, PPQ, STACCATO, STAERKEN, TENUTO};
 use crate::partitur::Name;
 use crate::satz;
+use crate::trommel::{self, Form};
 
 // ---------------------------------------------------------------- XML
 
@@ -184,6 +185,19 @@ pub fn stimmen(text: &str) -> Ergebnis<Vec<String>> {
     Ok(namen_der_teile(&parsen(text)?).into_iter().map(|n| n.name).collect())
 }
 
+/// Kennung eines Schlaginstruments -> seine Nummer in General MIDI.
+type Trommeln = std::collections::HashMap<String, u8>;
+
+fn trommeln_lesen(w: &Knoten) -> Trommeln {
+    let mut aus = Trommeln::new();
+    let Some(liste) = w.kind("part-list") else { return aus };
+    for m in liste.alle("score-part").flat_map(|p| p.alle("midi-instrument")) {
+        let nr = m.text_von("midi-unpitched").and_then(|n| n.parse::<u8>().ok()).filter(|n| (2..=128).contains(n));
+        if let (Some(id), Some(n)) = (m.attr("id"), nr) { aus.insert(id.to_string(), n - 1); }
+    }
+    aus
+}
+
 /// Wie jeder `<part>` heißt; ohne Namen seine Kennung.
 fn namen_der_teile(w: &Knoten) -> Vec<Name> {
     let liste: Vec<&Knoten> = w.kind("part-list").map(|l| l.alle("score-part").collect()).unwrap_or_default();
@@ -230,7 +244,8 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
 const OHNE_NAMEN: &str = "Musik";
 
 /// Alle Teile untereinander. Transponierende Instrumente (Klarinette in B)
-/// stehen danach klingend da, damit die Tonart für alle gilt.
+/// stehen danach klingend da, damit die Tonart für alle gilt; ein einziger
+/// Teil bleibt, wie er geschrieben ist.
 pub fn alle_lesen(text: &str) -> Ergebnis<Stueck> {
     let w = wurzel(text)?;
     let n = w.alle("part").count();
@@ -243,11 +258,13 @@ pub fn alle_lesen(text: &str) -> Ergebnis<Stueck> {
     }
     let namen = namen_der_teile(&w);
     let mut aus: Option<Stueck> = None;
-    for (i, part) in w.alle("part").enumerate() {
+    for i in 0..n {
         let mut st = teil_lesen(&w, i, &laengen)?.0;
-        let halb = part.alle("measure").flat_map(|m| m.alle("attributes")).find_map(|a| a.kind("transpose"))
-            .and_then(|t| t.text_von("chromatic")).and_then(|c| c.parse::<f64>().ok()).unwrap_or(0.0) as i64;
-        if halb % 12 != 0 { st.transponieren(halb).map_err(|e| format!("MusicXML '{}': {}", namen[i].name, e))?; }
+        if n > 1 && st.geschrieben {
+            let halb = st.versatz.get(&0).copied().unwrap_or(0);
+            if halb % 12 != 0 { st.transponieren(halb as i64).map_err(|e| format!("MusicXML '{}': {}", namen[i].name, e))?; }
+            st.geschrieben = false;
+        }
         let name = namen[i].clone();
         match &mut aus {
             None => { if n > 1 || name.name != OHNE_NAMEN { st.namen.insert(0, name); } aus = Some(st); }
@@ -284,6 +301,7 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
     let part = teile.get(teil).ok_or_else(|| format!("MusicXML hat {} Teile (part), keinen mit der Nummer {}", teile.len(), teil))?;
     let mut st = Stueck::neu();
     angaben_lesen(&mut st, w);
+    let trommeln = trommeln_lesen(w);
     let mut teilung = 1.0f64;
     let alle_stimmen = MAX_STIMMEN * MAX_SYSTEME;
     // Je System die Namen der Stimmen in der Reihenfolge ihres Auftretens.
@@ -363,7 +381,7 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
                         // Eine Vorschlagsnote: wartet auf die nächste Note der Stimme.
                         if !akkord { letzte = None; }
                         let Some((v, _)) = stimme_aus(&mut st, &mut namen, el, cursor, &im_takt) else { continue };
-                        let Some(k) = kopf_lesen(el, nr)? else { continue };
+                        let Some(k) = kopf_lesen(el, nr, &trommeln)? else { continue };
                         let k = Kopf { ton: k.ton, bogen: false };
                         match gnaden[v].last_mut() {
                             Some(letzter) if akkord => {
@@ -386,12 +404,12 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
                     };
                     if akkord {
                         if letzte != Some(v) { continue; }
-                        let k = kopf_lesen(el, nr)?.ok_or_else(|| format!("MusicXML Takt {}: eine Pause im Akkord", nr))?;
+                        let k = kopf_lesen(el, nr, &trommeln)?.ok_or_else(|| format!("MusicXML Takt {}: eine Pause im Akkord", nr))?;
                         st.stimme = v;
                         if !st.zum_letzten(k) {
                             return Err(format!("MusicXML Takt {}: <chord/> ohne Note davor", nr));
                         }
-                        notationen_lesen(&mut st, el, v, &mut legato);
+                        notationen_lesen(&mut st, el, v, &mut legato, &trommeln);
                         continue;
                     }
                     let verhaeltnis = el.kind("time-modification").map(|tm| -> Ergebnis<(i64, i64)> {
@@ -403,7 +421,7 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
                     let d = ticks(zahl_lesen(el, "duration", nr)?, teilung, nr, verhaeltnis)?;
                     aufholen(&mut st, v, takt_anfang + im_takt[v]);
                     st.stimme = v;
-                    match kopf_lesen(el, nr)? {
+                    match kopf_lesen(el, nr, &trommeln)? {
                         Some(k) => {
                             st.hinzu(vec![k], d);
                             let g = std::mem::take(&mut gnaden[v]);
@@ -413,7 +431,7 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
                         None => { st.hinzu(vec![], d); gnaden[v].clear(); melisma[v] = [false; MAX_STROPHEN as usize]; }
                     }
                     if let Some(e) = st.stimmen[v].last_mut() { e.kreuz = kreuz; }
-                    notationen_lesen(&mut st, el, v, &mut legato);
+                    notationen_lesen(&mut st, el, v, &mut legato, &trommeln);
                     // Triolen: eine Gruppe beginnt mit <tuplet type="start">
                     // oder mit der ersten Note eines anderen Verhältnisses;
                     // sie endet mit <tuplet type="stop"> oder, ohne Marken,
@@ -605,22 +623,28 @@ fn lyric_lesen(st: &mut Stueck, el: &Knoten, v: usize, melisma: &mut [bool; MAX_
     e.silben.sort_by_key(|s| s.0);
 }
 
-fn notationen_lesen(st: &mut Stueck, el: &Knoten, v: usize, legato: &mut [Vec<String>]) {
+/// Artikulation und Verzierungen: Bit, Gruppe und Name in `<notations>`.
+const ZEICHEN: [(u32, &str, &str); 14] = [(STACCATO, "articulations", "staccato"), (TENUTO, "articulations", "tenuto"), (AKZENT, "articulations", "accent"),
+    (MARCATO, "articulations", "strong-accent"), (KEIL, "articulations", "staccatissimo"), (ATEM, "articulations", "breath-mark"),
+    (ZAESUR, "articulations", "caesura"), (TRILLER, "ornaments", "trill-mark"), (MORDENT, "ornaments", "mordent"), (PRALLER, "ornaments", "inverted-mordent"),
+    (DOPPELSCHLAG, "ornaments", "turn"), (DOPPELSCHLAG_UM, "ornaments", "inverted-turn"), (ABSTRICH, "technical", "down-bow"), (AUFSTRICH, "technical", "up-bow")];
+
+fn notationen_lesen(st: &mut Stueck, el: &Knoten, v: usize, legato: &mut [Vec<String>], trommeln: &Trommeln) {
     let Some(e) = st.stimmen[v].last_mut() else { return };
     for n in el.alle("notations") {
-        if let Some(a) = n.kind("articulations") {
-            for k in &a.kinder {
-                e.artikel |= match k.name.as_str() {
-                    "staccato" => STACCATO, "tenuto" => TENUTO, "accent" => AKZENT, "strong-accent" => MARCATO, _ => 0,
-                };
-            }
+        for k in ["articulations", "ornaments", "technical"].iter().flat_map(|a| n.alle(a)).flat_map(|a| &a.kinder) {
+            e.artikel |= match k.name.as_str() {
+                "tremolo" if k.attr("type").unwrap_or("single") == "single" =>
+                    k.text.trim().parse::<usize>().ok().and_then(|n| TREMOLO.get(n.wrapping_sub(1))).copied().unwrap_or(0),
+                name => ZEICHEN.iter().find(|z| z.2 == name).map(|z| z.0).unwrap_or(0),
+            };
         }
+        if n.alle("glissando").chain(n.alle("slide")).any(|g| g.attr("type") == Some("start")) { e.artikel |= GLISSANDO; }
         if n.kind("fermata").is_some() { e.artikel |= FERMATE; }
         if n.kind("arpeggiate").is_some() { e.artikel |= ARPEGGIO; }
-        if n.alle("ornaments").any(|o| o.kind("trill-mark").is_some()) { e.artikel |= TRILLER; }
         // der Finger steht am Ton: einreihen, wo sein Kopf im Akkord liegt
         let finger = n.alle("technical").find_map(|t| t.text_von("fingering")).and_then(|f| f.parse::<u8>().ok()).filter(|f| *f <= 5);
-        if let (Some(f), Ok(Some(k))) = (finger, kopf_lesen(el, "")) {
+        if let (Some(f), Ok(Some(k))) = (finger, kopf_lesen(el, "", trommeln)) {
             let i = e.koepfe.iter().position(|q| q.ton.midi() == k.ton.midi()).unwrap_or(e.finger.len());
             e.finger.insert(i.min(e.finger.len()), f);
             e.finger.truncate(e.koepfe.len());
@@ -736,8 +760,23 @@ fn typ_wert(el: &Knoten) -> i64 {
     d
 }
 
-fn kopf_lesen(el: &Knoten, takt: &str) -> Ergebnis<Option<Kopf>> {
+fn kopf_lesen(el: &Knoten, takt: &str, trommeln: &Trommeln) -> Ergebnis<Option<Kopf>> {
     if el.kind("rest").is_some() { return Ok(None); }
+    let bogen = el.alle("tie").any(|t| t.attr("type") == Some("start"));
+    if let Some(u) = el.kind("unpitched") {
+        // Schlagzeug: das Instrument sagt, was klingt, sonst Lage und Kopf.
+        let stufe = "CDEFGAB".find(u.text_von("display-step").unwrap_or("C")).unwrap_or(0) as i32;
+        let oktave = u.text_von("display-octave").and_then(|o| o.parse().ok()).unwrap_or(5);
+        let form = match el.text_von("notehead") {
+            Some("x") | Some("cross") => Form::Kreuz,
+            Some("circle-x") => Form::Kreis,
+            Some("diamond") => Form::Raute,
+            _ => Form::Normal,
+        };
+        let midi = el.kind("instrument").and_then(|i| i.attr("id")).and_then(|i| trommeln.get(i)).copied()
+            .unwrap_or_else(|| trommel::an_der_lage(stufe, oktave, form));
+        return Ok(Some(Kopf { ton: trommel::ton(midi), bogen }));
+    }
     let p = el.kind("pitch").ok_or_else(|| format!("MusicXML Takt {}: <note> ohne <pitch> und <rest>", takt))?;
     let schritt = p.text_von("step").unwrap_or("");
     let stufe = match schritt {
@@ -755,11 +794,10 @@ fn kopf_lesen(el: &Knoten, takt: &str) -> Ergebnis<Option<Kopf>> {
     // Ein Auflösungszeichen, das die Regeln nicht verlangen, steht in
     // MusicXML als Vorsichtszeichen.
     let vorsicht = el.kind("accidental").is_some_and(|a| a.attr("cautionary") == Some("yes") || a.attr("parentheses") == Some("yes"));
-    let ton = Ton { stufe, alter: alter as i32, oktave, aufloesung: vorsicht && alter == 0.0 };
+    let ton = Ton { stufe, alter: alter as i32, oktave, aufloesung: vorsicht && alter == 0.0, trommel: 0 };
     if !(0..=127).contains(&ton.midi()) {
         return Err(format!("MusicXML Takt {}: Ton ausserhalb von MIDI 0 bis 127", takt));
     }
-    let bogen = el.alle("tie").any(|t| t.attr("type") == Some("start"));
     Ok(Some(Kopf { ton, bogen }))
 }
 
@@ -783,6 +821,7 @@ fn attribute(st: &mut Stueck, el: &Knoten, nr: &str, teilung: &mut f64, pos: i64
             tonart = Some(f);
         }
     }
+    if el.alle("measure-style").any(|s| s.kind("multiple-rest").is_some()) { st.mehrtaktpausen = true; }
     let mut takt = None;
     if let Some(t) = el.kind("time") {
         let z = t.text_von("beats").unwrap_or("");
@@ -797,13 +836,21 @@ fn attribute(st: &mut Stueck, el: &Knoten, nr: &str, teilung: &mut f64, pos: i64
         let n = c.attr("number").and_then(|n| n.parse::<usize>().ok()).unwrap_or(1);
         if !(1..=MAX_SYSTEME).contains(&n) { continue; }
         let s = (c.text_von("sign").unwrap_or(""), c.text_von("line").unwrap_or(""));
+        let oktave = c.text_von("clef-octave-change").and_then(|o| o.parse::<i32>().ok()).unwrap_or(0);
         let neu = match s {
-            ("G", "2") | ("G", "") => Schluessel::Violin,
-            ("F", "4") | ("F", "") => Schluessel::Bass,
+            ("G", "2") | ("G", "") => match oktave { -1 => Schluessel::Violin8, 1 => Schluessel::ViolinHoch, _ => Schluessel::Violin },
+            ("F", "4") | ("F", "") => if oktave == -1 { Schluessel::Bass8 } else { Schluessel::Bass },
             ("C", "3") => Schluessel::Alt,
+            ("C", "4") => Schluessel::Tenor,
+            ("percussion", _) => Schluessel::Schlagzeug,
             (a, b) => return Err(format!("MusicXML Takt {}: Schluessel {}{} kann das Modul noch nicht", nr, a, b)),
         };
         st.schluessel_setzen(n - 1, if anfang { 0 } else { hier }, neu);
+    }
+    if let Some(t) = el.kind("transpose").filter(|_| st.versatz.is_empty()) {
+        let z = |n: &str| t.text_von(n).and_then(|c| c.parse::<f64>().ok()).unwrap_or(0.0) as i32;
+        let n = z("chromatic") + 12 * z("octave-change");
+        if n != 0 && (-36..=36).contains(&n) { st.versatz.insert(0, n); st.geschrieben = true; }
     }
     Ok(())
 }
@@ -1008,7 +1055,28 @@ fn richtung_xml(art: &str, klang: &str) -> String {
 /// ist ihre Tiefe).
 /// `lied`: je Strophe, ob die Silbe davor das Wort fortsetzt.
 #[allow(clippy::too_many_arguments)]
-fn note_schreiben(x: &mut String, t: &satz::Teil, stimme: usize, system: Option<usize>, vorher: Option<&satz::Teil>, nachher: Option<&satz::Teil>, legato: &mut u8,
+/// Die Höhe einer Note, für Schlagzeug die Lage im System.
+fn hoehe_xml(t: &Ton) -> String {
+    let stufe = ["C", "D", "E", "F", "G", "A", "B"][t.stufe as usize];
+    if t.trommel > 0 {
+        return format!("        <unpitched>\n          <display-step>{}</display-step>\n          <display-octave>{}</display-octave>\n        </unpitched>\n", stufe, t.oktave);
+    }
+    let alter = if t.alter != 0 { format!("          <alter>{}</alter>\n", t.alter) } else { String::new() };
+    format!("        <pitch>\n          <step>{}</step>\n{}          <octave>{}</octave>\n        </pitch>\n", stufe, alter, t.oktave)
+}
+
+/// Instrument und Notenkopf eines Schlagzeugtons.
+fn trommel_xml(t: &Ton, teil: usize) -> (String, &'static str) {
+    if t.trommel == 0 { return (String::new(), ""); }
+    (format!("        <instrument id=\"P{}-I{}\"/>\n", teil, t.trommel), match trommel::form(t.trommel) {
+        Form::Normal => "",
+        Form::Kreuz => "        <notehead>x</notehead>\n",
+        Form::Kreis => "        <notehead>circle-x</notehead>\n",
+        Form::Raute => "        <notehead filled=\"yes\">diamond</notehead>\n",
+    })
+}
+
+fn note_schreiben(x: &mut String, t: &satz::Teil, teil: usize, stimme: usize, system: Option<usize>, vorher: Option<&satz::Teil>, nachher: Option<&satz::Teil>, legato: &mut u8,
                   lied: &mut [bool; MAX_STROPHEN as usize]) {
     let staff = system.map(|s| format!("        <staff>{}</staff>\n", s)).unwrap_or_default();
     if t.unsichtbar {
@@ -1045,15 +1113,16 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, stimme: usize, system: Option<
         *legato += 1;
         einmal.push_str(&format!("          <slur type=\"start\" number=\"{}\"/>\n", legato));
     }
-    let artikel: Vec<&str> = [(STACCATO, "staccato"), (TENUTO, "tenuto"), (AKZENT, "accent"), (MARCATO, "strong-accent")]
-        .iter().filter(|(b, _)| t.artikel & b != 0).map(|(_, n)| *n).collect();
-    if !artikel.is_empty() {
-        einmal.push_str("          <articulations>\n");
-        for a in artikel { einmal.push_str(&format!("            <{}/>\n", a)); }
-        einmal.push_str("          </articulations>\n");
+    for gruppe in ["articulations", "ornaments", "technical"] {
+        let mut drin: String = ZEICHEN.iter().filter(|(b, g, _)| t.artikel & b != 0 && *g == gruppe).map(|(_, _, n)| format!("            <{}/>\n", n)).collect();
+        if gruppe == "ornaments" {
+            if let Some(n) = TREMOLO.iter().position(|b| t.artikel & b != 0) { drin.push_str(&format!("            <tremolo type=\"single\">{}</tremolo>\n", n + 1)); }
+        }
+        if !drin.is_empty() { einmal.push_str(&format!("          <{0}>\n{1}          </{0}>\n", gruppe, drin)); }
     }
+    if t.gliss_zu { einmal.push_str("          <slide type=\"stop\" number=\"1\"/>\n"); }
+    if t.artikel & GLISSANDO != 0 { einmal.push_str("          <slide type=\"start\" number=\"1\"/>\n"); }
     if t.artikel & FERMATE != 0 { einmal.push_str("          <fermata type=\"upright\"/>\n"); }
-    if t.artikel & TRILLER != 0 { einmal.push_str("          <ornaments>\n            <trill-mark/>\n          </ornaments>\n"); }
     if t.pause() {
         if t.ganztakt {
             x.push_str(&format!("      <note>\n        <rest measure=\"yes\"/>\n        <duration>{}</duration>\n        <voice>{}</voice>\n{}", t.dauer, stimme, staff));
@@ -1074,11 +1143,11 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, stimme: usize, system: Option<
         for (i, k) in g.koepfe.iter().enumerate() {
             x.push_str(&format!("      <note>\n        <grace{}/>\n", schraeg));
             if i > 0 { x.push_str("        <chord/>\n"); }
-            x.push_str(&format!("        <pitch>\n          <step>{}</step>\n", ["C", "D", "E", "F", "G", "A", "B"][k.ton.stufe as usize]));
-            if k.ton.alter != 0 { x.push_str(&format!("          <alter>{}</alter>\n", k.ton.alter)); }
-            x.push_str(&format!("          <octave>{}</octave>\n        </pitch>\n", k.ton.oktave));
-            x.push_str(&format!("        <voice>{}</voice>\n        <type>{}</type>\n{}", stimme, typ_name(g.wert), "        <dot/>\n".repeat(g.punkte as usize)));
+            x.push_str(&hoehe_xml(&k.ton));
+            let (instrument, kopf) = trommel_xml(&k.ton, teil);
+            x.push_str(&format!("{}        <voice>{}</voice>\n        <type>{}</type>\n{}", instrument, stimme, typ_name(g.wert), "        <dot/>\n".repeat(g.punkte as usize)));
             if let Some(v) = k.vorzeichen { x.push_str(&format!("        <accidental>{}</accidental>\n", vz_name(v))); }
+            x.push_str(kopf);
             x.push_str(&staff);
             x.push_str("      </note>\n");
         }
@@ -1086,17 +1155,18 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, stimme: usize, system: Option<
     for (i, k) in t.koepfe.iter().enumerate() {
         x.push_str("      <note>\n");
         if i > 0 { x.push_str("        <chord/>\n"); }
-        x.push_str(&format!("        <pitch>\n          <step>{}</step>\n", ["C", "D", "E", "F", "G", "A", "B"][k.ton.stufe as usize]));
-        if k.ton.alter != 0 { x.push_str(&format!("          <alter>{}</alter>\n", k.ton.alter)); }
-        x.push_str(&format!("          <octave>{}</octave>\n        </pitch>\n        <duration>{}</duration>\n", k.ton.oktave, t.dauer));
+        x.push_str(&hoehe_xml(&k.ton));
+        x.push_str(&format!("        <duration>{}</duration>\n", t.dauer));
         if k.fortsetzung { x.push_str("        <tie type=\"stop\"/>\n"); }
         if k.bogen { x.push_str("        <tie type=\"start\"/>\n"); }
-        x.push_str(&format!("        <voice>{}</voice>\n        <type>{}</type>\n{}", stimme, typ_name(t.wert), punkte));
+        let (instrument, kopf) = trommel_xml(&k.ton, teil);
+        x.push_str(&format!("{}        <voice>{}</voice>\n        <type>{}</type>\n{}", instrument, stimme, typ_name(t.wert), punkte));
         if let Some(v) = k.vorzeichen {
             let vorsicht = if k.ton.aufloesung && k.ton.alter == 0 { " cautionary=\"yes\"" } else { "" };
             x.push_str(&format!("        <accidental{}>{}</accidental>\n", vorsicht, vz_name(v)));
         }
         x.push_str(zeitmod);
+        x.push_str(kopf);
         x.push_str(&staff);
         let mut hier = if i == 0 { einmal.clone() } else { String::new() };
         if let Some(f) = t.finger.get(i) { hier.push_str(&format!("          <technical>\n            <fingering>{}</fingering>\n          </technical>\n", f)); }
@@ -1199,14 +1269,19 @@ fn anweisungen_xml(st: &Stueck) -> Vec<(usize, i64, Zeichen)> {
 }
 
 fn schluessel_xml(s: Schluessel) -> (&'static str, i32) {
-    match s { Schluessel::Violin => ("G", 2), Schluessel::Bass => ("F", 4), Schluessel::Alt => ("C", 3) }
+    match s.grund().0 {
+        Schluessel::Bass => ("F", 4), Schluessel::Alt => ("C", 3), Schluessel::Tenor => ("C", 4),
+        Schluessel::Schlagzeug => ("percussion", 2),
+        _ => ("G", 2),
+    }
 }
 
 /// `<clef>` des Systems `s` (ab 0), mit Nummer, wenn es mehrere gibt.
 fn clef_xml(s: usize, k: Schluessel, systeme: usize) -> String {
     let (zeichen, linie) = schluessel_xml(k);
     let nummer = if systeme > 1 { format!(" number=\"{}\"", s + 1) } else { String::new() };
-    format!("        <clef{}>\n          <sign>{}</sign>\n          <line>{}</line>\n        </clef>\n", nummer, zeichen, linie)
+    let oktave = match k.grund().1 { 0 => String::new(), o => format!("          <clef-octave-change>{}</clef-octave-change>\n", o) };
+    format!("        <clef{}>\n          <sign>{}</sign>\n          <line>{}</line>\n{}        </clef>\n", nummer, zeichen, linie, oktave)
 }
 
 /// Das Stück als MusicXML 4.0 (`score-partwise`, ein Teil, alle Stimmen
@@ -1237,24 +1312,33 @@ pub fn schreiben(st: &Stueck) -> String {
         let name = if ins.name.name.is_empty() { OHNE_NAMEN } else { &ins.name.name };
         x.push_str(&format!("    <score-part id=\"P{}\">\n      <part-name>{}</part-name>\n", i + 1, xml_text(name)));
         if !ins.name.kurz.is_empty() { x.push_str(&format!("      <part-abbreviation>{}</part-abbreviation>\n", xml_text(&ins.name.kurz))); }
+        let trommeln: std::collections::BTreeSet<u8> = st.stimmen.iter().take(ins.systeme.end * MAX_STIMMEN).skip(ins.systeme.start * MAX_STIMMEN).flatten()
+            .flat_map(|e| e.koepfe.iter().chain(e.vorschlaege.iter().flat_map(|v| v.koepfe.iter()))).map(|k| k.ton.trommel).filter(|&t| t > 0).collect();
+        for t in &trommeln {
+            x.push_str(&format!("      <score-instrument id=\"P{}-I{}\">\n        <instrument-name>{}</instrument-name>\n      </score-instrument>\n", i + 1, t, trommel::name(*t)));
+        }
+        for t in &trommeln {
+            x.push_str(&format!("      <midi-instrument id=\"P{}-I{}\">\n        <midi-channel>10</midi-channel>\n        <midi-unpitched>{}</midi-unpitched>\n      </midi-instrument>\n", i + 1, t, *t as u32 + 1));
+        }
         x.push_str("    </score-part>\n");
     }
     x.push_str("  </part-list>\n");
     for i in 0..instrumente.len() {
         x.push_str(&format!("  <part id=\"P{}\">\n", i + 1));
-        if let Ok(teil) = st.auszug(i) { teil_schreiben(&mut x, &teil); }
+        if let Ok(teil) = st.einzelstimme(i).or_else(|_| st.auszug(i)) { teil_schreiben(&mut x, &teil, i + 1); }
         x.push_str("  </part>\n");
     }
     x.push_str("</score-partwise>\n");
     x
 }
 
-/// Die Takte eines Instruments.
-fn teil_schreiben(x: &mut String, st: &Stueck) {
+/// Die Takte eines Instruments, des `nr`-ten Teils (ab 1).
+fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
     let mut teile = satz::teile(st);
     satz::vorzeichen(st, &mut teile);
     let takte = st.takte_bis(st.laenge());
     let klammern = st.klammern(&takte);
+    let mehrtakt = satz::mehrtaktpausen(st, &teile, &takte);
     let systeme = st.systeme();
     let grenze = |p: i64| st.grenzen.get(&p).cloned().unwrap_or_default();
     let schl_hier = |p: i64| st.schluessel_wechsel.iter().filter(move |(&(_, q), _)| q == p).map(|(&(s, _), &k)| (s, k));
@@ -1286,6 +1370,12 @@ fn teil_schreiben(x: &mut String, st: &Stueck) {
                 PPQ, st.tonart, st.zaehler, st.nenner));
             if systeme > 1 { x.push_str(&format!("        <staves>{}</staves>\n", systeme)); }
             for (s, &sl) in st.schluessel.iter().enumerate() { x.push_str(&clef_xml(s, sl, systeme)); }
+            if let Some(&n) = st.versatz.get(&0).filter(|_| st.geschrieben) {
+                // die Stufen zu den Halbtönen, Oktaven für sich
+                let stufen = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6][(n.abs() % 12) as usize] * n.signum();
+                let oktave = if n.abs() >= 12 { format!("          <octave-change>{}</octave-change>\n", n / 12) } else { String::new() };
+                x.push_str(&format!("        <transpose>\n          <diatonic>{}</diatonic>\n          <chromatic>{}</chromatic>\n{}        </transpose>\n", stufen, n % 12, oktave));
+            }
             x.push_str("      </attributes>\n");
             x.push_str(&format!(concat!(
                 "      <direction placement=\"above\">\n        <direction-type>\n          <metronome>\n",
@@ -1299,6 +1389,9 @@ fn teil_schreiben(x: &mut String, st: &Stueck) {
             }
             for (s, k) in schl_hier(takt.start) { x.push_str(&clef_xml(s, k, systeme)); }
             x.push_str("      </attributes>\n");
+        }
+        if let Some(p) = mehrtakt.iter().find(|p| p.start == m) {
+            x.push_str(&format!("      <attributes>\n        <measure-style>\n          <multiple-rest>{}</multiple-rest>\n        </measure-style>\n      </attributes>\n", p.len()));
         }
         // Segno und Coda über dem Anfang des Takts.
         if let Some(t) = &ga.probe {
@@ -1350,7 +1443,7 @@ fn teil_schreiben(x: &mut String, st: &Stueck) {
                 let t = &teile[k];
                 let vorher = j.checked_sub(1).map(|i| &teile[im_takt[i]]);
                 let nachher = im_takt.get(j + 1).map(|&i| &teile[i]);
-                note_schreiben(x, t, v + 1, system, vorher, nachher, &mut legato[v], &mut lied[v]);
+                note_schreiben(x, t, nr, v + 1, system, vorher, nachher, &mut legato[v], &mut lied[v]);
             }
         }
         x.push_str(&am_ende);
@@ -1797,5 +1890,48 @@ mod tests {
         let s = stueck("c4/1 | d/1 | fine e/1 | dc");
         let z = lesen(&schreiben(&s), 0).unwrap();
         assert!(z.anweisungen.is_empty(), "{:?}", z.anweisungen);
+    }
+
+    #[test]
+    fn schluessel_und_schlagzeug_ueber_musicxml() {
+        let s = stueck("clef=tenor c4/1 | clef=treble8vb c4/1 | clef=bass8vb c3/1 | clef=treble8va c5/1 |");
+        let x = schreiben(&s);
+        assert_eq!((x.matches("<line>4</line>").count(), x.matches("<clef-octave-change>-1<").count(), x.matches("<clef-octave-change>1<").count()), (2, 2, 1));
+        assert_eq!(lesen(&x, 0).unwrap().text(), s.text());
+        // Schlagzeug: Lage, Kopf und Instrument
+        let s = stueck("clef=percussion <bd hh>/4 sn/8 hho x75/4 rdb/4~ | rdb/1 |");
+        let x = schreiben(&s);
+        assert!(!x.contains("<pitch>"));
+        assert!(x.contains("<instrument id=\"P1-I42\"/>") && x.contains("<midi-unpitched>43</midi-unpitched>"), "{}", x);
+        assert!(x.contains("<notehead>circle-x</notehead>"));
+        let z = lesen(&x, 0).unwrap();
+        assert_eq!(z.text(), s.text());
+        assert_eq!(z.ereignisse(), s.ereignisse());
+        // Ohne Instrument gilt, was an der Lage mit diesem Kopf steht.
+        let ohne: String = x.lines().filter(|l| !l.contains("<instrument id")).collect::<Vec<_>>().join("\n");
+        assert_eq!(lesen(&ohne, 0).unwrap().text(), s.text().replace("x75", "ss"));
+    }
+
+    #[test]
+    fn mehrtaktpausen_ueber_musicxml() {
+        let s = stueck("multirest=on c5/1 | R | R | R | d/1 |");
+        let x = schreiben(&s);
+        assert_eq!(x.matches("<multiple-rest>3</multiple-rest>").count(), 1);
+        let z = lesen(&x, 0).unwrap();
+        assert_eq!(z.text(), s.text());
+        assert!(s.text().contains(" multirest=on"));
+        assert!(z.mehrtaktpausen && !lesen(&schreiben(&stueck("R | R |")), 0).unwrap().mehrtaktpausen);
+    }
+
+    #[test]
+    fn alle_verzierungen_ueber_musicxml() {
+        let s = stueck("c4/4-trem2 d-tr-up e-wedge-mordent f-prall-down | g/4-turn a-iturn b-trem1 c5-gliss | d/4-breath e-caesura f/2-trem3 |");
+        let x = schreiben(&s);
+        assert!(x.contains("<tremolo type=\"single\">3</tremolo>") && x.contains("<slide type=\"stop\" number=\"1\"/>"), "{}", x);
+        assert_eq!(lesen(&x, 0).unwrap().stimmen, s.stimmen);
+        assert!(!schreiben(&stueck("c4/2-gliss r |")).contains("<slide"));
+        // Das Wort „start" eines Tremolos zwischen zwei Noten ist keins an der Note.
+        let z = lesen(&x.replace("type=\"single\">3", "type=\"start\">3"), 0).unwrap();
+        assert_eq!(z.stimmen[0].last().unwrap().artikel, 0);
     }
 }

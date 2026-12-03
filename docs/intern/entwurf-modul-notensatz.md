@@ -482,4 +482,18 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
    - Das Beispiel plante alle Töne auf einmal; ab ein paar hundert bricht
      `AUDIO_PLAY_AT` ab („zu viele gleichzeitige Klaenge“). Es plant jetzt
      zwei Sekunden voraus.
-   Offen: Mehrtaktpausen im Auszug, Tenorschlüssel, Schlagzeugnoten.
+6. **gebaut**: Tenorschlüssel und oktavierte Schlüssel, Schlagzeug,
+   Mehrtaktpausen, Verzierungen, Tremolo, Glissando und Atemzeichen,
+   transponierende Instrumente, das Notenblatt als PDF. Funde:
+   - Ein Schlagzeugton ist ein Ton mit `trommel`: Stufe und Oktave sagen nur,
+     wo er steht. Was mit Vorzeichen, Tonart und Transponieren rechnet, lässt
+     ihn aus.
+   - Eine Mehrtaktpause ist für den Satz EIN Takt; im Modell bleibt jeder
+     Takt, wie er ist -- Spielkopf, Auswahl und Ereignisse merken nichts.
+   - Das Pedal hielt in einer Partitur die Töne aller Instrumente.
+   - Die Partitur steht klingend, weil eine Tonart für alle gilt; wer nur um
+     Oktaven versetzt ist (Gitarre, Kontrabass), steht auch dort wie gelesen.
+   - Ein PDF nimmt die Zeichen als Umrisse (`SCORE_GLYPH_OUTLINE`): beim
+     Drucken unter Windows ersetzt GDI eine geladene Schrift durch Arial.
+   Offen: Tremolo zwischen zwei Noten, Tabulatur, Generalbass, eine eigene
+   Tonart je Instrument in einer geschriebenen Partitur.

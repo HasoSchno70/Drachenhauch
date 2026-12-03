@@ -37,6 +37,8 @@ impl Stueck {
         let r = ins.systeme.clone();
         let mut st = Stueck::neu();
         (st.zaehler, st.nenner, st.tonart, st.tempo, st.taktzahlen) = (self.zaehler, self.nenner, self.tonart, self.tempo, self.taktzahlen);
+        (st.mehrtaktpausen, st.geschrieben) = (self.mehrtaktpausen, self.geschrieben);
+        if self.versatz_von(ins) != 0 { st.versatz.insert(0, self.versatz_von(ins)); }
         (st.grenzen, st.angaben, st.gruppen) = (self.grenzen.clone(), self.angaben.clone(), self.gruppen);
         st.schluessel = self.schluessel[r.clone()].to_vec();
         for (&(s, p), &k) in &self.schluessel_wechsel {
@@ -65,6 +67,27 @@ impl Stueck {
         Ok(st)
     }
 
+    /// Um wie viele Halbtöne ein Instrument anders klingt, als der Spieler liest.
+    pub fn versatz_von(&self, i: &Instrument) -> i32 { self.versatz.range(i.systeme.clone()).next().map(|(_, &n)| n).unwrap_or(0) }
+
+    /// Um wie viele Halbtöne es anders klingt, als es hier steht: eine
+    /// Partitur steht klingend, nur wer um Oktaven versetzt ist (Gitarre,
+    /// Kontrabass), steht immer, wie er liest.
+    pub fn klingt(&self, i: &Instrument) -> i32 {
+        let n = self.versatz_von(i);
+        if self.geschrieben || n % 12 == 0 { n } else { 0 }
+    }
+
+    /// Ein Instrument als Stimme für seinen Spieler: wie er sie liest.
+    pub fn einzelstimme(&self, i: usize) -> Ergebnis<Stueck> {
+        let mut st = self.auszug(i)?;
+        let ins = &st.instrumente()[0];
+        let n = st.versatz_von(ins) - st.klingt(ins);
+        if n != 0 { st.transponieren(-n as i64)?; }
+        st.geschrieben = !st.versatz.is_empty();
+        Ok(st)
+    }
+
     /// Ein Stück als weiteres Instrument unter dieses setzen. Takte, Tempo
     /// und Angaben bleiben die von hier; was dort an einer Grenze steht, an
     /// der hier nichts ist, kommt dazu.
@@ -88,6 +111,7 @@ impl Stueck {
             self.stimmen.push(v);
         }
         self.gruppen += b.gruppen;
+        for (s, n) in b.versatz { self.versatz.insert(s + s0, n); }
         for (p, g) in b.grenzen { self.grenzen.entry(p).or_insert(g); }
         self.namen.insert(s0, name);
         Ok(())
@@ -212,5 +236,46 @@ mod tests {
         assert!(senkrecht.iter().any(|h| (*h - 4.0).abs() < 1e-9));
         assert!(senkrecht.iter().any(|h| *h > 10.0 && *h < ganz - 8.0));
         assert!(!senkrecht.iter().any(|h| (*h - ganz).abs() < 1e-9));
+    }
+
+    #[test]
+    fn pedal_haelt_nur_sein_instrument() {
+        let s = neu("part=\"Floete\" c5/4 d e f staff=2 part=\"Klavier\" ped c4/4 d e f");
+        let dauer = |v: f64| s.ereignisse().iter().find(|e| e[4] == v).unwrap()[1];
+        assert_eq!((dauer(0.0), dauer(4.0)), (1.0, 4.0));
+    }
+
+    #[test]
+    fn transponierende_instrumente() {
+        let toene = |s: &Stueck| s.ereignisse().iter().map(|e| e[2] as i32).collect::<Vec<_>>();
+        let s = neu("part=\"Floete\" c5/4 d e f | staff=2 part=\"Klarinette\" transpose=-2 c4/4 d e f | staff=3 part=\"Gitarre\" transpose=-12 c4/4 d e f |");
+        assert_eq!(neu(&s.text()).text(), s.text());
+        // Die Partitur steht klingend, die Gitarre eine Oktave hoeher notiert.
+        assert_eq!(toene(&s)[..3], [72, 60, 48]);
+        // Der Auszug steht, wie der Spieler liest -- und klingt gleich.
+        let k = s.einzelstimme(1).unwrap();
+        assert_eq!((k.tonart, k.stimmen[0][0].koepfe[0].ton.midi(), k.geschrieben), (2, 62, true));
+        assert_eq!(toene(&k), vec![60, 62, 64, 65]);
+        assert_eq!(neu(&k.text()).text(), k.text());
+        assert!(k.text().contains(" written=on") && k.text().contains(" transpose=-2"), "{}", k.text());
+        // ... auch noch einmal ausgezogen
+        assert_eq!(k.einzelstimme(0).unwrap().text(), k.text());
+        let g = s.einzelstimme(2).unwrap();
+        assert_eq!((g.tonart, g.stimmen[0][0].koepfe[0].ton.midi(), toene(&g)[0]), (0, 60, 48));
+        assert!(!s.einzelstimme(0).unwrap().geschrieben);
+        // In MusicXML steht jede Stimme geschrieben, gelesen wieder klingend.
+        let x = musicxml::schreiben(&s);
+        assert!(x.contains("<diatonic>-1</diatonic>\n          <chromatic>-2</chromatic>\n        </transpose>"), "{}", x);
+        assert!(x.contains("<octave-change>-1</octave-change>\n        </transpose>") && x.contains("<fifths>2</fifths>"));
+        let z = musicxml::alle_lesen(&x).unwrap();
+        assert_eq!(z.text(), s.text());
+        // Eine einzelne bleibt geschrieben.
+        assert_eq!(musicxml::alle_lesen(&musicxml::schreiben(&k)).unwrap().text(), k.text());
+        // Bassklarinette: Oktave und Ton
+        let b = neu("part=\"B\" transpose=-14 c3/1 |");
+        assert!(musicxml::schreiben(&b).contains("<chromatic>-2</chromatic>\n          <octave-change>-1</octave-change>"));
+        assert_eq!(b.einzelstimme(0).unwrap().stimmen[0][0].koepfe[0].ton.midi(), 62);
+        let mut f = Stueck::neu();
+        assert!(f.lesen("transpose=40").unwrap_err().contains("-36 bis 36"));
     }
 }

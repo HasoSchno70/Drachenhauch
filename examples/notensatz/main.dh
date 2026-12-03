@@ -19,8 +19,8 @@
 '      Linux:   .../libscore.so     macOS: .../libscore.dylib
 '
 '  Bedienung: Leertaste spielt bzw. haelt an, M schreibt stueck.mid
-'  (Modul midi), X schreibt stueck.musicxml (fuer MuseScore & Co.), ESC
-'  beendet. Ein Klick waehlt eine Note, Pfeil hoch/runter stimmt sie um
+'  (Modul midi), X schreibt stueck.musicxml (fuer MuseScore & Co.), P ein
+'  Notenblatt stueck.pdf, ESC beendet. Ein Klick waehlt eine Note, Pfeil hoch/runter stimmt sie um
 '  einen Halbton um (SCORE_NOTE_AT, SCORE_NOTE_SET_PITCHES), rechts/links
 '  macht sie doppelt bzw. halb so lang, Entf loescht sie. T setzt das ganze
 '  Stueck einen Halbton hoeher, Umschalt+T tiefer (SCORE_TRANSPOSE). Das
@@ -33,6 +33,7 @@
 ' ============================================================
 IMPORT "score"
 IMPORT "audio"
+IMPORT "pdf"
 IMPORT "midi" OPTIONAL
 
 CONST SP = 11                   ' Pixel je Linienabstand
@@ -87,7 +88,7 @@ FOR i = 0 TO LEN(glyphen) - 1 STEP 5
 NEXT
 ' Was ein anderes Stueck noch brauchen koennte (Pausen, Vorzeichen, Dynamik).
 DIM c AS INTEGER
-FOR EACH c IN [&H1D13B, &H1D13C, &H1D13D, &H1D13E, &H1D13F, &H1D140, &H1D141, &H266F, &H266D, &H266E, &H1D12A, &H1D12B, &H1D18F, &H1D190, &H1D191, &H1D121, &H1D122, &H1D157, &H1D15D, &H1D17C, &H1D17B, &H1D17D, &H1D110, &H1D111]
+FOR EACH c IN [&H1D13B, &H1D13C, &H1D13D, &H1D13E, &H1D13F, &H1D140, &H1D141, &H266F, &H266D, &H266E, &H1D12A, &H1D12B, &H1D18F, &H1D190, &H1D191, &H1D121, &H1D122, &H1D157, &H1D15D, &H1D17C, &H1D17B, &H1D17D, &H1D110, &H1D111, &H1D143, &H1D145, &H1D1BA]
     IF INSTR(zeichen, CHR$(c)) < 0 THEN zeichen = zeichen + CHR$(c)
 NEXT
 DIM noten AS INTEGER = LOADFONT("noten", 160, zeichen)
@@ -157,6 +158,26 @@ SUB anhalten()
     WEND
 END SUB
 
+' Spielt eine Stimme Schlagzeug? Je System vier Stimmen, der Schluessel sagt es.
+FUNCTION schlagzeug(stimme AS FLOAT) AS BOOLEAN
+    RETURN SCORE_STAFF_CLEF$(stueck, INT(stimme) \ 4 + 1) = "percussion"
+END FUNCTION
+
+' Ein Schlag: Trommeln als kurzer, fallender Ton, Becken als Rauschen.
+FUNCTION trommel(nr AS INTEGER) AS INTEGER
+    SELECT CASE nr
+        CASE 35, 36
+            RETURN AUDIO_NOTE("sine", 110, 120, 1, 120, 0.0, 30, 1.0, 0, 0, 0, -18)
+        CASE 41, 43, 45, 47, 48, 50
+            RETURN AUDIO_NOTE("sine", 90 + (nr - 41) * 14, 180, 1, 180, 0.0, 30, 0.9, 0, 0, 0, -6)
+        CASE 46, 49, 51, 53, 57
+            RETURN AUDIO_NOTE("noise", 9000, 500, 1, 450, 0.0, 60, 0.3)
+        CASE 37, 38, 39, 40
+            RETURN AUDIO_NOTE("noise", 4000, 150, 1, 140, 0.0, 30, 0.6)
+    END SELECT
+    RETURN AUDIO_NOTE("noise", 9000, 50, 1, 45, 0.0, 10, 0.3)
+END FUNCTION
+
 ' Die Toene der naechsten zwei Sekunden planen -- nicht alle auf einmal:
 ' mehr als ein paar hundert wartende Klaenge nimmt die Tonausgabe nicht.
 SUB planen(jetzt AS FLOAT)
@@ -165,8 +186,12 @@ SUB planen(jetzt AS FLOAT)
         DIM t AS FLOAT = SCORE_SECONDS(stueck, schlag)
         IF t > jetzt + 2 THEN RETURN
         DIM ms AS INTEGER = MAX(30, INT((SCORE_SECONDS(stueck, schlag + ereignisse[geplant + 1]) - t) * 1000))
-        DIM frequenz AS FLOAT = 440.0 * POW(2.0, (ereignisse[geplant + 2] - 69) / 12.0)
-        DIM klang AS INTEGER = AUDIO_NOTE("triangle", frequenz, ms, 4, 250, 0.5, 120, 0.6)
+        DIM klang AS INTEGER
+        IF schlagzeug(ereignisse[geplant + 4]) THEN
+            klang = trommel(INT(ereignisse[geplant + 2]))
+        ELSE
+            klang = AUDIO_NOTE("triangle", 440.0 * POW(2.0, (ereignisse[geplant + 2] - 69) / 12.0), ms, 4, 250, 0.5, 120, 0.6)
+        END IF
         AUDIO_PLAY_AT(klang, uhr, INT(ROUND(t * TICKS)), ereignisse[geplant + 3] / 127.0)
         ARRAY_PUSH(klaenge, klang)
         geplant = geplant + 5
@@ -196,11 +221,90 @@ SUB midiSchreiben()
     NEXT
     DIM e AS ARRAY OF FLOAT = SCORE_EVENTS(stueck)
     FOR k = 0 TO LEN(e) - 1 STEP 5
-        MIDI_FILE_ADD_NOTE(mf, 0, 1, INT(e[k + 2]), INT(e[k + 3]), e[k], e[k + 1])
+        ' (Schlagzeug steht in MIDI auf Kanal 10)
+        MIDI_FILE_ADD_NOTE(mf, 0, IIF(schlagzeug(e[k + 4]), 10, 1), INT(e[k + 2]), INT(e[k + 3]), e[k], e[k + 1])
     NEXT
     MIDI_FILE_SAVE(mf, "stueck.mid")
     MIDI_FILE_FREE(mf)
     PRINT "stueck.mid: "; LEN(e) \ 5; " Noten"
+END SUB
+
+' ---- Als PDF: A4 mit 15 mm Rand, ein Linienabstand RAUM Millimeter. Die
+' Musikzeichen kommen als Umrisse (SCORE_GLYPH_OUTLINE), darum braucht das
+' Blatt keine Notenschrift und druckt sich ueberall gleich.
+CONST RAUM = 1.75
+CONST PDFRAND = 15
+
+' Der Umriss eines Zeichens, ab (x, y) mit der Groesse g.
+SUB pdfZeichen(p AS PDF, code AS INTEGER, x AS FLOAT, y AS FLOAT, g AS FLOAT)
+    DIM u AS ARRAY OF FLOAT = SCORE_GLYPH_OUTLINE(code)
+    DIM xs AS ARRAY OF FLOAT
+    DIM ys AS ARRAY OF FLOAT
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(u) - 1 STEP 2
+        ARRAY_PUSH(xs, x + u[k] * g)
+        ARRAY_PUSH(ys, y + u[k + 1] * g)
+    NEXT
+    PDF_POLYGON_FILL(p, xs, ys)
+END SUB
+
+' Ein Text mit der Grundlinie bei y, `mm` gross; `links` sagt, welcher Teil
+' von ihm links von x liegt. (PDF_TEXT zaehlt ab einer Schriftgroesse darueber.)
+SUB pdfText(p AS PDF, schrift AS STRING, t AS STRING, x AS FLOAT, y AS FLOAT, mm AS FLOAT, links AS FLOAT)
+    PDF_SET_FONT(p, schrift, mm * 72 / 25.4)
+    PDF_TEXT(p, x - PDF_TEXT_WIDTH(p, t) * links, y - mm, t)
+END SUB
+
+SUB pdfSchreiben()
+    DIM p AS PDF = PDF_NEW("a4")
+    DIM seite AS FLOAT = (PDF_PAGE_HEIGHT(p) - 2 * PDFRAND) / RAUM
+    SCORE_LAYOUT(stueck, (PDF_PAGE_WIDTH(p) - 2 * PDFRAND) / RAUM, seite)
+    DIM g AS ARRAY OF FLOAT = SCORE_GLYPHS(stueck)
+    DIM w AS ARRAY OF STRING = SCORE_WORDS(stueck)
+    DIM l AS ARRAY OF FLOAT = SCORE_LINES(stueck)
+    DIM d AS ARRAY OF FLOAT = SCORE_SHAPES(stueck)
+    DIM nr AS INTEGER
+    DIM k AS INTEGER
+    FOR nr = 0 TO SCORE_PAGE_COUNT(stueck) - 1
+        IF nr > 0 THEN PDF_PAGE(p)
+        ' Was auf dieser Seite steht, liegt zwischen nr * seite und der naechsten.
+        DIM oben AS FLOAT = nr * seite
+        FOR k = 0 TO LEN(l) - 1 STEP 5
+            IF INT(l[k + 1] / seite) = nr THEN
+                PDF_LINE_WIDTH(p, l[k + 4] * RAUM)
+                PDF_LINE(p, PDFRAND + l[k] * RAUM, PDFRAND + (l[k + 1] - oben) * RAUM, PDFRAND + l[k + 2] * RAUM, PDFRAND + (l[k + 3] - oben) * RAUM)
+            END IF
+        NEXT
+        FOR k = 0 TO LEN(d) - 1 STEP 6
+            IF INT(d[k + 1] / seite) = nr THEN
+                PDF_POLYGON_FILL(p, [PDFRAND + d[k] * RAUM, PDFRAND + d[k + 2] * RAUM, PDFRAND + d[k + 4] * RAUM], _
+                    [PDFRAND + (d[k + 1] - oben) * RAUM, PDFRAND + (d[k + 3] - oben) * RAUM, PDFRAND + (d[k + 5] - oben) * RAUM])
+            END IF
+        NEXT
+        FOR k = 0 TO LEN(g) - 1 STEP 5
+            DIM x AS FLOAT = PDFRAND + g[k + 1] * RAUM
+            DIM y AS FLOAT = PDFRAND + (g[k + 2] - oben) * RAUM
+            DIM h AS FLOAT = g[k + 3] * RAUM
+            ' (ein Musikzeichen nennt den Punkt, an den TEXT es setzt: seine
+            ' Grundlinie liegt gut drei Viertel seiner Groesse darunter)
+            IF INT((g[k + 2] + IIF(g[k + 4] = 0, g[k + 3] * 0.777, 0.0)) / seite) = nr THEN
+                IF g[k + 4] = 0 THEN
+                    pdfZeichen(p, INT(g[k]), x, y, h)
+                ELSEIF g[k + 4] = 1 THEN
+                    ' Ziffern, h hoch und mittig (DejaVu: 0.73 der Schriftgroesse)
+                    pdfText(p, "serif-fett", CHR$(INT(g[k])), x, y + h / 2, h / 0.73, 0.5)
+                ELSE
+                    ' (LOADFONT misst die ganze Zeile, das PDF nur das Geviert)
+                    pdfText(p, IIF(g[k + 4] = 5, "serif", "serif-fett-kursiv"), w[INT(g[k])], x, y, h / 1.164, _
+                        IIF(g[k + 4] = 2, 1.0, IIF(g[k + 4] = 4, 0.0, 0.5)))
+                END IF
+            END IF
+        NEXT
+    NEXT
+    PDF_SAVE(p, "stueck.pdf")
+    PRINT "stueck.pdf: "; PDF_PAGE_COUNT(p); " Seiten"
+    PDF_FREE(p)
+    setzen()
 END SUB
 
 ' ---- Eine Note waehlen und umstimmen: das Modul kennt die Lage jeder Note
@@ -255,6 +359,7 @@ WHILE NOT QUITREQUESTED()
         SCORE_SAVE(stueck, "stueck.musicxml")
         PRINT "stueck.musicxml"
     END IF
+    IF KEYHIT(KEY_P) THEN pdfSchreiben()
     IF SCREENWIDTH() <> gesetztFuer THEN setzen()
     gerollt = MAX(0, MIN(hoehe * SP + 120 - SCREENHEIGHT(), gerollt - MOUSE_WHEEL() * 60))
     DIM oy AS FLOAT = RAND + 20 - gerollt
@@ -295,6 +400,6 @@ WHILE NOT QUITREQUESTED()
             ", Dauer " + FORMAT$(SCORE_NOTE_BEATS(stueck, gewaehlt), "%.2f") + ", Toene " + JOIN$(SCORE_NOTE_PITCHES(stueck, gewaehlt), " ")
         TEXT(RAND, SCREENHEIGHT() - 54, wahlText, WAHL)
     END IF
-    TEXT(RAND, SCREENHEIGHT() - 30, IIF(spielt, "Leertaste: anhalten", "Leertaste: spielen") + "   Klick: Note waehlen, Pfeile/Entf: aendern   T: transponieren   M: stueck.mid   X: stueck.musicxml   ESC: Ende", &H606060)
+    TEXT(RAND, SCREENHEIGHT() - 30, IIF(spielt, "Leertaste: anhalten", "Leertaste: spielen") + "   Klick: Note waehlen, Pfeile/Entf: aendern   T: transponieren   M: stueck.mid   X: stueck.musicxml   P: stueck.pdf   ESC: Ende", &H606060)
     FLIP()
 WEND
