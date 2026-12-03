@@ -1219,3 +1219,85 @@ time=4/4 key=F clef=treble tempo=120
 "Dm" f4/4( e4/4 d4/4) c4/4 | bb3/1 |
 time=4/4 key=F clef=treble tempo=120
 "Dm" <c4 e4>/4 f4/4( d4/4) c4/8 r/8 | bb3/1 |
+
+=== schlagzeug auszug verzierungen und umrisse
+' Stufe 6: Schlagzeug (Schluessel, Ereignisse, eingesetzter Ton), der Auszug
+' einer Klarinette (geschrieben in D, klingend in C, mit Mehrtaktpause),
+' Verzierungen ausgeschrieben, der Umriss eines Zeichens im Kasten des Satzes.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+FUNCTION toene$(s AS SCORE) AS STRING
+    DIM e AS ARRAY OF FLOAT = SCORE_EVENTS(s)
+    DIM t AS ARRAY OF STRING = []
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(e) - 1 STEP 5
+        ARRAY_PUSH(t, STR$(INT(e[i + 2])))
+    NEXT
+    RETURN JOIN$(t, " ")
+END FUNCTION
+
+DIM s AS SCORE = SCORE_NEW("clef=percussion <bd hh>/4 sn hho x75 | staff=2 clef=tenor c4/1 |")
+PRINT SCORE_STAFF_CLEF$(s, 1); " "; SCORE_STAFF_CLEF$(s, 2); " "; toene$(s)
+SCORE_NOTE_SET_PITCHES(s, 1, [42, 38])
+PRINT REPLACE$(SCORE_TEXT$(s), CHR$(10), " / ")
+TRY
+    PRINT SCORE_STAFF_CLEF$(s, 3)
+CATCH e
+    PRINT e
+END TRY
+
+DIM p AS SCORE = SCORE_NEW("part=""Floete"" c5/1 | d/1 | e/1 | f/1 | staff=2 part=""Klarinette"" transpose=-2 R | R | R | c4/1 |")
+DIM k AS SCORE = SCORE_PART_EXTRACT(p, 1)
+PRINT REPLACE$(SCORE_TEXT$(k), CHR$(10), " / ")
+PRINT toene$(k); " geschrieben "; SCORE_NOTE_PITCHES(k, SCORE_COUNT(k) - 1)[0]
+SCORE_LAYOUT(k, 60)
+DIM g AS ARRAY OF FLOAT = SCORE_GLYPHS(k)
+DIM i AS INTEGER
+FOR i = 0 TO LEN(g) - 1 STEP 5
+    IF g[i + 4] = 1 AND g[i] = ASC("3") THEN PRINT "Mehrtaktpause 3"
+NEXT
+
+PRINT toene$(SCORE_NEW("c5/4-mordent d-turn e/8-trem1 r a/4-tr"))
+
+' Der Kopf einer Viertel: im Satz und als Umriss an derselben Stelle.
+DIM n AS SCORE = SCORE_NEW("b4/4")
+SCORE_LAYOUT(n, 60)
+g = SCORE_GLYPHS(n)
+DIM r AS ARRAY OF FLOAT = SCORE_NOTE_RECT(n, 0)
+FOR i = 0 TO LEN(g) - 1 STEP 5
+    IF INT(g[i]) = &H1D158 THEN
+        DIM u AS ARRAY OF FLOAT = SCORE_GLYPH_OUTLINE(&H1D158)
+        DIM links AS FLOAT = 1000
+        DIM j AS INTEGER
+        FOR j = 0 TO LEN(u) - 1 STEP 2
+            links = MIN(links, g[i + 1] + u[j] * g[i + 3])
+        NEXT
+        PRINT "Umriss "; ABS(links - r[0]) < 0.3
+    END IF
+NEXT
+TRY
+    SCORE_GLYPH_OUTLINE(-1)
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+percussion tenor 36 42 60 38 46 75
+time=4/4 key=C clef=percussion tempo=120 / <bd hh>/4 <sn hh>/4 hho/4 x75/4 | / staff=2 clef=tenor / c4/1 | / 
+SCORE_STAFF_CLEF$: System 3 -- erwartet 1 bis 2
+time=4/4 key=D clef=treble tempo=120 written=on multirest=on part="Klarinette" transpose=-2 / r/1 | r/1 | r/1 | d4/1 | / 
+60 geschrieben 62
+Mehrtaktpause 3
+72 71 72 76 74 72 74 76 76 81 83 81 83 81 83 81
+Umriss TRUE
+SCORE_GLYPH_OUTLINE: Zeichen -1 gibt es in Noto Music nicht

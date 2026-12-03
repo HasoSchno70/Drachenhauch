@@ -18,10 +18,8 @@ drachenhauch_modul = { path = "../../drachenhauch_modul" }
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 # das kleine Rust-Deflate (miniz), nicht zopfli/zlib-rs aus `deflate`
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
-
-[dev-dependencies]
-# Nur fuer den Test, der die Tafel der Zeichen mit Noto Music vergleicht.
-ttf-parser = "0.25"
+# die Umrisse der Zeichen aus Noto Music (SCORE_GLYPH_OUTLINE)
+ttf-parser = { version = "0.25", default-features = false, features = ["std"] }
 
 [profile.release]
 opt-level = 3
