@@ -993,3 +993,41 @@ USERPROFILE={fall}
 HOME={fall}
 --- inhalt _programm/score.log
 moeglich FALSE
+
+=== das gesetzte fenster uebernimmt staccato, fingersatz und boegen
+' gesetzt.dh allein mit einer Datei des Notenblatts: die erste Spur ist leer
+' und bekommt kein System (die Zeichen der zweiten gehoeren also ins erste),
+' ein Akkord ist einmal staccato und hat seine Finger von unten, ein Bogen
+' ins Leere und einer zwischen zwei Stimmen entfallen.
+--- programm ../../../examples/notensatz/gesetzt.dh nach SETFPS(30)
+--- einschub nach SETFPS(30)
+PRINT REPLACE$(SCORE_TEXT$(stueck), !"\n", " / ")
+--- vorher
+IMPORT "helfer.dh"
+MKDIR("pakete")
+MKDIR(PATHJOIN("pakete", "score"))
+cargoBauen(SCORE_QUELLE, "score", PATHJOIN(CWD$(), "pakete", "score"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- datei lied.json
+{"format": "dhscore-song", "bpm": 90, "time_sig": [4, 4], "tracks": [
+ {"clef": "treble", "notes": []},
+ {"clef": "treble", "slurs": [[1, 3], [0, 9], [4, 5]], "notes": [
+  {"start": 0, "dur": 1, "pitch": 72, "fingering": 1, "staccato": true},
+  {"start": 1, "dur": 1, "pitch": 74, "fingering": 2},
+  {"start": 2, "dur": 1, "pitch": 76},
+  {"start": 3, "dur": 1, "pitch": 79},
+  {"start": 4, "dur": 4, "pitch": 79},
+  {"start": 5, "dur": 3, "pitch": 64, "fingering": 1}]},
+ {"clef": "bass", "slurs": [[4, 6]], "notes": [
+  {"start": 4, "dur": 2, "pitch": 55, "fingering": 1, "staccato": true},
+  {"start": 4, "dur": 2, "pitch": 48, "fingering": 5, "staccato": true},
+  {"start": 6, "dur": 2, "pitch": 52}]}]}
+--- argumente
+lied.json
+--- umgebung
+DHRT_FRAMES=5
+--- enthaelt
+c5/4-.-1 d5/4-2( e5/4 g5/4) | g5/1 | / voice=2 / s/1 | r/4 e4/2.-1 | / staff=2 clef=bass / r/1 | <c3 g3>/2-.-5-1( e3/2) |

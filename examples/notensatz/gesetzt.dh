@@ -6,7 +6,8 @@
 '  Stueck gesetzt wie gedruckt: das Modul `score` macht aus den Noten
 '  (Beginn, Dauer, Ton, Spur) mit SCORE_FROM_NOTES Takte, Notenwerte,
 '  Balken, Pausen und Haltebogen ueber Taktstriche, je Spur ein System mit
-'  ihrem Schluessel (hoechstens vier), die Tonart erkannt.
+'  ihrem Schluessel (hoechstens vier), die Tonart erkannt. Staccato,
+'  Fingersatz und Bindeboegen des Notenblatts kommen an ihre Noten.
 '
 '  199 oeffnet es mit Ansicht > Gesetzt anzeigen (WINDOW_OPEN), wenn das
 '  Modul da ist (MODULE_AVAILABLE, vom Ordner dieses Programms aus), und
@@ -46,10 +47,49 @@ DIM hoehe AS FLOAT = 0
 DIM gesetztFuer AS INTEGER = -1
 DIM rollen AS FLOAT = 0
 
+' Staccato und Fingersatz (zeichen: System, Schlag und Ton -> "-." und "-3")
+' und die Bindeboegen (je drei Zahlen: System, von Schlag, bis Schlag) an das
+' gesetzte Stueck. Was der Satz nicht mehr an dieser Stelle hat, entfaellt,
+' ebenso ein Bogen zwischen zwei Stimmen.
+SUB zeichenSetzen(s AS SCORE, zeichen AS MAP OF STRING, boegen AS ARRAY OF FLOAT)
+    DIM anfang AS MAP OF INTEGER       ' System, Stimme, Schlag -> Element
+    DIM i, k, v AS INTEGER
+    FOR i = 0 TO SCORE_COUNT(s) - 1
+        DIM toene AS ARRAY OF INTEGER = SCORE_NOTE_PITCHES(s, i)
+        IF LEN(toene) = 0 THEN CONTINUE
+        DIM ort AS STRING = FORMAT$(SCORE_NOTE_START(s, i), "%.2f")
+        DIM system AS INTEGER = SCORE_NOTE_STAFF(s, i)
+        anfang[STR$(system) + "/" + STR$(SCORE_NOTE_VOICE(s, i)) + "/" + ort] = i
+        ' Ein Akkord ist einmal staccato, hat aber je Ton seinen Finger.
+        DIM punkt AS STRING = ""
+        DIM finger AS STRING = ""
+        FOR k = 0 TO LEN(toene) - 1
+            DIM z AS STRING = STR$(system) + "/" + ort + "/" + STR$(toene[k])
+            IF MAP_HAS(zeichen, z + ".") THEN punkt = "-."
+            IF MAP_HAS(zeichen, z + "f") THEN finger = finger + zeichen[z + "f"]
+        NEXT
+        IF punkt + finger <> "" THEN SCORE_NOTE_SET_MARKS(s, i, punkt + finger)
+    NEXT
+    FOR i = 0 TO LEN(boegen) - 1 STEP 3
+        FOR v = 1 TO 4
+            DIM vorn AS STRING = STR$(INT(boegen[i])) + "/" + STR$(v) + "/"
+            DIM a AS STRING = vorn + FORMAT$(boegen[i + 1], "%.2f")
+            DIM b AS STRING = vorn + FORMAT$(boegen[i + 2], "%.2f")
+            IF MAP_HAS(anfang, a) AND MAP_HAS(anfang, b) THEN
+                SCORE_ADD_SLUR(s, anfang[a], anfang[b])
+                EXIT FOR
+            END IF
+        NEXT
+    NEXT
+END SUB
+
 ' Aus dem JSON des Notenblatts ein Stueck: je Spur mit Noten ein System.
 FUNCTION stueckAus(doc AS JSON_HANDLE) AS SCORE
     DIM noten AS ARRAY OF FLOAT = []
     DIM schluessel AS ARRAY OF STRING = []
+    DIM zeichen AS MAP OF STRING
+    DIM boegen AS ARRAY OF FLOAT = []
+    DIM system AS INTEGER = 0
     DIM i, k AS INTEGER
     DIM spuren AS INTEGER = 0
     IF JSON_HAS(doc, "tracks") THEN spuren = JSON_LEN(doc, "tracks")
@@ -57,6 +97,8 @@ FUNCTION stueckAus(doc AS JSON_HANDLE) AS SCORE
         DIM p AS STRING = "tracks." + STR$(i) + "."
         IF NOT JSON_HAS(doc, p + "notes") THEN CONTINUE
         DIM vorher AS INTEGER = LEN(noten)
+        ' Das System der Spur, wenn sie Noten hat (ab der vierten: das vierte).
+        DIM hier AS INTEGER = MIN(system + 1, 4)
         FOR k = 0 TO JSON_LEN(doc, p + "notes") - 1
             DIM n AS STRING = p + "notes." + STR$(k) + "."
             IF NOT JSON_HAS(doc, n + "pitch") THEN CONTINUE
@@ -68,7 +110,21 @@ FUNCTION stueckAus(doc AS JSON_HANDLE) AS SCORE
             ARRAY_PUSH(noten, JSON_GET_FLOAT(doc, n + "pitch"))
             ARRAY_PUSH(noten, 80)
             ARRAY_PUSH(noten, i)
+            DIM z AS STRING = STR$(hier) + "/" + FORMAT$(JSON_GET_FLOAT(doc, n + "start"), "%.2f") + "/" + STR$(JSON_GET_INT(doc, n + "pitch"))
+            IF JSON_HAS(doc, n + "staccato") THEN
+                IF JSON_GET_BOOL(doc, n + "staccato") THEN zeichen[z + "."] = "-."
+            END IF
+            IF JSON_HAS(doc, n + "fingering") THEN zeichen[z + "f"] = "-" + STR$(JSON_GET_INT(doc, n + "fingering"))
         NEXT
+        IF LEN(noten) > vorher THEN system = hier
+        IF JSON_HAS(doc, p + "slurs") AND LEN(noten) > vorher THEN
+            FOR k = 0 TO JSON_LEN(doc, p + "slurs") - 1
+                DIM sl AS STRING = p + "slurs." + STR$(k) + "."
+                ARRAY_PUSH(boegen, hier)
+                ARRAY_PUSH(boegen, JSON_GET_FLOAT(doc, sl + "0"))
+                ARRAY_PUSH(boegen, JSON_GET_FLOAT(doc, sl + "1"))
+            NEXT
+        END IF
         ' Eine leere Spur bekommt kein System, also auch keinen Schluessel.
         IF LEN(noten) > vorher AND LEN(schluessel) < 4 THEN
             DIM c AS STRING = "treble"
@@ -86,6 +142,7 @@ FUNCTION stueckAus(doc AS JSON_HANDLE) AS SCORE
     DIM wahl AS STRING = "time=" + takt + " tempo=" + STR$(tempo) + " staves=tracks dynamics=off"
     IF LEN(schluessel) > 0 THEN wahl = wahl + " clefs=" + JOIN$(schluessel, ",")
     DIM s AS SCORE = SCORE_FROM_NOTES(noten, wahl)
+    zeichenSetzen(s, zeichen, boegen)
     IF titel <> "" THEN SCORE_SET_INFO(s, "title", titel)
     RETURN s
 END FUNCTION

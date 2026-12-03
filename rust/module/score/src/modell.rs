@@ -524,6 +524,59 @@ struct Zusatz {
     zu: u8,
 }
 
+/// Was hinter der Dauer steht, ab der Stelle `i` bis zum Ende des Worts.
+fn zusatz_lesen(w: &str, z: &[char], mut i: usize, zs: &mut Zusatz) -> Ergebnis<()> {
+    while i < z.len() {
+        match z[i] {
+            '~' => { zs.bogen = true; i += 1; }
+            '(' => { zs.auf += 1; i += 1; }
+            ')' => { zs.zu += 1; i += 1; }
+            '-' => {
+                if let Some(f) = z.get(i + 1).and_then(|c| c.to_digit(10)) {
+                    if f > 5 { return Err(format!("'{}': Finger {} -- erwartet 0 bis 5", w, f)); }
+                    zs.finger.push(f as u8);
+                    i += 2;
+                    continue;
+                }
+                let rest: String = z[i + 1..].iter().collect();
+                let Some((name, bit)) = ARTIKEL.iter().find(|(n, _)| rest.starts_with(n)) else {
+                    return Err(format!("'{}': unbekannte Artikulation '-{}' -- erwartet -. -- -> -^ -fermata -tr -arp oder einen Finger (-1)",
+                        w, rest.chars().next().map(String::from).unwrap_or_default()));
+                };
+                zs.artikel |= bit;
+                i += 1 + name.chars().count();
+            }
+            _ => {
+                if (z[0].to_ascii_lowercase() == 'r' || z[0] == 's') && i == 1 && z[i].is_ascii_digit() {
+                    return Err(format!("'{}': eine Pause hat keine Oktave", w));
+                }
+                return Err(format!("'{}': unerwartet '{}'", w, z[i..].iter().collect::<String>()));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Artikulation und Fingersatz, wie sie im Notentext hinter der Dauer
+/// stehen (`-.-1`).
+pub fn marken_lesen(text: &str) -> Ergebnis<(u8, Vec<u8>)> {
+    let z: Vec<char> = text.chars().filter(|c| !c.is_whitespace()).collect();
+    let mut zs = Zusatz::default();
+    zusatz_lesen(text, &z, 0, &mut zs)?;
+    if zs.bogen || zs.auf > 0 || zs.zu > 0 {
+        return Err(format!("'{}': hier stehen nur Artikulation und Fingersatz", text));
+    }
+    Ok((zs.artikel, zs.finger))
+}
+
+/// Dasselbe als Text.
+pub fn marken_text(e: &Element) -> String {
+    let mut t = String::new();
+    for (name, bit) in ARTIKEL { if e.artikel & bit != 0 { t.push('-'); t.push_str(name); } }
+    for f in &e.finger { t.push_str(&format!("-{}", f)); }
+    t
+}
+
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
@@ -1305,34 +1358,7 @@ impl Stueck {
             return Err(format!("'{}': so viele Punkte gehen nicht", w));
         }
         let mut zs = Zusatz { dauer: d, ..Default::default() };
-        while i < z.len() {
-            match z[i] {
-                '~' => { zs.bogen = true; i += 1; }
-                '(' => { zs.auf += 1; i += 1; }
-                ')' => { zs.zu += 1; i += 1; }
-                '-' => {
-                    if let Some(f) = z.get(i + 1).and_then(|c| c.to_digit(10)) {
-                        if f > 5 { return Err(format!("'{}': Finger {} -- erwartet 0 bis 5", w, f)); }
-                        zs.finger.push(f as u8);
-                        i += 2;
-                        continue;
-                    }
-                    let rest: String = z[i + 1..].iter().collect();
-                    let Some((name, bit)) = ARTIKEL.iter().find(|(n, _)| rest.starts_with(n)) else {
-                        return Err(format!("'{}': unbekannte Artikulation '-{}' -- erwartet -. -- -> -^ -fermata -tr -arp oder einen Finger (-1)",
-                            w, rest.chars().next().map(String::from).unwrap_or_default()));
-                    };
-                    zs.artikel |= bit;
-                    i += 1 + name.chars().count();
-                }
-                _ => {
-                    if (z[0].to_ascii_lowercase() == 'r' || z[0] == 's') && i == 1 && z[i].is_ascii_digit() {
-                        return Err(format!("'{}': eine Pause hat keine Oktave", w));
-                    }
-                    return Err(format!("'{}': unerwartet '{}'", w, z[i..].iter().collect::<String>()));
-                }
-            }
-        }
+        zusatz_lesen(w, z, i, &mut zs)?;
         Ok(zs)
     }
 
@@ -1576,10 +1602,7 @@ impl Stueck {
                     }
                 }
                 // Artikulation und Legato-Anfang am ersten Teil, das Ende am letzten.
-                if k == 0 {
-                    for (name, bit) in ARTIKEL { if e.artikel & bit != 0 { zeile.push('-'); zeile.push_str(name); } }
-                    for f in &e.finger { zeile.push_str(&format!("-{}", f)); }
-                }
+                if k == 0 { zeile.push_str(&marken_text(e)); }
                 if letztes { for _ in 0..e.legato_zu { zeile.push(')'); } }
                 if k == 0 { for _ in 0..e.legato_auf { zeile.push('('); } }
             }
@@ -1808,6 +1831,22 @@ impl Stueck {
             n -= s.len();
         }
         None
+    }
+
+    /// Ein Legatobogen vom Element `von` bis `bis` einer Stimme (Stellen in
+    /// ihr); ein überkreuzter wird in den anderen gelegt.
+    pub fn bogen_hinzu(&mut self, v: usize, von: usize, bis: usize) -> Ergebnis<()> {
+        let s = &mut self.stimmen[v];
+        if von >= bis { return Err("ein Bogen fuehrt von einer Note zu einer spaeteren".into()); }
+        if s[von].koepfe.is_empty() || s[bis].koepfe.is_empty() { return Err("ein Bogen beginnt und endet an einer Note, nicht an einer Pause".into()); }
+        let mut offen = 0u8;
+        for (i, e) in s.iter().enumerate() {
+            offen = offen.saturating_sub(e.legato_zu) + e.legato_auf;
+            if i >= von && i < bis && offen >= MAX_LEGATO { return Err(format!("mehr als {} Legatoboegen ineinander", MAX_LEGATO)); }
+        }
+        s[von].legato_auf += 1;
+        s[bis].legato_zu += 1;
+        Ok(())
     }
 
     /// Die Nummer des ersten Elements einer Stimme.
@@ -2490,5 +2529,30 @@ mod tests {
         assert_eq!(dauern("ped c4/4 d pedoff e f | r/1 |"), vec![2.0, 1.0, 1.0, 1.0]);
         assert_eq!(dauern("ped c4/4-. d c pedoff f | r/1 |"), vec![2.0, 2.0, 1.0, 1.0]);
         assert_eq!(dauern("c5/4 d r/2 | staff=2 ped r/2 pedoff r/2 |"), vec![2.0, 1.0]);
+    }
+
+    #[test]
+    fn marken_und_boegen_nachtragen() {
+        assert_eq!(marken_lesen("-.-1 -3-tr"), Ok((1 | TRILLER, vec![1, 3])));
+        assert_eq!(marken_lesen(""), Ok((0, vec![])));
+        for t in ["-.~", "-1(", "x", "-7"] { assert!(marken_lesen(t).is_err(), "{}", t); }
+        // Zurueck als Text, wie ihn der Notentext schreibt
+        let s = stueck("<c4 e>/4-.-tr-1-3 d r/2-fermata |");
+        assert_eq!(marken_text(&s.stimmen[0][0]), "-.-tr-1-3");
+        assert_eq!(marken_text(&s.stimmen[0][1]), "");
+
+        let mut s = stueck("c4/4 d e r | f/4 g a b |");
+        assert_eq!(s.bogen_hinzu(0, 0, 2), Ok(()));
+        // ein zweiter darum herum und einer dahinter
+        assert_eq!(s.bogen_hinzu(0, 0, 4), Ok(()));
+        assert_eq!(s.bogen_hinzu(0, 4, 5), Ok(()));
+        assert_eq!(s.text(), stueck("c4/4(( d e) r | f/4)( g) a b |").text());
+        assert!(s.bogen_hinzu(0, 2, 2).is_err());
+        assert!(s.bogen_hinzu(0, 2, 1).is_err());
+        assert!(s.bogen_hinzu(0, 2, 3).unwrap_err().contains("Pause"));
+        // nicht mehr als vier ineinander, auch wenn der neue frueher beginnt
+        let mut s = stueck("c4/4 d(((( e)))) f |");
+        assert!(s.bogen_hinzu(0, 0, 3).unwrap_err().contains("mehr als 4"));
+        assert_eq!(s.bogen_hinzu(0, 2, 3), Ok(()));
     }
 }
