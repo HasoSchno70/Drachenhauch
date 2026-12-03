@@ -661,7 +661,11 @@ pub(crate) fn balken_gruppen(st: &Stueck, teile: &mut [Teil]) -> Vec<Vec<usize>>
 /// machte. `datei`: Nummer des Elements, Hals hoch, Balken zur Note davor.
 pub(crate) fn von_hand(st: &mut Stueck, datei: &[(usize, Option<bool>, bool)]) {
     let balken = datei.iter().any(|d| d.2);
-    for runde in 0..2 {
+    // Erst die Balken, dann die Hälse. Ein Balkenzeichen ändert, was nach ihm
+    // von selbst gilt: je Takt nur das erste, dann wieder vergleichen.
+    let mut haelse = !balken;
+    loop {
+        let mut gesetzt: Vec<(usize, usize)> = Vec::new();
         let mut teile = teile(st);
         mehrstimmig(&mut teile);
         let gruppen = balken_gruppen(st, &mut teile);
@@ -673,9 +677,11 @@ pub(crate) fn von_hand(st: &mut Stueck, datei: &[(usize, Option<bool>, bool)]) {
             let Some(i) = erste[e] else { continue };
             let t = &teile[i];
             if !t.hat_hals() || t.tab.is_some() || t.kreuz { continue; }
-            let bit = if runde == 0 {
+            let bit = if !haelse {
+                if gesetzt.contains(&(t.stimme, t.takt)) || t.artikel & (BALKEN_ZU | BALKEN_NEU) != 0 { continue; }
                 let davor = (0..i).rev().find(|&j| teile[j].stimme == t.stimme).is_some_and(|j| !teile[j].pause() && teile[j].takt == t.takt && teile[j].balken() > 0);
-                if !balken || da == zu[i] || t.balken() == 0 || !davor { continue; }
+                if da == zu[i] || t.balken() == 0 || !davor { continue; }
+                gesetzt.push((t.stimme, t.takt));
                 if da { BALKEN_ZU } else { BALKEN_NEU }
             } else {
                 // (der Balken hat die Richtung seiner ersten Note)
@@ -685,6 +691,8 @@ pub(crate) fn von_hand(st: &mut Stueck, datei: &[(usize, Option<bool>, bool)]) {
             let Some((v, k, _)) = st.element_nr(e) else { continue };
             st.stimmen[v][k].artikel |= bit;
         }
+        if haelse { break; }
+        haelse = gesetzt.is_empty();
     }
 }
 
@@ -3106,6 +3114,14 @@ mod tests {
         assert_eq!((m.griffbilder, m.griffe_hand), (true, s.griffe_hand));
         // Ukulele: vier Saiten
         assert_eq!(stueck("frames=on tuning=ukulele \"C\" c").griffbild(0, "C").unwrap().len(), 4);
+    }
+
+    #[test]
+    fn balken_von_hand_nur_wo_noetig() {
+        for t in ["c5/8 d-nobeam e f g/2", "c5/8 d-nobeam e-beam f g/2", "c5/8 d e-nobeam f g-beam a b c6"] {
+            let s = stueck(&format!("{} | {} |", t, t));
+            assert_eq!(crate::musicxml::lesen(&crate::musicxml::schreiben(&s), 0).unwrap().text(), s.text());
+        }
     }
 
     #[test]
