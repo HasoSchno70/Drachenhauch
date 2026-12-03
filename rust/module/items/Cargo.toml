@@ -1,0 +1,21 @@
+[package]
+name = "items"
+version = "1.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Items for Drachenhauch: bags, stacks, weight limits, equipment, loot tables and recipes from a small text file (a module of its own, docs/eigene-module.md)."
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+# Kein Teil eines fremden Workspace: das Modul baut fuer sich.
+[workspace]
+
+[dependencies]
+drachenhauch_modul = { path = "../../drachenhauch_modul" }
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true

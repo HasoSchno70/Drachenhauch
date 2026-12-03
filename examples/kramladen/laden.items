@@ -1,0 +1,161 @@
+// Der Kramladen -- Gegenstände, Behälter, Beute und Rezepte zum Beispiel
+// examples/kramladen (Modul items). Köpfe stehen ohne Einzug, was darunter
+// eingerückt ist, gehört dazu. `name = wert` ist eine eigene Eigenschaft:
+// `angriff`, `schutz` und `kraft` rechnet main.dh, `text` zeigt es an.
+
+item muenze "Münze"
+    stack 999
+    value 1
+
+item apfel "Apfel"
+    #essen
+    stack 10
+    weight 0.2
+    value 2
+    text = "Rot, knackig, vom Baum hinter dem Laden."
+
+item kraut "Heilkraut"
+    #zutat
+    stack 20
+    weight 0.05
+    value 3
+    text = "Riecht nach Wiese und hilft gegen fast alles."
+
+item flasche "Leere Flasche"
+    #zutat
+    stack 5
+    weight 0.3
+    value 2
+    text = "Wartet auf einen Inhalt."
+
+item erz "Eisenerz"
+    #zutat
+    stack 5
+    weight 1.5
+    value 4
+    text = "Schwer. Wer viel davon trägt, trägt sonst nichts."
+
+item kohle "Kohle"
+    #zutat
+    stack 10
+    weight 0.2
+    value 1
+    text = "Für die Esse."
+
+item trank "Heiltrank"
+    #trank
+    stack 3
+    weight 0.5
+    value 14
+    text = "Im Gürtel ist Platz für Tränke."
+
+item moerser "Mörser"
+    #werkzeug
+    weight 1.2
+    value 10
+    text = "Zum Zerreiben. Verbraucht sich nicht."
+
+item helm "Eisenhelm"
+    #helm
+    weight 2.5
+    value 30
+    need kraft >= 4
+    schutz = 3
+
+item schwert "Kurzschwert"
+    #waffe
+    weight 2
+    value 38
+    need kraft >= 4
+    angriff = 5
+
+item axt "Drachenaxt"
+    #waffe
+    weight 5
+    value 70
+    need kraft >= 6
+    blocks schild
+    angriff = 11
+    text = "Braucht beide Hände."
+
+item schild "Rundschild"
+    #schild
+    weight 3
+    value 26
+    schutz = 4
+
+item ring "Ring der Kraft"
+    #ring
+    weight 0.01
+    value 48
+    kraft = 2
+    text = "Wer ihn trägt, hebt mehr."
+
+// Ausrüstung: benannte Plätze, die nur nehmen, was ihre Marke trägt.
+bag held "Ida"
+    slot kopf #helm
+    slot hand #waffe
+    slot schild #schild
+    slot ring #ring
+    kraft = 4
+
+// Ein Lager: zwölf Plätze für alles, zwei nur für Tränke.
+bag rucksack "Rucksack"
+    slots 12
+    slots 2 #trank
+    weight 15
+    holds 3 apfel
+    holds 5 kraut
+    holds moerser
+
+bag regal "Regal"
+    slots 20
+    holds 8 apfel
+    holds 6 kraut
+    holds 3 flasche
+    holds 4 erz
+    holds 6 kohle
+    holds trank
+    holds helm
+    holds schwert
+    holds axt
+    holds schild
+    holds ring
+
+bag beutel "Geldbeutel"
+    holds 60 muenze
+
+bag kasse "Kasse"
+    holds 120 muenze
+
+// Die Wundertüte: zwei bis drei Züge, selten etwas Gutes.
+loot wundertuete
+    rolls 2-3
+    always: 1-3 apfel
+    8: 1-3 kraut
+    5: flasche
+    4: 2-5 kohle
+    3: 4-12 muenze
+    2: trank
+    1: loot schatz
+
+loot schatz
+    3: schild
+    2: schwert
+    1: ring
+
+recipe trank "Heiltrank"
+    needs 2 kraut
+    needs flasche
+    keeps moerser
+    makes trank
+
+recipe helm "Eisenhelm"
+    needs 2 erz
+    needs 4 kohle
+    makes helm
+
+recipe schild "Rundschild"
+    needs 2 erz
+    needs 3 kohle
+    makes schild

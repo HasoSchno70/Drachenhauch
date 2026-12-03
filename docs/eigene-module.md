@@ -505,6 +505,17 @@ glow](modul-glow.md), das Beispiel
 [`examples/nachtmuseum`](../examples/nachtmuseum/LIESMICH.md); jede Fassung
 ab 2026.59 hängt es als `drachenhauch-modul-glow.zip` an ihr Release.
 
+## Das Modul items
+
+Gegenstände für Spiele liegen in
+[`rust/module/items`](../rust/module/items/README.md): Inventar mit
+Plätzen und Gewicht, Ausrüstung mit Bedingungen, Beutetafeln mit festem
+Keim und Rezepte, alles aus einer Textdatei (`ITEMS_LOAD`, `ITEMS_MOVE`,
+`ITEMS_ROLL`, `ITEMS_CRAFT`). Das Handbuch dazu ist
+[Gegenstände: das Modul items](modul-items.md), das Beispiel
+[`examples/kramladen`](../examples/kramladen/LIESMICH.md); jede Fassung ab
+2026.59 hängt es als `drachenhauch-modul-items.zip` an ihr Release.
+
 ## Sicherheit
 
 Ein Modul ist Maschinencode und darf alles, was ein Programm auf dem

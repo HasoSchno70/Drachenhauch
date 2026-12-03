@@ -1,0 +1,544 @@
+' Kramladen -- das eigene Modul items (rust/module/items): Rucksack,
+' Ausruestung, Regal, Wundertuete und Werkbank aus einer Textdatei
+' (laden.items). Was hineinpasst, was zu schwer ist und wer den Helm tragen
+' darf, weiss das Modul; dieses Programm zeichnet und handelt. Was der
+' Kraemer dazu sagt, steht in kraemer.story (Modul story).
+'
+'   Links ziehen      Stapel verschieben, kaufen, verkaufen, anlegen
+'   Rechtsklick       Regal: ein Stueck kaufen / Rucksack: anlegen, sonst
+'                     den Stapel teilen / angelegt: ablegen
+'   S                 Rucksack sortieren
+'   F5 / F9           Stand sichern / laden (spielstand.txt)
+'
+' Die Module holt `dhrt paket hole` (paket.json neben dieser Datei).
+
+IMPORT "items"
+IMPORT "story"
+
+CONST BREITE AS INTEGER = 940
+CONST HOEHE AS INTEGER = 620
+CONST FELD AS INTEGER = 60
+CONST SCHRITT AS INTEGER = 66
+CONST STAND AS STRING = "spielstand.txt"
+CONST TUETE AS INTEGER = 12
+
+DIM holz AS INTEGER = RGB(74, 50, 34)
+DIM brett AS INTEGER = RGB(104, 72, 46)
+DIM tafel AS INTEGER = RGB(46, 34, 27)
+DIM feldfarbe AS INTEGER = RGB(66, 50, 38)
+DIM papier AS INTEGER = RGB(242, 230, 204)
+DIM matt AS INTEGER = RGB(176, 158, 130)
+DIM goldfarbe AS INTEGER = RGB(234, 186, 70)
+DIM gruen AS INTEGER = RGB(120, 190, 90)
+DIM rot AS INTEGER = RGB(208, 84, 66)
+DIM eisen AS INTEGER = RGB(176, 186, 198)
+DIM stiel AS INTEGER = RGB(140, 92, 50)
+
+DIM w AS ITEMS = ITEMS_LOAD("laden.items")
+DIM s AS STORY = STORY_LOAD("kraemer.story")
+
+' Die drei Behaelter auf dem Schirm: Name, Ecke, Spalten.
+DIM bags AS ARRAY OF STRING = ["held", "rucksack", "regal"]
+DIM bagX AS ARRAY OF INTEGER = [36, 262, 580]
+DIM bagY AS ARRAY OF INTEGER = [154, 154, 154]
+DIM spalten AS ARRAY OF INTEGER = [1, 4, 5]
+
+' Der Platz unter der Maus; mausBag = "" heisst: keiner.
+DIM mausBag AS STRING = ""
+DIM mausPlatz AS INTEGER = -1
+' Was gerade gezogen wird.
+DIM ziehtBag AS STRING = ""
+DIM ziehtPlatz AS INTEGER = -1
+
+DIM spruch AS STRING = ""
+DIM laune AS STRING = "froh"
+
+' ------------------------------------------------------------ Kraemer
+
+' Der Kraemer sagt die Zeile eines Knotens. ding und preis stehen darin.
+SUB sag(knoten AS STRING, ding AS STRING = "", preis AS INTEGER = 0)
+    STORY_SET(s, "ding", ding)
+    STORY_SET(s, "preis", preis)
+    STORY_START(s, knoten)
+    IF STORY_NEXT(s) = "line" THEN
+        spruch = STORY_TEXT$(s)
+        laune = JOIN$(STORY_TAGS(s), "")
+    END IF
+END SUB
+
+' "2 Apfel, 1 Heiltrank"
+FUNCTION aufzaehlen(m AS MAP OF INTEGER) AS STRING
+    DIM aus AS ARRAY OF STRING
+    DIM n AS STRING
+    DIM z AS INTEGER
+    FOR EACH n, z IN m
+        ARRAY_PUSH(aus, IIF(z = 1, "", STR$(z) + " ") + ITEMS_TITLE$(w, n))
+    NEXT
+    RETURN JOIN$(aus, ", ")
+END FUNCTION
+
+' ------------------------------------------------------------ Handeln
+
+FUNCTION geld() AS INTEGER
+    RETURN ITEMS_COUNT(w, "beutel", "muenze")
+END FUNCTION
+
+SUB zahlen(von AS STRING, an AS STRING, betrag AS INTEGER)
+    ITEMS_ADD(w, an, "muenze", ITEMS_TAKE(w, von, "muenze", betrag))
+END SUB
+
+' Was der Kraemer fuer ein Stueck gibt.
+FUNCTION ankauf(ding AS STRING) AS INTEGER
+    DIM wert AS INTEGER = ITEMS_GET(w, ding, "value")
+    RETURN MAX(1, wert \ 2)
+END FUNCTION
+
+' Der Ring gibt Kraft. Was danach zu schwer ist, wandert in den Rucksack.
+SUB kraftRechnen()
+    DIM k AS INTEGER = 4
+    DIM i AS INTEGER
+    FOR i = 0 TO ITEMS_BAG_SLOT_COUNT(w, "held") - 1
+        DIM ding AS STRING = ITEMS_SLOT_ITEM$(w, "held", i)
+        IF ding <> "" THEN k = k + ITEMS_GET(w, ding, "kraft", 0)
+    NEXT
+    ITEMS_BAG_SET(w, "held", "kraft", k)
+    FOR i = 0 TO ITEMS_BAG_SLOT_COUNT(w, "held") - 1
+        DIM an AS STRING = ITEMS_SLOT_ITEM$(w, "held", i)
+        IF an <> "" THEN
+            IF NOT ITEMS_SLOT_ACCEPTS(w, "held", i, an) THEN ITEMS_MOVE(w, "held", i, "rucksack")
+        END IF
+    NEXT
+END SUB
+
+' Verschieben -- und ueber die Ladentheke kostet es. Wie viele Stueck es
+' wurden, sagt ITEMS_MOVE, also stimmt auch der Preis.
+SUB ziehen(a AS STRING, i AS INTEGER, b AS STRING, j AS INTEGER = -1, stueck AS INTEGER = -1)
+    DIM ding AS STRING = ITEMS_SLOT_ITEM$(w, a, i)
+    IF ding = "" OR (a = b AND i = j) THEN EXIT SUB
+    DIM titel AS STRING = ITEMS_TITLE$(w, ding)
+    IF stueck < 0 THEN stueck = ITEMS_SLOT_AMOUNT(w, a, i)
+    DIM kauf AS BOOLEAN = a = "regal" AND b <> "regal"
+    DIM verkauf AS BOOLEAN = b = "regal" AND a <> "regal"
+    DIM preis AS INTEGER = 0
+    IF kauf THEN
+        preis = ITEMS_GET(w, ding, "value")
+        stueck = MIN(stueck, geld() \ preis)
+        IF stueck = 0 THEN
+            sag("geld", titel)
+            EXIT SUB
+        END IF
+    ELSEIF verkauf THEN
+        preis = ankauf(ding)
+        stueck = MIN(stueck, ITEMS_COUNT(w, "kasse", "muenze") \ preis)
+        IF stueck = 0 THEN
+            sag("kasse")
+            EXIT SUB
+        END IF
+    END IF
+    ' Getauscht wird nur unter eigenen Sachen, nicht ueber die Theke.
+    IF (kauf OR verkauf) AND j >= 0 THEN
+        IF ITEMS_SLOT_ITEM$(w, b, j) <> "" AND ITEMS_SLOT_ITEM$(w, b, j) <> ding THEN j = -1
+    END IF
+    DIM n AS INTEGER = ITEMS_MOVE(w, a, i, b, j, stueck)
+    IF n = 0 THEN
+        sag(ITEMS_REASON$(w), titel)
+    ELSEIF kauf THEN
+        zahlen("beutel", "kasse", n * preis)
+        sag("gekauft", IIF(n = 1, "", STR$(n) + " ") + titel, n * preis)
+    ELSEIF verkauf THEN
+        zahlen("kasse", "beutel", n * preis)
+        sag("verkauft", IIF(n = 1, "", STR$(n) + " ") + titel, n * preis)
+    END IF
+    kraftRechnen()
+END SUB
+
+' Rechtsklick: das Naheliegende.
+SUB kurz(a AS STRING, i AS INTEGER)
+    DIM ding AS STRING = ITEMS_SLOT_ITEM$(w, a, i)
+    IF ding = "" THEN EXIT SUB
+    IF a = "regal" THEN
+        ziehen(a, i, "rucksack", -1, 1)
+    ELSEIF a = "held" THEN
+        ziehen(a, i, "rucksack")
+    ELSEIF ITEMS_EQUIP(w, a, i, "held") >= 0 THEN
+        kraftRechnen()
+    ELSEIF ITEMS_REASON$(w) <> "tag" THEN
+        sag(ITEMS_REASON$(w), ITEMS_TITLE$(w, ding))
+    ELSE
+        ' Nichts zum Anziehen: den Stapel teilen.
+        ITEMS_SPLIT(w, a, i)
+    END IF
+END SUB
+
+SUB herstellen(rezept AS STRING)
+    IF ITEMS_CRAFT(w, "rucksack", rezept) THEN
+        sag("gemacht", ITEMS_RECIPE_TITLE$(w, rezept))
+    ELSE
+        sag(ITEMS_REASON$(w), ITEMS_RECIPE_TITLE$(w, rezept))
+    END IF
+END SUB
+
+' Die Wundertuete: gewuerfelt, dann in den Rucksack. Muenzen gehoeren in
+' den Beutel, und was nicht passt, behaelt der Kraemer.
+SUB wundertuete()
+    IF geld() < TUETE THEN
+        sag("geld", "Vergnügen")
+        EXIT SUB
+    END IF
+    zahlen("beutel", "kasse", TUETE)
+    DIM beute AS MAP OF INTEGER = ITEMS_ROLL(w, "wundertuete")
+    sag("wundertuete", aufzaehlen(beute))
+    IF MAP_HAS(beute, "muenze") THEN
+        ITEMS_ADD(w, "beutel", "muenze", beute["muenze"])
+        MAP_REMOVE(beute, "muenze")
+    END IF
+    DIM rest AS MAP OF INTEGER = ITEMS_ADD_ALL(w, "rucksack", beute)
+    IF LEN(rest) > 0 THEN
+        ITEMS_ADD_ALL(w, "regal", rest)
+        sag("zurueck", aufzaehlen(rest))
+    END IF
+END SUB
+
+' ------------------------------------------------------------ Zeichnen
+
+' Ein Gegenstand um den Punkt x, y (rund 44 Pixel gross).
+SUB bild(ding AS STRING, x AS INTEGER, y AS INTEGER)
+    SELECT CASE ding
+    CASE "muenze"
+        CIRCLE(x, y, 9, RGB(180, 130, 40))
+        CIRCLE(x, y, 7, goldfarbe)
+    CASE "apfel"
+        CIRCLE(x - 6, y + 4, 13, RGB(200, 50, 44))
+        CIRCLE(x + 6, y + 4, 13, RGB(214, 62, 50))
+        LINEW(x, y - 6, x + 3, y - 17, 3, stiel)
+        ELLIPSE(x + 3, y - 18, x + 16, y - 10, gruen)
+        CIRCLE(x - 10, y - 1, 3, RGB(246, 170, 150))
+    CASE "kraut"
+        LINEW(x, y + 18, x, y - 14, 3, RGB(70, 120, 56))
+        ELLIPSE(x - 18, y - 4, x, y + 8, RGB(96, 160, 74))
+        ELLIPSE(x, y - 10, x + 18, y + 2, gruen)
+        ELLIPSE(x - 6, y - 20, x + 6, y - 2, RGB(140, 206, 104))
+    CASE "flasche", "trank"
+        DIM glas AS INTEGER = IIF(ding = "trank", RGB(206, 54, 84), RGB(150, 184, 190))
+        BOX(x - 5, y - 18, x + 5, y - 4, RGB(170, 200, 206))
+        CIRCLE(x, y + 6, 14, RGB(170, 200, 206))
+        CIRCLE(x, y + 7, 11, glas)
+        BOX(x - 6, y - 21, x + 6, y - 15, stiel)
+        CIRCLE(x - 5, y + 2, 3, RGB(240, 244, 244))
+    CASE "erz"
+        POLYGON([x - 18, y + 12, x - 14, y - 6, x - 2, y - 14, x + 14, y - 8, x + 18, y + 12], RGB(112, 108, 112))
+        CIRCLE(x - 6, y + 1, 4, RGB(206, 132, 84))
+        CIRCLE(x + 7, y - 2, 3, RGB(226, 152, 98))
+        CIRCLE(x + 5, y + 7, 3, RGB(206, 132, 84))
+    CASE "kohle"
+        CIRCLE(x - 7, y + 6, 9, RGB(30, 28, 32))
+        CIRCLE(x + 7, y + 7, 8, RGB(38, 36, 40))
+        CIRCLE(x, y - 4, 9, RGB(50, 47, 53))
+        CIRCLE(x - 3, y - 7, 2, RGB(120, 116, 126))
+    CASE "moerser"
+        LINEW(x + 3, y - 2, x + 14, y - 19, 6, RGB(190, 182, 170))
+        ELLIPSE(x - 17, y - 8, x + 17, y + 4, RGB(150, 144, 136))
+        POLYGON([x - 17, y - 2, x + 17, y - 2, x + 9, y + 17, x - 9, y + 17], RGB(128, 122, 116))
+    CASE "helm"
+        PIE(x, y + 6, 19, 180, 360, eisen)
+        BOX(x - 19, y + 6, x + 19, y + 12, RGB(134, 144, 156))
+        BOX(x - 2, y - 13, x + 2, y + 18, RGB(134, 144, 156))
+    CASE "schwert"
+        LINEW(x - 8, y + 8, x + 16, y - 18, 6, eisen)
+        LINEW(x - 8, y + 8, x + 16, y - 18, 2, RGB(226, 234, 242))
+        LINEW(x - 14, y, x, y + 14, 4, goldfarbe)
+        LINEW(x - 16, y + 17, x - 8, y + 8, 5, stiel)
+    CASE "axt"
+        LINEW(x - 14, y + 19, x + 8, y - 17, 5, stiel)
+        POLYGON([x + 2, y - 10, x + 8, y - 20, x + 21, y - 12, x + 18, y + 4, x + 6, y - 1], eisen)
+        POLYGON([x - 1, y - 6, x + 3, y - 14, x - 9, y - 20, x - 18, y - 8, x - 9, y - 2], RGB(150, 160, 172))
+    CASE "schild"
+        CIRCLE(x, y, 20, stiel)
+        CIRCLE(x, y, 16, RGB(60, 104, 150))
+        LINEW(x - 15, y, x + 15, y, 4, papier)
+        LINEW(x, y - 15, x, y + 15, 4, papier)
+        CIRCLE(x, y, 5, goldfarbe)
+    CASE "ring"
+        CIRCLE(x, y + 5, 13, goldfarbe)
+        CIRCLE(x, y + 5, 8, feldfarbe)
+        POLYGON([x - 7, y - 11, x, y - 18, x + 7, y - 11, x, y - 4], RGB(90, 190, 220))
+    END SELECT
+END SUB
+
+FUNCTION platzX(b AS INTEGER, i AS INTEGER) AS INTEGER
+    RETURN bagX[b] + (i MOD spalten[b]) * SCHRITT
+END FUNCTION
+
+FUNCTION platzY(b AS INTEGER, i AS INTEGER) AS INTEGER
+    RETURN bagY[b] + (i \ spalten[b]) * SCHRITT
+END FUNCTION
+
+SUB platzSuchen()
+    mausBag = ""
+    mausPlatz = -1
+    DIM b AS INTEGER
+    DIM i AS INTEGER
+    FOR b = 0 TO LEN(bags) - 1
+        FOR i = 0 TO ITEMS_BAG_SLOT_COUNT(w, bags[b]) - 1
+            DIM dx AS INTEGER = MOUSE_X() - platzX(b, i)
+            DIM dy AS INTEGER = MOUSE_Y() - platzY(b, i)
+            IF dx >= 0 AND dx < SCHRITT AND dy >= 0 AND dy < SCHRITT THEN
+                mausBag = bags[b]
+                mausPlatz = i
+            END IF
+        NEXT
+    NEXT
+END SUB
+
+SUB zeichnePlatz(b AS INTEGER, i AS INTEGER)
+    DIM x AS INTEGER = platzX(b, i)
+    DIM y AS INTEGER = platzY(b, i)
+    DIM ding AS STRING = ITEMS_SLOT_ITEM$(w, bags[b], i)
+    DIM farbe AS INTEGER = feldfarbe
+    IF JOIN$(ITEMS_SLOT_TAGS(w, bags[b], i), "") = "trank" THEN farbe = RGB(86, 48, 58)
+    BOX_ROUND(x, y, x + FELD, y + FELD, 8, farbe)
+    ' Beim Ziehen leuchtet, wohin es duerfte.
+    IF ziehtBag <> "" THEN
+        IF ITEMS_SLOT_ACCEPTS(w, bags[b], i, ITEMS_SLOT_ITEM$(w, ziehtBag, ziehtPlatz)) THEN RECT_ROUND(x, y, x + FELD, y + FELD, 8, gruen)
+    END IF
+    IF bags[b] = mausBag AND i = mausPlatz THEN RECT_ROUND(x, y, x + FELD, y + FELD, 8, goldfarbe)
+    IF ding = "" THEN EXIT SUB
+    IF bags[b] = ziehtBag AND i = ziehtPlatz THEN EXIT SUB
+    bild(ding, x + FELD \ 2, y + FELD \ 2)
+    DIM n AS INTEGER = ITEMS_SLOT_AMOUNT(w, bags[b], i)
+    IF n > 1 THEN
+        TEXT_SET_SIZE(16)
+        DIM t AS STRING = STR$(n)
+        TEXT(x + FELD - 5 - TEXT_WIDTH(t) + 1, y + FELD - 20, t, RGB(20, 14, 10))
+        TEXT(x + FELD - 5 - TEXT_WIDTH(t), y + FELD - 21, t, papier)
+    END IF
+END SUB
+
+SUB kasten(x1 AS INTEGER, y1 AS INTEGER, x2 AS INTEGER, y2 AS INTEGER, titel AS STRING)
+    BOX_ROUND(x1, y1, x2, y2, 12, tafel)
+    TEXT_SET_SIZE(18)
+    TEXT_BOLD(TRUE)
+    TEXT(x1 + 16, y1 + 10, titel, papier)
+    TEXT_BOLD(FALSE)
+END SUB
+
+SUB kraemer()
+    BOX(0, 0, BREITE, 100, holz)
+    DIM i AS INTEGER
+    FOR i = 0 TO BREITE STEP 94
+        LINEW(i, 0, i, 100, 2, RGB(62, 42, 28))
+    NEXT
+    ' Kopf, Muetze, Schnurrbart
+    CIRCLE(70, 62, 30, RGB(236, 192, 152))
+    BOX_ROUND(38, 22, 102, 46, 10, RGB(60, 90, 70))
+    BOX_ROUND(34, 40, 106, 48, 4, RGB(44, 70, 54))
+    CIRCLE(60, 60, 3, RGB(50, 34, 26))
+    CIRCLE(80, 60, 3, RGB(50, 34, 26))
+    BOX_ROUND(54, 70, 86, 77, 4, RGB(150, 130, 112))
+    IF laune = "froh" THEN LINEW(62, 82, 78, 82, 3, RGB(170, 70, 60))
+    IF laune = "staunt" THEN CIRCLE(70, 84, 4, RGB(120, 40, 36))
+    ' Sprechblase
+    TEXT_SET_SIZE(19)
+    DIM b AS INTEGER = TEXT_WIDTH(spruch)
+    BOX_ROUND(128, 26, 160 + b, 72, 14, papier)
+    TRIANGLE(130, 42, 130, 60, 112, 58, papier)
+    TEXT(144, 37, spruch, RGB(50, 36, 26))
+    BOX(0, 96, BREITE, 102, brett)
+END SUB
+
+SUB zeichneHeld()
+    kasten(20, 116, 232, 466, ITEMS_BAG_TITLE$(w, "held"))
+    DIM angriff AS INTEGER = 1
+    DIM schutz AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO ITEMS_BAG_SLOT_COUNT(w, "held") - 1
+        zeichnePlatz(0, i)
+        DIM ding AS STRING = ITEMS_SLOT_ITEM$(w, "held", i)
+        DIM name AS STRING = ITEMS_SLOT_NAME$(w, "held", i)
+        TEXT_SET_SIZE(15)
+        TEXT(bagX[0] + FELD + 12, platzY(0, i) + 12, UPPER$(LEFT$(name, 1)) + MID$(name, 1), matt)
+        IF ding <> "" THEN
+            TEXT(bagX[0] + FELD + 12, platzY(0, i) + 32, ITEMS_TITLE$(w, ding), papier)
+            angriff = angriff + ITEMS_GET(w, ding, "angriff", 0)
+            schutz = schutz + ITEMS_GET(w, ding, "schutz", 0)
+        END IF
+    NEXT
+    DIM kraft AS INTEGER = ITEMS_BAG_GET(w, "held", "kraft")
+    TEXT_SET_SIZE(15)
+    TEXT(36, 432, "Kraft " + STR$(kraft), goldfarbe)
+    TEXT(94, 432, "Angriff " + STR$(angriff), papier)
+    TEXT(168, 432, "Schutz " + STR$(schutz), papier)
+END SUB
+
+SUB zeichneRucksack()
+    kasten(246, 116, 550, 466, ITEMS_BAG_TITLE$(w, "rucksack"))
+    DIM i AS INTEGER
+    FOR i = 0 TO ITEMS_BAG_SLOT_COUNT(w, "rucksack") - 1
+        zeichnePlatz(1, i)
+    NEXT
+    ' Die Last als Balken
+    DIM last AS FLOAT = ITEMS_BAG_WEIGHT(w, "rucksack")
+    DIM grenze AS FLOAT = ITEMS_BAG_GET_MAX_WEIGHT(w, "rucksack")
+    DIM anteil AS FLOAT = MIN(1.0, last / grenze)
+    BOX_ROUND(262, 438, 440, 448, 5, feldfarbe)
+    IF anteil > 0.03 THEN BOX_ROUND(262, 438, 262 + INT(178 * anteil), 448, 5, IIF(anteil > 0.85, rot, gruen))
+    TEXT_SET_SIZE(15)
+    TEXT(450, 434, FORMAT$(last, "%.1f") + " / " + FORMAT$(grenze, "%.0f") + " kg", matt)
+END SUB
+
+SUB zeichneRegal()
+    kasten(564, 116, 924, 466, ITEMS_BAG_TITLE$(w, "regal"))
+    DIM i AS INTEGER
+    FOR i = 0 TO ITEMS_BAG_SLOT_COUNT(w, "regal") - 1
+        zeichnePlatz(2, i)
+    NEXT
+    bild("muenze", 802, 136)
+    TEXT_SET_SIZE(16)
+    TEXT(818, 127, "Kasse " + STR$(ITEMS_COUNT(w, "kasse", "muenze")), matt)
+END SUB
+
+' Werkbank: ein Knopf je Rezept, darunter, was fehlt.
+CONST BANK_Y AS INTEGER = 520
+CONST BANK_B AS INTEGER = 206
+
+SUB zeichneWerkbank()
+    kasten(20, 480, 680, 606, "Werkbank")
+    DIM r AS ARRAY OF STRING = ITEMS_RECIPES(w)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(r) - 1
+        DIM x AS INTEGER = 36 + i * (BANK_B + 10)
+        DIM geht AS BOOLEAN = ITEMS_CAN_CRAFT(w, "rucksack", r[i])
+        BOX_ROUND(x, BANK_Y, x + BANK_B, BANK_Y + 72, 10, IIF(geht, RGB(64, 92, 52), feldfarbe))
+        bild(r[i], x + 32, BANK_Y + 36)
+        TEXT_SET_SIZE(17)
+        TEXT(x + 64, BANK_Y + 8, ITEMS_RECIPE_TITLE$(w, r[i]), papier)
+        TEXT_SET_SIZE(13)
+        DIM fehlt AS MAP OF INTEGER = ITEMS_MISSING(w, "rucksack", r[i])
+        IF LEN(fehlt) = 0 THEN
+            TEXT(x + 64, BANK_Y + 32, aufzaehlen(ITEMS_RECIPE_NEEDS(w, r[i])), matt)
+        ELSE
+            TEXT(x + 64, BANK_Y + 32, "es fehlt:", matt)
+            TEXT(x + 64, BANK_Y + 49, aufzaehlen(fehlt), RGB(232, 150, 130))
+        END IF
+    NEXT
+END SUB
+
+SUB zeichneTheke()
+    kasten(694, 480, 924, 606, ITEMS_BAG_TITLE$(w, "beutel"))
+    bild("muenze", 862, 500)
+    TEXT_SET_SIZE(18)
+    TEXT(878, 490, STR$(geld()), goldfarbe)
+    BOX_ROUND(710, BANK_Y, 908, BANK_Y + 72, 10, RGB(96, 58, 104))
+    POLYGON([726, 576, 734, 534, 766, 534, 774, 576], RGB(190, 120, 190))
+    LINEW(730, 540, 770, 540, 3, goldfarbe)
+    TEXT_SET_SIZE(24)
+    TEXT(744, 546, "?", papier)
+    TEXT_SET_SIZE(17)
+    TEXT(786, BANK_Y + 14, "Wundertüte", papier)
+    TEXT_SET_SIZE(14)
+    TEXT(786, BANK_Y + 38, STR$(TUETE) + " Münzen", matt)
+END SUB
+
+' Was unter der Maus liegt, als Zettel.
+SUB zettel()
+    IF mausBag = "" OR ziehtBag <> "" THEN EXIT SUB
+    DIM ding AS STRING = ITEMS_SLOT_ITEM$(w, mausBag, mausPlatz)
+    IF ding = "" THEN EXIT SUB
+    DIM z AS ARRAY OF STRING
+    DIM n AS INTEGER = ITEMS_SLOT_AMOUNT(w, mausBag, mausPlatz)
+    DIM schwer AS FLOAT = ITEMS_GET(w, ding, "weight")
+    DIM preis AS INTEGER = ITEMS_GET(w, ding, "value")
+    IF mausBag = "regal" THEN
+        ARRAY_PUSH(z, "kostet " + STR$(preis) + IIF(n > 1, " das Stück", ""))
+    ELSE
+        ARRAY_PUSH(z, "bringt " + STR$(ankauf(ding)) + IIF(n > 1, " das Stück", ""))
+    END IF
+    ARRAY_PUSH(z, "wiegt " + STR$(schwer) + " kg")
+    DIM p AS STRING
+    FOR EACH p IN ["angriff", "schutz", "kraft"]
+        IF ITEMS_HAS(w, ding, p) THEN
+            DIM v AS INTEGER = ITEMS_GET(w, ding, p)
+            ARRAY_PUSH(z, UPPER$(LEFT$(p, 1)) + MID$(p, 1) + " +" + STR$(v))
+        END IF
+    NEXT
+    DIM bedingung AS STRING
+    FOR EACH bedingung IN ITEMS_NEEDS(w, ding)
+        ARRAY_PUSH(z, "braucht " + bedingung)
+    NEXT
+    DIM satz AS STRING = ITEMS_GET(w, ding, "text", "")
+    IF satz <> "" THEN ARRAY_PUSH(z, satz)
+    TEXT_SET_SIZE(15)
+    DIM b AS INTEGER = TEXT_WIDTH(ITEMS_TITLE$(w, ding)) + 10
+    FOR EACH p IN z
+        b = MAX(b, TEXT_WIDTH(p))
+    NEXT
+    DIM x AS INTEGER = MIN(MOUSE_X() + 18, BREITE - b - 34)
+    DIM y AS INTEGER = MIN(MOUSE_Y() + 18, HOEHE - 50 - LEN(z) * 20)
+    BOX_ROUND(x, y, x + b + 24, y + 36 + LEN(z) * 20, 8, RGB(28, 20, 16))
+    RECT_ROUND(x, y, x + b + 24, y + 36 + LEN(z) * 20, 8, brett)
+    TEXT_BOLD(TRUE)
+    TEXT(x + 12, y + 9, ITEMS_TITLE$(w, ding), goldfarbe)
+    TEXT_BOLD(FALSE)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(z) - 1
+        TEXT(x + 12, y + 31 + i * 20, z[i], papier)
+    NEXT
+END SUB
+
+' ------------------------------------------------------------- Bedienen
+
+SUB bedienen()
+    platzSuchen()
+    IF MOUSE_HIT(0) THEN
+        IF mausBag <> "" THEN
+            IF ITEMS_SLOT_ITEM$(w, mausBag, mausPlatz) <> "" THEN
+                ziehtBag = mausBag
+                ziehtPlatz = mausPlatz
+            END IF
+        ELSEIF MOUSE_Y() >= BANK_Y AND MOUSE_Y() < BANK_Y + 72 THEN
+            DIM r AS ARRAY OF STRING = ITEMS_RECIPES(w)
+            DIM k AS INTEGER = (MOUSE_X() - 36) \ (BANK_B + 10)
+            IF MOUSE_X() >= 710 AND MOUSE_X() < 908 THEN
+                wundertuete()
+            ELSEIF k >= 0 AND k < LEN(r) THEN
+                herstellen(r[k])
+            END IF
+        END IF
+    END IF
+    IF ziehtBag <> "" AND NOT MOUSE_DOWN(0) THEN
+        IF mausBag <> "" THEN ziehen(ziehtBag, ziehtPlatz, mausBag, mausPlatz)
+        ziehtBag = ""
+    END IF
+    IF MOUSE_HIT(1) AND mausBag <> "" AND ziehtBag = "" THEN kurz(mausBag, mausPlatz)
+    IF KEY_HIT(KEY_S) THEN ITEMS_SORT(w, "rucksack", "title")
+    IF KEY_HIT(KEY_F5) THEN FILE_WRITE_TEXT(STAND, ITEMS_SAVE$(w))
+    IF KEY_HIT(KEY_F9) AND FILE_EXISTS(STAND) THEN
+        ITEMS_RESTORE(w, FILE_READ$(STAND))
+        ziehtBag = ""
+    END IF
+END SUB
+
+SUB zeichnen()
+    CLS(RGB(58, 40, 28))
+    kraemer()
+    zeichneHeld()
+    zeichneRucksack()
+    zeichneRegal()
+    zeichneWerkbank()
+    zeichneTheke()
+    zettel()
+    IF ziehtBag <> "" THEN bild(ITEMS_SLOT_ITEM$(w, ziehtBag, ziehtPlatz), MOUSE_X(), MOUSE_Y())
+END SUB
+
+SCREEN(BREITE, HOEHE, "Kramladen -- Modul items")
+ITEMS_SET_SEED(w, 3)
+STORY_SET_SEED(s, 1)
+sag("hallo")
+FONT_SET(FONT_LOAD("sans", 32), 16)
+SETFPS(60)
+
+WHILE NOT QUITREQUESTED()
+    bedienen()
+    zeichnen()
+    FLIP()
+WEND
