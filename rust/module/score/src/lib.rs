@@ -15,6 +15,7 @@
 //!
 //! Der Entwurf: docs/intern/entwurf-modul-notensatz.md.
 
+mod abc;
 mod aus_midi;
 mod generalbass;
 mod taktart;
@@ -48,11 +49,13 @@ impl Partitur {
 
 const SCORE: u32 = 0;
 
-/// Notentext oder MusicXML (am Anfang erkannt), bei MusicXML der Teil `teil`.
+/// Notentext, ABC oder MusicXML (am Anfang erkannt), bei MusicXML der Teil
+/// `teil`, bei ABC das Lied.
 fn stueck_aus(r: &Ruf, text: &str, teil: usize) -> Result<Stueck, Fehler> {
     if musicxml::ist_musicxml(text) {
         return musicxml::lesen(text, teil).map_err(|e| r.fehler(&e));
     }
+    if abc::ist_abc(text) { return abc::lesen(text, teil).map_err(|e| r.fehler(&e)); }
     let mut s = Stueck::neu();
     s.lesen(text).map_err(|e| r.fehler(&e))?;
     Ok(s)
@@ -111,10 +114,11 @@ fn load(r: &mut Ruf) -> Result<(), Fehler> {
 fn parts(r: &mut Ruf) -> Result<(), Fehler> {
     let pfad = r.text(0)?;
     let text = datei_text(r, pfad)?;
-    if !musicxml::ist_musicxml(&text) {
-        return Err(r.fehler(&format!("'{}' ist kein MusicXML", pfad)));
-    }
-    let namen = musicxml::stimmen(&text).map_err(|e| r.fehler(&e))?;
+    let namen = if abc::ist_abc(&text) { abc::titel(&text) } else if musicxml::ist_musicxml(&text) {
+        musicxml::stimmen(&text).map_err(|e| r.fehler(&e))?
+    } else {
+        return Err(r.fehler(&format!("'{}' ist weder MusicXML noch ABC", pfad)));
+    };
     let w: Vec<Wert> = namen.into_iter().map(Wert::Text).collect();
     r.gib_feld(typ::STRING, &w)
 }
