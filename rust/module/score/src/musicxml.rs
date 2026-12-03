@@ -1898,6 +1898,7 @@ mod tests {
         assert_eq!(x.matches("<multiple-rest>3</multiple-rest>").count(), 1);
         let z = lesen(&x, 0).unwrap();
         assert_eq!(z.text(), s.text());
+        assert!(s.text().contains(" multirest=on"));
         assert!(z.mehrtaktpausen && !lesen(&schreiben(&stueck("R | R |")), 0).unwrap().mehrtaktpausen);
     }
 }

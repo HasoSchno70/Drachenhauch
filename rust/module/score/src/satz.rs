@@ -3446,6 +3446,9 @@ mod tests {
         assert_eq!(z.woerter, vec!["7"]);
         let x = |b: f64| z.cursor(b)[0];
         assert!(x(4.0) + 5.0 < x(12.0) && x(12.0) + 3.0 < x(19.0) && x(19.0) < x(20.0), "{} {} {} {}", x(4.0), x(12.0), x(19.0), x(20.0));
+        // Der Strich hinter der letzten Pause ist der des Balkens.
+        let striche = |t: &str| setzen(&stueck(t), 80.0).linien.len();
+        assert_eq!(striche("multirest=on c5/1 | R | R || d/1 |"), striche("multirest=on c5/1 | R | R | d/1 |") + 1);
         // Jede Pause lässt sich noch wählen.
         for e in 0..7 { assert!(z.treffer.iter().any(|t| t.0 == e), "{}", e); }
     }
