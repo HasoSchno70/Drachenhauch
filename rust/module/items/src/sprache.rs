@@ -55,6 +55,25 @@ pub struct Bedingung {
 }
 
 impl Bedingung {
+    /// `staerke >= 4`
+    pub fn zeigen(&self) -> String {
+        let op = match self.op {
+            Op::Gleich => "=",
+            Op::Ungleich => "<>",
+            Op::Kleiner => "<",
+            Op::KleinerGleich => "<=",
+            Op::Groesser => ">",
+            Op::GroesserGleich => ">=",
+        };
+        let w = match &self.wert {
+            W::Bool(b) => b.to_string(),
+            W::Ganz(n) => n.to_string(),
+            W::Zahl(x) => x.to_string(),
+            W::Text(t) => format!("\"{}\"", t),
+        };
+        format!("{} {} {}", self.name, op, w)
+    }
+
     /// Gilt sie fuer diesen Wert? `None` = die Typen passen nicht.
     pub fn gilt(&self, w: &W) -> Option<bool> {
         if let (Some(a), Some(b)) = (w.zahl(), self.wert.zahl()) {

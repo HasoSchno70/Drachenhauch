@@ -1,0 +1,503 @@
+' Das Modul items (rust/module/items): Gegenstaende aus einer Textdatei als
+' eigenes Modul, gebaut mit cargo und geladen per IMPORT "items". Behaelter
+' mit Plaetzen und Gewicht, Stapeln, Verschieben, Tauschen, Teilen,
+' Sortieren, Ausruestung mit Bedingungen, Beute mit festem Keim, Rezepte,
+' Stand hin und zurueck, Fehler mit Datei und Zeile, Englisch, das Beispiel
+' examples/kramladen. Die Regeln selbst pruefen dazu die Rust-Tests in
+' src/*.rs (darunter 50000 zufaellige Zuege, bei denen kein Stueck entsteht
+' oder verschwindet). Das Release baut das Modul fuer alle Systeme
+' (release.yml, Job modul_items).
+--- langsam
+
+=== behaelter stapeln verschieben sortieren
+IMPORT "helfer.dh"
+cargoBauen(ITEMS_QUELLE, "items", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei dorf.items
+item apfel "Roter Apfel" // ein Kommentar
+    #essen #Obst
+    stack 10
+    weight 0.2
+    value 2
+    heilt = 5
+    reif = true
+item trank "Heiltrank"
+    #trank
+    stack 3
+    weight 0.5
+    value 12
+item schwert "Schwert"
+    #waffe
+    weight 3
+    value 40
+    need kraft >= 4
+    need klasse = "ritter"
+item axt "Axt"
+    #waffe
+    weight 6
+    value 70
+    blocks schild
+item schild "Schild"
+    #schild
+    weight 4
+    value 30
+bag sack "Sack"
+    slots 3
+    slots 1 #trank
+    weight 12
+    holds 4 apfel
+bag held "Ida"
+    slot hand #waffe
+    slot schild #schild
+    kraft = 3
+    klasse = "ritter"
+--- datei main.dh
+IMPORT "items"
+DIM w AS ITEMS = ITEMS_LOAD("dorf.items")
+SUB zeig(b AS STRING)
+    DIM i AS INTEGER
+    DIM t AS STRING = b + ":"
+    FOR i = 0 TO ITEMS_BAG_SLOT_COUNT(w, b) - 1
+        t = t + " " + IIF(ITEMS_SLOT_ITEM$(w, b, i) = "", "-", STR$(ITEMS_SLOT_AMOUNT(w, b, i)) + ITEMS_SLOT_ITEM$(w, b, i))
+    NEXT
+    PRINT t; " | "; ITEMS_BAG_WEIGHT(w, b); " ["; ITEMS_REASON$(w); "]"
+END SUB
+' Die Gegenstaende
+PRINT JOIN$(ITEMS_NAMES(w), ","); " "; JOIN$(ITEMS_NAMES(w, "#waffe"), ","); " "; ITEMS_EXISTS(w, "APFEL"); " "; ITEMS_EXISTS(w, "birne")
+PRINT ITEMS_TITLE$(w, "apfel"); " "; JOIN$(ITEMS_TAGS(w, "apfel"), ","); " "; ITEMS_HAS_TAG(w, "apfel", "obst"); " "; ITEMS_HAS_TAG(w, "apfel", "trank")
+DIM heilt AS INTEGER = ITEMS_GET(w, "apfel", "HEILT")
+PRINT heilt + 1; " "; ITEMS_GET(w, "apfel", "reif"); " "; ITEMS_GET(w, "apfel", "stack"); " "; ITEMS_GET(w, "apfel", "weight"); " "; ITEMS_GET(w, "apfel", "value"); " "; ITEMS_GET(w, "apfel", "title"); " "; ITEMS_GET(w, "trank", "heilt", 0); " "; ITEMS_HAS(w, "trank", "heilt"); " "; ITEMS_HAS(w, "trank", "value")
+PRINT JOIN$(ITEMS_NEEDS(w, "schwert"), "; ")
+' Hinein und heraus
+PRINT JOIN$(ITEMS_BAGS(w), ","); " "; ITEMS_BAG_TITLE$(w, "held"); " "; ITEMS_BAG_GET_MAX_WEIGHT(w, "sack")
+PRINT ITEMS_ADD(w, "sack", "apfel", 8); " "; ITEMS_ADD(w, "sack", "trank"); " "; ITEMS_COUNT(w, "sack", "apfel")
+zeig("sack")
+PRINT ITEMS_FITS(w, "sack", "axt"); " "; ITEMS_FITS(w, "sack", "axt", 2); " "; ITEMS_REASON$(w)
+PRINT ITEMS_ADD(w, "sack", "schild", 3); " "; ITEMS_REASON$(w); " "; ITEMS_TAKE(w, "sack", "schild"); " "; ITEMS_TAKE(w, "sack", "apfel", 99); " "; ITEMS_REASON$(w)
+DIM rest AS MAP OF INTEGER = ITEMS_ADD_ALL(w, "sack", {"apfel": 5, "schwert": 2, "axt": 1, "trank": 4})
+DIM n AS STRING
+DIM z AS INTEGER
+FOR EACH n, z IN rest
+    PRINT "rest "; n; " "; z
+NEXT
+zeig("sack")
+' Verschieben, tauschen, teilen, sortieren
+ITEMS_BAG_NEW(w, "Kiste 7")
+PRINT ITEMS_MOVE(w, "sack", 1, "kiste 7"); " "; ITEMS_MOVE(w, "sack", 0, "Kiste 7", 0); " "; ITEMS_MOVE(w, "sack", 0, "sack", 1); " "; ITEMS_MOVE(w, "sack", 2, "sack", 3); " "; ITEMS_REASON$(w)
+zeig("sack")
+zeig("Kiste 7")
+PRINT ITEMS_SPLIT(w, "Kiste 7", 0); " "; ITEMS_SPLIT(w, "Kiste 7", 0, 1); " "; ITEMS_SPLIT(w, "Kiste 7", 0, 9); " "; ITEMS_REASON$(w)
+zeig("Kiste 7")
+ITEMS_ADD(w, "Kiste 7", "axt")
+ITEMS_SORT(w, "Kiste 7", "value")
+zeig("Kiste 7")
+PRINT ITEMS_MOVE_ALL(w, "sack", "Kiste 7"); " "; ITEMS_TAKE_SLOT(w, "Kiste 7", 1, 2)
+ITEMS_SORT(w, "Kiste 7")
+zeig("Kiste 7")
+' Ausruestung
+PRINT ITEMS_SLOT(w, "held", "SCHILD"); " "; ITEMS_SLOT_NAME$(w, "held", 0); " "; JOIN$(ITEMS_SLOT_TAGS(w, "held", 0), ","); " "; ITEMS_SLOT_NAME$(w, "sack", 0); JOIN$(ITEMS_SLOT_TAGS(w, "sack", 3), ",")
+PRINT ITEMS_EQUIP(w, "Kiste 7", 0, "held"); " "; ITEMS_REASON$(w); " "; ITEMS_SLOT_ACCEPTS(w, "held", 0, "schwert"); " "; ITEMS_REASON$(w)
+ITEMS_BAG_SET(w, "held", "kraft", 4)
+PRINT ITEMS_EQUIP(w, "Kiste 7", 2, "held"); " "; ITEMS_BAG_GET(w, "held", "kraft"); " "; ITEMS_BAG_GET(w, "held", "mut", 1)
+ITEMS_ADD(w, "held", "schild")
+PRINT ITEMS_EQUIP(w, "Kiste 7", 4, "held"); " "; ITEMS_REASON$(w)
+ITEMS_TAKE(w, "held", "schild")
+PRINT ITEMS_EQUIP(w, "Kiste 7", 4, "held")
+zeig("held")
+zeig("Kiste 7")
+' Groesser und kleiner
+ITEMS_BAG_SET_SLOT_COUNT(w, "sack", 6)
+ITEMS_BAG_SET_MAX_WEIGHT(w, "sack", 0.5)
+PRINT ITEMS_BAG_SLOT_COUNT(w, "sack"); " "; ITEMS_ADD(w, "sack", "apfel", 5); " "; ITEMS_REASON$(w)
+ITEMS_BAG_CLEAR(w, "sack")
+ITEMS_BAG_REMOVE(w, "kiste 7")
+PRINT ITEMS_BAG_EXISTS(w, "kiste 7"); " "; ITEMS_BAG_WEIGHT(w, "sack")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST ITEMS_QUELLE = "{sammlung}/../../../rust/module/items/Cargo.toml"
+--- erwartet
+0
+apfel,trank,schwert,axt,schild schwert,axt TRUE FALSE
+Roter Apfel essen,Obst TRUE FALSE
+6 TRUE 10 0.2 2 Roter Apfel 0 FALSE TRUE
+kraft >= 4; klasse = "ritter"
+sack,held Ida 12.0
+8 1 12
+sack: 10apfel 2apfel - 1trank | 2.9 []
+TRUE FALSE weight
+1 full 1 12 missing
+rest axt 1
+rest trank 2
+sack: 5apfel 1schwert 1schwert 3trank | 8.5 [weight]
+1 5 1 0 tag
+sack: - 1schwert 1schwert 3trank | 7.5 [tag]
+Kiste 7: 5apfel | 1.0 [tag]
+1 2 -1 missing
+Kiste 7: 2apfel 2apfel 1apfel | 1.0 [missing]
+Kiste 7: 1axt 5apfel | 7.0 []
+5 2
+Kiste 7: 3apfel 3trank 1schwert 1schwert 1axt | 14.1 []
+1 hand waffe trank
+-1 tag FALSE need
+0 4 1
+-1 blocked
+0
+held: 1axt - | 6.0 []
+Kiste 7: 3apfel 3trank - 1schwert 1schwert | 8.1 []
+6 2 weight
+FALSE 0.0
+
+=== beute rezepte stand
+IMPORT "helfer.dh"
+cargoBauen(ITEMS_QUELLE, "items", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei dorf.items
+item muenze
+    stack 100
+item apfel
+    stack 5
+item kraut
+    stack 10
+item moerser
+item trank "Heiltrank"
+bag sack
+    slots 3
+    mut = 1.5
+    holds 3 kraut
+bag leiche
+    holds 2 muenze
+loot truhe
+    rolls 2-3
+    always: 5-20 muenze
+    6: 1-4 apfel
+    2: loot selten
+    4: nothing
+loot selten
+    1: trank
+recipe trank "Heiltrank brauen"
+    #kessel
+    needs 2 kraut
+    keeps moerser
+    makes trank
+recipe saft
+    needs 3 apfel
+    makes 2 trank
+--- datei main.dh
+IMPORT "items"
+DIM w AS ITEMS = ITEMS_LOAD("dorf.items")
+FUNCTION text$(m AS MAP OF INTEGER) AS STRING
+    DIM aus AS STRING = ""
+    DIM n AS STRING
+    DIM z AS INTEGER
+    FOR EACH n, z IN m
+        aus = aus + " " + n + STR$(z)
+    NEXT
+    RETURN aus
+END FUNCTION
+' Gleicher Keim, gleiche Beute -- diese Zeilen gelten auf jedem System.
+PRINT JOIN$(ITEMS_LOOTS(w), ",")
+DIM i AS INTEGER
+ITEMS_SET_SEED(w, 12)
+FOR i = 1 TO 4
+    PRINT text$(ITEMS_ROLL(w, "truhe"))
+NEXT
+' Rezepte
+PRINT JOIN$(ITEMS_RECIPES(w), ","); " "; JOIN$(ITEMS_RECIPES(w, "kessel"), ","); " "; ITEMS_RECIPE_TITLE$(w, "trank")
+PRINT text$(ITEMS_RECIPE_NEEDS(w, "trank")); " /"; text$(ITEMS_RECIPE_KEEPS(w, "trank")); " /"; text$(ITEMS_RECIPE_MAKES(w, "saft"))
+PRINT ITEMS_CRAFT(w, "sack", "trank"); " "; ITEMS_REASON$(w); text$(ITEMS_MISSING(w, "sack", "trank"))
+ITEMS_ADD(w, "sack", "moerser")
+PRINT ITEMS_CAN_CRAFT(w, "sack", "trank"); " "; ITEMS_CRAFT(w, "sack", "trank"); " "; ITEMS_COUNT(w, "sack", "trank"); " "; ITEMS_COUNT(w, "sack", "kraut")
+' Alles da, aber kein Platz: die Zutaten bleiben.
+ITEMS_TAKE(w, "sack", "trank")
+ITEMS_ADD(w, "sack", "apfel", 4)
+PRINT ITEMS_CRAFT(w, "sack", "saft"); " "; ITEMS_REASON$(w); " "; ITEMS_COUNT(w, "sack", "apfel")
+' Der Stand: eine neue Leiche, ein eigener Wert, der Keim.
+ITEMS_BAG_NEW(w, "leiche 3", "leiche")
+ITEMS_BAG_SET(w, "sack", "mut", 2)
+ITEMS_BAG_SET(w, "sack", "held", !"Ida\tHolm")
+ITEMS_BAG_REMOVE(w, "leiche")
+DIM stand AS STRING = ITEMS_SAVE$(w)
+PRINT REPLACE$(REPLACE$(stand, CHR$(9), " "), CHR$(10), "; ")
+DIM erst AS STRING = text$(ITEMS_ROLL(w, "truhe"))
+DIM x AS ITEMS = ITEMS_NEW(FILE_READ$("dorf.items"), "kopie")
+PRINT LEN(ITEMS_RESTORE(x, stand)); " "; JOIN$(ITEMS_BAGS(x), ","); " "; ITEMS_COUNT(x, "leiche 3", "muenze"); " "; ITEMS_BAG_GET(x, "sack", "mut"); " "; LEN(ITEMS_BAG_GET(x, "sack", "held"))
+PRINT text$(ITEMS_ROLL(x, "truhe")) = erst; " "; ITEMS_SAVE$(x) = ITEMS_SAVE$(w)
+' Eine neue Fassung des Spiels ohne Apfel und mit kleinerem Sack: was
+' keinen Platz mehr hat, kommt zurueck statt zu verschwinden.
+DIM q AS STRING = REPLACE$(REPLACE$(FILE_READ$("dorf.items"), "apfel", "birne"), "slots 3", "slots 1")
+DIM y AS ITEMS = ITEMS_NEW(q)
+PRINT text$(ITEMS_RESTORE(y, stand)); " /"; ITEMS_SLOT_ITEM$(y, "sack", 0)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST ITEMS_QUELLE = "{sammlung}/../../../rust/module/items/Cargo.toml"
+--- erwartet
+0
+truhe,selten
+ muenze18 apfel2
+ muenze7 apfel4
+ muenze7 trank2 apfel3
+ muenze13 trank1 apfel2
+trank,saft trank Heiltrank brauen
+ kraut2 / moerser1 / trank2
+FALSE missing moerser1
+TRUE TRUE 1 1
+FALSE full 4
+items 1; seed 1270680123050334766; gone leiche; bag sack sack; value mut f 2.0; value held s Ida\tHolm; put 0 kraut 1; put 1 moerser 1; put 2 apfel 4; bag leiche 3 leiche; put 0 muenze 2; 
+0 sack,leiche 3 2 2.0 8
+TRUE TRUE
+ apfel4 moerser1 /kraut
+
+=== fehler mit datei und zeile
+IMPORT "helfer.dh"
+cargoBauen(ITEMS_QUELLE, "items", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "items"
+SUB versuch(q AS STRING)
+    TRY
+        DIM x AS ITEMS = ITEMS_NEW(q, "kurz")
+        PRINT "gelesen"
+    CATCH e
+        PRINT e
+    END TRY
+END SUB
+versuch("")
+versuch(!"item apfel\n    stapel 5\n")
+versuch(!"item apfel\n    weight 0.0001\n")
+versuch(!"item apfel\nbag sack\n    slots 1\n    holds 2 apfel\n")
+versuch(!"item apfel\nloot truhe\n    5: birne\n")
+versuch(!"item apfel\nloot a\n    1: loot b\nloot b\n    1: loot a\n")
+versuch(!"item apfel\nrecipe r\n    needs apfel\n")
+TRY
+    DIM x AS ITEMS = ITEMS_LOAD("fehlt.items")
+CATCH e
+    PRINT LEFT$(e, 40)
+END TRY
+DIM w AS ITEMS = ITEMS_NEW(!"item apfel\nitem helm\n  need kraft >= 4\nbag sack\n  slots 2\nbag kiste\nbag held\n  slot kopf\n  mut = 1\n")
+DIM f AS ARRAY OF FUNCREF
+ARRAY_PUSH(f, FUNCTION() ITEMS_ADD(w, "sck", "apfel"))
+ARRAY_PUSH(f, FUNCTION() ITEMS_ADD(w, "sack", "birne"))
+ARRAY_PUSH(f, FUNCTION() ITEMS_ADD(w, "sack", "apfel", -1))
+ARRAY_PUSH(f, FUNCTION() ITEMS_ADD_ALL(w, "sack", {"apfel": 1, "birne": 2}))
+ARRAY_PUSH(f, FUNCTION() ITEMS_COUNT(w, "sack", "apfel"))
+ARRAY_PUSH(f, FUNCTION() ITEMS_SLOT_ITEM$(w, "sack", 2))
+ARRAY_PUSH(f, FUNCTION() ITEMS_SLOT_ITEM$(w, "kiste", 0))
+ARRAY_PUSH(f, FUNCTION() ITEMS_SLOT(w, "held", "hand"))
+ARRAY_PUSH(f, FUNCTION() ITEMS_MOVE(w, "sack", 0, "held", 7))
+ARRAY_PUSH(f, FUNCTION() ITEMS_ADD(w, "held", "helm"))
+ARRAY_PUSH(f, FUNCTION() ITEMS_GET(w, "apfel", "schaden"))
+ARRAY_PUSH(f, FUNCTION() ITEMS_BAG_GET(w, "held", "kraft"))
+ARRAY_PUSH(f, FUNCTION() ITEMS_EQUIP(w, "sack", 0, "kiste"))
+ARRAY_PUSH(f, FUNCTION() ITEMS_ROLL(w, "truhe"))
+ARRAY_PUSH(f, FUNCTION() ITEMS_CRAFT(w, "sack", "kuchen"))
+ARRAY_PUSH(f, FUNCTION() ITEMS_RESTORE(w, "hallo"))
+DIM g AS FUNCREF
+FOR EACH g IN f
+    TRY
+        PRINT g()
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+TRY
+    ITEMS_SORT(w, "held")
+CATCH e
+    PRINT e
+END TRY
+TRY
+    ITEMS_SORT(w, "sack", "farbe")
+CATCH e
+    PRINT e
+END TRY
+TRY
+    ITEMS_BAG_SET(w, "held", "mut", "viel")
+CATCH e
+    PRINT e
+END TRY
+TRY
+    ITEMS_BAG_NEW(w, "Sack")
+CATCH e
+    PRINT e
+END TRY
+ITEMS_ADD(w, "sack", "apfel", 2)
+TRY
+    ITEMS_BAG_SET_SLOT_COUNT(w, "sack", 1)
+CATCH e
+    PRINT e
+END TRY
+ITEMS_FREE(w)
+ITEMS_FREE(w)
+TRY
+    PRINT ITEMS_COUNT(w, "sack", "apfel")
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST ITEMS_QUELLE = "{sammlung}/../../../rust/module/items/Cargo.toml"
+--- erwartet
+0
+ITEMS_NEW: kurz: es steht kein Gegenstand (item) darin
+ITEMS_NEW: kurz:2: item kennt 'stapel' nicht -- es gibt #tag, stack, weight, value, need, blocks, name = value
+ITEMS_NEW: kurz:2: weight nimmt hoechstens drei Nachkommastellen, nicht 0.0001
+ITEMS_NEW: kurz:4: 2 apfel passen nicht in sack (full)
+ITEMS_NEW: kurz:3: den Gegenstand birne gibt es nicht
+ITEMS_NEW: kurz: die Beutetafel a kommt in sich selbst vor
+ITEMS_NEW: kurz:2: das Rezept r stellt nichts her (makes fehlt)
+ITEMS_LOAD: kann fehlt.items nicht lesen
+ITEMS_ADD: den Behaelter sck gibt es nicht
+ITEMS_ADD: den Gegenstand birne gibt es nicht
+ITEMS_ADD: count ist 0 bis 1000000000, nicht -1
+ITEMS_ADD_ALL: den Gegenstand birne gibt es nicht
+0
+ITEMS_SLOT_ITEM$: sack hat keinen Platz 2 (0 bis 1)
+ITEMS_SLOT_ITEM$: kiste ist leer und hat keinen Platz 0
+ITEMS_SLOT: held hat keinen Platz hand
+ITEMS_MOVE: held hat keinen Platz 7 (0 bis 0)
+ITEMS_ADD: helm braucht den Wert kraft, den held nicht hat
+ITEMS_GET: apfel hat keine Eigenschaft schaden
+ITEMS_BAG_GET: held hat keinen Wert kraft
+ITEMS_EQUIP: kiste hat keine benannten Plaetze
+ITEMS_ROLL: die Beutetafel truhe gibt es nicht
+ITEMS_CRAFT: das Rezept kuchen gibt es nicht
+ITEMS_RESTORE: das ist kein Stand von ITEMS_SAVE$
+ITEMS_SORT: held hat benannte Plaetze, da gibt es nichts zu sortieren
+ITEMS_SORT: by ist file, title, value, weight oder amount, nicht 'farbe'
+ITEMS_BAG_SET: mut ist INTEGER, nicht STRING
+ITEMS_BAG_NEW: den Behaelter Sack gibt es schon
+ITEMS_BAG_SET_SLOT_COUNT: auf Platz 1 von sack liegt noch etwas
+ITEMS_COUNT: das ITEMS-Handle 0 wurde mit ITEMS_FREE freigegeben
+
+=== das modul meldet sich auf englisch
+' Die englischen Vorlagen kommen aus doku! (dh_modul_doku): unter
+' DHRT_LANG=en uebersetzt die Laufzeit die Meldung beim Ausgeben, auch
+' hinter dem Ort kurz:2.
+IMPORT "helfer.dh"
+cargoBauen(ITEMS_QUELLE, "items", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT INSTR(dlErr, "ITEMS_NEW: kurz:2: item does not know 'stapel' -- there are #tag, stack") >= 0
+PRINT INSTR(dlErr, "kennt") < 0
+--- datei main.dh
+IMPORT "items"
+DIM w AS ITEMS = ITEMS_NEW(!"item apfel\n  stapel 5\n", "kurz")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST ITEMS_QUELLE = "{sammlung}/../../../rust/module/items/Cargo.toml"
+--- umgebung
+DHRT_LANG=en
+--- erwartet
+2
+TRUE
+TRUE
+
+=== das beispiel kramladen besteht --check
+' examples/kramladen braucht die Module; der Lauf ueber alle Beispiele
+' (dhrt_check.dhtest) uebergeht es darum, hier wird es mit den frisch
+' gebauten geprueft.
+IMPORT "helfer.dh"
+COPYFILE(BEISPIEL, "main.dh")
+cargoBauen(ITEMS_QUELLE, "items", CWD$())
+cargoBauen(STORY_QUELLE, "story", CWD$())
+dlStarten(["--check", "main.dh"])
+PRINT dlCode
+PRINT dlAus;
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST ITEMS_QUELLE = "{sammlung}/../../../rust/module/items/Cargo.toml"
+CONST STORY_QUELLE = "{sammlung}/../../../rust/module/story/Cargo.toml"
+CONST BEISPIEL = "{sammlung}/../../../examples/kramladen/main.dh"
+--- erwartet
+0
+[]
+
+=== im kramladen einkaufen
+' Ein Einkauf mit fester Beute: Flaschen kaufen, einen Trank brauen (er
+' liegt am Platz fuer Traenke), die Wundertuete, ein Verkauf -- dann zieht
+' die Maus das Schwert aus dem Regal in die Hand (Aufnahme ev.txt). Kein
+' Geld geht dabei verloren: Beutel und Kasse ergeben immer 180, dazu kommt
+' nur, was in der Wundertuete lag.
+' Die Module liegen in lib/ (DHRT_PATH), die Dateien neben der Kopie in
+' _programm/, beides von --- vorher.
+SUB bericht(was AS STRING)
+    PRINT was; ": "; geld(); " "; ITEMS_COUNT(w, "kasse", "muenze"); " | "; spruch
+END SUB
+bericht("hallo")
+ziehen("regal", 2, "rucksack", 5, 2)
+bericht("flaschen")
+herstellen("trank")
+bericht("trank " + ITEMS_SLOT_ITEM$(w, "rucksack", 12))
+ziehen("regal", 8, "held")
+bericht("axt")
+herstellen("helm")
+bericht("helm")
+wundertuete()
+bericht("tuete")
+ziehen("rucksack", 12, "regal")
+bericht("verkauft")
+DIM gemeldet AS BOOLEAN = FALSE
+AUTOMATION_PLAY("ev.txt")
+--- programm ../../../examples/kramladen/main.dh nach SETFPS(60)
+--- einschub nach     FLIP()
+IF NOT gemeldet AND ITEMS_SLOT_ITEM$(w, "held", 1) <> "" THEN
+    bericht("maus " + ITEMS_SLOT_ITEM$(w, "held", 1))
+    gemeldet = TRUE
+END IF
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("lib")
+cargoBauen(ITEMS_QUELLE, "items", PATHJOIN(CWD$(), "lib"))
+cargoBauen(STORY_QUELLE, "story", PATHJOIN(CWD$(), "lib"))
+IF NOT DIR_EXISTS("_programm") THEN DIR_CREATE("_programm")
+COPYFILE(PATHJOIN(ORDNER, "laden.items"), "_programm/laden.items")
+COPYFILE(PATHJOIN(ORDNER, "kraemer.story"), "_programm/kraemer.story")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST ITEMS_QUELLE = "{sammlung}/../../../rust/module/items/Cargo.toml"
+CONST STORY_QUELLE = "{sammlung}/../../../rust/module/story/Cargo.toml"
+CONST ORDNER = "{sammlung}/../../../examples/kramladen"
+--- datei _programm/ev.txt
+# Regal, Platz 7 (Schwert) -> Hand
+c 6
+e 0 7 0 0 0 0
+e 2 7 742 250 0 0
+e 4 6 0 0 0 0
+e 8 7 66 250 0 0
+e 12 5 0 0 0 0
+e 20 7 66 250 0 0
+
+--- umgebung
+DHRT_PATH={fall}/lib
+DHRT_FRAMES=40
+--- erwartet
+hallo: 60 120 | Willkommen, Ida! Zieh einfach, was dir gefällt, in den Rucksack.
+flaschen: 56 124 | 4 Münzen für 2 Leere Flasche. Danke!
+trank trank: 56 124 | Heiltrank, selbst gemacht! Das lobe ich mir.
+axt: 56 124 | Drachenaxt? Dafür reichen deine Münzen nicht.
+helm: 56 124 | Dazu fehlen dir noch Zutaten.
+tuete: 44 136 | Und, was ist drin? Apfel, 6 Kohle!
+verkauft: 51 129 | Heiltrank? Dafür gebe ich dir 7.
+maus schwert: 13 167 | 38 Münzen für Kurzschwert. Danke!
+--- bild
+groesse 940 620
+66 244 #B0BAC6 +-20
+90 545 #405C34 +-20
+275 400 #56303A +-20
+270 443 #78BE5A +-20
+400 443 #423226 +-20
+740 570 #BE78BE +-20

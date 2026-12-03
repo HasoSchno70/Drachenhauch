@@ -135,6 +135,11 @@ fn has_tag(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn needs(r: &mut Ruf) -> Result<(), Fehler> {
+    let w = welt(r)?;
+    texte(r, &w.k.dinge[ding(r, w, 1)?].braucht.iter().map(|b| b.zeigen()).collect::<Vec<_>>())
+}
+
 /// Feste und freie Eigenschaften.
 fn eigenschaft(g: &Gegenstand, name: &str) -> Option<W> {
     let n = name.to_lowercase();
@@ -516,6 +521,7 @@ modul!("items",
         befehl!("ITEMS_TITLE$", "ITEMS_TITLE$(items: ITEMS, item: STRING) AS STRING", title),
         befehl!("ITEMS_TAGS", "ITEMS_TAGS(items: ITEMS, item: STRING) AS ARRAY OF STRING", tags),
         befehl!("ITEMS_HAS_TAG", "ITEMS_HAS_TAG(items: ITEMS, item: STRING, tag: STRING) AS BOOLEAN", has_tag),
+        befehl!("ITEMS_NEEDS", "ITEMS_NEEDS(items: ITEMS, item: STRING) AS ARRAY OF STRING", needs),
         befehl!("ITEMS_GET", "ITEMS_GET(items: ITEMS, item: STRING, name: STRING [, fallback])", get),
         befehl!("ITEMS_HAS", "ITEMS_HAS(items: ITEMS, item: STRING, name: STRING) AS BOOLEAN", has),
         befehl!("ITEMS_BAGS", "ITEMS_BAGS(items: ITEMS) AS ARRAY OF STRING", bags),
@@ -577,6 +583,7 @@ doku!(
         ("ITEMS_TITLE$", "der Name zum Anzeigen", "the name to display"),
         ("ITEMS_TAGS", "die Marken (#wort) des Gegenstands", "the tags (#word) of the item"),
         ("ITEMS_HAS_TAG", "hat der Gegenstand die Marke tag?", "does the item have the tag?"),
+        ("ITEMS_NEEDS", "was der Gegenstand zum Anlegen braucht, als Text (\"kraft >= 4\")", "what the item needs to be worn, as text (\"strength >= 4\")"),
         ("ITEMS_GET", "eine Eigenschaft: title, stack, weight, value oder eine eigene; fallback, wenn es sie nicht gibt",
                       "a property: title, stack, weight, value or one of your own; fallback if there is none"),
         ("ITEMS_HAS", "hat der Gegenstand die Eigenschaft name?", "does the item have the property name?"),

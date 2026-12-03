@@ -96,7 +96,7 @@ schon das Laden.
 | Befehl | |
 |---|---|
 | `ITEMS_LOAD(path)`, `ITEMS_NEW(source, name = "items")`, `ITEMS_FREE` | |
-| `ITEMS_NAMES(items, tag = "")`, `ITEMS_EXISTS`, `ITEMS_TITLE$`, `ITEMS_TAGS`, `ITEMS_HAS_TAG`, `ITEMS_GET(items, item, name [, fallback])`, `ITEMS_HAS` | die Gegenstände; `GET` liest auch `title`, `stack`, `weight`, `value` |
+| `ITEMS_NAMES(items, tag = "")`, `ITEMS_EXISTS`, `ITEMS_TITLE$`, `ITEMS_TAGS`, `ITEMS_HAS_TAG`, `ITEMS_NEEDS`, `ITEMS_GET(items, item, name [, fallback])`, `ITEMS_HAS` | die Gegenstände; `GET` liest auch `title`, `stack`, `weight`, `value` |
 | `ITEMS_BAGS`, `ITEMS_BAG_NEW(items, bag, like = "")`, `ITEMS_BAG_REMOVE`, `ITEMS_BAG_EXISTS`, `ITEMS_BAG_TITLE$`, `ITEMS_BAG_CLEAR` | Behälter |
 | `ITEMS_BAG_SLOT_COUNT`, `ITEMS_BAG_SET_SLOT_COUNT`, `ITEMS_BAG_WEIGHT`, `ITEMS_BAG_GET_MAX_WEIGHT`, `ITEMS_BAG_SET_MAX_WEIGHT`, `ITEMS_BAG_SET`, `ITEMS_BAG_GET` | ihre Grenzen und Werte |
 | `ITEMS_SLOT`, `ITEMS_SLOT_NAME$`, `ITEMS_SLOT_ITEM$`, `ITEMS_SLOT_AMOUNT`, `ITEMS_SLOT_ACCEPTS` | ein Platz, Nummern ab 0 |
