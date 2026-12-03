@@ -13,7 +13,7 @@
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
 //! Attribute, Text und die fünf Entitäten -- keine Namensräume, kein Schema.
 
-use crate::modell::{staerke_klang, staerke_lesen, staerke_name, zahl, STAMM, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, HALS_HOCH, HALS_RUNTER, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
+use crate::modell::{ohne_striche, STRICHE, TRILLERT, TRILLERZUG, staerke_klang, staerke_lesen, staerke_name, zahl, STAMM, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, HALS_HOCH, HALS_RUNTER, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
     MAX_SYSTEME, PPQ, STACCATO, TENUTO};
 use crate::griffbild::{self, Bild};
 use crate::partitur::Name;
@@ -344,6 +344,7 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
     // Je Note (Stimme, Stelle in ihr), wie ihr Hals steht und ob ein Balken
     // sie mit der davor verbindet.
     let mut haende: Vec<(usize, usize, Option<bool>, bool)> = Vec::new();
+    let mut striche: Vec<(usize, String, u8)> = Vec::new();
     // Takte, die den davor wiederholen (System, Beginn), und wo das gerade gilt.
     let mut sim: Vec<(usize, i64)> = Vec::new();
     let mut sim_an = [false; MAX_SYSTEME];
@@ -400,6 +401,7 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
                 "direction" => {
                     richtung(&mut st, el, nr, takt_anfang + cursor + versatz(el, teilung))?;
                     if let Some(s) = system_von(el) { text_lesen(&mut st, el, s, takt_anfang, takt_anfang + cursor + versatz(el, teilung)); }
+                    if let Some(s) = system_von(el) { striche_lesen(&mut st, el, s, takt_anfang + cursor + versatz(el, teilung), &mut striche); }
                     if let Some(s) = system_von(el) { spanner_lesen(&mut st, el, s, takt_anfang + cursor + versatz(el, teilung)); }
                     marken_aus(el, &mut am_anfang, &mut am_ende);
                 }
@@ -589,7 +591,40 @@ fn text_lesen(st: &mut Stueck, el: &Knoten, s: usize, takt: i64, pos: i64) {
     let t = worte.join(" ");
     let a = st.anweisung(s, pos);
     let ziel = if el.attr("placement") == Some("below") { &mut a.unter } else { &mut a.ueber };
-    *ziel = Some(match ziel.take() { Some(v) => format!("{} {}", v, t), None => t });
+    *ziel = Some(match ziel.take().filter(|v| v != STRICHE) { Some(v) => format!("{} {}", v, t), None => t });
+}
+
+/// Gestrichelte Linien (`<dashes>`) hinter dem Text an der Stelle `pos`:
+/// `cresc.` und `dim.` sind Gabeln, alles andere bleibt Text. `offen`: System,
+/// Nummer, und was sie beendet (0: über, 1: unter dem System, 2: eine Gabel).
+fn striche_lesen(st: &mut Stueck, el: &Knoten, s: usize, pos: i64, offen: &mut Vec<(usize, String, u8)>) {
+    for k in el.alle("direction-type").flat_map(|t| t.alle("dashes")) {
+        let nr = k.attr("number").unwrap_or("1").to_string();
+        if k.attr("type") == Some("stop") {
+            let Some(i) = offen.iter().position(|o| (o.0, &o.1) == (s, &nr)) else { continue };
+            let art = offen.remove(i).2;
+            if art == 2 { st.gabel_setzen(s, pos, Gabel::Ende); continue; }
+            let a = st.anweisung(s, pos);
+            (if art == 0 { &mut a.ueber } else { &mut a.unter }).get_or_insert(STRICHE.into());
+        } else if k.attr("type") == Some("start") {
+            let a = st.anweisung(s, pos);
+            let unten = a.ueber.is_none() || (a.unter.is_some() && el.attr("placement") == Some("below"));
+            let ziel = if unten { &mut a.unter } else { &mut a.ueber };
+            let Some(t) = ziel.take() else { continue };
+            let w = t.trim_end_matches('.').to_lowercase();
+            let gabel = match w.as_str() {
+                "cresc" | "crescendo" => Some(Gabel::CrescWort),
+                "dim" | "diminuendo" | "decresc" | "decrescendo" => Some(Gabel::DimWort),
+                _ => None,
+            };
+            if let Some(g) = gabel {
+                st.gabel_setzen(s, pos, g);
+            } else {
+                *ziel = Some(format!("{} {}", t, STRICHE));
+            }
+            offen.push((s, nr, if gabel.is_some() { 2 } else { unten as u8 }));
+        }
+    }
 }
 
 /// Gabeln, Oktavierung und Pedal aus einem `<direction>` an der Stelle `pos`.
@@ -693,7 +728,7 @@ fn lyric_lesen(st: &mut Stueck, el: &Knoten, v: usize, melisma: &mut [bool; MAX_
 /// Artikulation und Verzierungen: Bit, Gruppe und Name in `<notations>`.
 const ZEICHEN: [(u32, &str, &str); 14] = [(STACCATO, "articulations", "staccato"), (TENUTO, "articulations", "tenuto"), (AKZENT, "articulations", "accent"),
     (MARCATO, "articulations", "strong-accent"), (KEIL, "articulations", "staccatissimo"), (ATEM, "articulations", "breath-mark"),
-    (ZAESUR, "articulations", "caesura"), (TRILLER, "ornaments", "trill-mark"), (MORDENT, "ornaments", "mordent"), (PRALLER, "ornaments", "inverted-mordent"),
+    (ZAESUR, "articulations", "caesura"), (TRILLERT, "ornaments", "trill-mark"), (MORDENT, "ornaments", "mordent"), (PRALLER, "ornaments", "inverted-mordent"),
     (DOPPELSCHLAG, "ornaments", "turn"), (DOPPELSCHLAG_UM, "ornaments", "inverted-turn"), (ABSTRICH, "technical", "down-bow"), (AUFSTRICH, "technical", "up-bow")];
 
 /// Die Striche eines Tremolos zwischen zwei Noten (0: keins).
@@ -719,10 +754,13 @@ fn notationen_lesen(st: &mut Stueck, el: &Knoten, v: usize, legato: &mut [Vec<St
             e.artikel |= match k.name.as_str() {
                 "tremolo" if k.attr("type").unwrap_or("single") == "single" =>
                     k.text.trim().parse::<usize>().ok().and_then(|n| TREMOLO.get(n.wrapping_sub(1))).copied().unwrap_or(0),
+                "trill-mark" => TRILLER,
                 name => ZEICHEN.iter().find(|z| z.2 == name).map(|z| z.0).unwrap_or(0),
             };
         }
         if n.alle("glissando").chain(n.alle("slide")).any(|g| g.attr("type") == Some("start")) { e.artikel |= GLISSANDO; }
+        if n.alle("ornaments").flat_map(|o| o.alle("wavy-line")).any(|w| w.attr("type") == Some("start")) { e.artikel |= TRILLERT; }
+        if e.artikel & TRILLERZUG != 0 { e.artikel &= !TRILLER; }
         if n.kind("fermata").is_some() { e.artikel |= FERMATE; }
         if n.kind("arpeggiate").is_some() { e.artikel |= ARPEGGIO; }
         // der Finger steht am Ton: einreihen, wo sein Kopf im Akkord liegt
@@ -1250,6 +1288,8 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, balken: &str, teil: usize, sti
     for gruppe in ["articulations", "ornaments", "technical"] {
         let mut drin: String = ZEICHEN.iter().filter(|(b, g, _)| t.artikel & b != 0 && *g == gruppe).map(|(_, _, n)| format!("            <{}/>\n", n)).collect();
         if gruppe == "ornaments" {
+            if t.artikel & TRILLERZUG != 0 { drin.push_str("            <wavy-line type=\"start\" number=\"1\"/>\n"); }
+            if t.zug_zu { drin.push_str("            <wavy-line type=\"stop\" number=\"1\"/>\n"); }
             if let Some(n) = TREMOLO.iter().position(|b| t.artikel & b != 0) { drin.push_str(&format!("            <tremolo type=\"single\">{}</tremolo>\n", n + 1)); }
             if tremolo > 0 {
                 let art = if gruppe_von(vorher) == gruppe_von(Some(t)) { "stop" } else { "start" };
@@ -1379,18 +1419,31 @@ fn metronom_xml(t: f64) -> String {
     format!("<metronome><beat-unit>quarter</beat-unit><per-minute>{}</per-minute></metronome>", zahl(t))
 }
 
+/// Ein Text für `<direction-type>`, mit einer gestrichelten Linie (`nr` > 0).
+fn worte(t: &str, nr: u8) -> String {
+    let linie = if nr > 0 { format!("\n        </direction-type>\n        <direction-type>\n          <dashes type=\"start\" number=\"{}\"/>", nr) } else { String::new() };
+    format!("<words>{}</words>{}", xml_text(t), linie)
+}
+
 /// Alle Anweisungen des Stücks: (System, Tick, was), an einer Stelle erst,
 /// was endet, dann was beginnt.
 fn anweisungen_xml(st: &Stueck) -> Vec<(usize, i64, Zeichen)> {
     let mut aus = Vec::new();
     for s in 0..st.systeme() {
-        for g in st.gabeln(s) { aus.push((s, g.bis, 0, Zeichen::Richtung("below", "<wedge type=\"stop\"/>".into()))); }
+        for g in st.gabeln(s) { aus.push((s, g.bis, 0, Zeichen::Richtung("below", if g.wort { "<dashes type=\"stop\" number=\"3\"/>".into() } else { "<wedge type=\"stop\"/>".into() }))); }
         for g in st.gabeln(s) {
+            if g.wort {
+                aus.push((s, g.von, 1, Zeichen::Richtung("below", worte(if g.lauter { "cresc." } else { "dim." }, 3))));
+                continue;
+            }
             let art = if g.lauter { "crescendo" } else { "diminuendo" };
             aus.push((s, g.von, 1, Zeichen::Richtung("below", format!("<wedge type=\"{}\"/>", art))));
         }
     }
     for s in 0..st.systeme() {
+        for (oben, lage, nr) in [(true, "above", 1), (false, "below", 2)] {
+            for (_, bis, _) in st.strichlinien(s, oben) { aus.push((s, bis, 0, Zeichen::Richtung(lage, format!("<dashes type=\"stop\" number=\"{}\"/>", nr)))); }
+        }
         for (von, bis, n) in st.oktaven(s) {
             let groesse = if n.abs() == 2 { 15 } else { 8 };
             let lage = if n > 0 { "above" } else { "below" };
@@ -1405,8 +1458,10 @@ fn anweisungen_xml(st: &Stueck) -> Vec<(usize, i64, Zeichen)> {
     for (&(s, p), a) in &st.anweisungen {
         if let Some(t) = &a.akkord { aus.push((s, p, 2, Zeichen::Akkord(t.clone(), st.griffbild(s, t)))); }
         if let Some(t) = a.tempo { aus.push((s, p, 1, Zeichen::Tempo(t))); }
-        if let Some(t) = &a.ueber { aus.push((s, p, 1, Zeichen::Richtung("above", format!("<words>{}</words>", xml_text(t))))); }
-        if let Some(t) = &a.unter { aus.push((s, p, 1, Zeichen::Richtung("below", format!("<words>{}</words>", xml_text(t))))); }
+        for (t, lage, nr) in [(&a.ueber, "above", 1), (&a.unter, "below", 2)] {
+            let Some((t, linie)) = t.as_deref().map(ohne_striche).filter(|t| !t.0.is_empty()) else { continue };
+            aus.push((s, p, 1, Zeichen::Richtung(lage, worte(t, if linie { nr } else { 0 }))));
+        }
     }
     aus.sort_by_key(|a| (a.1, a.0, a.2));
     aus.into_iter().map(|(s, p, _, z)| (s, p, z)).collect()
@@ -1682,6 +1737,24 @@ mod tests {
         let mut s = Stueck::neu();
         s.lesen(t).unwrap();
         s
+    }
+
+    #[test]
+    fn linien_rundweg() {
+        for t in ["!p !cresc. c4/4 d e f | !f g/2 !dim. a | !end g/1 | a |",
+                  "c4/4 above=\"rit. ---\" d e f | above=end g/1 | above=\"accel. ---\" below=\"poco a poco ---\" a/2 tempo=160 b | below=\"dolce\" c5/1 |",
+                  "above=\"rit. ---\" c5/1~-trline | c5/2 d-trline | above=\"a tempo\" e/1-tr |"] {
+            let s = stueck(t);
+            let x = schreiben(&s);
+            assert_eq!(lesen(&x, 0).unwrap().text(), s.text(), "{}", x);
+        }
+        let x = schreiben(&stueck("above=\"rit. ---\" c5/1~-trline | c5 | !cresc. d |"));
+        assert_eq!((x.matches("<dashes type=\"start\"").count(), x.matches("<dashes type=\"stop\"").count(), x.matches("<wavy-line").count()), (2, 2, 2));
+        let (a, b) = (x.find("<wavy-line type=\"start\"").unwrap(), x.find("<wavy-line type=\"stop\"").unwrap());
+        assert!(x[a..b].contains("<measure number=\"2\">"));
+        // Worte und Striche in getrennten <direction>, wie andere Programme
+        let x = x.replace("\n        </direction-type>\n        <direction-type>\n          <dashes", "\n        </direction-type>\n      </direction>\n      <direction>\n        <direction-type>\n          <dashes");
+        assert!(lesen(&x, 0).unwrap().text().contains("above=\"rit. ---\""));
     }
 
     #[test]

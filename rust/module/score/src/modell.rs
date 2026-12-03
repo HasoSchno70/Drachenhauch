@@ -143,13 +143,16 @@ pub const STUMM: u32 = SCHRAEG | STICHNOTE;
 pub const AN_ALLEN: u32 = TREMOLI | HALS_HOCH | HALS_RUNTER | FLAGEOLETT | KREUZKOPF | SCHRAEG | STICHNOTE;
 /// Wie sie im Notentext heißen (`c4/4-.`), in der Reihenfolge der Ausgabe;
 /// beim Lesen gilt der erste, mit dem es weitergeht (`trem3` vor `tr`).
-pub const ARTIKEL: [(&str, u32); 28] = [(".", STACCATO), ("-", TENUTO), (">", AKZENT), ("^", MARCATO), ("fermata", FERMATE),
-    ("trem1", TREMOLO[0]), ("trem2", TREMOLO[1]), ("trem3", TREMOLO[2]), ("tr", TRILLER), ("arp", ARPEGGIO), ("wedge", KEIL),
+pub const ARTIKEL: [(&str, u32); 29] = [(".", STACCATO), ("-", TENUTO), (">", AKZENT), ("^", MARCATO), ("fermata", FERMATE),
+    ("trem1", TREMOLO[0]), ("trem2", TREMOLO[1]), ("trem3", TREMOLO[2]), ("trline", TRILLERZUG), ("tr", TRILLER), ("arp", ARPEGGIO), ("wedge", KEIL),
     ("mordent", MORDENT), ("prall", PRALLER), ("turn", DOPPELSCHLAG), ("iturn", DOPPELSCHLAG_UM), ("down", ABSTRICH), ("up", AUFSTRICH),
     ("breath", ATEM), ("caesura", ZAESUR), ("gliss", GLISSANDO),
     ("stemup", HALS_HOCH), ("stemdown", HALS_RUNTER), ("beam", BALKEN_ZU), ("nobeam", BALKEN_NEU),
     ("harm", FLAGEOLETT), ("x", KREUZKOPF), ("slash", SCHRAEG), ("small", STICHNOTE)];
 
+/// Ein Triller mit Schlangenlinie, so lang wie die Note (samt Haltebogen).
+pub const TRILLERZUG: u32 = 1 << 29;
+pub const TRILLERT: u32 = TRILLER | TRILLERZUG;
 /// Kein Artikel: dieses Element (ohne Köpfe, einen Takt lang) wiederholt den
 /// Takt davor (`sim`).
 pub const WIE_DAVOR: u32 = 1 << 28;
@@ -345,14 +348,28 @@ pub const OKTAVEN: [(&str, i32); 5] = [("8va", 1), ("8vb", -1), ("15ma", 2), ("1
 
 /// Eine Crescendo- oder Diminuendo-Gabel beginnt, oder die offene endet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Gabel { Cresc, Dim, Ende }
+pub enum Gabel { Cresc, Dim, CrescWort, DimWort, Ende }
 
-/// Eine Gabel von bis (Ticks). `ziel`: die Stärke, die an ihrem Ende steht.
+/// Wie sie im Notentext heißen; mit Punkt als Wort mit gestrichelter Linie.
+pub const GABELN: [(&str, Gabel); 5] = [("!cresc", Gabel::Cresc), ("!dim", Gabel::Dim), ("!cresc.", Gabel::CrescWort), ("!dim.", Gabel::DimWort), ("!end", Gabel::Ende)];
+
+/// Das Ende einer gestrichelten Linie hinter einem Text.
+pub const STRICHE: &str = "---";
+
+/// Ein Text ohne die Striche am Ende (`rit. ---`), und ob welche da waren.
+pub fn ohne_striche(t: &str) -> (&str, bool) {
+    let k = t.trim_end_matches('-');
+    if t.len() - k.len() > 1 { (k.trim_end(), true) } else { (t, false) }
+}
+
+/// Eine Gabel von bis (Ticks), als Zeichen oder als Wort. `ziel`: die Stärke,
+/// die an ihrem Ende steht.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GabelSpanne {
     pub von: i64,
     pub bis: i64,
     pub lauter: bool,
+    pub wort: bool,
     pub ziel: Option<u8>,
 }
 
@@ -1196,10 +1213,13 @@ impl Stueck {
     /// Stärke, alles am Schluss) -- MusicXML nennt jedes.
     pub fn enden_kuerzen(&mut self) {
         let laenge = self.laenge();
+        let tempi: Vec<i64> = self.anweisungen.iter().filter(|a| a.1.tempo.is_some()).map(|a| a.0 .1).collect();
         for s in 0..self.systeme() {
             let dyn_ = self.staerken_von(s);
             for (&(_, p), a) in self.anweisungen.range_mut((s, i64::MIN)..=(s, i64::MAX)) {
                 if a.gabel == Some(Gabel::Ende) && (p >= laenge || dyn_.contains_key(&p)) { a.gabel = None; }
+                if (p >= laenge || tempi.contains(&p)) && a.ueber.as_deref() == Some(STRICHE) { a.ueber = None; }
+                if p >= laenge && a.unter.as_deref() == Some(STRICHE) { a.unter = None; }
                 if p >= laenge && a.oktave == Some(0) { a.oktave = None; }
                 if p >= laenge && a.pedal == Some(false) { a.pedal = None; }
             }
@@ -1219,7 +1239,7 @@ impl Stueck {
             let naechstes = zeichen.get(i + 1).map(|z| z.0).unwrap_or(i64::MAX);
             let d = dyn_.range(von + 1..).next().map(|(&p, _)| p).unwrap_or(i64::MAX);
             let bis = naechstes.min(d).min(self.laenge());
-            if bis > von { aus.push(GabelSpanne { von, bis, lauter: g == Gabel::Cresc, ziel: dyn_.get(&bis).copied() }); }
+            if bis > von { aus.push(GabelSpanne { von, bis, lauter: matches!(g, Gabel::Cresc | Gabel::CrescWort), wort: matches!(g, Gabel::CrescWort | Gabel::DimWort), ziel: dyn_.get(&bis).copied() }); }
         }
         aus
     }
@@ -1253,18 +1273,14 @@ impl Stueck {
             let an = if pos > p { format!("@{}", viertel(pos - p)) } else { String::new() };
             let mut t = String::new();
             if let Some(k) = &a.akkord { t.push_str(&format!(" {}{}", text_schreiben(k), an)); }
-            match a.gabel {
-                Some(Gabel::Cresc) => t.push_str(&format!(" !cresc{}", an)),
-                Some(Gabel::Dim) => t.push_str(&format!(" !dim{}", an)),
-                Some(Gabel::Ende) => t.push_str(&format!(" !end{}", an)),
-                None => {}
-            }
+            if let Some((n, _)) = GABELN.iter().find(|g| Some(g.1) == a.gabel) { t.push_str(&format!(" {}{}", n, an)); }
+            let text = |x: &String| if x == STRICHE { "end".to_string() } else { text_schreiben(x) };
             if let Some(n) = a.oktave { t.push_str(&format!(" {}{}", OKTAVEN.iter().find(|o| o.1 == n).map(|o| o.0).unwrap_or("loco"), an)); }
             if let Some(p) = a.pedal { t.push_str(&format!(" {}{}", if p { "ped" } else { "pedoff" }, an)); }
             if let Some(x) = a.tempo { t.push_str(&format!(" tempo={}{}", zahl(x), an)); }
-            if let Some(x) = &a.ueber { t.push_str(&format!(" above={}{}", text_schreiben(x), an)); }
+            if let Some(x) = &a.ueber { t.push_str(&format!(" above={}{}", text(x), an)); }
             if let Some(x) = &a.figuren { t.push_str(&format!(" fig=\"{}\"{}", crate::generalbass::text(x), an)); }
-            if let Some(x) = &a.unter { t.push_str(&format!(" below={}{}", text_schreiben(x), an)); }
+            if let Some(x) = &a.unter { t.push_str(&format!(" below={}{}", text(x), an)); }
             aus.push((v.unwrap_or(s * MAX_STIMMEN), p, t));
         }
         aus
@@ -1484,7 +1500,7 @@ impl Stueck {
         }
         if let Some(s) = w.strip_prefix('!') {
             let (wort, pos) = self.wort_stelle(w)?;
-            if let Some(g) = match wort { "!cresc" => Some(Gabel::Cresc), "!dim" => Some(Gabel::Dim), "!end" => Some(Gabel::Ende), _ => None } {
+            if let Some(g) = GABELN.iter().find(|g| g.0 == wort).map(|g| g.1) {
                 let sys = self.system();
                 self.gabel_setzen(sys, pos, g);
                 return Ok(());
@@ -1666,7 +1682,8 @@ impl Stueck {
             }
             "above" | "below" => {
                 let (wort, pos) = self.wort_stelle(v)?;
-                let t = text_lesen(k, wort)?;
+                let t = if wort == "end" { STRICHE.to_string() } else { text_lesen(k, wort)? };
+                let t = match ohne_striche(&t) { ("", true) => STRICHE.to_string(), (w, true) => format!("{} {}", w, STRICHE), _ => t };
                 let s = self.system();
                 let a = self.anweisung(s, pos);
                 *(if k == "above" { &mut a.ueber } else { &mut a.unter }) = Some(t).filter(|t| !t.trim().is_empty());
@@ -1798,12 +1815,55 @@ impl Stueck {
         self.anweisungen.range((0, i64::MIN)..=(0, pos)).rev().find_map(|(_, a)| a.tempo).unwrap_or(self.tempo)
     }
 
-    /// Das Tempo über die gespielte Zeit: (ab Tick, Viertel je Minute).
+    /// Die gestrichelten Linien hinter Texten über (oder unter) einem System:
+    /// (von, bis, Text), jede bis zum nächsten Text dort; über dem System
+    /// beendet sie auch ein Tempo.
+    pub fn strichlinien(&self, s: usize, oben: bool) -> Vec<(i64, i64, &str)> {
+        let texte: Vec<(i64, &str)> = self.anweisungen.range((s, i64::MIN)..=(s, i64::MAX))
+            .filter_map(|(&(_, p), a)| Some((p, (if oben { &a.ueber } else { &a.unter }).as_deref()?))).collect();
+        let mut aus = Vec::new();
+        for (i, &(von, t)) in texte.iter().enumerate() {
+            let (text, true) = ohne_striche(t) else { continue };
+            let tempo = self.anweisungen.range((0, von + 1)..=(0, i64::MAX)).find(|a| oben && a.1.tempo.is_some()).map(|a| a.0 .1);
+            let bis = texte.get(i + 1).map(|n| n.0).into_iter().chain(tempo).min().unwrap_or(i64::MAX).min(self.laenge());
+            if !text.is_empty() && bis > von { aus.push((von, bis, text)); }
+        }
+        aus
+    }
+
+    /// Wo das Tempo nach und nach anders wird (`rit. ---`, `accel. ---` über
+    /// dem obersten System): (von, bis, Tempo davor, Tempo am Ende). Es läuft
+    /// auf das Tempo zu, das dort steht, sonst um ein Viertel daneben.
+    pub fn tempo_linien(&self) -> Vec<(i64, i64, f64, f64)> {
+        self.strichlinien(0, true).into_iter().filter_map(|(von, bis, t)| {
+            let t = t.to_lowercase();
+            let faengt = |w: &[&str]| w.iter().any(|w| t.contains(w));
+            let schneller = faengt(&["accel", "string", "stretto"]);
+            if !schneller && !faengt(&["rit", "rall", "allarg", "slow"]) { return None; }
+            let davor = self.tempo_an(von);
+            let ziel = self.anweisungen.get(&(0, bis)).and_then(|a| a.tempo).filter(|z| (*z > davor) == schneller && *z != davor);
+            Some((von, bis, davor, ziel.unwrap_or(davor * if schneller { 1.25 } else { 0.75 })))
+        }).collect()
+    }
+
+    /// Das Tempo über die gespielte Zeit: (ab Tick, Viertel je Minute); ein
+    /// Ritardando in Stufen von einer Achtel.
     pub fn tempi(&self) -> Vec<(i64, f64)> {
+        const STUFE: i64 = PPQ / 2;
         let mut aus: Vec<(i64, f64)> = Vec::new();
+        let linien = self.tempo_linien();
+        let mut stellen: std::collections::BTreeSet<i64> = self.anweisungen.iter().filter(|a| a.1.tempo.is_some()).map(|a| a.0 .1).collect();
+        for l in &linien { stellen.extend((l.0..l.1).step_by(STUFE as usize).chain([l.1])); }
+        let tempo = |p: i64| match linien.iter().find(|l| l.0 <= p && p < l.1) {
+            Some(&(von, bis, a, b)) => {
+                let mitte = (p - von) / STUFE * STUFE + STUFE / 2;
+                ((a + (b - a) * (mitte as f64 / (bis - von) as f64).min(1.0)) * 100.0).round() / 100.0
+            }
+            None => self.tempo_an(p),
+        };
         for (a, b, p) in self.ablauf() {
-            let wechsel = self.anweisungen.range((0, a + 1)..(0, b.max(a + 1))).filter_map(|(&(_, q), w)| Some((p + q - a, w.tempo?)));
-            for (ab, t) in std::iter::once((p, self.tempo_an(a))).chain(wechsel) {
+            let wechsel = stellen.range(a + 1..b.max(a + 1)).map(|&q| (p + q - a, tempo(q)));
+            for (ab, t) in std::iter::once((p, tempo(a))).chain(wechsel) {
                 if aus.last().is_none_or(|l| l.1 != t) { aus.push((ab, t)); }
             }
         }
@@ -2308,14 +2368,22 @@ impl Stueck {
                         _ => dauer,
                     };
                     let spaeter = schritt * nr as i64;
+                    // Ein Triller geht durch den Haltebogen weiter.
+                    let mut d = d;
+                    let trillert = e.artikel & TRILLERT != 0 && nr + 1 == e.koepfe.len();
+                    for n in stimme[ei + 1..].iter().take_while({
+                        let mut offen = k.bogen && trillert;
+                        move |n| { let da = offen && n.koepfe.iter().any(|q| q.ton.midi() == m); offen = da && n.koepfe.iter().any(|q| q.ton.midi() == m && q.bogen); da }
+                    }) { d += n.dauer; }
                     let i = match gebunden.iter().find(|(t, _)| *t == m) {
+                        Some(&(_, usize::MAX)) => usize::MAX,
                         Some(&(_, i)) => { roh[i].1 += d; i }
                         None => {
                             let ab = pos + vor + spaeter;
                             for (a, b, ton) in self.spielweise(e, nr, (v / MAX_STIMMEN, pos), d - spaeter, stimme.get(ei + 1)) {
                                 roh.push((ab + a, b - a, ton + hoch.unwrap_or(0), laut, v));
                             }
-                            roh.len() - 1
+                            if trillert { usize::MAX } else { roh.len() - 1 }
                         }
                     };
                     if k.bogen { neu_gebunden.push((m, i)); }
@@ -2378,7 +2446,7 @@ impl Stueck {
             }
         }
         if nr + 1 < e.koepfe.len() { return vec![(0, d, m)]; }
-        if e.artikel & TRILLER != 0 {
+        if e.artikel & TRILLERT != 0 {
             let hoch = self.nebenton(t, system, pos, 1);
             // ungerade viele Zweiunddreißigstel: Anfang und Ende auf dem Ton
             let n = (d / (PPQ / 8)).max(3);
@@ -3303,7 +3371,7 @@ mod tests {
     #[test]
     fn gabeln_und_ihr_ende() {
         let s = stueck("!p !cresc c4/4 d !f e f | !dim g/4 a !end b !cresc@0.5 c5 | !dim d/1 |");
-        let g = |a: i64, b: i64, lauter: bool, ziel: Option<u8>| GabelSpanne { von: a * PPQ / 2, bis: b * PPQ / 2, lauter, ziel };
+        let g = |a: i64, b: i64, lauter: bool, ziel: Option<u8>| GabelSpanne { von: a * PPQ / 2, bis: b * PPQ / 2, lauter, wort: false, ziel };
         // bis zur Staerke, bis !end, bis zur naechsten Gabel, bis zum Schluss
         assert_eq!(s.gabeln(0), vec![g(0, 4, true, Some(96)), g(8, 12, false, None), g(15, 16, true, None), g(16, 24, false, None)]);
         assert_eq!(stueck(&s.text()).anweisungen, s.anweisungen);
@@ -3320,6 +3388,31 @@ mod tests {
         for (t, fehler) in [("!lauter c4", "!cresc"), ("!cresc@x c4", "hinter @"), ("{grace !dim c4/8 } d/4", "Vorschlag")] {
             assert!(Stueck::neu().lesen(t).unwrap_err().contains(fehler), "{}", t);
         }
+    }
+
+    #[test]
+    fn gestrichelte_linien() {
+        let s = stueck("!p !cresc. c4/4 d e f | !f g/1 | !dim. a/2 !end g |");
+        assert_eq!(s.gabeln(0).iter().map(|g| (g.lauter, g.wort)).collect::<Vec<_>>(), [(true, true), (false, true)]);
+        assert_eq!(s.ereignisse()[2][3], stueck("!p !cresc c4/4 d e f | !f g/1 |").ereignisse()[2][3]);
+        assert_eq!(stueck(&s.text()).text(), s.text());
+        // ein Text mit Strichen reicht bis zum naechsten, zum Tempo oder zu end
+        let s = stueck("above=\"poco --\" c4/4 above=\"meno\" d above=\"x ---\" e above=end f | above=\"rit. ---\" g/2 tempo=80 a | below=\"y---\" b/1 |");
+        let t = |oben| s.strichlinien(0, oben).iter().map(|l| (l.0 / PPQ, l.1 / PPQ, l.2.to_string())).collect::<Vec<_>>();
+        assert_eq!(t(true), [(0, 1, "poco".to_string()), (2, 3, "x".to_string()), (4, 6, "rit.".to_string())]);
+        assert_eq!(t(false), [(8, 12, "y".to_string())]);
+        assert_eq!(stueck(&s.text()).text(), s.text());
+        // rit. laeuft auf das Tempo zu, das dort steht
+        let s = stueck("tempo=120 c4/2 above=\"rit. ---\" d | tempo=60 e/1 |");
+        assert_eq!(s.tempi(), [(0, 120.0), (2 * PPQ, 112.5), (5 * PPQ / 2, 97.5), (3 * PPQ, 82.5), (7 * PPQ / 2, 67.5), (4 * PPQ, 60.0)]);
+        // ohne eins geht es danach im alten weiter; accel. wird schneller
+        let s = stueck("tempo=100 above=\"accel. ---\" c4/4 above=end d e f |");
+        assert_eq!(s.tempi(), [(0, 106.25), (PPQ / 2, 118.75), (PPQ, 100.0)]);
+        assert_eq!(stueck("tempo=100 above=\"dolce ---\" c4/1 |").tempi(), [(0, 100.0)]);
+        // ein Triller geht durch den Haltebogen weiter
+        let n = |t: &str| stueck(t).ereignisse().len();
+        assert_eq!(n("c5/4~-trline c5/4~ c5/2 d/4"), n("c5/1-tr d/4"));
+        assert_eq!(n("c5/4~-tr c5/4 c5/2"), n("c5/2-trline c5/2"));
     }
 
     #[test]
