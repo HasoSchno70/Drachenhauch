@@ -404,3 +404,13 @@ fn laternenwald_ist_zu_schaffen() {
         println!("{}: {} Orte", k.levels[i].name, orte.len());
     }
 }
+
+/// Auch wenn der letzte Schritt genau auf dem Boden endet, statt anzustossen.
+#[test]
+fn jede_landung_meldet_sich_einmal() {
+    for hoehe in 10..60 {
+        let mut s = spiel(&format!("hero\n  jump_height {hoehe}"), &format!("{}.@.. ####", "....\n".repeat(10)));
+        lauf(&mut s, 60, ein(0.0, 0.0, false));
+        assert_eq!(lauf(&mut s, 160, ein(0.0, 0.0, true)), ["jump", "land"], "{hoehe}");
+    }
+}

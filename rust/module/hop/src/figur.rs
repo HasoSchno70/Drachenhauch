@@ -299,6 +299,11 @@ impl Figur {
         m.push("jump");
     }
 
+    fn landen(&mut self, m: Melder) {
+        if self.luftzeit > 0.1 { m.push("land"); }
+        (self.luftzeit, self.springt) = (0.0, false);
+    }
+
     // ------------------------------------------------------------- Schritt
 
     pub fn schritt(&mut self, w: &Welt, m: Melder) {
@@ -437,6 +442,7 @@ impl Figur {
         // Boden faehrt sie schon mit, siehe Spiel::platten).
         let mut mit = self.trag;
         if self.boden {
+            if !war_boden { self.landen(m); }
             let band = match unter { Art::BandLinks => -k.belt, Art::BandRechts => k.belt, _ => 0.0 };
             let platte = w.platte_unter(self.x, self.w, fuss).map_or(0.0, |i| w.tempo(i).0);
             self.trag = band + platte;
@@ -486,7 +492,7 @@ impl Figur {
         if self.weg_x(w, (self.vx + mit) * DT, self.boden) { (self.vx, self.trag) = (0.0, 0.0); }
         if weg_y != 0.0 && self.weg_y(w, weg_y) {
             if self.vy >= 0.0 {
-                if self.luftzeit > 0.1 { m.push("land"); }
+                self.landen(m);
                 self.boden = true;
             }
             (self.vy, self.springt) = (0.0, false);
