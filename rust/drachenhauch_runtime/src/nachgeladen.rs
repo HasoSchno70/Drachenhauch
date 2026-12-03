@@ -675,8 +675,18 @@ thread_local! {
     static GEHALTEN: std::cell::RefCell<HashMap<u64, Value>> = std::cell::RefCell::new(HashMap::new());
 }
 
-/// Die naechste Nummer einer gehaltenen Funktion; 0 heisst "Fehler".
+/// Die naechste Nummer einer gehaltenen Funktion; 0 heisst "Fehler". Die
+/// oberen Bits nennen den Faden, dessen Tafel sie haelt (`besitzer`).
 static NAECHSTE_FUNKTION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+static NAECHSTER_FADEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+const FADEN_BITS: u32 = 40;
+
+thread_local! {
+    static FADEN: u64 = NAECHSTER_FADEN.fetch_add(1, Ordering::Relaxed);
+}
+
+/// Der Faden, der die Funktion `id` haelt.
+fn besitzer(id: u64) -> u64 { id >> FADEN_BITS }
 
 /// Losgelassen aus einem fremden Faden, erledigt beim naechsten Befehl.
 fn vorgemerkt() -> &'static Mutex<Vec<u64>> {
@@ -684,9 +694,17 @@ fn vorgemerkt() -> &'static Mutex<Vec<u64>> {
     V.get_or_init(|| Mutex::new(Vec::new()))
 }
 
-/// Vorgemerkte loslassen (im Faden des Programms, vor jedem Befehl).
+/// Vorgemerkte loslassen (im Faden des Programms, vor jedem Befehl). Nur die
+/// eigenen: wer auch fremde naehme, verloere sie, und ihr Faden liesse sie nie los.
 fn vorgemerkte_loslassen() {
-    let ids = std::mem::take(&mut *vorgemerkt().lock().unwrap_or_else(|e| e.into_inner()));
+    let ids: Vec<u64> = {
+        let mut v = vorgemerkt().lock().unwrap_or_else(|e| e.into_inner());
+        if v.is_empty() { return; }
+        let ich = FADEN.with(|f| *f);
+        let (meine, fremde) = std::mem::take(&mut *v).into_iter().partition(|i| besitzer(*i) == ich);
+        *v = fremde;
+        meine
+    };
     if ids.is_empty() { return; }
     // Ausserhalb der Tafel fallen lassen: das Ende einer Funktion kann
     // Drop-Code ausloesen, der die Tafel nicht sehen darf.
@@ -705,7 +723,7 @@ unsafe extern "C" fn funktion_halten(r: *mut abi::DhRuf, stelle: usize) -> u64 {
         Some(v) => { ruf.fehler = Some(crate::argument::erwartet(ruf.name, "FUNCREF", Some(stelle + 1), v)); return 0; }
         None => { ruf.fehler = Some(crate::argument::fehlt(ruf.name, stelle + 1)); return 0; }
     };
-    let id = NAECHSTE_FUNKTION.fetch_add(1, Ordering::Relaxed);
+    let id = FADEN.with(|f| *f) << FADEN_BITS | NAECHSTE_FUNKTION.fetch_add(1, Ordering::Relaxed);
     GEHALTEN.with(|g| g.borrow_mut().insert(id, f));
     id
 }
@@ -722,12 +740,17 @@ unsafe extern "C" fn rufen_gehalten(r: *mut abi::DhRuf, id: u64, args: *const ab
 
 unsafe extern "C" fn funktion_loslassen(id: u64) -> i32 {
     std::panic::catch_unwind(|| {
-        let weg = GEHALTEN.with(|g| g.try_borrow_mut().ok().and_then(|mut g| g.remove(&id)));
+        // `None`: die Tafel ist gerade offen; `Some(None)`: schon losgelassen.
+        let weg = if besitzer(id) == FADEN.with(|f| *f) {
+            GEHALTEN.with(|g| g.try_borrow_mut().ok().map(|mut g| g.remove(&id)))
+        } else {
+            None
+        };
         match weg {
-            Some(v) => { drop(v); 1 }
+            Some(v) => i32::from(v.is_some()),
             None => {
-                // Vielleicht aus einem fremden Faden (oder waehrend die
-                // Tafel gerade offen ist): beim naechsten Befehl.
+                // Aus einem fremden Faden (oder waehrend die Tafel gerade
+                // offen ist): beim naechsten Befehl des Besitzers.
                 vorgemerkt().lock().unwrap_or_else(|e| e.into_inner()).push(id);
                 0
             }
@@ -1511,6 +1534,8 @@ mod tests {
         let n = gehalten_anzahl();
         std::thread::spawn(move || f.loslassen()).join().unwrap();
         assert_eq!(gehalten_anzahl(), n, "erst vorgemerkt");
+        // Ein Befehl in einem anderen Faden darf sie nicht wegnehmen.
+        std::thread::spawn(vorgemerkte_loslassen).join().unwrap();
         let _ = rufen("pruefhalt_pair", &[], &mut w);
         assert_eq!(gehalten_anzahl(), n - 1, "beim naechsten Befehl losgelassen");
     }
