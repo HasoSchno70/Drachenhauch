@@ -1,10 +1,10 @@
 # score -- music engraving for Drachenhauch / Notensatz für Drachenhauch
 
 A module of its own (native library), not part of the runtime: a piece of
-music as note text or MusicXML, laid out by the rules of engraving, returned as glyphs,
+music as note text, ABC or MusicXML, laid out by the rules of engraving, returned as glyphs,
 lines and triangles for the program to draw, and as events to play.
 Ein eigenes Modul (Bibliothek), nicht Teil der Laufzeit: ein Stück als
-Notentext oder MusicXML, gesetzt nach den Regeln des Notenstichs, zurück als Zeichen,
+Notentext, ABC oder MusicXML, gesetzt nach den Regeln des Notenstichs, zurück als Zeichen,
 Linien und Dreiecke zum Zeichnen und als Ereignisse zum Abspielen.
 
 The module computes, the program draws and plays (`TEXT`, `LINEW`,
@@ -33,12 +33,13 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 
 | Command / Befehl | What it does / Was es tut |
 |---|---|
-| `SCORE_NEW(text = "") AS SCORE` | a piece from note text / ein Stück aus Notentext |
-| `SCORE_LOAD(path, part = 0) AS SCORE` | from a file: note text, MusicXML (`.musicxml`, `.xml`) or `.mxl`; `part` picks the part, -1 takes all of them, one below the other / aus einer Datei; `part` wählt den Teil, -1 nimmt alle |
+| `SCORE_NEW(text = "") AS SCORE` | a piece from note text (or ABC, MusicXML) / ein Stück aus Notentext (oder ABC, MusicXML) |
+| `SCORE_LOAD(path, part = 0) AS SCORE` | from a file: note text, ABC (`part` picks the tune, from 0), MusicXML (`.musicxml`, `.xml`) or `.mxl`; `part` picks the part, -1 takes all of them, one below the other / aus einer Datei; `part` wählt den Teil, -1 nimmt alle |
 | `SCORE_PART_COUNT(score)`, `SCORE_PART_NAME$(score, part)`, `SCORE_PART_STAFF(score, part)` | the instruments of a full score (from 0): how many, the name, the first staff (from 1) / die Instrumente einer Partitur: Zahl, Name, erstes System |
+| `SCORE_PART_PROGRAM(score, part) AS INTEGER` | the sound of an instrument in General MIDI, 1 to 128 (`program=`; without: 1, a piano) / der Klang eines Instruments |
 | `SCORE_PART_EXTRACT(score, part) AS SCORE` | one instrument as a piece of its own, with the measures, tempo and title of the score; a transposing instrument as its player reads it, empty measures as multi-measure rests / ein Instrument als eigenes Stück (Stimmauszug), wie der Spieler es liest, mit Mehrtaktpausen |
 | `SCORE_FROM_NOTES(notes, options = "") AS SCORE` | a piece from played notes (5 numbers per note: start, duration in quarter beats, MIDI pitch, velocity, track -- like `SCORE_EVENTS`, or from `MIDI_FILE_NOTE` with the seconds turned into beats), see below / ein Stück aus gespielten Tönen, siehe unten |
-| `SCORE_PARTS(path) AS ARRAY OF STRING` | the names of the parts of a MusicXML file / die Namen der Teile |
+| `SCORE_PARTS(path) AS ARRAY OF STRING` | the names of the parts of a MusicXML file, the titles of the tunes of an ABC file / die Namen der Teile, die Titel der Lieder |
 | `SCORE_SAVE(score, path)` | `.musicxml`/`.xml` as MusicXML, `.mxl` packed, else note text / speichern |
 | `SCORE_MUSICXML$(score)` | the piece as MusicXML text / als MusicXML-Text |
 | `SCORE_ADD(score, text)` | append note text / Notentext anhängen |
@@ -55,6 +56,10 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_TEXT$(score)` | the piece as note text / das Stück als Notentext |
 | `SCORE_COUNT(score)` | notes, chords and rests / Noten, Akkorde und Pausen |
 | `SCORE_MEASURES(score)` | measures / Takte |
+| `SCORE_MEASURE_AT(score, beat)`, `SCORE_MEASURE_START(score, measure)` | the measure (from 0) of a written beat, and where one starts / der Takt eines geschriebenen Schlags, und wo einer beginnt |
+| `SCORE_MEASURE_INSERT(score, measure, count = 1)` | empty measures before this one (`SCORE_MEASURES`: after the last) / leere Takte vor diesem |
+| `SCORE_MEASURE_DELETE(score, measure, count = 1)` | take measures out; key, time, clef and tempo from there on stay / Takte löschen; was danach gilt, bleibt |
+| `SCORE_MEASURE_COPY(score, measure, target, count = 1)` | copy measures before the measure `target`: their notes and what stands at them, without repeat signs and jumps / Takte kopieren, ohne Wiederholungszeichen und Sprünge |
 | `SCORE_BEATS(score)` | length as played (repeats written out) in quarter beats / gespielte Länge in Vierteln |
 | `SCORE_IS_WRITTEN(score)`, `SCORE_SET_WRITTEN(score, written)` | whether the score stands as its players read it (`written=on`), and write it so: each transposing instrument in its own key, or all at sounding pitch; it sounds the same / ob die Partitur steht, wie ihre Spieler sie lesen, und sie so (oder klingend) schreiben |
 | `SCORE_TRANSPOSE(score, semitones)` | everything up (or down) by semitones: pitches, keys and chord symbols, intervals keep their spelling / alles um Halbtöne versetzen: Töne, Tonarten, Akkordsymbole |
@@ -120,6 +125,7 @@ staff=2 clef=bass g2/2. | b2/2. | c3/2. | g2/2. |
 | `-.` `--` `->` `-^` `-fermata` | staccato, tenuto, accent, marcato, fermata (a rest takes only the fermata) / Artikulation |
 | `-tr` `-arp` | trill (with the next step of the scale) and arpeggio (from the bottom) / Triller, Arpeggio |
 | `-mordent` `-prall` `-turn` `-iturn` | mordent (lower), upper mordent, turn, inverted turn / Mordent, Pralltriller, Doppelschlag |
+| `-trline` | trill with a wavy line as long as the note, also over its ties / Triller mit Schlangenlinie, so lang wie die Note |
 | `-trem1` `-trem2` `-trem3` | tremolo with one to three strokes / Tremolo |
 | `{trem3 c4/2 e}` | tremolo between two notes or chords: `trem1` to `trem3`, both written with the length of the whole: here they last one half note together / Tremolo zwischen zwei Noten, beide mit dem Wert, den sie zusammen dauern |
 | `-harm` `-x` `-slash` | another notehead: harmonic (a diamond; in a chord of two the upper note, touched a third, fourth, fifth or octave above the stopped one, sounds as the harmonic it gives), cross, rhythm slash (silent) / anderer Kopf: Flageolett (im Zweiklang der obere Ton, es klingt das künstliche Flageolett), Kreuz, Schrägstrich (stumm) |
@@ -143,11 +149,15 @@ staff=2 clef=bass g2/2. | b2/2. | c3/2. | g2/2. |
 | <code>&#124;</code> | bar line check / Taktstrich-Probe |
 | <code>&#124;&#124;</code> <code>&#124;:</code> <code>:&#124;</code> <code>:&#124;:</code> | double bar, start and end of a repeat (without <code>&#124;:</code> from the beginning) / Doppelstrich, Wiederholung |
 | `[1` `[2` `]` | first and second ending at the start of a measure, `]` closes it (else `:|` or the next one does) / 1. und 2. Klammer |
+| `[1,2` `[1-3` | an ending for several passes / eine Klammer für mehrere Durchgänge |
+| `x3` | right after <code>:&#124;</code>: played so many times in all (2 to 9) / gleich hinter <code>:&#124;</code>: erklingt im Ganzen so oft |
+| `sim` | instead of notes: a measure like the one before (the sign with two dots) / statt der Noten: ein Takt wie der davor |
 | `segno` `coda` | at a bar line: the sign over the next measure (target of D.S., start of the coda) / Segno, Coda |
 | `tocoda` `fine` `dc` `ds` | at a bar line, for the measure before: To Coda, Fine, D.C., D.S. (one jump per piece, `ds` after a `segno`); after the jump repeats are not taken and only the last ending sounds / Zur Coda, Fine, D.C., D.S. |
 | `!ppp !pp !p !mp !mf !f !ff !fff` | dynamics / Stärke |
 | `!sf !sfz !fp !sfp` | for one note: sforzando, forte then piano (`!fp` and `!sfp` go on piano) / für eine Note: Sforzato, Fortepiano |
 | `!cresc` `!dim` `!end` | hairpin from here, to `!end`, the next dynamic or the next hairpin / Crescendo- und Diminuendo-Gabel bis `!end`, zur nächsten Stärke oder Gabel |
+| `!cresc.` `!dim.` | the same as a word with a dashed line / dasselbe als Wort mit gestrichelter Linie |
 | `"Am7"c4` | chord symbol above the staff / Akkordsymbol über dem System |
 | `8va` `8vb` `15ma` `15mb` `loco` | the following notes of the staff are drawn one or two octaves lower or higher, to `loco`; note text keeps the pitch that sounds / Oktavierung bis `loco`; der Notentext nennt den klingenden Ton |
 | `ped` `pedoff` | pedal down and up; `ped` again changes it / Pedal treten und loslassen, ein weiteres `ped` wechselt |
@@ -156,6 +166,7 @@ staff=2 clef=bass g2/2. | b2/2. | c3/2. | g2/2. |
 | `time=common` `time=cut` `time=3+2/8` | drawn as C or alla breve; a sum, which also groups the beams (5/8 and 7/8 have a grouping of their own) / als C oder Alla breve; eine Summe, nach der auch die Balken gehen |
 | `partial=1/4` | at the start of a measure: it only lasts so long (pickup; the last measure is then shorter by it) / Auftakt, der letzte Takt wird um ihn kürzer |
 | `above="rit."` `below="dolce"` | text above or below the staff, also `above="rit."@2` / Text über und unter dem System |
+| `above="rit. ---"` `above=end` | with a dashed line to the next text there, a `tempo=` or `above=end` (also `below=`); rit., rall., allarg. and accel., string. above the top staff really change the tempo, towards the one at the end / mit gestrichelter Linie; rit. und accel. über dem obersten System ändern das Tempo wirklich |
 | `fig="6 4"` | figured bass below the staff, from top to bottom: a number with `#` `b` `n` before it (also alone), `6/` struck through, `5+`, `_` continues the figure before with a line; `fig="6"@1` a quarter later / Generalbass, von oben nach unten |
 | `mark="A"` `numbers=on` | at a bar line: a rehearsal mark; in the header: measure numbers at the start of each line / Übungszeichen, Taktzahlen |
 | `multirest=on` | in the header: several empty measures in a row as one rest with their number / mehrere leere Takte als eine Mehrtaktpause |
@@ -163,6 +174,8 @@ staff=2 clef=bass g2/2. | b2/2. | c3/2. | g2/2. |
 | `group=3` | a bracket around three instruments, from the one of this staff on; the bar lines run through them, except where lyrics are in the way / eine eckige Klammer um drei Instrumente ab diesem; die Taktstriche gehen durch, außer durch Liedtext |
 | `hide=on` | in the header: an instrument that rests for a whole line is left out of it (the first line shows all) / wer eine Zeile lang schweigt, fehlt in ihr; die erste zeigt alle |
 | `frames=on` `frame="Am7 x02010"` | in the header: chord diagrams under the chord symbols, for the strings of the staff (`tuning=`); `frame=` sets one by hand, from the lowest string, `x` is muted, from fret 10 on with `-` (`x-12-14-14-13-12`) / Griffbilder unter den Akkordsymbolen; `frame=` gibt einen Griff vor |
+| `program=41` | the sound of the instrument of this staff in General MIDI (1 to 128), for the program that plays it / der Klang des Instruments nach General MIDI |
+| `swing=on` | in the header: pairs of eighths sound long and short / Achtelpaare klingen lang und kurz |
 | `transpose=-2` | the instrument of this staff sounds so many semitones higher than its player reads (clarinet in B flat -2, guitar -12). The piece stands at sounding pitch -- only whole octaves are always written as read -- until `written=on` in the header says it is written as read: then `key=` is the key of the first staff and each other instrument gets its own / transponierendes Instrument: so viele Halbtöne klingt es höher, als der Spieler liest; das Stück steht klingend, mit `written=on` im Kopf wie gelesen, jedes Instrument in seiner Tonart (`key=` ist die des ersten) |
 | `title="..."` `subtitle=` `composer=` `lyricist=` | in the header: the words above the piece, in quotes (`\"` and `\\` inside) / Titel, Untertitel, Komponist, Dichter |
 | `lyrics="Al-le mei-ne _ Ent-chen"` | lyrics for the next notes of the voice: words split by spaces, syllables joined by `-`, `_` holds the syllable before over another note (melisma line), `--` a hyphen in a word; a tie's second note takes no syllable; `lyrics2=` to `lyrics4=` further verses / Liedtext, Silben mit `-`, `_` für einen weiteren Ton der Silbe |
@@ -197,7 +210,7 @@ arpeggios, each clear of the notes and of one another; drums with their own
 noteheads; multi-measure rests; tablature, figured bass; brackets around
 groups of instruments, empty staves left out; chord diagrams (the usual
 shapes on a guitar, otherwise the easiest one found); cue notes and other
-noteheads. Playing writes the repeats and
+noteheads; dashed lines behind rit. and cresc., wavy lines behind a trill. Playing writes the repeats and
 jumps out; staccato sounds half as long, accent and marcato louder, grace
 notes before the beat of their note; a hairpin changes the velocity from note
 to note, a trill alternates, the other ornaments and a tremolo are
@@ -226,6 +239,32 @@ MusicXML lesen: ein Teil oder alle (-1) mit zusammen bis zu 16 Systemen zu je vi
 Wechseln, Wiederholungen und Sprüngen, Schlüsselwechseln, Vorschlägen,
 Noten im anderen System und Bögen ineinander; eine Triole über den
 Taktstrich ist ein Fehler mit Taktnummer.
+
+## ABC
+
+A text with a line `X:` and a later `K:` is ABC, the notation of most folk tune
+collections: `SCORE_NEW`, `SCORE_LOAD` and `SCORE_PARTS` take it as it is.
+Read are title, composer, time, default length, tempo, key (with modes and
+signs of its own) and voices with clef and name (`V:`, `%%score`, several in
+one staff with `( )`); notes, chords, rests, ties, slurs, tuplets, grace notes, broken rhythm
+(`>`), chord symbols and texts (`"^..."`), decorations (`.`, `~`, `!trill!`,
+`!p!` …), repeats and endings, parts (`P:`), changes in the middle (`[K:D]`)
+and lyrics (`w:`). Not read: voices within one measure (`&`), free time
+(`M:none`), macros and the texts below a tune. An error names the line of the
+file or the measure.
+Ein Text mit `X:` und danach `K:` ist ABC, die Schrift der meisten
+Volkslied-Sammlungen; `SCORE_NEW`, `SCORE_LOAD` und `SCORE_PARTS` nehmen ihn,
+wie er ist. Nicht gelesen werden Stimmen in einem Takt (`&`), freier Takt
+(`M:none`), Makros und Texte unter dem Lied.
+
+```
+X:1
+T:Reel
+M:4/4
+L:1/8
+K:D
+|:de|"D"f2fe fagf|"G"~e3d B2AB|1 d2 (3cBA d2:|2 d6||
+```
 
 ## From played notes / Aus gespielten Tönen
 
@@ -280,5 +319,5 @@ Plan: [docs/intern/entwurf-modul-notensatz.md](../../../docs/intern/entwurf-modu
 
 Source / Quelle: `src/modell.rs` (note text, events), `src/satz.rs`
 (layout), `src/musicxml.rs` (a small XML reader of its own, MusicXML in and
-out), `src/partitur.rs` (instruments), `src/trommel.rs` (drums), `src/taktart.rs` (time signatures), `src/griffbild.rs` (chord diagrams), `src/aus_midi.rs` (notation from played notes), `src/glyphen.rs` (metrics of Noto Music, checked against the font by
+out), `src/abc.rs` (ABC), `src/takte.rs` (whole measures), `src/partitur.rs` (instruments), `src/trommel.rs` (drums), `src/taktart.rs` (time signatures), `src/griffbild.rs` (chord diagrams), `src/aus_midi.rs` (notation from played notes), `src/glyphen.rs` (metrics of Noto Music, checked against the font by
 a test), `src/umriss.rs` (their outlines). Noto Music is part of the module under the SIL Open Font License ([LICENSE](LICENSE)). Crates: `ttf-parser` for the outlines, the module interface and `zip` (with miniz) for `.mxl`.
