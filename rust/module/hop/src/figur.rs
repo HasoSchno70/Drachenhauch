@@ -63,7 +63,7 @@ pub struct Eingabe {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Zustand { Steht, Laeuft, Bremst, Springt, Faellt, Geduckt, Rutscht, Klettert, Schwimmt, Dash, Getroffen, Tot }
+pub enum Zustand { Steht, Laeuft, Bremst, Springt, Faellt, Geduckt, Rutscht, Klettert, Schwimmt, Dash, Getroffen, Tot, Fliegt }
 
 impl Zustand {
     pub fn name(self) -> &'static str {
@@ -80,6 +80,7 @@ impl Zustand {
             Zustand::Dash => "dash",
             Zustand::Getroffen => "hurt",
             Zustand::Tot => "dead",
+            Zustand::Fliegt => "fly",
         }
     }
 }
@@ -128,6 +129,10 @@ pub struct Figur {
     leiter_sperre: f64,
     nass: bool,
     luftzeit: f64,
+    /// Was an dieser Stelle weht (Pixel je Sekunde), setzt das Spiel.
+    pub wind: (f64, f64),
+    /// Stiess sie in diesem Schritt mit dem Kopf an?
+    pub kopf: bool,
 }
 
 /// Was im Schritt geschah, fuer die Ereignisse des Spiels.
@@ -145,7 +150,7 @@ impl Figur {
             boden: false, leben, zustand: Zustand::Faellt, ein: Eingabe::default(), trag: 0.0, puffer: 0.0,
             dash_will: 0.0, gnade: 0.0, luft: 0, springt: false, starr: 0.0, getroffen: 0.0, sicher: 0.0,
             durch: 0.0, dash_rest: 0.0, dash_frei: true, dash_richtung: (1.0, 0.0), klettert: false,
-            leiter_sperre: 0.0, nass: false, luftzeit: 0.0,
+            leiter_sperre: 0.0, nass: false, luftzeit: 0.0, wind: (0.0, 0.0), kopf: false,
         }
     }
 
@@ -181,14 +186,30 @@ impl Figur {
         self.boden = false;
     }
 
-    /// Ein Treffer. Liefert, ob er zaehlte.
-    pub fn verletzen(&mut self, n: i64, m: Melder) -> bool {
+    /// Eine Feder wirft sie so viele Pixel hoch; lenken kann sie dabei.
+    pub fn federn(&mut self, hoehe: f64) {
+        self.vy = -(2.0 * self.schwere() * hoehe).sqrt();
+        (self.springt, self.klettert, self.boden, self.dash_rest, self.gnade) = (false, false, false, 0.0, 0.0);
+        (self.luft, self.dash_frei, self.leiter_sperre) = (self.k.air_jumps as i64, true, 0.25);
+    }
+
+    /// Vom Kopf eines Gegners weg: wer die Taste haelt, springt voll.
+    pub fn abprallen(&mut self) {
+        self.vy = -self.absprung();
+        (self.springt, self.boden, self.dash_rest) = (true, false, 0.0);
+        (self.luft, self.dash_frei) = (self.k.air_jumps as i64, true);
+    }
+
+    /// Ein Treffer, der sie nach `weg` (-1, 1) stoesst; 0 = nach hinten.
+    /// Liefert, ob er zaehlte.
+    pub fn verletzen(&mut self, n: i64, weg: i32, m: Melder) -> bool {
         if self.tot() || self.sicher > 0.0 || n <= 0 { return false; }
         self.leben = (self.leben - n).max(0);
         self.sicher = self.k.safe / 1000.0;
         m.push("hurt");
         let hoch = self.absprung() * 0.6;
-        self.stossen(-self.blick as f64 * self.k.speed * 0.7, -hoch);
+        let weg = if weg == 0 { -self.blick } else { weg };
+        self.stossen(weg as f64 * self.k.speed * 0.7, -hoch);
         self.getroffen = 0.3;
         self.zustand = Zustand::Getroffen;
         self.pruefe_tod(m);
@@ -276,15 +297,17 @@ impl Figur {
         let n = self.ry.round();
         self.ry -= n;
         let an = if n < 0.0 { self.steigen(w, -n as i32) } else { self.geh_y(w, n as i32) };
+        self.kopf |= an && n < 0.0;
         if an { self.ry = 0.0; }
         an
     }
 
     /// Steht links (-1) oder rechts (1) eine Wand?
     fn wand(&self, w: &Welt) -> i32 {
-        let zu = |s: i32| !self.frei(w, s, 0) && !self.frei(w, s, -1);
-        if zu(self.blick) { self.blick } else if zu(-self.blick) { -self.blick } else { 0 }
+        if self.wand_bei(w, self.blick) { self.blick } else if self.wand_bei(w, -self.blick) { -self.blick } else { 0 }
     }
+
+    pub fn wand_bei(&self, w: &Welt, s: i32) -> bool { !self.frei(w, s, 0) && !self.frei(w, s, -1) }
 
     fn hoehe_setzen(&mut self, w: &Welt, h: i32) -> bool {
         let y = self.fuss() - h;
@@ -306,13 +329,44 @@ impl Figur {
 
     // ------------------------------------------------------------- Schritt
 
-    pub fn schritt(&mut self, w: &Welt, m: Melder) {
-        if self.tot() { return; }
-        let puffer = self.puffer;
+    fn uhren(&mut self) {
         for t in [&mut self.puffer, &mut self.dash_will, &mut self.gnade, &mut self.starr, &mut self.getroffen,
                   &mut self.sicher, &mut self.durch, &mut self.leiter_sperre] {
             *t = (*t - DT).max(0.0);
         }
+    }
+
+    /// Ein Schritt ohne Schwerkraft zu einer festen Stelle (`Ok`, durch
+    /// alles hindurch) oder mit einer Geschwindigkeit (`Err`, Waende halten auf).
+    pub fn fliegen(&mut self, w: &Welt, wohin: Result<(i32, i32), (f64, f64)>) {
+        self.uhren();
+        let x = self.x;
+        match wohin {
+            Ok(p) => (self.x, self.y) = p,
+            Err(v) => {
+                let um = self.k.accel * DT;
+                let v = if self.starr > 0.0 { (0.0, 0.0) } else { v };
+                (self.vx, self.vy) = (naeher(self.vx, v.0, um), naeher(self.vy, v.1, um));
+                // Steckt er in einer Plattform, die ihn ueberfuhr, darf er hinaus.
+                if w.fest(self.x, self.y, self.w, self.h) {
+                    self.x += schritt_weise(self.vx) as i32;
+                    self.y += schritt_weise(self.vy) as i32;
+                } else {
+                    if self.weg_x(w, self.vx * DT, false) { self.vx = 0.0; }
+                    self.durch = DT;
+                    if self.weg_y(w, self.vy * DT) { self.vy = 0.0; }
+                }
+            }
+        }
+        if self.x != x { self.blick = (self.x - x).signum(); }
+        self.zustand = if self.getroffen > 0.0 { Zustand::Getroffen } else { Zustand::Fliegt };
+    }
+
+    pub fn schritt(&mut self, w: &Welt, m: Melder) {
+        if self.tot() { return; }
+        let puffer = self.puffer;
+        self.uhren();
+        self.kopf = false;
         // Gedrueckt heisst: gilt mindestens diesen Schritt.
         let will = puffer > 0.0;
         let war_boden = self.boden;
@@ -478,10 +532,14 @@ impl Figur {
         }
 
         // senkrecht
+        if self.wind.1 < 0.0 { self.boden = false; }
         let rutscht = !self.boden && self.vy >= 0.0 && wand != 0 && k.wall_slide > 0.0 && ex * wand as f64 > 0.5;
         let mut weg_y = 0.0;
         if self.boden {
             (self.vy, self.ry) = (0.0, 0.0);
+        } else if self.wind.1 != 0.0 {
+            self.vy = naeher(self.vy, self.wind.1, 2.0 * self.schwere() * DT);
+            weg_y = self.vy * DT;
         } else {
             let g = self.schwere() * if self.vy >= 0.0 { k.fall } else if self.springt && !self.ein.sprung { k.cut } else { 1.0 };
             weg_y = self.vy * DT + 0.5 * g * DT * DT;
@@ -489,7 +547,7 @@ impl Figur {
             if rutscht { weg_y = weg_y.min(self.vy * DT); }
         }
 
-        if self.weg_x(w, (self.vx + mit) * DT, self.boden) { (self.vx, self.trag) = (0.0, 0.0); }
+        if self.weg_x(w, (self.vx + mit + self.wind.0) * DT, self.boden) { (self.vx, self.trag) = (0.0, 0.0); }
         if weg_y != 0.0 && self.weg_y(w, weg_y) {
             if self.vy >= 0.0 {
                 self.landen(m);

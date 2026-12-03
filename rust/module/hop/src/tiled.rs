@@ -95,11 +95,11 @@ fn bauen(k: &Katalog, m: &J, pfad: &str, ebene: &str, holen: &dyn Fn(&str) -> Re
         if o.get("gid").is_some() { y -= h; }
         if gleich(art, "start") { start = Some((x + w / 2, y + h)); continue; }
         let i = k.bauten.iter().position(|b| gleich(&b.name, art))
-            .ok_or_else(|| format!("{}: das Objekt {} ({}, {}) ist kein start, item, mark oder platform", pfad, art, x, y))?;
+            .ok_or_else(|| format!("{}: das Objekt {} ({}, {}) steht nicht in der .hop-Datei", pfad, art, x, y))?;
         let b = &k.bauten[i];
         // Ein Punkt nimmt die Groesse aus der Datei: Fuesse auf dem Punkt.
         karte.dinge.push(if w > 0 && h > 0 { (i, x, y, w, h) }
-            else if b.sorte == Sorte::Plattform { (i, x, y, b.gross.0, b.gross.1) }
+            else if matches!(b.sorte, Sorte::Plattform | Sorte::Block) { (i, x, y, b.gross.0, b.gross.1) }
             else { (i, x - b.gross.0 / 2, y - b.gross.1, b.gross.0, b.gross.1) });
     }
     karte.start = start.ok_or_else(|| format!("{}: es fehlt ein Objekt mit dem Typ start", pfad))?;

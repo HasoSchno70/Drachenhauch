@@ -18,17 +18,17 @@ fn spiel(kopf: &str, karte: &str) -> Spiel {
     s
 }
 
-fn ein(x: f64, y: f64, sprung: bool) -> Eingabe { Eingabe { x, y, sprung, ..Default::default() } }
+pub fn ein(x: f64, y: f64, sprung: bool) -> Eingabe { Eingabe { x, y, sprung, ..Default::default() } }
 
 /// `n` Schritte mit dieser Eingabe; liefert die Ereignisse.
-fn lauf(s: &mut Spiel, n: usize, e: Eingabe) -> Vec<&'static str> {
+pub fn lauf(s: &mut Spiel, n: usize, e: Eingabe) -> Vec<&'static str> {
     s.f.eingeben(e);
     for _ in 0..n { s.schritt(1.0 / 120.0); }
     s.warten.drain(..).map(|e| e.art).collect()
 }
 
-struct Z(u64);
-impl Z { fn n(&mut self, m: u64) -> u64 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 7; self.0 ^= self.0 << 17; (self.0 >> 11) % m } }
+pub struct Z(pub u64);
+impl Z { pub fn n(&mut self, m: u64) -> u64 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 7; self.0 ^= self.0 << 17; (self.0 >> 11) % m } }
 
 #[test]
 fn sprunghoehe_gilt_bei_jeder_bildrate() {
