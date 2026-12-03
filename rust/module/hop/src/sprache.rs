@@ -1,0 +1,527 @@
+//! Die `.hop`-Datei: Koepfe ohne Einzug (`hero`, `item`, `enemy`, `level`
+//! ...), darunter eingerueckt ihre Zeilen. Ein Level traegt seine Karte als
+//! Zeichen.
+
+use std::collections::HashMap;
+
+use crate::figur::Werte;
+use crate::welt::{Art, Fahrt, Kachel, Sorte, ARTEN, JE_SEKUNDE};
+
+/// Hoechstens so viele Kacheln hat ein Level.
+pub const MAX_KACHELN: usize = 4_000_000;
+pub const MAX_KACHEL: i64 = 256;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum W {
+    Bool(bool),
+    Ganz(i64),
+    Zahl(f64),
+    Text(String),
+}
+
+/// Wie eine Marke ihre Tueren schaltet.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Schalt { Auf, Um, Halten }
+
+/// Ein Ding der Datei: `item`, `mark`, `platform`, `enemy`, `shot`, `door`
+/// oder `block`. Zeiten zaehlen Schritte.
+#[derive(Clone, Debug, Default)]
+pub struct Bau {
+    pub name: String,
+    pub sorte: Sorte,
+    pub gross: (i32, i32),
+    pub gibt: Option<(String, i64)>,
+    pub speicher: bool,
+    pub steg: bool,
+    pub fahrt: Option<Fahrt>,
+    pub werte: Vec<(String, W)>,
+    // mark
+    pub feder: f64,
+    pub wind: (f64, f64),
+    pub schaltet: Option<(Schalt, usize)>,
+    // enemy
+    pub k: Werte,
+    pub geht: bool,
+    pub kante: bool,
+    pub fliegt: bool,
+    pub frei: bool,
+    pub huepft: u32,
+    pub jagt: i32,
+    /// Auf und ab: Pixel und Dauer.
+    pub welle: (f64, f64),
+    pub schiesst: Option<(usize, u32)>,
+    pub tritt: i64,
+    /// enemy, shot
+    pub schaden: i64,
+    // shot
+    pub tempo: f64,
+    pub schwere: f64,
+    pub dauer: u32,
+    pub zielt: bool,
+    pub freund: bool,
+    // door
+    pub schluessel: Option<(String, i64)>,
+    pub offen: bool,
+    // block
+    pub kopf: bool,
+    pub hieb: bool,
+    pub bricht: u32,
+    /// enemy, block
+    pub laesst: Option<usize>,
+    pub zurueck: u32,
+}
+
+impl Bau {
+    fn neu(name: &str, sorte: Sorte, t: i32) -> Bau {
+        let gross = match sorte {
+            Sorte::Gegenstand => (10, 10),
+            Sorte::Marke | Sorte::Gegner => (16, 16),
+            Sorte::Plattform => (32, 8),
+            Sorte::Schuss => (6, 6),
+            Sorte::Tuer => (t, 2 * t),
+            Sorte::Block => (t, t),
+        };
+        let k = Werte { speed: 40.0, jump_height: 32.0, safe: 250.0, ..Default::default() };
+        Bau {
+            name: name.into(), sorte, gross, k, tritt: 1, schaden: 1, tempo: 160.0, dauer: schritte(4000), ..Default::default()
+        }
+    }
+}
+
+/// Millisekunden als Schritte, mindestens einer.
+fn schritte(ms: i64) -> u32 { ((ms as f64 / 1000.0 * JE_SEKUNDE).round() as u32).max(1) }
+
+/// Ein Name, der auf ein anderes Ding zeigt; aufgeloest am Ende der Datei.
+enum Zeigt { Schaltet(Schalt), Schiesst(u32), Laesst }
+struct Verweis { von: usize, wie: Zeigt, name: String, zeile: usize }
+
+/// Die Koepfe der Dinge und was darunter stehen darf.
+const KOEPFE: [(&str, Sorte, &str); 7] = [
+    ("item", Sorte::Gegenstand, "size, gives"),
+    ("mark", Sorte::Marke, "size, checkpoint, bounce, wind, opens, toggles, holds"),
+    ("platform", Sorte::Plattform, "size, move, time, wait, bridge"),
+    ("enemy", Sorte::Gegner, "size, walk, edge, hop, chase, fly, move, time, wait, wave, shoot, stomp, damage, drops, back, free"),
+    ("shot", Sorte::Schuss, "size, speed, gravity, damage, time, aim, friendly"),
+    ("door", Sorte::Tuer, "size, key, open"),
+    ("block", Sorte::Block, "size, head, hit, step, bridge, drops, back"),
+];
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Was { Kachel(Art), Ding(usize) }
+
+#[derive(Clone, Debug, Default)]
+pub struct Level {
+    pub name: String,
+    pub titel: String,
+    /// Zeile des Kopfs.
+    zeile: usize,
+    pub zeichen: HashMap<char, Was>,
+    /// (Zeile der Datei, Text)
+    reihen: Vec<(usize, String)>,
+}
+
+/// Ein fertiges Level, aus der Datei, aus Tiled oder aus einem Feld.
+#[derive(Clone, Debug, Default)]
+pub struct Karte {
+    pub name: String,
+    pub titel: String,
+    pub breite: i32,
+    pub hoehe: i32,
+    pub t: i32,
+    pub kacheln: Vec<Kachel>,
+    /// Mitte der Fuesse.
+    pub start: (i32, i32),
+    /// (Bau, x, y, Breite, Hoehe)
+    pub dinge: Vec<(usize, i32, i32, i32, i32)>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Katalog {
+    /// Datei oder Name fuer Fehlerorte.
+    pub name: String,
+    pub t: i32,
+    pub werte: Werte,
+    pub gross: (i32, i32),
+    pub bauten: Vec<Bau>,
+    pub levels: Vec<Level>,
+}
+
+/// Ein Lesefehler: (Zeile, Satz).
+type Fehl = (usize, String);
+
+fn ohne_kommentar(z: &str) -> &str {
+    let mut in_text = false;
+    let b = z.as_bytes();
+    for i in 0..b.len() {
+        if b[i] == b'"' { in_text = !in_text; }
+        if !in_text && b[i] == b'/' && b.get(i + 1) == Some(&b'/') { return &z[..i]; }
+    }
+    z
+}
+
+/// Woerter; `"..."` bleibt ein Wort (mit fuehrendem `"`), `=` steht allein.
+fn woerter(z: &str) -> Result<Vec<String>, String> {
+    let mut aus: Vec<String> = vec![];
+    let mut it = z.chars().peekable();
+    while let Some(&c) = it.peek() {
+        if c.is_whitespace() { it.next(); continue; }
+        let mut s = String::new();
+        if c == '"' {
+            s.push(c);
+            it.next();
+            loop {
+                match it.next() {
+                    Some('"') => break,
+                    Some(c) => s.push(c),
+                    None => return Err("ein Text in \"...\" endet nicht".into()),
+                }
+            }
+        } else {
+            while let Some(&c) = it.peek() {
+                if c.is_whitespace() || c == '"' || (c == '=' && !s.is_empty()) { break; }
+                s.push(c);
+                it.next();
+                if c == '=' { break; }
+            }
+        }
+        aus.push(s);
+    }
+    Ok(aus)
+}
+
+pub fn ist_name(s: &str) -> bool {
+    let mut c = s.chars();
+    c.next().is_some_and(|c| c.is_alphabetic() || c == '_') && c.all(|c| c.is_alphanumeric() || c == '_' || c == '-')
+}
+
+fn zahl(w: &[String], i: usize, was: &str) -> Result<f64, String> {
+    let s = w.get(i).ok_or_else(|| format!("{}: es fehlt eine Zahl", was))?;
+    match s.parse::<f64>() {
+        Ok(x) if x.is_finite() => Ok(x),
+        _ => Err(format!("{}: hier steht '{}' statt einer Zahl", was, s)),
+    }
+}
+
+fn ganz(w: &[String], i: usize, was: &str, von: i64, bis: i64) -> Result<i64, String> {
+    let x = zahl(w, i, was)?;
+    if x.fract() != 0.0 || x < von as f64 || x > bis as f64 {
+        return Err(format!("{} braucht eine ganze Zahl von {} bis {}, nicht {}", was, von, bis, x));
+    }
+    Ok(x as i64)
+}
+
+fn ende(w: &[String], n: usize) -> Result<(), String> {
+    match w.get(n) { Some(s) => Err(format!("am Ende steht noch '{}'", s.trim_start_matches('"'))), None => Ok(()) }
+}
+
+fn wert(w: &[String], i: usize) -> Result<W, String> {
+    let s = w.get(i).map(|s| s.as_str()).unwrap_or("");
+    if let Some(t) = s.strip_prefix('"') { return Ok(W::Text(t.into())); }
+    match s {
+        "true" => return Ok(W::Bool(true)),
+        "false" => return Ok(W::Bool(false)),
+        _ => {}
+    }
+    if let Ok(n) = s.parse::<i64>() { return Ok(W::Ganz(n)); }
+    match s.parse::<f64>() {
+        Ok(x) if x.is_finite() => Ok(W::Zahl(x)),
+        _ => Err(format!("ein Wert ist eine Zahl, \"Text\", true oder false, nicht '{}'", s)),
+    }
+}
+
+fn groesse(w: &[String]) -> Result<(i32, i32), String> {
+    let g = (ganz(w, 1, "size", 1, 4096)? as i32, ganz(w, 2, "size", 1, 4096)? as i32);
+    ende(w, 3)?;
+    Ok(g)
+}
+
+enum Kopf { Kachel, Held, Bau(usize), Level(usize) }
+
+pub fn lesen(quelle: &str, name: &str) -> Result<Katalog, String> {
+    lesen_(quelle, name).map_err(|(z, s)| if z > 0 { format!("{}:{}: {}", name, z, s) } else { format!("{}: {}", name, s) })
+}
+
+fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
+    let mut k = Katalog { name: name.into(), t: 16, werte: Werte::default(), gross: (12, 22), bauten: vec![], levels: vec![] };
+    // Zeichen eines Levels: (Level, Zeichen, Name, Zeile) -- aufgeloest, wenn alles gelesen ist.
+    let mut offen: Vec<(usize, char, String, usize)> = vec![];
+    let mut verweise: Vec<Verweis> = vec![];
+    let mut kopf: Option<Kopf> = None;
+    let mut held = false;
+    let mut karte: Option<usize> = None; // Einzug der Zeile `map`
+    for (nr, roh) in quelle.trim_start_matches('\u{feff}').lines().enumerate() {
+        let nr = nr + 1;
+        let einzug = roh.chars().take_while(|c| *c == ' ' || *c == '\t').count();
+        // In der Karte ist / eine Schraege und kein Kommentar.
+        if let (Some(e), Some(Kopf::Level(l))) = (karte, &kopf) {
+            let t = roh.trim();
+            if !t.is_empty() && einzug > e {
+                if t.contains(char::is_whitespace) {
+                    return Err((nr, "in der Karte steht ein Leerzeichen (leer ist .)".into()));
+                }
+                k.levels[*l].reihen.push((nr, t.into()));
+                continue;
+            }
+            karte = None;
+        }
+        let z = ohne_kommentar(roh);
+        if z.trim().is_empty() { continue; }
+        let w = woerter(z).map_err(|s| (nr, s))?;
+        let f = |s: String| (nr, s);
+        if einzug == 0 {
+            kopf = Some(kopf_lesen(&mut k, &w, nr, &mut held).map_err(f)?);
+            continue;
+        }
+        match &kopf {
+            Some(Kopf::Kachel) => return Err((nr, "unter tile steht nichts".into())),
+            None => return Err((nr, "vor der ersten eingerueckten Zeile fehlt ein Kopf (hero, item, level ...)".into())),
+            Some(Kopf::Held) => held_zeile(&mut k, &w).map_err(f)?,
+            Some(Kopf::Bau(i)) => {
+                let wie = bau_zeile(&mut k.bauten[*i], &w).map_err(f)?;
+                if let Some(wie) = wie { verweise.push(Verweis { von: *i, wie, name: w[1].clone(), zeile: nr }); }
+            }
+            Some(Kopf::Level(i)) => {
+                if w[0] == "map" {
+                    ende(&w, 1).map_err(f)?;
+                    if !k.levels[*i].reihen.is_empty() { return Err((nr, "map steht schon da".into())); }
+                    karte = Some(einzug);
+                    continue;
+                }
+                let mut c = w[0].chars();
+                let (Some(z), None) = (c.next(), c.next()) else {
+                    return Err((nr, format!("ein Level kennt map und einzelne Zeichen (o = name), nicht '{}'", w[0])));
+                };
+                if w.get(1).map(|s| s.as_str()) != Some("=") { return Err((nr, format!("{} steht hier ohne =", z))); }
+                let Some(n) = w.get(2) else { return Err((nr, format!("{}: es fehlt ein Name", z))) };
+                ende(&w, 3).map_err(f)?;
+                if z == '@' { return Err((nr, "@ ist der Start der Figur".into())); }
+                offen.push((*i, z, n.clone(), nr));
+            }
+        }
+    }
+    for v in verweise {
+        let i = k.bauten.iter().position(|b| gleich(&b.name, &v.name)).ok_or_else(|| (v.zeile, format!("ein Ding {} gibt es nicht", v.name)))?;
+        let soll = match v.wie { Zeigt::Schaltet(_) => Some(Sorte::Tuer), Zeigt::Schiesst(_) => Some(Sorte::Schuss), Zeigt::Laesst => None };
+        if soll.is_some_and(|s| s != k.bauten[i].sorte) {
+            let was = KOEPFE.iter().find(|p| Some(p.1) == soll).map_or("", |p| p.0);
+            return Err((v.zeile, format!("{} steht hier fuer ein Ding der Art {}", v.name, was)));
+        }
+        let b = &mut k.bauten[v.von];
+        match v.wie {
+            Zeigt::Schaltet(s) => b.schaltet = Some((s, i)),
+            Zeigt::Schiesst(n) => b.schiesst = Some((i, n)),
+            Zeigt::Laesst => b.laesst = Some(i),
+        }
+    }
+    for (l, z, n, nr) in offen {
+        let was = match (Art::aus(&n), k.bauten.iter().position(|b| gleich(&b.name, &n))) {
+            (Some(a), _) => Was::Kachel(a),
+            (_, Some(i)) => Was::Ding(i),
+            _ => return Err((nr, format!("'{}' ist weder eine Kachelart noch ein Ding der Datei", n))),
+        };
+        if k.levels[l].zeichen.insert(z, was).is_some() { return Err((nr, format!("{} steht schon da", z))); }
+    }
+    // Jede Karte einmal bauen: ein Fehler faellt beim Laden auf, nicht im dritten Level.
+    for i in 0..k.levels.len() { karte_bauen_(&k, i)?; }
+    Ok(k)
+}
+
+pub fn gleich(a: &str, b: &str) -> bool { a.to_lowercase() == b.to_lowercase() }
+
+fn kopf_lesen(k: &mut Katalog, w: &[String], nr: usize, held: &mut bool) -> Result<Kopf, String> {
+    let sorte = match w[0].as_str() {
+        "tile" => {
+            let t = ganz(w, 1, "tile", 4, MAX_KACHEL)?;
+            ende(w, 2)?;
+            if t % 2 != 0 { return Err(format!("tile braucht eine gerade Zahl, nicht {}", t)); }
+            k.t = t as i32;
+            return Ok(Kopf::Kachel);
+        }
+        "hero" => {
+            ende(w, 1)?;
+            if *held { return Err("hero steht schon da".into()); }
+            *held = true;
+            return Ok(Kopf::Held);
+        }
+        "level" => None,
+        s => match KOEPFE.iter().find(|p| p.0 == s) {
+            Some(p) => Some(p.1),
+            None => return Err(format!("ohne Einzug steht {} oder level, nicht '{}'", format!("tile, hero, {}", KOEPFE.map(|p| p.0).join(", ")), s)),
+        },
+    };
+    let name = w.get(1).ok_or_else(|| format!("{}: es fehlt ein Name", w[0]))?;
+    if !ist_name(name) { return Err(format!("{}: hier steht '{}' statt eines Namens", w[0], name.trim_start_matches('"'))); }
+    let Some(sorte) = sorte else {
+        let titel = match w.get(2) {
+            Some(t) if t.starts_with('"') => t[1..].to_string(),
+            Some(t) => return Err(format!("am Ende steht noch '{}'", t)),
+            None => name.clone(),
+        };
+        ende(w, 3)?;
+        if k.levels.iter().any(|l| gleich(&l.name, name)) { return Err(format!("level {} gibt es schon", name)); }
+        k.levels.push(Level { name: name.clone(), titel, zeile: nr, ..Default::default() });
+        return Ok(Kopf::Level(k.levels.len() - 1));
+    };
+    ende(w, 2)?;
+    if Art::aus(name).is_some() { return Err(format!("{} ist schon eine Kachelart", name)); }
+    if k.bauten.iter().any(|b| gleich(&b.name, name)) { return Err(format!("{} gibt es schon", name)); }
+    k.bauten.push(Bau::neu(name, sorte, k.t));
+    Ok(Kopf::Bau(k.bauten.len() - 1))
+}
+
+fn held_zeile(k: &mut Katalog, w: &[String]) -> Result<(), String> {
+    if w[0] == "size" { k.gross = groesse(w)?; return Ok(()); }
+    let x = if Werte::NAMEN.contains(&w[0].as_str()) { zahl(w, 1, &w[0])? } else { 0.0 };
+    match k.werte.setzen(&w[0], x) {
+        None => Err(format!("{} kennt '{}' nicht -- es gibt {}", "hero", w[0], format!("size, {}", Werte::NAMEN.join(", ")))),
+        Some(Err((a, b))) => Err(format!("{} muss {} bis {} sein, nicht {}", w[0], a, b, x)),
+        Some(Ok(())) => ende(w, 2),
+    }
+}
+
+fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
+    use Sorte::*;
+    if w.get(1).map(|s| s.as_str()) == Some("=") {
+        if !ist_name(&w[0]) { return Err(format!("hier steht '{}' statt eines Namens", w[0])); }
+        if b.werte.iter().any(|(n, _)| gleich(n, &w[0])) { return Err(format!("{} steht schon da", w[0])); }
+        b.werte.push((w[0].clone(), wert(w, 2)?));
+        return ende(w, 3).map(|_| None);
+    }
+    let n = w[0].as_str();
+    let name = || w.get(1).filter(|n| ist_name(n)).cloned().ok_or_else(|| format!("{}: es fehlt ein Name", n));
+    let zeit = |i: usize, von: i64| ganz(w, i, n, von, 1_000_000).map(schritte);
+    let mut zeigt = None;
+    // So viele Woerter darf die Zeile haben.
+    let mut bis = 1;
+    match (b.sorte, n) {
+        (_, "size") => { b.gross = groesse(w)?; bis = 3; }
+        (Gegenstand, "gives") | (Tuer, "key") => {
+            let von = if n == "key" { 1 } else { -1_000_000 };
+            let g = Some((name()?, if w.len() > 2 { ganz(w, 2, n, von, 1_000_000)? } else { 1 }));
+            if n == "key" { b.schluessel = g } else { b.gibt = g }
+            bis = 3;
+        }
+        (Marke, "checkpoint") => b.speicher = true,
+        (Marke, "bounce") => { b.feder = ganz(w, 1, n, 1, 5000)? as f64; bis = 2; }
+        (Marke, "wind") => { b.wind = (ganz(w, 1, n, -5000, 5000)? as f64, ganz(w, 2, n, -5000, 5000)? as f64); bis = 3; }
+        (Marke, "opens" | "toggles" | "holds") => {
+            name()?;
+            zeigt = Some(Zeigt::Schaltet(match n { "opens" => Schalt::Auf, "toggles" => Schalt::Um, _ => Schalt::Halten }));
+            bis = 2;
+        }
+        (Plattform | Block, "bridge") => b.steg = true,
+        (Plattform | Gegner, "move") => {
+            let (x, y) = (ganz(w, 1, n, -100_000, 100_000)?, ganz(w, 2, n, -100_000, 100_000)?);
+            let f = fahrt(b);
+            (f.dx, f.dy) = (x as f64, y as f64);
+            bis = 3;
+        }
+        (Plattform | Gegner, "time") => { fahrt(b).dauer = ganz(w, 1, n, 10, 1_000_000)? as f64 / 1000.0 * JE_SEKUNDE; bis = 2; }
+        (Plattform | Gegner, "wait") => { fahrt(b).pause = ganz(w, 1, n, 0, 1_000_000)? as f64 / 1000.0 * JE_SEKUNDE; bis = 2; }
+        (Gegner, "walk") => b.geht = true,
+        (Gegner, "edge") => b.kante = true,
+        (Gegner, "fly") => b.fliegt = true,
+        (Gegner, "free") => b.frei = true,
+        (Gegner, "hop") => { b.huepft = zeit(1, 10)?; bis = 2; }
+        (Gegner, "chase") => { b.jagt = ganz(w, 1, n, 1, 100_000)? as i32; bis = 2; }
+        (Gegner, "wave") => {
+            b.welle = (ganz(w, 1, n, -1000, 1000)? as f64, if w.len() > 2 { zeit(2, 100)? } else { schritte(2000) } as f64);
+            bis = 3;
+        }
+        (Gegner, "shoot") => { name()?; zeigt = Some(Zeigt::Schiesst(zeit(2, 50)?)); bis = 3; }
+        (Gegner, "stomp") => { b.tritt = ganz(w, 1, n, 0, 1_000_000)?; bis = 2; }
+        (Gegner | Schuss, "damage") => { b.schaden = ganz(w, 1, n, 0, 1_000_000)?; bis = 2; }
+        (Schuss, "speed") => { b.tempo = ganz(w, 1, n, 0, 3000)? as f64; bis = 2; }
+        (Schuss, "gravity") => { b.schwere = ganz(w, 1, n, -5000, 5000)? as f64; bis = 2; }
+        (Schuss, "time") => { b.dauer = zeit(1, 10)?; bis = 2; }
+        (Schuss, "aim") => b.zielt = true,
+        (Schuss, "friendly") => b.freund = true,
+        (Tuer, "open") => b.offen = true,
+        (Block, "head") => b.kopf = true,
+        (Block, "hit") => b.hieb = true,
+        (Block, "step") => { b.bricht = zeit(1, 0)?; bis = 2; }
+        (Gegner | Block, "drops") => { name()?; zeigt = Some(Zeigt::Laesst); bis = 2; }
+        (Gegner | Block, "back") => { b.zurueck = zeit(1, 10)?; bis = 2; }
+        // Ein Gegner hat dieselben Werte wie die Figur.
+        (Gegner, _) if Werte::NAMEN.contains(&n) => {
+            let x = zahl(w, 1, n)?;
+            if let Some(Err((a, z))) = b.k.setzen(n, x) { return Err(format!("{} muss {} bis {} sein, nicht {}", n, a, z, x)); }
+            bis = 2;
+        }
+        (s, _) => {
+            let (kopf, _, kennt) = KOEPFE.iter().find(|p| p.1 == s).unwrap();
+            let kennt = if s == Gegner { format!("{}, {}", kennt, Werte::NAMEN.join(", ")) } else { kennt.to_string() };
+            return Err(format!("{} kennt '{}' nicht -- es gibt {}", kopf, n, format!("{}, name = ...", kennt)));
+        }
+    }
+    ende(w, bis)?;
+    Ok(zeigt)
+}
+
+fn fahrt(b: &mut Bau) -> &mut Fahrt {
+    b.fahrt.get_or_insert(Fahrt { dx: 0.0, dy: 0.0, dauer: 2.0 * JE_SEKUNDE, pause: 0.0 })
+}
+
+impl Katalog {
+    pub fn level(&self, name: &str) -> Result<usize, String> {
+        self.levels.iter().position(|l| gleich(&l.name, name)).ok_or_else(|| format!("das Level {} gibt es nicht", name))
+    }
+
+    /// Wo ein Ding steht, dessen Zeichen in dieser Kachel liegt: Plattform
+    /// und Block ab der Ecke, alles andere mit den Fuessen auf dem Boden.
+    fn stelle(&self, bau: usize, tx: i32, ty: i32) -> (usize, i32, i32, i32, i32) {
+        let (b, t) = (&self.bauten[bau], self.t);
+        let (w, h) = b.gross;
+        if matches!(b.sorte, Sorte::Plattform | Sorte::Block) { (bau, tx * t, ty * t, w, h) } else { (bau, tx * t + t / 2 - w / 2, (ty + 1) * t - h, w, h) }
+    }
+
+    /// Ein Level aus Zeichenreihen; `wie` gibt die eigenen Zeichen.
+    pub fn aus_reihen(&self, name: &str, titel: &str, reihen: &[(usize, String)], wie: Option<usize>) -> Result<Karte, Fehl> {
+        let erste = reihen.first().map_or(0, |r| r.0);
+        if reihen.is_empty() { return Err((0, format!("das Level {} hat keine Karte", name))); }
+        let breite = reihen.iter().map(|r| r.1.chars().count()).max().unwrap_or(0);
+        if breite == 0 || breite * reihen.len() > MAX_KACHELN {
+            return Err((erste, format!("die Karte hat {} x {} Kacheln, hoechstens {} sind moeglich", breite, reihen.len(), MAX_KACHELN)));
+        }
+        let mut k = Karte { name: name.into(), titel: titel.into(), breite: breite as i32, hoehe: reihen.len() as i32, t: self.t, ..Default::default() };
+        let mut start = None;
+        for (ty, (nr, r)) in reihen.iter().enumerate() {
+            let mut z = r.chars();
+            for tx in 0..breite {
+                let c = z.next().unwrap_or('.');
+                let was = wie.and_then(|l| self.levels[l].zeichen.get(&c).copied())
+                    .or_else(|| ARTEN.iter().find(|a| a.2 == c && c != '\0').map(|a| Was::Kachel(a.1)));
+                let mut art = Art::Leer;
+                match was {
+                    Some(Was::Kachel(a)) => art = a,
+                    Some(Was::Ding(b)) => k.dinge.push(self.stelle(b, tx as i32, ty as i32)),
+                    None if c == '@' => {
+                        if start.is_some() { return Err((*nr, "@ steht schon da".into())); }
+                        start = Some((tx as i32 * self.t + self.t / 2, (ty as i32 + 1) * self.t));
+                    }
+                    None => return Err((*nr, format!("das Zeichen '{}' kennt das Level nicht", c))),
+                }
+                let mut kachel = Kachel { art, bild: if art == Art::Leer { 0 } else { c as i64 } };
+                // Ein Ding im Becken steht im Wasser und nicht in einem Loch darin.
+                if !matches!(was, Some(Was::Kachel(_))) {
+                    let i = k.kacheln.len();
+                    let nass = |j: Option<usize>| j.map(|j| k.kacheln[j]).filter(|k| k.art == Art::Wasser);
+                    let links = if tx > 0 { i.checked_sub(1) } else { None };
+                    if let Some(w) = nass(links).or(nass(i.checked_sub(breite))) { kachel = w; }
+                }
+                k.kacheln.push(kachel);
+            }
+        }
+        k.start = start.ok_or((erste, "es fehlt der Start der Figur (@)".to_string()))?;
+        Ok(k)
+    }
+}
+
+fn karte_bauen_(k: &Katalog, i: usize) -> Result<Karte, Fehl> {
+    let l = &k.levels[i];
+    k.aus_reihen(&l.name, &l.titel, &l.reihen, Some(i)).map_err(|(z, s)| (if z == 0 { l.zeile } else { z }, s))
+}
+
+pub fn karte_bauen(k: &Katalog, i: usize) -> Result<Karte, String> {
+    karte_bauen_(k, i).map_err(|(z, s)| format!("{}:{}: {}", k.name, z, s))
+}

@@ -1,0 +1,33 @@
+# Laternenwald
+
+Ein kleines Jump-and-Run in drei Leveln: Eine Laternenwärterin zündet im
+Nachtwald die Laternen an, sammelt Lichter und weicht Igeln, Fröschen und
+Nachtfaltern aus. In der Windmühle wohnt eine Kröte, die den Schlüssel hat.
+Bewegung, Plattformen, Gegner und Türen rechnet das eigene Modul `hop`
+([rust/module/hop](../../rust/module/hop/README.md)).
+
+```
+dhrt paket hole
+dhrt run main.dh
+```
+
+`dhrt paket hole` holt das Modul nach `pakete/hop/` (es steht in
+`paket.json`). Wer es selbst baut: `cargo build --release` in
+`rust/module/hop` und die Bibliothek (`hop.dll`, `libhop.so`,
+`libhop.dylib`) neben `main.dh` legen.
+
+* **Pfeile oder A/D:** laufen; hoch und runter auf der Leiter und im Wasser.
+* **Leertaste oder W:** springen. Wer gedrückt hält, springt höher.
+* **Runter + Leertaste:** durch ein Brett nach unten.
+* **X oder K:** die Laterne schwenken, gegen Gegner und Kisten. Auf die
+  meisten kann man auch springen, auf Igel und Disteln nicht.
+* **R:** zurück zur letzten Laterne.
+* **Gamepad:** Kreuz oder Stick, A springt, X schwenkt.
+
+Figur, Gegner und Level stehen in `wald.hop`. Ein Level ist ein Bild aus
+Zeichen: `#` Erde, `/` und `\` Schrägen, `=` Bretter, `o` ein Licht. Zum
+Ausprobieren reicht es, dort Zahlen oder Zeichen zu ändern.
+
+`main.dh` liest die Tasten, zeichnet und entscheidet, was ein Ereignis
+bedeutet: Die Feder gibt der Figur mit `HOP_SET` einen zweiten Sprung in der
+Luft, ein besiegter Gegner zerstäubt in Funken.

@@ -1,0 +1,383 @@
+//! Die Welt eines Levels: Kacheln und Dinge, alles auf ganzen Pixeln.
+//!
+//! Zwei Fragen traegt das ganze Modul: `fest` (steckt dieses Rechteck in
+//! etwas Festem?) und `steg_auf` (liegt eine Flaeche zum Durchspringen genau
+//! unter diesen Fuessen?). Bewegt wird Pixel fuer Pixel, siehe figur.rs.
+
+use crate::figur::Figur;
+use crate::sprache::W;
+
+/// Innen rechnet alles mit 120 Schritten je Sekunde.
+pub const JE_SEKUNDE: f64 = 120.0;
+pub const DT: f64 = 1.0 / JE_SEKUNDE;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Art {
+    Leer,
+    Fest,
+    /// 45 Grad, steigt nach rechts bzw. nach links.
+    Auf,
+    Ab,
+    /// Halb so steil, ueber zwei Kacheln.
+    AufTief,
+    AufHoch,
+    AbHoch,
+    AbTief,
+    /// Zum Durchspringen.
+    Steg,
+    StegAuf,
+    StegAb,
+    Leiter,
+    Wasser,
+    Stacheln,
+    Eis,
+    BandLinks,
+    BandRechts,
+    Ziel,
+}
+
+/// Name in Datei und Befehl, Art, festes Zeichen der Karte (`\0` = keins).
+pub const ARTEN: [(&str, Art, char); 18] = [
+    ("empty", Art::Leer, '.'),
+    ("solid", Art::Fest, '#'),
+    ("slope_up", Art::Auf, '/'),
+    ("slope_down", Art::Ab, '\\'),
+    ("slope_up_low", Art::AufTief, '\0'),
+    ("slope_up_high", Art::AufHoch, '\0'),
+    ("slope_down_high", Art::AbHoch, '\0'),
+    ("slope_down_low", Art::AbTief, '\0'),
+    ("bridge", Art::Steg, '='),
+    ("bridge_up", Art::StegAuf, '\0'),
+    ("bridge_down", Art::StegAb, '\0'),
+    ("ladder", Art::Leiter, 'H'),
+    ("water", Art::Wasser, '~'),
+    ("spikes", Art::Stacheln, '^'),
+    ("ice", Art::Eis, '\0'),
+    ("belt_left", Art::BandLinks, '\0'),
+    ("belt_right", Art::BandRechts, '\0'),
+    ("goal", Art::Ziel, '>'),
+];
+
+impl Art {
+    pub fn aus(name: &str) -> Option<Art> {
+        let n = name.to_lowercase();
+        ARTEN.iter().find(|a| a.0 == n).map(|a| a.1)
+    }
+
+    pub fn name(self) -> &'static str { ARTEN.iter().find(|a| a.1 == self).unwrap().0 }
+
+    /// Wie hoch die Kachel in Spalte `c` fest ist, von unten gezaehlt.
+    fn hoehe(self, c: i32, t: i32) -> i32 {
+        match self {
+            Art::Fest | Art::Eis | Art::BandLinks | Art::BandRechts => t,
+            Art::Auf => c + 1,
+            Art::Ab => t - c,
+            Art::AufTief => c / 2 + 1,
+            Art::AufHoch => t / 2 + c / 2 + 1,
+            Art::AbHoch => t / 2 + (t - 1 - c) / 2 + 1,
+            Art::AbTief => (t - 1 - c) / 2 + 1,
+            _ => 0,
+        }
+    }
+
+    pub fn schraeg(self) -> bool {
+        matches!(self, Art::Auf | Art::Ab | Art::AufTief | Art::AufHoch | Art::AbHoch | Art::AbTief | Art::StegAuf | Art::StegAb)
+    }
+
+    /// Links und rechts vertauscht (gespiegelte Kacheln aus Tiled).
+    pub fn gespiegelt(self) -> Art {
+        match self {
+            Art::Auf => Art::Ab,
+            Art::Ab => Art::Auf,
+            Art::AufTief => Art::AbTief,
+            Art::AbTief => Art::AufTief,
+            Art::AufHoch => Art::AbHoch,
+            Art::AbHoch => Art::AufHoch,
+            Art::StegAuf => Art::StegAb,
+            Art::StegAb => Art::StegAuf,
+            Art::BandLinks => Art::BandRechts,
+            Art::BandRechts => Art::BandLinks,
+            a => a,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Kachel {
+    pub art: Art,
+    /// Zum Zeichnen: das Zeichen der Karte (Unicode) oder die GID aus Tiled.
+    pub bild: i64,
+}
+
+/// Der Weg einer Plattform, in Schritten.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Fahrt {
+    pub dx: f64,
+    pub dy: f64,
+    pub dauer: f64,
+    pub pause: f64,
+}
+
+impl Fahrt {
+    /// Anteil des Wegs (0 bis 1) und Richtung (-1, 0, 1) nach `t` Schritten.
+    fn stand(&self, t: u64) -> (f64, f64) {
+        let runde = 2.0 * (self.dauer + self.pause);
+        let r = (t as f64) % runde;
+        if r < self.dauer { (r / self.dauer, 1.0) }
+        else if r < self.dauer + self.pause { (1.0, 0.0) }
+        else if r < 2.0 * self.dauer + self.pause { (1.0 - (r - self.dauer - self.pause) / self.dauer, -1.0) }
+        else { (0.0, 0.0) }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Sorte {
+    #[default]
+    Gegenstand,
+    Marke,
+    Plattform,
+    Gegner,
+    Schuss,
+    Tuer,
+    Block,
+}
+
+impl Sorte {
+    /// Steht man darauf und stoesst man daran?
+    pub fn fest(self) -> bool { matches!(self, Sorte::Plattform | Sorte::Tuer | Sorte::Block) }
+}
+
+/// Ein Ding im Level.
+#[derive(Clone, Debug)]
+pub struct Ding {
+    /// Welcher Kopf der Datei (`item`, `enemy` ...).
+    pub bau: usize,
+    pub sorte: Sorte,
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+    /// Wo es im Level steht (eine Plattform faehrt von hier aus).
+    pub x0: i32,
+    pub y0: i32,
+    /// Vorige und jetzige Lage zum Zeichnen (Mitte der Unterkante).
+    pub alt: (f64, f64),
+    pub neu: (f64, f64),
+    pub da: bool,
+    /// Eine Marke: schon betreten. Ein Block: er broeckelt. Ein Gegner: im Sprung.
+    pub an: bool,
+    /// Die Figur beruehrt es gerade.
+    pub drin: bool,
+    /// Zum Durchspringen.
+    pub steg: bool,
+    pub fahrt: Option<Fahrt>,
+    /// Eine Tuer: ist sie offen, und soll sie es sein?
+    pub offen: bool,
+    pub soll: bool,
+    /// Ein Gegner bewegt sich mit dem Koerper der Figur.
+    pub leib: Option<Box<Figur>>,
+    /// Ein Schuss: Geschwindigkeit und der Rest unter einem Pixel.
+    pub v: (f64, f64),
+    pub r: (f64, f64),
+    /// Schritte: Sprung, Broeckeln oder Alter; und bis zum naechsten Schuss.
+    pub uhr: u32,
+    pub lade: u32,
+    /// Im Spiel dazugekommen, und seit wann es weg ist.
+    pub frisch: bool,
+    pub weg: u64,
+    /// Mit HOP_THING_SET geaenderte eigene Werte.
+    pub werte: Vec<(String, W)>,
+}
+
+impl Ding {
+    pub fn trifft(&self, x: i32, y: i32, w: i32, h: i32) -> bool {
+        x < self.x + self.w && self.x < x + w && y < self.y + self.h && self.y < y + h
+    }
+
+    fn im_weg(&self) -> bool { self.da && !self.offen }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Welt {
+    pub breite: i32,
+    pub hoehe: i32,
+    /// Kachelgroesse in Pixeln, gerade.
+    pub t: i32,
+    pub kacheln: Vec<Kachel>,
+    pub dinge: Vec<Ding>,
+    /// Nummern der festen Dinge (die Bewegung fragt nur sie) und der Gegner.
+    pub platten: Vec<usize>,
+    pub wesen: Vec<usize>,
+    /// Diese Plattform zaehlt gerade nicht (sie schiebt).
+    pub ohne: Option<usize>,
+    /// Schritte seit dem Start des Levels.
+    pub zeit: u64,
+}
+
+impl Welt {
+    /// Die Kachel an einer Stelle. Links und rechts ist die Welt fest zu,
+    /// oben und unten offen (unten faellt man hinaus).
+    pub fn art(&self, tx: i32, ty: i32) -> Art {
+        if tx < 0 || tx >= self.breite { Art::Fest }
+        else if ty < 0 || ty >= self.hoehe { Art::Leer }
+        else { self.kacheln[(ty * self.breite + tx) as usize].art }
+    }
+
+    pub fn art_bei(&self, x: i32, y: i32) -> Art { self.art(x.div_euclid(self.t), y.div_euclid(self.t)) }
+
+    fn kacheln_fest(&self, x: i32, y: i32, w: i32, h: i32) -> bool {
+        let t = self.t;
+        for ty in y.div_euclid(t)..=(y + h - 1).div_euclid(t) {
+            for tx in x.div_euclid(t)..=(x + w - 1).div_euclid(t) {
+                let a = self.art(tx, ty);
+                let l = (x - tx * t).max(0);
+                let r = (x + w - 1 - tx * t).min(t - 1);
+                // Schraegen steigen gleichmaessig: die hoechste Stelle liegt
+                // an einem der beiden Raender.
+                let fest = a.hoehe(l, t).max(a.hoehe(r, t));
+                if fest > 0 && (y + h).min((ty + 1) * t) - ty * t > t - fest { return true; }
+            }
+        }
+        false
+    }
+
+    /// Steckt das Rechteck in etwas Festem?
+    pub fn fest(&self, x: i32, y: i32, w: i32, h: i32) -> bool {
+        self.kacheln_fest(x, y, w, h)
+            || self.platten.iter().any(|&i| {
+                let d = &self.dinge[i];
+                !d.steg && d.im_weg() && Some(i) != self.ohne && d.trifft(x, y, w, h)
+            })
+    }
+
+    /// Liegt eine Flaeche zum Durchspringen genau auf Hoehe `fuss` unter
+    /// `x..x+w`? Das obere Ende einer Leiter ist auch eine.
+    pub fn steg_auf(&self, x: i32, w: i32, fuss: i32) -> bool {
+        let t = self.t;
+        let ty = fuss.div_euclid(t);
+        let o = fuss - ty * t;
+        for tx in x.div_euclid(t)..=(x + w - 1).div_euclid(t) {
+            let l = (x - tx * t).max(0);
+            let r = (x + w - 1 - tx * t).min(t - 1);
+            let ja = match self.art(tx, ty) {
+                Art::Steg => o == 0,
+                Art::Leiter => o == 0 && self.art(tx, ty - 1) != Art::Leiter,
+                Art::StegAuf => (l..=r).contains(&(t - 1 - o)),
+                Art::StegAb => (l..=r).contains(&o),
+                _ => false,
+            };
+            if ja { return true; }
+        }
+        self.platten.iter().any(|&i| {
+            let d = &self.dinge[i];
+            d.steg && d.im_weg() && Some(i) != self.ohne && d.y == fuss && x < d.x + d.w && d.x < x + w
+        })
+    }
+
+    /// Die Plattform, auf der diese Fuesse stehen.
+    pub fn platte_unter(&self, x: i32, w: i32, fuss: i32) -> Option<usize> {
+        self.platten.iter().copied().find(|&i| {
+            let d = &self.dinge[i];
+            d.im_weg() && d.y == fuss && x < d.x + d.w && d.x < x + w
+        })
+    }
+
+    /// Ihre Geschwindigkeit in Pixeln je Sekunde.
+    pub fn tempo(&self, i: usize) -> (f64, f64) {
+        match &self.dinge[i].fahrt {
+            Some(f) => {
+                let s = f.stand(self.zeit).1 * JE_SEKUNDE / f.dauer;
+                (f.dx * s, f.dy * s)
+            }
+            None => (0.0, 0.0),
+        }
+    }
+
+    /// Wohin die Plattform im Schritt `zeit` gehoert.
+    pub fn ziel_der_platte(&self, i: usize) -> (i32, i32) {
+        let d = &self.dinge[i];
+        match &d.fahrt {
+            Some(f) => {
+                let s = f.stand(self.zeit).0;
+                (d.x0 + (f.dx * s).round() as i32, d.y0 + (f.dy * s).round() as i32)
+            }
+            None => (d.x0, d.y0),
+        }
+    }
+
+    /// Liegt unter dieser Spalte Boden, hoechstens `bis` Pixel tiefer?
+    pub fn grund(&self, x: i32, fuss: i32, bis: i32) -> bool {
+        self.fest(x, fuss, 1, bis + 1) || (0..=bis).any(|n| self.steg_auf(x, 1, fuss + n))
+    }
+
+    /// Beruehrt das Rechteck eine Kachel dieser Art? `oben` laesst so viele
+    /// Pixel der Kachel frei (Stacheln fuellen nur die untere Haelfte).
+    pub fn beruehrt(&self, art: Art, x: i32, y: i32, w: i32, h: i32, oben: i32) -> bool {
+        let t = self.t;
+        for ty in y.div_euclid(t)..=(y + h - 1).div_euclid(t) {
+            if y + h <= ty * t + oben { continue; }
+            for tx in x.div_euclid(t)..=(x + w - 1).div_euclid(t) {
+                if self.art(tx, ty) == art { return true; }
+            }
+        }
+        false
+    }
+
+    /// Wie tief unter `fuss` der Boden in Spalte `x` beginnt, hoechstens
+    /// `bis` Pixel, und ob er schraeg ist. Nur zum Zeichnen.
+    pub fn boden_unter(&self, x: i32, fuss: i32, bis: i32) -> Option<(i32, bool)> {
+        (0..=bis).find(|n| self.kacheln_fest(x, fuss + n, 1, 1) || self.steg_auf(x, 1, fuss + n))
+            .map(|n| (n, self.art_bei(x, fuss + n).schraeg()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn schnelle_pruefung_wie_pixel_fuer_pixel() {
+        let mut z = 88172645463325252u64;
+        let mut n = |m: u64| { z ^= z << 13; z ^= z >> 7; z ^= z << 17; (z >> 11) % m };
+        for t in [8, 16, 32] {
+            let mut w = Welt { breite: 12, hoehe: 10, t, ..Default::default() };
+            for _ in 0..120 { w.kacheln.push(Kachel { art: ARTEN[n(18) as usize].1, bild: 0 }); }
+            for _ in 0..4000 {
+                let (x, y) = (n((12 * t + 40) as u64) as i32 - 20, n((10 * t) as u64) as i32 - 10);
+                let (b, h) = (1 + n(30) as i32, 1 + n(40) as i32);
+                let mut pixel = false;
+                let mut steg = false;
+                for px in x..x + b {
+                    for py in y..y + h {
+                        let a = w.art_bei(px, py);
+                        pixel |= py.rem_euclid(t) >= t - a.hoehe(px.rem_euclid(t), t);
+                    }
+                    let (a, c, o) = (w.art_bei(px, y), px.rem_euclid(t), y.rem_euclid(t));
+                    steg |= match a {
+                        Art::Steg => o == 0,
+                        Art::StegAuf => o == t - 1 - c,
+                        Art::StegAb => o == c,
+                        Art::Leiter => o == 0 && w.art_bei(px, y - 1) != Art::Leiter,
+                        _ => false,
+                    };
+                }
+                assert_eq!(w.fest(x, y, b, h), pixel, "fest {t} {x} {y} {b} {h}");
+                assert_eq!(w.steg_auf(x, b, y), steg, "steg {t} {x} {y} {b}");
+            }
+        }
+    }
+
+    #[test]
+    fn schraegen_gehen_ohne_stufe_ineinander_ueber() {
+        for t in [8, 16, 32] {
+            let mut h = vec![0];
+            for a in [Art::AufTief, Art::AufHoch, Art::Fest] { h.extend((0..t).map(|c| a.hoehe(c, t))); }
+            assert!(h.windows(2).all(|p| p[1] - p[0] == 0 || p[1] - p[0] == 1), "{h:?}");
+            let runter: Vec<i32> = [Art::AbHoch, Art::AbTief].iter().flat_map(|a| (0..t).map(|c| a.hoehe(c, t))).collect();
+            let mut rauf: Vec<i32> = [Art::AufTief, Art::AufHoch].iter().flat_map(|a| (0..t).map(|c| a.hoehe(c, t))).collect();
+            rauf.reverse();
+            assert_eq!(runter, rauf);
+        }
+        for (_, a, _) in ARTEN { assert_eq!(a.gespiegelt().gespiegelt(), a); }
+    }
+}

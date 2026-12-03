@@ -1301,3 +1301,152 @@ Mehrtaktpause 3
 72 71 72 76 74 72 74 76 76 81 83 81 83 81 83 81
 Umriss TRUE
 SCORE_GLYPH_OUTLINE: Zeichen -1 gibt es in Noto Music nicht
+
+=== tremolo tabulatur generalbass und geschriebene partitur
+' Stufe 7: ein Tremolo zwischen zwei Noten (ausgeschrieben), eine Tabulatur
+' unter der Gitarre (klingt nicht doppelt, Buende im Satz), Ziffern unter dem
+' Bass (mit transponiert), jedes Instrument in seiner Tonart.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+FUNCTION toene$(s AS SCORE) AS STRING
+    DIM e AS ARRAY OF FLOAT = SCORE_EVENTS(s)
+    DIM t AS ARRAY OF STRING = []
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(e) - 1 STEP 5
+        ARRAY_PUSH(t, STR$(INT(e[i + 2])))
+    NEXT
+    RETURN JOIN$(t, " ")
+END FUNCTION
+FUNCTION zeile$(s AS SCORE) AS STRING
+    RETURN REPLACE$(SCORE_TEXT$(s), CHR$(10), " / ")
+END FUNCTION
+' Die Ziffern des Satzes hinter dem Zeilenkopf, von links nach rechts.
+FUNCTION ziffern$(s AS SCORE) AS STRING
+    SCORE_LAYOUT(s, 80)
+    DIM g AS ARRAY OF FLOAT = SCORE_GLYPHS(s)
+    DIM t AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(g) - 1 STEP 5
+        IF g[i + 4] = 1 AND g[i + 1] > 7 THEN t = t + CHR$(INT(g[i]))
+    NEXT
+    RETURN t
+END FUNCTION
+
+PRINT toene$(SCORE_NEW("{trem2 c4/4 e } g/4"))
+
+DIM t AS SCORE = SCORE_NEW("clef=treble8vb e3/4 g-s4 <c3 e g>/2 | staff=2 clef=tab tuning=guitar")
+PRINT toene$(t); " Buende "; ziffern$(t)
+PRINT zeile$(t)
+SCORE_SAVE(t, "t.musicxml")
+PRINT toene$(SCORE_LOAD("t.musicxml"))
+
+DIM b AS SCORE = SCORE_NEW("key=Dm clef=bass fig=""#"" d3/2 fig=""6 5"" c#3/2 |")
+PRINT ziffern$(b)
+SCORE_TRANSPOSE(b, -2)
+PRINT zeile$(b)
+
+DIM p AS SCORE = SCORE_NEW("key=Eb part=""Floete"" eb5/1 | staff=2 part=""Klarinette"" transpose=-2 eb4/1 |")
+PRINT SCORE_IS_WRITTEN(p); " "; toene$(p); " "; SCORE_NOTE_PITCHES(p, 1)[0]
+SCORE_SET_WRITTEN(p, TRUE)
+PRINT SCORE_IS_WRITTEN(p); " "; toene$(p); " "; SCORE_NOTE_PITCHES(p, 1)[0]
+PRINT zeile$(SCORE_PART_EXTRACT(p, 1))
+TRY
+    SCORE_ADD(b, "fig=""6x"" c3")
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+60 64 60 64 67
+52 55 48 52 55 Buende 25320
+time=4/4 key=C clef=treble8vb tempo=120 / e3/4 g3/4-s4 <c3 e3 g3>/2 | / staff=2 clef=tab tuning=guitar / 
+52 55 48 52 55
+65
+time=4/4 key=Eb clef=bass tempo=120 / fig="n" c3/2 fig="6 5" b2/2 | / 
+FALSE 75 63 63
+TRUE 75 63 65
+time=4/4 key=F clef=treble tempo=120 written=on multirest=on part="Klarinette" transpose=-2 / f4/1 | / 
+SCORE_ADD: fig="6x" -- erwartet Ziffern von oben nach unten: "6 4", "#6", "7/", "#" oder "_" fuer einen Strich
+
+=== staerken taktarten koepfe stichnoten gruppen und griffbilder
+' Stufe 8: !sfz und !fp im Klang, Taktarten als C und Summe, andere Koepfe und
+' stumme Stichnoten, Klammern um Instrumente, leere Systeme, Griffbilder.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+FUNCTION ereignisse$(s AS SCORE) AS STRING
+    DIM e AS ARRAY OF FLOAT = SCORE_EVENTS(s)
+    DIM t AS ARRAY OF STRING = []
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(e) - 1 STEP 5
+        ARRAY_PUSH(t, STR$(INT(e[i + 2])) + ":" + STR$(INT(e[i + 3])))
+    NEXT
+    RETURN JOIN$(t, " ")
+END FUNCTION
+FUNCTION zeile$(s AS SCORE) AS STRING
+    RETURN REPLACE$(SCORE_TEXT$(s), CHR$(10), " / ")
+END FUNCTION
+' Der Rundweg ueber MusicXML: derselbe Notentext?
+FUNCTION rund(s AS SCORE, wie AS INTEGER) AS BOOLEAN
+    SCORE_SAVE(s, "r.musicxml")
+    RETURN SCORE_TEXT$(SCORE_LOAD("r.musicxml", wie)) = SCORE_TEXT$(s)
+END FUNCTION
+FUNCTION systeme(s AS SCORE) AS INTEGER
+    ' Linien ueber die ganze Breite, fuenf je System
+    SCORE_LAYOUT(s, 80)
+    DIM l AS ARRAY OF FLOAT = SCORE_LINES(s)
+    DIM i, n AS INTEGER
+    FOR i = 0 TO LEN(l) - 1 STEP 5
+        IF l[i + 1] = l[i + 3] AND l[i + 2] - l[i] > 10 THEN n = n + 1
+    NEXT
+    RETURN n \ 5
+END FUNCTION
+
+DIM a AS SCORE = SCORE_NEW("time=common !ppp c4/4 !sfz d !fp e f | time=3+2/8 c5/8 d e f g |")
+PRINT ereignisse$(a); " "; rund(a, 0)
+PRINT zeile$(a)
+
+DIM b AS SCORE = SCORE_NEW("<e4 a4>/4-harm g4-x b4-slash c5-small | c5/8 d-nobeam e f g/2-stemup |")
+PRINT ereignisse$(b); " "; rund(b, 0)
+
+DIM p AS SCORE = SCORE_NEW("part=""Floete"" c5/1 | break R | staff=2 part=""Violine"" group=2 c5/1 | c5 | staff=3 part=""Cello"" c4/1 | c4 |")
+PRINT systeme(p); " "; rund(p, -1)
+p = SCORE_NEW("hide=on part=""Floete"" c5/1 | break R | staff=2 part=""Violine"" group=2 c5/1 | c5 | staff=3 part=""Cello"" c4/1 | c4 |")
+PRINT systeme(p)
+
+DIM g AS SCORE = SCORE_NEW("frames=on frame=""E7 x-7-9-7-9-7"" ""Am"" c5/2 ""E7"" b4 |")
+SCORE_LAYOUT(g, 60)
+PRINT JOIN$(SCORE_WORDS(g), " "); " "; rund(g, 0); " "; INSTR(SCORE_MUSICXML$(g), "<first-fret>7</first-fret>") > 0
+TRY
+    SCORE_ADD(g, "frame=""Am 12""")
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+60:17 62:120 64:96 65:49 72:49 74:49 76:49 77:49 79:49 TRUE
+time=common key=C clef=treble tempo=120 / !ppp c4/4 !sfz d4/4 !fp e4/4 f4/4 | time=3+2/8 c5/8 d5/8 e5/8 f5/8 g5/8 | / 
+88:80 67:80 72:80 74:80 76:80 77:80 79:80 TRUE
+6 TRUE
+5
+Am 7 E7 TRUE TRUE
+SCORE_ADD: frame="Am 12" -- erwartet Akkord und Griff von der tiefsten Saite: frame="Am7 x02010" (ab Bund 10 mit -: x-12-14-14-13-12)

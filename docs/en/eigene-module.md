@@ -456,7 +456,8 @@ text with chords, tuplets, articulation, slurs (also nested), grace notes,
 changes of time, key and clef, repeats, segno, coda and D.C./D.S. and up to
 16 staves of four voices each, also with beams, slurs and tuplets across
 two staves, plus hairpins, chord symbols, fingering, trills, arpeggios,
-octave lines, pedal, pickup measures, changes of tempo and texts (`SCORE_NEW`,
+octave lines, pedal, pickup measures, changes of tempo and texts,
+tablature, chord diagrams, cue notes and figured bass (`SCORE_NEW`,
 `SCORE_ADD`, `SCORE_SET_STAFF`, `SCORE_SET_VOICE`), from MusicXML
 (`SCORE_LOAD`, also `.mxl`) or pitch by pitch (`SCORE_ADD_NOTE`, `SCORE_ADD_CHORD`), laid
 out by the rules of engraving (`SCORE_LAYOUT`) and returned as glyphs of
@@ -468,9 +469,11 @@ asks which note is at a point of the layout and changes its pitches, marks
 and slurs (`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`,
 `SCORE_NOTE_SET_MARKS`, `SCORE_ADD_SLUR`), inserts and deletes notes
 (`SCORE_NOTE_INSERT`, `SCORE_NOTE_DELETE`) or transposes everything
-(`SCORE_TRANSPOSE`). A full score has several instruments with names;
+(`SCORE_TRANSPOSE`). A full score has several instruments with names, if
+you like with brackets around groups and without empty staves;
 `SCORE_PART_EXTRACT` turns one into a part of its own, for transposing
-instruments as their player reads it. Drums have a clef of their own
+instruments as their player reads it; `SCORE_SET_WRITTEN` writes the whole
+score that way, each instrument in its own key. Drums have a clef of their own
 (`SCORE_STAFF_CLEF$`). Title,
 composer and lyrics are part of the layout (`SCORE_SET_INFO`,
 `SCORE_ADD_LYRICS`), `SCORE_LAYOUT` breaks onto pages,
@@ -527,6 +530,17 @@ and recipes, all from a text file (`ITEMS_LOAD`, `ITEMS_MOVE`,
 [`examples/kramladen`](../../examples/kramladen/LIESMICH.md); every
 version from 2026.59 on attaches it to its release as
 `drachenhauch-modul-items.zip`.
+
+## The module hop
+
+Platform games are in
+[`rust/module/hop`](../../rust/module/hop/README.md): slopes, one-way floors,
+moving platforms, ladders and water, hero and levels from a text file or
+Tiled (`HOP_LEVEL_START`, `HOP_STEP`, `HOP_NEXT$`). Its manual is
+[Platform games: the hop module](modul-hop.md), the example
+[`examples/laternenwald`](../../examples/laternenwald/LIESMICH.md); every
+version from 2026.59 on attaches it to its release as
+`drachenhauch-modul-hop.zip`.
 
 ## Security
 

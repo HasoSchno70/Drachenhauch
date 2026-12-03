@@ -462,7 +462,7 @@ fn stueck_ton(st: &mut Stueck, v: usize, von: i64, bis: i64, toene: Option<&[Ton
         st.hinzu(koepfe, b - a);
         if triole {
             let g = *gruppen.entry((v, a / PPQ)).or_insert_with(|| st.neue_gruppe());
-            st.stimmen[v].last_mut().unwrap().tuole = Some(Tuole { ist: 3, soll: 2, gruppe: g });
+            st.stimmen[v].last_mut().unwrap().tuole = Some(Tuole { ist: 3, soll: 2, gruppe: g, tremolo: 0 });
         }
     }
 }

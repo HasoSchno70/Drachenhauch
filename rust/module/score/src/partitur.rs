@@ -29,6 +29,19 @@ impl Stueck {
         }).collect()
     }
 
+    /// Was eine eckige Klammer zusammenhält: je Klammer die Instrumente.
+    pub fn verbunde(&self) -> Vec<std::ops::Range<usize>> {
+        let alle = self.instrumente();
+        let mut aus: Vec<std::ops::Range<usize>> = Vec::new();
+        for (i, ins) in alle.iter().enumerate() {
+            let Some(&n) = self.verbund.get(&ins.systeme.start) else { continue };
+            let bis = (i + n).min(alle.len());
+            // (die nächste beginnt, wo die davor zu Ende ist)
+            if bis > i + 1 && aus.last().is_none_or(|v| v.end <= i) { aus.push(i..bis); }
+        }
+        aus
+    }
+
     /// Ein Instrument als eigenes Stück: seine Systeme, dazu Takte, Tempo
     /// und Angaben des ganzen. Schweigt es am Schluss, stehen dort Pausen.
     pub fn auszug(&self, i: usize) -> Ergebnis<Stueck> {
@@ -36,10 +49,14 @@ impl Stueck {
         let ins = alle.get(i).ok_or_else(|| format!("Instrument {} -- das Stueck hat {} (gezaehlt ab 0)", i, alle.len()))?;
         let r = ins.systeme.clone();
         let mut st = Stueck::neu();
-        (st.zaehler, st.nenner, st.tonart, st.tempo, st.taktzahlen) = (self.zaehler, self.nenner, self.tonart, self.tempo, self.taktzahlen);
+        (st.zaehler, st.nenner, st.tonart, st.tempo, st.taktzahlen) = (self.zaehler, self.nenner, self.tonart_in(r.start, -1), self.tempo, self.taktzahlen);
+        st.taktbild = self.taktbild.clone();
+        (st.griffbilder, st.griffe_hand) = (self.griffbilder, self.griffe_hand.clone());
         (st.mehrtaktpausen, st.geschrieben) = (self.mehrtaktpausen, self.geschrieben);
         if self.versatz_von(ins) != 0 { st.versatz.insert(0, self.versatz_von(ins)); }
+        for (&s, t) in self.stimmungen.range(r.clone()) { st.stimmungen.insert(s - r.start, t.clone()); }
         (st.grenzen, st.angaben, st.gruppen) = (self.grenzen.clone(), self.angaben.clone(), self.gruppen);
+        for (&p, g) in st.grenzen.iter_mut() { g.tonart = g.tonart.map(|_| self.tonart_in(r.start, p)); }
         st.schluessel = self.schluessel[r.clone()].to_vec();
         for (&(s, p), &k) in &self.schluessel_wechsel {
             if r.contains(&s) { st.schluessel_wechsel.insert((s - r.start, p), k); }
@@ -70,6 +87,22 @@ impl Stueck {
     /// Um wie viele Halbtöne ein Instrument anders klingt, als der Spieler liest.
     pub fn versatz_von(&self, i: &Instrument) -> i32 { self.versatz.range(i.systeme.clone()).next().map(|(_, &n)| n).unwrap_or(0) }
 
+    /// Dasselbe für das Instrument eines Systems.
+    pub fn versatz_in(&self, system: usize) -> i32 {
+        let von = self.namen.range(..=system).next_back().map(|(&s, _)| s).unwrap_or(0);
+        let bis = self.namen.range(system + 1..).next().map(|(&s, _)| s).unwrap_or(usize::MAX);
+        self.versatz.range(von..bis).next().map(|(_, &n)| n).unwrap_or(0)
+    }
+
+    /// Die Tonart eines Systems bei `pos`. `key=` ist die des ersten; steht die
+    /// Partitur geschrieben (`written=on`), hat ein anders gestimmtes
+    /// Instrument seine eigene.
+    pub fn tonart_in(&self, system: usize, pos: i64) -> i32 {
+        let t = self.tonart_an(pos);
+        if !self.geschrieben { return t; }
+        t + crate::modell::quinten(t, self.versatz_in(0) - self.versatz_in(system))
+    }
+
     /// Um wie viele Halbtöne es anders klingt, als es hier steht: eine
     /// Partitur steht klingend, nur wer um Oktaven versetzt ist (Gitarre,
     /// Kontrabass), steht immer, wie er liest.
@@ -81,9 +114,7 @@ impl Stueck {
     /// Ein Instrument als Stimme für seinen Spieler: wie er sie liest.
     pub fn einzelstimme(&self, i: usize) -> Ergebnis<Stueck> {
         let mut st = self.auszug(i)?;
-        let ins = &st.instrumente()[0];
-        let n = st.versatz_von(ins) - st.klingt(ins);
-        if n != 0 { st.transponieren(-n as i64)?; }
+        st.umschreiben(true)?;
         st.geschrieben = !st.versatz.is_empty();
         Ok(st)
     }
@@ -112,6 +143,10 @@ impl Stueck {
         }
         self.gruppen += b.gruppen;
         for (s, n) in b.versatz { self.versatz.insert(s + s0, n); }
+        self.griffbilder |= b.griffbilder;
+        for (a, g) in b.griffe_hand { self.griffe_hand.entry(a).or_insert(g); }
+        for (s, n) in b.verbund { self.verbund.insert(s + s0, n); }
+        for (s, t) in b.stimmungen { self.stimmungen.insert(s + s0, t); }
         for (p, g) in b.grenzen { self.grenzen.entry(p).or_insert(g); }
         self.namen.insert(s0, name);
         Ok(())
@@ -238,11 +273,127 @@ mod tests {
         assert!(!senkrecht.iter().any(|h| (*h - ganz).abs() < 1e-9));
     }
 
+    const VIER: &str = "hide=on tempo=100 part=\"Sopran\" c5/1 | R | break R mark=\"B\" | R | break c5/1 |
+        staff=2 part=\"Violine\" group=3 c5/1 | R | c5/1 | tempo=80 c5/1 | R |
+        staff=3 part=\"Cello\" clef=bass c3/1 | R | c3/1 | c3/1 | R |
+        staff=4 part=\"Bass\" clef=bass c3/1 | R | R | R | R |";
+
+    /// Je Zeile die Höhen der Systeme (ihre oberste Linie).
+    fn linien(z: &satz::Satz) -> Vec<f64> {
+        let mut y: Vec<f64> = z.linien.iter().filter(|l| l[1] == l[3] && l[2] - l[0] > 6.0).map(|l| l[1]).collect();
+        y.sort_by(f64::total_cmp);
+        y.dedup();
+        y.chunks(5).map(|c| c[0]).collect()
+    }
+
+    #[test]
+    fn eckige_klammern() {
+        let s = neu(VIER);
+        assert_eq!(s.verbunde(), vec![1..4]);
+        // weiter als das Stück reicht keine, und keine in einer anderen
+        assert_eq!(neu("part=\"A\" group=9 c staff=2 part=\"B\" group=2 c staff=3 part=\"C\" c").verbunde(), vec![0..3]);
+        assert_eq!(neu("part=\"A\" group=2 c").verbunde(), vec![]);
+        assert!(!neu(&VIER.replace("group=3", "group=3 group=1")).text().contains("group="));
+        assert_eq!(neu(&s.text()).text(), s.text());
+        let m = musicxml::alle_lesen(&musicxml::schreiben(&s)).unwrap();
+        assert_eq!(m.verbunde(), vec![1..4]);
+        assert!(Stueck::neu().lesen("group=0").unwrap_err().contains("wie viele Instrumente"));
+        // verschachtelt gilt die aeussere
+        let x = musicxml::schreiben(&s).replace("<score-part id=\"P3\">",
+            "<part-group type=\"start\" number=\"2\"><group-symbol>brace</group-symbol></part-group><score-part id=\"P3\">")
+            .replace("<part-group type=\"stop\" number=\"1\"/>", "<part-group type=\"stop\" number=\"2\"/><part-group type=\"stop\" number=\"1\"/>");
+        assert_eq!(musicxml::alle_lesen(&x).unwrap().verbunde(), vec![1..4]);
+        // die Taktstriche gehen durch die Klammer, nicht durch Liedtext
+        let striche = |t: &str| {
+            let z = satz::setzen(&neu(t), 80.0);
+            let mut h: Vec<f64> = z.linien.iter().filter(|l| l[0] == l[2] && l[0] > 79.0 && l[1] < 30.0).map(|l| l[3] - l[1]).collect();
+            h.sort_by(f64::total_cmp);
+            h
+        };
+        let h = striche(VIER);
+        assert!(h.len() == 2 && h[0] < 4.1 && h[1] > 19.0, "{:?}", h);
+        let h = striche(&VIER.replace("group=3", "group=3 lyrics=\"la\""));
+        assert!(h.len() == 3 && h[1] < 4.1 && h[2] > 10.0, "{:?}", h);
+    }
+
+    #[test]
+    fn leere_systeme_fehlen() {
+        let z = satz::setzen(&neu(VIER), 80.0);
+        assert_eq!(linien(&z).len(), 4 + 2 + 1);
+        assert_eq!(linien(&satz::setzen(&neu(&VIER.replace("hide=on", "")), 80.0)).len(), 12);
+        // Text haelt ein System, Tempo und Uebungszeichen stehen ueber dem obersten
+        let text = VIER.replace("staff=4 part=\"Bass\" clef=bass c3/1 | R | R", "staff=4 part=\"Bass\" clef=bass c3/1 | R | above=\"solo\" R");
+        assert_eq!(linien(&satz::setzen(&neu(&text), 80.0)).len(), 8);
+        let y = |w: &str| z.glyphen.iter().find(|g| g[4] >= 2.0 && z.woerter[g[0] as usize] == w).map(|g| g[2]).unwrap();
+        let zweite = linien(&z)[4];
+        for w in ["= 80", "B"] { assert!((zweite - 8.0..zweite).contains(&y(w)), "{} {} {}", w, y(w), zweite); }
+        // die erste Zeile zeigt alle
+        assert_eq!(linien(&satz::setzen(&neu("hide=on c/1 | break c/1 | staff=2 part=\"B\" R | R |"), 80.0)).len(), 3);
+        // schweigen alle, stehen alle da
+        assert_eq!(linien(&satz::setzen(&neu("hide=on c/1 | break R | staff=2 part=\"B\" c/1 | R |"), 80.0)).len(), 4);
+        assert!(neu(VIER).text().contains(" hide=on"));
+    }
+
     #[test]
     fn pedal_haelt_nur_sein_instrument() {
         let s = neu("part=\"Floete\" c5/4 d e f staff=2 part=\"Klavier\" ped c4/4 d e f");
         let dauer = |v: f64| s.ereignisse().iter().find(|e| e[4] == v).unwrap()[1];
         assert_eq!((dauer(0.0), dauer(4.0)), (1.0, 4.0));
+    }
+
+    #[test]
+    fn geschriebene_partitur() {
+        let text = "key=Eb part=\"Floete\" eb5/4 f g ab | key=C c5/1 | staff=2 part=\"Klarinette\" transpose=-2 \"Eb\" eb4/4 f g g | c4/1 |             staff=3 part=\"Horn\" transpose=-7 bb3/1 | c4/1 | staff=4 part=\"Gitarre\" transpose=-12 c4/1 | c4/1 |";
+        let s = neu(text);
+        let mut k = s.clone();
+        k.umschreiben(true).unwrap();
+        // jedes Instrument in seiner Tonart, auch nach dem Wechsel
+        assert_eq!((0..4).map(|i| (k.tonart_in(i, 0), k.tonart_in(i, 4 * crate::modell::PPQ))).collect::<Vec<_>>(), vec![(-3, 0), (-1, 2), (-2, 1), (-3, 0)]);
+        assert!(k.text().contains("\"F\" f4/4 g4/4 a4/4 a4/4 |") && k.text().contains("f4/1 | g4/1"), "{}", k.text());
+        assert_eq!(k.ereignisse(), s.ereignisse());
+        assert_eq!(neu(&k.text()).text(), k.text());
+        // im Satz braucht keine Note ein Vorzeichen, die es klingend nicht braucht
+        let zeichen = |s: &Stueck| { let mut t = satz::teile(s); satz::vorzeichen(s, &mut t); t.iter().flat_map(|t| &t.koepfe).filter(|k| k.vorzeichen.is_some()).count() };
+        assert_eq!((zeichen(&s), zeichen(&k)), (0, 0));
+        // die Einzelstimme ist dieselbe, aus beiden
+        for i in 0..4 { assert_eq!(k.einzelstimme(i).unwrap().text(), s.einzelstimme(i).unwrap().text(), "{}", i); }
+        assert_eq!(musicxml::schreiben(&k), musicxml::schreiben(&s));
+        // gemeinsam weiter: alles bleibt ein Ganzton hoeher, jede Tonart fuer sich
+        let mut h = k.clone();
+        h.transponieren(2).unwrap();
+        assert_eq!((h.tonart_in(0, 0), h.tonart_in(1, 0), h.tonart_in(2, 0), zeichen(&h)), (-1, 1, 0, 0));
+        // eine neue Note schreibt sich nach der Tonart ihres Instruments
+        let x = neu("written=on key=Bb part=\"A\" c5/1 | staff=2 part=\"Altsaxofon\" transpose=-9 d5/1 |");
+        assert_eq!((x.schreibweise_an(63, 0, 0).alter, x.schreibweise_an(63, 1, 0).alter), (-1, 1));
+        k.umschreiben(false).unwrap();
+        assert_eq!(k.text(), s.text());
+        // gezeichnet: D-Dur (2 Kreuze), beim Wechsel nach G ein Aufloeser und ein Kreuz;
+        // um eine Oktave versetzt nichts und dann ein b
+        let glyphen = |n: i32| satz::setzen(&neu(&format!("written=on part=\"A\" c5/1 | key=F f5/1 | staff=2 part=\"B\" transpose={} d5/1 | d5/1 |", n)), 80.0).glyphen.len();
+        assert_eq!(glyphen(-2), glyphen(-12) + 3);
+        // die Taktarten stehen trotzdem untereinander, vorn und beim Wechsel
+        let z = satz::setzen(&neu("time=4/4 written=on part=\"A\" c5/1 | key=F time=3/4 f5/2. | staff=2 part=\"B\" transpose=-2 d5/1 | d5/2. |"), 80.0);
+        for (c, n) in [('4', 4), ('3', 2)] {
+            let x: Vec<f64> = z.glyphen.iter().filter(|g| g[4] == 1.0 && g[0] as u32 == c as u32).map(|g| g[1]).collect();
+            assert_eq!(x.iter().filter(|b| x[0] == **b).count(), n, "{:?}", x);
+        }
+        // steht das anders gestimmte oben, ist key= seine
+        let mut o = neu("key=C part=\"Klarinette\" transpose=-2 c5/1 | staff=2 part=\"Floete\" c5/1 |");
+        o.umschreiben(true).unwrap();
+        assert_eq!((o.tonart, o.tonart_in(1, 0), o.einzelstimme(1).unwrap().tonart), (2, 0, 0));
+        // zu hoch geschrieben: es bleibt, wie es war
+        let mut f = neu("part=\"X\" transpose=-5 g9/1");
+        assert!(f.umschreiben(true).is_err() && !f.geschrieben);
+    }
+
+    #[test]
+    fn triller_in_der_eigenen_tonart() {
+        // die Klarinette liest in D-Dur: ueber dem h liegt cis, klingend h
+        let mut s = neu("part=\"Floete\" c5/1 | staff=2 part=\"Klarinette\" transpose=-2 a4/1-tr |");
+        let vorher = s.ereignisse();
+        s.umschreiben(true).unwrap();
+        assert_eq!(s.ereignisse(), vorher);
+        assert!(vorher.iter().any(|e| e[2] == 71.0));
     }
 
     #[test]

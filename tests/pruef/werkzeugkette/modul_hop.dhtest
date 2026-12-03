@@ -1,0 +1,521 @@
+' Das Modul hop (rust/module/hop): Jump-and-Run-Spiele als eigenes Modul,
+' gebaut mit cargo und geladen per IMPORT "hop". Level aus Textdatei, Tiled
+' und Zeichenreihen, Kacheln, Figur, Ereignisse, Dinge, Fehler mit Datei und
+' Zeile, Gegner, Tueren, Spielstand, Englisch, das Beispiel
+' examples/laternenwald. Die Bewegung selbst pruefen die Rust-Tests in
+' src/proben.rs und src/kampf.rs (darunter zufaellige Level, in denen
+' die Figur nie in einer Wand steckt, und eine Suche, die das Beispiel zu Ende
+' spielt). Das Release baut das Modul fuer alle Systeme (release.yml, Job
+' modul_hop).
+--- langsam
+
+=== level figur und ereignisse
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+tile 16                     // ein Kommentar
+hero
+  size 10 20
+  speed 120
+  jump_height 40
+  health 3
+item Licht
+  gives licht 2
+  farbe = "gelb"
+  wert = 1.5
+mark fackel
+  size 12 30
+  checkpoint
+platform floss
+  size 32 8
+  move 64 0
+  time 1000
+level eins "Der Anfang"
+  o = licht
+  F = fackel
+  p = floss
+  map
+    ..........p...
+    .@.o..F.../#..
+    ###########=>^
+level zwei
+  map
+    @.
+    ##
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+SUB laufen(bilder AS INTEGER, x AS FLOAT, springen AS BOOLEAN)
+    DIM i AS INTEGER
+    FOR i = 1 TO bilder
+        HOP_SET_INPUT(h, x, 0, springen)
+        HOP_STEP(h, 1 / 60)
+    NEXT
+END SUB
+FUNCTION alle() AS STRING
+    DIM aus AS STRING
+    DIM e AS STRING = HOP_NEXT$(h)
+    WHILE e <> ""
+        aus = aus + " " + e + STR$(HOP_EVENT_THING(h)) + "@" + STR$(INT(HOP_EVENT_X(h))) + "," + STR$(INT(HOP_EVENT_Y(h)))
+        e = HOP_NEXT$(h)
+    WEND
+    RETURN aus
+END FUNCTION
+PRINT JOIN$(HOP_LEVELS(h), ","); " ["; HOP_LEVEL$(h); "] "; HOP_LEVEL_TITLE$(h, "EINS"); " "; HOP_TILE_SIZE(h)
+HOP_LEVEL_START(h, "eins")
+PRINT HOP_LEVEL$(h); " "; HOP_LEVEL_TITLE$(h); " "; HOP_LEVEL_WIDTH(h); " "; HOP_LEVEL_HEIGHT(h); " "; HOP_X(h); " "; HOP_Y(h)
+PRINT HOP_TILE$(h, 0, 2); " "; HOP_TILE$(h, 10, 1); " "; HOP_TILE$(h, 11, 2); " "; HOP_TILE$(h, 0, 0); " ["; HOP_TILE$(h, 0, 3); "]"
+DIM t AS ARRAY OF INTEGER = HOP_TILES(h, 9, 1, 3, 3)
+DIM n AS INTEGER
+FOR EACH n IN t
+    PRINT n; " ";
+NEXT
+PRINT
+' Dinge
+FOR EACH n IN HOP_THINGS(h)
+    PRINT n; " "; HOP_THING_KIND$(h, n); " "; HOP_THING_X(h, n); " "; HOP_THING_Y(h, n); " "; HOP_THING_GET(h, n, "width"); "x"; HOP_THING_GET(h, n, "height"); " "; HOP_THING_GET(h, n, "farbe", "-"); " "; HOP_THING_STATE$(h, n)
+NEXT
+PRINT HOP_THING_GET(h, HOP_THINGS(h, "licht")[0], "wert"); " "; LEN(HOP_THINGS(h, "fackel"))
+' laufen: ein Licht, eine Fackel
+laufen(45, 1, FALSE)
+PRINT HOP_STATE$(h); " "; HOP_FACING(h); " "; HOP_ON_GROUND(h); " "; HOP_VX(h); " "; HOP_VY(h); " "; HOP_COUNT(h, "LICHT"); alle()
+PRINT HOP_THING_STATE$(h, 0); " "; LEN(HOP_THINGS(h)); " "; HOP_THING_STATE$(h, 1); " "; HOP_THING_STATE$(h, 2); " "; HOP_THING_X(h, 2) > 176
+' springen: aus 40 Pixeln werden mit HOP_SET 20
+laufen(40, 0, FALSE)
+DIM oben AS FLOAT
+DIM boden AS FLOAT = HOP_Y(h)
+SUB sprung()
+    DIM i AS INTEGER
+    oben = boden
+    FOR i = 1 TO 60
+        laufen(1, 0, i < 50)
+        oben = MIN(oben, HOP_Y(h))
+    NEXT
+    PRINT INT(boden - oben + 0.5); " ";
+END SUB
+sprung()
+HOP_SET(h, "Jump_Height", 20)
+sprung()
+PRINT HOP_GET(h, "jump_height"); " "; HOP_GET(h, "height"); alle()
+' Treffer, Stoss, Tod, zurueck zur Fackel
+PRINT HOP_HURT(h); " "; HOP_HURT(h); " "; HOP_HEALTH(h); " "; HOP_STATE$(h); alle()
+HOP_PUSH(h, -300, -50)
+PRINT HOP_VX(h); " "; HOP_VY(h)
+laufen(80, 0, FALSE)
+HOP_HURT(h, 9)
+PRINT HOP_STATE$(h); " "; HOP_HEALTH(h); alle()
+HOP_RESPAWN(h)
+PRINT HOP_X(h); " "; HOP_Y(h); " "; HOP_HEALTH(h)
+' Ziel
+HOP_SET_POS(h, 200, 30)
+laufen(10, 0, FALSE)
+PRINT HOP_STATE$(h); alle()
+' Eine Kachel faellt zu: nur, wenn niemand darin steht.
+PRINT HOP_SET_TILE(h, 12, 1, "solid"); " "; HOP_SET_TILE(h, 2, 0, "Ice", 7); " "; HOP_TILE$(h, 2, 0); " "; HOP_TILES(h, 2, 0, 1, 1)[0]; " "; HOP_SET_TILE(h, 2, 0, "solid"); " "; HOP_TILES(h, 2, 0, 1, 1)[0]
+' Der Zaehler bleibt ueber Level hinweg.
+HOP_SET_COUNT(h, "schluessel", 4)
+HOP_LEVEL_START(h, "zwei")
+PRINT HOP_LEVEL_TITLE$(h); " "; HOP_COUNT(h, "licht"); " "; HOP_COUNT(h, "Schluessel"); " "; HOP_GET(h, "jump_height")
+HOP_FREE(h)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+eins,zwei [] Der Anfang 16
+eins Der Anfang 224 48 24.0 32.0
+solid slope_up bridge empty []
+0 47 35 35 35 61 0 0 0 
+0 floss 176.0 8.0 32x8 - idle
+1 Licht 56.0 32.0 10x10 gelb idle
+2 fackel 104.0 32.0 12x30 - idle
+1.5 1
+run 1 TRUE 120.0 0.0 2 item1@56,32 enter2@104,32 checkpoint2@104,32
+idle 2 gone on FALSE
+40 20 20.0 20.0 jump-1@113,30 enter2@104,32 land-1@113,32 jump-1@113,31 land-1@113,32
+TRUE FALSE 2 hurt hurt-1@113,32
+-300.0 -50.0
+dead 0 land-1@40,32 hurt-1@30,32 dead-1@30,32
+104.0 32.0 3
+fall goal-1@200,33
+FALSE TRUE ice 7 TRUE 35
+zwei 2 4 20.0
+
+=== gegner tueren und spielstand
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "hop"
+DIM q AS STRING = !"hero\n  health 5\nenemy igel\n  size 12 12\n  health 2\n  mut = 3\n  drops licht\nenemy wicht\n  free\n  speed 60\nitem licht\nshot funke\n  friendly\n  speed 240\ndoor tor\n  size 8 32\nmark fackel\n  checkpoint\nlevel a\n  i = igel\n  w = wicht\n  t = tor\n  F = fackel\n  map\n"
+q = q + !"    ................\n    @F.i....w...t...\n    ################\n"
+DIM h AS HOP = HOP_NEW(q)
+HOP_LEVEL_START(h, "a")
+SUB warten(bilder AS INTEGER)
+    DIM i AS INTEGER
+    FOR i = 1 TO bilder
+        HOP_STEP(h, 1 / 60)
+    NEXT
+END SUB
+FUNCTION alle() AS STRING
+    DIM aus AS STRING
+    DIM e AS STRING = HOP_NEXT$(h)
+    WHILE e <> ""
+        aus = aus + " " + e
+        e = HOP_NEXT$(h)
+    WEND
+    RETURN aus
+END FUNCTION
+SUB versuch(f AS FUNCREF)
+    TRY
+        PRINT "-> "; f()
+    CATCH e
+        PRINT e
+    END TRY
+END SUB
+DIM igel AS INTEGER = HOP_THINGS(h, "igel")[0]
+DIM wicht AS INTEGER = HOP_THINGS(h, "wicht")[0]
+DIM tor AS INTEGER = HOP_THINGS(h, "tor")[0]
+warten(5)
+alle()
+' lesen und aendern
+PRINT HOP_THING_STATE$(h, igel); " "; HOP_THING_FACING(h, igel); " "; HOP_THING_GET(h, igel, "health"); " "; HOP_THING_GET(h, igel, "speed"); " "; HOP_THING_GET(h, igel, "mut"); " "; HOP_THING_STATE$(h, tor); " "; HOP_THING_GET(h, tor, "open")
+HOP_THING_SET(h, igel, "Mut", 7)
+HOP_THING_SET(h, wicht, "speed", 120)
+PRINT HOP_THING_GET(h, igel, "mut"); " "; HOP_THING_GET(h, wicht, "speed"); " "; HOP_THING_GET(h, wicht, "health")
+' das Programm lenkt
+HOP_THING_SET_INPUT(h, wicht, 1, 0)
+warten(30)
+PRINT HOP_THING_X(h, wicht) > 160; " "; HOP_THING_FACING(h, wicht); " "; HOP_THING_STATE$(h, wicht)
+HOP_THING_SET_INPUT(h, wicht, 0, 0)
+HOP_THING_PUSH(h, wicht, -200, -100)
+warten(4)
+PRINT HOP_THING_STATE$(h, wicht); " "; HOP_THING_Y(h, wicht) < 32
+' Hieb, Schuss, Treffer
+PRINT HOP_ATTACK(h, 10); " "; HOP_ATTACK(h, 60); " "; HOP_ATTACK(h, 60); alle()
+warten(40)
+DIM f AS INTEGER = HOP_THING_ADD(h, "funke", 30, 28)
+PRINT HOP_THING_KIND$(h, f); " "; HOP_THING_FACING(h, f); " "; HOP_THING_AT(h, 30, 26, "FUNKE") = f; " "; HOP_THING_AT(h, 30, 26, "igel"); " "; HOP_THING_KIND$(h, HOP_THING_AT(h, 30, 26))
+warten(20)
+PRINT HOP_THING_STATE$(h, igel); " "; LEN(HOP_THINGS(h, "licht")); alle()
+PRINT HOP_THING_HURT(h, wicht, 9); " "; HOP_THING_HURT(h, wicht); alle()
+' eine Tuer auf, eine Kiste Gegner dazu, nicht in die Wand
+HOP_THING_SET(h, tor, "open", TRUE)
+warten(1)
+PRINT HOP_THING_STATE$(h, tor); alle(); " "; HOP_THING_ADD(h, "wicht", 100, 40); " "; HOP_THING_ADD(h, "wicht", 100, 30) > 0
+' Spielstand: an der Fackel, mit allem, was geschafft ist
+HOP_SET_COUNT(h, "licht", 3)
+HOP_SET_POS(h, 24, 32)
+warten(2)
+DIM stand AS STRING = HOP_SAVE$(h)
+HOP_FREE(h)
+h = HOP_NEW(q)
+HOP_RESTORE(h, stand)
+PRINT HOP_LEVEL$(h); " "; HOP_X(h); " "; HOP_HEALTH(h); " "; HOP_COUNT(h, "licht"); " "; HOP_THING_STATE$(h, igel); " "; HOP_THING_STATE$(h, tor); " "; LEN(HOP_THINGS(h, "wicht")); " "; LEN(HOP_THINGS(h, "licht")); " "; HOP_THING_GET(h, igel, "mut"); " "; HOP_SAVE$(h) = stand
+HOP_THING_REMOVE(h, tor)
+PRINT HOP_THING_STATE$(h, tor); alle()
+' Fehler
+versuch(FUNCTION() HOP_THING_SET(h, igel, "mutt", 1))
+versuch(FUNCTION() HOP_THING_SET(h, igel, "health", 0))
+versuch(FUNCTION() HOP_THING_SET_INPUT(h, igel, 1, 0))
+versuch(FUNCTION() HOP_THING_HURT(h, tor))
+versuch(FUNCTION() HOP_THING_PUSH(h, tor, 1, 1))
+versuch(FUNCTION() HOP_THING_ADD(h, "drache", 1, 1))
+versuch(FUNCTION() HOP_ATTACK(h, -1))
+versuch(FUNCTION() HOP_RESTORE(h, "{}"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+idle -1 2 40.0 3 closed FALSE
+7 120.0 1
+TRUE 1 run
+jump TRUE
+0 1 0 hit
+funke 1 TRUE -1 fackel
+gone 1 hit kill burst
+TRUE FALSE hit kill
+open door -1 TRUE
+a 24.0 5 3 gone open 1 1 7 TRUE
+gone
+HOP_THING_SET: igel hat keinen Wert mutt
+HOP_THING_SET: health muss 1 bis 1000000 sein, nicht 0
+HOP_THING_SET_INPUT: igel lenkt sich selbst (ohne free in der Datei)
+HOP_THING_HURT: tor ist kein Gegner (enemy)
+HOP_THING_PUSH: tor laesst sich nicht stossen
+HOP_THING_ADD: ein Ding drache gibt es nicht
+HOP_ATTACK: reach muss 0 bis 10000 sein, nicht -1
+HOP_RESTORE: das ist kein Stand von HOP_SAVE$
+
+=== karten aus tiled und aus reihen
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei karte.json
+{"type": "map", "tilewidth": 16, "tileheight": 16,
+ "tilesets": [{"firstgid": 1, "source": "boden.json"}],
+ "layers": [
+  {"type": "tilelayer", "name": "himmel", "width": 4, "height": 2, "data": [0, 0, 0, 0, 0, 0, 0, 0]},
+  {"type": "tilelayer", "name": "boden", "width": 4, "height": 2, "data": [0, 0, 0, 2147483650, 1, 1, 1, 1]},
+  {"type": "objectgroup", "name": "dinge", "objects": [
+    {"type": "start", "x": 10, "y": 16, "width": 0, "height": 0},
+    {"type": "licht", "x": 40, "y": 16, "width": 0, "height": 0}]}]}
+--- datei boden.json
+{"tiles": [{"id": 0, "properties": [{"name": "solid", "type": "bool", "value": true}]},
+           {"id": 1, "properties": [{"name": "kind", "type": "string", "value": "slope_up"}]}]}
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_NEW(!"hero\n  size 8 12\nitem licht\nlevel a\n  x = ice\n  map\n    @x")
+HOP_LEVEL_LOAD(h, "karte.json", "boden")
+PRINT HOP_LEVEL$(h); " "; HOP_LEVEL_WIDTH(h); " "; HOP_X(h); " "; HOP_TILE$(h, 0, 1); " "; HOP_TILE$(h, 3, 0); " "; HOP_TILES(h, 3, 0, 1, 1)[0]; " "; HOP_THING_X(h, 0); " "; HOP_THING_Y(h, 0)
+' Ohne Ebene gilt die erste.
+HOP_LEVEL_LOAD(h, "karte.json")
+PRINT "["; HOP_TILE$(h, 0, 1); "]"
+HOP_LEVEL_NEW(h, ["@..", "##x"], "a")
+PRINT HOP_LEVEL_WIDTH(h); " "; HOP_TILE$(h, 2, 1); " "; HOP_TILE$(h, 2, 0)
+TRY
+    HOP_LEVEL_NEW(h, ["@..", "##x"])
+CATCH e
+    PRINT e
+END TRY
+TRY
+    HOP_LEVEL_LOAD(h, "karte.json", "keller")
+CATCH e
+    PRINT e
+END TRY
+' Ein Fehler laesst das laufende Level stehen.
+PRINT HOP_LEVEL_WIDTH(h)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+karte.json 64 10.0 solid slope_down 2147483650 40.0 16.0
+[empty]
+48 ice empty
+HOP_LEVEL_NEW: rows[1]: das Zeichen 'x' kennt das Level nicht
+HOP_LEVEL_LOAD: karte.json hat keine Kachelebene keller
+48
+
+=== fehler mit datei und zeile
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "hop"
+SUB versuch(q AS STRING)
+    TRY
+        DIM x AS HOP = HOP_NEW(q, "kurz")
+        PRINT "gelesen"
+    CATCH e
+        PRINT e
+    END TRY
+END SUB
+versuch(!"hero\n  spped 4\n")
+versuch(!"hero\n  speed -4\n")
+versuch(!"item licht\n  bridge\n")
+versuch(!"level a\n  o = licht\n  map\n    @o\n")
+versuch(!"level a\n  map\n    ..\n")
+versuch(!"level a\n  map\n    @?\n")
+TRY
+    DIM x AS HOP = HOP_LOAD("fehlt.hop")
+CATCH e
+    PRINT LEFT$(e, 35)
+END TRY
+DIM h AS HOP = HOP_NEW(!"item licht\n  gives licht\nlevel a\n  o = licht\n  map\n    @.o\n    ###\n")
+DIM f AS ARRAY OF FUNCREF
+ARRAY_PUSH(f, FUNCTION() HOP_X(h))
+ARRAY_PUSH(f, FUNCTION() HOP_LEVEL_TITLE$(h, "b"))
+ARRAY_PUSH(f, FUNCTION() HOP_GET(h, "spped"))
+ARRAY_PUSH(f, FUNCTION() HOP_COUNT(h, "lciht"))
+ARRAY_PUSH(f, FUNCTION() HOP_NEXT$(h))
+DIM g AS FUNCREF
+SUB rufen()
+    FOR EACH g IN f
+        TRY
+            PRINT "-> "; g()
+        CATCH e
+            PRINT e
+        END TRY
+    NEXT
+END SUB
+rufen()
+HOP_LEVEL_START(h, "a")
+f = []
+ARRAY_PUSH(f, FUNCTION() HOP_THING_X(h, 1))
+ARRAY_PUSH(f, FUNCTION() HOP_THING_GET(h, 0, "farbe"))
+ARRAY_PUSH(f, FUNCTION() LEN(HOP_THINGS(h, "lciht")))
+ARRAY_PUSH(f, FUNCTION() HOP_SET_TILE(h, 9, 0, "solid"))
+ARRAY_PUSH(f, FUNCTION() HOP_SET_TILE(h, 0, 0, "stein"))
+ARRAY_PUSH(f, FUNCTION() LEN(HOP_TILES(h, 0, 0, 0, 4)))
+ARRAY_PUSH(f, FUNCTION() HOP_HURT(h, 0))
+rufen()
+TRY
+    HOP_SET_POS(h, 8, 40)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    HOP_SET(h, "speed", 99999)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    HOP_STEP(h, -1)
+CATCH e
+    PRINT e
+END TRY
+HOP_FREE(h)
+HOP_FREE(h)
+TRY
+    PRINT HOP_X(h)
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, wall_slide, wall_jump, dash, dash_time, duck, climb, swim, belt, health, safe
+HOP_NEW: kurz:2: speed muss 0 bis 5000 sein, nicht -4
+HOP_NEW: kurz:2: item kennt 'bridge' nicht -- es gibt size, gives, name = ...
+HOP_NEW: kurz:2: 'licht' ist weder eine Kachelart noch ein Ding der Datei
+HOP_NEW: kurz:3: es fehlt der Start der Figur (@)
+HOP_NEW: kurz:3: das Zeichen '?' kennt das Level nicht
+HOP_LOAD: kann fehlt.hop nicht lese
+HOP_X: es laeuft kein Level -- erst HOP_LEVEL_START
+HOP_LEVEL_TITLE$: das Level b gibt es nicht
+HOP_GET: die Figur hat keinen Wert spped -- es gibt speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, wall_slide, wall_jump, dash, dash_time, duck, climb, swim, belt, health, safe
+HOP_COUNT: nichts zaehlt lciht (gives oder HOP_SET_COUNT)
+-> 
+HOP_THING_X: das Ding 1 gibt es nicht (das Level hat 1)
+HOP_THING_GET: licht hat keinen Wert farbe
+HOP_THINGS: ein Ding lciht gibt es nicht
+HOP_SET_TILE: die Kachel 9, 0 liegt ausserhalb (3 x 2)
+HOP_SET_TILE: die Kachelart 'stein' gibt es nicht
+HOP_TILES: ein Ausschnitt von 0 x 4 Kacheln geht nicht
+HOP_HURT: amount muss mindestens 1 sein, nicht 0
+HOP_SET_POS: bei 8, 40 ist kein Platz fuer die Figur
+HOP_SET: speed muss 0 bis 5000 sein, nicht 99999
+HOP_STEP: dt sind die Sekunden seit dem letzten Bild, nicht -1
+HOP_X: das HOP-Handle 0 wurde mit HOP_FREE freigegeben
+
+=== das modul meldet sich auf englisch
+' Die englischen Vorlagen kommen aus doku! (dh_modul_doku): unter
+' DHRT_LANG=en uebersetzt die Laufzeit die Meldung beim Ausgeben, auch
+' hinter dem Ort kurz:2.
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT INSTR(dlErr, "HOP_NEW: kurz:2: hero does not know 'spped' -- there are size, speed") >= 0
+PRINT INSTR(dlErr, "kennt") < 0
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_NEW(!"hero\n  spped 4\n", "kurz")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- umgebung
+DHRT_LANG=en
+--- erwartet
+2
+TRUE
+TRUE
+
+=== das beispiel laternenwald besteht --check
+' examples/laternenwald braucht das Modul; der Lauf ueber alle Beispiele
+' (dhrt_check.dhtest) uebergeht es darum, hier wird es mit dem frisch
+' gebauten geprueft.
+IMPORT "helfer.dh"
+COPYFILE(BEISPIEL, "main.dh")
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["--check", "main.dh"])
+PRINT dlCode
+PRINT dlAus;
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST BEISPIEL = "{sammlung}/../../../examples/laternenwald/main.dh"
+--- erwartet
+0
+[]
+
+=== im laternenwald laufen und springen
+' Mit Tasten aus einer Aufnahme: nach rechts ueber den ersten Huegel (zwei
+' Lichter, die erste Laterne geht an), ein Sprung ueber die Luecke dahinter.
+' Das Modul liegt in lib/ (DHRT_PATH), die Level neben der Kopie in
+' _programm/, beides von --- vorher.
+DIM zeile AS STRING
+SUB merken()
+    DIM an AS INTEGER = 0
+    DIM d AS INTEGER
+    FOR EACH d IN HOP_THINGS(h, "laterne")
+        IF HOP_THING_STATE$(h, d) = "on" THEN an = an + 1
+    NEXT
+    DIM jetzt AS STRING = STR$(HOP_COUNT(h, "licht")) + " Lichter, " + STR$(an) + " Laterne"
+    IF HOP_HEALTH(h) < 3 THEN jetzt = jetzt + ", verletzt"
+    IF jetzt <> zeile THEN PRINT jetzt
+    zeile = jetzt
+END SUB
+AUTOMATION_PLAY("ev.txt")
+--- programm ../../../examples/laternenwald/main.dh nach SETFPS(60)
+--- einschub nach     FLIP()
+merken()
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("lib")
+cargoBauen(HOP_QUELLE, "hop", PATHJOIN(CWD$(), "lib"))
+IF NOT DIR_EXISTS("_programm") THEN DIR_CREATE("_programm")
+COPYFILE(LEVEL, "_programm/wald.hop")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST LEVEL = "{sammlung}/../../../examples/laternenwald/wald.hop"
+--- datei _programm/ev.txt
+# nach rechts (262), vor der Luecke ein Sprung (32)
+c 5
+e 0 7 0 0 0 0
+e 2 2 262 0 0 0
+e 188 2 32 0 0 0
+e 215 1 32 0 0 0
+e 230 1 262 0 0 0
+
+--- umgebung
+DHRT_PATH={fall}/lib
+DHRT_FRAMES=260
+--- erwartet
+0 Lichter, 0 Laterne
+1 Lichter, 0 Laterne
+2 Lichter, 0 Laterne
+2 Lichter, 1 Laterne
+3 Lichter, 1 Laterne
+4 Lichter, 1 Laterne
+--- bild
+groesse 960 540
+780 104 #E8EAFA +-10
+400 364 #B24A4E +-10
+480 382 #549670 +-10
+600 480 #262C3E +-10
