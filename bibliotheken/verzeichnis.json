@@ -103,6 +103,14 @@
       "dhrt": ">= 2026.56"
     },
     {
+      "name": "glow",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-glow.zip",
+      "beschreibung": "Licht und Schatten in 2D: Lampen, Taschenlampen und Wände mit weichen Schatten, eine Lichtkarte für die Szene, die Helligkeit an jedem Punkt (eigenes Modul in Rust)",
+      "description": "light and shadow in 2D: lamps, flashlights and walls with soft shadows, a light map for the scene, the brightness at any point (a module of its own in Rust)",
+      "stichworte": ["glow", "licht", "light", "lighting", "schatten", "shadow", "lampe", "lamp", "taschenlampe", "flashlight", "fackel", "torch", "nacht", "night", "schleichen", "stealth", "sichtkegel", "2d", "spiel", "game", "modul", "module"],
+      "dhrt": ">= 2026.56"
+    },
+    {
       "name": "items",
       "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-items.zip",
       "beschreibung": "Gegenstände im Spiel: Inventar mit Plätzen und Gewicht, Ausrüstung, Beutetafeln und Rezepte aus einer Textdatei (eigenes Modul in Rust)",

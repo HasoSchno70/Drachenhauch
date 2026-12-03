@@ -493,6 +493,18 @@ Umrisse und Figuren, die ihrem Weg folgen und einander ausweichen
 [`examples/gaststube`](../examples/gaststube/LIESMICH.md); jede Fassung ab
 2026.58 hängt es als `drachenhauch-modul-nav.zip` an ihr Release.
 
+## Das Modul glow
+
+Licht und Schatten in 2D liegen in
+[`rust/module/glow`](../rust/module/glow/README.md): Lampen und Wände im
+Handle, daraus eine Lichtkarte als Bild (`GLOW_RENDER`), die das Programm
+mit `BLEND_MODE("multiply")` über seine Szene legt, und die Helligkeit an
+jedem Punkt (`GLOW_LEVEL`) -- ein Rechenmodul, das ein `IMAGE` beschreibt.
+Das Handbuch dazu ist [Licht und Schatten in 2D: das Modul
+glow](modul-glow.md), das Beispiel
+[`examples/nachtmuseum`](../examples/nachtmuseum/LIESMICH.md); jede Fassung
+ab 2026.59 hängt es als `drachenhauch-modul-glow.zip` an ihr Release.
+
 ## Das Modul items
 
 Gegenstände für Spiele liegen in

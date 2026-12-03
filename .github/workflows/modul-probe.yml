@@ -1,7 +1,7 @@
-# Probe fuer modul.yml: baut die Module qr, gtk, gtk4, grid, mapgen, wfc, story, behavior, score, nav und items auf allen vier Systemen, wenn ein
+# Probe fuer modul.yml: baut die Module qr, gtk, gtk4, grid, mapgen, wfc, story, behavior, score, nav, glow und items auf allen vier Systemen, wenn ein
 # PR das Modul, die Schnittstelle oder den Bau-Workflow anfasst -- sonst
 # faellt ein kaputter Bau erst beim Release auf (release.yml, Jobs modul_qr,
-# modul_gtk, modul_gtk4, modul_grid, modul_mapgen, modul_wfc, modul_story, modul_behavior, modul_score, modul_nav und modul_items).
+# modul_gtk, modul_gtk4, modul_grid, modul_mapgen, modul_wfc, modul_story, modul_behavior, modul_score, modul_nav, modul_glow und modul_items).
 # Nicht Pflicht fuer main.
 #
 # Gebaut wird nur, was der PR anfasst: ein Modul, dessen Ordner unter
@@ -164,6 +164,16 @@ jobs:
       name: nav
       pfad: rust/module/nav
       zip: drachenhauch-modul-nav.zip
+      pruefen: true
+
+  glow:
+    needs: auswahl
+    if: needs.auswahl.outputs.alle == 'true' || contains(needs.auswahl.outputs.ordner, ',glow,')
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: glow
+      pfad: rust/module/glow
+      zip: drachenhauch-modul-glow.zip
       pruefen: true
 
   items:
