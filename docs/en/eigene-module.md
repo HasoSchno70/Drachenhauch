@@ -508,6 +508,18 @@ module](modul-glow.md), the example
 version from 2026.59 on attaches it to its release as
 `drachenhauch-modul-glow.zip`.
 
+## The module items
+
+Items for games are in
+[`rust/module/items`](../../rust/module/items/README.md): inventory with
+slots and weight, equipment with conditions, loot tables with a fixed seed
+and recipes, all from a text file (`ITEMS_LOAD`, `ITEMS_MOVE`,
+`ITEMS_ROLL`, `ITEMS_CRAFT`). Its manual is
+[Items: the items module](modul-items.md), the example
+[`examples/kramladen`](../../examples/kramladen/LIESMICH.md); every
+version from 2026.59 on attaches it to its release as
+`drachenhauch-modul-items.zip`.
+
 ## Security
 
 A module is machine code and may do everything a program may do on the

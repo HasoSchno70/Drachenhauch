@@ -1,0 +1,7 @@
+{
+  "name": "kramladen",
+  "pakete": {
+    "items": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-items.zip",
+    "story": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.57/drachenhauch-modul-story.zip"
+  }
+}
