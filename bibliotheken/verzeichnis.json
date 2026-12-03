@@ -88,7 +88,7 @@
     },
     {
       "name": "score",
-      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.58/drachenhauch-modul-score.zip",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-score.zip",
       "beschreibung": "Notensatz: Akkorde, Stimmen, Systeme, Liedtext, Titel und Seiten, MusicXML, Noten aus MIDI; zurück als Zeichen, Linien und Ereignisse für die Wiedergabe (eigenes Modul in Rust)",
       "description": "music engraving: chords, voices, staves, lyrics, titles and pages, MusicXML, notation from MIDI; returned as glyphs, lines and events to play (a module of its own in Rust)",
       "stichworte": ["score", "noten", "notes", "notensatz", "engraving", "musik", "music", "musicxml", "partitur", "sheet music", "akkord", "chord", "liedtext", "lyrics", "midi", "modul", "module"],

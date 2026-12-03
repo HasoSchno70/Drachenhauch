@@ -1,0 +1,65 @@
+# Drachenhauch 2026.59
+
+*The notes for this version. Two new modules for games: **glow** computes
+light and shadow in 2D, **items** backpacks, loot and recipes. The music
+engraving learns scores and what stands above and below the notes, and the
+IDE shows in a menu of its own which modules are installed.*
+
+## What changes for existing programs
+
+* **Module `score`:** a pickup measure from a MusicXML file is no longer
+  filled up with rests to a full measure; it stays a short measure, and the
+  last one becomes shorter by it. This holds only with the module from this
+  release.
+
+## New in this version
+
+**Light and shadow: glow** ([manual](../en/modul-glow.md)) -- lamps whose
+light ends at walls and casts soft shadows, light cones, and the question of
+every stealth game: how bright is it at this point? 31 commands, example
+`examples/nachtmuseum`.
+
+**Items: items** ([manual](../en/modul-items.md)) -- containers with slots
+and weight, equipment with conditions, loot tables with a fixed seed,
+recipes, and the saved state as text; everything is in a small text file. 55
+commands, example `examples/kramladen` (together with `story`).
+
+**Music engraving: score, fourth and fifth stage**
+([manual](../en/eigene-module.md)) -- chord symbols, crescendo hairpins,
+fingering, trills, arpeggios, octave signs and pedal; pickup measures,
+tempo changes, rehearsal marks and measure numbers; `SCORE_TRANSPOSE`;
+scores with several instruments and up to 16 staves. All of it also reaches
+playback and MusicXML.
+
+**IDE: menu "Modules"** ([manual](../en/ide.md)) -- the modules `IMPORT`
+finds, with one sentence each. One click inserts the `IMPORT` line, opens
+the manual or the module folder. Plugins extend the IDE, modules the
+language; so far there was only the menu for plugins. On the command line:
+`dhrt modul liste` and `dhrt modul ordner`.
+
+All modules of their own are attached to this release as ZIP files and are
+in the
+[package directory](https://hasoschno70.github.io/Drachenhauch/en/paketverzeichnis.html):
+`dhrt paket suche light` finds glow, `dhrt paket suche inventory` items.
+
+## Under the hood
+
+**Numbers.** {BEFEHLE} commands of the runtime (unchanged) in 57 modules,
+plus twelve modules of their own with {MODULBEFEHLE} commands (ten with
+348); {BEISPIELE} examples at the top level of `examples/`, **{FAELLE} cases
+in {SAMMLUNGEN} test collections** (6646 in 556) and {RUST} Rust test
+functions (1037).
+
+* A pull request that only changes packages, modules of their own or the
+  manual takes a short way through the CI: only Linux builds `dhrt` and
+  tests what is affected.
+
+## What remains open
+
+* The GTK runtime for Windows is not in any package (licence question);
+  whoever uses `gtk` or `gtk4` installs GTK themselves (for instance from
+  gvsbuild) or puts it next to the module as a supplement.
+* The modules are built and tested under Windows; the CI builds them on
+  Linux and macOS, with windows they are not tested there.
+* The macOS package is not notarized, the Windows installer not signed
+  (SmartScreen warns when downloading).
