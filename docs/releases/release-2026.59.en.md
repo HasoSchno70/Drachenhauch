@@ -15,8 +15,10 @@ IDE shows in a menu of its own which modules are installed.*
   figure briefly. Without `CHAR_SET_VX` nothing changes.
 * **Module `score`:** a pickup measure from a MusicXML file is no longer
   filled up with rests to a full measure; it stays a short measure, and the
-  last one becomes shorter by it. This holds only with the module from this
-  release.
+  last one becomes shorter by it. `SCORE_PART_EXTRACT` joins several measures of
+  rest into one multi-measure rest, and for a single MusicXML part of a
+  transposing instrument `SCORE_EVENTS` names the sounding note. This holds only
+  with the module from this release.
 
 ## New in this version
 
@@ -30,12 +32,13 @@ and weight, equipment with conditions, loot tables with a fixed seed,
 recipes, and the saved state as text; everything is in a small text file. 55
 commands, example `examples/kramladen` (together with `story`).
 
-**Music engraving: score, fourth and fifth stage**
+**Music engraving: score, fourth to sixth stage**
 ([manual](../en/eigene-module.md)) -- chord symbols, crescendo hairpins,
 fingering, trills, arpeggios, octave signs and pedal; pickup measures,
 tempo changes, rehearsal marks and measure numbers; `SCORE_TRANSPOSE`;
-scores with several instruments and up to 16 staves. All of it also reaches
-playback and MusicXML.
+scores with several instruments and up to 16 staves; percussion, multi-measure
+rests, ornaments, transposing instruments, and the outlines of the music glyphs
+for a PDF sheet. All of it also reaches playback and MusicXML.
 
 **IDE: menu "Modules"** ([manual](../en/ide.md)) -- the modules `IMPORT`
 finds, with one sentence each. One click inserts the `IMPORT` line, opens

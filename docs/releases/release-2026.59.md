@@ -16,7 +16,10 @@ sind.*
   Figur kurz. Ohne `CHAR_SET_VX` ändert sich nichts.
 * **Modul `score`:** Ein Auftakt aus einer MusicXML-Datei wird nicht mehr
   mit Pausen zum vollen Takt aufgefüllt; er bleibt ein kurzer Takt, und der
-  letzte wird um ihn kürzer. Das gilt erst mit dem Modul aus diesem Release.
+  letzte wird um ihn kürzer. `SCORE_PART_EXTRACT` fasst mehrere Pausentakte zu
+  einer Mehrtaktpause zusammen, und `SCORE_EVENTS` nennt bei einem einzeln
+  geladenen MusicXML-Teil eines transponierenden Instruments den klingenden Ton.
+  Das gilt erst mit dem Modul aus diesem Release.
 
 ## Neu in dieser Fassung
 
@@ -30,12 +33,14 @@ Plätzen und Gewicht, Ausrüstung mit Bedingungen, Beutetafeln mit festem
 Keim, Rezepte und der Spielstand als Text; alles steht in einer kleinen
 Textdatei. 55 Befehle, Beispiel `examples/kramladen` (zusammen mit `story`).
 
-**Notensatz: score, vierte und fünfte Stufe**
+**Notensatz: score, vierte bis sechste Stufe**
 ([Handbuch](../eigene-module.md)) -- Akkordsymbole, Crescendo-Gabeln,
 Fingersatz, Triller, Arpeggio, Oktavierung und Pedal; Auftakt,
 Tempowechsel, Übungszeichen und Taktzahlen; `SCORE_TRANSPOSE`; Partituren
-mit mehreren Instrumenten und bis zu 16 Systemen. Alles kommt auch beim
-Abspielen und in MusicXML an.
+mit mehreren Instrumenten und bis zu 16 Systemen; Schlagzeug,
+Mehrtaktpausen, Verzierungen, transponierende Instrumente und die Umrisse der
+Musikzeichen für ein PDF-Notenblatt. Alles kommt auch beim Abspielen und in
+MusicXML an.
 
 **IDE: Menü „Module“** ([Handbuch](../ide.md)) -- die Module, die `IMPORT`
 findet, mit einem Satz dazu. Ein Klick fügt die `IMPORT`-Zeile ein, öffnet
