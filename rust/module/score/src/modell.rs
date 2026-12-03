@@ -422,6 +422,9 @@ pub struct Stueck {
     pub geschrieben: bool,
     /// Mehrere leere Takte hintereinander als eine Mehrtaktpause setzen.
     pub mehrtaktpausen: bool,
+    /// Griffbilder über den Akkordsymbolen, und welche der Notentext vorgibt.
+    pub griffbilder: bool,
+    pub griffe_hand: BTreeMap<String, crate::griffbild::Bild>,
     /// Eine eckige Klammer: ab dem Instrument dieses Systems so viele.
     pub verbund: BTreeMap<usize, usize>,
     /// Wer eine Zeile lang schweigt, fehlt in ihr (nicht in der ersten).
@@ -719,7 +722,7 @@ fn marken_teil(e: &Element, erstes: bool, letztes: bool) -> String {
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
-            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0, taktzahlen: false, versatz: BTreeMap::new(), stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, verbund: BTreeMap::new(), leere_weg: false,
+            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0, taktzahlen: false, versatz: BTreeMap::new(), stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, griffbilder: false, griffe_hand: BTreeMap::new(), verbund: BTreeMap::new(), leere_weg: false,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: None, gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
             angaben: Default::default(), namen: BTreeMap::new(), lied: BTreeMap::new(), kurzer_strich: None,
@@ -1650,6 +1653,15 @@ impl Stueck {
                 let s = self.system();
                 if n == 1 { self.verbund.remove(&s); } else { self.verbund.insert(s, n); }
             }
+            "frames" => self.griffbilder = match v {
+                "on" => true,
+                "off" => false,
+                _ => return Err(format!("frames={} -- erwartet on oder off", v)),
+            },
+            "frame" => {
+                let (a, g) = crate::griffbild::angabe_lesen(&text_lesen(k, v)?)?;
+                self.griffe_hand.insert(a, g);
+            }
             "hide" => self.leere_weg = match v {
                 "on" => true,
                 "off" => false,
@@ -1690,7 +1702,7 @@ impl Stueck {
                 let i = ANGABEN.iter().position(|&a| a == k).unwrap();
                 self.angaben[i] = text_lesen(k, v)?;
             }
-            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, hide, transpose, tuning, above, below, fig, mark, numbers, title, subtitle, composer oder lyricist", k)),
+            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, hide, transpose, tuning, frames, frame, above, below, fig, mark, numbers, title, subtitle, composer oder lyricist", k)),
         }
         Ok(())
     }
@@ -1790,6 +1802,8 @@ impl Stueck {
         if self.geschrieben { t.push_str(" written=on"); }
         if self.mehrtaktpausen { t.push_str(" multirest=on"); }
         if self.leere_weg { t.push_str(" hide=on"); }
+        if self.griffbilder { t.push_str(" frames=on"); }
+        for (a, g) in &self.griffe_hand { t.push_str(&format!(" frame={}", text_schreiben(&format!("{} {}", a, crate::griffbild::text(g))))); }
         for (k, a) in ANGABEN.iter().zip(&self.angaben) {
             if !a.is_empty() { t.push_str(&format!(" {}={}", k, text_schreiben(a))); }
         }

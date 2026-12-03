@@ -12,8 +12,9 @@ pub const ABSTAND: f64 = 1.5;
 /// So weit reicht das Griffbrett.
 const BUENDE: i32 = 24;
 
+pub const GITARRE: &[i32] = &[40, 45, 50, 55, 59, 64];
 /// Bekannte Stimmungen, die tiefste Saite (die unterste Linie) zuerst.
-const STIMMUNGEN: [(&str, &[i32]); 4] = [("guitar", &[40, 45, 50, 55, 59, 64]), ("dropd", &[38, 45, 50, 55, 59, 64]),
+const STIMMUNGEN: [(&str, &[i32]); 4] = [("guitar", GITARRE), ("dropd", &[38, 45, 50, 55, 59, 64]),
     ("bass", &[28, 33, 38, 43]), ("ukulele", &[67, 60, 64, 69])];
 
 /// `tuning=bass` oder `tuning="d2 a2 d3 g3 a3 d4"`.
@@ -102,7 +103,7 @@ fn hand_danach(g: &[Griff], hand: i32) -> i32 {
 impl Stueck {
     pub fn tab(&self, s: usize) -> bool { self.schluessel.get(s) == Some(&Schluessel::Tab) }
     /// Die leeren Saiten eines Tab-Systems, von unten.
-    pub fn stimmung(&self, s: usize) -> &[i32] { self.stimmungen.get(&s).map(|t| t.as_slice()).unwrap_or(STIMMUNGEN[0].1) }
+    pub fn stimmung(&self, s: usize) -> &[i32] { self.stimmungen.get(&s).map(|t| t.as_slice()).unwrap_or(GITARRE) }
     pub fn stimmung_als_text(&self, s: usize) -> String {
         self.stimmungen.get(&s).map(|t| format!(" tuning={}", stimmung_text(t))).unwrap_or_default()
     }

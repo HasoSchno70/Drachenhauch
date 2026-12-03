@@ -15,6 +15,7 @@
 
 use crate::modell::{staerke_klang, staerke_lesen, staerke_name, zahl, STAMM, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, HALS_HOCH, HALS_RUNTER, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
     MAX_SYSTEME, PPQ, STACCATO, TENUTO};
+use crate::griffbild::{self, Bild};
 use crate::partitur::Name;
 use crate::satz;
 use crate::trommel::{self, Form};
@@ -392,6 +393,10 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
                 }
                 "harmony" => {
                     if let (Some(t), Some(s)) = (harmonie_lesen(el), system_von(el)) {
+                        if let Some(b) = griffbild_lesen(el) {
+                            st.griffbilder = true;
+                            if griffbild::suchen(&t, st.stimmung(s)).as_ref() != Some(&b) { st.griffe_hand.insert(t.clone(), b); }
+                        }
                         st.anweisung(s, takt_anfang + cursor + versatz(el, teilung)).akkord = Some(t);
                     }
                 }
@@ -952,7 +957,7 @@ fn versatz(el: &Knoten, teilung: f64) -> i64 {
 
 /// Die Arten der Akkorde in MusicXML und wie sie hier heißen (die erste
 /// Schreibweise gilt, wenn die Datei keinen Text nennt).
-const AKKORD_ARTEN: [(&str, &[&str]); 25] = [
+pub const AKKORD_ARTEN: [(&str, &[&str]); 25] = [
     ("major", &["", "maj", "M"]), ("minor", &["m", "min", "-"]), ("augmented", &["aug", "+"]), ("diminished", &["dim", "o", "°"]),
     ("dominant", &["7"]), ("major-seventh", &["maj7", "M7", "j7"]), ("minor-seventh", &["m7", "min7", "-7"]),
     ("diminished-seventh", &["dim7", "o7", "°7"]), ("augmented-seventh", &["aug7", "+7"]), ("half-diminished", &["m7b5", "ø"]),
@@ -964,7 +969,7 @@ const AKKORD_ARTEN: [(&str, &[&str]); 25] = [
 
 /// Ein Tonname am Anfang eines Akkordsymbols: wie getippt, Stufe, Halbtöne
 /// und der Rest dahinter.
-fn grundton(t: &str) -> Option<(char, char, i32, &str)> {
+pub fn grundton(t: &str) -> Option<(char, char, i32, &str)> {
     let c = t.chars().next()?;
     let stufe = match c { 'A'..='G' => c, 'H' => 'B', _ => return None };
     let rest = &t[1..];
@@ -976,7 +981,7 @@ fn grundton(t: &str) -> Option<(char, char, i32, &str)> {
 
 /// Ein Akkordsymbol als `<harmony>`; was kein Akkord ist (`N.C.`), steht
 /// als Text an der Art `none`.
-fn harmonie_xml(t: &str, offset: i64, staff: &str) -> String {
+fn harmonie_xml(t: &str, griff: Option<&Bild>, offset: i64, staff: &str) -> String {
     let ton = |art: &str, (c, stufe, alter, _): (char, char, i32, &str)| {
         let text = if c != stufe { format!(" text=\"{}\"", c) } else { String::new() };
         let vz = if alter != 0 { format!("          <{0}-alter>{1}</{0}-alter>\n", art, alter) } else { String::new() };
@@ -996,10 +1001,31 @@ fn harmonie_xml(t: &str, offset: i64, staff: &str) -> String {
         }
         None => x.push_str(&format!("        <root>\n          <root-step text=\"\">C</root-step>\n        </root>\n        <kind text=\"{}\">none</kind>\n", xml_text(t))),
     }
+    if let Some(b) = griff {
+        x.push_str(&format!("        <frame>\n          <frame-strings>{}</frame-strings>\n          <frame-frets>{}</frame-frets>\n", b.len(), griffbild::felder(b)));
+        if griffbild::erster_bund(b) > 1 { x.push_str(&format!("          <first-fret>{}</first-fret>\n", griffbild::erster_bund(b))); }
+        for (s, q) in b.iter().enumerate() {
+            let Some(q) = q else { continue };
+            x.push_str(&format!("          <frame-note>\n            <string>{}</string>\n            <fret>{}</fret>\n          </frame-note>\n", b.len() - s, q));
+        }
+        x.push_str("        </frame>\n");
+    }
     if offset > 0 { x.push_str(&format!("        <offset>{}</offset>\n", offset)); }
     x.push_str(staff);
     x.push_str("      </harmony>\n");
     x
+}
+
+/// Das Griffbild eines `<harmony>`; die Saiten zählen von der höchsten.
+fn griffbild_lesen(el: &Knoten) -> Option<Bild> {
+    let f = el.kind("frame")?;
+    let n: usize = f.text_von("frame-strings")?.parse().ok().filter(|n| (3..=10).contains(n))?;
+    let mut b: Bild = vec![None; n];
+    for k in f.alle("frame-note") {
+        let s: usize = k.text_von("string")?.parse().ok().filter(|s| (1..=n).contains(s))?;
+        b[n - s] = Some(k.text_von("fret")?.parse().ok().filter(|q| (0..=24).contains(q))?);
+    }
+    b.iter().any(|q| q.is_some()).then_some(b)
 }
 
 /// Das Akkordsymbol eines `<harmony>` (Stufen ohne Grundton: keins).
@@ -1311,13 +1337,13 @@ fn lyric_schreiben(x: &mut String, t: &satz::Teil, nachher: Option<&satz::Teil>,
 
 /// Was an einer Stelle eines Systems steht: ein Akkordsymbol oder eine
 /// Anweisung (Lage, der Inhalt von `<direction-type>`).
-enum Zeichen { Akkord(String), Richtung(&'static str, String), Tempo(f64) }
+enum Zeichen { Akkord(String, Option<Bild>), Richtung(&'static str, String), Tempo(f64) }
 
 impl Zeichen {
     /// `offset`: so viele Ticks nach der Stelle im Text.
     fn xml(&self, offset: i64, staff: &str) -> String {
         match self {
-            Zeichen::Akkord(t) => harmonie_xml(t, offset, staff),
+            Zeichen::Akkord(t, b) => harmonie_xml(t, b.as_ref(), offset, staff),
             Zeichen::Tempo(t) => {
                 let o = if offset > 0 { format!("        <offset>{}</offset>\n", offset) } else { String::new() };
                 format!("      <direction placement=\"above\">\n        <direction-type>\n          {}\n        </direction-type>\n{}{}        <sound tempo=\"{}\"/>\n      </direction>\n",
@@ -1359,7 +1385,7 @@ fn anweisungen_xml(st: &Stueck) -> Vec<(usize, i64, Zeichen)> {
         }
     }
     for (&(s, p), a) in &st.anweisungen {
-        if let Some(t) = &a.akkord { aus.push((s, p, 2, Zeichen::Akkord(t.clone()))); }
+        if let Some(t) = &a.akkord { aus.push((s, p, 2, Zeichen::Akkord(t.clone(), st.griffbild(s, t)))); }
         if let Some(t) = a.tempo { aus.push((s, p, 1, Zeichen::Tempo(t))); }
         if let Some(t) = &a.ueber { aus.push((s, p, 1, Zeichen::Richtung("above", format!("<words>{}</words>", xml_text(t))))); }
         if let Some(t) = &a.unter { aus.push((s, p, 1, Zeichen::Richtung("below", format!("<words>{}</words>", xml_text(t))))); }

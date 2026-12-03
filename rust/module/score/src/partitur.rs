@@ -51,6 +51,7 @@ impl Stueck {
         let mut st = Stueck::neu();
         (st.zaehler, st.nenner, st.tonart, st.tempo, st.taktzahlen) = (self.zaehler, self.nenner, self.tonart_in(r.start, -1), self.tempo, self.taktzahlen);
         st.taktbild = self.taktbild.clone();
+        (st.griffbilder, st.griffe_hand) = (self.griffbilder, self.griffe_hand.clone());
         (st.mehrtaktpausen, st.geschrieben) = (self.mehrtaktpausen, self.geschrieben);
         if self.versatz_von(ins) != 0 { st.versatz.insert(0, self.versatz_von(ins)); }
         for (&s, t) in self.stimmungen.range(r.clone()) { st.stimmungen.insert(s - r.start, t.clone()); }
@@ -142,6 +143,8 @@ impl Stueck {
         }
         self.gruppen += b.gruppen;
         for (s, n) in b.versatz { self.versatz.insert(s + s0, n); }
+        self.griffbilder |= b.griffbilder;
+        for (a, g) in b.griffe_hand { self.griffe_hand.entry(a).or_insert(g); }
         for (s, n) in b.verbund { self.verbund.insert(s + s0, n); }
         for (s, t) in b.stimmungen { self.stimmungen.insert(s + s0, t); }
         for (p, g) in b.grenzen { self.grenzen.entry(p).or_insert(g); }

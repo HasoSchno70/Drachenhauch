@@ -14,6 +14,7 @@
 use crate::glyphen::{self as gl, Glyphe, GROESSE, OBERLAENGE, S};
 use crate::taktart::{balken_gruppe, Taktart, Taktbild};
 use crate::trommel::{self, Form};
+use crate::griffbild;
 use crate::modell::{zerlegen, Element, GabelSpanne, Schluessel, Sprung, Stueck, Ton, Tuole, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
     ABSTRICH, AM_ENDE, AN_ALLEN, BALKEN_NEU, BALKEN_ZU, HALS_HOCH, HALS_RUNTER, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, ARPEGGIO, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, STACCATO, TENUTO, TREMOLO,
     TRILLER, ZAESUR};
@@ -59,6 +60,14 @@ const LIED_ZEICHEN: f64 = 0.58;
 fn silben_breite(t: &str) -> f64 { LIED * LIED_ZEICHEN * t.chars().count() as f64 }
 /// Die angenommene Breite eines Akkordsymbols.
 fn akkord_breite(t: &str) -> f64 { AKKORD * LIED_ZEICHEN * t.chars().count() as f64 }
+/// Ein Griffbild: Abstand der Saiten und der Bünde.
+const SAITE: f64 = 0.75;
+const BUND: f64 = 1.0;
+/// Das Akkordsymbol mit seinem Griffbild.
+fn akkord_breite_mit(t: &str, b: Option<&griffbild::Bild>) -> f64 {
+    let bild = b.map(|b| SAITE * (b.len() - 1) as f64 + if griffbild::erster_bund(b) > 1 { 1.6 } else { 0.3 }).unwrap_or(0.0);
+    akkord_breite(t).max(bild)
+}
 
 /// So viel kleiner als in der Schrift stehen die Pedalzeichen.
 const PEDAL: f64 = 0.8;
@@ -1340,7 +1349,8 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
     // liegt der Platz um ihn schon da).
     for s in 0..systeme {
         let folge: Vec<(usize, usize, f64)> = st.anweisungen.range((s, i64::MIN)..=(s, i64::MAX)).filter_map(|(&(_, pos), a)| {
-            let w = akkord_breite(a.akkord.as_ref()?) + 0.8;
+            let t = a.akkord.as_ref()?;
+            let w = akkord_breite_mit(t, st.griffbild(s, t).as_ref()) + 0.8;
             let m = takte.iter().position(|t| t.start <= pos && pos < t.ende)?;
             Some((m, takte[m].spalten.iter().position(|sp| sp.start == pos)?, w))
         }).collect();
@@ -2109,14 +2119,46 @@ impl Lage<'_> {
 /// Die Akkordsymbole eines Systems in einer Zeile: linksbündig über ihrer
 /// Spalte, alle auf einer Grundlinie über allem, was darunter steht.
 fn akkorde_zeichnen(a: &mut Ausgabe, st: &Stueck, s: usize, spalten: &[(i64, f64, usize)], z: usize) {
-    let mut dort: Vec<(f64, &str)> = Vec::new();
+    let mut dort: Vec<(f64, &str, Option<griffbild::Bild>)> = Vec::new();
     for (&(_, pos), an) in st.anweisungen.range((s, i64::MIN)..=(s, i64::MAX)) {
         let Some(t) = &an.akkord else { continue };
-        if let Some(&(_, x, _)) = spalten.iter().find(|k| k.0 == pos && k.2 == z) { dort.push((x, t)); }
+        if let Some(&(_, x, _)) = spalten.iter().find(|k| k.0 == pos && k.2 == z) { dort.push((x, t, st.griffbild(s, t))); }
     }
-    let kante = dort.iter().map(|&(x, t)| a.oberkante(x - 0.2, x + akkord_breite(t))).fold(0.0, f64::min);
-    let y = (kante - 0.5 - 0.25 * AKKORD).min(-1.4);
-    for (x, t) in dort { a.wort_an(t, x, y, AKKORD, 4.0); }
+    let kante = dort.iter().map(|(x, t, b)| a.oberkante(x - 0.2, x + akkord_breite_mit(t, b.as_ref()))).fold(0.0, f64::min);
+    // die Griffbilder auf einer Höhe, darüber die Namen
+    let hoch = dort.iter().filter_map(|d| d.2.as_ref()).map(|b| griffbild::felder(b) as f64 * BUND + 0.9).fold(0.0, f64::max);
+    let unten = (kante - 0.5).min(-1.0);
+    let y = if hoch > 0.0 { unten - hoch - 0.2 - 0.25 * AKKORD } else { (kante - 0.5 - 0.25 * AKKORD).min(-1.4) };
+    for (x, t, b) in dort {
+        if let Some(b) = b { griffbild_zeichnen(a, &b, x, unten - hoch + 0.9); }
+        a.wort_an(t, x, y, AKKORD, 4.0);
+    }
+}
+
+/// Ein Griffbild, linke obere Ecke (x, y): Saiten und Bünde, Punkte, wo die
+/// Finger liegen, darüber x (gedämpft) und o (leer).
+fn griffbild_zeichnen(a: &mut Ausgabe, b: &griffbild::Bild, x: f64, y: f64) {
+    let (erster, felder) = (griffbild::erster_bund(b), griffbild::felder(b));
+    let (w, h) = (SAITE * (b.len() - 1) as f64, BUND * felder as f64);
+    let sx = |s: usize| x + SAITE * s as f64;
+    for s in 0..b.len() { a.linie(sx(s), y, sx(s), y + h, 0.07); }
+    for f in 0..=felder { a.linie(x - 0.035, y + BUND * f as f64, x + w + 0.035, y + BUND * f as f64, 0.07); }
+    // oben der Sattel, weiter hinten die Zahl des Bunds
+    if erster == 1 { a.linie(x - 0.035, y - 0.08, x + w + 0.035, y - 0.08, 0.24); }
+    else { a.wort_an(&erster.to_string(), x + w + 0.45, y + BUND / 2.0 + 0.3, 1.1, 4.0); }
+    let fy = |q: i32| y + BUND * ((q - erster) as f64 + 0.5);
+    if let Some((m, von, bis)) = griffbild::quer(b) { a.linie(sx(von), fy(m), sx(bis), fy(m), 0.3); }
+    for (s, q) in b.iter().enumerate() {
+        let (px, py) = (sx(s), y - 0.5);
+        match q {
+            None => for r in [-0.2, 0.2] { a.linie(px - 0.2, py - r, px + 0.2, py + r, 0.08); },
+            Some(0) => {
+                let ring = |r: f64| (0..=12).map(|k| { let w = k as f64 / 12.0 * std::f64::consts::TAU; (px + r * w.cos(), py + r * w.sin()) }).collect::<Vec<_>>();
+                a.streifen(&ring(0.25), &ring(0.16));
+            }
+            Some(q) => a.punkt(px, fy(*q), 0.3),
+        }
+    }
 }
 
 /// Die Ziffern des Generalbasses in einer Zeile: untereinander unter ihrer
@@ -3041,6 +3083,29 @@ mod tests {
         assert_eq!(stueck(&st.text()).text(), st.text());
         let x = crate::musicxml::schreiben(&st);
         assert_eq!(crate::musicxml::lesen(&x, 0).unwrap().text(), st.text());
+    }
+
+    #[test]
+    fn griffbilder_im_satz() {
+        let t = "frames=on frame=\"E7 x-7-9-7-9-7\" \"Am7\" c5/4 \"F\" d5 \"E7\" e5 \"N.C.\" f5 |";
+        let s = stueck(t);
+        let (z, ohne) = (setzen(&s, 80.0), setzen(&stueck(&t.replace("frames=on", "")), 80.0));
+        // je Bild 6 Saiten und 5 Buende, dazu Saettel, Barres und die Kreuze
+        assert_eq!(z.linien.len() - ohne.linien.len(), 3 * 11 + 2 + 2 + 2 * 2);
+        // drei leere Saiten als Ring (24), dort und sonst Punkte (12)
+        assert_eq!(z.dreiecke.len() - ohne.dreiecke.len(), 3 * 24 + (2 + 6 + 5) * 12);
+        assert!(z.woerter.contains(&"7".to_string()) && z.hoehe > ohne.hoehe + 4.0);
+        // die Bilder stehen nebeneinander
+        let eng = setzen(&stueck("frames=on \"C\" c5/16 \"D\" d \"E\" e \"F\" f r/4 r/2 |"), 20.0);
+        let mut x: Vec<f64> = eng.linien.iter().filter(|l| l[0] == l[2] && (l[3] - l[1] - 4.0 * BUND).abs() < 1e-9 && l[4] < 0.08).map(|l| l[0]).collect();
+        x.sort_by(f64::total_cmp);
+        assert!(x.len() == 24 && x.chunks(6).collect::<Vec<_>>().windows(2).all(|w| w[1][0] - w[0][5] > 0.5), "{:?}", x);
+        assert_eq!(stueck(&s.text()).text(), s.text());
+        let m = crate::musicxml::lesen(&crate::musicxml::schreiben(&s), 0).unwrap();
+        // (was die Suche selbst faende, steht nicht noch einmal da)
+        assert_eq!((m.griffbilder, m.griffe_hand), (true, s.griffe_hand));
+        // Ukulele: vier Saiten
+        assert_eq!(stueck("frames=on tuning=ukulele \"C\" c").griffbild(0, "C").unwrap().len(), 4);
     }
 
     #[test]
