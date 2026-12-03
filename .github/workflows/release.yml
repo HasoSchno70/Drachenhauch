@@ -272,6 +272,10 @@ jobs:
             cp "$de" "$ziel"
             echo "Notizen: $de (keine englische Fassung)"
           fi
+          # Auf der Release-Seite fuehren relative Verweise ins Leere: die
+          # Notizen liegen in docs/releases/, also ../../ = Wurzel, ../ = docs/.
+          blob="https://github.com/$GITHUB_REPOSITORY/blob/$TAG"
+          sed -i -e "s#](\.\./\.\./#]($blob/#g" -e "s#](\.\./#]($blob/docs/#g" "$ziel"
           echo "NOTIZEN=$ziel" >> "$GITHUB_ENV"
 
       # Gibt es das Release schon (von Hand angelegt), kommen nur die Dateien

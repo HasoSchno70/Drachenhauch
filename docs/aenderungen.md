@@ -7,6 +7,26 @@ sich ändern darf, sagt [Stabilität](stabilitaet.md).
 *Erzeugt mit `dhrt doku aenderungen` aus `docs/releases/`; Änderungen gehören
 in die Notizen, nicht hierher.*
 
+## 2026.58
+
+* **`OPENDOC` öffnet auch einen Ordner** (Explorer, Finder). Vorher war
+  das ein Fehler. Ein Ordner, der ein Programm ist (`.app`), bleibt einer.
+* **`MODULE_AVAILABLE` kennt eigene Module:** Die Antwort ist jetzt auch
+  dann TRUE, wenn `IMPORT` das Modul vom Programmordner aus fände, es aber
+  noch nicht geladen ist.
+* **Module `gtk` und `gtk4` brauchen diese Fassung.** Ein Widget hat jetzt
+  genau ein Handle: Zweimal `GTK_BUILDER_GET` mit derselben id liefert
+  dasselbe (`=` ist TRUE), und nach `GTK_FREE` ist auch das zweite
+  freigegeben. Wer bei 2026.57 bleibt, behält die GTK-Module von dort.
+* **Eigene Module:** Die Schnittstelle hat die Fassung 3; Module für 1 und
+  2 laden weiter. Wer ein Modul gegen die neue Crate `drachenhauch_modul`
+  baut und über `Wert` mit `match` ohne `_ =>` geht, ergänzt den Fall
+  `Wert::Handle`. Ein Befehl mit einem Parameter ohne Typ, der darüber
+  eine Funktion bekam und sie mit `rufe` rief, ist jetzt ein Fehler: Der
+  Parameter heißt `fn: FUNCREF`, oder der Befehl steht in `ruft_code!`.
+
+[Alle Notizen zu 2026.58](releases/release-2026.58.md)
+
 ## 2026.57
 
 * **Ein Ereignis eines Moduls weckt `WINDOW_WAIT_EVENTS`:** Meldet ein

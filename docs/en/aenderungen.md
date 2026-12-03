@@ -7,6 +7,28 @@ described in [Stability](stabilitaet.md).
 *Generated with `dhrt doku aenderungen` from `docs/releases/`; changes belong
 in the release notes, not here.*
 
+## 2026.58
+
+* **`OPENDOC` also opens a folder** (Explorer, Finder). It used to be an
+  error. A folder that is a program (`.app`) still is one.
+* **`MODULE_AVAILABLE` knows modules of your own:** the answer is now also
+  TRUE if `IMPORT` would find the module from the program's folder but it
+  is not loaded yet.
+* **The modules `gtk` and `gtk4` need this version.** A widget now has
+  exactly one handle: calling `GTK_BUILDER_GET` twice with the same id
+  returns the same one (`=` is TRUE), and after `GTK_FREE` the second is
+  freed as well. Whoever stays with 2026.57 keeps the GTK modules from
+  there.
+* **Modules of your own:** the interface has version 3; modules for 1 and
+  2 still load. If you build a module against the new crate
+  `drachenhauch_modul` and go over `Wert` with a `match` without `_ =>`,
+  add the case `Wert::Handle`. A command with a parameter without a type
+  that received a function there and called it with `rufe` is now an
+  error: the parameter is written `fn: FUNCREF`, or the command is listed
+  in `ruft_code!`.
+
+[All notes for 2026.58](../releases/release-2026.58.en.md)
+
 ## 2026.57
 
 * **An event of a module wakes `WINDOW_WAIT_EVENTS`:** when a module of
