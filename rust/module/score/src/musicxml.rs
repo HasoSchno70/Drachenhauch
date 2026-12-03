@@ -850,12 +850,13 @@ fn attribute(st: &mut Stueck, el: &Knoten, nr: &str, teilung: &mut f64, pos: i64
     if el.alle("measure-style").any(|s| s.kind("multiple-rest").is_some()) { st.mehrtaktpausen = true; }
     let mut takt = None;
     if let Some(t) = el.kind("time") {
-        let z = t.text_von("beats").unwrap_or("");
-        let n = t.text_von("beat-type").unwrap_or("");
-        takt = match (z.parse::<i64>(), n.parse::<i64>()) {
-            (Ok(z), Ok(n)) => Some((z, n)),
-            _ => return Err(format!("MusicXML Takt {}: Taktart '{}/{}' kann das Modul nicht", nr, z, n)),
-        };
+        // (3/8 und 2/8 nebeneinander sind 3+2/8)
+        let texte = |n: &str| t.alle(n).map(|k| k.text.trim().to_string()).collect::<Vec<_>>();
+        let (z, mut n) = (texte("beats").join("+"), texte("beat-type"));
+        n.dedup();
+        let zeichen = t.attr("symbol").filter(|s| matches!((*s, z.as_str(), n.join("").as_str()), ("common", "4", "4") | ("cut", "2", "2")));
+        let text = zeichen.map(String::from).unwrap_or_else(|| format!("{}/{}", z, n.join("+")));
+        takt = Some(crate::taktart::lesen(&text).map_err(|_| format!("MusicXML Takt {}: Taktart '{}' kann das Modul nicht", nr, text))?);
     }
     st.wechsel_an(if anfang { 0 } else { pos }, takt, tonart).map_err(|e| format!("MusicXML Takt {}: {}", nr, e))?;
     for c in el.alle("clef") {
@@ -1420,8 +1421,8 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
         if m == 0 {
             x.push_str(&format!(concat!(
                 "      <attributes>\n        <divisions>{}</divisions>\n        <key>\n          <fifths>{}</fifths>\n        </key>\n",
-                "        <time>\n          <beats>{}</beats>\n          <beat-type>{}</beat-type>\n        </time>\n"),
-                PPQ, st.tonart, st.zaehler, st.nenner));
+                "{}"),
+                PPQ, st.tonart, crate::taktart::xml((st.zaehler, st.nenner), &st.taktbild)));
             if systeme > 1 { x.push_str(&format!("        <staves>{}</staves>\n", systeme)); }
             for (s, &sl) in st.schluessel.iter().enumerate() { x.push_str(&clef_xml(s, sl, systeme)); }
             for s in (0..systeme).filter(|&s| st.tab(s)) {
@@ -1449,9 +1450,7 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
         } else if ga.takt.is_some() || ga.tonart.is_some() || schl_hier(takt.start).next().is_some() {
             x.push_str("      <attributes>\n");
             if let Some(k) = ga.tonart { x.push_str(&format!("        <key>\n          <fifths>{}</fifths>\n        </key>\n", k)); }
-            if let Some((z, n)) = ga.takt {
-                x.push_str(&format!("        <time>\n          <beats>{}</beats>\n          <beat-type>{}</beat-type>\n        </time>\n", z, n));
-            }
+            if let Some(t) = ga.takt { x.push_str(&crate::taktart::xml(t, &ga.taktbild)); }
             for (s, k) in schl_hier(takt.start) { x.push_str(&clef_xml(s, k, systeme)); }
             x.push_str("      </attributes>\n");
         }

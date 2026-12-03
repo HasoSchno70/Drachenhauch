@@ -4,6 +4,7 @@
 //! Wiederholungen). Takte, geteilte Noten, sichtbare Vorzeichen und Balken
 //! rechnet erst der Satz (`satz.rs`).
 
+use crate::taktart::{Taktart, Taktbild};
 use std::collections::{BTreeMap, VecDeque};
 
 use crate::partitur::Name;
@@ -252,6 +253,7 @@ impl Element {
 #[derive(Clone, Default, Debug, PartialEq)]
 pub struct Grenze {
     pub takt: Option<(i64, i64)>,
+    pub taktbild: Option<Taktbild>,
     pub tonart: Option<i32>,
     pub auf: bool,
     pub zu: bool,
@@ -354,7 +356,7 @@ pub fn staerke_name(v: u8) -> &'static str {
 }
 /// Wie laut eine Note damit ist, und die folgenden.
 pub fn staerke_klang(v: u8, davor: u8) -> (u8, u8) {
-    STOESSE.iter().find(|s| s.1 == v).map(|s| (s.2.max(davor), s.3.unwrap_or(davor))).unwrap_or((v, v))
+    STOESSE.iter().find(|s| s.1 == v).map(|s| (s.2, s.3.unwrap_or(davor))).unwrap_or((v, v))
 }
 pub const STAERKE_VORGABE: u8 = 80;
 
@@ -380,6 +382,7 @@ pub struct Stueck {
     /// Taktart und Tonart am Anfang; Wechsel stehen in `grenzen`.
     pub zaehler: i64,
     pub nenner: i64,
+    pub taktbild: Option<Taktbild>,
     /// Vorzeichen der Tonart: > 0 Kreuze, < 0 Be.
     pub tonart: i32,
     /// Der Schlüssel je System am Anfang; so viele Systeme hat das Stück.
@@ -693,7 +696,7 @@ fn marken_teil(e: &Element, erstes: bool, letztes: bool) -> String {
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
-            zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0, taktzahlen: false, versatz: BTreeMap::new(), stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false,
+            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0, taktzahlen: false, versatz: BTreeMap::new(), stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: None, gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
             angaben: Default::default(), namen: BTreeMap::new(), lied: BTreeMap::new(), kurzer_strich: None,
@@ -1283,9 +1286,10 @@ impl Stueck {
     }
 
     /// Takt- oder Tonartwechsel an der Stelle der aktuellen Stimme.
-    fn wechsel(&mut self, k: &str, takt: Option<(i64, i64)>, tonart: Option<i32>) -> Ergebnis<()> {
+    fn wechsel(&mut self, k: &str, takt: Option<Taktart>, tonart: Option<i32>) -> Ergebnis<()> {
+        let (takt, bild) = match takt { Some((t, b)) => (Some(t), b), None => (None, None) };
         if self.leer() {
-            if let Some((a, b)) = takt { self.zaehler = a; self.nenner = b; }
+            if let Some((a, b)) = takt { (self.zaehler, self.nenner, self.taktbild) = (a, b, bild); }
             if let Some(t) = tonart { self.tonart = t; }
             return Ok(());
         }
@@ -1300,7 +1304,7 @@ impl Stueck {
                 k, viertel(pos)));
         }
         let g = self.grenzen.entry(pos).or_default();
-        if takt.is_some() { g.takt = takt; }
+        if takt.is_some() { (g.takt, g.taktbild) = (takt, bild); }
         if tonart.is_some() { g.tonart = tonart; }
         Ok(())
     }
@@ -1559,11 +1563,8 @@ impl Stueck {
     fn kopf(&mut self, k: &str, v: &str) -> Ergebnis<()> {
         match k {
             "time" => {
-                let (a, b) = v.split_once('/').ok_or_else(|| format!("time={} -- erwartet etwa time=3/4", v))?;
-                let a: i64 = a.parse().map_err(|_| format!("time={} -- erwartet etwa time=3/4", v))?;
-                let b: i64 = b.parse().map_err(|_| format!("time={} -- erwartet etwa time=3/4", v))?;
-                taktart_pruefen(a, b)?;
-                self.wechsel(k, Some((a, b)), None)?;
+                let t = crate::taktart::lesen(v)?;
+                self.wechsel(k, Some(t), None)?;
             }
             "key" => {
                 let t = tonart_lesen(v)?;
@@ -1662,10 +1663,10 @@ impl Stueck {
 
     /// Ein Wechsel aus MusicXML an der Grenze `pos` (ohne die Prüfungen des
     /// Notentexts: dort ist jeder Takt eine Grenze).
-    pub fn wechsel_an(&mut self, pos: i64, takt: Option<(i64, i64)>, tonart: Option<i32>) -> Ergebnis<()> {
-        if let Some((a, b)) = takt { taktart_pruefen(a, b)?; }
+    pub fn wechsel_an(&mut self, pos: i64, takt: Option<Taktart>, tonart: Option<i32>) -> Ergebnis<()> {
+        let (takt, bild) = match takt { Some((t, b)) => (Some(t), b), None => (None, None) };
         if pos == 0 {
-            if let Some((a, b)) = takt { self.zaehler = a; self.nenner = b; }
+            if let Some((a, b)) = takt { (self.zaehler, self.nenner, self.taktbild) = (a, b, bild); }
             if let Some(t) = tonart { self.tonart = t; }
             return Ok(());
         }
@@ -1673,7 +1674,7 @@ impl Stueck {
         let tonart = tonart.filter(|&t| t != self.tonart_an(pos));
         if takt.is_none() && tonart.is_none() { return Ok(()); }
         let g = self.grenzen.entry(pos).or_default();
-        if takt.is_some() { g.takt = takt; }
+        if takt.is_some() { (g.takt, g.taktbild) = (takt, bild); }
         if tonart.is_some() { g.tonart = tonart; }
         Ok(())
     }
@@ -1749,7 +1750,7 @@ impl Stueck {
     /// hinter `staff=2` usw., weitere Stimmen hinter `voice=2`. Wechsel und
     /// Wiederholungen stehen in der längsten Stimme.
     pub fn text(&self) -> String {
-        let mut t = format!("time={}/{} key={} clef={} tempo={}", self.zaehler, self.nenner,
+        let mut t = format!("time={} key={} clef={} tempo={}", crate::taktart::text((self.zaehler, self.nenner), &self.taktbild),
             tonart_name(self.tonart), self.schluessel[0].name(), zahl(self.tempo));
         if self.taktzahlen { t.push_str(" numbers=on"); }
         if self.geschrieben { t.push_str(" written=on"); }
@@ -1796,7 +1797,7 @@ impl Stueck {
         if g.fine { s.push_str(" fine"); }
         match g.sprung { Some(Sprung::DaCapo) => s.push_str(" dc"), Some(Sprung::DalSegno) => s.push_str(" ds"), None => {} }
         match g.umbruch { 1 => s.push_str(" break"), 2 => s.push_str(" pagebreak"), _ => {} }
-        if let Some((a, b)) = g.takt { s.push_str(&format!(" time={}/{}", a, b)); }
+        if let Some(t) = g.takt { s.push_str(&format!(" time={}", crate::taktart::text(t, &g.taktbild))); }
         if let Some(k) = g.tonart { s.push_str(&format!(" key={}", tonart_name(k))); }
         if let Some(k) = g.kurz {
             let t = (1..).find(|t| k * t % GANZE == 0).unwrap_or(1);

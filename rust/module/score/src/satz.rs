@@ -12,6 +12,7 @@
 //! die Zeilen untereinander.
 
 use crate::glyphen::{self as gl, Glyphe, GROESSE, OBERLAENGE, S};
+use crate::taktart::{balken_gruppe, Taktart, Taktbild};
 use crate::trommel::{self, Form};
 use crate::modell::{zerlegen, Element, GabelSpanne, Schluessel, Sprung, Stueck, Ton, Tuole, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
     ABSTRICH, AM_ENDE, ARPEGGIO, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, STACCATO, TENUTO, TREMOLI, TREMOLO,
@@ -532,14 +533,6 @@ pub(crate) fn vorzeichen(st: &Stueck, teile: &mut [Teil]) {
     }
 }
 
-/// Die Länge einer Balkengruppe: ein Schlag, in zusammengesetzten Takten
-/// eine punktierte Viertel, im Alla breve eine Halbe.
-fn balken_einheit((zaehler, nenner): (i64, i64)) -> i64 {
-    if nenner == 8 && zaehler % 3 == 0 { 3 * GANZE / 8 }
-    else if nenner == 2 { GANZE / 2 }
-    else { GANZE / nenner }
-}
-
 /// Hals nach oben, wenn die tiefste Note weiter unter der Mittellinie liegt
 /// als die höchste darüber.
 fn nach_oben(hoechste: i32, tiefste: i32) -> bool { 4 - tiefste > hoechste - 4 }
@@ -570,7 +563,7 @@ fn mehrstimmig(teile: &mut [Teil]) {
 /// der weitesten Note) und die Sekunden im Akkord.
 fn balken_gruppen(st: &Stueck, teile: &mut [Teil]) -> Vec<Vec<usize>> {
     let art: Vec<(i64, i64)> = teile.iter().map(|t| st.taktart_an(t.start)).collect();
-    let schlag = |i: usize, t: &[Teil]| (t[i].takt, t[i].im_takt / balken_einheit(art[i]));
+    let schlag = |i: usize, t: &[Teil]| (t[i].takt, balken_gruppe(t[i].im_takt, art[i], st.taktbild_an(t[i].start)));
     let mut gruppen: Vec<Vec<usize>> = Vec::new();
     let stimmen = teile.iter().map(|t| t.stimme).max().unwrap_or(0) + 1;
     for v in 0..stimmen {
@@ -920,8 +913,13 @@ fn tonart_zeichnen(a: Option<&mut Ausgabe>, x: f64, s: Schluessel, tonart: i32, 
 }
 
 /// Eine Taktart ab `x`; liefert die Breite.
-fn taktart_zeichnen(a: Option<&mut Ausgabe>, x: f64, (z, n): (i64, i64)) -> f64 {
-    let oben = z.to_string();
+fn taktart_zeichnen(a: Option<&mut Ausgabe>, x: f64, ((z, n), bild): Taktart) -> f64 {
+    if bild == Some(Taktbild::Zeichen) {
+        let g = if n == 4 { gl::TAKT_C } else { gl::TAKT_HALB };
+        if let Some(a) = a { let y = a.boden / 2.0; a.glyphe(g, x, y, g.mitte()); }
+        return g.b() + 0.6;
+    }
+    let oben = crate::taktart::zaehler((z, n), &bild);
     let unten = n.to_string();
     let b = 1.4 * oben.len().max(unten.len()) as f64;
     if let Some(a) = a {
@@ -939,7 +937,7 @@ fn taktart_zeichnen(a: Option<&mut Ausgabe>, x: f64, (z, n): (i64, i64)) -> f64 
 /// Der Kopf einer Zeile in einem System: Schlüssel (in einer Spalte der
 /// Breite `schl_b`, damit die Systeme gleich weit kommen), Tonart (dasselbe
 /// mit `ton_b`), wenn verlangt die Taktart. Liefert seine Breite (ohne Ausgabe: nur messen).
-fn zeilenkopf(a: Option<&mut Ausgabe>, s: Schluessel, schl_b: f64, (tonart, ton_b): (i32, f64), takt: Option<(i64, i64)>) -> f64 {
+fn zeilenkopf(a: Option<&mut Ausgabe>, s: Schluessel, schl_b: f64, (tonart, ton_b): (i32, f64), takt: Option<Taktart>) -> f64 {
     let mut aus = a;
     if let Some(a) = aus.as_deref_mut() { schluessel_zeichnen(a, s, 0.5, 1.0); }
     let mut x = 0.5 + schl_b + 0.8;
@@ -1220,7 +1218,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             if ga.tonart.is_some() {
                 wechsel += ton_breite(mt.start, true);
             }
-            if let Some(t) = ga.takt { wechsel += taktart_zeichnen(None, 0.0, t); }
+            if let Some(t) = ga.takt { wechsel += taktart_zeichnen(None, 0.0, (t, ga.taktbild.clone())); }
             if wechsel > 0.0 { wechsel += 0.4; }
         }
         takte.push(Takt { start: mt.start, ende: mt.ende(), spalten, mitte, fest, dehnbar, wechsel, auf: ga.auf, zu: ge.zu,
@@ -1306,8 +1304,10 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
     // Zeilen: so viele Takte, wie passen (mindestens einer). Der Kopf zeigt
     // die Tonart des ersten Takts und die Taktart, wenn sie dort beginnt.
     let schl_b = st.schluessel.iter().chain(st.schluessel_wechsel.values()).map(|&s| schluessel_breite(s)).fold(0.0, f64::max);
-    let kopf_takt = |m: usize| -> Option<(i64, i64)> {
-        if m == 0 { Some((st.zaehler, st.nenner)) } else { grenze(mtakte[m].start).takt }
+    let kopf_takt = |m: usize| -> Option<Taktart> {
+        if m == 0 { return Some(((st.zaehler, st.nenner), st.taktbild.clone())); }
+        let g = grenze(mtakte[m].start);
+        g.takt.map(|t| (t, g.taktbild))
     };
     let kopf_breite = |m: usize| -> f64 {
         zeilenkopf(None, Schluessel::Violin, schl_b, (0, ton_breite(mtakte[m].start, false)), kopf_takt(m))
@@ -1540,7 +1540,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                     tonart_zeichnen(Some(&mut a), x, st.schluessel_an(s, takte[m].start), st.tonart_in(s, takte[m].start), Some(st.tonart_in(s, takte[m].start - 1)));
                     x += ton_breite(takte[m].start, true);
                 }
-                if let Some(t) = g.takt.filter(|_| spiegel[s].is_none()) { taktart_zeichnen(Some(&mut a), x, t); }
+                if let Some(t) = g.takt.filter(|_| spiegel[s].is_none()) { taktart_zeichnen(Some(&mut a), x, (t, g.taktbild)); }
             }
             let im_system: Vec<usize> = (0..teile.len())
                 .filter(|&k| teile[k].zeile == z && teile[k].system == s && teile[k].sichtbar()).collect();
@@ -2840,6 +2840,18 @@ mod tests {
         let mut t = teile(&s);
         vorzeichen(&s, &mut t);
         assert_eq!(balken_gruppen(&s, &mut t), vec![vec![2, 3]]);
+    }
+
+    #[test]
+    fn balken_nach_der_taktart() {
+        let g = |takt: &str| -> Vec<usize> {
+            let t = gesetzt(&format!("time={} {}", takt, "c5/8 ".repeat(crate::taktart::lesen(takt).unwrap().0 .0 as usize)));
+            let mut aus = vec![0; t.iter().filter_map(|t| t.gruppe).max().unwrap() + 1];
+            for t in &t { aus[t.gruppe.unwrap()] += 1; }
+            aus
+        };
+        assert_eq!((g("5/8"), g("2+3/8"), g("7/8"), g("8/8")), (vec![3, 2], vec![2, 3], vec![2, 2, 3], vec![3, 3, 2]));
+        assert_eq!((g("2+2+2+2/8"), g("6/8")), (vec![2; 4], vec![3, 3]));
     }
 
     #[test]

@@ -37,6 +37,7 @@ impl Stueck {
         let r = ins.systeme.clone();
         let mut st = Stueck::neu();
         (st.zaehler, st.nenner, st.tonart, st.tempo, st.taktzahlen) = (self.zaehler, self.nenner, self.tonart_in(r.start, -1), self.tempo, self.taktzahlen);
+        st.taktbild = self.taktbild.clone();
         (st.mehrtaktpausen, st.geschrieben) = (self.mehrtaktpausen, self.geschrieben);
         if self.versatz_von(ins) != 0 { st.versatz.insert(0, self.versatz_von(ins)); }
         for (&s, t) in self.stimmungen.range(r.clone()) { st.stimmungen.insert(s - r.start, t.clone()); }

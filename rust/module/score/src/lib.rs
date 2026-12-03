@@ -17,6 +17,7 @@
 
 mod aus_midi;
 mod generalbass;
+mod taktart;
 mod glyphen;
 mod modell;
 mod musicxml;
