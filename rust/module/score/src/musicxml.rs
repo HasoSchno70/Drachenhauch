@@ -210,6 +210,30 @@ fn namen_der_teile(w: &Knoten) -> Vec<Name> {
     }).collect()
 }
 
+/// Die eckigen und geschweiften Klammern der Teileliste: je Klammer die
+/// Teile, ineinander nur die äußere.
+fn verbunde_lesen(w: &Knoten) -> Vec<std::ops::Range<usize>> {
+    let mut aus: Vec<std::ops::Range<usize>> = Vec::new();
+    let mut offen: Vec<(&str, usize)> = Vec::new();
+    let mut i = 0;
+    for k in w.kind("part-list").map(|l| l.kinder.as_slice()).unwrap_or(&[]) {
+        let nr = k.attr("number").unwrap_or("1");
+        match (k.name.as_str(), k.attr("type")) {
+            ("score-part", _) => i += 1,
+            ("part-group", Some("start")) if matches!(k.text_von("group-symbol"), Some("bracket" | "square" | "brace")) => offen.push((nr, i)),
+            ("part-group", Some("stop")) => if let Some(j) = offen.iter().rposition(|o| o.0 == nr) {
+                let von = offen.remove(j).1;
+                if i > von + 1 { aus.push(von..i); }
+            },
+            _ => {}
+        }
+    }
+    aus.sort_by_key(|r| (r.start, std::cmp::Reverse(r.end)));
+    let mut bis = 0;
+    aus.retain(|r| { let gut = r.start >= bis; if gut { bis = r.end; } gut });
+    aus
+}
+
 /// Text für XML: `&`, `<`, `>` und `"` maskiert.
 fn xml_text(t: &str) -> String {
     t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
@@ -274,6 +298,10 @@ pub fn alle_lesen(text: &str) -> Ergebnis<Stueck> {
         }
     }
     let mut aus = aus.ok_or("MusicXML ohne <part>")?;
+    let anfaenge: Vec<usize> = aus.instrumente().iter().map(|i| i.systeme.start).collect();
+    for r in verbunde_lesen(&w) {
+        if let Some(&s) = anfaenge.get(r.start) { aus.verbund.insert(s, r.len()); }
+    }
     aus.enden_kuerzen();
     Ok(aus)
 }
@@ -1381,7 +1409,11 @@ pub fn schreiben(st: &Stueck) -> String {
     // Je Instrument ein Teil.
     let instrumente = st.instrumente();
     x.push_str("  <part-list>\n");
+    let verbunde = st.verbunde();
     for (i, ins) in instrumente.iter().enumerate() {
+        if verbunde.iter().any(|v| v.start == i) {
+            x.push_str("    <part-group type=\"start\" number=\"1\">\n      <group-symbol>bracket</group-symbol>\n      <group-barline>yes</group-barline>\n    </part-group>\n");
+        }
         let name = if ins.name.name.is_empty() { OHNE_NAMEN } else { &ins.name.name };
         x.push_str(&format!("    <score-part id=\"P{}\">\n      <part-name>{}</part-name>\n", i + 1, xml_text(name)));
         if !ins.name.kurz.is_empty() { x.push_str(&format!("      <part-abbreviation>{}</part-abbreviation>\n", xml_text(&ins.name.kurz))); }
@@ -1394,6 +1426,7 @@ pub fn schreiben(st: &Stueck) -> String {
             x.push_str(&format!("      <midi-instrument id=\"P{}-I{}\">\n        <midi-channel>10</midi-channel>\n        <midi-unpitched>{}</midi-unpitched>\n      </midi-instrument>\n", i + 1, t, *t as u32 + 1));
         }
         x.push_str("    </score-part>\n");
+        if verbunde.iter().any(|v| v.end == i + 1) { x.push_str("    <part-group type=\"stop\" number=\"1\"/>\n"); }
     }
     x.push_str("  </part-list>\n");
     for i in 0..instrumente.len() {

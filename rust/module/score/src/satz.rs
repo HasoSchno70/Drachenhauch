@@ -41,6 +41,8 @@ const ZEILEN_ABSTAND: f64 = 10.0;
 const SYSTEM_ABSTAND: f64 = 8.0;
 /// Platz für die Klammer vor mehreren Systemen.
 const KLAMMER_BREITE: f64 = 1.6;
+/// Dasselbe für die eckige um mehrere Instrumente.
+const VERBUND_BREITE: f64 = 1.1;
 /// Breite des Zeichens `|:` (dick, dünn, Punkte) und der Punkte vor `:|`.
 const AUF_BREITE: f64 = 1.3;
 const ZU_BREITE: f64 = 0.8;
@@ -1217,7 +1219,9 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
     // Links von den Systemen: die Klammer, davor die Namen der Instrumente
     // (die erste Zeile hat die vollen, die anderen die Abkürzungen).
     let instrumente = st.instrumente();
-    let klammer = if instrumente.iter().any(|i| i.systeme.len() > 1) { KLAMMER_BREITE } else { 0.0 };
+    let verbunde = st.verbunde();
+    let klammer = if instrumente.iter().any(|i| i.systeme.len() > 1) { KLAMMER_BREITE } else { 0.0 }
+        + if verbunde.is_empty() { 0.0 } else { VERBUND_BREITE };
     let name = |i: usize, z: usize| -> &str {
         let n = &instrumente[i].name;
         if z == 0 { &n.name } else { &n.kurz }
@@ -1590,7 +1594,20 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         let ende = zeilen_breite[z];
         let strich_x = zeilen_strich[z];
         let mut sys_aus: Vec<Ausgabe> = Vec::new();
+        // Welche Instrumente in dieser Zeile stehen.
+        let mut da: Vec<bool> = instrumente.iter().map(|ins| {
+            let (von, bis) = lage.zeilen[z];
+            z == 0 || !st.leere_weg
+                || ins.systeme.clone().any(|s| {
+                    let quelle = st.tab_von(s).unwrap_or(s);
+                    teile.iter().any(|t| t.zeile == z && (t.system == s || t.system == quelle) && !t.pause())
+                        || st.anweisungen.range((s, von)..(s, bis)).any(|(_, a)| crate::modell::Anweisung { tempo: None, ..a.clone() } != Default::default())
+                })
+        }).collect();
+        if !da.contains(&true) { da.fill(true); }
+        let steht: Vec<usize> = instrumente.iter().zip(&da).filter(|d| *d.1).flat_map(|d| d.0.systeme.clone()).collect();
         for s in 0..systeme {
+            if !steht.contains(&s) { sys_aus.push(Ausgabe::default()); continue; }
             let mut a = Ausgabe::hoch(hoehe[s]);
             if st.tab(s) { tab_zeichnen(&mut a, &teile, s, spiegel[s].as_ref(), z, ende, st.stimmung(s).len()); }
             else { for k in 0..5 { a.linie(0.0, k as f64, ende, k as f64, LINIE); } }
@@ -1774,8 +1791,8 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 }
             }
             akkorde_zeichnen(&mut a, st, s, &kopf_spalten, z);
-            texte_zeichnen(&mut a, st, s, &lage, z);
-            if s == 0 {
+            texte_zeichnen(&mut a, st, s, &lage, z, s == steht[0]);
+            if s == steht[0] {
                 let zahl = mtakte[r.start].zahl;
                 if st.taktzahlen && zahl > 1 {
                     let y = a.oberkante(-0.5, 2.5) - 0.4;
@@ -1789,27 +1806,38 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         }
 
         // Die Systeme untereinander.
-        let mut lagen = vec![0.0];
-        for s in 1..systeme {
-            let v = &sys_aus[s - 1];
-            let y = lagen[s - 1] + (v.unten - sys_aus[s].oben + 1.0).max(SYSTEM_ABSTAND + hoehe[s - 1] - 4.0);
-            lagen.push(y);
+        let mut lagen = vec![0.0; systeme];
+        for p in steht.windows(2) {
+            let (v, s) = (p[0], p[1]);
+            lagen[s] = lagen[v] + (sys_aus[v].unten - sys_aus[s].oben + 1.0).max(SYSTEM_ABSTAND + hoehe[v] - 4.0);
         }
-        let unten_linie = lagen[systeme - 1] + hoehe[systeme - 1];
+        let unten_linie = steht.last().map(|&s| lagen[s] + hoehe[s]).unwrap_or(0.0);
         let mut a = Ausgabe::neu();
         a.unten = unten_linie;
-        for (s, aus) in sys_aus.iter().enumerate() { a.dazu(aus, 0.0, lagen[s]); }
+        for &s in &steht { a.dazu(&sys_aus[s], 0.0, lagen[s]); }
 
         // Taktstriche und Wiederholungen über alle Systeme eines Instruments.
         let spannen: Vec<(f64, f64)> = instrumente.iter().map(|i| (lagen[i.systeme.start], lagen[i.systeme.end - 1] + hoehe[i.systeme.end - 1])).collect();
-        let strich = |a: &mut Ausgabe, x: f64, d: f64| for &(o, u) in &spannen { a.linie(x, o, x, u, d); };
-        let punkte = |a: &mut Ausgabe, x: f64| for (s, &l) in lagen.iter().enumerate() {
+        // In einer eckigen Klammer gehen sie durch, außer durch Liedtext.
+        let mut striche: Vec<(f64, f64)> = Vec::new();
+        for i in (0..instrumente.len()).filter(|&i| da[i]) {
+            let davor = (0..i).rev().find(|&k| da[k]);
+            let durch = davor.is_some_and(|d| verbunde.iter().any(|v| v.contains(&d) && v.contains(&i))
+                && instrumente[d].systeme.clone().all(|s| lied_reihen[s].is_empty()));
+            match striche.last_mut().filter(|_| durch) {
+                Some(s) => s.1 = spannen[i].1,
+                None => striche.push(spannen[i]),
+            }
+        }
+        let strich = |a: &mut Ausgabe, x: f64, d: f64| for &(o, u) in &striche { a.linie(x, o, x, u, d); };
+        let punkte = |a: &mut Ausgabe, x: f64| for &s in &steht {
+            let l = lagen[s];
             // in die Zwischenräume neben der Mitte
             let d = if !st.tab(s) { 0.5 } else if st.stimmung(s).len() % 2 == 0 { crate::tab::ABSTAND } else { crate::tab::ABSTAND / 2.0 };
             for y in [-d, d] { a.punkt(x, l + hoehe[s] / 2.0 + y, 0.2); }
         };
         // (der vor der Zeile hält alle zusammen)
-        if systeme > 1 { a.linie(TAKTSTRICH / 2.0, 0.0, TAKTSTRICH / 2.0, unten_linie, TAKTSTRICH); }
+        if steht.len() > 1 { a.linie(TAKTSTRICH / 2.0, 0.0, TAKTSTRICH / 2.0, unten_linie, TAKTSTRICH); }
         for m in r.clone() {
             let t = &takte[m];
             if t.auf {
@@ -1869,7 +1897,13 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         }
         // Vor jedem Instrument sein Name und die Klammer um seine Systeme:
         // zwei geschweift, mehr gerade.
-        for (i, ins) in instrumente.iter().enumerate() {
+        for v in &verbunde {
+            let hier: Vec<usize> = v.clone().filter(|&i| da[i]).collect();
+            if hier.len() < 2 { continue; }
+            let x = if hier.iter().any(|&i| instrumente[i].systeme.len() > 1) { -KLAMMER_BREITE } else { 0.0 } - 0.65;
+            eckige_klammer(&mut a, x, spannen[hier[0]].0, spannen[hier[hier.len() - 1]].1);
+        }
+        for (i, ins) in instrumente.iter().enumerate().filter(|i| da[i.0]) {
             let (oben, unten) = spannen[i];
             match ins.systeme.len() {
                 1 => {}
@@ -1880,7 +1914,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             if !n.is_empty() { a.wort_an(n, -klammer - 0.3, (oben + unten) / 2.0 + 0.25 * INSTRUMENT, INSTRUMENT, 2.0); }
         }
         // Die Klammern der Wiederholung über dem ersten System, alle auf einer Höhe.
-        let y_volta = (sys_aus[0].oben - 1.0).min(-2.0);
+        let y_volta = (sys_aus[steht[0]].oben - 1.0).min(-2.0);
         let mut m = r.start;
         while m < r.end {
             let Some(nr) = klammern[m].0 else { m += 1; continue };
@@ -1907,7 +1941,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         // D.C./D.S. über seinem Ende (mehrere übereinander) -- über einer
         // Klammer der Wiederholung noch höher.
         for m in r.clone() {
-            let y = if klammern[m].0.is_some() { y_volta - 0.6 } else { (sys_aus[0].oben - 0.8).min(-1.2) };
+            let y = if klammern[m].0.is_some() { y_volta - 0.6 } else { (sys_aus[steht[0]].oben - 0.8).min(-1.2) };
             let ga = grenze(takte[m].start);
             let mut x = takte[m].x_auf + 0.3;
             for (an, z) in [(ga.segno, gl::SEGNO), (ga.coda, gl::CODA)] {
@@ -2127,21 +2161,21 @@ fn ziffern_zeichnen(a: &mut Ausgabe, st: &Stueck, s: usize, spalten: &[(i64, f64
     }
 }
 
-/// Texte über dem System (`rit.`) und im ersten die Tempowechsel, jeder über
+/// Texte über dem System (`rit.`) und im obersten die Tempowechsel, jeder über
 /// dem, was an seiner Stelle schon steht.
-fn texte_zeichnen(a: &mut Ausgabe, st: &Stueck, s: usize, lage: &Lage, z: usize) {
+fn texte_zeichnen(a: &mut Ausgabe, st: &Stueck, s: usize, lage: &Lage, z: usize, oberstes: bool) {
     let (zs, ze) = lage.zeilen[z];
     // Mit einem Wechsel steht auch das erste Tempo da.
-    let erstes = s == 0 && zs == 0 && st.anweisungen.values().any(|a| a.tempo.is_some());
-    let mut dort: Vec<(i64, Option<f64>, Option<&str>)> = if erstes { vec![(0, Some(st.tempo), None)] } else { vec![] };
-    for (&(_, p), an) in st.anweisungen.range((s, zs)..(s, ze)) {
-        if an.tempo.is_none() && an.ueber.is_none() { continue; }
-        match dort.last_mut().filter(|d| d.0 == p) {
-            Some(d) => d.2 = an.ueber.as_deref(),
-            None => dort.push((p, an.tempo, an.ueber.as_deref())),
-        }
+    let mut dort: std::collections::BTreeMap<i64, (Option<f64>, Option<&str>)> = Default::default();
+    if oberstes && zs == 0 && st.anweisungen.values().any(|a| a.tempo.is_some()) { dort.insert(0, (Some(st.tempo), None)); }
+    // (die Tempi gehören dem ersten System, auch wenn es hier fehlt)
+    for (&(_, p), an) in st.anweisungen.range((0, zs)..(0, ze)).filter(|_| oberstes) {
+        if an.tempo.is_some() { dort.entry(p).or_default().0 = an.tempo; }
     }
-    for (p, tempo, text) in dort {
+    for (&(_, p), an) in st.anweisungen.range((s, zs)..(s, ze)) {
+        if an.ueber.is_some() { dort.entry(p).or_default().1 = an.ueber.as_deref(); }
+    }
+    for (p, (tempo, text)) in dort {
         let t = text.unwrap_or("");
         let mut b = TEXT * LIED_ZEICHEN * t.chars().count() as f64;
         let zahl = tempo.map(|t| format!("= {}", crate::modell::zahl((t * 10.0).round() / 10.0)));
@@ -2222,6 +2256,19 @@ fn geschweifte_klammer(a: &mut Ausgabe, x: f64, oben: f64, unten: f64) {
         a.streifen(&aussen, &innen);
     }
     let _ = m;
+}
+
+/// Die eckige Klammer vor mehreren Instrumenten: ein dicker Strich mit
+/// Haken nach rechts, die spitz auslaufen.
+fn eckige_klammer(a: &mut Ausgabe, x: f64, oben: f64, unten: f64) {
+    let d = SCHLUSSSTRICH / 2.0;
+    a.linie(x, oben - 0.4, x, unten + 0.4, SCHLUSSSTRICH);
+    for (y, s) in [(oben - 0.4, -1.0), (unten + 0.4, 1.0)] {
+        let spitze = (x + 1.3, y + s * 0.75);
+        let aussen = bezier([(x - d, y), (x + 0.3, y + s * 0.1), (x + 0.9, y + s * 0.35), spitze], 8);
+        let innen = bezier([(x - d, y - s * 0.35), (x + 0.4, y - s * 0.3), (x + 0.95, y + s * 0.1), spitze], 8);
+        a.streifen(&aussen, &innen);
+    }
 }
 
 /// So weit rückt ein Legatobogen je Bogen in ihm nach außen.

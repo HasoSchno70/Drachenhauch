@@ -422,6 +422,10 @@ pub struct Stueck {
     pub geschrieben: bool,
     /// Mehrere leere Takte hintereinander als eine Mehrtaktpause setzen.
     pub mehrtaktpausen: bool,
+    /// Eine eckige Klammer: ab dem Instrument dieses Systems so viele.
+    pub verbund: BTreeMap<usize, usize>,
+    /// Wer eine Zeile lang schweigt, fehlt in ihr (nicht in der ersten).
+    pub leere_weg: bool,
     /// Die Stimmen, Stelle = System * 4 + Stimme; jede beginnt bei 0.
     pub stimmen: Vec<Vec<Element>>,
     /// In diese Stimme schreibt der Notentext gerade (Stelle wie oben).
@@ -715,7 +719,7 @@ fn marken_teil(e: &Element, erstes: bool, letztes: bool) -> String {
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
-            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0, taktzahlen: false, versatz: BTreeMap::new(), stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false,
+            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0, taktzahlen: false, versatz: BTreeMap::new(), stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, verbund: BTreeMap::new(), leere_weg: false,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: None, gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
             angaben: Default::default(), namen: BTreeMap::new(), lied: BTreeMap::new(), kurzer_strich: None,
@@ -1640,6 +1644,17 @@ impl Stueck {
                 let s = self.system();
                 self.namen.get_mut(&s).ok_or_else(|| format!("abbr={} ohne part= -- die Abkuerzung gehoert zu einem Instrument", v))?.kurz = t;
             }
+            "group" => {
+                let n = v.parse::<usize>().ok().filter(|n| (1..=MAX_SYSTEME).contains(n))
+                    .ok_or_else(|| format!("group={} -- erwartet, wie viele Instrumente ab diesem eine Klammer haben", v))?;
+                let s = self.system();
+                if n == 1 { self.verbund.remove(&s); } else { self.verbund.insert(s, n); }
+            }
+            "hide" => self.leere_weg = match v {
+                "on" => true,
+                "off" => false,
+                _ => return Err(format!("hide={} -- erwartet on oder off", v)),
+            },
             "transpose" => {
                 let n = v.parse::<i32>().ok().filter(|n| (-36..=36).contains(n))
                     .ok_or_else(|| format!("transpose={} -- erwartet -36 bis 36 Halbtoene, Klarinette in B: -2", v))?;
@@ -1675,7 +1690,7 @@ impl Stueck {
                 let i = ANGABEN.iter().position(|&a| a == k).unwrap();
                 self.angaben[i] = text_lesen(k, v)?;
             }
-            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, transpose, tuning, above, below, fig, mark, numbers, title, subtitle, composer oder lyricist", k)),
+            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, hide, transpose, tuning, above, below, fig, mark, numbers, title, subtitle, composer oder lyricist", k)),
         }
         Ok(())
     }
@@ -1774,13 +1789,14 @@ impl Stueck {
         if self.taktzahlen { t.push_str(" numbers=on"); }
         if self.geschrieben { t.push_str(" written=on"); }
         if self.mehrtaktpausen { t.push_str(" multirest=on"); }
+        if self.leere_weg { t.push_str(" hide=on"); }
         for (k, a) in ANGABEN.iter().zip(&self.angaben) {
             if !a.is_empty() { t.push_str(&format!(" {}={}", k, text_schreiben(a))); }
         }
         let name = |s: usize| self.namen.get(&s).map(|n| {
             let kurz = if n.kurz.is_empty() { String::new() } else { format!(" abbr={}", text_schreiben(&n.kurz)) };
             format!(" part={}{}", text_schreiben(&n.name), kurz)
-        }).unwrap_or_default() + &self.versatz.get(&s).map(|n| format!(" transpose={}", n)).unwrap_or_default() + &self.stimmung_als_text(s);
+        }).unwrap_or_default() + &self.verbund.get(&s).map(|n| format!(" group={}", n)).unwrap_or_default() + &self.versatz.get(&s).map(|n| format!(" transpose={}", n)).unwrap_or_default() + &self.stimmung_als_text(s);
         t.push_str(&name(0));
         let laengste = (0..self.stimmen.len()).find(|&v| self.laenge_von(v) == self.laenge()).unwrap_or(0);
         for s in 0..self.systeme() {
