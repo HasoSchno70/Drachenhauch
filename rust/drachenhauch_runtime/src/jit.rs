@@ -4704,4 +4704,14 @@ mod modul_tests {
         assert!(!super::befehl_im_bereich(34, "pruefrueckruf_each"));
         assert!(super::befehl_im_bereich(34, "pruefrueckruf_get"));
     }
+
+    /// Schnittstelle 3: ein Befehl, der eine GEHALTENE Funktion ruft, hat
+    /// keinen FUNCREF-Parameter (`GTK_ITERATE()`); er steht in der Tafel
+    /// `ruft_code!` des Moduls und bleibt ebenso draussen.
+    #[test]
+    fn befehl_aus_ruft_code_bleibt_draussen() {
+        crate::nachgeladen::pruefmodul_mit_gehaltener_funktion();
+        assert!(!super::befehl_im_bereich(34, "pruefhalt_fire"));
+        assert!(super::befehl_im_bereich(34, "pruefhalt_nocode"));
+    }
 }

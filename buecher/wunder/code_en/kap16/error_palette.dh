@@ -1,0 +1,5 @@
+' Chapter 16 -- a number that has no colour.
+DIM palette AS ARRAY OF INTEGER
+palette = [&H000000, &H3A6A9A, &HFFFFFF]
+CONST SNOW = 3
+PRINT HEX$(palette[SNOW])

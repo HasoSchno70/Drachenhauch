@@ -7,10 +7,12 @@
 ' Format: docs/werkzeuge.md, dhrt test.
 '
 ' Allein braucht der Fall gut vier Minuten (2026-11-22: 249 s); im vollen
-' Lauf neben sieben anderen Dateien riss er die Vorgabe von 300 s.
+' Lauf neben sieben anderen Dateien riss er die Vorgabe von 300 s. Seit
+' Little Wonders englische Programme hat (code_en/, 2026-11-30), laufen
+' die wunder-Programme doppelt: 496 s neben den anderen Buecher-Sammlungen.
 
 --- langsam
---- zeitgrenze 600
+--- zeitgrenze 900
 === jedes fensterprogramm laeuft ohne laufzeitfehler
 ' 420 Bilder (sieben Sekunden) je Programm, Zwischenstand oder Loesung:
 ' Die erste Rakete zerplatzt nach gut zwei Sekunden, ihre Funken leben
@@ -25,7 +27,7 @@ DIM o AS STRING
 FOR EACH o IN ordner(w)
     DIM f AS STRING
     FOR EACH f IN DIRLIST(w + o)
-        IF RIGHT$(f, 3) = ".dh" AND LEFT$(f, 7) <> "fehler_" THEN
+        IF RIGHT$(f, 3) = ".dh" AND LEFT$(f, 7) <> "fehler_" AND LEFT$(f, 6) <> "error_" THEN
             IF INSTR(UPPER$(JOIN$(READLINES(w + o + "/" + f), " ")), "SCREEN(") >= 0 THEN
                 ARRAY_PUSH(programme, o + "/" + f)
             END IF
@@ -82,6 +84,13 @@ FUNCTION ordner(w AS STRING) AS ARRAY OF STRING
         NEXT
         ARRAY_PUSH(aus, b + "/buch/figures")
     NEXT
+    ' Little Wonders: dieselben Programme mit englischen Namen (code_en/,
+    ' figures_en/, erzeugt von buecher/wunder/buch/englisch.js).
+    DIM e AS STRING
+    FOR EACH e IN DIRLIST(w + "wunder/code_en")
+        IF DIREXISTS(w + "wunder/code_en/" + e) THEN ARRAY_PUSH(aus, "wunder/code_en/" + e)
+    NEXT
+    ARRAY_PUSH(aus, "wunder/buch/figures_en")
     RETURN aus
 END FUNCTION
 --- erwartet

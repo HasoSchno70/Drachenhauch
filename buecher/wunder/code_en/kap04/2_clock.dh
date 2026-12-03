@@ -1,0 +1,29 @@
+' Chapter 4 -- the clock: it shows the computer's time. The second
+' hand jumps on every second, but smoothly, in a fifth of a
+' second, like a station clock.
+IMPORT "time"
+IMPORT "clock_parts.dh"
+
+CONST JUMP = 0.2
+
+' From 0 to 1: slow start, fast in the middle, gentle arrival.
+FUNCTION soft(x AS FLOAT) AS FLOAT
+    RETURN x * x * (3 - 2 * x)
+END FUNCTION
+
+SCREEN(800, 500, "Clock")
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    ' Seconds since 1970, with fraction; from that, the local time.
+    DIM now AS FLOAT : now = TIME_UNIX()
+    DIM elapsed AS INTEGER : elapsed = TIME_FROM_UNIX(INT(now))
+    DIM fraction AS FLOAT : fraction = now - INT(now)
+    DIM sec AS FLOAT : sec = TIME_PART(elapsed, "sekunde")
+    ' At the start of each second the hand moves over from the previous
+    ' one.
+    IF fraction < JUMP THEN sec = sec - 1 + soft(fraction / JUMP)
+    CLS(&H0B0E18)
+    DIM hr AS INTEGER : hr = TIME_PART(elapsed, "stunde")
+    DIM mnt AS INTEGER : mnt = TIME_PART(elapsed, "minute")
+    drawClock(hr, mnt, sec)
+    FLIP()
+WEND

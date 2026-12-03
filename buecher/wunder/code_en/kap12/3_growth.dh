@@ -1,0 +1,20 @@
+' Chapter 12, to check the numbers -- how long does the bush's blueprint
+' get?
+DIM rules AS MAP OF STRING
+rules["F"] = "FF+[+F-F-F]-[-F+F+F]"
+
+FUNCTION expand(word AS STRING, depth AS INTEGER) AS STRING
+    IF depth = 0 THEN RETURN word
+    DIM fresh AS STRING : fresh = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(word) - 1
+        DIM z AS STRING : z = MID$(word, i, 1)
+        fresh = fresh + IIF(MAP_HAS(rules, z), rules[z], z)
+    NEXT
+    RETURN expand(fresh, depth - 1)
+END FUNCTION
+
+DIM g AS INTEGER
+FOR g = 1 TO 7
+    PRINT "Generation "; g; ": "; LEN(expand("F", g)); " characters"
+NEXT

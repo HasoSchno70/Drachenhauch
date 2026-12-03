@@ -1,0 +1,97 @@
+' Chapter 9, for comparison -- the same rope, but each link is a
+' spring, and each point has a velocity that forces change.
+' Keys 1, 2, 3: soft, medium, hard springs (the rope starts again).
+IMPORT "vec2"
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST POINTS = 20
+CONST LINK = 15.0
+CONST GRAVITY = 900.0
+CONST TICK = 1.0 / 60
+
+' How hard the springs are: force per point by which a link is too long.
+DIM spring AS FLOAT : spring = 400
+
+DIM pos AS ARRAY OF VEC2
+DIM speed AS ARRAY OF VEC2
+
+' Lay the rope out horizontally, everything at rest.
+SUB fresh()
+    pos = []
+    speed = []
+    DIM i AS INTEGER
+    FOR i = 0 TO POINTS - 1
+        ARRAY_PUSH(pos, VEC2_NEW(400 + i * LINK, 80))
+        ARRAY_PUSH(speed, VEC2_ZERO())
+    NEXT
+END SUB
+
+' The force of the spring between a and b, on a: pulls when it is too
+' long, pushes when it is too short.
+FUNCTION springForce(a AS INTEGER, b AS INTEGER) AS VEC2
+    DIM d AS VEC2 : d = pos[b] - pos[a]
+    DIM l AS FLOAT : l = VEC2_LENGTH(d)
+    IF l = 0 THEN RETURN VEC2_ZERO()
+    RETURN d * ((l - LINK) / l * spring)
+END FUNCTION
+
+SUB advance()
+    ' First all the forces, then move them all -- as with the flock.
+    DIM force AS ARRAY OF VEC2
+    DIM k AS INTEGER
+    FOR k = 0 TO POINTS - 1
+        DIM f AS VEC2 : f = VEC2_NEW(0, GRAVITY)
+        IF k > 0 THEN f = f + springForce(k, k - 1)
+        IF k < POINTS - 1 THEN f = f + springForce(k, k + 1)
+        ARRAY_PUSH(force, f)
+    NEXT
+    ' Point 0 is fixed.
+    FOR k = 1 TO POINTS - 1
+        speed[k] = (speed[k] + force[k] * TICK) * 0.995
+        pos[k] = pos[k] + speed[k] * TICK
+    NEXT
+END SUB
+
+' How long is the rope right now?
+FUNCTION ropeLength() AS FLOAT
+    DIM s AS FLOAT : s = 0
+    DIM k AS INTEGER
+    FOR k = 0 TO POINTS - 2
+        s = s + VEC2_DISTANCE(pos[k], pos[k + 1])
+    NEXT
+    RETURN s
+END FUNCTION
+
+SUB draw()
+    CLS(RGB(20, 24, 36))
+    DIM k AS INTEGER
+    FOR k = 0 TO POINTS - 2
+        LINEW(pos[k].x, pos[k].y, pos[k + 1].x, pos[k + 1].y, 3, _
+              RGB(210, 180, 120))
+    NEXT
+    FOR k = 0 TO POINTS - 1
+        CIRCLE(pos[k].x, pos[k].y, IIF(k = 0, 6, 3), RGB(240, 220, 170))
+    NEXT
+    DIM wanted AS FLOAT : wanted = LINK * (POINTS - 1)
+    DIM row AS STRING
+    row = "Spring " + STR$(INT(spring)) + "   rope " _
+        + STR$(INT(ropeLength())) + " long (target " _
+            + STR$(INT(wanted)) + ")"
+    TEXT(8, 8, row, RGB(220, 225, 240))
+    FLIP()
+END SUB
+
+fresh()
+SCREEN(WIDTH, HEIGHT, "Springs")
+DIM clock AS FLOAT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    IF KEY_HIT(KEY_1) THEN spring = 400 : fresh()
+    IF KEY_HIT(KEY_2) THEN spring = 2000 : fresh()
+    IF KEY_HIT(KEY_3) THEN spring = 4000 : fresh()
+    clock = MIN(clock + DELTA(), 0.1)
+    WHILE clock >= TICK
+        advance()
+        clock = clock - TICK
+    WEND
+    draw()
+WEND

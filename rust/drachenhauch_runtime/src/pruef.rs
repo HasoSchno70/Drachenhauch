@@ -138,6 +138,27 @@ pub const GEDULDET: &[(&str, &str)] = &[
 /// jedem Befehl der Bibliothek.
 const BIBLIOTHEKEN: &[&str] = &["ide/dh_plugin.dh", "ide/dh_plugin_probe.dh"];
 
+/// Die eigenen Module dieses Repositorys (`rust/module/<name>/src/*.rs`,
+/// docs/eigene-module.md): das Handbuch beschreibt ihre Befehle wie
+/// eingebaute, der Index kennt sie aber nicht. Gelesen wird, was
+/// `befehl!("NAME", ...)` anmeldet -- ein Tippfehler faellt weiter auf.
+const MODULE_ORDNER: &str = "rust/module";
+
+fn modul_befehle(wurzel: &Path) -> Vec<String> {
+    static BEFEHL: OnceLock<Regex> = OnceLock::new();
+    let befehl = re(r#"befehl!\(\s*"([A-Z][A-Z0-9_]*\$?)""#, &BEFEHL);
+    let mut namen = Vec::new();
+    let Ok(module) = std::fs::read_dir(wurzel.join(MODULE_ORDNER)) else { return namen };
+    for m in module.filter_map(|e| e.ok()) {
+        let Ok(quellen) = std::fs::read_dir(m.path().join("src")) else { continue };
+        for q in quellen.filter_map(|e| e.ok()).map(|e| e.path()) {
+            if q.extension().map_or(true, |x| x != "rs") { continue; }
+            for c in befehl.captures_iter(&lesen(&q)) { namen.push(c[1].to_string()); }
+        }
+    }
+    namen
+}
+
 fn bekannte_builtins(wurzel: &Path) -> HashSet<String> {
     let raw = lesen(&wurzel.join("daten/builtin_index.json"));
     let mut namen: HashSet<String> = HashSet::new();
@@ -156,6 +177,10 @@ fn bekannte_builtins(wurzel: &Path) -> HashSet<String> {
             namen.insert(c[1].to_uppercase());
             namen.insert(c[1].trim_end_matches('$').to_uppercase());
         }
+    }
+    for n in modul_befehle(wurzel) {
+        namen.insert(n.trim_end_matches('$').to_string());
+        namen.insert(n);
     }
     namen
 }

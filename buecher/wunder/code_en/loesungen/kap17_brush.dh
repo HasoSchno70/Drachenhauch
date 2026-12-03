@@ -1,0 +1,139 @@
+' Solution to Chapter 17, Extend 1: a second brush. P switches
+' between line and spray can; the spray can puts a few dabs around
+' the mouse every frame, and each dab appears in all the parts.
+' The new parts are marked between >>> and <<<.
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST CENTRE_X = WIDTH / 2
+CONST CENTRE_Y = HEIGHT / 2
+CONST BASIS = &H0C0A18
+
+SCREEN(WIDTH, HEIGHT, "Kaleidoscope")
+' The sheet: a render target that stays put from frame to frame.
+DIM sheet AS INTEGER : sheet = RENDERTARGET_NEW(WIDTH, HEIGHT, TRUE)
+RENDERTARGET_CLEAR(sheet, BASIS)
+
+DIM parts AS INTEGER : parts = 6
+DIM mirrored AS BOOLEAN : mirrored = TRUE
+DIM help AS BOOLEAN : help = TRUE
+DIM thickness AS INTEGER : thickness = 4
+DIM hue AS FLOAT
+' >>> neu
+DIM spray AS BOOLEAN
+' <<< neu
+
+' A piece of stroke between two points given as angle and distance
+' from the centre. The circles at the ends round off the corners
+' where two pieces meet.
+SUB segment(wa AS FLOAT, ra AS FLOAT, wb AS FLOAT, rb AS FLOAT, _
+          colour AS INTEGER)
+    DIM xa AS FLOAT : xa = CENTRE_X + ra * COS(wa)
+    DIM ya AS FLOAT : ya = CENTRE_Y + ra * SIN(wa)
+    DIM xb AS FLOAT : xb = CENTRE_X + rb * COS(wb)
+    DIM yb AS FLOAT : yb = CENTRE_Y + rb * SIN(wb)
+    LINEW(xa, ya, xb, yb, thickness, colour)
+    CIRCLE(xb, yb, thickness / 2, colour)
+END SUB
+
+' Draw a stroke from (x1, y1) to (x2, y2) in every part.
+' The maths uses angle and distance from the centre: rotating then
+' means adding something to the angle; mirroring means negating it.
+SUB stroke(x1 AS FLOAT, y1 AS FLOAT, x2 AS FLOAT, y2 AS FLOAT, _
+           colour AS INTEGER)
+    DIM w1 AS FLOAT : w1 = ATAN2(y1 - CENTRE_Y, x1 - CENTRE_X)
+    DIM r1 AS FLOAT : r1 = HYPOT(x1 - CENTRE_X, y1 - CENTRE_Y)
+    DIM w2 AS FLOAT : w2 = ATAN2(y2 - CENTRE_Y, x2 - CENTRE_X)
+    DIM r2 AS FLOAT : r2 = HYPOT(x2 - CENTRE_X, y2 - CENTRE_Y)
+    DIM k AS INTEGER
+    FOR k = 0 TO parts - 1
+        DIM turn AS FLOAT : turn = k * 2 * PI / parts
+        segment(w1 + turn, r1, w2 + turn, r2, colour)
+        IF mirrored THEN segment(turn - w1, r1, turn - w2, r2, colour)
+    NEXT
+END SUB
+
+' What is only there to look at and does not belong in the picture: the
+' borders
+' of the parts and, where the mouse is, its mirror images as rings.
+SUB draw_help(x AS FLOAT, y AS FLOAT)
+    DIM k AS INTEGER
+    FOR k = 0 TO parts - 1
+        DIM w AS FLOAT : w = k * 2 * PI / parts
+        LINE(CENTRE_X, CENTRE_Y, CENTRE_X + 600 * COS(w), _
+             CENTRE_Y + 600 * SIN(w), RGBA(255, 255, 255, 40))
+    NEXT
+    DIM wm AS FLOAT : wm = ATAN2(y - CENTRE_Y, x - CENTRE_X)
+    DIM rm AS FLOAT : rm = HYPOT(x - CENTRE_X, y - CENTRE_Y)
+    FOR k = 0 TO parts - 1
+        DIM turn AS FLOAT : turn = k * 2 * PI / parts
+        CIRCLE_OUTLINE(CENTRE_X + rm * COS(wm + turn), _
+                       CENTRE_Y + rm * SIN(wm + turn), _
+                       thickness / 2 + 3, RGBA(255, 255, 255, 120))
+        IF mirrored THEN
+            CIRCLE_OUTLINE(CENTRE_X + rm * COS(turn - wm), _
+                           CENTRE_Y + rm * SIN(turn - wm), _
+                           thickness / 2 + 3, RGBA(255, 255, 255, 120))
+        END IF
+    NEXT
+    DIM row AS STRING : row = STR$(parts) + " parts"
+    IF mirrored THEN row = row + ", mirrored"
+    TEXT(10, 10, row + ", thickness " + STR$(thickness), _
+         RGBA(255, 255, 255, 160))
+END SUB
+
+' Where the mouse was in the last frame: every stroke goes from there to
+' here.
+DIM old_x AS FLOAT : old_x = MOUSE_X()
+DIM old_y AS FLOAT : old_y = MOUSE_Y()
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM x AS FLOAT : x = MOUSE_X()
+    DIM y AS FLOAT : y = MOUSE_Y()
+
+    ' The keys: each one acts once, when it goes down.
+    DIM n AS INTEGER
+    FOR n = 2 TO 9
+        IF KEY_HIT(STR$(n)) THEN parts = n
+    NEXT
+    IF KEY_HIT(KEY_M) THEN mirrored = NOT mirrored
+    IF KEY_HIT(KEY_H) THEN help = NOT help
+    ' >>> neu
+    IF KEY_HIT(KEY_P) THEN spray = NOT spray
+    ' <<< neu
+    IF KEY_HIT(KEY_SPACE) THEN RENDERTARGET_CLEAR(sheet, BASIS)
+    thickness = CLAMP(thickness + ROUND(MOUSE_WHEEL()), 1, 20)
+
+    ' Painting: onto the sheet, so that it stays. The colour moves round
+    ' the
+    ' colour wheel while you paint -- once around in three seconds.
+    IF MOUSE_DOWN(0) THEN
+        hue = hue + DELTA() * 120
+        RENDERTARGET_BEGIN(sheet)
+        ' >>> neu
+        IF spray THEN
+            ' Eight dabs, scattered at random in a circle around the
+            ' mouse. A stroke that ends where it begins is a dot.
+            DIM i AS INTEGER
+            FOR i = 1 TO 8
+                DIM w AS FLOAT : w = RND() * 2 * PI
+                DIM r AS FLOAT : r = RND() * thickness * 5
+                DIM tx AS FLOAT : tx = x + r * COS(w)
+                DIM ty AS FLOAT : ty = y + r * SIN(w)
+                DIM colour AS INTEGER
+                colour = HSV(hue + RND() * 40, 0.6, 1)
+                stroke(tx, ty, tx, ty, colour)
+            NEXT
+        ELSE
+            stroke(old_x, old_y, x, y, HSV(hue, 0.7, 1))
+        END IF
+        ' <<< neu
+        RENDERTARGET_END()
+    END IF
+    old_x = x
+    old_y = y
+
+    ' Every frame: first the sheet, then the help on top -- the help
+    ' is gone again in the next frame, the sheet is not.
+    RENDERTARGET_DRAW(sheet, 0, 0)
+    IF help THEN draw_help(x, y)
+    FLIP()
+WEND

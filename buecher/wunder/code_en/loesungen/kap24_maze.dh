@@ -1,0 +1,146 @@
+' Solution to Chapter 24, Invent: a maze from above. The program
+' builds the maze itself, paints it into a picture -- white is wall --
+' and lets MESH_CUBICMAP turn it into cubes. With the arrow keys
+' the ball rolls from top left to the goal at bottom right; R
+' builds a new maze.
+IMPORT "g3d"
+IMPORT "imgfx"
+CONST CELLS_X = 15
+CONST CELLS_Y = 9
+CONST BX = CELLS_X * 2 + 1
+CONST BY = CELLS_Y * 2 + 1
+
+SCREEN(800, 500, "A maze from above")
+RANDOMIZE(24)
+DIM wall[0 TO BX - 1, 0 TO BY - 1] AS BOOLEAN
+
+' The maze: at first everything is wall. From the first cell it goes
+' on to a random neighbouring cell that is still closed, and the wall
+' in between falls. Where it cannot go on, it goes back along the stack
+' until a neighbouring cell is closed again.
+SUB build()
+    DIM x AS INTEGER
+    DIM y AS INTEGER
+    FOR y = 0 TO BY - 1
+        FOR x = 0 TO BX - 1
+            wall[x, y] = TRUE
+        NEXT
+    NEXT
+    DIM sx AS ARRAY OF INTEGER : sx = [0]
+    DIM sy AS ARRAY OF INTEGER : sy = [0]
+    wall[1, 1] = FALSE
+    DIM dx AS ARRAY OF INTEGER : dx = [1, -1, 0, 0]
+    DIM dy AS ARRAY OF INTEGER : dy = [0, 0, 1, -1]
+    WHILE LEN(sx) > 0
+        DIM cx AS INTEGER : cx = sx[LEN(sx) - 1]
+        DIM cy AS INTEGER : cy = sy[LEN(sy) - 1]
+        ' Which directions lead to a cell that is still closed?
+        DIM vacant AS ARRAY OF INTEGER
+        DIM r AS INTEGER
+        FOR r = 0 TO 3
+            DIM nx AS INTEGER : nx = cx + dx[r]
+            DIM ny AS INTEGER : ny = cy + dy[r]
+            IF nx >= 0 AND nx < CELLS_X AND ny >= 0 _
+               AND ny < CELLS_Y THEN
+                IF wall[nx * 2 + 1, ny * 2 + 1] THEN
+                    ARRAY_PUSH(vacant, r)
+                END IF
+            END IF
+        NEXT
+        IF LEN(vacant) = 0 THEN
+            ARRAY_POP(sx)
+            ARRAY_POP(sy)
+        ELSE
+            r = vacant[INT(RND() * LEN(vacant))]
+            wall[cx * 2 + 1 + dx[r], cy * 2 + 1 + dy[r]] = FALSE
+            wall[(cx + dx[r]) * 2 + 1, (cy + dy[r]) * 2 + 1] = FALSE
+            ARRAY_PUSH(sx, cx + dx[r])
+            ARRAY_PUSH(sy, cy + dy[r])
+        END IF
+    WEND
+END SUB
+
+' The grid as a picture, one pixel per square, and the model made from
+' it. White
+' becomes wall; the passages are grey, because whatever is neither white
+' nor black
+' MESH_CUBICMAP leaves empty -- we lay the floor underneath ourselves.
+FUNCTION blueprint() AS INTEGER
+    DIM picture AS IMAGE : picture = IMAGE_NEW(BX, BY, RGB(128, 128, _
+        128))
+    DIM x AS INTEGER
+    DIM y AS INTEGER
+    FOR y = 0 TO BY - 1
+        FOR x = 0 TO BX - 1
+            IF wall[x, y] THEN
+                IMAGE_DRAW_RECT(picture, x, y, 1, 1, RGB(255, 255, 255))
+            END IF
+        NEXT
+    NEXT
+    DIM m AS INTEGER : m = MESH_CUBICMAP(picture, 1, 1, 1)
+    MODEL_LIT(m)
+    RETURN m
+END FUNCTION
+
+LIGHT_ENABLE()
+LIGHT_AMBIENT(RGB(150, 160, 190), 0.3)
+DIM sun AS INTEGER
+sun = LIGHT_DIRECTIONAL(-0.4, -1, -0.6, RGB(255, 245, 225))
+SHADOW_ENABLE(2048)
+SHADOW_AREA(40, 40)
+SHADOW_TARGET(BX / 2, 0, BY / 2)
+DIM globe AS INTEGER : globe = MESH_SPHERE(0.35, 16, 24)
+MODEL_LIT(globe)
+DIM ground AS INTEGER : ground = MESH_PLANE(BX, BY, 1, 1)
+MODEL_LIT(ground)
+DIM target AS INTEGER : target = MESH_CYLINDER(0.35, 0.1, 24)
+MODEL_EMISSIVE(target, RGB(255, 200, 60), 1.0)
+
+build()
+DIM maze AS INTEGER : maze = blueprint()
+' Where the ball is (square) and where it is being drawn right now
+' (gliding).
+DIM px AS INTEGER : px = 1
+DIM py AS INTEGER : py = 1
+DIM zx AS FLOAT : zx = 1
+DIM zy AS FLOAT : zy = 1
+DIM steps AS INTEGER
+
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    ' One step per key press, but only where there is no wall.
+    DIM wx AS INTEGER : wx = px
+    DIM wy AS INTEGER : wy = py
+    IF KEY_HIT(KEY_RIGHT) THEN wx = px + 1
+    IF KEY_HIT(KEY_LEFT) THEN wx = px - 1
+    IF KEY_HIT(KEY_DOWN) THEN wy = py + 1
+    IF KEY_HIT(KEY_UP) THEN wy = py - 1
+    IF NOT wall[wx, wy] AND (wx <> px OR wy <> py) THEN
+        px = wx
+        py = wy
+        steps = steps + 1
+    END IF
+    IF KEY_HIT(KEY_R) THEN
+        build()
+        maze = blueprint()
+        px = 1 : py = 1 : steps = 0
+    END IF
+    zx = LERP(zx, px, 0.3)
+    zy = LERP(zy, py, 0.3)
+
+    CLS(RGB(30, 34, 48))
+    CAMERA3D(BX / 2, 27, BY / 2 + 12, BX / 2 - 0.5, 0, BY / 2 + 0.5, 45)
+    ' The floor: its centre under the centre of the grid.
+    MODEL(ground, BX / 2 - 0.5, -0.49, BY / 2 - 0.5, 1.0, _
+          RGB(110, 140, 90))
+    MODEL(maze, 0, 0, 0, 1.0, RGB(215, 205, 185))
+    MODEL(target, BX - 2, 0, BY - 2, 1.0, RGB(255, 210, 90))
+    MODEL(globe, zx, 0.35, zy, 1.0, RGB(80, 160, 255))
+    IF px = BX - 2 AND py = BY - 2 THEN
+        TEXT(16, 16, f"Done in {steps} steps -- " _
+             + "R for a new one", RGB(255, 220, 120))
+    ELSE
+        TEXT(16, 16, "Arrow keys: roll   R: new maze   " _
+             + f"{steps}", RGBA(255, 255, 255, 170))
+    END IF
+    FLIP()
+WEND

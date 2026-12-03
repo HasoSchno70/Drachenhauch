@@ -1,0 +1,208 @@
+' ============================================================
+'  DRACHENHAUCH -- Notenblatt, gesetzt (das Fenster zu 199)
+' ============================================================
+'  Das Notenblatt (examples/199_notenblatt.dh) zeichnet seine Noten selbst,
+'  auf einer Zeitachse wie ein Sequenzer. Dieses Fenster zeigt dasselbe
+'  Stueck gesetzt wie gedruckt: das Modul `score` macht aus den Noten
+'  (Beginn, Dauer, Ton, Spur) mit SCORE_FROM_NOTES Takte, Notenwerte,
+'  Balken, Pausen und Haltebogen ueber Taktstriche, je Spur ein System mit
+'  ihrem Schluessel (hoechstens vier), die Tonart erkannt.
+'
+'  199 oeffnet es mit Ansicht > Gesetzt anzeigen (WINDOW_OPEN), wenn das
+'  Modul da ist (MODULE_AVAILABLE, vom Ordner dieses Programms aus), und
+'  schickt nach jeder Aenderung das Stueck als eine Zeile JSON:
+'
+'      titel <Name>
+'      stueck {"format": "dhscore-song", "bpm": 120, "time_sig": [4, 4], "tracks": [...]}
+'
+'  Die Antwort: "bereit", dann je Stueck "gesetzt <Takte> <Systeme>" oder
+'  "fehler <Text>" -- 199 zeigt sie in seiner Statuszeile.
+'
+'  Allein gestartet liest es eine Datei des Notenblatts:
+'
+'      dhrt run examples/notensatz/gesetzt.dh -- stueck.json
+'
+'  Das Modul holen: im Ordner examples/notensatz `dhrt paket hole` (siehe
+'  main.dh daneben). Mausrad rollt, ESC schliesst.
+' ============================================================
+IMPORT "score"
+IMPORT "json"
+
+CONST SP = 9                    ' Pixel je Linienabstand
+CONST RAND = 30
+CONST TINTE = &H202020
+CONST PAPIER = &HF7F3EA
+CONST GRAU = &H707070
+
+DIM stueck AS SCORE
+DIM hatStueck AS BOOLEAN = FALSE
+DIM titel AS STRING = ""
+DIM meldung AS STRING = "Warte auf das Stueck ..."
+DIM glyphen AS ARRAY OF FLOAT
+DIM woerter AS ARRAY OF STRING
+DIM linien AS ARRAY OF FLOAT
+DIM dreiecke AS ARRAY OF FLOAT
+DIM hoehe AS FLOAT = 0
+DIM gesetztFuer AS INTEGER = -1
+DIM rollen AS FLOAT = 0
+
+' Aus dem JSON des Notenblatts ein Stueck: je Spur mit Noten ein System.
+FUNCTION stueckAus(doc AS JSON_HANDLE) AS SCORE
+    DIM noten AS ARRAY OF FLOAT = []
+    DIM schluessel AS ARRAY OF STRING = []
+    DIM i, k AS INTEGER
+    DIM spuren AS INTEGER = 0
+    IF JSON_HAS(doc, "tracks") THEN spuren = JSON_LEN(doc, "tracks")
+    FOR i = 0 TO spuren - 1
+        DIM p AS STRING = "tracks." + STR$(i) + "."
+        IF NOT JSON_HAS(doc, p + "notes") THEN CONTINUE
+        DIM vorher AS INTEGER = LEN(noten)
+        FOR k = 0 TO JSON_LEN(doc, p + "notes") - 1
+            DIM n AS STRING = p + "notes." + STR$(k) + "."
+            IF NOT JSON_HAS(doc, n + "pitch") THEN CONTINUE
+            IF JSON_HAS(doc, n + "rest") THEN
+                IF JSON_GET_BOOL(doc, n + "rest") THEN CONTINUE
+            END IF
+            ARRAY_PUSH(noten, JSON_GET_FLOAT(doc, n + "start"))
+            ARRAY_PUSH(noten, JSON_GET_FLOAT(doc, n + "dur"))
+            ARRAY_PUSH(noten, JSON_GET_FLOAT(doc, n + "pitch"))
+            ARRAY_PUSH(noten, 80)
+            ARRAY_PUSH(noten, i)
+        NEXT
+        ' Eine leere Spur bekommt kein System, also auch keinen Schluessel.
+        IF LEN(noten) > vorher AND LEN(schluessel) < 4 THEN
+            DIM c AS STRING = "treble"
+            IF JSON_HAS(doc, p + "clef") THEN
+                IF JSON_GET_STRING(doc, p + "clef") = "bass" THEN c = "bass"
+            END IF
+            ARRAY_PUSH(schluessel, c)
+        END IF
+    NEXT
+    DIM takt AS STRING = "4/4"
+    IF JSON_HAS(doc, "time_sig") THEN takt = STR$(JSON_GET_INT(doc, "time_sig.0")) + "/" + STR$(JSON_GET_INT(doc, "time_sig.1"))
+    DIM tempo AS INTEGER = 120
+    IF JSON_HAS(doc, "bpm") THEN tempo = INT(JSON_GET_FLOAT(doc, "bpm"))
+    ' Das Notenblatt kennt keine Lautstaerke je Note -- also keine Dynamik.
+    DIM wahl AS STRING = "time=" + takt + " tempo=" + STR$(tempo) + " staves=tracks dynamics=off"
+    IF LEN(schluessel) > 0 THEN wahl = wahl + " clefs=" + JOIN$(schluessel, ",")
+    DIM s AS SCORE = SCORE_FROM_NOTES(noten, wahl)
+    IF titel <> "" THEN SCORE_SET_INFO(s, "title", titel)
+    RETURN s
+END FUNCTION
+
+SUB uebernehmen(json AS STRING)
+    TRY
+        DIM neu AS SCORE = stueckAus(JSON_PARSE(json))
+        IF hatStueck THEN SCORE_FREE(stueck)
+        stueck = neu
+        hatStueck = TRUE
+        meldung = ""
+        gesetztFuer = -1
+        IF PARENT_ALIVE() THEN PARENT_SEND("gesetzt " + STR$(SCORE_MEASURES(stueck)) + " " + STR$(SCORE_STAFF_COUNT(stueck)))
+    CATCH e
+        meldung = "Nicht gesetzt: " + e
+        IF PARENT_ALIVE() THEN PARENT_SEND("fehler " + e)
+    END TRY
+END SUB
+
+' Die Notenschrift mit genau den Zeichen, die der Satz braucht -- kommt mit
+' einem neuen Stueck ein Zeichen dazu, wird sie neu geladen.
+DIM zeichen AS STRING = ""
+DIM noten AS INTEGER = -1
+DIM ziffern AS INTEGER = LOADFONT("serif-fett", 96)
+DIM schrift AS INTEGER = LOADFONT("sans", 32)
+DIM worte AS INTEGER = LOADFONT("serif-fett-kursiv", 48)
+
+SUB setzen()
+    hoehe = SCORE_LAYOUT(stueck, MAX(20.0, (SCREENWIDTH() - 2 * RAND) / SP))
+    glyphen = SCORE_GLYPHS(stueck)
+    woerter = SCORE_WORDS(stueck)
+    linien = SCORE_LINES(stueck)
+    dreiecke = SCORE_SHAPES(stueck)
+    gesetztFuer = SCREENWIDTH()
+    DIM fehlt AS BOOLEAN = FALSE
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(glyphen) - 1 STEP 5
+        IF glyphen[k + 4] = 0 AND INSTR(zeichen, CHR$(INT(glyphen[k]))) < 0 THEN
+            zeichen = zeichen + CHR$(INT(glyphen[k]))
+            fehlt = TRUE
+        END IF
+    NEXT
+    IF fehlt OR noten < 0 THEN
+        IF noten >= 0 THEN FONT_FREE(noten)
+        noten = LOADFONT("noten", 120, zeichen)
+    END IF
+END SUB
+
+SUB textZeichen(code AS INTEGER, cx AS FLOAT, cy AS FLOAT, h AS FLOAT)
+    DIM b AS TUPLE = FONT_GLYPH_BOX(ziffern, CHR$(code), 100)
+    DIM groesse AS FLOAT = 100.0 * h / b[3]
+    DIM f AS FLOAT = groesse / 100.0
+    SETFONT(ziffern, INT(groesse + 0.5))
+    TEXT(INT(cx - (b[0] + b[2] / 2.0) * f + 0.5), INT(cy - (b[1] + b[3] / 2.0) * f + 0.5), CHR$(code), TINTE)
+END SUB
+
+SUB blattZeichnen(ox AS FLOAT, oy AS FLOAT)
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(linien) - 1 STEP 5
+        LINEW(ox + linien[k] * SP, oy + linien[k + 1] * SP, ox + linien[k + 2] * SP, oy + linien[k + 3] * SP, MAX(1.0, linien[k + 4] * SP), TINTE)
+    NEXT
+    FOR k = 0 TO LEN(dreiecke) - 1 STEP 6
+        TRIANGLE(INT(ox + dreiecke[k] * SP + 0.5), INT(oy + dreiecke[k + 1] * SP + 0.5), _
+                 INT(ox + dreiecke[k + 2] * SP + 0.5), INT(oy + dreiecke[k + 3] * SP + 0.5), _
+                 INT(ox + dreiecke[k + 4] * SP + 0.5), INT(oy + dreiecke[k + 5] * SP + 0.5), TINTE)
+    NEXT
+    FOR k = 0 TO LEN(glyphen) - 1 STEP 5
+        IF glyphen[k + 4] = 0 THEN
+            SETFONT(noten, INT(glyphen[k + 3] * SP + 0.5))
+            TEXT(INT(ox + glyphen[k + 1] * SP + 0.5), INT(oy + glyphen[k + 2] * SP + 0.5), CHR$(INT(glyphen[k])), TINTE)
+        ELSEIF glyphen[k + 4] >= 2 THEN
+            ' Ein Wort (der Titel): x ist sein rechtes Ende (2), seine Mitte
+            ' (3 und 5) oder sein Anfang (4), y die Grundlinie.
+            DIM px AS INTEGER = INT(glyphen[k + 3] * SP + 0.5)
+            DIM wort AS STRING = woerter[INT(glyphen[k])]
+            SETFONT(worte, px)
+            DIM wx AS FLOAT = ox + glyphen[k + 1] * SP
+            IF glyphen[k + 4] = 2 THEN wx = wx - TEXT_WIDTH(wort)
+            IF glyphen[k + 4] = 3 OR glyphen[k + 4] = 5 THEN wx = wx - TEXT_WIDTH(wort) / 2.0
+            TEXT(INT(wx + 0.5), INT(oy + glyphen[k + 2] * SP - FONT_BASELINE(worte, px) + 0.5), wort, TINTE)
+        ELSE
+            textZeichen(INT(glyphen[k]), ox + glyphen[k + 1] * SP, oy + glyphen[k + 2] * SP, glyphen[k + 3] * SP)
+        END IF
+    NEXT
+END SUB
+
+IF ARGC() > 0 THEN
+    titel = BASENAME(ARGPATH$(0))
+    uebernehmen(READALL(ARGPATH$(0)))
+ELSEIF NOT PARENT_ALIVE() THEN
+    meldung = "Allein gestartet: dhrt run gesetzt.dh -- stueck.json (eine Datei des Notenblatts)"
+END IF
+
+SCREEN(900, 640, "Drachenhauch - Notenblatt, gesetzt", 1)
+WINDOW_RESIZABLE(TRUE)
+SETFPS(30)
+IF PARENT_ALIVE() THEN PARENT_SEND("bereit")
+
+WHILE NOT QUITREQUESTED()
+    ' Post vom Notenblatt: nur das letzte Stueck zaehlt.
+    IF PARENT_ALIVE() THEN
+        DIM post AS STRING = PARENT_RECV$()
+        DIM neu AS STRING = ""
+        WHILE post <> ""
+            IF LEFT$(post, 6) = "titel " THEN titel = MID$(post, 6)
+            IF LEFT$(post, 7) = "stueck " THEN neu = MID$(post, 7)
+            post = PARENT_RECV$()
+        WEND
+        IF neu <> "" THEN uebernehmen(neu)
+    END IF
+    IF hatStueck AND SCREENWIDTH() <> gesetztFuer THEN setzen()
+    DIM sichtbar AS FLOAT = SCREENHEIGHT() - 2 * RAND
+    rollen = CLAMP(rollen - MOUSEWHEEL() * 40, 0.0, MAX(0.0, hoehe * SP - sichtbar))
+
+    CLS(PAPIER)
+    IF hatStueck THEN blattZeichnen(RAND, RAND - rollen)
+    SETFONT(schrift, 16)
+    IF meldung <> "" THEN TEXT(RAND, SCREENHEIGHT() - 30, meldung, GRAU)
+    FLIP()
+WEND

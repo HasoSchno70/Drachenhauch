@@ -1,0 +1,188 @@
+# gtk4 -- GTK 4 for Drachenhauch / GTK 4 für Drachenhauch
+
+A module of its own (native library), not part of the runtime: windows,
+widgets, menus, dialogs and Builder UIs with GTK 4. GTK is loaded when the
+program calls `GTK4_INIT` -- the module itself is built without GTK. Where
+GTK 3 and GTK 4 behave alike, the commands are those of the module `gtk`
+with the prefix `GTK4_`.
+Ein eigenes Modul (Bibliothek), nicht Teil der Laufzeit: Fenster, Widgets,
+Menüs, Dialoge und Oberflächen mit GTK 4. GTK wird erst geladen, wenn das
+Programm `GTK4_INIT` ruft -- das Modul selbst baut ohne GTK. Wo sich GTK 3
+und GTK 4 gleich verhalten, heißen die Befehle wie im Modul `gtk`, nur mit
+`GTK4_` davor.
+
+```basic
+IMPORT "gtk4"
+IF NOT GTK4_INIT() THEN END
+DIM f AS GTK4WIDGET = GTK4_WINDOW("Hallo", 320, 120)
+DIM k AS GTK4WIDGET = GTK4_BUTTON("_Klick")
+GTK4_ADD(f, k)
+GTK4_CONNECT(k, "clicked", "knopf")
+GTK4_SHOW(f)
+FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
+    PRINT tag; " "; signal
+    RETURN FALSE
+END FUNCTION
+GTK4_MAIN(beiSignal)         ' closing the last window ends it
+```
+
+**GTK itself / GTK selbst:** Linux: the package `libgtk-4-1` (Ubuntu 24.04:
+4.14; the dialogs need 4.10, Debian 12 and Ubuntu 22.04 are older).
+macOS: `brew install gtk4` (not tried yet / noch nicht ausprobiert).
+Windows: the `bin` folder of a GTK 4 build -- the ready-made ZIP of
+[gvsbuild](https://github.com/wingtk/gvsbuild) -- next to the module in
+`gtk4/bin/` (in a package also next to `paket.json`, which names the folder
+as a supplement that `dhrt --export` takes along), or named by `GTK4_INIT(path)` or `DHRT_GTK4_PATH`. Without
+GTK, `GTK4_INIT` says so in one sentence; without a display it returns
+FALSE. Functions from GTK 4.10 on are optional: an older GTK runs
+everything but the dialogs, which name the version they need.
+
+## What is different from `gtk` / Was anders ist als in `gtk`
+
+| | `gtk` (GTK 3) | `gtk4` |
+|---|---|---|
+| Menu bar / Menüleiste | `GTK_MENUBAR()` | `GTK4_MENUBAR(window)` -- belongs to the window (its actions and shortcuts) / gehört zum Fenster |
+| Menu item / Menüpunkt | a widget | its action: `GTK4_BUTTON_CLICK` triggers it, `GTK4_SET_PROPERTY(item, "enabled", FALSE)` greys it out / seine Aktion |
+| `"-"` in a menu | separator item / Trennpunkt | starts a new section (GTK draws a line), returns it / ein neuer Abschnitt |
+| Message / Meldung | `GTK_MESSAGE$(parent, text, kind)` waits | `GTK4_MESSAGE(parent, text, tag, buttons)` does not wait; `GTK4_MESSAGE$` waits / wartet nicht, `$` wartet |
+| File chooser / Dateiwahl | waits | `GTK4_FILE_OPEN`/`_SAVE` with a tag, or `$` forms that wait |
+| Window border / Fensterrand | border-width 10 | the child added to a window gets a 10 px margin / das Kind bekommt 10 Punkte Rand |
+| Images / Bilder | `GtkImage` | `GtkPicture` (natural size / natürliche Größe) |
+| Builder UI | Glade (GTK 3) | Cambalache (GTK 4); `<signal>` works without a scope (the module connects them) |
+
+GTK 3 signal names that no longer exist are mapped / Signalnamen aus GTK 3,
+die es nicht mehr gibt, werden umgesetzt: `delete-event` on a window →
+`close-request`, `changed` on a drop-down → `notify::selected`, `changed`
+on a text area → its buffer. The program sees the name it asked for.
+
+## Two loops / Zwei Schleifen
+
+- `GTK4_MAIN(handler)` runs a `GMainLoop`; every signal calls
+  `handler(tag, signal)` while it runs. A handler returning TRUE tells GTK
+  "handled" (`close-request`: keep the window open). / Jedes Signal ruft den
+  Handler, solange die Schleife läuft.
+- `GTK4_ITERATE()` processes what is pending and returns; signals become
+  events: `MODULE_EVENT_NEXT("gtk4")`, `MODULE_EVENT_KIND$()` = signal,
+  `MODULE_EVENT_DATA$()` = tag. Use it next to `SCREEN` or the gui. / Für die
+  eigene Schleife, auch neben `SCREEN`; Signale werden Ereignisse.
+  With `WINDOW_WAIT_EVENTS` a thread of the module waits for what GLib waits
+  for (input, timers) and wakes `FLIP` (dhrt 2026.57 or later). / Neben
+  `WINDOW_WAIT_EVENTS` weckt ein Faden des Moduls `FLIP`, sobald GTK etwas
+  zu tun hat.
+
+A signal raised inside a handler is queued and handled right after it.
+**Next to raylib** GDK 4 leaves its own OpenGL context current (on Windows
+even when it draws with Cairo) -- raylib's window would turn black. The
+module restores the program's context after each GTK command and before
+each handler (`DHRT_GTK4_GL_LASSEN=1` turns this off). Measured on Windows;
+on Linux the same guard runs with GLX/EGL, not measured yet. / Neben raylib
+stellt das Modul dessen OpenGL-Kontext nach jedem GTK-Befehl wieder her.
+
+## Dialogs without waiting / Dialoge ohne Warten
+
+```basic
+GTK4_MESSAGE(fenster, "Weiter?", "frage", "Ja|Nein")    ' returns at once
+' later the signal "response" with the tag "frage":
+' GTK4_RESULT$("frage") = "Ja", "Nein" or "" (cancelled)
+GTK4_DIALOG_CANCEL("frage")                              ' closes it, answer ""
+DIM a AS STRING = GTK4_MESSAGE$(fenster, "OK?", "OK", 5000)   ' waits, at most 5 s
+```
+
+Escape counts as the last button. A dialog opened with a tag that is still
+open cancels the older one. / ESC gilt als der letzte Knopf.
+
+## A function instead of a tag / Eine Funktion statt des Kennworts
+
+`GTK4_CONNECT` and `GTK4_TIMEOUT` also take a function. It is called with the
+widget (`GTK4_TIMEOUT`: without arguments) whenever the signal comes -- in
+either loop and in every command in which GTK raises a signal
+(`GTK4_BUTTON_CLICK`, `GTK4_SET_TEXT` → `changed`), right away, also nested.
+TRUE from it is the answer to GTK (`delete-event`: keep the window open);
+an error in it is an error of the command in which the signal came. The
+module lets the function go when GTK drops the connection (widget
+destroyed, timer done). Needs dhrt with interface 3 of the modules. /
+`GTK4_CONNECT` und `GTK4_TIMEOUT` nehmen auch eine Funktion. Sie wird mit dem
+Widget gerufen, sobald das Signal kommt -- in beiden Schleifen und in
+jedem Befehl, in dem GTK ein Signal auslöst, sofort, auch verschachtelt.
+TRUE aus ihr ist die Antwort an GTK; ein Fehler in ihr ist ein Fehler des
+Befehls, in dem das Signal kam.
+
+```basic
+FUNCTION geklickt(w AS GTK4WIDGET) AS BOOLEAN
+    PRINT GTK4_GET_TEXT$(w)
+    RETURN FALSE
+END FUNCTION
+GTK4_CONNECT(k, "clicked", geklickt)
+```
+
+A widget has one handle: `GTK4_BUILDER_GET` twice returns the same, and the
+function gets the program's handle (`w = k`). / Ein Widget hat ein Handle:
+zweimal `GTK4_BUILDER_GET` liefert dasselbe.
+
+## Commands / Befehle
+
+| Command / Befehl | What it does / Was es tut |
+|---|---|
+| `GTK4_INIT(path = "") AS BOOLEAN` | loads GTK 4; FALSE without a display / lädt GTK 4; FALSE ohne Bildschirm |
+| `GTK4_VERSION$()` | e.g. `4.14.5` |
+| `GTK4_MAIN(handler)` | GTK's loop with callbacks / Schleife mit Rückrufen |
+| `GTK4_QUIT()` | ends `GTK4_MAIN` / beendet sie |
+| `GTK4_ITERATE() AS INTEGER` | process pending work, signals become events / Anstehendes abarbeiten |
+| `GTK4_WINDOW_COUNT()` | open windows (dialogs do not count) / offene Fenster |
+| `GTK4_TIMEOUT(ms, tag)` | signal `timeout` once after `ms`, or calls the function `tag()` / einmal nach `ms`, oder ruft die Funktion |
+| `GTK4_CONNECT(widget, signal, tag)` | a tag or a function `tag(widget)` / Kennwort oder Funktion: `clicked`, `changed`, `toggled`, `value-changed`, `activate`, `close-request`, `notify::label` ... |
+| `GTK4_SHOW(widget)` | present a window, show a hidden widget / Fenster zeigen |
+| `GTK4_FREE(widget)` | close the window or take the widget out of its container, free the handle / schließen oder herausnehmen |
+| `GTK4_GET_TYPE$(widget)` | `GtkButton`, `GMenu`, `GSimpleAction` ... |
+| `GTK4_GET_WIDTH(widget)`, `GTK4_GET_HEIGHT(widget)` | size GTK allocated / Größe |
+| `GTK4_RENDERER$(window)` | `GskGLRenderer`, `GskCairoRenderer` ... |
+| `GTK4_WINDOW(title, width = 400, height = 300)` | a window / ein Fenster |
+| `GTK4_BOX(vertical = TRUE, spacing = 6)` | a box / eine Kiste |
+| `GTK4_GRID(spacing = 6)` | a grid / ein Raster |
+| `GTK4_NOTEBOOK()`, `GTK4_NOTEBOOK_ADD(notebook, child, label) AS INTEGER` | tabs / Reiterwerk |
+| `GTK4_SCROLLED()` | scrolled area / Rollbereich |
+| `GTK4_FRAME(label = "")` | frame / Rahmen |
+| `GTK4_ADD(parent, child, expand = FALSE)` | into a box, window, frame or scrolled area / hinein |
+| `GTK4_ATTACH(grid, child, column, row, width = 1, height = 1)` | into the grid / ins Raster |
+| `GTK4_BUTTON(label)`, `GTK4_BUTTON_CLICK(button)` | button (`_` = Alt key); click also toggles a check box or triggers a menu item / Knopf |
+| `GTK4_LABEL(text)` | label / Beschriftung |
+| `GTK4_ENTRY(text = "")` | text entry / Eingabefeld |
+| `GTK4_CHECKBOX(label, checked = FALSE)` | check box / Kästchen |
+| `GTK4_DROPDOWN(items)`, `GTK4_DROPDOWN_ADD(dropdown, text)`, `GTK4_DROPDOWN_CLEAR(dropdown)` | drop-down / Klappliste |
+| `GTK4_TEXTAREA()` | multi-line text / Textbereich |
+| `GTK4_SLIDER(min, max, step = 1, vertical = FALSE)` | slider / Regler |
+| `GTK4_SPINBUTTON(min, max, step = 1)` | spin button / Drehfeld |
+| `GTK4_PROGRESS()` | progress bar (value 0..1) / Fortschritt |
+| `GTK4_IMAGE(path)` | image from a file / Bild |
+| `GTK4_SEPARATOR(vertical = FALSE)` | separator / Trennlinie |
+| `GTK4_MENUBAR(window)` | menu bar of the window, a widget to place / Menüleiste |
+| `GTK4_MENU(parent, label) AS GTK4WIDGET` | a menu in a bar or menu / ein Menü |
+| `GTK4_MENU_ITEM(menu, label, tag = "", shortcut = "")` | item with signal `activate`, `"<Control>s"`; label `"-"` = new section / Menüpunkt |
+| `GTK4_SET_TEXT(widget, text)`, `GTK4_GET_TEXT$(widget)` | entry, label, button, check box, window title, frame, menu item, text area, progress text (drop-down: read only) |
+| `GTK4_SET_VALUE(widget, value)`, `GTK4_GET_VALUE(widget)` | slider, spin button, progress |
+| `GTK4_SET_CHECKED(widget, checked)`, `GTK4_GET_CHECKED(widget)` | check box |
+| `GTK4_SET_SELECTED(widget, index)`, `GTK4_GET_SELECTED(widget)` | drop-down item, notebook page (from 0, -1 = none) |
+| `GTK4_SET_PROPERTY(widget, name, value)` | any GObject property; enums by name (`"center"`), flags as `"a\|b"` / jede Eigenschaft |
+| `GTK4_GET_PROPERTY$`, `GTK4_GET_PROPERTY_INT`, `GTK4_GET_PROPERTY_FLOAT`, `GTK4_GET_PROPERTY_BOOL` `(widget, name)` | read a property / lesen |
+| `GTK4_CSS(css)` | CSS for all windows / für alle Fenster |
+| `GTK4_ADD_CLASS(widget, class)`, `GTK4_REMOVE_CLASS(widget, class)` | CSS classes |
+| `GTK4_BUILDER(source) AS GTK4BUILDER` | a Cambalache UI from a file or text; `<signal handler="x">` becomes tag `x` / Oberfläche laden |
+| `GTK4_BUILDER_GET(builder, id) AS GTK4WIDGET` | a widget by id |
+| `GTK4_BUILDER_FREE(builder)` | free the UI (its widgets stay) / freigeben |
+| `GTK4_MESSAGE(parent, text, tag, buttons = "OK")` | message with buttons `"Ja\|Nein"`, answer as `response` / Meldung ohne Warten |
+| `GTK4_MESSAGE$(parent, text, buttons = "OK", timeout_ms = 0)` | the same, waiting; returns the button, "" = cancelled or timed out |
+| `GTK4_FILE_OPEN(parent, tag, title = "", filter = "")`, `GTK4_FILE_OPEN$(parent, title = "", filter = "", timeout_ms = 0)` | the file chooser; filter `"Text\|*.txt;*.md"` |
+| `GTK4_FILE_SAVE(parent, tag, title = "", name = "", filter = "")`, `GTK4_FILE_SAVE$(parent, title = "", name = "", filter = "", timeout_ms = 0)` | the same for saving |
+| `GTK4_RESULT$(tag)` | the answer of the dialog / die Antwort |
+| `GTK4_DIALOG_CANCEL(tag = "") AS INTEGER` | cancel it ("" = all), returns how many / abbrechen |
+
+Errors name the command (`GTK4_SET_PROPERTY: GtkEntry hat keine
+Eigenschaft 'x'`); a freed handle says so like every built-in one. A widget
+of a closed window can still be asked. / Ein Widget eines geschlossenen
+Fensters lässt sich weiter fragen.
+
+Examples / Beispiele: `examples/225_gtk4_modul.dh` (both loops, menu,
+dialogs, next to a raylib window), `examples/226_gtk4_notizen.dh` (menu,
+text area, file chooser, question on quit, Builder dialog, CSS). Design and
+measurements / Entwurf und Messungen: `docs/intern/entwurf-modul-gtk4.md`.
+Tests: `tests/pruef/werkzeugkette/modul_gtk4.dhtest`.

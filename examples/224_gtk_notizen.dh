@@ -1,0 +1,177 @@
+' GTK 3 als eigenes Modul: eine kleine Anwendung
+'
+' Ein Notizfenster mit Menue und Tastenkuerzeln, Textbereich, Dateiwahl des
+' Systems und Meldungsdialog; das Formular "Einstellungen" kommt als
+' Oberflaeche im Format von Glade/Cambalache (GTK_BUILDER), seine Signale
+' tragen den Namen des Handlers als Kennwort. Das Aussehen setzt CSS.
+'
+'   dhrt run 224_gtk_notizen.dh
+'   dhrt run 224_gtk_notizen.dh -- --probe     bedient sich selbst und endet
+'
+' Vorher das Modul neben dieses Programm legen (rust/module/gtk, siehe
+' examples/223_gtk_modul.dh) -- oder als Paket: dhrt paket hole ... --als gtk
+
+IMPORT "gtk"
+
+DIM probe AS BOOLEAN = FALSE
+IF ARGC() > 0 THEN probe = (ARG$(0) = "--probe")
+
+TRY
+    IF NOT GTK_INIT() THEN
+        PRINT "GTK ist da, findet aber keinen Bildschirm."
+        END
+    END IF
+CATCH e
+    PRINT e
+    END
+END TRY
+
+GTK_CSS(!"textview { font-family: monospace; font-size: 12pt; }\n.status { color: #2a7ab0; }")
+
+' --- Hauptfenster -------------------------------------------------------
+DIM fenster AS GTKWIDGET = GTK_WINDOW("Notizen", 560, 380)
+GTK_SET_PROPERTY(fenster, "border-width", 0)
+DIM spalte AS GTKWIDGET = GTK_BOX(TRUE, 0)
+GTK_ADD(fenster, spalte)
+
+DIM leiste AS GTKWIDGET = GTK_MENUBAR()
+DIM datei AS GTKWIDGET = GTK_MENU(leiste, "_Datei")
+GTK_MENU_ITEM(datei, "_Neu", "neu", "<Control>n")
+GTK_MENU_ITEM(datei, "Ö_ffnen …", "oeffnen", "<Control>o")
+GTK_MENU_ITEM(datei, "_Speichern unter …", "speichern", "<Control>s")
+GTK_MENU_ITEM(datei, "-")
+GTK_MENU_ITEM(datei, "_Beenden", "beenden", "<Control>q")
+DIM extras AS GTKWIDGET = GTK_MENU(leiste, "_Extras")
+GTK_MENU_ITEM(extras, "_Einstellungen …", "einstellungen")
+GTK_ADD(spalte, leiste)
+
+DIM roll AS GTKWIDGET = GTK_SCROLLED()
+DIM text AS GTKWIDGET = GTK_TEXTAREA()
+GTK_SET_PROPERTY(text, "wrap-mode", "word")
+GTK_SET_PROPERTY(text, "left-margin", 8)
+GTK_ADD(roll, text)
+GTK_ADD(spalte, roll, expand: TRUE)
+
+DIM status AS GTKWIDGET = GTK_LABEL("Bereit.")
+GTK_SET_PROPERTY(status, "xalign", 0.0)
+GTK_SET_PROPERTY(status, "margin", 4)
+GTK_ADD_CLASS(status, "status")
+GTK_ADD(spalte, status)
+GTK_CONNECT(fenster, "delete-event", "schliessen")
+GTK_SHOW(fenster)
+
+' --- Einstellungen als Oberflaeche aus Glade -------------------------------
+CONST EINSTELLUNGEN = "<interface>" + _
+    "<object class='GtkWindow' id='dialog'><property name='title'>Einstellungen</property>" + _
+    "<property name='border-width'>12</property>" + _
+    "<child><object class='GtkGrid'><property name='row-spacing'>8</property><property name='column-spacing'>8</property>" + _
+    "<child><object class='GtkLabel'><property name='label'>Schriftgröße</property></object>" + _
+    "<packing><property name='left-attach'>0</property><property name='top-attach'>0</property></packing></child>" + _
+    "<child><object class='GtkSpinButton' id='groesse'><property name='adjustment'>anpassung</property></object>" + _
+    "<packing><property name='left-attach'>1</property><property name='top-attach'>0</property></packing></child>" + _
+    "<child><object class='GtkCheckButton' id='umbruch'><property name='label'>Zeilen umbrechen</property><property name='active'>True</property>" + _
+    "<signal name='toggled' handler='umbruch'/></object>" + _
+    "<packing><property name='left-attach'>0</property><property name='top-attach'>1</property><property name='width'>2</property></packing></child>" + _
+    "<child><object class='GtkButton' id='fertig'><property name='label'>Fertig</property><signal name='clicked' handler='einstellungen_fertig'/></object>" + _
+    "<packing><property name='left-attach'>1</property><property name='top-attach'>2</property></packing></child>" + _
+    "</object></child></object>" + _
+    "<object class='GtkAdjustment' id='anpassung'><property name='lower'>8</property><property name='upper'>32</property>" + _
+    "<property name='value'>12</property><property name='step-increment'>1</property></object>" + _
+    "</interface>"
+
+DIM ui AS GTKBUILDER = GTK_BUILDER(EINSTELLUNGEN)
+DIM dialog AS GTKWIDGET = GTK_BUILDER_GET(ui, "dialog")
+DIM groesse AS GTKWIDGET = GTK_BUILDER_GET(ui, "groesse")
+DIM umbruch AS GTKWIDGET = GTK_BUILDER_GET(ui, "umbruch")
+DIM fertig AS GTKWIDGET = GTK_BUILDER_GET(ui, "fertig")
+GTK_BUILDER_FREE(ui)                ' die Widgets bleiben
+' Das Kreuz versteckt den Dialog nur, statt ihn zu zerstoeren.
+GTK_CONNECT(dialog, "delete-event", "einstellungen_zu")
+
+DIM geaendert AS BOOLEAN = FALSE
+GTK_CONNECT(text, "key-release-event", "getippt")
+
+SUB melden(t AS STRING)
+    GTK_SET_TEXT(status, t)
+END SUB
+
+SUB speichernNach(pfad AS STRING)
+    WRITEALL(pfad, GTK_GET_TEXT$(text))
+    geaendert = FALSE
+    melden("Gespeichert: " + BASENAME(pfad))
+END SUB
+
+SUB ladenAus(pfad AS STRING)
+    GTK_SET_TEXT(text, READALL(pfad))
+    geaendert = FALSE
+    melden("Geladen: " + BASENAME(pfad))
+END SUB
+
+' Jedes Signal und jeder Menuepunkt landet hier.
+FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
+    SELECT CASE tag
+        CASE "neu"
+            GTK_SET_TEXT(text, "")
+            melden("Neue Notiz.")
+        CASE "oeffnen"
+            DIM pfad AS STRING = GTK_FILE_OPEN$(fenster, "Notiz öffnen", "Text|*.txt;*.md")
+            IF pfad <> "" THEN ladenAus(pfad)
+        CASE "speichern"
+            DIM ziel AS STRING = GTK_FILE_SAVE$(fenster, "Notiz speichern", "notiz.txt", "Text|*.txt")
+            IF ziel <> "" THEN speichernNach(ziel)
+        CASE "getippt"
+            geaendert = TRUE
+        CASE "einstellungen"
+            GTK_SHOW(dialog)
+        CASE "einstellungen_zu"
+            GTK_SET_PROPERTY(dialog, "visible", FALSE)
+            RETURN TRUE                 ' nicht zerstoeren
+        CASE "einstellungen_fertig"
+            GTK_CSS("textview { font-size: " + STR$(INT(GTK_GET_VALUE(groesse))) + "pt; }")
+            GTK_SET_PROPERTY(dialog, "visible", FALSE)
+        CASE "umbruch"
+            IF GTK_GET_CHECKED(umbruch) THEN
+                GTK_SET_PROPERTY(text, "wrap-mode", "word")
+            ELSE
+                GTK_SET_PROPERTY(text, "wrap-mode", "none")
+            END IF
+        CASE "schliessen", "beenden"
+            IF geaendert THEN
+                IF GTK_MESSAGE$(fenster, "Die Notiz ist nicht gespeichert. Trotzdem beenden?", "question") <> "yes" THEN RETURN TRUE
+            END IF
+            GTK_FREE(dialog)
+            GTK_FREE(fenster)           ' das letzte Fenster beendet GTK_MAIN
+        CASE "probe"
+            probeSchritt()
+    END SELECT
+    RETURN FALSE
+END FUNCTION
+
+' --probe: tippt, speichert, laedt, stellt ein und beendet -- ohne Dialoge.
+DIM schritt AS INTEGER = 0
+SUB probeSchritt()
+    schritt = schritt + 1
+    SELECT CASE schritt
+        CASE 1
+            GTK_SET_TEXT(text, !"Einkaufen:\nBrot\nÄpfel")
+            speichernNach("_probe_notiz.txt")
+            GTK_SET_TEXT(text, "")
+            ladenAus("_probe_notiz.txt")
+            PRINT GTK_GET_TEXT$(status); " / "; LEN(GTK_GET_TEXT$(text)); " Zeichen"
+        CASE 2
+            GTK_SHOW(dialog)
+            GTK_SET_VALUE(groesse, 16)
+            GTK_SET_CHECKED(umbruch, FALSE)
+            GTK_BUTTON_CLICK(fertig)
+        CASE 3
+            PRINT "Umbruch: "; GTK_GET_PROPERTY$(text, "wrap-mode"); ", Groesse: "; GTK_GET_VALUE(groesse); ", Dialog offen: "; GTK_GET_PROPERTY_BOOL(dialog, "visible")
+            FILE_DELETE("_probe_notiz.txt")
+            beiSignal("beenden", "activate")
+            RETURN
+    END SELECT
+    GTK_TIMEOUT(150, "probe")
+END SUB
+
+IF probe THEN GTK_TIMEOUT(300, "probe")
+GTK_MAIN(beiSignal)
+PRINT "Ende."

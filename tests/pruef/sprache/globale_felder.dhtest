@@ -132,6 +132,13 @@ Zuweisung an 'a': erwartet ARRAY OF INTEGER, erhalten STRING
 ' Beste aus drei Laeufen je Seite: eine einzelne Messung kann der Planer
 ' unterbrechen, wenn `dhrt test` acht Faelle nebeneinander faehrt (bis
 ' 2026.54 je eine Messung, Bericht 3, A11).
+' Mit Maschinencode (Vorgabe) laufen heute beide Schleifen in 1-5 ms, der
+' Weg ueber den Namen braucht ~155 ms -- er bleibt in der VM. Allein in der
+' VM faengt der Fall ihn nicht mehr (157 gegen 99 ms, Gegenprobe
+' 2026-12-01); er misst also den Maschinencode. Die alte Luft von 15 ms
+' verbrauchte ein voller macOS-Laeufer auch im besten von drei Laeufen
+' (PR #633). 50 ms liegen weit ueber dieser Streuung und weit unter dem
+' Abstand zum Weg ueber den Namen. Faellt der Fall, nennt er beide Zeiten.
 DIM g[1000] AS INTEGER
 DIM i AS INTEGER
 DIM t AS INTEGER
@@ -154,6 +161,10 @@ FUNCTION lokal() AS INTEGER
     RETURN MILLIS() - t0
 END FUNCTION
 DIM lokal_ms AS INTEGER : lokal_ms = MIN(lokal(), lokal(), lokal())
-PRINT g[5]; " "; global_ms < lokal_ms * 3 / 2 + 15
+IF global_ms < lokal_ms * 2 + 50 THEN
+    PRINT g[5]; " TRUE"
+ELSE
+    PRINT g[5]; " FALSE: global "; global_ms; " ms, lokal "; lokal_ms; " ms"
+END IF
 --- erwartet
 3000 TRUE

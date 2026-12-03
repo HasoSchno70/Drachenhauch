@@ -13,14 +13,29 @@
 ' und die Aufnahme bekommt schwarze Zeilen).
 '
 '     dhrt run buecher/wunder/buch/shoot.dh [-- nur_diese_namen ...]
+'     dhrt run buecher/wunder/buch/shoot.dh -- --en name ...
 '
+' --en nimmt die englischen Programme (code_en/ und figures_en/ aus
+' englisch.js) und schreibt nach images/en/ -- nur fuer Bilder, die Text
+' zeigen; der Buchbau nimmt dort, was es gibt, sonst das deutsche Bild.
 IMPORT "regex"
+IMPORT "json"
 
 CONST SKALIERUNG = "2"
 CONST BILDER_VORGABE = 12
 DIM hier AS STRING : hier = CWD$()
-DIM figuren AS STRING : figuren = hier + "/figures"
-DIM bilder AS STRING : bilder = hier + "/images"
+DIM englisch AS BOOLEAN : englisch = ARGC() > 0 AND ARG$(0) = "--en"
+DIM figuren AS STRING : figuren = hier + "/figures" + IIF(englisch, "_en", "")
+DIM bilder AS STRING : bilder = hier + "/images" + IIF(englisch, "/en", "")
+DIM codeOrdner AS STRING : codeOrdner = hier + "/../code" + IIF(englisch, "_en", "")
+' Die englischen Programme heissen anders (i18n/namen.en.json, dateien);
+' das Bild behaelt den deutschen Namen.
+DIM tafel AS JSON_HANDLE
+IF englisch THEN tafel = JSON_PARSE(READALL(hier + "/i18n/namen.en.json"))
+FUNCTION dateiname$(basis AS STRING) AS STRING
+    IF englisch AND JSON_HAS(tafel, "dateien." + JSON_KEY$(basis)) THEN RETURN JSON_GET_STRING(tafel, "dateien." + JSON_KEY$(basis))
+    RETURN basis
+END FUNCTION
 DIM schrift AS STRING : schrift = GETENV$("BUCH_FONT", "C:\Windows\Fonts\segoeui.ttf")
 
 ' Mehr Bilder, wo sich etwas entwickeln muss (Animation, Partikel).
@@ -41,7 +56,7 @@ FUNCTION quelle$(name AS STRING) AS STRING
         DIM kap AS STRING : kap = LEFT$(name, strich)
         DIM rest AS STRING : rest = MID$(name, strich + 1, LEN(name))
         IF rest <> "" AND (kap = "anhang" OR REGEX_TEST(kap, "^kap[0-9]+$")) THEN
-            DIM p AS STRING : p = hier + "/../code/" + kap + "/" + rest + ".dh"
+            DIM p AS STRING : p = codeOrdner + "/" + kap + "/" + dateiname$(rest + ".dh")
             IF FILEEXISTS(p) THEN RETURN p
         END IF
     END IF
@@ -85,8 +100,8 @@ END FUNCTION
 IF NOT DIREXISTS(bilder) THEN MKDIR(bilder)
 DIM namen AS ARRAY OF STRING : namen = []
 DIM i AS INTEGER
-IF ARGC() > 0 THEN
-    FOR i = 0 TO ARGC() - 1
+IF ARGC() > IIF(englisch, 1, 0) THEN
+    FOR i = IIF(englisch, 1, 0) TO ARGC() - 1
         ARRAY_PUSH(namen, ARG$(i))
     NEXT
 ELSE

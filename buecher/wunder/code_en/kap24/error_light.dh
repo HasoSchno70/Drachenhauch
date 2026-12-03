@@ -1,0 +1,8 @@
+' Chapter 24, what can go wrong: lighting a model before there
+' is any light.
+IMPORT "g3d"
+SCREEN(800, 500, "Without light")
+DIM globe AS INTEGER : globe = MESH_SPHERE(1, 24, 32)
+MODEL_LIT(globe)
+LIGHT_ENABLE()
+DIM sun AS INTEGER : sun = LIGHT_DIRECTIONAL(-1, -1, -1, &HFFFFFF)

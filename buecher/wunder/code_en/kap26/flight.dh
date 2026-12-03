@@ -1,0 +1,108 @@
+' Chapter 26 -- the second scene, included as the namespace flight: a
+' flight over an evening landscape as in Chapter 25, but without
+' controls --
+' the camera sweeps a big arc on its own.
+IMPORT "g3d"
+IMPORT "m3d"
+IMPORT "imgfx"
+
+CONST N = 96
+CONST WORLD = 300
+CONST MOUNTAINS = 50
+CONST HAZE = &HD88A6A
+CONST SKY = &H3A3468
+
+DIM height[0 TO N - 1, 0 TO N - 1] AS FLOAT
+DIM land AS INTEGER
+DIM crown AS INTEGER
+DIM crowns AS ARRAY OF MAT4
+DIM sun AS INTEGER
+
+' How high the ground is at a place in the world (as in Chapter 25).
+PRIVATE FUNCTION ground(wx AS FLOAT, wz AS FLOAT) AS FLOAT
+    DIM fx AS FLOAT : fx = CLAMP(wx / WORLD * (N - 1), 0, N - 1.001)
+    DIM fz AS FLOAT : fz = CLAMP(wz / WORLD * (N - 1), 0, N - 1.001)
+    DIM ix AS INTEGER : ix = INT(fx)
+    DIM iz AS INTEGER : iz = INT(fz)
+    DIM a AS FLOAT : a = LERP(height[ix, iz], height[ix + 1, iz], fx _
+        - ix)
+    DIM b AS FLOAT
+    b = LERP(height[ix, iz + 1], height[ix + 1, iz + 1], fx - ix)
+    RETURN LERP(a, b, fz - iz) * MOUNTAINS
+END FUNCTION
+
+' Once before the first frame: terrain, forest, sky and evening light.
+SUB prepare()
+    DIM grey AS IMAGE : grey = IMAGE_NEW(N, N)
+    DIM colourful AS IMAGE : colourful = IMAGE_NEW(N, N)
+    DIM x AS INTEGER
+    DIM z AS INTEGER
+    FOR z = 0 TO N - 1
+        FOR x = 0 TO N - 1
+            DIM r AS FLOAT : r = FBM(x * 0.03 + 11, z * 0.03 + 5, 5)
+            DIM h AS FLOAT : h = CLAMP((r + 0.3) / 0.62, 0, 1) ^ 2
+            height[x, z] = h
+            DIM g AS INTEGER : g = INT(h * 255)
+            IMAGE_DRAW_RECT(grey, x, z, 1, 1, RGB(g, g, g))
+            IMAGE_DRAW_RECT(colourful, x, z, 1, 1, _
+                            COLOR_LERP(&H4A7A3A, &HB0A090, h * 1.6))
+        NEXT
+    NEXT
+    land = MESH_HEIGHTMAP(grey, WORLD, MOUNTAINS, WORLD)
+    MODEL_TEXTURE(land, colourful)
+    crown = MESH_CONE(1.2, 3.5, 8)
+    WHILE LEN(crowns) < 900
+        DIM bx AS FLOAT : bx = RND() * WORLD
+        DIM bz AS FLOAT : bz = RND() * WORLD
+        DIM by AS FLOAT : by = ground(bx, bz)
+        IF by > 0.05 * MOUNTAINS AND by < 0.35 * MOUNTAINS THEN
+            ARRAY_PUSH(crowns, MAT4_TRANSLATE(bx, by, bz))
+        END IF
+    WEND
+    ' The sky: dark violet at the top, glowing red towards the horizon.
+    DIM picture AS IMAGE : picture = IMAGE_NEW(6 * 32, 32)
+    DIM side AS INTEGER
+    FOR side = 0 TO 5
+        DIM l AS INTEGER : l = side * 32
+        IF side = 2 THEN
+            IMAGE_FILL_RECT(picture, l, 0, l + 31, 31, SKY)
+        ELSEIF side = 3 THEN
+            IMAGE_FILL_RECT(picture, l, 0, l + 31, 31, HAZE)
+        ELSE
+            IMAGE_GRADIENT(picture, l, 0, l + 31, 31, SKY, HAZE)
+        END IF
+    NEXT
+    SKYBOX_IMAGE(picture)
+    SKYBOX(FALSE)
+    LIGHT_ENABLE()
+    LIGHT_AMBIENT(HAZE, 0.15)
+    sun = LIGHT_DIRECTIONAL(-1, -0.3, -0.2, &HFFA070)
+    LIGHT_FOG(HAZE, 0.006)
+    MODEL_LIT(land)
+    MODEL_LIT(crown)
+END SUB
+
+' One frame of the scene; t is the seconds since it began.
+SUB draw(t AS FLOAT)
+    SKYBOX(TRUE)
+    CLS(HAZE)
+    ' A wide arc around the middle of the world, high above the peaks,
+    ' looking ahead and slightly downwards.
+    DIM w AS FLOAT : w = t * 0.12
+    DIM px AS FLOAT : px = WORLD / 2 + COS(w) * 100
+    DIM pz AS FLOAT : pz = WORLD / 2 + SIN(w) * 100
+    DIM py AS FLOAT : py = MAX(ground(px, pz), MOUNTAINS) + 12
+    CAMERA3D(px, py, pz, px - SIN(w) * 30, py - 12, pz + COS(w) * 30, _
+             60)
+    MODEL(land, 0, 0, 0, 1.0, RGB(255, 255, 255))
+    MODEL_INSTANCED(crown, crowns, RGB(40, 80, 50))
+END SUB
+
+' After the scene: whatever it switched on, it switches off again --
+' the sky, its sun and the haze. Otherwise the next scene starts
+' in the evening light.
+SUB shutdown()
+    SKYBOX(FALSE)
+    LIGHT_SET_ENABLED(sun, FALSE)
+    LIGHT_FOG(HAZE, 0)
+END SUB

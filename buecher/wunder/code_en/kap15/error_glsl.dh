@@ -1,0 +1,4 @@
+' Chapter 15 -- an error IN the shader: a semicolon is missing.
+SCREEN(400, 250, "Shader with an error")
+DIM s AS INTEGER : s = SHADER_LOAD("fehler_glsl.fs")
+PRINT "SHADER_LOAD returned "; s

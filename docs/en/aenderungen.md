@@ -7,6 +7,59 @@ described in [Stability](stabilitaet.md).
 *Generated with `dhrt doku aenderungen` from `docs/releases/`; changes belong
 in the release notes, not here.*
 
+## 2026.58
+
+* **`OPENDOC` also opens a folder** (Explorer, Finder). It used to be an
+  error. A folder that is a program (`.app`) still is one.
+* **`MODULE_AVAILABLE` knows modules of your own:** the answer is now also
+  TRUE if `IMPORT` would find the module from the program's folder but it
+  is not loaded yet.
+* **The modules `gtk` and `gtk4` need this version.** A widget now has
+  exactly one handle: calling `GTK_BUILDER_GET` twice with the same id
+  returns the same one (`=` is TRUE), and after `GTK_FREE` the second is
+  freed as well. Whoever stays with 2026.57 keeps the GTK modules from
+  there.
+* **Modules of your own:** the interface has version 3; modules for 1 and
+  2 still load. If you build a module against the new crate
+  `drachenhauch_modul` and go over `Wert` with a `match` without `_ =>`,
+  add the case `Wert::Handle`. A command with a parameter without a type
+  that received a function there and called it with `rufe` is now an
+  error: the parameter is written `fn: FUNCREF`, or the command is listed
+  in `ruft_code!`.
+
+[All notes for 2026.58](../releases/release-2026.58.en.md)
+
+## 2026.57
+
+* **An event of a module wakes `WINDOW_WAIT_EVENTS`:** when a module of
+  your own reports an event from its thread (`MODULE_EVENT_NEXT`), a
+  waiting `FLIP` now returns at once instead of waiting until the
+  deadline. It does not count as input: afterwards `FLIP` waits again
+  right away, without the short time without waiting that follows an
+  input.
+* **`dhrt --export` takes the supplements of a module along:** if the
+  `paket.json` of a module lists folders or files under `"beilagen"` (the
+  GTK runtime for `gtk` and `gtk4`), the export puts them next to the exe.
+  A missing supplement is a hint, a path with `..` or an absolute path a
+  warning.
+
+[All notes for 2026.57](../releases/release-2026.57.en.md)
+
+## 2026.56
+
+* **Oldest version:** if the `paket.json` of a package says
+  `"dhrt": ">= 2026.60"`, an older runtime no longer fetches it, and
+  `IMPORT` of a file from the package is an error naming both numbers. A
+  package without `"dhrt"` works as before.
+* **`IMPORT "name"`** that hits neither a file nor a built-in module now
+  also looks for a library `name.dll` / `libname.so` / `libname.dylib` (a
+  module of your own) before reporting "file not found".
+* **`IMPORT "x"` only takes a file:** a folder `x` next to the program
+  aborted with "access denied" up to 2026.55 -- now the built-in or own
+  module applies.
+
+[All notes for 2026.56](../releases/release-2026.56.en.md)
+
 ## 2026.55
 
 **Numbers**

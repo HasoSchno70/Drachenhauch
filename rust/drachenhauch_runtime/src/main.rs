@@ -2894,6 +2894,28 @@ fn export_main(path: &str, out_dir: Option<&str>, mit_daten: bool, schlank: bool
                 Ok(_) => println!("{}", meldung::t(&format!("  Modul \"{}\" mitkopiert: {}", n, datei))),
                 Err(e) => eprintln!("{}", meldung::t(&format!("Warnung: Modul \"{}\" nicht kopiert: {}", n, e))),
             }
+            // Beilagen aus der paket.json des Moduls (die GTK-Laufzeit
+            // neben gtk4.dll): unter demselben Namen neben die Exe, wo das
+            // Modul sie neben sich sucht.
+            match nachgeladen::beilagen(n) {
+                Ok(liste) => for (b, fund) in liste {
+                    let Some(von) = fund else {
+                        println!("{}", meldung::t(&format!("  Hinweis: Beilage \"{}\" des Moduls \"{}\" liegt nicht beim Modul -- der Zielrechner muss sie selbst haben", b, n)));
+                        continue;
+                    };
+                    let nach = out.join(&b);
+                    let r = if von.is_dir() { copy_dir_recursive(&von, &nach) }
+                        else {
+                            nach.parent().map(std::fs::create_dir_all).unwrap_or(Ok(()))
+                                .and_then(|_| std::fs::copy(&von, &nach).map(|_| ()))
+                        };
+                    match r {
+                        Ok(()) => println!("{}", meldung::t(&format!("  Beilage \"{}\" des Moduls \"{}\" mitkopiert", b, n))),
+                        Err(e) => eprintln!("{}", meldung::t(&format!("Warnung: Beilage \"{}\" des Moduls \"{}\" nicht kopiert: {}", b, n, e))),
+                    }
+                },
+                Err(e) => eprintln!("{}", meldung::t(&format!("Warnung: Beilagen des Moduls \"{}\": {}", n, e))),
+            }
         }
     }
     // 4b) Zusaetzlich alle im Quelltext referenzierten Dateien einsammeln --

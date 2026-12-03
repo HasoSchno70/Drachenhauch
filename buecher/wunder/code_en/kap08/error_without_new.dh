@@ -1,0 +1,17 @@
+CLASS Bird
+    DIM x AS FLOAT
+    SUB move(dt AS FLOAT)
+        x = x + 120 * dt
+    END SUB
+END CLASS
+
+DIM flock AS ARRAY OF Bird
+DIM i AS INTEGER
+FOR i = 1 TO 3
+    DIM one AS Bird
+    ARRAY_PUSH(flock, one)
+NEXT
+FOR EACH v IN flock
+    v.move(0.1)
+NEXT
+PRINT "all moved"

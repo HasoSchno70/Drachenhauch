@@ -26,6 +26,10 @@
 '  die Klaviatur unten setzt den Ton an der Marke. Strg+Plus/Minus/Rad
 '  zoomt. Schluessel, Koepfe, Pausen und Vorzeichen kommen aus der
 '  Notenschrift Noto Music (eingebaut: LOADFONT("noten")).
+'  Ansicht > Gesetzt anzeigen oeffnet ein zweites Fenster
+'  (examples/notensatz/gesetzt.dh), das das Stueck mit dem Modul score
+'  setzt wie gedruckt -- nur, wenn das Modul da ist; dieses Programm
+'  selbst kommt ohne es aus.
 '
 '  Aufruf:  dhrt run examples/199_notenblatt.dh [-- stueck.json]
 '  Test:    DH_SCORE_LOG=<datei> protokolliert die Ereignisse zeilenweise.
@@ -480,6 +484,36 @@ DIM mAnsicht AS INTEGER : mAnsicht = GUI_MENU(winTop, "Ansicht")
 DIM miZoomPlus AS INTEGER : miZoomPlus = GUI_MENU_ITEM(mAnsicht, "Vergrößern", "Strg+Plus")
 DIM miZoomMinus AS INTEGER : miZoomMinus = GUI_MENU_ITEM(mAnsicht, "Verkleinern", "Strg+Minus")
 DIM miZoom100 AS INTEGER : miZoom100 = GUI_MENU_ITEM(mAnsicht, "Originalgröße", "Strg+0")
+GUI_MENU_SEPARATOR(mAnsicht)
+
+' Gesetzt anzeigen: ein zweites Fenster (WINDOW_OPEN) setzt das Stueck mit
+' dem Modul score. Dieses Programm importiert es nicht -- es fragt nur, ob
+' IMPORT es vom Ordner des Fensters aus faende (MODULE_AVAILABLE sucht vom
+' Arbeitsordner aus).
+FUNCTION gesetztProgramm$() AS STRING
+    DIM k AS STRING
+    FOR EACH k IN ("notensatz/gesetzt.dh", PATHJOIN(GETENV$("DH_IDE_WURZEL"), "examples/notensatz/gesetzt.dh"), PATHJOIN(GETENV$("DHRT_START_DIR"), "notensatz/gesetzt.dh"))
+        IF k <> "" AND FILEEXISTS(k) THEN RETURN REALPATH$(k)
+    NEXT
+    RETURN ""
+END FUNCTION
+FUNCTION gesetztMoeglich() AS BOOLEAN
+    DIM p AS STRING : p = gesetztProgramm$()
+    IF p = "" THEN RETURN FALSE
+    DIM hier AS STRING : hier = CWD$()
+    CHDIR(DIRNAME(p))
+    DIM ja AS BOOLEAN : ja = MODULE_AVAILABLE("score")
+    CHDIR(hier)
+    RETURN ja
+END FUNCTION
+DIM miGesetzt AS INTEGER
+IF gesetztMoeglich() THEN
+    miGesetzt = GUI_MENU_ITEM(mAnsicht, "Gesetzt anzeigen", "Strg+G")
+    GUI_MENU_SET_CHECKED(miGesetzt, FALSE)
+ELSE
+    miGesetzt = GUI_MENU_ITEM(mAnsicht, "Gesetzt anzeigen (braucht das Modul score)")
+    GUI_MENU_SET_ENABLED(miGesetzt, FALSE)
+END IF
 
 ' --- Fenster links: je Spur Name, Schluessel, Instrument --------------------------
 DIM winLinks AS GUI_WINDOW : winLinks = GUI_WINDOW("Spuren", 0, TOP_B, LINKS_B, SCREENHEIGHT() - TOP_B)
@@ -1883,6 +1917,65 @@ DIM dlgSchliessen AS GUI_WINDOW : dlgSchliessen = 0
 
 ' [Beenden] und das Kreuz fragen dasselbe -- bis 2026-09-19 beendete das
 ' Kreuz ohne Rueckfrage. Ein anderer offener Kasten geht vor.
+' --- Das Fenster "gesetzt" ------------------------------------------------------
+' Nach jeder Aenderung (ein neuer Stand in `staende`) bekommt es das Stueck
+' als eine Zeile JSON; es antwortet "bereit", dann je Stueck "gesetzt
+' <Takte> <Systeme>" oder "fehler <Text>".
+DIM gesetztFenster AS CHILD_WINDOW
+DIM gesetztOffen AS BOOLEAN : gesetztOffen = FALSE
+DIM gesetztBereit AS BOOLEAN : gesetztBereit = FALSE
+DIM gesetztGesendet AS STRING : gesetztGesendet = ""
+
+SUB gesetztSchalten(an AS BOOLEAN)
+    IF an AND NOT gesetztOffen THEN
+        DIM p AS STRING : p = gesetztProgramm$()
+        IF p = "" THEN
+            GUI_MENU_SET_CHECKED(miGesetzt, FALSE)
+            RETURN
+        END IF
+        gesetztFenster = WINDOW_OPEN(p)
+        gesetztOffen = TRUE : gesetztBereit = FALSE : gesetztGesendet = ""
+        protokoll("gesetzt an")
+    ELSEIF NOT an AND gesetztOffen THEN
+        WINDOW_CLOSE(gesetztFenster)
+        gesetztOffen = FALSE
+        protokoll("gesetzt aus")
+    END IF
+END SUB
+
+SUB gesetztPflegen()
+    IF NOT gesetztOffen THEN RETURN
+    DIM post AS STRING : post = WINDOW_RECV$(gesetztFenster)
+    WHILE post <> ""
+        IF post = "bereit" THEN
+            gesetztBereit = TRUE
+        ELSEIF LEFT$(post, 8) = "gesetzt " THEN
+            DIM z AS ARRAY OF STRING : z = SPLIT$(MID$(post, 8), " ")
+            GUI_SET_TEXT(lblStatus, "Gesetzt: " + z[0] + " Takte, " + z[1] + " Systeme.")
+            protokoll(post)
+        ELSEIF LEFT$(post, 7) = "fehler " THEN
+            GUI_SET_TEXT(lblStatus, "Nicht gesetzt: " + MID$(post, 7))
+            protokoll(post)
+        END IF
+        post = WINDOW_RECV$(gesetztFenster)
+    WEND
+    ' Das Fenster ist zu (sein Kreuz) oder kam nie hoch.
+    IF NOT WINDOW_ALIVE(gesetztFenster) THEN
+        IF NOT gesetztBereit THEN GUI_SET_TEXT(lblStatus, "Das Fenster 'gesetzt' liess sich nicht starten.")
+        WINDOW_CLOSE(gesetztFenster)
+        gesetztOffen = FALSE
+        GUI_MENU_SET_CHECKED(miGesetzt, FALSE)
+        protokoll("gesetzt zu")
+        RETURN
+    END IF
+    IF standPos < 0 THEN RETURN
+    IF staende[standPos] <> gesetztGesendet THEN
+        gesetztGesendet = staende[standPos]
+        WINDOW_SEND(gesetztFenster, "titel " + IIF(pfad = "", "Neues Stück", BASENAME(pfad)))
+        WINDOW_SEND(gesetztFenster, "stueck " + gesetztGesendet)
+    END IF
+END SUB
+
 SUB endeAnfragen()
     IF dlgSchliessen <> 0 OR GUI_MODAL() THEN RETURN
     IF geaendert THEN dlgSchliessen = GUI_DIALOG("Beenden", "Das Stueck ist nicht gesichert.", "Sichern|Verwerfen|Abbrechen") ELSE beenden = TRUE
@@ -2037,6 +2130,8 @@ WHILE NOT beenden
     IF GUI_CLICKED(miZoomPlus) THEN zoomVonHand = TRUE : zoomSetzen(zoom + 0.1)
     IF GUI_CLICKED(miZoomMinus) THEN zoomVonHand = TRUE : zoomSetzen(zoom - 0.1)
     IF GUI_CLICKED(miZoom100) THEN zoomVonHand = TRUE : zoomSetzen(1.0)
+    IF GUI_CLICKED(miGesetzt) THEN gesetztSchalten(GUI_MENU_CHECKED(miGesetzt))
+    gesetztPflegen()
     DIM rad AS INTEGER : rad = MOUSEWHEEL()
     IF rad <> 0 AND imBlatt(MOUSEX(), MOUSEY()) THEN
         IF KEYPRESSED(KEY_LCTRL) OR KEYPRESSED(KEY_RCTRL) THEN
@@ -2085,5 +2180,6 @@ WEND
 
 IF spielt THEN stopp()
 IF trackerProzess >= 0 THEN PROCESS_CLOSE(trackerProzess)
+IF gesetztOffen THEN WINDOW_CLOSE(gesetztFenster)
 protokoll("noten " + STR$(notenGesamt()))
 protokoll("ende")

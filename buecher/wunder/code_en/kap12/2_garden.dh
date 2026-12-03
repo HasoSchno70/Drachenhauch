@@ -1,0 +1,111 @@
+' Chapter 12 -- a garden from blueprints. Every plant is a word of
+' characters that rules rewrite generation after generation; a
+' turtle draws it. Every second the garden grows a little.
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST GROUND = 470
+
+STRUCT Plant
+    DIM initial AS STRING
+    DIM rules AS MAP OF STRING
+    DIM angle AS FLOAT
+    DIM size AS FLOAT
+    DIM x AS FLOAT
+    DIM maxDepth AS INTEGER
+    DIM colour AS INTEGER
+END STRUCT
+
+' Rewrite a word for `depth` generations: every character that has
+' a rule is replaced by it, the others stay as they are.
+FUNCTION expand(word AS STRING, rules AS MAP OF STRING, _
+                   depth AS INTEGER) AS STRING
+    IF depth = 0 THEN RETURN word
+    DIM fresh AS STRING : fresh = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(word) - 1
+        DIM z AS STRING : z = MID$(word, i, 1)
+        fresh = fresh + IIF(MAP_HAS(rules, z), rules[z], z)
+    NEXT
+    RETURN expand(fresh, rules, depth - 1)
+END FUNCTION
+
+' The turtle: F draws a step, + and - turn, [ remembers
+' place and direction, ] returns there. Other characters do
+' nothing.
+SUB draw(p AS Plant, word AS STRING, advance AS FLOAT)
+    DIM x AS FLOAT : x = p.x
+    DIM y AS FLOAT : y = GROUND
+    DIM w AS FLOAT : w = 0
+    DIM mx AS ARRAY OF FLOAT
+    DIM my AS ARRAY OF FLOAT
+    DIM mw AS ARRAY OF FLOAT
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(word) - 1
+        SELECT CASE MID$(word, i, 1)
+            CASE "F"
+                DIM nx AS FLOAT : nx = x + SIN(RAD(w)) * advance
+                DIM ny AS FLOAT : ny = y - COS(RAD(w)) * advance
+                LINE(x, y, nx, ny, p.colour)
+                x = nx : y = ny
+            CASE "+" : w = w + p.angle
+            CASE "-" : w = w - p.angle
+            CASE "["
+                ARRAY_PUSH(mx, x)
+                ARRAY_PUSH(my, y)
+                ARRAY_PUSH(mw, w)
+            CASE "]"
+                x = ARRAY_POP(mx)
+                y = ARRAY_POP(my)
+                w = ARRAY_POP(mw)
+        END SELECT
+    NEXT
+END SUB
+
+DIM garden AS ARRAY OF Plant
+SUB sow(initial AS STRING, rules AS MAP OF STRING, _
+             angle AS FLOAT, size AS FLOAT, x AS FLOAT, _
+             maxDepth AS INTEGER, colour AS INTEGER)
+    DIM p AS Plant
+    p.initial = initial : p.rules = rules : p.angle = angle
+    p.size = size : p.x = x
+    p.maxDepth = maxDepth : p.colour = colour
+    ARRAY_PUSH(garden, p)
+END SUB
+
+sow("X", {"X": "F+[[X]-X]-F[-FX]+X", "F": "FF"}, 25, 147, 195, 6, _
+         RGB(60, 140, 60))
+sow("F", {"F": "FF+[+F-F-F]-[-F+F+F]"}, 22.5, 106, 380, 4, _
+         RGB(40, 110, 70))
+sow("X", {"X": "F[+X][-X]FX", "F": "FF"}, 25.7, 188, 650, 6, _
+         RGB(120, 90, 50))
+
+' Draw the whole garden at generation `g` into a picture -- only when
+' something changes, not in every frame.
+SUB drawGarden(picture AS INTEGER, g AS INTEGER)
+    RENDERTARGET_BEGIN(picture)
+    CLS(RGB(220, 235, 245))
+    BOX(0, GROUND, WIDTH, HEIGHT, RGB(120, 95, 70))
+    FOR EACH p IN garden
+        DIM t AS INTEGER : t = MIN(g, p.maxDepth)
+        ' F becomes FF every generation: so that the plant does not
+        ' grow twice as big, the step is halved.
+        draw(p, expand(p.initial, p.rules, t), p.size / 2 ^ t)
+    NEXT
+    RENDERTARGET_END()
+END SUB
+
+SCREEN(WIDTH, HEIGHT, "Garden")
+DIM picture AS INTEGER : picture = RENDERTARGET_NEW(WIDTH, HEIGHT, TRUE)
+DIM generation AS INTEGER : generation = 0
+drawGarden(picture, generation)
+DIM clock AS FLOAT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    clock = clock + DELTA()
+    IF clock >= 1.0 AND generation < 6 THEN
+        generation = generation + 1
+        drawGarden(picture, generation)
+        clock = 0
+    END IF
+    RENDERTARGET_DRAW(picture, 0, 0)
+    FLIP()
+WEND

@@ -1,0 +1,27 @@
+' Chapter 17, Step 1 -- the smallest painting program: paint with the
+' mouse button held down; the space bar wipes the sheet.
+CONST WIDTH = 800
+CONST HEIGHT = 500
+
+SCREEN(WIDTH, HEIGHT, "Painting")
+' The sheet: TRUE means it stays put from frame to frame.
+DIM sheet AS INTEGER : sheet = RENDERTARGET_NEW(WIDTH, HEIGHT, TRUE)
+
+' Where the mouse was in the last frame.
+DIM old_x AS FLOAT : old_x = MOUSE_X()
+DIM old_y AS FLOAT : old_y = MOUSE_Y()
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM x AS FLOAT : x = MOUSE_X()
+    DIM y AS FLOAT : y = MOUSE_Y()
+    IF KEY_HIT(KEY_SPACE) THEN RENDERTARGET_CLEAR(sheet, RGB(0, 0, 0))
+    IF MOUSE_DOWN(0) THEN
+        RENDERTARGET_BEGIN(sheet)
+        LINEW(old_x, old_y, x, y, 6, RGB(255, 200, 60))
+        RENDERTARGET_END()
+    END IF
+    old_x = x
+    old_y = y
+
+    RENDERTARGET_DRAW(sheet, 0, 0)
+    FLIP()
+WEND

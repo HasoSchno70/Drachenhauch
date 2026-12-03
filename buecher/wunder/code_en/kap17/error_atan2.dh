@@ -1,0 +1,10 @@
+' Chapter 17, what can go wrong: ATAN2 with its arguments swapped.
+CONST CENTRE_X = 400
+CONST CENTRE_Y = 250
+DIM x AS INTEGER : x = 600
+DIM y AS INTEGER : y = 250
+DIM w AS FLOAT : w = ATAN2(x - CENTRE_X, y - CENTRE_Y)
+DIM r AS FLOAT : r = HYPOT(x - CENTRE_X, y - CENTRE_Y)
+PRINT "Mouse at "; x; ", "; y
+PRINT "painted at "; ROUND(CENTRE_X + r * COS(w)); ", "; _
+      ROUND(CENTRE_Y + r * SIN(w))

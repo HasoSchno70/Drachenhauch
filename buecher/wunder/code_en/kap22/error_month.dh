@@ -1,0 +1,8 @@
+' Chapter 22, what can go wrong: a month that does not exist in that
+' form.
+DIM dates AS ARRAY OF STRING
+dates = ["2025-07-01", "2025-07-02", "2025-08-01"]
+DIM high AS ARRAY OF FLOAT : high = [24.1, 26.3, 22.0]
+DIM july AS ARRAY OF FLOAT
+july = [high[i] FOR i IN RANGE(3) WHERE LEFT$(dates[i], 7) = "2025-7"]
+PRINT ARRAY_AVG(july)

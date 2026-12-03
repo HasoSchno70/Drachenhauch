@@ -1,0 +1,25 @@
+' Chapter 24, Why like this? -- what a camera is: a matrix that moves
+' and turns every point of the world so that the camera stands at the
+' origin and looks towards -Z. Three points, seen from two cameras.
+IMPORT "m3d"
+DIM top AS VEC3 : top = VEC3_NEW(0, 1, 0)
+
+FUNCTION show$(v AS VEC3) AS STRING
+    RETURN f"({VEC3_X(v):.1f}, {VEC3_Y(v):.1f}, {VEC3_Z(v):.1f})"
+END FUNCTION
+
+' What the camera at eye, looking at the origin, sees of three points:
+' x to the right, y up, z towards it (in front of it z is negative).
+SUB from(eye AS VEC3)
+    DIM view AS MAT4 : view = MAT4_LOOKAT(eye, VEC3_ZERO(), top)
+    PRINT "Camera at "; show$(eye)
+    DIM points AS ARRAY OF VEC3
+    points = [VEC3_NEW(0, 0, 0), VEC3_NEW(3, 0, 0), VEC3_NEW(0, 2, 0)]
+    DIM p AS VEC3
+    FOR EACH p IN points
+        PRINT "  "; show$(p); " -> "; show$(VEC3_TRANSFORM(p, view))
+    NEXT
+END SUB
+
+from(VEC3_NEW(0, 0, 10))
+from(VEC3_NEW(10, 0, 0))

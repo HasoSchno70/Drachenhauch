@@ -657,6 +657,7 @@ die geschriebene PDF im Betrachter, die Tabelle in der Tabellenkalkulation.
 Das Gegenstück zu `OPENURL`, das absichtlich nur `http://` und `https://`
 darf. Begrenzt auf Dokument- und Bildendungen (pdf, png, jpg, txt, csv,
 json, xml, html, xlsx, docx, …): `.exe` und Co. sind ein Fehler, kein Start.
+Ein **Ordner** geht in der Dateiverwaltung auf (Explorer, Finder).
 Für Programme gibt es `SHELL`, mit Absicht getrennt.
 
 ## Ein zweites Fenster: `WINDOW_OPEN`
@@ -1184,7 +1185,7 @@ geklappt hat.
 | `DIR_CURRENT$()` → STRING | aktuelles Arbeitsverzeichnis — bisher `CWD$` |
 | `DIR_CHANGE(path$)` | Arbeitsverzeichnis wechseln — bisher `CHDIR` |
 | `SYSTEM_EXE_PATH$()` → STRING | Pfad der laufenden Programmdatei — bisher `EXEPATH$` |
-| `MODULE_AVAILABLE(module$)` → BOOLEAN | ist das Modul in dieser Laufzeit dabei? (Hardware-Module fehlen ohne `--hardware`, in `dhrt-mini` auch Grafik, Netz und Datenbank). Fehlt nur ein Teil, gilt: `sprite`, `particles`, `chart` und `m3d` sagen ohne Grafik TRUE (sie rechnen, zeichnen nicht), `midi` ohne das Feature FALSE (Dateien und Noten gehen trotzdem) -- die Warnung beim IMPORT nennt den fehlenden Teil |
+| `MODULE_AVAILABLE(module$)` → BOOLEAN | ist das Modul in dieser Laufzeit dabei? (Hardware-Module fehlen ohne `--hardware`, in `dhrt-mini` auch Grafik, Netz und Datenbank). Fehlt nur ein Teil, gilt: `sprite`, `particles`, `chart` und `m3d` sagen ohne Grafik TRUE (sie rechnen, zeichnen nicht), `midi` ohne das Feature FALSE (Dateien und Noten gehen trotzdem) -- die Warnung beim IMPORT nennt den fehlenden Teil. Ein eigenes Modul: TRUE, wenn es geladen ist oder `IMPORT` es vom Programmordner aus fände -- so fragt ein Programm, bevor es ein anderes startet, das das Modul importiert |
 | `MODULE_EVENT_NEXT(module$)` → BOOLEAN | holt das nächste Ereignis eines [eigenen Moduls](eigene-module.md) (FALSE: keins da); danach lesen `MODULE_EVENT_KIND$` und `MODULE_EVENT_DATA$` es. Ist die Warteschlange (10 000) übergelaufen, kommt zuerst `lost` mit der Zahl |
 | `MODULE_EVENT_KIND$()` → STRING | die Art des zuletzt geholten Ereignisses (`tick`, `lost` ...) |
 | `MODULE_EVENT_DATA$()` → STRING | die Daten des zuletzt geholten Ereignisses |

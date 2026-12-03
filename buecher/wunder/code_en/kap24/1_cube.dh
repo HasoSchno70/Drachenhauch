@@ -1,0 +1,19 @@
+' Chapter 24, Step 1 -- the first cube: a camera that circles the
+' origin, a grid on the floor, a cube and a sphere.
+IMPORT "g3d"
+SCREEN(800, 500, "The first cube")
+
+DIM t AS FLOAT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    t = t + DELTA() * 0.5
+    CLS(RGB(20, 22, 32))
+    ' Where the camera stands, where it looks, how wide it sees
+    ' (degrees).
+    CAMERA3D(COS(t) * 8, 4, SIN(t) * 8, 0, 0.5, 0, 45)
+    GRID3D(20, 1)
+    CUBE(0, 0.5, 0, 1, 1, 1, RGB(230, 90, 110))
+    SPHERE(2, 0.5, 0, 0.5, RGB(60, 160, 255))
+    CUBE_WIRES(-2, 1, 0, 1, 2, 1, RGB(255, 220, 120))
+    TEXT(12, 12, "2D always lies on top", RGBA(255, 255, 255, 160))
+    FLIP()
+WEND

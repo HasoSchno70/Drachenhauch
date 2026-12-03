@@ -1,0 +1,5 @@
+{
+  "name": "gtk4",
+  "dhrt": ">= 2026.58",
+  "beilagen": ["gtk4"]
+}

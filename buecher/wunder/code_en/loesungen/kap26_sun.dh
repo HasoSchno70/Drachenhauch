@@ -1,0 +1,49 @@
+' Solution to Chapter 26, Invent: the solar system from Chapter 24 as a
+' scene, included as the namespace sun. What it switches on -- a
+' point light in the sun -- it switches off again as it leaves.
+IMPORT "g3d"
+IMPORT "m3d"
+
+DIM globe AS INTEGER
+DIM star AS INTEGER
+DIM light AS INTEGER
+
+SUB prepare()
+    globe = MESH_SPHERE(1, 24, 32)
+    star = MESH_SPHERE(1.4, 32, 48)
+END SUB
+
+' At the start of the scene: the light in the middle.
+SUB begin()
+    LIGHT_ENABLE()
+    LIGHT_AMBIENT(RGB(60, 70, 110), 0.08)
+    light = LIGHT_POINT(0, 0, 0, RGB(255, 240, 220))
+    MODEL_LIT(globe)
+    MODEL_EMISSIVE(star, RGB(255, 200, 90), 1.0)
+END SUB
+
+SUB draw(t AS FLOAT)
+    CLS(RGB(4, 5, 14))
+    CAMERA3D(0, 9, 16, 0, 0, 0, 45)
+    CIRCLE3D(0, 0, 0, 6, RGBA(255, 255, 255, 40))
+    CIRCLE3D(0, 0, 0, 10, RGBA(255, 255, 255, 40))
+    MODEL(star, 0, 0, 0, 1.0, RGB(255, 210, 120))
+    DIM track AS MAT4
+    track = MAT4_MUL(MAT4_ROTATE_Y(t * 0.5), MAT4_TRANSLATE(6, 0, 0))
+    MODEL_MATRIX(globe, MAT4_MUL(track, MAT4_SCALE(0.5, 0.5, 0.5)), _
+                 RGB(70, 130, 230))
+    DIM moon AS MAT4
+    moon = MAT4_MUL(track, MAT4_MUL(MAT4_ROTATE_Y(t * 2), _
+                    MAT4_MUL(MAT4_TRANSLATE(1.2, 0, 0), _
+                             MAT4_SCALE(0.15, 0.15, 0.15))))
+    MODEL_MATRIX(globe, moon, RGB(200, 200, 200))
+    DIM mars AS MAT4
+    mars = MAT4_MUL(MAT4_ROTATE_Y(t * 0.27), _
+                    MAT4_MUL(MAT4_TRANSLATE(10, 0, 0), _
+                             MAT4_SCALE(0.35, 0.35, 0.35)))
+    MODEL_MATRIX(globe, mars, RGB(210, 100, 60))
+END SUB
+
+SUB shutdown()
+    LIGHT_SET_ENABLED(light, FALSE)
+END SUB

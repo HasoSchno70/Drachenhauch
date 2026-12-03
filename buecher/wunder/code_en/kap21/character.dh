@@ -1,0 +1,125 @@
+' Chapter 21 -- the stage: characters that walk and talk, and the
+' clearing they stand in. 1_state_machine.dh and 2_scene.dh include this
+' file; the only thing that sets them apart is the sequence.
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST GROUND = 410
+
+CLASS Character
+    DIM kind AS STRING
+    DIM x AS FLOAT
+    DIM target AS FLOAT
+    DIM speed AS FLOAT
+    DIM size AS FLOAT
+    DIM colour AS INTEGER
+    ' 1 looks to the right, -1 to the left.
+    DIM facing AS INTEGER
+    ' What is in the speech bubble; empty means no bubble.
+    DIM text AS STRING
+    ' Runs while walking, so the character hops as it goes.
+    DIM clock AS FLOAT
+
+    SUB Init(pkind AS STRING, px AS FLOAT, psize AS FLOAT, _
+             pcolour AS INTEGER, pspeed AS FLOAT)
+        kind = pkind
+        x = px
+        target = px
+        size = psize
+        colour = pcolour
+        speed = pspeed
+        facing = 1
+    END SUB
+
+    SUB go_to(px AS FLOAT)
+        target = px
+        facing = IIF(target < x, -1, 1)
+    END SUB
+
+    FUNCTION walking() AS BOOLEAN
+        RETURN ABS(target - x) > 0.5
+    END FUNCTION
+
+    SUB advance(dt AS FLOAT)
+        IF walking() THEN
+            x = x + SGN(target - x) * MIN(speed * dt, ABS(target - x))
+            clock = clock + dt
+        END IF
+    END SUB
+
+    SUB draw()
+        DIM hop AS FLOAT : hop = 0
+        IF walking() THEN hop = ABS(SIN(clock * 9)) * size * 0.25
+        DIM my AS FLOAT : my = GROUND - size * 0.8 - hop
+        IF kind = "hedgehog" THEN
+            ' Spines: a ring of triangles behind the body.
+            DIM k AS INTEGER
+            FOR k = 0 TO 10
+                DIM w AS FLOAT : w = PI + k / 10 * PI
+                TRIANGLE(x + COS(w - 0.15) * size * 0.9, _
+                         my + SIN(w - 0.15) * size * 0.7, _
+                         x + COS(w + 0.15) * size * 0.9, _
+                         my + SIN(w + 0.15) * size * 0.7, _
+                         x + COS(w) * size * 1.4, _
+                         my + SIN(w) * size * 1.1, RGB(70, 50, 40))
+            NEXT
+        ELSE
+            ' The dragon: a tail at the back and spikes on top.
+            DIM hx AS FLOAT : hx = x - facing * size * 0.6
+            DIM sx AS FLOAT : sx = x - facing * size * 1.8
+            TRIANGLE(hx, my, hx, my + size * 0.5, _
+                     sx, my + size * 0.5, colour)
+            DIM z AS INTEGER
+            FOR z = -1 TO 1
+                DIM zx AS FLOAT : zx = x + z * size * 0.35
+                TRIANGLE(zx - 8, my - size * 0.7, zx + 8, _
+                         my - size * 0.7, zx, my - size * 1.1, _
+                         RGB(240, 170, 60))
+            NEXT
+        END IF
+        ELLIPSE(x - size, my - size * 0.8, x + size, _
+                my + size * 0.8, colour)
+        ' An eye on the side it is looking towards.
+        DIM ax AS FLOAT : ax = x + facing * size * 0.45
+        CIRCLE(ax, my - size * 0.2, size * 0.2, _
+               RGB(255, 255, 255))
+        CIRCLE(ax + facing * 3, my - size * 0.2, size * 0.1, _
+               RGB(20, 20, 30))
+        IF text <> "" THEN bubble(my - size - 30)
+    END SUB
+
+    ' The speech bubble: as wide as the text, with a point towards the
+    ' character.
+    SUB bubble(bottom AS FLOAT)
+        TEXT_SIZE(20)
+        DIM b AS FLOAT : b = TEXT_WIDTH(text) + 28
+        DIM left_x AS FLOAT
+        left_x = CLAMP(x - b / 2, 10, WIDTH - b - 10)
+        TRIANGLE(x - 10, bottom, x + 10, bottom, x, bottom + 18, _
+                 RGB(250, 248, 240))
+        BOX_ROUND(left_x, bottom - 44, left_x + b, bottom, 12, _
+                  RGB(250, 248, 240))
+        TEXT(left_x + 14, bottom - 33, text, RGB(30, 30, 40))
+    END SUB
+END CLASS
+
+' Make someone say something. The return value is how long it takes
+' to read: one second plus a little per letter.
+FUNCTION say(who AS Character, what AS STRING) AS FLOAT
+    who.text = what
+    RETURN 1 + LEN(what) * 0.06
+END FUNCTION
+
+' The clearing at night: sky, moon, trees, meadow.
+SUB clearing()
+    CLS(RGB(14, 18, 40))
+    CIRCLE(660, 90, 36, RGB(250, 246, 220))
+    CIRCLE(675, 80, 36, RGB(14, 18, 40))
+    DIM b AS INTEGER
+    FOR b = 0 TO 7
+        DIM bx AS FLOAT : bx = 40 + b * 105 + (b MOD 3) * 20
+        DIM bh AS FLOAT : bh = 150 + (b * 37) MOD 90
+        TRIANGLE(bx - 45, GROUND + 5, bx + 45, GROUND + 5, _
+                 bx, GROUND - bh, RGB(18, 40, 36))
+    NEXT
+    BOX(0, GROUND, WIDTH, HEIGHT, RGB(30, 56, 40))
+END SUB

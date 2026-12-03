@@ -1,0 +1,7 @@
+' A branch that has forgotten when to stop.
+SUB branch(length AS FLOAT, depth AS INTEGER)
+    branch(length * 0.72, depth - 1)
+    branch(length * 0.72, depth - 1)
+END SUB
+branch(110, 9)
+PRINT "done"

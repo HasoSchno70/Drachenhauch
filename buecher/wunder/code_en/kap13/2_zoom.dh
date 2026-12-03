@@ -1,0 +1,102 @@
+' Chapter 13 -- zooming into the Mandelbrot set. Left mouse button:
+' zoom in twofold where the mouse is; right button: back out again.
+' R: start over. 1, 2, 3: three destinations.
+CONST WIDTH = 800
+CONST HEIGHT = 500
+
+' The section: its centre and how wide it is.
+DIM centreX AS FLOAT
+DIM centreY AS FLOAT
+DIM extent AS FLOAT
+DIM limit AS INTEGER
+DIM duration AS FLOAT
+
+' How far z gets before it runs away -- as a decimal number, so that the
+' colours blend into each other without bands. -1: never, c belongs
+' to the set.
+FUNCTION escape(cx AS FLOAT, cy AS FLOAT, till AS INTEGER) AS FLOAT
+    DIM x AS FLOAT : x = 0
+    DIM y AS FLOAT : y = 0
+    DIM n AS INTEGER : n = 0
+    DO WHILE n < till
+        DIM xx AS FLOAT : xx = x * x
+        DIM yy AS FLOAT : yy = y * y
+        IF xx + yy > 256 THEN
+            ' How far beyond the limit z already was: the fraction.
+            RETURN n + 1 - LOG(LOG(SQR(xx + yy))) / LOG(2)
+        END IF
+        y = 2 * x * y + cy
+        x = xx - yy + cx
+        n = n + 1
+    LOOP
+    RETURN -1
+END FUNCTION
+
+' The same colours as in step 1, only without bands: v is a
+' decimal number, and the hue grows smoothly with it.
+FUNCTION colour(v AS FLOAT) AS INTEGER
+    IF v < 0 THEN RETURN RGB(0, 0, 0)
+    RETURN HSV(220 + v * 8, 0.75, MIN(1.0, v / 12))
+END FUNCTION
+
+SUB compute(picture AS INTEGER)
+    DIM start AS FLOAT : start = TIMER()
+    ' The deeper in, the more steps the edge needs.
+    limit = 100 + INT(60 * LOG(3.2 / extent) / LOG(2))
+    DIM high AS FLOAT : high = extent * HEIGHT / WIDTH
+    RENDERTARGET_BEGIN(picture)
+    DIM px AS INTEGER
+    DIM py AS INTEGER
+    FOR py = 0 TO HEIGHT - 1
+        DIM cy AS FLOAT : cy = centreY - high / 2 + py * high / HEIGHT
+        FOR px = 0 TO WIDTH - 1
+            DIM cx AS FLOAT
+            cx = centreX - extent / 2 + px * extent / WIDTH
+            PLOT(px, py, colour(escape(cx, cy, limit)))
+        NEXT
+    NEXT
+    RENDERTARGET_END()
+    duration = TIMER() - start
+END SUB
+
+SUB fromStart()
+    centreX = -0.6 : centreY = 0 : extent = 3.2
+END SUB
+
+' Three destinations: Seahorse Valley, Elephant Valley and a
+' small copy of the whole set, magnified a good trillion times.
+SUB tour(num AS INTEGER)
+    SELECT CASE num
+        CASE 1 : centreX = -0.7453 : centreY = 0.1127 : extent = 0.01
+        CASE 2 : centreX = 0.285 : centreY = 0.011 : extent = 0.012
+        CASE 3
+            centreX = -0.743643887037151 : centreY = 0.13182590420533
+            extent = 3.2 / 2 ^ 40
+    END SELECT
+END SUB
+
+SCREEN(WIDTH, HEIGHT, "Mandelbrot zoom")
+DIM picture AS INTEGER : picture = RENDERTARGET_NEW(WIDTH, HEIGHT, TRUE)
+fromStart()
+compute(picture)
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM fresh AS BOOLEAN : fresh = FALSE
+    IF MOUSE_HIT(0) OR MOUSE_HIT(1) THEN
+        ' The point under the mouse becomes the new centre.
+        centreX = centreX - extent / 2 + MOUSE_X() * extent / WIDTH
+        centreY = centreY - extent * HEIGHT / WIDTH / 2 _
+               + MOUSE_Y() * extent / WIDTH
+        extent = IIF(MOUSE_HIT(0), extent / 2, extent * 2)
+        fresh = TRUE
+    END IF
+    IF KEY_HIT(KEY_R) THEN fromStart() : fresh = TRUE
+    IF KEY_HIT(KEY_1) THEN tour(1) : fresh = TRUE
+    IF KEY_HIT(KEY_2) THEN tour(2) : fresh = TRUE
+    IF KEY_HIT(KEY_3) THEN tour(3) : fresh = TRUE
+    IF fresh THEN compute(picture)
+    RENDERTARGET_DRAW(picture, 0, 0)
+    TEXT(10, 10, STR$(ROUND(3.2 / extent)) + "x, " _
+         + STR$(limit) + " steps, " _
+         + STR$(ROUND(duration * 1000)) + " ms", RGB(255, 255, 255))
+    FLIP()
+WEND

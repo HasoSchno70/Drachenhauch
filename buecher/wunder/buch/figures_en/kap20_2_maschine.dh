@@ -1,0 +1,3 @@
+' Bild fuer Kapitel 20: die Partikelmaschine mit fester Saat (siehe .txt).
+RANDOMIZE(20)
+IMPORT "../../code_en/kap20/2_machine.dh"

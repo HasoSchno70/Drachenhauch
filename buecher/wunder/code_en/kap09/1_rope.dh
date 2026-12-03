@@ -1,0 +1,119 @@
+' Chapter 9, Step 1 -- a rope of 20 points, held at the top.
+' Grab a point with the mouse, pull and let go.
+IMPORT "vec2"
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST POINTS = 20
+CONST LINK = 15.0
+CONST GRAVITY = 900.0
+CONST TICK = 1.0 / 60
+' How often per step all the links are pulled back into shape.
+CONST PASSES = 20
+
+' Each point: where it is, where it was one step before, and whether
+' it is held.
+DIM pos AS ARRAY OF VEC2
+DIM old AS ARRAY OF VEC2
+DIM fixed AS ARRAY OF BOOLEAN
+
+DIM i AS INTEGER
+FOR i = 0 TO POINTS - 1
+    ' Laid out horizontally -- so the rope falls down at the start.
+    DIM p AS VEC2 : p = VEC2_NEW(400 + i * LINK, 80)
+    ARRAY_PUSH(pos, p)
+    ARRAY_PUSH(old, p)
+    ARRAY_PUSH(fixed, i = 0)
+NEXT
+
+' The point the mouse is holding (-1: none).
+DIM grabbed AS INTEGER : grabbed = -1
+
+' Is something holding point k -- a nail or the mouse?
+FUNCTION holds(k AS INTEGER) AS BOOLEAN
+    RETURN fixed[k] OR k = grabbed
+END FUNCTION
+
+' Verlet: the velocity is not stored anywhere -- it lies in the
+' difference between now and before.
+SUB fly()
+    DIM g AS VEC2 : g = VEC2_NEW(0, GRAVITY * TICK * TICK)
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(pos) - 1
+        IF NOT holds(k) THEN
+            DIM before AS VEC2 : before = pos[k]
+            pos[k] = pos[k] + (pos[k] - old[k]) * 0.995 + g
+            old[k] = before
+        END IF
+    NEXT
+END SUB
+
+' Bring two points back to distance LINK. Each one goes half
+' the way; if one is fixed, the other goes all of it.
+SUB pull(a AS INTEGER, b AS INTEGER)
+    DIM d AS VEC2 : d = pos[b] - pos[a]
+    DIM l AS FLOAT : l = VEC2_LENGTH(d)
+    IF l = 0 THEN RETURN
+    DIM excess AS VEC2 : excess = d * ((l - LINK) / l)
+    IF holds(a) THEN
+        pos[b] = pos[b] - excess
+    ELSEIF holds(b) THEN
+        pos[a] = pos[a] + excess
+    ELSE
+        pos[a] = pos[a] + excess / 2
+        pos[b] = pos[b] - excess / 2
+    END IF
+END SUB
+
+SUB advance()
+    fly()
+    DIM r AS INTEGER
+    DIM k AS INTEGER
+    FOR r = 1 TO PASSES
+        FOR k = 0 TO LEN(pos) - 2
+            pull(k, k + 1)
+        NEXT
+    NEXT
+END SUB
+
+' Which point lies closer than 20 to the mouse? -1: none.
+FUNCTION pointAt(m AS VEC2) AS INTEGER
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(pos) - 1
+        IF VEC2_DISTANCE(pos[k], m) < 20 THEN RETURN k
+    NEXT
+    RETURN -1
+END FUNCTION
+
+SUB draw()
+    CLS(RGB(20, 24, 36))
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(pos) - 2
+        LINEW(pos[k].x, pos[k].y, pos[k + 1].x, pos[k + 1].y, 3, _
+              RGB(210, 180, 120))
+    NEXT
+    FOR k = 0 TO LEN(pos) - 1
+        CIRCLE(pos[k].x, pos[k].y, IIF(fixed[k], 6, 3), RGB(240, 220, _
+            170))
+    NEXT
+    FLIP()
+END SUB
+
+SCREEN(WIDTH, HEIGHT, "Rope")
+DIM clock AS FLOAT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM mouse AS VEC2 : mouse = VEC2_NEW(MOUSE_X(), MOUSE_Y())
+    IF MOUSE_HIT(0) THEN grabbed = pointAt(mouse)
+    IF MOUSE_RELEASED(0) THEN grabbed = -1
+    clock = MIN(clock + DELTA(), 0.1)
+    WHILE clock >= TICK
+        IF grabbed >= 0 THEN
+            ' The grabbed point goes to where the mouse is; its
+            ' "before" is kept -- so it flies on when you let go.
+            old[grabbed] = pos[grabbed]
+            pos[grabbed] = mouse
+        END IF
+        advance()
+        clock = clock - TICK
+    WEND
+    draw()
+WEND

@@ -997,7 +997,8 @@ SMTP_SEND: der Server nimmt die Nachricht nicht an: {} {}	SMTP_SEND: the server 
 SMTP_SEND: der Server bietet gar keine Anmeldung an. Entweder braucht er keine (dann SMTP_LOGIN weglassen), oder es fehlt die Verschluesselung -- viele Server nennen AUTH erst nach STARTTLS	SMTP_SEND: the server offers no login at all. Either it needs none (then leave out SMTP_LOGIN), or the encryption is missing -- many servers only announce AUTH after STARTTLS
 SMTP_SEND: der Server bietet nur {} an; unterstuetzt werden PLAIN und LOGIN	SMTP_SEND: the server only offers {}; PLAIN and LOGIN are supported
 # ---------------------------------------------------------------- Drucken, PDF, Geld, GIF
-OPENDOC: '{}' gibt es nicht (oder ist keine Datei)	OPENDOC: '{}' does not exist (or is not a file)
+OPENDOC: '{}' gibt es nicht	OPENDOC: '{}' does not exist
+OPENDOC: '{}' ist ein Programm. Fuer Programme gibt es SHELL, mit Absicht getrennt.	OPENDOC: '{}' is a program. For programs there is SHELL, separate on purpose.
 OPENDOC: '.{}' wird nicht geoeffnet -- erlaubt sind Dokumente und Bilder ({}). Fuer Programme gibt es SHELL, mit Absicht getrennt.	OPENDOC: '.{}' is not opened -- documents and images are allowed ({}). For programs there is SHELL, separate on purpose.
 OPENDOC: Windows konnte '{}' nicht oeffnen (Code {})	OPENDOC: Windows could not open '{}' (code {})
 PDF_PRINT: Kopien 1..99, nicht {}	PDF_PRINT: copies 1..99, not {}
@@ -2399,6 +2400,10 @@ IMPORT "{}" AS ...: ein eigenes Modul hat keinen Namensraum -- seine Befehle beg
 {}: das Modul gibt ein Handle der Art {} zurueck, es hat {} Arten	{}: the module returns a handle of kind {}, it has {} kinds
 {}: das Modul fragt nach der Art {}, es hat {} Arten	{}: the module asks for kind {}, it has {} kinds
 {}: das Modul meldet Fehler {} ohne Text	{}: the module reports error {} without text
+{}: das Modul benutzt den Aufruf eines anderen Befehls, waehrend {} laeuft -- es darf nur den innersten benutzen	{}: the module uses the call of another command while {} is running -- it may only use the innermost one
+{}: das Modul uebergibt ein Handle der Art {}, es hat {} Arten	{}: the module passes a handle of kind {}, it has {} kinds
+{}: ruft eine Funktion des Programms, hat aber keinen Parameter AS FUNCREF und steht nicht in ruft_code! des Moduls	{}: calls a function of the program, but has no parameter AS FUNCREF and is not listed in the module's ruft_code!
+{}: das Modul ruft die gehaltene Funktion {}, die es nicht (mehr) gibt	{}: the module calls the held function {}, which does not exist (any more)
 das Programm braucht das Modul '{}', aber {} liegt weder neben der Laufzeit noch im Arbeitsordner	the program needs the module '{}', but {} is neither next to the runtime nor in the working folder
 das Modul '{}' ist schon aus {} geladen, nicht noch einmal aus {}	the module '{}' is already loaded from {}, not again from {}
 {}: laesst sich nicht laden ({})	{}: cannot be loaded ({})
@@ -2415,6 +2420,12 @@ das Modul '{}' ist schon aus {} geladen, nicht noch einmal aus {}	the module '{}
 {}: die Signatur von {} ('{}') -- erwartet {}(a, b [, c]) mit Namen	{}: the signature of {} ('{}') -- expected {}(a, b [, c]) with names
 Modul "{}" mitkopiert: {}	Module "{}" copied along: {}
 Warnung: Modul "{}" nicht kopiert: {}	Warning: module "{}" not copied: {}
+Hinweis: Beilage "{}" des Moduls "{}" liegt nicht beim Modul -- der Zielrechner muss sie selbst haben	Note: supplement "{}" of module "{}" is not with the module -- the target computer must have it itself
+Beilage "{}" des Moduls "{}" mitkopiert	Supplement "{}" of module "{}" copied along
+Warnung: Beilage "{}" des Moduls "{}" nicht kopiert: {}	Warning: supplement "{}" of module "{}" not copied: {}
+Warnung: Beilagen des Moduls "{}": {}	Warning: supplements of module "{}": {}
+{}: "beilagen" ist keine Liste von Namen	{}: "beilagen" is not a list of names
+{}: die Beilage "{}" ist kein Weg nach unten (absoluter Pfad oder ..)	{}: the supplement "{}" is not a path downwards (absolute path or ..)
 # ---------------------------------------------------------------- dhrt modul (2026-11-29)
 '{}' taugt nicht als Modulname -- klein, Buchstaben, Ziffern und _, vorn ein Buchstabe	'{}' is not usable as a module name -- lower case, letters, digits and _, a letter first
 '{}' ist ein eingebautes Modul -- IMPORT "{}" naehme immer das	'{}' is a built-in module -- IMPORT "{}" would always take that one

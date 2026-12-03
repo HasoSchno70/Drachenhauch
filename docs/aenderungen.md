@@ -7,6 +7,57 @@ sich ändern darf, sagt [Stabilität](stabilitaet.md).
 *Erzeugt mit `dhrt doku aenderungen` aus `docs/releases/`; Änderungen gehören
 in die Notizen, nicht hierher.*
 
+## 2026.58
+
+* **`OPENDOC` öffnet auch einen Ordner** (Explorer, Finder). Vorher war
+  das ein Fehler. Ein Ordner, der ein Programm ist (`.app`), bleibt einer.
+* **`MODULE_AVAILABLE` kennt eigene Module:** Die Antwort ist jetzt auch
+  dann TRUE, wenn `IMPORT` das Modul vom Programmordner aus fände, es aber
+  noch nicht geladen ist.
+* **Module `gtk` und `gtk4` brauchen diese Fassung.** Ein Widget hat jetzt
+  genau ein Handle: Zweimal `GTK_BUILDER_GET` mit derselben id liefert
+  dasselbe (`=` ist TRUE), und nach `GTK_FREE` ist auch das zweite
+  freigegeben. Wer bei 2026.57 bleibt, behält die GTK-Module von dort.
+* **Eigene Module:** Die Schnittstelle hat die Fassung 3; Module für 1 und
+  2 laden weiter. Wer ein Modul gegen die neue Crate `drachenhauch_modul`
+  baut und über `Wert` mit `match` ohne `_ =>` geht, ergänzt den Fall
+  `Wert::Handle`. Ein Befehl mit einem Parameter ohne Typ, der darüber
+  eine Funktion bekam und sie mit `rufe` rief, ist jetzt ein Fehler: Der
+  Parameter heißt `fn: FUNCREF`, oder der Befehl steht in `ruft_code!`.
+
+[Alle Notizen zu 2026.58](releases/release-2026.58.md)
+
+## 2026.57
+
+* **Ein Ereignis eines Moduls weckt `WINDOW_WAIT_EVENTS`:** Meldet ein
+  eigenes Modul aus seinem Faden ein Ereignis (`MODULE_EVENT_NEXT`), kehrt
+  ein wartendes `FLIP` jetzt gleich zurück, statt bis zur Frist zu warten.
+  Das zählt nicht als Eingabe: danach wartet `FLIP` gleich wieder, ohne
+  die kurze Zeit ohne Warten, die einer Eingabe folgt.
+* **`dhrt --export` nimmt die Beilagen eines Moduls mit:** Nennt die
+  `paket.json` eines Moduls unter `"beilagen"` Ordner oder Dateien (die
+  GTK-Laufzeit für `gtk` und `gtk4`), legt der Export sie neben die Exe.
+  Eine fehlende Beilage ist ein Hinweis, ein Pfad mit `..` oder ein
+  absoluter Pfad eine Warnung.
+
+[Alle Notizen zu 2026.57](releases/release-2026.57.md)
+
+## 2026.56
+
+* **Mindestfassung:** Nennt die `paket.json` eines Pakets
+  `"dhrt": ">= 2026.60"`, holt eine ältere Laufzeit es nicht mehr, und
+  `IMPORT` einer Datei aus dem Paket ist ein Fehler mit beiden Nummern. Ein
+  Paket ohne `"dhrt"` geht wie bisher.
+* **`IMPORT "name"`**, das weder eine Datei noch ein eingebautes Modul
+  trifft, sucht jetzt auch eine Bibliothek `name.dll` / `libname.so` /
+  `libname.dylib` (ein eigenes Modul), bevor es „Datei nicht gefunden“
+  meldet.
+* **`IMPORT "x"` nimmt nur eine Datei:** ein Ordner `x` neben dem Programm
+  brach bis 2026.55 mit „Zugriff verweigert“ ab -- jetzt gilt das
+  eingebaute bzw. eigene Modul.
+
+[Alle Notizen zu 2026.56](releases/release-2026.56.md)
+
 ## 2026.55
 
 **Zahlen**

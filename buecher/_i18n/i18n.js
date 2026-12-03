@@ -95,11 +95,16 @@ function uebersetzeWert(x, tr) {
 // Tabellen: Zellen sind Strings ODER {text, mono, bold, color, swatch}.
 // Uebersetzt wird nur `text` bzw. der nackte String -- eine Farbe wie
 // "FF8800" durch den Katalog zu schicken waere bestenfalls sinnlos.
-function uebersetzeTabelle(zeilen, tr) {
+function uebersetzeTabelle(zeilen, tr, code = (z) => z) {
   if (!Array.isArray(zeilen)) return zeilen;
   return zeilen.map((zeile) => Array.isArray(zeile)
     ? zeile.map((zelle) => {
         if (istText(zelle)) return tr(zelle);
+        // Keine Prosa (ein Name, ein Stueck Code): sie folgt dem Code.
+        if (typeof zelle === "string") return code(zelle);
+        if (zelle && typeof zelle === "object" && typeof zelle.text === "string" && !istText(zelle.text) && !zelle.roh) {
+          return { ...zelle, text: code(zelle.text) };
+        }
         // `roh`: steht schon in der Zielsprache (Anhang D holt die
         // Meldungen von dhrt selbst) -- nicht noch einmal durch den Katalog.
         if (zelle && typeof zelle === "object" && zelle.roh) return zelle;
@@ -118,10 +123,11 @@ function uebersetzeTabelle(zeilen, tr) {
 // Betonung sind darum immer Prosa -- auch " und " zwischen zwei Codestuecken
 // oder ein einzelnes Wort, das ausserhalb von pmix als Bezeichner gaelte.
 const hatBuchstaben = (x) => typeof x === "string" && /\p{L}/u.test(x);
-function uebersetzePmix(teile, tr) {
+function uebersetzePmix(teile, tr, code = (z) => z) {
   if (!Array.isArray(teile)) return teile;
   return teile.map((x) => {
     if (Array.isArray(x) && x[1] === false && hatBuchstaben(x[0])) return [tr(x[0]), false];
+    if (Array.isArray(x) && x[1] === true && typeof x[0] === "string") return [code(x[0]), ...x.slice(1)];
     return hatBuchstaben(x) ? tr(x) : x;
   });
 }
@@ -169,7 +175,7 @@ function umbrechen(text, breite) {
   if (z) zeilen.push(z);
   return zeilen;
 }
-function uebersetzeAusgabe(zeilen, opts, ausgaben, tr) {
+function uebersetzeAusgabe(zeilen, opts, ausgaben, tr, ausgabe = (z) => z) {
   const arr = (Array.isArray(zeilen) ? zeilen : [zeilen]).map(String);
   const ganz = arr.map((z) => z.trim()).filter((z) => z !== "").join(" ");
   if (arr.length > 1 && ausgaben[ganz] !== undefined) {
@@ -181,12 +187,21 @@ function uebersetzeAusgabe(zeilen, opts, ausgaben, tr) {
     const t = z.trim();
     if (ausgaben[t] !== undefined) return vorn + ausgaben[t];
     const m = opts.uebersetzen && z.match(/^(\s*\S+\s{2,})(.*\S)\s*$/);
-    if (m && istProsa(m[2])) return m[1] + tr(m[2]);
-    return z;
+    if (m && istProsa(m[2])) return ausgabe(m[1]) + tr(m[2]);
+    return ausgabe(z);
   });
 }
 
-function baue(H, tr, ausgaben = {}) {
+// `umsetzen` (ein Buch, dessen Programme in der Zielsprache eigene Namen
+// haben, buecher/wunder/buch/englisch.js): { code(zeile), ausgabe(zeile) }.
+// code laeuft ueber jede Codezeile (den schon uebersetzten Kommentar laesst
+// es stehen), ueber Inline-Code in pmix und ueber Tabellenzellen, die keine
+// Prosa sind; ausgabe ueber jede Zeile, die ein Programm ausgibt und die
+// nicht von dhrt stammt. block (wenn es das gibt) nimmt einen ganzen
+// Codeblock statt code je Zeile -- so laesst ein Buch einen Shader stehen.
+function baue(H, tr, ausgaben = {}, umsetzen = {}) {
+  const code = umsetzen.code || ((z) => z);
+  const ausgabe = umsetzen.ausgabe || ((z) => z);
   const neu = {};
   for (const [name, fn] of Object.entries(H)) {
     if (typeof fn !== "function") { neu[name] = fn; continue; }
@@ -200,10 +215,10 @@ function baue(H, tr, ausgaben = {}) {
         if (opt && typeof opt === "object" && Array.isArray(opt.headers)) {
           opt = { ...opt, headers: uebersetzeTabelle([opt.headers], tr)[0] };
         }
-        return fn(uebersetzeTabelle(args[0], tr), opt, ...args.slice(2));
+        return fn(uebersetzeTabelle(args[0], tr, code), opt, ...args.slice(2));
       }
       if (name === "pmix") {
-        return fn(uebersetzePmix(args[0], tr), ...args.slice(1));
+        return fn(uebersetzePmix(args[0], tr, code), ...args.slice(1));
       }
       if (name === "code") {
         // Ein Ausgabe-Block ist, was das Programm (oder dhrt) ausgibt --
@@ -212,9 +227,12 @@ function baue(H, tr, ausgaben = {}) {
         // `{ out: [...] }` (Code MIT Ausgabe darunter, im Lehrbuch) bleibt
         // Code; nur `{ out: true }` ist ein reiner Ausgabe-Block.
         if (args[1] && args[1].out === true) {
-          return fn(uebersetzeAusgabe(args[0], args[1], ausgaben, tr), ...args.slice(1));
+          return fn(uebersetzeAusgabe(args[0], args[1], ausgaben, tr, ausgabe), ...args.slice(1));
         }
-        return fn(uebersetzeCode(args[0], tr), ...args.slice(1));
+        // Schon in der Zielsprache gelesen (code_lesen.js mit code_en/).
+        if (Array.isArray(args[0]) && args[0].fertig) return fn(...args);
+        const zeilen = uebersetzeCode(args[0], tr);
+        return fn(umsetzen.block ? umsetzen.block(zeilen) : zeilen.map(code), ...args.slice(1));
       }
       if (name === "cmd") {
         // (name, syntax, beschreibung, codezeilen, opts)
@@ -235,18 +253,25 @@ function baue(H, tr, ausgaben = {}) {
 
 /** H, das uebersetzt. `katalog` = { "deutscher text": "english text" };
  *  `ausgaben` = was dhrt in der Zielsprache sagt (siehe uebersetzeAusgabe). */
-function wrap(H, katalog, ausgaben = {}) {
+function wrap(H, katalog, ausgaben = {}, umsetzen = {}) {
   const fehlend = new Set();
+  // Was schon in der Zielsprache steht (ein Kommentar aus code_en/, den ein
+  // Kapitel mit eigenen Zeilen zu einem Block zusammensetzt), fehlt nicht.
+  let ziel = null;
   const tr = (s) => {
     // Ein Satz mit eingesetzten Zahlen (vorlage.js): uebersetzt wird die
     // Vorlage, die Zahlen kommen danach hinein.
     const v = vorlagen.get(s);
     const schluessel = v ? v.vorlage : s;
     const t = katalog[schluessel];
-    if (t === undefined || t === "") { fehlend.add(schluessel); return s; }
+    if (t === undefined || t === "") {
+      ziel = ziel || new Set(Object.values(katalog));
+      if (!ziel.has(s)) fehlend.add(schluessel);
+      return s;
+    }
     return v ? fuellen(t, v.werte) : t;
   };
-  const H2 = baue(H, tr, ausgaben);
+  const H2 = baue(H, tr, ausgaben, umsetzen);
   H2.__fehlend = fehlend;
   return H2;
 }

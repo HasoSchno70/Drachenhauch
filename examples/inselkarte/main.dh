@@ -1,0 +1,154 @@
+' Inselkarte -- das eigene Modul mapgen (rust/module/mapgen): eine Insel
+' aus Rauschen, Gelaende aus Hoehe und Feuchte, Fluesse, Provinzen und
+' Staedte. Dieselbe Zahl (Keim) gibt immer dieselbe Insel.
+'
+'   Leertaste   neue Insel (naechster Keim)
+'   P           Provinzgrenzen an/aus
+'
+' Die Karte ist eine Hexkarte in versetzten Reihen ("hex", wie im Modul
+' grid); gezeichnet wird jedes Feld als Kaestchen, die ungeraden Reihen
+' um ein halbes Feld verschoben. Das Modul holt `dhrt paket hole`
+' (paket.json neben dieser Datei).
+
+IMPORT "mapgen"
+IMPORT "imgfx"
+
+CONST SPALTEN AS INTEGER = 120
+CONST REIHEN AS INTEGER = 70
+CONST FELD AS INTEGER = 6
+CONST PROVINZEN AS INTEGER = 12
+
+' Gelaende: 0 Meer, 1 Kueste, 2 Steppe, 3 Wiese, 4 Wald, 5 Berg, 6 Schnee
+DIM gelaendeName AS ARRAY OF STRING = ["Meer", "Strand", "Steppe", "Wiese", "Wald", "Gebirge", "Gipfel"]
+DIM gelaendeFarbe AS ARRAY OF INTEGER = [RGB(38, 78, 150), RGB(222, 208, 150), RGB(190, 180, 110), RGB(100, 165, 75), RGB(45, 115, 55), RGB(125, 120, 105), RGB(240, 240, 245)]
+
+DIM keim AS INTEGER = 4
+DIM gelaende AS ARRAY OF INTEGER
+DIM provinz AS ARRAY OF INTEGER
+DIM fluss AS ARRAY OF FLOAT
+DIM staedte AS ARRAY OF INTEGER
+DIM provinzenAn AS BOOLEAN = TRUE
+DIM bild AS IMAGE
+DIM hatBild AS BOOLEAN = FALSE
+
+' Eine ganze Insel aus einem Keim: ein gutes Dutzend Aufrufe, die Werte
+' gehen erst am Ende zum Programm.
+SUB erzeugen(k AS INTEGER)
+    keim = k
+    DIM m AS MAPGEN = MAPGEN_NEW(SPALTEN, REIHEN, seed: keim, layout: "hex")
+    MAPGEN_NOISE(m, "hoehe", scale: 22, octaves: 5)
+    MAPGEN_NORMALIZE(m, "hoehe")
+    MAPGEN_FALLOFF(m, "hoehe")
+    MAPGEN_NORMALIZE(m, "hoehe")
+    ' 45 % Meer, ganz gleich, wie das Rauschen ausfiel.
+    DIM meer AS FLOAT = MAPGEN_QUANTILE(m, "hoehe", 0.45)
+    DIM berg AS FLOAT = MAPGEN_QUANTILE(m, "hoehe", 0.93)
+    DIM gipfel AS FLOAT = MAPGEN_QUANTILE(m, "hoehe", 0.98)
+    DIM h AS ARRAY OF INTEGER = MAPGEN_CLASSIFY(m, "hoehe", [meer, meer + 0.04, berg, gipfel])
+    MAPGEN_NOISE(m, "feuchte", scale: 30, octaves: 3)
+    MAPGEN_NORMALIZE(m, "feuchte")
+    DIM f AS ARRAY OF INTEGER = MAPGEN_CLASSIFY(m, "feuchte", [0.3, 0.65])
+    ' Land als Maske fuer Provinzen und Staedte.
+    MAPGEN_FILL(m, "land", 0)
+    MAPGEN_COMBINE(m, "land", "hoehe")
+    MAPGEN_APPLY(m, "land", "step", meer + 0.000001)
+    MAPGEN_REGIONS(m, "provinz", PROVINZEN, mask: "land")
+    MAPGEN_RIVERS(m, "fluss", "hoehe", sea: meer, min_flow: 70)
+    provinz = MAPGEN_GET_INT(m, "provinz")
+    fluss = MAPGEN_GET(m, "fluss")
+    staedte = MAPGEN_POINTS(m, 14, 11, mask: "land")
+    MAPGEN_FREE(m)
+    ' Hoehe (0..4) und Feuchte (0..2) zu einem Gelaende.
+    gelaende = []
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(h) - 1
+        SELECT CASE h[i]
+            CASE 0 : ARRAY_PUSH(gelaende, 0)
+            CASE 1 : ARRAY_PUSH(gelaende, 1)
+            CASE 2 : ARRAY_PUSH(gelaende, 2 + f[i])
+            CASE 3 : ARRAY_PUSH(gelaende, 5)
+            CASE ELSE : ARRAY_PUSH(gelaende, 6)
+        END SELECT
+    NEXT
+    zeichnen()
+END SUB
+
+' Links oben eines Feldes auf dem Schirm.
+FUNCTION feldX(col AS INTEGER, row AS INTEGER) AS INTEGER
+    RETURN 10 + col * FELD + (row MOD 2) * (FELD \ 2)
+END FUNCTION
+FUNCTION feldY(row AS INTEGER) AS INTEGER
+    RETURN 10 + row * FELD
+END FUNCTION
+
+' Die Karte einmal in ein Bild malen -- je Bild nur noch DRAWIMAGE.
+SUB zeichnen()
+    IF hatBild THEN IMAGE_FREE(bild)
+    bild = IMAGE_NEW(SPALTEN * FELD + FELD \ 2 + 20, REIHEN * FELD + 20, RGB(24, 28, 36))
+    hatBild = TRUE
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(gelaende) - 1
+        DIM col AS INTEGER = i MOD SPALTEN
+        DIM row AS INTEGER = i \ SPALTEN
+        DIM farbe AS INTEGER = gelaendeFarbe[gelaende[i]]
+        IF fluss[i] > 0 THEN farbe = RGB(70, 135, 225)
+        IF provinzenAn AND provinz[i] >= 0 AND fluss[i] = 0 THEN
+            ' Eine Grenze, wo der rechte oder der untere Nachbar einer
+            ' anderen Provinz gehoert.
+            IF col < SPALTEN - 1 THEN
+                IF provinz[i + 1] >= 0 AND provinz[i + 1] <> provinz[i] THEN farbe = RGB(70, 45, 30)
+            END IF
+            IF row < REIHEN - 1 THEN
+                IF provinz[i + SPALTEN] >= 0 AND provinz[i + SPALTEN] <> provinz[i] THEN farbe = RGB(70, 45, 30)
+            END IF
+        END IF
+        DIM x AS INTEGER = feldX(col, row)
+        DIM y AS INTEGER = feldY(row)
+        IMAGE_FILL_RECT(bild, x, y, x + FELD - 1, y + FELD - 1, farbe)
+    NEXT
+    FOR i = 0 TO LEN(staedte) - 1 STEP 2
+        DIM sx AS INTEGER = feldX(staedte[i], staedte[i + 1]) + FELD \ 2
+        DIM sy AS INTEGER = feldY(staedte[i + 1]) + FELD \ 2
+        IMAGE_DRAW_CIRCLE(bild, sx, sy, 5, RGB(250, 250, 250))
+        IMAGE_DRAW_CIRCLE(bild, sx, sy, 3, RGB(200, 40, 40))
+    NEXT
+END SUB
+
+' Das Feld unter einem Punkt des Schirms, -1 ausserhalb.
+FUNCTION feldUnter(x AS INTEGER, y AS INTEGER) AS INTEGER
+    DIM row AS INTEGER = (y - 10) \ FELD
+    IF row < 0 OR row >= REIHEN THEN RETURN -1
+    DIM col AS INTEGER = (x - 10 - (row MOD 2) * (FELD \ 2)) \ FELD
+    IF col < 0 OR col >= SPALTEN THEN RETURN -1
+    RETURN row * SPALTEN + col
+END FUNCTION
+
+erzeugen(keim)
+SCREEN(SPALTEN * FELD + 200, REIHEN * FELD + 20, "Inselkarte -- Modul mapgen")
+SETFPS(60)
+
+WHILE NOT QUITREQUESTED()
+    IF KEY_HIT(KEY_SPACE) THEN erzeugen(keim + 1)
+    IF KEY_HIT(KEY_P) THEN
+        provinzenAn = NOT provinzenAn
+        zeichnen()
+    END IF
+    CLS(RGB(24, 28, 36))
+    DRAWIMAGE(bild, 0, 0)
+    DIM x0 AS INTEGER = SPALTEN * FELD + 30
+    TEXT_SET_SIZE(18)
+    TEXT(x0, 20, "Inselkarte", RGB(240, 240, 240))
+    TEXT_SET_SIZE(14)
+    TEXT(x0, 50, "Keim " + STR$(keim), RGB(200, 200, 200))
+    DIM i AS INTEGER = feldUnter(MOUSE_X(), MOUSE_Y())
+    IF i >= 0 THEN
+        TEXT(x0, 80, gelaendeName[gelaende[i]], RGB(220, 220, 220))
+        IF provinz[i] >= 0 THEN TEXT(x0, 100, "Provinz " + STR$(provinz[i] + 1), RGB(220, 220, 220))
+        IF fluss[i] > 0 THEN TEXT(x0, 120, "Fluss (" + STR$(INT(fluss[i])) + " Felder)", RGB(120, 170, 240))
+    END IF
+    TEXT(x0, 170, "Leertaste: neue Insel", RGB(150, 150, 150))
+    TEXT(x0, 190, "P: Provinzen", RGB(150, 150, 150))
+    TEXT(x0, 220, STR$(LEN(staedte) \ 2) + " Staedte", RGB(150, 150, 150))
+    FLIP()
+WEND
+IMAGE_FREE(bild)

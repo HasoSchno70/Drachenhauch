@@ -1,0 +1,54 @@
+' Chapter 25, Why like this? -- the same 3000 trees, once with one
+' MODEL per tree and once with a single MODEL_INSTANCED. 200 frames
+' each, without waiting for the screen, measured with MILLIS.
+IMPORT "g3d"
+IMPORT "m3d"
+CONST TREES = 3000
+CONST PICTURES = 200
+
+SCREEN(800, 500, "Measuring trees")
+SETFPS(0)
+RANDOMIZE(25)
+LIGHT_ENABLE()
+LIGHT_AMBIENT(RGB(150, 170, 200), 0.35)
+DIM sun AS INTEGER
+sun = LIGHT_DIRECTIONAL(-0.5, -1, -0.3, RGB(255, 245, 225))
+DIM crown AS INTEGER : crown = MESH_CONE(1.2, 3.5, 8)
+MODEL_LIT(crown)
+
+' The places: as numbers for MODEL, as matrices for the instances.
+DIM bx AS ARRAY OF FLOAT
+DIM bz AS ARRAY OF FLOAT
+DIM mats AS ARRAY OF MAT4
+DIM i AS INTEGER
+FOR i = 1 TO TREES
+    ARRAY_PUSH(bx, RND() * 200)
+    ARRAY_PUSH(bz, RND() * 200)
+    ARRAY_PUSH(mats, MAT4_TRANSLATE(bx[i - 1], 0, bz[i - 1]))
+NEXT
+
+' One run: PICTURES frames, all trees in each; one by one or all at
+' once.
+FUNCTION measure(single AS BOOLEAN) AS FLOAT
+    DIM start AS INTEGER : start = MILLIS()
+    DIM picture AS INTEGER
+    FOR picture = 1 TO PICTURES
+        CLS(RGB(190, 210, 232))
+        CAMERA3D(-20, 30, -20, 100, 0, 100, 60)
+        IF single THEN
+            DIM k AS INTEGER
+            FOR k = 0 TO TREES - 1
+                MODEL(crown, bx[k], 0, bz[k], 1.0, RGB(40, 100, 50))
+            NEXT
+        ELSE
+            MODEL_INSTANCED(crown, mats, RGB(40, 100, 50))
+        END IF
+        FLIP()
+    NEXT
+    RETURN (MILLIS() - start) / PICTURES
+END FUNCTION
+
+DIM single AS FLOAT : single = measure(TRUE)
+DIM together AS FLOAT : together = measure(FALSE)
+PRINT f"one MODEL per tree:  {single:.1f} ms per frame"
+PRINT f"one MODEL_INSTANCED: {together:.1f} ms per frame"

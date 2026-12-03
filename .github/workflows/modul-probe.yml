@@ -1,7 +1,17 @@
-# Probe fuer modul.yml: baut das Modul qr auf allen vier Systemen, wenn ein
+# Probe fuer modul.yml: baut die Module qr, gtk, gtk4, grid, mapgen, wfc, story, behavior, score, nav und glow auf allen vier Systemen, wenn ein
 # PR das Modul, die Schnittstelle oder den Bau-Workflow anfasst -- sonst
-# faellt ein kaputter Bau erst beim Release auf (release.yml, Job modul_qr).
+# faellt ein kaputter Bau erst beim Release auf (release.yml, Jobs modul_qr,
+# modul_gtk, modul_gtk4, modul_grid, modul_mapgen, modul_wfc, modul_story, modul_behavior, modul_score, modul_nav und modul_glow).
 # Nicht Pflicht fuer main.
+#
+# Gebaut wird nur, was der PR anfasst: ein Modul, dessen Ordner unter
+# rust/module/ sich aendert; alle, wenn sich die Schnittstelle
+# (rust/drachenhauch_modul) oder modul.yml aendert, und alle beim Start von
+# Hand. Grund: macOS-Laeufer sind knapp -- baute jeder Modul-PR alle Module,
+# standen je Push fuenf und mehr macOS-Jobs an, und GitHub brach sie nach rund
+# 20 Minuten ohne Laeufer ab (2026-11-30/12-01, auch die Pflicht-Jobs auf
+# main). Ein neues Modul bekommt unten einen Job mit `needs: auswahl` und
+# einem `if:` mit seinem Ordnernamen -- ohne baut es bei jedem Modul-PR mit.
 
 name: Modul-Probe
 
@@ -14,13 +24,154 @@ on:
       - ".github/workflows/modul-probe.yml"
   workflow_dispatch:
 
+# Ein neuer Push bricht die Probe des alten Stands ab, statt neben ihr
+# weitere macOS-Laeufer zu belegen.
+concurrency:
+  group: modul-probe-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
+  auswahl:
+    runs-on: ubuntu-latest
+    outputs:
+      alle: ${{ steps.a.outputs.alle }}
+      ordner: ${{ steps.a.outputs.ordner }}
+    steps:
+      # Ein PR wird als Merge-Commit ausgecheckt: HEAD^1 ist main, der
+      # Unterschied zu HEAD genau das, was der PR aendert.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - id: a
+        shell: bash
+        env:
+          EREIGNIS: ${{ github.event_name }}
+        run: |
+          if [ "$EREIGNIS" != "pull_request" ]; then
+            alle=true
+            ordner=","
+          else
+            dateien=$(git diff --name-only HEAD^1 HEAD)
+            echo "$dateien"
+            if grep -qE '^(rust/drachenhauch_modul/|\.github/workflows/modul\.yml$)' <<<"$dateien"; then
+              alle=true
+            else
+              alle=false
+            fi
+            # Kommas rundherum: contains(',qr,') trifft nicht 'qrx'.
+            ordner=",$( (grep -oE '^rust/module/[^/]+/' <<<"$dateien" || true) | cut -d/ -f3 | sort -u | tr '\n' ',')"
+          fi
+          echo "alle=$alle ordner=[$ordner]"
+          echo "alle=$alle" >> "$GITHUB_OUTPUT"
+          echo "ordner=$ordner" >> "$GITHUB_OUTPUT"
+
   qr:
+    needs: auswahl
+    if: needs.auswahl.outputs.alle == 'true' || contains(needs.auswahl.outputs.ordner, ',qr,')
     uses: ./.github/workflows/modul.yml
     with:
       name: qr
       pfad: rust/module/qr
       zip: drachenhauch-modul-qr.zip
+
+  gtk:
+    needs: auswahl
+    if: needs.auswahl.outputs.alle == 'true' || contains(needs.auswahl.outputs.ordner, ',gtk,')
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: gtk
+      pfad: rust/module/gtk
+      zip: drachenhauch-modul-gtk.zip
+
+  gtk4:
+    needs: auswahl
+    if: needs.auswahl.outputs.alle == 'true' || contains(needs.auswahl.outputs.ordner, ',gtk4,')
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: gtk4
+      pfad: rust/module/gtk4
+      zip: drachenhauch-modul-gtk4.zip
+
+  grid:
+    needs: auswahl
+    if: needs.auswahl.outputs.alle == 'true' || contains(needs.auswahl.outputs.ordner, ',spielfeld,')
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: grid
+      pfad: rust/module/spielfeld
+      zip: drachenhauch-modul-grid.zip
+      pruefen: true
+
+  mapgen:
+    needs: auswahl
+    if: needs.auswahl.outputs.alle == 'true' || contains(needs.auswahl.outputs.ordner, ',mapgen,')
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: mapgen
+      pfad: rust/module/mapgen
+      zip: drachenhauch-modul-mapgen.zip
+      pruefen: true
+
+  wfc:
+    needs: auswahl
+    if: needs.auswahl.outputs.alle == 'true' || contains(needs.auswahl.outputs.ordner, ',wfc,')
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: wfc
+      pfad: rust/module/wfc
+      zip: drachenhauch-modul-wfc.zip
+      pruefen: true
+
+  story:
+    needs: auswahl
+    if: needs.auswahl.outputs.alle == 'true' || contains(needs.auswahl.outputs.ordner, ',story,')
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: story
+      pfad: rust/module/story
+      zip: drachenhauch-modul-story.zip
+      pruefen: true
+
+  behavior:
+    needs: auswahl
+    if: needs.auswahl.outputs.alle == 'true' || contains(needs.auswahl.outputs.ordner, ',behavior,')
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: behavior
+      pfad: rust/module/behavior
+      zip: drachenhauch-modul-behavior.zip
+      pruefen: true
+
+  score:
+    needs: auswahl
+    if: needs.auswahl.outputs.alle == 'true' || contains(needs.auswahl.outputs.ordner, ',score,')
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: score
+      pfad: rust/module/score
+      zip: drachenhauch-modul-score.zip
+      pruefen: true
+
+  nav:
+    needs: auswahl
+    if: needs.auswahl.outputs.alle == 'true' || contains(needs.auswahl.outputs.ordner, ',nav,')
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: nav
+      pfad: rust/module/nav
+      zip: drachenhauch-modul-nav.zip
+      pruefen: true
+
+  glow:
+    needs: auswahl
+    if: needs.auswahl.outputs.alle == 'true' || contains(needs.auswahl.outputs.ordner, ',glow,')
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: glow
+      pfad: rust/module/glow
+      zip: drachenhauch-modul-glow.zip
+      pruefen: true

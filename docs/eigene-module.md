@@ -161,7 +161,13 @@ PRINT COUNTER_APPLY(c, FUNCTION(x) x * 2)
 * **Ereignisse:** Die Warteschlange hält je Modul 10 000; läuft sie über,
   fällt das älteste weg, und `MODULE_EVENT_NEXT` liefert zuerst ein
   Ereignis `lost` mit der Zahl. Kein Drachenhauch-Code läuft im Faden des
-  Moduls.
+  Moduls. Wartet das Programm in `FLIP` auf eine Eingabe
+  (`WINDOW_WAIT_EVENTS`), weckt jedes Ereignis es -- es sieht das Ereignis
+  im nächsten Bild, nicht erst nach der Frist. `m.wecken()` (eine Meldung
+  mit leerer Art, ab dhrt 2026.57) weckt nur und legt nichts ab: für ein
+  Modul, dessen Arbeit erst der nächste eigene Befehl im Faden des
+  Programms abholt (die Module `gtk` und `gtk4` wecken so, wenn GLib
+  etwas zu tun hat).
 * **Rückrufe** gehen nur, während der eigene Befehl läuft, und in seinem
   Faden. Ein Befehl mit `FUNCREF`-Parameter läuft nie als Maschinencode --
   der Rückruf sieht die Globalen so, wie das Programm sie gerade hat. Ein
@@ -175,6 +181,64 @@ Das Beispiel `counter` zeigt alles davon (`COUNTER_TICKER`, `COUNTER_SUM`,
 Ein Bild wird als Kopie gelesen und geschrieben; nach dem Schreiben lädt
 die Grafik es beim nächsten `FLIP` neu hoch. Der Entwurf steht in
 [intern/entwurf-module-2.md](intern/entwurf-module-2.md).
+
+## Schnittstelle 3: Funktionen halten, Handle-Nummern
+
+Was ein Modul mit `modul!(..., abi: 3)` zusätzlich kann (ab dhrt 2026.58).
+Eine Laufzeit mit 3 lädt auch Module für 1 und 2.
+
+| Was | Im Modul | Im Programm |
+|---|---|---|
+| Eine Funktion halten | `let f = r.halte(i)?;` (Parameter `fn: FUNCREF`), später `f.loslassen()` | eine Funktion, ein Lambda oder eine gebundene Methode, etwa für einen Beobachter |
+| Eine gehaltene Funktion rufen | `r.rufe_gehalten(f, &[Wert::Ganz(5)])` -- der Befehl steht in `ruft_code!` | die Funktion läuft während eines Befehls des Moduls |
+| Aus fremdem Code rufen | `mit_ruf(\|r\| r.rufe_gehalten(f, &args))` -- der innerste laufende Befehl | ein Signal mitten in `GTK_ITERATE` |
+| Ein Handle anlegen, ohne es zurückzugeben | `let nr = r.handle_anlegen(art, Box::new(ding))?;` | mehrere Handles aus einem Befehl (als Nummern im Feld) |
+| Ein bestehendes Handle zurückgeben | `r.gib_handle_nr(art, nr)` | `DIM l AS COUNTER = COUNTER_LAST()` |
+| Die Nummer zu einem Ding | `r.handle_suchen(art, zeiger)` (`None` = keins) | -- |
+| Ein Handle an eine Funktion | `Wert::Handle(art, nr)` in `rufe`/`rufe_gehalten` | kommt als Handle seines Typs an (`TYPEOF`, `IS`) |
+
+```basic
+IMPORT "counter"
+SUB zeigen(c AS COUNTER, stand AS INTEGER)
+    PRINT TYPEOF(c); " steht auf "; stand
+END SUB
+DIM c AS COUNTER = COUNTER_NEW(0)
+COUNTER_WATCH(c, zeigen)
+COUNTER_ADD(c, step: 5)
+COUNTER_UNWATCH(c)
+```
+
+* **Wer ruft, sagt es.** Ein Befehl, der Drachenhauch-Code ruft, läuft nie
+  als Maschinencode (sonst sähe der Rückruf Globale, die der gerade in
+  Registern hält). Einen Parameter `fn: FUNCREF` sieht die Laufzeit selbst;
+  ein Befehl, der eine **gehaltene** Funktion ruft, hat oft keinen
+  (`COUNTER_ADD`, `GTK_ITERATE`) und steht darum in `ruft_code!["COUNTER_ADD"]`.
+  Ruft ein Befehl, der weder das eine noch das andere hat, ist das ein
+  Fehler mit seinem Namen -- ein vergessener Eintrag fällt beim ersten Lauf
+  auf.
+* **Gehaltene Funktionen leben im Faden des Programms.** Rufen geht nur
+  während eines Befehls des Moduls; loslassen geht aus jedem Faden (aus
+  einem fremden wird es vorgemerkt und vor dem nächsten Befehl erledigt) --
+  typisch in `Drop` des Dings hinter einem Handle. Doppelt loslassen ist
+  still; eine Nummer wird nie neu vergeben.
+* **Verschachtelt** ist erlaubt: ein Rückruf darf Befehle desselben Moduls
+  rufen, auch den, der gerade ruft, und auch seinen eigenen Zähler
+  freigeben. Jeder Befehl hat seinen eigenen Aufruf; das Modul benutzt
+  **nur den innersten** -- den eines äußeren anzufassen, während ein innerer
+  läuft, ist ein Fehler. Darum vor dem Rückruf alle Verweise auf eigene
+  Dinge loslassen (Werte herauskopieren), der Rückruf kann sie verändern.
+* Was das Modul **bekommt**, ist weiter eine Zahl (`INTEGER`) -- auch ein
+  Handle. Nur was es an eine Funktion gibt, kann `Wert::Handle` sein.
+* **Nach einem Fehler ruft der Befehl nichts mehr.** Ist ein Rückruf
+  gescheitert, steht sein Fehler im Befehl; jedes weitere `rufe` oder
+  `rufe_gehalten` desselben Befehls liefert `Err`, ohne zu rufen -- eine
+  fremde Bibliothek, die weiter Signale schickt, überschreibt den ersten
+  Fehler nicht.
+
+Das Beispiel `counter` zeigt alles davon (`COUNTER_WATCH`,
+`COUNTER_UNWATCH`, `COUNTER_PAIR`, `COUNTER_LAST`), im Ernst benutzen es
+die Module `gtk` und `gtk4` (`GTK_CONNECT` mit einer Funktion). Der
+Entwurf steht in [intern/entwurf-module-3.md](intern/entwurf-module-3.md).
 
 ## Wo die Bibliothek liegt
 
@@ -196,10 +260,40 @@ direkt darin. So bringt ein Paket die Bibliotheken für alle Systeme mit;
 Ein Ordner gleichen Namens neben dem Programm (das Cargo-Projekt
 `counter/`) stört nicht: `IMPORT` nimmt nur Dateien.
 
+`MODULE_AVAILABLE("counter")` sagt TRUE, wenn das Modul geladen ist oder
+`IMPORT` es vom Ordner des Programms aus an diesen Orten fände -- ohne es
+zu laden. So fragt ein Programm, das selbst ohne das Modul auskommt,
+bevor es ein anderes startet, das es importiert (`WINDOW_OPEN`; 199 und
+sein Fenster „gesetzt“).
+
 `dhrt --check`, der Sprachserver und die IDE laden das Modul beim IMPORT
 genauso. `dhrt --export` legt die Bibliothek neben die Exe, und eine
 `.dhc` nennt ihre Module und lädt sie vor dem Lauf (neben der Laufzeit oder
 im Arbeitsordner).
+
+## Beilagen
+
+Braucht ein Modul Dateien neben sich -- eine fremde Laufzeit wie GTK,
+Daten, Lizenztexte --, nennt die `paket.json` sie unter `"beilagen"`:
+
+```json
+{
+  "name": "gtk4",
+  "dhrt": ">= 2026.56",
+  "beilagen": ["gtk4", "LIZENZEN.txt"]
+}
+```
+
+Die `paket.json` liegt neben der Bibliothek oder, wenn die Bibliothek im
+Unterordner ihres Systems steckt, eine Stufe höher. Jede Beilage wird erst
+neben der Bibliothek gesucht, dann neben der `paket.json`. `dhrt --export`
+legt sie unter demselben Namen neben die Exe, wo auch die Bibliothek
+landet; fehlt eine, ist das ein Hinweis (der Zielrechner muss sie dann
+selbst haben). Eine Beilage ist ein Weg nach unten -- kein absoluter Pfad,
+kein `..`. Wo das Modul sie zur Laufzeit sucht, entscheidet es selbst
+(den eigenen Ordner liefern `GetModuleHandleExW` bzw. `dladdr`); damit
+Entwicklung und Export gleich laufen, sucht es neben sich und, im
+Unterordner seines Systems, eine Stufe höher.
 
 ## Als Paket für alle Systeme
 
@@ -243,6 +337,174 @@ QR_SAVE_PNG(q, "code.png", scale: 8)
 PRINT QR_READ$("code.png")
 ```
 
+## Das Modul gtk
+
+[`rust/module/gtk`](../rust/module/gtk/README.md) bringt Fenster mit GTK 3:
+Kisten, Raster und Reiter, die üblichen Widgets, Menüs mit Tastenkürzeln,
+Meldungsdialog und die Dateiwahl des Systems, jede Eigenschaft von GTK
+(`GTK_SET_PROPERTY`), Oberflächen aus Glade oder Cambalache
+(`GTK_BUILDER`) und CSS. Signale tragen ein Kennwort: `GTK_MAIN` ruft für
+jedes eine Funktion des Programms, `GTK_ITERATE` macht sie zu Ereignissen
+für die eigene Schleife (auch neben `SCREEN`). Statt des Kennworts nimmt
+`GTK_CONNECT` auch eine Funktion: das Signal ruft sie mit dem Widget, in
+beiden Schleifen und mitten in jedem Befehl, der es auslöst. Das Modul lädt GTK erst beim
+Start -- unter Linux hat das System es, unter macOS Homebrew, unter Windows
+liegt es in einem Ordner neben dem Modul (`gtk3/bin`, die Beilage, die
+`--export` mitnimmt) oder in `DHRT_GTK_PATH`. Beispiele: `examples/223_gtk_modul.dh`,
+`examples/224_gtk_notizen.dh`; wofür sich GTK neben der eigenen gui lohnt,
+steht im [Entwurf](intern/entwurf-modul-gtk.md).
+
+```basic
+IMPORT "gtk"
+IF NOT GTK_INIT() THEN END
+DIM f AS GTKWIDGET = GTK_WINDOW("Hallo", 320, 120)
+DIM k AS GTKWIDGET = GTK_BUTTON("_Klick")
+GTK_ADD(f, k)
+GTK_CONNECT(k, "clicked", "knopf")
+GTK_SHOW(f)
+FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
+    PRINT tag; " "; signal
+    RETURN FALSE
+END FUNCTION
+GTK_MAIN(beiSignal)
+```
+
+## Das Modul gtk4
+
+[`rust/module/gtk4`](../rust/module/gtk4/README.md) ist dasselbe für GTK 4:
+die Befehle heißen wie in `gtk`, nur mit `GTK4_` davor, wo sich beide
+gleich verhalten. Anders sind die Menüs (ein Modell mit Aktionen, die
+Leiste gehört zu einem Fenster) und die Dialoge: sie warten nicht, die
+Antwort kommt als Signal `response` und steht in `GTK4_RESULT$`; die Formen
+mit `$` (`GTK4_MESSAGE$`, `GTK4_FILE_OPEN$`) warten, auf Wunsch mit Frist.
+Oberflächen aus Cambalache laden mit ihren Signalen. Neben `SCREEN` stellt
+das Modul den OpenGL-Kontext von raylib nach jedem GTK-Befehl wieder her.
+Unter Linux heißt das Paket `libgtk-4-1` (die Dialoge brauchen GTK 4.10),
+unter Windows nimmt das Modul den Ordner `bin` eines GTK-4-Baus von
+gvsbuild (`gtk4/bin` neben dem Modul, die Beilage, oder `DHRT_GTK4_PATH`).
+Beispiele:
+`examples/225_gtk4_modul.dh`, `examples/226_gtk4_notizen.dh`; Messungen
+und die Abwägung gegen GTK 3 im [Entwurf](intern/entwurf-modul-gtk4.md).
+
+```basic
+IMPORT "gtk4"
+IF NOT GTK4_INIT() THEN END
+DIM f AS GTK4WIDGET = GTK4_WINDOW("Hallo", 320, 120)
+GTK4_MESSAGE(f, "Weiter?", "frage", "Ja|Nein")
+FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
+    IF tag = "frage" THEN PRINT GTK4_RESULT$("frage")
+    RETURN FALSE
+END FUNCTION
+GTK4_SHOW(f)
+GTK4_MAIN(beiSignal)
+```
+
+## Das Modul grid
+
+Spielfelder für Strategie- und Brettspiele liegen in
+[`rust/module/spielfeld`](../rust/module/spielfeld/README.md): Hex-,
+Quadrat- und Dreiecksraster mit Koordinaten, Pixeln, Wegsuche,
+Reichweite und Sichtfeld -- ein reines Rechenmodul ohne fremde Crates.
+Das Handbuch dazu ist [Spielfelder: das Modul grid](modul-grid.md); jede
+Fassung hängt es als `drachenhauch-modul-grid.zip` an ihr Release.
+
+## Das Modul mapgen
+
+Karten erzeugen liegt in
+[`rust/module/mapgen`](../rust/module/mapgen/README.md): Inseln,
+Kontinente, Höhlen, Provinzen, Flüsse und Orte aus einem Keim, als Ebenen
+in derselben Folge, die grid nimmt -- ebenfalls ein reines Rechenmodul.
+Das Handbuch dazu ist [Karten erzeugen: das Modul mapgen](modul-mapgen.md);
+jede Fassung hängt es als `drachenhauch-modul-mapgen.zip` an ihr Release.
+
+## Das Modul wfc
+
+Kachelsynthese liegt in
+[`rust/module/wfc`](../rust/module/wfc/README.md): Karten aus Kacheln, die
+zu ihren Nachbarn passen -- nach Kanten (Straßen, Flüsse, Mauern) oder
+gelernt aus einem kleinen Beispiel, in derselben Folge wie grid und mapgen.
+Das Handbuch dazu ist [Kachelsynthese: das Modul wfc](modul-wfc.md); jede
+Fassung hängt es als `drachenhauch-modul-wfc.zip` an ihr Release.
+
+## Das Modul story
+
+Dialoge liegen in [`rust/module/story`](../rust/module/story/README.md):
+Gespräche aus einer kleinen Textdatei mit Knoten, Antworten, Bedingungen,
+Variablen und eigenen Befehlen, Ereignis für Ereignis an das Programm
+(`STORY_NEXT`). Das Handbuch dazu ist
+[Dialoge und Erzählung: das Modul story](modul-story.md); jede Fassung
+hängt es als `drachenhauch-modul-story.zip` an ihr Release.
+
+## Das Modul behavior
+
+Verhaltensbäume liegen in
+[`rust/module/behavior`](../rust/module/behavior/README.md): Regeln für
+Wachen, Händler und Tiere aus einer kleinen Textdatei (Folgen, Auswahlen
+nach Vorrang, Dekoratoren), Tick für Tick gerechnet; die Aktionen führt
+das Programm aus (`BEHAVIOR_TICK`, `BEHAVIOR_ACTION$`). Das Handbuch dazu
+ist [Verhaltensbäume: das Modul behavior](modul-behavior.md); jede Fassung
+hängt es als `drachenhauch-modul-behavior.zip` an ihr Release.
+
+## Das Modul score
+
+Ein Notensatz in
+[`rust/module/score`](../rust/module/score/README.md): ein Stück als
+Notentext mit Akkorden, Triolen, Artikulation, Legatobögen (auch
+ineinander), Vorschlagsnoten, Takt-, Tonart- und Schlüsselwechseln,
+Wiederholungen, Segno, Coda und D.C./D.S. und bis zu vier Systemen zu je
+vier Stimmen, auch mit Balken, Bögen und Triolen über zwei Systeme
+(`SCORE_NEW`, `SCORE_ADD`, `SCORE_SET_STAFF`, `SCORE_SET_VOICE`), aus
+MusicXML (`SCORE_LOAD`, auch `.mxl`) oder Ton für Ton (`SCORE_ADD_NOTE`,
+`SCORE_ADD_CHORD`),
+gesetzt nach den Regeln des Notenstichs (`SCORE_LAYOUT`) und zurück als
+Zeichen der eingebauten Notenschrift, Linien und Dreiecke
+(`SCORE_GLYPHS`, `SCORE_LINES`, `SCORE_SHAPES`, Wörter wie „D.C. al Fine“
+in `SCORE_WORDS`), dazu die Ereignisse zum
+Abspielen (`SCORE_EVENTS`); `SCORE_SAVE` schreibt MusicXML für MuseScore
+und andere Programme. Ein Editor fragt, welche Note an einer Stelle des
+Satzes steht, und ändert ihre Töne (`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`,
+`SCORE_NOTE_SET_PITCHES`). Titel, Komponist und Liedtext stehen im Satz
+(`SCORE_SET_INFO`, `SCORE_ADD_LYRICS`), `SCORE_LAYOUT` bricht auf Seiten
+um, und `SCORE_FROM_NOTES` schreibt gespielte Töne (eine `.mid`-Datei, ein
+Keyboard) als Noten: quantisiert, mit Triolen, Stimmen, Systemen, Tonart
+und Schreibweise. Das Modul rechnet, das Programm zeichnet und
+spielt -- wie, zeigt
+[`examples/notensatz/main.dh`](../examples/notensatz/main.dh). Jede
+Fassung ab 2026.57 hängt es als `drachenhauch-modul-score.zip` an ihr
+Release (`dhrt paket suche notensatz`); selbst bauen: `cargo build --release`
+im Ordner des Moduls.
+
+```basic
+IMPORT "score"
+DIM s AS SCORE = SCORE_NEW("time=3/4 key=G d5/4 g4/8 a b c5 | d5/4 g4 g |")
+DIM hoehe AS FLOAT = SCORE_LAYOUT(s, 60)
+DIM g AS ARRAY OF FLOAT = SCORE_GLYPHS(s)
+```
+
+## Das Modul nav
+
+Navigation in freien 2D-Welten liegt in
+[`rust/module/nav`](../rust/module/nav/README.md): ein Navigationsnetz aus
+Umriss und Hindernissen (aufgeblasen um den Radius der Figuren), der
+streng kürzeste Weg darauf (`NAV_PATH`), Sichtlinien gegen die echten
+Umrisse und Figuren, die ihrem Weg folgen und einander ausweichen
+(`NAV_AGENT_SET_TARGET`, `NAV_UPDATE`). Das Handbuch dazu ist
+[Navigation in freien Welten: das Modul nav](modul-nav.md), das Beispiel
+[`examples/gaststube`](../examples/gaststube/LIESMICH.md); jede Fassung ab
+2026.58 hängt es als `drachenhauch-modul-nav.zip` an ihr Release.
+
+## Das Modul glow
+
+Licht und Schatten in 2D liegen in
+[`rust/module/glow`](../rust/module/glow/README.md): Lampen und Wände im
+Handle, daraus eine Lichtkarte als Bild (`GLOW_RENDER`), die das Programm
+mit `BLEND_MODE("multiply")` über seine Szene legt, und die Helligkeit an
+jedem Punkt (`GLOW_LEVEL`) -- ein Rechenmodul, das ein `IMAGE` beschreibt.
+Das Handbuch dazu ist [Licht und Schatten in 2D: das Modul
+glow](modul-glow.md), das Beispiel
+[`examples/nachtmuseum`](../examples/nachtmuseum/LIESMICH.md); jede Fassung
+ab 2026.59 hängt es als `drachenhauch-modul-glow.zip` an ihr Release.
+
 ## Sicherheit
 
 Ein Modul ist Maschinencode und darf alles, was ein Programm auf dem
@@ -251,7 +513,7 @@ Module, deren Quelle du kennst.
 
 ## Zusage
 
-Die Schnittstelle hat eine eigene Fassung (`ABI` = 2; Module für 1 laden weiter). Ein Modul, das heute
+Die Schnittstelle hat eine eigene Fassung (`ABI` = 3; Module für 1 und 2 laden weiter). Ein Modul, das heute
 lädt, lädt mit jeder späteren Fassung von dhrt ([stabilitaet.md](stabilitaet.md)).
 Der Entwurf mit den Entscheidungen steht in
 [intern/entwurf-module.md](intern/entwurf-module.md).

@@ -1,0 +1,136 @@
+' Solution to Chapter 5, Extend 1: a mouse click sends off a rocket
+' that bursts exactly at the height of the click.
+' The new parts are marked between >>> and <<<.
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST GRAVITY = 120.0
+CONST SPARKS_PER_ROCKET = 140
+
+STRUCT Spark
+    DIM x AS FLOAT
+    DIM y AS FLOAT
+    DIM vx AS FLOAT
+    DIM vy AS FLOAT
+    DIM colour AS INTEGER
+    DIM life AS FLOAT
+END STRUCT
+
+STRUCT Rocket
+    DIM x AS FLOAT
+    DIM y AS FLOAT
+    DIM vy AS FLOAT
+    DIM hue AS FLOAT
+END STRUCT
+
+DIM sparks AS ARRAY OF Spark
+DIM rockets AS ARRAY OF Rocket
+
+SUB launchRocket()
+    DIM r AS Rocket
+    r.x = RANDINT(100, WIDTH - 100)
+    r.y = HEIGHT
+    r.vy = -RANDINT(230, 300)
+    r.hue = RANDINT(0, 359)
+    ARRAY_PUSH(rockets, r)
+END SUB
+
+' >>> neu
+' A rocket that sets off at speed v climbs v^2 / (2 * GRAVITY)
+' high. Conversely: to reach the height h, it needs
+' v = SQR(2 * GRAVITY * h).
+SUB rocketTo(x AS FLOAT, y AS FLOAT)
+    DIM r AS Rocket
+    r.x = x
+    r.y = HEIGHT
+    r.vy = -SQR(2 * GRAVITY * (HEIGHT - y))
+    r.hue = RANDINT(0, 359)
+    ARRAY_PUSH(rockets, r)
+END SUB
+' <<< neu
+
+SUB burst(r AS Rocket)
+    DIM i AS INTEGER
+    FOR i = 1 TO SPARKS_PER_ROCKET
+        DIM f AS Spark
+        DIM angle AS FLOAT : angle = RND() * 2 * PI
+        DIM speed AS FLOAT : speed = 40 + RND() * 140
+        f.x = r.x
+        f.y = r.y
+        f.vx = COS(angle) * speed
+        f.vy = SIN(angle) * speed
+        f.colour = HSV(r.hue + RANDINT(-20, 20), 0.8, 1.0)
+        f.life = 1.2 + RND() * 0.8
+        ARRAY_PUSH(sparks, f)
+    NEXT
+END SUB
+
+SUB moveRockets(dt AS FLOAT)
+    DIM i AS INTEGER
+    FOR i = LEN(rockets) - 1 TO 0 STEP -1
+        rockets[i].vy = rockets[i].vy + GRAVITY * dt
+        rockets[i].y = rockets[i].y + rockets[i].vy * dt
+        ' At the highest point (the rocket is falling again) it bursts.
+        IF rockets[i].vy >= 0 THEN
+            burst(rockets[i])
+            ARRAY_REMOVE_AT(rockets, i)
+        END IF
+    NEXT
+END SUB
+
+SUB moveSparks(dt AS FLOAT)
+    DIM i AS INTEGER
+    FOR i = LEN(sparks) - 1 TO 0 STEP -1
+        sparks[i].vy = sparks[i].vy + GRAVITY * dt
+        sparks[i].x = sparks[i].x + sparks[i].vx * dt
+        sparks[i].y = sparks[i].y + sparks[i].vy * dt
+        sparks[i].life = sparks[i].life - dt
+        IF sparks[i].life <= 0 THEN ARRAY_REMOVE_AT(sparks, i)
+    NEXT
+END SUB
+
+SUB draw()
+    CLS(RGB(8, 10, 24))
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(rockets) - 1
+        DIM r AS Rocket : r = rockets[i]
+        CIRCLE(INT(r.x), INT(r.y), 3, HSV(r.hue, 0.3, 1.0))
+    NEXT
+    FOR i = 0 TO LEN(sparks) - 1
+        DIM f AS Spark : f = sparks[i]
+        ' A spark fades in its last second.
+        DIM a AS INTEGER : a = INT(CLAMP(f.life, 0.0, 1.0) * 255)
+        DIM red_part AS INTEGER : red_part = RED(f.colour)
+        DIM green_part AS INTEGER : green_part = GREEN(f.colour)
+        DIM blue_part AS INTEGER : blue_part = BLUE(f.colour)
+        ' The tail points to where the spark came from: a short way
+        ' against its velocity.
+        DIM sx AS INTEGER : sx = INT(f.x - f.vx * 0.08)
+        DIM sy AS INTEGER : sy = INT(f.y - f.vy * 0.08)
+        DIM x AS INTEGER : x = INT(f.x)
+        DIM y AS INTEGER : y = INT(f.y)
+        LINEW(sx, sy, x, y, 2, RGBA(red_part, green_part, blue_part, _
+            a \ 2))
+        CIRCLE(x, y, 6, RGBA(red_part, green_part, blue_part, a \ 6))
+        CIRCLE(x, y, 2, RGBA(255, 255, 255, a))
+    NEXT
+    TEXT(10, 10, "Space: another rocket", RGB(120, 130, 160))
+    FLIP()
+END SUB
+
+SCREEN(WIDTH, HEIGHT, "Fireworks")
+DIM untilNext AS FLOAT : untilNext = 0
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM dt AS FLOAT : dt = DELTA()
+    untilNext = untilNext - dt
+    IF untilNext <= 0 THEN
+        launchRocket()
+        untilNext = 0.6 + RND() * 0.8
+    END IF
+    IF KEY_HIT(KEY_SPACE) THEN launchRocket()
+    ' >>> neu
+    IF MOUSE_HIT(0) THEN rocketTo(MOUSE_X(), MOUSE_Y())
+    ' <<< neu
+    moveRockets(dt)
+    moveSparks(dt)
+    draw()
+WEND

@@ -1,0 +1,97 @@
+' Solution to Chapter 13, Invent: Julia sets. A click in the
+' Mandelbrot set shows the Julia set for the point under the mouse,
+' the next click the Mandelbrot set again.
+' The new parts are marked between >>> and <<<.
+CONST WIDTH = 800
+CONST HEIGHT = 500
+CONST LIMIT = 100
+
+' How many steps until z leaves the circle of radius 2? LIMIT:
+' never -- c (probably) belongs to the set. Here z = x + i*y
+' and c = cx + i*cy.
+FUNCTION steps(cx AS FLOAT, cy AS FLOAT) AS INTEGER
+    DIM x AS FLOAT : x = 0
+    DIM y AS FLOAT : y = 0
+    DIM n AS INTEGER : n = 0
+    DO WHILE n < LIMIT
+        DIM xx AS FLOAT : xx = x * x
+        DIM yy AS FLOAT : yy = y * y
+        IF xx + yy > 4 THEN EXIT DO
+        y = 2 * x * y + cy
+        x = xx - yy + cx
+        n = n + 1
+    LOOP
+    RETURN n
+END FUNCTION
+
+' >>> neu
+' The Julia set for c: the same calculation, but z starts at the
+' pixel, and c is fixed.
+DIM julia AS BOOLEAN
+DIM jx AS FLOAT
+DIM jy AS FLOAT
+
+FUNCTION juliaSteps(zx AS FLOAT, zy AS FLOAT) AS INTEGER
+    DIM x AS FLOAT : x = zx
+    DIM y AS FLOAT : y = zy
+    DIM n AS INTEGER : n = 0
+    DO WHILE n < LIMIT
+        DIM xx AS FLOAT : xx = x * x
+        DIM yy AS FLOAT : yy = y * y
+        IF xx + yy > 4 THEN EXIT DO
+        y = 2 * x * y + jy
+        x = xx - yy + jx
+        n = n + 1
+    LOOP
+    RETURN n
+END FUNCTION
+' <<< neu
+
+' The colour by the number of steps: black for the set, otherwise
+' a hue that moves along with the steps.
+FUNCTION colour(n AS INTEGER) AS INTEGER
+    IF n = LIMIT THEN RETURN RGB(0, 0, 0)
+    RETURN HSV(220 + n * 8, 0.75, MIN(1.0, n / 12))
+END FUNCTION
+
+' Compute the whole picture once. The section: x from -2.2 to 1.0,
+' y from -1.0 to 1.0 -- 3.2 wide and 2.0 high, like the window, 8 to 5.
+SUB compute(picture AS INTEGER)
+    RENDERTARGET_BEGIN(picture)
+    DIM px AS INTEGER
+    DIM py AS INTEGER
+    FOR py = 0 TO HEIGHT - 1
+        FOR px = 0 TO WIDTH - 1
+            DIM cx AS FLOAT : cx = -2.2 + px * 3.2 / WIDTH
+            DIM cy AS FLOAT : cy = -1.0 + py * 2.0 / HEIGHT
+            ' >>> neu
+            IF julia THEN
+                ' The Julia set lies around 0: x from -1.6 to 1.6.
+                PLOT(px, py, colour(juliaSteps(cx + 0.6, cy)))
+            ELSE
+                PLOT(px, py, colour(steps(cx, cy)))
+            END IF
+            ' <<< neu
+        NEXT
+    NEXT
+    RENDERTARGET_END()
+END SUB
+
+SCREEN(WIDTH, HEIGHT, "Mandelbrot")
+' A picture that keeps its look: it is computed only once.
+DIM picture AS INTEGER : picture = RENDERTARGET_NEW(WIDTH, HEIGHT, TRUE)
+compute(picture)
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    ' >>> neu
+    IF MOUSE_HIT(0) THEN
+        IF NOT julia THEN
+            jx = -2.2 + MOUSE_X() * 3.2 / WIDTH
+            jy = -1.0 + MOUSE_Y() * 2.0 / HEIGHT
+        END IF
+        julia = NOT julia
+        compute(picture)
+    END IF
+    ' <<< neu
+    RENDERTARGET_DRAW(picture, 0, 0)
+    FLIP()
+WEND

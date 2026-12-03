@@ -331,12 +331,17 @@ zwei woerter
 ' bleibt still, und mit `--` kommen die Woerter an.
 WRITEALL("kind.dh", "PRINT ARGC(); " + CHR$(34) + "|" + CHR$(34) + "; ARG$(0)" + CHR$(10))
 SUB lauf(k AS INTEGER)
+    ' Zwei Leitungen, zwei Puffer: welche zuerst ankommt, ist Zufall. Darum
+    ' getrennt sammeln und die Fehlerausgabe voranstellen.
     DIM aus AS STRING : aus = ""
+    DIM hinweis AS STRING : hinweis = ""
     DIM leer AS INTEGER : leer = 0
     WHILE leer < 5
-        DIM t AS STRING : t = PROCESS_READ$(k) + PROCESS_ERR$(k)
-        IF t <> "" THEN
+        DIM t AS STRING : t = PROCESS_READ$(k)
+        DIM f AS STRING : f = PROCESS_ERR$(k)
+        IF t <> "" OR f <> "" THEN
             aus = aus + t
+            hinweis = hinweis + f
             leer = 0
         ELSEIF NOT PROCESS_RUNNING(k) THEN
             leer = leer + 1
@@ -344,7 +349,7 @@ SUB lauf(k AS INTEGER)
         END IF
     WEND
     DIM z AS STRING
-    FOR EACH z IN SPLIT(REPLACE$(aus, CHR$(13), ""), CHR$(10))
+    FOR EACH z IN SPLIT(REPLACE$(hinweis + aus, CHR$(13), ""), CHR$(10))
         IF z <> "" THEN PRINT "  "; REPLACE$(z, CWD$() + "/", "")
     NEXT
 END SUB

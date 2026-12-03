@@ -30,6 +30,9 @@ rust/drachenhauch_runtime/   # die Runtime dhrt (Rust/raylib/Kira)
   src/lsp.rs symbole.rs doku.rs pruef.rs pruefsammlung.rs   # Werkzeuge in dhrt
 rust/drachenhauch_modul/     # Schnittstelle eigener Module (C-ABI, Makros, Beispiel counter, vorlage/)
 rust/module/qr/              # das Modul qr (eigenes Modul, baut release.yml ueber modul.yml)
+rust/module/gtk/             # das Modul gtk (GTK 3, zur Laufzeit geladen; Entwurf docs/intern/entwurf-modul-gtk.md)
+rust/module/gtk4/            # das Modul gtk4 (GTK 4, zur Laufzeit geladen; Entwurf docs/intern/entwurf-modul-gtk4.md)
+rust/module/score/           # Notensatz (eigenes Modul: Akkorde, Stimmen, Systeme, Wiederholungen, D.C./D.S., Vorschlaege, MusicXML; Beispiel examples/notensatz/)
 rust/build_runtime.py        # Bau der Runtime (Python 3, nur Standardbibliothek)
 rust/build_wasm.py           # Bau fuer den Browser (dito)
 daten/                       # builtin_index/docs/prosa.json, meldungen.en.txt (eingebettet), bilder/, schriften/
@@ -126,8 +129,12 @@ deutsch und englisch. **Eigene Module ohne Bau** (`nachgeladen.rs`, Crate
 `rust/drachenhauch_modul`, `docs/eigene-module.md`): die Caches des
 Index sind eingefroren -- wer eine neue Stelle baut, die den Index fragt
 (Arity, Parameter, Handle-Arten, Typen), fragt `nachgeladen` mit, sonst
-kennt sie die Befehle eigener Module nicht. Die Schnittstelle (`ABI` 1)
-fällt unter `docs/stabilitaet.md`.
+kennt sie die Befehle eigener Module nicht. Die Schnittstelle (`ABI` 3)
+fällt unter `docs/stabilitaet.md`. Braucht ein Modul Dateien neben sich
+(die GTK-Laufzeit), nennt seine `paket.json` sie unter `"beilagen"` --
+`--export` nimmt sie mit; das Modul sucht sie neben sich und, im
+Unterordner seines Systems, eine Stufe höher. Ein Ereignis (`melden`)
+weckt `WINDOW_WAIT_EVENTS` (`leerlauf::wecken`).
 Rechenkerne als eigene Module mit Rust-`#[test]`s, ohne
 Fenster pruefbar (Beispiele: `farbraum.rs`, `kalender.rs`, `leinwand.rs`,
 `schnitt.rs`, `midifile.rs`).
@@ -406,6 +413,15 @@ Einzelheiten stehen in der Geschichte des Bereichs.
   signiert mit Hardened Runtime und `installer/posix/dhrt.entitlements`
   (Maschinencode, Mikrofon, Kamera).
 - Pakete und Installer nehmen nur, was git kennt (`gitFremdSammeln`).
+- Ein eigenes Modul, das eine Bibliothek samt ihren DLLs erst zur Laufzeit
+  lädt (`rust/module/gtk`), setzt unter Windows deren Ordner mit
+  `SetDllDirectoryW` -- was die Bibliothek selbst nachlädt (GTKs Bildlader),
+  sucht sonst nicht dort, und GTK bricht beim ersten Sinnbild den Prozess ab.
+- GDK 4 lässt seinen OpenGL-Kontext aktuell, das raylib-Fenster daneben
+  bliebe schwarz: `rust/module/gtk4` stellt nach jedem GTK-Befehl (und vor
+  jedem Rückruf) den Kontext des Programms wieder her und ruft vorher
+  `gdk_gl_context_clear_current` -- GDK merkt sich seinen Kontext selbst
+  und machte ihn sonst nicht wieder aktuell.
 - Der Web-Bau schaltet `graphics schriften physik` ein (`FEATURES` in
   `rust/build_wasm.py`); was dort nicht übersetzt, fällt in der Website-CI
   auf. Wer ein Feature abspaltet, das ein Beispiel der Spielwiese braucht,
@@ -420,12 +436,15 @@ git switch -c thema/kurzer-name
 # arbeiten, pro abgeschlossenem Punkt ein Commit
 git push -u origin thema/kurzer-name
 gh pr create --fill        # nutzt .github/pull_request_template.md
-gh pr checks --watch       # die sechs Pflicht-Pruefungen abwarten
+gh pr checks --watch       # die fuenf Pflicht-Pruefungen abwarten
 gh pr merge --squash
 ```
 
-`main` verlangt sechs Status-Prüfungen (`test (3.12)`, `posix-test` und
-`rust-check` je auf ubuntu/macos/windows). Die CI baut ohne Grafik, ohne
+`main` verlangt fünf Status-Prüfungen: `test (3.12)` (Windows),
+`posix-test` auf ubuntu/macos und `rust-check` auf ubuntu/windows. macOS
+fährt die Rust-Prüfungen (`.github/actions/rust-check`) im Job `posix-test`
+mit -- ein macOS-Job je Push, weil GitHub die knappen macOS-Läufer sonst
+reihenweise ohne Läufer abbricht. Die CI baut ohne Grafik, ohne
 Hardware-Features und auf drei Systemen; ein grüner Lauf auf dieser Maschine
 sagt darum wenig (der MSVC-Linker schluckt, was ld64 ablehnt). Vor dem Push
 auch `cargo check` ohne das Feature `jit` (ein verrutschtes `cfg` fällt sonst
@@ -498,7 +517,9 @@ rust\drachenhauch_runtime\target\release\dhrt pruef      # Doku, Namen, Pfade, M
   Lauf über alle `.dh` des Repos ist ein Test
   (`tests/pruef/werkzeugkette/dhrt_check.dhtest`) -- neue Fehlalarme fallen
   dort auf. Unter-Projekte (`examples/bastelzentrale/bereiche/`,
-  `ide/teile/`, Studio-Projekte) sind ausgenommen.
+  `ide/teile/`, Studio-Projekte) sind ausgenommen, ebenso Programme, die
+  ein eigenes Modul aus `rust/module/` importieren (sie prüft die Sammlung
+  des Moduls mit gebauter Bibliothek, `modul_score.dhtest`).
 - `JSON_LEN` wirft bei einem Pfad, den es nicht gibt -- vorher `JSON_HAS`; ein
   Punkt im Schlüssel ist ein Pfad, maskiert mit `JSON_KEY$`.
 - `PROCESS_START` nimmt Kindern `DHRT_FRAMES`/`DHRT_SCREENSHOT` ab und setzt

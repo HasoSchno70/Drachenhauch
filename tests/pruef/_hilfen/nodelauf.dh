@@ -48,6 +48,12 @@ SUB nlPruefen(ordner AS STRING, skript AS STRING)
     nlWarten(PROCESS_START("node", skript, EXEPATH$()), 1800000)
 END SUB
 
+' Dasselbe mit zwei Argumenten dahinter (`--lang`, `en`).
+SUB nlPruefenMit(ordner AS STRING, skript AS STRING, a AS STRING, b AS STRING)
+    CHDIR(ordner)
+    nlWarten(PROCESS_START("node", skript, EXEPATH$(), a, b), 1800000)
+END SUB
+
 ' Gibt es Node ueberhaupt? Ohne es laesst sich das Buch nicht lesen.
 FUNCTION nodeDa() AS BOOLEAN
     TRY

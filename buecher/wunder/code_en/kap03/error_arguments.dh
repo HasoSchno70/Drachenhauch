@@ -1,0 +1,7 @@
+FUNCTION area(width AS FLOAT, height AS FLOAT = 1.0) AS FLOAT
+    RETURN width * height
+END FUNCTION
+PRINT area(3, 4)
+PRINT area(3)
+PRINT area(height: 2, width: 5)
+PRINT area(3, 4, 5)

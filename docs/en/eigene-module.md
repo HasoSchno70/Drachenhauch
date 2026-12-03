@@ -162,6 +162,12 @@ PRINT COUNTER_APPLY(c, FUNCTION(x) x * 2)
 * **Events:** the queue holds 10,000 per module; if it overflows, the
   oldest one is dropped, and `MODULE_EVENT_NEXT` first returns an event
   `lost` with the number. No Drachenhauch code runs in the module's thread.
+  If the program waits for input in `FLIP` (`WINDOW_WAIT_EVENTS`), every
+  event wakes it -- it sees the event in the next frame, not only after
+  the timeout. `m.wecken()` (a report with an empty kind, from dhrt
+  2026.57) only wakes and queues nothing: for a module whose work is
+  picked up by its next command in the program's thread (the modules
+  `gtk` and `gtk4` wake this way when GLib has something to do).
 * **Callbacks** only work while your own command runs, and in its thread.
   A command with a `FUNCREF` parameter never runs as machine code -- the
   callback sees the globals as the program has them right now. An error in
@@ -175,6 +181,63 @@ The example `counter` shows all of it (`COUNTER_TICKER`, `COUNTER_SUM`,
 An image is read and written as a copy; after writing, the graphics upload
 it again at the next `FLIP`. The design is in
 [intern/entwurf-module-2.md](../intern/entwurf-module-2.md) (German).
+
+## Interface 3: holding functions, handle numbers
+
+What a module with `modul!(..., abi: 3)` can do in addition (from dhrt
+2026.58). A runtime with 3 also loads modules for 1 and 2.
+
+| What | In the module | In the program |
+|---|---|---|
+| Holding a function | `let f = r.halte(i)?;` (parameter `fn: FUNCREF`), later `f.loslassen()` | a function, a lambda or a bound method, for example for an observer |
+| Calling a held function | `r.rufe_gehalten(f, &[Wert::Ganz(5)])` -- the command is listed in `ruft_code!` | the function runs during a command of the module |
+| Calling from foreign code | `mit_ruf(\|r\| r.rufe_gehalten(f, &args))` -- the innermost running command | a signal in the middle of `GTK_ITERATE` |
+| Creating a handle without returning it | `let nr = r.handle_anlegen(art, Box::new(ding))?;` | several handles from one command (as numbers in an array) |
+| Returning an existing handle | `r.gib_handle_nr(art, nr)` | `DIM l AS COUNTER = COUNTER_LAST()` |
+| The number of a thing | `r.handle_suchen(art, zeiger)` (`None` = none) | -- |
+| A handle to a function | `Wert::Handle(art, nr)` in `rufe`/`rufe_gehalten` | arrives as a handle of its type (`TYPEOF`, `IS`) |
+
+```basic
+IMPORT "counter"
+SUB zeigen(c AS COUNTER, stand AS INTEGER)
+    PRINT TYPEOF(c); " steht auf "; stand
+END SUB
+DIM c AS COUNTER = COUNTER_NEW(0)
+COUNTER_WATCH(c, zeigen)
+COUNTER_ADD(c, step: 5)
+COUNTER_UNWATCH(c)
+```
+
+* **Whoever calls says so.** A command that calls Drachenhauch code never
+  runs as machine code (the callback would otherwise see globals that the
+  machine code holds in registers). The runtime sees a parameter
+  `fn: FUNCREF` by itself; a command that calls a **held** function often
+  has none (`COUNTER_ADD`, `GTK_ITERATE`) and is therefore listed in
+  `ruft_code!["COUNTER_ADD"]`. A command that calls with neither is an
+  error naming it -- a forgotten entry shows on the first run.
+* **Held functions live in the program's thread.** Calling only works
+  during a command of the module; letting go works from any thread (from a
+  foreign one it is queued and done before the next command) -- typically
+  in `Drop` of the thing behind a handle. Letting go twice is silent; a
+  number is never handed out again.
+* **Nesting** is allowed: a callback may call commands of the same module,
+  even the one that is calling, and may even free its own counter. Every
+  command has its own call; the module uses **only the innermost** one --
+  touching an outer one while an inner one runs is an error. So drop every
+  reference to your own things before the callback (copy values out); the
+  callback may change them.
+* What the module **receives** is still a number (`INTEGER`) -- a handle
+  too. Only what it passes to a function can be `Wert::Handle`.
+* **After an error the command calls nothing more.** Once a callback has
+  failed, its error is the command's; every further `rufe` or
+  `rufe_gehalten` of the same command returns `Err` without calling -- a
+  foreign library that keeps sending signals does not overwrite the first
+  error.
+
+The example `counter` shows all of it (`COUNTER_WATCH`, `COUNTER_UNWATCH`,
+`COUNTER_PAIR`, `COUNTER_LAST`); the modules `gtk` and `gtk4` use it for
+real (`GTK_CONNECT` with a function). The design is in
+[intern/entwurf-module-3.md](../intern/entwurf-module-3.md) (German).
 
 ## Where the library lies
 
@@ -196,10 +259,40 @@ directly in it. This way a package brings the libraries for every system;
 A folder of the same name next to the program (the Cargo project
 `counter/`) does not get in the way: `IMPORT` only takes files.
 
+`MODULE_AVAILABLE("counter")` says TRUE if the module is loaded or
+`IMPORT` would find it in these places from the program's folder --
+without loading it. This way a program that does without the module asks
+before it starts another one that imports it (`WINDOW_OPEN`; 199 and its
+“typeset” window).
+
 `dhrt --check`, the language server and the IDE load the module at the
 IMPORT in the same way. `dhrt --export` puts the library next to the exe,
 and a `.dhc` names its modules and loads them before the run (next to the
 runtime or in the working folder).
+
+## Supplements
+
+If a module needs files next to itself -- a foreign runtime such as GTK,
+data, licence texts --, its `paket.json` names them under `"beilagen"`:
+
+```json
+{
+  "name": "gtk4",
+  "dhrt": ">= 2026.56",
+  "beilagen": ["gtk4", "LIZENZEN.txt"]
+}
+```
+
+The `paket.json` lies next to the library or, if the library sits in the
+subfolder of its system, one level up. Each supplement is looked for next
+to the library first, then next to the `paket.json`. `dhrt --export` puts
+it under the same name next to the exe, where the library goes too; a
+missing one is a note (the target computer then has to have it itself). A
+supplement is a path downwards -- no absolute path, no `..`. Where the
+module looks for it at run time is its own decision (its own folder comes
+from `GetModuleHandleExW` or `dladdr`); so that development and export
+behave alike, it looks next to itself and, inside the subfolder of its
+system, one level up.
 
 ## As a package for every system
 
@@ -242,6 +335,174 @@ QR_SAVE_PNG(q, "code.png", scale: 8)
 PRINT QR_READ$("code.png")
 ```
 
+## The module gtk
+
+[`rust/module/gtk`](../../rust/module/gtk/README.md) brings windows with GTK
+3: boxes, grids and tabs, the usual widgets, menus with shortcuts, a message
+dialog and the system file chooser, every GTK property
+(`GTK_SET_PROPERTY`), user interfaces from Glade or Cambalache
+(`GTK_BUILDER`) and CSS. Signals carry a tag: `GTK_MAIN` calls a function
+of the program for each one, `GTK_ITERATE` turns them into events for a
+loop of your own (also next to `SCREEN`). Instead of a tag, `GTK_CONNECT`
+also takes a function: the signal calls it with the widget, in both loops
+and in the middle of every command that raises it. The module loads GTK only at
+start-up -- on Linux the system has it, on macOS Homebrew, on Windows it
+lies in a folder next to the module (`gtk3/bin`, the supplement that
+`--export` takes along) or in `DHRT_GTK_PATH`.
+Examples: `examples/223_gtk_modul.dh`, `examples/224_gtk_notizen.dh`; what
+GTK is worth next to the built-in gui is discussed in the (German)
+[design](../intern/entwurf-modul-gtk.md).
+
+```basic
+IMPORT "gtk"
+IF NOT GTK_INIT() THEN END
+DIM f AS GTKWIDGET = GTK_WINDOW("Hallo", 320, 120)
+DIM k AS GTKWIDGET = GTK_BUTTON("_Klick")
+GTK_ADD(f, k)
+GTK_CONNECT(k, "clicked", "knopf")
+GTK_SHOW(f)
+FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
+    PRINT tag; " "; signal
+    RETURN FALSE
+END FUNCTION
+GTK_MAIN(beiSignal)
+```
+
+## The module gtk4
+
+[`rust/module/gtk4`](../../rust/module/gtk4/README.md) is the same for GTK
+4: the commands are those of `gtk` with the prefix `GTK4_` where both
+behave alike. Different are the menus (a model with actions; the bar
+belongs to a window) and the dialogs: they do not wait, the answer comes as
+signal `response` and is read with `GTK4_RESULT$`; the forms with `$`
+(`GTK4_MESSAGE$`, `GTK4_FILE_OPEN$`) wait, optionally with a timeout. User
+interfaces from Cambalache load with their signals. Next to `SCREEN` the
+module restores raylib's OpenGL context after every GTK command. On Linux
+the package is `libgtk-4-1` (the dialogs need GTK 4.10), on Windows the
+module takes the `bin` folder of a GTK 4 build from gvsbuild (`gtk4/bin`
+next to the module, the supplement, or `DHRT_GTK4_PATH`). Examples:
+`examples/225_gtk4_modul.dh`, `examples/226_gtk4_notizen.dh`; measurements
+and the comparison with GTK 3 are in the (German)
+[design](../intern/entwurf-modul-gtk4.md).
+
+```basic
+IMPORT "gtk4"
+IF NOT GTK4_INIT() THEN END
+DIM f AS GTK4WIDGET = GTK4_WINDOW("Hallo", 320, 120)
+GTK4_MESSAGE(f, "Weiter?", "frage", "Ja|Nein")
+FUNCTION beiSignal(tag AS STRING, signal AS STRING) AS BOOLEAN
+    IF tag = "frage" THEN PRINT GTK4_RESULT$("frage")
+    RETURN FALSE
+END FUNCTION
+GTK4_SHOW(f)
+GTK4_MAIN(beiSignal)
+```
+
+## The module grid
+
+Game boards for strategy and board games are in
+[`rust/module/spielfeld`](../../rust/module/spielfeld/README.md): hex,
+square and triangle grids with coordinates, pixels, path finding, movement
+range and field of view -- a pure computing module without foreign crates.
+Its manual is [Game boards: the grid module](modul-grid.md); every version
+attaches it to its release as `drachenhauch-modul-grid.zip`.
+
+## The module mapgen
+
+Map generation is in
+[`rust/module/mapgen`](../../rust/module/mapgen/README.md): islands,
+continents, caves, regions, rivers and places from one seed, as layers in
+the same order grid takes -- also a pure computing module. Its manual is
+[Generating maps: the mapgen module](modul-mapgen.md); every version
+attaches it to its release as `drachenhauch-modul-mapgen.zip`.
+
+## The module wfc
+
+Tile synthesis is in [`rust/module/wfc`](../../rust/module/wfc/README.md):
+maps from tiles that fit their neighbours -- by edges (roads, rivers,
+walls) or learned from a small sample, in the same order as grid and
+mapgen. Its manual is [Tile synthesis: the wfc module](modul-wfc.md);
+every version attaches it to its release as `drachenhauch-modul-wfc.zip`.
+
+## The module story
+
+Dialogues are in [`rust/module/story`](../../rust/module/story/README.md):
+conversations from a small text file with nodes, answers, conditions,
+variables and own commands, handed to the program event by event
+(`STORY_NEXT`). Its manual is
+[Dialogues and narration: the story module](modul-story.md); every
+version attaches it to its release as `drachenhauch-modul-story.zip`.
+
+## The module behavior
+
+Behavior trees are in
+[`rust/module/behavior`](../../rust/module/behavior/README.md): rules for
+guards, traders and animals from a small text file (sequences, selectors
+by priority, decorators), computed tick by tick; the program carries out
+the actions (`BEHAVIOR_TICK`, `BEHAVIOR_ACTION$`). Its manual is
+[Behavior trees: the behavior module](modul-behavior.md); every version
+attaches it to its release as `drachenhauch-modul-behavior.zip`.
+
+## The module score
+
+Music engraving in
+[`rust/module/score`](../../rust/module/score/README.md): a piece as note
+text with chords, tuplets, articulation, slurs (also nested), grace notes,
+changes of time, key and clef, repeats, segno, coda and D.C./D.S. and up to
+four staves of four voices each, also with beams, slurs and tuplets across
+two staves (`SCORE_NEW`,
+`SCORE_ADD`, `SCORE_SET_STAFF`, `SCORE_SET_VOICE`), from MusicXML
+(`SCORE_LOAD`, also `.mxl`) or pitch by pitch (`SCORE_ADD_NOTE`, `SCORE_ADD_CHORD`), laid
+out by the rules of engraving (`SCORE_LAYOUT`) and returned as glyphs of
+the built-in music font, lines and triangles (`SCORE_GLYPHS`,
+`SCORE_LINES`, `SCORE_SHAPES`, words like "D.C. al Fine" in `SCORE_WORDS`),
+plus the events to play (`SCORE_EVENTS`);
+`SCORE_SAVE` writes MusicXML for MuseScore and other programs. An editor
+asks which note is at a point of the layout and changes its pitches
+(`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`). Title,
+composer and lyrics are part of the layout (`SCORE_SET_INFO`,
+`SCORE_ADD_LYRICS`), `SCORE_LAYOUT` breaks onto pages, and
+`SCORE_FROM_NOTES` writes played notes (a `.mid` file, a keyboard) as
+notation: quantized, with triplets, voices, staves, key and spelling.
+The module computes, the program draws and plays -- how is shown by
+[`examples/notensatz/main.dh`](../../examples/notensatz/main.dh). Every
+version from 2026.57 on attaches it to its release as
+`drachenhauch-modul-score.zip` (`dhrt paket suche music`); to build it
+yourself: `cargo build --release` in the module's folder.
+
+```basic
+IMPORT "score"
+DIM s AS SCORE = SCORE_NEW("time=3/4 key=G d5/4 g4/8 a b c5 | d5/4 g4 g |")
+DIM hoehe AS FLOAT = SCORE_LAYOUT(s, 60)
+DIM g AS ARRAY OF FLOAT = SCORE_GLYPHS(s)
+```
+
+## The module nav
+
+Navigation in free 2D worlds is in
+[`rust/module/nav`](../../rust/module/nav/README.md): a navmesh from the
+outline and the obstacles (grown by the radius of the agents), the
+strictly shortest path on it (`NAV_PATH`), lines of sight against the real
+outlines, and agents that follow their path and avoid each other
+(`NAV_AGENT_SET_TARGET`, `NAV_UPDATE`). Its manual is
+[Navigation in free worlds: the nav module](modul-nav.md), the example
+[`examples/gaststube`](../../examples/gaststube/LIESMICH.md); every
+version from 2026.58 on attaches it to its release as
+`drachenhauch-modul-nav.zip`.
+
+## The module glow
+
+Light and shadow in 2D are in
+[`rust/module/glow`](../../rust/module/glow/README.md): lamps and walls in
+the handle, from them a light map as an image (`GLOW_RENDER`) that the
+program lays over its scene with `BLEND_MODE("multiply")`, and the
+brightness at any point (`GLOW_LEVEL`) -- a computing module that writes to
+an `IMAGE`. Its manual is [Light and shadow in 2D: the glow
+module](modul-glow.md), the example
+[`examples/nachtmuseum`](../../examples/nachtmuseum/LIESMICH.md); every
+version from 2026.59 on attaches it to its release as
+`drachenhauch-modul-glow.zip`.
+
 ## Security
 
 A module is machine code and may do everything a program may do on the
@@ -250,7 +511,7 @@ whose source you know.
 
 ## Promise
 
-The interface has a version of its own (`ABI` = 2; modules for 1 keep loading). A module that loads
+The interface has a version of its own (`ABI` = 3; modules for 1 and 2 keep loading). A module that loads
 today loads with every later version of dhrt ([stabilitaet.md](stabilitaet.md)).
 The design with its decisions is in
 [intern/entwurf-module.md](../intern/entwurf-module.md) (German).

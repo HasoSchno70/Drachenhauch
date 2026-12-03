@@ -106,6 +106,29 @@ lief nicht: TRUE
 2 TRUE
 2 TRUE
 
+=== module_available findet ein eigenes modul, ohne es zu laden
+' Ein Programm, das ein anderes mit dem Modul startet (199 sein Fenster
+' „gesetzt“), fragt vorher, ob IMPORT es faende -- ohne es selbst zu
+' importieren. Wo IMPORT es nicht faende, ist es FALSE.
+IMPORT "helfer.dh"
+modulBauen(CWD$(), MODUL_QUELLE)
+dlStarten(["main.dh"])
+PRINT dlCode; " "; TRIM$(dlAus)
+dlStarten(["unter/main.dh"])
+PRINT dlCode; " "; TRIM$(dlAus)
+--- datei main.dh
+PRINT MODULE_AVAILABLE("counter"); " "; MODULE_AVAILABLE("COUNTER"); " "; MODULE_AVAILABLE("zaehlwerk")
+--- datei unter/main.dh
+' daneben liegt es nicht; ein Pfad ist kein Modulname
+PRINT MODULE_AVAILABLE("counter"); " "; MODULE_AVAILABLE("../counter")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
+--- erwartet
+0 TRUE TRUE FALSE
+0 FALSE FALSE
+
 === ein modul als paket mit mindestfassung
 ' In pakete/counter/ findet IMPORT es wie ein Paket aus .dh-Dateien. Nennt
 ' dessen paket.json eine neuere Laufzeit, ist das der Fehler beim IMPORT.
@@ -156,6 +179,40 @@ CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
 export 0 TRUE
 lauf 0 42 COUNTER
 ohne 1 TRUE
+
+=== export nimmt die beilagen des moduls mit
+' Die paket.json neben der Bibliothek nennt "beilagen" -- Ordner und
+' Dateien, die das Modul neben sich sucht (die GTK-Laufzeit von gtk4).
+' --export legt sie unter demselben Namen neben die Exe; fehlt eine, ist
+' das ein Hinweis, kein Fehler. Ein Weg aus dem Paket hinaus ist eine Warnung.
+IMPORT "helfer.dh"
+MKDIR("quelle")
+MKDIR("quelle/laufzeit")
+MKDIR("quelle/laufzeit/bin")
+datei("quelle/laufzeit/bin/teil.txt", "teil")
+datei("quelle/LIZENZEN.txt", "lizenzen")
+modulBauen(CWD$() + "/quelle", MODUL_QUELLE)
+datei("quelle/paket.json", "{" + Q + "name" + Q + ": " + Q + "counter" + Q + ", " + Q + "beilagen" + Q + ": [" + Q + "laufzeit" + Q + ", " + Q + "LIZENZEN.txt" + Q + ", " + Q + "fehlt" + Q + "]}")
+datei("quelle/prog.dh", "IMPORT " + Q + "counter" + Q + NL + "PRINT COUNTER_GET(COUNTER_NEW(3))")
+dlStarten(["--export", CWD$() + "/quelle/prog.dh", CWD$() + "/dist"])
+PRINT "export "; dlCode; " "; FILEEXISTS("dist/" + modulDatei$())
+PRINT "laufzeit "; FILEEXISTS("dist/laufzeit/bin/teil.txt"); " lizenzen "; FILEEXISTS("dist/LIZENZEN.txt")
+PRINT "gemeldet "; INSTR(dlAus, "Beilage " + Q + "laufzeit" + Q + " des Moduls " + Q + "counter" + Q + " mitkopiert") >= 0
+PRINT "hinweis "; INSTR(dlAus, "Beilage " + Q + "fehlt" + Q + " des Moduls " + Q + "counter" + Q + " liegt nicht beim Modul") >= 0
+datei("quelle/paket.json", "{" + Q + "beilagen" + Q + ": [" + Q + "../weg" + Q + "]}")
+dlStarten(["--export", CWD$() + "/quelle/prog.dh", CWD$() + "/dist2"])
+PRINT "hinaus "; dlCode; " "; INSTR(dlErr, "die Beilage " + Q + "../weg" + Q + " ist kein Weg nach unten") >= 0
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/pakete.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
+--- erwartet
+export 0 TRUE
+laufzeit TRUE lizenzen TRUE
+gemeldet TRUE
+hinweis TRUE
+hinaus 0 TRUE
 
 === im paket liegt die bibliothek je system in einem unterordner
 ' Ein Paket bringt die Bibliotheken fuer mehrere Systeme mit
@@ -266,6 +323,53 @@ CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
 301
 MODULE_EVENT_NEXT: kein geladenes Modul 'gibtsnicht' -- erst IMPORT "gibtsnicht"
 
+=== ein ereignis des moduls weckt das warten von flip
+' Ein Programm mit WINDOW_WAIT_EVENTS(3) wartet in FLIP auf eine Eingabe.
+' Meldet ein Modul aus seinem Faden etwas, kehrt FLIP gleich zurueck
+' (leerlauf::wecken) -- vorher lag das Ereignis bis zur Frist. Ein fremdes
+' Fenster, das das Warten weckt, macht den Fall nur schneller, nie rot;
+' WINDOW_IDLE_WAIT() zeigt, dass FLIP wirklich warten durfte.
+IMPORT "helfer.dh"
+modulBauen(CWD$(), MODUL_QUELLE)
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "counter"
+SCREEN(200, 120, "wecken")
+WINDOW_WAIT_EVENTS(3)
+' Bis der Nachlauf nach dem Start vorbei ist und FLIP warten darf.
+DIM t0 AS INTEGER = MILLIS()
+WHILE WINDOW_IDLE_WAIT() = 0 AND MILLIS() - t0 < 10000
+    FLIP()
+WEND
+PRINT "darf warten "; WINDOW_IDLE_WAIT() > 2
+COUNTER_TICKER(1, ms: 300)
+t0 = MILLIS()
+DIM bilder AS INTEGER = 0
+DIM fertig AS BOOLEAN = FALSE
+WHILE NOT fertig AND MILLIS() - t0 < 20000
+    WHILE MODULE_EVENT_NEXT("counter")
+        IF MODULE_EVENT_KIND$() = "fertig" THEN fertig = TRUE
+    WEND
+    IF NOT fertig THEN
+        FLIP()
+        bilder = bilder + 1
+    END IF
+WEND
+DIM dauer AS INTEGER = MILLIS() - t0
+PRINT "fertig "; fertig; " schnell "; dauer < 1500
+IF dauer >= 1500 THEN PRINT dauer; " ms, "; bilder; " Bilder"
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
+--- erwartet
+0
+darf warten TRUE
+fertig TRUE schnell TRUE
+
 === felder, maps und bytes gehen hinueber
 ' Schnittstelle 2c: ein Modul liest ein Feld, eine MAP und einen BUFFER und
 ' gibt Feld, MAP und BUFFER zurueck -- mit dem Typ, den die Laufzeit kennt.
@@ -375,6 +479,134 @@ CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
 TRUE
 COUNTER_APPLY: die Funktion liefert Text("text"), erwartet INTEGER
 102
+
+=== ein modul haelt eine funktion und ruft sie spaeter
+' Schnittstelle 3: COUNTER_WATCH haelt fn ueber das Ende des Befehls
+' hinaus, jedes COUNTER_ADD ruft fn(counter, stand) -- mit dem Zaehler als
+' Handle (handle_suchen). COUNTER_ADD hat keinen FUNCREF-Parameter und
+' steht darum in ruft_code! des Moduls; ohne den Eintrag ist jeder Aufruf
+' ein Fehler. Die Schleife in lauf() aendert eine Globale, die der
+' Rueckruf liest. Verschachtelt: der Rueckruf von a ruft COUNTER_ADD(b),
+' das den Beobachter von b ruft; ein Rueckruf gibt seinen eigenen Zaehler
+' frei (der Beobachter wird dabei losgelassen, waehrend er laeuft). Ein
+' Fehler im Rueckruf kommt als Fehler von COUNTER_ADD an, wie bei 2b.
+IMPORT "helfer.dh"
+modulBauen(CWD$(), MODUL_QUELLE)
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "counter"
+DIM g AS INTEGER = 0
+DIM summe AS INTEGER = 0
+DIM typ_c AS STRING = ""
+DIM stand_c AS INTEGER = 0
+DIM get_c AS INTEGER = 0
+DIM b_gesehen AS INTEGER = 0
+DIM a AS COUNTER = COUNTER_NEW(0)
+DIM b AS COUNTER = COUNTER_NEW(100)
+SUB gesehen(c AS COUNTER, stand AS INTEGER)
+    summe = summe + g
+    typ_c = TYPEOF(c)
+    stand_c = stand
+    get_c = COUNTER_GET(c)
+END SUB
+SUB lauf(z AS COUNTER)
+    DIM i AS INTEGER
+    FOR i = 1 TO 2000
+        g = i
+        COUNTER_ADD(z)
+    NEXT
+END SUB
+SUB weiter(c AS COUNTER, s AS INTEGER)
+    COUNTER_ADD(b, s)
+END SUB
+SUB auf_b(c AS COUNTER, s AS INTEGER)
+    b_gesehen = s
+END SUB
+SUB weg(c AS COUNTER, s AS INTEGER)
+    COUNTER_FREE(c)
+END SUB
+SUB kaputt(c AS COUNTER, s AS INTEGER)
+    PRINT s \ 0
+END SUB
+DIM z AS COUNTER = COUNTER_NEW(0)
+COUNTER_WATCH(z, gesehen)
+lauf(z)
+PRINT summe; " "; typ_c; " "; stand_c; " "; get_c
+COUNTER_UNWATCH(z)
+COUNTER_ADD(z)
+PRINT summe; " "; COUNTER_GET(z)
+COUNTER_WATCH(a, weiter)
+COUNTER_WATCH(b, auf_b)
+PRINT COUNTER_ADD(a, step: 5); " "; COUNTER_GET(b); " "; b_gesehen
+DIM f AS COUNTER = COUNTER_NEW(1)
+COUNTER_WATCH(f, weg)
+PRINT COUNTER_ADD(f)
+TRY
+    PRINT COUNTER_GET(f)
+CATCH e
+    PRINT INSTR(e, "COUNTER_FREE") >= 0
+END TRY
+COUNTER_WATCH(a, kaputt)
+TRY
+    COUNTER_ADD(a)
+CATCH e
+    PRINT INSTR(e, "Integer-Division durch 0") >= 0
+END TRY
+PRINT COUNTER_GET(a)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
+--- erwartet
+0
+2001000 COUNTER 2000 2000
+2001000 2001
+5 105 105
+2
+TRUE
+TRUE
+6
+
+=== ein modul legt handles an und gibt bestehende zurueck
+' Schnittstelle 3: COUNTER_PAIR legt zwei Zaehler in einem Befehl an
+' (handle_anlegen) und liefert ihre Nummern; COUNTER_LAST gibt den zuletzt
+' angelegten als Handle zurueck (gib_handle_nr) -- freigegeben ist das der
+' Fehler jedes Handles.
+IMPORT "helfer.dh"
+modulBauen(CWD$(), MODUL_QUELLE)
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "counter"
+DIM paar AS ARRAY OF INTEGER = COUNTER_PAIR(7)
+DIM p1 AS COUNTER = paar[0]
+DIM p2 AS COUNTER = paar[1]
+PRINT COUNTER_GET(p1); " "; COUNTER_GET(p2); " "; LEN(paar); " "; paar[0] <> paar[1]
+DIM l AS COUNTER = COUNTER_LAST()
+PRINT COUNTER_GET(l); " "; l = p2; " "; TYPEOF(l)
+DIM n AS COUNTER = COUNTER_NEW(42)
+PRINT COUNTER_GET(COUNTER_LAST())
+COUNTER_FREE(n)
+TRY
+    PRINT COUNTER_GET(COUNTER_LAST())
+CATCH e
+    PRINT INSTR(e, "COUNTER_LAST") = 0; " "; INSTR(e, "COUNTER_FREE") >= 0
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
+--- erwartet
+0
+7 8 2 TRUE
+8 TRUE COUNTER
+42
+TRUE TRUE
 
 === das modul meldet sich auf englisch
 ' Schnittstelle 2d: das Modul bringt englische Vorlagen fuer seine

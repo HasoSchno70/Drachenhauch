@@ -1,0 +1,14 @@
+' Chapter 18, Step 1 -- a scale made of numbers: each semitone is
+' 2^(1/12) times the previous one, and after twelve semitones the
+' frequency has doubled -- an octave.
+IMPORT "audio"
+DIM names AS ARRAY OF STRING
+names = ["A", "A#", "B", "C", "C#", "D", "D#", "E", "F", "F#", "G", _
+         "G#", "A"]
+DIM n AS INTEGER
+FOR n = 0 TO 12
+    DIM f AS FLOAT : f = 220 * 2 ^ (n / 12)
+    PRINT LEFT$(names[n] + "    ", 4); FORMAT$(f, "%6.1f"); " Hz"
+    AUDIO_PLAY(AUDIO_NOTE("triangle", f, 250, 5, 0, 1, 60, 0.5))
+    SLEEP(300)
+NEXT

@@ -1,0 +1,403 @@
+' Wache -- das eigene Modul behavior (rust/module/behavior): zwei Wachen
+' und ein Dieb, jede Figur mit einem Verhaltensbaum aus hof.behavior. Die
+' Baeume entscheiden, was eine Figur tut (patrouillieren, verfolgen,
+' zuschlagen, suchen; schleichen, stehlen, fliehen); dieses Programm
+' fuehrt die Aktionen aus, bewegt die Figuren und zeigt rechts den Baum
+' der gewaehlten Figur mit dem Ergebnis jedes Knotens im letzten Tick.
+'
+'   Tab, Klick     eine andere Figur fuer die Baumansicht
+'   Leertaste      anhalten / weiter
+'   R              von vorn
+'
+' Das Modul holt `dhrt paket hole` (paket.json neben dieser Datei).
+
+IMPORT "behavior"
+
+CONST BREITE AS INTEGER = 900
+CONST HOEHE AS INTEGER = 560
+' Der Hof links, rechts die Baumansicht.
+CONST HOF AS INTEGER = 600
+CONST MAUER AS INTEGER = 20
+' So weit sieht eine Wache, so weit oeffnet sich ihr Blick (halber Winkel),
+' so nah spuert sie den Dieb auch von hinten.
+CONST SICHT AS FLOAT = 120
+CONST KEGEL AS FLOAT = 50
+CONST NAH AS FLOAT = 40
+' Ist eine Wache naeher, ohne ihn zu sehen, lauert der Dieb.
+CONST GEFAHR_WEITE AS FLOAT = 140
+' So lange flieht er weiter, nachdem ihn zuletzt eine Wache sah.
+CONST ANGST AS FLOAT = 2
+CONST TRUHE_X AS INTEGER = 520
+CONST TRUHE_Y AS INTEGER = 70
+CONST TOR_X AS INTEGER = 34
+CONST TOR_Y AS INTEGER = 475
+CONST ZEILE_H AS INTEGER = 14
+
+DIM boden AS INTEGER = RGB(150, 138, 116)
+DIM fuge AS INTEGER = RGB(132, 120, 100)
+DIM stein AS INTEGER = RGB(78, 72, 68)
+DIM holz AS INTEGER = RGB(112, 72, 42)
+DIM goldfarbe AS INTEGER = RGB(236, 186, 60)
+DIM tafel AS INTEGER = RGB(28, 30, 36)
+DIM kopf AS INTEGER = RGB(44, 48, 60)
+DIM schrift AS INTEGER = RGB(226, 226, 232)
+DIM grau AS INTEGER = RGB(130, 132, 142)
+DIM laeuft AS INTEGER = RGB(255, 206, 80)
+DIM erfolg AS INTEGER = RGB(90, 200, 120)
+DIM gescheitert AS INTEGER = RGB(220, 90, 80)
+DIM nichtDran AS INTEGER = RGB(80, 82, 92)
+
+CLASS Figur
+    DIM name AS STRING
+    DIM b AS BEHAVIOR
+    DIM wache AS BOOLEAN
+    DIM x AS FLOAT
+    DIM y AS FLOAT
+    ' Blickrichtung in Grad, 0 = rechts, 90 = unten.
+    DIM winkel AS FLOAT
+    DIM farbe AS INTEGER
+    ' Die vier Punkte der Runde (Wachen).
+    DIM wegX AS ARRAY OF FLOAT
+    DIM wegY AS ARRAY OF FLOAT
+    ' Wo die Wache den Dieb zuletzt gesehen hat.
+    DIM spurX AS FLOAT
+    DIM spurY AS FLOAT
+    DIM sieht AS BOOLEAN
+    ' Bis wann sich der Dieb noch verfolgt fuehlt.
+    DIM angstBis AS FLOAT
+
+    SUB Init(n AS STRING, q AS BEHAVIOR, ax AS FLOAT, ay AS FLOAT, f AS INTEGER)
+        name = n
+        b = q
+        x = ax
+        y = ay
+        farbe = f
+    END SUB
+END CLASS
+
+DIM figuren AS ARRAY OF Figur
+DIM geladen AS BOOLEAN = FALSE
+DIM gewaehlt AS INTEGER = 0
+DIM angehalten AS BOOLEAN = FALSE
+DIM uhr AS FLOAT = 0
+DIM gefangen AS INTEGER = 0
+' Was geschah: "Zeit Figur Ereignis", fuer die Anzeige und fuer Tests.
+DIM protokoll AS ARRAY OF STRING
+
+SUB notieren(t AS STRING)
+    ARRAY_PUSH(protokoll, FORMAT$(uhr, "%.1f") + " " + t)
+END SUB
+
+FUNCTION neueWache(n AS STRING, q AS BEHAVIOR, xs AS ARRAY OF FLOAT, ys AS ARRAY OF FLOAT, punkt AS INTEGER) AS Figur
+    DIM f AS Figur = NEW Figur(n, q, xs[punkt], ys[punkt], RGB(70, 110, 200))
+    f.wache = TRUE
+    f.wegX = xs
+    f.wegY = ys
+    BEHAVIOR_SET(q, "punkt", punkt)
+    RETURN f
+END FUNCTION
+
+SUB neuStarten()
+    IF geladen THEN
+        DIM alt AS Figur
+        FOR EACH alt IN figuren
+            BEHAVIOR_FREE(alt.b)
+        NEXT
+    END IF
+    DIM w AS BEHAVIOR = BEHAVIOR_LOAD("hof.behavior", "wache")
+    DIM figurenNeu AS ARRAY OF Figur
+    figuren = figurenNeu
+    ARRAY_PUSH(figuren, neueWache("Wache 1", w, [100.0, 400.0, 400.0, 100.0], [140.0, 140.0, 260.0, 260.0], 0))
+    ARRAY_PUSH(figuren, neueWache("Wache 2", BEHAVIOR_COPY(w), [160.0, 480.0, 480.0, 160.0], [340.0, 340.0, 500.0, 500.0], 2))
+    ARRAY_PUSH(figuren, NEW Figur("Dieb", BEHAVIOR_LOAD("hof.behavior", "dieb"), TOR_X, TOR_Y, RGB(120, 60, 140)))
+    geladen = TRUE
+    uhr = 0
+    gefangen = 0
+    DIM leer AS ARRAY OF STRING
+    protokoll = leer
+END SUB
+
+' Ein Winkel in -180..180.
+FUNCTION normal(w AS FLOAT) AS FLOAT
+    WHILE w > 180
+        w = w - 360
+    WEND
+    WHILE w < -180
+        w = w + 360
+    WEND
+    RETURN w
+END FUNCTION
+
+FUNCTION siehtDieb(w AS Figur, d AS Figur, ab AS FLOAT) AS BOOLEAN
+    IF ab < NAH THEN RETURN TRUE
+    IF ab > SICHT THEN RETURN FALSE
+    DIM richtung AS FLOAT = DEG(ATAN2(d.y - w.y, d.x - w.x))
+    RETURN ABS(normal(richtung - w.winkel)) <= KEGEL
+END FUNCTION
+
+' Ein Stueck auf (zx, zy) zu; TRUE, wenn die Figur dort ist.
+FUNCTION gehe(f AS Figur, zx AS FLOAT, zy AS FLOAT, tempo AS FLOAT, dt AS FLOAT) AS BOOLEAN
+    DIM dx AS FLOAT = zx - f.x
+    DIM dy AS FLOAT = zy - f.y
+    DIM weit AS FLOAT = HYPOT(dx, dy)
+    IF weit < 2 THEN RETURN TRUE
+    DIM schritt AS FLOAT = MIN(weit, tempo * dt)
+    f.x = f.x + dx / weit * schritt
+    f.y = f.y + dy / weit * schritt
+    f.winkel = DEG(ATAN2(dy, dx))
+    RETURN weit - schritt < 2
+END FUNCTION
+
+' Weg von der naechsten Wache, etwas zur Hofmitte hin, damit er nicht
+' in einer Ecke landet; die Mauer haelt ihn auf.
+SUB fliehen(d AS Figur, dt AS FLOAT)
+    DIM naechste AS Figur = figuren[0]
+    IF HYPOT(figuren[1].x - d.x, figuren[1].y - d.y) < HYPOT(naechste.x - d.x, naechste.y - d.y) THEN naechste = figuren[1]
+    DIM wx AS FLOAT = d.x - naechste.x
+    DIM wy AS FLOAT = d.y - naechste.y
+    DIM weit AS FLOAT = MAX(1, HYPOT(wx, wy))
+    DIM mx AS FLOAT = HOF / 2 - d.x
+    DIM my AS FLOAT = HOEHE / 2 - d.y
+    DIM mitte AS FLOAT = MAX(1, HYPOT(mx, my))
+    gehe(d, d.x + (wx / weit + 0.6 * mx / mitte) * 50, d.y + (wy / weit + 0.6 * my / mitte) * 50, 100, dt)
+    d.x = MAX(MAUER + 10, MIN(HOF - MAUER - 10, d.x))
+    d.y = MAX(MAUER + 10, MIN(HOEHE - MAUER - 10, d.y))
+END SUB
+
+SUB erwischt(w AS Figur, d AS Figur)
+    gefangen = gefangen + 1
+    notieren(w.name + " erwischt den Dieb")
+    d.x = TOR_X
+    d.y = TOR_Y
+    BEHAVIOR_SET(d.b, "beute", FALSE)
+    BEHAVIOR_SET(d.b, "bedroht", FALSE)
+    d.angstBis = 0
+    BEHAVIOR_RESET(d.b)
+END SUB
+
+' Fuehrt die laufende Aktion der Figur ein Stueck weiter aus.
+SUB handeln(f AS Figur, dt AS FLOAT)
+    DIM d AS Figur = figuren[2]
+    SELECT CASE BEHAVIOR_ACTION$(f.b)
+    CASE "gehe_zu"
+        DIM p AS INTEGER = VAL(BEHAVIOR_ACTION_ARGS(f.b)[0])
+        IF gehe(f, f.wegX[p], f.wegY[p], 70, dt) THEN BEHAVIOR_SUCCEED(f.b)
+    CASE "verfolgen"
+        gehe(f, d.x, d.y, 76, dt)
+    CASE "schlagen"
+        IF BEHAVIOR_ACTION_TIME(f.b) >= 0.35 THEN
+            IF HYPOT(d.x - f.x, d.y - f.y) < 40 THEN erwischt(f, d)
+            BEHAVIOR_SUCCEED(f.b)
+        END IF
+    CASE "suchen"
+        ' Zur Spur, dann dort umsehen.
+        IF gehe(f, f.spurX, f.spurY, 60, dt) THEN f.winkel = f.winkel + 150 * dt
+    CASE "schleichen"
+        IF gehe(f, TRUHE_X - 34, TRUHE_Y + 14, 60, dt) THEN BEHAVIOR_SUCCEED(f.b)
+    CASE "stehlen"
+        IF BEHAVIOR_ACTION_TIME(f.b) >= 1.2 THEN BEHAVIOR_SUCCEED(f.b)
+    CASE "zum_tor"
+        IF gehe(f, TOR_X, TOR_Y, 65, dt) THEN BEHAVIOR_SUCCEED(f.b)
+    CASE "fliehen"
+        fliehen(f, dt)
+    CASE "lauern"
+        ' Stehen bleiben und abwarten.
+        IF BEHAVIOR_ACTION_TIME(f.b) >= 1.5 THEN BEHAVIOR_SUCCEED(f.b)
+    END SELECT
+END SUB
+
+' Ein Schritt der Welt: sehen, Baeume ticken, Aktionen ausfuehren.
+SUB schritt(dt AS FLOAT)
+    uhr = uhr + dt
+    DIM d AS Figur = figuren[2]
+    DIM gefahr AS BOOLEAN = FALSE
+    DIM i AS INTEGER
+    FOR i = 0 TO 1
+        DIM w AS Figur = figuren[i]
+        DIM ab AS FLOAT = HYPOT(d.x - w.x, d.y - w.y)
+        w.sieht = siehtDieb(w, d, ab)
+        IF w.sieht THEN
+            w.spurX = d.x
+            w.spurY = d.y
+            d.angstBis = uhr + ANGST
+        ELSEIF ab < GEFAHR_WEITE THEN
+            gefahr = TRUE
+        END IF
+        BEHAVIOR_SET(w.b, "sieht", w.sieht)
+        BEHAVIOR_SET(w.b, "abstand", ab)
+    NEXT
+    BEHAVIOR_SET(d.b, "bedroht", uhr < d.angstBis)
+    BEHAVIOR_SET(d.b, "gefahr", gefahr)
+    BEHAVIOR_SET(d.b, "an_der_truhe", HYPOT(d.x - (TRUHE_X - 34), d.y - (TRUHE_Y + 14)) < 3)
+    DIM f AS Figur
+    FOR EACH f IN figuren
+        BEHAVIOR_TICK(f.b, dt)
+        IF BEHAVIOR_ABORTED$(f.b) <> "" THEN notieren(f.name + " bricht " + BEHAVIOR_ABORTED$(f.b) + " ab")
+        IF BEHAVIOR_ACTION_STARTED(f.b) THEN notieren(f.name + " " + BEHAVIOR_ACTION$(f.b))
+        handeln(f, dt)
+    NEXT
+END SUB
+
+' ------------------------------------------------------------- Zeichnen
+
+SUB hofZeichnen()
+    BOX(0, 0, HOF, HOEHE, stein)
+    BOX(MAUER, MAUER, HOF - MAUER, HOEHE - MAUER, boden)
+    DIM i AS INTEGER
+    FOR i = MAUER + 40 TO HOF - MAUER STEP 40
+        LINEW(i, MAUER, i, HOEHE - MAUER, 1, fuge)
+    NEXT
+    FOR i = MAUER + 40 TO HOEHE - MAUER STEP 40
+        LINEW(MAUER, i, HOF - MAUER, i, 1, fuge)
+    NEXT
+    ' Das Tor links unten
+    BOX(0, TOR_Y - 36, MAUER, TOR_Y + 36, holz)
+    FOR i = TOR_Y - 30 TO TOR_Y + 30 STEP 12
+        LINEW(2, i, MAUER - 2, i, 2, RGB(70, 44, 26))
+    NEXT
+    ' Fackeln
+    DIM fx AS INTEGER
+    FOR EACH fx IN [150, 300, 450]
+        CIRCLE(fx, 10, 22, RGBA(255, 170, 60, 50))
+        CIRCLE(fx, 10, 6, RGB(255, 190, 80))
+    NEXT
+    ' Faesser rechts unten
+    CIRCLE(552, 512, 16, holz)
+    CIRCLE(520, 518, 14, holz)
+    CIRCLE(552, 512, 9, RGB(90, 58, 34))
+END SUB
+
+SUB truhe()
+    DIM offen AS BOOLEAN = BEHAVIOR_ACTION$(figuren[2].b) = "stehlen"
+    BOX(TRUHE_X - 20, TRUHE_Y - 12, TRUHE_X + 20, TRUHE_Y + 14, holz)
+    BOX(TRUHE_X - 20, TRUHE_Y - 2, TRUHE_X + 20, TRUHE_Y + 2, goldfarbe)
+    IF offen THEN
+        BOX(TRUHE_X - 20, TRUHE_Y - 24, TRUHE_X + 20, TRUHE_Y - 12, RGB(90, 58, 34))
+        CIRCLE(TRUHE_X, TRUHE_Y - 6, 8, RGBA(255, 230, 120, 200))
+    ELSE
+        BOX(TRUHE_X - 3, TRUHE_Y - 4, TRUHE_X + 3, TRUHE_Y + 4, RGB(60, 50, 40))
+    END IF
+END SUB
+
+SUB blick(w AS Figur)
+    DIM farbe AS INTEGER = IIF(w.sieht, RGBA(255, 80, 60, 70), RGBA(255, 240, 160, 55))
+    PIE(w.x, w.y, SICHT, w.winkel - KEGEL, w.winkel + KEGEL, farbe)
+END SUB
+
+SUB figurZeichnen(f AS Figur, nr AS INTEGER)
+    DIM a AS STRING = BEHAVIOR_ACTION$(f.b)
+    IF nr = gewaehlt THEN CIRCLE(f.x, f.y, 19, RGBA(255, 255, 255, 90))
+    IF f.wache THEN
+        ' Speer in Blickrichtung, beim Schlagen weit vorgestossen
+        DIM lang AS FLOAT = IIF(a = "schlagen", 34, 22)
+        DIM r AS FLOAT = RAD(f.winkel)
+        LINEW(f.x, f.y, f.x + COS(r) * lang, f.y + SIN(r) * lang, 3, RGB(200, 200, 210))
+        CIRCLE(f.x, f.y, 12, f.farbe)
+        CIRCLE(f.x, f.y, 7, RGB(170, 175, 190))
+    ELSE
+        CIRCLE(f.x, f.y, 11, f.farbe)
+        CIRCLE(f.x, f.y, 6, RGB(60, 30, 70))
+        IF BEHAVIOR_GET(f.b, "beute") THEN CIRCLE(f.x + 9, f.y + 8, 6, goldfarbe)
+    END IF
+    IF a <> "" THEN
+        TEXT_SET_SIZE(12)
+        TEXT(f.x - TEXT_WIDTH(a) / 2, f.y - 30, a, schrift)
+    END IF
+END SUB
+
+FUNCTION statusFarbe(s AS STRING) AS INTEGER
+    SELECT CASE s
+    CASE "running"
+        RETURN laeuft
+    CASE "success"
+        RETURN erfolg
+    CASE "failure"
+        RETURN gescheitert
+    END SELECT
+    RETURN nichtDran
+END FUNCTION
+
+SUB baumansicht()
+    DIM f AS Figur = figuren[gewaehlt]
+    BOX(HOF, 0, BREITE, HOEHE, tafel)
+    BOX(HOF, 0, BREITE, 44, kopf)
+    TEXT_SET_SIZE(18)
+    TEXT_BOLD(TRUE)
+    TEXT(HOF + 14, 12, "Baum von " + f.name, schrift)
+    TEXT_BOLD(FALSE)
+    TEXT_SET_SIZE(13)
+    TEXT(HOF + 14, 52, "tree " + BEHAVIOR_TREE$(f.b) + "   (Tab: andere Figur)", grau)
+    DIM kn AS ARRAY OF STRING = BEHAVIOR_NODES(f.b)
+    DIM ti AS ARRAY OF INTEGER = BEHAVIOR_NODE_DEPTHS(f.b)
+    DIM st AS ARRAY OF STRING = BEHAVIOR_NODE_STATUS(f.b)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(kn) - 1
+        DIM x AS INTEGER = HOF + 16 + ti[i] * 14
+        DIM y AS INTEGER = 70 + i * ZEILE_H
+        CIRCLE(x + 4, y + 7, 4, statusFarbe(st[i]))
+        TEXT(x + 14, y, kn[i], IIF(st[i] = "", grau, schrift))
+    NEXT
+    ' Unten: Aktion, Variablen, Zaehler, Legende
+    DIM y0 AS INTEGER = HOEHE - 118
+    LINEW(HOF + 10, y0 - 8, BREITE - 10, y0 - 8, 1, nichtDran)
+    DIM a AS STRING = BEHAVIOR_ACTION$(f.b)
+    IF a = "" THEN a = "-" ELSE a = a + "  " + FORMAT$(BEHAVIOR_ACTION_TIME(f.b), "%.1f") + " s"
+    TEXT(HOF + 14, y0, "Aktion: " + a, schrift)
+    DIM v AS STRING
+    IF f.wache THEN
+        v = "sieht " + STR$(BEHAVIOR_GET(f.b, "sieht")) + "   alarm " + STR$(BEHAVIOR_GET(f.b, "alarm")) + "   punkt " + STR$(BEHAVIOR_GET(f.b, "punkt"))
+    ELSE
+        v = "bedroht " + STR$(BEHAVIOR_GET(f.b, "bedroht")) + "   beute " + STR$(BEHAVIOR_GET(f.b, "beute"))
+    END IF
+    TEXT(HOF + 14, y0 + 18, v, grau)
+    DIM gold AS INTEGER = BEHAVIOR_GET(figuren[2].b, "gold")
+    TEXT(HOF + 14, y0 + 40, "Beute " + STR$(gold) + "     Gefangen " + STR$(gefangen), goldfarbe)
+    DIM namen AS ARRAY OF STRING = ["läuft", "Erfolg", "gescheitert", "nicht dran"]
+    DIM farben AS ARRAY OF INTEGER = [laeuft, erfolg, gescheitert, nichtDran]
+    FOR i = 0 TO 3
+        DIM lx AS INTEGER = HOF + 14 + (i MOD 2) * 130
+        DIM ly AS INTEGER = HOEHE - 40 + (i \ 2) * 18
+        CIRCLE(lx + 5, ly + 7, 5, farben[i])
+        TEXT(lx + 14, ly, namen[i], grau)
+    NEXT
+END SUB
+
+SUB zeichnen()
+    CLS(tafel)
+    hofZeichnen()
+    truhe()
+    blick(figuren[0])
+    blick(figuren[1])
+    DIM i AS INTEGER
+    FOR i = 0 TO 2
+        figurZeichnen(figuren[i], i)
+    NEXT
+    IF angehalten THEN
+        TEXT_SET_SIZE(20)
+        TEXT(HOF / 2 - 50, HOEHE / 2 - 10, "angehalten", schrift)
+    END IF
+    baumansicht()
+END SUB
+
+SUB bedienen()
+    IF KEY_HIT(KEY_TAB) THEN gewaehlt = (gewaehlt + 1) MOD 3
+    IF KEY_HIT(KEY_SPACE) THEN angehalten = NOT angehalten
+    IF KEY_HIT(KEY_R) THEN neuStarten()
+    IF MOUSE_HIT(0) THEN
+        DIM i AS INTEGER
+        FOR i = 0 TO 2
+            IF HYPOT(MOUSE_X() - figuren[i].x, MOUSE_Y() - figuren[i].y) < 20 THEN gewaehlt = i
+        NEXT
+    END IF
+END SUB
+
+SCREEN(BREITE, HOEHE, "Wache -- Modul behavior")
+neuStarten()
+SETFPS(60)
+
+WHILE NOT QUITREQUESTED()
+    bedienen()
+    IF NOT angehalten THEN schritt(MIN(DELTA(), 0.05))
+    zeichnen()
+    FLIP()
+WEND

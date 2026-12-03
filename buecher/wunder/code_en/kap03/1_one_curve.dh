@@ -1,0 +1,33 @@
+' Chapter 3, Step 1 -- a spirograph curve in one go.
+' A small wheel rolls inside a big ring; a pen in the wheel
+' draws the path.
+CONST MX = 400
+CONST MY = 250
+
+FUNCTION curveX(t AS FLOAT, ring AS FLOAT, rad AS FLOAT,
+                pen AS FLOAT) AS FLOAT
+    DIM inner AS FLOAT : inner = ring - rad
+    RETURN MX + inner * COS(t) + pen * COS(inner / rad * t)
+END FUNCTION
+
+FUNCTION curveY(t AS FLOAT, ring AS FLOAT, rad AS FLOAT,
+                pen AS FLOAT) AS FLOAT
+    DIM inner AS FLOAT : inner = ring - rad
+    RETURN MY + inner * SIN(t) - pen * SIN(inner / rad * t)
+END FUNCTION
+
+SCREEN(800, 500, "Spirograph")
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    CLS(RGB(12, 14, 28))
+    DIM t AS FLOAT
+    DIM oldX AS FLOAT : oldX = curveX(0, 220, 84, 60)
+    DIM oldY AS FLOAT : oldY = curveY(0, 220, 84, 60)
+    FOR t = 0.02 TO 2 * PI * 21 STEP 0.02
+        DIM x AS FLOAT : x = curveX(t, 220, 84, 60)
+        DIM y AS FLOAT : y = curveY(t, 220, 84, 60)
+        LINE(oldX, oldY, x, y, RGB(240, 200, 120))
+        oldX = x
+        oldY = y
+    NEXT
+    FLIP()
+WEND

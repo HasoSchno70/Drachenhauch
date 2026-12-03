@@ -1,0 +1,41 @@
+' Solution to Chapter 12, Extend 1: wind in the tree -- each branch
+' leans
+' a little, the thin ones further out more than the trunk.
+' The new parts are marked between >>> and <<<.
+CONST WIDTH = 800
+CONST HEIGHT = 500
+' >>> neu
+' How far each fork is leaning right now, in degrees.
+DIM wind AS FLOAT
+' <<< neu
+
+' A branch from (x, y) in direction `angle` (degrees, 0 = upwards). If
+' there is depth left, two shorter ones grow at its tip.
+SUB branch(x AS FLOAT, y AS FLOAT, angle AS FLOAT, length AS FLOAT, _
+        depth AS INTEGER)
+    DIM ex AS FLOAT : ex = x + SIN(RAD(angle)) * length
+    DIM ey AS FLOAT : ey = y - COS(RAD(angle)) * length
+    DIM colour AS INTEGER : colour = HSV(30 + (10 - depth) * 10, 0.6, _
+        0.7)
+    LINEW(x, y, ex, ey, MAX(1, depth), colour)
+    IF depth > 0 THEN
+        ' >>> neu
+        ' The higher the fork (small depth), the more it gives way.
+        DIM lean AS FLOAT : lean = wind * (10 - depth) / 10
+        branch(ex, ey, angle - 25 + lean, length * 0.72, depth - 1)
+        branch(ex, ey, angle + 25 + lean, length * 0.72, depth - 1)
+        ' <<< neu
+    END IF
+END SUB
+
+SCREEN(WIDTH, HEIGHT, "Tree")
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    CLS(RGB(225, 235, 245))
+    ' >>> neu
+    ' Gusts: two waves on top of each other -- otherwise it looks like a
+    ' pendulum.
+    wind = 6 * SIN(TIMER() * 1.3) + 3 * SIN(TIMER() * 3.1)
+    ' <<< neu
+    branch(WIDTH / 2, HEIGHT - 20, 0, 110, 9)
+    FLIP()
+WEND

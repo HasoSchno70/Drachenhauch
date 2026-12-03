@@ -1,0 +1,8 @@
+' Chapter 19, what can go wrong: a tuple with three values unpacked
+' into two names.
+FUNCTION three_parts() AS TUPLE
+    RETURN (0.8, 0.4, 0.1)
+END FUNCTION
+DIM bass AS FLOAT
+DIM centre AS FLOAT
+(bass, centre) = three_parts()

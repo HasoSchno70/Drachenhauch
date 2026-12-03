@@ -1,0 +1,44 @@
+' Bild fuer Kapitel 4: wo 0 Grad ist. Links die Uhr: 0 oben, im
+' Uhrzeigersinn. Rechts SIN und COS auf dem Bildschirm: 0 rechts, und
+' weil y nach unten waechst, ebenfalls im Uhrzeigersinn. Der Unterschied
+' ist eine Vierteldrehung -- daher RAD(grad - 90).
+SCREEN(800, 440, "Angle")
+DIM picture AS INTEGER
+FOR picture = 1 TO 3
+    CLS(RGB(250, 250, 248))
+    DIM ink AS INTEGER : ink = RGB(40, 40, 50)
+    DIM blue_part AS INTEGER : blue_part = RGB(60, 110, 190)
+    DIM red_part AS INTEGER : red_part = RGB(200, 70, 60)
+    DIM k AS INTEGER
+    FOR k = 0 TO 1
+        DIM mx AS INTEGER : mx = 180 + k * 440
+        CIRCLE_OUTLINE(mx, 200, 120, ink)
+        DIM g AS INTEGER
+        FOR g = 0 TO 270 STEP 90
+            ' k = 0: Uhrwinkel (0 oben), k = 1: Bildschirmwinkel (0 rechts)
+            DIM w AS FLOAT : w = RAD(g - IIF(k = 0, 90, 0))
+            DIM px AS FLOAT : px = mx + COS(w) * 120
+            DIM py AS FLOAT : py = 200 + SIN(w) * 120
+            CIRCLE(px, py, 6, IIF(g = 0, red_part, blue_part))
+            DIM s AS STRING : s = STR$(g) + " degrees"
+            ' Oben und unten mittig neben den Punkt, links und rechts
+            ' darueber, nach aussen geschoben.
+            DIM tx AS FLOAT : tx = px - TEXT_WIDTH(s) / 2
+            DIM ty AS FLOAT : ty = py + SIN(w) * 26 - 9
+            IF ABS(COS(w)) > 0.5 THEN
+                ty = py - 38
+                tx = IIF(COS(w) > 0, px - 20, px - TEXT_WIDTH(s) + 20)
+            END IF
+            TEXT(tx, ty, s, IIF(g = 0, red_part, ink))
+        NEXT
+        ' Ein Pfeil fuer die Drehrichtung
+        DIM a AS FLOAT
+        FOR a = 20 TO 70 STEP 2
+            DIM wa AS FLOAT : wa = RAD(a - IIF(k = 0, 90, 0))
+            CIRCLE(mx + COS(wa) * 92, 200 + SIN(wa) * 92, 2, blue_part)
+        NEXT
+    NEXT
+    TEXT(130, 405, "on the clock", ink)
+    TEXT(500, 405, "SIN and COS on the screen", ink)
+    FLIP()
+NEXT

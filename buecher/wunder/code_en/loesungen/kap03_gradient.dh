@@ -1,0 +1,90 @@
+' Solution to Chapter 3, Extend 1: the curve slowly changes colour
+' while it is being drawn.
+' The new parts are marked between >>> and <<<.
+CONST MX = 400
+CONST MY = 250
+CONST RINGRADIUS = 220
+CONST SPEED = 4.0
+
+' The greatest common divisor, after Euclid.
+FUNCTION gcd(a AS INTEGER, b AS INTEGER) AS INTEGER
+    IF b = 0 THEN RETURN a
+    RETURN gcd(b, a MOD b)
+END FUNCTION
+
+' Where the pen is when the wheel has rolled through the angle t.
+FUNCTION curveX(t AS FLOAT, rad AS FLOAT, pen AS FLOAT,
+                ring AS FLOAT = RINGRADIUS) AS FLOAT
+    DIM inner AS FLOAT : inner = ring - rad
+    RETURN MX + inner * COS(t) + pen * COS(inner / rad * t)
+END FUNCTION
+
+FUNCTION curveY(t AS FLOAT, rad AS FLOAT, pen AS FLOAT,
+                ring AS FLOAT = RINGRADIUS) AS FLOAT
+    DIM inner AS FLOAT : inner = ring - rad
+    RETURN MY + inner * SIN(t) - pen * SIN(inner / rad * t)
+END FUNCTION
+
+DIM rad AS INTEGER
+DIM pen AS INTEGER
+DIM hue AS INTEGER
+DIM t AS FLOAT
+DIM finish AS FLOAT
+DIM canvas AS INTEGER
+
+SUB newCurve()
+    rad = RANDINT(40, 150)
+    pen = RANDINT(20, rad)
+    hue = RANDINT(0, 359)
+    t = 0
+    ' The curve closes after rad / gcd laps of the wheel.
+    finish = 2 * PI * rad / gcd(RINGRADIUS, rad)
+    RENDERTARGET_CLEAR(canvas, RGB(12, 14, 28))
+END SUB
+
+SUB drawWheels()
+    DIM grey AS INTEGER : grey = RGB(90, 100, 130)
+    CIRCLE_OUTLINE(MX, MY, RINGRADIUS, grey)
+    DIM rx AS FLOAT : rx = MX + (RINGRADIUS - rad) * COS(t)
+    DIM ry AS FLOAT : ry = MY + (RINGRADIUS - rad) * SIN(t)
+    CIRCLE_OUTLINE(rx, ry, rad, grey)
+    DIM sx AS FLOAT : sx = curveX(t, rad: rad, pen: pen)
+    DIM sy AS FLOAT : sy = curveY(t, rad: rad, pen: pen)
+    LINE(rx, ry, sx, sy, grey)
+    CIRCLE(sx, sy, 4, RGB(255, 255, 255))
+END SUB
+
+SCREEN(800, 500, "Spirograph")
+' TRUE: the picture stays until we clear it ourselves.
+canvas = RENDERTARGET_NEW(800, 500, TRUE)
+newCurve()
+DIM pause AS FLOAT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM dt AS FLOAT : dt = DELTA()
+    IF t < finish THEN
+        ' Move on in small steps so the curve stays round.
+        DIM till AS FLOAT : till = MIN(t + SPEED * dt, finish)
+        RENDERTARGET_BEGIN(canvas)
+        WHILE t < till
+            DIM fresh AS FLOAT : fresh = MIN(t + 0.02, till)
+            ' >>> neu
+            ' The hue grows with t: six degrees per radian of travel.
+            LINE(curveX(t, rad: rad, pen: pen),
+                 curveY(t, rad: rad, pen: pen),
+                 curveX(fresh, rad: rad, pen: pen),
+                 curveY(fresh, rad: rad, pen: pen),
+                 HSV(hue + t * 6, 0.6, 1.0))
+            ' <<< neu
+            t = fresh
+        WEND
+        RENDERTARGET_END()
+        pause = 2
+    ELSE
+        pause = pause - dt
+        IF pause <= 0 THEN newCurve()
+    END IF
+    CLS(RGB(0, 0, 0))
+    RENDERTARGET_DRAW(canvas, 0, 0)
+    IF t < finish THEN drawWheels()
+    FLIP()
+WEND

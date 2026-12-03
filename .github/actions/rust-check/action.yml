@@ -1,0 +1,72 @@
+# Die Rust-Pruefungen ohne Grafik: cargo check je Feature und cargo test.
+# Gerufen vom Job `rust-check` (Linux, Windows) und auf macOS vom Job
+# `posix-test` (.github/workflows/ci.yml) -- dort laufen sie im selben Job wie
+# die Pruefsammlungen, damit ein Push nur EINEN macOS-Laeufer braucht.
+# Voraussetzung: Checkout und Rust-Toolchain sind schon da.
+
+name: Rust-Pruefungen
+description: cargo check je Feature und cargo test, ohne Grafik
+
+runs:
+  using: composite
+  steps:
+    - name: cargo check (VM-Kern, ohne Grafik/Daten/Hardware)
+      shell: bash
+      working-directory: rust/drachenhauch_runtime
+      run: cargo check --locked
+
+    # Die Feature-Liste folgt dem Daten-Tier aus `feats` in
+    # `rust/build_runtime.py` -- wer dort eines ergaenzt, ergaenzt es hier
+    # mit, sonst kompiliert der neue Modul-Code auf Linux/macOS nie.
+    - name: cargo check (+ db/net/http/smtp)
+      shell: bash
+      working-directory: rust/drachenhauch_runtime
+      run: cargo check --locked --features "db pg mysql net http smtp"
+
+    - name: cargo check (+ wifi)
+      shell: bash
+      working-directory: rust/drachenhauch_runtime
+      run: cargo check --locked --features "wifi"
+
+    # Barrierefreiheit: die Adapter fuer UIA (Windows), NSAccessibility
+    # (macOS) und AT-SPI (Linux) haengen am graphics-Feature, das die CI
+    # nicht baut -- als eigenes Feature `a11y` uebersetzt sie jeder Laeufer
+    # fuer SEIN System (ohne raylib). Gebaut, nicht gelaufen: auf dieser
+    # Entwicklungsmaschine gibt es macOS und Linux nicht.
+    - name: cargo check (+ a11y, die AccessKit-Adapter dieses Systems)
+      shell: bash
+      working-directory: rust/drachenhauch_runtime
+      run: cargo check --locked --features "a11y"
+
+    # Das Tray-Symbol dieses Systems (tray.rs) -- wie a11y ohne raylib.
+    - name: cargo check (+ tray)
+      shell: bash
+      working-directory: rust/drachenhauch_runtime
+      run: cargo check --locked --features "tray"
+
+    # Die Webcam dieses Systems (webcam.rs: V4L2, Media Foundation,
+    # AVFoundation) -- wie a11y ohne raylib.
+    - name: cargo check (+ webcam)
+      shell: bash
+      working-directory: rust/drachenhauch_runtime
+      run: cargo check --locked --features "webcam"
+
+    # Die Dialoge dieses Systems (rfd: Windows, AppKit, xdg-Portal mit
+    # zenity) -- wie a11y ohne raylib. Vorher baute nur der Release-Lauf
+    # sie, ein Update von rfd fiel erst dort auf.
+    - name: cargo check (+ dialogs)
+      shell: bash
+      working-directory: rust/drachenhauch_runtime
+      run: cargo check --locked --features "dialogs"
+
+    # Die Rust-#[test]s liefen bis 2026-09-06 NIRGENDS: die CI prueft nur
+    # (cargo check), und lokal scheiterte `cargo test` an raylibs
+    # MAX_PATH -- zwei kaputte Tests (gui.rs, gifschreiber.rs) lagen so
+    # unbemerkt herum. Ohne Grafik-Feature, wie die Checks davor; die
+    # Grafik-Tests laufen lokal mit CARGO_TARGET_DIR=C:/dht.
+    # Dieselbe Featureliste wie der posix-Bau (dort mit tray) und wie
+    # `build_runtime.py --no-graphics`, dazu webcam (Bericht 3, A6).
+    - name: cargo test (ohne Grafik)
+      shell: bash
+      working-directory: rust/drachenhauch_runtime
+      run: cargo test --locked --features "db pg mysql net http smtp pdf physik jit ffi tray webcam"

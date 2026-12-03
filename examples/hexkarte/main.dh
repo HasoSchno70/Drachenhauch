@@ -1,0 +1,221 @@
+' Hexkarte -- das eigene Modul grid (rust/module/spielfeld): eine Karte aus
+' Sechsecken mit Gelaende, eine Einheit und der billigste Weg zum Ziel.
+'
+'   Linksklick       Ziel waehlen, der Weg erscheint (rot)
+'   Rechtsklick/Enter  die Einheit zieht ans Ziel
+'   V                Sichtfeld an/aus (Wald und Berge verdecken)
+'
+' Gelb umrandet ist, was die Einheit mit ihren Bewegungspunkten erreicht.
+' Das Modul holt `dhrt paket hole` (paket.json neben dieser Datei).
+
+IMPORT "grid"
+
+CONST SPALTEN AS INTEGER = 16
+CONST REIHEN AS INTEGER = 11
+CONST BEWEGUNG AS INTEGER = 6
+CONST SICHTWEITE AS INTEGER = 5
+
+' . Wiese  w Wald  h Huegel  ^ Berg  ~ Wasser  f Furt
+DIM karte AS ARRAY OF STRING = [
+    "....ww....~~....",
+    "...www...~~~..h.",
+    "..ww....~~~..hh.",
+    ".......~~~...h^.",
+    "..hh..~~~.....^.",
+    ".hh^^.ff.ww.....",
+    "..h^...~.www..ww",
+    ".......~..ww..w.",
+    "..ww...~~.....w.",
+    ".www....~~..hh..",
+    "..w......~~.h..."]
+
+FUNCTION gelaendeName$(c AS STRING) AS STRING
+    SELECT CASE c
+        CASE "w" : RETURN "Wald"
+        CASE "h" : RETURN "Huegel"
+        CASE "^" : RETURN "Berg"
+        CASE "~" : RETURN "Wasser"
+        CASE "f" : RETURN "Furt"
+    END SELECT
+    RETURN "Wiese"
+END FUNCTION
+
+FUNCTION gelaendeFarbe(c AS STRING) AS INTEGER
+    SELECT CASE c
+        CASE "w" : RETURN RGB(40, 110, 50)
+        CASE "h" : RETURN RGB(170, 150, 90)
+        CASE "^" : RETURN RGB(130, 130, 135)
+        CASE "~" : RETURN RGB(60, 110, 200)
+        CASE "f" : RETURN RGB(120, 170, 225)
+    END SELECT
+    RETURN RGB(95, 165, 75)
+END FUNCTION
+
+FUNCTION gelaendeKosten(c AS STRING) AS FLOAT
+    SELECT CASE c
+        CASE "w" : RETURN 2
+        CASE "h" : RETURN 3
+        CASE "f" : RETURN 4
+    END SELECT
+    RETURN 1
+END FUNCTION
+
+DIM g AS GRID = GRID_NEW("hex", SPALTEN, REIHEN)
+GRID_SET_LAYOUT(g, 24, 44, 44)
+
+' Die ganze Karte auf einmal: Werte in Indexfolge (row * width + col).
+DIM zeichen AS ARRAY OF STRING
+DIM kosten AS ARRAY OF FLOAT
+DIM gesperrt AS ARRAY OF BOOLEAN
+DIM dicht AS ARRAY OF BOOLEAN
+DIM row AS INTEGER
+DIM col AS INTEGER
+FOR row = 0 TO REIHEN - 1
+    FOR col = 0 TO SPALTEN - 1
+        DIM c AS STRING = MID$(karte[row], col, 1)
+        ARRAY_PUSH(zeichen, c)
+        ARRAY_PUSH(kosten, gelaendeKosten(c))
+        ARRAY_PUSH(gesperrt, c = "^" OR c = "~")
+        ARRAY_PUSH(dicht, c = "^" OR c = "w")
+    NEXT
+NEXT
+GRID_SET_ALL(g, "cost", kosten)
+GRID_SET_ALL(g, "blocked", gesperrt)
+GRID_SET_ALL(g, "opaque", dicht)
+
+' Alle Felder als Paare [q0, r0, q1, r1, ...] -- einmal, sie aendern sich nicht.
+DIM felder AS ARRAY OF INTEGER = GRID_CELLS(g)
+
+DIM start AS ARRAY OF INTEGER = GRID_FROM_OFFSET(g, 0, 4)
+DIM einheitQ AS INTEGER = start[0]
+DIM einheitR AS INTEGER = start[1]
+DIM zielQ AS INTEGER
+DIM zielR AS INTEGER
+DIM hatZiel AS BOOLEAN = FALSE
+DIM weg AS ARRAY OF INTEGER
+DIM inReichweite AS ARRAY OF BOOLEAN
+DIM sichtbar AS ARRAY OF BOOLEAN
+DIM sichtAn AS BOOLEAN = FALSE
+
+' Ein Feld je Index: TRUE fuer jedes Feld der Liste (Paare).
+SUB markieren(ziel AS ARRAY OF BOOLEAN, liste AS ARRAY OF INTEGER)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(ziel) - 1
+        ziel[i] = FALSE
+    NEXT
+    FOR i = 0 TO LEN(liste) - 1 STEP 2
+        ziel[GRID_INDEX(g, liste[i], liste[i + 1])] = TRUE
+    NEXT
+END SUB
+
+SUB neuRechnen()
+    markieren(inReichweite, GRID_REACHABLE(g, einheitQ, einheitR, BEWEGUNG))
+    markieren(sichtbar, GRID_FOV(g, einheitQ, einheitR, SICHTWEITE))
+    IF hatZiel THEN
+        weg = GRID_PATH(g, einheitQ, einheitR, zielQ, zielR)
+    ELSE
+        weg = []
+    END IF
+END SUB
+
+SUB zielSetzen(q AS INTEGER, r AS INTEGER)
+    IF NOT GRID_INSIDE(g, q, r) THEN RETURN
+    zielQ = q
+    zielR = r
+    hatZiel = TRUE
+    neuRechnen()
+END SUB
+
+' Ein Klick an einer Stelle des Schirms: das Feld darunter wird das Ziel.
+SUB klick(x AS FLOAT, y AS FLOAT)
+    DIM f AS ARRAY OF INTEGER = GRID_FROM_PIXEL(g, x, y)
+    zielSetzen(f[0], f[1])
+END SUB
+
+' Die Einheit zieht ans Ziel, wenn es einen Weg gibt.
+SUB ziehen()
+    IF LEN(weg) = 0 THEN RETURN
+    einheitQ = zielQ
+    einheitR = zielR
+    hatZiel = FALSE
+    neuRechnen()
+END SUB
+
+DIM i AS INTEGER
+FOR i = 1 TO SPALTEN * REIHEN
+    ARRAY_PUSH(inReichweite, FALSE)
+    ARRAY_PUSH(sichtbar, FALSE)
+NEXT
+neuRechnen()
+
+SCREEN(920, 450, "Hexkarte -- Modul grid")
+SETFPS(60)
+
+WHILE NOT QUITREQUESTED()
+    IF MOUSE_HIT(0) THEN klick(MOUSE_X(), MOUSE_Y())
+    IF MOUSE_HIT(1) OR KEY_HIT(KEY_ENTER) THEN ziehen()
+    IF KEY_HIT(KEY_V) THEN sichtAn = NOT sichtAn
+
+    CLS(RGB(24, 28, 36))
+    DIM k AS INTEGER
+    FOR i = 0 TO LEN(felder) - 1 STEP 2
+        k = i \ 2
+        DIM ecken AS ARRAY OF INTEGER = GRID_CORNERS(g, felder[i], felder[i + 1])
+        POLYGON(ecken, gelaendeFarbe(zeichen[k]))
+        POLYGON_OUTLINE(ecken, RGB(30, 45, 30))
+        IF sichtAn AND NOT sichtbar[k] THEN POLYGON(ecken, RGBA(0, 0, 0, 150))
+        IF inReichweite[k] THEN POLYGON_OUTLINE(GRID_CORNERS(g, felder[i], felder[i + 1], 0.78), RGB(250, 215, 70), 2)
+    NEXT
+
+    ' Der Weg: die Mittelpunkte aller Felder auf einmal.
+    IF LEN(weg) >= 4 THEN
+        DIM pkt AS ARRAY OF INTEGER = GRID_CENTERS(g, weg)
+        FOR i = 0 TO LEN(pkt) - 3 STEP 2
+            LINEW(pkt[i], pkt[i + 1], pkt[i + 2], pkt[i + 3], 4, RGB(235, 60, 55))
+        NEXT
+    END IF
+    IF hatZiel THEN POLYGON_OUTLINE(GRID_CORNERS(g, zielQ, zielR, 0.9), RGB(235, 60, 55), 3)
+
+    ' Das Feld unter der Maus.
+    DIM unter AS ARRAY OF INTEGER = GRID_FROM_PIXEL(g, MOUSE_X(), MOUSE_Y())
+    IF GRID_INSIDE(g, unter[0], unter[1]) THEN POLYGON_OUTLINE(GRID_CORNERS(g, unter[0], unter[1]), RGB(255, 255, 255), 2)
+
+    ' Die Einheit.
+    DIM e AS ARRAY OF FLOAT = GRID_TO_PIXEL(g, einheitQ, einheitR)
+    CIRCLE(e[0], e[1], 11, RGB(250, 250, 250))
+    CIRCLE(e[0], e[1], 8, RGB(200, 40, 40))
+
+    ' Daneben, was die Maus zeigt, und der Weg.
+    DIM x0 AS INTEGER = 730
+    TEXT_SET_SIZE(18)
+    TEXT(x0, 30, "Hexkarte", RGB(240, 240, 240))
+    TEXT_SET_SIZE(14)
+    IF GRID_INSIDE(g, unter[0], unter[1]) THEN
+        DIM v AS ARRAY OF INTEGER = GRID_TO_OFFSET(g, unter[0], unter[1])
+        DIM z AS STRING = zeichen[GRID_INDEX(g, unter[0], unter[1])]
+        TEXT(x0, 70, "Feld " + STR$(unter[0]) + ", " + STR$(unter[1]), RGB(220, 220, 220))
+        TEXT(x0, 90, "Spalte " + STR$(v[0]) + ", Reihe " + STR$(v[1]), RGB(160, 160, 160))
+        IF GRID_GET_BLOCKED(g, unter[0], unter[1]) THEN
+            TEXT(x0, 110, gelaendeName$(z) + " (gesperrt)", RGB(220, 220, 220))
+        ELSE
+            TEXT(x0, 110, gelaendeName$(z) + ", Kosten " + STR$(gelaendeKosten(z)), RGB(220, 220, 220))
+        END IF
+        TEXT(x0, 130, "Abstand " + STR$(GRID_DISTANCE(g, einheitQ, einheitR, unter[0], unter[1])), RGB(160, 160, 160))
+    END IF
+    IF hatZiel THEN
+        IF LEN(weg) = 0 THEN
+            TEXT(x0, 170, "kein Weg", RGB(235, 90, 80))
+        ELSE
+            TEXT(x0, 170, "Weg: " + STR$(LEN(weg) \ 2 - 1) + " Schritte", RGB(235, 90, 80))
+            TEXT(x0, 190, "Kosten " + STR$(GRID_PATH_COST(g, weg)) + " von " + STR$(BEWEGUNG), RGB(235, 90, 80))
+        END IF
+    END IF
+    TEXT(x0, 250, "Linksklick: Ziel", RGB(150, 150, 150))
+    TEXT(x0, 270, "Rechtsklick: ziehen", RGB(150, 150, 150))
+    TEXT(x0, 290, "V: Sichtfeld", RGB(150, 150, 150))
+    TEXT(x0, 330, "Wiese 1, Wald 2", RGB(150, 150, 150))
+    TEXT(x0, 350, "Huegel 3, Furt 4", RGB(150, 150, 150))
+    TEXT(x0, 370, "Berg, Wasser: gesperrt", RGB(150, 150, 150))
+    FLIP()
+WEND
+GRID_FREE(g)

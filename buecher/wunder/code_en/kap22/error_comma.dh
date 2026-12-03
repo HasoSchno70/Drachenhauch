@@ -1,0 +1,5 @@
+' Chapter 22, what can go wrong: data with a German decimal comma.
+DIM row AS STRING : row = "2025-07-15;14,3;24,8"
+DIM parts AS ARRAY OF STRING : parts = SPLIT$(row, ";")
+PRINT VAL(parts[2]); " "; ISNUMERIC(parts[2])
+PRINT VAL(REPLACE$(parts[2], ",", "."))

@@ -235,13 +235,41 @@ DIM i AS INTEGER
 FOR i = 0 TO LEN(roh) - 1
     IF BASENAME(roh[i]) = "main.dh" THEN MAPPUT(programme, DIRNAME(roh[i]), TRUE)
 NEXT
+' Ein Programm, das ein eigenes Modul dieses Repos (rust/module/<name>)
+' importiert, uebersetzt erst mit dessen gebauter Bibliothek daneben -- das
+' prueft die Sammlung des Moduls (examples/notensatz: modul_score.dhtest).
+FUNCTION eigenesModul(pfad AS STRING) AS BOOLEAN
+    DIM z AS STRING
+    FOR EACH z IN FILE_READ_LINES(pfad)
+        DIM t AS STRING : t = TRIM$(z)
+        IF UPPER$(LEFT$(t, 8)) <> "IMPORT " + CHR$(34) THEN CONTINUE
+        DIM rest AS STRING : rest = MID$(t, 8)
+        IF INSTR(rest, CHR$(34)) < 0 THEN CONTINUE
+        DIM name AS STRING : name = LEFT$(rest, INSTR(rest, CHR$(34)))
+        IF name <> "" AND FILEEXISTS(ordner + "/../rust/module/" + name + "/Cargo.toml") THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
 DIM teile AS INTEGER
+DIM eigene AS INTEGER
 FOR i = 0 TO LEN(roh) - 1
     IF INSTR(roh[i], "_smoketest") >= 0 THEN CONTINUE
+    IF eigenesModul(ordner + "/" + roh[i]) THEN
+        eigene = eigene + 1
+        CONTINUE
+    END IF
     IF LEFT$(BASENAME(roh[i]), 7) = "_dhtmp_" THEN CONTINUE
     ' Ein Projekt des Studios (projekt.dhstudio daneben) ist erst zusammen
     ' mit der erzeugten Basis ein Programm: das prueft werkzeug_studio_beispiel.
     IF FILEEXISTS(ordner + "/" + DIRNAME(roh[i]) + "/projekt.dhstudio") THEN CONTINUE
+    ' Beispiele fuer ein eigenes Modul, das man erst baut und daneben legt
+    ' (rust/module/gtk, rust/module/gtk4) -- ohne die Bibliothek ist ihr
+    ' IMPORT ein Fehler. modul_gtk.dhtest prueft sie mit dem gebauten Modul.
+    IF INSTR(READALL(ordner + "/" + roh[i]), "IMPORT " + CHR$(34) + "gtk") >= 0 THEN CONTINUE
+    ' Ein Projekt, das Pakete braucht (paket.json daneben), uebersetzt erst
+    ' nach `dhrt paket hole`: examples/hexkarte braucht das Modul grid und
+    ' wird in modul_grid.dhtest mit dem frisch gebauten geprueft.
+    IF FILEEXISTS(ordner + "/" + DIRNAME(roh[i]) + "/paket.json") AND NOT DIR_EXISTS(ordner + "/" + DIRNAME(roh[i]) + "/pakete") THEN CONTINUE
     DIM d AS STRING : d = DIRNAME(DIRNAME(roh[i]))
     DIM teil AS BOOLEAN : teil = FALSE
     WHILE d <> "" AND d <> "."
@@ -256,6 +284,7 @@ FOR i = 0 TO LEN(roh) - 1
 NEXT
 PRINT "genug dateien "; (LEN(dateien) > 150)
 PRINT "teile von programmen uebergangen "; (teile > 0)
+PRINT "programme mit eigenem modul uebergangen "; (eigene > 0)
 ' Plugins der IDE (examples/plugins/) importieren dh_plugin.dh -- das findet
 ' ein Plugin ueber DHRT_PATH, das die IDE beim Start auf ihren Ordner setzt.
 SETENV("DHRT_PATH", ordner + "/../ide")
@@ -296,6 +325,7 @@ IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 --- erwartet
 genug dateien TRUE
 teile von programmen uebergangen TRUE
+programme mit eigenem modul uebergangen TRUE
 je datei eine zeile TRUE
 fehler 0
 unbekannte builtins 0
@@ -345,6 +375,8 @@ FOR i = 0 TO LEN(roh) - 1
     ' um genau diese Warnung zu zeigen. Keine Falschmeldung.
     DIM rel AS STRING : rel = REPLACE$(roh[i], CHR$(92), "/")
     IF LEFT$(rel, 8) = "buecher/" AND LEFT$(BASENAME(rel), 7) = "fehler_" THEN CONTINUE
+    ' Ebenso ihre englischen Fassungen (buecher/wunder/code_en/*/error_*.dh).
+    IF LEFT$(rel, 8) = "buecher/" AND LEFT$(BASENAME(rel), 6) = "error_" THEN CONTINUE
     ARRAY_PUSH(dateien, wurzel + "/" + roh[i])
 NEXT
 PRINT "genug dateien "; (LEN(dateien) > 300)

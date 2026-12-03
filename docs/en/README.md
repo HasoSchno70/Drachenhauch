@@ -109,6 +109,13 @@ designed, recommended; none of it is decided.
 
 - **[Packages](pakete.md)** — `dhrt paket hole github:nutzer/repo@stand`: fetch libraries, pin them and share them; `dhrt paket suche` in the package directory
 - **[Modules of your own in Rust](eigene-module.md)** — commands and handle types as a library that `IMPORT` loads, without rebuilding dhrt
+- **[Generating maps: the mapgen module](modul-mapgen.md)** — islands, caves, regions, rivers and places from one seed, as layers in the order of grid (a module of its own)
+- **[Tile synthesis: the wfc module](modul-wfc.md)** — maps from tiles that fit their neighbours: roads, rivers, rooms, by edges or from a sample (a module of its own)
+- **[Dialogues and narration: the story module](modul-story.md)** — conversations from a text file: nodes, answers with conditions, variables, own commands, saved state (a module of its own)
+- **[Behavior trees: the behavior module](modul-behavior.md)** — guards, traders, animals: rules by priority from a text file, tick by tick, the program carries out the actions (a module of its own)
+- **[Navigation in free worlds: the nav module](modul-nav.md)** — a navmesh from walls, tables and doors, the shortest path around corners, lines of sight, agents that avoid each other (a module of its own)
+- **[Light and shadow in 2D: the glow module](modul-glow.md)** — lamps, flashlights and walls that cast soft shadows, a light map for the scene, the brightness at any point for stealth games (a module of its own)
+- **[Game boards: the grid module](modul-grid.md)** — hex cells, squares and triangles: coordinates, pixels, line, ring, path finding with costs, movement range, field of view (a module of its own)
 - **[The tools around the language](werkzeuge.md)** — `dhrt --version`, `dhrt test` (run test programs), `dhrt fmt` (uniform formatting), `dhrt --check`, `dhrt doku referenz` (reference generated from the source)
 - **[IDE](ide.md)** — the development environment, written in Drachenhauch: tabs, project tree, debugger, profiler, project-wide search, refactorings
 - **[Plugins of the IDE](ide-plugins.md)** — own commands, panels, events and code helpers as a program of their own
@@ -143,7 +150,16 @@ Working notes, not user documentation — they explain why something is the way 
 - **[Design: applications and speed](../intern/entwurf-anwendungen-und-tempo.md)** (German) — measured against Python: string appending is quadratic, built-ins are looked up by name; what a GUI application still lacks, and in which order
 - **[Design: machine code](../intern/entwurf-maschinencode.md)** (German) — how Drachenhauch becomes really fast as a compiled language: a typed intermediate stage, a typed VM, then a Cranelift JIT with the VM as the reference
 - **[Design: two new books](../intern/entwurf-buecher.md)** (German) — "Small Wonders" (the language through programs with a wow) and "Windows, Forms, Data" (applications with IDE and Studio, built around a media library): outline chapter by chapter, exercises, pictures by script, effort
+- **[Design: a slim runtime](../intern/entwurf-schlanke-runtime.md)** (German) — can dhrt shrink to a core and load the modules? Measured per feature (pdf with fonts 7.8 MB, machine code 5.7, database 3.8, physics 3.5 of 47), which modules would fit the interface and what it lacks; recommendation: fonts as files, one standard module built in through the interface first, then pdf and db as libraries next to dhrt (not built)
 - **[Design: module interface 2](../intern/entwurf-module-2.md)** (German) — how the interface grows compatibly: events, callbacks, arrays, help in the editor
+- **[Design: module interface 3](../intern/entwurf-module-3.md)** (German) — holding functions, handle numbers, nested callbacks
+- **[Design: the mapgen module](../intern/entwurf-modul-mapgen.md)** (German) — map generation on layers inside the handle instead of arrays back and forth, the same index order as grid, the map from the seed alone; built as `rust/module/mapgen`
+- **[Design: the wfc module](../intern/entwurf-modul-wfc.md)** (German) — tile synthesis (wave function collapse) with edges or a sample model, fewest options instead of entropy for bit-identical maps, fixed cells and steps; built as `rust/module/wfc`
+- **[Design: the story module](../intern/entwurf-modul-story.md)** (German) — dialogues from a text file after the model of Yarn and ink, pulled rather than pushed (`STORY_NEXT`), strict variables, saved state as text; built as `rust/module/story`
+- **[Design: the behavior module](../intern/entwurf-modul-behavior.md)** (German) — behavior trees from a text file: guards and priority, one action per instance, pulled rather than a callback, copies share the trees; built as `rust/module/behavior`
+- **[Design: the nav module](../intern/entwurf-modul-nav.md)** (German) — navigation in open worlds: a navmesh from obstacles (grown by the radius, constrained Delaunay triangulation), the strictly shortest path (Polyanya), sight against the real outlines, agents with ORCA that move themselves or only steer; built as `rust/module/nav`
+- **[Design: the glow module](../intern/entwurf-modul-glow.md)** (German) — light and shadow in 2D: a shadow table per point of a lamp, soft shadows, walls that are lit a little way in, one formula for image and question; built as `rust/module/glow`
+- **[Design: the grid module](../intern/entwurf-modul-spielfeld.md)** (German) — game boards as a module of its own: one handle for every kind of grid, axial coordinates, lists of cells as pairs, rules for paths and sight; built as `rust/module/spielfeld`
 - **[Design: modules of your own](../intern/entwurf-module.md)** (German) — modules in Rust without a build of your own: C interface, handles in the runtime, loading at IMPORT; built as `drachenhauch_modul`
 - **[Design: packages](../intern/entwurf-pakete.md)** (German) — fetch and share libraries without a server of our own: sources, storage in the project, lock file with checksum; built as `dhrt paket`
 - **[Design: foreign libraries](../intern/entwurf-ffi.md)** (German) — `DECLARE FUNCTION … LIB` as in VB6/FreeBASIC: types, loading, calling via Cranelift, structs via BUFFER, what remains tricky; built including callbacks, struct layout and variable argument counts
@@ -151,6 +167,9 @@ Working notes, not user documentation — they explain why something is the way 
 - **[Design: input methods (IME)](../intern/entwurf-eingabemethoden.md)** (German) — measured: storage is Unicode, display is Latin-1 (the euro sign is a question mark); ways: character set, composition window, preedit, SDL; recommendation: first see, then type
 - **[Design: accessibility](../intern/entwurf-barrierefreiheit.md)** (German) — the UIA tree of a dhrt window is empty, measured; AccessKit, speech output and craftsmanship as the ways; recommendation: craftsmanship right away, then AccessKit with Windows first
 - **[Design: printing](../intern/entwurf-drucken.md)** (German) — no raylib for paper: building blocks checked, four ways; recommendation: draw the page ourselves (GDI/CUPS as targets of the pdf module), plus a command that opens a file
+- **[Release 2026.58](../releases/release-2026.58.en.md)** — what is new in this version
+- **[Release 2026.57](../releases/release-2026.57.en.md)** — what is new in this version
+- **[Release 2026.56](../releases/release-2026.56.en.md)** — what is new in this version
 - **[Release 2026.55](../releases/release-2026.55.en.md)** — what is new in this version
 - **[Release 2026.54](../releases/release-2026.54.en.md)** — what is new in this version
 - **[Release 2026.53](../releases/release-2026.53.en.md)** — what is new in this version

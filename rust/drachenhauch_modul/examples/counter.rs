@@ -12,23 +12,41 @@
 //! COUNTER_ADD(c, 5)
 //! PRINT COUNTER_GET(c)            ' 15
 //! PRINT COUNTER_LABEL$(c, "Stand: ")
+//! COUNTER_WATCH(c, zeigen)        ' zeigen(c, stand) nach jedem COUNTER_ADD
 //! COUNTER_FREE(c)
 //! ```
 
-use drachenhauch_modul::{art, befehl, doku, modul, typ, Bild, Fehler, Ruf, Wert};
+use std::sync::atomic::{AtomicI64, Ordering};
+
+use drachenhauch_modul::{art, befehl, doku, modul, ruft_code, typ, Bild, Fehler, Funktion, Ruf, Wert};
 
 /// Was hinter einem COUNTER-Handle steht.
 struct Zaehler {
     wert: i64,
+    /// Schnittstelle 3: eine gehaltene Funktion, die jedes COUNTER_ADD ruft.
+    beobachter: Option<Funktion>,
+}
+
+// Wer freigegeben wird, laesst seinen Beobachter los -- `frei` der Art
+// laeuft im Faden des Programms, aber auch ein anderer Faden duerfte es.
+impl Drop for Zaehler {
+    fn drop(&mut self) {
+        if let Some(f) = self.beobachter.take() { f.loslassen(); }
+    }
 }
 
 /// Die Stelle der Art in `arten: [...]` unten.
 const COUNTER: u32 = 0;
 
+/// Die Nummer des zuletzt angelegten Zaehlers (COUNTER_LAST), -1 = keiner.
+static LETZTER: AtomicI64 = AtomicI64::new(-1);
+
+/// Schnittstelle 3: anlegen, die Nummer merken, dasselbe Handle zurueck.
 fn neu(r: &mut Ruf) -> Result<(), Fehler> {
     let start = r.ganz_oder(0, 0)?;
-    r.gib_handle(COUNTER, Box::new(Zaehler { wert: start }));
-    Ok(())
+    let nr = r.handle_anlegen(COUNTER, Box::new(Zaehler { wert: start, beobachter: None }))?;
+    LETZTER.store(nr, Ordering::Relaxed);
+    r.gib_handle_nr(COUNTER, nr)
 }
 
 fn add(r: &mut Ruf) -> Result<(), Fehler> {
@@ -36,8 +54,51 @@ fn add(r: &mut Ruf) -> Result<(), Fehler> {
     let z: &mut Zaehler = r.handle(0, COUNTER)?;
     // Ein eigener Fehler: die Laufzeit setzt "COUNTER_ADD: " davor.
     z.wert = z.wert.checked_add(schritt).ok_or_else(|| r.fehler("der Zaehler laeuft ueber"))?;
-    r.gib_ganz(z.wert);
+    let (wert, beobachter, zeiger) = (z.wert, z.beobachter, z as *const Zaehler);
+    // Den Beobachter rufen (Schnittstelle 3, COUNTER_ADD steht darum in
+    // ruft_code! unten). Vorher `z` loslassen: der Rueckruf darf denselben
+    // Zaehler wieder anfassen (COUNTER_GET, sogar COUNTER_FREE).
+    if let Some(f) = beobachter {
+        let nr = r.handle_suchen(COUNTER, zeiger).unwrap_or(-1);
+        r.rufe_gehalten(f, &[Wert::Handle(COUNTER, nr), Wert::Ganz(wert)])?;
+    }
+    r.gib_ganz(wert);
     Ok(())
+}
+
+/// COUNTER_WATCH(counter, fn): fn(counter, stand) nach jedem COUNTER_ADD --
+/// die Funktion wird gehalten, ueber das Ende des Befehls hinaus.
+fn watch(r: &mut Ruf) -> Result<(), Fehler> {
+    let f = r.halte(1)?;
+    let z: &mut Zaehler = r.handle(0, COUNTER)?;
+    if let Some(alt) = z.beobachter.replace(f) { alt.loslassen(); }
+    Ok(())
+}
+
+/// COUNTER_UNWATCH(counter): den Beobachter loslassen.
+fn unwatch(r: &mut Ruf) -> Result<(), Fehler> {
+    let z: &mut Zaehler = r.handle(0, COUNTER)?;
+    if let Some(f) = z.beobachter.take() { f.loslassen(); }
+    Ok(())
+}
+
+/// COUNTER_PAIR(start): zwei neue Zaehler in einem Befehl, ihre Nummern als
+/// Feld (Schnittstelle 3, `handle_anlegen`).
+fn pair(r: &mut Ruf) -> Result<(), Fehler> {
+    let start = r.ganz(0)?;
+    let a = r.handle_anlegen(COUNTER, Box::new(Zaehler { wert: start, beobachter: None }))?;
+    let b = r.handle_anlegen(COUNTER, Box::new(Zaehler { wert: start + 1, beobachter: None }))?;
+    LETZTER.store(b, Ordering::Relaxed);
+    r.gib_feld(typ::INTEGER, &[Wert::Ganz(a), Wert::Ganz(b)])
+}
+
+/// COUNTER_LAST(): der zuletzt angelegte Zaehler, als Handle (Schnittstelle 3,
+/// `gib_handle_nr`) -- freigegeben ist es der Fehler jedes Handles.
+fn last(r: &mut Ruf) -> Result<(), Fehler> {
+    match LETZTER.load(Ordering::Relaxed) {
+        -1 => Err(r.fehler("es gibt noch keinen Zaehler")),
+        nr => r.gib_handle_nr(COUNTER, nr),
+    }
 }
 
 fn get(r: &mut Ruf) -> Result<(), Fehler> {
@@ -214,9 +275,17 @@ modul!("counter",
         befehl!("COUNTER_CALL", "COUNTER_CALL(fn: FUNCREF, x: INTEGER) AS INTEGER", call),
         befehl!("COUNTER_INVERT", "COUNTER_INVERT(image: IMAGE)", invert),
         befehl!("COUNTER_GRADIENT", "COUNTER_GRADIENT(width: INTEGER, height: INTEGER) AS IMAGE", gradient),
+        befehl!("COUNTER_WATCH", "COUNTER_WATCH(counter: COUNTER, fn: FUNCREF)", watch),
+        befehl!("COUNTER_UNWATCH", "COUNTER_UNWATCH(counter: COUNTER)", unwatch),
+        befehl!("COUNTER_PAIR", "COUNTER_PAIR(start: INTEGER) AS ARRAY OF INTEGER", pair),
+        befehl!("COUNTER_LAST", "COUNTER_LAST() AS COUNTER", last),
     ],
     arten: [art!("COUNTER", "COUNTER_FREE", Zaehler)],
-    abi: 2);
+    abi: 3);
+
+// Befehle, die eine gehaltene Funktion rufen, ohne einen Parameter AS
+// FUNCREF zu haben (Schnittstelle 3) -- sie laufen nie als Maschinencode.
+ruft_code!["COUNTER_ADD"];
 
 // Hilfe im Editor (Hover, F1, Vervollstaendigung) und englische Meldungen --
 // Schnittstelle 2, freiwillig.
@@ -227,6 +296,8 @@ doku!(
         ("COUNTER_GET", "der Stand des Zaehlers", "the value of the counter"),
         ("COUNTER_APPLY", "der Stand wird fn(Stand), ein Rueckruf in das Programm", "the value becomes fn(value), a callback into the program"),
         ("COUNTER_TICKER", "ein Faden meldet count Ereignisse \"tick\" (MODULE_EVENT_NEXT)", "a thread reports count events \"tick\" (MODULE_EVENT_NEXT)"),
+        ("COUNTER_WATCH", "ruft fn(counter, Stand) nach jedem COUNTER_ADD", "calls fn(counter, value) after every COUNTER_ADD"),
+        ("COUNTER_LAST", "der zuletzt angelegte Zaehler", "the counter created last"),
     ],
     meldungen: [
         ("der Zaehler laeuft ueber", "the counter overflows"),

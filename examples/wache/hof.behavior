@@ -1,0 +1,71 @@
+// Die Baeume des Hofs: zwei Wachen und ein Dieb (examples/wache).
+// Jede Figur hat ihre eigenen Variablen; das Programm setzt, was sie
+// sehen (sieht, abstand, bedroht, gefahr, an_der_truhe), und fuehrt die
+// Aktionen (do ...) aus.
+
+declare sieht = false
+declare abstand = 999.0
+declare alarm = false
+declare punkt = 0
+declare bedroht = false
+declare gefahr = false
+declare an_der_truhe = false
+declare beute = false
+declare gold = 0
+
+// Oben das Dringende, unten das Gewoehnliche: select fragt jeden Tick
+// von vorn, ein vorderer Zweig verdraengt den laufenden dahinter.
+tree wache
+    select
+        // require statt check: ein Schlag, der begonnen hat, geht zu Ende,
+        // auch wenn der Dieb inzwischen einen Schritt weiter ist.
+        sequence
+            require sieht and abstand < 34
+            cooldown 1
+                do schlagen
+        // Verfolgen, solange sie ihn sieht (check ist ein Waechter), aber
+        // hoechstens 6 Sekunden, dann 3 Sekunden verschnaufen.
+        sequence
+            check sieht
+            set alarm = true
+            cooldown 3
+                timeout 6
+                    do verfolgen
+        sequence
+            check alarm
+            always
+                timeout 3
+                    do suchen
+            set alarm = false
+        run patrouille
+
+tree patrouille
+    sequence
+        do gehe_zu {punkt}
+        wait 1
+        random
+            set punkt = (punkt + 1) % 4
+            set punkt = (punkt + 3) % 4
+
+tree dieb
+    select
+        sequence
+            check bedroht
+            do fliehen
+        sequence
+            check beute
+            do zum_tor
+            set beute = false
+            set gold = gold + 1
+        sequence
+            check an_der_truhe
+            do stehlen
+            set beute = true
+        // Eine Wache ist nah, sieht ihn aber nicht: eine Weile stehen
+        // bleiben (das Programm beendet lauern nach 1,5 s), dann neu
+        // entscheiden. Mit check statt require flackerte er an der Grenze
+        // zwischen lauern und schleichen.
+        sequence
+            require gefahr
+            do lauern
+        do schleichen

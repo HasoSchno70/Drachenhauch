@@ -1,0 +1,5 @@
+' Chapter 26, what can go wrong: the scene for error_namespace.dh.
+SUB draw()
+    CLS(RGB(0, 0, 0))
+    TEXT(WIDTH / 2, 100, "Middle", RGB(255, 255, 255))
+END SUB

@@ -1,0 +1,81 @@
+' Chapter 23, Step 1 -- a folder full of images for the slideshow:
+' six landscapes at different times of day, painted into images
+' instead of onto the screen, and a file with their titles. Plus three
+' files named like images that are not images -- real folders have
+' such things too.
+IMPORT "imgfx"
+RANDOMIZE(23)
+CONST WIDTH = 640
+CONST HEIGHT = 400
+
+' A mountain range as a polygon: every 40 pixels a peak around height
+' y, closed off down to the bottom edge of the image.
+SUB mountains(picture AS IMAGE, y AS INTEGER, spikes AS INTEGER, _
+          colour AS INTEGER)
+    DIM xs AS ARRAY OF FLOAT
+    DIM ys AS ARRAY OF FLOAT
+    ARRAY_PUSH(xs, 0)
+    ARRAY_PUSH(ys, HEIGHT)
+    DIM x AS INTEGER
+    FOR x = 0 TO WIDTH STEP 40
+        ARRAY_PUSH(xs, x)
+        ARRAY_PUSH(ys, y - RND() * spikes)
+    NEXT
+    ARRAY_PUSH(xs, WIDTH)
+    ARRAY_PUSH(ys, HEIGHT)
+    IMAGE_FILL_POLY(picture, xs, ys, colour)
+END SUB
+
+' A landscape: the sky as a gradient, a sun or a moon at
+' (lx, ly), in front of it two mountain ranges, the rear one lighter.
+SUB landscape(name AS STRING, top AS INTEGER, bottom AS INTEGER, _
+               light AS INTEGER, lx AS INTEGER, ly AS INTEGER, _
+               far AS INTEGER, near AS INTEGER)
+    DIM picture AS IMAGE : picture = IMAGE_NEW(WIDTH, HEIGHT)
+    IMAGE_GRADIENT(picture, 0, 0, WIDTH, HEIGHT, top, bottom)
+    IMAGE_FILL_ELLIPSE(picture, lx, ly, 34, 34, light)
+    mountains(picture, 260, 90, far)
+    mountains(picture, 330, 60, near)
+    IMAGE_SAVE(picture, "bilder/" + name + ".png")
+    IMAGE_FREE(picture)
+END SUB
+
+IF NOT DIREXISTS("bilder") THEN MKDIR("bilder")
+landscape("1_morgen", RGB(120, 140, 200), RGB(250, 190, 150), _
+           RGB(255, 240, 200), 150, 165, RGB(150, 130, 170), _
+           RGB(90, 80, 120))
+landscape("2_mittag", RGB(70, 140, 230), RGB(180, 220, 250), _
+           RGB(255, 250, 220), 420, 70, RGB(120, 160, 150), _
+           RGB(60, 120, 80))
+landscape("3_abend", RGB(60, 40, 110), RGB(250, 120, 70), _
+           RGB(255, 200, 120), 470, 160, RGB(120, 60, 90), _
+           RGB(60, 30, 60))
+landscape("4_nacht", RGB(5, 8, 30), RGB(30, 40, 80), _
+           RGB(230, 230, 210), 500, 80, RGB(30, 40, 70), _
+           RGB(15, 20, 40))
+landscape("5_nebel", RGB(170, 175, 185), RGB(220, 222, 225), _
+           RGB(240, 240, 235), 200, 120, RGB(185, 188, 195), _
+           RGB(150, 155, 165))
+landscape("6_schnee", RGB(150, 190, 230), RGB(235, 240, 250), _
+           RGB(255, 255, 240), 320, 90, RGB(220, 230, 240), _
+           RGB(250, 252, 255))
+
+' The titles: one file name and title per line, separated by a
+' semicolon.
+FILE_WRITE("bilder/titel.txt", "1_morgen.png;Morning in the mountains" _
+           + CHR$(10) + "2_mittag.png;Midday" + CHR$(10) _
+           + "3_abend.png;Sunset glow" + CHR$(10) _
+           + "4_nacht.png;Full moon" + CHR$(10) _
+           + "5_nebel.png;Fog in the valley" + CHR$(10) _
+           + "6_schnee.png;The first snow" + CHR$(10))
+
+' Three files that only pretend: text, nothing, and half an image --
+' as after a download that broke off.
+FILE_WRITE("bilder/notiz.png", _
+    "A picture of the lake is still missing here.")
+FILE_WRITE("bilder/leer.png", "")
+DIM whole AS BUFFER : whole = FILE_READ_BYTES("bilder/2_mittag.png")
+FILE_WRITE_BYTES("bilder/halb.png", _
+                 BUFFER_SLICE(whole, 0, BUFFER_LEN(whole) \ 2))
+DIM all AS ARRAY OF STRING : all = DIRLIST("bilder")
+PRINT f"{LEN(all)} files in bilder/"

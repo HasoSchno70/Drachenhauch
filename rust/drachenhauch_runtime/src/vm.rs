@@ -983,11 +983,13 @@ pub struct Vm<'p> {
     /// MQTT_WILL: der letzte Wille fuer das NAECHSTE MQTT_CONNECT.
     #[cfg(feature = "net")]
     mqtt_wille: Option<crate::mqtt::Wille>,
-    /// MQTT_TLS_CA: eigene CA (PEM) fuer jedes folgende MQTT_CONNECT mit mqtts://.
-    #[cfg(feature = "net")]
     /// Eigene CA (PEM) fuer mqtts://, wss:// und https:// -- NET_SET_TLS_CA
     /// (alter Name MQTT_TLS_CA). Bis 2026.54 galt sie nur fuer MQTT,
     /// WS_CONNECT nahm fest die oeffentlichen Wurzeln (Bericht 2, G5).
+    /// Auch mit `http` allein: HTTP_GET & Co. lesen sie (gesetzt wird sie
+    /// nur mit `net`) -- bis 2026.56 uebersetzte ein Bau mit `http` ohne
+    /// `net` darum nicht (docs/intern/entwurf-schlanke-runtime.md).
+    #[cfg(any(feature = "net", feature = "http"))]
     tls_ca: Option<String>,
     /// Modul `httpd` -- laufende Webserver (Tombstone-Vec wie ueberall:
     /// eine vergebene Nummer bleibt gueltig, auch wenn ein frueherer
@@ -1254,7 +1256,7 @@ impl<'p> Vm<'p> {
             mqtt_clients: Vec::new(),
             #[cfg(feature = "net")]
             mqtt_wille: None,
-            #[cfg(feature = "net")]
+            #[cfg(any(feature = "net", feature = "http"))]
             tls_ca: None,
             httpd_server: Vec::new(),
             #[cfg(feature = "pdf")]

@@ -108,6 +108,13 @@ entworfen, empfohlen; entschieden ist nichts davon.
 
 - **[Pakete](pakete.md)** — `dhrt paket hole github:nutzer/repo@stand`: Bibliotheken holen, festhalten und teilen; `dhrt paket suche` im Verzeichnis der Pakete
 - **[Eigene Module in Rust](eigene-module.md)** — Befehle und Handle-Typen als Bibliothek, die `IMPORT` lädt, ohne dhrt neu zu bauen
+- **[Karten erzeugen: das Modul mapgen](modul-mapgen.md)** — Inseln, Höhlen, Provinzen, Flüsse und Orte aus einem Keim, als Ebenen in der Folge von grid (ein eigenes Modul)
+- **[Kachelsynthese: das Modul wfc](modul-wfc.md)** — Karten aus Kacheln, die zu ihren Nachbarn passen: Straßen, Flüsse, Räume, nach Kanten oder aus einem Beispiel (ein eigenes Modul)
+- **[Dialoge und Erzählung: das Modul story](modul-story.md)** — Gespräche aus einer Textdatei: Knoten, Antworten mit Bedingungen, Variablen, eigene Befehle, Spielstand (ein eigenes Modul)
+- **[Verhaltensbäume: das Modul behavior](modul-behavior.md)** — Wachen, Händler, Tiere: Regeln nach Vorrang aus einer Textdatei, Tick für Tick, die Aktionen führt das Programm aus (ein eigenes Modul)
+- **[Navigation in freien Welten: das Modul nav](modul-nav.md)** — Navigationsnetz aus Wänden, Tischen und Türen, der kürzeste Weg um Ecken, Sichtlinien, Figuren, die einander ausweichen (ein eigenes Modul)
+- **[Licht und Schatten in 2D: das Modul glow](modul-glow.md)** — Lampen, Taschenlampen und Wände, die weiche Schatten werfen, eine Lichtkarte für die Szene, die Helligkeit an jedem Punkt für Schleichspiele (ein eigenes Modul)
+- **[Spielfelder: das Modul grid](modul-grid.md)** — Hexfelder, Quadrate und Dreiecke: Koordinaten, Pixel, Linie, Ring, Wegsuche mit Kosten, Reichweite, Sichtfeld (ein eigenes Modul)
 - **[Die Werkzeuge um die Sprache](werkzeuge.md)** — `dhrt --version`, `dhrt test` (Prüfprogramme laufen lassen), `dhrt fmt` (einheitlich schreiben), `dhrt --check`, `dhrt doku referenz` (Referenz aus dem Quelltext)
 - **[IDE](ide.md)** — die Entwicklungsumgebung, geschrieben in Drachenhauch: Reiter, Projektbaum, Debugger, Profil, Suche im Projekt, Umbauten
 - **[Plugins der IDE](ide-plugins.md)** — eigene Befehle, Leisten, Ereignisse und Code-Hilfen als eigenes Programm
@@ -143,7 +150,16 @@ Arbeitsnotizen, keine Anwender-Doku — sie erklären, warum etwas so ist, wie e
 - **[Entwurf: Anwendungen und Tempo](intern/entwurf-anwendungen-und-tempo.md)** — gemessen gegen Python: Zeichenketten-Anhängen ist quadratisch, Builtins werden am Namen gesucht; was einer GUI-Anwendung noch fehlt, und in welcher Reihenfolge
 - **[Entwurf: Maschinencode](intern/entwurf-maschinencode.md)** — wie Drachenhauch als übersetzte Sprache richtig schnell wird: getypte Zwischenstufe, getypte VM, dann Cranelift-JIT mit der VM als Referenz
 - **[Entwurf: zwei neue Bücher](intern/entwurf-buecher.md)** — „Kleine Wunder“ (die Sprache an Programmen mit Wow) und „Fenster, Formulare, Daten“ (Anwendungen mit IDE und Studio an einer Mediathek): Gliederung Kapitel für Kapitel, Übungen, Bilder per Skript, Aufwand
+- **[Entwurf: Schlanke Laufzeit](intern/entwurf-schlanke-runtime.md)** — kann dhrt auf einen Kern schrumpfen und die Module nachladen? Gemessen je Feature (pdf mit Schriften 7,8 MB, Maschinencode 5,7, Datenbank 3,8, Physik 3,5 von 47), welche Module über die Schnittstelle gingen und was ihr fehlt; Empfehlung: Schriften als Dateien, ein Standardmodul erst fest eingebaut über die Schnittstelle, dann pdf und db als Bibliotheken neben dhrt (nicht gebaut)
 - **[Entwurf: Modul-Schnittstelle 2](intern/entwurf-module-2.md)** — wie die Schnittstelle verträglich wächst: Ereignisse, Rückrufe, Felder, Hilfe im Editor
+- **[Entwurf: Modul-Schnittstelle 3](intern/entwurf-module-3.md)** — Funktionen halten, Handle-Nummern, verschachtelte Rückrufe
+- **[Entwurf: das Modul mapgen](intern/entwurf-modul-mapgen.md)** — Kartenerzeugung auf Ebenen im Handle statt Felder hin und her, dieselbe Indexfolge wie grid, Karte nur aus dem Keim; gebaut als `rust/module/mapgen`
+- **[Entwurf: das Modul wfc](intern/entwurf-modul-wfc.md)** — Kachelsynthese (Wave Function Collapse) mit Kanten oder Beispielmodell, wenigste Möglichkeiten statt Entropie für bitgleiche Karten, Vorgaben und Schritte; gebaut als `rust/module/wfc`
+- **[Entwurf: das Modul story](intern/entwurf-modul-story.md)** — Dialoge aus einer Textdatei nach dem Vorbild von Yarn und ink, gezogen statt geschoben (`STORY_NEXT`), strenge Variablen, Spielstand als Text; gebaut als `rust/module/story`
+- **[Entwurf: das Modul behavior](intern/entwurf-modul-behavior.md)** — Verhaltensbäume aus einer Textdatei: Wächter und Vorrang, eine Aktion je Instanz, gezogen statt Rückruf, Kopien teilen die Bäume; gebaut als `rust/module/behavior`
+- **[Entwurf: das Modul nav](intern/entwurf-modul-nav.md)** — Navigation in freien Welten: Navmesh aus Hindernissen (aufgeblasen um den Radius, eingeschränkte Delaunay-Triangulierung), der streng kürzeste Weg (Polyanya), Sicht gegen echte Umrisse, Figuren mit ORCA, die selbst laufen oder nur steuern; gebaut als `rust/module/nav`
+- **[Entwurf: das Modul glow](intern/entwurf-modul-glow.md)** — Licht und Schatten in 2D: eine Schattentafel je Lampenpunkt, weiche Schatten, Wände, die ein Stück mitleuchten, eine Formel für Bild und Frage; gebaut als `rust/module/glow`
+- **[Entwurf: das Modul grid](intern/entwurf-modul-spielfeld.md)** — Spielfelder als eigenes Modul: ein Handle für alle Rasterarten, axiale Koordinaten, Felderlisten als Paare, Regeln für Wege und Sicht; gebaut als `rust/module/spielfeld`
 - **[Entwurf: eigene Module](intern/entwurf-module.md)** — Module in Rust ohne eigenen Bau: C-Schnittstelle, Handles in der Laufzeit, Laden beim IMPORT; gebaut als `drachenhauch_modul`
 - **[Entwurf: Pakete](intern/entwurf-pakete.md)** — Bibliotheken holen und teilen ohne eigenen Server: Quellen, Ablage im Projekt, Sperrdatei mit Prüfsumme; gebaut als `dhrt paket`
 - **[Entwurf: Fremde Bibliotheken](intern/entwurf-ffi.md)** — `DECLARE FUNCTION … LIB` wie in VB6/FreeBASIC: Typen, Laden, Aufruf über Cranelift, Structs über BUFFER, was heikel bleibt; gebaut samt Rückrufen, Struct-Lage und variabler Argumentzahl
@@ -154,6 +170,9 @@ Arbeitsnotizen, keine Anwender-Doku — sie erklären, warum etwas so ist, wie e
 - **[Entwurf: Drachenhauch Studio](intern/entwurf-studio.md)** — eine eigenständige IDE für Programme mit Oberfläche im Stil von Xojo: Projekt als Ordner, Fenster als Klasse mit Ereignis-Methoden, Layout-Editor, Bibliothek, Inspektor, Starten und Bauen; fünf Stufen
 - **[Entwurf: Berichte im Studio](intern/entwurf-berichte.md)** — gedruckte Seiten aus den Daten des Projekts (Rechnung, Liste): Bänder mit Gruppen und Summen, Quelle mit Parametern, Entwurf auf einer Seite in mm, PDF/Drucken/Vorschau im Programm; drei Stufen
 - **[Entwurf: Drucken](intern/entwurf-drucken.md)** — kein raylib fuers Papier: geprüfte Bausteine, vier Wege; Empfehlung: die Seite selbst zeichnen (GDI/CUPS als Ziele des pdf-Moduls), dazu ein Befehl, der eine Datei öffnet
+- **[Release 2026.58](releases/release-2026.58.md)** — was in dieser Fassung neu ist
+- **[Release 2026.57](releases/release-2026.57.md)** — was in dieser Fassung neu ist
+- **[Release 2026.56](releases/release-2026.56.md)** — was in dieser Fassung neu ist
 - **[Release 2026.55](releases/release-2026.55.md)** — was in dieser Fassung neu ist
 - **[Release 2026.54](releases/release-2026.54.md)** — was in dieser Fassung neu ist
 - **[Release 2026.53](releases/release-2026.53.md)** — was in dieser Fassung neu ist

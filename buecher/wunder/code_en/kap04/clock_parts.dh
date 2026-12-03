@@ -1,0 +1,67 @@
+' Chapter 4 -- the parts of the clock: face and hands. This file
+' only draws; which time it shows is up to the program that
+' includes it with IMPORT.
+CONST CLOCK_X = 400
+CONST CLOCK_Y = 250
+CONST CLOCK_R = 220
+CONST SHEET = &H1C2233
+CONST RIM = &H8899BB
+CONST INK = &HE8E6DC
+CONST SIGNAL = &HE04040
+
+' A hand: degrees counts as on a clock, 0 at the top, clockwise.
+SUB hand(mx AS FLOAT, my AS FLOAT, degrees AS FLOAT,
+           length AS FLOAT, thickness AS FLOAT, colour AS INTEGER)
+    DIM w AS FLOAT : w = RAD(degrees - 90)
+    ' A little past the centre, like on a real clock.
+    DIM hx AS FLOAT : hx = mx - COS(w) * length * 0.15
+    DIM hy AS FLOAT : hy = my - SIN(w) * length * 0.15
+    DIM sx AS FLOAT : sx = mx + COS(w) * length
+    DIM sy AS FLOAT : sy = my + SIN(w) * length
+    LINEW(hx, hy, sx, sy, thickness, colour)
+END SUB
+
+SUB dial(mx AS FLOAT, my AS FLOAT, r AS FLOAT)
+    CIRCLE(mx, my, r, RIM)
+    CIRCLE(mx, my, r * 0.96, SHEET)
+    ' Sixty ticks, every fifth one longer and thicker.
+    DIM i AS INTEGER
+    FOR i = 0 TO 59
+        DIM w AS FLOAT : w = RAD(i * 6 - 90)
+        DIM big AS BOOLEAN : big = (i MOD 5 = 0)
+        DIM inner AS FLOAT : inner = IIF(big, 0.80, 0.87) * r
+        DIM thickness AS FLOAT : thickness = IIF(big, 0.02, 0.008) * r
+        DIM outer AS FLOAT : outer = 0.92 * r
+        LINEW(mx + COS(w) * inner, my + SIN(w) * inner,
+              mx + COS(w) * outer, my + SIN(w) * outer, thickness, INK)
+    NEXT
+    ' The numbers on a circle inside the ticks, each one centred.
+    TEXT_SIZE(r * 0.13)
+    DIM h AS INTEGER
+    FOR h = 1 TO 12
+        DIM wz AS FLOAT : wz = RAD(h * 30 - 90)
+        DIM zx AS FLOAT : zx = mx + COS(wz) * r * 0.66
+        DIM zy AS FLOAT : zy = my + SIN(wz) * r * 0.66
+        DIM s AS STRING : s = STR$(h)
+        TEXT(zx - TEXT_WIDTH(s) / 2, zy - r * 0.065, s, INK)
+    NEXT
+END SUB
+
+' The three hands for a given time. second may have a fraction.
+SUB allHands(hour AS INTEGER, minute AS INTEGER, second AS FLOAT,
+               mx AS FLOAT, my AS FLOAT, r AS FLOAT)
+    DIM gHour AS FLOAT : gHour = (hour MOD 12 + minute / 60) * 30
+    DIM gMinute AS FLOAT : gMinute = (minute + second / 60) * 6
+    hand(mx, my, gHour, r * 0.5, r * 0.04, INK)
+    hand(mx, my, gMinute, r * 0.78, r * 0.025, INK)
+    hand(mx, my, second * 6, r * 0.86, r * 0.008 + 1, SIGNAL)
+    CIRCLE(mx, my, r * 0.035, SIGNAL)
+END SUB
+
+' The whole clock: first the face, then the hands on top.
+SUB drawClock(hour AS INTEGER, minute AS INTEGER, second AS FLOAT,
+                mx AS FLOAT = CLOCK_X, my AS FLOAT = CLOCK_Y,
+                r AS FLOAT = CLOCK_R)
+    dial(mx, my, r)
+    allHands(hour, minute, second, mx, my, r)
+END SUB

@@ -1,0 +1,29 @@
+' Solution to Chapter 4, Extend 1: a world clock with three cities.
+' The offsets are fixed; summer time shifts them by an hour twice a
+' year, which this clock ignores.
+IMPORT "time"
+IMPORT "../kap04/clock_parts.dh"
+
+DIM cities AS ARRAY OF STRING
+cities = ["New York", "Berlin", "Tokyo"]
+DIM spacing AS ARRAY OF INTEGER : spacing = [-6, 0, 8]
+
+SCREEN(800, 500, "World time")
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM now AS INTEGER : now = INT(TIME_UNIX())
+    CLS(&H0B0E18)
+    DIM i AS INTEGER
+    FOR i = 0 TO 2
+        ' The same second, shifted by a few hours.
+        DIM z AS INTEGER : z = TIME_FROM_UNIX(now + spacing[i] * 3600)
+        DIM mx AS FLOAT : mx = 140 + i * 260
+        drawClock(TIME_PART(z, "stunde"), TIME_PART(z, "minute"),
+                    TIME_PART(z, "sekunde"), mx: mx, my: 230, r: 115)
+        TEXT_SIZE(22)
+        DIM name AS STRING : name = cities[i]
+        TEXT(mx - TEXT_WIDTH(name) / 2, 370, name, INK)
+        DIM clocktext AS STRING : clocktext = TIME_FORMAT$(z, "hh:mm")
+        TEXT(mx - TEXT_WIDTH(clocktext) / 2, 400, clocktext, RIM)
+    NEXT
+    FLIP()
+WEND

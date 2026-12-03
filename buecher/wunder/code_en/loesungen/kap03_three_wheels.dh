@@ -1,0 +1,45 @@
+' Solution to Chapter 3, Invent: three wheels. Each one turns on the
+' rim of the one before, with its own size and its own speed -- like the
+' epicycles that were once used to explain the orbits of the planets.
+CONST MX = 400
+CONST MY = 250
+
+' A wheel: how long its arm is and how often it turns per revolution.
+FUNCTION armX(t AS FLOAT, length AS FLOAT, speed AS FLOAT) AS FLOAT
+    RETURN length * COS(speed * t)
+END FUNCTION
+
+FUNCTION armY(t AS FLOAT, length AS FLOAT, speed AS FLOAT) AS FLOAT
+    RETURN length * SIN(speed * t)
+END FUNCTION
+
+FUNCTION penX(t AS FLOAT) AS FLOAT
+    DIM w AS FLOAT : w = MX + armX(t, length: 140, speed: 1)
+    w = w + armX(t, length: 70, speed: -6)
+    RETURN w + armX(t, length: 30, speed: 15)
+END FUNCTION
+
+FUNCTION penY(t AS FLOAT) AS FLOAT
+    DIM w AS FLOAT : w = MY + armY(t, length: 140, speed: 1)
+    w = w + armY(t, length: 70, speed: -6)
+    RETURN w + armY(t, length: 30, speed: 15)
+END FUNCTION
+
+SCREEN(800, 500, "Three wheels")
+DIM canvas AS INTEGER : canvas = RENDERTARGET_NEW(800, 500, TRUE)
+RENDERTARGET_CLEAR(canvas, RGB(12, 14, 28))
+DIM t AS FLOAT
+WHILE NOT QUITREQUESTED() AND NOT KEY_DOWN(KEY_ESCAPE)
+    DIM till AS FLOAT : till = MIN(t + 0.6 * DELTA(), 2 * PI)
+    RENDERTARGET_BEGIN(canvas)
+    WHILE t < till
+        DIM fresh AS FLOAT : fresh = MIN(t + 0.005, till)
+        LINE(penX(t), penY(t), penX(fresh), penY(fresh),
+             HSV(DEG(t) * 2, 0.6, 1.0))
+        t = fresh
+    WEND
+    RENDERTARGET_END()
+    CLS(RGB(0, 0, 0))
+    RENDERTARGET_DRAW(canvas, 0, 0)
+    FLIP()
+WEND
