@@ -53,6 +53,8 @@ fn silben_breite(t: &str) -> f64 { LIED * LIED_ZEICHEN * t.chars().count() as f6
 /// Die angenommene Breite eines Akkordsymbols.
 fn akkord_breite(t: &str) -> f64 { AKKORD * LIED_ZEICHEN * t.chars().count() as f64 }
 
+/// So viel kleiner als in der Schrift stehen die Pedalzeichen.
+const PEDAL: f64 = 0.8;
 /// Halbe Öffnung einer Crescendo-Gabel.
 const GABEL: f64 = 0.6;
 /// Schriftgröße der Akkordsymbole über dem System.
@@ -365,7 +367,7 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
                     t.artikel = e.artikel;
                     t.finger = e.finger.clone();
                     t.legato_auf = e.legato_auf;
-                    let unten = st.schluessel_an(sys, t.start).unten();
+                    let unten = st.schluessel_an(sys, t.start).unten() + 7 * st.oktave_an(sys, t.start);
                     t.vorschlaege = e.vorschlaege.iter().map(|g| {
                         let (wert, punkte, _) = zerlegen(g.wert)[0];
                         let koepfe = g.koepfe.iter().map(|kp| TKopf {
@@ -393,8 +395,8 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
             let n = werte.len();
             for (k, (w, punkte, d)) in werte.into_iter().enumerate() {
                 let letztes = rest == 0 && k + 1 == n;
-                // Die Lage nach dem Schlüssel, der zu Beginn des Teils gilt.
-                let unten = st.schluessel_an(sys, pos).unten();
+                // Die Lage nach dem Schlüssel (und 8va), der zu Beginn des Teils gilt.
+                let unten = st.schluessel_an(sys, pos).unten() + 7 * st.oktave_an(sys, pos);
                 let tk = e.koepfe.iter().map(|kp| TKopf {
                     ton: kp.ton, bogen: !letztes || kp.bogen, fortsetzung: false, vorzeichen: None,
                     p: kp.ton.diatonisch() - unten, versetzt: false, vz_spalte: 0,
@@ -462,17 +464,19 @@ pub(crate) fn vorzeichen(st: &Stueck, teile: &mut [Teil]) {
                 tonart = st.tonart_an(t.start);
                 stand.clear();
             }
+            // Es zählt, wo die Note steht (unter 8va eine Oktave tiefer).
+            let oktave = 7 * st.oktave_an(sys, t.start);
             // Vorschläge zuerst: sie erklingen vor der Note und zählen im Takt mit.
             for g in t.vorschlaege.iter_mut() {
                 for k in g.koepfe.iter_mut() {
-                    let d = k.ton.diatonisch();
+                    let d = k.ton.diatonisch() - oktave;
                     let gilt = *stand.get(&d).unwrap_or(&crate::modell::tonart_alter(tonart, k.ton.stufe));
                     if k.ton.alter != gilt || k.ton.aufloesung { k.vorzeichen = Some(k.ton.alter); }
                     stand.insert(d, k.ton.alter);
                 }
             }
             for k in t.koepfe.iter_mut() {
-                let d = k.ton.diatonisch();
+                let d = k.ton.diatonisch() - oktave;
                 let gilt = *stand.get(&d).unwrap_or(&crate::modell::tonart_alter(tonart, k.ton.stufe));
                 if k.fortsetzung { continue; }
                 if k.ton.alter != gilt || k.ton.aufloesung { k.vorzeichen = Some(k.ton.alter); }
@@ -898,6 +902,21 @@ struct Takt {
     x_schl: f64,
 }
 
+/// Von der Spalte `j` bis `bis` (ohne: bis zum Taktende) mindestens `w`
+/// Platz, gleichmäßig auf die Spalten dazwischen verteilt.
+fn platz_machen(t: &mut Takt, j: usize, bis: Option<usize>, w: f64) {
+    let w = if bis.is_some() { w } else { w - RAND - 0.3 };
+    let bis = bis.unwrap_or(t.spalten.len());
+    if bis <= j { return; }
+    let da: f64 = t.spalten[j..bis].iter().map(|s| s.dehnbar).sum();
+    let da_mindest: f64 = t.spalten[j..bis].iter().map(|s| s.mindest).sum();
+    let n = (bis - j) as f64;
+    for s in t.spalten[j..bis].iter_mut() {
+        if w > da { s.dehnbar += (w - da) / n; t.dehnbar += (w - da) / n; }
+        if w > da_mindest { s.mindest += (w - da_mindest) / n; }
+    }
+}
+
 /// Wie weit ein Teil nach rechts mindestens reicht (Köpfe, Punkte).
 fn mindestbreite(t: &Teil) -> f64 {
     if t.pause() { return t.pausen_glyphe().0.b() + 0.5 * t.punkte as f64 + 0.3; }
@@ -1102,18 +1121,15 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         }).collect();
         for (i, &(m, j, w)) in folge.iter().enumerate() {
             // bis zum nächsten Symbol im selben oder im nächsten Takt, sonst bis zum Taktende
-            let (bis, w) = match folge.get(i + 1) {
-                Some(&(m2, j2, _)) if m2 == m => (j2, w),
-                _ => (takte[m].spalten.len(), w - RAND - 0.3),
-            };
-            let t = &mut takte[m];
-            let da: f64 = t.spalten[j..bis].iter().map(|s| s.dehnbar).sum();
-            let da_mindest: f64 = t.spalten[j..bis].iter().map(|s| s.mindest).sum();
-            let n = (bis - j) as f64;
-            for s in t.spalten[j..bis].iter_mut() {
-                if w > da { s.dehnbar += (w - da) / n; t.dehnbar += (w - da) / n; }
-                if w > da_mindest { s.mindest += (w - da_mindest) / n; }
-            }
+            platz_machen(&mut takte[m], j, folge.get(i + 1).filter(|f| f.0 == m).map(|f| f.1), w);
+        }
+        // Ebenso zwischen „Ped." und dem Zeichen, das es aufhebt.
+        for (von, bis) in st.pedale(s) {
+            let Some(m) = takte.iter().position(|t| t.start <= von && von < t.ende) else { continue };
+            if bis > takte[m].ende { continue; }
+            let Some(j) = takte[m].spalten.iter().position(|sp| sp.start == von) else { continue };
+            let nach = takte[m].spalten.iter().position(|sp| sp.start >= bis);
+            platz_machen(&mut takte[m], j, nach, (gl::PEDAL.b() + gl::PEDAL_AUF.b()) * PEDAL + 0.8);
         }
     }
 
@@ -1341,6 +1357,8 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         strich: &zeilen_strich,
         takte: takte.iter().map(|t| (t.ende, t.x_ende)).collect(),
     };
+    let oktaven: Vec<Vec<(i64, i64, i32)>> = (0..systeme).map(|s| st.oktaven(s)).collect();
+    let pedale: Vec<Vec<(i64, i64)>> = (0..systeme).map(|s| st.pedale(s)).collect();
     let gabeln: Vec<Vec<GabelSpanne>> = (0..systeme).map(|s| st.gabeln(s)).collect();
 
     // Ausgabe je Zeile: jedes System für sich, dann untereinander.
@@ -1442,6 +1460,16 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 if teile[k].artikel & TRILLER != 0 { triller_zeichnen(&mut a, &teile[k]); }
             }
             for &k in &im_system { finger_zeichnen(&mut a, &teile[k], systeme == 2 && s == 1); }
+            for &(von, bis, n) in &oktaven[s] {
+                if let Some(x0) = lage.anfang(von, bis, z) {
+                    // bis zum letzten Kopf (am Zeilenende bis zum Strich)
+                    let weiter = bis > lage.zeilen[z].1;
+                    let x1 = if weiter { strich_x - 0.3 } else {
+                        im_system.iter().map(|&k| &teile[k]).filter(|t| t.start >= von && t.start < bis).map(|t| t.rechts()).fold(x0, f64::max) + 0.5
+                    };
+                    oktave_zeichnen(&mut a, n, x0 - 0.2, x1, !weiter);
+                }
+            }
             // Dynamik unter dem System, unter allem anderen (das f reicht
             // 1.6 über seine Grundlinie).
             let y_dyn = (a.unten + 1.9).max(7.0);
@@ -1480,6 +1508,17 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                     .filter(|&k| teile[k].stimme == v && teile[k].zeile == z && teile[k].sichtbar()).collect();
                 folge.sort_by_key(|&k| teile[k].start);
                 lied_zeichnen(&mut a, &teile, &folge, n, y_lied + ri as f64 * LIED_ZEILE, strich_x);
+            }
+            // Das Pedal zuunterst, alle Zeichen auf einer Höhe.
+            let y_ped = (a.unten + 0.5 + gl::PEDAL.h() * PEDAL).max(6.5);
+            for &(von, bis) in &pedale[s] {
+                let (zs, ze) = lage.zeilen[z];
+                let p = |a: &mut Ausgabe, g: Glyphe, x: f64| a.glyphe_k(g, x, y_ped, g.unten, PEDAL);
+                if von >= zs && von < ze { p(&mut a, gl::PEDAL, lage.x(von, z) - 0.2); }
+                if bis > zs && bis <= ze {
+                    let x = lage.ende(von, bis, z).unwrap_or(strich_x);
+                    p(&mut a, gl::PEDAL_AUF, x - gl::PEDAL_AUF.b() * PEDAL);
+                }
             }
             akkorde_zeichnen(&mut a, st, s, &kopf_spalten, z);
             sys_aus.push(a);
@@ -1919,6 +1958,28 @@ fn artikulation_zeichnen(a: &mut Ausgabe, t: &Teil) {
         mitte = if f_oben { mitte.min(-0.6 - h / 2.0) } else { mitte.max(4.6 + h / 2.0) };
         a.glyphe(g, xm - g.b() / 2.0, mitte, g.mitte());
     }
+}
+
+/// Eine Oktavierung von x0 bis x1: das Zeichen, dann gestrichelt, am Ende
+/// (`haken`) ein Haken zum System hin. Über dem System (8va), darunter (8vb).
+fn oktave_zeichnen(a: &mut Ausgabe, n: i32, x0: f64, x1: f64, haken: bool) {
+    let g = match n { 1 => gl::OKTAVE_8VA, 2 => gl::OKTAVE_15MA, -1 => gl::OKTAVE_8VB, _ => gl::OKTAVE_15MB };
+    let x1 = x1.max(x0 + g.b() + 0.9);
+    // Zeichen und Linie an der Kante, die vom System weg zeigt.
+    let (y_glyphe, y_linie, s) = if n > 0 {
+        let y = (a.oberkante(x0, x1) - 0.5).min(-0.8);
+        (y, y - g.h() + 0.1, 1.0)
+    } else {
+        let y = (a.unterkante(x0, x1) + 0.5).max(4.8) + g.h();
+        (y, y - 0.1, -1.0)
+    };
+    a.glyphe(g, x0, y_glyphe, g.unten);
+    let mut x = x0 + g.b() + 0.25;
+    while x < x1 {
+        a.linie(x, y_linie, (x + 0.6).min(x1), y_linie, KLAMMER);
+        x += 1.0;
+    }
+    if haken { a.linie(x1, y_linie - s * KLAMMER / 2.0, x1, y_linie + s * 0.9, KLAMMER); }
 }
 
 /// Ein Triller über der Note, für die untere Stimme eines Paars darunter.
@@ -3050,5 +3111,36 @@ mod tests {
         // ein Arpeggio braucht links Platz
         let x = |t: &str| setzen(&stueck(t), 60.0).rechteck(0).unwrap()[0];
         assert!(x("<c5 e g>/4-arp r r/2") > x("<c5 e g>/4 r r/2") + 0.5);
+    }
+
+    #[test]
+    fn oktavierung_und_pedal_im_satz() {
+        let zeichen = |z: &Satz, g: Glyphe| -> Vec<(f64, f64)> { z.glyphen.iter().filter(|q| q[0] == g.code as f64).map(|q| (q[1], q[2])).collect() };
+        // 8va: dieselbe Stelle wie eine Oktave tiefer, das Zeichen darueber
+        let t = teile(&stueck("8va c6/4 d loco e5 15ma c7 | 8vb f3/1 | staff=2 c4/1 |"));
+        let p: Vec<i32> = t.iter().filter(|t| t.system == 0).map(|t| t.koepfe[0].p).collect();
+        let q: Vec<i32> = teile(&stueck("c5/4 d e5 c | f4/1 | staff=2 c4/1 |")).iter().filter(|t| t.system == 0).map(|t| t.koepfe[0].p).collect();
+        assert_eq!(p, q);
+        // Vorzeichen zaehlen, wo die Note steht
+        let mut t = teile(&stueck("f#5/4 8va f6 loco r/2"));
+        vorzeichen(&stueck("f#5/4 8va f6 loco r/2"), &mut t);
+        assert_eq!((t[0].koepfe[0].vorzeichen, t[1].koepfe[0].vorzeichen), (Some(1), Some(0)));
+        let z = setzen(&stueck("8va a6/4 b c7 d | e/1 break | f/1 | loco c5/1 |"), 60.0);
+        let va = zeichen(&z, gl::OKTAVE_8VA);
+        assert_eq!(va.len(), 2, "je Zeile eins");
+        assert!(va[0].1 + (OBERLAENGE - gl::OKTAVE_8VA.unten) / S < z.rechteck(3).unwrap()[1], "{:?}", va);
+        let z = setzen(&stueck("8vb c3/1 |"), 60.0);
+        assert!(zeichen(&z, gl::OKTAVE_8VB)[0].1 + (OBERLAENGE - gl::OKTAVE_8VB.oben) / S > z.rechteck(0).unwrap()[1] + 1.0);
+        // Pedal: je Treten und Loslassen ein Zeichen, alle auf einer Hoehe,
+        // nebeneinander auch ueber kurzen Noten
+        let z = setzen(&stueck("ped c5/16 pedoff d ped e f ped g/4 a b4 | c/1 |"), 60.0);
+        let (an, auf) = (zeichen(&z, gl::PEDAL), zeichen(&z, gl::PEDAL_AUF));
+        assert_eq!((an.len(), auf.len()), (3, 3));
+        assert!(an.iter().all(|p| (p.1 - an[0].1).abs() < 1e-9));
+        let links = |g: Glyphe, x: f64| x + g.links / S * PEDAL;
+        for i in 0..3 {
+            assert!(links(gl::PEDAL, an[i].0) + gl::PEDAL.b() * PEDAL < links(gl::PEDAL_AUF, auf[i].0), "{:?} {:?}", an, auf);
+            if i < 2 { assert!(links(gl::PEDAL_AUF, auf[i].0) + gl::PEDAL_AUF.b() * PEDAL < links(gl::PEDAL, an[i + 1].0), "{:?} {:?}", an, auf); }
+        }
     }
 }

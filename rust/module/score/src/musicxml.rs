@@ -412,11 +412,11 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
         for w in am_ende { marke_setzen(&mut st, takt_anfang, w); }
     }
     st.stimme = 0;
-    st.gabel_enden_kuerzen();
+    st.enden_kuerzen();
     Ok(st)
 }
 
-/// Gabeln aus einem `<direction>` an der Stelle `pos`.
+/// Gabeln, Oktavierung und Pedal aus einem `<direction>` an der Stelle `pos`.
 fn spanner_lesen(st: &mut Stueck, el: &Knoten, s: usize, pos: i64) {
     for k in el.alle("direction-type").flat_map(|t| t.kinder.iter()) {
         let art = k.attr("type").unwrap_or("");
@@ -424,6 +424,14 @@ fn spanner_lesen(st: &mut Stueck, el: &Knoten, s: usize, pos: i64) {
             ("wedge", "crescendo") => st.gabel_setzen(s, pos, Gabel::Cresc),
             ("wedge", "diminuendo") => st.gabel_setzen(s, pos, Gabel::Dim),
             ("wedge", "stop") => st.gabel_setzen(s, pos, Gabel::Ende),
+            // "down": die Noten stehen tiefer, als sie klingen
+            ("octave-shift", "down" | "up") => {
+                let n = if k.attr("size") == Some("15") { 2 } else { 1 };
+                st.oktave_setzen(s, pos, if art == "down" { n } else { -n });
+            }
+            ("octave-shift", "stop") => st.oktave_setzen(s, pos, 0),
+            ("pedal", "start" | "change") => st.pedal_setzen(s, pos, true),
+            ("pedal", "stop") => st.pedal_setzen(s, pos, false),
             _ => {}
         }
     }
@@ -1069,6 +1077,18 @@ fn anweisungen_xml(st: &Stueck) -> Vec<(usize, i64, Zeichen)> {
             aus.push((s, g.von, 1, Zeichen::Richtung("below", format!("<wedge type=\"{}\"/>", art))));
         }
     }
+    for s in 0..st.systeme() {
+        for (von, bis, n) in st.oktaven(s) {
+            let groesse = if n.abs() == 2 { 15 } else { 8 };
+            let lage = if n > 0 { "above" } else { "below" };
+            aus.push((s, von, 1, Zeichen::Richtung(lage, format!("<octave-shift type=\"{}\" size=\"{}\"/>", if n > 0 { "down" } else { "up" }, groesse))));
+            aus.push((s, bis, 0, Zeichen::Richtung(lage, format!("<octave-shift type=\"stop\" size=\"{}\"/>", groesse))));
+        }
+        for (von, bis) in st.pedale(s) {
+            aus.push((s, von, 1, Zeichen::Richtung("below", "<pedal type=\"start\" line=\"no\"/>".into())));
+            aus.push((s, bis, 0, Zeichen::Richtung("below", "<pedal type=\"stop\" line=\"no\"/>".into())));
+        }
+    }
     for (&(s, p), a) in &st.anweisungen {
         if let Some(t) = &a.akkord { aus.push((s, p, 2, Zeichen::Akkord(t.clone()))); }
     }
@@ -1619,5 +1639,20 @@ mod tests {
         let x = format!("<score-partwise><part-list/><part id=\"P1\"><measure number=\"1\"><attributes><divisions>1</divisions></attributes>{}{}{}</measure></part></score-partwise>",
             note("", "G", 5), note("<chord/>", "C", 1), note("<chord/>", "E", 3));
         assert_eq!(lesen(&x, 0).unwrap().stimmen[0][0].finger, vec![1, 3, 5]);
+    }
+
+    #[test]
+    fn oktavierung_und_pedal_in_musicxml() {
+        let s = stueck("8va c6/4 d 15mb e3 f loco | 8vb g3/1 | staff=2 ped c3/4 d ped e pedoff f | ped g/1 |");
+        let x = schreiben(&s);
+        assert!(x.contains("<octave-shift type=\"down\" size=\"8\"/>") && x.contains("<octave-shift type=\"up\" size=\"15\"/>"), "{}", x);
+        // die Toene stehen darin, wie sie klingen
+        assert!(x.contains("<octave>6</octave>"));
+        assert_eq!((x.matches("<pedal type=\"start\"").count(), x.matches("<pedal type=\"stop\"").count()), (3, 3));
+        let z = lesen(&x, 0).unwrap();
+        assert_eq!(z.oktaven(0), s.oktaven(0));
+        assert_eq!(z.pedale(1), s.pedale(1));
+        assert_eq!(schreiben(&z), x);
+        assert!(!z.anweisungen.contains_key(&(0, 8 * PPQ)), "das Ende am Schluss ergibt sich");
     }
 }

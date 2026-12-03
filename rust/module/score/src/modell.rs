@@ -224,7 +224,15 @@ pub struct Anweisung {
     /// Ein Akkordsymbol, wie getippt (`Am7/G`).
     pub akkord: Option<String>,
     pub gabel: Option<Gabel>,
+    /// Ab hier so viele Oktaven höher, als es dasteht (8va: 1, 8vb: -1,
+    /// 15ma: 2, 15mb: -2; 0: wieder wie geschrieben).
+    pub oktave: Option<i32>,
+    /// Das Pedal treten (auch wieder, wenn es schon unten ist) oder loslassen.
+    pub pedal: Option<bool>,
 }
+
+/// Oktavierungen im Notentext.
+pub const OKTAVEN: [(&str, i32); 5] = [("8va", 1), ("8vb", -1), ("15ma", 2), ("15mb", -2), ("loco", 0)];
 
 /// Eine Crescendo- oder Diminuendo-Gabel beginnt, oder die offene endet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -884,14 +892,47 @@ impl Stueck {
         if g != Gabel::Ende || a.gabel.is_none() { a.gabel = Some(g); }
     }
 
-    /// Enden von Gabeln weglassen, die sich von selbst ergeben (dort steht
-    /// eine Stärke, oder das Stück ist zu Ende) -- MusicXML nennt jedes.
-    pub fn gabel_enden_kuerzen(&mut self) {
+    /// Eine Oktavierung oder das Pedal setzen; was endet, weicht dem, was an
+    /// derselben Stelle beginnt.
+    pub fn oktave_setzen(&mut self, s: usize, pos: i64, n: i32) {
+        let a = self.anweisung(s, pos);
+        if n != 0 || a.oktave.is_none() { a.oktave = Some(n); }
+    }
+    pub fn pedal_setzen(&mut self, s: usize, pos: i64, unten: bool) {
+        let a = self.anweisung(s, pos);
+        if unten || a.pedal.is_none() { a.pedal = Some(unten); }
+    }
+
+    /// Um wie viele Oktaven das System `s` bei `pos` höher klingt, als es
+    /// dasteht.
+    pub fn oktave_an(&self, s: usize, pos: i64) -> i32 {
+        self.anweisungen.range((s, i64::MIN)..=(s, pos)).rev().find_map(|(_, a)| a.oktave).unwrap_or(0)
+    }
+
+    /// Die Oktavierungen eines Systems (von, bis, Oktaven), jede bis zur
+    /// nächsten Angabe oder zum Schluss.
+    pub fn oktaven(&self, s: usize) -> Vec<(i64, i64, i32)> {
+        self.spannen(s, |a| a.oktave).into_iter().filter(|o| o.2 != 0).collect()
+    }
+    /// Wann das Pedal in einem System getreten ist (von, bis).
+    pub fn pedale(&self, s: usize) -> Vec<(i64, i64)> {
+        self.spannen(s, |a| a.pedal).into_iter().filter(|p| p.2).map(|p| (p.0, p.1)).collect()
+    }
+    fn spannen<T: Copy>(&self, s: usize, was: impl Fn(&Anweisung) -> Option<T>) -> Vec<(i64, i64, T)> {
+        let z: Vec<(i64, T)> = self.anweisungen.range((s, i64::MIN)..=(s, i64::MAX)).filter_map(|(&(_, p), a)| was(a).map(|x| (p, x))).collect();
+        (0..z.len()).map(|i| (z[i].0, z.get(i + 1).map(|n| n.0).unwrap_or(i64::MAX).min(self.laenge()), z[i].1)).filter(|q| q.1 > q.0).collect()
+    }
+
+    /// Enden weglassen, die sich von selbst ergeben (eine Gabel an einer
+    /// Stärke, alles am Schluss) -- MusicXML nennt jedes.
+    pub fn enden_kuerzen(&mut self) {
         let laenge = self.laenge();
         for s in 0..self.systeme() {
             let dyn_ = self.staerken_von(s);
             for (&(_, p), a) in self.anweisungen.range_mut((s, i64::MIN)..=(s, i64::MAX)) {
                 if a.gabel == Some(Gabel::Ende) && (p >= laenge || dyn_.contains_key(&p)) { a.gabel = None; }
+                if p >= laenge && a.oktave == Some(0) { a.oktave = None; }
+                if p >= laenge && a.pedal == Some(false) { a.pedal = None; }
             }
         }
         self.anweisungen.retain(|_, a| *a != Anweisung::default());
@@ -949,6 +990,8 @@ impl Stueck {
                 Some(Gabel::Ende) => t.push_str(&format!(" !end{}", an)),
                 None => {}
             }
+            if let Some(n) = a.oktave { t.push_str(&format!(" {}{}", OKTAVEN.iter().find(|o| o.1 == n).map(|o| o.0).unwrap_or("loco"), an)); }
+            if let Some(p) = a.pedal { t.push_str(&format!(" {}{}", if p { "ped" } else { "pedoff" }, an)); }
             aus.push((v.unwrap_or(s * MAX_STIMMEN), p, t));
         }
         aus
@@ -1124,6 +1167,17 @@ impl Stueck {
         }
         if let Some((k, v)) = w.split_once('=') {
             return self.kopf(k, v);
+        }
+        let vorn = w.split('@').next().unwrap_or("");
+        if vorn == "ped" || vorn == "pedoff" || OKTAVEN.iter().any(|o| o.0 == vorn) {
+            if self.vorschlag.is_some() { return Err(format!("'{}' in einem Vorschlag -- dort stehen nur Noten und Akkorde, dann '}}'", w)); }
+            let (_, pos) = self.wort_stelle(w)?;
+            let s = self.system();
+            match OKTAVEN.iter().find(|o| o.0 == vorn) {
+                Some(o) => self.oktave_setzen(s, pos, o.1),
+                None => self.pedal_setzen(s, pos, vorn == "ped"),
+            }
+            return Ok(());
         }
         if let Some(s) = w.strip_prefix('!') {
             let (wort, pos) = self.wort_stelle(w)?;
@@ -1649,7 +1703,8 @@ impl Stueck {
     /// Töne gleicher Höhe sind einer, ein Akkord gibt je Ton ein Ereignis.
     /// Staccato klingt halb so lang, Akzent und Marcato lauter; eine Gabel
     /// führt von einer Stärke zur nächsten. Ein Triller wechselt mit der
-    /// Stufe darüber, ein Arpeggio setzt die Töne nacheinander ein.
+    /// Stufe darüber, ein Arpeggio setzt die Töne nacheinander ein; das Pedal
+    /// hält, was endet, bis es hochgeht (oder der Ton wieder erklingt).
     pub fn ereignisse(&self) -> Vec<[f64; 5]> {
         // Geschrieben: (Beginn, Dauer) in Ticks, Ton, Stärke, Stimme.
         let mut roh: Vec<(i64, i64, i32, u8, usize)> = Vec::new();
@@ -1704,6 +1759,17 @@ impl Stueck {
                 }
                 gebunden = neu_gebunden;
                 pos += e.dauer;
+            }
+        }
+        let pedale: Vec<(i64, i64)> = (0..self.systeme()).flat_map(|s| self.pedale(s)).collect();
+        if !pedale.is_empty() {
+            let mut beginn: BTreeMap<i32, std::collections::BTreeSet<i64>> = BTreeMap::new();
+            for r in &roh { beginn.entry(r.2).or_default().insert(r.0); }
+            for r in roh.iter_mut() {
+                let ende = r.0 + r.1;
+                let Some(bis) = pedale.iter().filter(|p| p.0 < ende && ende < p.1).map(|p| p.1).max() else { continue };
+                let wieder = beginn[&r.2].range(r.0 + 1..).next().copied().unwrap_or(i64::MAX);
+                r.1 = r.1.max(bis.min(wieder) - r.0);
             }
         }
         let beats = |t: i64| t as f64 / PPQ as f64;
@@ -2403,5 +2469,26 @@ mod tests {
         let t = stueck("<c4 e g>/1-arp | r/1 |").ereignisse();
         assert!(t[0][0] < t[1][0] && t[1][0] < t[2][0] && t[2][2] == 67.0);
         assert!(t.iter().all(|e| (e[0] + e[1] - 4.0).abs() < 1e-9), "{:?}", t);
+    }
+
+    #[test]
+    fn oktavierung_und_pedal() {
+        let s = stueck("8va c6/4 d loco e 15mb@0.5 f3 | staff=2 ped c3/4 d ped e pedoff f | ped g/1 |");
+        let v = |a: i64, b: i64| (a * PPQ / 2, b * PPQ / 2);
+        let (o, p) = (s.oktaven(0), s.pedale(1));
+        assert_eq!(o, vec![(0, 2 * PPQ, 1), (v(7, 0).0, 8 * PPQ, -2)]);
+        assert_eq!(p, vec![v(0, 4), v(4, 6), v(8, 16)]);
+        assert_eq!((s.oktave_an(0, PPQ), s.oktave_an(0, 2 * PPQ), s.oktave_an(1, 0)), (1, 0, 0));
+        assert_eq!(midi(&s.stimmen[0][0]), vec![84]); // der Ton, der klingt
+        // an einer Stelle gewinnt, was beginnt, in jeder Reihenfolge
+        assert_eq!(stueck("8va c6/4 8vb loco d4 ped pedoff e").anweisungen, stueck("8va c6/4 loco 8vb d4 pedoff ped e").anweisungen);
+        assert_eq!(stueck(&s.text()).anweisungen, s.anweisungen);
+        assert!(Stueck::neu().lesen("{grace 8va c4/8 } d/4").unwrap_err().contains("Vorschlag"));
+        assert!(Stueck::neu().lesen("ped@").unwrap_err().contains("hinter @"));
+        // Das Pedal haelt bis zum Ende, alle Systeme -- bis derselbe Ton wieder klingt.
+        let dauern = |t: &str| stueck(t).ereignisse().iter().map(|e| e[1]).collect::<Vec<_>>();
+        assert_eq!(dauern("ped c4/4 d pedoff e f | r/1 |"), vec![2.0, 1.0, 1.0, 1.0]);
+        assert_eq!(dauern("ped c4/4-. d c pedoff f | r/1 |"), vec![2.0, 2.0, 1.0, 1.0]);
+        assert_eq!(dauern("c5/4 d r/2 | staff=2 ped r/2 pedoff r/2 |"), vec![2.0, 1.0]);
     }
 }
