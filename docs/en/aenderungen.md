@@ -7,6 +7,24 @@ described in [Stability](stabilitaet.md).
 *Generated with `dhrt doku aenderungen` from `docs/releases/`; changes belong
 in the release notes, not here.*
 
+## 2026.59
+
+* **`CHAR_SET_VX` now has an effect** (module `controller`). Until now
+  `CHAR_UPDATE` overwrote the value in every frame, so the push did nothing.
+  Now it applies at once and fades to walking speed (about half after 0.1 s; a
+  push of 4 carries just under 40 pixels, a wall ends it). Programs that already
+  call the command now see it work; `CHAR_SET_VX(c, 0)` while walking brakes the
+  figure briefly. Without `CHAR_SET_VX` nothing changes.
+* **Module `score`:** a pickup measure from a MusicXML file is no longer
+  filled up with rests to a full measure; it stays a short measure, and the
+  last one becomes shorter by it. `SCORE_PART_EXTRACT` joins several measures of
+  rest into one multi-measure rest, and for a single MusicXML part of a
+  transposing instrument `SCORE_EVENTS` names the sounding note. Cue notes
+  (`<cue/>`) from MusicXML are now in the engraving, small and silent; until now
+  they were skipped. This holds only with the module from this release.
+
+[All notes for 2026.59](../releases/release-2026.59.en.md)
+
 ## 2026.58
 
 * **`OPENDOC` also opens a folder** (Explorer, Finder). It used to be an

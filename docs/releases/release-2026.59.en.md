@@ -1,9 +1,10 @@
 # Drachenhauch 2026.59
 
-*The notes for this version. Two new modules for games: **glow** computes
-light and shadow in 2D, **items** backpacks, loot and recipes. The music
-engraving learns scores and what stands above and below the notes, and the
-IDE shows in a menu of its own which modules are installed.*
+*The notes for this version. Three new modules for games: **glow** computes
+light and shadow in 2D, **items** backpacks, loot and recipes, **hop** the
+world of a platform game. The music engraving learns scores, percussion and
+tablature, and the IDE shows in a menu of its own which modules are
+installed.*
 
 ## What changes for existing programs
 
@@ -17,8 +18,9 @@ IDE shows in a menu of its own which modules are installed.*
   filled up with rests to a full measure; it stays a short measure, and the
   last one becomes shorter by it. `SCORE_PART_EXTRACT` joins several measures of
   rest into one multi-measure rest, and for a single MusicXML part of a
-  transposing instrument `SCORE_EVENTS` names the sounding note. This holds only
-  with the module from this release.
+  transposing instrument `SCORE_EVENTS` names the sounding note. Cue notes
+  (`<cue/>`) from MusicXML are now in the engraving, small and silent; until now
+  they were skipped. This holds only with the module from this release.
 
 ## New in this version
 
@@ -32,13 +34,20 @@ and weight, equipment with conditions, loot tables with a fixed seed,
 recipes, and the saved state as text; everything is in a small text file. 55
 commands, example `examples/kramladen` (together with `story`).
 
-**Music engraving: score, fourth to sixth stage**
+**Platform games: hop** ([manual](../en/modul-hop.md)) -- slopes, one-way
+floors, moving platforms, ladders, water and a hero with a forgiving jump; plus
+enemies, doors, switches, and the saved state as text. Levels come from a text
+file or from Tiled. 54 commands, example `examples/laternenwald`.
+
+**Music engraving: score, fourth to eighth stage**
 ([manual](../en/eigene-module.md)) -- chord symbols, crescendo hairpins,
 fingering, trills, arpeggios, octave signs and pedal; pickup measures,
 tempo changes, rehearsal marks and measure numbers; `SCORE_TRANSPOSE`;
 scores with several instruments and up to 16 staves; percussion, multi-measure
-rests, ornaments, transposing instruments, and the outlines of the music glyphs
-for a PDF sheet. All of it also reaches playback and MusicXML.
+rests, ornaments and transposing instruments; tablature, chord diagrams and
+figured bass; time signatures, beams and stems set by hand; the outlines of the
+music glyphs for a PDF sheet. It is saved as MusicXML, and what is written is
+what you hear.
 
 **IDE: menu "Modules"** ([manual](../en/ide.md)) -- the modules `IMPORT`
 finds, with one sentence each. One click inserts the `IMPORT` line, opens
@@ -49,14 +58,15 @@ language; so far there was only the menu for plugins. On the command line:
 All modules of their own are attached to this release as ZIP files and are
 in the
 [package directory](https://hasoschno70.github.io/Drachenhauch/en/paketverzeichnis.html):
-`dhrt paket suche light` finds glow, `dhrt paket suche inventory` items.
+`dhrt paket suche light` finds glow, `dhrt paket suche inventory` items,
+`dhrt paket suche jump` hop.
 
 ## Under the hood
 
-**Numbers.** {BEFEHLE} commands of the runtime (unchanged) in 57 modules,
-plus twelve modules of their own with {MODULBEFEHLE} commands (ten with
-348); {BEISPIELE} examples at the top level of `examples/`, **{FAELLE} cases
-in {SAMMLUNGEN} test collections** (6646 in 556) and {RUST} Rust test
+**Numbers.** 2947 commands of the runtime (unchanged) in 57 modules,
+plus 13 modules of their own with 506 commands (ten with
+348); 241 examples at the top level of `examples/`, **6675 cases
+in 562 test collections** (6646 in 556) and 1168 Rust test
 functions (1037).
 
 * A pull request that only changes packages, modules of their own or the

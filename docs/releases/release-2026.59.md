@@ -1,10 +1,10 @@
 # Drachenhauch 2026.59
 
-*Die Notizen zu dieser Fassung. Zwei neue Module für Spiele: **glow**
-rechnet Licht und Schatten in 2D, **items** Rucksack, Beute und Rezepte.
-Der Notensatz lernt Partituren und das, was über und unter den Noten
-steht, und die IDE zeigt in einem eigenen Menü, welche Module installiert
-sind.*
+*Die Notizen zu dieser Fassung. Drei neue Module für Spiele: **glow**
+rechnet Licht und Schatten in 2D, **items** Rucksack, Beute und Rezepte,
+**hop** die Welt eines Jump-and-Runs. Der Notensatz lernt Partituren,
+Schlagzeug und Tabulatur, und die IDE zeigt in einem eigenen Menü, welche
+Module installiert sind.*
 
 ## Was sich für bestehende Programme ändert
 
@@ -19,7 +19,8 @@ sind.*
   letzte wird um ihn kürzer. `SCORE_PART_EXTRACT` fasst mehrere Pausentakte zu
   einer Mehrtaktpause zusammen, und `SCORE_EVENTS` nennt bei einem einzeln
   geladenen MusicXML-Teil eines transponierenden Instruments den klingenden Ton.
-  Das gilt erst mit dem Modul aus diesem Release.
+  Stichnoten (`<cue/>`) aus MusicXML stehen jetzt klein und stumm im Satz; bisher
+  wurden sie übersprungen. Das gilt erst mit dem Modul aus diesem Release.
 
 ## Neu in dieser Fassung
 
@@ -33,14 +34,21 @@ Plätzen und Gewicht, Ausrüstung mit Bedingungen, Beutetafeln mit festem
 Keim, Rezepte und der Spielstand als Text; alles steht in einer kleinen
 Textdatei. 55 Befehle, Beispiel `examples/kramladen` (zusammen mit `story`).
 
-**Notensatz: score, vierte bis sechste Stufe**
+**Jump-and-Run: hop** ([Handbuch](../modul-hop.md)) -- Schrägen, Flächen zum
+Durchspringen, fahrende Plattformen, Leitern, Wasser und eine Figur mit
+verzeihendem Sprung; dazu Gegner, Türen, Schalter und der Spielstand als Text.
+Level kommen aus einer Textdatei oder aus Tiled. 54 Befehle, Beispiel
+`examples/laternenwald`.
+
+**Notensatz: score, vierte bis achte Stufe**
 ([Handbuch](../eigene-module.md)) -- Akkordsymbole, Crescendo-Gabeln,
 Fingersatz, Triller, Arpeggio, Oktavierung und Pedal; Auftakt,
 Tempowechsel, Übungszeichen und Taktzahlen; `SCORE_TRANSPOSE`; Partituren
 mit mehreren Instrumenten und bis zu 16 Systemen; Schlagzeug,
-Mehrtaktpausen, Verzierungen, transponierende Instrumente und die Umrisse der
-Musikzeichen für ein PDF-Notenblatt. Alles kommt auch beim Abspielen und in
-MusicXML an.
+Mehrtaktpausen, Verzierungen und transponierende Instrumente; Tabulatur,
+Griffbilder und Generalbass; Taktarten, Balken und Hälse von Hand; die Umrisse
+der Musikzeichen für ein PDF-Notenblatt. Gespeichert wird als MusicXML, gespielt
+wird, was dasteht.
 
 **IDE: Menü „Module“** ([Handbuch](../ide.md)) -- die Module, die `IMPORT`
 findet, mit einem Satz dazu. Ein Klick fügt die `IMPORT`-Zeile ein, öffnet
@@ -50,14 +58,15 @@ Sprache; bisher gab es nur das Menü für Plugins. Auf der Kommandozeile:
 
 Alle eigenen Module hängen als ZIP an diesem Release und stehen im
 [Paketverzeichnis](https://hasoschno70.github.io/Drachenhauch/de/paketverzeichnis.html):
-`dhrt paket suche licht` findet glow, `dhrt paket suche inventar` items.
+`dhrt paket suche licht` findet glow, `dhrt paket suche inventar` items,
+`dhrt paket suche jump` hop.
 
 ## Unter der Haube
 
-**Zahlen.** {BEFEHLE} Befehle der Laufzeit (unverändert) in 57 Modulen, dazu
-zwölf eigene Module mit {MODULBEFEHLE} Befehlen (zehn mit 348); {BEISPIELE}
-Beispiele auf der obersten Ebene von `examples/`, **{FAELLE} Fälle in
-{SAMMLUNGEN} Prüfsammlungen** (6646 in 556) und {RUST} Rust-Testfunktionen
+**Zahlen.** 2947 Befehle der Laufzeit (unverändert) in 57 Modulen, dazu
+13 eigene Module mit 506 Befehlen (zehn mit 348); 241
+Beispiele auf der obersten Ebene von `examples/`, **6675 Fälle in
+562 Prüfsammlungen** (6646 in 556) und 1168 Rust-Testfunktionen
 (1037).
 
 * Ein Pull Request, der nur Pakete, eigene Module oder das Handbuch ändert,
