@@ -2643,19 +2643,21 @@ impl Stueck {
     /// Eine Stimme umbauen: `um` bekommt ihre Elemente und sagt, wo jedes alte
     /// danach steht (`None`: es ist weg). Die Bögen ziehen mit; wer seine
     /// Note verliert, beginnt an der nächsten und endet an der vorigen.
-    fn umbauen(&mut self, v: usize, um: impl FnOnce(&mut Vec<Element>) -> Vec<Option<usize>>) {
+    pub fn umbauen(&mut self, v: usize, um: impl FnOnce(&mut Vec<Element>) -> Vec<Option<usize>>) {
         let boegen = self.boegen(v);
         let neu = um(&mut self.stimmen[v]);
         let s = &mut self.stimmen[v];
         for e in s.iter_mut() { e.legato_auf = 0; e.legato_zu = 0; }
+        let mut offen = 0;
         for (a, b) in boegen {
             let a = neu[a..].iter().flatten().copied().find(|&i| !s[i].koepfe.is_empty());
             let b = if b == usize::MAX { Some(b) } else { neu[..=b].iter().rev().flatten().copied().find(|&i| !s[i].koepfe.is_empty()) };
             let (Some(a), Some(b)) = (a, b) else { continue };
             if a >= b { continue; }
             s[a].legato_auf += 1;
-            if b < usize::MAX { s[b].legato_zu += 1; }
+            if b < usize::MAX { s[b].legato_zu += 1; } else { offen += 1; }
         }
+        if let Some(l) = self.legato.get_mut(v) { *l = offen; }
     }
 
     /// Ein Element löschen; was danach kommt, rückt auf.

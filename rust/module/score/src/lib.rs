@@ -26,6 +26,7 @@ mod musicxml;
 mod partitur;
 mod satz;
 mod tab;
+mod takte;
 mod trommel;
 mod umriss;
 
@@ -515,6 +516,45 @@ fn measures(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// In welchem Takt (ab 0) ein geschriebener Schlag liegt.
+fn measure_at(r: &mut Ruf) -> Result<(), Fehler> {
+    let t = (r.zahl(1)? * modell::PPQ as f64).round() as i64;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let a = p.stueck.taktanfaenge();
+    r.gib_ganz(a[..a.len() - 1].partition_point(|&s| s <= t).max(1) as i64 - 1);
+    Ok(())
+}
+
+fn measure_start(r: &mut Ruf) -> Result<(), Fehler> {
+    let m = r.ganz(1)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let s = p.stueck.taktstelle(m, "measure").map_err(|e| r.fehler(&e))?;
+    r.gib_zahl(s as f64 / modell::PPQ as f64);
+    Ok(())
+}
+
+fn measure_insert(r: &mut Ruf) -> Result<(), Fehler> {
+    let (m, n) = (r.ganz(1)?, r.ganz_oder(2, 1)?);
+    takte_aendern(r, |s| s.takte_einfuegen(m, n))
+}
+
+fn measure_delete(r: &mut Ruf) -> Result<(), Fehler> {
+    let (m, n) = (r.ganz(1)?, r.ganz_oder(2, 1)?);
+    takte_aendern(r, |s| s.takte_loeschen(m, n))
+}
+
+fn measure_copy(r: &mut Ruf) -> Result<(), Fehler> {
+    let (m, ziel, n) = (r.ganz(1)?, r.ganz(2)?, r.ganz_oder(3, 1)?);
+    takte_aendern(r, |s| s.takte_kopieren(m, ziel, n))
+}
+
+fn takte_aendern(r: &mut Ruf, was: impl FnOnce(&mut Stueck) -> Result<(), String>) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    was(&mut p.stueck).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
 /// Die gespielte Laenge (mit Wiederholungen) in Vierteln.
 fn beats(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
@@ -704,6 +744,11 @@ modul!("score",
         befehl!("SCORE_GET_INFO$", "SCORE_GET_INFO$(score: SCORE, field: STRING) AS STRING", get_info),
         befehl!("SCORE_COUNT", "SCORE_COUNT(score: SCORE) AS INTEGER", count),
         befehl!("SCORE_MEASURES", "SCORE_MEASURES(score: SCORE) AS INTEGER", measures),
+        befehl!("SCORE_MEASURE_AT", "SCORE_MEASURE_AT(score: SCORE, beat: FLOAT) AS INTEGER", measure_at),
+        befehl!("SCORE_MEASURE_START", "SCORE_MEASURE_START(score: SCORE, measure: INTEGER) AS FLOAT", measure_start),
+        befehl!("SCORE_MEASURE_INSERT", "SCORE_MEASURE_INSERT(score: SCORE, measure: INTEGER, count: INTEGER = 1)", measure_insert),
+        befehl!("SCORE_MEASURE_DELETE", "SCORE_MEASURE_DELETE(score: SCORE, measure: INTEGER, count: INTEGER = 1)", measure_delete),
+        befehl!("SCORE_MEASURE_COPY", "SCORE_MEASURE_COPY(score: SCORE, measure: INTEGER, target: INTEGER, count: INTEGER = 1)", measure_copy),
         befehl!("SCORE_BEATS", "SCORE_BEATS(score: SCORE) AS FLOAT", beats),
         befehl!("SCORE_TRANSPOSE", "SCORE_TRANSPOSE(score: SCORE, semitones: INTEGER)", transpose),
         befehl!("SCORE_IS_WRITTEN", "SCORE_IS_WRITTEN(score: SCORE) AS BOOLEAN", is_written),
@@ -770,6 +815,11 @@ doku!(
         ("SCORE_GET_INFO$", "eine Angabe ueber dem Stueck (title, subtitle, composer, lyricist), leer: keine", "a heading of the piece (title, subtitle, composer, lyricist), empty: none"),
         ("SCORE_COUNT", "Zahl der Noten, Akkorde und Pausen", "number of notes, chords and rests"),
         ("SCORE_MEASURES", "Zahl der Takte", "number of measures"),
+        ("SCORE_MEASURE_AT", "in welchem Takt (ab 0) ein geschriebener Schlag liegt (wie SCORE_NOTE_START)", "which measure (from 0) a written beat lies in (as in SCORE_NOTE_START)"),
+        ("SCORE_MEASURE_START", "wo ein Takt beginnt, in geschriebenen Vierteln", "where a measure starts, in written quarter beats"),
+        ("SCORE_MEASURE_INSERT", "leere Takte vor einem Takt einfuegen (SCORE_MEASURES: hinter dem letzten)", "insert empty measures before a measure (SCORE_MEASURES: after the last)"),
+        ("SCORE_MEASURE_DELETE", "Takte loeschen; was danach gilt (Tonart, Schluessel, Tempo), bleibt", "delete measures; what holds afterwards (key, clef, tempo) stays"),
+        ("SCORE_MEASURE_COPY", "Takte vor den Takt target kopieren, ohne ihre Wiederholungszeichen", "copy measures before the measure target, without their repeat signs"),
         ("SCORE_BEATS", "Laenge in Vierteln", "length in quarter beats"),
         ("SCORE_IS_WRITTEN", "ob die Partitur steht, wie ihre Spieler sie lesen (written=on)", "whether the score stands as its players read it (written=on)"),
         ("SCORE_SET_WRITTEN", "die Partitur so schreiben, wie ihre Spieler sie lesen (TRUE, jedes Instrument in seiner Tonart), oder klingend; sie klingt gleich", "write the score as its players read it (TRUE, each instrument in its own key) or at sounding pitch; it sounds the same"),

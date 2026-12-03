@@ -22,14 +22,16 @@
 '  (Modul midi), X schreibt stueck.musicxml (fuer MuseScore & Co.), P ein
 '  Notenblatt stueck.pdf, ESC beendet. Ein Klick waehlt eine Note, Pfeil hoch/runter stimmt sie um
 '  einen Halbton um (SCORE_NOTE_AT, SCORE_NOTE_SET_PITCHES), rechts/links
-'  macht sie doppelt bzw. halb so lang, Entf loescht sie. T setzt das ganze
+'  macht sie doppelt bzw. halb so lang, Entf loescht sie. Einfg schiebt einen
+'  leeren Takt vor ihren, D verdoppelt ihn, Umschalt+Entf loescht ihn
+'  (SCORE_MEASURE_INSERT, _COPY, _DELETE). T setzt das ganze
 '  Stueck einen Halbton hoeher, Umschalt+T tiefer (SCORE_TRANSPOSE). Das
 '  Fenster laesst sich groesser ziehen, das Mausrad rollt das Blatt.
 '
 '  Aufruf:  dhrt run examples/notensatz/main.dh [-- stueck.txt]
 '  Ein eigenes Stueck: eine Textdatei mit Notentext (Form siehe
-'  rust/module/score/README.md) oder MusicXML (.musicxml, .mxl) -- alle
-'  Instrumente untereinander.
+'  rust/module/score/README.md), ABC (.abc) oder MusicXML (.musicxml, .mxl)
+'  -- alle Instrumente untereinander.
 ' ============================================================
 IMPORT "score"
 IMPORT "audio"
@@ -376,6 +378,22 @@ SUB loeschen()
     setzen()
 END SUB
 
+' Der ganze Takt der gewaehlten Note.
+SUB taktAendern(was AS STRING)
+    IF gewaehlt < 0 THEN RETURN
+    DIM takt AS INTEGER = SCORE_MEASURE_AT(stueck, SCORE_NOTE_START(stueck, gewaehlt))
+    SELECT CASE was
+        CASE "leer"
+            SCORE_MEASURE_INSERT(stueck, takt)
+        CASE "doppelt"
+            SCORE_MEASURE_COPY(stueck, takt, takt + 1)
+        CASE "weg"
+            SCORE_MEASURE_DELETE(stueck, takt)
+    END SELECT
+    gewaehlt = -1
+    setzen()
+END SUB
+
 PRINT SCORE_MEASURES(stueck); " Takte, "; SCORE_STAFF_COUNT(stueck); " Systeme, "; SCORE_COUNT(stueck); " Noten, Akkorde und Pausen, "; LEN(SCORE_EVENTS(stueck)) \ 5; " Ereignisse"
 abspielen()
 
@@ -399,9 +417,14 @@ WHILE NOT QUITREQUESTED()
     IF KEY_HIT(KEY_DOWN) THEN umstimmen(-1)
     IF KEY_HIT(KEY_RIGHT) THEN dauerMal(2.0)
     IF KEY_HIT(KEY_LEFT) THEN dauerMal(0.5)
-    IF KEY_HIT(KEY_DELETE) THEN loeschen()
+    DIM umschalt AS BOOLEAN = KEY_DOWN(KEY_LSHIFT) OR KEY_DOWN(KEY_RSHIFT)
+    IF KEY_HIT(KEY_DELETE) THEN
+        IF umschalt THEN taktAendern("weg") ELSE loeschen()
+    END IF
+    IF KEY_HIT(KEY_INSERT) THEN taktAendern("leer")
+    IF KEY_HIT(KEY_D) THEN taktAendern("doppelt")
     IF KEY_HIT(KEY_T) THEN
-        SCORE_TRANSPOSE(stueck, IIF(KEY_DOWN(KEY_LSHIFT) OR KEY_DOWN(KEY_RSHIFT), -1, 1))
+        SCORE_TRANSPOSE(stueck, IIF(umschalt, -1, 1))
         setzen()
     END IF
     DIM schlag AS FLOAT = 0
