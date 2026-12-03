@@ -55,7 +55,8 @@ IMPORT "controller"
 | Funktion | Wirkung |
 |---|---|
 | `CHAR_SET_POS(c, x, y)` | Position teleport-setzen |
-| `CHAR_SET_VX(c, v)` / `CHAR_SET_VY(c, v)` | Velocity setzen (z.B. Knockback) |
+| `CHAR_SET_VX(c, v)` | waagerechter Stoss (Rueckstoss, Wandsprung): gilt sofort und geht in die Laufgeschwindigkeit ueber |
+| `CHAR_SET_VY(c, v)` | senkrechte Geschwindigkeit setzen; negativ = nach oben |
 
 ## Klassischer Game-Loop
 
@@ -161,7 +162,7 @@ END IF
 
 ## Knockback / Damage / Effekte
 
-`CHAR_SET_VX` und `CHAR_SET_VY` ueberschreiben direkt die Velocity. Klassisch fuer Treffer-Reaktionen:
+`CHAR_SET_VX` und `CHAR_SET_VY` setzen die Geschwindigkeit. Klassisch fuer Treffer-Reaktionen:
 
 ```basic
 IF PlayerHitByEnemy() THEN
@@ -172,6 +173,8 @@ IF PlayerHitByEnemy() THEN
     invuln_timer = 60
 END IF
 ```
+
+Der waagerechte Stoss klingt von selbst ab: nach rund 0,1 s ist er halb so stark, nach einer halben Sekunde laeuft die Figur wieder so, wie der Spieler steuert. Ein Stoss von 4 traegt knapp 40 Pixel weit, bei jeder Bildrate gleich. An einer Wand endet er. Wer die Figur laenger festhalten will, ruft `CHAR_SET_VX` in jedem Bild.
 
 ## Was v1 NICHT macht
 
