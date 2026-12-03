@@ -490,6 +490,19 @@ outlines, and agents that follow their path and avoid each other
 version from 2026.58 on attaches it to its release as
 `drachenhauch-modul-nav.zip`.
 
+## The module glow
+
+Light and shadow in 2D are in
+[`rust/module/glow`](../../rust/module/glow/README.md): lamps and walls in
+the handle, from them a light map as an image (`GLOW_RENDER`) that the
+program lays over its scene with `BLEND_MODE("multiply")`, and the
+brightness at any point (`GLOW_LEVEL`) -- a computing module that writes to
+an `IMAGE`. Its manual is [Light and shadow in 2D: the glow
+module](modul-glow.md), the example
+[`examples/nachtmuseum`](../../examples/nachtmuseum/LIESMICH.md); every
+version from 2026.59 on attaches it to its release as
+`drachenhauch-modul-glow.zip`.
+
 ## Security
 
 A module is machine code and may do everything a program may do on the
