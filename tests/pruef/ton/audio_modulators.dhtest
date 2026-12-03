@@ -13,6 +13,12 @@ DIM bands[16] AS FLOAT
 DIM i AS INTEGER
 DIM hoch AS FLOAT
 DIM tief AS FLOAT
+' Erst einschwingen lassen: das Rauschen klingt einen Moment ungefiltert an
+' und leuchtet im Spektrum nach -- allein das sind schon 0.3 bis 0.6.
+FOR i = 1 TO 16
+    SLEEP(25)
+    AUDIO_FFT(bands)
+NEXT
 FOR i = 0 TO 40
     SLEEP(25)
     AUDIO_FFT(bands)
@@ -36,6 +42,12 @@ DIM bands[16] AS FLOAT
 DIM i AS INTEGER
 DIM hoch AS FLOAT
 DIM tief AS FLOAT
+' Erst einschwingen lassen: das Rauschen klingt einen Moment ungefiltert an
+' und leuchtet im Spektrum nach -- allein das sind schon 0.3 bis 0.6.
+FOR i = 1 TO 16
+    SLEEP(25)
+    AUDIO_FFT(bands)
+NEXT
 FOR i = 0 TO 40
     SLEEP(25)
     AUDIO_FFT(bands)
