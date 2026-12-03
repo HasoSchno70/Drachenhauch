@@ -850,6 +850,25 @@ mod tests {
         gleich("X:1\nL:1/4\nK:C clef=treble-8\nV:1\nCDEF|G4|\nV:2 clef=bass\nC,2|\n", "clef=treble8vb c3/4 d e f | g/1 | staff=2 clef=bass c3/2 r/2 |");
     }
 
+    /// Kaputter Text ist ein Fehler, kein Absturz.
+    #[test]
+    fn kaputtes() {
+        let t = "X:1\nT:Reel\nM:6/8\nL:1/8\nQ:\"Vivo\" 3/8=90\n%%score (1 2)\nV:1 clef=treble-8 nm=\"A\"\nV:2\nK:Dm ^c\n[V:1] {/de}|:(3ABc d>e|1 [df]2-[df] !trill!f'3:|2 \"Am\"(a,b)c/2z//|\nw:la-le _ * |x\n[V:2] Z2|[M:3/4][K:G]x6|\n";
+        let zeichen: Vec<char> = "|:[]()<>{}\"!/-^_=3 zZ,'~\n%&ä".chars().collect();
+        let mut z = 99u64;
+        let mut zufall = |n: usize| { z = z.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (z >> 33) as usize % n };
+        let mut gut = 0;
+        for _ in 0..20000 {
+            let mut c: Vec<char> = t.chars().collect();
+            for _ in 0..1 + zufall(3) {
+                let i = zufall(c.len());
+                match zufall(3) { 0 => { c.remove(i); } 1 => c.insert(i, zeichen[zufall(zeichen.len())]), _ => c[i] = zeichen[zufall(zeichen.len())] }
+            }
+            gut += lesen(&c.iter().collect::<String>(), 0).is_ok() as u32;
+        }
+        assert!(gut > 0);
+    }
+
     #[test]
     fn mehrere_lieder() {
         let t = "% Sammlung\nX:1\nT:Eins\nK:C\nC8|\n\nText & mehr\n\nX:2\nT:Zwei\nK:G\nG8|\n";

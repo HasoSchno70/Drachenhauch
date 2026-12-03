@@ -3,7 +3,7 @@
 //! Wiederholungen, Akkordsymbole, Bögen -- zieht mit ihm um, und was vor dem
 //! Schnitt galt (Takt- und Tonart, Schlüssel, Tempo), gilt danach weiter.
 
-use crate::modell::{zahl, Anweisung, Element, Ergebnis, Gabel, Grenze, Stueck, AM_ENDE, AN_ALLEN, GANZE, MAX_STIMMEN, STRICHE};
+use crate::modell::{zahl, Anweisung, Element, Ergebnis, Gabel, Grenze, Schluessel, Stueck, AM_ENDE, AN_ALLEN, GANZE, MAX_STIMMEN, STRICHE};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -114,7 +114,7 @@ impl Stueck {
         let (a, b) = self.taktbereich(m, n)?;
         self.schluss_festhalten();
         // Wiederholungszeichen, deren Gegenstück stehen bleibt, rücken an den
-        // Schnitt; eine Klammer ebenso.
+        // Schnitt; eine Klammer und die Ziele der Sprünge ebenso.
         let mut offen = Grenze::default();
         for (&p, g) in self.grenzen.range(a..=b) {
             if p > a {
@@ -123,6 +123,7 @@ impl Stueck {
             }
             if p < b {
                 offen.auf |= g.auf;
+                (offen.segno, offen.coda) = (offen.segno || g.segno, offen.coda || g.coda);
                 offen.volta = g.volta.or(offen.volta);
             }
         }
@@ -143,7 +144,10 @@ impl Stueck {
         let g = self.grenzen.entry(a).or_default();
         g.auf |= offen.auf && b < ende;
         if a > 0 && offen.zu { (g.zu, g.mal) = (true, offen.mal); }
-        if b < ende { g.volta = g.volta.or(offen.volta); }
+        if b < ende {
+            g.volta = g.volta.or(offen.volta);
+            (g.segno, g.coda) = (g.segno || offen.segno, g.coda || offen.coda);
+        }
         self.grenzen.retain(|_, g| *g != Grenze::default());
         Ok(())
     }
@@ -210,12 +214,29 @@ impl Stueck {
             if t.art != Art::Leer { self.zeichen_uebernehmen(&mut neu, *t, o); }
             o += t.bis - t.von;
         }
+        // (ein Wechsel zu dem, was an der neuen Stelle schon gilt, ist keiner)
+        let mut tonart = neu.tonart;
+        for g in neu.grenzen.values_mut() {
+            if g.tonart == Some(tonart) { g.tonart = None; }
+            tonart = g.tonart.unwrap_or(tonart);
+        }
+        let mut tempo = neu.tempo;
+        for (_, a) in neu.anweisungen.range_mut((0, 0)..(1, 0)) {
+            if a.tempo == Some(tempo) { a.tempo = None; }
+            tempo = a.tempo.unwrap_or(tempo);
+        }
+        let mut davor: Option<(usize, Schluessel)> = None;
+        let erste = neu.schluessel.clone();
+        neu.schluessel_wechsel.retain(|&(s, _), k| {
+            let alt = davor.filter(|d| d.0 == s).map(|d| d.1).unwrap_or(erste[s]);
+            davor = Some((s, *k));
+            *k != alt
+        });
         neu.grenzen.retain(|_, g| *g != Grenze::default());
         neu.anweisungen.retain(|_, a| *a != Anweisung::default());
         let striche: Vec<i64> = neu.takte_bis(o).iter().map(|t| t.start).chain([o]).collect();
         let leer = self.leer();
         let gruppen = self.gruppen + 1;
-        self.gruppen = gruppen * (teile.len() as u32 + 1);
         for v in 0..self.stimmen.len() {
             let unsichtbar = v % MAX_STIMMEN != 0;
             let mut boegen: Vec<(usize, u8, u8)> = Vec::new();
@@ -223,7 +244,7 @@ impl Stueck {
                 let alt = std::mem::take(s);
                 let mut karte = vec![None; alt.len()];
                 let mut lang = 0;
-                for (nr, (t, &o)) in teile.iter().zip(&ab).enumerate() {
+                for (t, &o) in teile.iter().zip(&ab) {
                     if t.art == Art::Leer {
                         // Wer bis hierher spielt, pausiert; wer schon fertig ist, nicht.
                         let davor = striche.iter().rev().find(|p| **p < o).copied().unwrap_or(-1);
@@ -245,7 +266,7 @@ impl Stueck {
                     if t.art == Art::Kopie {
                         innere_boegen(&mut s[start..]);
                         for (i, e) in s.iter_mut().enumerate().skip(start) {
-                            if let Some(t) = e.tuole.as_mut() { t.gruppe += gruppen * nr as u32; }
+                            if let Some(t) = e.tuole.as_mut() { t.gruppe += gruppen; }
                             boegen.push((i, e.legato_auf, e.legato_zu));
                         }
                     }
@@ -260,6 +281,13 @@ impl Stueck {
             });
             for (i, auf, zu) in boegen { (self.stimmen[v][i].legato_auf, self.stimmen[v][i].legato_zu) = (auf, zu); }
         }
+        // Die Triolen neu zählen: die der Kopien liefen sonst davon.
+        let mut nummern = BTreeMap::new();
+        for t in self.stimmen.iter_mut().flatten().filter_map(|e| e.tuole.as_mut()) {
+            let n = nummern.len() as u32 + 1;
+            t.gruppe = *nummern.entry(t.gruppe).or_insert(n);
+        }
+        self.gruppen = nummern.len() as u32;
         (self.zaehler, self.nenner, self.taktbild, self.tonart, self.tempo) = (neu.zaehler, neu.nenner, neu.taktbild, neu.tonart, neu.tempo);
         (self.grenzen, self.anweisungen, self.schluessel, self.schluessel_wechsel) = (neu.grenzen, neu.anweisungen, neu.schluessel, neu.schluessel_wechsel);
         let t = *self.takte_bis(self.laenge()).last().unwrap();
@@ -274,7 +302,7 @@ impl Stueck {
         let (takt, bild) = (self.taktart_an(von), self.taktbild_an(von).clone());
         if o == 0 {
             (neu.zaehler, neu.nenner, neu.taktbild) = (takt.0, takt.1, bild);
-        } else if neu.taktart_an(o) != takt || *neu.taktbild_an(o) != bild {
+        } else if neu.taktart_an(o) != takt {
             let g = neu.grenzen.entry(o).or_default();
             (g.takt, g.taktbild) = (Some(takt), bild);
         }
@@ -331,6 +359,37 @@ mod tests {
         assert_eq!(stueck(&s.text()).text(), s.text());
     }
 
+    /// Beliebige Folgen: der Text liest sich danach immer wieder.
+    #[test]
+    fn durcheinander() {
+        let stuecke = ["time=3/4 key=G partial=1/4 d5/8 e | |: !mp d4/4 g4/8.( a/16 b/8 c5) | d5/4-> {3 b4/8( c5 b4)} a4/4 | [1 c5/8( e d c b4 a) :| [2 g4/4. fn/8 e d# ] || key=D !cresc e4/8-. g-. b-. d5-. g-> a5 | !end 8va <c#5 f# a>/2 loco <b4 d5 g>/4 | above=\"rit. ---\" f#5/2 |",
+            "segno c4/1 | d~ | d( | tocoda time=3/4 clef=bass tempo=90 e/2. | sim | time=common f/1) | ds | coda \"Am\" g | \"C\"@2 a lyrics=\"la le\" | b | c5 |",
+            "part=\"A\" voice=1 c5/1 | {trem2 d/1 f } | e/1 | voice=2 c4/1 | R | staff=2 part=\"B\" clef=bass program=41 ped c3/1 | pedoff d | fine e | staff=3 clef=treble {3 c4/4 d e } f/2 |",
+            "|: c4/4 d e f :| x3 time=2/4 g/2 |: a | [1,2 b :| [3 c5 ] | mark=\"B\" d |"];
+        let mut z = 12345u64;
+        let mut zufall = |n: i64| { z = z.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); ((z >> 33) as i64) % n };
+        for t in stuecke {
+            for lauf in 0..150 {
+                let mut s = stueck(t);
+                let mut weg = Vec::new();
+                for _ in 0..5 {
+                    let takte = s.takte();
+                    let (a, b, n) = (zufall(takte + 1), zufall(takte + 1), 1 + zufall(2));
+                    let was = zufall(3);
+                    let _ = match was { 0 => s.takte_einfuegen(a, n), 1 => s.takte_loeschen(a, n), _ => s.takte_kopieren(a, b, n) };
+                    weg.push((was, a, b, n));
+                    let text = s.text();
+                    let mut r = Stueck::neu();
+                    if let Err(e) = r.lesen(&text) { panic!("{} {:?}: {}\n{}", lauf, weg, e, text); }
+                    assert_eq!(r.text(), text, "{:?}", weg);
+                    s.ereignisse();
+                    crate::musicxml::schreiben(&s);
+                    if lauf % 15 == 0 { crate::satz::setzen(&s, 60.0); }
+                }
+            }
+        }
+    }
+
     #[test]
     fn einfuegen() {
         wird("c4/1 | d | e |", |s| s.takte_einfuegen(1, 2), "c4/1 | r | r | d | e |");
@@ -376,6 +435,9 @@ mod tests {
         wird("a4/1 |: c4/1 | d | e :| f |", |s| s.takte_loeschen(3, 1), "a4/1 |: c4 | d :| f |");
         wird("a4/1 |: c4/1 :| f |", |s| s.takte_loeschen(1, 1), "a4/1 | f |");
         wird("|: c4/1 | [1 d | e :| [2 f | g ] | a |", |s| s.takte_loeschen(1, 1), "|: c4/1 | [1 e :| [2 f | g ] | a |");
+        // Das Ziel eines D.S. rueckt weiter
+        wird("segno c4/1 | d | e | ds f |", |s| s.takte_loeschen(0, 1), "segno d4/1 | e | ds f |");
+        wird("c4/1 | segno d | ds f |", |s| s.takte_loeschen(1, 1), "c4/1 | segno f |");
         // Auftakt und Schluss
         wird("time=3/4 partial=1/4 c4/4 | d/2. | e/2 |", |s| s.takte_loeschen(0, 1), "time=3/4 d4/2. | partial=1/2 e/2 |");
         wird("time=3/4 partial=1/4 c4/4 | d/2. | e/2 |", |s| s.takte_loeschen(1, 1), "time=3/4 partial=1/4 c4/4 | e/2 |");
@@ -402,7 +464,7 @@ mod tests {
         let mut s = stueck("{3 c4/4 d e } {3 c d e } |");
         s.takte_kopieren(0, 1, 1).unwrap();
         let g: std::collections::BTreeSet<u32> = s.stimmen[0].iter().map(|e| e.tuole.unwrap().gruppe).collect();
-        assert_eq!(g.len(), 4);
+        assert_eq!(g, [1, 2, 3, 4].into());
         assert!(stueck("c4/1").takte_kopieren(0, 3, 1).unwrap_err().starts_with("target 3"));
     }
 }
