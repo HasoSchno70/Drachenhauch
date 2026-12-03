@@ -11,7 +11,7 @@
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
 //! Attribute, Text und die fünf Entitäten -- keine Namensräume, kein Schema.
 
-use crate::modell::{zahl, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
+use crate::modell::{zahl, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
     MAX_SYSTEME, PPQ, STACCATO, STAERKEN, TENUTO};
 use crate::satz;
 
@@ -517,6 +517,15 @@ fn notationen_lesen(st: &mut Stueck, el: &Knoten, v: usize, legato: &mut [Vec<St
             }
         }
         if n.kind("fermata").is_some() { e.artikel |= FERMATE; }
+        if n.kind("arpeggiate").is_some() { e.artikel |= ARPEGGIO; }
+        if n.alle("ornaments").any(|o| o.kind("trill-mark").is_some()) { e.artikel |= TRILLER; }
+        // der Finger steht am Ton: einreihen, wo sein Kopf im Akkord liegt
+        let finger = n.alle("technical").find_map(|t| t.text_von("fingering")).and_then(|f| f.parse::<u8>().ok()).filter(|f| *f <= 5);
+        if let (Some(f), Ok(Some(k))) = (finger, kopf_lesen(el, "")) {
+            let i = e.koepfe.iter().position(|q| q.ton.midi() == k.ton.midi()).unwrap_or(e.finger.len());
+            e.finger.insert(i.min(e.finger.len()), f);
+            e.finger.truncate(e.koepfe.len());
+        }
         // Erst die Enden, dann die Anfänge (so liest es auch der Notentext).
         // Überkreuzte Bögen werden ineinander gelegte.
         for s in n.alle("slur").filter(|s| s.attr("type") == Some("stop")) {
@@ -946,6 +955,7 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, stimme: usize, system: Option<
         einmal.push_str("          </articulations>\n");
     }
     if t.artikel & FERMATE != 0 { einmal.push_str("          <fermata type=\"upright\"/>\n"); }
+    if t.artikel & TRILLER != 0 { einmal.push_str("          <ornaments>\n            <trill-mark/>\n          </ornaments>\n"); }
     if t.pause() {
         if t.ganztakt {
             x.push_str(&format!("      <note>\n        <rest measure=\"yes\"/>\n        <duration>{}</duration>\n        <voice>{}</voice>\n{}", t.dauer, stimme, staff));
@@ -990,12 +1000,14 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, stimme: usize, system: Option<
         }
         x.push_str(zeitmod);
         x.push_str(&staff);
-        let hier = if i == 0 { einmal.as_str() } else { "" };
+        let mut hier = if i == 0 { einmal.clone() } else { String::new() };
+        if let Some(f) = t.finger.get(i) { hier.push_str(&format!("          <technical>\n            <fingering>{}</fingering>\n          </technical>\n", f)); }
+        if t.artikel & ARPEGGIO != 0 { hier.push_str("          <arpeggiate/>\n"); }
         if k.fortsetzung || k.bogen || !hier.is_empty() {
             x.push_str("        <notations>\n");
             if k.fortsetzung { x.push_str("          <tied type=\"stop\"/>\n"); }
             if k.bogen { x.push_str("          <tied type=\"start\"/>\n"); }
-            x.push_str(hier);
+            x.push_str(&hier);
             x.push_str("        </notations>\n");
         }
         if i == 0 { lyric_schreiben(x, t, nachher, lied); }
@@ -1594,5 +1606,18 @@ mod tests {
         let z = lesen(&x, 0).unwrap();
         assert_eq!(z.anweisungen, s.anweisungen);
         assert_eq!(schreiben(&z), x);
+    }
+
+    #[test]
+    fn verzierungen_in_musicxml() {
+        let s = stueck("c5/4-1 <c4 e g>/4-arp-5-3-1 d5/2-tr-. | <c4 e>/1-2 |");
+        let x = schreiben(&s);
+        assert_eq!((x.matches("<arpeggiate/>").count(), x.matches("<trill-mark/>").count(), x.matches("<fingering>").count()), (3, 1, 5));
+        assert_eq!(lesen(&x, 0).unwrap().stimmen, s.stimmen);
+        // von oben geschrieben (fremde Datei): der Finger bleibt an seinem Ton
+        let note = |c: &str, s: &str, f: i32| format!("<note>{}<pitch><step>{}</step><octave>4</octave></pitch><duration>4</duration><notations><technical><fingering>{}</fingering></technical></notations></note>", c, s, f);
+        let x = format!("<score-partwise><part-list/><part id=\"P1\"><measure number=\"1\"><attributes><divisions>1</divisions></attributes>{}{}{}</measure></part></score-partwise>",
+            note("", "G", 5), note("<chord/>", "C", 1), note("<chord/>", "E", 3));
+        assert_eq!(lesen(&x, 0).unwrap().stimmen[0][0].finger, vec![1, 3, 5]);
     }
 }

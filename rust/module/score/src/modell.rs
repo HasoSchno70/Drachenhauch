@@ -77,8 +77,11 @@ pub const TENUTO: u8 = 2;
 pub const AKZENT: u8 = 4;
 pub const MARCATO: u8 = 8;
 pub const FERMATE: u8 = 16;
+pub const TRILLER: u8 = 32;
+pub const ARPEGGIO: u8 = 64;
 /// Wie sie im Notentext heißen (`c4/4-.`), in der Reihenfolge der Ausgabe.
-pub const ARTIKEL: [(&str, u8); 5] = [(".", STACCATO), ("-", TENUTO), (">", AKZENT), ("^", MARCATO), ("fermata", FERMATE)];
+pub const ARTIKEL: [(&str, u8); 7] = [(".", STACCATO), ("-", TENUTO), (">", AKZENT), ("^", MARCATO), ("fermata", FERMATE),
+    ("tr", TRILLER), ("arp", ARPEGGIO)];
 
 /// Eine Vorschlagsnote (oder ein Akkord) vor einer Note: geschriebener
 /// Wert (mit Punkten), durchgestrichen (kurz) oder nicht (lang).
@@ -155,6 +158,8 @@ pub struct Element {
     pub unsichtbar: bool,
     /// Artikulation (Bits `STACCATO` …).
     pub artikel: u8,
+    /// Fingersatz (0 bis 5), der unterste Ton zuerst; höchstens je Ton einer.
+    pub finger: Vec<u8>,
     /// So viele Legatobögen enden hier bzw. beginnen hier (ineinander:
     /// erst schließen, dann öffnen; der zuletzt geöffnete schließt zuerst).
     pub legato_auf: u8,
@@ -170,7 +175,7 @@ pub struct Element {
 
 impl Element {
     pub fn neu(koepfe: Vec<Kopf>, dauer: i64) -> Element {
-        Element { koepfe, dauer, staerke: None, tuole: None, unsichtbar: false, artikel: 0, legato_auf: 0, legato_zu: 0,
+        Element { koepfe, dauer, staerke: None, tuole: None, unsichtbar: false, artikel: 0, finger: Vec::new(), legato_auf: 0, legato_zu: 0,
                   vorschlaege: Vec::new(), kreuz: None, silben: Vec::new() }
     }
     /// Die Silbe der Strophe `n` (ab 0).
@@ -506,6 +511,7 @@ struct Zusatz {
     dauer: i64,
     bogen: bool,
     artikel: u8,
+    finger: Vec<u8>,
     auf: u8,
     zu: u8,
 }
@@ -704,8 +710,8 @@ impl Stueck {
     fn notiert(&mut self, mut koepfe: Vec<Kopf>, z: &Zusatz, unsichtbar: bool, w: &str) -> Ergebnis<()> {
         if let Some((schraeg, liste, _)) = self.vorschlag.as_mut() {
             if koepfe.is_empty() { return Err(format!("'{}' im Vorschlag -- dort stehen nur Noten und Akkorde", w)); }
-            if z.auf > 0 || z.zu > 0 || z.artikel != 0 || z.bogen {
-                return Err(format!("'{}': eine Vorschlagsnote hat keine Boegen und keine Artikulation", w));
+            if z.auf > 0 || z.zu > 0 || z.artikel != 0 || z.bogen || !z.finger.is_empty() {
+                return Err(format!("'{}': eine Vorschlagsnote hat keine Boegen, keine Artikulation und keinen Fingersatz", w));
             }
             koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
             koepfe.dedup_by_key(|k| k.ton.midi());
@@ -747,11 +753,16 @@ impl Stueck {
             return Err(format!("'{}': mehr als {} Legatoboegen ineinander", w, MAX_LEGATO));
         }
         offen += z.auf;
+        let toene: std::collections::HashSet<i32> = koepfe.iter().map(|k| k.ton.midi()).collect();
+        if z.finger.len() > toene.len() {
+            return Err(format!("'{}': {} Finger fuer {}", w, z.finger.len(), if toene.len() == 1 { "einen Ton".into() } else { format!("{} Toene", toene.len()) }));
+        }
         if unsichtbar { self.unsichtbar_hinzu(dauer); } else { self.hinzu(koepfe, dauer); }
         self.legato[v] = offen;
         if let Some(e) = self.stimmen[v].last_mut() {
             e.tuole = tuole;
             e.artikel = z.artikel;
+            e.finger = z.finger.clone();
             e.legato_auf = z.auf;
             e.legato_zu = z.zu;
             e.vorschlaege = vorschlaege;
@@ -1140,7 +1151,7 @@ impl Stueck {
             let zs = self.dauer_lesen(w, &z, 1)?;
             if zs.bogen { return Err(format!("'{}': eine Pause hat keinen Haltebogen", w)); }
             if zs.auf > 0 || zs.zu > 0 { return Err(format!("'{}': eine Pause hat keinen Legatobogen", w)); }
-            if zs.artikel & !FERMATE != 0 || (z[0] == 's' && zs.artikel != 0) {
+            if zs.artikel & !FERMATE != 0 || !zs.finger.is_empty() || (z[0] == 's' && zs.artikel != 0) {
                 return Err(format!("'{}': an einer Pause steht nur eine Fermate (-fermata)", w));
             }
             return self.notiert(Vec::new(), &zs, z[0] == 's', w);
@@ -1210,7 +1221,8 @@ impl Stueck {
     }
 
     /// `/n`, Punkte, dann in beliebiger Folge `~`, Artikulation (`-.` `--`
-    /// `->` `-^` `-fermata`) und Legatobogen (`(` `)`) ab der Stelle `i`;
+    /// `->` `-^` `-fermata` `-tr` `-arp`), Fingersatz (`-1`) und Legatobogen
+    /// (`(` `)`) ab der Stelle `i`;
     /// danach muss das Wort zu Ende sein.
     fn dauer_lesen(&mut self, w: &str, z: &[char], mut i: usize) -> Ergebnis<Zusatz> {
         if i < z.len() && z[i] == '/' {
@@ -1245,9 +1257,15 @@ impl Stueck {
                 '(' => { zs.auf += 1; i += 1; }
                 ')' => { zs.zu += 1; i += 1; }
                 '-' => {
+                    if let Some(f) = z.get(i + 1).and_then(|c| c.to_digit(10)) {
+                        if f > 5 { return Err(format!("'{}': Finger {} -- erwartet 0 bis 5", w, f)); }
+                        zs.finger.push(f as u8);
+                        i += 2;
+                        continue;
+                    }
                     let rest: String = z[i + 1..].iter().collect();
                     let Some((name, bit)) = ARTIKEL.iter().find(|(n, _)| rest.starts_with(n)) else {
-                        return Err(format!("'{}': unbekannte Artikulation '-{}' -- erwartet -. -- -> -^ oder -fermata",
+                        return Err(format!("'{}': unbekannte Artikulation '-{}' -- erwartet -. -- -> -^ -fermata -tr -arp oder einen Finger (-1)",
                             w, rest.chars().next().map(String::from).unwrap_or_default()));
                     };
                     zs.artikel |= bit;
@@ -1506,6 +1524,7 @@ impl Stueck {
                 // Artikulation und Legato-Anfang am ersten Teil, das Ende am letzten.
                 if k == 0 {
                     for (name, bit) in ARTIKEL { if e.artikel & bit != 0 { zeile.push('-'); zeile.push_str(name); } }
+                    for f in &e.finger { zeile.push_str(&format!("-{}", f)); }
                 }
                 if letztes { for _ in 0..e.legato_zu { zeile.push(')'); } }
                 if k == 0 { for _ in 0..e.legato_auf { zeile.push('('); } }
@@ -1629,7 +1648,8 @@ impl Stueck {
     /// in gespielter Zeit (Wiederholungen ausgeschrieben); übergebundene
     /// Töne gleicher Höhe sind einer, ein Akkord gibt je Ton ein Ereignis.
     /// Staccato klingt halb so lang, Akzent und Marcato lauter; eine Gabel
-    /// führt von einer Stärke zur nächsten.
+    /// führt von einer Stärke zur nächsten. Ein Triller wechselt mit der
+    /// Stufe darüber, ein Arpeggio setzt die Töne nacheinander ein.
     pub fn ereignisse(&self) -> Vec<[f64; 5]> {
         // Geschrieben: (Beginn, Dauer) in Ticks, Ton, Stärke, Stimme.
         let mut roh: Vec<(i64, i64, i32, u8, usize)> = Vec::new();
@@ -1657,12 +1677,28 @@ impl Stueck {
                 }
                 let dauer = e.dauer - vor;
                 let mut neu_gebunden = Vec::new();
-                for k in &e.koepfe {
+                let laut = staerke.saturating_add(laut).min(127);
+                // Ein Arpeggio: je Ton eine Vierundsechzigstel später, zusammen
+                // höchstens ein Viertel der Note.
+                let schritt = if e.artikel & ARPEGGIO != 0 { (PPQ / 16).min(dauer / 4 / e.koepfe.len().max(1) as i64) } else { 0 };
+                for (nr, k) in e.koepfe.iter().enumerate() {
                     let m = k.ton.midi();
                     let d = if e.artikel & STACCATO != 0 && !k.bogen { dauer / 2 } else { dauer };
+                    let spaeter = schritt * nr as i64;
                     let i = match gebunden.iter().find(|(t, _)| *t == m) {
                         Some(&(_, i)) => { roh[i].1 += d; i }
-                        None => { roh.push((pos + vor, d, m, staerke.saturating_add(laut).min(127), v)); roh.len() - 1 }
+                        None if e.artikel & TRILLER != 0 && nr + 1 == e.koepfe.len() => {
+                            let hoch = self.stufe_darueber(&k.ton, pos);
+                            // ungerade viele Zweiunddreißigstel: Anfang und Ende auf dem Ton
+                            let n = (d / (PPQ / 8)).max(3);
+                            let n = if n % 2 == 0 { n - 1 } else { n };
+                            for j in 0..n {
+                                let (a, b) = (d * j / n, d * (j + 1) / n);
+                                roh.push((pos + vor + a, b - a, if j % 2 == 0 { m } else { hoch }, laut, v));
+                            }
+                            roh.len() - 1
+                        }
+                        None => { roh.push((pos + vor + spaeter, d - spaeter, m, laut, v)); roh.len() - 1 }
                     };
                     if k.bogen { neu_gebunden.push((m, i)); }
                 }
@@ -1681,6 +1717,15 @@ impl Stueck {
         }
         aus.sort_by(|a, b| a[0].partial_cmp(&b[0]).unwrap().then(a[4].partial_cmp(&b[4]).unwrap()).then(a[2].partial_cmp(&b[2]).unwrap()));
         aus
+    }
+
+    /// Der Ton eine Stufe über `t` in der Tonart bei `pos` (für Triller).
+    fn stufe_darueber(&self, t: &Ton, pos: i64) -> i32 {
+        let stufe = (t.stufe + 1) % 7;
+        let oktave = t.oktave + (t.stufe + 1) / 7;
+        let oben = Ton { stufe, alter: tonart_alter(self.tonart_an(pos), stufe), oktave, aufloesung: false }.midi();
+        // ein hochalteriertes E oder H läge sonst gleich hoch
+        if oben > t.midi() { oben.min(127) } else { (t.midi() + 1).min(127) }
     }
 
     // ------------------------------------------------------------ Editoren
@@ -2331,5 +2376,32 @@ mod tests {
         for (t, fehler) in [("!lauter c4", "!cresc"), ("!cresc@x c4", "hinter @"), ("{grace !dim c4/8 } d/4", "Vorschlag")] {
             assert!(Stueck::neu().lesen(t).unwrap_err().contains(fehler), "{}", t);
         }
+    }
+
+    #[test]
+    fn verzierungen_und_fingersatz() {
+        let s = stueck("c5/4-1( d-2-.) <c4 e g>/2-arp-5-3-1 | c5/1-tr-fermata |");
+        let e = &s.stimmen[0];
+        assert_eq!((e[0].finger.clone(), e[1].finger.clone(), e[2].finger.clone()), (vec![1], vec![2], vec![5, 3, 1]));
+        assert_eq!((e[1].artikel, e[2].artikel, e[3].artikel), (STACCATO, ARPEGGIO, TRILLER | FERMATE));
+        assert_eq!(stueck(&s.text()).stimmen, s.stimmen);
+        for (t, fehler) in [("c4/4-1-2", "Finger fuer einen Ton"), ("<c4 e>/4-1-2-3", "2 Toene"), ("c4/4-7", "0 bis 5"),
+                            ("r/4-1", "Fermate"), ("r/4-tr", "Fermate"), ("{grace c4/8-1 } d/4", "Fingersatz")] {
+            let f = Stueck::neu().lesen(t).unwrap_err();
+            assert!(f.contains(fehler), "{} -> {}", t, f);
+        }
+        // Triller: mit der Stufe darueber in der Tonart, Anfang und Ende auf dem Ton
+        let t = stueck("key=G e5/2-tr f/2").ereignisse();
+        assert_eq!(t.iter().map(|e| e[2] as i32).collect::<Vec<_>>()[..4], [76, 78, 76, 78]);
+        assert_eq!((t.len(), t[14][2], t[15][2]), (16, 76.0, 77.0));
+        assert!((t[14][0] + t[14][1] - 2.0).abs() < 1e-9, "{:?}", t[14]);
+        // uebergebunden klingt der letzte Ton weiter
+        let t = stueck("b4/4-tr~ b/4").ereignisse();
+        let l = t.last().unwrap();
+        assert!(l[2] == 71.0 && (l[0] + l[1] - 2.0).abs() < 1e-9 && t[1][2] == 72.0, "{:?}", t);
+        // Arpeggio: von unten nacheinander, alle enden zugleich
+        let t = stueck("<c4 e g>/1-arp").ereignisse();
+        assert!(t[0][0] < t[1][0] && t[1][0] < t[2][0] && t[2][2] == 67.0);
+        assert!(t.iter().all(|e| (e[0] + e[1] - 4.0).abs() < 1e-9), "{:?}", t);
     }
 }

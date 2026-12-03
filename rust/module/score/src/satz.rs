@@ -13,7 +13,7 @@
 
 use crate::glyphen::{self as gl, Glyphe, GROESSE, OBERLAENGE, S};
 use crate::modell::{zerlegen, Element, GabelSpanne, Schluessel, Sprung, Stueck, Ton, Tuole, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
-    STACCATO, TENUTO};
+    ARPEGGIO, STACCATO, TENUTO, TRILLER};
 
 const LINIE: f64 = 0.13;
 const HALS: f64 = 0.12;
@@ -209,6 +209,7 @@ pub(crate) struct Teil {
     pub element: Option<usize>,
     /// Artikulation (am ersten Teil eines Elements).
     pub artikel: u8,
+    pub finger: Vec<u8>,
     pub legato_auf: u8,
     pub legato_zu: u8,
     /// Vorschlagsnoten davor (am ersten Teil eines Elements).
@@ -243,7 +244,7 @@ fn y_von(p: i32) -> f64 { 4.0 - p as f64 / 2.0 }
 impl Teil {
     fn neu(start: i64, dauer: i64, wert: i64, punkte: u8, koepfe: Vec<TKopf>, e: &Element, stimme: usize, ganztakt: bool) -> Teil {
         Teil { start, dauer, wert, punkte, koepfe, staerke: None, ganztakt, stimme, system: stimme / MAX_STIMMEN, takt: 0,
-               im_takt: 0, tuole: e.tuole, unsichtbar: e.unsichtbar, naechster: None, element: None, artikel: 0,
+               im_takt: 0, tuole: e.tuole, unsichtbar: e.unsichtbar, naechster: None, element: None, artikel: 0, finger: vec![],
                legato_auf: 0, legato_zu: 0, vorschlaege: vec![], silben: vec![], mehr: false, oben: stimme % 2 == 0, hals_oben: false, gruppe: None, x: 0.0, verschub: 0.0,
                pause_dy: 0.0, zeile: 0, hals_ende: 0.0, vz_breiten: vec![], kreuz: false }
     }
@@ -286,8 +287,9 @@ impl Teil {
         let vz: f64 = if self.vz_breiten.is_empty() { 0.0 } else {
             0.2 + self.vz_breiten.iter().sum::<f64>() + 0.12 * (self.vz_breiten.len() - 1) as f64 + 0.05
         };
-        versetzt + vz + self.vorschlag_breite()
+        versetzt + vz + self.arpeggio_breite() + self.vorschlag_breite()
     }
+    fn arpeggio_breite(&self) -> f64 { if self.artikel & ARPEGGIO != 0 { 0.9 } else { 0.0 } }
     /// Platz für die Vorschlagsnoten vor allem anderen.
     fn vorschlag_breite(&self) -> f64 {
         if self.vorschlaege.is_empty() { return 0.0; }
@@ -361,6 +363,7 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
                     t.staerke = e.staerke;
                     t.silben = e.silben.clone();
                     t.artikel = e.artikel;
+                    t.finger = e.finger.clone();
                     t.legato_auf = e.legato_auf;
                     let unten = st.schluessel_an(sys, t.start).unten();
                     t.vorschlaege = e.vorschlaege.iter().map(|g| {
@@ -656,7 +659,6 @@ impl Ausgabe {
         self.kaesten.iter().filter(|k| k[0] < x1 && k[2] > x0).map(|k| k[1]).fold(0.0, f64::min)
     }
     /// Ebenso die Unterkante (mindestens die unterste Linie).
-    #[allow(dead_code)]
     fn unterkante(&self, x0: f64, x1: f64) -> f64 {
         self.kaesten.iter().filter(|k| k[0] < x1 && k[2] > x0).map(|k| k[3]).fold(4.0, f64::max)
     }
@@ -1435,6 +1437,11 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 if teile[v[0]].zeile != z || tuole_quer[j] || teile[v[0]].system != s { continue; }
                 tuole_zeichnen(&mut a, &teile, tu, v, &gruppen, &|_| 0.0, false);
             }
+            // Triller und Fingersatz, wo über bzw. unter der Note Platz ist.
+            for &k in &im_system {
+                if teile[k].artikel & TRILLER != 0 { triller_zeichnen(&mut a, &teile[k]); }
+            }
+            for &k in &im_system { finger_zeichnen(&mut a, &teile[k], systeme == 2 && s == 1); }
             // Dynamik unter dem System, unter allem anderen (das f reicht
             // 1.6 über seine Grundlinie).
             let y_dyn = (a.unten + 1.9).max(7.0);
@@ -1862,6 +1869,7 @@ fn legato_zeichnen(a: &mut Ausgabe, teile: &[Teil], kette: &[usize], innen: usiz
 /// Zwischenraum), Akzent und Marcato außerhalb des Systems, die Fermate
 /// zuoberst. Gegenüber dem Hals; mehrstimmig von der anderen Stimme weg.
 fn artikulation_zeichnen(a: &mut Ausgabe, t: &Teil) {
+    if t.artikel & ARPEGGIO != 0 && !t.pause() { arpeggio_zeichnen(a, t); }
     if t.artikel == 0 { return; }
     let oben = if t.mehr { t.oben_stimme() } else if t.pause() || !t.hat_hals() { true } else { !t.hals_oben };
     let s = if oben { -1.0 } else { 1.0 };
@@ -1911,6 +1919,53 @@ fn artikulation_zeichnen(a: &mut Ausgabe, t: &Teil) {
         mitte = if f_oben { mitte.min(-0.6 - h / 2.0) } else { mitte.max(4.6 + h / 2.0) };
         a.glyphe(g, xm - g.b() / 2.0, mitte, g.mitte());
     }
+}
+
+/// Ein Triller über der Note, für die untere Stimme eines Paars darunter.
+fn triller_zeichnen(a: &mut Ausgabe, t: &Teil) {
+    let g = gl::TRILLER;
+    let x = t.x + t.kopf().b() / 2.0 - g.b() / 2.0;
+    let y = if t.mehr && !t.oben_stimme() {
+        (a.unterkante(x, x + g.b()) + 0.4 + g.h()).max(5.0 + g.h())
+    } else {
+        (a.oberkante(x, x + g.b()) - 0.4).min(-0.6)
+    };
+    a.glyphe(g, x, y, g.unten);
+}
+
+/// Der Fingersatz übereinander über der Note (der oberste Ton zuoberst),
+/// `unten` (linke Hand) und für die untere Stimme darunter.
+fn finger_zeichnen(a: &mut Ausgabe, t: &Teil, unten: bool) {
+    const H: f64 = 1.1;
+    if t.finger.is_empty() { return; }
+    let x = t.x + t.kopf().b() / 2.0;
+    let unten = if t.mehr { !t.oben_stimme() } else { unten };
+    // (so breit, dass ein Hals auf dieser Seite mitzählt)
+    let (x0, x1) = (x - 0.6, x + 0.6);
+    if unten {
+        let mut y = a.unterkante(x0, x1).max(4.2) + 0.3 + H / 2.0;
+        for f in t.finger.iter().rev() { a.text(char::from(b'0' + f), x, y, H); y += H + 0.2; }
+    } else {
+        let mut y = a.oberkante(x0, x1).min(-0.2) - 0.3 - H / 2.0;
+        for f in &t.finger { a.text(char::from(b'0' + f), x, y, H); y -= H + 0.2; }
+    }
+}
+
+/// Ein Arpeggio: eine Wellenlinie links vor dem Akkord samt Vorzeichen.
+fn arpeggio_zeichnen(a: &mut Ausgabe, t: &Teil) {
+    let x = t.x - t.vor() + t.vorschlag_breite() + t.arpeggio_breite() / 2.0;
+    let (oben, unten) = t.senkrecht();
+    let (oben, unten) = (oben - 0.2, unten + 0.2);
+    // ganze Wellen, je gut einen Linienabstand hoch; der Strich ist quer dicker
+    let wellen = (unten - oben).round().max(2.0);
+    let n = (wellen * 12.0) as usize;
+    let punkt = |k: usize, d: f64| {
+        let u = k as f64 / n as f64;
+        (x + 0.2 * (u * wellen * std::f64::consts::TAU).sin() + d, oben + u * (unten - oben))
+    };
+    let links: Vec<(f64, f64)> = (0..=n).map(|k| punkt(k, -0.12)).collect();
+    let rechts: Vec<(f64, f64)> = (0..=n).map(|k| punkt(k, 0.12)).collect();
+    a.streifen(&links, &rechts);
 }
 
 /// Eine Triolenklammer mit Zahl über (oder unter) den Teilen `v`. `dy`
@@ -2963,5 +3018,34 @@ mod tests {
         // im zweiten System unter dem zweiten
         let z = setzen(&stueck("c5/1 | staff=2 !cresc c3/2 d |"), 60.0);
         assert!(schraeg(&z)[0][1] > 12.0);
+    }
+
+    #[test]
+    fn fingersatz_und_triller_weichen_aus() {
+        // (Ziffern in Textschrift, ohne die Taktart)
+        let finger = |t: &str| -> (Satz, Vec<[f64; 5]>) {
+            let z = setzen(&stueck(t), 60.0);
+            let f = z.glyphen.iter().copied().filter(|g| g[4] == 1.0 && g[3] < 1.5).collect();
+            (z, f)
+        };
+        // ueber dem Akkord, der unterste Ton zuunterst
+        let (z, f) = finger("<c5 e g>/4-1-3-5 r r/2");
+        assert_eq!(f.iter().map(|g| g[0] as u8 as char).collect::<String>(), "135");
+        assert!(f[0][2] > f[1][2] && f[1][2] > f[2][2] && f[0][2] < z.rechteck(0).unwrap()[1], "{:?}", f);
+        // ueber dem Hals, nicht neben ihm; ueber dem Triller
+        let (z, f) = finger("c4/4-1-tr r r/2");
+        let hals = z.linien.iter().filter(|l| l[4] == HALS).map(|l| l[3]).fold(f64::MAX, f64::min);
+        let tr = z.glyphen.iter().find(|g| g[0] == gl::TRILLER.code as f64).unwrap();
+        let tr_y = tr[2] + (OBERLAENGE - gl::TRILLER.oben) / S;
+        assert!(f[0][2] + 0.5 < tr_y && tr_y < hals, "{:?} {} {}", f, tr_y, hals);
+        // linke Hand darunter, zwei Stimmen nach aussen
+        let (z, f) = finger("c5/1 | staff=2 clef=bass <c3 g>/4-5-1 r r/2 |");
+        let r = z.rechteck(1).unwrap();
+        assert!(f.len() == 2 && f.iter().all(|g| g[2] > r[1] + r[3]) && f[0][0] as u8 == b'1' && f[0][2] < f[1][2], "{:?} {:?}", f, r);
+        let (z, f) = finger("c5/4-3 r r/2 | voice=2 e4/4-1 r r/2 |");
+        assert!(f[0][2] < z.rechteck(0).unwrap()[1] && f[1][2] > z.rechteck(3).unwrap()[1] + 1.0, "{:?}", f);
+        // ein Arpeggio braucht links Platz
+        let x = |t: &str| setzen(&stueck(t), 60.0).rechteck(0).unwrap()[0];
+        assert!(x("<c5 e g>/4-arp r r/2") > x("<c5 e g>/4 r r/2") + 0.5);
     }
 }

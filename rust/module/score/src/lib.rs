@@ -307,6 +307,7 @@ fn note_set_pitches(r: &mut Ruf) -> Result<(), Fehler> {
     let e = &mut p.stueck.stimmen[v][k];
     e.koepfe = koepfe;
     e.unsichtbar = false;
+    e.finger.truncate(e.koepfe.len());
     if e.koepfe.is_empty() {
         e.artikel &= modell::FERMATE;
         e.legato_auf = 0;
