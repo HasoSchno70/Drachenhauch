@@ -1658,12 +1658,12 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             let mut dyn_breiten: Vec<(i64, f64, f64)> = Vec::new();
             for &k in &im_system {
                 let Some(v) = teile[k].staerke else { continue };
-                let name = crate::modell::STAERKEN.iter().find(|(_, s)| *s == v).map(|(n, _)| *n).unwrap_or("mf");
+                let name = crate::modell::staerke_name(v);
                 let mut x = teile[k].links() - 0.2;
                 let x0 = x;
                 let mut x1 = x;
                 for c in name.chars() {
-                    let g = match c { 'p' => gl::DYN_P, 'm' => gl::DYN_M, _ => gl::DYN_F };
+                    let g = match c { 'p' => gl::DYN_P, 'm' => gl::DYN_M, 's' => gl::DYN_S, 'z' => gl::DYN_Z, _ => gl::DYN_F };
                     x1 = x + g.links / S + g.b();
                     // Die Buchstaben stehen auf ihrer Grundlinie, Vorschub wie gesetzt.
                     a.glyphe(g, x + g.links / S, y_dyn, gl::BEZUG_DYNAMIK);

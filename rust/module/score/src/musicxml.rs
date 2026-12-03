@@ -13,8 +13,8 @@
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
 //! Attribute, Text und die fünf Entitäten -- keine Namensräume, kein Schema.
 
-use crate::modell::{zahl, STAMM, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
-    MAX_SYSTEME, PPQ, STACCATO, STAERKEN, TENUTO};
+use crate::modell::{staerke_klang, staerke_lesen, staerke_name, zahl, STAMM, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
+    MAX_SYSTEME, PPQ, STACCATO, TENUTO};
 use crate::partitur::Name;
 use crate::satz;
 use crate::trommel::{self, Form};
@@ -984,7 +984,11 @@ fn richtung(st: &mut Stueck, el: &Knoten, nr: &str, pos: i64) -> Ergebnis<()> {
     el.suche("dynamics", &mut dyn_);
     for d in dyn_ {
         for k in &d.kinder {
-            if let Some((_, v)) = STAERKEN.iter().find(|(n, _)| *n == k.name) { st.staerke_setzen(*v); }
+            let name = match k.name.as_str() {
+                "pppp" | "ppppp" | "pppppp" => "ppp", "ffff" | "fffff" | "ffffff" => "fff",
+                "fz" | "sffz" | "rf" | "rfz" | "sfzp" => "sfz", "sfpp" => "sfp", "pf" => "f", n => n,
+            };
+            if let Some(v) = staerke_lesen(name) { st.staerke_setzen(v); }
         }
     }
     let mut met = Vec::new();
@@ -1120,7 +1124,8 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, teil: usize, stimme: usize, sy
         return;
     }
     if let Some(v) = t.staerke {
-        let name = STAERKEN.iter().find(|(_, s)| *s == v).map(|(n, _)| *n).unwrap_or("mf");
+        let name = staerke_name(v);
+        let v = staerke_klang(v, 0).0;
         x.push_str(&format!(concat!(
             "      <direction placement=\"below\">\n        <direction-type>\n          <dynamics>\n            <{}/>\n",
             "          </dynamics>\n        </direction-type>\n{}        <sound dynamics=\"{}\"/>\n      </direction>\n"),
