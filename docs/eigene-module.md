@@ -257,6 +257,11 @@ In jedem dieser Ordner zuerst im Unterordner für dieses System
 direkt darin. So bringt ein Paket die Bibliotheken für alle Systeme mit;
 `dhrt modul plattform` nennt den Unterordner des eigenen.
 
+Was `IMPORT` von einem Ordner aus findet, zeigt `dhrt modul liste [ordner]`
+(mit `--json` für Werkzeuge), in der IDE das Menü **Module**. `dhrt modul
+ordner` nennt den Ordner im Benutzerordner: Ein Modul, das dort entpackt
+liegt, findet jedes Programm.
+
 Ein Ordner gleichen Namens neben dem Programm (das Cargo-Projekt
 `counter/`) stört nicht: `IMPORT` nimmt nur Dateien.
 

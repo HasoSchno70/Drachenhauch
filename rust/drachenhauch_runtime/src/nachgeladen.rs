@@ -994,6 +994,74 @@ pub fn suchorte(name: &str, base: &Path) -> Vec<PathBuf> {
     ordner.iter().flat_map(|o| [o.join(&pl).join(&datei), o.join(&datei)]).collect()
 }
 
+/// Ein Modul, das `IMPORT "name"` von einem Ordner aus findet -- fuer die
+/// Uebersicht (`dhrt modul liste`, IDE: Menue Module).
+pub struct Installiert {
+    pub name: String,
+    /// Die Bibliothek fuer dieses System; `None`, wenn das Paket nur
+    /// Bibliotheken fuer andere mitbringt.
+    pub datei: Option<PathBuf>,
+    /// Der Ordner des Pakets (README.md, paket.json) bzw. der der Datei.
+    pub ordner: PathBuf,
+}
+
+/// Der Modulname zu einem Dateinamen (`qr.dll`, `libqr.so`); die Umkehrung
+/// von `dateiname`.
+fn name_der_datei(datei: &str) -> Option<String> {
+    let muster = dateiname("*");
+    let (vorn, hinten) = muster.split_once('*')?;
+    let n = datei.strip_prefix(vorn)?.strip_suffix(hinten)?;
+    crate::modulvorlage::name_pruefen(n).ok().map(|_| n.to_string())
+}
+
+/// Ist das ein Modul? Gesucht wird der Name seines Einstiegs in der Datei --
+/// geladen wird nichts: in einem der Ordner kann jede Bibliothek liegen, und
+/// zwei Module duerfen dieselben Befehle haben, solange nur eins laeuft.
+fn ist_modul_datei(p: &Path) -> bool {
+    let marke = &abi::EINSTIEG[..abi::EINSTIEG.len() - 1];
+    std::fs::read(p).is_ok_and(|b| b.windows(marke.len()).any(|w| w == marke))
+}
+
+/// Alle Module, die `IMPORT` von `base` aus findet, nach Namen. Die Orte
+/// kommen aus `suchorte` -- eine zweite Suche zeigte sonst ein Modul, das
+/// `IMPORT` nicht findet (oder umgekehrt).
+pub fn installierte(base: &Path) -> Vec<Installiert> {
+    let pl = plattform();
+    let eintraege = |d: &Path| -> Vec<PathBuf> {
+        std::fs::read_dir(d).map(|r| r.flatten().map(|e| e.path()).collect()).unwrap_or_default()
+    };
+    let text = |p: &Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    // Die Namen: jede Bibliothek in einem Suchordner, dazu jeder Ordner in
+    // pakete/ und in den Bibliothekspfaden.
+    let mut namen = std::collections::BTreeSet::new();
+    let mut sammel = crate::preprocess::paketpfade(base);
+    sammel.extend(crate::preprocess::bibliothekspfade());
+    for d in sammel.iter().flat_map(|d| eintraege(d)).filter(|p| p.is_dir()) {
+        if crate::modulvorlage::name_pruefen(&text(&d)).is_ok() { namen.insert(text(&d)); }
+    }
+    for d in suchorte("x", base).iter().filter_map(|p| p.parent()) {
+        for p in eintraege(d).iter().filter(|p| p.is_file()) {
+            if let Some(n) = name_der_datei(&text(p)) { namen.insert(n); }
+        }
+    }
+    let mut aus = Vec::new();
+    for name in namen {
+        if let Some(p) = suchorte(&name, base).into_iter().find(|p| p.is_file()) {
+            if !ist_modul_datei(&p) { continue; }
+            let d = p.parent().unwrap_or(base);
+            let ordner = if text(d) == pl { d.parent().unwrap_or(d) } else { d };
+            aus.push(Installiert { name, ordner: ordner.to_path_buf(), datei: Some(p) });
+        } else if let Some(o) = sammel.iter().map(|d| d.join(&name)).find(|o| {
+            // Ein Paket mit Bibliotheken nur fuer andere Systeme.
+            eintraege(o).iter().any(|u| u.is_dir()
+                && ["windows-", "linux-", "macos-"].iter().any(|v| text(u).starts_with(v)))
+        }) {
+            aus.push(Installiert { name, ordner: o, datei: None });
+        }
+    }
+    aus
+}
+
 /// Der Unterordner der Bibliothek fuer dieses System in einem Paket
 /// (`windows-x86_64`, `linux-aarch64`, `macos-aarch64` ...).
 pub fn plattform() -> String {

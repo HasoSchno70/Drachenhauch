@@ -256,6 +256,11 @@ In each of these folders first in the subfolder for this system
 directly in it. This way a package brings the libraries for every system;
 `dhrt modul plattform` names the subfolder of your own.
 
+`dhrt modul liste [folder]` shows what `IMPORT` finds from a folder (with
+`--json` for tools), in the IDE the menu **Modules** does. `dhrt modul
+ordner` names the folder in your home folder: every program finds a module
+unpacked there.
+
 A folder of the same name next to the program (the Cargo project
 `counter/`) does not get in the way: `IMPORT` only takes files.
 
