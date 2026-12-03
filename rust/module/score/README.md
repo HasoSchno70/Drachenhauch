@@ -35,6 +35,7 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 |---|---|
 | `SCORE_NEW(text = "") AS SCORE` | a piece from note text / ein Stück aus Notentext |
 | `SCORE_LOAD(path, part = 0) AS SCORE` | from a file: note text, MusicXML (`.musicxml`, `.xml`) or `.mxl`; `part` picks the part / aus einer Datei; `part` wählt den Teil |
+| `SCORE_FROM_NOTES(notes, options = "") AS SCORE` | a piece from played notes (5 numbers per note: start, duration in quarter beats, MIDI pitch, velocity, track -- like `SCORE_EVENTS`, or from `MIDI_FILE_NOTE` with the seconds turned into beats), see below / ein Stück aus gespielten Tönen, siehe unten |
 | `SCORE_PARTS(path) AS ARRAY OF STRING` | the names of the parts of a MusicXML file / die Namen der Teile |
 | `SCORE_SAVE(score, path)` | `.musicxml`/`.xml` as MusicXML, `.mxl` packed, else note text / speichern |
 | `SCORE_MUSICXML$(score)` | the piece as MusicXML text / als MusicXML-Text |
@@ -46,14 +47,17 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_SET_VOICE(score, voice)` | the voice (1 to 4) in the current staff that `SCORE_ADD*` write to; also `SCORE_VOICE` / die Stimme für `SCORE_ADD*` |
 | `SCORE_VOICE_COUNT(score)` | number of voices in the current staff; also `SCORE_VOICES` / Zahl der Stimmen im System |
 | `SCORE_ADD_REST(score, beats)` | append a rest / eine Pause anhängen |
+| `SCORE_ADD_LYRICS(score, text, verse = 1)` | lyrics for the next notes of the current voice, as `lyrics=` in note text; verse 1 to 4 / Liedtext für die nächsten Noten der aktuellen Stimme |
+| `SCORE_SET_INFO(score, field, text)`, `SCORE_GET_INFO$(score, field)` | `title`, `subtitle`, `composer` or `lyricist`, drawn above the piece / Titel, Untertitel, Komponist, Dichter über dem Satz |
 | `SCORE_TEXT$(score)` | the piece as note text / das Stück als Notentext |
 | `SCORE_COUNT(score)` | notes, chords and rests / Noten, Akkorde und Pausen |
 | `SCORE_MEASURES(score)` | measures / Takte |
 | `SCORE_BEATS(score)` | length as played (repeats written out) in quarter beats / gespielte Länge in Vierteln |
 | `SCORE_TEMPO(score)` | quarter beats per minute / Viertel je Minute |
-| `SCORE_LAYOUT(score, width) AS FLOAT` | lay out on lines `width` staff spaces wide, returns the height / setzt auf Zeilen dieser Breite, liefert die Höhe |
-| `SCORE_GLYPHS(score)` | per glyph: code, x, y, size, font (0 music, 1 text, 2 word) / je Zeichen: Code, x, y, Größe, Schrift |
-| `SCORE_WORDS(score)` | the words of the layout (D.C. al Fine, To Coda …) that font 2 points to / die Wörter des Satzes, auf die Schrift 2 zeigt |
+| `SCORE_LAYOUT(score, width, page_height = 0) AS FLOAT` | lay out on lines `width` staff spaces wide, returns the height; with `page_height` (10 to 100000) on pages: page p lies at y from p × page_height, no line crosses a page border / setzt auf Zeilen dieser Breite, liefert die Höhe; mit `page_height` auf Seiten |
+| `SCORE_PAGE_COUNT(score) AS INTEGER` | pages of the last layout (1 without `page_height`) / Seiten des letzten Satzes |
+| `SCORE_GLYPHS(score)` | per glyph: code, x, y, size, font (0 music, 1 text, 2 to 4 a word right-aligned, centred, left-aligned, 5 a syllable of the lyrics, centred) / je Zeichen: Code, x, y, Größe, Schrift |
+| `SCORE_WORDS(score)` | the words of the layout (title, lyrics, D.C. al Fine …) that fonts 2 to 5 point to / die Wörter des Satzes, auf die Schrift 2 bis 5 zeigt |
 | `SCORE_LINES(score)` | per line: x1, y1, x2, y2, thickness / je Linie: x1, y1, x2, y2, Dicke |
 | `SCORE_SHAPES(score)` | per triangle: x1, y1, x2, y2, x3, y3 / je Dreieck |
 | `SCORE_CURSOR(score, beat)` | playhead at a played beat: x, top, bottom / Spielkopf bei einem gespielten Schlag |
@@ -72,15 +76,18 @@ highest glyph. A music glyph (font 0) goes to `TEXT(x, y)` in the built-in
 music font (`LOADFONT("noten", ...)`) at size `size` × staff space -- the
 module has already allowed for the font's ascent. A text glyph (font 1, the
 time signature) is centred on (x, y) and `size` staff spaces high. A word
-(font 2) is `SCORE_WORDS(score)[code]`, right-aligned at x with its baseline
-at y, in a font of size `size` × staff space (the example takes bold italic
-serif).
+(fonts 2 to 5) is `SCORE_WORDS(score)[code]` with its baseline at y, in a
+font of size `size` × staff space: font 2 ends at x, 3 is centred on x, 4
+starts at x (title, subtitle, composer, D.C. al Fine; the example takes bold
+italic serif), 5 is a syllable of the lyrics centred on x (the example takes
+upright serif); hyphens and melisma lines come as lines.
 Alle Koordinaten in Linienabständen, y nach unten, 0 an der Oberkante des
 höchsten Zeichens. Ein Musikzeichen (Schrift 0) steht mit `TEXT(x, y)` in
 der eingebauten Notenschrift der Größe `Größe` × Linienabstand; ein
 Textzeichen (Schrift 1, Taktart) mittig bei (x, y), `Größe` hoch; ein Wort
-(Schrift 2) ist `SCORE_WORDS(score)[Code]`, rechtsbündig bis x, die
-Grundlinie bei y, in einer Schrift der Größe `Größe` × Linienabstand.
+(Schrift 2 bis 5) ist `SCORE_WORDS(score)[Code]`, die Grundlinie bei y, in
+einer Schrift der Größe `Größe` × Linienabstand: 2 endet bei x, 3 mittig, 4
+beginnt bei x, 5 eine Silbe des Liedtexts mittig.
 
 ## Note text / Notentext
 
@@ -114,7 +121,10 @@ staff=2 clef=bass g2/2. | b2/2. | c3/2. | g2/2. |
 | `tocoda` `fine` `dc` `ds` | at a bar line, for the measure before: To Coda, Fine, D.C., D.S. (one jump per piece, `ds` after a `segno`); after the jump repeats are not taken and only the last ending sounds / Zur Coda, Fine, D.C., D.S. |
 | `!pp !p !mp !mf !f !ff` | dynamics / Stärke |
 | `time=` `key=` `clef=` `tempo=` | header, before the first note; `key=Bb`, `key=F#m`, `key=-2`; `time=` and `key=` also at any bar line (a change of time in the voice written first) / Kopf, Takt und Tonart auch an jedem Taktstrich |
-| `% ...` | comment / Kommentar |
+| `title="..."` `subtitle=` `composer=` `lyricist=` | in the header: the words above the piece, in quotes (`\"` and `\\` inside) / Titel, Untertitel, Komponist, Dichter |
+| `lyrics="Al-le mei-ne _ Ent-chen"` | lyrics for the next notes of the voice: words split by spaces, syllables joined by `-`, `_` holds the syllable before over another note (melisma line), `--` a hyphen in a word; a tie's second note takes no syllable; `lyrics2=` to `lyrics4=` further verses / Liedtext, Silben mit `-`, `_` für einen weiteren Ton der Silbe |
+| `break` `pagebreak` | at a bar line: a new line or a new page there / Zeilen- oder Seitenumbruch an diesem Taktstrich |
+| `% ...` | comment (not inside quotes) / Kommentar |
 
 What the layout does / was der Satz kann: up to four voices on one staff,
 with chords and tuplets; clefs, key and time signatures; notes split at bar
@@ -135,16 +145,21 @@ four staves one under the other, bar lines through all of them, a brace
 before two; beams, ties, slurs and tuplet brackets across two staves
 (`cross=`); changes of clef (small);
 grace notes (small, slashed, with beam or flag); nested slurs (the outer
-one further out). Playing writes the repeats and jumps out; staccato sounds
-half as long, accent and marcato louder, grace notes before the beat of
-their note. Not yet / noch nicht: lyrics, page breaks and titles.
+one further out); title, subtitle, composer and lyricist above the first
+line; lyrics in up to four verses centred under the noteheads, with hyphens
+and melisma lines, the columns widened for long syllables; line and page
+breaks by hand, pages of a given height. Playing writes the repeats and
+jumps out; staccato sounds half as long, accent and marcato louder, grace
+notes before the beat of their note.
 
 MusicXML: reading takes one part (`part`) with up to four staves of up to
 four voices, with chords, ties, slurs, articulation, rests, tuplets,
 dynamics, tempo, changes of time and key, repeats and endings, clefs and
 changes of clef, grace notes (`<grace/>`), notes in another staff (a voice
 of the same name that continues there), nested slurs (by number), segno,
-coda and jumps (from `<sound>`); a pickup measure is filled with rests, a
+coda and jumps (from `<sound>`), title, subtitle, composer and lyricist
+(`<work>`, `<creator>`, `<credit>`), lyrics (`<lyric>` with `<syllabic>`
+and `<extend>`), line and page breaks (`<print>`); a pickup measure is filled with rests, a
 voice that starts later begins with invisible rests; a tuplet across a bar
 line is an error naming the measure. Writing gives MusicXML 4.0
 (`<staves>`, `<staff>` per note, further voices after `<backup>`).
@@ -152,9 +167,58 @@ MusicXML lesen: ein Teil mit bis zu vier Systemen zu je vier Stimmen, mit
 Wechseln, Wiederholungen und Sprüngen, Schlüsselwechseln, Vorschlägen,
 Noten im anderen System und Bögen ineinander; eine Triole über den
 Taktstrich ist ein Fehler mit Taktnummer.
+## From played notes / Aus gespielten Tönen
+
+`SCORE_FROM_NOTES(notes, options)` writes notation for notes as they were
+played, from a `.mid` file or a keyboard: it quantizes each quarter beat
+either straight (to the grid) or as a triplet, whichever fits clearly
+better; chords from notes that start together and end nearly together;
+notes held into the next one are cut there, small gaps of legato playing
+closed; voices assigned per staff (the highest first), the key found by
+Krumhansl-Kessler (a tie goes to fewer accidentals), every pitch spelled by
+the key, the leading tone in minor raised, otherwise by the melody's
+direction (up sharp, down flat); dynamics per measure from the mean
+velocity.
+Ein Stück aus gespielten Tönen: je Viertel gerade oder als Triole
+quantisiert, Akkorde, Stimmen, Systeme, Tonart, Schreibweise nach Tonart
+und Melodie, Dynamik je Takt.
+
+| Option | Meaning / Bedeutung |
+|---|---|
+| `time=3/4` | time signature (default 4/4) / Taktart |
+| `key=auto`, `key=Eb`, `key=-3` | key: found or given (default auto) / Tonart |
+| `tempo=96` | quarter beats per minute (default 120) / Tempo |
+| `grid=4`, `8`, `16`, `32` | the finest straight value (default 16) / feinster gerader Wert |
+| `triplets=on`, `off` | allow triplet beats (default on) / Triolen erlauben |
+| `staves=auto`, `1`, `2`, `tracks` | one staff, two split at `split`, one per track (at most four); auto: two if the notes reach more than a fifth both above and below `split` / Systeme |
+| `split=60` | lowest pitch of the upper staff with two staves / tiefster Ton des oberen Systems |
+| `voices=2` | at most this many voices per staff (1 to 4) / höchstens so viele Stimmen je System |
+| `clefs=treble,bass` | the clefs of the staves from the top (`treble`, `bass`, `alto`), the missing ones by range / Schlüssel je System |
+| `dynamics=on`, `off` | dynamics from the velocity (default on) / Dynamik aus der Stärke |
+
+```basic
+IMPORT "score"
+IMPORT "midi"
+DIM m AS MIDI_FILE = MIDI_FILE_LOAD("gespielt.mid")
+DIM bpm AS FLOAT = MIDI_FILE_TEMPO(m)
+DIM noten AS ARRAY OF FLOAT = []
+DIM t, d AS FLOAT
+DIM kanal, ton, staerke, spur, k AS INTEGER
+FOR k = 0 TO MIDI_FILE_NOTES(m) - 1
+    (t, d, kanal, ton, staerke, spur) = MIDI_FILE_NOTE(m, k)
+    ' seconds -> quarter beats / Sekunden -> Viertel
+    ARRAY_PUSH(noten, t * bpm / 60.0) : ARRAY_PUSH(noten, d * bpm / 60.0)
+    ARRAY_PUSH(noten, ton) : ARRAY_PUSH(noten, staerke) : ARRAY_PUSH(noten, spur)
+NEXT
+DIM s AS SCORE = SCORE_FROM_NOTES(noten, "time=3/4 tempo=" + STR$(bpm))
+```
+
+The sheet tool shows its piece typeset this way / so zeigt das Notenblatt
+sein Stück gesetzt: [`examples/notensatz/gesetzt.dh`](../../../examples/notensatz/gesetzt.dh).
+
 Plan: [docs/intern/entwurf-modul-notensatz.md](../../../docs/intern/entwurf-modul-notensatz.md).
 
 Source / Quelle: `src/modell.rs` (note text, events), `src/satz.rs`
 (layout), `src/musicxml.rs` (a small XML reader of its own, MusicXML in and
-out), `src/glyphen.rs` (metrics of Noto Music, checked against the font by
+out), `src/aus_midi.rs` (notation from played notes), `src/glyphen.rs` (metrics of Noto Music, checked against the font by
 a test). Crates: the module interface and `zip` (with miniz) for `.mxl`.

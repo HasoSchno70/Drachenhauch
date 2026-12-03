@@ -1894,7 +1894,7 @@
   "MODEL_TEXTURE": "apply an image as the surface",
   "MODEL_TEXTURE_NORMAL": "normal map for surface structure (only works with MODEL_LIT)",
   "MODEL_WIRES": "draw as a wireframe",
-  "MODULE_AVAILABLE": "is the module in this runtime? (hardware modules are missing without --hardware, in dhrt-mini also graphics, network and database). If only a part is missing: sprite, particles, chart and m3d say TRUE without graphics (they compute, they do not draw), midi without the feature FALSE (files and notes work anyway) -- the warning on IMPORT names the missing part",
+  "MODULE_AVAILABLE": "is the module in this runtime? (hardware modules are missing without --hardware, in dhrt-mini also graphics, network and database). If only a part is missing: sprite, particles, chart and m3d say TRUE without graphics (they compute, they do not draw), midi without the feature FALSE (files and notes work anyway) -- the warning on IMPORT names the missing part. An own module: TRUE if it is loaded …",
   "MODULE_EVENT_COUNT": "how many events of the module are waiting",
   "MODULE_EVENT_DATA$": "the data of the event fetched last",
   "MODULE_EVENT_KIND$": "the kind of the event fetched last (tick, lost ...)",

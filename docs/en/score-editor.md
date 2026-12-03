@@ -77,6 +77,7 @@ height (800 pixels = 100 %) until you zoom yourself.
 | Duration and corrections | `1`–`5` = whole to sixteenth, `.` dotted; arrow left/right moves the marker, arrow up/down moves the note before the marker by a semitone (with Ctrl by an octave), Backspace removes it |
 | Keyboard | A click sets the pitch at the marker; three octaves from C4 (bass clef: from C2), while playing the sounding keys light up in the colour of their track |
 | Zoom | Ctrl+Plus/Minus, Ctrl+0, Ctrl+mouse wheel, menu `Ansicht` |
+| Show typeset | Ctrl+G or menu `Ansicht` (only with the module `score`, see below) |
 
 **Playback** runs on an audio clock (`AUDIO_CLOCK_NEW` + `AUDIO_PLAY_AT`, one
 sixteenth per tick): all notes are scheduled at the start and sound
@@ -103,6 +104,26 @@ The score editor reads and writes the same JSON as the former Qt version
 
 Loading is lenient: missing fields get defaults (120 BPM, treble clef, grand
 piano, "Stimme n"). An example is `examples/notenblatt_demo.json`.
+
+## Show typeset
+
+The sheet draws the notes on a time axis like a sequencer. **Ansicht →
+Gesetzt anzeigen** (Ctrl+G) opens a second window next to it
+([`examples/notensatz/gesetzt.dh`](../../examples/notensatz/gesetzt.dh), a
+process of its own via `WINDOW_OPEN`) that typesets the same piece as if
+printed: the module `score` turns it with `SCORE_FROM_NOTES` into measures,
+note values, beams, rests and ties across bar lines, one staff in its clef
+per track with notes (at most four), the key detected. After every change
+the sheet sends the piece over as one line of JSON, the window typesets it
+again and reports "Gesetzt: 5 Takte, 2 Systeme." in the status line. Ctrl+G
+again or the window's close button closes it.
+
+The sheet itself does without the module. At start it asks
+`MODULE_AVAILABLE("score")` from the window's folder; if the module is
+missing, the entry is disabled and says what is missing. To get it: in the
+folder `examples/notensatz` run `dhrt paket hole` (see [eigene-module.md](eigene-module.md#the-module-score)).
+Started alone, the window reads a piece file:
+`dhrt run examples/notensatz/gesetzt.dh -- stueck.json`.
 
 ## Taking it into the tracker
 
@@ -139,7 +160,10 @@ former Python converter produced; two more cases check the warning box
 (Cancel writes nothing, "Trotzdem öffnen" writes the grid), three the prompt
 on New (ESC keeps the notes, Discard clears the sheet, no question without a
 change). Piece and tracker project are read by a Drachenhauch program with
-the `json` module.
+the `json` module. The "typeset" window is checked by
+`tests/pruef/werkzeugkette/modul_score.dhtest` with a freshly built module:
+it opens, typesets the demo piece, typesets again after a new note and
+closes; without the module the entry is disabled.
 
 ## Limits
 

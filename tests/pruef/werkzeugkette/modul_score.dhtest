@@ -746,6 +746,123 @@ legatobogen 96
 triole 1
 musicxml TRUE TRUE
 
+=== titel, seiten, liedtext und gespielte toene
+' Stufe 3 ueber die Schnittstelle: Titel ueber dem Satz (Woerter in Schrift
+' 3 und 4), Seiten einer Hoehe ohne Zeile ueber der Grenze, Umbrueche von
+' Hand, Liedtext als Schrift 5 unter den Koepfen, und gespielte Toene ueber
+' eine .mid-Datei zurueck als Noten.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+IMPORT "midi" OPTIONAL
+FUNCTION schrift(g AS ARRAY OF FLOAT, f AS INTEGER) AS ARRAY OF STRING
+    DIM w AS ARRAY OF STRING = SCORE_WORDS(s)
+    DIM aus AS ARRAY OF STRING = []
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(g) - 1 STEP 5
+        IF g[i + 4] = f THEN ARRAY_PUSH(aus, w[INT(g[i])])
+    NEXT
+    RETURN aus
+END FUNCTION
+DIM s AS SCORE = SCORE_NEW("title=" + CHR$(34) + "Abendlied" + CHR$(34) + " composer=" + CHR$(34) + "J. A. P. Schulz" + CHR$(34) + " time=3/4 key=F" + CHR$(10) + _
+    "lyrics=" + CHR$(34) + "Der Mond ist auf- _ ge-gan-gen" + CHR$(34) + " c4/4 f g | a/2 g/8 a | bb/4 a g |")
+SCORE_SET_INFO(s, "subtitle", "Volksweise")
+PRINT SCORE_GET_INFO$(s, "title"); "|"; SCORE_GET_INFO$(s, "subtitle"); "|"; SCORE_GET_INFO$(s, "lyricist"); "|"
+SCORE_ADD_LYRICS(s, "Stern- lein")
+SCORE_ADD(s, "f4/2 e/4 |")
+DIM h AS FLOAT = SCORE_LAYOUT(s, 60)
+DIM g AS ARRAY OF FLOAT = SCORE_GLYPHS(s)
+PRINT "mittig "; JOIN$(schrift(g, 3), ","); " rechts "; JOIN$(schrift(g, 2), ",")
+PRINT "silben "; JOIN$(schrift(g, 5), ",")
+PRINT "seiten "; SCORE_PAGE_COUNT(s)
+DIM t AS STRING = SCORE_TEXT$(s)
+PRINT "text "; INSTR(t, "subtitle=" + CHR$(34) + "Volksweise" + CHR$(34)) >= 0; " "; INSTR(t, "lyrics=" + CHR$(34) + "Der Mond ist auf- _ ge-gan-gen" + CHR$(34)) >= 0; " "; INSTR(t, "lyrics=" + CHR$(34) + "Stern-lein" + CHR$(34)) >= 0
+
+' Seiten: acht Zeilen von Hand umbrochen, eine Seite fasst drei, vor g ein
+' Seitenumbruch -- c d e | f | g a b | c5
+DIM lang AS SCORE = SCORE_NEW("c4/1 | break d/1 | break e/1 | break f/1 | pagebreak g/1 | break a/1 | break b/1 | break c5/1 |")
+DIM hoch AS FLOAT = SCORE_LAYOUT(lang, 60)
+PRINT "eine seite "; SCORE_PAGE_COUNT(lang)
+DIM seiten AS FLOAT = SCORE_LAYOUT(lang, 60, 30)
+PRINT "auf seiten "; SCORE_PAGE_COUNT(lang); " "; seiten > hoch
+
+' Gespielt: ungenau, als .mid geschrieben und wieder gelesen
+DIM vorlage AS SCORE = SCORE_NEW("time=3/4 key=D tempo=100 !f d4/4 f#/8 a {3 b/8 c#5 d} | <a4 d5>/2. |" + CHR$(10) + "staff=2 clef=bass d3/2. | <d2 a2>/2. |")
+DIM e AS ARRAY OF FLOAT = SCORE_EVENTS(vorlage)
+DIM mf AS MIDI_FILE = MIDI_FILE_NEW()
+MIDI_FILE_SET_TEMPO(mf, 100)
+DIM k AS INTEGER
+FOR k = 0 TO LEN(e) - 1 STEP 5
+    DIM wackel AS FLOAT = IIF((k \ 5) MOD 2 = 0, 0.02, -0.025)
+    MIDI_FILE_ADD_NOTE(mf, 0, 1, INT(e[k + 2]), INT(e[k + 3]), MAX(0.0, e[k] + wackel), e[k + 1] * 0.9)
+NEXT
+MIDI_FILE_SAVE(mf, "gespielt.mid")
+DIM m AS MIDI_FILE = MIDI_FILE_LOAD("gespielt.mid")
+DIM bpm AS FLOAT = MIDI_FILE_TEMPO(m)
+DIM noten AS ARRAY OF FLOAT = []
+DIM zt, zd AS FLOAT
+DIM kanal, ton, staerke, spur AS INTEGER
+FOR k = 0 TO MIDI_FILE_NOTES(m) - 1
+    (zt, zd, kanal, ton, staerke, spur) = MIDI_FILE_NOTE(m, k)
+    ARRAY_PUSH(noten, zt * bpm / 60.0) : ARRAY_PUSH(noten, zd * bpm / 60.0)
+    ARRAY_PUSH(noten, ton) : ARRAY_PUSH(noten, staerke) : ARRAY_PUSH(noten, spur)
+NEXT
+DIM n AS SCORE = SCORE_FROM_NOTES(noten, "time=3/4 tempo=" + STR$(bpm))
+PRINT REPLACE$(SCORE_TEXT$(n), CHR$(10), " / ")
+DIM b AS SCORE = SCORE_FROM_NOTES(noten, "time=3/4 key=Bb triplets=off dynamics=off")
+PRINT REPLACE$(SCORE_TEXT$(b), CHR$(10), " / ")
+
+TRY
+    SCORE_ADD_LYRICS(s, "x", 5)
+CATCH f
+    PRINT f
+END TRY
+TRY
+    SCORE_SET_INFO(s, "verlag", "x")
+CATCH f
+    PRINT f
+END TRY
+TRY
+    PRINT SCORE_LAYOUT(s, 60, 5)
+CATCH f
+    PRINT f
+END TRY
+TRY
+    DIM x AS SCORE = SCORE_FROM_NOTES([0.0, 1.0, 60.0], "")
+CATCH f
+    PRINT f
+END TRY
+TRY
+    DIM y AS SCORE = SCORE_FROM_NOTES([0.0, 1.0, 60.0, 80.0, 0.0], "grid=12")
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+Abendlied|Volksweise||
+mittig Abendlied,Volksweise rechts J. A. P. Schulz
+silben Der,Mond,ist,auf,ge,gan,gen,Stern,lein
+seiten 1
+text TRUE TRUE TRUE
+eine seite 1
+auf seiten 4 TRUE
+time=3/4 key=D clef=treble tempo=100 / !f d4/4 f#4/8 a4/8 {3:2 b4/8 c#5/8 d5/8 } | <a4 d5>/2. | / staff=2 clef=bass / !mf d3/2. | <d2 a2>/2. | / 
+time=3/4 key=Bb clef=treble tempo=120 / d4/4 f#4/8 a4/8 b4/16 c#5/8 d5/16 | <a4 d5>/2. | / staff=2 clef=bass / d3/2. | <d2 a2>/2. | / 
+SCORE_ADD_LYRICS: verse 5 -- erwartet 1 bis 4
+SCORE_SET_INFO: field 'verlag' -- erwartet title, subtitle, composer oder lyricist
+SCORE_LAYOUT: page_height 5 -- erwartet 0 (keine Seiten) oder 10 bis 100000 Linienabstaende
+SCORE_FROM_NOTES: notes hat 3 Zahlen -- erwartet je Note 5: Beginn, Dauer (in Vierteln), Ton, Anschlag, Spur
+SCORE_FROM_NOTES: grid=12 -- erwartet 4, 8, 16 oder 32
+
 === das beispiel setzt ein stueck und spielt es ab
 ' examples/notensatz: das Modul baut `--- vorher` nach pakete/score/ im
 ' Fallordner -- IMPORT sucht dort von _programm/ aus. Das Bild: zwei
@@ -784,3 +901,91 @@ groesse 1000 700
 634 475 #202020 +-40
 700 420 #F7F3EA +-10
 700 600 #F7F3EA +-10
+
+=== das notenblatt zeigt sein stueck gesetzt
+' 199 importiert score nicht: es fragt MODULE_AVAILABLE vom Ordner seines
+' Fensters (notensatz/gesetzt.dh) aus, oeffnet es mit WINDOW_OPEN und
+' schickt nach jeder Aenderung das Stueck. Das Fenster setzt es mit
+' SCORE_FROM_NOTES und antwortet mit Takten und Systemen: das Demo-Stueck
+' hat fuenf Takte auf zwei Spuren, eine Note auf Schlag 20 macht einen
+' sechsten. Gewartet wird in echter Zeit (das Bildlimit zaehlt Bilder).
+DIM testSchritt AS INTEGER = 0
+FUNCTION testWarten() AS BOOLEAN
+    DIM t0 AS INTEGER = MILLIS()
+    WHILE MILLIS() - t0 < 60000
+        gesetztPflegen()
+        IF LEFT$(GUI_TEXT(lblStatus), 8) = "Gesetzt:" THEN RETURN TRUE
+        SLEEP(20)
+    WEND
+    protokoll("keine antwort: " + GUI_TEXT(lblStatus))
+    RETURN FALSE
+END FUNCTION
+--- programm ../../../examples/199_notenblatt.dh nach SETFPS(60)
+--- streichen WINDOW_MAXIMIZE()
+--- einschub nach FLIP()
+    IF testSchritt = 0 THEN
+        protokoll("moeglich " + STR$(GUI_MENU_ENABLED(miGesetzt)))
+        GUI_MENU_SET_CHECKED(miGesetzt, TRUE)
+        gesetztSchalten(TRUE)
+        testSchritt = 1
+    ELSEIF testSchritt = 1 THEN
+        IF testWarten() THEN
+            setzen(0, 20.0, 72, FALSE)
+            GUI_SET_TEXT(lblStatus, "")
+        END IF
+        testSchritt = 2
+    ELSEIF testSchritt = 2 THEN
+        IF testWarten() THEN gesetztSchalten(FALSE)
+        testSchritt = 3
+    END IF
+--- vorher
+IMPORT "helfer.dh"
+' Das Modul liegt beim Fenster (wie nach `dhrt paket hole` in
+' examples/notensatz), nicht beim Notenblatt.
+MKDIR(PATHJOIN("_programm", "notensatz"))
+MKDIR(PATHJOIN("_programm", "notensatz", "pakete"))
+MKDIR(PATHJOIN("_programm", "notensatz", "pakete", "score"))
+cargoBauen(SCORE_QUELLE, "score", PATHJOIN(CWD$(), "_programm", "notensatz", "pakete", "score"))
+COPYFILE(GESETZT_QUELLE, PATHJOIN("_programm", "notensatz", "gesetzt.dh"))
+COPYFILE(DEMO_QUELLE, "demo.json")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+CONST GESETZT_QUELLE = "{sammlung}/../../../examples/notensatz/gesetzt.dh"
+CONST DEMO_QUELLE = "{sammlung}/../../../examples/notenblatt_demo.json"
+--- argumente
+demo.json
+--- umgebung
+DHRT_FRAMES=20
+DHRT_NO_AUDIO=1
+DH_SCORE_LOG=score.log
+--- inhalt _programm/score.log
+moeglich TRUE
+gesetzt an
+gesetzt 5 2
+note 0 20 72 1
+gesetzt 6 2
+gesetzt aus
+
+=== ohne das modul bietet das notenblatt nichts gesetztes an
+' Dasselbe Fenster daneben, aber kein score: der Eintrag ist gesperrt und
+' sagt, was fehlt.
+--- programm ../../../examples/199_notenblatt.dh nach SETFPS(60)
+--- streichen WINDOW_MAXIMIZE()
+--- einschub nach FLIP()
+    IF NOT GUI_MENU_ENABLED(miGesetzt) AND NOT beenden THEN
+        protokoll("moeglich FALSE")
+        beenden = TRUE
+    END IF
+--- vorher
+IMPORT "helfer.dh"
+MKDIR(PATHJOIN("_programm", "notensatz"))
+COPYFILE(GESETZT_QUELLE, PATHJOIN("_programm", "notensatz", "gesetzt.dh"))
+--- datei helfer.dh
+CONST GESETZT_QUELLE = "{sammlung}/../../../examples/notensatz/gesetzt.dh"
+--- umgebung
+DHRT_FRAMES=10
+DH_SCORE_LOG=score.log
+--- inhalt _programm/score.log
+moeglich FALSE

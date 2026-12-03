@@ -4,7 +4,7 @@
 //! Wiederholungen). Takte, geteilte Noten, sichtbare Vorzeichen und Balken
 //! rechnet erst der Satz (`satz.rs`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 
 /// Ticks je Viertel: teilbar bis zur Vierundsechzigstel samt zwei Punkten,
 /// und deren Triolen, Quintolen und Septolen (960 * 7).
@@ -24,7 +24,7 @@ impl Schluessel {
     pub fn unten(self) -> i32 {
         match self { Schluessel::Violin => 4 * 7 + 2, Schluessel::Bass => 2 * 7 + 4, Schluessel::Alt => 3 * 7 + 3 }
     }
-    fn lesen(v: &str) -> Ergebnis<Schluessel> {
+    pub fn lesen(v: &str) -> Ergebnis<Schluessel> {
         Ok(match v {
             "treble" | "violin" | "g" => Schluessel::Violin,
             "bass" | "f" => Schluessel::Bass,
@@ -89,6 +89,59 @@ pub struct Vorschlag {
     pub schraeg: bool,
 }
 
+/// Eine Silbe des Liedtexts. Leerer Text: die Note gehört noch zur Silbe
+/// davor (Melisma, `_` im Notentext).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Silbe {
+    pub text: String,
+    /// Das Wort geht mit der nächsten Silbe weiter (`Al-le`).
+    pub trenn: bool,
+}
+
+impl Silbe {
+    pub fn melisma(&self) -> bool { self.text.is_empty() }
+}
+
+/// So viele Strophen hat der Liedtext höchstens (`lyrics=` … `lyrics4=`).
+pub const MAX_STROPHEN: u8 = 4;
+
+/// Liedtext lesen: Wörter durch Leerzeichen getrennt, Silben eines Worts
+/// durch `-` (`Al-le`, auch `Al- le` oder `Al -- le`), `_` allein ist ein
+/// weiterer Ton der Silbe davor.
+pub fn silben_lesen(text: &str) -> Vec<Silbe> {
+    let mut aus: Vec<Silbe> = Vec::new();
+    for wort in text.split_whitespace() {
+        if wort == "_" { aus.push(Silbe { text: String::new(), trenn: false }); continue; }
+        if wort == "--" {
+            if let Some(s) = aus.iter_mut().rev().find(|s| !s.melisma()) { s.trenn = true; }
+            continue;
+        }
+        // Jedes `-` verbindet die Silbe davor mit der nächsten (auch über
+        // ein Leerzeichen: `Al- le`, `Al -le`).
+        let teile: Vec<&str> = wort.split('-').collect();
+        for (i, t) in teile.iter().enumerate() {
+            if !t.is_empty() { aus.push(Silbe { text: t.to_string(), trenn: false }); }
+            if i + 1 < teile.len() {
+                if let Some(s) = aus.iter_mut().rev().find(|s| !s.melisma()) { s.trenn = true; }
+            }
+        }
+    }
+    aus
+}
+
+/// Silben als Liedtext (Rundweg zu `silben_lesen`).
+pub fn silben_text(silben: &[Silbe]) -> String {
+    let mut t = String::new();
+    let mut verbunden = false;
+    for s in silben {
+        if !t.is_empty() && !(verbunden && !s.melisma()) { t.push(' '); }
+        if s.melisma() { t.push('_'); } else { t.push_str(&s.text); }
+        verbunden = s.trenn && !s.melisma();
+        if verbunden { t.push('-'); }
+    }
+    t
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Element {
     /// Leer = Pause; einer = Note; mehrere = Akkord (aufsteigend).
@@ -111,12 +164,22 @@ pub struct Element {
     /// Steht im anderen System (ab 0), nicht im eigenen der Stimme
     /// (`cross=2`) -- für Balken über zwei Systeme.
     pub kreuz: Option<usize>,
+    /// Silben des Liedtexts je Strophe (ab 0), nach der Strophe geordnet.
+    pub silben: Vec<(u8, Silbe)>,
 }
 
 impl Element {
     pub fn neu(koepfe: Vec<Kopf>, dauer: i64) -> Element {
         Element { koepfe, dauer, staerke: None, tuole: None, unsichtbar: false, artikel: 0, legato_auf: 0, legato_zu: 0,
-                  vorschlaege: Vec::new(), kreuz: None }
+                  vorschlaege: Vec::new(), kreuz: None, silben: Vec::new() }
+    }
+    /// Die Silbe der Strophe `n` (ab 0).
+    pub fn silbe(&self, n: u8) -> Option<&Silbe> { self.silben.iter().find(|s| s.0 == n).map(|s| &s.1) }
+    /// Setzt einen Haltebogen von `vorher` fort (jeder Ton ist dort gebunden).
+    pub fn fortsetzung_von(&self, vorher: Option<&Element>) -> bool {
+        let Some(v) = vorher else { return false };
+        !self.koepfe.is_empty() && !v.koepfe.is_empty()
+            && self.koepfe.iter().all(|k| v.koepfe.iter().any(|p| p.bogen && p.ton.midi() == k.ton.midi()))
     }
     /// Die geschriebene Dauer (Notenwert): in einer Triole länger als die
     /// klingende.
@@ -145,6 +208,8 @@ pub struct Grenze {
     pub zur_coda: bool,
     pub fine: bool,
     pub sprung: Option<Sprung>,
+    /// Vor dem Takt ab hier beginnt eine neue Zeile (1) oder Seite (2).
+    pub umbruch: u8,
 }
 
 /// Ein Sprung zurück: D.C. an den Anfang, D.S. zum Segno.
@@ -153,6 +218,9 @@ pub enum Sprung { DaCapo, DalSegno }
 
 /// Höchstens so viele Stimmen auf einem System und so viele Systeme.
 pub const MAX_STIMMEN: usize = 4;
+
+/// Die Angaben über dem Stück, wie der Notentext sie nennt.
+pub const ANGABEN: [&str; 4] = ["title", "subtitle", "composer", "lyricist"];
 /// Die Wörter für Sprünge: Segno, Coda, Zur Coda, Fine, D.C., D.S.
 pub const MARKEN: [&str; 6] = ["segno", "coda", "tocoda", "fine", "dc", "ds"];
 /// So viele Legatobögen dürfen in einer Stimme ineinander offen sein.
@@ -192,6 +260,8 @@ pub struct Stueck {
     pub stimme: usize,
     /// Was an den Taktgrenzen steht, nach dem Tick.
     pub grenzen: BTreeMap<i64, Grenze>,
+    /// Titel, Untertitel, Komponist, Dichter (Reihenfolge wie `ANGABEN`).
+    pub angaben: [String; 4],
     // Was im Notentext von Note zu Note weiter gilt.
     oktave: i32,
     dauer: i64,
@@ -205,6 +275,8 @@ pub struct Stueck {
     legato: Vec<u8>,
     /// Eine offene Gruppe `{grace`: durchgestrichen, die Noten, die Dauer davor.
     vorschlag: Option<(bool, Vec<Vorschlag>, i64)>,
+    /// Silben, die auf ihre Noten warten, je (Stimme, Strophe).
+    lied: BTreeMap<(usize, u8), VecDeque<Silbe>>,
     /// Je Stimme: in welches andere System sie gerade schreibt (`cross=`).
     kreuz: Vec<Option<usize>>,
     /// Eine geschlossene Gruppe, die auf ihre Note wartet: Stimme, Noten.
@@ -310,6 +382,18 @@ fn woerter(zeile: &str) -> Vec<String> {
     let mut i = 0;
     while i < z.len() {
         let c = z[i];
+        if c == '"' {
+            // ein Text in Anführungszeichen bleibt ein Wort (samt Leerzeichen)
+            jetzt.push(c);
+            i += 1;
+            while i < z.len() && z[i] != '"' {
+                if z[i] == '\\' && i + 1 < z.len() { jetzt.push(z[i]); i += 1; }
+                jetzt.push(z[i]);
+                i += 1;
+            }
+            if i < z.len() { jetzt.push('"'); i += 1; }
+            continue;
+        }
         if c.is_whitespace() {
             if !jetzt.is_empty() { aus.push(std::mem::take(&mut jetzt)); }
         } else if c == '<' || c == '}' || c == ']' {
@@ -339,6 +423,39 @@ fn woerter(zeile: &str) -> Vec<String> {
     aus
 }
 
+/// Die Zeile bis zum Kommentar (`%`), aber nicht in Anführungszeichen.
+fn ohne_kommentar(zeile: &str) -> &str {
+    let mut in_text = false;
+    let mut vorige = ' ';
+    for (i, c) in zeile.char_indices() {
+        if c == '"' && vorige != '\\' { in_text = !in_text; }
+        if c == '%' && !in_text { return &zeile[..i]; }
+        vorige = if vorige == '\\' && c == '\\' { ' ' } else { c };
+    }
+    zeile
+}
+
+/// Ein Text in Anführungszeichen (`"..."`, darin `\"` und `\`).
+pub fn text_lesen(k: &str, v: &str) -> Ergebnis<String> {
+    let z: Vec<char> = v.chars().collect();
+    if z.len() < 2 || z[0] != '"' || z[z.len() - 1] != '"' {
+        return Err(format!("{}={} -- erwartet einen Text in Anfuehrungszeichen, etwa {}=\"...\"", k, v, k));
+    }
+    let mut aus = String::new();
+    let mut i = 1;
+    while i < z.len() - 1 {
+        if z[i] == '\\' && i + 2 < z.len() { i += 1; }
+        aus.push(z[i]);
+        i += 1;
+    }
+    Ok(aus)
+}
+
+/// Ein Text für den Notentext: in Anführungszeichen, `"` und `\` maskiert.
+pub fn text_schreiben(t: &str) -> String {
+    format!("\"{}\"", t.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
 /// Was hinter der Dauer einer Note steht: Haltebogen, Artikulation,
 /// Legatobogen.
 #[derive(Default)]
@@ -356,6 +473,7 @@ impl Stueck {
             zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), tempo: 120.0,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: None, gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
+            angaben: Default::default(), lied: BTreeMap::new(),
         }
     }
 
@@ -515,7 +633,20 @@ impl Stueck {
         let mut e = Element::neu(koepfe, dauer);
         e.staerke = self.staerke.take();
         e.kreuz = self.kreuz.get(self.stimme).copied().flatten();
-        self.stimmen[self.stimme].push(e);
+        // Jede Note (nicht die Fortsetzung eines Haltebogens) nimmt die
+        // nächste wartende Silbe jeder Strophe ihrer Stimme.
+        let v = self.stimme;
+        if !e.koepfe.is_empty() && !e.fortsetzung_von(self.stimmen[v].last()) {
+            for n in 0..MAX_STROPHEN {
+                if let Some(s) = self.lied.get_mut(&(v, n)).and_then(|q| q.pop_front()) { e.silben.push((n, s)); }
+            }
+        }
+        self.stimmen[v].push(e);
+    }
+
+    /// Liedtext für die nächsten Noten der aktuellen Stimme (Strophe ab 0).
+    pub fn lied_hinzu(&mut self, strophe: u8, text: &str) {
+        self.lied.entry((self.stimme, strophe)).or_default().extend(silben_lesen(text));
     }
 
     /// Eine Pause, die nur Zeit füllt.
@@ -767,8 +898,7 @@ impl Stueck {
     /// Notentext lesen und anhängen (Form in docs/intern/entwurf-modul-notensatz.md).
     pub fn lesen(&mut self, text: &str) -> Ergebnis<()> {
         for zeile in text.lines() {
-            let zeile = zeile.split('%').next().unwrap_or("");
-            for wort in woerter(zeile) {
+            for wort in woerter(ohne_kommentar(zeile)) {
                 self.wort(&wort)?;
             }
         }
@@ -820,6 +950,13 @@ impl Stueck {
             return Ok(());
         }
         if MARKEN.contains(&w) { return self.marke(w); }
+        if w == "break" || w == "pagebreak" {
+            if self.tuole.is_some() { return Err(format!("'{}' in einer Triole -- erst '}}'", w)); }
+            let pos = self.an_grenze(w)?;
+            if pos == 0 { return Err(format!("'{}' am Anfang des Stuecks -- es steht zwischen zwei Takten", w)); }
+            self.grenzen.entry(pos).or_default().umbruch = if w == "break" { 1 } else { 2 };
+            return Ok(());
+        }
         if let Some(v) = w.strip_prefix("voice=") {
             let n: i64 = v.parse().map_err(|_| format!("voice={} -- erwartet 1 bis {}", v, MAX_STIMMEN))?;
             return self.stimme_waehlen(n);
@@ -1004,7 +1141,16 @@ impl Stueck {
                 let t: f64 = v.parse().map_err(|_| format!("tempo={} -- erwartet eine Zahl", v))?;
                 self.tempo_setzen(t)?;
             }
-            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, staff oder voice", k)),
+            _ if k == "lyrics" || (k.len() == 7 && k.starts_with("lyrics") && ('1'..='4').contains(&k.chars().nth(6).unwrap())) => {
+                let n = if k == "lyrics" { 0 } else { k.as_bytes()[6] - b'1' };
+                let t = text_lesen(k, v)?;
+                self.lied_hinzu(n, &t);
+            }
+            _ if ANGABEN.contains(&k) => {
+                let i = ANGABEN.iter().position(|&a| a == k).unwrap();
+                self.angaben[i] = text_lesen(k, v)?;
+            }
+            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, staff, voice, lyrics, title, subtitle, composer oder lyricist", k)),
         }
         Ok(())
     }
@@ -1044,6 +1190,9 @@ impl Stueck {
     pub fn text(&self) -> String {
         let mut t = format!("time={}/{} key={} clef={} tempo={}", self.zaehler, self.nenner,
             tonart_name(self.tonart), self.schluessel[0].name(), zahl(self.tempo));
+        for (k, a) in ANGABEN.iter().zip(&self.angaben) {
+            if !a.is_empty() { t.push_str(&format!(" {}={}", k, text_schreiben(a))); }
+        }
         let laengste = (0..self.stimmen.len()).find(|&v| self.laenge_von(v) == self.laenge()).unwrap_or(0);
         for s in 0..self.systeme() {
             if s > 0 { t.push_str(&format!("\nstaff={} clef={}", s + 1, self.schluessel[s].name())); }
@@ -1074,6 +1223,7 @@ impl Stueck {
         if g.zur_coda { s.push_str(" tocoda"); }
         if g.fine { s.push_str(" fine"); }
         match g.sprung { Some(Sprung::DaCapo) => s.push_str(" dc"), Some(Sprung::DalSegno) => s.push_str(" ds"), None => {} }
+        match g.umbruch { 1 => s.push_str(" break"), 2 => s.push_str(" pagebreak"), _ => {} }
         if let Some((a, b)) = g.takt { s.push_str(&format!(" time={}/{}", a, b)); }
         if let Some(k) = g.tonart { s.push_str(&format!(" key={}", tonart_name(k))); }
         if g.segno { s.push_str(" segno"); }
@@ -1119,9 +1269,33 @@ impl Stueck {
             s
         };
         if marken { zeile.push_str(&self.grenze_text(0, true)); }
+        // Liedtext: vor der ersten Note einer Folge von Noten mit Silben
+        // (je Strophe) alle Silben der Folge -- Noten, die eine Silbe nehmen
+        // würden, aber keine haben, beenden sie.
+        let nimmt: Vec<bool> = elemente.iter().enumerate()
+            .map(|(i, e)| !e.koepfe.is_empty() && !e.unsichtbar && !e.fortsetzung_von(i.checked_sub(1).map(|j| &elemente[j])))
+            .collect();
+        let mut lied_vor: Vec<String> = vec![String::new(); elemente.len()];
+        for n in 0..MAX_STROPHEN {
+            let mut i = 0;
+            while i < elemente.len() {
+                if !nimmt[i] || elemente[i].silbe(n).is_none() { i += 1; continue; }
+                let anfang = i;
+                let mut folge = Vec::new();
+                while i < elemente.len() {
+                    if nimmt[i] {
+                        match elemente[i].silbe(n) { Some(s) => folge.push(s.clone()), None => break }
+                    }
+                    i += 1;
+                }
+                let k = if n == 0 { "lyrics".to_string() } else { format!("lyrics{}", n + 1) };
+                lied_vor[anfang].push_str(&format!(" {}={}", k, text_schreiben(&silben_text(&folge))));
+            }
+        }
         for (i, e) in elemente.iter().enumerate() {
             let gruppe = |e: &Element| e.tuole.map(|t| t.gruppe);
             if pos > 0 { schl(pos, &mut zeile); }
+            zeile.push_str(&lied_vor[i]);
             if !e.unsichtbar && e.kreuz != kreuz {
                 kreuz = e.kreuz;
                 zeile.push_str(&format!(" cross={}", kreuz.unwrap_or(v / MAX_STIMMEN) + 1));
@@ -1384,7 +1558,7 @@ pub fn vorschlag_zeiten(e: &Element) -> (i64, Vec<(i64, i64)>) {
 }
 
 /// Eine Taktart, die der Satz schreiben kann.
-fn taktart_pruefen(a: i64, b: i64) -> Ergebnis<()> {
+pub fn taktart_pruefen(a: i64, b: i64) -> Ergebnis<()> {
     if !(1..=32).contains(&a) || ![1, 2, 4, 8, 16, 32].contains(&b) {
         return Err(format!("Taktart {}/{} -- Zaehler 1 bis 32, Nenner 1, 2, 4, 8, 16 oder 32", a, b));
     }
@@ -1520,6 +1694,51 @@ mod tests {
 
     #[test]
     fn rundweg_als_text() {
+        // Liedtext: Silben, Trennung, Melisma; Pausen und Fortsetzungen
+        // eines Haltebogens nehmen keine Silbe
+        let s = silben_lesen("Al-le mei- ne -- Ent _ chen, Schwan-");
+        let texte: Vec<(&str, bool)> = s.iter().map(|s| (s.text.as_str(), s.trenn)).collect();
+        assert_eq!(texte, vec![("Al", true), ("le", false), ("mei", true), ("ne", true), ("Ent", false), ("", false), ("chen,", false), ("Schwan", true)]);
+        assert_eq!(silben_text(&s), "Al-le mei-ne-Ent _ chen, Schwan-");
+        assert_eq!(silben_lesen(&silben_text(&s)), s);
+        let l = stueck("lyrics=\"A-B C\" lyrics2=\"x _ y\" c4/4 r d~ d | e lyrics=\"D\" f g a |");
+        let silbe = |i: usize, n: u8| l.stimmen[0][i].silbe(n).map(|s| s.text.clone());
+        assert_eq!((silbe(0, 0), silbe(1, 0), silbe(2, 0), silbe(3, 0), silbe(4, 0)), (Some("A".into()), None, Some("B".into()), None, Some("C".into())));
+        assert_eq!((silbe(0, 1), silbe(2, 1), silbe(4, 1)), (Some("x".into()), Some("".into()), Some("y".into())));
+        assert_eq!((silbe(5, 0), silbe(6, 0)), (Some("D".into()), None));
+        assert_eq!(stueck(&l.text()).stimmen, l.stimmen);
+        assert_eq!(stueck(&l.text()).text(), l.text());
+        // eine Note ohne Silbe zwischen zwei Folgen bleibt ohne
+        let g = stueck("lyrics=\"A\" c4/4 d lyrics=\"B\" e f");
+        assert!(g.stimmen[0][1].silben.is_empty());
+        assert_eq!(stueck(&g.text()).stimmen, g.stimmen);
+        // SCORE_ADD_NOTE nimmt die wartenden Silben ebenso
+        let mut h = stueck("lyrics=\"la li\"");
+        h.hinzu(vec![Kopf { ton: h.schreibweise(60), bogen: false }], PPQ);
+        assert_eq!(h.stimmen[0][0].silbe(0).unwrap().text, "la");
+
+        // Umbrueche stehen zwischen zwei Takten und gehen mit
+        let u = stueck("time=1/4 c4/4 | d break | e pagebreak | f |");
+        assert_eq!(u.grenzen.get(&PPQ).map_or(0, |g| g.umbruch), 0);
+        assert_eq!(u.grenzen[&(2 * PPQ)].umbruch, 1);
+        assert_eq!(u.grenzen[&(3 * PPQ)].umbruch, 2);
+        assert_eq!(stueck(&u.text()).text(), u.text());
+        let mut f = Stueck::neu();
+        assert!(f.lesen("break c4/4").unwrap_err().contains("Anfang"));
+        let mut f = Stueck::neu();
+        assert!(f.lesen("c4/8 break").unwrap_err().contains("Takt 1"));
+
+        // Angaben in Anfuehrungszeichen: Leerzeichen, % und maskierte Zeichen
+        let a = stueck("title=\"Alle % meine\" composer=\"Sag \\\"Hallo\\\" \\\\ du\" c4/4 % Kommentar\nsubtitle=\"Kinderlied\"");
+        assert_eq!(a.angaben[0], "Alle % meine");
+        assert_eq!(a.angaben[1], "Kinderlied");
+        assert_eq!(a.angaben[2], "Sag \"Hallo\" \\ du");
+        let b = stueck(&a.text());
+        assert_eq!(b.angaben, a.angaben);
+        assert_eq!(b.text(), a.text());
+        let mut f = Stueck::neu();
+        assert!(f.lesen("title=Alle").unwrap_err().contains("Anfuehrungszeichen"));
+
         let s = stueck("time=6/8 key=Eb clef=bass tempo=72.5 !p c3/8. d/16 e/8 f/4.~ | f/2. | eb3/4 R | <c3 e g~>/4. <g3 c4>/4. |");
         let t = s.text();
         assert!(t.starts_with("time=6/8 key=Eb clef=bass tempo=72.5\n"), "{}", t);

@@ -77,6 +77,7 @@ nach der Fensterhöhe (800 Punkte = 100 %), bis man selbst zoomt.
 | Dauer und Korrektur | `1`–`5` = Ganze bis Sechzehntel, `.` punktiert; Pfeil links/rechts bewegt die Marke, Pfeil hoch/runter verschiebt die Note vor der Marke um einen Halbton (mit Strg um eine Oktave), die Rücktaste nimmt sie weg |
 | Klaviatur | Ein Klick setzt den Ton an der Marke; drei Oktaven ab C4 (Bassschlüssel: ab C2), beim Abspielen leuchten die klingenden Tasten in der Farbe ihrer Spur |
 | Zoom | Strg+Plus/Minus, Strg+0, Strg+Mausrad, Menü `Ansicht` |
+| Gesetzt anzeigen | Strg+G oder Menü `Ansicht` (nur mit dem Modul `score`, siehe unten) |
 
 **Abspielen** läuft auf einer Audio-Uhr (`AUDIO_CLOCK_NEW` +
 `AUDIO_PLAY_AT`, eine Sechzehntel je Tick): alle Noten werden beim Start
@@ -104,6 +105,26 @@ Das Notenblatt liest und schreibt dasselbe JSON wie die frühere Qt-Fassung
 Das Laden ist nachsichtig: fehlende Felder bekommen Vorgaben (120 BPM,
 Violinschlüssel, Flügel, „Stimme n“). Ein Beispiel ist
 `examples/notenblatt_demo.json`.
+
+## Gesetzt anzeigen
+
+Das Blatt zeichnet die Noten auf einer Zeitachse wie ein Sequenzer. **Ansicht →
+Gesetzt anzeigen** (Strg+G) öffnet daneben ein zweites Fenster
+([`examples/notensatz/gesetzt.dh`](../examples/notensatz/gesetzt.dh), ein
+eigener Prozess über `WINDOW_OPEN`), das dasselbe Stück setzt wie gedruckt:
+das Modul `score` macht mit `SCORE_FROM_NOTES` Takte, Notenwerte, Balken,
+Pausen und Haltebögen über Taktstriche daraus, je Spur mit Noten ein System
+in ihrem Schlüssel (höchstens vier), die Tonart erkannt. Nach jeder Änderung
+schickt das Notenblatt das Stück als eine Zeile JSON hinüber, das Fenster
+setzt neu und meldet „Gesetzt: 5 Takte, 2 Systeme.“ in die Statuszeile.
+Noch einmal Strg+G oder das Kreuz des Fensters schließt es.
+
+Das Notenblatt selbst kommt ohne das Modul aus. Es fragt beim Start
+`MODULE_AVAILABLE("score")` vom Ordner des Fensters aus; fehlt das Modul,
+ist der Eintrag gesperrt und sagt, was fehlt. Holen: im Ordner
+`examples/notensatz` `dhrt paket hole` (siehe [eigene-module.md](eigene-module.md#das-modul-score)).
+Allein gestartet liest das Fenster eine Stückdatei:
+`dhrt run examples/notensatz/gesetzt.dh -- stueck.json`.
 
 ## In den Tracker übernehmen
 
@@ -141,7 +162,10 @@ hat; zwei weitere Fälle prüfen den Warnkasten (Abbrechen schreibt nichts,
 „Trotzdem öffnen“ schreibt das Gitter), drei die Rückfrage bei Neu
 (ESC behält die Noten, Verwerfen leert das Blatt, ohne Änderung keine
 Frage). Stück und Tracker-Projekt liest
-dabei ein Drachenhauch-Programm mit dem `json`-Modul.
+dabei ein Drachenhauch-Programm mit dem `json`-Modul. Das Fenster „gesetzt“
+prüft `tests/pruef/werkzeugkette/modul_score.dhtest` mit frisch gebautem
+Modul: es öffnet sich, setzt das Demo-Stück, setzt nach einer neuen Note
+neu und schließt sich; ohne das Modul ist der Eintrag gesperrt.
 
 ## Grenzen
 

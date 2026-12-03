@@ -41,15 +41,30 @@ const AUF_BREITE: f64 = 1.3;
 const ZU_BREITE: f64 = 0.8;
 /// Schriftgröße der Wörter (D.C. al Fine …) in Linienabständen.
 const WORT: f64 = 1.5;
+/// Schriftgröße des Liedtexts, Abstand seiner Zeilen (Strophen).
+const LIED: f64 = 1.6;
+const LIED_ZEILE: f64 = 2.1;
+/// So breit nimmt der Satz eine Silbe an (je Zeichen, mal Schriftgröße) --
+/// die wahre Breite kennt nur das Programm.
+const LIED_ZEICHEN: f64 = 0.58;
+
+/// Die angenommene Breite einer Silbe.
+fn silben_breite(t: &str) -> f64 { LIED * LIED_ZEICHEN * t.chars().count() as f64 }
+
+/// Schriftgrößen von Titel, Untertitel und Namen (Komponist, Dichter).
+const TITEL: f64 = 3.0;
+const UNTERTITEL: f64 = 2.0;
+const NAME: f64 = 1.5;
 /// Ein Schlüsselwechsel ist so viel kleiner als der Schlüssel am Zeilenanfang.
 const KLEIN: f64 = 0.75;
 
 /// Was der Satz liefert -- die Felder gehen so, wie sie sind, ans Programm.
 #[derive(Default)]
 pub struct Satz {
-    /// Zeichen, Code, x, y, Größe, Schrift (0 Noten, 1 Text, 2 ein Wort
-    /// aus `woerter`: Code = seine Nummer, (x, y) = rechtes Ende seiner
-    /// Grundlinie, Größe = Schriftgröße).
+    /// Zeichen, Code, x, y, Größe, Schrift (0 Noten, 1 Text, 2 bis 5 ein
+    /// Wort aus `woerter`: Code = seine Nummer, (x, y) auf seiner
+    /// Grundlinie das rechte Ende (2), die Mitte (3) oder der Anfang (4);
+    /// 5 eine Silbe des Liedtexts, mittig; Größe = Schriftgröße).
     pub glyphen: Vec<[f64; 5]>,
     /// Die Wörter (D.C. al Fine, To Coda …), auf die Schrift 2 zeigt.
     pub woerter: Vec<String>,
@@ -58,6 +73,8 @@ pub struct Satz {
     /// Dreiecke.
     pub dreiecke: Vec<[f64; 6]>,
     pub hoehe: f64,
+    /// Zahl der Seiten (1 ohne Seitenhöhe).
+    pub seiten: usize,
     /// Je Spalte: Schlag von, bis, x von, bis, oben, unten.
     pub spalten: Vec<[f64; 6]>,
     /// Je gezeichnetem Teil: Nummer des Elements, x0, y0, x1, y1.
@@ -189,6 +206,8 @@ pub(crate) struct Teil {
     pub legato_zu: u8,
     /// Vorschlagsnoten davor (am ersten Teil eines Elements).
     pub vorschlaege: Vec<TVorschlag>,
+    /// Silben des Liedtexts (nur am ersten Teil eines Elements).
+    pub silben: Vec<(u8, crate::modell::Silbe)>,
     // ---- vom Satz
     /// Im Takt erklingen mehrere Stimmen: Hälse nach der Stimme.
     mehr: bool,
@@ -216,7 +235,7 @@ impl Teil {
     fn neu(start: i64, dauer: i64, wert: i64, punkte: u8, koepfe: Vec<TKopf>, e: &Element, stimme: usize, ganztakt: bool) -> Teil {
         Teil { start, dauer, wert, punkte, koepfe, staerke: None, ganztakt, stimme, system: stimme / MAX_STIMMEN, takt: 0,
                im_takt: 0, tuole: e.tuole, unsichtbar: e.unsichtbar, naechster: None, element: None, artikel: 0,
-               legato_auf: 0, legato_zu: 0, vorschlaege: vec![], mehr: false, hals_oben: false, gruppe: None, x: 0.0, verschub: 0.0,
+               legato_auf: 0, legato_zu: 0, vorschlaege: vec![], silben: vec![], mehr: false, hals_oben: false, gruppe: None, x: 0.0, verschub: 0.0,
                pause_dy: 0.0, zeile: 0, hals_ende: 0.0, vz_breiten: vec![], kreuz: false }
     }
     pub fn pause(&self) -> bool { self.koepfe.is_empty() }
@@ -330,6 +349,7 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
                 t.system = sys;
                 if erstes {
                     t.staerke = e.staerke;
+                    t.silben = e.silben.clone();
                     t.artikel = e.artikel;
                     t.legato_auf = e.legato_auf;
                     let unten = st.schluessel_an(sys, t.start).unten();
@@ -621,8 +641,11 @@ impl Ausgabe {
     }
     /// Ein Wort, rechtsbündig bis `x`, Grundlinie bei `y`, Schriftgröße
     /// `groesse` (seine Breite kennt nur das Programm).
-    fn wort(&mut self, text: &str, x: f64, y: f64, groesse: f64) {
-        self.g.push([self.w.len() as f64, x, y, groesse, 2.0]);
+    fn wort(&mut self, text: &str, x: f64, y: f64, groesse: f64) { self.wort_an(text, x, y, groesse, 2.0); }
+    /// Ein Wort, `x` ist sein rechtes Ende (2), seine Mitte (3) oder sein
+    /// Anfang (4).
+    fn wort_an(&mut self, text: &str, x: f64, y: f64, groesse: f64, schrift: f64) {
+        self.g.push([self.w.len() as f64, x, y, groesse, schrift]);
         self.w.push(text.to_string());
         self.y(y - 0.75 * groesse);
         self.y(y + 0.25 * groesse);
@@ -659,7 +682,7 @@ impl Ausgabe {
     /// Eine andere Ausgabe um (dx, dy) verschoben hinzunehmen.
     fn dazu(&mut self, a: &Ausgabe, dx: f64, dy: f64) {
         let n = self.w.len() as f64;
-        for g in &a.g { self.g.push([if g[4] == 2.0 { g[0] + n } else { g[0] }, g[1] + dx, g[2] + dy, g[3], g[4]]); }
+        for g in &a.g { self.g.push([if g[4] >= 2.0 { g[0] + n } else { g[0] }, g[1] + dx, g[2] + dy, g[3], g[4]]); }
         self.w.extend(a.w.iter().cloned());
         for l in &a.l { self.l.push([l[0] + dx, l[1] + dy, l[2] + dx, l[3] + dy, l[4]]); }
         for d in &a.d { self.d.push([d[0] + dx, d[1] + dy, d[2] + dx, d[3] + dy, d[4] + dx, d[5] + dy]); }
@@ -923,7 +946,12 @@ fn hals_ende(t: &Teil) -> f64 {
 }
 
 /// (4)+(5) Das ganze Stück auf Zeilen der Breite `breite`.
-pub fn setzen(st: &Stueck, breite: f64) -> Satz {
+#[cfg(test)]
+pub fn setzen(st: &Stueck, breite: f64) -> Satz { setzen_seiten(st, breite, 0.0) }
+
+/// Der Satz auf Seiten der Höhe `seite` (0: eine endlose Seite): Seite p
+/// reicht von y = p · seite bis (p + 1) · seite, keine Zeile über die Grenze.
+pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
     let mut teile = teile(st);
     vorzeichen(st, &mut teile);
     mehrstimmig(&mut teile);
@@ -984,6 +1012,40 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
                           doppelt: ge.doppelt, x0: 0.0, x_auf: 0.0, x_ende: 0.0, schl_ende: 0.0, x_schl: 0.0 });
     }
 
+    // Liedtext: eine Spalte macht Platz für die Hälfte ihrer Silben rechts
+    // und die Hälfte der Silben der nächsten Spalte links (je Zeile des
+    // Texts, eine getrennte Silbe noch für den Strich); über den Taktstrich
+    // zählt, was zwischen den Spalten schon liegt.
+    let platz = |k: usize| -> Vec<((usize, u8), f64, f64)> {
+        teile[k].silben.iter().filter(|(_, s)| !s.melisma()).map(|(n, s)| {
+            let h = silben_breite(&s.text) / 2.0 + 0.25;
+            ((teile[k].stimme, *n), h, h + if s.trenn { 0.9 } else { 0.0 })
+        }).collect()
+    };
+    let spalten_platz: Vec<Vec<Vec<((usize, u8), f64, f64)>>> = takte.iter()
+        .map(|t| t.spalten.iter().map(|s| s.teile.iter().flat_map(|&k| platz(k)).collect()).collect()).collect();
+    for m in 0..takte.len() {
+        for j in 0..takte[m].spalten.len() {
+            let (naechste, abzug) = if j + 1 < takte[m].spalten.len() { (spalten_platz[m].get(j + 1), 0.0) }
+                else { (spalten_platz.get(m + 1).and_then(|t| t.first()), RAND + 0.3) };
+            let mut braucht: f64 = 0.0;
+            for &(reihe, _, rechts) in &spalten_platz[m][j] {
+                let links = naechste.and_then(|n| n.iter().filter(|p| p.0 == reihe).map(|p| p.1).reduce(f64::max)).unwrap_or(0.0);
+                braucht = braucht.max(rechts + links - abzug);
+            }
+            for &(reihe, links, _) in naechste.map(|n| n.as_slice()).unwrap_or(&[]) {
+                if !spalten_platz[m][j].iter().any(|p| p.0 == reihe) { braucht = braucht.max(links - abzug); }
+            }
+            let t = &mut takte[m];
+            let s = &mut t.spalten[j];
+            if braucht > s.dehnbar {
+                t.dehnbar += braucht - s.dehnbar;
+                s.dehnbar = braucht;
+            }
+            s.mindest = s.mindest.max(braucht);
+        }
+    }
+
     // Schlüsselwechsel, verkleinert: an einer Taktgrenze vor dem Taktstrich
     // (am Zeilenende zeigt er an, was die nächste Zeile bringt), mitten im
     // Takt vor der Spalte, in der er gilt. (System, Takt, Spalte, Schlüssel)
@@ -1023,6 +1085,7 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
         let mut w = kopf_breite(a);
         let mut b = a;
         while b < takte.len() {
+            if b > a && grenze(takte[b].start).umbruch > 0 { break; }
             let tw = takte[b].fest + takte[b].dehnbar + if b > a { takte[b].wechsel } else { 0.0 };
             if b > a && w + tw + warnung(b + 1) > breite { break; }
             w += tw;
@@ -1182,6 +1245,17 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
         else if st.grenzen.values().any(|g| g.zur_coda) { " al Coda" } else { "" };
     let letzter_takt = takte.len() - 1;
 
+    // Die Zeilen des Liedtexts je System: (Stimme, Strophe), wo Silben stehen.
+    let mut lied_reihen: Vec<Vec<(usize, u8)>> = vec![Vec::new(); systeme];
+    for (v, elemente) in st.stimmen.iter().enumerate() {
+        for n in 0..crate::modell::MAX_STROPHEN {
+            if elemente.iter().any(|e| e.silbe(n).is_some_and(|s| !s.melisma())) && v / MAX_STIMMEN < systeme {
+                lied_reihen[v / MAX_STIMMEN].push((v, n));
+            }
+        }
+    }
+    lied_reihen.iter_mut().for_each(|r| r.sort_by_key(|&(v, n)| (n, v)));
+
     // Ausgabe je Zeile: jedes System für sich, dann untereinander.
     let mut zeilen_aus: Vec<(Ausgabe, f64)> = Vec::new(); // (Zeile, Unterkante der letzten Linie)
     for (z, r) in zeilen.iter().enumerate() {
@@ -1289,6 +1363,14 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
                     a.glyphe(g, x + g.links / S, y_dyn, gl::BEZUG_DYNAMIK);
                     x += g.v();
                 }
+            }
+            // Liedtext unter allem anderen, je Stimme und Strophe eine Zeile.
+            let y_lied = (a.unten + 0.5 + 0.75 * LIED).max(4.0 + 1.2 + 0.75 * LIED);
+            for (ri, &(v, n)) in lied_reihen[s].iter().enumerate() {
+                let mut folge: Vec<usize> = (0..teile.len())
+                    .filter(|&k| teile[k].stimme == v && teile[k].zeile == z && teile[k].sichtbar()).collect();
+                folge.sort_by_key(|&k| teile[k].start);
+                lied_zeichnen(&mut a, &teile, &folge, n, y_lied + ri as f64 * LIED_ZEILE, strich_x);
             }
             sys_aus.push(a);
         }
@@ -1427,15 +1509,38 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
         zeilen_aus.push((a, unten_linie));
     }
 
-    // Zeilen untereinander, alles um die Klammer nach rechts.
+    // Zeilen untereinander, alles um die Klammer nach rechts; darüber der
+    // Kopf mit Titel und Namen.
     let mut satz = Satz::default();
     let mut versatz = Vec::new();
     let mut y = 0.0;
+    let mut kopf_unten = None;
+    if let Some(k) = titel_zeichnen(st, breite + dx) {
+        let mut alles = Ausgabe::default();
+        alles.dazu(&k, 0.0, -k.oben);
+        satz.woerter = alles.w;
+        satz.glyphen.extend(alles.g);
+        kopf_unten = Some(k.unten - k.oben);
+        satz.hoehe = k.unten - k.oben;
+    }
+    let mut seite_nr = 0usize;
+    let mut erste_auf_seite = true;
     for (z, (a, _)) in zeilen_aus.iter().enumerate() {
-        y = if z == 0 { -a.oben } else {
+        y = if z == 0 { kopf_unten.map(|k| k + 2.0).unwrap_or(0.0) - a.oben } else {
             let (v, v_linie) = &zeilen_aus[z - 1];
             y + (v.unten - a.oben + 1.5).max(v_linie + ZEILEN_ABSTAND - 4.0)
         };
+        // Passt die Zeile nicht mehr auf die Seite (oder verlangt der Text
+        // eine neue), beginnt sie die nächste -- außer sie ist schon die
+        // erste ihrer Seite (dann ragt eine zu hohe Zeile eben hinaus).
+        if seite > 0.0 && z > 0 {
+            let neu = grenze(takte[zeilen[z].start].start).umbruch == 2;
+            if neu || (!erste_auf_seite && y + a.unten > (seite_nr + 1) as f64 * seite) {
+                seite_nr += 1;
+                y = seite_nr as f64 * seite - a.oben;
+            }
+        }
+        erste_auf_seite = false;
         versatz.push(y);
         let mut alles = Ausgabe { w: std::mem::take(&mut satz.woerter), ..Default::default() };
         alles.dazu(a, dx, y);
@@ -1458,7 +1563,72 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz {
         };
         satz.spalten.push([start as f64 / b, bis as f64 / b, x + dx, x_bis + dx, versatz[z] - 1.0, versatz[z] + zeilen_aus[z].1 + 1.0]);
     }
+    satz.seiten = seite_nr + 1;
     satz
+}
+
+/// Eine Zeile Liedtext (Strophe `n`) unter den Teilen `folge` einer Stimme
+/// in einer Zeile: jede Silbe mittig unter ihrem Kopf, Trennstriche
+/// zwischen den Silben eines Worts (am Zeilenende hinter der Silbe), eine
+/// Linie unter weiteren Tönen der letzten Silbe eines Worts (Melisma).
+fn lied_zeichnen(a: &mut Ausgabe, teile: &[Teil], folge: &[usize], n: u8, y: f64, zeilen_ende: f64) {
+    let silbe = |k: usize| teile[k].silben.iter().find(|s| s.0 == n).map(|s| &s.1);
+    let mitte = |k: usize| teile[k].x + teile[k].kopf().b() / 2.0;
+    let strich = |a: &mut Ausgabe, x0: f64, x1: f64| {
+        if x1 - x0 < 0.3 { return; }
+        let l = ((x1 - x0) * 0.6).min(0.7);
+        let m = (x0 + x1) / 2.0;
+        a.linie(m - l / 2.0, y - 0.4, m + l / 2.0, y - 0.4, 0.12);
+    };
+    for (i, &k) in folge.iter().enumerate() {
+        let Some(s) = silbe(k).filter(|s| !s.melisma()) else { continue };
+        let cx = mitte(k);
+        let rechts = cx + silben_breite(&s.text) / 2.0;
+        a.wort_an(&s.text, cx, y, LIED, 5.0);
+        if s.trenn {
+            let naechste = folge[i + 1..].iter().find_map(|&j| silbe(j).filter(|t| !t.melisma()).map(|t| mitte(j) - silben_breite(&t.text) / 2.0));
+            match naechste {
+                Some(x) => strich(a, rechts, x),
+                None => strich(a, rechts, (rechts + 1.4).min(zeilen_ende)),
+            }
+            continue;
+        }
+        // Melisma: weitere Töne mit `_`, gebundene Fortsetzungen dazwischen
+        let mut ende = None;
+        for &j in &folge[i + 1..] {
+            let t = &teile[j];
+            if t.pause() { break; }
+            if silbe(j).is_some_and(|t| t.melisma()) { ende = Some(t.rechts()); continue; }
+            if t.silben.iter().all(|s| s.0 != n) && t.koepfe.iter().all(|k| k.fortsetzung) { continue; }
+            break;
+        }
+        if let Some(e) = ende {
+            if e > rechts + 0.4 { a.linie(rechts + 0.15, y + 0.1, e, y + 0.1, 0.1); }
+        }
+    }
+}
+
+/// Titel und Untertitel mittig, darunter links der Dichter und rechts der
+/// Komponist; `None` ohne Angaben.
+fn titel_zeichnen(st: &Stueck, breite: f64) -> Option<Ausgabe> {
+    let [titel, unter, komponist, dichter] = &st.angaben;
+    if st.angaben.iter().all(|a| a.is_empty()) { return None; }
+    let mut a = Ausgabe::default();
+    let mut y = 0.0;
+    for (t, g) in [(titel, TITEL), (unter, UNTERTITEL)] {
+        if t.is_empty() { continue; }
+        if y > 0.0 { y += 0.5; }
+        y += 0.75 * g;
+        a.wort_an(t, breite / 2.0, y, g, 3.0);
+        y += 0.25 * g;
+    }
+    if !komponist.is_empty() || !dichter.is_empty() {
+        if y > 0.0 { y += 0.8; }
+        y += 0.75 * NAME;
+        if !dichter.is_empty() { a.wort_an(dichter, 0.0, y, NAME, 4.0); }
+        if !komponist.is_empty() { a.wort_an(komponist, breite, y, NAME, 2.0); }
+    }
+    Some(a)
 }
 
 /// Die geschweifte Klammer vor zwei Systemen, rechte Kante bei `x`, von
@@ -1809,6 +1979,106 @@ mod tests {
 
     fn codes(s: &Satz, code: u32) -> usize {
         s.glyphen.iter().filter(|g| g[0] as u32 == code && g[4] == 0.0).count()
+    }
+
+    #[test]
+    fn liedtext_unter_den_koepfen() {
+        let st = stueck("lyrics=\"Kurz Lang-ge-zo-gen-heit Ah _ _\" c4/8 d e f g/4 a | b4/4 c5 d5/2 |");
+        let s = setzen(&st, 80.0);
+        let silben: Vec<[f64; 5]> = s.glyphen.iter().filter(|g| g[4] == 5.0).copied().collect();
+        let texte: Vec<&str> = silben.iter().map(|g| s.woerter[g[0] as usize].as_str()).collect();
+        assert_eq!(texte, vec!["Kurz", "Lang", "ge", "zo", "gen", "heit", "Ah"]);
+        // mittig unter den Koepfen (Kopf von x bis x + Breite), alle auf einer Grundlinie unter dem System
+        let koepfe: Vec<f64> = s.treffer.iter().map(|t| (t.1[0] + t.1[2]) / 2.0).collect();
+        for (i, g) in silben.iter().enumerate() {
+            assert!((g[1] - koepfe[i]).abs() < 0.3, "Silbe {} bei {} statt {}", texte[i], g[1], koepfe[i]);
+            assert_eq!(g[2], silben[0][2]);
+            assert!(g[2] > 6.0);
+        }
+        // die Silben stossen nicht aneinander
+        for w in silben.windows(2) {
+            let breite = |g: &[f64; 5]| silben_breite(&s.woerter[g[0] as usize]);
+            assert!(w[1][1] - w[0][1] >= (breite(&w[0]) + breite(&w[1])) / 2.0, "{:?}", w);
+        }
+        // vier Trennstriche (Lang-ge-zo-gen-heit) und eine Linie unter dem Melisma bis zur ganzen Note
+        let y = silben[0][2];
+        let striche = s.linien.iter().filter(|l| (l[1] - (y - 0.4)).abs() < 1e-9).count();
+        assert_eq!(striche, 4);
+        let melisma: Vec<&[f64; 5]> = s.linien.iter().filter(|l| (l[1] - (y + 0.1)).abs() < 1e-9).collect();
+        assert_eq!(melisma.len(), 1);
+        assert!(melisma[0][2] > koepfe[7]);
+        // ohne Text ist der Takt schmaler
+        let ohne = setzen(&stueck("c4/8 d e f g/4 a | b4/4 c5 d5/2 |"), 80.0);
+        let x_takt2 = |s: &Satz| s.treffer[6].1[0];
+        assert!(x_takt2(&s) > x_takt2(&ohne) + 2.0);
+    }
+
+    /// Die y der obersten Linie je Zeile (ein System: je fünf Linien).
+    fn zeilen_oben(s: &Satz, _breite: f64) -> Vec<f64> {
+        let mut y: Vec<f64> = s.linien.iter().filter(|l| l[1] == l[3] && l[2] - l[0] > 8.0).map(|l| l[1]).collect();
+        y.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        y.dedup_by(|a, b| (*a - *b).abs() < 5.0);
+        y
+    }
+
+    #[test]
+    fn seiten_ohne_zeile_ueber_die_grenze() {
+        let text = "title=\"Lang\" ".to_string() + &"c4/4 d e f | g a b c5 | ".repeat(12);
+        let st = stueck(&text);
+        let eine = setzen(&st, 40.0);
+        assert_eq!(eine.seiten, 1);
+        let z = zeilen_oben(&eine, 40.0).len();
+        assert!(z >= 6, "{} Zeilen", z);
+        let seite = 40.0;
+        let s = setzen_seiten(&st, 40.0, seite);
+        assert!(s.seiten >= 2);
+        assert_eq!(zeilen_oben(&s, 40.0).len(), z);
+        // jede Zeile ganz auf einer Seite: alle Linien, Zeichen und Dreiecke
+        // einer Zeile auf derselben Seite wie ihre oberste Linie
+        let seite_von = |y: f64| (y / seite).floor() as i64;
+        let oben = zeilen_oben(&s, 40.0);
+        for l in &s.linien {
+            let z = oben.iter().rposition(|&o| o <= l[1] + 3.0).unwrap_or(0);
+            assert_eq!(seite_von(l[1]), seite_von(oben[z]), "Linie {:?}", l);
+        }
+        // die letzte Seite ist die der letzten Zeile
+        assert_eq!(seite_von(*oben.last().unwrap()) + 1, s.seiten as i64);
+        // ohne Seitenhoehe dieselben Zeilen dichter
+        assert!(s.hoehe > eine.hoehe);
+    }
+
+    #[test]
+    fn umbruch_von_hand() {
+        let st = stueck("c4/4 d e f | g a b c5 | c5 b4 a g break | f e d c | c d e f pagebreak | g a b c5 |");
+        let s = setzen(&st, 200.0);
+        // breit genug fuer alles, aber zwei Umbrueche: drei Zeilen
+        assert_eq!(zeilen_oben(&s, 200.0).len(), 3);
+        assert_eq!(s.seiten, 1);
+        let p = setzen_seiten(&st, 200.0, 100.0);
+        let oben = zeilen_oben(&p, 200.0);
+        assert_eq!(p.seiten, 2);
+        assert!(oben[1] < 100.0 && oben[2] >= 100.0, "{:?}", oben);
+    }
+
+    #[test]
+    fn titel_ueber_dem_stueck() {
+        let ohne = setzen(&stueck("c4/1"), 40.0);
+        let mit = setzen(&stueck("title=\"Lied\" subtitle=\"fuer zwei\" composer=\"K. Ponist\" lyricist=\"D. Ichter\" c4/1"), 40.0);
+        let wort = |s: &Satz, t: &str| -> [f64; 5] {
+            let i = s.woerter.iter().position(|w| w == t).unwrap();
+            *s.glyphen.iter().find(|g| g[4] >= 2.0 && g[0] as usize == i).unwrap()
+        };
+        // mittig, mittig, rechts, links -- untereinander
+        let (l, u, k, d) = (wort(&mit, "Lied"), wort(&mit, "fuer zwei"), wort(&mit, "K. Ponist"), wort(&mit, "D. Ichter"));
+        assert_eq!((l[1], l[4]), (20.0, 3.0));
+        assert_eq!((u[1], u[4]), (20.0, 3.0));
+        assert_eq!((k[1], k[4]), (40.0, 2.0));
+        assert_eq!((d[1], d[4]), (0.0, 4.0));
+        assert!(l[2] < u[2] && u[2] < k[2] && k[2] == d[2]);
+        // die erste Zeile rueckt darunter
+        let oberste = |s: &Satz| s.linien.iter().map(|l| l[1]).fold(f64::MAX, f64::min);
+        assert!(oberste(&mit) > k[2] + 1.5);
+        assert!((mit.hoehe - ohne.hoehe - (oberste(&mit) - oberste(&ohne))).abs() < 1e-9);
     }
 
     fn gesetzt(t: &str) -> Vec<Teil> {

@@ -259,6 +259,12 @@ directly in it. This way a package brings the libraries for every system;
 A folder of the same name next to the program (the Cargo project
 `counter/`) does not get in the way: `IMPORT` only takes files.
 
+`MODULE_AVAILABLE("counter")` says TRUE if the module is loaded or
+`IMPORT` would find it in these places from the program's folder --
+without loading it. This way a program that does without the module asks
+before it starts another one that imports it (`WINDOW_OPEN`; 199 and its
+“typeset” window).
+
 `dhrt --check`, the language server and the IDE load the module at the
 IMPORT in the same way. `dhrt --export` puts the library next to the exe,
 and a `.dhc` names its modules and loads them before the run (next to the
@@ -453,7 +459,11 @@ the built-in music font, lines and triangles (`SCORE_GLYPHS`,
 plus the events to play (`SCORE_EVENTS`);
 `SCORE_SAVE` writes MusicXML for MuseScore and other programs. An editor
 asks which note is at a point of the layout and changes its pitches
-(`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`).
+(`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`). Title,
+composer and lyrics are part of the layout (`SCORE_SET_INFO`,
+`SCORE_ADD_LYRICS`), `SCORE_LAYOUT` breaks onto pages, and
+`SCORE_FROM_NOTES` writes played notes (a `.mid` file, a keyboard) as
+notation: quantized, with triplets, voices, staves, key and spelling.
 The module computes, the program draws and plays -- how is shown by
 [`examples/notensatz/main.dh`](../../examples/notensatz/main.dh). Every
 version from 2026.57 on attaches it to its release as

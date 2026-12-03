@@ -166,11 +166,18 @@ fn nur_optional(modul: &str) -> bool {
 
 /// Ist das Modul in diesem Bau benutzbar? Fuer MODULE_AVAILABLE: ein
 /// eingebautes Modul, dessen Feature (bei den Hardware-Modulen) einkompiliert
-/// ist. Unbekannte Namen: FALSE.
+/// ist. Dazu ein eigenes Modul: geladen, oder eines, das `IMPORT` vom
+/// Arbeitsordner aus fände -- so fragt ein Programm, das ein anderes mit dem
+/// Modul startet (199 sein Fenster „gesetzt“), ohne es selbst zu laden.
+/// Unbekannte Namen: FALSE.
 pub fn modul_verfuegbar(name: &str) -> bool {
     if crate::nachgeladen::ist_modul(name) { return true; }
     let low = name.to_lowercase();
-    is_known_module(&low) && hardware_module_compiled(&low)
+    if is_known_module(&low) { return hardware_module_compiled(&low); }
+    cfg!(feature = "ffi")
+        && !low.is_empty()
+        && low.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        && std::env::current_dir().is_ok_and(|d| crate::nachgeladen::suchorte(&low, &d).iter().any(|p| p.is_file()))
 }
 
 /// Fehlt dieses importierte Modul hier ganz oder zum Teil, so dass der

@@ -260,6 +260,12 @@ direkt darin. So bringt ein Paket die Bibliotheken für alle Systeme mit;
 Ein Ordner gleichen Namens neben dem Programm (das Cargo-Projekt
 `counter/`) stört nicht: `IMPORT` nimmt nur Dateien.
 
+`MODULE_AVAILABLE("counter")` sagt TRUE, wenn das Modul geladen ist oder
+`IMPORT` es vom Ordner des Programms aus an diesen Orten fände -- ohne es
+zu laden. So fragt ein Programm, das selbst ohne das Modul auskommt,
+bevor es ein anderes startet, das es importiert (`WINDOW_OPEN`; 199 und
+sein Fenster „gesetzt“).
+
 `dhrt --check`, der Sprachserver und die IDE laden das Modul beim IMPORT
 genauso. `dhrt --export` legt die Bibliothek neben die Exe, und eine
 `.dhc` nennt ihre Module und lädt sie vor dem Lauf (neben der Laufzeit oder
@@ -457,7 +463,11 @@ in `SCORE_WORDS`), dazu die Ereignisse zum
 Abspielen (`SCORE_EVENTS`); `SCORE_SAVE` schreibt MusicXML für MuseScore
 und andere Programme. Ein Editor fragt, welche Note an einer Stelle des
 Satzes steht, und ändert ihre Töne (`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`,
-`SCORE_NOTE_SET_PITCHES`). Das Modul rechnet, das Programm zeichnet und
+`SCORE_NOTE_SET_PITCHES`). Titel, Komponist und Liedtext stehen im Satz
+(`SCORE_SET_INFO`, `SCORE_ADD_LYRICS`), `SCORE_LAYOUT` bricht auf Seiten
+um, und `SCORE_FROM_NOTES` schreibt gespielte Töne (eine `.mid`-Datei, ein
+Keyboard) als Noten: quantisiert, mit Triolen, Stimmen, Systemen, Tonart
+und Schreibweise. Das Modul rechnet, das Programm zeichnet und
 spielt -- wie, zeigt
 [`examples/notensatz/main.dh`](../examples/notensatz/main.dh). Jede
 Fassung ab 2026.57 hängt es als `drachenhauch-modul-score.zip` an ihr

@@ -11,7 +11,7 @@
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
 //! Attribute, Text und die fünf Entitäten -- keine Namensräume, kein Schema.
 
-use crate::modell::{zahl, Ergebnis, Kopf, Schluessel, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
+use crate::modell::{zahl, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
     MAX_SYSTEME, PPQ, STACCATO, STAERKEN, TENUTO};
 use crate::satz;
 
@@ -188,6 +188,30 @@ pub fn stimmen(text: &str) -> Ergebnis<Vec<String>> {
     }).collect())
 }
 
+/// Text für XML: `&`, `<`, `>` und `"` maskiert.
+fn xml_text(t: &str) -> String {
+    t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// Titel (`<work-title>`, sonst `<movement-title>`), Untertitel (ein
+/// `<credit>` der Art `subtitle`), Komponist und Dichter (`<creator>`).
+fn angaben_lesen(st: &mut Stueck, w: &Knoten) {
+    let titel = w.kind("work").and_then(|k| k.text_von("work-title")).filter(|t| !t.is_empty())
+        .or_else(|| w.text_von("movement-title"));
+    if let Some(t) = titel { st.angaben[0] = t.to_string(); }
+    for c in w.alle("credit") {
+        if c.text_von("credit-type") == Some("subtitle") {
+            if let Some(t) = c.text_von("credit-words") { st.angaben[1] = t.to_string(); }
+        }
+    }
+    if let Some(id) = w.kind("identification") {
+        for c in id.alle("creator") {
+            let i = match c.attr("type") { Some("composer") => 2, Some("lyricist") | Some("poet") => 3, _ => continue };
+            if st.angaben[i].is_empty() { st.angaben[i] = c.text.trim().to_string(); }
+        }
+    }
+}
+
 /// Ein Stück aus MusicXML: der Teil `teil` (ab 0).
 pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
     let w = parsen(text)?;
@@ -200,6 +224,7 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
     if teile.is_empty() { return Err("MusicXML ohne <part>".into()); }
     let part = teile.get(teil).ok_or_else(|| format!("MusicXML hat {} Teile (part), keinen mit der Nummer {}", teile.len(), teil))?;
     let mut st = Stueck::neu();
+    angaben_lesen(&mut st, &w);
     let mut teilung = 1.0f64;
     let alle_stimmen = MAX_STIMMEN * MAX_SYSTEME;
     // Je System die Namen der Stimmen in der Reihenfolge ihres Auftretens.
@@ -210,6 +235,8 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
     // Je Stimme die Nummer des offenen Legatobogens.
     // Je Stimme die offenen Legatobögen (ihre Nummern, der innerste zuletzt).
     let mut legato: Vec<Vec<String>> = vec![Vec::new(); alle_stimmen];
+    // Je Stimme und Strophe: ein Melisma ist offen (<extend> an der Silbe).
+    let mut melisma = vec![[false; MAX_STROPHEN as usize]; alle_stimmen];
     // Je Stimme die Vorschlagsnoten, die auf ihre Note warten.
     let mut gnaden: Vec<Vec<Vorschlag>> = vec![Vec::new(); alle_stimmen];
     let mut takt_anfang = 0i64;
@@ -233,6 +260,11 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
             match el.name.as_str() {
                 "attributes" => attribute(&mut st, el, nr, &mut teilung, takt_anfang, takt_anfang + cursor)?,
                 "backup" => cursor = (cursor - roh(el, teilung)?).max(0),
+                "print" if takt_anfang > 0 => {
+                    let ja = |a: &str| el.attr(a) == Some("yes");
+                    let u = if ja("new-page") { 2 } else if ja("new-system") { 1 } else { 0 };
+                    if u > 0 { st.grenzen.entry(takt_anfang).or_default().umbruch = u; }
+                }
                 "direction" => {
                     richtung(&mut st, el, nr)?;
                     marken_aus(el, &mut am_anfang, &mut am_ende);
@@ -308,8 +340,9 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
                             st.hinzu(vec![k], d);
                             let g = std::mem::take(&mut gnaden[v]);
                             if let Some(e) = st.stimmen[v].last_mut() { e.vorschlaege = g; }
+                            lyric_lesen(&mut st, el, v, &mut melisma[v]);
                         }
-                        None => { st.hinzu(vec![], d); gnaden[v].clear(); }
+                        None => { st.hinzu(vec![], d); gnaden[v].clear(); melisma[v] = [false; MAX_STROPHEN as usize]; }
                     }
                     if let Some(e) = st.stimmen[v].last_mut() { e.kreuz = kreuz; }
                     notationen_lesen(&mut st, el, v, &mut legato);
@@ -423,6 +456,36 @@ fn aufholen(st: &mut Stueck, v: usize, bis: i64) {
 }
 
 /// Artikulation, Fermate und Legatobogen an das letzte Element der Stimme.
+/// Die Silben einer Note (`<lyric>`, Strophe nach `number`, sonst nach der
+/// Reihenfolge). Eine Note ohne Silbe in einem offenen Melisma (die Silbe
+/// davor hatte `<extend>`) gehört dazu; eine Fortsetzung eines Haltebogens
+/// nimmt keine Silbe.
+fn lyric_lesen(st: &mut Stueck, el: &Knoten, v: usize, melisma: &mut [bool; MAX_STROPHEN as usize]) {
+    let n = st.stimmen[v].len();
+    let fortsetzung = n >= 2 && st.stimmen[v][n - 1].fortsetzung_von(Some(&st.stimmen[v][n - 2]));
+    if fortsetzung { return; }
+    let e = st.stimmen[v].last_mut().unwrap();
+    let mut gesehen = [false; MAX_STROPHEN as usize];
+    for (i, l) in el.alle("lyric").enumerate() {
+        let nr = l.attr("number").and_then(|z| z.parse::<usize>().ok()).filter(|z| (1..=MAX_STROPHEN as usize).contains(z)).map(|z| z - 1).unwrap_or(i);
+        if nr >= MAX_STROPHEN as usize || gesehen[nr] { continue; }
+        gesehen[nr] = true;
+        let text: Vec<&str> = l.alle("text").map(|t| t.text.trim()).filter(|t| !t.is_empty()).collect();
+        let weiter = l.alle("extend").any(|x| x.attr("type") != Some("stop"));
+        if text.is_empty() {
+            if weiter || melisma[nr] { e.silben.push((nr as u8, Silbe { text: String::new(), trenn: false })); }
+            continue;
+        }
+        let trenn = matches!(l.text_von("syllabic"), Some("begin") | Some("middle"));
+        e.silben.push((nr as u8, Silbe { text: text.join(" "), trenn }));
+        melisma[nr] = weiter && !trenn;
+    }
+    for nr in 0..MAX_STROPHEN as usize {
+        if !gesehen[nr] && melisma[nr] { e.silben.push((nr as u8, Silbe { text: String::new(), trenn: false })); }
+    }
+    e.silben.sort_by_key(|s| s.0);
+}
+
 fn notationen_lesen(st: &mut Stueck, el: &Knoten, v: usize, legato: &mut [Vec<String>]) {
     let Some(e) = st.stimmen[v].last_mut() else { return };
     for n in el.alle("notations") {
@@ -729,7 +792,10 @@ fn richtung_xml(art: &str, klang: &str) -> String {
 /// `<staff>`, wenn das Stück mehrere Systeme hat.
 /// `legato`: wie viele Bögen der Stimme vor dem Teil offen sind (ihre Nummer
 /// ist ihre Tiefe).
-fn note_schreiben(x: &mut String, t: &satz::Teil, stimme: usize, system: Option<usize>, vorher: Option<&satz::Teil>, nachher: Option<&satz::Teil>, legato: &mut u8) {
+/// `lied`: je Strophe, ob die Silbe davor das Wort fortsetzt.
+#[allow(clippy::too_many_arguments)]
+fn note_schreiben(x: &mut String, t: &satz::Teil, stimme: usize, system: Option<usize>, vorher: Option<&satz::Teil>, nachher: Option<&satz::Teil>, legato: &mut u8,
+                  lied: &mut [bool; MAX_STROPHEN as usize]) {
     let staff = system.map(|s| format!("        <staff>{}</staff>\n", s)).unwrap_or_default();
     if t.unsichtbar {
         x.push_str(&format!("      <forward>\n        <duration>{}</duration>\n        <voice>{}</voice>\n{}      </forward>\n", t.dauer, stimme, staff));
@@ -825,7 +891,28 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, stimme: usize, system: Option<
             x.push_str(hier);
             x.push_str("        </notations>\n");
         }
+        if i == 0 { lyric_schreiben(x, t, nachher, lied); }
         x.push_str("      </note>\n");
+    }
+}
+
+/// Die Silben eines Teils als `<lyric>`: Silbe mit `<syllabic>` (single,
+/// begin, middle, end) und `<extend/>`, wenn ein Melisma folgt; ein Ton des
+/// Melismas nur mit `<extend type="continue"/>`.
+fn lyric_schreiben(x: &mut String, t: &satz::Teil, nachher: Option<&satz::Teil>, lied: &mut [bool; MAX_STROPHEN as usize]) {
+    for (n, s) in &t.silben {
+        let i = *n as usize;
+        x.push_str(&format!("        <lyric number=\"{}\">\n", n + 1));
+        if s.melisma() {
+            x.push_str("          <extend type=\"continue\"/>\n");
+        } else {
+            let silbig = match (lied[i], s.trenn) { (false, false) => "single", (false, true) => "begin", (true, true) => "middle", (true, false) => "end" };
+            lied[i] = s.trenn;
+            x.push_str(&format!("          <syllabic>{}</syllabic>\n          <text>{}</text>\n", silbig, xml_text(&s.text)));
+            let weiter = nachher.and_then(|t| t.silben.iter().find(|m| m.0 == *n)).is_some_and(|m| m.1.melisma());
+            if weiter && !s.trenn { x.push_str("          <extend type=\"start\"/>\n"); }
+        }
+        x.push_str("        </lyric>\n");
     }
 }
 
@@ -856,16 +943,33 @@ pub fn schreiben(st: &Stueck) -> String {
     x.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n");
     x.push_str("<!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\">\n");
     x.push_str("<score-partwise version=\"4.0\">\n");
-    x.push_str("  <identification>\n    <encoding>\n      <software>Drachenhauch score</software>\n    </encoding>\n  </identification>\n");
+    let [titel, unter, komponist, dichter] = &st.angaben;
+    if !titel.is_empty() {
+        x.push_str(&format!("  <work>\n    <work-title>{}</work-title>\n  </work>\n", xml_text(titel)));
+    }
+    x.push_str("  <identification>\n");
+    for (art, wer) in [("composer", komponist), ("lyricist", dichter)] {
+        if !wer.is_empty() { x.push_str(&format!("    <creator type=\"{}\">{}</creator>\n", art, xml_text(wer))); }
+    }
+    x.push_str("    <encoding>\n      <software>Drachenhauch score</software>\n    </encoding>\n  </identification>\n");
+    if !unter.is_empty() {
+        x.push_str(&format!("  <credit page=\"1\">\n    <credit-type>subtitle</credit-type>\n    <credit-words>{}</credit-words>\n  </credit>\n", xml_text(unter)));
+    }
     x.push_str("  <part-list>\n    <score-part id=\"P1\">\n      <part-name>Musik</part-name>\n    </score-part>\n  </part-list>\n");
     x.push_str("  <part id=\"P1\">\n");
     let stimmen = teile.iter().map(|t| t.stimme).max().unwrap_or(0) + 1;
     let mut legato = vec![0u8; stimmen];
+    let mut lied = vec![[false; MAX_STROPHEN as usize]; stimmen];
     let al = if st.grenzen.values().any(|g| g.fine) { " al Fine" }
         else if st.grenzen.values().any(|g| g.zur_coda) { " al Coda" } else { "" };
     for (m, takt) in takte.iter().enumerate() {
         x.push_str(&format!("    <measure number=\"{}\">\n", m + 1));
         let ga = grenze(takt.start);
+        match ga.umbruch {
+            1 => x.push_str("      <print new-system=\"yes\"/>\n"),
+            2 => x.push_str("      <print new-page=\"yes\"/>\n"),
+            _ => {}
+        }
         if ga.auf || ga.volta.is_some() {
             x.push_str("      <barline location=\"left\">\n");
             if let Some(n) = ga.volta { x.push_str(&format!("        <ending number=\"{}\" type=\"start\"/>\n", n)); }
@@ -922,7 +1026,7 @@ pub fn schreiben(st: &Stueck) -> String {
                 let t = &teile[k];
                 let vorher = j.checked_sub(1).map(|i| &teile[im_takt[i]]);
                 let nachher = im_takt.get(j + 1).map(|&i| &teile[i]);
-                note_schreiben(&mut x, t, v + 1, system, vorher, nachher, &mut legato[v]);
+                note_schreiben(&mut x, t, v + 1, system, vorher, nachher, &mut legato[v], &mut lied[v]);
             }
         }
         let ge = grenze(takt.ende());
@@ -981,6 +1085,38 @@ mod tests {
 
     #[test]
     fn rundweg_ueber_musicxml() {
+        // Liedtext: <lyric> mit Silbentrennung, Melisma und zwei Strophen
+        let l = stueck("lyrics=\"Al-le Ent _ chen\" lyrics2=\"Täub-chen <&>\" c4/4 d e f | g/2 a |");
+        let x = schreiben(&l);
+        assert!(x.contains("<syllabic>begin</syllabic>\n          <text>Al</text>"), "{}", x);
+        assert!(x.contains("<text>Ent</text>\n          <extend type=\"start\"/>"), "{}", x);
+        assert!(x.contains("<text>&lt;&amp;&gt;</text>"), "{}", x);
+        let z = lesen(&x, 0).unwrap();
+        assert_eq!(z.stimmen, l.stimmen);
+        // wie andere Programme: <extend/> an der Silbe, die Toene danach ohne <lyric>
+        let fremd = r#"<score-partwise><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type><lyric number="1"><syllabic>single</syllabic><text>Ah</text><extend/></lyric></note>
+<note><pitch><step>D</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type></note>
+<note><rest/><duration>1</duration><voice>1</voice></note>
+<note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type></note>
+</measure></part></score-partwise>"#;
+        let f = lesen(fremd, 0).unwrap();
+        let m: Vec<Option<String>> = f.stimmen[0].iter().map(|e| e.silbe(0).map(|s| s.text.clone())).collect();
+        assert_eq!(m, vec![Some("Ah".into()), Some("".into()), None, None]);
+
+        // Zeilen- und Seitenumbruch als <print>
+        let u = stueck("time=1/4 c4/4 | d break | e pagebreak | f |");
+        let x = schreiben(&u);
+        assert!(x.contains("<print new-system=\"yes\"/>") && x.contains("<print new-page=\"yes\"/>"));
+        assert_eq!(lesen(&x, 0).unwrap().text(), u.text());
+
+        // Titel, Untertitel, Komponist und Dichter gehen mit
+        let t = stueck("title=\"Alle <meine> & Entchen\" subtitle=\"Kinderlied\" composer=\"Volksweise\" lyricist=\"Unbekannt\" c4/1");
+        let x = schreiben(&t);
+        assert!(x.contains("<work-title>Alle &lt;meine&gt; &amp; Entchen</work-title>"));
+        assert!(x.contains("<creator type=\"composer\">Volksweise</creator>"));
+        assert_eq!(lesen(&x, 0).unwrap().angaben, t.angaben);
+
         // Ohne Noten ueber den Taktstrich: derselbe Notentext zurueck.
         let s = stueck("time=3/4 key=Bb clef=bass tempo=84 !p bb2/4 <d3 f3 bb3>/4. c3/8 | <c3~ e g>/2 c3/4 | R | en3/8 r/8 R |");
         let x = schreiben(&s);

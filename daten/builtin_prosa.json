@@ -1897,7 +1897,7 @@
   "MODEL_TEXTURE": "ein Bild als Oberfläche auflegen",
   "MODEL_TEXTURE_NORMAL": "Normal-Map für Oberflächenstruktur (wirkt nur mit MODEL_LIT)",
   "MODEL_WIRES": "als Drahtgitter zeichnen",
-  "MODULE_AVAILABLE": "ist das Modul in dieser Laufzeit dabei? (Hardware-Module fehlen ohne --hardware, in dhrt-mini auch Grafik, Netz und Datenbank). Fehlt nur ein Teil, gilt: sprite, particles, chart und m3d sagen ohne Grafik TRUE (sie rechnen, zeichnen nicht), midi ohne das Feature FALSE (Dateien und Noten gehen trotzdem) -- die Warnung beim IMPORT nennt den fehlenden Teil",
+  "MODULE_AVAILABLE": "ist das Modul in dieser Laufzeit dabei? (Hardware-Module fehlen ohne --hardware, in dhrt-mini auch Grafik, Netz und Datenbank). Fehlt nur ein Teil, gilt: sprite, particles, chart und m3d sagen ohne Grafik TRUE (sie rechnen, zeichnen nicht), midi ohne das Feature FALSE (Dateien und Noten gehen trotzdem) -- die Warnung beim IMPORT nennt den fehlenden Teil. Ein eigenes Modul: TRUE, wenn es geladen …",
   "MODULE_EVENT_COUNT": "wie viele Ereignisse des Moduls warten",
   "MODULE_EVENT_DATA$": "die Daten des zuletzt geholten Ereignisses",
   "MODULE_EVENT_KIND$": "die Art des zuletzt geholten Ereignisses (tick, lost ...)",
