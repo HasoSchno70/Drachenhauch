@@ -1,0 +1,342 @@
+' Nachtmuseum -- das eigene Modul glow (rust/module/glow): ein Dieb
+' schleicht nachts durch ein Museum und sammelt Juwelen. Lampen werfen
+' Schatten an Waenden und Saeulen, zwei Waechter leuchten mit
+' Taschenlampen. Das Modul rechnet das Licht als kleines Bild, das ueber
+' die Szene multipliziert wird, und sagt, wie hell der Dieb gerade steht.
+'
+'   Pfeile / WASD  schleichen
+'   Leertaste      die Lampe daneben loeschen oder anzuenden
+'   V              zeigen, was die Waechter sehen
+'   R              von vorn
+'
+' Das Modul holt `dhrt paket hole` (paket.json neben dieser Datei).
+
+IMPORT "glow"
+IMPORT "imgfx"
+
+CONST KACHEL AS INTEGER = 40
+CONST SPALTEN AS INTEGER = 24
+CONST ZEILEN AS INTEGER = 14
+CONST BREITE AS INTEGER = 960
+CONST HOEHE AS INTEGER = 600
+CONST TEMPO AS FLOAT = 130
+CONST RADIUS AS FLOAT = 9
+' Die Lichtkarte: ein Punkt je 4 Pixel, ringsum einer mehr als die Szene.
+CONST KARTE_W AS INTEGER = 242
+CONST KARTE_H AS INTEGER = 142
+
+' # Wand, o Saeule, L Lampe, J Juwel, P Dieb, A Ausgang
+DIM plan AS ARRAY OF STRING = [
+    "########################",
+    "#.....#.........#......#",
+    "#..L..#....L....#...J..#",
+    "#.....#.........#......#",
+    "#.......o.....o.....L..#",
+    "#.....#.........#......#",
+    "####.###...J....####.###",
+    "#......#........#......#",
+    "#..L......o..o......L..#",
+    "#......#........#......#",
+    "#..J...#....L...#......#",
+    "#......#........#......#",
+    "A..P......o..o......J..#",
+    "########################"]
+
+DIM stein AS INTEGER = RGB(112, 106, 124)
+DIM boden AS INTEGER = RGB(178, 158, 136)
+DIM fuge AS INTEGER = RGB(160, 140, 120)
+DIM schrift AS INTEGER = RGB(230, 226, 214)
+
+CLASS Lampe
+    DIM id AS INTEGER
+    DIM x AS FLOAT
+    DIM y AS FLOAT
+END CLASS
+
+CLASS Waechter
+    ' seine Taschenlampe und sein Blick (eine Lampe mit Staerke 0)
+    DIM licht AS INTEGER
+    DIM blick AS INTEGER
+    DIM x AS FLOAT
+    DIM y AS FLOAT
+    DIM winkel AS FLOAT
+    DIM weg AS ARRAY OF FLOAT
+    DIM ziel AS INTEGER
+END CLASS
+
+CLASS Juwel
+    DIM x AS FLOAT
+    DIM y AS FLOAT
+    DIM da AS BOOLEAN
+END CLASS
+
+DIM g AS GLOW = GLOW_NEW(RGB(34, 38, 66), 24)
+DIM lampen AS ARRAY OF Lampe
+DIM waechter AS ARRAY OF Waechter
+DIM juwelen AS ARRAY OF Juwel
+DIM saeulen AS ARRAY OF FLOAT
+DIM startX AS FLOAT
+DIM startY AS FLOAT
+DIM diebX AS FLOAT
+DIM diebY AS FLOAT
+DIM uhr AS FLOAT = 0
+' 0 = ahnungslos, 1 = erwischt
+DIM verdacht AS FLOAT = 0
+DIM beute AS INTEGER = 0
+' spielt, erwischt, entkommen
+DIM stand AS STRING = "spielt"
+DIM blickZeigen AS BOOLEAN = FALSE
+
+FUNCTION feld(x AS FLOAT, y AS FLOAT) AS STRING
+    DIM s AS INTEGER = INT(x / KACHEL)
+    DIM z AS INTEGER = INT(y / KACHEL)
+    IF s < 0 OR z < 0 OR s >= SPALTEN OR z >= ZEILEN THEN RETURN "#"
+    RETURN MID$(plan[z], s, 1)
+END FUNCTION
+
+FUNCTION frei(x AS FLOAT, y AS FLOAT) AS BOOLEAN
+    IF feld(x - RADIUS, y - RADIUS) = "#" OR feld(x + RADIUS, y - RADIUS) = "#" THEN RETURN FALSE
+    IF feld(x - RADIUS, y + RADIUS) = "#" OR feld(x + RADIUS, y + RADIUS) = "#" THEN RETURN FALSE
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(saeulen) - 1 STEP 2
+        IF (x - saeulen[i]) ^ 2 + (y - saeulen[i + 1]) ^ 2 < (RADIUS + 13) ^ 2 THEN RETURN FALSE
+    NEXT
+    RETURN TRUE
+END FUNCTION
+
+SUB waechterNeu(weg AS ARRAY OF FLOAT)
+    DIM w AS Waechter = NEW Waechter()
+    w.weg = weg
+    w.x = weg[0]
+    w.y = weg[1]
+    w.ziel = 1
+    w.licht = GLOW_LIGHT_ADD(g, w.x, w.y, 260, RGB(255, 246, 214), 1.1, 3)
+    ' Der Blick reicht weiter als das Licht: Wer hell steht, wird auch dort
+    ' gesehen. Staerke 0 leuchtet nicht, GLOW_LIGHT_REACHES fragt trotzdem.
+    w.blick = GLOW_LIGHT_ADD(g, w.x, w.y, 380, intensity: 0)
+    ARRAY_PUSH(waechter, w)
+END SUB
+
+SUB welt()
+    DIM fest AS ARRAY OF INTEGER
+    DIM z AS INTEGER
+    DIM s AS INTEGER
+    FOR z = 0 TO ZEILEN - 1
+        FOR s = 0 TO SPALTEN - 1
+            DIM x AS FLOAT = (s + 0.5) * KACHEL
+            DIM y AS FLOAT = (z + 0.5) * KACHEL
+            ARRAY_PUSH(fest, IIF(MID$(plan[z], s, 1) = "#", 1, 0))
+            SELECT CASE MID$(plan[z], s, 1)
+            CASE "o"
+                GLOW_WALL_ADD_CIRCLE(g, x, y, 13)
+                ARRAY_PUSH(saeulen, x)
+                ARRAY_PUSH(saeulen, y)
+            CASE "L"
+                DIM l AS Lampe = NEW Lampe()
+                l.x = x
+                l.y = y
+                l.id = GLOW_LIGHT_ADD(g, x, y, 190, RGB(255, 178, 96), 1.1, 6)
+                ARRAY_PUSH(lampen, l)
+            CASE "J"
+                DIM j AS Juwel = NEW Juwel()
+                j.x = x
+                j.y = y
+                ARRAY_PUSH(juwelen, j)
+            CASE "P"
+                startX = x
+                startY = y
+            END SELECT
+        NEXT
+    NEXT
+    GLOW_WALL_ADD_TILES(g, fest, SPALTEN, KACHEL, KACHEL)
+    waechterNeu([300.0, 60.0, 620.0, 60.0, 620.0, 220.0, 300.0, 220.0])
+    waechterNeu([860.0, 340.0, 620.0, 340.0, 600.0, 380.0, 340.0, 380.0, 340.0, 460.0, 600.0, 460.0, 600.0, 380.0, 620.0, 340.0])
+END SUB
+
+SUB neuStarten()
+    diebX = startX
+    diebY = startY
+    verdacht = 0
+    beute = 0
+    stand = "spielt"
+    DIM j AS Juwel
+    FOR EACH j IN juwelen
+        j.da = TRUE
+    NEXT
+    DIM l AS Lampe
+    FOR EACH l IN lampen
+        GLOW_LIGHT_SET_ACTIVE(g, l.id, TRUE)
+    NEXT
+    DIM w AS Waechter
+    FOR EACH w IN waechter
+        w.x = w.weg[0]
+        w.y = w.weg[1]
+        w.ziel = 1
+        w.winkel = 0
+    NEXT
+END SUB
+
+SUB waechterSteuern(w AS Waechter, dt AS FLOAT)
+    DIM dx AS FLOAT = w.weg[w.ziel * 2] - w.x
+    DIM dy AS FLOAT = w.weg[w.ziel * 2 + 1] - w.y
+    DIM d AS FLOAT = SQR(dx * dx + dy * dy)
+    ' erst hindrehen, dann gehen
+    DIM dreh AS FLOAT = DEG(ATAN2(dy, dx)) - w.winkel
+    WHILE dreh > 180 : dreh = dreh - 360 : WEND
+    WHILE dreh < -180 : dreh = dreh + 360 : WEND
+    w.winkel = w.winkel + MAX(-120 * dt, MIN(120 * dt, dreh))
+    IF d < 60 * dt THEN
+        w.ziel = (w.ziel + 1) MOD (LEN(w.weg) \ 2)
+    ELSEIF ABS(dreh) < 5 THEN
+        w.x = w.x + dx / d * 60 * dt
+        w.y = w.y + dy / d * 60 * dt
+    END IF
+    GLOW_LIGHT_SET_POS(g, w.licht, w.x, w.y)
+    GLOW_LIGHT_SET_CONE(g, w.licht, w.winkel, 60, 22)
+    GLOW_LIGHT_SET_POS(g, w.blick, w.x, w.y)
+    GLOW_LIGHT_SET_CONE(g, w.blick, w.winkel, 110)
+END SUB
+
+SUB schritt(dt AS FLOAT, gehX AS FLOAT, gehY AS FLOAT)
+    IF stand <> "spielt" THEN EXIT SUB
+    uhr = uhr + dt
+    IF gehX <> 0 AND gehY <> 0 THEN
+        gehX = gehX * 0.707
+        gehY = gehY * 0.707
+    END IF
+    IF frei(diebX + gehX * TEMPO * dt, diebY) THEN diebX = diebX + gehX * TEMPO * dt
+    IF frei(diebX, diebY + gehY * TEMPO * dt) THEN diebY = diebY + gehY * TEMPO * dt
+    ' die Lampen flackern, jede fuer sich
+    DIM l AS Lampe
+    FOR EACH l IN lampen
+        GLOW_LIGHT_SET_INTENSITY(g, l.id, 1.05 + 0.08 * SIN(uhr * 11 + l.x) + 0.05 * SIN(uhr * 23 + l.y))
+    NEXT
+    DIM gesehen AS BOOLEAN = FALSE
+    DIM hell AS FLOAT = GLOW_LEVEL(g, diebX, diebY)
+    DIM w AS Waechter
+    FOR EACH w IN waechter
+        waechterSteuern(w, dt)
+        IF GLOW_LIGHT_REACHES(g, w.licht, diebX, diebY) THEN gesehen = TRUE
+        IF hell > 0.5 AND GLOW_LIGHT_REACHES(g, w.blick, diebX, diebY) THEN gesehen = TRUE
+    NEXT
+    verdacht = MAX(0, MIN(1, verdacht + IIF(gesehen, 1.4, -0.5) * dt))
+    IF verdacht >= 1 THEN stand = "erwischt"
+    DIM j AS Juwel
+    FOR EACH j IN juwelen
+        IF j.da AND (j.x - diebX) ^ 2 + (j.y - diebY) ^ 2 < 400 THEN
+            j.da = FALSE
+            beute = beute + 1
+        END IF
+    NEXT
+    IF beute = LEN(juwelen) AND feld(diebX, diebY) = "A" THEN stand = "entkommen"
+END SUB
+
+SUB lampeSchalten()
+    DIM l AS Lampe
+    FOR EACH l IN lampen
+        IF (l.x - diebX) ^ 2 + (l.y - diebY) ^ 2 < 50 ^ 2 THEN GLOW_LIGHT_SET_ACTIVE(g, l.id, NOT GLOW_LIGHT_ACTIVE(g, l.id))
+    NEXT
+END SUB
+
+' ------------------------------------------------------------ Zeichnen
+
+DIM karte AS IMAGE
+
+SUB szene()
+    CLS(boden)
+    DIM z AS INTEGER
+    DIM s AS INTEGER
+    FOR z = 0 TO ZEILEN - 1
+        LINEW(0, z * KACHEL, BREITE, z * KACHEL, 1, fuge)
+        FOR s = 0 TO SPALTEN - 1
+            IF z = 0 THEN LINEW(s * KACHEL, 0, s * KACHEL, ZEILEN * KACHEL, 1, fuge)
+        NEXT
+    NEXT
+    FOR z = 0 TO ZEILEN - 1
+        FOR s = 0 TO SPALTEN - 1
+            SELECT CASE MID$(plan[z], s, 1)
+            CASE "#"
+                BOX(s * KACHEL, z * KACHEL, s * KACHEL + KACHEL - 1, z * KACHEL + KACHEL - 1, stein)
+            CASE "A"
+                BOX(s * KACHEL, z * KACHEL, s * KACHEL + KACHEL - 1, z * KACHEL + KACHEL - 1, RGB(90, 170, 110))
+            END SELECT
+        NEXT
+    NEXT
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(saeulen) - 1 STEP 2
+        CIRCLE(saeulen[i], saeulen[i + 1], 13, stein)
+        CIRCLE(saeulen[i], saeulen[i + 1], 9, RGB(140, 134, 150))
+    NEXT
+    DIM j AS Juwel
+    FOR EACH j IN juwelen
+        IF j.da THEN POLYGON([INT(j.x), INT(j.y) - 8, INT(j.x) + 8, INT(j.y), INT(j.x), INT(j.y) + 8, INT(j.x) - 8, INT(j.y)], RGB(120, 230, 255))
+    NEXT
+    DIM w AS Waechter
+    FOR EACH w IN waechter
+        CIRCLE(w.x, w.y, 10, RGB(60, 80, 160))
+        CIRCLE(w.x + COS(RAD(w.winkel)) * 6, w.y + SIN(RAD(w.winkel)) * 6, 4, RGB(250, 226, 196))
+    NEXT
+    CIRCLE(diebX, diebY, RADIUS, RGB(60, 52, 60))
+    CIRCLE(diebX, diebY, 5, RGB(200, 70, 70))
+END SUB
+
+SUB zeichnen()
+    szene()
+    ' Das Licht: rechnen, dann ueber die Szene multiplizieren.
+    GLOW_RENDER(g, karte, -4, -4, KARTE_W * 4, KARTE_H * 4)
+    BLEND_MODE("multiply")
+    DRAW_IMAGE(karte, -4, -4, KARTE_W * 4, KARTE_H * 4)
+    BLEND_MODE("normal")
+    DIM l AS Lampe
+    FOR EACH l IN lampen
+        CIRCLE(l.x, l.y, 4, IIF(GLOW_LIGHT_ACTIVE(g, l.id), RGB(255, 236, 190), RGB(60, 56, 60)))
+    NEXT
+    IF blickZeigen THEN
+        DIM w AS Waechter
+        FOR EACH w IN waechter
+            POLYGON(GLOW_LIGHT_POLYGON(g, w.blick), RGBA(255, 80, 80, 50))
+        NEXT
+    END IF
+    BOX(0, ZEILEN * KACHEL, BREITE, HOEHE, RGB(20, 20, 28))
+    TEXT_SET_SIZE(14)
+    TEXT(12, 572, "Juwelen " + STR$(beute) + "/" + STR$(LEN(juwelen)), schrift)
+    TEXT(130, 572, "Licht", schrift)
+    BOX(176, 574, 276, 586, RGB(50, 50, 62))
+    BOX(176, 574, 176 + INT(100 * GLOW_LEVEL(g, diebX, diebY)), 586, RGB(240, 200, 110))
+    TEXT(300, 572, "Verdacht", schrift)
+    BOX(374, 574, 474, 586, RGB(50, 50, 62))
+    BOX(374, 574, 374 + INT(100 * verdacht), 586, RGB(220, 70, 70))
+    TEXT(500, 572, "Leertaste: Lampe   V: Blick der Waechter   R: von vorn", schrift)
+    IF stand <> "spielt" THEN
+        BOX(330, 250, 630, 310, RGBA(0, 0, 0, 200))
+        TEXT_SET_SIZE(20)
+        TEXT(400, 268, IIF(stand = "erwischt", "Erwischt! (R)", "Entkommen! (R)"), schrift)
+    END IF
+END SUB
+
+SUB bedienen(dt AS FLOAT)
+    IF KEY_HIT(KEY_SPACE) THEN lampeSchalten()
+    IF KEY_HIT(KEY_V) THEN blickZeigen = NOT blickZeigen
+    IF KEY_HIT(KEY_R) THEN neuStarten()
+    DIM gehX AS FLOAT = 0
+    DIM gehY AS FLOAT = 0
+    IF KEY_DOWN(KEY_LEFT) OR KEY_DOWN(KEY_A) THEN gehX = gehX - 1
+    IF KEY_DOWN(KEY_RIGHT) OR KEY_DOWN(KEY_D) THEN gehX = gehX + 1
+    IF KEY_DOWN(KEY_UP) OR KEY_DOWN(KEY_W) THEN gehY = gehY - 1
+    IF KEY_DOWN(KEY_DOWN) OR KEY_DOWN(KEY_S) THEN gehY = gehY + 1
+    schritt(dt, gehX, gehY)
+END SUB
+
+SCREEN(BREITE, HOEHE, "Nachtmuseum -- Modul glow")
+karte = IMAGE_NEW(KARTE_W, KARTE_H)
+' weich vergroessern statt in Kaestchen
+IMAGE_MIPMAPS(karte)
+welt()
+neuStarten()
+SETFPS(60)
+
+WHILE NOT QUITREQUESTED()
+    bedienen(MIN(DELTA(), 0.05))
+    zeichnen()
+    FLIP()
+WEND

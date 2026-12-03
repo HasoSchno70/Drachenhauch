@@ -1,0 +1,325 @@
+' Das Modul glow (rust/module/glow): Licht und Schatten in 2D als eigenes
+' Modul, gebaut mit cargo und geladen per IMPORT "glow". Waende (Vieleck,
+' Rechteck, Kreis, Strecke, Kacheln; verschieben, an/aus, weg), Lampen
+' (Farbe, Staerke, Groesse, Kegel), Helligkeit an Punkten und als Feld,
+' Sichtvieleck, Fehler und Grabstein, Englisch, das Beispiel
+' examples/nachtmuseum. Die Rechnung im Einzelnen pruefen die Rust-Tests in
+' src/*.rs. Das Release baut das Modul fuer alle Systeme (release.yml, Job
+' modul_glow).
+--- langsam
+
+=== waende lampen und fragen
+IMPORT "helfer.dh"
+cargoBauen(GLOW_QUELLE, "glow", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "glow"
+DIM g AS GLOW = GLOW_NEW(depth: 10)
+FUNCTION h$(x AS FLOAT, y AS FLOAT) AS STRING
+    RETURN FORMAT$(GLOW_LEVEL(g, x, y), "%.2f")
+END FUNCTION
+' Eine Lampe links, eine Kiste davor: davor hell, dahinter dunkel, die Kiste
+' selbst leuchtet nur vorn mit. Abfall (1 - (d/r)^2)^2, r = 200.
+DIM l AS INTEGER = GLOW_LIGHT_ADD(g, 50, 100, 200, size: 0)
+DIM kiste AS INTEGER = GLOW_WALL_ADD_RECT(g, 100, 80, 40, 40)
+PRINT "nummern "; l; " "; kiste; " zahl "; GLOW_LIGHT_COUNT(g); " "; GLOW_WALL_COUNT(g)
+PRINT "kiste "; h$(50, 100); " "; h$(90, 100); " "; h$(105, 100); " "; h$(115, 100); " "; h$(150, 100); " "; h$(50, 301)
+GLOW_SET_DEPTH(g, 0)
+PRINT "ohne tiefe "; h$(105, 100)
+GLOW_SET_DEPTH(g, 10)
+' Schieben, ausschalten, wegnehmen -- die Stelle ist die linke obere Ecke.
+GLOW_WALL_SET_POS(g, kiste, 100, 180)
+PRINT "verschoben "; h$(150, 100); " "; h$(170, 260)
+GLOW_WALL_SET_POS(g, kiste, 100, 80)
+PRINT "zurueck "; h$(150, 100)
+GLOW_WALL_SET_ACTIVE(g, kiste, FALSE)
+PRINT "aus "; h$(150, 100); " "; GLOW_WALL_ACTIVE(g, kiste)
+GLOW_WALL_REMOVE(g, kiste)
+' Jede andere Form wirft denselben Schatten.
+DIM w AS INTEGER = GLOW_WALL_ADD_CIRCLE(g, 120, 100, 15)
+PRINT "kreis "; w; " "; h$(150, 100); " ";
+GLOW_WALL_REMOVE(g, w)
+w = GLOW_WALL_ADD_LINE(g, 120, 80, 120, 120)
+PRINT "strecke "; h$(150, 100); " "; h$(121, 100); " ";
+GLOW_WALL_REMOVE(g, w)
+w = GLOW_WALL_ADD(g, [110, 80, 130, 100, 110, 120])
+PRINT "vieleck "; h$(150, 100); " ";
+GLOW_WALL_REMOVE(g, w)
+' Kacheln 20 x 20 ab (100, 80): die mittlere Zeile ist fest.
+w = GLOW_WALL_ADD_TILES(g, [0, 0, 0, 1, 1, 1, 0, 0, 0], 3, 20, 20, 100, 70)
+PRINT "kacheln "; h$(170, 100); " "; h$(95, 100); " "; h$(150, 60) > "0.5"
+GLOW_WALL_REMOVE(g, w)
+' Farbe, Staerke und Grundlicht; mehr als voll gibt es nicht, der Farbton
+' bleibt.
+GLOW_SET_AMBIENT(g, RGB(0, 0, 51))
+GLOW_LIGHT_SET_COLOR(g, l, RGB(255, 102, 0))
+PRINT "farbe "; HEX$(GLOW_COLOR(g, 50, 100)); " "; HEX$(GLOW_COLOR(g, 50, 400))
+GLOW_LIGHT_SET_INTENSITY(g, l, 2)
+PRINT "doppelt "; HEX$(GLOW_COLOR(g, 50, 100)); " "; h$(50, 100)
+GLOW_LIGHT_SET_INTENSITY(g, l, 1)
+GLOW_SET_AMBIENT(g, 0)
+GLOW_LIGHT_SET_COLOR(g, l, &HFFFFFF)
+' Reichweite, Lage, aus.
+GLOW_LIGHT_SET_RADIUS(g, l, 50)
+PRINT "reicht "; h$(110, 100); " ";
+GLOW_LIGHT_SET_POS(g, l, 90, 100)
+PRINT h$(110, 100); " ";
+GLOW_LIGHT_SET_ACTIVE(g, l, FALSE)
+PRINT h$(110, 100); " "; GLOW_LIGHT_ACTIVE(g, l); " "; GLOW_LIGHT_REACHES(g, l, 110, 100)
+GLOW_LIGHT_SET_ACTIVE(g, l, TRUE)
+' Ein Kegel nach unten (90 Grad).
+GLOW_LIGHT_SET_CONE(g, l, 90, 60)
+PRINT "kegel "; h$(90, 130) > "0.3"; " "; h$(90, 70); " "; h$(120, 100); " "; GLOW_LIGHT_REACHES(g, l, 90, 130); " "; GLOW_LIGHT_REACHES(g, l, 120, 100)
+GLOW_LIGHT_SET_CONE(g, l, 0, 360)
+PRINT "rundum "; h$(90, 70) > "0.3"
+' Groesse: auf der Schattengrenze kommt die Haelfte an.
+GLOW_LIGHT_SET_POS(g, l, 50, 100)
+GLOW_LIGHT_SET_RADIUS(g, l, 1000)
+w = GLOW_WALL_ADD_LINE(g, 100, 0, 100, 100)
+GLOW_LIGHT_SET_SIZE(g, l, 12)
+PRINT "halbschatten "; GLOW_LEVEL(g, 150, 100) > 0.35 AND GLOW_LEVEL(g, 150, 100) < 0.65; " "; h$(150, 85); " "; h$(150, 115) > "0.9"
+' Eine Lampe ohne Staerke leuchtet nicht, sieht aber.
+DIM blick AS INTEGER = GLOW_LIGHT_ADD(g, 50, 500, 100, intensity: 0)
+GLOW_LIGHT_SET_INTENSITY(g, l, 0)
+PRINT "blick "; h$(80, 500); " "; GLOW_LIGHT_REACHES(g, blick, 80, 500); " "; GLOW_LIGHT_REACHES(g, blick, 200, 500)
+' Das Sichtvieleck in einem Raum von 100 x 80: die Lampe und seine Ecken.
+GLOW_WALL_ADD_RECT(g, 1000, 1000, 100, 80)
+DIM r AS INTEGER = GLOW_LIGHT_ADD(g, 1030, 1030, 500)
+DIM v AS ARRAY OF INTEGER = GLOW_LIGHT_POLYGON(g, r)
+DIM ecken AS INTEGER = 0
+DIM i AS INTEGER
+FOR i = 2 TO LEN(v) - 3 STEP 2
+    IF (v[i] = 1000 OR v[i] = 1100) AND (v[i + 1] = 1000 OR v[i + 1] = 1080) THEN ecken = ecken + 1
+NEXT
+PRINT "vieleck "; v[0]; " "; v[1]; " ecken "; ecken >= 4; " zu "; v[2] = v[LEN(v) - 2] AND v[3] = v[LEN(v) - 1]
+' Das Feld nennt dieselbe Helligkeit wie die Einzelfrage.
+GLOW_LIGHT_SET_SIZE(g, r, 0)
+DIM f AS ARRAY OF FLOAT = GLOW_LEVELS(g, 1000, 1000, 200, 80, 10, 4)
+DIM gut AS BOOLEAN = TRUE
+FOR i = 0 TO 39
+    IF ABS(f[i] - GLOW_LEVEL(g, 1010 + (i MOD 10) * 20, 1010 + (i \ 10) * 20)) > 0.01 THEN gut = FALSE
+NEXT
+PRINT "feld "; LEN(f); " "; gut; " "; FORMAT$(f[11], "%.2f"); " "; FORMAT$(f[19], "%.2f")
+GLOW_LIGHT_REMOVE(g, r)
+PRINT "weg "; GLOW_LIGHT_COUNT(g); " "; h$(1030, 1030)
+' Eine leere Karte ist erlaubt.
+PRINT "leer "; GLOW_WALL_ADD_TILES(g, [FALSE, FALSE], 2, 10, 10) > 0
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GLOW_QUELLE = "{sammlung}/../../../rust/module/glow/Cargo.toml"
+--- erwartet
+0
+nummern 1 1 zahl 1 1
+kiste 1.00 0.92 0.43 0.00 0.00 0.00
+ohne tiefe 0.00
+verschoben 0.56 0.00
+zurueck 0.00
+aus 0.56 FALSE
+kreis 2 0.00 strecke 0.00 0.00 vieleck 0.00 kacheln 0.00 0.90 TRUE
+farbe FF6633 33
+doppelt FF661A 1.00
+reicht 0.00 0.71 0.00 FALSE FALSE
+kegel TRUE 0.00 0.00 TRUE FALSE
+rundum TRUE
+halbschatten TRUE 0.00 TRUE
+blick 0.00 TRUE FALSE
+vieleck 1030 1030 ecken TRUE zu TRUE
+feld 40 TRUE 1.00 0.00
+weg 2 0.00
+leer TRUE
+
+=== fehler und grabstein
+IMPORT "helfer.dh"
+cargoBauen(GLOW_QUELLE, "glow", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "glow"
+DIM g AS GLOW = GLOW_NEW()
+DIM l AS INTEGER = GLOW_LIGHT_ADD(g, 50, 50, 100)
+SUB versuch(nr AS INTEGER)
+    TRY
+        SELECT CASE nr
+        CASE 1
+            PRINT TYPEOF(GLOW_NEW(0, -1))
+        CASE 2
+            GLOW_WALL_ADD(g, [0, 0, 1, 1])
+        CASE 3
+            GLOW_WALL_ADD(g, [0, 0, 1, 1, 2])
+        CASE 4
+            GLOW_WALL_ADD(g, [0, 0, 1, 1, 2, 2])
+        CASE 5
+            GLOW_WALL_ADD(g, ["a", "b"])
+        CASE 6
+            GLOW_WALL_ADD_RECT(g, 10, 10, 0, 5)
+        CASE 7
+            GLOW_WALL_ADD_LINE(g, 10, 10, 10, 10)
+        CASE 8
+            GLOW_WALL_ADD_TILES(g, [1, 0, 1], 2, 10, 10)
+        CASE 9
+            GLOW_WALL_ADD_TILES(g, ["#", "."], 2, 10, 10)
+        CASE 10
+            GLOW_LIGHT_ADD(g, 1, 1, 0)
+        CASE 11
+            GLOW_LIGHT_ADD(g, 1e10, 1, 5)
+        CASE 12
+            GLOW_LIGHT_SET_POS(g, 12, 1, 1)
+        CASE 13
+            GLOW_WALL_REMOVE(g, 99)
+        CASE 14
+            GLOW_LIGHT_SET_INTENSITY(g, l, -1)
+        CASE 15
+            PRINT LEN(GLOW_LEVELS(g, 0, 0, 10, 10, 0, 5))
+        CASE 16
+            PRINT LEN(GLOW_LEVELS(g, 0, 0, 10, 10, 100000, 100000))
+        CASE 17
+            GLOW_LIGHT_REMOVE(g, 12)
+        END SELECT
+        PRINT nr; " kein Fehler"
+    CATCH e
+        PRINT e
+    END TRY
+END SUB
+DIM i AS INTEGER
+FOR i = 1 TO 17
+    versuch(i)
+NEXT
+PRINT GLOW_WALL_COUNT(g); " "; GLOW_LIGHT_COUNT(g); " "; GLOW_LEVEL(g, 50, 50)
+GLOW_FREE(g)
+GLOW_FREE(g)
+TRY
+    PRINT GLOW_LEVEL(g, 1, 1)
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GLOW_QUELLE = "{sammlung}/../../../rust/module/glow/Cargo.toml"
+--- erwartet
+0
+GLOW_NEW: depth muss eine Zahl >= 0 sein, nicht -1
+GLOW_WALL_ADD: ein Vieleck braucht mindestens 3 Punkte, nicht 2
+GLOW_WALL_ADD: die Punkteliste braucht eine gerade Zahl von Werten (x, y, ...), nicht 5
+GLOW_WALL_ADD: das Vieleck hat keine Flaeche
+GLOW_WALL_ADD: Element 0 der Punkteliste ist keine Zahl
+GLOW_WALL_ADD_RECT: w muss eine Zahl > 0 sein, nicht 0
+GLOW_WALL_ADD_LINE: Anfang und Ende der Strecke sind derselbe Punkt
+GLOW_WALL_ADD_TILES: 3 Kacheln ergeben keine ganzen Zeilen zu 2 Spalten
+GLOW_WALL_ADD_TILES: Kachel 0 ist weder INTEGER noch BOOLEAN
+GLOW_LIGHT_ADD: r muss eine Zahl > 0 sein, nicht 0
+GLOW_LIGHT_ADD: Koordinaten muessen endlich sein und hoechstens 1e9 betragen, nicht 10000000000
+GLOW_LIGHT_SET_POS: keine Lampe 12 in diesem GLOW
+GLOW_WALL_REMOVE: keine Wand 99 in diesem GLOW
+GLOW_LIGHT_SET_INTENSITY: intensity muss eine Zahl >= 0 sein, nicht -1
+GLOW_LEVELS: columns und rows muessen >= 1 sein und zusammen hoechstens 4000000 Felder ergeben, nicht 0 und 5
+GLOW_LEVELS: columns und rows muessen >= 1 sein und zusammen hoechstens 4000000 Felder ergeben, nicht 100000 und 100000
+GLOW_LIGHT_REMOVE: keine Lampe 12 in diesem GLOW
+0 1 1.0
+GLOW_LEVEL: das GLOW-Handle 0 wurde mit GLOW_FREE freigegeben
+
+=== das modul meldet sich auf englisch
+' Die englischen Vorlagen kommen aus doku! (dh_modul_doku): unter
+' DHRT_LANG=en uebersetzt die Laufzeit die Meldung beim Ausgeben.
+IMPORT "helfer.dh"
+cargoBauen(GLOW_QUELLE, "glow", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT INSTR(dlErr, "GLOW_LIGHT_ADD: r must be a number > 0, not 0") >= 0
+PRINT INSTR(dlErr, "muss") < 0
+--- datei main.dh
+IMPORT "glow"
+DIM g AS GLOW = GLOW_NEW()
+GLOW_LIGHT_ADD(g, 10, 10, 0)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GLOW_QUELLE = "{sammlung}/../../../rust/module/glow/Cargo.toml"
+--- umgebung
+DHRT_LANG=en
+--- erwartet
+2
+TRUE
+TRUE
+
+=== das beispiel nachtmuseum besteht --check
+' examples/nachtmuseum braucht das Modul; der Lauf ueber alle Beispiele
+' (dhrt_check.dhtest) uebergeht es darum, hier wird es mit dem frisch
+' gebauten geprueft.
+IMPORT "helfer.dh"
+COPYFILE(BEISPIEL, "main.dh")
+cargoBauen(GLOW_QUELLE, "glow", CWD$())
+dlStarten(["--check", "main.dh"])
+PRINT dlCode
+PRINT dlAus;
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GLOW_QUELLE = "{sammlung}/../../../rust/module/glow/Cargo.toml"
+CONST BEISPIEL = "{sammlung}/../../../examples/nachtmuseum/main.dh"
+--- erwartet
+0
+[]
+
+=== das beispiel nachtmuseum hat licht schatten und waechter
+' Zwei Minuten in festen Schritten: kein Waechter steckt je in einer Wand,
+' und wer in der dunklen Ecke bleibt, wird nicht entdeckt. Dann loescht der
+' Dieb die Lampe neben sich, und im Strahl einer Taschenlampe ist er in
+' einer Sekunde erwischt. Das Bild zeigt beleuchteten Boden, den dunklen
+' Raum und den Schatten hinter einer Saeule. Das Modul liegt in lib/
+' (DHRT_PATH), von --- vorher.
+DIM k AS INTEGER
+DIM q AS Waechter
+DIM drin AS INTEGER = 0
+FOR k = 1 TO 7200
+    schritt(1 / 60, 0, 0)
+    FOR EACH q IN waechter
+        IF NOT frei(q.x, q.y) THEN drin = drin + 1
+    NEXT
+NEXT
+PRINT "in der Wand "; drin; " "; stand; " "; LEN(juwelen); " "; LEN(lampen)
+diebX = 170
+diebY = 340
+DIM vorher AS FLOAT = GLOW_LEVEL(g, diebX, diebY)
+lampeSchalten()
+PRINT "lampe "; vorher > 0.9; " "; GLOW_LEVEL(g, diebX, diebY) < 0.4
+diebX = waechter[0].x + COS(RAD(waechter[0].winkel)) * 14
+diebY = waechter[0].y + SIN(RAD(waechter[0].winkel)) * 14
+FOR k = 1 TO 60
+    schritt(1 / 60, 0, 0)
+    diebX = waechter[0].x + COS(RAD(waechter[0].winkel)) * 14
+    diebY = waechter[0].y + SIN(RAD(waechter[0].winkel)) * 14
+NEXT
+PRINT "im strahl "; stand
+stand = "spielt"
+verdacht = 0
+neuStarten()
+GLOW_LIGHT_SET_ACTIVE(g, lampen[0].id, FALSE)
+--- programm ../../../examples/nachtmuseum/main.dh nach SETFPS(60)
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("lib")
+cargoBauen(GLOW_QUELLE, "glow", PATHJOIN(CWD$(), "lib"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST GLOW_QUELLE = "{sammlung}/../../../rust/module/glow/Cargo.toml"
+--- umgebung
+DHRT_PATH={fall}/lib
+--- erwartet
+in der Wand 0 spielt 4 6
+lampe TRUE TRUE
+im strahl erwischt
+--- bild
+groesse 960 600
+150 150 #181823 +-12
+510 450 #B2773F +-25
+450 365 #956547 +-25
+400 310 #181823 +-25
+60 20 #0E0F20 +-12
