@@ -1187,6 +1187,7 @@ paletteEintrag("Einstellungen ...", "einstellungen", "Strg+U")
 paletteEintrag("Eingebaute Befehle nachschlagen ...", "befehle", "Strg+F3")
 ' Plugins und das Dock -- hinten, damit "oeffnen" in der Palette zuerst
 ' das Oeffnen einer Datei findet.
+paletteEintrag("Installierte Module ...", "module", "") : paletteEintrag("Modulordner öffnen", "module_ordner", "")
 paletteEintrag("Plugins verwalten ...", "plugins_verwalten", "") : paletteEintrag("Plugins neu laden", "plugins_neu", "")
 paletteEintrag("Plugin-Ordner öffnen", "plugins_ordner", "") : paletteEintrag("Neues Plugin ...", "plugin_anlegen", "") : paletteEintrag("Leisten zurücksetzen", "leisten_zurueck", "")
 paletteEintrag("Definition hier zeigen", "peek", "Alt+F12")

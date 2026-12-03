@@ -247,6 +247,13 @@ as well. These building blocks came with it:
   file, then in the project. An image or sound from the project tree opens
   a **preview** in the IDE (image with dimensions and size, sound with
   [Play]/[Stop]); [Open with the system] is still there.
+- **Modules** (menu Modules → Installed modules ...): the
+  [modules of your own](eigene-module.md) that `IMPORT` finds from this
+  project, with one sentence each; red is one that does not run here (the
+  reason is in the tooltip). **Insert IMPORT** puts the line next to the
+  others, **Manual** opens the module's README, **Open module folder** the
+  folder whose modules every program finds. Plugins are something else:
+  additions to the IDE, in the menu Plugins.
 - **Packages** (File → Project packages ..., Ctrl+Alt+P): the libraries from
   `paket.json` as a list, per row name and source, the checksum in the
   tooltip; a package that is missing in the folder `pakete/` is shown in red.

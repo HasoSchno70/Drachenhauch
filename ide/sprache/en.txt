@@ -1032,3 +1032,18 @@ Die Einstellungen in einem echten Fenster des Systems -- es lässt sich aus der 
 Code zuerst: Spiele, Werkzeuge, Konsole	Code first: games, tools, console
 Eigene Hauptschleife, 2D und 3D	Your own main loop, 2D and 3D
 Doppelklick aufs Control, Code je Ereignis	Double-click a control, code per event
+Module	Modules
+Installierte Module ...	Installed modules ...
+Modulordner öffnen	Open module folder
+Diese Module findet IMPORT. Plugins der IDE stehen im Menü Plugins.	These are the modules IMPORT finds. Plugins of the IDE are in the menu Plugins.
+Keine Module -- Modulordner öffnen und ein Modul hineinlegen.	No modules -- open the module folder and put a module into it.
+IMPORT einfügen	Insert IMPORT
+Die IMPORT-Zeile des gewählten Moduls in die Datei vorn setzen	Put the IMPORT line of the selected module into the file in front
+Anleitung	Manual
+Die Module lassen sich nicht auflisten: 	The modules cannot be listed: 
+Keine Datei offen.	No file is open.
+Steht schon in der Datei: 	Already in the file: 
+Eingefügt: 	Inserted: 
+Erst ein Modul in der Liste wählen.	Select a module in the list first.
+Das Modul hat keine Anleitung.	The module has no manual.
+Vorn steht keine Drachenhauch-Datei.	The file in front is not a Drachenhauch file.

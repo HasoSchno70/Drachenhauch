@@ -246,6 +246,13 @@ bekäme. Diese Bausteine kamen mit ihr:
   Datei, dann im Projekt. Ein Bild oder Klang aus dem Projektbaum öffnet
   eine **Vorschau** in der IDE (Bild mit Maßen und Größe, Klang mit
   [Abspielen]/[Stopp]); [Mit dem System öffnen] gibt es weiter.
+- **Module** (Menü Module → Installierte Module ...): die
+  [eigenen Module](eigene-module.md), die `IMPORT` von diesem Projekt aus
+  findet, mit einem Satz dazu; rot steht eins, das hier nicht läuft (der
+  Grund im Tooltip). **IMPORT einfügen** setzt die Zeile zu den anderen,
+  **Anleitung** öffnet die README des Moduls, **Modulordner öffnen** den
+  Ordner, dessen Module jedes Programm findet. Plugins sind etwas anderes:
+  Zusätze der IDE, im Menü Plugins.
 - **Pakete** (Datei → Pakete des Projekts, Strg+Alt+P): die Bibliotheken aus
   `paket.json` als Liste, je Zeile Name und Quelle, die Prüfsumme im
   Tooltip; ein Paket, das im Ordner `pakete/` fehlt, steht rot.
