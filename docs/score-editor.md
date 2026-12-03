@@ -114,7 +114,7 @@ Gesetzt anzeigen** (Strg+G) öffnet daneben ein zweites Fenster
 eigener Prozess über `WINDOW_OPEN`), das dasselbe Stück setzt wie gedruckt:
 das Modul `score` macht mit `SCORE_FROM_NOTES` Takte, Notenwerte, Balken,
 Pausen und Haltebögen über Taktstriche daraus, je Spur mit Noten ein System
-in ihrem Schlüssel (höchstens vier), die Tonart erkannt. Staccato,
+in ihrem Schlüssel (höchstens 16), die Tonart erkannt. Staccato,
 Fingersatz und Bindebögen kommen mit. Nach jeder Änderung
 schickt das Notenblatt das Stück als eine Zeile JSON hinüber, das Fenster
 setzt neu und meldet „Gesetzt: 5 Takte, 2 Systeme.“ in die Statuszeile.

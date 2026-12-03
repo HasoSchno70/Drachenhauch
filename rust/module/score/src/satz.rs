@@ -57,6 +57,11 @@ fn akkord_breite(t: &str) -> f64 { AKKORD * LIED_ZEICHEN * t.chars().count() as 
 const PEDAL: f64 = 0.8;
 /// Halbe Öffnung einer Crescendo-Gabel.
 const GABEL: f64 = 0.6;
+/// Schriftgröße der Texte über und unter dem System, der Übungszeichen und
+/// der Taktzahlen.
+const TEXT: f64 = 1.7;
+const PROBE: f64 = 2.0;
+const ZAHL: f64 = 1.3;
 /// Schriftgröße der Akkordsymbole über dem System.
 const AKKORD: f64 = 1.9;
 
@@ -64,6 +69,8 @@ const AKKORD: f64 = 1.9;
 const TITEL: f64 = 3.0;
 const UNTERTITEL: f64 = 2.0;
 const NAME: f64 = 1.5;
+/// Der Name eines Instruments vor seinen Systemen.
+const INSTRUMENT: f64 = 1.6;
 /// Ein Schlüsselwechsel ist so viel kleiner als der Schlüssel am Zeilenanfang.
 const KLEIN: f64 = 0.75;
 
@@ -358,7 +365,7 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
             rest -= seg;
             let markieren = |t: &mut Teil, erstes: bool, letztes: bool| {
                 t.takt = takt.nr as usize;
-                t.im_takt = t.start - takt.start;
+                t.im_takt = t.start - takt.start + takt.versatz;
                 t.element = element;
                 t.system = sys;
                 if erstes {
@@ -379,7 +386,7 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
                 }
                 if letztes { t.legato_zu = e.legato_zu; }
             };
-            if e.koepfe.is_empty() && pos == takt.start && seg == takt.laenge {
+            if e.koepfe.is_empty() && pos == takt.start && seg == takt.laenge && !st.kurz_an(pos) {
                 let mut t = Teil::neu(pos, seg, GANZE, 0, vec![], e, v, true);
                 markieren(&mut t, erstes, rest == 0);
                 v_teile.push(t);
@@ -534,7 +541,7 @@ fn mehrstimmig(teile: &mut [Teil]) {
 /// eins. Danach die Halsrichtung (mehrstimmig nach der Stimme, sonst nach
 /// der weitesten Note) und die Sekunden im Akkord.
 fn balken_gruppen(st: &Stueck, teile: &mut [Teil]) -> Vec<Vec<usize>> {
-    let art: Vec<(i64, i64)> = teile.iter().map(|t| st.taktart_an(t.start - t.im_takt)).collect();
+    let art: Vec<(i64, i64)> = teile.iter().map(|t| st.taktart_an(t.start)).collect();
     let schlag = |i: usize, t: &[Teil]| (t[i].takt, t[i].im_takt / balken_einheit(art[i]));
     let mut gruppen: Vec<Vec<usize>> = Vec::new();
     let stimmen = teile.iter().map(|t| t.stimme).max().unwrap_or(0) + 1;
@@ -1018,8 +1025,21 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
     let systeme = st.systeme();
     let mtakte = st.takte_bis(st.laenge());
     let grenze = |p: i64| st.grenzen.get(&p).cloned().unwrap_or_default();
-    let dx = if systeme > 1 { KLAMMER_BREITE } else { 0.0 };
-    let breite = breite - dx;
+    // Links von den Systemen: die Klammer, davor die Namen der Instrumente
+    // (die erste Zeile hat die vollen, die anderen die Abkürzungen).
+    let instrumente = st.instrumente();
+    let klammer = if instrumente.iter().any(|i| i.systeme.len() > 1) { KLAMMER_BREITE } else { 0.0 };
+    let name = |i: usize, z: usize| -> &str {
+        let n = &instrumente[i].name;
+        if z == 0 { &n.name } else { &n.kurz }
+    };
+    let raender = [0, 1].map(|z| {
+        let b = (0..instrumente.len()).map(|i| INSTRUMENT * LIED_ZEICHEN * name(i, z).chars().count() as f64).fold(0.0, f64::max);
+        klammer + if b > 0.0 { b + 0.6 } else { 0.0 }
+    });
+    let dx = |z: usize| raender[z.min(1)];
+    let gesamt = breite;
+    let breite = |z: usize| gesamt - dx(z);
 
     // Takte und Spalten.
     let mut takte: Vec<Takt> = Vec::new();
@@ -1174,7 +1194,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         while b < takte.len() {
             if b > a && grenze(takte[b].start).umbruch > 0 { break; }
             let tw = takte[b].fest + takte[b].dehnbar + if b > a { takte[b].wechsel } else { 0.0 };
-            if b > a && w + tw + warnung(b + 1) > breite { break; }
+            if b > a && w + tw + warnung(b + 1) > breite(zeilen.len()) { break; }
             w += tw;
             b += 1;
         }
@@ -1199,8 +1219,8 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         let dehnbar: f64 = takte[r.clone()].iter().map(|t| t.dehnbar).sum();
         let natuerlich = kopf + fest + dehnbar;
         let letzte = z + 1 == zeilen.len();
-        let mut f = ((breite - kopf - fest) / dehnbar).max(0.3);
-        if letzte && f > 1.0 && natuerlich < 0.8 * breite { f = 1.0; }
+        let mut f = ((breite(z) - kopf - fest) / dehnbar).max(0.3);
+        if letzte && f > 1.0 && natuerlich < 0.8 * breite(z) { f = 1.0; }
         let mut x = kopf;
         for m in r.clone() {
             zeile_von_takt[m] = z;
@@ -1509,6 +1529,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 folge.sort_by_key(|&k| teile[k].start);
                 lied_zeichnen(&mut a, &teile, &folge, n, y_lied + ri as f64 * LIED_ZEILE, strich_x);
             }
+            unten_texte(&mut a, st, s, &lage, z);
             // Das Pedal zuunterst, alle Zeichen auf einer Höhe.
             let y_ped = (a.unten + 0.5 + gl::PEDAL.h() * PEDAL).max(6.5);
             for &(von, bis) in &pedale[s] {
@@ -1521,6 +1542,17 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 }
             }
             akkorde_zeichnen(&mut a, st, s, &kopf_spalten, z);
+            texte_zeichnen(&mut a, st, s, &lage, z);
+            if s == 0 {
+                let zahl = mtakte[r.start].zahl;
+                if st.taktzahlen && zahl > 1 {
+                    let y = a.oberkante(-0.5, 2.5) - 0.4;
+                    a.wort_an(&zahl.to_string(), 0.0, y - 0.25 * ZAHL, ZAHL, 4.0);
+                }
+                for m in r.clone() {
+                    if let Some(t) = grenze(takte[m].start).probe { probe_zeichnen(&mut a, &t, takte[m].x_auf); }
+                }
+            }
             sys_aus.push(a);
         }
 
@@ -1536,10 +1568,12 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         a.unten = unten_linie;
         for (s, aus) in sys_aus.iter().enumerate() { a.dazu(aus, 0.0, lagen[s]); }
 
-        // Taktstriche und Wiederholungen über alle Systeme.
-        let strich = |a: &mut Ausgabe, x: f64, d: f64| a.linie(x, 0.0, x, unten_linie, d);
+        // Taktstriche und Wiederholungen über alle Systeme eines Instruments.
+        let spannen: Vec<(f64, f64)> = instrumente.iter().map(|i| (lagen[i.systeme.start], lagen[i.systeme.end - 1] + 4.0)).collect();
+        let strich = |a: &mut Ausgabe, x: f64, d: f64| for &(o, u) in &spannen { a.linie(x, o, x, u, d); };
         let punkte = |a: &mut Ausgabe, x: f64| for &l in &lagen { a.punkt(x, l + 1.5, 0.2); a.punkt(x, l + 2.5, 0.2); };
-        if systeme > 1 { strich(&mut a, TAKTSTRICH / 2.0, TAKTSTRICH); }
+        // (der vor der Zeile hält alle zusammen)
+        if systeme > 1 { a.linie(TAKTSTRICH / 2.0, 0.0, TAKTSTRICH / 2.0, unten_linie, TAKTSTRICH); }
         for m in r.clone() {
             let t = &takte[m];
             if t.auf {
@@ -1565,7 +1599,6 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 strich(&mut a, x - TAKTSTRICH / 2.0, TAKTSTRICH);
             }
         }
-        // Klammer vor mehreren Systemen: zwei geschweift, mehr gerade.
         // Balken über zwei Systeme: jetzt, wo die Systeme liegen.
         let kreuz_gruppen: Vec<usize> = (0..gruppen.len()).filter(|&gi| teile[gruppen[gi][0]].kreuz && teile[gruppen[gi][0]].zeile == z).collect();
         for gi in kreuz_gruppen {
@@ -1597,10 +1630,17 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 bogen_quer(&mut a, p1, p2, s, h);
             }
         }
-        if systeme == 2 {
-            geschweifte_klammer(&mut a, -0.35, 0.0, unten_linie);
-        } else if systeme > 2 {
-            a.linie(-0.6, -0.3, -0.6, unten_linie + 0.3, SCHLUSSSTRICH);
+        // Vor jedem Instrument sein Name und die Klammer um seine Systeme:
+        // zwei geschweift, mehr gerade.
+        for (i, ins) in instrumente.iter().enumerate() {
+            let (oben, unten) = spannen[i];
+            match ins.systeme.len() {
+                1 => {}
+                2 => geschweifte_klammer(&mut a, -0.35, oben, unten),
+                _ => a.linie(-0.6, oben - 0.3, -0.6, unten + 0.3, SCHLUSSSTRICH),
+            }
+            let n = name(i, z);
+            if !n.is_empty() { a.wort_an(n, -klammer - 0.3, (oben + unten) / 2.0 + 0.25 * INSTRUMENT, INSTRUMENT, 2.0); }
         }
         // Die Klammern der Wiederholung über dem ersten System, alle auf einer Höhe.
         let y_volta = (sys_aus[0].oben - 1.0).min(-2.0);
@@ -1664,7 +1704,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
     let mut versatz = Vec::new();
     let mut y = 0.0;
     let mut kopf_unten = None;
-    if let Some(k) = titel_zeichnen(st, breite + dx) {
+    if let Some(k) = titel_zeichnen(st, gesamt) {
         let mut alles = Ausgabe::default();
         alles.dazu(&k, 0.0, -k.oben);
         satz.woerter = alles.w;
@@ -1692,7 +1732,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         erste_auf_seite = false;
         versatz.push(y);
         let mut alles = Ausgabe { w: std::mem::take(&mut satz.woerter), ..Default::default() };
-        alles.dazu(a, dx, y);
+        alles.dazu(a, dx(z), y);
         satz.woerter = alles.w;
         satz.glyphen.extend(alles.g);
         satz.linien.extend(alles.l);
@@ -1710,7 +1750,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             Some(&(s2, _, _)) => (s2, zeilen_strich[z]),
             None => (ende_gesamt, zeilen_strich[z]),
         };
-        satz.spalten.push([start as f64 / b, bis as f64 / b, x + dx, x_bis + dx, versatz[z] - 1.0, versatz[z] + zeilen_aus[z].1 + 1.0]);
+        satz.spalten.push([start as f64 / b, bis as f64 / b, x + dx(z), x_bis + dx(z), versatz[z] - 1.0, versatz[z] + zeilen_aus[z].1 + 1.0]);
     }
     satz.seiten = seite_nr + 1;
     satz
@@ -1806,6 +1846,65 @@ fn akkorde_zeichnen(a: &mut Ausgabe, st: &Stueck, s: usize, spalten: &[(i64, f64
     let kante = dort.iter().map(|&(x, t)| a.oberkante(x - 0.2, x + akkord_breite(t))).fold(0.0, f64::min);
     let y = (kante - 0.5 - 0.25 * AKKORD).min(-1.4);
     for (x, t) in dort { a.wort_an(t, x, y, AKKORD, 4.0); }
+}
+
+/// Texte über dem System (`rit.`) und im ersten die Tempowechsel, jeder über
+/// dem, was an seiner Stelle schon steht.
+fn texte_zeichnen(a: &mut Ausgabe, st: &Stueck, s: usize, lage: &Lage, z: usize) {
+    let (zs, ze) = lage.zeilen[z];
+    // Mit einem Wechsel steht auch das erste Tempo da.
+    let erstes = s == 0 && zs == 0 && st.anweisungen.values().any(|a| a.tempo.is_some());
+    let mut dort: Vec<(i64, Option<f64>, Option<&str>)> = if erstes { vec![(0, Some(st.tempo), None)] } else { vec![] };
+    for (&(_, p), an) in st.anweisungen.range((s, zs)..(s, ze)) {
+        if an.tempo.is_none() && an.ueber.is_none() { continue; }
+        match dort.last_mut().filter(|d| d.0 == p) {
+            Some(d) => d.2 = an.ueber.as_deref(),
+            None => dort.push((p, an.tempo, an.ueber.as_deref())),
+        }
+    }
+    for (p, tempo, text) in dort {
+        let t = text.unwrap_or("");
+        let mut b = TEXT * LIED_ZEICHEN * t.chars().count() as f64;
+        let zahl = tempo.map(|t| format!("= {}", crate::modell::zahl((t * 10.0).round() / 10.0)));
+        let abstand = if t.is_empty() { 0.0 } else { 0.8 };
+        if let Some(q) = &zahl { b += abstand + 1.3 + TEXT * LIED_ZEICHEN * q.chars().count() as f64; }
+        let mut x = lage.x(p, z).min(lage.strich[z] - b).max(0.0);
+        let y = (a.oberkante(x - 0.3, x + b + 0.3) - 0.5 - 0.25 * TEXT).min(-1.4);
+        if !t.is_empty() {
+            a.wort_an(t, x, y, TEXT, 4.0);
+            x += TEXT * LIED_ZEICHEN * t.chars().count() as f64 + abstand;
+        }
+        if let Some(q) = zahl {
+            // eine kleine Viertel
+            let k = 0.65;
+            let g = gl::KOPF_SCHWARZ;
+            a.glyphe_k(g, x, y - g.h() * k / 2.0, g.mitte(), k);
+            let hx = x + g.b() * k - HALS / 2.0;
+            a.linie(hx, y - g.h() * k / 2.0, hx, y - 2.3, HALS);
+            a.wort_an(&q, x + 1.3, y, TEXT, 4.0);
+        }
+    }
+}
+
+/// Texte unter dem System (`dolce`), unter dem, was dort schon steht.
+fn unten_texte(a: &mut Ausgabe, st: &Stueck, s: usize, lage: &Lage, z: usize) {
+    let (zs, ze) = lage.zeilen[z];
+    for (&(_, p), an) in st.anweisungen.range((s, zs)..(s, ze)) {
+        let Some(t) = &an.unter else { continue };
+        let b = TEXT * LIED_ZEICHEN * t.chars().count() as f64;
+        let x = lage.x(p, z).min(lage.strich[z] - b).max(0.0);
+        let y = (a.unterkante(x - 0.3, x + b + 0.3) + 0.5 + 0.75 * TEXT).max(6.5);
+        a.wort_an(t, x, y, TEXT, 4.0);
+    }
+}
+
+/// Ein Übungszeichen im Kasten über dem Taktanfang.
+fn probe_zeichnen(a: &mut Ausgabe, t: &str, x: f64) {
+    let b = (PROBE * LIED_ZEICHEN * t.chars().count() as f64 + 0.8).max(PROBE);
+    let y = (a.oberkante(x - 0.2, x + b + 0.2) - 0.6).min(-1.2);
+    a.wort_an(t, x + b / 2.0, y - 0.55, PROBE, 3.0);
+    let o = y - PROBE - 0.1;
+    for (x0, y0, x1, y1) in [(x, y, x + b, y), (x, o, x + b, o), (x, o, x, y), (x + b, o, x + b, y)] { a.linie(x0, y0, x1, y1, HALS); }
 }
 
 /// Titel und Untertitel mittig, darunter links der Dichter und rechts der
@@ -3142,5 +3241,56 @@ mod tests {
             assert!(links(gl::PEDAL, an[i].0) + gl::PEDAL.b() * PEDAL < links(gl::PEDAL_AUF, auf[i].0), "{:?} {:?}", an, auf);
             if i < 2 { assert!(links(gl::PEDAL_AUF, auf[i].0) + gl::PEDAL_AUF.b() * PEDAL < links(gl::PEDAL, an[i + 1].0), "{:?} {:?}", an, auf); }
         }
+    }
+
+    #[test]
+    fn auftakt_im_satz() {
+        // Zwei Achtel Auftakt im 6/8: die Balken zaehlen vom Ende des Takts;
+        // das zweite System zeigt dort eine Pause in der Laenge des Auftakts.
+        let s = stueck("time=6/8 partial=3/16 c5/16 d e | R | staff=2 R | R |");
+        let mut t = teile(&s);
+        assert!(t.iter().filter(|t| t.start == 0).all(|t| !t.ganztakt));
+        assert_eq!(t.iter().filter(|t| t.stimme == 4).map(|t| t.dauer).collect::<Vec<_>>(), vec![3 * PPQ / 4, 3 * PPQ]);
+        // Auftakt 5/8 im 6/8: erst zwei Achtel, dann drei
+        let s = stueck("time=6/8 partial=5/8 c5/8 d e f g | R |");
+        t = teile(&s);
+        vorzeichen(&s, &mut t);
+        let g = balken_gruppen(&s, &mut t);
+        assert_eq!(g.iter().map(|g| g.len()).collect::<Vec<_>>(), vec![2, 3]);
+        // Der kurze letzte Takt wird nicht aufgefuellt.
+        let s = stueck("time=3/4 partial=1/4 g4/4 | c5/2. | c5/2 | staff=2 R | R | R |");
+        let t = teile(&s);
+        assert_eq!(t.iter().map(|t| t.start + t.dauer).max(), Some(6 * PPQ));
+        assert!(!t.iter().any(|t| t.pause() && t.stimme == 0));
+    }
+
+    #[test]
+    fn texte_und_taktzahlen_im_satz() {
+        let wort = |z: &Satz, w: &str| -> Vec<(f64, f64, f64)> {
+            z.glyphen.iter().filter(|g| g[4] >= 2.0 && z.woerter[g[0] as usize] == w).map(|g| (g[1], g[2], g[3])).collect()
+        };
+        // Ohne Wechsel steht kein Tempo da, mit einem auch das erste.
+        assert!(setzen(&stueck("tempo=100 c5/1 | c/1 |"), 60.0).woerter.is_empty());
+        let z = setzen(&stueck("tempo=100 c5/1 | tempo=72.5 above=\"lento\" below=\"dolce\" c6/1 |"), 60.0);
+        assert_eq!((wort(&z, "= 100").len(), wort(&z, "= 72.5").len()), (1, 1));
+        let (lento, dolce) = (wort(&z, "lento")[0], wort(&z, "dolce")[0]);
+        assert!(lento.1 + 3.0 < dolce.1, "{:?} {:?}", lento, dolce);
+        // Der Text weicht dem hohen Ton (c6) und dem Akkordsymbol aus.
+        let mit = setzen(&stueck("c5/1 | above=\"lento\" \"C\" c6/1 |"), 60.0);
+        assert!(wort(&mit, "lento")[0].1 + 1.5 < wort(&mit, "C")[0].1);
+        // Am Zeilenende bleibt er im Blatt.
+        let z = setzen(&stueck("c5/1 | c/2. above=\"ein langer Text am Ende\" c/4 |"), 40.0);
+        let x = wort(&z, "ein langer Text am Ende")[0].0;
+        assert!(x + 23.0 * TEXT * LIED_ZEICHEN <= 40.0, "{}", x);
+        // Taktzahlen: nur an den Zeilen ab der zweiten; der Auftakt zaehlt nicht.
+        let t = "partial=1/4 c5/4 | c/1 | break d/1 | break e/1 |";
+        assert!(setzen(&stueck(t), 60.0).woerter.is_empty());
+        let z = setzen(&stueck(&format!("numbers=on {}", t)), 60.0);
+        assert_eq!(z.woerter, vec!["2", "3"]);
+        // Uebungszeichen im Kasten ueber dem Takt
+        let ohne = setzen(&stueck("c5/1 | c/1 |"), 60.0);
+        let z = setzen(&stueck("c5/1 | mark=\"A\" c/1 |"), 60.0);
+        assert_eq!(z.linien.len(), ohne.linien.len() + 4);
+        assert_eq!(z.woerter, vec!["A"]);
     }
 }

@@ -21,13 +21,15 @@
 '  Bedienung: Leertaste spielt bzw. haelt an, M schreibt stueck.mid
 '  (Modul midi), X schreibt stueck.musicxml (fuer MuseScore & Co.), ESC
 '  beendet. Ein Klick waehlt eine Note, Pfeil hoch/runter stimmt sie um
-'  einen Halbton um (SCORE_NOTE_AT, SCORE_NOTE_SET_PITCHES). Das Fenster
-'  laesst sich groesser ziehen.
+'  einen Halbton um (SCORE_NOTE_AT, SCORE_NOTE_SET_PITCHES), rechts/links
+'  macht sie doppelt bzw. halb so lang, Entf loescht sie. T setzt das ganze
+'  Stueck einen Halbton hoeher, Umschalt+T tiefer (SCORE_TRANSPOSE). Das
+'  Fenster laesst sich groesser ziehen, das Mausrad rollt das Blatt.
 '
 '  Aufruf:  dhrt run examples/notensatz/main.dh [-- stueck.txt]
 '  Ein eigenes Stueck: eine Textdatei mit Notentext (Form siehe
-'  rust/module/score/README.md) oder MusicXML (.musicxml, .mxl) -- davon
-'  der erste Teil mit seinen Systemen und Stimmen.
+'  rust/module/score/README.md) oder MusicXML (.musicxml, .mxl) -- alle
+'  Instrumente untereinander.
 ' ============================================================
 IMPORT "score"
 IMPORT "audio"
@@ -35,7 +37,7 @@ IMPORT "midi" OPTIONAL
 
 CONST SP = 11                   ' Pixel je Linienabstand
 CONST RAND = 40
-CONST TICKS = 16                ' Ticks der Audio-Uhr je Viertel (64stel gehen auf)
+CONST TICKS = 1000              ' Ticks der Audio-Uhr je Sekunde
 CONST TINTE = &H202020
 CONST PAPIER = &HF7F3EA
 CONST KOPF = &HC0392B
@@ -52,7 +54,7 @@ DIM text AS STRING = "time=3/4 key=G tempo=108" + CHR$(10) + _
     "voice=2 r/4 b3/2 | d4/2. | e4/4 g4 fn4 | e4/2 r/4 |" + CHR$(10) + _
     "staff=2 clef=bass g2/2. | d3/2. | a2/4( c3 d3) | c3/2 b2/4 | a2/2.-- | f#2/2 g2/4 | e2/4-. a2-. a2-. | d2/2.-fermata |"
 DIM stueck AS SCORE
-IF ARGC() > 0 THEN stueck = SCORE_LOAD(ARGPATH$(0)) ELSE stueck = SCORE_NEW(text)
+IF ARGC() > 0 THEN stueck = SCORE_LOAD(ARGPATH$(0), -1) ELSE stueck = SCORE_NEW(text)
 
 SCREEN(1000, 700, "Drachenhauch - Notensatz", 1)
 WINDOW_RESIZABLE(TRUE)
@@ -138,29 +140,47 @@ SUB blattZeichnen(ox AS FLOAT, oy AS FLOAT)
 END SUB
 
 ' ---- Abspielen: die Ereignisse auf einer Audio-Uhr, samplegenau geplant.
+' SCORE_SECONDS rechnet Schlaege in Sekunden um (mit den Tempowechseln),
+' SCORE_BEAT_AT zurueck fuer den Spielkopf.
 DIM uhr AS AUDIO_CLOCK
 DIM spielt AS BOOLEAN = FALSE
 DIM ende AS FLOAT = 0
+DIM ereignisse AS ARRAY OF FLOAT
+DIM geplant AS INTEGER          ' so weit (in ereignisse) ist geplant
+DIM klaenge AS ARRAY OF INTEGER
 
 SUB anhalten()
     IF spielt THEN AUDIO_CLOCK_REMOVE(uhr)
     spielt = FALSE
+    WHILE LEN(klaenge) > 0
+        SOUND_FREE(ARRAY_POP(klaenge))
+    WEND
+END SUB
+
+' Die Toene der naechsten zwei Sekunden planen -- nicht alle auf einmal:
+' mehr als ein paar hundert wartende Klaenge nimmt die Tonausgabe nicht.
+SUB planen(jetzt AS FLOAT)
+    WHILE geplant < LEN(ereignisse)
+        DIM schlag AS FLOAT = ereignisse[geplant]
+        DIM t AS FLOAT = SCORE_SECONDS(stueck, schlag)
+        IF t > jetzt + 2 THEN RETURN
+        DIM ms AS INTEGER = MAX(30, INT((SCORE_SECONDS(stueck, schlag + ereignisse[geplant + 1]) - t) * 1000))
+        DIM frequenz AS FLOAT = 440.0 * POW(2.0, (ereignisse[geplant + 2] - 69) / 12.0)
+        DIM klang AS INTEGER = AUDIO_NOTE("triangle", frequenz, ms, 4, 250, 0.5, 120, 0.6)
+        AUDIO_PLAY_AT(klang, uhr, INT(ROUND(t * TICKS)), ereignisse[geplant + 3] / 127.0)
+        ARRAY_PUSH(klaenge, klang)
+        geplant = geplant + 5
+    WEND
 END SUB
 
 SUB abspielen()
     anhalten()
-    DIM tempo AS FLOAT = SCORE_TEMPO(stueck)
-    uhr = AUDIO_CLOCK_NEW(tempo / 60.0 * TICKS)
-    DIM e AS ARRAY OF FLOAT = SCORE_EVENTS(stueck)
-    DIM k AS INTEGER
-    FOR k = 0 TO LEN(e) - 1 STEP 5
-        DIM ms AS INTEGER = MAX(30, INT(e[k + 1] * 60000.0 / tempo))
-        DIM frequenz AS FLOAT = 440.0 * POW(2.0, (e[k + 2] - 69) / 12.0)
-        DIM klang AS INTEGER = AUDIO_NOTE("triangle", frequenz, ms, 4, 250, 0.5, 120, 0.6)
-        AUDIO_PLAY_AT(klang, uhr, INT(ROUND(e[k] * TICKS)), e[k + 3] / 127.0)
-    NEXT
+    uhr = AUDIO_CLOCK_NEW(TICKS)
+    ereignisse = SCORE_EVENTS(stueck)
+    geplant = 0
     ende = SCORE_BEATS(stueck)
     spielt = TRUE
+    planen(0)
     AUDIO_CLOCK_START(uhr)
 END SUB
 
@@ -169,9 +189,12 @@ END SUB
 ' abspielen an einem Geraet: MIDI_FILE_PLAY.
 SUB midiSchreiben()
     DIM mf AS MIDI_FILE = MIDI_FILE_NEW()
-    MIDI_FILE_SET_TEMPO(mf, SCORE_TEMPO(stueck))
-    DIM e AS ARRAY OF FLOAT = SCORE_EVENTS(stueck)
     DIM k AS INTEGER
+    DIM tempi AS ARRAY OF FLOAT = SCORE_TEMPOS(stueck)
+    FOR k = 0 TO LEN(tempi) - 1 STEP 2
+        MIDI_FILE_SET_TEMPO(mf, tempi[k + 1], tempi[k])
+    NEXT
+    DIM e AS ARRAY OF FLOAT = SCORE_EVENTS(stueck)
     FOR k = 0 TO LEN(e) - 1 STEP 5
         MIDI_FILE_ADD_NOTE(mf, 0, 1, INT(e[k + 2]), INT(e[k + 3]), e[k], e[k + 1])
     NEXT
@@ -196,8 +219,32 @@ SUB umstimmen(schritt AS INTEGER)
     setzen()
 END SUB
 
+' Laenger und kuerzer (der Rest des Takts bleibt, wo er ist) und loeschen.
+SUB dauerMal(faktor AS FLOAT)
+    IF gewaehlt < 0 THEN RETURN
+    TRY
+        SCORE_NOTE_SET_BEATS(stueck, gewaehlt, SCORE_NOTE_BEATS(stueck, gewaehlt) * faktor)
+    CATCH e
+        PRINT e
+    END TRY
+    setzen()
+END SUB
+
+SUB loeschen()
+    IF gewaehlt < 0 THEN RETURN
+    TRY
+        SCORE_NOTE_DELETE(stueck, gewaehlt)
+        gewaehlt = -1
+    CATCH e
+        PRINT e
+    END TRY
+    setzen()
+END SUB
+
 PRINT SCORE_MEASURES(stueck); " Takte, "; SCORE_STAFF_COUNT(stueck); " Systeme, "; SCORE_COUNT(stueck); " Noten, Akkorde und Pausen, "; LEN(SCORE_EVENTS(stueck)) \ 5; " Ereignisse"
 abspielen()
+
+DIM gerollt AS FLOAT = 0        ' so weit ist das Blatt hochgerollt (Pixel)
 
 WHILE NOT QUITREQUESTED()
     IF KEYHIT(KEY_SPACE) THEN
@@ -209,13 +256,23 @@ WHILE NOT QUITREQUESTED()
         PRINT "stueck.musicxml"
     END IF
     IF SCREENWIDTH() <> gesetztFuer THEN setzen()
-    DIM oy AS FLOAT = RAND + 20
+    gerollt = MAX(0, MIN(hoehe * SP + 120 - SCREENHEIGHT(), gerollt - MOUSE_WHEEL() * 60))
+    DIM oy AS FLOAT = RAND + 20 - gerollt
     IF MOUSE_HIT(0) THEN gewaehlt = SCORE_NOTE_AT(stueck, (MOUSE_X() - RAND) / SP, (MOUSE_Y() - oy) / SP)
     IF KEY_HIT(KEY_UP) THEN umstimmen(1)
     IF KEY_HIT(KEY_DOWN) THEN umstimmen(-1)
+    IF KEY_HIT(KEY_RIGHT) THEN dauerMal(2.0)
+    IF KEY_HIT(KEY_LEFT) THEN dauerMal(0.5)
+    IF KEY_HIT(KEY_DELETE) THEN loeschen()
+    IF KEY_HIT(KEY_T) THEN
+        SCORE_TRANSPOSE(stueck, IIF(KEY_DOWN(KEY_LSHIFT) OR KEY_DOWN(KEY_RSHIFT), -1, 1))
+        setzen()
+    END IF
     DIM schlag AS FLOAT = 0
     IF spielt THEN
-        schlag = AUDIO_CLOCK_TICKS(uhr) / (TICKS * 1.0)
+        DIM jetzt AS FLOAT = AUDIO_CLOCK_TICKS(uhr) / TICKS
+        planen(jetzt)
+        schlag = SCORE_BEAT_AT(stueck, jetzt)
         IF schlag > ende + 1 THEN anhalten()
     END IF
     CLS(PAPIER)
@@ -226,15 +283,18 @@ WHILE NOT QUITREQUESTED()
     blattZeichnen(RAND, oy)
     IF spielt THEN
         DIM kopfLage AS ARRAY OF FLOAT = SCORE_CURSOR(stueck, schlag)
+        ' die gespielte Zeile bleibt im Bild
+        IF oy + kopfLage[2] * SP > SCREENHEIGHT() - 60 OR oy + kopfLage[1] * SP < 0 THEN gerollt = kopfLage[1] * SP
         LINEW(RAND + kopfLage[0] * SP, oy + kopfLage[1] * SP, RAND + kopfLage[0] * SP, oy + kopfLage[2] * SP, 2, KOPF)
     END IF
     SETFONT(schrift, 16)
+    BOX(0, SCREENHEIGHT() - 62, SCREENWIDTH(), SCREENHEIGHT(), PAPIER)
     IF gewaehlt >= 0 THEN
         DIM wahlText AS STRING = "Note " + STR$(gewaehlt) + ": System " + STR$(SCORE_NOTE_STAFF(stueck, gewaehlt)) + _
             ", Stimme " + STR$(SCORE_NOTE_VOICE(stueck, gewaehlt)) + ", Schlag " + FORMAT$(SCORE_NOTE_START(stueck, gewaehlt), "%.2f") + _
             ", Dauer " + FORMAT$(SCORE_NOTE_BEATS(stueck, gewaehlt), "%.2f") + ", Toene " + JOIN$(SCORE_NOTE_PITCHES(stueck, gewaehlt), " ")
         TEXT(RAND, SCREENHEIGHT() - 54, wahlText, WAHL)
     END IF
-    TEXT(RAND, SCREENHEIGHT() - 30, IIF(spielt, "Leertaste: anhalten", "Leertaste: spielen") + "   Klick: Note waehlen, Pfeile: umstimmen   M: stueck.mid   X: stueck.musicxml   ESC: Ende", &H606060)
+    TEXT(RAND, SCREENHEIGHT() - 30, IIF(spielt, "Leertaste: anhalten", "Leertaste: spielen") + "   Klick: Note waehlen, Pfeile/Entf: aendern   T: transponieren   M: stueck.mid   X: stueck.musicxml   ESC: Ende", &H606060)
     FLIP()
 WEND

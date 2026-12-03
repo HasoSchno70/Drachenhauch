@@ -113,7 +113,7 @@ Gesetzt anzeigen** (Ctrl+G) opens a second window next to it
 process of its own via `WINDOW_OPEN`) that typesets the same piece as if
 printed: the module `score` turns it with `SCORE_FROM_NOTES` into measures,
 note values, beams, rests and ties across bar lines, one staff in its clef
-per track with notes (at most four), the key detected. Staccato, fingering
+per track with notes (at most 16), the key detected. Staccato, fingering
 and slurs come along. After every change
 the sheet sends the piece over as one line of JSON, the window typesets it
 again and reports "Gesetzt: 5 Takte, 2 Systeme." in the status line. Ctrl+G
