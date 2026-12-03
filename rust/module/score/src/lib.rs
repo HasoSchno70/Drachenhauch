@@ -148,6 +148,7 @@ fn part_extract(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let mut s = p.stueck.auszug(i).map_err(|e| r.fehler(&e))?;
     for g in s.grenzen.values_mut() { g.umbruch = 0; }
+    s.mehrtaktpausen = true;
     r.gib_handle(SCORE, Box::new(Partitur::neu(s)));
     Ok(())
 }
@@ -777,6 +778,7 @@ doku!(
         ("die Note gehoert zu einer Triole -- dort geht nur eine Pause (SCORE_NOTE_SET_PITCHES mit [])", "the note belongs to a tuplet -- only a rest is possible there (SCORE_NOTE_SET_PITCHES with [])"),
         ("mitten in einer Triole laesst sich nichts einfuegen", "nothing can be inserted inside a tuplet"),
         ("die Dauer reicht in eine Triole -- dort bleibt jede Note, wie sie ist", "the duration reaches into a tuplet -- every note there stays as it is"),
+        ("multirest={} -- erwartet on oder off", "multirest={} -- expected on or off"),
         ("partial={} -- erwartet die Laenge des Auftakts, etwa partial=1/4", "partial={} -- expected the length of the pickup, like partial=1/4"),
         ("partial={} -- der Takt dauert nur {} Viertel", "partial={} -- the measure lasts only {} quarter beats"),
         ("partial= an Schlag {}: eine andere Stimme reicht schon weiter -- es steht in der Stimme, die zuerst kommt", "partial= at beat {}: another voice already reaches further -- it belongs in the voice that comes first"),

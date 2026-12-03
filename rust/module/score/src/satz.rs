@@ -31,6 +31,8 @@ const VOLTA: f64 = 0.1;
 const RAND: f64 = 1.0;
 /// Breite eines Takts mit Ganztaktpause.
 const GANZTAKT: f64 = 6.0;
+/// So breit ist eine Mehrtaktpause mindestens.
+const MEHRTAKT: f64 = 11.0;
 /// Mindestabstand der obersten Linien zweier Zeilen (bei einem System).
 const ZEILEN_ABSTAND: f64 = 10.0;
 /// Mindestabstand der obersten Linien zweier Systeme einer Zeile.
@@ -1038,6 +1040,30 @@ fn hals_ende(t: &Teil) -> f64 {
     if t.hals_oben { if t.mehr { y - l } else { (y - l).min(2.0) } } else if t.mehr { y + l } else { (y + l).max(2.0) }
 }
 
+/// Die Läufe von Takten, die zusammen eine Mehrtaktpause sind (nur wenn das
+/// Stück es will): alle Stimmen schweigen, und dazwischen steht nichts -- kein
+/// Wechsel, kein Strich, kein Text.
+pub(crate) fn mehrtaktpausen(st: &Stueck, teile: &[Teil], takte: &[crate::modell::Takt]) -> Vec<std::ops::Range<usize>> {
+    let mut aus: Vec<std::ops::Range<usize>> = Vec::new();
+    if !st.mehrtaktpausen { return aus; }
+    let mut laut = vec![false; takte.len()];
+    for t in teile {
+        if !t.pause() || t.artikel != 0 { laut[t.takt] = true; }
+    }
+    let stellen: std::collections::BTreeSet<i64> = st.anweisungen.keys().chain(st.schluessel_wechsel.keys()).map(|k| k.1)
+        .chain(st.grenzen.iter().filter(|(_, g)| **g != Default::default()).map(|(&p, _)| p)).collect();
+    for (m, t) in takte.iter().enumerate() {
+        let (z, n) = st.taktart_an(t.start);
+        if laut[m] || t.laenge != GANZE * z / n || stellen.range(t.start + 1..t.ende()).next().is_some() { continue; }
+        match aus.last_mut() {
+            Some(r) if r.end == m && !stellen.contains(&t.start) => r.end = m + 1,
+            _ => aus.push(m..m + 1),
+        }
+    }
+    aus.retain(|r| r.len() > 1);
+    aus
+}
+
 /// (4)+(5) Das ganze Stück auf Zeilen der Breite `breite`.
 #[cfg(test)]
 pub fn setzen(st: &Stueck, breite: f64) -> Satz { setzen_seiten(st, breite, 0.0) }
@@ -1050,7 +1076,30 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
     mehrstimmig(&mut teile);
     let gruppen = balken_gruppen(st, &mut teile);
     let systeme = st.systeme();
-    let mtakte = st.takte_bis(st.laenge());
+    let mut mtakte = st.takte_bis(st.laenge());
+    // Eine Mehrtaktpause ist ab hier ein Takt; seine Pausen zeichnet der
+    // Balken mit der Zahl, anklicken lassen sie sich weiter.
+    let laeufe = mehrtaktpausen(st, &teile, &mtakte);
+    let mut mehrtakt: std::collections::BTreeMap<usize, (usize, Vec<usize>)> = Default::default();
+    if !laeufe.is_empty() {
+        let mut neu = Vec::new();
+        let mut stelle = vec![0usize; mtakte.len()];
+        for (m, t) in mtakte.into_iter().enumerate() {
+            match laeufe.iter().find(|r| r.contains(&m)) {
+                Some(r) if m > r.start => { let l: &mut crate::modell::Takt = neu.last_mut().unwrap(); l.laenge += t.laenge; }
+                Some(r) => { mehrtakt.insert(neu.len(), (r.len(), Vec::new())); neu.push(t); }
+                None => neu.push(t),
+            }
+            stelle[m] = neu.len() - 1;
+        }
+        mtakte = neu;
+        for (k, t) in teile.iter_mut().enumerate() {
+            t.takt = stelle[t.takt];
+            let Some(p) = mehrtakt.get_mut(&t.takt) else { continue };
+            if t.sichtbar() { p.1.push(k); }
+            t.unsichtbar = true;
+        }
+    }
     let grenze = |p: i64| st.grenzen.get(&p).cloned().unwrap_or_default();
     // Links von den Systemen: die Klammer, davor die Namen der Instrumente
     // (die erste Zeile hat die vollen, die anderen die Abkürzungen).
@@ -1096,7 +1145,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         if ge.zu { fest += ZU_BREITE; }
         let mut dehnbar = 0.0;
         if spalten.is_empty() {
-            dehnbar = GANZTAKT - RAND;
+            dehnbar = if mehrtakt.contains_key(&m) { MEHRTAKT } else { GANZTAKT } - RAND;
         } else {
             for j in 0..spalten.len() {
                 ausweichen(&mut teile, &spalten[j].teile);
@@ -1447,6 +1496,19 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                     let (o, u) = t.senkrecht();
                     let (x0, x1) = if t.pause() { (t.x, t.rechts()) } else { (t.links(), t.rechts()) };
                     a.treffer.push((e, [x0 - 0.15, o - 0.1, x1 + 0.15, u + 0.1]));
+                }
+            }
+            for (&m, (n, pausen)) in mehrtakt.range(r.clone()) {
+                let t = &takte[m];
+                let (x0, x1) = (t.x_auf + if t.auf { AUF_BREITE } else { 0.0 } + 1.0, t.x_schl - 1.0);
+                a.linie(x0, 2.0, x1, 2.0, 0.6);
+                for x in [x0, x1] { a.linie(x, 1.0, x, 3.0, 0.2); }
+                let zahl = n.to_string();
+                for (k, c) in zahl.chars().enumerate() {
+                    a.text(c, (x0 + x1) / 2.0 + 1.4 * (k as f64 - (zahl.len() - 1) as f64 / 2.0), -1.6, 2.0);
+                }
+                for &k in pausen.iter().filter(|&&k| teile[k].system == s) {
+                    if let Some(e) = teile[k].element { a.treffer.push((e, [x0, 1.0, x1, 3.0])); }
                 }
             }
             for (gi, g) in gruppen.iter().enumerate() {
@@ -3357,5 +3419,34 @@ mod tests {
             z.linien.iter().filter(|l| l[0] == l[2] && (l[4] - HALS).abs() < 1e-9).map(|l| (l[1] - l[3]).abs()).fold(0.0, f64::max)
         };
         assert!(hals("clef=percussion ss/4 ss ss ss |") < hals("clef=percussion sn/4 sn sn sn |") - 0.3);
+    }
+
+    #[test]
+    fn mehrtaktpausen_im_satz() {
+        let laeufe = |t: &str| {
+            let s = stueck(t);
+            mehrtaktpausen(&s, &teile(&s), &s.takte_bis(s.laenge()))
+        };
+        let t = "c5/1 | R | R | R | R | d/1 |";
+        assert!(laeufe(t).is_empty());
+        assert_eq!(laeufe(&format!("multirest=on {}", t)), vec![1..5]);
+        // Eine andere Stimme, ein Wechsel, ein Text, eine Fermate trennen.
+        assert_eq!(laeufe(&format!("multirest=on {} staff=2 R | R | R | c3/1 | R | R |", t)), vec![1..3]);
+        assert_eq!(laeufe("multirest=on R | R | key=D R | R | above=\"solo\" R | R | R |"), vec![0..2, 2..4, 4..7]);
+        assert_eq!(laeufe("multirest=on R | R | r/1-fermata | R | r/2 above=\"a\" r | R | R |"), vec![0..2, 5..7]);
+        // Auftakt: der kurze Takt gehört nicht dazu.
+        assert_eq!(laeufe("multirest=on partial=1/4 r/4 | R | R | c5/1 |"), vec![1..3]);
+        // Gesetzt: schmaler, eine Zahl über dem Balken, der Spielkopf geht mit.
+        let s = stueck(&format!("multirest=on numbers=on {} break e/1 |", t));
+        let z = setzen(&s, 80.0);
+        let ohne = setzen(&stueck(&format!("{} break e/1 |", t)), 80.0);
+        let vier = |z: &Satz| z.glyphen.iter().filter(|g| g[0] == '4' as u32 as f64 && g[4] == 1.0).count();
+        assert_eq!(vier(&z), vier(&ohne) + 1);
+        assert!(!z.glyphen.iter().any(|g| g[0] == gl::PAUSE_1.code as f64));
+        assert_eq!(z.woerter, vec!["7"]);
+        let x = |b: f64| z.cursor(b)[0];
+        assert!(x(4.0) + 5.0 < x(12.0) && x(12.0) + 3.0 < x(19.0) && x(19.0) < x(20.0), "{} {} {} {}", x(4.0), x(12.0), x(19.0), x(20.0));
+        // Jede Pause lässt sich noch wählen.
+        for e in 0..7 { assert!(z.treffer.iter().any(|t| t.0 == e), "{}", e); }
     }
 }

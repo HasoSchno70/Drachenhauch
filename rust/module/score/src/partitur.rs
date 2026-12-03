@@ -37,6 +37,7 @@ impl Stueck {
         let r = ins.systeme.clone();
         let mut st = Stueck::neu();
         (st.zaehler, st.nenner, st.tonart, st.tempo, st.taktzahlen) = (self.zaehler, self.nenner, self.tonart, self.tempo, self.taktzahlen);
+        st.mehrtaktpausen = self.mehrtaktpausen;
         (st.grenzen, st.angaben, st.gruppen) = (self.grenzen.clone(), self.angaben.clone(), self.gruppen);
         st.schluessel = self.schluessel[r.clone()].to_vec();
         for (&(s, p), &k) in &self.schluessel_wechsel {

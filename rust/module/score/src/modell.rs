@@ -347,6 +347,8 @@ pub struct Stueck {
     pub tempo: f64,
     /// Taktzahlen an den Zeilenanfängen.
     pub taktzahlen: bool,
+    /// Mehrere leere Takte hintereinander als eine Mehrtaktpause setzen.
+    pub mehrtaktpausen: bool,
     /// Die Stimmen, Stelle = System * 4 + Stimme; jede beginnt bei 0.
     pub stimmen: Vec<Vec<Element>>,
     /// In diese Stimme schreibt der Notentext gerade (Stelle wie oben).
@@ -625,7 +627,7 @@ pub fn marken_text(e: &Element) -> String {
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
-            zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0, taktzahlen: false,
+            zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0, taktzahlen: false, mehrtaktpausen: false,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: None, gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
             angaben: Default::default(), namen: BTreeMap::new(), lied: BTreeMap::new(), kurzer_strich: None,
@@ -1525,6 +1527,11 @@ impl Stueck {
                 let s = self.system();
                 self.namen.get_mut(&s).ok_or_else(|| format!("abbr={} ohne part= -- die Abkuerzung gehoert zu einem Instrument", v))?.kurz = t;
             }
+            "multirest" => self.mehrtaktpausen = match v {
+                "on" => true,
+                "off" => false,
+                _ => return Err(format!("multirest={} -- erwartet on oder off", v)),
+            },
             "numbers" => self.taktzahlen = match v {
                 "on" => true,
                 "off" => false,
@@ -1636,6 +1643,7 @@ impl Stueck {
         let mut t = format!("time={}/{} key={} clef={} tempo={}", self.zaehler, self.nenner,
             tonart_name(self.tonart), self.schluessel[0].name(), zahl(self.tempo));
         if self.taktzahlen { t.push_str(" numbers=on"); }
+        if self.mehrtaktpausen { t.push_str(" multirest=on"); }
         for (k, a) in ANGABEN.iter().zip(&self.angaben) {
             if !a.is_empty() { t.push_str(&format!(" {}={}", k, text_schreiben(a))); }
         }

@@ -812,6 +812,7 @@ fn attribute(st: &mut Stueck, el: &Knoten, nr: &str, teilung: &mut f64, pos: i64
             tonart = Some(f);
         }
     }
+    if el.alle("measure-style").any(|s| s.kind("multiple-rest").is_some()) { st.mehrtaktpausen = true; }
     let mut takt = None;
     if let Some(t) = el.kind("time") {
         let z = t.text_von("beats").unwrap_or("");
@@ -1322,6 +1323,7 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
     satz::vorzeichen(st, &mut teile);
     let takte = st.takte_bis(st.laenge());
     let klammern = st.klammern(&takte);
+    let mehrtakt = satz::mehrtaktpausen(st, &teile, &takte);
     let systeme = st.systeme();
     let grenze = |p: i64| st.grenzen.get(&p).cloned().unwrap_or_default();
     let schl_hier = |p: i64| st.schluessel_wechsel.iter().filter(move |(&(_, q), _)| q == p).map(|(&(s, _), &k)| (s, k));
@@ -1366,6 +1368,9 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
             }
             for (s, k) in schl_hier(takt.start) { x.push_str(&clef_xml(s, k, systeme)); }
             x.push_str("      </attributes>\n");
+        }
+        if let Some(p) = mehrtakt.iter().find(|p| p.start == m) {
+            x.push_str(&format!("      <attributes>\n        <measure-style>\n          <multiple-rest>{}</multiple-rest>\n        </measure-style>\n      </attributes>\n", p.len()));
         }
         // Segno und Coda über dem Anfang des Takts.
         if let Some(t) = &ga.probe {
@@ -1884,5 +1889,15 @@ mod tests {
         // Ohne Instrument gilt, was an der Lage mit diesem Kopf steht.
         let ohne: String = x.lines().filter(|l| !l.contains("<instrument id")).collect::<Vec<_>>().join("\n");
         assert_eq!(lesen(&ohne, 0).unwrap().text(), s.text().replace("x75", "ss"));
+    }
+
+    #[test]
+    fn mehrtaktpausen_ueber_musicxml() {
+        let s = stueck("multirest=on c5/1 | R | R | R | d/1 |");
+        let x = schreiben(&s);
+        assert_eq!(x.matches("<multiple-rest>3</multiple-rest>").count(), 1);
+        let z = lesen(&x, 0).unwrap();
+        assert_eq!(z.text(), s.text());
+        assert!(z.mehrtaktpausen && !lesen(&schreiben(&stueck("R | R |")), 0).unwrap().mehrtaktpausen);
     }
 }
