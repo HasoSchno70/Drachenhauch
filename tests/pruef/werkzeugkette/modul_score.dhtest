@@ -309,7 +309,7 @@ toene 62@0.0:1.0 66@0.0:1.0 69@0.0:1.0 61@1.0:3.0 64@1.0:2.0 67@1.0:2.0 69@1.0:2
 musicxml <?xml TRUE TRUE
 zurueck TRUE TRUE TRUE TRUE
 teile Klavier, Flöte
-time=2/4 key=F clef=treble tempo=72 / voice=1 / c5/8 r/4. | !p {grace g4/8 } <f4~ a4>/4 f4/8 b4/8 | / voice=2 / s/2 | c3/2 | / 
+time=2/4 key=F clef=treble tempo=72 / voice=1 / partial=1/8 c5/8 | !p {grace g4/8 } <f4~ a4>/4 f4/8 b4/8 | / voice=2 / s/8 | c3/2 | / 
 time=4/4 key=C clef=bass tempo=120 / eb3/2 / 
 SCORE_LOAD: MusicXML hat 2 Teile (part), keinen mit der Nummer 2
 triole time=4/4 key=C clef=treble tempo=120 / {3:2 c4/8 } / 
@@ -539,7 +539,7 @@ DIM y AS SCORE = SCORE_LOAD("x.musicxml")
 PRINT "musicxml "; SCORE_TEXT$(y) = SCORE_TEXT$(x); " "; toene$(y) = toene$(x)
 
 TRY
-    SCORE_SET_STAFF(p, 5)
+    SCORE_SET_STAFF(p, 17)
 CATCH err
     PRINT err
 END TRY
@@ -575,7 +575,7 @@ time=2/4 key=C clef=treble tempo=120 / voice=1 / c5/2 | / voice=2 / e4/2 | / sta
 editor 2 2 1 2.0 2.0 48
 umgestimmt 48,52,55 -1
 musicxml TRUE TRUE
-SCORE_SET_STAFF: System 5 -- erwartet 1 bis 4
+SCORE_SET_STAFF: System 17 -- erwartet 1 bis 16
 SCORE_NOTE_BEATS: index 9 -- erwartet 0 bis 3
 SCORE_NEW: 'time=' in Takt 1: der Takt hat erst 1 von 4 Vierteln
 SCORE_NEW: 'c4/4)': ')' ohne '(' davor
