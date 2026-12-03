@@ -330,11 +330,24 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
         let (mut am_anfang, mut am_ende): (Vec<&str>, Vec<&str>) = (Vec::new(), Vec::new());
         // Wo im Takt das Lesen steht (<backup> geht zurück, <forward> vor).
         let mut cursor = 0i64;
+        // Ziffern des Generalbasses (Beginn, Ziffern): ihr System sagt die Note danach.
+        let mut ziffern: Vec<(i64, Vec<crate::generalbass::Figur>)> = Vec::new();
+        let mut ziffern_ab = 0i64;
         let roh = |el: &Knoten, teilung: f64| -> Ergebnis<i64> {
             Ok((zahl_lesen(el, "duration", nr)? * PPQ as f64 / teilung).round() as i64)
         };
         for el in &m.kinder {
+            if el.name == "note" {
+                if let Some(s) = system_von(el) {
+                    for (p, f) in ziffern.drain(..) { if !f.is_empty() { st.anweisung(s, p).figuren = Some(f); } }
+                }
+                ziffern_ab = 0;
+            }
             match el.name.as_str() {
+                "figured-bass" => {
+                    ziffern.push((takt_anfang + cursor + ziffern_ab, crate::generalbass::aus_xml(el)));
+                    if el.kind("duration").is_some() { ziffern_ab += roh(el, teilung)?; }
+                }
                 "attributes" => attribute(&mut st, el, nr, &mut teilung, takt_anfang, takt_anfang + cursor)?,
                 "backup" => cursor = (cursor - roh(el, teilung)?).max(0),
                 "print" => {
@@ -1476,6 +1489,21 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
             zeichen.push((k, was.xml(if k.is_some() { 0 } else { p - takt.start }, &staff)));
         }
         for (_, z) in zeichen.iter().filter(|z| z.0.is_none()) { x.push_str(z); }
+        // Generalbass: alle Ziffern unter einer Note vor ihr, mit der Zeit dazwischen.
+        for s in 0..systeme {
+            let hier: Vec<(i64, &Vec<crate::generalbass::Figur>)> = st.anweisungen.range((s, takt.start)..(s, takt.ende()))
+                .filter_map(|(&(_, p), a)| Some((p, a.figuren.as_ref()?))).collect();
+            let traeger = |p: i64| (0..teile.len()).filter(|&k| teile[k].system == s && teile[k].takt == m && teile[k].start <= p && !luft[teile[k].stimme])
+                .max_by_key(|&k| (teile[k].start, std::cmp::Reverse(k)));
+            for (i, &(p, f)) in hier.iter().enumerate() {
+                let Some(k) = traeger(p) else { continue };
+                let mut t = String::new();
+                if p > teile[k].start && (i == 0 || traeger(hier[i - 1].0) != Some(k)) { t.push_str(&crate::generalbass::xml(&[], Some(p - teile[k].start))); }
+                let naechste = hier.get(i + 1).filter(|n| traeger(n.0) == Some(k)).map(|n| n.0 - p);
+                t.push_str(&crate::generalbass::xml(f, naechste));
+                zeichen.push((Some(k), t));
+            }
+        }
         let mut erste = true;
         for v in 0..stimmen {
             let im_takt: Vec<usize> = (0..teile.len()).filter(|&k| teile[k].stimme == v && teile[k].takt == m).collect();

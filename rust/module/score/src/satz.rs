@@ -1183,9 +1183,9 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 None => spalten.push(Spalte { start: teile[k].start, teile: vec![k], vor: 0.0, dehnbar: 0.0, mindest: 0.0, schl: 0.0, x_schl: 0.0 }),
             }
         }
-        // Ein Akkordsymbol bekommt seine Spalte, auch mitten in einer Note.
+        // Ein Akkordsymbol und eine Ziffer bekommen ihre Spalte, auch mitten in einer Note.
         for (&(s, pos), a) in &st.anweisungen {
-            if a.akkord.is_none() || s >= systeme || !(mt.start..mt.ende()).contains(&pos) || spalten.iter().any(|s| s.start == pos) { continue; }
+            if (a.akkord.is_none() && a.figuren.is_none()) || s >= systeme || !(mt.start..mt.ende()).contains(&pos) || spalten.iter().any(|s| s.start == pos) { continue; }
             spalten.push(Spalte { start: pos, teile: vec![], vor: 0.0, dehnbar: 0.0, mindest: 0.0, schl: 0.0, x_schl: 0.0 });
         }
         spalten.sort_by_key(|s| s.start);
@@ -1646,6 +1646,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                     oktave_zeichnen(&mut a, n, x0 - 0.2, x1, !weiter);
                 }
             }
+            ziffern_zeichnen(&mut a, st, s, &kopf_spalten, z);
             // Dynamik unter dem System, unter allem anderen (das f reicht
             // 1.6 über seine Grundlinie).
             let y_dyn = (a.unten + 1.9).max(7.0);
@@ -2007,6 +2008,48 @@ fn akkorde_zeichnen(a: &mut Ausgabe, st: &Stueck, s: usize, spalten: &[(i64, f64
     let kante = dort.iter().map(|&(x, t)| a.oberkante(x - 0.2, x + akkord_breite(t))).fold(0.0, f64::min);
     let y = (kante - 0.5 - 0.25 * AKKORD).min(-1.4);
     for (x, t) in dort { a.wort_an(t, x, y, AKKORD, 4.0); }
+}
+
+/// Die Ziffern des Generalbasses in einer Zeile: untereinander unter ihrer
+/// Spalte, die obersten auf einer Höhe unter allem, was dort steht.
+fn ziffern_zeichnen(a: &mut Ausgabe, st: &Stueck, s: usize, spalten: &[(i64, f64, usize)], z: usize) {
+    const H: f64 = 1.3;
+    let dort: Vec<(f64, &Vec<crate::generalbass::Figur>)> = st.anweisungen.range((s, i64::MIN)..=(s, i64::MAX)).filter_map(|(&(_, pos), an)| {
+        let x = spalten.iter().find(|k| k.0 == pos && k.2 == z)?.1;
+        Some((x + gl::KOPF_SCHWARZ.b() / 2.0, an.figuren.as_ref()?))
+    }).collect();
+    if dort.is_empty() { return; }
+    let y0 = dort.iter().map(|d| a.unterkante(d.0 - 0.9, d.0 + 0.9)).fold(a.boden + 1.0, f64::max) + 0.5 + H / 2.0;
+    // je Reihe das rechte Ende der Ziffer davor, für den Strich
+    let mut ende: Vec<f64> = Vec::new();
+    for (x, figuren) in dort {
+        for (i, f) in figuren.iter().enumerate() {
+            let y = y0 + (H + 0.3) * i as f64;
+            if ende.len() <= i { ende.resize(i + 1, x - 1.5); }
+            if f.weiter {
+                a.linie(ende[i] + 0.2, y, x + 0.6, y, HALS);
+                ende[i] = x + 0.4;
+                continue;
+            }
+            let b = 0.9 * f.zahl.len() as f64;
+            for (j, c) in f.zahl.chars().enumerate() { a.text(c, x - b / 2.0 + 0.45 + 0.9 * j as f64, y, H); }
+            if let Some(v) = f.vorzeichen {
+                // allein steht es mittig, sonst vor der Zahl
+                let (g, bezug) = vz_glyphe(v);
+                let w = g.b() * VK;
+                a.glyphe_k(g, if f.zahl.is_empty() { x - w / 2.0 } else { x - b / 2.0 - w - 0.2 }, y, bezug, VK);
+            }
+            let r = x + b / 2.0;
+            match f.zusatz {
+                Some('/') => a.linie(r - 1.1, y + 0.45, r + 0.35, y - 0.55, HALS),
+                Some(_) => { a.linie(r + 0.1, y, r + 0.8, y, HALS); a.linie(r + 0.45, y - 0.35, r + 0.45, y + 0.35, HALS); }
+                None => {}
+            }
+            ende[i] = r + if f.zusatz.is_some() { 0.8 } else { 0.1 };
+        }
+        // wo nichts steht, ist auch nichts weiterzuführen
+        for e in ende.iter_mut().skip(figuren.len()) { *e = x; }
+    }
 }
 
 /// Texte über dem System (`rit.`) und im ersten die Tempowechsel, jeder über

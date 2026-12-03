@@ -288,6 +288,8 @@ pub struct Anweisung {
     /// Text über (`rit.`) und unter dem System (`dolce`).
     pub ueber: Option<String>,
     pub unter: Option<String>,
+    /// Ziffern des Generalbasses.
+    pub figuren: Option<Vec<crate::generalbass::Figur>>,
 }
 
 /// Oktavierungen im Notentext.
@@ -1190,6 +1192,7 @@ impl Stueck {
             if let Some(p) = a.pedal { t.push_str(&format!(" {}{}", if p { "ped" } else { "pedoff" }, an)); }
             if let Some(x) = a.tempo { t.push_str(&format!(" tempo={}{}", zahl(x), an)); }
             if let Some(x) = &a.ueber { t.push_str(&format!(" above={}{}", text_schreiben(x), an)); }
+            if let Some(x) = &a.figuren { t.push_str(&format!(" fig=\"{}\"{}", crate::generalbass::text(x), an)); }
             if let Some(x) = &a.unter { t.push_str(&format!(" below={}{}", text_schreiben(x), an)); }
             aus.push((v.unwrap_or(s * MAX_STIMMEN), p, t));
         }
@@ -1580,6 +1583,12 @@ impl Stueck {
                 let a = self.anweisung(s, pos);
                 *(if k == "above" { &mut a.ueber } else { &mut a.unter }) = Some(t).filter(|t| !t.trim().is_empty());
             }
+            "fig" => {
+                let (wort, pos) = self.wort_stelle(v)?;
+                let f = crate::generalbass::lesen(&text_lesen(k, wort)?)?;
+                let s = self.system();
+                self.anweisung(s, pos).figuren = Some(f);
+            }
             "mark" => {
                 let t = text_lesen(k, v)?;
                 let pos = self.an_grenze("mark=")?;
@@ -1631,7 +1640,7 @@ impl Stueck {
                 let i = ANGABEN.iter().position(|&a| a == k).unwrap();
                 self.angaben[i] = text_lesen(k, v)?;
             }
-            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, above, below, mark, numbers, title, subtitle, composer oder lyricist", k)),
+            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, transpose, tuning, above, below, fig, mark, numbers, title, subtitle, composer oder lyricist", k)),
         }
         Ok(())
     }

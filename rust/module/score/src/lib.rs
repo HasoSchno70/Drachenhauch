@@ -16,6 +16,7 @@
 //! Der Entwurf: docs/intern/entwurf-modul-notensatz.md.
 
 mod aus_midi;
+mod generalbass;
 mod glyphen;
 mod modell;
 mod musicxml;
