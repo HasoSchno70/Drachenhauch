@@ -6,7 +6,7 @@ Ein eigenes Modul (Bibliothek), nicht Teil der Laufzeit: QR-Codes erzeugen,
 zeichnen, als PNG oder SVG speichern, aus Bildern lesen.
 
 ```bash
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.56/drachenhauch-modul-qr.zip --als qr
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.58/drachenhauch-modul-qr.zip --als qr
 ```
 
 ```basic
