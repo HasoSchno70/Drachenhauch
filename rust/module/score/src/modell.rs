@@ -150,6 +150,31 @@ pub const ARTIKEL: [(&str, u32); 28] = [(".", STACCATO), ("-", TENUTO), (">", AK
     ("stemup", HALS_HOCH), ("stemdown", HALS_RUNTER), ("beam", BALKEN_ZU), ("nobeam", BALKEN_NEU),
     ("harm", FLAGEOLETT), ("x", KREUZKOPF), ("slash", SCHRAEG), ("small", STICHNOTE)];
 
+/// Kein Artikel: dieses Element (ohne Köpfe, einen Takt lang) wiederholt den
+/// Takt davor (`sim`).
+pub const WIE_DAVOR: u32 = 1 << 28;
+
+/// Die Durchgänge einer Klammer als Bereiche: `1,2` und `1-3`.
+pub fn durchgaenge(volta: u16) -> Vec<(u8, u8)> {
+    let mut aus: Vec<(u8, u8)> = Vec::new();
+    for n in (1..=9).filter(|n| volta & 1 << n != 0) {
+        match aus.last_mut() { Some(b) if b.1 + 1 == n => b.1 = n, _ => aus.push((n, n)) }
+    }
+    aus.into_iter().flat_map(|(a, b)| if b == a + 1 { vec![(a, a), (b, b)] } else { vec![(a, b)] }).collect()
+}
+
+/// Das Gegenstück: `1`, `1,2`, `1-3`, `1, 2.` (aus MusicXML).
+pub fn durchgaenge_lesen(t: &str) -> Option<u16> {
+    let nr = |s: &str| s.trim().trim_end_matches('.').parse::<u8>().ok().filter(|n| (1..=9).contains(n));
+    let mut aus = 0;
+    for s in t.split(',') {
+        let (a, b) = match s.split_once('-') { Some((a, b)) => (nr(a)?, nr(b)?), None => (nr(s)?, nr(s)?) };
+        if a > b { return None; }
+        for n in a..=b { aus |= 1 << n; }
+    }
+    Some(aus)
+}
+
 /// Eine Vorschlagsnote (oder ein Akkord) vor einer Note: geschriebener
 /// Wert (mit Punkten), durchgestrichen (kurz) oder nicht (lang).
 #[derive(Clone, Debug, PartialEq)]
@@ -265,7 +290,8 @@ impl Element {
 
 /// Was an einer Taktgrenze steht (Schlüssel: der Tick der Grenze). Takt
 /// und Tonart gelten ab hier; `auf`/`zu` sind Wiederholungszeichen (`zu`
-/// schließt den Takt davor), `volta` beginnt eine Klammer (1., 2. …),
+/// schließt den Takt davor, `mal` sagt, wie oft die Stelle im Ganzen
+/// erklingt, 0: zweimal), `volta` beginnt eine Klammer (je Durchgang ein Bit),
 /// `volta_zu` schließt sie, `doppelt` ist ein Doppelstrich. `segno` und
 /// `coda` stehen über dem Takt danach (Ziel eines D.S., Anfang der Coda),
 /// `zur_coda`, `fine` und `sprung` am Ende des Takts davor.
@@ -276,7 +302,8 @@ pub struct Grenze {
     pub tonart: Option<i32>,
     pub auf: bool,
     pub zu: bool,
-    pub volta: Option<u8>,
+    pub mal: u8,
+    pub volta: Option<u16>,
     pub volta_zu: bool,
     pub doppelt: bool,
     pub segno: bool,
@@ -1394,11 +1421,19 @@ impl Stueck {
         if w == "}" { return self.tuole_zu(); }
         if w.starts_with('|') || w.starts_with(":|") { return self.taktstrich(w); }
         if let Some(n) = w.strip_prefix('[') {
-            let n: u8 = n.parse().ok().filter(|n| (1..=9).contains(n))
-                .ok_or_else(|| format!("'{}' -- erwartet [1 bis [9 (Klammer fuer die Wiederholung)", w))?;
+            let n = durchgaenge_lesen(n)
+                .ok_or_else(|| format!("'{}' -- erwartet [1 bis [9, auch [1,2 oder [1-3 (Klammer fuer die Wiederholung)", w))?;
             let pos = self.an_grenze(w)?;
             self.grenzen.entry(pos).or_default().volta = Some(n);
             return Ok(());
+        }
+        if let Some(n) = w.strip_prefix('x').filter(|n| n.len() == 1).and_then(|n| n.parse::<u8>().ok()) {
+            let pos = self.laenge_von(self.stimme);
+            if !(2..=9).contains(&n) { return Err(format!("'{}' -- erwartet x2 bis x9 (so oft erklingt die Stelle)", w)); }
+            return match self.grenzen.get_mut(&pos).filter(|g| g.zu) {
+                Some(g) => { g.mal = if n == 2 { 0 } else { n }; Ok(()) }
+                None => Err(format!("'{}' ohne ':|' davor", w)),
+            };
         }
         if w == "]" {
             let pos = self.an_grenze(w)?;
@@ -1468,6 +1503,17 @@ impl Stueck {
             let kurz = t.ende() - self.auftakt();
             let ende = if self.auftakt() > 0 && t.start > 0 && kurz > pos && self.laenge() == kurz { kurz } else { t.ende() };
             self.hinzu(Vec::new(), ende - pos);
+            return Ok(());
+        }
+        if w == "sim" {
+            if self.tuole.is_some() { return Err("sim in einer Triole -- erst '}'".into()); }
+            if self.wartend.is_some() { return Err("sim nach einem Vorschlag -- ein Vorschlag steht vor einer Note".into()); }
+            let pos = self.laenge_von(self.stimme);
+            let t = self.takt_an(pos);
+            if t.start != pos { return Err("sim mitten im Takt -- es steht fuer einen ganzen".into()); }
+            if pos == 0 || self.takt_an(pos - 1).laenge != t.laenge { return Err("sim ohne einen gleich langen Takt davor".into()); }
+            self.hinzu(Vec::new(), t.laenge);
+            if let Some(e) = self.stimmen[self.stimme].last_mut() { e.artikel = WIE_DAVOR; }
             return Ok(());
         }
         let z: Vec<char> = w.chars().collect();
@@ -1839,6 +1885,7 @@ impl Stueck {
         if g.volta_zu { s.push_str(" ]"); }
         if pos > 0 {
             s.push_str(match (g.zu, g.auf) { (true, true) => " :|:", (true, false) => " :|", (false, true) => " |:", _ if g.doppelt => " ||", _ => " |" });
+            if g.zu && g.mal > 0 { s.push_str(&format!(" x{}", g.mal)); }
         } else if g.auf {
             s.push_str(" |:");
         }
@@ -1855,7 +1902,10 @@ impl Stueck {
         if let Some(t) = &g.probe { s.push_str(&format!(" mark={}", text_schreiben(t))); }
         if g.segno { s.push_str(" segno"); }
         if g.coda { s.push_str(" coda"); }
-        if let Some(n) = g.volta { s.push_str(&format!(" [{}", n)); }
+        if let Some(n) = g.volta {
+            let t: Vec<String> = durchgaenge(n).iter().map(|(a, b)| if a == b { a.to_string() } else { format!("{}-{}", a, b) }).collect();
+            s.push_str(&format!(" [{}", t.join(",")));
+        }
         s
     }
 
@@ -1955,7 +2005,9 @@ impl Stueck {
                 }
                 zeile.push_str(" }");
             }
-            let teile = zerlegen(e.geschrieben());
+            let sim = self.wie_davor(pos, e);
+            if sim { zeile.push_str(" sim"); }
+            let teile = if sim { Vec::new() } else { zerlegen(e.geschrieben()) };
             for (k, (w, punkte, _)) in teile.iter().enumerate() {
                 let letztes = k + 1 == teile.len();
                 let mut dauer = format!("/{}", GANZE / w);
@@ -2007,10 +2059,73 @@ impl Stueck {
         t
     }
 
+    /// Steht dieses Element (an der Stelle `pos`) für den Takt davor? Wer
+    /// davor etwas einfügt, verschiebt es; dann ist es eine Pause.
+    pub fn wie_davor(&self, pos: i64, e: &Element) -> bool {
+        if e.artikel & WIE_DAVOR == 0 || !e.koepfe.is_empty() || pos == 0 { return false; }
+        let t = self.takt_an(pos);
+        t.start == pos && e.dauer == t.laenge && self.takt_an(pos - 1).laenge == t.laenge
+    }
+
+    /// Die Stimme `v` mit den wiederholten Takten ausgeschrieben.
+    pub fn ausgeschrieben(&self, v: usize) -> Vec<Element> {
+        let mut aus: Vec<Element> = Vec::new();
+        let (mut pos, mut nr) = (0, 0);
+        for e in &self.stimmen[v] {
+            if self.wie_davor(pos, e) {
+                nr += 1;
+                let mut d = 0;
+                let ab = (0..aus.len()).rev().find(|&i| { d += aus[i].dauer; d >= e.dauer }).filter(|_| d == e.dauer);
+                let mut takt: Vec<Element> = ab.map(|i| aus[i..].to_vec()).unwrap_or_else(|| vec![Element::neu(vec![], e.dauer)]);
+                for x in takt.iter_mut() {
+                    x.silben.clear();
+                    // (sonst griffe ein Tremolo über den Taktstrich)
+                    if let Some(t) = x.tuole.as_mut() { t.gruppe += (self.gruppen + 1) * nr; }
+                }
+                if e.staerke.is_some() { takt[0].staerke = e.staerke; }
+                aus.extend(takt);
+            } else {
+                aus.push(e.clone());
+            }
+            pos += e.dauer;
+        }
+        aus
+    }
+
+    /// Das Gegenstück (MusicXML): der Takt ab `start` der Stimme `v` wird
+    /// `sim`, wenn er schweigt oder klingt wie der davor.
+    pub fn wie_davor_falten(&mut self, v: usize, start: i64) {
+        let t = self.takt_an(start);
+        let bereich = |ab: i64| -> Option<std::ops::Range<usize>> {
+            let (mut pos, mut von) = (0, None);
+            for (i, e) in self.stimmen.get(v)?.iter().enumerate() {
+                if pos == ab { von = Some(i); }
+                pos += e.dauer;
+                if pos == ab + t.laenge { return von.map(|a| a..i + 1); }
+            }
+            None
+        };
+        let Some(hier) = bereich(start) else { return };
+        let mut sim = Element::neu(vec![], t.laenge);
+        sim.artikel = WIE_DAVOR;
+        if !self.wie_davor(start, &sim) { return; }
+        let voll = self.ausgeschrieben(v);
+        let s = &voll[..];
+        // (`voll` zählt anders, sobald davor schon ein `sim` steht)
+        let ab = |p: i64| { let mut q = 0; s.iter().take_while(|e| { q += e.dauer; q <= p }).count() };
+        let gleich = |a: &Element, b: &Element| (&a.koepfe, a.dauer, a.artikel, &a.vorschlaege) == (&b.koepfe, b.dauer, b.artikel, &b.vorschlaege);
+        let (a, b, c) = (ab(start - t.laenge), ab(start), ab(start + t.laenge));
+        let wie = b - a == c - b && (a..b).zip(b..c).all(|(i, j)| gleich(&s[i], &s[j]));
+        if !wie && !s[b..c].iter().all(|e| e.koepfe.is_empty() && !e.unsichtbar) { return; }
+        sim.staerke = self.stimmen[v][hier.start].staerke.filter(|x| Some(*x) != s[a].staerke);
+        self.stimmen[v].splice(hier, [sim]);
+    }
+
     // ------------------------------------------------------------ Abspielen
 
     /// Die Wiederholungen ausgeschrieben: Läufe (geschrieben von, bis,
     /// gespielt ab) in Ticks. Ohne Wiederholungen ein einziger Lauf.
+    /// Wie oft eine Stelle erklingt, sagen ihre Klammern, sonst `x3` am `:|`.
     /// Nach einem D.C./D.S. gelten die Wiederholungen nicht mehr (nur die
     /// letzte Klammer erklingt), Fine beendet, Zur Coda springt zur Coda.
     pub fn ablauf(&self) -> Vec<(i64, i64, i64)> {
@@ -2018,17 +2133,33 @@ impl Stueck {
         let takte = self.takte_bis(self.laenge());
         let n = takte.len();
         let g = |p: i64| self.grenzen.get(&p).cloned().unwrap_or_default();
-        let volta: Vec<Option<u8>> = self.klammern(&takte).into_iter().map(|k| k.0).collect();
+        let volta: Vec<Option<u16>> = self.klammern(&takte).into_iter().map(|k| k.0).collect();
+        // Der letzte Durchgang einer Stelle mit Klammern: der höchste, den eine
+        // nennt; steht nur eine da, kommt nach ihr noch einer ohne sie.
+        let letzter = |i: usize| -> u8 {
+            let mut a = i;
+            while a > 0 && volta[a - 1].is_some() && !g(takte[a].start).auf { a -= 1; }
+            let mut b = i;
+            while b + 1 < n && volta[b + 1].is_some() && !g(takte[b + 1].start).auf { b += 1; }
+            let hoch = (a..=b).filter_map(|j| volta[j]).fold(0, |x, y| x | y).checked_ilog2().unwrap_or(1) as u8;
+            if hoch < 9 && (a..=b).all(|j| volta[j] == volta[a]) && g(takte[b].ende()).zu { hoch + 1 } else { hoch }
+        };
         let segno = takte.iter().position(|t| g(t.start).segno).unwrap_or(0);
         let coda = takte.iter().position(|t| g(t.start).coda);
         let mut folge: Vec<usize> = Vec::new();
         let (mut i, mut anfang, mut durchgang) = (0usize, 0usize, 1u8);
         let mut gesprungen = false;
         let mut schritte = 0;
-        while i < n && schritte < 16 * n {
+        while i < n && schritte < 32 * n {
             schritte += 1;
             if !gesprungen && g(takte[i].start).auf && i != anfang { anfang = i; durchgang = 1; }
-            if volta[i].is_some_and(|k| k != durchgang) { i += 1; continue; }
+            // hinter der letzten Klammer beginnt etwas Neues
+            if !gesprungen && durchgang > 1 && volta[i].is_none() && i > 0 && i != anfang && volta[i - 1].is_some_and(|k| k & 1 << durchgang != 0 || g(takte[i].start).zu) {
+                anfang = i;
+                durchgang = 1;
+            }
+            let jetzt = if gesprungen && volta[i].is_some() { letzter(i) } else { durchgang };
+            if volta[i].is_some_and(|k| k & 1 << jetzt == 0) { i += 1; continue; }
             folge.push(i);
             let e = g(takte[i].ende());
             if gesprungen {
@@ -2040,12 +2171,12 @@ impl Stueck {
                 continue;
             }
             if e.zu {
-                if durchgang == 1 { durchgang = 2; i = anfang; continue; }
-                durchgang = 1;
+                let mal = match volta[i] { Some(_) => letzter(i), None if e.mal > 0 => e.mal, None => 2 };
+                if durchgang < mal { durchgang += 1; i = anfang; continue; }
+                if volta[i].is_none() { durchgang = 1; anfang = i + 1; }
             }
             if let Some(sp) = e.sprung {
                 gesprungen = true;
-                durchgang = 2;
                 i = if sp == Sprung::DaCapo { 0 } else { segno };
                 continue;
             }
@@ -2071,10 +2202,10 @@ impl Stueck {
     /// Die Klammer (1., 2. …) jedes Takts und ob sie an seinem Ende mit
     /// einem Haken schließt: sie reicht ab `[n` bis `]` oder `:|` (mit
     /// Haken) bzw. bis zur nächsten Klammer oder zum nächsten `|:` (offen).
-    pub fn klammern(&self, takte: &[Takt]) -> Vec<(Option<u8>, bool)> {
+    pub fn klammern(&self, takte: &[Takt]) -> Vec<(Option<u16>, bool)> {
         let g = |p: i64| self.grenzen.get(&p).cloned().unwrap_or_default();
         let mut aus = Vec::with_capacity(takte.len());
-        let mut jetzt: Option<u8> = None;
+        let mut jetzt: Option<u16> = None;
         for (i, t) in takte.iter().enumerate() {
             let a = g(t.start);
             if a.auf { jetzt = None; }
@@ -2111,7 +2242,8 @@ impl Stueck {
         // Geschrieben: (Beginn, Dauer) in Ticks, Ton, Stärke, Stimme.
         let mut roh: Vec<(i64, i64, i32, u8, usize)> = Vec::new();
         let mut gebunden: Vec<(i32, usize)> = Vec::new();
-        for (v, stimme) in self.stimmen.iter().enumerate() {
+        for v in 0..self.stimmen.len() {
+            let stimme = self.ausgeschrieben(v);
             // Jede Stimme beginnt vorn, mit der Vorgabe-Stärke.
             let mut pos = 0i64;
             let mut stufe = STAERKE_VORGABE;
@@ -2859,6 +2991,56 @@ mod tests {
         assert!(f("c4/4( d))").contains("ohne '('"));
         assert!(f("c4/4((((( d").contains("mehr als 4"));
         assert!(f("c4/4)(").contains("auf einer Note"));
+    }
+
+    /// Die gespielten Takte (ab 0) eines Stücks im 1/4-Takt.
+    fn gespielt(t: &str) -> String {
+        stueck(&format!("time=1/4 {}", t)).ablauf().iter().flat_map(|l| (l.0..l.1).step_by(PPQ as usize)).map(|p| (p / PPQ).to_string()).collect()
+    }
+
+    #[test]
+    fn mehr_als_zwei_durchgaenge() {
+        assert_eq!(gespielt("|: c4/4 | d :|x3 e |"), "0101012");
+        assert_eq!(gespielt("|: c4/4 | [1,2 d :| [3 e ] | f | g :|"), "010102343434".replace("343434", "3434"));
+        assert_eq!(gespielt("|: c4/4 | [1-3 d :| [4 e |"), "01010102");
+        assert_eq!(gespielt("|: c4/4 | [1 d :| [2 e :| [3 f ] | g |"), "0102034");
+        // die einzige Klammer: danach geht es ohne sie weiter
+        assert_eq!(gespielt("|: c4/4 | [1 d :| e | f :| g |"), "01023234");
+        assert_eq!(gespielt("|: c4/4 | [1,2 d :| e |"), "010102");
+        // zwei Wiederholungen hintereinander
+        assert_eq!(gespielt("|: c4/4 | d :| e | f :| g |"), "010123234");
+        // nach einem Sprung gilt die letzte Klammer, und nichts wiederholt sich
+        assert_eq!(gespielt("|: c4/4 | [1,2 d :| [3 e ] | f dc |"), "0101023023");
+        let t = stueck("time=1/4 |: c4/4 | [1,2 d :| [3-5 e :|x2 f :| x4").text();
+        assert!(t.contains("[1,2 d4/4 :| [3-5 e4/4 :| f4/4 :| x4"), "{}", t);
+        assert_eq!(stueck(&t).text(), t);
+        let f = |t: &str| Stueck::neu().lesen(t).unwrap_err();
+        assert!(f("c4/1 | [1, d").contains("[1,2"));
+        assert!(f("c4/1 | [3-1 d").contains("[1,2"));
+        assert!(f("c4/1 | x3").contains("ohne ':|'"));
+        assert!(f("c4/1 :| x1").contains("x2 bis x9"));
+    }
+
+    #[test]
+    fn wie_der_takt_davor() {
+        let toene = |t: &str| stueck(t).ereignisse().iter().map(|e| (e[0], e[2] as i32)).collect::<Vec<_>>();
+        assert_eq!(toene("time=2/4 c4/4 d | sim | sim | e/2 |"), toene("time=2/4 c4/4 d | c d | c d | e/2 |"));
+        // (ein Tremolo am Taktstrich greift nicht in den Takt danach)
+        assert_eq!(toene("time=2/4 {trem3 c4/2 e } | sim |"), toene("time=2/4 {trem3 c4/2 e } | {trem3 c e } |"));
+        // die Stimme darunter geht weiter
+        assert_eq!(toene("time=1/4 {3 c4/8 d e } | sim | voice=2 g3/4 | a |"), toene("time=1/4 {3 c4/8 d e } | {3 c d e } | voice=2 g3/4 | a |"));
+        let s = stueck("time=2/4 c4/4 d | !f sim | e/2 |");
+        assert!(s.text().contains("| !f sim | e4/2 |"), "{}", s.text());
+        assert_eq!(stueck(&s.text()).stimmen, s.stimmen);
+        assert_eq!(s.ereignisse()[2][3], staerke_lesen("f").unwrap() as f64);
+        // wer davor etwas einfuegt, verschiebt es: dann ist es eine Pause
+        let mut s = stueck("time=2/4 c4/4 d | sim |");
+        s.einfuegen(0, 0, Element::neu(vec![], PPQ)).unwrap();
+        assert!(!s.text().contains("sim") && s.ereignisse().len() == 2, "{}", s.text());
+        let f = |t: &str| Stueck::neu().lesen(t).unwrap_err();
+        assert!(f("sim").contains("Takt davor"));
+        assert!(f("c4/1 | time=3/4 sim").contains("gleich langen"));
+        assert!(f("c4/1 | d/4 sim").contains("mitten im Takt"));
     }
 
     #[test]

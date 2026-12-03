@@ -353,6 +353,8 @@ fn note_set_pitches(r: &mut Ruf) -> Result<(), Fehler> {
         e.artikel &= modell::FERMATE;
         e.legato_auf = 0;
         e.legato_zu = 0;
+    } else {
+        e.artikel &= !modell::WIE_DAVOR;
     }
     p.geaendert();
     Ok(())

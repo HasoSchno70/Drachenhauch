@@ -15,9 +15,9 @@ use crate::glyphen::{self as gl, Glyphe, GROESSE, OBERLAENGE, S};
 use crate::taktart::{balken_gruppe, Taktart, Taktbild};
 use crate::trommel::{self, Form};
 use crate::griffbild;
-use crate::modell::{zerlegen, Element, GabelSpanne, Schluessel, Sprung, Stueck, Ton, Tuole, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
+use crate::modell::{durchgaenge, zerlegen, Element, GabelSpanne, Schluessel, Sprung, Stueck, Ton, Tuole, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
     ABSTRICH, AM_ENDE, AN_ALLEN, BALKEN_NEU, BALKEN_ZU, HALS_HOCH, HALS_RUNTER, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, ARPEGGIO, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, STACCATO, TENUTO, TREMOLO,
-    TRILLER, ZAESUR};
+    TRILLER, WIE_DAVOR, ZAESUR};
 
 const LINIE: f64 = 0.13;
 const HALS: f64 = 0.12;
@@ -428,9 +428,11 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
                     t.artikel |= e.artikel & AM_ENDE;
                 }
             };
-            if e.koepfe.is_empty() && pos == takt.start && seg == takt.laenge && !st.kurz_an(pos) {
+            let sim = st.wie_davor(pos, e);
+            if e.koepfe.is_empty() && pos == takt.start && seg == takt.laenge && (sim || !st.kurz_an(pos)) {
                 let mut t = Teil::neu(pos, seg, GANZE, 0, vec![], e, v, true);
                 markieren(&mut t, erstes, rest == 0);
+                if !sim { t.artikel &= !WIE_DAVOR; }
                 v_teile.push(t);
                 pos += seg;
                 erstes = false;
@@ -1618,7 +1620,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             z == 0 || !st.leere_weg
                 || ins.systeme.clone().any(|s| {
                     let quelle = st.tab_von(s).unwrap_or(s);
-                    teile.iter().any(|t| t.zeile == z && (t.system == s || t.system == quelle) && !t.pause())
+                    teile.iter().any(|t| t.zeile == z && (t.system == s || t.system == quelle) && (!t.pause() || t.artikel & WIE_DAVOR != 0))
                         || st.anweisungen.range((s, von)..(s, bis)).any(|(_, a)| crate::modell::Anweisung { tempo: None, ..a.clone() } != Default::default())
                 })
         }).collect();
@@ -1942,6 +1944,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 && grenze(takte[m + 1].start).volta.is_none() { m += 1; }
             // Ohne `[n` am Anfang ist es die Fortsetzung aus der Zeile davor.
             let neu = grenze(takte[anfang].start).volta.is_some();
+            let nr = durchgaenge(nr);
             let x0 = if neu { takte[anfang].x_auf + 0.2 } else { kopf_x[z] };
             let x1 = takte[m].x_ende - 0.3;
             a.linie(x0, y_volta, x1, y_volta, VOLTA);
@@ -1949,8 +1952,16 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 a.linie(x0, y_volta - VOLTA / 2.0, x0, y_volta + 1.5, VOLTA);
                 // Ziffer als Text, der Punkt als Punkt (eine Textschrift
                 // bliese ihn auf die Höhe der Ziffer auf).
-                a.text(char::from(b'0' + nr), x0 + 0.55, y_volta + 0.95, 1.3);
-                a.punkt(x0 + 1.1, y_volta + 1.5, 0.13);
+                let mut x = x0 + 0.55;
+                for (von, bis) in nr {
+                    for n in [von, bis] {
+                        a.text(char::from(b'0' + n), x, y_volta + 0.95, 1.3);
+                        a.punkt(x + 0.62, y_volta + 1.5, 0.13);
+                        x += 1.45;
+                        if von == bis { break; }
+                        if n == von { a.linie(x - 0.45, y_volta + 1.0, x + 0.1, y_volta + 1.0, 0.13); x += 0.7; }
+                    }
+                }
             }
             if klammern[m].1 { a.linie(x1, y_volta - VOLTA / 2.0, x1, y_volta + 1.5, VOLTA); }
             m += 1;
@@ -1970,6 +1981,10 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             let ge = grenze(takte[m].ende);
             let x = takte[m].x_ende - 0.3;
             let mut y = y;
+            if ge.zu && ge.mal > 0 {
+                a.wort(&format!("{}x", ge.mal), x, y, WORT);
+                y -= WORT * 1.1;
+            }
             if ge.zur_coda {
                 a.glyphe(gl::CODA, x - gl::CODA.b(), y, gl::CODA.unten);
                 a.wort("To Coda", x - gl::CODA.b() - 0.4, y, WORT);
@@ -2660,6 +2675,14 @@ fn kopf_form(kopf: Glyphe, midi: u8) -> Glyphe {
 }
 
 fn teil_zeichnen(a: &mut Ausgabe, t: &Teil) {
+    if t.pause() && t.artikel & WIE_DAVOR != 0 {
+        // wie der Takt davor: ein Schrägstrich zwischen zwei Punkten
+        let (x, y) = (t.x + gl::PAUSE_1.b() / 2.0, a.boden / 2.0);
+        a.viereck((x - 1.15, y + 1.0), (x - 0.5, y + 1.0), (x + 1.15, y - 1.0), (x + 0.5, y - 1.0));
+        a.punkt(x - 0.8, y - 0.5, 0.22);
+        a.punkt(x + 0.8, y + 0.5, 0.22);
+        return;
+    }
     if t.pause() {
         // Pausen: die ganze hängt an der zweiten Linie von oben, die halbe
         // sitzt auf der Mittellinie, die übrigen stehen um sie herum.

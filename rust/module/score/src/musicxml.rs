@@ -344,6 +344,9 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
     // Je Note (Stimme, Stelle in ihr), wie ihr Hals steht und ob ein Balken
     // sie mit der davor verbindet.
     let mut haende: Vec<(usize, usize, Option<bool>, bool)> = Vec::new();
+    // Takte, die den davor wiederholen (System, Beginn), und wo das gerade gilt.
+    let mut sim: Vec<(usize, i64)> = Vec::new();
+    let mut sim_an = [false; MAX_SYSTEME];
     let mut takt_anfang = 0i64;
     let takte: Vec<&Knoten> = part.alle("measure").collect();
     for (mi, m) in takte.iter().enumerate() {
@@ -376,7 +379,16 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
                     ziffern.push((takt_anfang + cursor + ziffern_ab, crate::generalbass::aus_xml(el)));
                     if el.kind("duration").is_some() { ziffern_ab += roh(el, teilung)?; }
                 }
-                "attributes" => attribute(&mut st, el, nr, &mut teilung, takt_anfang, takt_anfang + cursor)?,
+                "attributes" => {
+                    attribute(&mut st, el, nr, &mut teilung, takt_anfang, takt_anfang + cursor)?;
+                    for m in el.alle("measure-style") {
+                        let Some(w) = m.kind("measure-repeat") else { continue };
+                        // (mehrere Takte auf einmal bleiben Noten)
+                        let an = w.attr("type") == Some("start") && matches!(w.text.trim(), "" | "1");
+                        let nur = m.attr("number").and_then(|n| n.parse::<usize>().ok());
+                        for (s, x) in sim_an.iter_mut().enumerate() { if nur.is_none_or(|n| n == s + 1) { *x = an; } }
+                    }
+                }
                 "backup" => cursor = (cursor - roh(el, teilung)?).max(0),
                 "print" => {
                     if let Some(n) = el.text_von("measure-numbering") { st.taktzahlen = n != "none"; }
@@ -544,6 +556,7 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
             }
         }
         for w in am_anfang { marke_setzen(&mut st, takt_anfang, w); }
+        sim.extend((0..MAX_SYSTEME).filter(|&s| sim_an[s]).map(|s| (s, takt_anfang)));
         takt_anfang += soll;
         for el in ende_marken { taktstrich_lesen(&mut st, el, takt_anfang, false); }
         for w in am_ende { marke_setzen(&mut st, takt_anfang, w); }
@@ -551,6 +564,9 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
     st.stimme = 0;
     let haende: Vec<_> = haende.into_iter().map(|(v, k, hals, balken)| (st.erste_nr(v) + k, hals, balken)).collect();
     satz::von_hand(&mut st, &haende);
+    for (s, ab) in sim {
+        for v in s * MAX_STIMMEN..(s + 1) * MAX_STIMMEN { st.wie_davor_falten(v, ab); }
+    }
     st.enden_kuerzen();
     st.tab_falten();
     Ok((st, gelesen))
@@ -788,14 +804,16 @@ fn taktstrich_lesen(st: &mut Stueck, el: &Knoten, pos: i64, links: bool) {
     if let Some(r) = el.kind("repeat") {
         match r.attr("direction") {
             Some("forward") => g.auf = true,
-            Some("backward") if pos > 0 => g.zu = true,
+            Some("backward") if pos > 0 => {
+                g.zu = true;
+                g.mal = r.attr("times").and_then(|n| n.parse().ok()).filter(|n| (3..=9).contains(n)).unwrap_or(0);
+            }
             _ => {}
         }
     }
     let zu = g.zu;
     if let Some(e) = el.kind("ending") {
-        let nr = e.attr("number").unwrap_or("1").split(|c: char| !c.is_ascii_digit()).find(|s| !s.is_empty())
-            .and_then(|s| s.parse::<u8>().ok()).filter(|n| (1..=9).contains(n));
+        let nr = crate::modell::durchgaenge_lesen(e.attr("number").unwrap_or("1"));
         match e.attr("type") {
             Some("start") if links => g.volta = nr,
             Some("stop") if !links && !zu => g.volta_zu = true,
@@ -1466,7 +1484,18 @@ pub fn schreiben(st: &Stueck) -> String {
 
 /// Die Takte eines Instruments, des `nr`-ten Teils (ab 1).
 fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
-    let st = &st.tab_ausschreiben();
+    let mut st = st.tab_ausschreiben();
+    // Takte, die den davor wiederholen, stehen mit ihren Noten da.
+    let mut sim: std::collections::BTreeSet<(usize, i64)> = Default::default();
+    for v in 0..st.stimmen.len() {
+        let mut pos = 0;
+        for e in &st.stimmen[v] {
+            if st.wie_davor(pos, e) { sim.insert((v / MAX_STIMMEN, pos)); }
+            pos += e.dauer;
+        }
+        st.stimmen[v] = st.ausgeschrieben(v);
+    }
+    let st = &st;
     let mut teile = satz::teile(st);
     crate::tab::auf_saiten(st, &mut teile);
     satz::vorzeichen(st, &mut teile);
@@ -1493,9 +1522,10 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
             _ if m == 0 && st.taktzahlen => x.push_str("      <print>\n        <measure-numbering>system</measure-numbering>\n      </print>\n"),
             _ => {}
         }
+        let nummer = |n: u16| (1..=9).filter(|i| n & 1 << i != 0).map(|i: u8| i.to_string()).collect::<Vec<_>>().join(", ");
         if ga.auf || ga.volta.is_some() {
             x.push_str("      <barline location=\"left\">\n");
-            if let Some(n) = ga.volta { x.push_str(&format!("        <ending number=\"{}\" type=\"start\"/>\n", n)); }
+            if let Some(n) = ga.volta { x.push_str(&format!("        <ending number=\"{}\" type=\"start\"/>\n", nummer(n))); }
             if ga.auf { x.push_str("        <bar-style>heavy-light</bar-style>\n        <repeat direction=\"forward\"/>\n"); }
             x.push_str("      </barline>\n");
         }
@@ -1537,6 +1567,13 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
         }
         if let Some(p) = mehrtakt.iter().find(|p| p.start == m) {
             x.push_str(&format!("      <attributes>\n        <measure-style>\n          <multiple-rest>{}</multiple-rest>\n        </measure-style>\n      </attributes>\n", p.len()));
+        }
+        for s in 0..systeme {
+            let da = |t: Option<&crate::modell::Takt>| t.is_some_and(|t| sim.contains(&(s, t.start)));
+            let art = match (da(m.checked_sub(1).map(|i| &takte[i])), da(Some(takt))) { (false, true) => "start", (true, false) => "stop", _ => continue };
+            let nummer = if systeme > 1 { format!(" number=\"{}\"", s + 1) } else { String::new() };
+            x.push_str(&format!("      <attributes>\n        <measure-style{}>\n          <measure-repeat type=\"{}\">{}</measure-repeat>\n        </measure-style>\n      </attributes>\n",
+                nummer, art, if art == "start" { "1" } else { "" }));
         }
         // Segno und Coda über dem Anfang des Takts.
         if let Some(t) = &ga.probe {
@@ -1625,9 +1662,12 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
             let stil = if ge.zu || letzter { "light-heavy" } else if ge.doppelt { "light-light" } else { "regular" };
             x.push_str(&format!("        <bar-style>{}</bar-style>\n", stil));
             if let Some(n) = volta_ende {
-                x.push_str(&format!("        <ending number=\"{}\" type=\"{}\"/>\n", n, if haken { "stop" } else { "discontinue" }));
+                x.push_str(&format!("        <ending number=\"{}\" type=\"{}\"/>\n", nummer(n), if haken { "stop" } else { "discontinue" }));
             }
-            if ge.zu { x.push_str("        <repeat direction=\"backward\"/>\n"); }
+            if ge.zu {
+                let mal = if ge.mal > 0 { format!(" times=\"{}\"", ge.mal) } else { String::new() };
+                x.push_str(&format!("        <repeat direction=\"backward\"{}/>\n", mal));
+            }
             x.push_str("      </barline>\n");
         }
         x.push_str("    </measure>\n");
@@ -1642,6 +1682,23 @@ mod tests {
         let mut s = Stueck::neu();
         s.lesen(t).unwrap();
         s
+    }
+
+    #[test]
+    fn wiederholungen_rundweg() {
+        for t in ["time=1/4 |: c4/4 | [1,2 d :| [3-5 e ] | |: f :| x3 g |",
+                  "time=2/4 c4/4 {3 d/8 e f } | sim | !f sim | g/2 | voice=2 c3/2 | d | sim | e |",
+                  "time=2/4 c4/4 d | sim | r/2 | e/2 | staff=2 clef=bass c3/2 | d | e | sim |",
+                  "time=2/4 c4/4 d | sim | staff=2 clef=bass c3/2 | c |"] {
+            let s = stueck(t);
+            let x = schreiben(&s);
+            assert_eq!(lesen(&x, 0).unwrap().text(), s.text(), "{}", x);
+        }
+        let x = schreiben(&stueck("time=1/4 |: c4/4 | [1,2 d :|x3 e | sim |"));
+        assert!(x.contains("<ending number=\"1, 2\" type=\"start\"/>") && x.contains("<repeat direction=\"backward\" times=\"3\"/>"));
+        assert_eq!(schreiben(&stueck("time=1/4 {3 c4/8 d e } | sim |")).matches("<tuplet type=\"start\"").count(), 2);
+        // die Noten stehen da, auch wer das Zeichen nicht kennt, spielt richtig
+        assert!(x.contains("<measure-repeat type=\"start\">1</measure-repeat>") && x.matches("<step>E</step>").count() == 2);
     }
 
     #[test]
