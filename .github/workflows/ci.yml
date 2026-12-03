@@ -17,6 +17,57 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Der schmale Weg (.github/ci-umfang.sh): ein PR, der nur Pakete
+  # (bibliotheken/), eigene Module (rust/module/), das Handbuch oder deren
+  # Sammlungen anfasst, braucht nicht die volle Runtime-CI. Dann baut allein
+  # posix-test auf Linux dhrt und laeuft die Sammlungen, die das Skript nennt;
+  # die anderen Pflichtpruefungen ueberspringen ihre SCHRITTE und enden gruen.
+  #
+  # Bewusst Schritte statt ganzer Jobs: `main` verlangt die Pruefungen beim
+  # Namen ("test (3.12)", "posix-test (macos-latest)" ...). Ein Matrix-Job,
+  # der als Ganzes uebersprungen wird, meldet sich ohne seine Matrix ("test")
+  # -- die verlangte Pruefung stuende fuer immer auf "erwartet".
+  #
+  # Ein Lauf auf `main` (push) ist immer der volle; kann das Skript die
+  # Liste nicht lesen, ebenso.
+  umfang:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      schmal: ${{ steps.umfang.outputs.schmal }}
+      sammlungen: ${{ steps.umfang.outputs.sammlungen }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .github
+            tests/pruef/werkzeugkette
+
+      - name: Geaenderte Dateien einordnen
+        id: umfang
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "schmal=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh api --paginate "repos/${{ github.repository }}/pulls/$PR/files" --jq '.[] |
+            if .status == "renamed" then "D\t\(.previous_filename)\nA\t\(.filename)"
+            elif .status == "added" or .status == "copied" then "A\t\(.filename)"
+            elif .status == "removed" then "D\t\(.filename)"
+            else "M\t\(.filename)" end' > liste.txt || : > liste.txt
+          # Die API nennt hoechstens 3000 Dateien; ein groesserer PR geht voll.
+          if [ "$(wc -l < liste.txt)" -ge 3000 ]; then : > liste.txt; fi
+          echo "$(wc -l < liste.txt) Dateien im PR:"
+          head -50 liste.txt
+          bash .github/ci-umfang.sh liste.txt > umfang.txt || echo "schmal=false" > umfang.txt
+          cat umfang.txt
+          cat umfang.txt >> "$GITHUB_OUTPUT"
+
   # Seit 2026-09-21 OHNE pytest, mypy und pip (docs/intern/entwurf-python-abbau.md,
   # 7.7 Punkt 6): geprueft wird nur noch ueber `dhrt test tests/pruef`. Python
   # bleibt allein fuer den Bauschritt (`rust/build_runtime.py`, nur
@@ -27,7 +78,10 @@ jobs:
   # verlangt die Pruefung "test (3.12)" beim NAMEN. Ein neuer Name meldete
   # sich nie, und jeder PR stuende fuer immer auf "erwartet".
   test:
-    runs-on: windows-latest
+    needs: umfang
+    # Auf dem schmalen Weg meldet der Job nur "nichts zu tun" -- dafuer reicht
+    # ein Linux-Laeufer (die fuer macOS und Windows sind knapp). Ebenso unten.
+    runs-on: ${{ needs.umfang.outputs.schmal == 'true' && 'ubuntu-latest' || 'windows-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -52,11 +106,18 @@ jobs:
       # dieser Lauf nicht. Das waere ein Compiler-Fehler und entsprechend selten;
       # der Handel ist bewusst.
       CARGO_PROFILE_RELEASE_LTO: thin
+      SCHMAL: ${{ needs.umfang.outputs.schmal }}
 
     steps:
+      - name: Schmaler Weg -- geprueft wird auf posix-test (ubuntu-latest)
+        if: env.SCHMAL == 'true'
+        run: echo "Nur Pakete, eigene Module oder Handbuch geaendert (.github/ci-umfang.sh)."
+
       - uses: actions/checkout@v7
+        if: env.SCHMAL != 'true'
 
       - name: Set up Python ${{ matrix.python-version }}
+        if: env.SCHMAL != 'true'
         uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
@@ -76,8 +137,10 @@ jobs:
       # DHRT_NO_GRAPHICS wuerden die Grafik-Tests hier FEHLSCHLAGEN statt zu
       # ueberspringen (die Regel steht in `pruefsammlung::nicht_pruefbar`).
       - uses: dtolnay/rust-toolchain@stable
+        if: env.SCHMAL != 'true'
 
       - name: Rust-Abhaengigkeiten cachen
+        if: env.SCHMAL != 'true'
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust/drachenhauch_runtime
@@ -86,6 +149,7 @@ jobs:
       # rust/build_runtime.py) -- ohne sie
       # uebersprange sich tests/pruef/werkzeugkette/export_schlank.dhtest.
       - name: dhrt bauen (Runtime fuer die Pruefsammlungen)
+        if: env.SCHMAL != 'true'
         run: python rust/build_runtime.py --laufzeiten
 
       # Die Pruefsammlungen laufen DIREKT, nicht ueber pytest: bis 2026-09-20
@@ -107,6 +171,7 @@ jobs:
       # demselben Tag auch greift, wenn der Fall selbst mit 0 endet und nur
       # sein KIND kein Fenster bekam.
       - name: Pruefsammlungen (dhrt test)
+        if: env.SCHMAL != 'true'
         env:
           DH_OHNE_AUDIO: 1
         run: rust/drachenhauch_runtime/target/release/dhrt.exe test tests/pruef
@@ -117,6 +182,7 @@ jobs:
       # -- die langsamen Sammlungen (IDE, Werkzeuge) laufen oben mit
       # Maschinencode; Linux und macOS fahren beide Wege ganz.
       - name: Pruefsammlungen ohne Maschinencode (DHRT_JIT=aus)
+        if: env.SCHMAL != 'true'
         env:
           DH_OHNE_AUDIO: 1
           DHRT_JIT: aus
@@ -149,25 +215,38 @@ jobs:
   # Grafik-Builtin weiterhin als Fehler, sonst versteckt diese Bequemlichkeit
   # eines Tages eine echte Luecke.
   posix-test:
+    needs: umfang
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ needs.umfang.outputs.schmal == 'true' && 'ubuntu-latest' || matrix.os }}
     env:
       DHRT_NO_GRAPHICS: "1"
       # Wie im Windows-Job: fettes LTO ist der teuerste Schritt und fuer einen
       # Testlauf unnoetig. Begruendung dort.
       CARGO_PROFILE_RELEASE_LTO: thin
+      # Der schmale Weg (Job `umfang`): nur Linux baut und prueft, und nur
+      # die Sammlungen aus SAMMLUNGEN.
+      SCHMAL: ${{ needs.umfang.outputs.schmal }}
+      SAMMLUNGEN: ${{ needs.umfang.outputs.sammlungen }}
+      MIT_BAU: ${{ needs.umfang.outputs.schmal != 'true' || matrix.os == 'ubuntu-latest' }}
 
     # Kein setup-python: gebaut wird mit cargo direkt, und die eine Probe, die
     # Python braucht (build_wasm.dhtest), nimmt das python3 des Laeufers.
     steps:
+      - name: Schmaler Weg -- geprueft wird auf ubuntu-latest
+        if: env.MIT_BAU != 'true'
+        run: echo "Nur Pakete, eigene Module oder Handbuch geaendert (.github/ci-umfang.sh)."
+
       - uses: actions/checkout@v7
+        if: env.MIT_BAU == 'true'
 
       - uses: dtolnay/rust-toolchain@stable
+        if: env.MIT_BAU == 'true'
 
       - name: Rust-Abhaengigkeiten cachen
+        if: env.MIT_BAU == 'true'
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust/drachenhauch_runtime
@@ -187,6 +266,7 @@ jobs:
       # hier echt durchlaufen (Linux gegen einen eigenen dbus-daemon, macOS
       # mit echten AppKit-Objekten) -- tests/pruef/geraete/tray.dhtest ruft es auf.
       - name: dhrt bauen (ohne Grafik)
+        if: env.MIT_BAU == 'true'
         working-directory: rust/drachenhauch_runtime
         run: cargo build --release --locked --features "db pg mysql net http smtp pdf physik jit ffi tray"
 
@@ -196,7 +276,7 @@ jobs:
       # DH_TEST_MYSQL; ohne die Variablen ueberspringt sie sich (macOS,
       # Windows).
       - name: Datenbank-Server starten (nur Linux)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && env.SCHMAL != 'true'
         run: |
           sudo systemctl start postgresql.service
           sudo -u postgres psql -q -c "CREATE ROLE dh LOGIN PASSWORD 'dhtest' CREATEDB"
@@ -211,18 +291,20 @@ jobs:
       # DH_TEST_GPIO_SIM und DH_TEST_I2C fuer die folgenden Schritte. Geht
       # etwas nicht, fehlt die Variable und die Faelle ueberspringen sich.
       - name: Simulierte Pins (nur Linux)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && env.SCHMAL != 'true'
         run: sh tests/pruef/_hilfen/pins_simulieren.sh >> "$GITHUB_ENV"
 
       # Wie im Windows-Job: die Sammlungen direkt, ohne pytest als Anker.
       # Ohne Grafik ueberspringen sich die Fenster-Faelle selbst.
       - name: Pruefsammlungen (dhrt test)
+        if: env.SCHMAL != 'true'
         run: rust/drachenhauch_runtime/target/release/dhrt test tests/pruef
 
       # Dieselben Sammlungen ohne Maschinencode (Regel 3 aus
       # docs/intern/entwurf-maschinencode.md; seit M5 ist der Lauf oben der mit
       # Maschinencode -- auf macOS zugleich der Beleg fuer arm64).
       - name: Pruefsammlungen ohne Maschinencode (DHRT_JIT=aus)
+        if: env.SCHMAL != 'true'
         env:
           DHRT_JIT: aus
         run: rust/drachenhauch_runtime/target/release/dhrt test tests/pruef
@@ -234,8 +316,16 @@ jobs:
       # GitHub sie im Dezember 2026 reihenweise nach rund 20 Minuten ohne
       # Laeufer ab. Ein Job je Push wartet halb so oft.
       - name: Rust-Pruefungen (nur macOS)
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && env.SCHMAL != 'true'
         uses: ./.github/actions/rust-check
+
+      # Der schmale Weg: die Sammlungen der Pakete, Module und des Handbuchs,
+      # die .github/ci-umfang.sh nennt -- mit Maschinencode und ohne.
+      - name: Pruefsammlungen des schmalen Wegs
+        if: env.SCHMAL == 'true' && env.MIT_BAU == 'true'
+        run: |
+          rust/drachenhauch_runtime/target/release/dhrt test $SAMMLUNGEN
+          DHRT_JIT=aus rust/drachenhauch_runtime/target/release/dhrt test $SAMMLUNGEN
 
   # Cross-Platform-Migration Phase 2: erstes automatisches Signal, ob der
   # Rust-Kern (dhrt) auch auf Linux/macOS ueberhaupt kompiliert -- bisher
@@ -245,15 +335,25 @@ jobs:
   # `.github/actions/rust-check`; macOS faehrt sie im Job `posix-test` mit
   # (Begruendung dort), darum steht macOS hier nicht in der Matrix.
   rust-check:
+    needs: umfang
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ needs.umfang.outputs.schmal == 'true' && 'ubuntu-latest' || matrix.os }}
+    env:
+      SCHMAL: ${{ needs.umfang.outputs.schmal }}
 
     steps:
+      - name: Schmaler Weg -- die Runtime ist unberuehrt
+        if: env.SCHMAL == 'true'
+        run: echo "Nur Pakete, eigene Module oder Handbuch geaendert (.github/ci-umfang.sh)."
+
       - uses: actions/checkout@v7
+        if: env.SCHMAL != 'true'
 
       - uses: dtolnay/rust-toolchain@stable
+        if: env.SCHMAL != 'true'
 
       - uses: ./.github/actions/rust-check
+        if: env.SCHMAL != 'true'
