@@ -72,6 +72,15 @@ pub const OKTAVE_8VB: Glyphe = g(0x1D137, 50.0, 702.0, 603.0, 368.0, 703.0);
 pub const OKTAVE_15MA: Glyphe = g(0x1D138, 50.0, 707.0, 868.0, 363.0, 968.0);
 pub const OKTAVE_15MB: Glyphe = g(0x1D139, 50.0, 702.0, 856.0, 368.0, 956.0);
 pub const TRILLER: Glyphe = g(0x1D196, 50.0, 636.0, 450.0, 403.0, 550.0);
+pub const KEIL: Glyphe = g(0x1D17E, 50.0, 1409.0, 102.0, 169.0, 0.0);
+pub const DOPPELSCHLAG: Glyphe = g(0x1D197, 50.0, 757.0, 643.0, 266.0, 743.0);
+pub const DOPPELSCHLAG_UM: Glyphe = g(0x1D198, 50.0, 755.0, 643.0, 266.0, 743.0);
+/// Der Pralltriller besteht aus zwei Stücken nebeneinander.
+pub const PRALLER_1: Glyphe = g(0x1D19C, -37.0, 776.0, 302.0, 241.0, 244.0);
+pub const PRALLER_2: Glyphe = g(0x1D19D, -37.0, 777.0, 356.0, 238.0, 244.0);
+pub const ABSTRICH: Glyphe = g(0x1D1AA, 50.0, 389.0, 238.0, 232.0, 0.0);
+pub const AUFSTRICH: Glyphe = g(0x1D1AB, 50.0, 389.0, 156.0, 270.0, 0.0);
+pub const ATEM: Glyphe = g(0x1D112, 50.0, 389.0, 180.0, 300.0, 280.0);
 
 /// Alle Zeichen der Tafel (für den Vergleich mit der Schrift).
 #[cfg(test)]
@@ -80,6 +89,7 @@ pub const ALLE: &[Glyphe] = &[
     PAUSE_1, PAUSE_2, PAUSE_4, PAUSE_8, PAUSE_16, PAUSE_32, PAUSE_64,
     KREUZ, BE, AUFLOESUNG, DOPPELKREUZ, DOPPEL_BE, DYN_P, DYN_M, DYN_F,
     FERMATE_OBEN, FERMATE_UNTEN, STACCATO, AKZENT, TENUTO, MARCATO, SEGNO, CODA, TRILLER,
+    KEIL, DOPPELSCHLAG, DOPPELSCHLAG_UM, PRALLER_1, PRALLER_2, ABSTRICH, AUFSTRICH, ATEM,
     PEDAL, PEDAL_AUF, OKTAVE_8VA, OKTAVE_8VB, OKTAVE_15MA, OKTAVE_15MB,
 ];
 

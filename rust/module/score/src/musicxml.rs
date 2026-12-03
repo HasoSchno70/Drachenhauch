@@ -13,7 +13,7 @@
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
 //! Attribute, Text und die fünf Entitäten -- keine Namensräume, kein Schema.
 
-use crate::modell::{zahl, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
+use crate::modell::{zahl, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
     MAX_SYSTEME, PPQ, STACCATO, STAERKEN, TENUTO};
 use crate::partitur::Name;
 use crate::satz;
@@ -620,19 +620,25 @@ fn lyric_lesen(st: &mut Stueck, el: &Knoten, v: usize, melisma: &mut [bool; MAX_
     e.silben.sort_by_key(|s| s.0);
 }
 
+/// Artikulation und Verzierungen: Bit, Gruppe und Name in `<notations>`.
+const ZEICHEN: [(u32, &str, &str); 14] = [(STACCATO, "articulations", "staccato"), (TENUTO, "articulations", "tenuto"), (AKZENT, "articulations", "accent"),
+    (MARCATO, "articulations", "strong-accent"), (KEIL, "articulations", "staccatissimo"), (ATEM, "articulations", "breath-mark"),
+    (ZAESUR, "articulations", "caesura"), (TRILLER, "ornaments", "trill-mark"), (MORDENT, "ornaments", "mordent"), (PRALLER, "ornaments", "inverted-mordent"),
+    (DOPPELSCHLAG, "ornaments", "turn"), (DOPPELSCHLAG_UM, "ornaments", "inverted-turn"), (ABSTRICH, "technical", "down-bow"), (AUFSTRICH, "technical", "up-bow")];
+
 fn notationen_lesen(st: &mut Stueck, el: &Knoten, v: usize, legato: &mut [Vec<String>], trommeln: &Trommeln) {
     let Some(e) = st.stimmen[v].last_mut() else { return };
     for n in el.alle("notations") {
-        if let Some(a) = n.kind("articulations") {
-            for k in &a.kinder {
-                e.artikel |= match k.name.as_str() {
-                    "staccato" => STACCATO, "tenuto" => TENUTO, "accent" => AKZENT, "strong-accent" => MARCATO, _ => 0,
-                };
-            }
+        for k in ["articulations", "ornaments", "technical"].iter().flat_map(|a| n.alle(a)).flat_map(|a| &a.kinder) {
+            e.artikel |= match k.name.as_str() {
+                "tremolo" if k.attr("type").unwrap_or("single") == "single" =>
+                    k.text.trim().parse::<usize>().ok().and_then(|n| TREMOLO.get(n.wrapping_sub(1))).copied().unwrap_or(0),
+                name => ZEICHEN.iter().find(|z| z.2 == name).map(|z| z.0).unwrap_or(0),
+            };
         }
+        if n.alle("glissando").chain(n.alle("slide")).any(|g| g.attr("type") == Some("start")) { e.artikel |= GLISSANDO; }
         if n.kind("fermata").is_some() { e.artikel |= FERMATE; }
         if n.kind("arpeggiate").is_some() { e.artikel |= ARPEGGIO; }
-        if n.alle("ornaments").any(|o| o.kind("trill-mark").is_some()) { e.artikel |= TRILLER; }
         // der Finger steht am Ton: einreihen, wo sein Kopf im Akkord liegt
         let finger = n.alle("technical").find_map(|t| t.text_von("fingering")).and_then(|f| f.parse::<u8>().ok()).filter(|f| *f <= 5);
         if let (Some(f), Ok(Some(k))) = (finger, kopf_lesen(el, "", trommeln)) {
@@ -1099,15 +1105,16 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, teil: usize, stimme: usize, sy
         *legato += 1;
         einmal.push_str(&format!("          <slur type=\"start\" number=\"{}\"/>\n", legato));
     }
-    let artikel: Vec<&str> = [(STACCATO, "staccato"), (TENUTO, "tenuto"), (AKZENT, "accent"), (MARCATO, "strong-accent")]
-        .iter().filter(|(b, _)| t.artikel & b != 0).map(|(_, n)| *n).collect();
-    if !artikel.is_empty() {
-        einmal.push_str("          <articulations>\n");
-        for a in artikel { einmal.push_str(&format!("            <{}/>\n", a)); }
-        einmal.push_str("          </articulations>\n");
+    for gruppe in ["articulations", "ornaments", "technical"] {
+        let mut drin: String = ZEICHEN.iter().filter(|(b, g, _)| t.artikel & b != 0 && *g == gruppe).map(|(_, _, n)| format!("            <{}/>\n", n)).collect();
+        if gruppe == "ornaments" {
+            if let Some(n) = TREMOLO.iter().position(|b| t.artikel & b != 0) { drin.push_str(&format!("            <tremolo type=\"single\">{}</tremolo>\n", n + 1)); }
+        }
+        if !drin.is_empty() { einmal.push_str(&format!("          <{0}>\n{1}          </{0}>\n", gruppe, drin)); }
     }
+    if t.gliss_zu { einmal.push_str("          <slide type=\"stop\" number=\"1\"/>\n"); }
+    if t.artikel & GLISSANDO != 0 { einmal.push_str("          <slide type=\"start\" number=\"1\"/>\n"); }
     if t.artikel & FERMATE != 0 { einmal.push_str("          <fermata type=\"upright\"/>\n"); }
-    if t.artikel & TRILLER != 0 { einmal.push_str("          <ornaments>\n            <trill-mark/>\n          </ornaments>\n"); }
     if t.pause() {
         if t.ganztakt {
             x.push_str(&format!("      <note>\n        <rest measure=\"yes\"/>\n        <duration>{}</duration>\n        <voice>{}</voice>\n{}", t.dauer, stimme, staff));
@@ -1900,5 +1907,17 @@ mod tests {
         assert_eq!(z.text(), s.text());
         assert!(s.text().contains(" multirest=on"));
         assert!(z.mehrtaktpausen && !lesen(&schreiben(&stueck("R | R |")), 0).unwrap().mehrtaktpausen);
+    }
+
+    #[test]
+    fn alle_verzierungen_ueber_musicxml() {
+        let s = stueck("c4/4-trem2 d-tr-up e-wedge-mordent f-prall-down | g/4-turn a-iturn b-trem1 c5-gliss | d/4-breath e-caesura f/2-trem3 |");
+        let x = schreiben(&s);
+        assert!(x.contains("<tremolo type=\"single\">3</tremolo>") && x.contains("<slide type=\"stop\" number=\"1\"/>"), "{}", x);
+        assert_eq!(lesen(&x, 0).unwrap().stimmen, s.stimmen);
+        assert!(!schreiben(&stueck("c4/2-gliss r |")).contains("<slide"));
+        // Das Wort „start" eines Tremolos zwischen zwei Noten ist keins an der Note.
+        let z = lesen(&x.replace("type=\"single\">3", "type=\"start\">3"), 0).unwrap();
+        assert_eq!(z.stimmen[0].last().unwrap().artikel, 0);
     }
 }

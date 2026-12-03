@@ -94,17 +94,38 @@ pub struct Tuole {
     pub gruppe: u32,
 }
 
-/// Artikulation als Bits eines `u8`.
-pub const STACCATO: u8 = 1;
-pub const TENUTO: u8 = 2;
-pub const AKZENT: u8 = 4;
-pub const MARCATO: u8 = 8;
-pub const FERMATE: u8 = 16;
-pub const TRILLER: u8 = 32;
-pub const ARPEGGIO: u8 = 64;
-/// Wie sie im Notentext heißen (`c4/4-.`), in der Reihenfolge der Ausgabe.
-pub const ARTIKEL: [(&str, u8); 7] = [(".", STACCATO), ("-", TENUTO), (">", AKZENT), ("^", MARCATO), ("fermata", FERMATE),
-    ("tr", TRILLER), ("arp", ARPEGGIO)];
+/// Artikulation und Verzierungen als Bits eines `u32`.
+pub const STACCATO: u32 = 1;
+pub const TENUTO: u32 = 2;
+pub const AKZENT: u32 = 4;
+pub const MARCATO: u32 = 8;
+pub const FERMATE: u32 = 16;
+pub const TRILLER: u32 = 32;
+pub const ARPEGGIO: u32 = 64;
+/// Staccatissimo.
+pub const KEIL: u32 = 1 << 7;
+/// Mordent (Nebennote unten), Pralltriller (oben), Doppelschlag (beide).
+pub const MORDENT: u32 = 1 << 8;
+pub const PRALLER: u32 = 1 << 9;
+pub const DOPPELSCHLAG: u32 = 1 << 10;
+pub const DOPPELSCHLAG_UM: u32 = 1 << 11;
+/// Tremolo mit einem, zwei oder drei Strichen.
+pub const TREMOLO: [u32; 3] = [1 << 12, 1 << 13, 1 << 14];
+pub const TREMOLI: u32 = TREMOLO[0] | TREMOLO[1] | TREMOLO[2];
+pub const ABSTRICH: u32 = 1 << 15;
+pub const AUFSTRICH: u32 = 1 << 16;
+/// Hinter der Note: Atemzeichen, Zäsur, Glissando zur nächsten.
+pub const ATEM: u32 = 1 << 17;
+pub const ZAESUR: u32 = 1 << 18;
+pub const GLISSANDO: u32 = 1 << 19;
+/// Was am letzten Teil einer übergebundenen Note steht.
+pub const AM_ENDE: u32 = ATEM | ZAESUR | GLISSANDO;
+/// Wie sie im Notentext heißen (`c4/4-.`), in der Reihenfolge der Ausgabe;
+/// beim Lesen gilt der erste, mit dem es weitergeht (`trem3` vor `tr`).
+pub const ARTIKEL: [(&str, u32); 20] = [(".", STACCATO), ("-", TENUTO), (">", AKZENT), ("^", MARCATO), ("fermata", FERMATE),
+    ("trem1", TREMOLO[0]), ("trem2", TREMOLO[1]), ("trem3", TREMOLO[2]), ("tr", TRILLER), ("arp", ARPEGGIO), ("wedge", KEIL),
+    ("mordent", MORDENT), ("prall", PRALLER), ("turn", DOPPELSCHLAG), ("iturn", DOPPELSCHLAG_UM), ("down", ABSTRICH), ("up", AUFSTRICH),
+    ("breath", ATEM), ("caesura", ZAESUR), ("gliss", GLISSANDO)];
 
 /// Eine Vorschlagsnote (oder ein Akkord) vor einer Note: geschriebener
 /// Wert (mit Punkten), durchgestrichen (kurz) oder nicht (lang).
@@ -180,7 +201,7 @@ pub struct Element {
     /// Eine Pause, die nur Zeit füllt (`s`, fehlende Stimme in MusicXML).
     pub unsichtbar: bool,
     /// Artikulation (Bits `STACCATO` …).
-    pub artikel: u8,
+    pub artikel: u32,
     /// Fingersatz (0 bis 5), der unterste Ton zuerst; höchstens je Ton einer.
     pub finger: Vec<u8>,
     /// So viele Legatobögen enden hier bzw. beginnen hier (ineinander:
@@ -565,7 +586,7 @@ pub fn text_schreiben(t: &str) -> String {
 struct Zusatz {
     dauer: i64,
     bogen: bool,
-    artikel: u8,
+    artikel: u32,
     finger: Vec<u8>,
     auf: u8,
     zu: u8,
@@ -587,7 +608,7 @@ fn zusatz_lesen(w: &str, z: &[char], mut i: usize, zs: &mut Zusatz) -> Ergebnis<
                 }
                 let rest: String = z[i + 1..].iter().collect();
                 let Some((name, bit)) = ARTIKEL.iter().find(|(n, _)| rest.starts_with(n)) else {
-                    return Err(format!("'{}': unbekannte Artikulation '-{}' -- erwartet -. -- -> -^ -fermata -tr -arp oder einen Finger (-1)",
+                    return Err(format!("'{}': unbekannte Artikulation '-{}' -- erwartet -. -- -> -^ -fermata -tr -trem3 -mordent -prall -turn -gliss -breath (alle im Handbuch) oder einen Finger (-1)",
                         w, rest.chars().next().map(String::from).unwrap_or_default()));
                 };
                 zs.artikel |= bit;
@@ -606,7 +627,7 @@ fn zusatz_lesen(w: &str, z: &[char], mut i: usize, zs: &mut Zusatz) -> Ergebnis<
 
 /// Artikulation und Fingersatz, wie sie im Notentext hinter der Dauer
 /// stehen (`-.-1`).
-pub fn marken_lesen(text: &str) -> Ergebnis<(u8, Vec<u8>)> {
+pub fn marken_lesen(text: &str) -> Ergebnis<(u32, Vec<u8>)> {
     let z: Vec<char> = text.chars().filter(|c| !c.is_whitespace()).collect();
     let mut zs = Zusatz::default();
     zusatz_lesen(text, &z, 0, &mut zs)?;
@@ -617,10 +638,14 @@ pub fn marken_lesen(text: &str) -> Ergebnis<(u8, Vec<u8>)> {
 }
 
 /// Dasselbe als Text.
-pub fn marken_text(e: &Element) -> String {
+pub fn marken_text(e: &Element) -> String { marken_teil(e, true, true) }
+
+/// Was davon am ersten bzw. letzten Teil einer Note steht.
+fn marken_teil(e: &Element, erstes: bool, letztes: bool) -> String {
+    let hier = e.artikel & (TREMOLI | if erstes { !AM_ENDE } else { 0 } | if letztes { AM_ENDE } else { 0 });
     let mut t = String::new();
-    for (name, bit) in ARTIKEL { if e.artikel & bit != 0 { t.push('-'); t.push_str(name); } }
-    for f in &e.finger { t.push_str(&format!("-{}", f)); }
+    for (name, bit) in ARTIKEL { if hier & bit != 0 { t.push('-'); t.push_str(name); } }
+    if erstes { for f in &e.finger { t.push_str(&format!("-{}", f)); } }
     t
 }
 
@@ -1821,7 +1846,7 @@ impl Stueck {
                     }
                 }
                 // Artikulation und Legato-Anfang am ersten Teil, das Ende am letzten.
-                if k == 0 { zeile.push_str(&marken_text(e)); }
+                zeile.push_str(&marken_teil(e, k == 0, letztes));
                 if letztes { for _ in 0..e.legato_zu { zeile.push(')'); } }
                 if k == 0 { for _ in 0..e.legato_auf { zeile.push('('); } }
             }
@@ -1958,7 +1983,7 @@ impl Stueck {
             gebunden.clear();
             let gabeln = self.gabeln(v / MAX_STIMMEN);
             let mut gabel = 0;
-            for e in stimme {
+            for (ei, e) in stimme.iter().enumerate() {
                 while gabeln.get(gabel).is_some_and(|g| g.bis <= pos) {
                     let g = gabeln[gabel];
                     stufe = g.ziel.unwrap_or_else(|| g.hin(stufe));
@@ -1980,22 +2005,23 @@ impl Stueck {
                 let schritt = if e.artikel & ARPEGGIO != 0 { (PPQ / 16).min(dauer / 4 / e.koepfe.len().max(1) as i64) } else { 0 };
                 for (nr, k) in e.koepfe.iter().enumerate() {
                     let m = k.ton.midi();
-                    let d = if e.artikel & STACCATO != 0 && !k.bogen { dauer / 2 } else { dauer };
+                    let d = match e.artikel {
+                        _ if k.bogen => dauer,
+                        a if a & KEIL != 0 => dauer / 4,
+                        a if a & (STACCATO | ZAESUR) != 0 => dauer / 2,
+                        a if a & ATEM != 0 => dauer - (dauer / 4).min(PPQ / 4),
+                        _ => dauer,
+                    };
                     let spaeter = schritt * nr as i64;
                     let i = match gebunden.iter().find(|(t, _)| *t == m) {
                         Some(&(_, i)) => { roh[i].1 += d; i }
-                        None if e.artikel & TRILLER != 0 && nr + 1 == e.koepfe.len() => {
-                            let hoch = self.stufe_darueber(&k.ton, pos);
-                            // ungerade viele Zweiunddreißigstel: Anfang und Ende auf dem Ton
-                            let n = (d / (PPQ / 8)).max(3);
-                            let n = if n % 2 == 0 { n - 1 } else { n };
-                            for j in 0..n {
-                                let (a, b) = (d * j / n, d * (j + 1) / n);
-                                roh.push((pos + vor + a, b - a, if j % 2 == 0 { m } else { hoch }, laut, v));
+                        None => {
+                            let ab = pos + vor + spaeter;
+                            for (a, b, ton) in self.spielweise(e, nr, pos, d - spaeter, stimme.get(ei + 1)) {
+                                roh.push((ab + a, b - a, ton, laut, v));
                             }
                             roh.len() - 1
                         }
-                        None => { roh.push((pos + vor + spaeter, d - spaeter, m, laut, v)); roh.len() - 1 }
                     };
                     if k.bogen { neu_gebunden.push((m, i)); }
                 }
@@ -2030,14 +2056,60 @@ impl Stueck {
         aus
     }
 
-    /// Der Ton eine Stufe über `t` in der Tonart bei `pos` (für Triller).
-    fn stufe_darueber(&self, t: &Ton, pos: i64) -> i32 {
+    /// Wie der Kopf `nr` eines Elements in der Zeit `d` klingt: (von, bis,
+    /// Ton), der letzte reicht bis zum Ende. Verzierungen trägt der oberste.
+    fn spielweise(&self, e: &Element, nr: usize, pos: i64, d: i64, nach: Option<&Element>) -> Vec<(i64, i64, i32)> {
+        let t = &e.koepfe[nr].ton;
+        let m = t.midi();
+        let gleich = |n: i64, von: i64, ton: &dyn Fn(i64) -> i32| -> Vec<(i64, i64, i32)> {
+            (0..n).map(|j| (von + (d - von) * j / n, von + (d - von) * (j + 1) / n, ton(j))).collect()
+        };
+        if let Some(striche) = TREMOLO.iter().position(|b| e.artikel & b != 0) {
+            // so viele Schläge wie Striche und Fähnchen sagen
+            let schlag = PPQ.min(zerlegen(e.geschrieben())[0].0) >> (striche + 1);
+            let n = (e.geschrieben() as f64 / schlag as f64).round() as i64;
+            return gleich(n.clamp(1, (d / 8).max(1)), 0, &|_| m);
+        }
+        if e.artikel & GLISSANDO != 0 && t.trommel == 0 {
+            // in der zweiten Hälfte chromatisch zum nächsten Ton
+            let ziel = nach.and_then(|n| n.koepfe.get(nr).or(n.koepfe.last())).map(|k| k.ton.midi()).unwrap_or(m);
+            let n = ((ziel - m).abs() as i64).min((d / 16).max(1));
+            if n > 1 {
+                let mut aus = vec![(0, d / 2, m)];
+                aus.extend(gleich(n - 1, d / 2, &|j| m + ((ziel - m) as i64 * (j + 1) / n) as i32));
+                return aus;
+            }
+        }
+        if nr + 1 < e.koepfe.len() { return vec![(0, d, m)]; }
+        if e.artikel & TRILLER != 0 {
+            let hoch = self.nebenton(t, pos, 1);
+            // ungerade viele Zweiunddreißigstel: Anfang und Ende auf dem Ton
+            let n = (d / (PPQ / 8)).max(3);
+            return gleich(if n % 2 == 0 { n - 1 } else { n }, 0, &|j| if j % 2 == 0 { m } else { hoch });
+        }
+        let folge: &[i32] = match e.artikel {
+            a if a & MORDENT != 0 => &[0, -1, 0],
+            a if a & PRALLER != 0 => &[0, 1, 0],
+            a if a & DOPPELSCHLAG != 0 => &[1, 0, -1, 0],
+            a if a & DOPPELSCHLAG_UM != 0 => &[-1, 0, 1, 0],
+            _ => &[0],
+        };
+        // kurz gespielt, der letzte Ton hält
+        let kurz = (PPQ / 8).min(d / folge.len() as i64);
+        folge.iter().enumerate().map(|(j, &r)| {
+            let j = j as i64;
+            (kurz * j, if j as usize + 1 == folge.len() { d } else { kurz * (j + 1) }, if r == 0 { m } else { self.nebenton(t, pos, r) })
+        }).collect()
+    }
+
+    /// Der Ton eine Stufe über (1) oder unter (-1) `t` in der Tonart bei `pos`.
+    fn nebenton(&self, t: &Ton, pos: i64, richtung: i32) -> i32 {
         if t.trommel > 0 { return t.midi(); } // ein Wirbel
-        let stufe = (t.stufe + 1) % 7;
-        let oktave = t.oktave + (t.stufe + 1) / 7;
-        let oben = Ton { stufe, alter: tonart_alter(self.tonart_an(pos), stufe), oktave, aufloesung: false, trommel: 0 }.midi();
+        let d = t.stufe + richtung;
+        let (stufe, oktave) = (d.rem_euclid(7), t.oktave + d.div_euclid(7));
+        let neben = Ton { stufe, alter: tonart_alter(self.tonart_an(pos), stufe), oktave, aufloesung: false, trommel: 0 }.midi();
         // ein hochalteriertes E oder H läge sonst gleich hoch
-        if oben > t.midi() { oben.min(127) } else { (t.midi() + 1).min(127) }
+        if (neben - t.midi()) * richtung > 0 { neben.clamp(0, 127) } else { (t.midi() + richtung).clamp(0, 127) }
     }
 
     // ------------------------------------------------------------ Transponieren
@@ -3057,5 +3129,41 @@ mod tests {
         // Ein eingesetzter Ton wird dort eine Trommel.
         assert_eq!((s.schreibweise_an(42, 0, 0).trommel, s.schreibweise_an(42, 1, 0).trommel), (42, 0));
         assert!(Stueck::neu().lesen("hh/4").unwrap_err().contains("clef=percussion"));
+    }
+
+    #[test]
+    fn verzierungen_klingen() {
+        let t = |text: &str| stueck(text).ereignisse().iter().map(|e| (e[0], e[1], e[2] as i32)).collect::<Vec<_>>();
+        let toene = |text: &str| t(text).iter().map(|e| e.2).collect::<Vec<_>>();
+        assert_eq!(t("c5/4-mordent"), vec![(0.0, 0.125, 72), (0.125, 0.125, 71), (0.25, 0.75, 72)]);
+        assert_eq!(toene("key=D <e4 b4>/4-prall"), vec![64, 71, 73, 71]);
+        assert_eq!(toene("c5/4-turn d-iturn"), vec![74, 72, 71, 72, 72, 74, 76, 74]);
+        // Striche und Fähnchen: ein Achtel mit einem Strich sind zwei Sechzehntel
+        assert_eq!(t("c4/8-trem1"), vec![(0.0, 0.25, 60), (0.25, 0.25, 60)]);
+        assert_eq!((t("c4/2-trem3").len(), t("{3 c4/8-trem1 d e }").len(), t("c4/1-trem1").len()), (16, 4, 8));
+        assert_eq!(t("clef=percussion sn/4-trem3").len(), 8);
+        // Glissando: die zweite Hälfte chromatisch zum nächsten Ton
+        assert_eq!(toene("c4/2-gliss f/4 r"), vec![60, 61, 62, 63, 64, 65]);
+        assert_eq!(t("c4/2-gliss f/4 r")[1].0, 1.0);
+        assert_eq!(toene("c4/2-gliss c/4 r"), vec![60, 60]);
+        // Atemzeichen, Zäsur und Keil kürzen.
+        assert_eq!(t("c4/2-breath d/4-caesura e/4-wedge").iter().map(|e| e.1).collect::<Vec<_>>(), vec![1.75, 0.5, 0.25]);
+        // Ein Triller auf dem Schlagzeug ist ein Wirbel.
+        assert!(toene("clef=percussion sn/4-tr").iter().all(|&m| m == 38));
+    }
+
+    #[test]
+    fn verzierungen_im_notentext() {
+        let alle = "c4/4-.---trem2 d-tr-up e-wedge-mordent f-prall-down | g/4-turn a-iturn b-arp c5-gliss | d/4-breath e-caesura f/2-trem1-trem3 |";
+        let s = stueck(alle);
+        assert_eq!(stueck(&s.text()).stimmen, s.stimmen);
+        for (n, bit) in ARTIKEL { assert_eq!(marken_lesen(&format!("-{}", n)).unwrap().0, bit, "{}", n); }
+        // Auf übergebundene Teile verteilt: das Tremolo überall, Glissando und Atem hinten.
+        let t = stueck("time=5/4 c4/1~ c/4 |").text();
+        assert!(t.contains("c4/1~ c4/4"), "{}", t);
+        let mut s = stueck("time=5/4 c4/1 r/4 | d/1 r/4 |");
+        s.stimmen[0] = vec![Element::neu(s.stimmen[0][0].koepfe.clone(), 5 * PPQ)];
+        s.stimmen[0][0].artikel = TREMOLO[1] | GLISSANDO | AKZENT;
+        assert!(s.text().contains("c4/1~->-trem2 c4/4-trem2-gliss"), "{}", s.text());
     }
 }

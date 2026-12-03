@@ -14,7 +14,8 @@
 use crate::glyphen::{self as gl, Glyphe, GROESSE, OBERLAENGE, S};
 use crate::trommel::{self, Form};
 use crate::modell::{zerlegen, Element, GabelSpanne, Schluessel, Sprung, Stueck, Ton, Tuole, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
-    ARPEGGIO, STACCATO, TENUTO, TRILLER};
+    ABSTRICH, AM_ENDE, ARPEGGIO, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, STACCATO, TENUTO, TREMOLI, TREMOLO,
+    TRILLER, ZAESUR};
 
 const LINIE: f64 = 0.13;
 const HALS: f64 = 0.12;
@@ -220,7 +221,9 @@ pub(crate) struct Teil {
     /// Die Nummer des Elements, aus dem der Teil stammt (keins: Füllung).
     pub element: Option<usize>,
     /// Artikulation (am ersten Teil eines Elements).
-    pub artikel: u8,
+    pub artikel: u32,
+    /// Hier kommt ein Glissando an.
+    pub gliss_zu: bool,
     pub finger: Vec<u8>,
     pub legato_auf: u8,
     pub legato_zu: u8,
@@ -256,7 +259,7 @@ fn y_von(p: i32) -> f64 { 4.0 - p as f64 / 2.0 }
 impl Teil {
     fn neu(start: i64, dauer: i64, wert: i64, punkte: u8, koepfe: Vec<TKopf>, e: &Element, stimme: usize, ganztakt: bool) -> Teil {
         Teil { start, dauer, wert, punkte, koepfe, staerke: None, ganztakt, stimme, system: stimme / MAX_STIMMEN, takt: 0,
-               im_takt: 0, tuole: e.tuole, unsichtbar: e.unsichtbar, naechster: None, element: None, artikel: 0, finger: vec![],
+               im_takt: 0, tuole: e.tuole, unsichtbar: e.unsichtbar, naechster: None, element: None, artikel: 0, gliss_zu: false, finger: vec![],
                legato_auf: 0, legato_zu: 0, vorschlaege: vec![], silben: vec![], mehr: false, oben: stimme % 2 == 0, hals_oben: false, gruppe: None, x: 0.0, verschub: 0.0,
                pause_dy: 0.0, zeile: 0, hals_ende: 0.0, vz_breiten: vec![], kreuz: false }
     }
@@ -374,7 +377,7 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
                 if erstes {
                     t.staerke = e.staerke;
                     t.silben = e.silben.clone();
-                    t.artikel = e.artikel;
+                    t.artikel |= e.artikel & !AM_ENDE;
                     t.finger = e.finger.clone();
                     t.legato_auf = e.legato_auf;
                     let unten = st.schluessel_an(sys, t.start).unten() + 7 * st.oktave_an(sys, t.start);
@@ -387,7 +390,11 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
                         TVorschlag { koepfe, wert, punkte, schraeg: g.schraeg }
                     }).collect();
                 }
-                if letztes { t.legato_zu = e.legato_zu; }
+                t.artikel |= e.artikel & TREMOLI;
+                if letztes {
+                    t.legato_zu = e.legato_zu;
+                    t.artikel |= e.artikel & AM_ENDE;
+                }
             };
             if e.koepfe.is_empty() && pos == takt.start && seg == takt.laenge && !st.kurz_an(pos) {
                 let mut t = Teil::neu(pos, seg, GANZE, 0, vec![], e, v, true);
@@ -456,7 +463,15 @@ pub(crate) fn teile(st: &Stueck) -> Vec<Teil> {
         for w in folge.windows(2) { alle[w[0]].naechster = Some(neu_stelle[w[1]]); }
     }
     let mut gemischt: Vec<Option<Teil>> = alle.into_iter().map(Some).collect();
-    ordnung.iter().map(|&i| gemischt[i].take().unwrap()).collect()
+    let mut aus: Vec<Teil> = ordnung.iter().map(|&i| gemischt[i].take().unwrap()).collect();
+    for k in 0..aus.len() {
+        if aus[k].artikel & GLISSANDO == 0 { continue; }
+        match aus[k].naechster {
+            Some(n) if !aus[n].pause() => aus[n].gliss_zu = true,
+            _ => aus[k].artikel &= !GLISSANDO,
+        }
+    }
+    aus
 }
 
 /// (2) Sichtbare Vorzeichen: die Tonart gilt, ein Zeichen gilt bis zum
@@ -957,7 +972,7 @@ fn platz_machen(t: &mut Takt, j: usize, bis: Option<usize>, w: f64) {
 fn mindestbreite(t: &Teil) -> f64 {
     if t.pause() { return t.pausen_glyphe().0.b() + 0.5 * t.punkte as f64 + 0.3; }
     let rechts = if t.hals_oben && t.koepfe.iter().any(|k| k.versetzt) { 2.0 * t.kopf().b() - HALS } else { t.kopf().b() };
-    t.verschub + rechts + 0.5 * t.punkte as f64 + 0.3
+    t.verschub + rechts + 0.5 * t.punkte as f64 + if t.artikel & GLISSANDO != 0 { 1.8 } else { 0.3 }
 }
 
 /// Zwei Stimmen eines Systems in einer Spalte, die sich zu nahe kommen
@@ -1517,6 +1532,20 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                     balken_zeichnen(&mut a, &teile, g, balken_linien[gi], r);
                 }
             }
+            for &k in &im_system {
+                let t = &teile[k];
+                tremolo_zeichnen(&mut a, t);
+                if t.artikel & GLISSANDO == 0 { continue; }
+                let Some(n) = t.naechster.map(|n| &teile[n]) else { continue };
+                if n.zeile != z {
+                    // über das Zeilenende: bis zum Strich, auf das Ziel zu
+                    for (i, k) in t.koepfe.iter().enumerate() {
+                        let Some(q) = n.koepfe.get(i).or(n.koepfe.last()) else { continue };
+                        let x1 = t.kopf_x(k) + t.kopf().b() + 0.3 + 0.5 * t.punkte as f64;
+                        a.linie(x1, y_von(k.p), strich_x - 0.3, (y_von(k.p) + y_von(q.p)) / 2.0, HALS);
+                    }
+                } else if n.system == s { gliss_zeichnen(&mut a, t, n, &|_| 0.0); }
+            }
             // Haltebögen je Kopf, auch über das Zeilenende.
             for &k in &im_system {
                 let t = &teile[k];
@@ -1565,7 +1594,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             }
             // Triller und Fingersatz, wo über bzw. unter der Note Platz ist.
             for &k in &im_system {
-                if teile[k].artikel & TRILLER != 0 { triller_zeichnen(&mut a, &teile[k]); }
+                verzierungen_zeichnen(&mut a, &teile[k]);
             }
             for &k in &im_system { finger_zeichnen(&mut a, &teile[k], systeme == 2 && s == 1); }
             for &(von, bis, n) in &oktaven[s] {
@@ -1708,6 +1737,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             let Some(nk) = t.naechster else { continue };
             let n = &teile[nk];
             if n.zeile != z || n.system == t.system { continue; }
+            if t.artikel & GLISSANDO != 0 { gliss_zeichnen(&mut a, t, n, &|t: &Teil| lagen[t.system]); }
             for (i, kp) in t.koepfe.iter().enumerate() {
                 if !kp.bogen { continue; }
                 let Some(ziel) = n.koepfe.iter().find(|q| q.ton.midi() == kp.ton.midi()) else { continue };
@@ -2104,7 +2134,7 @@ fn artikulation_zeichnen(a: &mut Ausgabe, t: &Teil) {
     // ein Hals auf dieser Seite (mehrstimmig)
     if t.hat_hals() && t.hals_oben == oben { kante = if oben { kante.min(t.hals_ende) } else { kante.max(t.hals_ende) }; }
     let xm = if t.pause() { t.x + t.pausen_glyphe().0.b() / 2.0 } else { t.x + t.kopf().b() / 2.0 };
-    for (bit, g) in [(STACCATO, gl::STACCATO), (TENUTO, gl::TENUTO), (AKZENT, gl::AKZENT), (MARCATO, gl::MARCATO)] {
+    for (bit, g) in [(STACCATO, gl::STACCATO), (KEIL, gl::KEIL), (TENUTO, gl::TENUTO), (AKZENT, gl::AKZENT), (MARCATO, gl::MARCATO)] {
         if t.artikel & bit == 0 { continue; }
         let h = g.h();
         let mut mitte = kante + s * (0.35 + h / 2.0);
@@ -2118,7 +2148,11 @@ fn artikulation_zeichnen(a: &mut Ausgabe, t: &Teil) {
             // außerhalb des Systems
             mitte = if oben { mitte.min(-0.4 - h / 2.0) } else { mitte.max(4.4 + h / 2.0) };
         }
-        if bit == MARCATO {
+        if bit == KEIL {
+            // die Spitze zeigt auf den Kopf
+            let (b, f) = (g.b() / 2.0 + 0.05, mitte + s * h / 2.0);
+            a.dreieck((xm - b, f), (xm + b, f), (xm, mitte - s * h / 2.0));
+        } else if bit == MARCATO {
             // ein Keil, die Spitze vom Kopf weg
             let (b, d) = (g.b() / 2.0, 0.24);
             let spitze = mitte + s * h / 2.0;
@@ -2169,16 +2203,61 @@ fn oktave_zeichnen(a: &mut Ausgabe, n: i32, x0: f64, x1: f64, haken: bool) {
     if haken { a.linie(x1, y_linie - s * KLAMMER / 2.0, x1, y_linie + s * 0.9, KLAMMER); }
 }
 
-/// Ein Triller über der Note, für die untere Stimme eines Paars darunter.
-fn triller_zeichnen(a: &mut Ausgabe, t: &Teil) {
-    let g = gl::TRILLER;
-    let x = t.x + t.kopf().b() / 2.0 - g.b() / 2.0;
-    let y = if t.mehr && !t.oben_stimme() {
-        (a.unterkante(x, x + g.b()) + 0.4 + g.h()).max(5.0 + g.h())
-    } else {
-        (a.oberkante(x, x + g.b()) - 0.4).min(-0.6)
-    };
-    a.glyphe(g, x, y, g.unten);
+/// Triller und andere Verzierungen über der Note (übereinander), für die
+/// untere Stimme eines Paars darunter; dahinter Atemzeichen und Zäsur.
+fn verzierungen_zeichnen(a: &mut Ausgabe, t: &Teil) {
+    let zeichen: [(u32, &[Glyphe]); 7] = [(TRILLER, &[gl::TRILLER]), (MORDENT, &[gl::PRALLER_1, gl::PRALLER_2]), (PRALLER, &[gl::PRALLER_1, gl::PRALLER_2]),
+        (DOPPELSCHLAG, &[gl::DOPPELSCHLAG]), (DOPPELSCHLAG_UM, &[gl::DOPPELSCHLAG_UM]), (ABSTRICH, &[gl::ABSTRICH]), (AUFSTRICH, &[gl::AUFSTRICH])];
+    for (bit, stuecke) in zeichen {
+        if t.artikel & bit == 0 { continue; }
+        // (der Doppelschlag ist in der Schrift recht groß)
+        let k = if bit & (DOPPELSCHLAG | DOPPELSCHLAG_UM) != 0 { 0.8 } else { 1.0 };
+        let g = stuecke[0];
+        let b = (stuecke[1..].iter().map(|_| g.v()).sum::<f64>() + stuecke.last().unwrap().b()) * k;
+        let x = t.x + t.kopf().b() / 2.0 - b / 2.0;
+        let h = g.h() * k;
+        let y = if t.mehr && !t.oben_stimme() { (a.unterkante(x, x + b) + 0.4 + h).max(5.0 + h) }
+            else { (a.oberkante(x, x + b) - 0.4).min(-0.6) };
+        for (i, s) in stuecke.iter().enumerate() { a.glyphe_k(*s, x + i as f64 * g.v(), y, g.unten, k); }
+        if bit == MORDENT { a.linie(x + b / 2.0, y - h - 0.35, x + b / 2.0, y + 0.35, 0.16); }
+    }
+    let x = t.rechts() + 0.5 + 0.5 * t.punkte as f64;
+    if t.artikel & ATEM != 0 {
+        let g = gl::ATEM;
+        let y = a.oberkante(x, x + g.b()).min(0.2) - 0.2;
+        a.glyphe(g, x, y, g.unten);
+    }
+    if t.artikel & ZAESUR != 0 {
+        let y = a.oberkante(x, x + 1.2).min(0.5) + 0.3;
+        for d in [0.0, 0.5] { a.linie(x + d, y, x + d + 0.7, y - 1.8, HALS * 1.3); }
+    }
+}
+
+/// Die Striche eines Tremolos: durch den Hals, ohne Hals über dem Kopf.
+fn tremolo_zeichnen(a: &mut Ausgabe, t: &Teil) {
+    let Some(n) = TREMOLO.iter().position(|b| t.artikel & b != 0) else { return };
+    let s = if t.hals_oben { 1.0 } else { -1.0 }; // vom Ende des Halses zum Kopf
+    let (x, y0) = if t.hat_hals() { (t.hals_x(), t.hals_ende + s * (0.8 + 0.6 * t.balken() as f64)) }
+        else { (t.x + t.kopf().b() / 2.0, if t.mehr && !t.oben_stimme() { t.senkrecht().1 + 0.9 } else { t.senkrecht().0 - 0.9 - 0.65 * n as f64 }) };
+    let s = if t.hat_hals() { s } else { 1.0 };
+    for k in 0..=n {
+        let y = y0 + s * 0.65 * k as f64;
+        a.viereck((x - 0.6, y + 0.1), (x + 0.6, y - 0.3), (x + 0.6, y + 0.05), (x - 0.6, y + 0.45));
+    }
+}
+
+/// Glissando von `t` zu `n`: je Kopf eine Linie; `dy` verschiebt in die Lage
+/// der Systeme.
+fn gliss_zeichnen(a: &mut Ausgabe, t: &Teil, n: &Teil, dy: &dyn Fn(&Teil) -> f64) {
+    for (i, k) in t.koepfe.iter().enumerate() {
+        let Some(q) = n.koepfe.get(i).or(n.koepfe.last()) else { continue };
+        let x1 = t.kopf_x(k) + t.kopf().b() + 0.3 + 0.5 * t.punkte as f64;
+        let x2 = (n.x - n.vor() - 0.1).max(x1 + 0.5);
+        let (y1, y2) = (y_von(k.p) + dy(t), y_von(q.p) + dy(n));
+        // an Kopf und Ziel ein wenig vorbei, der Steigung nach
+        let r = 0.25 * (y2 - y1).signum();
+        a.linie(x1, if y1 == y2 { y1 } else { y1 + r }, x2, if y1 == y2 { y2 } else { y2 - r }, HALS);
+    }
 }
 
 /// Der Fingersatz übereinander über der Note (der oberste Ton zuoberst),
@@ -3451,5 +3530,38 @@ mod tests {
         assert_eq!(striche("multirest=on c5/1 | R | R || d/1 |"), striche("multirest=on c5/1 | R | R | d/1 |") + 1);
         // Jede Pause lässt sich noch wählen.
         for e in 0..7 { assert!(z.treffer.iter().any(|t| t.0 == e), "{}", e); }
+    }
+
+    #[test]
+    fn verzierungen_im_satz() {
+        let code = |z: &Satz, g: Glyphe| z.glyphen.iter().filter(|e| e[0] == g.code as f64 && e[4] < 2.0).count();
+        let z = setzen(&stueck("c5/4-mordent d-prall e-turn f-iturn | g4/4-up a-down b-breath c5-tr |"), 80.0);
+        assert_eq!([gl::PRALLER_1, gl::PRALLER_2, gl::DOPPELSCHLAG, gl::DOPPELSCHLAG_UM, gl::AUFSTRICH, gl::ABSTRICH, gl::ATEM, gl::TRILLER].map(|g| code(&z, g)),
+            [2, 2, 1, 1, 1, 1, 1, 1]);
+        // Nur der Mordent hat den senkrechten Strich.
+        let striche = |t: &str| setzen(&stueck(t), 60.0).linien.len();
+        let ohne = striche("c5/4 d e f |");
+        assert_eq!((striche("c5/4-mordent d e f |"), striche("c5/4-prall d e f |"), striche("c5/4-caesura d e f |")), (ohne + 1, ohne, ohne + 2));
+        // Ein Tremolo: je Strich zwei Dreiecke, am Hals zwischen Kopf und Ende
+        let d = |t: &str| setzen(&stueck(t), 60.0).dreiecke.clone();
+        assert_eq!(["trem1", "trem2", "trem3"].map(|n| d(&format!("c5/4-{} d e f |", n)).len()), [2, 4, 6]);
+        let s = stueck("g4/4-trem3 a b c5 |");
+        let q = setzen(&s, 60.0);
+        let r = q.rechteck(0).unwrap();
+        assert!(q.dreiecke.iter().all(|t| [1, 3, 5].iter().all(|&i| t[i] < r[1] && t[i] > r[1] - 2.9)), "{:?} {:?}", q.dreiecke, r);
+        // Glissando: eine Linie je Kopf, schräg nach oben, mit Platz
+        let l = setzen(&stueck("<c4 e>/2-gliss <g4 c5>/2 |"), 30.0).linien.clone();
+        let schraeg: Vec<_> = l.iter().filter(|l| l[0] != l[2] && l[1] != l[3]).collect();
+        assert_eq!(schraeg.len(), 2);
+        assert!(schraeg.iter().all(|l| l[3] < l[1] && l[2] - l[0] > 1.0), "{:?}", schraeg);
+        let x = |t: &str| { let z = setzen(&stueck(t), 18.0); z.rechteck(1).unwrap()[0] - z.rechteck(0).unwrap()[0] };
+        let rest = "e f g a b c5 d e f g a b |";
+        assert!(x(&format!("c4/16-gliss d e f {}", rest)) > x(&format!("c4/16 d e f {}", rest)) + 0.5);
+        // über das Zeilenende und in ein anderes System: auch eine
+        let n = |t: &str| setzen(&stueck(t), 40.0).linien.iter().filter(|l| l[0] != l[2] && l[1] != l[3]).count();
+        assert_eq!((n("c4/1-gliss | break c5/1 |"), n("c4/2-gliss cross=2 c3/2 | staff=2 R |"), n("c4/2-gliss r |")), (1, 1, 0));
+        // Der Keil zeigt auf den Kopf: über ihm ist die Spitze unten.
+        let k = d("f5/4-wedge r/2. |")[0];
+        assert!(k[5] > k[1] && k[1] == k[3], "{:?}", k);
     }
 }
