@@ -13,7 +13,7 @@
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
 //! Attribute, Text und die fünf Entitäten -- keine Namensräume, kein Schema.
 
-use crate::modell::{staerke_klang, staerke_lesen, staerke_name, zahl, STAMM, HALS_HOCH, HALS_RUNTER, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
+use crate::modell::{staerke_klang, staerke_lesen, staerke_name, zahl, STAMM, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, HALS_HOCH, HALS_RUNTER, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
     MAX_SYSTEME, PPQ, STACCATO, TENUTO};
 use crate::partitur::Name;
 use crate::satz;
@@ -405,12 +405,11 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
                         }
                         continue;
                     }
-                    let fremd = el.kind("cue").is_some();
                     // (bei <chord/> stehen das Lesen und die Stimme schon hinter der Note davor)
-                    let v = if fremd { None } else { stimme_aus(&mut st, &mut namen, el, cursor, &im_takt) };
+                    let v = if el.kind("grace").is_some() { None } else { stimme_aus(&mut st, &mut namen, el, cursor, &im_takt) };
                     let Some((v, kreuz)) = v else {
                         if !akkord { letzte = None; }
-                        // eine Stichnote braucht Zeit, eine Gnadennote nicht
+                        // eine Note ohne Stimme braucht Zeit, eine Gnadennote nicht
                         if !akkord && el.kind("grace").is_none() { cursor += roh(el, teilung).unwrap_or(0); }
                         continue;
                     };
@@ -657,6 +656,15 @@ fn tremolo_paar(el: &Knoten) -> u8 {
 
 fn notationen_lesen(st: &mut Stueck, el: &Knoten, v: usize, legato: &mut [Vec<String>], trommeln: &Trommeln) {
     let Some(e) = st.stimmen[v].last_mut() else { return };
+    if el.kind("cue").is_some() { e.artikel |= STICHNOTE; }
+    if el.kind("pitch").is_some() {
+        e.artikel |= match el.text_von("notehead") {
+            Some("diamond") => FLAGEOLETT,
+            Some("x" | "cross") => KREUZKOPF,
+            Some("slash") => SCHRAEG,
+            _ => 0,
+        };
+    }
     for n in el.alle("notations") {
         for k in ["articulations", "ornaments", "technical"].iter().flat_map(|a| n.alle(a)).flat_map(|a| &a.kinder) {
             e.artikel |= match k.name.as_str() {
@@ -796,7 +804,10 @@ fn typ_wert(el: &Knoten) -> i64 {
 
 fn kopf_lesen(el: &Knoten, takt: &str, trommeln: &Trommeln) -> Ergebnis<Option<Kopf>> {
     if el.kind("rest").is_some() { return Ok(None); }
-    let bogen = el.alle("tie").any(|t| t.attr("type") == Some("start"));
+    // (eine Stichnote klingt nicht und hat darum nur <tied>)
+    let mut boegen = Vec::new();
+    el.suche(if el.kind("cue").is_some() { "tied" } else { "tie" }, &mut boegen);
+    let bogen = boegen.iter().any(|t| t.attr("type") == Some("start"));
     if let Some(u) = el.kind("unpitched") {
         // Schlagzeug: das Instrument sagt, was klingt, sonst Lage und Kopf.
         let stufe = "CDEFGAB".find(u.text_von("display-step").unwrap_or("C")).unwrap_or(0) as i32;
@@ -1207,23 +1218,26 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, balken: &str, teil: usize, sti
             x.push_str("      </note>\n");
         }
     }
+    let stich = t.artikel & STICHNOTE != 0;
     for (i, k) in t.koepfe.iter().enumerate() {
         x.push_str("      <note>\n");
+        if stich { x.push_str("        <cue/>\n"); }
         if i > 0 { x.push_str("        <chord/>\n"); }
         x.push_str(&hoehe_xml(&k.ton));
         x.push_str(&format!("        <duration>{}</duration>\n", t.dauer));
-        if k.fortsetzung { x.push_str("        <tie type=\"stop\"/>\n"); }
-        if k.bogen { x.push_str("        <tie type=\"start\"/>\n"); }
-        let (instrument, kopf) = trommel_xml(&k.ton, teil);
+        if k.fortsetzung && !stich { x.push_str("        <tie type=\"stop\"/>\n"); }
+        if k.bogen && !stich { x.push_str("        <tie type=\"start\"/>\n"); }
+        let (instrument, mut kopf) = trommel_xml(&k.ton, teil);
+        if t.artikel & FLAGEOLETT != 0 && i + 1 == t.koepfe.len() { kopf = "        <notehead filled=\"no\">diamond</notehead>\n"; }
+        if t.artikel & KREUZKOPF != 0 { kopf = "        <notehead>x</notehead>\n"; }
+        if t.artikel & SCHRAEG != 0 { kopf = "        <notehead>slash</notehead>\n"; }
         x.push_str(&format!("{}        <voice>{}</voice>\n        <type>{}</type>\n{}", instrument, stimme, typ_name(t.wert), punkte));
         if let Some(v) = k.vorzeichen {
             let vorsicht = if k.ton.aufloesung && k.ton.alter == 0 { " cautionary=\"yes\"" } else { "" };
             x.push_str(&format!("        <accidental{}>{}</accidental>\n", vorsicht, vz_name(v)));
         }
         x.push_str(zeitmod);
-        if t.artikel & HALS_HOCH != 0 { x.push_str("        <stem>up</stem>
-"); } else if t.artikel & HALS_RUNTER != 0 { x.push_str("        <stem>down</stem>
-"); }
+        if t.artikel & HALS_HOCH != 0 { x.push_str("        <stem>up</stem>\n"); } else if t.artikel & HALS_RUNTER != 0 { x.push_str("        <stem>down</stem>\n"); }
         x.push_str(kopf);
         x.push_str(&staff);
         if i == 0 { x.push_str(balken); }
@@ -1282,14 +1296,8 @@ impl Zeichen {
                     metronom_xml(*t), o, staff, zahl(*t))
             }
             Zeichen::Richtung(lage, art) => {
-                let o = if offset > 0 { format!("        <offset>{}</offset>
-", offset) } else { String::new() };
-                format!("      <direction placement=\"{}\">
-        <direction-type>
-          {}
-        </direction-type>
-{}{}      </direction>
-", lage, art, o, staff)
+                let o = if offset > 0 { format!("        <offset>{}</offset>\n", offset) } else { String::new() };
+                format!("      <direction placement=\"{}\">\n        <direction-type>\n          {}\n        </direction-type>\n{}{}      </direction>\n", lage, art, o, staff)
             }
         }
     }

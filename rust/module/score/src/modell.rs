@@ -130,15 +130,25 @@ pub const HALS_HOCH: u32 = 1 << 20;
 pub const HALS_RUNTER: u32 = 1 << 21;
 pub const BALKEN_ZU: u32 = 1 << 22;
 pub const BALKEN_NEU: u32 = 1 << 23;
+/// Der Kopf: Flageolett (Raute, im Akkord die oberste), Kreuz (gesprochen,
+/// abgedämpft), Schrägstrich (Begleitung nach den Akkordsymbolen).
+pub const FLAGEOLETT: u32 = 1 << 24;
+pub const KREUZKOPF: u32 = 1 << 25;
+pub const SCHRAEG: u32 = 1 << 26;
+/// Eine Stichnote: klein.
+pub const STICHNOTE: u32 = 1 << 27;
+/// Was nur dasteht und nicht klingt.
+pub const STUMM: u32 = SCHRAEG | STICHNOTE;
 /// Was an jedem Teil einer übergebundenen Note steht.
-pub const AN_ALLEN: u32 = TREMOLI | HALS_HOCH | HALS_RUNTER;
+pub const AN_ALLEN: u32 = TREMOLI | HALS_HOCH | HALS_RUNTER | FLAGEOLETT | KREUZKOPF | SCHRAEG | STICHNOTE;
 /// Wie sie im Notentext heißen (`c4/4-.`), in der Reihenfolge der Ausgabe;
 /// beim Lesen gilt der erste, mit dem es weitergeht (`trem3` vor `tr`).
-pub const ARTIKEL: [(&str, u32); 24] = [(".", STACCATO), ("-", TENUTO), (">", AKZENT), ("^", MARCATO), ("fermata", FERMATE),
+pub const ARTIKEL: [(&str, u32); 28] = [(".", STACCATO), ("-", TENUTO), (">", AKZENT), ("^", MARCATO), ("fermata", FERMATE),
     ("trem1", TREMOLO[0]), ("trem2", TREMOLO[1]), ("trem3", TREMOLO[2]), ("tr", TRILLER), ("arp", ARPEGGIO), ("wedge", KEIL),
     ("mordent", MORDENT), ("prall", PRALLER), ("turn", DOPPELSCHLAG), ("iturn", DOPPELSCHLAG_UM), ("down", ABSTRICH), ("up", AUFSTRICH),
     ("breath", ATEM), ("caesura", ZAESUR), ("gliss", GLISSANDO),
-    ("stemup", HALS_HOCH), ("stemdown", HALS_RUNTER), ("beam", BALKEN_ZU), ("nobeam", BALKEN_NEU)];
+    ("stemup", HALS_HOCH), ("stemdown", HALS_RUNTER), ("beam", BALKEN_ZU), ("nobeam", BALKEN_NEU),
+    ("harm", FLAGEOLETT), ("x", KREUZKOPF), ("slash", SCHRAEG), ("small", STICHNOTE)];
 
 /// Eine Vorschlagsnote (oder ein Akkord) vor einer Note: geschriebener
 /// Wert (mit Punkten), durchgestrichen (kurz) oder nicht (lang).
@@ -2087,6 +2097,11 @@ impl Stueck {
                 let stoss = e.staerke.map(|s| staerke_klang(s, stufe));
                 if let Some(s) = stoss { stufe = s.1; }
                 let staerke = gabeln.get(gabel).filter(|g| g.von <= pos).map(|g| g.bei(stufe, pos)).unwrap_or(stufe).max(stoss.map(|s| s.0).unwrap_or(0));
+                if e.artikel & STUMM != 0 {
+                    gebunden.clear();
+                    pos += e.dauer;
+                    continue;
+                }
                 let laut = if e.artikel & MARCATO != 0 { 24 } else if e.artikel & AKZENT != 0 { 16 } else { 0 };
                 // Vorschläge nehmen der Note die Zeit vorn weg.
                 let (vor, zeiten) = vorschlag_zeiten(e);
@@ -2115,7 +2130,13 @@ impl Stueck {
                 // Ein Arpeggio: je Ton eine Vierundsechzigstel später, zusammen
                 // höchstens ein Viertel der Note.
                 let schritt = if e.artikel & ARPEGGIO != 0 { (PPQ / 16).min(dauer / 4 / e.koepfe.len().max(1) as i64) } else { 0 };
-                for (nr, k) in e.koepfe.iter().enumerate() {
+                // Ein künstliches Flageolett: gegriffen unten, berührt darüber.
+                let hoch = match e.koepfe.as_slice() {
+                    [u, o] if e.artikel & FLAGEOLETT != 0 =>
+                        [(3, 31), (4, 28), (5, 24), (7, 19), (12, 12)].iter().find(|f| f.0 == o.ton.midi() - u.ton.midi()).map(|f| f.1),
+                    _ => None,
+                };
+                for (nr, k) in e.koepfe.iter().enumerate().take(if hoch.is_some() { 1 } else { usize::MAX }) {
                     let m = k.ton.midi();
                     let d = match e.artikel {
                         _ if k.bogen => dauer,
@@ -2130,7 +2151,7 @@ impl Stueck {
                         None => {
                             let ab = pos + vor + spaeter;
                             for (a, b, ton) in self.spielweise(e, nr, (v / MAX_STIMMEN, pos), d - spaeter, stimme.get(ei + 1)) {
-                                roh.push((ab + a, b - a, ton, laut, v));
+                                roh.push((ab + a, b - a, ton + hoch.unwrap_or(0), laut, v));
                             }
                             roh.len() - 1
                         }
@@ -2781,7 +2802,7 @@ mod tests {
         let f = |t: &str| Stueck::neu().lesen(t).unwrap_err();
         assert!(f("c4/4)").contains("ohne '('"));
         assert!(f("c4/4()").contains("auf einer Note"));
-        assert!(f("c4/4-x").contains("unbekannte Artikulation"));
+        assert!(f("c4/4-y").contains("unbekannte Artikulation"));
         assert!(f("r/4-.").contains("nur eine Fermate"));
         assert!(f("r/4(").contains("keinen Legatobogen"));
         // ein offener Bogen darf ueber SCORE_ADD hinweg weiterlaufen
@@ -3214,8 +3235,7 @@ mod tests {
     fn stoesse_und_aeusserste_staerken() {
         let t = "!ppp c4/4 !fff d4/4 !p e4/4 !sfz f4/4 | g4/4 !fp a4/4 b4/4 !sfp c5/4 |";
         let s = stueck(t);
-        assert!(s.text().ends_with(&format!("{}
-", t)), "{}", s.text());
+        assert!(s.text().ends_with(&format!("{}\n", t)), "{}", s.text());
         let laut = |s: &Stueck| s.ereignisse().iter().map(|e| e[3] as i32).collect::<Vec<_>>();
         // sfz gilt fuer die eine Note, fp laesst danach p gelten
         assert_eq!(laut(&s), vec![17, 126, 49, 120, 49, 96, 49, 112]);

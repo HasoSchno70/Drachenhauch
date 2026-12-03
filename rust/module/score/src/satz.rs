@@ -15,7 +15,7 @@ use crate::glyphen::{self as gl, Glyphe, GROESSE, OBERLAENGE, S};
 use crate::taktart::{balken_gruppe, Taktart, Taktbild};
 use crate::trommel::{self, Form};
 use crate::modell::{zerlegen, Element, GabelSpanne, Schluessel, Sprung, Stueck, Ton, Tuole, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
-    ABSTRICH, AM_ENDE, AN_ALLEN, BALKEN_NEU, BALKEN_ZU, HALS_HOCH, HALS_RUNTER, ARPEGGIO, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, STACCATO, TENUTO, TREMOLO,
+    ABSTRICH, AM_ENDE, AN_ALLEN, BALKEN_NEU, BALKEN_ZU, HALS_HOCH, HALS_RUNTER, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, ARPEGGIO, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, STACCATO, TENUTO, TREMOLO,
     TRILLER, ZAESUR};
 
 const LINIE: f64 = 0.13;
@@ -275,6 +275,12 @@ impl Teil {
     /// einem anderen System die, die von oben kommt).
     fn oben_stimme(&self) -> bool { self.oben }
     fn kopf(&self) -> Glyphe {
+        let g = self.grosser_kopf();
+        Glyphe { breite: g.breite * self.groesse(), ..g }
+    }
+    /// Stichnoten sind kleiner.
+    fn groesse(&self) -> f64 { if self.artikel & STICHNOTE != 0 { 0.7 } else { 1.0 } }
+    fn grosser_kopf(&self) -> Glyphe {
         if self.wert >= GANZE { gl::KOPF_GANZ } else if self.wert >= GANZE / 2 { gl::KOPF_HOHL } else { gl::KOPF_SCHWARZ }
     }
     /// Zahl der Balken bzw. Fähnchen: Achtel 1, Sechzehntel 2 …
@@ -681,8 +687,7 @@ pub(crate) fn balken_xml(teile: &[Teil], gruppen: &[Vec<usize>], i: usize) -> St
             (true, true) => "continue", (true, false) => "end", (false, true) => "begin",
             _ => if j == 0 { "forward hook" } else { "backward hook" },
         };
-        format!("        <beam number=\"{}\">{}</beam>
-", n, art)
+        format!("        <beam number=\"{}\">{}</beam>\n", n, art)
     }).collect()
 }
 
@@ -2570,7 +2575,8 @@ fn teil_zeichnen(a: &mut Ausgabe, t: &Teil) {
         }
         return;
     }
-    let kopf = t.kopf();
+    let kopf = t.grosser_kopf();
+    let gr = t.groesse();
     if let Some(n) = t.tab {
         // Die Bünde stehen schon auf den Linien; der Rhythmus daneben. Eine Halbe
         // hat einen kurzen Hals.
@@ -2591,15 +2597,34 @@ fn teil_zeichnen(a: &mut Ausgabe, t: &Teil) {
     let mut q = 10;
     while q <= t.p_oben() { a.linie(hl0, y_von(q), hl1, y_von(q), HILFSLINIE); q += 2; }
     let links = t.links();
-    for k in &t.koepfe {
+    for (i, k) in t.koepfe.iter().enumerate() {
         let y = y_von(k.p);
-        let g = kopf_form(kopf, k.ton.trommel);
-        a.glyphe(g, t.kopf_x(k), y, g.mitte());
+        let g = if t.artikel & FLAGEOLETT != 0 && i + 1 == t.koepfe.len() { gl::KOPF_RAUTE_HOHL }
+            else if t.artikel & KREUZKOPF != 0 { gl::KOPF_KREUZ } else { kopf_form(kopf, k.ton.trommel) };
+        if t.artikel & SCHRAEG != 0 {
+            let x = t.kopf_x(k);
+            // schräg von (links unten) nach (rechts oben), ab der Halben hohl
+            let (u, o, b) = (x - 0.1, x + kopf.b() - 0.45, if t.wert >= GANZE / 2 { 0.75 } else { 0.55 });
+            let mut streifen = |von: f64, bis: f64, ab: f64, zu: f64| {
+                let px = |q: f64, h: f64| u + (o - u) * h + q;
+                a.viereck((px(von, ab), y + 0.9 - 1.8 * ab), (px(bis, ab), y + 0.9 - 1.8 * ab), (px(bis, zu), y + 0.9 - 1.8 * zu), (px(von, zu), y + 0.9 - 1.8 * zu));
+            };
+            if t.wert >= GANZE / 2 {
+                streifen(0.0, 0.17, 0.0, 1.0);
+                streifen(b - 0.17, b, 0.0, 1.0);
+                streifen(0.0, b, 0.0, 0.08);
+                streifen(0.0, b, 0.92, 1.0);
+            } else {
+                streifen(0.0, b, 0.0, 1.0);
+            }
+        } else {
+            a.glyphe_k(g, t.kopf_x(k), y, g.mitte(), gr);
+        }
         if let Some(v) = k.vorzeichen {
             let (g, b) = vz_glyphe(v);
             // Die Spalten von rechts nach links, die erste am Akkord.
             let rechts: f64 = links - 0.2 - t.vz_breiten[..k.vz_spalte].iter().map(|w| w + 0.12).sum::<f64>();
-            a.glyphe(g, rechts - g.b(), y, b);
+            a.glyphe_k(g, rechts - g.b() * gr, y, b, gr);
         }
     }
     // Punkte: auf einer Linie in den Zwischenraum darüber (mehrstimmig die
@@ -2624,10 +2649,10 @@ fn teil_zeichnen(a: &mut Ausgabe, t: &Teil) {
     let ende = t.hals_ende;
     // (ein Kreuz berührt den Hals an seiner Ecke, nicht in der Mitte)
     let fern = if t.hals_oben { t.koepfe.first() } else { t.koepfe.last() };
-    let ecke = if fern.is_some_and(|k| trommel::form(k.ton.trommel) != Form::Normal) { if t.hals_oben { -0.45 } else { 0.45 } } else { 0.0 };
+    let ecke = if fern.is_some_and(|k| trommel::form(k.ton.trommel) != Form::Normal || t.artikel & (KREUZKOPF | FLAGEOLETT) != 0) { if t.hals_oben { -0.45 } else { 0.45 } } else { 0.0 };
     a.linie(hx, t.y_fern() + ecke, hx, ende, HALS);
     if t.gruppe.is_none() && t.balken() > 0 {
-        faehnchen(a, hx, ende, t.hals_oben, t.balken());
+        faehnchen_k(a, hx, ende, t.hals_oben, t.balken(), gr);
     }
 }
 
@@ -2944,9 +2969,31 @@ mod tests {
         let nie = x.replace("<beam number=\"1\">continue</beam>", "<beam number=\"1\">begin</beam>");
         assert!(crate::musicxml::lesen(&nie, 0).unwrap().text().contains("-nobeam"));
         // ganz ohne Balken und Haelse: der Satz entscheidet
-        let ohne: String = x.lines().filter(|l| !l.contains("<beam")).map(|l| format!("{}
-", l)).collect();
+        let ohne: String = x.lines().filter(|l| !l.contains("<beam")).map(|l| format!("{}\n", l)).collect();
         assert_eq!(crate::musicxml::lesen(&ohne, 0).unwrap().text(), stueck(glatt).text());
+    }
+
+    #[test]
+    fn koepfe_und_stichnoten() {
+        let text = "c5/4-harm <e4 a4>/4-harm g4/4-x b4/4-slash | c4/8-small d4/8-small f#4/4-small~ f#4/2-small |";
+        let st = stueck(text);
+        let z = setzen(&st, 80.0);
+        assert_eq!((codes(&z, gl::KOPF_RAUTE_HOHL.code), codes(&z, gl::KOPF_KREUZ.code)), (2, 1));
+        // der Schraegstrich ist eine Flaeche, kein Zeichen
+        let ohne = setzen(&stueck(&text.replace("-slash", "")), 80.0);
+        assert_eq!((codes(&z, gl::KOPF_SCHWARZ.code) + 1, z.dreiecke.len()), (codes(&ohne, gl::KOPF_SCHWARZ.code), ohne.dreiecke.len() + 2));
+        // ab der Halben hohl: vier schmale Streifen
+        assert_eq!(setzen(&stueck("b4/2-slash b4/2"), 80.0).dreiecke.len(), setzen(&stueck("b4/2 b4/2"), 80.0).dreiecke.len() + 8);
+        // klein: Koepfe und das Kreuz davor
+        let klein = |c: u32| z.glyphen.iter().filter(|g| g[0] as u32 == c && (g[3] - GROESSE * 0.7).abs() < 1e-9).count();
+        assert_eq!((klein(gl::KOPF_SCHWARZ.code), klein(gl::KOPF_HOHL.code), klein(gl::KREUZ.code)), (3, 1, 1));
+        // gespielt: die Quarte darueber ergibt zwei Oktaven, Strich und Stichnoten schweigen
+        assert_eq!(st.ereignisse().iter().map(|e| e[2] as i32).collect::<Vec<_>>(), vec![72, 88, 67]);
+        // ein anderer Abstand klingt, wie er dasteht
+        assert_eq!(stueck("<e4 bb4>/4-harm").ereignisse().len(), 2);
+        assert_eq!(stueck(&st.text()).text(), st.text());
+        let x = crate::musicxml::schreiben(&st);
+        assert_eq!(crate::musicxml::lesen(&x, 0).unwrap().text(), st.text());
     }
 
     #[test]
