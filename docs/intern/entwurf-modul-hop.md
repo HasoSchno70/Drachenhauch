@@ -1,0 +1,286 @@
+# Entwurf: das Modul hop (Jump-and-Run-Spiele)
+
+Stand 2026-12-03, noch nicht gebaut. Ein eigenes Modul (`rust/module/hop`,
+wie nav, glow und items), kein Teil der Laufzeit.
+
+## Wozu
+
+Für Jump-and-Runs gibt es heute `controller` (laufen, verzeihender Sprung),
+`tile_collide` und `tiled`. Alles Weitere schreibt jedes Spiel selbst:
+Schrägen, Plattformen zum Durchspringen, bewegte Plattformen, Leitern,
+Doppel- und Wandsprung, Gegner, Schalter, Speicherpunkte. Gerade die ersten
+drei sind schwer richtig hinzubekommen.
+
+`hop` rechnet die ganze Welt eines Levels und meldet, was passiert. Das
+Programm zeichnet, spielt Töne und entscheidet, was ein Ereignis bedeutet.
+So kann jedes Spiel anders aussehen.
+
+`controller` und `tile_collide` bleiben, wie sie sind. Wer nur eine Figur
+über Kacheln laufen lassen will, braucht kein Modul.
+
+## Name
+
+`hop` (`HOP_*`, Typ `HOP`). Ein Modul beginnt jeden Befehl mit seinem
+Namen, und diese Befehle ruft man in jedem Bild; `PLATFORMER_` wäre dafür
+zu lang. `JUMP_` klänge wie der Befehl zum Springen. `HOP_` ist im
+Befehlsverzeichnis frei.
+
+## So sieht ein Spiel aus
+
+Die Datei `wald.hop`:
+
+```text
+hero
+    size 12 22
+    speed 180
+    jump 56 in 360          // 56 Pixel hoch, nach 360 ms oben
+    air_jumps 1             // Doppelsprung
+    health 3
+
+enemy schnecke
+    size 14 12
+    walk 30
+    turns edge
+    stomp dies
+
+item licht
+    size 8 8
+    gives lichter 1
+
+level waldrand "Am Waldrand"
+    s = enemy schnecke
+    o = item licht
+    map
+        ..............................
+        ..........o.o.................
+        .........=====........o.......
+        ................/##\..........
+        .@....s......../####\...s...>.
+        ##############################
+```
+
+Und das Programm dazu:
+
+```text
+IMPORT "hop"
+IMPORT "input"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+SCREEN(480, 270, "Am Waldrand", 2)
+HOP_LEVEL_START(h, "waldrand")
+
+WHILE NOT QUITREQUESTED()
+    INPUT_UPDATE()
+    HOP_SET_INPUT(h, INPUT_AXIS("left", "right"), INPUT_AXIS("up", "down"), INPUT_DOWN("jump"))
+    HOP_STEP(h, DELTA())
+
+    DIM e AS STRING = HOP_NEXT$(h)
+    WHILE e <> ""
+        IF e = "item" THEN AUDIO_PLAY(pling)
+        IF e = "goal" THEN HOP_LEVEL_START(h, "muehle")
+        e = HOP_NEXT$(h)
+    WEND
+
+    CLS(nacht)
+    CAMERA_FOLLOW(HOP_X(h), HOP_Y(h), 480, 270)
+    ' Kacheln, Dinge und Figur zeichnen
+    FLIP()
+WEND
+```
+
+Ein einfaches Spiel soll so mit 60 bis 80 Zeilen auskommen. Das Beispiel
+von Stufe 1 misst das nach.
+
+## Bewegung in ganzen Pixeln
+
+Das ist die wichtigste Entscheidung des Moduls. Figuren und Plattformen
+liegen auf ganzen Pixeln, der Rest eines Schritts wird aufgehoben und kommt
+zum nächsten dazu. Eine Bewegung um fünf Pixel sind fünf Bewegungen um
+eines. Nach jeder wird geprüft, ob die Figur noch frei steht.
+
+Damit fallen die schweren Fälle fast von selbst ab:
+
+* **Schräge hinauf:** Geht es zur Seite nicht weiter, aber ein Pixel höher
+  schon, steigt die Figur.
+* **Schräge hinunter:** Stand die Figur und ist der Boden jetzt ein Pixel
+  tiefer, geht sie mit. Sie hüpft nicht die Schräge hinab.
+* **Durchspringen:** Eine solche Fläche hält nur auf, wer von oben genau
+  auf ihr ankommt.
+* **Bewegte Plattformen:** Wer daraufsteht, fährt um dieselben ganzen Pixel
+  mit. Wer im Weg ist, wird geschoben. Wer dabei nicht ausweichen kann, wird
+  zerquetscht, und das ist ein Ereignis.
+
+Mit Kommazahlen müsste jede dieser Regeln mit Toleranzen arbeiten, und die
+Toleranzen geraten aneinander. Eine Plattform, die um 0,0001 Pixel in der
+Figur steckt, ist dort der Normalfall.
+
+**Nachgemessen** mit einem Wegwerf-Prototyp (Kacheln zu 16 Pixeln, Figur
+12 × 22, 120 Schritte je Sekunde):
+
+| Probe | Ergebnis |
+|---|---|
+| 45 Grad hinunter und wieder hinauf, fest und zum Durchspringen | nie in der Luft, so schnell wie auf ebenem Boden |
+| Mitfahren, waagerecht, senkrecht und schräg, je 20 000 Schritte | kein Schritt daneben |
+| 400 zufällige Level mit je vier Plattformen und Zufallseingaben, 2 Millionen Schritte | nie in einer Wand |
+| Tempo mit 20 Plattformen | rund 0,1 µs je Figur und Schritt |
+
+Der Prototyp hat auch zwei Stellen gezeigt, die der Bau beachten muss:
+
+* **Die Füße schweben auf Schrägen,** bis zur halben Breite der Figur, weil
+  eine Ecke ihres Rechtecks aufliegt und nicht die Mitte. Gerechnet wird so
+  weiter. `HOP_Y` nennt beim Stehen auf einer Schräge die Höhe des Bodens
+  unter der Mitte, und das Bild stimmt.
+* **Beim Mitfahren darf die Regel „Schräge hinunter“ nicht gelten.** Die
+  Plattform selbst zählt in diesem Moment nicht als Boden, und die Figur
+  könnte sonst um ein Pixel in sie hineinrutschen.
+
+**Grenzen:** Schrägen bis 45 Grad, keine drehenden Plattformen, keine
+Loopings. Dafür gibt es `physics2d`.
+
+## Feste Schritte
+
+`HOP_STEP` rechnet innen immer mit 1/120 Sekunde und hebt den Rest
+auf. Ein Sprung ist darum bei 30 wie bei 144 Bildern gleich hoch, und
+dieselben Eingaben ergeben auf jedem System dasselbe Spiel. Das macht die
+Wiederholung in Stufe 3 möglich.
+
+* **Ruckelfrei:** `HOP_X` und `HOP_Y` nennen die Lage zwischen den letzten
+  beiden Schritten. Das kostet höchstens 8 ms Verzögerung. Nach einem
+  Versetzen (Tür, Neustart) wird nicht gemittelt.
+* **Kein Tastendruck geht verloren:** Ein Sprung, der zwischen zwei Schritte
+  fällt, gilt im nächsten. `HOP_SET_INPUT` nimmt den gehaltenen Zustand, das
+  Drücken erkennt das Modul selbst.
+* Ein Bild, das hing, rechnet höchstens eine Viertelsekunde nach.
+
+Längen zählen Pixel, Geschwindigkeiten Pixel je Sekunde, Zeiten
+Millisekunden, `dt` Sekunden wie `DELTA`.
+
+## Die Figur
+
+Was sie kann, steht unter `hero`. Alles hat eine Vorgabe, die sich gut
+anfühlt; eine leere Figur läuft und springt sofort.
+
+| Zeile | Bedeutung |
+|---|---|
+| `speed 180`, `accel 1400`, `brake 1800`, `air 0.7` | laufen; `air` ist der Anteil der Beschleunigung in der Luft |
+| `run 260` | schneller, solange die Lauftaste gehalten ist |
+| `jump 56 in 360` | Sprunghöhe und Zeit bis oben; die Schwerkraft folgt daraus |
+| `fall 1.4` | so viel schneller fällt sie als sie steigt |
+| `coyote 90`, `buffer 110` | Gnadenfristen nach der Kante und vor der Landung |
+| `air_jumps 1` | Sprünge in der Luft |
+| `wall slide 60`, `wall jump 200` | an der Wand rutschen und sich abstoßen |
+| `dash 400 for 140` | Sprint in eine Richtung, einmal je Bodenkontakt |
+| `duck 12`, `climb 90`, `swim 110` | ducken (Höhe), klettern, schwimmen |
+| `health 3`, `safe 1000` | Leben und unverwundbare Zeit nach einem Treffer |
+
+Man schreibt die **Sprunghöhe** und nicht Kraft und Schwerkraft: Ob die
+Figur über drei Kacheln kommt, soll man in der Datei lesen können. Zur
+Laufzeit ändert `HOP_SET` einen Wert, etwa `air_jumps` nach einem Fund.
+
+`HOP_STATE$` sagt, was die Figur gerade tut: `idle`, `run`, `brake`,
+`jump`, `fall`, `duck`, `slide`, `climb`, `swim`, `dash`, `hurt`, `dead`.
+Die Wörter passen direkt als Namen für `SPRITE_PLAY`.
+
+## Das Level
+
+**Als Zeichenkarte** in der Datei. Feste Zeichen: `.` leer, `#` fest, `/`
+und `\` Schrägen, `=` zum Durchspringen, `H` Leiter, `~` Wasser, `^`
+Stacheln, `@` Start, `>` Ziel. Weitere Kachelarten (Eis, Laufband,
+zerbrechlich, flache Schrägen über zwei Kacheln) und alle Dinge bekommen im
+Kopf des Levels ein eigenes Zeichen.
+
+**Aus Tiled** mit `HOP_LEVEL_LOAD`. Die Kachelart steht in der Eigenschaft
+`kind`. Hat ein Tileset nur `solid`, wie es `tile_collide` liest, geht das
+auch: Alte Karten laufen ohne Änderung. Objekte werden zu Dingen, ihr Typ
+ist der Name aus der `.hop`-Datei. Das Modul liest die Datei selbst; die
+Karte aus dem eingebauten `tiled` kommt bei eigenen Modulen nicht an.
+
+**Aus einem Feld** mit `HOP_LEVEL_NEW`, für Karten aus `mapgen` oder `wfc`.
+
+## Dinge
+
+Alles Bewegliche außer der Figur ist ein **Ding** mit einer Nummer:
+Gegner, Gegenstände, Plattformen, Sprungfedern, Schalter, Türen,
+Speicherpunkte, Schüsse, Auslöser.
+
+Gegner haben einfache Verhalten, die man kombiniert: `walk`, `turns edge`
+(dreht an der Kante um), `hops`, `flies` (hin und her oder auf einer Welle),
+`shoots`, `chases`. Wer mehr will, schreibt `mode free` und steuert den
+Gegner selbst mit `HOP_THING_SET_INPUT`: Er läuft dann mit derselben Physik
+wie die Figur, gelenkt vom Programm oder vom Modul `behavior`. So entsteht
+ein Endgegner.
+
+Ereignisse holt `HOP_NEXT$` ab, eines nach dem anderen, bis `""` kommt, wie
+bei `story`. Vorgesehen sind: `jump`, `land`, `item`, `stomp`, `hurt`,
+`dead`, `crush`, `spring`, `switch`, `door`, `break`, `checkpoint`, `enter`,
+`goal`. Das Ding dazu nennt `HOP_EVENT_THING`, den Ort `HOP_EVENT_X` und
+`HOP_EVENT_Y` (für Partikel).
+
+## Befehle
+
+| Bereich | Befehle | Stufe |
+|---|---|---|
+| Datei | `HOP_LOAD`, `HOP_NEW`, `HOP_FREE` | 1 |
+| Level | `HOP_LEVELS`, `HOP_LEVEL$`, `HOP_LEVEL_TITLE$`, `HOP_LEVEL_START`, `HOP_LEVEL_LOAD`, `HOP_LEVEL_NEW`, `HOP_GET_WIDTH`, `HOP_GET_HEIGHT` | 1 |
+| Kacheln | `HOP_TILE_SIZE`, `HOP_GET_TILE$`, `HOP_SET_TILE`, `HOP_TILES` (der sichtbare Ausschnitt als Feld) | 1 |
+| Schritt | `HOP_SET_INPUT`, `HOP_STEP` | 1 |
+| Figur | `HOP_X`, `HOP_Y`, `HOP_VX`, `HOP_VY`, `HOP_STATE$`, `HOP_FACING`, `HOP_ON_GROUND`, `HOP_PUSH`, `HOP_SET_POS`, `HOP_SET`, `HOP_GET` | 1 |
+| Ereignisse | `HOP_NEXT$`, `HOP_EVENT_THING`, `HOP_EVENT_X`, `HOP_EVENT_Y` | 1 |
+| Dinge lesen | `HOP_THINGS`, `HOP_THING_KIND$`, `HOP_THING_X`, `HOP_THING_Y`, `HOP_THING_STATE$`, `HOP_THING_FACING`, `HOP_THING_GET` | 1 |
+| Dinge ändern | `HOP_THING_ADD`, `HOP_THING_REMOVE`, `HOP_THING_SET`, `HOP_THING_PUSH`, `HOP_THING_HURT`, `HOP_THING_SET_INPUT`, `HOP_THING_AT` | 2 |
+| Kampf und Stand | `HOP_HURT`, `HOP_ATTACK` (Trefferfeld), `HOP_RESPAWN`, `HOP_SAVE$`, `HOP_RESTORE` | 2 |
+| Kamera | `HOP_CAMERA_SET`, `HOP_CAMERA_X`, `HOP_CAMERA_Y` | 3 |
+| Wiederholung | `HOP_REPLAY$`, `HOP_GHOST_ADD`, `HOP_GHOST_X`, `HOP_GHOST_Y`, `HOP_GHOST_STATE$` | 3 |
+
+Das sind 59 Befehle. Die erste Schätzung lag bei 90 bis 110. Weniger sind es,
+weil Eigenschaften von Figur und Gegnern in der Datei stehen und nicht je
+einen eigenen Befehl brauchen.
+
+`HOP_X` und `HOP_Y` (und ihre Geschwister bei den Dingen) nennen die Mitte
+der Füße. So passt ein Bild jeder Größe, ohne das Trefferrechteck zu kennen.
+
+## Stufen
+
+1. **Welt und Figur:** alles aus der Spalte oben, dazu Schrägen,
+   Durchspringen, bewegte Plattformen, Leitern, Wasser, Eis, Stacheln und
+   alle Bewegungen der Figur. Dazu das Beispiel mit einem Level. **Danach
+   ausprobieren:** Ob sich das Laufen gut anfühlt, sagt kein Test.
+2. **Leben im Level:** Gegner, Gegenstände, Schalter, Türen, Federn,
+   zerbrechliche Blöcke, Speicherpunkte, Spielstand. Das Beispiel bekommt
+   drei Level.
+3. **Drumherum:** Kamera mit Ruhezone, Vorausschau und Raumgrenzen,
+   Wiederholung und ein Geist, gegen den man um die Wette läuft.
+
+Jede Stufe ist ein PR.
+
+**Beispiel `examples/laternenwald`:** Eine Laternenwärterin geht durch einen
+nächtlichen Wald und zündet Laternen an, das sind die Speicherpunkte.
+Wind weht sie über Lücken, Nachtfalter löschen das Licht wieder. Welt,
+Figuren und Grafik sind neu und eigen; der Satz in `examples/platformer`
+bleibt, wo er ist.
+
+## Prüfung
+
+* **Rust-Tests:** die vier Proben von oben als feste Tests; die Sprunghöhe
+  stimmt auf ein Pixel mit der Datei überein, bei 30, 60 und 144 Bildern;
+  dieselben Eingaben ergeben nach 10 000 Schritten bitgleich dieselbe Welt.
+* **`modul_hop.dhtest`** wie bei den anderen Modulen: jeder Befehl, Fehler
+  und Grabstein, englische Meldungen, das Beispiel mit `--check` und als
+  Bild nach einer halben Minute mit eingespielten Tasten.
+* Jeder Fall mit Gegenprobe.
+
+## Was nicht drin ist
+
+* **Zeichnen und Ton.** Der Hintergrund mit Parallaxe ist eine
+  Multiplikation mit der Kameralage und steht als Codezeile im Handbuch.
+* **Dialoge, Inventar, Licht:** dafür gibt es `story`, `items` und `glow`.
+* **Ein Leveleditor:** Zeichenkarte, Tiled und der Kachel-Editor
+  (`examples/187_tilemap_editor.dh`) reichen.
+* **Zwei Figuren zugleich:** später möglich, die Dinge mit `mode free`
+  können schon fast alles, was dafür nötig ist.
+
+## Zu entscheiden
+
+1. **Name** `hop`?
+2. **Textdatei `.hop`** für Figur, Gegner und Level, dazu Tiled?
+3. **Stufe 1 als eigener PR**, den du spielst, bevor Stufe 2 anfängt?
+4. **Beispiel** Laternenwald?
