@@ -1,0 +1,21 @@
+[package]
+name = "glow"
+version = "1.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "2D light and shadow for Drachenhauch: lamps, walls that cast soft shadows, a light map for the screen and the brightness at any point (a module of its own, docs/eigene-module.md)."
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+# Kein Teil eines fremden Workspace: das Modul baut fuer sich.
+[workspace]
+
+[dependencies]
+drachenhauch_modul = { path = "../../drachenhauch_modul" }
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
