@@ -436,12 +436,15 @@ git switch -c thema/kurzer-name
 # arbeiten, pro abgeschlossenem Punkt ein Commit
 git push -u origin thema/kurzer-name
 gh pr create --fill        # nutzt .github/pull_request_template.md
-gh pr checks --watch       # die sechs Pflicht-Pruefungen abwarten
+gh pr checks --watch       # die fuenf Pflicht-Pruefungen abwarten
 gh pr merge --squash
 ```
 
-`main` verlangt sechs Status-Prüfungen (`test (3.12)`, `posix-test` und
-`rust-check` je auf ubuntu/macos/windows). Die CI baut ohne Grafik, ohne
+`main` verlangt fünf Status-Prüfungen: `test (3.12)` (Windows),
+`posix-test` auf ubuntu/macos und `rust-check` auf ubuntu/windows. macOS
+fährt die Rust-Prüfungen (`.github/actions/rust-check`) im Job `posix-test`
+mit -- ein macOS-Job je Push, weil GitHub die knappen macOS-Läufer sonst
+reihenweise ohne Läufer abbricht. Die CI baut ohne Grafik, ohne
 Hardware-Features und auf drei Systemen; ein grüner Lauf auf dieser Maschine
 sagt darum wenig (der MSVC-Linker schluckt, was ld64 ablehnt). Vor dem Push
 auch `cargo check` ohne das Feature `jit` (ein verrutschtes `cfg` fällt sonst
