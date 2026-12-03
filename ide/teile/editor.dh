@@ -1300,6 +1300,25 @@ SUB tabSchliessenFragen(i AS INTEGER)
                           "Sichern|Verwerfen|Abbrechen")
 END SUB
 
+' Ein Feld verschwindet: alles, was es noch nennt, vergisst es. Sonst
+' schreibt die naechste Pruefung ihre Hinweise in ein Feld, das es nicht
+' mehr gibt -- ein Laufzeitfehler, und die IDE endete beim Schliessen eines
+' Reiters (2026.57). Wer sich ein neues Code-Feld merkt, traegt es hier ein.
+SUB feldVergessen(ta AS GUI_WIDGET)
+    IF werteFeld = ta THEN werteFeld = -1
+    IF paramFeld = ta THEN paramFeld = -1 : paramHinweise = []
+    IF typFeld = ta THEN typFeld = -1 : typHinweise = []
+    IF fehlerFeld = ta THEN fehlerFeld = -1 : fehlerHinweise = []
+    IF blameFeld = ta THEN blameFeld = -1 : blameText = ""
+    IF zaehlFeld = ta THEN zaehlFeld = -1 : zaehlStellen = []
+    IF zaehlNochmal = ta THEN zaehlNochmal = -1
+    IF probFeld = ta THEN probFeld = -1
+    IF tippFeld = ta THEN tippFeld = -1
+    IF tippWertFeld = ta THEN tippWertFeld = -1
+    IF plugHoverFeld = ta THEN plugHoverFeld = -1 : plugHoverStelle = ""
+    waermeHinweise = ARRAY_FILTER(waermeHinweise, FUNCTION(w) w.feld <> ta)
+END SUB
+
 SUB tabSchliessen(i AS INTEGER)
     IF i < 0 OR i >= tabAnzahl THEN RETURN
     ' Den Pfad merken: Strg+Umschalt+T holt ihn zurueck. Nur gesicherte
@@ -1309,6 +1328,7 @@ SUB tabSchliessen(i AS INTEGER)
     ' auf eine andere Datei -- lieber ganz aus als still auf die falsche.
     IF geteilt THEN geteiltSetzen(FALSE)
     faltenMerken(i)
+    feldVergessen(reiter[i].feld)
     GUI_DESTROY(reiter[i].feld)
     DIM k AS INTEGER
     FOR k = i TO tabAnzahl - 2

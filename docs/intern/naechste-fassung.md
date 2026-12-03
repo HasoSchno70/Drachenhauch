@@ -34,3 +34,13 @@ Was bis 2026.57 hier stand, ist in die Notizen der jeweiligen Fassung
   Kennworts auch eine Funktion. Das Signal ruft sie mit dem Widget, in
   beiden Schleifen und mitten in jedem Befehl, der es auslöst, sofort und
   auch verschachtelt; TRUE aus ihr ist die Antwort an GTK.
+- `OPENDOC` öffnet auch einen Ordner (Explorer, Finder); ein Ordner, der ein
+  Programm ist (`.app`), bleibt ein Fehler.
+
+## Behoben
+
+- IDE: „Plugin-Ordner öffnen“ beendete sie (`OPENDOC` nahm keine Ordner, und
+  niemand fing den Fehler).
+- IDE: nach dem Schließen eines Reiters beendete sie die nächste Prüfung einer
+  Datei (Hinweise in ein freigegebenes Code-Feld). Betrifft 2026.57 und
+  frühere.

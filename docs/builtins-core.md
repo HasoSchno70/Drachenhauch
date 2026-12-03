@@ -657,6 +657,7 @@ die geschriebene PDF im Betrachter, die Tabelle in der Tabellenkalkulation.
 Das Gegenstück zu `OPENURL`, das absichtlich nur `http://` und `https://`
 darf. Begrenzt auf Dokument- und Bildendungen (pdf, png, jpg, txt, csv,
 json, xml, html, xlsx, docx, …): `.exe` und Co. sind ein Fehler, kein Start.
+Ein **Ordner** geht in der Dateiverwaltung auf (Explorer, Finder).
 Für Programme gibt es `SHELL`, mit Absicht getrennt.
 
 ## Ein zweites Fenster: `WINDOW_OPEN`

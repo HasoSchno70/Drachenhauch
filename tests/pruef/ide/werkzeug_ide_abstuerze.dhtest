@@ -1,0 +1,80 @@
+' Was die IDE 2026.57 beendete (ide/ide.dh): ein Laufzeitfehler in einem
+' Befehl oder in der Bildschleife nimmt das ganze Fenster mit.
+'
+' Beide Faelle laufen nach dem Befehl weiter bis zum Bildlimit -- steht
+' "bildlimit" im Protokoll, lebt die IDE noch.
+--- langsam
+
+=== nach dem schliessen eines reiters prueft die ide die naechste datei
+' Die Hinweise (Parameternamen, Fehlertexte, Aufrufzaehler) merken sich ihr
+' Code-Feld. Bis 2026.57 schrieb die Pruefung der naechsten Datei in das
+' Feld des geschlossenen Reiters: "... wurde mit GUI_WIDGET_FREE freigegeben".
+DIM prBild AS INTEGER : prBild = 0
+--- programm ../../../ide/ide.dh nach SETFPS(60)
+--- einschub nach hbInhaltNachziehen()
+prBild = prBild + 1
+IF prBild = 20 THEN dateiOeffnen(PATHJOIN(projektOrdner, "b.dh"))
+IF prBild = 150 THEN
+    protokoll("pr hinweise fuer b " + STR$(fehlerFeld = reiter[aktiverTab].feld))
+    tabSchliessen(aktiverTab)
+    protokoll("pr vergessen " + STR$(fehlerFeld = -1) + " reiter " + STR$(tabAnzahl))
+END IF
+IF prBild = 160 THEN dateiOeffnen(PATHJOIN(projektOrdner, "c.dh"))
+IF prBild = 300 THEN protokoll("pr geprueft " + STR$(fehlerFeld = reiter[aktiverTab].feld) + " " + BASENAME(reiter[aktiverTab].pfad))
+--- argumente
+a.dh
+--- umgebung
+DHRT_FRAMES=310
+DH_IDE_LOG=ide.log
+DH_IDE_WURZEL={sammlung}/../../..
+DH_IDE_KONFIG=ide.json
+--- datei a.dh
+SUB eins(x AS INTEGER)
+    PRINT x
+END SUB
+eins(1)
+--- datei b.dh
+SUB zwei(y AS INTEGER)
+    PRINT y
+END SUB
+zwei(2)
+--- datei c.dh
+PRINT 3
+--- nachher
+DIM L AS ARRAY OF STRING : L = READLINES("_programm/ide.log")
+DIM i AS INTEGER
+FOR i = 0 TO LEN(L) - 1
+    IF LEFT$(L[i], 3) = "pr " OR L[i] = "bildlimit" THEN PRINT L[i]
+NEXT
+--- erwartet
+pr hinweise fuer b TRUE
+pr vergessen TRUE reiter 1
+pr geprueft TRUE c.dh
+bildlimit
+
+=== plugin-ordner oeffnen beendet die ide nicht
+' OPENDOC nahm bis 2026.57 nur Dateien, der Befehl warf also immer -- und
+' die IDE war weg. Unter dhrt test prueft OPENDOC nur (DHRT_NO_INPUT).
+DIM prBild AS INTEGER : prBild = 0
+--- programm ../../../ide/ide.dh nach SETFPS(60)
+--- einschub nach hbInhaltNachziehen()
+prBild = prBild + 1
+IF prBild = 20 THEN befehl("plugins_ordner")
+--- argumente
+a.dh
+--- umgebung
+DHRT_FRAMES=60
+DH_IDE_LOG=ide.log
+DH_IDE_WURZEL={sammlung}/../../..
+DH_IDE_KONFIG=ide.json
+--- datei a.dh
+PRINT 1
+--- nachher
+DIM L AS ARRAY OF STRING : L = READLINES("_programm/ide.log")
+DIM i AS INTEGER
+FOR i = 0 TO LEN(L) - 1
+    IF LEFT$(L[i], 13) = "plugin-ordner" OR L[i] = "bildlimit" THEN PRINT L[i]
+NEXT
+--- erwartet
+plugin-ordner offen
+bildlimit

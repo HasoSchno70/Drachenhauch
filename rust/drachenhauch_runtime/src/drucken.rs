@@ -1,6 +1,6 @@
 //! Drucken und Oeffnen -- Wege A und C aus `docs/intern/entwurf-drucken.md`.
 //!
-//! **Weg A:** `OPENDOC(pfad$)` oeffnet eine lokale Datei mit ihrem
+//! **Weg A:** `OPENDOC(pfad$)` oeffnet eine lokale Datei (oder einen Ordner) mit ihrem
 //! Standardprogramm -- das Gegenstueck zu `OPENURL`, das absichtlich nur
 //! http/https darf. Begrenzt auf Dokument-Endungen, damit aus dem Befehl kein
 //! Programmstarter wird (`OPENDOC("boese.exe")` ist ein Fehler, kein Start).
@@ -41,11 +41,30 @@ const OEFFENBAR: &[&str] = &[
     "xlsx", "docx", "odt", "ods", "rtf", "wav", "mp3", "ogg", "mp4", "zip", "dh",
 ];
 
-/// OPENDOC: eine lokale Datei mit dem Standardprogramm oeffnen.
+/// OPENDOC: eine lokale Datei mit dem Standardprogramm oeffnen, einen Ordner
+/// in der Dateiverwaltung.
 pub fn oeffnen(pfad: &str) -> Result<(), String> {
+    let voll = pruefen(pfad)?;
+    // `dhrt test` soll dem, der daneben arbeitet, keine Fenster aufmachen.
+    if crate::umgebung::schalter("DHRT_NO_INPUT") { return Ok(()); }
+    plattform::oeffnen(&voll)
+}
+
+/// Darf OPENDOC das oeffnen? Der volle Pfad, wie ihn das System bekommt.
+fn pruefen(pfad: &str) -> Result<std::path::PathBuf, String> {
     let p = std::path::Path::new(pfad);
+    if p.is_dir() {
+        // Ein macOS-Programm ist ein Ordner -- `open` startete es.
+        if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("app")) || p.join("Contents/Info.plist").exists() {
+            return Err(format!("OPENDOC: '{}' ist ein Programm. Fuer Programme gibt es SHELL, mit Absicht getrennt.", pfad));
+        }
+        let voll = std::fs::canonicalize(p).map_err(|e| format!("OPENDOC: {}: {}", pfad, e))?;
+        // Mit Trenner am Ende meint der Pfad unter Windows sicher den Ordner,
+        // nie ein gleichnamiges `name.exe` daneben.
+        return Ok(crate::strip_extended_prefix(voll).join(""));
+    }
     if !p.is_file() {
-        return Err(format!("OPENDOC: '{}' gibt es nicht (oder ist keine Datei)", pfad));
+        return Err(format!("OPENDOC: '{}' gibt es nicht", pfad));
     }
     let endung = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     if !OEFFENBAR.contains(&endung.as_str()) {
@@ -53,8 +72,7 @@ pub fn oeffnen(pfad: &str) -> Result<(), String> {
             "OPENDOC: '.{}' wird nicht geoeffnet -- erlaubt sind Dokumente und Bilder ({}). \
              Fuer Programme gibt es SHELL, mit Absicht getrennt.", endung, OEFFENBAR.join(", ")));
     }
-    let voll = std::fs::canonicalize(p).map_err(|e| format!("OPENDOC: {}: {}", pfad, e))?;
-    plattform::oeffnen(&voll)
+    std::fs::canonicalize(p).map_err(|e| format!("OPENDOC: {}: {}", pfad, e))
 }
 
 /// PRINTERS(): die Namen der Drucker, wie das System sie kennt.
@@ -393,5 +411,19 @@ mod tests {
         let e = oeffnen(p.to_str().unwrap()).unwrap_err();
         assert!(e.contains("nicht geoeffnet"), "{}", e);
         let _ = std::fs::remove_file(p);
+    }
+
+    /// Ein Ordner geht auf (die Plugins der IDE), ein Programm-Ordner nicht.
+    #[test]
+    fn opendoc_nimmt_ordner_aber_keine_programme() {
+        let d = std::env::temp_dir().join(format!("drachenhauch_opendoc_{}", std::process::id()));
+        let app = d.join("Boese.app");
+        std::fs::create_dir_all(&app).unwrap();
+        let voll = pruefen(d.to_str().unwrap()).unwrap();
+        let s = voll.to_string_lossy();
+        assert!(s.ends_with(std::path::MAIN_SEPARATOR) && !s.starts_with(r"\\?"), "{}", s);
+        let e = pruefen(app.to_str().unwrap()).unwrap_err();
+        assert!(e.contains("ist ein Programm"), "{}", e);
+        let _ = std::fs::remove_dir_all(d);
     }
 }

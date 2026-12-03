@@ -162,11 +162,23 @@ TRY
 CATCH e4
     PRINT "programm abgewiesen "; (INSTR(e4, "nicht geoeffnet") >= 0 AND INSTR(e4, "SHELL") >= 0)
 END TRY
+' Ein Ordner geht auf (unter dhrt test nur geprueft), ein Programm-Ordner nicht.
+MKDIR("ablage")
+OPENDOC("ablage")
+PRINT "ordner auf"
+MKDIR("Boese.app")
+TRY
+    OPENDOC("Boese.app")
+CATCH e5
+    PRINT e5
+END TRY
 --- erwartet
 unbekannter drucker TRUE
 kopien TRUE
 fehlende datei TRUE
 programm abgewiesen TRUE
+ordner auf
+OPENDOC: 'Boese.app' ist ein Programm. Fuer Programme gibt es SHELL, mit Absicht getrennt.
 
 === der druck geht durch einen echten treiber
 ' Pruefstein 1 aus docs/intern/entwurf-drucken.md: PDF_PRINT schickt die Seiten

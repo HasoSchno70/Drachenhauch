@@ -656,6 +656,7 @@ the written PDF in the viewer, the spreadsheet in the spreadsheet application.
 The counterpart to `OPENURL`, which deliberately only allows `http://` and `https://`.
 Limited to document and image extensions (pdf, png, jpg, txt, csv,
 json, xml, html, xlsx, docx, …): `.exe` and the like are an error, not a launch.
+A **folder** opens in the file manager (Explorer, Finder).
 For programs there is `SHELL`, deliberately kept separate.
 
 ## A second window: `WINDOW_OPEN`
