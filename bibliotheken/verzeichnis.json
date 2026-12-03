@@ -117,6 +117,14 @@
       "description": "items in games: inventory with slots and weight, equipment, loot tables and recipes from a text file (a module of its own in Rust)",
       "stichworte": ["items", "inventar", "inventory", "gegenstände", "rucksack", "backpack", "ausrüstung", "equipment", "beute", "loot", "rezepte", "recipes", "handwerk", "crafting", "laden", "shop", "rpg", "spiel", "game", "modul", "module"],
       "dhrt": ">= 2026.56"
+    },
+    {
+      "name": "hop",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-hop.zip",
+      "beschreibung": "Jump-and-Run-Spiele: Schrägen, Durchspringen, fahrende Plattformen, Leitern, Wasser und eine Figur mit verzeihendem Sprung, Level aus einer Textdatei oder Tiled (eigenes Modul in Rust)",
+      "description": "platform games: slopes, one-way floors, moving platforms, ladders, water and a hero with a forgiving jump, levels from a text file or Tiled (a module of its own in Rust)",
+      "stichworte": ["hop", "jump", "jump and run", "jump'n'run", "platformer", "plattformer", "springen", "laufen", "run", "plattform", "platform", "schräge", "slope", "leiter", "ladder", "level", "tiled", "spiel", "game", "modul", "module"],
+      "dhrt": ">= 2026.56"
     }
   ]
 }

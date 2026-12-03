@@ -1,0 +1,27 @@
+[package]
+name = "hop"
+version = "1.0.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Platform games for Drachenhauch: slopes, one-way floors, moving platforms, ladders, water and a hero with a forgiving jump, levels from a small text file or Tiled (a module of its own, docs/eigene-module.md)."
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+# Kein Teil eines fremden Workspace: das Modul baut fuer sich.
+[workspace]
+
+[dependencies]
+drachenhauch_modul = { path = "../../drachenhauch_modul" }
+# Nur fuer Karten aus Tiled (JSON).
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
+
+# Der Such-Test durch das Beispiel rechnet Millionen Schritte.
+[profile.test]
+opt-level = 2

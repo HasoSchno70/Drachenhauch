@@ -531,6 +531,17 @@ Keim und Rezepte, alles aus einer Textdatei (`ITEMS_LOAD`, `ITEMS_MOVE`,
 [`examples/kramladen`](../examples/kramladen/LIESMICH.md); jede Fassung ab
 2026.59 hängt es als `drachenhauch-modul-items.zip` an ihr Release.
 
+## Das Modul hop
+
+Jump-and-Run-Spiele liegen in
+[`rust/module/hop`](../rust/module/hop/README.md): Schrägen, Flächen zum
+Durchspringen, fahrende Plattformen, Leitern und Wasser, Figur und Level aus
+einer Textdatei oder Tiled (`HOP_LEVEL_START`, `HOP_STEP`, `HOP_NEXT$`). Das
+Handbuch dazu ist [Jump-and-Run-Spiele: das Modul hop](modul-hop.md), das
+Beispiel [`examples/laternenwald`](../examples/laternenwald/LIESMICH.md);
+jede Fassung ab 2026.59 hängt es als `drachenhauch-modul-hop.zip` an ihr
+Release.
+
 ## Sicherheit
 
 Ein Modul ist Maschinencode und darf alles, was ein Programm auf dem
