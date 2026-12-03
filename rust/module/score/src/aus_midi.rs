@@ -218,7 +218,7 @@ fn ton_auf(midi: i32, stufe: i32) -> Ton {
         if a > 6 { a - 12 } else { a }
     };
     let oktave = (midi - alter - STAMM[s as usize]).div_euclid(12) - 1;
-    Ton { stufe: s, alter, oktave, aufloesung: false }
+    Ton { stufe: s, alter, oktave, aufloesung: false, trommel: 0 }
 }
 
 /// Die Schreibweise eines Tons: leitereigen nach der Tonart; der Leitton in
@@ -391,7 +391,10 @@ pub fn notieren(noten: &[Gespielt], w: &Wahl) -> Ergebnis<Stueck> {
                     let vor = ki.checked_sub(1).and_then(|i| klaenge.get(i)).filter(|n| n.toene.len() == 1).map(|n| k.toene[0] - n.toene[0]).unwrap_or(0);
                     if nach != 0 { nach } else { vor }
                 } else { 0 };
-                let toene: Vec<Ton> = k.toene.iter().map(|&m| schreibweise(&st, m, tonart, moll, richtung)).collect();
+                let toene: Vec<Ton> = k.toene.iter().map(|&m| {
+                    if st.schluessel_an(v / MAX_STIMMEN, 0) == Schluessel::Schlagzeug { st.schreibweise_an(m, v / MAX_STIMMEN, 0) }
+                    else { schreibweise(&st, m, tonart, moll, richtung) }
+                }).collect();
                 let staerke = if w.dynamik && vi == 0 {
                     let t = k.start / takt_laenge;
                     dynamik.range(..=t).next_back().filter(|(&t0, _)| !dyn_gesetzt.contains(&t0)).map(|(&t0, &s)| { dyn_gesetzt.push(t0); s })
@@ -573,6 +576,6 @@ mod tests {
         assert!(wahl_lesen("grid=12").unwrap_err().contains("grid"));
         assert!(wahl_lesen("staves=3").unwrap_err().contains("staves"));
         assert!(wahl_lesen("farbe=rot").unwrap_err().contains("unbekannt"));
-        assert!(wahl_lesen("clefs=treble,tenor").unwrap_err().contains("clef"));
+        assert!(wahl_lesen("clefs=treble,mezzo").unwrap_err().contains("clef"));
     }
 }

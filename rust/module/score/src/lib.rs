@@ -19,7 +19,10 @@ mod aus_midi;
 mod glyphen;
 mod modell;
 mod musicxml;
+mod partitur;
 mod satz;
+mod trommel;
+mod umriss;
 
 use drachenhauch_modul::{art, befehl, doku, modul, typ, Fehler, Ruf, Wert};
 use modell::{Kopf, Stueck};
@@ -87,15 +90,16 @@ fn datei_text(r: &Ruf, pfad: &str) -> Result<String, Fehler> {
 
 fn teil_nr(r: &Ruf, i: usize) -> Result<usize, Fehler> {
     let n = r.ganz_oder(i, 0)?;
-    if n < 0 { return Err(r.fehler(&format!("part {} -- erwartet 0 oder mehr", n))); }
+    if n < 0 { return Err(r.fehler(&format!("part {} -- erwartet 0 oder mehr (-1: alle)", n))); }
     Ok(n as usize)
 }
 
 fn load(r: &mut Ruf) -> Result<(), Fehler> {
     let pfad = r.text(0)?;
-    let teil = teil_nr(r, 1)?;
+    let alle = r.ganz_oder(1, 0)? == -1;
+    let teil = if alle { 0 } else { teil_nr(r, 1)? };
     let text = datei_text(r, pfad)?;
-    let s = stueck_aus(r, &text, teil)?;
+    let s = if alle && musicxml::ist_musicxml(&text) { musicxml::alle_lesen(&text).map_err(|e| r.fehler(&e))? } else { stueck_aus(r, &text, teil)? };
     r.gib_handle(SCORE, Box::new(Partitur::neu(s)));
     Ok(())
 }
@@ -109,6 +113,45 @@ fn parts(r: &mut Ruf) -> Result<(), Fehler> {
     let namen = musicxml::stimmen(&text).map_err(|e| r.fehler(&e))?;
     let w: Vec<Wert> = namen.into_iter().map(Wert::Text).collect();
     r.gib_feld(typ::STRING, &w)
+}
+
+/// Die Instrumente eines Stuecks (im Notentext `part="..."`).
+fn part_count(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_ganz(p.stueck.instrumente().len() as i64);
+    Ok(())
+}
+
+fn instrument(r: &mut Ruf) -> Result<partitur::Instrument, Fehler> {
+    let i = r.ganz(1)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let alle = p.stueck.instrumente();
+    usize::try_from(i).ok().and_then(|i| alle.get(i).cloned())
+        .ok_or_else(|| r.fehler(&format!("part {} -- erwartet 0 bis {}", i, alle.len() - 1)))
+}
+
+fn part_name(r: &mut Ruf) -> Result<(), Fehler> {
+    let i = instrument(r)?;
+    r.gib_text(&i.name.name);
+    Ok(())
+}
+
+fn part_staff(r: &mut Ruf) -> Result<(), Fehler> {
+    let i = instrument(r)?;
+    r.gib_ganz(i.systeme.start as i64 + 1);
+    Ok(())
+}
+
+/// Ein Instrument als eigenes Stueck -- ohne die Umbrueche der Partitur.
+fn part_extract(r: &mut Ruf) -> Result<(), Fehler> {
+    instrument(r)?;
+    let i = r.ganz(1)? as usize;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let mut s = p.stueck.einzelstimme(i).map_err(|e| r.fehler(&e))?;
+    for g in s.grenzen.values_mut() { g.umbruch = 0; }
+    s.mehrtaktpausen = true;
+    r.gib_handle(SCORE, Box::new(Partitur::neu(s)));
+    Ok(())
 }
 
 fn save(r: &mut Ruf) -> Result<(), Fehler> {
@@ -165,18 +208,11 @@ fn add_note(r: &mut Ruf) -> Result<(), Fehler> {
 }
 
 fn add_chord(r: &mut Ruf) -> Result<(), Fehler> {
-    let toene = r.feld(1)?;
+    let midi = toene(r, 1)?;
     let beats = r.zahl(2)?;
     let bogen = if r.anzahl() > 3 { r.schalter(3)? } else { false };
-    if toene.is_empty() {
+    if midi.is_empty() {
         return Err(r.fehler("ein Akkord braucht mindestens einen Ton"));
-    }
-    let mut midi = Vec::new();
-    for w in toene {
-        match w {
-            Wert::Ganz(n) => midi.push(midi_ton(r, n)?),
-            _ => return Err(r.fehler("pitches -- erwartet ein Feld von INTEGER (MIDI-Toene)")),
-        }
     }
     let d = Stueck::ticks(beats).map_err(|e| r.fehler(&e))?;
     let p: &mut Partitur = r.handle(0, SCORE)?;
@@ -208,6 +244,16 @@ fn staff(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
     p.stueck.system_waehlen(n).map_err(|e| r.fehler(&e))?;
     p.geaendert();
+    Ok(())
+}
+
+/// Der Schluessel am Anfang eines Systems (so erkennt ein Programm Schlagzeug).
+fn staff_clef(r: &mut Ruf) -> Result<(), Fehler> {
+    let n = r.ganz(1)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let k = usize::try_from(n - 1).ok().and_then(|s| p.stueck.schluessel.get(s))
+        .ok_or_else(|| r.fehler(&format!("System {} -- erwartet 1 bis {}", n, p.stueck.systeme())))?;
+    r.gib_text(k.name());
     Ok(())
 }
 
@@ -290,20 +336,10 @@ fn note_rect(r: &mut Ruf) -> Result<(), Fehler> {
 /// Neue Toene fuer ein Element (leer: eine Pause), Dauer und Artikulation
 /// bleiben; geschrieben nach der Tonart an seiner Stelle.
 fn note_set_pitches(r: &mut Ruf) -> Result<(), Fehler> {
-    let toene = r.feld(2)?;
-    let mut midi = Vec::new();
-    for w in toene {
-        match w {
-            Wert::Ganz(n) => midi.push(midi_ton(r, n)?),
-            _ => return Err(r.fehler("pitches -- erwartet ein Feld von INTEGER (MIDI-Toene)")),
-        }
-    }
+    let midi = toene(r, 2)?;
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let (v, k, start) = element(r, p, 1)?;
-    let tonart = p.stueck.tonart_an(start);
-    let mut koepfe: Vec<Kopf> = midi.iter().map(|&m| Kopf { ton: p.stueck.schreibweise_in(m, tonart), bogen: false }).collect();
-    koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
-    koepfe.dedup_by_key(|k| k.ton.midi());
+    let koepfe = koepfe_an(p, &midi, v, start);
     let e = &mut p.stueck.stimmen[v][k];
     e.koepfe = koepfe;
     e.unsichtbar = false;
@@ -315,6 +351,50 @@ fn note_set_pitches(r: &mut Ruf) -> Result<(), Fehler> {
     }
     p.geaendert();
     Ok(())
+}
+
+fn note_set_beats(r: &mut Ruf) -> Result<(), Fehler> {
+    let d = Stueck::ticks(r.zahl(2)?).map_err(|e| r.fehler(&e))?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    p.stueck.dauer_aendern(v, k, d).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+fn note_delete(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    p.stueck.loeschen(v, k).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+fn note_insert(r: &mut Ruf) -> Result<(), Fehler> {
+    let midi = toene(r, 2)?;
+    let d = Stueck::ticks(r.zahl(3)?).map_err(|e| r.fehler(&e))?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, start) = element(r, p, 1)?;
+    let koepfe = koepfe_an(p, &midi, v, start);
+    p.stueck.einfuegen(v, k, modell::Element::neu(koepfe, d)).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+/// Ein Feld von MIDI-Toenen.
+fn toene(r: &Ruf, nr: usize) -> Result<Vec<i32>, Fehler> {
+    r.feld(nr)?.into_iter().map(|w| match w {
+        Wert::Ganz(n) => midi_ton(r, n),
+        _ => Err(r.fehler("pitches -- erwartet ein Feld von INTEGER (MIDI-Toene)")),
+    }).collect()
+}
+
+/// Notenkoepfe, geschrieben nach der Tonart an einer Stelle der Stimme `v`.
+fn koepfe_an(p: &Partitur, midi: &[i32], v: usize, start: i64) -> Vec<Kopf> {
+    let mut koepfe: Vec<Kopf> = midi.iter().map(|&m| Kopf { ton: p.stueck.schreibweise_an(m, v / modell::MAX_STIMMEN, start), bogen: false }).collect();
+    koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
+    koepfe.dedup_by_key(|k| k.ton.midi());
+    koepfe
 }
 
 /// Artikulation und Fingersatz eines Elements, wie im Notentext (`-.-1`);
@@ -423,9 +503,42 @@ fn beats(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn transpose(r: &mut Ruf) -> Result<(), Fehler> {
+    let n = r.ganz(1)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    p.stueck.transponieren(n).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
 fn tempo(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
     r.gib_zahl(p.stueck.tempo);
+    Ok(())
+}
+
+/// Die Tempi über die gespielte Zeit: je zwei Zahlen (Schlag, Tempo).
+fn tempos(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let z: Vec<[f64; 2]> = p.stueck.tempi().iter().map(|t| [t.0 as f64 / modell::PPQ as f64, t.1]).collect();
+    zahlen(r, &z)
+}
+
+/// Welcher gespielte Schlag nach so vielen Sekunden erklingt.
+fn beat_at(r: &mut Ruf) -> Result<(), Fehler> {
+    let s = r.zahl(1)?;
+    if !s.is_finite() { return Err(r.fehler(&format!("seconds {} -- erwartet eine Zahl", s))); }
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_zahl(p.stueck.schlag_bei(s));
+    Ok(())
+}
+
+/// Wann ein gespielter Schlag erklingt, in Sekunden (mit Tempowechseln).
+fn seconds(r: &mut Ruf) -> Result<(), Fehler> {
+    let b = r.zahl(1)?;
+    if !b.is_finite() { return Err(r.fehler(&format!("beat {} -- erwartet eine Zahl", b))); }
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_zahl(p.stueck.sekunden(b));
     Ok(())
 }
 
@@ -496,6 +609,14 @@ fn shapes(r: &mut Ruf) -> Result<(), Fehler> {
     zahlen(r, &s.dreiecke)
 }
 
+/// Der Umriss eines Musikzeichens als ein Vieleck (x, y, x, y ...).
+fn glyph_outline(r: &mut Ruf) -> Result<(), Fehler> {
+    let n = r.ganz(0)?;
+    let u = u32::try_from(n).ok().and_then(umriss::umriss)
+        .ok_or_else(|| r.fehler(&format!("Zeichen {} gibt es in Noto Music nicht", n)))?;
+    zahlen(r, &u)
+}
+
 /// Der Spielkopf bei einem gespielten Schlag (wie SCORE_EVENTS zaehlt).
 fn cursor(r: &mut Ruf) -> Result<(), Fehler> {
     let beat = r.zahl(1)?;
@@ -525,6 +646,10 @@ modul!("score",
         befehl!("SCORE_LOAD", "SCORE_LOAD(path: STRING, part: INTEGER = 0) AS SCORE", load),
         befehl!("SCORE_FROM_NOTES", "SCORE_FROM_NOTES(notes: ARRAY OF FLOAT, options: STRING = \"\") AS SCORE", from_notes),
         befehl!("SCORE_PARTS", "SCORE_PARTS(path: STRING) AS ARRAY OF STRING", parts),
+        befehl!("SCORE_PART_COUNT", "SCORE_PART_COUNT(score: SCORE) AS INTEGER", part_count),
+        befehl!("SCORE_PART_NAME$", "SCORE_PART_NAME$(score: SCORE, part: INTEGER) AS STRING", part_name),
+        befehl!("SCORE_PART_STAFF", "SCORE_PART_STAFF(score: SCORE, part: INTEGER) AS INTEGER", part_staff),
+        befehl!("SCORE_PART_EXTRACT", "SCORE_PART_EXTRACT(score: SCORE, part: INTEGER) AS SCORE", part_extract),
         befehl!("SCORE_SAVE", "SCORE_SAVE(score: SCORE, path: STRING)", save),
         befehl!("SCORE_MUSICXML$", "SCORE_MUSICXML$(score: SCORE) AS STRING", musicxml_text),
         befehl!("SCORE_ADD", "SCORE_ADD(score: SCORE, text: STRING)", add),
@@ -536,6 +661,7 @@ modul!("score",
         befehl!("SCORE_VOICES", "SCORE_VOICES(score: SCORE) AS INTEGER", voices),
         befehl!("SCORE_SET_STAFF", "SCORE_SET_STAFF(score: SCORE, staff: INTEGER)", staff),
         befehl!("SCORE_STAFF_COUNT", "SCORE_STAFF_COUNT(score: SCORE) AS INTEGER", staves),
+        befehl!("SCORE_STAFF_CLEF$", "SCORE_STAFF_CLEF$(score: SCORE, staff: INTEGER) AS STRING", staff_clef),
         befehl!("SCORE_ADD_REST", "SCORE_ADD_REST(score: SCORE, beats: FLOAT)", add_rest),
         befehl!("SCORE_ADD_LYRICS", "SCORE_ADD_LYRICS(score: SCORE, text: STRING, verse: INTEGER = 1)", add_lyrics),
         befehl!("SCORE_TEXT$", "SCORE_TEXT$(score: SCORE) AS STRING", text),
@@ -544,7 +670,11 @@ modul!("score",
         befehl!("SCORE_COUNT", "SCORE_COUNT(score: SCORE) AS INTEGER", count),
         befehl!("SCORE_MEASURES", "SCORE_MEASURES(score: SCORE) AS INTEGER", measures),
         befehl!("SCORE_BEATS", "SCORE_BEATS(score: SCORE) AS FLOAT", beats),
+        befehl!("SCORE_TRANSPOSE", "SCORE_TRANSPOSE(score: SCORE, semitones: INTEGER)", transpose),
         befehl!("SCORE_TEMPO", "SCORE_TEMPO(score: SCORE) AS FLOAT", tempo),
+        befehl!("SCORE_TEMPOS", "SCORE_TEMPOS(score: SCORE) AS ARRAY OF FLOAT", tempos),
+        befehl!("SCORE_SECONDS", "SCORE_SECONDS(score: SCORE, beat: FLOAT) AS FLOAT", seconds),
+        befehl!("SCORE_BEAT_AT", "SCORE_BEAT_AT(score: SCORE, seconds: FLOAT) AS FLOAT", beat_at),
         befehl!("SCORE_LAYOUT", "SCORE_LAYOUT(score: SCORE, width: FLOAT, page_height: FLOAT = 0) AS FLOAT", layout),
         befehl!("SCORE_PAGE_COUNT", "SCORE_PAGE_COUNT(score: SCORE) AS INTEGER", page_count),
         befehl!("SCORE_GLYPHS", "SCORE_GLYPHS(score: SCORE) AS ARRAY OF FLOAT", glyphs),
@@ -552,6 +682,7 @@ modul!("score",
         befehl!("SCORE_LINES", "SCORE_LINES(score: SCORE) AS ARRAY OF FLOAT", lines),
         befehl!("SCORE_SHAPES", "SCORE_SHAPES(score: SCORE) AS ARRAY OF FLOAT", shapes),
         befehl!("SCORE_CURSOR", "SCORE_CURSOR(score: SCORE, beat: FLOAT) AS ARRAY OF FLOAT", cursor),
+        befehl!("SCORE_GLYPH_OUTLINE", "SCORE_GLYPH_OUTLINE(code: INTEGER) AS ARRAY OF FLOAT", glyph_outline),
         befehl!("SCORE_EVENTS", "SCORE_EVENTS(score: SCORE) AS ARRAY OF FLOAT", events),
         befehl!("SCORE_NOTE_AT", "SCORE_NOTE_AT(score: SCORE, x: FLOAT, y: FLOAT) AS INTEGER", note_at),
         befehl!("SCORE_NOTE_START", "SCORE_NOTE_START(score: SCORE, idx: INTEGER) AS FLOAT", note_start),
@@ -561,6 +692,9 @@ modul!("score",
         befehl!("SCORE_NOTE_STAFF", "SCORE_NOTE_STAFF(score: SCORE, idx: INTEGER) AS INTEGER", note_staff),
         befehl!("SCORE_NOTE_RECT", "SCORE_NOTE_RECT(score: SCORE, idx: INTEGER) AS ARRAY OF FLOAT", note_rect),
         befehl!("SCORE_NOTE_SET_PITCHES", "SCORE_NOTE_SET_PITCHES(score: SCORE, idx: INTEGER, pitches: ARRAY OF INTEGER)", note_set_pitches),
+        befehl!("SCORE_NOTE_SET_BEATS", "SCORE_NOTE_SET_BEATS(score: SCORE, idx: INTEGER, beats: FLOAT)", note_set_beats),
+        befehl!("SCORE_NOTE_INSERT", "SCORE_NOTE_INSERT(score: SCORE, idx: INTEGER, pitches: ARRAY OF INTEGER, beats: FLOAT)", note_insert),
+        befehl!("SCORE_NOTE_DELETE", "SCORE_NOTE_DELETE(score: SCORE, idx: INTEGER)", note_delete),
         befehl!("SCORE_NOTE_SET_MARKS", "SCORE_NOTE_SET_MARKS(score: SCORE, idx: INTEGER, marks: STRING)", note_set_marks),
         befehl!("SCORE_NOTE_GET_MARKS$", "SCORE_NOTE_GET_MARKS$(score: SCORE, idx: INTEGER) AS STRING", note_get_marks),
         befehl!("SCORE_ADD_SLUR", "SCORE_ADD_SLUR(score: SCORE, from_idx: INTEGER, to_idx: INTEGER)", add_slur),
@@ -572,7 +706,11 @@ modul!("score",
 doku!(
     befehle: [
         ("SCORE_NEW", "ein Stueck aus Notentext (time=3/4 key=G title=\"...\" lyrics=\"Al-le ...\" c4/4-. <d f a>/8( {3 e/8 f g)} |: voice=2 staff=2 ...) oder MusicXML", "a piece from note text (time=3/4 key=G title=\"...\" lyrics=\"Al-le ...\" c4/4-. <d f a>/8( {3 e/8 f g)} |: voice=2 staff=2 ...) or MusicXML"),
-        ("SCORE_LOAD", "ein Stueck aus einer Datei: Notentext, MusicXML (.musicxml, .xml) oder .mxl; part waehlt den Teil", "a piece from a file: note text, MusicXML (.musicxml, .xml) or .mxl; part picks the part"),
+        ("SCORE_LOAD", "ein Stueck aus einer Datei: Notentext, MusicXML (.musicxml, .xml) oder .mxl; part waehlt den Teil, -1 nimmt alle untereinander", "a piece from a file: note text, MusicXML (.musicxml, .xml) or .mxl; part picks the part, -1 takes all of them"),
+        ("SCORE_PART_COUNT", "Zahl der Instrumente (im Notentext part=\"...\" an ihrem ersten System)", "number of instruments (part=\"...\" at their first staff in note text)"),
+        ("SCORE_PART_NAME$", "der Name eines Instruments (ab 0)", "the name of an instrument (from 0)"),
+        ("SCORE_PART_STAFF", "das erste System eines Instruments (ab 1)", "the first staff of an instrument (from 1)"),
+        ("SCORE_PART_EXTRACT", "ein Instrument als eigenes Stueck (Stimmauszug)", "one instrument as a piece of its own"),
         ("SCORE_FROM_NOTES", "ein Stueck aus gespielten Toenen (je Note Beginn, Dauer in Vierteln, Ton, Anschlag, Spur -- wie SCORE_EVENTS): quantisiert, Triolen, Systeme, Stimmen, Tonart und Schreibweise; options etwa \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\"", "a piece from played notes (per note start, duration in quarter beats, pitch, velocity, track -- like SCORE_EVENTS): quantized, triplets, staves, voices, key and spelling; options like \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\""),
         ("SCORE_PARTS", "die Namen der Teile (part) einer MusicXML-Datei", "the names of the parts of a MusicXML file"),
         ("SCORE_SAVE", "speichern: .musicxml/.xml als MusicXML, .mxl gepackt, sonst Notentext", "save: .musicxml/.xml as MusicXML, .mxl packed, else note text"),
@@ -584,8 +722,9 @@ doku!(
         ("SCORE_VOICE", "wie SCORE_SET_VOICE (frueherer Name)", "like SCORE_SET_VOICE (earlier name)"),
         ("SCORE_VOICE_COUNT", "Zahl der Stimmen im aktuellen System", "number of voices in the current staff"),
         ("SCORE_VOICES", "wie SCORE_VOICE_COUNT (frueherer Name)", "like SCORE_VOICE_COUNT (earlier name)"),
-        ("SCORE_SET_STAFF", "das System (1 bis 4), in das SCORE_ADD und SCORE_ADD_NOTE schreiben, darin Stimme 1", "the staff (1 to 4) that SCORE_ADD and SCORE_ADD_NOTE write to, its voice 1"),
+        ("SCORE_SET_STAFF", "das System (1 bis 16), in das SCORE_ADD und SCORE_ADD_NOTE schreiben, darin Stimme 1", "the staff (1 to 16) that SCORE_ADD and SCORE_ADD_NOTE write to, its voice 1"),
         ("SCORE_STAFF_COUNT", "Zahl der Systeme", "number of staves"),
+        ("SCORE_STAFF_CLEF$", "der Schluessel am Anfang eines Systems (treble, bass, alto, tenor, treble8vb ...); percussion: seine Toene sind Schlagzeug (MIDI-Kanal 10)", "the clef at the start of a staff (treble, bass, alto, tenor, treble8vb ...); percussion: its pitches are drums (MIDI channel 10)"),
         ("SCORE_ADD_REST", "eine Pause anhaengen, Dauer in Vierteln", "append a rest, duration in quarter beats"),
         ("SCORE_ADD_LYRICS", "Liedtext fuer die naechsten Noten der aktuellen Stimme: Silben mit -, _ fuer einen weiteren Ton der Silbe davor; verse 1 bis 4", "lyrics for the next notes of the current voice: syllables joined by -, _ for another note of the syllable before; verse 1 to 4"),
         ("SCORE_TEXT$", "das Stueck als Notentext", "the piece as note text"),
@@ -594,7 +733,11 @@ doku!(
         ("SCORE_COUNT", "Zahl der Noten, Akkorde und Pausen", "number of notes, chords and rests"),
         ("SCORE_MEASURES", "Zahl der Takte", "number of measures"),
         ("SCORE_BEATS", "Laenge in Vierteln", "length in quarter beats"),
-        ("SCORE_TEMPO", "Tempo in Vierteln je Minute", "tempo in quarter beats per minute"),
+        ("SCORE_TRANSPOSE", "alles um so viele Halbtoene hoeher (oder tiefer): Toene, Tonarten und Akkordsymbole", "everything up (or down) by so many semitones: pitches, keys and chord symbols"),
+        ("SCORE_TEMPO", "Tempo am Anfang, in Vierteln je Minute", "tempo at the start, in quarter beats per minute"),
+        ("SCORE_TEMPOS", "alle Tempi, je 2 Zahlen: ab welchem gespielten Schlag, Viertel je Minute", "all tempos, 2 numbers each: from which played beat, quarter beats per minute"),
+        ("SCORE_SECONDS", "wann ein gespielter Schlag erklingt, in Sekunden ab dem Anfang (mit den Tempowechseln)", "when a played beat sounds, in seconds from the start (with the tempo changes)"),
+        ("SCORE_BEAT_AT", "welcher gespielte Schlag nach so vielen Sekunden erklingt (fuer den Spielkopf)", "the played beat that sounds after so many seconds (for the playhead)"),
         ("SCORE_LAYOUT", "setzt das Stueck auf Zeilen dieser Breite (Linienabstaende), liefert die Hoehe; mit page_height auf Seiten: Seite p liegt bei y = p * page_height, keine Zeile ueber die Grenze", "lays the piece out on lines of this width (staff spaces), returns the height; with page_height on pages: page p lies at y = p * page_height, no line crosses the border"),
         ("SCORE_PAGE_COUNT", "Zahl der Seiten des letzten Satzes (1 ohne page_height)", "number of pages of the last layout (1 without page_height)"),
         ("SCORE_GLYPHS", "je Zeichen 5 Zahlen: Code, x, y, Groesse, Schrift (0 Noten, 1 Text, 2 bis 4 ein Wort aus SCORE_WORDS: rechtsbuendig, mittig, linksbuendig; 5 eine Silbe des Liedtexts, mittig)", "5 numbers per glyph: code, x, y, size, font (0 music, 1 text, 2 to 4 a word from SCORE_WORDS: right-aligned, centered, left-aligned; 5 a syllable of the lyrics, centered)"),
@@ -602,15 +745,19 @@ doku!(
         ("SCORE_LINES", "je Linie 5 Zahlen: x1, y1, x2, y2, Dicke", "5 numbers per line: x1, y1, x2, y2, thickness"),
         ("SCORE_SHAPES", "je Dreieck 6 Zahlen (Balken, Boegen, Faehnchen, Punkte)", "6 numbers per triangle (beams, ties, flags, dots)"),
         ("SCORE_CURSOR", "x, oben, unten des Spielkopfs bei diesem (gespielten) Schlag", "x, top, bottom of the playhead at this (played) beat"),
+        ("SCORE_GLYPH_OUTLINE", "der Umriss eines Musikzeichens als ein gefuelltes Vieleck (x, y, x, y ...) bei Groesse 1 -- mal der Groesse aus SCORE_GLYPHS, ab seinem Punkt; fuer PDF_POLYGON_FILL", "the outline of a music glyph as one filled polygon (x, y, x, y ...) at size 1 -- times the size from SCORE_GLYPHS, from its point; for PDF_POLYGON_FILL"),
         ("SCORE_EVENTS", "je Ereignis 5 Zahlen: Schlag, Dauer, Ton, Staerke, Stimme -- Wiederholungen ausgeschrieben", "5 numbers per event: beat, duration, pitch, velocity, voice -- repeats written out"),
         ("SCORE_NOTE_AT", "die Nummer der Note, des Akkords oder der Pause an diesem Punkt des Satzes, -1: keine", "the index of the note, chord or rest at this point of the layout, -1: none"),
         ("SCORE_NOTE_START", "wo ein Element beginnt (Schlag, geschrieben)", "where an element starts (beat, as written)"),
         ("SCORE_NOTE_BEATS", "die Dauer eines Elements in Vierteln", "the duration of an element in quarter beats"),
         ("SCORE_NOTE_PITCHES", "die MIDI-Toene eines Elements (leer: Pause)", "the MIDI pitches of an element (empty: rest)"),
         ("SCORE_NOTE_VOICE", "die Stimme eines Elements (1 bis 4)", "the voice of an element (1 to 4)"),
-        ("SCORE_NOTE_STAFF", "das System, in dem ein Element steht (1 bis 4; mit cross= ein anderes als das seiner Stimme)", "the staff an element stands in (1 to 4; with cross= another than its voice's)"),
+        ("SCORE_NOTE_STAFF", "das System, in dem ein Element steht (1 bis 16; mit cross= ein anderes als das seiner Stimme)", "the staff an element stands in (1 to 16; with cross= another than its voice's)"),
         ("SCORE_NOTE_RECT", "x, y, Breite, Hoehe eines Elements im Satz", "x, y, width, height of an element in the layout"),
         ("SCORE_NOTE_SET_PITCHES", "neue MIDI-Toene fuer ein Element (leer: Pause); Dauer bleibt", "new MIDI pitches for an element (empty: rest); the duration stays"),
+        ("SCORE_NOTE_SET_BEATS", "die Dauer eines Elements, ohne dass sich danach etwas verschiebt: kuerzer laesst eine Pause, laenger kuerzt das Folgende", "the duration of an element without moving what follows: shorter leaves a rest, longer takes time from the next ones"),
+        ("SCORE_NOTE_INSERT", "eine Note, ein Akkord (leer: eine Pause) vor diesem Element; der Rest der Stimme rueckt weiter", "a note or chord (empty: a rest) before this element; the rest of the voice moves on"),
+        ("SCORE_NOTE_DELETE", "ein Element loeschen; der Rest der Stimme rueckt auf", "delete an element; the rest of the voice moves up"),
         ("SCORE_NOTE_SET_MARKS", "Artikulation und Fingersatz eines Elements wie im Notentext (\"-.\" \"-tr\" \"-1-3-5\", leer: keine)", "articulation and fingering of an element as in the note text (\"-.\" \"-tr\" \"-1-3-5\", empty: none)"),
         ("SCORE_NOTE_GET_MARKS$", "Artikulation und Fingersatz eines Elements, wie im Notentext", "articulation and fingering of an element, as in the note text"),
         ("SCORE_ADD_SLUR", "ein Legatobogen vom einen Element zum anderen (dieselbe Stimme)", "a slur from one element to the other (same voice)"),
@@ -622,6 +769,9 @@ doku!(
         ("'{}' laesst sich nicht schreiben ({})", "cannot write '{}' ({})"),
         ("'{}' ist kein MusicXML", "'{}' is not MusicXML"),
         ("index {} -- erwartet 0 bis {}", "index {} -- expected 0 to {}"),
+        ("part {} -- erwartet 0 bis {}", "part {} -- expected 0 to {}"),
+        ("part {} -- erwartet 0 oder mehr (-1: alle)", "part {} -- expected 0 or more (-1: all)"),
+        ("{} Systeme -- das Modul kann hoechstens {}", "{} staves -- the module can do at most {}"),
         ("System {} -- erwartet 1 bis {}", "staff {} -- expected 1 to {}"),
         ("Ton {} -- erwartet MIDI 0 bis 127", "pitch {} -- expected MIDI 0 to 127"),
         ("Stimme {} -- erwartet 1 bis {}", "voice {} -- expected 1 to {}"),
@@ -634,5 +784,17 @@ doku!(
         ("'{}': an einer Pause steht nur eine Fermate (-fermata)", "'{}': a rest takes only a fermata (-fermata)"),
         ("'{}': {} Finger fuer {} Toene", "'{}': {} fingers for {} pitches"),
         ("'{}' -- erwartet ein Akkordsymbol, etwa \"Am7\"", "'{}' -- expected a chord symbol, like \"Am7\""),
+        ("ein Ton laege bei {} -- erwartet 0 bis 127", "a pitch would be at {} -- expected 0 to 127"),
+        ("{} Halbtoene -- erwartet -127 bis 127", "{} semitones -- expected -127 to 127"),
+        ("die Note gehoert zu einer Triole -- dort geht nur eine Pause (SCORE_NOTE_SET_PITCHES mit [])", "the note belongs to a tuplet -- only a rest is possible there (SCORE_NOTE_SET_PITCHES with [])"),
+        ("mitten in einer Triole laesst sich nichts einfuegen", "nothing can be inserted inside a tuplet"),
+        ("die Dauer reicht in eine Triole -- dort bleibt jede Note, wie sie ist", "the duration reaches into a tuplet -- every note there stays as it is"),
+        ("transpose={} -- erwartet -36 bis 36 Halbtoene, Klarinette in B: -2", "transpose={} -- expected -36 to 36 semitones, clarinet in B flat: -2"),
+        ("written={} -- erwartet on oder off", "written={} -- expected on or off"),
+        ("Zeichen {} gibt es in Noto Music nicht", "Noto Music has no glyph {}"),
+        ("multirest={} -- erwartet on oder off", "multirest={} -- expected on or off"),
+        ("partial={} -- erwartet die Laenge des Auftakts, etwa partial=1/4", "partial={} -- expected the length of the pickup, like partial=1/4"),
+        ("partial={} -- der Takt dauert nur {} Viertel", "partial={} -- the measure lasts only {} quarter beats"),
+        ("partial= an Schlag {}: eine andere Stimme reicht schon weiter -- es steht in der Stimme, die zuerst kommt", "partial= at beat {}: another voice already reaches further -- it belongs in the voice that comes first"),
         ("Taktstrich in Takt {}: der Takt hat erst {} von {} Vierteln", "bar line in measure {}: the measure has only {} of {} quarter beats"),
     ]);

@@ -4,6 +4,12 @@
 
 use crate::tiled::{TiledLayer, TiledMap};
 
+/// Was von einem Stoss (`CHAR_SET_VX`) nach einem Bild zu 1/60 s noch da ist.
+/// Halb so stark nach rund 0,1 s; ein Stoss von 4 traegt knapp 40 Pixel weit.
+const STOSS_REST: f64 = 0.9;
+/// Darunter gilt der Stoss als vorbei (Pixel je Bild).
+const STOSS_ENDE: f64 = 0.01;
+
 pub struct CharController {
     pub x: f64,
     pub y: f64,
@@ -31,6 +37,8 @@ pub struct CharController {
     jump_buffer_counter: f64,
     prev_jump_held: bool,
     was_jumping: bool,
+    /// `vx` kommt aus `CHAR_SET_VX` und klingt noch zur Laufgeschwindigkeit ab.
+    stoss: bool,
     // Frame-Input
     in_axis_x: i64,
     in_jump_pressed: bool,
@@ -56,6 +64,7 @@ impl CharController {
             jump_buffer_counter: 0.0,
             prev_jump_held: false,
             was_jumping: false,
+            stoss: false,
             in_axis_x: 0,
             in_jump_pressed: false,
             in_jump_held: false,
@@ -66,6 +75,31 @@ impl CharController {
         self.in_axis_x = axis_x.clamp(-1, 1);
         self.in_jump_pressed = jump_pressed;
         self.in_jump_held = jump_held;
+    }
+
+    /// Waagerechte Geschwindigkeit setzen (`CHAR_SET_VX`): sie gilt ab dem
+    /// naechsten Schritt und geht dann in die Laufgeschwindigkeit ueber.
+    pub fn stossen(&mut self, vx: f64) {
+        self.vx = vx;
+        self.stoss = true;
+    }
+
+    /// Der waagerechte Weg dieses Schritts; setzt `vx`. Ohne Stoss ist das die
+    /// Laufgeschwindigkeit, mit Stoss das Integral ueber das Abklingen -- so
+    /// traegt er bei 30 Bildern so weit wie bei 144.
+    fn weg_x(&mut self, bilder: f64) -> f64 {
+        let lauf = self.in_axis_x as f64 * self.move_speed;
+        if self.stoss {
+            let mehr = self.vx - lauf;
+            if mehr.abs() >= STOSS_ENDE {
+                let rest = STOSS_REST.powf(bilder);
+                self.vx = lauf + mehr * rest;
+                return lauf * bilder + mehr * (1.0 - rest) / -STOSS_REST.ln();
+            }
+            self.stoss = false;
+        }
+        self.vx = lauf;
+        self.vx * bilder
     }
 
     /// Ein Schritt (Velocity -> Kollision -> Status). `bilder` ist die Dauer
@@ -102,7 +136,7 @@ impl CharController {
         }
         self.prev_jump_held = self.in_jump_held;
         // 4. Horizontal
-        self.vx = self.in_axis_x as f64 * self.move_speed;
+        let weg_x = self.weg_x(bilder);
         if self.in_axis_x > 0 {
             self.facing = 1;
         } else if self.in_axis_x < 0 {
@@ -114,10 +148,11 @@ impl CharController {
             self.vy = self.max_fall;
         }
         // 6. Kollision: X dann Y
-        let (nx, hit_x) = map.sweep_axis(layer, self.x, self.y, self.w, self.h, self.vx * bilder, 0);
+        let (nx, hit_x) = map.sweep_axis(layer, self.x, self.y, self.w, self.h, weg_x, 0);
         self.x = nx;
         if hit_x {
             self.vx = 0.0;
+            self.stoss = false;
         }
         let (ny, hit_y) = map.sweep_axis(layer, self.x, self.y, self.w, self.h, self.vy * bilder, 1);
         self.y = ny;
@@ -210,6 +245,40 @@ mod tests {
         schritt(&mut c, &m);
         assert_eq!(c.x, 62.0);
         assert_eq!(c.facing, -1);
+    }
+
+    #[test]
+    fn stoss_traegt_und_klingt_ab() {
+        let m = karte(None);
+        // Ein Stoss nach rechts, waehrend der Spieler nach links draengt: die
+        // Figur fliegt erst nach rechts und laeuft dann wieder nach links.
+        let mut c = CharController::new(48.0, 128.0, 16.0, 16.0);
+        c.set_input(-1, false, false);
+        c.stossen(4.0);
+        schritt(&mut c, &m);
+        assert!(c.x > 51.0 && c.x < 52.0, "{}", c.x);
+        for _ in 0..80 { schritt(&mut c, &m); }
+        assert_eq!(c.vx, if c.x > 0.0 { -2.0 } else { 0.0 });
+        assert!(!c.stoss);
+        // ohne Eingabe bleibt sie liegen, und der Stoss traegt 4 / -ln(0,9) weit
+        let mut c = CharController::new(48.0, 128.0, 16.0, 16.0);
+        c.stossen(4.0);
+        for _ in 0..80 { schritt(&mut c, &m); }
+        assert!((c.x - 48.0 - 37.96).abs() < 0.15, "{}", c.x);
+        assert_eq!(c.vx, 0.0);
+    }
+
+    #[test]
+    fn stoss_endet_an_der_wand() {
+        let m = karte(Some(5));
+        let mut c = CharController::new(56.0, 128.0, 16.0, 16.0);
+        c.stossen(12.0);
+        schritt(&mut c, &m);
+        assert_eq!((c.x, c.vx), (64.0, 0.0));
+        // danach laeuft sie sofort mit voller Geschwindigkeit zurueck
+        c.set_input(-1, false, false);
+        schritt(&mut c, &m);
+        assert_eq!(c.x, 62.0);
     }
 
     #[test]

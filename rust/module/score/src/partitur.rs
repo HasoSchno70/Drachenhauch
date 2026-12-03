@@ -1,0 +1,281 @@
+//! Partituren: mehrere Instrumente in einem Stück, jedes mit einem oder
+//! mehreren Systemen. Ein Instrument beginnt mit dem System, an dem
+//! `part="..."` steht; was davor liegt, gehört einem ohne Namen.
+
+use crate::modell::{Anweisung, Element, Ergebnis, Stueck, MAX_STIMMEN, MAX_SYSTEME};
+
+/// Der Name vor der ersten Zeile und die Abkürzung vor den anderen.
+#[derive(Clone, Default, Debug, PartialEq)]
+pub struct Name {
+    pub name: String,
+    pub kurz: String,
+}
+
+/// Ein Instrument: seine Systeme (ab 0) und wie es heißt.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Instrument {
+    pub systeme: std::ops::Range<usize>,
+    pub name: Name,
+}
+
+impl Stueck {
+    /// Die Instrumente von oben nach unten; ohne `part=` ist alles eins.
+    pub fn instrumente(&self) -> Vec<Instrument> {
+        let mut anfaenge: Vec<usize> = self.namen.keys().copied().filter(|&s| s > 0 && s < self.systeme()).collect();
+        anfaenge.insert(0, 0);
+        anfaenge.iter().enumerate().map(|(i, &s)| Instrument {
+            systeme: s..anfaenge.get(i + 1).copied().unwrap_or(self.systeme()),
+            name: self.namen.get(&s).cloned().unwrap_or_default(),
+        }).collect()
+    }
+
+    /// Ein Instrument als eigenes Stück: seine Systeme, dazu Takte, Tempo
+    /// und Angaben des ganzen. Schweigt es am Schluss, stehen dort Pausen.
+    pub fn auszug(&self, i: usize) -> Ergebnis<Stueck> {
+        let alle = self.instrumente();
+        let ins = alle.get(i).ok_or_else(|| format!("Instrument {} -- das Stueck hat {} (gezaehlt ab 0)", i, alle.len()))?;
+        let r = ins.systeme.clone();
+        let mut st = Stueck::neu();
+        (st.zaehler, st.nenner, st.tonart, st.tempo, st.taktzahlen) = (self.zaehler, self.nenner, self.tonart, self.tempo, self.taktzahlen);
+        (st.mehrtaktpausen, st.geschrieben) = (self.mehrtaktpausen, self.geschrieben);
+        if self.versatz_von(ins) != 0 { st.versatz.insert(0, self.versatz_von(ins)); }
+        (st.grenzen, st.angaben, st.gruppen) = (self.grenzen.clone(), self.angaben.clone(), self.gruppen);
+        st.schluessel = self.schluessel[r.clone()].to_vec();
+        for (&(s, p), &k) in &self.schluessel_wechsel {
+            if r.contains(&s) { st.schluessel_wechsel.insert((s - r.start, p), k); }
+        }
+        for (&(s, p), a) in &self.anweisungen {
+            if r.contains(&s) { st.anweisungen.insert((s - r.start, p), Anweisung { tempo: None, ..a.clone() }); }
+        }
+        // (das Tempo steht immer im ersten System)
+        for (&(_, p), a) in self.anweisungen.iter().filter(|(_, a)| a.tempo.is_some()) {
+            st.anweisungen.entry((0, p)).or_default().tempo = a.tempo;
+        }
+        st.anweisungen.retain(|_, a| *a != Anweisung::default());
+        let (von, bis) = (r.start * MAX_STIMMEN, r.end * MAX_STIMMEN);
+        st.stimmen = self.stimmen.iter().take(bis).skip(von).cloned().collect();
+        if st.stimmen.is_empty() { st.stimmen.push(Vec::new()); }
+        for e in st.stimmen.iter_mut().flatten() {
+            e.kreuz = e.kreuz.filter(|k| r.contains(k)).map(|k| k - r.start);
+        }
+        let rest = self.laenge() - st.laenge();
+        if rest > 0 {
+            let fehlt = self.laenge() - st.laenge_von(0);
+            st.stimmen[0].push(Element::neu(Vec::new(), fehlt));
+        }
+        if ins.name != Name::default() { st.namen.insert(0, ins.name.clone()); }
+        Ok(st)
+    }
+
+    /// Um wie viele Halbtöne ein Instrument anders klingt, als der Spieler liest.
+    pub fn versatz_von(&self, i: &Instrument) -> i32 { self.versatz.range(i.systeme.clone()).next().map(|(_, &n)| n).unwrap_or(0) }
+
+    /// Um wie viele Halbtöne es anders klingt, als es hier steht: eine
+    /// Partitur steht klingend, nur wer um Oktaven versetzt ist (Gitarre,
+    /// Kontrabass), steht immer, wie er liest.
+    pub fn klingt(&self, i: &Instrument) -> i32 {
+        let n = self.versatz_von(i);
+        if self.geschrieben || n % 12 == 0 { n } else { 0 }
+    }
+
+    /// Ein Instrument als Stimme für seinen Spieler: wie er sie liest.
+    pub fn einzelstimme(&self, i: usize) -> Ergebnis<Stueck> {
+        let mut st = self.auszug(i)?;
+        let ins = &st.instrumente()[0];
+        let n = st.versatz_von(ins) - st.klingt(ins);
+        if n != 0 { st.transponieren(-n as i64)?; }
+        st.geschrieben = !st.versatz.is_empty();
+        Ok(st)
+    }
+
+    /// Ein Stück als weiteres Instrument unter dieses setzen. Takte, Tempo
+    /// und Angaben bleiben die von hier; was dort an einer Grenze steht, an
+    /// der hier nichts ist, kommt dazu.
+    pub fn darunter(&mut self, b: Stueck, name: Name) -> Ergebnis<()> {
+        let s0 = self.systeme();
+        if s0 + b.systeme() > MAX_SYSTEME {
+            return Err(format!("{} Systeme -- das Modul kann hoechstens {}", s0 + b.systeme(), MAX_SYSTEME));
+        }
+        self.schluessel.extend(&b.schluessel);
+        for ((s, p), k) in b.schluessel_wechsel { self.schluessel_wechsel.insert((s + s0, p), k); }
+        for ((s, p), a) in b.anweisungen {
+            let a = Anweisung { tempo: None, ..a };
+            if a != Anweisung::default() { self.anweisungen.insert((s + s0, p), a); }
+        }
+        self.stimmen.resize(s0 * MAX_STIMMEN, Vec::new());
+        for mut v in b.stimmen {
+            for e in v.iter_mut() {
+                e.kreuz = e.kreuz.map(|k| k + s0);
+                if let Some(t) = &mut e.tuole { t.gruppe += self.gruppen; }
+            }
+            self.stimmen.push(v);
+        }
+        self.gruppen += b.gruppen;
+        for (s, n) in b.versatz { self.versatz.insert(s + s0, n); }
+        for (p, g) in b.grenzen { self.grenzen.entry(p).or_insert(g); }
+        self.namen.insert(s0, name);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::musicxml;
+    use crate::satz;
+
+    fn neu(t: &str) -> Stueck { let mut s = Stueck::neu(); s.lesen(t).unwrap(); s }
+
+    const TRIO: &str = "time=4/4 key=G tempo=90 part=\"Violine\" abbr=\"Vl.\" {3 g5/4 a b} d5/2 | g5/1 || tempo=60 mark=\"A\" b4/1 \
+        staff=2 part=\"Klavier\" abbr=\"Kl.\" {3 d4/4 e f#} g4/2 | r/1 | d4/1 staff=3 clef=bass g2/2 cross=2 b3 | cross=3 d3/1";
+
+    #[test]
+    fn instrumente_und_notentext() {
+        let s = neu(TRIO);
+        let i = s.instrumente();
+        assert_eq!(i.iter().map(|i| (i.systeme.clone(), i.name.name.as_str(), i.name.kurz.as_str())).collect::<Vec<_>>(),
+            vec![(0..1, "Violine", "Vl."), (1..3, "Klavier", "Kl.")]);
+        let t = s.text();
+        assert!(t.contains("part=\"Klavier\" abbr=\"Kl.\""), "{}", t);
+        assert_eq!(neu(&t).text(), t);
+        // ohne Namen ist alles ein Instrument, vor dem ersten Namen eins ohne
+        assert_eq!(neu("c4 staff=2 c3").instrumente().len(), 1);
+        let v = neu("c4 staff=2 part=\"Cello\" c3").instrumente();
+        assert_eq!((v.len(), v[0].name.name.as_str()), (2, ""));
+        assert_eq!(neu("part=\"X\" part=\"\" c4").instrumente()[0].name, Name::default());
+        let mut f = Stueck::neu();
+        assert!(f.lesen("abbr=\"Vl.\" c4").unwrap_err().contains("ohne part="));
+    }
+
+    #[test]
+    fn auszug_eines_instruments() {
+        let s = neu(TRIO);
+        let k = s.auszug(1).unwrap();
+        assert_eq!((k.systeme(), k.tonart, k.tempo), (2, 1, 90.0));
+        assert_eq!(k.schluessel[1], crate::modell::Schluessel::Bass);
+        assert_eq!(k.instrumente()[0].name.name, "Klavier");
+        // überkreuzt zeigt auf das eigene obere System, nicht auf das alte
+        assert_eq!(k.stimmen[4][1].kreuz, Some(0));
+        // das Tempo steht im ersten System des Auszugs
+        assert_eq!(k.tempi(), s.tempi());
+        assert_eq!(k.laenge(), s.laenge());
+        assert_eq!(neu(&k.text()).text(), k.text());
+        // wer früher aufhört, schweigt bis zum Schluss
+        let kurz = neu("c4/1 | d4/1 staff=2 part=\"Cello\" c3/1").auszug(1).unwrap();
+        assert_eq!(kurz.takte(), 2);
+        assert!(kurz.stimmen[0][1].koepfe.is_empty());
+        assert!(s.auszug(2).unwrap_err().contains("das Stueck hat 2"));
+        // eine neue Triole im Auszug bekommt eine eigene Gruppe
+        let mut k = s.auszug(0).unwrap();
+        let alt: Vec<u32> = k.stimmen.iter().flatten().filter_map(|e| e.tuole.map(|t| t.gruppe)).collect();
+        assert!(!alt.contains(&k.neue_gruppe()));
+    }
+
+    #[test]
+    fn musicxml_mit_mehreren_teilen() {
+        let s = neu(TRIO);
+        let x = musicxml::schreiben(&s);
+        assert_eq!(musicxml::stimmen(&x).unwrap(), vec!["Violine", "Klavier"]);
+        let a = musicxml::alle_lesen(&x).unwrap();
+        assert_eq!(a.instrumente(), s.instrumente());
+        assert_eq!(musicxml::schreiben(&a), x);
+        assert_eq!(a.tempi(), s.tempi());
+        // die Triolen der beiden Teile bleiben zwei Gruppen
+        let g = |v: usize| a.stimmen[v][0].tuole.unwrap().gruppe;
+        assert_ne!(g(0), g(4));
+        // ein Teil allein wie bisher, ohne Namen
+        let k = musicxml::lesen(&x, 1).unwrap();
+        assert_eq!((k.systeme(), k.instrumente()[0].name.clone()), (2, Name::default()));
+        // eine Datei mit einem Teil ohne Namen bleibt ohne
+        assert!(musicxml::alle_lesen(&musicxml::schreiben(&neu("c4/1"))).unwrap().namen.is_empty());
+    }
+
+    /// Zwei Teile, der untere eine Klarinette in B; ihr zweiter Takt endet
+    /// ohne <forward> (kürzer als der der Flöte).
+    #[test]
+    fn transponierende_instrumente_und_luecken() {
+        let teil = |id: &str, fifths: i32, transpose: &str, noten: &str| format!(
+            "<part id=\"{}\"><measure number=\"1\"><attributes><divisions>1</divisions><key><fifths>{}</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time>{}</attributes>{}</part>",
+            id, fifths, transpose, noten);
+        let note = |s: &str, d: i32| format!("<note><pitch><step>{}</step><octave>4</octave></pitch><duration>{}</duration><voice>1</voice></note>", s, d);
+        let x = format!("<score-partwise><part-list><score-part id=\"P1\"><part-name>Floete</part-name></score-part><score-part id=\"P2\"><part-name></part-name></score-part></part-list>{}{}</score-partwise>",
+            teil("P1", 0, "", &format!("{}</measure><measure number=\"2\">{}</measure><measure number=\"3\">{}</measure>", note("C", 4), note("D", 4), note("E", 4))),
+            teil("P2", 2, "<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>",
+                &format!("{}</measure><measure number=\"2\">{}</measure><measure number=\"3\">{}</measure>", note("D", 4), note("E", 2), note("F", 4))));
+        let s = musicxml::alle_lesen(&x).unwrap();
+        assert_eq!((s.systeme(), s.takte(), s.tonart), (2, 3, 0));
+        assert_eq!(s.instrumente()[1].name.name, "P2");
+        let t: Vec<i32> = s.stimmen[4].iter().filter(|e| !e.koepfe.is_empty()).map(|e| e.koepfe[0].ton.midi()).collect();
+        assert_eq!(t, vec![60, 62, 63]);
+        assert_eq!(s.laenge_von(0), s.laenge_von(4));
+    }
+
+    #[test]
+    fn satz_mit_namen_und_klammern() {
+        let s = neu(&format!("{} | {}", TRIO.replace(" staff=2", " | c5/1 | c5/1 staff=2"), "d3/1 | d3/1"));
+        let z = satz::setzen(&s, 30.0);
+        let oben = |w: &str| z.glyphen.iter().find(|g| g[4] >= 2.0 && z.woerter[g[0] as usize] == w).map(|g| (g[1], g[2]));
+        // volle Namen vor der ersten Zeile, Abkürzungen vor den weiteren
+        assert!(oben("Violine").unwrap().1 < oben("Klavier").unwrap().1);
+        assert!(oben("Vl.").unwrap().1 > oben("Klavier").unwrap().1);
+        assert_eq!(z.woerter.iter().filter(|w| *w == "Violine").count(), 1);
+        // alles bleibt im Rand, und die Zeilen enden an derselben Stelle
+        let rechts: Vec<f64> = z.linien.iter().filter(|l| l[1] == l[3]).map(|l| l[2]).collect();
+        assert!(rechts.iter().all(|x| *x < 30.01), "{:?}", rechts);
+        assert!(rechts.iter().filter(|x| (**x - 30.0).abs() < 0.01).count() >= 30, "{:?}", rechts);
+        // die zweite Zeile beginnt weiter links: ihre Namen sind kürzer
+        let links: Vec<f64> = z.linien.iter().filter(|l| l[1] == l[3]).map(|l| l[0]).collect();
+        assert!(links.iter().copied().fold(f64::INFINITY, f64::min) < links[0] - 3.0, "{:?}", links);
+        // der Name steht vor den Linien, beginnend am Rand
+        let (x, _) = oben("Violine").unwrap();
+        let linien_links = z.linien.iter().take(5).map(|l| l[0]).fold(f64::INFINITY, f64::min);
+        assert!(x < linien_links && x > 5.0, "{} {}", x, linien_links);
+        // Taktstriche verbinden das Klavier, aber nicht die Violine mit ihm
+        let senkrecht: Vec<f64> = z.linien.iter().filter(|l| l[0] == l[2] && l[0] > linien_links + 8.0).map(|l| l[3] - l[1]).collect();
+        let ganz = z.linien.iter().filter(|l| l[0] == l[2]).map(|l| l[3] - l[1]).fold(0.0, f64::max);
+        assert!(senkrecht.iter().any(|h| (*h - 4.0).abs() < 1e-9));
+        assert!(senkrecht.iter().any(|h| *h > 10.0 && *h < ganz - 8.0));
+        assert!(!senkrecht.iter().any(|h| (*h - ganz).abs() < 1e-9));
+    }
+
+    #[test]
+    fn pedal_haelt_nur_sein_instrument() {
+        let s = neu("part=\"Floete\" c5/4 d e f staff=2 part=\"Klavier\" ped c4/4 d e f");
+        let dauer = |v: f64| s.ereignisse().iter().find(|e| e[4] == v).unwrap()[1];
+        assert_eq!((dauer(0.0), dauer(4.0)), (1.0, 4.0));
+    }
+
+    #[test]
+    fn transponierende_instrumente() {
+        let toene = |s: &Stueck| s.ereignisse().iter().map(|e| e[2] as i32).collect::<Vec<_>>();
+        let s = neu("part=\"Floete\" c5/4 d e f | staff=2 part=\"Klarinette\" transpose=-2 c4/4 d e f | staff=3 part=\"Gitarre\" transpose=-12 c4/4 d e f |");
+        assert_eq!(neu(&s.text()).text(), s.text());
+        // Die Partitur steht klingend, die Gitarre eine Oktave hoeher notiert.
+        assert_eq!(toene(&s)[..3], [72, 60, 48]);
+        // Der Auszug steht, wie der Spieler liest -- und klingt gleich.
+        let k = s.einzelstimme(1).unwrap();
+        assert_eq!((k.tonart, k.stimmen[0][0].koepfe[0].ton.midi(), k.geschrieben), (2, 62, true));
+        assert_eq!(toene(&k), vec![60, 62, 64, 65]);
+        assert_eq!(neu(&k.text()).text(), k.text());
+        assert!(k.text().contains(" written=on") && k.text().contains(" transpose=-2"), "{}", k.text());
+        // ... auch noch einmal ausgezogen
+        assert_eq!(k.einzelstimme(0).unwrap().text(), k.text());
+        let g = s.einzelstimme(2).unwrap();
+        assert_eq!((g.tonart, g.stimmen[0][0].koepfe[0].ton.midi(), toene(&g)[0]), (0, 60, 48));
+        assert!(!s.einzelstimme(0).unwrap().geschrieben);
+        // In MusicXML steht jede Stimme geschrieben, gelesen wieder klingend.
+        let x = musicxml::schreiben(&s);
+        assert!(x.contains("<diatonic>-1</diatonic>\n          <chromatic>-2</chromatic>\n        </transpose>"), "{}", x);
+        assert!(x.contains("<octave-change>-1</octave-change>\n        </transpose>") && x.contains("<fifths>2</fifths>"));
+        let z = musicxml::alle_lesen(&x).unwrap();
+        assert_eq!(z.text(), s.text());
+        // Eine einzelne bleibt geschrieben.
+        assert_eq!(musicxml::alle_lesen(&musicxml::schreiben(&k)).unwrap().text(), k.text());
+        // Bassklarinette: Oktave und Ton
+        let b = neu("part=\"B\" transpose=-14 c3/1 |");
+        assert!(musicxml::schreiben(&b).contains("<chromatic>-2</chromatic>\n          <octave-change>-1</octave-change>"));
+        assert_eq!(b.einzelstimme(0).unwrap().stimmen[0][0].koepfe[0].ton.midi(), 62);
+        let mut f = Stueck::neu();
+        assert!(f.lesen("transpose=40").unwrap_err().contains("-36 bis 36"));
+    }
+}

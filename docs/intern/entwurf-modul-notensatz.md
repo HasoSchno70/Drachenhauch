@@ -384,6 +384,8 @@ d5/4 g4/8 a b c5 | d5/4 g4 g | e5/4 c5/8 d e f# | g5/4 g4~ g/8 r |
 | `!cresc` `!dim` `!end`, `"Am7"`, `8va` … `loco`, `ped` `pedoff`, je auch `@Schläge` später | Gabeln, Akkordsymbole, Oktavierung, Pedal (4) |
 | `-tr` `-arp` `-1` … `-5` | Triller, Arpeggio, Fingersatz (4) |
 | `time=`, `key=`, `clef=`, `tempo=` | Kopf, nur vor der ersten Note; `key=` als Name (`Bb`, `F#m`) oder Zahl (-7…7); `time=` und `key=` auch an jedem Taktstrich (2c), `clef=` überall (2d) |
+| `partial=1/4`, `tempo=` überall, `above=` `below=` `mark=` `numbers=on` | Auftakt, Tempowechsel, Texte, Übungszeichen, Taktzahlen (5) |
+| `part="Violine" abbr="Vl."` | mit diesem System beginnt ein Instrument (5) |
 | `% …` | Kommentar bis zum Zeilenende |
 
 LilyPond-ähnlich, aber kleiner (absolute Oktaven, keine Befehle mit `\`).
@@ -462,3 +464,36 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
    `Stueck::anweisungen`; über und unter dem System stapelt der Satz die
    Zeichen an der Kante dessen, was schon dort steht (`oberkante`,
    `unterkante`), statt jedem eine feste Höhe zu geben.
+5. **gebaut**: Auftakt und geteilte Takte, Tempowechsel mit
+   Vortragstexten, Übungszeichen und Taktzahlen, `SCORE_TRANSPOSE`, Dauer
+   ändern, Einfügen und Löschen für Editoren, Partituren mit mehreren
+   Instrumenten (bis 16 Systeme). Funde:
+   - Ein Auftakt ist ein kurzer Takt (`Grenze.kurz`), kein gefüllter; beim
+     Lesen von MusicXML ist ein Takt nur kurz, wenn er es in allen Teilen
+     ist -- sonst liefen Teile, in denen ein `<forward>` am Ende fehlt,
+     auseinander.
+   - Transponiert wird in Quinten gerechnet: ein Intervall behält seine
+     Schreibweise, auch über einen Tonartwechsel.
+   - Transponierende Instrumente stehen in der Partitur klingend da: das
+     Modell kennt eine Tonart für alle Systeme. Einzeln gelesen bleibt ein
+     Teil, wie er geschrieben ist.
+   - Der Auszug übernimmt die Nummern der Triolengruppen und das Tempo, das
+     immer im ersten System steht.
+   - Das Beispiel plante alle Töne auf einmal; ab ein paar hundert bricht
+     `AUDIO_PLAY_AT` ab („zu viele gleichzeitige Klaenge“). Es plant jetzt
+     zwei Sekunden voraus.
+6. **gebaut**: Tenorschlüssel und oktavierte Schlüssel, Schlagzeug,
+   Mehrtaktpausen, Verzierungen, Tremolo, Glissando und Atemzeichen,
+   transponierende Instrumente, das Notenblatt als PDF. Funde:
+   - Ein Schlagzeugton ist ein Ton mit `trommel`: Stufe und Oktave sagen nur,
+     wo er steht. Was mit Vorzeichen, Tonart und Transponieren rechnet, lässt
+     ihn aus.
+   - Eine Mehrtaktpause ist für den Satz EIN Takt; im Modell bleibt jeder
+     Takt, wie er ist -- Spielkopf, Auswahl und Ereignisse merken nichts.
+   - Das Pedal hielt in einer Partitur die Töne aller Instrumente.
+   - Die Partitur steht klingend, weil eine Tonart für alle gilt; wer nur um
+     Oktaven versetzt ist (Gitarre, Kontrabass), steht auch dort wie gelesen.
+   - Ein PDF nimmt die Zeichen als Umrisse (`SCORE_GLYPH_OUTLINE`): beim
+     Drucken unter Windows ersetzt GDI eine geladene Schrift durch Arial.
+   Offen: Tremolo zwischen zwei Noten, Tabulatur, Generalbass, eine eigene
+   Tonart je Instrument in einer geschriebenen Partitur.

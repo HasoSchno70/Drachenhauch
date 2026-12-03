@@ -6,6 +6,9 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
+use crate::partitur::Name;
+use crate::trommel;
+
 /// Ticks je Viertel: teilbar bis zur Vierundsechzigstel samt zwei Punkten,
 /// und deren Triolen, Quintolen und Septolen (960 * 7).
 pub const PPQ: i64 = 6720;
@@ -13,24 +16,38 @@ pub const GANZE: i64 = 4 * PPQ;
 /// Die kürzeste schreibbare Dauer.
 pub const KUERZESTE: i64 = GANZE / 64;
 
+/// Ein Notenschlüssel. `Violin8`, `ViolinHoch` und `Bass8` klingen eine Oktave
+/// tiefer bzw. höher, als sie stehen (die kleine 8 am Schlüssel); notiert ist
+/// immer der klingende Ton.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Schluessel { Violin, Bass, Alt }
+pub enum Schluessel { Violin, Bass, Alt, Tenor, Violin8, ViolinHoch, Bass8, Schlagzeug }
+
+const SCHLUESSEL: [(Schluessel, &str); 8] = [
+    (Schluessel::Violin, "treble"), (Schluessel::Bass, "bass"), (Schluessel::Alt, "alto"), (Schluessel::Tenor, "tenor"),
+    (Schluessel::Violin8, "treble8vb"), (Schluessel::ViolinHoch, "treble8va"), (Schluessel::Bass8, "bass8vb"),
+    (Schluessel::Schlagzeug, "percussion"),
+];
 
 impl Schluessel {
-    pub fn name(self) -> &'static str {
-        match self { Schluessel::Violin => "treble", Schluessel::Bass => "bass", Schluessel::Alt => "alto" }
+    pub fn name(self) -> &'static str { SCHLUESSEL.iter().find(|s| s.0 == self).unwrap().1 }
+    /// Der Schlüssel ohne die 8 und die Oktave, die sie bedeutet.
+    pub fn grund(self) -> (Schluessel, i32) {
+        match self {
+            Schluessel::Violin8 => (Schluessel::Violin, -1),
+            Schluessel::ViolinHoch => (Schluessel::Violin, 1),
+            Schluessel::Bass8 => (Schluessel::Bass, -1),
+            s => (s, 0),
+        }
     }
     /// Der Ton auf der untersten Linie als diatonische Zahl (Oktave * 7 + Stufe).
     pub fn unten(self) -> i32 {
-        match self { Schluessel::Violin => 4 * 7 + 2, Schluessel::Bass => 2 * 7 + 4, Schluessel::Alt => 3 * 7 + 3 }
+        let (s, oktave) = self.grund();
+        7 * oktave + match s { Schluessel::Bass => 2 * 7 + 4, Schluessel::Alt => 3 * 7 + 3, Schluessel::Tenor => 3 * 7 + 1, _ => 4 * 7 + 2 }
     }
     pub fn lesen(v: &str) -> Ergebnis<Schluessel> {
-        Ok(match v {
-            "treble" | "violin" | "g" => Schluessel::Violin,
-            "bass" | "f" => Schluessel::Bass,
-            "alto" | "c" => Schluessel::Alt,
-            _ => return Err(format!("clef={} -- erwartet treble, bass oder alto", v)),
-        })
+        let v = match v { "violin" | "g" => "treble", "f" => "bass", "c" => "alto", v => v };
+        SCHLUESSEL.iter().find(|s| s.1 == v).map(|s| s.0)
+            .ok_or_else(|| format!("clef={} -- erwartet treble, bass, alto, tenor, treble8vb, treble8va, bass8vb oder percussion", v))
     }
 }
 
@@ -47,10 +64,16 @@ pub struct Ton {
     pub alter: i32,
     pub oktave: i32,
     pub aufloesung: bool,
+    /// Schlagzeug: die Nummer in General MIDI, die klingt (sonst 0);
+    /// Stufe und Oktave sagen dann nur, wo es steht (trommel.rs).
+    pub trommel: u8,
 }
 
 impl Ton {
-    pub fn midi(&self) -> i32 { (self.oktave + 1) * 12 + STAMM[self.stufe as usize] + self.alter }
+    pub fn midi(&self) -> i32 {
+        if self.trommel > 0 { return self.trommel as i32; }
+        (self.oktave + 1) * 12 + STAMM[self.stufe as usize] + self.alter
+    }
     pub fn diatonisch(&self) -> i32 { self.oktave * 7 + self.stufe }
 }
 
@@ -71,17 +94,38 @@ pub struct Tuole {
     pub gruppe: u32,
 }
 
-/// Artikulation als Bits eines `u8`.
-pub const STACCATO: u8 = 1;
-pub const TENUTO: u8 = 2;
-pub const AKZENT: u8 = 4;
-pub const MARCATO: u8 = 8;
-pub const FERMATE: u8 = 16;
-pub const TRILLER: u8 = 32;
-pub const ARPEGGIO: u8 = 64;
-/// Wie sie im Notentext heißen (`c4/4-.`), in der Reihenfolge der Ausgabe.
-pub const ARTIKEL: [(&str, u8); 7] = [(".", STACCATO), ("-", TENUTO), (">", AKZENT), ("^", MARCATO), ("fermata", FERMATE),
-    ("tr", TRILLER), ("arp", ARPEGGIO)];
+/// Artikulation und Verzierungen als Bits eines `u32`.
+pub const STACCATO: u32 = 1;
+pub const TENUTO: u32 = 2;
+pub const AKZENT: u32 = 4;
+pub const MARCATO: u32 = 8;
+pub const FERMATE: u32 = 16;
+pub const TRILLER: u32 = 32;
+pub const ARPEGGIO: u32 = 64;
+/// Staccatissimo.
+pub const KEIL: u32 = 1 << 7;
+/// Mordent (Nebennote unten), Pralltriller (oben), Doppelschlag (beide).
+pub const MORDENT: u32 = 1 << 8;
+pub const PRALLER: u32 = 1 << 9;
+pub const DOPPELSCHLAG: u32 = 1 << 10;
+pub const DOPPELSCHLAG_UM: u32 = 1 << 11;
+/// Tremolo mit einem, zwei oder drei Strichen.
+pub const TREMOLO: [u32; 3] = [1 << 12, 1 << 13, 1 << 14];
+pub const TREMOLI: u32 = TREMOLO[0] | TREMOLO[1] | TREMOLO[2];
+pub const ABSTRICH: u32 = 1 << 15;
+pub const AUFSTRICH: u32 = 1 << 16;
+/// Hinter der Note: Atemzeichen, Zäsur, Glissando zur nächsten.
+pub const ATEM: u32 = 1 << 17;
+pub const ZAESUR: u32 = 1 << 18;
+pub const GLISSANDO: u32 = 1 << 19;
+/// Was am letzten Teil einer übergebundenen Note steht.
+pub const AM_ENDE: u32 = ATEM | ZAESUR | GLISSANDO;
+/// Wie sie im Notentext heißen (`c4/4-.`), in der Reihenfolge der Ausgabe;
+/// beim Lesen gilt der erste, mit dem es weitergeht (`trem3` vor `tr`).
+pub const ARTIKEL: [(&str, u32); 20] = [(".", STACCATO), ("-", TENUTO), (">", AKZENT), ("^", MARCATO), ("fermata", FERMATE),
+    ("trem1", TREMOLO[0]), ("trem2", TREMOLO[1]), ("trem3", TREMOLO[2]), ("tr", TRILLER), ("arp", ARPEGGIO), ("wedge", KEIL),
+    ("mordent", MORDENT), ("prall", PRALLER), ("turn", DOPPELSCHLAG), ("iturn", DOPPELSCHLAG_UM), ("down", ABSTRICH), ("up", AUFSTRICH),
+    ("breath", ATEM), ("caesura", ZAESUR), ("gliss", GLISSANDO)];
 
 /// Eine Vorschlagsnote (oder ein Akkord) vor einer Note: geschriebener
 /// Wert (mit Punkten), durchgestrichen (kurz) oder nicht (lang).
@@ -157,7 +201,7 @@ pub struct Element {
     /// Eine Pause, die nur Zeit füllt (`s`, fehlende Stimme in MusicXML).
     pub unsichtbar: bool,
     /// Artikulation (Bits `STACCATO` …).
-    pub artikel: u8,
+    pub artikel: u32,
     /// Fingersatz (0 bis 5), der unterste Ton zuerst; höchstens je Ton einer.
     pub finger: Vec<u8>,
     /// So viele Legatobögen enden hier bzw. beginnen hier (ineinander:
@@ -215,6 +259,10 @@ pub struct Grenze {
     pub sprung: Option<Sprung>,
     /// Vor dem Takt ab hier beginnt eine neue Zeile (1) oder Seite (2).
     pub umbruch: u8,
+    /// Der Takt ab hier dauert nur so lang (Auftakt, geteilter Takt).
+    pub kurz: Option<i64>,
+    /// Ein Übungszeichen über dem Taktanfang (A, B …).
+    pub probe: Option<String>,
 }
 
 /// Was an einer Stelle über oder unter einem System steht (Schlüssel:
@@ -229,6 +277,11 @@ pub struct Anweisung {
     pub oktave: Option<i32>,
     /// Das Pedal treten (auch wieder, wenn es schon unten ist) oder loslassen.
     pub pedal: Option<bool>,
+    /// Ein neues Tempo (steht immer im ersten System, gilt für alle).
+    pub tempo: Option<f64>,
+    /// Text über (`rit.`) und unter dem System (`dolce`).
+    pub ueber: Option<String>,
+    pub unter: Option<String>,
 }
 
 /// Oktavierungen im Notentext.
@@ -277,17 +330,22 @@ pub const ANGABEN: [&str; 4] = ["title", "subtitle", "composer", "lyricist"];
 pub const MARKEN: [&str; 6] = ["segno", "coda", "tocoda", "fine", "dc", "ds"];
 /// So viele Legatobögen dürfen in einer Stimme ineinander offen sein.
 pub const MAX_LEGATO: u8 = 4;
-pub const MAX_SYSTEME: usize = 4;
+pub const MAX_SYSTEME: usize = 16;
 
 pub const STAERKEN: [(&str, u8); 6] = [("pp", 33), ("p", 49), ("mp", 64), ("mf", 80), ("f", 96), ("ff", 112)];
 pub const STAERKE_VORGABE: u8 = 80;
 
-/// Ein Takt: Nummer (ab 0), Beginn und Länge in Ticks.
+/// Ein Takt: Nummer (ab 0), Beginn und Länge in Ticks. `versatz`: so viel des
+/// vollen Takts fehlt vorn (ein Auftakt endet mit dem Takt); `zahl`: die
+/// Nummer, wie man zählt -- ein Auftakt ist 0, die zweite Hälfte eines
+/// geteilten Takts zählt nicht noch einmal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Takt {
     pub nr: i64,
     pub start: i64,
     pub laenge: i64,
+    pub versatz: i64,
+    pub zahl: i64,
 }
 
 impl Takt {
@@ -308,6 +366,15 @@ pub struct Stueck {
     /// Akkordsymbole und andere Zeichen: (System, Tick) -> was dort steht.
     pub anweisungen: BTreeMap<(usize, i64), Anweisung>,
     pub tempo: f64,
+    /// Taktzahlen an den Zeilenanfängen.
+    pub taktzahlen: bool,
+    /// Transponierende Instrumente: je erstem System, um wie viele Halbtöne
+    /// es anders klingt, als der Spieler liest (Klarinette in B: -2).
+    pub versatz: BTreeMap<usize, i32>,
+    /// Die Noten stehen, wie der Spieler sie liest, nicht wie sie klingen.
+    pub geschrieben: bool,
+    /// Mehrere leere Takte hintereinander als eine Mehrtaktpause setzen.
+    pub mehrtaktpausen: bool,
     /// Die Stimmen, Stelle = System * 4 + Stimme; jede beginnt bei 0.
     pub stimmen: Vec<Vec<Element>>,
     /// In diese Stimme schreibt der Notentext gerade (Stelle wie oben).
@@ -316,6 +383,9 @@ pub struct Stueck {
     pub grenzen: BTreeMap<i64, Grenze>,
     /// Titel, Untertitel, Komponist, Dichter (Reihenfolge wie `ANGABEN`).
     pub angaben: [String; 4],
+    /// Das System, mit dem ein Instrument beginnt, und wie es heißt
+    /// (`instrumente` in partitur.rs).
+    pub namen: BTreeMap<usize, Name>,
     // Was im Notentext von Note zu Note weiter gilt.
     oktave: i32,
     dauer: i64,
@@ -324,7 +394,7 @@ pub struct Stueck {
     akkord: Option<Vec<Kopf>>,
     /// Eine offene Triole: ist, soll, Gruppe, Beginn.
     tuole: Option<(i64, i64, u32, i64)>,
-    gruppen: u32,
+    pub gruppen: u32,
     /// Je Stimme: ein Legatobogen ist offen.
     legato: Vec<u8>,
     /// Eine offene Gruppe `{grace`: durchgestrichen, die Noten, die Dauer davor.
@@ -335,6 +405,9 @@ pub struct Stueck {
     kreuz: Vec<Option<usize>>,
     /// Eine geschlossene Gruppe, die auf ihre Note wartet: Stimme, Noten.
     wartend: Option<(usize, Vec<Vorschlag>)>,
+    /// Ein Taktstrich am Schluss nach einem Auftakt: Stimme, Stelle und der
+    /// Fehler, falls es dort doch weitergeht.
+    kurzer_strich: Option<(usize, i64, String)>,
 }
 
 /// Ein Fehler im Notentext oder bei einer Angabe -- in Worten für den Nutzer.
@@ -518,7 +591,7 @@ pub fn text_schreiben(t: &str) -> String {
 struct Zusatz {
     dauer: i64,
     bogen: bool,
-    artikel: u8,
+    artikel: u32,
     finger: Vec<u8>,
     auf: u8,
     zu: u8,
@@ -540,7 +613,7 @@ fn zusatz_lesen(w: &str, z: &[char], mut i: usize, zs: &mut Zusatz) -> Ergebnis<
                 }
                 let rest: String = z[i + 1..].iter().collect();
                 let Some((name, bit)) = ARTIKEL.iter().find(|(n, _)| rest.starts_with(n)) else {
-                    return Err(format!("'{}': unbekannte Artikulation '-{}' -- erwartet -. -- -> -^ -fermata -tr -arp oder einen Finger (-1)",
+                    return Err(format!("'{}': unbekannte Artikulation '-{}' -- erwartet -. -- -> -^ -fermata -tr -trem3 -mordent -prall -turn -gliss -breath (alle im Handbuch) oder einen Finger (-1)",
                         w, rest.chars().next().map(String::from).unwrap_or_default()));
                 };
                 zs.artikel |= bit;
@@ -559,7 +632,7 @@ fn zusatz_lesen(w: &str, z: &[char], mut i: usize, zs: &mut Zusatz) -> Ergebnis<
 
 /// Artikulation und Fingersatz, wie sie im Notentext hinter der Dauer
 /// stehen (`-.-1`).
-pub fn marken_lesen(text: &str) -> Ergebnis<(u8, Vec<u8>)> {
+pub fn marken_lesen(text: &str) -> Ergebnis<(u32, Vec<u8>)> {
     let z: Vec<char> = text.chars().filter(|c| !c.is_whitespace()).collect();
     let mut zs = Zusatz::default();
     zusatz_lesen(text, &z, 0, &mut zs)?;
@@ -570,20 +643,24 @@ pub fn marken_lesen(text: &str) -> Ergebnis<(u8, Vec<u8>)> {
 }
 
 /// Dasselbe als Text.
-pub fn marken_text(e: &Element) -> String {
+pub fn marken_text(e: &Element) -> String { marken_teil(e, true, true) }
+
+/// Was davon am ersten bzw. letzten Teil einer Note steht.
+fn marken_teil(e: &Element, erstes: bool, letztes: bool) -> String {
+    let hier = e.artikel & (TREMOLI | if erstes { !AM_ENDE } else { 0 } | if letztes { AM_ENDE } else { 0 });
     let mut t = String::new();
-    for (name, bit) in ARTIKEL { if e.artikel & bit != 0 { t.push('-'); t.push_str(name); } }
-    for f in &e.finger { t.push_str(&format!("-{}", f)); }
+    for (name, bit) in ARTIKEL { if hier & bit != 0 { t.push('-'); t.push_str(name); } }
+    if erstes { for f in &e.finger { t.push_str(&format!("-{}", f)); } }
     t
 }
 
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
-            zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0,
+            zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0, taktzahlen: false, versatz: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: None, gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
-            angaben: Default::default(), lied: BTreeMap::new(),
+            angaben: Default::default(), namen: BTreeMap::new(), lied: BTreeMap::new(), kurzer_strich: None,
         }
     }
 
@@ -591,30 +668,54 @@ impl Stueck {
 
     /// Der Takt, in dem `pos` liegt (eine Grenze gehört zum Takt danach).
     pub fn takt_an(&self, pos: i64) -> Takt {
-        let mut nr = 0;
-        let mut start = 0;
+        let (mut nr, mut zahl, mut start) = (0, 1, 0);
         let mut tl = GANZE * self.zaehler / self.nenner;
+        // Die erste Hälfte eines geteilten Takts steht direkt davor.
+        let mut haelfte = 0;
         for (&p, g) in self.grenzen.iter() {
-            let Some((z, n)) = g.takt else { continue };
-            if p > pos { break; }
-            nr += (p - start) / tl;
+            if g.takt.is_none() && g.kurz.is_none() { continue; }
+            if p > pos || p < start { break; }
+            let n = (p - start) / tl;
+            nr += n;
+            zahl += n;
+            if n > 0 { haelfte = 0; }
             start = p;
-            tl = GANZE * z / n;
+            if let Some((z, n)) = g.takt { tl = GANZE * z / n; }
+            let Some(k) = g.kurz else { haelfte = 0; continue };
+            // Ein Auftakt und eine zweite Hälfte enden mit dem vollen Takt.
+            let hinten = p == 0 || haelfte + k == tl;
+            if pos < p + k {
+                return Takt { nr, start: p, laenge: k, versatz: if hinten { tl - k } else { 0 }, zahl: if hinten { zahl - 1 } else { zahl } };
+            }
+            nr += 1;
+            if !hinten { zahl += 1; }
+            haelfte = if hinten { 0 } else { k };
+            start = p + k;
         }
         let k = (pos - start).max(0) / tl;
-        Takt { nr: nr + k, start: start + k * tl, laenge: tl }
+        Takt { nr: nr + k, start: start + k * tl, laenge: tl, versatz: 0, zahl: zahl + k }
     }
 
     /// Ob an `pos` ein Takt beginnt.
     pub fn grenze(&self, pos: i64) -> bool { self.takt_an(pos).start == pos }
 
-    /// Alle Takte bis `ende` (mindestens einer).
+    /// Ob ein Takt so lang sein kann (der Notentext schreibt ihn als Bruch).
+    pub fn kurz_moeglich(&self, k: i64) -> bool { (1..=1000).any(|n| k * n % GANZE == 0) }
+    /// Ob an `pos` ein kurzer Takt beginnt.
+    pub fn kurz_an(&self, pos: i64) -> bool { self.grenzen.get(&pos).is_some_and(|g| g.kurz.is_some()) }
+    /// Die Länge des Auftakts (0: keiner).
+    pub fn auftakt(&self) -> i64 { self.grenzen.get(&0).and_then(|g| g.kurz).unwrap_or(0) }
+
+    /// Alle Takte bis `ende` (mindestens einer). Nach einem Auftakt darf der
+    /// letzte um dessen Länge kürzer sein.
     pub fn takte_bis(&self, ende: i64) -> Vec<Takt> {
         let mut aus = vec![self.takt_an(0)];
         while aus.last().unwrap().ende() < ende {
             let e = aus.last().unwrap().ende();
             aus.push(self.takt_an(e));
         }
+        let auftakt = self.auftakt();
+        if let Some(t) = aus.last_mut().filter(|t| auftakt > 0 && t.start > 0 && t.ende() - auftakt == ende) { t.laenge -= auftakt; }
         aus
     }
 
@@ -714,7 +815,14 @@ impl Stueck {
     /// aktuellen Stimme) zuerst, sonst Kreuze in Kreuz-Tonarten und Be in
     /// Be-Tonarten.
     pub fn schreibweise(&self, midi: i32) -> Ton {
-        self.schreibweise_in(midi, self.tonart_an(self.laenge_von(self.stimme)))
+        self.schreibweise_an(midi, self.system(), self.laenge_von(self.stimme))
+    }
+
+    /// Dasselbe in einem System an einer Stelle: unter dem Schlagzeugschlüssel
+    /// ist die Zahl ein Instrument.
+    pub fn schreibweise_an(&self, midi: i32, system: usize, pos: i64) -> Ton {
+        if midi > 0 && self.schluessel_an(system, pos) == Schluessel::Schlagzeug { return trommel::ton(midi as u8); }
+        self.schreibweise_in(midi, self.tonart_an(pos))
     }
 
     pub fn schreibweise_in(&self, midi: i32, tonart: i32) -> Ton {
@@ -730,7 +838,7 @@ impl Stueck {
             if tonart < 0 { be[pc as usize] } else { kreuz[pc as usize] }
         });
         let oktave = (midi - alter - STAMM[stufe as usize]).div_euclid(12) - 1;
-        Ton { stufe, alter, oktave, aufloesung: false }
+        Ton { stufe, alter, oktave, aufloesung: false, trommel: 0 }
     }
 
     // ------------------------------------------------------------ anhängen
@@ -887,7 +995,7 @@ impl Stueck {
         if ende == start { return Err("eine leere Triole '{}'".into()); }
         let t = self.takt_an(start);
         if ende > t.ende() {
-            return Err(format!("eine {}:{}-Gruppe ueber den Taktstrich (Takt {}) -- kann das Modul nicht", ist, soll, t.nr + 1));
+            return Err(format!("eine {}:{}-Gruppe ueber den Taktstrich (Takt {}) -- kann das Modul nicht", ist, soll, t.zahl));
         }
         Ok(())
     }
@@ -1045,6 +1153,9 @@ impl Stueck {
             }
             if let Some(n) = a.oktave { t.push_str(&format!(" {}{}", OKTAVEN.iter().find(|o| o.1 == n).map(|o| o.0).unwrap_or("loco"), an)); }
             if let Some(p) = a.pedal { t.push_str(&format!(" {}{}", if p { "ped" } else { "pedoff" }, an)); }
+            if let Some(x) = a.tempo { t.push_str(&format!(" tempo={}{}", zahl(x), an)); }
+            if let Some(x) = &a.ueber { t.push_str(&format!(" above={}{}", text_schreiben(x), an)); }
+            if let Some(x) = &a.unter { t.push_str(&format!(" below={}{}", text_schreiben(x), an)); }
             aus.push((v.unwrap_or(s * MAX_STIMMEN), p, t));
         }
         aus
@@ -1053,13 +1164,20 @@ impl Stueck {
     // ------------------------------------------------------------ Grenzen
 
     /// Die Stelle der aktuellen Stimme muss ein Taktanfang sein.
-    fn an_grenze(&self, w: &str) -> Ergebnis<i64> {
+    fn an_grenze(&mut self, w: &str) -> Ergebnis<i64> {
         let pos = self.laenge_von(self.stimme);
         let t = self.takt_an(pos);
         if t.start != pos {
-            return Err(format!("{} in Takt {}: der Takt hat erst {} von {} Vierteln",
+            let fehler = format!("{} in Takt {}: der Takt hat erst {} von {} Vierteln",
                 if w == "|" { "Taktstrich".to_string() } else { format!("'{}'", w) },
-                t.nr + 1, viertel(pos - t.start), viertel(t.laenge)));
+                t.zahl, viertel(pos - t.start), viertel(t.laenge));
+            // Nach einem Auftakt ist der Takt am Schluss (oder am Ende einer
+            // Wiederholung) um ihn kürzer. Ein einfacher Strich prüft nur --
+            // geht es danach weiter, war es doch ein Fehler.
+            let auftakt = self.auftakt();
+            if auftakt == 0 || t.start == 0 || t.ende() - pos != auftakt || t.versatz > 0 || self.laenge() > pos { return Err(fehler); }
+            if w == "|" { self.kurzer_strich = Some((self.stimme, pos, fehler)); }
+            else { self.grenzen.entry(t.start).or_default().kurz = Some(pos - t.start); self.kurzer_strich = None; }
         }
         Ok(pos)
     }
@@ -1134,6 +1252,19 @@ impl Stueck {
         Ok(())
     }
 
+    /// Der Takt an der Stelle der aktuellen Stimme dauert nur `k` Ticks.
+    fn kurz_setzen(&mut self, k: i64, v: &str) -> Ergebnis<()> {
+        let pos = self.an_grenze("partial=")?;
+        if self.grenzen.get(&pos).and_then(|g| g.kurz) == Some(k) { return Ok(()); }
+        let voll = self.takt_an(pos).laenge;
+        if k >= voll { return Err(format!("partial={} -- der Takt dauert nur {} Viertel", v, viertel(voll))); }
+        if self.laenge() > pos {
+            return Err(format!("partial= an Schlag {}: eine andere Stimme reicht schon weiter -- es steht in der Stimme, die zuerst kommt", viertel(pos)));
+        }
+        self.grenzen.entry(pos).or_default().kurz = Some(k);
+        Ok(())
+    }
+
     // ------------------------------------------------------------ lesen
 
     /// Notentext lesen und anhängen (Form in docs/intern/entwurf-modul-notensatz.md).
@@ -1141,6 +1272,7 @@ impl Stueck {
         for zeile in text.lines() {
             for wort in woerter(ohne_kommentar(zeile)) {
                 self.wort(&wort)?;
+                if self.kurzer_strich.as_ref().is_some_and(|k| self.laenge_von(k.0) > k.1) { return Err(self.kurzer_strich.take().unwrap().2); }
             }
         }
         if self.akkord.take().is_some() {
@@ -1249,12 +1381,15 @@ impl Stueck {
             if self.wartend.is_some() { return Err("R nach einem Vorschlag -- ein Vorschlag steht vor einer Note".into()); }
             let pos = self.laenge_von(self.stimme);
             let t = self.takt_an(pos);
-            self.hinzu(Vec::new(), t.ende() - pos);
+            // (im letzten Takt nach einem Auftakt nur so weit wie die anderen)
+            let kurz = t.ende() - self.auftakt();
+            let ende = if self.auftakt() > 0 && t.start > 0 && kurz > pos && self.laenge() == kurz { kurz } else { t.ende() };
+            self.hinzu(Vec::new(), ende - pos);
             return Ok(());
         }
         let z: Vec<char> = w.chars().collect();
         let erstes = z[0].to_ascii_lowercase();
-        if erstes == 'r' || z[0] == 's' {
+        if (erstes == 'r' || z[0] == 's') && trommel::lesen(&z).is_none() {
             let zs = self.dauer_lesen(w, &z, 1)?;
             if zs.bogen { return Err(format!("'{}': eine Pause hat keinen Haltebogen", w)); }
             if zs.auf > 0 || zs.zu > 0 { return Err(format!("'{}': eine Pause hat keinen Legatobogen", w)); }
@@ -1280,7 +1415,7 @@ impl Stueck {
         }
         if w == "<" || w.starts_with('|') || w.starts_with(":|") || w == "}" || w == "]" || w.starts_with('{')
             || w.starts_with('[') || w.contains('=') || w.starts_with('!') || w.starts_with('"')
-            || z[0].to_ascii_lowercase() == 'r' || z[0] == 's' {
+            || (z[0].to_ascii_lowercase() == 'r' || z[0] == 's') && trommel::lesen(&z).is_none() {
             return Err(format!("'{}' im Akkord -- dort stehen nur Toene, dann '>' mit der Dauer", w));
         }
         let (ton, mut i) = self.ton_lesen(w, &z)?;
@@ -1295,6 +1430,12 @@ impl Stueck {
 
     /// Tonname, Vorzeichen, Oktave; liefert die Stelle dahinter.
     fn ton_lesen(&mut self, w: &str, z: &[char]) -> Ergebnis<(Ton, usize)> {
+        if let Some((m, n)) = trommel::lesen(z) {
+            if self.schluessel_an(self.system(), self.laenge_von(self.stimme)) != Schluessel::Schlagzeug {
+                return Err(format!("'{}' ist Schlagzeug -- davor clef=percussion", w));
+            }
+            return Ok((trommel::ton(m), n));
+        }
         let stufe = match z[0].to_ascii_lowercase() {
             'h' => 6,
             c => NAMEN.iter().position(|&n| n == c).map(|p| p as i32)
@@ -1320,7 +1461,7 @@ impl Stueck {
             if o > 9 { return Err(format!("'{}': Oktave {} -- erwartet 0 bis 9", w, o)); }
             self.oktave = o;
         }
-        let ton = Ton { stufe, alter, oktave: self.oktave, aufloesung };
+        let ton = Ton { stufe, alter, oktave: self.oktave, aufloesung, trommel: 0 };
         if !(0..=127).contains(&ton.midi()) {
             return Err(format!("'{}' liegt ausserhalb von MIDI 0 bis 127", w));
         }
@@ -1375,6 +1516,12 @@ impl Stueck {
                 let t = tonart_lesen(v)?;
                 self.wechsel(k, None, Some(t))?;
             }
+            "partial" => {
+                let k = v.split_once('/').and_then(|(a, b)| Some((a.parse::<i64>().ok()?, b.parse::<i64>().ok()?)))
+                    .filter(|&(a, b)| a > 0 && b > 0 && a <= 1000 && b <= 1000 && GANZE * a % b == 0).map(|(a, b)| GANZE * a / b)
+                    .ok_or_else(|| format!("partial={} -- erwartet die Laenge des Auftakts, etwa partial=1/4", v))?;
+                self.kurz_setzen(k, v)?;
+            }
             "clef" => {
                 // vor der ersten Note der Schlüssel des Systems, danach ein
                 // Wechsel an der Stelle der Stimme (auch mitten im Takt)
@@ -1383,10 +1530,54 @@ impl Stueck {
                 self.schluessel_setzen(self.system(), pos, neu);
             }
             "tempo" => {
-                if !self.leer() { return Err("tempo= steht nur vor der ersten Note".into()); }
-                let t: f64 = v.parse().map_err(|_| format!("tempo={} -- erwartet eine Zahl", v))?;
-                self.tempo_setzen(t)?;
+                let (wort, pos) = self.wort_stelle(v)?;
+                let t: f64 = wort.parse().map_err(|_| format!("tempo={} -- erwartet eine Zahl", v))?;
+                self.tempo_ab(pos, t)?;
             }
+            "above" | "below" => {
+                let (wort, pos) = self.wort_stelle(v)?;
+                let t = text_lesen(k, wort)?;
+                let s = self.system();
+                let a = self.anweisung(s, pos);
+                *(if k == "above" { &mut a.ueber } else { &mut a.unter }) = Some(t).filter(|t| !t.trim().is_empty());
+            }
+            "mark" => {
+                let t = text_lesen(k, v)?;
+                let pos = self.an_grenze("mark=")?;
+                self.grenzen.entry(pos).or_default().probe = Some(t).filter(|t| !t.trim().is_empty());
+            }
+            // Mit diesem System beginnt ein Instrument.
+            "part" => {
+                let t = text_lesen(k, v)?.trim().to_string();
+                let s = self.system();
+                if t.is_empty() { self.namen.remove(&s); } else { self.namen.entry(s).or_default().name = t; }
+            }
+            "abbr" => {
+                let t = text_lesen(k, v)?.trim().to_string();
+                let s = self.system();
+                self.namen.get_mut(&s).ok_or_else(|| format!("abbr={} ohne part= -- die Abkuerzung gehoert zu einem Instrument", v))?.kurz = t;
+            }
+            "transpose" => {
+                let n = v.parse::<i32>().ok().filter(|n| (-36..=36).contains(n))
+                    .ok_or_else(|| format!("transpose={} -- erwartet -36 bis 36 Halbtoene, Klarinette in B: -2", v))?;
+                let s = self.system();
+                if n == 0 { self.versatz.remove(&s); } else { self.versatz.insert(s, n); }
+            }
+            "written" => self.geschrieben = match v {
+                "on" => true,
+                "off" => false,
+                _ => return Err(format!("written={} -- erwartet on oder off", v)),
+            },
+            "multirest" => self.mehrtaktpausen = match v {
+                "on" => true,
+                "off" => false,
+                _ => return Err(format!("multirest={} -- erwartet on oder off", v)),
+            },
+            "numbers" => self.taktzahlen = match v {
+                "on" => true,
+                "off" => false,
+                _ => return Err(format!("numbers={} -- erwartet on oder off", v)),
+            },
             _ if k == "lyrics" || (k.len() == 7 && k.starts_with("lyrics") && ('1'..='4').contains(&k.chars().nth(6).unwrap())) => {
                 let n = if k == "lyrics" { 0 } else { k.as_bytes()[6] - b'1' };
                 let t = text_lesen(k, v)?;
@@ -1396,7 +1587,7 @@ impl Stueck {
                 let i = ANGABEN.iter().position(|&a| a == k).unwrap();
                 self.angaben[i] = text_lesen(k, v)?;
             }
-            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, staff, voice, lyrics, title, subtitle, composer oder lyricist", k)),
+            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, above, below, mark, numbers, title, subtitle, composer oder lyricist", k)),
         }
         Ok(())
     }
@@ -1427,6 +1618,62 @@ impl Stueck {
         Ok(())
     }
 
+    /// Ein Tempo ab der Stelle `pos`: vorn das des Stücks, sonst ein Wechsel.
+    pub fn tempo_ab(&mut self, pos: i64, t: f64) -> Ergebnis<()> {
+        if pos == 0 { return self.tempo_setzen(t); }
+        let vorher = self.tempo;
+        let gut = self.tempo_setzen(t);
+        self.tempo = vorher;
+        gut?;
+        self.anweisung(0, pos).tempo = None;
+        let neu = (self.tempo_an(pos) != t).then_some(t);
+        self.anweisung(0, pos).tempo = neu;
+        self.anweisungen.retain(|_, a| *a != Anweisung::default());
+        Ok(())
+    }
+
+    /// Das Tempo, das an einer geschriebenen Stelle gilt.
+    pub fn tempo_an(&self, pos: i64) -> f64 {
+        self.anweisungen.range((0, i64::MIN)..=(0, pos)).rev().find_map(|(_, a)| a.tempo).unwrap_or(self.tempo)
+    }
+
+    /// Das Tempo über die gespielte Zeit: (ab Tick, Viertel je Minute).
+    pub fn tempi(&self) -> Vec<(i64, f64)> {
+        let mut aus: Vec<(i64, f64)> = Vec::new();
+        for (a, b, p) in self.ablauf() {
+            let wechsel = self.anweisungen.range((0, a + 1)..(0, b.max(a + 1))).filter_map(|(&(_, q), w)| Some((p + q - a, w.tempo?)));
+            for (ab, t) in std::iter::once((p, self.tempo_an(a))).chain(wechsel) {
+                if aus.last().is_none_or(|l| l.1 != t) { aus.push((ab, t)); }
+            }
+        }
+        aus
+    }
+
+    /// Wann ein gespielter Schlag erklingt, in Sekunden.
+    pub fn sekunden(&self, schlag: f64) -> f64 {
+        let t = self.tempi();
+        let mut aus = 0.0;
+        for (i, &(ab, tempo)) in t.iter().enumerate() {
+            let ab = ab as f64 / PPQ as f64;
+            let bis = t.get(i + 1).map(|n| n.0 as f64 / PPQ as f64).unwrap_or(f64::INFINITY).min(schlag);
+            if bis <= ab && i > 0 { break; }
+            aus += (bis - ab) * 60.0 / tempo;
+        }
+        aus
+    }
+
+    /// Welcher gespielte Schlag nach so vielen Sekunden erklingt.
+    pub fn schlag_bei(&self, sekunden: f64) -> f64 {
+        let (mut rest, t) = (sekunden, self.tempi());
+        for (i, &(ab, tempo)) in t.iter().enumerate() {
+            let ab = ab as f64 / PPQ as f64;
+            let dauer = t.get(i + 1).map(|n| (n.0 as f64 / PPQ as f64 - ab) * 60.0 / tempo).unwrap_or(f64::INFINITY);
+            if rest < dauer { return ab + rest * tempo / 60.0; }
+            rest -= dauer;
+        }
+        0.0
+    }
+
     // ------------------------------------------------------------ Text
 
     /// Das Stück als Notentext: jede Note mit Oktave und Dauer, Taktstriche,
@@ -1436,12 +1683,20 @@ impl Stueck {
     pub fn text(&self) -> String {
         let mut t = format!("time={}/{} key={} clef={} tempo={}", self.zaehler, self.nenner,
             tonart_name(self.tonart), self.schluessel[0].name(), zahl(self.tempo));
+        if self.taktzahlen { t.push_str(" numbers=on"); }
+        if self.geschrieben { t.push_str(" written=on"); }
+        if self.mehrtaktpausen { t.push_str(" multirest=on"); }
         for (k, a) in ANGABEN.iter().zip(&self.angaben) {
             if !a.is_empty() { t.push_str(&format!(" {}={}", k, text_schreiben(a))); }
         }
+        let name = |s: usize| self.namen.get(&s).map(|n| {
+            let kurz = if n.kurz.is_empty() { String::new() } else { format!(" abbr={}", text_schreiben(&n.kurz)) };
+            format!(" part={}{}", text_schreiben(&n.name), kurz)
+        }).unwrap_or_default() + &self.versatz.get(&s).map(|n| format!(" transpose={}", n)).unwrap_or_default();
+        t.push_str(&name(0));
         let laengste = (0..self.stimmen.len()).find(|&v| self.laenge_von(v) == self.laenge()).unwrap_or(0);
         for s in 0..self.systeme() {
-            if s > 0 { t.push_str(&format!("\nstaff={} clef={}", s + 1, self.schluessel[s].name())); }
+            if s > 0 { t.push_str(&format!("\nstaff={} clef={}{}", s + 1, self.schluessel[s].name(), name(s))); }
             let volle: Vec<usize> = self.stimmen_von(s).filter(|&v| self.stimmen.get(v).is_some_and(|e| !e.is_empty())).collect();
             let mehrere = volle.len() > 1 || volle.first().is_some_and(|&v| v % MAX_STIMMEN != 0);
             let wechsel = self.wechsel_traeger(s, &volle);
@@ -1475,6 +1730,11 @@ impl Stueck {
         match g.umbruch { 1 => s.push_str(" break"), 2 => s.push_str(" pagebreak"), _ => {} }
         if let Some((a, b)) = g.takt { s.push_str(&format!(" time={}/{}", a, b)); }
         if let Some(k) = g.tonart { s.push_str(&format!(" key={}", tonart_name(k))); }
+        if let Some(k) = g.kurz {
+            let t = (1..).find(|t| k * t % GANZE == 0).unwrap_or(1);
+            s.push_str(&format!(" partial={}/{}", k * t / GANZE, t));
+        }
+        if let Some(t) = &g.probe { s.push_str(&format!(" mark={}", text_schreiben(t))); }
         if g.segno { s.push_str(" segno"); }
         if g.coda { s.push_str(" coda"); }
         if let Some(n) = g.volta { s.push_str(&format!(" [{}", n)); }
@@ -1513,6 +1773,7 @@ impl Stueck {
             for (p, t) in anweisungen { if *p == pos { zeile.push_str(t); } }
         };
         let ton_text = |ton: &Ton| {
+            if ton.trommel > 0 { return trommel::name(ton.trommel); }
             let mut s = String::new();
             s.push(NAMEN[ton.stufe as usize]);
             match ton.alter { -2 => s.push_str("bb"), -1 => s.push('b'), 1 => s.push('#'), 2 => s.push_str("##"), _ => {} }
@@ -1602,7 +1863,7 @@ impl Stueck {
                     }
                 }
                 // Artikulation und Legato-Anfang am ersten Teil, das Ende am letzten.
-                if k == 0 { zeile.push_str(&marken_text(e)); }
+                zeile.push_str(&marken_teil(e, k == 0, letztes));
                 if letztes { for _ in 0..e.legato_zu { zeile.push(')'); } }
                 if k == 0 { for _ in 0..e.legato_auf { zeile.push('('); } }
             }
@@ -1739,7 +2000,7 @@ impl Stueck {
             gebunden.clear();
             let gabeln = self.gabeln(v / MAX_STIMMEN);
             let mut gabel = 0;
-            for e in stimme {
+            for (ei, e) in stimme.iter().enumerate() {
                 while gabeln.get(gabel).is_some_and(|g| g.bis <= pos) {
                     let g = gabeln[gabel];
                     stufe = g.ziel.unwrap_or_else(|| g.hin(stufe));
@@ -1761,22 +2022,23 @@ impl Stueck {
                 let schritt = if e.artikel & ARPEGGIO != 0 { (PPQ / 16).min(dauer / 4 / e.koepfe.len().max(1) as i64) } else { 0 };
                 for (nr, k) in e.koepfe.iter().enumerate() {
                     let m = k.ton.midi();
-                    let d = if e.artikel & STACCATO != 0 && !k.bogen { dauer / 2 } else { dauer };
+                    let d = match e.artikel {
+                        _ if k.bogen => dauer,
+                        a if a & KEIL != 0 => dauer / 4,
+                        a if a & (STACCATO | ZAESUR) != 0 => dauer / 2,
+                        a if a & ATEM != 0 => dauer - (dauer / 4).min(PPQ / 4),
+                        _ => dauer,
+                    };
                     let spaeter = schritt * nr as i64;
                     let i = match gebunden.iter().find(|(t, _)| *t == m) {
                         Some(&(_, i)) => { roh[i].1 += d; i }
-                        None if e.artikel & TRILLER != 0 && nr + 1 == e.koepfe.len() => {
-                            let hoch = self.stufe_darueber(&k.ton, pos);
-                            // ungerade viele Zweiunddreißigstel: Anfang und Ende auf dem Ton
-                            let n = (d / (PPQ / 8)).max(3);
-                            let n = if n % 2 == 0 { n - 1 } else { n };
-                            for j in 0..n {
-                                let (a, b) = (d * j / n, d * (j + 1) / n);
-                                roh.push((pos + vor + a, b - a, if j % 2 == 0 { m } else { hoch }, laut, v));
+                        None => {
+                            let ab = pos + vor + spaeter;
+                            for (a, b, ton) in self.spielweise(e, nr, pos, d - spaeter, stimme.get(ei + 1)) {
+                                roh.push((ab + a, b - a, ton, laut, v));
                             }
                             roh.len() - 1
                         }
-                        None => { roh.push((pos + vor + spaeter, d - spaeter, m, laut, v)); roh.len() - 1 }
                     };
                     if k.bogen { neu_gebunden.push((m, i)); }
                 }
@@ -1784,17 +2046,22 @@ impl Stueck {
                 pos += e.dauer;
             }
         }
-        let pedale: Vec<(i64, i64)> = (0..self.systeme()).flat_map(|s| self.pedale(s)).collect();
-        if !pedale.is_empty() {
+        // Das Pedal hält die Töne seines Instruments, nicht die der anderen.
+        for ins in self.instrumente() {
+            let pedale: Vec<(i64, i64)> = ins.systeme.clone().flat_map(|s| self.pedale(s)).collect();
+            if pedale.is_empty() { continue; }
+            let eigen = |v: usize| ins.systeme.contains(&(v / MAX_STIMMEN));
             let mut beginn: BTreeMap<i32, std::collections::BTreeSet<i64>> = BTreeMap::new();
-            for r in &roh { beginn.entry(r.2).or_default().insert(r.0); }
-            for r in roh.iter_mut() {
+            for r in roh.iter().filter(|r| eigen(r.4)) { beginn.entry(r.2).or_default().insert(r.0); }
+            for r in roh.iter_mut().filter(|r| eigen(r.4)) {
                 let ende = r.0 + r.1;
                 let Some(bis) = pedale.iter().filter(|p| p.0 < ende && ende < p.1).map(|p| p.1).max() else { continue };
                 let wieder = beginn[&r.2].range(r.0 + 1..).next().copied().unwrap_or(i64::MAX);
                 r.1 = r.1.max(bis.min(wieder) - r.0);
             }
         }
+        let klingt: Vec<i32> = self.instrumente().iter().flat_map(|i| vec![self.klingt(i); i.systeme.len()]).collect();
+        for r in roh.iter_mut() { r.2 = (r.2 + klingt.get(r.4 / MAX_STIMMEN).copied().unwrap_or(0)).clamp(0, 127); }
         let beats = |t: i64| t as f64 / PPQ as f64;
         let mut aus: Vec<[f64; 5]> = Vec::new();
         for (ws, we, ps) in self.ablauf() {
@@ -1808,13 +2075,103 @@ impl Stueck {
         aus
     }
 
-    /// Der Ton eine Stufe über `t` in der Tonart bei `pos` (für Triller).
-    fn stufe_darueber(&self, t: &Ton, pos: i64) -> i32 {
-        let stufe = (t.stufe + 1) % 7;
-        let oktave = t.oktave + (t.stufe + 1) / 7;
-        let oben = Ton { stufe, alter: tonart_alter(self.tonart_an(pos), stufe), oktave, aufloesung: false }.midi();
+    /// Wie der Kopf `nr` eines Elements in der Zeit `d` klingt: (von, bis,
+    /// Ton), der letzte reicht bis zum Ende. Verzierungen trägt der oberste.
+    fn spielweise(&self, e: &Element, nr: usize, pos: i64, d: i64, nach: Option<&Element>) -> Vec<(i64, i64, i32)> {
+        let t = &e.koepfe[nr].ton;
+        let m = t.midi();
+        let gleich = |n: i64, von: i64, ton: &dyn Fn(i64) -> i32| -> Vec<(i64, i64, i32)> {
+            (0..n).map(|j| (von + (d - von) * j / n, von + (d - von) * (j + 1) / n, ton(j))).collect()
+        };
+        if let Some(striche) = TREMOLO.iter().position(|b| e.artikel & b != 0) {
+            // so viele Schläge wie Striche und Fähnchen sagen
+            let schlag = PPQ.min(zerlegen(e.geschrieben())[0].0) >> (striche + 1);
+            let n = (e.geschrieben() as f64 / schlag as f64).round() as i64;
+            return gleich(n.clamp(1, (d / 8).max(1)), 0, &|_| m);
+        }
+        if e.artikel & GLISSANDO != 0 && t.trommel == 0 {
+            // in der zweiten Hälfte chromatisch zum nächsten Ton
+            let ziel = nach.and_then(|n| n.koepfe.get(nr).or(n.koepfe.last())).map(|k| k.ton.midi()).unwrap_or(m);
+            let n = ((ziel - m).abs() as i64).min((d / 16).max(1));
+            if n > 1 {
+                let mut aus = vec![(0, d / 2, m)];
+                aus.extend(gleich(n - 1, d / 2, &|j| m + ((ziel - m) as i64 * (j + 1) / n) as i32));
+                return aus;
+            }
+        }
+        if nr + 1 < e.koepfe.len() { return vec![(0, d, m)]; }
+        if e.artikel & TRILLER != 0 {
+            let hoch = self.nebenton(t, pos, 1);
+            // ungerade viele Zweiunddreißigstel: Anfang und Ende auf dem Ton
+            let n = (d / (PPQ / 8)).max(3);
+            return gleich(if n % 2 == 0 { n - 1 } else { n }, 0, &|j| if j % 2 == 0 { m } else { hoch });
+        }
+        let folge: &[i32] = match e.artikel {
+            a if a & MORDENT != 0 => &[0, -1, 0],
+            a if a & PRALLER != 0 => &[0, 1, 0],
+            a if a & DOPPELSCHLAG != 0 => &[1, 0, -1, 0],
+            a if a & DOPPELSCHLAG_UM != 0 => &[-1, 0, 1, 0],
+            _ => &[0],
+        };
+        // kurz gespielt, der letzte Ton hält
+        let kurz = (PPQ / 8).min(d / folge.len() as i64);
+        folge.iter().enumerate().map(|(j, &r)| {
+            let j = j as i64;
+            (kurz * j, if j as usize + 1 == folge.len() { d } else { kurz * (j + 1) }, if r == 0 { m } else { self.nebenton(t, pos, r) })
+        }).collect()
+    }
+
+    /// Der Ton eine Stufe über (1) oder unter (-1) `t` in der Tonart bei `pos`.
+    fn nebenton(&self, t: &Ton, pos: i64, richtung: i32) -> i32 {
+        if t.trommel > 0 { return t.midi(); } // ein Wirbel
+        let d = t.stufe + richtung;
+        let (stufe, oktave) = (d.rem_euclid(7), t.oktave + d.div_euclid(7));
+        let neben = Ton { stufe, alter: tonart_alter(self.tonart_an(pos), stufe), oktave, aufloesung: false, trommel: 0 }.midi();
         // ein hochalteriertes E oder H läge sonst gleich hoch
-        if oben > t.midi() { oben.min(127) } else { (t.midi() + 1).min(127) }
+        if (neben - t.midi()) * richtung > 0 { neben.clamp(0, 127) } else { (t.midi() + richtung).clamp(0, 127) }
+    }
+
+    // ------------------------------------------------------------ Transponieren
+
+    /// Alles um `n` Halbtöne höher: Töne, Tonarten und Akkordsymbole. Ein
+    /// Intervall behält seine Schreibweise (in Quinten gerechnet: um `f`
+    /// Quinten weiter wird aus c in C-Dur die Stufe 1 der neuen Tonart).
+    pub fn transponieren(&mut self, n: i64) -> Ergebnis<()> {
+        if !(-127..=127).contains(&n) { return Err(format!("{} Halbtoene -- erwartet -127 bis 127", n)); }
+        let n = n as i32;
+        let toene = self.stimmen.iter().flatten().flat_map(|e| e.koepfe.iter().chain(e.vorschlaege.iter().flat_map(|v| v.koepfe.iter())))
+            .filter(|k| k.ton.trommel == 0);
+        if let Some(k) = toene.map(|k| k.ton.midi() + n).find(|m| !(0..=127).contains(m)) {
+            return Err(format!("ein Ton laege bei {} -- erwartet 0 bis 127", k));
+        }
+        // Je Tonart die Quinten, mit denen die neue die wenigsten Vorzeichen hat.
+        let quinten = |tonart: i32| -> i32 {
+            let f = (7 * n).rem_euclid(12);
+            [f - 12, f].into_iter().min_by_key(|f| ((tonart + f).abs(), (tonart + f).signum() != tonart.signum())).unwrap()
+        };
+        let alt = self.clone();
+        for s in self.stimmen.iter_mut() {
+            let mut pos = 0;
+            for e in s.iter_mut() {
+                let tonart = alt.tonart_an(pos);
+                let f = quinten(tonart);
+                for k in e.koepfe.iter_mut().chain(e.vorschlaege.iter_mut().flat_map(|v| v.koepfe.iter_mut())) {
+                    if k.ton.trommel > 0 { continue; }
+                    k.ton = versetzt(&k.ton, n, f).unwrap_or_else(|| alt.schreibweise_in(k.ton.midi() + n, tonart + f));
+                }
+                for v in e.vorschlaege.iter_mut() { v.koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter)); }
+                e.koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
+                pos += e.dauer;
+            }
+        }
+        for (&(_, pos), a) in self.anweisungen.iter_mut() {
+            if let Some(t) = &mut a.akkord { *t = akkord_versetzt(t, n, quinten(alt.tonart_an(pos))); }
+        }
+        self.tonart += quinten(self.tonart);
+        for g in self.grenzen.values_mut() {
+            if let Some(t) = &mut g.tonart { *t += quinten(*t); }
+        }
+        Ok(())
     }
 
     // ------------------------------------------------------------ Editoren
@@ -1849,8 +2206,120 @@ impl Stueck {
         Ok(())
     }
 
+    /// Die Legatobögen einer Stimme (von, bis); einer, der noch offen ist,
+    /// endet bei `usize::MAX`.
+    fn boegen(&self, v: usize) -> Vec<(usize, usize)> {
+        let mut aus: Vec<(usize, usize)> = Vec::new();
+        let mut offen: Vec<usize> = Vec::new();
+        for (i, e) in self.stimmen[v].iter().enumerate() {
+            for _ in 0..e.legato_zu { if let Some(b) = offen.pop() { aus[b].1 = i; } }
+            for _ in 0..e.legato_auf { offen.push(aus.len()); aus.push((i, usize::MAX)); }
+        }
+        aus
+    }
+
+    /// Eine Stimme umbauen: `um` bekommt ihre Elemente und sagt, wo jedes alte
+    /// danach steht (`None`: es ist weg). Die Bögen ziehen mit; wer seine
+    /// Note verliert, beginnt an der nächsten und endet an der vorigen.
+    fn umbauen(&mut self, v: usize, um: impl FnOnce(&mut Vec<Element>) -> Vec<Option<usize>>) {
+        let boegen = self.boegen(v);
+        let neu = um(&mut self.stimmen[v]);
+        let s = &mut self.stimmen[v];
+        for e in s.iter_mut() { e.legato_auf = 0; e.legato_zu = 0; }
+        for (a, b) in boegen {
+            let a = neu[a..].iter().flatten().copied().find(|&i| !s[i].koepfe.is_empty());
+            let b = if b == usize::MAX { Some(b) } else { neu[..=b].iter().rev().flatten().copied().find(|&i| !s[i].koepfe.is_empty()) };
+            let (Some(a), Some(b)) = (a, b) else { continue };
+            if a >= b { continue; }
+            s[a].legato_auf += 1;
+            if b < usize::MAX { s[b].legato_zu += 1; }
+        }
+    }
+
+    /// Ein Element löschen; was danach kommt, rückt auf.
+    pub fn loeschen(&mut self, v: usize, k: usize) -> Ergebnis<()> {
+        if self.stimmen[v][k].tuole.is_some() { return Err("die Note gehoert zu einer Triole -- dort geht nur eine Pause (SCORE_NOTE_SET_PITCHES mit [])".into()); }
+        self.umbauen(v, |s| {
+            let n = s.len();
+            let weg = s.remove(k);
+            // Eine Stärke an ihm gilt für die nächste Note weiter.
+            if let Some(e) = s.get_mut(k) { e.staerke = e.staerke.or(weg.staerke); }
+            (0..n).map(|i| match i.cmp(&k) { std::cmp::Ordering::Less => Some(i), std::cmp::Ordering::Equal => None, _ => Some(i - 1) }).collect()
+        });
+        Ok(())
+    }
+
+    /// Ein Element vor `k` einfügen; was danach kommt, rückt weiter.
+    pub fn einfuegen(&mut self, v: usize, k: usize, neu: Element) -> Ergebnis<()> {
+        let s = &self.stimmen[v];
+        let gruppe = |i: usize| s.get(i).and_then(|e| e.tuole).map(|t| t.gruppe);
+        if k > 0 && gruppe(k).is_some() && gruppe(k) == gruppe(k - 1) { return Err("mitten in einer Triole laesst sich nichts einfuegen".into()); }
+        self.umbauen(v, |s| {
+            let n = s.len();
+            s.insert(k, neu);
+            (0..n).map(|i| Some(if i < k { i } else { i + 1 })).collect()
+        });
+        Ok(())
+    }
+
+    /// Ein Element länger oder kürzer machen, ohne dass sich danach etwas
+    /// verschiebt: kürzer lässt eine Pause, länger nimmt dem Folgenden Zeit.
+    pub fn dauer_aendern(&mut self, v: usize, k: usize, neu: i64) -> Ergebnis<()> {
+        let s = &self.stimmen[v];
+        let alt = s[k].dauer;
+        if neu == alt { return Ok(()); }
+        // Wie weit reicht es: die nächsten `weg` Elemente ganz, vom danach `rest` Ticks.
+        let (mut weg, mut rest) = (0, (neu - alt).max(0));
+        while let Some(e) = s.get(k + 1 + weg).filter(|e| rest > 0 && e.dauer <= rest) { rest -= e.dauer; weg += 1; }
+        let bis = k + weg + (rest > 0 && k + 1 + weg < s.len()) as usize;
+        if s[k..=bis].iter().any(|e| e.tuole.is_some()) { return Err("die Dauer reicht in eine Triole -- dort bleibt jede Note, wie sie ist".into()); }
+        self.umbauen(v, |s| {
+            let n = s.len();
+            s[k].dauer = neu;
+            if neu < alt && k + 1 < n {
+                for h in s[k].koepfe.iter_mut() { h.bogen = false; }
+                s.insert(k + 1, Element::neu(vec![], alt - neu));
+                return (0..n).map(|i| Some(if i <= k { i } else { i + 1 })).collect();
+            }
+            s.drain(k + 1..k + 1 + weg);
+            if let Some(e) = s.get_mut(k + 1) { e.dauer -= rest; }
+            (0..n).map(|i| if i <= k { Some(i) } else if i <= k + weg { None } else { Some(i - weg) }).collect()
+        });
+        Ok(())
+    }
+
     /// Die Nummer des ersten Elements einer Stimme.
     pub fn erste_nr(&self, v: usize) -> usize { self.stimmen[..v].iter().map(|s| s.len()).sum() }
+}
+
+/// Ein Ton um `n` Halbtöne und `f` Quinten versetzt; `None`, wenn er mehr als
+/// zwei Vorzeichen bräuchte.
+fn versetzt(t: &Ton, n: i32, f: i32) -> Option<Ton> {
+    let stufe = (t.stufe + 4 * f).rem_euclid(7);
+    let ziel = t.midi() + n;
+    // die Oktave, in der die Stufe dem Ziel am nächsten liegt
+    let oktave = (ziel - STAMM[stufe as usize] + 6).div_euclid(12) - 1;
+    let alter = ziel - (oktave + 1) * 12 - STAMM[stufe as usize];
+    ((-2..=2).contains(&alter)).then_some(Ton { stufe, alter, oktave, aufloesung: t.aufloesung && alter == 0, trommel: 0 })
+}
+
+/// Ein Akkordsymbol versetzt: Grundton und Basston (`Am7/G`).
+fn akkord_versetzt(text: &str, n: i32, f: i32) -> String {
+    let teil = |t: &str| -> String {
+        let mut z = t.chars();
+        let Some(stufe) = z.next().and_then(|c| "CDEFGAB".find(if c == 'H' { 'B' } else { c })) else { return t.to_string() };
+        let rest: String = z.collect();
+        let b = rest.chars().take_while(|&c| c == '#' || c == 'b').collect::<String>();
+        let alter = b.chars().map(|c| if c == '#' { 1 } else { -1 }).sum();
+        let alt = Ton { stufe: stufe as i32, alter, oktave: 5, aufloesung: false, trommel: 0 };
+        let Some(neu) = versetzt(&alt, n, f) else { return t.to_string() };
+        let vz = if neu.alter > 0 { "#" } else { "b" }.repeat(neu.alter.unsigned_abs() as usize);
+        format!("{}{}{}", NAMEN[neu.stufe as usize].to_ascii_uppercase(), vz, &rest[b.len()..])
+    };
+    match text.split_once('/') {
+        Some((a, b)) if b.starts_with(|c: char| ('A'..='H').contains(&c)) => format!("{}/{}", teil(a), teil(b)),
+        _ => teil(text),
+    }
 }
 
 /// Wann die Vorschläge eines Elements erklingen: (Zeit, die sie der Note
@@ -1958,9 +2427,12 @@ mod tests {
         let mut s = Stueck::neu();
         assert_eq!(s.lesen("c4/4 d |").unwrap_err(), "Taktstrich in Takt 1: der Takt hat erst 2 von 4 Vierteln");
         let f = |t: &str| Stueck::neu().lesen(t).unwrap_err();
-        assert!(f("x4").contains("weder Note noch Pause"));
+        assert!(f("q4").contains("weder Note noch Pause"));
         assert!(f("c4/3").contains("Dauer /3"));
-        assert!(f("c4 tempo=90").contains("nur vor der ersten Note"));
+        assert!(f("c4 tempo=9").contains("erwartet 10 bis 1000"));
+        assert!(f("c4 mark=\"A\"").contains("'mark=' in Takt 1"));
+        assert!(f("c4 above=rit.").contains("Anfuehrungszeichen"));
+        assert!(f("numbers=1").contains("on oder off"));
         assert!(f("c4 clef=x").contains("erwartet treble"));
         assert!(f("r~").contains("keinen Haltebogen"));
         assert!(f("r4").contains("keine Oktave"));
@@ -1993,9 +2465,9 @@ mod tests {
     #[test]
     fn schreibweise_nach_tonart() {
         let mut s = Stueck::neu();
-        assert_eq!(s.schreibweise(61), Ton { stufe: 0, alter: 1, oktave: 4, aufloesung: false });
+        assert_eq!(s.schreibweise(61), Ton { stufe: 0, alter: 1, oktave: 4, aufloesung: false, trommel: 0 });
         s.tonart = -3;
-        assert_eq!(s.schreibweise(61), Ton { stufe: 1, alter: -1, oktave: 4, aufloesung: false });
+        assert_eq!(s.schreibweise(61), Ton { stufe: 1, alter: -1, oktave: 4, aufloesung: false, trommel: 0 });
         assert_eq!(s.schreibweise(63).stufe, 2); // Es aus der Tonart
         s.tonart = 7; // Cis-Dur: H# statt C
         let t = s.schreibweise(60);
@@ -2250,10 +2722,10 @@ mod tests {
     #[test]
     fn takt_und_tonartwechsel() {
         let s = stueck("time=4/4 c4/1 | time=3/4 key=D d4/2. | e/2. | time=6/8 key=Bb f/4. g/4. |");
-        assert_eq!(s.takt_an(0), Takt { nr: 0, start: 0, laenge: 4 * PPQ });
-        assert_eq!(s.takt_an(4 * PPQ), Takt { nr: 1, start: 4 * PPQ, laenge: 3 * PPQ });
-        assert_eq!(s.takt_an(8 * PPQ), Takt { nr: 2, start: 7 * PPQ, laenge: 3 * PPQ });
-        assert_eq!(s.takt_an(10 * PPQ), Takt { nr: 3, start: 10 * PPQ, laenge: 3 * PPQ });
+        assert_eq!(s.takt_an(0), Takt { nr: 0, start: 0, laenge: 4 * PPQ, versatz: 0, zahl: 1 });
+        assert_eq!(s.takt_an(4 * PPQ), Takt { nr: 1, start: 4 * PPQ, laenge: 3 * PPQ, versatz: 0, zahl: 2 });
+        assert_eq!(s.takt_an(8 * PPQ), Takt { nr: 2, start: 7 * PPQ, laenge: 3 * PPQ, versatz: 0, zahl: 3 });
+        assert_eq!(s.takt_an(10 * PPQ), Takt { nr: 3, start: 10 * PPQ, laenge: 3 * PPQ, versatz: 0, zahl: 4 });
         assert_eq!(s.takte(), 4);
         assert_eq!(s.tonart_an(5 * PPQ), 2);
         assert_eq!(s.tonart_an(11 * PPQ), -2);
@@ -2329,7 +2801,7 @@ mod tests {
         assert_eq!(z.schluessel, s.schluessel);
         let ev = s.ereignisse();
         assert_eq!(ev.iter().map(|e| e[4] as i32).collect::<Vec<_>>(), vec![0, 1, 4, 5]);
-        assert!(Stueck::neu().lesen("staff=5").unwrap_err().contains("1 bis 4"));
+        assert!(Stueck::neu().lesen("staff=17").unwrap_err().contains("1 bis 16"));
         // ein System ohne Noten bleibt im Text
         let s = stueck("c4/1 | staff=2 clef=bass");
         assert!(s.text().ends_with("staff=2 clef=bass\n"), "{}", s.text());
@@ -2427,7 +2899,7 @@ mod tests {
         let mut s = stueck("c5/4 cross=2 c3/4");
         s.lesen("d3/4 cross=1 e5/4").unwrap();
         assert_eq!(s.stimmen[0].iter().map(|e| e.kreuz).collect::<Vec<_>>(), vec![None, Some(1), Some(1), None]);
-        assert!(Stueck::neu().lesen("cross=5").unwrap_err().contains("1 bis 4"));
+        assert!(Stueck::neu().lesen("cross=17").unwrap_err().contains("1 bis 16"));
     }
 
     #[test]
@@ -2554,5 +3026,163 @@ mod tests {
         let mut s = stueck("c4/4 d(((( e)))) f |");
         assert!(s.bogen_hinzu(0, 0, 3).unwrap_err().contains("mehr als 4"));
         assert_eq!(s.bogen_hinzu(0, 2, 3), Ok(()));
+    }
+
+    #[test]
+    fn auftakt_und_geteilte_takte() {
+        let zahlen = |s: &Stueck| s.takte_bis(s.laenge()).iter().map(|t| (t.zahl, t.laenge / PPQ)).collect::<Vec<_>>();
+        // Der Auftakt zaehlt nicht, der letzte Takt ist um ihn kuerzer.
+        let s = stueck("time=3/4 partial=1/4 g4/4 | c5/4 d e | c5/2 |");
+        assert_eq!(zahlen(&s), vec![(0, 1), (1, 3), (2, 2)]);
+        assert_eq!(stueck(&s.text()).text(), s.text());
+        assert!(s.text().contains("partial=1/4 g4/4 |"), "{}", s.text());
+        assert_eq!(s.spiel_laenge(), 6 * PPQ);
+        // Eine Wiederholung mit Auftakt: der Takt am :| ist um ihn kuerzer,
+        // der Auftakt danach ergaenzt ihn und zaehlt nicht noch einmal.
+        let s = stueck("time=3/4 partial=1/4 |: g4/4 | c5/4 d e | c5/2 :| partial=1/4 a4/4 | b4/2. | c5/2 ||");
+        assert_eq!(zahlen(&s), vec![(0, 1), (1, 3), (2, 2), (2, 1), (3, 3), (4, 2)]);
+        assert_eq!(stueck(&s.text()).text(), s.text());
+        assert_eq!(s.spiel_laenge(), (6 + 6 + 6) * PPQ);
+        // Ein zweites System nennt ihn noch einmal oder auch nicht.
+        assert!(Stueck::neu().lesen("partial=1/4 c4/4 | R | staff=2 partial=1/4 R | R |").is_ok());
+        // Ein Strich zu frueh ist auch mit Auftakt einer, wenn es weitergeht.
+        for (t, f) in [("time=3/4 partial=1/4 g4/4 | c5/4 d | e", "Takt 1: der Takt hat erst 2 von 3"),
+                       ("time=3/4 partial=1/4 g4/4 | c5/4 |", "erst 1 von 3"),
+                       ("time=3/4 c5/2 |", "erst 2 von 3"),
+                       ("partial=1/4 g4/8 |", "Takt 0: der Takt hat erst 0.5 von 1"),
+                       ("partial=4/4 c", "dauert nur 4"), ("partial=0/4 c", "Laenge des Auftakts"), ("c4/2 partial=1/4", "erst 2 von 4"),
+                       ("c4/1 | c/1 | staff=2 c/1 | partial=1/4", "reicht schon weiter")] {
+            let e = Stueck::neu().lesen(t).unwrap_err();
+            assert!(e.contains(f), "{} -> {}", t, e);
+        }
+    }
+
+    #[test]
+    fn tempowechsel_und_texte() {
+        // Halbes Tempo im zweiten Takt, mitten im dritten wieder das alte.
+        let s = stueck("tempo=120 numbers=on |: c4/1 | tempo=60 above=\"meno @1\" d/1 :| mark=\"B\" below=\"dolce\"@1.5 tempo=120@2 e/1 |");
+        assert_eq!(s.tempi().iter().map(|t| (t.0 / PPQ, t.1)).collect::<Vec<_>>(),
+            vec![(0, 120.0), (4, 60.0), (8, 120.0), (12, 60.0), (18, 120.0)]);
+        // zweimal 2 s und 4 s, dann 2 s langsam und 1 s schnell
+        assert_eq!([4.0, 6.0, 16.0, 20.0].map(|b| s.sekunden(b)), [2.0, 4.0, 12.0, 15.0]);
+        assert_eq!([0.0, 2.0, 4.0, 12.0, 15.0].map(|b| s.schlag_bei(b)), [0.0, 4.0, 6.0, 16.0, 20.0]);
+        let a = &s.anweisungen;
+        assert_eq!(a[&(0, 4 * PPQ)].ueber.as_deref(), Some("meno @1"));
+        assert_eq!(a[&(0, 8 * PPQ + 3 * PPQ / 2)].unter.as_deref(), Some("dolce"));
+        let z = stueck(&s.text());
+        assert_eq!((z.text(), &z.anweisungen, &z.grenzen, z.taktzahlen), (s.text(), a, &s.grenzen, true));
+        // Dasselbe Tempo noch einmal ist kein Wechsel; aus jedem System gilt es fuer alle.
+        assert!(stueck("tempo=90 c4/1 | tempo=90 c/1").anweisungen.is_empty());
+        assert_eq!(stueck("c4/1 | c/1 | staff=2 c/1 | tempo=90 c/1").tempo_an(4 * PPQ), 90.0);
+    }
+
+    #[test]
+    fn transponieren() {
+        let t = |text: &str, n: i64| { let mut s = stueck(text); s.transponieren(n).unwrap(); s.text() };
+        // C-Dur nach D-Dur: f wird g, der Leitton h wird cis, gis wird ais
+        assert_eq!(t("c4/4 f b g# | \"Am7/G\" {grace b3/8 } <c4 e g>/1", 2),
+            stueck("key=D d4/4 g c#5 a#4 | \"Bm7/A\" {grace c#4/8 } <d4 f# a>/1").text());
+        // nach unten, in eine B-Tonart; die Quinte bleibt eine Quinte
+        assert_eq!(t("\"F#dim\" c4/2 g \"N.C.\"", -2), stueck("key=Bb \"Edim\" bb3/2 f4 \"N.C.\"").text());
+        // Es-Dur um einen Halbton hoeher ist E-Dur, nicht Fes-Dur
+        assert_eq!(t("key=Eb eb4/4 g bb d5", 1), stueck("key=E e4/4 g# b d#5").text());
+        // ein Wechsel fuer sich: C nach Des, dahinter Des nach D; As nach A
+        assert_eq!(t("c4/1 | key=Db f4/1 |", 1), stueck("key=Db db4/1 | key=D f#4/1 |").text());
+        assert_eq!(t("key=Ab ab4/1 | key=Db f4/1 |", 1), stueck("key=A a4/1 | key=D f#4/1 |").text());
+        // Oktaven, und zurueck
+        assert_eq!(t("key=F#m f#4/4 cn d e#", 12), stueck("key=F#m f#5/4 cn5 d e#").text());
+        for n in -11..=11 {
+            let mut s = stueck("key=G g4/4 c#5 bb4 f# | eb5/2 b4 |");
+            let m: Vec<i32> = s.stimmen[0].iter().map(|e| e.koepfe[0].ton.midi()).collect();
+            s.transponieren(n).unwrap();
+            assert_eq!(s.stimmen[0].iter().map(|e| e.koepfe[0].ton.midi() - n as i32).collect::<Vec<_>>(), m, "{}", n);
+            assert!((-6..=6).contains(&s.tonart), "{} {}", n, s.tonart);
+            s.transponieren(-n).unwrap();
+            assert_eq!(s.text(), stueck("key=G g4/4 c#5 bb4 f# | eb5/2 b4 |").text(), "{}", n);
+        }
+        let mut s = stueck("c1/4 c8");
+        assert!(s.transponieren(60).unwrap_err().contains("bei 168"));
+        assert_eq!(s.text(), stueck("c1/4 c8").text());
+    }
+
+    #[test]
+    fn noten_einfuegen_loeschen_und_laengen() {
+        let t = |text: &str, was: &dyn Fn(&mut Stueck)| { let mut s = stueck(text); was(&mut s); s.text() };
+        let gleich = |a: String, b: &str| assert_eq!(a, stueck(b).text());
+        // Loeschen: der Bogen beginnt an der naechsten, die Staerke bleibt
+        gleich(t("!p c4/4( d e) f |", &|s| s.loeschen(0, 0).unwrap()), "!p d4/4( e) f");
+        gleich(t("c4/4( d e) f |", &|s| s.loeschen(0, 2).unwrap()), "c4/4( d) f");
+        gleich(t("c4/4( d) e f |", &|s| s.loeschen(0, 1).unwrap()), "c4/4 e f");
+        gleich(t("c4/4(( d) e) f |", &|s| s.loeschen(0, 1).unwrap()), "c4/4( e) f");
+        // Einfuegen vor dem zweiten, in den Bogen hinein
+        gleich(t("c4/4( d) e", &|s| s.einfuegen(0, 1, Element::neu(vec![], PPQ)).unwrap()), "c4/4( r d) e");
+        // Kuerzer laesst eine Pause (am Ende nicht), laenger nimmt weg
+        gleich(t("c4/2~ c/2 |", &|s| s.dauer_aendern(0, 0, PPQ).unwrap()), "c4/4 r c/2 |");
+        gleich(t("c4/2 c/2 |", &|s| s.dauer_aendern(0, 1, PPQ).unwrap()), "c4/2 c/4");
+        gleich(t("c4/4( d/8 e/4) f/4. g/4", &|s| s.dauer_aendern(0, 0, 2 * PPQ).unwrap()), "c4/2( e/8) f/4. g/4");
+        gleich(t("c4/4( d e) f |", &|s| s.dauer_aendern(0, 0, 3 * PPQ).unwrap()), "c4/2. f/4 |");
+        gleich(t("c4/4 d", &|s| s.dauer_aendern(0, 1, 2 * PPQ).unwrap()), "c4/4 d/2");
+        // Triolen bleiben ganz
+        let mut s = stueck("c4/4 {3 d/8 e f } g/4");
+        assert!(s.loeschen(0, 2).is_err() && s.einfuegen(0, 2, Element::neu(vec![], PPQ)).is_err());
+        assert!(s.dauer_aendern(0, 0, PPQ + PPQ / 4).is_err() && s.dauer_aendern(0, 0, PPQ + PPQ / 2).is_err() && s.dauer_aendern(0, 2, PPQ).is_err());
+        assert!(s.einfuegen(0, 1, Element::neu(vec![], PPQ)).is_ok());
+        assert_eq!(s.text(), stueck("c4/4 r {3 d/8 e f } g/4").text());
+    }
+
+    #[test]
+    fn schluessel_und_schlagzeug() {
+        for n in ["treble", "bass", "alto", "tenor", "treble8vb", "treble8va", "bass8vb", "percussion"] {
+            assert_eq!(Schluessel::lesen(n).unwrap().name(), n);
+        }
+        let mut s = Stueck::neu();
+        s.lesen("clef=percussion <bd hh>/4 sn-> r x75 | staff=2 c4/1 |").unwrap();
+        assert_eq!(s.ereignisse().iter().map(|e| e[2] as i32).collect::<Vec<_>>(), vec![36, 42, 60, 38, 75]);
+        let t = s.text();
+        let mut z = Stueck::neu();
+        z.lesen(&t).unwrap();
+        assert_eq!((z.text(), z.stimmen.clone()), (t, s.stimmen.clone()));
+        // Transponieren lässt das Schlagzeug stehen.
+        s.transponieren(2).unwrap();
+        assert_eq!(s.ereignisse().iter().map(|e| e[2] as i32).collect::<Vec<_>>(), vec![36, 42, 62, 38, 75]);
+        // Ein eingesetzter Ton wird dort eine Trommel.
+        assert_eq!((s.schreibweise_an(42, 0, 0).trommel, s.schreibweise_an(42, 1, 0).trommel), (42, 0));
+        assert!(Stueck::neu().lesen("hh/4").unwrap_err().contains("clef=percussion"));
+    }
+
+    #[test]
+    fn verzierungen_klingen() {
+        let t = |text: &str| stueck(text).ereignisse().iter().map(|e| (e[0], e[1], e[2] as i32)).collect::<Vec<_>>();
+        let toene = |text: &str| t(text).iter().map(|e| e.2).collect::<Vec<_>>();
+        assert_eq!(t("c5/4-mordent"), vec![(0.0, 0.125, 72), (0.125, 0.125, 71), (0.25, 0.75, 72)]);
+        assert_eq!(toene("key=D <e4 b4>/4-prall"), vec![64, 71, 73, 71]);
+        assert_eq!(toene("c5/4-turn d-iturn"), vec![74, 72, 71, 72, 72, 74, 76, 74]);
+        // Striche und Fähnchen: ein Achtel mit einem Strich sind zwei Sechzehntel
+        assert_eq!(t("c4/8-trem1"), vec![(0.0, 0.25, 60), (0.25, 0.25, 60)]);
+        assert_eq!((t("c4/2-trem3").len(), t("{3 c4/8-trem1 d e }").len(), t("c4/1-trem1").len()), (16, 4, 8));
+        assert_eq!(t("clef=percussion sn/4-trem3").len(), 8);
+        // Glissando: die zweite Hälfte chromatisch zum nächsten Ton
+        assert_eq!(toene("c4/2-gliss f/4 r"), vec![60, 61, 62, 63, 64, 65]);
+        assert_eq!(t("c4/2-gliss f/4 r")[1].0, 1.0);
+        assert_eq!(toene("c4/2-gliss c/4 r"), vec![60, 60]);
+        // Atemzeichen, Zäsur und Keil kürzen.
+        assert_eq!(t("c4/2-breath d/4-caesura e/4-wedge").iter().map(|e| e.1).collect::<Vec<_>>(), vec![1.75, 0.5, 0.25]);
+        // Ein Triller auf dem Schlagzeug ist ein Wirbel.
+        assert!(toene("clef=percussion sn/4-tr").iter().all(|&m| m == 38));
+    }
+
+    #[test]
+    fn verzierungen_im_notentext() {
+        let alle = "c4/4-.---trem2 d-tr-up e-wedge-mordent f-prall-down | g/4-turn a-iturn b-arp c5-gliss | d/4-breath e-caesura f/2-trem1-trem3 |";
+        let s = stueck(alle);
+        assert_eq!(stueck(&s.text()).stimmen, s.stimmen);
+        for (n, bit) in ARTIKEL { assert_eq!(marken_lesen(&format!("-{}", n)).unwrap().0, bit, "{}", n); }
+        // Auf übergebundene Teile verteilt: das Tremolo überall, Glissando und Atem hinten.
+        let t = stueck("time=5/4 c4/1~ c/4 |").text();
+        assert!(t.contains("c4/1~ c4/4"), "{}", t);
+        let mut s = stueck("time=5/4 c4/1 r/4 | d/1 r/4 |");
+        s.stimmen[0] = vec![Element::neu(s.stimmen[0][0].koepfe.clone(), 5 * PPQ)];
+        s.stimmen[0][0].artikel = TREMOLO[1] | GLISSANDO | AKZENT;
+        assert!(s.text().contains("c4/1~->-trem2 c4/4-trem2-gliss"), "{}", s.text());
     }
 }

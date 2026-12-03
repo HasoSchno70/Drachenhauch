@@ -55,7 +55,8 @@ IMPORT "controller"
 | Function | Effect |
 |---|---|
 | `CHAR_SET_POS(c, x, y)` | teleport to a position |
-| `CHAR_SET_VX(c, v)` / `CHAR_SET_VY(c, v)` | set the velocity (e.g. knockback) |
+| `CHAR_SET_VX(c, v)` | horizontal push (knockback, wall jump): applies at once and blends into the walking speed |
+| `CHAR_SET_VY(c, v)` | set the vertical velocity; negative = upwards |
 
 ## Classic game loop
 
@@ -161,7 +162,7 @@ END IF
 
 ## Knockback / damage / effects
 
-`CHAR_SET_VX` and `CHAR_SET_VY` overwrite the velocity directly. The classic use is hit reactions:
+`CHAR_SET_VX` and `CHAR_SET_VY` set the velocity. The classic use is hit reactions:
 
 ```basic
 IF PlayerHitByEnemy() THEN
@@ -172,6 +173,8 @@ IF PlayerHitByEnemy() THEN
     invuln_timer = 60
 END IF
 ```
+
+The horizontal push fades by itself: after about 0.1 s it is half as strong, after half a second the character walks again the way the player steers. A push of 4 carries just under 40 pixels, at any frame rate. It ends at a wall. To hold the character longer, call `CHAR_SET_VX` every frame.
 
 ## What v1 does NOT do
 

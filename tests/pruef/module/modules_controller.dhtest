@@ -456,3 +456,55 @@ CHAR_UPDATE(c, m, 0, 16)
 {"type": "map", "width": 10, "height": 8, "tilewidth": 16, "tileheight": 16, "tilesets": [{"firstgid": 1, "name": "t", "tilewidth": 16, "tileheight": 16, "columns": 1, "image": "x.png", "imagewidth": 16, "imageheight": 16, "tiles": [{"id": 0, "properties": [{"name": "solid", "type": "bool", "value": true}]}]}], "layers": [{"type": "tilelayer", "name": "ground", "width": 10, "height": 8, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}]}
 --- fehler
 CHAR_UPDATE: dt 16 ist in Sekunden gemeint (DELTA() liefert Sekunden) -- fuer Millisekunden durch 1000 teilen
+
+=== char_set_vx stoesst die figur, bei 30 und 60 bildern gleich weit
+' Bis 2026.58 setzte CHAR_UPDATE die Laufgeschwindigkeit in jedem Bild neu:
+' der Rueckstoss aus dem Handbuch bewegte die Figur keinen Pixel.
+IMPORT "tiled"
+IMPORT "tile_collide"
+IMPORT "controller"
+DIM m AS TILED_MAP
+m = TILED_LOAD("level.json")
+DIM fps AS INTEGER, i AS INTEGER
+FOR EACH fps IN [60, 30]
+    DIM c AS CHAR_CONTROLLER : c = CHAR_NEW(200.0, 96.0, 16.0, 16.0)
+    CHAR_UPDATE(c, m, 0)
+    CHAR_SET_VX(c, -4.0)
+    PRINT CHAR_GET_VX(c)
+    FOR i = 1 TO 2 * fps
+        CHAR_UPDATE(c, m, 0, 1.0 / fps)
+    NEXT
+    PRINT fps; ": "; FORMAT$(CHAR_GET_X(c), "%.0f"); " vx "; CHAR_GET_VX(c)
+NEXT
+--- datei level.json
+{"type": "map", "width": 30, "height": 8, "tilewidth": 16, "tileheight": 16, "tilesets": [{"firstgid": 1, "name": "t", "tilewidth": 16, "tileheight": 16, "columns": 1, "image": "x.png", "imagewidth": 16, "imageheight": 16, "tiles": [{"id": 0, "properties": [{"name": "solid", "type": "bool", "value": true}]}]}], "layers": [{"type": "tilelayer", "name": "ground", "width": 30, "height": 8, "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}]}
+--- erwartet
+-4.0
+60: 162 vx 0.0
+-4.0
+30: 162 vx 0.0
+
+=== der wandsprung aus dem handbuch fuehrt von der wand weg
+IMPORT "tiled"
+IMPORT "tile_collide"
+IMPORT "controller"
+DIM m AS TILED_MAP
+m = TILED_LOAD("level.json")
+DIM c AS CHAR_CONTROLLER : c = CHAR_NEW(96.0, 40.0, 16.0, 16.0)
+DIM i AS INTEGER
+CHAR_SET_INPUT(c, -1, FALSE, FALSE)        ' der Spieler drueckt gegen die Wand
+FOR i = 1 TO 5
+    CHAR_UPDATE(c, m, 0)
+NEXT
+PRINT CHAR_ON_WALL_LEFT(c); " "; CHAR_GET_X(c)
+CHAR_SET_VX(c, 4.0)
+CHAR_SET_VY(c, -5.0)
+FOR i = 1 TO 6
+    CHAR_UPDATE(c, m, 0)
+NEXT
+PRINT CHAR_ON_WALL_LEFT(c); " "; CHAR_GET_X(c) > 106.0
+--- datei level.json
+{"type": "map", "width": 30, "height": 8, "tilewidth": 16, "tileheight": 16, "tilesets": [{"firstgid": 1, "name": "t", "tilewidth": 16, "tileheight": 16, "columns": 1, "image": "x.png", "imagewidth": 16, "imageheight": 16, "tiles": [{"id": 0, "properties": [{"name": "solid", "type": "bool", "value": true}]}]}], "layers": [{"type": "tilelayer", "name": "ground", "width": 30, "height": 8, "data": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}]}
+--- erwartet
+TRUE 96.0
+FALSE TRUE
