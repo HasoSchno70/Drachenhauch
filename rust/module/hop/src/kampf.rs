@@ -75,6 +75,18 @@ fn tritt_toetet_beruehrung_verletzt() {
         hoch.push(80 - oben);
     }
     assert!(hoch[1] > 50 && hoch[0] < 30, "{hoch:?}");
+    // Was einer in der Luft fallen laesst, liegt auf dem Boden, ueber einem Abgrund bleibt es haengen.
+    let mut s = spiel("enemy g
+  fly
+  drops o
+item o", ".g......g.
+..........
+..........
+....@.....
+######....");
+    s.toeten(0);
+    s.toeten(1);
+    assert_eq!([s.w.dinge[2].y + s.w.dinge[2].h, s.w.dinge[3].y + s.w.dinge[3].h], [64, 16]);
     // von der Seite, und weg vom Gegner
     let mut s = spiel("hero\n  health 3\nenemy g\n  damage 2", "......\n.@.g..\n######");
     still(&mut s, 10);

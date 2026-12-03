@@ -102,12 +102,17 @@ impl Spiel {
         if !self.jemand_in((d.x0, d.y0, d.w, d.h), Some(i)) { self.heim(i); }
     }
 
-    /// Hinterlaesst, was unter `drops` steht.
+    /// Hinterlaesst, was unter `drops` steht; von einem Gegner liegt es am Boden.
     fn lassen(&mut self, i: usize) {
         let d = &self.w.dinge[i];
         let Some(b) = self.k.bauten[d.bau].laesst else { return };
         let (w, h) = self.k.bauten[b].gross;
-        self.dazu(b, (d.x + d.w / 2 - w / 2, d.y + d.h - h, w, h));
+        let (x, mut y) = (d.x + d.w / 2 - w / 2, d.y + d.h - h);
+        if d.sorte == Sorte::Gegner {
+            let liegt = |n: &i32| self.w.fest(x, y + n + 1, w, h) || self.w.steg_auf(x, w, y + n + h);
+            y += (0..20 * self.w.t).find(liegt).unwrap_or(0);
+        }
+        self.dazu(b, (x, y, w, h));
     }
 
     // ------------------------------------------------------------------ Schritt

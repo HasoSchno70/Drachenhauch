@@ -1,9 +1,9 @@
 # Laternenwald
 
-Ein kleines Jump-and-Run in zwei Leveln: Eine Laternenwärterin zündet im
-Nachtwald die Laternen an, sammelt Lichter und fährt auf Flößen und
-Blättern. Bewegung, Schrägen, Plattformen, Leiter und Wasser rechnet das
-eigene Modul `hop`
+Ein kleines Jump-and-Run in drei Leveln: Eine Laternenwärterin zündet im
+Nachtwald die Laternen an, sammelt Lichter und weicht Igeln, Fröschen und
+Nachtfaltern aus. In der Windmühle wohnt eine Kröte, die den Schlüssel hat.
+Bewegung, Plattformen, Gegner und Türen rechnet das eigene Modul `hop`
 ([rust/module/hop](../../rust/module/hop/README.md)).
 
 ```
@@ -19,13 +19,15 @@ dhrt run main.dh
 * **Pfeile oder A/D:** laufen; hoch und runter auf der Leiter und im Wasser.
 * **Leertaste oder W:** springen. Wer gedrückt hält, springt höher.
 * **Runter + Leertaste:** durch ein Brett nach unten.
+* **X oder K:** die Laterne schwenken, gegen Gegner und Kisten. Auf die
+  meisten kann man auch springen, auf Igel und Disteln nicht.
 * **R:** zurück zur letzten Laterne.
-* **Gamepad:** Kreuz oder Stick, A springt.
+* **Gamepad:** Kreuz oder Stick, A springt, X schwenkt.
 
-Figur, Dinge und Level stehen in `wald.hop`. Ein Level ist ein Bild aus
+Figur, Gegner und Level stehen in `wald.hop`. Ein Level ist ein Bild aus
 Zeichen: `#` Erde, `/` und `\` Schrägen, `=` Bretter, `o` ein Licht. Zum
 Ausprobieren reicht es, dort Zahlen oder Zeichen zu ändern.
 
 `main.dh` liest die Tasten, zeichnet und entscheidet, was ein Ereignis
-bedeutet: Der Pilz stößt die Figur mit `HOP_PUSH` nach oben, die Feder gibt
-ihr mit `HOP_SET` einen zweiten Sprung in der Luft.
+bedeutet: Die Feder gibt der Figur mit `HOP_SET` einen zweiten Sprung in der
+Luft, ein besiegter Gegner zerstäubt in Funken.

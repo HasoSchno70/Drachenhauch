@@ -1,12 +1,12 @@
 # hop -- platform games for Drachenhauch / Jump-and-Run-Spiele für Drachenhauch
 
 A module of its own (native library), not part of the runtime: slopes,
-one-way floors, moving platforms, ladders, water and a hero with a forgiving
-jump. Hero and levels are in a small text file, maps can come from Tiled. The
+one-way floors, moving platforms, ladders, water, a hero with a forgiving
+jump, enemies, doors and switches. Hero, enemies and levels are in a small text file, maps can come from Tiled. The
 module moves everything and reports events, the program does the drawing.
 Ein eigenes Modul (Bibliothek), nicht Teil der Laufzeit: Schrägen, Flächen
-zum Durchspringen, fahrende Plattformen, Leitern, Wasser und eine Figur mit
-verzeihendem Sprung. Figur und Level stehen in einer kleinen Textdatei,
+zum Durchspringen, fahrende Plattformen, Leitern, Wasser, eine Figur mit
+verzeihendem Sprung, Gegner, Türen und Schalter. Figur, Gegner und Level stehen in einer kleinen Textdatei,
 Karten kommen auf Wunsch aus Tiled. Das Modul bewegt alles und meldet
 Ereignisse, zeichnen tut das Programm.
 
@@ -42,7 +42,10 @@ PRINT HOP_X(h); " "; HOP_STATE$(h)
 | `HOP_X`, `HOP_Y`, `HOP_STATE$`, `HOP_FACING`, `HOP_PUSH`, `HOP_SET` … | the hero / die Figur |
 | `HOP_HURT`, `HOP_HEALTH`, `HOP_RESPAWN`, `HOP_COUNT` | health, checkpoints, what was collected / Leben, Speicherpunkte, Gesammeltes |
 | `HOP_NEXT$`, `HOP_EVENT_THING`, `HOP_EVENT_X`, `HOP_EVENT_Y` | what happened / was geschah |
-| `HOP_THINGS`, `HOP_THING_KIND$`, `HOP_THING_X`, `HOP_THING_GET` … | items, marks, platforms / Gegenstände, Marken, Plattformen |
+| `HOP_THINGS`, `HOP_THING_KIND$`, `HOP_THING_X`, `HOP_THING_GET` … | items, enemies, doors, platforms / Gegenstände, Gegner, Türen, Plattformen |
+| `HOP_THING_ADD`, `HOP_THING_SET`, `HOP_THING_SET_INPUT` … | add, change and steer them / hinzufügen, ändern, lenken |
+| `HOP_ATTACK`, `HOP_THING_HURT`, `HOP_THING_PUSH` | fighting / kämpfen |
+| `HOP_SAVE$`, `HOP_RESTORE` | saved games / Spielstand |
 
 Manual / Handbuch: [docs/modul-hop.md](../../../docs/modul-hop.md),
 [docs/en/modul-hop.md](../../../docs/en/modul-hop.md). Example /
@@ -51,5 +54,6 @@ Beispiel: [examples/laternenwald](../../../examples/laternenwald/LIESMICH.md).
 Built by `.github/workflows/release.yml` (job `modul_hop`) for Windows,
 Linux x86_64/aarch64 and macOS. Source: `src/lib.rs` (the commands),
 `src/welt.rs` (tiles and platforms), `src/figur.rs` (the hero),
-`src/spiel.rs` (steps and events), `src/sprache.rs` and `src/tiled.rs`
+`src/leben.rs` (enemies, shots, doors, blocks), `src/spiel.rs` (steps and
+events), `src/stand.rs` (saved games), `src/sprache.rs` and `src/tiled.rs`
 (reading levels) -- `cargo test`. Only other crate: `serde_json`, for Tiled.

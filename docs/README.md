@@ -115,7 +115,7 @@ entworfen, empfohlen; entschieden ist nichts davon.
 - **[Navigation in freien Welten: das Modul nav](modul-nav.md)** — Navigationsnetz aus Wänden, Tischen und Türen, der kürzeste Weg um Ecken, Sichtlinien, Figuren, die einander ausweichen (ein eigenes Modul)
 - **[Licht und Schatten in 2D: das Modul glow](modul-glow.md)** — Lampen, Taschenlampen und Wände, die weiche Schatten werfen, eine Lichtkarte für die Szene, die Helligkeit an jedem Punkt für Schleichspiele (ein eigenes Modul)
 - **[Gegenstände: das Modul items](modul-items.md)** — Inventar mit Plätzen und Gewicht, Ausrüstung, Beutetafeln und Rezepte aus einer Textdatei, Stand als Text (ein eigenes Modul)
-- **[Jump-and-Run-Spiele: das Modul hop](modul-hop.md)** — Schrägen, Durchspringen, fahrende Plattformen, Leitern, Wasser und eine Figur mit verzeihendem Sprung, Level aus einer Textdatei oder Tiled (ein eigenes Modul)
+- **[Jump-and-Run-Spiele: das Modul hop](modul-hop.md)** — Schrägen, Durchspringen, fahrende Plattformen, Leitern, Wasser, Gegner, Türen und eine Figur mit verzeihendem Sprung, Level aus einer Textdatei oder Tiled (ein eigenes Modul)
 - **[Spielfelder: das Modul grid](modul-grid.md)** — Hexfelder, Quadrate und Dreiecke: Koordinaten, Pixel, Linie, Ring, Wegsuche mit Kosten, Reichweite, Sichtfeld (ein eigenes Modul)
 - **[Die Werkzeuge um die Sprache](werkzeuge.md)** — `dhrt --version`, `dhrt test` (Prüfprogramme laufen lassen), `dhrt fmt` (einheitlich schreiben), `dhrt --check`, `dhrt doku referenz` (Referenz aus dem Quelltext)
 - **[IDE](ide.md)** — die Entwicklungsumgebung, geschrieben in Drachenhauch: Reiter, Projektbaum, Debugger, Profil, Suche im Projekt, Umbauten

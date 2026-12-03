@@ -1,7 +1,7 @@
 # Entwurf: das Modul hop (Jump-and-Run-Spiele)
 
-Stand 2026-12-03. Stufe 1 ist gebaut als eigenes Modul (`rust/module/hop`,
-[Handbuch](../modul-hop.md)), Stufe 2 und 3 nicht. Was beim Bau anders wurde,
+Stand 2026-12-03. Stufe 1 und 2 sind gebaut als eigenes Modul (`rust/module/hop`,
+[Handbuch](../modul-hop.md)), Stufe 3 nicht. Was beim Bau anders wurde,
 steht unter „Beim Bau“.
 
 ## Wozu
@@ -41,9 +41,9 @@ hero
 
 enemy schnecke
     size 14 12
-    walk 30
-    turns edge
-    stomp dies
+    speed 30
+    walk
+    edge
 
 item licht
     size 8 8
@@ -204,9 +204,9 @@ Alles Bewegliche außer der Figur ist ein **Ding** mit einer Nummer:
 Gegner, Gegenstände, Plattformen, Sprungfedern, Schalter, Türen,
 Speicherpunkte, Schüsse, Auslöser.
 
-Gegner haben einfache Verhalten, die man kombiniert: `walk`, `turns edge`
-(dreht an der Kante um), `hops`, `flies` (hin und her oder auf einer Welle),
-`shoots`, `chases`. Wer mehr will, schreibt `mode free` und steuert den
+Gegner haben einfache Verhalten, die man kombiniert: `walk`, `edge` (dreht an
+der Kante um), `hop`, `fly` (hin und her oder auf einer Welle), `shoot`,
+`chase`. Wer mehr will, schreibt `free` und steuert den
 Gegner selbst mit `HOP_THING_SET_INPUT`: Er läuft dann mit derselben Physik
 wie die Figur, gelenkt vom Programm oder vom Modul `behavior`. So entsteht
 ein Endgegner.
@@ -234,7 +234,7 @@ bei `story`. Vorgesehen sind: `jump`, `land`, `item`, `stomp`, `hurt`,
 | Kamera | `HOP_CAMERA_SET`, `HOP_CAMERA_X`, `HOP_CAMERA_Y` | 3 |
 | Wiederholung | `HOP_REPLAY$`, `HOP_GHOST_ADD`, `HOP_GHOST_X`, `HOP_GHOST_Y`, `HOP_GHOST_STATE$` | 3 |
 
-Das sind 62 Befehle, 43 davon in Stufe 1. Die erste Schätzung lag bei 90 bis 110. Weniger sind es,
+Das sind 62 Befehle, 54 davon in Stufe 1 und 2. Die erste Schätzung lag bei 90 bis 110. Weniger sind es,
 weil Eigenschaften von Figur und Gegnern in der Datei stehen und nicht je
 einen eigenen Befehl brauchen.
 
@@ -278,7 +278,7 @@ bleibt, wo er ist.
 * **Dialoge, Inventar, Licht:** dafür gibt es `story`, `items` und `glow`.
 * **Ein Leveleditor:** Zeichenkarte, Tiled und der Kachel-Editor
   (`examples/187_tilemap_editor.dh`) reichen.
-* **Zwei Figuren zugleich:** später möglich, die Dinge mit `mode free`
+* **Zwei Figuren zugleich:** später möglich, die Gegner mit `free`
   können schon fast alles, was dafür nötig ist.
 
 ## Beim Bau
@@ -300,5 +300,17 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   durch beide Level und holt jedes Licht. Er fand beim Bauen der Karten, was
   zu hoch lag.
 
-Ob sich das Laufen gut anfühlt, entscheidet das Ausprobieren; danach beginnt
-Stufe 2.
+**In Stufe 2** (2026-12-03):
+
+* **Ein Gegner ist eine zweite Figur.** Er benutzt ihren Körper samt allen
+  Werten, das Verhalten drückt nur ihre Tasten. Schrägen, Plattformen und
+  Wasser kosteten darum keine Zeile extra.
+* **Federn, Wind und Schalter sind Marken** und keine eigenen Arten: eine
+  Marke ist schon eine Stelle, die auf die Figur reagiert.
+* **Jeder Tritt zählt.** Die Schonzeit nach einem Treffer gilt nicht für einen
+  Sprung auf den Kopf, sonst prallt man wirkungslos ab.
+* **Der Spielstand hält fest, was geschafft ist, nicht den Augenblick.** Dinge
+  stehen darin mit Name und Ort statt mit ihrer Nummer. So passt ein alter
+  Stand noch, wenn die Karte sich ändert.
+* **Nachtfalter löschen keine Laternen.** Ein Speicherpunkt, der wieder
+  ausgeht, wäre nur ärgerlich.
