@@ -86,12 +86,15 @@ pub struct Kopf {
 }
 
 /// Eine Triole (allgemein: N-tole): `ist` Noten in der Zeit von `soll`;
-/// `gruppe` hält zusammen, was eine Klammer bekommt.
+/// `gruppe` hält zusammen, was eine Klammer bekommt. Ein Tremolo zwischen
+/// zwei Noten ist auch eine: beide stehen mit der ganzen Dauer da und klingen
+/// zusammen so lang (2:1), `tremolo` sind die Striche dazwischen (sonst 0).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tuole {
     pub ist: i64,
     pub soll: i64,
     pub gruppe: u32,
+    pub tremolo: u8,
 }
 
 /// Artikulation und Verzierungen als Bits eines `u32`.
@@ -392,8 +395,8 @@ pub struct Stueck {
     staerke: Option<u8>,
     /// Ein Akkord, dessen `>` noch aussteht.
     akkord: Option<Vec<Kopf>>,
-    /// Eine offene Triole: ist, soll, Gruppe, Beginn.
-    tuole: Option<(i64, i64, u32, i64)>,
+    /// Eine offene Triole und wo sie beginnt.
+    tuole: Option<(Tuole, i64)>,
     pub gruppen: u32,
     /// Je Stimme: ein Legatobogen ist offen.
     legato: Vec<u8>,
@@ -897,11 +900,11 @@ impl Stueck {
         };
         let d = z.dauer;
         let (dauer, tuole) = match self.tuole {
-            Some((ist, soll, gruppe, _)) => {
-                if (d * soll) % ist != 0 {
-                    return Err(format!("'{}': diese Dauer geht in einer {}:{}-Gruppe nicht auf", w, ist, soll));
+            Some((t, _)) => {
+                if (d * t.soll) % t.ist != 0 {
+                    return Err(format!("'{}': diese Dauer geht in einer {}:{}-Gruppe nicht auf", w, t.ist, t.soll));
                 }
-                (d * soll / ist, Some(Tuole { ist, soll, gruppe }))
+                (d * t.soll / t.ist, Some(t))
             }
             None => (d, None),
         };
@@ -965,11 +968,20 @@ impl Stueck {
         Ok(())
     }
 
-    /// Eine Triole öffnen (`{3`, `{5:4`).
+    /// Eine Triole öffnen (`{3`, `{5:4`) oder ein Tremolo zwischen zwei Noten
+    /// (`{trem3`).
     fn tuole_auf(&mut self, w: &str) -> Ergebnis<()> {
         if self.tuole.is_some() { return Err(format!("'{}': Triolen ineinander kann das Modul nicht", w)); }
         let fehler = || format!("'{}' -- erwartet etwa {{3 oder {{5:4", w);
         let innen = &w[1..];
+        let start = self.laenge_von(self.stimme);
+        if let Some(n) = innen.strip_prefix("trem") {
+            let tremolo = n.parse::<u8>().ok().filter(|n| (1..=3).contains(n))
+                .ok_or_else(|| format!("'{}' -- ein Tremolo zwischen zwei Noten hat einen bis drei Striche: {{trem3 c4/2 e }}", w))?;
+            self.gruppen += 1;
+            self.tuole = Some((Tuole { ist: 2, soll: 1, gruppe: self.gruppen, tremolo }, start));
+            return Ok(());
+        }
         let (ist, soll) = match innen.split_once(':') {
             Some((a, b)) => (a.parse::<i64>().map_err(|_| fehler())?, b.parse::<i64>().map_err(|_| fehler())?),
             None => {
@@ -983,15 +995,20 @@ impl Stueck {
             return Err(format!("'{}': {} in der Zeit von {} geht nicht", w, ist, soll));
         }
         self.gruppen += 1;
-        let start = self.laenge_von(self.stimme);
-        self.tuole = Some((ist, soll, self.gruppen, start));
+        self.tuole = Some((Tuole { ist, soll, gruppe: self.gruppen, tremolo: 0 }, start));
         Ok(())
     }
 
     /// Eine Triole schließen: sie muss in einem Takt liegen.
     fn tuole_zu(&mut self) -> Ergebnis<()> {
-        let Some((ist, soll, _, start)) = self.tuole.take() else { return Err("'}' ohne '{' davor".into()) };
+        let Some((Tuole { ist, soll, tremolo, gruppe }, start)) = self.tuole.take() else { return Err("'}' ohne '{' davor".into()) };
         let ende = self.laenge_von(self.stimme);
+        if tremolo > 0 {
+            let e: Vec<&Element> = self.stimmen[self.stimme].iter().filter(|e| e.tuole.is_some_and(|t| t.gruppe == gruppe)).collect();
+            if e.len() != 2 || e.iter().any(|x| x.koepfe.is_empty() || x.dauer != e[0].dauer || x.kreuz != e[0].kreuz) {
+                return Err("ein Tremolo '{trem' hat zwei gleich lange Noten oder Akkorde in einem System".into());
+            }
+        }
         if ende == start { return Err("eine leere Triole '{}'".into()); }
         let t = self.takt_an(start);
         if ende > t.ende() {
@@ -1820,7 +1837,7 @@ impl Stueck {
             }
             if let Some(tu) = e.tuole {
                 if i == 0 || gruppe(&elemente[i - 1]) != Some(tu.gruppe) {
-                    zeile.push_str(&format!(" {{{}:{}", tu.ist, tu.soll));
+                    zeile.push_str(&if tu.tremolo > 0 { format!(" {{trem{}", tu.tremolo) } else { format!(" {{{}:{}", tu.ist, tu.soll) });
                 }
             }
             if !e.vorschlaege.is_empty() {
@@ -2017,6 +2034,22 @@ impl Stueck {
                 let dauer = e.dauer - vor;
                 let mut neu_gebunden = Vec::new();
                 let laut = staerke.saturating_add(laut).min(127);
+                // Ein Tremolo zwischen zwei Noten spielt die erste für beide.
+                if let Some(tu) = e.tuole.filter(|t| t.tremolo > 0) {
+                    let gleich = |x: &&Element| x.tuole.is_some_and(|t| t.gruppe == tu.gruppe);
+                    if let Some(n) = stimme.get(ei + 1).filter(gleich) {
+                        let gesamt = dauer + n.dauer;
+                        let schlag = PPQ.min(zerlegen(e.geschrieben())[0].0) >> tu.tremolo;
+                        let mal = (gesamt / schlag).clamp(2, (gesamt / 8).max(2));
+                        for j in 0..mal {
+                            let (a, b) = (gesamt * j / mal, gesamt * (j + 1) / mal);
+                            for k in &(if j % 2 == 0 { e } else { n }).koepfe { roh.push((pos + vor + a, b - a, k.ton.midi(), laut, v)); }
+                        }
+                    }
+                    gebunden.clear();
+                    pos += e.dauer;
+                    continue;
+                }
                 // Ein Arpeggio: je Ton eine Vierundsechzigstel später, zusammen
                 // höchstens ein Viertel der Note.
                 let schritt = if e.artikel & ARPEGGIO != 0 { (PPQ / 16).min(dauer / 4 / e.koepfe.len().max(1) as i64) } else { 0 };
@@ -2586,7 +2619,7 @@ mod tests {
         assert_eq!(e.len(), 12);
         assert_eq!(e[0].dauer, PPQ / 3);
         assert_eq!(e[0].geschrieben(), PPQ / 2);
-        assert_eq!(e[0].tuole, Some(Tuole { ist: 3, soll: 2, gruppe: 1 }));
+        assert_eq!(e[0].tuole, Some(Tuole { ist: 3, soll: 2, gruppe: 1, tremolo: 0 }));
         assert_eq!(e[3].dauer, PPQ / 5);
         assert_eq!(e[3].tuole.unwrap().gruppe, 2);
         assert_eq!(e[8].dauer, 2 * PPQ / 3);
@@ -3184,5 +3217,24 @@ mod tests {
         s.stimmen[0] = vec![Element::neu(s.stimmen[0][0].koepfe.clone(), 5 * PPQ)];
         s.stimmen[0][0].artikel = TREMOLO[1] | GLISSANDO | AKZENT;
         assert!(s.text().contains("c4/1~->-trem2 c4/4-trem2-gliss"), "{}", s.text());
+    }
+
+    #[test]
+    fn tremolo_zwischen_zwei_noten() {
+        let s = stueck("{trem3 c4/2 <e g> } {trem1 c5/4 a4 } r/4 |");
+        // beide stehen als Halbe da und klingen zusammen eine Halbe
+        assert_eq!((s.stimmen[0][0].geschrieben(), s.laenge()), (2 * PPQ, 4 * PPQ));
+        assert!(s.text().contains("{trem3 c4/2 <e4 g4>/2 } {trem1 c5/4 a4/4 }"), "{}", s.text());
+        assert_eq!(stueck(&s.text()).text(), s.text());
+        // abwechselnd, dreimal gestrichen Zweiunddreißigstel: 8 mal c, 8 mal <e g>
+        let e = s.ereignisse();
+        let toene: Vec<i32> = e.iter().take(6).map(|e| e[2] as i32).collect();
+        assert_eq!(toene, vec![60, 64, 67, 60, 64, 67]);
+        assert_eq!((e.iter().filter(|e| e[2] == 60.0).count(), e[1][0], e[0][1]), (8, 0.125, 0.125));
+        assert_eq!(e.iter().filter(|e| e[0] >= 2.0).map(|e| (e[0], e[2] as i32)).collect::<Vec<_>>(), vec![(2.0, 72), (2.5, 69)]);
+        for (t, f) in [("{trem4 c d }", "ein bis drei"), ("{trem3 c/2 }", "zwei gleich lange"), ("{trem3 c/2 r }", "zwei gleich lange"), ("{trem3 c/2 d/4 }", "zwei gleich lange")] {
+            let m = Stueck::neu().lesen(t).unwrap_err();
+            assert!(m.contains(f) || m.contains("einen bis drei"), "{}", m);
+        }
     }
 }

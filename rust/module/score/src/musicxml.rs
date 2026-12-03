@@ -447,7 +447,8 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
                             if neu { offen[v] = Some((ist, soll, st.neue_gruppe(), 0, geschrieben, start)); }
                             let (a, b, g, summe, erster, markiert) = offen[v].unwrap();
                             let summe = summe + geschrieben;
-                            if let Some(e) = st.stimmen[v].last_mut() { e.tuole = Some(Tuole { ist: a, soll: b, gruppe: g }); }
+                            let tremolo = if (a, b) == (2, 1) { tremolo_paar(el) } else { 0 };
+                            if let Some(e) = st.stimmen[v].last_mut() { e.tuole = Some(Tuole { ist: a, soll: b, gruppe: g, tremolo }); }
                             let voll = tuplets.is_empty() && summe >= a * erster;
                             offen[v] = if stop || voll { None } else { Some((a, b, g, summe, erster, markiert)) };
                         }
@@ -628,6 +629,13 @@ const ZEICHEN: [(u32, &str, &str); 14] = [(STACCATO, "articulations", "staccato"
     (MARCATO, "articulations", "strong-accent"), (KEIL, "articulations", "staccatissimo"), (ATEM, "articulations", "breath-mark"),
     (ZAESUR, "articulations", "caesura"), (TRILLER, "ornaments", "trill-mark"), (MORDENT, "ornaments", "mordent"), (PRALLER, "ornaments", "inverted-mordent"),
     (DOPPELSCHLAG, "ornaments", "turn"), (DOPPELSCHLAG_UM, "ornaments", "inverted-turn"), (ABSTRICH, "technical", "down-bow"), (AUFSTRICH, "technical", "up-bow")];
+
+/// Die Striche eines Tremolos zwischen zwei Noten (0: keins).
+fn tremolo_paar(el: &Knoten) -> u8 {
+    let mut t = Vec::new();
+    el.suche("tremolo", &mut t);
+    t.iter().find(|t| matches!(t.attr("type"), Some("start" | "stop"))).and_then(|t| t.text.trim().parse::<u8>().ok()).map(|n| n.clamp(1, 3)).unwrap_or(0)
+}
 
 fn notationen_lesen(st: &mut Stueck, el: &Knoten, v: usize, legato: &mut [Vec<String>], trommeln: &Trommeln) {
     let Some(e) = st.stimmen[v].last_mut() else { return };
@@ -1091,17 +1099,18 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, teil: usize, stimme: usize, sy
             name, staff, zahl((v as f64 * 100.0 / 90.0 * 100.0).round() / 100.0)));
     }
     let punkte = "        <dot/>\n".repeat(t.punkte as usize);
-    let gruppe = |t: Option<&satz::Teil>| t.and_then(|t| t.tuole).map(|g| g.gruppe);
+    let gruppe_von = |t: Option<&satz::Teil>| t.and_then(|t| t.tuole).map(|g| g.gruppe);
     let tuole = t.tuole.map(|tu| {
-        let anfang = gruppe(vorher) != Some(tu.gruppe);
-        let ende = gruppe(nachher) != Some(tu.gruppe);
+        let anfang = gruppe_von(vorher) != Some(tu.gruppe);
+        let ende = gruppe_von(nachher) != Some(tu.gruppe);
         (format!("        <time-modification>\n          <actual-notes>{}</actual-notes>\n          <normal-notes>{}</normal-notes>\n        </time-modification>\n", tu.ist, tu.soll),
          anfang, ende)
     });
     let zeitmod = tuole.as_ref().map(|t| t.0.as_str()).unwrap_or("");
     // Was einmal je Teil unter <notations> steht (am ersten Kopf).
     let mut einmal = String::new();
-    if let Some((_, anfang, ende)) = &tuole {
+    let tremolo = t.tuole.map(|t| t.tremolo).unwrap_or(0);
+    if let Some((_, anfang, ende)) = tuole.as_ref().filter(|_| tremolo == 0) {
         if *anfang { einmal.push_str("          <tuplet type=\"start\" bracket=\"yes\"/>\n"); }
         if *ende { einmal.push_str("          <tuplet type=\"stop\"/>\n"); }
     }
@@ -1117,6 +1126,10 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, teil: usize, stimme: usize, sy
         let mut drin: String = ZEICHEN.iter().filter(|(b, g, _)| t.artikel & b != 0 && *g == gruppe).map(|(_, _, n)| format!("            <{}/>\n", n)).collect();
         if gruppe == "ornaments" {
             if let Some(n) = TREMOLO.iter().position(|b| t.artikel & b != 0) { drin.push_str(&format!("            <tremolo type=\"single\">{}</tremolo>\n", n + 1)); }
+            if tremolo > 0 {
+                let art = if gruppe_von(vorher) == gruppe_von(Some(t)) { "stop" } else { "start" };
+                drin.push_str(&format!("            <tremolo type=\"{}\">{}</tremolo>\n", art, tremolo));
+            }
         }
         if !drin.is_empty() { einmal.push_str(&format!("          <{0}>\n{1}          </{0}>\n", gruppe, drin)); }
     }
@@ -1933,5 +1946,14 @@ mod tests {
         // Das Wort „start" eines Tremolos zwischen zwei Noten ist keins an der Note.
         let z = lesen(&x.replace("type=\"single\">3", "type=\"start\">3"), 0).unwrap();
         assert_eq!(z.stimmen[0].last().unwrap().artikel, 0);
+    }
+
+    #[test]
+    fn tremolo_zwischen_zwei_noten_ueber_musicxml() {
+        let s = stueck("{trem3 c4/2 <e g> } {3 c4/4 d e } |");
+        let x = schreiben(&s);
+        assert!(x.contains("<tremolo type=\"start\">3</tremolo>") && x.contains("<tremolo type=\"stop\">3</tremolo>"), "{}", x);
+        assert_eq!(x.matches("<tuplet type=\"start\"").count(), 1);
+        assert_eq!(lesen(&x, 0).unwrap().text(), s.text());
     }
 }

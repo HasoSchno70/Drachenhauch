@@ -568,8 +568,11 @@ fn balken_gruppen(st: &Stueck, teile: &mut [Teil]) -> Vec<Vec<usize>> {
         let mut jetzt: Vec<usize> = Vec::new();
         let mut eigene: Vec<Vec<usize>> = Vec::new();
         for &i in &folge {
-            let kandidat = !teile[i].pause() && teile[i].sichtbar() && teile[i].balken() >= 1;
-            let passt = kandidat && jetzt.last().is_some_and(|&l| schlag(l, teile) == schlag(i, teile)
+            // Die Hälse eines Tremolos zwischen zwei Noten gehören zusammen,
+            // auch wenn keine Balken an ihnen sind.
+            let tremolo = teile[i].tuole.is_some_and(|t| t.tremolo > 0) && teile[i].hat_hals();
+            let kandidat = !teile[i].pause() && teile[i].sichtbar() && (teile[i].balken() >= 1 || tremolo);
+            let passt = kandidat && jetzt.last().is_some_and(|&l| (tremolo || schlag(l, teile) == schlag(i, teile))
                 && teile[l].tuole.map(|t| t.gruppe) == teile[i].tuole.map(|t| t.gruppe));
             if !passt {
                 if jetzt.len() >= 2 { eigene.push(std::mem::take(&mut jetzt)); }
@@ -625,6 +628,12 @@ fn balken_gruppen(st: &Stueck, teile: &mut [Teil]) -> Vec<Vec<usize>> {
     }
     for t in teile.iter_mut() { versetzen(t); }
     gruppen
+}
+
+/// Die zweite Note eines Tremolos, dessen erste `i` ist.
+fn tremolo_partner(teile: &[Teil], i: usize) -> Option<usize> {
+    let tu = teile[i].tuole.filter(|t| t.tremolo > 0)?;
+    teile[i].naechster.filter(|&n| teile[n].tuole.is_some_and(|t| t.gruppe == tu.gruppe))
 }
 
 /// Sekunden im Akkord: von der Seite des Kopfs her (Hals oben: von unten)
@@ -973,7 +982,7 @@ fn platz_machen(t: &mut Takt, j: usize, bis: Option<usize>, w: f64) {
 fn mindestbreite(t: &Teil) -> f64 {
     if t.pause() { return t.pausen_glyphe().0.b() + 0.5 * t.punkte as f64 + 0.3; }
     let rechts = if t.hals_oben && t.koepfe.iter().any(|k| k.versetzt) { 2.0 * t.kopf().b() - HALS } else { t.kopf().b() };
-    t.verschub + rechts + 0.5 * t.punkte as f64 + if t.artikel & GLISSANDO != 0 { 1.8 } else { 0.3 }
+    t.verschub + rechts + 0.5 * t.punkte as f64 + if t.artikel & GLISSANDO != 0 { 1.8 } else if t.tuole.is_some_and(|t| t.tremolo > 0) { 2.6 } else { 0.3 }
 }
 
 /// Zwei Stimmen eines Systems in einer Spalte, die sich zu nahe kommen
@@ -1372,7 +1381,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         let mehr = teile[g[0]].mehr;
         let xs: Vec<f64> = g.iter().map(|&i| teile[i].hals_x()).collect();
         let ys: Vec<f64> = g.iter().map(|&i| teile[i].y_nah()).collect();
-        let stufen = g.iter().map(|&i| teile[i].balken()).max().unwrap();
+        let stufen = g.iter().map(|&i| teile[i].balken() + teile[i].tuole.map(|t| t.tremolo as i32).unwrap_or(0)).max().unwrap();
         let l = HALS_LAENGE + 0.5 * (stufen - 1) as f64;
         let n = xs.len();
         let dxs = xs[n - 1] - xs[0];
@@ -1402,7 +1411,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
     // Triolen: je (Stimme, Gruppe) die sichtbaren Teile.
     let mut tuolen: Vec<(Tuole, Vec<usize>)> = Vec::new();
     for (k, t) in teile.iter().enumerate() {
-        let Some(tu) = t.tuole else { continue };
+        let Some(tu) = t.tuole.filter(|t| t.tremolo == 0) else { continue };
         if !t.sichtbar() { continue; }
         match tuolen.iter_mut().find(|(g, v)| g.gruppe == tu.gruppe && teile[v[0]].stimme == t.stimme) {
             Some((_, v)) => v.push(k),
@@ -1536,6 +1545,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             for &k in &im_system {
                 let t = &teile[k];
                 tremolo_zeichnen(&mut a, t);
+                if let Some(n) = tremolo_partner(&teile, k) { tremolo_paar_zeichnen(&mut a, t, &teile[n]); }
                 if t.artikel & GLISSANDO == 0 { continue; }
                 let Some(n) = t.naechster.map(|n| &teile[n]) else { continue };
                 if n.zeile != z {
@@ -2247,6 +2257,26 @@ fn tremolo_zeichnen(a: &mut Ausgabe, t: &Teil) {
     }
 }
 
+/// Die Striche eines Tremolos zwischen zwei Noten: wie Balken, aber frei
+/// zwischen den Hälsen, ohne Hälse (Ganze) zwischen den Köpfen.
+fn tremolo_paar_zeichnen(a: &mut Ausgabe, t: &Teil, n: &Teil) {
+    let striche = t.tuole.map(|t| t.tremolo).unwrap_or(0) as f64;
+    let s = if t.hals_oben { 1.0 } else { -1.0 };
+    let (x1, x2, y1, y2) = if t.hat_hals() {
+        let ab = s * BALKEN_ABSTAND * t.balken() as f64;
+        (t.hals_x() + 0.4, n.hals_x() - 0.4, t.hals_ende + ab, n.hals_ende + ab)
+    } else {
+        let m = |t: &Teil| (y_von(t.p_oben()) + y_von(t.p_unten())) / 2.0 - s * BALKEN_ABSTAND * (striche - 1.0) / 2.0;
+        (t.rechts() + 0.4, n.x - n.vor() - 0.4, m(t), m(n))
+    };
+    // zwischen Köpfen flach, damit die Striche nicht ineinander laufen
+    let (mitte, hub) = ((y1 + y2) / 2.0, if t.hat_hals() { (y2 - y1) / 2.0 } else { ((y2 - y1) / 2.0).clamp(-0.25, 0.25) });
+    for k in 0..striche as usize {
+        let y = mitte + s * (BALKEN_ABSTAND * k as f64 + if t.hat_hals() { BALKEN / 2.0 } else { 0.0 });
+        a.viereck((x1, y - hub - BALKEN / 2.0), (x2, y + hub - BALKEN / 2.0), (x2, y + hub + BALKEN / 2.0), (x1, y - hub + BALKEN / 2.0));
+    }
+}
+
 /// Glissando von `t` zu `n`: je Kopf eine Linie; `dy` verschiebt in die Lage
 /// der Systeme.
 fn gliss_zeichnen(a: &mut Ausgabe, t: &Teil, n: &Teil, dy: &dyn Fn(&Teil) -> f64) {
@@ -2497,8 +2527,7 @@ fn balken_zeichnen(a: &mut Ausgabe, teile: &[Teil], g: &[usize], (x0, c, k): (f6
     let xs: Vec<f64> = g.iter().map(|&i| teile[i].hals_x()).collect();
     let stufen: Vec<i32> = g.iter().map(|&i| teile[i].balken()).collect();
     let n = g.len();
-    band(a, xs[0] - HALS / 2.0, xs[n - 1] + HALS / 2.0, 1);
-    for stufe in 2..=*stufen.iter().max().unwrap() {
+    for stufe in 1..=*stufen.iter().max().unwrap() {
         let mut j = 0;
         while j < n {
             if stufen[j] < stufe { j += 1; continue; }
@@ -3568,5 +3597,23 @@ mod tests {
         // Der Keil zeigt auf den Kopf: über ihm ist die Spitze unten.
         let k = d("f5/4-wedge r/2. |")[0];
         assert!(k[5] > k[1] && k[1] == k[3], "{:?}", k);
+    }
+
+    #[test]
+    fn tremolo_zwischen_zwei_noten_im_satz() {
+        let t = gesetzt("{trem3 c4/2 b5 } {trem2 c5/8 a4 } r/4. |");
+        // die Hälse gehören zusammen, auch ohne Balken, in einer Richtung
+        assert!(t[0].gruppe.is_some() && t[0].gruppe == t[1].gruppe && t[0].gruppe != t[2].gruppe);
+        assert_eq!(t[0].hals_oben, t[1].hals_oben);
+        // drei freie Striche, keiner berührt einen Hals; keine Klammer mit Zahl
+        let z = setzen(&stueck("{trem3 c4/2 e } r/2 |"), 40.0);
+        assert_eq!(z.dreiecke.len(), 2 * 3);
+        assert!(!z.glyphen.iter().any(|g| g[0] as u32 == '2' as u32));
+        let haelse: Vec<f64> = z.linien.iter().filter(|l| l[0] == l[2] && l[4] == HALS).map(|l| l[0]).collect();
+        assert_eq!(haelse.len(), 2);
+        assert!(z.dreiecke.iter().all(|d| [d[0], d[2], d[4]].iter().all(|&x| x > haelse[0] + 0.2 && x < haelse[1] - 0.2)));
+        // an Achteln liegen sie unter ihrem Balken, Ganze haben sie zwischen den Köpfen
+        assert_eq!(setzen(&stueck("{trem2 c5/8 a4 } r/8 r/4 r/2 |"), 40.0).dreiecke.len(), 2 * 3);
+        assert_eq!(setzen(&stueck("{trem2 c5/1 a4 } |"), 40.0).dreiecke.len(), 2 * 2);
     }
 }
