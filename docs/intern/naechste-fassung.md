@@ -13,6 +13,10 @@ Neu, ändert nichts an bestehenden Programmen (für den Abschnitt „Neu“):
   mit Plätzen und Gewicht, Ausrüstung, Beutetafeln mit festem Keim, Rezepte,
   Stand als Text ([Handbuch](../modul-items.md), Beispiel
   `examples/kramladen`). Hängt als `drachenhauch-modul-items.zip` am Release.
+* **Modul `hop`:** Jump-and-Run-Spiele -- Schrägen, Durchspringen, fahrende
+  Plattformen, Leitern, Wasser, verzeihender Sprung, Level aus einer Textdatei
+  oder Tiled ([Handbuch](../modul-hop.md), Beispiel `examples/laternenwald`).
+  Hängt als `drachenhauch-modul-hop.zip` am Release.
 * **Menü Module in der IDE:** die installierten Module mit Beschreibung,
   IMPORT einfügen, Anleitung, Modulordner öffnen; dahinter `dhrt modul liste`
   (`--json`) und `dhrt modul ordner`.

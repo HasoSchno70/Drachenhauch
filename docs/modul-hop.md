@@ -1,0 +1,261 @@
+# Jump-and-Run-Spiele: das Modul hop
+
+Laufen, springen, Schrägen hinauf, auf Plattformen mitfahren: `hop` rechnet
+die Welt eines Jump-and-Runs und meldet, was darin geschieht. Figur, Dinge
+und Level stehen in einer kleinen Textdatei, Karten kommen auf Wunsch aus
+Tiled. Zeichnen und Töne übernimmt das Programm. `hop` ist ein
+[eigenes Modul](eigene-module.md) -- eine Bibliothek, die `IMPORT "hop"`
+lädt, nicht Teil der Laufzeit.
+
+## Holen
+
+```bash
+dhrt paket suche jump
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-hop.zip --als hop
+```
+
+Das legt die Bibliothek für alle Systeme nach `pakete/hop/`. Selbst bauen:
+`cargo build --release` in [`rust/module/hop`](../rust/module/hop/README.md)
+und die Bibliothek neben das Programm legen.
+
+## Das erste Level
+
+Als `wald.hop` neben dem Programm:
+
+```text
+hero
+  jump_height 56
+
+item licht
+  size 8 8
+  gives licht
+
+level waldrand "Am Waldrand"
+  o = licht
+  map
+    ..............................
+    ..........o.o.................
+    .........=====........o.......
+    ................/##\..........
+    .@............./####\.......>.
+    ##############################
+```
+
+Das ganze Spiel dazu:
+
+```basic
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_LEVEL_START(h, "waldrand")
+SCREEN(480, 270, HOP_LEVEL_TITLE$(h), 2)
+DIM i AS INTEGER
+DIM e AS STRING
+WHILE NOT QUITREQUESTED()
+    DIM x AS INTEGER = 0
+    IF KEY_DOWN(KEY_LEFT) THEN x = -1
+    IF KEY_DOWN(KEY_RIGHT) THEN x = 1
+    HOP_SET_INPUT(h, x, 0, KEY_DOWN(KEY_SPACE))
+    HOP_STEP(h, DELTA())
+    e = HOP_NEXT$(h)
+    WHILE e <> ""
+        IF e = "dead" THEN HOP_RESPAWN(h)
+        e = HOP_NEXT$(h)
+    WEND
+    CLS(RGB(20, 24, 48))
+    ' 30 x 17 Kacheln zu 16 Pixeln
+    DIM t AS ARRAY OF INTEGER = HOP_TILES(h, 0, 0, 30, 17)
+    FOR i = 0 TO LEN(t) - 1
+        IF t[i] <> 0 THEN BOX((i MOD 30) * 16, (i \ 30) * 16, (i MOD 30) * 16 + 15, (i \ 30) * 16 + 15, RGB(80, 140, 110))
+    NEXT
+    FOR EACH i IN HOP_THINGS(h)
+        CIRCLE(HOP_THING_X(h, i), HOP_THING_Y(h, i) - 4, 4, RGB(255, 220, 130))
+    NEXT
+    BOX(HOP_X(h) - 6, HOP_Y(h) - 22, HOP_X(h) + 5, HOP_Y(h) - 1, RGB(200, 80, 80))
+    TEXT(8, 8, STR$(HOP_COUNT(h, "licht")), RGB(255, 255, 255))
+    FLIP()
+WEND
+```
+
+`HOP_X` und `HOP_Y` nennen die **Mitte der Füße**. So passt ein Bild jeder
+Größe, ohne dass man das Trefferrechteck kennt.
+
+Ein vollständiges Spiel mit zwei Leveln, Parallaxe und Tönen ist
+[`examples/laternenwald`](../examples/laternenwald/LIESMICH.md).
+
+## Die Datei
+
+Ohne Einzug steht, worum es geht, darunter eingerückt die Zeilen dazu. `//`
+beginnt einen Kommentar (nicht in einer Karte, dort ist `/` eine Schräge).
+Längen zählen Pixel, Geschwindigkeiten Pixel je Sekunde, Zeiten
+Millisekunden.
+
+| Kopf | Was es ist | Zeilen darunter |
+|---|---|---|
+| `tile 16` | Seite einer Kachel, gerade, 4 bis 256 | keine |
+| `hero` | die Figur | siehe unten |
+| `item name` | etwas zum Einsammeln | `size b h`, `gives zähler [menge]` |
+| `mark name` | eine Stelle, die meldet, wenn die Figur sie betritt | `size b h`, `checkpoint` |
+| `platform name` | eine Plattform | `size b h`, `move x y`, `time ms`, `wait ms`, `bridge` |
+| `level name "Titel"` | ein Level | `zeichen = name`, `map` |
+
+Eine Plattform fährt um `move` hin und in derselben Zeit zurück und wartet an
+beiden Enden `wait`. Mit `bridge` springt man von unten hindurch. Items,
+Marken und Plattformen tragen auch eigene Werte (`farbe = "gelb"`), die
+`HOP_THING_GET` liest.
+
+### Die Figur
+
+Alles hat eine Vorgabe; eine Figur ganz ohne Zeilen läuft und springt sofort.
+
+| Wert | Vorgabe | Bedeutung |
+|---|---|---|
+| `size b h` | 12 22 | Trefferrechteck |
+| `speed`, `run` | 150, 0 | laufen und rennen (0 = kann sie nicht) |
+| `accel`, `brake`, `air` | 1200, 1600, 0.7 | beschleunigen, bremsen, Anteil davon in der Luft |
+| `jump_height`, `jump_time` | 56, 340 | so hoch springt sie, nach so vielen ms ist sie oben |
+| `cut` | 3 | lässt man die Taste los, zieht die Schwerkraft im Steigen so viel stärker |
+| `fall`, `max_fall` | 1.4, 420 | so viel schneller fällt sie als sie steigt, höchstens |
+| `coyote`, `buffer` | 90, 110 | Gnadenfrist nach der Kante und vor der Landung |
+| `air_jumps` | 0 | Sprünge in der Luft |
+| `wall_slide`, `wall_jump` | 0, 0 | an der Wand rutschen, sich abstoßen |
+| `dash`, `dash_time` | 0, 140 | Sprint in eine Richtung, einmal je Bodenkontakt |
+| `duck` | 0 | Höhe, wenn sie sich duckt |
+| `climb`, `swim` | 80, 100 | klettern, schwimmen |
+| `belt` | 60 | Tempo der Laufbänder |
+| `health`, `safe` | 1, 1000 | Leben und sichere Zeit nach einem Treffer |
+
+Man schreibt die **Sprunghöhe** und nicht Kraft und Schwerkraft: ob sie über
+drei Kacheln kommt, steht in der Datei. `HOP_SET` ändert einen Wert im
+Spiel, etwa `air_jumps` nach einem Fund.
+
+### Die Karte
+
+`.` ist leer, `@` der Start der Figur, `#` fest, `/` und `\` Schrägen, `=`
+zum Durchspringen, `H` Leiter, `~` Wasser, `^` Stacheln, `>` Ziel. Alles
+andere bekommt im Level ein eigenes Zeichen:
+
+| Kachelart | Was sie tut |
+|---|---|
+| `slope_up_low`, `slope_up_high` | flache Schräge nach rechts hinauf, zwei Kacheln |
+| `slope_down_high`, `slope_down_low` | flache Schräge nach rechts hinunter |
+| `bridge_up`, `bridge_down` | Schräge zum Durchspringen |
+| `ice` | rutschig |
+| `belt_left`, `belt_right` | Laufband |
+
+Die Ränder links und rechts sind zu, unten fällt man
+hinaus. Ein Ding im Becken steht im Wasser.
+
+## Aus Tiled oder aus einem Feld
+
+`HOP_LEVEL_LOAD` liest eine Karte aus Tiled (JSON, Kacheln als CSV). Die
+Kachelart steht im Tileset in der Eigenschaft `kind` (`slope_up`, `ice`).
+Kennt ein Tileset nur `solid`, wie es `tile_collide` liest, geht das auch;
+ohne beides ist jede Kachel fest. Objekte werden zu Dingen: ihr Typ ist der
+Name aus der `.hop`-Datei, der Typ `start` ist der Start der Figur.
+
+`HOP_LEVEL_NEW` nimmt Zeichenreihen, zum Beispiel aus `mapgen` oder `wfc`:
+
+```basic
+HOP_LEVEL_NEW(h, ["..........", ".@..o...>.", "##########"], "waldrand")
+```
+
+## Schritte und Ereignisse
+
+`HOP_STEP` rechnet innen immer mit 1/120 Sekunde. Ein Sprung ist darum bei
+30 wie bei 144 Bildern gleich hoch, und dieselben Eingaben ergeben überall
+dasselbe Spiel. `HOP_SET_INPUT` nimmt, was **gehalten** wird; das Drücken
+erkennt das Modul selbst.
+
+Was geschah, holt `HOP_NEXT$` ab, eines nach dem anderen, bis `""` kommt:
+
+| Ereignis | Wann |
+|---|---|
+| `jump`, `land`, `dash`, `splash` | gesprungen, gelandet, Sprint, ins Wasser |
+| `item` | etwas eingesammelt (`gives` hat schon gezählt) |
+| `enter`, `checkpoint` | eine Marke betreten; beim ersten Mal auch gespeichert |
+| `hurt`, `crush`, `dead` | getroffen, von einer Plattform zerquetscht, tot |
+| `goal` | am Ziel |
+
+Das Ding dazu nennt `HOP_EVENT_THING`, den Ort `HOP_EVENT_X` und
+`HOP_EVENT_Y`. Eine Sprungfeder ist eine Marke und eine Zeile im Programm:
+
+```basic
+IF e = "enter" THEN
+    IF HOP_THING_KIND$(h, HOP_EVENT_THING(h)) = "pilz" THEN HOP_PUSH(h, HOP_VX(h), -440)
+END IF
+```
+
+`HOP_STATE$` sagt, was die Figur gerade tut. Die Wörter passen als Namen für
+`SPRITE_PLAY`.
+
+Der Hintergrund läuft langsamer mit, wenn man die Kamera malnimmt:
+
+```basic
+DRAW_IMAGE(berge, -INT(kameraX * 0.3), 0)
+```
+
+## Befehle
+
+| Befehl | Was es tut |
+|---|---|
+| `HOP_LOAD(path)` | liest eine Datei (UTF-8) |
+| `HOP_NEW(source, name = "hop")` | liest einen Text; `name` steht in Fehlern statt der Datei |
+| `HOP_FREE(hop)` | gibt alles frei |
+| `HOP_LEVELS(hop)` | die Namen der Level in der Datei |
+| `HOP_LEVEL$(hop)` | das laufende Level, `""` ohne |
+| `HOP_LEVEL_TITLE$(hop, level = "")` | der Titel eines Levels, ohne Namen der des laufenden |
+| `HOP_LEVEL_START(hop, level)` | fängt ein Level an; Werte und Zähler der Figur bleiben |
+| `HOP_LEVEL_LOAD(hop, path, layer = "")` | fängt eine Karte aus Tiled an; `layer` wählt die Kachelebene |
+| `HOP_LEVEL_NEW(hop, rows, like = "")` | fängt ein Level aus Zeichenreihen an, mit den Zeichen des Levels `like` |
+| `HOP_LEVEL_WIDTH(hop)` | Breite des Levels in Pixeln |
+| `HOP_LEVEL_HEIGHT(hop)` | Höhe des Levels in Pixeln |
+| `HOP_TILE_SIZE(hop)` | Seite einer Kachel |
+| `HOP_TILE$(hop, column, row)` | Art einer Kachel (`solid`, `slope_up` …), `""` außerhalb |
+| `HOP_SET_TILE(hop, column, row, kind, image = -1)` | setzt eine Kachel; `FALSE`, wenn dort die Figur im Weg ist |
+| `HOP_TILES(hop, column, row, columns, rows)` | die Bildnummern eines Ausschnitts, Reihe um Reihe: Zeichen der Karte oder GID aus Tiled, 0 = leer |
+| `HOP_SET_INPUT(hop, x, y, jump, run = FALSE, dash = FALSE)` | was der Spieler hält: Richtung -1 bis 1, Springen, Rennen, Sprint |
+| `HOP_STEP(hop, dt)` | rechnet die vergangenen Sekunden weiter |
+| `HOP_X(hop)` | Mitte der Füße zum Zeichnen |
+| `HOP_Y(hop)` | Höhe der Füße zum Zeichnen |
+| `HOP_VX(hop)` | Geschwindigkeit nach rechts |
+| `HOP_VY(hop)` | Geschwindigkeit nach unten |
+| `HOP_STATE$(hop)` | `idle`, `run`, `brake`, `jump`, `fall`, `duck`, `slide`, `climb`, `swim`, `dash`, `hurt` oder `dead` |
+| `HOP_FACING(hop)` | 1 = schaut nach rechts, -1 = nach links |
+| `HOP_ON_GROUND(hop)` | steht sie? |
+| `HOP_PUSH(hop, vx, vy)` | stößt sie; die Steuerung setzt kurz aus |
+| `HOP_SET_POS(hop, x, y)` | versetzt sie (Mitte der Füße); ein Fehler, wenn dort kein Platz ist |
+| `HOP_SET(hop, name, value)` | ändert einen Wert der Figur |
+| `HOP_GET(hop, name)` | ein Wert der Figur, dazu `width` und `height`, wie groß sie gerade ist |
+| `HOP_HURT(hop, amount = 1)` | verletzt sie; `FALSE`, solange sie nach einem Treffer sicher ist |
+| `HOP_HEALTH(hop)` | ihr Leben, 0 = tot |
+| `HOP_RESPAWN(hop)` | stellt sie mit vollem Leben an den Start oder den letzten Speicherpunkt |
+| `HOP_COUNT(hop, name)` | wie viel gesammelt ist |
+| `HOP_SET_COUNT(hop, name, value)` | setzt einen Zähler |
+| `HOP_NEXT$(hop)` | das nächste Ereignis, `""` = keins mehr |
+| `HOP_EVENT_THING(hop)` | das Ding dazu, -1 ohne |
+| `HOP_EVENT_X(hop)` | wo es geschah |
+| `HOP_EVENT_Y(hop)` | wo es geschah |
+| `HOP_THINGS(hop, name = "")` | die Nummern der Dinge, die da sind, mit `name` nur diese |
+| `HOP_THING_KIND$(hop, thing)` | der Name in der Datei |
+| `HOP_THING_X(hop, thing)` | Mitte des Dings |
+| `HOP_THING_Y(hop, thing)` | seine Unterkante |
+| `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (eine betretene Marke) oder `gone` (aufgesammelt) |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width` und `height` |
+
+## Grenzen
+
+Schrägen bis 45 Grad, keine drehenden Plattformen, keine Loopings (dafür
+gibt es `physics2d`). Ein Level hat höchstens 4 Millionen Kacheln. Gegner,
+Schalter und Türen kennt das Modul noch nicht; eine Tür ist heute
+`HOP_SET_TILE`, ein Treffer `HOP_HURT`.
+
+## Fehler
+
+Im gewohnten Wortlaut, deutsch, unter `DHRT_LANG=en` englisch, mit Datei und
+Zeile:
+`HOP_LOAD: wald.hop:12: das Zeichen 'x' kennt das Level nicht`,
+`HOP_SET_POS: bei 8, 40 ist kein Platz fuer die Figur`. Nach `HOP_FREE`
+meldet sich das Handle wie jedes andere.
+
+Der Entwurf mit den Entscheidungen steht in
+[intern/entwurf-modul-hop.md](intern/entwurf-modul-hop.md).
