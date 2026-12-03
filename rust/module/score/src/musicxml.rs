@@ -1,6 +1,7 @@
 //! MusicXML lesen und schreiben (`score-partwise`, auch gepackt als `.mxl`).
 //!
-//! Gelesen wird der gewählte `<part>` mit bis zu vier Systemen (`<staff>`)
+//! Gelesen wird der gewählte `<part>` (oder alle untereinander) mit bis zu
+//! 16 Systemen (`<staff>`)
 //! zu je bis zu vier Stimmen (`<voice>`, in der Reihenfolge ihres
 //! Auftretens) -- mit Akkorden, Haltebögen, Legatobögen, Artikulation,
 //! Pausen, Triolen, Dynamik, Tempo, Takt- und Tonartwechseln,
@@ -318,7 +319,9 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
             match el.name.as_str() {
                 "attributes" => attribute(&mut st, el, nr, &mut teilung, takt_anfang, takt_anfang + cursor)?,
                 "backup" => cursor = (cursor - roh(el, teilung)?).max(0),
-                "print" if takt_anfang > 0 => {
+                "print" => {
+                    if let Some(n) = el.text_von("measure-numbering") { st.taktzahlen = n != "none"; }
+                    if takt_anfang == 0 { continue; }
                     let ja = |a: &str| el.attr(a) == Some("yes");
                     let u = if ja("new-page") { 2 } else if ja("new-system") { 1 } else { 0 };
                     if u > 0 { st.grenzen.entry(takt_anfang).or_default().umbruch = u; }
@@ -1267,6 +1270,7 @@ fn teil_schreiben(x: &mut String, st: &Stueck) {
         match ga.umbruch {
             1 => x.push_str("      <print new-system=\"yes\"/>\n"),
             2 => x.push_str("      <print new-page=\"yes\"/>\n"),
+            _ if m == 0 && st.taktzahlen => x.push_str("      <print>\n        <measure-numbering>system</measure-numbering>\n      </print>\n"),
             _ => {}
         }
         if ga.auf || ga.volta.is_some() {

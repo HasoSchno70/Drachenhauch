@@ -451,10 +451,10 @@ Ein Notensatz in
 [`rust/module/score`](../rust/module/score/README.md): ein Stück als
 Notentext mit Akkorden, Triolen, Artikulation, Legatobögen (auch
 ineinander), Vorschlagsnoten, Takt-, Tonart- und Schlüsselwechseln,
-Wiederholungen, Segno, Coda und D.C./D.S. und bis zu vier Systemen zu je
+Wiederholungen, Segno, Coda und D.C./D.S. und bis zu 16 Systemen zu je
 vier Stimmen, auch mit Balken, Bögen und Triolen über zwei Systeme, dazu
 Crescendo-Gabeln, Akkordsymbole, Fingersatz, Triller, Arpeggio,
-Oktavierung und Pedal
+Oktavierung und Pedal, Auftakt, Tempowechsel und Texte
 (`SCORE_NEW`, `SCORE_ADD`, `SCORE_SET_STAFF`, `SCORE_SET_VOICE`), aus
 MusicXML (`SCORE_LOAD`, auch `.mxl`) oder Ton für Ton (`SCORE_ADD_NOTE`,
 `SCORE_ADD_CHORD`),
@@ -466,7 +466,10 @@ Abspielen (`SCORE_EVENTS`); `SCORE_SAVE` schreibt MusicXML für MuseScore
 und andere Programme. Ein Editor fragt, welche Note an einer Stelle des
 Satzes steht, und ändert ihre Töne, Zeichen und Bögen (`SCORE_NOTE_AT`,
 `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`, `SCORE_NOTE_SET_MARKS`,
-`SCORE_ADD_SLUR`). Titel, Komponist und Liedtext stehen im Satz
+`SCORE_ADD_SLUR`), fügt Noten ein und löscht sie (`SCORE_NOTE_INSERT`,
+`SCORE_NOTE_DELETE`) oder transponiert alles (`SCORE_TRANSPOSE`). Eine
+Partitur hat mehrere Instrumente mit Namen; `SCORE_PART_EXTRACT` macht aus
+einem den Stimmauszug. Titel, Komponist und Liedtext stehen im Satz
 (`SCORE_SET_INFO`, `SCORE_ADD_LYRICS`), `SCORE_LAYOUT` bricht auf Seiten
 um, und `SCORE_FROM_NOTES` schreibt gespielte Töne (eine `.mid`-Datei, ein
 Keyboard) als Noten: quantisiert, mit Triolen, Stimmen, Systemen, Tonart
