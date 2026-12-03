@@ -99,6 +99,14 @@ mod tests {
     }
 
     #[test]
+    fn ziffern_transponieren() {
+        // d-Moll: fis, cis; in c-Moll sind es e und h, die dort b-Vorzeichen hätten
+        let mut s = stueck("key=Dm clef=bass fig=\"#\" d3/2 fig=\"#6 b5 4\" e3/2 |");
+        s.transponieren(-2).unwrap();
+        assert!(s.text().contains("fig=\"n\" c3/2 fig=\"n6 b5 4\" d3/2"), "{}", s.text());
+    }
+
+    #[test]
     fn ziffern_im_satz() {
         let s = stueck("clef=bass c2/4( fig=\"6 4\" d) fig=\"_ 3\" e/2 | fig=\"#6/\"@1 f/1 |");
         let z = satz::setzen(&s, 60.0);

@@ -843,7 +843,7 @@ impl Stueck {
     /// ist die Zahl ein Instrument.
     pub fn schreibweise_an(&self, midi: i32, system: usize, pos: i64) -> Ton {
         if midi > 0 && self.schluessel_an(system, pos) == Schluessel::Schlagzeug { return trommel::ton(midi as u8); }
-        self.schreibweise_in(midi, self.tonart_an(pos))
+        self.schreibweise_in(midi, self.tonart_in(system, pos))
     }
 
     pub fn schreibweise_in(&self, midi: i32, tonart: i32) -> Ton {
@@ -2103,7 +2103,7 @@ impl Stueck {
                         Some(&(_, i)) => { roh[i].1 += d; i }
                         None => {
                             let ab = pos + vor + spaeter;
-                            for (a, b, ton) in self.spielweise(e, nr, pos, d - spaeter, stimme.get(ei + 1)) {
+                            for (a, b, ton) in self.spielweise(e, nr, (v / MAX_STIMMEN, pos), d - spaeter, stimme.get(ei + 1)) {
                                 roh.push((ab + a, b - a, ton, laut, v));
                             }
                             roh.len() - 1
@@ -2146,7 +2146,7 @@ impl Stueck {
 
     /// Wie der Kopf `nr` eines Elements in der Zeit `d` klingt: (von, bis,
     /// Ton), der letzte reicht bis zum Ende. Verzierungen trägt der oberste.
-    fn spielweise(&self, e: &Element, nr: usize, pos: i64, d: i64, nach: Option<&Element>) -> Vec<(i64, i64, i32)> {
+    fn spielweise(&self, e: &Element, nr: usize, (system, pos): (usize, i64), d: i64, nach: Option<&Element>) -> Vec<(i64, i64, i32)> {
         let t = &e.koepfe[nr].ton;
         let m = t.midi();
         let gleich = |n: i64, von: i64, ton: &dyn Fn(i64) -> i32| -> Vec<(i64, i64, i32)> {
@@ -2170,7 +2170,7 @@ impl Stueck {
         }
         if nr + 1 < e.koepfe.len() { return vec![(0, d, m)]; }
         if e.artikel & TRILLER != 0 {
-            let hoch = self.nebenton(t, pos, 1);
+            let hoch = self.nebenton(t, system, pos, 1);
             // ungerade viele Zweiunddreißigstel: Anfang und Ende auf dem Ton
             let n = (d / (PPQ / 8)).max(3);
             return gleich(if n % 2 == 0 { n - 1 } else { n }, 0, &|j| if j % 2 == 0 { m } else { hoch });
@@ -2186,16 +2186,16 @@ impl Stueck {
         let kurz = (PPQ / 8).min(d / folge.len() as i64);
         folge.iter().enumerate().map(|(j, &r)| {
             let j = j as i64;
-            (kurz * j, if j as usize + 1 == folge.len() { d } else { kurz * (j + 1) }, if r == 0 { m } else { self.nebenton(t, pos, r) })
+            (kurz * j, if j as usize + 1 == folge.len() { d } else { kurz * (j + 1) }, if r == 0 { m } else { self.nebenton(t, system, pos, r) })
         }).collect()
     }
 
     /// Der Ton eine Stufe über (1) oder unter (-1) `t` in der Tonart bei `pos`.
-    fn nebenton(&self, t: &Ton, pos: i64, richtung: i32) -> i32 {
+    fn nebenton(&self, t: &Ton, system: usize, pos: i64, richtung: i32) -> i32 {
         if t.trommel > 0 { return t.midi(); } // ein Wirbel
         let d = t.stufe + richtung;
         let (stufe, oktave) = (d.rem_euclid(7), t.oktave + d.div_euclid(7));
-        let neben = Ton { stufe, alter: tonart_alter(self.tonart_an(pos), stufe), oktave, aufloesung: false, trommel: 0 }.midi();
+        let neben = Ton { stufe, alter: tonart_alter(self.tonart_in(system, pos), stufe), oktave, aufloesung: false, trommel: 0 }.midi();
         // ein hochalteriertes E oder H läge sonst gleich hoch
         if (neben - t.midi()) * richtung > 0 { neben.clamp(0, 127) } else { (t.midi() + richtung).clamp(0, 127) }
     }
@@ -2207,23 +2207,40 @@ impl Stueck {
     /// Quinten weiter wird aus c in C-Dur die Stufe 1 der neuen Tonart).
     pub fn transponieren(&mut self, n: i64) -> Ergebnis<()> {
         if !(-127..=127).contains(&n) { return Err(format!("{} Halbtoene -- erwartet -127 bis 127", n)); }
-        let n = n as i32;
-        let toene = self.stimmen.iter().flatten().flat_map(|e| e.koepfe.iter().chain(e.vorschlaege.iter().flat_map(|v| v.koepfe.iter())))
-            .filter(|k| k.ton.trommel == 0);
-        if let Some(k) = toene.map(|k| k.ton.midi() + n).find(|m| !(0..=127).contains(m)) {
+        self.versetzen(&|_| n as i32, self.geschrieben)
+    }
+
+    /// Die ganze Partitur so umschreiben, wie ihre Spieler sie lesen, oder
+    /// wieder klingend; es klingt gleich.
+    pub fn umschreiben(&mut self, geschrieben: bool) -> Ergebnis<()> {
+        if self.geschrieben == geschrieben { return Ok(()); }
+        let um: Vec<i32> = (0..self.systeme()).map(|s| self.versatz_in(s)).map(|n| if n % 12 == 0 { 0 } else if geschrieben { -n } else { n }).collect();
+        self.versetzen(&|s| um.get(s).copied().unwrap_or(0), geschrieben)
+    }
+
+    /// Jedes System um so viele Halbtöne.
+    fn versetzen(&mut self, um: &dyn Fn(usize) -> i32, geschrieben: bool) -> Ergebnis<()> {
+        let toene = self.stimmen.iter().enumerate().flat_map(|(v, s)| s.iter().map(move |e| (v / MAX_STIMMEN, e)))
+            .flat_map(|(s, e)| e.koepfe.iter().chain(e.vorschlaege.iter().flat_map(|v| v.koepfe.iter())).map(move |k| (s, k)))
+            .filter(|(_, k)| k.ton.trommel == 0);
+        if let Some(k) = toene.map(|(s, k)| k.ton.midi() + um(s)).find(|m| !(0..=127).contains(m)) {
             return Err(format!("ein Ton laege bei {} -- erwartet 0 bis 127", k));
         }
-        // Je Tonart die Quinten, mit denen die neue die wenigsten Vorzeichen hat.
-        let quinten = |tonart: i32| -> i32 {
-            let f = (7 * n).rem_euclid(12);
-            [f - 12, f].into_iter().min_by_key(|f| ((tonart + f).abs(), (tonart + f).signum() != tonart.signum())).unwrap()
-        };
         let alt = self.clone();
-        for s in self.stimmen.iter_mut() {
+        // Erst die Tonarten; jedes System geht danach um so viele Quinten weiter
+        // wie die seine (in einer geschriebenen Partitur hat jedes eine eigene).
+        self.geschrieben = geschrieben;
+        self.tonart += quinten(self.tonart, um(0));
+        for g in self.grenzen.values_mut() {
+            if let Some(t) = &mut g.tonart { *t += quinten(*t, um(0)); }
+        }
+        let neu = Stueck { stimmen: Vec::new(), ..self.clone() };
+        for (v, s) in self.stimmen.iter_mut().enumerate() {
             let mut pos = 0;
+            let (sys, n) = (v / MAX_STIMMEN, um(v / MAX_STIMMEN));
             for e in s.iter_mut() {
-                let tonart = alt.tonart_an(pos);
-                let f = quinten(tonart);
+                let tonart = alt.tonart_in(sys, pos);
+                let f = neu.tonart_in(sys, pos) - tonart;
                 for k in e.koepfe.iter_mut().chain(e.vorschlaege.iter_mut().flat_map(|v| v.koepfe.iter_mut())) {
                     if k.ton.trommel > 0 { continue; }
                     k.ton = versetzt(&k.ton, n, f).unwrap_or_else(|| alt.schreibweise_in(k.ton.midi() + n, tonart + f));
@@ -2233,14 +2250,28 @@ impl Stueck {
                 pos += e.dauer;
             }
         }
-        for (&(_, pos), a) in self.anweisungen.iter_mut() {
-            if let Some(t) = &mut a.akkord { *t = akkord_versetzt(t, n, quinten(alt.tonart_an(pos))); }
-        }
-        self.tonart += quinten(self.tonart);
-        for g in self.grenzen.values_mut() {
-            if let Some(t) = &mut g.tonart { *t += quinten(*t); }
+        for (&(s, pos), a) in self.anweisungen.iter_mut() {
+            let f = neu.tonart_in(s, pos) - alt.tonart_in(s, pos);
+            if (um(s), f) == (0, 0) { continue; }
+            if let Some(t) = &mut a.akkord { *t = akkord_versetzt(t, um(s), f); }
+            // Das Vorzeichen einer Ziffer gehört zu dem Ton, den sie über dem Bass meint.
+            let Some(bass) = a.figuren.as_ref().and_then(|_| alt.tiefster(s, pos)) else { continue };
+            for x in a.figuren.iter_mut().flatten() {
+                let Some(v) = x.vorzeichen else { continue };
+                let stufe = (bass.stufe + x.zahl.parse().unwrap_or(3) - 1).rem_euclid(7);
+                let ton = Ton { stufe, alter: v, oktave: 4, aufloesung: false, trommel: 0 };
+                if let Some(t) = versetzt(&ton, um(s), f) { x.vorzeichen = Some(t.alter); }
+            }
         }
         Ok(())
+    }
+
+    /// Der tiefste Ton, der in einem System bei `pos` klingt.
+    fn tiefster(&self, system: usize, pos: i64) -> Option<Ton> {
+        self.stimmen.iter().skip(system * MAX_STIMMEN).take(MAX_STIMMEN).filter_map(|s| {
+            let mut p = 0;
+            s.iter().find(|e| { p += e.dauer; p > pos })?.koepfe.iter().map(|k| k.ton).min_by_key(|t| t.midi())
+        }).min_by_key(|t| t.midi())
     }
 
     // ------------------------------------------------------------ Editoren
@@ -2359,6 +2390,14 @@ impl Stueck {
 
     /// Die Nummer des ersten Elements einer Stimme.
     pub fn erste_nr(&self, v: usize) -> usize { self.stimmen[..v].iter().map(|s| s.len()).sum() }
+}
+
+/// Um wie viele Quinten eine Tonart bei `n` Halbtönen weitergeht: die neue
+/// hat die wenigsten Vorzeichen.
+pub fn quinten(tonart: i32, n: i32) -> i32 {
+    let f = (7 * n).rem_euclid(12);
+    if f == 0 { return 0; }
+    [f - 12, f].into_iter().min_by_key(|f| ((tonart + f).abs(), (tonart + f).signum() != tonart.signum())).unwrap()
 }
 
 /// Ein Ton um `n` Halbtöne und `f` Quinten versetzt; `None`, wenn er mehr als

@@ -496,7 +496,7 @@ pub(crate) fn vorzeichen(st: &Stueck, teile: &mut [Teil]) {
         for t in teile.iter_mut().filter(|t| t.system == sys) {
             if t.takt != takt {
                 takt = t.takt;
-                tonart = st.tonart_an(t.start);
+                tonart = st.tonart_in(sys, t.start);
                 stand.clear();
             }
             // Es zählt, wo die Note steht (unter 8va eine Oktave tiefer).
@@ -937,13 +937,13 @@ fn taktart_zeichnen(a: Option<&mut Ausgabe>, x: f64, (z, n): (i64, i64)) -> f64 
 }
 
 /// Der Kopf einer Zeile in einem System: Schlüssel (in einer Spalte der
-/// Breite `schl_b`, damit die Systeme gleich weit kommen), Tonart, wenn
-/// verlangt die Taktart. Liefert seine Breite (ohne Ausgabe: nur messen).
-fn zeilenkopf(a: Option<&mut Ausgabe>, s: Schluessel, schl_b: f64, tonart: i32, takt: Option<(i64, i64)>) -> f64 {
+/// Breite `schl_b`, damit die Systeme gleich weit kommen), Tonart (dasselbe
+/// mit `ton_b`), wenn verlangt die Taktart. Liefert seine Breite (ohne Ausgabe: nur messen).
+fn zeilenkopf(a: Option<&mut Ausgabe>, s: Schluessel, schl_b: f64, (tonart, ton_b): (i32, f64), takt: Option<(i64, i64)>) -> f64 {
     let mut aus = a;
     if let Some(a) = aus.as_deref_mut() { schluessel_zeichnen(a, s, 0.5, 1.0); }
     let mut x = 0.5 + schl_b + 0.8;
-    x += tonart_zeichnen(aus.as_deref_mut(), x, s, tonart, None);
+    x += tonart_zeichnen(aus.as_deref_mut(), x, s, tonart, None).max(ton_b);
     if let Some(t) = takt { x += taktart_zeichnen(aus, x, t); }
     x
 }
@@ -1169,6 +1169,11 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
     let breite = |z: usize| gesamt - dx(z);
 
     // Takte und Spalten.
+    // Der Platz der Vorzeichen an einer Stelle, in allen Systemen gleich: in
+    // einer geschriebenen Partitur hat jedes andere.
+    let ton_breite = |pos: i64, alt: bool| -> f64 {
+        (0..systeme).map(|s| tonart_zeichnen(None, 0.0, st.schluessel_an(s, pos), st.tonart_in(s, pos), alt.then(|| st.tonart_in(s, pos - 1)))).fold(0.0, f64::max)
+    };
     let mut takte: Vec<Takt> = Vec::new();
     let mut i = 0;
     for (m, mt) in mtakte.iter().enumerate() {
@@ -1212,9 +1217,8 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         }
         let mut wechsel = 0.0;
         if m > 0 {
-            if let Some(k) = ga.tonart {
-                let alt = st.tonart_an(mt.start - 1);
-                wechsel += (0..systeme).map(|s| tonart_zeichnen(None, 0.0, st.schluessel_an(s, mt.start), k, Some(alt))).fold(0.0, f64::max);
+            if ga.tonart.is_some() {
+                wechsel += ton_breite(mt.start, true);
             }
             if let Some(t) = ga.takt { wechsel += taktart_zeichnen(None, 0.0, t); }
             if wechsel > 0.0 { wechsel += 0.4; }
@@ -1306,7 +1310,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         if m == 0 { Some((st.zaehler, st.nenner)) } else { grenze(mtakte[m].start).takt }
     };
     let kopf_breite = |m: usize| -> f64 {
-        (0..systeme).map(|s| zeilenkopf(None, st.schluessel_an(s, mtakte[m].start), schl_b, st.tonart_an(mtakte[m].start), kopf_takt(m))).fold(0.0, f64::max)
+        zeilenkopf(None, Schluessel::Violin, schl_b, (0, ton_breite(mtakte[m].start, false)), kopf_takt(m))
     };
     // Endet eine Zeile vor einem Wechsel von Tonart oder Taktart, kündigt
     // ihr Ende ihn hinter dem Taktstrich an (so breit wie der Wechsel
@@ -1519,7 +1523,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             if st.tab(s) { tab_zeichnen(&mut a, &teile, s, spiegel[s].as_ref(), z, ende, st.stimmung(s).len()); }
             else { for k in 0..5 { a.linie(0.0, k as f64, ende, k as f64, LINIE); } }
             let m0 = r.start;
-            zeilenkopf(Some(&mut a), st.schluessel_an(s, takte[m0].start), schl_b, st.tonart_an(takte[m0].start), kopf_takt(m0).filter(|_| spiegel[s].is_none()));
+            zeilenkopf(Some(&mut a), st.schluessel_an(s, takte[m0].start), schl_b, (st.tonart_in(s, takte[m0].start), ton_breite(takte[m0].start, false)), kopf_takt(m0).filter(|_| spiegel[s].is_none()));
             for &(s2, m, j, k) in &schl_wechsel {
                 if s2 != s || zeile_von_takt[m] != z { continue; }
                 let x = match j { Some(j) => takte[m].spalten[j].x_schl, None => takte[m].x_schl } + 0.2;
@@ -1532,8 +1536,9 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             for (m, x0) in orte {
                 let g = grenze(takte[m].start);
                 let mut x = x0 + 0.4;
-                if let Some(k) = g.tonart {
-                    x += tonart_zeichnen(Some(&mut a), x, st.schluessel_an(s, takte[m].start), k, Some(st.tonart_an(takte[m].start - 1)));
+                if g.tonart.is_some() {
+                    tonart_zeichnen(Some(&mut a), x, st.schluessel_an(s, takte[m].start), st.tonart_in(s, takte[m].start), Some(st.tonart_in(s, takte[m].start - 1)));
+                    x += ton_breite(takte[m].start, true);
                 }
                 if let Some(t) = g.takt.filter(|_| spiegel[s].is_none()) { taktart_zeichnen(Some(&mut a), x, t); }
             }

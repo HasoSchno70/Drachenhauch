@@ -260,11 +260,7 @@ pub fn alle_lesen(text: &str) -> Ergebnis<Stueck> {
     let mut aus: Option<Stueck> = None;
     for i in 0..n {
         let mut st = teil_lesen(&w, i, &laengen)?.0;
-        if n > 1 && st.geschrieben {
-            let halb = st.versatz.get(&0).copied().unwrap_or(0);
-            if halb % 12 != 0 { st.transponieren(halb as i64).map_err(|e| format!("MusicXML '{}': {}", namen[i].name, e))?; }
-            st.geschrieben = false;
-        }
+        if n > 1 { st.umschreiben(false).map_err(|e| format!("MusicXML '{}': {}", namen[i].name, e))?; }
         let name = namen[i].clone();
         match &mut aus {
             None => { if n > 1 || name.name != OHNE_NAMEN { st.namen.insert(0, name); } aus = Some(st); }
