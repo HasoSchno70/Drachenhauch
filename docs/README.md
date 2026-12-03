@@ -113,6 +113,7 @@ entworfen, empfohlen; entschieden ist nichts davon.
 - **[Dialoge und Erzählung: das Modul story](modul-story.md)** — Gespräche aus einer Textdatei: Knoten, Antworten mit Bedingungen, Variablen, eigene Befehle, Spielstand (ein eigenes Modul)
 - **[Verhaltensbäume: das Modul behavior](modul-behavior.md)** — Wachen, Händler, Tiere: Regeln nach Vorrang aus einer Textdatei, Tick für Tick, die Aktionen führt das Programm aus (ein eigenes Modul)
 - **[Navigation in freien Welten: das Modul nav](modul-nav.md)** — Navigationsnetz aus Wänden, Tischen und Türen, der kürzeste Weg um Ecken, Sichtlinien, Figuren, die einander ausweichen (ein eigenes Modul)
+- **[Licht und Schatten in 2D: das Modul glow](modul-glow.md)** — Lampen, Taschenlampen und Wände, die weiche Schatten werfen, eine Lichtkarte für die Szene, die Helligkeit an jedem Punkt für Schleichspiele (ein eigenes Modul)
 - **[Spielfelder: das Modul grid](modul-grid.md)** — Hexfelder, Quadrate und Dreiecke: Koordinaten, Pixel, Linie, Ring, Wegsuche mit Kosten, Reichweite, Sichtfeld (ein eigenes Modul)
 - **[Die Werkzeuge um die Sprache](werkzeuge.md)** — `dhrt --version`, `dhrt test` (Prüfprogramme laufen lassen), `dhrt fmt` (einheitlich schreiben), `dhrt --check`, `dhrt doku referenz` (Referenz aus dem Quelltext)
 - **[IDE](ide.md)** — die Entwicklungsumgebung, geschrieben in Drachenhauch: Reiter, Projektbaum, Debugger, Profil, Suche im Projekt, Umbauten
@@ -157,6 +158,7 @@ Arbeitsnotizen, keine Anwender-Doku — sie erklären, warum etwas so ist, wie e
 - **[Entwurf: das Modul story](intern/entwurf-modul-story.md)** — Dialoge aus einer Textdatei nach dem Vorbild von Yarn und ink, gezogen statt geschoben (`STORY_NEXT`), strenge Variablen, Spielstand als Text; gebaut als `rust/module/story`
 - **[Entwurf: das Modul behavior](intern/entwurf-modul-behavior.md)** — Verhaltensbäume aus einer Textdatei: Wächter und Vorrang, eine Aktion je Instanz, gezogen statt Rückruf, Kopien teilen die Bäume; gebaut als `rust/module/behavior`
 - **[Entwurf: das Modul nav](intern/entwurf-modul-nav.md)** — Navigation in freien Welten: Navmesh aus Hindernissen (aufgeblasen um den Radius, eingeschränkte Delaunay-Triangulierung), der streng kürzeste Weg (Polyanya), Sicht gegen echte Umrisse, Figuren mit ORCA, die selbst laufen oder nur steuern; gebaut als `rust/module/nav`
+- **[Entwurf: das Modul glow](intern/entwurf-modul-glow.md)** — Licht und Schatten in 2D: eine Schattentafel je Lampenpunkt, weiche Schatten, Wände, die ein Stück mitleuchten, eine Formel für Bild und Frage; gebaut als `rust/module/glow`
 - **[Entwurf: das Modul grid](intern/entwurf-modul-spielfeld.md)** — Spielfelder als eigenes Modul: ein Handle für alle Rasterarten, axiale Koordinaten, Felderlisten als Paare, Regeln für Wege und Sicht; gebaut als `rust/module/spielfeld`
 - **[Entwurf: eigene Module](intern/entwurf-module.md)** — Module in Rust ohne eigenen Bau: C-Schnittstelle, Handles in der Laufzeit, Laden beim IMPORT; gebaut als `drachenhauch_modul`
 - **[Entwurf: Pakete](intern/entwurf-pakete.md)** — Bibliotheken holen und teilen ohne eigenen Server: Quellen, Ablage im Projekt, Sperrdatei mit Prüfsumme; gebaut als `dhrt paket`
