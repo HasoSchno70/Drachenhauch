@@ -69,6 +69,8 @@ const AKKORD: f64 = 1.9;
 const TITEL: f64 = 3.0;
 const UNTERTITEL: f64 = 2.0;
 const NAME: f64 = 1.5;
+/// Der Name eines Instruments vor seinen Systemen.
+const INSTRUMENT: f64 = 1.6;
 /// Ein Schlüsselwechsel ist so viel kleiner als der Schlüssel am Zeilenanfang.
 const KLEIN: f64 = 0.75;
 
@@ -1023,8 +1025,21 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
     let systeme = st.systeme();
     let mtakte = st.takte_bis(st.laenge());
     let grenze = |p: i64| st.grenzen.get(&p).cloned().unwrap_or_default();
-    let dx = if systeme > 1 { KLAMMER_BREITE } else { 0.0 };
-    let breite = breite - dx;
+    // Links von den Systemen: die Klammer, davor die Namen der Instrumente
+    // (die erste Zeile hat die vollen, die anderen die Abkürzungen).
+    let instrumente = st.instrumente();
+    let klammer = if instrumente.iter().any(|i| i.systeme.len() > 1) { KLAMMER_BREITE } else { 0.0 };
+    let name = |i: usize, z: usize| -> &str {
+        let n = &instrumente[i].name;
+        if z == 0 { &n.name } else { &n.kurz }
+    };
+    let raender = [0, 1].map(|z| {
+        let b = (0..instrumente.len()).map(|i| INSTRUMENT * LIED_ZEICHEN * name(i, z).chars().count() as f64).fold(0.0, f64::max);
+        klammer + if b > 0.0 { b + 0.6 } else { 0.0 }
+    });
+    let dx = |z: usize| raender[z.min(1)];
+    let gesamt = breite;
+    let breite = |z: usize| gesamt - dx(z);
 
     // Takte und Spalten.
     let mut takte: Vec<Takt> = Vec::new();
@@ -1179,7 +1194,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         while b < takte.len() {
             if b > a && grenze(takte[b].start).umbruch > 0 { break; }
             let tw = takte[b].fest + takte[b].dehnbar + if b > a { takte[b].wechsel } else { 0.0 };
-            if b > a && w + tw + warnung(b + 1) > breite { break; }
+            if b > a && w + tw + warnung(b + 1) > breite(zeilen.len()) { break; }
             w += tw;
             b += 1;
         }
@@ -1204,8 +1219,8 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         let dehnbar: f64 = takte[r.clone()].iter().map(|t| t.dehnbar).sum();
         let natuerlich = kopf + fest + dehnbar;
         let letzte = z + 1 == zeilen.len();
-        let mut f = ((breite - kopf - fest) / dehnbar).max(0.3);
-        if letzte && f > 1.0 && natuerlich < 0.8 * breite { f = 1.0; }
+        let mut f = ((breite(z) - kopf - fest) / dehnbar).max(0.3);
+        if letzte && f > 1.0 && natuerlich < 0.8 * breite(z) { f = 1.0; }
         let mut x = kopf;
         for m in r.clone() {
             zeile_von_takt[m] = z;
@@ -1553,10 +1568,12 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         a.unten = unten_linie;
         for (s, aus) in sys_aus.iter().enumerate() { a.dazu(aus, 0.0, lagen[s]); }
 
-        // Taktstriche und Wiederholungen über alle Systeme.
-        let strich = |a: &mut Ausgabe, x: f64, d: f64| a.linie(x, 0.0, x, unten_linie, d);
+        // Taktstriche und Wiederholungen über alle Systeme eines Instruments.
+        let spannen: Vec<(f64, f64)> = instrumente.iter().map(|i| (lagen[i.systeme.start], lagen[i.systeme.end - 1] + 4.0)).collect();
+        let strich = |a: &mut Ausgabe, x: f64, d: f64| for &(o, u) in &spannen { a.linie(x, o, x, u, d); };
         let punkte = |a: &mut Ausgabe, x: f64| for &l in &lagen { a.punkt(x, l + 1.5, 0.2); a.punkt(x, l + 2.5, 0.2); };
-        if systeme > 1 { strich(&mut a, TAKTSTRICH / 2.0, TAKTSTRICH); }
+        // (der vor der Zeile hält alle zusammen)
+        if systeme > 1 { a.linie(TAKTSTRICH / 2.0, 0.0, TAKTSTRICH / 2.0, unten_linie, TAKTSTRICH); }
         for m in r.clone() {
             let t = &takte[m];
             if t.auf {
@@ -1582,7 +1599,6 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 strich(&mut a, x - TAKTSTRICH / 2.0, TAKTSTRICH);
             }
         }
-        // Klammer vor mehreren Systemen: zwei geschweift, mehr gerade.
         // Balken über zwei Systeme: jetzt, wo die Systeme liegen.
         let kreuz_gruppen: Vec<usize> = (0..gruppen.len()).filter(|&gi| teile[gruppen[gi][0]].kreuz && teile[gruppen[gi][0]].zeile == z).collect();
         for gi in kreuz_gruppen {
@@ -1614,10 +1630,17 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 bogen_quer(&mut a, p1, p2, s, h);
             }
         }
-        if systeme == 2 {
-            geschweifte_klammer(&mut a, -0.35, 0.0, unten_linie);
-        } else if systeme > 2 {
-            a.linie(-0.6, -0.3, -0.6, unten_linie + 0.3, SCHLUSSSTRICH);
+        // Vor jedem Instrument sein Name und die Klammer um seine Systeme:
+        // zwei geschweift, mehr gerade.
+        for (i, ins) in instrumente.iter().enumerate() {
+            let (oben, unten) = spannen[i];
+            match ins.systeme.len() {
+                1 => {}
+                2 => geschweifte_klammer(&mut a, -0.35, oben, unten),
+                _ => a.linie(-0.6, oben - 0.3, -0.6, unten + 0.3, SCHLUSSSTRICH),
+            }
+            let n = name(i, z);
+            if !n.is_empty() { a.wort_an(n, -klammer - 0.3, (oben + unten) / 2.0 + 0.25 * INSTRUMENT, INSTRUMENT, 2.0); }
         }
         // Die Klammern der Wiederholung über dem ersten System, alle auf einer Höhe.
         let y_volta = (sys_aus[0].oben - 1.0).min(-2.0);
@@ -1681,7 +1704,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
     let mut versatz = Vec::new();
     let mut y = 0.0;
     let mut kopf_unten = None;
-    if let Some(k) = titel_zeichnen(st, breite + dx) {
+    if let Some(k) = titel_zeichnen(st, gesamt) {
         let mut alles = Ausgabe::default();
         alles.dazu(&k, 0.0, -k.oben);
         satz.woerter = alles.w;
@@ -1709,7 +1732,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         erste_auf_seite = false;
         versatz.push(y);
         let mut alles = Ausgabe { w: std::mem::take(&mut satz.woerter), ..Default::default() };
-        alles.dazu(a, dx, y);
+        alles.dazu(a, dx(z), y);
         satz.woerter = alles.w;
         satz.glyphen.extend(alles.g);
         satz.linien.extend(alles.l);
@@ -1727,7 +1750,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             Some(&(s2, _, _)) => (s2, zeilen_strich[z]),
             None => (ende_gesamt, zeilen_strich[z]),
         };
-        satz.spalten.push([start as f64 / b, bis as f64 / b, x + dx, x_bis + dx, versatz[z] - 1.0, versatz[z] + zeilen_aus[z].1 + 1.0]);
+        satz.spalten.push([start as f64 / b, bis as f64 / b, x + dx(z), x_bis + dx(z), versatz[z] - 1.0, versatz[z] + zeilen_aus[z].1 + 1.0]);
     }
     satz.seiten = seite_nr + 1;
     satz

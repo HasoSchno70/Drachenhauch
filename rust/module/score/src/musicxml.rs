@@ -14,6 +14,7 @@
 
 use crate::modell::{zahl, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
     MAX_SYSTEME, PPQ, STACCATO, STAERKEN, TENUTO};
+use crate::partitur::Name;
 use crate::satz;
 
 // ---------------------------------------------------------------- XML
@@ -179,14 +180,19 @@ fn zahl_lesen(k: &Knoten, n: &str, takt: &str) -> Ergebnis<f64> {
 
 /// Die Teile eines Stücks: wie viele `<part>` es hat, mit Namen.
 pub fn stimmen(text: &str) -> Ergebnis<Vec<String>> {
-    let w = parsen(text)?;
-    let namen: Vec<(String, String)> = w.kind("part-list").map(|l| l.alle("score-part")
-        .map(|p| (p.attr("id").unwrap_or("").to_string(), p.text_von("part-name").unwrap_or("").to_string())).collect())
-        .unwrap_or_default();
-    Ok(w.alle("part").map(|p| {
+    Ok(namen_der_teile(&parsen(text)?).into_iter().map(|n| n.name).collect())
+}
+
+/// Wie jeder `<part>` heißt; ohne Namen seine Kennung.
+fn namen_der_teile(w: &Knoten) -> Vec<Name> {
+    let liste: Vec<&Knoten> = w.kind("part-list").map(|l| l.alle("score-part").collect()).unwrap_or_default();
+    w.alle("part").map(|p| {
         let id = p.attr("id").unwrap_or("");
-        namen.iter().find(|(i, _)| i == id).map(|(_, n)| n.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| id.to_string())
-    }).collect())
+        let eintrag = liste.iter().find(|k| k.attr("id") == Some(id));
+        let text = |was: &str| eintrag.and_then(|k| k.text_von(was)).unwrap_or("").trim().to_string();
+        let name = Some(text("part-name")).filter(|n| !n.is_empty()).unwrap_or_else(|| id.to_string());
+        Name { name, kurz: text("part-abbreviation") }
+    }).collect()
 }
 
 /// Text für XML: `&`, `<`, `>` und `"` maskiert.
@@ -215,17 +221,68 @@ fn angaben_lesen(st: &mut Stueck, w: &Knoten) {
 
 /// Ein Stück aus MusicXML: der Teil `teil` (ab 0).
 pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
+    let w = wurzel(text)?;
+    Ok(teil_lesen(&w, teil, &[])?.0)
+}
+
+/// So heißt ein Teil ohne Namen in der Datei.
+const OHNE_NAMEN: &str = "Musik";
+
+/// Alle Teile untereinander. Transponierende Instrumente (Klarinette in B)
+/// stehen danach klingend da, damit die Tonart für alle gilt.
+pub fn alle_lesen(text: &str) -> Ergebnis<Stueck> {
+    let w = wurzel(text)?;
+    let n = w.alle("part").count();
+    // Ein Takt ist nur kurz, wenn er es in jedem Teil ist.
+    let mut laengen: Vec<i64> = Vec::new();
+    for i in 0..n.max(1) {
+        for (m, l) in teil_lesen(&w, i, &[])?.1.into_iter().enumerate() {
+            if m < laengen.len() { laengen[m] = laengen[m].max(l); } else { laengen.push(l); }
+        }
+    }
+    let namen = namen_der_teile(&w);
+    let mut aus: Option<Stueck> = None;
+    for (i, part) in w.alle("part").enumerate() {
+        let mut st = teil_lesen(&w, i, &laengen)?.0;
+        let halb = part.alle("measure").flat_map(|m| m.alle("attributes")).find_map(|a| a.kind("transpose"))
+            .and_then(|t| t.text_von("chromatic")).and_then(|c| c.parse::<f64>().ok()).unwrap_or(0.0) as i64;
+        if halb % 12 != 0 { st.transponieren(halb).map_err(|e| format!("MusicXML '{}': {}", namen[i].name, e))?; }
+        let name = namen[i].clone();
+        match &mut aus {
+            None => { if n > 1 || name.name != OHNE_NAMEN { st.namen.insert(0, name); } aus = Some(st); }
+            Some(a) => {
+                // (gezählt wird im ersten Teil)
+                if a.takte_bis(a.laenge().max(st.laenge())).iter().zip(st.takte_bis(st.laenge())).any(|(x, y)| x.laenge != y.laenge) {
+                    return Err(format!("MusicXML '{}': andere Taktarten als im ersten Teil -- kann das Modul nur einzeln", name.name));
+                }
+                a.darunter(st, name).map_err(|e| format!("MusicXML '{}': {}", namen[i].name, e))?;
+            }
+        }
+    }
+    let mut aus = aus.ok_or("MusicXML ohne <part>")?;
+    aus.enden_kuerzen();
+    Ok(aus)
+}
+
+fn wurzel(text: &str) -> Ergebnis<Knoten> {
     let w = parsen(text)?;
     match w.name.as_str() {
         "score-partwise" => {}
         "score-timewise" => return Err("MusicXML: nur score-partwise, nicht score-timewise".into()),
         n => return Err(format!("kein MusicXML (das Wurzelelement heisst <{}>)", n)),
     }
+    Ok(w)
+}
+
+/// Ein Teil und wie viel in jedem seiner Takte steht. `laengen`: so lang
+/// sind die Takte in den anderen Teilen.
+fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec<i64>)> {
+    let mut gelesen = Vec::new();
     let teile: Vec<&Knoten> = w.alle("part").collect();
     if teile.is_empty() { return Err("MusicXML ohne <part>".into()); }
     let part = teile.get(teil).ok_or_else(|| format!("MusicXML hat {} Teile (part), keinen mit der Nummer {}", teile.len(), teil))?;
     let mut st = Stueck::neu();
-    angaben_lesen(&mut st, &w);
+    angaben_lesen(&mut st, w);
     let mut teilung = 1.0f64;
     let alle_stimmen = MAX_STIMMEN * MAX_SYSTEME;
     // Je System die Namen der Stimmen in der Reihenfolge ihres Auftretens.
@@ -386,6 +443,8 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
         // Wiederholung geteilt), ist ein kurzer Takt -- der letzte bleibt es so.
         let voll = st.takt_an(takt_anfang).laenge;
         let laengste = im_takt.iter().copied().max().unwrap_or(0).max(cursor);
+        gelesen.push(laengste);
+        let laengste = laengste.max(laengen.get(mi).copied().unwrap_or(0));
         if laengste > 0 && laengste < voll && mi + 1 < takte.len() && st.kurz_moeglich(laengste) {
             st.grenzen.entry(takt_anfang).or_default().kurz = Some(laengste);
         }
@@ -422,7 +481,7 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
     }
     st.stimme = 0;
     st.enden_kuerzen();
-    Ok(st)
+    Ok((st, gelesen))
 }
 
 /// Text (`<words>`) und Übungszeichen (`<rehearsal>`) aus einem `<direction>`;
@@ -1152,13 +1211,6 @@ fn clef_xml(s: usize, k: Schluessel, systeme: usize) -> String {
 /// den Taktstrich und nicht schreibbare Dauern stehen als übergebundene
 /// Teile darin, wie im Satz.
 pub fn schreiben(st: &Stueck) -> String {
-    let mut teile = satz::teile(st);
-    satz::vorzeichen(st, &mut teile);
-    let takte = st.takte_bis(st.laenge());
-    let klammern = st.klammern(&takte);
-    let systeme = st.systeme();
-    let grenze = |p: i64| st.grenzen.get(&p).cloned().unwrap_or_default();
-    let schl_hier = |p: i64| st.schluessel_wechsel.iter().filter(move |(&(_, q), _)| q == p).map(|(&(s, _), &k)| (s, k));
     let mut x = String::new();
     x.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n");
     x.push_str("<!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\">\n");
@@ -1175,8 +1227,34 @@ pub fn schreiben(st: &Stueck) -> String {
     if !unter.is_empty() {
         x.push_str(&format!("  <credit page=\"1\">\n    <credit-type>subtitle</credit-type>\n    <credit-words>{}</credit-words>\n  </credit>\n", xml_text(unter)));
     }
-    x.push_str("  <part-list>\n    <score-part id=\"P1\">\n      <part-name>Musik</part-name>\n    </score-part>\n  </part-list>\n");
-    x.push_str("  <part id=\"P1\">\n");
+    // Je Instrument ein Teil.
+    let instrumente = st.instrumente();
+    x.push_str("  <part-list>\n");
+    for (i, ins) in instrumente.iter().enumerate() {
+        let name = if ins.name.name.is_empty() { OHNE_NAMEN } else { &ins.name.name };
+        x.push_str(&format!("    <score-part id=\"P{}\">\n      <part-name>{}</part-name>\n", i + 1, xml_text(name)));
+        if !ins.name.kurz.is_empty() { x.push_str(&format!("      <part-abbreviation>{}</part-abbreviation>\n", xml_text(&ins.name.kurz))); }
+        x.push_str("    </score-part>\n");
+    }
+    x.push_str("  </part-list>\n");
+    for i in 0..instrumente.len() {
+        x.push_str(&format!("  <part id=\"P{}\">\n", i + 1));
+        if let Ok(teil) = st.auszug(i) { teil_schreiben(&mut x, &teil); }
+        x.push_str("  </part>\n");
+    }
+    x.push_str("</score-partwise>\n");
+    x
+}
+
+/// Die Takte eines Instruments.
+fn teil_schreiben(x: &mut String, st: &Stueck) {
+    let mut teile = satz::teile(st);
+    satz::vorzeichen(st, &mut teile);
+    let takte = st.takte_bis(st.laenge());
+    let klammern = st.klammern(&takte);
+    let systeme = st.systeme();
+    let grenze = |p: i64| st.grenzen.get(&p).cloned().unwrap_or_default();
+    let schl_hier = |p: i64| st.schluessel_wechsel.iter().filter(move |(&(_, q), _)| q == p).map(|(&(s, _), &k)| (s, k));
     let stimmen = teile.iter().map(|t| t.stimme).max().unwrap_or(0) + 1;
     let mut legato = vec![0u8; stimmen];
     let mut lied = vec![[false; MAX_STROPHEN as usize]; stimmen];
@@ -1268,7 +1346,7 @@ pub fn schreiben(st: &Stueck) -> String {
                 let t = &teile[k];
                 let vorher = j.checked_sub(1).map(|i| &teile[im_takt[i]]);
                 let nachher = im_takt.get(j + 1).map(|&i| &teile[i]);
-                note_schreiben(&mut x, t, v + 1, system, vorher, nachher, &mut legato[v], &mut lied[v]);
+                note_schreiben(x, t, v + 1, system, vorher, nachher, &mut legato[v], &mut lied[v]);
             }
         }
         x.push_str(&am_ende);
@@ -1297,8 +1375,6 @@ pub fn schreiben(st: &Stueck) -> String {
         }
         x.push_str("    </measure>\n");
     }
-    x.push_str("  </part>\n</score-partwise>\n");
-    x
 }
 
 #[cfg(test)]

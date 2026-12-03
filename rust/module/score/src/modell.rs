@@ -6,6 +6,8 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
+use crate::partitur::Name;
+
 /// Ticks je Viertel: teilbar bis zur Vierundsechzigstel samt zwei Punkten,
 /// und deren Triolen, Quintolen und Septolen (960 * 7).
 pub const PPQ: i64 = 6720;
@@ -286,7 +288,7 @@ pub const ANGABEN: [&str; 4] = ["title", "subtitle", "composer", "lyricist"];
 pub const MARKEN: [&str; 6] = ["segno", "coda", "tocoda", "fine", "dc", "ds"];
 /// So viele Legatobögen dürfen in einer Stimme ineinander offen sein.
 pub const MAX_LEGATO: u8 = 4;
-pub const MAX_SYSTEME: usize = 4;
+pub const MAX_SYSTEME: usize = 16;
 
 pub const STAERKEN: [(&str, u8); 6] = [("pp", 33), ("p", 49), ("mp", 64), ("mf", 80), ("f", 96), ("ff", 112)];
 pub const STAERKE_VORGABE: u8 = 80;
@@ -332,6 +334,9 @@ pub struct Stueck {
     pub grenzen: BTreeMap<i64, Grenze>,
     /// Titel, Untertitel, Komponist, Dichter (Reihenfolge wie `ANGABEN`).
     pub angaben: [String; 4],
+    /// Das System, mit dem ein Instrument beginnt, und wie es heißt
+    /// (`instrumente` in partitur.rs).
+    pub namen: BTreeMap<usize, Name>,
     // Was im Notentext von Note zu Note weiter gilt.
     oktave: i32,
     dauer: i64,
@@ -340,7 +345,7 @@ pub struct Stueck {
     akkord: Option<Vec<Kopf>>,
     /// Eine offene Triole: ist, soll, Gruppe, Beginn.
     tuole: Option<(i64, i64, u32, i64)>,
-    gruppen: u32,
+    pub gruppen: u32,
     /// Je Stimme: ein Legatobogen ist offen.
     legato: Vec<u8>,
     /// Eine offene Gruppe `{grace`: durchgestrichen, die Noten, die Dauer davor.
@@ -602,7 +607,7 @@ impl Stueck {
             zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0, taktzahlen: false,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: None, gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
-            angaben: Default::default(), lied: BTreeMap::new(), kurzer_strich: None,
+            angaben: Default::default(), namen: BTreeMap::new(), lied: BTreeMap::new(), kurzer_strich: None,
         }
     }
 
@@ -1475,6 +1480,17 @@ impl Stueck {
                 let pos = self.an_grenze("mark=")?;
                 self.grenzen.entry(pos).or_default().probe = Some(t).filter(|t| !t.trim().is_empty());
             }
+            // Mit diesem System beginnt ein Instrument.
+            "part" => {
+                let t = text_lesen(k, v)?.trim().to_string();
+                let s = self.system();
+                if t.is_empty() { self.namen.remove(&s); } else { self.namen.entry(s).or_default().name = t; }
+            }
+            "abbr" => {
+                let t = text_lesen(k, v)?.trim().to_string();
+                let s = self.system();
+                self.namen.get_mut(&s).ok_or_else(|| format!("abbr={} ohne part= -- die Abkuerzung gehoert zu einem Instrument", v))?.kurz = t;
+            }
             "numbers" => self.taktzahlen = match v {
                 "on" => true,
                 "off" => false,
@@ -1489,7 +1505,7 @@ impl Stueck {
                 let i = ANGABEN.iter().position(|&a| a == k).unwrap();
                 self.angaben[i] = text_lesen(k, v)?;
             }
-            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, above, below, mark, numbers, title, subtitle, composer oder lyricist", k)),
+            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, above, below, mark, numbers, title, subtitle, composer oder lyricist", k)),
         }
         Ok(())
     }
@@ -1589,9 +1605,14 @@ impl Stueck {
         for (k, a) in ANGABEN.iter().zip(&self.angaben) {
             if !a.is_empty() { t.push_str(&format!(" {}={}", k, text_schreiben(a))); }
         }
+        let name = |s: usize| self.namen.get(&s).map(|n| {
+            let kurz = if n.kurz.is_empty() { String::new() } else { format!(" abbr={}", text_schreiben(&n.kurz)) };
+            format!(" part={}{}", text_schreiben(&n.name), kurz)
+        }).unwrap_or_default();
+        t.push_str(&name(0));
         let laengste = (0..self.stimmen.len()).find(|&v| self.laenge_von(v) == self.laenge()).unwrap_or(0);
         for s in 0..self.systeme() {
-            if s > 0 { t.push_str(&format!("\nstaff={} clef={}", s + 1, self.schluessel[s].name())); }
+            if s > 0 { t.push_str(&format!("\nstaff={} clef={}{}", s + 1, self.schluessel[s].name(), name(s))); }
             let volle: Vec<usize> = self.stimmen_von(s).filter(|&v| self.stimmen.get(v).is_some_and(|e| !e.is_empty())).collect();
             let mehrere = volle.len() > 1 || volle.first().is_some_and(|&v| v % MAX_STIMMEN != 0);
             let wechsel = self.wechsel_traeger(s, &volle);
@@ -2640,7 +2661,7 @@ mod tests {
         assert_eq!(z.schluessel, s.schluessel);
         let ev = s.ereignisse();
         assert_eq!(ev.iter().map(|e| e[4] as i32).collect::<Vec<_>>(), vec![0, 1, 4, 5]);
-        assert!(Stueck::neu().lesen("staff=5").unwrap_err().contains("1 bis 4"));
+        assert!(Stueck::neu().lesen("staff=17").unwrap_err().contains("1 bis 16"));
         // ein System ohne Noten bleibt im Text
         let s = stueck("c4/1 | staff=2 clef=bass");
         assert!(s.text().ends_with("staff=2 clef=bass\n"), "{}", s.text());
@@ -2738,7 +2759,7 @@ mod tests {
         let mut s = stueck("c5/4 cross=2 c3/4");
         s.lesen("d3/4 cross=1 e5/4").unwrap();
         assert_eq!(s.stimmen[0].iter().map(|e| e.kreuz).collect::<Vec<_>>(), vec![None, Some(1), Some(1), None]);
-        assert!(Stueck::neu().lesen("cross=5").unwrap_err().contains("1 bis 4"));
+        assert!(Stueck::neu().lesen("cross=17").unwrap_err().contains("1 bis 16"));
     }
 
     #[test]

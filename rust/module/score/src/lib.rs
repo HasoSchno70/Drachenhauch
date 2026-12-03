@@ -19,6 +19,7 @@ mod aus_midi;
 mod glyphen;
 mod modell;
 mod musicxml;
+mod partitur;
 mod satz;
 
 use drachenhauch_modul::{art, befehl, doku, modul, typ, Fehler, Ruf, Wert};
@@ -87,15 +88,16 @@ fn datei_text(r: &Ruf, pfad: &str) -> Result<String, Fehler> {
 
 fn teil_nr(r: &Ruf, i: usize) -> Result<usize, Fehler> {
     let n = r.ganz_oder(i, 0)?;
-    if n < 0 { return Err(r.fehler(&format!("part {} -- erwartet 0 oder mehr", n))); }
+    if n < 0 { return Err(r.fehler(&format!("part {} -- erwartet 0 oder mehr (-1: alle)", n))); }
     Ok(n as usize)
 }
 
 fn load(r: &mut Ruf) -> Result<(), Fehler> {
     let pfad = r.text(0)?;
-    let teil = teil_nr(r, 1)?;
+    let alle = r.ganz_oder(1, 0)? == -1;
+    let teil = if alle { 0 } else { teil_nr(r, 1)? };
     let text = datei_text(r, pfad)?;
-    let s = stueck_aus(r, &text, teil)?;
+    let s = if alle && musicxml::ist_musicxml(&text) { musicxml::alle_lesen(&text).map_err(|e| r.fehler(&e))? } else { stueck_aus(r, &text, teil)? };
     r.gib_handle(SCORE, Box::new(Partitur::neu(s)));
     Ok(())
 }
@@ -109,6 +111,44 @@ fn parts(r: &mut Ruf) -> Result<(), Fehler> {
     let namen = musicxml::stimmen(&text).map_err(|e| r.fehler(&e))?;
     let w: Vec<Wert> = namen.into_iter().map(Wert::Text).collect();
     r.gib_feld(typ::STRING, &w)
+}
+
+/// Die Instrumente eines Stuecks (im Notentext `part="..."`).
+fn part_count(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_ganz(p.stueck.instrumente().len() as i64);
+    Ok(())
+}
+
+fn instrument(r: &mut Ruf) -> Result<partitur::Instrument, Fehler> {
+    let i = r.ganz(1)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let alle = p.stueck.instrumente();
+    usize::try_from(i).ok().and_then(|i| alle.get(i).cloned())
+        .ok_or_else(|| r.fehler(&format!("part {} -- erwartet 0 bis {}", i, alle.len() - 1)))
+}
+
+fn part_name(r: &mut Ruf) -> Result<(), Fehler> {
+    let i = instrument(r)?;
+    r.gib_text(&i.name.name);
+    Ok(())
+}
+
+fn part_staff(r: &mut Ruf) -> Result<(), Fehler> {
+    let i = instrument(r)?;
+    r.gib_ganz(i.systeme.start as i64 + 1);
+    Ok(())
+}
+
+/// Ein Instrument als eigenes Stueck -- ohne die Umbrueche der Partitur.
+fn part_extract(r: &mut Ruf) -> Result<(), Fehler> {
+    instrument(r)?;
+    let i = r.ganz(1)? as usize;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let mut s = p.stueck.auszug(i).map_err(|e| r.fehler(&e))?;
+    for g in s.grenzen.values_mut() { g.umbruch = 0; }
+    r.gib_handle(SCORE, Box::new(Partitur::neu(s)));
+    Ok(())
 }
 
 fn save(r: &mut Ruf) -> Result<(), Fehler> {
@@ -586,6 +626,10 @@ modul!("score",
         befehl!("SCORE_LOAD", "SCORE_LOAD(path: STRING, part: INTEGER = 0) AS SCORE", load),
         befehl!("SCORE_FROM_NOTES", "SCORE_FROM_NOTES(notes: ARRAY OF FLOAT, options: STRING = \"\") AS SCORE", from_notes),
         befehl!("SCORE_PARTS", "SCORE_PARTS(path: STRING) AS ARRAY OF STRING", parts),
+        befehl!("SCORE_PART_COUNT", "SCORE_PART_COUNT(score: SCORE) AS INTEGER", part_count),
+        befehl!("SCORE_PART_NAME$", "SCORE_PART_NAME$(score: SCORE, part: INTEGER) AS STRING", part_name),
+        befehl!("SCORE_PART_STAFF", "SCORE_PART_STAFF(score: SCORE, part: INTEGER) AS INTEGER", part_staff),
+        befehl!("SCORE_PART_EXTRACT", "SCORE_PART_EXTRACT(score: SCORE, part: INTEGER) AS SCORE", part_extract),
         befehl!("SCORE_SAVE", "SCORE_SAVE(score: SCORE, path: STRING)", save),
         befehl!("SCORE_MUSICXML$", "SCORE_MUSICXML$(score: SCORE) AS STRING", musicxml_text),
         befehl!("SCORE_ADD", "SCORE_ADD(score: SCORE, text: STRING)", add),
@@ -640,7 +684,11 @@ modul!("score",
 doku!(
     befehle: [
         ("SCORE_NEW", "ein Stueck aus Notentext (time=3/4 key=G title=\"...\" lyrics=\"Al-le ...\" c4/4-. <d f a>/8( {3 e/8 f g)} |: voice=2 staff=2 ...) oder MusicXML", "a piece from note text (time=3/4 key=G title=\"...\" lyrics=\"Al-le ...\" c4/4-. <d f a>/8( {3 e/8 f g)} |: voice=2 staff=2 ...) or MusicXML"),
-        ("SCORE_LOAD", "ein Stueck aus einer Datei: Notentext, MusicXML (.musicxml, .xml) oder .mxl; part waehlt den Teil", "a piece from a file: note text, MusicXML (.musicxml, .xml) or .mxl; part picks the part"),
+        ("SCORE_LOAD", "ein Stueck aus einer Datei: Notentext, MusicXML (.musicxml, .xml) oder .mxl; part waehlt den Teil, -1 nimmt alle untereinander", "a piece from a file: note text, MusicXML (.musicxml, .xml) or .mxl; part picks the part, -1 takes all of them"),
+        ("SCORE_PART_COUNT", "Zahl der Instrumente (im Notentext part=\"...\" an ihrem ersten System)", "number of instruments (part=\"...\" at their first staff in note text)"),
+        ("SCORE_PART_NAME$", "der Name eines Instruments (ab 0)", "the name of an instrument (from 0)"),
+        ("SCORE_PART_STAFF", "das erste System eines Instruments (ab 1)", "the first staff of an instrument (from 1)"),
+        ("SCORE_PART_EXTRACT", "ein Instrument als eigenes Stueck (Stimmauszug)", "one instrument as a piece of its own"),
         ("SCORE_FROM_NOTES", "ein Stueck aus gespielten Toenen (je Note Beginn, Dauer in Vierteln, Ton, Anschlag, Spur -- wie SCORE_EVENTS): quantisiert, Triolen, Systeme, Stimmen, Tonart und Schreibweise; options etwa \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\"", "a piece from played notes (per note start, duration in quarter beats, pitch, velocity, track -- like SCORE_EVENTS): quantized, triplets, staves, voices, key and spelling; options like \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\""),
         ("SCORE_PARTS", "die Namen der Teile (part) einer MusicXML-Datei", "the names of the parts of a MusicXML file"),
         ("SCORE_SAVE", "speichern: .musicxml/.xml als MusicXML, .mxl gepackt, sonst Notentext", "save: .musicxml/.xml as MusicXML, .mxl packed, else note text"),
@@ -652,7 +700,7 @@ doku!(
         ("SCORE_VOICE", "wie SCORE_SET_VOICE (frueherer Name)", "like SCORE_SET_VOICE (earlier name)"),
         ("SCORE_VOICE_COUNT", "Zahl der Stimmen im aktuellen System", "number of voices in the current staff"),
         ("SCORE_VOICES", "wie SCORE_VOICE_COUNT (frueherer Name)", "like SCORE_VOICE_COUNT (earlier name)"),
-        ("SCORE_SET_STAFF", "das System (1 bis 4), in das SCORE_ADD und SCORE_ADD_NOTE schreiben, darin Stimme 1", "the staff (1 to 4) that SCORE_ADD and SCORE_ADD_NOTE write to, its voice 1"),
+        ("SCORE_SET_STAFF", "das System (1 bis 16), in das SCORE_ADD und SCORE_ADD_NOTE schreiben, darin Stimme 1", "the staff (1 to 16) that SCORE_ADD and SCORE_ADD_NOTE write to, its voice 1"),
         ("SCORE_STAFF_COUNT", "Zahl der Systeme", "number of staves"),
         ("SCORE_ADD_REST", "eine Pause anhaengen, Dauer in Vierteln", "append a rest, duration in quarter beats"),
         ("SCORE_ADD_LYRICS", "Liedtext fuer die naechsten Noten der aktuellen Stimme: Silben mit -, _ fuer einen weiteren Ton der Silbe davor; verse 1 bis 4", "lyrics for the next notes of the current voice: syllables joined by -, _ for another note of the syllable before; verse 1 to 4"),
@@ -680,7 +728,7 @@ doku!(
         ("SCORE_NOTE_BEATS", "die Dauer eines Elements in Vierteln", "the duration of an element in quarter beats"),
         ("SCORE_NOTE_PITCHES", "die MIDI-Toene eines Elements (leer: Pause)", "the MIDI pitches of an element (empty: rest)"),
         ("SCORE_NOTE_VOICE", "die Stimme eines Elements (1 bis 4)", "the voice of an element (1 to 4)"),
-        ("SCORE_NOTE_STAFF", "das System, in dem ein Element steht (1 bis 4; mit cross= ein anderes als das seiner Stimme)", "the staff an element stands in (1 to 4; with cross= another than its voice's)"),
+        ("SCORE_NOTE_STAFF", "das System, in dem ein Element steht (1 bis 16; mit cross= ein anderes als das seiner Stimme)", "the staff an element stands in (1 to 16; with cross= another than its voice's)"),
         ("SCORE_NOTE_RECT", "x, y, Breite, Hoehe eines Elements im Satz", "x, y, width, height of an element in the layout"),
         ("SCORE_NOTE_SET_PITCHES", "neue MIDI-Toene fuer ein Element (leer: Pause); Dauer bleibt", "new MIDI pitches for an element (empty: rest); the duration stays"),
         ("SCORE_NOTE_SET_BEATS", "die Dauer eines Elements, ohne dass sich danach etwas verschiebt: kuerzer laesst eine Pause, laenger kuerzt das Folgende", "the duration of an element without moving what follows: shorter leaves a rest, longer takes time from the next ones"),
@@ -697,6 +745,9 @@ doku!(
         ("'{}' laesst sich nicht schreiben ({})", "cannot write '{}' ({})"),
         ("'{}' ist kein MusicXML", "'{}' is not MusicXML"),
         ("index {} -- erwartet 0 bis {}", "index {} -- expected 0 to {}"),
+        ("part {} -- erwartet 0 bis {}", "part {} -- expected 0 to {}"),
+        ("part {} -- erwartet 0 oder mehr (-1: alle)", "part {} -- expected 0 or more (-1: all)"),
+        ("{} Systeme -- das Modul kann hoechstens {}", "{} staves -- the module can do at most {}"),
         ("System {} -- erwartet 1 bis {}", "staff {} -- expected 1 to {}"),
         ("Ton {} -- erwartet MIDI 0 bis 127", "pitch {} -- expected MIDI 0 to 127"),
         ("Stimme {} -- erwartet 1 bis {}", "voice {} -- expected 1 to {}"),
