@@ -368,6 +368,11 @@ pub struct Stueck {
     pub tempo: f64,
     /// Taktzahlen an den Zeilenanfängen.
     pub taktzahlen: bool,
+    /// Transponierende Instrumente: je erstem System, um wie viele Halbtöne
+    /// es anders klingt, als der Spieler liest (Klarinette in B: -2).
+    pub versatz: BTreeMap<usize, i32>,
+    /// Die Noten stehen, wie der Spieler sie liest, nicht wie sie klingen.
+    pub geschrieben: bool,
     /// Mehrere leere Takte hintereinander als eine Mehrtaktpause setzen.
     pub mehrtaktpausen: bool,
     /// Die Stimmen, Stelle = System * 4 + Stimme; jede beginnt bei 0.
@@ -652,7 +657,7 @@ fn marken_teil(e: &Element, erstes: bool, letztes: bool) -> String {
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
-            zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0, taktzahlen: false, mehrtaktpausen: false,
+            zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0, taktzahlen: false, versatz: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: None, gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
             angaben: Default::default(), namen: BTreeMap::new(), lied: BTreeMap::new(), kurzer_strich: None,
@@ -1552,6 +1557,17 @@ impl Stueck {
                 let s = self.system();
                 self.namen.get_mut(&s).ok_or_else(|| format!("abbr={} ohne part= -- die Abkuerzung gehoert zu einem Instrument", v))?.kurz = t;
             }
+            "transpose" => {
+                let n = v.parse::<i32>().ok().filter(|n| (-36..=36).contains(n))
+                    .ok_or_else(|| format!("transpose={} -- erwartet -36 bis 36 Halbtoene, Klarinette in B: -2", v))?;
+                let s = self.system();
+                if n == 0 { self.versatz.remove(&s); } else { self.versatz.insert(s, n); }
+            }
+            "written" => self.geschrieben = match v {
+                "on" => true,
+                "off" => false,
+                _ => return Err(format!("written={} -- erwartet on oder off", v)),
+            },
             "multirest" => self.mehrtaktpausen = match v {
                 "on" => true,
                 "off" => false,
@@ -1668,6 +1684,7 @@ impl Stueck {
         let mut t = format!("time={}/{} key={} clef={} tempo={}", self.zaehler, self.nenner,
             tonart_name(self.tonart), self.schluessel[0].name(), zahl(self.tempo));
         if self.taktzahlen { t.push_str(" numbers=on"); }
+        if self.geschrieben { t.push_str(" written=on"); }
         if self.mehrtaktpausen { t.push_str(" multirest=on"); }
         for (k, a) in ANGABEN.iter().zip(&self.angaben) {
             if !a.is_empty() { t.push_str(&format!(" {}={}", k, text_schreiben(a))); }
@@ -1675,7 +1692,7 @@ impl Stueck {
         let name = |s: usize| self.namen.get(&s).map(|n| {
             let kurz = if n.kurz.is_empty() { String::new() } else { format!(" abbr={}", text_schreiben(&n.kurz)) };
             format!(" part={}{}", text_schreiben(&n.name), kurz)
-        }).unwrap_or_default();
+        }).unwrap_or_default() + &self.versatz.get(&s).map(|n| format!(" transpose={}", n)).unwrap_or_default();
         t.push_str(&name(0));
         let laengste = (0..self.stimmen.len()).find(|&v| self.laenge_von(v) == self.laenge()).unwrap_or(0);
         for s in 0..self.systeme() {
@@ -2043,6 +2060,8 @@ impl Stueck {
                 r.1 = r.1.max(bis.min(wieder) - r.0);
             }
         }
+        let klingt: Vec<i32> = self.instrumente().iter().flat_map(|i| vec![self.klingt(i); i.systeme.len()]).collect();
+        for r in roh.iter_mut() { r.2 = (r.2 + klingt.get(r.4 / MAX_STIMMEN).copied().unwrap_or(0)).clamp(0, 127); }
         let beats = |t: i64| t as f64 / PPQ as f64;
         let mut aus: Vec<[f64; 5]> = Vec::new();
         for (ws, we, ps) in self.ablauf() {

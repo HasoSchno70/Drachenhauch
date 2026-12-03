@@ -244,7 +244,8 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
 const OHNE_NAMEN: &str = "Musik";
 
 /// Alle Teile untereinander. Transponierende Instrumente (Klarinette in B)
-/// stehen danach klingend da, damit die Tonart für alle gilt.
+/// stehen danach klingend da, damit die Tonart für alle gilt; ein einziger
+/// Teil bleibt, wie er geschrieben ist.
 pub fn alle_lesen(text: &str) -> Ergebnis<Stueck> {
     let w = wurzel(text)?;
     let n = w.alle("part").count();
@@ -257,11 +258,13 @@ pub fn alle_lesen(text: &str) -> Ergebnis<Stueck> {
     }
     let namen = namen_der_teile(&w);
     let mut aus: Option<Stueck> = None;
-    for (i, part) in w.alle("part").enumerate() {
+    for i in 0..n {
         let mut st = teil_lesen(&w, i, &laengen)?.0;
-        let halb = part.alle("measure").flat_map(|m| m.alle("attributes")).find_map(|a| a.kind("transpose"))
-            .and_then(|t| t.text_von("chromatic")).and_then(|c| c.parse::<f64>().ok()).unwrap_or(0.0) as i64;
-        if halb % 12 != 0 { st.transponieren(halb).map_err(|e| format!("MusicXML '{}': {}", namen[i].name, e))?; }
+        if n > 1 && st.geschrieben {
+            let halb = st.versatz.get(&0).copied().unwrap_or(0);
+            if halb % 12 != 0 { st.transponieren(halb as i64).map_err(|e| format!("MusicXML '{}': {}", namen[i].name, e))?; }
+            st.geschrieben = false;
+        }
         let name = namen[i].clone();
         match &mut aus {
             None => { if n > 1 || name.name != OHNE_NAMEN { st.namen.insert(0, name); } aus = Some(st); }
@@ -844,6 +847,11 @@ fn attribute(st: &mut Stueck, el: &Knoten, nr: &str, teilung: &mut f64, pos: i64
         };
         st.schluessel_setzen(n - 1, if anfang { 0 } else { hier }, neu);
     }
+    if let Some(t) = el.kind("transpose").filter(|_| st.versatz.is_empty()) {
+        let z = |n: &str| t.text_von(n).and_then(|c| c.parse::<f64>().ok()).unwrap_or(0.0) as i32;
+        let n = z("chromatic") + 12 * z("octave-change");
+        if n != 0 && (-36..=36).contains(&n) { st.versatz.insert(0, n); st.geschrieben = true; }
+    }
     Ok(())
 }
 
@@ -1317,7 +1325,7 @@ pub fn schreiben(st: &Stueck) -> String {
     x.push_str("  </part-list>\n");
     for i in 0..instrumente.len() {
         x.push_str(&format!("  <part id=\"P{}\">\n", i + 1));
-        if let Ok(teil) = st.auszug(i) { teil_schreiben(&mut x, &teil, i + 1); }
+        if let Ok(teil) = st.einzelstimme(i).or_else(|_| st.auszug(i)) { teil_schreiben(&mut x, &teil, i + 1); }
         x.push_str("  </part>\n");
     }
     x.push_str("</score-partwise>\n");
@@ -1362,6 +1370,12 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
                 PPQ, st.tonart, st.zaehler, st.nenner));
             if systeme > 1 { x.push_str(&format!("        <staves>{}</staves>\n", systeme)); }
             for (s, &sl) in st.schluessel.iter().enumerate() { x.push_str(&clef_xml(s, sl, systeme)); }
+            if let Some(&n) = st.versatz.get(&0).filter(|_| st.geschrieben) {
+                // die Stufen zu den Halbtönen, Oktaven für sich
+                let stufen = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6][(n.abs() % 12) as usize] * n.signum();
+                let oktave = if n.abs() >= 12 { format!("          <octave-change>{}</octave-change>\n", n / 12) } else { String::new() };
+                x.push_str(&format!("        <transpose>\n          <diatonic>{}</diatonic>\n          <chromatic>{}</chromatic>\n{}        </transpose>\n", stufen, n % 12, oktave));
+            }
             x.push_str("      </attributes>\n");
             x.push_str(&format!(concat!(
                 "      <direction placement=\"above\">\n        <direction-type>\n          <metronome>\n",
