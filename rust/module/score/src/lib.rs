@@ -21,6 +21,7 @@ mod modell;
 mod musicxml;
 mod partitur;
 mod satz;
+mod tab;
 mod trommel;
 mod umriss;
 
@@ -344,6 +345,7 @@ fn note_set_pitches(r: &mut Ruf) -> Result<(), Fehler> {
     e.koepfe = koepfe;
     e.unsichtbar = false;
     e.finger.truncate(e.koepfe.len());
+    e.saiten.truncate(e.koepfe.len());
     if e.koepfe.is_empty() {
         e.artikel &= modell::FERMATE;
         e.legato_auf = 0;
@@ -401,7 +403,7 @@ fn koepfe_an(p: &Partitur, midi: &[i32], v: usize, start: i64) -> Vec<Kopf> {
 /// was vorher da war, weicht.
 fn note_set_marks(r: &mut Ruf) -> Result<(), Fehler> {
     let text = r.text(2)?.to_string();
-    let (artikel, finger) = modell::marken_lesen(&text).map_err(|e| r.fehler(&e))?;
+    let (artikel, finger, saiten) = modell::marken_lesen(&text).map_err(|e| r.fehler(&e))?;
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let (v, k, _) = element(r, p, 1)?;
     let e = &mut p.stueck.stimmen[v][k];
@@ -413,6 +415,7 @@ fn note_set_marks(r: &mut Ruf) -> Result<(), Fehler> {
     }
     e.artikel = artikel;
     e.finger = finger;
+    e.saiten = saiten;
     p.geaendert();
     Ok(())
 }

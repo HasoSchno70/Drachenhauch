@@ -13,7 +13,7 @@
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
 //! Attribute, Text und die fünf Entitäten -- keine Namensräume, kein Schema.
 
-use crate::modell::{zahl, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
+use crate::modell::{zahl, STAMM, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
     MAX_SYSTEME, PPQ, STACCATO, STAERKEN, TENUTO};
 use crate::partitur::Name;
 use crate::satz;
@@ -503,6 +503,7 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
     }
     st.stimme = 0;
     st.enden_kuerzen();
+    st.tab_falten();
     Ok((st, gelesen))
 }
 
@@ -656,6 +657,14 @@ fn notationen_lesen(st: &mut Stueck, el: &Knoten, v: usize, legato: &mut [Vec<St
             let i = e.koepfe.iter().position(|q| q.ton.midi() == k.ton.midi()).unwrap_or(e.finger.len());
             e.finger.insert(i.min(e.finger.len()), f);
             e.finger.truncate(e.koepfe.len());
+        }
+        let saite = n.alle("technical").find_map(|t| t.text_von("string")).and_then(|s| s.parse::<u8>().ok()).filter(|s| (1..=10).contains(s));
+        if let (Some(s), Ok(Some(k))) = (saite, kopf_lesen(el, "", trommeln)) {
+            // (die Töne des Akkords kommen nach und nach: die Saite sitzt an ihrem)
+            let i = e.koepfe.iter().position(|q| q.ton.midi() == k.ton.midi()).unwrap_or(0);
+            while e.saiten.len() + 1 < e.koepfe.len() { e.saiten.push(0); }
+            e.saiten.insert(i.min(e.saiten.len()), s);
+            e.saiten.truncate(e.koepfe.len());
         }
         // Erst die Enden, dann die Anfänge (so liest es auch der Notentext).
         // Überkreuzte Bögen werden ineinander gelegte.
@@ -851,9 +860,19 @@ fn attribute(st: &mut Stueck, el: &Knoten, nr: &str, teilung: &mut f64, pos: i64
             ("C", "3") => Schluessel::Alt,
             ("C", "4") => Schluessel::Tenor,
             ("percussion", _) => Schluessel::Schlagzeug,
+            ("TAB", _) => Schluessel::Tab,
             (a, b) => return Err(format!("MusicXML Takt {}: Schluessel {}{} kann das Modul noch nicht", nr, a, b)),
         };
         st.schluessel_setzen(n - 1, if anfang { 0 } else { hier }, neu);
+    }
+    for d in el.alle("staff-details") {
+        let s = d.attr("number").and_then(|n| n.parse::<usize>().ok()).unwrap_or(1).clamp(1, MAX_SYSTEME) - 1;
+        let saiten: Vec<i32> = d.alle("staff-tuning").filter_map(|t| {
+            let stufe = "CDEFGAB".find(t.text_von("tuning-step")?)?;
+            let alter = t.text_von("tuning-alter").and_then(|a| a.parse::<f64>().ok()).unwrap_or(0.0) as i32;
+            Some((t.text_von("tuning-octave")?.parse::<i32>().ok()? + 1) * 12 + STAMM[stufe] + alter)
+        }).collect();
+        if st.tab(s) && (3..=10).contains(&saiten.len()) { st.stimmungen.insert(s, saiten); }
     }
     if let Some(t) = el.kind("transpose").filter(|_| st.versatz.is_empty()) {
         let z = |n: &str| t.text_von(n).and_then(|c| c.parse::<f64>().ok()).unwrap_or(0.0) as i32;
@@ -1183,6 +1202,11 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, teil: usize, stimme: usize, sy
         x.push_str(&staff);
         let mut hier = if i == 0 { einmal.clone() } else { String::new() };
         if let Some(f) = t.finger.get(i) { hier.push_str(&format!("          <technical>\n            <fingering>{}</fingering>\n          </technical>\n", f)); }
+        if let (Some(Some((s, b))), Some(n)) = (k.griff, t.tab) {
+            hier.push_str(&format!("          <technical>\n            <string>{}</string>\n            <fret>{}</fret>\n          </technical>\n", n - s, b));
+        } else if let Some(&s) = t.saiten.get(i).filter(|&&s| s > 0) {
+            hier.push_str(&format!("          <technical>\n            <string>{}</string>\n          </technical>\n", s));
+        }
         if t.artikel & ARPEGGIO != 0 { hier.push_str("          <arpeggiate/>\n"); }
         if k.fortsetzung || k.bogen || !hier.is_empty() {
             x.push_str("        <notations>\n");
@@ -1285,6 +1309,7 @@ fn schluessel_xml(s: Schluessel) -> (&'static str, i32) {
     match s.grund().0 {
         Schluessel::Bass => ("F", 4), Schluessel::Alt => ("C", 3), Schluessel::Tenor => ("C", 4),
         Schluessel::Schlagzeug => ("percussion", 2),
+        Schluessel::Tab => ("TAB", 5),
         _ => ("G", 2),
     }
 }
@@ -1347,7 +1372,9 @@ pub fn schreiben(st: &Stueck) -> String {
 
 /// Die Takte eines Instruments, des `nr`-ten Teils (ab 1).
 fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
+    let st = &st.tab_ausschreiben();
     let mut teile = satz::teile(st);
+    crate::tab::auf_saiten(st, &mut teile);
     satz::vorzeichen(st, &mut teile);
     let takte = st.takte_bis(st.laenge());
     let klammern = st.klammern(&takte);
@@ -1383,6 +1410,17 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
                 PPQ, st.tonart, st.zaehler, st.nenner));
             if systeme > 1 { x.push_str(&format!("        <staves>{}</staves>\n", systeme)); }
             for (s, &sl) in st.schluessel.iter().enumerate() { x.push_str(&clef_xml(s, sl, systeme)); }
+            for s in (0..systeme).filter(|&s| st.tab(s)) {
+                let nummer = if systeme > 1 { format!(" number=\"{}\"", s + 1) } else { String::new() };
+                x.push_str(&format!("        <staff-details{}>\n          <staff-lines>{}</staff-lines>\n", nummer, st.stimmung(s).len()));
+                for (i, &m) in st.stimmung(s).iter().enumerate() {
+                    let t = st.schreibweise_in(m, 0);
+                    let alter = if t.alter != 0 { format!("            <tuning-alter>{}</tuning-alter>\n", t.alter) } else { String::new() };
+                    x.push_str(&format!("          <staff-tuning line=\"{}\">\n            <tuning-step>{}</tuning-step>\n{}            <tuning-octave>{}</tuning-octave>\n          </staff-tuning>\n",
+                        i + 1, "CDEFGAB".as_bytes()[t.stufe as usize] as char, alter, t.oktave));
+                }
+                x.push_str("        </staff-details>\n");
+            }
             if let Some(&n) = st.versatz.get(&0).filter(|_| st.geschrieben) {
                 // die Stufen zu den Halbtönen, Oktaven für sich
                 let stufen = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6][(n.abs() % 12) as usize] * n.signum();

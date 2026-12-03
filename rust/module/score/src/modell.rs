@@ -20,12 +20,12 @@ pub const KUERZESTE: i64 = GANZE / 64;
 /// tiefer bzw. höher, als sie stehen (die kleine 8 am Schlüssel); notiert ist
 /// immer der klingende Ton.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Schluessel { Violin, Bass, Alt, Tenor, Violin8, ViolinHoch, Bass8, Schlagzeug }
+pub enum Schluessel { Violin, Bass, Alt, Tenor, Violin8, ViolinHoch, Bass8, Schlagzeug, Tab }
 
-const SCHLUESSEL: [(Schluessel, &str); 8] = [
+const SCHLUESSEL: [(Schluessel, &str); 9] = [
     (Schluessel::Violin, "treble"), (Schluessel::Bass, "bass"), (Schluessel::Alt, "alto"), (Schluessel::Tenor, "tenor"),
     (Schluessel::Violin8, "treble8vb"), (Schluessel::ViolinHoch, "treble8va"), (Schluessel::Bass8, "bass8vb"),
-    (Schluessel::Schlagzeug, "percussion"),
+    (Schluessel::Schlagzeug, "percussion"), (Schluessel::Tab, "tab"),
 ];
 
 impl Schluessel {
@@ -47,7 +47,7 @@ impl Schluessel {
     pub fn lesen(v: &str) -> Ergebnis<Schluessel> {
         let v = match v { "violin" | "g" => "treble", "f" => "bass", "c" => "alto", v => v };
         SCHLUESSEL.iter().find(|s| s.1 == v).map(|s| s.0)
-            .ok_or_else(|| format!("clef={} -- erwartet treble, bass, alto, tenor, treble8vb, treble8va, bass8vb oder percussion", v))
+            .ok_or_else(|| format!("clef={} -- erwartet treble, bass, alto, tenor, treble8vb, treble8va, bass8vb, percussion oder tab", v))
     }
 }
 
@@ -207,6 +207,9 @@ pub struct Element {
     pub artikel: u32,
     /// Fingersatz (0 bis 5), der unterste Ton zuerst; höchstens je Ton einer.
     pub finger: Vec<u8>,
+    /// Auf welcher Saite ein Ton liegt (1 die höchste, 0 egal), der unterste
+    /// Ton zuerst -- für die Tabulatur.
+    pub saiten: Vec<u8>,
     /// So viele Legatobögen enden hier bzw. beginnen hier (ineinander:
     /// erst schließen, dann öffnen; der zuletzt geöffnete schließt zuerst).
     pub legato_auf: u8,
@@ -222,7 +225,7 @@ pub struct Element {
 
 impl Element {
     pub fn neu(koepfe: Vec<Kopf>, dauer: i64) -> Element {
-        Element { koepfe, dauer, staerke: None, tuole: None, unsichtbar: false, artikel: 0, finger: Vec::new(), legato_auf: 0, legato_zu: 0,
+        Element { koepfe, dauer, staerke: None, tuole: None, unsichtbar: false, artikel: 0, finger: Vec::new(), saiten: Vec::new(), legato_auf: 0, legato_zu: 0,
                   vorschlaege: Vec::new(), kreuz: None, silben: Vec::new() }
     }
     /// Die Silbe der Strophe `n` (ab 0).
@@ -374,6 +377,8 @@ pub struct Stueck {
     /// Transponierende Instrumente: je erstem System, um wie viele Halbtöne
     /// es anders klingt, als der Spieler liest (Klarinette in B: -2).
     pub versatz: BTreeMap<usize, i32>,
+    /// Die leeren Saiten der Tab-Systeme, von unten (sonst Gitarre).
+    pub stimmungen: BTreeMap<usize, Vec<i32>>,
     /// Die Noten stehen, wie der Spieler sie liest, nicht wie sie klingen.
     pub geschrieben: bool,
     /// Mehrere leere Takte hintereinander als eine Mehrtaktpause setzen.
@@ -596,6 +601,7 @@ struct Zusatz {
     bogen: bool,
     artikel: u32,
     finger: Vec<u8>,
+    saiten: Vec<u8>,
     auf: u8,
     zu: u8,
 }
@@ -614,9 +620,16 @@ fn zusatz_lesen(w: &str, z: &[char], mut i: usize, zs: &mut Zusatz) -> Ergebnis<
                     i += 2;
                     continue;
                 }
+                if z.get(i + 1) == Some(&'s') && z.get(i + 2).is_some_and(|c| c.is_ascii_digit()) {
+                    let n: String = z[i + 2..].iter().take_while(|c| c.is_ascii_digit()).collect();
+                    let s = n.parse::<u8>().ok().filter(|s| *s <= 10).ok_or_else(|| format!("'{}': Saite {} -- erwartet 1 (die hoechste) bis 10", w, n))?;
+                    zs.saiten.push(s);
+                    i += 2 + n.len();
+                    continue;
+                }
                 let rest: String = z[i + 1..].iter().collect();
                 let Some((name, bit)) = ARTIKEL.iter().find(|(n, _)| rest.starts_with(n)) else {
-                    return Err(format!("'{}': unbekannte Artikulation '-{}' -- erwartet -. -- -> -^ -fermata -tr -trem3 -mordent -prall -turn -gliss -breath (alle im Handbuch) oder einen Finger (-1)",
+                    return Err(format!("'{}': unbekannte Artikulation '-{}' -- erwartet -. -- -> -^ -fermata -tr -trem3 -mordent -prall -turn -gliss -breath (alle im Handbuch), einen Finger (-1) oder eine Saite (-s2)",
                         w, rest.chars().next().map(String::from).unwrap_or_default()));
                 };
                 zs.artikel |= bit;
@@ -633,16 +646,16 @@ fn zusatz_lesen(w: &str, z: &[char], mut i: usize, zs: &mut Zusatz) -> Ergebnis<
     Ok(())
 }
 
-/// Artikulation und Fingersatz, wie sie im Notentext hinter der Dauer
-/// stehen (`-.-1`).
-pub fn marken_lesen(text: &str) -> Ergebnis<(u32, Vec<u8>)> {
+/// Artikulation, Fingersatz und Saiten, wie sie im Notentext hinter der
+/// Dauer stehen (`-.-1-s2`).
+pub fn marken_lesen(text: &str) -> Ergebnis<(u32, Vec<u8>, Vec<u8>)> {
     let z: Vec<char> = text.chars().filter(|c| !c.is_whitespace()).collect();
     let mut zs = Zusatz::default();
     zusatz_lesen(text, &z, 0, &mut zs)?;
     if zs.bogen || zs.auf > 0 || zs.zu > 0 {
         return Err(format!("'{}': hier stehen nur Artikulation und Fingersatz", text));
     }
-    Ok((zs.artikel, zs.finger))
+    Ok((zs.artikel, zs.finger, zs.saiten))
 }
 
 /// Dasselbe als Text.
@@ -653,14 +666,17 @@ fn marken_teil(e: &Element, erstes: bool, letztes: bool) -> String {
     let hier = e.artikel & (TREMOLI | if erstes { !AM_ENDE } else { 0 } | if letztes { AM_ENDE } else { 0 });
     let mut t = String::new();
     for (name, bit) in ARTIKEL { if hier & bit != 0 { t.push('-'); t.push_str(name); } }
-    if erstes { for f in &e.finger { t.push_str(&format!("-{}", f)); } }
+    if erstes {
+        for f in &e.finger { t.push_str(&format!("-{}", f)); }
+        for s in &e.saiten { t.push_str(&format!("-s{}", s)); }
+    }
     t
 }
 
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
-            zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0, taktzahlen: false, versatz: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false,
+            zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0, taktzahlen: false, versatz: BTreeMap::new(), stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: None, gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
             angaben: Default::default(), namen: BTreeMap::new(), lied: BTreeMap::new(), kurzer_strich: None,
@@ -882,7 +898,7 @@ impl Stueck {
     fn notiert(&mut self, mut koepfe: Vec<Kopf>, z: &Zusatz, unsichtbar: bool, w: &str) -> Ergebnis<()> {
         if let Some((schraeg, liste, _)) = self.vorschlag.as_mut() {
             if koepfe.is_empty() { return Err(format!("'{}' im Vorschlag -- dort stehen nur Noten und Akkorde", w)); }
-            if z.auf > 0 || z.zu > 0 || z.artikel != 0 || z.bogen || !z.finger.is_empty() {
+            if z.auf > 0 || z.zu > 0 || z.artikel != 0 || z.bogen || !z.finger.is_empty() || !z.saiten.is_empty() {
                 return Err(format!("'{}': eine Vorschlagsnote hat keine Boegen, keine Artikulation und keinen Fingersatz", w));
             }
             koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
@@ -926,6 +942,7 @@ impl Stueck {
         }
         offen += z.auf;
         let toene: std::collections::HashSet<i32> = koepfe.iter().map(|k| k.ton.midi()).collect();
+        if z.saiten.len() > toene.len() { return Err(format!("'{}': mehr Saiten als Toene", w)); }
         if z.finger.len() > toene.len() {
             return Err(format!("'{}': {} Finger fuer {}", w, z.finger.len(), if toene.len() == 1 { "einen Ton".into() } else { format!("{} Toene", toene.len()) }));
         }
@@ -935,6 +952,7 @@ impl Stueck {
             e.tuole = tuole;
             e.artikel = z.artikel;
             e.finger = z.finger.clone();
+            e.saiten = z.saiten.clone();
             e.legato_auf = z.auf;
             e.legato_zu = z.zu;
             e.vorschlaege = vorschlaege;
@@ -1410,7 +1428,7 @@ impl Stueck {
             let zs = self.dauer_lesen(w, &z, 1)?;
             if zs.bogen { return Err(format!("'{}': eine Pause hat keinen Haltebogen", w)); }
             if zs.auf > 0 || zs.zu > 0 { return Err(format!("'{}': eine Pause hat keinen Legatobogen", w)); }
-            if zs.artikel & !FERMATE != 0 || !zs.finger.is_empty() || (z[0] == 's' && zs.artikel != 0) {
+            if zs.artikel & !FERMATE != 0 || !zs.finger.is_empty() || !zs.saiten.is_empty() || (z[0] == 's' && zs.artikel != 0) {
                 return Err(format!("'{}': an einer Pause steht nur eine Fermate (-fermata)", w));
             }
             return self.notiert(Vec::new(), &zs, z[0] == 's', w);
@@ -1544,7 +1562,11 @@ impl Stueck {
                 // Wechsel an der Stelle der Stimme (auch mitten im Takt)
                 let neu = Schluessel::lesen(v)?;
                 let pos = self.laenge_von(self.stimme);
-                self.schluessel_setzen(self.system(), pos, neu);
+                let s = self.system();
+                if pos > 0 && (neu == Schluessel::Tab) != self.tab(s) {
+                    return Err(format!("clef={} -- eine Tabulatur ist ein eigenes System: clef=tab steht vor der ersten Note", v));
+                }
+                self.schluessel_setzen(s, pos, neu);
             }
             "tempo" => {
                 let (wort, pos) = self.wort_stelle(v)?;
@@ -1579,6 +1601,11 @@ impl Stueck {
                     .ok_or_else(|| format!("transpose={} -- erwartet -36 bis 36 Halbtoene, Klarinette in B: -2", v))?;
                 let s = self.system();
                 if n == 0 { self.versatz.remove(&s); } else { self.versatz.insert(s, n); }
+            }
+            "tuning" => {
+                let t = crate::tab::stimmung_lesen(v)?;
+                let s = self.system();
+                self.stimmungen.insert(s, t);
             }
             "written" => self.geschrieben = match v {
                 "on" => true,
@@ -1709,7 +1736,7 @@ impl Stueck {
         let name = |s: usize| self.namen.get(&s).map(|n| {
             let kurz = if n.kurz.is_empty() { String::new() } else { format!(" abbr={}", text_schreiben(&n.kurz)) };
             format!(" part={}{}", text_schreiben(&n.name), kurz)
-        }).unwrap_or_default() + &self.versatz.get(&s).map(|n| format!(" transpose={}", n)).unwrap_or_default();
+        }).unwrap_or_default() + &self.versatz.get(&s).map(|n| format!(" transpose={}", n)).unwrap_or_default() + &self.stimmung_als_text(s);
         t.push_str(&name(0));
         let laengste = (0..self.stimmen.len()).find(|&v| self.laenge_von(v) == self.laenge()).unwrap_or(0);
         for s in 0..self.systeme() {
@@ -3038,8 +3065,8 @@ mod tests {
 
     #[test]
     fn marken_und_boegen_nachtragen() {
-        assert_eq!(marken_lesen("-.-1 -3-tr"), Ok((1 | TRILLER, vec![1, 3])));
-        assert_eq!(marken_lesen(""), Ok((0, vec![])));
+        assert_eq!(marken_lesen("-.-1 -3-tr"), Ok((1 | TRILLER, vec![1, 3], vec![])));
+        assert_eq!(marken_lesen("-s2-s0"), Ok((0, vec![], vec![2, 0])));
         for t in ["-.~", "-1(", "x", "-7"] { assert!(marken_lesen(t).is_err(), "{}", t); }
         // Zurueck als Text, wie ihn der Notentext schreibt
         let s = stueck("<c4 e>/4-.-tr-1-3 d r/2-fermata |");

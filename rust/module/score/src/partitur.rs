@@ -39,6 +39,7 @@ impl Stueck {
         (st.zaehler, st.nenner, st.tonart, st.tempo, st.taktzahlen) = (self.zaehler, self.nenner, self.tonart, self.tempo, self.taktzahlen);
         (st.mehrtaktpausen, st.geschrieben) = (self.mehrtaktpausen, self.geschrieben);
         if self.versatz_von(ins) != 0 { st.versatz.insert(0, self.versatz_von(ins)); }
+        for (&s, t) in self.stimmungen.range(r.clone()) { st.stimmungen.insert(s - r.start, t.clone()); }
         (st.grenzen, st.angaben, st.gruppen) = (self.grenzen.clone(), self.angaben.clone(), self.gruppen);
         st.schluessel = self.schluessel[r.clone()].to_vec();
         for (&(s, p), &k) in &self.schluessel_wechsel {
@@ -112,6 +113,7 @@ impl Stueck {
         }
         self.gruppen += b.gruppen;
         for (s, n) in b.versatz { self.versatz.insert(s + s0, n); }
+        for (s, t) in b.stimmungen { self.stimmungen.insert(s + s0, t); }
         for (p, g) in b.grenzen { self.grenzen.entry(p).or_insert(g); }
         self.namen.insert(s0, name);
         Ok(())
