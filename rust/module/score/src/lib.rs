@@ -140,6 +140,13 @@ fn part_name(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn part_program(r: &mut Ruf) -> Result<(), Fehler> {
+    let i = instrument(r)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_ganz(p.stueck.programm_von(&i) as i64);
+    Ok(())
+}
+
 fn part_staff(r: &mut Ruf) -> Result<(), Fehler> {
     let i = instrument(r)?;
     r.gib_ganz(i.systeme.start as i64 + 1);
@@ -671,6 +678,7 @@ modul!("score",
         befehl!("SCORE_PARTS", "SCORE_PARTS(path: STRING) AS ARRAY OF STRING", parts),
         befehl!("SCORE_PART_COUNT", "SCORE_PART_COUNT(score: SCORE) AS INTEGER", part_count),
         befehl!("SCORE_PART_NAME$", "SCORE_PART_NAME$(score: SCORE, part: INTEGER) AS STRING", part_name),
+        befehl!("SCORE_PART_PROGRAM", "SCORE_PART_PROGRAM(score: SCORE, part: INTEGER) AS INTEGER", part_program),
         befehl!("SCORE_PART_STAFF", "SCORE_PART_STAFF(score: SCORE, part: INTEGER) AS INTEGER", part_staff),
         befehl!("SCORE_PART_EXTRACT", "SCORE_PART_EXTRACT(score: SCORE, part: INTEGER) AS SCORE", part_extract),
         befehl!("SCORE_SAVE", "SCORE_SAVE(score: SCORE, path: STRING)", save),
@@ -734,6 +742,7 @@ doku!(
         ("SCORE_LOAD", "ein Stueck aus einer Datei: Notentext, MusicXML (.musicxml, .xml) oder .mxl; part waehlt den Teil, -1 nimmt alle untereinander", "a piece from a file: note text, MusicXML (.musicxml, .xml) or .mxl; part picks the part, -1 takes all of them"),
         ("SCORE_PART_COUNT", "Zahl der Instrumente (im Notentext part=\"...\" an ihrem ersten System)", "number of instruments (part=\"...\" at their first staff in note text)"),
         ("SCORE_PART_NAME$", "der Name eines Instruments (ab 0)", "the name of an instrument (from 0)"),
+        ("SCORE_PART_PROGRAM", "der Klang eines Instruments nach General MIDI, 1 bis 128 (im Notentext program=41; ohne: 1, Klavier)", "the sound of an instrument in General MIDI, 1 to 128 (program=41 in note text; without: 1, a piano)"),
         ("SCORE_PART_STAFF", "das erste System eines Instruments (ab 1)", "the first staff of an instrument (from 1)"),
         ("SCORE_PART_EXTRACT", "ein Instrument als eigenes Stueck (Stimmauszug)", "one instrument as a piece of its own"),
         ("SCORE_FROM_NOTES", "ein Stueck aus gespielten Toenen (je Note Beginn, Dauer in Vierteln, Ton, Anschlag, Spur -- wie SCORE_EVENTS): quantisiert, Triolen, Systeme, Stimmen, Tonart und Schreibweise; options etwa \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\"", "a piece from played notes (per note start, duration in quarter beats, pitch, velocity, track -- like SCORE_EVENTS): quantized, triplets, staves, voices, key and spelling; options like \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\""),

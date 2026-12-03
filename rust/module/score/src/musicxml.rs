@@ -327,6 +327,12 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
     let mut st = Stueck::neu();
     angaben_lesen(&mut st, w);
     let trommeln = trommeln_lesen(w);
+    let eintrag = w.kind("part-list").and_then(|l| l.alle("score-part").find(|p| p.attr("id") == part.attr("id")));
+    if let Some(n) = eintrag.and_then(|p| p.alle("midi-instrument").find(|m| m.kind("midi-unpitched").is_none()))
+        .and_then(|m| m.text_von("midi-program")).and_then(|n| n.parse::<u8>().ok()).filter(|n| (2..=128).contains(n)) { st.programme.insert(0, n); }
+    let mut schwung = Vec::new();
+    part.suche("swing", &mut schwung);
+    st.swing = schwung.first().is_some_and(|s| s.kind("straight").is_none());
     let mut teilung = 1.0f64;
     let alle_stimmen = MAX_STIMMEN * MAX_SYSTEME;
     // Je System die Namen der Stimmen in der Reihenfolge ihres Auftretens.
@@ -1518,6 +1524,11 @@ pub fn schreiben(st: &Stueck) -> String {
         if !ins.name.kurz.is_empty() { x.push_str(&format!("      <part-abbreviation>{}</part-abbreviation>\n", xml_text(&ins.name.kurz))); }
         let trommeln: std::collections::BTreeSet<u8> = st.stimmen.iter().take(ins.systeme.end * MAX_STIMMEN).skip(ins.systeme.start * MAX_STIMMEN).flatten()
             .flat_map(|e| e.koepfe.iter().chain(e.vorschlaege.iter().flat_map(|v| v.koepfe.iter()))).map(|k| k.ton.trommel).filter(|&t| t > 0).collect();
+        let programm = st.programm_von(ins);
+        if trommeln.is_empty() && programm != 1 {
+            x.push_str(&format!("      <score-instrument id=\"P{0}-I0\">\n        <instrument-name>{1}</instrument-name>\n      </score-instrument>\n      <midi-instrument id=\"P{0}-I0\">\n        <midi-program>{2}</midi-program>\n      </midi-instrument>\n",
+                i + 1, xml_text(name), programm));
+        }
         for t in &trommeln {
             x.push_str(&format!("      <score-instrument id=\"P{}-I{}\">\n        <instrument-name>{}</instrument-name>\n      </score-instrument>\n", i + 1, t, trommel::name(*t)));
         }
@@ -1613,6 +1624,7 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
                 "      <direction placement=\"above\">\n        <direction-type>\n          <metronome>\n",
                 "            <beat-unit>quarter</beat-unit>\n            <per-minute>{0}</per-minute>\n          </metronome>\n",
                 "        </direction-type>\n        <sound tempo=\"{0}\"/>\n      </direction>\n"), zahl(st.tempo)));
+            if st.swing { x.push_str("      <sound>\n        <swing>\n          <first>2</first>\n          <second>1</second>\n          <swing-type>eighth</swing-type>\n        </swing>\n      </sound>\n"); }
         } else if ga.takt.is_some() || ga.tonart.is_some() || schl_hier(takt.start).next().is_some() {
             x.push_str("      <attributes>\n");
             if let Some(k) = ga.tonart { x.push_str(&format!("        <key>\n          <fifths>{}</fifths>\n        </key>\n", k)); }

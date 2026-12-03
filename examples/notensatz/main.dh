@@ -163,6 +163,29 @@ FUNCTION schlagzeug(stimme AS FLOAT) AS BOOLEAN
     RETURN SCORE_STAFF_CLEF$(stueck, INT(stimme) \ 4 + 1) = "percussion"
 END FUNCTION
 
+' Welches Instrument spielt eine Stimme? (ab 0, wie SCORE_PART_...)
+FUNCTION instrument(stimme AS FLOAT) AS INTEGER
+    DIM teil AS INTEGER = SCORE_PART_COUNT(stueck) - 1
+    WHILE teil > 0 AND SCORE_PART_STAFF(stueck, teil) > INT(stimme) \ 4 + 1
+        teil = teil - 1
+    WEND
+    RETURN teil
+END FUNCTION
+
+' Ein Ton in der Klangfarbe seines Instruments (program= im Notentext, nach
+' General MIDI): Streicher und Blech, Rohrblatt, Floeten, sonst gezupft.
+FUNCTION ton(programm AS INTEGER, hz AS FLOAT, ms AS INTEGER) AS INTEGER
+    SELECT CASE programm
+        CASE 41 TO 64
+            RETURN AUDIO_NOTE("saw", hz, ms, 40, 200, 0.8, 120, 0.3, 0.004, 5.5)
+        CASE 65 TO 72
+            RETURN AUDIO_NOTE("square", hz, ms, 20, 200, 0.7, 80, 0.25)
+        CASE 73 TO 80
+            RETURN AUDIO_NOTE("sine", hz, ms, 30, 200, 0.8, 100, 0.6, 0.003, 5)
+    END SELECT
+    RETURN AUDIO_NOTE("triangle", hz, ms, 4, 250, 0.5, 120, 0.6)
+END FUNCTION
+
 ' Ein Schlag: Trommeln als kurzer, fallender Ton, Becken als Rauschen.
 FUNCTION trommel(nr AS INTEGER) AS INTEGER
     SELECT CASE nr
@@ -190,7 +213,7 @@ SUB planen(jetzt AS FLOAT)
         IF schlagzeug(ereignisse[geplant + 4]) THEN
             klang = trommel(INT(ereignisse[geplant + 2]))
         ELSE
-            klang = AUDIO_NOTE("triangle", 440.0 * POW(2.0, (ereignisse[geplant + 2] - 69) / 12.0), ms, 4, 250, 0.5, 120, 0.6)
+            klang = ton(SCORE_PART_PROGRAM(stueck, instrument(ereignisse[geplant + 4])), 440.0 * POW(2.0, (ereignisse[geplant + 2] - 69) / 12.0), ms)
         END IF
         AUDIO_PLAY_AT(klang, uhr, INT(ROUND(t * TICKS)), ereignisse[geplant + 3] / 127.0)
         ARRAY_PUSH(klaenge, klang)
@@ -212,6 +235,11 @@ END SUB
 ' ---- Ueber MIDI: dieselben Ereignisse als .mid. Dateien schreibt das Modul
 ' midi in jedem Bau (darum OPTIONAL: ohne Geraete-Teil keine Warnung);
 ' abspielen an einem Geraet: MIDI_FILE_PLAY.
+FUNCTION kanal(teil AS INTEGER) AS INTEGER
+    DIM n AS INTEGER = teil MOD 15 + 1
+    RETURN IIF(n >= 10, n + 1, n)
+END FUNCTION
+
 SUB midiSchreiben()
     DIM mf AS MIDI_FILE = MIDI_FILE_NEW()
     DIM k AS INTEGER
@@ -219,10 +247,13 @@ SUB midiSchreiben()
     FOR k = 0 TO LEN(tempi) - 1 STEP 2
         MIDI_FILE_SET_TEMPO(mf, tempi[k + 1], tempi[k])
     NEXT
+    ' Je Instrument ein Kanal mit seinem Klang; Schlagzeug steht auf Kanal 10.
+    FOR k = 0 TO MIN(SCORE_PART_COUNT(stueck), 15) - 1
+        MIDI_FILE_ADD_EVENT(mf, 0, 0, 192, SCORE_PART_PROGRAM(stueck, k) - 1, 0, kanal(k))
+    NEXT
     DIM e AS ARRAY OF FLOAT = SCORE_EVENTS(stueck)
     FOR k = 0 TO LEN(e) - 1 STEP 5
-        ' (Schlagzeug steht in MIDI auf Kanal 10)
-        MIDI_FILE_ADD_NOTE(mf, 0, IIF(schlagzeug(e[k + 4]), 10, 1), INT(e[k + 2]), INT(e[k + 3]), e[k], e[k + 1])
+        MIDI_FILE_ADD_NOTE(mf, 0, IIF(schlagzeug(e[k + 4]), 10, kanal(instrument(e[k + 4]))), INT(e[k + 2]), INT(e[k + 3]), e[k], e[k + 1])
     NEXT
     MIDI_FILE_SAVE(mf, "stueck.mid")
     MIDI_FILE_FREE(mf)

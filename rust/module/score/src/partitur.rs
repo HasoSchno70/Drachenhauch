@@ -53,6 +53,8 @@ impl Stueck {
         st.taktbild = self.taktbild.clone();
         (st.griffbilder, st.griffe_hand) = (self.griffbilder, self.griffe_hand.clone());
         (st.mehrtaktpausen, st.geschrieben) = (self.mehrtaktpausen, self.geschrieben);
+        st.swing = self.swing;
+        if self.programm_von(ins) != 1 { st.programme.insert(0, self.programm_von(ins)); }
         if self.versatz_von(ins) != 0 { st.versatz.insert(0, self.versatz_von(ins)); }
         for (&s, t) in self.stimmungen.range(r.clone()) { st.stimmungen.insert(s - r.start, t.clone()); }
         (st.grenzen, st.angaben, st.gruppen) = (self.grenzen.clone(), self.angaben.clone(), self.gruppen);
@@ -92,6 +94,9 @@ impl Stueck {
 
     /// Um wie viele Halbtöne ein Instrument anders klingt, als der Spieler liest.
     pub fn versatz_von(&self, i: &Instrument) -> i32 { self.versatz.range(i.systeme.clone()).next().map(|(_, &n)| n).unwrap_or(0) }
+
+    /// Der Klang eines Instruments nach General MIDI (1: Klavier, 41: Violine).
+    pub fn programm_von(&self, i: &Instrument) -> u8 { self.programme.range(i.systeme.clone()).next().map(|(_, &n)| n).unwrap_or(1) }
 
     /// Dasselbe für das Instrument eines Systems.
     pub fn versatz_in(&self, system: usize) -> i32 {
@@ -155,6 +160,7 @@ impl Stueck {
             self.stimmen.push(v);
         }
         self.gruppen += b.gruppen;
+        for (s, n) in b.programme { self.programme.insert(s + s0, n); }
         for (s, n) in b.versatz { self.versatz.insert(s + s0, n); }
         self.griffbilder |= b.griffbilder;
         for (a, g) in b.griffe_hand { self.griffe_hand.entry(a).or_insert(g); }

@@ -460,6 +460,11 @@ pub struct Stueck {
     /// Transponierende Instrumente: je erstem System, um wie viele Halbtöne
     /// es anders klingt, als der Spieler liest (Klarinette in B: -2).
     pub versatz: BTreeMap<usize, i32>,
+    /// Der Klang eines Instruments je erstem System, nach General MIDI ab 1
+    /// (sonst 1, ein Klavier).
+    pub programme: BTreeMap<usize, u8>,
+    /// Achtelpaare klingen lang-kurz.
+    pub swing: bool,
     /// Die leeren Saiten der Tab-Systeme, von unten (sonst Gitarre).
     pub stimmungen: BTreeMap<usize, Vec<i32>>,
     /// Die Noten stehen, wie der Spieler sie liest, nicht wie sie klingen.
@@ -766,7 +771,7 @@ fn marken_teil(e: &Element, erstes: bool, letztes: bool) -> String {
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
-            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0, taktzahlen: false, versatz: BTreeMap::new(), stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, griffbilder: false, griffe_hand: BTreeMap::new(), verbund: BTreeMap::new(), leere_weg: false,
+            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0, taktzahlen: false, versatz: BTreeMap::new(), programme: BTreeMap::new(), swing: false, stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, griffbilder: false, griffe_hand: BTreeMap::new(), verbund: BTreeMap::new(), leere_weg: false,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: None, gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
             angaben: Default::default(), namen: BTreeMap::new(), lied: BTreeMap::new(), kurzer_strich: None,
@@ -1736,6 +1741,17 @@ impl Stueck {
                 let s = self.system();
                 if n == 0 { self.versatz.remove(&s); } else { self.versatz.insert(s, n); }
             }
+            "program" => {
+                let n = v.parse::<u8>().ok().filter(|n| (1..=128).contains(n))
+                    .ok_or_else(|| format!("program={} -- erwartet 1 bis 128 (General MIDI, Violine: 41)", v))?;
+                let s = self.system();
+                if n == 1 { self.programme.remove(&s); } else { self.programme.insert(s, n); }
+            }
+            "swing" => self.swing = match v {
+                "on" => true,
+                "off" => false,
+                _ => return Err(format!("swing={} -- erwartet on oder off", v)),
+            },
             "tuning" => {
                 let t = crate::tab::stimmung_lesen(v)?;
                 let s = self.system();
@@ -1765,7 +1781,7 @@ impl Stueck {
                 let i = ANGABEN.iter().position(|&a| a == k).unwrap();
                 self.angaben[i] = text_lesen(k, v)?;
             }
-            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, hide, transpose, tuning, frames, frame, above, below, fig, mark, numbers, title, subtitle, composer oder lyricist", k)),
+            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, hide, program, swing, transpose, tuning, frames, frame, above, below, fig, mark, numbers, title, subtitle, composer oder lyricist", k)),
         }
         Ok(())
     }
@@ -1908,6 +1924,7 @@ impl Stueck {
         if self.geschrieben { t.push_str(" written=on"); }
         if self.mehrtaktpausen { t.push_str(" multirest=on"); }
         if self.leere_weg { t.push_str(" hide=on"); }
+        if self.swing { t.push_str(" swing=on"); }
         if self.griffbilder { t.push_str(" frames=on"); }
         for (a, g) in &self.griffe_hand { t.push_str(&format!(" frame={}", text_schreiben(&format!("{} {}", a, crate::griffbild::text(g))))); }
         for (k, a) in ANGABEN.iter().zip(&self.angaben) {
@@ -1916,7 +1933,7 @@ impl Stueck {
         let name = |s: usize| self.namen.get(&s).map(|n| {
             let kurz = if n.kurz.is_empty() { String::new() } else { format!(" abbr={}", text_schreiben(&n.kurz)) };
             format!(" part={}{}", text_schreiben(&n.name), kurz)
-        }).unwrap_or_default() + &self.verbund.get(&s).map(|n| format!(" group={}", n)).unwrap_or_default() + &self.versatz.get(&s).map(|n| format!(" transpose={}", n)).unwrap_or_default() + &self.stimmung_als_text(s);
+        }).unwrap_or_default() + &self.verbund.get(&s).map(|n| format!(" group={}", n)).unwrap_or_default() + &self.versatz.get(&s).map(|n| format!(" transpose={}", n)).unwrap_or_default() + &self.programme.get(&s).map(|n| format!(" program={}", n)).unwrap_or_default() + &self.stimmung_als_text(s);
         t.push_str(&name(0));
         let laengste = (0..self.stimmen.len()).find(|&v| self.laenge_von(v) == self.laenge()).unwrap_or(0);
         for s in 0..self.systeme() {
@@ -2406,6 +2423,19 @@ impl Stueck {
                 r.1 = r.1.max(bis.min(wieder) - r.0);
             }
         }
+        if self.swing {
+            for v in 0..self.stimmen.len() {
+                let paare = self.achtelpaare(v);
+                // Im Schlag vor und nach der zweiten Achtel läuft die Zeit anders.
+                let h = PPQ / 2;
+                let um = |t: i64| match paare.range(t - h + 1..=t + h).next() {
+                    Some(&s) if t <= s => s - h + (t - s + h) * 4 / 3,
+                    Some(&s) => s + h / 3 + (t - s) * 2 / 3,
+                    None => t,
+                };
+                for r in roh.iter_mut().filter(|r| r.4 == v) { (r.0, r.1) = (um(r.0), um(r.0 + r.1) - um(r.0)); }
+            }
+        }
         let klingt: Vec<i32> = self.instrumente().iter().flat_map(|i| vec![self.klingt(i); i.systeme.len()]).collect();
         for r in roh.iter_mut() { r.2 = (r.2 + klingt.get(r.4 / MAX_STIMMEN).copied().unwrap_or(0)).clamp(0, 127); }
         let beats = |t: i64| t as f64 / PPQ as f64;
@@ -2418,6 +2448,21 @@ impl Stueck {
             }
         }
         aus.sort_by(|a, b| a[0].partial_cmp(&b[0]).unwrap().then(a[4].partial_cmp(&b[4]).unwrap()).then(a[2].partial_cmp(&b[2]).unwrap()));
+        aus
+    }
+
+    /// Wo in einer Stimme die zweite Achtel eines Paars beginnt: ein Schlag
+    /// aus zwei Hälften, keine Triole und nichts Kürzeres darin.
+    fn achtelpaare(&self, v: usize) -> std::collections::BTreeSet<i64> {
+        let mut aus = std::collections::BTreeSet::new();
+        let mut pos = 0;
+        let halb = |e: &Element| e.tuole.is_none() && e.dauer >= PPQ / 2;
+        let stimme = self.ausgeschrieben(v);
+        for (i, e) in stimme.iter().enumerate() {
+            let t = self.takt_an(pos);
+            if self.taktart_an(pos).1 <= 4 && (pos - t.start + t.versatz) % PPQ == PPQ / 2 && halb(e) && i > 0 && halb(&stimme[i - 1]) { aus.insert(pos); }
+            pos += e.dauer;
+        }
         aus
     }
 
@@ -3413,6 +3458,26 @@ mod tests {
         let n = |t: &str| stueck(t).ereignisse().len();
         assert_eq!(n("c5/4~-trline c5/4~ c5/2 d/4"), n("c5/1-tr d/4"));
         assert_eq!(n("c5/4~-tr c5/4 c5/2"), n("c5/2-trline c5/2"));
+    }
+
+    #[test]
+    fn swing_und_programm() {
+        let z = |t: &str| stueck(t).ereignisse().iter().map(|e| ((e[0] * 12.0).round() as i64, (e[1] * 12.0).round() as i64)).collect::<Vec<_>>();
+        // (in Zwoelfteln eines Viertels) lang-kurz, auch nach einer Pause und in eine Synkope
+        assert_eq!(z("swing=on c4/8 d r e f/4 g/8 a |"), [(0, 8), (8, 4), (20, 4), (24, 12), (36, 8), (44, 4)]);
+        assert_eq!(z("swing=on c4/8 d/4 e/8 f/2 |"), [(0, 8), (8, 12 + 0), (20, 4), (24, 24)]);
+        assert_eq!(z("swing=on c4/8 d-. e/4"), [(0, 8), (8, 2), (12, 12)]);
+        // Triolen, Sechzehntel, Punktierte und Dreiertakte bleiben
+        for t in ["{3 c4/8 d e } f/16 g a b c5/8. d/16 e/8 f/16 g |", "time=6/8 c4/8 d e f g a |"] { assert_eq!(z(&format!("swing=on {}", t)), z(t), "{}", t); }
+        let s = stueck("swing=on part=\"Violine\" program=41 c5/1 | staff=2 part=\"Klavier\" program=1 c4 | staff=3 part=\"X\" program=74 c4 |");
+        assert_eq!(s.instrumente().iter().map(|i| s.programm_von(i)).collect::<Vec<_>>(), [41, 1, 74]);
+        assert_eq!(stueck(&s.text()).text(), s.text());
+        assert!(s.text().contains("program=41") && !s.text().contains("program=1 "));
+        let m = crate::musicxml::alle_lesen(&crate::musicxml::schreiben(&s)).unwrap();
+        assert_eq!(m.text(), s.text());
+        assert!(!crate::musicxml::alle_lesen(&crate::musicxml::schreiben(&stueck("c4/1"))).unwrap().swing);
+        assert!(Stueck::neu().lesen("program=129").unwrap_err().contains("1 bis 128"));
+        assert!(Stueck::neu().lesen("swing=ja").unwrap_err().contains("on oder off"));
     }
 
     #[test]
