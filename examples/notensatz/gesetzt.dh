@@ -6,7 +6,7 @@
 '  Stueck gesetzt wie gedruckt: das Modul `score` macht aus den Noten
 '  (Beginn, Dauer, Ton, Spur) mit SCORE_FROM_NOTES Takte, Notenwerte,
 '  Balken, Pausen und Haltebogen ueber Taktstriche, je Spur ein System mit
-'  ihrem Schluessel (hoechstens vier), die Tonart erkannt. Staccato,
+'  ihrem Schluessel (hoechstens 16), die Tonart erkannt. Staccato,
 '  Fingersatz und Bindeboegen des Notenblatts kommen an ihre Noten.
 '
 '  199 oeffnet es mit Ansicht > Gesetzt anzeigen (WINDOW_OPEN), wenn das
@@ -97,8 +97,8 @@ FUNCTION stueckAus(doc AS JSON_HANDLE) AS SCORE
         DIM p AS STRING = "tracks." + STR$(i) + "."
         IF NOT JSON_HAS(doc, p + "notes") THEN CONTINUE
         DIM vorher AS INTEGER = LEN(noten)
-        ' Das System der Spur, wenn sie Noten hat (ab der vierten: das vierte).
-        DIM hier AS INTEGER = MIN(system + 1, 4)
+        ' Das System der Spur, wenn sie Noten hat (ab der 16. das letzte).
+        DIM hier AS INTEGER = MIN(system + 1, 16)
         FOR k = 0 TO JSON_LEN(doc, p + "notes") - 1
             DIM n AS STRING = p + "notes." + STR$(k) + "."
             IF NOT JSON_HAS(doc, n + "pitch") THEN CONTINUE
@@ -126,7 +126,7 @@ FUNCTION stueckAus(doc AS JSON_HANDLE) AS SCORE
             NEXT
         END IF
         ' Eine leere Spur bekommt kein System, also auch keinen Schluessel.
-        IF LEN(noten) > vorher AND LEN(schluessel) < 4 THEN
+        IF LEN(noten) > vorher AND LEN(schluessel) < 16 THEN
             DIM c AS STRING = "treble"
             IF JSON_HAS(doc, p + "clef") THEN
                 IF JSON_GET_STRING(doc, p + "clef") = "bass" THEN c = "bass"

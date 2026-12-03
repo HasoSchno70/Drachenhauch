@@ -5959,7 +5959,8 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "char_set_vx" => {
             arity!(2);
             let c = char_h(&a[0], "CHAR_SET_VX")?;
-            c.borrow_mut().vx = a_num(a, 1, "CHAR_SET_VX")?;
+            let v = a_num(a, 1, "CHAR_SET_VX")?;
+            c.borrow_mut().stossen(v);
             Ok(Value::Nil)
         }
         "char_set_vy" => {
