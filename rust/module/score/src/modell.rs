@@ -77,8 +77,11 @@ pub const TENUTO: u8 = 2;
 pub const AKZENT: u8 = 4;
 pub const MARCATO: u8 = 8;
 pub const FERMATE: u8 = 16;
+pub const TRILLER: u8 = 32;
+pub const ARPEGGIO: u8 = 64;
 /// Wie sie im Notentext heißen (`c4/4-.`), in der Reihenfolge der Ausgabe.
-pub const ARTIKEL: [(&str, u8); 5] = [(".", STACCATO), ("-", TENUTO), (">", AKZENT), ("^", MARCATO), ("fermata", FERMATE)];
+pub const ARTIKEL: [(&str, u8); 7] = [(".", STACCATO), ("-", TENUTO), (">", AKZENT), ("^", MARCATO), ("fermata", FERMATE),
+    ("tr", TRILLER), ("arp", ARPEGGIO)];
 
 /// Eine Vorschlagsnote (oder ein Akkord) vor einer Note: geschriebener
 /// Wert (mit Punkten), durchgestrichen (kurz) oder nicht (lang).
@@ -155,6 +158,8 @@ pub struct Element {
     pub unsichtbar: bool,
     /// Artikulation (Bits `STACCATO` …).
     pub artikel: u8,
+    /// Fingersatz (0 bis 5), der unterste Ton zuerst; höchstens je Ton einer.
+    pub finger: Vec<u8>,
     /// So viele Legatobögen enden hier bzw. beginnen hier (ineinander:
     /// erst schließen, dann öffnen; der zuletzt geöffnete schließt zuerst).
     pub legato_auf: u8,
@@ -170,7 +175,7 @@ pub struct Element {
 
 impl Element {
     pub fn neu(koepfe: Vec<Kopf>, dauer: i64) -> Element {
-        Element { koepfe, dauer, staerke: None, tuole: None, unsichtbar: false, artikel: 0, legato_auf: 0, legato_zu: 0,
+        Element { koepfe, dauer, staerke: None, tuole: None, unsichtbar: false, artikel: 0, finger: Vec::new(), legato_auf: 0, legato_zu: 0,
                   vorschlaege: Vec::new(), kreuz: None, silben: Vec::new() }
     }
     /// Die Silbe der Strophe `n` (ab 0).
@@ -210,6 +215,53 @@ pub struct Grenze {
     pub sprung: Option<Sprung>,
     /// Vor dem Takt ab hier beginnt eine neue Zeile (1) oder Seite (2).
     pub umbruch: u8,
+}
+
+/// Was an einer Stelle über oder unter einem System steht (Schlüssel:
+/// System und Tick -- auch mitten in einer Note, `"G7"@2`).
+#[derive(Clone, Default, Debug, PartialEq)]
+pub struct Anweisung {
+    /// Ein Akkordsymbol, wie getippt (`Am7/G`).
+    pub akkord: Option<String>,
+    pub gabel: Option<Gabel>,
+    /// Ab hier so viele Oktaven höher, als es dasteht (8va: 1, 8vb: -1,
+    /// 15ma: 2, 15mb: -2; 0: wieder wie geschrieben).
+    pub oktave: Option<i32>,
+    /// Das Pedal treten (auch wieder, wenn es schon unten ist) oder loslassen.
+    pub pedal: Option<bool>,
+}
+
+/// Oktavierungen im Notentext.
+pub const OKTAVEN: [(&str, i32); 5] = [("8va", 1), ("8vb", -1), ("15ma", 2), ("15mb", -2), ("loco", 0)];
+
+/// Eine Crescendo- oder Diminuendo-Gabel beginnt, oder die offene endet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Gabel { Cresc, Dim, Ende }
+
+/// Eine Gabel von bis (Ticks). `ziel`: die Stärke, die an ihrem Ende steht.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GabelSpanne {
+    pub von: i64,
+    pub bis: i64,
+    pub lauter: bool,
+    pub ziel: Option<u8>,
+}
+
+impl GabelSpanne {
+    /// Die Stärke, auf die sie aus `von` zuläuft: das Ziel, wenn es in ihrer
+    /// Richtung liegt, sonst eine Stufe weiter.
+    fn hin(&self, von: u8) -> u8 {
+        match self.ziel {
+            Some(z) if (z > von) == self.lauter && z != von => z,
+            _ if self.lauter => von.saturating_add(16).min(127),
+            _ => von.saturating_sub(16).max(1),
+        }
+    }
+    /// Die Stärke an der Stelle `pos` in ihr, `von` war die davor.
+    fn bei(&self, von: u8, pos: i64) -> u8 {
+        let u = (pos - self.von) as f64 / (self.bis - self.von).max(1) as f64;
+        (von as f64 + (self.hin(von) as f64 - von as f64) * u).round() as u8
+    }
 }
 
 /// Ein Sprung zurück: D.C. an den Anfang, D.S. zum Segno.
@@ -253,6 +305,8 @@ pub struct Stueck {
     pub schluessel: Vec<Schluessel>,
     /// Schlüsselwechsel: (System, Tick) -> der Schlüssel ab hier.
     pub schluessel_wechsel: BTreeMap<(usize, i64), Schluessel>,
+    /// Akkordsymbole und andere Zeichen: (System, Tick) -> was dort steht.
+    pub anweisungen: BTreeMap<(usize, i64), Anweisung>,
     pub tempo: f64,
     /// Die Stimmen, Stelle = System * 4 + Stimme; jede beginnt bei 0.
     pub stimmen: Vec<Vec<Element>>,
@@ -374,7 +428,8 @@ pub fn viertel(t: i64) -> String {
 
 /// Der Notentext in Wörter zerlegt: `<`, `}` und `]` stehen allein,
 /// Taktstriche (`|`, `||`, `|:`, `:|`, `:|:`) ebenso; ein `>` beginnt ein
-/// Wort (`>/4.~`), außer hinter `-` (der Akzent `->`).
+/// Wort (`>/4.~`), außer hinter `-` (der Akzent `->`). Ein Wort, das mit `"`
+/// beginnt (ein Akkordsymbol), endet am `"` -- oder hinter seinem `@2`.
 fn woerter(zeile: &str) -> Vec<String> {
     let z: Vec<char> = zeile.chars().collect();
     let mut aus = Vec::new();
@@ -392,6 +447,7 @@ fn woerter(zeile: &str) -> Vec<String> {
                 i += 1;
             }
             if i < z.len() { jetzt.push('"'); i += 1; }
+            if jetzt.starts_with('"') && z.get(i) != Some(&'@') { aus.push(std::mem::take(&mut jetzt)); }
             continue;
         }
         if c.is_whitespace() {
@@ -463,14 +519,68 @@ struct Zusatz {
     dauer: i64,
     bogen: bool,
     artikel: u8,
+    finger: Vec<u8>,
     auf: u8,
     zu: u8,
+}
+
+/// Was hinter der Dauer steht, ab der Stelle `i` bis zum Ende des Worts.
+fn zusatz_lesen(w: &str, z: &[char], mut i: usize, zs: &mut Zusatz) -> Ergebnis<()> {
+    while i < z.len() {
+        match z[i] {
+            '~' => { zs.bogen = true; i += 1; }
+            '(' => { zs.auf += 1; i += 1; }
+            ')' => { zs.zu += 1; i += 1; }
+            '-' => {
+                if let Some(f) = z.get(i + 1).and_then(|c| c.to_digit(10)) {
+                    if f > 5 { return Err(format!("'{}': Finger {} -- erwartet 0 bis 5", w, f)); }
+                    zs.finger.push(f as u8);
+                    i += 2;
+                    continue;
+                }
+                let rest: String = z[i + 1..].iter().collect();
+                let Some((name, bit)) = ARTIKEL.iter().find(|(n, _)| rest.starts_with(n)) else {
+                    return Err(format!("'{}': unbekannte Artikulation '-{}' -- erwartet -. -- -> -^ -fermata -tr -arp oder einen Finger (-1)",
+                        w, rest.chars().next().map(String::from).unwrap_or_default()));
+                };
+                zs.artikel |= bit;
+                i += 1 + name.chars().count();
+            }
+            _ => {
+                if (z[0].to_ascii_lowercase() == 'r' || z[0] == 's') && i == 1 && z[i].is_ascii_digit() {
+                    return Err(format!("'{}': eine Pause hat keine Oktave", w));
+                }
+                return Err(format!("'{}': unerwartet '{}'", w, z[i..].iter().collect::<String>()));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Artikulation und Fingersatz, wie sie im Notentext hinter der Dauer
+/// stehen (`-.-1`).
+pub fn marken_lesen(text: &str) -> Ergebnis<(u8, Vec<u8>)> {
+    let z: Vec<char> = text.chars().filter(|c| !c.is_whitespace()).collect();
+    let mut zs = Zusatz::default();
+    zusatz_lesen(text, &z, 0, &mut zs)?;
+    if zs.bogen || zs.auf > 0 || zs.zu > 0 {
+        return Err(format!("'{}': hier stehen nur Artikulation und Fingersatz", text));
+    }
+    Ok((zs.artikel, zs.finger))
+}
+
+/// Dasselbe als Text.
+pub fn marken_text(e: &Element) -> String {
+    let mut t = String::new();
+    for (name, bit) in ARTIKEL { if e.artikel & bit != 0 { t.push('-'); t.push_str(name); } }
+    for f in &e.finger { t.push_str(&format!("-{}", f)); }
+    t
 }
 
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
-            zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), tempo: 120.0,
+            zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: None, gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
             angaben: Default::default(), lied: BTreeMap::new(),
@@ -661,8 +771,8 @@ impl Stueck {
     fn notiert(&mut self, mut koepfe: Vec<Kopf>, z: &Zusatz, unsichtbar: bool, w: &str) -> Ergebnis<()> {
         if let Some((schraeg, liste, _)) = self.vorschlag.as_mut() {
             if koepfe.is_empty() { return Err(format!("'{}' im Vorschlag -- dort stehen nur Noten und Akkorde", w)); }
-            if z.auf > 0 || z.zu > 0 || z.artikel != 0 || z.bogen {
-                return Err(format!("'{}': eine Vorschlagsnote hat keine Boegen und keine Artikulation", w));
+            if z.auf > 0 || z.zu > 0 || z.artikel != 0 || z.bogen || !z.finger.is_empty() {
+                return Err(format!("'{}': eine Vorschlagsnote hat keine Boegen, keine Artikulation und keinen Fingersatz", w));
             }
             koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
             koepfe.dedup_by_key(|k| k.ton.midi());
@@ -704,11 +814,16 @@ impl Stueck {
             return Err(format!("'{}': mehr als {} Legatoboegen ineinander", w, MAX_LEGATO));
         }
         offen += z.auf;
+        let toene: std::collections::HashSet<i32> = koepfe.iter().map(|k| k.ton.midi()).collect();
+        if z.finger.len() > toene.len() {
+            return Err(format!("'{}': {} Finger fuer {}", w, z.finger.len(), if toene.len() == 1 { "einen Ton".into() } else { format!("{} Toene", toene.len()) }));
+        }
         if unsichtbar { self.unsichtbar_hinzu(dauer); } else { self.hinzu(koepfe, dauer); }
         self.legato[v] = offen;
         if let Some(e) = self.stimmen[v].last_mut() {
             e.tuole = tuole;
             e.artikel = z.artikel;
+            e.finger = z.finger.clone();
             e.legato_auf = z.auf;
             e.legato_zu = z.zu;
             e.vorschlaege = vorschlaege;
@@ -807,6 +922,132 @@ impl Stueck {
             return Err(format!("Dauer {} Viertel laesst sich nicht in Vierundsechzigsteln schreiben", beats));
         }
         Ok(t)
+    }
+
+    // ------------------------------------------------------------ Anweisungen
+
+    /// Ein Wort wie `"Am7"` mit `@2` dahinter: das Wort und der Tick, an dem
+    /// es steht (die Stelle der aktuellen Stimme, dazu die Schläge hinter `@`).
+    fn wort_stelle<'a>(&self, w: &'a str) -> Ergebnis<(&'a str, i64)> {
+        let pos = self.laenge_von(self.stimme);
+        let Some(i) = w.rfind('@').filter(|&i| !w.ends_with('"') && i > 0) else { return Ok((w, pos)) };
+        let b: f64 = w[i + 1..].parse().ok().filter(|b: &f64| b.is_finite() && (0.0..=100_000.0).contains(b))
+            .ok_or_else(|| format!("'{}' -- hinter @ stehen Schlaege (Viertel), etwa @2", w))?;
+        Ok((&w[..i], pos + (b * PPQ as f64).round() as i64))
+    }
+
+    /// Was an der Stelle `pos` des Systems `s` steht, zum Ändern.
+    pub fn anweisung(&mut self, s: usize, pos: i64) -> &mut Anweisung { self.anweisungen.entry((s, pos)).or_default() }
+
+    /// Eine Gabel beginnen oder beenden; eine neue beendet die davor selbst.
+    pub fn gabel_setzen(&mut self, s: usize, pos: i64, g: Gabel) {
+        let a = self.anweisung(s, pos);
+        if g != Gabel::Ende || a.gabel.is_none() { a.gabel = Some(g); }
+    }
+
+    /// Eine Oktavierung oder das Pedal setzen; was endet, weicht dem, was an
+    /// derselben Stelle beginnt.
+    pub fn oktave_setzen(&mut self, s: usize, pos: i64, n: i32) {
+        let a = self.anweisung(s, pos);
+        if n != 0 || a.oktave.is_none() { a.oktave = Some(n); }
+    }
+    pub fn pedal_setzen(&mut self, s: usize, pos: i64, unten: bool) {
+        let a = self.anweisung(s, pos);
+        if unten || a.pedal.is_none() { a.pedal = Some(unten); }
+    }
+
+    /// Um wie viele Oktaven das System `s` bei `pos` höher klingt, als es
+    /// dasteht.
+    pub fn oktave_an(&self, s: usize, pos: i64) -> i32 {
+        self.anweisungen.range((s, i64::MIN)..=(s, pos)).rev().find_map(|(_, a)| a.oktave).unwrap_or(0)
+    }
+
+    /// Die Oktavierungen eines Systems (von, bis, Oktaven), jede bis zur
+    /// nächsten Angabe oder zum Schluss.
+    pub fn oktaven(&self, s: usize) -> Vec<(i64, i64, i32)> {
+        self.spannen(s, |a| a.oktave).into_iter().filter(|o| o.2 != 0).collect()
+    }
+    /// Wann das Pedal in einem System getreten ist (von, bis).
+    pub fn pedale(&self, s: usize) -> Vec<(i64, i64)> {
+        self.spannen(s, |a| a.pedal).into_iter().filter(|p| p.2).map(|p| (p.0, p.1)).collect()
+    }
+    fn spannen<T: Copy>(&self, s: usize, was: impl Fn(&Anweisung) -> Option<T>) -> Vec<(i64, i64, T)> {
+        let z: Vec<(i64, T)> = self.anweisungen.range((s, i64::MIN)..=(s, i64::MAX)).filter_map(|(&(_, p), a)| was(a).map(|x| (p, x))).collect();
+        (0..z.len()).map(|i| (z[i].0, z.get(i + 1).map(|n| n.0).unwrap_or(i64::MAX).min(self.laenge()), z[i].1)).filter(|q| q.1 > q.0).collect()
+    }
+
+    /// Enden weglassen, die sich von selbst ergeben (eine Gabel an einer
+    /// Stärke, alles am Schluss) -- MusicXML nennt jedes.
+    pub fn enden_kuerzen(&mut self) {
+        let laenge = self.laenge();
+        for s in 0..self.systeme() {
+            let dyn_ = self.staerken_von(s);
+            for (&(_, p), a) in self.anweisungen.range_mut((s, i64::MIN)..=(s, i64::MAX)) {
+                if a.gabel == Some(Gabel::Ende) && (p >= laenge || dyn_.contains_key(&p)) { a.gabel = None; }
+                if p >= laenge && a.oktave == Some(0) { a.oktave = None; }
+                if p >= laenge && a.pedal == Some(false) { a.pedal = None; }
+            }
+        }
+        self.anweisungen.retain(|_, a| *a != Anweisung::default());
+    }
+
+    /// Die Gabeln eines Systems: jede reicht bis zum nächsten Zeichen dafür
+    /// (`!end`, eine neue Gabel), zur nächsten Stärke oder bis zum Schluss.
+    pub fn gabeln(&self, s: usize) -> Vec<GabelSpanne> {
+        let dyn_ = self.staerken_von(s);
+        let zeichen: Vec<(i64, Gabel)> = self.anweisungen.range((s, i64::MIN)..=(s, i64::MAX))
+            .filter_map(|(&(_, p), a)| a.gabel.map(|g| (p, g))).collect();
+        let mut aus = Vec::new();
+        for (i, &(von, g)) in zeichen.iter().enumerate() {
+            if g == Gabel::Ende { continue; }
+            let naechstes = zeichen.get(i + 1).map(|z| z.0).unwrap_or(i64::MAX);
+            let d = dyn_.range(von + 1..).next().map(|(&p, _)| p).unwrap_or(i64::MAX);
+            let bis = naechstes.min(d).min(self.laenge());
+            if bis > von { aus.push(GabelSpanne { von, bis, lauter: g == Gabel::Cresc, ziel: dyn_.get(&bis).copied() }); }
+        }
+        aus
+    }
+
+    /// Wo in einem System eine Stärke steht (irgendeine seiner Stimmen).
+    pub fn staerken_von(&self, s: usize) -> BTreeMap<i64, u8> {
+        let mut aus = BTreeMap::new();
+        for v in self.stimmen_von(s) {
+            let mut p = 0;
+            for e in self.stimmen.get(v).map(|s| s.as_slice()).unwrap_or(&[]) {
+                if let Some(st) = e.staerke { aus.insert(p, st); }
+                p += e.dauer;
+            }
+        }
+        aus
+    }
+
+    /// Die Anweisungen eines Systems als Notentext: je Stimme der Tick, an dem
+    /// sie stehen, und der Text. Getragen von der ersten Stimme mit einer
+    /// Grenze zwischen Elementen an der Stelle, sonst von der ersten mit `@`.
+    fn anweisungen_text(&self, s: usize, volle: &[usize]) -> Vec<(usize, i64, String)> {
+        let mut aus = Vec::new();
+        for (&(_, pos), a) in self.anweisungen.range((s, i64::MIN)..=(s, i64::MAX)) {
+            let grenze_vor = |v: usize| {
+                let mut p = 0;
+                for e in &self.stimmen[v] { if p + e.dauer > pos { break; } p += e.dauer; }
+                p
+            };
+            let v = volle.iter().copied().find(|&v| grenze_vor(v) == pos).or(volle.first().copied());
+            let p = v.map(grenze_vor).unwrap_or(0);
+            let an = if pos > p { format!("@{}", viertel(pos - p)) } else { String::new() };
+            let mut t = String::new();
+            if let Some(k) = &a.akkord { t.push_str(&format!(" {}{}", text_schreiben(k), an)); }
+            match a.gabel {
+                Some(Gabel::Cresc) => t.push_str(&format!(" !cresc{}", an)),
+                Some(Gabel::Dim) => t.push_str(&format!(" !dim{}", an)),
+                Some(Gabel::Ende) => t.push_str(&format!(" !end{}", an)),
+                None => {}
+            }
+            if let Some(n) = a.oktave { t.push_str(&format!(" {}{}", OKTAVEN.iter().find(|o| o.1 == n).map(|o| o.0).unwrap_or("loco"), an)); }
+            if let Some(p) = a.pedal { t.push_str(&format!(" {}{}", if p { "ped" } else { "pedoff" }, an)); }
+            aus.push((v.unwrap_or(s * MAX_STIMMEN), p, t));
+        }
+        aus
     }
 
     // ------------------------------------------------------------ Grenzen
@@ -931,7 +1172,7 @@ impl Stueck {
         if w == "{grace" || w == "{grace/" { return self.vorschlag_auf(w); }
         if w == "}" && self.vorschlag.is_some() { return self.vorschlag_zu(); }
         if self.vorschlag.is_some() && (w.starts_with('{') || w.starts_with('|') || w.starts_with(":|") || w == "R"
-            || w.contains('=') || w.starts_with('[') || w == "]" || w.starts_with('!')) {
+            || w.contains('=') || w.starts_with('[') || w == "]" || w.starts_with('!') || w.starts_with('"')) {
             return Err(format!("'{}' in einem Vorschlag -- dort stehen nur Noten und Akkorde, dann '}}'", w));
         }
         if w.starts_with('{') { return self.tuole_auf(w); }
@@ -969,12 +1210,37 @@ impl Stueck {
             let n: i64 = v.parse().map_err(|_| format!("staff={} -- erwartet 1 bis {}", v, MAX_SYSTEME))?;
             return self.system_waehlen(n);
         }
+        if w.starts_with('"') {
+            let (wort, pos) = self.wort_stelle(w)?;
+            let t = text_lesen("chord", wort).ok().filter(|t| !t.trim().is_empty())
+                .ok_or_else(|| format!("'{}' -- erwartet ein Akkordsymbol, etwa \"Am7\"", w))?;
+            let s = self.system();
+            self.anweisung(s, pos).akkord = Some(t);
+            return Ok(());
+        }
         if let Some((k, v)) = w.split_once('=') {
             return self.kopf(k, v);
         }
+        let vorn = w.split('@').next().unwrap_or("");
+        if vorn == "ped" || vorn == "pedoff" || OKTAVEN.iter().any(|o| o.0 == vorn) {
+            if self.vorschlag.is_some() { return Err(format!("'{}' in einem Vorschlag -- dort stehen nur Noten und Akkorde, dann '}}'", w)); }
+            let (_, pos) = self.wort_stelle(w)?;
+            let s = self.system();
+            match OKTAVEN.iter().find(|o| o.0 == vorn) {
+                Some(o) => self.oktave_setzen(s, pos, o.1),
+                None => self.pedal_setzen(s, pos, vorn == "ped"),
+            }
+            return Ok(());
+        }
         if let Some(s) = w.strip_prefix('!') {
+            let (wort, pos) = self.wort_stelle(w)?;
+            if let Some(g) = match wort { "!cresc" => Some(Gabel::Cresc), "!dim" => Some(Gabel::Dim), "!end" => Some(Gabel::Ende), _ => None } {
+                let sys = self.system();
+                self.gabel_setzen(sys, pos, g);
+                return Ok(());
+            }
             let st = STAERKEN.iter().find(|(n, _)| *n == s)
-                .ok_or_else(|| format!("unbekannte Staerke '{}' -- erwartet !pp !p !mp !mf !f !ff", w))?;
+                .ok_or_else(|| format!("unbekannte Staerke '{}' -- erwartet !pp !p !mp !mf !f !ff, !cresc, !dim oder !end", w))?;
             self.staerke = Some(st.1);
             return Ok(());
         }
@@ -992,7 +1258,7 @@ impl Stueck {
             let zs = self.dauer_lesen(w, &z, 1)?;
             if zs.bogen { return Err(format!("'{}': eine Pause hat keinen Haltebogen", w)); }
             if zs.auf > 0 || zs.zu > 0 { return Err(format!("'{}': eine Pause hat keinen Legatobogen", w)); }
-            if zs.artikel & !FERMATE != 0 || (z[0] == 's' && zs.artikel != 0) {
+            if zs.artikel & !FERMATE != 0 || !zs.finger.is_empty() || (z[0] == 's' && zs.artikel != 0) {
                 return Err(format!("'{}': an einer Pause steht nur eine Fermate (-fermata)", w));
             }
             return self.notiert(Vec::new(), &zs, z[0] == 's', w);
@@ -1013,7 +1279,7 @@ impl Stueck {
             return self.notiert(koepfe, &zs, false, w);
         }
         if w == "<" || w.starts_with('|') || w.starts_with(":|") || w == "}" || w == "]" || w.starts_with('{')
-            || w.starts_with('[') || w.contains('=') || w.starts_with('!')
+            || w.starts_with('[') || w.contains('=') || w.starts_with('!') || w.starts_with('"')
             || z[0].to_ascii_lowercase() == 'r' || z[0] == 's' {
             return Err(format!("'{}' im Akkord -- dort stehen nur Toene, dann '>' mit der Dauer", w));
         }
@@ -1062,7 +1328,8 @@ impl Stueck {
     }
 
     /// `/n`, Punkte, dann in beliebiger Folge `~`, Artikulation (`-.` `--`
-    /// `->` `-^` `-fermata`) und Legatobogen (`(` `)`) ab der Stelle `i`;
+    /// `->` `-^` `-fermata` `-tr` `-arp`), Fingersatz (`-1`) und Legatobogen
+    /// (`(` `)`) ab der Stelle `i`;
     /// danach muss das Wort zu Ende sein.
     fn dauer_lesen(&mut self, w: &str, z: &[char], mut i: usize) -> Ergebnis<Zusatz> {
         if i < z.len() && z[i] == '/' {
@@ -1091,28 +1358,7 @@ impl Stueck {
             return Err(format!("'{}': so viele Punkte gehen nicht", w));
         }
         let mut zs = Zusatz { dauer: d, ..Default::default() };
-        while i < z.len() {
-            match z[i] {
-                '~' => { zs.bogen = true; i += 1; }
-                '(' => { zs.auf += 1; i += 1; }
-                ')' => { zs.zu += 1; i += 1; }
-                '-' => {
-                    let rest: String = z[i + 1..].iter().collect();
-                    let Some((name, bit)) = ARTIKEL.iter().find(|(n, _)| rest.starts_with(n)) else {
-                        return Err(format!("'{}': unbekannte Artikulation '-{}' -- erwartet -. -- -> -^ oder -fermata",
-                            w, rest.chars().next().map(String::from).unwrap_or_default()));
-                    };
-                    zs.artikel |= bit;
-                    i += 1 + name.chars().count();
-                }
-                _ => {
-                    if (z[0].to_ascii_lowercase() == 'r' || z[0] == 's') && i == 1 && z[i].is_ascii_digit() {
-                        return Err(format!("'{}': eine Pause hat keine Oktave", w));
-                    }
-                    return Err(format!("'{}': unerwartet '{}'", w, z[i..].iter().collect::<String>()));
-                }
-            }
-        }
+        zusatz_lesen(w, z, i, &mut zs)?;
         Ok(zs)
     }
 
@@ -1199,10 +1445,13 @@ impl Stueck {
             let volle: Vec<usize> = self.stimmen_von(s).filter(|&v| self.stimmen.get(v).is_some_and(|e| !e.is_empty())).collect();
             let mehrere = volle.len() > 1 || volle.first().is_some_and(|&v| v % MAX_STIMMEN != 0);
             let wechsel = self.wechsel_traeger(s, &volle);
+            let anweisungen = self.anweisungen_text(s, &volle);
+            if volle.is_empty() { for a in &anweisungen { t.push_str(&a.2); } }
             for v in volle {
                 if mehrere { t.push_str(&format!("\nvoice={}", v % MAX_STIMMEN + 1)); }
                 let w: Vec<(i64, Schluessel)> = wechsel.iter().filter(|w| w.0 == v).map(|w| (w.1, w.2)).collect();
-                t.push_str(&self.stimme_text(v, v == laengste, &w));
+                let an: Vec<(i64, &str)> = anweisungen.iter().filter(|a| a.0 == v).map(|a| (a.1, a.2.as_str())).collect();
+                t.push_str(&self.stimme_text(v, v == laengste, &w, &an));
             }
         }
         t.push('\n');
@@ -1251,7 +1500,7 @@ impl Stueck {
         aus
     }
 
-    fn stimme_text(&self, v: usize, marken: bool, schluessel: &[(i64, Schluessel)]) -> String {
+    fn stimme_text(&self, v: usize, marken: bool, schluessel: &[(i64, Schluessel)], anweisungen: &[(i64, &str)]) -> String {
         let elemente: &[Element] = &self.stimmen[v];
         let mut kreuz: Option<usize> = None;
         let mut t = String::new();
@@ -1259,6 +1508,9 @@ impl Stueck {
         let mut zeile = String::new();
         let schl = |pos: i64, zeile: &mut String| {
             for (p, k) in schluessel { if *p == pos { zeile.push_str(&format!(" clef={}", k.name())); } }
+        };
+        let anw = |pos: i64, zeile: &mut String| {
+            for (p, t) in anweisungen { if *p == pos { zeile.push_str(t); } }
         };
         let ton_text = |ton: &Ton| {
             let mut s = String::new();
@@ -1295,6 +1547,7 @@ impl Stueck {
         for (i, e) in elemente.iter().enumerate() {
             let gruppe = |e: &Element| e.tuole.map(|t| t.gruppe);
             if pos > 0 { schl(pos, &mut zeile); }
+            anw(pos, &mut zeile);
             zeile.push_str(&lied_vor[i]);
             if !e.unsichtbar && e.kreuz != kreuz {
                 kreuz = e.kreuz;
@@ -1349,9 +1602,7 @@ impl Stueck {
                     }
                 }
                 // Artikulation und Legato-Anfang am ersten Teil, das Ende am letzten.
-                if k == 0 {
-                    for (name, bit) in ARTIKEL { if e.artikel & bit != 0 { zeile.push('-'); zeile.push_str(name); } }
-                }
+                if k == 0 { zeile.push_str(&marken_text(e)); }
                 if letztes { for _ in 0..e.legato_zu { zeile.push(')'); } }
                 if k == 0 { for _ in 0..e.legato_auf { zeile.push('('); } }
             }
@@ -1369,6 +1620,7 @@ impl Stueck {
             }
         }
         if !elemente.is_empty() { schl(pos, &mut zeile); }
+        anw(pos, &mut zeile);
         if !zeile.trim().is_empty() {
             t.push('\n');
             t.push_str(zeile.trim_start());
@@ -1472,7 +1724,10 @@ impl Stueck {
     /// Was erklingt: (Schlag, Dauer in Vierteln, MIDI-Ton, Stärke, Stimme),
     /// in gespielter Zeit (Wiederholungen ausgeschrieben); übergebundene
     /// Töne gleicher Höhe sind einer, ein Akkord gibt je Ton ein Ereignis.
-    /// Staccato klingt halb so lang, Akzent und Marcato lauter.
+    /// Staccato klingt halb so lang, Akzent und Marcato lauter; eine Gabel
+    /// führt von einer Stärke zur nächsten. Ein Triller wechselt mit der
+    /// Stufe darüber, ein Arpeggio setzt die Töne nacheinander ein; das Pedal
+    /// hält, was endet, bis es hochgeht (oder der Ton wieder erklingt).
     pub fn ereignisse(&self) -> Vec<[f64; 5]> {
         // Geschrieben: (Beginn, Dauer) in Ticks, Ton, Stärke, Stimme.
         let mut roh: Vec<(i64, i64, i32, u8, usize)> = Vec::new();
@@ -1480,10 +1735,18 @@ impl Stueck {
         for (v, stimme) in self.stimmen.iter().enumerate() {
             // Jede Stimme beginnt vorn, mit der Vorgabe-Stärke.
             let mut pos = 0i64;
-            let mut staerke = STAERKE_VORGABE;
+            let mut stufe = STAERKE_VORGABE;
             gebunden.clear();
+            let gabeln = self.gabeln(v / MAX_STIMMEN);
+            let mut gabel = 0;
             for e in stimme {
-                if let Some(s) = e.staerke { staerke = s; }
+                while gabeln.get(gabel).is_some_and(|g| g.bis <= pos) {
+                    let g = gabeln[gabel];
+                    stufe = g.ziel.unwrap_or_else(|| g.hin(stufe));
+                    gabel += 1;
+                }
+                if let Some(s) = e.staerke { stufe = s; }
+                let staerke = gabeln.get(gabel).filter(|g| g.von <= pos).map(|g| g.bei(stufe, pos)).unwrap_or(stufe);
                 let laut = if e.artikel & MARCATO != 0 { 24 } else if e.artikel & AKZENT != 0 { 16 } else { 0 };
                 // Vorschläge nehmen der Note die Zeit vorn weg.
                 let (vor, zeiten) = vorschlag_zeiten(e);
@@ -1492,17 +1755,44 @@ impl Stueck {
                 }
                 let dauer = e.dauer - vor;
                 let mut neu_gebunden = Vec::new();
-                for k in &e.koepfe {
+                let laut = staerke.saturating_add(laut).min(127);
+                // Ein Arpeggio: je Ton eine Vierundsechzigstel später, zusammen
+                // höchstens ein Viertel der Note.
+                let schritt = if e.artikel & ARPEGGIO != 0 { (PPQ / 16).min(dauer / 4 / e.koepfe.len().max(1) as i64) } else { 0 };
+                for (nr, k) in e.koepfe.iter().enumerate() {
                     let m = k.ton.midi();
                     let d = if e.artikel & STACCATO != 0 && !k.bogen { dauer / 2 } else { dauer };
+                    let spaeter = schritt * nr as i64;
                     let i = match gebunden.iter().find(|(t, _)| *t == m) {
                         Some(&(_, i)) => { roh[i].1 += d; i }
-                        None => { roh.push((pos + vor, d, m, staerke.saturating_add(laut).min(127), v)); roh.len() - 1 }
+                        None if e.artikel & TRILLER != 0 && nr + 1 == e.koepfe.len() => {
+                            let hoch = self.stufe_darueber(&k.ton, pos);
+                            // ungerade viele Zweiunddreißigstel: Anfang und Ende auf dem Ton
+                            let n = (d / (PPQ / 8)).max(3);
+                            let n = if n % 2 == 0 { n - 1 } else { n };
+                            for j in 0..n {
+                                let (a, b) = (d * j / n, d * (j + 1) / n);
+                                roh.push((pos + vor + a, b - a, if j % 2 == 0 { m } else { hoch }, laut, v));
+                            }
+                            roh.len() - 1
+                        }
+                        None => { roh.push((pos + vor + spaeter, d - spaeter, m, laut, v)); roh.len() - 1 }
                     };
                     if k.bogen { neu_gebunden.push((m, i)); }
                 }
                 gebunden = neu_gebunden;
                 pos += e.dauer;
+            }
+        }
+        let pedale: Vec<(i64, i64)> = (0..self.systeme()).flat_map(|s| self.pedale(s)).collect();
+        if !pedale.is_empty() {
+            let mut beginn: BTreeMap<i32, std::collections::BTreeSet<i64>> = BTreeMap::new();
+            for r in &roh { beginn.entry(r.2).or_default().insert(r.0); }
+            for r in roh.iter_mut() {
+                let ende = r.0 + r.1;
+                let Some(bis) = pedale.iter().filter(|p| p.0 < ende && ende < p.1).map(|p| p.1).max() else { continue };
+                let wieder = beginn[&r.2].range(r.0 + 1..).next().copied().unwrap_or(i64::MAX);
+                r.1 = r.1.max(bis.min(wieder) - r.0);
             }
         }
         let beats = |t: i64| t as f64 / PPQ as f64;
@@ -1516,6 +1806,15 @@ impl Stueck {
         }
         aus.sort_by(|a, b| a[0].partial_cmp(&b[0]).unwrap().then(a[4].partial_cmp(&b[4]).unwrap()).then(a[2].partial_cmp(&b[2]).unwrap()));
         aus
+    }
+
+    /// Der Ton eine Stufe über `t` in der Tonart bei `pos` (für Triller).
+    fn stufe_darueber(&self, t: &Ton, pos: i64) -> i32 {
+        let stufe = (t.stufe + 1) % 7;
+        let oktave = t.oktave + (t.stufe + 1) / 7;
+        let oben = Ton { stufe, alter: tonart_alter(self.tonart_an(pos), stufe), oktave, aufloesung: false }.midi();
+        // ein hochalteriertes E oder H läge sonst gleich hoch
+        if oben > t.midi() { oben.min(127) } else { (t.midi() + 1).min(127) }
     }
 
     // ------------------------------------------------------------ Editoren
@@ -1532,6 +1831,22 @@ impl Stueck {
             n -= s.len();
         }
         None
+    }
+
+    /// Ein Legatobogen vom Element `von` bis `bis` einer Stimme (Stellen in
+    /// ihr); ein überkreuzter wird in den anderen gelegt.
+    pub fn bogen_hinzu(&mut self, v: usize, von: usize, bis: usize) -> Ergebnis<()> {
+        let s = &mut self.stimmen[v];
+        if von >= bis { return Err("ein Bogen fuehrt von einer Note zu einer spaeteren".into()); }
+        if s[von].koepfe.is_empty() || s[bis].koepfe.is_empty() { return Err("ein Bogen beginnt und endet an einer Note, nicht an einer Pause".into()); }
+        let mut offen = 0u8;
+        for (i, e) in s.iter().enumerate() {
+            offen = offen.saturating_sub(e.legato_zu) + e.legato_auf;
+            if i >= von && i < bis && offen >= MAX_LEGATO { return Err(format!("mehr als {} Legatoboegen ineinander", MAX_LEGATO)); }
+        }
+        s[von].legato_auf += 1;
+        s[bis].legato_zu += 1;
+        Ok(())
     }
 
     /// Die Nummer des ersten Elements einer Stimme.
@@ -2119,5 +2434,125 @@ mod tests {
     fn worte_mit_strichen_und_akzent() {
         assert_eq!(woerter("c4/4->|: d:|e ||<c e>/2-^]"), vec!["c4/4->", "|:", "d", ":|", "e", "||", "<", "c", "e", ">/2-^", "]"]);
         assert_eq!(woerter("{5:4 c/16"), vec!["{5:4", "c/16"]);
+    }
+
+    #[test]
+    fn akkordsymbole() {
+        let symbole = |s: &Stueck| -> Vec<(usize, i64, String)> {
+            s.anweisungen.iter().filter_map(|(&(sys, p), a)| a.akkord.clone().map(|t| (sys, p / PPQ, t))).collect()
+        };
+        // vor einer Note (auch ohne Leerzeichen), mitten in einer Note mit @,
+        // am Ende, im zweiten System, in einer Triole
+        let s = stueck("\"Am7\"c4/4 \"G7 /B\" d/4 \"C\" \"F#\"@1 e/2 | {3 \"D\" f/4 g a } g/2 | \"E\" staff=2 clef=bass \"Bb\" c3/1 |");
+        let soll = vec![(0, 0, "Am7"), (0, 1, "G7 /B"), (0, 2, "C"), (0, 3, "F#"), (0, 4, "D"), (0, 8, "E"), (1, 0, "Bb")];
+        assert_eq!(symbole(&s), soll.iter().map(|&(a, b, c)| (a, b, c.to_string())).collect::<Vec<_>>());
+        assert!(s.text().contains("\"F#\"@1"), "{}", s.text());
+        assert_eq!(stueck(&s.text()).anweisungen, s.anweisungen);
+        assert_eq!(stueck(&s.text()).text(), s.text());
+        // Ein System ohne Noten behaelt seine; eine andere Stimme traegt ohne @.
+        let s = stueck("c4/1 | staff=2 \"C\" \"D\"@2");
+        assert_eq!(stueck(&s.text()).anweisungen, s.anweisungen);
+        let s = stueck("c4/1 | voice=2 s/2 \"D\" s/2 |");
+        assert!(s.text().contains("s/2 \"D\" s/2"), "{}", s.text());
+        for (t, fehler) in [("{grace \"C\" d4/8 } c/4", "Vorschlag"), ("<c4 \"C\" e>/4", "Akkord"), ("\"\" c4", "Akkordsymbol"),
+                            ("\"C\"@x c4", "hinter @")] {
+            let e = Stueck::neu().lesen(t).unwrap_err();
+            assert!(e.contains(fehler), "{} -> {}", t, e);
+        }
+    }
+
+    #[test]
+    fn gabeln_und_ihr_ende() {
+        let s = stueck("!p !cresc c4/4 d !f e f | !dim g/4 a !end b !cresc@0.5 c5 | !dim d/1 |");
+        let g = |a: i64, b: i64, lauter: bool, ziel: Option<u8>| GabelSpanne { von: a * PPQ / 2, bis: b * PPQ / 2, lauter, ziel };
+        // bis zur Staerke, bis !end, bis zur naechsten Gabel, bis zum Schluss
+        assert_eq!(s.gabeln(0), vec![g(0, 4, true, Some(96)), g(8, 12, false, None), g(15, 16, true, None), g(16, 24, false, None)]);
+        assert_eq!(stueck(&s.text()).anweisungen, s.anweisungen);
+        assert!(s.text().contains("!p c4/4") || s.text().contains("!cresc !p c4/4"), "{}", s.text());
+        // gespielt: von p nach f, nach dem Dim eine Stufe leiser bis zur naechsten Staerke
+        let staerken = |t: &str| stueck(t).ereignisse().iter().map(|e| e[3] as i32).collect::<Vec<_>>();
+        assert_eq!(staerken("!p !cresc c4/4 d e f | !f g/1 |"), vec![49, 61, 73, 84, 96]);
+        assert_eq!(staerken("!dim c4/2 d !end e/1 | f/1"), vec![80, 72, 64, 64]);
+        // ein Ziel gegen die Richtung (subito p) zieht nicht
+        assert_eq!(staerken("!cresc c4/2 d | !p e/1 |"), vec![80, 88, 49]);
+        // die Gabel gilt fuer alle Stimmen des Systems
+        let z = stueck("!p !cresc c5/2 d | !f e/1 | voice=2 !p c4/2 d | e/1 |").ereignisse();
+        assert_eq!(z.iter().filter(|e| e[4] == 1.0).map(|e| e[3] as i32).collect::<Vec<_>>(), vec![49, 73, 96]);
+        for (t, fehler) in [("!lauter c4", "!cresc"), ("!cresc@x c4", "hinter @"), ("{grace !dim c4/8 } d/4", "Vorschlag")] {
+            assert!(Stueck::neu().lesen(t).unwrap_err().contains(fehler), "{}", t);
+        }
+    }
+
+    #[test]
+    fn verzierungen_und_fingersatz() {
+        let s = stueck("c5/4-1( d-2-.) <c4 e g>/2-arp-5-3-1 | c5/1-tr-fermata |");
+        let e = &s.stimmen[0];
+        assert_eq!((e[0].finger.clone(), e[1].finger.clone(), e[2].finger.clone()), (vec![1], vec![2], vec![5, 3, 1]));
+        assert_eq!((e[1].artikel, e[2].artikel, e[3].artikel), (STACCATO, ARPEGGIO, TRILLER | FERMATE));
+        assert_eq!(stueck(&s.text()).stimmen, s.stimmen);
+        for (t, fehler) in [("c4/4-1-2", "Finger fuer einen Ton"), ("<c4 e>/4-1-2-3", "2 Toene"), ("c4/4-7", "0 bis 5"),
+                            ("r/4-1", "Fermate"), ("r/4-tr", "Fermate"), ("{grace c4/8-1 } d/4", "Fingersatz")] {
+            let f = Stueck::neu().lesen(t).unwrap_err();
+            assert!(f.contains(fehler), "{} -> {}", t, f);
+        }
+        // Triller: mit der Stufe darueber in der Tonart, Anfang und Ende auf dem Ton
+        let t = stueck("key=G e5/2-tr f/2").ereignisse();
+        assert_eq!(t.iter().map(|e| e[2] as i32).collect::<Vec<_>>()[..4], [76, 78, 76, 78]);
+        assert_eq!((t.len(), t[14][2], t[15][2]), (16, 76.0, 77.0));
+        assert!((t[14][0] + t[14][1] - 2.0).abs() < 1e-9, "{:?}", t[14]);
+        // uebergebunden klingt der letzte Ton weiter
+        let t = stueck("b4/4-tr~ b/4").ereignisse();
+        let l = t.last().unwrap();
+        assert!(l[2] == 71.0 && (l[0] + l[1] - 2.0).abs() < 1e-9 && t[1][2] == 72.0, "{:?}", t);
+        // Arpeggio: von unten nacheinander, alle enden zugleich
+        let t = stueck("<c4 e g>/1-arp | r/1 |").ereignisse();
+        assert!(t[0][0] < t[1][0] && t[1][0] < t[2][0] && t[2][2] == 67.0);
+        assert!(t.iter().all(|e| (e[0] + e[1] - 4.0).abs() < 1e-9), "{:?}", t);
+    }
+
+    #[test]
+    fn oktavierung_und_pedal() {
+        let s = stueck("8va c6/4 d loco e 15mb@0.5 f3 | staff=2 ped c3/4 d ped e pedoff f | ped g/1 |");
+        let v = |a: i64, b: i64| (a * PPQ / 2, b * PPQ / 2);
+        let (o, p) = (s.oktaven(0), s.pedale(1));
+        assert_eq!(o, vec![(0, 2 * PPQ, 1), (v(7, 0).0, 8 * PPQ, -2)]);
+        assert_eq!(p, vec![v(0, 4), v(4, 6), v(8, 16)]);
+        assert_eq!((s.oktave_an(0, PPQ), s.oktave_an(0, 2 * PPQ), s.oktave_an(1, 0)), (1, 0, 0));
+        assert_eq!(midi(&s.stimmen[0][0]), vec![84]); // der Ton, der klingt
+        // an einer Stelle gewinnt, was beginnt, in jeder Reihenfolge
+        assert_eq!(stueck("8va c6/4 8vb loco d4 ped pedoff e").anweisungen, stueck("8va c6/4 loco 8vb d4 pedoff ped e").anweisungen);
+        assert_eq!(stueck(&s.text()).anweisungen, s.anweisungen);
+        assert!(Stueck::neu().lesen("{grace 8va c4/8 } d/4").unwrap_err().contains("Vorschlag"));
+        assert!(Stueck::neu().lesen("ped@").unwrap_err().contains("hinter @"));
+        // Das Pedal haelt bis zum Ende, alle Systeme -- bis derselbe Ton wieder klingt.
+        let dauern = |t: &str| stueck(t).ereignisse().iter().map(|e| e[1]).collect::<Vec<_>>();
+        assert_eq!(dauern("ped c4/4 d pedoff e f | r/1 |"), vec![2.0, 1.0, 1.0, 1.0]);
+        assert_eq!(dauern("ped c4/4-. d c pedoff f | r/1 |"), vec![2.0, 2.0, 1.0, 1.0]);
+        assert_eq!(dauern("c5/4 d r/2 | staff=2 ped r/2 pedoff r/2 |"), vec![2.0, 1.0]);
+    }
+
+    #[test]
+    fn marken_und_boegen_nachtragen() {
+        assert_eq!(marken_lesen("-.-1 -3-tr"), Ok((1 | TRILLER, vec![1, 3])));
+        assert_eq!(marken_lesen(""), Ok((0, vec![])));
+        for t in ["-.~", "-1(", "x", "-7"] { assert!(marken_lesen(t).is_err(), "{}", t); }
+        // Zurueck als Text, wie ihn der Notentext schreibt
+        let s = stueck("<c4 e>/4-.-tr-1-3 d r/2-fermata |");
+        assert_eq!(marken_text(&s.stimmen[0][0]), "-.-tr-1-3");
+        assert_eq!(marken_text(&s.stimmen[0][1]), "");
+
+        let mut s = stueck("c4/4 d e r | f/4 g a b |");
+        assert_eq!(s.bogen_hinzu(0, 0, 2), Ok(()));
+        // ein zweiter darum herum und einer dahinter
+        assert_eq!(s.bogen_hinzu(0, 0, 4), Ok(()));
+        assert_eq!(s.bogen_hinzu(0, 4, 5), Ok(()));
+        assert_eq!(s.text(), stueck("c4/4(( d e) r | f/4)( g) a b |").text());
+        assert!(s.bogen_hinzu(0, 2, 2).is_err());
+        assert!(s.bogen_hinzu(0, 2, 1).is_err());
+        assert!(s.bogen_hinzu(0, 2, 3).unwrap_err().contains("Pause"));
+        // nicht mehr als vier ineinander, auch wenn der neue frueher beginnt
+        let mut s = stueck("c4/4 d(((( e)))) f |");
+        assert!(s.bogen_hinzu(0, 0, 3).unwrap_err().contains("mehr als 4"));
+        assert_eq!(s.bogen_hinzu(0, 2, 3), Ok(()));
     }
 }

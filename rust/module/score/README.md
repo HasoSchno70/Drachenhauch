@@ -69,6 +69,8 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_NOTE_PITCHES(score, idx)` | its MIDI pitches, empty for a rest / seine Töne |
 | `SCORE_NOTE_VOICE(score, idx)`, `SCORE_NOTE_STAFF(score, idx)` | its voice and the staff it stands in (from 1; with `cross=` another than its voice's) / Stimme und System, in dem es steht |
 | `SCORE_NOTE_SET_PITCHES(score, idx, pitches)` | new pitches (empty: a rest), the duration stays / neue Töne |
+| `SCORE_NOTE_SET_MARKS(score, idx, marks)`, `SCORE_NOTE_GET_MARKS$(score, idx)` | articulation, trill, arpeggio and fingering of it as in note text (`"-.-1"`, empty: none) / Artikulation, Triller, Arpeggio und Fingersatz wie im Notentext |
+| `SCORE_ADD_SLUR(score, from_idx, to_idx)` | a slur between two notes of one voice / ein Legatobogen in einer Stimme |
 | `SCORE_FREE(score)` | free the handle / das Handle freigeben |
 
 All coordinates are in staff spaces, y downwards, 0 at the top of the
@@ -78,8 +80,8 @@ module has already allowed for the font's ascent. A text glyph (font 1, the
 time signature) is centred on (x, y) and `size` staff spaces high. A word
 (fonts 2 to 5) is `SCORE_WORDS(score)[code]` with its baseline at y, in a
 font of size `size` × staff space: font 2 ends at x, 3 is centred on x, 4
-starts at x (title, subtitle, composer, D.C. al Fine; the example takes bold
-italic serif), 5 is a syllable of the lyrics centred on x (the example takes
+starts at x (title, subtitle, composer, D.C. al Fine, chord symbols; the
+example takes bold italic serif), 5 is a syllable of the lyrics centred on x (the example takes
 upright serif); hyphens and melisma lines come as lines.
 Alle Koordinaten in Linienabständen, y nach unten, 0 an der Oberkante des
 höchsten Zeichens. Ein Musikzeichen (Schrift 0) steht mit `TEXT(x, y)` in
@@ -106,6 +108,8 @@ staff=2 clef=bass g2/2. | b2/2. | c3/2. | g2/2. |
 | `<c4 e g>/4` | chord: pitches between `<` and `>`, the duration after it / Akkord |
 | `~` | tie to the next note; in a chord after one pitch or after `>` for all / Haltebogen; im Akkord am Ton oder hinter `>` für alle |
 | `-.` `--` `->` `-^` `-fermata` | staccato, tenuto, accent, marcato, fermata (a rest takes only the fermata) / Artikulation |
+| `-tr` `-arp` | trill (with the next step of the scale) and arpeggio (from the bottom) / Triller, Arpeggio |
+| `-1` … `-5` (`-0`) | fingering, in a chord one per pitch from the lowest / Fingersatz, im Akkord je Ton von unten |
 | `(` `)` | slur from this note to the one with `)`, may run over several `SCORE_ADD`; nested up to four deep, `((` opens two, the last opened closes first, `)(` ends one and starts the next / Legatobogen, auch ineinander |
 | `{grace d5/16 e}`, `{grace/ c5/8}` | grace notes before the next note (small; `grace/` slashed and short), they take their time from it / Vorschlagsnoten vor der nächsten Note |
 | `r/4`, `R`, `s/4` | rest; `R` fills the measure; `s` is invisible (fills time) / Pause; `R` füllt den Takt; `s` unsichtbar |
@@ -120,6 +124,11 @@ staff=2 clef=bass g2/2. | b2/2. | c3/2. | g2/2. |
 | `segno` `coda` | at a bar line: the sign over the next measure (target of D.S., start of the coda) / Segno, Coda |
 | `tocoda` `fine` `dc` `ds` | at a bar line, for the measure before: To Coda, Fine, D.C., D.S. (one jump per piece, `ds` after a `segno`); after the jump repeats are not taken and only the last ending sounds / Zur Coda, Fine, D.C., D.S. |
 | `!pp !p !mp !mf !f !ff` | dynamics / Stärke |
+| `!cresc` `!dim` `!end` | hairpin from here, to `!end`, the next dynamic or the next hairpin / Crescendo- und Diminuendo-Gabel bis `!end`, zur nächsten Stärke oder Gabel |
+| `"Am7"c4` | chord symbol above the staff / Akkordsymbol über dem System |
+| `8va` `8vb` `15ma` `15mb` `loco` | the following notes of the staff are drawn one or two octaves lower or higher, to `loco`; note text keeps the pitch that sounds / Oktavierung bis `loco`; der Notentext nennt den klingenden Ton |
+| `ped` `pedoff` | pedal down and up; `ped` again changes it / Pedal treten und loslassen, ein weiteres `ped` wechselt |
+| `"G7"@2`, `!end@1.5`, `ped@1` | any of these four rows so many quarter beats later, in the middle of a note / jedes dieser Zeichen so viele Viertel später, mitten in einer Note |
 | `time=` `key=` `clef=` `tempo=` | header, before the first note; `key=Bb`, `key=F#m`, `key=-2`; `time=` and `key=` also at any bar line (a change of time in the voice written first) / Kopf, Takt und Tonart auch an jedem Taktstrich |
 | `title="..."` `subtitle=` `composer=` `lyricist=` | in the header: the words above the piece, in quotes (`\"` and `\\` inside) / Titel, Untertitel, Komponist, Dichter |
 | `lyrics="Al-le mei-ne _ Ent-chen"` | lyrics for the next notes of the voice: words split by spaces, syllables joined by `-`, `_` holds the syllable before over another note (melisma line), `--` a hyphen in a word; a tie's second note takes no syllable; `lyrics2=` to `lyrics4=` further verses / Liedtext, Silben mit `-`, `_` für einen weiteren Ton der Silbe |
@@ -148,9 +157,13 @@ grace notes (small, slashed, with beam or flag); nested slurs (the outer
 one further out); title, subtitle, composer and lyricist above the first
 line; lyrics in up to four verses centred under the noteheads, with hyphens
 and melisma lines, the columns widened for long syllables; line and page
-breaks by hand, pages of a given height. Playing writes the repeats and
+breaks by hand, pages of a given height; hairpins, chord symbols, octave
+lines, pedal, fingering, trills and arpeggios, each clear of the notes and of
+one another. Playing writes the repeats and
 jumps out; staccato sounds half as long, accent and marcato louder, grace
-notes before the beat of their note.
+notes before the beat of their note; a hairpin changes the velocity from note
+to note, a trill alternates, an arpeggio starts pitch after pitch, the pedal
+holds what sounds.
 
 MusicXML: reading takes one part (`part`) with up to four staves of up to
 four voices, with chords, ties, slurs, articulation, rests, tuplets,
@@ -159,7 +172,9 @@ changes of clef, grace notes (`<grace/>`), notes in another staff (a voice
 of the same name that continues there), nested slurs (by number), segno,
 coda and jumps (from `<sound>`), title, subtitle, composer and lyricist
 (`<work>`, `<creator>`, `<credit>`), lyrics (`<lyric>` with `<syllabic>`
-and `<extend>`), line and page breaks (`<print>`); a pickup measure is filled with rests, a
+and `<extend>`), line and page breaks (`<print>`), hairpins (`<wedge>`),
+chord symbols (`<harmony>`), octave lines, pedal, fingering, trills and
+arpeggios; a pickup measure is filled with rests, a
 voice that starts later begins with invisible rests; a tuplet across a bar
 line is an error naming the measure. Writing gives MusicXML 4.0
 (`<staves>`, `<staff>` per note, further voices after `<backup>`).

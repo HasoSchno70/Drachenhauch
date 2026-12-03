@@ -188,8 +188,11 @@ und Triolenklammern über zwei Systeme.** Dabei wich ab bzw. fiel auf:
   System der Note, an der er endet.
 - **Triolen über zwei Systeme** stehen immer mit Klammer über allem: die
   Zahl allein am Kreuzbalken stieße an die Hälse von oben.
-- Offen gesehen: eine Ganztaktpause im anderen System weicht Noten, die
-  mit `cross=` hinüberkommen, nicht aus.
+- Noten, die mit `cross=` hinüberkommen, sind im anderen System die Stimme
+  auf der Seite, von der sie kommen: die eigene einzige Stimme nimmt die
+  andere (Hälse, Bögen, Pausen). Vorher galt nur die Nummer der Stimme, und
+  beide schoben sich nach oben. Eine Ganztaktpause weicht aus, was in der
+  Mitte des Takts steht, außerhalb des Systems mit eigener Hilfslinie.
 
 **Stufe 3 ist gebaut: Titel, Seiten, Liedtext, Notation aus gespielten
 Tönen und „gesetzt anzeigen“ in 199.** Dabei wich ab bzw. fiel auf:
@@ -378,6 +381,8 @@ d5/4 g4/8 a b c5 | d5/4 g4 g | e5/4 c5/8 d e f# | g5/4 g4~ g/8 r |
 | `r/4` | Pause; `R` füllt den Rest des Takts |
 | <code>&#124;</code> | Taktstrich-Probe: ein Fehler, wenn der Takt nicht voll ist |
 | `!pp !p !mp !mf !f !ff` | Stärke ab hier (33 … 112), steht unter dem System |
+| `!cresc` `!dim` `!end`, `"Am7"`, `8va` … `loco`, `ped` `pedoff`, je auch `@Schläge` später | Gabeln, Akkordsymbole, Oktavierung, Pedal (4) |
+| `-tr` `-arp` `-1` … `-5` | Triller, Arpeggio, Fingersatz (4) |
 | `time=`, `key=`, `clef=`, `tempo=` | Kopf, nur vor der ersten Note; `key=` als Name (`Bb`, `F#m`) oder Zahl (-7…7); `time=` und `key=` auch an jedem Taktstrich (2c), `clef=` überall (2d) |
 | `% …` | Kommentar bis zum Zeilenende |
 
@@ -449,3 +454,11 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
 3. **gebaut**: Notation aus MIDI (Quantisieren, Stimmen trennen,
    Schreibweise), Seitenumbruch und Titel, Liedtext; 199 bekommt einen
    Schalter „gesetzt anzeigen“, wenn das Modul da ist.
+4. **gebaut**: Crescendo-Gabeln, Akkordsymbole, Fingersatz, Triller,
+   Arpeggio, Oktavierung und Pedal (Notentext, Satz, Abspielen, MusicXML);
+   `SCORE_NOTE_SET_MARKS` und `SCORE_ADD_SLUR`, mit denen 199 Staccato,
+   Fingersatz und Bögen ins gesetzte Fenster übernimmt. Was an einer Stelle
+   der Zeit hängt und nicht an einer Note, steht je System und Schlag in
+   `Stueck::anweisungen`; über und unter dem System stapelt der Satz die
+   Zeichen an der Kante dessen, was schon dort steht (`oberkante`,
+   `unterkante`), statt jedem eine feste Höhe zu geben.

@@ -970,7 +970,8 @@ gesetzt aus
 
 === ohne das modul bietet das notenblatt nichts gesetztes an
 ' Dasselbe Fenster daneben, aber kein score: der Eintrag ist gesperrt und
-' sagt, was fehlt.
+' sagt, was fehlt. Der Benutzerordner ist der Fall selbst -- wer score fuer
+' alle Programme installiert hat (~/.drachenhauch/bibliothek), haette es sonst.
 --- programm ../../../examples/199_notenblatt.dh nach SETFPS(60)
 --- streichen WINDOW_MAXIMIZE()
 --- einschub nach FLIP()
@@ -987,5 +988,152 @@ CONST GESETZT_QUELLE = "{sammlung}/../../../examples/notensatz/gesetzt.dh"
 --- umgebung
 DHRT_FRAMES=10
 DH_SCORE_LOG=score.log
+DHRT_PATH=
+USERPROFILE={fall}
+HOME={fall}
 --- inhalt _programm/score.log
 moeglich FALSE
+
+=== das gesetzte fenster uebernimmt staccato, fingersatz und boegen
+' gesetzt.dh allein mit einer Datei des Notenblatts: die erste Spur ist leer
+' und bekommt kein System (die Zeichen der zweiten gehoeren also ins erste),
+' ein Akkord ist einmal staccato und hat seine Finger von unten, ein Bogen
+' ins Leere und einer zwischen zwei Stimmen entfallen.
+--- programm ../../../examples/notensatz/gesetzt.dh nach SETFPS(30)
+--- einschub nach SETFPS(30)
+PRINT REPLACE$(SCORE_TEXT$(stueck), !"\n", " / ")
+--- vorher
+IMPORT "helfer.dh"
+MKDIR("pakete")
+MKDIR(PATHJOIN("pakete", "score"))
+cargoBauen(SCORE_QUELLE, "score", PATHJOIN(CWD$(), "pakete", "score"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- datei lied.json
+{"format": "dhscore-song", "bpm": 90, "time_sig": [4, 4], "tracks": [
+ {"clef": "treble", "notes": []},
+ {"clef": "treble", "slurs": [[1, 3], [0, 9], [4, 5]], "notes": [
+  {"start": 0, "dur": 1, "pitch": 72, "fingering": 1, "staccato": true},
+  {"start": 1, "dur": 1, "pitch": 74, "fingering": 2},
+  {"start": 2, "dur": 1, "pitch": 76},
+  {"start": 3, "dur": 1, "pitch": 79},
+  {"start": 4, "dur": 4, "pitch": 79},
+  {"start": 5, "dur": 3, "pitch": 64, "fingering": 1}]},
+ {"clef": "bass", "slurs": [[4, 6]], "notes": [
+  {"start": 4, "dur": 2, "pitch": 55, "fingering": 1, "staccato": true},
+  {"start": 4, "dur": 2, "pitch": 48, "fingering": 5, "staccato": true},
+  {"start": 6, "dur": 2, "pitch": 52}]}]}
+--- argumente
+lied.json
+--- umgebung
+DHRT_FRAMES=5
+--- enthaelt
+c5/4-.-1 d5/4-2( e5/4 g5/4) | g5/1 | / voice=2 / s/1 | r/4 e4/2.-1 | / staff=2 clef=bass / r/1 | <c3 g3>/2-.-5-1( e3/2) |
+
+=== gabeln, akkordsymbole, fingersatz, oktavierung und pedal
+' Stufe 4 ueber die Schnittstelle: die Zeichen im Satz (Triller und Pedal
+' aus der Notenschrift, Akkordsymbol als Wort in Schrift 4, Finger als
+' Textzeichen), beim Abspielen (die Gabel macht lauter, das Pedal haelt, das
+' Arpeggio setzt versetzt ein), der Rundweg ueber MusicXML -- und die
+' Befehle, mit denen ein Editor Zeichen und Boegen an Noten setzt.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+CONST STUECK = !"!p !cresc \"Am7\"c4/4 d e f | !f <c4 e g>/2-arp-1-3-5 8va c6/2-tr loco | ped c3/4 e pedoff g r |"
+DIM s AS SCORE = SCORE_NEW(STUECK)
+DIM h AS FLOAT = SCORE_LAYOUT(s, 80)
+DIM g AS ARRAY OF FLOAT = SCORE_GLYPHS(s)
+DIM w AS ARRAY OF STRING = SCORE_WORDS(s)
+DIM i AS INTEGER
+DIM finger AS STRING = ""
+FOR i = 0 TO LEN(g) - 1 STEP 5
+    IF g[i + 4] = 4 THEN PRINT "wort "; w[INT(g[i])]
+    IF g[i + 4] = 1 AND g[i + 3] < 1.5 THEN finger = finger + CHR$(INT(g[i]))
+    IF g[i + 4] = 0 THEN
+        IF INT(g[i]) = &H1D196 THEN PRINT "triller"
+        IF INT(g[i]) = &H1D1AE THEN PRINT "pedal"
+        IF INT(g[i]) = &H1D1AF THEN PRINT "pedal auf"
+        IF INT(g[i]) = &H1D136 THEN PRINT "8va"
+    END IF
+NEXT
+PRINT "finger "; finger
+
+SUB toene(s AS SCORE, von AS FLOAT, bis AS FLOAT)
+    DIM e AS ARRAY OF FLOAT = SCORE_EVENTS(s)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(e) - 1 STEP 5
+        IF e[i] >= von AND e[i] < bis THEN PRINT FORMAT$(e[i], "%.2f"); "+"; FORMAT$(e[i + 1], "%.2f"); " "; INT(e[i + 2]); " "; INT(e[i + 3])
+    NEXT
+END SUB
+toene(s, 0, 6)
+toene(s, 8, 12)
+
+SCORE_SAVE(s, "a.musicxml")
+PRINT "musicxml "; SCORE_TEXT$(SCORE_LOAD("a.musicxml")) = SCORE_TEXT$(s)
+
+' Ein Editor
+DIM t AS SCORE = SCORE_NEW("c4/4-> d e r |")
+SCORE_NOTE_SET_MARKS(t, 0, "-.-2")
+SCORE_NOTE_SET_MARKS(t, 3, "-fermata")
+SCORE_ADD_SLUR(t, 0, 2)
+PRINT "marken "; SCORE_NOTE_GET_MARKS$(t, 0); " ["; SCORE_NOTE_GET_MARKS$(t, 1); "]"
+PRINT SCORE_TEXT$(t)
+TRY
+    SCORE_NOTE_SET_MARKS(t, 3, "-.")
+CATCH f
+    PRINT f
+END TRY
+TRY
+    SCORE_NOTE_SET_MARKS(t, 1, "-1-2")
+CATCH f
+    PRINT f
+END TRY
+TRY
+    SCORE_ADD_SLUR(t, 2, 3)
+CATCH f
+    PRINT f
+END TRY
+TRY
+    SCORE_ADD(t, "voice=2 c3/1")
+    SCORE_ADD_SLUR(t, 2, 4)
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+triller
+8va
+pedal
+pedal auf
+wort Am7
+finger 135
+0.00+1.00 60 49
+1.00+1.00 62 61
+2.00+1.00 64 73
+3.00+1.00 65 84
+4.00+2.00 60 96
+4.06+1.94 64 96
+4.12+1.88 67 96
+8.00+2.00 48 96
+9.00+1.00 52 96
+10.00+1.00 55 96
+musicxml TRUE
+marken -.-2 []
+time=4/4 key=C clef=treble tempo=120
+c4/4-.-2( d4/4 e4/4) r/4-fermata |
+
+SCORE_NOTE_SET_MARKS: '-.': an einer Pause steht nur eine Fermate (-fermata)
+SCORE_NOTE_SET_MARKS: '-1-2': 2 Finger fuer 1 Toene
+SCORE_ADD_SLUR: ein Bogen beginnt und endet an einer Note, nicht an einer Pause
+SCORE_ADD_SLUR: ein Bogen bleibt in einer Stimme

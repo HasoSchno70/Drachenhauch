@@ -307,11 +307,49 @@ fn note_set_pitches(r: &mut Ruf) -> Result<(), Fehler> {
     let e = &mut p.stueck.stimmen[v][k];
     e.koepfe = koepfe;
     e.unsichtbar = false;
+    e.finger.truncate(e.koepfe.len());
     if e.koepfe.is_empty() {
         e.artikel &= modell::FERMATE;
         e.legato_auf = 0;
         e.legato_zu = 0;
     }
+    p.geaendert();
+    Ok(())
+}
+
+/// Artikulation und Fingersatz eines Elements, wie im Notentext (`-.-1`);
+/// was vorher da war, weicht.
+fn note_set_marks(r: &mut Ruf) -> Result<(), Fehler> {
+    let text = r.text(2)?.to_string();
+    let (artikel, finger) = modell::marken_lesen(&text).map_err(|e| r.fehler(&e))?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    let e = &mut p.stueck.stimmen[v][k];
+    if e.koepfe.is_empty() && (artikel & !modell::FERMATE != 0 || !finger.is_empty() || e.unsichtbar) {
+        return Err(r.fehler(&format!("'{}': an einer Pause steht nur eine Fermate (-fermata)", text)));
+    }
+    if finger.len() > e.koepfe.len() {
+        return Err(r.fehler(&format!("'{}': {} Finger fuer {} Toene", text, finger.len(), e.koepfe.len())));
+    }
+    e.artikel = artikel;
+    e.finger = finger;
+    p.geaendert();
+    Ok(())
+}
+
+fn note_get_marks(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    r.gib_text(&modell::marken_text(&p.stueck.stimmen[v][k]));
+    Ok(())
+}
+
+fn add_slur(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, von, _) = element(r, p, 1)?;
+    let (v2, bis, _) = element(r, p, 2)?;
+    if v != v2 { return Err(r.fehler("ein Bogen bleibt in einer Stimme")); }
+    p.stueck.bogen_hinzu(v, von, bis).map_err(|e| r.fehler(&e))?;
     p.geaendert();
     Ok(())
 }
@@ -523,6 +561,9 @@ modul!("score",
         befehl!("SCORE_NOTE_STAFF", "SCORE_NOTE_STAFF(score: SCORE, idx: INTEGER) AS INTEGER", note_staff),
         befehl!("SCORE_NOTE_RECT", "SCORE_NOTE_RECT(score: SCORE, idx: INTEGER) AS ARRAY OF FLOAT", note_rect),
         befehl!("SCORE_NOTE_SET_PITCHES", "SCORE_NOTE_SET_PITCHES(score: SCORE, idx: INTEGER, pitches: ARRAY OF INTEGER)", note_set_pitches),
+        befehl!("SCORE_NOTE_SET_MARKS", "SCORE_NOTE_SET_MARKS(score: SCORE, idx: INTEGER, marks: STRING)", note_set_marks),
+        befehl!("SCORE_NOTE_GET_MARKS$", "SCORE_NOTE_GET_MARKS$(score: SCORE, idx: INTEGER) AS STRING", note_get_marks),
+        befehl!("SCORE_ADD_SLUR", "SCORE_ADD_SLUR(score: SCORE, from_idx: INTEGER, to_idx: INTEGER)", add_slur),
         befehl!("SCORE_FREE", "SCORE_FREE(score: SCORE)", free),
     ],
     arten: [art!("SCORE", "SCORE_FREE", Partitur)],
@@ -570,6 +611,9 @@ doku!(
         ("SCORE_NOTE_STAFF", "das System, in dem ein Element steht (1 bis 4; mit cross= ein anderes als das seiner Stimme)", "the staff an element stands in (1 to 4; with cross= another than its voice's)"),
         ("SCORE_NOTE_RECT", "x, y, Breite, Hoehe eines Elements im Satz", "x, y, width, height of an element in the layout"),
         ("SCORE_NOTE_SET_PITCHES", "neue MIDI-Toene fuer ein Element (leer: Pause); Dauer bleibt", "new MIDI pitches for an element (empty: rest); the duration stays"),
+        ("SCORE_NOTE_SET_MARKS", "Artikulation und Fingersatz eines Elements wie im Notentext (\"-.\" \"-tr\" \"-1-3-5\", leer: keine)", "articulation and fingering of an element as in the note text (\"-.\" \"-tr\" \"-1-3-5\", empty: none)"),
+        ("SCORE_NOTE_GET_MARKS$", "Artikulation und Fingersatz eines Elements, wie im Notentext", "articulation and fingering of an element, as in the note text"),
+        ("SCORE_ADD_SLUR", "ein Legatobogen vom einen Element zum anderen (dieselbe Stimme)", "a slur from one element to the other (same voice)"),
         ("SCORE_FREE", "das Handle freigeben", "free the handle"),
     ],
     meldungen: [
@@ -584,5 +628,11 @@ doku!(
         ("page_height {} -- erwartet 0 (keine Seiten) oder 10 bis 100000 Linienabstaende", "page_height {} -- expected 0 (no pages) or 10 to 100000 staff spaces"),
         ("verse {} -- erwartet 1 bis {}", "verse {} -- expected 1 to {}"),
         ("field '{}' -- erwartet title, subtitle, composer oder lyricist", "field '{}' -- expected title, subtitle, composer or lyricist"),
+        ("ein Bogen bleibt in einer Stimme", "a slur stays in one voice"),
+        ("ein Bogen fuehrt von einer Note zu einer spaeteren", "a slur goes from a note to a later one"),
+        ("ein Bogen beginnt und endet an einer Note, nicht an einer Pause", "a slur starts and ends at a note, not at a rest"),
+        ("'{}': an einer Pause steht nur eine Fermate (-fermata)", "'{}': a rest takes only a fermata (-fermata)"),
+        ("'{}': {} Finger fuer {} Toene", "'{}': {} fingers for {} pitches"),
+        ("'{}' -- erwartet ein Akkordsymbol, etwa \"Am7\"", "'{}' -- expected a chord symbol, like \"Am7\""),
         ("Taktstrich in Takt {}: der Takt hat erst {} von {} Vierteln", "bar line in measure {}: the measure has only {} of {} quarter beats"),
     ]);
