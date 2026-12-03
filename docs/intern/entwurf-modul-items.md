@@ -1,7 +1,8 @@
 # Entwurf: das Modul items (Gegenstände)
 
-Stand 2026-12-03. Ein eigenes Modul (`rust/module/items`, wie story und
-behavior), kein Teil der Laufzeit.
+Stand 2026-12-03, Stufe 1 gebaut als `rust/module/items` (ein eigenes Modul
+wie story und behavior, kein Teil der Laufzeit). Handbuch:
+[modul-items.md](../modul-items.md).
 
 ## Wozu
 
@@ -99,7 +100,7 @@ schon das Laden.
 | `ITEMS_NAMES(items, tag = "")`, `ITEMS_EXISTS`, `ITEMS_TITLE$`, `ITEMS_TAGS`, `ITEMS_HAS_TAG`, `ITEMS_NEEDS`, `ITEMS_GET(items, item, name [, fallback])`, `ITEMS_HAS` | die Gegenstände; `GET` liest auch `title`, `stack`, `weight`, `value` |
 | `ITEMS_BAGS`, `ITEMS_BAG_NEW(items, bag, like = "")`, `ITEMS_BAG_REMOVE`, `ITEMS_BAG_EXISTS`, `ITEMS_BAG_TITLE$`, `ITEMS_BAG_CLEAR` | Behälter |
 | `ITEMS_BAG_SLOT_COUNT`, `ITEMS_BAG_SET_SLOT_COUNT`, `ITEMS_BAG_WEIGHT`, `ITEMS_BAG_GET_MAX_WEIGHT`, `ITEMS_BAG_SET_MAX_WEIGHT`, `ITEMS_BAG_SET`, `ITEMS_BAG_GET` | ihre Grenzen und Werte |
-| `ITEMS_SLOT`, `ITEMS_SLOT_NAME$`, `ITEMS_SLOT_ITEM$`, `ITEMS_SLOT_AMOUNT`, `ITEMS_SLOT_ACCEPTS` | ein Platz, Nummern ab 0 |
+| `ITEMS_SLOT`, `ITEMS_SLOT_NAME$`, `ITEMS_SLOT_TAGS`, `ITEMS_SLOT_ITEM$`, `ITEMS_SLOT_AMOUNT`, `ITEMS_SLOT_ACCEPTS` | ein Platz, Nummern ab 0 |
 | `ITEMS_COUNT`, `ITEMS_FITS`, `ITEMS_ADD`, `ITEMS_ADD_ALL`, `ITEMS_TAKE`, `ITEMS_TAKE_SLOT` | hinein und heraus |
 | `ITEMS_MOVE(items, bag, slot, to_bag, to_slot = -1, count = -1)`, `ITEMS_MOVE_ALL`, `ITEMS_SPLIT`, `ITEMS_SORT`, `ITEMS_EQUIP` | verschieben, stapeln, tauschen, teilen, sortieren, anlegen |
 | `ITEMS_REASON$` | warum das letzte Mal (etwas) nicht ging |

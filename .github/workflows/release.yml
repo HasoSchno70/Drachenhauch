@@ -212,8 +212,19 @@ jobs:
       artefakt: drachenhauch-ide-modul-nav
       pruefen: true
 
+  # Das Modul items (rust/module/items): Gegenstaende, Behaelter, Beute, Rezepte, ebenso.
+  modul_items:
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: items
+      pfad: rust/module/items
+      ref: ${{ inputs.tag || github.ref_name }}
+      zip: drachenhauch-modul-items.zip
+      artefakt: drachenhauch-ide-modul-items
+      pruefen: true
+
   veroeffentlichen:
-    needs: [windows, pakete, modul_qr, modul_gtk, modul_gtk4, modul_grid, modul_mapgen, modul_wfc, modul_story, modul_behavior, modul_score, modul_nav]
+    needs: [windows, pakete, modul_qr, modul_gtk, modul_gtk4, modul_grid, modul_mapgen, modul_wfc, modul_story, modul_behavior, modul_score, modul_nav, modul_items]
     if: ${{ github.event_name == 'push' || !inputs.probe }}
     runs-on: ubuntu-latest
     permissions:
@@ -235,7 +246,7 @@ jobs:
           fassung="${TAG#v}"
           ls -l dist
           # Je System genau ein Paket, alle mit der Fassung im Namen.
-          for muster in "Setup-$fassung.exe" "-$fassung-macos-arm64.dmg" "-$fassung-linux-x86_64.tar.gz" "-$fassung-linux-aarch64.tar.gz" "drachenhauch-modul-qr.zip" "drachenhauch-modul-gtk.zip" "drachenhauch-modul-gtk4.zip" "drachenhauch-modul-grid.zip" "drachenhauch-modul-mapgen.zip" "drachenhauch-modul-wfc.zip" "drachenhauch-modul-story.zip" "drachenhauch-modul-behavior.zip" "drachenhauch-modul-score.zip" "drachenhauch-modul-nav.zip"; do
+          for muster in "Setup-$fassung.exe" "-$fassung-macos-arm64.dmg" "-$fassung-linux-x86_64.tar.gz" "-$fassung-linux-aarch64.tar.gz" "drachenhauch-modul-qr.zip" "drachenhauch-modul-gtk.zip" "drachenhauch-modul-gtk4.zip" "drachenhauch-modul-grid.zip" "drachenhauch-modul-mapgen.zip" "drachenhauch-modul-wfc.zip" "drachenhauch-modul-story.zip" "drachenhauch-modul-behavior.zip" "drachenhauch-modul-score.zip" "drachenhauch-modul-nav.zip" "drachenhauch-modul-items.zip"; do
             n=$(ls dist | grep -c -F -- "$muster" || true)
             if [ "$n" != "1" ]; then echo "::error::$muster: $n Dateien statt einer"; exit 1; fi
           done

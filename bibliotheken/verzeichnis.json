@@ -101,6 +101,14 @@
       "description": "navigation in free 2D worlds: a navmesh from obstacles, the shortest path around corners, line of sight, agents that avoid each other (a module of its own in Rust)",
       "stichworte": ["nav", "navmesh", "navigation", "navigationsnetz", "wegsuche", "pathfinding", "pfad", "path", "ausweichen", "avoidance", "orca", "rvo", "crowd", "menge", "figuren", "agents", "npc", "sicht", "line of sight", "spiel", "game", "modul", "module"],
       "dhrt": ">= 2026.56"
+    },
+    {
+      "name": "items",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-items.zip",
+      "beschreibung": "Gegenstände im Spiel: Inventar mit Plätzen und Gewicht, Ausrüstung, Beutetafeln und Rezepte aus einer Textdatei (eigenes Modul in Rust)",
+      "description": "items in games: inventory with slots and weight, equipment, loot tables and recipes from a text file (a module of its own in Rust)",
+      "stichworte": ["items", "inventar", "inventory", "gegenstände", "rucksack", "backpack", "ausrüstung", "equipment", "beute", "loot", "rezepte", "recipes", "handwerk", "crafting", "laden", "shop", "rpg", "spiel", "game", "modul", "module"],
+      "dhrt": ">= 2026.56"
     }
   ]
 }

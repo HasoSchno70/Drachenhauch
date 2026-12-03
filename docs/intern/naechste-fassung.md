@@ -6,3 +6,10 @@ in den ersten Abschnitt „Was sich für bestehende Programme ändert“.
 
 Was bis 2026.58 hier stand, ist in die Notizen der jeweiligen Fassung
 (`docs/releases/`) eingegangen; die volle Liste steht in der Geschichte dieser Datei (git).
+
+Neu, ändert nichts an bestehenden Programmen (für den Abschnitt „Neu“):
+
+* **Modul `items`:** Gegenstände für Spiele aus einer Textdatei -- Behälter
+  mit Plätzen und Gewicht, Ausrüstung, Beutetafeln mit festem Keim, Rezepte,
+  Stand als Text ([Handbuch](../modul-items.md), Beispiel
+  `examples/kramladen`). Hängt als `drachenhauch-modul-items.zip` am Release.
