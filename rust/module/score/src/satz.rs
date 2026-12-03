@@ -599,7 +599,8 @@ fn balken_gruppen(st: &Stueck, teile: &mut [Teil]) -> Vec<Vec<usize>> {
         gruppen.extend(neu);
     }
     for t in teile.iter_mut() {
-        t.hals_oben = if t.mehr { t.oben_stimme() } else { nach_oben(t.p_oben(), t.p_unten()) };
+        let trommel = t.koepfe.iter().any(|k| k.ton.trommel > 0);
+        t.hals_oben = if t.mehr { t.oben_stimme() } else { trommel || nach_oben(t.p_oben(), t.p_unten()) };
     }
     for (k, g) in gruppen.iter().enumerate() {
         let oben = if teile[g[0]].mehr { teile[g[0]].oben_stimme() } else {
@@ -609,7 +610,7 @@ fn balken_gruppen(st: &Stueck, teile: &mut [Teil]) -> Vec<Vec<usize>> {
         };
         for &i in g {
             teile[i].gruppe = Some(k);
-            teile[i].hals_oben = oben;
+            teile[i].hals_oben = oben || (!teile[i].mehr && teile[i].koepfe.iter().any(|k| k.ton.trommel > 0));
         }
     }
     // Eine Gruppe über zwei Systeme: oben die Hälse nach unten, unten nach
@@ -3492,6 +3493,10 @@ mod tests {
         assert!(code(&z, gl::KREUZ).is_empty());
         // Die Hi-Hat über dem System, die große Trommel im untersten Zwischenraum
         assert!(code(&z, gl::KOPF_KREUZ)[0] < code(&z, gl::KOPF_KREIS)[0] + 1.0);
+        // Eine einzelne Schlagzeugstimme hat die Hälse oben, auch am Balken.
+        let mut t = teile(&stueck("clef=percussion hh/4 hh/8 <bd hh> hh/2 |"));
+        balken_gruppen(&stueck("clef=percussion hh/4 hh/8 <bd hh> hh/2 |"), &mut t);
+        assert!(t.iter().all(|t| t.hals_oben));
         // Der Hals eines Kreuzes beginnt an seiner Ecke.
         let hals = |t: &str| {
             let z = setzen(&stueck(t), 60.0);
