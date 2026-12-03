@@ -157,7 +157,19 @@ fn schuesse() {
     }
     alles.retain(|e| *e != "burst");
     assert_eq!(alles, ["hit", "kill", "break"]);
-    // Gezielt trifft er auch nach oben; ein schneller fliegt nicht durch sie hindurch.
+    // 25 Pixel je Schritt: er fliegt trotzdem nicht durch sie hindurch.
+    for ab in 0..25 {
+        let mut s = spiel("hero
+  size 3 16
+shot s
+  speed 3000", "....................
+.............@......
+####################");
+        s.f.blick = 1;
+        s.hinzu(0, 20 + ab, 28).unwrap();
+        assert!(still(&mut s, 12).contains(&"hurt"), "ab {ab}");
+    }
+    // Gezielt trifft er auch nach oben.
     let mut s = spiel("hero\n  health 9\n  jump_time 10000\nenemy g\n  shoot s 100\nshot s\n  aim\n  speed 3000\n  size 2 2", "..........\n.@........\n##........\n..........\n........g.\n##########");
     assert!(still(&mut s, 20).starts_with(&["hurt", "burst"]));
     // Nummern von Schuessen kommen wieder: das Level waechst nicht endlos.
@@ -276,6 +288,9 @@ fn gegner_fahren_mit_und_kommen_heim() {
     for _ in 0..500 { still(&mut s, 1); assert_eq!(s.w.dinge[0].x - s.w.dinge[1].x, d); }
     // Nach dem Tod der Figur stehen Lebende am Platz, Besiegte bleiben weg.
     let mut s = spiel("enemy g\n  walk", "............\n.@..g...g...\n############");
+    let fest = crate::welt::Kachel { art: crate::welt::Art::Fest, bild: 35 };
+    assert!(!s.kachel_setzen(12 + 8, fest), "auch ein Gegner ist im Weg");
+    assert!(s.kachel_setzen(8, fest));
     s.toeten(0);
     still(&mut s, 60);
     s.wieder().unwrap();
