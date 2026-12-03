@@ -221,6 +221,7 @@ Falls, und eine Maus über dem Fenster nahm einem Fall seinen Tooltip.
 Dasselbe gilt für echte Fenster (`GUI_WINDOW_NATIVE`, abgerissene Leisten,
 Popup-Fenster) -- sonst meldete Windows den echten Zeiger, sobald er über
 ihnen stand, und ein Klick-Fall traf daneben.
+`OPENDOC` prüft dann nur und öffnet nichts.
 `DHRT_NO_INPUT=0` in `--- umgebung` schaltet es für einen Fall ab.
 
 **Eine Zwischenablage je Prozess:** dieselben Programme bekommen

@@ -518,7 +518,14 @@ SUB befehl(k AS STRING)
         CASE "plugin_anlegen" : pluginAnlegenFragen()
         CASE "plugins_ordner"
             IF NOT DIREXISTS(pluginOrdner$()) THEN MKDIR(pluginOrdner$())
-            OPENDOC(pluginOrdner$())
+            TRY
+                OPENDOC(pluginOrdner$())
+                GUI_SET_TEXT(lblStatus, tr$("Mit dem Programm des Systems geöffnet: ") + BASENAME(pluginOrdner$()))
+                protokoll("plugin-ordner offen")
+            CATCH e
+                GUI_SET_TEXT(lblStatus, tr$("Lässt sich nicht öffnen: ") + pluginOrdner$())
+                protokoll("plugin-ordner fehler " + e)
+            END TRY
         CASE ELSE
             IF LEFT$(k, 7) = "plugin:" THEN pluginBefehl(k)
     END SELECT

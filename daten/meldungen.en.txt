@@ -997,7 +997,8 @@ SMTP_SEND: der Server nimmt die Nachricht nicht an: {} {}	SMTP_SEND: the server 
 SMTP_SEND: der Server bietet gar keine Anmeldung an. Entweder braucht er keine (dann SMTP_LOGIN weglassen), oder es fehlt die Verschluesselung -- viele Server nennen AUTH erst nach STARTTLS	SMTP_SEND: the server offers no login at all. Either it needs none (then leave out SMTP_LOGIN), or the encryption is missing -- many servers only announce AUTH after STARTTLS
 SMTP_SEND: der Server bietet nur {} an; unterstuetzt werden PLAIN und LOGIN	SMTP_SEND: the server only offers {}; PLAIN and LOGIN are supported
 # ---------------------------------------------------------------- Drucken, PDF, Geld, GIF
-OPENDOC: '{}' gibt es nicht (oder ist keine Datei)	OPENDOC: '{}' does not exist (or is not a file)
+OPENDOC: '{}' gibt es nicht	OPENDOC: '{}' does not exist
+OPENDOC: '{}' ist ein Programm. Fuer Programme gibt es SHELL, mit Absicht getrennt.	OPENDOC: '{}' is a program. For programs there is SHELL, separate on purpose.
 OPENDOC: '.{}' wird nicht geoeffnet -- erlaubt sind Dokumente und Bilder ({}). Fuer Programme gibt es SHELL, mit Absicht getrennt.	OPENDOC: '.{}' is not opened -- documents and images are allowed ({}). For programs there is SHELL, separate on purpose.
 OPENDOC: Windows konnte '{}' nicht oeffnen (Code {})	OPENDOC: Windows could not open '{}' (code {})
 PDF_PRINT: Kopien 1..99, nicht {}	PDF_PRINT: copies 1..99, not {}
