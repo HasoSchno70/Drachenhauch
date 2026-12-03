@@ -50,6 +50,11 @@ const LIED_ZEICHEN: f64 = 0.58;
 
 /// Die angenommene Breite einer Silbe.
 fn silben_breite(t: &str) -> f64 { LIED * LIED_ZEICHEN * t.chars().count() as f64 }
+/// Die angenommene Breite eines Akkordsymbols.
+fn akkord_breite(t: &str) -> f64 { AKKORD * LIED_ZEICHEN * t.chars().count() as f64 }
+
+/// Schriftgröße der Akkordsymbole über dem System.
+const AKKORD: f64 = 1.9;
 
 /// Schriftgrößen von Titel, Untertitel und Namen (Komponist, Dichter).
 const TITEL: f64 = 3.0;
@@ -630,11 +635,29 @@ struct Ausgabe {
     l: Vec<[f64; 5]>,
     d: Vec<[f64; 6]>,
     treffer: Vec<(usize, [f64; 4])>,
+    /// Was gezeichnet ist, als Rechtecke (x0, y0, x1, y1): Zeichen über und
+    /// unter dem System weichen ihnen aus (`oberkante`, `unterkante`).
+    kaesten: Vec<[f64; 4]>,
     oben: f64,
     unten: f64,
 }
 
 impl Ausgabe {
+    fn kasten(&mut self, x0: f64, y0: f64, x1: f64, y1: f64) {
+        self.kaesten.push([x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1)]);
+        self.y(y0);
+        self.y(y1);
+    }
+    /// Die Oberkante dessen, was zwischen x0 und x1 steht (höchstens die
+    /// oberste Linie).
+    fn oberkante(&self, x0: f64, x1: f64) -> f64 {
+        self.kaesten.iter().filter(|k| k[0] < x1 && k[2] > x0).map(|k| k[1]).fold(0.0, f64::min)
+    }
+    /// Ebenso die Unterkante (mindestens die unterste Linie).
+    #[allow(dead_code)]
+    fn unterkante(&self, x0: f64, x1: f64) -> f64 {
+        self.kaesten.iter().filter(|k| k[0] < x1 && k[2] > x0).map(|k| k[3]).fold(4.0, f64::max)
+    }
     fn neu() -> Ausgabe { Ausgabe { oben: 0.0, unten: 4.0, ..Default::default() } }
     fn y(&mut self, y: f64) { self.oben = self.oben.min(y); self.unten = self.unten.max(y); }
 
@@ -644,14 +667,12 @@ impl Ausgabe {
     /// Dasselbe, um `k` verkleinert (Schlüsselwechsel, Vorschlagsnoten).
     fn glyphe_k(&mut self, z: Glyphe, x: f64, y: f64, bezug: f64, k: f64) {
         self.g.push([z.code as f64, x - z.links / S * k, y + (bezug - OBERLAENGE) / S * k, GROESSE * k, 0.0]);
-        self.y(y - (z.oben - bezug) / S * k);
-        self.y(y + (bezug - z.unten) / S * k);
+        self.kasten(x, y - (z.oben - bezug) / S * k, x + z.b() * k, y + (bezug - z.unten) / S * k);
     }
     /// Ein Textzeichen, mittig bei (x, y), `hoehe` hoch.
     fn text(&mut self, c: char, x: f64, y: f64, hoehe: f64) {
         self.g.push([c as u32 as f64, x, y, hoehe, 1.0]);
-        self.y(y - hoehe / 2.0);
-        self.y(y + hoehe / 2.0);
+        self.kasten(x - hoehe * 0.3, y - hoehe / 2.0, x + hoehe * 0.3, y + hoehe / 2.0);
     }
     /// Ein Wort, rechtsbündig bis `x`, Grundlinie bei `y`, Schriftgröße
     /// `groesse` (seine Breite kennt nur das Programm).
@@ -661,19 +682,20 @@ impl Ausgabe {
     fn wort_an(&mut self, text: &str, x: f64, y: f64, groesse: f64, schrift: f64) {
         self.g.push([self.w.len() as f64, x, y, groesse, schrift]);
         self.w.push(text.to_string());
-        self.y(y - 0.75 * groesse);
-        self.y(y + 0.25 * groesse);
+        let b = groesse * LIED_ZEICHEN * text.chars().count() as f64;
+        let x0 = x - match schrift as i32 { 2 => b, 4 => 0.0, _ => b / 2.0 };
+        self.kasten(x0, y - 0.75 * groesse, x0 + b, y + 0.25 * groesse);
     }
     fn linie(&mut self, x1: f64, y1: f64, x2: f64, y2: f64, dicke: f64) {
         self.l.push([x1, y1, x2, y2, dicke]);
+        let h = dicke / 2.0;
+        self.kaesten.push([x1.min(x2) - h, y1.min(y2), x1.max(x2) + h, y1.max(y2)]);
         self.y(y1);
         self.y(y2);
     }
     fn dreieck(&mut self, a: (f64, f64), b: (f64, f64), c: (f64, f64)) {
         self.d.push([a.0, a.1, b.0, b.1, c.0, c.1]);
-        self.y(a.1);
-        self.y(b.1);
-        self.y(c.1);
+        self.kasten(a.0.min(b.0).min(c.0), a.1.min(b.1).min(c.1), a.0.max(b.0).max(c.0), a.1.max(b.1).max(c.1));
     }
     fn viereck(&mut self, a: (f64, f64), b: (f64, f64), c: (f64, f64), d: (f64, f64)) {
         self.dreieck(a, b, c);
@@ -991,6 +1013,11 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 None => spalten.push(Spalte { start: teile[k].start, teile: vec![k], vor: 0.0, dehnbar: 0.0, mindest: 0.0, schl: 0.0, x_schl: 0.0 }),
             }
         }
+        // Ein Akkordsymbol bekommt seine Spalte, auch mitten in einer Note.
+        for (&(s, pos), a) in &st.anweisungen {
+            if a.akkord.is_none() || s >= systeme || !(mt.start..mt.ende()).contains(&pos) || spalten.iter().any(|s| s.start == pos) { continue; }
+            spalten.push(Spalte { start: pos, teile: vec![], vor: 0.0, dehnbar: 0.0, mindest: 0.0, schl: 0.0, x_schl: 0.0 });
+        }
         spalten.sort_by_key(|s| s.start);
         let ga = grenze(mt.start);
         let ge = grenze(mt.ende());
@@ -1057,6 +1084,32 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 s.dehnbar = braucht;
             }
             s.mindest = s.mindest.max(braucht);
+        }
+    }
+
+    // Akkordsymbole: zwischen zweien eines Systems ist Platz für das erste,
+    // gleichmäßig auf die Spalten dazwischen verteilt (über einen Taktstrich
+    // liegt der Platz um ihn schon da).
+    for s in 0..systeme {
+        let folge: Vec<(usize, usize, f64)> = st.anweisungen.range((s, i64::MIN)..=(s, i64::MAX)).filter_map(|(&(_, pos), a)| {
+            let w = akkord_breite(a.akkord.as_ref()?) + 0.8;
+            let m = takte.iter().position(|t| t.start <= pos && pos < t.ende)?;
+            Some((m, takte[m].spalten.iter().position(|sp| sp.start == pos)?, w))
+        }).collect();
+        for (i, &(m, j, w)) in folge.iter().enumerate() {
+            // bis zum nächsten Symbol im selben oder im nächsten Takt, sonst bis zum Taktende
+            let (bis, w) = match folge.get(i + 1) {
+                Some(&(m2, j2, _)) if m2 == m => (j2, w),
+                _ => (takte[m].spalten.len(), w - RAND - 0.3),
+            };
+            let t = &mut takte[m];
+            let da: f64 = t.spalten[j..bis].iter().map(|s| s.dehnbar).sum();
+            let da_mindest: f64 = t.spalten[j..bis].iter().map(|s| s.mindest).sum();
+            let n = (bis - j) as f64;
+            for s in t.spalten[j..bis].iter_mut() {
+                if w > da { s.dehnbar += (w - da) / n; t.dehnbar += (w - da) / n; }
+                if w > da_mindest { s.mindest += (w - da_mindest) / n; }
+            }
         }
     }
 
@@ -1392,6 +1445,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 folge.sort_by_key(|&k| teile[k].start);
                 lied_zeichnen(&mut a, &teile, &folge, n, y_lied + ri as f64 * LIED_ZEILE, strich_x);
             }
+            akkorde_zeichnen(&mut a, st, s, &kopf_spalten, z);
             sys_aus.push(a);
         }
 
@@ -1626,6 +1680,19 @@ fn lied_zeichnen(a: &mut Ausgabe, teile: &[Teil], folge: &[usize], n: u8, y: f64
             if e > rechts + 0.4 { a.linie(rechts + 0.15, y + 0.1, e, y + 0.1, 0.1); }
         }
     }
+}
+
+/// Die Akkordsymbole eines Systems in einer Zeile: linksbündig über ihrer
+/// Spalte, alle auf einer Grundlinie über allem, was darunter steht.
+fn akkorde_zeichnen(a: &mut Ausgabe, st: &Stueck, s: usize, spalten: &[(i64, f64, usize)], z: usize) {
+    let mut dort: Vec<(f64, &str)> = Vec::new();
+    for (&(_, pos), an) in st.anweisungen.range((s, i64::MIN)..=(s, i64::MAX)) {
+        let Some(t) = &an.akkord else { continue };
+        if let Some(&(_, x, _)) = spalten.iter().find(|k| k.0 == pos && k.2 == z) { dort.push((x, t)); }
+    }
+    let kante = dort.iter().map(|&(x, t)| a.oberkante(x - 0.2, x + akkord_breite(t))).fold(0.0, f64::min);
+    let y = (kante - 0.5 - 0.25 * AKKORD).min(-1.4);
+    for (x, t) in dort { a.wort_an(t, x, y, AKKORD, 4.0); }
 }
 
 /// Titel und Untertitel mittig, darunter links der Dichter und rechts der
@@ -2774,5 +2841,34 @@ mod tests {
         let r = z.rechteck(1).unwrap();
         assert_eq!(z.treffer_bei(r[0] + r[2] / 2.0, r[1] + r[3] / 2.0), 1);
         assert!(z.rechteck(0).unwrap()[1] < r[1]);
+    }
+
+    #[test]
+    fn akkordsymbole_ueber_dem_system() {
+        let worte = |z: &Satz| -> Vec<(String, f64, f64)> {
+            z.glyphen.iter().filter(|g| g[4] == 4.0).map(|g| (z.woerter[g[0] as usize].clone(), g[1], g[2])).collect()
+        };
+        let mit = |t: &str| { let z = setzen(&stueck(t), 60.0); let w = worte(&z); (z, w) };
+        // linksbuendig ueber der Note, alle auf einer Grundlinie ueber der hoechsten
+        let (z, w) = mit("\"C\" c5/4 d \"F\" e f | \"G7\" c7/4 r r/2 |");
+        assert_eq!(w.iter().map(|w| w.0.as_str()).collect::<Vec<_>>(), ["C", "F", "G7"]);
+        assert!(w.iter().all(|q| (q.2 - w[0].2).abs() < 1e-9));
+        assert!((w[0].1 - (z.rechteck(0).unwrap()[0] + 0.15)).abs() < 1e-6);
+        assert!(w[0].2 < z.rechteck(4).unwrap()[1], "{:?}", w);
+        // ohne etwas Hohes darunter steht es dicht ueber dem System
+        let (z, w) = mit("\"C\" c5/1 | c7 |");
+        let (_, hoch) = mit("\"C\" c7/1 |");
+        let erste = |z: &Satz, w: &(String, f64, f64)| z.spalten[0][4] - w.2;
+        let (zh, _) = mit("\"C\" c7/1 |");
+        assert!(erste(&z, &w[0]) + 1.0 < erste(&zh, &hoch[0]), "{} {}", erste(&z, &w[0]), erste(&zh, &hoch[0]));
+        // dicht beieinander machen sie Platz, auch mitten in einer Note
+        for t in ["\"Cmaj7\" c5/16 \"F#dim7\" d e f \"Cmaj7\" g/4 r/2 |", "\"Cmaj7\" \"F#dim7\"@1 \"Cmaj7\"@2 c5/1 |"] {
+            // (auch in einer Zeile, die fuer den Takt zu schmal ist)
+            for breite in [60.0, 15.0] {
+                let w = worte(&setzen(&stueck(t), breite));
+                assert_eq!(w.len(), 3);
+                for p in w.windows(2) { assert!(p[1].1 - p[0].1 > akkord_breite(&p[0].0) + 0.5, "{} {:?}", t, w); }
+            }
+        }
     }
 }

@@ -212,6 +212,14 @@ pub struct Grenze {
     pub umbruch: u8,
 }
 
+/// Was an einer Stelle über oder unter einem System steht (Schlüssel:
+/// System und Tick -- auch mitten in einer Note, `"G7"@2`).
+#[derive(Clone, Default, Debug, PartialEq)]
+pub struct Anweisung {
+    /// Ein Akkordsymbol, wie getippt (`Am7/G`).
+    pub akkord: Option<String>,
+}
+
 /// Ein Sprung zurück: D.C. an den Anfang, D.S. zum Segno.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sprung { DaCapo, DalSegno }
@@ -253,6 +261,8 @@ pub struct Stueck {
     pub schluessel: Vec<Schluessel>,
     /// Schlüsselwechsel: (System, Tick) -> der Schlüssel ab hier.
     pub schluessel_wechsel: BTreeMap<(usize, i64), Schluessel>,
+    /// Akkordsymbole und andere Zeichen: (System, Tick) -> was dort steht.
+    pub anweisungen: BTreeMap<(usize, i64), Anweisung>,
     pub tempo: f64,
     /// Die Stimmen, Stelle = System * 4 + Stimme; jede beginnt bei 0.
     pub stimmen: Vec<Vec<Element>>,
@@ -374,7 +384,8 @@ pub fn viertel(t: i64) -> String {
 
 /// Der Notentext in Wörter zerlegt: `<`, `}` und `]` stehen allein,
 /// Taktstriche (`|`, `||`, `|:`, `:|`, `:|:`) ebenso; ein `>` beginnt ein
-/// Wort (`>/4.~`), außer hinter `-` (der Akzent `->`).
+/// Wort (`>/4.~`), außer hinter `-` (der Akzent `->`). Ein Wort, das mit `"`
+/// beginnt (ein Akkordsymbol), endet am `"` -- oder hinter seinem `@2`.
 fn woerter(zeile: &str) -> Vec<String> {
     let z: Vec<char> = zeile.chars().collect();
     let mut aus = Vec::new();
@@ -392,6 +403,7 @@ fn woerter(zeile: &str) -> Vec<String> {
                 i += 1;
             }
             if i < z.len() { jetzt.push('"'); i += 1; }
+            if jetzt.starts_with('"') && z.get(i) != Some(&'@') { aus.push(std::mem::take(&mut jetzt)); }
             continue;
         }
         if c.is_whitespace() {
@@ -470,7 +482,7 @@ struct Zusatz {
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
-            zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), tempo: 120.0,
+            zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: None, gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
             angaben: Default::default(), lied: BTreeMap::new(),
@@ -809,6 +821,42 @@ impl Stueck {
         Ok(t)
     }
 
+    // ------------------------------------------------------------ Anweisungen
+
+    /// Ein Wort wie `"Am7"` mit `@2` dahinter: das Wort und der Tick, an dem
+    /// es steht (die Stelle der aktuellen Stimme, dazu die Schläge hinter `@`).
+    fn wort_stelle<'a>(&self, w: &'a str) -> Ergebnis<(&'a str, i64)> {
+        let pos = self.laenge_von(self.stimme);
+        let Some(i) = w.rfind('@').filter(|&i| !w.ends_with('"') && i > 0) else { return Ok((w, pos)) };
+        let b: f64 = w[i + 1..].parse().ok().filter(|b: &f64| b.is_finite() && (0.0..=100_000.0).contains(b))
+            .ok_or_else(|| format!("'{}' -- hinter @ stehen Schlaege (Viertel), etwa @2", w))?;
+        Ok((&w[..i], pos + (b * PPQ as f64).round() as i64))
+    }
+
+    /// Was an der Stelle `pos` des Systems `s` steht, zum Ändern.
+    pub fn anweisung(&mut self, s: usize, pos: i64) -> &mut Anweisung { self.anweisungen.entry((s, pos)).or_default() }
+
+    /// Die Anweisungen eines Systems als Notentext: je Stimme der Tick, an dem
+    /// sie stehen, und der Text. Getragen von der ersten Stimme mit einer
+    /// Grenze zwischen Elementen an der Stelle, sonst von der ersten mit `@`.
+    fn anweisungen_text(&self, s: usize, volle: &[usize]) -> Vec<(usize, i64, String)> {
+        let mut aus = Vec::new();
+        for (&(_, pos), a) in self.anweisungen.range((s, i64::MIN)..=(s, i64::MAX)) {
+            let grenze_vor = |v: usize| {
+                let mut p = 0;
+                for e in &self.stimmen[v] { if p + e.dauer > pos { break; } p += e.dauer; }
+                p
+            };
+            let v = volle.iter().copied().find(|&v| grenze_vor(v) == pos).or(volle.first().copied());
+            let p = v.map(grenze_vor).unwrap_or(0);
+            let an = if pos > p { format!("@{}", viertel(pos - p)) } else { String::new() };
+            let mut t = String::new();
+            if let Some(k) = &a.akkord { t.push_str(&format!(" {}{}", text_schreiben(k), an)); }
+            aus.push((v.unwrap_or(s * MAX_STIMMEN), p, t));
+        }
+        aus
+    }
+
     // ------------------------------------------------------------ Grenzen
 
     /// Die Stelle der aktuellen Stimme muss ein Taktanfang sein.
@@ -931,7 +979,7 @@ impl Stueck {
         if w == "{grace" || w == "{grace/" { return self.vorschlag_auf(w); }
         if w == "}" && self.vorschlag.is_some() { return self.vorschlag_zu(); }
         if self.vorschlag.is_some() && (w.starts_with('{') || w.starts_with('|') || w.starts_with(":|") || w == "R"
-            || w.contains('=') || w.starts_with('[') || w == "]" || w.starts_with('!')) {
+            || w.contains('=') || w.starts_with('[') || w == "]" || w.starts_with('!') || w.starts_with('"')) {
             return Err(format!("'{}' in einem Vorschlag -- dort stehen nur Noten und Akkorde, dann '}}'", w));
         }
         if w.starts_with('{') { return self.tuole_auf(w); }
@@ -968,6 +1016,14 @@ impl Stueck {
         if let Some(v) = w.strip_prefix("staff=") {
             let n: i64 = v.parse().map_err(|_| format!("staff={} -- erwartet 1 bis {}", v, MAX_SYSTEME))?;
             return self.system_waehlen(n);
+        }
+        if w.starts_with('"') {
+            let (wort, pos) = self.wort_stelle(w)?;
+            let t = text_lesen("chord", wort).ok().filter(|t| !t.trim().is_empty())
+                .ok_or_else(|| format!("'{}' -- erwartet ein Akkordsymbol, etwa \"Am7\"", w))?;
+            let s = self.system();
+            self.anweisung(s, pos).akkord = Some(t);
+            return Ok(());
         }
         if let Some((k, v)) = w.split_once('=') {
             return self.kopf(k, v);
@@ -1013,7 +1069,7 @@ impl Stueck {
             return self.notiert(koepfe, &zs, false, w);
         }
         if w == "<" || w.starts_with('|') || w.starts_with(":|") || w == "}" || w == "]" || w.starts_with('{')
-            || w.starts_with('[') || w.contains('=') || w.starts_with('!')
+            || w.starts_with('[') || w.contains('=') || w.starts_with('!') || w.starts_with('"')
             || z[0].to_ascii_lowercase() == 'r' || z[0] == 's' {
             return Err(format!("'{}' im Akkord -- dort stehen nur Toene, dann '>' mit der Dauer", w));
         }
@@ -1199,10 +1255,13 @@ impl Stueck {
             let volle: Vec<usize> = self.stimmen_von(s).filter(|&v| self.stimmen.get(v).is_some_and(|e| !e.is_empty())).collect();
             let mehrere = volle.len() > 1 || volle.first().is_some_and(|&v| v % MAX_STIMMEN != 0);
             let wechsel = self.wechsel_traeger(s, &volle);
+            let anweisungen = self.anweisungen_text(s, &volle);
+            if volle.is_empty() { for a in &anweisungen { t.push_str(&a.2); } }
             for v in volle {
                 if mehrere { t.push_str(&format!("\nvoice={}", v % MAX_STIMMEN + 1)); }
                 let w: Vec<(i64, Schluessel)> = wechsel.iter().filter(|w| w.0 == v).map(|w| (w.1, w.2)).collect();
-                t.push_str(&self.stimme_text(v, v == laengste, &w));
+                let an: Vec<(i64, &str)> = anweisungen.iter().filter(|a| a.0 == v).map(|a| (a.1, a.2.as_str())).collect();
+                t.push_str(&self.stimme_text(v, v == laengste, &w, &an));
             }
         }
         t.push('\n');
@@ -1251,7 +1310,7 @@ impl Stueck {
         aus
     }
 
-    fn stimme_text(&self, v: usize, marken: bool, schluessel: &[(i64, Schluessel)]) -> String {
+    fn stimme_text(&self, v: usize, marken: bool, schluessel: &[(i64, Schluessel)], anweisungen: &[(i64, &str)]) -> String {
         let elemente: &[Element] = &self.stimmen[v];
         let mut kreuz: Option<usize> = None;
         let mut t = String::new();
@@ -1259,6 +1318,9 @@ impl Stueck {
         let mut zeile = String::new();
         let schl = |pos: i64, zeile: &mut String| {
             for (p, k) in schluessel { if *p == pos { zeile.push_str(&format!(" clef={}", k.name())); } }
+        };
+        let anw = |pos: i64, zeile: &mut String| {
+            for (p, t) in anweisungen { if *p == pos { zeile.push_str(t); } }
         };
         let ton_text = |ton: &Ton| {
             let mut s = String::new();
@@ -1295,6 +1357,7 @@ impl Stueck {
         for (i, e) in elemente.iter().enumerate() {
             let gruppe = |e: &Element| e.tuole.map(|t| t.gruppe);
             if pos > 0 { schl(pos, &mut zeile); }
+            anw(pos, &mut zeile);
             zeile.push_str(&lied_vor[i]);
             if !e.unsichtbar && e.kreuz != kreuz {
                 kreuz = e.kreuz;
@@ -1369,6 +1432,7 @@ impl Stueck {
             }
         }
         if !elemente.is_empty() { schl(pos, &mut zeile); }
+        anw(pos, &mut zeile);
         if !zeile.trim().is_empty() {
             t.push('\n');
             t.push_str(zeile.trim_start());
@@ -2119,5 +2183,30 @@ mod tests {
     fn worte_mit_strichen_und_akzent() {
         assert_eq!(woerter("c4/4->|: d:|e ||<c e>/2-^]"), vec!["c4/4->", "|:", "d", ":|", "e", "||", "<", "c", "e", ">/2-^", "]"]);
         assert_eq!(woerter("{5:4 c/16"), vec!["{5:4", "c/16"]);
+    }
+
+    #[test]
+    fn akkordsymbole() {
+        let symbole = |s: &Stueck| -> Vec<(usize, i64, String)> {
+            s.anweisungen.iter().filter_map(|(&(sys, p), a)| a.akkord.clone().map(|t| (sys, p / PPQ, t))).collect()
+        };
+        // vor einer Note (auch ohne Leerzeichen), mitten in einer Note mit @,
+        // am Ende, im zweiten System, in einer Triole
+        let s = stueck("\"Am7\"c4/4 \"G7 /B\" d/4 \"C\" \"F#\"@1 e/2 | {3 \"D\" f/4 g a } g/2 | \"E\" staff=2 clef=bass \"Bb\" c3/1 |");
+        let soll = vec![(0, 0, "Am7"), (0, 1, "G7 /B"), (0, 2, "C"), (0, 3, "F#"), (0, 4, "D"), (0, 8, "E"), (1, 0, "Bb")];
+        assert_eq!(symbole(&s), soll.iter().map(|&(a, b, c)| (a, b, c.to_string())).collect::<Vec<_>>());
+        assert!(s.text().contains("\"F#\"@1"), "{}", s.text());
+        assert_eq!(stueck(&s.text()).anweisungen, s.anweisungen);
+        assert_eq!(stueck(&s.text()).text(), s.text());
+        // Ein System ohne Noten behaelt seine; eine andere Stimme traegt ohne @.
+        let s = stueck("c4/1 | staff=2 \"C\" \"D\"@2");
+        assert_eq!(stueck(&s.text()).anweisungen, s.anweisungen);
+        let s = stueck("c4/1 | voice=2 s/2 \"D\" s/2 |");
+        assert!(s.text().contains("s/2 \"D\" s/2"), "{}", s.text());
+        for (t, fehler) in [("{grace \"C\" d4/8 } c/4", "Vorschlag"), ("<c4 \"C\" e>/4", "Akkord"), ("\"\" c4", "Akkordsymbol"),
+                            ("\"C\"@x c4", "hinter @")] {
+            let e = Stueck::neu().lesen(t).unwrap_err();
+            assert!(e.contains(fehler), "{} -> {}", t, e);
+        }
     }
 }

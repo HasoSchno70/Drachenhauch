@@ -11,7 +11,7 @@
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
 //! Attribute, Text und die fünf Entitäten -- keine Namensräume, kein Schema.
 
-use crate::modell::{zahl, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
+use crate::modell::{zahl, Anweisung, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
     MAX_SYSTEME, PPQ, STACCATO, STAERKEN, TENUTO};
 use crate::satz;
 
@@ -268,6 +268,11 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
                 "direction" => {
                     richtung(&mut st, el, nr)?;
                     marken_aus(el, &mut am_anfang, &mut am_ende);
+                }
+                "harmony" => {
+                    if let (Some(t), Some(s)) = (harmonie_lesen(el), system_von(el)) {
+                        st.anweisung(s, takt_anfang + cursor + versatz(el, teilung)).akkord = Some(t);
+                    }
                 }
                 "sound" => {
                     tempo_aus(&mut st, el, nr)?;
@@ -680,6 +685,93 @@ fn attribute(st: &mut Stueck, el: &Knoten, nr: &str, teilung: &mut f64, pos: i64
     Ok(())
 }
 
+/// Das System (ab 0) aus `<staff>`, ohne: das erste.
+fn system_von(el: &Knoten) -> Option<usize> {
+    let s = el.text_von("staff").and_then(|s| s.parse::<usize>().ok()).unwrap_or(1);
+    (1..=MAX_SYSTEME).contains(&s).then(|| s - 1)
+}
+
+/// `<offset>` in Ticks: so viel später als das Lesen gerade steht.
+fn versatz(el: &Knoten, teilung: f64) -> i64 {
+    el.text_von("offset").and_then(|o| o.parse::<f64>().ok()).map(|o| (o * PPQ as f64 / teilung).round() as i64).unwrap_or(0).max(0)
+}
+
+/// Die Arten der Akkorde in MusicXML und wie sie hier heißen (die erste
+/// Schreibweise gilt, wenn die Datei keinen Text nennt).
+const AKKORD_ARTEN: [(&str, &[&str]); 25] = [
+    ("major", &["", "maj", "M"]), ("minor", &["m", "min", "-"]), ("augmented", &["aug", "+"]), ("diminished", &["dim", "o", "°"]),
+    ("dominant", &["7"]), ("major-seventh", &["maj7", "M7", "j7"]), ("minor-seventh", &["m7", "min7", "-7"]),
+    ("diminished-seventh", &["dim7", "o7", "°7"]), ("augmented-seventh", &["aug7", "+7"]), ("half-diminished", &["m7b5", "ø"]),
+    ("major-minor", &["mmaj7", "mM7"]), ("major-sixth", &["6"]), ("minor-sixth", &["m6"]), ("dominant-ninth", &["9"]),
+    ("major-ninth", &["maj9"]), ("minor-ninth", &["m9"]), ("dominant-11th", &["11"]), ("major-11th", &["maj11"]), ("minor-11th", &["m11"]),
+    ("dominant-13th", &["13"]), ("major-13th", &["maj13"]), ("minor-13th", &["m13"]), ("suspended-second", &["sus2"]),
+    ("suspended-fourth", &["sus4", "sus"]), ("power", &["5"]),
+];
+
+/// Ein Tonname am Anfang eines Akkordsymbols: wie getippt, Stufe, Halbtöne
+/// und der Rest dahinter.
+fn grundton(t: &str) -> Option<(char, char, i32, &str)> {
+    let c = t.chars().next()?;
+    let stufe = match c { 'A'..='G' => c, 'H' => 'B', _ => return None };
+    let rest = &t[1..];
+    let n = rest.chars().take_while(|&z| z == '#').count() as i32;
+    let b = rest.chars().take_while(|&z| z == 'b').count() as i32;
+    let alter = if n > 0 { n } else { -b };
+    (alter.abs() <= 2).then(|| (c, stufe, alter, &rest[alter.unsigned_abs() as usize..]))
+}
+
+/// Ein Akkordsymbol als `<harmony>`; was kein Akkord ist (`N.C.`), steht
+/// als Text an der Art `none`.
+fn harmonie_xml(t: &str, offset: i64, staff: &str) -> String {
+    let ton = |art: &str, (c, stufe, alter, _): (char, char, i32, &str)| {
+        let text = if c != stufe { format!(" text=\"{}\"", c) } else { String::new() };
+        let vz = if alter != 0 { format!("          <{0}-alter>{1}</{0}-alter>\n", art, alter) } else { String::new() };
+        format!("        <{0}>\n          <{0}-step{1}>{2}</{0}-step>\n{3}        </{0}>\n", art, text, stufe, vz)
+    };
+    let (kopf, bass) = match t.rsplit_once('/').and_then(|(k, b)| Some((k, grundton(b).filter(|g| g.3.is_empty())?))) {
+        Some((k, b)) => (k, Some(b)),
+        None => (t, None),
+    };
+    let mut x = "      <harmony>\n".to_string();
+    match grundton(kopf) {
+        Some(g) => {
+            x.push_str(&ton("root", g));
+            let art = AKKORD_ARTEN.iter().find(|(_, n)| n.contains(&g.3)).map(|a| a.0).unwrap_or("other");
+            x.push_str(&format!("        <kind text=\"{}\">{}</kind>\n", xml_text(g.3), art));
+            if let Some(b) = bass { x.push_str(&ton("bass", b)); }
+        }
+        None => x.push_str(&format!("        <root>\n          <root-step text=\"\">C</root-step>\n        </root>\n        <kind text=\"{}\">none</kind>\n", xml_text(t))),
+    }
+    if offset > 0 { x.push_str(&format!("        <offset>{}</offset>\n", offset)); }
+    x.push_str(staff);
+    x.push_str("      </harmony>\n");
+    x
+}
+
+/// Das Akkordsymbol eines `<harmony>` (Stufen ohne Grundton: keins).
+fn harmonie_lesen(el: &Knoten) -> Option<String> {
+    let ton = |art: &str| -> Option<String> {
+        let r = el.kind(art)?;
+        let s = r.kind(&format!("{}-step", art))?;
+        let name = s.attr("text").unwrap_or(s.text.trim());
+        let alter = r.text_von(&format!("{}-alter", art)).and_then(|a| a.parse::<f64>().ok()).unwrap_or(0.0) as i32;
+        Some(format!("{}{}", name, if alter > 0 { "#" } else { "b" }.repeat(alter.unsigned_abs().min(2) as usize)))
+    };
+    let k = el.kind("kind")?;
+    let art = k.text.trim();
+    if art == "none" { return Some(k.attr("text").filter(|t| !t.is_empty()).unwrap_or("N.C.").to_string()); }
+    let mut t = ton("root")?;
+    t.push_str(k.attr("text").unwrap_or_else(|| AKKORD_ARTEN.iter().find(|a| a.0 == art).map(|a| a.1[0]).unwrap_or("")));
+    for d in el.alle("degree") {
+        if d.attr("print-object") == Some("no") { continue; }
+        let vz = d.text_von("degree-alter").and_then(|a| a.parse::<f64>().ok()).unwrap_or(0.0) as i32;
+        let art = match d.text_von("degree-type") { Some("subtract") => "no", Some("add") if vz == 0 => "add", _ => "" };
+        t.push_str(&format!("{}{}{}", art, match vz { 0 => "", v if v > 0 => "#", _ => "b" }, d.text_von("degree-value").unwrap_or("")));
+    }
+    if let Some(b) = ton("bass") { t.push('/'); t.push_str(&b); }
+    (!t.trim().is_empty()).then_some(t)
+}
+
 /// Dynamik und Tempo aus `<direction>`.
 fn richtung(st: &mut Stueck, el: &Knoten, nr: &str) -> Ergebnis<()> {
     let mut dyn_ = Vec::new();
@@ -916,6 +1008,14 @@ fn lyric_schreiben(x: &mut String, t: &satz::Teil, nachher: Option<&satz::Teil>,
     }
 }
 
+/// Was an einer Stelle eines Systems steht, `offset` Ticks nach der Stelle
+/// im Text.
+fn anweisung_xml(a: &Anweisung, offset: i64, staff: &str) -> String {
+    let mut x = String::new();
+    if let Some(t) = &a.akkord { x.push_str(&harmonie_xml(t, offset, staff)); }
+    x
+}
+
 fn schluessel_xml(s: Schluessel) -> (&'static str, i32) {
     match s { Schluessel::Violin => ("G", 2), Schluessel::Bass => ("F", 4), Schluessel::Alt => ("C", 3) }
 }
@@ -1009,11 +1109,27 @@ pub fn schreiben(st: &Stueck) -> String {
             let beginnt = |k: &usize| teile[*k].takt == m && teile[*k].start == p;
             traeger.push((0..teile.len()).find(|k| beginnt(k) && teile[*k].system == s).or_else(|| (0..teile.len()).find(beginnt)));
         }
+        // Akkordsymbole und andere Zeichen: vor dem Teil, der dort beginnt (in
+        // ihrem System, sonst irgendeinem), sonst am Anfang des Takts mit
+        // <offset>; was am Ende des Stücks steht, hinter der letzten Note.
+        let luft: Vec<bool> = (0..stimmen).map(|v| teile.iter().filter(|t| t.stimme == v && t.takt == m).all(|t| t.unsichtbar)).collect();
+        let ende_stueck = m + 1 == takte.len();
+        let mut zeichen: Vec<(Option<usize>, String)> = Vec::new();
+        let mut am_ende = String::new();
+        for (&(s, p), a) in &st.anweisungen {
+            if s >= systeme || p < takt.start || (p >= takt.ende() && !ende_stueck) { continue; }
+            let staff = if systeme > 1 { format!("        <staff>{}</staff>\n", s + 1) } else { String::new() };
+            if p >= takt.ende() { am_ende.push_str(&anweisung_xml(a, p - takt.ende(), &staff)); continue; }
+            let beginnt = |k: &usize| teile[*k].takt == m && teile[*k].start == p && !luft[teile[*k].stimme];
+            let k = (0..teile.len()).find(|k| beginnt(k) && teile[*k].system == s).or_else(|| (0..teile.len()).find(beginnt));
+            zeichen.push((k, anweisung_xml(a, if k.is_some() { 0 } else { p - takt.start }, &staff)));
+        }
+        for (_, z) in zeichen.iter().filter(|z| z.0.is_none()) { x.push_str(z); }
         let mut erste = true;
         for v in 0..stimmen {
             let im_takt: Vec<usize> = (0..teile.len()).filter(|&k| teile[k].stimme == v && teile[k].takt == m).collect();
             // Eine Stimme, die in diesem Takt nur Luft ist, fehlt ganz.
-            if im_takt.iter().all(|&k| teile[k].unsichtbar) { continue; }
+            if luft[v] { continue; }
             if !erste {
                 x.push_str(&format!("      <backup>\n        <duration>{}</duration>\n      </backup>\n", takt.laenge));
             }
@@ -1023,12 +1139,14 @@ pub fn schreiben(st: &Stueck) -> String {
                 for (w, &(s, _, sl)) in mitten.iter().enumerate() {
                     if traeger[w] == Some(k) { x.push_str(&format!("      <attributes>\n{}      </attributes>\n", clef_xml(s, sl, systeme))); }
                 }
+                for (_, z) in zeichen.iter().filter(|z| z.0 == Some(k)) { x.push_str(z); }
                 let t = &teile[k];
                 let vorher = j.checked_sub(1).map(|i| &teile[im_takt[i]]);
                 let nachher = im_takt.get(j + 1).map(|&i| &teile[i]);
                 note_schreiben(&mut x, t, v + 1, system, vorher, nachher, &mut legato[v], &mut lied[v]);
             }
         }
+        x.push_str(&am_ende);
         let ge = grenze(takt.ende());
         // Zur Coda, Fine, D.C./D.S. am Ende des Takts.
         if ge.zur_coda { x.push_str(&richtung_xml("<words>To Coda</words>", "tocoda=\"coda\"")); }
@@ -1388,5 +1506,29 @@ mod tests {
         assert!(s.stimmen[0][0].legato_auf == 1 && s.stimmen[0][1].legato_zu == 1);
         assert_eq!(s.stimmen[4].len(), 1);
         assert_eq!(s.text(), "time=2/4 key=C clef=treble tempo=120\ne5/4( d5/4) |\nstaff=2 clef=bass\nc3/2 |\n");
+    }
+
+    #[test]
+    fn akkordsymbole_als_harmony() {
+        let s = stueck("\"Am7/G\" c4/4 \"H7\" d \"C6/9\" e \"N.C.\" f | \"Bb\" \"F#dim7\"@2 c/1 | \"Ebm7b5\" R | \"<&>\" staff=2 \"D13sus\" c4/1 |");
+        let x = schreiben(&s);
+        assert!(x.contains("<root-step text=\"H\">B</root-step>"), "{}", x);
+        assert!(x.contains("<kind text=\"m7\">minor-seventh</kind>\n        <bass>\n          <bass-step>G</bass-step>"), "{}", x);
+        assert!(x.contains("<root-alter>-1</root-alter>\n        </root>\n        <kind text=\"\">major</kind>"), "{}", x);
+        assert!(x.contains(&format!("<offset>{}</offset>", 2 * PPQ)), "{}", x);
+        let z = lesen(&x, 0).unwrap();
+        assert_eq!(z.anweisungen, s.anweisungen);
+        // eine Stimme nur aus Luft traegt ihre Symbole trotzdem
+        let s = stueck("\"C\" s/2 \"G\" s/2 | c4/1 |");
+        assert_eq!(lesen(&schreiben(&s), 0).unwrap().anweisungen, s.anweisungen);
+        // fremde Datei: ohne Text an der Art, mit Stufen und <offset>
+        let x = r#"<score-partwise><part-list/><part id="P1"><measure number="1"><attributes><divisions>2</divisions></attributes>
+<harmony><root><root-step>C</root-step></root><kind>dominant</kind><degree><degree-value>9</degree-value><degree-alter>-1</degree-alter><degree-type>add</degree-type></degree></harmony>
+<harmony><root><root-step>A</root-step></root><kind>minor</kind><bass><bass-step>E</bass-step></bass><offset>4</offset></harmony>
+<harmony><function>V</function><kind>major</kind></harmony>
+<note><pitch><step>C</step><octave>4</octave></pitch><duration>8</duration></note></measure></part></score-partwise>"#;
+        let s = lesen(x, 0).unwrap();
+        assert!(s.text().contains("\"C7b9\" \"Am/E\"@2 c4/1"), "{}", s.text());
+        assert_eq!(s.anweisungen.len(), 2);
     }
 }
