@@ -16,11 +16,13 @@
 //! Der Entwurf: docs/intern/entwurf-modul-notensatz.md.
 
 mod aus_midi;
+mod generalbass;
 mod glyphen;
 mod modell;
 mod musicxml;
 mod partitur;
 mod satz;
+mod tab;
 mod trommel;
 mod umriss;
 
@@ -344,6 +346,7 @@ fn note_set_pitches(r: &mut Ruf) -> Result<(), Fehler> {
     e.koepfe = koepfe;
     e.unsichtbar = false;
     e.finger.truncate(e.koepfe.len());
+    e.saiten.truncate(e.koepfe.len());
     if e.koepfe.is_empty() {
         e.artikel &= modell::FERMATE;
         e.legato_auf = 0;
@@ -401,7 +404,7 @@ fn koepfe_an(p: &Partitur, midi: &[i32], v: usize, start: i64) -> Vec<Kopf> {
 /// was vorher da war, weicht.
 fn note_set_marks(r: &mut Ruf) -> Result<(), Fehler> {
     let text = r.text(2)?.to_string();
-    let (artikel, finger) = modell::marken_lesen(&text).map_err(|e| r.fehler(&e))?;
+    let (artikel, finger, saiten) = modell::marken_lesen(&text).map_err(|e| r.fehler(&e))?;
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let (v, k, _) = element(r, p, 1)?;
     let e = &mut p.stueck.stimmen[v][k];
@@ -413,6 +416,7 @@ fn note_set_marks(r: &mut Ruf) -> Result<(), Fehler> {
     }
     e.artikel = artikel;
     e.finger = finger;
+    e.saiten = saiten;
     p.geaendert();
     Ok(())
 }
@@ -507,6 +511,21 @@ fn transpose(r: &mut Ruf) -> Result<(), Fehler> {
     let n = r.ganz(1)?;
     let p: &mut Partitur = r.handle(0, SCORE)?;
     p.stueck.transponieren(n).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+/// Ob die Partitur steht, wie ihre Spieler sie lesen (`written=on`).
+fn is_written(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_bool(p.stueck.geschrieben);
+    Ok(())
+}
+
+fn set_written(r: &mut Ruf) -> Result<(), Fehler> {
+    let an = r.schalter(1)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    p.stueck.umschreiben(an).map_err(|e| r.fehler(&e))?;
     p.geaendert();
     Ok(())
 }
@@ -671,6 +690,8 @@ modul!("score",
         befehl!("SCORE_MEASURES", "SCORE_MEASURES(score: SCORE) AS INTEGER", measures),
         befehl!("SCORE_BEATS", "SCORE_BEATS(score: SCORE) AS FLOAT", beats),
         befehl!("SCORE_TRANSPOSE", "SCORE_TRANSPOSE(score: SCORE, semitones: INTEGER)", transpose),
+        befehl!("SCORE_IS_WRITTEN", "SCORE_IS_WRITTEN(score: SCORE) AS BOOLEAN", is_written),
+        befehl!("SCORE_SET_WRITTEN", "SCORE_SET_WRITTEN(score: SCORE, written: BOOLEAN)", set_written),
         befehl!("SCORE_TEMPO", "SCORE_TEMPO(score: SCORE) AS FLOAT", tempo),
         befehl!("SCORE_TEMPOS", "SCORE_TEMPOS(score: SCORE) AS ARRAY OF FLOAT", tempos),
         befehl!("SCORE_SECONDS", "SCORE_SECONDS(score: SCORE, beat: FLOAT) AS FLOAT", seconds),
@@ -733,6 +754,8 @@ doku!(
         ("SCORE_COUNT", "Zahl der Noten, Akkorde und Pausen", "number of notes, chords and rests"),
         ("SCORE_MEASURES", "Zahl der Takte", "number of measures"),
         ("SCORE_BEATS", "Laenge in Vierteln", "length in quarter beats"),
+        ("SCORE_IS_WRITTEN", "ob die Partitur steht, wie ihre Spieler sie lesen (written=on)", "whether the score stands as its players read it (written=on)"),
+        ("SCORE_SET_WRITTEN", "die Partitur so schreiben, wie ihre Spieler sie lesen (TRUE, jedes Instrument in seiner Tonart), oder klingend; sie klingt gleich", "write the score as its players read it (TRUE, each instrument in its own key) or at sounding pitch; it sounds the same"),
         ("SCORE_TRANSPOSE", "alles um so viele Halbtoene hoeher (oder tiefer): Toene, Tonarten und Akkordsymbole", "everything up (or down) by so many semitones: pitches, keys and chord symbols"),
         ("SCORE_TEMPO", "Tempo am Anfang, in Vierteln je Minute", "tempo at the start, in quarter beats per minute"),
         ("SCORE_TEMPOS", "alle Tempi, je 2 Zahlen: ab welchem gespielten Schlag, Viertel je Minute", "all tempos, 2 numbers each: from which played beat, quarter beats per minute"),
