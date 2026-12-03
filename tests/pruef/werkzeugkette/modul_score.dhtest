@@ -970,7 +970,8 @@ gesetzt aus
 
 === ohne das modul bietet das notenblatt nichts gesetztes an
 ' Dasselbe Fenster daneben, aber kein score: der Eintrag ist gesperrt und
-' sagt, was fehlt.
+' sagt, was fehlt. Der Benutzerordner ist der Fall selbst -- wer score fuer
+' alle Programme installiert hat (~/.drachenhauch/bibliothek), haette es sonst.
 --- programm ../../../examples/199_notenblatt.dh nach SETFPS(60)
 --- streichen WINDOW_MAXIMIZE()
 --- einschub nach FLIP()
@@ -987,5 +988,8 @@ CONST GESETZT_QUELLE = "{sammlung}/../../../examples/notensatz/gesetzt.dh"
 --- umgebung
 DHRT_FRAMES=10
 DH_SCORE_LOG=score.log
+DHRT_PATH=
+USERPROFILE={fall}
+HOME={fall}
 --- inhalt _programm/score.log
 moeglich FALSE
