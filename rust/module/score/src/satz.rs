@@ -15,7 +15,7 @@ use crate::glyphen::{self as gl, Glyphe, GROESSE, OBERLAENGE, S};
 use crate::taktart::{balken_gruppe, Taktart, Taktbild};
 use crate::trommel::{self, Form};
 use crate::modell::{zerlegen, Element, GabelSpanne, Schluessel, Sprung, Stueck, Ton, Tuole, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
-    ABSTRICH, AM_ENDE, ARPEGGIO, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, STACCATO, TENUTO, TREMOLI, TREMOLO,
+    ABSTRICH, AM_ENDE, AN_ALLEN, BALKEN_NEU, BALKEN_ZU, HALS_HOCH, HALS_RUNTER, ARPEGGIO, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, STACCATO, TENUTO, TREMOLO,
     TRILLER, ZAESUR};
 
 const LINIE: f64 = 0.13;
@@ -284,6 +284,10 @@ impl Teil {
         while w <= PPQ / 2 { n += 1; w *= 2; }
         n
     }
+    /// Die Richtung des Halses, wenn sie von Hand gesetzt ist.
+    fn hals_hand(&self) -> Option<bool> {
+        if self.artikel & HALS_HOCH != 0 { Some(true) } else if self.artikel & HALS_RUNTER != 0 { Some(false) } else { None }
+    }
     fn hat_hals(&self) -> bool { !self.pause() && self.wert < GANZE }
     fn hals_x(&self) -> f64 {
         if self.tab.is_some() { self.x + self.kopf().b() / 2.0 } else if self.hals_oben { self.x + self.kopf().b() - HALS / 2.0 } else { self.x + HALS / 2.0 }
@@ -401,7 +405,7 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
                         TVorschlag { koepfe, wert, punkte, schraeg: g.schraeg }
                     }).collect();
                 }
-                t.artikel |= e.artikel & TREMOLI;
+                t.artikel |= e.artikel & AN_ALLEN;
                 if letztes {
                     t.legato_zu = e.legato_zu;
                     t.artikel |= e.artikel & AM_ENDE;
@@ -540,7 +544,7 @@ fn nach_oben(hoechste: i32, tiefste: i32) -> bool { 4 - tiefste > hoechste - 4 }
 /// In welchen Takten eines Systems mehrere Stimmen sichtbar sind, und
 /// welche davon oben liegt: Noten aus dem System darüber (`cross=`) sind die
 /// obere Stimme, die eigene einzige dann die untere -- und umgekehrt.
-fn mehrstimmig(teile: &mut [Teil]) {
+pub(crate) fn mehrstimmig(teile: &mut [Teil]) {
     let mut stimmen: std::collections::HashMap<(usize, usize), std::collections::HashSet<usize>> = Default::default();
     for t in teile.iter() {
         if t.sichtbar() { stimmen.entry((t.system, t.takt)).or_default().insert(t.stimme); }
@@ -561,7 +565,7 @@ fn mehrstimmig(teile: &mut [Teil]) {
 /// selben Schlag; in 4/4 werden zwei volle Achtel-Schläge einer Takthälfte
 /// eins. Danach die Halsrichtung (mehrstimmig nach der Stimme, sonst nach
 /// der weitesten Note) und die Sekunden im Akkord.
-fn balken_gruppen(st: &Stueck, teile: &mut [Teil]) -> Vec<Vec<usize>> {
+pub(crate) fn balken_gruppen(st: &Stueck, teile: &mut [Teil]) -> Vec<Vec<usize>> {
     let art: Vec<(i64, i64)> = teile.iter().map(|t| st.taktart_an(t.start)).collect();
     let schlag = |i: usize, t: &[Teil]| (t[i].takt, balken_gruppe(t[i].im_takt, art[i], st.taktbild_an(t[i].start)));
     let mut gruppen: Vec<Vec<usize>> = Vec::new();
@@ -575,8 +579,10 @@ fn balken_gruppen(st: &Stueck, teile: &mut [Teil]) -> Vec<Vec<usize>> {
             // auch wenn keine Balken an ihnen sind.
             let tremolo = teile[i].tuole.is_some_and(|t| t.tremolo > 0) && teile[i].hat_hals();
             let kandidat = !teile[i].pause() && teile[i].sichtbar() && (teile[i].balken() >= 1 || tremolo);
-            let passt = kandidat && jetzt.last().is_some_and(|&l| (tremolo || schlag(l, teile) == schlag(i, teile))
-                && teile[l].tuole.map(|t| t.gruppe) == teile[i].tuole.map(|t| t.gruppe));
+            let zu = teile[i].artikel & BALKEN_ZU != 0;
+            let passt = kandidat && teile[i].artikel & BALKEN_NEU == 0 && jetzt.last().is_some_and(|&l| if zu { teile[l].takt == teile[i].takt } else {
+                (tremolo || schlag(l, teile) == schlag(i, teile)) && teile[l].tuole.map(|t| t.gruppe) == teile[i].tuole.map(|t| t.gruppe)
+            });
             if !passt {
                 if jetzt.len() >= 2 { eigene.push(std::mem::take(&mut jetzt)); }
                 jetzt.clear();
@@ -594,7 +600,7 @@ fn balken_gruppen(st: &Stueck, teile: &mut [Teil]) -> Vec<Vec<usize>> {
         for g in eigene {
             if let Some(l) = neu.last_mut() {
                 let a = l[0];
-                if achtelpaar(l, teile) && achtelpaar(&g, teile) && teile[a].im_takt % (2 * PPQ) == 0
+                if teile[g[0]].artikel & BALKEN_NEU == 0 && achtelpaar(l, teile) && achtelpaar(&g, teile) && teile[a].im_takt % (2 * PPQ) == 0
                     && teile[g[0]].takt == teile[a].takt && teile[g[0]].im_takt == teile[a].im_takt + PPQ {
                     l.extend(g);
                     continue;
@@ -606,17 +612,18 @@ fn balken_gruppen(st: &Stueck, teile: &mut [Teil]) -> Vec<Vec<usize>> {
     }
     for t in teile.iter_mut() {
         let trommel = t.koepfe.iter().any(|k| k.ton.trommel > 0);
-        t.hals_oben = if t.mehr { t.oben_stimme() } else if t.tab.is_some() { false } else { trommel || nach_oben(t.p_oben(), t.p_unten()) };
+        t.hals_oben = if let Some(h) = t.hals_hand() { h } else if t.mehr { t.oben_stimme() } else if t.tab.is_some() { false } else { trommel || nach_oben(t.p_oben(), t.p_unten()) };
     }
     for (k, g) in gruppen.iter().enumerate() {
-        let oben = if teile[g[0]].mehr { teile[g[0]].oben_stimme() } else {
+        let hand = g.iter().find_map(|&i| teile[i].hals_hand());
+        let oben = if let Some(h) = hand { h } else if teile[g[0]].mehr { teile[g[0]].oben_stimme() } else {
             let hoch = g.iter().map(|&i| teile[i].p_oben()).max().unwrap();
             let tief = g.iter().map(|&i| teile[i].p_unten()).min().unwrap();
             teile[g[0]].tab.is_none() && nach_oben(hoch, tief)
         };
         for &i in g {
             teile[i].gruppe = Some(k);
-            teile[i].hals_oben = oben || (!teile[i].mehr && teile[i].koepfe.iter().any(|k| k.ton.trommel > 0));
+            teile[i].hals_oben = oben || (hand.is_none() && !teile[i].mehr && teile[i].koepfe.iter().any(|k| k.ton.trommel > 0));
         }
     }
     // Eine Gruppe über zwei Systeme: oben die Hälse nach unten, unten nach
@@ -631,6 +638,52 @@ fn balken_gruppen(st: &Stueck, teile: &mut [Teil]) -> Vec<Vec<usize>> {
     }
     for t in teile.iter_mut() { versetzen(t); }
     gruppen
+}
+
+/// Hälse und Balken aus einer Datei: von Hand ist nur, was der Satz anders
+/// machte. `datei`: Nummer des Elements, Hals hoch, Balken zur Note davor.
+pub(crate) fn von_hand(st: &mut Stueck, datei: &[(usize, Option<bool>, bool)]) {
+    let balken = datei.iter().any(|d| d.2);
+    for runde in 0..2 {
+        let mut teile = teile(st);
+        mehrstimmig(&mut teile);
+        let gruppen = balken_gruppen(st, &mut teile);
+        let mut erste = vec![None; st.stimmen.iter().map(|s| s.len()).sum()];
+        for (i, t) in teile.iter().enumerate().rev() { if let Some(e) = t.element { erste[e] = Some(i); } }
+        let mut zu = vec![false; teile.len()];
+        for w in gruppen.iter().flat_map(|g| g.windows(2)) { zu[w[1]] = teile[w[0]].balken() > 0 && teile[w[1]].balken() > 0; }
+        for &(e, hoch, da) in datei {
+            let Some(i) = erste[e] else { continue };
+            let t = &teile[i];
+            if !t.hat_hals() || t.tab.is_some() || t.kreuz { continue; }
+            let bit = if runde == 0 {
+                let davor = (0..i).rev().find(|&j| teile[j].stimme == t.stimme).is_some_and(|j| !teile[j].pause() && teile[j].takt == t.takt && teile[j].balken() > 0);
+                if !balken || da == zu[i] || t.balken() == 0 || !davor { continue; }
+                if da { BALKEN_ZU } else { BALKEN_NEU }
+            } else {
+                // (der Balken hat die Richtung seiner ersten Note)
+                let erste = t.gruppe.is_none_or(|g| gruppen[g][0] == i);
+                match hoch.filter(|&h| erste && h != t.hals_oben) { Some(true) => HALS_HOCH, Some(false) => HALS_RUNTER, None => continue }
+            };
+            let Some((v, k, _)) = st.element_nr(e) else { continue };
+            st.stimmen[v][k].artikel |= bit;
+        }
+    }
+}
+
+/// Der Balken über einem Teil als `<beam>`, wie `balken_zeichnen` ihn legt.
+pub(crate) fn balken_xml(teile: &[Teil], gruppen: &[Vec<usize>], i: usize) -> String {
+    let Some(g) = teile[i].gruppe.map(|g| &gruppen[g]) else { return String::new() };
+    let j = g.iter().position(|&k| k == i).unwrap();
+    (1..=teile[i].balken()).map(|n| {
+        let hat = |k: Option<usize>| k.and_then(|k| g.get(k)).is_some_and(|&k| teile[k].balken() >= n);
+        let art = match (hat(j.checked_sub(1)), hat(Some(j + 1))) {
+            (true, true) => "continue", (true, false) => "end", (false, true) => "begin",
+            _ => if j == 0 { "forward hook" } else { "backward hook" },
+        };
+        format!("        <beam number=\"{}\">{}</beam>
+", n, art)
+    }).collect()
 }
 
 /// Die zweite Note eines Tremolos, dessen erste `i` ist.
@@ -912,6 +965,12 @@ fn tonart_zeichnen(a: Option<&mut Ausgabe>, x: f64, s: Schluessel, tonart: i32, 
     w
 }
 
+/// Die Glyphen einer Stärke, Buchstabe für Buchstabe.
+fn staerke_glyphen(v: u8) -> impl Iterator<Item = Glyphe> {
+    crate::modell::staerke_name(v).chars().map(|c| match c { 'p' => gl::DYN_P, 'm' => gl::DYN_M, 's' => gl::DYN_S, 'z' => gl::DYN_Z, _ => gl::DYN_F })
+}
+fn staerke_breite(v: u8) -> f64 { staerke_glyphen(v).map(|g| g.v()).sum() }
+
 /// Eine Taktart ab `x`; liefert die Breite.
 fn taktart_zeichnen(a: Option<&mut Ausgabe>, x: f64, ((z, n), bild): Taktart) -> f64 {
     if bild == Some(Taktbild::Zeichen) {
@@ -927,7 +986,7 @@ fn taktart_zeichnen(a: Option<&mut Ausgabe>, x: f64, ((z, n), bild): Taktart) ->
         for (zahl, y) in [(&oben, m - 1.0), (&unten, m + 1.0)] {
             let w = 1.4 * zahl.len() as f64;
             for (k, c) in zahl.chars().enumerate() {
-                a.text(c, x + (b - w) / 2.0 + 0.7 + 1.4 * k as f64, y, 2.0);
+                a.text(c, x + (b - w) / 2.0 + 0.7 + 1.4 * k as f64, y, if c == '+' { 1.2 } else { 2.0 });
             }
         }
     }
@@ -1209,6 +1268,14 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 s.dehnbar = abstand(naechste - s.start);
                 s.vor = s.teile.iter().map(|&k| teile[k].vor()).fold(0.0, f64::max);
                 s.mindest = s.teile.iter().map(|&k| mindestbreite(&teile[k])).fold(0.0, f64::max);
+                // zwei Stärken dicht nacheinander stehen nebeneinander
+                for &k in &s.teile {
+                    let Some(v) = teile[k].staerke else { continue };
+                    if teile[k].naechster.is_some_and(|n| teile[n].staerke.is_some() && teile[n].start == naechste) {
+                        s.mindest = s.mindest.max(staerke_breite(v) + 0.3);
+                        s.dehnbar = s.dehnbar.max(s.mindest);
+                    }
+                }
                 fest += s.vor;
                 dehnbar += s.dehnbar;
             }
@@ -1658,12 +1725,10 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             let mut dyn_breiten: Vec<(i64, f64, f64)> = Vec::new();
             for &k in &im_system {
                 let Some(v) = teile[k].staerke else { continue };
-                let name = crate::modell::staerke_name(v);
                 let mut x = teile[k].links() - 0.2;
                 let x0 = x;
                 let mut x1 = x;
-                for c in name.chars() {
-                    let g = match c { 'p' => gl::DYN_P, 'm' => gl::DYN_M, 's' => gl::DYN_S, 'z' => gl::DYN_Z, _ => gl::DYN_F };
+                for g in staerke_glyphen(v) {
                     x1 = x + g.links / S + g.b();
                     // Die Buchstaben stehen auf ihrer Grundlinie, Vorschub wie gesetzt.
                     a.glyphe(g, x + g.links / S, y_dyn, gl::BEZUG_DYNAMIK);
@@ -2852,6 +2917,36 @@ mod tests {
         };
         assert_eq!((g("5/8"), g("2+3/8"), g("7/8"), g("8/8")), (vec![3, 2], vec![2, 3], vec![2, 2, 3], vec![3, 3, 2]));
         assert_eq!((g("2+2+2+2/8"), g("6/8")), (vec![2; 4], vec![3, 3]));
+    }
+
+    #[test]
+    fn haelse_und_balken_von_hand() {
+        // ueber den Schlag hinweg, getrennt, ueber eine Triole hinweg
+        let text = "c5/16 d c5/8 c5/8-beam d5/8-nobeam c5/4-stemup d5/8-stemdown e5/8 | {3 c5/8 d e } f5/8-beam g5/8 f4/2 | c4/8-stemdown d4/8 e4/4 f4/2 |";
+        let st = stueck(text);
+        let t = gesetzt(text);
+        let g: Vec<Option<usize>> = t.iter().map(|t| t.gruppe).collect();
+        assert!(g[0] == g[1] && g[1] == g[2] && g[2] == g[3] && g[3] != g[4], "{:?}", g);
+        assert!(g[8] == g[11] && g[11] == g[12] && g[8].is_some(), "{:?}", g);
+        assert!(t[5].hals_oben && !t[6].hals_oben && !t[14].hals_oben && !t[15].hals_oben);
+        // zwei Achtelpaare einer Takthaelfte, von Hand getrennt
+        let paare = gesetzt("c5/8 d e-nobeam f r/2 |");
+        assert!(paare[1].gruppe != paare[2].gruppe && paare[2].gruppe == paare[3].gruppe);
+        assert_eq!(stueck(&st.text()).text(), st.text());
+        let x = crate::musicxml::schreiben(&st);
+        assert!(x.contains("<beam number=\"2\">end</beam>") && x.contains("<stem>up</stem>"), "{}", x);
+        // (der Hals nach unten am d war ohnehin so)
+        assert_eq!(crate::musicxml::lesen(&x, 0).unwrap().text(), st.text().replace("d5/8-stemdown", "d5/8"));
+        // eine fremde Datei mit Haelsen und Balken, wie der Satz sie auch setzt, bleibt ohne Zeichen
+        let glatt = "c4/8 d e f g/16 a b c5 d5/4 | c5/4. d5/8 e5/2 |";
+        let x = crate::musicxml::schreiben(&stueck(glatt));
+        assert_eq!(crate::musicxml::lesen(&x, 0).unwrap().text(), stueck(glatt).text());
+        let nie = x.replace("<beam number=\"1\">continue</beam>", "<beam number=\"1\">begin</beam>");
+        assert!(crate::musicxml::lesen(&nie, 0).unwrap().text().contains("-nobeam"));
+        // ganz ohne Balken und Haelse: der Satz entscheidet
+        let ohne: String = x.lines().filter(|l| !l.contains("<beam")).map(|l| format!("{}
+", l)).collect();
+        assert_eq!(crate::musicxml::lesen(&ohne, 0).unwrap().text(), stueck(glatt).text());
     }
 
     #[test]

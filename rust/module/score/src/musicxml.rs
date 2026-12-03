@@ -13,7 +13,7 @@
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
 //! Attribute, Text und die fünf Entitäten -- keine Namensräume, kein Schema.
 
-use crate::modell::{staerke_klang, staerke_lesen, staerke_name, zahl, STAMM, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
+use crate::modell::{staerke_klang, staerke_lesen, staerke_name, zahl, STAMM, HALS_HOCH, HALS_RUNTER, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
     MAX_SYSTEME, PPQ, STACCATO, TENUTO};
 use crate::partitur::Name;
 use crate::satz;
@@ -312,6 +312,9 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
     let mut melisma = vec![[false; MAX_STROPHEN as usize]; alle_stimmen];
     // Je Stimme die Vorschlagsnoten, die auf ihre Note warten.
     let mut gnaden: Vec<Vec<Vorschlag>> = vec![Vec::new(); alle_stimmen];
+    // Je Note (Stimme, Stelle in ihr), wie ihr Hals steht und ob ein Balken
+    // sie mit der davor verbindet.
+    let mut haende: Vec<(usize, usize, Option<bool>, bool)> = Vec::new();
     let mut takt_anfang = 0i64;
     let takte: Vec<&Knoten> = part.alle("measure").collect();
     for (mi, m) in takte.iter().enumerate() {
@@ -435,6 +438,9 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
                             st.hinzu(vec![k], d);
                             let g = std::mem::take(&mut gnaden[v]);
                             if let Some(e) = st.stimmen[v].last_mut() { e.vorschlaege = g; }
+                            let hals = match el.text_von("stem") { Some("up") => Some(true), Some("down") => Some(false), _ => None };
+                            let balken = el.alle("beam").find(|b| b.attr("number").unwrap_or("1") == "1").is_some_and(|b| b.text.trim() != "begin");
+                            haende.push((v, st.stimmen[v].len() - 1, hals, balken));
                             lyric_lesen(&mut st, el, v, &mut melisma[v]);
                         }
                         None => { st.hinzu(vec![], d); gnaden[v].clear(); melisma[v] = [false; MAX_STROPHEN as usize]; }
@@ -511,6 +517,8 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
         for w in am_ende { marke_setzen(&mut st, takt_anfang, w); }
     }
     st.stimme = 0;
+    let haende: Vec<_> = haende.into_iter().map(|(v, k, hals, balken)| (st.erste_nr(v) + k, hals, balken)).collect();
+    satz::von_hand(&mut st, &haende);
     st.enden_kuerzen();
     st.tab_falten();
     Ok((st, gelesen))
@@ -1117,7 +1125,7 @@ fn trommel_xml(t: &Ton, teil: usize) -> (String, &'static str) {
     })
 }
 
-fn note_schreiben(x: &mut String, t: &satz::Teil, teil: usize, stimme: usize, system: Option<usize>, vorher: Option<&satz::Teil>, nachher: Option<&satz::Teil>, legato: &mut u8,
+fn note_schreiben(x: &mut String, t: &satz::Teil, balken: &str, teil: usize, stimme: usize, system: Option<usize>, vorher: Option<&satz::Teil>, nachher: Option<&satz::Teil>, legato: &mut u8,
                   lied: &mut [bool; MAX_STROPHEN as usize]) {
     let staff = system.map(|s| format!("        <staff>{}</staff>\n", s)).unwrap_or_default();
     if t.unsichtbar {
@@ -1213,8 +1221,12 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, teil: usize, stimme: usize, sy
             x.push_str(&format!("        <accidental{}>{}</accidental>\n", vorsicht, vz_name(v)));
         }
         x.push_str(zeitmod);
+        if t.artikel & HALS_HOCH != 0 { x.push_str("        <stem>up</stem>
+"); } else if t.artikel & HALS_RUNTER != 0 { x.push_str("        <stem>down</stem>
+"); }
         x.push_str(kopf);
         x.push_str(&staff);
+        if i == 0 { x.push_str(balken); }
         let mut hier = if i == 0 { einmal.clone() } else { String::new() };
         if let Some(f) = t.finger.get(i) { hier.push_str(&format!("          <technical>\n            <fingering>{}</fingering>\n          </technical>\n", f)); }
         if let (Some(Some((s, b))), Some(n)) = (k.griff, t.tab) {
@@ -1391,6 +1403,8 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
     let mut teile = satz::teile(st);
     crate::tab::auf_saiten(st, &mut teile);
     satz::vorzeichen(st, &mut teile);
+    satz::mehrstimmig(&mut teile);
+    let gruppen = satz::balken_gruppen(st, &mut teile);
     let takte = st.takte_bis(st.laenge());
     let klammern = st.klammern(&takte);
     let mehrtakt = satz::mehrtaktpausen(st, &teile, &takte);
@@ -1522,7 +1536,7 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
                 let t = &teile[k];
                 let vorher = j.checked_sub(1).map(|i| &teile[im_takt[i]]);
                 let nachher = im_takt.get(j + 1).map(|&i| &teile[i]);
-                note_schreiben(x, t, nr, v + 1, system, vorher, nachher, &mut legato[v], &mut lied[v]);
+                note_schreiben(x, t, &satz::balken_xml(&teile, &gruppen, k), nr, v + 1, system, vorher, nachher, &mut legato[v], &mut lied[v]);
             }
         }
         x.push_str(&am_ende);

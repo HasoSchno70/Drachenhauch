@@ -124,12 +124,21 @@ pub const ZAESUR: u32 = 1 << 18;
 pub const GLISSANDO: u32 = 1 << 19;
 /// Was am letzten Teil einer übergebundenen Note steht.
 pub const AM_ENDE: u32 = ATEM | ZAESUR | GLISSANDO;
+/// Von Hand: die Richtung des Halses; mit der Note davor unter einem Balken,
+/// oder eben nicht.
+pub const HALS_HOCH: u32 = 1 << 20;
+pub const HALS_RUNTER: u32 = 1 << 21;
+pub const BALKEN_ZU: u32 = 1 << 22;
+pub const BALKEN_NEU: u32 = 1 << 23;
+/// Was an jedem Teil einer übergebundenen Note steht.
+pub const AN_ALLEN: u32 = TREMOLI | HALS_HOCH | HALS_RUNTER;
 /// Wie sie im Notentext heißen (`c4/4-.`), in der Reihenfolge der Ausgabe;
 /// beim Lesen gilt der erste, mit dem es weitergeht (`trem3` vor `tr`).
-pub const ARTIKEL: [(&str, u32); 20] = [(".", STACCATO), ("-", TENUTO), (">", AKZENT), ("^", MARCATO), ("fermata", FERMATE),
+pub const ARTIKEL: [(&str, u32); 24] = [(".", STACCATO), ("-", TENUTO), (">", AKZENT), ("^", MARCATO), ("fermata", FERMATE),
     ("trem1", TREMOLO[0]), ("trem2", TREMOLO[1]), ("trem3", TREMOLO[2]), ("tr", TRILLER), ("arp", ARPEGGIO), ("wedge", KEIL),
     ("mordent", MORDENT), ("prall", PRALLER), ("turn", DOPPELSCHLAG), ("iturn", DOPPELSCHLAG_UM), ("down", ABSTRICH), ("up", AUFSTRICH),
-    ("breath", ATEM), ("caesura", ZAESUR), ("gliss", GLISSANDO)];
+    ("breath", ATEM), ("caesura", ZAESUR), ("gliss", GLISSANDO),
+    ("stemup", HALS_HOCH), ("stemdown", HALS_RUNTER), ("beam", BALKEN_ZU), ("nobeam", BALKEN_NEU)];
 
 /// Eine Vorschlagsnote (oder ein Akkord) vor einer Note: geschriebener
 /// Wert (mit Punkten), durchgestrichen (kurz) oder nicht (lang).
@@ -683,7 +692,7 @@ pub fn marken_text(e: &Element) -> String { marken_teil(e, true, true) }
 
 /// Was davon am ersten bzw. letzten Teil einer Note steht.
 fn marken_teil(e: &Element, erstes: bool, letztes: bool) -> String {
-    let hier = e.artikel & (TREMOLI | if erstes { !AM_ENDE } else { 0 } | if letztes { AM_ENDE } else { 0 });
+    let hier = e.artikel & (AN_ALLEN | if erstes { !AM_ENDE } else { 0 } | if letztes { AM_ENDE } else { 0 });
     let mut t = String::new();
     for (name, bit) in ARTIKEL { if hier & bit != 0 { t.push('-'); t.push_str(name); } }
     if erstes {
@@ -3219,6 +3228,15 @@ mod tests {
         assert_eq!(z.text(), s.text());
         let fremd = crate::musicxml::schreiben(&s).replace("<sfz/>", "<sffz/>").replace("<ppp/>", "<pppp/>");
         assert_eq!(crate::musicxml::lesen(&fremd, 0).unwrap().text(), s.text());
+        // ppp und fff dicht nacheinander stehen nebeneinander
+        let eng = crate::satz::setzen(&stueck("!ppp c4/8 !fff d4/8 r/4 r/2 |"), 60.0).glyphen;
+        let dyn_x = |c: u32| eng.iter().filter(|x| x[0] == c as f64).map(|x| x[1]).collect::<Vec<_>>();
+        assert!(dyn_x(crate::glyphen::DYN_F.code)[0] > dyn_x(crate::glyphen::DYN_P.code)[2] + 1.3);
+        // ... und die Zeile bleibt in ihrer Breite
+        for b in 60..90 {
+            let voll = crate::satz::setzen(&stueck(&"!ppp c4/8 !fff d4/8 ".repeat(16)), b as f64);
+            assert!(voll.linien.iter().all(|l| l[2] < b as f64 + 0.01), "{}", b);
+        }
         let g = crate::satz::setzen(&s, 60.0).glyphen;
         let n = |c: u32| g.iter().filter(|x| x[0] == c as f64).count();
         assert_eq!((n(crate::glyphen::DYN_S.code), n(crate::glyphen::DYN_Z.code), n(crate::glyphen::DYN_F.code)), (2, 1, 6));
