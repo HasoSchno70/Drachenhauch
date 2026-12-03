@@ -429,6 +429,31 @@ fn tempo(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// Die Tempi über die gespielte Zeit: je zwei Zahlen (Schlag, Tempo).
+fn tempos(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let z: Vec<[f64; 2]> = p.stueck.tempi().iter().map(|t| [t.0 as f64 / modell::PPQ as f64, t.1]).collect();
+    zahlen(r, &z)
+}
+
+/// Welcher gespielte Schlag nach so vielen Sekunden erklingt.
+fn beat_at(r: &mut Ruf) -> Result<(), Fehler> {
+    let s = r.zahl(1)?;
+    if !s.is_finite() { return Err(r.fehler(&format!("seconds {} -- erwartet eine Zahl", s))); }
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_zahl(p.stueck.schlag_bei(s));
+    Ok(())
+}
+
+/// Wann ein gespielter Schlag erklingt, in Sekunden (mit Tempowechseln).
+fn seconds(r: &mut Ruf) -> Result<(), Fehler> {
+    let b = r.zahl(1)?;
+    if !b.is_finite() { return Err(r.fehler(&format!("beat {} -- erwartet eine Zahl", b))); }
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_zahl(p.stueck.sekunden(b));
+    Ok(())
+}
+
 fn layout(r: &mut Ruf) -> Result<(), Fehler> {
     let b = r.zahl(1)?;
     if !(10.0..=10_000.0).contains(&b) {
@@ -545,6 +570,9 @@ modul!("score",
         befehl!("SCORE_MEASURES", "SCORE_MEASURES(score: SCORE) AS INTEGER", measures),
         befehl!("SCORE_BEATS", "SCORE_BEATS(score: SCORE) AS FLOAT", beats),
         befehl!("SCORE_TEMPO", "SCORE_TEMPO(score: SCORE) AS FLOAT", tempo),
+        befehl!("SCORE_TEMPOS", "SCORE_TEMPOS(score: SCORE) AS ARRAY OF FLOAT", tempos),
+        befehl!("SCORE_SECONDS", "SCORE_SECONDS(score: SCORE, beat: FLOAT) AS FLOAT", seconds),
+        befehl!("SCORE_BEAT_AT", "SCORE_BEAT_AT(score: SCORE, seconds: FLOAT) AS FLOAT", beat_at),
         befehl!("SCORE_LAYOUT", "SCORE_LAYOUT(score: SCORE, width: FLOAT, page_height: FLOAT = 0) AS FLOAT", layout),
         befehl!("SCORE_PAGE_COUNT", "SCORE_PAGE_COUNT(score: SCORE) AS INTEGER", page_count),
         befehl!("SCORE_GLYPHS", "SCORE_GLYPHS(score: SCORE) AS ARRAY OF FLOAT", glyphs),
@@ -594,7 +622,10 @@ doku!(
         ("SCORE_COUNT", "Zahl der Noten, Akkorde und Pausen", "number of notes, chords and rests"),
         ("SCORE_MEASURES", "Zahl der Takte", "number of measures"),
         ("SCORE_BEATS", "Laenge in Vierteln", "length in quarter beats"),
-        ("SCORE_TEMPO", "Tempo in Vierteln je Minute", "tempo in quarter beats per minute"),
+        ("SCORE_TEMPO", "Tempo am Anfang, in Vierteln je Minute", "tempo at the start, in quarter beats per minute"),
+        ("SCORE_TEMPOS", "alle Tempi, je 2 Zahlen: ab welchem gespielten Schlag, Viertel je Minute", "all tempos, 2 numbers each: from which played beat, quarter beats per minute"),
+        ("SCORE_SECONDS", "wann ein gespielter Schlag erklingt, in Sekunden ab dem Anfang (mit den Tempowechseln)", "when a played beat sounds, in seconds from the start (with the tempo changes)"),
+        ("SCORE_BEAT_AT", "welcher gespielte Schlag nach so vielen Sekunden erklingt (fuer den Spielkopf)", "the played beat that sounds after so many seconds (for the playhead)"),
         ("SCORE_LAYOUT", "setzt das Stueck auf Zeilen dieser Breite (Linienabstaende), liefert die Hoehe; mit page_height auf Seiten: Seite p liegt bei y = p * page_height, keine Zeile ueber die Grenze", "lays the piece out on lines of this width (staff spaces), returns the height; with page_height on pages: page p lies at y = p * page_height, no line crosses the border"),
         ("SCORE_PAGE_COUNT", "Zahl der Seiten des letzten Satzes (1 ohne page_height)", "number of pages of the last layout (1 without page_height)"),
         ("SCORE_GLYPHS", "je Zeichen 5 Zahlen: Code, x, y, Groesse, Schrift (0 Noten, 1 Text, 2 bis 4 ein Wort aus SCORE_WORDS: rechtsbuendig, mittig, linksbuendig; 5 eine Silbe des Liedtexts, mittig)", "5 numbers per glyph: code, x, y, size, font (0 music, 1 text, 2 to 4 a word from SCORE_WORDS: right-aligned, centered, left-aligned; 5 a syllable of the lyrics, centered)"),

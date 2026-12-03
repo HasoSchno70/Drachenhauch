@@ -267,7 +267,8 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
                     if u > 0 { st.grenzen.entry(takt_anfang).or_default().umbruch = u; }
                 }
                 "direction" => {
-                    richtung(&mut st, el, nr)?;
+                    richtung(&mut st, el, nr, takt_anfang + cursor + versatz(el, teilung))?;
+                    if let Some(s) = system_von(el) { text_lesen(&mut st, el, s, takt_anfang, takt_anfang + cursor + versatz(el, teilung)); }
                     if let Some(s) = system_von(el) { spanner_lesen(&mut st, el, s, takt_anfang + cursor + versatz(el, teilung)); }
                     marken_aus(el, &mut am_anfang, &mut am_ende);
                 }
@@ -277,7 +278,7 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
                     }
                 }
                 "sound" => {
-                    tempo_aus(&mut st, el, nr)?;
+                    tempo_aus(&mut st, el, nr, takt_anfang + cursor + versatz(el, teilung))?;
                     marken_aus(el, &mut am_anfang, &mut am_ende);
                 }
                 "barline" => {
@@ -422,6 +423,26 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
     st.stimme = 0;
     st.enden_kuerzen();
     Ok(st)
+}
+
+/// Text (`<words>`) und Übungszeichen (`<rehearsal>`) aus einem `<direction>`;
+/// die Wörter zu einem Sprung (D.C. al Fine) stehen schon im Satz.
+fn text_lesen(st: &mut Stueck, el: &Knoten, s: usize, takt: i64, pos: i64) {
+    let sprung = el.alle("sound").any(|s| ["tocoda", "coda", "segno", "fine", "dacapo", "dalsegno"].iter().any(|a| s.attr(a).is_some()));
+    let mut worte = Vec::new();
+    for k in el.alle("direction-type").flat_map(|t| t.kinder.iter()) {
+        let t = k.text.trim();
+        match k.name.as_str() {
+            "rehearsal" if !t.is_empty() => st.grenzen.entry(takt).or_default().probe = Some(t.to_string()),
+            "words" if !t.is_empty() && !sprung => worte.push(t),
+            _ => {}
+        }
+    }
+    if worte.is_empty() { return; }
+    let t = worte.join(" ");
+    let a = st.anweisung(s, pos);
+    let ziel = if el.attr("placement") == Some("below") { &mut a.unter } else { &mut a.ueber };
+    *ziel = Some(match ziel.take() { Some(v) => format!("{} {}", v, t), None => t });
 }
 
 /// Gabeln, Oktavierung und Pedal aus einem `<direction>` an der Stelle `pos`.
@@ -813,7 +834,7 @@ fn harmonie_lesen(el: &Knoten) -> Option<String> {
 }
 
 /// Dynamik und Tempo aus `<direction>`.
-fn richtung(st: &mut Stueck, el: &Knoten, nr: &str) -> Ergebnis<()> {
+fn richtung(st: &mut Stueck, el: &Knoten, nr: &str, pos: i64) -> Ergebnis<()> {
     let mut dyn_ = Vec::new();
     el.suche("dynamics", &mut dyn_);
     for d in dyn_ {
@@ -823,23 +844,22 @@ fn richtung(st: &mut Stueck, el: &Knoten, nr: &str) -> Ergebnis<()> {
     }
     let mut met = Vec::new();
     el.suche("metronome", &mut met);
-    if let (Some(m), true) = (met.first(), st.leer()) {
+    if let Some(m) = met.first() {
         if let Some(pm) = m.text_von("per-minute").and_then(|x| x.parse::<f64>().ok()) {
             let faktor = match m.text_von("beat-unit").unwrap_or("quarter") {
                 "whole" => 4.0, "half" => 2.0, "quarter" => 1.0, "eighth" => 0.5, "16th" => 0.25, _ => 1.0,
             } * if m.kind("beat-unit-dot").is_some() { 1.5 } else { 1.0 };
-            st.tempo_setzen(pm * faktor).map_err(|e| format!("MusicXML Takt {}: {}", nr, e))?;
+            st.tempo_ab(pos, pm * faktor).map_err(|e| format!("MusicXML Takt {}: {}", nr, e))?;
         }
     }
-    if let Some(s) = el.kind("sound") { tempo_aus(st, s, nr)?; }
+    if let Some(s) = el.kind("sound") { tempo_aus(st, s, nr, pos)?; }
     Ok(())
 }
 
-/// `<sound tempo="96"/>` -- nur vor der ersten Note (ein Tempo je Stück).
-fn tempo_aus(st: &mut Stueck, el: &Knoten, nr: &str) -> Ergebnis<()> {
-    if !st.leer() { return Ok(()); }
+/// `<sound tempo="96"/>`.
+fn tempo_aus(st: &mut Stueck, el: &Knoten, nr: &str, pos: i64) -> Ergebnis<()> {
     if let Some(t) = el.attr("tempo").and_then(|x| x.parse::<f64>().ok()) {
-        st.tempo_setzen(t).map_err(|e| format!("MusicXML Takt {}: {}", nr, e))?;
+        st.tempo_ab(pos, t).map_err(|e| format!("MusicXML Takt {}: {}", nr, e))?;
     }
     Ok(())
 }
@@ -1053,13 +1073,18 @@ fn lyric_schreiben(x: &mut String, t: &satz::Teil, nachher: Option<&satz::Teil>,
 
 /// Was an einer Stelle eines Systems steht: ein Akkordsymbol oder eine
 /// Anweisung (Lage, der Inhalt von `<direction-type>`).
-enum Zeichen { Akkord(String), Richtung(&'static str, String) }
+enum Zeichen { Akkord(String), Richtung(&'static str, String), Tempo(f64) }
 
 impl Zeichen {
     /// `offset`: so viele Ticks nach der Stelle im Text.
     fn xml(&self, offset: i64, staff: &str) -> String {
         match self {
             Zeichen::Akkord(t) => harmonie_xml(t, offset, staff),
+            Zeichen::Tempo(t) => {
+                let o = if offset > 0 { format!("        <offset>{}</offset>\n", offset) } else { String::new() };
+                format!("      <direction placement=\"above\">\n        <direction-type>\n          {}\n        </direction-type>\n{}{}        <sound tempo=\"{}\"/>\n      </direction>\n",
+                    metronom_xml(*t), o, staff, zahl(*t))
+            }
             Zeichen::Richtung(lage, art) => {
                 let o = if offset > 0 { format!("        <offset>{}</offset>
 ", offset) } else { String::new() };
@@ -1072,6 +1097,10 @@ impl Zeichen {
             }
         }
     }
+}
+
+fn metronom_xml(t: f64) -> String {
+    format!("<metronome><beat-unit>quarter</beat-unit><per-minute>{}</per-minute></metronome>", zahl(t))
 }
 
 /// Alle Anweisungen des Stücks: (System, Tick, was), an einer Stelle erst,
@@ -1099,6 +1128,9 @@ fn anweisungen_xml(st: &Stueck) -> Vec<(usize, i64, Zeichen)> {
     }
     for (&(s, p), a) in &st.anweisungen {
         if let Some(t) = &a.akkord { aus.push((s, p, 2, Zeichen::Akkord(t.clone()))); }
+        if let Some(t) = a.tempo { aus.push((s, p, 1, Zeichen::Tempo(t))); }
+        if let Some(t) = &a.ueber { aus.push((s, p, 1, Zeichen::Richtung("above", format!("<words>{}</words>", xml_text(t))))); }
+        if let Some(t) = &a.unter { aus.push((s, p, 1, Zeichen::Richtung("below", format!("<words>{}</words>", xml_text(t))))); }
     }
     aus.sort_by_key(|a| (a.1, a.0, a.2));
     aus.into_iter().map(|(s, p, _, z)| (s, p, z)).collect()
@@ -1187,6 +1219,9 @@ pub fn schreiben(st: &Stueck) -> String {
             x.push_str("      </attributes>\n");
         }
         // Segno und Coda über dem Anfang des Takts.
+        if let Some(t) = &ga.probe {
+            x.push_str(&format!("      <direction placement=\"above\">\n        <direction-type>\n          <rehearsal>{}</rehearsal>\n        </direction-type>\n      </direction>\n", xml_text(t)));
+        }
         if ga.segno { x.push_str(&richtung_xml("<segno/>", "segno=\"segno\"")); }
         if ga.coda { x.push_str(&richtung_xml("<coda/>", "coda=\"coda\"")); }
         // Wechsel mitten im Takt: vor der ersten Note, die dort beginnt
@@ -1671,5 +1706,16 @@ mod tests {
         assert!(x.contains("<measure number=\"0\" implicit=\"yes\">"), "{}", x);
         let z = lesen(&x, 0).unwrap();
         assert_eq!(z.text(), s.text());
+    }
+
+    #[test]
+    fn tempo_und_texte_ueber_musicxml() {
+        let s = stueck("tempo=120 c4/1 | mark=\"B\" tempo=60 above=\"rit. & <\" d/1 | below=\"dolce\"@1 tempo=90@2 e/1 |");
+        let z = lesen(&schreiben(&s), 0).unwrap();
+        assert_eq!(z.text(), s.text());
+        // Die Woerter zu einem Sprung sind kein Text.
+        let s = stueck("c4/1 | d/1 | fine e/1 | dc");
+        let z = lesen(&schreiben(&s), 0).unwrap();
+        assert!(z.anweisungen.is_empty(), "{:?}", z.anweisungen);
     }
 }
