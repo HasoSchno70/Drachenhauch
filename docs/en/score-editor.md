@@ -113,7 +113,8 @@ Gesetzt anzeigen** (Ctrl+G) opens a second window next to it
 process of its own via `WINDOW_OPEN`) that typesets the same piece as if
 printed: the module `score` turns it with `SCORE_FROM_NOTES` into measures,
 note values, beams, rests and ties across bar lines, one staff in its clef
-per track with notes (at most four), the key detected. After every change
+per track with notes (at most four), the key detected. Staccato, fingering
+and slurs come along. After every change
 the sheet sends the piece over as one line of JSON, the window typesets it
 again and reports "Gesetzt: 5 Takte, 2 Systeme." in the status line. Ctrl+G
 again or the window's close button closes it.
@@ -122,6 +123,7 @@ The sheet itself does without the module. At start it asks
 `MODULE_AVAILABLE("score")` from the window's folder; if the module is
 missing, the entry is disabled and says what is missing. To get it: in the
 folder `examples/notensatz` run `dhrt paket hole` (see [eigene-module.md](eigene-module.md#the-module-score)).
+The window needs the module from 2026.59 on; with an older one, fetch it again.
 Started alone, the window reads a piece file:
 `dhrt run examples/notensatz/gesetzt.dh -- stueck.json`.
 

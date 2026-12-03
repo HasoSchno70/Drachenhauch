@@ -114,7 +114,8 @@ Gesetzt anzeigen** (Strg+G) öffnet daneben ein zweites Fenster
 eigener Prozess über `WINDOW_OPEN`), das dasselbe Stück setzt wie gedruckt:
 das Modul `score` macht mit `SCORE_FROM_NOTES` Takte, Notenwerte, Balken,
 Pausen und Haltebögen über Taktstriche daraus, je Spur mit Noten ein System
-in ihrem Schlüssel (höchstens vier), die Tonart erkannt. Nach jeder Änderung
+in ihrem Schlüssel (höchstens vier), die Tonart erkannt. Staccato,
+Fingersatz und Bindebögen kommen mit. Nach jeder Änderung
 schickt das Notenblatt das Stück als eine Zeile JSON hinüber, das Fenster
 setzt neu und meldet „Gesetzt: 5 Takte, 2 Systeme.“ in die Statuszeile.
 Noch einmal Strg+G oder das Kreuz des Fensters schließt es.
@@ -123,6 +124,7 @@ Das Notenblatt selbst kommt ohne das Modul aus. Es fragt beim Start
 `MODULE_AVAILABLE("score")` vom Ordner des Fensters aus; fehlt das Modul,
 ist der Eintrag gesperrt und sagt, was fehlt. Holen: im Ordner
 `examples/notensatz` `dhrt paket hole` (siehe [eigene-module.md](eigene-module.md#das-modul-score)).
+Das Fenster braucht das Modul ab 2026.59; wer ein älteres hat, holt es neu.
 Allein gestartet liest das Fenster eine Stückdatei:
 `dhrt run examples/notensatz/gesetzt.dh -- stueck.json`.
 

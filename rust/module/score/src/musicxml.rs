@@ -4,7 +4,8 @@
 //! zu je bis zu vier Stimmen (`<voice>`, in der Reihenfolge ihres
 //! Auftretens) -- mit Akkorden, Haltebögen, Legatobögen, Artikulation,
 //! Pausen, Triolen, Dynamik, Tempo, Takt- und Tonartwechseln,
-//! Wiederholungen samt Klammern, Schlüsseln und Schlüsselwechseln. Was das
+//! Wiederholungen samt Klammern, Schlüsseln und Schlüsselwechseln, Gabeln,
+//! Akkordsymbolen, Oktavierung, Pedal und Fingersatz. Was das
 //! Modell noch nicht kennt (Triolen über den Taktstrich), ist ein Fehler mit
 //! Taktnummer, kein stilles Weglassen. Geschrieben wird MusicXML 4.0.
 //!
