@@ -213,4 +213,11 @@ mod tests {
         assert!(senkrecht.iter().any(|h| *h > 10.0 && *h < ganz - 8.0));
         assert!(!senkrecht.iter().any(|h| (*h - ganz).abs() < 1e-9));
     }
+
+    #[test]
+    fn pedal_haelt_nur_sein_instrument() {
+        let s = neu("part=\"Floete\" c5/4 d e f staff=2 part=\"Klavier\" ped c4/4 d e f");
+        let dauer = |v: f64| s.ereignisse().iter().find(|e| e[4] == v).unwrap()[1];
+        assert_eq!((dauer(0.0), dauer(4.0)), (1.0, 4.0));
+    }
 }

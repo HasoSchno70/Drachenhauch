@@ -7,6 +7,7 @@
 use std::collections::{BTreeMap, VecDeque};
 
 use crate::partitur::Name;
+use crate::trommel;
 
 /// Ticks je Viertel: teilbar bis zur Vierundsechzigstel samt zwei Punkten,
 /// und deren Triolen, Quintolen und Septolen (960 * 7).
@@ -15,24 +16,38 @@ pub const GANZE: i64 = 4 * PPQ;
 /// Die kürzeste schreibbare Dauer.
 pub const KUERZESTE: i64 = GANZE / 64;
 
+/// Ein Notenschlüssel. `Violin8`, `ViolinHoch` und `Bass8` klingen eine Oktave
+/// tiefer bzw. höher, als sie stehen (die kleine 8 am Schlüssel); notiert ist
+/// immer der klingende Ton.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Schluessel { Violin, Bass, Alt }
+pub enum Schluessel { Violin, Bass, Alt, Tenor, Violin8, ViolinHoch, Bass8, Schlagzeug }
+
+const SCHLUESSEL: [(Schluessel, &str); 8] = [
+    (Schluessel::Violin, "treble"), (Schluessel::Bass, "bass"), (Schluessel::Alt, "alto"), (Schluessel::Tenor, "tenor"),
+    (Schluessel::Violin8, "treble8vb"), (Schluessel::ViolinHoch, "treble8va"), (Schluessel::Bass8, "bass8vb"),
+    (Schluessel::Schlagzeug, "percussion"),
+];
 
 impl Schluessel {
-    pub fn name(self) -> &'static str {
-        match self { Schluessel::Violin => "treble", Schluessel::Bass => "bass", Schluessel::Alt => "alto" }
+    pub fn name(self) -> &'static str { SCHLUESSEL.iter().find(|s| s.0 == self).unwrap().1 }
+    /// Der Schlüssel ohne die 8 und die Oktave, die sie bedeutet.
+    pub fn grund(self) -> (Schluessel, i32) {
+        match self {
+            Schluessel::Violin8 => (Schluessel::Violin, -1),
+            Schluessel::ViolinHoch => (Schluessel::Violin, 1),
+            Schluessel::Bass8 => (Schluessel::Bass, -1),
+            s => (s, 0),
+        }
     }
     /// Der Ton auf der untersten Linie als diatonische Zahl (Oktave * 7 + Stufe).
     pub fn unten(self) -> i32 {
-        match self { Schluessel::Violin => 4 * 7 + 2, Schluessel::Bass => 2 * 7 + 4, Schluessel::Alt => 3 * 7 + 3 }
+        let (s, oktave) = self.grund();
+        7 * oktave + match s { Schluessel::Bass => 2 * 7 + 4, Schluessel::Alt => 3 * 7 + 3, Schluessel::Tenor => 3 * 7 + 1, _ => 4 * 7 + 2 }
     }
     pub fn lesen(v: &str) -> Ergebnis<Schluessel> {
-        Ok(match v {
-            "treble" | "violin" | "g" => Schluessel::Violin,
-            "bass" | "f" => Schluessel::Bass,
-            "alto" | "c" => Schluessel::Alt,
-            _ => return Err(format!("clef={} -- erwartet treble, bass oder alto", v)),
-        })
+        let v = match v { "violin" | "g" => "treble", "f" => "bass", "c" => "alto", v => v };
+        SCHLUESSEL.iter().find(|s| s.1 == v).map(|s| s.0)
+            .ok_or_else(|| format!("clef={} -- erwartet treble, bass, alto, tenor, treble8vb, treble8va, bass8vb oder percussion", v))
     }
 }
 
@@ -49,10 +64,16 @@ pub struct Ton {
     pub alter: i32,
     pub oktave: i32,
     pub aufloesung: bool,
+    /// Schlagzeug: die Nummer in General MIDI, die klingt (sonst 0);
+    /// Stufe und Oktave sagen dann nur, wo es steht (trommel.rs).
+    pub trommel: u8,
 }
 
 impl Ton {
-    pub fn midi(&self) -> i32 { (self.oktave + 1) * 12 + STAMM[self.stufe as usize] + self.alter }
+    pub fn midi(&self) -> i32 {
+        if self.trommel > 0 { return self.trommel as i32; }
+        (self.oktave + 1) * 12 + STAMM[self.stufe as usize] + self.alter
+    }
     pub fn diatonisch(&self) -> i32 { self.oktave * 7 + self.stufe }
 }
 
@@ -762,7 +783,14 @@ impl Stueck {
     /// aktuellen Stimme) zuerst, sonst Kreuze in Kreuz-Tonarten und Be in
     /// Be-Tonarten.
     pub fn schreibweise(&self, midi: i32) -> Ton {
-        self.schreibweise_in(midi, self.tonart_an(self.laenge_von(self.stimme)))
+        self.schreibweise_an(midi, self.system(), self.laenge_von(self.stimme))
+    }
+
+    /// Dasselbe in einem System an einer Stelle: unter dem Schlagzeugschlüssel
+    /// ist die Zahl ein Instrument.
+    pub fn schreibweise_an(&self, midi: i32, system: usize, pos: i64) -> Ton {
+        if midi > 0 && self.schluessel_an(system, pos) == Schluessel::Schlagzeug { return trommel::ton(midi as u8); }
+        self.schreibweise_in(midi, self.tonart_an(pos))
     }
 
     pub fn schreibweise_in(&self, midi: i32, tonart: i32) -> Ton {
@@ -778,7 +806,7 @@ impl Stueck {
             if tonart < 0 { be[pc as usize] } else { kreuz[pc as usize] }
         });
         let oktave = (midi - alter - STAMM[stufe as usize]).div_euclid(12) - 1;
-        Ton { stufe, alter, oktave, aufloesung: false }
+        Ton { stufe, alter, oktave, aufloesung: false, trommel: 0 }
     }
 
     // ------------------------------------------------------------ anhängen
@@ -1329,7 +1357,7 @@ impl Stueck {
         }
         let z: Vec<char> = w.chars().collect();
         let erstes = z[0].to_ascii_lowercase();
-        if erstes == 'r' || z[0] == 's' {
+        if (erstes == 'r' || z[0] == 's') && trommel::lesen(&z).is_none() {
             let zs = self.dauer_lesen(w, &z, 1)?;
             if zs.bogen { return Err(format!("'{}': eine Pause hat keinen Haltebogen", w)); }
             if zs.auf > 0 || zs.zu > 0 { return Err(format!("'{}': eine Pause hat keinen Legatobogen", w)); }
@@ -1355,7 +1383,7 @@ impl Stueck {
         }
         if w == "<" || w.starts_with('|') || w.starts_with(":|") || w == "}" || w == "]" || w.starts_with('{')
             || w.starts_with('[') || w.contains('=') || w.starts_with('!') || w.starts_with('"')
-            || z[0].to_ascii_lowercase() == 'r' || z[0] == 's' {
+            || (z[0].to_ascii_lowercase() == 'r' || z[0] == 's') && trommel::lesen(&z).is_none() {
             return Err(format!("'{}' im Akkord -- dort stehen nur Toene, dann '>' mit der Dauer", w));
         }
         let (ton, mut i) = self.ton_lesen(w, &z)?;
@@ -1370,6 +1398,12 @@ impl Stueck {
 
     /// Tonname, Vorzeichen, Oktave; liefert die Stelle dahinter.
     fn ton_lesen(&mut self, w: &str, z: &[char]) -> Ergebnis<(Ton, usize)> {
+        if let Some((m, n)) = trommel::lesen(z) {
+            if self.schluessel_an(self.system(), self.laenge_von(self.stimme)) != Schluessel::Schlagzeug {
+                return Err(format!("'{}' ist Schlagzeug -- davor clef=percussion", w));
+            }
+            return Ok((trommel::ton(m), n));
+        }
         let stufe = match z[0].to_ascii_lowercase() {
             'h' => 6,
             c => NAMEN.iter().position(|&n| n == c).map(|p| p as i32)
@@ -1395,7 +1429,7 @@ impl Stueck {
             if o > 9 { return Err(format!("'{}': Oktave {} -- erwartet 0 bis 9", w, o)); }
             self.oktave = o;
         }
-        let ton = Ton { stufe, alter, oktave: self.oktave, aufloesung };
+        let ton = Ton { stufe, alter, oktave: self.oktave, aufloesung, trommel: 0 };
         if !(0..=127).contains(&ton.midi()) {
             return Err(format!("'{}' liegt ausserhalb von MIDI 0 bis 127", w));
         }
@@ -1689,6 +1723,7 @@ impl Stueck {
             for (p, t) in anweisungen { if *p == pos { zeile.push_str(t); } }
         };
         let ton_text = |ton: &Ton| {
+            if ton.trommel > 0 { return trommel::name(ton.trommel); }
             let mut s = String::new();
             s.push(NAMEN[ton.stufe as usize]);
             match ton.alter { -2 => s.push_str("bb"), -1 => s.push('b'), 1 => s.push('#'), 2 => s.push_str("##"), _ => {} }
@@ -1960,11 +1995,14 @@ impl Stueck {
                 pos += e.dauer;
             }
         }
-        let pedale: Vec<(i64, i64)> = (0..self.systeme()).flat_map(|s| self.pedale(s)).collect();
-        if !pedale.is_empty() {
+        // Das Pedal hält die Töne seines Instruments, nicht die der anderen.
+        for ins in self.instrumente() {
+            let pedale: Vec<(i64, i64)> = ins.systeme.clone().flat_map(|s| self.pedale(s)).collect();
+            if pedale.is_empty() { continue; }
+            let eigen = |v: usize| ins.systeme.contains(&(v / MAX_STIMMEN));
             let mut beginn: BTreeMap<i32, std::collections::BTreeSet<i64>> = BTreeMap::new();
-            for r in &roh { beginn.entry(r.2).or_default().insert(r.0); }
-            for r in roh.iter_mut() {
+            for r in roh.iter().filter(|r| eigen(r.4)) { beginn.entry(r.2).or_default().insert(r.0); }
+            for r in roh.iter_mut().filter(|r| eigen(r.4)) {
                 let ende = r.0 + r.1;
                 let Some(bis) = pedale.iter().filter(|p| p.0 < ende && ende < p.1).map(|p| p.1).max() else { continue };
                 let wieder = beginn[&r.2].range(r.0 + 1..).next().copied().unwrap_or(i64::MAX);
@@ -1986,9 +2024,10 @@ impl Stueck {
 
     /// Der Ton eine Stufe über `t` in der Tonart bei `pos` (für Triller).
     fn stufe_darueber(&self, t: &Ton, pos: i64) -> i32 {
+        if t.trommel > 0 { return t.midi(); } // ein Wirbel
         let stufe = (t.stufe + 1) % 7;
         let oktave = t.oktave + (t.stufe + 1) / 7;
-        let oben = Ton { stufe, alter: tonart_alter(self.tonart_an(pos), stufe), oktave, aufloesung: false }.midi();
+        let oben = Ton { stufe, alter: tonart_alter(self.tonart_an(pos), stufe), oktave, aufloesung: false, trommel: 0 }.midi();
         // ein hochalteriertes E oder H läge sonst gleich hoch
         if oben > t.midi() { oben.min(127) } else { (t.midi() + 1).min(127) }
     }
@@ -2001,7 +2040,8 @@ impl Stueck {
     pub fn transponieren(&mut self, n: i64) -> Ergebnis<()> {
         if !(-127..=127).contains(&n) { return Err(format!("{} Halbtoene -- erwartet -127 bis 127", n)); }
         let n = n as i32;
-        let toene = self.stimmen.iter().flatten().flat_map(|e| e.koepfe.iter().chain(e.vorschlaege.iter().flat_map(|v| v.koepfe.iter())));
+        let toene = self.stimmen.iter().flatten().flat_map(|e| e.koepfe.iter().chain(e.vorschlaege.iter().flat_map(|v| v.koepfe.iter())))
+            .filter(|k| k.ton.trommel == 0);
         if let Some(k) = toene.map(|k| k.ton.midi() + n).find(|m| !(0..=127).contains(m)) {
             return Err(format!("ein Ton laege bei {} -- erwartet 0 bis 127", k));
         }
@@ -2017,6 +2057,7 @@ impl Stueck {
                 let tonart = alt.tonart_an(pos);
                 let f = quinten(tonart);
                 for k in e.koepfe.iter_mut().chain(e.vorschlaege.iter_mut().flat_map(|v| v.koepfe.iter_mut())) {
+                    if k.ton.trommel > 0 { continue; }
                     k.ton = versetzt(&k.ton, n, f).unwrap_or_else(|| alt.schreibweise_in(k.ton.midi() + n, tonart + f));
                 }
                 for v in e.vorschlaege.iter_mut() { v.koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter)); }
@@ -2160,7 +2201,7 @@ fn versetzt(t: &Ton, n: i32, f: i32) -> Option<Ton> {
     // die Oktave, in der die Stufe dem Ziel am nächsten liegt
     let oktave = (ziel - STAMM[stufe as usize] + 6).div_euclid(12) - 1;
     let alter = ziel - (oktave + 1) * 12 - STAMM[stufe as usize];
-    ((-2..=2).contains(&alter)).then_some(Ton { stufe, alter, oktave, aufloesung: t.aufloesung && alter == 0 })
+    ((-2..=2).contains(&alter)).then_some(Ton { stufe, alter, oktave, aufloesung: t.aufloesung && alter == 0, trommel: 0 })
 }
 
 /// Ein Akkordsymbol versetzt: Grundton und Basston (`Am7/G`).
@@ -2171,7 +2212,7 @@ fn akkord_versetzt(text: &str, n: i32, f: i32) -> String {
         let rest: String = z.collect();
         let b = rest.chars().take_while(|&c| c == '#' || c == 'b').collect::<String>();
         let alter = b.chars().map(|c| if c == '#' { 1 } else { -1 }).sum();
-        let alt = Ton { stufe: stufe as i32, alter, oktave: 5, aufloesung: false };
+        let alt = Ton { stufe: stufe as i32, alter, oktave: 5, aufloesung: false, trommel: 0 };
         let Some(neu) = versetzt(&alt, n, f) else { return t.to_string() };
         let vz = if neu.alter > 0 { "#" } else { "b" }.repeat(neu.alter.unsigned_abs() as usize);
         format!("{}{}{}", NAMEN[neu.stufe as usize].to_ascii_uppercase(), vz, &rest[b.len()..])
@@ -2287,7 +2328,7 @@ mod tests {
         let mut s = Stueck::neu();
         assert_eq!(s.lesen("c4/4 d |").unwrap_err(), "Taktstrich in Takt 1: der Takt hat erst 2 von 4 Vierteln");
         let f = |t: &str| Stueck::neu().lesen(t).unwrap_err();
-        assert!(f("x4").contains("weder Note noch Pause"));
+        assert!(f("q4").contains("weder Note noch Pause"));
         assert!(f("c4/3").contains("Dauer /3"));
         assert!(f("c4 tempo=9").contains("erwartet 10 bis 1000"));
         assert!(f("c4 mark=\"A\"").contains("'mark=' in Takt 1"));
@@ -2325,9 +2366,9 @@ mod tests {
     #[test]
     fn schreibweise_nach_tonart() {
         let mut s = Stueck::neu();
-        assert_eq!(s.schreibweise(61), Ton { stufe: 0, alter: 1, oktave: 4, aufloesung: false });
+        assert_eq!(s.schreibweise(61), Ton { stufe: 0, alter: 1, oktave: 4, aufloesung: false, trommel: 0 });
         s.tonart = -3;
-        assert_eq!(s.schreibweise(61), Ton { stufe: 1, alter: -1, oktave: 4, aufloesung: false });
+        assert_eq!(s.schreibweise(61), Ton { stufe: 1, alter: -1, oktave: 4, aufloesung: false, trommel: 0 });
         assert_eq!(s.schreibweise(63).stufe, 2); // Es aus der Tonart
         s.tonart = 7; // Cis-Dur: H# statt C
         let t = s.schreibweise(60);
@@ -2988,5 +3029,25 @@ mod tests {
         assert!(s.dauer_aendern(0, 0, PPQ + PPQ / 4).is_err() && s.dauer_aendern(0, 0, PPQ + PPQ / 2).is_err() && s.dauer_aendern(0, 2, PPQ).is_err());
         assert!(s.einfuegen(0, 1, Element::neu(vec![], PPQ)).is_ok());
         assert_eq!(s.text(), stueck("c4/4 r {3 d/8 e f } g/4").text());
+    }
+
+    #[test]
+    fn schluessel_und_schlagzeug() {
+        for n in ["treble", "bass", "alto", "tenor", "treble8vb", "treble8va", "bass8vb", "percussion"] {
+            assert_eq!(Schluessel::lesen(n).unwrap().name(), n);
+        }
+        let mut s = Stueck::neu();
+        s.lesen("clef=percussion <bd hh>/4 sn-> r x75 | staff=2 c4/1 |").unwrap();
+        assert_eq!(s.ereignisse().iter().map(|e| e[2] as i32).collect::<Vec<_>>(), vec![36, 42, 60, 38, 75]);
+        let t = s.text();
+        let mut z = Stueck::neu();
+        z.lesen(&t).unwrap();
+        assert_eq!((z.text(), z.stimmen.clone()), (t, s.stimmen.clone()));
+        // Transponieren lässt das Schlagzeug stehen.
+        s.transponieren(2).unwrap();
+        assert_eq!(s.ereignisse().iter().map(|e| e[2] as i32).collect::<Vec<_>>(), vec![36, 42, 62, 38, 75]);
+        // Ein eingesetzter Ton wird dort eine Trommel.
+        assert_eq!((s.schreibweise_an(42, 0, 0).trommel, s.schreibweise_an(42, 1, 0).trommel), (42, 0));
+        assert!(Stueck::neu().lesen("hh/4").unwrap_err().contains("clef=percussion"));
     }
 }

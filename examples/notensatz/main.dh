@@ -87,7 +87,7 @@ FOR i = 0 TO LEN(glyphen) - 1 STEP 5
 NEXT
 ' Was ein anderes Stueck noch brauchen koennte (Pausen, Vorzeichen, Dynamik).
 DIM c AS INTEGER
-FOR EACH c IN [&H1D13B, &H1D13C, &H1D13D, &H1D13E, &H1D13F, &H1D140, &H1D141, &H266F, &H266D, &H266E, &H1D12A, &H1D12B, &H1D18F, &H1D190, &H1D191, &H1D121, &H1D122, &H1D157, &H1D15D, &H1D17C, &H1D17B, &H1D17D, &H1D110, &H1D111]
+FOR EACH c IN [&H1D13B, &H1D13C, &H1D13D, &H1D13E, &H1D13F, &H1D140, &H1D141, &H266F, &H266D, &H266E, &H1D12A, &H1D12B, &H1D18F, &H1D190, &H1D191, &H1D121, &H1D122, &H1D157, &H1D15D, &H1D17C, &H1D17B, &H1D17D, &H1D110, &H1D111, &H1D143, &H1D145, &H1D1BA]
     IF INSTR(zeichen, CHR$(c)) < 0 THEN zeichen = zeichen + CHR$(c)
 NEXT
 DIM noten AS INTEGER = LOADFONT("noten", 160, zeichen)
@@ -157,6 +157,26 @@ SUB anhalten()
     WEND
 END SUB
 
+' Spielt eine Stimme Schlagzeug? Je System vier Stimmen, der Schluessel sagt es.
+FUNCTION schlagzeug(stimme AS FLOAT) AS BOOLEAN
+    RETURN SCORE_STAFF_CLEF$(stueck, INT(stimme) \ 4 + 1) = "percussion"
+END FUNCTION
+
+' Ein Schlag: Trommeln als kurzer, fallender Ton, Becken als Rauschen.
+FUNCTION trommel(nr AS INTEGER) AS INTEGER
+    SELECT CASE nr
+        CASE 35, 36
+            RETURN AUDIO_NOTE("sine", 110, 120, 1, 120, 0.0, 30, 1.0, 0, 0, 0, -18)
+        CASE 41, 43, 45, 47, 48, 50
+            RETURN AUDIO_NOTE("sine", 90 + (nr - 41) * 14, 180, 1, 180, 0.0, 30, 0.9, 0, 0, 0, -6)
+        CASE 46, 49, 51, 53, 57
+            RETURN AUDIO_NOTE("noise", 9000, 500, 1, 450, 0.0, 60, 0.3)
+        CASE 37, 38, 39, 40
+            RETURN AUDIO_NOTE("noise", 4000, 150, 1, 140, 0.0, 30, 0.6)
+    END SELECT
+    RETURN AUDIO_NOTE("noise", 9000, 50, 1, 45, 0.0, 10, 0.3)
+END FUNCTION
+
 ' Die Toene der naechsten zwei Sekunden planen -- nicht alle auf einmal:
 ' mehr als ein paar hundert wartende Klaenge nimmt die Tonausgabe nicht.
 SUB planen(jetzt AS FLOAT)
@@ -165,8 +185,12 @@ SUB planen(jetzt AS FLOAT)
         DIM t AS FLOAT = SCORE_SECONDS(stueck, schlag)
         IF t > jetzt + 2 THEN RETURN
         DIM ms AS INTEGER = MAX(30, INT((SCORE_SECONDS(stueck, schlag + ereignisse[geplant + 1]) - t) * 1000))
-        DIM frequenz AS FLOAT = 440.0 * POW(2.0, (ereignisse[geplant + 2] - 69) / 12.0)
-        DIM klang AS INTEGER = AUDIO_NOTE("triangle", frequenz, ms, 4, 250, 0.5, 120, 0.6)
+        DIM klang AS INTEGER
+        IF schlagzeug(ereignisse[geplant + 4]) THEN
+            klang = trommel(INT(ereignisse[geplant + 2]))
+        ELSE
+            klang = AUDIO_NOTE("triangle", 440.0 * POW(2.0, (ereignisse[geplant + 2] - 69) / 12.0), ms, 4, 250, 0.5, 120, 0.6)
+        END IF
         AUDIO_PLAY_AT(klang, uhr, INT(ROUND(t * TICKS)), ereignisse[geplant + 3] / 127.0)
         ARRAY_PUSH(klaenge, klang)
         geplant = geplant + 5
@@ -196,7 +220,8 @@ SUB midiSchreiben()
     NEXT
     DIM e AS ARRAY OF FLOAT = SCORE_EVENTS(stueck)
     FOR k = 0 TO LEN(e) - 1 STEP 5
-        MIDI_FILE_ADD_NOTE(mf, 0, 1, INT(e[k + 2]), INT(e[k + 3]), e[k], e[k + 1])
+        ' (Schlagzeug steht in MIDI auf Kanal 10)
+        MIDI_FILE_ADD_NOTE(mf, 0, IIF(schlagzeug(e[k + 4]), 10, 1), INT(e[k + 2]), INT(e[k + 3]), e[k], e[k + 1])
     NEXT
     MIDI_FILE_SAVE(mf, "stueck.mid")
     MIDI_FILE_FREE(mf)

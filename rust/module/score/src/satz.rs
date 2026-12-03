@@ -12,6 +12,7 @@
 //! die Zeilen untereinander.
 
 use crate::glyphen::{self as gl, Glyphe, GROESSE, OBERLAENGE, S};
+use crate::trommel::{self, Form};
 use crate::modell::{zerlegen, Element, GabelSpanne, Schluessel, Sprung, Stueck, Ton, Tuole, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
     ARPEGGIO, STACCATO, TENUTO, TRILLER};
 
@@ -475,14 +476,14 @@ pub(crate) fn vorzeichen(st: &Stueck, teile: &mut [Teil]) {
             let oktave = 7 * st.oktave_an(sys, t.start);
             // Vorschläge zuerst: sie erklingen vor der Note und zählen im Takt mit.
             for g in t.vorschlaege.iter_mut() {
-                for k in g.koepfe.iter_mut() {
+                for k in g.koepfe.iter_mut().filter(|k| k.ton.trommel == 0) {
                     let d = k.ton.diatonisch() - oktave;
                     let gilt = *stand.get(&d).unwrap_or(&crate::modell::tonart_alter(tonart, k.ton.stufe));
                     if k.ton.alter != gilt || k.ton.aufloesung { k.vorzeichen = Some(k.ton.alter); }
                     stand.insert(d, k.ton.alter);
                 }
             }
-            for k in t.koepfe.iter_mut() {
+            for k in t.koepfe.iter_mut().filter(|k| k.ton.trommel == 0) {
                 let d = k.ton.diatonisch() - oktave;
                 let gilt = *stand.get(&d).unwrap_or(&crate::modell::tonart_alter(tonart, k.ton.stufe));
                 if k.fortsetzung { continue; }
@@ -811,19 +812,46 @@ fn faehnchen_k(a: &mut Ausgabe, x: f64, ey: f64, oben: bool, anzahl: i32, g: f64
 const KREUZ_LAGEN: [i32; 7] = [8, 5, 9, 6, 3, 7, 4];
 const BE_LAGEN: [i32; 7] = [4, 7, 3, 6, 2, 5, 1];
 
-fn schluessel_glyphe(s: Schluessel) -> (Glyphe, f64, f64) {
-    match s {
-        Schluessel::Violin => (gl::VIOLINSCHLUESSEL, 3.0, gl::BEZUG_VIOLIN),
+/// Das Zeichen eines Schlüssels (keins: Schlagzeug), seine Lage, sein Bezug.
+fn schluessel_glyphe(s: Schluessel) -> Option<(Glyphe, f64, f64)> {
+    Some(match s.grund().0 {
         Schluessel::Bass => (gl::BASSSCHLUESSEL, 1.0, gl::BEZUG_BASS),
         Schluessel::Alt => (gl::ALTSCHLUESSEL, 2.0, gl::ALTSCHLUESSEL.mitte()),
+        Schluessel::Tenor => (gl::ALTSCHLUESSEL, 1.0, gl::ALTSCHLUESSEL.mitte()),
+        Schluessel::Schlagzeug => return None,
+        _ => (gl::VIOLINSCHLUESSEL, 3.0, gl::BEZUG_VIOLIN),
+    })
+}
+
+/// Breite eines Schlüssels.
+fn schluessel_breite(s: Schluessel) -> f64 { schluessel_glyphe(s).map(|g| g.0.b()).unwrap_or(2.2) }
+
+/// Ein Schlüssel ab `x`, um `k` verkleinert: das Zeichen, für Schlagzeug zwei
+/// Balken, dazu die kleine 8.
+fn schluessel_zeichnen(a: &mut Ausgabe, s: Schluessel, x: f64, k: f64) {
+    let Some((g, y, bezug)) = schluessel_glyphe(s) else {
+        for b in [0.7, 1.5] { a.linie(x + b * k, 2.0 - k, x + b * k, 2.0 + k, 0.45 * k); }
+        return;
+    };
+    a.glyphe_k(g, x, y, bezug, k);
+    match s.grund().1 {
+        0 => {}
+        o if o < 0 => a.text('8', x + g.b() * k / 2.0, y + (bezug - g.unten) / S * k + 0.7 * k, 1.3 * k),
+        _ => a.text('8', x + g.b() * k * 0.6, y - (g.oben - bezug) / S * k - 0.5 * k, 1.3 * k),
     }
 }
 
 /// Eine Tonart ab `x` (ohne Ausgabe: nur messen); mit `alt` vorher die
 /// Auflösungszeichen, die der Wechsel verlangt. Liefert die Breite.
 fn tonart_zeichnen(a: Option<&mut Ausgabe>, x: f64, s: Schluessel, tonart: i32, alt: Option<i32>) -> f64 {
-    let verschub = match s { Schluessel::Violin => 0, Schluessel::Bass => -2, Schluessel::Alt => -1 };
-    let lage = |alter: i32, k: usize| if alter > 0 { KREUZ_LAGEN[k] } else { BE_LAGEN[k] };
+    let s = s.grund().0;
+    if s == Schluessel::Schlagzeug { return 0.0; }
+    let verschub = match s { Schluessel::Bass => -2, Schluessel::Alt => -1, Schluessel::Tenor => 1, _ => 0 };
+    let lage = |alter: i32, k: usize| {
+        let l = if alter > 0 { KREUZ_LAGEN[k] } else { BE_LAGEN[k] };
+        // im Tenorschlüssel lägen zwei Kreuze über dem System
+        if s == Schluessel::Tenor && l > 7 && alter > 0 { l - 7 } else { l }
+    };
     // (Lage, Vorzeichen) in der Reihenfolge des Zeichnens
     let mut zeichen: Vec<(i32, i32)> = Vec::new();
     if let Some(alt) = alt {
@@ -865,9 +893,8 @@ fn taktart_zeichnen(a: Option<&mut Ausgabe>, x: f64, (z, n): (i64, i64)) -> f64 
 /// Breite `schl_b`, damit die Systeme gleich weit kommen), Tonart, wenn
 /// verlangt die Taktart. Liefert seine Breite (ohne Ausgabe: nur messen).
 fn zeilenkopf(a: Option<&mut Ausgabe>, s: Schluessel, schl_b: f64, tonart: i32, takt: Option<(i64, i64)>) -> f64 {
-    let (z, y, bezug) = schluessel_glyphe(s);
     let mut aus = a;
-    if let Some(a) = aus.as_deref_mut() { a.glyphe(z, 0.5, y, bezug); }
+    if let Some(a) = aus.as_deref_mut() { schluessel_zeichnen(a, s, 0.5, 1.0); }
     let mut x = 0.5 + schl_b + 0.8;
     x += tonart_zeichnen(aus.as_deref_mut(), x, s, tonart, None);
     if let Some(t) = takt { x += taktart_zeichnen(aus, x, t); }
@@ -1163,7 +1190,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             else if let Some(m) = takte.iter().position(|t| t.start < pos && pos < t.ende) {
                 (m, takte[m].spalten.iter().position(|sp| sp.start >= pos))
             } else { continue };
-        let w = schluessel_glyphe(k).0.b() * KLEIN + 0.5;
+        let w = schluessel_breite(k) * KLEIN + 0.5;
         let t = &mut takte[ort.0];
         match ort.1 {
             Some(j) => { if w > t.spalten[j].schl { t.fest += w - t.spalten[j].schl; t.spalten[j].schl = w; } }
@@ -1174,7 +1201,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
 
     // Zeilen: so viele Takte, wie passen (mindestens einer). Der Kopf zeigt
     // die Tonart des ersten Takts und die Taktart, wenn sie dort beginnt.
-    let schl_b = st.schluessel.iter().chain(st.schluessel_wechsel.values()).map(|&s| schluessel_glyphe(s).0.b()).fold(0.0, f64::max);
+    let schl_b = st.schluessel.iter().chain(st.schluessel_wechsel.values()).map(|&s| schluessel_breite(s)).fold(0.0, f64::max);
     let kopf_takt = |m: usize| -> Option<(i64, i64)> {
         if m == 0 { Some((st.zaehler, st.nenner)) } else { grenze(mtakte[m].start).takt }
     };
@@ -1395,8 +1422,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             for &(s2, m, j, k) in &schl_wechsel {
                 if s2 != s || zeile_von_takt[m] != z { continue; }
                 let x = match j { Some(j) => takte[m].spalten[j].x_schl, None => takte[m].x_schl } + 0.2;
-                let (g, y, bezug) = schluessel_glyphe(k);
-                a.glyphe_k(g, x, y, bezug, KLEIN);
+                schluessel_zeichnen(&mut a, k, x, KLEIN);
             }
             // Wechsel mitten in der Zeile, und hinter ihrem letzten
             // Taktstrich angekündigt der am Anfang der nächsten
@@ -2170,6 +2196,11 @@ fn tuole_zeichnen(a: &mut Ausgabe, teile: &[Teil], tu: &Tuole, v: &[usize], grup
     a.linie(x1, y - KLAMMER / 2.0 * haken.signum(), x1, y + haken, KLAMMER);
 }
 
+/// Der Kopf eines Schlaginstruments statt des gewöhnlichen.
+fn kopf_form(kopf: Glyphe, midi: u8) -> Glyphe {
+    match trommel::form(midi) { Form::Normal => kopf, Form::Kreuz => gl::KOPF_KREUZ, Form::Kreis => gl::KOPF_KREIS, Form::Raute => gl::KOPF_RAUTE }
+}
+
 fn teil_zeichnen(a: &mut Ausgabe, t: &Teil) {
     if t.pause() {
         // Pausen: die ganze hängt an der zweiten Linie von oben, die halbe
@@ -2193,7 +2224,8 @@ fn teil_zeichnen(a: &mut Ausgabe, t: &Teil) {
     let links = t.links();
     for k in &t.koepfe {
         let y = y_von(k.p);
-        a.glyphe(kopf, t.kopf_x(k), y, kopf.mitte());
+        let g = kopf_form(kopf, k.ton.trommel);
+        a.glyphe(g, t.kopf_x(k), y, g.mitte());
         if let Some(v) = k.vorzeichen {
             let (g, b) = vz_glyphe(v);
             // Die Spalten von rechts nach links, die erste am Akkord.
@@ -2221,7 +2253,10 @@ fn teil_zeichnen(a: &mut Ausgabe, t: &Teil) {
     if !t.hat_hals() || t.kreuz { return; }
     let hx = t.hals_x();
     let ende = t.hals_ende;
-    a.linie(hx, t.y_fern(), hx, ende, HALS);
+    // (ein Kreuz berührt den Hals an seiner Ecke, nicht in der Mitte)
+    let fern = if t.hals_oben { t.koepfe.first() } else { t.koepfe.last() };
+    let ecke = if fern.is_some_and(|k| trommel::form(k.ton.trommel) != Form::Normal) { if t.hals_oben { -0.45 } else { 0.45 } } else { 0.0 };
+    a.linie(hx, t.y_fern() + ecke, hx, ende, HALS);
     if t.gruppe.is_none() && t.balken() > 0 {
         faehnchen(a, hx, ende, t.hals_oben, t.balken());
     }
@@ -2258,7 +2293,8 @@ fn vorschlaege_zeichnen(a: &mut Ausgabe, t: &Teil) {
         while q <= p_oben(g) { a.linie(xg - 0.25, y_von(q), xg + kb + 0.25, y_von(q), HILFSLINIE * 0.8); q += 2; }
         for k in &g.koepfe {
             let y = y_von(k.p);
-            a.glyphe_k(kopf, xg, y, kopf.mitte(), VK);
+            let z = kopf_form(kopf, k.ton.trommel);
+            a.glyphe_k(z, xg, y, z.mitte(), VK);
             if let Some(v) = k.vorzeichen {
                 let (z, b) = vz_glyphe(v);
                 a.glyphe_k(z, xg - 0.1 - z.b() * VK, y, b, VK);
@@ -3292,5 +3328,34 @@ mod tests {
         let z = setzen(&stueck("c5/1 | mark=\"A\" c/1 |"), 60.0);
         assert_eq!(z.linien.len(), ohne.linien.len() + 4);
         assert_eq!(z.woerter, vec!["A"]);
+    }
+
+    #[test]
+    fn schluessel_und_schlagzeug_im_satz() {
+        let code = |z: &Satz, g: Glyphe| z.glyphen.iter().filter(|e| e[0] == g.code as f64 && e[4] < 2.0).map(|e| e[2]).collect::<Vec<_>>();
+        // Derselbe Ton steht im oktavierten Schlüssel eine Oktave höher.
+        assert_eq!(Schluessel::Violin8.unten() + 7, Schluessel::Violin.unten());
+        assert_eq!(Schluessel::Tenor.unten(), Schluessel::Alt.unten() - 2);
+        // Tenorschlüssel: die Kreuze bleiben im System.
+        let mut a = Ausgabe::default();
+        tonart_zeichnen(Some(&mut a), 0.0, Schluessel::Tenor, 7, None);
+        let tief = Schluessel::Tenor.unten();
+        let soll: Vec<i32> = vec![2, 6, 3, 7, 4, 8, 5];
+        assert_eq!(soll.iter().map(|l| (l + tief).rem_euclid(7)).collect::<Vec<_>>(), vec![3, 0, 4, 1, 5, 2, 6]);
+        assert_eq!(a.g.len(), 7);
+        let null = a.g[0][2] + soll[0] as f64 / 2.0;
+        for (g, l) in a.g.iter().zip(&soll) { assert!((g[2] + *l as f64 / 2.0 - null).abs() < 1e-9, "{:?}", a.g); }
+        // Schlagzeug: Köpfe nach dem Instrument, keine Vorzeichen, keine Tonart
+        let z = setzen(&stueck("key=3 clef=percussion <bd hh>/4 hho sn rdb |"), 60.0);
+        assert_eq!((code(&z, gl::KOPF_KREUZ).len(), code(&z, gl::KOPF_KREIS).len(), code(&z, gl::KOPF_RAUTE).len()), (1, 1, 1));
+        assert!(code(&z, gl::KREUZ).is_empty());
+        // Die Hi-Hat über dem System, die große Trommel im untersten Zwischenraum
+        assert!(code(&z, gl::KOPF_KREUZ)[0] < code(&z, gl::KOPF_KREIS)[0] + 1.0);
+        // Der Hals eines Kreuzes beginnt an seiner Ecke.
+        let hals = |t: &str| {
+            let z = setzen(&stueck(t), 60.0);
+            z.linien.iter().filter(|l| l[0] == l[2] && (l[4] - HALS).abs() < 1e-9).map(|l| (l[1] - l[3]).abs()).fold(0.0, f64::max)
+        };
+        assert!(hals("clef=percussion ss/4 ss ss ss |") < hals("clef=percussion sn/4 sn sn sn |") - 0.3);
     }
 }

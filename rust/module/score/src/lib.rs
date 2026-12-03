@@ -21,6 +21,7 @@ mod modell;
 mod musicxml;
 mod partitur;
 mod satz;
+mod trommel;
 
 use drachenhauch_modul::{art, befehl, doku, modul, typ, Fehler, Ruf, Wert};
 use modell::{Kopf, Stueck};
@@ -244,6 +245,16 @@ fn staff(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// Der Schluessel am Anfang eines Systems (so erkennt ein Programm Schlagzeug).
+fn staff_clef(r: &mut Ruf) -> Result<(), Fehler> {
+    let n = r.ganz(1)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let k = usize::try_from(n - 1).ok().and_then(|s| p.stueck.schluessel.get(s))
+        .ok_or_else(|| r.fehler(&format!("System {} -- erwartet 1 bis {}", n, p.stueck.systeme())))?;
+    r.gib_text(k.name());
+    Ok(())
+}
+
 fn staves(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
     r.gib_ganz(p.stueck.systeme() as i64);
@@ -326,7 +337,7 @@ fn note_set_pitches(r: &mut Ruf) -> Result<(), Fehler> {
     let midi = toene(r, 2)?;
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let (v, k, start) = element(r, p, 1)?;
-    let koepfe = koepfe_an(p, &midi, start);
+    let koepfe = koepfe_an(p, &midi, v, start);
     let e = &mut p.stueck.stimmen[v][k];
     e.koepfe = koepfe;
     e.unsichtbar = false;
@@ -362,7 +373,7 @@ fn note_insert(r: &mut Ruf) -> Result<(), Fehler> {
     let d = Stueck::ticks(r.zahl(3)?).map_err(|e| r.fehler(&e))?;
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let (v, k, start) = element(r, p, 1)?;
-    let koepfe = koepfe_an(p, &midi, start);
+    let koepfe = koepfe_an(p, &midi, v, start);
     p.stueck.einfuegen(v, k, modell::Element::neu(koepfe, d)).map_err(|e| r.fehler(&e))?;
     p.geaendert();
     Ok(())
@@ -376,10 +387,9 @@ fn toene(r: &Ruf, nr: usize) -> Result<Vec<i32>, Fehler> {
     }).collect()
 }
 
-/// Notenkoepfe, geschrieben nach der Tonart an einer Stelle.
-fn koepfe_an(p: &Partitur, midi: &[i32], start: i64) -> Vec<Kopf> {
-    let tonart = p.stueck.tonart_an(start);
-    let mut koepfe: Vec<Kopf> = midi.iter().map(|&m| Kopf { ton: p.stueck.schreibweise_in(m, tonart), bogen: false }).collect();
+/// Notenkoepfe, geschrieben nach der Tonart an einer Stelle der Stimme `v`.
+fn koepfe_an(p: &Partitur, midi: &[i32], v: usize, start: i64) -> Vec<Kopf> {
+    let mut koepfe: Vec<Kopf> = midi.iter().map(|&m| Kopf { ton: p.stueck.schreibweise_an(m, v / modell::MAX_STIMMEN, start), bogen: false }).collect();
     koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
     koepfe.dedup_by_key(|k| k.ton.midi());
     koepfe
@@ -641,6 +651,7 @@ modul!("score",
         befehl!("SCORE_VOICES", "SCORE_VOICES(score: SCORE) AS INTEGER", voices),
         befehl!("SCORE_SET_STAFF", "SCORE_SET_STAFF(score: SCORE, staff: INTEGER)", staff),
         befehl!("SCORE_STAFF_COUNT", "SCORE_STAFF_COUNT(score: SCORE) AS INTEGER", staves),
+        befehl!("SCORE_STAFF_CLEF$", "SCORE_STAFF_CLEF$(score: SCORE, staff: INTEGER) AS STRING", staff_clef),
         befehl!("SCORE_ADD_REST", "SCORE_ADD_REST(score: SCORE, beats: FLOAT)", add_rest),
         befehl!("SCORE_ADD_LYRICS", "SCORE_ADD_LYRICS(score: SCORE, text: STRING, verse: INTEGER = 1)", add_lyrics),
         befehl!("SCORE_TEXT$", "SCORE_TEXT$(score: SCORE) AS STRING", text),
@@ -702,6 +713,7 @@ doku!(
         ("SCORE_VOICES", "wie SCORE_VOICE_COUNT (frueherer Name)", "like SCORE_VOICE_COUNT (earlier name)"),
         ("SCORE_SET_STAFF", "das System (1 bis 16), in das SCORE_ADD und SCORE_ADD_NOTE schreiben, darin Stimme 1", "the staff (1 to 16) that SCORE_ADD and SCORE_ADD_NOTE write to, its voice 1"),
         ("SCORE_STAFF_COUNT", "Zahl der Systeme", "number of staves"),
+        ("SCORE_STAFF_CLEF$", "der Schluessel am Anfang eines Systems (treble, bass, alto, tenor, treble8vb ...); percussion: seine Toene sind Schlagzeug (MIDI-Kanal 10)", "the clef at the start of a staff (treble, bass, alto, tenor, treble8vb ...); percussion: its pitches are drums (MIDI channel 10)"),
         ("SCORE_ADD_REST", "eine Pause anhaengen, Dauer in Vierteln", "append a rest, duration in quarter beats"),
         ("SCORE_ADD_LYRICS", "Liedtext fuer die naechsten Noten der aktuellen Stimme: Silben mit -, _ fuer einen weiteren Ton der Silbe davor; verse 1 bis 4", "lyrics for the next notes of the current voice: syllables joined by -, _ for another note of the syllable before; verse 1 to 4"),
         ("SCORE_TEXT$", "das Stueck als Notentext", "the piece as note text"),
