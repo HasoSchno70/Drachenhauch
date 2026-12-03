@@ -464,9 +464,12 @@ and slurs (`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`,
 `SCORE_NOTE_SET_MARKS`, `SCORE_ADD_SLUR`), inserts and deletes notes
 (`SCORE_NOTE_INSERT`, `SCORE_NOTE_DELETE`) or transposes everything
 (`SCORE_TRANSPOSE`). A full score has several instruments with names;
-`SCORE_PART_EXTRACT` turns one into a part of its own. Title,
+`SCORE_PART_EXTRACT` turns one into a part of its own, for transposing
+instruments as their player reads it. Drums have a clef of their own
+(`SCORE_STAFF_CLEF$`). Title,
 composer and lyrics are part of the layout (`SCORE_SET_INFO`,
-`SCORE_ADD_LYRICS`), `SCORE_LAYOUT` breaks onto pages, and
+`SCORE_ADD_LYRICS`), `SCORE_LAYOUT` breaks onto pages,
+`SCORE_GLYPH_OUTLINE` gives the outlines of the glyphs for a PDF, and
 `SCORE_FROM_NOTES` writes played notes (a `.mid` file, a keyboard) as
 notation: quantized, with triplets, voices, staves, key and spelling.
 The module computes, the program draws and plays -- how is shown by

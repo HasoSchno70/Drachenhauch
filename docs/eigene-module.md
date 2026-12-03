@@ -469,9 +469,10 @@ Satzes steht, und ändert ihre Töne, Zeichen und Bögen (`SCORE_NOTE_AT`,
 `SCORE_ADD_SLUR`), fügt Noten ein und löscht sie (`SCORE_NOTE_INSERT`,
 `SCORE_NOTE_DELETE`) oder transponiert alles (`SCORE_TRANSPOSE`). Eine
 Partitur hat mehrere Instrumente mit Namen; `SCORE_PART_EXTRACT` macht aus
-einem den Stimmauszug. Titel, Komponist und Liedtext stehen im Satz
+einem den Stimmauszug, für transponierende Instrumente so, wie der Spieler
+liest. Schlagzeug hat seinen eigenen Schlüssel (`SCORE_STAFF_CLEF$`). Titel, Komponist und Liedtext stehen im Satz
 (`SCORE_SET_INFO`, `SCORE_ADD_LYRICS`), `SCORE_LAYOUT` bricht auf Seiten
-um, und `SCORE_FROM_NOTES` schreibt gespielte Töne (eine `.mid`-Datei, ein
+um, `SCORE_GLYPH_OUTLINE` liefert die Umrisse der Zeichen für ein PDF, und `SCORE_FROM_NOTES` schreibt gespielte Töne (eine `.mid`-Datei, ein
 Keyboard) als Noten: quantisiert, mit Triolen, Stimmen, Systemen, Tonart
 und Schreibweise. Das Modul rechnet, das Programm zeichnet und
 spielt -- wie, zeigt
