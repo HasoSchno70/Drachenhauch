@@ -18,17 +18,17 @@ fn spiel(kopf: &str, karte: &str) -> Spiel {
     s
 }
 
-fn ein(x: f64, y: f64, sprung: bool) -> Eingabe { Eingabe { x, y, sprung, ..Default::default() } }
+pub fn ein(x: f64, y: f64, sprung: bool) -> Eingabe { Eingabe { x, y, sprung, ..Default::default() } }
 
 /// `n` Schritte mit dieser Eingabe; liefert die Ereignisse.
-fn lauf(s: &mut Spiel, n: usize, e: Eingabe) -> Vec<&'static str> {
+pub fn lauf(s: &mut Spiel, n: usize, e: Eingabe) -> Vec<&'static str> {
     s.f.eingeben(e);
     for _ in 0..n { s.schritt(1.0 / 120.0); }
     s.warten.drain(..).map(|e| e.art).collect()
 }
 
-struct Z(u64);
-impl Z { fn n(&mut self, m: u64) -> u64 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 7; self.0 ^= self.0 << 17; (self.0 >> 11) % m } }
+pub struct Z(pub u64);
+impl Z { pub fn n(&mut self, m: u64) -> u64 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 7; self.0 ^= self.0 << 17; (self.0 >> 11) % m } }
 
 #[test]
 fn sprunghoehe_gilt_bei_jeder_bildrate() {
@@ -349,29 +349,39 @@ fn fehler_nennen_die_zeile() {
 }
 
 /// Das Beispiel laesst sich zu Ende spielen, und jedes Licht ist zu holen:
-/// eine Suche probiert Tasten, bis sie alles beruehrt hat.
+/// eine Suche probiert Tasten, bis sie alles beruehrt hat. Gegner fehlen
+/// dabei, was sie fallen lassen, liegt schon da.
 #[test]
 fn laternenwald_ist_zu_schaffen() {
     use std::collections::{BinaryHeap, HashSet};
     let q = include_str!("../../../../examples/laternenwald/wald.hop");
     let k = lesen(q, "wald.hop").unwrap();
-    let mut s = Spiel::neu(k.clone());
     for i in 0..k.levels.len() {
+        let mut s = Spiel::neu(k.clone());
         s.starten(karte_bauen(&k, i).unwrap()).unwrap();
-        let mut offen: HashSet<i64> = (0..s.w.dinge.len()).filter(|&i| !s.w.platten.contains(&i)).map(|i| i as i64).collect();
+        for j in 0..s.w.dinge.len() {
+            let d = s.w.dinge[j].clone();
+            if d.leib.is_none() { continue; }
+            s.entfernen(j);
+            if let Some(b) = k.bauten[d.bau].laesst { s.hinzu(b, d.x0 + d.w / 2, d.y0 + d.h).unwrap(); }
+        }
+        let mut offen: HashSet<i64> = (0..s.w.dinge.len()).filter(|&i| s.w.dinge[i].da && !s.w.dinge[i].sorte.fest()).map(|i| i as i64).collect();
         offen.insert(-1); // das Ziel
-        let mut orte = vec![(s.f.clone(), 0u64)];
+        // Was sich ausser der Figur merken muss, wo sie war.
+        let merken = |s: &Spiel| (s.f.clone(), s.w.zeit, s.zaehler.clone(), s.w.dinge.iter().map(|d| (d.da, d.an, d.soll, d.offen, d.uhr, d.weg)).collect::<Vec<_>>());
+        let mut orte = vec![merken(&s)];
         let mut heap = BinaryHeap::from([(0i64, 0usize)]);
         let mut war = HashSet::new();
         while let Some((_, n)) = heap.pop() {
             if offen.is_empty() || orte.len() > 400_000 { break; }
             for (x, y, sprung) in [(1.0, 0.0, false), (1.0, 0.0, true), (0.0, 0.0, false), (0.0, 0.0, true), (-1.0, 0.0, false), (-1.0, 0.0, true), (0.0, -1.0, false), (0.0, 1.0, false)] {
-                let zeit;
-                (s.f, zeit) = orte[n].clone();
-                s.w.zeit = zeit;
-                for j in 0..s.w.dinge.len() {
-                    if s.w.platten.contains(&j) { (s.w.dinge[j].x, s.w.dinge[j].y) = s.w.ziel_der_platte(j); }
-                    else { s.w.dinge[j].da = true; s.w.dinge[j].drin = false; }
+                let dinge;
+                (s.f, s.w.zeit, s.zaehler, dinge) = orte[n].clone();
+                for (j, d) in dinge.into_iter().enumerate() {
+                    (s.w.dinge[j].x, s.w.dinge[j].y) = s.w.ziel_der_platte(j);
+                    let z = &mut s.w.dinge[j];
+                    (z.da, z.an, z.soll, z.offen, z.uhr, z.weg) = d;
+                    z.drin = false;
                 }
                 s.f.eingeben(ein(x, y, sprung));
                 // Stehen und warten dauert laenger, sonst waere der Ort derselbe.
@@ -379,20 +389,17 @@ fn laternenwald_ist_zu_schaffen() {
                     s.schritt(1.0 / 120.0);
                     while let Some(e) = s.warten.pop_front() {
                         if e.ding >= 0 || e.art == "goal" { offen.remove(&e.ding); }
-                        if e.ding < 0 { continue; }
                         // was das Spiel daraus macht (main.dh)
-                        match k.bauten[s.w.dinge[e.ding as usize].bau].name.as_str() {
-                            "pilz" => { let vx = s.f.vx; s.f.stossen(vx, -440.0); }
-                            "feder" => s.f.k.air_jumps = 1.0,
-                            _ => {}
-                        }
+                        if e.ding >= 0 && k.bauten[s.w.dinge[e.ding as usize].bau].name == "feder" { s.f.k.air_jumps = 1.0; }
                     }
                 }
                 let f = &s.f;
                 if f.leben < 3 { continue; }
                 let phase = if f.boden { s.w.zeit / 60 % 14 } else { (f.vy / 100.0).round() as i64 as u64 };
-                if !war.insert((f.mitte() / 8, f.fuss() / 8, phase, f.boden, sprung, (f.vx / 70.0) as i32, f.k.air_jumps as i32)) { continue; }
-                orte.push((f.clone(), s.w.zeit));
+                let tore: Vec<usize> = (0..s.w.dinge.len()).filter(|&j| s.w.dinge[j].soll).collect();
+                let schluessel = s.zaehler.get("schluessel").copied();
+                if !war.insert((f.mitte() / 8, f.fuss() / 8, phase, f.boden, sprung, (f.vx / 70.0) as i32, f.k.air_jumps as i32, tore, schluessel)) { continue; }
+                orte.push(merken(&s));
                 heap.push((-(orte.len() as i64), orte.len() - 1));
             }
         }

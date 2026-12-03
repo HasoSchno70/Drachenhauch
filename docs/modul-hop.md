@@ -1,8 +1,8 @@
 # Jump-and-Run-Spiele: das Modul hop
 
-Laufen, springen, Schrägen hinauf, auf Plattformen mitfahren: `hop` rechnet
-die Welt eines Jump-and-Runs und meldet, was darin geschieht. Figur, Dinge
-und Level stehen in einer kleinen Textdatei, Karten kommen auf Wunsch aus
+Laufen, springen, Schrägen hinauf, auf Plattformen mitfahren, Gegnern auf den
+Kopf springen: `hop` rechnet die Welt eines Jump-and-Runs und meldet, was
+darin geschieht. Figur, Gegner, Dinge und Level stehen in einer kleinen Textdatei, Karten kommen auf Wunsch aus
 Tiled. Zeichnen und Töne übernimmt das Programm. `hop` ist ein
 [eigenes Modul](eigene-module.md) -- eine Bibliothek, die `IMPORT "hop"`
 lädt, nicht Teil der Laufzeit.
@@ -79,7 +79,7 @@ WEND
 `HOP_X` und `HOP_Y` nennen die **Mitte der Füße**. So passt ein Bild jeder
 Größe, ohne dass man das Trefferrechteck kennt.
 
-Ein vollständiges Spiel mit zwei Leveln, Parallaxe und Tönen ist
+Ein vollständiges Spiel mit drei Leveln, Gegnern, Parallaxe und Tönen ist
 [`examples/laternenwald`](../examples/laternenwald/LIESMICH.md).
 
 ## Die Datei
@@ -94,14 +94,18 @@ Millisekunden.
 | `tile 16` | Seite einer Kachel, gerade, 4 bis 256 | keine |
 | `hero` | die Figur | siehe unten |
 | `item name` | etwas zum Einsammeln | `size b h`, `gives zähler [menge]` |
-| `mark name` | eine Stelle, die meldet, wenn die Figur sie betritt | `size b h`, `checkpoint` |
+| `mark name` | eine Stelle, die meldet, wenn die Figur sie betritt | `size b h`, `checkpoint`, `bounce px`, `wind x y`, `opens tür`, `toggles tür`, `holds tür` |
 | `platform name` | eine Plattform | `size b h`, `move x y`, `time ms`, `wait ms`, `bridge` |
+| `enemy name` | ein Gegner | siehe unten |
+| `shot name` | ein Schuss | `size b h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
+| `door name` | eine Tür | `size b h`, `key zähler [menge]`, `open` |
+| `block name` | ein Block, der brechen kann | `size b h`, `head`, `hit`, `step ms`, `bridge`, `drops name`, `back ms` |
 | `level name "Titel"` | ein Level | `zeichen = name`, `map` |
 
 Eine Plattform fährt um `move` hin und in derselben Zeit zurück und wartet an
-beiden Enden `wait`. Mit `bridge` springt man von unten hindurch. Items,
-Marken und Plattformen tragen auch eigene Werte (`farbe = "gelb"`), die
-`HOP_THING_GET` liest.
+beiden Enden `wait`. Mit `bridge` springt man von unten hindurch. Jedes Ding
+trägt auch eigene Werte (`farbe = "gelb"`), die `HOP_THING_GET` liest und
+`HOP_THING_SET` ändert.
 
 ### Die Figur
 
@@ -127,6 +131,75 @@ Alles hat eine Vorgabe; eine Figur ganz ohne Zeilen läuft und springt sofort.
 Man schreibt die **Sprunghöhe** und nicht Kraft und Schwerkraft: ob sie über
 drei Kacheln kommt, steht in der Datei. `HOP_SET` ändert einen Wert im
 Spiel, etwa `air_jumps` nach einem Fund.
+
+### Gegner
+
+Ein Gegner hat denselben Körper wie die Figur: Er läuft Schrägen hinauf,
+fährt auf Plattformen mit und kennt alle ihre Werte (`speed`, `jump_height`,
+`health` …), mit eigenen Vorgaben (40, 32, 1). Was er will, sagen diese
+Zeilen, beliebig kombiniert:
+
+| Zeile | Was er tut |
+|---|---|
+| `walk` | läuft und dreht an Wänden um |
+| `edge` | dreht auch an Kanten um |
+| `hop ms` | springt so oft; ohne `walk` kommt er nur im Sprung voran |
+| `chase px` | läuft auf die Figur zu, wenn sie so nah ist |
+| `fly` | fliegt, mit `move x y`, `time ms`, `wait ms` hin und her wie eine Plattform |
+| `wave px [ms]` | schwebt dabei auf und ab |
+| `shoot schuss ms` | schießt so oft, wenn die Figur höchstens 20 Kacheln weit weg ist |
+| `stomp n` | ein Sprung auf den Kopf kostet ihn so viel Leben (1); bei 0 tut er der Figur weh |
+| `damage n` | eine Berührung kostet die Figur so viel (1); bei 0 meldet er nur `enter` |
+| `drops name`, `back ms` | lässt etwas fallen; kommt nach so langer Zeit wieder |
+| `free` | das Programm lenkt ihn |
+
+```text
+enemy frosch
+  size 14 12
+  speed 70
+  hop 900
+  edge
+
+shot dorn
+  aim
+
+enemy distel
+  shoot dorn 1700
+  stomp 0
+```
+
+Einen Gegner mit `free` lenkt `HOP_THING_SET_INPUT`, wie `HOP_SET_INPUT` die
+Figur. So entsteht ein Endgegner, auf Wunsch mit dem Modul
+[`behavior`](modul-behavior.md):
+
+```basic
+DIM boss AS INTEGER = HOP_THINGS(h, "boss")[0]
+' Er kommt näher und springt, wenn die Figur in der Luft ist.
+HOP_THING_SET_INPUT(h, boss, SGN(HOP_X(h) - HOP_THING_X(h, boss)), 0, NOT HOP_ON_GROUND(h))
+```
+
+### Türen, Schalter, Blöcke
+
+Eine Marke öffnet eine Tür beim Betreten (`opens`), schaltet sie jedes Mal um
+(`toggles`) oder hält sie offen, solange jemand daraufsteht (`holds`, auch ein
+Gegner). Eine Tür mit `key` nimmt sich den Schlüssel beim Berühren. Keine Tür
+geht auf jemanden zu.
+
+```text
+item schluessel
+  gives schluessel
+door tor
+  size 8 32
+  key schluessel
+mark hebel
+  opens gitter
+door gitter
+```
+
+Ein Block bricht, wenn die Figur von unten dagegenspringt (`head`), wenn ein
+Hieb oder ein eigener Schuss ihn trifft (`hit`) oder eine Weile, nachdem sie
+ihn betreten hat (`step`). Eine Marke mit `bounce 100` wirft die Figur 100
+Pixel hoch, eine mit `wind 0 -120` trägt sie nach oben.
 
 ### Die Karte
 
@@ -173,16 +246,40 @@ Was geschah, holt `HOP_NEXT$` ab, eines nach dem anderen, bis `""` kommt:
 | `jump`, `land`, `dash`, `splash` | gesprungen, gelandet, Sprint, ins Wasser |
 | `item` | etwas eingesammelt (`gives` hat schon gezählt) |
 | `enter`, `checkpoint` | eine Marke betreten; beim ersten Mal auch gespeichert |
+| `spring`, `switch`, `door`, `locked` | Feder, Schalter, eine Tür ging auf oder zu, der Schlüssel fehlt |
+| `stomp`, `hit`, `kill` | auf einen Gegner gesprungen, ihn getroffen, er ist besiegt |
+| `break`, `burst` | ein Block brach, ein Schuss schlug ein |
 | `hurt`, `crush`, `dead` | getroffen, von einer Plattform zerquetscht, tot |
 | `goal` | am Ziel |
 
 Das Ding dazu nennt `HOP_EVENT_THING`, den Ort `HOP_EVENT_X` und
-`HOP_EVENT_Y`. Eine Sprungfeder ist eine Marke und eine Zeile im Programm:
+`HOP_EVENT_Y`. Was daraus wird, entscheidet das Programm:
 
 ```basic
-IF e = "enter" THEN
-    IF HOP_THING_KIND$(h, HOP_EVENT_THING(h)) = "pilz" THEN HOP_PUSH(h, HOP_VX(h), -440)
+IF e = "item" THEN
+    IF HOP_THING_KIND$(h, HOP_EVENT_THING(h)) = "feder" THEN HOP_SET(h, "air_jumps", 1)
 END IF
+```
+
+Ein Schlag oder ein Schuss der Figur:
+
+```basic
+IF KEY_HIT(KEY_X) THEN HOP_ATTACK(h, 20)
+IF KEY_HIT(KEY_C) THEN HOP_THING_ADD(h, "funke", HOP_X(h), HOP_Y(h) - 10)
+```
+
+`funke` ist ein `shot` mit `friendly`: Er trifft Gegner statt der Figur.
+
+## Spielstand
+
+`HOP_SAVE$` liefert einen Text: das Level, den letzten Speicherpunkt, Zähler,
+Werte der Figur und was im Level geschafft ist. `HOP_RESTORE` fängt dort
+wieder an, mit vollem Leben. Ein Stand überlebt, dass sich die Karte ändert.
+
+```basic
+IF e = "checkpoint" THEN FILE_WRITE("wald.stand", HOP_SAVE$(h))
+' und beim Start
+IF FILE_EXISTS("wald.stand") THEN HOP_RESTORE(h, FILE_READ$("wald.stand"))
 ```
 
 `HOP_STATE$` sagt, was die Figur gerade tut. Die Wörter passen als Namen für
@@ -211,7 +308,7 @@ DRAW_IMAGE(berge, -INT(kameraX * 0.3), 0)
 | `HOP_LEVEL_HEIGHT(hop)` | Höhe des Levels in Pixeln |
 | `HOP_TILE_SIZE(hop)` | Seite einer Kachel |
 | `HOP_TILE$(hop, column, row)` | Art einer Kachel (`solid`, `slope_up` …), `""` außerhalb |
-| `HOP_SET_TILE(hop, column, row, kind, image = -1)` | setzt eine Kachel; `FALSE`, wenn dort die Figur im Weg ist |
+| `HOP_SET_TILE(hop, column, row, kind, image = -1)` | setzt eine Kachel; `FALSE`, wenn dort jemand im Weg ist |
 | `HOP_TILES(hop, column, row, columns, rows)` | die Bildnummern eines Ausschnitts, Reihe um Reihe: Zeichen der Karte oder GID aus Tiled, 0 = leer |
 | `HOP_SET_INPUT(hop, x, y, jump, run = FALSE, dash = FALSE)` | was der Spieler hält: Richtung -1 bis 1, Springen, Rennen, Sprint |
 | `HOP_STEP(hop, dt)` | rechnet die vergangenen Sekunden weiter |
@@ -228,7 +325,7 @@ DRAW_IMAGE(berge, -INT(kameraX * 0.3), 0)
 | `HOP_GET(hop, name)` | ein Wert der Figur, dazu `width` und `height`, wie groß sie gerade ist |
 | `HOP_HURT(hop, amount = 1)` | verletzt sie; `FALSE`, solange sie nach einem Treffer sicher ist |
 | `HOP_HEALTH(hop)` | ihr Leben, 0 = tot |
-| `HOP_RESPAWN(hop)` | stellt sie mit vollem Leben an den Start oder den letzten Speicherpunkt |
+| `HOP_RESPAWN(hop)` | stellt sie mit vollem Leben an den Start oder den letzten Speicherpunkt, lebende Gegner auf ihren Platz |
 | `HOP_COUNT(hop, name)` | wie viel gesammelt ist |
 | `HOP_SET_COUNT(hop, name, value)` | setzt einen Zähler |
 | `HOP_NEXT$(hop)` | das nächste Ereignis, `""` = keins mehr |
@@ -239,15 +336,28 @@ DRAW_IMAGE(berge, -INT(kameraX * 0.3), 0)
 | `HOP_THING_KIND$(hop, thing)` | der Name in der Datei |
 | `HOP_THING_X(hop, thing)` | Mitte des Dings |
 | `HOP_THING_Y(hop, thing)` | seine Unterkante |
-| `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (eine betretene Marke) oder `gone` (aufgesammelt) |
-| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width` und `height` |
+| `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (betreten, gedrückt, bröckelt), `open` oder `closed` (Tür), `gone` (weg); ein Gegner wie `HOP_STATE$`, dazu `fly` |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `health` und `speed` … eines Gegners |
+| `HOP_THING_SET(hop, thing, name, value)` | ändert einen eigenen Wert, `open` einer Tür oder `health`, `speed` … eines Gegners |
+| `HOP_THING_FACING(hop, thing)` | Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links |
+| `HOP_THING_ADD(hop, name, x, y)` | stellt ein Ding ins Level (Mitte der Unterkante) und liefert seine Nummer, -1 = kein Platz |
+| `HOP_THING_REMOVE(hop, thing)` | nimmt ein Ding weg, ohne Ereignis |
+| `HOP_THING_AT(hop, x, y, name = "")` | das Ding an dieser Stelle, -1 = keins |
+| `HOP_THING_PUSH(hop, thing, vx, vy)` | stößt einen Gegner oder lenkt einen Schuss um |
+| `HOP_THING_HURT(hop, thing, amount = 1)` | trifft einen Gegner; `FALSE`, solange er nach einem Treffer sicher ist |
+| `HOP_THING_SET_INPUT(hop, thing, x, y, jump = FALSE, run = FALSE, dash = FALSE)` | lenkt einen Gegner mit `free` |
+| `HOP_ATTACK(hop, reach, height = 0, amount = 1)` | ein Hieb nach vorn, so viele Pixel weit; liefert, wie viele Gegner und Blöcke er traf |
+| `HOP_SAVE$(hop)` | was geschafft ist, als Text |
+| `HOP_RESTORE(hop, state)` | liest einen Stand von `HOP_SAVE$` |
+
+Ein Ding behält seine Nummer. Nur was im Spiel dazukam (ein Schuss etwa), gibt
+sie zehn Sekunden nach seinem Ende frei.
 
 ## Grenzen
 
 Schrägen bis 45 Grad, keine drehenden Plattformen, keine Loopings (dafür
-gibt es `physics2d`). Ein Level hat höchstens 4 Millionen Kacheln. Gegner,
-Schalter und Türen kennt das Modul noch nicht; eine Tür ist heute
-`HOP_SET_TILE`, ein Treffer `HOP_HURT`.
+gibt es `physics2d`). Ein Level hat höchstens 4 Millionen Kacheln und 100 000
+Dinge. Gegner stehen einander nicht im Weg.
 
 ## Fehler
 

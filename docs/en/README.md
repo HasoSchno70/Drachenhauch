@@ -116,7 +116,7 @@ designed, recommended; none of it is decided.
 - **[Navigation in free worlds: the nav module](modul-nav.md)** — a navmesh from walls, tables and doors, the shortest path around corners, lines of sight, agents that avoid each other (a module of its own)
 - **[Light and shadow in 2D: the glow module](modul-glow.md)** — lamps, flashlights and walls that cast soft shadows, a light map for the scene, the brightness at any point for stealth games (a module of its own)
 - **[Items: the items module](modul-items.md)** — inventory with slots and weight, equipment, loot tables and recipes from a text file, the state as text (a module of its own)
-- **[Platform games: the hop module](modul-hop.md)** — slopes, one-way floors, moving platforms, ladders, water and a hero with a forgiving jump, levels from a text file or Tiled (a module of its own)
+- **[Platform games: the hop module](modul-hop.md)** — slopes, one-way floors, moving platforms, ladders, water, enemies, doors and a hero with a forgiving jump, levels from a text file or Tiled (a module of its own)
 - **[Game boards: the grid module](modul-grid.md)** — hex cells, squares and triangles: coordinates, pixels, line, ring, path finding with costs, movement range, field of view (a module of its own)
 - **[The tools around the language](werkzeuge.md)** — `dhrt --version`, `dhrt test` (run test programs), `dhrt fmt` (uniform formatting), `dhrt --check`, `dhrt doku referenz` (reference generated from the source)
 - **[IDE](ide.md)** — the development environment, written in Drachenhauch: tabs, project tree, debugger, profiler, project-wide search, refactorings

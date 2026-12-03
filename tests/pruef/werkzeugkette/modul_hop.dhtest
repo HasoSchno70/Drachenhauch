@@ -1,8 +1,9 @@
 ' Das Modul hop (rust/module/hop): Jump-and-Run-Spiele als eigenes Modul,
 ' gebaut mit cargo und geladen per IMPORT "hop". Level aus Textdatei, Tiled
 ' und Zeichenreihen, Kacheln, Figur, Ereignisse, Dinge, Fehler mit Datei und
-' Zeile, Englisch, das Beispiel examples/laternenwald. Die Bewegung selbst
-' pruefen die Rust-Tests in src/proben.rs (darunter zufaellige Level, in denen
+' Zeile, Gegner, Tueren, Spielstand, Englisch, das Beispiel
+' examples/laternenwald. Die Bewegung selbst pruefen die Rust-Tests in
+' src/proben.rs und src/kampf.rs (darunter zufaellige Level, in denen
 ' die Figur nie in einer Wand steckt, und eine Suche, die das Beispiel zu Ende
 ' spielt). Das Release baut das Modul fuer alle Systeme (release.yml, Job
 ' modul_hop).
@@ -145,6 +146,117 @@ fall goal-1@200,33
 FALSE TRUE ice 7 TRUE 35
 zwei 2 4 20.0
 
+=== gegner tueren und spielstand
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "hop"
+DIM q AS STRING = !"hero\n  health 5\nenemy igel\n  size 12 12\n  health 2\n  mut = 3\n  drops licht\nenemy wicht\n  free\n  speed 60\nitem licht\nshot funke\n  friendly\n  speed 240\ndoor tor\n  size 8 32\nmark fackel\n  checkpoint\nlevel a\n  i = igel\n  w = wicht\n  t = tor\n  F = fackel\n  map\n"
+q = q + !"    ................\n    @F.i....w...t...\n    ################\n"
+DIM h AS HOP = HOP_NEW(q)
+HOP_LEVEL_START(h, "a")
+SUB warten(bilder AS INTEGER)
+    DIM i AS INTEGER
+    FOR i = 1 TO bilder
+        HOP_STEP(h, 1 / 60)
+    NEXT
+END SUB
+FUNCTION alle() AS STRING
+    DIM aus AS STRING
+    DIM e AS STRING = HOP_NEXT$(h)
+    WHILE e <> ""
+        aus = aus + " " + e
+        e = HOP_NEXT$(h)
+    WEND
+    RETURN aus
+END FUNCTION
+SUB versuch(f AS FUNCREF)
+    TRY
+        PRINT "-> "; f()
+    CATCH e
+        PRINT e
+    END TRY
+END SUB
+DIM igel AS INTEGER = HOP_THINGS(h, "igel")[0]
+DIM wicht AS INTEGER = HOP_THINGS(h, "wicht")[0]
+DIM tor AS INTEGER = HOP_THINGS(h, "tor")[0]
+warten(5)
+alle()
+' lesen und aendern
+PRINT HOP_THING_STATE$(h, igel); " "; HOP_THING_FACING(h, igel); " "; HOP_THING_GET(h, igel, "health"); " "; HOP_THING_GET(h, igel, "speed"); " "; HOP_THING_GET(h, igel, "mut"); " "; HOP_THING_STATE$(h, tor); " "; HOP_THING_GET(h, tor, "open")
+HOP_THING_SET(h, igel, "Mut", 7)
+HOP_THING_SET(h, wicht, "speed", 120)
+PRINT HOP_THING_GET(h, igel, "mut"); " "; HOP_THING_GET(h, wicht, "speed"); " "; HOP_THING_GET(h, wicht, "health")
+' das Programm lenkt
+HOP_THING_SET_INPUT(h, wicht, 1, 0)
+warten(30)
+PRINT HOP_THING_X(h, wicht) > 160; " "; HOP_THING_FACING(h, wicht); " "; HOP_THING_STATE$(h, wicht)
+HOP_THING_SET_INPUT(h, wicht, 0, 0)
+HOP_THING_PUSH(h, wicht, -200, -100)
+warten(4)
+PRINT HOP_THING_STATE$(h, wicht); " "; HOP_THING_Y(h, wicht) < 32
+' Hieb, Schuss, Treffer
+PRINT HOP_ATTACK(h, 10); " "; HOP_ATTACK(h, 60); " "; HOP_ATTACK(h, 60); alle()
+warten(40)
+DIM f AS INTEGER = HOP_THING_ADD(h, "funke", 30, 28)
+PRINT HOP_THING_KIND$(h, f); " "; HOP_THING_FACING(h, f); " "; HOP_THING_AT(h, 30, 26, "FUNKE") = f; " "; HOP_THING_AT(h, 30, 26, "igel"); " "; HOP_THING_KIND$(h, HOP_THING_AT(h, 30, 26))
+warten(20)
+PRINT HOP_THING_STATE$(h, igel); " "; LEN(HOP_THINGS(h, "licht")); alle()
+PRINT HOP_THING_HURT(h, wicht, 9); " "; HOP_THING_HURT(h, wicht); alle()
+' eine Tuer auf, eine Kiste Gegner dazu, nicht in die Wand
+HOP_THING_SET(h, tor, "open", TRUE)
+warten(1)
+PRINT HOP_THING_STATE$(h, tor); alle(); " "; HOP_THING_ADD(h, "wicht", 100, 40); " "; HOP_THING_ADD(h, "wicht", 100, 30) > 0
+' Spielstand: an der Fackel, mit allem, was geschafft ist
+HOP_SET_COUNT(h, "licht", 3)
+HOP_SET_POS(h, 24, 32)
+warten(2)
+DIM stand AS STRING = HOP_SAVE$(h)
+HOP_FREE(h)
+h = HOP_NEW(q)
+HOP_RESTORE(h, stand)
+PRINT HOP_LEVEL$(h); " "; HOP_X(h); " "; HOP_HEALTH(h); " "; HOP_COUNT(h, "licht"); " "; HOP_THING_STATE$(h, igel); " "; HOP_THING_STATE$(h, tor); " "; LEN(HOP_THINGS(h, "wicht")); " "; LEN(HOP_THINGS(h, "licht")); " "; HOP_THING_GET(h, igel, "mut"); " "; HOP_SAVE$(h) = stand
+HOP_THING_REMOVE(h, tor)
+PRINT HOP_THING_STATE$(h, tor); alle()
+' Fehler
+versuch(FUNCTION() HOP_THING_SET(h, igel, "mutt", 1))
+versuch(FUNCTION() HOP_THING_SET(h, igel, "health", 0))
+versuch(FUNCTION() HOP_THING_SET_INPUT(h, igel, 1, 0))
+versuch(FUNCTION() HOP_THING_HURT(h, tor))
+versuch(FUNCTION() HOP_THING_PUSH(h, tor, 1, 1))
+versuch(FUNCTION() HOP_THING_ADD(h, "drache", 1, 1))
+versuch(FUNCTION() HOP_ATTACK(h, -1))
+versuch(FUNCTION() HOP_RESTORE(h, "{}"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+idle -1 2 40.0 3 closed FALSE
+7 120.0 1
+TRUE 1 run
+jump TRUE
+0 1 0 hit
+funke 1 TRUE -1 fackel
+gone 1 hit kill burst
+TRUE FALSE hit kill
+open door -1 TRUE
+a 24.0 5 3 gone open 1 1 7 TRUE
+gone
+HOP_THING_SET: igel hat keinen Wert mutt
+HOP_THING_SET: health muss 1 bis 1000000 sein, nicht 0
+HOP_THING_SET_INPUT: igel lenkt sich selbst (ohne free in der Datei)
+HOP_THING_HURT: tor ist kein Gegner (enemy)
+HOP_THING_PUSH: tor laesst sich nicht stossen
+HOP_THING_ADD: ein Ding drache gibt es nicht
+HOP_ATTACK: reach muss 0 bis 10000 sein, nicht -1
+HOP_RESTORE: das ist kein Stand von HOP_SAVE$
+
 === karten aus tiled und aus reihen
 IMPORT "helfer.dh"
 cargoBauen(HOP_QUELLE, "hop", CWD$())
@@ -285,8 +397,8 @@ CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 0
 HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, wall_slide, wall_jump, dash, dash_time, duck, climb, swim, belt, health, safe
 HOP_NEW: kurz:2: speed muss 0 bis 5000 sein, nicht -4
-HOP_NEW: kurz:2: item kennt 'bridge' nicht -- es gibt size, gives und name = wert
-HOP_NEW: kurz:2: 'licht' ist weder eine Kachelart noch ein item, mark oder platform
+HOP_NEW: kurz:2: item kennt 'bridge' nicht -- es gibt size, gives, name = ...
+HOP_NEW: kurz:2: 'licht' ist weder eine Kachelart noch ein Ding der Datei
 HOP_NEW: kurz:3: es fehlt der Start der Figur (@)
 HOP_NEW: kurz:3: das Zeichen '?' kennt das Level nicht
 HOP_LOAD: kann fehlt.hop nicht lese

@@ -4,6 +4,9 @@
 //! etwas Festem?) und `steg_auf` (liegt eine Flaeche zum Durchspringen genau
 //! unter diesen Fuessen?). Bewegt wird Pixel fuer Pixel, siehe figur.rs.
 
+use crate::figur::Figur;
+use crate::sprache::W;
+
 /// Innen rechnet alles mit 120 Schritten je Sekunde.
 pub const JE_SEKUNDE: f64 = 120.0;
 pub const DT: f64 = 1.0 / JE_SEKUNDE;
@@ -127,13 +130,27 @@ impl Fahrt {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Sorte { Gegenstand, Marke, Plattform }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Sorte {
+    #[default]
+    Gegenstand,
+    Marke,
+    Plattform,
+    Gegner,
+    Schuss,
+    Tuer,
+    Block,
+}
+
+impl Sorte {
+    /// Steht man darauf und stoesst man daran?
+    pub fn fest(self) -> bool { matches!(self, Sorte::Plattform | Sorte::Tuer | Sorte::Block) }
+}
 
 /// Ein Ding im Level.
 #[derive(Clone, Debug)]
 pub struct Ding {
-    /// Welches `item`/`mark`/`platform` der Datei.
+    /// Welcher Kopf der Datei (`item`, `enemy` ...).
     pub bau: usize,
     pub sorte: Sorte,
     pub x: i32,
@@ -143,22 +160,41 @@ pub struct Ding {
     /// Wo es im Level steht (eine Plattform faehrt von hier aus).
     pub x0: i32,
     pub y0: i32,
-    /// Vorige Lage, zum Zeichnen dazwischen.
-    pub alt: (i32, i32),
+    /// Vorige und jetzige Lage zum Zeichnen (Mitte der Unterkante).
+    pub alt: (f64, f64),
+    pub neu: (f64, f64),
     pub da: bool,
-    /// Eine Marke: schon betreten.
+    /// Eine Marke: schon betreten. Ein Block: er broeckelt. Ein Gegner: im Sprung.
     pub an: bool,
-    /// Eine Marke: die Figur steht gerade darin.
+    /// Die Figur beruehrt es gerade.
     pub drin: bool,
-    /// Eine Plattform zum Durchspringen.
+    /// Zum Durchspringen.
     pub steg: bool,
     pub fahrt: Option<Fahrt>,
+    /// Eine Tuer: ist sie offen, und soll sie es sein?
+    pub offen: bool,
+    pub soll: bool,
+    /// Ein Gegner bewegt sich mit dem Koerper der Figur.
+    pub leib: Option<Box<Figur>>,
+    /// Ein Schuss: Geschwindigkeit und der Rest unter einem Pixel.
+    pub v: (f64, f64),
+    pub r: (f64, f64),
+    /// Schritte: Sprung, Broeckeln oder Alter; und bis zum naechsten Schuss.
+    pub uhr: u32,
+    pub lade: u32,
+    /// Im Spiel dazugekommen, und seit wann es weg ist.
+    pub frisch: bool,
+    pub weg: u64,
+    /// Mit HOP_THING_SET geaenderte eigene Werte.
+    pub werte: Vec<(String, W)>,
 }
 
 impl Ding {
     pub fn trifft(&self, x: i32, y: i32, w: i32, h: i32) -> bool {
         x < self.x + self.w && self.x < x + w && y < self.y + self.h && self.y < y + h
     }
+
+    fn im_weg(&self) -> bool { self.da && !self.offen }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -169,8 +205,9 @@ pub struct Welt {
     pub t: i32,
     pub kacheln: Vec<Kachel>,
     pub dinge: Vec<Ding>,
-    /// Nummern der Plattformen unter `dinge` (die Bewegung fragt nur sie).
+    /// Nummern der festen Dinge (die Bewegung fragt nur sie) und der Gegner.
     pub platten: Vec<usize>,
+    pub wesen: Vec<usize>,
     /// Diese Plattform zaehlt gerade nicht (sie schiebt).
     pub ohne: Option<usize>,
     /// Schritte seit dem Start des Levels.
@@ -209,7 +246,7 @@ impl Welt {
         self.kacheln_fest(x, y, w, h)
             || self.platten.iter().any(|&i| {
                 let d = &self.dinge[i];
-                !d.steg && Some(i) != self.ohne && d.trifft(x, y, w, h)
+                !d.steg && d.im_weg() && Some(i) != self.ohne && d.trifft(x, y, w, h)
             })
     }
 
@@ -233,7 +270,7 @@ impl Welt {
         }
         self.platten.iter().any(|&i| {
             let d = &self.dinge[i];
-            d.steg && Some(i) != self.ohne && d.y == fuss && x < d.x + d.w && d.x < x + w
+            d.steg && d.im_weg() && Some(i) != self.ohne && d.y == fuss && x < d.x + d.w && d.x < x + w
         })
     }
 
@@ -241,7 +278,7 @@ impl Welt {
     pub fn platte_unter(&self, x: i32, w: i32, fuss: i32) -> Option<usize> {
         self.platten.iter().copied().find(|&i| {
             let d = &self.dinge[i];
-            d.y == fuss && x < d.x + d.w && d.x < x + w
+            d.im_weg() && d.y == fuss && x < d.x + d.w && d.x < x + w
         })
     }
 
@@ -264,8 +301,13 @@ impl Welt {
                 let s = f.stand(self.zeit).0;
                 (d.x0 + (f.dx * s).round() as i32, d.y0 + (f.dy * s).round() as i32)
             }
-            None => (d.x, d.y),
+            None => (d.x0, d.y0),
         }
+    }
+
+    /// Liegt unter dieser Spalte Boden, hoechstens `bis` Pixel tiefer?
+    pub fn grund(&self, x: i32, fuss: i32, bis: i32) -> bool {
+        self.fest(x, fuss, 1, bis + 1) || (0..=bis).any(|n| self.steg_auf(x, 1, fuss + n))
     }
 
     /// Beruehrt das Rechteck eine Kachel dieser Art? `oben` laesst so viele

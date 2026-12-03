@@ -121,8 +121,8 @@
     {
       "name": "hop",
       "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-hop.zip",
-      "beschreibung": "Jump-and-Run-Spiele: Schrägen, Durchspringen, fahrende Plattformen, Leitern, Wasser und eine Figur mit verzeihendem Sprung, Level aus einer Textdatei oder Tiled (eigenes Modul in Rust)",
-      "description": "platform games: slopes, one-way floors, moving platforms, ladders, water and a hero with a forgiving jump, levels from a text file or Tiled (a module of its own in Rust)",
+      "beschreibung": "Jump-and-Run-Spiele: Schrägen, Durchspringen, fahrende Plattformen, Leitern, Wasser, Gegner, Türen und eine Figur mit verzeihendem Sprung, Level aus einer Textdatei oder Tiled (eigenes Modul in Rust)",
+      "description": "platform games: slopes, one-way floors, moving platforms, ladders, water, enemies, doors and a hero with a forgiving jump, levels from a text file or Tiled (a module of its own in Rust)",
       "stichworte": ["hop", "jump", "jump and run", "jump'n'run", "platformer", "plattformer", "springen", "laufen", "run", "plattform", "platform", "schräge", "slope", "leiter", "ladder", "level", "tiled", "spiel", "game", "modul", "module"],
       "dhrt": ">= 2026.56"
     }

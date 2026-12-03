@@ -80,7 +80,7 @@ WEND
 `HOP_X` and `HOP_Y` name the **middle of the feet**. That way an image of any
 size fits without knowing the hit box.
 
-A complete game with two levels, parallax and sound is
+A complete game with three levels, enemies, parallax and sound is
 [`examples/laternenwald`](../../examples/laternenwald/LIESMICH.md).
 
 ## The file
@@ -94,14 +94,18 @@ are pixels, speeds pixels per second, times milliseconds.
 | `tile 16` | side of a tile, even, 4 to 256 | none |
 | `hero` | the hero | see below |
 | `item name` | something to collect | `size w h`, `gives count [amount]` |
-| `mark name` | a spot that reports when the hero enters it | `size w h`, `checkpoint` |
+| `mark name` | a spot that reports when the hero enters it | `size w h`, `checkpoint`, `bounce px`, `wind x y`, `opens door`, `toggles door`, `holds door` |
 | `platform name` | a platform | `size w h`, `move x y`, `time ms`, `wait ms`, `bridge` |
+| `enemy name` | an enemy | see below |
+| `shot name` | a shot | `size w h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
+| `door name` | a door | `size w h`, `key count [amount]`, `open` |
+| `block name` | a block that can break | `size w h`, `head`, `hit`, `step ms`, `bridge`, `drops name`, `back ms` |
 | `level name "Title"` | a level | `character = name`, `map` |
 
 A platform moves by `move` and back in the same time, and waits for `wait` at
-both ends. With `bridge` one can jump through it from below. Items, marks and
-platforms also carry values of their own (`farbe = "gelb"`), which
-`HOP_THING_GET` reads.
+both ends. With `bridge` one can jump through it from below. Every thing also
+carries values of its own (`farbe = "gelb"`), which `HOP_THING_GET` reads and
+`HOP_THING_SET` changes.
 
 ### The hero
 
@@ -127,6 +131,75 @@ Everything has a default; a hero without any lines runs and jumps at once.
 You write the **jump height** and not force and gravity: whether the hero
 gets over three tiles is in the file. `HOP_SET` changes a value during the
 game, such as `air_jumps` after a find.
+
+### Enemies
+
+An enemy has the same body as the hero: it walks up slopes, rides on platforms
+and knows all the hero's values (`speed`, `jump_height`, `health` …), with
+defaults of its own (40, 32, 1). These lines say what it wants, in any
+combination:
+
+| Line | What it does |
+|---|---|
+| `walk` | walks and turns around at walls |
+| `edge` | also turns around at edges |
+| `hop ms` | jumps this often; without `walk` it only moves on while jumping |
+| `chase px` | walks towards the hero when it is this close |
+| `fly` | flies, with `move x y`, `time ms`, `wait ms` to and fro like a platform |
+| `wave px [ms]` | floats up and down while doing so |
+| `shoot shot ms` | shoots this often when the hero is at most 20 tiles away |
+| `stomp n` | a jump on its head costs it this much health (1); with 0 it hurts the hero |
+| `damage n` | a touch costs the hero this much (1); with 0 it only reports `enter` |
+| `drops name`, `back ms` | drops something; comes back after this time |
+| `free` | the program steers it |
+
+```text
+enemy frosch
+  size 14 12
+  speed 70
+  hop 900
+  edge
+
+shot dorn
+  aim
+
+enemy distel
+  shoot dorn 1700
+  stomp 0
+```
+
+`HOP_THING_SET_INPUT` steers an enemy with `free`, like `HOP_SET_INPUT` the
+hero. That makes a boss, if you like with the module
+[`behavior`](modul-behavior.md):
+
+```basic
+DIM boss AS INTEGER = HOP_THINGS(h, "boss")[0]
+' It comes closer and jumps while the hero is in the air.
+HOP_THING_SET_INPUT(h, boss, SGN(HOP_X(h) - HOP_THING_X(h, boss)), 0, NOT HOP_ON_GROUND(h))
+```
+
+### Doors, switches, blocks
+
+A mark opens a door when it is entered (`opens`), switches it every time
+(`toggles`) or keeps it open while somebody stands on it (`holds`, an enemy
+too). A door with `key` takes the key when it is touched. No door closes on
+somebody.
+
+```text
+item schluessel
+  gives schluessel
+door tor
+  size 8 32
+  key schluessel
+mark hebel
+  opens gitter
+door gitter
+```
+
+A block breaks when the hero jumps against it from below (`head`), when a blow
+or a shot of its own hits it (`hit`), or some time after the hero stepped on
+it (`step`). A mark with `bounce 100` throws the hero 100 pixels up, one with
+`wind 0 -120` carries it upwards.
 
 ### The map
 
@@ -173,16 +246,40 @@ press itself.
 | `jump`, `land`, `dash`, `splash` | jumped, landed, dashed, into the water |
 | `item` | something was collected (`gives` has already counted) |
 | `enter`, `checkpoint` | a mark was entered; the first time it is also saved |
+| `spring`, `switch`, `door`, `locked` | spring, switch, a door opened or closed, the key is missing |
+| `stomp`, `hit`, `kill` | jumped on an enemy, hit it, it is defeated |
+| `break`, `burst` | a block broke, a shot struck something |
 | `hurt`, `crush`, `dead` | hit, crushed by a platform, dead |
 | `goal` | at the goal |
 
 `HOP_EVENT_THING` names the thing, `HOP_EVENT_X` and `HOP_EVENT_Y` the place.
-A spring is a mark and one line in the program:
+The program decides what comes of it:
 
 ```basic
-IF e = "enter" THEN
-    IF HOP_THING_KIND$(h, HOP_EVENT_THING(h)) = "pilz" THEN HOP_PUSH(h, HOP_VX(h), -440)
+IF e = "item" THEN
+    IF HOP_THING_KIND$(h, HOP_EVENT_THING(h)) = "feder" THEN HOP_SET(h, "air_jumps", 1)
 END IF
+```
+
+A blow or a shot by the hero:
+
+```basic
+IF KEY_HIT(KEY_X) THEN HOP_ATTACK(h, 20)
+IF KEY_HIT(KEY_C) THEN HOP_THING_ADD(h, "funke", HOP_X(h), HOP_Y(h) - 10)
+```
+
+`funke` is a `shot` with `friendly`: it hits enemies instead of the hero.
+
+## Saved games
+
+`HOP_SAVE$` returns a text: the level, the last checkpoint, counts, the hero's
+values and what has been achieved in the level. `HOP_RESTORE` starts there
+again, with full health. A state survives changes to the map.
+
+```basic
+IF e = "checkpoint" THEN FILE_WRITE("wald.stand", HOP_SAVE$(h))
+' and at the start
+IF FILE_EXISTS("wald.stand") THEN HOP_RESTORE(h, FILE_READ$("wald.stand"))
 ```
 
 `HOP_STATE$` says what the hero is doing. The words fit as names for
@@ -211,7 +308,7 @@ DRAW_IMAGE(berge, -INT(kameraX * 0.3), 0)
 | `HOP_LEVEL_HEIGHT(hop)` | height of the level in pixels |
 | `HOP_TILE_SIZE(hop)` | side of a tile |
 | `HOP_TILE$(hop, column, row)` | kind of a tile (`solid`, `slope_up` …), `""` outside |
-| `HOP_SET_TILE(hop, column, row, kind, image = -1)` | sets a tile; `FALSE` if the hero is in the way there |
+| `HOP_SET_TILE(hop, column, row, kind, image = -1)` | sets a tile; `FALSE` if somebody is in the way there |
 | `HOP_TILES(hop, column, row, columns, rows)` | the image numbers of a section, row by row: character of the map or GID from Tiled, 0 = empty |
 | `HOP_SET_INPUT(hop, x, y, jump, run = FALSE, dash = FALSE)` | what the player holds: direction -1 to 1, jump, run, dash |
 | `HOP_STEP(hop, dt)` | moves on by the seconds that passed |
@@ -228,7 +325,7 @@ DRAW_IMAGE(berge, -INT(kameraX * 0.3), 0)
 | `HOP_GET(hop, name)` | a value of the hero, also `width` and `height`, how big it is right now |
 | `HOP_HURT(hop, amount = 1)` | hurts the hero; `FALSE` while it is safe after a hit |
 | `HOP_HEALTH(hop)` | the hero's health, 0 = dead |
-| `HOP_RESPAWN(hop)` | puts the hero with full health at the start or the last checkpoint |
+| `HOP_RESPAWN(hop)` | puts the hero with full health at the start or the last checkpoint, living enemies to their places |
 | `HOP_COUNT(hop, name)` | how much has been collected |
 | `HOP_SET_COUNT(hop, name, value)` | sets a count |
 | `HOP_NEXT$(hop)` | the next event, `""` = none left |
@@ -239,15 +336,28 @@ DRAW_IMAGE(berge, -INT(kameraX * 0.3), 0)
 | `HOP_THING_KIND$(hop, thing)` | the name in the file |
 | `HOP_THING_X(hop, thing)` | middle of the thing |
 | `HOP_THING_Y(hop, thing)` | its lower edge |
-| `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (a mark that was entered) or `gone` (collected) |
-| `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width` and `height` |
+| `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (entered, pressed, crumbling), `open` or `closed` (door), `gone`; an enemy like `HOP_STATE$`, also `fly` |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `health` and `speed` … of an enemy |
+| `HOP_THING_SET(hop, thing, name, value)` | changes an own value, `open` of a door or `health`, `speed` … of an enemy |
+| `HOP_THING_FACING(hop, thing)` | facing of an enemy or shot, 1 = right, -1 = left |
+| `HOP_THING_ADD(hop, name, x, y)` | puts a thing into the level (middle of the lower edge) and returns its number, -1 = no room |
+| `HOP_THING_REMOVE(hop, thing)` | takes a thing away, without an event |
+| `HOP_THING_AT(hop, x, y, name = "")` | the thing at this place, -1 = none |
+| `HOP_THING_PUSH(hop, thing, vx, vy)` | pushes an enemy or redirects a shot |
+| `HOP_THING_HURT(hop, thing, amount = 1)` | hits an enemy; `FALSE` while it is safe after a hit |
+| `HOP_THING_SET_INPUT(hop, thing, x, y, jump = FALSE, run = FALSE, dash = FALSE)` | steers an enemy with `free` |
+| `HOP_ATTACK(hop, reach, height = 0, amount = 1)` | a blow to the front, this many pixels far; returns how many enemies and blocks it hit |
+| `HOP_SAVE$(hop)` | what has been achieved, as a text |
+| `HOP_RESTORE(hop, state)` | reads a state from `HOP_SAVE$` |
+
+A thing keeps its number. Only what was added during the game (such as a shot)
+releases it ten seconds after its end.
 
 ## Limits
 
 Slopes up to 45 degrees, no rotating platforms, no loops (that is what
-`physics2d` is for). A level has at most 4 million tiles. The module does not
-know enemies, switches and doors yet; today a door is `HOP_SET_TILE`, a hit
-`HOP_HURT`.
+`physics2d` is for). A level has at most 4 million tiles and 100,000 things.
+Enemies do not get in each other's way.
 
 ## Errors
 
