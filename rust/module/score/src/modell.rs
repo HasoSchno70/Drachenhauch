@@ -1972,6 +1972,47 @@ impl Stueck {
         if oben > t.midi() { oben.min(127) } else { (t.midi() + 1).min(127) }
     }
 
+    // ------------------------------------------------------------ Transponieren
+
+    /// Alles um `n` Halbtöne höher: Töne, Tonarten und Akkordsymbole. Ein
+    /// Intervall behält seine Schreibweise (in Quinten gerechnet: um `f`
+    /// Quinten weiter wird aus c in C-Dur die Stufe 1 der neuen Tonart).
+    pub fn transponieren(&mut self, n: i64) -> Ergebnis<()> {
+        if !(-127..=127).contains(&n) { return Err(format!("{} Halbtoene -- erwartet -127 bis 127", n)); }
+        let n = n as i32;
+        let toene = self.stimmen.iter().flatten().flat_map(|e| e.koepfe.iter().chain(e.vorschlaege.iter().flat_map(|v| v.koepfe.iter())));
+        if let Some(k) = toene.map(|k| k.ton.midi() + n).find(|m| !(0..=127).contains(m)) {
+            return Err(format!("ein Ton laege bei {} -- erwartet 0 bis 127", k));
+        }
+        // Je Tonart die Quinten, mit denen die neue die wenigsten Vorzeichen hat.
+        let quinten = |tonart: i32| -> i32 {
+            let f = (7 * n).rem_euclid(12);
+            [f - 12, f].into_iter().min_by_key(|f| ((tonart + f).abs(), (tonart + f).signum() != tonart.signum())).unwrap()
+        };
+        let alt = self.clone();
+        for s in self.stimmen.iter_mut() {
+            let mut pos = 0;
+            for e in s.iter_mut() {
+                let tonart = alt.tonart_an(pos);
+                let f = quinten(tonart);
+                for k in e.koepfe.iter_mut().chain(e.vorschlaege.iter_mut().flat_map(|v| v.koepfe.iter_mut())) {
+                    k.ton = versetzt(&k.ton, n, f).unwrap_or_else(|| alt.schreibweise_in(k.ton.midi() + n, tonart + f));
+                }
+                for v in e.vorschlaege.iter_mut() { v.koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter)); }
+                e.koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
+                pos += e.dauer;
+            }
+        }
+        for (&(_, pos), a) in self.anweisungen.iter_mut() {
+            if let Some(t) = &mut a.akkord { *t = akkord_versetzt(t, n, quinten(alt.tonart_an(pos))); }
+        }
+        self.tonart += quinten(self.tonart);
+        for g in self.grenzen.values_mut() {
+            if let Some(t) = &mut g.tonart { *t += quinten(*t); }
+        }
+        Ok(())
+    }
+
     // ------------------------------------------------------------ Editoren
 
     /// Ein Element nach seiner Nummer (über alle Stimmen gezählt, Stimme
@@ -2006,6 +2047,36 @@ impl Stueck {
 
     /// Die Nummer des ersten Elements einer Stimme.
     pub fn erste_nr(&self, v: usize) -> usize { self.stimmen[..v].iter().map(|s| s.len()).sum() }
+}
+
+/// Ein Ton um `n` Halbtöne und `f` Quinten versetzt; `None`, wenn er mehr als
+/// zwei Vorzeichen bräuchte.
+fn versetzt(t: &Ton, n: i32, f: i32) -> Option<Ton> {
+    let stufe = (t.stufe + 4 * f).rem_euclid(7);
+    let ziel = t.midi() + n;
+    // die Oktave, in der die Stufe dem Ziel am nächsten liegt
+    let oktave = (ziel - STAMM[stufe as usize] + 6).div_euclid(12) - 1;
+    let alter = ziel - (oktave + 1) * 12 - STAMM[stufe as usize];
+    ((-2..=2).contains(&alter)).then_some(Ton { stufe, alter, oktave, aufloesung: t.aufloesung && alter == 0 })
+}
+
+/// Ein Akkordsymbol versetzt: Grundton und Basston (`Am7/G`).
+fn akkord_versetzt(text: &str, n: i32, f: i32) -> String {
+    let teil = |t: &str| -> String {
+        let mut z = t.chars();
+        let Some(stufe) = z.next().and_then(|c| "CDEFGAB".find(if c == 'H' { 'B' } else { c })) else { return t.to_string() };
+        let rest: String = z.collect();
+        let b = rest.chars().take_while(|&c| c == '#' || c == 'b').collect::<String>();
+        let alter = b.chars().map(|c| if c == '#' { 1 } else { -1 }).sum();
+        let alt = Ton { stufe: stufe as i32, alter, oktave: 5, aufloesung: false };
+        let Some(neu) = versetzt(&alt, n, f) else { return t.to_string() };
+        let vz = if neu.alter > 0 { "#" } else { "b" }.repeat(neu.alter.unsigned_abs() as usize);
+        format!("{}{}{}", NAMEN[neu.stufe as usize].to_ascii_uppercase(), vz, &rest[b.len()..])
+    };
+    match text.split_once('/') {
+        Some((a, b)) if b.starts_with(|c: char| ('A'..='H').contains(&c)) => format!("{}/{}", teil(a), teil(b)),
+        _ => teil(text),
+    }
 }
 
 /// Wann die Vorschläge eines Elements erklingen: (Zeit, die sie der Note
@@ -2760,5 +2831,33 @@ mod tests {
         // Dasselbe Tempo noch einmal ist kein Wechsel; aus jedem System gilt es fuer alle.
         assert!(stueck("tempo=90 c4/1 | tempo=90 c/1").anweisungen.is_empty());
         assert_eq!(stueck("c4/1 | c/1 | staff=2 c/1 | tempo=90 c/1").tempo_an(4 * PPQ), 90.0);
+    }
+
+    #[test]
+    fn transponieren() {
+        let t = |text: &str, n: i64| { let mut s = stueck(text); s.transponieren(n).unwrap(); s.text() };
+        // C-Dur nach D-Dur: f wird g, der Leitton h wird cis, gis wird ais
+        assert_eq!(t("c4/4 f b g# | \"Am7/G\" {grace b3/8 } <c4 e g>/1", 2),
+            stueck("key=D d4/4 g c#5 a#4 | \"Bm7/A\" {grace c#4/8 } <d4 f# a>/1").text());
+        // nach unten, in eine B-Tonart; die Quinte bleibt eine Quinte
+        assert_eq!(t("\"F#dim\" c4/2 g \"N.C.\"", -2), stueck("key=Bb \"Edim\" bb3/2 f4 \"N.C.\"").text());
+        // Es-Dur um einen Halbton hoeher ist E-Dur, nicht Fes-Dur
+        assert_eq!(t("key=Eb eb4/4 g bb d5", 1), stueck("key=E e4/4 g# b d#5").text());
+        // ein Wechsel fuer sich: As nach A, dahinter Des nach D
+        assert_eq!(t("key=Ab ab4/1 | key=Db f4/1 |", 1), stueck("key=A a4/1 | key=D f#4/1 |").text());
+        // Oktaven, und zurueck
+        assert_eq!(t("key=F#m f#4/4 cn d e#", 12), stueck("key=F#m f#5/4 cn5 d e#").text());
+        for n in -11..=11 {
+            let mut s = stueck("key=G g4/4 c#5 bb4 f# | eb5/2 b4 |");
+            let m: Vec<i32> = s.stimmen[0].iter().map(|e| e.koepfe[0].ton.midi()).collect();
+            s.transponieren(n).unwrap();
+            assert_eq!(s.stimmen[0].iter().map(|e| e.koepfe[0].ton.midi() - n as i32).collect::<Vec<_>>(), m, "{}", n);
+            assert!((-6..=6).contains(&s.tonart), "{} {}", n, s.tonart);
+            s.transponieren(-n).unwrap();
+            assert_eq!(s.text(), stueck("key=G g4/4 c#5 bb4 f# | eb5/2 b4 |").text(), "{}", n);
+        }
+        let mut s = stueck("c1/4 c8");
+        assert!(s.transponieren(60).unwrap_err().contains("bei 168"));
+        assert_eq!(s.text(), stueck("c1/4 c8").text());
     }
 }

@@ -423,6 +423,14 @@ fn beats(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn transpose(r: &mut Ruf) -> Result<(), Fehler> {
+    let n = r.ganz(1)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    p.stueck.transponieren(n).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
 fn tempo(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
     r.gib_zahl(p.stueck.tempo);
@@ -569,6 +577,7 @@ modul!("score",
         befehl!("SCORE_COUNT", "SCORE_COUNT(score: SCORE) AS INTEGER", count),
         befehl!("SCORE_MEASURES", "SCORE_MEASURES(score: SCORE) AS INTEGER", measures),
         befehl!("SCORE_BEATS", "SCORE_BEATS(score: SCORE) AS FLOAT", beats),
+        befehl!("SCORE_TRANSPOSE", "SCORE_TRANSPOSE(score: SCORE, semitones: INTEGER)", transpose),
         befehl!("SCORE_TEMPO", "SCORE_TEMPO(score: SCORE) AS FLOAT", tempo),
         befehl!("SCORE_TEMPOS", "SCORE_TEMPOS(score: SCORE) AS ARRAY OF FLOAT", tempos),
         befehl!("SCORE_SECONDS", "SCORE_SECONDS(score: SCORE, beat: FLOAT) AS FLOAT", seconds),
@@ -622,6 +631,7 @@ doku!(
         ("SCORE_COUNT", "Zahl der Noten, Akkorde und Pausen", "number of notes, chords and rests"),
         ("SCORE_MEASURES", "Zahl der Takte", "number of measures"),
         ("SCORE_BEATS", "Laenge in Vierteln", "length in quarter beats"),
+        ("SCORE_TRANSPOSE", "alles um so viele Halbtoene hoeher (oder tiefer): Toene, Tonarten und Akkordsymbole", "everything up (or down) by so many semitones: pitches, keys and chord symbols"),
         ("SCORE_TEMPO", "Tempo am Anfang, in Vierteln je Minute", "tempo at the start, in quarter beats per minute"),
         ("SCORE_TEMPOS", "alle Tempi, je 2 Zahlen: ab welchem gespielten Schlag, Viertel je Minute", "all tempos, 2 numbers each: from which played beat, quarter beats per minute"),
         ("SCORE_SECONDS", "wann ein gespielter Schlag erklingt, in Sekunden ab dem Anfang (mit den Tempowechseln)", "when a played beat sounds, in seconds from the start (with the tempo changes)"),
@@ -665,6 +675,8 @@ doku!(
         ("'{}': an einer Pause steht nur eine Fermate (-fermata)", "'{}': a rest takes only a fermata (-fermata)"),
         ("'{}': {} Finger fuer {} Toene", "'{}': {} fingers for {} pitches"),
         ("'{}' -- erwartet ein Akkordsymbol, etwa \"Am7\"", "'{}' -- expected a chord symbol, like \"Am7\""),
+        ("ein Ton laege bei {} -- erwartet 0 bis 127", "a pitch would be at {} -- expected 0 to 127"),
+        ("{} Halbtoene -- erwartet -127 bis 127", "{} semitones -- expected -127 to 127"),
         ("partial={} -- erwartet die Laenge des Auftakts, etwa partial=1/4", "partial={} -- expected the length of the pickup, like partial=1/4"),
         ("partial={} -- der Takt dauert nur {} Viertel", "partial={} -- the measure lasts only {} quarter beats"),
         ("partial= an Schlag {}: eine andere Stimme reicht schon weiter -- es steht in der Stimme, die zuerst kommt", "partial= at beat {}: another voice already reaches further -- it belongs in the voice that comes first"),
