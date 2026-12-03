@@ -17,7 +17,9 @@
 
 mod aus_midi;
 mod generalbass;
+mod taktart;
 mod glyphen;
+mod griffbild;
 mod modell;
 mod musicxml;
 mod partitur;

@@ -29,6 +29,19 @@ impl Stueck {
         }).collect()
     }
 
+    /// Was eine eckige Klammer zusammenhält: je Klammer die Instrumente.
+    pub fn verbunde(&self) -> Vec<std::ops::Range<usize>> {
+        let alle = self.instrumente();
+        let mut aus: Vec<std::ops::Range<usize>> = Vec::new();
+        for (i, ins) in alle.iter().enumerate() {
+            let Some(&n) = self.verbund.get(&ins.systeme.start) else { continue };
+            let bis = (i + n).min(alle.len());
+            // (die nächste beginnt, wo die davor zu Ende ist)
+            if bis > i + 1 && aus.last().is_none_or(|v| v.end <= i) { aus.push(i..bis); }
+        }
+        aus
+    }
+
     /// Ein Instrument als eigenes Stück: seine Systeme, dazu Takte, Tempo
     /// und Angaben des ganzen. Schweigt es am Schluss, stehen dort Pausen.
     pub fn auszug(&self, i: usize) -> Ergebnis<Stueck> {
@@ -37,6 +50,8 @@ impl Stueck {
         let r = ins.systeme.clone();
         let mut st = Stueck::neu();
         (st.zaehler, st.nenner, st.tonart, st.tempo, st.taktzahlen) = (self.zaehler, self.nenner, self.tonart_in(r.start, -1), self.tempo, self.taktzahlen);
+        st.taktbild = self.taktbild.clone();
+        (st.griffbilder, st.griffe_hand) = (self.griffbilder, self.griffe_hand.clone());
         (st.mehrtaktpausen, st.geschrieben) = (self.mehrtaktpausen, self.geschrieben);
         if self.versatz_von(ins) != 0 { st.versatz.insert(0, self.versatz_von(ins)); }
         for (&s, t) in self.stimmungen.range(r.clone()) { st.stimmungen.insert(s - r.start, t.clone()); }
@@ -128,6 +143,9 @@ impl Stueck {
         }
         self.gruppen += b.gruppen;
         for (s, n) in b.versatz { self.versatz.insert(s + s0, n); }
+        self.griffbilder |= b.griffbilder;
+        for (a, g) in b.griffe_hand { self.griffe_hand.entry(a).or_insert(g); }
+        for (s, n) in b.verbund { self.verbund.insert(s + s0, n); }
         for (s, t) in b.stimmungen { self.stimmungen.insert(s + s0, t); }
         for (p, g) in b.grenzen { self.grenzen.entry(p).or_insert(g); }
         self.namen.insert(s0, name);
@@ -253,6 +271,67 @@ mod tests {
         assert!(senkrecht.iter().any(|h| (*h - 4.0).abs() < 1e-9));
         assert!(senkrecht.iter().any(|h| *h > 10.0 && *h < ganz - 8.0));
         assert!(!senkrecht.iter().any(|h| (*h - ganz).abs() < 1e-9));
+    }
+
+    const VIER: &str = "hide=on tempo=100 part=\"Sopran\" c5/1 | R | break R mark=\"B\" | R | break c5/1 |
+        staff=2 part=\"Violine\" group=3 c5/1 | R | c5/1 | tempo=80 c5/1 | R |
+        staff=3 part=\"Cello\" clef=bass c3/1 | R | c3/1 | c3/1 | R |
+        staff=4 part=\"Bass\" clef=bass c3/1 | R | R | R | R |";
+
+    /// Je Zeile die Höhen der Systeme (ihre oberste Linie).
+    fn linien(z: &satz::Satz) -> Vec<f64> {
+        let mut y: Vec<f64> = z.linien.iter().filter(|l| l[1] == l[3] && l[2] - l[0] > 6.0).map(|l| l[1]).collect();
+        y.sort_by(f64::total_cmp);
+        y.dedup();
+        y.chunks(5).map(|c| c[0]).collect()
+    }
+
+    #[test]
+    fn eckige_klammern() {
+        let s = neu(VIER);
+        assert_eq!(s.verbunde(), vec![1..4]);
+        // weiter als das Stück reicht keine, und keine in einer anderen
+        assert_eq!(neu("part=\"A\" group=9 c staff=2 part=\"B\" group=2 c staff=3 part=\"C\" c").verbunde(), vec![0..3]);
+        assert_eq!(neu("part=\"A\" group=2 c").verbunde(), vec![]);
+        assert!(!neu(&VIER.replace("group=3", "group=3 group=1")).text().contains("group="));
+        assert_eq!(neu(&s.text()).text(), s.text());
+        let m = musicxml::alle_lesen(&musicxml::schreiben(&s)).unwrap();
+        assert_eq!(m.verbunde(), vec![1..4]);
+        assert!(Stueck::neu().lesen("group=0").unwrap_err().contains("wie viele Instrumente"));
+        // verschachtelt gilt die aeussere
+        let x = musicxml::schreiben(&s).replace("<score-part id=\"P3\">",
+            "<part-group type=\"start\" number=\"2\"><group-symbol>brace</group-symbol></part-group><score-part id=\"P3\">")
+            .replace("<part-group type=\"stop\" number=\"1\"/>", "<part-group type=\"stop\" number=\"2\"/><part-group type=\"stop\" number=\"1\"/>");
+        assert_eq!(musicxml::alle_lesen(&x).unwrap().verbunde(), vec![1..4]);
+        // die Taktstriche gehen durch die Klammer, nicht durch Liedtext
+        let striche = |t: &str| {
+            let z = satz::setzen(&neu(t), 80.0);
+            let mut h: Vec<f64> = z.linien.iter().filter(|l| l[0] == l[2] && l[0] > 79.0 && l[1] < 30.0).map(|l| l[3] - l[1]).collect();
+            h.sort_by(f64::total_cmp);
+            h
+        };
+        let h = striche(VIER);
+        assert!(h.len() == 2 && h[0] < 4.1 && h[1] > 19.0, "{:?}", h);
+        let h = striche(&VIER.replace("group=3", "group=3 lyrics=\"la\""));
+        assert!(h.len() == 3 && h[1] < 4.1 && h[2] > 10.0, "{:?}", h);
+    }
+
+    #[test]
+    fn leere_systeme_fehlen() {
+        let z = satz::setzen(&neu(VIER), 80.0);
+        assert_eq!(linien(&z).len(), 4 + 2 + 1);
+        assert_eq!(linien(&satz::setzen(&neu(&VIER.replace("hide=on", "")), 80.0)).len(), 12);
+        // Text haelt ein System, Tempo und Uebungszeichen stehen ueber dem obersten
+        let text = VIER.replace("staff=4 part=\"Bass\" clef=bass c3/1 | R | R", "staff=4 part=\"Bass\" clef=bass c3/1 | R | above=\"solo\" R");
+        assert_eq!(linien(&satz::setzen(&neu(&text), 80.0)).len(), 8);
+        let y = |w: &str| z.glyphen.iter().find(|g| g[4] >= 2.0 && z.woerter[g[0] as usize] == w).map(|g| g[2]).unwrap();
+        let zweite = linien(&z)[4];
+        for w in ["= 80", "B"] { assert!((zweite - 8.0..zweite).contains(&y(w)), "{} {} {}", w, y(w), zweite); }
+        // die erste Zeile zeigt alle
+        assert_eq!(linien(&satz::setzen(&neu("hide=on c/1 | break c/1 | staff=2 part=\"B\" R | R |"), 80.0)).len(), 3);
+        // schweigen alle, stehen alle da
+        assert_eq!(linien(&satz::setzen(&neu("hide=on c/1 | break R | staff=2 part=\"B\" c/1 | R |"), 80.0)).len(), 4);
+        assert!(neu(VIER).text().contains(" hide=on"));
     }
 
     #[test]

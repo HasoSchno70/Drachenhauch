@@ -13,8 +13,9 @@
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
 //! Attribute, Text und die fünf Entitäten -- keine Namensräume, kein Schema.
 
-use crate::modell::{zahl, STAMM, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
-    MAX_SYSTEME, PPQ, STACCATO, STAERKEN, TENUTO};
+use crate::modell::{staerke_klang, staerke_lesen, staerke_name, zahl, STAMM, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, HALS_HOCH, HALS_RUNTER, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
+    MAX_SYSTEME, PPQ, STACCATO, TENUTO};
+use crate::griffbild::{self, Bild};
 use crate::partitur::Name;
 use crate::satz;
 use crate::trommel::{self, Form};
@@ -210,6 +211,30 @@ fn namen_der_teile(w: &Knoten) -> Vec<Name> {
     }).collect()
 }
 
+/// Die eckigen und geschweiften Klammern der Teileliste: je Klammer die
+/// Teile, ineinander nur die äußere.
+fn verbunde_lesen(w: &Knoten) -> Vec<std::ops::Range<usize>> {
+    let mut aus: Vec<std::ops::Range<usize>> = Vec::new();
+    let mut offen: Vec<(&str, usize)> = Vec::new();
+    let mut i = 0;
+    for k in w.kind("part-list").map(|l| l.kinder.as_slice()).unwrap_or(&[]) {
+        let nr = k.attr("number").unwrap_or("1");
+        match (k.name.as_str(), k.attr("type")) {
+            ("score-part", _) => i += 1,
+            ("part-group", Some("start")) if matches!(k.text_von("group-symbol"), Some("bracket" | "square" | "brace")) => offen.push((nr, i)),
+            ("part-group", Some("stop")) => if let Some(j) = offen.iter().rposition(|o| o.0 == nr) {
+                let von = offen.remove(j).1;
+                if i > von + 1 { aus.push(von..i); }
+            },
+            _ => {}
+        }
+    }
+    aus.sort_by_key(|r| (r.start, std::cmp::Reverse(r.end)));
+    let mut bis = 0;
+    aus.retain(|r| { let gut = r.start >= bis; if gut { bis = r.end; } gut });
+    aus
+}
+
 /// Text für XML: `&`, `<`, `>` und `"` maskiert.
 fn xml_text(t: &str) -> String {
     t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
@@ -274,6 +299,10 @@ pub fn alle_lesen(text: &str) -> Ergebnis<Stueck> {
         }
     }
     let mut aus = aus.ok_or("MusicXML ohne <part>")?;
+    let anfaenge: Vec<usize> = aus.instrumente().iter().map(|i| i.systeme.start).collect();
+    for r in verbunde_lesen(&w) {
+        if let Some(&s) = anfaenge.get(r.start) { aus.verbund.insert(s, r.len()); }
+    }
     aus.enden_kuerzen();
     Ok(aus)
 }
@@ -312,6 +341,9 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
     let mut melisma = vec![[false; MAX_STROPHEN as usize]; alle_stimmen];
     // Je Stimme die Vorschlagsnoten, die auf ihre Note warten.
     let mut gnaden: Vec<Vec<Vorschlag>> = vec![Vec::new(); alle_stimmen];
+    // Je Note (Stimme, Stelle in ihr), wie ihr Hals steht und ob ein Balken
+    // sie mit der davor verbindet.
+    let mut haende: Vec<(usize, usize, Option<bool>, bool)> = Vec::new();
     let mut takt_anfang = 0i64;
     let takte: Vec<&Knoten> = part.alle("measure").collect();
     for (mi, m) in takte.iter().enumerate() {
@@ -361,6 +393,10 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
                 }
                 "harmony" => {
                     if let (Some(t), Some(s)) = (harmonie_lesen(el), system_von(el)) {
+                        if let Some(b) = griffbild_lesen(el) {
+                            st.griffbilder = true;
+                            if griffbild::suchen(&t, st.stimmung(s)).as_ref() != Some(&b) { st.griffe_hand.insert(t.clone(), b); }
+                        }
                         st.anweisung(s, takt_anfang + cursor + versatz(el, teilung)).akkord = Some(t);
                     }
                 }
@@ -402,12 +438,11 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
                         }
                         continue;
                     }
-                    let fremd = el.kind("cue").is_some();
                     // (bei <chord/> stehen das Lesen und die Stimme schon hinter der Note davor)
-                    let v = if fremd { None } else { stimme_aus(&mut st, &mut namen, el, cursor, &im_takt) };
+                    let v = if el.kind("grace").is_some() { None } else { stimme_aus(&mut st, &mut namen, el, cursor, &im_takt) };
                     let Some((v, kreuz)) = v else {
                         if !akkord { letzte = None; }
-                        // eine Stichnote braucht Zeit, eine Gnadennote nicht
+                        // eine Note ohne Stimme braucht Zeit, eine Gnadennote nicht
                         if !akkord && el.kind("grace").is_none() { cursor += roh(el, teilung).unwrap_or(0); }
                         continue;
                     };
@@ -435,6 +470,9 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
                             st.hinzu(vec![k], d);
                             let g = std::mem::take(&mut gnaden[v]);
                             if let Some(e) = st.stimmen[v].last_mut() { e.vorschlaege = g; }
+                            let hals = match el.text_von("stem") { Some("up") => Some(true), Some("down") => Some(false), _ => None };
+                            let balken = el.alle("beam").find(|b| b.attr("number").unwrap_or("1") == "1").is_some_and(|b| b.text.trim() != "begin");
+                            haende.push((v, st.stimmen[v].len() - 1, hals, balken));
                             lyric_lesen(&mut st, el, v, &mut melisma[v]);
                         }
                         None => { st.hinzu(vec![], d); gnaden[v].clear(); melisma[v] = [false; MAX_STROPHEN as usize]; }
@@ -511,6 +549,8 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
         for w in am_ende { marke_setzen(&mut st, takt_anfang, w); }
     }
     st.stimme = 0;
+    let haende: Vec<_> = haende.into_iter().map(|(v, k, hals, balken)| (st.erste_nr(v) + k, hals, balken)).collect();
+    satz::von_hand(&mut st, &haende);
     st.enden_kuerzen();
     st.tab_falten();
     Ok((st, gelesen))
@@ -649,6 +689,15 @@ fn tremolo_paar(el: &Knoten) -> u8 {
 
 fn notationen_lesen(st: &mut Stueck, el: &Knoten, v: usize, legato: &mut [Vec<String>], trommeln: &Trommeln) {
     let Some(e) = st.stimmen[v].last_mut() else { return };
+    if el.kind("cue").is_some() { e.artikel |= STICHNOTE; }
+    if el.kind("pitch").is_some() {
+        e.artikel |= match el.text_von("notehead") {
+            Some("diamond") => FLAGEOLETT,
+            Some("x" | "cross") => KREUZKOPF,
+            Some("slash") => SCHRAEG,
+            _ => 0,
+        };
+    }
     for n in el.alle("notations") {
         for k in ["articulations", "ornaments", "technical"].iter().flat_map(|a| n.alle(a)).flat_map(|a| &a.kinder) {
             e.artikel |= match k.name.as_str() {
@@ -788,7 +837,10 @@ fn typ_wert(el: &Knoten) -> i64 {
 
 fn kopf_lesen(el: &Knoten, takt: &str, trommeln: &Trommeln) -> Ergebnis<Option<Kopf>> {
     if el.kind("rest").is_some() { return Ok(None); }
-    let bogen = el.alle("tie").any(|t| t.attr("type") == Some("start"));
+    // (eine Stichnote klingt nicht und hat darum nur <tied>)
+    let mut boegen = Vec::new();
+    el.suche(if el.kind("cue").is_some() { "tied" } else { "tie" }, &mut boegen);
+    let bogen = boegen.iter().any(|t| t.attr("type") == Some("start"));
     if let Some(u) = el.kind("unpitched") {
         // Schlagzeug: das Instrument sagt, was klingt, sonst Lage und Kopf.
         let stufe = "CDEFGAB".find(u.text_von("display-step").unwrap_or("C")).unwrap_or(0) as i32;
@@ -850,12 +902,13 @@ fn attribute(st: &mut Stueck, el: &Knoten, nr: &str, teilung: &mut f64, pos: i64
     if el.alle("measure-style").any(|s| s.kind("multiple-rest").is_some()) { st.mehrtaktpausen = true; }
     let mut takt = None;
     if let Some(t) = el.kind("time") {
-        let z = t.text_von("beats").unwrap_or("");
-        let n = t.text_von("beat-type").unwrap_or("");
-        takt = match (z.parse::<i64>(), n.parse::<i64>()) {
-            (Ok(z), Ok(n)) => Some((z, n)),
-            _ => return Err(format!("MusicXML Takt {}: Taktart '{}/{}' kann das Modul nicht", nr, z, n)),
-        };
+        // (3/8 und 2/8 nebeneinander sind 3+2/8)
+        let texte = |n: &str| t.alle(n).map(|k| k.text.trim().to_string()).collect::<Vec<_>>();
+        let (z, mut n) = (texte("beats").join("+"), texte("beat-type"));
+        n.dedup();
+        let zeichen = t.attr("symbol").filter(|s| matches!((*s, z.as_str(), n.join("").as_str()), ("common", "4", "4") | ("cut", "2", "2")));
+        let text = zeichen.map(String::from).unwrap_or_else(|| format!("{}/{}", z, n.join("+")));
+        takt = Some(crate::taktart::lesen(&text).map_err(|_| format!("MusicXML Takt {}: Taktart '{}' kann das Modul nicht", nr, text))?);
     }
     st.wechsel_an(if anfang { 0 } else { pos }, takt, tonart).map_err(|e| format!("MusicXML Takt {}: {}", nr, e))?;
     for c in el.alle("clef") {
@@ -904,7 +957,7 @@ fn versatz(el: &Knoten, teilung: f64) -> i64 {
 
 /// Die Arten der Akkorde in MusicXML und wie sie hier heißen (die erste
 /// Schreibweise gilt, wenn die Datei keinen Text nennt).
-const AKKORD_ARTEN: [(&str, &[&str]); 25] = [
+pub const AKKORD_ARTEN: [(&str, &[&str]); 25] = [
     ("major", &["", "maj", "M"]), ("minor", &["m", "min", "-"]), ("augmented", &["aug", "+"]), ("diminished", &["dim", "o", "°"]),
     ("dominant", &["7"]), ("major-seventh", &["maj7", "M7", "j7"]), ("minor-seventh", &["m7", "min7", "-7"]),
     ("diminished-seventh", &["dim7", "o7", "°7"]), ("augmented-seventh", &["aug7", "+7"]), ("half-diminished", &["m7b5", "ø"]),
@@ -916,7 +969,7 @@ const AKKORD_ARTEN: [(&str, &[&str]); 25] = [
 
 /// Ein Tonname am Anfang eines Akkordsymbols: wie getippt, Stufe, Halbtöne
 /// und der Rest dahinter.
-fn grundton(t: &str) -> Option<(char, char, i32, &str)> {
+pub fn grundton(t: &str) -> Option<(char, char, i32, &str)> {
     let c = t.chars().next()?;
     let stufe = match c { 'A'..='G' => c, 'H' => 'B', _ => return None };
     let rest = &t[1..];
@@ -928,7 +981,7 @@ fn grundton(t: &str) -> Option<(char, char, i32, &str)> {
 
 /// Ein Akkordsymbol als `<harmony>`; was kein Akkord ist (`N.C.`), steht
 /// als Text an der Art `none`.
-fn harmonie_xml(t: &str, offset: i64, staff: &str) -> String {
+fn harmonie_xml(t: &str, griff: Option<&Bild>, offset: i64, staff: &str) -> String {
     let ton = |art: &str, (c, stufe, alter, _): (char, char, i32, &str)| {
         let text = if c != stufe { format!(" text=\"{}\"", c) } else { String::new() };
         let vz = if alter != 0 { format!("          <{0}-alter>{1}</{0}-alter>\n", art, alter) } else { String::new() };
@@ -948,10 +1001,31 @@ fn harmonie_xml(t: &str, offset: i64, staff: &str) -> String {
         }
         None => x.push_str(&format!("        <root>\n          <root-step text=\"\">C</root-step>\n        </root>\n        <kind text=\"{}\">none</kind>\n", xml_text(t))),
     }
+    if let Some(b) = griff {
+        x.push_str(&format!("        <frame>\n          <frame-strings>{}</frame-strings>\n          <frame-frets>{}</frame-frets>\n", b.len(), griffbild::felder(b)));
+        if griffbild::erster_bund(b) > 1 { x.push_str(&format!("          <first-fret>{}</first-fret>\n", griffbild::erster_bund(b))); }
+        for (s, q) in b.iter().enumerate() {
+            let Some(q) = q else { continue };
+            x.push_str(&format!("          <frame-note>\n            <string>{}</string>\n            <fret>{}</fret>\n          </frame-note>\n", b.len() - s, q));
+        }
+        x.push_str("        </frame>\n");
+    }
     if offset > 0 { x.push_str(&format!("        <offset>{}</offset>\n", offset)); }
     x.push_str(staff);
     x.push_str("      </harmony>\n");
     x
+}
+
+/// Das Griffbild eines `<harmony>`; die Saiten zählen von der höchsten.
+fn griffbild_lesen(el: &Knoten) -> Option<Bild> {
+    let f = el.kind("frame")?;
+    let n: usize = f.text_von("frame-strings")?.parse().ok().filter(|n| (3..=10).contains(n))?;
+    let mut b: Bild = vec![None; n];
+    for k in f.alle("frame-note") {
+        let s: usize = k.text_von("string")?.parse().ok().filter(|s| (1..=n).contains(s))?;
+        b[n - s] = Some(k.text_von("fret")?.parse().ok().filter(|q| (0..=24).contains(q))?);
+    }
+    b.iter().any(|q| q.is_some()).then_some(b)
 }
 
 /// Das Akkordsymbol eines `<harmony>` (Stufen ohne Grundton: keins).
@@ -984,7 +1058,11 @@ fn richtung(st: &mut Stueck, el: &Knoten, nr: &str, pos: i64) -> Ergebnis<()> {
     el.suche("dynamics", &mut dyn_);
     for d in dyn_ {
         for k in &d.kinder {
-            if let Some((_, v)) = STAERKEN.iter().find(|(n, _)| *n == k.name) { st.staerke_setzen(*v); }
+            let name = match k.name.as_str() {
+                "pppp" | "ppppp" | "pppppp" => "ppp", "ffff" | "fffff" | "ffffff" => "fff",
+                "fz" | "sffz" | "rf" | "rfz" | "sfzp" => "sfz", "sfpp" => "sfp", "pf" => "f", n => n,
+            };
+            if let Some(v) = staerke_lesen(name) { st.staerke_setzen(v); }
         }
     }
     let mut met = Vec::new();
@@ -1112,7 +1190,7 @@ fn trommel_xml(t: &Ton, teil: usize) -> (String, &'static str) {
     })
 }
 
-fn note_schreiben(x: &mut String, t: &satz::Teil, teil: usize, stimme: usize, system: Option<usize>, vorher: Option<&satz::Teil>, nachher: Option<&satz::Teil>, legato: &mut u8,
+fn note_schreiben(x: &mut String, t: &satz::Teil, balken: &str, teil: usize, stimme: usize, system: Option<usize>, vorher: Option<&satz::Teil>, nachher: Option<&satz::Teil>, legato: &mut u8,
                   lied: &mut [bool; MAX_STROPHEN as usize]) {
     let staff = system.map(|s| format!("        <staff>{}</staff>\n", s)).unwrap_or_default();
     if t.unsichtbar {
@@ -1120,7 +1198,8 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, teil: usize, stimme: usize, sy
         return;
     }
     if let Some(v) = t.staerke {
-        let name = STAERKEN.iter().find(|(_, s)| *s == v).map(|(n, _)| *n).unwrap_or("mf");
+        let name = staerke_name(v);
+        let v = staerke_klang(v, 0).0;
         x.push_str(&format!(concat!(
             "      <direction placement=\"below\">\n        <direction-type>\n          <dynamics>\n            <{}/>\n",
             "          </dynamics>\n        </direction-type>\n{}        <sound dynamics=\"{}\"/>\n      </direction>\n"),
@@ -1193,22 +1272,29 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, teil: usize, stimme: usize, sy
             x.push_str("      </note>\n");
         }
     }
+    let stich = t.artikel & STICHNOTE != 0;
     for (i, k) in t.koepfe.iter().enumerate() {
         x.push_str("      <note>\n");
+        if stich { x.push_str("        <cue/>\n"); }
         if i > 0 { x.push_str("        <chord/>\n"); }
         x.push_str(&hoehe_xml(&k.ton));
         x.push_str(&format!("        <duration>{}</duration>\n", t.dauer));
-        if k.fortsetzung { x.push_str("        <tie type=\"stop\"/>\n"); }
-        if k.bogen { x.push_str("        <tie type=\"start\"/>\n"); }
-        let (instrument, kopf) = trommel_xml(&k.ton, teil);
+        if k.fortsetzung && !stich { x.push_str("        <tie type=\"stop\"/>\n"); }
+        if k.bogen && !stich { x.push_str("        <tie type=\"start\"/>\n"); }
+        let (instrument, mut kopf) = trommel_xml(&k.ton, teil);
+        if t.artikel & FLAGEOLETT != 0 && i + 1 == t.koepfe.len() { kopf = "        <notehead filled=\"no\">diamond</notehead>\n"; }
+        if t.artikel & KREUZKOPF != 0 { kopf = "        <notehead>x</notehead>\n"; }
+        if t.artikel & SCHRAEG != 0 { kopf = "        <notehead>slash</notehead>\n"; }
         x.push_str(&format!("{}        <voice>{}</voice>\n        <type>{}</type>\n{}", instrument, stimme, typ_name(t.wert), punkte));
         if let Some(v) = k.vorzeichen {
             let vorsicht = if k.ton.aufloesung && k.ton.alter == 0 { " cautionary=\"yes\"" } else { "" };
             x.push_str(&format!("        <accidental{}>{}</accidental>\n", vorsicht, vz_name(v)));
         }
         x.push_str(zeitmod);
+        if t.artikel & HALS_HOCH != 0 { x.push_str("        <stem>up</stem>\n"); } else if t.artikel & HALS_RUNTER != 0 { x.push_str("        <stem>down</stem>\n"); }
         x.push_str(kopf);
         x.push_str(&staff);
+        if i == 0 { x.push_str(balken); }
         let mut hier = if i == 0 { einmal.clone() } else { String::new() };
         if let Some(f) = t.finger.get(i) { hier.push_str(&format!("          <technical>\n            <fingering>{}</fingering>\n          </technical>\n", f)); }
         if let (Some(Some((s, b))), Some(n)) = (k.griff, t.tab) {
@@ -1251,27 +1337,21 @@ fn lyric_schreiben(x: &mut String, t: &satz::Teil, nachher: Option<&satz::Teil>,
 
 /// Was an einer Stelle eines Systems steht: ein Akkordsymbol oder eine
 /// Anweisung (Lage, der Inhalt von `<direction-type>`).
-enum Zeichen { Akkord(String), Richtung(&'static str, String), Tempo(f64) }
+enum Zeichen { Akkord(String, Option<Bild>), Richtung(&'static str, String), Tempo(f64) }
 
 impl Zeichen {
     /// `offset`: so viele Ticks nach der Stelle im Text.
     fn xml(&self, offset: i64, staff: &str) -> String {
         match self {
-            Zeichen::Akkord(t) => harmonie_xml(t, offset, staff),
+            Zeichen::Akkord(t, b) => harmonie_xml(t, b.as_ref(), offset, staff),
             Zeichen::Tempo(t) => {
                 let o = if offset > 0 { format!("        <offset>{}</offset>\n", offset) } else { String::new() };
                 format!("      <direction placement=\"above\">\n        <direction-type>\n          {}\n        </direction-type>\n{}{}        <sound tempo=\"{}\"/>\n      </direction>\n",
                     metronom_xml(*t), o, staff, zahl(*t))
             }
             Zeichen::Richtung(lage, art) => {
-                let o = if offset > 0 { format!("        <offset>{}</offset>
-", offset) } else { String::new() };
-                format!("      <direction placement=\"{}\">
-        <direction-type>
-          {}
-        </direction-type>
-{}{}      </direction>
-", lage, art, o, staff)
+                let o = if offset > 0 { format!("        <offset>{}</offset>\n", offset) } else { String::new() };
+                format!("      <direction placement=\"{}\">\n        <direction-type>\n          {}\n        </direction-type>\n{}{}      </direction>\n", lage, art, o, staff)
             }
         }
     }
@@ -1305,7 +1385,7 @@ fn anweisungen_xml(st: &Stueck) -> Vec<(usize, i64, Zeichen)> {
         }
     }
     for (&(s, p), a) in &st.anweisungen {
-        if let Some(t) = &a.akkord { aus.push((s, p, 2, Zeichen::Akkord(t.clone()))); }
+        if let Some(t) = &a.akkord { aus.push((s, p, 2, Zeichen::Akkord(t.clone(), st.griffbild(s, t)))); }
         if let Some(t) = a.tempo { aus.push((s, p, 1, Zeichen::Tempo(t))); }
         if let Some(t) = &a.ueber { aus.push((s, p, 1, Zeichen::Richtung("above", format!("<words>{}</words>", xml_text(t))))); }
         if let Some(t) = &a.unter { aus.push((s, p, 1, Zeichen::Richtung("below", format!("<words>{}</words>", xml_text(t))))); }
@@ -1355,7 +1435,11 @@ pub fn schreiben(st: &Stueck) -> String {
     // Je Instrument ein Teil.
     let instrumente = st.instrumente();
     x.push_str("  <part-list>\n");
+    let verbunde = st.verbunde();
     for (i, ins) in instrumente.iter().enumerate() {
+        if verbunde.iter().any(|v| v.start == i) {
+            x.push_str("    <part-group type=\"start\" number=\"1\">\n      <group-symbol>bracket</group-symbol>\n      <group-barline>yes</group-barline>\n    </part-group>\n");
+        }
         let name = if ins.name.name.is_empty() { OHNE_NAMEN } else { &ins.name.name };
         x.push_str(&format!("    <score-part id=\"P{}\">\n      <part-name>{}</part-name>\n", i + 1, xml_text(name)));
         if !ins.name.kurz.is_empty() { x.push_str(&format!("      <part-abbreviation>{}</part-abbreviation>\n", xml_text(&ins.name.kurz))); }
@@ -1368,6 +1452,7 @@ pub fn schreiben(st: &Stueck) -> String {
             x.push_str(&format!("      <midi-instrument id=\"P{}-I{}\">\n        <midi-channel>10</midi-channel>\n        <midi-unpitched>{}</midi-unpitched>\n      </midi-instrument>\n", i + 1, t, *t as u32 + 1));
         }
         x.push_str("    </score-part>\n");
+        if verbunde.iter().any(|v| v.end == i + 1) { x.push_str("    <part-group type=\"stop\" number=\"1\"/>\n"); }
     }
     x.push_str("  </part-list>\n");
     for i in 0..instrumente.len() {
@@ -1385,6 +1470,8 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
     let mut teile = satz::teile(st);
     crate::tab::auf_saiten(st, &mut teile);
     satz::vorzeichen(st, &mut teile);
+    satz::mehrstimmig(&mut teile);
+    let gruppen = satz::balken_gruppen(st, &mut teile);
     let takte = st.takte_bis(st.laenge());
     let klammern = st.klammern(&takte);
     let mehrtakt = satz::mehrtaktpausen(st, &teile, &takte);
@@ -1415,8 +1502,8 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
         if m == 0 {
             x.push_str(&format!(concat!(
                 "      <attributes>\n        <divisions>{}</divisions>\n        <key>\n          <fifths>{}</fifths>\n        </key>\n",
-                "        <time>\n          <beats>{}</beats>\n          <beat-type>{}</beat-type>\n        </time>\n"),
-                PPQ, st.tonart, st.zaehler, st.nenner));
+                "{}"),
+                PPQ, st.tonart, crate::taktart::xml((st.zaehler, st.nenner), &st.taktbild)));
             if systeme > 1 { x.push_str(&format!("        <staves>{}</staves>\n", systeme)); }
             for (s, &sl) in st.schluessel.iter().enumerate() { x.push_str(&clef_xml(s, sl, systeme)); }
             for s in (0..systeme).filter(|&s| st.tab(s)) {
@@ -1444,9 +1531,7 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
         } else if ga.takt.is_some() || ga.tonart.is_some() || schl_hier(takt.start).next().is_some() {
             x.push_str("      <attributes>\n");
             if let Some(k) = ga.tonart { x.push_str(&format!("        <key>\n          <fifths>{}</fifths>\n        </key>\n", k)); }
-            if let Some((z, n)) = ga.takt {
-                x.push_str(&format!("        <time>\n          <beats>{}</beats>\n          <beat-type>{}</beat-type>\n        </time>\n", z, n));
-            }
+            if let Some(t) = ga.takt { x.push_str(&crate::taktart::xml(t, &ga.taktbild)); }
             for (s, k) in schl_hier(takt.start) { x.push_str(&clef_xml(s, k, systeme)); }
             x.push_str("      </attributes>\n");
         }
@@ -1518,7 +1603,7 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
                 let t = &teile[k];
                 let vorher = j.checked_sub(1).map(|i| &teile[im_takt[i]]);
                 let nachher = im_takt.get(j + 1).map(|&i| &teile[i]);
-                note_schreiben(x, t, nr, v + 1, system, vorher, nachher, &mut legato[v], &mut lied[v]);
+                note_schreiben(x, t, &satz::balken_xml(&teile, &gruppen, k), nr, v + 1, system, vorher, nachher, &mut legato[v], &mut lied[v]);
             }
         }
         x.push_str(&am_ende);

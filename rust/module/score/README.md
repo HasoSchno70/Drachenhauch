@@ -122,6 +122,9 @@ staff=2 clef=bass g2/2. | b2/2. | c3/2. | g2/2. |
 | `-mordent` `-prall` `-turn` `-iturn` | mordent (lower), upper mordent, turn, inverted turn / Mordent, Pralltriller, Doppelschlag |
 | `-trem1` `-trem2` `-trem3` | tremolo with one to three strokes / Tremolo |
 | `{trem3 c4/2 e}` | tremolo between two notes or chords: `trem1` to `trem3`, both written with the length of the whole: here they last one half note together / Tremolo zwischen zwei Noten, beide mit dem Wert, den sie zusammen dauern |
+| `-harm` `-x` `-slash` | another notehead: harmonic (a diamond; in a chord of two the upper note, touched a third, fourth, fifth or octave above the stopped one, sounds as the harmonic it gives), cross, rhythm slash (silent) / anderer Kopf: Flageolett (im Zweiklang der obere Ton, es klingt das künstliche Flageolett), Kreuz, Schrägstrich (stumm) |
+| `-small` | a cue note: small and silent / Stichnote: klein und stumm |
+| `-stemup` `-stemdown` `-beam` `-nobeam` | stem up or down; a beam from the note before to this one, or none / Hals nach oben oder unten; ein Balken von der Note davor zu dieser oder keiner |
 | `-wedge` `-down` `-up` | staccatissimo, down-bow, up-bow / Keil, Abstrich, Aufstrich |
 | `-breath` `-caesura` `-gliss` | after the note: breath mark, caesura, glissando to the next one / Atemzeichen, Zäsur, Glissando zur nächsten Note |
 | `-1` … `-5` (`-0`) | fingering, in a chord one per pitch from the lowest / Fingersatz, im Akkord je Ton von unten |
@@ -142,19 +145,24 @@ staff=2 clef=bass g2/2. | b2/2. | c3/2. | g2/2. |
 | `[1` `[2` `]` | first and second ending at the start of a measure, `]` closes it (else `:|` or the next one does) / 1. und 2. Klammer |
 | `segno` `coda` | at a bar line: the sign over the next measure (target of D.S., start of the coda) / Segno, Coda |
 | `tocoda` `fine` `dc` `ds` | at a bar line, for the measure before: To Coda, Fine, D.C., D.S. (one jump per piece, `ds` after a `segno`); after the jump repeats are not taken and only the last ending sounds / Zur Coda, Fine, D.C., D.S. |
-| `!pp !p !mp !mf !f !ff` | dynamics / Stärke |
+| `!ppp !pp !p !mp !mf !f !ff !fff` | dynamics / Stärke |
+| `!sf !sfz !fp !sfp` | for one note: sforzando, forte then piano (`!fp` and `!sfp` go on piano) / für eine Note: Sforzato, Fortepiano |
 | `!cresc` `!dim` `!end` | hairpin from here, to `!end`, the next dynamic or the next hairpin / Crescendo- und Diminuendo-Gabel bis `!end`, zur nächsten Stärke oder Gabel |
 | `"Am7"c4` | chord symbol above the staff / Akkordsymbol über dem System |
 | `8va` `8vb` `15ma` `15mb` `loco` | the following notes of the staff are drawn one or two octaves lower or higher, to `loco`; note text keeps the pitch that sounds / Oktavierung bis `loco`; der Notentext nennt den klingenden Ton |
 | `ped` `pedoff` | pedal down and up; `ped` again changes it / Pedal treten und loslassen, ein weiteres `ped` wechselt |
 | `"G7"@2`, `!end@1.5`, `ped@1` | any of these four rows so many quarter beats later, in the middle of a note / jedes dieser Zeichen so viele Viertel später, mitten in einer Note |
 | `time=` `key=` `clef=` `tempo=` | header, before the first note; `key=Bb`, `key=F#m`, `key=-2`; `time=` and `key=` also at any bar line (a change of time in the voice written first), `tempo=` anywhere (`tempo=60@2`) / Kopf, Takt und Tonart auch an jedem Taktstrich, das Tempo überall |
+| `time=common` `time=cut` `time=3+2/8` | drawn as C or alla breve; a sum, which also groups the beams (5/8 and 7/8 have a grouping of their own) / als C oder Alla breve; eine Summe, nach der auch die Balken gehen |
 | `partial=1/4` | at the start of a measure: it only lasts so long (pickup; the last measure is then shorter by it) / Auftakt, der letzte Takt wird um ihn kürzer |
 | `above="rit."` `below="dolce"` | text above or below the staff, also `above="rit."@2` / Text über und unter dem System |
 | `fig="6 4"` | figured bass below the staff, from top to bottom: a number with `#` `b` `n` before it (also alone), `6/` struck through, `5+`, `_` continues the figure before with a line; `fig="6"@1` a quarter later / Generalbass, von oben nach unten |
 | `mark="A"` `numbers=on` | at a bar line: a rehearsal mark; in the header: measure numbers at the start of each line / Übungszeichen, Taktzahlen |
 | `multirest=on` | in the header: several empty measures in a row as one rest with their number / mehrere leere Takte als eine Mehrtaktpause |
 | `part="Violine"` `abbr="Vl."` | the current staff is the first of an instrument (the next ones without `part=` belong to it): the name before the first line, the abbreviation before the others / mit diesem System beginnt ein Instrument |
+| `group=3` | a bracket around three instruments, from the one of this staff on; the bar lines run through them, except where lyrics are in the way / eine eckige Klammer um drei Instrumente ab diesem; die Taktstriche gehen durch, außer durch Liedtext |
+| `hide=on` | in the header: an instrument that rests for a whole line is left out of it (the first line shows all) / wer eine Zeile lang schweigt, fehlt in ihr; die erste zeigt alle |
+| `frames=on` `frame="Am7 x02010"` | in the header: chord diagrams under the chord symbols, for the strings of the staff (`tuning=`); `frame=` sets one by hand, from the lowest string, `x` is muted, from fret 10 on with `-` (`x-12-14-14-13-12`) / Griffbilder unter den Akkordsymbolen; `frame=` gibt einen Griff vor |
 | `transpose=-2` | the instrument of this staff sounds so many semitones higher than its player reads (clarinet in B flat -2, guitar -12). The piece stands at sounding pitch -- only whole octaves are always written as read -- until `written=on` in the header says it is written as read: then `key=` is the key of the first staff and each other instrument gets its own / transponierendes Instrument: so viele Halbtöne klingt es höher, als der Spieler liest; das Stück steht klingend, mit `written=on` im Kopf wie gelesen, jedes Instrument in seiner Tonart (`key=` ist die des ersten) |
 | `title="..."` `subtitle=` `composer=` `lyricist=` | in the header: the words above the piece, in quotes (`\"` and `\\` inside) / Titel, Untertitel, Komponist, Dichter |
 | `lyrics="Al-le mei-ne _ Ent-chen"` | lyrics for the next notes of the voice: words split by spaces, syllables joined by `-`, `_` holds the syllable before over another note (melisma line), `--` a hyphen in a word; a tie's second note takes no syllable; `lyrics2=` to `lyrics4=` further verses / Liedtext, Silben mit `-`, `_` für einen weiteren Ton der Silbe |
@@ -186,7 +194,10 @@ and melisma lines, the columns widened for long syllables; line and page
 breaks by hand, pages of a given height; hairpins, chord symbols, octave
 lines, pedal, fingering, trills and other ornaments, tremolo, glissando and
 arpeggios, each clear of the notes and of one another; drums with their own
-noteheads; multi-measure rests; tablature, figured bass. Playing writes the repeats and
+noteheads; multi-measure rests; tablature, figured bass; brackets around
+groups of instruments, empty staves left out; chord diagrams (the usual
+shapes on a guitar, otherwise the easiest one found); cue notes and other
+noteheads. Playing writes the repeats and
 jumps out; staccato sounds half as long, accent and marcato louder, grace
 notes before the beat of their note; a hairpin changes the velocity from note
 to note, a trill alternates, the other ornaments and a tremolo are
@@ -204,8 +215,10 @@ coda and jumps (from `<sound>`), title, subtitle, composer and lyricist
 and `<extend>`), line and page breaks (`<print>`), hairpins (`<wedge>`),
 chord symbols (`<harmony>`), octave lines, pedal, fingering, trills and
 arpeggios, texts, rehearsal marks, changes of tempo, pickup measures, drums
-(`<unpitched>`), `<transpose>`, multi-measure rests, tablature (`<string>`, `<fret>`)
-and figured bass; a
+(`<unpitched>`), `<transpose>`, multi-measure rests, tablature (`<string>`, `<fret>`),
+figured bass, cue notes (`<cue/>`), noteheads, stems and beams where they differ from
+the rules, brackets (`<part-group>`) and chord diagrams (`<frame>`); `hide=on` is
+not written; a
 voice that starts later begins with invisible rests; a tuplet across a bar
 line is an error naming the measure. Writing gives MusicXML 4.0
 (a `<part>` per instrument, written as its player reads it, `<staves>`, `<staff>` per note, further voices after `<backup>`).
@@ -267,5 +280,5 @@ Plan: [docs/intern/entwurf-modul-notensatz.md](../../../docs/intern/entwurf-modu
 
 Source / Quelle: `src/modell.rs` (note text, events), `src/satz.rs`
 (layout), `src/musicxml.rs` (a small XML reader of its own, MusicXML in and
-out), `src/partitur.rs` (instruments), `src/trommel.rs` (drums), `src/aus_midi.rs` (notation from played notes), `src/glyphen.rs` (metrics of Noto Music, checked against the font by
+out), `src/partitur.rs` (instruments), `src/trommel.rs` (drums), `src/taktart.rs` (time signatures), `src/griffbild.rs` (chord diagrams), `src/aus_midi.rs` (notation from played notes), `src/glyphen.rs` (metrics of Noto Music, checked against the font by
 a test), `src/umriss.rs` (their outlines). Noto Music is part of the module under the SIL Open Font License ([LICENSE](LICENSE)). Crates: `ttf-parser` for the outlines, the module interface and `zip` (with miniz) for `.mxl`.
