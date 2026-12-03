@@ -215,6 +215,8 @@ pub struct Grenze {
     pub sprung: Option<Sprung>,
     /// Vor dem Takt ab hier beginnt eine neue Zeile (1) oder Seite (2).
     pub umbruch: u8,
+    /// Der Takt ab hier dauert nur so lang (Auftakt, geteilter Takt).
+    pub kurz: Option<i64>,
 }
 
 /// Was an einer Stelle über oder unter einem System steht (Schlüssel:
@@ -282,12 +284,17 @@ pub const MAX_SYSTEME: usize = 4;
 pub const STAERKEN: [(&str, u8); 6] = [("pp", 33), ("p", 49), ("mp", 64), ("mf", 80), ("f", 96), ("ff", 112)];
 pub const STAERKE_VORGABE: u8 = 80;
 
-/// Ein Takt: Nummer (ab 0), Beginn und Länge in Ticks.
+/// Ein Takt: Nummer (ab 0), Beginn und Länge in Ticks. `versatz`: so viel des
+/// vollen Takts fehlt vorn (ein Auftakt endet mit dem Takt); `zahl`: die
+/// Nummer, wie man zählt -- ein Auftakt ist 0, die zweite Hälfte eines
+/// geteilten Takts zählt nicht noch einmal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Takt {
     pub nr: i64,
     pub start: i64,
     pub laenge: i64,
+    pub versatz: i64,
+    pub zahl: i64,
 }
 
 impl Takt {
@@ -335,6 +342,9 @@ pub struct Stueck {
     kreuz: Vec<Option<usize>>,
     /// Eine geschlossene Gruppe, die auf ihre Note wartet: Stimme, Noten.
     wartend: Option<(usize, Vec<Vorschlag>)>,
+    /// Ein Taktstrich am Schluss nach einem Auftakt: Stimme, Stelle und der
+    /// Fehler, falls es dort doch weitergeht.
+    kurzer_strich: Option<(usize, i64, String)>,
 }
 
 /// Ein Fehler im Notentext oder bei einer Angabe -- in Worten für den Nutzer.
@@ -583,7 +593,7 @@ impl Stueck {
             zaehler: 4, nenner: 4, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: None, gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
-            angaben: Default::default(), lied: BTreeMap::new(),
+            angaben: Default::default(), lied: BTreeMap::new(), kurzer_strich: None,
         }
     }
 
@@ -591,30 +601,54 @@ impl Stueck {
 
     /// Der Takt, in dem `pos` liegt (eine Grenze gehört zum Takt danach).
     pub fn takt_an(&self, pos: i64) -> Takt {
-        let mut nr = 0;
-        let mut start = 0;
+        let (mut nr, mut zahl, mut start) = (0, 1, 0);
         let mut tl = GANZE * self.zaehler / self.nenner;
+        // Die erste Hälfte eines geteilten Takts steht direkt davor.
+        let mut haelfte = 0;
         for (&p, g) in self.grenzen.iter() {
-            let Some((z, n)) = g.takt else { continue };
-            if p > pos { break; }
-            nr += (p - start) / tl;
+            if g.takt.is_none() && g.kurz.is_none() { continue; }
+            if p > pos || p < start { break; }
+            let n = (p - start) / tl;
+            nr += n;
+            zahl += n;
+            if n > 0 { haelfte = 0; }
             start = p;
-            tl = GANZE * z / n;
+            if let Some((z, n)) = g.takt { tl = GANZE * z / n; }
+            let Some(k) = g.kurz else { haelfte = 0; continue };
+            // Ein Auftakt und eine zweite Hälfte enden mit dem vollen Takt.
+            let hinten = p == 0 || haelfte + k == tl;
+            if pos < p + k {
+                return Takt { nr, start: p, laenge: k, versatz: if hinten { tl - k } else { 0 }, zahl: if hinten { zahl - 1 } else { zahl } };
+            }
+            nr += 1;
+            if !hinten { zahl += 1; }
+            haelfte = if hinten { 0 } else { k };
+            start = p + k;
         }
         let k = (pos - start).max(0) / tl;
-        Takt { nr: nr + k, start: start + k * tl, laenge: tl }
+        Takt { nr: nr + k, start: start + k * tl, laenge: tl, versatz: 0, zahl: zahl + k }
     }
 
     /// Ob an `pos` ein Takt beginnt.
     pub fn grenze(&self, pos: i64) -> bool { self.takt_an(pos).start == pos }
 
-    /// Alle Takte bis `ende` (mindestens einer).
+    /// Ob ein Takt so lang sein kann (der Notentext schreibt ihn als Bruch).
+    pub fn kurz_moeglich(&self, k: i64) -> bool { (1..=1000).any(|n| k * n % GANZE == 0) }
+    /// Ob an `pos` ein kurzer Takt beginnt.
+    pub fn kurz_an(&self, pos: i64) -> bool { self.grenzen.get(&pos).is_some_and(|g| g.kurz.is_some()) }
+    /// Die Länge des Auftakts (0: keiner).
+    pub fn auftakt(&self) -> i64 { self.grenzen.get(&0).and_then(|g| g.kurz).unwrap_or(0) }
+
+    /// Alle Takte bis `ende` (mindestens einer). Nach einem Auftakt darf der
+    /// letzte um dessen Länge kürzer sein.
     pub fn takte_bis(&self, ende: i64) -> Vec<Takt> {
         let mut aus = vec![self.takt_an(0)];
         while aus.last().unwrap().ende() < ende {
             let e = aus.last().unwrap().ende();
             aus.push(self.takt_an(e));
         }
+        let auftakt = self.auftakt();
+        if let Some(t) = aus.last_mut().filter(|t| auftakt > 0 && t.start > 0 && t.ende() - auftakt == ende) { t.laenge -= auftakt; }
         aus
     }
 
@@ -887,7 +921,7 @@ impl Stueck {
         if ende == start { return Err("eine leere Triole '{}'".into()); }
         let t = self.takt_an(start);
         if ende > t.ende() {
-            return Err(format!("eine {}:{}-Gruppe ueber den Taktstrich (Takt {}) -- kann das Modul nicht", ist, soll, t.nr + 1));
+            return Err(format!("eine {}:{}-Gruppe ueber den Taktstrich (Takt {}) -- kann das Modul nicht", ist, soll, t.zahl));
         }
         Ok(())
     }
@@ -1053,13 +1087,20 @@ impl Stueck {
     // ------------------------------------------------------------ Grenzen
 
     /// Die Stelle der aktuellen Stimme muss ein Taktanfang sein.
-    fn an_grenze(&self, w: &str) -> Ergebnis<i64> {
+    fn an_grenze(&mut self, w: &str) -> Ergebnis<i64> {
         let pos = self.laenge_von(self.stimme);
         let t = self.takt_an(pos);
         if t.start != pos {
-            return Err(format!("{} in Takt {}: der Takt hat erst {} von {} Vierteln",
+            let fehler = format!("{} in Takt {}: der Takt hat erst {} von {} Vierteln",
                 if w == "|" { "Taktstrich".to_string() } else { format!("'{}'", w) },
-                t.nr + 1, viertel(pos - t.start), viertel(t.laenge)));
+                t.zahl, viertel(pos - t.start), viertel(t.laenge));
+            // Nach einem Auftakt ist der Takt am Schluss (oder am Ende einer
+            // Wiederholung) um ihn kürzer. Ein einfacher Strich prüft nur --
+            // geht es danach weiter, war es doch ein Fehler.
+            let auftakt = self.auftakt();
+            if auftakt == 0 || t.start == 0 || t.ende() - pos != auftakt || t.versatz > 0 || self.laenge() > pos { return Err(fehler); }
+            if w == "|" { self.kurzer_strich = Some((self.stimme, pos, fehler)); }
+            else { self.grenzen.entry(t.start).or_default().kurz = Some(pos - t.start); self.kurzer_strich = None; }
         }
         Ok(pos)
     }
@@ -1134,6 +1175,19 @@ impl Stueck {
         Ok(())
     }
 
+    /// Der Takt an der Stelle der aktuellen Stimme dauert nur `k` Ticks.
+    fn kurz_setzen(&mut self, k: i64, v: &str) -> Ergebnis<()> {
+        let pos = self.an_grenze("partial=")?;
+        if self.grenzen.get(&pos).and_then(|g| g.kurz) == Some(k) { return Ok(()); }
+        let voll = self.takt_an(pos).laenge;
+        if k >= voll { return Err(format!("partial={} -- der Takt dauert nur {} Viertel", v, viertel(voll))); }
+        if self.laenge() > pos {
+            return Err(format!("partial= an Schlag {}: eine andere Stimme reicht schon weiter -- es steht in der Stimme, die zuerst kommt", viertel(pos)));
+        }
+        self.grenzen.entry(pos).or_default().kurz = Some(k);
+        Ok(())
+    }
+
     // ------------------------------------------------------------ lesen
 
     /// Notentext lesen und anhängen (Form in docs/intern/entwurf-modul-notensatz.md).
@@ -1141,6 +1195,7 @@ impl Stueck {
         for zeile in text.lines() {
             for wort in woerter(ohne_kommentar(zeile)) {
                 self.wort(&wort)?;
+                if self.kurzer_strich.as_ref().is_some_and(|k| self.laenge_von(k.0) > k.1) { return Err(self.kurzer_strich.take().unwrap().2); }
             }
         }
         if self.akkord.take().is_some() {
@@ -1249,7 +1304,10 @@ impl Stueck {
             if self.wartend.is_some() { return Err("R nach einem Vorschlag -- ein Vorschlag steht vor einer Note".into()); }
             let pos = self.laenge_von(self.stimme);
             let t = self.takt_an(pos);
-            self.hinzu(Vec::new(), t.ende() - pos);
+            // (im letzten Takt nach einem Auftakt nur so weit wie die anderen)
+            let kurz = t.ende() - self.auftakt();
+            let ende = if self.auftakt() > 0 && t.start > 0 && kurz > pos && self.laenge() == kurz { kurz } else { t.ende() };
+            self.hinzu(Vec::new(), ende - pos);
             return Ok(());
         }
         let z: Vec<char> = w.chars().collect();
@@ -1375,6 +1433,12 @@ impl Stueck {
                 let t = tonart_lesen(v)?;
                 self.wechsel(k, None, Some(t))?;
             }
+            "partial" => {
+                let k = v.split_once('/').and_then(|(a, b)| Some((a.parse::<i64>().ok()?, b.parse::<i64>().ok()?)))
+                    .filter(|&(a, b)| a > 0 && b > 0 && a <= 1000 && b <= 1000 && GANZE * a % b == 0).map(|(a, b)| GANZE * a / b)
+                    .ok_or_else(|| format!("partial={} -- erwartet die Laenge des Auftakts, etwa partial=1/4", v))?;
+                self.kurz_setzen(k, v)?;
+            }
             "clef" => {
                 // vor der ersten Note der Schlüssel des Systems, danach ein
                 // Wechsel an der Stelle der Stimme (auch mitten im Takt)
@@ -1396,7 +1460,7 @@ impl Stueck {
                 let i = ANGABEN.iter().position(|&a| a == k).unwrap();
                 self.angaben[i] = text_lesen(k, v)?;
             }
-            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, staff, voice, lyrics, title, subtitle, composer oder lyricist", k)),
+            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, title, subtitle, composer oder lyricist", k)),
         }
         Ok(())
     }
@@ -1475,6 +1539,10 @@ impl Stueck {
         match g.umbruch { 1 => s.push_str(" break"), 2 => s.push_str(" pagebreak"), _ => {} }
         if let Some((a, b)) = g.takt { s.push_str(&format!(" time={}/{}", a, b)); }
         if let Some(k) = g.tonart { s.push_str(&format!(" key={}", tonart_name(k))); }
+        if let Some(k) = g.kurz {
+            let t = (1..).find(|t| k * t % GANZE == 0).unwrap_or(1);
+            s.push_str(&format!(" partial={}/{}", k * t / GANZE, t));
+        }
         if g.segno { s.push_str(" segno"); }
         if g.coda { s.push_str(" coda"); }
         if let Some(n) = g.volta { s.push_str(&format!(" [{}", n)); }
@@ -2250,10 +2318,10 @@ mod tests {
     #[test]
     fn takt_und_tonartwechsel() {
         let s = stueck("time=4/4 c4/1 | time=3/4 key=D d4/2. | e/2. | time=6/8 key=Bb f/4. g/4. |");
-        assert_eq!(s.takt_an(0), Takt { nr: 0, start: 0, laenge: 4 * PPQ });
-        assert_eq!(s.takt_an(4 * PPQ), Takt { nr: 1, start: 4 * PPQ, laenge: 3 * PPQ });
-        assert_eq!(s.takt_an(8 * PPQ), Takt { nr: 2, start: 7 * PPQ, laenge: 3 * PPQ });
-        assert_eq!(s.takt_an(10 * PPQ), Takt { nr: 3, start: 10 * PPQ, laenge: 3 * PPQ });
+        assert_eq!(s.takt_an(0), Takt { nr: 0, start: 0, laenge: 4 * PPQ, versatz: 0, zahl: 1 });
+        assert_eq!(s.takt_an(4 * PPQ), Takt { nr: 1, start: 4 * PPQ, laenge: 3 * PPQ, versatz: 0, zahl: 2 });
+        assert_eq!(s.takt_an(8 * PPQ), Takt { nr: 2, start: 7 * PPQ, laenge: 3 * PPQ, versatz: 0, zahl: 3 });
+        assert_eq!(s.takt_an(10 * PPQ), Takt { nr: 3, start: 10 * PPQ, laenge: 3 * PPQ, versatz: 0, zahl: 4 });
         assert_eq!(s.takte(), 4);
         assert_eq!(s.tonart_an(5 * PPQ), 2);
         assert_eq!(s.tonart_an(11 * PPQ), -2);
@@ -2554,5 +2622,34 @@ mod tests {
         let mut s = stueck("c4/4 d(((( e)))) f |");
         assert!(s.bogen_hinzu(0, 0, 3).unwrap_err().contains("mehr als 4"));
         assert_eq!(s.bogen_hinzu(0, 2, 3), Ok(()));
+    }
+
+    #[test]
+    fn auftakt_und_geteilte_takte() {
+        let zahlen = |s: &Stueck| s.takte_bis(s.laenge()).iter().map(|t| (t.zahl, t.laenge / PPQ)).collect::<Vec<_>>();
+        // Der Auftakt zaehlt nicht, der letzte Takt ist um ihn kuerzer.
+        let s = stueck("time=3/4 partial=1/4 g4/4 | c5/4 d e | c5/2 |");
+        assert_eq!(zahlen(&s), vec![(0, 1), (1, 3), (2, 2)]);
+        assert_eq!(stueck(&s.text()).text(), s.text());
+        assert!(s.text().contains("partial=1/4 g4/4 |"), "{}", s.text());
+        assert_eq!(s.spiel_laenge(), 6 * PPQ);
+        // Eine Wiederholung mit Auftakt: der Takt am :| ist um ihn kuerzer,
+        // der Auftakt danach ergaenzt ihn und zaehlt nicht noch einmal.
+        let s = stueck("time=3/4 partial=1/4 |: g4/4 | c5/4 d e | c5/2 :| partial=1/4 a4/4 | b4/2. | c5/2 ||");
+        assert_eq!(zahlen(&s), vec![(0, 1), (1, 3), (2, 2), (2, 1), (3, 3), (4, 2)]);
+        assert_eq!(stueck(&s.text()).text(), s.text());
+        assert_eq!(s.spiel_laenge(), (6 + 6 + 6) * PPQ);
+        // Ein zweites System nennt ihn noch einmal oder auch nicht.
+        assert!(Stueck::neu().lesen("partial=1/4 c4/4 | R | staff=2 partial=1/4 R | R |").is_ok());
+        // Ein Strich zu frueh ist auch mit Auftakt einer, wenn es weitergeht.
+        for (t, f) in [("time=3/4 partial=1/4 g4/4 | c5/4 d | e", "Takt 1: der Takt hat erst 2 von 3"),
+                       ("time=3/4 partial=1/4 g4/4 | c5/4 |", "erst 1 von 3"),
+                       ("time=3/4 c5/2 |", "erst 2 von 3"),
+                       ("partial=1/4 g4/8 |", "Takt 0: der Takt hat erst 0.5 von 1"),
+                       ("partial=4/4 c", "dauert nur 4"), ("partial=0/4 c", "Laenge des Auftakts"), ("c4/2 partial=1/4", "erst 2 von 4"),
+                       ("c4/1 | c/1 | staff=2 c/1 | partial=1/4", "reicht schon weiter")] {
+            let e = Stueck::neu().lesen(t).unwrap_err();
+            assert!(e.contains(f), "{} -> {}", t, e);
+        }
     }
 }

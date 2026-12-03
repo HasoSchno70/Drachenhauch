@@ -358,7 +358,7 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
             rest -= seg;
             let markieren = |t: &mut Teil, erstes: bool, letztes: bool| {
                 t.takt = takt.nr as usize;
-                t.im_takt = t.start - takt.start;
+                t.im_takt = t.start - takt.start + takt.versatz;
                 t.element = element;
                 t.system = sys;
                 if erstes {
@@ -379,7 +379,7 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
                 }
                 if letztes { t.legato_zu = e.legato_zu; }
             };
-            if e.koepfe.is_empty() && pos == takt.start && seg == takt.laenge {
+            if e.koepfe.is_empty() && pos == takt.start && seg == takt.laenge && !st.kurz_an(pos) {
                 let mut t = Teil::neu(pos, seg, GANZE, 0, vec![], e, v, true);
                 markieren(&mut t, erstes, rest == 0);
                 v_teile.push(t);
@@ -534,7 +534,7 @@ fn mehrstimmig(teile: &mut [Teil]) {
 /// eins. Danach die Halsrichtung (mehrstimmig nach der Stimme, sonst nach
 /// der weitesten Note) und die Sekunden im Akkord.
 fn balken_gruppen(st: &Stueck, teile: &mut [Teil]) -> Vec<Vec<usize>> {
-    let art: Vec<(i64, i64)> = teile.iter().map(|t| st.taktart_an(t.start - t.im_takt)).collect();
+    let art: Vec<(i64, i64)> = teile.iter().map(|t| st.taktart_an(t.start)).collect();
     let schlag = |i: usize, t: &[Teil]| (t[i].takt, t[i].im_takt / balken_einheit(art[i]));
     let mut gruppen: Vec<Vec<usize>> = Vec::new();
     let stimmen = teile.iter().map(|t| t.stimme).max().unwrap_or(0) + 1;
@@ -3142,5 +3142,26 @@ mod tests {
             assert!(links(gl::PEDAL, an[i].0) + gl::PEDAL.b() * PEDAL < links(gl::PEDAL_AUF, auf[i].0), "{:?} {:?}", an, auf);
             if i < 2 { assert!(links(gl::PEDAL_AUF, auf[i].0) + gl::PEDAL_AUF.b() * PEDAL < links(gl::PEDAL, an[i + 1].0), "{:?} {:?}", an, auf); }
         }
+    }
+
+    #[test]
+    fn auftakt_im_satz() {
+        // Zwei Achtel Auftakt im 6/8: die Balken zaehlen vom Ende des Takts;
+        // das zweite System zeigt dort eine Pause in der Laenge des Auftakts.
+        let s = stueck("time=6/8 partial=3/16 c5/16 d e | R | staff=2 R | R |");
+        let mut t = teile(&s);
+        assert!(t.iter().filter(|t| t.start == 0).all(|t| !t.ganztakt));
+        assert_eq!(t.iter().filter(|t| t.stimme == 4).map(|t| t.dauer).collect::<Vec<_>>(), vec![3 * PPQ / 4, 3 * PPQ]);
+        // Auftakt 5/8 im 6/8: erst zwei Achtel, dann drei
+        let s = stueck("time=6/8 partial=5/8 c5/8 d e f g | R |");
+        t = teile(&s);
+        vorzeichen(&s, &mut t);
+        let g = balken_gruppen(&s, &mut t);
+        assert_eq!(g.iter().map(|g| g.len()).collect::<Vec<_>>(), vec![2, 3]);
+        // Der kurze letzte Takt wird nicht aufgefuellt.
+        let s = stueck("time=3/4 partial=1/4 g4/4 | c5/2. | c5/2 | staff=2 R | R | R |");
+        let t = teile(&s);
+        assert_eq!(t.iter().map(|t| t.start + t.dauer).max(), Some(6 * PPQ));
+        assert!(!t.iter().any(|t| t.pause() && t.stimme == 0));
     }
 }

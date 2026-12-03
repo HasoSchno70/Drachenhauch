@@ -634,5 +634,8 @@ doku!(
         ("'{}': an einer Pause steht nur eine Fermate (-fermata)", "'{}': a rest takes only a fermata (-fermata)"),
         ("'{}': {} Finger fuer {} Toene", "'{}': {} fingers for {} pitches"),
         ("'{}' -- erwartet ein Akkordsymbol, etwa \"Am7\"", "'{}' -- expected a chord symbol, like \"Am7\""),
+        ("partial={} -- erwartet die Laenge des Auftakts, etwa partial=1/4", "partial={} -- expected the length of the pickup, like partial=1/4"),
+        ("partial={} -- der Takt dauert nur {} Viertel", "partial={} -- the measure lasts only {} quarter beats"),
+        ("partial= an Schlag {}: eine andere Stimme reicht schon weiter -- es steht in der Stimme, die zuerst kommt", "partial= at beat {}: another voice already reaches further -- it belongs in the voice that comes first"),
         ("Taktstrich in Takt {}: der Takt hat erst {} von {} Vierteln", "bar line in measure {}: the measure has only {} of {} quarter beats"),
     ]);

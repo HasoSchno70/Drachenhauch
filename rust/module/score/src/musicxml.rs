@@ -381,6 +381,13 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
                 _ => {}
             }
         }
+        // Ein Takt, der in jeder Stimme kürzer ist (Auftakt, vor einer
+        // Wiederholung geteilt), ist ein kurzer Takt -- der letzte bleibt es so.
+        let voll = st.takt_an(takt_anfang).laenge;
+        let laengste = im_takt.iter().copied().max().unwrap_or(0).max(cursor);
+        if laengste > 0 && laengste < voll && mi + 1 < takte.len() && st.kurz_moeglich(laengste) {
+            st.grenzen.entry(takt_anfang).or_default().kurz = Some(laengste);
+        }
         let soll = st.takt_an(takt_anfang).laenge;
         for v in 0..alle_stimmen {
             let sys = v / MAX_STIMMEN;
@@ -396,7 +403,7 @@ pub fn lesen(text: &str, teil: usize) -> Ergebnis<Stueck> {
                 return Err(format!("MusicXML Takt {}: eine Triole ueber den Taktstrich -- kann das Modul nicht", nr));
             }
             offen[v] = None;
-            // Ein kürzerer Takt (Auftakt, Stimme mit Lücke) wird aufgefüllt
+            // Eine Stimme mit Lücke wird aufgefüllt
             // -- nur der letzte darf kurz bleiben; die erste Stimme eines
             // Systems bekommt auch für einen leeren Takt eine Pause, die
             // anderen nicht.
@@ -1145,7 +1152,7 @@ pub fn schreiben(st: &Stueck) -> String {
     let al = if st.grenzen.values().any(|g| g.fine) { " al Fine" }
         else if st.grenzen.values().any(|g| g.zur_coda) { " al Coda" } else { "" };
     for (m, takt) in takte.iter().enumerate() {
-        x.push_str(&format!("    <measure number=\"{}\">\n", m + 1));
+        x.push_str(&format!("    <measure number=\"{}\"{}>\n", takt.zahl, if takt.versatz > 0 { " implicit=\"yes\"" } else { "" }));
         let ga = grenze(takt.start);
         match ga.umbruch {
             1 => x.push_str("      <print new-system=\"yes\"/>\n"),
@@ -1385,18 +1392,18 @@ mod tests {
         assert_eq!(stimmen(FREMD).unwrap(), vec!["Klavier", "Floete"]);
         let s = lesen(FREMD, 0).unwrap();
         assert_eq!((s.zaehler, s.nenner, s.tonart, s.tempo), (3, 4, 1, 80.0));
-        // Der Auftakt (ein Viertel) wird zum vollen Takt aufgefuellt.
+        // Der Auftakt (ein Viertel) bleibt einer.
         // Die zweite Stimme (c3) setzt im zweiten Takt ein: davor Luft.
-        assert_eq!(s.text(), "time=3/4 key=G clef=treble tempo=80\nvoice=1\nd4/4 r/2 | !f {grace a4/8 } <g4~ b4>/4. g4/8 f4/4 | r/2. |\nvoice=2\ns/2. | c3/2. |\n");
+        assert_eq!(s.text(), "time=3/4 key=G clef=treble tempo=80\nvoice=1\npartial=1/4 d4/4 | !f {grace a4/8 } <g4~ b4>/4. g4/8 f4/4 | r/2. |\nvoice=2\ns/4 | c3/2. |\n");
         // Das fn ohne cautionary ist kein erzwungenes Zeichen: die Regeln
         // setzen es ohnehin (G-Dur hat fis).
-        assert!(!s.stimmen[0][4].koepfe[0].ton.aufloesung);
+        assert!(!s.stimmen[0][3].koepfe[0].ton.aufloesung);
         let ev = s.ereignisse();
         // der Vorschlag a4 nimmt dem Akkord eine Achtel vorn weg
         assert_eq!(ev.iter().map(|e| e[2] as i32).collect::<Vec<_>>(), vec![62, 69, 48, 67, 71, 65]);
-        assert_eq!((ev[1][0], ev[1][1], ev[1][3]), (3.0, 0.5, 96.0));
+        assert_eq!((ev[1][0], ev[1][1], ev[1][3]), (1.0, 0.5, 96.0));
         assert_eq!(ev[2][4], 1.0);
-        assert_eq!((ev[3][0], ev[3][1]), (3.5, 1.5)); // g4 gebunden: 1.0 + 0.5
+        assert_eq!((ev[3][0], ev[3][1]), (1.5, 1.5)); // g4 gebunden: 1.0 + 0.5
         assert_eq!(ev[3][3], 96.0); // forte
         let f = lesen(FREMD, 1).unwrap();
         assert_eq!(f.stimmen[0].len(), 1);
@@ -1485,9 +1492,9 @@ mod tests {
         let fremd = FREMD.replace("<backup><duration>6</duration></backup>",
             "<backup><duration>3</duration></backup><attributes><clef><sign>F</sign><line>4</line></clef></attributes><backup><duration>3</duration></backup>");
         let z = lesen(&fremd, 0).unwrap();
-        // Takt 1 (Auftakt, aufgefuellt auf 3/4) und in Takt 2 nach 3 von 6 Achteln
+        // Takt 0 (Auftakt, ein Viertel) und in Takt 2 nach 3 von 6 Achteln
         assert_eq!(z.schluessel_wechsel.iter().map(|(&(s, p), &k)| (s, p, k)).collect::<Vec<_>>(),
-            vec![(0, 3 * PPQ + 3 * PPQ / 2, Schluessel::Bass)]);
+            vec![(0, PPQ + 3 * PPQ / 2, Schluessel::Bass)]);
     }
 
     #[test]
@@ -1655,5 +1662,14 @@ mod tests {
         assert_eq!(z.pedale(1), s.pedale(1));
         assert_eq!(schreiben(&z), x);
         assert!(!z.anweisungen.contains_key(&(0, 8 * PPQ)), "das Ende am Schluss ergibt sich");
+    }
+
+    #[test]
+    fn auftakt_ueber_musicxml() {
+        let s = stueck("time=3/4 partial=1/4 |: g4/4 | c5/4 d e | c5/2 :| partial=1/4 a4/4 | b4/2. | c5/2 |");
+        let x = schreiben(&s);
+        assert!(x.contains("<measure number=\"0\" implicit=\"yes\">"), "{}", x);
+        let z = lesen(&x, 0).unwrap();
+        assert_eq!(z.text(), s.text());
     }
 }
