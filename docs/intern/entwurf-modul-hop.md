@@ -1,7 +1,8 @@
 # Entwurf: das Modul hop (Jump-and-Run-Spiele)
 
-Stand 2026-12-03, noch nicht gebaut. Ein eigenes Modul (`rust/module/hop`,
-wie nav, glow und items), kein Teil der Laufzeit.
+Stand 2026-12-03. Stufe 1 ist gebaut als eigenes Modul (`rust/module/hop`,
+[Handbuch](../modul-hop.md)), Stufe 2 und 3 nicht. Was beim Bau anders wurde,
+steht unter „Beim Bau“.
 
 ## Wozu
 
@@ -33,7 +34,8 @@ Die Datei `wald.hop`:
 hero
     size 12 22
     speed 180
-    jump 56 in 360          // 56 Pixel hoch, nach 360 ms oben
+    jump_height 56          // 56 Pixel hoch,
+    jump_time 360           // nach 360 ms oben
     air_jumps 1             // Doppelsprung
     health 3
 
@@ -163,12 +165,12 @@ anfühlt; eine leere Figur läuft und springt sofort.
 |---|---|
 | `speed 180`, `accel 1400`, `brake 1800`, `air 0.7` | laufen; `air` ist der Anteil der Beschleunigung in der Luft |
 | `run 260` | schneller, solange die Lauftaste gehalten ist |
-| `jump 56 in 360` | Sprunghöhe und Zeit bis oben; die Schwerkraft folgt daraus |
+| `jump_height 56`, `jump_time 360` | Sprunghöhe und Zeit bis oben; die Schwerkraft folgt daraus |
 | `fall 1.4` | so viel schneller fällt sie als sie steigt |
 | `coyote 90`, `buffer 110` | Gnadenfristen nach der Kante und vor der Landung |
 | `air_jumps 1` | Sprünge in der Luft |
-| `wall slide 60`, `wall jump 200` | an der Wand rutschen und sich abstoßen |
-| `dash 400 for 140` | Sprint in eine Richtung, einmal je Bodenkontakt |
+| `wall_slide 60`, `wall_jump 200` | an der Wand rutschen und sich abstoßen |
+| `dash 400`, `dash_time 140` | Sprint in eine Richtung, einmal je Bodenkontakt |
 | `duck 12`, `climb 90`, `swim 110` | ducken (Höhe), klettern, schwimmen |
 | `health 3`, `safe 1000` | Leben und unverwundbare Zeit nach einem Treffer |
 
@@ -220,18 +222,19 @@ bei `story`. Vorgesehen sind: `jump`, `land`, `item`, `stomp`, `hurt`,
 | Bereich | Befehle | Stufe |
 |---|---|---|
 | Datei | `HOP_LOAD`, `HOP_NEW`, `HOP_FREE` | 1 |
-| Level | `HOP_LEVELS`, `HOP_LEVEL$`, `HOP_LEVEL_TITLE$`, `HOP_LEVEL_START`, `HOP_LEVEL_LOAD`, `HOP_LEVEL_NEW`, `HOP_GET_WIDTH`, `HOP_GET_HEIGHT` | 1 |
-| Kacheln | `HOP_TILE_SIZE`, `HOP_GET_TILE$`, `HOP_SET_TILE`, `HOP_TILES` (der sichtbare Ausschnitt als Feld) | 1 |
+| Level | `HOP_LEVELS`, `HOP_LEVEL$`, `HOP_LEVEL_TITLE$`, `HOP_LEVEL_START`, `HOP_LEVEL_LOAD`, `HOP_LEVEL_NEW`, `HOP_LEVEL_WIDTH`, `HOP_LEVEL_HEIGHT` | 1 |
+| Kacheln | `HOP_TILE_SIZE`, `HOP_TILE$`, `HOP_SET_TILE`, `HOP_TILES` (der sichtbare Ausschnitt als Feld) | 1 |
 | Schritt | `HOP_SET_INPUT`, `HOP_STEP` | 1 |
 | Figur | `HOP_X`, `HOP_Y`, `HOP_VX`, `HOP_VY`, `HOP_STATE$`, `HOP_FACING`, `HOP_ON_GROUND`, `HOP_PUSH`, `HOP_SET_POS`, `HOP_SET`, `HOP_GET` | 1 |
 | Ereignisse | `HOP_NEXT$`, `HOP_EVENT_THING`, `HOP_EVENT_X`, `HOP_EVENT_Y` | 1 |
-| Dinge lesen | `HOP_THINGS`, `HOP_THING_KIND$`, `HOP_THING_X`, `HOP_THING_Y`, `HOP_THING_STATE$`, `HOP_THING_FACING`, `HOP_THING_GET` | 1 |
-| Dinge ändern | `HOP_THING_ADD`, `HOP_THING_REMOVE`, `HOP_THING_SET`, `HOP_THING_PUSH`, `HOP_THING_HURT`, `HOP_THING_SET_INPUT`, `HOP_THING_AT` | 2 |
-| Kampf und Stand | `HOP_HURT`, `HOP_ATTACK` (Trefferfeld), `HOP_RESPAWN`, `HOP_SAVE$`, `HOP_RESTORE` | 2 |
+| Dinge lesen | `HOP_THINGS`, `HOP_THING_KIND$`, `HOP_THING_X`, `HOP_THING_Y`, `HOP_THING_STATE$`, `HOP_THING_GET` | 1 |
+| Leben und Zähler | `HOP_HURT`, `HOP_HEALTH`, `HOP_RESPAWN`, `HOP_COUNT`, `HOP_SET_COUNT` | 1 |
+| Dinge ändern | `HOP_THING_FACING`, `HOP_THING_ADD`, `HOP_THING_REMOVE`, `HOP_THING_SET`, `HOP_THING_PUSH`, `HOP_THING_HURT`, `HOP_THING_SET_INPUT`, `HOP_THING_AT` | 2 |
+| Kampf und Stand | `HOP_ATTACK` (Trefferfeld), `HOP_SAVE$`, `HOP_RESTORE` | 2 |
 | Kamera | `HOP_CAMERA_SET`, `HOP_CAMERA_X`, `HOP_CAMERA_Y` | 3 |
 | Wiederholung | `HOP_REPLAY$`, `HOP_GHOST_ADD`, `HOP_GHOST_X`, `HOP_GHOST_Y`, `HOP_GHOST_STATE$` | 3 |
 
-Das sind 59 Befehle. Die erste Schätzung lag bei 90 bis 110. Weniger sind es,
+Das sind 62 Befehle, 43 davon in Stufe 1. Die erste Schätzung lag bei 90 bis 110. Weniger sind es,
 weil Eigenschaften von Figur und Gegnern in der Datei stehen und nicht je
 einen eigenen Befehl brauchen.
 
@@ -278,9 +281,24 @@ bleibt, wo er ist.
 * **Zwei Figuren zugleich:** später möglich, die Dinge mit `mode free`
   können schon fast alles, was dafür nötig ist.
 
-## Zu entscheiden
+## Beim Bau
 
-1. **Name** `hop`?
-2. **Textdatei `.hop`** für Figur, Gegner und Level, dazu Tiled?
-3. **Stufe 1 als eigener PR**, den du spielst, bevor Stufe 2 anfängt?
-4. **Beispiel** Laternenwald?
+Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
+(2026-12-03). Dazugekommen oder anders:
+
+* **Werte der Figur sind einzelne Wörter** (`jump_height 56`,
+  `jump_time 360`) und nicht Sätze (jump 56 in 360): so heißen sie in der
+  Datei wie in `HOP_SET`.
+* **Gegenstände, Marken und Speicherpunkte** sind schon in Stufe 1. Ohne sie
+  wäre das Beispiel ein Spaziergang gewesen. Eine Marke mit `HOP_PUSH` im
+  Programm ist eine Sprungfeder.
+* **Ein Ding im Becken steht im Wasser.** In einer Zeichenkarte belegt es ein
+  Feld, und das Becken hätte dort sonst ein Loch.
+* **Eine Landung braucht zwei Wege:** Endet ein Schritt genau auf dem Boden,
+  stößt die Figur nirgends an. Das Ereignis `land` fehlte dann.
+* **Das Beispiel ist nachweislich zu schaffen:** Ein Rust-Test sucht sich
+  durch beide Level und holt jedes Licht. Er fand beim Bauen der Karten, was
+  zu hoch lag.
+
+Ob sich das Laufen gut anfühlt, entscheidet das Ausprobieren; danach beginnt
+Stufe 2.

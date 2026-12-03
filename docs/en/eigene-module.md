@@ -522,6 +522,17 @@ and recipes, all from a text file (`ITEMS_LOAD`, `ITEMS_MOVE`,
 version from 2026.59 on attaches it to its release as
 `drachenhauch-modul-items.zip`.
 
+## The module hop
+
+Platform games are in
+[`rust/module/hop`](../../rust/module/hop/README.md): slopes, one-way floors,
+moving platforms, ladders and water, hero and levels from a text file or
+Tiled (`HOP_LEVEL_START`, `HOP_STEP`, `HOP_NEXT$`). Its manual is
+[Platform games: the hop module](modul-hop.md), the example
+[`examples/laternenwald`](../../examples/laternenwald/LIESMICH.md); every
+version from 2026.59 on attaches it to its release as
+`drachenhauch-modul-hop.zip`.
+
 ## Security
 
 A module is machine code and may do everything a program may do on the
