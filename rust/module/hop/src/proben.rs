@@ -104,6 +104,62 @@ fn plattformen_tragen_in_jede_richtung() {
     }
 }
 
+/// Der Weg darf Ecken haben, und `loop` schliesst ihn.
+#[test]
+fn plattformen_fahren_um_ecken() {
+    for (weg, orte) in [
+        // zurueck geht es denselben Weg
+        ("move 32 0
+  move 0 -32
+  time 800", vec![(48, (128, 80)), (96, (128, 48)), (120, (128, 48)), (168, (128, 80)), (216, (96, 80)), (240, (96, 80)), (288, (128, 80))]),
+        // ein Dreieck mit 40, 30 und 50 Pixeln, eines je Schritt
+        ("move 40 0
+  move 0 -30
+  loop
+  time 1000", vec![(40, (136, 80)), (70, (136, 50)), (95, (116, 65)), (120, (96, 80)), (144, (96, 80)), (184, (136, 80))]),
+    ] {
+        let karte = format!("{}.......@............
+......p.............
+{}####################", "....................
+".repeat(4), "....................
+".repeat(7));
+        let mut s = spiel(&format!("platform p
+  size 32 8
+  wait 200
+  {weg}"), &karte);
+        let mut lage = None;
+        for i in 1..=600 {
+            let (x, y) = (s.w.dinge[0].x, s.w.dinge[0].y);
+            lauf(&mut s, 1, ein(0.0, 0.0, false));
+            let p = &s.w.dinge[0];
+            assert!((p.x - x).abs() <= 1 && (p.y - y).abs() <= 1, "kein Sprung: {x} {y} {} {}", p.x, p.y);
+            if let Some(o) = orte.iter().find(|o| o.0 == i) { assert_eq!((p.x, p.y), o.1, "{weg} Schritt {i}"); }
+            let l = (s.f.x - p.x, s.f.fuss() - p.y);
+            if i > 20 { assert_eq!(*lage.get_or_insert(l), l, "sie faehrt um jede Ecke mit, Schritt {i}"); }
+        }
+    }
+    // Was ein Absprung mitnimmt: 64 Pixel in 800 ms, erst nach rechts, dann hinauf.
+    let mut s = spiel("platform p
+  move 0 0
+  move 32 0
+  move 0 -32
+  time 800", "@.....
+......
+..p...
+######");
+    let t = s.w.tempo(0);
+    assert!((t.0 - 80.0).abs() < 1e-9 && t.1 == 0.0, "{t:?}");
+    lauf(&mut s, 60, ein(0.0, 0.0, false));
+    let t = s.w.tempo(0);
+    assert!((t.1 + 80.0).abs() < 1e-9 && t.0 == 0.0, "{t:?}");
+    // Schluss in einem Punkt, der schon der Anfang ist, und ein Weg ohne Laenge.
+    for weg in ["move 32 0\n  move -32 0\n  loop", "move 0 0", "wait 100\n  loop"] {
+        let mut s = spiel(&format!("platform p\n  {weg}"), ".@....\n......\np.....\n######");
+        lauf(&mut s, 300, ein(0.0, 0.0, false));
+        assert!(s.w.dinge[0].y == 32 && (0..=32).contains(&s.w.dinge[0].x), "{weg}");
+    }
+}
+
 #[test]
 fn plattform_schiebt_und_zerquetscht() {
     // Der Weg ist frei: sie schiebt.
@@ -121,7 +177,7 @@ fn plattform_schiebt_und_zerquetscht() {
 fn nie_in_einer_wand_auch_in_verrueckten_leveln() {
     let mut z = Z(0x2545F4914F6CDD1D);
     for runde in 0..60 {
-        let mut s = spiel("hero\n  dash 400\n  wall_slide 60\n  wall_jump 160\n  air_jumps 1\n  duck 12\n  health 999999\n  safe 0\nplatform p\n  size 32 8\n  move 40 -24\n  time 700\n  wait 100",
+        let mut s = spiel("hero\n  dash 400\n  wall_slide 60\n  wall_jump 160\n  ledge 200\n  air_jumps 1\n  duck 12\n  health 999999\n  safe 0\nplatform p\n  size 32 8\n  move 40 -24\n  time 700\n  wait 100",
             &format!("{}.@.......p..........\n####################", "....p.........p.....\n".repeat(9)));
         s.f.gross = (6 + z.n(20) as i32, 14 + z.n(24) as i32);
         for i in 0..s.w.kacheln.len() {
@@ -248,6 +304,68 @@ fn wandsprung_rutschen_und_luftsprung() {
 }
 
 #[test]
+fn an_kanten_festhalten() {
+    let karte = "..............\n..............\n......####....\n......####....\n......####....\n......####....\n..@...####....\n##############";
+    let kopf = "hero\n  ledge 250\n  jump_height 70";
+    // Wer gegen die Wand springt, haengt danach mit dem Kopf an ihrer Kante.
+    let haengt = |kopf: &str, karte: &str, dx: f64| {
+        let mut s = spiel(kopf, karte);
+        lauf(&mut s, 30, ein(0.0, 0.0, false));
+        lauf(&mut s, 60, ein(dx, 0.0, false));
+        let m = lauf(&mut s, 120, ein(dx, 0.0, true));
+        (s, m)
+    };
+    let (s, m) = haengt(kopf, karte, 1.0);
+    assert_eq!((m, s.f.zustand, s.f.y, s.f.x + s.f.w), (vec!["jump", "grab"], Zustand::Haengt, 32, 96));
+    // Mehrere Pixel je Schritt: sie faellt an keiner Kante vorbei.
+    for hoehe in 60..78 {
+        let (s, _) = haengt(&format!("hero\n  ledge 250\n  jump_height {hoehe}"), karte, 1.0);
+        assert_eq!((s.f.zustand, s.f.y), (Zustand::Haengt, 32), "{hoehe}");
+    }
+    let (s, _) = haengt("hero\n  jump_height 70", karte, 1.0);
+    assert!(s.f.boden, "ohne ledge faellt sie");
+    // Sie haelt sich ohne Taste, Hoch zieht sie hinauf, in 250 ms.
+    let (mut s, _) = haengt(kopf, karte, 1.0);
+    lauf(&mut s, 200, ein(0.0, 0.0, false));
+    assert_eq!((s.f.zustand, s.f.y), (Zustand::Haengt, 32));
+    let mut n = 0;
+    while !s.f.boden { lauf(&mut s, 1, ein(0.0, -1.0, false)); n += 1; assert!(n < 99 && !s.w.fest(s.f.x, s.f.y, s.f.w, s.f.h)); }
+    assert!((28..=34).contains(&n), "{n} Schritte");
+    lauf(&mut s, 20, ein(0.0, 0.0, false));
+    assert_eq!((s.f.fuss(), s.f.mitte(), s.f.zustand), (32, 96, Zustand::Steht));
+    // Runter laesst los, und sie greift nicht gleich wieder zu.
+    let (mut s, _) = haengt(kopf, karte, 1.0);
+    lauf(&mut s, 1, ein(0.0, 1.0, false));
+    assert!(lauf(&mut s, 120, ein(1.0, 0.0, false)).contains(&"land") && s.f.boden);
+    // Abwenden und springen geht noch.
+    let (mut s, _) = haengt(kopf, karte, 1.0);
+    lauf(&mut s, 4, ein(-1.0, 0.0, false));
+    assert_eq!(lauf(&mut s, 4, ein(-1.0, 0.0, true)), ["jump"]);
+    assert!(s.f.vy < 0.0);
+    // Auch nach links; unter einer Decke ist kein Platz zum Hochziehen.
+    let links: String = karte.lines().map(|z| z.chars().rev().collect::<String>() + "\n").collect();
+    let (s, _) = haengt(kopf, &links, -1.0);
+    assert_eq!((s.f.zustand, s.f.y, s.f.x), (Zustand::Haengt, 32, 128));
+    let (s, _) = haengt(kopf, &karte.replacen("..............", "......####....", 1), 1.0);
+    assert!(s.f.boden, "{:?}", s.f.zustand);
+    // Eine Plattform nimmt mit, wer an ihr haengt, auch beim Hochziehen.
+    for (dx, dy) in [(48, 0), (0, 8), (0, -8), (-32, 8)] {
+        let mut s = spiel(&format!("hero\n  ledge 250\n  jump_height 84\nplatform p\n  size 32 96\n  move {dx} {dy}\n  time 900"),
+            &format!("{0}{0}{0}..........p.........\n{0}{0}{0}{0}.......@............\n####################", "....................\n"));
+        lauf(&mut s, 30, ein(0.0, 0.0, false));
+        let mut e = ein(1.0, 0.0, true);
+        for i in 0..2000 { lauf(&mut s, 1, e); e.sprung = i % 100 < 60; if s.f.griff.is_some() { break; } }
+        let lage = (s.f.x - s.w.dinge[0].x, s.f.y - s.w.dinge[0].y);
+        for i in 0..400 {
+            lauf(&mut s, 1, ein(0.0, 0.0, false));
+            assert_eq!((s.f.x - s.w.dinge[0].x, s.f.y - s.w.dinge[0].y, s.f.zustand), (lage.0, lage.1, Zustand::Haengt), "{dx} {dy} Schritt {i}");
+        }
+        lauf(&mut s, 50, ein(0.0, -1.0, false));
+        assert!(s.f.boden && s.f.fuss() == s.w.dinge[0].y, "{dx} {dy} {:?}", s.f.zustand);
+    }
+}
+
+#[test]
 fn dash_einmal_je_luftfahrt() {
     let mut s = spiel("hero\n  dash 360\n  dash_time 150", &format!("{}.@...................\n####################", "....................\n".repeat(8)));
     lauf(&mut s, 30, ein(0.0, 0.0, false));
@@ -368,24 +486,25 @@ fn laternenwald_ist_zu_schaffen() {
         let mut offen: HashSet<i64> = (0..s.w.dinge.len()).filter(|&i| s.w.dinge[i].da && !s.w.dinge[i].sorte.fest()).map(|i| i as i64).collect();
         offen.insert(-1); // das Ziel
         // Was sich ausser der Figur merken muss, wo sie war.
-        let merken = |s: &Spiel| (s.f.clone(), s.w.zeit, s.zaehler.clone(), s.w.dinge.iter().map(|d| (d.da, d.an, d.soll, d.offen, d.uhr, d.weg)).collect::<Vec<_>>());
+        let merken = |s: &Spiel| (s.f.clone(), s.w.zeit, s.zaehler.clone(), s.w.dinge.iter().map(|d| (d.da, d.an, d.soll, d.offen, d.uhr, d.weg, (d.x, d.y))).collect::<Vec<_>>());
         let mut orte = vec![merken(&s)];
-        let mut heap = BinaryHeap::from([(0i64, 0usize)]);
+        // Zuerst von dort weiter, wo zuletzt etwas Neues kam, sonst der Reihe nach.
+        let mut heap = BinaryHeap::from([(0, 0i64, 0usize)]);
         let mut war = HashSet::new();
-        while let Some((_, n)) = heap.pop() {
+        while let Some((neues, _, n)) = heap.pop() {
             if offen.is_empty() || orte.len() > 400_000 { break; }
             for (x, y, sprung) in [(1.0, 0.0, false), (1.0, 0.0, true), (0.0, 0.0, false), (0.0, 0.0, true), (-1.0, 0.0, false), (-1.0, 0.0, true), (0.0, -1.0, false), (0.0, 1.0, false)] {
                 let dinge;
                 (s.f, s.w.zeit, s.zaehler, dinge) = orte[n].clone();
                 for (j, d) in dinge.into_iter().enumerate() {
-                    (s.w.dinge[j].x, s.w.dinge[j].y) = s.w.ziel_der_platte(j);
                     let z = &mut s.w.dinge[j];
-                    (z.da, z.an, z.soll, z.offen, z.uhr, z.weg) = d;
+                    (z.da, z.an, z.soll, z.offen, z.uhr, z.weg, (z.x, z.y)) = d;
                     z.drin = false;
                 }
+                let war_offen = offen.len();
                 s.f.eingeben(ein(x, y, sprung));
-                // Stehen und warten dauert laenger, sonst waere der Ort derselbe.
-                for _ in 0..if s.f.boden && (x, y, sprung) == (0.0, 0.0, false) { 60 } else { 12 } {
+                // Warten und Schieben dauern laenger, sonst waere der Ort derselbe.
+                for _ in 0..if s.f.boden && (x, y, sprung) == (0.0, 0.0, false) { 60 } else if s.f.zustand == Zustand::Schiebt { 30 } else { 12 } {
                     s.schritt(1.0 / 120.0);
                     while let Some(e) = s.warten.pop_front() {
                         if e.ding >= 0 || e.art == "goal" { offen.remove(&e.ding); }
@@ -397,10 +516,11 @@ fn laternenwald_ist_zu_schaffen() {
                 if f.leben < 3 { continue; }
                 let phase = if f.boden { s.w.zeit / 60 % 14 } else { (f.vy / 100.0).round() as i64 as u64 };
                 let tore: Vec<usize> = (0..s.w.dinge.len()).filter(|&j| s.w.dinge[j].soll).collect();
+                let kisten: Vec<i32> = s.w.kisten.iter().map(|&j| s.w.dinge[j].x / 16).collect();
                 let schluessel = s.zaehler.get("schluessel").copied();
-                if !war.insert((f.mitte() / 8, f.fuss() / 8, phase, f.boden, sprung, (f.vx / 70.0) as i32, f.k.air_jumps as i32, tore, schluessel)) { continue; }
+                if !war.insert((f.mitte() / 8, f.fuss() / 8, phase, f.boden, sprung, (f.vx / 70.0) as i32, f.k.air_jumps as i32, tore, schluessel, kisten)) { continue; }
                 orte.push(merken(&s));
-                heap.push((-(orte.len() as i64), orte.len() - 1));
+                heap.push((neues + (offen.len() < war_offen) as i32, -(orte.len() as i64), orte.len() - 1));
             }
         }
         let rest: Vec<String> = offen.iter().map(|&i| if i < 0 { "Ziel".into() } else {

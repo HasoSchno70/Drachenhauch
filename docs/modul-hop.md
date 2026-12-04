@@ -79,7 +79,7 @@ WEND
 `HOP_X` und `HOP_Y` nennen die **Mitte der Füße**. So passt ein Bild jeder
 Größe, ohne dass man das Trefferrechteck kennt.
 
-Ein vollständiges Spiel mit drei Leveln, Gegnern, Parallaxe und Tönen ist
+Ein vollständiges Spiel mit vier Leveln, Gegnern, Parallaxe und Tönen ist
 [`examples/laternenwald`](../examples/laternenwald/LIESMICH.md).
 
 ## Die Datei
@@ -95,15 +95,18 @@ Millisekunden.
 | `hero` | die Figur | siehe unten |
 | `item name` | etwas zum Einsammeln | `size b h`, `gives zähler [menge]` |
 | `mark name` | eine Stelle, die meldet, wenn die Figur sie betritt | `size b h`, `checkpoint`, `bounce px`, `wind x y`, `opens tür`, `toggles tür`, `holds tür` |
-| `platform name` | eine Plattform | `size b h`, `move x y`, `time ms`, `wait ms`, `bridge` |
+| `platform name` | eine Plattform | `size b h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge` |
 | `enemy name` | ein Gegner | siehe unten |
 | `shot name` | ein Schuss | `size b h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
 | `door name` | eine Tür | `size b h`, `key zähler [menge]`, `open` |
 | `block name` | ein Block, der brechen kann | `size b h`, `head`, `hit`, `step ms`, `bridge`, `drops name`, `back ms` |
+| `crate name` | eine Kiste zum Schieben | `size b h` |
 | `level name "Titel"` | ein Level | `zeichen = name`, `room`, `map` |
 
 Eine Plattform fährt um `move` hin und in derselben Zeit zurück und wartet an
-beiden Enden `wait`. Mit `bridge` springt man von unten hindurch. Jedes Ding
+beiden Enden `wait`. Jede weitere Zeile `move` setzt den Weg fort, `time` gilt
+für den ganzen. Mit `loop` fährt sie vom letzten Punkt geradewegs zum Anfang,
+statt umzukehren. Mit `bridge` springt man von unten hindurch. Jedes Ding
 trägt auch eigene Werte (`farbe = "gelb"`), die `HOP_THING_GET` liest und
 `HOP_THING_SET` ändert.
 
@@ -122,15 +125,21 @@ Alles hat eine Vorgabe; eine Figur ganz ohne Zeilen läuft und springt sofort.
 | `coyote`, `buffer` | 90, 110 | Gnadenfrist nach der Kante und vor der Landung |
 | `air_jumps` | 0 | Sprünge in der Luft |
 | `wall_slide`, `wall_jump` | 0, 0 | an der Wand rutschen, sich abstoßen |
+| `ledge` | 0 | hält sich an Kanten fest und braucht so viele ms, sich hochzuziehen |
 | `dash`, `dash_time` | 0, 140 | Sprint in eine Richtung, einmal je Bodenkontakt |
 | `duck` | 0 | Höhe, wenn sie sich duckt |
 | `climb`, `swim` | 80, 100 | klettern, schwimmen |
+| `push` | 50 | schiebt Kisten so schnell, höchstens 120 (0 = kann sie nicht) |
 | `belt` | 60 | Tempo der Laufbänder |
 | `health`, `safe` | 1, 1000 | Leben und sichere Zeit nach einem Treffer |
 
 Man schreibt die **Sprunghöhe** und nicht Kraft und Schwerkraft: ob sie über
 drei Kacheln kommt, steht in der Datei. `HOP_SET` ändert einen Wert im
 Spiel, etwa `air_jumps` nach einem Fund.
+
+Eine Figur mit `ledge` hält sich fest, wenn sie im Fallen gegen eine Wand
+drückt und ihr Kopf die Kante erreicht. Springen oder Hoch zieht sie hinauf,
+Runter lässt los.
 
 ### Gegner
 
@@ -145,7 +154,7 @@ Zeilen, beliebig kombiniert:
 | `edge` | dreht auch an Kanten um |
 | `hop ms` | springt so oft; ohne `walk` kommt er nur im Sprung voran |
 | `chase px` | läuft auf die Figur zu, wenn sie so nah ist |
-| `fly` | fliegt, mit `move x y`, `time ms`, `wait ms` hin und her wie eine Plattform |
+| `fly` | fliegt, mit `move x y`, `loop`, `time ms`, `wait ms` wie eine Plattform |
 | `wave px [ms]` | schwebt dabei auf und ab |
 | `shoot schuss ms` | schießt so oft, wenn die Figur höchstens 20 Kacheln weit weg ist |
 | `stomp n` | ein Sprung auf den Kopf kostet ihn so viel Leben (1); bei 0 tut er der Figur weh |
@@ -178,11 +187,11 @@ DIM boss AS INTEGER = HOP_THINGS(h, "boss")[0]
 HOP_THING_SET_INPUT(h, boss, SGN(HOP_X(h) - HOP_THING_X(h, boss)), 0, NOT HOP_ON_GROUND(h))
 ```
 
-### Türen, Schalter, Blöcke
+### Türen, Schalter, Blöcke, Kisten
 
 Eine Marke öffnet eine Tür beim Betreten (`opens`), schaltet sie jedes Mal um
 (`toggles`) oder hält sie offen, solange jemand daraufsteht (`holds`, auch ein
-Gegner). Eine Tür mit `key` nimmt sich den Schlüssel beim Berühren. Keine Tür
+Gegner oder eine Kiste). Eine Tür mit `key` nimmt sich den Schlüssel beim Berühren. Keine Tür
 geht auf jemanden zu.
 
 ```text
@@ -200,6 +209,20 @@ Ein Block bricht, wenn die Figur von unten dagegenspringt (`head`), wenn ein
 Hieb oder ein eigener Schuss ihn trifft (`hit`) oder eine Weile, nachdem sie
 ihn betreten hat (`step`). Eine Marke mit `bounce 100` wirft die Figur 100
 Pixel hoch, eine mit `wind 0 -120` trägt sie nach oben.
+
+Eine Kiste (`crate`) schiebt die Figur vor sich her, auch mehrere auf einmal.
+Kisten fallen, fahren auf Plattformen mit, lassen sich stapeln und tragen, wer
+daraufsteht. Eine Schräge gehen sie nicht hinauf. Wem eine auf den Kopf fällt,
+der ist platt. Fällt eine aus dem Level, liegt sie nach einer Sekunde wieder an
+ihrem Platz, und mit `HOP_RESPAWN` tun das alle: Ein verschobenes Rätsel fängt
+so von vorn an.
+
+```text
+crate stein
+mark platte
+  size 16 4
+  holds tor
+```
 
 ### Die Karte
 
@@ -244,13 +267,13 @@ Was geschah, holt `HOP_NEXT$` ab, eines nach dem anderen, bis `""` kommt:
 
 | Ereignis | Wann |
 |---|---|
-| `jump`, `land`, `dash`, `splash` | gesprungen, gelandet, Sprint, ins Wasser |
+| `jump`, `land`, `dash`, `grab`, `splash` | gesprungen, gelandet, Sprint, an einer Kante, ins Wasser |
 | `item` | etwas eingesammelt (`gives` hat schon gezählt) |
 | `enter`, `checkpoint` | eine Marke betreten; beim ersten Mal auch gespeichert |
 | `spring`, `switch`, `door`, `locked` | Feder, Schalter, eine Tür ging auf oder zu, der Schlüssel fehlt |
 | `stomp`, `hit`, `kill` | auf einen Gegner gesprungen, ihn getroffen, er ist besiegt |
-| `break`, `burst` | ein Block brach, ein Schuss schlug ein |
-| `hurt`, `crush`, `dead` | getroffen, von einer Plattform zerquetscht, tot |
+| `break`, `burst` | ein Block brach oder eine Kiste wurde zerdrückt, ein Schuss schlug ein |
+| `hurt`, `crush`, `dead` | getroffen, von einer Plattform oder Kiste zerquetscht, tot |
 | `goal` | am Ziel |
 
 Das Ding dazu nennt `HOP_EVENT_THING`, den Ort `HOP_EVENT_X` und
@@ -361,7 +384,7 @@ Geist berührt nichts. Er endet mit dem Level.
 | `HOP_Y(hop)` | Höhe der Füße zum Zeichnen |
 | `HOP_VX(hop)` | Geschwindigkeit nach rechts |
 | `HOP_VY(hop)` | Geschwindigkeit nach unten |
-| `HOP_STATE$(hop)` | `idle`, `run`, `brake`, `jump`, `fall`, `duck`, `slide`, `climb`, `swim`, `dash`, `hurt` oder `dead` |
+| `HOP_STATE$(hop)` | `idle`, `run`, `brake`, `jump`, `fall`, `duck`, `slide`, `hang`, `push`, `climb`, `swim`, `dash`, `hurt` oder `dead` |
 | `HOP_FACING(hop)` | 1 = schaut nach rechts, -1 = nach links |
 | `HOP_ON_GROUND(hop)` | steht sie? |
 | `HOP_PUSH(hop, vx, vy)` | stößt sie; die Steuerung setzt kurz aus |
@@ -370,7 +393,7 @@ Geist berührt nichts. Er endet mit dem Level.
 | `HOP_GET(hop, name)` | ein Wert der Figur, dazu `width` und `height`, wie groß sie gerade ist |
 | `HOP_HURT(hop, amount = 1)` | verletzt sie; `FALSE`, solange sie nach einem Treffer sicher ist |
 | `HOP_HEALTH(hop)` | ihr Leben, 0 = tot |
-| `HOP_RESPAWN(hop)` | stellt sie mit vollem Leben an den Start oder den letzten Speicherpunkt, lebende Gegner auf ihren Platz |
+| `HOP_RESPAWN(hop)` | stellt sie mit vollem Leben an den Start oder den letzten Speicherpunkt, lebende Gegner und alle Kisten auf ihren Platz |
 | `HOP_COUNT(hop, name)` | wie viel gesammelt ist |
 | `HOP_SET_COUNT(hop, name, value)` | setzt einen Zähler |
 | `HOP_NEXT$(hop)` | das nächste Ereignis, `""` = keins mehr |

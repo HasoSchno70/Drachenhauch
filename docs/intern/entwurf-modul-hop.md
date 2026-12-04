@@ -1,6 +1,6 @@
 # Entwurf: das Modul hop (Jump-and-Run-Spiele)
 
-Stand 2026-12-03. Alle drei Stufen sind gebaut als eigenes Modul
+Stand 2026-12-04. Alle drei Stufen und eine vierte sind gebaut als eigenes Modul
 (`rust/module/hop`, [Handbuch](../modul-hop.md)). Was beim Bau anders wurde,
 steht unter „Beim Bau“.
 
@@ -326,3 +326,16 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
 * **Die Kamera gleicht nur aus, was springt.** Waagerecht folgt sie ohne
   Verzögerung, weich sind Vorausschau, Höhe und der Wechsel des Raums. Eine
   insgesamt träge Kamera hinge einer schnellen Figur nach.
+
+**Stufe 4** (2026-12-04): Kisten, Kanten und längere Wege für Plattformen.
+
+* **Eine Kiste ist eine Plattform, die fällt.** Sie wandert mit demselben
+  Schritt um ein Pixel wie eine Plattform und nimmt darum mit, wer
+  daraufsteht. Vor ihr rücken erst die Kisten im Weg. Jeder kommt je Pixel
+  höchstens einmal mit, sonst liefe doppelt so weit, wer auf zweien steht.
+* **Was schon fällt, schiebt keiner.** Sonst rutschte eine Kiste über ein Loch
+  hinweg, das genau so breit ist wie sie, und gerade dafür sind Kisten da.
+* **Kisten fangen mit der Figur neu an.** Wer eine in eine Ecke schiebt, käme
+  sonst nie mehr weiter.
+* **Eine Kante ist ein Pixel** und keine Kachel: Die Figur merkt sich, woran
+  sie hängt, und fährt mit, wenn es sich bewegt.
