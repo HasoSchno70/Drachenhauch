@@ -457,15 +457,16 @@ changes of time, key and clef, repeats, segno, coda and D.C./D.S. and up to
 16 staves of four voices each, also with beams, slurs and tuplets across
 two staves, plus hairpins, chord symbols, fingering, trills, arpeggios,
 octave lines, pedal, pickup measures, changes of tempo and texts,
-tablature, chord diagrams, cue notes, figured bass, free time and quarter
+tablature with guitar techniques, chord diagrams, cue notes, figured bass, free time and quarter
 tones (`SCORE_NEW`,
-`SCORE_ADD`, `SCORE_SET_STAFF`, `SCORE_SET_VOICE`), from MusicXML and ABC
-(`SCORE_LOAD`, also `.mxl`) or pitch by pitch (`SCORE_ADD_NOTE`, `SCORE_ADD_CHORD`), laid
+`SCORE_ADD`, `SCORE_SET_STAFF`, `SCORE_SET_VOICE`), from MusicXML, ABC and
+MIDI files (`SCORE_LOAD`) or pitch by pitch (`SCORE_ADD_NOTE`, `SCORE_ADD_CHORD`), laid
 out by the rules of engraving (`SCORE_LAYOUT`) and returned as glyphs of
 the built-in music font, lines and triangles (`SCORE_GLYPHS`,
 `SCORE_LINES`, `SCORE_SHAPES`, words like "D.C. al Fine" in `SCORE_WORDS`),
-plus the events to play (`SCORE_EVENTS`);
-`SCORE_SAVE` writes MusicXML for MuseScore and other programs, a MIDI file to
+plus the events to play (`SCORE_EVENTS`) and which note sounds just now
+(`SCORE_NOTES_PLAYING`, `SCORE_GLYPH_NOTES`);
+`SCORE_SAVE` writes MusicXML for MuseScore and other programs, ABC, a MIDI file to
 listen to or an SVG picture. An editor
 asks which note is at a point of the layout and changes its pitches, marks
 and slurs (`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`,
@@ -482,7 +483,7 @@ score that way, each instrument in its own key. Drums have a clef of their own
 composer, copyright and lyrics are part of the layout (`SCORE_SET_INFO`,
 `SCORE_ADD_LYRICS`), `SCORE_LAYOUT` breaks onto pages,
 `SCORE_GLYPH_OUTLINE` gives the outlines of the glyphs for a PDF, and
-`SCORE_FROM_NOTES` writes played notes (a `.mid` file, a keyboard) as
+`SCORE_FROM_NOTES` writes played notes (from a keyboard) as
 notation: quantized, with triplets, voices, staves, key and spelling.
 The module computes, the program draws and plays -- how is shown by
 [`examples/notensatz/main.dh`](../../examples/notensatz/main.dh). Every

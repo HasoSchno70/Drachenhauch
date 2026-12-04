@@ -1701,3 +1701,99 @@ time=4/4 key=C clef=soprano tempo=120 / c4/1 |dashed clef=subbass c3/1 |dotted c
 Eins,Zwei time=4/4 key=C clef=treble tempo=120 / b4/1 | b4/1 | / 
 time=4/4 key=C clef=treble tempo=120 / voice=1 / c5/1 | c+5/2 bb+4/2 | / voice=2 / e4/1 | s/1 | / 
 time=free key=C clef=treble tempo=120 / c5/4 d5/4 e5/4 f5/4 g5/4 | a5/2 | / 
+
+=== klingende noten midi als noten abc schreiben gitarre und schlagzeuglinien
+' Stufe 12: SCORE_NOTES_PLAYING, SCORE_GLYPH_NOTES, SCORE_LOAD mit .mid,
+' SCORE_ABC$, Gitarrentechniken, lines=.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+' Der Notentext eines Stuecks in einer Zeile
+FUNCTION zeile$(s AS SCORE) AS STRING
+    RETURN REPLACE$(SCORE_TEXT$(s), CHR$(10), " / ")
+END FUNCTION
+' Der Rundweg ueber MusicXML: derselbe Notentext?
+FUNCTION rund(s AS SCORE) AS BOOLEAN
+    SCORE_SAVE(s, "r.musicxml")
+    RETURN SCORE_TEXT$(SCORE_LOAD("r.musicxml")) = SCORE_TEXT$(s)
+END FUNCTION
+FUNCTION reihe$(f AS ARRAY OF INTEGER) AS STRING
+    DIM t AS STRING
+    DIM k AS INTEGER
+    FOR EACH k IN f
+        t = t + STR$(k) + " "
+    NEXT
+    RETURN t + "| "
+END FUNCTION
+
+' Welche Noten klingen, und was sie zeichnet
+DIM a AS SCORE = SCORE_NEW("title=""Lied"" c5/4 <e g>/2 r/4 staff=2 clef=bass c3/1")
+PRINT reihe$(SCORE_NOTES_PLAYING(a, 0.5)); reihe$(SCORE_NOTES_PLAYING(a, 1.0)); reihe$(SCORE_NOTES_PLAYING(a, 3.5))
+DIM hoehe AS FLOAT = SCORE_LAYOUT(a, 60)
+DIM wem AS ARRAY OF INTEGER = SCORE_GLYPH_NOTES(a)
+DIM g AS ARRAY OF FLOAT = SCORE_GLYPHS(a)
+DIM n, i AS INTEGER
+FOR i = 0 TO LEN(wem) - 1
+    IF wem[i] = 1 THEN n = n + 1
+NEXT
+PRINT LEN(wem) = LEN(g) / 5; " "; n; " "; LEN(SCORE_LINE_NOTES(a)) = LEN(SCORE_LINES(a)) / 5; " "; LEN(SCORE_SHAPE_NOTES(a)) = LEN(SCORE_SHAPES(a)) / 6
+
+' Eine MIDI-Datei als Noten: zwei Instrumente, Takt, Tonart, Auftakt
+DIM m AS SCORE = SCORE_NEW("time=3/4 key=G tempo=90 partial=1/4 part=""Flute"" program=74 d5/4 | g/4 a b | c6/2. | staff=2 part=""Drums"" clef=percussion r/4 | bd/4 hh hh | bd/2. |")
+SCORE_SAVE(m, "m.mid")
+PRINT JOIN$(SCORE_PARTS("m.mid"), ","); " "; zeile$(SCORE_LOAD("m.mid", -1))
+TRY
+    m = SCORE_LOAD("m.mid", 5)
+CATCH f
+    PRINT f
+END TRY
+
+' ABC schreiben und wieder lesen
+DIM b AS SCORE = SCORE_NEW("title=""Reel"" time=2/4 key=D |: ""D""d5/8-. f# a/4 | {3 g/8 f# e } d/8( e) :|")
+SCORE_SAVE(b, "b.abc")
+PRINT READALL$("b.abc");
+PRINT SCORE_TEXT$(SCORE_LOAD("b.abc")) = SCORE_TEXT$(b); " "; SCORE_ABC$(b) = READALL$("b.abc")
+
+' Gitarrentechniken: der Bogen mit H und P, gezogene Saiten klingen hinauf
+DIM c AS SCORE = SCORE_NEW("a3/8-ho b3-po a3/4 d4/2-bend2 staff=2 clef=tab")
+PRINT SCORE_LAYOUT(c, 80) > 0; " "; JOIN$(SCORE_WORDS(c), ","); " "; rund(c)
+DIM e AS ARRAY OF FLOAT = SCORE_EVENTS(c)
+PRINT LEN(e) / 5; " "; e[17]; " "; e[22]; " "; e[27]
+
+' Schlagzeug auf einer Linie
+DIM d AS SCORE = SCORE_NEW("clef=percussion lines=1 x81/4 x81 x81/2")
+PRINT zeile$(d); " "; rund(d)
+TRY
+    d = SCORE_NEW("lines=1 c4/4")
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+0 3 | 1 3 | 3 | 
+TRUE 2 TRUE TRUE
+Flute,Drums time=3/4 key=G clef=treble tempo=90 part="Flute" program=74 / partial=1/4 !mf d5/4 | g5/4 a5/4 b5/4 | c6/2. | / staff=2 clef=percussion part="Drums" / r/4 | !mf bd/4 hh/4 hh/4 | bd/2. | / 
+SCORE_LOAD: 'm.mid': part 5 -- die Datei hat 2 Instrumente (gezaehlt ab 0)
+X:1
+T:Reel
+M:2/4
+L:1/8
+%%printtempo 0
+Q:1/4=120
+V:1 clef=treble
+K:D
+|:"D".df a2 | (3:2:3gfe (de) :|
+TRUE TRUE
+TRUE H,P,full TRUE
+6.0 62.0 63.0 64.0
+time=4/4 key=C clef=percussion tempo=120 lines=1 / x81/4 x81/4 x81/2 | /  TRUE
+SCORE_NEW: lines=1 gibt es nur fuer Schlagzeug -- davor clef=percussion

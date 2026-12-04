@@ -459,17 +459,19 @@ ineinander), Vorschlagsnoten, Takt-, Tonart- und Schlüsselwechseln,
 Wiederholungen, Segno, Coda und D.C./D.S. und bis zu 16 Systemen zu je
 vier Stimmen, auch mit Balken, Bögen und Triolen über zwei Systeme, dazu
 Crescendo-Gabeln, Akkordsymbole, Fingersatz, Triller, Arpeggio,
-Oktavierung und Pedal, Auftakt, Tempowechsel und Texte, Tabulatur,
+Oktavierung und Pedal, Auftakt, Tempowechsel und Texte, Tabulatur mit
+Gitarrentechniken,
 Griffbilder, Stichnoten, Generalbass, freie Takte und Vierteltöne
 (`SCORE_NEW`, `SCORE_ADD`, `SCORE_SET_STAFF`, `SCORE_SET_VOICE`), aus
-MusicXML und ABC (`SCORE_LOAD`, auch `.mxl`) oder Ton für Ton (`SCORE_ADD_NOTE`,
+MusicXML, ABC und MIDI-Dateien (`SCORE_LOAD`) oder Ton für Ton (`SCORE_ADD_NOTE`,
 `SCORE_ADD_CHORD`),
 gesetzt nach den Regeln des Notenstichs (`SCORE_LAYOUT`) und zurück als
 Zeichen der eingebauten Notenschrift, Linien und Dreiecke
 (`SCORE_GLYPHS`, `SCORE_LINES`, `SCORE_SHAPES`, Wörter wie „D.C. al Fine“
 in `SCORE_WORDS`), dazu die Ereignisse zum
-Abspielen (`SCORE_EVENTS`); `SCORE_SAVE` schreibt MusicXML für MuseScore
-und andere Programme, eine MIDI-Datei zum Hören oder ein SVG-Bild. Ein Editor fragt, welche Note an einer Stelle des
+Abspielen (`SCORE_EVENTS`) und welche Note gerade klingt
+(`SCORE_NOTES_PLAYING`, `SCORE_GLYPH_NOTES`); `SCORE_SAVE` schreibt MusicXML für MuseScore
+und andere Programme, ABC, eine MIDI-Datei zum Hören oder ein SVG-Bild. Ein Editor fragt, welche Note an einer Stelle des
 Satzes steht, und ändert ihre Töne, Zeichen und Bögen (`SCORE_NOTE_AT`,
 `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`, `SCORE_NOTE_SET_MARKS`,
 `SCORE_ADD_SLUR`) oder was an einem Schlag steht, von der Tonart bis zum
@@ -482,7 +484,7 @@ einem den Stimmauszug, für transponierende Instrumente so, wie der Spieler
 liest; `SCORE_SET_WRITTEN` schreibt die ganze Partitur so, jedes Instrument
 in seiner Tonart. Schlagzeug hat seinen eigenen Schlüssel (`SCORE_STAFF_CLEF$`). Titel, Komponist, Fußzeile und Liedtext stehen im Satz
 (`SCORE_SET_INFO`, `SCORE_ADD_LYRICS`), `SCORE_LAYOUT` bricht auf Seiten
-um, `SCORE_GLYPH_OUTLINE` liefert die Umrisse der Zeichen für ein PDF, und `SCORE_FROM_NOTES` schreibt gespielte Töne (eine `.mid`-Datei, ein
+um, `SCORE_GLYPH_OUTLINE` liefert die Umrisse der Zeichen für ein PDF, und `SCORE_FROM_NOTES` schreibt gespielte Töne (von einem
 Keyboard) als Noten: quantisiert, mit Triolen, Stimmen, Systemen, Tonart
 und Schreibweise. Das Modul rechnet, das Programm zeichnet und
 spielt -- wie, zeigt

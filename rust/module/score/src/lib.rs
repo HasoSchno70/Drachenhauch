@@ -1007,6 +1007,8 @@ doku!(
         ("mitten in einer Triole laesst sich nichts einfuegen", "nothing can be inserted inside a tuplet"),
         ("die Dauer reicht in eine Triole -- dort bleibt jede Note, wie sie ist", "the duration reaches into a tuplet -- every note there stays as it is"),
         ("transpose={} -- erwartet -36 bis 36 Halbtoene, Klarinette in B: -2", "transpose={} -- expected -36 to 36 semitones, clarinet in B flat: -2"),
+        ("lines={} -- erwartet 1 bis 5", "lines={} -- expected 1 to 5"),
+        ("lines={} gibt es nur fuer Schlagzeug -- davor clef=percussion", "lines={} is only for drums -- clef=percussion before it"),
         ("written={} -- erwartet on oder off", "written={} -- expected on or off"),
         ("Zeichen {} gibt es in Noto Music nicht", "Noto Music has no glyph {}"),
         ("multirest={} -- erwartet on oder off", "multirest={} -- expected on or off"),

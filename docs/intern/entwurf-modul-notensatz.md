@@ -387,6 +387,7 @@ d5/4 g4/8 a b c5 | d5/4 g4 g | e5/4 c5/8 d e f# | g5/4 g4~ g/8 r |
 | `[1,2` `x3` `sim`, `!cresc.` `above="rit. ---"` `-trline`, `program=` `swing=` | Durchgänge, gestrichelte Linien, Klang (9) |
 | `tempo=4.=60`, `f#!` `f#?`, `{after …}`, `copyright=` `pages=on` | Tempo mit Notenwert, Vorzeichen zur Vorsicht, Nachschläge, Fußzeile und Seitenzahlen (10) |
 | `time=free` `partial=5/4`, `{3 c4/4 {3 d/8 e f } g/4 }`, <code>&#124;dashed</code>, `c#+4` | freie und überlange Takte, Triolen ineinander und über den Taktstrich, besondere Taktstriche, Vierteltöne (11) |
+| `-ho` `-po` `-bend1` … `-vib`, `lines=1` | Gitarrentechniken, Schlagzeug auf weniger Linien (12) |
 | `partial=1/4`, `tempo=` überall, `above=` `below=` `mark=` `numbers=on` | Auftakt, Tempowechsel, Texte, Übungszeichen, Taktzahlen (5) |
 | `{trem3 c4/2 e}`, `clef=tab` `tuning=` `-s2`, `fig="6 4"`, `written=on` | Tremolo zwischen zwei Noten, Tabulatur, Generalbass, geschriebene Partitur (7) |
 | `part="Violine" abbr="Vl."` | mit diesem System beginnt ein Instrument (5) |
@@ -583,3 +584,15 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
      sie in den Notenlinien verschwinden -- das Modul zeichnet sie selbst.
    - Der letzte Taktstrich ist von sich aus ein Schlussstrich; wer dort
      einen anderen schreibt, bekommt ihn auch.
+12. **gebaut**: welche Note ein Zeichen zeichnet und welche gerade klingt,
+   MIDI-Dateien als Noten, ABC schreiben, Gitarrentechniken, Schlagzeug auf
+   weniger als fünf Linien. Funde:
+   - Eine MIDI-Datei sagt selbst, wie lang ein Auftakt ist: als Taktart für
+     diesen einen Takt. Die eigene schreibt es jetzt auch so, sonst kam der
+     Rundweg verschoben zurück.
+   - Vielen MIDI-Dateien fehlt die Tonart, sie steht dann als C-Dur da.
+     C-Dur gilt darum nur, wenn die Noten nicht widersprechen.
+   - Was Aufschlagen, Abziehen und Rutschen verbindet, geht nur auf einer
+     Saite. Die Suche nach dem bequemsten Griff nahm sonst für a-b die leere
+     Nachbarsaite.
+   - In MusicXML liegt E4 auf der untersten Linie, wie viele es auch sind.

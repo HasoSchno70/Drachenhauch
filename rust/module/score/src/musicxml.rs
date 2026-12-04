@@ -6,9 +6,8 @@
 //! Auftretens) -- mit Akkorden, Haltebögen, Legatobögen, Artikulation,
 //! Pausen, Triolen, Dynamik, Tempo, Takt- und Tonartwechseln,
 //! Wiederholungen samt Klammern, Schlüsseln und Schlüsselwechseln, Gabeln,
-//! Akkordsymbolen, Oktavierung, Pedal und Fingersatz. Was das
-//! Modell noch nicht kennt (Triolen über den Taktstrich), ist ein Fehler mit
-//! Taktnummer, kein stilles Weglassen. Geschrieben wird MusicXML 4.0.
+//! Akkordsymbolen, Oktavierung, Pedal und Fingersatz. Was sich
+//! nicht lesen lässt, ist ein Fehler mit Taktnummer, kein stilles Weglassen. Geschrieben wird MusicXML 4.0.
 //!
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
 //! Attribute, Text und die fünf Entitäten -- keine Namensräume, kein Schema.
