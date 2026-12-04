@@ -21,6 +21,7 @@ CONST WAHL = &H2E86C1
 
 DIM stueck AS SCORE
 DIM sp AS FLOAT = 11            ' Pixel je Linienabstand
+DIM daneben AS INTEGER = 0      ' so viele Pixel des Fensters gehoeren nicht zum Blatt
 
 ' Die Felder des Satzes -- neu, wenn sich die Breite aendert.
 DIM glyphen AS ARRAY OF FLOAT
@@ -68,7 +69,7 @@ END SUB
 
 ' Das Stueck auf die Breite des Fensters setzen und laden, was der Satz braucht.
 SUB setzen()
-    hoehe = SCORE_LAYOUT(stueck, (SCREENWIDTH() - 2 * RAND) / sp)
+    hoehe = SCORE_LAYOUT(stueck, (SCREENWIDTH() - daneben - 2 * RAND) / sp)
     glyphen = SCORE_GLYPHS(stueck)
     woerter = SCORE_WORDS(stueck)
     linien = SCORE_LINES(stueck)
@@ -141,6 +142,8 @@ DIM ereignisse AS ARRAY OF FLOAT
 DIM geplant AS INTEGER          ' so weit (in ereignisse) ist geplant
 DIM klaenge AS ARRAY OF INTEGER
 DIM abSekunde AS FLOAT = 0      ' von hier an spielt die Uhr
+DIM stumm AS ARRAY OF STRING    ' die Namen der Instrumente, die schweigen, ...
+DIM allein AS ARRAY OF STRING   ' ... und die, die man allein hoert
 
 SUB anhalten()
     IF spielt THEN AUDIO_CLOCK_REMOVE(uhr)
@@ -162,6 +165,13 @@ FUNCTION instrument(stimme AS FLOAT) AS INTEGER
         teil = teil - 1
     WEND
     RETURN teil
+END FUNCTION
+
+' Ob man dieses Instrument gerade hoert.
+FUNCTION zuHoeren(teil AS INTEGER) AS BOOLEAN
+    DIM n AS STRING = SCORE_PART_NAME$(stueck, teil)
+    IF ARRAY_INDEXOF(stumm, n) >= 0 THEN RETURN FALSE
+    RETURN LEN(allein) = 0 OR ARRAY_INDEXOF(allein, n) >= 0
 END FUNCTION
 
 ' Ein Ton in der Klangfarbe seines Instruments (program= im Notentext, nach
@@ -210,6 +220,10 @@ SUB planen(jetzt AS FLOAT)
         DIM schlag AS FLOAT = ereignisse[geplant]
         DIM t AS FLOAT = SCORE_SECONDS(stueck, schlag)
         IF t > jetzt + 2 THEN RETURN
+        IF NOT zuHoeren(instrument(ereignisse[geplant + 4])) THEN
+            geplant = geplant + 5
+            CONTINUE
+        END IF
         DIM ms AS INTEGER = MAX(30, INT((SCORE_SECONDS(stueck, schlag + ereignisse[geplant + 1]) - t) * 1000))
         DIM klang AS INTEGER
         IF schlagzeug(ereignisse[geplant + 4]) THEN

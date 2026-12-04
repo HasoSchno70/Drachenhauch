@@ -1,0 +1,186 @@
+' ============================================================
+'  Das Feld rechts im Noteneditor: wer spielt mit?
+' ============================================================
+'  Gehoert zu editor.dh. Instrumente dazunehmen, wegnehmen, umstellen und
+'  umbenennen (SCORE_PART_ADD, _DELETE, _MOVE, _SET_NAME, _SET_PROGRAM) und beim
+'  Abspielen stumm schalten oder allein hoeren (blatt.dh).
+' ============================================================
+
+CONST FELD = 250                ' so breit
+
+DIM leute AS GUI_WINDOW = GUI_WINDOW("Besetzung", 0, 100, FELD, 600)
+GUI_WINDOW_CHROME(leute, FALSE)
+GUI_WINDOW_SET_MOVABLE(leute, FALSE)
+GUI_WINDOW_BACKGROUND(leute, TRUE)
+GUI_WINDOW_SET_VISIBLE(leute, FALSE)
+GUI_LABEL(leute, "Instrumente", 12, 12)
+DIM lbLeute AS GUI_WIDGET = GUI_LISTBOX(leute, 12, 34, FELD - 24, 150, [])
+DIM btHoch AS GUI_WIDGET = GUI_BUTTON(leute, "Höher", 12, 192, 70, 28)
+DIM btTief AS GUI_WIDGET = GUI_BUTTON(leute, "Tiefer", 88, 192, 70, 28)
+DIM btWeg AS GUI_WIDGET = GUI_BUTTON(leute, "Weg", 164, 192, 74, 28)
+GUI_LABEL(leute, "Name", 12, 238)
+DIM ipName AS GUI_WIDGET = GUI_TEXTINPUT(leute, 78, 232, FELD - 90, 28, "")
+GUI_LABEL(leute, "Kurz", 12, 272)
+DIM ipKurz AS GUI_WIDGET = GUI_TEXTINPUT(leute, 78, 266, FELD - 90, 28, "")
+GUI_LABEL(leute, "Klang", 12, 306)
+
+' Klaenge nach General MIDI, wie die Klappliste sie zeigt.
+DIM klangNr AS ARRAY OF INTEGER = [1, 7, 12, 20, 22, 25, 28, 33, 34, 41, 42, 43, 44, 47, 49, 53, 57, 58, 59, 61, 66, 69, 71, 72, 74]
+DIM klangName AS ARRAY OF STRING = ["Klavier", "Cembalo", "Vibraphon", "Orgel", "Akkordeon", "Gitarre", "E-Gitarre", "Bass", "E-Bass", "Violine", "Viola", "Violoncello", "Kontrabass", _
+    "Harfe", "Streicher", "Chor", "Trompete", "Posaune", "Tuba", "Horn", "Saxophon", "Oboe", "Fagott", "Klarinette", "Flöte"]
+DIM ddKlang AS GUI_WIDGET = GUI_DROPDOWN(leute, 78, 300, FELD - 90, 28, klangName)
+DIM cbStumm AS GUI_WIDGET = GUI_CHECKBOX(leute, "stumm", 12, 338)
+DIM cbAllein AS GUI_WIDGET = GUI_CHECKBOX(leute, "allein", 120, 338)
+GUI_LABEL(leute, "Dazunehmen", 12, 376)
+
+' Was man dazunehmen kann, als Notentext fuer SCORE_PART_ADD (' statt ").
+DIM zurWahl AS ARRAY OF STRING = [ _
+    "Flöte=abbr='Fl.' program=74", "Oboe=abbr='Ob.' program=69", "Klarinette in B=abbr='Klar.' program=72 transpose=-2", "Fagott=abbr='Fg.' program=71 clef=bass", _
+    "Altsaxophon=abbr='Alt' program=66 transpose=-9", "Trompete in B=abbr='Trp.' program=57 transpose=-2", "Horn in F=abbr='Hrn.' program=61 transpose=-7", _
+    "Posaune=abbr='Pos.' program=58 clef=bass", "Violine=abbr='Vl.' program=41", "Viola=abbr='Vla.' program=42 clef=alto", "Violoncello=abbr='Vc.' program=43 clef=bass", _
+    "Kontrabass=abbr='Kb.' program=44 clef=bass transpose=-12", "Gesang=abbr='Ges.' program=53", "Klavier=abbr='Kl.'|staff=2 clef=bass", "Gitarre=abbr='Git.' program=25 clef=treble8vb", _
+    "Gitarre mit Tabulatur=abbr='Git.' program=25 clef=treble8vb tuning=guitar|staff=2 clef=tab", "Bass=abbr='B.' program=34 clef=bass8vb", "Schlagzeug=abbr='Schl.' clef=percussion"]
+DIM wahlNamen AS ARRAY OF STRING
+DIM wahlZeile AS STRING
+FOR EACH wahlZeile IN zurWahl
+    ARRAY_PUSH(wahlNamen, LEFT$(wahlZeile, INSTR(wahlZeile, "=")))
+NEXT
+DIM ddDazu AS GUI_WIDGET = GUI_DROPDOWN(leute, 12, 398, FELD - 24, 28, wahlNamen)
+DIM btDazu AS GUI_WIDGET = GUI_BUTTON(leute, "Darunter einfügen", 12, 434, FELD - 24, 30)
+GUI_BUTTON_VARIANT(btDazu, "primaer")
+
+DIM gezeigt AS STRING = "-"             ' was das Feld gerade zeigt
+DIM gezeigtNr AS INTEGER = -1
+
+FUNCTION leuteNamen() AS ARRAY OF STRING
+    DIM n AS ARRAY OF STRING
+    DIM k AS INTEGER
+    FOR k = 0 TO SCORE_PART_COUNT(stueck) - 1
+        DIM t AS STRING = SCORE_PART_NAME$(stueck, k)
+        ARRAY_PUSH(n, IIF(t = "", "(ohne Namen)", t))
+    NEXT
+    RETURN n
+END FUNCTION
+
+' Das Feld zeigt, was im Stueck steht (auch nach Strg+Z).
+SUB leuteZeigen()
+    DIM namen AS ARRAY OF STRING = leuteNamen()
+    DIM nr AS INTEGER = MAX(0, MIN(gezeigtNr, LEN(namen) - 1))
+    DIM jetzt AS STRING = JOIN$(namen, "|") + "#" + STR$(nr) + "#" + SCORE_PART_ABBR$(stueck, nr) + "#" + STR$(SCORE_PART_PROGRAM(stueck, nr))
+    IF jetzt = gezeigt THEN RETURN
+    gezeigt = jetzt
+    gezeigtNr = nr
+    GUI_LISTBOX_ITEMS(lbLeute, namen)
+    GUI_LISTBOX_SET_SELECTED(lbLeute, nr)
+    GUI_SET_TEXT(ipName, SCORE_PART_NAME$(stueck, nr))
+    GUI_SET_TEXT(ipKurz, SCORE_PART_ABBR$(stueck, nr))
+    GUI_DROPDOWN_SET_SELECTED(ddKlang, ARRAY_INDEXOF(klangNr, SCORE_PART_PROGRAM(stueck, nr)))
+    GUI_SET_ENABLED(btHoch, nr > 0)
+    GUI_SET_ENABLED(btTief, nr < LEN(namen) - 1)
+    GUI_SET_ENABLED(btWeg, LEN(namen) > 1)
+    GUI_SET_CHECKED(cbStumm, ARRAY_INDEXOF(stumm, SCORE_PART_NAME$(stueck, nr)) >= 0)
+    GUI_SET_CHECKED(cbAllein, ARRAY_INDEXOF(allein, SCORE_PART_NAME$(stueck, nr)) >= 0)
+END SUB
+
+' Eine Aenderung an der Besetzung; danach stimmt keine Auswahl mehr.
+SUB besetzung(was AS STRING)
+    DIM nr AS INTEGER = gezeigtNr
+    vorher()
+    TRY
+        ' wer Gesellschaft bekommt, braucht einen Namen
+        IF was = "dazu" AND SCORE_PART_NAME$(stueck, 0) = "" THEN
+            DIM kl AS INTEGER = ARRAY_INDEXOF(klangNr, SCORE_PART_PROGRAM(stueck, 0))
+            SCORE_PART_SET_NAME(stueck, 0, IIF(kl < 0, "Instrument", klangName[MAX(0, kl)]))
+        END IF
+        SELECT CASE was
+            CASE "hoch"
+                SCORE_PART_MOVE(stueck, nr, nr - 1)
+                gezeigtNr = nr - 1
+            CASE "tief"
+                SCORE_PART_MOVE(stueck, nr, nr + 1)
+                gezeigtNr = nr + 1
+            CASE "weg"
+                SCORE_PART_DELETE(stueck, nr)
+            CASE "dazu"
+                DIM z AS STRING = zurWahl[MAX(0, GUI_DROPDOWN_SELECTED(ddDazu))]
+                DIM i AS INTEGER = INSTR(z, "=")
+                DIM t AS STRING = REPLACE$(REPLACE$(MID$(z, i + 1), "'", Q), "|", " ")
+                gezeigtNr = SCORE_PART_ADD(stueck, "part=" + Q + freierName(LEFT$(z, i)) + Q + " " + t, nr + 1)
+        END SELECT
+        gewaehlt = FALSE
+        mSys = SCORE_PART_STAFF(stueck, MIN(gezeigtNr, SCORE_PART_COUNT(stueck) - 1))
+    CATCH e
+        misslungen(e)
+    END TRY
+    satz()
+    weiterspielen()
+END SUB
+
+' Eine zweite Violine heisst "Violine 2".
+FUNCTION freierName(n AS STRING) AS STRING
+    DIM da AS ARRAY OF STRING = leuteNamen()
+    IF ARRAY_INDEXOF(da, n) < 0 THEN RETURN n
+    DIM k AS INTEGER = 2
+    WHILE ARRAY_INDEXOF(da, n + " " + STR$(k)) >= 0
+        k = k + 1
+    WEND
+    RETURN n + " " + STR$(k)
+END FUNCTION
+
+' Ein Name gilt, wenn man das Feld verlaesst oder Eingabe drueckt.
+SUB namenUebernehmen()
+    IF gezeigtNr < 0 OR gezeigtNr >= SCORE_PART_COUNT(stueck) THEN RETURN
+    DIM n AS STRING = TRIM$(GUI_GET_TEXT$(ipName))
+    DIM k AS STRING = TRIM$(GUI_GET_TEXT$(ipKurz))
+    DIM alt AS STRING = SCORE_PART_NAME$(stueck, gezeigtNr)
+    IF n = alt AND k = SCORE_PART_ABBR$(stueck, gezeigtNr) THEN RETURN
+    vorher()
+    TRY
+        SCORE_PART_SET_NAME(stueck, gezeigtNr, n, k)
+        ' stumm und allein gehen mit
+        IF ARRAY_INDEXOF(stumm, alt) >= 0 THEN stumm[ARRAY_INDEXOF(stumm, alt)] = n
+        IF ARRAY_INDEXOF(allein, alt) >= 0 THEN allein[ARRAY_INDEXOF(allein, alt)] = n
+    CATCH e
+        misslungen(e)
+        gezeigt = "-"
+    END TRY
+    satz()
+END SUB
+
+SUB umschalten(liste AS ARRAY OF STRING, n AS STRING, an AS BOOLEAN)
+    DIM i AS INTEGER = ARRAY_INDEXOF(liste, n)
+    IF i >= 0 THEN ARRAY_REMOVE_AT(liste, i)
+    IF an THEN ARRAY_PUSH(liste, n)
+    weiterspielen()
+END SUB
+
+' Was gerade klingt, ist zwei Sekunden voraus geplant: neu ab hier.
+SUB weiterspielen()
+    IF spielt THEN abspielen(spielSchlag())
+END SUB
+
+' Je Bild einmal.
+SUB leuteLesen()
+    IF NOT GUI_WINDOW_SHOWN(leute) THEN RETURN
+    DIM f AS INTEGER = GUI_FOCUSED()
+    IF (f <> ipName AND f <> ipKurz) OR KEY_HIT(KEY_ENTER) THEN namenUebernehmen()
+    DIM nr AS INTEGER = GUI_LISTBOX_SELECTED(lbLeute)
+    IF GUI_CHANGED(lbLeute) AND nr >= 0 AND nr <> gezeigtNr THEN
+        gezeigtNr = nr
+        ' die Marke springt in das Instrument
+        mSys = SCORE_PART_STAFF(stueck, nr)
+    END IF
+    IF GUI_CLICKED(btHoch) THEN besetzung("hoch")
+    IF GUI_CLICKED(btTief) THEN besetzung("tief")
+    IF GUI_CLICKED(btWeg) THEN besetzung("weg")
+    IF GUI_CLICKED(btDazu) THEN besetzung("dazu")
+    IF GUI_CHANGED(ddKlang) AND GUI_DROPDOWN_SELECTED(ddKlang) >= 0 THEN
+        vorher()
+        SCORE_PART_SET_PROGRAM(stueck, gezeigtNr, klangNr[GUI_DROPDOWN_SELECTED(ddKlang)])
+        satz()
+        weiterspielen()
+    END IF
+    IF GUI_CHANGED(cbStumm) THEN umschalten(stumm, SCORE_PART_NAME$(stueck, gezeigtNr), GUI_GET_CHECKED(cbStumm))
+    IF GUI_CHANGED(cbAllein) THEN umschalten(allein, SCORE_PART_NAME$(stueck, gezeigtNr), GUI_GET_CHECKED(cbAllein))
+    leuteZeigen()
+END SUB

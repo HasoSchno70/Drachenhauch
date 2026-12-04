@@ -215,6 +215,10 @@ eintrag(m, "Akkordsymbole mitspielen", "begleitung")
 DIM miBegleitung AS INTEGER = punkte[LEN(punkte) - 1]
 GUI_MENU_SET_CHECKED(miBegleitung, FALSE)
 m = GUI_MENU(oben, "Ansicht")
+eintrag(m, "Instrumente", "leute", "F6")
+DIM miLeute AS INTEGER = punkte[LEN(punkte) - 1]
+GUI_MENU_SET_CHECKED(miLeute, FALSE)
+GUI_MENU_SEPARATOR(m)
 eintrag(m, "Größer", "zoom 1", "Strg++")
 eintrag(m, "Kleiner", "zoom -1", "Strg+-")
 eintrag(m, "Normale Größe", "zoom 0", "Strg+0")
@@ -295,8 +299,12 @@ DIM status AS GUI_WIDGET = GUI_STATUSBAR(unten, 0, 0, SCREENWIDTH(), FUSS, "")
 GUI_STATUSBAR_ADD(status, "", 320)
 GUI_STATUSBAR_ADD(status, "", 130)
 
+DIM zeigtLeute AS BOOLEAN = FALSE       ' das Feld rechts mit den Instrumenten
+
 DIM blattOben AS INTEGER
 DIM blattHoch AS INTEGER
+
+IMPORT "besetzung.dh"
 
 SUB anordnen()
     DIM b AS INTEGER = SCREENWIDTH()
@@ -306,8 +314,11 @@ SUB anordnen()
     GUI_WINDOW_SET_BOUNDS(oben, 0, 0, b, blattOben)
     GUI_SET_BOUNDS(leiste1, 0, 0, b, LEISTE)
     GUI_SET_BOUNDS(leiste2, 0, LEISTE, b, LEISTE)
-    GUI_WINDOW_SET_BOUNDS(mitte, 0, blattOben, b, blattHoch)
-    GUI_SET_BOUNDS(flaeche, 0, 0, b, blattHoch)
+    daneben = IIF(zeigtLeute, FELD, 0)
+    GUI_WINDOW_SET_BOUNDS(mitte, 0, blattOben, b - daneben, blattHoch)
+    GUI_SET_BOUNDS(flaeche, 0, 0, b - daneben, blattHoch)
+    GUI_WINDOW_SET_BOUNDS(leute, b - FELD, blattOben, FELD, blattHoch)
+    GUI_WINDOW_SET_VISIBLE(leute, zeigtLeute)
     GUI_WINDOW_SET_BOUNDS(unten, 0, SCREENHEIGHT() - FUSS, b, FUSS)
     GUI_SET_BOUNDS(status, 0, 0, b, FUSS)
 END SUB
@@ -769,6 +780,10 @@ END SUB
 SUB frisch(s AS SCORE, p AS STRING)
     IF spielt THEN anhalten()
     stueck = s
+    stumm = []
+    allein = []
+    gezeigtNr = 0
+    gezeigt = "-"
     pfad = p
     geaendert = FALSE
     gewaehlt = FALSE
@@ -1109,6 +1124,12 @@ SUB tun(befehl AS STRING)
         CASE "begleitung"
             begleitung = NOT begleitung
             GUI_MENU_SET_CHECKED(miBegleitung, begleitung)
+        CASE "leute"
+            zeigtLeute = NOT zeigtLeute
+            GUI_MENU_SET_CHECKED(miLeute, zeigtLeute)
+            anordnen()
+            satz()
+            leuteZeigen()
         CASE "zoom"
             sp = IIF(x = "0", 11.0, MAX(6.0, MIN(24.0, sp + VAL(x))))
             satz()
@@ -1305,6 +1326,7 @@ WHILE NOT fertig
     NEXT
     leisten()
     neuLesen()
+    leuteLesen()
     IF dlgFuer <> "" THEN
         DIM a AS INTEGER = GUI_ANSWER(dlg)
         IF a <> 0 THEN
