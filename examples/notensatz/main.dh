@@ -29,7 +29,9 @@
 '  nimmt die letzte Aenderung zurueck, Strg+Y holt sie wieder (SCORE_UNDO);
 '  Strg+C merkt sich, was ab der gewaehlten Note ein Viertel lang steht,
 '  mit Umschalt den Rest des Takts, Strg+V setzt es ab einer anderen ein
-'  (SCORE_COPY$, SCORE_PASTE). Das
+'  (SCORE_COPY$, SCORE_PASTE). Ein Rechtsklick schreibt eine Viertel dorthin,
+'  wo die Maus steht (SCORE_POINT). K sucht Akkordsymbole zu den Noten
+'  (SCORE_FIND_CHORDS), B laesst sie mitklingen (SCORE_CHORD_EVENTS). Das
 '  Fenster laesst sich groesser ziehen, das Mausrad rollt das Blatt.
 '
 '  Aufruf:  dhrt run examples/notensatz/main.dh [-- stueck.txt]
@@ -143,10 +145,11 @@ SUB blattZeichnen(ox AS FLOAT, oy AS FLOAT)
         ELSEIF glyphen[k + 4] >= 2 THEN
             ' Ein Wort (Titel, D.C. al Fine): (x, y) auf der Grundlinie, x ist
             ' sein rechtes Ende (2), seine Mitte (3) oder sein Anfang (4); 5 ist
-            ' eine Silbe des Liedtexts, mittig, in aufrechter Schrift.
+            ' eine Silbe des Liedtexts, mittig, in aufrechter Schrift, 6 eine Zeile
+            ' in ihr ab ihrem Anfang.
             DIM px AS INTEGER = INT(glyphen[k + 3] * SP + 0.5)
             DIM wort AS STRING = woerter[INT(glyphen[k])]
-            DIM f AS INTEGER = IIF(glyphen[k + 4] = 5, lied, worte)
+            DIM f AS INTEGER = IIF(glyphen[k + 4] >= 5, lied, worte)
             SETFONT(f, px)
             DIM wx AS FLOAT = ox + glyphen[k + 1] * SP
             IF glyphen[k + 4] = 2 THEN wx = wx - TEXT_WIDTH(wort)
@@ -239,10 +242,30 @@ SUB planen(jetzt AS FLOAT)
     WEND
 END SUB
 
+' Zwei Reihen von Ereignissen zu einer, nach der Zeit geordnet.
+FUNCTION zusammen(a AS ARRAY OF FLOAT, b AS ARRAY OF FLOAT) AS ARRAY OF FLOAT
+    DIM r AS ARRAY OF FLOAT
+    DIM i AS INTEGER = 0
+    DIM j AS INTEGER = 0
+    DIM k AS INTEGER
+    WHILE i < LEN(a) OR j < LEN(b)
+        DIM ausA AS BOOLEAN = j >= LEN(b)
+        IF NOT ausA AND i < LEN(a) THEN ausA = a[i] <= b[j]
+        FOR k = 0 TO 4
+            IF ausA THEN ARRAY_PUSH(r, a[i + k]) ELSE ARRAY_PUSH(r, b[j + k])
+        NEXT
+        IF ausA THEN i = i + 5 ELSE j = j + 5
+    WEND
+    RETURN r
+END FUNCTION
+
+DIM begleitung AS BOOLEAN = FALSE       ' klingen die Akkordsymbole mit?
+
 SUB abspielen()
     anhalten()
     uhr = AUDIO_CLOCK_NEW(TICKS)
     ereignisse = SCORE_EVENTS(stueck)
+    IF begleitung THEN ereignisse = zusammen(ereignisse, SCORE_CHORD_EVENTS(stueck, "beat"))
     geplant = 0
     ende = SCORE_BEATS(stueck)
     spielt = TRUE
@@ -323,8 +346,8 @@ SUB pdfSchreiben()
                     pdfText(p, "serif-fett", CHR$(INT(g[k])), x, y + h / 2, h / 0.73, 0.5)
                 ELSE
                     ' (LOADFONT misst die ganze Zeile, das PDF nur das Geviert)
-                    pdfText(p, IIF(g[k + 4] = 5, "serif", "serif-fett-kursiv"), w[INT(g[k])], x, y, h / 1.164, _
-                        IIF(g[k + 4] = 2, 1.0, IIF(g[k + 4] = 4, 0.0, 0.5)))
+                    pdfText(p, IIF(g[k + 4] >= 5, "serif", "serif-fett-kursiv"), w[INT(g[k])], x, y, h / 1.164, _
+                        IIF(g[k + 4] = 2, 1.0, IIF(g[k + 4] = 4 OR g[k + 4] = 6, 0.0, 0.5)))
                 END IF
             END IF
         NEXT
@@ -366,6 +389,21 @@ SUB einfuegen()
     SCORE_UNDO_PUSH(stueck)
     TRY
         SCORE_PASTE(stueck, SCORE_NOTE_START(stueck, gewaehlt), ablage, SCORE_NOTE_STAFF(stueck, gewaehlt))
+        gewaehlt = -1
+    CATCH e
+        PRINT e
+    END TRY
+    setzen()
+END SUB
+
+' Eine Viertel an den Punkt (x, y) des Satzes: SCORE_POINT sagt, welcher
+' Schlag, welches System und welcher Ton dort liegen.
+SUB schreiben(x AS FLOAT, y AS FLOAT)
+    DIM o AS ARRAY OF FLOAT = SCORE_POINT(stueck, x, y)
+    IF LEN(o) = 0 THEN RETURN
+    SCORE_UNDO_PUSH(stueck)
+    TRY
+        SCORE_PASTE(stueck, o[0], SCORE_PITCH_NAME$(stueck, INT(o[2]), o[0], INT(o[1])) + "/4", INT(o[1]))
         gewaehlt = -1
     CATCH e
         PRINT e
@@ -446,6 +484,17 @@ WHILE NOT QUITREQUESTED()
     gerollt = MAX(0, MIN(hoehe * SP + 120 - SCREENHEIGHT(), gerollt - MOUSE_WHEEL() * 60))
     DIM oy AS FLOAT = RAND + 20 - gerollt
     IF MOUSE_HIT(0) THEN gewaehlt = SCORE_NOTE_AT(stueck, (MOUSE_X() - RAND) / SP, (MOUSE_Y() - oy) / SP)
+    IF MOUSE_HIT(1) THEN schreiben((MOUSE_X() - RAND) / SP, (MOUSE_Y() - oy) / SP)
+    IF KEY_HIT("k") THEN
+        SCORE_UNDO_PUSH(stueck)
+        PRINT SCORE_FIND_CHORDS(stueck); " Akkorde"
+        gewaehlt = -1
+        setzen()
+    END IF
+    IF KEY_HIT("b") THEN
+        begleitung = NOT begleitung
+        IF spielt THEN abspielen()
+    END IF
     IF KEY_HIT(KEY_UP) THEN umstimmen(1)
     IF KEY_HIT(KEY_DOWN) THEN umstimmen(-1)
     IF KEY_HIT(KEY_RIGHT) THEN dauerMal(2.0)
@@ -492,9 +541,9 @@ WHILE NOT QUITREQUESTED()
     IF gewaehlt >= 0 THEN
         DIM wahlText AS STRING = "Note " + STR$(gewaehlt) + ": System " + STR$(SCORE_NOTE_STAFF(stueck, gewaehlt)) + _
             ", Stimme " + STR$(SCORE_NOTE_VOICE(stueck, gewaehlt)) + ", Schlag " + FORMAT$(SCORE_NOTE_START(stueck, gewaehlt), "%.2f") + _
-            ", Dauer " + FORMAT$(SCORE_NOTE_BEATS(stueck, gewaehlt), "%.2f") + ", Toene " + JOIN$(SCORE_NOTE_PITCHES(stueck, gewaehlt), " ")
+            ", Dauer " + FORMAT$(SCORE_NOTE_BEATS(stueck, gewaehlt), "%.2f") + ", Toene " + JOIN$(SCORE_NOTE_PITCHES(stueck, gewaehlt), " ") + "  " + SCORE_CHORD_NAME$(stueck, SCORE_NOTE_PITCHES(stueck, gewaehlt))
         TEXT(RAND, SCREENHEIGHT() - 54, wahlText, WAHL)
     END IF
-    TEXT(RAND, SCREENHEIGHT() - 30, IIF(spielt, "Leertaste: anhalten", "Leertaste: spielen") + "   Klick: Note waehlen, Pfeile/Entf: aendern   Strg+Z: zurueck   T: transponieren   M, X, P: MIDI, MusicXML, PDF   ESC: Ende", &H606060)
+    TEXT(RAND, SCREENHEIGHT() - 30, IIF(spielt, "Leertaste: anhalten", "Leertaste: spielen") + "   Klick: waehlen, rechts: schreiben   Strg+Z: zurueck   K: Akkorde   B: Begleitung   M, X, P: speichern   ESC: Ende", &H606060)
     FLIP()
 WEND
