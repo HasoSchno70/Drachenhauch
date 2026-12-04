@@ -255,6 +255,13 @@ CLASS HopView
             DIM left AS INTEGER = INT(HOP_THING_GET(world, i, "left", 9999))
             gone = left < 400 AND (left \ 80) MOD 2 = 0
         END IF
+        ' Trembles before it breaks or falls.
+        IF state = "on" AND (kind = "platform" OR kind = "block") THEN
+            DIM shake AS INTEGER = INT(SIN(GET_TIME() * 60) * 1.5)
+            x = x + shake
+            x1 = x1 + shake
+            x2 = x2 + shake
+        END IF
         DIM shell AS BOOLEAN = state = "shell" OR state = "roll"
         IF shell AND MAP_HAS(images, name + "_shell") THEN name = name + "_shell"
         IF kind = "rope" THEN

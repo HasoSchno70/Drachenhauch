@@ -42,6 +42,8 @@ pub struct Bau {
     pub fahrt: Option<Fahrt>,
     /// platform: im Wechsel fest und durchlaessig.
     pub takt: Option<Takt>,
+    /// platform: so viele Schritte nach dem Betreten faellt sie.
+    pub faellt: Option<u32>,
     pub werte: Vec<(String, W)>,
     // mark
     pub feder: f64,
@@ -84,7 +86,7 @@ pub struct Bau {
     pub bricht: u32,
     /// enemy, block
     pub laesst: Option<usize>,
-    /// item, enemy, block
+    /// item, enemy, block, platform
     pub zurueck: u32,
 }
 
@@ -117,7 +119,7 @@ struct Verweis { von: usize, wie: Zeigt, name: String, zeile: usize }
 const KOEPFE: [(&str, Sorte, &str); 9] = [
     ("item", Sorte::Gegenstand, "size, gives, heals, safe, boost, back"),
     ("mark", Sorte::Marke, "size, checkpoint, air, bounce, wind, opens, toggles, holds, leads"),
-    ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge, blink"),
+    ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge, blink, falls, back"),
     ("enemy", Sorte::Gegner, "size, walk, edge, hop, chase, fly, move, loop, time, wait, wave, shoot, stomp, shell, damage, drops, back, free"),
     ("shot", Sorte::Schuss, "size, speed, gravity, damage, time, aim, friendly"),
     ("door", Sorte::Tuer, "size, key, open"),
@@ -480,6 +482,11 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
             b.takt = Some(Takt { fest, weg, ab });
             bis = 4;
         }
+        (Plattform, "falls") => {
+            b.faellt = Some(zeit(1, 0)?);
+            if b.zurueck == 0 { b.zurueck = schritte(2000); }
+            bis = 2;
+        }
         (Plattform | Gegner, "move") => {
             let (x, y) = (ganz(w, 1, n, -100_000, 100_000)?, ganz(w, 2, n, -100_000, 100_000)?);
             fahrt(b).weiter(x as f64, y as f64);
@@ -515,7 +522,7 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
         (Block, "hit") => b.hieb = true,
         (Block, "step") => { b.bricht = zeit(1, 0)?; bis = 2; }
         (Gegner | Block, "drops") => { name()?; zeigt = Some(Zeigt::Laesst); bis = 2; }
-        (Gegenstand | Gegner | Block, "back") => { b.zurueck = zeit(1, 10)?; bis = 2; }
+        (Gegenstand | Gegner | Block | Plattform, "back") => { b.zurueck = zeit(1, 10)?; bis = 2; }
         // Ein Gegner hat dieselben Werte wie die Figur.
         (Gegner, _) if Werte::NAMEN.contains(&n) => {
             let x = zahl(w, 1, n)?;

@@ -29,6 +29,8 @@ mod leben;
 #[cfg(test)]
 mod kraftproben;
 #[cfg(test)]
+mod fallproben;
+#[cfg(test)]
 mod luftproben;
 #[cfg(test)]
 mod panzerproben;

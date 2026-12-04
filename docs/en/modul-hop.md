@@ -117,7 +117,7 @@ are pixels, speeds pixels per second, times milliseconds.
 | `hero` | the hero | see below |
 | `item name` | something to collect | `size w h`, `gives count [amount]`, `heals n`, `safe ms`, `boost value number [ms]`, `back ms` |
 | `mark name` | a spot that reports when the hero enters it | `size w h`, `checkpoint`, `air`, `bounce px`, `wind x y`, `opens door`, `toggles door`, `holds door`, `leads mark [up]` |
-| `platform name` | a platform | `size w h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `blink ms [ms] [ms]` |
+| `platform name` | a platform | `size w h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `blink ms [ms] [ms]`, `falls ms`, `back ms` |
 | `enemy name` | an enemy | see below |
 | `shot name` | a shot | `size w h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
 | `door name` | a door | `size w h`, `key count [amount]`, `open` |
@@ -144,8 +144,20 @@ platform blau
 
 While someone is inside, it stays passable. As long as one can pass, its state is
 `open`; `HOP_THING_GET(h, i, "left")` says in how many milliseconds it changes.
-Every thing also
-carries values of its own (`farbe = "gelb"`), which `HOP_THING_GET` reads and
+
+With `falls 400` it falls 0.4 seconds after someone stepped on it, with everything
+standing on it. On the ground it breaks (`break`). Two seconds later it is back, `back`
+changes that. It squashes whoever it falls on, except with `bridge`. While it trembles
+or falls, its state is `on`.
+
+```text
+platform ast
+  bridge
+  falls 400
+  back 3000
+```
+
+Every thing also carries values of its own (`farbe = "gelb"`), which `HOP_THING_GET` reads and
 `HOP_THING_SET` changes.
 
 ### The hero

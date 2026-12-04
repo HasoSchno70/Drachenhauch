@@ -411,3 +411,10 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   und Wasser gelten ohne eine Zeile extra, und wacht er auf, läuft er weiter.
 * **Weh tut er nur, wenn er beim Berühren auf einen zukommt.** Sonst verletzte sich, wer
   dem eigenen Panzer hinterherrennt.
+
+**Stufe 12** (2026-12-04): Plattformen, die fallen.
+
+* **Sie kommen immer wieder,** auch ohne `back`, und mit der Figur sofort. Sonst steckte
+  fest, wer den Sprung nicht schafft.
+* **Eine fahrende kommt dorthin zurück, wo sie jetzt wäre.** So bleibt sie mit den
+  anderen im Takt.

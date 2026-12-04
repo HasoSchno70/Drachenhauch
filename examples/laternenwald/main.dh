@@ -617,6 +617,11 @@ SUB dinge()
             IF fest AND noch < 500 AND (noch \ 80) MOD 2 = 0 THEN fest = FALSE
             BOX(x - 16, y - 6, x + 15, y - 1, RGBA(170, 220, 255, IIF(fest, 210, 45)))
             IF fest THEN BOX(x - 16, y - 6, x + 15, y - 5, RGB(236, 248, 255))
+        CASE "ast"
+            DIM knackt AS INTEGER = IIF(HOP_THING_STATE$(h, d) = "on", INT(SIN(uhr * 60) * 1.5), 0)
+            LINEW(x - 16, y - 4 + knackt, x + 15, y - 5 - knackt, 4, RGB(112, 84, 66))
+            LINEW(x + 4, y - 5, x + 9, y - 11 + knackt, 2, RGB(112, 84, 66))
+            BOX(x - 14, y - 6 + knackt, x - 4, y - 6 + knackt, gras)
         CASE "blatt"
             ELLIPSE(x - 16, y - 7, x + 16, y - 1, RGB(96, 170, 110))
             LINE(x - 12, y - 4, x + 12, y - 4, RGB(60, 120, 80))

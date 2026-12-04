@@ -378,6 +378,7 @@ impl Spiel {
     fn platten(&mut self) {
         for n in 0..self.w.platten.len() {
             let i = self.w.platten[n];
+            if !self.w.dinge[i].da || self.fallen(i) { continue; }
             let (zx, zy) = self.w.ziel_der_platte(i);
             if let Some(t) = self.k.bauten[self.w.dinge[i].bau].takt {
                 let d = &mut self.w.dinge[i];

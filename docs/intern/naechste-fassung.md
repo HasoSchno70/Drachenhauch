@@ -4,8 +4,8 @@ Sammelstelle, bis die Fassung ihre Notizen bekommt
 (`docs/releases/release-<fassung>.md` und `.en.md`). Was hier steht, gehört
 in den ersten Abschnitt „Was sich für bestehende Programme ändert“.
 Für den Abschnitt „Neu“ nach 2026.59: **Modul `hop`** -- bis zu vier Spieler
-zugleich, Kisten zum Schieben und Werfen, Seile zum Schwingen, an Kanten festhalten, Plattformen, die um Ecken fahren oder im
-Wechsel fest und durchlässig sind, Luft, die beim Tauchen
+zugleich, Kisten zum Schieben und Werfen, Seile zum Schwingen, an Kanten festhalten, Plattformen, die um Ecken fahren, unter der Figur
+wegfallen oder im Wechsel fest und durchlässig sind, Luft, die beim Tauchen
 knapp wird, Power-ups ohne Programmzeile, Gleiten, Stampfen, Tore, Panzer zum Wegtreten und eine fertige Zeichenhilfe (`hop/view.dh`)
 ([Handbuch](../modul-hop.md), Beispiel `examples/laternenwald`).
 

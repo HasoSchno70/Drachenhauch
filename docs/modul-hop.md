@@ -117,7 +117,7 @@ Millisekunden.
 | `hero` | die Figur | siehe unten |
 | `item name` | etwas zum Einsammeln | `size b h`, `gives zähler [menge]`, `heals n`, `safe ms`, `boost wert zahl [ms]`, `back ms` |
 | `mark name` | eine Stelle, die meldet, wenn die Figur sie betritt | `size b h`, `checkpoint`, `air`, `bounce px`, `wind x y`, `opens tür`, `toggles tür`, `holds tür`, `leads marke [up]` |
-| `platform name` | eine Plattform | `size b h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `blink ms [ms] [ms]` |
+| `platform name` | eine Plattform | `size b h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `blink ms [ms] [ms]`, `falls ms`, `back ms` |
 | `enemy name` | ein Gegner | siehe unten |
 | `shot name` | ein Schuss | `size b h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
 | `door name` | eine Tür | `size b h`, `key zähler [menge]`, `open` |
@@ -144,8 +144,20 @@ platform blau
 
 Steht jemand darin, wird sie erst fest, wenn er draußen ist. Solange man
 hindurchkommt, ist ihr Zustand `open`; `HOP_THING_GET(h, i, "left")` sagt, in
-wie vielen Millisekunden sie wechselt. Jedes Ding
-trägt auch eigene Werte (`farbe = "gelb"`), die `HOP_THING_GET` liest und
+wie vielen Millisekunden sie wechselt.
+
+Mit `falls 400` fällt sie 0,4 Sekunden, nachdem jemand sie betreten hat, samt allem, was
+daraufsteht. Am Boden zerbricht sie (`break`). Zwei Sekunden später ist sie wieder da,
+`back` ändert das. Wem sie auf den Kopf fällt, der ist platt, außer mit `bridge`. Solange sie wackelt oder fällt, ist ihr Zustand `on`.
+
+```text
+platform ast
+  bridge
+  falls 400
+  back 3000
+```
+
+Jedes Ding trägt auch eigene Werte (`farbe = "gelb"`), die `HOP_THING_GET` liest und
 `HOP_THING_SET` ändert.
 
 ### Die Figur

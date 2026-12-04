@@ -28,6 +28,7 @@ dhrt run main.dh
   **Herz** ein Leben, eine **Beere** macht für kurze Zeit schnell. Mit einer
   **Pusteblume** schwebt, wer Springen gedrückt hält.
 * **Im Wasser** wird die Luft knapp. Aufsteigende Blasen geben neue.
+* **Morsche Äste** fallen, kurz nachdem man daraufsteht.
 * **Nebelstege** tragen nur, solange sie leuchten.
 * **Steine** schiebt, wer dagegenläuft. Runter + X hebt einen auf oder stellt ihn
   ab, X wirft ihn.

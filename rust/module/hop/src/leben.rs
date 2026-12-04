@@ -72,12 +72,19 @@ impl Spiel {
         }
     }
 
+    /// Wohin ein Ding zurueckkommt: eine Plattform dorthin, wo sie jetzt faehrt.
+    fn platz(&self, i: usize) -> (i32, i32) {
+        let d = &self.w.dinge[i];
+        if d.sorte == Sorte::Plattform { self.w.ziel_der_platte(i) } else { (d.x0, d.y0) }
+    }
+
     /// Ein Ding faengt an seinem Platz von vorn an, wenn der frei ist.
     fn heim(&mut self, i: usize) {
+        let (x, y) = self.platz(i);
         let d = &self.w.dinge[i];
         if d.leib.is_some() && !self.k.bauten[d.bau].fliegt && self.w.fest(d.x0, d.y0, d.w, d.h) { return; }
         let d = &mut self.w.dinge[i];
-        (d.x, d.y, d.da, d.uhr, d.lade, d.drin) = (d.x0, d.y0, true, 0, 0, 0);
+        (d.x, d.y, d.da, d.uhr, d.lade, d.drin) = (x, y, true, 0, 0, 0);
         (d.v, d.r, d.panzer) = ((0.0, 0.0), (0.0, 0.0), None);
         if d.sorte != Sorte::Marke { d.an = false; }
         if let Some(l) = &mut d.leib {
@@ -105,6 +112,10 @@ impl Spiel {
             match self.w.dinge[i].sorte {
                 Sorte::Gegner | Sorte::Seil if self.w.dinge[i].da => self.heim(i),
                 Sorte::Schuss => self.entfernen(i),
+                Sorte::Plattform if self.gefallen(i) => {
+                    let ((x, y), d) = (self.platz(i), &self.w.dinge[i]);
+                    if !self.jemand_in((x, y, d.w, d.h), None) { self.heim(i); }
+                }
                 _ => {}
             }
         }
@@ -128,7 +139,44 @@ impl Spiel {
         }
         let nach = self.k.bauten[d.bau].zurueck as u64;
         if nach == 0 || d.frisch || self.w.zeit < d.weg + nach { return; }
-        if !self.jemand_in((d.x0, d.y0, d.w, d.h), Some(i)) { self.heim(i); }
+        let (x, y) = self.platz(i);
+        if !self.jemand_in((x, y, d.w, d.h), Some(i)) { self.heim(i); }
+    }
+
+    /// Ist eine Plattform gefallen oder faellt sie gerade?
+    fn gefallen(&self, i: usize) -> bool {
+        let d = &self.w.dinge[i];
+        self.k.bauten[d.bau].faellt.is_some() && !d.frisch && (!d.da || d.an)
+    }
+
+    /// Steht ein Spieler darauf?
+    fn steht_wer(&self, i: usize) -> bool {
+        let d = &self.w.dinge[i];
+        self.f.iter().any(|f| !f.tot() && f.boden && f.fuss() == d.y && f.x < d.x + d.w && d.x < f.x + f.w)
+    }
+
+    /// Eine Plattform mit `falls`: liefert, ob sie gerade faellt. Sie nimmt mit, wer
+    /// daraufsteht, und zerbricht am Boden.
+    pub fn fallen(&mut self, i: usize) -> bool {
+        let Some(nach) = self.k.bauten[self.w.dinge[i].bau].faellt else { return false };
+        let an = self.steht_wer(i);
+        let d = &mut self.w.dinge[i];
+        d.an |= an;
+        if d.an && d.uhr < nach { d.uhr += 1; }
+        if d.uhr < nach { return false; }
+        d.v.1 = (d.v.1 + FALL.0 * DT).min(FALL.1);
+        let weg = d.r.1 + d.v.1 * DT;
+        d.r.1 = weg - weg.round();
+        for _ in 0..weg.round() as i32 {
+            let d = &self.w.dinge[i];
+            if self.w.kacheln_fest(d.x, d.y + d.h, d.w, 1) {
+                self.brechen(i);
+                return true;
+            }
+            self.schieben(i, 0, 1, &mut vec![]);
+        }
+        if self.w.dinge[i].y > self.w.hoehe * self.w.t { self.entfernen(i); }
+        true
     }
 
     /// Hinterlaesst, was unter `drops` steht; von einem Gegner liegt es am Boden.
@@ -402,10 +450,11 @@ impl Spiel {
     }
 
     fn block(&mut self, i: usize) {
-        let d = &mut self.w.dinge[i];
-        let bricht = self.k.bauten[d.bau].bricht;
+        let bricht = self.k.bauten[self.w.dinge[i].bau].bricht;
         if bricht == 0 { return; }
-        d.an |= self.f.iter().any(|f| !f.tot() && f.boden && f.fuss() == d.y && f.x < d.x + d.w && d.x < f.x + f.w);
+        let an = self.steht_wer(i);
+        let d = &mut self.w.dinge[i];
+        d.an |= an;
         if d.an { d.uhr += 1; }
         if d.uhr >= bricht { self.brechen(i); }
     }

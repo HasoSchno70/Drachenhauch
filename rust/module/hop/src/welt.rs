@@ -232,7 +232,7 @@ pub struct Ding {
     /// Eine Kiste, die jemand traegt; sie ist dann nicht `da`.
     pub getragen: bool,
     /// Eine Marke: schon betreten. Ein Block: er broeckelt. Ein Gegner: im
-    /// Sprung. Eine Kiste, die weg ist: sie kommt an ihren Platz zurueck.
+    /// Sprung. Eine Plattform: sie faellt gleich. Eine Kiste, die weg ist: sie kommt an ihren Platz zurueck.
     pub an: bool,
     /// Die Figur beruehrt es gerade.
     pub drin: u8,
@@ -362,7 +362,8 @@ impl Welt {
         let d = &self.dinge[i];
         // Eine Kiste faehrt so schnell wie das, worauf sie steht.
         if d.sorte == Sorte::Kiste { return self.platte_unter(d.x, d.w, d.y + d.h).map_or((0.0, 0.0), |j| self.tempo(j)); }
-        match &d.fahrt {
+        // Wer faellt, faehrt nicht mehr.
+        match d.fahrt.as_ref().filter(|_| d.v.1 == 0.0) {
             Some(f) => {
                 let v = f.stand(self.zeit).1;
                 (v.0 * JE_SEKUNDE, v.1 * JE_SEKUNDE)

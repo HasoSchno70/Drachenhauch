@@ -1210,6 +1210,63 @@ getreten land kick: roll 169 -1 1
 rutscht hit kill: roll 269 -1 1
 1
 
+=== eine plattform faellt und kommt wieder
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+platform ast
+  bridge
+  falls 400
+  back 1000
+level a
+  a = ast
+  map
+    ..........
+    ..@.......
+    ..a.......
+    ..........
+    ..........
+    ..........
+    ##########
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_LEVEL_START(h, "a")
+DIM i AS INTEGER
+DIM n AS INTEGER
+DIM e AS STRING
+FOR n = 1 TO 9
+    FOR i = 1 TO 15
+        HOP_STEP(h, 1 / 60)
+    NEXT
+    PRINT n; " "; HOP_THING_STATE$(h, 0); " "; INT(HOP_THING_Y(h, 0)); " "; INT(HOP_Y(h));
+    e = HOP_NEXT$(h)
+    WHILE e <> ""
+        PRINT " "; e;
+        e = HOP_NEXT$(h)
+    WEND
+    PRINT
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+1 on 40 32
+2 on 44 36
+3 on 93 86
+4 gone 96 96 break land
+5 gone 96 96
+6 gone 96 96
+7 gone 96 96
+8 idle 40 96
+9 idle 40 96
+
 === die zeichenhilfe zeigt ein level
 ' rust/module/hop/view.dh aus pakete/hop, wie es ein Paket dort ablegt.
 IMPORT "hop"
