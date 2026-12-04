@@ -1,6 +1,6 @@
 # Entwurf: das Modul hop (Jump-and-Run-Spiele)
 
-Stand 2026-12-04. Alle drei Stufen und eine vierte sind gebaut als eigenes Modul
+Stand 2026-12-04. Die drei Stufen und drei weitere sind gebaut als eigenes Modul
 (`rust/module/hop`, [Handbuch](../modul-hop.md)). Was beim Bau anders wurde,
 steht unter „Beim Bau“.
 
