@@ -62,6 +62,8 @@ struct Note {
     silben: Vec<String>,
     /// Mit ihr endet die Triole.
     tuole_zu: bool,
+    /// Das Verhältnis der Triole, in der sie steht.
+    mal: Option<(i64, i64)>,
 }
 
 #[derive(Clone, Default)]
@@ -306,6 +308,7 @@ impl Stimme {
         } else if std::mem::take(&mut self.marken).contains("-fermata") { n.marken = "-fermata".into(); }
         if n.dauer < KUERZESTE || n.dauer % KUERZESTE != 0 { return Err(format!("ABC Zeile {}: eine Note kuerzer als eine Vierundsechzigstel", nr)); }
         n.tuole = self.tuole_auf.take();
+        n.mal = self.tuole.map(|t| (t.1, t.2));
         if let Some((rest, _, _)) = self.tuole.as_mut() {
             *rest -= 1;
             if *rest == 0 { n.tuole_zu = true; self.tuole = None; }
@@ -315,8 +318,7 @@ impl Stimme {
     }
 
     /// Ein Taktstrich: schließt den Takt, oder trifft (am Zeilenanfang) den davor.
-    fn strich(&mut self, s: &str, nr: usize) -> Ergebnis<()> {
-        if self.tuole.is_some() { return Err(format!("ABC Zeile {}: eine Triole ueber den Taktstrich", nr)); }
+    fn strich(&mut self, s: &str) {
         let (zu, auf) = (s.starts_with(':'), s.ends_with(':'));
         let doppelt = !zu && !auf && (s.contains("||") || s.contains("|]") || s.contains("[|"));
         self.vorzeichen = [None; 7];
@@ -333,7 +335,6 @@ impl Stimme {
         }
         if let Some(t) = self.takte.last_mut().filter(|_| self.takt.volta.is_empty()) { t.zu |= zu; t.doppelt |= doppelt; }
         self.takt.auf |= auf;
-        Ok(())
     }
 
     /// Silben einer Zeile `w:` auf die Noten der Notenzeile davor.
@@ -450,7 +451,10 @@ fn notentext(lied: &[(usize, &str)]) -> Ergebnis<String> {
         aus.push_str(a);
         tempo_text.push_str(b);
     }
-    for s in stimmen.iter_mut() { if !s.takt.noten.is_empty() { s.strich("|", 0)?; } }
+    for s in stimmen.iter_mut() {
+        if s.tuole.is_some() { if let Some(n) = s.letzte_note() { n.tuole_zu = true; } }
+        if !s.takt.noten.is_empty() { s.strich("|"); }
+    }
     stimmen.retain(|s| !s.takte.is_empty());
     if stimmen.is_empty() { return Ok(aus); }
     // Jeder Takt ist so lang wie in der längsten Stimme; ein Taktwechsel gilt
@@ -494,14 +498,7 @@ fn notentext(lied: &[(usize, &str)]) -> Ergebnis<String> {
 
 /// Die klingende Länge eines Takts (in einer Triole kürzer als geschrieben).
 fn takt_laenge(t: &Takt) -> i64 {
-    let mut summe = 0;
-    let mut tuole = (1, 1);
-    for n in t.noten.iter().filter(|n| !n.ganz) {
-        tuole = n.tuole.unwrap_or(tuole);
-        summe += n.dauer * tuole.1 / tuole.0;
-        if n.tuole_zu { tuole = (1, 1); }
-    }
-    summe
+    t.noten.iter().filter(|n| !n.ganz).map(|n| { let (p, q) = n.mal.unwrap_or((1, 1)); n.dauer * q / p }).sum()
 }
 
 fn stimme_schreiben(aus: &mut String, s: &Stimme, raster: &[Takt], tempo: &str) {
@@ -659,7 +656,7 @@ fn noten(z: &[char], nr: usize, grund: &Lage, stimmen: &mut Vec<Stimme>, jetzt: 
                 let a = i;
                 while z.get(i).is_some_and(|q| "|:]".contains(*q) || (*q == '[' && z.get(i + 1) == Some(&'|'))) { i += 1; }
                 let t: String = z[a..i].iter().collect();
-                s.strich(&t, nr)?;
+                s.strich(&t);
                 if z.get(i).is_some_and(|c| c.is_ascii_digit()) { s.klammer(z, &mut i); }
             }
             '(' if z.get(i + 1).is_some_and(|c| c.is_ascii_digit()) => {
@@ -714,7 +711,7 @@ fn noten(z: &[char], nr: usize, grund: &Lage, stimmen: &mut Vec<Stimme>, jetzt: 
                 } else {
                     for k in 0..a {
                         s.note_hinzu(Note { dauer: s.lage.voll, unsichtbar, ganz: true, ..Default::default() }, nr)?;
-                        if k + 1 < a { s.strich("|", nr)?; }
+                        if k + 1 < a { s.strich("|"); }
                     }
                 }
                 s.gebunden.clear();
@@ -845,7 +842,9 @@ mod tests {
         noten("(3C/z/E/ (3:2:2Gc/ (5:4c/d/e/f/g/|", "{3 c4/8 r e } {3 g/4 c5/8 } {5 c d e f g } |");
         gleich("X:1\nM:6/8\nK:C\n(2cd e3|(5cdefg z3|\n", "time=6/8 {2:3 c5/8 d } e/4. | {5:3 c/8 d e f g } r/4. |");
         gleich("X:1\nM:2/4\nK:C\ncdef gfed|\n", "time=2/4 c5/16 d e f g f e d |");
-        assert!(lesen("X:1\nK:C\n(3cd|e\n", 0).unwrap_err().contains("ueber den Taktstrich"));
+        gleich("X:1\nM:1/4\nL:1/4\nK:C\n(3c/d/\n", "time=1/4 partial=1/6 {3 c5/8 d } |");
+        // über den Taktstrich
+        gleich("X:1\nM:2/4\nL:1/4\nK:C\nc(3:2:4cd/|d/ec|\n", "time=2/4 c5/4 {3 c/4 d/8 | d/8 e/4 } c/4 |");
         // ein zu langer Takt ist einer, freie gehen bis zum Strich
         gleich("X:1\nK:C\nc8|c9|\n", "c5/1 | partial=9/8 c/1~ c/8 |");
         gleich("X:1\nM:none\nL:1/4\nK:C\ncdefg|c2|[M:2/4]cd|\n", "time=free c5/4 d e f g | c/2 | time=2/4 c/4 d |");

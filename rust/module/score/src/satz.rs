@@ -638,8 +638,13 @@ pub(crate) fn balken_gruppen(st: &Stueck, teile: &mut [Teil]) -> Vec<Vec<usize>>
             let tremolo = teile[i].tuole.is_some_and(|t| t.tremolo > 0) && teile[i].hat_hals();
             let kandidat = !teile[i].pause() && teile[i].sichtbar() && (teile[i].balken() >= 1 || tremolo);
             let zu = teile[i].artikel & BALKEN_ZU != 0;
+            // In einer Triole trennt ein Schlag nur, wenn eine Note auf ihm beginnt.
+            let mitten = |l: usize| teile[i].tuole.is_some() && teile[l].takt == teile[i].takt && teile[i].im_takt > 0 && {
+                let g = |p: i64| balken_gruppe(p, art[i], st.taktbild_an(teile[i].start));
+                g(teile[i].im_takt - 1) == g(teile[i].im_takt)
+            };
             let passt = kandidat && teile[i].artikel & BALKEN_NEU == 0 && jetzt.last().is_some_and(|&l| if zu { teile[l].takt == teile[i].takt } else {
-                (tremolo || schlag(l, teile) == schlag(i, teile)) && teile[l].tuole.map(|t| t.gruppe) == teile[i].tuole.map(|t| t.gruppe)
+                (tremolo || schlag(l, teile) == schlag(i, teile) || mitten(l)) && teile[l].tuole.map(|t| t.ganze()) == teile[i].tuole.map(|t| t.ganze())
             });
             if !passt {
                 if jetzt.len() >= 2 { eigene.push(std::mem::take(&mut jetzt)); }
@@ -1574,14 +1579,18 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         balken_linien.push((xs[0], c, k));
     }
 
-    // Triolen: je (Stimme, Gruppe) die sichtbaren Teile.
+    // Triolen: je (Stimme, Gruppe, Zeile) die sichtbaren Teile; eine, in der
+    // andere liegen, trägt an `aussen` ihre eigene Nummer.
     let mut tuolen: Vec<(Tuole, Vec<usize>)> = Vec::new();
     for (k, t) in teile.iter().enumerate() {
         let Some(tu) = t.tuole.filter(|t| t.tremolo == 0) else { continue };
         if !t.sichtbar() { continue; }
-        match tuolen.iter_mut().find(|(g, v)| g.gruppe == tu.gruppe && teile[v[0]].stimme == t.stimme) {
-            Some((_, v)) => v.push(k),
-            None => tuolen.push((tu, vec![k])),
+        let ganze = tu.aussen.map(|(ist, soll, g)| Tuole { aussen: Some((ist, soll, g)), ..Tuole::neu(ist, soll, g) });
+        for tu in [Some(tu), ganze].into_iter().flatten() {
+            match tuolen.iter_mut().find(|(g, v)| g.gruppe == tu.gruppe && teile[v[0]].stimme == t.stimme && teile[v[0]].zeile == t.zeile) {
+                Some((g, v)) => { v.push(k); g.aussen = g.aussen.or(tu.aussen); }
+                None => tuolen.push((tu, vec![k])),
+            }
         }
     }
     // über zwei Systeme oder an einem Kreuzbalken (wie die Legatobögen)
@@ -2743,11 +2752,13 @@ fn tuole_zeichnen(a: &mut Ausgabe, teile: &[Teil], tu: &Tuole, v: &[usize], grup
     let erste = &teile[v[0]];
     let noten: Vec<&Teil> = v.iter().map(|&k| &teile[k]).filter(|t| !t.pause()).collect();
     let oben = quer || noten.first().map(|t| t.hals_oben).unwrap_or(erste.oben_stimme());
-    let zahl = tu.ist.to_string();
+    // Um eine andere herum steht sie mit Klammer und weiter außen.
+    let um_andere = tu.aussen.is_some_and(|a| a.2 == tu.gruppe);
+    let zahl = if um_andere { tu.ist } else { tu.eigenes().0 }.to_string();
     let x0 = teile[v[0]].links() - 0.2;
     let x1 = teile[*v.last().unwrap()].rechts() + 0.2;
     // Genau ein Balken über allen Noten: nur die Zahl, am Balken.
-    let ein_balken = !quer && noten.len() == v.len() && v.iter().all(|&k| teile[k].gruppe.is_some())
+    let ein_balken = !quer && !um_andere && noten.len() == v.len() && v.iter().all(|&k| teile[k].gruppe.is_some())
         && v.iter().all(|&k| teile[k].gruppe == teile[v[0]].gruppe)
         && teile[v[0]].gruppe.is_some_and(|g| gruppen[g].len() == v.len());
     let mut kante: f64 = if oben { v.iter().map(|&k| dy(&teile[k])).fold(f64::MAX, f64::min) }
@@ -2762,7 +2773,8 @@ fn tuole_zeichnen(a: &mut Ausgabe, teile: &[Teil], tu: &Tuole, v: &[usize], grup
             if t.hat_hals() && !t.hals_oben { kante = kante.max(t.hals_ende + d); }
         }
     }
-    let y = if oben { kante - 1.0 } else { kante + 1.0 };
+    let weit = if um_andere { 2.5 } else { 1.0 };
+    let y = if oben { kante - weit } else { kante + weit };
     let xm = if ein_balken { (teile[v[0]].hals_x() + teile[*v.last().unwrap()].hals_x()) / 2.0 } else { (x0 + x1) / 2.0 };
     let breite_zahl = 0.8 * zahl.len() as f64;
     for (k, c) in zahl.chars().enumerate() {
@@ -3238,6 +3250,18 @@ mod tests {
         let mut t = teile(&s);
         vorzeichen(&s, &mut t);
         assert_eq!(balken_gruppen(&s, &mut t), vec![vec![2, 3]]);
+    }
+
+    #[test]
+    fn gruppen_ineinander() {
+        let balken = |t: &str| { let s = stueck(t); let mut t = teile(&s); balken_gruppen(&s, &mut t).iter().map(|g| g.len()).collect::<Vec<_>>() };
+        assert_eq!(balken("time=2/4 {5:4 a4/8 b a g f } | {3 c5/4 {3 d/8 e f } g/4 } |"), [5, 3]);
+        assert_eq!(balken("time=2/4 {6:4 a4/8 b a g f e } | c/8 d e f |"), [3, 3, 2, 2]);
+        // Zwei Klammern, die äußere weiter weg; am Zeilenende geteilt
+        let z = |t: &str, b: f64| { let s = setzen(&stueck(t), b); let mut v: Vec<f64> = s.glyphen.iter().filter(|g| g[4] == 1.0 && g[0] == '3' as u32 as f64).map(|g| g[2]).collect(); v.sort_by(f64::total_cmp); v };
+        let y = z("time=2/4 {3 c4/4 {3 d/8 e f } g/4 } |", 60.0);
+        assert!(y.len() == 2 && y[1] - y[0] > 1.2, "{:?}", y);
+        assert_eq!(z("time=2/4 c5/4 {3 d/4 e/8~ | break e/8 f/4 } g/4 |", 60.0).len(), 2);
     }
 
     #[test]

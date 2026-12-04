@@ -161,7 +161,7 @@ impl Stueck {
         for mut v in b.stimmen {
             for e in v.iter_mut() {
                 e.kreuz = e.kreuz.map(|k| k + s0);
-                if let Some(t) = &mut e.tuole { t.gruppe += self.gruppen; }
+                if let Some(t) = &mut e.tuole { t.umnummern(|g| g + self.gruppen); }
             }
             self.stimmen.push(v);
         }

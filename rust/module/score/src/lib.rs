@@ -542,7 +542,7 @@ fn measures(r: &mut Ruf) -> Result<(), Fehler> {
 
 /// In welchem Takt (ab 0) ein geschriebener Schlag liegt.
 fn measure_at(r: &mut Ruf) -> Result<(), Fehler> {
-    let t = (r.zahl(1)? * modell::PPQ as f64).round() as i64;
+    let t = modell::stelle(r.zahl(1)?.clamp(-1e9, 1e9));
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let a = p.stueck.taktanfaenge();
     r.gib_ganz(a[..a.len() - 1].partition_point(|&s| s <= t).max(1) as i64 - 1);
@@ -557,7 +557,7 @@ fn stelle(r: &Ruf, p: &Partitur, i: usize) -> Result<(usize, i64), Fehler> {
     let (b, ppq) = (r.zahl(1)?, modell::PPQ as f64);
     let ende = p.stueck.laenge() as f64 / ppq;
     if !(0.0..=ende).contains(&b) { return Err(r.fehler(&format!("Schlag {} -- erwartet 0 bis {}", b, ende))); }
-    Ok((s, (b * ppq).round() as i64))
+    Ok((s, modell::stelle(b)))
 }
 
 fn beat_set_marks(r: &mut Ruf) -> Result<(), Fehler> {

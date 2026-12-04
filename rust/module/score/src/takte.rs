@@ -188,7 +188,7 @@ impl Stueck {
         if p - e.dauer != t || !self.wie_davor(t, e) { return; }
         let mut q = 0;
         let mut takt: Vec<Element> = self.ausgeschrieben(v).into_iter().filter(|e| { q += e.dauer; q > t && q <= p }).collect();
-        self.gruppen = takt.iter().filter_map(|e| e.tuole).map(|t| t.gruppe).max().unwrap_or(0).max(self.gruppen);
+        self.gruppen = takt.iter().filter_map(|e| e.tuole).map(|t| t.gruppe.max(t.ganze())).max().unwrap_or(0).max(self.gruppen);
         innere_boegen(&mut takt);
         self.stimmen[v].splice(k..=k, takt);
     }
@@ -266,7 +266,7 @@ impl Stueck {
                     if t.art == Art::Kopie {
                         innere_boegen(&mut s[start..]);
                         for (i, e) in s.iter_mut().enumerate().skip(start) {
-                            if let Some(t) = e.tuole.as_mut() { t.gruppe += gruppen; }
+                            if let Some(t) = e.tuole.as_mut() { t.umnummern(|g| g + gruppen); }
                             boegen.push((i, e.legato_auf, e.legato_zu));
                         }
                     }
@@ -284,8 +284,7 @@ impl Stueck {
         // Die Triolen neu zählen: die der Kopien liefen sonst davon.
         let mut nummern = BTreeMap::new();
         for t in self.stimmen.iter_mut().flatten().filter_map(|e| e.tuole.as_mut()) {
-            let n = nummern.len() as u32 + 1;
-            t.gruppe = *nummern.entry(t.gruppe).or_insert(n);
+            t.umnummern(|g| { let n = nummern.len() as u32 + 1; *nummern.entry(g).or_insert(n) });
         }
         self.gruppen = nummern.len() as u32;
         (self.zaehler, self.nenner, self.taktbild, self.tonart, self.tempo) = (neu.zaehler, neu.nenner, neu.taktbild, neu.tonart, neu.tempo);
@@ -465,6 +464,7 @@ mod tests {
         s.takte_kopieren(0, 1, 1).unwrap();
         let g: std::collections::BTreeSet<u32> = s.stimmen[0].iter().map(|e| e.tuole.unwrap().gruppe).collect();
         assert_eq!(g, [1, 2, 3, 4].into());
+        wird("time=2/4 {3 c5/4 {3 d/8 e f } g/4 } |", |s| s.takte_kopieren(0, 1, 1), "time=2/4 {3 c5/4 {3 d/8 e f } g/4 } | {3 c5/4 {3 d/8 e f } g/4 } |");
         assert!(stueck("c4/1").takte_kopieren(0, 3, 1).unwrap_err().starts_with("target 3"));
     }
 }

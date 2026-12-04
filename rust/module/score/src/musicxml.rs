@@ -340,7 +340,7 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
     let mut namen: Vec<Vec<String>> = vec![Vec::new(); MAX_SYSTEME];
     // Je Stimme die offene Triole: ist, soll, Gruppe, geschriebene Summe,
     // geschriebener Wert der ersten Note, mit <tuplet type="start"> begonnen.
-    let mut offen: Vec<Option<(i64, i64, u32, i64, i64, bool)>> = vec![None; alle_stimmen];
+    let mut offen: Vec<Option<Offen>> = vec![None; alle_stimmen];
     // Je Stimme die Nummer des offenen Legatobogens.
     // Je Stimme die offenen Legatobögen (ihre Nummern, der innerste zuletzt).
     let mut legato: Vec<Vec<String>> = vec![Vec::new(); alle_stimmen];
@@ -435,7 +435,7 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
                 "forward" => {
                     cursor += roh(el, teilung)?;
                     let Some((v, _)) = stimme_aus(&mut st, &mut namen, el, cursor - roh(el, teilung)?, &im_takt) else { continue };
-                    let d = ticks(zahl_lesen(el, "duration", nr)?, teilung, nr, None)?;
+                    let d = ticks(zahl_lesen(el, "duration", nr)?, teilung, nr, None, None)?;
                     aufholen(&mut st, v, takt_anfang + im_takt[v]);
                     st.stimme = v;
                     st.unsichtbar_hinzu(d);
@@ -483,7 +483,7 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
                         if ist < 1 || soll < 1 { return Err(format!("MusicXML Takt {}: <time-modification> {}:{}", nr, ist, soll)); }
                         Ok((ist, soll))
                     }).transpose()?.filter(|(a, b)| a != b);
-                    let d = ticks(zahl_lesen(el, "duration", nr)?, teilung, nr, verhaeltnis)?;
+                    let d = ticks(zahl_lesen(el, "duration", nr)?, teilung, nr, verhaeltnis, el.kind("type").map(|_| typ_wert(el)))?;
                     aufholen(&mut st, v, takt_anfang + im_takt[v]);
                     st.stimme = v;
                     nachschlaege_ablegen(&mut st, v, &mut gnaden[v], el.kind("rest").is_some());
@@ -507,19 +507,34 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
                     // wenn `ist` Noten des ersten Werts beisammen sind.
                     let mut tuplets = Vec::new();
                     el.suche("tuplet", &mut tuplets);
-                    let start = tuplets.iter().any(|t| t.attr("type") == Some("start"));
-                    let stop = tuplets.iter().any(|t| t.attr("type") == Some("stop"));
+                    let mut starts: Vec<&&Knoten> = tuplets.iter().filter(|t| t.attr("type") == Some("start")).collect();
+                    starts.sort_by_key(|t| t.attr("number").unwrap_or("1"));
+                    let stops = tuplets.iter().filter(|t| t.attr("type") == Some("stop")).count();
                     match verhaeltnis {
                         Some((ist, soll)) => {
                             let geschrieben = d * ist / soll;
-                            let neu = start || offen[v].is_none_or(|(a, b, ..)| (a, b) != (ist, soll));
-                            if neu { offen[v] = Some((ist, soll, st.neue_gruppe(), 0, geschrieben, start)); }
-                            let (a, b, g, summe, erster, markiert) = offen[v].unwrap();
-                            let summe = summe + geschrieben;
-                            let tremolo = if (a, b) == (2, 1) { tremolo_paar(el) } else { 0 };
-                            if let Some(e) = st.stimmen[v].last_mut() { e.tuole = Some(Tuole { ist: a, soll: b, gruppe: g, tremolo }); }
-                            let voll = tuplets.is_empty() && summe >= a * erster;
-                            offen[v] = if stop || voll { None } else { Some((a, b, g, summe, erster, markiert)) };
+                            let neu = |st: &mut Stueck, (a, b): (i64, i64)| Offen {
+                                t: Tuole::neu(a, b, st.neue_gruppe()), innen: None, summe: 0, erster: geschrieben, markiert: !starts.is_empty() };
+                            // Ineinander: zwei Anfänge an einer Note, oder einer
+                            // mit anderem Verhältnis in einer offenen Gruppe.
+                            let aussen = if starts.len() > 1 { tuplet_zahlen(starts[0]).filter(|a| *a != (ist, soll)) } else { None };
+                            if let Some(a) = aussen { offen[v] = Some(neu(&mut st, a)); }
+                            let o = match offen[v].take() {
+                                Some(o) if o.markiert && o.innen.is_none() && (o.t.ist, o.t.soll) != (ist, soll) && !starts.is_empty() && ist * soll > 0 => {
+                                    let (a, b) = kuerzen(ist * o.t.soll, soll * o.t.ist);
+                                    let i = tuplet_zahlen(starts[starts.len() - 1]).filter(|i| i.0 * b == i.1 * a).unwrap_or((a, b));
+                                    Offen { innen: Some(Tuole::neu(i.0, i.1, st.neue_gruppe()).in_(o.t)), ..o }
+                                }
+                                Some(o) if starts.is_empty() && o.innen.is_some_and(|i| i.ist * soll == i.soll * ist) => o,
+                                Some(o) if starts.is_empty() && (o.t.ist, o.t.soll) == (ist, soll) => Offen { innen: None, ..o },
+                                _ => neu(&mut st, (ist, soll)),
+                            };
+                            let summe = o.summe + geschrieben;
+                            let tremolo = if (ist, soll) == (2, 1) { tremolo_paar(el) } else { 0 };
+                            if let Some(e) = st.stimmen[v].last_mut() { e.tuole = Some(Tuole { tremolo, ..o.innen.unwrap_or(o.t) }); }
+                            let voll = tuplets.is_empty() && !o.markiert && summe >= ist * o.erster;
+                            let zu = stops > o.innen.is_some() as usize || voll;
+                            offen[v] = if zu { None } else { Some(Offen { innen: o.innen.filter(|_| stops == 0), summe, ..o }) };
                         }
                         None => offen[v] = None,
                     }
@@ -552,10 +567,7 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
             }
             // Eine Gruppe mit Anfangsmarke, die nicht endet, läuft über den
             // Taktstrich; eine ohne Marken ist hier einfach unvollständig.
-            if offen[v].is_some_and(|o| o.5) {
-                return Err(format!("MusicXML Takt {}: eine Triole ueber den Taktstrich -- kann das Modul nicht", nr));
-            }
-            offen[v] = None;
+            offen[v] = offen[v].take().filter(|o| o.markiert);
             // Eine Stimme mit Lücke wird aufgefüllt
             // -- nur der letzte darf kurz bleiben; die erste Stimme eines
             // Systems bekommt auch für einen leeren Takt eine Pause, die
@@ -874,15 +886,46 @@ fn taktstrich_lesen(st: &mut Stueck, el: &Knoten, pos: i64, links: bool) {
 
 /// Dauer in Teilungen -> klingende Ticks; geschrieben (in einer Triole
 /// länger) muss sie ein Notenwert sein.
-fn ticks(dauer: f64, teilung: f64, takt: &str, verhaeltnis: Option<(i64, i64)>) -> Ergebnis<i64> {
+fn ticks(dauer: f64, teilung: f64, takt: &str, verhaeltnis: Option<(i64, i64)>, wert: Option<i64>) -> Ergebnis<i64> {
     let t = dauer * PPQ as f64 / teilung;
+    // Eine Septole geht in den Teilungen vieler Dateien nicht auf und steht
+    // gerundet da: genau ist, was der Notenwert sagt.
+    let (ist, soll) = verhaeltnis.unwrap_or((1, 1));
+    if let Some(g) = wert.filter(|w| w * soll % ist == 0).map(|w| w * soll / ist) {
+        let daneben = (t - g as f64).abs();
+        if daneben <= 0.02 * g as f64 || (ist != soll && daneben <= 0.501 * PPQ as f64 / teilung) { return Ok(g); }
+    }
     let r = t.round();
     let geschrieben = match verhaeltnis { Some((ist, soll)) => r * ist as f64 / soll as f64, None => r };
-    if dauer <= 0.0 || (t - r).abs() > 1e-6 || geschrieben.fract() != 0.0 || (geschrieben as i64) % KUERZESTE != 0 {
+    if dauer <= 0.0 || (t - r).abs() > 1e-3 || geschrieben.fract() != 0.0 || (geschrieben as i64) % KUERZESTE != 0 {
         return Err(format!("MusicXML Takt {}: eine Dauer von {}/{} Viertel laesst sich nicht schreiben",
             takt, zahl(dauer), zahl(teilung)));
     }
     Ok(r as i64)
+}
+
+/// Eine offene Triole beim Lesen und die in ihr.
+#[derive(Clone, Copy)]
+struct Offen {
+    t: Tuole,
+    innen: Option<Tuole>,
+    /// So viel steht schon darin, und wie lang die erste Note geschrieben ist
+    /// (ohne `<tuplet>` endet die Gruppe, wenn sie voll ist).
+    summe: i64,
+    erster: i64,
+    markiert: bool,
+}
+
+fn kuerzen(a: i64, b: i64) -> (i64, i64) {
+    let (mut x, mut y) = (a, b);
+    while y != 0 { (x, y) = (y, x % y); }
+    (a / x.max(1), b / x.max(1))
+}
+
+/// Das Verhältnis, das an einem `<tuplet>` steht.
+fn tuplet_zahlen(t: &Knoten) -> Option<(i64, i64)> {
+    let n = |k: &str| t.kind(k)?.text_von("tuplet-number")?.parse::<i64>().ok().filter(|n| (1..=64).contains(n));
+    Some((n("tuplet-actual")?, n("tuplet-normal")?))
 }
 
 /// Der geschriebene Wert aus `<type>` und `<dot/>` (Vorschlagsnoten haben
@@ -1289,9 +1332,10 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, balken: &str, teil: usize, sti
     }
     let punkte = "        <dot/>\n".repeat(t.punkte as usize);
     let gruppe_von = |t: Option<&satz::Teil>| t.and_then(|t| t.tuole).map(|g| g.gruppe);
+    let ganze_von = |t: Option<&satz::Teil>| t.and_then(|t| t.tuole).map(|g| g.ganze());
     let tuole = t.tuole.map(|tu| {
-        let anfang = gruppe_von(vorher) != Some(tu.gruppe);
-        let ende = gruppe_von(nachher) != Some(tu.gruppe);
+        let anfang = ganze_von(vorher) != Some(tu.ganze());
+        let ende = ganze_von(nachher) != Some(tu.ganze());
         (format!("        <time-modification>\n          <actual-notes>{}</actual-notes>\n          <normal-notes>{}</normal-notes>\n        </time-modification>\n", tu.ist, tu.soll),
          anfang, ende)
     });
@@ -1300,7 +1344,20 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, balken: &str, teil: usize, sti
     let mut einmal = String::new();
     let tremolo = t.tuole.map(|t| t.tremolo).unwrap_or(0);
     if let Some((_, anfang, ende)) = tuole.as_ref().filter(|_| tremolo == 0) {
-        if *anfang { einmal.push_str("          <tuplet type=\"start\" bracket=\"yes\"/>\n"); }
+        // Die Zahlen stehen nur dabei, wo zwei Gruppen ineinander liegen.
+        let zahlen = |(a, b): (i64, i64)| format!(concat!("            <tuplet-actual>\n              <tuplet-number>{}</tuplet-number>\n            </tuplet-actual>\n",
+            "            <tuplet-normal>\n              <tuplet-number>{}</tuplet-number>\n            </tuplet-normal>\n"), a, b);
+        let innen = t.tuole.filter(|t| t.aussen.is_some());
+        if *anfang {
+            match innen {
+                Some(i) => einmal.push_str(&format!("          <tuplet type=\"start\" number=\"1\" bracket=\"yes\">\n{}          </tuplet>\n", zahlen(i.aussen.map(|a| (a.0, a.1)).unwrap_or((1, 1))))),
+                None => einmal.push_str("          <tuplet type=\"start\" bracket=\"yes\"/>\n"),
+            }
+        }
+        if let Some(i) = innen {
+            if gruppe_von(vorher) != Some(i.gruppe) { einmal.push_str(&format!("          <tuplet type=\"start\" number=\"2\" bracket=\"yes\">\n{}          </tuplet>\n", zahlen(i.eigenes()))); }
+            if gruppe_von(nachher) != Some(i.gruppe) { einmal.push_str("          <tuplet type=\"stop\" number=\"2\"/>\n"); }
+        }
         if *ende { einmal.push_str("          <tuplet type=\"stop\"/>\n"); }
     }
     for _ in 0..t.legato_zu.min(*legato) {
@@ -1577,7 +1634,19 @@ pub fn schreiben(st: &Stueck) -> String {
         x.push_str("  </part>\n");
     }
     x.push_str("</score-partwise>\n");
-    x
+    teilung_kuerzen(&x)
+}
+
+/// Die Dauern stehen in Ticks; andere Programme wollen kleine Teilungen.
+fn teilung_kuerzen(x: &str) -> String {
+    let zahl_in = |z: &str| -> Option<(usize, usize, i64)> {
+        let n = ["<duration>", "<offset>", "<divisions>"].iter().find_map(|m| z.find(m).map(|i| i + m.len()))?;
+        let bis = n + z[n..].find('<')?;
+        Some((n, bis, z[n..bis].parse().ok()?))
+    };
+    let mut g = 0i64;
+    for (_, _, mut n) in x.lines().filter_map(zahl_in) { while n != 0 { (g, n) = (n, g % n); } }
+    x.lines().map(|z| match zahl_in(z) { Some((a, b, n)) => format!("{}{}{}\n", &z[..a], n / g.max(1), &z[b..]), None => format!("{}\n", z) }).collect()
 }
 
 /// Die Takte eines Instruments, des `nr`-ten Teils (ab 1).
@@ -1737,8 +1806,9 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
                 }
                 for (_, z) in zeichen.iter().filter(|z| z.0 == Some(k)) { x.push_str(z); }
                 let t = &teile[k];
-                let vorher = j.checked_sub(1).map(|i| &teile[im_takt[i]]);
-                let nachher = im_takt.get(j + 1).map(|&i| &teile[i]);
+                // (auch über den Taktstrich: dort kann eine Triole weitergehen)
+                let vorher = match j { 0 => (0..k).rev().find(|&i| teile[i].stimme == v), _ => Some(im_takt[j - 1]) }.map(|i| &teile[i]);
+                let nachher = t.naechster.map(|i| &teile[i]);
                 note_schreiben(x, t, &satz::balken_xml(&teile, &gruppen, k), nr, v + 1, system, vorher, nachher, &mut legato[v], &mut lied[v]);
             }
         }
@@ -1985,6 +2055,26 @@ mod tests {
     }
 
     #[test]
+    fn triolen_ineinander() {
+        for t in ["time=2/4 {3 c5/4 {3 d/8 e f } g/4 } | {5:4 a/8 {3:2 b/16 a g } f/8 e d } |", "time=2/4 {3 c5/4 d {3 d/8 e f } } | {3 {6:4 c5/16 d e f g a } d/4 e } |",
+                  "time=1/4 {3 {3 d5/16 e f } {3 g/16 f e } {3 d/16 e f } } |", "time=2/4 c5/4 {3 d/4 e/8~ | e/8 f/4 } g/4 |", "{11:8 c5/8 d e f g a b a g f e } | {7:4 c/4 d e f g a b } |"] {
+            let s = stueck(t);
+            let x = schreiben(&s);
+            assert_eq!(lesen(&x, 0).unwrap().text(), s.text(), "{}", x);
+            // ohne die Zahlen an <tuplet> folgt das innere aus dem Ganzen
+            let ohne: String = x.lines().filter(|z| !["tuplet-actual", "tuplet-normal", "tuplet-number"].iter().any(|w| z.contains(w))).map(|z| format!("{}\n", z)).collect();
+            if !t.contains("{3 {") { assert_eq!(lesen(&ohne, 0).unwrap().text(), s.text()); }
+        }
+        // Gerundete Dauern: 960 Teilungen, eine Septole aus Achteln
+        let note = |st: &str, d: i64, marke: &str| format!("<note><pitch><step>{}</step><octave>4</octave></pitch><duration>{}</duration><voice>1</voice><type>eighth</type><time-modification><actual-notes>7</actual-notes><normal-notes>4</normal-notes></time-modification><notations>{}</notations></note>", st, d, marke);
+        let x = format!("<score-partwise><part id=\"P1\"><measure number=\"1\"><attributes><divisions>960</divisions><time><beats>2</beats><beat-type>4</beat-type></time></attributes>{}{}{}</measure></part></score-partwise>",
+            note("C", 274, "<tuplet type=\"start\"/>"), note("D", 274, "").repeat(5), note("E", 276, "<tuplet type=\"stop\"/>"));
+        assert_eq!(lesen(&x, 0).unwrap().laenge(), 2 * PPQ);
+        // Kleine Teilungen
+        assert!(schreiben(&stueck("c4/4 d/8 e f/2 |")).contains("<divisions>2</divisions>"));
+    }
+
+    #[test]
     fn triolen_ohne_klammer_marken() {
         // Sechs Triolen-Achtel ohne <tuplet>: zwei Gruppen zu drei.
         let mut noten = String::new();
@@ -1996,12 +2086,12 @@ mod tests {
         let g: Vec<u32> = s.stimmen[0].iter().map(|e| e.tuole.unwrap().gruppe).collect();
         assert_eq!(g, vec![1, 1, 1, 2, 2, 2]);
         assert_eq!(s.text(), "time=2/4 key=C clef=treble tempo=120\n{3:2 c4/8 d4/8 e4/8 } {3:2 f4/8 g4/8 a4/8 } |\n");
-        // Ueber den Taktstrich: eine Triolen-Viertel mit Anfangsmarke in
-        // Takt 1 (1/4), ihr Ende erst in Takt 2 -- ein Fehler.
+        // Ueber den Taktstrich: Anfangsmarke in Takt 1, Ende in Takt 2
+        // (jede Triolen-Viertel ist hier ein Takt für sich).
         let tq = |st: &str, marke: &str| format!("<note><pitch><step>{}</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification><notations>{}</notations></note>", st, marke);
         let ueber = format!("<score-partwise><part id=\"P1\"><measure number=\"1\"><attributes><divisions>3</divisions><time><beats>1</beats><beat-type>4</beat-type></time></attributes>{}</measure><measure number=\"2\">{}{}</measure></part></score-partwise>",
             tq("C", "<tuplet type=\"start\"/>"), tq("D", ""), tq("E", "<tuplet type=\"stop\"/>"));
-        assert!(lesen(&ueber, 0).unwrap_err().contains("ueber den Taktstrich"), "{:?}", lesen(&ueber, 0).err());
+        assert!(lesen(&ueber, 0).unwrap().text().contains("{3:2 c4/4 | partial=1/3 d4/4 e4/4 }"), "{}", lesen(&ueber, 0).unwrap().text());
     }
 
     #[test]
@@ -2159,7 +2249,7 @@ mod tests {
         assert!(x.contains("<root-step text=\"H\">B</root-step>"), "{}", x);
         assert!(x.contains("<kind text=\"m7\">minor-seventh</kind>\n        <bass>\n          <bass-step>G</bass-step>"), "{}", x);
         assert!(x.contains("<root-alter>-1</root-alter>\n        </root>\n        <kind text=\"\">major</kind>"), "{}", x);
-        assert!(x.contains(&format!("<offset>{}</offset>", 2 * PPQ)), "{}", x);
+        assert!(x.contains("<offset>2</offset>"), "{}", x);
         let z = lesen(&x, 0).unwrap();
         assert_eq!(z.anweisungen, s.anweisungen);
         // eine Stimme nur aus Luft traegt ihre Symbole trotzdem
