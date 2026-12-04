@@ -914,6 +914,9 @@ groesse 1000 700
 DIM bildNr AS INTEGER = 0
 AUTOMATION_PLAY("../ev.txt")
 --- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
+--- ersetzen SCREEN(1280, 800, "Noteneditor", 1)
+' (so gross, dass es auch auf den Bildschirm der CI passt)
+SCREEN(1000, 700, "Noteneditor", 1)
 --- einschub nach GUI_UPDATE()
     bildNr = bildNr + 1
     IF bildNr = 250 THEN
@@ -1019,11 +1022,11 @@ Al-le mei-ne / fb5 g5
 time=3/4 key=C clef=treble tempo=120
 d5/4( <fb5 g5>/4 f#5/4 | g5/8 a5/8) a5/4 r/4 | r/2. | r/2. |
 --- bild
-groesse 1280 800
-625 500 #202020 +-40
-200 219 #2E86C1 +-60
-900 219 #202020 +-60
-900 650 #F7F3EA +-10
+groesse 1000 700
+957 560 #202020 +-40
+209 240 #2E86C1 +-60
+700 219 #202020 +-60
+520 183 #F7F3EA +-10
 
 === das notenblatt zeigt sein stueck gesetzt
 ' 199 importiert score nicht: es fragt MODULE_AVAILABLE vom Ordner seines
