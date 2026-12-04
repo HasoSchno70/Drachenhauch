@@ -55,7 +55,7 @@ impl Spiel {
             .collect())).collect::<Vec<_>>();
         let erster = werte.remove(0);
         json!({"hop": 1, "level": self.karte.name, "start": [self.start.0, self.start.1], "counts": self.zaehler, "time": self.dauer,
-               "set": erster, "others": werte, "things": dinge, "tiles": kacheln}).to_string()
+               "set": erster, "others": werte, "things": dinge, "tiles": kacheln, "secrets": self.geheim_stand()}).to_string()
     }
 
     pub fn laden(&mut self, text: &str) -> Result<(), String> {
@@ -83,6 +83,7 @@ impl Spiel {
         }
         self.starten(karte).inspect_err(|_| for (f, k) in self.f.iter_mut().zip(alte) { f.k = k })?;
         self.zaehler = v["counts"].as_object().into_iter().flatten().filter_map(|(n, x)| Some((n.clone(), x.as_i64()?))).collect();
+        for k in liste("secrets") { if let Some(ecke) = punkt(&k) { self.geheim_laden(ecke); } }
         for k in liste("tiles") {
             let (Some((x, y)), Some(art)) = (punkt(&k), k[2].as_str().and_then(Art::aus)) else { continue };
             if x >= 0 && y >= 0 && x < self.w.breite && y < self.w.hoehe {

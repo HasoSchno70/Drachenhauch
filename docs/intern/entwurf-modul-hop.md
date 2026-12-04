@@ -505,3 +505,12 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   und die Phasen rauschen vorbei. Für gewöhnliche Gegner gilt weiter: Jeder Tritt zählt.
 * **Gerufene Gegner gehören zum Kampf:** Sie stehen nicht im Spielstand und gehen, wenn die
   Figur neu anfängt.
+
+**Stufe 23** (2026-12-04): Geheime Räume.
+
+* **Verdeckt ist nur das Bild.** Fest ist, was in der Karte fest ist. So braucht die Physik
+  nichts davon zu wissen, und Gegner, Wasser und Gegenstände gehen darin wie überall.
+* **Rechtecke wie bei der Kamera,** keine eigene Kachelart: Sonst bräuchte jedes Ding im Raum
+  ein Zeichen mehr.
+* **Was ganz verdeckt ist, zeichnet die Zeichenhilfe nicht.** Sonst schaut ein hoher Gegner oben
+  aus der Wand. Auch das Gras auf dem Boden darunter bleibt weg.

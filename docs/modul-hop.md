@@ -184,7 +184,7 @@ Millisekunden.
 | `block name` | ein Block, der brechen kann | `size b h`, `head`, `hit`, `step ms`, `bridge`, `grip x`, `drops name`, `back ms` |
 | `crate name` | eine Kiste zum Schieben und Werfen | `size b h`, `heavy`, `grip x` |
 | `rope name` | ein Seil zum Schwingen | `length px` |
-| `level name "Titel"` | ein Level | `zeichen = name`, eigene Werte, `room`, `scroll x [y]`, `map` |
+| `level name "Titel"` | ein Level | `zeichen = name`, eigene Werte, `room`, `secret`, `scroll x [y]`, `map` |
 
 Eine Plattform fährt um `move` hin und in derselben Zeit zurück und wartet an
 beiden Enden `wait`. Jede weitere Zeile `move` setzt den Weg fort, `time` gilt
@@ -501,6 +501,24 @@ andere bekommt im Level ein eigenes Zeichen:
 Die Ränder links und rechts sind zu, unten fällt man
 hinaus. Ein Ding im Becken steht im Wasser.
 
+### Geheime Räume
+
+```text
+level hoehle
+  secret 12 3 6 2
+  secret 16 5 2 3
+```
+
+`secret spalte zeile breite höhe` verdeckt einen Teil der Karte, gezählt in Kacheln ab 0.
+Er sieht aus wie Erde, bis jemand hineingeht; dann kommt das Ereignis `secret`, und die Wand
+davor verblasst. Den Raum selbst malt man in die Karte, wie er ist, mit einem Eingang.
+Rechtecke, die aneinanderstoßen, sind ein Raum, auch um die Ecke.
+
+`HOP_SECRETS(h)` zählt die Räume des Levels, `HOP_SECRETS(h, TRUE)` die gefundenen. Gefunden
+bleiben sie auch nach einem Neuanfang und im Spielstand, bis das Level von vorn beginnt. Der
+Editor zeigt sie durchscheinend. Wer selbst zeichnet, fragt `HOP_COVER`, wie dicht eine Kachel
+verdeckt ist.
+
 ### Glatter Boden
 
 `grip` hinter einer Kachelart sagt, wie gut es darauf hält, von 1 (fest) bis 0
@@ -572,7 +590,7 @@ Kennt ein Tileset nur `solid`, wie es `tile_collide` liest, geht das auch;
 ohne beides ist jede Kachel fest. Eigenschaften der Karte sind eigene Werte des Levels
 (`weather`). Objekte werden zu Dingen: ihr Typ ist der
 Name aus der `.hop`-Datei, der Typ `start` ist der Start der Figur, ein
-Rechteck vom Typ `room` ein Raum der Kamera.
+Rechteck vom Typ `room` ein Raum der Kamera, vom Typ `secret` ein geheimer Raum.
 
 `HOP_LEVEL_NEW` nimmt Zeichenreihen, zum Beispiel aus `mapgen` oder `wfc`:
 
@@ -596,6 +614,7 @@ Was geschah, holt `HOP_NEXT$` ab, eines nach dem anderen, bis `""` kommt:
 | `roll`, `charge` | losgerollt, sich ein Stück aufgeladen |
 | `pound`, `warp` | beim Stampfen aufgekommen, durch ein Tor gegangen |
 | `enter`, `checkpoint` | eine Marke betreten; beim ersten Mal auch gespeichert |
+| `secret` | einen geheimen Raum gefunden |
 | `spring`, `switch`, `door`, `locked` | Feder oder `launch`, Schalter, eine Tür ging auf oder zu, der Schlüssel fehlt |
 | `stomp`, `kick`, `hit`, `kill` | auf einen Gegner gesprungen, seinen Panzer weggetreten, ihn getroffen, er ist besiegt |
 | `phase`, `call` | ein Gegner kommt in die nächste Phase, er ruft einen anderen |
@@ -796,6 +815,8 @@ einem Level mit `scroll` bleibt es ein Bild.
 | `HOP_TILE_GRIP(hop, column, row)` | wie gut es auf einer Kachel hält: 1 = fest, 0 = spiegelglatt |
 | `HOP_SET_TILE(hop, column, row, kind, image = -1, grip = -1)` | setzt eine Kachel; `FALSE`, wenn dort jemand im Weg ist |
 | `HOP_TILES(hop, column, row, columns, rows)` | die Bildnummern eines Ausschnitts, Reihe um Reihe: Zeichen der Karte oder GID aus Tiled, 0 = leer |
+| `HOP_SECRETS(hop, found = FALSE)` | wie viele geheime Räume das Level hat, mit `found` wie viele davon gefunden sind |
+| `HOP_COVER(hop, column, row)` | wie dicht eine Kachel verdeckt ist: 1 = ganz (geheimer Raum), 0 = gar nicht |
 | `HOP_SET_INPUT(hop, x, y, jump, run = FALSE, dash = FALSE, player = 0)` | was der Spieler hält: Richtung -1 bis 1, Springen, Rennen, Sprint |
 | `HOP_STEP(hop, dt)` | rechnet die vergangenen Sekunden weiter |
 | `HOP_X(hop, player = 0)` | Mitte der Füße zum Zeichnen |

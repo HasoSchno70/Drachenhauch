@@ -185,7 +185,7 @@ are pixels, speeds pixels per second, times milliseconds.
 | `block name` | a block that can break | `size w h`, `head`, `hit`, `step ms`, `bridge`, `grip x`, `drops name`, `back ms` |
 | `crate name` | a crate to push and throw | `size w h`, `heavy`, `grip x` |
 | `rope name` | a rope to swing on | `length px` |
-| `level name "Title"` | a level | `character = name`, own values, `room`, `scroll x [y]`, `map` |
+| `level name "Title"` | a level | `character = name`, own values, `room`, `secret`, `scroll x [y]`, `map` |
 
 A platform moves by `move` and back in the same time, and waits for `wait` at
 both ends. Every further line `move` continues the way, `time` is for all of
@@ -499,6 +499,24 @@ else gets a character of its own in the level:
 The left and right edges are closed, at the bottom one falls out.
 A thing inside a pool stands in the water.
 
+### Secret rooms
+
+```text
+level hoehle
+  secret 12 3 6 2
+  secret 16 5 2 3
+```
+
+`secret column row columns rows` covers part of the map, counted in tiles from 0. It looks
+like earth until somebody goes in; then the event `secret` arrives, and the wall in front
+fades. The room itself is painted into the map as it is, with a way in. Rectangles that
+touch are one room, even around a corner.
+
+`HOP_SECRETS(h)` counts the rooms of the level, `HOP_SECRETS(h, TRUE)` those that have been
+found. They stay found after a respawn and in a saved game, until the level starts anew. The
+editor shows them half transparent. Whoever draws everything themselves asks `HOP_COVER` how
+much a tile is covered.
+
 ### Slippery ground
 
 `grip` after a kind of tile says how well it holds, from 1 (firm) to 0 (slick as glass).
@@ -568,7 +586,7 @@ holds as a number in `grip`. If a tileset
 only knows `solid`, the way `tile_collide` reads it, that works too; without
 either, every tile is solid. Properties of the map are own values of the level (`weather`). Objects become things: their type is the name
 from the `.hop` file, the type `start` is the start of the hero, a rectangle
-of the type `room` is a room of the camera.
+of the type `room` is a room of the camera, one of the type `secret` a secret room.
 
 `HOP_LEVEL_NEW` takes rows of characters, for example from `mapgen` or `wfc`:
 
@@ -592,6 +610,7 @@ press itself.
 | `roll`, `charge` | started to roll, charged up a bit |
 | `pound`, `warp` | came down pounding, went through a gate |
 | `enter`, `checkpoint` | a mark was entered; the first time it is also saved |
+| `secret` | a secret room was found |
 | `spring`, `switch`, `door`, `locked` | spring or `launch`, switch, a door opened or closed, the key is missing |
 | `stomp`, `kick`, `hit`, `kill` | jumped on an enemy, kicked its shell away, hit it, it is defeated |
 | `phase`, `call` | an enemy enters its next phase, it calls another one |
@@ -792,6 +811,8 @@ END IF
 | `HOP_TILE_GRIP(hop, column, row)` | how well a tile holds: 1 = firm, 0 = slick as glass |
 | `HOP_SET_TILE(hop, column, row, kind, image = -1, grip = -1)` | sets a tile; `FALSE` if somebody is in the way there |
 | `HOP_TILES(hop, column, row, columns, rows)` | the image numbers of a section, row by row: character of the map or GID from Tiled, 0 = empty |
+| `HOP_SECRETS(hop, found = FALSE)` | how many secret rooms the level has, with `found` how many of them have been found |
+| `HOP_COVER(hop, column, row)` | how much a tile is covered: 1 = wholly (secret room), 0 = not at all |
 | `HOP_SET_INPUT(hop, x, y, jump, run = FALSE, dash = FALSE, player = 0)` | what the player holds: direction -1 to 1, jump, run, dash |
 | `HOP_STEP(hop, dt)` | moves on by the seconds that passed |
 | `HOP_X(hop, player = 0)` | middle of the feet for drawing |

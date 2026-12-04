@@ -179,6 +179,7 @@ CLASS HopView
     DIM tileset AS INTEGER
     DIM firstTile AS INTEGER
     DIM boxes AS BOOLEAN
+    DIM seeThrough AS BOOLEAN
     DIM whole AS BOOLEAN
     DIM camX AS INTEGER
     DIM camY AS INTEGER
@@ -398,6 +399,7 @@ CLASS HopView
             DrawHero(i)
         NEXT
         DrawTiles(TRUE)
+        IF HOP_SECRETS(world) > 0 THEN DrawCovers()
         CAMERA_RESET()
         SCISSOR_END()
     END SUB
@@ -427,15 +429,58 @@ CLASS HopView
             ELSEIF MAP_HAS(tiles, STR$(t[i])) THEN
                 DRAWIMAGE(tiles[STR$(t[i])], column * side, row * side, side, side)
             ELSE
-                DrawTile(kind, column * side, row * side, side, HOP_TILE$(world, column, row - 1), HOP_TILE_GRIP(world, column, row) < 0.5)
+                DrawTile(kind, column * side, row * side, side, KindAbove$(column, row), HOP_TILE_GRIP(world, column, row) < 0.5)
             END IF
         NEXT
     END SUB
 
-    SUB DrawFromTileset(number AS INTEGER, x AS INTEGER, y AS INTEGER, side AS INTEGER)
+    ' The kind of the tile above this one, as far as one can tell.
+    FUNCTION KindAbove$(column AS INTEGER, row AS INTEGER) AS STRING
+        RETURN IIF(HOP_COVER(world, column, row - 1) > 0.5, "solid", HOP_TILE$(world, column, row - 1))
+    END FUNCTION
+
+    ' Secret rooms look like the wall around them until somebody goes in. With
+    ' `seeThrough` one can look inside, as in the editor.
+    SUB DrawCovers()
+        DIM side AS INTEGER = HOP_TILE_SIZE(world)
+        DIM c0 AS INTEGER = camX \ side
+        DIM r0 AS INTEGER = camY \ side
+        DIM n AS INTEGER = wide \ side + 2
+        DIM t AS ARRAY OF INTEGER = HOP_TILES(world, c0, r0, n, high \ side + 2)
+        ' What a wall looks like here: with air above it, and further in.
+        DIM looks AS ARRAY OF INTEGER = [0, 0]
+        DIM i AS INTEGER
+        FOR i = n TO LEN(t) - 1
+            IF HOP_TILE$(world, c0 + i MOD n, r0 + i \ n) = "solid" THEN looks[IIF(t[i - n] = 0, 0, 1)] = t[i]
+        NEXT
+        IF looks[0] = 0 THEN looks[0] = looks[1]
+        IF looks[1] = 0 THEN looks[1] = looks[0]
+        FOR i = 0 TO LEN(t) - 1
+            DIM column AS INTEGER = c0 + i MOD n
+            DIM row AS INTEGER = r0 + i \ n
+            DIM much AS FLOAT = HOP_COVER(world, column, row) * IIF(seeThrough, 0.4, 1)
+            IF much <= 0 THEN CONTINUE
+            DIM alpha AS INTEGER = &H1000000 * MAX(1, INT(much * 255))
+            DIM x AS INTEGER = column * side
+            DIM y AS INTEGER = row * side
+            DIM above AS STRING = KindAbove$(column, row)
+            DIM open AS BOOLEAN = HOP_COVER(world, column, row - 1) = 0 AND (above = "empty" OR above = "spikes" OR above = "goal" OR above = "ladder")
+            DIM look AS INTEGER = looks[IIF(open, 0, 1)]
+            IF tileset >= 0 AND look > 0 THEN
+                DrawFromTileset(look, x, y, side, alpha + &HFFFFFF)
+            ELSEIF MAP_HAS(tiles, STR$(look)) THEN
+                DRAWIMAGE(tiles[STR$(look)], x, y, side, side, tint: alpha + &HFFFFFF)
+            ELSE
+                BOX(x, y, x + side - 1, y + side - 1, alpha + (colors["solid"] BAND &HFFFFFF))
+                IF open THEN BOX(x, y, x + side - 1, y + side \ 8, alpha + (colors["top"] BAND &HFFFFFF))
+            END IF
+        NEXT
+    END SUB
+
+    SUB DrawFromTileset(number AS INTEGER, x AS INTEGER, y AS INTEGER, side AS INTEGER, tint AS INTEGER = -1)
         DIM n AS INTEGER = number - firstTile
         DIM columns AS INTEGER = MAX(1, IMAGE_WIDTH(tileset) \ side)
-        IF n >= 0 THEN DRAWIMAGE(tileset, x, y, side, side, sx: (n MOD columns) * side, sy: (n \ columns) * side, sw: side, sh: side)
+        IF n >= 0 THEN DRAWIMAGE(tileset, x, y, side, side, tint: IIF(tint = -1, RGB(255, 255, 255), tint), sx: (n MOD columns) * side, sy: (n \ columns) * side, sw: side, sh: side)
     END SUB
 
     SUB DrawTile(kind AS STRING, x AS INTEGER, y AS INTEGER, side AS INTEGER, above AS STRING, icy AS BOOLEAN = FALSE)
@@ -519,6 +564,9 @@ CLASS HopView
         DIM y AS INTEGER = INT(HOP_THING_Y(world, i))
         DIM w AS INTEGER = HOP_THING_GET(world, i, "width")
         DIM tall AS INTEGER = HOP_THING_GET(world, i, "height")
+        DIM side AS INTEGER = HOP_TILE_SIZE(world)
+        ' Nothing of it may stick out of a secret room.
+        IF NOT seeThrough AND HOP_COVER(world, FLOOR(x / side), FLOOR((y - tall / 2) / side)) = 1 THEN RETURN
         DIM name AS STRING = LOWER$(HOP_THING_KIND$(world, i))
         DIM kind AS STRING = HOP_THING_TYPE$(world, i)
         DIM state AS STRING = HOP_THING_STATE$(world, i)

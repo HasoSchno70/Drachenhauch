@@ -112,6 +112,7 @@ fn bauen(k: &Katalog, m: &J, pfad: &str, ebene: &str, holen: &dyn Fn(&str) -> Re
         // Ein Kachel-Objekt nennt seine untere linke Ecke.
         if o.get("gid").is_some() { y -= h; }
         if gleich(art, "start") { start = Some((x + w / 2, y + h)); continue; }
+        if gleich(art, "secret") { karte.geheim.push((x, y, w, h)); continue; }
         if gleich(art, "room") { karte.raeume.push((x, y, w, h)); continue; }
         let i = k.bauten.iter().position(|b| gleich(&b.name, art))
             .ok_or_else(|| format!("{}: das Objekt {} ({}, {}) steht nicht in der .hop-Datei", pfad, art, x, y))?;
@@ -147,12 +148,14 @@ mod tests {
                     {"type": "brett", "x": 0, "y": 0, "width": 48, "height": 6},
                     {"type": "ranke", "x": 40, "y": 3, "width": 0, "height": 0},
                     {"type": "room", "x": 0, "y": 0, "width": 32, "height": 16},
+                    {"type": "secret", "x": 32, "y": 0, "width": 16, "height": 16},
                     {"type": "", "x": 0, "y": 0}]}]});
         let q = bauen(&k, &m, "a.json", "", &|_| Ok(fremd.clone())).unwrap();
         let a: Vec<Art> = q.kacheln.iter().map(|k| k.art).collect();
         assert_eq!(a, [Art::Fest, Art::Auf, Art::Ab, Art::Leer]);
         assert_eq!(q.kacheln.iter().map(|k| k.glatt).collect::<Vec<_>>(), [0, 90, 90, 0]);
         assert_eq!((q.start, &q.raeume[..]), ((10, 16), &[(0, 0, 32, 16)][..]));
+        assert_eq!(q.geheim, [(32, 0, 16, 16)]);
         assert_eq!(format!("{:?}", q.werte), r#"[("weather", Text("rain")), ("fog", Zahl(0.5))]"#);
         assert_eq!(q.dinge, [(0, 25, 6, 10, 10), (1, 0, 0, 48, 6), (2, 38, 3, 4, 64)]);
         // ohne solid und kind ist jede Kachel fest

@@ -411,16 +411,18 @@ FUNCTION Resize(side AS STRING, n AS INTEGER) AS BOOLEAN
     i = mapLine - 1
     WHILE Indent(i) > 0 OR Code$(i) = ""
         r = Words(i)
-        IF LEN(r) >= 5 AND r[0] = "room" THEN
+        IF LEN(r) >= 5 AND (r[0] = "room" OR r[0] = "secret") THEN
             DIM x1 AS INTEGER = VAL(r[1])
             DIM y1 AS INTEGER = VAL(r[2])
             DIM x2 AS INTEGER = x1 + VAL(r[3])
             DIM y2 AS INTEGER = y1 + VAL(r[4])
-            x1 = IIF(x1 = 0, 0, x1 + moveX)
-            y1 = IIF(y1 = 0, 0, y1 + moveY)
-            x2 = IIF(x2 = w, columns, x2 + moveX)
-            y2 = IIF(y2 = high, LEN(grid), y2 + moveY)
-            lines[i] = LEFT$(lines[i], Indent(i)) + "room " + STR$(x1) + " " + STR$(y1) + " " + STR$(x2 - x1) + " " + STR$(y2 - y1) + IIF(RIGHT$(lines[i], 1) = CHR$(13), CHR$(13), "")
+            ' A room at the edge stays at the edge; a secret only moves along.
+            DIM sticks AS BOOLEAN = r[0] = "room"
+            x1 = IIF(x1 = 0 AND sticks, 0, x1 + moveX)
+            y1 = IIF(y1 = 0 AND sticks, 0, y1 + moveY)
+            x2 = IIF(x2 = w AND sticks, columns, x2 + moveX)
+            y2 = IIF(y2 = high AND sticks, LEN(grid), y2 + moveY)
+            lines[i] = LEFT$(lines[i], Indent(i)) + r[0] + " " + STR$(x1) + " " + STR$(y1) + " " + STR$(x2 - x1) + " " + STR$(y2 - y1) + MID$(lines[i], Indent(i) + LEN(Code$(i)))
         END IF
         i = i - 1
     WEND
@@ -635,6 +637,7 @@ SUB DrawLevel()
     view.wide = CEIL(AREA_W / zoom)
     view.high = CEIL(AREA_H / zoom)
     view.zoom = zoom
+    view.seeThrough = TRUE
     view.DrawPart(FLOOR(camX), FLOOR(camY), 0, BAR, AREA_W, AREA_H)
     SCISSOR(0, BAR, AREA_W, AREA_H)
     RECT(x - 1, y - 1, x2, y2, RGB(90, 100, 140))

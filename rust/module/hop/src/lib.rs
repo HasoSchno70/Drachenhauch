@@ -22,6 +22,7 @@ mod kamera;
 #[cfg(test)]
 mod atem;
 mod boss;
+mod geheim;
 #[cfg(test)]
 mod kampf;
 mod kraft;
@@ -50,6 +51,8 @@ mod panzerproben;
 mod proben;
 #[cfg(test)]
 mod rollproben;
+#[cfg(test)]
+mod geheimproben;
 #[cfg(test)]
 mod bossproben;
 mod seil;
@@ -257,6 +260,18 @@ fn tile(r: &mut Ruf) -> Result<(), Fehler> {
 fn tile_grip(r: &mut Ruf) -> Result<(), Fehler> {
     let s = lauf(r)?;
     r.gib_zahl(kachel_lage(r, s, 1)?.map_or(1.0, |i| (100 - s.w.kacheln[i].glatt) as f64 / 100.0));
+    Ok(())
+}
+
+fn secrets(r: &mut Ruf) -> Result<(), Fehler> {
+    let (alle, gefunden) = lauf(r)?.geheimnisse();
+    r.gib_ganz(if r.anzahl() > 1 && r.schalter(1)? { gefunden } else { alle });
+    Ok(())
+}
+
+fn cover(r: &mut Ruf) -> Result<(), Fehler> {
+    let (x, y) = (r.ganz(1)?, r.ganz(2)?);
+    r.gib_zahl(lauf(r)?.decke(x, y));
     Ok(())
 }
 
@@ -754,6 +769,8 @@ modul!("hop",
         befehl!("HOP_SET_TILE", "HOP_SET_TILE(hop: HOP, column: INTEGER, row: INTEGER, kind: STRING, image: INTEGER = -1, grip: FLOAT = -1) AS BOOLEAN", set_tile),
         befehl!("HOP_TILE_GRIP", "HOP_TILE_GRIP(hop: HOP, column: INTEGER, row: INTEGER) AS FLOAT", tile_grip),
         befehl!("HOP_TILES", "HOP_TILES(hop: HOP, column: INTEGER, row: INTEGER, columns: INTEGER, rows: INTEGER) AS ARRAY OF INTEGER", tiles),
+        befehl!("HOP_SECRETS", "HOP_SECRETS(hop: HOP, found: BOOLEAN = FALSE) AS INTEGER", secrets),
+        befehl!("HOP_COVER", "HOP_COVER(hop: HOP, column: INTEGER, row: INTEGER) AS FLOAT", cover),
         befehl!("HOP_SET_INPUT", "HOP_SET_INPUT(hop: HOP, x: FLOAT, y: FLOAT, jump: BOOLEAN, run: BOOLEAN = FALSE, dash: BOOLEAN = FALSE, player: INTEGER = 0)", set_input),
         befehl!("HOP_STEP", "HOP_STEP(hop: HOP, dt: FLOAT)", step),
         befehl!("HOP_X", "HOP_X(hop: HOP, player: INTEGER = 0) AS FLOAT", x),
@@ -839,6 +856,8 @@ doku!(
         ("HOP_SET_TILE", "setzt eine Kachel; FALSE, wenn dort gerade jemand im Weg ist", "sets a tile; FALSE if somebody is in the way there"),
         ("HOP_TILES", "die Bildnummern eines Ausschnitts, Reihe um Reihe: Zeichen der Karte oder GID aus Tiled, 0 = leer",
                       "the image numbers of a section, row by row: character of the map or GID from Tiled, 0 = empty"),
+        ("HOP_SECRETS", "wie viele geheime Raeume das Level hat, mit found wie viele davon gefunden sind", "how many secret rooms the level has, with found how many of them have been found"),
+        ("HOP_COVER", "wie dicht eine Kachel verdeckt ist: 1 = ganz (geheimer Raum), 0 = gar nicht", "how much a tile is covered: 1 = wholly (secret room), 0 = not at all"),
         ("HOP_SET_INPUT", "was der Spieler haelt: Richtung -1 bis 1, Springen, Rennen, Dash", "what the player holds: direction -1 to 1, jump, run, dash"),
         ("HOP_STEP", "rechnet die vergangenen Sekunden weiter", "moves on by the seconds that passed"),
         ("HOP_X", "Mitte der Fuesse zum Zeichnen", "middle of the feet for drawing"),
@@ -863,8 +882,8 @@ doku!(
         ("HOP_PLAYERS", "wie viele mitspielen", "how many play along"),
         ("HOP_COUNT", "wie viel gesammelt ist (gives)", "how much has been collected (gives)"),
         ("HOP_SET_COUNT", "setzt einen Zaehler", "sets a count"),
-        ("HOP_NEXT$", "das naechste Ereignis, \"\" = keins mehr: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, goal",
-                      "the next event, \"\" = none left: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, goal"),
+        ("HOP_NEXT$", "das naechste Ereignis, \"\" = keins mehr: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, secret, goal",
+                      "the next event, \"\" = none left: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, secret, goal"),
         ("HOP_EVENT_THING", "das Ding des Ereignisses, -1 ohne", "the thing of the event, -1 without one"),
         ("HOP_EVENT_PLAYER", "der Spieler, dem es geschah, ab 0; -1 = keinem", "the player it happened to, from 0; -1 = none"),
         ("HOP_EVENT_X", "wo es geschah", "where it happened"),
@@ -964,7 +983,7 @@ doku!(
         ("unter tile steht nichts", "nothing stands below tile"),
         ("vor der ersten eingerueckten Zeile fehlt ein Kopf (hero, item, level ...)", "before the first indented line a heading is missing (hero, item, level ...)"),
         ("map steht schon da", "map is already there"),
-        ("ein Level kennt map, room, scroll, einzelne Zeichen (o = name) und eigene Werte (name = 1), nicht '{}'", "a level knows map, room, scroll, single characters (o = name) and own values (name = 1), not '{}'"),
+        ("ein Level kennt map, room, secret, scroll, einzelne Zeichen (o = name) und eigene Werte (name = 1), nicht '{}'", "a level knows map, room, secret, scroll, single characters (o = name) and own values (name = 1), not '{}'"),
         ("{} steht hier ohne =", "{} stands here without ="),
         ("{}: es fehlt ein Name", "{}: a name is missing"),
         ("@ ist der Start der Figur", "@ is the start of the hero"),

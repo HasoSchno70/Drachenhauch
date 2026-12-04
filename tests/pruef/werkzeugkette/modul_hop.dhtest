@@ -1907,6 +1907,90 @@ phase zornig
 FALSE
 0
 
+=== ein geheimer raum sieht aus wie wand
+' Auch das Gras darunter und was oben herausragt verraten ihn nicht.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("berg.hop")
+DIM n AS INTEGER
+DIM e AS STRING
+HOP_LEVEL_START(h, "a")
+SCREEN(320, 96, "hop")
+DIM v AS HopView = NEW HopView(h, 320, 96)
+v.SetColor("solid", RGB(90, 50, 20))
+
+' Was am Berg nicht Erde ist.
+FUNCTION fremd() AS INTEGER
+    DIM x AS INTEGER
+    DIM y AS INTEGER
+    DIM z AS INTEGER
+    SCREENSHOT_SAVE("b.png")
+    DIM bild AS IMAGE = LOADIMAGE("b.png")
+    FOR x = 160 TO 255
+        FOR y = 34 TO 95
+            IF GETPIXEL(bild, x, y) <> RGB(90, 50, 20) THEN z = z + 1
+        NEXT
+    NEXT
+    RETURN z
+END FUNCTION
+
+WHILE NOT QUITREQUESTED()
+    n = n + 1
+    HOP_STEP(h, 1 / 60)
+    e = HOP_NEXT$(h)
+    WHILE e <> ""
+        PRINT e; " "; HOP_EVENT_PLAYER(h); " "; HOP_SECRETS(h, TRUE)
+        e = HOP_NEXT$(h)
+    WEND
+    v.Draw()
+    IF n = 5 THEN
+        PRINT fremd(); " "; HOP_SECRETS(h); HOP_SECRETS(h, TRUE); " "; HOP_COVER(h, 10, 4); " "; HOP_COVER(h, 9, 4)
+        v.seeThrough = TRUE
+    END IF
+    IF n = 10 THEN
+        PRINT fremd() > 3000
+        v.seeThrough = FALSE
+        HOP_SET_POS(h, 168, 80)
+    END IF
+    IF n = 20 THEN PRINT HOP_COVER(h, 10, 4) > 0.3; " "; HOP_COVER(h, 10, 4) < 0.8
+    IF n = 50 THEN PRINT fremd() > 3000; " "; HOP_COVER(h, 10, 4)
+    FLIP()
+WEND
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei berg.hop
+hero
+  size 10 20
+item fahne
+  size 12 40
+level a
+  f = fahne
+  secret 10 3 6 2
+  map
+    ....................
+    ..........##########
+    ..........##########
+    ................####
+    .@............f.####
+    ####################
+--- umgebung
+DHRT_FRAMES=55
+--- erwartet
+0 10 1.0 0.0
+TRUE
+secret 0 1
+TRUE TRUE
+TRUE 0.0
+
 === im editor malen
 ' Es aendert sich die Karte, sonst nichts in der Datei: Kommentare, Titel und
 ' Leerzeilen bleiben. Was neu im Level ist, bekommt ein Zeichen.
@@ -1996,6 +2080,7 @@ item feder
 level a "Am Anfang"
   o = licht // gelb
   room 0 0 12 5
+  secret 0 0 2 1 // hier
   map
     ............
     ...o........
@@ -2024,6 +2109,7 @@ level a "Am Anfang"
   f = feder
   s = slope_down grip 0.12
   room 0 0 13 6
+  secret 0 1 2 1 // hier
   map
     .............
     o....s..##...

@@ -55,6 +55,8 @@ pub struct Spiel {
     pub zaehler: BTreeMap<String, i64>,
     /// Wer schon am Ziel war, ein Bit je Spieler.
     am_ziel: u8,
+    /// Je geheimem Rechteck der Karte: in welchem Schritt es gefunden wurde.
+    pub gefunden: Vec<Option<i64>>,
     pub kamera: Option<Kamera>,
     /// Spieler mit eigener Kamera, fuer ein geteiltes Bild.
     pub eigene: [Option<Kamera>; MAX_SPIELER],
@@ -131,7 +133,7 @@ impl Spiel {
         Spiel {
             k, karte: Karte::default(), laeuft: false, w: Welt::default(), f, start: (0, 0), rest: 0.0,
             warten: VecDeque::new(), jetzt: Ereignis::KEINS,
-            zaehler: BTreeMap::new(), am_ziel: 0, kamera: None, eigene: Default::default(), getrennt: false, zeit: 0, dauer: 0, spur: None, geister: vec![],
+            zaehler: BTreeMap::new(), am_ziel: 0, gefunden: vec![], kamera: None, eigene: Default::default(), getrennt: false, zeit: 0, dauer: 0, spur: None, geister: vec![],
             sanft: false, kraefte: vec![],
         }
     }
@@ -165,6 +167,7 @@ impl Spiel {
         if let Some(k) = &mut self.kamera { k.von_vorn(); }
         self.w = w;
         self.start = karte.start;
+        self.gefunden = vec![None; karte.geheim.len()];
         self.karte = karte;
         self.getrennt = false;
         self.laeuft = true;
@@ -330,7 +333,7 @@ impl Spiel {
         self.w.dinge[i].neu = neu;
     }
 
-    fn melden(&mut self, e: Ereignis) {
+    pub fn melden(&mut self, e: Ereignis) {
         if self.warten.len() >= MAX_EREIGNISSE { self.warten.pop_front(); }
         self.warten.push_back(e);
     }
@@ -397,7 +400,9 @@ impl Spiel {
         self.am_rand();
         self.leben();
         for p in 0..self.f.len() {
-            if !self.f[p].tot() { self.beruehren(p); }
+            if self.f[p].tot() { continue; }
+            self.beruehren(p);
+            self.entdecken(p);
         }
         for f in &mut self.f { f.neu = lage_von(&self.w, f); }
         for i in 0..self.w.dinge.len() { if self.w.dinge[i].da { self.ding_lage(i); } }
