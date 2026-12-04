@@ -20,7 +20,11 @@ Module installiert sind.*
   einer Mehrtaktpause zusammen, und `SCORE_EVENTS` nennt bei einem einzeln
   geladenen MusicXML-Teil eines transponierenden Instruments den klingenden Ton.
   Stichnoten (`<cue/>`) aus MusicXML stehen jetzt klein und stumm im Satz; bisher
-  wurden sie übersprungen. Das gilt erst mit dem Modul aus diesem Release.
+  wurden sie übersprungen. Beim Abspielen einer MusicXML-Datei zählen jetzt auch
+  Wiederholungen mit Anzahl und Klammern für mehrere Durchgänge, und ein rit.
+  oder accel. mit gestrichelter Linie ändert das Tempo. Wechselt das Tempo im
+  Stück, steht jetzt auch das erste im Notenbild. Das gilt erst mit dem Modul aus
+  diesem Release.
 
 ## Neu in dieser Fassung
 
@@ -37,18 +41,21 @@ Textdatei. 55 Befehle, Beispiel `examples/kramladen` (zusammen mit `story`).
 **Jump-and-Run: hop** ([Handbuch](../modul-hop.md)) -- Schrägen, Flächen zum
 Durchspringen, fahrende Plattformen, Leitern, Wasser und eine Figur mit
 verzeihendem Sprung; dazu Gegner, Türen, Schalter und der Spielstand als Text.
-Level kommen aus einer Textdatei oder aus Tiled. 54 Befehle, Beispiel
-`examples/laternenwald`.
+Eine ruhige Kamera folgt der Figur, auch von Raum zu Raum, und der schnellste
+Lauf kommt beim nächsten Mal als Geist mit. Level kommen aus einer Textdatei
+oder aus Tiled. 65 Befehle, Beispiel `examples/laternenwald`.
 
-**Notensatz: score, vierte bis achte Stufe**
+**Notensatz: score, vierte bis zehnte Stufe**
 ([Handbuch](../eigene-module.md)) -- Akkordsymbole, Crescendo-Gabeln,
 Fingersatz, Triller, Arpeggio, Oktavierung und Pedal; Auftakt,
 Tempowechsel, Übungszeichen und Taktzahlen; `SCORE_TRANSPOSE`; Partituren
 mit mehreren Instrumenten und bis zu 16 Systemen; Schlagzeug,
 Mehrtaktpausen, Verzierungen und transponierende Instrumente; Tabulatur,
 Griffbilder und Generalbass; Taktarten, Balken und Hälse von Hand; die Umrisse
-der Musikzeichen für ein PDF-Notenblatt. Gespeichert wird als MusicXML, gespielt
-wird, was dasteht.
+der Musikzeichen für ein PDF-Notenblatt. Neu liest das Modul auch
+ABC-Notation, die Schrift der meisten Volkslied-Sammlungen, und fügt ganze
+Takte ein, löscht und kopiert sie (`SCORE_MEASURE_INSERT`, `_DELETE`, `_COPY`).
+Gespeichert wird als MusicXML, MIDI oder SVG-Bild, gespielt wird, was dasteht.
 
 **IDE: Menü „Module“** ([Handbuch](../ide.md)) -- die Module, die `IMPORT`
 findet, mit einem Satz dazu. Ein Klick fügt die `IMPORT`-Zeile ein, öffnet
@@ -64,9 +71,9 @@ Alle eigenen Module hängen als ZIP an diesem Release und stehen im
 ## Unter der Haube
 
 **Zahlen.** 2947 Befehle der Laufzeit (unverändert) in 57 Modulen, dazu
-13 eigene Module mit 506 Befehlen (zehn mit 348); 241
-Beispiele auf der obersten Ebene von `examples/`, **6675 Fälle in
-562 Prüfsammlungen** (6646 in 556) und 1168 Rust-Testfunktionen
+13 eigene Module mit 526 Befehlen (zehn mit 348); 241
+Beispiele auf der obersten Ebene von `examples/`, **6678 Fälle in
+562 Prüfsammlungen** (6646 in 556) und 1210 Rust-Testfunktionen
 (1037).
 
 * Ein Pull Request, der nur Pakete, eigene Module oder das Handbuch ändert,

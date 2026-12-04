@@ -21,7 +21,10 @@ in the release notes, not here.*
   rest into one multi-measure rest, and for a single MusicXML part of a
   transposing instrument `SCORE_EVENTS` names the sounding note. Cue notes
   (`<cue/>`) from MusicXML are now in the engraving, small and silent; until now
-  they were skipped. This holds only with the module from this release.
+  they were skipped. Playing a MusicXML file now also follows repeats with a
+  count and endings for several passes, and a rit. or accel. with a dashed line
+  changes the tempo. If the tempo changes within a piece, the first one is now
+  shown in the engraving too. This holds only with the module from this release.
 
 [All notes for 2026.59](../releases/release-2026.59.en.md)
 
