@@ -1,6 +1,7 @@
 //! ABC-Notation (Standard 2.1) lesen: ein Lied wird zu Notentext, den das
 //! Modell liest. Was es schon prüft und kann, steht hier nicht noch einmal.
 
+use crate::trommel;
 use crate::modell::{Strich, tonart_alter, tonart_name, text_schreiben, zerlegen, Ergebnis, Stueck, Tempo, GANZE, KUERZESTE, MAX_STIMMEN, NAMEN};
 
 /// Ob ein Text ABC ist: eine Zeile `X:`, danach eine mit `K:`.
@@ -37,6 +38,7 @@ pub fn lesen(text: &str, nr: usize) -> Ergebnis<Stueck> {
     let lied = alle.get(nr).ok_or_else(|| format!("ABC hat {} Lieder, keins mit der Nummer {}", alle.len(), nr))?;
     let mut s = Stueck::neu();
     s.lesen(&notentext(lied)?).map_err(|e| format!("ABC: {}", e))?;
+    s.enden_kuerzen();
     Ok(s)
 }
 
@@ -112,6 +114,8 @@ struct Stimme {
     /// Eine offene Triole: noch so viele Noten, Verhältnis.
     tuole: Option<(usize, i64, i64)>,
     tuole_auf: Option<(i64, i64)>,
+    /// Schlagzeug: welches Instrument ein Ton ist (`%%MIDI drummap`).
+    trommeln: Vec<((i32, i32, i32), u8)>,
     /// Wo die letzte Notenzeile beginnt (Takt, Note) -- für `w:`.
     zeile: (usize, usize),
     strophe: usize,
@@ -225,7 +229,7 @@ fn stimmkopf(t: &str) -> (String, i32) {
         let clef = match (grund, acht) {
             ("treble" | "G", -1) => "treble8vb", ("treble" | "G", 1) => "treble8va", ("treble" | "G", _) => "treble",
             ("bass" | "F", -1) => "bass8vb", ("bass" | "F", _) => "bass",
-            ("alto" | "C", _) => "alto", ("tenor", _) => "tenor",
+            ("perc" | "percussion", _) => "percussion", ("alto" | "C", _) => "alto", ("tenor", _) => "tenor",
             ("soprano", _) => "soprano", ("mezzosoprano", _) => "mezzosoprano", ("baritone", _) => "baritone", _ => "",
         };
         if !clef.is_empty() { aus.push_str(&format!(" clef={}", clef)); oktave += acht; }
@@ -280,11 +284,13 @@ fn verzierung(n: &str) -> (&'static str, &'static str, &'static str, &'static st
         "M" | "lowermordent" | "mordent" => "-mordent", "P" | "uppermordent" | "pralltriller" => "-prall",
         "~" | "roll" | "turn" => "-turn", "invertedturn" => "-iturn", "u" | "upbow" => "-up", "v" | "downbow" => "-down",
         "tenuto" => "--", "wedge" => "-wedge", "^" | "marcato" => "-^", "arpeggio" => "-arp", "breath" => "-breath",
+        "/" => "-trem1", "//" => "-trem2", "///" => "-trem3",
         "0" => "-0", "1" => "-1", "2" => "-2", "3" => "-3", "4" => "-4", "5" => "-5", _ => "",
     };
     let vor = match n {
         "ppp" | "pppp" => " !ppp", "pp" => " !pp", "p" => " !p", "mp" => " !mp", "mf" => " !mf", "f" => " !f", "ff" => " !ff", "fff" | "ffff" => " !fff", "sfz" => " !sfz",
-        "crescendo(" | "<(" => " !cresc", "diminuendo(" | ">(" => " !dim", "crescendo)" | "<)" | "diminuendo)" | ">)" => " !end", _ => "",
+        "crescendo(" | "<(" => " !cresc", "diminuendo(" | ">(" => " !dim", "crescendo)" | "<)" | "diminuendo)" | ">)" => " !end",
+        "ped" => " ped", "ped-up" => " pedoff", _ => "",
     };
     let anfang = match n { "S" | "segno" => " segno", "O" | "coda" => " coda", _ => "" };
     let ende = match n { "fine" => " fine", "dacapo" | "D.C." => " dc", "D.S." => " ds", "dacoda" => " tocoda", _ => "" };
@@ -294,7 +300,7 @@ fn verzierung(n: &str) -> (&'static str, &'static str, &'static str, &'static st
 impl Stimme {
     fn neu(id: &str, lage: &Lage) -> Stimme {
         Stimme { id: id.to_string(), lage: lage.clone(), kopf: String::new(), oktave: 0, takte: vec![], takt: Takt::default(), vorzeichen: [None; 7], gebunden: vec![], letzte: vec![], schichten: vec![], schicht: 0, neben: false, vor: String::new(),
-                 marken: String::new(), auf: 0, faktor: (1, 1), tuole: None, tuole_auf: None, zeile: (0, 0), strophe: 0 }
+                 marken: String::new(), auf: 0, faktor: (1, 1), tuole: None, tuole_auf: None, trommeln: vec![], zeile: (0, 0), strophe: 0 }
     }
 
     /// Ein Ton bei `i`: der Notentext und (Stufe, Vorzeichen, Oktave).
@@ -309,6 +315,11 @@ impl Stimme {
         let vorher = self.gebunden.iter().find(|g| (g.0, g.2) == (stufe as i32, oktave)).map(|g| g.1);
         if let Some(a) = zeichen { self.vorzeichen[stufe] = Some(a); }
         let a = zeichen.or(vorher).or(self.vorzeichen[stufe]).or(self.lage.eigene[stufe]).unwrap_or_else(|| tonart_alter(self.lage.tonart, stufe as i32));
+        if self.kopf.contains(" clef=percussion") {
+            let form = if a == 0 { trommel::Form::Normal } else { trommel::Form::Kreuz };
+            let m = self.trommeln.iter().find(|t| t.0 == (stufe as i32, a, oktave)).map(|t| t.1).unwrap_or_else(|| trommel::an_der_lage(stufe as i32, oktave, form));
+            return Some((trommel::name(m), (stufe as i32, a, oktave)));
+        }
         let vz = match a { -2 => "bb", -1 => "b", 1 => "#", 2 => "##", 8 => "bb+", 9 => "b+", 10 => "+", 11 => "#+", _ => "" };
         Some((format!("{}{}{}", NAMEN[stufe], vz, oktave), (stufe as i32, a, oktave)))
     }
@@ -428,6 +439,7 @@ fn notentext(lied: &[(usize, &str)]) -> Ergebnis<String> {
     let mut gruppen: Vec<Vec<String>> = Vec::new();
     let (mut titel, mut komponist) = (0, false);
     let mut musik = false;
+    let mut tempo_steht = true;
     for &(nr, zeile) in lied {
         let fehler = |t: String| if t.starts_with("ABC") { t } else { format!("ABC Zeile {}: {}", nr, t) };
         if let Some(g) = zeile.strip_prefix("%%score").or_else(|| zeile.strip_prefix("%%staves")) {
@@ -442,6 +454,15 @@ fn notentext(lied: &[(usize, &str)]) -> Ergebnis<String> {
             }
             continue;
         }
+        if let Some(p) = zeile.strip_prefix("%%MIDI program").and_then(|p| p.split_whitespace().last()?.parse::<i32>().ok()).filter(|p| (0..128).contains(p)) {
+            if let Some(s) = stimmen.get_mut(jetzt).filter(|s| s.takte.is_empty() && !s.kopf.contains(" program=")) { s.kopf.push_str(&format!(" program={}", p + 1)); }
+        }
+        if let Some((ton, m)) = zeile.strip_prefix("%%MIDI drummap").and_then(|t| t.trim().split_once(char::is_whitespace)) {
+            let grund = Lage { tonart: 0, eigene: [None; 7], ..lage.clone() };
+            let ton = Stimme::neu("", &grund).ton(&ton.chars().collect::<Vec<_>>(), &mut 0);
+            if let (Some((_, t)), Some(m), Some(s)) = (ton, m.trim().parse().ok().filter(|m| (1..128).contains(m)), stimmen.get_mut(jetzt)) { s.trommeln.push((t, m)); }
+        }
+        if zeile.strip_prefix("%%printtempo").is_some_and(|t| matches!(t.trim(), "0" | "false")) { tempo_steht = false; }
         let zeile = ohne_kommentar(zeile);
         if zeile.trim().is_empty() { continue; }
         let z: Vec<char> = zeile.chars().collect();
@@ -487,7 +508,8 @@ fn notentext(lied: &[(usize, &str)]) -> Ergebnis<String> {
     for t in tempi {
         let t = tempo(t, lage.einheit);
         let (a, b) = t.split_at(t.find(" above=").unwrap_or(t.len()));
-        aus.push_str(a);
+        let viertel = a.strip_prefix(" tempo=").and_then(|a| Tempo::lesen(a).ok()).map(|a| format!(" tempo={}", crate::modell::zahl((a.viertel() * 100.0).round() / 100.0)));
+        aus.push_str(viertel.as_deref().filter(|_| !tempo_steht).unwrap_or(a));
         tempo_text.push_str(b);
     }
     for s in stimmen.iter_mut() {
@@ -496,6 +518,25 @@ fn notentext(lied: &[(usize, &str)]) -> Ergebnis<String> {
     }
     stimmen.retain(|s| !s.takte.is_empty());
     if stimmen.is_empty() { return Ok(aus); }
+    // Eine Schicht aus lauter unsichtbaren Pausen trägt nur, was mitten in
+    // einer Note steht.
+    for t in stimmen.iter_mut().flat_map(|s| s.takte.iter_mut()) {
+        let zeit = |n: &Note| { let (p, q) = n.mal.unwrap_or((1, 1)); n.dauer * q / p };
+        let mut noten = std::mem::take(&mut t.noten);
+        t.neben.retain(|neben| {
+            if neben.iter().any(|n| !n.unsichtbar || n.vor.contains('{') || n.vor.contains(" !") || n.vor.contains(" clef=")) { return true; }
+            let mut p = 0;
+            for n in neben {
+                let mut a = 0;
+                if let Some(h) = noten.iter_mut().find(|h| { let da = a + zeit(h) > p; if !da { a += zeit(h); } da }) {
+                    for w in worte(&n.vor) { h.vor.push_str(&if p > a { format!(" {}@{}", w, crate::modell::viertel(p - a)) } else { format!(" {}", w) }); }
+                }
+                p += zeit(n);
+            }
+            false
+        });
+        t.noten = noten;
+    }
     // Schichten eines Takts (`&`) werden Stimmen im selben System.
     let ganze = stimmen.len();
     let mut herkunft: Vec<usize> = Vec::new();
@@ -551,6 +592,19 @@ fn notentext(lied: &[(usize, &str)]) -> Ergebnis<String> {
         }
     }
     Ok(aus)
+}
+
+/// Die Wörter eines Notentexts; Anführungszeichen halten zusammen.
+fn worte(t: &str) -> Vec<String> {
+    let mut aus = vec![String::new()];
+    let (mut drin, mut vor) = (false, ' ');
+    for c in t.chars() {
+        if c == '"' && vor != '\\' { drin = !drin; }
+        if c == ' ' && !drin { aus.push(String::new()); } else { aus.last_mut().unwrap().push(c); }
+        vor = c;
+    }
+    aus.retain(|w| !w.is_empty());
+    aus
 }
 
 /// Die klingende Länge eines Takts (in einer Triole kürzer als geschrieben).

@@ -420,6 +420,8 @@ pub fn notieren_in(mut st: Stueck, noten: &[Gespielt], w: &Wahl, moll: &[(i64, O
                 stueck_ton(&mut st, v, k.start, k.ende, Some(&toene), staerke, &triolen, &mut gruppen);
                 pos = k.ende;
             }
+            // Wer früher aufhört als die Datei, schweigt bis zu ihrem Schluss.
+            if vi == 0 && w.ende < i64::MAX { luecke(&mut st, v, pos, w.ende, false, &[], &grenzen, &triolen, &mut gruppen); }
         }
     }
     st.stimme_waehlen(1)?;
@@ -437,7 +439,7 @@ fn luecke(st: &mut Stueck, v: usize, von: i64, bis: i64, weitere: bool, takte_mi
         let n = grenzen.partition_point(|&g| g <= a);
         let t = n as i64 - 1;
         let b = bis.min(grenzen.get(n).copied().unwrap_or(i64::MAX));
-        if weitere && !takte_mit_noten.contains(&t) {
+        if weitere && !takte_mit_noten.contains(&t) && grenzen[t as usize] == a {
             st.stimme = v;
             st.unsichtbar_hinzu(b - a);
         } else {
@@ -586,6 +588,16 @@ mod tests {
         let feld: Vec<f64> = s.ereignisse().iter().flatten().copied().collect();
         let z = notieren(&noten_lesen(&feld).unwrap(), &wahl_lesen("time=3/4").unwrap()).unwrap();
         assert_eq!(z.text(), s.text());
+    }
+
+    #[test]
+    fn stimme_endet_in_der_triole() {
+        // die untere Stimme reicht in den naechsten Takt und endet dort in einer Triole
+        let s = aus(&[ton(0.0, 4.0, 72), ton(4.0, 0.33, 72), ton(4.33, 0.33, 74), ton(4.67, 0.33, 76), ton(5.0, 3.0, 72),
+                      ton(3.0, 1.67, 60), ton(8.0, 4.0, 72), ton(9.0, 3.0, 60)], "staves=1 key=C");
+        let mut z = Stueck::neu();
+        z.lesen(&s.text()).unwrap();
+        assert_eq!(z.ereignisse(), s.ereignisse());
     }
 
     #[test]

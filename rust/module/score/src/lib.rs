@@ -16,6 +16,7 @@
 //! Der Entwurf: docs/intern/entwurf-modul-notensatz.md.
 
 mod abc;
+mod abc_schreiben;
 mod aus_midi;
 mod ausgabe;
 mod generalbass;
@@ -190,6 +191,8 @@ fn save(r: &mut Ruf) -> Result<(), Fehler> {
     let klein = pfad.to_ascii_lowercase();
     let bytes = if klein.ends_with(".mid") || klein.ends_with(".midi") {
         ausgabe::midi(&p.stueck)
+    } else if klein.ends_with(".abc") {
+        abc_schreiben::schreiben(&p.stueck).into_bytes()
     } else if klein.ends_with(".svg") {
         svg_von(r, p, None)?.into_bytes()
     } else if klein.ends_with(".mxl") {
@@ -224,6 +227,13 @@ fn svg_text(r: &mut Ruf) -> Result<(), Fehler> {
 fn musicxml_text(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
     r.gib_text(&musicxml::schreiben(&p.stueck));
+    Ok(())
+}
+
+/// Das Stueck als ABC.
+fn abc_text(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_text(&abc_schreiben::schreiben(&p.stueck));
     Ok(())
 }
 
@@ -810,6 +820,7 @@ modul!("score",
         befehl!("SCORE_PART_EXTRACT", "SCORE_PART_EXTRACT(score: SCORE, part: INTEGER) AS SCORE", part_extract),
         befehl!("SCORE_SAVE", "SCORE_SAVE(score: SCORE, path: STRING)", save),
         befehl!("SCORE_SVG$", "SCORE_SVG$(score: SCORE, page: INTEGER = -1) AS STRING", svg_text),
+        befehl!("SCORE_ABC$", "SCORE_ABC$(score: SCORE) AS STRING", abc_text),
         befehl!("SCORE_MUSICXML$", "SCORE_MUSICXML$(score: SCORE) AS STRING", musicxml_text),
         befehl!("SCORE_ADD", "SCORE_ADD(score: SCORE, text: STRING)", add),
         befehl!("SCORE_ADD_NOTE", "SCORE_ADD_NOTE(score: SCORE, pitch: INTEGER, beats: FLOAT, tie: BOOLEAN = FALSE)", add_note),
@@ -886,8 +897,9 @@ doku!(
         ("SCORE_PART_EXTRACT", "ein Instrument als eigenes Stueck (Stimmauszug)", "one instrument as a piece of its own"),
         ("SCORE_FROM_NOTES", "ein Stueck aus gespielten Toenen (je Note Beginn, Dauer in Vierteln, Ton, Anschlag, Spur -- wie SCORE_EVENTS): quantisiert, Triolen, Systeme, Stimmen, Tonart und Schreibweise; options etwa \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\"", "a piece from played notes (per note start, duration in quarter beats, pitch, velocity, track -- like SCORE_EVENTS): quantized, triplets, staves, voices, key and spelling; options like \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\""),
         ("SCORE_PARTS", "die Namen der Teile (part) einer MusicXML- oder MIDI-Datei, die Titel einer ABC-Datei", "the names of the parts of a MusicXML or MIDI file, the titles of an ABC file"),
-        ("SCORE_SAVE", "speichern: .musicxml/.xml als MusicXML, .mxl gepackt, .mid zum Hoeren, .svg das Bild des letzten Satzes, sonst Notentext", "save: .musicxml/.xml as MusicXML, .mxl packed, .mid to listen to, .svg the picture of the last layout, else note text"),
+        ("SCORE_SAVE", "speichern: .musicxml/.xml als MusicXML, .mxl gepackt, .abc als ABC, .mid zum Hoeren, .svg das Bild des letzten Satzes, sonst Notentext", "save: .musicxml/.xml as MusicXML, .mxl packed, .abc as ABC, .mid to listen to, .svg the picture of the last layout, else note text"),
         ("SCORE_SVG$", "das Bild des letzten Satzes als SVG-Text: alles, oder eine Seite (ab 0)", "the picture of the last layout as SVG text: all of it, or one page (from 0)"),
+        ("SCORE_ABC$", "das Stueck als ABC-Text", "the piece as ABC text"),
         ("SCORE_MUSICXML$", "das Stueck als MusicXML-Text", "the piece as MusicXML text"),
         ("SCORE_ADD", "Notentext anhaengen", "append note text"),
         ("SCORE_ADD_NOTE", "einen MIDI-Ton anhaengen, Dauer in Vierteln; Schreibweise nach der Tonart", "append a MIDI pitch, duration in quarter beats; spelled after the key"),

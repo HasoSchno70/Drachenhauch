@@ -4,7 +4,7 @@
 //! eines Klaviers.
 
 use crate::aus_midi::{notieren_in, tonart_erkennen, Gespielt, Systeme, Wahl};
-use crate::modell::{tonart_alter, Ergebnis, Kopf, Schluessel, Stueck, Tempo, GANZE, MAX_STIMMEN, MAX_SYSTEME, PPQ, STAMM};
+use crate::modell::{tonart_alter, Ergebnis, Schluessel, Stueck, Tempo, GANZE, MAX_SYSTEME, PPQ, STAMM};
 use crate::partitur::Name;
 
 pub fn ist_midi(b: &[u8]) -> bool { b.starts_with(b"MThd") || b.starts_with(b"RIFF") && b.get(8..12) == Some(b"RMID") }
@@ -123,7 +123,9 @@ fn datei_lesen(b: &[u8]) -> Ergebnis<Datei> {
                         (3, _) if spurname.is_empty() => spurname = text(m),
                         (0x2F, _) => { s.0 = &[]; }
                         (0x51, &[a, b, c]) if [a, b, c] != [0; 3] => {
-                            d.tempi.push((fest(t), 60_000_000.0 / u32::from_be_bytes([0, a, b, c]) as f64));
+                            // (fast immer gemeint: ab einem Viertel)
+                            let (p, v) = (fest(t), (tick(t) / PPQ as f64).round() as i64 * PPQ);
+                            d.tempi.push((if (p - v).abs() < PPQ / 4 { v } else { p }, 60_000_000.0 / u32::from_be_bytes([0, a, b, c]) as f64));
                         }
                         (0x58, &[z, n, ..]) if z > 0 && n <= 6 => d.taktarten.push((fest(t), z as i64, 1 << n)),
                         (0x59, &[v, moll, ..]) if (v as i8).abs() <= 7 => d.tonarten.push((fest(t), v as i8 as i32, moll == 1)),
@@ -156,6 +158,8 @@ fn datei_lesen(b: &[u8]) -> Ergebnis<Datei> {
     for p in &mut teile {
         if let Some(k) = klaenge.iter().filter(|k| k.1 == p.kanal).min_by_key(|k| k.0) { p.programm = k.2 + 1; }
     }
+    // Ohne Namen wären mehrere Instrumente eins.
+    if teile.len() > 1 { for (i, p) in teile.iter_mut().enumerate().filter(|p| p.1.name.is_empty()) { p.name = format!("Part {}", i + 1); } }
     d.teile = teile;
     if d.teile.is_empty() { return Err("MIDI-Datei ohne Noten".into()); }
     let alle = || d.teile.iter().flat_map(|p| &p.noten);
@@ -264,17 +268,6 @@ impl Datei {
             _ => vec![],
         };
         let mut st = notieren_in(st, &p.noten, &w, &moll)?;
-        // Wer früher aufhört, schweigt bis dorthin.
-        for s in 0..st.systeme() {
-            st.stimme = s * MAX_STIMMEN;
-            loop {
-                let a = st.laenge_von(st.stimme);
-                let b = st.takt_an(a).ende().min(ende);
-                if b <= a { break; }
-                st.hinzu(Vec::<Kopf>::new(), b - a);
-            }
-        }
-        st.stimme = 0;
         if p.programm > 1 && !p.trommel() { st.programme.insert(0, p.programm); }
         Ok(st)
     }
@@ -347,6 +340,15 @@ mod tests {
     }
 
     #[test]
+    fn schluss_mitten_in_der_triole() {
+        // zwei von drei Triolenachteln, dann nichts mehr; die andere Spur geht weiter
+        let d = datei(&[0, 0x91, 48, 80, 0, 0x90, 60, 80, 32, 60, 0, 0, 62, 80, 32, 62, 0, 0x82, 0x40, 0x81, 48, 0]);
+        let s = lesen(&d, None).unwrap();
+        assert!(s.text().contains("{3:2 c4/8 d4/8 r/8 } r/2."), "{}", s.text());
+        assert_eq!(stueck(&s.text()).text(), s.text());
+    }
+
+    #[test]
     fn eine_spur_viele_kanaele() {
         // laufender Status, Anschlag 0 als Ende, Kanal 2 und das Schlagzeug
         // in derselben Spur, der Klang nach der ersten Note
@@ -354,7 +356,7 @@ mod tests {
                         0x82, 0x20, 0x90, 62, 0, 0, 0x81, 48, 0, 0, 0xFF, 0x2F, 0]);
         let s = lesen(&d, None).unwrap();
         assert_eq!(s.text().lines().skip(1).collect::<Vec<_>>(), [
-            "!mf c4/4 d4/2. |", "staff=2 clef=bass part=\"\" program=41", "!mf c3/1 |", "staff=3 clef=percussion part=\"\"", "!mf bd/4 r/2. |"], "{}", s.text());
+            "!mf c4/4 d4/2. |", "staff=2 clef=bass part=\"Part 2\" program=41", "!mf c3/1 |", "staff=3 clef=percussion part=\"Part 3\"", "!mf bd/4 r/2. |"], "{}", s.text());
         assert_eq!(lesen(&d, Some(1)).unwrap().systeme(), 1);
         assert!(lesen(&d, Some(3)).unwrap_err().contains("hat 3 Instrumente"));
         assert_eq!(namen(&d).unwrap().len(), 3);
