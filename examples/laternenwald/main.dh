@@ -1,7 +1,7 @@
 ' Laternenwald -- ein kleines Jump-and-Run mit dem eigenen Modul hop
 ' (rust/module/hop). Eine Laternenwaerterin zuendet im Nachtwald die
 ' Laternen an, sammelt Lichter und weicht aus, was im Dunkeln lebt. Figur,
-' Gegner und die vier Level stehen in wald.hop; das Modul bewegt alles und
+' Gegner und die fuenf Level stehen in wald.hop; das Modul bewegt alles und
 ' meldet, was geschieht. Dieses Programm liest die Tasten und zeichnet. Der
 ' schnellste Lauf durch ein Level bleibt in laternenwald.save und laeuft beim
 ' naechsten Mal als Geist mit.
@@ -801,6 +801,15 @@ SUB anzeige()
     END IF
 END SUB
 
+' Der Nebel am linken Rand, der alles vor sich hertreibt.
+SUB nebel()
+    DIM i AS INTEGER
+    FOR i = 0 TO 13
+        DIM y AS INTEGER = i * 22 + INT(SIN(uhr * 1.3 + i * 2) * 6)
+        CIRCLE_GRADIENT(INT(SIN(uhr + i * 1.7) * 8) - 14, y, 46, RGBA(206, 216, 236, 210), RGBA(206, 216, 236, 1))
+    NEXT
+END SUB
+
 SUB zeichnen()
     CAMERA_RESET()
     himmel()
@@ -818,6 +827,7 @@ SUB zeichnen()
         BOX(INT(n.x), INT(n.y), INT(n.x) + 1, INT(n.y) + 1, n.farbe)
     NEXT
     CAMERA_RESET()
+    IF levels[nummer] = "nebelflucht" THEN nebel()
     anzeige()
 END SUB
 

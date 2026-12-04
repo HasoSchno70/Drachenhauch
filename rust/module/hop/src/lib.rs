@@ -33,6 +33,8 @@ mod fallproben;
 #[cfg(test)]
 mod fristproben;
 #[cfg(test)]
+mod treibproben;
+#[cfg(test)]
 mod feuerproben;
 #[cfg(test)]
 mod luftproben;
@@ -908,7 +910,7 @@ doku!(
         ("unter tile steht nichts", "nothing stands below tile"),
         ("vor der ersten eingerueckten Zeile fehlt ein Kopf (hero, item, level ...)", "before the first indented line a heading is missing (hero, item, level ...)"),
         ("map steht schon da", "map is already there"),
-        ("ein Level kennt map, room und einzelne Zeichen (o = name), nicht '{}'", "a level knows map, room and single characters (o = name), not '{}'"),
+        ("ein Level kennt map, room, scroll und einzelne Zeichen (o = name), nicht '{}'", "a level knows map, room, scroll and single characters (o = name), not '{}'"),
         ("{} steht hier ohne =", "{} stands here without ="),
         ("{}: es fehlt ein Name", "{}: a name is missing"),
         ("@ ist der Start der Figur", "@ is the start of the hero"),

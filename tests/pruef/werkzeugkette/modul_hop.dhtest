@@ -1405,6 +1405,54 @@ burst -1
 0
 HOP_SHOOT: in ohne.hop steht unter hero kein shoot
 
+=== wachsen, und die kamera faehrt
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+item trank
+  boost grow 10 hit
+level a
+  scroll 60
+  t = trank
+  map
+    ........................................
+    ........................................
+    .....@t.................................
+    ########################################
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_LEVEL_START(h, "a")
+HOP_CAMERA_SET(h, 160, 64)
+DIM i AS INTEGER
+DIM x AS FLOAT = HOP_CAMERA_X(h)
+PRINT HOP_GET(h, "height"); " "; HOP_BOOST_LEFT(h, "grow")
+HOP_SET_INPUT(h, 1, 0, FALSE)
+FOR i = 1 TO 60
+    HOP_STEP(h, 1 / 60)
+NEXT
+PRINT HOP_GET(h, "height"); " "; HOP_BOOST_LEFT(h, "grow"); " "; HOP_CAMERA_X(h) - x
+PRINT HOP_HURT(h); " "; HOP_HEALTH(h)
+HOP_SET_INPUT(h, 0, 0, FALSE)
+FOR i = 1 TO 240
+    HOP_STEP(h, 1 / 60)
+NEXT
+PRINT HOP_GET(h, "height"); " "; HOP_BOOST_LEFT(h, "grow"); " "; HOP_CAMERA_X(h) - x; " "; INT(HOP_X(h) - HOP_CAMERA_X(h))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+22.0 0.0
+32.0 -1.0 59.5
+TRUE 1
+22.0 0.0 299.5 5
+
 === die zeichenhilfe zeigt ein level
 ' rust/module/hop/view.dh aus pakete/hop, wie es ein Paket dort ablegt.
 IMPORT "hop"

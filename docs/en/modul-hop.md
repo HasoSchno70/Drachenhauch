@@ -102,7 +102,7 @@ CAMERA_RESET()
 `HOP_X` and `HOP_Y` name the **middle of the feet**. That way an image of any
 size fits without knowing the hit box.
 
-A complete game with four levels, enemies, parallax and sound is
+A complete game with five levels, enemies, parallax and sound is
 [`examples/laternenwald`](../../examples/laternenwald/LIESMICH.md).
 
 ## The file
@@ -124,7 +124,7 @@ are pixels, speeds pixels per second, times milliseconds.
 | `block name` | a block that can break | `size w h`, `head`, `hit`, `step ms`, `bridge`, `drops name`, `back ms` |
 | `crate name` | a crate to push and throw | `size w h`, `heavy` |
 | `rope name` | a rope to swing on | `length px` |
-| `level name "Title"` | a level | `character = name`, `room`, `map` |
+| `level name "Title"` | a level | `character = name`, `room`, `scroll x [y]`, `map` |
 
 A platform moves by `move` and back in the same time, and waits for `wait` at
 both ends. Every further line `move` continues the way, `time` is for all of
@@ -490,6 +490,16 @@ numbers are column, row, width and height in tiles:
 level muehle
   room 0 0 57 20
   room 57 0 61 20
+```
+
+With `scroll` the camera moves on by itself, this many pixels per second to the right and
+down (negative: to the left and up). Its edge takes the hero along. If a wall pushes
+them out of the picture they are crushed, and whoever stays behind a rising camera falls
+out. At the end of the level and at the goal it stops.
+
+```text
+level flucht
+  scroll 48
 ```
 
 When the room changes the camera pans over. The background moves more slowly

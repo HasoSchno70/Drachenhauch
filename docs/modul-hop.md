@@ -101,7 +101,7 @@ CAMERA_RESET()
 `HOP_X` und `HOP_Y` nennen die **Mitte der Füße**. So passt ein Bild jeder
 Größe, ohne dass man das Trefferrechteck kennt.
 
-Ein vollständiges Spiel mit vier Leveln, Gegnern, Parallaxe und Tönen ist
+Ein vollständiges Spiel mit fünf Leveln, Gegnern, Parallaxe und Tönen ist
 [`examples/laternenwald`](../examples/laternenwald/LIESMICH.md).
 
 ## Die Datei
@@ -124,7 +124,7 @@ Millisekunden.
 | `block name` | ein Block, der brechen kann | `size b h`, `head`, `hit`, `step ms`, `bridge`, `drops name`, `back ms` |
 | `crate name` | eine Kiste zum Schieben und Werfen | `size b h`, `heavy` |
 | `rope name` | ein Seil zum Schwingen | `length px` |
-| `level name "Titel"` | ein Level | `zeichen = name`, `room`, `map` |
+| `level name "Titel"` | ein Level | `zeichen = name`, `room`, `scroll x [y]`, `map` |
 
 Eine Plattform fährt um `move` hin und in derselben Zeit zurück und wartet an
 beiden Enden `wait`. Jede weitere Zeile `move` setzt den Weg fort, `time` gilt
@@ -495,7 +495,17 @@ level muehle
   room 57 0 61 20
 ```
 
-Beim Wechsel schwenkt die Kamera hinüber. Der Hintergrund läuft langsamer mit,
+Mit `scroll` fährt die Kamera von selbst weiter, so viele Pixel je Sekunde nach rechts und
+unten (negativ: nach links und oben). Ihr Rand nimmt die Figur mit. Drückt eine Wand
+sie dabei aus dem Bild, ist sie platt, und wer hinter einer steigenden Kamera
+zurückbleibt, fällt heraus. Am Ende des Levels und am Ziel bleibt sie stehen.
+
+```text
+level flucht
+  scroll 48
+```
+
+Beim Wechsel des Raums schwenkt die Kamera hinüber. Der Hintergrund läuft langsamer mit,
 wenn man sie malnimmt:
 
 ```basic

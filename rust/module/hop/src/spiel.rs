@@ -108,7 +108,7 @@ fn sicht<'a>(w: &Welt, alle: &[Figur], karte: &'a Karte) -> Sicht<'a> {
     let n = da.clone().count().max(1) as f64;
     let mit = da.fold((0.0, 0.0), |m, g| (m.0 + (g.neu.0 - f.neu.0) / n, m.1 + (g.neu.1 - f.neu.1) / n));
     Sicht {
-        wer, mit, fuss: f.neu, mitte: (f.mitte(), f.y + f.h / 2), blick: f.blick, level: (0, 0, w.breite * w.t, w.hoehe * w.t), raeume: &karte.raeume,
+        wer, mit, fuss: f.neu, mitte: (f.mitte(), f.y + f.h / 2), blick: f.blick, level: (0, 0, w.breite * w.t, w.hoehe * w.t), raeume: &karte.raeume, treibt: karte.treibt, steht: false,
         ruhig: f.boden || matches!(f.zustand, Zustand::Klettert | Zustand::Schwimmt | Zustand::Haengt),
     }
 }
@@ -152,6 +152,7 @@ impl Spiel {
             return Err(format!("am Start von {} ist kein Platz fuer die Figur ({} x {})", karte.name, b, h));
         }
         self.kraefte_aus();
+        if let Some(k) = &mut self.kamera { k.von_vorn(); }
         self.w = w;
         self.start = karte.start;
         self.karte = karte;
@@ -179,6 +180,7 @@ impl Spiel {
         let y = (0..=fuss.max(0)).map(|n| fuss - n).find(|y| !self.w.fest(x - b / 2, y - h, b, h))
             .ok_or("am Speicherpunkt ist kein Platz fuer die Figur")?;
         self.kraefte_aus();
+        if let Some(k) = &mut self.kamera { k.von_vorn(); }
         for p in 0..self.f.len() { self.hinstellen(p, x, y, p); }
         self.alle_heim();
         for p in 0..self.f.len() { self.bild_neu(p); }
@@ -355,6 +357,7 @@ impl Spiel {
                 self.hauen((f.x, f.fuss(), f.w, 1));
             }
         }
+        self.am_rand();
         self.leben();
         for p in 0..self.f.len() {
             if !self.f[p].tot() { self.beruehren(p); }
@@ -362,11 +365,38 @@ impl Spiel {
         for f in &mut self.f { f.neu = lage_von(&self.w, f); }
         for i in 0..self.w.dinge.len() { if self.w.dinge[i].da { self.ding_lage(i); } }
         self.lasten();
-        if let Some(k) = &mut self.kamera { k.schritt(&sicht(&self.w, &self.f, &self.karte)); }
+        let steht = self.am_ziel != 0 || self.f.iter().all(|f| f.tot());
+        if let Some(k) = &mut self.kamera { k.schritt(&Sicht { steht, ..sicht(&self.w, &self.f, &self.karte) }); }
         if im_lauf {
             self.dauer = self.zeit;
             let f = &self.f[0];
             if let Some(s) = &mut self.spur { s.merken(self.zeit, f.neu, f.zustand, f.blick); }
+        }
+    }
+
+    /// Faehrt die Kamera von selbst, nimmt ihr Rand jeden mit. Wen eine Wand dabei
+    /// aus dem Bild drueckt, der ist platt; wer hinter einer zurueckbleibt, die
+    /// steigt oder sinkt, auch.
+    fn am_rand(&mut self) {
+        let (tx, ty) = self.karte.treibt;
+        let Some(k) = self.kamera.as_ref().filter(|_| (tx, ty) != (0.0, 0.0) && self.am_ziel == 0) else { return };
+        let (links, oben) = (k.neu.0.floor() as i32, k.neu.1.floor() as i32);
+        let (rechts, unten) = (links + k.wie.0 as i32, oben + k.wie.1 as i32);
+        for p in 0..self.f.len() {
+            let f = &mut self.f[p];
+            if f.tot() { continue; }
+            let weg = if tx == 0.0 { 0 } else { (links - f.x).max(0) + (rechts - f.x - f.w).min(0) };
+            if weg != 0 {
+                f.griff = None;
+                if f.seil.is_some() { f.seil_lassen((0.0, 0.0)); }
+                f.geh_x(&self.w, weg, f.boden);
+            }
+            let platt = tx != 0.0 && (f.x + f.w <= links || f.x >= rechts);
+            if platt || (ty < 0.0 && f.y >= unten) || (ty > 0.0 && f.fuss() <= oben) {
+                let mut m = if platt { vec!["crush"] } else { vec![] };
+                f.sterben(&mut m);
+                self.melden_figur(p, m);
+            }
         }
     }
 

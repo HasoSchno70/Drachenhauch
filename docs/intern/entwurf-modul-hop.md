@@ -441,3 +441,6 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
 * **Wachsen ist ein Wert wie jeder andere** (`grow`), kein eigener Zustand. Passt sie nicht
   unter die Decke, bleibt sie klein, bis Platz ist.
 * **`hit` macht jeden `boost` zum Schild,** nicht nur das Wachsen.
+* **Die fahrende Kamera drückt erst tot, wer ganz aus dem Bild ist.** Wer nur halb hinter dem
+  Rand steckt, kommt vielleicht noch über die Wand.
+* **Ohne `HOP_CAMERA_SET` fährt nichts.** Ein Rand braucht ein Bild.

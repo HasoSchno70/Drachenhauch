@@ -150,6 +150,7 @@ pub struct Level {
     reihen: Vec<(usize, String)>,
     /// (Zeile der Datei, Raum in Kacheln)
     raeume: Vec<(usize, Raum)>,
+    treibt: (f64, f64),
 }
 
 /// Ein fertiges Level, aus der Datei, aus Tiled oder aus einem Feld.
@@ -167,6 +168,8 @@ pub struct Karte {
     pub dinge: Vec<(usize, i32, i32, i32, i32)>,
     /// Was die Kamera nicht verlaesst, solange die Figur darin ist.
     pub raeume: Vec<Raum>,
+    /// So schnell faehrt die Kamera von selbst (Pixel je Sekunde).
+    pub treibt: (f64, f64),
 }
 
 #[derive(Clone, Debug)]
@@ -326,6 +329,12 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
                     karte = Some(einzug);
                     continue;
                 }
+                if w[0] == "scroll" {
+                    let z = |i: usize| ganz(&w, i, "scroll", -2000, 2000).map(|n| n as f64).map_err(f);
+                    k.levels[*i].treibt = (z(1)?, if w.len() > 2 { z(2)? } else { 0.0 });
+                    ende(&w, 3).map_err(f)?;
+                    continue;
+                }
                 if w[0] == "room" {
                     let z = |i: usize, von: i64| ganz(&w, i, "room", von, MAX_KACHELN as i64).map(|n| n as i32).map_err(f);
                     k.levels[*i].raeume.push((nr, (z(1, 0)?, z(2, 0)?, z(3, 1)?, z(4, 1)?)));
@@ -334,7 +343,7 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
                 }
                 let mut c = w[0].chars();
                 let (Some(z), None) = (c.next(), c.next()) else {
-                    return Err((nr, format!("ein Level kennt map, room und einzelne Zeichen (o = name), nicht '{}'", w[0])));
+                    return Err((nr, format!("ein Level kennt map, room, scroll und einzelne Zeichen (o = name), nicht '{}'", w[0])));
                 };
                 if w.get(1).map(|s| s.as_str()) != Some("=") { return Err((nr, format!("{} steht hier ohne =", z))); }
                 let Some(n) = w.get(2) else { return Err((nr, format!("{}: es fehlt ein Name", z))) };
@@ -631,6 +640,7 @@ impl Katalog {
 fn karte_bauen_(k: &Katalog, i: usize) -> Result<Karte, Fehl> {
     let l = &k.levels[i];
     let mut q = k.aus_reihen(&l.name, &l.titel, &l.reihen, Some(i)).map_err(|(z, s)| (if z == 0 { l.zeile } else { z }, s))?;
+    q.treibt = l.treibt;
     for &(nr, (x, y, b, h)) in &l.raeume {
         if x + b > q.breite || y + h > q.hoehe {
             return Err((nr, format!("der Raum {} {} {} {} ragt aus dem Level ({} x {} Kacheln)", x, y, b, h, q.breite, q.hoehe)));
