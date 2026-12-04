@@ -315,7 +315,7 @@ SCORE_LOAD: MusicXML hat 2 Teile (part), keinen mit der Nummer 2
 triole time=4/4 key=C clef=treble tempo=120 / {3:2 c4/8 } / 
 SCORE_NEW: ein Akkord ist nicht geschlossen -- es fehlt '>'
 SCORE_ADD_CHORD: Ton 200 -- erwartet MIDI 0 bis 127
-SCORE_PARTS: 'a.txt' ist weder MusicXML noch ABC
+SCORE_PARTS: 'a.txt' ist weder MusicXML noch ABC noch MIDI
 
 === stimmen und triolen
 ' Mehrere Stimmen: Haelse nach der Stimme (h4 laege einstimmig unten, g4
