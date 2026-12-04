@@ -1390,9 +1390,9 @@ SUB taktWaehlen(o AS ARRAY OF FLOAT)
 END SUB
 
 ' Das Kontextmenue meint, was unter der Maus liegt; eine Auswahl dort bleibt.
-' (Es ist schon offen: die Maus steht ueber ihm, nicht mehr ueber dem Blatt.)
+DIM kontextOffen AS BOOLEAN = FALSE     ' dann gehoeren die Tasten dem Menue
 SUB rechtsklick(x AS FLOAT, y AS FLOAT)
-    IF MOUSE_Y() < blattOben OR MOUSE_Y() > blattOben + blattHoch OR MOUSE_X() > SCREENWIDTH() - daneben THEN RETURN
+    kontextOffen = TRUE
     DIM o AS ARRAY OF FLOAT = SCORE_POINT(stueck, x, y)
     IF LEN(o) = 0 THEN RETURN
     DIM i AS INTEGER = SCORE_NOTE_AT(stueck, x, y)
@@ -1402,7 +1402,6 @@ END SUB
 
 SUB maus(ox AS FLOAT, oy AS FLOAT)
     vorschau = []
-    IF MOUSE_HIT(1) THEN rechtsklick((MOUSE_X() - ox) / sp, hinauf((MOUSE_Y() - oy) / sp))
     IF NOT GUI_HOVERED(flaeche) THEN RETURN
     DIM x AS FLOAT = (MOUSE_X() - ox) / sp
     DIM y AS FLOAT = hinauf((MOUSE_Y() - oy) / sp)
@@ -1410,6 +1409,7 @@ SUB maus(ox AS FLOAT, oy AS FLOAT)
     gerollt = gerollt - MOUSE_WHEEL() * 60
     DIM o AS ARRAY OF FLOAT = SCORE_POINT(stueck, x, y, MIN(1.0, dauerBeats()))
     IF schreibt THEN vorschau = o
+    IF MOUSE_HIT(1) THEN rechtsklick(x, y)
     ziehen(x, y)
     IF NOT MOUSE_HIT(0) THEN RETURN
     GUI_FOCUS(-1)
@@ -1532,8 +1532,12 @@ WHILE NOT fertig
     END IF
     GUI_UPDATE()
     DIM k AS INTEGER
+    DIM gewaehltImMenue AS BOOLEAN = FALSE
     FOR k = 0 TO LEN(punkte) - 1
-        IF GUI_CLICKED(punkte[k]) THEN tun(punktTut[k])
+        IF GUI_CLICKED(punkte[k]) THEN
+            gewaehltImMenue = TRUE
+            tun(punktTut[k])
+        END IF
     NEXT
     leisten()
     neuLesen()
@@ -1555,7 +1559,11 @@ WHILE NOT fertig
     DIM oy AS FLOAT = blattOben + luft + 16 - gerollt
     IF NOT GUI_MODAL() THEN
         maus(blattX, oy)
-        IF GUI_FOCUSED() < 0 THEN tasten()
+        IF kontextOffen THEN
+            kontextOffen = NOT (gewaehltImMenue OR KEY_HIT(KEY_ESCAPE) OR MOUSE_HIT(0))
+        ELSEIF GUI_FOCUSED() < 0 THEN
+            tasten()
+        END IF
     END IF
     zeileUnten()
 

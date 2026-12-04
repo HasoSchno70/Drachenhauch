@@ -1014,6 +1014,7 @@ neu.txt
 --- umgebung
 DHRT_FRAMES=260
 DHRT_NO_AUDIO=1
+DH_NOTEN_ORDNER={fall}
 --- enthaelt
 time=3/4 key=C clef=treble tempo=120 title="Probe"
 |: "Am7" lyrics="Al-le mei-ne" !mf d5/4( <fb5 g5>/4 f#5/4 :| g5/8 a5/8) a5/4 r/4 | r/2. | r/2. |
@@ -1112,6 +1113,7 @@ e 46 5 0 0 0 0
 --- umgebung
 DHRT_FRAMES=68
 DHRT_NO_AUDIO=1
+DH_NOTEN_ORDNER={fall}
 --- enthaelt
 gezogen <c5 g5>/4 d5/4 r/2
 zurueck c5 e5
@@ -1191,6 +1193,7 @@ e 15 5 0 0 0 0
 --- umgebung
 DHRT_FRAMES=24
 DHRT_NO_AUDIO=1
+DH_NOTEN_ORDNER={fall}
 --- enthaelt
 time=4/4 key=C clef=treble tempo=120 numbers=on bars=4 paper=a5l / 4 Seiten
 Takt 30, Schlag 3.00, System 1, Stimme 1
@@ -1200,6 +1203,135 @@ Stimmen TRUETRUE
 --- ton teil.wav
 spitze 0.9 +-0.02
 pegel 0 1000 > 0.01
+
+=== der noteneditor zum ueben und im alltag
+' Ein langes Stueck zeichnet nur, was im Bild liegt. Ein Rechtsklick waehlt, was
+' unter ihm liegt. Geuebt wird ohne Takt (das Stueck wartet auf alle Toene; ein
+' Triller ist einer) und zum laufenden Stueck: an der Naht einer Schleife meint
+' ein frueher Ton die naechste Runde. Was nicht gesichert ist, liegt als Kopie da.
+DIM bildNr AS INTEGER = 0
+DIM kopie AS ARRAY OF STRING
+AUTOMATION_PLAY("../ev.txt")
+--- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
+--- ersetzen SCREEN(1280, 800, "Noteneditor", 1)
+SCREEN(1000, 700, "Noteneditor", 1)
+--- einschub nach GUI_UPDATE()
+    bildNr = bildNr + 1
+    IF bildNr = 3 THEN frisch(SCORE_NEW(REPEAT$("c5/4 d e f | ", 300)), "")
+    IF bildNr = 5 THEN
+        PRINT "Anfang "; LEN(sichtGlyphen) * 5 < LEN(glyphen) \ 2; sichtGlyphen[0] = 0
+        gerollt = 1000000
+    END IF
+    IF bildNr = 7 THEN
+        PRINT "Ende "; sichtGlyphen[0] > 0; sichtGlyphen[LEN(sichtGlyphen) - 1] = LEN(glyphen) - 5
+        gerollt = 0
+    END IF
+    IF bildNr = 9 THEN
+        PRINT "wieder oben "; sichtGlyphen[0] = 0
+        frisch(SCORE_NEW("tempo=240 c4/4 d {3:2 e/8 f g} <c e g>/4 | c/1-tr | staff=2 clef=bass c3/2 g | c/1 |"), "alt.txt")
+        schreibt = FALSE
+    END IF
+    IF bildNr = 24 THEN
+        PRINT "rechts "; wVon; " "; wBis - wVon; " "; LEN(markiert)
+        antwort("gehe", 1, "2")
+        PRINT "Takt 2: "; wVon; " "; wBis
+        waehlen(0, 8, 1, 2, 0)
+        ueben("schritt")
+        DIM taste1 AS INTEGER
+        FOR EACH taste1 IN [60, 48, 61, 62, 64]
+            taste(taste1, 80)
+        NEXT
+        PRINT GUI_STATUSBAR_TEXT$(status, 0); " gut "; JOIN$(gut, " "); " dran "; JOIN$(dranNoten(), " ")
+        FOR EACH taste1 IN [55, 65, 67, 64, 60, 67, 48, 60]
+            taste(taste1, 80)
+        NEXT
+        PRINT GUI_STATUSBAR_TEXT$(status, 0); "/"; uebt
+        ' zum laufenden Stueck: nur die rechte Hand, in einer Schleife
+        wiederholt = TRUE
+        waehlen(0, 4, 1, 1, 0)
+        ueben("takt")
+        PRINT "selbst "; selbstVon; selbstBis; " "; LEN(sollNote)
+        mitgespielt(60, 0.1)
+        mitgespielt(62, 1.5)
+        mitgespielt(60, 3.8)
+        PRINT getroffen; falsch; " Runde "; sollKam[0]
+        uebtBei = 1.9
+        anhalten()
+        uebenLesen()
+        PRINT GUI_STATUSBAR_TEXT$(status, 0); " schlecht "; JOIN$(schlecht, " ")
+        ' die Schleife plant zwei Sekunden voraus, eine Runde ist eine lang
+        tun("schnell 50")
+        abspielen(0, 0, 4)
+        planen(0.5)
+        PRINT "geplant "; runde;
+        planen(3.5)
+        PRINT " "; runde; " "; AUDIO_SOUND_DURATION(klangVon(0, tempo)) > AUDIO_SOUND_DURATION(klangVon(0)) + 0.2
+        anhalten()
+        ' die Kopie eines Stuecks, das nicht gesichert ist
+        geaendert = TRUE
+        merkenAb = 0
+    END IF
+    IF bildNr = 26 THEN
+        kopie = DIR_LIST(ordner, "rettung-*.txt")
+        PRINT "Kopien "; LEN(kopie)
+        gefunden = rettung
+        rettung = "andere.txt"
+        geaendert = FALSE
+        rettungSuchen(60)
+        PRINT "zu frisch:"; dlgFuer; "."
+        rettungSuchen(-5)
+        PRINT dlgFuer
+        dlgFuer = ""
+        frisch(SCORE_NEW("r/1"), "")
+        antwort("gerettet?", 3, "")
+        antwort("gerettet?", 1, "")
+        PRINT pfad; geaendert; SCORE_COUNT(stueck); LEN(DIR_LIST(ordner, "rettung-*.txt"))
+        FILE_WRITE("eins.txt", "c4/1")
+        FILE_WRITE("zwei.txt", "d4/1")
+        oeffnen("eins.txt")
+        oeffnen("zwei.txt")
+        oeffnen("eins.txt")
+        PRINT "zuletzt "; JOIN$(zuletztPfade(), " "); "."
+    END IF
+--- vorher
+IMPORT "helfer.dh"
+MKDIR("pakete")
+MKDIR(PATHJOIN("pakete", "score"))
+cargoBauen(SCORE_QUELLE, "score", PATHJOIN(CWD$(), "pakete", "score"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- datei ev.txt
+c 6
+e 0 7 300 400 0 0
+e 12 7 174 255 0 0
+e 14 6 1 0 0 0
+e 17 5 1 0 0 0
+e 19 2 256 0 0 0
+e 21 1 256 0 0 0
+
+--- umgebung
+DHRT_FRAMES=30
+DHRT_NO_AUDIO=1
+DH_NOTEN_ORDNER={fall}
+--- enthaelt
+Anfang TRUETRUE
+Ende TRUETRUE
+wieder oben TRUE
+rechts 1.0 1.0 1
+Takt 2: 4.0 8.0
+ gut 0 7 1 2 dran 8
+12 von 12 Tönen getroffen, einer falsch/
+selbst 11 8
+21 Runde 1
+2 von 3 Tönen getroffen, einer falsch schlecht 1
+geplant 2 5 TRUE
+Kopien 1
+zu frisch:.
+gerettet?
+alt.txtTRUE100
+zuletzt eins.txt zwei.txt.
 
 === das notenblatt zeigt sein stueck gesetzt
 ' 199 importiert score nicht: es fragt MODULE_AVAILABLE vom Ordner seines

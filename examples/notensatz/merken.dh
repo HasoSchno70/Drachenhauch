@@ -72,11 +72,11 @@ END SUB
 
 ' Eine Kopie, um die sich seit einer Weile niemand kuemmert. (Ein zweiter
 ' Editor, der noch laeuft, schreibt seine alle fuenf Sekunden neu.)
-SUB rettungSuchen()
+SUB rettungSuchen(sekunden AS INTEGER = 12)
     DIM n AS STRING
     FOR EACH n IN DIR_LIST(ordner, "rettung-*.txt")
         DIM p AS STRING = PATHJOIN(ordner, n)
-        IF p <> rettung AND FILE_TIME(p) < TIME_NOW() - 12 THEN
+        IF p <> rettung AND FILE_TIME(p) < TIME_NOW() - sekunden THEN
             gefunden = p
             dlg = GUI_DIALOG("Noteneditor", "Beim letzten Mal ging ein Stück verloren, das nicht gesichert war.", "Wiederherstellen|Verwerfen|Später")
             dlgFuer = "gerettet?"

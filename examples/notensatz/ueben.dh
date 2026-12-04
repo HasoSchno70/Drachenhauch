@@ -35,18 +35,9 @@ FUNCTION auswahlGespielt() AS ARRAY OF FLOAT
 END FUNCTION
 
 SUB sollLesen(ab AS FLOAT, bis AS FLOAT, sys AS INTEGER, sys2 AS INTEGER)
-    DIM alle AS ARRAY OF FLOAT = SCORE_EVENTS(stueck)
-    DIM e AS ARRAY OF FLOAT
+    DIM e AS ARRAY OF FLOAT = SCORE_EVENTS(stueck)
     DIM i AS INTEGER
-    DIM k AS INTEGER
-    FOR i = 0 TO LEN(alle) - 1 STEP 5
-        DIM s AS INTEGER = INT(alle[i + 4]) \ 4 + 1
-        IF alle[i] > ab - 0.001 AND alle[i] < bis - 0.001 AND s >= sys AND s <= sys2 THEN
-            FOR k = 0 TO 4
-                ARRAY_PUSH(e, alle[i + k])
-            NEXT
-        END IF
-    NEXT
+    ' (zu jedem Ton seine Note; die der anderen Systeme haben keine)
     DIM n AS ARRAY OF INTEGER = SCORE_MATCH(stueck, e, 0.01, sys, sys2 - sys + 1)
     DIM zuletzt AS ARRAY OF FLOAT
     FOR i = 0 TO LEN(nVon) - 1
@@ -59,7 +50,7 @@ SUB sollLesen(ab AS FLOAT, bis AS FLOAT, sys AS INTEGER, sys2 AS INTEGER)
     FOR i = 0 TO LEN(n) - 1
         DIM t AS FLOAT = e[i * 5]
         DIM nr AS INTEGER = n[i]
-        IF nr < 0 THEN CONTINUE
+        IF nr < 0 OR t < ab - 0.001 OR t > bis - 0.001 THEN CONTINUE
         ' ein Triller ist eine Note, auch wenn er oft anschlaegt
         IF t > zuletzt[nr] + 0.001 AND t < zuletzt[nr] + nLang[nr] - 0.001 THEN CONTINUE
         zuletzt[nr] = t
