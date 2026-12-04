@@ -436,6 +436,16 @@ impl Figur {
         self.zustand = if self.getroffen > 0.0 { Zustand::Getroffen } else { Zustand::Fliegt };
     }
 
+    /// Ist sie nach einem Stoss noch ohne Steuerung?
+    pub fn gestossen(&self) -> bool { self.starr > 0.0 }
+
+    /// Ein Schritt, in dem sie an einer Flaeche haftet (kriechen.rs bewegt sie).
+    pub fn haften(&mut self) {
+        self.uhren();
+        (self.vx, self.vy, self.ry, self.luftzeit, self.trag) = (0.0, 0.0, 0.0, 0.0, 0.0);
+        self.zustand = if self.getroffen > 0.0 { Zustand::Getroffen } else { Zustand::Laeuft };
+    }
+
     pub fn schritt(&mut self, w: &Welt, m: Melder) {
         if self.tot() { return; }
         let puffer = self.puffer;

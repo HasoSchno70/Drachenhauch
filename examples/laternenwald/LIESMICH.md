@@ -40,6 +40,7 @@ dhrt run main.dh
 * **Auf Stelzen** ist sie größer. Der nächste Treffer kostet dann die Stelzen statt
   eines Lebens.
 * **Glut** lässt die Laterne beim Schwenken Funken werfen, zehnmal.
+* **Spinnen** hängen an der Decke und lassen sich fallen, wenn man darunter steht.
 * **Schnecken** ziehen sich nach einem Sprung ins Haus zurück. Wer dagegenläuft,
   kickt es weg. Es wirft Gegner um und kommt von der Wand zurück, zweimal, dann bleibt es liegen.
 * **R:** zurück zur letzten Laterne.

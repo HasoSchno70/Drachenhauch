@@ -240,6 +240,7 @@ Zeilen, beliebig kombiniert:
 |---|---|
 | `walk` | läuft und dreht an Wänden um |
 | `edge` | dreht auch an Kanten um |
+| `crawl` | kriecht an Boden, Wänden und Decken entlang, auch um Ecken; mit `edge` bleibt er auf seiner Seite |
 | `hop ms` | springt so oft; ohne `walk` kommt er nur im Sprung voran |
 | `chase px` | läuft auf die Figur zu, wenn sie so nah ist |
 | `fly` | fliegt, mit `move x y`, `loop`, `time ms`, `wait ms` wie eine Plattform |
@@ -270,6 +271,16 @@ Einen Panzer tritt weg, wer dagegenläuft oder daraufspringt. Er rutscht mit die
 Tempo los, trifft Gegner, bricht Blöcke mit `hit` und kehrt an Wänden um, so oft wie angegeben (2). An der nächsten
 bleibt er liegen. Der Figur tut er weh, wenn er auf sie zukommt; ein Sprung darauf hält
 ihn an.
+
+Ein Gegner mit `crawl` fängt am Boden an. Steht er im Level in der Luft, hängt er an der
+Decke über sich oder an der Wand daneben, sofern sie höchstens eine Kachel entfernt ist.
+Mit `chase` lässt er sich von der Decke auf die Figur fallen. Ein Treffer wirft ihn
+herunter. Sein Platz im Level dreht sich nicht mit, am besten ist er also so breit wie
+hoch. Das Bild dreht man um `angle` Grad:
+
+```basic
+DRAW_IMAGE(kaefer, x, y, angle_deg: HOP_THING_GET(h, i, "angle"), flip_x: HOP_THING_FACING(h, i) < 0)
+```
 
 Einen Gegner mit `free` lenkt `HOP_THING_SET_INPUT`, wie `HOP_SET_INPUT` die
 Figur. So entsteht ein Endgegner, auf Wunsch mit dem Modul
@@ -622,9 +633,9 @@ WEND
 | `HOP_THING_X(hop, thing)` | Mitte des Dings |
 | `HOP_THING_Y(hop, thing)` | seine Unterkante |
 | `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (betreten, gedrückt, bröckelt), `open` oder `closed` (Tür), `open` (eine Plattform, solange man hindurchkommt), `carried` (eine Kiste, die jemand trägt), `gone` (weg); ein Gegner wie `HOP_STATE$`, dazu `fly`, `shell` (liegt im Panzer) und `roll` (rutscht darin) |
-| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `top_x` und `top_y` eines Seils, `left` einer Plattform mit `blink`, eines Gegners im Panzer und eines Schalters auf Zeit (ms), `health` und `speed` … eines Gegners |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `top_x` und `top_y` eines Seils, `left` einer Plattform mit `blink`, eines Gegners im Panzer und eines Schalters auf Zeit (ms), `health`, `speed` … und `angle` eines Gegners (wie weit ihn `crawl` gerade dreht, 0 = am Boden) |
 | `HOP_THING_SET(hop, thing, name, value)` | ändert einen eigenen Wert, `open` einer Tür oder `health`, `speed` … eines Gegners |
-| `HOP_THING_FACING(hop, thing)` | Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links |
+| `HOP_THING_FACING(hop, thing)` | Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links (mit `crawl`: bevor man ihn um `angle` dreht) |
 | `HOP_THING_ADD(hop, name, x, y, player = 0)` | stellt ein Ding ins Level (Mitte der Unterkante) und liefert seine Nummer, -1 = kein Platz |
 | `HOP_THING_REMOVE(hop, thing)` | nimmt ein Ding weg, ohne Ereignis |
 | `HOP_THING_AT(hop, x, y, name = "")` | das Ding an dieser Stelle, -1 = keins |

@@ -341,8 +341,8 @@ fn stand_und_wieder_laden() {
 #[test]
 fn volle_welt_bleibt_heil_und_gleich() {
     let bau = |keim: u64| {
-        let kopf = "hero\n  health 99999\n  safe 100\n  air_jumps 1\nenemy g\n  walk\n  hop 700\n  shoot s 300\n  health 9\nenemy j\n  chase 90\n  edge\n  back 400\nenemy f\n  fly\n  chase 70\nshot s\n  aim\nplatform p\n  move 40 -24\n  time 700\nblock b\n  step 100\n  back 300\ndoor t\n  size 8 24\nmark m\n  holds t\nmark w\n  wind 30 -80";
-        let mut s = spiel(kopf, "....................\n.@....g....j....f...\n====================\n..p.......p.........\n.....b.b.b....t..m..\n.g..j....g....t.....\n########....########\n....w........w......\n.j......g......p....\n####################");
+        let kopf = "hero\n  health 99999\n  safe 100\n  air_jumps 1\nenemy g\n  walk\n  hop 700\n  shoot s 300\n  health 9\nenemy j\n  chase 90\n  edge\n  back 400\nenemy f\n  fly\n  chase 70\nenemy c\n  size 10 10\n  speed 90\n  crawl\n  chase 60\n  shell 200 300\n  back 400\nshot s\n  aim\nplatform p\n  move 40 -24\n  time 700\nblock b\n  step 100\n  back 300\ndoor t\n  size 8 24\nmark m\n  holds t\nmark w\n  wind 30 -80";
+        let mut s = spiel(kopf, "....................\n.@....g....j....f...\n====================\n..p.......p..c......\n.....b.b.b....t..m..\n.g..j....g....t.....\n########....########\n....w..c.....w..c...\n.j......g......p....\n####################");
         let mut z = Z(keim);
         for schritt in 0..20_000 {
             if z.n(10) == 0 { s.f[0].eingeben(Eingabe { x: z.n(3) as f64 - 1.0, y: z.n(3) as f64 - 1.0, sprung: z.n(2) == 0, ..Default::default() }); }

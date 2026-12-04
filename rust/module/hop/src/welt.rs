@@ -5,6 +5,7 @@
 //! unter diesen Fuessen?). Bewegt wird Pixel fuer Pixel, siehe figur.rs.
 
 use crate::figur::Figur;
+use crate::kriechen::Seite;
 use crate::sprache::W;
 
 /// Innen rechnet alles mit 120 Schritten je Sekunde.
@@ -249,6 +250,8 @@ pub struct Ding {
     /// wie schnell sein Ende ist und wie weit es aus der Ruhe ist.
     pub v: (f64, f64),
     pub r: (f64, f64),
+    /// Ein Gegner mit `crawl`: an welcher Seite er gerade haftet.
+    pub haftet: Seite,
     /// Ein Gegner steckt in seinem Panzer: 0 = er liegt, sonst rutscht er dorthin.
     pub panzer: Option<i32>,
     /// Schritte: Sprung, Broeckeln oder Alter; und bis zum naechsten Schuss oder
@@ -355,6 +358,14 @@ impl Welt {
             let d = &self.dinge[i];
             d.im_weg() && d.y == fuss && x < d.x + d.w && d.x < x + w
         })
+    }
+
+    /// Eine Stelle an einem festen Ding in diesem Rechteck; `None`, wenn dort auch
+    /// eine Kachel haelt.
+    pub fn mitnehmer(&self, (x, y, w, h): (i32, i32, i32, i32)) -> Option<(i32, i32)> {
+        if self.kacheln_fest(x, y, w, h) { return None; }
+        let d = self.platten.iter().map(|&i| &self.dinge[i]).find(|d| !d.steg && d.im_weg() && d.trifft(x, y, w, h))?;
+        Some((x.max(d.x), y.max(d.y)))
     }
 
     /// Ihre Geschwindigkeit in Pixeln je Sekunde.

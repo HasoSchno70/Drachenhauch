@@ -444,3 +444,11 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
 * **Die fahrende Kamera drückt erst tot, wer ganz aus dem Bild ist.** Wer nur halb hinter dem
   Rand steckt, kommt vielleicht noch über die Wand.
 * **Ohne `HOP_CAMERA_SET` fährt nichts.** Ein Rand braucht ein Bild.
+
+**Stufe 16** (2026-12-04): Gegner, die an Wänden und Decken kriechen.
+
+* **Der Körper dreht sich nicht mit,** nur das Bild. Gedreht passte ein länglicher Gegner an
+  einer Ecke nicht mehr dorthin, wo er gerade war.
+* **Er hält sich an allem Festen,** auch an fahrenden Plattformen, und fährt dann mit wie eine
+  Figur, die an der Kante hängt. Eine Kachel hält fester als eine Plattform.
+* **Wo es um die Ecke keinen Halt gibt, kehrt er um** (am Ende eines Stegs, am Rand des Levels).

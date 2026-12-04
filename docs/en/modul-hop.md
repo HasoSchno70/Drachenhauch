@@ -239,6 +239,7 @@ combination:
 |---|---|
 | `walk` | walks and turns around at walls |
 | `edge` | also turns around at edges |
+| `crawl` | crawls along floors, walls and ceilings, around corners too; with `edge` it stays on its side |
 | `hop ms` | jumps this often; without `walk` it only moves on while jumping |
 | `chase px` | walks towards the hero when it is this close |
 | `fly` | flies, with `move x y`, `loop`, `time ms`, `wait ms` like a platform |
@@ -268,6 +269,16 @@ enemy distel
 Walking or jumping into a shell kicks it away. It slides off at this speed, hits
 enemies, breaks blocks with `hit` and turns round at walls, as often as given (2). At the next one
 it stays. It hurts the hero when it comes towards them; a jump on it stops it.
+
+An enemy with `crawl` begins on the floor. If it hangs in the air in the level, it holds on to
+the ceiling above it or to the wall beside it, as long as that is at most one tile away.
+With `chase` it drops from the ceiling onto the hero. A hit throws it down. Its place in the
+level does not turn with it, so it is best as wide as it is high. The picture is turned by
+`angle` degrees:
+
+```basic
+DRAW_IMAGE(kaefer, x, y, angle_deg: HOP_THING_GET(h, i, "angle"), flip_x: HOP_THING_FACING(h, i) < 0)
+```
 
 `HOP_THING_SET_INPUT` steers an enemy with `free`, like `HOP_SET_INPUT` the
 hero. That makes a boss, if you like with the module
@@ -619,9 +630,9 @@ WEND
 | `HOP_THING_X(hop, thing)` | middle of the thing |
 | `HOP_THING_Y(hop, thing)` | its lower edge |
 | `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (entered, pressed, crumbling), `open` or `closed` (door), `open` (a platform while one can pass), `carried` (a crate someone carries), `gone`; an enemy like `HOP_STATE$`, also `fly`, `shell` (lies in its shell) and `roll` (slides in it) |
-| `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `top_x` and `top_y` of a rope, `left` of a platform with `blink`, of an enemy in its shell and of a timed switch (ms), `health` and `speed` … of an enemy |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `top_x` and `top_y` of a rope, `left` of a platform with `blink`, of an enemy in its shell and of a timed switch (ms), `health`, `speed` … and `angle` of an enemy (how far `crawl` turns it right now, 0 = on the floor) |
 | `HOP_THING_SET(hop, thing, name, value)` | changes an own value, `open` of a door or `health`, `speed` … of an enemy |
-| `HOP_THING_FACING(hop, thing)` | facing of an enemy or shot, 1 = right, -1 = left |
+| `HOP_THING_FACING(hop, thing)` | facing of an enemy or shot, 1 = right, -1 = left (with `crawl`: before turning it by `angle`) |
 | `HOP_THING_ADD(hop, name, x, y, player = 0)` | puts a thing into the level (middle of the lower edge) and returns its number, -1 = no room |
 | `HOP_THING_REMOVE(hop, thing)` | takes a thing away, without an event |
 | `HOP_THING_AT(hop, x, y, name = "")` | the thing at this place, -1 = none |

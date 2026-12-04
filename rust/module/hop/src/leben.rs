@@ -2,6 +2,7 @@
 //! Ein Gegner hat den Koerper der Figur; hier steht nur, was er will.
 
 use crate::figur::{Eingabe, Figur};
+use crate::kriechen;
 use crate::spiel::{ding_bauen, Spiel};
 use crate::sprache::Schalt;
 use crate::welt::{Art, Ding, Sorte, DT};
@@ -85,7 +86,7 @@ impl Spiel {
         if d.leib.is_some() && !self.k.bauten[d.bau].fliegt && self.w.fest(d.x0, d.y0, d.w, d.h) { return; }
         let d = &mut self.w.dinge[i];
         (d.x, d.y, d.da, d.uhr, d.lade, d.drin) = (x, y, true, 0, 0, 0);
-        (d.v, d.r, d.panzer) = ((0.0, 0.0), (0.0, 0.0), None);
+        (d.v, d.r, d.panzer, d.haftet) = ((0.0, 0.0), (0.0, 0.0), None, (0, 0));
         if d.sorte != Sorte::Marke { d.an = false; }
         if let Some(l) = &mut d.leib {
             l.aufstellen(d.x0 + d.w / 2, d.y0 + d.h);
@@ -287,7 +288,12 @@ impl Spiel {
                 };
             l.fliegen(&self.w, wohin);
         } else if let Some(r) = self.w.dinge[i].panzer {
+            // Im Panzer haelt ihn keine Wand.
+            let d = &mut self.w.dinge[i];
+            if b.kriecht { (d.haftet, d.an, l.griff) = ((0, 0), true, None); }
             self.rutschen(i, &mut l, r);
+        } else if b.kriecht && !b.frei {
+            self.kriechen(i, &mut l, held.filter(|_| jagt));
         } else {
             if !b.frei {
                 let e = self.lenken(i, &mut l, if jagt { weg.0 } else { 0 }, jagt);
@@ -297,7 +303,7 @@ impl Spiel {
         }
         let unten = l.y > self.w.hoehe * self.w.t;
         let laden = self.k.bauten[self.w.dinge[i].bau].schiesst.filter(|_| fern <= 20 * self.w.t && self.w.dinge[i].panzer.is_none());
-        let (x, y, blick) = (l.mitte(), l.y + l.h / 2, l.blick);
+        let (x, y, blick) = (l.mitte(), l.y + l.h / 2, kriechen::blick(&l, self.w.dinge[i].haftet));
         let d = &mut self.w.dinge[i];
         (d.x, d.y, d.w, d.h) = (l.x, l.y, l.w, l.h);
         d.leib = Some(l);

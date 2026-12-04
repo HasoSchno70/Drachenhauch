@@ -1453,6 +1453,112 @@ CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 TRUE 1
 22.0 0.0 299.5 5
 
+=== ein gegner kriecht ringsum
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+enemy kaefer
+  size 10 10
+  speed 60
+  crawl
+level a
+  k = kaefer
+  map
+    ########
+    #......#
+    #..k..@#
+    ########
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_LEVEL_START(h, "a")
+DIM k AS INTEGER = HOP_THINGS(h, "kaefer")[0]
+DIM i AS INTEGER
+DIM alt AS INTEGER = -1
+FOR i = 1 TO 300
+    HOP_STEP(h, 1 / 60)
+    DIM w AS INTEGER = HOP_THING_GET(h, k, "angle")
+    IF w <> alt THEN PRINT w; " "; HOP_THING_STATE$(h, k); " "; HOP_THING_FACING(h, k)
+    alt = w
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+0 run -1
+90 run -1
+180 run -1
+270 run -1
+0 run -1
+90 run -1
+180 run -1
+
+=== die zeichenhilfe dreht, was an decke und wand haengt
+' Das Bild ist unten gruen und oben rot; gruen liegt an der Flaeche.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_LEVEL_START(h, "a")
+SCREEN(160, 96, "hop")
+DIM z AS RENDERTARGET = RENDERTARGET_NEW(12, 12, TRUE)
+RENDERTARGET_BEGIN(z)
+BOX(0, 0, 11, 5, RGB(255, 0, 0))
+BOX(0, 6, 11, 11, RGB(0, 255, 0))
+RENDERTARGET_END()
+DIM v AS HopView = NEW HopView(h, 160, 96)
+v.SetImage("kaefer", RENDERTARGET_IMAGE(z))
+WHILE NOT QUITREQUESTED()
+    HOP_STEP(h, DELTA())
+    v.Draw()
+    FLIP()
+WEND
+PRINT "gezeichnet"
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei wald.hop
+enemy kaefer
+  size 12 12
+  speed 0
+  crawl
+level a
+  k = kaefer
+  map
+    ##########
+    #...k....#
+    #........#
+    #k......k#
+    #...k..@.#
+    ##########
+--- umgebung
+DHRT_FRAMES=20
+--- erwartet
+gezeichnet
+--- bild
+groesse 160 96
+72 18 #00FF00 +-6
+72 25 #FF0000 +-6
+18 58 #00FF00 +-6
+25 58 #FF0000 +-6
+141 58 #00FF00 +-6
+134 58 #FF0000 +-6
+72 77 #00FF00 +-6
+72 70 #FF0000 +-6
+
 === die zeichenhilfe zeigt ein level
 ' rust/module/hop/view.dh aus pakete/hop, wie es ein Paket dort ablegt.
 IMPORT "hop"

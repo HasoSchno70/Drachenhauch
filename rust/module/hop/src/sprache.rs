@@ -60,6 +60,7 @@ pub struct Bau {
     pub geht: bool,
     pub kante: bool,
     pub fliegt: bool,
+    pub kriecht: bool,
     pub frei: bool,
     pub huepft: u32,
     pub jagt: i32,
@@ -123,7 +124,7 @@ const KOEPFE: [(&str, Sorte, &str); 9] = [
     ("item", Sorte::Gegenstand, "size, gives, heals, safe, boost, back"),
     ("mark", Sorte::Marke, "size, checkpoint, air, bounce, wind, opens, toggles, holds, leads"),
     ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge, blink, falls, back"),
-    ("enemy", Sorte::Gegner, "size, walk, edge, hop, chase, fly, move, loop, time, wait, wave, shoot, stomp, shell, damage, drops, back, free"),
+    ("enemy", Sorte::Gegner, "size, walk, edge, crawl, hop, chase, fly, move, loop, time, wait, wave, shoot, stomp, shell, damage, drops, back, free"),
     ("shot", Sorte::Schuss, "size, speed, gravity, damage, time, aim, friendly"),
     ("door", Sorte::Tuer, "size, key, open"),
     ("block", Sorte::Block, "size, head, hit, step, bridge, drops, back"),
@@ -533,6 +534,7 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
         (Gegner, "walk") => b.geht = true,
         (Gegner, "edge") => b.kante = true,
         (Gegner, "fly") => b.fliegt = true,
+        (Gegner, "crawl") => b.kriecht = true,
         (Gegner, "free") => b.frei = true,
         (Gegner, "hop") => { b.huepft = zeit(1, 10)?; bis = 2; }
         (Gegner, "chase") => { b.jagt = ganz(w, 1, n, 1, 100_000)? as i32; bis = 2; }

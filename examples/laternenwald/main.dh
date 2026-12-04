@@ -494,6 +494,16 @@ SUB gegner(d AS INTEGER, art AS STRING, x AS INTEGER, y AS INTEGER)
         TRIANGLE(x, y - 5, x - 8, y - 6 - f, x - 6, y, RGB(150, 140, 190))
         TRIANGLE(x, y - 5, x + 8, y - 6 - f, x + 6, y, RGB(150, 140, 190))
         BOX(x - 1, y - 8, x, y - 2, RGB(90, 80, 120))
+    CASE "spinne"
+        ' Haengt sie, zeigen die Augen trotzdem nach vorn.
+        DIM n AS INTEGER
+        FOR n = 0 TO 7
+            DIM r AS FLOAT = n * PI / 4 + 0.4 + SIN(uhr * 18 + n * 2) * 0.2
+            LINE(x, y - 5, x + INT(COS(r) * 8), y - 5 + INT(SIN(r) * 8), RGB(176, 160, 204))
+        NEXT
+        CIRCLE(x, y - 5, 4, RGB(132, 108, 168))
+        DIM vorn AS FLOAT = RAD(HOP_THING_GET(h, d, "angle") + IIF(b > 0, 0, 180))
+        CIRCLE(x + INT(COS(vorn) * 3), y - 5 + INT(SIN(vorn) * 3), 1, warm)
     CASE "distel"
         LINEW(x, y, x, y - 12, 2, RGB(84, 150, 112))
         LINE(x, y - 5, x - 6, y - 9, RGB(84, 150, 112))
@@ -511,7 +521,7 @@ SUB dinge()
         IF x < kx - 60 OR x > kx + BREITE + 60 THEN CONTINUE
         DIM art AS STRING = HOP_THING_KIND$(h, d)
         SELECT CASE art
-        CASE "schnecke", "igel", "frosch", "kroete", "falter", "distel"
+        CASE "schnecke", "igel", "frosch", "kroete", "falter", "distel", "spinne"
             gegner(d, art, x, y)
         CASE "funke"
             CIRCLE_GRADIENT(x, y - 3, 12, RGBA(255, 190, 90, 150), RGBA(255, 190, 90, 1))
