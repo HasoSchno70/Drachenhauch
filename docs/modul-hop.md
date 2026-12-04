@@ -101,7 +101,7 @@ CAMERA_RESET()
 `HOP_X` und `HOP_Y` nennen die **Mitte der Füße**. So passt ein Bild jeder
 Größe, ohne dass man das Trefferrechteck kennt.
 
-Ein vollständiges Spiel mit fünf Leveln, Gegnern, Parallaxe und Tönen ist
+Ein vollständiges Spiel mit sechs Leveln, Gegnern, Parallaxe und Tönen ist
 [`examples/laternenwald`](../examples/laternenwald/LIESMICH.md).
 
 ## Level malen
@@ -141,7 +141,7 @@ Millisekunden.
 | `tile 16` | Seite einer Kachel, gerade, 4 bis 256 | keine |
 | `hero` | die Figur | siehe unten |
 | `item name` | etwas zum Einsammeln | `size b h`, `gives zähler [menge]`, `heals n`, `safe ms`, `boost wert zahl [ms]`, `boost wert zahl hit`, `back ms` |
-| `mark name` | eine Stelle, die meldet, wenn die Figur sie betritt | `size b h`, `checkpoint`, `air`, `bounce px`, `wind x y`, `opens tür [ms]`, `toggles tür`, `holds tür [ms]`, `leads marke [up]` |
+| `mark name` | eine Stelle, die meldet, wenn die Figur sie betritt | `size b h`, `checkpoint`, `air`, `bounce px`, `launch x [y]`, `wind x y`, `opens tür [ms]`, `toggles tür`, `holds tür [ms]`, `leads marke [up]` |
 | `platform name` | eine Plattform | `size b h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `grip x`, `blink ms [ms] [ms]`, `falls ms`, `back ms` |
 | `enemy name` | ein Gegner | siehe unten |
 | `shot name` | ein Schuss | `size b h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
@@ -194,6 +194,7 @@ Alles hat eine Vorgabe; eine Figur ganz ohne Zeilen läuft und springt sofort.
 | `size b h` | 12 22 | Trefferrechteck |
 | `speed`, `run` | 150, 0 | laufen und rennen (0 = kann sie nicht) |
 | `accel`, `brake`, `air` | 1200, 1600, 0.7 | beschleunigen, bremsen, Anteil davon in der Luft: Je mehr, desto schneller lenkt sie im Sprung um |
+| `momentum` | 0 | so schnell wird sie bergab (0 = nicht schneller als sonst) |
 | `jump_height`, `jump_time` | 56, 340 | so hoch springt sie, nach so vielen ms ist sie oben |
 | `cut` | 3 | lässt man die Taste los, zieht die Schwerkraft im Steigen so viel stärker |
 | `fall`, `max_fall` | 1.4, 420 | so viel schneller fällt sie als sie steigt, höchstens |
@@ -205,6 +206,7 @@ Alles hat eine Vorgabe; eine Figur ganz ohne Zeilen läuft und springt sofort.
 | `ledge` | 0 | hält sich an Kanten fest und braucht so viele ms, sich hochzuziehen |
 | `dash`, `dash_time` | 0, 140 | Sprint in eine Richtung, einmal je Bodenkontakt |
 | `duck` | 0 | Höhe, wenn sie sich duckt |
+| `roll`, `spin` | 0, 0 | Höhe, wenn sie rollt, und so schnell saust sie aufgeladen los (0 = kann sie nicht) |
 | `grow` | 0 | so viele Pixel ist sie größer als sonst |
 | `climb`, `swim` | 80, 100 | klettern (0 = weder an Leitern noch an Seilen), schwimmen |
 | `breath` | 0 | so viele ms reicht die Luft unter Wasser (0 = ewig) |
@@ -369,7 +371,8 @@ door gitter
 Ein Block bricht, wenn die Figur von unten dagegenspringt (`head`), wenn ein
 Hieb, ein eigener Schuss oder ein Stampfen ihn trifft (`hit`) oder eine Weile, nachdem sie
 ihn betreten hat (`step`). Eine Marke mit `bounce 100` wirft die Figur 100
-Pixel hoch, eine mit `wind 0 -120` trägt sie nach oben.
+Pixel hoch, eine mit `launch` stößt sie an (siehe [Schwung und Rollen](#schwung-und-rollen)),
+eine mit `wind 0 -120` trägt sie nach oben.
 
 Eine Kiste (`crate`) schiebt die Figur vor sich her, auch mehrere auf einmal.
 Kisten fallen, fahren auf Plattformen mit, lassen sich stapeln und tragen, wer
@@ -454,6 +457,37 @@ item steigeisen
   boost grip 1 10000
 ```
 
+### Schwung und Rollen
+
+```text
+hero
+  momentum 330
+  roll 12
+  spin 340
+
+mark windhose
+  launch 330
+mark zweig
+  launch 150 -330
+```
+
+Mit `momentum` wird die Figur bergab schneller als sonst und bergauf langsamer. Was sie
+zu schnell ist, behält sie eine Weile, solange man in die Richtung hält. Endet eine
+Schräge, fliegt sie mit genug Tempo darüber hinaus: Das ist eine Schanze.
+
+Mit `roll` rollt sie sich ein, sobald man im Lauf Runter drückt. Rollend wird sie auf
+jeder Schräge schneller, trifft Gegner, die sich treten lassen, und bricht Blöcke mit
+`hit`. Ein Sprung rollt sie wieder aus, sonst rollt sie, bis sie fast steht.
+
+Mit `spin` lädt sie sich im Stehen auf: Runter halten, Springen tippen, bis zu dreimal,
+und loslassen. Ihr Zustand ist solange `spin`, danach `roll`.
+
+Eine Marke mit `launch` stößt die Figur beim Betreten an, mit einer zweiten Zahl auch
+nach oben oder unten. Wer schon schneller ist, bleibt es.
+
+Am besten steckt das alles in einem Gegenstand (`boost momentum 330`, `boost roll 12`):
+Ohne `momentum` und `roll` spielt sich ein Level wie immer.
+
 ## Aus Tiled oder aus einem Feld
 
 `HOP_LEVEL_LOAD` liest eine Karte aus Tiled (JSON, Kacheln als CSV). Die
@@ -483,9 +517,10 @@ Was geschah, holt `HOP_NEXT$` ab, eines nach dem anderen, bis `""` kommt:
 |---|---|
 | `jump`, `land`, `dash`, `grab`, `splash` | gesprungen, gelandet, Sprint, an einer Kante oder einem Seil, ins Wasser |
 | `item` | etwas eingesammelt (`gives` hat schon gezählt) |
+| `roll`, `charge` | losgerollt, sich ein Stück aufgeladen |
 | `pound`, `warp` | beim Stampfen aufgekommen, durch ein Tor gegangen |
 | `enter`, `checkpoint` | eine Marke betreten; beim ersten Mal auch gespeichert |
-| `spring`, `switch`, `door`, `locked` | Feder, Schalter, eine Tür ging auf oder zu, der Schlüssel fehlt |
+| `spring`, `switch`, `door`, `locked` | Feder oder `launch`, Schalter, eine Tür ging auf oder zu, der Schlüssel fehlt |
 | `stomp`, `kick`, `hit`, `kill` | auf einen Gegner gesprungen, seinen Panzer weggetreten, ihn getroffen, er ist besiegt |
 | `break`, `burst` | ein Block brach oder eine Kiste wurde zerdrückt, ein Schuss schlug ein |
 | `shoot` | die Figur schoss |
@@ -689,7 +724,7 @@ einem Level mit `scroll` bleibt es ein Bild.
 | `HOP_Y(hop, player = 0)` | Höhe der Füße zum Zeichnen |
 | `HOP_VX(hop, player = 0)` | Geschwindigkeit nach rechts |
 | `HOP_VY(hop, player = 0)` | Geschwindigkeit nach unten |
-| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `slip`, `jump`, `fall`, `glide`, `pound`, `duck`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` oder `dead` |
+| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `slip`, `jump`, `fall`, `glide`, `pound`, `duck`, `roll`, `spin`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` oder `dead` |
 | `HOP_FACING(hop, player = 0)` | 1 = schaut nach rechts, -1 = nach links |
 | `HOP_ON_GROUND(hop, player = 0)` | steht sie? |
 | `HOP_PUSH(hop, vx, vy, player = 0)` | stößt sie; die Steuerung setzt kurz aus |

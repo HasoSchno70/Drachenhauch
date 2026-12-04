@@ -47,6 +47,8 @@ mod luftproben;
 mod panzerproben;
 #[cfg(test)]
 mod proben;
+#[cfg(test)]
+mod rollproben;
 mod seil;
 mod spiel;
 mod sprache;

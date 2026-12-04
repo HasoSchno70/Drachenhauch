@@ -376,6 +376,7 @@ impl Spiel {
         self.platten();
         for p in 0..self.f.len() {
             let mut m = vec![];
+            self.ueberrollen(p);
             match self.f[p].seil {
                 Some(s) => self.schwingen(p, s, &mut m),
                 None => self.f[p].schritt(&self.w, &mut m),
@@ -608,6 +609,13 @@ impl Spiel {
                         if will && self.durchs_tor(p, i, ziel) { return; }
                     }
                     let bau = &self.k.bauten[self.w.dinge[i].bau];
+                    if bau.wurf != (0.0, 0.0) {
+                        if neu {
+                            self.f[p].schleudern(bau.wurf);
+                            self.melden_von("spring", i, wer);
+                        }
+                        continue;
+                    }
                     if bau.feder > 0.0 {
                         if trifft && self.f[p].vy >= 0.0 {
                             self.f[p].federn(bau.feder);

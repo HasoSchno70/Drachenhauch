@@ -489,6 +489,15 @@ impl Spiel {
         n
     }
 
+    /// Bloecke, die ein Hieb bricht, halten niemanden auf, der rollt.
+    pub fn ueberrollen(&mut self, p: usize) {
+        let f = &self.f[p];
+        if !f.rollt || f.tot() { return; }
+        let weit = (f.vx.abs() * DT).ceil() as i32 + 1;
+        let r = (if f.vx > 0.0 { f.x + f.w } else { f.x - weit }, f.y, weit, f.h);
+        self.hauen(r);
+    }
+
     /// Die Figur stiess von unten an: der Block, der am meisten ueber ihr liegt.
     pub fn kopfstoss(&mut self, p: usize) {
         let f = &self.f[p];
@@ -586,6 +595,10 @@ impl Spiel {
             if let Some(l) = &mut self.w.dinge[i].leib { l.sicher = 0.0; }
             self.treffen(i, tritt, 0, None);
             if let Some(l) = &mut self.w.dinge[i].leib { l.stossen(0.0, 0.0); }
+        } else if f.rollt && tritt > 0 {
+            // Wen man nicht treten kann, den ueberrollt man auch nicht.
+            let weg = f.vx.signum() as i32;
+            self.treffen(i, 1, weg, Some("hit"));
         } else if schaden == 0 {
             if neu { self.melden_von("enter", i, wer); }
         } else if !sicher {

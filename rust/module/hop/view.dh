@@ -389,7 +389,18 @@ CLASS HopView
         END IF
         ' Safe after a hit: it blinks.
         IF HOP_HEALTH(world, p) = 0 OR (state = "hurt" AND INT(GET_TIME() * 12) MOD 2 = 0) THEN RETURN
-        IF MAP_HAS(images, name) OR MAP_HAS(images, "hero") THEN
+        IF state = "roll" OR state = "spin" THEN
+            ' Rolled up she is a ball that turns, with her picture on it.
+            DIM turn AS FLOAT = IIF(state = "spin", GET_TIME() * 1400 * HOP_FACING(world, p), HOP_X(world, p) * 115 / tall)
+            IF MAP_HAS(images, name) OR MAP_HAS(images, "hero") THEN
+                DIM image AS INTEGER = images[IIF(MAP_HAS(images, name), name, "hero")]
+                DIM part AS INTEGER = IMAGE_WIDTH(image) \ frames[IIF(MAP_HAS(images, name), name, "hero")]
+                DRAWIMAGE(image, x - tall \ 2, y - tall, tall, tall, angle_deg: turn, sx: 0, sy: 0, sw: part, sh: IMAGE_HEIGHT(image))
+            ELSE
+                CIRCLE(x, y - tall \ 2, tall \ 2, colors[name])
+                LINE(x, y - tall \ 2, x + INT(COS(RAD(turn)) * tall / 2), y - tall \ 2 + INT(SIN(RAD(turn)) * tall / 2), RGB(30, 26, 40))
+            END IF
+        ELSEIF MAP_HAS(images, name) OR MAP_HAS(images, "hero") THEN
             DrawPicture(IIF(MAP_HAS(images, name), name, "hero"), x, y, HOP_FACING(world, p), state <> "idle" AND state <> "duck" AND state <> "hang" AND state <> "slip")
         ELSE
             BOX(x - w \ 2, y - tall, x - w \ 2 + w - 1, y - 1, colors[name])

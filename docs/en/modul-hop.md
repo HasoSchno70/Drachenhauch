@@ -102,7 +102,7 @@ CAMERA_RESET()
 `HOP_X` and `HOP_Y` name the **middle of the feet**. That way an image of any
 size fits without knowing the hit box.
 
-A complete game with five levels, enemies, parallax and sound is
+A complete game with six levels, enemies, parallax and sound is
 [`examples/laternenwald`](../../examples/laternenwald/LIESMICH.md).
 
 ## Painting levels
@@ -141,7 +141,7 @@ are pixels, speeds pixels per second, times milliseconds.
 | `tile 16` | side of a tile, even, 4 to 256 | none |
 | `hero` | the hero | see below |
 | `item name` | something to collect | `size w h`, `gives count [amount]`, `heals n`, `safe ms`, `boost value number [ms]`, `boost value number hit`, `back ms` |
-| `mark name` | a spot that reports when the hero enters it | `size w h`, `checkpoint`, `air`, `bounce px`, `wind x y`, `opens door [ms]`, `toggles door`, `holds door [ms]`, `leads mark [up]` |
+| `mark name` | a spot that reports when the hero enters it | `size w h`, `checkpoint`, `air`, `bounce px`, `launch x [y]`, `wind x y`, `opens door [ms]`, `toggles door`, `holds door [ms]`, `leads mark [up]` |
 | `platform name` | a platform | `size w h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `grip x`, `blink ms [ms] [ms]`, `falls ms`, `back ms` |
 | `enemy name` | an enemy | see below |
 | `shot name` | a shot | `size w h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
@@ -194,6 +194,7 @@ Everything has a default; a hero without any lines runs and jumps at once.
 | `size w h` | 12 22 | hit box |
 | `speed`, `run` | 150, 0 | walking and running (0 = cannot) |
 | `accel`, `brake`, `air` | 1200, 1600, 0.7 | speeding up, braking, the share of both in the air: the more, the faster the hero turns in a jump |
+| `momentum` | 0 | how fast the hero gets downhill (0 = no faster than usual) |
 | `jump_height`, `jump_time` | 56, 340 | how high the hero jumps, and after how many ms the top is reached |
 | `cut` | 3 | when the key is let go, gravity pulls that much harder while rising |
 | `fall`, `max_fall` | 1.4, 420 | how much faster the hero falls than rises, at most |
@@ -205,6 +206,7 @@ Everything has a default; a hero without any lines runs and jumps at once.
 | `ledge` | 0 | holds on to ledges and takes this many ms to pull up |
 | `dash`, `dash_time` | 0, 140 | a dash in one direction, once per touch of the ground |
 | `duck` | 0 | height when ducking |
+| `roll`, `spin` | 0, 0 | height when rolling, and how fast the hero dashes off when charged up (0 = cannot) |
 | `grow` | 0 | this many pixels taller than usual |
 | `climb`, `swim` | 80, 100 | climbing (0 = neither ladders nor ropes), swimming |
 | `breath` | 0 | for so many ms the air lasts under water (0 = for ever) |
@@ -367,7 +369,8 @@ door gitter
 A block breaks when the hero jumps against it from below (`head`), when a blow,
 a shot of its own or a pound hits it (`hit`), or some time after the hero stepped on
 it (`step`). A mark with `bounce 100` throws the hero 100 pixels up, one with
-`wind 0 -120` carries it upwards.
+`launch` pushes them on (see [Momentum and rolling](#momentum-and-rolling)), one with
+`wind 0 -120` carries them upwards.
 
 A crate (`crate`) is pushed along by the hero, several at once too. Crates
 fall, ride on platforms, can be stacked and carry whoever stands on them. They
@@ -450,6 +453,37 @@ item steigeisen
   boost grip 1 10000
 ```
 
+### Momentum and rolling
+
+```text
+hero
+  momentum 330
+  roll 12
+  spin 340
+
+mark windhose
+  launch 330
+mark zweig
+  launch 150 -330
+```
+
+With `momentum` the hero gets faster than usual downhill and slower uphill. Extra speed
+lasts for a while as long as that direction is held. Where a slope ends, a fast hero flies
+on past it: that makes a ramp.
+
+With `roll` the hero rolls up as soon as down is pressed while running. Rolling, they speed
+up on every slope, hit enemies that can be stomped, and break blocks with `hit`. A jump
+ends it, otherwise they roll until they have almost stopped.
+
+With `spin` they charge up while standing: hold down, tap jump up to three times, and let
+go. Until then their state is `spin`, afterwards `roll`.
+
+A mark with `launch` pushes the hero on when they enter it, with a second number also up or
+down. Whoever is faster already stays so.
+
+All of this is best put into an item (`boost momentum 330`, `boost roll 12`): without
+`momentum` and `roll` a level plays as always.
+
 ## From Tiled or from an array
 
 `HOP_LEVEL_LOAD` reads a map from Tiled (JSON, tiles as CSV). The kind of tile
@@ -479,9 +513,10 @@ press itself.
 |---|---|
 | `jump`, `land`, `dash`, `grab`, `splash` | jumped, landed, dashed, at a ledge or a rope, into the water |
 | `item` | something was collected (`gives` has already counted) |
+| `roll`, `charge` | started to roll, charged up a bit |
 | `pound`, `warp` | came down pounding, went through a gate |
 | `enter`, `checkpoint` | a mark was entered; the first time it is also saved |
-| `spring`, `switch`, `door`, `locked` | spring, switch, a door opened or closed, the key is missing |
+| `spring`, `switch`, `door`, `locked` | spring or `launch`, switch, a door opened or closed, the key is missing |
 | `stomp`, `kick`, `hit`, `kill` | jumped on an enemy, kicked its shell away, hit it, it is defeated |
 | `break`, `burst` | a block broke or a crate was crushed, a shot struck something |
 | `shoot` | the hero shot |
@@ -685,7 +720,7 @@ END IF
 | `HOP_Y(hop, player = 0)` | height of the feet for drawing |
 | `HOP_VX(hop, player = 0)` | speed to the right |
 | `HOP_VY(hop, player = 0)` | speed downwards |
-| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `slip`, `jump`, `fall`, `glide`, `pound`, `duck`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` or `dead` |
+| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `slip`, `jump`, `fall`, `glide`, `pound`, `duck`, `roll`, `spin`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` or `dead` |
 | `HOP_FACING(hop, player = 0)` | 1 = looks to the right, -1 = to the left |
 | `HOP_ON_GROUND(hop, player = 0)` | does the hero stand on something? |
 | `HOP_PUSH(hop, vx, vy, player = 0)` | pushes the hero; the controls pause for a moment |

@@ -49,6 +49,8 @@ pub struct Bau {
     pub werte: Vec<(String, W)>,
     // mark
     pub feder: f64,
+    /// Damit schleudert sie die Figur (Pixel je Sekunde).
+    pub wurf: (f64, f64),
     pub wind: (f64, f64),
     /// Hier holt die Figur Luft.
     pub luft: bool,
@@ -124,7 +126,7 @@ struct Verweis { von: usize, wie: Zeigt, name: String, zeile: usize }
 /// Die Koepfe der Dinge und was darunter stehen darf.
 const KOEPFE: [(&str, Sorte, &str); 9] = [
     ("item", Sorte::Gegenstand, "size, gives, heals, safe, boost, back"),
-    ("mark", Sorte::Marke, "size, checkpoint, air, bounce, wind, opens, toggles, holds, leads"),
+    ("mark", Sorte::Marke, "size, checkpoint, air, bounce, launch, wind, opens, toggles, holds, leads"),
     ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge, grip, blink, falls, back"),
     ("enemy", Sorte::Gegner, "size, walk, edge, crawl, hop, chase, fly, move, loop, time, wait, wave, shoot, stomp, shell, damage, drops, back, free"),
     ("shot", Sorte::Schuss, "size, speed, gravity, damage, time, aim, friendly"),
@@ -505,6 +507,10 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
         (Marke, "air") => b.luft = true,
         (Marke, "checkpoint") => b.speicher = true,
         (Marke, "bounce") => { b.feder = ganz(w, 1, n, 1, 5000)? as f64; bis = 2; }
+        (Marke, "launch") => {
+            b.wurf = (ganz(w, 1, n, -3000, 3000)? as f64, if w.len() > 2 { ganz(w, 2, n, -3000, 3000)? as f64 } else { 0.0 });
+            bis = 3;
+        }
         (Marke, "wind") => { b.wind = (ganz(w, 1, n, -5000, 5000)? as f64, ganz(w, 2, n, -5000, 5000)? as f64); bis = 3; }
         (Marke, "opens" | "toggles" | "holds") => {
             name()?;

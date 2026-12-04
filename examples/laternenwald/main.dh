@@ -1,7 +1,7 @@
 ' Laternenwald -- ein kleines Jump-and-Run mit dem eigenen Modul hop
 ' (rust/module/hop). Eine Laternenwaerterin zuendet im Nachtwald die
 ' Laternen an, sammelt Lichter und weicht aus, was im Dunkeln lebt. Figur,
-' Gegner und die fuenf Level stehen in wald.hop; das Modul bewegt alles und
+' Gegner und die sechs Level stehen in wald.hop; das Modul bewegt alles und
 ' meldet, was geschieht. Dieses Programm liest die Tasten und zeichnet. Der
 ' schnellste Lauf durch ein Level bleibt in laternenwald.save und laeuft beim
 ' naechsten Mal als Geist mit.
@@ -93,6 +93,8 @@ SUB klangLaden()
         klangNeu("dead", "square", 130, 420, 0.2, -10)
         klangNeu("goal", "triangle", 523, 900, 0.4, 12)
         klangNeu("spring", "sine", 220, 260, 0.5, 14)
+        klangNeu("roll", "triangle", 150, 200, 0.3, 10)
+        klangNeu("charge", "square", 200, 110, 0.15, 8)
         klangNeu("stomp", "triangle", 180, 120, 0.4, -8)
         klangNeu("shoot", "square", 620, 90, 0.15, -12)
         klangNeu("kick", "triangle", 240, 110, 0.4, 9)
@@ -160,6 +162,9 @@ SUB vonVorn()
         HOP_SET(h, "air_jumps", 0, p)
         HOP_SET(h, "glide", 0, p)
         HOP_SET(h, "breath", 5000, p)
+        HOP_SET(h, "momentum", 0, p)
+        HOP_SET(h, "roll", 0, p)
+        HOP_SET(h, "spin", 0, p)
     NEXT
 END SUB
 
@@ -199,6 +204,8 @@ SUB ereignisse()
         SELECT CASE e
         CASE "jump"
             spruehen(x, y, 4, RGB(120, 140, 130), 40)
+        CASE "roll", "charge"
+            spruehen(x, y, 8, RGB(150, 150, 140), 90)
         CASE "land"
             spruehen(x, y, 6, RGB(120, 140, 130), 60)
         CASE "pound"
@@ -611,6 +618,20 @@ SUB dinge()
             LINEW(x + 3, y - 18, x + 1, y - 1, 2, holz)
             BOX(x - 5, y - 8, x - 2, y - 7, holz)
             BOX(x + 2, y - 8, x + 5, y - 7, holz)
+        CASE "umhang"
+            CIRCLE_GRADIENT(x, y - 6, 15, RGBA(255, 150, 150, 110), RGBA(255, 150, 150, 1))
+            TRIANGLE(x - 7, y - 1, x, y - 13, x + 7, y - 1, RGB(214, 92, 96))
+            BOX(x - 2, y - 11, x + 1, y - 9, warm)
+        CASE "windhose"
+            ' Ein Wirbel, dessen Striche dahin ziehen, wohin er schubst.
+            FOR s = 0 TO 4
+                DIM zieht AS INTEGER = INT(streu(s + 60) * 24 + uhr * 70) MOD 24
+                LINE(x - 12 + zieht, y - 2 - s * 4, x - 5 + zieht, y - 2 - s * 4, RGBA(210, 232, 255, 200))
+            NEXT
+        CASE "zweig"
+            LINEW(x - 8, y - 2, x + 7, y - 9, 2, RGB(140, 108, 82))
+            LINE(x + 7, y - 9, x + 7, y - 1, RGB(120, 170, 120))
+            CIRCLE(x - 4, y - 5, 2, gras)
         CASE "muschel"
             CIRCLE_GRADIENT(x, y - 5, 14, RGBA(255, 190, 220, 110), RGBA(255, 190, 220, 1))
             ELLIPSE(x - 6, y - 9, x + 6, y - 1, RGB(246, 190, 206))
@@ -726,8 +747,21 @@ SUB figur(p AS INTEGER)
     END IF
     ' nach einem Treffer blinkt sie
     IF z = "hurt" AND INT(uhr * 20) MOD 2 = 0 THEN EXIT SUB
-    DIM bein AS FLOAT = IIF(z = "run" OR z = "push", SIN(uhr * IIF(z = "push", 9, 18)) * 4, IIF(z = "jump" OR z = "fall" OR z = "slip", 3, 1.5))
     DIM mantel AS INTEGER = IIF(p = 0, RGB(178, 74, 78), RGB(66, 128, 140))
+    IF z = "roll" OR z = "spin" THEN
+        ' Eingerollt: nur noch Mantel, der sich dreht, und das Licht darin.
+        DIM dreh AS FLOAT = IIF(z = "spin", uhr * 26 * b, x / 5)
+        CIRCLE_GRADIENT(x, y - 5, 30, RGBA(255, 200, 110, 90), RGBA(255, 200, 110, 1))
+        DIM spur AS INTEGER
+        FOR spur = 3 TO 1 STEP -1
+            CIRCLE(x - b * spur * 6, y - 6, 6 - spur, RGBA(255, 190, 120, 130 - spur * 34))
+        NEXT
+        CIRCLE(x, y - 6, 6, mantel)
+        LINEW(x, y - 6, x + INT(COS(dreh) * 5), y - 6 + INT(SIN(dreh) * 5), 2, RGB(58, 52, 84))
+        CIRCLE(x - INT(COS(dreh) * 3), y - 6 - INT(SIN(dreh) * 3), 1, RGB(255, 240, 190))
+        EXIT SUB
+    END IF
+    DIM bein AS FLOAT = IIF(z = "run" OR z = "push", SIN(uhr * IIF(z = "push", 9, 18)) * 4, IIF(z = "jump" OR z = "fall" OR z = "slip", 3, 1.5))
     ' Schein der Handlaterne, Beine, Mantel, Kopf, Hut
     CIRCLE_GRADIENT(x + b * 9, y - 8, 34, RGBA(255, 200, 110, 90), RGBA(255, 200, 110, 1))
     LINEW(x - 1, y - 5, x - 1 + INT(bein), y - 1, 2, RGB(52, 44, 60))

@@ -477,3 +477,13 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
 * **Geister bremsen, wo die Figur rutscht:** Ein gespeicherter Lauf kennt nur 16 Zustände.
 * **Kisten bremst eigene Reibung,** viel weniger als die Figur: Ein Schubs soll über ein
   Eisfeld reichen, sonst taugt es nicht für Rätsel.
+
+**Stufe 20** (2026-12-04): Schwung, Rollen und Schubfelder.
+
+* **Alles ist ein Wert der Figur** und steht von sich aus auf 0. So bleibt jedes Level, wie es
+  war, und im Laternenwald steckt es in einem Gegenstand.
+* **Auf die Schanze kommt es auf das Tempo an:** Wer nur läuft, geht am Ende einer Schräge
+  über die Kante wie immer.
+* **Wen man nicht treten kann, den überrollt man auch nicht.** Das ist dieselbe Regel (`stomp 0`),
+  und man sieht es dem Gegner schon an.
+* **Geister ducken sich, wo die Figur rollt,** aus demselben Grund wie beim Rutschen.

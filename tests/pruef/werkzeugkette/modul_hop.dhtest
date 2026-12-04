@@ -856,7 +856,7 @@ IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
 CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 --- erwartet
 0
-HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, shoot, speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, grow, push, climb, swim, grip, breath, belt, health, safe
+HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, shoot, speed, run, accel, brake, air, momentum, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, roll, spin, grow, push, climb, swim, grip, breath, belt, health, safe
 HOP_NEW: kurz:2: speed muss 0 bis 5000 sein, nicht -4
 HOP_NEW: kurz:2: item kennt 'bridge' nicht -- es gibt size, gives, heals, safe, boost, back, name = ...
 HOP_NEW: kurz:2: 'licht' ist weder eine Kachelart noch ein Ding der Datei
@@ -865,7 +865,7 @@ HOP_NEW: kurz:3: das Zeichen '?' kennt das Level nicht
 HOP_LOAD: kann fehlt.hop nicht lese
 HOP_X: es laeuft kein Level -- erst HOP_LEVEL_START
 HOP_LEVEL_TITLE$: das Level b gibt es nicht
-HOP_GET: die Figur hat keinen Wert spped -- es gibt speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, grow, push, climb, swim, grip, breath, belt, health, safe
+HOP_GET: die Figur hat keinen Wert spped -- es gibt speed, run, accel, brake, air, momentum, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, roll, spin, grow, push, climb, swim, grip, breath, belt, health, safe
 HOP_COUNT: nichts zaehlt lciht (gives oder HOP_SET_COUNT)
 -> 
 HOP_THING_X: das Ding 1 gibt es nicht (das Level hat 1)
@@ -1907,6 +1907,68 @@ slip TRUE
 TRUE 0.12 e
 TRUE 0.5 #
 HOP_SET_TILE: grip muss 0 bis 1 sein, nicht 2
+
+=== schwung und rollen
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+item umhang
+  boost momentum 300
+  boost roll 12
+  boost spin 300
+enemy g
+  size 10 10
+mark w
+  launch 250
+level a
+  u = umhang
+  g = g
+  w = w
+  map
+    @.u.....g.....w.............
+    ############################
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+DIM e AS STRING
+HOP_LEVEL_START(h, "a")
+
+SUB lauf(n AS INTEGER, x AS FLOAT, y AS FLOAT, springen AS BOOLEAN = FALSE)
+    DIM i AS INTEGER
+    FOR i = 1 TO n
+        HOP_SET_INPUT(h, x, y, springen)
+        HOP_STEP(h, 1 / 60)
+    NEXT
+    e = HOP_NEXT$(h)
+    WHILE e <> ""
+        PRINT e; " ";
+        e = HOP_NEXT$(h)
+    WEND
+    PRINT HOP_STATE$(h); " "; HOP_GET(h, "height")
+END SUB
+
+lauf(25, 1, 0)
+lauf(10, 0, 0)
+lauf(2, 0, 1)
+lauf(2, 0, 1, TRUE)
+lauf(50, 0, 0)
+lauf(60, 1, 0)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+item run 22.0
+idle 22.0
+idle 22.0
+charge spin 12.0
+roll hit kill roll 12.0
+spring roll 12.0
 
 === der editor haelt die datei spielbar
 ' Was hop nicht lesen kann, macht er nicht mit. Zeilenenden bleiben, und was

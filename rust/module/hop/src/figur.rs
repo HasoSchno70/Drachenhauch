@@ -32,6 +32,7 @@ werte! {
     accel = 1200.0, 1.0, 1e6;
     brake = 1600.0, 1.0, 1e6;
     air = 0.7, 0.0, 10.0;
+    momentum = 0.0, 0.0, 5000.0;
     jump_height = 56.0, 1.0, 5000.0;
     jump_time = 340.0, 20.0, 10000.0;
     fall = 1.4, 0.1, 10.0;
@@ -48,6 +49,8 @@ werte! {
     dash = 0.0, 0.0, 5000.0;
     dash_time = 140.0, 10.0, 5000.0;
     duck = 0.0, 0.0, 500.0;
+    roll = 0.0, 0.0, 500.0;
+    spin = 0.0, 0.0, 5000.0;
     grow = 0.0, 0.0, 500.0;
     push = 50.0, 0.0, 120.0;
     climb = 80.0, 0.0, 5000.0;
@@ -70,7 +73,7 @@ pub struct Eingabe {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Zustand { Steht, Laeuft, Bremst, Springt, Faellt, Geduckt, Rutscht, Klettert, Schwimmt, Dash, Getroffen, Tot, Fliegt, Haengt, Schiebt, Schwingt, Gleitet, Stampft, Schlittert }
+pub enum Zustand { Steht, Laeuft, Bremst, Springt, Faellt, Geduckt, Rutscht, Klettert, Schwimmt, Dash, Getroffen, Tot, Fliegt, Haengt, Schiebt, Schwingt, Gleitet, Stampft, Schlittert, Rollt, Spannt }
 
 impl Zustand {
     pub fn name(self) -> &'static str {
@@ -94,6 +97,8 @@ impl Zustand {
             Zustand::Gleitet => "glide",
             Zustand::Stampft => "pound",
             Zustand::Schlittert => "slip",
+            Zustand::Rollt => "roll",
+            Zustand::Spannt => "spin",
         }
     }
 }
@@ -102,6 +107,10 @@ impl Zustand {
 const ECKE: i32 = 4;
 /// So lange faellt sie durch eine Flaeche zum Durchspringen (Sekunden).
 const DURCH: f64 = 0.12;
+/// So langsam hoert sie auf zu rollen, und so wenig bremst es sie, wenn sie
+/// rollt oder schneller ist, als sie laeuft (Pixel je Sekunde im Quadrat).
+const ROLL_ENDE: f64 = 25.0;
+const ROLL_REIBUNG: f64 = 90.0;
 
 #[derive(Clone, Debug)]
 pub struct Figur {
@@ -142,6 +151,9 @@ pub struct Figur {
     dash_richtung: (f64, f64),
     stampf_will: f64,
     stampft: bool,
+    /// Eingerollt, und wie weit sie sich dafuer schon aufgeladen hat (0 bis 1).
+    pub rollt: bool,
+    spannt: f64,
     klettert: bool,
     /// So lange fasst sie keine Leiter und keine Kante an.
     leiter_sperre: f64,
@@ -184,7 +196,7 @@ impl Figur {
             k, gross, x: 0, y: 0, w: gross.0, h: gross.1, rx: 0.0, ry: 0.0, vx: 0.0, vy: 0.0, blick: 1,
             boden: false, leben, zustand: Zustand::Faellt, ein: Eingabe::default(), trag: 0.0, puffer: 0.0,
             dash_will: 0.0, gnade: 0.0, luft: 0, springt: false, starr: 0.0, getroffen: 0.0, sicher: 0.0, laedt: 0.0,
-            durch: 0.0, dash_rest: 0.0, dash_frei: true, dash_richtung: (1.0, 0.0), stampf_will: 0.0, stampft: false, klettert: false,
+            durch: 0.0, dash_rest: 0.0, dash_frei: true, dash_richtung: (1.0, 0.0), stampf_will: 0.0, stampft: false, rollt: false, spannt: 0.0, klettert: false,
             leiter_sperre: 0.0, griff: None, seil: None, last: None, zieht: false, zug: 0.0, nass: false, atem: 0.0, tor_frei: true, luftzeit: 0.0, wind: (0.0, 0.0), kopf: false,
             alt: (0.0, 0.0), neu: (0.0, 0.0), schub: 0.0,
         }
@@ -239,6 +251,16 @@ impl Figur {
         (self.starr, self.springt, self.klettert, self.dash_rest) = (0.2, false, false, 0.0);
         self.leiter_sperre = 0.25;
         (self.boden, self.griff, self.seil, self.stampft) = (false, None, None, false);
+        (self.rollt, self.spannt) = (false, 0.0);
+    }
+
+    /// Ein Schubfeld oder eine schraege Feder. Wer schon schneller ist, bleibt es.
+    pub fn schleudern(&mut self, (vx, vy): (f64, f64)) {
+        let (dreht, schon) = (self.rollt, self.vx * vx.signum());
+        if vy != 0.0 { self.federn(1.0); }
+        if vx != 0.0 { self.vx = vx.signum() * vx.abs().max(schon); self.blick = vx.signum() as i32; }
+        if vy != 0.0 { self.vy = vy; }
+        (self.starr, self.trag, self.rollt) = (0.2, 0.0, dreht);
     }
 
     /// Eine Feder wirft sie so viele Pixel hoch; lenken kann sie dabei.
@@ -246,7 +268,7 @@ impl Figur {
         self.vy = -(2.0 * self.schwere() * hoehe).sqrt();
         (self.springt, self.klettert, self.boden, self.dash_rest, self.gnade) = (false, false, false, 0.0, 0.0);
         (self.luft, self.dash_frei, self.leiter_sperre, self.griff) = (self.k.air_jumps as i64, true, 0.25, None);
-        (self.seil, self.stampft) = (None, false);
+        (self.seil, self.stampft, self.rollt, self.spannt) = (None, false, false, 0.0);
     }
 
     /// Vom Kopf eines Gegners weg: wer die Taste haelt, springt voll.
@@ -395,6 +417,7 @@ impl Figur {
     fn springen(&mut self, m: Melder) {
         self.vy = -self.absprung();
         (self.springt, self.puffer, self.gnade, self.boden, self.klettert) = (true, 0.0, 0.0, false, false);
+        self.rollt = false;
         m.push("jump");
     }
 
@@ -474,12 +497,19 @@ impl Figur {
         // Runter gedrueckt, waehrend sie woanders war, gilt in der Luft nicht mehr.
         if self.boden || nass || self.klettert || self.griff.is_some() { self.stampf_will = 0.0; }
         if nass || self.klettert { self.stampft = false; }
+        if nass || self.klettert || self.griff.is_some() || self.dash_rest > 0.0 { (self.rollt, self.spannt) = (false, 0.0); }
         if self.dash(w, ex, ey, m) { self.zustand = Zustand::Dash; return; }
         if self.klettert { self.klettern(w, ex, ey, will, m); return; }
         if let Some(g) = self.griff { self.haengen(w, g, ex, ey, will); return; }
+        if !nass { self.rollen(w, ey, will, m); }
         self.ducken(w, ey);
         if nass { self.schwimmen(w, ex, ey, will, m); return; }
         if self.stampfen(w, m) { return; }
+        if self.spannt > 0.0 {
+            self.landen(m);
+            (self.vx, self.vy, self.rx, self.zustand) = (0.0, 0.0, 0.0, Zustand::Spannt);
+            return;
+        }
         self.laufen(w, ex, ey, will, war_boden, m);
     }
 
@@ -597,7 +627,7 @@ impl Figur {
 
     pub fn kann_seil(&self) -> bool {
         !self.tot() && self.k.climb > 0.0 && !self.boden && !self.klettert && self.griff.is_none() && self.seil.is_none() && self.last.is_none()
-            && self.leiter_sperre <= 0.0 && self.starr <= 0.0 && !self.nass && self.dash_rest <= 0.0 && !self.stampft && self.ein.y <= 0.5
+            && self.leiter_sperre <= 0.0 && self.starr <= 0.0 && !self.nass && self.dash_rest <= 0.0 && !self.stampft && !self.rollt && self.ein.y <= 0.5
     }
 
     pub fn seil_fassen(&mut self, s: (usize, f64)) {
@@ -670,7 +700,7 @@ impl Figur {
     fn stampfen(&mut self, w: &Welt, m: Melder) -> bool {
         if !self.stampft {
             if self.stampf_will <= 0.0 || self.k.pound <= 0.0 || self.boden || self.starr > 0.0 { return false; }
-            (self.stampft, self.stampf_will, self.springt, self.trag, self.puffer) = (true, 0.0, false, 0.0, 0.0);
+            (self.stampft, self.stampf_will, self.springt, self.trag, self.puffer, self.rollt) = (true, 0.0, false, 0.0, 0.0, false);
         }
         (self.vx, self.vy, self.zustand) = (0.0, self.k.pound, Zustand::Stampft);
         self.luftzeit += DT;
@@ -682,11 +712,37 @@ impl Figur {
         true
     }
 
+    /// Faengt an zu rollen oder sich aufzuladen, und hoert wieder auf.
+    fn rollen(&mut self, w: &Welt, ey: f64, will: bool, m: Melder) {
+        let k = &self.k;
+        if k.roll <= 0.0 || k.roll as i32 >= self.stehend() || self.last.is_some() {
+            (self.rollt, self.spannt) = (false, 0.0);
+            return;
+        }
+        if !self.boden { self.spannt = 0.0; return; }
+        let (runter, tempo) = (ey > 0.5, self.vx.abs());
+        if self.spannt > 0.0 && !runter {
+            // Losgelassen: ab die Post.
+            self.vx = self.blick as f64 * k.spin * (0.5 + 0.5 * self.spannt);
+            (self.rollt, self.spannt) = (true, 0.0);
+            m.push("roll");
+        } else if self.rollt {
+            self.rollt = tempo >= ROLL_ENDE;
+        } else if runter && tempo >= k.speed * 0.4 && self.spannt == 0.0 {
+            self.rollt = true;
+            m.push("roll");
+        } else if runter && will && k.spin > 0.0 && !(self.steg(w, 0) && self.frei(w, 0, 1)) {
+            (self.spannt, self.puffer) = ((self.spannt + 0.34).min(1.0), 0.0);
+            m.push("charge");
+        }
+    }
+
     fn ducken(&mut self, w: &Welt, ey: f64) {
-        let klein = self.k.duck as i32;
+        let kugel = self.rollt || self.spannt > 0.0;
+        let klein = if kugel { self.k.roll } else { self.k.duck } as i32;
         if klein <= 0 || klein >= self.stehend() || self.last.is_some() {
             if self.h != self.hoch() { self.hoehe_setzen(w, self.hoch()); }
-        } else if self.boden && ey > 0.5 {
+        } else if kugel || (self.boden && ey > 0.5) {
             if self.h != klein { self.hoehe_setzen(w, klein); }
         } else if self.h != self.stehend() {
             self.hoehe_setzen(w, self.stehend());
@@ -731,18 +787,28 @@ impl Figur {
 
         // waagerecht
         let tempo = if self.ein.rennen && k.run > 0.0 { k.run } else { k.speed } * if geduckt { 0.4 } else { 1.0 };
-        let ziel = ex * tempo;
-        let mut um = if ziel * self.vx >= 0.0 && ziel.abs() >= self.vx.abs() && ziel != 0.0 { k.accel } else { k.brake };
-        if !self.boden { um *= k.air } else {
-            um *= halt;
-            // Auf einer glatten Schraege zieht es sie bergab, bis etwas im Weg ist.
-            let zug = self.schwere() * unter.hang() * (1.0 - halt);
-            let hin = zug.signum();
-            let hoechstens = k.speed.max(k.run) * 1.5;
-            if zug != 0.0 && self.vx * hin < hoechstens && self.frei(w, hin as i32, 0) {
-                self.vx = hin * (self.vx * hin + zug.abs() * DT).min(hoechstens);
-            }
+        let hang = if self.boden { unter.hang() } else { 0.0 };
+        let schwung = self.rollt || k.momentum > 0.0;
+        // Auf einer glatten Schraege zieht es sie bergab, bis etwas im Weg ist,
+        // mit Schwung auf jeder.
+        let zug = self.schwere() * hang * if schwung { 1.0 } else { 1.0 - halt };
+        let hin = zug.signum();
+        let hoechstens = (k.speed.max(k.run) * 1.5).max(k.momentum);
+        if zug != 0.0 && self.vx * hin < hoechstens && self.frei(w, hin as i32, 0) {
+            self.vx = hin * (self.vx * hin + zug.abs() * DT).min(hoechstens);
         }
+        let mut ziel = ex * tempo;
+        if k.momentum > 0.0 && ex * hang < 0.0 { ziel *= 1.0 - hang.abs() * 0.5; }
+        let mut um = if ziel * self.vx >= 0.0 && ziel.abs() >= self.vx.abs() && ziel != 0.0 { k.accel } else { k.brake };
+        if !self.boden { um *= k.air }
+        if self.rollt {
+            // Lenken kann sie nur gegenan.
+            um = if ex * self.vx < 0.0 { um * 0.3 } else if self.boden { ROLL_REIBUNG } else { 0.0 };
+            ziel = 0.0;
+        } else if schwung && ex * self.vx > 0.0 && self.vx.abs() > ziel.abs() {
+            um = if self.boden { ROLL_REIBUNG } else { 0.0 };
+        }
+        if self.boden { um *= halt; }
         if self.starr > 0.0 { um *= 0.15; }
         let bremst = self.boden && ex * self.vx < 0.0 && self.vx.abs() > k.speed * 0.3;
         self.vx = naeher(self.vx, ziel, um * DT);
@@ -782,7 +848,13 @@ impl Figur {
             if rutscht || gleitet { weg_y = weg_y.min(self.vy * DT); }
         }
 
-        if self.weg_x(w, (self.vx + mit + self.wind.0) * DT, self.boden) { (self.vx, self.trag) = (0.0, 0.0); }
+        // Schneller, als sie laeuft, fliegt sie ueber das Ende einer Schraege hinaus.
+        let schanze = schwung && hang * self.vx < 0.0 && self.vx.abs() > k.speed.max(k.run) * 1.1 && !matches!(unter, Art::StegAuf | Art::StegAb);
+        if self.weg_x(w, (self.vx + mit + self.wind.0) * DT, self.boden && !schanze) { (self.vx, self.trag) = (0.0, 0.0); }
+        if schanze && self.boden && !self.steht(w) {
+            (self.boden, self.gnade) = (false, 0.0);
+            self.vy = -self.vx.abs() * if hang.abs() == 0.5 { 1.0 } else { 0.5 };
+        }
         let oben = self.y;
         if weg_y != 0.0 && self.weg_y(w, weg_y) {
             if self.vy >= 0.0 {
@@ -794,6 +866,7 @@ impl Figur {
         self.luftzeit = if self.boden { 0.0 } else { self.luftzeit + DT };
 
         self.zustand = if self.getroffen > 0.0 { Zustand::Getroffen }
+            else if self.rollt { Zustand::Rollt }
             else if !self.boden {
                 if rutscht { Zustand::Rutscht } else if gleitet { Zustand::Gleitet } else if self.vy < 0.0 { Zustand::Springt }
                 // ein Schritt ohne Boden ist noch kein Fall
