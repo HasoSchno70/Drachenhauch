@@ -21,6 +21,7 @@ mod figur;
 mod kamera;
 #[cfg(test)]
 mod kampf;
+mod last;
 mod leben;
 #[cfg(test)]
 mod proben;
@@ -35,6 +36,8 @@ mod tiled;
 mod welt;
 #[cfg(test)]
 mod seile;
+#[cfg(test)]
+mod traegt;
 #[cfg(test)]
 mod wettlauf;
 #[cfg(test)]
@@ -402,7 +405,7 @@ fn things(r: &mut Ruf) -> Result<(), Fehler> {
     let name = text_oder(r, 1, "")?;
     let s = lauf(r)?;
     let nur = bau(r, s, &name)?;
-    ganze(r, s.w.dinge.iter().enumerate().filter(|(_, d)| d.da && nur.is_none_or(|n| n == d.bau)).map(|(i, _)| i as i64).collect())
+    ganze(r, s.w.dinge.iter().enumerate().filter(|(_, d)| (d.da || d.getragen) && nur.is_none_or(|n| n == d.bau)).map(|(i, _)| i as i64).collect())
 }
 
 fn thing_kind(r: &mut Ruf) -> Result<(), Fehler> {
@@ -418,6 +421,7 @@ fn thing_state(r: &mut Ruf) -> Result<(), Fehler> {
     let s = lauf(r)?;
     let d = &s.w.dinge[ding(r, s)?];
     r.gib_text(match (&d.leib, d.sorte) {
+        _ if d.getragen => "carried",
         _ if !d.da => "gone",
         (Some(l), _) => l.zustand.name(),
         (_, Sorte::Tuer) => if d.offen { "open" } else { "closed" },
@@ -558,6 +562,29 @@ fn attack(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn lift(r: &mut Ruf) -> Result<(), Fehler> {
+    let (s, p) = figur(r, 1)?;
+    r.gib_ganz(s.heben(p).map_or(-1, |i| i as i64));
+    Ok(())
+}
+
+fn throw(r: &mut Ruf) -> Result<(), Fehler> {
+    let oder = |i: usize, sonst: f64| if r.anzahl() > i { r.zahl(i) } else { Ok(sonst) };
+    let v = (oder(1, 200.0)?, oder(2, -140.0)?);
+    for (name, x, von) in [("vx", v.0, 0.0), ("vy", v.1, -1000.0)] {
+        if !(von..=1000.0).contains(&x) { return Err(r.fehler(&format!("{} muss {} bis {} sein, nicht {}", name, von, 1000, x))); }
+    }
+    let (s, p) = figur(r, 3)?;
+    r.gib_bool(s.werfen(p, v.0, v.1));
+    Ok(())
+}
+
+fn carried(r: &mut Ruf) -> Result<(), Fehler> {
+    let (s, p) = figur(r, 1)?;
+    r.gib_ganz(s.f[p].last.map_or(-1, |l| l.0 as i64));
+    Ok(())
+}
+
 fn save(r: &mut Ruf) -> Result<(), Fehler> { r.gib_text(&lauf(r)?.sichern()); Ok(()) }
 fn restore(r: &mut Ruf) -> Result<(), Fehler> { let t = r.text(1)?; let s = spiel(r)?; f(r, s.laden(t)) }
 
@@ -667,6 +694,9 @@ modul!("hop",
         befehl!("HOP_THING_HURT", "HOP_THING_HURT(hop: HOP, thing: INTEGER, amount: INTEGER = 1) AS BOOLEAN", thing_hurt),
         befehl!("HOP_THING_SET_INPUT", "HOP_THING_SET_INPUT(hop: HOP, thing: INTEGER, x: FLOAT, y: FLOAT, jump: BOOLEAN = FALSE, run: BOOLEAN = FALSE, dash: BOOLEAN = FALSE)", thing_set_input),
         befehl!("HOP_ATTACK", "HOP_ATTACK(hop: HOP, reach: INTEGER, height: INTEGER = 0, amount: INTEGER = 1, player: INTEGER = 0) AS INTEGER", attack),
+        befehl!("HOP_LIFT", "HOP_LIFT(hop: HOP, player: INTEGER = 0) AS INTEGER", lift),
+        befehl!("HOP_THROW", "HOP_THROW(hop: HOP, vx: FLOAT = 200, vy: FLOAT = -140, player: INTEGER = 0) AS BOOLEAN", throw),
+        befehl!("HOP_CARRIED", "HOP_CARRIED(hop: HOP, player: INTEGER = 0) AS INTEGER", carried),
         befehl!("HOP_SAVE$", "HOP_SAVE$(hop: HOP) AS STRING", save),
         befehl!("HOP_RESTORE", "HOP_RESTORE(hop: HOP, state: STRING)", restore),
         befehl!("HOP_CAMERA_SET", "HOP_CAMERA_SET(hop: HOP, width: FLOAT, height: FLOAT, ahead: FLOAT = 40, zone: FLOAT = 16)", camera_set),
@@ -749,6 +779,11 @@ doku!(
         ("HOP_THING_HURT", "trifft einen Gegner; FALSE, solange er nach einem Treffer sicher ist", "hits an enemy; FALSE while it is safe after a hit"),
         ("HOP_THING_SET_INPUT", "lenkt einen Gegner mit free, wie HOP_SET_INPUT die Figur", "steers an enemy with free, like HOP_SET_INPUT the hero"),
         ("HOP_ATTACK", "ein Hieb nach vorn, reach Pixel weit; liefert, wie viele Gegner und Bloecke er traf", "a blow to the front, reach pixels far; returns how many enemies and blocks it hit"),
+        ("HOP_LIFT", "hebt die Kiste vor der Figur ueber den Kopf und liefert ihre Nummer, -1 = keine da oder kein Platz",
+                     "lifts the crate in front of the hero overhead and returns its number, -1 = none there or no room"),
+        ("HOP_THROW", "wirft die getragene Kiste nach vorn, mit vx 0 stellt sie sie ab; FALSE = kein Platz",
+                      "throws the carried crate to the front, with vx 0 it is put down; FALSE = no room"),
+        ("HOP_CARRIED", "die Nummer der Kiste, die die Figur traegt, -1 = keine", "the number of the crate the hero carries, -1 = none"),
         ("HOP_SAVE$", "was geschafft ist, als Text", "what has been achieved, as a text"),
         ("HOP_RESTORE", "liest einen Stand von HOP_SAVE$; die Figur steht am letzten Speicherpunkt", "reads a state from HOP_SAVE$; the hero stands at the last checkpoint"),
         ("HOP_CAMERA_SET", "stellt die Kamera ein: so viele Pixel der Welt sind zu sehen, so weit schaut sie voraus, so weit laeuft die Figur, ehe sie mitgeht",

@@ -77,7 +77,7 @@ pub fn ding_bauen(k: &Katalog, bau: usize, (x, y, w, h): (i32, i32, i32, i32)) -
     });
     let mitte = (x as f64 + w as f64 / 2.0, (y + h) as f64);
     Ding {
-        bau, sorte: b.sorte, x, y, w, h, x0: x, y0: y, alt: mitte, neu: mitte, da: true, an: false, drin: 0,
+        bau, sorte: b.sorte, x, y, w, h, x0: x, y0: y, alt: mitte, neu: mitte, da: true, getragen: false, an: false, drin: 0,
         steg: b.steg, fahrt: b.fahrt.clone(), offen: b.offen, soll: b.offen, leib, v: (0.0, 0.0), r: (0.0, 0.0),
         uhr: 0, lade: 0, frisch: false, weg: 0, werte: vec![],
     }
@@ -349,6 +349,7 @@ impl Spiel {
         }
         for f in &mut self.f { f.neu = lage_von(&self.w, f); }
         for i in 0..self.w.dinge.len() { if self.w.dinge[i].da { self.ding_lage(i); } }
+        self.lasten();
         if let Some(k) = &mut self.kamera { k.schritt(&sicht(&self.w, &self.f, &self.karte)); }
         if im_lauf {
             self.dauer = self.zeit;
@@ -358,8 +359,8 @@ impl Spiel {
     }
 
     fn stachelt(&self, p: usize) -> bool {
-        let f = &self.f[p];
-        self.w.beruehrt(Art::Stacheln, f.x + 2, f.y, (f.w - 4).max(1), f.h, self.w.t / 2)
+        let (x, y, w, h) = self.f[p].koerper();
+        self.w.beruehrt(Art::Stacheln, x + 2, y, (w - 4).max(1), h, self.w.t / 2)
     }
 
     fn platten(&mut self) {
@@ -485,8 +486,7 @@ impl Spiel {
     }
 
     fn beruehren(&mut self, p: usize) {
-        let f = &self.f[p];
-        let (x, y, b, h) = (f.x, f.y, f.w, f.h);
+        let (x, y, b, h) = self.f[p].koerper();
         let (bit, wer) = (1 << p, p as i64);
         let mut wind = (0.0, 0.0);
         for i in 0..self.w.dinge.len() {

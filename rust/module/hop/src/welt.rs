@@ -211,6 +211,8 @@ pub struct Ding {
     pub alt: (f64, f64),
     pub neu: (f64, f64),
     pub da: bool,
+    /// Eine Kiste, die jemand traegt; sie ist dann nicht `da`.
+    pub getragen: bool,
     /// Eine Marke: schon betreten. Ein Block: er broeckelt. Ein Gegner: im
     /// Sprung. Eine Kiste, die weg ist: sie kommt an ihren Platz zurueck.
     pub an: bool,

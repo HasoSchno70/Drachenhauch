@@ -63,6 +63,8 @@ pub struct Bau {
     // door
     pub schluessel: Option<(String, i64)>,
     pub offen: bool,
+    // crate
+    pub schwer: bool,
     // block
     pub kopf: bool,
     pub hieb: bool,
@@ -106,7 +108,7 @@ const KOEPFE: [(&str, Sorte, &str); 9] = [
     ("shot", Sorte::Schuss, "size, speed, gravity, damage, time, aim, friendly"),
     ("door", Sorte::Tuer, "size, key, open"),
     ("block", Sorte::Block, "size, head, hit, step, bridge, drops, back"),
-    ("crate", Sorte::Kiste, "size"),
+    ("crate", Sorte::Kiste, "size, heavy"),
     ("rope", Sorte::Seil, "length"),
 ];
 
@@ -416,6 +418,7 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
             if n == "key" { b.schluessel = g } else { b.gibt = g }
             bis = 3;
         }
+        (Kiste, "heavy") => b.schwer = true,
         (Marke, "checkpoint") => b.speicher = true,
         (Marke, "bounce") => { b.feder = ganz(w, 1, n, 1, 5000)? as f64; bis = 2; }
         (Marke, "wind") => { b.wind = (ganz(w, 1, n, -5000, 5000)? as f64, ganz(w, 2, n, -5000, 5000)? as f64); bis = 3; }
