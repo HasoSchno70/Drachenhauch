@@ -555,7 +555,7 @@ pub const ANGABEN: [&str; 6] = ["title", "subtitle", "composer", "lyricist", "co
 pub enum Namen { Englisch, Deutsch, Silben }
 
 impl Namen {
-    const WERTE: [(&'static str, Namen); 3] = [("on", Namen::Englisch), ("german", Namen::Deutsch), ("solfege", Namen::Silben)];
+    pub const WERTE: [(&'static str, Namen); 3] = [("on", Namen::Englisch), ("german", Namen::Deutsch), ("solfege", Namen::Silben)];
     /// Wie ein Ton in ihr heißt: `F#`, `Fis`, `Fa#`.
     pub fn von(self, t: &Ton) -> String {
         let (i, a) = (t.stufe as usize, t.alter);
@@ -656,6 +656,8 @@ pub struct Stueck {
     pub leere_weg: bool,
     /// So viele volle Takte je Zeile (0: was hineinpasst).
     pub takte_je_zeile: usize,
+    /// Papier, Rand und Notengröße (das Programm druckt danach).
+    pub blatt: crate::blatt::Blatt,
     /// Unter jeder Note ihr Name.
     pub notennamen: Option<Namen>,
     /// Die Stimmen, Stelle = System * 4 + Stimme; jede beginnt bei 0.
@@ -957,7 +959,7 @@ fn marken_teil(e: &Element, erstes: bool, letztes: bool) -> String {
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
-            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], linien: BTreeMap::new(), schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: Tempo { zahl: 120.0, wert: None }, taktzahlen: false, seitenzahlen: false, versatz: BTreeMap::new(), programme: BTreeMap::new(), swing: false, stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, griffbilder: false, griffe_hand: BTreeMap::new(), verbund: BTreeMap::new(), takte_je_zeile: 0, notennamen: None, leere_weg: false,
+            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], linien: BTreeMap::new(), schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: Tempo { zahl: 120.0, wert: None }, taktzahlen: false, seitenzahlen: false, versatz: BTreeMap::new(), programme: BTreeMap::new(), swing: false, stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, griffbilder: false, griffe_hand: BTreeMap::new(), verbund: BTreeMap::new(), takte_je_zeile: 0, blatt: Default::default(), notennamen: None, leere_weg: false,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: vec![], gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
             angaben: Default::default(), namen: BTreeMap::new(), lied: BTreeMap::new(), kurzer_strich: None,
@@ -1855,7 +1857,7 @@ impl Stueck {
         Ok(zs)
     }
 
-    fn kopf(&mut self, k: &str, v: &str) -> Ergebnis<()> {
+    pub(crate) fn kopf(&mut self, k: &str, v: &str) -> Ergebnis<()> {
         match k {
             "time" => {
                 let t = crate::taktart::lesen(v)?;
@@ -1939,6 +1941,7 @@ impl Stueck {
                 "off" => None,
                 _ => Some(Namen::WERTE.iter().find(|n| n.0 == v).ok_or_else(|| format!("names={} -- erwartet on, german, solfege oder off", v))?.1),
             },
+            "paper" | "margin" | "space" => self.blatt.setzen(k, v)?,
             "text" => {
                 let t = text_lesen(k, v)?;
                 let da = &mut self.angaben[5];
@@ -2007,7 +2010,7 @@ impl Stueck {
                 let i = ANGABEN.iter().position(|&a| a == k).unwrap();
                 self.angaben[i] = text_lesen(k, v)?;
             }
-            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, swing, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, text, title, subtitle, composer, lyricist oder copyright", k)),
+            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, swing, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, paper, margin, space, text, title, subtitle, composer, lyricist oder copyright", k)),
         }
         Ok(())
     }
@@ -2150,15 +2153,10 @@ impl Stueck {
     pub fn text(&self) -> String {
         let mut t = format!("time={} key={} clef={} tempo={}", crate::taktart::text((self.zaehler, self.nenner), &self.taktbild),
             tonart_name(self.tonart), self.schluessel[0].name(), self.tempo.text());
-        if self.taktzahlen { t.push_str(" numbers=on"); }
-        if self.seitenzahlen { t.push_str(" pages=on"); }
-        if self.geschrieben { t.push_str(" written=on"); }
-        if self.mehrtaktpausen { t.push_str(" multirest=on"); }
-        if self.takte_je_zeile > 0 { t.push_str(&format!(" bars={}", self.takte_je_zeile)); }
-        if let Some(n) = self.notennamen { t.push_str(&format!(" names={}", Namen::WERTE.iter().find(|w| w.1 == n).unwrap().0)); }
-        if self.leere_weg { t.push_str(" hide=on"); }
-        if self.swing { t.push_str(" swing=on"); }
-        if self.griffbilder { t.push_str(" frames=on"); }
+        for (k, v) in crate::blatt::WAHLEN {
+            let w = self.wahl(k);
+            if w != v { t.push_str(&format!(" {}={}", k, w)); }
+        }
         for (a, g) in &self.griffe_hand { t.push_str(&format!(" frame={}", text_schreiben(&format!("{} {}", a, crate::griffbild::text(g))))); }
         for (k, a) in ANGABEN.iter().zip(&self.angaben[..5]) {
             if !a.is_empty() { t.push_str(&format!(" {}={}", k, text_schreiben(a))); }
@@ -2302,23 +2300,7 @@ impl Stueck {
                     zeile.push_str(&format!(" {{{}:{}", ist, soll));
                 }
             }
-            let vorschlaege = |nach: bool, zeile: &mut String| {
-                let mut da = e.vorschlaege.iter().filter(|g| g.nach == nach).peekable();
-                let Some(erster) = da.peek() else { return };
-                zeile.push_str(if nach { " {after" } else if erster.schraeg { " {grace/" } else { " {grace" });
-                for g in da {
-                    let (w, punkte, _) = zerlegen(g.wert)[0];
-                    let dauer = format!("/{}{}", GANZE / w, ".".repeat(punkte as usize));
-                    if g.koepfe.len() == 1 {
-                        zeile.push_str(&format!(" {}{}", g.koepfe[0].ton.text(), dauer));
-                    } else {
-                        let toene: Vec<String> = g.koepfe.iter().map(|k| k.ton.text()).collect();
-                        zeile.push_str(&format!(" <{}>{}", toene.join(" "), dauer));
-                    }
-                }
-                zeile.push_str(" }");
-            };
-            vorschlaege(false, &mut zeile);
+            zeile.push_str(&vorschlaege_text(e, false));
             let sim = self.wie_davor(pos, e);
             if sim { zeile.push_str(" sim"); }
             let teile = if sim { Vec::new() } else { zerlegen(e.geschrieben()) };
@@ -2351,7 +2333,7 @@ impl Stueck {
                 if letztes { for _ in 0..e.legato_zu { zeile.push(')'); } }
                 if k == 0 { for _ in 0..e.legato_auf { zeile.push('('); } }
             }
-            vorschlaege(true, &mut zeile);
+            zeile.push_str(&vorschlaege_text(e, true));
             if let Some(tu) = e.tuole {
                 let nach = elemente.get(i + 1);
                 if tu.aussen.is_some() && nach.and_then(gruppe) != Some(tu.gruppe) { zeile.push_str(" }"); }
@@ -3048,6 +3030,21 @@ pub fn vorschlag_zeiten(e: &Element, nach: bool) -> (i64, Vec<(i64, i64)>) {
         ab += d;
     }
     (ab, aus)
+}
+
+/// Vorschläge (`nach`: Nachschläge) eines Elements im Notentext, mit einem
+/// Leerzeichen davor; leer: keine.
+pub fn vorschlaege_text(e: &Element, nach: bool) -> String {
+    let da: Vec<&Vorschlag> = e.vorschlaege.iter().filter(|g| g.nach == nach).collect();
+    let Some(erster) = da.first() else { return String::new() };
+    let mut zeile = String::from(if nach { " {after" } else if erster.schraeg { " {grace/" } else { " {grace" });
+    for g in da {
+        let (w, punkte, _) = zerlegen(g.wert)[0];
+        let toene = g.koepfe.iter().map(|k| k.ton.text()).collect::<Vec<_>>().join(" ");
+        let toene = if g.koepfe.len() == 1 { toene } else { format!("<{}>", toene) };
+        zeile.push_str(&format!(" {}/{}{}", toene, GANZE / w, ".".repeat(punkte as usize)));
+    }
+    zeile + " }"
 }
 
 /// Was eine Gruppe kleiner Noten öffnet.

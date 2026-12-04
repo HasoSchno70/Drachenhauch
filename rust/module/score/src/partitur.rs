@@ -53,7 +53,7 @@ impl Stueck {
         st.taktbild = self.taktbild.clone();
         (st.griffbilder, st.griffe_hand) = (self.griffbilder, self.griffe_hand.clone());
         (st.mehrtaktpausen, st.geschrieben, st.seitenzahlen) = (self.mehrtaktpausen, self.geschrieben, self.seitenzahlen);
-        st.swing = self.swing;
+        (st.swing, st.blatt) = (self.swing, self.blatt);
         if self.programm_von(ins) != 1 { st.programme.insert(0, self.programm_von(ins)); }
         if self.versatz_von(ins) != 0 { st.versatz.insert(0, self.versatz_von(ins)); }
         for (&s, t) in self.stimmungen.range(r.clone()) { st.stimmungen.insert(s - r.start, t.clone()); }

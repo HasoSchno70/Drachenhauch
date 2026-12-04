@@ -22,6 +22,7 @@ mod aus_midi;
 mod ausschnitt;
 mod ausgabe;
 mod besetzung;
+mod blatt;
 mod generalbass;
 mod taktart;
 mod glyphen;
@@ -634,6 +635,22 @@ fn strophe(r: &Ruf, i: usize) -> Result<u8, Fehler> {
     Ok((n - 1) as u8)
 }
 
+fn note_set_grace(r: &mut Ruf) -> Result<(), Fehler> {
+    let text = r.text(2)?.to_string();
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    p.stueck.vorschlaege_setzen(v, k, &text).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+fn note_get_grace(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    r.gib_text(&p.stueck.vorschlaege_lesen(v, k));
+    Ok(())
+}
+
 fn note_set_lyric(r: &mut Ruf) -> Result<(), Fehler> {
     let (text, n) = (r.text(2)?.to_string(), strophe(r, 3)?);
     let p: &mut Partitur = r.handle(0, SCORE)?;
@@ -690,6 +707,28 @@ fn get_info(r: &mut Ruf) -> Result<(), Fehler> {
     let i = angabe(r, 1)?;
     let p: &mut Partitur = r.handle(0, SCORE)?;
     r.gib_text(&p.stueck.angaben[i]);
+    Ok(())
+}
+
+/// Welche Angabe im Kopf (numbers, bars, paper …) gemeint ist.
+fn option(r: &Ruf) -> Result<&'static str, Fehler> {
+    let k = r.text(1)?;
+    blatt::WAHLEN.iter().map(|w| w.0).find(|w| w.eq_ignore_ascii_case(k))
+        .ok_or_else(|| r.fehler(&format!("name '{}' -- erwartet {}", k, blatt::WAHLEN.map(|w| w.0).join(", "))))
+}
+
+fn set_option(r: &mut Ruf) -> Result<(), Fehler> {
+    let (k, v) = (option(r)?, r.text(2)?.to_string());
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    p.stueck.wahl_setzen(k, &v).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+fn get_option(r: &mut Ruf) -> Result<(), Fehler> {
+    let k = option(r)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_text(&p.stueck.wahl(k));
     Ok(())
 }
 
@@ -1142,6 +1181,8 @@ modul!("score",
         befehl!("SCORE_TEXT$", "SCORE_TEXT$(score: SCORE) AS STRING", text),
         befehl!("SCORE_SET_INFO", "SCORE_SET_INFO(score: SCORE, field: STRING, text: STRING)", set_info),
         befehl!("SCORE_GET_INFO$", "SCORE_GET_INFO$(score: SCORE, field: STRING) AS STRING", get_info),
+        befehl!("SCORE_SET_OPTION", "SCORE_SET_OPTION(score: SCORE, name: STRING, value: STRING)", set_option),
+        befehl!("SCORE_GET_OPTION$", "SCORE_GET_OPTION$(score: SCORE, name: STRING) AS STRING", get_option),
         befehl!("SCORE_COUNT", "SCORE_COUNT(score: SCORE) AS INTEGER", count),
         befehl!("SCORE_MEASURES", "SCORE_MEASURES(score: SCORE) AS INTEGER", measures),
         befehl!("SCORE_MEASURE_AT", "SCORE_MEASURE_AT(score: SCORE, beat: FLOAT) AS INTEGER", measure_at),
@@ -1209,6 +1250,8 @@ modul!("score",
         befehl!("SCORE_NOTE_SET_NAME", "SCORE_NOTE_SET_NAME(score: SCORE, idx: INTEGER, name: STRING)", note_set_name),
         befehl!("SCORE_NOTE_GET_NAME$", "SCORE_NOTE_GET_NAME$(score: SCORE, idx: INTEGER) AS STRING", note_get_name),
         befehl!("SCORE_NOTE_RESPELL", "SCORE_NOTE_RESPELL(score: SCORE, idx: INTEGER)", note_respell),
+        befehl!("SCORE_NOTE_SET_GRACE", "SCORE_NOTE_SET_GRACE(score: SCORE, idx: INTEGER, text: STRING)", note_set_grace),
+        befehl!("SCORE_NOTE_GET_GRACE$", "SCORE_NOTE_GET_GRACE$(score: SCORE, idx: INTEGER) AS STRING", note_get_grace),
         befehl!("SCORE_NOTE_SET_LYRIC", "SCORE_NOTE_SET_LYRIC(score: SCORE, idx: INTEGER, text: STRING, verse: INTEGER = 1)", note_set_lyric),
         befehl!("SCORE_NOTE_GET_LYRIC$", "SCORE_NOTE_GET_LYRIC$(score: SCORE, idx: INTEGER, verse: INTEGER = 1) AS STRING", note_get_lyric),
         befehl!("SCORE_FREE", "SCORE_FREE(score: SCORE)", free),
@@ -1251,6 +1294,8 @@ doku!(
         ("SCORE_ADD_LYRICS", "Liedtext fuer die naechsten Noten der aktuellen Stimme: Silben mit -, _ fuer einen weiteren Ton der Silbe davor; verse 1 bis 4", "lyrics for the next notes of the current voice: syllables joined by -, _ for another note of the syllable before; verse 1 to 4"),
         ("SCORE_TEXT$", "das Stueck als Notentext", "the piece as note text"),
         ("SCORE_SET_INFO", "eine Angabe ueber dem Stueck setzen: field title, subtitle, composer, lyricist, copyright oder text (weitere Strophen unter den Noten)", "set a heading of the piece: field title, subtitle, composer, lyricist, copyright or text (further verses below the notes)"),
+        ("SCORE_SET_OPTION", "eine Angabe im Kopf setzen: numbers, pages, written, multirest, hide, swing und frames mit on oder off, bars, names, paper (a4, a4l quer, 170x240), margin und space in mm", "set an option of the header: numbers, pages, written, multirest, hide, swing and frames with on or off, bars, names, paper (a4, a4l landscape, 170x240), margin and space in mm"),
+        ("SCORE_GET_OPTION$", "eine Angabe im Kopf, wie sie im Notentext steht, auch die Vorgabe", "an option of the header as in note text, also the default"),
         ("SCORE_GET_INFO$", "eine Angabe ueber dem Stueck (title, subtitle, composer, lyricist, copyright), leer: keine", "a heading of the piece (title, subtitle, composer, lyricist, copyright), empty: none"),
         ("SCORE_COUNT", "Zahl der Noten, Akkorde und Pausen", "number of notes, chords and rests"),
         ("SCORE_MEASURES", "Zahl der Takte", "number of measures"),
@@ -1319,6 +1364,8 @@ doku!(
         ("SCORE_NOTE_SET_NAME", "neue Toene fuer ein Element, geschrieben wie im Notentext: \"db5 f5\", leer: eine Pause", "new pitches for an element, spelled as in note text: \"db5 f5\", empty: a rest"),
         ("SCORE_NOTE_GET_NAME$", "die Toene eines Elements, wie sie dastehen: \"c#5 e5\", leer: eine Pause", "the pitches of an element as spelled: \"c#5 e5\", empty: a rest"),
         ("SCORE_NOTE_RESPELL", "dieselben Toene anders schreiben: fis als ges, e als fes", "spell the same pitches the other way: F sharp as G flat, E as F flat"),
+        ("SCORE_NOTE_SET_GRACE", "Vorschlaege und Nachschlaege einer Note, wie im Notentext: \"{grace/ d5/8}\", \"{after f5/16 g5/16}\", \"\" nimmt sie weg", "the grace notes before and after a note as in note text: \"{grace/ d5/8}\", \"{after f5/16 g5/16}\", \"\" takes them away"),
+        ("SCORE_NOTE_GET_GRACE$", "Vorschlaege und Nachschlaege einer Note, wie im Notentext, leer: keine", "the grace notes before and after a note as in note text, empty: none"),
         ("SCORE_NOTE_SET_LYRIC", "die Silbe eines Elements, wie im Liedtext: \"Al-\" geht weiter, \"_\" haelt die davor, \"\" nimmt sie weg", "the syllable of an element as in lyrics: \"Al-\" goes on, \"_\" holds the one before, \"\" takes it away"),
         ("SCORE_NOTE_GET_LYRIC$", "die Silbe eines Elements, leer: keine", "the syllable of an element, empty: none"),
         ("SCORE_FREE", "das Handle freigeben", "free the handle"),
