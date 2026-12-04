@@ -65,6 +65,9 @@ impl Spiel {
     pub fn entfernen(&mut self, i: usize) {
         let d = &mut self.w.dinge[i];
         if d.da { (d.da, d.weg) = (false, self.w.zeit); }
+        for f in &mut self.f {
+            if f.seil.is_some_and(|s| s.0 == i) { f.seil_lassen((0.0, 0.0)); }
+        }
     }
 
     /// Ein Ding faengt an seinem Platz von vorn an, wenn der frei ist.
@@ -83,7 +86,8 @@ impl Spiel {
         self.w.dinge[i].alt = self.w.dinge[i].neu;
     }
 
-    /// Wenn die Figur neu anfaengt: Gegner und Kisten stehen wieder auf ihrem Platz.
+    /// Wenn die Figur neu anfaengt: Gegner und Kisten stehen wieder auf ihrem
+    /// Platz, Seile haengen still.
     pub fn alle_heim(&mut self) {
         // Erst alle weg, sonst steht eine auf dem Platz der anderen.
         for n in 0..self.w.kisten.len() {
@@ -96,7 +100,7 @@ impl Spiel {
         }
         for i in 0..self.w.dinge.len() {
             match self.w.dinge[i].sorte {
-                Sorte::Gegner if self.w.dinge[i].da => self.heim(i),
+                Sorte::Gegner | Sorte::Seil if self.w.dinge[i].da => self.heim(i),
                 Sorte::Schuss => self.entfernen(i),
                 _ => {}
             }
@@ -149,6 +153,7 @@ impl Spiel {
                 Sorte::Block => self.block(i),
                 Sorte::Tuer => self.tuer(i),
                 Sorte::Kiste => self.kiste(i),
+                Sorte::Seil => self.seil_frei(i),
                 _ => {}
             }
         }

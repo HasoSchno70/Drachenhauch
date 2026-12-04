@@ -24,6 +24,7 @@ mod kampf;
 mod leben;
 #[cfg(test)]
 mod proben;
+mod seil;
 mod spiel;
 mod sprache;
 mod spur;
@@ -32,6 +33,8 @@ mod stand;
 mod stapel;
 mod tiled;
 mod welt;
+#[cfg(test)]
+mod seile;
 #[cfg(test)]
 mod wettlauf;
 #[cfg(test)]
@@ -444,6 +447,8 @@ fn thing_get(r: &mut Ruf) -> Result<(), Fehler> {
         ("width", _) => r.gib_ganz(d.w as i64),
         ("height", _) => r.gib_ganz(d.h as i64),
         ("open", _) if d.sorte == Sorte::Tuer => r.gib_bool(d.soll),
+        ("top_x", _) if d.sorte == Sorte::Seil => r.gib_zahl(d.haken().0),
+        ("top_y", _) if d.sorte == Sorte::Seil => r.gib_zahl(d.haken().1),
         ("health", Some(l)) => r.gib_ganz(l.leben),
         (n, Some(l)) if l.k.lesen(n).is_some() => r.gib_zahl(l.k.lesen(n).unwrap_or(0.0)),
         _ if r.anzahl() > 3 => gib_wert(r, &wert_lesen(r, 3, "fallback")?),
@@ -704,8 +709,8 @@ doku!(
         ("HOP_Y", "Hoehe der Fuesse zum Zeichnen", "height of the feet for drawing"),
         ("HOP_VX", "Geschwindigkeit nach rechts in Pixeln je Sekunde", "speed to the right in pixels per second"),
         ("HOP_VY", "Geschwindigkeit nach unten in Pixeln je Sekunde", "speed downwards in pixels per second"),
-        ("HOP_STATE$", "was die Figur tut: idle, run, brake, jump, fall, duck, slide, hang, push, climb, swim, dash, hurt, dead",
-                       "what the hero does: idle, run, brake, jump, fall, duck, slide, hang, push, climb, swim, dash, hurt, dead"),
+        ("HOP_STATE$", "was die Figur tut: idle, run, brake, jump, fall, duck, slide, hang, push, swing, climb, swim, dash, hurt, dead",
+                       "what the hero does: idle, run, brake, jump, fall, duck, slide, hang, push, swing, climb, swim, dash, hurt, dead"),
         ("HOP_FACING", "Blickrichtung, 1 = rechts, -1 = links", "facing, 1 = right, -1 = left"),
         ("HOP_ON_GROUND", "steht die Figur?", "does the hero stand on something?"),
         ("HOP_PUSH", "stoesst die Figur; die Steuerung setzt kurz aus", "pushes the hero; the controls pause for a moment"),

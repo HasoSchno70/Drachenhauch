@@ -65,7 +65,7 @@ pub struct Eingabe {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Zustand { Steht, Laeuft, Bremst, Springt, Faellt, Geduckt, Rutscht, Klettert, Schwimmt, Dash, Getroffen, Tot, Fliegt, Haengt, Schiebt }
+pub enum Zustand { Steht, Laeuft, Bremst, Springt, Faellt, Geduckt, Rutscht, Klettert, Schwimmt, Dash, Getroffen, Tot, Fliegt, Haengt, Schiebt, Schwingt }
 
 impl Zustand {
     pub fn name(self) -> &'static str {
@@ -85,6 +85,7 @@ impl Zustand {
             Zustand::Fliegt => "fly",
             Zustand::Haengt => "hang",
             Zustand::Schiebt => "push",
+            Zustand::Schwingt => "swing",
         }
     }
 }
@@ -135,6 +136,8 @@ pub struct Figur {
     /// Das Pixel der Kante, an der sie haengt, und ob sie sich hochzieht.
     pub griff: Option<(i32, i32)>,
     zieht: bool,
+    /// Das Seil, an dem sie haengt, und wie weit unter seinem Haken.
+    pub seil: Option<(usize, f64)>,
     zug: f64,
     nass: bool,
     luftzeit: f64,
@@ -164,7 +167,7 @@ impl Figur {
             boden: false, leben, zustand: Zustand::Faellt, ein: Eingabe::default(), trag: 0.0, puffer: 0.0,
             dash_will: 0.0, gnade: 0.0, luft: 0, springt: false, starr: 0.0, getroffen: 0.0, sicher: 0.0,
             durch: 0.0, dash_rest: 0.0, dash_frei: true, dash_richtung: (1.0, 0.0), klettert: false,
-            leiter_sperre: 0.0, griff: None, zieht: false, zug: 0.0, nass: false, luftzeit: 0.0, wind: (0.0, 0.0), kopf: false,
+            leiter_sperre: 0.0, griff: None, seil: None, zieht: false, zug: 0.0, nass: false, luftzeit: 0.0, wind: (0.0, 0.0), kopf: false,
             alt: (0.0, 0.0), neu: (0.0, 0.0), schub: 0.0,
         }
     }
@@ -180,7 +183,7 @@ impl Figur {
     pub fn versetzen(&mut self, x: i32, fuss: i32) {
         self.x = x - self.w / 2;
         self.y = fuss - self.h;
-        (self.rx, self.ry, self.griff) = (0.0, 0.0, None);
+        (self.rx, self.ry, self.griff, self.seil) = (0.0, 0.0, None, None);
     }
 
     pub fn fuss(&self) -> i32 { self.y + self.h }
@@ -208,7 +211,7 @@ impl Figur {
         (self.vx, self.vy) = (vx, vy);
         (self.starr, self.springt, self.klettert, self.dash_rest) = (0.2, false, false, 0.0);
         self.leiter_sperre = 0.25;
-        (self.boden, self.griff) = (false, None);
+        (self.boden, self.griff, self.seil) = (false, None, None);
     }
 
     /// Eine Feder wirft sie so viele Pixel hoch; lenken kann sie dabei.
@@ -216,6 +219,7 @@ impl Figur {
         self.vy = -(2.0 * self.schwere() * hoehe).sqrt();
         (self.springt, self.klettert, self.boden, self.dash_rest, self.gnade) = (false, false, false, 0.0, 0.0);
         (self.luft, self.dash_frei, self.leiter_sperre, self.griff) = (self.k.air_jumps as i64, true, 0.25, None);
+        self.seil = None;
     }
 
     /// Vom Kopf eines Gegners weg: wer die Taste haelt, springt voll.
@@ -250,7 +254,7 @@ impl Figur {
     fn pruefe_tod(&mut self, m: Melder) {
         if !self.tot() { return; }
         m.push("dead");
-        self.zustand = Zustand::Tot;
+        (self.zustand, self.seil) = (Zustand::Tot, None);
         (self.vx, self.vy) = (0.0, 0.0);
     }
 
@@ -498,6 +502,51 @@ impl Figur {
             }
             (self.x, self.y) = (self.x + dx, self.y + dy);
         }
+    }
+
+    // ---------------------------------------------------------------- Seil
+
+    pub fn kann_seil(&self) -> bool {
+        !self.tot() && self.k.climb > 0.0 && !self.boden && !self.klettert && self.griff.is_none() && self.seil.is_none()
+            && self.leiter_sperre <= 0.0 && self.starr <= 0.0 && !self.nass && self.dash_rest <= 0.0 && self.ein.y <= 0.5
+    }
+
+    pub fn seil_fassen(&mut self, s: (usize, f64)) {
+        (self.seil, self.springt, self.trag, self.luftzeit) = (Some(s), false, 0.0, 0.0);
+        (self.luft, self.dash_frei, self.zustand) = (self.k.air_jumps as i64, true, Zustand::Schwingt);
+    }
+
+    /// Loslassen und mit dieser Geschwindigkeit weiterfliegen.
+    pub fn seil_lassen(&mut self, v: (f64, f64)) {
+        // Was ueber ihr eigenes Tempo geht, traegt sie, bis sie landet.
+        self.vx = v.0.clamp(-self.k.speed, self.k.speed);
+        (self.trag, self.vy, self.seil, self.leiter_sperre) = (v.0 - self.vx, v.1, None, 0.3);
+        self.zustand = Zustand::Faellt;
+    }
+
+    /// Was sie am Seil tut, ausser zu schwingen; liefert, ob sie losliess.
+    pub fn seil_wollen(&mut self, v: (f64, f64), m: Melder) -> bool {
+        let will = self.puffer > 0.0;
+        self.uhren();
+        (self.kopf, self.luftzeit) = (false, 0.0);
+        if !will { return false; }
+        self.seil_lassen(v);
+        if self.ein.y > 0.5 { self.puffer = 0.0; return true; }
+        self.springen(m);
+        self.vy += v.1.min(0.0) * 0.5;
+        self.zustand = Zustand::Springt;
+        true
+    }
+
+    /// Die Haende gehoeren an diese Stelle. Liefert, ob sie auf dem Boden ankam.
+    pub fn seil_folgen(&mut self, w: &Welt, (x, y): (i32, i32), v: (f64, f64)) -> bool {
+        self.durch = DT;
+        self.geh_x(w, x - self.mitte(), false);
+        let unten = self.geh_y(w, y - self.y) && y > self.y;
+        self.durch = 0.0;
+        (self.vx, self.vy, self.zustand) = (v.0, v.1, Zustand::Schwingt);
+        if self.ein.x != 0.0 { self.blick = if self.ein.x > 0.0 { 1 } else { -1 }; }
+        unten
     }
 
     fn dash(&mut self, w: &Welt, ex: f64, ey: f64, m: Melder) -> bool {

@@ -12,11 +12,12 @@ const TEIL: u32 = 4;
 /// Nach einer Stunde hoert die Aufzeichnung auf.
 const MAX_ORTE: usize = 108_000;
 const ZEICHEN: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-/// Die Reihenfolge steht in gespeicherten Laeufen: nur hinten anfuegen.
-const ZUSTAENDE: [Zustand; 15] = [
+/// Die Reihenfolge steht in gespeicherten Laeufen. Mehr als 16 fasst ein
+/// Zeichen nicht: ein weiterer Zustand braucht ein neues Format.
+const ZUSTAENDE: [Zustand; 16] = [
     Zustand::Steht, Zustand::Laeuft, Zustand::Bremst, Zustand::Springt, Zustand::Faellt, Zustand::Geduckt, Zustand::Rutscht,
     Zustand::Klettert, Zustand::Schwimmt, Zustand::Dash, Zustand::Getroffen, Zustand::Tot, Zustand::Fliegt,
-    Zustand::Haengt, Zustand::Schiebt,
+    Zustand::Haengt, Zustand::Schiebt, Zustand::Schwingt,
 ];
 
 /// Ein Ort in halben Pixeln (Mitte der Fuesse).
@@ -106,7 +107,7 @@ impl Spur {
             x = x.checked_add(lesen(&mut it)?)?;
             y = y.checked_add(lesen(&mut it)?)?;
             let n = zeichen(&mut it)?;
-            if n / 4 >= ZUSTAENDE.len() as u32 || orte.len() >= MAX_ORTE { return None; }
+            if orte.len() >= MAX_ORTE { return None; }
             orte.push(Ort { x, y, zustand: (n / 4) as u8, rechts: n & 2 > 0, sprung: n & 1 > 0 });
         }
         if orte.is_empty() { return None; }

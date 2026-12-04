@@ -486,7 +486,7 @@ fn laternenwald_ist_zu_schaffen() {
         let mut offen: HashSet<i64> = (0..s.w.dinge.len()).filter(|&i| s.w.dinge[i].da && !s.w.dinge[i].sorte.fest()).map(|i| i as i64).collect();
         offen.insert(-1); // das Ziel
         // Was sich ausser der Figur merken muss, wo sie war.
-        let merken = |s: &Spiel| (s.f[0].clone(), s.w.zeit, s.zaehler.clone(), s.w.dinge.iter().map(|d| (d.da, d.an, d.soll, d.offen, d.uhr, d.weg, (d.x, d.y))).collect::<Vec<_>>());
+        let merken = |s: &Spiel| (s.f[0].clone(), s.w.zeit, s.zaehler.clone(), s.w.dinge.iter().map(|d| (d.da, d.an, d.soll, d.offen, d.uhr, d.weg, (d.x, d.y), (d.v, d.r))).collect::<Vec<_>>());
         let mut orte = vec![merken(&s)];
         // Zuerst von dort weiter, wo zuletzt etwas Neues kam, sonst der Reihe nach.
         let mut heap = BinaryHeap::from([(0, 0i64, 0usize)]);
@@ -498,7 +498,7 @@ fn laternenwald_ist_zu_schaffen() {
                 (s.f[0], s.w.zeit, s.zaehler, dinge) = orte[n].clone();
                 for (j, d) in dinge.into_iter().enumerate() {
                     let z = &mut s.w.dinge[j];
-                    (z.da, z.an, z.soll, z.offen, z.uhr, z.weg, (z.x, z.y)) = d;
+                    (z.da, z.an, z.soll, z.offen, z.uhr, z.weg, (z.x, z.y), (z.v, z.r)) = d;
                     z.drin = 0;
                 }
                 let war_offen = offen.len();

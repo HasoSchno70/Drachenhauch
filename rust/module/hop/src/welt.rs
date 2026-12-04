@@ -186,6 +186,7 @@ pub enum Sorte {
     Tuer,
     Block,
     Kiste,
+    Seil,
 }
 
 impl Sorte {
@@ -223,7 +224,8 @@ pub struct Ding {
     pub soll: bool,
     /// Ein Gegner bewegt sich mit dem Koerper der Figur.
     pub leib: Option<Box<Figur>>,
-    /// Schuss und Kiste: Geschwindigkeit und der Rest unter einem Pixel.
+    /// Schuss und Kiste: Geschwindigkeit und der Rest unter einem Pixel. Seil:
+    /// wie schnell sein Ende ist und wie weit es aus der Ruhe ist.
     pub v: (f64, f64),
     pub r: (f64, f64),
     /// Schritte: Sprung, Broeckeln oder Alter; und bis zum naechsten Schuss.

@@ -101,6 +101,7 @@ fn bauen(k: &Katalog, m: &J, pfad: &str, ebene: &str, holen: &dyn Fn(&str) -> Re
         // Ein Punkt nimmt die Groesse aus der Datei: Fuesse auf dem Punkt.
         karte.dinge.push(if w > 0 && h > 0 { (i, x, y, w, h) }
             else if matches!(b.sorte, Sorte::Plattform | Sorte::Block) { (i, x, y, b.gross.0, b.gross.1) }
+            else if b.sorte == Sorte::Seil { (i, x - b.gross.0 / 2, y, b.gross.0, b.gross.1) }
             else { (i, x - b.gross.0 / 2, y - b.gross.1, b.gross.0, b.gross.1) });
     }
     karte.start = start.ok_or_else(|| format!("{}: es fehlt ein Objekt mit dem Typ start", pfad))?;
@@ -113,7 +114,7 @@ mod tests {
 
     #[test]
     fn karte_aus_tiled() {
-        let k = crate::sprache::lesen("item licht\nplatform brett\n", "t").unwrap();
+        let k = crate::sprache::lesen("item licht\nplatform brett\nrope ranke\n", "t").unwrap();
         let fremd = serde_json::json!({"tiles": [
             {"id": 0, "properties": [{"name": "solid", "value": true}]},
             {"id": 1, "properties": [{"name": "kind", "value": "slope_up"}]}]});
@@ -125,13 +126,14 @@ mod tests {
                     {"type": "start", "x": 10, "y": 16, "width": 0, "height": 0},
                     {"class": "Licht", "x": 30, "y": 16, "width": 0, "height": 0},
                     {"type": "brett", "x": 0, "y": 0, "width": 48, "height": 6},
+                    {"type": "ranke", "x": 40, "y": 3, "width": 0, "height": 0},
                     {"type": "room", "x": 0, "y": 0, "width": 32, "height": 16},
                     {"type": "", "x": 0, "y": 0}]}]});
         let q = bauen(&k, &m, "a.json", "", &|_| Ok(fremd.clone())).unwrap();
         let a: Vec<Art> = q.kacheln.iter().map(|k| k.art).collect();
         assert_eq!(a, [Art::Fest, Art::Auf, Art::Ab, Art::Leer]);
         assert_eq!((q.start, &q.raeume[..]), ((10, 16), &[(0, 0, 32, 16)][..]));
-        assert_eq!(q.dinge, [(0, 25, 6, 10, 10), (1, 0, 0, 48, 6)]);
+        assert_eq!(q.dinge, [(0, 25, 6, 10, 10), (1, 0, 0, 48, 6), (2, 38, 3, 4, 64)]);
         // ohne solid und kind ist jede Kachel fest
         let q = bauen(&k, &m, "a.json", "boden", &|_| Ok(serde_json::json!({}))).unwrap();
         assert!(q.kacheln.iter().all(|k| k.art == Art::Fest));

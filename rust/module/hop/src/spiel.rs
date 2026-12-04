@@ -332,7 +332,11 @@ impl Spiel {
         self.platten();
         for p in 0..self.f.len() {
             let mut m = vec![];
-            self.f[p].schritt(&self.w, &mut m);
+            match self.f[p].seil {
+                Some(s) => self.schwingen(p, s, &mut m),
+                None => self.f[p].schritt(&self.w, &mut m),
+            }
+            self.seil_greifen(p);
             self.druecken(p);
             let unten = self.f[p].y > self.w.hoehe * self.w.t;
             if unten { self.f[p].sterben(&mut m); } else if self.stachelt(p) { self.f[p].verletzen(1, 0, &mut m); }
