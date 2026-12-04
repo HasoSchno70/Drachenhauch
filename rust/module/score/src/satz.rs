@@ -414,6 +414,27 @@ impl Teil {
     }
 }
 
+/// Eine Pause, die kein einzelner Wert mit höchstens einem Punkt ist, auf die
+/// Zählzeiten verteilt: erst bis zur nächsten, dann so groß wie möglich.
+/// `von` ist ihre Lage im Takt.
+fn pause_zerlegen(von: i64, dauer: i64, (z, n): (i64, i64)) -> Vec<(i64, u8, i64)> {
+    let einfach = zerlegen(dauer);
+    if einfach.len() == 1 && einfach[0].1 < 2 { return einfach; }
+    let schlag = if n == 8 && z % 3 == 0 { 3 * GANZE / 8 } else { GANZE };
+    let (mut p, mut rest, mut aus) = (von, dauer, Vec::new());
+    while rest > 0 {
+        let im = p % schlag;
+        let passt = |w: i64| w <= rest && im % w == 0 && im + w <= schlag;
+        let (wert, punkte, lang) = if schlag < GANZE && im == 0 && rest >= schlag { (GANZE / 4, 1, schlag) } else {
+            let Some(w) = (0..7).map(|k| GANZE >> k).find(|&w| passt(w)) else { aus.extend(zerlegen(rest)); break };
+            (w, 0, w)
+        };
+        aus.push((wert, punkte, lang));
+        (p, rest) = (p + lang, rest - lang);
+    }
+    aus
+}
+
 /// (1) Die Teile einer Stimme: am Taktstrich geteilt, in schreibbare Werte
 /// zerlegt, bis `ende` gefüllt (der angebrochene Takt mit Pausen, weitere
 /// Takte der ersten Stimme eines Systems mit Ganztaktpausen, anderer
@@ -488,6 +509,7 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
             // In einer Triole steht die geschriebene Dauer (ein Wert).
             let werte = match e.tuole {
                 Some(tu) => zerlegen(seg * tu.ist / tu.soll).into_iter().map(|(w, p, d)| (w, p, d * tu.soll / tu.ist)).collect(),
+                None if e.koepfe.is_empty() => pause_zerlegen(pos - takt.start + takt.versatz, seg, st.taktart_an(pos)),
                 None => zerlegen(seg),
             };
             let n = werte.len();
@@ -3422,6 +3444,22 @@ mod tests {
         let st = stueck("bars=3 c4/1 |");
         assert!(st.text().contains(" bars=3") && !stueck("bars=3 bars=auto c4/1 |").text().contains("bars"));
         assert!(crate::modell::Stueck::neu().lesen("bars=0 c4/1").unwrap_err().contains("1 bis 32"));
+    }
+
+    #[test]
+    fn pausen_auf_den_zaehlzeiten() {
+        let p = |von: i64, d: i64, art| pause_zerlegen(von * GANZE / 16, d * GANZE / 16, art).iter()
+            .map(|(w, p, _)| format!("{}{}", GANZE / w, ".".repeat(*p as usize))).collect::<Vec<_>>().join(" ");
+        assert_eq!(p(0, 15, (4, 4)), "2 4 8 16");
+        assert_eq!(p(1, 15, (4, 4)), "16 8 4 2");
+        assert_eq!(p(2, 5, (4, 4)), "8 8 16");
+        // was ein Wert ist, bleibt einer
+        assert_eq!((p(4, 12, (4, 4)).as_str(), p(0, 12, (3, 4)).as_str()), ("2.", "2."));
+        assert_eq!(p(2, 10, (6, 8)), "8 8 4.");
+        assert_eq!(p(0, 9, (6, 8)), "4. 8 16");
+        // im Satz: vier Pausen, nicht eine doppelt punktierte
+        let teile = |t: &str| teile_einer_stimme(&{ let mut s = Stueck::neu(); s.lesen(t).unwrap(); s }, 0, GANZE).len();
+        assert_eq!((teile("r/2.. r/16 c/16 |"), teile("r/2. c/4 |")), (5, 2));
     }
 
     #[test]

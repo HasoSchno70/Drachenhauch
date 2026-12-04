@@ -162,6 +162,7 @@ impl Stueck {
                 (0..n).map(|i| if i < a { Some(i) } else if i < b { None } else { Some(i + mehr - (b - a)) }).collect()
             });
             for (e, (auf, zu)) in st.stimmen[v][a..].iter_mut().zip(boegen) { e.legato_auf += auf; e.legato_zu += zu; }
+            for t in [pos, bis] { st.stillen_takt_fuellen(v, t); }
             st.gruppen = st.stimmen.iter().flatten().filter_map(|e| e.tuole).map(|t| t.gruppe.max(t.ganze())).max().unwrap_or(0).max(st.gruppen);
         }
         // eine Gabel, die bis zum Schluss reicht, hört auch dort auf
@@ -170,6 +171,26 @@ impl Stueck {
         for ((_, p), a) in zettel.anweisungen { crate::takte::dazu(st.anweisung(s, pos + p), a); }
         *self = st;
         Ok(lang)
+    }
+
+    /// Schweigt die Stimme im Takt um `t` ganz, steht dort eine Taktpause und
+    /// nicht, was der Schnitt von ihr übrig ließ.
+    fn stillen_takt_fuellen(&mut self, v: usize, t: i64) {
+        let takt = self.takt_an(t);
+        if takt.start == t { return; }
+        let (mut p, mut a, mut b) = (0, None, None);
+        for (i, e) in self.stimmen[v].iter().enumerate() {
+            if p == takt.start { a = Some(i); }
+            if p >= takt.start && p < takt.ende() && *e != Element::neu(Vec::new(), e.dauer) { return; }
+            p += e.dauer;
+            if p == takt.ende() { b = Some(i + 1); }
+        }
+        let (Some(a), Some(b)) = (a, b) else { return };
+        self.umbauen(v, |e| {
+            let n = e.len();
+            e.splice(a..b, [Element::neu(Vec::new(), takt.laenge)]);
+            (0..n).map(|i| if i < a { Some(i) } else if i < b { None } else { Some(i + 1 + a - b) }).collect()
+        });
     }
 
     /// Takte `sim`, die der Bereich trifft oder die auf so einen folgen,
@@ -238,6 +259,14 @@ mod tests {
         assert_eq!(ein("c4/1 | sim | sim |", 0.0, "d4/1"), "d4/1 | c4/1 | c4/1 |");
         // eine Gabel endet mit dem Ausschnitt
         assert_eq!(ein("c4/4 d e f |", 0.0, "!cresc g4/4 a"), "!cresc g4/4 a4/4 !end e4/4 f4/4 |");
+    }
+
+    /// Ein Takt, in dem nach dem Einsetzen nichts klingt, ist eine Taktpause.
+    #[test]
+    fn leere_takte_bleiben_ganz() {
+        assert_eq!(ein("c4/1 | r/1 | d/1( | e)", 0.0, "r/1 r/16"), "r/1 | r/1 | d4/1( | e4/1) |");
+        assert_eq!(ein("c4/1 | r/1 | d/1", 4.0, "r/4 r/8"), "c4/1 | r/1 | d4/1 |");
+        assert_eq!(ein("r/1 | r/1 | d/1", 0.0, "r/1 c/16"), "r/1 | c4/16 r/2.. r/16 | d4/1 |");
     }
 
     #[test]
