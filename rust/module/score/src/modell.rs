@@ -160,64 +160,73 @@ pub fn stelle(b: f64) -> i64 {
     if (b - s / 240.0).abs() < 1e-4 { s as i64 * (PPQ / 240) } else { (b * PPQ as f64).round() as i64 }
 }
 
-/// Artikulation und Verzierungen als Bits eines `u32`.
-pub const STACCATO: u32 = 1;
-pub const TENUTO: u32 = 2;
-pub const AKZENT: u32 = 4;
-pub const MARCATO: u32 = 8;
-pub const FERMATE: u32 = 16;
-pub const TRILLER: u32 = 32;
-pub const ARPEGGIO: u32 = 64;
+/// Artikulation und Verzierungen als Bits eines `u64`.
+pub const STACCATO: u64 = 1;
+pub const TENUTO: u64 = 2;
+pub const AKZENT: u64 = 4;
+pub const MARCATO: u64 = 8;
+pub const FERMATE: u64 = 16;
+pub const TRILLER: u64 = 32;
+pub const ARPEGGIO: u64 = 64;
 /// Staccatissimo.
-pub const KEIL: u32 = 1 << 7;
+pub const KEIL: u64 = 1 << 7;
 /// Mordent (Nebennote unten), Pralltriller (oben), Doppelschlag (beide).
-pub const MORDENT: u32 = 1 << 8;
-pub const PRALLER: u32 = 1 << 9;
-pub const DOPPELSCHLAG: u32 = 1 << 10;
-pub const DOPPELSCHLAG_UM: u32 = 1 << 11;
+pub const MORDENT: u64 = 1 << 8;
+pub const PRALLER: u64 = 1 << 9;
+pub const DOPPELSCHLAG: u64 = 1 << 10;
+pub const DOPPELSCHLAG_UM: u64 = 1 << 11;
 /// Tremolo mit einem, zwei oder drei Strichen.
-pub const TREMOLO: [u32; 3] = [1 << 12, 1 << 13, 1 << 14];
-pub const TREMOLI: u32 = TREMOLO[0] | TREMOLO[1] | TREMOLO[2];
-pub const ABSTRICH: u32 = 1 << 15;
-pub const AUFSTRICH: u32 = 1 << 16;
+pub const TREMOLO: [u64; 3] = [1 << 12, 1 << 13, 1 << 14];
+pub const TREMOLI: u64 = TREMOLO[0] | TREMOLO[1] | TREMOLO[2];
+pub const ABSTRICH: u64 = 1 << 15;
+pub const AUFSTRICH: u64 = 1 << 16;
 /// Hinter der Note: Atemzeichen, Zäsur, Glissando zur nächsten.
-pub const ATEM: u32 = 1 << 17;
-pub const ZAESUR: u32 = 1 << 18;
-pub const GLISSANDO: u32 = 1 << 19;
+pub const ATEM: u64 = 1 << 17;
+pub const ZAESUR: u64 = 1 << 18;
+pub const GLISSANDO: u64 = 1 << 19;
+/// Gitarre: die nächste Note durch Aufschlagen (hammer-on) oder Abziehen
+/// (pull-off), die Saite um 1 bis 4 Halbtöne ziehen, Vibrato.
+pub const AUFSCHLAG: u64 = 1 << 30;
+pub const ABZUG: u64 = 1 << 31;
+pub const ZIEHEN: [u64; 4] = [1 << 32, 1 << 33, 1 << 34, 1 << 35];
+pub const VIBRATO: u64 = 1 << 36;
 /// Was am letzten Teil einer übergebundenen Note steht.
-pub const AM_ENDE: u32 = ATEM | ZAESUR | GLISSANDO;
+pub const AM_ENDE: u64 = ATEM | ZAESUR | GLISSANDO | AUFSCHLAG | ABZUG;
+/// Was zur nächsten Note führt.
+pub const ZUR_NAECHSTEN: u64 = GLISSANDO | AUFSCHLAG | ABZUG;
 /// Von Hand: die Richtung des Halses; mit der Note davor unter einem Balken,
 /// oder eben nicht.
-pub const HALS_HOCH: u32 = 1 << 20;
-pub const HALS_RUNTER: u32 = 1 << 21;
-pub const BALKEN_ZU: u32 = 1 << 22;
-pub const BALKEN_NEU: u32 = 1 << 23;
+pub const HALS_HOCH: u64 = 1 << 20;
+pub const HALS_RUNTER: u64 = 1 << 21;
+pub const BALKEN_ZU: u64 = 1 << 22;
+pub const BALKEN_NEU: u64 = 1 << 23;
 /// Der Kopf: Flageolett (Raute, im Akkord die oberste), Kreuz (gesprochen,
 /// abgedämpft), Schrägstrich (Begleitung nach den Akkordsymbolen).
-pub const FLAGEOLETT: u32 = 1 << 24;
-pub const KREUZKOPF: u32 = 1 << 25;
-pub const SCHRAEG: u32 = 1 << 26;
+pub const FLAGEOLETT: u64 = 1 << 24;
+pub const KREUZKOPF: u64 = 1 << 25;
+pub const SCHRAEG: u64 = 1 << 26;
 /// Eine Stichnote: klein.
-pub const STICHNOTE: u32 = 1 << 27;
+pub const STICHNOTE: u64 = 1 << 27;
 /// Was nur dasteht und nicht klingt.
-pub const STUMM: u32 = SCHRAEG | STICHNOTE;
+pub const STUMM: u64 = SCHRAEG | STICHNOTE;
 /// Was an jedem Teil einer übergebundenen Note steht.
-pub const AN_ALLEN: u32 = TREMOLI | HALS_HOCH | HALS_RUNTER | FLAGEOLETT | KREUZKOPF | SCHRAEG | STICHNOTE;
+pub const AN_ALLEN: u64 = TREMOLI | HALS_HOCH | HALS_RUNTER | FLAGEOLETT | KREUZKOPF | SCHRAEG | STICHNOTE;
 /// Wie sie im Notentext heißen (`c4/4-.`), in der Reihenfolge der Ausgabe;
 /// beim Lesen gilt der erste, mit dem es weitergeht (`trem3` vor `tr`).
-pub const ARTIKEL: [(&str, u32); 29] = [(".", STACCATO), ("-", TENUTO), (">", AKZENT), ("^", MARCATO), ("fermata", FERMATE),
+pub const ARTIKEL: [(&str, u64); 36] = [(".", STACCATO), ("-", TENUTO), (">", AKZENT), ("^", MARCATO), ("fermata", FERMATE),
     ("trem1", TREMOLO[0]), ("trem2", TREMOLO[1]), ("trem3", TREMOLO[2]), ("trline", TRILLERZUG), ("tr", TRILLER), ("arp", ARPEGGIO), ("wedge", KEIL),
     ("mordent", MORDENT), ("prall", PRALLER), ("turn", DOPPELSCHLAG), ("iturn", DOPPELSCHLAG_UM), ("down", ABSTRICH), ("up", AUFSTRICH),
     ("breath", ATEM), ("caesura", ZAESUR), ("gliss", GLISSANDO),
     ("stemup", HALS_HOCH), ("stemdown", HALS_RUNTER), ("beam", BALKEN_ZU), ("nobeam", BALKEN_NEU),
-    ("harm", FLAGEOLETT), ("x", KREUZKOPF), ("slash", SCHRAEG), ("small", STICHNOTE)];
+    ("harm", FLAGEOLETT), ("x", KREUZKOPF), ("slash", SCHRAEG), ("small", STICHNOTE),
+    ("ho", AUFSCHLAG), ("po", ABZUG), ("bend1", ZIEHEN[0]), ("bend2", ZIEHEN[1]), ("bend3", ZIEHEN[2]), ("bend4", ZIEHEN[3]), ("vib", VIBRATO)];
 
 /// Ein Triller mit Schlangenlinie, so lang wie die Note (samt Haltebogen).
-pub const TRILLERZUG: u32 = 1 << 29;
-pub const TRILLERT: u32 = TRILLER | TRILLERZUG;
+pub const TRILLERZUG: u64 = 1 << 29;
+pub const TRILLERT: u64 = TRILLER | TRILLERZUG;
 /// Kein Artikel: dieses Element (ohne Köpfe, einen Takt lang) wiederholt den
 /// Takt davor (`sim`).
-pub const WIE_DAVOR: u32 = 1 << 28;
+pub const WIE_DAVOR: u64 = 1 << 28;
 
 /// Die Durchgänge einer Klammer als Bereiche: `1,2` und `1-3`.
 pub fn durchgaenge(volta: u16) -> Vec<(u8, u8)> {
@@ -316,7 +325,7 @@ pub struct Element {
     /// Eine Pause, die nur Zeit füllt (`s`, fehlende Stimme in MusicXML).
     pub unsichtbar: bool,
     /// Artikulation (Bits `STACCATO` …).
-    pub artikel: u32,
+    pub artikel: u64,
     /// Fingersatz (0 bis 5), der unterste Ton zuerst; höchstens je Ton einer.
     pub finger: Vec<u8>,
     /// Auf welcher Saite ein Ton liegt (1 die höchste, 0 egal), der unterste
@@ -598,6 +607,8 @@ pub struct Stueck {
     pub swing: bool,
     /// Die leeren Saiten der Tab-Systeme, von unten (sonst Gitarre).
     pub stimmungen: BTreeMap<usize, Vec<i32>>,
+    /// Schlagzeugsysteme mit weniger als fünf Linien (`lines=1`).
+    pub linien: BTreeMap<usize, u8>,
     /// Die Noten stehen, wie der Spieler sie liest, nicht wie sie klingen.
     pub geschrieben: bool,
     /// Mehrere leere Takte hintereinander als eine Mehrtaktpause setzen.
@@ -830,7 +841,7 @@ pub fn text_schreiben(t: &str) -> String {
 struct Zusatz {
     dauer: i64,
     bogen: bool,
-    artikel: u32,
+    artikel: u64,
     finger: Vec<u8>,
     saiten: Vec<u8>,
     auf: u8,
@@ -879,7 +890,7 @@ fn zusatz_lesen(w: &str, z: &[char], mut i: usize, zs: &mut Zusatz) -> Ergebnis<
 
 /// Artikulation, Fingersatz und Saiten, wie sie im Notentext hinter der
 /// Dauer stehen (`-.-1-s2`).
-pub fn marken_lesen(text: &str) -> Ergebnis<(u32, Vec<u8>, Vec<u8>)> {
+pub fn marken_lesen(text: &str) -> Ergebnis<(u64, Vec<u8>, Vec<u8>)> {
     let z: Vec<char> = text.chars().filter(|c| !c.is_whitespace()).collect();
     let mut zs = Zusatz::default();
     zusatz_lesen(text, &z, 0, &mut zs)?;
@@ -907,7 +918,7 @@ fn marken_teil(e: &Element, erstes: bool, letztes: bool) -> String {
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
-            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: Tempo { zahl: 120.0, wert: None }, taktzahlen: false, seitenzahlen: false, versatz: BTreeMap::new(), programme: BTreeMap::new(), swing: false, stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, griffbilder: false, griffe_hand: BTreeMap::new(), verbund: BTreeMap::new(), leere_weg: false,
+            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], linien: BTreeMap::new(), schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: Tempo { zahl: 120.0, wert: None }, taktzahlen: false, seitenzahlen: false, versatz: BTreeMap::new(), programme: BTreeMap::new(), swing: false, stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, griffbilder: false, griffe_hand: BTreeMap::new(), verbund: BTreeMap::new(), leere_weg: false,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: vec![], gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
             angaben: Default::default(), namen: BTreeMap::new(), lied: BTreeMap::new(), kurzer_strich: None,
@@ -1908,6 +1919,12 @@ impl Stueck {
                 let s = self.system();
                 self.stimmungen.insert(s, t);
             }
+            "lines" => {
+                let n = v.parse::<u8>().ok().filter(|n| (1..=5).contains(n)).ok_or_else(|| format!("lines={} -- erwartet 1 bis 5", v))?;
+                let s = self.system();
+                if self.schluessel.get(s) != Some(&Schluessel::Schlagzeug) { return Err(format!("lines={} gibt es nur fuer Schlagzeug -- davor clef=percussion", v)); }
+                if n == 5 { self.linien.remove(&s); } else { self.linien.insert(s, n); }
+            }
             "written" => self.geschrieben = match v {
                 "on" => true,
                 "off" => false,
@@ -1937,7 +1954,7 @@ impl Stueck {
                 let i = ANGABEN.iter().position(|&a| a == k).unwrap();
                 self.angaben[i] = text_lesen(k, v)?;
             }
-            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, hide, program, swing, transpose, tuning, frames, frame, above, below, fig, mark, numbers, pages, title, subtitle, composer, lyricist oder copyright", k)),
+            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, hide, program, swing, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, pages, title, subtitle, composer, lyricist oder copyright", k)),
         }
         Ok(())
     }
@@ -2094,7 +2111,8 @@ impl Stueck {
         let name = |s: usize| self.namen.get(&s).map(|n| {
             let kurz = if n.kurz.is_empty() { String::new() } else { format!(" abbr={}", text_schreiben(&n.kurz)) };
             format!(" part={}{}", text_schreiben(&n.name), kurz)
-        }).unwrap_or_default() + &self.verbund.get(&s).map(|n| format!(" group={}", n)).unwrap_or_default() + &self.versatz.get(&s).map(|n| format!(" transpose={}", n)).unwrap_or_default() + &self.programme.get(&s).map(|n| format!(" program={}", n)).unwrap_or_default() + &self.stimmung_als_text(s);
+        }).unwrap_or_default() + &self.verbund.get(&s).map(|n| format!(" group={}", n)).unwrap_or_default() + &self.versatz.get(&s).map(|n| format!(" transpose={}", n)).unwrap_or_default() + &self.programme.get(&s).map(|n| format!(" program={}", n)).unwrap_or_default() + &self.stimmung_als_text(s)
+            + &self.linien.get(&s).filter(|_| self.linien_von(s) < 5).map(|n| format!(" lines={}", n)).unwrap_or_default();
         t.push_str(&name(0));
         let laengste = (0..self.stimmen.len()).find(|&v| self.laenge_von(v) == self.laenge()).unwrap_or(0);
         for s in 0..self.systeme() {
@@ -2671,6 +2689,11 @@ impl Stueck {
                 return aus;
             }
         }
+        if let Some(n) = ZIEHEN.iter().position(|b| e.artikel & b != 0).filter(|_| t.trommel == 0) {
+            // angeschlagen, dann in Halbtönen hinauf; oben bleibt er
+            let (n, kurz) = (n as i64 + 1, (PPQ / 4).min(d / 4));
+            return (0..=n).map(|j| (if j > 0 { kurz + kurz * (j - 1) / n } else { 0 }, if j < n { kurz + kurz * j / n } else { d }, m + j as i32)).collect();
+        }
         if nr + 1 < e.koepfe.len() { return vec![(0, d, m)]; }
         if e.artikel & TRILLERT != 0 {
             let hoch = self.nebenton(t, system, pos, 1);
@@ -2791,6 +2814,21 @@ impl Stueck {
             n -= s.len();
         }
         None
+    }
+
+    /// Die Noten (ihre Nummern), die am geschriebenen Tick `t` klingen.
+    pub fn klingend(&self, t: i64) -> Vec<usize> {
+        let mut aus = Vec::new();
+        let mut nr = 0;
+        for s in &self.stimmen {
+            let mut p = 0;
+            for e in s {
+                if p <= t && t < p + e.dauer && !e.koepfe.is_empty() && !e.unsichtbar && e.artikel & STUMM == 0 { aus.push(nr); }
+                p += e.dauer;
+                nr += 1;
+            }
+        }
+        aus
     }
 
     /// Ein Legatobogen vom Element `von` bis `bis` einer Stimme (Stellen in

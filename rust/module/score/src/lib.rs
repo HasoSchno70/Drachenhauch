@@ -16,15 +16,18 @@
 //! Der Entwurf: docs/intern/entwurf-modul-notensatz.md.
 
 mod abc;
+mod abc_schreiben;
 mod aus_midi;
 mod ausgabe;
 mod generalbass;
 mod taktart;
 mod glyphen;
 mod griffbild;
+mod midi_lesen;
 mod modell;
 mod musicxml;
 mod partitur;
+mod linien;
 mod satz;
 mod stelle;
 mod tab;
@@ -89,9 +92,12 @@ fn from_notes(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn datei_bytes(r: &Ruf, pfad: &str) -> Result<Vec<u8>, Fehler> {
+    std::fs::read(pfad).map_err(|e| r.fehler(&format!("'{}' laesst sich nicht lesen ({})", pfad, e)))
+}
+
 /// Der Text einer Datei: `.mxl` ausgepackt, sonst wie sie ist.
-fn datei_text(r: &Ruf, pfad: &str) -> Result<String, Fehler> {
-    let bytes = std::fs::read(pfad).map_err(|e| r.fehler(&format!("'{}' laesst sich nicht lesen ({})", pfad, e)))?;
+fn datei_text(r: &Ruf, pfad: &str, bytes: Vec<u8>) -> Result<String, Fehler> {
     if pfad.to_ascii_lowercase().ends_with(".mxl") || bytes.starts_with(b"PK\x03\x04") {
         return musicxml::mxl_lesen(&bytes).map_err(|e| r.fehler(&format!("'{}': {}", pfad, e)));
     }
@@ -108,7 +114,13 @@ fn load(r: &mut Ruf) -> Result<(), Fehler> {
     let pfad = r.text(0)?;
     let alle = r.ganz_oder(1, 0)? == -1;
     let teil = if alle { 0 } else { teil_nr(r, 1)? };
-    let text = datei_text(r, pfad)?;
+    let bytes = datei_bytes(r, pfad)?;
+    if midi_lesen::ist_midi(&bytes) {
+        let s = midi_lesen::lesen(&bytes, (!alle).then_some(teil)).map_err(|e| r.fehler(&format!("'{}': {}", pfad, e)))?;
+        r.gib_handle(SCORE, Box::new(Partitur::neu(s)));
+        return Ok(());
+    }
+    let text = datei_text(r, pfad, bytes)?;
     let s = if alle && musicxml::ist_musicxml(&text) { musicxml::alle_lesen(&text).map_err(|e| r.fehler(&e))? } else { stueck_aus(r, &text, teil)? };
     r.gib_handle(SCORE, Box::new(Partitur::neu(s)));
     Ok(())
@@ -116,11 +128,13 @@ fn load(r: &mut Ruf) -> Result<(), Fehler> {
 
 fn parts(r: &mut Ruf) -> Result<(), Fehler> {
     let pfad = r.text(0)?;
-    let text = datei_text(r, pfad)?;
-    let namen = if abc::ist_abc(&text) { abc::titel(&text) } else if musicxml::ist_musicxml(&text) {
+    let bytes = datei_bytes(r, pfad)?;
+    let midi = midi_lesen::ist_midi(&bytes);
+    let text = if midi { String::new() } else { datei_text(r, pfad, bytes.clone())? };
+    let namen = if midi { midi_lesen::namen(&bytes).map_err(|e| r.fehler(&format!("'{}': {}", pfad, e)))? } else if abc::ist_abc(&text) { abc::titel(&text) } else if musicxml::ist_musicxml(&text) {
         musicxml::stimmen(&text).map_err(|e| r.fehler(&e))?
     } else {
-        return Err(r.fehler(&format!("'{}' ist weder MusicXML noch ABC", pfad)));
+        return Err(r.fehler(&format!("'{}' ist weder MusicXML noch ABC noch MIDI", pfad)));
     };
     let w: Vec<Wert> = namen.into_iter().map(Wert::Text).collect();
     r.gib_feld(typ::STRING, &w)
@@ -178,6 +192,8 @@ fn save(r: &mut Ruf) -> Result<(), Fehler> {
     let klein = pfad.to_ascii_lowercase();
     let bytes = if klein.ends_with(".mid") || klein.ends_with(".midi") {
         ausgabe::midi(&p.stueck)
+    } else if klein.ends_with(".abc") {
+        abc_schreiben::schreiben(&p.stueck).into_bytes()
     } else if klein.ends_with(".svg") {
         svg_von(r, p, None)?.into_bytes()
     } else if klein.ends_with(".mxl") {
@@ -212,6 +228,13 @@ fn svg_text(r: &mut Ruf) -> Result<(), Fehler> {
 fn musicxml_text(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
     r.gib_text(&musicxml::schreiben(&p.stueck));
+    Ok(())
+}
+
+/// Das Stueck als ABC.
+fn abc_text(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_text(&abc_schreiben::schreiben(&p.stueck));
     Ok(())
 }
 
@@ -734,6 +757,26 @@ fn shapes(r: &mut Ruf) -> Result<(), Fehler> {
     zahlen(r, &s.dreiecke)
 }
 
+/// Zu welchem Element jedes Zeichen, jede Linie, jedes Dreieck gehoert.
+fn nummern(r: &mut Ruf, art: usize) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let w: Vec<Wert> = gesetzt(r, p)?.von[art].iter().map(|&n| Wert::Ganz(n)).collect();
+    r.gib_feld(typ::INTEGER, &w)
+}
+fn glyph_notes(r: &mut Ruf) -> Result<(), Fehler> { nummern(r, 0) }
+fn line_notes(r: &mut Ruf) -> Result<(), Fehler> { nummern(r, 1) }
+fn shape_notes(r: &mut Ruf) -> Result<(), Fehler> { nummern(r, 2) }
+
+/// Was an einem gespielten Schlag klingt.
+fn notes_playing(r: &mut Ruf) -> Result<(), Fehler> {
+    let beat = r.zahl(1)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let t = (beat * modell::PPQ as f64).round() as i64;
+    let da = beat >= 0.0 && t < p.stueck.spiel_laenge();
+    let w: Vec<Wert> = if da { p.stueck.klingend(p.stueck.geschrieben_an(t)) } else { vec![] }.into_iter().map(|n| Wert::Ganz(n as i64)).collect();
+    r.gib_feld(typ::INTEGER, &w)
+}
+
 /// Der Umriss eines Musikzeichens als ein Vieleck (x, y, x, y ...).
 fn glyph_outline(r: &mut Ruf) -> Result<(), Fehler> {
     let n = r.ganz(0)?;
@@ -778,6 +821,7 @@ modul!("score",
         befehl!("SCORE_PART_EXTRACT", "SCORE_PART_EXTRACT(score: SCORE, part: INTEGER) AS SCORE", part_extract),
         befehl!("SCORE_SAVE", "SCORE_SAVE(score: SCORE, path: STRING)", save),
         befehl!("SCORE_SVG$", "SCORE_SVG$(score: SCORE, page: INTEGER = -1) AS STRING", svg_text),
+        befehl!("SCORE_ABC$", "SCORE_ABC$(score: SCORE) AS STRING", abc_text),
         befehl!("SCORE_MUSICXML$", "SCORE_MUSICXML$(score: SCORE) AS STRING", musicxml_text),
         befehl!("SCORE_ADD", "SCORE_ADD(score: SCORE, text: STRING)", add),
         befehl!("SCORE_ADD_NOTE", "SCORE_ADD_NOTE(score: SCORE, pitch: INTEGER, beats: FLOAT, tie: BOOLEAN = FALSE)", add_note),
@@ -820,6 +864,10 @@ modul!("score",
         befehl!("SCORE_CURSOR", "SCORE_CURSOR(score: SCORE, beat: FLOAT) AS ARRAY OF FLOAT", cursor),
         befehl!("SCORE_GLYPH_OUTLINE", "SCORE_GLYPH_OUTLINE(code: INTEGER) AS ARRAY OF FLOAT", glyph_outline),
         befehl!("SCORE_EVENTS", "SCORE_EVENTS(score: SCORE) AS ARRAY OF FLOAT", events),
+        befehl!("SCORE_GLYPH_NOTES", "SCORE_GLYPH_NOTES(score: SCORE) AS ARRAY OF INTEGER", glyph_notes),
+        befehl!("SCORE_LINE_NOTES", "SCORE_LINE_NOTES(score: SCORE) AS ARRAY OF INTEGER", line_notes),
+        befehl!("SCORE_SHAPE_NOTES", "SCORE_SHAPE_NOTES(score: SCORE) AS ARRAY OF INTEGER", shape_notes),
+        befehl!("SCORE_NOTES_PLAYING", "SCORE_NOTES_PLAYING(score: SCORE, beat: FLOAT) AS ARRAY OF INTEGER", notes_playing),
         befehl!("SCORE_NOTE_AT", "SCORE_NOTE_AT(score: SCORE, x: FLOAT, y: FLOAT) AS INTEGER", note_at),
         befehl!("SCORE_NOTE_START", "SCORE_NOTE_START(score: SCORE, idx: INTEGER) AS FLOAT", note_start),
         befehl!("SCORE_NOTE_BEATS", "SCORE_NOTE_BEATS(score: SCORE, idx: INTEGER) AS FLOAT", note_beats),
@@ -842,16 +890,17 @@ modul!("score",
 doku!(
     befehle: [
         ("SCORE_NEW", "ein Stueck aus Notentext (time=3/4 key=G title=\"...\" lyrics=\"Al-le ...\" c4/4-. <d f a>/8( {3 e/8 f g)} |: voice=2 staff=2 ...) oder MusicXML", "a piece from note text (time=3/4 key=G title=\"...\" lyrics=\"Al-le ...\" c4/4-. <d f a>/8( {3 e/8 f g)} |: voice=2 staff=2 ...) or MusicXML"),
-        ("SCORE_LOAD", "ein Stueck aus einer Datei: Notentext, MusicXML (.musicxml, .xml) oder .mxl; part waehlt den Teil, -1 nimmt alle untereinander", "a piece from a file: note text, MusicXML (.musicxml, .xml) or .mxl; part picks the part, -1 takes all of them"),
+        ("SCORE_LOAD", "ein Stueck aus einer Datei: Notentext, ABC, MusicXML (.musicxml, .xml, .mxl) oder MIDI (.mid); part waehlt den Teil, -1 nimmt alle untereinander", "a piece from a file: note text, ABC, MusicXML (.musicxml, .xml, .mxl) or MIDI (.mid); part picks the part, -1 takes all of them"),
         ("SCORE_PART_COUNT", "Zahl der Instrumente (im Notentext part=\"...\" an ihrem ersten System)", "number of instruments (part=\"...\" at their first staff in note text)"),
         ("SCORE_PART_NAME$", "der Name eines Instruments (ab 0)", "the name of an instrument (from 0)"),
         ("SCORE_PART_PROGRAM", "der Klang eines Instruments nach General MIDI, 1 bis 128 (im Notentext program=41; ohne: 1, Klavier)", "the sound of an instrument in General MIDI, 1 to 128 (program=41 in note text; without: 1, a piano)"),
         ("SCORE_PART_STAFF", "das erste System eines Instruments (ab 1)", "the first staff of an instrument (from 1)"),
         ("SCORE_PART_EXTRACT", "ein Instrument als eigenes Stueck (Stimmauszug)", "one instrument as a piece of its own"),
         ("SCORE_FROM_NOTES", "ein Stueck aus gespielten Toenen (je Note Beginn, Dauer in Vierteln, Ton, Anschlag, Spur -- wie SCORE_EVENTS): quantisiert, Triolen, Systeme, Stimmen, Tonart und Schreibweise; options etwa \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\"", "a piece from played notes (per note start, duration in quarter beats, pitch, velocity, track -- like SCORE_EVENTS): quantized, triplets, staves, voices, key and spelling; options like \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\""),
-        ("SCORE_PARTS", "die Namen der Teile (part) einer MusicXML-Datei", "the names of the parts of a MusicXML file"),
-        ("SCORE_SAVE", "speichern: .musicxml/.xml als MusicXML, .mxl gepackt, .mid zum Hoeren, .svg das Bild des letzten Satzes, sonst Notentext", "save: .musicxml/.xml as MusicXML, .mxl packed, .mid to listen to, .svg the picture of the last layout, else note text"),
+        ("SCORE_PARTS", "die Namen der Teile (part) einer MusicXML- oder MIDI-Datei, die Titel einer ABC-Datei", "the names of the parts of a MusicXML or MIDI file, the titles of an ABC file"),
+        ("SCORE_SAVE", "speichern: .musicxml/.xml als MusicXML, .mxl gepackt, .abc als ABC, .mid zum Hoeren, .svg das Bild des letzten Satzes, sonst Notentext", "save: .musicxml/.xml as MusicXML, .mxl packed, .abc as ABC, .mid to listen to, .svg the picture of the last layout, else note text"),
         ("SCORE_SVG$", "das Bild des letzten Satzes als SVG-Text: alles, oder eine Seite (ab 0)", "the picture of the last layout as SVG text: all of it, or one page (from 0)"),
+        ("SCORE_ABC$", "das Stueck als ABC-Text", "the piece as ABC text"),
         ("SCORE_MUSICXML$", "das Stueck als MusicXML-Text", "the piece as MusicXML text"),
         ("SCORE_ADD", "Notentext anhaengen", "append note text"),
         ("SCORE_ADD_NOTE", "einen MIDI-Ton anhaengen, Dauer in Vierteln; Schreibweise nach der Tonart", "append a MIDI pitch, duration in quarter beats; spelled after the key"),
@@ -894,6 +943,10 @@ doku!(
         ("SCORE_CURSOR", "x, oben, unten des Spielkopfs bei diesem (gespielten) Schlag", "x, top, bottom of the playhead at this (played) beat"),
         ("SCORE_GLYPH_OUTLINE", "der Umriss eines Musikzeichens als ein gefuelltes Vieleck (x, y, x, y ...) bei Groesse 1 -- mal der Groesse aus SCORE_GLYPHS, ab seinem Punkt; fuer PDF_POLYGON_FILL", "the outline of a music glyph as one filled polygon (x, y, x, y ...) at size 1 -- times the size from SCORE_GLYPHS, from its point; for PDF_POLYGON_FILL"),
         ("SCORE_EVENTS", "je Ereignis 5 Zahlen: Schlag, Dauer, Ton (60.5: ein Viertelton ueber c4), Staerke, Stimme -- Wiederholungen ausgeschrieben", "5 numbers per event: beat, duration, pitch (60.5: a quarter tone above c4), velocity, voice -- repeats written out"),
+        ("SCORE_GLYPH_NOTES", "zu jedem Zeichen aus SCORE_GLYPHS die Nummer der Note, zu der es gehoert, -1: zu keiner -- um Noten einzufaerben", "for each glyph of SCORE_GLYPHS the index of the note it belongs to, -1: none -- to colour notes"),
+        ("SCORE_LINE_NOTES", "dasselbe zu jeder Linie aus SCORE_LINES", "the same for each line of SCORE_LINES"),
+        ("SCORE_SHAPE_NOTES", "dasselbe zu jedem Dreieck aus SCORE_SHAPES", "the same for each triangle of SCORE_SHAPES"),
+        ("SCORE_NOTES_PLAYING", "die Nummern der Noten, die an einem gespielten Schlag klingen", "the indexes of the notes that sound at a played beat"),
         ("SCORE_NOTE_AT", "die Nummer der Note, des Akkords oder der Pause an diesem Punkt des Satzes, -1: keine", "the index of the note, chord or rest at this point of the layout, -1: none"),
         ("SCORE_NOTE_START", "wo ein Element beginnt (Schlag, geschrieben)", "where an element starts (beat, as written)"),
         ("SCORE_NOTE_BEATS", "die Dauer eines Elements in Vierteln", "the duration of an element in quarter beats"),
@@ -927,6 +980,12 @@ doku!(
         ("tempo={} -- vor dem = steht ein Notenwert: 1, 2, 4, 8 oder 16, auch mit Punkt (4.=60)", "tempo={} -- a note value stands before the =: 1, 2, 4, 8 or 16, also dotted (4.=60)"),
         ("'{after': ein Nachschlag steht hinter einer Note", "'{after': an after-grace stands behind a note"),
         ("'{}': mehr als zwei Gruppen ineinander", "'{}': more than two tuplets inside each other"),
+        ("'{}': keine MIDI-Datei", "'{}': not a MIDI file"),
+        ("'{}': MIDI-Datei ohne Noten", "'{}': a MIDI file without notes"),
+        ("'{}': MIDI-Datei mit mehr als 100000 Vierteln", "'{}': a MIDI file of more than 100000 quarter beats"),
+        ("'{}': MIDI-Datei ohne Zeitmass", "'{}': a MIDI file without a time division"),
+        ("'{}': part {} -- die Datei hat {} Instrumente (gezaehlt ab 0)", "'{}': part {} -- the file has {} instruments (counted from 0)"),
+        ("'{}' ist weder MusicXML noch ABC noch MIDI", "'{}' is neither MusicXML nor ABC nor MIDI"),
         ("part {} -- erwartet 0 bis {}", "part {} -- expected 0 to {}"),
         ("part {} -- erwartet 0 oder mehr (-1: alle)", "part {} -- expected 0 or more (-1: all)"),
         ("{} Systeme -- das Modul kann hoechstens {}", "{} staves -- the module can do at most {}"),
@@ -948,6 +1007,8 @@ doku!(
         ("mitten in einer Triole laesst sich nichts einfuegen", "nothing can be inserted inside a tuplet"),
         ("die Dauer reicht in eine Triole -- dort bleibt jede Note, wie sie ist", "the duration reaches into a tuplet -- every note there stays as it is"),
         ("transpose={} -- erwartet -36 bis 36 Halbtoene, Klarinette in B: -2", "transpose={} -- expected -36 to 36 semitones, clarinet in B flat: -2"),
+        ("lines={} -- erwartet 1 bis 5", "lines={} -- expected 1 to 5"),
+        ("lines={} gibt es nur fuer Schlagzeug -- davor clef=percussion", "lines={} is only for drums -- clef=percussion before it"),
         ("written={} -- erwartet on oder off", "written={} -- expected on or off"),
         ("Zeichen {} gibt es in Noto Music nicht", "Noto Music has no glyph {}"),
         ("multirest={} -- erwartet on oder off", "multirest={} -- expected on or off"),

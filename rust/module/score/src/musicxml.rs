@@ -6,14 +6,13 @@
 //! Auftretens) -- mit Akkorden, Haltebögen, Legatobögen, Artikulation,
 //! Pausen, Triolen, Dynamik, Tempo, Takt- und Tonartwechseln,
 //! Wiederholungen samt Klammern, Schlüsseln und Schlüsselwechseln, Gabeln,
-//! Akkordsymbolen, Oktavierung, Pedal und Fingersatz. Was das
-//! Modell noch nicht kennt (Triolen über den Taktstrich), ist ein Fehler mit
-//! Taktnummer, kein stilles Weglassen. Geschrieben wird MusicXML 4.0.
+//! Akkordsymbolen, Oktavierung, Pedal und Fingersatz. Was sich
+//! nicht lesen lässt, ist ein Fehler mit Taktnummer, kein stilles Weglassen. Geschrieben wird MusicXML 4.0.
 //!
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
 //! Attribute, Text und die fünf Entitäten -- keine Namensräume, kein Schema.
 
-use crate::modell::{Strich, zerlegen, Tempo, Zeigen, ohne_striche, STRICHE, TRILLERT, TRILLERZUG, staerke_klang, staerke_lesen, staerke_name, zahl, STAMM, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, HALS_HOCH, HALS_RUNTER, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
+use crate::modell::{Strich, AUFSCHLAG, ABZUG, VIBRATO, ZIEHEN, zerlegen, Tempo, Zeigen, ohne_striche, STRICHE, TRILLERT, TRILLERZUG, staerke_klang, staerke_lesen, staerke_name, zahl, STAMM, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, HALS_HOCH, HALS_RUNTER, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
     MAX_SYSTEME, PPQ, STACCATO, TENUTO};
 use crate::griffbild::{self, Bild};
 use crate::partitur::Name;
@@ -771,7 +770,7 @@ fn lyric_lesen(st: &mut Stueck, el: &Knoten, v: usize, melisma: &mut [bool; MAX_
 }
 
 /// Artikulation und Verzierungen: Bit, Gruppe und Name in `<notations>`.
-const ZEICHEN: [(u32, &str, &str); 14] = [(STACCATO, "articulations", "staccato"), (TENUTO, "articulations", "tenuto"), (AKZENT, "articulations", "accent"),
+const ZEICHEN: [(u64, &str, &str); 14] = [(STACCATO, "articulations", "staccato"), (TENUTO, "articulations", "tenuto"), (AKZENT, "articulations", "accent"),
     (MARCATO, "articulations", "strong-accent"), (KEIL, "articulations", "staccatissimo"), (ATEM, "articulations", "breath-mark"),
     (ZAESUR, "articulations", "caesura"), (TRILLERT, "ornaments", "trill-mark"), (MORDENT, "ornaments", "mordent"), (PRALLER, "ornaments", "inverted-mordent"),
     (DOPPELSCHLAG, "ornaments", "turn"), (DOPPELSCHLAG_UM, "ornaments", "inverted-turn"), (ABSTRICH, "technical", "down-bow"), (AUFSTRICH, "technical", "up-bow")];
@@ -800,11 +799,21 @@ fn notationen_lesen(st: &mut Stueck, el: &Knoten, v: usize, legato: &mut [Vec<St
                 "tremolo" if k.attr("type").unwrap_or("single") == "single" =>
                     k.text.trim().parse::<usize>().ok().and_then(|n| TREMOLO.get(n.wrapping_sub(1))).copied().unwrap_or(0),
                 "trill-mark" => TRILLER,
+                "hammer-on" if k.attr("type") == Some("start") => AUFSCHLAG,
+                "pull-off" if k.attr("type") == Some("start") => ABZUG,
+                "bend" => match k.text_von("bend-alter").and_then(|a| a.parse::<f64>().ok()) {
+                    Some(a) if a > 0.0 => ZIEHEN[(a.round() as usize).clamp(1, 4) - 1],
+                    _ => 0,
+                },
                 name => ZEICHEN.iter().find(|z| z.2 == name).map(|z| z.0).unwrap_or(0),
             };
         }
         if n.alle("glissando").chain(n.alle("slide")).any(|g| g.attr("type") == Some("start")) { e.artikel |= GLISSANDO; }
-        if n.alle("ornaments").flat_map(|o| o.alle("wavy-line")).any(|w| w.attr("type") == Some("start")) { e.artikel |= TRILLERT; }
+        if n.alle("ornaments").flat_map(|o| o.alle("wavy-line")).any(|w| w.attr("type") == Some("start")) {
+            // eine Schlange ohne tr, die an derselben Note endet, ist ein Vibrato
+            let allein = n.alle("ornaments").flat_map(|o| o.alle("wavy-line")).any(|w| w.attr("type") == Some("stop")) && e.artikel & TRILLER == 0;
+            e.artikel |= if allein { VIBRATO } else { TRILLERT };
+        }
         if e.artikel & TRILLERZUG != 0 { e.artikel &= !TRILLER; }
         if n.kind("fermata").is_some() { e.artikel |= FERMATE; }
         if n.kind("arpeggiate").is_some() { e.artikel |= ARPEGGIO; }
@@ -1067,7 +1076,8 @@ fn attribute(st: &mut Stueck, el: &Knoten, nr: &str, teilung: &mut f64, pos: i64
             let alter = t.text_von("tuning-alter").and_then(|a| a.parse::<f64>().ok()).unwrap_or(0.0) as i32;
             Some((t.text_von("tuning-octave")?.parse::<i32>().ok()? + 1) * 12 + STAMM[stufe] + alter)
         }).collect();
-        if st.tab(s) && (3..=10).contains(&saiten.len()) { st.stimmungen.insert(s, saiten); }
+        if let Some(n @ 1..=4) = d.text_von("staff-lines").and_then(|n| n.parse::<u8>().ok()).filter(|_| st.schluessel.get(s) == Some(&Schluessel::Schlagzeug)) { st.linien.insert(s, n); }
+        if st.tab(s) && (3..=10).contains(&saiten.len()) && saiten != crate::tab::GITARRE { st.stimmungen.insert(s, saiten); }
     }
     if let Some(t) = el.kind("transpose").filter(|_| st.versatz.is_empty()) {
         let z = |n: &str| t.text_von(n).and_then(|c| c.parse::<f64>().ok()).unwrap_or(0.0) as i32;
@@ -1328,9 +1338,9 @@ fn hoehe_xml(t: &Ton) -> String {
 }
 
 /// Instrument und Notenkopf eines Schlagzeugtons.
-fn trommel_xml(t: &Ton, teil: usize) -> (String, &'static str) {
+fn trommel_xml(t: &Ton, teil: usize, linien: i32) -> (String, &'static str) {
     if t.trommel == 0 { return (String::new(), ""); }
-    (format!("        <instrument id=\"P{}-I{}\"/>\n", teil, t.trommel), match trommel::form(t.trommel) {
+    (format!("        <instrument id=\"P{}-I{}\"/>\n", teil, t.trommel), match trommel::form_auf(t.trommel, linien) {
         Form::Normal => "",
         Form::Kreuz => "        <notehead>x</notehead>\n",
         Form::Kreis => "        <notehead>circle-x</notehead>\n",
@@ -1394,6 +1404,7 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, balken: &str, teil: usize, sti
     for gruppe in ["articulations", "ornaments", "technical"] {
         let mut drin: String = ZEICHEN.iter().filter(|(b, g, _)| t.artikel & b != 0 && *g == gruppe).map(|(_, _, n)| format!("            <{}/>\n", n)).collect();
         if gruppe == "ornaments" {
+            if t.artikel & VIBRATO != 0 { drin.push_str("            <wavy-line type=\"start\" number=\"2\"/>\n            <wavy-line type=\"stop\" number=\"2\"/>\n"); }
             if t.artikel & TRILLERZUG != 0 { drin.push_str("            <wavy-line type=\"start\" number=\"1\"/>\n"); }
             if t.zug_zu { drin.push_str("            <wavy-line type=\"stop\" number=\"1\"/>\n"); }
             if let Some(n) = TREMOLO.iter().position(|b| t.artikel & b != 0) { drin.push_str(&format!("            <tremolo type=\"single\">{}</tremolo>\n", n + 1)); }
@@ -1402,9 +1413,16 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, balken: &str, teil: usize, sti
                 drin.push_str(&format!("            <tremolo type=\"{}\">{}</tremolo>\n", art, tremolo));
             }
         }
+        if gruppe == "technical" {
+            for (bit, name, wort) in [(AUFSCHLAG, "hammer-on", "H"), (ABZUG, "pull-off", "P")] {
+                if t.zu & bit != 0 { drin.push_str(&format!("            <{} type=\"stop\" number=\"1\"/>\n", name)); }
+                if t.artikel & bit != 0 { drin.push_str(&format!("            <{0} type=\"start\" number=\"1\">{1}</{0}>\n", name, wort)); }
+            }
+            if let Some(n) = ZIEHEN.iter().position(|b| t.artikel & b != 0) { drin.push_str(&format!("            <bend><bend-alter>{}</bend-alter></bend>\n", n + 1)); }
+        }
         if !drin.is_empty() { einmal.push_str(&format!("          <{0}>\n{1}          </{0}>\n", gruppe, drin)); }
     }
-    if t.gliss_zu { einmal.push_str("          <slide type=\"stop\" number=\"1\"/>\n"); }
+    if t.zu & GLISSANDO != 0 { einmal.push_str("          <slide type=\"stop\" number=\"1\"/>\n"); }
     if t.artikel & GLISSANDO != 0 { einmal.push_str("          <slide type=\"start\" number=\"1\"/>\n"); }
     if t.artikel & FERMATE != 0 { einmal.push_str("          <fermata type=\"upright\"/>\n"); }
     if t.pause() {
@@ -1432,7 +1450,7 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, balken: &str, teil: usize, sti
         x.push_str(&format!("        <duration>{}</duration>\n", t.dauer));
         if k.fortsetzung && !stich { x.push_str("        <tie type=\"stop\"/>\n"); }
         if k.bogen && !stich { x.push_str("        <tie type=\"start\"/>\n"); }
-        let (instrument, mut kopf) = trommel_xml(&k.ton, teil);
+        let (instrument, mut kopf) = trommel_xml(&k.ton, teil, t.linien);
         if t.artikel & FLAGEOLETT != 0 && i + 1 == t.koepfe.len() { kopf = "        <notehead filled=\"no\">diamond</notehead>\n"; }
         if t.artikel & KREUZKOPF != 0 { kopf = "        <notehead>x</notehead>\n"; }
         if t.artikel & SCHRAEG != 0 { kopf = "        <notehead>slash</notehead>\n"; }
@@ -1478,7 +1496,7 @@ fn kleine_xml(x: &mut String, t: &satz::Teil, nach: bool, stimme: usize, teil: u
             x.push_str(&format!("      <note>\n        <grace{}/>\n", art));
             if i > 0 { x.push_str("        <chord/>\n"); }
             x.push_str(&hoehe_xml(&k.ton));
-            let (instrument, kopf) = trommel_xml(&k.ton, teil);
+            let (instrument, kopf) = trommel_xml(&k.ton, teil, t.linien);
             x.push_str(&format!("{}        <voice>{}</voice>\n        <type>{}</type>\n{}", instrument, stimme, typ_name(g.wert), "        <dot/>\n".repeat(g.punkte as usize)));
             if let Some(v) = k.vorzeichen { x.push_str(&format!("        <accidental{}>{}</accidental>\n", vorsicht(k), vz_name(v))); }
             x.push_str(kopf);
@@ -1674,6 +1692,8 @@ fn teilung_kuerzen(x: &str) -> String {
 /// Die Takte eines Instruments, des `nr`-ten Teils (ab 1).
 fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
     let mut st = st.tab_ausschreiben();
+    // in MusicXML liegt E4 auf der untersten Linie, so wenige es sind
+    if let Some(s) = st.auf_linien(Some(0)) { st = s; }
     // Takte, die den davor wiederholen, stehen mit ihren Noten da.
     let mut sim: std::collections::BTreeSet<(usize, i64)> = Default::default();
     for v in 0..st.stimmen.len() {
@@ -1725,8 +1745,12 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
                 PPQ, st.tonart, crate::taktart::xml((st.zaehler, st.nenner), &st.taktbild)));
             if systeme > 1 { x.push_str(&format!("        <staves>{}</staves>\n", systeme)); }
             for (s, &sl) in st.schluessel.iter().enumerate() { x.push_str(&clef_xml(s, sl, systeme)); }
-            for s in (0..systeme).filter(|&s| st.tab(s)) {
+            for s in (0..systeme).filter(|&s| st.tab(s) || st.linien_von(s) < 5) {
                 let nummer = if systeme > 1 { format!(" number=\"{}\"", s + 1) } else { String::new() };
+                if !st.tab(s) {
+                    x.push_str(&format!("        <staff-details{}>\n          <staff-lines>{}</staff-lines>\n        </staff-details>\n", nummer, st.linien_von(s)));
+                    continue;
+                }
                 x.push_str(&format!("        <staff-details{}>\n          <staff-lines>{}</staff-lines>\n", nummer, st.stimmung(s).len()));
                 for (i, &m) in st.stimmung(s).iter().enumerate() {
                     let t = st.schreibweise_in(m, 0);

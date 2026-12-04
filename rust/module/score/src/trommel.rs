@@ -45,6 +45,12 @@ pub fn form(midi: u8) -> Form {
     TROMMELN.iter().find(|t| t.1 == midi).map(|t| t.4).unwrap_or(Form::Kreuz)
 }
 
+/// Dasselbe in einem System mit so vielen Linien: auf weniger als fünf sagt
+/// schon die Lage, welches Instrument es ist.
+pub fn form_auf(midi: u8, linien: i32) -> Form {
+    if linien < 5 && !TROMMELN.iter().any(|t| t.1 == midi) { Form::Normal } else { form(midi) }
+}
+
 pub fn name(midi: u8) -> String {
     TROMMELN.iter().find(|t| t.1 == midi).map(|t| t.0.to_string()).unwrap_or_else(|| format!("x{}", midi))
 }

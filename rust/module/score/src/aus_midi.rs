@@ -28,6 +28,8 @@ pub struct Wahl {
     /// Die Schluessel der Systeme von oben (`clefs=treble,bass`); fehlt
     /// einer, nach der Lage.
     pub schluessel: Vec<Schluessel>,
+    /// Hier ist das Stück zu Ende (aus einer Datei).
+    pub ende: i64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -36,7 +38,7 @@ pub enum Systeme { Auto, Eins, Zwei, Spuren }
 impl Default for Wahl {
     fn default() -> Wahl {
         Wahl { takt: (4, 4), tonart: None, tempo: 120.0, raster: PPQ / 4, tuolen: true, systeme: Systeme::Auto, teilung: 60,
-               stimmen: 2, dynamik: true, schluessel: Vec::new() }
+               stimmen: 2, dynamik: true, schluessel: Vec::new(), ende: i64::MAX }
     }
 }
 
@@ -137,47 +139,54 @@ impl Klang {
 }
 
 const TRIOLE: i64 = PPQ / 3;
+const SECHSTEL: i64 = PPQ / 6;
 
 /// Je Viertel: gerade oder als Triole (Achteltriolen)? Eine Triole, wenn
 /// mindestens zwei Einsätze im Viertel liegen, einer davon auf einem
 /// Drittel, und die Triolen-Lagen weniger als halb so weit danebenliegen.
-fn triolen_viertel(noten: &[Gespielt], raster: i64, viertel: usize) -> Vec<bool> {
+/// Liefert die kleinste Dauer darin: ein Triolenachtel, ein Triolensechzehntel
+/// (ab vier Einsätzen) oder 0, also gerade.
+fn triolen_viertel(noten: &[Gespielt], raster: i64, viertel: usize) -> Vec<i64> {
     let mut einsaetze: Vec<Vec<f64>> = vec![Vec::new(); viertel];
     for n in noten {
         let b = ((n.start + raster as f64 / 2.0) / PPQ as f64).floor().max(0.0) as usize;
         if b < viertel { einsaetze[b].push(n.start - (b as i64 * PPQ) as f64); }
     }
     einsaetze.iter().map(|e| {
-        if e.len() < 2 { return false; }
+        if e.len() < 2 { return 0; }
         let fehler = |r: i64| e.iter().map(|&x| (x - (x / r as f64).round() * r as f64).abs()).sum::<f64>();
-        let drittel = e.iter().any(|&x| {
-            let k = (x / TRIOLE as f64).round() as i64;
-            (k == 1 || k == 2) && (x - (k * TRIOLE) as f64).abs() < TRIOLE as f64 / 4.0
-        });
-        drittel && fehler(TRIOLE) < 0.5 * fehler(raster)
+        let lagen = |r: i64| -> std::collections::BTreeSet<i64> {
+            e.iter().map(|&x| (x, (x / r as f64).round() as i64)).filter(|&(x, k)| (x - (k * r) as f64).abs() < r as f64 / 4.0).map(|x| x.1).collect()
+        };
+        let drittel = lagen(TRIOLE).iter().any(|&k| k == 1 || k == 2);
+        if drittel && fehler(TRIOLE) < 0.5 * fehler(raster) { return TRIOLE; }
+        let s = lagen(SECHSTEL);
+        if s.len() >= 4 && s.iter().any(|&k| k % 3 != 0) && fehler(SECHSTEL) < 0.5 * fehler(raster) { return SECHSTEL; }
+        0
     }).collect()
 }
 
 /// Einen Zeitpunkt auf das Raster seines Viertels ziehen.
-fn quantisiert(t: f64, raster: i64, triolen: &[bool]) -> i64 {
+fn quantisiert(t: f64, raster: i64, triolen: &[i64]) -> i64 {
     let b = ((t + raster as f64 / 2.0) / PPQ as f64).floor().max(0.0) as usize;
-    if triolen.get(b).copied().unwrap_or(false) {
-        let basis = b as i64 * PPQ;
-        basis + ((t - basis as f64) / TRIOLE as f64).round() as i64 * TRIOLE
-    } else {
-        ((t / raster as f64).round() as i64 * raster).max(0)
+    match triolen.get(b) {
+        Some(&r) if r > 0 => {
+            let basis = b as i64 * PPQ;
+            basis + ((t - basis as f64) / r as f64).round() as i64 * r
+        }
+        _ => ((t / raster as f64).round() as i64 * raster).max(0),
     }
 }
 
-/// Die kleinste Dauer an einer Stelle: ein Triolenachtel oder das Raster.
-fn einheit(t: i64, raster: i64, triolen: &[bool]) -> i64 {
-    if triolen.get((t / PPQ) as usize).copied().unwrap_or(false) { TRIOLE } else { raster }
+/// Die kleinste Dauer an einer Stelle: eine Triolennote oder das Raster.
+fn einheit(t: i64, raster: i64, triolen: &[i64]) -> i64 {
+    triolen.get((t / PPQ) as usize).copied().filter(|&r| r > 0).unwrap_or(raster)
 }
 
 /// Die Tonart nach Krumhansl und Kessler: die Tonklassen nach der Dauer
 /// gewichtet, mit den 24 Profilen verglichen. Liefert die Vorzeichen und
 /// ob es Moll ist (dann der Grundton für den Leitton).
-fn tonart_erkennen(noten: &[Gespielt]) -> (i32, Option<i32>) {
+pub fn tonart_erkennen(noten: &[Gespielt]) -> (i32, Option<i32>) {
     const DUR: [f64; 12] = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
     const MOLL: [f64; 12] = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
     let mut h = [0.0f64; 12];
@@ -257,21 +266,26 @@ pub fn notieren(noten: &[Gespielt], w: &Wahl) -> Ergebnis<Stueck> {
     st.nenner = w.takt.1;
     st.tempo_setzen(w.tempo.into())?;
     if noten.is_empty() { return Ok(st); }
+    let (tonart, moll) = match w.tonart { Some(t) => (t, None), None => tonart_erkennen(noten) };
+    st.tonart = tonart;
+    notieren_in(st, noten, w, &[(0, moll)])
+}
+
+/// Dasselbe in ein leeres Stück, das seine Takte und Tonarten schon kennt;
+/// `moll`: ab wo der Grundton einer Molltonart gilt (None: Dur).
+pub fn notieren_in(mut st: Stueck, noten: &[Gespielt], w: &Wahl, moll: &[(i64, Option<i32>)]) -> Ergebnis<Stueck> {
+    if noten.is_empty() { return Ok(st); }
 
     // Quantisieren
     let ende = noten.iter().map(|n| n.ende).fold(0.0, f64::max);
     let viertel = (ende / PPQ as f64).ceil() as usize + 2;
-    let triolen = if w.tuolen { triolen_viertel(noten, w.raster, viertel) } else { vec![false; viertel] };
+    let triolen = if w.tuolen { triolen_viertel(noten, w.raster, viertel) } else { vec![0; viertel] };
     let q: Vec<(i64, i64, &Gespielt)> = noten.iter().map(|n| {
         let s = quantisiert(n.start, w.raster, &triolen);
         let mut e = quantisiert(n.ende, w.raster, &triolen);
         if e <= s { e = s + einheit(s, w.raster, &triolen); }
         (s, e, n)
     }).collect();
-
-    // Tonart
-    let (tonart, moll) = match w.tonart { Some(t) => (t, None), None => tonart_erkennen(noten) };
-    st.tonart = tonart;
 
     // Systeme: (Nummer je Ton, Zahl)
     let spuren: Vec<i64> = { let mut s: Vec<i64> = noten.iter().map(|n| n.spur).collect(); s.sort(); s.dedup(); s };
@@ -292,7 +306,9 @@ pub fn notieren(noten: &[Gespielt], w: &Wahl) -> Ergebnis<Stueck> {
     };
     let systeme = match systeme_art { Systeme::Zwei => 2, Systeme::Spuren => spuren.len().min(MAX_SYSTEME), _ => 1 };
 
-    let takt_laenge = st.zaehler * 4 * PPQ / st.nenner;
+    let grenzen: Vec<i64> = st.takte_bis((viertel as i64 + 1) * PPQ).iter().map(|t| t.start).collect();
+    let takt_nr = |t: i64| grenzen.partition_point(|&g| g <= t).max(1) as i64 - 1;
+    let takt_ende = |t: i64| grenzen.get(takt_nr(t) as usize + 1).copied().unwrap_or(i64::MAX);
     let mut gruppen: BTreeMap<(usize, i64), u32> = BTreeMap::new();
     for s in 0..systeme {
         let im_system: Vec<&(i64, i64, &Gespielt)> = q.iter().filter(|(_, _, n)| system_von(n) == s).collect();
@@ -357,7 +373,7 @@ pub fn notieren(noten: &[Gespielt], w: &Wahl) -> Ergebnis<Stueck> {
         // vor dem Ende des Takts nach dem letzten
         for v in stimmen.iter_mut() {
             for i in 0..v.len() {
-                let bis = match v.get(i + 1) { Some(n) => n.start, None => (v[i].start / takt_laenge + 1) * takt_laenge };
+                let bis = match v.get(i + 1) { Some(n) => n.start, None => takt_ende(v[i].start).min(w.ende) };
                 let k = &mut v[i];
                 if k.ende < bis && bis - k.ende <= einheit(k.ende, w.raster, &triolen).max((bis - k.start) / 4) { k.ende = bis; }
             }
@@ -369,7 +385,7 @@ pub fn notieren(noten: &[Gespielt], w: &Wahl) -> Ergebnis<Stueck> {
 
         // Dynamik je Takt aus dem mittleren Anschlag des Systems
         let mut takt_staerke: BTreeMap<i64, (f64, f64)> = BTreeMap::new();
-        for v in &stimmen { for k in v { let e = takt_staerke.entry(k.start / takt_laenge).or_default(); e.0 += k.staerke as f64; e.1 += 1.0; } }
+        for v in &stimmen { for k in v { let e = takt_staerke.entry(takt_nr(k.start)).or_default(); e.0 += k.staerke as f64; e.1 += 1.0; } }
         let mut zuletzt: Option<u8> = None;
         let mut dynamik: BTreeMap<i64, u8> = BTreeMap::new();
         for (t, (summe, n)) in takt_staerke {
@@ -382,26 +398,30 @@ pub fn notieren(noten: &[Gespielt], w: &Wahl) -> Ergebnis<Stueck> {
             let v = st.stimme;
             let mut pos = 0i64;
             let mut dyn_gesetzt: Vec<i64> = Vec::new();
-            let takte_mit_noten: Vec<i64> = { let mut t: Vec<i64> = klaenge.iter().map(|k| k.start / takt_laenge).collect(); t.dedup(); t };
+            let takte_mit_noten: Vec<i64> = { let mut t: Vec<i64> = klaenge.iter().map(|k| takt_nr(k.start)).collect(); t.dedup(); t };
             for (ki, k) in klaenge.iter().enumerate() {
-                if k.start > pos { luecke(&mut st, v, pos, k.start, vi > 0, &takte_mit_noten, takt_laenge, &triolen, &mut gruppen); }
+                if k.start > pos { luecke(&mut st, v, pos, k.start, vi > 0, &takte_mit_noten, &grenzen, &triolen, &mut gruppen); }
                 // Schreibweise nach der Tonart, einzelne Töne nach der Melodie
                 let richtung = if k.toene.len() == 1 {
                     let nach = klaenge.get(ki + 1).filter(|n| n.toene.len() == 1).map(|n| n.toene[0] - k.toene[0]).unwrap_or(0);
                     let vor = ki.checked_sub(1).and_then(|i| klaenge.get(i)).filter(|n| n.toene.len() == 1).map(|n| k.toene[0] - n.toene[0]).unwrap_or(0);
                     if nach != 0 { nach } else { vor }
                 } else { 0 };
+                let tonart = st.tonart_an(k.start);
+                let moll = moll.iter().rev().find(|m| m.0 <= k.start).and_then(|m| m.1);
                 let toene: Vec<Ton> = k.toene.iter().map(|&m| {
                     if st.schluessel_an(v / MAX_STIMMEN, 0) == Schluessel::Schlagzeug { st.schreibweise_an(m, v / MAX_STIMMEN, 0) }
                     else { schreibweise(&st, m, tonart, moll, richtung) }
                 }).collect();
                 let staerke = if w.dynamik && vi == 0 {
-                    let t = k.start / takt_laenge;
+                    let t = takt_nr(k.start);
                     dynamik.range(..=t).next_back().filter(|(&t0, _)| !dyn_gesetzt.contains(&t0)).map(|(&t0, &s)| { dyn_gesetzt.push(t0); s })
                 } else { None };
                 stueck_ton(&mut st, v, k.start, k.ende, Some(&toene), staerke, &triolen, &mut gruppen);
                 pos = k.ende;
             }
+            // Wer früher aufhört als die Datei, schweigt bis zu ihrem Schluss.
+            if vi == 0 && w.ende < i64::MAX { luecke(&mut st, v, pos, w.ende, false, &[], &grenzen, &triolen, &mut gruppen); }
         }
     }
     st.stimme_waehlen(1)?;
@@ -412,13 +432,14 @@ pub fn notieren(noten: &[Gespielt], w: &Wahl) -> Ergebnis<Stueck> {
 /// Eine Lücke einer Stimme als Pause; in einer weiteren Stimme sind ganze
 /// Takte ohne ihre Noten nur Luft (unsichtbar).
 #[allow(clippy::too_many_arguments)]
-fn luecke(st: &mut Stueck, v: usize, von: i64, bis: i64, weitere: bool, takte_mit_noten: &[i64], takt_laenge: i64,
-          triolen: &[bool], gruppen: &mut BTreeMap<(usize, i64), u32>) {
+fn luecke(st: &mut Stueck, v: usize, von: i64, bis: i64, weitere: bool, takte_mit_noten: &[i64], grenzen: &[i64],
+          triolen: &[i64], gruppen: &mut BTreeMap<(usize, i64), u32>) {
     let mut a = von;
     while a < bis {
-        let t = a / takt_laenge;
-        let b = bis.min((t + 1) * takt_laenge);
-        if weitere && !takte_mit_noten.contains(&t) {
+        let n = grenzen.partition_point(|&g| g <= a);
+        let t = n as i64 - 1;
+        let b = bis.min(grenzen.get(n).copied().unwrap_or(i64::MAX));
+        if weitere && !takte_mit_noten.contains(&t) && grenzen[t as usize] == a {
             st.stimme = v;
             st.unsichtbar_hinzu(b - a);
         } else {
@@ -429,25 +450,25 @@ fn luecke(st: &mut Stueck, v: usize, von: i64, bis: i64, weitere: bool, takte_mi
 }
 
 /// Ein Ton, Akkord (`toene`) oder eine Pause (None) von `von` bis `bis`:
-/// an den Grenzen jedes Triolen-Viertels geteilt und gebunden, darin als
-/// Triole (eine Gruppe je Stimme und Viertel).
+/// an den Grenzen jeder Triole geteilt und gebunden, darin als Triole (eine
+/// Gruppe je Stimme und Viertel, bei Sechzehnteln je Achtel).
 #[allow(clippy::too_many_arguments)]
 fn stueck_ton(st: &mut Stueck, v: usize, von: i64, bis: i64, toene: Option<&[Ton]>, staerke: Option<u8>,
-              triolen: &[bool], gruppen: &mut BTreeMap<(usize, i64), u32>) {
-    let ist_triole = |t: i64| triolen.get((t / PPQ) as usize).copied().unwrap_or(false);
+              triolen: &[i64], gruppen: &mut BTreeMap<(usize, i64), u32>) {
+    let triole_an = |t: i64| triolen.get((t / PPQ) as usize).filter(|&&r| r > 0).map(|r| { let l = 3 * r; (t / l * l, t / l * l + l) });
     // Teilstücke: in einem Triolen-Viertel bis zu dessen Ende, sonst bis zum
     // nächsten Triolen-Viertel
     let mut stuecke: Vec<(i64, i64, bool)> = Vec::new();
     let mut a = von;
     while a < bis {
-        let b = if ist_triole(a) { bis.min((a / PPQ + 1) * PPQ) } else {
+        let b = if let Some((_, ende)) = triole_an(a) { bis.min(ende) } else {
             let mut b = (a / PPQ + 1) * PPQ;
-            while b < bis && !ist_triole(b) { b += PPQ; }
+            while b < bis && triole_an(b).is_none() { b += PPQ; }
             bis.min(b)
         };
-        // ein ganzes Viertel braucht keine Triole (und geht mit den Stücken
+        // was sie ganz füllt, braucht keine Triole (und geht mit den Stücken
         // daneben ohne Triole zusammen)
-        let triole = ist_triole(a) && !(a % PPQ == 0 && b - a == PPQ);
+        let triole = triole_an(a).is_some_and(|t| t != (a, b));
         match stuecke.last_mut() {
             Some(l) if !l.2 && !triole => l.1 = b,
             _ => stuecke.push((a, b, triole)),
@@ -461,7 +482,7 @@ fn stueck_ton(st: &mut Stueck, v: usize, von: i64, bis: i64, toene: Option<&[Ton
         if i == 0 { if let Some(s) = staerke { st.staerke_setzen(s); } }
         st.hinzu(koepfe, b - a);
         if triole {
-            let g = *gruppen.entry((v, a / PPQ)).or_insert_with(|| st.neue_gruppe());
+            let g = *gruppen.entry((v, triole_an(a).unwrap().0)).or_insert_with(|| st.neue_gruppe());
             st.stimmen[v].last_mut().unwrap().tuole = Some(Tuole::neu(3, 2, g));
         }
     }
@@ -567,6 +588,16 @@ mod tests {
         let feld: Vec<f64> = s.ereignisse().iter().flatten().copied().collect();
         let z = notieren(&noten_lesen(&feld).unwrap(), &wahl_lesen("time=3/4").unwrap()).unwrap();
         assert_eq!(z.text(), s.text());
+    }
+
+    #[test]
+    fn stimme_endet_in_der_triole() {
+        // die untere Stimme reicht in den naechsten Takt und endet dort in einer Triole
+        let s = aus(&[ton(0.0, 4.0, 72), ton(4.0, 0.33, 72), ton(4.33, 0.33, 74), ton(4.67, 0.33, 76), ton(5.0, 3.0, 72),
+                      ton(3.0, 1.67, 60), ton(8.0, 4.0, 72), ton(9.0, 3.0, 60)], "staves=1 key=C");
+        let mut z = Stueck::neu();
+        z.lesen(&s.text()).unwrap();
+        assert_eq!(z.ereignisse(), s.ereignisse());
     }
 
     #[test]

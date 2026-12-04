@@ -1,10 +1,10 @@
 # score -- music engraving for Drachenhauch / Notensatz für Drachenhauch
 
 A module of its own (native library), not part of the runtime: a piece of
-music as note text, ABC or MusicXML, laid out by the rules of engraving, returned as glyphs,
+music as note text, ABC, MusicXML or a MIDI file, laid out by the rules of engraving, returned as glyphs,
 lines and triangles for the program to draw, and as events to play.
 Ein eigenes Modul (Bibliothek), nicht Teil der Laufzeit: ein Stück als
-Notentext, ABC oder MusicXML, gesetzt nach den Regeln des Notenstichs, zurück als Zeichen,
+Notentext, ABC, MusicXML oder MIDI-Datei, gesetzt nach den Regeln des Notenstichs, zurück als Zeichen,
 Linien und Dreiecke zum Zeichnen und als Ereignisse zum Abspielen.
 
 The module computes, the program draws and plays (`TEXT`, `LINEW`,
@@ -34,15 +34,15 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | Command / Befehl | What it does / Was es tut |
 |---|---|
 | `SCORE_NEW(text = "") AS SCORE` | a piece from note text (or ABC, MusicXML) / ein Stück aus Notentext (oder ABC, MusicXML) |
-| `SCORE_LOAD(path, part = 0) AS SCORE` | from a file: note text, ABC (`part` picks the tune, from 0), MusicXML (`.musicxml`, `.xml`) or `.mxl`; `part` picks the part, -1 takes all of them, one below the other / aus einer Datei; `part` wählt den Teil, -1 nimmt alle |
+| `SCORE_LOAD(path, part = 0) AS SCORE` | from a file: note text, ABC (`part` picks the tune, from 0), MusicXML (`.musicxml`, `.xml`, `.mxl`) or a MIDI file (`.mid`, see below); `part` picks the part, -1 takes all of them, one below the other / aus einer Datei; `part` wählt den Teil, -1 nimmt alle |
 | `SCORE_PART_COUNT(score)`, `SCORE_PART_NAME$(score, part)`, `SCORE_PART_STAFF(score, part)` | the instruments of a full score (from 0): how many, the name, the first staff (from 1) / die Instrumente einer Partitur: Zahl, Name, erstes System |
 | `SCORE_PART_PROGRAM(score, part) AS INTEGER` | the sound of an instrument in General MIDI, 1 to 128 (`program=`; without: 1, a piano) / der Klang eines Instruments |
 | `SCORE_PART_EXTRACT(score, part) AS SCORE` | one instrument as a piece of its own, with the measures, tempo and title of the score; a transposing instrument as its player reads it, empty measures as multi-measure rests / ein Instrument als eigenes Stück (Stimmauszug), wie der Spieler es liest, mit Mehrtaktpausen |
 | `SCORE_FROM_NOTES(notes, options = "") AS SCORE` | a piece from played notes (5 numbers per note: start, duration in quarter beats, MIDI pitch, velocity, track -- like `SCORE_EVENTS`, or from `MIDI_FILE_NOTE` with the seconds turned into beats), see below / ein Stück aus gespielten Tönen, siehe unten |
-| `SCORE_PARTS(path) AS ARRAY OF STRING` | the names of the parts of a MusicXML file, the titles of the tunes of an ABC file / die Namen der Teile, die Titel der Lieder |
-| `SCORE_SAVE(score, path)` | `.musicxml`/`.xml` as MusicXML, `.mxl` packed, `.mid` to listen to (a track per instrument, repeats written out), `.svg` the picture of the last layout, else note text / speichern, auch als MIDI und Bild |
+| `SCORE_PARTS(path) AS ARRAY OF STRING` | the names of the parts of a MusicXML or MIDI file, the titles of the tunes of an ABC file / die Namen der Teile, die Titel der Lieder |
+| `SCORE_SAVE(score, path)` | `.musicxml`/`.xml` as MusicXML, `.mxl` packed, `.abc` as ABC, `.mid` to listen to (a track per instrument, repeats written out), `.svg` the picture of the last layout, else note text / speichern, auch als MIDI und Bild |
 | `SCORE_SVG$(score, page = -1)` | the picture of the last layout as SVG text: all of it, or one page (from 0) / das Bild des letzten Satzes als SVG-Text: alles, oder eine Seite |
-| `SCORE_MUSICXML$(score)` | the piece as MusicXML text / als MusicXML-Text |
+| `SCORE_MUSICXML$(score)`, `SCORE_ABC$(score)` | the piece as MusicXML or ABC text / als MusicXML- oder ABC-Text |
 | `SCORE_ADD(score, text)` | append note text / Notentext anhängen |
 | `SCORE_ADD_NOTE(score, pitch, beats, tie = FALSE)` | append a MIDI pitch, spelled after the key / einen MIDI-Ton anhängen, Schreibweise nach der Tonart |
 | `SCORE_ADD_CHORD(score, pitches, beats, tie = FALSE)` | append a chord, `pitches` an array of MIDI pitches / einen Akkord anhängen |
@@ -73,6 +73,8 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_WORDS(score)` | the words of the layout (title, lyrics, D.C. al Fine …) that fonts 2 to 5 point to / die Wörter des Satzes, auf die Schrift 2 bis 5 zeigt |
 | `SCORE_LINES(score)` | per line: x1, y1, x2, y2, thickness / je Linie: x1, y1, x2, y2, Dicke |
 | `SCORE_SHAPES(score)` | per triangle: x1, y1, x2, y2, x3, y3 / je Dreieck |
+| `SCORE_GLYPH_NOTES(score)`, `SCORE_LINE_NOTES(score)`, `SCORE_SHAPE_NOTES(score)` | for each glyph, line and triangle the index of the note it belongs to, -1: none -- to colour notes / zu jedem Zeichen, jeder Linie, jedem Dreieck die Nummer der Note, -1: keine |
+| `SCORE_NOTES_PLAYING(score, beat) AS ARRAY OF INTEGER` | the indices of the notes that sound at a played beat / die Nummern der Noten, die bei einem gespielten Schlag klingen |
 | `SCORE_GLYPH_OUTLINE(code) AS ARRAY OF FLOAT` | the outline of a music glyph as one filled polygon (x, y, x, y …) at size 1: times the size from `SCORE_GLYPHS`, from its point -- for `PDF_POLYGON_FILL`, no font needed / der Umriss eines Musikzeichens als ein Vieleck bei Größe 1, für ein PDF ohne Notenschrift |
 | `SCORE_CURSOR(score, beat)` | playhead at a played beat: x, top, bottom / Spielkopf bei einem gespielten Schlag |
 | `SCORE_EVENTS(score)` | per event: beat, duration, pitch as it sounds (60.5: a quarter tone above c4), velocity, voice (from 0; staff 2 from 4), repeats written out / je Ereignis: Schlag, Dauer, Ton, Stärke, Stimme |
@@ -137,6 +139,7 @@ staff=2 clef=bass g2/2. | b2/2. | c3/2. | g2/2. |
 | `-stemup` `-stemdown` `-beam` `-nobeam` | stem up or down; a beam from the note before to this one, or none / Hals nach oben oder unten; ein Balken von der Note davor zu dieser oder keiner |
 | `-wedge` `-down` `-up` | staccatissimo, down-bow, up-bow / Keil, Abstrich, Aufstrich |
 | `-breath` `-caesura` `-gliss` | after the note: breath mark, caesura, glissando to the next one / Atemzeichen, Zäsur, Glissando zur nächsten Note |
+| `-ho` `-po` `-bend1` … `-bend4` `-vib` | guitar: hammer-on and pull-off to the next note (a slur with H or P), the string bent by so many semitones, vibrato; in a tablature what `-ho`, `-po` and `-gliss` join lies on one string, `-x` is a muted string, `-harm` stands as `<12>` / Gitarre: die nächste Note durch Aufschlagen oder Abziehen, die Saite um so viele Halbtöne ziehen, Vibrato; in einer Tabulatur liegt, was `-ho`, `-po` und `-gliss` verbinden, auf einer Saite |
 | `-1` … `-5` (`-0`) | fingering, in a chord one per pitch from the lowest / Fingersatz, im Akkord je Ton von unten |
 | `(` `)` | slur from this note to the one with `)`, may run over several `SCORE_ADD`; nested up to four deep, `((` opens two, the last opened closes first, `)(` ends one and starts the next / Legatobogen, auch ineinander |
 | `{grace d5/16 e}`, `{grace/ c5/8}` | grace notes before the next note (small; `grace/` slashed and short), they take their time from it / Vorschlagsnoten vor der nächsten Note |
@@ -150,6 +153,7 @@ staff=2 clef=bass g2/2. | b2/2. | c3/2. | g2/2. |
 | `clef=tab` | before the first note: a tablature. Without notes of its own it shows the frets of the staff above (of the same instrument), else of the notes in it / Tabulatur; ohne eigene Noten zeigt sie die Griffe des Systems darüber |
 | `tuning=guitar` `-s2` | for a tablature: the strings, `guitar` `dropd` `bass` `ukulele` or a list from the lowest (`tuning="d2 a2 d3 g3 a3 d4"`); `-s2` after a note puts it on the second string (from the highest), in a chord one per pitch from the lowest / Stimmung; `-s2` legt eine Note auf die zweite Saite |
 | `bd sn ss hh hho hhp cr rd rdb th tm tl fh fl` … `x75` | after `clef=percussion` instead of pitches: bass drum, snare, side stick, hi-hat closed, open, by foot, crash, ride, its bell, toms from high to low, floor toms; also `bda sne cl crb cow tamb`, or `x` and a number of General MIDI; no octave (`<bd hh>/8 hh`) / Schlagzeug: Name statt Ton |
+| `lines=1` | after `clef=percussion`: a staff of 1 to 4 lines, the instruments spread over them (two on one line: above and below it) / ein Schlagzeugsystem mit 1 bis 4 Linien, auf die sich die Instrumente verteilen |
 | `clef=bass` | in the middle of a piece: a change of clef before the next note (small), at a bar line before the bar line / Schlüsselwechsel |
 | <code>&#124;</code> | bar line check / Taktstrich-Probe |
 | <code>&#124;&#124;</code> <code>&#124;:</code> <code>:&#124;</code> <code>:&#124;:</code> | double bar, start and end of a repeat (without <code>&#124;:</code> from the beginning) / Doppelstrich, Wiederholung |
@@ -261,11 +265,14 @@ one staff with `( )`); notes, chords, rests, ties, slurs, tuplets, grace notes, 
 (`>`), chord symbols and texts (`"^..."`), decorations (`.`, `~`, `!trill!`,
 `!p!` …), repeats and endings, parts (`P:`), changes in the middle (`[K:D]`),
 lyrics (`w:`), voices within one measure (`&`), free time (`M:none`) and quarter
-tones (`^/c`). Not read: macros and the texts below a tune. An error names the line of the
-file or the measure.
+tones (`^/c`), General MIDI sounds and drums (`%%MIDI program`, `%%MIDI drummap`). Not read: macros and the texts below a tune. An error names the line of the
+file or the measure. `SCORE_SAVE(s, "x.abc")` and `SCORE_ABC$` write ABC; what it has no
+sign for is left out: chord diagrams, figured bass, other noteheads, glissando and guitar
+signs, octave lines, notes in another staff.
 Ein Text mit `X:` und danach `K:` ist ABC, die Schrift der meisten
 Volkslied-Sammlungen; `SCORE_NEW`, `SCORE_LOAD` und `SCORE_PARTS` nehmen ihn,
-wie er ist. Nicht gelesen werden Makros und Texte unter dem Lied.
+wie er ist. Nicht gelesen werden Makros und Texte unter dem Lied. Geschrieben
+wird ABC mit `SCORE_SAVE(s, "x.abc")` und `SCORE_ABC$`; was ABC nicht kennt, fehlt.
 
 ```
 X:1
@@ -278,8 +285,15 @@ K:D
 
 ## From played notes / Aus gespielten Tönen
 
+`SCORE_LOAD("x.mid")` writes a MIDI file as notation: time, key and tempo are
+those of the file, each channel of a track is an instrument (`part`; -1 takes
+all), two tracks in a row on one channel are the two hands of a piano, channel
+10 is drums.
+`SCORE_LOAD("x.mid")` schreibt eine MIDI-Datei als Noten: Takt, Tonart und Tempo
+aus der Datei, je Kanal einer Spur ein Instrument, Kanal 10 ist Schlagzeug.
+
 `SCORE_FROM_NOTES(notes, options)` writes notation for notes as they were
-played, from a `.mid` file or a keyboard: it quantizes each quarter beat
+played, from a keyboard or a program: it quantizes each quarter beat
 either straight (to the grid) or as a triplet, whichever fits clearly
 better; chords from notes that start together and end nearly together;
 notes held into the next one are cut there, small gaps of legato playing
@@ -329,5 +343,5 @@ Plan: [docs/intern/entwurf-modul-notensatz.md](../../../docs/intern/entwurf-modu
 
 Source / Quelle: `src/modell.rs` (note text, events), `src/satz.rs`
 (layout), `src/musicxml.rs` (a small XML reader of its own, MusicXML in and
-out), `src/abc.rs` (ABC), `src/takte.rs` (whole measures), `src/stelle.rs` (what stands at a beat), `src/ausgabe.rs` (MIDI and SVG), `src/partitur.rs` (instruments), `src/trommel.rs` (drums), `src/taktart.rs` (time signatures), `src/griffbild.rs` (chord diagrams), `src/aus_midi.rs` (notation from played notes), `src/glyphen.rs` (metrics of Noto Music, checked against the font by
+out), `src/abc.rs` and `src/abc_schreiben.rs` (ABC in and out), `src/midi_lesen.rs` (MIDI files as notation), `src/linien.rs` (staves with fewer lines), `src/takte.rs` (whole measures), `src/stelle.rs` (what stands at a beat), `src/ausgabe.rs` (MIDI and SVG), `src/partitur.rs` (instruments), `src/trommel.rs` (drums), `src/taktart.rs` (time signatures), `src/griffbild.rs` (chord diagrams), `src/aus_midi.rs` (notation from played notes), `src/glyphen.rs` (metrics of Noto Music, checked against the font by
 a test), `src/umriss.rs` (their outlines). Noto Music is part of the module under the SIL Open Font License ([LICENSE](LICENSE)). Crates: `ttf-parser` for the outlines, the module interface and `zip` (with miniz) for `.mxl`.

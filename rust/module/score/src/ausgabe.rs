@@ -1,7 +1,7 @@
 //! Ein Stück für andere Programme: als MIDI-Datei (`.mid`) zum Hören und als
 //! Bild (`.svg`) für Textverarbeitung und Web.
 
-use crate::modell::{Schluessel, Stueck, MAX_STIMMEN, PPQ};
+use crate::modell::{Schluessel, Stueck, GANZE, MAX_STIMMEN, PPQ};
 use crate::musicxml::xml_text;
 use crate::satz::Satz;
 use std::collections::BTreeSet;
@@ -55,7 +55,10 @@ pub fn midi(st: &Stueck) -> Vec<u8> {
     for (von, bis, ab) in st.ablauf() {
         for t in takte.iter().filter(|t| t.start >= von && t.start < bis.max(von + 1)) {
             let wo = tick(ab + t.start - von);
+            // Ein Takt mit eigener Länge (Auftakt, Kadenz) nennt sie als Taktart.
             let (z, n) = st.taktart_an(t.start);
+            let eigene = [4, 8, 16, 32, 64].into_iter().filter(|n| t.laenge * n % GANZE == 0).map(|n| (t.laenge * n / GANZE, n)).find(|q| q.0 < 256);
+            let (z, n) = if t.laenge == GANZE * z / n { (z, n) } else { eigene.unwrap_or((z, n)) };
             if taktart.replace((z, n)) != Some((z, n)) { vorn.meta(wo, 0x58, &[z as u8, n.ilog2() as u8, 24, 8]); }
             let k = st.tonart_klingend(t.start);
             if tonart.replace(k) != Some(k) { vorn.meta(wo, 0x59, &[k as i8 as u8, 0]); }
