@@ -255,7 +255,7 @@ pub fn notieren(noten: &[Gespielt], w: &Wahl) -> Ergebnis<Stueck> {
     let mut st = Stueck::neu();
     st.zaehler = w.takt.0;
     st.nenner = w.takt.1;
-    st.tempo_setzen(w.tempo)?;
+    st.tempo_setzen(w.tempo.into())?;
     if noten.is_empty() { return Ok(st); }
 
     // Quantisieren

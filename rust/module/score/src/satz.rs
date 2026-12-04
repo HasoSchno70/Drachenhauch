@@ -2258,13 +2258,40 @@ fn ziffern_zeichnen(a: &mut Ausgabe, st: &Stueck, s: usize, spalten: &[(i64, f64
     }
 }
 
+/// Eine kleine Note im Text (Tempo): ihr Maßstab.
+const NOTENBILD: f64 = 0.65;
+
+fn notenbild_kopf(wert: i64) -> Glyphe {
+    if wert >= GANZE { gl::KOPF_GANZ } else if wert >= GANZE / 2 { gl::KOPF_HOHL } else { gl::KOPF_SCHWARZ }
+}
+
+fn notenbild_breite(wert: i64, punkte: u8) -> f64 {
+    let fahne: f64 = if wert < GANZE / 4 { 0.75 } else { 0.0 };
+    notenbild_kopf(wert).b() * NOTENBILD + fahne.max(0.5 * punkte as f64)
+}
+
+/// Die Note von x nach rechts, ihr Kopf auf der Grundlinie y.
+fn notenbild(a: &mut Ausgabe, x: f64, y: f64, wert: i64, punkte: u8) {
+    let g = notenbild_kopf(wert);
+    let my = y - g.h() * NOTENBILD / 2.0;
+    a.glyphe_k(g, x, my, g.mitte(), NOTENBILD);
+    let r = x + g.b() * NOTENBILD;
+    if wert < GANZE {
+        let hx = r - HALS / 2.0;
+        a.linie(hx, my, hx, y - 2.3, HALS);
+        let balken = (GANZE / 4 / wert).max(1).ilog2() as i32;
+        faehnchen_k(a, hx, y - 2.3, true, balken, NOTENBILD);
+    }
+    for i in 0..punkte { a.punkt(r + 0.35 + 0.5 * i as f64, my, 0.18); }
+}
+
 /// Texte über dem System (`rit.`) und im obersten die Tempowechsel, jeder über
 /// dem, was an seiner Stelle schon steht.
 fn texte_zeichnen(a: &mut Ausgabe, st: &Stueck, s: usize, lage: &Lage, z: usize, oberstes: bool) {
     let (zs, ze) = lage.zeilen[z];
     // Mit einem Wechsel steht auch das erste Tempo da.
-    let mut dort: std::collections::BTreeMap<i64, (Option<f64>, Option<&str>)> = Default::default();
-    if oberstes && zs == 0 && st.anweisungen.values().any(|a| a.tempo.is_some()) { dort.insert(0, (Some(st.tempo), None)); }
+    let mut dort: std::collections::BTreeMap<i64, (Option<crate::modell::Tempo>, Option<&str>)> = Default::default();
+    if oberstes && zs == 0 && st.tempo_zeigen() { dort.insert(0, (Some(st.tempo), None)); }
     // (die Tempi gehören dem ersten System, auch wenn es hier fehlt)
     for (&(_, p), an) in st.anweisungen.range((0, zs)..(0, ze)).filter(|_| oberstes) {
         if an.tempo.is_some() { dort.entry(p).or_default().0 = an.tempo; }
@@ -2278,9 +2305,11 @@ fn texte_zeichnen(a: &mut Ausgabe, st: &Stueck, s: usize, lage: &Lage, z: usize,
         let t = ohne_striche(text.unwrap_or("")).0;
         if t.is_empty() && tempo.is_none() { continue; }
         let mut b = TEXT * LIED_ZEICHEN * t.chars().count() as f64;
-        let zahl = tempo.map(|t| format!("= {}", crate::modell::zahl((t * 10.0).round() / 10.0)));
+        let zahl = tempo.map(|t| format!("= {}", crate::modell::zahl((t.zahl * 10.0).round() / 10.0)));
+        let note = tempo.map(|t| zerlegen(t.schlag())[0]);
+        let nb = note.map_or(0.0, |(w, p, _)| notenbild_breite(w, p) + 0.35);
         let abstand = if t.is_empty() { 0.0 } else { 0.8 };
-        if let Some(q) = &zahl { b += abstand + 1.3 + TEXT * LIED_ZEICHEN * q.chars().count() as f64; }
+        if let Some(q) = &zahl { b += abstand + nb + TEXT * LIED_ZEICHEN * q.chars().count() as f64; }
         let mut x = lage.x(p, z).min(lage.strich[z] - b).max(0.0);
         let linie = linien.iter().find(|l| l.0 == p).and_then(|l| lage.ende(l.0, l.1, z));
         let y = (a.oberkante(x - 0.3, linie.unwrap_or(0.0).max(x + b + 0.3)) - 0.5 - 0.25 * TEXT).min(-1.4);
@@ -2290,13 +2319,8 @@ fn texte_zeichnen(a: &mut Ausgabe, st: &Stueck, s: usize, lage: &Lage, z: usize,
             x += TEXT * LIED_ZEICHEN * t.chars().count() as f64 + abstand;
         }
         if let Some(q) = zahl {
-            // eine kleine Viertel
-            let k = 0.65;
-            let g = gl::KOPF_SCHWARZ;
-            a.glyphe_k(g, x, y - g.h() * k / 2.0, g.mitte(), k);
-            let hx = x + g.b() * k - HALS / 2.0;
-            a.linie(hx, y - g.h() * k / 2.0, hx, y - 2.3, HALS);
-            a.wort_an(&q, x + 1.3, y, TEXT, 4.0);
+            if let Some((w, p, _)) = note { notenbild(a, x, y, w, p); }
+            a.wort_an(&q, x + nb, y, TEXT, 4.0);
         }
     }
 }
@@ -4012,6 +4036,13 @@ mod tests {
         };
         // Ohne Wechsel steht kein Tempo da, mit einem auch das erste.
         assert!(setzen(&stueck("tempo=100 c5/1 | c/1 |"), 60.0).woerter.is_empty());
+        // Mit einem Notenwert davor steht es auch allein da: Kopf, Hals, Punkt, Fahne.
+        let teile = |t: &str| { let z = setzen(&stueck(t), 60.0); (z.glyphen.len(), z.linien.len(), z.dreiecke.len()) };
+        let ohne = teile("tempo=90 c5/1 |");
+        let mit = ["1=40", "2=40", "4=90", "4.=60", "8=90", "8.=90"].map(|t| { let m = teile(&format!("tempo={} c5/1 |", t)); (m.0 - ohne.0, m.1 - ohne.1, m.2 - ohne.2) });
+        assert_eq!((mit[0], mit[1], mit[2]), ((2, 0, 0), (2, 1, 0), (2, 1, 0)));
+        let (punkt, fahne) = (mit[3].2, mit[4].2);
+        assert!(punkt > 0 && fahne > 0 && mit[5].2 == punkt + fahne, "{:?}", mit);
         let z = setzen(&stueck("tempo=100 c5/1 | tempo=72.5 above=\"lento\" below=\"dolce\" c6/1 |"), 60.0);
         assert_eq!((wort(&z, "= 100").len(), wort(&z, "= 72.5").len()), (1, 1));
         let (lento, dolce) = (wort(&z, "lento")[0], wort(&z, "dolce")[0]);

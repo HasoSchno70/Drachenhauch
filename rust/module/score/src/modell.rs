@@ -322,6 +322,42 @@ pub struct Grenze {
     pub probe: Option<String>,
 }
 
+/// Ein Tempo, wie es dasteht: `zahl` Schläge in der Minute. Ohne `wert` sind es
+/// Viertel, und am Anfang des Stücks steht es nur da, wenn es später wechselt.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Tempo { pub zahl: f64, pub wert: Option<i64> }
+
+impl From<f64> for Tempo {
+    fn from(zahl: f64) -> Tempo { Tempo { zahl, wert: None } }
+}
+
+impl Tempo {
+    pub fn schlag(self) -> i64 { self.wert.unwrap_or(PPQ) }
+    pub fn viertel(self) -> f64 { self.zahl * self.schlag() as f64 / PPQ as f64 }
+    /// Ob beide gleich aussehen.
+    pub fn gleich(self, t: Tempo) -> bool { self.zahl == t.zahl && self.schlag() == t.schlag() }
+
+    /// `90` oder `4.=60` (der Schlag wie bei einer Dauer).
+    pub fn lesen(w: &str) -> Ergebnis<Tempo> {
+        let (wert, z) = match w.split_once('=') {
+            None => (None, w),
+            Some((v, z)) => {
+                let n = v.strip_suffix('.').unwrap_or(v);
+                let g = match n { "1" | "2" | "4" | "8" | "16" => GANZE / n.parse::<i64>().unwrap_or(4),
+                    _ => return Err(format!("tempo={} -- vor dem = steht ein Notenwert: 1, 2, 4, 8 oder 16, auch mit Punkt (4.=60)", w)) };
+                (Some(if n == v { g } else { g * 3 / 2 }), z)
+            }
+        };
+        Ok(Tempo { zahl: z.parse().map_err(|_| format!("tempo={} -- erwartet eine Zahl", w))?, wert })
+    }
+
+    pub fn text(self) -> String {
+        let Some(w) = self.wert else { return zahl(self.zahl) };
+        let (g, punkte, _) = zerlegen(w)[0];
+        format!("{}{}={}", GANZE / g, if punkte > 0 { "." } else { "" }, zahl(self.zahl))
+    }
+}
+
 /// Was an einer Stelle über oder unter einem System steht (Schlüssel:
 /// System und Tick -- auch mitten in einer Note, `"G7"@2`).
 #[derive(Clone, Default, Debug, PartialEq)]
@@ -335,7 +371,7 @@ pub struct Anweisung {
     /// Das Pedal treten (auch wieder, wenn es schon unten ist) oder loslassen.
     pub pedal: Option<bool>,
     /// Ein neues Tempo (steht immer im ersten System, gilt für alle).
-    pub tempo: Option<f64>,
+    pub tempo: Option<Tempo>,
     /// Text über (`rit.`) und unter dem System (`dolce`).
     pub ueber: Option<String>,
     pub unter: Option<String>,
@@ -454,7 +490,7 @@ pub struct Stueck {
     pub schluessel_wechsel: BTreeMap<(usize, i64), Schluessel>,
     /// Akkordsymbole und andere Zeichen: (System, Tick) -> was dort steht.
     pub anweisungen: BTreeMap<(usize, i64), Anweisung>,
-    pub tempo: f64,
+    pub tempo: Tempo,
     /// Taktzahlen an den Zeilenanfängen.
     pub taktzahlen: bool,
     /// Transponierende Instrumente: je erstem System, um wie viele Halbtöne
@@ -771,7 +807,7 @@ fn marken_teil(e: &Element, erstes: bool, letztes: bool) -> String {
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
-            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: 120.0, taktzahlen: false, versatz: BTreeMap::new(), programme: BTreeMap::new(), swing: false, stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, griffbilder: false, griffe_hand: BTreeMap::new(), verbund: BTreeMap::new(), leere_weg: false,
+            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: Tempo { zahl: 120.0, wert: None }, taktzahlen: false, versatz: BTreeMap::new(), programme: BTreeMap::new(), swing: false, stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, griffbilder: false, griffe_hand: BTreeMap::new(), verbund: BTreeMap::new(), leere_weg: false,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: None, gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
             angaben: Default::default(), namen: BTreeMap::new(), lied: BTreeMap::new(), kurzer_strich: None,
@@ -1230,6 +1266,7 @@ impl Stueck {
             }
         }
         self.anweisungen.retain(|_, a| *a != Anweisung::default());
+        if !tempi.is_empty() { self.tempo.wert = self.tempo.wert.filter(|w| *w != PPQ); }
     }
 
     /// Die Gabeln eines Systems: jede reicht bis zum nächsten Zeichen dafür
@@ -1282,7 +1319,7 @@ impl Stueck {
             let text = |x: &String| if x == STRICHE { "end".to_string() } else { text_schreiben(x) };
             if let Some(n) = a.oktave { t.push_str(&format!(" {}{}", OKTAVEN.iter().find(|o| o.1 == n).map(|o| o.0).unwrap_or("loco"), an)); }
             if let Some(p) = a.pedal { t.push_str(&format!(" {}{}", if p { "ped" } else { "pedoff" }, an)); }
-            if let Some(x) = a.tempo { t.push_str(&format!(" tempo={}{}", zahl(x), an)); }
+            if let Some(x) = a.tempo { t.push_str(&format!(" tempo={}{}", x.text(), an)); }
             if let Some(x) = &a.ueber { t.push_str(&format!(" above={}{}", text(x), an)); }
             if let Some(x) = &a.figuren { t.push_str(&format!(" fig=\"{}\"{}", crate::generalbass::text(x), an)); }
             if let Some(x) = &a.unter { t.push_str(&format!(" below={}{}", text(x), an)); }
@@ -1682,8 +1719,7 @@ impl Stueck {
             }
             "tempo" => {
                 let (wort, pos) = self.wort_stelle(v)?;
-                let t: f64 = wort.parse().map_err(|_| format!("tempo={} -- erwartet eine Zahl", v))?;
-                self.tempo_ab(pos, t)?;
+                self.tempo_ab(pos, Tempo::lesen(wort)?)?;
             }
             "above" | "below" => {
                 let (wort, pos) = self.wort_stelle(v)?;
@@ -1804,30 +1840,34 @@ impl Stueck {
         Ok(())
     }
 
-    pub fn tempo_setzen(&mut self, t: f64) -> Ergebnis<()> {
-        if !(10.0..=1000.0).contains(&t) {
-            return Err(format!("Tempo {} -- erwartet 10 bis 1000 Viertel je Minute", zahl(t)));
+    pub fn tempo_setzen(&mut self, t: Tempo) -> Ergebnis<()> {
+        if !(10.0..=1000.0).contains(&t.viertel()) {
+            return Err(format!("Tempo {} -- erwartet 10 bis 1000 Viertel je Minute", t.text()));
         }
         self.tempo = t;
         Ok(())
     }
 
     /// Ein Tempo ab der Stelle `pos`: vorn das des Stücks, sonst ein Wechsel.
-    pub fn tempo_ab(&mut self, pos: i64, t: f64) -> Ergebnis<()> {
+    pub fn tempo_ab(&mut self, pos: i64, t: Tempo) -> Ergebnis<()> {
         if pos == 0 { return self.tempo_setzen(t); }
         let vorher = self.tempo;
         let gut = self.tempo_setzen(t);
         self.tempo = vorher;
         gut?;
         self.anweisung(0, pos).tempo = None;
-        let neu = (self.tempo_an(pos) != t).then_some(t);
+        // (ein Wechsel steht immer da, Viertel brauchen dazu keinen Wert)
+        let neu = (!self.tempo_an(pos).gleich(t)).then_some(Tempo { wert: t.wert.filter(|w| *w != PPQ), ..t });
         self.anweisung(0, pos).tempo = neu;
         self.anweisungen.retain(|_, a| *a != Anweisung::default());
         Ok(())
     }
 
+    /// Ob das Tempo am Anfang über den Noten steht.
+    pub fn tempo_zeigen(&self) -> bool { self.tempo.wert.is_some() || self.anweisungen.values().any(|a| a.tempo.is_some()) }
+
     /// Das Tempo, das an einer geschriebenen Stelle gilt.
-    pub fn tempo_an(&self, pos: i64) -> f64 {
+    pub fn tempo_an(&self, pos: i64) -> Tempo {
         self.anweisungen.range((0, i64::MIN)..=(0, pos)).rev().find_map(|(_, a)| a.tempo).unwrap_or(self.tempo)
     }
 
@@ -1856,8 +1896,8 @@ impl Stueck {
             let faengt = |w: &[&str]| w.iter().any(|w| t.contains(w));
             let schneller = faengt(&["accel", "string", "stretto"]);
             if !schneller && !faengt(&["rit", "rall", "allarg", "slow"]) { return None; }
-            let davor = self.tempo_an(von);
-            let ziel = self.anweisungen.get(&(0, bis)).and_then(|a| a.tempo).filter(|z| (*z > davor) == schneller && *z != davor);
+            let davor = self.tempo_an(von).viertel();
+            let ziel = self.anweisungen.get(&(0, bis)).and_then(|a| a.tempo).map(Tempo::viertel).filter(|z| (*z > davor) == schneller && *z != davor);
             Some((von, bis, davor, ziel.unwrap_or(davor * if schneller { 1.25 } else { 0.75 })))
         }).collect()
     }
@@ -1875,7 +1915,7 @@ impl Stueck {
                 let mitte = (p - von) / STUFE * STUFE + STUFE / 2;
                 ((a + (b - a) * (mitte as f64 / (bis - von) as f64).min(1.0)) * 100.0).round() / 100.0
             }
-            None => self.tempo_an(p),
+            None => self.tempo_an(p).viertel(),
         };
         for (a, b, p) in self.ablauf() {
             let wechsel = stellen.range(a + 1..b.max(a + 1)).map(|&q| (p + q - a, tempo(q)));
@@ -1919,7 +1959,7 @@ impl Stueck {
     /// Wiederholungen stehen in der längsten Stimme.
     pub fn text(&self) -> String {
         let mut t = format!("time={} key={} clef={} tempo={}", crate::taktart::text((self.zaehler, self.nenner), &self.taktbild),
-            tonart_name(self.tonart), self.schluessel[0].name(), zahl(self.tempo));
+            tonart_name(self.tonart), self.schluessel[0].name(), self.tempo.text());
         if self.taktzahlen { t.push_str(" numbers=on"); }
         if self.geschrieben { t.push_str(" written=on"); }
         if self.mehrtaktpausen { t.push_str(" multirest=on"); }
@@ -3585,6 +3625,22 @@ mod tests {
     }
 
     #[test]
+    fn tempo_mit_notenwert() {
+        let s = stueck("time=6/8 tempo=4.=60 c4/2. | tempo=2=45 d/2. | tempo=90 e/2. | tempo=8.=100@1.5 f/2. |");
+        assert_eq!(s.tempi(), [(0, 90.0), (10 * PPQ + PPQ / 2, 75.0)]);
+        assert_eq!(s.text(), "time=6/8 key=C clef=treble tempo=4.=60\nc4/2. | tempo=2=45 d4/2. | tempo=90 e4/2. | tempo=8.=100@1.5 f4/2. |\n");
+        assert_eq!(stueck(&s.text()).text(), s.text());
+        // vorn steht nur da, was so dasteht; spaeter sind Viertel Viertel
+        assert_eq!(stueck("tempo=4=90 c4/1 | tempo=4=60 d |").text(), "time=4/4 key=C clef=treble tempo=4=90\nc4/1 | tempo=60 d4/1 |\n");
+        assert!(stueck("tempo=90 c4/1 | tempo=4=90 c/1").anweisungen.is_empty());
+        let f = |t: &str| Stueck::neu().lesen(t).unwrap_err();
+        assert!(f("tempo=3=60 c4").contains("1, 2, 4, 8 oder 16"));
+        assert!(f("tempo=4..=60 c4").contains("1, 2, 4, 8 oder 16"));
+        assert!(f("tempo=4=x c4").contains("erwartet eine Zahl"));
+        assert!(f("tempo=1=300 c4").contains("erwartet 10 bis 1000"));
+    }
+
+    #[test]
     fn tempowechsel_und_texte() {
         // Halbes Tempo im zweiten Takt, mitten im dritten wieder das alte.
         let s = stueck("tempo=120 numbers=on |: c4/1 | tempo=60 above=\"meno @1\" d/1 :| mark=\"B\" below=\"dolce\"@1.5 tempo=120@2 e/1 |");
@@ -3600,7 +3656,7 @@ mod tests {
         assert_eq!((z.text(), &z.anweisungen, &z.grenzen, z.taktzahlen), (s.text(), a, &s.grenzen, true));
         // Dasselbe Tempo noch einmal ist kein Wechsel; aus jedem System gilt es fuer alle.
         assert!(stueck("tempo=90 c4/1 | tempo=90 c/1").anweisungen.is_empty());
-        assert_eq!(stueck("c4/1 | c/1 | staff=2 c/1 | tempo=90 c/1").tempo_an(4 * PPQ), 90.0);
+        assert_eq!(stueck("c4/1 | c/1 | staff=2 c/1 | tempo=90 c/1").tempo_an(4 * PPQ).viertel(), 90.0);
     }
 
     #[test]

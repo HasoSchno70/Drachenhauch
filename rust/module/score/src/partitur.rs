@@ -216,7 +216,7 @@ mod tests {
     fn auszug_eines_instruments() {
         let s = neu(TRIO);
         let k = s.auszug(1).unwrap();
-        assert_eq!((k.systeme(), k.tonart, k.tempo), (2, 1, 90.0));
+        assert_eq!((k.systeme(), k.tonart, k.tempo.viertel()), (2, 1, 90.0));
         assert_eq!(k.schluessel[1], crate::modell::Schluessel::Bass);
         assert_eq!(k.instrumente()[0].name.name, "Klavier");
         // überkreuzt zeigt auf das eigene obere System, nicht auf das alte

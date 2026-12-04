@@ -13,7 +13,7 @@
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
 //! Attribute, Text und die fünf Entitäten -- keine Namensräume, kein Schema.
 
-use crate::modell::{ohne_striche, STRICHE, TRILLERT, TRILLERZUG, staerke_klang, staerke_lesen, staerke_name, zahl, STAMM, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, HALS_HOCH, HALS_RUNTER, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
+use crate::modell::{zerlegen, Tempo, ohne_striche, STRICHE, TRILLERT, TRILLERZUG, staerke_klang, staerke_lesen, staerke_name, zahl, STAMM, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, HALS_HOCH, HALS_RUNTER, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
     MAX_SYSTEME, PPQ, STACCATO, TENUTO};
 use crate::griffbild::{self, Bild};
 use crate::partitur::Name;
@@ -1131,20 +1131,24 @@ fn richtung(st: &mut Stueck, el: &Knoten, nr: &str, pos: i64) -> Ergebnis<()> {
     el.suche("metronome", &mut met);
     if let Some(m) = met.first() {
         if let Some(pm) = m.text_von("per-minute").and_then(|x| x.parse::<f64>().ok()) {
-            let faktor = match m.text_von("beat-unit").unwrap_or("quarter") {
-                "whole" => 4.0, "half" => 2.0, "quarter" => 1.0, "eighth" => 0.5, "16th" => 0.25, _ => 1.0,
-            } * if m.kind("beat-unit-dot").is_some() { 1.5 } else { 1.0 };
-            st.tempo_ab(pos, pm * faktor).map_err(|e| format!("MusicXML Takt {}: {}", nr, e))?;
+            let wert = match m.text_von("beat-unit").unwrap_or("quarter") {
+                "whole" => GANZE, "half" => GANZE / 2, "eighth" => GANZE / 8, "16th" => GANZE / 16, _ => GANZE / 4,
+            };
+            let wert = if m.kind("beat-unit-dot").is_some() { wert * 3 / 2 } else { wert };
+            // (unsichtbar: gespielt wird es trotzdem)
+            let wert = Some(wert).filter(|w| *w != PPQ || m.attr("print-object") != Some("no"));
+            st.tempo_ab(pos, Tempo { zahl: pm, wert }).map_err(|e| format!("MusicXML Takt {}: {}", nr, e))?;
         }
     }
     if let Some(s) = el.kind("sound") { tempo_aus(st, s, nr, pos)?; }
     Ok(())
 }
 
-/// `<sound tempo="96"/>`.
+/// `<sound tempo="96"/>`, wenn nicht schon die Angabe darüber dasselbe sagt.
 fn tempo_aus(st: &mut Stueck, el: &Knoten, nr: &str, pos: i64) -> Ergebnis<()> {
     if let Some(t) = el.attr("tempo").and_then(|x| x.parse::<f64>().ok()) {
-        st.tempo_ab(pos, t).map_err(|e| format!("MusicXML Takt {}: {}", nr, e))?;
+        if (st.tempo_an(pos).viertel() - t).abs() < 0.01 { return Ok(()); }
+        st.tempo_ab(pos, t.into()).map_err(|e| format!("MusicXML Takt {}: {}", nr, e))?;
     }
     Ok(())
 }
@@ -1401,7 +1405,7 @@ fn lyric_schreiben(x: &mut String, t: &satz::Teil, nachher: Option<&satz::Teil>,
 
 /// Was an einer Stelle eines Systems steht: ein Akkordsymbol oder eine
 /// Anweisung (Lage, der Inhalt von `<direction-type>`).
-enum Zeichen { Akkord(String, Option<Bild>), Richtung(&'static str, String), Tempo(f64) }
+enum Zeichen { Akkord(String, Option<Bild>), Richtung(&'static str, String), Tempo(Tempo) }
 
 impl Zeichen {
     /// `offset`: so viele Ticks nach der Stelle im Text.
@@ -1411,7 +1415,7 @@ impl Zeichen {
             Zeichen::Tempo(t) => {
                 let o = if offset > 0 { format!("        <offset>{}</offset>\n", offset) } else { String::new() };
                 format!("      <direction placement=\"above\">\n        <direction-type>\n          {}\n        </direction-type>\n{}{}        <sound tempo=\"{}\"/>\n      </direction>\n",
-                    metronom_xml(*t), o, staff, zahl(*t))
+                    metronom_xml(*t), o, staff, zahl(t.viertel()))
             }
             Zeichen::Richtung(lage, art) => {
                 let o = if offset > 0 { format!("        <offset>{}</offset>\n", offset) } else { String::new() };
@@ -1421,8 +1425,10 @@ impl Zeichen {
     }
 }
 
-fn metronom_xml(t: f64) -> String {
-    format!("<metronome><beat-unit>quarter</beat-unit><per-minute>{}</per-minute></metronome>", zahl(t))
+fn metronom_xml(t: Tempo) -> String {
+    let (_, punkte, _) = zerlegen(t.schlag())[0];
+    format!("<metronome><beat-unit>{}</beat-unit>{}<per-minute>{}</per-minute></metronome>",
+        typ_name(t.schlag()), if punkte > 0 { "<beat-unit-dot/>" } else { "" }, zahl(t.zahl))
 }
 
 /// Ein Text für `<direction-type>`, mit einer gestrichelten Linie (`nr` > 0).
@@ -1620,10 +1626,10 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
                 x.push_str(&format!("        <transpose>\n          <diatonic>{}</diatonic>\n          <chromatic>{}</chromatic>\n{}        </transpose>\n", stufen, n % 12, oktave));
             }
             x.push_str("      </attributes>\n");
-            x.push_str(&format!(concat!(
-                "      <direction placement=\"above\">\n        <direction-type>\n          <metronome>\n",
-                "            <beat-unit>quarter</beat-unit>\n            <per-minute>{0}</per-minute>\n          </metronome>\n",
-                "        </direction-type>\n        <sound tempo=\"{0}\"/>\n      </direction>\n"), zahl(st.tempo)));
+            let mut metronom = metronom_xml(st.tempo);
+            if !st.tempo_zeigen() { metronom = metronom.replacen("<metronome>", "<metronome print-object=\"no\">", 1); }
+            x.push_str(&format!("      <direction placement=\"above\">\n        <direction-type>\n          {}\n        </direction-type>\n        <sound tempo=\"{}\"/>\n      </direction>\n",
+                metronom, zahl(st.tempo.viertel())));
             if st.swing { x.push_str("      <sound>\n        <swing>\n          <first>2</first>\n          <second>1</second>\n          <swing-type>eighth</swing-type>\n        </swing>\n      </sound>\n"); }
         } else if ga.takt.is_some() || ga.tonart.is_some() || schl_hier(takt.start).next().is_some() {
             x.push_str("      <attributes>\n");
@@ -1901,10 +1907,10 @@ mod tests {
         assert!(!ist_musicxml("<c4 e g>/4"));
         assert_eq!(stimmen(FREMD).unwrap(), vec!["Klavier", "Floete"]);
         let s = lesen(FREMD, 0).unwrap();
-        assert_eq!((s.zaehler, s.nenner, s.tonart, s.tempo), (3, 4, 1, 80.0));
+        assert_eq!((s.zaehler, s.nenner, s.tonart, s.tempo.viertel()), (3, 4, 1, 80.0));
         // Der Auftakt (ein Viertel) bleibt einer.
         // Die zweite Stimme (c3) setzt im zweiten Takt ein: davor Luft.
-        assert_eq!(s.text(), "time=3/4 key=G clef=treble tempo=80\nvoice=1\npartial=1/4 d4/4 | !f {grace a4/8 } <g4~ b4>/4. g4/8 f4/4 | r/2. |\nvoice=2\ns/4 | c3/2. |\n");
+        assert_eq!(s.text(), "time=3/4 key=G clef=treble tempo=2=40\nvoice=1\npartial=1/4 d4/4 | !f {grace a4/8 } <g4~ b4>/4. g4/8 f4/4 | r/2. |\nvoice=2\ns/4 | c3/2. |\n");
         // Das fn ohne cautionary ist kein erzwungenes Zeichen: die Regeln
         // setzen es ohnehin (G-Dur hat fis).
         assert!(!s.stimmen[0][3].koepfe[0].ton.aufloesung);
@@ -2188,6 +2194,11 @@ mod tests {
         let s = stueck("tempo=120 c4/1 | mark=\"B\" tempo=60 above=\"rit. & <\" d/1 | below=\"dolce\"@1 tempo=90@2 e/1 |");
         let z = lesen(&schreiben(&s), 0).unwrap();
         assert_eq!(z.text(), s.text());
+        // Der Schlag bleibt stehen, auch die Viertel am Anfang.
+        for t in ["tempo=4.=60 c4/1 | tempo=8=90 d/1 |", "tempo=4=90 c4/1 |", "tempo=90 c4/1 |", "tempo=90 c4/1 | tempo=4.=60 d |"] {
+            let s = stueck(t);
+            assert_eq!(lesen(&schreiben(&s), 0).unwrap().text(), s.text());
+        }
         // Die Woerter zu einem Sprung sind kein Text.
         let s = stueck("c4/1 | d/1 | fine e/1 | dc");
         let z = lesen(&schreiben(&s), 0).unwrap();

@@ -587,7 +587,7 @@ fn set_written(r: &mut Ruf) -> Result<(), Fehler> {
 
 fn tempo(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
-    r.gib_zahl(p.stueck.tempo);
+    r.gib_zahl(p.stueck.tempo.viertel());
     Ok(())
 }
 

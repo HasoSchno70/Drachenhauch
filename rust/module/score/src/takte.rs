@@ -222,7 +222,7 @@ impl Stueck {
         }
         let mut tempo = neu.tempo;
         for (_, a) in neu.anweisungen.range_mut((0, 0)..(1, 0)) {
-            if a.tempo == Some(tempo) { a.tempo = None; }
+            if a.tempo.is_some_and(|t| t.gleich(tempo)) { a.tempo = None; }
             tempo = a.tempo.unwrap_or(tempo);
         }
         let mut davor: Option<(usize, Schluessel)> = None;
