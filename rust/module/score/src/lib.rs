@@ -40,7 +40,9 @@ mod tab;
 mod takte;
 mod trommel;
 mod ueben;
+mod umformen;
 mod umriss;
+mod zeichen;
 
 use drachenhauch_modul::{art, befehl, doku, modul, typ, Fehler, Ruf, Wert};
 use modell::{Kopf, Stueck};
@@ -433,6 +435,72 @@ fn note_at(r: &mut Ruf) -> Result<(), Fehler> {
     let s = gesetzt(r, p)?;
     r.gib_ganz(s.treffer_bei(x, y));
     Ok(())
+}
+
+/// Das Zeichen Nummer `idx` des Satzes.
+fn marke(r: &Ruf, p: &mut Partitur) -> Result<zeichen::Marke, Fehler> {
+    let n = r.ganz(1)?;
+    let z = &gesetzt(r, p)?.zeichen;
+    usize::try_from(n).ok().and_then(|i| z.get(i)).map(|z| z.0).ok_or_else(|| r.fehler(&match z.len() {
+        0 => format!("index {} -- im Satz steht kein Zeichen", n),
+        k => format!("index {} -- erwartet 0 bis {}", n, k - 1),
+    }))
+}
+
+fn marks(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let liste: Vec<(zeichen::Marke, [f64; 4])> = gesetzt(r, p)?.zeichen.clone();
+    let ppq = modell::PPQ as f64;
+    zahlen(r, &liste.into_iter().map(|(m, k)| {
+        // (Titel und Namen haben keine Stelle im Stück)
+        let (von, bis) = if let zeichen::Art::Angabe(_) = m.art { (-1.0, -1.0) } else { (m.pos as f64 / ppq, p.stueck.zeichen_ende(m) as f64 / ppq) };
+        [von, bis, m.system as f64 + 1.0, k[0], k[1], k[2] - k[0], k[3] - k[1]]
+    }).collect::<Vec<_>>())
+}
+
+fn mark_at(r: &mut Ruf) -> Result<(), Fehler> {
+    let (x, y) = (r.zahl(1)?, r.zahl(2)?);
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_ganz(gesetzt(r, p)?.zeichen_bei(x, y));
+    Ok(())
+}
+
+fn mark_get_text(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let m = marke(r, p)?;
+    r.gib_text(&p.stueck.zeichen_text(m));
+    Ok(())
+}
+
+/// Die Nummer des Zeichens im neuen Satz (-1: es steht nicht mehr da).
+fn mark_neu(r: &mut Ruf, m: zeichen::Marke) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    p.geaendert();
+    let i = gesetzt(r, p)?.zeichen.iter().position(|z| z.0 == m);
+    r.gib_ganz(i.map_or(-1, |i| i as i64));
+    Ok(())
+}
+
+fn mark_set_text(r: &mut Ruf) -> Result<(), Fehler> {
+    let text = r.text(2)?.to_string();
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let m = marke(r, p)?;
+    p.stueck.zeichen_setzen(m, &text).map_err(|e| r.fehler(&e))?;
+    mark_neu(r, m)
+}
+
+fn mark_move(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let m = marke(r, p)?;
+    let schlag = |i: usize| -> Result<i64, Fehler> {
+        let (b, ende) = (r.zahl(i)?, p.stueck.laenge() as f64 / modell::PPQ as f64);
+        if (0.0..=ende).contains(&b) { Ok(modell::stelle(b)) } else { Err(r.fehler(&format!("Schlag {} -- erwartet 0 bis {}", b, ende))) }
+    };
+    let pos = schlag(2)?;
+    let s = match if r.anzahl() > 3 { r.ganz(3)? } else { 0 } { 0 => m.system, n => system(r, p, n)? };
+    let bis = if r.anzahl() > 4 && r.zahl(4)? >= 0.0 { Some(schlag(4)?) } else { None };
+    let neu = p.stueck.zeichen_schieben(m, s, pos, bis).map_err(|e| r.fehler(&e))?;
+    mark_neu(r, neu)
 }
 
 fn notes(r: &mut Ruf) -> Result<(), Fehler> {
@@ -856,6 +924,22 @@ fn copy(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// Eine Stelle umformen: in der Tonart verschieben, spiegeln, rückwärts ...
+fn transform(r: &mut Ruf) -> Result<(), Fehler> {
+    let lang = Stueck::ticks(r.zahl(2)?).map_err(|e| r.fehler(&e))?;
+    let form = umformen::Form::lesen(r.text(3)?).map_err(|e| r.fehler(&e))?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (s, pos) = stelle(r, p, 4)?;
+    let (n, da) = (if r.anzahl() > 5 { r.ganz(5)? } else { 1 }, p.stueck.systeme() - s);
+    if n < 1 || n > da as i64 { return Err(r.fehler(&format!("staves {} -- erwartet 1 bis {}", n, da))); }
+    let v = if r.anzahl() > 6 { r.ganz(6)? } else { 0 };
+    if !(0..=modell::MAX_STIMMEN as i64).contains(&v) { return Err(r.fehler(&format!("voice {} -- erwartet 1 bis {}, 0: alle", v, modell::MAX_STIMMEN))); }
+    let neu = p.stueck.umformen(s, n as usize, v as usize, pos, pos + lang, form).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    r.gib_zahl(neu as f64 / modell::PPQ as f64);
+    Ok(())
+}
+
 /// Notentext an die Stelle dessen setzen, was dort steht.
 fn paste(r: &mut Ruf) -> Result<(), Fehler> {
     let text = r.text(2)?.to_string();
@@ -1232,6 +1316,7 @@ modul!("score",
         befehl!("SCORE_UNDO", "SCORE_UNDO(score: SCORE) AS BOOLEAN", undo),
         befehl!("SCORE_REDO", "SCORE_REDO(score: SCORE) AS BOOLEAN", redo),
         befehl!("SCORE_COPY$", "SCORE_COPY$(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1, staves: INTEGER = 1) AS STRING", copy),
+        befehl!("SCORE_TRANSFORM", "SCORE_TRANSFORM(score: SCORE, beat: FLOAT, beats: FLOAT, how: STRING, staff: INTEGER = 1, staves: INTEGER = 1, voice: INTEGER = 0) AS FLOAT", transform),
         befehl!("SCORE_PASTE", "SCORE_PASTE(score: SCORE, beat: FLOAT, text: STRING, staff: INTEGER = 1) AS FLOAT", paste),
         befehl!("SCORE_BEAT_RECT", "SCORE_BEAT_RECT(score: SCORE, beat: FLOAT, staff: INTEGER = 1) AS ARRAY OF FLOAT", beat_rect),
         befehl!("SCORE_BEAT_KEY", "SCORE_BEAT_KEY(score: SCORE, beat: FLOAT, staff: INTEGER = 1) AS INTEGER", beat_key),
@@ -1250,6 +1335,11 @@ modul!("score",
         befehl!("SCORE_SHAPE_NOTES", "SCORE_SHAPE_NOTES(score: SCORE) AS ARRAY OF INTEGER", shape_notes),
         befehl!("SCORE_NOTES_PLAYING", "SCORE_NOTES_PLAYING(score: SCORE, beat: FLOAT) AS ARRAY OF INTEGER", notes_playing),
         befehl!("SCORE_NOTE_AT", "SCORE_NOTE_AT(score: SCORE, x: FLOAT, y: FLOAT) AS INTEGER", note_at),
+        befehl!("SCORE_MARKS", "SCORE_MARKS(score: SCORE) AS ARRAY OF FLOAT", marks),
+        befehl!("SCORE_MARK_AT", "SCORE_MARK_AT(score: SCORE, x: FLOAT, y: FLOAT) AS INTEGER", mark_at),
+        befehl!("SCORE_MARK_GET_TEXT$", "SCORE_MARK_GET_TEXT$(score: SCORE, idx: INTEGER) AS STRING", mark_get_text),
+        befehl!("SCORE_MARK_SET_TEXT", "SCORE_MARK_SET_TEXT(score: SCORE, idx: INTEGER, text: STRING) AS INTEGER", mark_set_text),
+        befehl!("SCORE_MARK_MOVE", "SCORE_MARK_MOVE(score: SCORE, idx: INTEGER, beat: FLOAT, staff: INTEGER = 0, end: FLOAT = -1) AS INTEGER", mark_move),
         befehl!("SCORE_NOTES", "SCORE_NOTES(score: SCORE) AS ARRAY OF FLOAT", notes),
         befehl!("SCORE_NOTE_START", "SCORE_NOTE_START(score: SCORE, idx: INTEGER) AS FLOAT", note_start),
         befehl!("SCORE_NOTE_BEATS", "SCORE_NOTE_BEATS(score: SCORE, idx: INTEGER) AS FLOAT", note_beats),
@@ -1348,6 +1438,7 @@ doku!(
         ("SCORE_UNDO", "zum letzten gemerkten Stand zurueck; FALSE, wenn es keinen gibt", "back to the last remembered state; FALSE if there is none"),
         ("SCORE_REDO", "ein SCORE_UNDO zuruecknehmen; FALSE, wenn es nichts gibt", "take back an SCORE_UNDO; FALSE if there is none"),
         ("SCORE_COPY$", "was in einem System (oder staves Systemen) ab einem geschriebenen Schlag so viele Viertel lang steht, als Notentext fuer SCORE_PASTE", "what stands in a staff (or staves staves) from a written beat on, so many quarter beats of it, as note text for SCORE_PASTE"),
+        ("SCORE_TRANSFORM", "eine Stelle umformen: steps 2 (in der Tonart verschieben), mirror (am ersten Ton spiegeln), backwards, double, halve (Notenwerte); liefert, wie viele Viertel sie danach lang ist", "reshape a passage: steps 2 (shift within the key), mirror (around the first note), backwards, double, halve (note values); returns how many quarter beats it lasts now"),
         ("SCORE_PASTE", "Notentext ab einem geschriebenen Schlag an die Stelle dessen setzen, was dort steht; liefert, wie viele Viertel er dauert", "put note text at a written beat in place of what stands there; returns its length in quarter beats"),
         ("SCORE_BEAT_RECT", "wo ein geschriebener Schlag in einem System liegt: x, oberste Linie, Breite bis zur naechsten Note irgendeines Systems, Hoehe", "where a written beat lies in a staff: x, top line, width up to the next note of any staff, height"),
         ("SCORE_BEAT_KEY", "die Tonart an einem geschriebenen Schlag: 2 zwei Kreuze, -3 drei b", "the key at a written beat: 2 two sharps, -3 three flats"),
@@ -1366,6 +1457,11 @@ doku!(
         ("SCORE_SHAPE_NOTES", "dasselbe zu jedem Dreieck aus SCORE_SHAPES", "the same for each triangle of SCORE_SHAPES"),
         ("SCORE_NOTES_PLAYING", "die Nummern der Noten, die an einem gespielten Schlag klingen", "the indexes of the notes that sound at a played beat"),
         ("SCORE_NOTE_AT", "die Nummer der Note, des Akkords oder der Pause an diesem Punkt des Satzes, -1: keine", "the index of the note, chord or rest at this point of the layout, -1: none"),
+        ("SCORE_MARKS", "alles im Satz, was keine Note ist (Staerke, Gabel, Akkordsymbol, Text, Tempo, Wiederholung, Titel ...), je sieben Zahlen: Schlag, bis wohin es reicht, System, x, y, Breite, Hoehe; der Schlag ist -1 bei Titel und Namen", "everything in the layout that is no note (dynamics, hairpin, chord symbol, text, tempo, repeat, title ...), seven numbers each: beat, how far it reaches, staff, x, y, width, height; the beat is -1 for title and names"),
+        ("SCORE_MARK_AT", "die Nummer des Zeichens an diesem Punkt des Satzes, -1: keins", "the index of the sign at this point of the layout, -1: none"),
+        ("SCORE_MARK_GET_TEXT$", "ein Zeichen als Notentext: \"!f\", above=\"rit.\"", "a sign as note text: \"!f\", above=\"rit.\""),
+        ("SCORE_MARK_SET_TEXT", "ein Zeichen ersetzen, leer nimmt es weg, samt seinem Ende; liefert seine neue Nummer, -1: es steht nicht mehr da", "replace a sign, empty takes it away, with its end; returns its new index, -1: it is gone"),
+        ("SCORE_MARK_MOVE", "ein Zeichen an einen anderen Schlag und in ein anderes System schieben, mit end auch, bis wohin es reicht; liefert seine neue Nummer", "move a sign to another beat and staff, with end also how far it reaches; returns its new index"),
         ("SCORE_NOTES", "alle Elemente auf einmal, je vier Zahlen: Schlag (geschrieben), Dauer in Vierteln, System, Stimme", "all elements at once, four numbers each: beat as written, duration in quarter beats, staff, voice"),
         ("SCORE_NOTE_START", "wo ein Element beginnt (Schlag, geschrieben)", "where an element starts (beat, as written)"),
         ("SCORE_NOTE_BEATS", "die Dauer eines Elements in Vierteln", "the duration of an element in quarter beats"),

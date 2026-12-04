@@ -15,6 +15,7 @@ use crate::glyphen::{self as gl, Glyphe, GROESSE, OBERLAENGE, S};
 use crate::taktart::{balken_gruppe, Taktart, Taktbild};
 use crate::trommel::{self, Form};
 use crate::griffbild;
+use crate::zeichen::{Art, Marke};
 use crate::modell::{Strich, durchgaenge, ohne_striche, zerlegen, Element, GabelSpanne, Schluessel, Sprung, Stueck, Ton, Tuole, Zeigen, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
     ABSTRICH, AM_ENDE, AN_ALLEN, BALKEN_NEU, BALKEN_ZU, HALS_HOCH, HALS_RUNTER, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, ARPEGGIO, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, AUFSCHLAG, ABZUG, VIBRATO, ZIEHEN, ZUR_NAECHSTEN, KEIL, MORDENT, PRALLER, STACCATO, TENUTO, TREMOLO,
     TRILLERT, TRILLERZUG, WIE_DAVOR, ZAESUR};
@@ -132,6 +133,9 @@ pub struct Satz {
     pub systeme: Vec<[f64; 4]>,
     /// Je gezeichnetem Teil: Nummer des Elements, x0, y0, x1, y1.
     pub treffer: Vec<(usize, [f64; 4])>,
+    /// Was keine Note ist (Stärke, Akkordsymbol, Titel …), ebenso; was über
+    /// eine Zeile hinausreicht, je Zeile einmal.
+    pub zeichen: Vec<(Marke, [f64; 4])>,
 }
 
 impl Satz {
@@ -158,6 +162,14 @@ impl Satz {
             if best.is_none_or(|b| d < b.0) { best = Some((d, *e)); }
         }
         best.map(|b| b.1 as i64).unwrap_or(-1)
+    }
+
+    /// Das Zeichen unter (x, y), das kleinste, wenn mehrere passen (-1: keins).
+    /// Ein dünnes ist etwas leichter zu treffen, als es dasteht.
+    pub fn zeichen_bei(&self, x: f64, y: f64) -> i64 {
+        let flaeche = |r: &[f64; 4]| (r[2] - r[0]) * (r[3] - r[1]);
+        let in_ = |r: &[f64; 4]| x > r[0] - 0.3 && x < r[2] + 0.3 && y > r[1] - 0.3 && y < r[3] + 0.3;
+        self.zeichen.iter().enumerate().filter(|(_, z)| in_(&z.1)).min_by(|a, b| flaeche(&a.1 .1).total_cmp(&flaeche(&b.1 .1))).map_or(-1, |z| z.0 as i64)
     }
 
     /// Das Rechteck eines Elements (x, y, Breite, Höhe): sein erster Teil
@@ -871,6 +883,7 @@ struct Ausgabe {
     von: [Vec<i64>; 3],
     wer: Option<usize>,
     treffer: Vec<(usize, [f64; 4])>,
+    zeichen: Vec<(Marke, [f64; 4])>,
     /// Was gezeichnet ist, als Rechtecke (x0, y0, x1, y1): Zeichen über und
     /// unter dem System weichen ihnen aus (`oberkante`, `unterkante`).
     kaesten: Vec<[f64; 4]>,
@@ -887,6 +900,11 @@ impl Ausgabe {
         self.kaesten.push([x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1)]);
         self.y(y0);
         self.y(y1);
+    }
+    /// Was seit dem Kasten `ab` gezeichnet ist, ist dieses Zeichen.
+    fn zeichen(&mut self, ab: usize, art: Art, system: usize, pos: i64) {
+        let Some(r) = self.kaesten[ab..].iter().copied().reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]) else { return };
+        self.zeichen.push((Marke { art, system, pos }, r));
     }
     /// Die Oberkante dessen, was zwischen x0 und x1 steht (höchstens die
     /// oberste Linie).
@@ -970,6 +988,7 @@ impl Ausgabe {
         for d in &a.d { self.d.push([d[0] + dx, d[1] + dy, d[2] + dx, d[3] + dy, d[4] + dx, d[5] + dy]); }
         for (v, w) in self.von.iter_mut().zip(&a.von) { v.extend(w); }
         for (e, r) in &a.treffer { self.treffer.push((*e, [r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy])); }
+        for (m, r) in &a.zeichen { self.zeichen.push((*m, [r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy])); }
         self.y(a.oben + dy);
         self.y(a.unten + dy);
     }
@@ -1504,7 +1523,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
     // Schlüsselwechsel, verkleinert: an einer Taktgrenze vor dem Taktstrich
     // (am Zeilenende zeigt er an, was die nächste Zeile bringt), mitten im
     // Takt vor der Spalte, in der er gilt. (System, Takt, Spalte, Schlüssel)
-    let mut schl_wechsel: Vec<(usize, usize, Option<usize>, Schluessel)> = Vec::new();
+    let mut schl_wechsel: Vec<(usize, usize, Option<usize>, Schluessel, i64)> = Vec::new();
     for (&(s, pos), &k) in &st.schluessel_wechsel {
         if s >= systeme { continue; }
         let ort = if let Some(m) = takte.iter().position(|t| t.ende == pos) { (m, None) }
@@ -1517,7 +1536,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             Some(j) => { if w > t.spalten[j].schl { t.fest += w - t.spalten[j].schl; t.spalten[j].schl = w; } }
             None => { if w > t.schl_ende { t.fest += w - t.schl_ende; t.schl_ende = w; } }
         }
-        schl_wechsel.push((s, ort.0, ort.1, k));
+        schl_wechsel.push((s, ort.0, ort.1, k, pos));
     }
 
     // Zeilen: so viele Takte, wie passen (mindestens einer). Der Kopf zeigt
@@ -1776,10 +1795,12 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             }
             let m0 = r.start;
             zeilenkopf(Some(&mut a), st.schluessel_an(s, takte[m0].start), schl_b, (st.tonart_in(s, takte[m0].start), ton_breite(takte[m0].start, false)), kopf_takt(m0).filter(|_| spiegel[s].is_none()));
-            for &(s2, m, j, k) in &schl_wechsel {
+            for &(s2, m, j, k, pos) in &schl_wechsel {
                 if s2 != s || zeile_von_takt[m] != z { continue; }
                 let x = match j { Some(j) => takte[m].spalten[j].x_schl, None => takte[m].x_schl } + 0.2;
+                let ab = a.kaesten.len();
                 schluessel_zeichnen(&mut a, k, x, KLEIN);
+                a.zeichen(ab, Art::Schluessel, s, pos);
             }
             // Wechsel mitten in der Zeile, und hinter ihrem letzten
             // Taktstrich angekündigt der am Anfang der nächsten
@@ -1788,11 +1809,15 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             for (m, x0) in orte {
                 let g = grenze(takte[m].start);
                 let mut x = x0 + 0.4;
+                let ab = a.kaesten.len();
                 if g.tonart.is_some() {
                     tonart_zeichnen(Some(&mut a), x, st.schluessel_an(s, takte[m].start), st.tonart_in(s, takte[m].start), Some(st.tonart_in(s, takte[m].start - 1)));
                     x += ton_breite(takte[m].start, true);
+                    a.zeichen(ab, Art::Tonart, 0, takte[m].start);
                 }
+                let ab = a.kaesten.len();
                 if let Some(t) = g.takt.filter(|_| spiegel[s].is_none()) { taktart_zeichnen(Some(&mut a), x, (t, g.taktbild)); }
+                a.zeichen(ab, Art::Takt, 0, takte[m].start);
             }
             let im_system: Vec<usize> = (0..teile.len())
                 .filter(|&k| teile[k].zeile == z && teile[k].system == s && teile[k].sichtbar()).collect();
@@ -1943,7 +1968,9 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                     let x1 = if weiter { strich_x - 0.3 } else {
                         im_system.iter().map(|&k| &teile[k]).filter(|t| t.start >= von && t.start < bis).map(|t| t.rechts()).fold(x0, f64::max) + 0.5
                     };
+                    let ab = a.kaesten.len();
                     oktave_zeichnen(&mut a, n, x0 - 0.2, x1, !weiter);
+                    a.zeichen(ab, Art::Oktave, s, von);
                 }
             }
             ziffern_zeichnen(&mut a, st, s, &kopf_spalten, z);
@@ -1954,6 +1981,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             let mut dyn_breiten: Vec<(i64, f64, f64)> = Vec::new();
             for &k in &im_system {
                 let Some(v) = teile[k].staerke else { continue };
+                let ab = a.kaesten.len();
                 let mut x = teile[k].links() - 0.2;
                 let x0 = x;
                 let mut x1 = x;
@@ -1964,6 +1992,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                     x += g.v();
                 }
                 dyn_breiten.push((teile[k].start, x0 - 0.5, x1));
+                a.zeichen(ab, Art::Staerke((teile[k].stimme % MAX_STIMMEN) as u8), s, teile[k].start);
             }
             // Gabeln auf derselben Höhe, zwischen den Buchstaben; über das
             // Zeilenende geht sie in der nächsten weiter auf oder zu.
@@ -1971,6 +2000,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 let (Some(x0), Some(x1)) = (lage.anfang(g.von, g.bis, z), lage.ende(g.von, g.bis, z)) else { continue };
                 let x0 = dyn_breiten.iter().find(|d| d.0 == g.von).map(|d| d.2 + 0.3).unwrap_or(x0);
                 let x1 = dyn_breiten.iter().find(|d| d.0 == g.bis).map(|d| x1.min(d.1 - 0.2)).unwrap_or(x1).max(x0 + 1.0);
+                let ab = a.kaesten.len();
                 if g.wort {
                     let t = if g.lauter { "cresc." } else { "dim." };
                     let mut x = x0;
@@ -1979,6 +2009,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                         x += TEXT * LIED_ZEICHEN * t.len() as f64 + 0.2;
                     }
                     gestrichelt(&mut a, x, x1, y_dyn - 0.4);
+                    a.zeichen(ab, Art::Gabel, s, g.von);
                     continue;
                 }
                 let anteil = |t: i64| (t - g.von) as f64 / (g.bis - g.von) as f64;
@@ -1986,6 +2017,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 let (a0, a1) = (anteil(g.von.max(zs)), anteil(g.bis.min(ze)));
                 let (h0, h1) = if g.lauter { (a0, a1) } else { (1.0 - a0, 1.0 - a1) };
                 for r in [-GABEL, GABEL] { a.linie(x0, y_dyn - 0.6 + r * h0, x1, y_dyn - 0.6 + r * h1, HALS); }
+                a.zeichen(ab, Art::Gabel, s, g.von);
             }
             // Liedtext unter allem anderen, je Stimme und Strophe eine Zeile.
             let y_lied = (a.unten + 0.5 + 0.75 * LIED).max(4.0 + 1.2 + 0.75 * LIED);
@@ -2000,7 +2032,11 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             let y_ped = (a.unten + 0.5 + gl::PEDAL.h() * PEDAL).max(6.5);
             for &(von, bis) in &pedale[s] {
                 let (zs, ze) = lage.zeilen[z];
-                let p = |a: &mut Ausgabe, g: Glyphe, x: f64| a.glyphe_k(g, x, y_ped, g.unten, PEDAL);
+                let p = |a: &mut Ausgabe, g: Glyphe, x: f64| {
+                    let ab = a.kaesten.len();
+                    a.glyphe_k(g, x, y_ped, g.unten, PEDAL);
+                    a.zeichen(ab, Art::Pedal, s, von);
+                };
                 if von >= zs && von < ze { p(&mut a, gl::PEDAL, lage.x(von, z) - 0.2); }
                 if bis > zs && bis <= ze {
                     let x = lage.ende(von, bis, z).unwrap_or(strich_x);
@@ -2016,7 +2052,11 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                     a.wort_an(&zahl.to_string(), 0.0, y - 0.25 * ZAHL, ZAHL, 4.0);
                 }
                 for m in r.clone() {
-                    if let Some(t) = grenze(takte[m].start).probe { probe_zeichnen(&mut a, &t, takte[m].x_auf); }
+                    if let Some(t) = grenze(takte[m].start).probe {
+                        let ab = a.kaesten.len();
+                        probe_zeichnen(&mut a, &t, takte[m].x_auf);
+                        a.zeichen(ab, Art::Probe, 0, takte[m].start);
+                    }
                 }
             }
             sys_aus.push(a);
@@ -2062,6 +2102,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         if steht.len() > 1 { a.linie(TAKTSTRICH / 2.0, rand(steht[0]), TAKTSTRICH / 2.0, unten_linie - rand(steht[steht.len() - 1]), TAKTSTRICH); }
         for m in r.clone() {
             let t = &takte[m];
+            let ab = a.kaesten.len();
             if t.auf {
                 // dick, dünn, Punkte -- das dicke teilt sich ein `:|` davor
                 let x = t.x_auf + 0.25;
@@ -2069,12 +2110,15 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 if !geteilt { strich(&mut a, x, SCHLUSSSTRICH); }
                 strich(&mut a, x + 0.6, TAKTSTRICH);
                 punkte(&mut a, x + 1.0);
+                a.zeichen(ab, Art::Auf, 0, t.start);
             }
+            let ab = a.kaesten.len();
             let x = t.x_ende;
             if t.zu {
                 strich(&mut a, x - SCHLUSSSTRICH / 2.0, SCHLUSSSTRICH);
                 strich(&mut a, x - SCHLUSSSTRICH - 0.35 - TAKTSTRICH / 2.0, TAKTSTRICH);
                 punkte(&mut a, x - SCHLUSSSTRICH - 0.35 - TAKTSTRICH - 0.45);
+                a.zeichen(ab, Art::Zu, 0, t.ende);
                 continue;
             }
             let art = if m == letzter_takt && t.strich == Strich::Einfach { Strich::Schluss } else { t.strich };
@@ -2092,6 +2136,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 strich(&mut a, x - TAKTSTRICH / 2.0, TAKTSTRICH);
                 if art == Strich::Doppelt { strich(&mut a, x - TAKTSTRICH / 2.0 - 0.5, TAKTSTRICH); }
             }
+            if t.strich != Strich::Einfach { a.zeichen(ab, Art::Strich, 0, t.ende); }
         }
         // Balken über zwei Systeme: jetzt, wo die Systeme liegen.
         let kreuz_gruppen: Vec<usize> = (0..gruppen.len()).filter(|&gi| teile[gruppen[gi][0]].kreuz && teile[gruppen[gi][0]].zeile == z).collect();
@@ -2163,12 +2208,13 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             for (von, bis) in [(x0, x0 + breit), (x1 - 0.2, x1 + 0.2)] {
                 y_volta = y_volta.min(sys_aus[steht[0]].oberkante(von, bis) - 1.9);
             }
-            voltas.push((x0, x1, neu, nr, klammern[m].1));
+            voltas.push((x0, x1, neu.then_some(takte[anfang].start), nr, klammern[m].1));
             m += 1;
         }
         for (x0, x1, neu, nr, zu) in voltas {
+            let ab = a.kaesten.len();
             a.linie(x0, y_volta, x1, y_volta, VOLTA);
-            if neu {
+            if neu.is_some() {
                 a.linie(x0, y_volta - VOLTA / 2.0, x0, y_volta + 1.5, VOLTA);
                 // Ziffer als Text, der Punkt als Punkt (eine Textschrift
                 // bliese ihn auf die Höhe der Ziffer auf).
@@ -2184,6 +2230,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 }
             }
             if zu { a.linie(x1, y_volta - VOLTA / 2.0, x1, y_volta + 1.5, VOLTA); }
+            if let Some(pos) = neu { a.zeichen(ab, Art::Klammer, 0, pos); }
         }
         // Segno und Coda über dem Anfang des Takts, Zur Coda, Fine und
         // D.C./D.S. über seinem Ende (mehrere übereinander) -- über einer
@@ -2192,30 +2239,41 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             let y = if klammern[m].0.is_some() { y_volta - 0.6 } else { (sys_aus[steht[0]].oben - 0.8).min(-1.2) };
             let ga = grenze(takte[m].start);
             let mut x = takte[m].x_auf + 0.3;
-            for (an, z) in [(ga.segno, gl::SEGNO), (ga.coda, gl::CODA)] {
+            for (an, z, art) in [(ga.segno, gl::SEGNO, Art::Segno), (ga.coda, gl::CODA, Art::Coda)] {
                 if !an { continue; }
+                let ab = a.kaesten.len();
                 a.glyphe(z, x, y, z.unten);
+                a.zeichen(ab, art, 0, takte[m].start);
                 x += z.b() + 0.4;
             }
-            let ge = grenze(takte[m].ende);
+            let pos = takte[m].ende;
+            let ge = grenze(pos);
             let x = takte[m].x_ende - 0.3;
             let mut y = y;
             if ge.zu && ge.mal > 0 {
+                let ab = a.kaesten.len();
                 a.wort(&format!("{}x", ge.mal), x, y, WORT);
+                a.zeichen(ab, Art::Zu, 0, pos);
                 y -= WORT * 1.1;
             }
             if ge.zur_coda {
+                let ab = a.kaesten.len();
                 a.glyphe(gl::CODA, x - gl::CODA.b(), y, gl::CODA.unten);
                 a.wort("To Coda", x - gl::CODA.b() - 0.4, y, WORT);
+                a.zeichen(ab, Art::ZurCoda, 0, pos);
                 y -= WORT * 1.1;
             }
             if ge.fine {
+                let ab = a.kaesten.len();
                 a.wort("Fine", x, y, WORT);
+                a.zeichen(ab, Art::Fine, 0, pos);
                 y -= WORT * 1.1;
             }
             if let Some(sp) = ge.sprung {
                 let wort = if sp == Sprung::DaCapo { "D.C." } else { "D.S." };
+                let ab = a.kaesten.len();
                 a.wort(&format!("{}{}", wort, al), x, y, WORT);
+                a.zeichen(ab, Art::Sprung, 0, pos);
             }
         }
         zeilen_aus.push((a, unten_linie));
@@ -2233,6 +2291,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         satz.woerter = alles.w;
         satz.glyphen.extend(alles.g);
         satz.von = alles.von;
+        satz.zeichen = alles.zeichen;
         kopf_unten = Some(k.unten - k.oben);
         satz.hoehe = k.unten - k.oben;
     }
@@ -2276,6 +2335,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         satz.dreiecke.extend(alles.d);
         for (v, w) in satz.von.iter_mut().zip(alles.von) { v.extend(w); }
         satz.treffer.extend(alles.treffer);
+        satz.zeichen.extend(alles.zeichen);
         satz.hoehe = y + a.unten;
     }
     for a in strophen_zeichnen(&st.angaben[5], gesamt) {
@@ -2297,6 +2357,8 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         let y = if seite > 0.0 { (p + 1) as f64 * seite } else { satz.hoehe + FUSS } - 0.25 * NAME;
         let mut alles = Ausgabe { w: std::mem::take(&mut satz.woerter), ..Default::default() };
         alles.wort_an(&t, gesamt / 2.0, y, NAME, 3.0);
+        if p == 0 { alles.zeichen(0, Art::Angabe(4), 0, 0); }
+        satz.zeichen.extend(alles.zeichen);
         satz.woerter = alles.w;
         satz.glyphen.extend(alles.g);
         satz.von[0].extend(&alles.von[0]);
@@ -2403,19 +2465,21 @@ impl Lage<'_> {
 /// Die Akkordsymbole eines Systems in einer Zeile: linksbündig über ihrer
 /// Spalte, alle auf einer Grundlinie über allem, was darunter steht.
 fn akkorde_zeichnen(a: &mut Ausgabe, st: &Stueck, s: usize, spalten: &[(i64, f64, usize)], z: usize) {
-    let mut dort: Vec<(f64, &str, Option<griffbild::Bild>)> = Vec::new();
+    let mut dort: Vec<(f64, &str, Option<griffbild::Bild>, i64)> = Vec::new();
     for (&(_, pos), an) in st.anweisungen.range((s, i64::MIN)..=(s, i64::MAX)) {
         let Some(t) = &an.akkord else { continue };
-        if let Some(&(_, x, _)) = spalten.iter().find(|k| k.0 == pos && k.2 == z) { dort.push((x, t, st.griffbild(s, t))); }
+        if let Some(&(_, x, _)) = spalten.iter().find(|k| k.0 == pos && k.2 == z) { dort.push((x, t, st.griffbild(s, t), pos)); }
     }
-    let kante = dort.iter().map(|(x, t, b)| a.oberkante(x - 0.2, x + akkord_breite_mit(t, b.as_ref()))).fold(0.0, f64::min);
+    let kante = dort.iter().map(|(x, t, b, _)| a.oberkante(x - 0.2, x + akkord_breite_mit(t, b.as_ref()))).fold(0.0, f64::min);
     // die Griffbilder auf einer Höhe, darüber die Namen
     let hoch = dort.iter().filter_map(|d| d.2.as_ref()).map(|b| griffbild::felder(b) as f64 * BUND + 0.9).fold(0.0, f64::max);
     let unten = (kante - 0.5).min(-1.0);
     let y = if hoch > 0.0 { unten - hoch - 0.2 - 0.25 * AKKORD } else { (kante - 0.5 - 0.25 * AKKORD).min(-1.4) };
-    for (x, t, b) in dort {
+    for (x, t, b, pos) in dort {
+        let ab = a.kaesten.len();
         if let Some(b) = b { griffbild_zeichnen(a, &b, x, unten - hoch + 0.9); }
         a.wort_an(t, x, y, AKKORD, 4.0);
+        a.zeichen(ab, Art::Akkord, s, pos);
     }
 }
 
@@ -2449,15 +2513,16 @@ fn griffbild_zeichnen(a: &mut Ausgabe, b: &griffbild::Bild, x: f64, y: f64) {
 /// Spalte, die obersten auf einer Höhe unter allem, was dort steht.
 fn ziffern_zeichnen(a: &mut Ausgabe, st: &Stueck, s: usize, spalten: &[(i64, f64, usize)], z: usize) {
     const H: f64 = 1.3;
-    let dort: Vec<(f64, &Vec<crate::generalbass::Figur>)> = st.anweisungen.range((s, i64::MIN)..=(s, i64::MAX)).filter_map(|(&(_, pos), an)| {
+    let dort: Vec<(f64, &Vec<crate::generalbass::Figur>, i64)> = st.anweisungen.range((s, i64::MIN)..=(s, i64::MAX)).filter_map(|(&(_, pos), an)| {
         let x = spalten.iter().find(|k| k.0 == pos && k.2 == z)?.1;
-        Some((x + gl::KOPF_SCHWARZ.b() / 2.0, an.figuren.as_ref()?))
+        Some((x + gl::KOPF_SCHWARZ.b() / 2.0, an.figuren.as_ref()?, pos))
     }).collect();
     if dort.is_empty() { return; }
     let y0 = dort.iter().map(|d| a.unterkante(d.0 - 0.9, d.0 + 0.9)).fold(a.boden + 1.0, f64::max) + 0.5 + H / 2.0;
     // je Reihe das rechte Ende der Ziffer davor, für den Strich
     let mut ende: Vec<f64> = Vec::new();
-    for (x, figuren) in dort {
+    for (x, figuren, pos) in dort {
+        let ab = a.kaesten.len();
         for (i, f) in figuren.iter().enumerate() {
             let y = y0 + (H + 0.3) * i as f64;
             if ende.len() <= i { ende.resize(i + 1, x - 1.5); }
@@ -2482,6 +2547,7 @@ fn ziffern_zeichnen(a: &mut Ausgabe, st: &Stueck, s: usize, spalten: &[(i64, f64
             }
             ende[i] = r + if f.zusatz.is_some() { 0.8 } else { 0.1 };
         }
+        a.zeichen(ab, Art::Figuren, s, pos);
         // wo nichts steht, ist auch nichts weiterzuführen
         for e in ende.iter_mut().skip(figuren.len()) { *e = x; }
     }
@@ -2542,14 +2608,18 @@ fn texte_zeichnen(a: &mut Ausgabe, st: &Stueck, s: usize, lage: &Lage, z: usize,
         let mut x = lage.x(p, z).min(lage.strich[z] - b).max(0.0);
         let linie = linien.iter().find(|l| l.0 == p).and_then(|l| lage.ende(l.0, l.1, z));
         let y = (a.oberkante(x - 0.3, linie.unwrap_or(0.0).max(x + b + 0.3)) - 0.5 - 0.25 * TEXT).min(-1.4);
+        let ab = a.kaesten.len();
         if let Some(x1) = linie { gestrichelt(a, x + b + 0.2, x1, y - 0.4); }
         if !t.is_empty() {
             a.wort_an(t, x, y, TEXT, 4.0);
+            a.zeichen(ab, Art::Ueber, s, p);
             x += TEXT * LIED_ZEICHEN * t.chars().count() as f64 + abstand;
         }
+        let ab = a.kaesten.len();
         if let Some(q) = zahl {
             if let Some((w, p, _)) = note { notenbild(a, x, y, w, p); }
             a.wort_an(&q, x + nb, y, TEXT, 4.0);
+            a.zeichen(ab, Art::Tempo, 0, p);
         }
     }
 }
@@ -2565,8 +2635,10 @@ fn unten_texte(a: &mut Ausgabe, st: &Stueck, s: usize, lage: &Lage, z: usize) {
         let x = lage.x(p, z).min(lage.strich[z] - b).max(0.0);
         let linie = linien.iter().find(|l| l.0 == p).and_then(|l| lage.ende(l.0, l.1, z));
         let y = (a.unterkante(x - 0.3, linie.unwrap_or(0.0).max(x + b + 0.3)) + 0.5 + 0.75 * TEXT).max(6.5);
+        let ab = a.kaesten.len();
         if let Some(x1) = linie { gestrichelt(a, x + b + 0.2, x1, y - 0.4); }
         a.wort_an(t, x, y, TEXT, 4.0);
+        a.zeichen(ab, Art::Unter, s, p);
     }
 }
 
@@ -2586,18 +2658,24 @@ fn titel_zeichnen(st: &Stueck, breite: f64) -> Option<Ausgabe> {
     if st.angaben[..4].iter().all(|a| a.is_empty()) { return None; }
     let mut a = Ausgabe::default();
     let mut y = 0.0;
-    for (t, g) in [(titel, TITEL), (unter, UNTERTITEL)] {
+    for (i, t, g) in [(0, titel, TITEL), (1, unter, UNTERTITEL)] {
         if t.is_empty() { continue; }
         if y > 0.0 { y += 0.5; }
         y += 0.75 * g;
+        let ab = a.kaesten.len();
         a.wort_an(t, breite / 2.0, y, g, 3.0);
+        a.zeichen(ab, Art::Angabe(i), 0, 0);
         y += 0.25 * g;
     }
     if !komponist.is_empty() || !dichter.is_empty() {
         if y > 0.0 { y += 0.8; }
         y += 0.75 * NAME;
-        if !dichter.is_empty() { a.wort_an(dichter, 0.0, y, NAME, 4.0); }
-        if !komponist.is_empty() { a.wort_an(komponist, breite, y, NAME, 2.0); }
+        for (i, t, x, wo) in [(3, dichter, 0.0, 4.0), (2, komponist, breite, 2.0)] {
+            if t.is_empty() { continue; }
+            let ab = a.kaesten.len();
+            a.wort_an(t, x, y, NAME, wo);
+            a.zeichen(ab, Art::Angabe(i), 0, 0);
+        }
     }
     Some(a)
 }
@@ -2795,7 +2873,9 @@ fn linien_weiter(a: &mut Ausgabe, st: &Stueck, s: usize, lage: &Lage, z: usize, 
     for (von, bis, _) in st.strichlinien(s, oben).into_iter().filter(|l| l.0 < lage.zeilen[z].0) {
         let (Some(x0), Some(x1)) = (lage.anfang(von, bis, z), lage.ende(von, bis, z)) else { continue };
         let y = if oben { (a.oberkante(x0, x1) - 1.0).min(-1.9) } else { (a.unterkante(x0, x1) + 1.2).max(6.0) };
+        let ab = a.kaesten.len();
         gestrichelt(a, x0, x1, y);
+        a.zeichen(ab, if oben { Art::Ueber } else { Art::Unter }, s, von);
     }
 }
 

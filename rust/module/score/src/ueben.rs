@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use crate::aus_midi::Gespielt;
-use crate::modell::{Stueck, Takt, GANZE, MAX_STIMMEN, MAX_SYSTEME, PPQ};
+use crate::modell::{Stueck, Takt, GANZE, MAX_STIMMEN, PPQ};
 use crate::taktart::balken_gruppe;
 
 impl Stueck {
@@ -80,6 +80,7 @@ impl Stueck {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::modell::MAX_SYSTEME;
 
     fn stueck(t: &str) -> Stueck { let mut s = Stueck::neu(); s.lesen(t).unwrap(); s }
     fn schlaege(t: &str) -> String {
