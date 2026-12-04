@@ -1554,7 +1554,7 @@ PRINT dlAus;
 PRINT dlErr;
 --- datei main.dh
 IMPORT "score"
-IMPORT "midi"
+IMPORT "midi" OPTIONAL
 ' Der Notentext eines Stuecks in einer Zeile
 FUNCTION zeile$(s AS SCORE) AS STRING
     RETURN REPLACE$(SCORE_TEXT$(s), CHR$(10), " / ")
