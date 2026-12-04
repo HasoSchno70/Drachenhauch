@@ -67,6 +67,10 @@ DIM glyphen AS ARRAY OF FLOAT
 DIM woerter AS ARRAY OF STRING
 DIM linien AS ARRAY OF FLOAT
 DIM dreiecke AS ARRAY OF FLOAT
+DIM zeichenNote AS ARRAY OF INTEGER     ' zu welcher Note gehoert jedes Zeichen, ...
+DIM linienNote AS ARRAY OF INTEGER
+DIM dreieckNote AS ARRAY OF INTEGER
+DIM klingt AS ARRAY OF INTEGER          ' ... und welche klingen gerade
 DIM hoehe AS FLOAT
 DIM gesetztFuer AS INTEGER = -1
 
@@ -76,6 +80,9 @@ SUB setzen()
     woerter = SCORE_WORDS(stueck)
     linien = SCORE_LINES(stueck)
     dreiecke = SCORE_SHAPES(stueck)
+    zeichenNote = SCORE_GLYPH_NOTES(stueck)
+    linienNote = SCORE_LINE_NOTES(stueck)
+    dreieckNote = SCORE_SHAPE_NOTES(stueck)
     gesetztFuer = SCREENWIDTH()
 END SUB
 setzen()
@@ -108,21 +115,27 @@ SUB textZeichen(code AS INTEGER, cx AS FLOAT, cy AS FLOAT, h AS FLOAT)
     TEXT(INT(cx - (b[0] + b[2] / 2.0) * f + 0.5), INT(cy - (b[1] + b[3] / 2.0) * f + 0.5), CHR$(code), TINTE)
 END SUB
 
+' Die Farbe einer Note: was klingt, ist farbig.
+FUNCTION notenFarbe(note AS INTEGER) AS INTEGER
+    IF note >= 0 AND ARRAY_INDEXOF(klingt, note) >= 0 THEN RETURN KOPF
+    RETURN TINTE
+END FUNCTION
+
 SUB blattZeichnen(ox AS FLOAT, oy AS FLOAT)
     DIM k AS INTEGER
     FOR k = 0 TO LEN(linien) - 1 STEP 5
-        LINEW(ox + linien[k] * SP, oy + linien[k + 1] * SP, ox + linien[k + 2] * SP, oy + linien[k + 3] * SP, MAX(1.0, linien[k + 4] * SP), TINTE)
+        LINEW(ox + linien[k] * SP, oy + linien[k + 1] * SP, ox + linien[k + 2] * SP, oy + linien[k + 3] * SP, MAX(1.0, linien[k + 4] * SP), notenFarbe(linienNote[k \ 5]))
     NEXT
     FOR k = 0 TO LEN(dreiecke) - 1 STEP 6
         TRIANGLE(INT(ox + dreiecke[k] * SP + 0.5), INT(oy + dreiecke[k + 1] * SP + 0.5), _
                  INT(ox + dreiecke[k + 2] * SP + 0.5), INT(oy + dreiecke[k + 3] * SP + 0.5), _
-                 INT(ox + dreiecke[k + 4] * SP + 0.5), INT(oy + dreiecke[k + 5] * SP + 0.5), TINTE)
+                 INT(ox + dreiecke[k + 4] * SP + 0.5), INT(oy + dreiecke[k + 5] * SP + 0.5), notenFarbe(dreieckNote[k \ 6]))
     NEXT
     FOR k = 0 TO LEN(glyphen) - 1 STEP 5
         IF glyphen[k + 4] = 0 THEN
             ' Ein Musikzeichen: (x, y) ist der Punkt, an den TEXT die Zeile setzt.
             SETFONT(noten, INT(glyphen[k + 3] * SP + 0.5))
-            TEXT(INT(ox + glyphen[k + 1] * SP + 0.5), INT(oy + glyphen[k + 2] * SP + 0.5), CHR$(INT(glyphen[k])), TINTE)
+            TEXT(INT(ox + glyphen[k + 1] * SP + 0.5), INT(oy + glyphen[k + 2] * SP + 0.5), CHR$(INT(glyphen[k])), notenFarbe(zeichenNote[k \ 5]))
         ELSEIF glyphen[k + 4] >= 2 THEN
             ' Ein Wort (Titel, D.C. al Fine): (x, y) auf der Grundlinie, x ist
             ' sein rechtes Ende (2), seine Mitte (3) oder sein Anfang (4); 5 ist
@@ -134,7 +147,7 @@ SUB blattZeichnen(ox AS FLOAT, oy AS FLOAT)
             DIM wx AS FLOAT = ox + glyphen[k + 1] * SP
             IF glyphen[k + 4] = 2 THEN wx = wx - TEXT_WIDTH(wort)
             IF glyphen[k + 4] = 3 OR glyphen[k + 4] = 5 THEN wx = wx - TEXT_WIDTH(wort) / 2.0
-            TEXT(INT(wx + 0.5), INT(oy + glyphen[k + 2] * SP - FONT_BASELINE(f, px) + 0.5), wort, TINTE)
+            TEXT(INT(wx + 0.5), INT(oy + glyphen[k + 2] * SP - FONT_BASELINE(f, px) + 0.5), wort, notenFarbe(zeichenNote[k \ 5]))
         ELSE
             textZeichen(INT(glyphen[k]), ox + glyphen[k + 1] * SP, oy + glyphen[k + 2] * SP, glyphen[k + 3] * SP)
         END IF
@@ -412,6 +425,7 @@ WHILE NOT QUITREQUESTED()
         schlag = SCORE_BEAT_AT(stueck, jetzt)
         IF schlag > ende + 1 THEN anhalten()
     END IF
+    IF spielt THEN klingt = SCORE_NOTES_PLAYING(stueck, schlag) ELSE klingt = []
     CLS(PAPIER)
     IF gewaehlt >= 0 THEN
         DIM q AS ARRAY OF FLOAT = SCORE_NOTE_RECT(stueck, gewaehlt)

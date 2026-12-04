@@ -2793,6 +2793,21 @@ impl Stueck {
         None
     }
 
+    /// Die Noten (ihre Nummern), die am geschriebenen Tick `t` klingen.
+    pub fn klingend(&self, t: i64) -> Vec<usize> {
+        let mut aus = Vec::new();
+        let mut nr = 0;
+        for s in &self.stimmen {
+            let mut p = 0;
+            for e in s {
+                if p <= t && t < p + e.dauer && !e.koepfe.is_empty() && !e.unsichtbar && e.artikel & STUMM == 0 { aus.push(nr); }
+                p += e.dauer;
+                nr += 1;
+            }
+        }
+        aus
+    }
+
     /// Ein Legatobogen vom Element `von` bis `bis` einer Stimme (Stellen in
     /// ihr); ein überkreuzter wird in den anderen gelegt.
     pub fn bogen_hinzu(&mut self, v: usize, von: usize, bis: usize) -> Ergebnis<()> {

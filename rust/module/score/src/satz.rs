@@ -106,6 +106,9 @@ pub struct Satz {
     pub linien: Vec<[f64; 5]>,
     /// Dreiecke.
     pub dreiecke: Vec<[f64; 6]>,
+    /// Zu welchem Element gehört jedes Zeichen, jede Linie, jedes Dreieck
+    /// (-1: zu keinem).
+    pub von: [Vec<i64>; 3],
     pub hoehe: f64,
     /// Zahl der Seiten (1 ohne Seitenhöhe).
     pub seiten: usize,
@@ -815,6 +818,10 @@ struct Ausgabe {
     w: Vec<String>,
     l: Vec<[f64; 5]>,
     d: Vec<[f64; 6]>,
+    /// Zu welchem Element `g`, `l` und `d` gehören; was gerade gezeichnet
+    /// wird, gehört zu `wer`.
+    von: [Vec<i64>; 3],
+    wer: Option<usize>,
     treffer: Vec<(usize, [f64; 4])>,
     /// Was gezeichnet ist, als Rechtecke (x0, y0, x1, y1): Zeichen über und
     /// unter dem System weichen ihnen aus (`oberkante`, `unterkante`).
@@ -826,6 +833,8 @@ struct Ausgabe {
 }
 
 impl Ausgabe {
+    /// Ein Zeichen (0), eine Linie (1) oder ein Dreieck (2) gehört zu `wer`.
+    fn gehoert(&mut self, art: usize) { self.von[art].push(self.wer.map_or(-1, |e| e as i64)); }
     fn kasten(&mut self, x0: f64, y0: f64, x1: f64, y1: f64) {
         self.kaesten.push([x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1)]);
         self.y(y0);
@@ -850,11 +859,13 @@ impl Ausgabe {
     fn glyphe(&mut self, z: Glyphe, x: f64, y: f64, bezug: f64) { self.glyphe_k(z, x, y, bezug, 1.0); }
     /// Dasselbe, um `k` verkleinert (Schlüsselwechsel, Vorschlagsnoten).
     fn glyphe_k(&mut self, z: Glyphe, x: f64, y: f64, bezug: f64, k: f64) {
+        self.gehoert(0);
         self.g.push([z.code as f64, x - z.links / S * k, y + (bezug - OBERLAENGE) / S * k, GROESSE * k, 0.0]);
         self.kasten(x, y - (z.oben - bezug) / S * k, x + z.b() * k, y + (bezug - z.unten) / S * k);
     }
     /// Ein Textzeichen, mittig bei (x, y), `hoehe` hoch.
     fn text(&mut self, c: char, x: f64, y: f64, hoehe: f64) {
+        self.gehoert(0);
         self.g.push([c as u32 as f64, x, y, hoehe, 1.0]);
         self.kasten(x - hoehe * 0.3, y - hoehe / 2.0, x + hoehe * 0.3, y + hoehe / 2.0);
     }
@@ -864,6 +875,7 @@ impl Ausgabe {
     /// Ein Wort, `x` ist sein rechtes Ende (2), seine Mitte (3) oder sein
     /// Anfang (4).
     fn wort_an(&mut self, text: &str, x: f64, y: f64, groesse: f64, schrift: f64) {
+        self.gehoert(0);
         self.g.push([self.w.len() as f64, x, y, groesse, schrift]);
         self.w.push(text.to_string());
         let b = groesse * LIED_ZEICHEN * text.chars().count() as f64;
@@ -871,6 +883,7 @@ impl Ausgabe {
         self.kasten(x0, y - 0.75 * groesse, x0 + b, y + 0.25 * groesse);
     }
     fn linie(&mut self, x1: f64, y1: f64, x2: f64, y2: f64, dicke: f64) {
+        self.gehoert(1);
         self.l.push([x1, y1, x2, y2, dicke]);
         let h = dicke / 2.0;
         self.kaesten.push([x1.min(x2) - h, y1.min(y2), x1.max(x2) + h, y1.max(y2)]);
@@ -878,6 +891,7 @@ impl Ausgabe {
         self.y(y2);
     }
     fn dreieck(&mut self, a: (f64, f64), b: (f64, f64), c: (f64, f64)) {
+        self.gehoert(2);
         self.d.push([a.0, a.1, b.0, b.1, c.0, c.1]);
         self.kasten(a.0.min(b.0).min(c.0), a.1.min(b.1).min(c.1), a.0.max(b.0).max(c.0), a.1.max(b.1).max(c.1));
     }
@@ -906,6 +920,7 @@ impl Ausgabe {
         self.w.extend(a.w.iter().cloned());
         for l in &a.l { self.l.push([l[0] + dx, l[1] + dy, l[2] + dx, l[3] + dy, l[4]]); }
         for d in &a.d { self.d.push([d[0] + dx, d[1] + dy, d[2] + dx, d[3] + dy, d[4] + dx, d[5] + dy]); }
+        for (v, w) in self.von.iter_mut().zip(&a.von) { v.extend(w); }
         for (e, r) in &a.treffer { self.treffer.push((*e, [r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy])); }
         self.y(a.oben + dy);
         self.y(a.unten + dy);
@@ -1715,6 +1730,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             let im_system: Vec<usize> = (0..teile.len())
                 .filter(|&k| teile[k].zeile == z && teile[k].system == s && teile[k].sichtbar()).collect();
             for &k in &im_system {
+                a.wer = teile[k].element;
                 teil_zeichnen(&mut a, &teile[k]);
                 let t = &teile[k];
                 vorschlaege_zeichnen(&mut a, t, false, t.x - t.vor() + 0.15);
@@ -1732,6 +1748,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                     a.treffer.push((e, [x0 - 0.15, o - 0.1, x1 + 0.15, u + 0.1]));
                 }
             }
+            a.wer = None;
             for (&m, (n, pausen)) in mehrtakt.range(r.clone()).filter(|_| spiegel[s].is_none()) {
                 let t = &takte[m];
                 let (x0, x1) = (t.x_auf + if t.auf { AUF_BREITE } else { 0.0 } + 1.0, t.x_schl - 1.0);
@@ -1754,6 +1771,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             }
             for &k in &im_system {
                 let t = &teile[k];
+                a.wer = t.element;
                 tremolo_zeichnen(&mut a, t);
                 if let Some(n) = tremolo_partner(&teile, k) { tremolo_paar_zeichnen(&mut a, t, &teile[n]); }
                 if t.artikel & GLISSANDO == 0 { continue; }
@@ -1772,6 +1790,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 let t = &teile[k];
                 let Some(nk) = t.naechster else { continue };
                 let n = &teile[nk];
+                a.wer = t.element;
                 for (i, kp) in t.koepfe.iter().enumerate() {
                     if !kp.bogen { continue; }
                     let Some(ziel) = n.koepfe.iter().find(|q| q.ton.klang() == kp.ton.klang()) else { continue };
@@ -1793,6 +1812,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 let Some(nk) = t.naechster else { continue };
                 let n = &teile[nk];
                 if n.zeile != z || n.system != s { continue; }
+                a.wer = t.element;
                 for (i, kp) in t.koepfe.iter().enumerate() {
                     if !kp.bogen { continue; }
                     let Some(ziel) = n.koepfe.iter().find(|q| q.ton.klang() == kp.ton.klang()) else { continue };
@@ -1801,6 +1821,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                     haltebogen(&mut a, (xz - 2.0).max(kopf_x[z] - 0.5), xz - 0.12, y_von(ziel.p) + s * bogen_abstand(t), s);
                 }
             }
+            a.wer = None;
             // (Bögen über zwei Systeme oder an einem Kreuzbalken zeichnet die
             // Zeile, wenn die Systeme liegen.)
             for (j, (kette, innen)) in legati.iter().enumerate() {
@@ -1816,9 +1837,11 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             // Triller und Fingersatz, wo über bzw. unter der Note Platz ist.
             for &k in &im_system {
                 let t = &teile[k];
+                a.wer = t.element;
                 let zug = t.zug.map(|b| (t.start, teile[b].start + teile[b].dauer));
                 verzierungen_zeichnen(&mut a, t, zug.and_then(|(von, bis)| lage.ende(von, bis, z)));
             }
+            a.wer = None;
             // Trillerschlangen, die in einer Zeile davor beginnen.
             for t in teile.iter().filter(|t| t.zug.is_some() && t.zeile < z && t.system == s) {
                 let b = &teile[t.zug.unwrap()];
@@ -1829,7 +1852,11 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                     schlange(&mut a, x0, x1, y - 0.4);
                 }
             }
-            for &k in &im_system { finger_zeichnen(&mut a, &teile[k], systeme == 2 && s == 1); }
+            for &k in &im_system {
+                a.wer = teile[k].element;
+                finger_zeichnen(&mut a, &teile[k], systeme == 2 && s == 1);
+            }
+            a.wer = None;
             for &(von, bis, n) in &oktaven[s] {
                 if let Some(x0) = lage.anfang(von, bis, z) {
                     // bis zum letzten Kopf (am Zeilenende bis zum Strich)
@@ -2111,6 +2138,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         alles.dazu(&k, 0.0, -k.oben);
         satz.woerter = alles.w;
         satz.glyphen.extend(alles.g);
+        satz.von = alles.von;
         kopf_unten = Some(k.unten - k.oben);
         satz.hoehe = k.unten - k.oben;
     }
@@ -2142,6 +2170,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         satz.glyphen.extend(alles.g);
         satz.linien.extend(alles.l);
         satz.dreiecke.extend(alles.d);
+        for (v, w) in satz.von.iter_mut().zip(alles.von) { v.extend(w); }
         satz.treffer.extend(alles.treffer);
         satz.hoehe = y + a.unten;
     }
@@ -2153,6 +2182,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         alles.wort_an(&t, gesamt / 2.0, y, NAME, 3.0);
         satz.woerter = alles.w;
         satz.glyphen.extend(alles.g);
+        satz.von[0].extend(&alles.von[0]);
         satz.hoehe = satz.hoehe.max(y + 0.25 * NAME);
     }
     // Spalten für den Spielkopf: von einer Spalte bis zur nächsten in
@@ -2188,7 +2218,9 @@ fn lied_zeichnen(a: &mut Ausgabe, teile: &[Teil], folge: &[usize], n: u8, y: f64
         let Some(s) = silbe(k).filter(|s| !s.melisma()) else { continue };
         let cx = mitte(k);
         let rechts = cx + silben_breite(&s.text) / 2.0;
+        a.wer = teile[k].element;
         a.wort_an(&s.text, cx, y, LIED, 5.0);
+        a.wer = None;
         if s.trenn {
             let naechste = folge[i + 1..].iter().find_map(|&j| silbe(j).filter(|t| !t.melisma()).map(|t| mitte(j) - silben_breite(&t.text) / 2.0));
             match naechste {
@@ -2825,6 +2857,7 @@ fn tab_zeichnen(a: &mut Ausgabe, teile: &[Teil], s: usize, spiegel: Option<&std:
         };
         let x = t.x + t.kopf().b() / 2.0;
         let mut rand = (f64::MAX, f64::MIN);
+        a.wer = t.element;
         for (g, kopf) in griffe.iter().zip(&t.koepfe) {
             if kopf.fortsetzung { continue; }
             // was sich nicht greifen lässt, steht als Fragezeichen auf der untersten Linie
@@ -2836,6 +2869,7 @@ fn tab_zeichnen(a: &mut Ausgabe, teile: &[Teil], s: usize, spiegel: Option<&std:
         }
         if let (Some(e), true) = (t.element, rand.0 <= rand.1) { a.treffer.push((e, [x - 0.8, rand.0 - 0.75, x + 0.8, rand.1 + 0.75])); }
     }
+    a.wer = None;
     for (i, l) in luecken.iter_mut().enumerate() {
         l.sort_by(|a, b| a.0.total_cmp(&b.0));
         let y = crate::tab::ABSTAND * i as f64;
@@ -4336,5 +4370,25 @@ mod tests {
         // an Achteln liegen sie unter ihrem Balken, Ganze haben sie zwischen den Köpfen
         assert_eq!(setzen(&stueck("{trem2 c5/8 a4 } r/8 r/4 r/2 |"), 40.0).dreiecke.len(), 2 * 3);
         assert_eq!(setzen(&stueck("{trem2 c5/1 a4 } |"), 40.0).dreiecke.len(), 2 * 2);
+    }
+
+    #[test]
+    fn zu_welcher_note() {
+        let s = stueck("title=\"Titel\" copyright=\"frei\" lyrics=\"la la\" c5/4-. {grace d/8} e-tr f#/8 g a/4~ | a/1 | staff=2 tuning=guitar clef=tab");
+        let z = setzen(&s, 40.0);
+        assert_eq!([z.glyphen.len(), z.linien.len(), z.dreiecke.len()], [0, 1, 2].map(|i| z.von[i].len()));
+        // die Silbe, der Triller und das Kreuz gehören zu ihrer Note
+        let von = |c: u32| { let i = z.glyphen.iter().position(|g| g[0] as u32 == c && g[4] == 0.0).unwrap(); z.von[0][i] };
+        assert_eq!((von(gl::TRILLER.code), von(gl::KREUZ.code), von(gl::VIOLINSCHLUESSEL.code)), (1, 2, -1));
+        assert_eq!(z.glyphen.iter().zip(&z.von[0]).filter(|g| g.0[4] == 5.0).map(|g| *g.1).collect::<Vec<_>>(), [0, 1]);
+        // jede Note hat Zeichen, auch in der Tabulatur; die Notenlinien keine
+        for n in 0..6 { assert!(z.von[0].contains(&n), "{}", n); }
+        assert!(z.glyphen.iter().zip(&z.von[0]).any(|(g, n)| g[4] == 1.0 && *n == 0));
+        assert_eq!(z.von[1][0], -1);
+        assert_eq!(z.von[1].iter().filter(|n| **n >= 0 && **n < 6).count() > 4, true);
+        // was klingt: in jeder Stimme eine, keine Pause, keine stumme
+        let s = stueck("c5/4 d r e-small | voice=2 c4/1 |");
+        let bei = |b: i64| s.klingend(b * PPQ);
+        assert_eq!((bei(0), bei(1), bei(2), bei(3), bei(4)), (vec![0, 4], vec![1, 4], vec![4], vec![4], vec![]));
     }
 }

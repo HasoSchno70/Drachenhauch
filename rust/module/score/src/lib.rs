@@ -734,6 +734,26 @@ fn shapes(r: &mut Ruf) -> Result<(), Fehler> {
     zahlen(r, &s.dreiecke)
 }
 
+/// Zu welchem Element jedes Zeichen, jede Linie, jedes Dreieck gehoert.
+fn nummern(r: &mut Ruf, art: usize) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let w: Vec<Wert> = gesetzt(r, p)?.von[art].iter().map(|&n| Wert::Ganz(n)).collect();
+    r.gib_feld(typ::INTEGER, &w)
+}
+fn glyph_notes(r: &mut Ruf) -> Result<(), Fehler> { nummern(r, 0) }
+fn line_notes(r: &mut Ruf) -> Result<(), Fehler> { nummern(r, 1) }
+fn shape_notes(r: &mut Ruf) -> Result<(), Fehler> { nummern(r, 2) }
+
+/// Was an einem gespielten Schlag klingt.
+fn notes_playing(r: &mut Ruf) -> Result<(), Fehler> {
+    let beat = r.zahl(1)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let t = (beat * modell::PPQ as f64).round() as i64;
+    let da = beat >= 0.0 && t < p.stueck.spiel_laenge();
+    let w: Vec<Wert> = if da { p.stueck.klingend(p.stueck.geschrieben_an(t)) } else { vec![] }.into_iter().map(|n| Wert::Ganz(n as i64)).collect();
+    r.gib_feld(typ::INTEGER, &w)
+}
+
 /// Der Umriss eines Musikzeichens als ein Vieleck (x, y, x, y ...).
 fn glyph_outline(r: &mut Ruf) -> Result<(), Fehler> {
     let n = r.ganz(0)?;
@@ -820,6 +840,10 @@ modul!("score",
         befehl!("SCORE_CURSOR", "SCORE_CURSOR(score: SCORE, beat: FLOAT) AS ARRAY OF FLOAT", cursor),
         befehl!("SCORE_GLYPH_OUTLINE", "SCORE_GLYPH_OUTLINE(code: INTEGER) AS ARRAY OF FLOAT", glyph_outline),
         befehl!("SCORE_EVENTS", "SCORE_EVENTS(score: SCORE) AS ARRAY OF FLOAT", events),
+        befehl!("SCORE_GLYPH_NOTES", "SCORE_GLYPH_NOTES(score: SCORE) AS ARRAY OF INTEGER", glyph_notes),
+        befehl!("SCORE_LINE_NOTES", "SCORE_LINE_NOTES(score: SCORE) AS ARRAY OF INTEGER", line_notes),
+        befehl!("SCORE_SHAPE_NOTES", "SCORE_SHAPE_NOTES(score: SCORE) AS ARRAY OF INTEGER", shape_notes),
+        befehl!("SCORE_NOTES_PLAYING", "SCORE_NOTES_PLAYING(score: SCORE, beat: FLOAT) AS ARRAY OF INTEGER", notes_playing),
         befehl!("SCORE_NOTE_AT", "SCORE_NOTE_AT(score: SCORE, x: FLOAT, y: FLOAT) AS INTEGER", note_at),
         befehl!("SCORE_NOTE_START", "SCORE_NOTE_START(score: SCORE, idx: INTEGER) AS FLOAT", note_start),
         befehl!("SCORE_NOTE_BEATS", "SCORE_NOTE_BEATS(score: SCORE, idx: INTEGER) AS FLOAT", note_beats),
@@ -894,6 +918,10 @@ doku!(
         ("SCORE_CURSOR", "x, oben, unten des Spielkopfs bei diesem (gespielten) Schlag", "x, top, bottom of the playhead at this (played) beat"),
         ("SCORE_GLYPH_OUTLINE", "der Umriss eines Musikzeichens als ein gefuelltes Vieleck (x, y, x, y ...) bei Groesse 1 -- mal der Groesse aus SCORE_GLYPHS, ab seinem Punkt; fuer PDF_POLYGON_FILL", "the outline of a music glyph as one filled polygon (x, y, x, y ...) at size 1 -- times the size from SCORE_GLYPHS, from its point; for PDF_POLYGON_FILL"),
         ("SCORE_EVENTS", "je Ereignis 5 Zahlen: Schlag, Dauer, Ton (60.5: ein Viertelton ueber c4), Staerke, Stimme -- Wiederholungen ausgeschrieben", "5 numbers per event: beat, duration, pitch (60.5: a quarter tone above c4), velocity, voice -- repeats written out"),
+        ("SCORE_GLYPH_NOTES", "zu jedem Zeichen aus SCORE_GLYPHS die Nummer der Note, zu der es gehoert, -1: zu keiner -- um Noten einzufaerben", "for each glyph of SCORE_GLYPHS the index of the note it belongs to, -1: none -- to colour notes"),
+        ("SCORE_LINE_NOTES", "dasselbe zu jeder Linie aus SCORE_LINES", "the same for each line of SCORE_LINES"),
+        ("SCORE_SHAPE_NOTES", "dasselbe zu jedem Dreieck aus SCORE_SHAPES", "the same for each triangle of SCORE_SHAPES"),
+        ("SCORE_NOTES_PLAYING", "die Nummern der Noten, die an einem gespielten Schlag klingen", "the indexes of the notes that sound at a played beat"),
         ("SCORE_NOTE_AT", "die Nummer der Note, des Akkords oder der Pause an diesem Punkt des Satzes, -1: keine", "the index of the note, chord or rest at this point of the layout, -1: none"),
         ("SCORE_NOTE_START", "wo ein Element beginnt (Schlag, geschrieben)", "where an element starts (beat, as written)"),
         ("SCORE_NOTE_BEATS", "die Dauer eines Elements in Vierteln", "the duration of an element in quarter beats"),
