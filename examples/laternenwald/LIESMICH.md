@@ -1,6 +1,6 @@
 # Laternenwald
 
-Ein kleines Jump-and-Run in drei Leveln: Eine Laternenwärterin zündet im
+Ein kleines Jump-and-Run in vier Leveln: Eine Laternenwärterin zündet im
 Nachtwald die Laternen an, sammelt Lichter und weicht Igeln, Fröschen und
 Nachtfaltern aus. In der Windmühle wohnt eine Kröte, die den Schlüssel hat.
 Bewegung, Plattformen, Gegner und Türen rechnet das eigene Modul `hop`
@@ -19,6 +19,8 @@ dhrt run main.dh
 * **Pfeile oder A/D:** laufen; hoch und runter auf der Leiter und im Wasser.
 * **Leertaste oder W:** springen. Wer gedrückt hält, springt höher.
 * **Runter + Leertaste:** durch ein Brett nach unten.
+* **An einer Kante:** Springen oder Hoch zieht hinauf, Runter lässt los.
+* **Steine** schiebt, wer dagegenläuft.
 * **X oder K:** die Laterne schwenken, gegen Gegner und Kisten. Auf die
   meisten kann man auch springen, auf Igel und Disteln nicht.
 * **R:** zurück zur letzten Laterne.

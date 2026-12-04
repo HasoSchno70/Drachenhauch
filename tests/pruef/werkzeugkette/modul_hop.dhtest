@@ -3,7 +3,7 @@
 ' und Zeichenreihen, Kacheln, Figur, Ereignisse, Dinge, Fehler mit Datei und
 ' Zeile, Gegner, Tueren, Spielstand, Kamera, Geist, Englisch, das Beispiel
 ' examples/laternenwald. Die Bewegung selbst pruefen die Rust-Tests in
-' src/proben.rs, src/kampf.rs und src/wettlauf.rs (darunter zufaellige Level, in denen
+' src/proben.rs, src/kampf.rs, src/stapel.rs und src/wettlauf.rs (darunter zufaellige Level, in denen
 ' die Figur nie in einer Wand steckt, und eine Suche, die das Beispiel zu Ende
 ' spielt). Das Release baut das Modul fuer alle Systeme (release.yml, Job
 ' modul_hop).
@@ -342,6 +342,103 @@ HOP_GHOST_ADD: das ist kein Lauf von HOP_REPLAY$
 HOP_GHOST_ADD: der Lauf gehoert zum Level a, nicht zu b
 HOP_NEW: hop:2: der Raum 0 0 3 1 ragt aus dem Level (2 x 2 Kacheln)
 
+=== kisten kanten und wege
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+hero
+  ledge 200
+  jump_height 70
+crate stein
+mark platte
+  size 16 4
+  holds tor
+door tor
+platform gondel
+  size 32 8
+  move 32 0
+  move 0 -32
+  time 1000
+level kiste
+  k = stein
+  p = platte
+  t = tor
+  map
+    ..............
+    .@.k...p....t.
+    ##############
+level wand
+  g = gondel
+  map
+    ..............
+    ..............
+    .........#####
+    .........#####
+    .g.......#####
+    .........#####
+    .....@...#####
+    ##############
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+SUB warten(bilder AS INTEGER, x AS FLOAT, y AS FLOAT, springen AS BOOLEAN)
+    DIM i AS INTEGER
+    DIM e AS STRING
+    HOP_SET_INPUT(h, x, y, springen)
+    FOR i = 1 TO bilder
+        HOP_STEP(h, 1 / 60)
+    NEXT
+    e = HOP_NEXT$(h)
+    WHILE e <> ""
+        PRINT e; " ";
+        e = HOP_NEXT$(h)
+    WEND
+END SUB
+HOP_LEVEL_START(h, "kiste")
+DIM k AS INTEGER = HOP_THINGS(h, "stein")[0]
+DIM t AS INTEGER = HOP_THINGS(h, "tor")[0]
+WHILE HOP_THING_X(h, k) < 112
+    warten(1, 1, 0, FALSE)
+WEND
+PRINT HOP_STATE$(h); " "; HOP_THING_STATE$(h, t)
+HOP_RESPAWN(h)
+warten(2, 0, 0, FALSE)
+PRINT HOP_THING_X(h, k); " "; HOP_THING_STATE$(h, t)
+' Mit push 0 geht es nicht.
+HOP_SET(h, "push", 0)
+warten(60, 1, 0, FALSE)
+PRINT HOP_THING_X(h, k); " "; HOP_STATE$(h)
+HOP_LEVEL_START(h, "wand")
+DIM g AS INTEGER = HOP_THINGS(h, "gondel")[0]
+warten(15, 1, 0, FALSE)
+PRINT HOP_THING_X(h, g); " "; HOP_THING_Y(h, g)
+warten(30, 1, 0, FALSE)
+PRINT HOP_THING_X(h, g); " "; HOP_THING_Y(h, g)
+warten(60, 1, 0, TRUE)
+PRINT HOP_STATE$(h); " "; HOP_ON_GROUND(h)
+warten(5, 0, -1, FALSE)
+PRINT HOP_STATE$(h)
+warten(20, 0, 0, FALSE)
+PRINT HOP_STATE$(h); " "; HOP_Y(h)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+switch door push open
+switch door 56.0 closed
+56.0 run
+47.0 72.0
+64.0 57.0
+jump grab hang FALSE
+climb
+idle 32.0
+
 === karten aus tiled und aus reihen
 IMPORT "helfer.dh"
 cargoBauen(HOP_QUELLE, "hop", CWD$())
@@ -480,7 +577,7 @@ IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
 CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 --- erwartet
 0
-HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, wall_slide, wall_jump, dash, dash_time, duck, climb, swim, belt, health, safe
+HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, wall_slide, wall_jump, ledge, dash, dash_time, duck, push, climb, swim, belt, health, safe
 HOP_NEW: kurz:2: speed muss 0 bis 5000 sein, nicht -4
 HOP_NEW: kurz:2: item kennt 'bridge' nicht -- es gibt size, gives, name = ...
 HOP_NEW: kurz:2: 'licht' ist weder eine Kachelart noch ein Ding der Datei
@@ -489,7 +586,7 @@ HOP_NEW: kurz:3: das Zeichen '?' kennt das Level nicht
 HOP_LOAD: kann fehlt.hop nicht lese
 HOP_X: es laeuft kein Level -- erst HOP_LEVEL_START
 HOP_LEVEL_TITLE$: das Level b gibt es nicht
-HOP_GET: die Figur hat keinen Wert spped -- es gibt speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, wall_slide, wall_jump, dash, dash_time, duck, climb, swim, belt, health, safe
+HOP_GET: die Figur hat keinen Wert spped -- es gibt speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, wall_slide, wall_jump, ledge, dash, dash_time, duck, push, climb, swim, belt, health, safe
 HOP_COUNT: nichts zaehlt lciht (gives oder HOP_SET_COUNT)
 -> 
 HOP_THING_X: das Ding 1 gibt es nicht (das Level hat 1)

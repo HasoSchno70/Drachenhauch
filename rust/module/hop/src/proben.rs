@@ -488,9 +488,10 @@ fn laternenwald_ist_zu_schaffen() {
         // Was sich ausser der Figur merken muss, wo sie war.
         let merken = |s: &Spiel| (s.f.clone(), s.w.zeit, s.zaehler.clone(), s.w.dinge.iter().map(|d| (d.da, d.an, d.soll, d.offen, d.uhr, d.weg, (d.x, d.y))).collect::<Vec<_>>());
         let mut orte = vec![merken(&s)];
-        let mut heap = BinaryHeap::from([(0i64, 0usize)]);
+        // Zuerst von dort weiter, wo zuletzt etwas Neues kam, sonst der Reihe nach.
+        let mut heap = BinaryHeap::from([(0, 0i64, 0usize)]);
         let mut war = HashSet::new();
-        while let Some((_, n)) = heap.pop() {
+        while let Some((neues, _, n)) = heap.pop() {
             if offen.is_empty() || orte.len() > 400_000 { break; }
             for (x, y, sprung) in [(1.0, 0.0, false), (1.0, 0.0, true), (0.0, 0.0, false), (0.0, 0.0, true), (-1.0, 0.0, false), (-1.0, 0.0, true), (0.0, -1.0, false), (0.0, 1.0, false)] {
                 let dinge;
@@ -500,9 +501,10 @@ fn laternenwald_ist_zu_schaffen() {
                     (z.da, z.an, z.soll, z.offen, z.uhr, z.weg, (z.x, z.y)) = d;
                     z.drin = false;
                 }
+                let war_offen = offen.len();
                 s.f.eingeben(ein(x, y, sprung));
-                // Stehen und warten dauert laenger, sonst waere der Ort derselbe.
-                for _ in 0..if s.f.boden && (x, y, sprung) == (0.0, 0.0, false) { 60 } else { 12 } {
+                // Warten und Schieben dauern laenger, sonst waere der Ort derselbe.
+                for _ in 0..if s.f.boden && (x, y, sprung) == (0.0, 0.0, false) { 60 } else if s.f.zustand == Zustand::Schiebt { 30 } else { 12 } {
                     s.schritt(1.0 / 120.0);
                     while let Some(e) = s.warten.pop_front() {
                         if e.ding >= 0 || e.art == "goal" { offen.remove(&e.ding); }
@@ -514,11 +516,11 @@ fn laternenwald_ist_zu_schaffen() {
                 if f.leben < 3 { continue; }
                 let phase = if f.boden { s.w.zeit / 60 % 14 } else { (f.vy / 100.0).round() as i64 as u64 };
                 let tore: Vec<usize> = (0..s.w.dinge.len()).filter(|&j| s.w.dinge[j].soll).collect();
-                let kisten: Vec<i32> = s.w.kisten.iter().map(|&j| s.w.dinge[j].x / 8).collect();
+                let kisten: Vec<i32> = s.w.kisten.iter().map(|&j| s.w.dinge[j].x / 16).collect();
                 let schluessel = s.zaehler.get("schluessel").copied();
                 if !war.insert((f.mitte() / 8, f.fuss() / 8, phase, f.boden, sprung, (f.vx / 70.0) as i32, f.k.air_jumps as i32, tore, schluessel, kisten)) { continue; }
                 orte.push(merken(&s));
-                heap.push((-(orte.len() as i64), orte.len() - 1));
+                heap.push((neues + (offen.len() < war_offen) as i32, -(orte.len() as i64), orte.len() - 1));
             }
         }
         let rest: Vec<String> = offen.iter().map(|&i| if i < 0 { "Ziel".into() } else {
