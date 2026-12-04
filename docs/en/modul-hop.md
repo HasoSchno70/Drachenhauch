@@ -100,7 +100,7 @@ are pixels, speeds pixels per second, times milliseconds.
 | `shot name` | a shot | `size w h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
 | `door name` | a door | `size w h`, `key count [amount]`, `open` |
 | `block name` | a block that can break | `size w h`, `head`, `hit`, `step ms`, `bridge`, `drops name`, `back ms` |
-| `crate name` | a crate to push | `size w h` |
+| `crate name` | a crate to push and throw | `size w h`, `heavy` |
 | `rope name` | a rope to swing on | `length px` |
 | `level name "Title"` | a level | `character = name`, `room`, `map` |
 
@@ -221,6 +221,17 @@ crate stein
 mark platte
   size 16 4
   holds tor
+```
+
+The hero can also lift a crate, unless it is `heavy`. Overhead it blocks nobody,
+but the hero is taller by its height, does not climb and grabs no rope. A
+thrown crate hits enemies and breaks blocks like a blow. The program decides
+which key does it:
+
+```basic
+IF KEY_HIT(KEY_X) THEN
+    IF HOP_CARRIED(h) >= 0 THEN HOP_THROW(h) ELSE HOP_LIFT(h)
+END IF
 ```
 
 A rope (`rope`) hangs from the upper edge of its tile. Whoever touches it in
@@ -455,7 +466,7 @@ WEND
 | `HOP_THING_KIND$(hop, thing)` | the name in the file |
 | `HOP_THING_X(hop, thing)` | middle of the thing |
 | `HOP_THING_Y(hop, thing)` | its lower edge |
-| `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (entered, pressed, crumbling), `open` or `closed` (door), `gone`; an enemy like `HOP_STATE$`, also `fly` |
+| `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (entered, pressed, crumbling), `open` or `closed` (door), `carried` (a crate someone carries), `gone`; an enemy like `HOP_STATE$`, also `fly` |
 | `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `top_x` and `top_y` of a rope, `health` and `speed` … of an enemy |
 | `HOP_THING_SET(hop, thing, name, value)` | changes an own value, `open` of a door or `health`, `speed` … of an enemy |
 | `HOP_THING_FACING(hop, thing)` | facing of an enemy or shot, 1 = right, -1 = left |
@@ -466,6 +477,9 @@ WEND
 | `HOP_THING_HURT(hop, thing, amount = 1)` | hits an enemy; `FALSE` while it is safe after a hit |
 | `HOP_THING_SET_INPUT(hop, thing, x, y, jump = FALSE, run = FALSE, dash = FALSE)` | steers an enemy with `free` |
 | `HOP_ATTACK(hop, reach, height = 0, amount = 1, player = 0)` | a blow to the front, this many pixels far; returns how many enemies and blocks it hit |
+| `HOP_LIFT(hop, player = 0)` | lifts the crate in front of the hero overhead, otherwise the one below, and returns its number, -1 = none there or no room |
+| `HOP_THROW(hop, vx = 200, vy = -140, player = 0)` | throws the carried crate to the front (pixels per second), with `vx` 0 it is put down; `FALSE` = no room |
+| `HOP_CARRIED(hop, player = 0)` | the number of the crate the hero carries, -1 = none |
 | `HOP_SAVE$(hop)` | what has been achieved, as a text |
 | `HOP_RESTORE(hop, state)` | reads a state from `HOP_SAVE$` |
 | `HOP_CAMERA_SET(hop, width, height, ahead = 40, zone = 16)` | sets up the camera: visible section, look-ahead, quiet zone |

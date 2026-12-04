@@ -100,7 +100,7 @@ Millisekunden.
 | `shot name` | ein Schuss | `size b h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
 | `door name` | eine Tür | `size b h`, `key zähler [menge]`, `open` |
 | `block name` | ein Block, der brechen kann | `size b h`, `head`, `hit`, `step ms`, `bridge`, `drops name`, `back ms` |
-| `crate name` | eine Kiste zum Schieben | `size b h` |
+| `crate name` | eine Kiste zum Schieben und Werfen | `size b h`, `heavy` |
 | `rope name` | ein Seil zum Schwingen | `length px` |
 | `level name "Titel"` | ein Level | `zeichen = name`, `room`, `map` |
 
@@ -223,6 +223,17 @@ crate stein
 mark platte
   size 16 4
   holds tor
+```
+
+Aufheben kann die Figur eine Kiste auch, außer sie ist `heavy`. Über dem Kopf
+hält sie niemanden auf, aber die Figur ist um sie größer, klettert nicht und
+greift kein Seil. Eine geworfene Kiste trifft Gegner und bricht Blöcke wie ein
+Hieb. Welche Taste das tut, entscheidet das Programm:
+
+```basic
+IF KEY_HIT(KEY_X) THEN
+    IF HOP_CARRIED(h) >= 0 THEN HOP_THROW(h) ELSE HOP_LIFT(h)
+END IF
 ```
 
 Ein Seil (`rope`) hängt von der Oberkante seiner Kachel herab. Wer es in der
@@ -457,7 +468,7 @@ WEND
 | `HOP_THING_KIND$(hop, thing)` | der Name in der Datei |
 | `HOP_THING_X(hop, thing)` | Mitte des Dings |
 | `HOP_THING_Y(hop, thing)` | seine Unterkante |
-| `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (betreten, gedrückt, bröckelt), `open` oder `closed` (Tür), `gone` (weg); ein Gegner wie `HOP_STATE$`, dazu `fly` |
+| `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (betreten, gedrückt, bröckelt), `open` oder `closed` (Tür), `carried` (eine Kiste, die jemand trägt), `gone` (weg); ein Gegner wie `HOP_STATE$`, dazu `fly` |
 | `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `top_x` und `top_y` eines Seils, `health` und `speed` … eines Gegners |
 | `HOP_THING_SET(hop, thing, name, value)` | ändert einen eigenen Wert, `open` einer Tür oder `health`, `speed` … eines Gegners |
 | `HOP_THING_FACING(hop, thing)` | Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links |
@@ -468,6 +479,9 @@ WEND
 | `HOP_THING_HURT(hop, thing, amount = 1)` | trifft einen Gegner; `FALSE`, solange er nach einem Treffer sicher ist |
 | `HOP_THING_SET_INPUT(hop, thing, x, y, jump = FALSE, run = FALSE, dash = FALSE)` | lenkt einen Gegner mit `free` |
 | `HOP_ATTACK(hop, reach, height = 0, amount = 1, player = 0)` | ein Hieb nach vorn, so viele Pixel weit; liefert, wie viele Gegner und Blöcke er traf |
+| `HOP_LIFT(hop, player = 0)` | hebt die Kiste vor der Figur über den Kopf, sonst die unter ihr, und liefert ihre Nummer, -1 = keine da oder kein Platz |
+| `HOP_THROW(hop, vx = 200, vy = -140, player = 0)` | wirft die getragene Kiste nach vorn (Pixel je Sekunde), mit `vx` 0 stellt sie sie ab; `FALSE` = kein Platz |
+| `HOP_CARRIED(hop, player = 0)` | die Nummer der Kiste, die die Figur trägt, -1 = keine |
 | `HOP_SAVE$(hop)` | was geschafft ist, als Text |
 | `HOP_RESTORE(hop, state)` | liest einen Stand von `HOP_SAVE$` |
 | `HOP_CAMERA_SET(hop, width, height, ahead = 40, zone = 16)` | stellt die Kamera ein: sichtbarer Ausschnitt, Vorausschau, Ruhezone |

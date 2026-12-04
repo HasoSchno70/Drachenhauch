@@ -503,6 +503,81 @@ grab TRUE
 swing FALSE
 TRUE TRUE 1
 
+=== heben und werfen
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+crate stein
+crate brocken
+  heavy
+enemy igel
+  health 2
+level a
+  s = stein
+  b = brocken
+  i = igel
+  map
+    ................
+    ................
+    ................
+    .@s......i......
+    ################
+level b
+  b = brocken
+  map
+    ..........
+    ..........
+    .@b.......
+    ##########
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+SUB warten(n AS INTEGER, x AS FLOAT)
+    DIM i AS INTEGER
+    HOP_SET_INPUT(h, x, 0, FALSE)
+    FOR i = 1 TO n
+        HOP_STEP(h, 1 / 60)
+    NEXT
+END SUB
+HOP_LEVEL_START(h, "a")
+DIM s AS INTEGER = HOP_THINGS(h, "stein")[0]
+DIM g AS INTEGER = HOP_THINGS(h, "igel")[0]
+PRINT HOP_CARRIED(h); " "; HOP_THROW(h)
+warten(10, 0)
+warten(5, 1)
+warten(10, 0)
+PRINT HOP_LIFT(h) = s; " "; HOP_CARRIED(h) = s; " "; HOP_THING_STATE$(h, s); " "; LEN(HOP_THINGS(h, "stein"))
+warten(5, 0)
+PRINT HOP_THING_X(h, s) = HOP_X(h); " "; HOP_Y(h) - HOP_THING_Y(h, s); " "; HOP_GET(h, "height")
+PRINT HOP_THROW(h, 260, -120); " "; HOP_CARRIED(h); " "; HOP_THING_STATE$(h, s)
+warten(60, 0)
+PRINT HOP_THING_GET(h, g, "health"); " "; HOP_GET(h, "height")
+TRY
+    HOP_THROW(h, -5)
+CATCH e
+    PRINT e
+END TRY
+HOP_LEVEL_START(h, "b")
+warten(10, 1)
+PRINT HOP_LIFT(h); " "; HOP_STATE$(h)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+-1 FALSE
+TRUE TRUE carried 1
+TRUE 22.0 38.0
+TRUE -1 idle
+1 22.0
+HOP_THROW: vx muss 0 bis 1000 sein, nicht -5
+-1 push
+
 === zu zweit
 IMPORT "helfer.dh"
 cargoBauen(HOP_QUELLE, "hop", CWD$())

@@ -151,7 +151,7 @@ mark schild7
 mark schild8
   text = "Zu hoch? An der Kante haelt sie sich fest. Springen zieht sie hinauf."
 mark schild9
-  text = "Steine kann man schieben. Steckt einer fest, faengt R von vorn an."
+  text = "Steine schiebt man, oder Runter + X hebt sie. R faengt von vorn an."
 mark schild10
   text = "Im Sprung greift sie die Ranke. Links und rechts holen Schwung."
 
