@@ -14,17 +14,110 @@ pub fn ist_abc(text: &str) -> bool {
     })
 }
 
-/// Die Lieder einer Datei: jedes beginnt mit `X:` und endet mit einer Leerzeile.
+/// Die Lieder einer Datei: jedes beginnt mit `X:` und endet mit einer
+/// Leerzeile. Ein Dateikopf (vor der ersten Leerzeile und dem ersten `X:`)
+/// gilt für alle, soweit ein Lied nicht selbst sagt, was dort steht.
 fn lieder(text: &str) -> Vec<Vec<(usize, &str)>> {
     let mut aus: Vec<Vec<(usize, &str)>> = Vec::new();
-    let mut drin = false;
+    let mut kopf: Vec<(usize, &str)> = Vec::new();
+    let (mut drin, mut im_kopf) = (false, true);
     for (nr, z) in text.lines().enumerate() {
         let z = z.trim_start_matches('\u{feff}').trim_end();
+        im_kopf &= !z.trim().is_empty() && !z.starts_with("X:");
+        if im_kopf && ["M:", "L:", "C:", "U:", "m:", "%%"].iter().any(|f| z.starts_with(f)) { kopf.push((nr + 1, z)); }
         if z.starts_with("X:") { aus.push(Vec::new()); drin = true; }
         if z.trim().is_empty() { drin = false; }
         if drin { aus.last_mut().unwrap().push((nr + 1, z)); }
     }
+    for l in aus.iter_mut().filter(|_| !kopf.is_empty()) {
+        let eigene: Vec<&str> = l.iter().take_while(|z| !z.1.starts_with("K:")).map(|z| z.1).collect();
+        let neu: Vec<_> = kopf.iter().filter(|k| !"MLC".contains(&k.1[..1]) || !eigene.iter().any(|z| z.starts_with(&k.1[..2]))).copied().collect();
+        l.splice(1..1, neu);
+    }
     aus
+}
+
+/// Was in einem Lied für etwas anderes steht: `m:~n2 = (3o/n/m/ n` (ein `n`
+/// ist jede Note, die Buchstaben darum liegen höher und tiefer) und
+/// `U:T = !trill!` (ein Zeichen für eine Verzierung).
+#[derive(Default)]
+struct Makros { makros: Vec<[Vec<char>; 2]>, zeichen: Vec<[Vec<char>; 2]> }
+
+impl Makros {
+    fn merken(&mut self, art: char, wert: &str) -> Ergebnis<()> {
+        let (a, b) = wert.split_once('=').map(|(a, b)| (a.trim(), b.trim())).filter(|a| !a.0.is_empty())
+            .ok_or_else(|| format!("{}:{} -- erwartet {}", art, wert, if art == 'm' { "etwa m:~g2 = {a}g{f}g" } else { "etwa U:T = !trill!" }))?;
+        let b = if matches!(b, "!nil!" | "!none!" | "+nil+" | "+none+") { "" } else { b };
+        let liste = if art == 'm' { &mut self.makros } else { &mut self.zeichen };
+        let neu = [a.chars().collect::<Vec<_>>(), b.chars().collect()];
+        liste.retain(|m| m[0] != neu[0]);
+        liste.push(neu);
+        // das längere zuerst
+        liste.sort_by_key(|m| std::cmp::Reverse(m[0].len()));
+        Ok(())
+    }
+
+    fn ersetzen(&self, z: Vec<char>) -> Vec<char> { ersetzen(&self.zeichen, ersetzen(&self.makros, z, true), false) }
+}
+
+/// Eine Notenzeile mit dem, wofür ihre Makros stehen -- nicht in Texten,
+/// Verzierungen (`!…!`) und Feldern (`[K:G]`).
+fn ersetzen(makros: &[[Vec<char>; 2]], z: Vec<char>, noten: bool) -> Vec<char> {
+    if makros.is_empty() { return z; }
+    let mut aus = Vec::with_capacity(z.len());
+    let mut i = 0;
+    while i < z.len() {
+        let zu = match z[i] {
+            c @ ('"' | '!') => Some(c),
+            '[' if z.get(i + 1).is_some_and(|c| c.is_ascii_alphabetic()) && z.get(i + 2) == Some(&':') => Some(']'),
+            _ => None,
+        };
+        if let Some(n) = zu.and_then(|c| z[i + 1..].iter().position(|q| *q == c)) {
+            aus.extend(&z[i..i + n + 2]);
+            i += n + 2;
+            continue;
+        }
+        match makros.iter().find_map(|m| Some((&m[1], passt(&m[0], &z[i..], noten)?))) {
+            Some((neu, (n, note))) => {
+                i += n;
+                match note { None => aus.extend(neu), Some(stufe) => versetzen(neu, stufe, &mut aus) }
+            }
+            None => { aus.push(z[i]); i += 1; }
+        }
+    }
+    aus
+}
+
+/// Ob hier `muster` steht: wie lang es ist und, wo es ein `n` hat, welche Note
+/// (ab C, sieben je Oktave).
+fn passt(muster: &[char], z: &[char], noten: bool) -> Option<(usize, Option<i32>)> {
+    let (mut i, mut stufe) = (0, None);
+    for &m in muster {
+        let c = *z.get(i)?;
+        i += 1;
+        if !(noten && m == 'n') { if c != m { return None; } continue; }
+        let s = "CDEFGABcdefgab".find(c)? as i32;
+        let mut o = 0;
+        while let Some(d) = z.get(i).and_then(|c| match c { '\'' => Some(7), ',' => Some(-7), _ => None }) { o += d; i += 1; }
+        stufe = Some(s + o);
+    }
+    // `~G2` ist kein `~G2/` und kein `~G24`
+    let weiter = muster.last()?.is_ascii_digit() && z.get(i).is_some_and(|c| c.is_ascii_digit() || *c == '/');
+    (!weiter).then_some((i, stufe))
+}
+
+/// Die Buchstaben h bis z um `n` herum als Noten um `stufe`.
+fn versetzen(neu: &[char], stufe: i32, aus: &mut Vec<char>) {
+    let mut drin = false;
+    for &c in neu {
+        drin ^= c == '!';
+        if drin || !('h'..='z').contains(&c) { aus.push(c); continue; }
+        let s = stufe + c as i32 - 'n' as i32;
+        let oktave = s.div_euclid(7);
+        aus.push(b"CDEFGABcdefgab"[(s.rem_euclid(7) + if oktave > 0 { 7 } else { 0 }) as usize] as char);
+        for _ in 1..oktave { aus.push('\''); }
+        for _ in oktave..0 { aus.push(','); }
+    }
 }
 
 /// Die Titel der Lieder einer Datei.
@@ -440,6 +533,7 @@ fn notentext(lied: &[(usize, &str)]) -> Ergebnis<String> {
     let (mut titel, mut komponist) = (0, false);
     let mut musik = false;
     let mut tempo_steht = true;
+    let mut makros = Makros::default();
     for &(nr, zeile) in lied {
         let fehler = |t: String| if t.starts_with("ABC") { t } else { format!("ABC Zeile {}: {}", nr, t) };
         if let Some(g) = zeile.strip_prefix("%%score").or_else(|| zeile.strip_prefix("%%staves")) {
@@ -474,6 +568,7 @@ fn notentext(lied: &[(usize, &str)]) -> Ergebnis<String> {
                 'T' if titel < 2 && !musik => { kopf.push_str(&format!(" {}={}", ["title", "subtitle"][titel], klar())); titel += 1; }
                 'C' if !komponist => { komponist = true; kopf.push_str(&format!(" composer={}", klar())); }
                 'W' => kopf.push_str(&format!(" text={}", klar())),
+                'm' | 'U' => makros.merken(z[0], wert).map_err(fehler)?,
                 'w' => if let Some(s) = stimmen.get_mut(jetzt) { s.lied(wert); },
                 'P' | 'M' | 'L' | 'Q' | 'K' | 'V' if musik => feld(&lage, &mut stimmen, &mut jetzt, z[0], wert).map_err(fehler)?,
                 'M' => {
@@ -501,7 +596,7 @@ fn notentext(lied: &[(usize, &str)]) -> Ergebnis<String> {
         }
         if !musik { continue; }
         for s in stimmen.iter_mut() { s.zeile = (s.takte.len(), s.takt.noten.len()); s.strophe = 0; }
-        noten(&z, nr, &lage, &mut stimmen, &mut jetzt).map_err(fehler)?;
+        noten(&makros.ersetzen(z), nr, &lage, &mut stimmen, &mut jetzt).map_err(fehler)?;
     }
     if !musik { return Err("ABC: ein Lied ohne K:".into()); }
     // Das Tempo braucht die Notenlänge, die erst nach ihm stehen kann.
@@ -1021,6 +1116,30 @@ mod tests {
             gut += lesen(&c.iter().collect::<String>(), 0).is_ok() as u32;
         }
         assert!(gut > 0);
+    }
+
+    #[test]
+    fn makros_und_zeichen() {
+        let m = |felder: &str, z: &str| {
+            let mut m = Makros::default();
+            for f in felder.split(';') { m.merken(f.chars().next().unwrap(), &f[2..]).unwrap(); }
+            m.ersetzen(z.chars().collect()).iter().collect::<String>()
+        };
+        assert_eq!(m("m:~G3 = G{A}G{F}G", "~G3 ~G2 ~G3/ \"~G3\" ~G3|"), "G{A}G{F}G ~G2 ~G3/ \"~G3\" G{A}G{F}G|");
+        // jede Note, auch über die Oktaven
+        assert_eq!(m("m:~n2 = (3o/n/m/ n", "~G2~B2 ~c'2 ~C2"), "(3A/G/F/ G(3c/B/A/ B (3d'/c'/b/ c' (3D/C/B,/ C");
+        assert_eq!(m("m:Tn = !turn!n", "Te TC,"), "!turn!e !turn!C,");
+        // das längere gilt, das letzte auch; Zeichen kommen danach
+        assert_eq!(m("m:~g = g;m:~g2 = gf;m:~g = Mg;U:M = !trill!;U:T = !nil!", "~g2 ~g TA [K:T] !M!"), "gf !trill!g A [K:T] !M!");
+        assert!(lesen("X:1\nm:xyz\nK:C\nc\n", 0).unwrap_err().contains("Zeile 2: m:xyz"));
+        gleich("X:1\nM:2/4\nL:1/8\nm: ~n2 = n{o}n\nU: u = !accent!\nK:C\n~c2 uG2|\n", "time=2/4 key=C c5/8 {grace d5/8 } c5 g4/4-> |");
+    }
+
+    #[test]
+    fn ein_kopf_fuer_alle_lieder() {
+        let t = "%abc-2.1\nM:3/4\nL:1/4\nC:trad.\nU:T=!accent!\n\nL:1/16\nX:1\nT:a\nK:C\nTc3|\n\nX:2\nM:2/4\nC:Bach\nK:C\nc2|\n";
+        assert_eq!(lesen(t, 0).unwrap().text(), { let mut s = Stueck::neu(); s.lesen("title=\"a\" composer=\"trad.\" time=3/4 key=C c5/2.-> |").unwrap(); s.text() });
+        assert_eq!(lesen(t, 1).unwrap().text(), { let mut s = Stueck::neu(); s.lesen("composer=\"Bach\" time=2/4 key=C c5/2 |").unwrap(); s.text() });
     }
 
     #[test]
