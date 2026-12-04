@@ -859,7 +859,7 @@ auf seiten 4 TRUE
 time=3/4 key=D clef=treble tempo=100 / !f d4/4 f#4/8 a4/8 {3:2 b4/8 c#5/8 d5/8 } | <a4 d5>/2. | / staff=2 clef=bass / !mf d3/2. | <d2 a2>/2. | / 
 time=3/4 key=Bb clef=treble tempo=120 / d4/4 f#4/8 a4/8 b4/16 c#5/8 d5/16 | <a4 d5>/2. | / staff=2 clef=bass / d3/2. | <d2 a2>/2. | / 
 SCORE_ADD_LYRICS: verse 5 -- erwartet 1 bis 4
-SCORE_SET_INFO: field 'verlag' -- erwartet title, subtitle, composer, lyricist oder copyright
+SCORE_SET_INFO: field 'verlag' -- erwartet title, subtitle, composer, lyricist, copyright oder text
 SCORE_LAYOUT: page_height 5 -- erwartet 0 (keine Seiten) oder 10 bis 100000 Linienabstaende
 SCORE_FROM_NOTES: notes hat 3 Zahlen -- erwartet je Note 5: Beginn, Dauer (in Vierteln), Ton, Anschlag, Spur
 SCORE_FROM_NOTES: grid=12 -- erwartet 4, 8, 16 oder 32
@@ -890,9 +890,9 @@ DHRT_NO_AUDIO=1
 8 Takte, 2 Systeme, 57 Noten, Akkorde und Pausen, 75 Ereignisse
 --- bild
 groesse 1000 700
-950 114 #202020 +-40
-950 119 #F7F3EA +-10
-950 290 #202020 +-40
+950 117 #202020 +-40
+950 122 #F7F3EA +-10
+950 293 #202020 +-40
 900 60 #202020 +-40
 945 60 #F7F3EA +-10
 950 84 #F7F3EA +-10
