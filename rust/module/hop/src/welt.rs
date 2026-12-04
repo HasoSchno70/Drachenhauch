@@ -109,24 +109,69 @@ pub struct Kachel {
     pub bild: i64,
 }
 
-/// Der Weg einer Plattform, in Schritten.
-#[derive(Clone, Debug, PartialEq)]
+/// Der Weg einer Plattform, Zeiten in Schritten.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Fahrt {
-    pub dx: f64,
-    pub dy: f64,
+    /// Die Ecken ab ihrem Platz im Level, ohne ihn.
+    ecken: Vec<(f64, f64)>,
+    /// Von der letzten Ecke geht es zum Anfang, nicht denselben Weg zurueck.
+    kreis: bool,
     pub dauer: f64,
     pub pause: f64,
+    /// Je Stueck: Anfang, Ende und bis zu welchem Anteil des Wegs es reicht.
+    stuecke: Vec<((f64, f64), (f64, f64), f64)>,
 }
 
 impl Fahrt {
+    pub fn neu(dauer: f64) -> Fahrt { Fahrt { dauer, ..Default::default() } }
+
+    /// Noch ein Stueck Weg, vom Ende des vorigen aus.
+    pub fn weiter(&mut self, dx: f64, dy: f64) {
+        let (x, y) = self.ecken.last().copied().unwrap_or_default();
+        self.ecken.push((x + dx, y + dy));
+        self.messen();
+    }
+
+    pub fn schliessen(&mut self) {
+        self.kreis = true;
+        self.messen();
+    }
+
+    fn messen(&mut self) {
+        let mut bis = 0.0;
+        let mut von = (0.0, 0.0);
+        self.stuecke.clear();
+        for &p in self.ecken.iter().chain(self.kreis.then_some(&(0.0, 0.0))) {
+            let (dx, dy): (f64, f64) = (p.0 - von.0, p.1 - von.1);
+            let lang = (dx * dx + dy * dy).sqrt();
+            if lang == 0.0 { continue; }
+            bis += lang;
+            self.stuecke.push((von, p, bis));
+            von = p;
+        }
+        for s in &mut self.stuecke { s.2 /= bis; }
+    }
+
     /// Anteil des Wegs (0 bis 1) und Richtung (-1, 0, 1) nach `t` Schritten.
-    fn stand(&self, t: u64) -> (f64, f64) {
-        let runde = 2.0 * (self.dauer + self.pause);
-        let r = (t as f64) % runde;
+    fn anteil(&self, t: u64) -> (f64, f64) {
+        let halb = self.dauer + self.pause;
+        let r = (t as f64) % if self.kreis { halb } else { 2.0 * halb };
         if r < self.dauer { (r / self.dauer, 1.0) }
-        else if r < self.dauer + self.pause { (1.0, 0.0) }
-        else if r < 2.0 * self.dauer + self.pause { (1.0 - (r - self.dauer - self.pause) / self.dauer, -1.0) }
+        else if r < halb { (1.0, 0.0) }
+        else if r < halb + self.dauer { (1.0 - (r - halb) / self.dauer, -1.0) }
         else { (0.0, 0.0) }
+    }
+
+    /// Wo sie nach `t` Schritten ist und wie viele Pixel sie je Schritt faehrt.
+    fn stand(&self, t: u64) -> ((f64, f64), (f64, f64)) {
+        let (teil, richtung) = self.anteil(t);
+        let Some(i) = self.stuecke.iter().position(|s| teil <= s.2).or(self.stuecke.len().checked_sub(1)) else { return Default::default() };
+        let (a, b, bis) = self.stuecke[i];
+        let von = if i > 0 { self.stuecke[i - 1].2 } else { 0.0 };
+        let u = ((teil - von) / (bis - von)).min(1.0);
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let v = richtung / (self.dauer * (bis - von));
+        ((a.0 + dx * u, a.1 + dy * u), (dx * v, dy * v))
     }
 }
 
@@ -286,8 +331,8 @@ impl Welt {
     pub fn tempo(&self, i: usize) -> (f64, f64) {
         match &self.dinge[i].fahrt {
             Some(f) => {
-                let s = f.stand(self.zeit).1 * JE_SEKUNDE / f.dauer;
-                (f.dx * s, f.dy * s)
+                let v = f.stand(self.zeit).1;
+                (v.0 * JE_SEKUNDE, v.1 * JE_SEKUNDE)
             }
             None => (0.0, 0.0),
         }
@@ -299,7 +344,7 @@ impl Welt {
         match &d.fahrt {
             Some(f) => {
                 let s = f.stand(self.zeit).0;
-                (d.x0 + (f.dx * s).round() as i32, d.y0 + (f.dy * s).round() as i32)
+                (d.x0 + s.0.round() as i32, d.y0 + s.1.round() as i32)
             }
             None => (d.x0, d.y0),
         }

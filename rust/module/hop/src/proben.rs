@@ -104,6 +104,62 @@ fn plattformen_tragen_in_jede_richtung() {
     }
 }
 
+/// Der Weg darf Ecken haben, und `loop` schliesst ihn.
+#[test]
+fn plattformen_fahren_um_ecken() {
+    for (weg, orte) in [
+        // zurueck geht es denselben Weg
+        ("move 32 0
+  move 0 -32
+  time 800", vec![(48, (128, 80)), (96, (128, 48)), (120, (128, 48)), (168, (128, 80)), (216, (96, 80)), (240, (96, 80)), (288, (128, 80))]),
+        // ein Dreieck mit 40, 30 und 50 Pixeln, eines je Schritt
+        ("move 40 0
+  move 0 -30
+  loop
+  time 1000", vec![(40, (136, 80)), (70, (136, 50)), (95, (116, 65)), (120, (96, 80)), (144, (96, 80)), (184, (136, 80))]),
+    ] {
+        let karte = format!("{}.......@............
+......p.............
+{}####################", "....................
+".repeat(4), "....................
+".repeat(7));
+        let mut s = spiel(&format!("platform p
+  size 32 8
+  wait 200
+  {weg}"), &karte);
+        let mut lage = None;
+        for i in 1..=600 {
+            let (x, y) = (s.w.dinge[0].x, s.w.dinge[0].y);
+            lauf(&mut s, 1, ein(0.0, 0.0, false));
+            let p = &s.w.dinge[0];
+            assert!((p.x - x).abs() <= 1 && (p.y - y).abs() <= 1, "kein Sprung: {x} {y} {} {}", p.x, p.y);
+            if let Some(o) = orte.iter().find(|o| o.0 == i) { assert_eq!((p.x, p.y), o.1, "{weg} Schritt {i}"); }
+            let l = (s.f.x - p.x, s.f.fuss() - p.y);
+            if i > 20 { assert_eq!(*lage.get_or_insert(l), l, "sie faehrt um jede Ecke mit, Schritt {i}"); }
+        }
+    }
+    // Was ein Absprung mitnimmt: 64 Pixel in 800 ms, erst nach rechts, dann hinauf.
+    let mut s = spiel("platform p
+  move 0 0
+  move 32 0
+  move 0 -32
+  time 800", "@.....
+......
+..p...
+######");
+    let t = s.w.tempo(0);
+    assert!((t.0 - 80.0).abs() < 1e-9 && t.1 == 0.0, "{t:?}");
+    lauf(&mut s, 60, ein(0.0, 0.0, false));
+    let t = s.w.tempo(0);
+    assert!((t.1 + 80.0).abs() < 1e-9 && t.0 == 0.0, "{t:?}");
+    // Schluss in einem Punkt, der schon der Anfang ist, und ein Weg ohne Laenge.
+    for weg in ["move 32 0\n  move -32 0\n  loop", "move 0 0", "wait 100\n  loop"] {
+        let mut s = spiel(&format!("platform p\n  {weg}"), ".@....\n......\np.....\n######");
+        lauf(&mut s, 300, ein(0.0, 0.0, false));
+        assert!(s.w.dinge[0].y == 32 && (0..=32).contains(&s.w.dinge[0].x), "{weg}");
+    }
+}
+
 #[test]
 fn plattform_schiebt_und_zerquetscht() {
     // Der Weg ist frei: sie schiebt.

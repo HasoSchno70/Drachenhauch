@@ -100,8 +100,8 @@ struct Verweis { von: usize, wie: Zeigt, name: String, zeile: usize }
 const KOEPFE: [(&str, Sorte, &str); 7] = [
     ("item", Sorte::Gegenstand, "size, gives"),
     ("mark", Sorte::Marke, "size, checkpoint, bounce, wind, opens, toggles, holds"),
-    ("platform", Sorte::Plattform, "size, move, time, wait, bridge"),
-    ("enemy", Sorte::Gegner, "size, walk, edge, hop, chase, fly, move, time, wait, wave, shoot, stomp, damage, drops, back, free"),
+    ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge"),
+    ("enemy", Sorte::Gegner, "size, walk, edge, hop, chase, fly, move, loop, time, wait, wave, shoot, stomp, damage, drops, back, free"),
     ("shot", Sorte::Schuss, "size, speed, gravity, damage, time, aim, friendly"),
     ("door", Sorte::Tuer, "size, key, open"),
     ("block", Sorte::Block, "size, head, hit, step, bridge, drops, back"),
@@ -423,10 +423,10 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
         (Plattform | Block, "bridge") => b.steg = true,
         (Plattform | Gegner, "move") => {
             let (x, y) = (ganz(w, 1, n, -100_000, 100_000)?, ganz(w, 2, n, -100_000, 100_000)?);
-            let f = fahrt(b);
-            (f.dx, f.dy) = (x as f64, y as f64);
+            fahrt(b).weiter(x as f64, y as f64);
             bis = 3;
         }
+        (Plattform | Gegner, "loop") => fahrt(b).schliessen(),
         (Plattform | Gegner, "time") => { fahrt(b).dauer = ganz(w, 1, n, 10, 1_000_000)? as f64 / 1000.0 * JE_SEKUNDE; bis = 2; }
         (Plattform | Gegner, "wait") => { fahrt(b).pause = ganz(w, 1, n, 0, 1_000_000)? as f64 / 1000.0 * JE_SEKUNDE; bis = 2; }
         (Gegner, "walk") => b.geht = true,
@@ -470,7 +470,7 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
 }
 
 fn fahrt(b: &mut Bau) -> &mut Fahrt {
-    b.fahrt.get_or_insert(Fahrt { dx: 0.0, dy: 0.0, dauer: 2.0 * JE_SEKUNDE, pause: 0.0 })
+    b.fahrt.get_or_insert(Fahrt::neu(2.0 * JE_SEKUNDE))
 }
 
 impl Katalog {
