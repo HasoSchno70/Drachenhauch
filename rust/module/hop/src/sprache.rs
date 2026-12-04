@@ -25,7 +25,7 @@ pub enum W {
 pub enum Schalt { Auf, Um, Halten }
 
 /// Ein Ding der Datei: `item`, `mark`, `platform`, `enemy`, `shot`, `door`,
-/// `block` oder `crate`. Zeiten zaehlen Schritte.
+/// `block`, `crate` oder `rope`. Zeiten zaehlen Schritte.
 #[derive(Clone, Debug, Default)]
 pub struct Bau {
     pub name: String,
@@ -63,6 +63,8 @@ pub struct Bau {
     // door
     pub schluessel: Option<(String, i64)>,
     pub offen: bool,
+    // crate
+    pub schwer: bool,
     // block
     pub kopf: bool,
     pub hieb: bool,
@@ -81,6 +83,7 @@ impl Bau {
             Sorte::Schuss => (6, 6),
             Sorte::Tuer => (t, 2 * t),
             Sorte::Block | Sorte::Kiste => (t, t),
+            Sorte::Seil => (4, 64),
         };
         let k = Werte { speed: 40.0, jump_height: 32.0, safe: 250.0, ..Default::default() };
         Bau {
@@ -97,7 +100,7 @@ enum Zeigt { Schaltet(Schalt), Schiesst(u32), Laesst }
 struct Verweis { von: usize, wie: Zeigt, name: String, zeile: usize }
 
 /// Die Koepfe der Dinge und was darunter stehen darf.
-const KOEPFE: [(&str, Sorte, &str); 8] = [
+const KOEPFE: [(&str, Sorte, &str); 9] = [
     ("item", Sorte::Gegenstand, "size, gives"),
     ("mark", Sorte::Marke, "size, checkpoint, bounce, wind, opens, toggles, holds"),
     ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge"),
@@ -105,7 +108,8 @@ const KOEPFE: [(&str, Sorte, &str); 8] = [
     ("shot", Sorte::Schuss, "size, speed, gravity, damage, time, aim, friendly"),
     ("door", Sorte::Tuer, "size, key, open"),
     ("block", Sorte::Block, "size, head, hit, step, bridge, drops, back"),
-    ("crate", Sorte::Kiste, "size"),
+    ("crate", Sorte::Kiste, "size, heavy"),
+    ("rope", Sorte::Seil, "length"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -406,13 +410,15 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
     // So viele Woerter darf die Zeile haben.
     let mut bis = 1;
     match (b.sorte, n) {
-        (_, "size") => { b.gross = groesse(w)?; bis = 3; }
+        (Seil, "length") => { b.gross.1 = ganz(w, 1, n, 16, 2000)? as i32; bis = 2; }
+        (s, "size") if s != Seil => { b.gross = groesse(w)?; bis = 3; }
         (Gegenstand, "gives") | (Tuer, "key") => {
             let von = if n == "key" { 1 } else { -1_000_000 };
             let g = Some((name()?, if w.len() > 2 { ganz(w, 2, n, von, 1_000_000)? } else { 1 }));
             if n == "key" { b.schluessel = g } else { b.gibt = g }
             bis = 3;
         }
+        (Kiste, "heavy") => b.schwer = true,
         (Marke, "checkpoint") => b.speicher = true,
         (Marke, "bounce") => { b.feder = ganz(w, 1, n, 1, 5000)? as f64; bis = 2; }
         (Marke, "wind") => { b.wind = (ganz(w, 1, n, -5000, 5000)? as f64, ganz(w, 2, n, -5000, 5000)? as f64); bis = 3; }
@@ -479,12 +485,15 @@ impl Katalog {
         self.levels.iter().position(|l| gleich(&l.name, name)).ok_or_else(|| format!("das Level {} gibt es nicht", name))
     }
 
-    /// Wo ein Ding steht, dessen Zeichen in dieser Kachel liegt: Plattform
-    /// und Block ab der Ecke, alles andere mit den Fuessen auf dem Boden.
+    /// Wo ein Ding steht, dessen Zeichen in dieser Kachel liegt: Plattform und
+    /// Block ab der Ecke, ein Seil haengt von ihrer Oberkante, alles andere
+    /// steht mit den Fuessen auf dem Boden.
     fn stelle(&self, bau: usize, tx: i32, ty: i32) -> (usize, i32, i32, i32, i32) {
         let (b, t) = (&self.bauten[bau], self.t);
         let (w, h) = b.gross;
-        if matches!(b.sorte, Sorte::Plattform | Sorte::Block) { (bau, tx * t, ty * t, w, h) } else { (bau, tx * t + t / 2 - w / 2, (ty + 1) * t - h, w, h) }
+        if matches!(b.sorte, Sorte::Plattform | Sorte::Block) { (bau, tx * t, ty * t, w, h) }
+        else if b.sorte == Sorte::Seil { (bau, tx * t + t / 2 - w / 2, ty * t, w, h) }
+        else { (bau, tx * t + t / 2 - w / 2, (ty + 1) * t - h, w, h) }
     }
 
     /// Ein Level aus Zeichenreihen; `wie` gibt die eigenen Zeichen.

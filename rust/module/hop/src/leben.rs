@@ -27,7 +27,7 @@ impl Spiel {
     fn dazu(&mut self, bau: usize, r: Rechteck) -> Option<usize> {
         let mut d = ding_bauen(&self.k, bau, r);
         d.frisch = true;
-        let frei = |d: &Ding| d.frisch && !d.da && self.w.zeit > d.weg + RUHE;
+        let frei = |d: &Ding| d.frisch && !d.da && !d.getragen && self.w.zeit > d.weg + RUHE;
         let i = match self.w.dinge.iter().position(frei) {
             Some(i) => i,
             None if self.w.dinge.len() >= MAX_DINGE => return None,
@@ -65,6 +65,11 @@ impl Spiel {
     pub fn entfernen(&mut self, i: usize) {
         let d = &mut self.w.dinge[i];
         if d.da { (d.da, d.weg) = (false, self.w.zeit); }
+        d.getragen = false;
+        for f in &mut self.f {
+            if f.last.is_some_and(|l| l.0 == i) { f.abladen(); }
+            if f.seil.is_some_and(|s| s.0 == i) { f.seil_lassen((0.0, 0.0)); }
+        }
     }
 
     /// Ein Ding faengt an seinem Platz von vorn an, wenn der frei ist.
@@ -83,8 +88,10 @@ impl Spiel {
         self.w.dinge[i].alt = self.w.dinge[i].neu;
     }
 
-    /// Wenn die Figur neu anfaengt: Gegner und Kisten stehen wieder auf ihrem Platz.
+    /// Wenn die Figur neu anfaengt: Gegner und Kisten stehen wieder auf ihrem
+    /// Platz, Seile haengen still.
     pub fn alle_heim(&mut self) {
+        self.lasten();
         // Erst alle weg, sonst steht eine auf dem Platz der anderen.
         for n in 0..self.w.kisten.len() {
             let i = self.w.kisten[n];
@@ -96,7 +103,7 @@ impl Spiel {
         }
         for i in 0..self.w.dinge.len() {
             match self.w.dinge[i].sorte {
-                Sorte::Gegner if self.w.dinge[i].da => self.heim(i),
+                Sorte::Gegner | Sorte::Seil if self.w.dinge[i].da => self.heim(i),
                 Sorte::Schuss => self.entfernen(i),
                 _ => {}
             }
@@ -104,7 +111,7 @@ impl Spiel {
     }
 
     /// Steht die Figur, ein Gegner oder eine Kiste (ausser `ohne`) in diesem Rechteck?
-    fn jemand_in(&self, (x, y, w, h): Rechteck, ohne: Option<usize>) -> bool {
+    pub fn jemand_in(&self, (x, y, w, h): Rechteck, ohne: Option<usize>) -> bool {
         self.f.iter().any(|f| f.in_rechteck((x, y, w, h)))
             || self.w.wesen.iter().any(|&j| {
                 let d = &self.w.dinge[j];
@@ -149,6 +156,7 @@ impl Spiel {
                 Sorte::Block => self.block(i),
                 Sorte::Tuer => self.tuer(i),
                 Sorte::Kiste => self.kiste(i),
+                Sorte::Seil => self.seil_frei(i),
                 _ => {}
             }
         }
@@ -181,9 +189,22 @@ impl Spiel {
             self.schieben(i, 0, 1, &mut vec![]);
             n -= 1;
         }
+        let mut v = v;
+        while n < 0 && v < 0.0 {
+            let d = &self.w.dinge[i];
+            let r = (d.x, d.y - 1, d.w, d.h);
+            self.w.ohne = [Some(i), None];
+            let zu = self.w.fest(r.0, r.1, r.2, r.3);
+            self.w.ohne = [None; 2];
+            if zu || self.jemand_in(r, Some(i)) { v = 0.0; } else { self.schieben(i, 0, -1, &mut vec![]); }
+            n += 1;
+        }
         let ruht = self.liegt(i);
         let d = &mut self.w.dinge[i];
         (d.v.1, d.r.1) = if ruht { (0.0, 0.0) } else { (v, weg - weg.round()) };
+        if ruht { (d.v.0, d.r.0) = (0.0, 0.0); }
+        if self.w.dinge[i].v.0 != 0.0 { self.kiste_fliegt(i); }
+        let d = &self.w.dinge[i];
         if d.y > self.w.hoehe * self.w.t { self.verlieren(i); }
     }
 
@@ -325,7 +346,7 @@ impl Spiel {
             }
         } else {
             for p in 0..self.f.len() {
-                an |= self.f[p].in_rechteck(bahn) && self.verletzen_nach(p, schaden, richtung);
+                an |= self.f[p].trifft(bahn) && self.verletzen_nach(p, schaden, richtung);
             }
         }
         if an { self.melden_ding("burst", i); }
@@ -348,7 +369,7 @@ impl Spiel {
     }
 
     /// Alle Bloecke mit `hit` in diesem Rechteck brechen; liefert, wie viele.
-    fn hauen(&mut self, (x, y, w, h): Rechteck) -> i64 {
+    pub fn hauen(&mut self, (x, y, w, h): Rechteck) -> i64 {
         let mut n = 0;
         for i in 0..self.w.dinge.len() {
             let d = &self.w.dinge[i];
