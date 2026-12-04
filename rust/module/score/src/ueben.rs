@@ -120,8 +120,8 @@ mod tests {
         let z = s.zuordnen(&g(&[(0.25, 60), (1.75, 62), (2.5, 61)]), 0.3, 0..MAX_SYSTEME);
         assert_eq!(z, [Some((0, [0.25, -1.5])), Some((1, [-0.25, 0.0])), None]);
         // derselbe Ton in zwei Systemen: gemeint ist das untere
-        let s = stueck("c4/4 d | staff=2 c4/4 e |");
+        let s = stueck("c4/2 d | staff=2 c4/2 e |");
         let unten = |t: &[(f64, i32)]| s.zuordnen(&g(t), 0.25, 1..2).iter().map(|z| z.map(|z| z.0)).collect::<Vec<_>>();
-        assert_eq!(unten(&[(0.0, 60), (1.0, 62)]), [Some(2), None]);
+        assert_eq!(unten(&[(0.0, 60), (2.0, 62)]), [Some(2), None]);
     }
 }
