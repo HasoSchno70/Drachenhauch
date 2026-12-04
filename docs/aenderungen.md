@@ -21,7 +21,10 @@ in die Notizen, nicht hierher.*
   einer Mehrtaktpause zusammen, und `SCORE_EVENTS` nennt bei einem einzeln
   geladenen MusicXML-Teil eines transponierenden Instruments den klingenden Ton.
   Stichnoten (`<cue/>`) aus MusicXML stehen jetzt klein und stumm im Satz; bisher
-  wurden sie übersprungen. Das gilt erst mit dem Modul aus diesem Release.
+  wurden sie übersprungen. Beim Abspielen einer MusicXML-Datei zählen jetzt auch
+  Wiederholungen mit Anzahl und Klammern für mehrere Durchgänge, und ein rit.
+  oder accel. mit gestrichelter Linie ändert das Tempo. Das gilt erst mit dem
+  Modul aus diesem Release.
 
 [Alle Notizen zu 2026.59](releases/release-2026.59.md)
 
