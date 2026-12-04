@@ -15,7 +15,7 @@ use crate::glyphen::{self as gl, Glyphe, GROESSE, OBERLAENGE, S};
 use crate::taktart::{balken_gruppe, Taktart, Taktbild};
 use crate::trommel::{self, Form};
 use crate::griffbild;
-use crate::modell::{durchgaenge, ohne_striche, zerlegen, Element, GabelSpanne, Schluessel, Sprung, Stueck, Ton, Tuole, Zeigen, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
+use crate::modell::{Strich, durchgaenge, ohne_striche, zerlegen, Element, GabelSpanne, Schluessel, Sprung, Stueck, Ton, Tuole, Zeigen, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
     ABSTRICH, AM_ENDE, AN_ALLEN, BALKEN_NEU, BALKEN_ZU, HALS_HOCH, HALS_RUNTER, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, ARPEGGIO, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, STACCATO, TENUTO, TREMOLO,
     TRILLERT, TRILLERZUG, WIE_DAVOR, ZAESUR};
 
@@ -481,13 +481,13 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
         }
     }
     for i in 0..v_teile.len() {
-        let naechste: Vec<i32> = v_teile.get(i + 1).map(|n| n.koepfe.iter().map(|k| k.ton.midi()).collect()).unwrap_or_default();
+        let naechste: Vec<i32> = v_teile.get(i + 1).map(|n| n.koepfe.iter().map(|k| k.ton.klang()).collect()).unwrap_or_default();
         for k in v_teile[i].koepfe.iter_mut() {
-            if !naechste.contains(&k.ton.midi()) { k.bogen = false; }
+            if !naechste.contains(&k.ton.klang()) { k.bogen = false; }
         }
-        let gebunden: Vec<i32> = v_teile[i].koepfe.iter().filter(|k| k.bogen).map(|k| k.ton.midi()).collect();
+        let gebunden: Vec<i32> = v_teile[i].koepfe.iter().filter(|k| k.bogen).map(|k| k.ton.klang()).collect();
         if i + 1 < v_teile.len() {
-            for k in v_teile[i + 1].koepfe.iter_mut() { k.fortsetzung = gebunden.contains(&k.ton.midi()); }
+            for k in v_teile[i + 1].koepfe.iter_mut() { k.fortsetzung = gebunden.contains(&k.ton.klang()); }
         }
     }
     v_teile
@@ -542,6 +542,13 @@ fn vorzeichen_zeichnen(a: &mut Ausgabe, k: &TKopf, rechts: f64, y: f64, gr: f64)
     let rand = if k.ton.zeigen == Zeigen::Klammer { VZ_KLAMMER * gr } else { 0.0 };
     let x = rechts - rand - g.b() * gr;
     a.glyphe_k(g, x, y, b, gr);
+    if v >= 8 {
+        // ein Pfeil am Stiel (die der Schrift gehen in den Notenlinien unter)
+        let (xs, s) = (x + gr * match v { 11.. => 0.66 * g.b(), _ => 0.05 }, if v == 8 { 1.0 } else { -1.0 });
+        let ab = y - (if v == 8 { g.unten } else { g.oben } - b) / S * gr;
+        a.linie(xs, ab - 0.1 * s * gr, xs, ab + 0.35 * s * gr, 0.1 * gr);
+        a.dreieck((xs - 0.28 * gr, ab + 0.3 * s * gr), (xs + 0.28 * gr, ab + 0.3 * s * gr), (xs, ab + 0.85 * s * gr));
+    }
     if rand > 0.0 {
         for (x, s) in [(x - 0.12 * gr, -1.0), (rechts - rand + 0.12 * gr, 1.0)] {
             let p = |dx: f64, dy: f64| (x + s * dx * gr, y + dy * gr);
@@ -574,8 +581,9 @@ pub(crate) fn vorzeichen(st: &Stueck, teile: &mut [Teil]) {
                 if k.ton.trommel != 0 || k.fortsetzung { return; }
                 let d = k.ton.diatonisch() - oktave;
                 let gilt = *stand.get(&d).unwrap_or(&crate::modell::tonart_alter(tonart, k.ton.stufe));
-                if k.ton.alter != gilt || k.ton.zeigen != Zeigen::Regel { k.vorzeichen = Some(k.ton.alter); }
-                stand.insert(d, k.ton.alter);
+                let z = k.ton.zeichen();
+                if z != gilt || k.ton.zeigen != Zeigen::Regel { k.vorzeichen = Some(z); }
+                stand.insert(d, z);
             };
             t.vorschlaege.iter_mut().filter(|g| !g.nach).flat_map(|g| g.koepfe.iter_mut()).for_each(&mut setzen);
             t.koepfe.iter_mut().for_each(&mut setzen);
@@ -638,8 +646,13 @@ pub(crate) fn balken_gruppen(st: &Stueck, teile: &mut [Teil]) -> Vec<Vec<usize>>
             let tremolo = teile[i].tuole.is_some_and(|t| t.tremolo > 0) && teile[i].hat_hals();
             let kandidat = !teile[i].pause() && teile[i].sichtbar() && (teile[i].balken() >= 1 || tremolo);
             let zu = teile[i].artikel & BALKEN_ZU != 0;
+            // In einer Triole trennt ein Schlag nur, wenn eine Note auf ihm beginnt.
+            let mitten = |l: usize| teile[i].tuole.is_some() && teile[l].takt == teile[i].takt && teile[i].im_takt > 0 && {
+                let g = |p: i64| balken_gruppe(p, art[i], st.taktbild_an(teile[i].start));
+                g(teile[i].im_takt - 1) == g(teile[i].im_takt)
+            };
             let passt = kandidat && teile[i].artikel & BALKEN_NEU == 0 && jetzt.last().is_some_and(|&l| if zu { teile[l].takt == teile[i].takt } else {
-                (tremolo || schlag(l, teile) == schlag(i, teile)) && teile[l].tuole.map(|t| t.gruppe) == teile[i].tuole.map(|t| t.gruppe)
+                (tremolo || schlag(l, teile) == schlag(i, teile) || mitten(l)) && teile[l].tuole.map(|t| t.ganze()) == teile[i].tuole.map(|t| t.ganze())
             });
             if !passt {
                 if jetzt.len() >= 2 { eigene.push(std::mem::take(&mut jetzt)); }
@@ -786,6 +799,9 @@ fn vz_glyphe(alter: i32) -> (Glyphe, f64) {
         -1 => (gl::BE, 134.0),
         1 => (gl::KREUZ, gl::KREUZ.mitte()),
         2 => (gl::DOPPELKREUZ, gl::DOPPELKREUZ.mitte()),
+        // einen Viertelton höher (Ton::zeichen)
+        8 | 9 => (gl::BE, 134.0),
+        11.. => (gl::KREUZ, gl::KREUZ.mitte()),
         _ => (gl::AUFLOESUNG, gl::AUFLOESUNG.mitte()),
     }
 }
@@ -966,13 +982,14 @@ const BE_LAGEN: [i32; 7] = [4, 7, 3, 6, 2, 5, 1];
 
 /// Das Zeichen eines Schlüssels (keins: Schlagzeug, Tabulatur), seine Lage, sein Bezug.
 fn schluessel_glyphe(s: Schluessel) -> Option<(Glyphe, f64, f64)> {
-    Some(match s.grund().0 {
-        Schluessel::Bass => (gl::BASSSCHLUESSEL, 1.0, gl::BEZUG_BASS),
-        Schluessel::Alt => (gl::ALTSCHLUESSEL, 2.0, gl::ALTSCHLUESSEL.mitte()),
-        Schluessel::Tenor => (gl::ALTSCHLUESSEL, 1.0, gl::ALTSCHLUESSEL.mitte()),
-        Schluessel::Schlagzeug | Schluessel::Tab => return None,
-        _ => (gl::VIOLINSCHLUESSEL, 3.0, gl::BEZUG_VIOLIN),
-    })
+    if matches!(s, Schluessel::Schlagzeug | Schluessel::Tab) { return None; }
+    let (zeichen, linie) = s.auf_linie();
+    let (g, bezug) = match zeichen {
+        'F' => (gl::BASSSCHLUESSEL, gl::BEZUG_BASS),
+        'C' => (gl::ALTSCHLUESSEL, gl::ALTSCHLUESSEL.mitte()),
+        _ => (gl::VIOLINSCHLUESSEL, gl::BEZUG_VIOLIN),
+    };
+    Some((g, 5.0 - linie as f64, bezug))
 }
 
 /// Breite eines Schlüssels.
@@ -991,11 +1008,10 @@ fn schluessel_zeichnen(a: &mut Ausgabe, s: Schluessel, x: f64, k: f64) {
         return;
     };
     a.glyphe_k(g, x, y, bezug, k);
-    match s.grund().1 {
-        0 => {}
-        o if o < 0 => a.text('8', x + g.b() * k / 2.0, y + (bezug - g.unten) / S * k + 0.7 * k, 1.3 * k),
-        _ => a.text('8', x + g.b() * k * 0.6, y - (g.oben - bezug) / S * k - 0.5 * k, 1.3 * k),
-    }
+    let o = s.grund().1;
+    let (xm, y) = if o < 0 { (x + g.b() * k / 2.0, y + (bezug - g.unten) / S * k + 0.7 * k) } else { (x + g.b() * k * 0.6, y - (g.oben - bezug) / S * k - 0.5 * k) };
+    let zahl = match o.abs() { 0 => "", 1 => "8", _ => "15" };
+    for (i, c) in zahl.chars().enumerate() { a.text(c, xm + 0.7 * k * (i as f64 - (zahl.len() - 1) as f64 / 2.0), y, 1.3 * k); }
 }
 
 /// Eine Tonart ab `x` (ohne Ausgabe: nur messen); mit `alt` vorher die
@@ -1003,11 +1019,12 @@ fn schluessel_zeichnen(a: &mut Ausgabe, s: Schluessel, x: f64, k: f64) {
 fn tonart_zeichnen(a: Option<&mut Ausgabe>, x: f64, s: Schluessel, tonart: i32, alt: Option<i32>) -> f64 {
     let s = s.grund().0;
     if matches!(s, Schluessel::Schlagzeug | Schluessel::Tab) { return 0.0; }
-    let verschub = match s { Schluessel::Bass => -2, Schluessel::Alt => -1, Schluessel::Tenor => 1, _ => 0 };
+    let verschub = (Schluessel::Violin.unten() - s.unten() + 3).rem_euclid(7) - 3;
     let lage = |alter: i32, k: usize| {
         let l = if alter > 0 { KREUZ_LAGEN[k] } else { BE_LAGEN[k] };
         // im Tenorschlüssel lägen zwei Kreuze über dem System
-        if s == Schluessel::Tenor && l > 7 && alter > 0 { l - 7 } else { l }
+        if s == Schluessel::Tenor && l > 7 && alter > 0 { return l - 7; }
+        match l + verschub { p if p > 9 => l - 7, p if p < -1 => l + 7, _ => l }
     };
     // (Lage, Vorzeichen) in der Reihenfolge des Zeichnens
     let mut zeichen: Vec<(i32, i32)> = Vec::new();
@@ -1038,6 +1055,7 @@ fn staerke_breite(v: u8) -> f64 { staerke_glyphen(v).map(|g| g.v()).sum() }
 
 /// Eine Taktart ab `x`; liefert die Breite.
 fn taktart_zeichnen(a: Option<&mut Ausgabe>, x: f64, ((z, n), bild): Taktart) -> f64 {
+    if bild == Some(Taktbild::Frei) { return 0.0; }
     if bild == Some(Taktbild::Zeichen) {
         let g = if n == 4 { gl::TAKT_C } else { gl::TAKT_HALB };
         if let Some(a) = a { let y = a.boden / 2.0; a.glyphe(g, x, y, g.mitte()); }
@@ -1095,7 +1113,7 @@ struct Takt {
     wechsel: f64,
     auf: bool,
     zu: bool,
-    doppelt: bool,
+    strich: Strich,
     // ---- Lage in der Zeile
     x0: f64,
     x_auf: f64,
@@ -1356,7 +1374,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             if wechsel > 0.0 { wechsel += 0.4; }
         }
         takte.push(Takt { start: mt.start, ende: mt.ende(), spalten, mitte, fest, dehnbar, wechsel, auf: ga.auf, zu: ge.zu,
-                          doppelt: ge.doppelt, x0: 0.0, x_auf: 0.0, x_ende: 0.0, schl_ende: 0.0, x_schl: 0.0 });
+                          strich: ge.strich, x0: 0.0, x_auf: 0.0, x_ende: 0.0, schl_ende: 0.0, x_schl: 0.0 });
     }
 
     // Liedtext: eine Spalte macht Platz für die Hälfte ihrer Silben rechts
@@ -1573,14 +1591,18 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         balken_linien.push((xs[0], c, k));
     }
 
-    // Triolen: je (Stimme, Gruppe) die sichtbaren Teile.
+    // Triolen: je (Stimme, Gruppe, Zeile) die sichtbaren Teile; eine, in der
+    // andere liegen, trägt an `aussen` ihre eigene Nummer.
     let mut tuolen: Vec<(Tuole, Vec<usize>)> = Vec::new();
     for (k, t) in teile.iter().enumerate() {
         let Some(tu) = t.tuole.filter(|t| t.tremolo == 0) else { continue };
         if !t.sichtbar() { continue; }
-        match tuolen.iter_mut().find(|(g, v)| g.gruppe == tu.gruppe && teile[v[0]].stimme == t.stimme) {
-            Some((_, v)) => v.push(k),
-            None => tuolen.push((tu, vec![k])),
+        let ganze = tu.aussen.map(|(ist, soll, g)| Tuole { aussen: Some((ist, soll, g)), ..Tuole::neu(ist, soll, g) });
+        for tu in [Some(tu), ganze].into_iter().flatten() {
+            match tuolen.iter_mut().find(|(g, v)| g.gruppe == tu.gruppe && teile[v[0]].stimme == t.stimme && teile[v[0]].zeile == t.zeile) {
+                Some((g, v)) => { v.push(k); g.aussen = g.aussen.or(tu.aussen); }
+                None => tuolen.push((tu, vec![k])),
+            }
         }
     }
     // über zwei Systeme oder an einem Kreuzbalken (wie die Legatobögen)
@@ -1752,7 +1774,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 let n = &teile[nk];
                 for (i, kp) in t.koepfe.iter().enumerate() {
                     if !kp.bogen { continue; }
-                    let Some(ziel) = n.koepfe.iter().find(|q| q.ton.midi() == kp.ton.midi()) else { continue };
+                    let Some(ziel) = n.koepfe.iter().find(|q| q.ton.klang() == kp.ton.klang()) else { continue };
                     // in ein anderes System derselben Zeile: erst, wenn die Systeme liegen
                     if n.zeile == z && n.system != t.system { continue; }
                     let s = bogen_richtung(t, i);
@@ -1773,7 +1795,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 if n.zeile != z || n.system != s { continue; }
                 for (i, kp) in t.koepfe.iter().enumerate() {
                     if !kp.bogen { continue; }
-                    let Some(ziel) = n.koepfe.iter().find(|q| q.ton.midi() == kp.ton.midi()) else { continue };
+                    let Some(ziel) = n.koepfe.iter().find(|q| q.ton.klang() == kp.ton.klang()) else { continue };
                     let s = bogen_richtung(t, i);
                     let xz = n.kopf_x(ziel);
                     haltebogen(&mut a, (xz - 2.0).max(kopf_x[z] - 0.5), xz - 0.12, y_von(ziel.p) + s * bogen_abstand(t), s);
@@ -1941,14 +1963,22 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 strich(&mut a, x - SCHLUSSSTRICH / 2.0, SCHLUSSSTRICH);
                 strich(&mut a, x - SCHLUSSSTRICH - 0.35 - TAKTSTRICH / 2.0, TAKTSTRICH);
                 punkte(&mut a, x - SCHLUSSSTRICH - 0.35 - TAKTSTRICH - 0.45);
-            } else if m == letzter_takt {
+                continue;
+            }
+            let art = if m == letzter_takt && t.strich == Strich::Einfach { Strich::Schluss } else { t.strich };
+            if art == Strich::Schluss {
                 strich(&mut a, x - SCHLUSSSTRICH / 2.0, SCHLUSSSTRICH);
                 strich(&mut a, x - SCHLUSSSTRICH - 0.4 - TAKTSTRICH / 2.0, TAKTSTRICH);
-            } else if t.doppelt {
+            } else if matches!(art, Strich::Gestrichelt | Strich::Gepunktet) {
+                for &(o, u) in &striche {
+                    for k in 0..(u - o).round() as usize {
+                        let y = o + k as f64 + 0.5;
+                        if art == Strich::Gepunktet { a.punkt(x - 0.15, y, 0.15); } else { a.linie(x - TAKTSTRICH / 2.0, y - 0.3, x - TAKTSTRICH / 2.0, y + 0.3, TAKTSTRICH); }
+                    }
+                }
+            } else if art != Strich::Unsichtbar {
                 strich(&mut a, x - TAKTSTRICH / 2.0, TAKTSTRICH);
-                strich(&mut a, x - TAKTSTRICH / 2.0 - 0.5, TAKTSTRICH);
-            } else {
-                strich(&mut a, x - TAKTSTRICH / 2.0, TAKTSTRICH);
+                if art == Strich::Doppelt { strich(&mut a, x - TAKTSTRICH / 2.0 - 0.5, TAKTSTRICH); }
             }
         }
         // Balken über zwei Systeme: jetzt, wo die Systeme liegen.
@@ -1975,7 +2005,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             if t.artikel & GLISSANDO != 0 { gliss_zeichnen(&mut a, t, n, &|t: &Teil| lagen[t.system]); }
             for (i, kp) in t.koepfe.iter().enumerate() {
                 if !kp.bogen { continue; }
-                let Some(ziel) = n.koepfe.iter().find(|q| q.ton.midi() == kp.ton.midi()) else { continue };
+                let Some(ziel) = n.koepfe.iter().find(|q| q.ton.klang() == kp.ton.klang()) else { continue };
                 let s = bogen_richtung(t, i);
                 let p1 = (bogen_x(t, kp), lagen[t.system] + y_von(kp.p) + s * bogen_abstand(t));
                 let p2 = (n.kopf_x(ziel) - 0.12, lagen[n.system] + y_von(ziel.p) + s * bogen_abstand(n));
@@ -2742,11 +2772,13 @@ fn tuole_zeichnen(a: &mut Ausgabe, teile: &[Teil], tu: &Tuole, v: &[usize], grup
     let erste = &teile[v[0]];
     let noten: Vec<&Teil> = v.iter().map(|&k| &teile[k]).filter(|t| !t.pause()).collect();
     let oben = quer || noten.first().map(|t| t.hals_oben).unwrap_or(erste.oben_stimme());
-    let zahl = tu.ist.to_string();
+    // Um eine andere herum steht sie mit Klammer und weiter außen.
+    let um_andere = tu.aussen.is_some_and(|a| a.2 == tu.gruppe);
+    let zahl = if um_andere { tu.ist } else { tu.eigenes().0 }.to_string();
     let x0 = teile[v[0]].links() - 0.2;
     let x1 = teile[*v.last().unwrap()].rechts() + 0.2;
     // Genau ein Balken über allen Noten: nur die Zahl, am Balken.
-    let ein_balken = !quer && noten.len() == v.len() && v.iter().all(|&k| teile[k].gruppe.is_some())
+    let ein_balken = !quer && !um_andere && noten.len() == v.len() && v.iter().all(|&k| teile[k].gruppe.is_some())
         && v.iter().all(|&k| teile[k].gruppe == teile[v[0]].gruppe)
         && teile[v[0]].gruppe.is_some_and(|g| gruppen[g].len() == v.len());
     let mut kante: f64 = if oben { v.iter().map(|&k| dy(&teile[k])).fold(f64::MAX, f64::min) }
@@ -2761,7 +2793,8 @@ fn tuole_zeichnen(a: &mut Ausgabe, teile: &[Teil], tu: &Tuole, v: &[usize], grup
             if t.hat_hals() && !t.hals_oben { kante = kante.max(t.hals_ende + d); }
         }
     }
-    let y = if oben { kante - 1.0 } else { kante + 1.0 };
+    let weit = if um_andere { 2.5 } else { 1.0 };
+    let y = if oben { kante - weit } else { kante + weit };
     let xm = if ein_balken { (teile[v[0]].hals_x() + teile[*v.last().unwrap()].hals_x()) / 2.0 } else { (x0 + x1) / 2.0 };
     let breite_zahl = 0.8 * zahl.len() as f64;
     for (k, c) in zahl.chars().enumerate() {
@@ -3237,6 +3270,18 @@ mod tests {
         let mut t = teile(&s);
         vorzeichen(&s, &mut t);
         assert_eq!(balken_gruppen(&s, &mut t), vec![vec![2, 3]]);
+    }
+
+    #[test]
+    fn gruppen_ineinander() {
+        let balken = |t: &str| { let s = stueck(t); let mut t = teile(&s); balken_gruppen(&s, &mut t).iter().map(|g| g.len()).collect::<Vec<_>>() };
+        assert_eq!(balken("time=2/4 {5:4 a4/8 b a g f } | {3 c5/4 {3 d/8 e f } g/4 } |"), [5, 3]);
+        assert_eq!(balken("time=2/4 {6:4 a4/8 b a g f e } | c/8 d e f |"), [3, 3, 2, 2]);
+        // Zwei Klammern, die äußere weiter weg; am Zeilenende geteilt
+        let z = |t: &str, b: f64| { let s = setzen(&stueck(t), b); let mut v: Vec<f64> = s.glyphen.iter().filter(|g| g[4] == 1.0 && g[0] == '3' as u32 as f64).map(|g| g[2]).collect(); v.sort_by(f64::total_cmp); v };
+        let y = z("time=2/4 {3 c4/4 {3 d/8 e f } g/4 } |", 60.0);
+        assert!(y.len() == 2 && y[1] - y[0] > 1.2, "{:?}", y);
+        assert_eq!(z("time=2/4 c5/4 {3 d/4 e/8~ | break e/8 f/4 } g/4 |", 60.0).len(), 2);
     }
 
     #[test]

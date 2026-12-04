@@ -457,7 +457,8 @@ changes of time, key and clef, repeats, segno, coda and D.C./D.S. and up to
 16 staves of four voices each, also with beams, slurs and tuplets across
 two staves, plus hairpins, chord symbols, fingering, trills, arpeggios,
 octave lines, pedal, pickup measures, changes of tempo and texts,
-tablature, chord diagrams, cue notes and figured bass (`SCORE_NEW`,
+tablature, chord diagrams, cue notes, figured bass, free time and quarter
+tones (`SCORE_NEW`,
 `SCORE_ADD`, `SCORE_SET_STAFF`, `SCORE_SET_VOICE`), from MusicXML and ABC
 (`SCORE_LOAD`, also `.mxl`) or pitch by pitch (`SCORE_ADD_NOTE`, `SCORE_ADD_CHORD`), laid
 out by the rules of engraving (`SCORE_LAYOUT`) and returned as glyphs of

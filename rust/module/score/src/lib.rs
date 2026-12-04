@@ -435,8 +435,8 @@ fn toene(r: &Ruf, nr: usize) -> Result<Vec<i32>, Fehler> {
 /// Notenkoepfe, geschrieben nach der Tonart an einer Stelle der Stimme `v`.
 fn koepfe_an(p: &Partitur, midi: &[i32], v: usize, start: i64) -> Vec<Kopf> {
     let mut koepfe: Vec<Kopf> = midi.iter().map(|&m| Kopf { ton: p.stueck.schreibweise_an(m, v / modell::MAX_STIMMEN, start), bogen: false }).collect();
-    koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
-    koepfe.dedup_by_key(|k| k.ton.midi());
+    koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.zeichen()));
+    koepfe.dedup_by_key(|k| k.ton.klang());
     koepfe
 }
 
@@ -542,7 +542,7 @@ fn measures(r: &mut Ruf) -> Result<(), Fehler> {
 
 /// In welchem Takt (ab 0) ein geschriebener Schlag liegt.
 fn measure_at(r: &mut Ruf) -> Result<(), Fehler> {
-    let t = (r.zahl(1)? * modell::PPQ as f64).round() as i64;
+    let t = modell::stelle(r.zahl(1)?.clamp(-1e9, 1e9));
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let a = p.stueck.taktanfaenge();
     r.gib_ganz(a[..a.len() - 1].partition_point(|&s| s <= t).max(1) as i64 - 1);
@@ -557,7 +557,7 @@ fn stelle(r: &Ruf, p: &Partitur, i: usize) -> Result<(usize, i64), Fehler> {
     let (b, ppq) = (r.zahl(1)?, modell::PPQ as f64);
     let ende = p.stueck.laenge() as f64 / ppq;
     if !(0.0..=ende).contains(&b) { return Err(r.fehler(&format!("Schlag {} -- erwartet 0 bis {}", b, ende))); }
-    Ok((s, (b * ppq).round() as i64))
+    Ok((s, modell::stelle(b)))
 }
 
 fn beat_set_marks(r: &mut Ruf) -> Result<(), Fehler> {
@@ -893,7 +893,7 @@ doku!(
         ("SCORE_SHAPES", "je Dreieck 6 Zahlen (Balken, Boegen, Faehnchen, Punkte)", "6 numbers per triangle (beams, ties, flags, dots)"),
         ("SCORE_CURSOR", "x, oben, unten des Spielkopfs bei diesem (gespielten) Schlag", "x, top, bottom of the playhead at this (played) beat"),
         ("SCORE_GLYPH_OUTLINE", "der Umriss eines Musikzeichens als ein gefuelltes Vieleck (x, y, x, y ...) bei Groesse 1 -- mal der Groesse aus SCORE_GLYPHS, ab seinem Punkt; fuer PDF_POLYGON_FILL", "the outline of a music glyph as one filled polygon (x, y, x, y ...) at size 1 -- times the size from SCORE_GLYPHS, from its point; for PDF_POLYGON_FILL"),
-        ("SCORE_EVENTS", "je Ereignis 5 Zahlen: Schlag, Dauer, Ton, Staerke, Stimme -- Wiederholungen ausgeschrieben", "5 numbers per event: beat, duration, pitch, velocity, voice -- repeats written out"),
+        ("SCORE_EVENTS", "je Ereignis 5 Zahlen: Schlag, Dauer, Ton (60.5: ein Viertelton ueber c4), Staerke, Stimme -- Wiederholungen ausgeschrieben", "5 numbers per event: beat, duration, pitch (60.5: a quarter tone above c4), velocity, voice -- repeats written out"),
         ("SCORE_NOTE_AT", "die Nummer der Note, des Akkords oder der Pause an diesem Punkt des Satzes, -1: keine", "the index of the note, chord or rest at this point of the layout, -1: none"),
         ("SCORE_NOTE_START", "wo ein Element beginnt (Schlag, geschrieben)", "where an element starts (beat, as written)"),
         ("SCORE_NOTE_BEATS", "die Dauer eines Elements in Vierteln", "the duration of an element in quarter beats"),
@@ -926,6 +926,7 @@ doku!(
         ("pages={} -- erwartet on oder off", "pages={} -- expected on or off"),
         ("tempo={} -- vor dem = steht ein Notenwert: 1, 2, 4, 8 oder 16, auch mit Punkt (4.=60)", "tempo={} -- a note value stands before the =: 1, 2, 4, 8 or 16, also dotted (4.=60)"),
         ("'{after': ein Nachschlag steht hinter einer Note", "'{after': an after-grace stands behind a note"),
+        ("'{}': mehr als zwei Gruppen ineinander", "'{}': more than two tuplets inside each other"),
         ("part {} -- erwartet 0 bis {}", "part {} -- expected 0 to {}"),
         ("part {} -- erwartet 0 oder mehr (-1: alle)", "part {} -- expected 0 or more (-1: all)"),
         ("{} Systeme -- das Modul kann hoechstens {}", "{} staves -- the module can do at most {}"),
@@ -950,8 +951,7 @@ doku!(
         ("written={} -- erwartet on oder off", "written={} -- expected on or off"),
         ("Zeichen {} gibt es in Noto Music nicht", "Noto Music has no glyph {}"),
         ("multirest={} -- erwartet on oder off", "multirest={} -- expected on or off"),
-        ("partial={} -- erwartet die Laenge des Auftakts, etwa partial=1/4", "partial={} -- expected the length of the pickup, like partial=1/4"),
-        ("partial={} -- der Takt dauert nur {} Viertel", "partial={} -- the measure lasts only {} quarter beats"),
+        ("partial={} -- erwartet die Laenge des Takts, etwa partial=1/4", "partial={} -- expected the length of the measure, like partial=1/4"),
         ("partial= an Schlag {}: eine andere Stimme reicht schon weiter -- es steht in der Stimme, die zuerst kommt", "partial= at beat {}: another voice already reaches further -- it belongs in the voice that comes first"),
         ("Taktstrich in Takt {}: der Takt hat erst {} von {} Vierteln", "bar line in measure {}: the measure has only {} of {} quarter beats"),
     ]);

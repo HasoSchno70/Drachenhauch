@@ -218,7 +218,7 @@ fn ton_auf(midi: i32, stufe: i32) -> Ton {
         if a > 6 { a - 12 } else { a }
     };
     let oktave = (midi - alter - STAMM[s as usize]).div_euclid(12) - 1;
-    Ton { stufe: s, alter, oktave, zeigen: Zeigen::Regel, trommel: 0 }
+    Ton { stufe: s, alter, oktave, zeigen: Zeigen::Regel, trommel: 0, hoeher: false }
 }
 
 /// Die Schreibweise eines Tons: leitereigen nach der Tonart; der Leitton in
@@ -462,7 +462,7 @@ fn stueck_ton(st: &mut Stueck, v: usize, von: i64, bis: i64, toene: Option<&[Ton
         st.hinzu(koepfe, b - a);
         if triole {
             let g = *gruppen.entry((v, a / PPQ)).or_insert_with(|| st.neue_gruppe());
-            st.stimmen[v].last_mut().unwrap().tuole = Some(Tuole { ist: 3, soll: 2, gruppe: g, tremolo: 0 });
+            st.stimmen[v].last_mut().unwrap().tuole = Some(Tuole::neu(3, 2, g));
         }
     }
 }

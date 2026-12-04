@@ -386,6 +386,7 @@ d5/4 g4/8 a b c5 | d5/4 g4 g | e5/4 c5/8 d e f# | g5/4 g4~ g/8 r |
 | `time=`, `key=`, `clef=`, `tempo=` | Kopf, nur vor der ersten Note; `key=` als Name (`Bb`, `F#m`) oder Zahl (-7…7); `time=` und `key=` auch an jedem Taktstrich (2c), `clef=` überall (2d) |
 | `[1,2` `x3` `sim`, `!cresc.` `above="rit. ---"` `-trline`, `program=` `swing=` | Durchgänge, gestrichelte Linien, Klang (9) |
 | `tempo=4.=60`, `f#!` `f#?`, `{after …}`, `copyright=` `pages=on` | Tempo mit Notenwert, Vorzeichen zur Vorsicht, Nachschläge, Fußzeile und Seitenzahlen (10) |
+| `time=free` `partial=5/4`, `{3 c4/4 {3 d/8 e f } g/4 }`, <code>&#124;dashed</code>, `c#+4` | freie und überlange Takte, Triolen ineinander und über den Taktstrich, besondere Taktstriche, Vierteltöne (11) |
 | `partial=1/4`, `tempo=` überall, `above=` `below=` `mark=` `numbers=on` | Auftakt, Tempowechsel, Texte, Übungszeichen, Taktzahlen (5) |
 | `{trem3 c4/2 e}`, `clef=tab` `tuning=` `-s2`, `fig="6 4"`, `written=on` | Tremolo zwischen zwei Noten, Tabulatur, Generalbass, geschriebene Partitur (7) |
 | `part="Violine" abbr="Vl."` | mit diesem System beginnt ein Instrument (5) |
@@ -569,3 +570,16 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
    - Ein Zeichen an einer Taktgrenze kann den Takt davor beenden (`:|`,
      `fine`) oder den danach beginnen (`|:`, `key=`). Gesetzt wird beides
      zusammen: wer fragt, will wissen, was dort steht.
+11. **gebaut**: freie und überlange Takte, Triolen ineinander und über den
+   Taktstrich, alte Schlüssel, MusicXML nach Takten geordnet, besondere
+   Taktstriche, Vierteltöne, ABC mit Stimmen in einem Takt. Funde:
+   - Ein Viertel hat jetzt so viele Ticks, dass auch Gruppen aus 11, 13, 17
+     und 19 Noten glatt aufgehen. In MusicXML wäre das als `<divisions>` zu
+     groß für andere Programme; geschrieben wird der kleinste Teiler, der
+     reicht.
+   - `<duration>` in fremden Dateien ist bei großen Gruppen gerundet. Es
+     zählt der geschriebene Wert (`<type>`), solange beide zusammenpassen.
+   - Die Pfeile an den Vierteltonzeichen von Noto Music sind so klein, dass
+     sie in den Notenlinien verschwinden -- das Modul zeichnet sie selbst.
+   - Der letzte Taktstrich ist von sich aus ein Schlussstrich; wer dort
+     einen anderen schreibt, bekommt ihn auch.
