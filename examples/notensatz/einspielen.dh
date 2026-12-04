@@ -71,7 +71,10 @@ SUB taste(midi AS INTEGER, staerke AS INTEGER, schlag AS FLOAT = 0)
         ARRAY_REMOVE_AT(fest, i)
     END IF
     IF staerke = 0 THEN RETURN
-    IF schreibt AND NOT nimmtAuf AND NOT GUI_MODAL() THEN
+    IF uebt <> "" THEN
+        hoeren(midi, mSys)
+        geuebt(midi)
+    ELSEIF schreibt AND NOT nimmtAuf AND NOT GUI_MODAL() THEN
         IF LEN(gehalten) = 0 THEN
             schreibenAn(mBeat, mSys, SCORE_PITCH_NAME$(stueck, midi, MIN(mBeat, stueckEnde()), mSys), midi)
         ELSE

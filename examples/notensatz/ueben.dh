@@ -1,0 +1,250 @@
+' ============================================================
+'  Ueben mit einer MIDI-Tastatur (Noteneditor)
+' ============================================================
+'  Gehoert zu editor.dh. "Mitspielen": das Stueck laeuft, die eigenen Systeme
+'  schweigen, und jede Note wird gruen, wenn sie kam, und orange, wenn nicht.
+'  "Schritt fuer Schritt": ohne Takt, das Stueck wartet auf die richtigen Tasten.
+'  Geuebt wird die Auswahl, sonst das Instrument der Marke ab ihrem Takt.
+' ============================================================
+
+CONST SPIELRAUM = 0.3                   ' so viel (Viertel) darf ein Ton daneben liegen
+
+DIM uebt AS STRING = ""                 ' "takt", "schritt", "": nichts davon
+DIM uebtLang AS FLOAT = 0               ' eine Runde in Vierteln
+' Was zu spielen ist, der Zeit nach: gespielter Schlag, Ton, Nummer der Note und
+' in welcher Runde der Schleife er zuletzt kam.
+DIM sollSchlag AS ARRAY OF FLOAT
+DIM sollTon AS ARRAY OF INTEGER
+DIM sollNote AS ARRAY OF INTEGER
+DIM sollKam AS ARRAY OF INTEGER
+DIM uebtBei AS FLOAT = 0                ' bei diesem Schlag (die Runden mitgezaehlt)
+DIM dran AS INTEGER = 0                 ' so weit ist geprueft (Schritt: das ist jetzt dran) ...
+DIM dranRunde AS INTEGER = 0            ' ... in dieser Runde
+DIM getroffen AS INTEGER
+DIM ausgelassen AS INTEGER
+DIM falsch AS INTEGER
+DIM zuSpaet AS FLOAT                    ' zusammen, in Vierteln
+
+' Die Auswahl (mehr als eine Note) gespielt: von, bis. Sonst ein leeres Feld.
+FUNCTION auswahlGespielt() AS ARRAY OF FLOAT
+    IF NOT gewaehlt OR LEN(markiert) < 2 THEN RETURN []
+    DIM a AS FLOAT = SCORE_BEAT_PLAYED(stueck, wVon)
+    DIM b AS FLOAT = SCORE_BEAT_PLAYED(stueck, wBis - 0.01) + 0.01
+    IF a < 0 THEN RETURN []
+    RETURN [a, IIF(b > a, b, a + wBis - wVon)]
+END FUNCTION
+
+SUB sollLesen(ab AS FLOAT, bis AS FLOAT, sys AS INTEGER, sys2 AS INTEGER)
+    DIM alle AS ARRAY OF FLOAT = SCORE_EVENTS(stueck)
+    DIM e AS ARRAY OF FLOAT
+    DIM i AS INTEGER
+    DIM k AS INTEGER
+    FOR i = 0 TO LEN(alle) - 1 STEP 5
+        DIM s AS INTEGER = INT(alle[i + 4]) \ 4 + 1
+        IF alle[i] > ab - 0.001 AND alle[i] < bis - 0.001 AND s >= sys AND s <= sys2 THEN
+            FOR k = 0 TO 4
+                ARRAY_PUSH(e, alle[i + k])
+            NEXT
+        END IF
+    NEXT
+    DIM n AS ARRAY OF INTEGER = SCORE_MATCH(stueck, e, 0.01, sys, sys2 - sys + 1)
+    DIM zuletzt AS ARRAY OF FLOAT
+    FOR i = 0 TO LEN(nVon) - 1
+        ARRAY_PUSH(zuletzt, -1000)
+    NEXT
+    sollSchlag = []
+    sollTon = []
+    sollNote = []
+    sollKam = []
+    FOR i = 0 TO LEN(n) - 1
+        DIM t AS FLOAT = e[i * 5]
+        DIM nr AS INTEGER = n[i]
+        IF nr < 0 THEN CONTINUE
+        ' ein Triller ist eine Note, auch wenn er oft anschlaegt
+        IF t > zuletzt[nr] + 0.001 AND t < zuletzt[nr] + nLang[nr] - 0.001 THEN CONTINUE
+        zuletzt[nr] = t
+        ARRAY_PUSH(sollSchlag, t)
+        ARRAY_PUSH(sollTon, INT(e[i * 5 + 2]))
+        ARRAY_PUSH(sollNote, nr)
+        ARRAY_PUSH(sollKam, -1)
+    NEXT
+END SUB
+
+SUB ueben(wie AS STRING)
+    IF spielt THEN anhalten()
+    DIM sys AS INTEGER = SCORE_PART_STAFF(stueck, instrument((mSys - 1) * 4))
+    DIM sys2 AS INTEGER = sys
+    WHILE sys2 < SCORE_STAFF_COUNT(stueck) AND instrument(sys2 * 4) = instrument((sys - 1) * 4)
+        sys2 = sys2 + 1
+    WEND
+    DIM ab AS FLOAT = MAX(0.0, SCORE_BEAT_PLAYED(stueck, taktBeginn()))
+    DIM bis AS FLOAT = SCORE_BEATS(stueck)
+    DIM w AS ARRAY OF FLOAT = auswahlGespielt()
+    IF LEN(w) = 2 THEN
+        ab = w[0]
+        bis = w[1]
+        sys = wSys
+        sys2 = wSys2
+    END IF
+    sollLesen(ab, bis, sys, sys2)
+    IF LEN(sollNote) = 0 THEN
+        melden("Hier ist nichts zu spielen.")
+        RETURN
+    END IF
+    schreibt = FALSE
+    gewaehlt = FALSE
+    markieren()
+    gut = []
+    schlecht = []
+    getroffen = 0
+    ausgelassen = 0
+    falsch = 0
+    zuSpaet = 0
+    dran = 0
+    dranRunde = 0
+    uebtLang = bis - ab
+    uebtBei = ab
+    uebt = wie
+    IF wie = "takt" THEN
+        selbstVon = sys
+        selbstBis = sys2
+        DIM takt AS INTEGER = SCORE_MEASURE_AT(stueck, taktBeginn())
+        abspielen(ab, SCORE_MEASURE_START(stueck, takt + 1) - SCORE_MEASURE_START(stueck, takt), IIF(wiederholt, bis, -1.0))
+    END IF
+    melden(IIF(tastatur < 0, "Erst unter Noten eine MIDI-Tastatur wählen.", IIF(wie = "takt", "Es geht los nach einem Takt.", "Die roten Noten sind dran.")) + " Leertaste: fertig.")
+END SUB
+
+SUB uebenAus()
+    uebt = ""
+    selbstVon = 0
+    selbstBis = -1
+END SUB
+
+SUB uebenFertig()
+    IF uebt = "" THEN RETURN
+    uebenAus()
+    DIM t AS STRING = STR$(getroffen) + " von " + STR$(getroffen + ausgelassen) + " Tönen getroffen, " + IIF(falsch = 1, "einer", STR$(falsch)) + " falsch"
+    IF getroffen > 0 AND ABS(zuSpaet / getroffen) > 0.06 THEN t = t + IIF(zuSpaet > 0, ", eher zu spät", ", eher zu früh")
+    melden(t)
+END SUB
+
+' Eine Note wird gruen, wenn alle ihre Toene kamen, und orange, wenn einer fehlt.
+SUB ergebnis(i AS INTEGER, r AS INTEGER, kam AS BOOLEAN)
+    DIM k AS INTEGER
+    DIM weg AS INTEGER = ARRAY_INDEXOF(gut, sollNote[i])
+    IF weg >= 0 THEN ARRAY_REMOVE_AT(gut, weg)
+    weg = ARRAY_INDEXOF(schlecht, sollNote[i])
+    IF weg >= 0 THEN ARRAY_REMOVE_AT(schlecht, weg)
+    IF NOT kam THEN
+        ARRAY_PUSH(schlecht, sollNote[i])
+        RETURN
+    END IF
+    FOR k = MAX(0, i - 10) TO MIN(LEN(sollNote) - 1, i + 10)
+        IF sollNote[k] = sollNote[i] AND ABS(sollSchlag[k] - sollSchlag[i]) < 0.001 AND sollKam[k] < r THEN RETURN
+    NEXT
+    ARRAY_PUSH(gut, sollNote[i])
+END SUB
+
+' Die Noten, die gerade dran sind (Schritt fuer Schritt).
+FUNCTION dranNoten() AS ARRAY OF INTEGER
+    DIM r AS ARRAY OF INTEGER
+    DIM i AS INTEGER = dran
+    WHILE i < LEN(sollNote)
+        IF sollSchlag[i] > sollSchlag[dran] + 0.001 THEN BREAK
+        IF sollKam[i] < dranRunde THEN ARRAY_PUSH(r, sollNote[i])
+        i = i + 1
+    WEND
+    RETURN r
+END FUNCTION
+
+SUB schritt(midi AS INTEGER)
+    DIM i AS INTEGER = dran
+    DIM passt AS BOOLEAN = FALSE
+    WHILE i < LEN(sollNote) AND NOT passt
+        IF sollSchlag[i] > sollSchlag[dran] + 0.001 THEN BREAK
+        passt = sollTon[i] = midi AND sollKam[i] < dranRunde
+        IF NOT passt THEN i = i + 1
+    WEND
+    IF NOT passt THEN
+        falsch = falsch + 1
+        melden("Das war " + SCORE_PITCH_NAME$(stueck, midi, nVon[sollNote[dran]], nSys[sollNote[dran]]) + ".")
+        RETURN
+    END IF
+    getroffen = getroffen + 1
+    sollKam[i] = dranRunde
+    ergebnis(i, dranRunde, TRUE)
+    melden("")
+    IF LEN(dranNoten()) > 0 THEN RETURN
+    ' alle da: weiter zu den naechsten
+    DIM t AS FLOAT = sollSchlag[dran]
+    WHILE dran < LEN(sollNote) AND sollSchlag[MIN(dran, LEN(sollNote) - 1)] < t + 0.001
+        dran = dran + 1
+    WEND
+    IF dran = LEN(sollNote) THEN
+        IF NOT wiederholt THEN
+            uebenFertig()
+            RETURN
+        END IF
+        dran = 0
+        dranRunde = dranRunde + 1
+    END IF
+    zeigen(nVon[sollNote[dran]], nSys[sollNote[dran]])
+END SUB
+
+' Ein Ton zum laufenden Stueck: gemeint ist der naechste gleiche, der noch fehlt
+' (an der Naht einer Schleife auch einer der Runde davor oder danach).
+SUB mitgespielt(midi AS INTEGER, schlag AS FLOAT)
+    DIM bester AS INTEGER = -1
+    DIM besteRunde AS INTEGER
+    DIM besterAbstand AS FLOAT = SPIELRAUM
+    DIM i AS INTEGER
+    DIM r AS INTEGER
+    DIM jetzt AS INTEGER = spielRunde()
+    FOR r = IIF(schleifeBis < 0, jetzt, MAX(0, jetzt - 1)) TO IIF(schleifeBis < 0, jetzt, jetzt + 1)
+        FOR i = 0 TO LEN(sollNote) - 1
+            DIM d AS FLOAT = schlag - sollSchlag[i] - r * uebtLang
+            IF sollTon[i] = midi AND sollKam[i] < r AND ABS(d) < ABS(besterAbstand) THEN
+                bester = i
+                besteRunde = r
+                besterAbstand = d
+            END IF
+        NEXT
+    NEXT
+    IF bester < 0 THEN
+        falsch = falsch + 1
+        RETURN
+    END IF
+    sollKam[bester] = besteRunde
+    getroffen = getroffen + 1
+    zuSpaet = zuSpaet + besterAbstand
+    ergebnis(bester, besteRunde, TRUE)
+END SUB
+
+' Eine Taste beim Ueben. Was zum Einzaehlen erklingt, zaehlt nicht.
+SUB geuebt(midi AS INTEGER)
+    IF uebt = "schritt" THEN schritt(midi)
+    IF uebt <> "takt" OR NOT spielt THEN RETURN
+    DIM davor AS FLOAT = SCORE_SECONDS(stueck, abSchlag) - spielZeit()
+    IF davor < SPIELRAUM / 2 THEN mitgespielt(midi, spielSchlag() + spielRunde() * uebtLang)
+END SUB
+
+' Je Bild einmal: was nicht mehr kommt, fehlt.
+SUB uebenLesen()
+    IF uebt <> "takt" THEN RETURN
+    ' (mittendrin angehalten: was danach kommt, war nicht dran)
+    IF spielt THEN uebtBei = spielSchlag() + spielRunde() * uebtLang
+    IF schleifeBis < 0 AND uebtBei > abSchlag + uebtLang + 0.5 THEN anhalten()
+    WHILE dran < LEN(sollNote)
+        IF sollSchlag[dran] + dranRunde * uebtLang > uebtBei - SPIELRAUM THEN BREAK
+        IF sollKam[dran] < dranRunde THEN
+            ausgelassen = ausgelassen + 1
+            ergebnis(dran, dranRunde, FALSE)
+        END IF
+        dran = dran + 1
+        IF dran = LEN(sollNote) AND schleifeBis >= 0 THEN
+            dran = 0
+            dranRunde = dranRunde + 1
+        END IF
+    WEND
+    IF NOT spielt THEN uebenFertig()
+END SUB

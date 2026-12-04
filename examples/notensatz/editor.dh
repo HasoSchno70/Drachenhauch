@@ -248,6 +248,14 @@ GUI_MENU_SET_CHECKED(miMetronom, FALSE)
 eintrag(m, "Akkordsymbole mitspielen", "begleitung")
 DIM miBegleitung AS INTEGER = punkte[LEN(punkte) - 1]
 GUI_MENU_SET_CHECKED(miBegleitung, FALSE)
+GUI_MENU_SEPARATOR(m)
+auswahlMenu(m, "Geschwindigkeit", ["40 %=schnell 40", "50 %=schnell 50", "60 %=schnell 60", "70 %=schnell 70", "80 %=schnell 80", "90 %=schnell 90", "wie notiert=schnell 100", "120 %=schnell 120"])
+eintrag(m, "Auswahl wiederholen", "wiederholt", "Strg+W")
+DIM miWiederholt AS INTEGER = punkte[LEN(punkte) - 1]
+GUI_MENU_SET_CHECKED(miWiederholt, FALSE)
+GUI_MENU_SEPARATOR(m)
+eintrag(m, "Mitspielen", "ueben takt", "Strg+M")
+eintrag(m, "Schritt für Schritt üben", "ueben schritt", "Strg+Umschalt+M")
 m = GUI_MENU(oben, "Ansicht")
 eintrag(m, "Instrumente", "leute", "F6")
 DIM miLeute AS INTEGER = punkte[LEN(punkte) - 1]
@@ -421,6 +429,9 @@ SUB satz()
     DIM r AS ARRAY OF FLOAT = SCORE_BEAT_RECT(stueck, 0, 1)
     luft = IIF(LEN(r) = 4, MAX(0.0, 8 - r[1]), 0.0) * sp
     IF seitenweise THEN luft = papierMass[2] / papierMass[3] * sp
+    ' (die Nummern der Noten stimmen nach einer Aenderung nicht mehr)
+    gut = []
+    schlecht = []
     nVon = []
     nLang = []
     nSys = []
@@ -450,6 +461,7 @@ END SUB
 ' Vor jeder Aenderung; danach satz().
 SUB vorher()
     IF spielt THEN anhalten()
+    uebenAus()
     SCORE_UNDO_PUSH(stueck)
     geaendert = TRUE
     melden("")
@@ -827,6 +839,7 @@ END SUB
 
 SUB frisch(s AS SCORE, p AS STRING)
     IF spielt THEN anhalten()
+    uebenAus()
     stueck = s
     stumm = []
     allein = []
@@ -995,7 +1008,9 @@ FUNCTION vorgabe(beat AS FLOAT, sys AS INTEGER, art AS STRING) AS STRING
     RETURN REPLACE$(t, Q, "")
 END FUNCTION
 
+DIM wiederholt AS BOOLEAN = FALSE       ' spielt die Auswahl immer wieder
 IMPORT "zeichen.dh"
+IMPORT "ueben.dh"
 
 ' ---- Alle Befehle -----------------------------------------------------------
 
@@ -1176,7 +1191,24 @@ SUB tun(befehl AS STRING)
         CASE "tempo"
             fragen("tempo", "Tempo", "Viertel je Minute ab der Marke:", vorgabe(mBeat, 1, "tempo"))
         CASE "spielen"
-            IF spielt THEN anhalten() ELSE abspielen()
+            IF uebt <> "" THEN
+                anhalten()
+                IF uebt = "schritt" THEN uebenFertig()
+            ELSEIF spielt THEN
+                anhalten()
+            ELSE
+                DIM stelle AS ARRAY OF FLOAT = auswahlGespielt()
+                IF wiederholt AND LEN(stelle) = 2 THEN abspielen(stelle[0], 0, stelle[1]) ELSE abspielen()
+            END IF
+        CASE "schnell"
+            tempo = VAL(x) / 100
+            IF spielt THEN AUDIO_CLOCK_SET_SPEED(uhr, TICKS * tempo)
+            melden(IIF(x = "100", "Tempo wie notiert", "Tempo " + x + " %"))
+        CASE "wiederholt"
+            wiederholt = NOT wiederholt
+            GUI_MENU_SET_CHECKED(miWiederholt, wiederholt)
+        CASE "ueben"
+            ueben(x)
         CASE "spielenab"
             abspielen(MAX(0, SCORE_BEAT_PLAYED(stueck, IIF(gewaehlt, wVon, 0))))
         CASE "tastatur"
@@ -1249,6 +1281,9 @@ SUB tasten()
     IF KEY_HIT(KEY_PAGE_UP) THEN gerollt = gerollt - blattHoch * 0.8
     IF KEY_HIT(KEY_SPACE) THEN tun("spielen")
     IF KEY_HIT(KEY_ESCAPE) THEN
+        IF uebt <> "" THEN tun("spielen")
+        gut = []
+        schlecht = []
         schreibt = FALSE
         gewaehlt = FALSE
         markieren()
@@ -1445,6 +1480,7 @@ WHILE NOT fertig
     textLesen()
     leuteLesen()
     tastaturLesen()
+    uebenLesen()
     IF dlgFuer <> "" THEN
         DIM a AS INTEGER = GUI_ANSWER(dlg)
         IF a <> 0 THEN
@@ -1463,7 +1499,9 @@ WHILE NOT fertig
 
     DIM schlag AS FLOAT = 0
     IF spielt THEN schlag = spielSchlag()
-    IF spielt THEN klingt = SCORE_NOTES_PLAYING(stueck, schlag) ELSE klingt = []
+    klingt = []
+    IF uebt = "schritt" THEN klingt = dranNoten()
+    IF spielt AND uebt = "" THEN klingt = SCORE_NOTES_PLAYING(stueck, schlag)
     CLS(PAPIER)
     GUI_DRAW(FALSE)
     GUI_CANVAS_BEGIN(flaeche)

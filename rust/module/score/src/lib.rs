@@ -961,8 +961,15 @@ fn abgleich(r: &mut Ruf, versatz: bool) -> Result<(), Fehler> {
     let noten = noten_feld(r, 1)?;
     let spanne = if r.anzahl() > 2 { r.zahl(2)? } else { 0.25 };
     if !(0.0..=100.0).contains(&spanne) { return Err(r.fehler(&format!("tolerance {} -- erwartet 0 bis 100 Viertel", spanne))); }
+    // (0: alle Systeme)
+    let staff = if r.anzahl() > 3 { r.ganz(3)? } else { 0 };
+    let zahl = if r.anzahl() > 4 { r.ganz(4)? } else { 1 };
     let p: &mut Partitur = r.handle(0, SCORE)?;
-    let z = p.stueck.zuordnen(&noten, spanne);
+    let da = p.stueck.systeme() as i64;
+    if staff < 0 || staff > da { return Err(r.fehler(&format!("staff {} -- erwartet 0 (alle) bis {}", staff, da))); }
+    if zahl < 1 || (staff > 0 && staff + zahl - 1 > da) { return Err(r.fehler(&format!("staves {} -- ab System {} gibt es {}", zahl, staff.max(1), da - staff.max(1) + 1))); }
+    let systeme = if staff == 0 { 0..da as usize } else { staff as usize - 1..(staff + zahl) as usize - 1 };
+    let z = p.stueck.zuordnen(&noten, spanne, systeme);
     if versatz { return zahlen(r, &z.iter().map(|z| z.map_or([0.0; 2], |z| z.1)).collect::<Vec<_>>()); }
     let w: Vec<Wert> = z.iter().map(|z| Wert::Ganz(z.map_or(-1, |z| z.0 as i64))).collect();
     r.gib_feld(typ::INTEGER, &w)
@@ -1236,8 +1243,8 @@ modul!("score",
         befehl!("SCORE_FIND_CHORDS", "SCORE_FIND_CHORDS(score: SCORE, staff: INTEGER = 1) AS INTEGER", find_chords),
         befehl!("SCORE_CHORD_EVENTS", "SCORE_CHORD_EVENTS(score: SCORE, style: STRING = \"hold\") AS ARRAY OF FLOAT", chord_events),
         befehl!("SCORE_CLICKS", "SCORE_CLICKS(score: SCORE) AS ARRAY OF FLOAT", clicks),
-        befehl!("SCORE_MATCH", "SCORE_MATCH(score: SCORE, notes: ARRAY OF FLOAT, tolerance: FLOAT = 0.25) AS ARRAY OF INTEGER", match_notes),
-        befehl!("SCORE_MATCH_OFFSETS", "SCORE_MATCH_OFFSETS(score: SCORE, notes: ARRAY OF FLOAT, tolerance: FLOAT = 0.25) AS ARRAY OF FLOAT", match_offsets),
+        befehl!("SCORE_MATCH", "SCORE_MATCH(score: SCORE, notes: ARRAY OF FLOAT, tolerance: FLOAT = 0.25, staff: INTEGER = 0, staves: INTEGER = 1) AS ARRAY OF INTEGER", match_notes),
+        befehl!("SCORE_MATCH_OFFSETS", "SCORE_MATCH_OFFSETS(score: SCORE, notes: ARRAY OF FLOAT, tolerance: FLOAT = 0.25, staff: INTEGER = 0, staves: INTEGER = 1) AS ARRAY OF FLOAT", match_offsets),
         befehl!("SCORE_GLYPH_NOTES", "SCORE_GLYPH_NOTES(score: SCORE) AS ARRAY OF INTEGER", glyph_notes),
         befehl!("SCORE_LINE_NOTES", "SCORE_LINE_NOTES(score: SCORE) AS ARRAY OF INTEGER", line_notes),
         befehl!("SCORE_SHAPE_NOTES", "SCORE_SHAPE_NOTES(score: SCORE) AS ARRAY OF INTEGER", shape_notes),
@@ -1352,7 +1359,7 @@ doku!(
         ("SCORE_FIND_CHORDS", "sucht Akkordsymbole zu den Noten und setzt sie ueber ein System, an die Stelle der alten; liefert ihre Zahl", "finds chord symbols for the notes and puts them above a staff, in place of the old ones; returns how many"),
         ("SCORE_CHORD_EVENTS", "wie die Akkordsymbole klingen, 5 Zahlen je Ton wie SCORE_EVENTS; style: hold, beat (Bass und Akkord im Wechsel) oder strum", "how the chord symbols sound, 5 numbers per note as in SCORE_EVENTS; style: hold, beat (bass and chord in turn) or strum"),
         ("SCORE_CLICKS", "die Schlaege des Metronoms ueber die gespielte Zeit, je zwei Zahlen: Schlag, 1 am Anfang eines Takts", "the clicks of a metronome as played, two numbers each: beat, 1 at the start of a measure"),
-        ("SCORE_MATCH", "zu jedem gespielten Ton (5 Zahlen wie bei SCORE_FROM_NOTES) die Nummer der Note, die er trifft, -1: keine; tolerance in Vierteln", "for each played note (5 numbers as in SCORE_FROM_NOTES) the index of the note it hits, -1: none; tolerance in quarter beats"),
+        ("SCORE_MATCH", "zu jedem gespielten Ton (5 Zahlen wie bei SCORE_FROM_NOTES) die Nummer der Note, die er trifft, -1: keine; tolerance in Vierteln, staff und staves: nur die Noten dieser Systeme (0: alle)", "for each played note (5 numbers as in SCORE_FROM_NOTES) the index of the note it hits, -1: none; tolerance in quarter beats, staff and staves: only the notes of these staves (0: all)"),
         ("SCORE_MATCH_OFFSETS", "zu jedem gespielten Ton zwei Zahlen in Vierteln: wie viel spaeter er begann und wie viel laenger er klang als die Note, die er trifft (negativ: frueher, kuerzer); 0 und 0 ohne Note", "for each played note two numbers in quarter beats: how much later it began and how much longer it sounded than the note it hits (negative: earlier, shorter); 0 and 0 without a note"),
         ("SCORE_GLYPH_NOTES", "zu jedem Zeichen aus SCORE_GLYPHS die Nummer der Note, zu der es gehoert, -1: zu keiner -- um Noten einzufaerben", "for each glyph of SCORE_GLYPHS the index of the note it belongs to, -1: none -- to colour notes"),
         ("SCORE_LINE_NOTES", "dasselbe zu jeder Linie aus SCORE_LINES", "the same for each line of SCORE_LINES"),

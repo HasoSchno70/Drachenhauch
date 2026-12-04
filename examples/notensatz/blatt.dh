@@ -34,6 +34,8 @@ DIM linienNote AS ARRAY OF INTEGER
 DIM dreieckNote AS ARRAY OF INTEGER
 DIM klingt AS ARRAY OF INTEGER          ' ... und welche klingen gerade
 DIM markiert AS ARRAY OF INTEGER        ' ... und welche sind markiert
+DIM gut AS ARRAY OF INTEGER             ' ... und beim Ueben: gekommen, ...
+DIM schlecht AS ARRAY OF INTEGER        ' ... ausgelassen
 DIM hoehe AS FLOAT
 DIM gesetztFuer AS INTEGER = -1
 
@@ -211,6 +213,8 @@ SUB blattZeichnen(ox AS FLOAT, oy AS FLOAT)
     sichtbares(-oy / sp - 4, (SCREENHEIGHT() - oy) / sp + 4)
     ARRAY_FILL(farben, TINTE)
     faerben(markiert, WAHL)
+    faerben(gut, &H1E8449)
+    faerben(schlecht, &HE67E22)
     faerben(klingt, KOPF)
     FOR EACH k IN sichtLinien
         LINEW(ox + linien[k] * sp, oy + linien[k + 1] * sp, ox + linien[k + 2] * sp, oy + linien[k + 3] * sp, MAX(1.0, linien[k + 4] * sp), farben[linienNote[k \ 5] + 1])
@@ -253,16 +257,38 @@ DIM ende AS FLOAT = 0
 DIM ereignisse AS ARRAY OF FLOAT
 DIM geplant AS INTEGER          ' so weit (in ereignisse) ist geplant
 DIM klaenge AS ARRAY OF INTEGER
+DIM klangBis AS ARRAY OF FLOAT  ' wann jeder verklungen ist
 DIM abSekunde AS FLOAT = 0      ' von hier an spielt die Uhr
 DIM abSchlag AS FLOAT = 0       ' ... und das Stueck (davor zaehlt das Metronom ein)
 DIM stumm AS ARRAY OF STRING    ' die Namen der Instrumente, die schweigen, ...
 DIM allein AS ARRAY OF STRING   ' ... und die, die man allein hoert
+DIM tempo AS FLOAT = 1          ' so schnell wie notiert (0.5: halb so schnell)
+DIM schleifeBis AS FLOAT = -1   ' bis zu diesem Schlag, dann von vorn; -1: ohne Schleife
+DIM rundeLang AS FLOAT = 0      ' eine Runde in Sekunden
+DIM runde AS INTEGER = 0        ' bis zu dieser ist geplant
+DIM rundeAb AS INTEGER = 0      ' ihr erstes Ereignis
+DIM selbstVon AS INTEGER = 0    ' diese Systeme spielt der Mensch (0: keins)
+DIM selbstBis AS INTEGER = -1
 
 SUB anhalten()
     IF spielt THEN AUDIO_CLOCK_REMOVE(uhr)
     spielt = FALSE
     WHILE LEN(klaenge) > 0
         SOUND_FREE(ARRAY_POP(klaenge))
+    WEND
+    klangBis = []
+END SUB
+
+' Einen Klang fuer eine Sekunde des Stuecks planen. Was laengst verklungen ist,
+' wird frei: eine Schleife spielt, solange jemand uebt.
+SUB einplanen(klang AS INTEGER, sekunde AS FLOAT, laut AS FLOAT)
+    AUDIO_PLAY_AT(klang, uhr, INT(ROUND((sekunde - abSekunde) * TICKS)), laut)
+    ARRAY_PUSH(klaenge, klang)
+    ARRAY_PUSH(klangBis, sekunde + AUDIO_SOUND_DURATION(klang) * tempo + 1)
+    WHILE klangBis[0] < spielZeit()
+        SOUND_FREE(klaenge[0])
+        ARRAY_REMOVE_AT(klaenge, 0)
+        ARRAY_REMOVE_AT(klangBis, 0)
     WEND
 END SUB
 
@@ -316,42 +342,56 @@ FUNCTION trommel(nr AS INTEGER) AS INTEGER
     RETURN AUDIO_NOTE("noise", 9000, 50, 1, 45, 0.0, 10, 0.3)
 END FUNCTION
 
+' Die Sekunde des Stuecks; in einer Schleife laeuft sie weiter.
+FUNCTION spielZeit() AS FLOAT
+    RETURN AUDIO_CLOCK_TICKS(uhr) / TICKS + abSekunde
+END FUNCTION
+
+' In welcher Runde der Schleife es gerade ist (ab 0).
+FUNCTION spielRunde() AS INTEGER
+    IF schleifeBis < 0 THEN RETURN 0
+    RETURN MAX(0, INT((spielZeit() - SCORE_SECONDS(stueck, abSchlag)) / rundeLang))
+END FUNCTION
+
 ' Der (gespielte) Schlag, bei dem das Stueck gerade ist; plant weiter und
 ' haelt am Schluss an.
 FUNCTION spielSchlag() AS FLOAT
-    DIM jetzt AS FLOAT = AUDIO_CLOCK_TICKS(uhr) / TICKS + abSekunde
+    DIM jetzt AS FLOAT = spielZeit()
     planen(jetzt)
+    jetzt = jetzt - spielRunde() * rundeLang
     DIM schlag AS FLOAT = SCORE_BEAT_AT(stueck, jetzt)
     IF schlag > ende + 1 THEN anhalten()
     RETURN MAX(abSchlag, schlag)
 END FUNCTION
 
 ' Der Klang eines Ereignisses (seine Stelle im Feld).
-FUNCTION klangVon(i AS INTEGER) AS INTEGER
+FUNCTION klangVon(i AS INTEGER, schnell AS FLOAT = 1) AS INTEGER
     IF schlagzeug(ereignisse[i + 4]) THEN RETURN trommel(INT(ereignisse[i + 2]))
-    DIM ms AS INTEGER = MAX(30, INT((SCORE_SECONDS(stueck, ereignisse[i] + ereignisse[i + 1]) - SCORE_SECONDS(stueck, ereignisse[i])) * 1000))
+    DIM ms AS INTEGER = MAX(30, INT((SCORE_SECONDS(stueck, ereignisse[i] + ereignisse[i + 1]) - SCORE_SECONDS(stueck, ereignisse[i])) * 1000 / schnell))
     RETURN ton(SCORE_PART_PROGRAM(stueck, instrument(ereignisse[i + 4])), 440.0 * POW(2.0, (ereignisse[i + 2] - 69) / 12.0), ms)
 END FUNCTION
 
 ' Die Toene der naechsten zwei Sekunden planen -- nicht alle auf einmal:
 ' mehr als ein paar hundert wartende Klaenge nimmt die Tonausgabe nicht.
 SUB planen(jetzt AS FLOAT)
-    WHILE geplant < LEN(ereignisse)
-        DIM schlag AS FLOAT = ereignisse[geplant]
-        DIM t AS FLOAT = SCORE_SECONDS(stueck, schlag)
+    WHILE geplant < LEN(ereignisse) OR schleifeBis >= 0
+        DIM schlag AS FLOAT = schleifeBis
+        IF geplant < LEN(ereignisse) THEN schlag = ereignisse[geplant]
+        DIM vonVorn AS BOOLEAN = schleifeBis >= 0 AND schlag > schleifeBis - 0.001
+        IF vonVorn THEN schlag = schleifeBis
+        DIM t AS FLOAT = SCORE_SECONDS(stueck, schlag) + runde * rundeLang
         IF t > jetzt + 2 THEN RETURN
-        IF ereignisse[geplant + 4] < 0 THEN
-            klick(t - abSekunde, ereignisse[geplant + 3])
-            geplant = geplant + 5
+        IF vonVorn THEN
+            runde = runde + 1
+            geplant = rundeAb
             CONTINUE
         END IF
-        IF NOT zuHoeren(instrument(ereignisse[geplant + 4])) THEN
-            geplant = geplant + 5
-            CONTINUE
+        DIM st AS FLOAT = ereignisse[geplant + 4]
+        IF st < 0 THEN
+            klick(t, ereignisse[geplant + 3])
+        ELSEIF zuHoeren(instrument(st)) AND (INT(st) \ 4 + 1 < selbstVon OR INT(st) \ 4 + 1 > selbstBis) THEN
+            einplanen(klangVon(geplant, tempo), t, ereignisse[geplant + 3] / 127.0)
         END IF
-        DIM klang AS INTEGER = klangVon(geplant)
-        AUDIO_PLAY_AT(klang, uhr, INT(ROUND((t - abSekunde) * TICKS)), ereignisse[geplant + 3] / 127.0)
-        ARRAY_PUSH(klaenge, klang)
         geplant = geplant + 5
     WEND
 END SUB
@@ -377,8 +417,7 @@ DIM begleitung AS BOOLEAN = FALSE       ' klingen die Akkordsymbole mit?
 DIM metronom AS BOOLEAN = FALSE         ' schlaegt das Metronom mit?
 
 SUB klick(sekunde AS FLOAT, staerke AS FLOAT)
-    ARRAY_PUSH(klaenge, AUDIO_NOTE("sine", IIF(staerke > 90, 1760, 1175), 40, 1, 40, 0.0, 10, 0.8))
-    AUDIO_PLAY_AT(klaenge[LEN(klaenge) - 1], uhr, INT(ROUND(sekunde * TICKS)), staerke / 127.0)
+    einplanen(AUDIO_NOTE("sine", IIF(staerke > 90, 1760, 1175), 40, 1, 40, 0.0, 10, 0.8), sekunde, staerke / 127.0)
 END SUB
 
 ' Die Schlaege des Metronoms als Ereignisse der Stimme -1.
@@ -395,24 +434,29 @@ FUNCTION klicks() AS ARRAY OF FLOAT
 END FUNCTION
 
 ' Ab einem (gespielten) Schlag; davor zaehlt das Metronom `vorlauf` Viertel ein.
-SUB abspielen(ab AS FLOAT = 0, vorlauf AS FLOAT = 0)
+' Mit `bis` (auch gespielt) immer wieder von `ab` bis dorthin.
+SUB abspielen(ab AS FLOAT = 0, vorlauf AS FLOAT = 0, bis AS FLOAT = -1)
     anhalten()
-    uhr = AUDIO_CLOCK_NEW(TICKS)
+    uhr = AUDIO_CLOCK_NEW(TICKS * tempo)
     ereignisse = SCORE_EVENTS(stueck)
     IF begleitung THEN ereignisse = zusammen(ereignisse, SCORE_CHORD_EVENTS(stueck, "beat"))
     IF metronom OR vorlauf > 0 THEN ereignisse = zusammen(ereignisse, klicks())
     DIM viertel AS FLOAT = SCORE_SECONDS(stueck, ab + 1) - SCORE_SECONDS(stueck, ab)
     abSekunde = SCORE_SECONDS(stueck, ab) - vorlauf * viertel
     abSchlag = ab
+    schleifeBis = IIF(bis > ab, bis, -1.0)
+    rundeLang = SCORE_SECONDS(stueck, MAX(ab, bis)) - SCORE_SECONDS(stueck, ab)
+    runde = 0
     DIM c AS ARRAY OF FLOAT = SCORE_CLICKS(stueck)
     DIM j AS INTEGER
     FOR j = 0 TO IIF(vorlauf > 0, LEN(c), 0) - 1 STEP 2
-        IF c[j] > ab - 0.001 AND c[j] < ab + vorlauf - 0.001 THEN klick((c[j] - ab) * viertel, IIF(c[j + 1] > 0, 110.0, 70.0))
+        IF c[j] > ab - 0.001 AND c[j] < ab + vorlauf - 0.001 THEN klick(abSekunde + (c[j] - ab) * viertel, IIF(c[j + 1] > 0, 110.0, 70.0))
     NEXT
     geplant = 0
     WHILE geplant < LEN(ereignisse) AND ereignisse[MIN(geplant, LEN(ereignisse) - 1)] < ab - 0.001
         geplant = geplant + 5
     WEND
+    rundeAb = geplant
     ende = SCORE_BEATS(stueck)
     spielt = TRUE
     planen(abSekunde)
