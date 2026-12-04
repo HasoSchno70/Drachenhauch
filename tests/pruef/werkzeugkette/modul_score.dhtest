@@ -315,7 +315,7 @@ SCORE_LOAD: MusicXML hat 2 Teile (part), keinen mit der Nummer 2
 triole time=4/4 key=C clef=treble tempo=120 / {3:2 c4/8 } / 
 SCORE_NEW: ein Akkord ist nicht geschlossen -- es fehlt '>'
 SCORE_ADD_CHORD: Ton 200 -- erwartet MIDI 0 bis 127
-SCORE_PARTS: 'a.txt' ist kein MusicXML
+SCORE_PARTS: 'a.txt' ist weder MusicXML noch ABC
 
 === stimmen und triolen
 ' Mehrere Stimmen: Haelse nach der Stimme (h4 laege einstimmig unten, g4
@@ -1450,3 +1450,94 @@ time=common key=C clef=treble tempo=120 / !ppp c4/4 !sfz d4/4 !fp e4/4 f4/4 | ti
 5
 Am 7 E7 TRUE TRUE
 SCORE_ADD: frame="Am 12" -- erwartet Akkord und Griff von der tiefsten Saite: frame="Am7 x02010" (ab Bund 10 mit -: x-12-14-14-13-12)
+
+=== durchgaenge linien klang abc und takte
+' Stufe 9: Klammern fuer mehrere Durchgaenge, x3 und sim, ein rit., das wirklich
+' langsamer wird, swing und program, ABC-Dateien, ganze Takte aendern.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+FUNCTION zeile$(s AS SCORE) AS STRING
+    RETURN REPLACE$(SCORE_TEXT$(s), CHR$(10), " / ")
+END FUNCTION
+FUNCTION toene$(s AS SCORE) AS STRING
+    DIM e AS ARRAY OF FLOAT = SCORE_EVENTS(s)
+    DIM t AS STRING = ""
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(e) - 1 STEP 5
+        t = t + " " + STR$(INT(e[i + 2]))
+    NEXT
+    RETURN t
+END FUNCTION
+' Der Rundweg ueber MusicXML: derselbe Notentext?
+FUNCTION rund(s AS SCORE) AS BOOLEAN
+    SCORE_SAVE(s, "r.musicxml")
+    RETURN SCORE_TEXT$(SCORE_LOAD("r.musicxml")) = SCORE_TEXT$(s)
+END FUNCTION
+
+' Klammern fuer mehrere Durchgaenge, dreimal, ein Takt wie der davor
+DIM a AS SCORE = SCORE_NEW("|: c4/1 | [1,2 d :| [3 e ] |: f :| x3 sim |")
+PRINT toene$(a); " "; rund(a)
+
+' rit. macht wirklich langsamer, swing die Achtel lang und kurz
+DIM b AS SCORE = SCORE_NEW("tempo=120 swing=on program=41 c5/8 d e/4-trline f/2 | above=""rit. ---"" g/1 |")
+PRINT ROUND(SCORE_SECONDS(b, 4), 3); " "; SCORE_SECONDS(b, 8) > 4.1; " "; ROUND(SCORE_EVENTS(b)[5], 3); " "; SCORE_PART_PROGRAM(b, 0); " "; rund(b)
+
+' ABC: zwei Lieder in einer Datei
+PRINT JOIN$(SCORE_PARTS("lieder.abc"), ", ")
+PRINT zeile$(SCORE_LOAD("lieder.abc"))
+PRINT zeile$(SCORE_LOAD("lieder.abc", 1))
+TRY
+    PRINT zeile$(SCORE_NEW("X:1" + CHR$(10) + "K:C" + CHR$(10) + "c8|c9|"))
+CATCH e
+    PRINT e
+END TRY
+
+' Takte einfuegen, kopieren, loeschen
+DIM t AS SCORE = SCORE_NEW("time=3/4")
+SCORE_MEASURE_INSERT(t, 0, 2)
+SCORE_ADD(t, "key=G ""D"" d5/4( e f#) |")
+SCORE_MEASURE_COPY(t, 2, target: 0)
+SCORE_MEASURE_DELETE(t, 1, 2)
+PRINT zeile$(t)
+PRINT SCORE_MEASURE_AT(t, 2.9); " "; SCORE_MEASURE_AT(t, 3); " "; SCORE_MEASURE_AT(t, 99); " "; SCORE_MEASURE_START(t, 2)
+TRY
+    SCORE_MEASURE_DELETE(t, 5)
+CATCH e
+    PRINT e
+END TRY
+--- datei lieder.abc
+X:1
+T:Reel
+M:4/4
+L:1/8
+K:D
+de|"D"f2fe fagf|1 d2 (3cBA d2:|2 d6||
+
+X:2
+T:Lied
+M:3/4
+L:1/4
+K:F
+F|FGA|(B2 A)|F2|]
+w:Al-le Vö-gel sind_ da
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+ 60 62 60 62 60 64 65 65 65 65 TRUE
+2.0 TRUE 0.667 41 TRUE
+Reel, Lied
+time=4/4 key=D clef=treble tempo=120 title="Reel" / partial=1/4 d5/8 e5/8 | "D" f#5/4 f#5/8 e5/8 f#5/8 a5/8 g5/8 f#5/8 | partial=3/4 [1 d5/4 {3:2 c#5/8 b4/8 a4/8 } d5/4 :| partial=3/4 [2 d5/2. ] | / 
+time=3/4 key=F clef=treble tempo=120 title="Lied" / partial=1/4 lyrics="Al-le Vö-gel sind _ da" f4/4 | f4/4 g4/4 a4/4 | bb4/2( a4/4) | f4/2 / 
+SCORE_NEW: ABC Takt 2: 4.5 Viertel in einem Takt von 4
+time=3/4 key=C clef=treble tempo=120 / "D" d5/4( e5/4 f#5/4) | key=G "D" d5/4( e5/4 f#5/4) | / 
+0 1 1 6.0
+SCORE_MEASURE_DELETE: measure 5 -- erwartet 0 bis 1

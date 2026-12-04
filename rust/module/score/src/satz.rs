@@ -15,9 +15,9 @@ use crate::glyphen::{self as gl, Glyphe, GROESSE, OBERLAENGE, S};
 use crate::taktart::{balken_gruppe, Taktart, Taktbild};
 use crate::trommel::{self, Form};
 use crate::griffbild;
-use crate::modell::{zerlegen, Element, GabelSpanne, Schluessel, Sprung, Stueck, Ton, Tuole, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
+use crate::modell::{durchgaenge, ohne_striche, zerlegen, Element, GabelSpanne, Schluessel, Sprung, Stueck, Ton, Tuole, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
     ABSTRICH, AM_ENDE, AN_ALLEN, BALKEN_NEU, BALKEN_ZU, HALS_HOCH, HALS_RUNTER, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, ARPEGGIO, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, STACCATO, TENUTO, TREMOLO,
-    TRILLER, ZAESUR};
+    TRILLERT, TRILLERZUG, WIE_DAVOR, ZAESUR};
 
 const LINIE: f64 = 0.13;
 const HALS: f64 = 0.12;
@@ -238,6 +238,9 @@ pub(crate) struct Teil {
     pub artikel: u32,
     /// Hier kommt ein Glissando an.
     pub gliss_zu: bool,
+    /// Ein Trillerzug von hier bis zu diesem Teil; `zug_zu`: einer endet hier.
+    pub zug: Option<usize>,
+    pub zug_zu: bool,
     pub finger: Vec<u8>,
     pub saiten: Vec<u8>,
     /// Steht in einer Tabulatur mit so vielen Saiten.
@@ -276,7 +279,7 @@ fn y_von(p: i32) -> f64 { 4.0 - p as f64 / 2.0 }
 impl Teil {
     fn neu(start: i64, dauer: i64, wert: i64, punkte: u8, koepfe: Vec<TKopf>, e: &Element, stimme: usize, ganztakt: bool) -> Teil {
         Teil { start, dauer, wert, punkte, koepfe, staerke: None, ganztakt, stimme, system: stimme / MAX_STIMMEN, takt: 0,
-               im_takt: 0, tuole: e.tuole, unsichtbar: e.unsichtbar, naechster: None, element: None, artikel: 0, gliss_zu: false, finger: vec![], saiten: vec![], tab: None,
+               im_takt: 0, tuole: e.tuole, unsichtbar: e.unsichtbar, naechster: None, element: None, artikel: 0, gliss_zu: false, zug: None, zug_zu: false, finger: vec![], saiten: vec![], tab: None,
                legato_auf: 0, legato_zu: 0, vorschlaege: vec![], silben: vec![], mehr: false, oben: stimme % 2 == 0, hals_oben: false, gruppe: None, x: 0.0, verschub: 0.0,
                pause_dy: 0.0, zeile: 0, hals_ende: 0.0, vz_breiten: vec![], kreuz: false }
     }
@@ -428,9 +431,11 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
                     t.artikel |= e.artikel & AM_ENDE;
                 }
             };
-            if e.koepfe.is_empty() && pos == takt.start && seg == takt.laenge && !st.kurz_an(pos) {
+            let sim = st.wie_davor(pos, e);
+            if e.koepfe.is_empty() && pos == takt.start && seg == takt.laenge && (sim || !st.kurz_an(pos)) {
                 let mut t = Teil::neu(pos, seg, GANZE, 0, vec![], e, v, true);
                 markieren(&mut t, erstes, rest == 0);
+                if !sim { t.artikel &= !WIE_DAVOR; }
                 v_teile.push(t);
                 pos += seg;
                 erstes = false;
@@ -496,6 +501,13 @@ pub(crate) fn teile(st: &Stueck) -> Vec<Teil> {
     }
     let mut gemischt: Vec<Option<Teil>> = alle.into_iter().map(Some).collect();
     let mut aus: Vec<Teil> = ordnung.iter().map(|&i| gemischt[i].take().unwrap()).collect();
+    for k in 0..aus.len() {
+        if aus[k].artikel & TRILLERZUG == 0 { continue; }
+        let mut bis = k;
+        while let Some(n) = aus[bis].naechster.filter(|_| aus[bis].koepfe.last().is_some_and(|h| h.bogen)) { bis = n; }
+        aus[k].zug = Some(bis);
+        aus[bis].zug_zu = true;
+    }
     for k in 0..aus.len() {
         if aus[k].artikel & GLISSANDO == 0 { continue; }
         match aus[k].naechster {
@@ -1618,7 +1630,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             z == 0 || !st.leere_weg
                 || ins.systeme.clone().any(|s| {
                     let quelle = st.tab_von(s).unwrap_or(s);
-                    teile.iter().any(|t| t.zeile == z && (t.system == s || t.system == quelle) && !t.pause())
+                    teile.iter().any(|t| t.zeile == z && (t.system == s || t.system == quelle) && (!t.pause() || t.artikel & WIE_DAVOR != 0))
                         || st.anweisungen.range((s, von)..(s, bis)).any(|(_, a)| crate::modell::Anweisung { tempo: None, ..a.clone() } != Default::default())
                 })
         }).collect();
@@ -1745,7 +1757,19 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             }
             // Triller und Fingersatz, wo über bzw. unter der Note Platz ist.
             for &k in &im_system {
-                verzierungen_zeichnen(&mut a, &teile[k]);
+                let t = &teile[k];
+                let zug = t.zug.map(|b| (t.start, teile[b].start + teile[b].dauer));
+                verzierungen_zeichnen(&mut a, t, zug.and_then(|(von, bis)| lage.ende(von, bis, z)));
+            }
+            // Trillerschlangen, die in einer Zeile davor beginnen.
+            for t in teile.iter().filter(|t| t.zug.is_some() && t.zeile < z && t.system == s) {
+                let b = &teile[t.zug.unwrap()];
+                let (von, bis) = (t.start, b.start + b.dauer);
+                if let (Some(x0), Some(x1)) = (lage.anfang(von, bis, z), lage.ende(von, bis, z)) {
+                    let (x0, x1) = (x0 - 0.4, x1.max(x0 + 0.8));
+                    let y = (a.oberkante(x0, x1) - 0.6).min(-0.6);
+                    schlange(&mut a, x0, x1, y - 0.4);
+                }
             }
             for &k in &im_system { finger_zeichnen(&mut a, &teile[k], systeme == 2 && s == 1); }
             for &(von, bis, n) in &oktaven[s] {
@@ -1782,6 +1806,16 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 let (Some(x0), Some(x1)) = (lage.anfang(g.von, g.bis, z), lage.ende(g.von, g.bis, z)) else { continue };
                 let x0 = dyn_breiten.iter().find(|d| d.0 == g.von).map(|d| d.2 + 0.3).unwrap_or(x0);
                 let x1 = dyn_breiten.iter().find(|d| d.0 == g.bis).map(|d| x1.min(d.1 - 0.2)).unwrap_or(x1).max(x0 + 1.0);
+                if g.wort {
+                    let t = if g.lauter { "cresc." } else { "dim." };
+                    let mut x = x0;
+                    if g.von >= lage.zeilen[z].0 {
+                        a.wort_an(t, x, y_dyn, TEXT, 4.0);
+                        x += TEXT * LIED_ZEICHEN * t.len() as f64 + 0.2;
+                    }
+                    gestrichelt(&mut a, x, x1, y_dyn - 0.4);
+                    continue;
+                }
                 let anteil = |t: i64| (t - g.von) as f64 / (g.bis - g.von) as f64;
                 let (zs, ze) = lage.zeilen[z];
                 let (a0, a1) = (anteil(g.von.max(zs)), anteil(g.bis.min(ze)));
@@ -1942,6 +1976,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 && grenze(takte[m + 1].start).volta.is_none() { m += 1; }
             // Ohne `[n` am Anfang ist es die Fortsetzung aus der Zeile davor.
             let neu = grenze(takte[anfang].start).volta.is_some();
+            let nr = durchgaenge(nr);
             let x0 = if neu { takte[anfang].x_auf + 0.2 } else { kopf_x[z] };
             let x1 = takte[m].x_ende - 0.3;
             a.linie(x0, y_volta, x1, y_volta, VOLTA);
@@ -1949,8 +1984,16 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 a.linie(x0, y_volta - VOLTA / 2.0, x0, y_volta + 1.5, VOLTA);
                 // Ziffer als Text, der Punkt als Punkt (eine Textschrift
                 // bliese ihn auf die Höhe der Ziffer auf).
-                a.text(char::from(b'0' + nr), x0 + 0.55, y_volta + 0.95, 1.3);
-                a.punkt(x0 + 1.1, y_volta + 1.5, 0.13);
+                let mut x = x0 + 0.55;
+                for (von, bis) in nr {
+                    for n in [von, bis] {
+                        a.text(char::from(b'0' + n), x, y_volta + 0.95, 1.3);
+                        a.punkt(x + 0.62, y_volta + 1.5, 0.13);
+                        x += 1.45;
+                        if von == bis { break; }
+                        if n == von { a.linie(x - 0.45, y_volta + 1.0, x + 0.1, y_volta + 1.0, 0.13); x += 0.7; }
+                    }
+                }
             }
             if klammern[m].1 { a.linie(x1, y_volta - VOLTA / 2.0, x1, y_volta + 1.5, VOLTA); }
             m += 1;
@@ -1970,6 +2013,10 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             let ge = grenze(takte[m].ende);
             let x = takte[m].x_ende - 0.3;
             let mut y = y;
+            if ge.zu && ge.mal > 0 {
+                a.wort(&format!("{}x", ge.mal), x, y, WORT);
+                y -= WORT * 1.1;
+            }
             if ge.zur_coda {
                 a.glyphe(gl::CODA, x - gl::CODA.b(), y, gl::CODA.unten);
                 a.wort("To Coda", x - gl::CODA.b() - 0.4, y, WORT);
@@ -2225,14 +2272,19 @@ fn texte_zeichnen(a: &mut Ausgabe, st: &Stueck, s: usize, lage: &Lage, z: usize,
     for (&(_, p), an) in st.anweisungen.range((s, zs)..(s, ze)) {
         if an.ueber.is_some() { dort.entry(p).or_default().1 = an.ueber.as_deref(); }
     }
+    let linien = st.strichlinien(s, true);
+    linien_weiter(a, st, s, lage, z, true);
     for (p, (tempo, text)) in dort {
-        let t = text.unwrap_or("");
+        let t = ohne_striche(text.unwrap_or("")).0;
+        if t.is_empty() && tempo.is_none() { continue; }
         let mut b = TEXT * LIED_ZEICHEN * t.chars().count() as f64;
         let zahl = tempo.map(|t| format!("= {}", crate::modell::zahl((t * 10.0).round() / 10.0)));
         let abstand = if t.is_empty() { 0.0 } else { 0.8 };
         if let Some(q) = &zahl { b += abstand + 1.3 + TEXT * LIED_ZEICHEN * q.chars().count() as f64; }
         let mut x = lage.x(p, z).min(lage.strich[z] - b).max(0.0);
-        let y = (a.oberkante(x - 0.3, x + b + 0.3) - 0.5 - 0.25 * TEXT).min(-1.4);
+        let linie = linien.iter().find(|l| l.0 == p).and_then(|l| lage.ende(l.0, l.1, z));
+        let y = (a.oberkante(x - 0.3, linie.unwrap_or(0.0).max(x + b + 0.3)) - 0.5 - 0.25 * TEXT).min(-1.4);
+        if let Some(x1) = linie { gestrichelt(a, x + b + 0.2, x1, y - 0.4); }
         if !t.is_empty() {
             a.wort_an(t, x, y, TEXT, 4.0);
             x += TEXT * LIED_ZEICHEN * t.chars().count() as f64 + abstand;
@@ -2252,11 +2304,15 @@ fn texte_zeichnen(a: &mut Ausgabe, st: &Stueck, s: usize, lage: &Lage, z: usize,
 /// Texte unter dem System (`dolce`), unter dem, was dort schon steht.
 fn unten_texte(a: &mut Ausgabe, st: &Stueck, s: usize, lage: &Lage, z: usize) {
     let (zs, ze) = lage.zeilen[z];
+    let linien = st.strichlinien(s, false);
+    linien_weiter(a, st, s, lage, z, false);
     for (&(_, p), an) in st.anweisungen.range((s, zs)..(s, ze)) {
-        let Some(t) = &an.unter else { continue };
+        let Some(t) = an.unter.as_deref().map(|t| ohne_striche(t).0).filter(|t| !t.is_empty()) else { continue };
         let b = TEXT * LIED_ZEICHEN * t.chars().count() as f64;
         let x = lage.x(p, z).min(lage.strich[z] - b).max(0.0);
-        let y = (a.unterkante(x - 0.3, x + b + 0.3) + 0.5 + 0.75 * TEXT).max(6.5);
+        let linie = linien.iter().find(|l| l.0 == p).and_then(|l| lage.ende(l.0, l.1, z));
+        let y = (a.unterkante(x - 0.3, linie.unwrap_or(0.0).max(x + b + 0.3)) + 0.5 + 0.75 * TEXT).max(6.5);
+        if let Some(x1) = linie { gestrichelt(a, x + b + 0.2, x1, y - 0.4); }
         a.wort_an(t, x, y, TEXT, 4.0);
     }
 }
@@ -2461,10 +2517,39 @@ fn oktave_zeichnen(a: &mut Ausgabe, n: i32, x0: f64, x1: f64, haken: bool) {
     if haken { a.linie(x1, y_linie - s * KLAMMER / 2.0, x1, y_linie + s * 0.9, KLAMMER); }
 }
 
+/// Eine waagerechte Schlangenlinie (Triller): ganze Wellen.
+fn schlange(a: &mut Ausgabe, x0: f64, x1: f64, y: f64) {
+    let wellen = ((x1 - x0) / 0.9).round().max(1.0);
+    let n = (wellen * 12.0) as usize;
+    let kante = |d: f64| -> Vec<(f64, f64)> {
+        (0..=n).map(|k| { let u = k as f64 / n as f64; (x0 + u * (x1 - x0), y - 0.2 * (u * wellen * std::f64::consts::TAU).sin() + d) }).collect()
+    };
+    a.streifen(&kante(-0.12), &kante(0.12));
+}
+
+/// Die gestrichelte Linie hinter einem Wort (`rit.`, `cresc.`).
+fn gestrichelt(a: &mut Ausgabe, x0: f64, x1: f64, y: f64) {
+    let mut x = x0;
+    while x + 0.3 < x1 {
+        a.linie(x, y, (x + 0.9).min(x1), y, KLAMMER);
+        x += 1.7;
+    }
+}
+
+/// Die gestrichelten Linien über oder unter einem System, die in einer Zeile
+/// davor beginnen.
+fn linien_weiter(a: &mut Ausgabe, st: &Stueck, s: usize, lage: &Lage, z: usize, oben: bool) {
+    for (von, bis, _) in st.strichlinien(s, oben).into_iter().filter(|l| l.0 < lage.zeilen[z].0) {
+        let (Some(x0), Some(x1)) = (lage.anfang(von, bis, z), lage.ende(von, bis, z)) else { continue };
+        let y = if oben { (a.oberkante(x0, x1) - 1.0).min(-1.9) } else { (a.unterkante(x0, x1) + 1.2).max(6.0) };
+        gestrichelt(a, x0, x1, y);
+    }
+}
+
 /// Triller und andere Verzierungen über der Note (übereinander), für die
 /// untere Stimme eines Paars darunter; dahinter Atemzeichen und Zäsur.
-fn verzierungen_zeichnen(a: &mut Ausgabe, t: &Teil) {
-    let zeichen: [(u32, &[Glyphe]); 7] = [(TRILLER, &[gl::TRILLER]), (MORDENT, &[gl::PRALLER_1, gl::PRALLER_2]), (PRALLER, &[gl::PRALLER_1, gl::PRALLER_2]),
+fn verzierungen_zeichnen(a: &mut Ausgabe, t: &Teil, zug: Option<f64>) {
+    let zeichen: [(u32, &[Glyphe]); 7] = [(TRILLERT, &[gl::TRILLER]), (MORDENT, &[gl::PRALLER_1, gl::PRALLER_2]), (PRALLER, &[gl::PRALLER_1, gl::PRALLER_2]),
         (DOPPELSCHLAG, &[gl::DOPPELSCHLAG]), (DOPPELSCHLAG_UM, &[gl::DOPPELSCHLAG_UM]), (ABSTRICH, &[gl::ABSTRICH]), (AUFSTRICH, &[gl::AUFSTRICH])];
     for (bit, stuecke) in zeichen {
         if t.artikel & bit == 0 { continue; }
@@ -2474,8 +2559,11 @@ fn verzierungen_zeichnen(a: &mut Ausgabe, t: &Teil) {
         let b = (stuecke[1..].iter().map(|_| g.v()).sum::<f64>() + stuecke.last().unwrap().b()) * k;
         let x = t.x + t.kopf().b() / 2.0 - b / 2.0;
         let h = g.h() * k;
-        let y = if t.mehr && !t.oben_stimme() { (a.unterkante(x, x + b) + 0.4 + h).max(5.0 + h) }
-            else { (a.oberkante(x, x + b) - 0.4).min(-0.6) };
+        let zug = zug.filter(|x1| bit == TRILLERT && *x1 > x + b + 0.8);
+        let rechts = zug.unwrap_or(x + b);
+        let y = if t.mehr && !t.oben_stimme() { (a.unterkante(x, rechts) + 0.4 + h).max(5.0 + h) }
+            else { (a.oberkante(x, rechts) - 0.4).min(-0.6) };
+        if let Some(x1) = zug { schlange(a, x + b + 0.25, x1, y - 0.4); }
         for (i, s) in stuecke.iter().enumerate() { a.glyphe_k(*s, x + i as f64 * g.v(), y, g.unten, k); }
         if bit == MORDENT { a.linie(x + b / 2.0, y - h - 0.35, x + b / 2.0, y + 0.35, 0.16); }
     }
@@ -2660,6 +2748,14 @@ fn kopf_form(kopf: Glyphe, midi: u8) -> Glyphe {
 }
 
 fn teil_zeichnen(a: &mut Ausgabe, t: &Teil) {
+    if t.pause() && t.artikel & WIE_DAVOR != 0 {
+        // wie der Takt davor: ein Schrägstrich zwischen zwei Punkten
+        let (x, y) = (t.x + gl::PAUSE_1.b() / 2.0, a.boden / 2.0);
+        a.viereck((x - 1.15, y + 1.0), (x - 0.5, y + 1.0), (x + 1.15, y - 1.0), (x + 0.5, y - 1.0));
+        a.punkt(x - 0.8, y - 0.5, 0.22);
+        a.punkt(x + 0.8, y + 0.5, 0.22);
+        return;
+    }
     if t.pause() {
         // Pausen: die ganze hängt an der zweiten Linie von oben, die halbe
         // sitzt auf der Mittellinie, die übrigen stehen um sie herum.
@@ -3122,6 +3218,30 @@ mod tests {
             let s = stueck(&format!("{} | {} |", t, t));
             assert_eq!(crate::musicxml::lesen(&crate::musicxml::schreiben(&s), 0).unwrap().text(), s.text());
         }
+    }
+
+    #[test]
+    fn linien_im_satz() {
+        // Striche: kurz, waagerecht, in der Dicke der Klammern
+        let striche = |t: &str| -> Vec<[f64; 5]> {
+            setzen(&stueck(t), 80.0).linien.iter().copied().filter(|l| l[4] == KLAMMER && l[1] == l[3] && l[2] - l[0] < 0.91).collect()
+        };
+        let l = striche("above=\"rit. ---\" c5/4 d above=end e f |");
+        let ganz = striche("above=\"rit. ---\" c5/4 d e f |");
+        assert!(!l.is_empty() && l.iter().all(|s| s[1] == l[0][1]) && ganz.len() > l.len() + 2);
+        // unter dem System, und in der naechsten Zeile weiter
+        let y = |l: &[[f64; 5]]| l.iter().map(|s| (s[1] * 10.0) as i64).collect::<std::collections::BTreeSet<_>>().len();
+        for t in ["above=\"rit. ---\" c5/1 | break d | above=end e |", "below=\"dolce ---\" c5/1 | break d | below=end e |", "!cresc. c5/1 | break d | !end e |"] {
+            assert_eq!(y(&striche(t)), 2, "{}", t);
+        }
+        let woerter = |t: &str| setzen(&stueck(t), 80.0).woerter;
+        assert_eq!(woerter("!cresc. c5/4 d above=\"rit. ---\" e above=end f | !dim. g/1 |"), ["cresc.", "dim.", "rit."]);
+        // die Trillerschlange: so lang wie die Note samt Haltebogen, auch ueber die Zeile
+        let ecken = |t: &str| { let z = setzen(&stueck(t), 80.0); z.dreiecke.len() as i64 };
+        let (kurz, lang) = (ecken("c5/2-trline c/2 | c/1 |") - ecken("c5/2-tr c/2 | c/1 |"), ecken("c5/2 c/2~-trline | c/1 |") - ecken("c5/2 c/2~-tr | c/1 |"));
+        assert!(kurz > 24 && lang as f64 > 1.5 * kurz as f64, "{} {}", kurz, lang);
+        let quer = ecken("c5/1~-trline | break c |") - ecken("c5/1~-tr | break c |");
+        assert!(quer > ecken("c5/1-trline | break c |") - ecken("c5/1-tr | break c |"), "{}", quer);
     }
 
     #[test]

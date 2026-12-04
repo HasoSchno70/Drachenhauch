@@ -458,7 +458,7 @@ changes of time, key and clef, repeats, segno, coda and D.C./D.S. and up to
 two staves, plus hairpins, chord symbols, fingering, trills, arpeggios,
 octave lines, pedal, pickup measures, changes of tempo and texts,
 tablature, chord diagrams, cue notes and figured bass (`SCORE_NEW`,
-`SCORE_ADD`, `SCORE_SET_STAFF`, `SCORE_SET_VOICE`), from MusicXML
+`SCORE_ADD`, `SCORE_SET_STAFF`, `SCORE_SET_VOICE`), from MusicXML and ABC
 (`SCORE_LOAD`, also `.mxl`) or pitch by pitch (`SCORE_ADD_NOTE`, `SCORE_ADD_CHORD`), laid
 out by the rules of engraving (`SCORE_LAYOUT`) and returned as glyphs of
 the built-in music font, lines and triangles (`SCORE_GLYPHS`,
@@ -468,7 +468,8 @@ plus the events to play (`SCORE_EVENTS`);
 asks which note is at a point of the layout and changes its pitches, marks
 and slurs (`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`,
 `SCORE_NOTE_SET_MARKS`, `SCORE_ADD_SLUR`), inserts and deletes notes
-(`SCORE_NOTE_INSERT`, `SCORE_NOTE_DELETE`) or transposes everything
+(`SCORE_NOTE_INSERT`, `SCORE_NOTE_DELETE`), whole measures too (`SCORE_MEASURE_INSERT`,
+`SCORE_MEASURE_DELETE`, `SCORE_MEASURE_COPY`), or transposes everything
 (`SCORE_TRANSPOSE`). A full score has several instruments with names, if
 you like with brackets around groups and without empty staves;
 `SCORE_PART_EXTRACT` turns one into a part of its own, for transposing

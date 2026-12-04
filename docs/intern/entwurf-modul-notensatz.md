@@ -384,6 +384,7 @@ d5/4 g4/8 a b c5 | d5/4 g4 g | e5/4 c5/8 d e f# | g5/4 g4~ g/8 r |
 | `!cresc` `!dim` `!end`, `"Am7"`, `8va` … `loco`, `ped` `pedoff`, je auch `@Schläge` später | Gabeln, Akkordsymbole, Oktavierung, Pedal (4) |
 | `-tr` `-arp` `-1` … `-5` | Triller, Arpeggio, Fingersatz (4) |
 | `time=`, `key=`, `clef=`, `tempo=` | Kopf, nur vor der ersten Note; `key=` als Name (`Bb`, `F#m`) oder Zahl (-7…7); `time=` und `key=` auch an jedem Taktstrich (2c), `clef=` überall (2d) |
+| `[1,2` `x3` `sim`, `!cresc.` `above="rit. ---"` `-trline`, `program=` `swing=` | Durchgänge, gestrichelte Linien, Klang (9) |
 | `partial=1/4`, `tempo=` überall, `above=` `below=` `mark=` `numbers=on` | Auftakt, Tempowechsel, Texte, Übungszeichen, Taktzahlen (5) |
 | `{trem3 c4/2 e}`, `clef=tab` `tuning=` `-s2`, `fig="6 4"`, `written=on` | Tremolo zwischen zwei Noten, Tabulatur, Generalbass, geschriebene Partitur (7) |
 | `part="Violine" abbr="Vl."` | mit diesem System beginnt ein Instrument (5) |
@@ -532,3 +533,21 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
      Übliche, bei Barré-Griffen nicht (Cm als x31013). Für die Gitarre steht
      darum eine Tafel davor; gesucht wird der Rest (andere Saiten, Zusätze,
      anderer Basston).
+9. **gebaut**: Klammern für mehrere Durchgänge, Wiederholungen mit Anzahl und
+   Taktwiederholung, gestrichelte Linien (ein rit. wird wirklich langsamer),
+   Triller mit Schlangenlinie, Klang je Instrument und Swing, ABC-Notation,
+   ganze Takte einfügen, löschen und kopieren. Funde:
+   - ABC wird zu Notentext, den das Modell liest (`abc.rs`). So prüft und kann
+     es dasselbe; umgerechnet wird nur, was dort anders gemeint ist: ein
+     Vorzeichen gilt im Takt für alle Oktaven, die Tonart färbt jede Note, ein
+     zu kurzer Takt ist keiner, der fehlt.
+   - In ABC gilt `(AB(B)c)` als zwei Bögen, die sich an einer Note treffen,
+     nicht als einer um eine einzelne.
+   - Takte ändern heißt, das Stück aus Teilen neu zusammenzusetzen
+     (`takte.rs`). An jeder Naht wird verglichen, was im alten Stück dort galt
+     und was im neuen gilt; nur der Unterschied wird ein Zeichen.
+   - An einer Taktgrenze hängt, was den Takt davor beendet (`:|`, `fine`), und
+     was den danach beginnt (`|:`, `key=`). Wird zwischen beiden etwas
+     eingefügt, müssen sie sich trennen -- ebenso `!end` und `!cresc`.
+   - Ein `sim` hinter einer Naht wird vorher ausgeschrieben, sonst wiederholte
+     es einen anderen Takt.

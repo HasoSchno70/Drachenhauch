@@ -2,7 +2,7 @@
 //! mehreren Systemen. Ein Instrument beginnt mit dem System, an dem
 //! `part="..."` steht; was davor liegt, gehört einem ohne Namen.
 
-use crate::modell::{Anweisung, Element, Ergebnis, Stueck, MAX_STIMMEN, MAX_SYSTEME};
+use crate::modell::{Anweisung, Element, Ergebnis, Stueck, MAX_STIMMEN, MAX_SYSTEME, STRICHE};
 
 /// Der Name vor der ersten Zeile und die Abkürzung vor den anderen.
 #[derive(Clone, Default, Debug, PartialEq)]
@@ -53,6 +53,8 @@ impl Stueck {
         st.taktbild = self.taktbild.clone();
         (st.griffbilder, st.griffe_hand) = (self.griffbilder, self.griffe_hand.clone());
         (st.mehrtaktpausen, st.geschrieben) = (self.mehrtaktpausen, self.geschrieben);
+        st.swing = self.swing;
+        if self.programm_von(ins) != 1 { st.programme.insert(0, self.programm_von(ins)); }
         if self.versatz_von(ins) != 0 { st.versatz.insert(0, self.versatz_von(ins)); }
         for (&s, t) in self.stimmungen.range(r.clone()) { st.stimmungen.insert(s - r.start, t.clone()); }
         (st.grenzen, st.angaben, st.gruppen) = (self.grenzen.clone(), self.angaben.clone(), self.gruppen);
@@ -67,6 +69,12 @@ impl Stueck {
         // (das Tempo steht immer im ersten System)
         for (&(_, p), a) in self.anweisungen.iter().filter(|(_, a)| a.tempo.is_some()) {
             st.anweisungen.entry((0, p)).or_default().tempo = a.tempo;
+        }
+        // Ein `rit. ---` über der Partitur gilt jedem und steht in jeder Stimme.
+        for (von, bis, ..) in self.tempo_linien().into_iter().filter(|_| r.start > 0) {
+            let text = |p: i64| self.anweisungen.get(&(0, p)).and_then(|a| a.ueber.clone());
+            st.anweisungen.entry((0, von)).or_default().ueber = text(von);
+            if let Some(t) = text(bis).filter(|t| t == STRICHE) { st.anweisungen.entry((0, bis)).or_default().ueber.get_or_insert(t); }
         }
         st.anweisungen.retain(|_, a| *a != Anweisung::default());
         let (von, bis) = (r.start * MAX_STIMMEN, r.end * MAX_STIMMEN);
@@ -86,6 +94,9 @@ impl Stueck {
 
     /// Um wie viele Halbtöne ein Instrument anders klingt, als der Spieler liest.
     pub fn versatz_von(&self, i: &Instrument) -> i32 { self.versatz.range(i.systeme.clone()).next().map(|(_, &n)| n).unwrap_or(0) }
+
+    /// Der Klang eines Instruments nach General MIDI (1: Klavier, 41: Violine).
+    pub fn programm_von(&self, i: &Instrument) -> u8 { self.programme.range(i.systeme.clone()).next().map(|(_, &n)| n).unwrap_or(1) }
 
     /// Dasselbe für das Instrument eines Systems.
     pub fn versatz_in(&self, system: usize) -> i32 {
@@ -122,13 +133,20 @@ impl Stueck {
     /// Ein Stück als weiteres Instrument unter dieses setzen. Takte, Tempo
     /// und Angaben bleiben die von hier; was dort an einer Grenze steht, an
     /// der hier nichts ist, kommt dazu.
-    pub fn darunter(&mut self, b: Stueck, name: Name) -> Ergebnis<()> {
+    pub fn darunter(&mut self, mut b: Stueck, name: Name) -> Ergebnis<()> {
         let s0 = self.systeme();
         if s0 + b.systeme() > MAX_SYSTEME {
             return Err(format!("{} Systeme -- das Modul kann hoechstens {}", s0 + b.systeme(), MAX_SYSTEME));
         }
         self.schluessel.extend(&b.schluessel);
-        for ((s, p), k) in b.schluessel_wechsel { self.schluessel_wechsel.insert((s + s0, p), k); }
+        for ((s, p), k) in std::mem::take(&mut b.schluessel_wechsel) { self.schluessel_wechsel.insert((s + s0, p), k); }
+        // (was jede Stimme zeigt, steht in der Partitur nur oben)
+        for (von, bis, ..) in b.tempo_linien() {
+            if self.anweisungen.get(&(0, von)).map(|a| &a.ueber) != b.anweisungen.get(&(0, von)).map(|a| &a.ueber) { continue; }
+            for p in [von, bis] {
+                if let Some(a) = b.anweisungen.get_mut(&(0, p)).filter(|a| p == von || a.ueber.as_deref() == Some(STRICHE)) { a.ueber = None; }
+            }
+        }
         for ((s, p), a) in b.anweisungen {
             let a = Anweisung { tempo: None, ..a };
             if a != Anweisung::default() { self.anweisungen.insert((s + s0, p), a); }
@@ -142,6 +160,7 @@ impl Stueck {
             self.stimmen.push(v);
         }
         self.gruppen += b.gruppen;
+        for (s, n) in b.programme { self.programme.insert(s + s0, n); }
         for (s, n) in b.versatz { self.versatz.insert(s + s0, n); }
         self.griffbilder |= b.griffbilder;
         for (a, g) in b.griffe_hand { self.griffe_hand.entry(a).or_insert(g); }
@@ -180,6 +199,17 @@ mod tests {
         assert_eq!(neu("part=\"X\" part=\"\" c4").instrumente()[0].name, Name::default());
         let mut f = Stueck::neu();
         assert!(f.lesen("abbr=\"Vl.\" c4").unwrap_err().contains("ohne part="));
+    }
+
+    #[test]
+    fn ritardando_steht_in_jeder_stimme() {
+        let s = neu("part=\"A\" c5/4 d above=\"rit. ---\" e f | above=\"a tempo\" g/1 | staff=2 part=\"B\" c4/1 | above=\"dolce\" d |");
+        let b = s.auszug(1).unwrap();
+        assert!(b.text().contains("above=\"rit. ---\"@2 c4/1"), "{}", b.text());
+        // das Ende dort ist ein Text, den die Stimme schon hat
+        assert_eq!(b.anweisungen[&(0, 4 * crate::modell::PPQ)].ueber.as_deref(), Some("dolce"));
+        assert_eq!(b.tempi(), s.tempi());
+        assert_eq!(musicxml::alle_lesen(&musicxml::schreiben(&s)).unwrap().text(), s.text());
     }
 
     #[test]
