@@ -278,8 +278,7 @@ bleibt, wo er ist.
 * **Dialoge, Inventar, Licht:** dafür gibt es `story`, `items` und `glow`.
 * **Ein Leveleditor:** Zeichenkarte, Tiled und der Kachel-Editor
   (`examples/187_tilemap_editor.dh`) reichen.
-* **Zwei Figuren zugleich:** später möglich, die Gegner mit `free`
-  können schon fast alles, was dafür nötig ist.
+* **Zwei Figuren zugleich:** kam mit Stufe 5 doch noch (siehe unten).
 
 ## Beim Bau
 
@@ -339,3 +338,16 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   sonst nie mehr weiter.
 * **Eine Kante ist ein Pixel** und keine Kachel: Die Figur merkt sich, woran
   sie hängt, und fährt mit, wenn es sich bewegt.
+
+**Stufe 5** (2026-12-04): bis zu vier Spieler zugleich.
+
+* **Der Spieler ist ein Wert am Ende jedes Befehls,** keine eigene Befehlsfamilie
+  und kein „gewählter Spieler“. So laufen alte Programme unverändert, und keine
+  Zeile hängt davon ab, was eine andere vorher gewählt hat.
+* **Figuren stehen einander nicht im Weg.** Sonst schöbe im Gedränge einer den
+  anderen in den Abgrund. Nur eine Kiste hält auf, wer dahintersteht: Niemand soll
+  seinen Mitspieler an der Wand zerdrücken.
+* **Wer stirbt, kommt zum anderen zurück.** Der Speicherpunkt läge oft weit hinten,
+  und die Kamera kann nicht an zwei Orten sein.
+* **Die Kamera bleibt beim ersten,** statt genau in die Mitte zu gehen. Die Mitte
+  zwischen zwei Räumen läge in keinem.

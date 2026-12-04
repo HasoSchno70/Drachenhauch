@@ -17,6 +17,8 @@ const FUSS: f64 = 0.62;
 /// Kamera mitgeht.
 const STEIGEN: f64 = 0.35;
 const FALLEN: f64 = 0.12;
+/// So weit (Anteil des Bilds) ziehen andere Spieler sie zu sich.
+const NEBEN: (f64, f64) = (0.25, 0.2);
 
 #[derive(Clone, Debug)]
 pub struct Kamera {
@@ -29,7 +31,10 @@ pub struct Kamera {
     richtung: f64,
     schau: f64,
     raum: Option<usize>,
-    /// Was beim Wechsel des Raums noch aufzuholen ist.
+    /// Wem sie folgt, und wie weit die anderen sie zu sich ziehen.
+    wer: usize,
+    neben: (f64, f64),
+    /// Was beim Wechsel des Raums oder der Figur noch aufzuholen ist.
     nach: (f64, f64),
     pub alt: (f64, f64),
     pub neu: (f64, f64),
@@ -37,6 +42,9 @@ pub struct Kamera {
 
 /// Was die Kamera von der Figur wissen muss.
 pub struct Sicht<'a> {
+    /// Der Spieler, dem sie folgt, und von ihm aus die Mitte aller, die leben.
+    pub wer: usize,
+    pub mit: (f64, f64),
     pub fuss: (f64, f64),
     /// Ihre Mitte, fuer den Raum.
     pub mitte: (i32, i32),
@@ -56,7 +64,8 @@ fn in_grenzen(v: f64, von: i32, gross: i32, sicht: f64) -> f64 {
 impl Kamera {
     pub fn neu(wie: (f64, f64, f64, f64), s: &Sicht) -> Kamera {
         let mut k = Kamera {
-            wie, x: 0.0, y: 0.0, richtung: 0.0, schau: 0.0, raum: None, nach: (0.0, 0.0), alt: (0.0, 0.0), neu: (0.0, 0.0),
+            wie, x: 0.0, y: 0.0, richtung: 0.0, schau: 0.0, raum: None, wer: 0, neben: (0.0, 0.0),
+            nach: (0.0, 0.0), alt: (0.0, 0.0), neu: (0.0, 0.0),
         };
         k.hin(s);
         k
@@ -68,6 +77,7 @@ impl Kamera {
         self.richtung = s.blick as f64;
         self.schau = self.richtung * self.wie.2;
         self.raum = self.raum_von(s);
+        (self.wer, self.neben) = (s.wer, self.zug(s));
         self.nach = (0.0, 0.0);
         self.neu = self.ecke(s);
         self.alt = self.neu;
@@ -81,10 +91,16 @@ impl Kamera {
         self.raum.filter(drin).or_else(|| (0..s.raeume.len()).find(drin))
     }
 
+    fn zug(&self, s: &Sicht) -> (f64, f64) {
+        let (b, h) = (self.wie.0 * NEBEN.0, self.wie.1 * NEBEN.1);
+        (s.mit.0.clamp(-b, b), s.mit.1.clamp(-h, h))
+    }
+
     fn ecke(&self, s: &Sicht) -> (f64, f64) {
         let (b, h, ..) = self.wie;
         let r = self.raum.map_or(s.level, |i| s.raeume[i]);
-        (in_grenzen(self.x + self.schau - b / 2.0, r.0, r.2, b), in_grenzen(self.y - h * FUSS, r.1, r.3, h))
+        let (x, y) = (self.x + self.neben.0, self.y + self.neben.1);
+        (in_grenzen(x + self.schau - b / 2.0, r.0, r.2, b), in_grenzen(y - h * FUSS, r.1, r.3, h))
     }
 
     /// Ein anderer Ausschnitt (Zoomen) gilt sofort, ohne neuen Schwenk.
@@ -107,9 +123,11 @@ impl Kamera {
         self.schau += (self.richtung * voraus - self.schau) * VORAUS * DT;
         if s.ruhig { self.y += (y - self.y) * HOCH * DT; }
         self.y = self.y.clamp(y - h * FALLEN, y + h * STEIGEN);
-        let raum = self.raum_von(s);
-        if raum != self.raum {
-            self.raum = raum;
+        let (raum, zug) = (self.raum_von(s), self.zug(s));
+        self.neben.0 += (zug.0 - self.neben.0) * HOCH * DT;
+        self.neben.1 += (zug.1 - self.neben.1) * HOCH * DT;
+        if (raum, s.wer) != (self.raum, self.wer) {
+            (self.raum, self.wer) = (raum, s.wer);
             let e = self.ecke(s);
             self.nach = (self.alt.0 - e.0, self.alt.1 - e.1);
         }

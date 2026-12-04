@@ -142,6 +142,11 @@ pub struct Figur {
     pub wind: (f64, f64),
     /// Stiess sie in diesem Schritt mit dem Kopf an?
     pub kopf: bool,
+    /// Nur bei Spielern: wo sie vor und nach dem letzten Schritt zu zeichnen
+    /// ist, und was beim Schieben einer Kiste unter einem Pixel blieb.
+    pub alt: (f64, f64),
+    pub neu: (f64, f64),
+    pub schub: f64,
 }
 
 /// Was im Schritt geschah, fuer die Ereignisse des Spiels.
@@ -160,6 +165,7 @@ impl Figur {
             dash_will: 0.0, gnade: 0.0, luft: 0, springt: false, starr: 0.0, getroffen: 0.0, sicher: 0.0,
             durch: 0.0, dash_rest: 0.0, dash_frei: true, dash_richtung: (1.0, 0.0), klettert: false,
             leiter_sperre: 0.0, griff: None, zieht: false, zug: 0.0, nass: false, luftzeit: 0.0, wind: (0.0, 0.0), kopf: false,
+            alt: (0.0, 0.0), neu: (0.0, 0.0), schub: 0.0,
         }
     }
 
@@ -180,6 +186,11 @@ impl Figur {
     pub fn fuss(&self) -> i32 { self.y + self.h }
     pub fn mitte(&self) -> i32 { self.x + self.w / 2 }
     pub fn tot(&self) -> bool { self.leben <= 0 }
+
+    /// Lebt sie und ragt in dieses Rechteck?
+    pub fn in_rechteck(&self, (x, y, w, h): (i32, i32, i32, i32)) -> bool {
+        !self.tot() && x < self.x + self.w && self.x < x + w && y < self.y + self.h && self.y < y + h
+    }
 
     /// Wohin sie sich am Boden gerade stemmt (-1, 0, 1).
     pub fn stemmt(&self) -> i32 {

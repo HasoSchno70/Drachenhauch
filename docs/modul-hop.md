@@ -359,6 +359,45 @@ Aufgezeichnet wird die Spur der Figur und nicht ihre Tasten. Ein alter Lauf
 bleibt darum gültig, auch wenn sich Gegner, Werte oder das Programm ändern. Ein
 Geist berührt nichts. Er endet mit dem Level.
 
+## Mehrere Spieler
+
+`HOP_SET_PLAYERS` lässt bis zu vier Figuren zugleich spielen. Wer mitten im Level
+dazukommt, steht neben den anderen. Die Befehle der Figur nehmen am Ende `player`,
+ab 0 gezählt; ohne Angabe ist der erste Spieler gemeint.
+
+```basic
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+DIM p AS INTEGER
+SCREEN(480, 270, "hop", 2)
+HOP_SET_PLAYERS(h, 2)
+HOP_LEVEL_START(h, "waldrand")
+WHILE NOT QUITREQUESTED()
+    HOP_SET_INPUT(h, AXISX(), 0, KEYDOWN(KEY_SPACE))
+    HOP_SET_INPUT(h, KEYDOWN(KEY_L) - KEYDOWN(KEY_J), 0, KEYDOWN(KEY_I), player: 1)
+    HOP_STEP(h, DELTA())
+    CLS()
+    FOR p = 0 TO HOP_PLAYERS(h) - 1
+        IF HOP_HEALTH(h, p) = 0 THEN HOP_RESPAWN(h, p)
+        BOX(HOP_X(h, p) - 5, HOP_Y(h, p) - 20, HOP_X(h, p) + 5, HOP_Y(h, p), WHITE)
+    NEXT
+    FLIP()
+WEND
+```
+
+* **Gemeinsam** sind Zähler, Speicherpunkte, Schalter und Türen. Leben und Werte
+  hat jeder für sich; wer dazukommt, kann, was der erste kann.
+* **Wiederkommen:** `HOP_RESPAWN(h, p)` holt einen Spieler neben einen, der noch
+  lebt. Lebt keiner mehr, fangen alle am Speicherpunkt an.
+* **Wem es geschah,** sagt `HOP_EVENT_PLAYER`. Das Ziel meldet jeder einmal, die Uhr
+  bleibt beim ersten stehen.
+* **Figuren laufen durcheinander hindurch.** Eine Kiste schieben sie zusammen; wer
+  auf der anderen Seite steht, hält sie auf.
+* **Die Kamera** folgt dem ersten, der lebt, und rückt auf die anderen zu. Wer sehr
+  weit zurückbleibt, gerät aus dem Bild; `HOP_RESPAWN(h, 1)` holt ihn nach.
+* **Der Geist** aus `HOP_REPLAY$` läuft den Weg des ersten Spielers. Wie viele
+  mitspielen, steht nicht im Spielstand, das bestimmt das Programm.
+
 ## Befehle
 
 | Befehl | Was es tut |
@@ -378,26 +417,29 @@ Geist berührt nichts. Er endet mit dem Level.
 | `HOP_TILE$(hop, column, row)` | Art einer Kachel (`solid`, `slope_up` …), `""` außerhalb |
 | `HOP_SET_TILE(hop, column, row, kind, image = -1)` | setzt eine Kachel; `FALSE`, wenn dort jemand im Weg ist |
 | `HOP_TILES(hop, column, row, columns, rows)` | die Bildnummern eines Ausschnitts, Reihe um Reihe: Zeichen der Karte oder GID aus Tiled, 0 = leer |
-| `HOP_SET_INPUT(hop, x, y, jump, run = FALSE, dash = FALSE)` | was der Spieler hält: Richtung -1 bis 1, Springen, Rennen, Sprint |
+| `HOP_SET_INPUT(hop, x, y, jump, run = FALSE, dash = FALSE, player = 0)` | was der Spieler hält: Richtung -1 bis 1, Springen, Rennen, Sprint |
 | `HOP_STEP(hop, dt)` | rechnet die vergangenen Sekunden weiter |
-| `HOP_X(hop)` | Mitte der Füße zum Zeichnen |
-| `HOP_Y(hop)` | Höhe der Füße zum Zeichnen |
-| `HOP_VX(hop)` | Geschwindigkeit nach rechts |
-| `HOP_VY(hop)` | Geschwindigkeit nach unten |
-| `HOP_STATE$(hop)` | `idle`, `run`, `brake`, `jump`, `fall`, `duck`, `slide`, `hang`, `push`, `climb`, `swim`, `dash`, `hurt` oder `dead` |
-| `HOP_FACING(hop)` | 1 = schaut nach rechts, -1 = nach links |
-| `HOP_ON_GROUND(hop)` | steht sie? |
-| `HOP_PUSH(hop, vx, vy)` | stößt sie; die Steuerung setzt kurz aus |
-| `HOP_SET_POS(hop, x, y)` | versetzt sie (Mitte der Füße); ein Fehler, wenn dort kein Platz ist |
-| `HOP_SET(hop, name, value)` | ändert einen Wert der Figur |
-| `HOP_GET(hop, name)` | ein Wert der Figur, dazu `width` und `height`, wie groß sie gerade ist |
-| `HOP_HURT(hop, amount = 1)` | verletzt sie; `FALSE`, solange sie nach einem Treffer sicher ist |
-| `HOP_HEALTH(hop)` | ihr Leben, 0 = tot |
-| `HOP_RESPAWN(hop)` | stellt sie mit vollem Leben an den Start oder den letzten Speicherpunkt, lebende Gegner und alle Kisten auf ihren Platz |
+| `HOP_X(hop, player = 0)` | Mitte der Füße zum Zeichnen |
+| `HOP_Y(hop, player = 0)` | Höhe der Füße zum Zeichnen |
+| `HOP_VX(hop, player = 0)` | Geschwindigkeit nach rechts |
+| `HOP_VY(hop, player = 0)` | Geschwindigkeit nach unten |
+| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `jump`, `fall`, `duck`, `slide`, `hang`, `push`, `climb`, `swim`, `dash`, `hurt` oder `dead` |
+| `HOP_FACING(hop, player = 0)` | 1 = schaut nach rechts, -1 = nach links |
+| `HOP_ON_GROUND(hop, player = 0)` | steht sie? |
+| `HOP_PUSH(hop, vx, vy, player = 0)` | stößt sie; die Steuerung setzt kurz aus |
+| `HOP_SET_POS(hop, x, y, player = 0)` | versetzt sie (Mitte der Füße); ein Fehler, wenn dort kein Platz ist |
+| `HOP_SET(hop, name, value, player = 0)` | ändert einen Wert der Figur |
+| `HOP_GET(hop, name, player = 0)` | ein Wert der Figur, dazu `width` und `height`, wie groß sie gerade ist |
+| `HOP_HURT(hop, amount = 1, player = 0)` | verletzt sie; `FALSE`, solange sie nach einem Treffer sicher ist |
+| `HOP_HEALTH(hop, player = 0)` | ihr Leben, 0 = tot |
+| `HOP_RESPAWN(hop, player = -1)` | stellt alle mit vollem Leben an den Start oder den letzten Speicherpunkt, lebende Gegner und alle Kisten auf ihren Platz; mit `player` kommt nur dieser wieder, neben einem, der noch lebt |
+| `HOP_SET_PLAYERS(hop, count)` | so viele spielen mit, 1 bis 4 |
+| `HOP_PLAYERS(hop)` | wie viele mitspielen |
 | `HOP_COUNT(hop, name)` | wie viel gesammelt ist |
 | `HOP_SET_COUNT(hop, name, value)` | setzt einen Zähler |
 | `HOP_NEXT$(hop)` | das nächste Ereignis, `""` = keins mehr |
 | `HOP_EVENT_THING(hop)` | das Ding dazu, -1 ohne |
+| `HOP_EVENT_PLAYER(hop)` | der Spieler, dem es geschah, ab 0; -1 = keinem |
 | `HOP_EVENT_X(hop)` | wo es geschah |
 | `HOP_EVENT_Y(hop)` | wo es geschah |
 | `HOP_THINGS(hop, name = "")` | die Nummern der Dinge, die da sind, mit `name` nur diese |
@@ -408,13 +450,13 @@ Geist berührt nichts. Er endet mit dem Level.
 | `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `health` und `speed` … eines Gegners |
 | `HOP_THING_SET(hop, thing, name, value)` | ändert einen eigenen Wert, `open` einer Tür oder `health`, `speed` … eines Gegners |
 | `HOP_THING_FACING(hop, thing)` | Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links |
-| `HOP_THING_ADD(hop, name, x, y)` | stellt ein Ding ins Level (Mitte der Unterkante) und liefert seine Nummer, -1 = kein Platz |
+| `HOP_THING_ADD(hop, name, x, y, player = 0)` | stellt ein Ding ins Level (Mitte der Unterkante) und liefert seine Nummer, -1 = kein Platz |
 | `HOP_THING_REMOVE(hop, thing)` | nimmt ein Ding weg, ohne Ereignis |
 | `HOP_THING_AT(hop, x, y, name = "")` | das Ding an dieser Stelle, -1 = keins |
 | `HOP_THING_PUSH(hop, thing, vx, vy)` | stößt einen Gegner oder lenkt einen Schuss um |
 | `HOP_THING_HURT(hop, thing, amount = 1)` | trifft einen Gegner; `FALSE`, solange er nach einem Treffer sicher ist |
 | `HOP_THING_SET_INPUT(hop, thing, x, y, jump = FALSE, run = FALSE, dash = FALSE)` | lenkt einen Gegner mit `free` |
-| `HOP_ATTACK(hop, reach, height = 0, amount = 1)` | ein Hieb nach vorn, so viele Pixel weit; liefert, wie viele Gegner und Blöcke er traf |
+| `HOP_ATTACK(hop, reach, height = 0, amount = 1, player = 0)` | ein Hieb nach vorn, so viele Pixel weit; liefert, wie viele Gegner und Blöcke er traf |
 | `HOP_SAVE$(hop)` | was geschafft ist, als Text |
 | `HOP_RESTORE(hop, state)` | liest einen Stand von `HOP_SAVE$` |
 | `HOP_CAMERA_SET(hop, width, height, ahead = 40, zone = 16)` | stellt die Kamera ein: sichtbarer Ausschnitt, Vorausschau, Ruhezone |
