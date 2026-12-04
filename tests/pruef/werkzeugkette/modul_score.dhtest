@@ -1882,3 +1882,60 @@ SCORE_PASTE: hier geht nur, was in einem System steht -- keine Wiederholungen, k
 0 1 -1 -1 -1 2
 TRUE 2 TRUE
 SCORE_NEW: bars=99 -- erwartet 1 bis 32 Takte je Zeile oder auto
+
+=== mausklick akkorde notennamen und strophen
+' Stufe 14: SCORE_POINT, SCORE_FIND_CHORDS, SCORE_CHORD_EVENTS, names=, text=.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+' Ein Klick: welcher Schlag, welches System, welcher Ton
+DIM a AS SCORE = SCORE_NEW("key=G d4/4 g b d5 | R | staff=2 clef=bass g2/1 | R |")
+SCORE_LAYOUT(a, 60)
+DIM r AS ARRAY OF FLOAT = SCORE_NOTE_RECT(a, 2)
+DIM o AS ARRAY OF FLOAT = SCORE_POINT(a, r[0] + 0.5, r[1] + r[3] - 0.5)
+PRINT o[0]; " "; o[1]; " "; o[2]; " "; SCORE_PITCH_NAME$(a, 66); " "; SCORE_PITCH_NAME$(a, 63); " "; LEN(SCORE_POINT(a, 30, 500))
+
+' Einen Takt weiter schreiben
+o = SCORE_POINT(a, 50, r[1] + r[3] - 0.5)
+PRINT SCORE_PASTE(a, o[0], SCORE_PITCH_NAME$(a, INT(o[2]), o[0], INT(o[1])) + "/4", INT(o[1])); " "; o[0] >= 4; " "; SCORE_COUNT(a) > 6
+
+' Akkorde: Toene, Namen, finden
+PRINT JOIN$(SCORE_CHORD_PITCHES("G7/B"), " "); " "; SCORE_CHORD_NAME$(a, [66, 69, 72, 74]); " "; SCORE_CHORD_NAME$(a, [57, 60, 64]); " <"; SCORE_CHORD_NAME$(a, [60, 61, 62]); ">"
+DIM b AS SCORE = SCORE_NEW("c4/4 e g e | f a c5 a4 | g4 b d5 b4 | c5/1 |")
+PRINT SCORE_FIND_CHORDS(b); " "; SCORE_BEAT_GET_MARKS$(b, 4); " "; SCORE_BEAT_GET_MARKS$(b, 8)
+
+' Mitspielen
+DIM c AS SCORE = SCORE_NEW("time=2/4 ""Am"" a4/2 | ""N.C."" b/2 |")
+PRINT JOIN$(SCORE_CHORD_EVENTS(c), " ")
+PRINT LEN(SCORE_CHORD_EVENTS(c, "strum")) \ 5; " "; LEN(SCORE_CHORD_EVENTS(c, "beat")) \ 5
+TRY
+    PRINT LEN(SCORE_CHORD_EVENTS(c, "x"))
+CATCH f
+    PRINT f
+END TRY
+
+' Notennamen und weitere Strophen
+DIM d AS SCORE = SCORE_NEW("names=german f#4/2 b | text=""2. Wie schoen"" text=""ist es"" |")
+SCORE_LAYOUT(d, 60)
+PRINT JOIN$(SCORE_WORDS(d), ","); " "; REPLACE$(SCORE_GET_INFO$(d, "text"), CHR$(10), "/")
+PRINT INSTR(SCORE_ABC$(d), "W:2. Wie schoen") > 0
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+2.0 1.0 71.0 f#4 d#4 0
+1.0 TRUE TRUE
+47 55 59 62 65 D7/F# Am <>
+4 "F" "G"
+0.0 2.0 45.0 60.0 0.0 0.0 2.0 57.0 60.0 0.0 0.0 2.0 60.0 60.0 0.0 0.0 2.0 64.0 60.0 0.0
+8 4
+SCORE_CHORD_EVENTS: style "x" -- erwartet hold, beat oder strum
+Fis,H,2. Wie schoen,ist es 2. Wie schoen/ist es
+TRUE
