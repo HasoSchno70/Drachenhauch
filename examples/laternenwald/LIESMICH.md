@@ -47,7 +47,7 @@ dhrt run main.dh
 * **Gamepad:** Kreuz oder Stick, A springt, X schwenkt.
 * **2:** zu zweit spielen, jederzeit. Dann lenken A/D/W/S, Leertaste und X die
   Wärterin, die Pfeile, Eingabe und die rechte Umschalttaste (oder das Gamepad)
-  ihren Lehrling. Wer fällt oder zurückbleibt, kommt zum anderen.
+  ihren Lehrling. Laufen sie auseinander, teilt sich das Bild. Wer fällt, kommt zum anderen.
 
 Figur, Gegner und Level stehen in `wald.hop`. Ein Level ist ein Bild aus
 Zeichen: `#` Erde, `/` und `\` Schrägen, `=` Bretter, `o` ein Licht. Zum

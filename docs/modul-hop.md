@@ -578,9 +578,32 @@ WEND
 * **Figuren laufen durcheinander hindurch.** Eine Kiste schieben sie zusammen; wer
   auf der anderen Seite steht, hält sie auf.
 * **Die Kamera** folgt dem ersten, der lebt, und rückt auf die anderen zu. Wer sehr
-  weit zurückbleibt, gerät aus dem Bild; `HOP_RESPAWN(h, 1)` holt ihn nach.
+  weit zurückbleibt, gerät aus dem Bild. Dann holt ihn `HOP_RESPAWN(h, 1)` nach, oder das
+  Bild teilt sich (siehe unten).
 * **Der Geist** aus `HOP_REPLAY$` läuft den Weg des ersten Spielers. Wie viele
   mitspielen, steht nicht im Spielstand, das bestimmt das Programm.
+
+`HopView` teilt das Bild von selbst, wenn nicht mehr alle hineinpassen, und fügt es wieder
+zusammen, sobald sie nah genug beieinander sind (`Split(FALSE)` schaltet das ab). Wer selbst
+zeichnet, gibt jedem Spieler mit `player` eine eigene Kamera und fragt `HOP_APART`:
+
+```basic
+FOR p = 0 TO 1
+    HOP_CAMERA_SET(h, 240, 270, player: p)
+NEXT
+IF HOP_APART(h) THEN
+    FOR p = 0 TO 1
+        SCISSOR(p * 240, 0, 240, 270)
+        CAMERA_SET(INT(HOP_CAMERA_X(h, p)) - p * 240, INT(HOP_CAMERA_Y(h, p)))
+        ' ... die Welt zeichnen
+        CAMERA_RESET()
+        SCISSOR_END()
+    NEXT
+END IF
+```
+
+`HOP_APART` richtet sich nach der gemeinsamen Kamera, sie muss also auch eingestellt sein. In
+einem Level mit `scroll` bleibt es ein Bild.
 
 ## Befehle
 
@@ -649,9 +672,10 @@ WEND
 | `HOP_CARRIED(hop, player = 0)` | die Nummer der Kiste, die die Figur trägt, -1 = keine |
 | `HOP_SAVE$(hop)` | was geschafft ist, als Text |
 | `HOP_RESTORE(hop, state)` | liest einen Stand von `HOP_SAVE$` |
-| `HOP_CAMERA_SET(hop, width, height, ahead = 40, zone = 16)` | stellt die Kamera ein: sichtbarer Ausschnitt, Vorausschau, Ruhezone |
-| `HOP_CAMERA_X(hop)` | linker Rand des Bilds in der Welt |
-| `HOP_CAMERA_Y(hop)` | oberer Rand des Bilds in der Welt |
+| `HOP_CAMERA_SET(hop, width, height, ahead = 40, zone = 16, player = -1)` | stellt die Kamera ein: sichtbarer Ausschnitt, Vorausschau, Ruhezone; mit `player` die eigene eines Spielers |
+| `HOP_CAMERA_X(hop, player = -1)` | linker Rand des Bilds in der Welt |
+| `HOP_CAMERA_Y(hop, player = -1)` | oberer Rand des Bilds in der Welt |
+| `HOP_APART(hop)` | TRUE, solange nicht alle Spieler in ein Bild passen |
 | `HOP_TIME(hop)` | Sekunden seit dem Anfang des Levels; am Ziel bleibt die Uhr stehen |
 | `HOP_REPLAY$(hop)` | der Lauf als Text; leer nach `HOP_RESTORE` mitten im Level |
 | `HOP_GHOST_ADD(hop, replay)` | lässt einen Lauf als Geist mitlaufen und liefert seine Nummer |

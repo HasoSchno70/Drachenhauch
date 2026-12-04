@@ -657,6 +657,67 @@ HOP_X: den Spieler -1 gibt es nicht (Anzahl: 2)
 HOP_SET_PLAYERS: count muss 1 bis 4 sein, nicht 5
 HOP_X: den Spieler 1 gibt es nicht (Anzahl: 1)
 
+=== das bild teilt sich
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_NEW("")
+HOP_SET_PLAYERS(h, 2)
+HOP_LEVEL_NEW(h, [REPEAT$(".", 60), REPEAT$(".", 60), REPEAT$(".", 60), REPEAT$(".", 30) + "@" + REPEAT$(".", 29), REPEAT$("#", 60)])
+SUB laufen(bilder AS INTEGER, x AS FLOAT)
+    DIM i AS INTEGER
+    FOR i = 1 TO bilder
+        HOP_SET_INPUT(h, x, 0, FALSE, player: 0)
+        HOP_SET_INPUT(h, -x, 0, FALSE, player: 1)
+        HOP_STEP(h, 1 / 60)
+    NEXT
+    PRINT HOP_APART(h);
+END SUB
+TRY
+    PRINT HOP_CAMERA_X(h, 1)
+CATCH e
+    PRINT e
+END TRY
+' Ohne gemeinsame Kamera gibt es nichts zu teilen.
+laufen(1, 0)
+HOP_CAMERA_SET(h, 240, 80)
+HOP_CAMERA_SET(h, 120, 80, 0, 0, player: 0)
+HOP_CAMERA_SET(h, 120, 80, 0, 0, player: 1)
+laufen(1, 0)
+laufen(100, 1)
+PRINT
+DIM p AS INTEGER
+FOR p = 0 TO 1
+    PRINT ABS(HOP_CAMERA_X(h, p) + 60 - HOP_X(h, p) - 8) < 12; " "; HOP_CAMERA_Y(h, p)
+NEXT
+PRINT ABS(HOP_CAMERA_X(h, 1) - HOP_CAMERA_X(h, 0)) > 150; " "; HOP_CAMERA_X(h) = HOP_CAMERA_X(h, -1)
+laufen(95, -1)
+laufen(30, 0)
+PRINT
+TRY
+    HOP_CAMERA_SET(h, 120, 80, player: 2)
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+HOP_CAMERA_X: Spieler 1 hat noch keine eigene Kamera -- erst HOP_CAMERA_SET mit player
+FALSEFALSETRUE
+TRUE 0.0
+TRUE 0.0
+TRUE TRUE
+FALSEFALSE
+HOP_CAMERA_SET: den Spieler 2 gibt es nicht (Anzahl: 2)
+
 === karten aus tiled und aus reihen
 IMPORT "helfer.dh"
 cargoBauen(HOP_QUELLE, "hop", CWD$())
@@ -1620,6 +1681,60 @@ groesse 160 96
 112 20 #181C36 +-6
 126 92 #34444E +-6
 
+=== die zeichenhilfe teilt das bild
+' Zwei laufen auseinander: jeder hat seine Haelfte, dazwischen ein Strich.
+' Mit Split(FALSE) bleibt es ein Bild.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_SET_PLAYERS(h, 2)
+HOP_LEVEL_START(h, "a")
+SCREEN(160, 96, "hop")
+DIM v AS HopView = NEW HopView(h, 160, 96)
+DIM n AS INTEGER
+WHILE NOT QUITREQUESTED()
+    n = n + 1
+    HOP_SET_INPUT(h, IIF(n < 100, 1, 0), 0, FALSE, player: 0)
+    HOP_SET_INPUT(h, IIF(n < 100, -1, 0), 0, FALSE, player: 1)
+    HOP_STEP(h, DELTA())
+    v.Draw()
+    FLIP()
+WEND
+PRINT HOP_APART(h); " "; INT(HOP_X(h)); " "; INT(HOP_X(h, 1))
+v.Split(FALSE)
+v.Draw()
+PRINT v.camX = INT(HOP_CAMERA_X(h))
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei wald.hop
+level a
+  map
+    ..............................
+    ..............................
+    ..............................
+    ..............................
+    .............@................
+    ##############################
+--- umgebung
+DHRT_FRAMES=130
+--- erwartet
+TRUE 461 6
+TRUE
+--- bild
+groesse 160 96
+65 70 #E2605C +-6
+79 40 #000000 +-2
+88 70 #5BA0E0 +-6
+
 === das beispiel laternenwald besteht --check
 ' examples/laternenwald braucht das Modul; der Lauf ueber alle Beispiele
 ' (dhrt_check.dhtest) uebergeht es darum, hier wird es mit dem frisch
@@ -1699,7 +1814,7 @@ groesse 960 540
 
 === im laternenwald zu zweit
 ' Die 2 holt den Lehrling dazu. Danach laufen mit den Pfeilen nur noch er und
-' mit D die Waerterin.
+' mit D die Waerterin, bis sich das Bild teilt.
 DIM zeile AS STRING
 SUB merken()
     DIM jetzt AS STRING = STR$(HOP_PLAYERS(h))
@@ -1707,6 +1822,7 @@ SUB merken()
         DIM weg AS FLOAT = HOP_X(h, 1) - HOP_X(h)
         jetzt = jetzt + IIF(weg > 50, " Lehrling vorn", IIF(weg < -50, " Waerterin vorn", ""))
     END IF
+    IF HOP_APART(h) THEN jetzt = jetzt + ", geteilt"
     IF jetzt <> zeile THEN PRINT jetzt
     zeile = jetzt
 END SUB
@@ -1734,15 +1850,20 @@ e 8 1 50 0 0 0
 e 15 2 262 0 0 0
 e 50 1 262 0 0 0
 e 60 2 68 0 0 0
-e 135 1 68 0 0 0
-e 140 1 68 0 0 0
+e 80 2 263 0 0 0
+e 220 1 263 0 0 0
+e 240 1 68 0 0 0
 
 --- umgebung
 DHRT_PATH={fall}/lib
-DHRT_FRAMES=150
+DHRT_FRAMES=250
 --- erwartet
 1
 2
 2 Lehrling vorn
 2
 2 Waerterin vorn
+2 Waerterin vorn, geteilt
+--- bild
+groesse 960 540
+479 300 #0A0C1A +-3

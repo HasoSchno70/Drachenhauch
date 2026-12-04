@@ -651,13 +651,26 @@ fn camera_set(r: &mut Ruf) -> Result<(), Fehler> {
         if r.anzahl() > i + 1 { wie[i] = r.zahl(i + 1)?; }
         if !(von..=100_000.0).contains(&wie[i]) { return Err(r.fehler(&format!("{} muss {} bis {} sein, nicht {}", name, von, 100_000, wie[i]))); }
     }
-    lauf(r)?.kamera_setzen((wie[0], wie[1], wie[2], wie[3]));
+    let p = kamera_von(r, 5)?;
+    lauf(r)?.kamera_setzen((wie[0], wie[1], wie[2], wie[3]), p);
     Ok(())
 }
 
-fn kamera(r: &Ruf) -> Result<(f64, f64), Fehler> {
-    lauf(r)?.kamera_bild().ok_or_else(|| r.fehler("es gibt noch keine Kamera -- erst HOP_CAMERA_SET"))
+/// Wessen Kamera das Argument `i` meint; `None` = die gemeinsame.
+fn kamera_von(r: &Ruf, i: usize) -> Result<Option<usize>, Fehler> {
+    if r.anzahl() <= i || r.ganz(i)? == -1 { return Ok(None); }
+    Ok(Some(figur(r, i)?.1))
 }
+
+fn kamera(r: &Ruf) -> Result<(f64, f64), Fehler> {
+    let p = kamera_von(r, 1)?;
+    lauf(r)?.kamera_bild(p).ok_or_else(|| r.fehler(&match p {
+        Some(p) => format!("Spieler {} hat noch keine eigene Kamera -- erst HOP_CAMERA_SET mit player", p),
+        None => "es gibt noch keine Kamera -- erst HOP_CAMERA_SET".into(),
+    }))
+}
+
+fn apart(r: &mut Ruf) -> Result<(), Fehler> { let s = lauf(r)?; r.gib_bool(s.getrennt); Ok(()) }
 
 fn camera_x(r: &mut Ruf) -> Result<(), Fehler> { r.gib_zahl(kamera(r)?.0); Ok(()) }
 fn camera_y(r: &mut Ruf) -> Result<(), Fehler> { r.gib_zahl(kamera(r)?.1); Ok(()) }
@@ -757,9 +770,10 @@ modul!("hop",
         befehl!("HOP_CARRIED", "HOP_CARRIED(hop: HOP, player: INTEGER = 0) AS INTEGER", carried),
         befehl!("HOP_SAVE$", "HOP_SAVE$(hop: HOP) AS STRING", save),
         befehl!("HOP_RESTORE", "HOP_RESTORE(hop: HOP, state: STRING)", restore),
-        befehl!("HOP_CAMERA_SET", "HOP_CAMERA_SET(hop: HOP, width: FLOAT, height: FLOAT, ahead: FLOAT = 40, zone: FLOAT = 16)", camera_set),
-        befehl!("HOP_CAMERA_X", "HOP_CAMERA_X(hop: HOP) AS FLOAT", camera_x),
-        befehl!("HOP_CAMERA_Y", "HOP_CAMERA_Y(hop: HOP) AS FLOAT", camera_y),
+        befehl!("HOP_CAMERA_SET", "HOP_CAMERA_SET(hop: HOP, width: FLOAT, height: FLOAT, ahead: FLOAT = 40, zone: FLOAT = 16, player: INTEGER = -1)", camera_set),
+        befehl!("HOP_CAMERA_X", "HOP_CAMERA_X(hop: HOP, player: INTEGER = -1) AS FLOAT", camera_x),
+        befehl!("HOP_CAMERA_Y", "HOP_CAMERA_Y(hop: HOP, player: INTEGER = -1) AS FLOAT", camera_y),
+        befehl!("HOP_APART", "HOP_APART(hop: HOP) AS BOOLEAN", apart),
         befehl!("HOP_TIME", "HOP_TIME(hop: HOP) AS FLOAT", time),
         befehl!("HOP_REPLAY$", "HOP_REPLAY$(hop: HOP) AS STRING", replay),
         befehl!("HOP_GHOST_ADD", "HOP_GHOST_ADD(hop: HOP, replay: STRING) AS INTEGER", ghost_add),
@@ -853,6 +867,7 @@ doku!(
                            "sets up the camera: so many pixels of the world are visible, it looks so far ahead, the hero walks so far before it follows"),
         ("HOP_CAMERA_X", "linker Rand des Bilds in der Welt, fuer CAMERA_SET", "left edge of the picture in the world, for CAMERA_SET"),
         ("HOP_CAMERA_Y", "oberer Rand des Bilds in der Welt, fuer CAMERA_SET", "upper edge of the picture in the world, for CAMERA_SET"),
+        ("HOP_APART", "passen gerade nicht alle Spieler in ein Bild? Dann ist es Zeit, es zu teilen", "do the players not fit into one picture right now? Then it is time to split it"),
         ("HOP_TIME", "Sekunden seit dem Anfang des Levels; am Ziel bleibt die Uhr stehen", "seconds since the level started; the clock stops at the goal"),
         ("HOP_REPLAY$", "der Lauf durch das Level als Text, fuer HOP_GHOST_ADD; nach HOP_RESTORE mitten im Level leer",
                         "the run through the level as a text, for HOP_GHOST_ADD; empty after HOP_RESTORE in the middle of a level"),
@@ -898,6 +913,7 @@ doku!(
         ("das ist kein Stand von HOP_SAVE$", "this is not a state from HOP_SAVE$"),
         ("der Stand gehoert zum Level {} -- erst das anfangen", "the state belongs to the level {} -- start that first"),
         ("es gibt noch keine Kamera -- erst HOP_CAMERA_SET", "there is no camera yet -- HOP_CAMERA_SET first"),
+        ("Spieler {} hat noch keine eigene Kamera -- erst HOP_CAMERA_SET mit player", "player {} has no camera of their own yet -- HOP_CAMERA_SET with player first"),
         ("das ist kein Lauf von HOP_REPLAY$", "this is not a run from HOP_REPLAY$"),
         ("der Lauf gehoert zum Level {}, nicht zu {}", "the run belongs to the level {}, not to {}"),
         ("den Geist {} gibt es nicht (im Level sind {})", "there is no ghost {} (the level has {})"),

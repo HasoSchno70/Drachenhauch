@@ -575,9 +575,32 @@ WEND
 * **Heroes walk through each other.** They push a crate together; whoever stands on
   the other side holds it.
 * **The camera** follows the first one alive and moves towards the others. Whoever
-  stays far behind leaves the picture; `HOP_RESPAWN(h, 1)` fetches them.
+  stays far behind leaves the picture. Then `HOP_RESPAWN(h, 1)` fetches them, or the
+  picture splits (see below).
 * **The ghost** of `HOP_REPLAY$` takes the way of the first player. How many play
   along is not in the saved game, the program decides that.
+
+`HopView` splits the picture by itself when not everyone fits into it, and joins it again as
+soon as they are close enough (`Split(FALSE)` turns that off). Whoever draws on their own
+gives every player a camera with `player` and asks `HOP_APART`:
+
+```basic
+FOR p = 0 TO 1
+    HOP_CAMERA_SET(h, 240, 270, player: p)
+NEXT
+IF HOP_APART(h) THEN
+    FOR p = 0 TO 1
+        SCISSOR(p * 240, 0, 240, 270)
+        CAMERA_SET(INT(HOP_CAMERA_X(h, p)) - p * 240, INT(HOP_CAMERA_Y(h, p)))
+        ' ... die Welt zeichnen
+        CAMERA_RESET()
+        SCISSOR_END()
+    NEXT
+END IF
+```
+
+`HOP_APART` goes by the shared camera, so that one has to be set up too. In a level with
+`scroll` it stays one picture.
 
 ## Commands
 
@@ -646,9 +669,10 @@ WEND
 | `HOP_CARRIED(hop, player = 0)` | the number of the crate the hero carries, -1 = none |
 | `HOP_SAVE$(hop)` | what has been achieved, as a text |
 | `HOP_RESTORE(hop, state)` | reads a state from `HOP_SAVE$` |
-| `HOP_CAMERA_SET(hop, width, height, ahead = 40, zone = 16)` | sets up the camera: visible section, look-ahead, quiet zone |
-| `HOP_CAMERA_X(hop)` | left edge of the picture in the world |
-| `HOP_CAMERA_Y(hop)` | upper edge of the picture in the world |
+| `HOP_CAMERA_SET(hop, width, height, ahead = 40, zone = 16, player = -1)` | sets up the camera: visible section, look-ahead, quiet zone; with `player` a player's own one |
+| `HOP_CAMERA_X(hop, player = -1)` | left edge of the picture in the world |
+| `HOP_CAMERA_Y(hop, player = -1)` | upper edge of the picture in the world |
+| `HOP_APART(hop)` | TRUE while not all players fit into one picture |
 | `HOP_TIME(hop)` | seconds since the level started; the clock stops at the goal |
 | `HOP_REPLAY$(hop)` | the run as a text; empty after `HOP_RESTORE` in the middle of a level |
 | `HOP_GHOST_ADD(hop, replay)` | lets a run come along as a ghost and returns its number |

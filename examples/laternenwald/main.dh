@@ -63,7 +63,6 @@ DIM bestzeit AS BOOLEAN = FALSE
 DIM allein AS BOOLEAN = TRUE
 ' so lange schwingen die Laternen noch, so lange ist der Lehrling ausser Sicht
 DIM schwung AS ARRAY OF FLOAT = [0.0, 0.0]
-DIM fern AS FLOAT = 0
 DIM zuletzt AS ARRAY OF INTEGER = [0, 0]
 ' spielt, geschafft, ende
 DIM stand AS STRING = "spielt"
@@ -290,20 +289,10 @@ SUB schritt(dt AS FLOAT)
     IF stand <> "spielt" AND INPUT_HIT("springen0") AND uhr - fertig > 0.7 THEN levelStarten((nummer + 1) MOD LEN(levels))
     HOP_STEP(h, dt)
     ereignisse()
-    kx = HOP_CAMERA_X(h)
-    ky = HOP_CAMERA_Y(h)
     FOR p = 0 TO HOP_PLAYERS(h) - 1
         totSeit[p] = IIF(HOP_HEALTH(h, p) = 0, totSeit[p] + dt, 0.0)
         IF totSeit[p] > 0.8 THEN HOP_RESPAWN(h, p)
     NEXT
-    ' Die Kamera bleibt bei der Waerterin: wer zurueckbleibt, wird geholt.
-    fern = fern + dt
-    IF HOP_PLAYERS(h) = 1 THEN
-        fern = 0
-    ELSEIF HOP_X(h, 1) > kx - 8 AND HOP_X(h, 1) < kx + BREITE + 8 AND HOP_Y(h, 1) > ky - 8 AND HOP_Y(h, 1) < ky + HOEHE + 24 THEN
-        fern = 0
-    END IF
-    IF fern > 1.5 THEN HOP_RESPAWN(h, 1)
     IF INPUT_HIT("zurueck") THEN HOP_RESPAWN(h)
     DIM i AS INTEGER
     FOR i = LEN(funken) - 1 TO 0 STEP -1
@@ -820,10 +809,14 @@ SUB nebel()
     NEXT
 END SUB
 
-SUB zeichnen()
+' Was ab (x, y) in der Welt liegt, in diesen Streifen des Bilds.
+SUB ausschnitt(x AS FLOAT, y AS FLOAT, links AS INTEGER, breit AS INTEGER)
+    kx = x
+    ky = y
     CAMERA_RESET()
+    SCISSOR(links, 0, breit, HOEHE)
     himmel()
-    CAMERA_SET(INT(kx), INT(ky))
+    CAMERA_SET(INT(kx) - links, INT(ky))
     kacheln()
     dinge()
     geisterbild()
@@ -837,6 +830,23 @@ SUB zeichnen()
         BOX(INT(n.x), INT(n.y), INT(n.x) + 1, INT(n.y) + 1, n.farbe)
     NEXT
     CAMERA_RESET()
+    SCISSOR_END()
+END SUB
+
+SUB zeichnen()
+    DIM p AS INTEGER
+    FOR p = 0 TO HOP_PLAYERS(h) - 1
+        HOP_CAMERA_SET(h, BREITE \ 2, HOEHE, 20, player: p)
+    NEXT
+    ' Laufen die beiden auseinander, bekommt jeder sein halbes Bild.
+    IF HOP_APART(h) THEN
+        FOR p = 0 TO 1
+            ausschnitt(HOP_CAMERA_X(h, p), HOP_CAMERA_Y(h, p), p * (BREITE \ 2), BREITE \ 2)
+        NEXT
+        BOX(BREITE \ 2 - 1, 0, BREITE \ 2, HOEHE, RGB(10, 12, 26))
+    ELSE
+        ausschnitt(HOP_CAMERA_X(h), HOP_CAMERA_Y(h), 0, BREITE)
+    END IF
     IF levels[nummer] = "nebelflucht" THEN nebel()
     anzeige()
 END SUB

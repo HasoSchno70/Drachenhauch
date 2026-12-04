@@ -56,6 +56,10 @@ pub struct Spiel {
     /// Wer schon am Ziel war, ein Bit je Spieler.
     am_ziel: u8,
     pub kamera: Option<Kamera>,
+    /// Spieler mit eigener Kamera, fuer ein geteiltes Bild.
+    pub eigene: [Option<Kamera>; MAX_SPIELER],
+    /// Passen gerade nicht alle in ein Bild?
+    pub getrennt: bool,
     /// Schritte seit dem Anfang des Levels, und wie viele es bis zum Ziel waren.
     pub zeit: u32,
     pub dauer: u32,
@@ -100,9 +104,15 @@ fn lage_von(w: &Welt, f: &Figur) -> (f64, f64) {
     (x, y)
 }
 
+/// Die eigene Kamera von Spieler `wer` kuemmert sich um keinen anderen.
+fn sicht_von<'a>(w: &Welt, alle: &[Figur], karte: &'a Karte, wer: usize) -> Sicht<'a> {
+    Sicht { mit: (0.0, 0.0), treibt: (0.0, 0.0), ..sicht_auf(w, alle, karte, wer) }
+}
+
 /// Die Kamera folgt dem ersten, der lebt; die anderen ziehen sie zu sich.
-fn sicht<'a>(w: &Welt, alle: &[Figur], karte: &'a Karte) -> Sicht<'a> {
-    let wer = vorn(alle);
+fn sicht<'a>(w: &Welt, alle: &[Figur], karte: &'a Karte) -> Sicht<'a> { sicht_auf(w, alle, karte, vorn(alle)) }
+
+fn sicht_auf<'a>(w: &Welt, alle: &[Figur], karte: &'a Karte, wer: usize) -> Sicht<'a> {
     let f = &alle[wer];
     let da = alle.iter().filter(|g| !g.tot());
     let n = da.clone().count().max(1) as f64;
@@ -121,7 +131,7 @@ impl Spiel {
         Spiel {
             k, karte: Karte::default(), laeuft: false, w: Welt::default(), f, start: (0, 0), rest: 0.0,
             warten: VecDeque::new(), jetzt: Ereignis::KEINS,
-            zaehler: BTreeMap::new(), am_ziel: 0, kamera: None, zeit: 0, dauer: 0, spur: None, geister: vec![],
+            zaehler: BTreeMap::new(), am_ziel: 0, kamera: None, eigene: Default::default(), getrennt: false, zeit: 0, dauer: 0, spur: None, geister: vec![],
             sanft: false, kraefte: vec![],
         }
     }
@@ -156,6 +166,7 @@ impl Spiel {
         self.w = w;
         self.start = karte.start;
         self.karte = karte;
+        self.getrennt = false;
         self.laeuft = true;
         self.warten.clear();
         self.rest = 0.0;
@@ -256,6 +267,7 @@ impl Spiel {
         if p == vorn(&self.f) {
             if let Some(k) = &mut self.kamera { k.hin(&sicht(&self.w, &self.f, &self.karte)); }
         }
+        if let Some(k) = &mut self.eigene[p] { k.hin(&sicht_von(&self.w, &self.f, &self.karte, p)); }
         if let Some(s) = self.spur.as_mut().filter(|_| p == 0) { s.versetzen(); }
     }
 
@@ -266,15 +278,39 @@ impl Spiel {
 
     pub fn bild(&self, p: usize) -> (f64, f64) { self.zwischen(self.f[p].alt, self.f[p].neu) }
 
-    pub fn kamera_setzen(&mut self, wie: (f64, f64, f64, f64)) {
-        let s = sicht(&self.w, &self.f, &self.karte);
-        match &mut self.kamera {
+    /// Die gemeinsame Kamera oder die eines Spielers.
+    pub fn kamera_setzen(&mut self, wie: (f64, f64, f64, f64), p: Option<usize>) {
+        let (s, k) = match p {
+            Some(p) => (sicht_von(&self.w, &self.f, &self.karte, p), &mut self.eigene[p]),
+            None => (sicht(&self.w, &self.f, &self.karte), &mut self.kamera),
+        };
+        match k {
             Some(k) => k.stellen(wie, &s),
-            None => self.kamera = Some(Kamera::neu(wie, &s)),
+            None => *k = Some(Kamera::neu(wie, &s)),
         }
     }
 
-    pub fn kamera_bild(&self) -> Option<(f64, f64)> { self.kamera.as_ref().map(|k| self.zwischen(k.alt, k.neu)) }
+    pub fn kamera_bild(&self, p: Option<usize>) -> Option<(f64, f64)> {
+        p.map_or(&self.kamera, |p| &self.eigene[p]).as_ref().map(|k| self.zwischen(k.alt, k.neu))
+    }
+
+    /// Getrennt ist, wer ganz aus dem gemeinsamen Bild ist. Zusammen kommen sie
+    /// erst, wenn alle ganz darin und nicht weiter als ein halbes auseinander sind.
+    fn trennen(&mut self) {
+        let Some(k) = self.kamera.as_ref().filter(|_| self.karte.treibt == (0.0, 0.0)) else { self.getrennt = false; return };
+        let (x, y, b, h) = (k.neu.0 as i32, k.neu.1 as i32, k.wie.0 as i32, k.wie.1 as i32);
+        let da = || self.f.iter().filter(|f| !f.tot());
+        if da().count() < 2 { self.getrennt = false; return; }
+        let hoch = |f: &Figur| f.y.max(0);
+        self.getrennt = if self.getrennt {
+            let weit = |von: i32, bis: i32, sicht: i32| bis - von > sicht / 2;
+            let (links, rechts) = da().fold((i32::MAX, 0), |a, f| (a.0.min(f.x), a.1.max(f.x)));
+            let (oben, unten) = da().fold((i32::MAX, 0), |a, f| (a.0.min(hoch(f)), a.1.max(hoch(f))));
+            weit(links, rechts, b) || weit(oben, unten, h) || da().any(|f| f.x < x || f.x + f.w > x + b || hoch(f) < y || f.fuss() > y + h)
+        } else {
+            da().any(|f| f.x + f.w <= x || f.x >= x + b || f.fuss().max(1) <= y || f.y >= y + h)
+        };
+    }
 
     /// Wo der Geist gerade ist, was er tut und wohin er schaut.
     pub fn geist(&self, i: usize) -> ((f64, f64), Option<Zustand>, i32) { self.geister[i].bei(self.zeit as f64 - 1.0 + self.rest) }
@@ -367,6 +403,10 @@ impl Spiel {
         self.lasten();
         let steht = self.am_ziel != 0 || self.f.iter().all(|f| f.tot());
         if let Some(k) = &mut self.kamera { k.schritt(&Sicht { steht, ..sicht(&self.w, &self.f, &self.karte) }); }
+        for p in 0..self.f.len() {
+            if let Some(k) = &mut self.eigene[p] { k.schritt(&sicht_von(&self.w, &self.f, &self.karte, p)); }
+        }
+        self.trennen();
         if im_lauf {
             self.dauer = self.zeit;
             let f = &self.f[0];

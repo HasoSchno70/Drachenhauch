@@ -27,6 +27,9 @@ CLASS HopView
     DIM tileset AS INTEGER
     DIM firstTile AS INTEGER
     DIM boxes AS BOOLEAN
+    DIM whole AS BOOLEAN
+    DIM camX AS INTEGER
+    DIM camY AS INTEGER
     DIM lastX AS ARRAY OF INTEGER
 
     ' `width` and `height`: how many pixels of the world fit on the screen.
@@ -120,13 +123,48 @@ CLASS HopView
         boxes = on
     END SUB
 
+    ' With several players the picture splits when they no longer fit into
+    ' one. FALSE: it always stays one.
+    SUB Split(on AS BOOLEAN)
+        whole = NOT on
+    END SUB
+
     ' The whole level as the camera of hop sees it. Afterwards (0, 0) is the
     ' corner of the screen again.
     SUB Draw()
         DIM i AS INTEGER
         IF colors["sky"] <> -1 THEN CLS(colors["sky"])
         HOP_CAMERA_SET(world, wide, high)
-        CAMERA_SET(INT(HOP_CAMERA_X(world)), INT(HOP_CAMERA_Y(world)))
+        DIM n AS INTEGER = HOP_PLAYERS(world)
+        DIM w AS INTEGER = wide \ 2
+        DIM tall AS INTEGER = high \ IIF(n > 2, 2, 1)
+        IF n > 1 AND NOT whole THEN
+            FOR i = 0 TO n - 1
+                HOP_CAMERA_SET(world, w, tall, 20, player: i)
+            NEXT
+            IF HOP_APART(world) THEN
+                FOR i = 0 TO n - 1
+                    DrawPart(INT(HOP_CAMERA_X(world, i)), INT(HOP_CAMERA_Y(world, i)), (i MOD 2) * w, (i \ 2) * tall, w, tall)
+                NEXT
+                BOX(w - 1, 0, w, high - 1, RGB(0, 0, 0))
+                IF n > 2 THEN BOX(0, tall - 1, wide - 1, tall, RGB(0, 0, 0))
+                DrawSign()
+                RETURN
+            END IF
+        END IF
+        DrawPart(INT(HOP_CAMERA_X(world)), INT(HOP_CAMERA_Y(world)), 0, 0, wide, high)
+        DrawSign()
+    END SUB
+
+    ' ------------------------------------------------------------ inside
+
+    ' What is at (x, y) in the world, into this part of the screen.
+    SUB DrawPart(x AS INTEGER, y AS INTEGER, left AS INTEGER, top AS INTEGER, w AS INTEGER, tall AS INTEGER)
+        DIM i AS INTEGER
+        camX = x
+        camY = y
+        SCISSOR(left, top, w, tall)
+        CAMERA_SET(x - left, y - top)
         DrawTiles(FALSE)
         FOR EACH i IN HOP_THINGS(world)
             DrawThing(i)
@@ -136,10 +174,8 @@ CLASS HopView
         NEXT
         DrawTiles(TRUE)
         CAMERA_RESET()
-        DrawSign()
+        SCISSOR_END()
     END SUB
-
-    ' ------------------------------------------------------------ inside
 
     FUNCTION ColorOf(name AS STRING, other AS STRING) AS INTEGER
         IF MAP_HAS(colors, LOWER$(name)) THEN RETURN colors[LOWER$(name)]
@@ -149,8 +185,8 @@ CLASS HopView
     ' Water lies over the things, everything else below them.
     SUB DrawTiles(water AS BOOLEAN)
         DIM k AS INTEGER = HOP_TILE_SIZE(world)
-        DIM c0 AS INTEGER = INT(HOP_CAMERA_X(world)) \ k
-        DIM r0 AS INTEGER = INT(HOP_CAMERA_Y(world)) \ k
+        DIM c0 AS INTEGER = camX \ k
+        DIM r0 AS INTEGER = camY \ k
         DIM n AS INTEGER = wide \ k + 2
         DIM t AS ARRAY OF INTEGER = HOP_TILES(world, c0, r0, n, high \ k + 2)
         DIM i AS INTEGER
@@ -360,16 +396,20 @@ CLASS HopView
         IF boxes THEN DrawFrame(x - w \ 2, y - tall, x - w \ 2 + w - 1, y - 1, RGB(255, 255, 0))
     END SUB
 
-    ' A mark with a value `text` is a sign: it speaks when the hero is there.
+    ' A mark with a value `text` is a sign: it speaks when a hero is there.
     SUB DrawSign()
         DIM i AS INTEGER
+        DIM p AS INTEGER
         FOR EACH i IN HOP_THINGS(world)
             IF HOP_THING_TYPE$(world, i) <> "mark" THEN CONTINUE
-            IF ABS(HOP_THING_X(world, i) - HOP_X(world)) > 20 OR ABS(HOP_THING_Y(world, i) - HOP_Y(world)) > 30 THEN CONTINUE
             DIM t AS STRING = STR$(HOP_THING_GET(world, i, "text", ""))
             IF t = "" THEN CONTINUE
-            DrawText(t)
-            RETURN
+            FOR p = 0 TO HOP_PLAYERS(world) - 1
+                IF ABS(HOP_THING_X(world, i) - HOP_X(world, p)) <= 20 AND ABS(HOP_THING_Y(world, i) - HOP_Y(world, p)) <= 30 THEN
+                    DrawText(t)
+                    RETURN
+                END IF
+            NEXT
         NEXT
     END SUB
 

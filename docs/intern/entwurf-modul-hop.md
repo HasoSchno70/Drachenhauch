@@ -452,3 +452,10 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
 * **Er hält sich an allem Festen,** auch an fahrenden Plattformen, und fährt dann mit wie eine
   Figur, die an der Kante hängt. Eine Kachel hält fester als eine Plattform.
 * **Wo es um die Ecke keinen Halt gibt, kehrt er um** (am Ende eines Stegs, am Rand des Levels).
+
+**Stufe 17** (2026-12-04): Das Bild teilt sich.
+
+* **Geteilt wird nur, wenn es sein muss.** Nebeneinander spielt es sich in einem Bild besser.
+* **Auseinander geht es später als wieder zusammen:** Getrennt ist, wer ganz aus dem Bild ist,
+  zusammen kommen alle erst, wenn sie ganz darin und nah beieinander sind. Sonst flackerte es.
+* **In einem Level mit `scroll` bleibt es ein Bild,** denn dessen Rand ist Teil des Spiels.
