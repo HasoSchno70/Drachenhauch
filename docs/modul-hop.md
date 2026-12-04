@@ -101,6 +101,7 @@ Millisekunden.
 | `door name` | eine Tür | `size b h`, `key zähler [menge]`, `open` |
 | `block name` | ein Block, der brechen kann | `size b h`, `head`, `hit`, `step ms`, `bridge`, `drops name`, `back ms` |
 | `crate name` | eine Kiste zum Schieben | `size b h` |
+| `rope name` | ein Seil zum Schwingen | `length px` |
 | `level name "Titel"` | ein Level | `zeichen = name`, `room`, `map` |
 
 Eine Plattform fährt um `move` hin und in derselben Zeit zurück und wartet an
@@ -128,7 +129,7 @@ Alles hat eine Vorgabe; eine Figur ganz ohne Zeilen läuft und springt sofort.
 | `ledge` | 0 | hält sich an Kanten fest und braucht so viele ms, sich hochzuziehen |
 | `dash`, `dash_time` | 0, 140 | Sprint in eine Richtung, einmal je Bodenkontakt |
 | `duck` | 0 | Höhe, wenn sie sich duckt |
-| `climb`, `swim` | 80, 100 | klettern, schwimmen |
+| `climb`, `swim` | 80, 100 | klettern (0 = weder an Leitern noch an Seilen), schwimmen |
 | `push` | 50 | schiebt Kisten so schnell, höchstens 120 (0 = kann sie nicht) |
 | `belt` | 60 | Tempo der Laufbänder |
 | `health`, `safe` | 1, 1000 | Leben und sichere Zeit nach einem Treffer |
@@ -187,7 +188,7 @@ DIM boss AS INTEGER = HOP_THINGS(h, "boss")[0]
 HOP_THING_SET_INPUT(h, boss, SGN(HOP_X(h) - HOP_THING_X(h, boss)), 0, NOT HOP_ON_GROUND(h))
 ```
 
-### Türen, Schalter, Blöcke, Kisten
+### Türen, Schalter, Blöcke, Kisten, Seile
 
 Eine Marke öffnet eine Tür beim Betreten (`opens`), schaltet sie jedes Mal um
 (`toggles`) oder hält sie offen, solange jemand daraufsteht (`holds`, auch ein
@@ -222,6 +223,16 @@ crate stein
 mark platte
   size 16 4
   holds tor
+```
+
+Ein Seil (`rope`) hängt von der Oberkante seiner Kachel herab. Wer es in der
+Luft berührt, hält sich fest und nimmt den Schwung mit. Links und rechts holen
+Schwung, Hoch und Runter klettern, Springen lässt im Flug los, Runter und
+Springen lässt fallen. An jedem Seil ist Platz für einen. `HOP_THING_X` und
+`HOP_THING_Y` nennen sein Ende, der Haken steht in `top_x` und `top_y`:
+
+```basic
+LINE(HOP_THING_GET(h, i, "top_x"), HOP_THING_GET(h, i, "top_y"), HOP_THING_X(h, i), HOP_THING_Y(h, i), RGB(104, 158, 100))
 ```
 
 ### Die Karte
@@ -267,7 +278,7 @@ Was geschah, holt `HOP_NEXT$` ab, eines nach dem anderen, bis `""` kommt:
 
 | Ereignis | Wann |
 |---|---|
-| `jump`, `land`, `dash`, `grab`, `splash` | gesprungen, gelandet, Sprint, an einer Kante, ins Wasser |
+| `jump`, `land`, `dash`, `grab`, `splash` | gesprungen, gelandet, Sprint, an einer Kante oder einem Seil, ins Wasser |
 | `item` | etwas eingesammelt (`gives` hat schon gezählt) |
 | `enter`, `checkpoint` | eine Marke betreten; beim ersten Mal auch gespeichert |
 | `spring`, `switch`, `door`, `locked` | Feder, Schalter, eine Tür ging auf oder zu, der Schlüssel fehlt |
@@ -423,7 +434,7 @@ WEND
 | `HOP_Y(hop, player = 0)` | Höhe der Füße zum Zeichnen |
 | `HOP_VX(hop, player = 0)` | Geschwindigkeit nach rechts |
 | `HOP_VY(hop, player = 0)` | Geschwindigkeit nach unten |
-| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `jump`, `fall`, `duck`, `slide`, `hang`, `push`, `climb`, `swim`, `dash`, `hurt` oder `dead` |
+| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `jump`, `fall`, `duck`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` oder `dead` |
 | `HOP_FACING(hop, player = 0)` | 1 = schaut nach rechts, -1 = nach links |
 | `HOP_ON_GROUND(hop, player = 0)` | steht sie? |
 | `HOP_PUSH(hop, vx, vy, player = 0)` | stößt sie; die Steuerung setzt kurz aus |
@@ -432,7 +443,7 @@ WEND
 | `HOP_GET(hop, name, player = 0)` | ein Wert der Figur, dazu `width` und `height`, wie groß sie gerade ist |
 | `HOP_HURT(hop, amount = 1, player = 0)` | verletzt sie; `FALSE`, solange sie nach einem Treffer sicher ist |
 | `HOP_HEALTH(hop, player = 0)` | ihr Leben, 0 = tot |
-| `HOP_RESPAWN(hop, player = -1)` | stellt alle mit vollem Leben an den Start oder den letzten Speicherpunkt, lebende Gegner und alle Kisten auf ihren Platz; mit `player` kommt nur dieser wieder, neben einem, der noch lebt |
+| `HOP_RESPAWN(hop, player = -1)` | stellt alle mit vollem Leben an den Start oder den letzten Speicherpunkt, lebende Gegner, alle Kisten und Seile auf ihren Platz; mit `player` kommt nur dieser wieder, neben einem, der noch lebt |
 | `HOP_SET_PLAYERS(hop, count)` | so viele spielen mit, 1 bis 4 |
 | `HOP_PLAYERS(hop)` | wie viele mitspielen |
 | `HOP_COUNT(hop, name)` | wie viel gesammelt ist |
@@ -447,7 +458,7 @@ WEND
 | `HOP_THING_X(hop, thing)` | Mitte des Dings |
 | `HOP_THING_Y(hop, thing)` | seine Unterkante |
 | `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (betreten, gedrückt, bröckelt), `open` oder `closed` (Tür), `gone` (weg); ein Gegner wie `HOP_STATE$`, dazu `fly` |
-| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `health` und `speed` … eines Gegners |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `top_x` und `top_y` eines Seils, `health` und `speed` … eines Gegners |
 | `HOP_THING_SET(hop, thing, name, value)` | ändert einen eigenen Wert, `open` einer Tür oder `health`, `speed` … eines Gegners |
 | `HOP_THING_FACING(hop, thing)` | Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links |
 | `HOP_THING_ADD(hop, name, x, y, player = 0)` | stellt ein Ding ins Level (Mitte der Unterkante) und liefert seine Nummer, -1 = kein Platz |

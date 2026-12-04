@@ -351,3 +351,15 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   und die Kamera kann nicht an zwei Orten sein.
 * **Die Kamera bleibt beim ersten,** statt genau in die Mitte zu gehen. Die Mitte
   zwischen zwei Räumen läge in keinem.
+
+**Stufe 6** (2026-12-04): Seile zum Schwingen.
+
+* **Gerechnet wird mit dem Ende, nicht mit dem Winkel.** Ein Schritt Schwerkraft,
+  dann zurück auf die Länge: Das braucht nur eine Wurzel, und die ist überall
+  dieselbe. Ein Sinus wäre es nicht.
+* **Das Seil führt, die Figur folgt** Pixel für Pixel wie sonst auch, und steckt
+  darum nie in einer Wand. Kommt sie nicht mit, richtet sich das Seil nach ihr.
+* **Über die Waagerechte kommt keiner.** Wer lange genug im Takt schwingt, führe
+  sonst Karussell.
+* **Mit diesem Zustand sind 16 vergeben,** mehr fasst ein Zeichen in einem
+  gespeicherten Lauf nicht (`src/spur.rs`).
