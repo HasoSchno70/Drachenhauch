@@ -51,6 +51,7 @@ GUI_BUTTON_VARIANT(btDazu, "primaer")
 
 DIM gezeigt AS STRING = "-"             ' was das Feld gerade zeigt
 DIM gezeigtNr AS INTEGER = -1
+DIM gezeigtName AS STRING = ""
 
 FUNCTION leuteNamen() AS ARRAY OF STRING
     DIM n AS ARRAY OF STRING
@@ -74,6 +75,7 @@ SUB leuteZeigen()
     GUI_LISTBOX_SET_SELECTED(lbLeute, nr)
     GUI_SET_TEXT(ipName, SCORE_PART_NAME$(stueck, nr))
     GUI_SET_TEXT(ipKurz, SCORE_PART_ABBR$(stueck, nr))
+    gezeigtName = imFeld()
     GUI_DROPDOWN_SET_SELECTED(ddKlang, ARRAY_INDEXOF(klangNr, SCORE_PART_PROGRAM(stueck, nr)))
     GUI_SET_ENABLED(btHoch, nr > 0)
     GUI_SET_ENABLED(btTief, nr < LEN(namen) - 1)
@@ -127,13 +129,18 @@ FUNCTION freierName(n AS STRING) AS STRING
     RETURN n + " " + STR$(k)
 END FUNCTION
 
-' Ein Name gilt, wenn man das Feld verlaesst oder Eingabe drueckt.
+FUNCTION imFeld() AS STRING
+    RETURN TRIM$(GUI_GET_TEXT$(ipName)) + "|" + TRIM$(GUI_GET_TEXT$(ipKurz))
+END FUNCTION
+
+' Ein Name gilt, wenn man das Feld verlaesst oder Eingabe drueckt. Verglichen
+' wird mit dem, was das Feld gezeigt hat: steht im Stueck inzwischen etwas
+' anderes (Strg+Z), hat niemand getippt.
 SUB namenUebernehmen()
-    IF gezeigtNr < 0 OR gezeigtNr >= SCORE_PART_COUNT(stueck) THEN RETURN
+    IF gezeigtNr < 0 OR gezeigtNr >= SCORE_PART_COUNT(stueck) OR imFeld() = gezeigtName THEN RETURN
     DIM n AS STRING = TRIM$(GUI_GET_TEXT$(ipName))
     DIM k AS STRING = TRIM$(GUI_GET_TEXT$(ipKurz))
     DIM alt AS STRING = SCORE_PART_NAME$(stueck, gezeigtNr)
-    IF n = alt AND k = SCORE_PART_ABBR$(stueck, gezeigtNr) THEN RETURN
     vorher()
     TRY
         SCORE_PART_SET_NAME(stueck, gezeigtNr, n, k)
@@ -142,8 +149,8 @@ SUB namenUebernehmen()
         IF ARRAY_INDEXOF(allein, alt) >= 0 THEN allein[ARRAY_INDEXOF(allein, alt)] = n
     CATCH e
         misslungen(e)
-        gezeigt = "-"
     END TRY
+    gezeigt = "-"
     satz()
 END SUB
 
