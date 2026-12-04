@@ -28,6 +28,9 @@ Figur, Gegner und Level stehen in `wald.hop`. Ein Level ist ein Bild aus
 Zeichen: `#` Erde, `/` und `\` Schrägen, `=` Bretter, `o` ein Licht. Zum
 Ausprobieren reicht es, dort Zahlen oder Zeichen zu ändern.
 
+Der schnellste Lauf durch ein Level läuft beim nächsten Mal als Geist mit. Er
+steht in `laternenwald.save`; löschen fängt von vorn an.
+
 `main.dh` liest die Tasten, zeichnet und entscheidet, was ein Ereignis
 bedeutet: Die Feder gibt der Figur mit `HOP_SET` einen zweiten Sprung in der
 Luft, ein besiegter Gegner zerstäubt in Funken.

@@ -46,6 +46,8 @@ PRINT HOP_X(h); " "; HOP_STATE$(h)
 | `HOP_THING_ADD`, `HOP_THING_SET`, `HOP_THING_SET_INPUT` … | add, change and steer them / hinzufügen, ändern, lenken |
 | `HOP_ATTACK`, `HOP_THING_HURT`, `HOP_THING_PUSH` | fighting / kämpfen |
 | `HOP_SAVE$`, `HOP_RESTORE` | saved games / Spielstand |
+| `HOP_CAMERA_SET`, `HOP_CAMERA_X`, `HOP_CAMERA_Y` | a calm camera / eine ruhige Kamera |
+| `HOP_TIME`, `HOP_REPLAY$`, `HOP_GHOST_ADD` … | time and a ghost to race / Zeit und ein Geist als Gegner |
 
 Manual / Handbuch: [docs/modul-hop.md](../../../docs/modul-hop.md),
 [docs/en/modul-hop.md](../../../docs/en/modul-hop.md). Example /
@@ -55,5 +57,6 @@ Built by `.github/workflows/release.yml` (job `modul_hop`) for Windows,
 Linux x86_64/aarch64 and macOS. Source: `src/lib.rs` (the commands),
 `src/welt.rs` (tiles and platforms), `src/figur.rs` (the hero),
 `src/leben.rs` (enemies, shots, doors, blocks), `src/spiel.rs` (steps and
-events), `src/stand.rs` (saved games), `src/sprache.rs` and `src/tiled.rs`
+events), `src/stand.rs` (saved games), `src/kamera.rs`, `src/spur.rs` (ghosts),
+`src/sprache.rs` and `src/tiled.rs`
 (reading levels) -- `cargo test`. Only other crate: `serde_json`, for Tiled.

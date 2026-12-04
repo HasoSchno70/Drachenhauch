@@ -38,6 +38,7 @@ highscores.txt
 # Spielstaende und Belege der Beispiele (32_coinquest, 196_rechnungen)
 examples/coinquest.db
 examples/rechnungen.db
+examples/laternenwald/laternenwald.save
 # Eingabe-Aufnahme der AUTOMATION-Demo (153_automation.dh, F9 schreibt sie)
 examples/aufnahme.txt
 

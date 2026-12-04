@@ -1,0 +1,120 @@
+//! Die Kamera: sie folgt der Figur erst, wenn die eine Ruhezone verlaesst,
+//! schaut in Laufrichtung voraus, huepft nicht jeden Sprung mit und bleibt im
+//! Raum.
+
+use crate::welt::DT;
+
+/// Ein Rechteck der Welt: x, y, Breite, Hoehe.
+pub type Raum = (i32, i32, i32, i32);
+
+/// So schnell gleicht sie sich an (Anteil je Sekunde): voraus, Hoehe, Raumwechsel.
+const VORAUS: f64 = 3.0;
+const HOCH: f64 = 5.0;
+const WECHSEL: f64 = 6.0;
+/// Die Fuesse stehen so weit unten im Bild.
+const FUSS: f64 = 0.62;
+/// So weit (Anteil der Hoehe) darf die Figur steigen und fallen, ehe die
+/// Kamera mitgeht.
+const STEIGEN: f64 = 0.35;
+const FALLEN: f64 = 0.12;
+
+#[derive(Clone, Debug)]
+pub struct Kamera {
+    /// Breite und Hoehe des Ausschnitts, Vorausschau, Ruhezone.
+    pub wie: (f64, f64, f64, f64),
+    /// Der Punkt, dem sie folgt.
+    x: f64,
+    y: f64,
+    /// Wohin die Figur zuletzt lief, und wie weit die Kamera schon vorausschaut.
+    richtung: f64,
+    schau: f64,
+    raum: Option<usize>,
+    /// Was beim Wechsel des Raums noch aufzuholen ist.
+    nach: (f64, f64),
+    pub alt: (f64, f64),
+    pub neu: (f64, f64),
+}
+
+/// Was die Kamera von der Figur wissen muss.
+pub struct Sicht<'a> {
+    pub fuss: (f64, f64),
+    /// Ihre Mitte, fuer den Raum.
+    pub mitte: (i32, i32),
+    pub blick: i32,
+    /// Steht, klettert oder schwimmt sie? Dann zieht die Hoehe nach.
+    pub ruhig: bool,
+    pub level: Raum,
+    pub raeume: &'a [Raum],
+}
+
+fn in_grenzen(v: f64, von: i32, gross: i32, sicht: f64) -> f64 {
+    let (von, frei) = (von as f64, gross as f64 - sicht);
+    // Ein Raum, der kleiner ist als das Bild, steht in der Mitte.
+    if frei <= 0.0 { von + frei / 2.0 } else { v.clamp(von, von + frei) }
+}
+
+impl Kamera {
+    pub fn neu(wie: (f64, f64, f64, f64), s: &Sicht) -> Kamera {
+        let mut k = Kamera {
+            wie, x: 0.0, y: 0.0, richtung: 0.0, schau: 0.0, raum: None, nach: (0.0, 0.0), alt: (0.0, 0.0), neu: (0.0, 0.0),
+        };
+        k.hin(s);
+        k
+    }
+
+    /// Ohne Schwenk dorthin, wo die Figur ist.
+    pub fn hin(&mut self, s: &Sicht) {
+        (self.x, self.y) = s.fuss;
+        self.richtung = s.blick as f64;
+        self.schau = self.richtung * self.wie.2;
+        self.raum = self.raum_von(s);
+        self.nach = (0.0, 0.0);
+        self.neu = self.ecke(s);
+        self.alt = self.neu;
+    }
+
+    /// Der Raum der Figur; wo sich zwei ueberdecken, bleibt es der bisherige.
+    fn raum_von(&self, s: &Sicht) -> Option<usize> {
+        let drin = |i: &usize| s.raeume.get(*i).is_some_and(|r| {
+            (r.0..r.0 + r.2).contains(&s.mitte.0) && (r.1..r.1 + r.3).contains(&s.mitte.1)
+        });
+        self.raum.filter(drin).or_else(|| (0..s.raeume.len()).find(drin))
+    }
+
+    fn ecke(&self, s: &Sicht) -> (f64, f64) {
+        let (b, h, ..) = self.wie;
+        let r = self.raum.map_or(s.level, |i| s.raeume[i]);
+        (in_grenzen(self.x + self.schau - b / 2.0, r.0, r.2, b), in_grenzen(self.y - h * FUSS, r.1, r.3, h))
+    }
+
+    /// Ein anderer Ausschnitt (Zoomen) gilt sofort, ohne neuen Schwenk.
+    pub fn stellen(&mut self, wie: (f64, f64, f64, f64), s: &Sicht) {
+        self.wie = wie;
+        let e = self.ecke(s);
+        let (dx, dy) = (e.0 + self.nach.0 - self.neu.0, e.1 + self.nach.1 - self.neu.1);
+        self.alt = (self.alt.0 + dx, self.alt.1 + dy);
+        self.neu = (self.neu.0 + dx, self.neu.1 + dy);
+    }
+
+    pub fn schritt(&mut self, s: &Sicht) {
+        self.alt = self.neu;
+        let (_, h, voraus, ruhe) = self.wie;
+        let (x, y) = s.fuss;
+        if (x - self.x).abs() > ruhe {
+            self.richtung = (x - self.x).signum();
+            self.x = x - self.richtung * ruhe;
+        }
+        self.schau += (self.richtung * voraus - self.schau) * VORAUS * DT;
+        if s.ruhig { self.y += (y - self.y) * HOCH * DT; }
+        self.y = self.y.clamp(y - h * FALLEN, y + h * STEIGEN);
+        let raum = self.raum_von(s);
+        if raum != self.raum {
+            self.raum = raum;
+            let e = self.ecke(s);
+            self.nach = (self.alt.0 - e.0, self.alt.1 - e.1);
+        }
+        self.nach = (self.nach.0 * (1.0 - WECHSEL * DT), self.nach.1 * (1.0 - WECHSEL * DT));
+        let e = self.ecke(s);
+        self.neu = (e.0 + self.nach.0, e.1 + self.nach.1);
+    }
+}

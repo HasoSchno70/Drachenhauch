@@ -53,7 +53,7 @@ impl Spiel {
             .filter(|n| self.f.k.lesen(n) != self.k.werte.lesen(n))
             .map(|n| (n.to_string(), json!(self.f.k.lesen(n))))
             .collect();
-        json!({"hop": 1, "level": self.karte.name, "start": [self.start.0, self.start.1], "counts": self.zaehler,
+        json!({"hop": 1, "level": self.karte.name, "start": [self.start.0, self.start.1], "counts": self.zaehler, "time": self.dauer,
                "set": werte, "things": dinge, "tiles": kacheln}).to_string()
     }
 
@@ -97,6 +97,9 @@ impl Spiel {
             d.werte = m["values"].as_object().into_iter().flatten().filter_map(|(n, x)| Some((n.clone(), aus_json(x)?))).collect();
         }
         self.start = start;
+        self.dauer = v["time"].as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(0);
+        self.zeit = self.dauer;
+        if self.zeit > 0 { self.spur = None; }
         self.wieder()
     }
 }

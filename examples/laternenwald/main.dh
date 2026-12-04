@@ -2,7 +2,9 @@
 ' (rust/module/hop). Eine Laternenwaerterin zuendet im Nachtwald die
 ' Laternen an, sammelt Lichter und weicht aus, was im Dunkeln lebt. Figur,
 ' Gegner und die drei Level stehen in wald.hop; das Modul bewegt alles und
-' meldet, was geschieht. Dieses Programm liest die Tasten und zeichnet.
+' meldet, was geschieht. Dieses Programm liest die Tasten und zeichnet. Der
+' schnellste Lauf durch ein Level bleibt in laternenwald.save und laeuft beim
+' naechsten Mal als Geist mit.
 '
 '   Pfeile / A D       laufen (hoch und runter: Leiter, Wasser, Bretter)
 '   Leertaste / W      springen, gehalten hoeher
@@ -16,6 +18,7 @@ IMPORT "hop"
 IMPORT "audio"
 IMPORT "input"
 IMPORT "camera"
+IMPORT "save"
 
 CONST BREITE AS INTEGER = 480
 CONST HOEHE AS INTEGER = 270
@@ -46,8 +49,11 @@ DIM uhr AS FLOAT = 0
 DIM kx AS FLOAT = 0
 DIM ky AS FLOAT = 0
 DIM totSeit AS FLOAT = 0
-DIM dauer AS FLOAT = 0
 DIM fertig AS FLOAT = 0
+' der beste Lauf je Level, sein Geist (-1 = keiner), und ob dieser besser war
+DIM laeufe AS SAVE_HANDLE = SAVE_LOAD_OR_NEW("laternenwald.save")
+DIM geist AS INTEGER = -1
+DIM bestzeit AS BOOLEAN = FALSE
 ' so lange schwingt die Laterne noch
 DIM schwung AS FLOAT = 0
 ' spielt, geschafft, ende
@@ -112,9 +118,9 @@ SUB levelStarten(i AS INTEGER)
     HOP_SET_COUNT(h, "licht", 0)
     HOP_SET_COUNT(h, "schluessel", 0)
     IF i = 0 THEN HOP_SET(h, "air_jumps", 0)
-    kx = HOP_X(h) - BREITE / 2
-    ky = HOP_Y(h) - HOEHE * 0.6
-    dauer = 0
+    HOP_CAMERA_SET(h, BREITE, HOEHE)
+    geist = -1
+    IF SAVE_HAS(laeufe, levels[i]) THEN geist = HOP_GHOST_ADD(h, SAVE_GET_STRING(laeufe, levels[i]))
     totSeit = 0
     stand = "spielt"
 END SUB
@@ -151,6 +157,12 @@ SUB ereignisse()
             CAMERA_SHAKE(3, 200)
         CASE "goal"
             fertig = uhr
+            bestzeit = TRUE
+            IF geist >= 0 THEN bestzeit = HOP_TIME(h) < HOP_GHOST_TIME(h, geist)
+            IF bestzeit THEN
+                SAVE_SET_STRING(laeufe, levels[nummer], HOP_REPLAY$(h))
+                SAVE_WRITE(laeufe, "laternenwald.save")
+            END IF
             stand = IIF(nummer = LEN(levels) - 1, "ende", "geschafft")
         END SELECT
         e = HOP_NEXT$(h)
@@ -164,7 +176,6 @@ SUB schritt(dt AS FLOAT)
         ' nicht schon mit dem Sprung ins Ziel
         IF INPUT_HIT("springen") AND uhr - fertig > 0.7 THEN levelStarten((nummer + 1) MOD LEN(levels))
     ELSE
-        dauer = dauer + dt
         DIM x AS FLOAT = INPUT_AXIS("links", "rechts")
         DIM y AS FLOAT = INPUT_AXIS("hoch", "runter")
         IF INPUT_JOY_COUNT() > 0 AND x = 0 AND y = 0 THEN
@@ -187,12 +198,8 @@ SUB schritt(dt AS FLOAT)
         totSeit = 0
     END IF
     IF INPUT_HIT("zurueck") THEN HOP_RESPAWN(h)
-    ' Die Kamera schaut ein Stueck voraus und bleibt im Level.
-    DIM weich AS FLOAT = MIN(1, dt * 5)
-    kx = kx + (HOP_X(h) + HOP_FACING(h) * 40 - BREITE / 2 - kx) * weich
-    ky = ky + (HOP_Y(h) - HOEHE * 0.62 - ky) * weich
-    kx = MAX(0, MIN(HOP_LEVEL_WIDTH(h) - BREITE, kx))
-    ky = MAX(0, MIN(HOP_LEVEL_HEIGHT(h) - HOEHE, ky))
+    kx = HOP_CAMERA_X(h)
+    ky = HOP_CAMERA_Y(h)
     DIM i AS INTEGER
     FOR i = LEN(funken) - 1 TO 0 STEP -1
         DIM n AS Funke = funken[i]
@@ -460,6 +467,24 @@ SUB dinge()
     NEXT
 END SUB
 
+' Der beste Lauf bisher: dieselbe Gestalt, blass wie Mondlicht.
+SUB geisterbild()
+    IF geist < 0 THEN EXIT SUB
+    DIM z AS STRING = HOP_GHOST_STATE$(h, geist)
+    IF z = "gone" OR z = "dead" THEN EXIT SUB
+    DIM x AS INTEGER = INT(HOP_GHOST_X(h, geist))
+    DIM y AS INTEGER = INT(HOP_GHOST_Y(h, geist))
+    DIM b AS INTEGER = HOP_GHOST_FACING(h, geist)
+    DIM blass AS INTEGER = RGBA(176, 206, 255, 110)
+    DIM bein AS INTEGER = IIF(z = "run", INT(SIN(uhr * 18) * 4), 1)
+    LINEW(x - 1, y - 5, x - 1 + bein, y - 1, 2, blass)
+    LINEW(x + 1, y - 5, x + 1 - bein, y - 1, 2, blass)
+    TRIANGLE(x - 6, y - 4, x, y - 16, x + 6, y - 4, blass)
+    CIRCLE(x, y - 15, 2, blass)
+    TRIANGLE(x - 5, y - 17, x - b * 3, y - 25, x + 5, y - 17, blass)
+    CIRCLE_GRADIENT(x + b * 9, y - 8, 16, RGBA(176, 206, 255, 70), RGBA(176, 206, 255, 1))
+END SUB
+
 SUB figur()
     DIM x AS INTEGER = INT(HOP_X(h))
     DIM y AS INTEGER = INT(HOP_Y(h))
@@ -506,7 +531,7 @@ SUB anzeige()
         CIRCLE(44 + i * 10, 13, 3, IIF(i <= HOP_HEALTH(h), RGB(226, 96, 104), RGB(70, 66, 90)))
     NEXT
     IF HOP_COUNT(h, "schluessel") > 0 THEN TEXT(BREITE - 80, 7, "Schluessel", warm)
-    IF dauer < 3 THEN zentriert(60, HOP_LEVEL_TITLE$(h))
+    IF HOP_TIME(h) < 3 THEN zentriert(60, HOP_LEVEL_TITLE$(h))
     ' Wer vor einem Schild steht, liest es.
     DIM d AS INTEGER
     FOR EACH d IN HOP_THINGS(h)
@@ -519,7 +544,7 @@ SUB anzeige()
     IF stand <> "spielt" THEN
         BOX(0, 100, BREITE, 170, RGBA(14, 16, 34, 220))
         zentriert(112, IIF(stand = "ende", "Der Wald leuchtet wieder!", "Geschafft!"))
-        zentriert(130, STR$(HOP_COUNT(h, "licht")) + " Lichter in " + STR$(INT(dauer)) + " Sekunden")
+        zentriert(130, STR$(HOP_COUNT(h, "licht")) + " Lichter in " + ZAHL$(HOP_TIME(h), 2) + " Sekunden" + IIF(bestzeit, " -- Bestzeit!", ""))
         zentriert(148, IIF(stand = "ende", "Leertaste: noch einmal von vorn", "Leertaste: weiter"))
     END IF
 END SUB
@@ -530,6 +555,7 @@ SUB zeichnen()
     CAMERA_SET(INT(kx), INT(ky))
     kacheln()
     dinge()
+    geisterbild()
     figur()
     wasser()
     DIM n AS Funke

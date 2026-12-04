@@ -162,7 +162,7 @@ Working notes, not user documentation — they explain why something is the way 
 - **[Design: the nav module](../intern/entwurf-modul-nav.md)** (German) — navigation in open worlds: a navmesh from obstacles (grown by the radius, constrained Delaunay triangulation), the strictly shortest path (Polyanya), sight against the real outlines, agents with ORCA that move themselves or only steer; built as `rust/module/nav`
 - **[Design: the glow module](../intern/entwurf-modul-glow.md)** (German) — light and shadow in 2D: a shadow table per point of a lamp, soft shadows, walls that are lit a little way in, one formula for image and question; built as `rust/module/glow`
 - **[Design: the items module](../intern/entwurf-modul-items.md)** (German) — items from a text file: bags are names, commands say how many pieces it became, weight and loot in whole numbers; built as `rust/module/items`
-- **[Design: the hop module](../intern/entwurf-modul-hop.md)** (German) — platform games: movement in whole pixels (slopes, one-way floors, moving platforms), fixed steps, hero and levels from a text file; stage 1 built as `rust/module/hop`
+- **[Design: the hop module](../intern/entwurf-modul-hop.md)** (German) — platform games: movement in whole pixels (slopes, one-way floors, moving platforms), fixed steps, hero and levels from a text file; built as `rust/module/hop`
 - **[Design: the grid module](../intern/entwurf-modul-spielfeld.md)** (German) — game boards as a module of its own: one handle for every kind of grid, axial coordinates, lists of cells as pairs, rules for paths and sight; built as `rust/module/spielfeld`
 - **[Design: modules of your own](../intern/entwurf-module.md)** (German) — modules in Rust without a build of your own: C interface, handles in the runtime, loading at IMPORT; built as `drachenhauch_modul`
 - **[Design: packages](../intern/entwurf-pakete.md)** (German) — fetch and share libraries without a server of our own: sources, storage in the project, lock file with checksum; built as `dhrt paket`
@@ -171,6 +171,7 @@ Working notes, not user documentation — they explain why something is the way 
 - **[Design: input methods (IME)](../intern/entwurf-eingabemethoden.md)** (German) — measured: storage is Unicode, display is Latin-1 (the euro sign is a question mark); ways: character set, composition window, preedit, SDL; recommendation: first see, then type
 - **[Design: accessibility](../intern/entwurf-barrierefreiheit.md)** (German) — the UIA tree of a dhrt window is empty, measured; AccessKit, speech output and craftsmanship as the ways; recommendation: craftsmanship right away, then AccessKit with Windows first
 - **[Design: printing](../intern/entwurf-drucken.md)** (German) — no raylib for paper: building blocks checked, four ways; recommendation: draw the page ourselves (GDI/CUPS as targets of the pdf module), plus a command that opens a file
+- **[Release 2026.59](../releases/release-2026.59.en.md)** — what is new in this version
 - **[Release 2026.58](../releases/release-2026.58.en.md)** — what is new in this version
 - **[Release 2026.57](../releases/release-2026.57.en.md)** — what is new in this version
 - **[Release 2026.56](../releases/release-2026.56.en.md)** — what is new in this version

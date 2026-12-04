@@ -2,8 +2,10 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use crate::figur::Figur;
+use crate::figur::{Figur, Zustand};
+use crate::kamera::{Kamera, Sicht};
 use crate::sprache::{Karte, Katalog, Schalt};
+use crate::spur::Spur;
 use crate::welt::{Art, Ding, Kachel, Sorte, Welt, JE_SEKUNDE};
 
 /// So viele Ereignisse warten hoechstens; das aelteste faellt dann weg.
@@ -37,6 +39,13 @@ pub struct Spiel {
     /// Was `gives` zaehlt; Schluessel klein.
     pub zaehler: BTreeMap<String, i64>,
     am_ziel: bool,
+    pub kamera: Option<Kamera>,
+    /// Schritte seit dem Anfang des Levels, und wie viele es bis zum Ziel waren.
+    pub zeit: u32,
+    pub dauer: u32,
+    /// `None` nach dem Laden eines Stands: der Anfang fehlt.
+    pub spur: Option<Spur>,
+    pub geister: Vec<Spur>,
 }
 
 /// Ein Ding, wie es im Level anfaengt (Ecke und Groesse).
@@ -70,13 +79,20 @@ fn lage_von(w: &Welt, f: &Figur) -> (f64, f64) {
     (x, y)
 }
 
+fn sicht<'a>(w: &Welt, f: &Figur, karte: &'a Karte, fuss: (f64, f64)) -> Sicht<'a> {
+    Sicht {
+        fuss, mitte: (f.mitte(), f.y + f.h / 2), blick: f.blick, level: (0, 0, w.breite * w.t, w.hoehe * w.t), raeume: &karte.raeume,
+        ruhig: f.boden || matches!(f.zustand, Zustand::Klettert | Zustand::Schwimmt),
+    }
+}
+
 impl Spiel {
     pub fn neu(k: Katalog) -> Spiel {
         let f = Figur::neu(k.werte.clone(), k.gross);
         Spiel {
             k, karte: Karte::default(), laeuft: false, w: Welt::default(), f, start: (0, 0), rest: 0.0,
             alt: (0.0, 0.0), neu: (0.0, 0.0), warten: VecDeque::new(), jetzt: Ereignis { ding: -1, ..Default::default() },
-            zaehler: BTreeMap::new(), am_ziel: false,
+            zaehler: BTreeMap::new(), am_ziel: false, kamera: None, zeit: 0, dauer: 0, spur: None, geister: vec![],
         }
     }
 
@@ -112,6 +128,11 @@ impl Spiel {
         for i in 0..self.w.dinge.len() { self.ding_lage(i); }
         for d in &mut self.w.dinge { d.alt = d.neu; }
         self.bild_neu();
+        (self.zeit, self.dauer) = (0, 0);
+        self.geister.clear();
+        let mut spur = Spur::default();
+        spur.merken(0, self.neu, self.f.zustand, self.f.blick);
+        self.spur = Some(spur);
         Ok(())
     }
 
@@ -156,18 +177,34 @@ impl Spiel {
     pub fn bild_neu(&mut self) {
         self.neu = lage_von(&self.w, &self.f);
         self.alt = self.neu;
+        if let Some(k) = &mut self.kamera { k.hin(&sicht(&self.w, &self.f, &self.karte, self.neu)); }
+        if let Some(s) = &mut self.spur { s.versetzen(); }
     }
 
-    pub fn bild(&self) -> (f64, f64) {
-        let m = |a: f64, b: f64| a + (b - a) * self.rest;
-        (m(self.alt.0, self.neu.0), m(self.alt.1, self.neu.1))
+    /// Zum Zeichnen: zwischen den letzten beiden Schritten.
+    fn zwischen(&self, a: (f64, f64), b: (f64, f64)) -> (f64, f64) {
+        (a.0 + (b.0 - a.0) * self.rest, a.1 + (b.1 - a.1) * self.rest)
     }
+
+    pub fn bild(&self) -> (f64, f64) { self.zwischen(self.alt, self.neu) }
+
+    pub fn kamera_setzen(&mut self, wie: (f64, f64, f64, f64)) {
+        let s = sicht(&self.w, &self.f, &self.karte, self.neu);
+        match &mut self.kamera {
+            Some(k) => k.stellen(wie, &s),
+            None => self.kamera = Some(Kamera::neu(wie, &s)),
+        }
+    }
+
+    pub fn kamera_bild(&self) -> Option<(f64, f64)> { self.kamera.as_ref().map(|k| self.zwischen(k.alt, k.neu)) }
+
+    /// Wo der Geist gerade ist, was er tut und wohin er schaut.
+    pub fn geist(&self, i: usize) -> ((f64, f64), Option<Zustand>, i32) { self.geister[i].bei(self.zeit as f64 - 1.0 + self.rest) }
 
     /// Mitte der Unterkante eines Dings zum Zeichnen.
     pub fn ding_bild(&self, i: usize) -> (f64, f64) {
         let d = &self.w.dinge[i];
-        let m = |a: f64, b: f64| a + (b - a) * self.rest;
-        (m(d.alt.0, d.neu.0), m(d.alt.1, d.neu.1))
+        self.zwischen(d.alt, d.neu)
     }
 
     pub fn ding_lage(&mut self, i: usize) {
@@ -216,6 +253,8 @@ impl Spiel {
         self.alt = self.neu;
         for d in &mut self.w.dinge { d.alt = d.neu; }
         self.w.zeit += 1;
+        self.zeit = self.zeit.saturating_add(1);
+        let im_lauf = !self.am_ziel;
         let mut m = vec![];
         self.platten(&mut m);
         self.f.schritt(&self.w, &mut m);
@@ -229,6 +268,11 @@ impl Spiel {
         if !self.f.tot() { self.beruehren(); }
         self.neu = lage_von(&self.w, &self.f);
         for i in 0..self.w.dinge.len() { if self.w.dinge[i].da { self.ding_lage(i); } }
+        if let Some(k) = &mut self.kamera { k.schritt(&sicht(&self.w, &self.f, &self.karte, self.neu)); }
+        if im_lauf {
+            self.dauer = self.zeit;
+            if let Some(s) = &mut self.spur { s.merken(self.zeit, self.neu, self.f.zustand, self.f.blick); }
+        }
     }
 
     fn stachelt(&self) -> bool {
