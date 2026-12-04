@@ -1311,6 +1311,12 @@ e 17 5 1 0 0 0
 e 19 2 256 0 0 0
 e 21 1 256 0 0 0
 
+--- zwischen
+IMPORT "helfer.dh"
+dlStarten(["--check", CWD$() + "/_programm/editor.dh"])
+WRITEALL("check.txt", "befunde " + TRIM$(dlAus))
+--- inhalt check.txt
+befunde []
 --- umgebung
 DHRT_FRAMES=30
 DHRT_NO_AUDIO=1
