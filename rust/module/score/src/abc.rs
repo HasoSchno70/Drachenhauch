@@ -211,7 +211,8 @@ fn stimmkopf(t: &str) -> (String, i32) {
         let clef = match (grund, acht) {
             ("treble" | "G", -1) => "treble8vb", ("treble" | "G", 1) => "treble8va", ("treble" | "G", _) => "treble",
             ("bass" | "F", -1) => "bass8vb", ("bass" | "F", _) => "bass",
-            ("alto" | "C", _) => "alto", ("tenor", _) => "tenor", _ => "",
+            ("alto" | "C", _) => "alto", ("tenor", _) => "tenor",
+            ("soprano", _) => "soprano", ("mezzosoprano", _) => "mezzosoprano", ("baritone", _) => "baritone", _ => "",
         };
         if !clef.is_empty() { aus.push_str(&format!(" clef={}", clef)); oktave += acht; }
         match k {

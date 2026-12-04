@@ -971,13 +971,14 @@ const BE_LAGEN: [i32; 7] = [4, 7, 3, 6, 2, 5, 1];
 
 /// Das Zeichen eines Schlüssels (keins: Schlagzeug, Tabulatur), seine Lage, sein Bezug.
 fn schluessel_glyphe(s: Schluessel) -> Option<(Glyphe, f64, f64)> {
-    Some(match s.grund().0 {
-        Schluessel::Bass => (gl::BASSSCHLUESSEL, 1.0, gl::BEZUG_BASS),
-        Schluessel::Alt => (gl::ALTSCHLUESSEL, 2.0, gl::ALTSCHLUESSEL.mitte()),
-        Schluessel::Tenor => (gl::ALTSCHLUESSEL, 1.0, gl::ALTSCHLUESSEL.mitte()),
-        Schluessel::Schlagzeug | Schluessel::Tab => return None,
-        _ => (gl::VIOLINSCHLUESSEL, 3.0, gl::BEZUG_VIOLIN),
-    })
+    if matches!(s, Schluessel::Schlagzeug | Schluessel::Tab) { return None; }
+    let (zeichen, linie) = s.auf_linie();
+    let (g, bezug) = match zeichen {
+        'F' => (gl::BASSSCHLUESSEL, gl::BEZUG_BASS),
+        'C' => (gl::ALTSCHLUESSEL, gl::ALTSCHLUESSEL.mitte()),
+        _ => (gl::VIOLINSCHLUESSEL, gl::BEZUG_VIOLIN),
+    };
+    Some((g, 5.0 - linie as f64, bezug))
 }
 
 /// Breite eines Schlüssels.
@@ -996,11 +997,10 @@ fn schluessel_zeichnen(a: &mut Ausgabe, s: Schluessel, x: f64, k: f64) {
         return;
     };
     a.glyphe_k(g, x, y, bezug, k);
-    match s.grund().1 {
-        0 => {}
-        o if o < 0 => a.text('8', x + g.b() * k / 2.0, y + (bezug - g.unten) / S * k + 0.7 * k, 1.3 * k),
-        _ => a.text('8', x + g.b() * k * 0.6, y - (g.oben - bezug) / S * k - 0.5 * k, 1.3 * k),
-    }
+    let o = s.grund().1;
+    let (xm, y) = if o < 0 { (x + g.b() * k / 2.0, y + (bezug - g.unten) / S * k + 0.7 * k) } else { (x + g.b() * k * 0.6, y - (g.oben - bezug) / S * k - 0.5 * k) };
+    let zahl = match o.abs() { 0 => "", 1 => "8", _ => "15" };
+    for (i, c) in zahl.chars().enumerate() { a.text(c, xm + 0.7 * k * (i as f64 - (zahl.len() - 1) as f64 / 2.0), y, 1.3 * k); }
 }
 
 /// Eine Tonart ab `x` (ohne Ausgabe: nur messen); mit `alt` vorher die
@@ -1008,11 +1008,12 @@ fn schluessel_zeichnen(a: &mut Ausgabe, s: Schluessel, x: f64, k: f64) {
 fn tonart_zeichnen(a: Option<&mut Ausgabe>, x: f64, s: Schluessel, tonart: i32, alt: Option<i32>) -> f64 {
     let s = s.grund().0;
     if matches!(s, Schluessel::Schlagzeug | Schluessel::Tab) { return 0.0; }
-    let verschub = match s { Schluessel::Bass => -2, Schluessel::Alt => -1, Schluessel::Tenor => 1, _ => 0 };
+    let verschub = (Schluessel::Violin.unten() - s.unten() + 3).rem_euclid(7) - 3;
     let lage = |alter: i32, k: usize| {
         let l = if alter > 0 { KREUZ_LAGEN[k] } else { BE_LAGEN[k] };
         // im Tenorschlüssel lägen zwei Kreuze über dem System
-        if s == Schluessel::Tenor && l > 7 && alter > 0 { l - 7 } else { l }
+        if s == Schluessel::Tenor && l > 7 && alter > 0 { return l - 7; }
+        match l + verschub { p if p > 9 => l - 7, p if p < -1 => l + 7, _ => l }
     };
     // (Lage, Vorzeichen) in der Reihenfolge des Zeichnens
     let mut zeichen: Vec<(i32, i32)> = Vec::new();

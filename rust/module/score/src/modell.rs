@@ -22,9 +22,16 @@ pub const KUERZESTE: i64 = GANZE / 64;
 /// tiefer bzw. höher, als sie stehen (die kleine 8 am Schlüssel); notiert ist
 /// immer der klingende Ton.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Schluessel { Violin, Bass, Alt, Tenor, Violin8, ViolinHoch, Bass8, Schlagzeug, Tab }
+pub enum Schluessel {
+    Violin, Bass, Alt, Tenor, Violin8, ViolinHoch, Bass8, Schlagzeug, Tab,
+    // seltener: zwei Oktaven, Bass eine höher, die alten C-, F- und G-Schlüssel
+    Violin15, ViolinTief, BassHoch, Sopran, Mezzo, Bariton, BaritonF, Subbass, Franzoesisch,
+}
 
-const SCHLUESSEL: [(Schluessel, &str); 9] = [
+const SCHLUESSEL: [(Schluessel, &str); 18] = [
+    (Schluessel::Violin15, "treble15ma"), (Schluessel::ViolinTief, "treble15mb"), (Schluessel::BassHoch, "bass8va"),
+    (Schluessel::Sopran, "soprano"), (Schluessel::Mezzo, "mezzosoprano"), (Schluessel::Bariton, "baritone"),
+    (Schluessel::BaritonF, "baritonef"), (Schluessel::Subbass, "subbass"), (Schluessel::Franzoesisch, "french"),
     (Schluessel::Violin, "treble"), (Schluessel::Bass, "bass"), (Schluessel::Alt, "alto"), (Schluessel::Tenor, "tenor"),
     (Schluessel::Violin8, "treble8vb"), (Schluessel::ViolinHoch, "treble8va"), (Schluessel::Bass8, "bass8vb"),
     (Schluessel::Schlagzeug, "percussion"), (Schluessel::Tab, "tab"),
@@ -38,18 +45,38 @@ impl Schluessel {
             Schluessel::Violin8 => (Schluessel::Violin, -1),
             Schluessel::ViolinHoch => (Schluessel::Violin, 1),
             Schluessel::Bass8 => (Schluessel::Bass, -1),
+            Schluessel::Violin15 => (Schluessel::Violin, 2),
+            Schluessel::ViolinTief => (Schluessel::Violin, -2),
+            Schluessel::BassHoch => (Schluessel::Bass, 1),
             s => (s, 0),
         }
     }
+    /// Das Zeichen und die Linie, auf der es sitzt (1 ist die unterste).
+    pub fn auf_linie(self) -> (char, i32) {
+        match self.grund().0 {
+            Schluessel::Bass => ('F', 4), Schluessel::BaritonF => ('F', 3), Schluessel::Subbass => ('F', 5),
+            Schluessel::Sopran => ('C', 1), Schluessel::Mezzo => ('C', 2), Schluessel::Alt => ('C', 3), Schluessel::Tenor => ('C', 4), Schluessel::Bariton => ('C', 5),
+            Schluessel::Franzoesisch => ('G', 1),
+            _ => ('G', 2),
+        }
+    }
+    /// Der Schlüssel zu Zeichen, Linie und Oktave; was es nicht gibt, steht auf
+    /// der gewohnten Linie.
+    pub fn suchen(zeichen: char, linie: i32, oktave: i32) -> Schluessel {
+        let passt = |l: i32, o: i32| SCHLUESSEL.iter().map(|s| s.0).find(|s| !matches!(s, Schluessel::Schlagzeug | Schluessel::Tab) && s.auf_linie() == (zeichen, l) && s.grund().1 == o);
+        let gewohnt = match zeichen { 'F' => 4, 'C' => 3, _ => 2 };
+        passt(linie, oktave).or(passt(gewohnt, oktave)).or(passt(linie, 0)).or(passt(gewohnt, 0)).unwrap_or(Schluessel::Violin)
+    }
     /// Der Ton auf der untersten Linie als diatonische Zahl (Oktave * 7 + Stufe).
     pub fn unten(self) -> i32 {
-        let (s, oktave) = self.grund();
-        7 * oktave + match s { Schluessel::Bass => 2 * 7 + 4, Schluessel::Alt => 3 * 7 + 3, Schluessel::Tenor => 3 * 7 + 1, _ => 4 * 7 + 2 }
+        let (zeichen, linie) = self.auf_linie();
+        let ton = match zeichen { 'F' => 3 * 7 + 3, 'C' => 4 * 7, _ => 4 * 7 + 4 };
+        7 * self.grund().1 + ton - 2 * (linie - 1)
     }
     pub fn lesen(v: &str) -> Ergebnis<Schluessel> {
         let v = match v { "violin" | "g" => "treble", "f" => "bass", "c" => "alto", v => v };
         SCHLUESSEL.iter().find(|s| s.1 == v).map(|s| s.0)
-            .ok_or_else(|| format!("clef={} -- erwartet treble, bass, alto, tenor, treble8vb, treble8va, bass8vb, percussion oder tab", v))
+            .ok_or_else(|| format!("clef={} -- erwartet treble, bass, alto, tenor, soprano, mezzosoprano, baritone, treble8vb, treble8va, bass8vb, percussion, tab und wenige andere", v))
     }
 }
 

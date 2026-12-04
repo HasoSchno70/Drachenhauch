@@ -1,4 +1,4 @@
-//! MusicXML lesen und schreiben (`score-partwise`, auch gepackt als `.mxl`).
+//! MusicXML lesen und schreiben (auch gepackt als `.mxl`).
 //!
 //! Gelesen wird der gewählte `<part>` (oder alle untereinander) mit bis zu
 //! 16 Systemen (`<staff>`)
@@ -183,7 +183,7 @@ fn zahl_lesen(k: &Knoten, n: &str, takt: &str) -> Ergebnis<f64> {
 
 /// Die Teile eines Stücks: wie viele `<part>` es hat, mit Namen.
 pub fn stimmen(text: &str) -> Ergebnis<Vec<String>> {
-    Ok(namen_der_teile(&parsen(text)?).into_iter().map(|n| n.name).collect())
+    Ok(namen_der_teile(&wurzel(text)?).into_iter().map(|n| n.name).collect())
 }
 
 /// Kennung eines Schlaginstruments -> seine Nummer in General MIDI.
@@ -309,13 +309,30 @@ pub fn alle_lesen(text: &str) -> Ergebnis<Stueck> {
 }
 
 fn wurzel(text: &str) -> Ergebnis<Knoten> {
-    let w = parsen(text)?;
+    let mut w = parsen(text)?;
     match w.name.as_str() {
         "score-partwise" => {}
-        "score-timewise" => return Err("MusicXML: nur score-partwise, nicht score-timewise".into()),
+        "score-timewise" => teile_zuerst(&mut w),
         n => return Err(format!("kein MusicXML (das Wurzelelement heisst <{}>)", n)),
     }
     Ok(w)
+}
+
+/// Aus Takten mit Teilen darin Teile mit Takten darin.
+fn teile_zuerst(w: &mut Knoten) {
+    let (takte, mut rest): (Vec<Knoten>, Vec<Knoten>) = std::mem::take(&mut w.kinder).into_iter().partition(|k| k.name == "measure");
+    let mut teile: Vec<Knoten> = Vec::new();
+    for takt in takte {
+        for teil in takt.kinder.into_iter().filter(|k| k.name == "part") {
+            let i = teile.iter().position(|t| t.attr("id") == teil.attr("id")).unwrap_or_else(|| {
+                teile.push(Knoten { name: "part".into(), attr: teil.attr.clone(), kinder: vec![], text: String::new() });
+                teile.len() - 1
+            });
+            teile[i].kinder.push(Knoten { name: "measure".into(), attr: takt.attr.clone(), kinder: teil.kinder, text: String::new() });
+        }
+    }
+    rest.append(&mut teile);
+    w.kinder = rest;
 }
 
 /// Ein Teil und wie viel in jedem seiner Takte steht. `laengen`: so lang
@@ -1028,13 +1045,9 @@ fn attribute(st: &mut Stueck, el: &Knoten, nr: &str, teilung: &mut f64, pos: i64
         let s = (c.text_von("sign").unwrap_or(""), c.text_von("line").unwrap_or(""));
         let oktave = c.text_von("clef-octave-change").and_then(|o| o.parse::<i32>().ok()).unwrap_or(0);
         let neu = match s {
-            ("G", "2") | ("G", "") => match oktave { -1 => Schluessel::Violin8, 1 => Schluessel::ViolinHoch, _ => Schluessel::Violin },
-            ("F", "4") | ("F", "") => if oktave == -1 { Schluessel::Bass8 } else { Schluessel::Bass },
-            ("C", "3") => Schluessel::Alt,
-            ("C", "4") => Schluessel::Tenor,
             ("percussion", _) => Schluessel::Schlagzeug,
             ("TAB", _) => Schluessel::Tab,
-            (a, b) => return Err(format!("MusicXML Takt {}: Schluessel {}{} kann das Modul noch nicht", nr, a, b)),
+            (a, b) => Schluessel::suchen(a.chars().next().unwrap_or('G'), b.parse().unwrap_or(0), oktave),
         };
         st.schluessel_setzen(n - 1, if anfang { 0 } else { hier }, neu);
     }
@@ -1561,12 +1574,11 @@ fn anweisungen_xml(st: &Stueck) -> Vec<(usize, i64, Zeichen)> {
     aus.into_iter().map(|(s, p, _, z)| (s, p, z)).collect()
 }
 
-fn schluessel_xml(s: Schluessel) -> (&'static str, i32) {
-    match s.grund().0 {
-        Schluessel::Bass => ("F", 4), Schluessel::Alt => ("C", 3), Schluessel::Tenor => ("C", 4),
-        Schluessel::Schlagzeug => ("percussion", 2),
-        Schluessel::Tab => ("TAB", 5),
-        _ => ("G", 2),
+fn schluessel_xml(s: Schluessel) -> (String, i32) {
+    match s {
+        Schluessel::Schlagzeug => ("percussion".into(), 2),
+        Schluessel::Tab => ("TAB".into(), 5),
+        _ => { let (z, l) = s.auf_linie(); (z.to_string(), l) }
     }
 }
 
@@ -2026,8 +2038,31 @@ mod tests {
     fn was_das_modul_noch_nicht_kann() {
         let krumm = FREMD.replace("<divisions>2</divisions>", "<divisions>3</divisions>");
         assert!(lesen(&krumm, 0).unwrap_err().contains("laesst sich nicht schreiben"));
-        assert!(lesen("<score-timewise/>", 0).unwrap_err().contains("score-timewise"));
+        assert!(lesen("<score-timewise/>", 0).unwrap_err().contains("ohne <part>"));
         assert!(lesen("<html/>", 0).unwrap_err().contains("kein MusicXML"));
+    }
+
+    #[test]
+    fn takte_zuerst_und_alte_schluessel() {
+        let s = stueck("time=2/4 part=\"A\" c5/2 | d | staff=2 part=\"B\" clef=soprano c4/2 | clef=baritonef e3/2 |");
+        // je Takt die Teile: aus der eigenen Datei umgestellt
+        let x = schreiben(&s);
+        let takt = |teil: usize, m: usize| { let t = x.split("<part id=").nth(teil + 1).unwrap(); let t = t.split("<measure").nth(m + 1).unwrap(); t[t.find('>').unwrap() + 1..t.find("</measure>").unwrap()].to_string() };
+        let mut z = x[..x.find("<part id=").unwrap()].replace("score-partwise", "score-timewise");
+        for m in 0..2 { z.push_str(&format!("<measure number=\"{}\"><part id=\"P1\">{}</part><part id=\"P2\">{}</part></measure>", m + 1, takt(0, m), takt(1, m))); }
+        z.push_str("</score-timewise>");
+        assert_eq!(alle_lesen(&z).unwrap().text(), s.text());
+        assert_eq!(stimmen(&z).unwrap(), ["A", "B"]);
+        for k in ["treble15ma", "treble15mb", "bass8va", "soprano", "mezzosoprano", "baritone", "baritonef", "subbass", "french"] {
+            let s = stueck(&format!("clef={} c4/1 |", k));
+            assert_eq!(lesen(&schreiben(&s), 0).unwrap().text(), s.text());
+        }
+        // unterste Linie: c4 ist 28
+        let unten = |k: &str| Schluessel::lesen(k).unwrap().unten();
+        assert_eq!(["soprano", "mezzosoprano", "alto", "tenor", "baritone", "baritonef", "bass", "subbass", "treble", "french", "treble15ma"].map(unten), [28, 26, 24, 22, 20, 20, 18, 16, 30, 32, 44]);
+        // ein Schlüssel, den es nicht gibt, steht auf der gewohnten Linie
+        let fremd = schreiben(&stueck("c4/1 |")).replace("<sign>G</sign>\n          <line>2</line>", "<sign>F</sign><line>2</line>");
+        assert!(lesen(&fremd, 0).unwrap().text().contains("clef=bass "));
     }
 
     #[test]
