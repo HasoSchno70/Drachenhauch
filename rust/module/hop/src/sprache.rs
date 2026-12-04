@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 
 use crate::figur::Werte;
+use crate::kamera::Raum;
 use crate::welt::{Art, Fahrt, Kachel, Sorte, ARTEN, JE_SEKUNDE};
 
 /// Hoechstens so viele Kacheln hat ein Level.
@@ -118,6 +119,8 @@ pub struct Level {
     pub zeichen: HashMap<char, Was>,
     /// (Zeile der Datei, Text)
     reihen: Vec<(usize, String)>,
+    /// (Zeile der Datei, Raum in Kacheln)
+    raeume: Vec<(usize, Raum)>,
 }
 
 /// Ein fertiges Level, aus der Datei, aus Tiled oder aus einem Feld.
@@ -133,6 +136,8 @@ pub struct Karte {
     pub start: (i32, i32),
     /// (Bau, x, y, Breite, Hoehe)
     pub dinge: Vec<(usize, i32, i32, i32, i32)>,
+    /// Was die Kamera nicht verlaesst, solange die Figur darin ist.
+    pub raeume: Vec<Raum>,
 }
 
 #[derive(Clone, Debug)]
@@ -287,9 +292,15 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
                     karte = Some(einzug);
                     continue;
                 }
+                if w[0] == "room" {
+                    let z = |i: usize, von: i64| ganz(&w, i, "room", von, MAX_KACHELN as i64).map(|n| n as i32).map_err(f);
+                    k.levels[*i].raeume.push((nr, (z(1, 0)?, z(2, 0)?, z(3, 1)?, z(4, 1)?)));
+                    ende(&w, 5).map_err(f)?;
+                    continue;
+                }
                 let mut c = w[0].chars();
                 let (Some(z), None) = (c.next(), c.next()) else {
-                    return Err((nr, format!("ein Level kennt map und einzelne Zeichen (o = name), nicht '{}'", w[0])));
+                    return Err((nr, format!("ein Level kennt map, room und einzelne Zeichen (o = name), nicht '{}'", w[0])));
                 };
                 if w.get(1).map(|s| s.as_str()) != Some("=") { return Err((nr, format!("{} steht hier ohne =", z))); }
                 let Some(n) = w.get(2) else { return Err((nr, format!("{}: es fehlt ein Name", z))) };
@@ -519,7 +530,14 @@ impl Katalog {
 
 fn karte_bauen_(k: &Katalog, i: usize) -> Result<Karte, Fehl> {
     let l = &k.levels[i];
-    k.aus_reihen(&l.name, &l.titel, &l.reihen, Some(i)).map_err(|(z, s)| (if z == 0 { l.zeile } else { z }, s))
+    let mut q = k.aus_reihen(&l.name, &l.titel, &l.reihen, Some(i)).map_err(|(z, s)| (if z == 0 { l.zeile } else { z }, s))?;
+    for &(nr, (x, y, b, h)) in &l.raeume {
+        if x + b > q.breite || y + h > q.hoehe {
+            return Err((nr, format!("der Raum {} {} {} {} ragt aus dem Level ({} x {} Kacheln)", x, y, b, h, q.breite, q.hoehe)));
+        }
+        q.raeume.push((x * k.t, y * k.t, b * k.t, h * k.t));
+    }
+    Ok(q)
 }
 
 pub fn karte_bauen(k: &Katalog, i: usize) -> Result<Karte, String> {

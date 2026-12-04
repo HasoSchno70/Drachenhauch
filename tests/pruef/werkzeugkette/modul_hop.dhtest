@@ -1,9 +1,9 @@
 ' Das Modul hop (rust/module/hop): Jump-and-Run-Spiele als eigenes Modul,
 ' gebaut mit cargo und geladen per IMPORT "hop". Level aus Textdatei, Tiled
 ' und Zeichenreihen, Kacheln, Figur, Ereignisse, Dinge, Fehler mit Datei und
-' Zeile, Gegner, Tueren, Spielstand, Englisch, das Beispiel
+' Zeile, Gegner, Tueren, Spielstand, Kamera, Geist, Englisch, das Beispiel
 ' examples/laternenwald. Die Bewegung selbst pruefen die Rust-Tests in
-' src/proben.rs und src/kampf.rs (darunter zufaellige Level, in denen
+' src/proben.rs, src/kampf.rs und src/wettlauf.rs (darunter zufaellige Level, in denen
 ' die Figur nie in einer Wand steckt, und eine Suche, die das Beispiel zu Ende
 ' spielt). Das Release baut das Modul fuer alle Systeme (release.yml, Job
 ' modul_hop).
@@ -256,6 +256,91 @@ HOP_THING_PUSH: tor laesst sich nicht stossen
 HOP_THING_ADD: ein Ding drache gibt es nicht
 HOP_ATTACK: reach muss 0 bis 10000 sein, nicht -1
 HOP_RESTORE: das ist kein Stand von HOP_SAVE$
+
+=== kamera zeit und geist
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "hop"
+DIM leer AS STRING = REPEAT$(".", 60)
+DIM q AS STRING = !"hero\n  speed 120\nlevel a\n  room 0 0 30 12\n  map\n"
+DIM i AS INTEGER
+FOR i = 1 TO 10
+    q = q + "    " + leer + !"\n"
+NEXT
+q = q + "    ...@" + REPEAT$(".", 16) + ">" + REPEAT$(".", 39) + !"\n    " + REPEAT$("#", 60) + !"\nlevel b\n  map\n    @.\n    ##\n"
+DIM h AS HOP = HOP_NEW(q)
+SUB warten(bilder AS INTEGER, x AS FLOAT)
+    DIM i AS INTEGER
+    HOP_SET_INPUT(h, x, 0, FALSE)
+    FOR i = 1 TO bilder
+        HOP_STEP(h, 1 / 60)
+    NEXT
+END SUB
+SUB versuch(f AS FUNCREF)
+    TRY
+        PRINT "-> "; f()
+    CATCH e
+        PRINT e
+    END TRY
+END SUB
+HOP_LEVEL_START(h, "a")
+versuch(FUNCTION() HOP_CAMERA_X(h))
+versuch(FUNCTION() HOP_CAMERA_SET(h, 0, 90))
+' Breite und Hoehe, dann Vorausschau und Ruhezone
+HOP_CAMERA_SET(h, 160, 96, 0, 0)
+PRINT HOP_CAMERA_X(h); " "; HOP_CAMERA_Y(h); " "; HOP_TIME(h)
+warten(60, 1)
+PRINT INT(HOP_X(h) - HOP_CAMERA_X(h) + 0.5); " "; HOP_TIME(h)
+' Das Ziel haelt die Uhr an.
+warten(120, 1)
+DIM zeit AS FLOAT = HOP_TIME(h)
+DIM lauf AS STRING = HOP_REPLAY$(h)
+PRINT "im Raum: "; HOP_CAMERA_X(h); " ";
+warten(60, 1)
+PRINT zeit > 2; " "; zeit < 3; " "; HOP_TIME(h) = zeit; " "; HOP_REPLAY$(h) = lauf; " "; LEN(lauf) < 400
+warten(60, 1)
+PRINT "dahinter: "; HOP_CAMERA_X(h) > 400
+' Der Geist laeuft los, die Figur bleibt stehen.
+HOP_LEVEL_START(h, "a")
+DIM g AS INTEGER = HOP_GHOST_ADD(h, lauf)
+PRINT g; " "; HOP_GHOST_ADD(h, lauf); " "; HOP_GHOST_TIME(h, g) = zeit; " "; HOP_GHOST_X(h, g) = HOP_X(h)
+warten(60, 0)
+PRINT HOP_GHOST_X(h, g) - HOP_X(h) > 90; " "; HOP_GHOST_Y(h, g); " "; HOP_GHOST_STATE$(h, g); " "; HOP_GHOST_FACING(h, g)
+warten(120, 0)
+PRINT HOP_GHOST_STATE$(h, g)
+' Mitten im Level geladen fehlt der Anfang des Laufs, die Zeit laeuft weiter.
+HOP_RESTORE(h, HOP_SAVE$(h))
+PRINT "["; HOP_REPLAY$(h); "] "; HOP_TIME(h)
+versuch(FUNCTION() HOP_GHOST_X(h, 0))
+versuch(FUNCTION() HOP_GHOST_ADD(h, "hop1:quatsch"))
+HOP_LEVEL_START(h, "b")
+versuch(FUNCTION() HOP_GHOST_ADD(h, lauf))
+versuch(FUNCTION() HOP_NEW(!"level a\n  room 0 0 3 1\n  map\n    @.\n    ##"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+HOP_CAMERA_X: es gibt noch keine Kamera -- erst HOP_CAMERA_SET
+HOP_CAMERA_SET: width muss 1 bis 100000 sein, nicht 0
+0.0 96.0 0.0
+80 1.0
+im Raum: 320.0 TRUE TRUE TRUE TRUE TRUE
+dahinter: TRUE
+0 1 TRUE TRUE
+TRUE 176.0 run 1
+gone
+[] 3.0
+HOP_GHOST_X: den Geist 0 gibt es nicht (im Level sind 0)
+HOP_GHOST_ADD: das ist kein Lauf von HOP_REPLAY$
+HOP_GHOST_ADD: der Lauf gehoert zum Level a, nicht zu b
+HOP_NEW: hop:2: der Raum 0 0 3 1 ragt aus dem Level (2 x 2 Kacheln)
 
 === karten aus tiled und aus reihen
 IMPORT "helfer.dh"
@@ -516,6 +601,6 @@ DHRT_FRAMES=260
 --- bild
 groesse 960 540
 780 104 #E8EAFA +-10
-400 364 #B24A4E +-10
-480 382 #549670 +-10
+432 364 #B24A4E +-10
+720 382 #549670 +-10
 600 480 #262C3E +-10

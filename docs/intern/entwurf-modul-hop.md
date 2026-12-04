@@ -1,7 +1,7 @@
 # Entwurf: das Modul hop (Jump-and-Run-Spiele)
 
-Stand 2026-12-03. Stufe 1 und 2 sind gebaut als eigenes Modul (`rust/module/hop`,
-[Handbuch](../modul-hop.md)), Stufe 3 nicht. Was beim Bau anders wurde,
+Stand 2026-12-03. Alle drei Stufen sind gebaut als eigenes Modul
+(`rust/module/hop`, [Handbuch](../modul-hop.md)). Was beim Bau anders wurde,
 steht unter „Beim Bau“.
 
 ## Wozu
@@ -232,9 +232,9 @@ bei `story`. Vorgesehen sind: `jump`, `land`, `item`, `stomp`, `hurt`,
 | Dinge ändern | `HOP_THING_FACING`, `HOP_THING_ADD`, `HOP_THING_REMOVE`, `HOP_THING_SET`, `HOP_THING_PUSH`, `HOP_THING_HURT`, `HOP_THING_SET_INPUT`, `HOP_THING_AT` | 2 |
 | Kampf und Stand | `HOP_ATTACK` (Trefferfeld), `HOP_SAVE$`, `HOP_RESTORE` | 2 |
 | Kamera | `HOP_CAMERA_SET`, `HOP_CAMERA_X`, `HOP_CAMERA_Y` | 3 |
-| Wiederholung | `HOP_REPLAY$`, `HOP_GHOST_ADD`, `HOP_GHOST_X`, `HOP_GHOST_Y`, `HOP_GHOST_STATE$` | 3 |
+| Wiederholung | `HOP_TIME`, `HOP_REPLAY$`, `HOP_GHOST_ADD`, `HOP_GHOST_X`, `HOP_GHOST_Y`, `HOP_GHOST_STATE$`, `HOP_GHOST_FACING`, `HOP_GHOST_TIME` | 3 |
 
-Das sind 62 Befehle, 54 davon in Stufe 1 und 2. Die erste Schätzung lag bei 90 bis 110. Weniger sind es,
+Das sind 65 Befehle, 54 davon in Stufe 1 und 2. Die erste Schätzung lag bei 90 bis 110. Weniger sind es,
 weil Eigenschaften von Figur und Gegnern in der Datei stehen und nicht je
 einen eigenen Befehl brauchen.
 
@@ -314,3 +314,15 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   Stand noch, wenn die Karte sich ändert.
 * **Nachtfalter löschen keine Laternen.** Ein Speicherpunkt, der wieder
   ausgeht, wäre nur ärgerlich.
+
+**In Stufe 3** (2026-12-03):
+
+* **Aufgezeichnet wird die Spur, nicht die Tasten.** Die Tasten allein reichen
+  nicht: Programme stoßen und versetzen die Figur auch selbst. Und nach jeder
+  Änderung an Karte, Gegnern oder Werten liefe ein alter Lauf gegen die Wand.
+* **Räume stehen im Level und sind keine Marken.** Eine Marke steht in einer
+  Zeichenkarte auf einer Kachel; ein Raum, der unten im Erdreich endet, hätte
+  dort ein Loch hinterlassen.
+* **Die Kamera gleicht nur aus, was springt.** Waagerecht folgt sie ohne
+  Verzögerung, weich sind Vorausschau, Höhe und der Wechsel des Raums. Eine
+  insgesamt träge Kamera hinge einer schnellen Figur nach.

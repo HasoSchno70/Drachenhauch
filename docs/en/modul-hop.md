@@ -100,7 +100,7 @@ are pixels, speeds pixels per second, times milliseconds.
 | `shot name` | a shot | `size w h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
 | `door name` | a door | `size w h`, `key count [amount]`, `open` |
 | `block name` | a block that can break | `size w h`, `head`, `hit`, `step ms`, `bridge`, `drops name`, `back ms` |
-| `level name "Title"` | a level | `character = name`, `map` |
+| `level name "Title"` | a level | `character = name`, `room`, `map` |
 
 A platform moves by `move` and back in the same time, and waits for `wait` at
 both ends. With `bridge` one can jump through it from below. Every thing also
@@ -224,7 +224,8 @@ A thing inside a pool stands in the water.
 is in the tileset in the property `kind` (`slope_up`, `ice`). If a tileset
 only knows `solid`, the way `tile_collide` reads it, that works too; without
 either, every tile is solid. Objects become things: their type is the name
-from the `.hop` file, the type `start` is the start of the hero.
+from the `.hop` file, the type `start` is the start of the hero, a rectangle
+of the type `room` is a room of the camera.
 
 `HOP_LEVEL_NEW` takes rows of characters, for example from `mapgen` or `wfc`:
 
@@ -285,11 +286,55 @@ IF FILE_EXISTS("wald.stand") THEN HOP_RESTORE(h, FILE_READ$("wald.stand"))
 `HOP_STATE$` says what the hero is doing. The words fit as names for
 `SPRITE_PLAY`.
 
-The background moves more slowly when you multiply the camera:
+## Camera
+
+`HOP_CAMERA_SET` says how many pixels of the world fit into the picture. After
+that `HOP_CAMERA_X` and `HOP_CAMERA_Y` name the upper left corner:
 
 ```basic
-DRAW_IMAGE(berge, -INT(kameraX * 0.3), 0)
+HOP_CAMERA_SET(h, 480, 270)
+' in every frame, after HOP_STEP
+CAMERA_SET(INT(HOP_CAMERA_X(h)), INT(HOP_CAMERA_Y(h)))
 ```
+
+The camera only follows once the hero leaves a quiet zone (`zone`, 16 pixels),
+then looks ahead in the direction of the run (`ahead`, 40 pixels) and does not
+bob along with every jump. It stays inside the level. If it should stay in one
+part of it as long as the hero is there, the level gets rooms. The four
+numbers are column, row, width and height in tiles:
+
+```text
+level muehle
+  room 0 0 57 20
+  room 57 0 61 20
+```
+
+When the room changes the camera pans over. The background moves more slowly
+when you multiply it:
+
+```basic
+DRAW_IMAGE(berge, -INT(HOP_CAMERA_X(h) * 0.3), 0)
+```
+
+## Time and ghost
+
+`HOP_TIME` counts the seconds since the level started and stops at the goal.
+`HOP_REPLAY$` returns the run as a text (about six kilobytes a minute), and
+`HOP_GHOST_ADD` lets it come along as a ghost the next time:
+
+```basic
+HOP_LEVEL_START(h, "waldrand")
+DIM geist AS INTEGER = -1
+IF FILE_EXISTS("waldrand.lauf") THEN geist = HOP_GHOST_ADD(h, FILE_READ$("waldrand.lauf"))
+' in every frame
+IF geist >= 0 THEN BOX(HOP_GHOST_X(h, geist) - 6, HOP_GHOST_Y(h, geist) - 22, HOP_GHOST_X(h, geist) + 5, HOP_GHOST_Y(h, geist) - 1, RGBA(200, 220, 255, 90))
+' at the goal
+IF e = "goal" THEN FILE_WRITE("waldrand.lauf", HOP_REPLAY$(h))
+```
+
+What is recorded is the trail of the hero, not the keys. An old run therefore
+stays valid even if enemies, values or the program change. A ghost touches
+nothing. It ends with the level.
 
 ## Commands
 
@@ -349,6 +394,17 @@ DRAW_IMAGE(berge, -INT(kameraX * 0.3), 0)
 | `HOP_ATTACK(hop, reach, height = 0, amount = 1)` | a blow to the front, this many pixels far; returns how many enemies and blocks it hit |
 | `HOP_SAVE$(hop)` | what has been achieved, as a text |
 | `HOP_RESTORE(hop, state)` | reads a state from `HOP_SAVE$` |
+| `HOP_CAMERA_SET(hop, width, height, ahead = 40, zone = 16)` | sets up the camera: visible section, look-ahead, quiet zone |
+| `HOP_CAMERA_X(hop)` | left edge of the picture in the world |
+| `HOP_CAMERA_Y(hop)` | upper edge of the picture in the world |
+| `HOP_TIME(hop)` | seconds since the level started; the clock stops at the goal |
+| `HOP_REPLAY$(hop)` | the run as a text; empty after `HOP_RESTORE` in the middle of a level |
+| `HOP_GHOST_ADD(hop, replay)` | lets a run come along as a ghost and returns its number |
+| `HOP_GHOST_X(hop, ghost)` | middle of its feet |
+| `HOP_GHOST_Y(hop, ghost)` | height of its feet |
+| `HOP_GHOST_STATE$(hop, ghost)` | what it does, like `HOP_STATE$`; `gone` when its run is over |
+| `HOP_GHOST_FACING(hop, ghost)` | 1 = looks right, -1 = looks left |
+| `HOP_GHOST_TIME(hop, ghost)` | how many seconds its run took |
 
 A thing keeps its number. Only what was added during the game (such as a shot)
 releases it ten seconds after its end.

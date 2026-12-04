@@ -1,8 +1,9 @@
 //! Jump-and-Run-Spiele fuer Drachenhauch -- ein eigenes Modul
 //! (docs/eigene-module.md). Die Welt steht in `welt.rs`, die Figur in
 //! `figur.rs`, Gegner, Tueren und Bloecke in `leben.rs`, der Ablauf in
-//! `spiel.rs`, der Spielstand in `stand.rs`, die Dateien lesen `sprache.rs`
-//! und `tiled.rs` (alles ohne Laufzeit pruefbar), hier nur die Anbindung.
+//! `spiel.rs`, der Spielstand in `stand.rs`, Kamera und Geist in `kamera.rs`
+//! und `spur.rs`, die Dateien lesen `sprache.rs` und `tiled.rs` (alles ohne
+//! Laufzeit pruefbar), hier nur die Anbindung.
 //!
 //! ```basic
 //! IMPORT "hop"
@@ -17,6 +18,7 @@
 use drachenhauch_modul::{art, befehl, doku, modul, typ, Fehler, Ruf, Wert};
 
 mod figur;
+mod kamera;
 #[cfg(test)]
 mod kampf;
 mod leben;
@@ -24,13 +26,17 @@ mod leben;
 mod proben;
 mod spiel;
 mod sprache;
+mod spur;
 mod stand;
 mod tiled;
 mod welt;
+#[cfg(test)]
+mod wettlauf;
 
 use figur::Eingabe;
 use spiel::Spiel;
 use sprache::{gleich, ist_name, W};
+use spur::Spur;
 use welt::{Art, Kachel, Sorte, ARTEN};
 
 const HOP: u32 = 0;
@@ -511,6 +517,55 @@ fn attack(r: &mut Ruf) -> Result<(), Fehler> {
 fn save(r: &mut Ruf) -> Result<(), Fehler> { r.gib_text(&lauf(r)?.sichern()); Ok(()) }
 fn restore(r: &mut Ruf) -> Result<(), Fehler> { let t = r.text(1)?; let s = spiel(r)?; f(r, s.laden(t)) }
 
+// --------------------------------------------------------- Kamera und Geist
+
+fn camera_set(r: &mut Ruf) -> Result<(), Fehler> {
+    let mut wie = [0.0, 0.0, 40.0, 16.0];
+    for (i, (name, von)) in [("width", 1.0), ("height", 1.0), ("ahead", 0.0), ("zone", 0.0)].into_iter().enumerate() {
+        if r.anzahl() > i + 1 { wie[i] = r.zahl(i + 1)?; }
+        if !(von..=100_000.0).contains(&wie[i]) { return Err(r.fehler(&format!("{} muss {} bis {} sein, nicht {}", name, von, 100_000, wie[i]))); }
+    }
+    lauf(r)?.kamera_setzen((wie[0], wie[1], wie[2], wie[3]));
+    Ok(())
+}
+
+fn kamera(r: &Ruf) -> Result<(f64, f64), Fehler> {
+    lauf(r)?.kamera_bild().ok_or_else(|| r.fehler("es gibt noch keine Kamera -- erst HOP_CAMERA_SET"))
+}
+
+fn camera_x(r: &mut Ruf) -> Result<(), Fehler> { r.gib_zahl(kamera(r)?.0); Ok(()) }
+fn camera_y(r: &mut Ruf) -> Result<(), Fehler> { r.gib_zahl(kamera(r)?.1); Ok(()) }
+
+fn time(r: &mut Ruf) -> Result<(), Fehler> { r.gib_zahl(lauf(r)?.dauer as f64 * welt::DT); Ok(()) }
+
+fn replay(r: &mut Ruf) -> Result<(), Fehler> {
+    let s = lauf(r)?;
+    r.gib_text(&s.spur.as_ref().map_or(String::new(), |t| t.text(&s.karte.name)));
+    Ok(())
+}
+
+fn ghost_add(r: &mut Ruf) -> Result<(), Fehler> {
+    let s = lauf(r)?;
+    let (spur, level) = f(r, Spur::aus(r.text(1)?))?;
+    if !gleich(level, &s.karte.name) { return Err(r.fehler(&format!("der Lauf gehoert zum Level {}, nicht zu {}", level, s.karte.name))); }
+    s.geister.push(spur);
+    r.gib_ganz(s.geister.len() as i64 - 1);
+    Ok(())
+}
+
+/// Der Geist am Argument 1.
+fn geist<'a>(r: &Ruf<'a>) -> Result<(&'a mut Spiel, usize), Fehler> {
+    let (s, n) = (lauf(r)?, r.ganz(1)?);
+    if n >= 0 && (n as usize) < s.geister.len() { return Ok((s, n as usize)); }
+    Err(r.fehler(&format!("den Geist {} gibt es nicht (im Level sind {})", n, s.geister.len())))
+}
+
+fn ghost_x(r: &mut Ruf) -> Result<(), Fehler> { let (s, i) = geist(r)?; r.gib_zahl(s.geist(i).0.0); Ok(()) }
+fn ghost_y(r: &mut Ruf) -> Result<(), Fehler> { let (s, i) = geist(r)?; r.gib_zahl(s.geist(i).0.1); Ok(()) }
+fn ghost_state(r: &mut Ruf) -> Result<(), Fehler> { let (s, i) = geist(r)?; r.gib_text(s.geist(i).1.map_or("gone", |z| z.name())); Ok(()) }
+fn ghost_facing(r: &mut Ruf) -> Result<(), Fehler> { let (s, i) = geist(r)?; r.gib_ganz(s.geist(i).2 as i64); Ok(()) }
+fn ghost_time(r: &mut Ruf) -> Result<(), Fehler> { let (s, i) = geist(r)?; r.gib_zahl(s.geister[i].sekunden()); Ok(()) }
+
 modul!("hop",
     befehle: [
         befehl!("HOP_LOAD", "HOP_LOAD(path: STRING) AS HOP", load),
@@ -567,6 +622,17 @@ modul!("hop",
         befehl!("HOP_ATTACK", "HOP_ATTACK(hop: HOP, reach: INTEGER, height: INTEGER = 0, amount: INTEGER = 1) AS INTEGER", attack),
         befehl!("HOP_SAVE$", "HOP_SAVE$(hop: HOP) AS STRING", save),
         befehl!("HOP_RESTORE", "HOP_RESTORE(hop: HOP, state: STRING)", restore),
+        befehl!("HOP_CAMERA_SET", "HOP_CAMERA_SET(hop: HOP, width: FLOAT, height: FLOAT, ahead: FLOAT = 40, zone: FLOAT = 16)", camera_set),
+        befehl!("HOP_CAMERA_X", "HOP_CAMERA_X(hop: HOP) AS FLOAT", camera_x),
+        befehl!("HOP_CAMERA_Y", "HOP_CAMERA_Y(hop: HOP) AS FLOAT", camera_y),
+        befehl!("HOP_TIME", "HOP_TIME(hop: HOP) AS FLOAT", time),
+        befehl!("HOP_REPLAY$", "HOP_REPLAY$(hop: HOP) AS STRING", replay),
+        befehl!("HOP_GHOST_ADD", "HOP_GHOST_ADD(hop: HOP, replay: STRING) AS INTEGER", ghost_add),
+        befehl!("HOP_GHOST_X", "HOP_GHOST_X(hop: HOP, ghost: INTEGER) AS FLOAT", ghost_x),
+        befehl!("HOP_GHOST_Y", "HOP_GHOST_Y(hop: HOP, ghost: INTEGER) AS FLOAT", ghost_y),
+        befehl!("HOP_GHOST_STATE$", "HOP_GHOST_STATE$(hop: HOP, ghost: INTEGER) AS STRING", ghost_state),
+        befehl!("HOP_GHOST_FACING", "HOP_GHOST_FACING(hop: HOP, ghost: INTEGER) AS INTEGER", ghost_facing),
+        befehl!("HOP_GHOST_TIME", "HOP_GHOST_TIME(hop: HOP, ghost: INTEGER) AS FLOAT", ghost_time),
     ],
     arten: [art!("HOP", "HOP_FREE", Spiel)],
     abi: 2);
@@ -634,6 +700,20 @@ doku!(
         ("HOP_ATTACK", "ein Hieb nach vorn, reach Pixel weit; liefert, wie viele Gegner und Bloecke er traf", "a blow to the front, reach pixels far; returns how many enemies and blocks it hit"),
         ("HOP_SAVE$", "was geschafft ist, als Text", "what has been achieved, as a text"),
         ("HOP_RESTORE", "liest einen Stand von HOP_SAVE$; die Figur steht am letzten Speicherpunkt", "reads a state from HOP_SAVE$; the hero stands at the last checkpoint"),
+        ("HOP_CAMERA_SET", "stellt die Kamera ein: so viele Pixel der Welt sind zu sehen, so weit schaut sie voraus, so weit laeuft die Figur, ehe sie mitgeht",
+                           "sets up the camera: so many pixels of the world are visible, it looks so far ahead, the hero walks so far before it follows"),
+        ("HOP_CAMERA_X", "linker Rand des Bilds in der Welt, fuer CAMERA_SET", "left edge of the picture in the world, for CAMERA_SET"),
+        ("HOP_CAMERA_Y", "oberer Rand des Bilds in der Welt, fuer CAMERA_SET", "upper edge of the picture in the world, for CAMERA_SET"),
+        ("HOP_TIME", "Sekunden seit dem Anfang des Levels; am Ziel bleibt die Uhr stehen", "seconds since the level started; the clock stops at the goal"),
+        ("HOP_REPLAY$", "der Lauf durch das Level als Text, fuer HOP_GHOST_ADD; nach HOP_RESTORE mitten im Level leer",
+                        "the run through the level as a text, for HOP_GHOST_ADD; empty after HOP_RESTORE in the middle of a level"),
+        ("HOP_GHOST_ADD", "laesst einen Lauf von HOP_REPLAY$ als Geist mitlaufen, bis das naechste Level anfaengt; liefert seine Nummer",
+                          "lets a run from HOP_REPLAY$ come along as a ghost until the next level starts; returns its number"),
+        ("HOP_GHOST_X", "Mitte der Fuesse des Geists", "middle of the ghost's feet"),
+        ("HOP_GHOST_Y", "Hoehe der Fuesse des Geists", "height of the ghost's feet"),
+        ("HOP_GHOST_STATE$", "was der Geist tut, wie HOP_STATE$; gone, wenn sein Lauf vorbei ist", "what the ghost does, like HOP_STATE$; gone when its run is over"),
+        ("HOP_GHOST_FACING", "Blickrichtung des Geists, 1 = rechts, -1 = links", "facing of the ghost, 1 = right, -1 = left"),
+        ("HOP_GHOST_TIME", "wie viele Sekunden der Lauf des Geists dauerte", "how many seconds the ghost's run took"),
     ],
     meldungen: [
         // Anbindung
@@ -667,7 +747,12 @@ doku!(
         ("{} lenkt sich selbst (ohne free in der Datei)", "{} steers itself (no free in the file)"),
         ("das ist kein Stand von HOP_SAVE$", "this is not a state from HOP_SAVE$"),
         ("der Stand gehoert zum Level {} -- erst das anfangen", "the state belongs to the level {} -- start that first"),
+        ("es gibt noch keine Kamera -- erst HOP_CAMERA_SET", "there is no camera yet -- HOP_CAMERA_SET first"),
+        ("das ist kein Lauf von HOP_REPLAY$", "this is not a run from HOP_REPLAY$"),
+        ("der Lauf gehoert zum Level {}, nicht zu {}", "the run belongs to the level {}, not to {}"),
+        ("den Geist {} gibt es nicht (im Level sind {})", "there is no ghost {} (the level has {})"),
         // Lesen der Datei
+        ("der Raum {} {} {} {} ragt aus dem Level ({} x {} Kacheln)", "the room {} {} {} {} sticks out of the level ({} x {} tiles)"),
         ("ein Text in \"...\" endet nicht", "a text in \"...\" does not end"),
         ("{}: es fehlt eine Zahl", "{}: a number is missing"),
         ("{}: hier steht '{}' statt einer Zahl", "{}: here stands '{}' instead of a number"),
@@ -678,7 +763,7 @@ doku!(
         ("unter tile steht nichts", "nothing stands below tile"),
         ("vor der ersten eingerueckten Zeile fehlt ein Kopf (hero, item, level ...)", "before the first indented line a heading is missing (hero, item, level ...)"),
         ("map steht schon da", "map is already there"),
-        ("ein Level kennt map und einzelne Zeichen (o = name), nicht '{}'", "a level knows map and single characters (o = name), not '{}'"),
+        ("ein Level kennt map, room und einzelne Zeichen (o = name), nicht '{}'", "a level knows map, room and single characters (o = name), not '{}'"),
         ("{} steht hier ohne =", "{} stands here without ="),
         ("{}: es fehlt ein Name", "{}: a name is missing"),
         ("@ ist der Start der Figur", "@ is the start of the hero"),

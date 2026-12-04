@@ -100,7 +100,7 @@ Millisekunden.
 | `shot name` | ein Schuss | `size b h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
 | `door name` | eine Tür | `size b h`, `key zähler [menge]`, `open` |
 | `block name` | ein Block, der brechen kann | `size b h`, `head`, `hit`, `step ms`, `bridge`, `drops name`, `back ms` |
-| `level name "Titel"` | ein Level | `zeichen = name`, `map` |
+| `level name "Titel"` | ein Level | `zeichen = name`, `room`, `map` |
 
 Eine Plattform fährt um `move` hin und in derselben Zeit zurück und wartet an
 beiden Enden `wait`. Mit `bridge` springt man von unten hindurch. Jedes Ding
@@ -224,7 +224,8 @@ hinaus. Ein Ding im Becken steht im Wasser.
 Kachelart steht im Tileset in der Eigenschaft `kind` (`slope_up`, `ice`).
 Kennt ein Tileset nur `solid`, wie es `tile_collide` liest, geht das auch;
 ohne beides ist jede Kachel fest. Objekte werden zu Dingen: ihr Typ ist der
-Name aus der `.hop`-Datei, der Typ `start` ist der Start der Figur.
+Name aus der `.hop`-Datei, der Typ `start` ist der Start der Figur, ein
+Rechteck vom Typ `room` ein Raum der Kamera.
 
 `HOP_LEVEL_NEW` nimmt Zeichenreihen, zum Beispiel aus `mapgen` oder `wfc`:
 
@@ -285,11 +286,55 @@ IF FILE_EXISTS("wald.stand") THEN HOP_RESTORE(h, FILE_READ$("wald.stand"))
 `HOP_STATE$` sagt, was die Figur gerade tut. Die Wörter passen als Namen für
 `SPRITE_PLAY`.
 
-Der Hintergrund läuft langsamer mit, wenn man die Kamera malnimmt:
+## Kamera
+
+`HOP_CAMERA_SET` sagt, wie viele Pixel der Welt ins Bild passen. Danach nennen
+`HOP_CAMERA_X` und `HOP_CAMERA_Y` die linke obere Ecke:
 
 ```basic
-DRAW_IMAGE(berge, -INT(kameraX * 0.3), 0)
+HOP_CAMERA_SET(h, 480, 270)
+' in jedem Bild, nach HOP_STEP
+CAMERA_SET(INT(HOP_CAMERA_X(h)), INT(HOP_CAMERA_Y(h)))
 ```
+
+Die Kamera geht erst mit, wenn die Figur eine Ruhezone verlässt (`zone`, 16
+Pixel), schaut dann in Laufrichtung voraus (`ahead`, 40 Pixel) und hüpft nicht
+bei jedem Sprung mit. Sie bleibt im Level. Soll sie in einem Teil davon
+bleiben, solange die Figur dort ist, bekommt das Level Räume. Die vier Zahlen
+sind Spalte, Reihe, Breite und Höhe in Kacheln:
+
+```text
+level muehle
+  room 0 0 57 20
+  room 57 0 61 20
+```
+
+Beim Wechsel schwenkt die Kamera hinüber. Der Hintergrund läuft langsamer mit,
+wenn man sie malnimmt:
+
+```basic
+DRAW_IMAGE(berge, -INT(HOP_CAMERA_X(h) * 0.3), 0)
+```
+
+## Zeit und Geist
+
+`HOP_TIME` zählt die Sekunden seit dem Anfang des Levels und bleibt am Ziel
+stehen. `HOP_REPLAY$` liefert den Lauf als Text (rund sechs Kilobyte je
+Minute), und `HOP_GHOST_ADD` lässt ihn beim nächsten Mal als Geist mitlaufen:
+
+```basic
+HOP_LEVEL_START(h, "waldrand")
+DIM geist AS INTEGER = -1
+IF FILE_EXISTS("waldrand.lauf") THEN geist = HOP_GHOST_ADD(h, FILE_READ$("waldrand.lauf"))
+' in jedem Bild
+IF geist >= 0 THEN BOX(HOP_GHOST_X(h, geist) - 6, HOP_GHOST_Y(h, geist) - 22, HOP_GHOST_X(h, geist) + 5, HOP_GHOST_Y(h, geist) - 1, RGBA(200, 220, 255, 90))
+' am Ziel
+IF e = "goal" THEN FILE_WRITE("waldrand.lauf", HOP_REPLAY$(h))
+```
+
+Aufgezeichnet wird die Spur der Figur und nicht ihre Tasten. Ein alter Lauf
+bleibt darum gültig, auch wenn sich Gegner, Werte oder das Programm ändern. Ein
+Geist berührt nichts. Er endet mit dem Level.
 
 ## Befehle
 
@@ -349,6 +394,17 @@ DRAW_IMAGE(berge, -INT(kameraX * 0.3), 0)
 | `HOP_ATTACK(hop, reach, height = 0, amount = 1)` | ein Hieb nach vorn, so viele Pixel weit; liefert, wie viele Gegner und Blöcke er traf |
 | `HOP_SAVE$(hop)` | was geschafft ist, als Text |
 | `HOP_RESTORE(hop, state)` | liest einen Stand von `HOP_SAVE$` |
+| `HOP_CAMERA_SET(hop, width, height, ahead = 40, zone = 16)` | stellt die Kamera ein: sichtbarer Ausschnitt, Vorausschau, Ruhezone |
+| `HOP_CAMERA_X(hop)` | linker Rand des Bilds in der Welt |
+| `HOP_CAMERA_Y(hop)` | oberer Rand des Bilds in der Welt |
+| `HOP_TIME(hop)` | Sekunden seit dem Anfang des Levels; am Ziel bleibt die Uhr stehen |
+| `HOP_REPLAY$(hop)` | der Lauf als Text; leer nach `HOP_RESTORE` mitten im Level |
+| `HOP_GHOST_ADD(hop, replay)` | lässt einen Lauf als Geist mitlaufen und liefert seine Nummer |
+| `HOP_GHOST_X(hop, ghost)` | Mitte seiner Füße |
+| `HOP_GHOST_Y(hop, ghost)` | Höhe seiner Füße |
+| `HOP_GHOST_STATE$(hop, ghost)` | was er tut, wie `HOP_STATE$`; `gone`, wenn sein Lauf vorbei ist |
+| `HOP_GHOST_FACING(hop, ghost)` | 1 = schaut nach rechts, -1 = nach links |
+| `HOP_GHOST_TIME(hop, ghost)` | wie viele Sekunden sein Lauf dauerte |
 
 Ein Ding behält seine Nummer. Nur was im Spiel dazukam (ein Schuss etwa), gibt
 sie zehn Sekunden nach seinem Ende frei.
