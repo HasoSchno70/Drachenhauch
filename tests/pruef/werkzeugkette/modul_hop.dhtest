@@ -439,6 +439,85 @@ jump grab hang FALSE
 climb
 idle 32.0
 
+=== zu zweit
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_NEW("item o" + CHR$(10) + "  gives licht" + CHR$(10) + "shot s" + CHR$(10) + "  friendly" + CHR$(10) + "enemy g")
+SUB warten(bilder AS INTEGER, x AS FLOAT, x1 AS FLOAT)
+    DIM i AS INTEGER
+    HOP_SET_INPUT(h, x, 0, FALSE)
+    HOP_SET_INPUT(h, x1, 0, FALSE, player: 1)
+    FOR i = 1 TO bilder
+        HOP_STEP(h, 1 / 60)
+    NEXT
+    DIM e AS STRING = HOP_NEXT$(h)
+    WHILE e <> ""
+        PRINT e; HOP_EVENT_PLAYER(h); " ";
+        e = HOP_NEXT$(h)
+    WEND
+END SUB
+SUB falsch(p AS INTEGER, n AS INTEGER)
+    TRY
+        IF n = 0 THEN PRINT HOP_X(h, p) ELSE HOP_SET_PLAYERS(h, n)
+    CATCH e
+        PRINT e
+    END TRY
+END SUB
+HOP_LEVEL_NEW(h, ["..............", "...@..........", "##############"])
+PRINT HOP_PLAYERS(h); " "; HOP_EVENT_PLAYER(h)
+HOP_SET_PLAYERS(h, 2)
+warten(2, 0, 0)
+PRINT HOP_PLAYERS(h); " "; HOP_X(h); " "; HOP_X(h, 1) < HOP_X(h)
+warten(30, 1, -1)
+PRINT HOP_X(h) > 80; " "; HOP_X(h, 1) < 20; " "; HOP_FACING(h); " "; HOP_FACING(h, 1); " "; HOP_STATE$(h, 1); " "; HOP_VX(h, 1) <= 0
+' Jeder Befehl meint den genannten Spieler.
+HOP_SET_POS(h, 40, 32, 1)
+HOP_SET(h, "health", 5, 1)
+PRINT HOP_X(h, 1); " "; HOP_Y(h, 1); " "; HOP_GET(h, "health"); " "; HOP_GET(h, "health", 1); " "; HOP_ON_GROUND(h, 1)
+DIM s AS INTEGER = HOP_THING_ADD(h, "s", 60, 24, 1)
+DIM g AS INTEGER = HOP_THING_ADD(h, "g", 22, 32)
+PRINT HOP_THING_FACING(h, s); " "; HOP_ATTACK(h, 20); " "; HOP_ATTACK(h, 20, player: 1)
+HOP_PUSH(h, 0, -200, 1)
+PRINT HOP_VY(h); " "; HOP_VY(h, 1)
+warten(80, 0, 0)
+PRINT HOP_HURT(h, 9, 1); " "; HOP_HEALTH(h); " "; HOP_HEALTH(h, 1)
+warten(1, 0, 0)
+HOP_SET_POS(h, 150, 32)
+HOP_RESPAWN(h, 1)
+PRINT HOP_HEALTH(h, 1); " "; HOP_X(h); " "; ABS(HOP_X(h, 1) - HOP_X(h)) < 20
+HOP_RESPAWN(h)
+PRINT HOP_X(h); " "; HOP_X(h, 1) < HOP_X(h)
+falsch(2, 0)
+falsch(-1, 0)
+falsch(0, 5)
+HOP_SET_PLAYERS(h, 1)
+falsch(1, 0)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+1 -1
+2 56.0 TRUE
+TRUE TRUE 1 -1 run TRUE
+40.0 32.0 1.0 5.0 TRUE
+-1 0 1
+0.0 -200.0
+hit-1 kill-1 burst-1 land1 TRUE 1 0
+hurt1 dead1 5 150.0 TRUE
+56.0 TRUE
+HOP_X: den Spieler 2 gibt es nicht (Anzahl: 2)
+HOP_X: den Spieler -1 gibt es nicht (Anzahl: 2)
+HOP_SET_PLAYERS: count muss 1 bis 4 sein, nicht 5
+HOP_X: den Spieler 1 gibt es nicht (Anzahl: 1)
+
 === karten aus tiled und aus reihen
 IMPORT "helfer.dh"
 cargoBauen(HOP_QUELLE, "hop", CWD$())
@@ -701,3 +780,53 @@ groesse 960 540
 432 364 #B24A4E +-10
 720 382 #549670 +-10
 600 480 #262C3E +-10
+
+=== im laternenwald zu zweit
+' Die 2 holt den Lehrling dazu. Danach laufen mit den Pfeilen nur noch er und
+' mit D die Waerterin.
+DIM zeile AS STRING
+SUB merken()
+    DIM jetzt AS STRING = STR$(HOP_PLAYERS(h))
+    IF HOP_PLAYERS(h) = 2 THEN
+        DIM weg AS FLOAT = HOP_X(h, 1) - HOP_X(h)
+        jetzt = jetzt + IIF(weg > 50, " Lehrling vorn", IIF(weg < -50, " Waerterin vorn", ""))
+    END IF
+    IF jetzt <> zeile THEN PRINT jetzt
+    zeile = jetzt
+END SUB
+AUTOMATION_PLAY("ev.txt")
+--- programm ../../../examples/laternenwald/main.dh nach SETFPS(60)
+--- einschub nach     FLIP()
+merken()
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("lib")
+cargoBauen(HOP_QUELLE, "hop", PATHJOIN(CWD$(), "lib"))
+IF NOT DIR_EXISTS("_programm") THEN DIR_CREATE("_programm")
+COPYFILE(LEVEL, "_programm/wald.hop")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST LEVEL = "{sammlung}/../../../examples/laternenwald/wald.hop"
+--- datei _programm/ev.txt
+# die 2 (50), dann nach rechts der Lehrling (262) und laenger die Waerterin (68)
+c 8
+e 0 7 0 0 0 0
+e 5 2 50 0 0 0
+e 8 1 50 0 0 0
+e 15 2 262 0 0 0
+e 50 1 262 0 0 0
+e 60 2 68 0 0 0
+e 135 1 68 0 0 0
+e 140 1 68 0 0 0
+
+--- umgebung
+DHRT_PATH={fall}/lib
+DHRT_FRAMES=150
+--- erwartet
+1
+2
+2 Lehrling vorn
+2
+2 Waerterin vorn

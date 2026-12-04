@@ -25,6 +25,9 @@ dhrt run main.dh
   meisten kann man auch springen, auf Igel und Disteln nicht.
 * **R:** zurück zur letzten Laterne.
 * **Gamepad:** Kreuz oder Stick, A springt, X schwenkt.
+* **2:** zu zweit spielen, jederzeit. Dann lenken A/D/W/S, Leertaste und X die
+  Wärterin, die Pfeile, Eingabe und die rechte Umschalttaste (oder das Gamepad)
+  ihren Lehrling. Wer fällt oder zurückbleibt, kommt zum anderen.
 
 Figur, Gegner und Level stehen in `wald.hop`. Ein Level ist ein Bild aus
 Zeichen: `#` Erde, `/` und `\` Schrägen, `=` Bretter, `o` ein Licht. Zum
