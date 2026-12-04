@@ -114,6 +114,18 @@ impl Ton {
     /// Das Vorzeichen, ein Viertelton höher als +10.
     pub fn zeichen(&self) -> i32 { self.alter + 10 * self.hoeher as i32 }
     pub fn diatonisch(&self) -> i32 { self.oktave * 7 + self.stufe }
+    /// Wie der Notentext ihn schreibt: `f#4`.
+    pub fn text(&self) -> String {
+        if self.trommel > 0 { return trommel::name(self.trommel); }
+        let mut s = String::new();
+        s.push(NAMEN[self.stufe as usize]);
+        match self.alter { -2 => s.push_str("bb"), -1 => s.push('b'), 1 => s.push('#'), 2 => s.push_str("##"), _ => {} }
+        if self.zeigen == Zeigen::Immer && self.alter == 0 { s.push('n'); }
+        if self.hoeher { s.push('+'); }
+        s.push_str(&self.oktave.to_string());
+        match self.zeigen { Zeigen::Immer if self.alter != 0 => s.push('!'), Zeigen::Klammer => s.push('?'), _ => {} }
+        s
+    }
 }
 
 /// Ein Kopf einer Note oder eines Akkords, mit seinem Haltebogen zur
@@ -536,7 +548,29 @@ pub enum Sprung { DaCapo, DalSegno }
 pub const MAX_STIMMEN: usize = 4;
 
 /// Die Angaben über dem Stück, wie der Notentext sie nennt.
-pub const ANGABEN: [&str; 5] = ["title", "subtitle", "composer", "lyricist", "copyright"];
+pub const ANGABEN: [&str; 6] = ["title", "subtitle", "composer", "lyricist", "copyright", "text"];
+
+/// In welcher Sprache Notennamen stehen (`names=`).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Namen { Englisch, Deutsch, Silben }
+
+impl Namen {
+    const WERTE: [(&'static str, Namen); 3] = [("on", Namen::Englisch), ("german", Namen::Deutsch), ("solfege", Namen::Silben)];
+    /// Wie ein Ton in ihr heißt: `F#`, `Fis`, `Fa#`.
+    pub fn von(self, t: &Ton) -> String {
+        let (i, a) = (t.stufe as usize, t.alter);
+        if self == Namen::Deutsch {
+            let n = ["C", "D", "E", "F", "G", "A", "H"][i];
+            return match (i, a) {
+                (6, -1) => "B".into(),
+                (2 | 5, -2 | -1) => if a == -1 { format!("{}s", n) } else { format!("{0}s{1}s", n, n.to_lowercase()) },
+                _ => n.to_string() + &if a > 0 { "is" } else { "es" }.repeat(a.unsigned_abs() as usize),
+            };
+        }
+        let n = if self == Namen::Silben { ["Do", "Re", "Mi", "Fa", "Sol", "La", "Si"] } else { ["C", "D", "E", "F", "G", "A", "B"] };
+        n[i].to_string() + &if a > 0 { "#" } else { "b" }.repeat(a.unsigned_abs() as usize)
+    }
+}
 /// Die Wörter für Sprünge: Segno, Coda, Zur Coda, Fine, D.C., D.S.
 pub const MARKEN: [&str; 6] = ["segno", "coda", "tocoda", "fine", "dc", "ds"];
 /// So viele Legatobögen dürfen in einer Stimme ineinander offen sein.
@@ -622,14 +656,17 @@ pub struct Stueck {
     pub leere_weg: bool,
     /// So viele volle Takte je Zeile (0: was hineinpasst).
     pub takte_je_zeile: usize,
+    /// Unter jeder Note ihr Name.
+    pub notennamen: Option<Namen>,
     /// Die Stimmen, Stelle = System * 4 + Stimme; jede beginnt bei 0.
     pub stimmen: Vec<Vec<Element>>,
     /// In diese Stimme schreibt der Notentext gerade (Stelle wie oben).
     pub stimme: usize,
     /// Was an den Taktgrenzen steht, nach dem Tick.
     pub grenzen: BTreeMap<i64, Grenze>,
-    /// Titel, Untertitel, Komponist, Dichter, Fußzeile (Reihenfolge wie `ANGABEN`).
-    pub angaben: [String; 5],
+    /// Titel, Untertitel, Komponist, Dichter, Fußzeile, weitere Strophen in
+    /// Zeilen (Reihenfolge wie `ANGABEN`).
+    pub angaben: [String; 6],
     /// Das System, mit dem ein Instrument beginnt, und wie es heißt
     /// (`instrumente` in partitur.rs).
     pub namen: BTreeMap<usize, Name>,
@@ -920,7 +957,7 @@ fn marken_teil(e: &Element, erstes: bool, letztes: bool) -> String {
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
-            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], linien: BTreeMap::new(), schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: Tempo { zahl: 120.0, wert: None }, taktzahlen: false, seitenzahlen: false, versatz: BTreeMap::new(), programme: BTreeMap::new(), swing: false, stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, griffbilder: false, griffe_hand: BTreeMap::new(), verbund: BTreeMap::new(), takte_je_zeile: 0, leere_weg: false,
+            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], linien: BTreeMap::new(), schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: Tempo { zahl: 120.0, wert: None }, taktzahlen: false, seitenzahlen: false, versatz: BTreeMap::new(), programme: BTreeMap::new(), swing: false, stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, griffbilder: false, griffe_hand: BTreeMap::new(), verbund: BTreeMap::new(), takte_je_zeile: 0, notennamen: None, leere_weg: false,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: vec![], gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
             angaben: Default::default(), namen: BTreeMap::new(), lied: BTreeMap::new(), kurzer_strich: None,
@@ -1898,6 +1935,16 @@ impl Stueck {
                 "auto" => 0,
                 _ => v.parse().ok().filter(|n| (1..=32).contains(n)).ok_or_else(|| format!("bars={} -- erwartet 1 bis 32 Takte je Zeile oder auto", v))?,
             },
+            "names" => self.notennamen = match v {
+                "off" => None,
+                _ => Some(Namen::WERTE.iter().find(|n| n.0 == v).ok_or_else(|| format!("names={} -- erwartet on, german, solfege oder off", v))?.1),
+            },
+            "text" => {
+                let t = text_lesen(k, v)?;
+                let da = &mut self.angaben[5];
+                if !da.is_empty() { da.push('\n'); }
+                da.push_str(&t);
+            }
             "hide" => self.leere_weg = match v {
                 "on" => true,
                 "off" => false,
@@ -1960,7 +2007,7 @@ impl Stueck {
                 let i = ANGABEN.iter().position(|&a| a == k).unwrap();
                 self.angaben[i] = text_lesen(k, v)?;
             }
-            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, swing, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, pages, title, subtitle, composer, lyricist oder copyright", k)),
+            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, swing, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, text, title, subtitle, composer, lyricist oder copyright", k)),
         }
         Ok(())
     }
@@ -2108,11 +2155,12 @@ impl Stueck {
         if self.geschrieben { t.push_str(" written=on"); }
         if self.mehrtaktpausen { t.push_str(" multirest=on"); }
         if self.takte_je_zeile > 0 { t.push_str(&format!(" bars={}", self.takte_je_zeile)); }
+        if let Some(n) = self.notennamen { t.push_str(&format!(" names={}", Namen::WERTE.iter().find(|w| w.1 == n).unwrap().0)); }
         if self.leere_weg { t.push_str(" hide=on"); }
         if self.swing { t.push_str(" swing=on"); }
         if self.griffbilder { t.push_str(" frames=on"); }
         for (a, g) in &self.griffe_hand { t.push_str(&format!(" frame={}", text_schreiben(&format!("{} {}", a, crate::griffbild::text(g))))); }
-        for (k, a) in ANGABEN.iter().zip(&self.angaben) {
+        for (k, a) in ANGABEN.iter().zip(&self.angaben[..5]) {
             if !a.is_empty() { t.push_str(&format!(" {}={}", k, text_schreiben(a))); }
         }
         let name = |s: usize| self.namen.get(&s).map(|n| {
@@ -2136,6 +2184,7 @@ impl Stueck {
                 t.push_str(&self.stimme_text(v, v == laengste, &w, &an));
             }
         }
+        for z in self.angaben[5].lines() { t.push_str(&format!("\ntext={}", text_schreiben(z))); }
         t.push('\n');
         t
     }
@@ -2204,17 +2253,6 @@ impl Stueck {
         let anw = |pos: i64, zeile: &mut String| {
             for (p, t) in anweisungen { if *p == pos { zeile.push_str(t); } }
         };
-        let ton_text = |ton: &Ton| {
-            if ton.trommel > 0 { return trommel::name(ton.trommel); }
-            let mut s = String::new();
-            s.push(NAMEN[ton.stufe as usize]);
-            match ton.alter { -2 => s.push_str("bb"), -1 => s.push('b'), 1 => s.push('#'), 2 => s.push_str("##"), _ => {} }
-            if ton.zeigen == Zeigen::Immer && ton.alter == 0 { s.push('n'); }
-            if ton.hoeher { s.push('+'); }
-            s.push_str(&ton.oktave.to_string());
-            match ton.zeigen { Zeigen::Immer if ton.alter != 0 => s.push('!'), Zeigen::Klammer => s.push('?'), _ => {} }
-            s
-        };
         if marken { zeile.push_str(&self.grenze_text(0, true)); }
         // Liedtext: vor der ersten Note einer Folge von Noten mit Silben
         // (je Strophe) alle Silben der Folge -- Noten, die eine Silbe nehmen
@@ -2272,9 +2310,9 @@ impl Stueck {
                     let (w, punkte, _) = zerlegen(g.wert)[0];
                     let dauer = format!("/{}{}", GANZE / w, ".".repeat(punkte as usize));
                     if g.koepfe.len() == 1 {
-                        zeile.push_str(&format!(" {}{}", ton_text(&g.koepfe[0].ton), dauer));
+                        zeile.push_str(&format!(" {}{}", g.koepfe[0].ton.text(), dauer));
                     } else {
-                        let toene: Vec<String> = g.koepfe.iter().map(|k| ton_text(&k.ton)).collect();
+                        let toene: Vec<String> = g.koepfe.iter().map(|k| k.ton.text()).collect();
                         zeile.push_str(&format!(" <{}>{}", toene.join(" "), dauer));
                     }
                 }
@@ -2292,7 +2330,7 @@ impl Stueck {
                 match e.koepfe.len() {
                     0 => { zeile.push(if e.unsichtbar { 's' } else { 'r' }); zeile.push_str(&dauer); }
                     1 => {
-                        zeile.push_str(&ton_text(&e.koepfe[0].ton));
+                        zeile.push_str(&e.koepfe[0].ton.text());
                         zeile.push_str(&dauer);
                         if !letztes || e.koepfe[0].bogen { zeile.push('~'); }
                     }
@@ -2300,7 +2338,7 @@ impl Stueck {
                         // Alle gebunden: ein `~` hinter dem Akkord, sonst je Ton.
                         let alle = !letztes || e.koepfe.iter().all(|k| k.bogen);
                         let toene: Vec<String> = e.koepfe.iter().map(|k| {
-                            let mut s = ton_text(&k.ton);
+                            let mut s = k.ton.text();
                             if !alle && k.bogen { s.push('~'); }
                             s
                         }).collect();

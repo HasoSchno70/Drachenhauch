@@ -131,8 +131,8 @@ pub fn svg(satz: &Satz, breite: f64, seite: f64, nr: Option<usize>) -> String {
         let (text, gy, groesse, anker, art) = if g[4] == 1.0 {
             (char::from_u32(g[0] as u32).unwrap_or(' ').to_string(), gy + h / 2.0, h / 0.73, "middle", " font-weight=\"bold\"")
         } else {
-            let anker = match g[4] as i64 { 2 => "end", 4 => "start", _ => "middle" };
-            (satz.woerter[g[0] as usize].clone(), gy, h / 1.164, anker, if g[4] == 5.0 { "" } else { " font-weight=\"bold\" font-style=\"italic\"" })
+            let anker = match g[4] as i64 { 2 => "end", 4 | 6 => "start", _ => "middle" };
+            (satz.woerter[g[0] as usize].clone(), gy, h / 1.164, anker, if g[4] >= 5.0 { "" } else { " font-weight=\"bold\" font-style=\"italic\"" })
         };
         x.push_str(&format!("<text x=\"{}\" y=\"{}\" font-size=\"{}\" text-anchor=\"{}\" font-family=\"DejaVu Serif, Georgia, serif\"{}>{}</text>\n",
             z(gx), y(gy), z(groesse), anker, art, xml_text(&text)));

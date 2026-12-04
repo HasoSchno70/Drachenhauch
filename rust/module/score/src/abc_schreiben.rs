@@ -132,6 +132,7 @@ pub fn schreiben(st: &Stueck) -> String {
     for (s, alle) in systeme.iter().enumerate() {
         for &v in alle { stimme(&mut t, st, s, v, alle[0] == v, stimmen.len() > 1, nr(v), &takte); }
     }
+    for z in st.angaben[5].lines() { t.push_str(&format!("W:{}\n", z.replace('%', "\\%"))); }
     t
 }
 
@@ -330,6 +331,7 @@ mod tests {
             "time=3/4 key=D tempo=96 title=\"Lied\" composer=\"Ich\" c#4/4 d5/8 f# e/16 c c# c | c4/2. | r/2. | <c4 e g>/4 r/8 d#4/4. |",
             "time=6/8 key=Bb bb4/8 a g f4/4. | {3 c5/8 d e} {3:2 f/4 e/8} f/4 |",
             "c5/4-. d-> e-fermata f-tr | c/8( d e f) {grace/ d} g/4 {grace b4/16 c5} a/4 | !p c/4 d !f e f ||",
+            "title=\"Mond 5%\" c5/1 | text=\"2. Der Mond 100% rund\" text=\"\" text=\"3. Ende\"",
             "|: c5/1 | [1 d/1 :| [2 e/1 ] || mark=\"B\" f/1 | segno g/1 | fine a/1 | ds",
             "lyrics=\"Al-le mei-ne _ Ent-chen\" lyrics2=\"zwei\" c5/4 d e f | g a/2.~ | a/1 | b/4 b b b |",
             "\"Am\" c5/2 above=\"dolce\" below=\"leise\" e | \"C\" \"G7\"@2 c/1 | tempo=60 d/1 |",

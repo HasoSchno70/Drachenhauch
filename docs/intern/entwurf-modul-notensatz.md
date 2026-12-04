@@ -389,6 +389,7 @@ d5/4 g4/8 a b c5 | d5/4 g4 g | e5/4 c5/8 d e f# | g5/4 g4~ g/8 r |
 | `time=free` `partial=5/4`, `{3 c4/4 {3 d/8 e f } g/4 }`, <code>&#124;dashed</code>, `c#+4` | freie und überlange Takte, Triolen ineinander und über den Taktstrich, besondere Taktstriche, Vierteltöne (11) |
 | `-ho` `-po` `-bend1` … `-vib`, `lines=1` | Gitarrentechniken, Schlagzeug auf weniger Linien (12) |
 | `bars=4` | so viele Takte je Zeile (13) |
+| `names=german`, `text="2. Es war"` | Notennamen unter den Noten, weitere Strophen unter dem Lied (14) |
 | `partial=1/4`, `tempo=` überall, `above=` `below=` `mark=` `numbers=on` | Auftakt, Tempowechsel, Texte, Übungszeichen, Taktzahlen (5) |
 | `{trem3 c4/2 e}`, `clef=tab` `tuning=` `-s2`, `fig="6 4"`, `written=on` | Tremolo zwischen zwei Noten, Tabulatur, Generalbass, geschriebene Partitur (7) |
 | `part="Violine" abbr="Vl."` | mit diesem System beginnt ein Instrument (5) |
@@ -607,3 +608,22 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
      Zwischenablage reichen und auch von Hand schreiben.
    - Ein Takt `sim` zeigt, was davor steht. Wird dort etwas eingefügt, muss er
      vorher ausgeschrieben werden, sonst ändert er sich mit.
+14. **gebaut**: Stelle und Ton zu einem Mausklick, Akkorde erkennen, benennen
+   und mitspielen, Notennamen, weitere Strophen unter dem Lied. Funde:
+   - Eine Melodie allein sagt wenig über ihre Akkorde: c d e f ergab erst Dm7.
+     Gesucht wird darum der beste Weg über alle Schläge. Die drei
+     Hauptdreiklänge sind billiger als die anderen, und der Bass zählt nur,
+     wenn mehrere Stimmen da sind.
+   - Dieselben Töne sind C6 und Am7. Der Grundton im Bass entscheidet, und ein
+     Dreiklang mit anderem Bass (Am/C) geht vor einem Vierklang mit Lücke.
+   - Akkordsymbole stießen aneinander (F#m ist breiter als drei Zeichen einer
+     Schätzung) und an die Ziffern der Klammern darüber. Auf beides kam erst
+     ein Bild des Beispiels mit gefundenen Akkorden.
+15. **gebaut**: mehrere Systeme auf einmal kopieren und einfügen, Gespieltes
+   nach Zeit und Dauer vergleichen, ABC mit Makros (`m:`), eigenen Zeichen
+   (`U:`) und dem Kopf einer Datei. Funde:
+   - Ein System, das früher endet als das Stück, muss beim Kopieren als Pause
+     mitkommen. Sonst bliebe beim Einfügen dort stehen, was die andere Hand
+     vorher spielte.
+   - Makros und eigene Zeichen sind beide Textersatz vor dem Lesen, aber in
+     zwei Durchgängen: Was ein Makro schreibt, darf eigene Zeichen enthalten.

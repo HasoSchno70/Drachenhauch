@@ -255,6 +255,10 @@ fn angaben_lesen(st: &mut Stueck, w: &Knoten) {
             let i = match c.attr("type") { Some("composer") => 2, Some("lyricist") | Some("poet") => 3, _ => continue };
             if st.angaben[i].is_empty() { st.angaben[i] = c.text.trim().to_string(); }
         }
+        if let Some(m) = id.kind("miscellaneous") {
+            let z: Vec<&str> = m.alle("miscellaneous-field").filter(|f| f.attr("name") == Some("text")).map(|f| f.text.trim()).collect();
+            st.angaben[5] = z.join("\n");
+        }
         if let Some(t) = id.text_von("rights") { st.angaben[4] = t.split_whitespace().collect::<Vec<_>>().join(" "); }
     }
 }
@@ -1627,7 +1631,7 @@ pub fn schreiben(st: &Stueck) -> String {
     x.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n");
     x.push_str("<!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\">\n");
     x.push_str("<score-partwise version=\"4.0\">\n");
-    let [titel, unter, komponist, dichter, rechte] = &st.angaben;
+    let [titel, unter, komponist, dichter, rechte, strophen] = &st.angaben;
     if !titel.is_empty() {
         x.push_str(&format!("  <work>\n    <work-title>{}</work-title>\n  </work>\n", xml_text(titel)));
     }
@@ -1636,7 +1640,14 @@ pub fn schreiben(st: &Stueck) -> String {
         if !wer.is_empty() { x.push_str(&format!("    <creator type=\"{}\">{}</creator>\n", art, xml_text(wer))); }
     }
     if !rechte.is_empty() { x.push_str(&format!("    <rights>{}</rights>\n", xml_text(rechte))); }
-    x.push_str("    <encoding>\n      <software>Drachenhauch score</software>\n    </encoding>\n  </identification>\n");
+    x.push_str("    <encoding>\n      <software>Drachenhauch score</software>\n    </encoding>\n");
+    // (eine Stelle für Strophen unter den Noten hat MusicXML nicht)
+    if !strophen.is_empty() {
+        x.push_str("    <miscellaneous>\n");
+        for z in strophen.lines() { x.push_str(&format!("      <miscellaneous-field name=\"text\">{}</miscellaneous-field>\n", xml_text(z))); }
+        x.push_str("    </miscellaneous>\n");
+    }
+    x.push_str("  </identification>\n");
     if !unter.is_empty() {
         x.push_str(&format!("  <credit page=\"1\">\n    <credit-type>subtitle</credit-type>\n    <credit-words>{}</credit-words>\n  </credit>\n", xml_text(unter)));
     }
@@ -1994,6 +2005,14 @@ mod tests {
         let z = lesen(&x, 0).unwrap();
         assert_eq!(z.text(), s.text());
         assert_eq!(z.ereignisse(), s.ereignisse());
+    }
+
+    #[test]
+    fn weitere_strophen_hin_und_zurueck() {
+        let s = stueck("c4/1 | text=\"2. Mond & Stern\" text=\"\" text=\"3. Ende\"");
+        assert_eq!(lesen(&schreiben(&s), 0).unwrap().angaben[5], "2. Mond & Stern
+
+3. Ende");
     }
 
     #[test]
