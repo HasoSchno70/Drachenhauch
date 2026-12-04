@@ -167,6 +167,7 @@ IMPORT "einspielen.dh"
 DIM m AS INTEGER = GUI_MENU(oben, "Datei")
 eintrag(m, "Neu ...", "neu", "Strg+N")
 eintrag(m, "Öffnen ...", "oeffnen", "Strg+O")
+eintrag(m, "Zuletzt geöffnet ...", "zuletzt", "Strg+Umschalt+O")
 eintrag(m, "Sichern", "sichern", "Strg+S")
 eintrag(m, "Sichern unter ...", "sichernunter", "Strg+Umschalt+S")
 GUI_MENU_SEPARATOR(m)
@@ -264,9 +265,12 @@ GUI_MENU_SEPARATOR(m)
 eintrag(m, "Seiten", "seiten", "F7")
 DIM miSeiten AS INTEGER = punkte[LEN(punkte) - 1]
 GUI_MENU_SET_CHECKED(miSeiten, FALSE)
+eintrag(m, "Gehe zu Takt ...", "gehe", "Strg+G")
 eintrag(m, "Größer", "zoom 1", "Strg++")
 eintrag(m, "Kleiner", "zoom -1", "Strg+-")
 eintrag(m, "Normale Größe", "zoom 0", "Strg+0")
+GUI_MENU_SEPARATOR(m)
+eintrag(m, "Tasten", "tasten", "F1")
 
 ' Eine Werkzeugleiste und was ihre Knoepfe tun (Trenner: "").
 DIM leiste1 AS GUI_WIDGET = GUI_TOOLBAR(oben, 0, 0, SCREENWIDTH(), LEISTE)
@@ -337,6 +341,24 @@ GUI_WINDOW_CHROME(mitte, FALSE)
 GUI_WINDOW_SET_MOVABLE(mitte, FALSE)
 GUI_WINDOW_BACKGROUND(mitte, TRUE)
 DIM flaeche AS GUI_WIDGET = GUI_CANVAS(mitte, 0, 0, SCREENWIDTH(), 600)
+' Rechtsklick: was zu der Auswahl passt
+m = GUI_CONTEXT(mitte)
+eintrag(m, "Ab hier spielen", "spielenab")
+GUI_MENU_SEPARATOR(m)
+eintrag(m, "Ausschneiden", "ausschneiden")
+eintrag(m, "Kopieren", "kopieren")
+eintrag(m, "Einfügen", "einfuegen")
+eintrag(m, "Als Notentext ...", "alstext")
+GUI_MENU_SEPARATOR(m)
+eintrag(m, "Haltebogen", "halten")
+eintrag(m, "Legatobogen", "bogen")
+eintrag(m, "Anders schreiben", "anders")
+auswahlMenu(m, "Stärke", ["pp=staerke !pp", "p=staerke !p", "mp=staerke !mp", "mf=staerke !mf", "f=staerke !f", "ff=staerke !ff", "Crescendo=gabel !cresc", "Diminuendo=gabel !dim", "keine=staerke "])
+eintrag(m, "Akkordsymbol ...", "akkord")
+eintrag(m, "Liedtext ab hier ...", "lied")
+GUI_MENU_SEPARATOR(m)
+eintrag(m, "Takte verdoppeln", "taktdoppelt")
+eintrag(m, "Takte löschen", "taktweg")
 DIM unten AS GUI_WINDOW = GUI_WINDOW("Status", 0, 700, SCREENWIDTH(), FUSS)
 GUI_WINDOW_CHROME(unten, FALSE)
 GUI_WINDOW_SET_MOVABLE(unten, FALSE)
@@ -859,6 +881,7 @@ END SUB
 SUB oeffnen(p AS STRING)
     TRY
         frisch(SCORE_LOAD(p, -1), p)
+        zuletztMerken(p)
         melden(PATH_BASE(p) + ": " + STR$(SCORE_MEASURES(stueck)) + " Takte")
     CATCH e
         melden(e)
@@ -875,6 +898,7 @@ FUNCTION sichern(fragen AS BOOLEAN) AS BOOLEAN
         IF LOWER$(RIGHT$(p, 4)) <> ".mid" AND LOWER$(RIGHT$(p, 4)) <> ".svg" THEN
             pfad = p
             geaendert = FALSE
+            zuletztMerken(p)
         END IF
         melden(PATH_BASE(p) + " gesichert")
         RETURN TRUE
@@ -949,6 +973,7 @@ END SUB
 
 ' Was nach der Frage "nicht gesichert" weitergeht.
 DIM danach AS STRING = ""
+DIM danachPfad AS STRING = ""
 
 SUB weiter(was AS STRING)
     SELECT CASE was
@@ -958,6 +983,8 @@ SUB weiter(was AS STRING)
         CASE "oeffnen"
             DIM p AS STRING = FILE_OPEN_DIALOG("Stück öffnen", "musicxml,mxl,xml,abc,mid,txt")
             IF p <> "" THEN oeffnen(p)
+        CASE "diesesOeffnen"
+            oeffnen(danachPfad)
         CASE "ende"
             fertig = TRUE
     END SELECT
@@ -981,9 +1008,18 @@ SUB antwort(wozu AS STRING, a AS INTEGER, t AS STRING)
         END IF
         RETURN
     END IF
+    IF wozu = "gerettet?" THEN
+        IF a = 1 THEN wiederherstellen()
+        IF a = 2 THEN rettungWeg(gefunden)
+        RETURN
+    END IF
     IF a <> 1 THEN RETURN
     DIM teil AS ARRAY OF STRING = SPLIT$(wozu + " ", " ")
     SELECT CASE teil[0]
+        CASE "gehe"
+            DIM nr AS INTEGER = MAX(1, MIN(SCORE_MEASURES(stueck), VAL(t))) - 1
+            waehlen(SCORE_MEASURE_START(stueck, nr), SCORE_MEASURE_START(stueck, nr + 1), mSys, mSys, 0)
+            zeigen(mBeat, mSys)
         CASE "info"
             vorher()
             SCORE_SET_INFO(stueck, teil[1], t)
@@ -1011,6 +1047,7 @@ END FUNCTION
 DIM wiederholt AS BOOLEAN = FALSE       ' spielt die Auswahl immer wieder
 IMPORT "zeichen.dh"
 IMPORT "ueben.dh"
+IMPORT "merken.dh"
 
 ' ---- Alle Befehle -----------------------------------------------------------
 
@@ -1020,6 +1057,12 @@ SUB tun(befehl AS STRING)
     SELECT CASE teil[0]
         CASE "neu", "oeffnen", "ende"
             mitSichern(teil[0])
+        CASE "zuletzt"
+            zuletztZeigen()
+        CASE "tasten"
+            fensterZeigen(tastenFenster, TRUE)
+        CASE "gehe"
+            fragen("gehe", "Gehe zu Takt", "Takt (1 bis " + STR$(SCORE_MEASURES(stueck)) + "):", STR$(erster() + 1))
         CASE "sichern"
             sichern(FALSE)
         CASE "sichernunter"
@@ -1340,8 +1383,26 @@ SUB ziehen(x AS FLOAT, y AS FLOAT)
     hoeren(INT(o[2]), nSys[ziehNote])
 END SUB
 
+' Der Takt, in dem ein Punkt liegt (o: was SCORE_POINT von ihm sagt).
+SUB taktWaehlen(o AS ARRAY OF FLOAT)
+    DIM takt AS INTEGER = SCORE_MEASURE_AT(stueck, MIN(o[0], stueckEnde() - 0.01))
+    waehlen(SCORE_MEASURE_START(stueck, takt), SCORE_MEASURE_START(stueck, takt + 1), INT(o[1]), INT(o[1]), 0)
+END SUB
+
+' Das Kontextmenue meint, was unter der Maus liegt; eine Auswahl dort bleibt.
+' (Es ist schon offen: die Maus steht ueber ihm, nicht mehr ueber dem Blatt.)
+SUB rechtsklick(x AS FLOAT, y AS FLOAT)
+    IF MOUSE_Y() < blattOben OR MOUSE_Y() > blattOben + blattHoch OR MOUSE_X() > SCREENWIDTH() - daneben THEN RETURN
+    DIM o AS ARRAY OF FLOAT = SCORE_POINT(stueck, x, y)
+    IF LEN(o) = 0 THEN RETURN
+    DIM i AS INTEGER = SCORE_NOTE_AT(stueck, x, y)
+    IF i >= 0 AND ARRAY_INDEXOF(markiert, i) < 0 THEN noteWaehlen(i)
+    IF i < 0 AND NOT (gewaehlt AND o[0] > wVon - 0.001 AND o[0] < wBis AND o[1] >= wSys AND o[1] <= wSys2) THEN taktWaehlen(o)
+END SUB
+
 SUB maus(ox AS FLOAT, oy AS FLOAT)
     vorschau = []
+    IF MOUSE_HIT(1) THEN rechtsklick((MOUSE_X() - ox) / sp, hinauf((MOUSE_Y() - oy) / sp))
     IF NOT GUI_HOVERED(flaeche) THEN RETURN
     DIM x AS FLOAT = (MOUSE_X() - ox) / sp
     DIM y AS FLOAT = hinauf((MOUSE_Y() - oy) / sp)
@@ -1390,7 +1451,7 @@ SUB maus(ox AS FLOAT, oy AS FLOAT)
         IF um AND gewaehlt THEN
             waehlen(MIN(a, wVon), MAX(b, wBis), MIN(wSys, INT(o[1])), MAX(wSys2, INT(o[1])), 0)
         ELSE
-            waehlen(a, b, INT(o[1]), INT(o[1]), 0)
+            taktWaehlen(o)
         END IF
     ELSE
         gewaehlt = FALSE
@@ -1481,12 +1542,13 @@ WHILE NOT fertig
     leuteLesen()
     tastaturLesen()
     uebenLesen()
+    merkenLesen()
     IF dlgFuer <> "" THEN
         DIM a AS INTEGER = GUI_ANSWER(dlg)
         IF a <> 0 THEN
             DIM wozu AS STRING = dlgFuer
             dlgFuer = ""
-            IF wozu = "gesichert?" THEN antwort(wozu, a, "") ELSE antwort(wozu, a, GUI_DIALOG_TEXT(dlg))
+            IF RIGHT$(wozu, 1) = "?" THEN antwort(wozu, a, "") ELSE antwort(wozu, a, GUI_DIALOG_TEXT(dlg))
         END IF
     END IF
     gerollt = MAX(0, MIN(luft + hoehe * sp + 100 - blattHoch, gerollt))
@@ -1530,3 +1592,4 @@ WHILE NOT fertig
     GUI_DRAW_TOP()
     FLIP()
 WEND
+rettungWeg(rettung)

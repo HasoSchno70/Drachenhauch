@@ -1,0 +1,143 @@
+' ============================================================
+'  Zuletzt geoeffnet, Wiederherstellen, Tastenuebersicht (Noteneditor)
+' ============================================================
+'  Gehoert zu editor.dh. Solange ein Stueck nicht gesichert ist, liegt alle paar
+'  Sekunden eine Kopie im Ordner des Benutzers; wer ordentlich aufhoert, raeumt
+'  sie weg. Bleibt eine liegen, fragt der naechste Start danach.
+'  (DH_NOTEN_ORDNER nennt einen anderen Ordner, etwa fuer Proben.)
+' ============================================================
+IMPORT "zeit"
+
+DIM ordner AS STRING = GETENV$("DH_NOTEN_ORDNER")
+IF ordner = "" THEN ordner = DIR_USER_DATA$("Noteneditor")
+
+' ---- Zuletzt geoeffnet ----------------------------------------------------------
+
+DIM zuletztFenster AS GUI_WINDOW = dialogFenster("Zuletzt geöffnet", 560, 380)
+DIM zuletztListe AS GUI_WIDGET = GUI_LISTBOX(zuletztFenster, 16, 16, 528, 270, [])
+DIM zuletztKnopf AS ARRAY OF INTEGER = dialogKnoepfe(zuletztFenster, "Öffnen")
+
+' Die Pfade, der neueste zuerst; was es nicht mehr gibt, faellt weg.
+FUNCTION zuletztPfade() AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM p AS STRING
+    IF NOT FILE_EXISTS(PATHJOIN(ordner, "zuletzt.txt")) THEN RETURN aus
+    FOR EACH p IN FILE_READ_LINES(PATHJOIN(ordner, "zuletzt.txt"))
+        IF p <> "" AND FILE_EXISTS(p) THEN ARRAY_PUSH(aus, p)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+SUB zuletztMerken(p AS STRING)
+    DIM neu AS ARRAY OF STRING = [p]
+    DIM alt AS STRING
+    TRY
+        FOR EACH alt IN zuletztPfade()
+            IF NOT FILE_SAME(alt, p) AND LEN(neu) < 12 THEN ARRAY_PUSH(neu, alt)
+        NEXT
+        FILE_WRITE(PATHJOIN(ordner, "zuletzt.txt"), JOIN$(neu, CHR$(10)))
+    CATCH e
+        ' (ohne diese Liste geht alles andere auch)
+    END TRY
+END SUB
+
+SUB zuletztZeigen()
+    DIM p AS STRING
+    GUI_LISTBOX_CLEAR(zuletztListe)
+    FOR EACH p IN zuletztPfade()
+        GUI_LISTBOX_ADD(zuletztListe, PATH_BASE(p) + "   " + PATH_DIR(p))
+    NEXT
+    IF GUI_LISTBOX_COUNT(zuletztListe) = 0 THEN
+        melden("Noch kein Stück geöffnet oder gesichert.")
+        RETURN
+    END IF
+    GUI_LISTBOX_SET_SELECTED(zuletztListe, 0)
+    fensterZeigen(zuletztFenster, TRUE)
+    GUI_FOCUS(zuletztListe)
+END SUB
+
+' ---- Wiederherstellen -------------------------------------------------------------
+
+DIM rettung AS STRING = PATHJOIN(ordner, "rettung-" + STR$(INT(TIME_UNIX() * 1000)) + ".txt")
+DIM gefunden AS STRING = ""             ' die Kopie, nach der gerade gefragt wird
+DIM merkenAb AS FLOAT = 0
+DIM gestartet AS FLOAT = TIMER()
+
+SUB rettungWeg(p AS STRING)
+    TRY
+        IF FILE_EXISTS(p) THEN FILE_DELETE(p)
+    CATCH e
+    END TRY
+END SUB
+
+' Eine Kopie, um die sich seit einer Weile niemand kuemmert. (Ein zweiter
+' Editor, der noch laeuft, schreibt seine alle fuenf Sekunden neu.)
+SUB rettungSuchen()
+    DIM n AS STRING
+    FOR EACH n IN DIR_LIST(ordner, "rettung-*.txt")
+        DIM p AS STRING = PATHJOIN(ordner, n)
+        IF p <> rettung AND FILE_TIME(p) < TIME_NOW() - 12 THEN
+            gefunden = p
+            dlg = GUI_DIALOG("Noteneditor", "Beim letzten Mal ging ein Stück verloren, das nicht gesichert war.", "Wiederherstellen|Verwerfen|Später")
+            dlgFuer = "gerettet?"
+            gestartet = -1000       ' einmal fragen genuegt
+            RETURN
+        END IF
+    NEXT
+END SUB
+
+SUB wiederherstellen()
+    TRY
+        DIM t AS STRING = FILE_READ$(gefunden)
+        DIM k AS INTEGER = INSTR(t, CHR$(10))
+        frisch(SCORE_NEW(MID$(t, k + 1)), REPLACE$(LEFT$(t, k), CHR$(13), ""))
+        geaendert = TRUE
+        merkenAb = 0
+        rettungWeg(gefunden)
+        melden("Wiederhergestellt, noch nicht gesichert")
+    CATCH e
+        misslungen(e)
+    END TRY
+END SUB
+
+' Je Bild einmal.
+SUB merkenLesen()
+    IF GUI_CLICKED(tastenKnopf) THEN fensterZeigen(tastenFenster, FALSE)
+    IF GUI_CLICKED(zuletztKnopf[1]) THEN fensterZeigen(zuletztFenster, FALSE)
+    IF GUI_CLICKED(zuletztKnopf[0]) OR GUI_DOUBLE_CLICKED(zuletztListe) THEN
+        danachPfad = zuletztPfade()[MAX(0, GUI_LISTBOX_SELECTED(zuletztListe))]
+        fensterZeigen(zuletztFenster, FALSE)
+        mitSichern("diesesOeffnen")
+    END IF
+    IF TIMER() < merkenAb THEN RETURN
+    merkenAb = TIMER() + 5
+    IF geaendert THEN
+        TRY
+            FILE_WRITE(rettung, pfad + CHR$(10) + SCORE_TEXT$(stueck))
+        CATCH e
+        END TRY
+    ELSE
+        rettungWeg(rettung)
+        IF TIMER() < gestartet + 40 AND dlgFuer = "" AND NOT GUI_MODAL() THEN rettungSuchen()
+    END IF
+END SUB
+
+' ---- Tasten -------------------------------------------------------------------------
+
+DIM tastenListe AS ARRAY OF STRING = [ _
+    "Klick, Umschalt+Klick|auswählen, bis hierher auswählen", "Rechtsklick|was damit geht", _
+    "N|Noten schreiben an und aus", "C D E F G A H|eine Note schreiben", "Umschalt+Buchstabe|den Ton in den Akkord davor", _
+    "1 2 4 8 6 3|Notenwert: Ganze bis Zweiunddreißigstel", "Punkt, P|punktiert, Pause", _
+    "Links, Rechts|zur vorigen und nächsten Note", "Hoch, Runter|Ton höher, tiefer (mit Strg eine Oktave)", _
+    "Entf|eine Pause daraus machen", "T, S, J|Haltebogen, Legatobogen, fis oder ges", _
+    "Leertaste|spielen und anhalten", "Strg+W|die Auswahl beim Spielen wiederholen", _
+    "Strg+M|auf der MIDI-Tastatur mitspielen", "Strg+E|die Auswahl als Notentext", "Esc|nichts auswählen, nicht mehr schreiben"]
+DIM tastenFenster AS GUI_WINDOW = dialogFenster("Tasten", 560, 80 + 25 * LEN(tastenListe) + 44)
+DIM tastenNr AS INTEGER
+FOR tastenNr = 0 TO LEN(tastenListe) - 1
+    GUI_LABEL(tastenFenster, LEFT$(tastenListe[tastenNr], INSTR(tastenListe[tastenNr], "|")), 16, 14 + 25 * tastenNr)
+    GUI_LABEL(tastenFenster, MID$(tastenListe[tastenNr], INSTR(tastenListe[tastenNr], "|") + 1), 210, 14 + 25 * tastenNr)
+NEXT
+DIM tastenKnopf AS GUI_WIDGET = GUI_BUTTON(tastenFenster, "Schließen", 440, GUI_WINDOW_CONTENT_H(tastenFenster) - 44, 100, 32)
+GUI_WINDOW_DEFAULT(tastenFenster, tastenKnopf)
+GUI_WINDOW_CANCEL(tastenFenster, tastenKnopf)
