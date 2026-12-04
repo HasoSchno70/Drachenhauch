@@ -486,7 +486,7 @@ fn laternenwald_ist_zu_schaffen() {
         let mut offen: HashSet<i64> = (0..s.w.dinge.len()).filter(|&i| s.w.dinge[i].da && !s.w.dinge[i].sorte.fest()).map(|i| i as i64).collect();
         offen.insert(-1); // das Ziel
         // Was sich ausser der Figur merken muss, wo sie war.
-        let merken = |s: &Spiel| (s.f.clone(), s.w.zeit, s.zaehler.clone(), s.w.dinge.iter().map(|d| (d.da, d.an, d.soll, d.offen, d.uhr, d.weg)).collect::<Vec<_>>());
+        let merken = |s: &Spiel| (s.f.clone(), s.w.zeit, s.zaehler.clone(), s.w.dinge.iter().map(|d| (d.da, d.an, d.soll, d.offen, d.uhr, d.weg, (d.x, d.y))).collect::<Vec<_>>());
         let mut orte = vec![merken(&s)];
         let mut heap = BinaryHeap::from([(0i64, 0usize)]);
         let mut war = HashSet::new();
@@ -496,9 +496,8 @@ fn laternenwald_ist_zu_schaffen() {
                 let dinge;
                 (s.f, s.w.zeit, s.zaehler, dinge) = orte[n].clone();
                 for (j, d) in dinge.into_iter().enumerate() {
-                    (s.w.dinge[j].x, s.w.dinge[j].y) = s.w.ziel_der_platte(j);
                     let z = &mut s.w.dinge[j];
-                    (z.da, z.an, z.soll, z.offen, z.uhr, z.weg) = d;
+                    (z.da, z.an, z.soll, z.offen, z.uhr, z.weg, (z.x, z.y)) = d;
                     z.drin = false;
                 }
                 s.f.eingeben(ein(x, y, sprung));
@@ -515,8 +514,9 @@ fn laternenwald_ist_zu_schaffen() {
                 if f.leben < 3 { continue; }
                 let phase = if f.boden { s.w.zeit / 60 % 14 } else { (f.vy / 100.0).round() as i64 as u64 };
                 let tore: Vec<usize> = (0..s.w.dinge.len()).filter(|&j| s.w.dinge[j].soll).collect();
+                let kisten: Vec<i32> = s.w.kisten.iter().map(|&j| s.w.dinge[j].x / 8).collect();
                 let schluessel = s.zaehler.get("schluessel").copied();
-                if !war.insert((f.mitte() / 8, f.fuss() / 8, phase, f.boden, sprung, (f.vx / 70.0) as i32, f.k.air_jumps as i32, tore, schluessel)) { continue; }
+                if !war.insert((f.mitte() / 8, f.fuss() / 8, phase, f.boden, sprung, (f.vx / 70.0) as i32, f.k.air_jumps as i32, tore, schluessel, kisten)) { continue; }
                 orte.push(merken(&s));
                 heap.push((-(orte.len() as i64), orte.len() - 1));
             }

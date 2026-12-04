@@ -24,8 +24,8 @@ pub enum W {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Schalt { Auf, Um, Halten }
 
-/// Ein Ding der Datei: `item`, `mark`, `platform`, `enemy`, `shot`, `door`
-/// oder `block`. Zeiten zaehlen Schritte.
+/// Ein Ding der Datei: `item`, `mark`, `platform`, `enemy`, `shot`, `door`,
+/// `block` oder `crate`. Zeiten zaehlen Schritte.
 #[derive(Clone, Debug, Default)]
 pub struct Bau {
     pub name: String,
@@ -80,7 +80,7 @@ impl Bau {
             Sorte::Plattform => (32, 8),
             Sorte::Schuss => (6, 6),
             Sorte::Tuer => (t, 2 * t),
-            Sorte::Block => (t, t),
+            Sorte::Block | Sorte::Kiste => (t, t),
         };
         let k = Werte { speed: 40.0, jump_height: 32.0, safe: 250.0, ..Default::default() };
         Bau {
@@ -97,7 +97,7 @@ enum Zeigt { Schaltet(Schalt), Schiesst(u32), Laesst }
 struct Verweis { von: usize, wie: Zeigt, name: String, zeile: usize }
 
 /// Die Koepfe der Dinge und was darunter stehen darf.
-const KOEPFE: [(&str, Sorte, &str); 7] = [
+const KOEPFE: [(&str, Sorte, &str); 8] = [
     ("item", Sorte::Gegenstand, "size, gives"),
     ("mark", Sorte::Marke, "size, checkpoint, bounce, wind, opens, toggles, holds"),
     ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge"),
@@ -105,6 +105,7 @@ const KOEPFE: [(&str, Sorte, &str); 7] = [
     ("shot", Sorte::Schuss, "size, speed, gravity, damage, time, aim, friendly"),
     ("door", Sorte::Tuer, "size, key, open"),
     ("block", Sorte::Block, "size, head, hit, step, bridge, drops, back"),
+    ("crate", Sorte::Kiste, "size"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq)]

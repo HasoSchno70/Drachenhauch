@@ -185,11 +185,12 @@ pub enum Sorte {
     Schuss,
     Tuer,
     Block,
+    Kiste,
 }
 
 impl Sorte {
     /// Steht man darauf und stoesst man daran?
-    pub fn fest(self) -> bool { matches!(self, Sorte::Plattform | Sorte::Tuer | Sorte::Block) }
+    pub fn fest(self) -> bool { matches!(self, Sorte::Plattform | Sorte::Tuer | Sorte::Block | Sorte::Kiste) }
 }
 
 /// Ein Ding im Level.
@@ -209,7 +210,8 @@ pub struct Ding {
     pub alt: (f64, f64),
     pub neu: (f64, f64),
     pub da: bool,
-    /// Eine Marke: schon betreten. Ein Block: er broeckelt. Ein Gegner: im Sprung.
+    /// Eine Marke: schon betreten. Ein Block: er broeckelt. Ein Gegner: im
+    /// Sprung. Eine Kiste, die weg ist: sie kommt an ihren Platz zurueck.
     pub an: bool,
     /// Die Figur beruehrt es gerade.
     pub drin: bool,
@@ -221,7 +223,7 @@ pub struct Ding {
     pub soll: bool,
     /// Ein Gegner bewegt sich mit dem Koerper der Figur.
     pub leib: Option<Box<Figur>>,
-    /// Ein Schuss: Geschwindigkeit und der Rest unter einem Pixel.
+    /// Schuss und Kiste: Geschwindigkeit und der Rest unter einem Pixel.
     pub v: (f64, f64),
     pub r: (f64, f64),
     /// Schritte: Sprung, Broeckeln oder Alter; und bis zum naechsten Schuss.
@@ -250,11 +252,13 @@ pub struct Welt {
     pub t: i32,
     pub kacheln: Vec<Kachel>,
     pub dinge: Vec<Ding>,
-    /// Nummern der festen Dinge (die Bewegung fragt nur sie) und der Gegner.
+    /// Nummern der festen Dinge (die Bewegung fragt nur sie), darunter der
+    /// Kisten, und der Gegner.
     pub platten: Vec<usize>,
+    pub kisten: Vec<usize>,
     pub wesen: Vec<usize>,
-    /// Diese Plattform zaehlt gerade nicht (sie schiebt).
-    pub ohne: Option<usize>,
+    /// Diese festen Dinge zaehlen gerade nicht (sie schieben).
+    pub ohne: [Option<usize>; 2],
     /// Schritte seit dem Start des Levels.
     pub zeit: u64,
 }
@@ -270,7 +274,7 @@ impl Welt {
 
     pub fn art_bei(&self, x: i32, y: i32) -> Art { self.art(x.div_euclid(self.t), y.div_euclid(self.t)) }
 
-    fn kacheln_fest(&self, x: i32, y: i32, w: i32, h: i32) -> bool {
+    pub fn kacheln_fest(&self, x: i32, y: i32, w: i32, h: i32) -> bool {
         let t = self.t;
         for ty in y.div_euclid(t)..=(y + h - 1).div_euclid(t) {
             for tx in x.div_euclid(t)..=(x + w - 1).div_euclid(t) {
@@ -291,7 +295,7 @@ impl Welt {
         self.kacheln_fest(x, y, w, h)
             || self.platten.iter().any(|&i| {
                 let d = &self.dinge[i];
-                !d.steg && d.im_weg() && Some(i) != self.ohne && d.trifft(x, y, w, h)
+                !d.steg && d.im_weg() && !self.ohne.contains(&Some(i)) && d.trifft(x, y, w, h)
             })
     }
 
@@ -315,7 +319,7 @@ impl Welt {
         }
         self.platten.iter().any(|&i| {
             let d = &self.dinge[i];
-            d.steg && d.im_weg() && Some(i) != self.ohne && d.y == fuss && x < d.x + d.w && d.x < x + w
+            d.steg && d.im_weg() && !self.ohne.contains(&Some(i)) && d.y == fuss && x < d.x + d.w && d.x < x + w
         })
     }
 
@@ -329,7 +333,10 @@ impl Welt {
 
     /// Ihre Geschwindigkeit in Pixeln je Sekunde.
     pub fn tempo(&self, i: usize) -> (f64, f64) {
-        match &self.dinge[i].fahrt {
+        let d = &self.dinge[i];
+        // Eine Kiste faehrt so schnell wie das, worauf sie steht.
+        if d.sorte == Sorte::Kiste { return self.platte_unter(d.x, d.w, d.y + d.h).map_or((0.0, 0.0), |j| self.tempo(j)); }
+        match &d.fahrt {
             Some(f) => {
                 let v = f.stand(self.zeit).1;
                 (v.0 * JE_SEKUNDE, v.1 * JE_SEKUNDE)
@@ -346,6 +353,7 @@ impl Welt {
                 let s = f.stand(self.zeit).0;
                 (d.x0 + s.0.round() as i32, d.y0 + s.1.round() as i32)
             }
+            None if d.sorte == Sorte::Kiste => (d.x, d.y),
             None => (d.x0, d.y0),
         }
     }

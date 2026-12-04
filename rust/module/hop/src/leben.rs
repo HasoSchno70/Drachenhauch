@@ -1,10 +1,10 @@
-//! Was im Level lebt: Gegner, Schuesse, Tueren, Bloecke -- und der Kampf.
+//! Was im Level lebt: Gegner, Schuesse, Tueren, Bloecke, Kisten -- und der Kampf.
 //! Ein Gegner hat den Koerper der Figur; hier steht nur, was er will.
 
 use crate::figur::{Eingabe, Figur};
 use crate::spiel::{ding_bauen, Spiel};
 use crate::sprache::Schalt;
-use crate::welt::{Ding, Sorte, DT};
+use crate::welt::{Art, Ding, Sorte, DT};
 
 /// So viele Dinge hat ein Level hoechstens.
 pub const MAX_DINGE: usize = 100_000;
@@ -13,6 +13,10 @@ pub const MAX_DINGE: usize = 100_000;
 const RUHE: u64 = 1200;
 /// Von so hoch ueber seinem Kopf gilt es noch als Tritt (Pixel).
 const TRITT: i32 = 8;
+/// So faellt eine Kiste: Schwerkraft, hoechstens, und im Wasser.
+const FALL: (f64, f64, f64) = (900.0, 420.0, 40.0);
+/// Nach so vielen Schritten (einer Sekunde) liegt eine verlorene wieder da.
+const KISTE_ZURUECK: u64 = 120;
 
 type Rechteck = (i32, i32, i32, i32);
 
@@ -31,6 +35,8 @@ impl Spiel {
         };
         self.w.platten.retain(|j| *j != i);
         self.w.wesen.retain(|j| *j != i);
+        self.w.kisten.retain(|j| *j != i);
+        if d.sorte == Sorte::Kiste { self.w.kisten.push(i); }
         if d.sorte.fest() { self.w.platten.push(i); }
         if d.leib.is_some() { self.w.wesen.push(i); }
         if i < self.w.dinge.len() { self.w.dinge[i] = d; } else { self.w.dinge.push(d); }
@@ -46,6 +52,7 @@ impl Spiel {
         let r = (x - w / 2, fuss - h, w, h);
         let zu = match b.sorte {
             Sorte::Gegner => !b.fliegt && self.w.fest(r.0, r.1, w, h),
+            Sorte::Kiste => self.w.fest(r.0, r.1, w, h) || self.jemand_in(r, None),
             s => s.fest() && self.jemand_in(r, None),
         };
         if zu { return Ok(None); }
@@ -65,6 +72,7 @@ impl Spiel {
         if d.leib.is_some() && !self.k.bauten[d.bau].fliegt && self.w.fest(d.x0, d.y0, d.w, d.h) { return; }
         let d = &mut self.w.dinge[i];
         (d.x, d.y, d.da, d.uhr, d.lade, d.drin) = (d.x0, d.y0, true, 0, 0, false);
+        (d.v, d.r) = ((0.0, 0.0), (0.0, 0.0));
         if d.sorte != Sorte::Marke { d.an = false; }
         if let Some(l) = &mut d.leib {
             l.aufstellen(d.x0 + d.w / 2, d.y0 + d.h);
@@ -74,8 +82,17 @@ impl Spiel {
         self.w.dinge[i].alt = self.w.dinge[i].neu;
     }
 
-    /// Wenn die Figur neu anfaengt: Gegner stehen wieder auf ihrem Platz.
+    /// Wenn die Figur neu anfaengt: Gegner und Kisten stehen wieder auf ihrem Platz.
     pub fn alle_heim(&mut self) {
+        // Erst alle weg, sonst steht eine auf dem Platz der anderen.
+        for n in 0..self.w.kisten.len() {
+            let i = self.w.kisten[n];
+            if self.w.dinge[i].da && !self.w.dinge[i].frisch { self.verlieren(i); }
+        }
+        for n in 0..self.w.kisten.len() {
+            let i = self.w.kisten[n];
+            if self.w.dinge[i].an && self.kiste_passt(i) { self.heim(i); }
+        }
         for i in 0..self.w.dinge.len() {
             match self.w.dinge[i].sorte {
                 Sorte::Gegner if self.w.dinge[i].da => self.heim(i),
@@ -85,7 +102,7 @@ impl Spiel {
         }
     }
 
-    /// Steht die Figur oder ein Gegner (ausser `ohne`) in diesem Rechteck?
+    /// Steht die Figur, ein Gegner oder eine Kiste (ausser `ohne`) in diesem Rechteck?
     fn jemand_in(&self, (x, y, w, h): Rechteck, ohne: Option<usize>) -> bool {
         let drin = |f: &Figur| x < f.x + f.w && f.x < x + w && y < f.y + f.h && f.y < y + h;
         (!self.f.tot() && drin(&self.f))
@@ -93,10 +110,15 @@ impl Spiel {
                 let d = &self.w.dinge[j];
                 d.da && Some(j) != ohne && !self.k.bauten[d.bau].fliegt && d.trifft(x, y, w, h)
             })
+            || self.w.kisten.iter().any(|&j| { let d = &self.w.dinge[j]; d.da && Some(j) != ohne && d.trifft(x, y, w, h) })
     }
 
     fn wiederkommen(&mut self, i: usize) {
         let d = &self.w.dinge[i];
+        if d.sorte == Sorte::Kiste {
+            if d.an && !d.frisch && self.w.zeit >= d.weg + KISTE_ZURUECK && self.kiste_passt(i) { self.heim(i); }
+            return;
+        }
         let nach = self.k.bauten[d.bau].zurueck as u64;
         if nach == 0 || d.frisch || self.w.zeit < d.weg + nach { return; }
         if !self.jemand_in((d.x0, d.y0, d.w, d.h), Some(i)) { self.heim(i); }
@@ -126,9 +148,45 @@ impl Spiel {
                 Sorte::Schuss => self.schuss(i),
                 Sorte::Block => self.block(i),
                 Sorte::Tuer => self.tuer(i),
+                Sorte::Kiste => self.kiste(i),
                 _ => {}
             }
         }
+    }
+
+    /// Eine Kiste ist hinausgefallen oder zerdrueckt und kommt an ihren Platz zurueck.
+    pub fn verlieren(&mut self, i: usize) {
+        self.entfernen(i);
+        self.w.dinge[i].an = true;
+    }
+
+    fn kiste_passt(&self, i: usize) -> bool {
+        let d = &self.w.dinge[i];
+        !self.w.fest(d.x0, d.y0, d.w, d.h) && !self.jemand_in((d.x0, d.y0, d.w, d.h), Some(i))
+    }
+
+    /// Hat eine Kiste Boden unter sich?
+    pub fn liegt(&self, i: usize) -> bool {
+        let d = &self.w.dinge[i];
+        self.w.fest(d.x, d.y + d.h, d.w, 1) || self.w.steg_auf(d.x, d.w, d.y + d.h)
+    }
+
+    fn kiste(&mut self, i: usize) {
+        let d = &self.w.dinge[i];
+        let nass = self.w.art_bei(d.x + d.w / 2, d.y + d.h / 2) == Art::Wasser;
+        let v = (d.v.1 + FALL.0 * DT).min(if nass { FALL.2 } else { FALL.1 });
+        let weg = d.r.1 + v * DT;
+        let mut m = vec![];
+        let mut n = weg.round() as i32;
+        while n > 0 && !self.liegt(i) {
+            self.schieben(i, 0, 1, &mut vec![], &mut m);
+            n -= 1;
+        }
+        let ruht = self.liegt(i);
+        let d = &mut self.w.dinge[i];
+        (d.v.1, d.r.1) = if ruht { (0.0, 0.0) } else { (v, weg - weg.round()) };
+        if d.y > self.w.hoehe * self.w.t { self.verlieren(i); }
+        self.melden_figur(m);
     }
 
     fn gegner(&mut self, i: usize) {

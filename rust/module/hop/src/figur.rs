@@ -46,6 +46,7 @@ werte! {
     dash = 0.0, 0.0, 5000.0;
     dash_time = 140.0, 10.0, 5000.0;
     duck = 0.0, 0.0, 500.0;
+    push = 50.0, 0.0, 120.0;
     climb = 80.0, 0.0, 5000.0;
     swim = 100.0, 0.0, 5000.0;
     belt = 60.0, 0.0, 5000.0;
@@ -64,7 +65,7 @@ pub struct Eingabe {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Zustand { Steht, Laeuft, Bremst, Springt, Faellt, Geduckt, Rutscht, Klettert, Schwimmt, Dash, Getroffen, Tot, Fliegt, Haengt }
+pub enum Zustand { Steht, Laeuft, Bremst, Springt, Faellt, Geduckt, Rutscht, Klettert, Schwimmt, Dash, Getroffen, Tot, Fliegt, Haengt, Schiebt }
 
 impl Zustand {
     pub fn name(self) -> &'static str {
@@ -83,6 +84,7 @@ impl Zustand {
             Zustand::Tot => "dead",
             Zustand::Fliegt => "fly",
             Zustand::Haengt => "hang",
+            Zustand::Schiebt => "push",
         }
     }
 }
@@ -178,6 +180,11 @@ impl Figur {
     pub fn fuss(&self) -> i32 { self.y + self.h }
     pub fn mitte(&self) -> i32 { self.x + self.w / 2 }
     pub fn tot(&self) -> bool { self.leben <= 0 }
+
+    /// Wohin sie sich am Boden gerade stemmt (-1, 0, 1).
+    pub fn stemmt(&self) -> i32 {
+        if self.tot() || !self.boden || self.starr > 0.0 || self.ein.x.abs() <= 0.5 { 0 } else { self.ein.x.signum() as i32 }
+    }
 
     pub fn eingeben(&mut self, e: Eingabe) {
         if e.sprung && !self.ein.sprung { self.puffer = self.k.buffer.max(1000.0 * DT) / 1000.0; }

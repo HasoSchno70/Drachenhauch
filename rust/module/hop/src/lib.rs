@@ -28,6 +28,8 @@ mod spiel;
 mod sprache;
 mod spur;
 mod stand;
+#[cfg(test)]
+mod stapel;
 mod tiled;
 mod welt;
 #[cfg(test)]
