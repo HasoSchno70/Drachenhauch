@@ -477,7 +477,10 @@ Satzes steht, und ändert ihre Töne, Zeichen und Bögen (`SCORE_NOTE_AT`,
 `SCORE_ADD_SLUR`) oder was an einem Schlag steht, von der Tonart bis zum
 Akkordsymbol (`SCORE_BEAT_SET_MARKS`), fügt Noten ein und löscht sie (`SCORE_NOTE_INSERT`,
 `SCORE_NOTE_DELETE`), auch ganze Takte (`SCORE_MEASURE_INSERT`,
-`SCORE_MEASURE_DELETE`, `SCORE_MEASURE_COPY`), oder transponiert alles (`SCORE_TRANSPOSE`). Eine
+`SCORE_MEASURE_DELETE`, `SCORE_MEASURE_COPY`), kopiert Ausschnitte
+(`SCORE_COPY$`, `SCORE_PASTE`), transponiert alles (`SCORE_TRANSPOSE`) und nimmt
+Schritte zurück (`SCORE_UNDO`). Ein Programm zum Üben bekommt die Schläge des
+Metronoms (`SCORE_CLICKS`) und welche Note ein gespielter Ton trifft (`SCORE_MATCH`). Eine
 Partitur hat mehrere Instrumente mit Namen, auf Wunsch in Gruppen
 geklammert und ohne leere Systeme; `SCORE_PART_EXTRACT` macht aus
 einem den Stimmauszug, für transponierende Instrumente so, wie der Spieler

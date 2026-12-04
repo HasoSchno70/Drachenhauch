@@ -63,11 +63,15 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_MEASURE_COPY(score, measure, target, count = 1)` | copy measures before the measure `target`: their notes and what stands at them, without repeat signs and jumps / Takte kopieren, ohne Wiederholungszeichen und Sprünge |
 | `SCORE_BEATS(score)` | length as played (repeats written out) in quarter beats / gespielte Länge in Vierteln |
 | `SCORE_IS_WRITTEN(score)`, `SCORE_SET_WRITTEN(score, written)` | whether the score stands as its players read it (`written=on`), and write it so: each transposing instrument in its own key, or all at sounding pitch; it sounds the same / ob die Partitur steht, wie ihre Spieler sie lesen, und sie so (oder klingend) schreiben |
+| `SCORE_COPY$(score, beat, beats, staff = 1) AS STRING`, `SCORE_PASTE(score, beat, text, staff = 1) AS FLOAT` | what stands in a staff from a written beat on, as note text, and note text in place of what stands there (returns its length); all voices; a note that reaches in or out is cut / ein Ausschnitt eines Systems als Notentext, und Notentext an die Stelle dessen, was dort steht |
+| `SCORE_UNDO_PUSH(score)`, `SCORE_UNDO(score) AS BOOLEAN`, `SCORE_REDO(score) AS BOOLEAN` | remember the state before a change of the user (the last 200), go back to it, and forward again; `FALSE`: nothing left / den Stand vor einer Änderung merken, zurück und wieder vor |
+| `SCORE_CLICKS(score) AS ARRAY OF FLOAT` | the clicks of a metronome as played, two numbers each: beat, 1 at the start of a measure (6/8 counts two) / die Schläge des Metronoms: wann, und ob ein Takt beginnt |
+| `SCORE_MATCH(score, notes, tolerance = 0.25) AS ARRAY OF INTEGER` | for each played note (5 numbers, see below) the index of the note of the piece it hits, -1: none, see [practising](#practising--üben) / welche Note jeder gespielte Ton trifft |
 | `SCORE_TRANSPOSE(score, semitones)` | everything up (or down) by semitones: pitches, keys and chord symbols, intervals keep their spelling / alles um Halbtöne versetzen: Töne, Tonarten, Akkordsymbole |
 | `SCORE_TEMPO(score)` | quarter beats per minute at the start / Viertel je Minute am Anfang |
 | `SCORE_TEMPOS(score) AS ARRAY OF FLOAT` | the tempos as played, two numbers each: beat, quarter beats per minute / die Tempi über die gespielte Zeit |
 | `SCORE_SECONDS(score, beat)`, `SCORE_BEAT_AT(score, seconds)` | a played beat in seconds and back, with all changes of tempo / gespielter Schlag in Sekunden und zurück |
-| `SCORE_LAYOUT(score, width, page_height = 0) AS FLOAT` | lay out on lines `width` staff spaces wide, returns the height; with `page_height` (10 to 100000) on pages: page p lies at y from p × page_height, no line crosses a page border / setzt auf Zeilen dieser Breite, liefert die Höhe; mit `page_height` auf Seiten |
+| `SCORE_LAYOUT(score, width, page_height = 0) AS FLOAT` | lay out on lines `width` staff spaces wide, returns the height; with `page_height` (10 to 100000) on pages: page p lies at y from p × page_height, no line crosses a page border, full pages are filled to the bottom / setzt auf Zeilen dieser Breite, liefert die Höhe; mit `page_height` auf Seiten |
 | `SCORE_PAGE_COUNT(score) AS INTEGER` | pages of the last layout (1 without `page_height`) / Seiten des letzten Satzes |
 | `SCORE_GLYPHS(score)` | per glyph: code, x, y, size, font (0 music, 1 text, 2 to 4 a word right-aligned, centred, left-aligned, 5 a syllable of the lyrics, centred) / je Zeichen: Code, x, y, Größe, Schrift |
 | `SCORE_WORDS(score)` | the words of the layout (title, lyrics, D.C. al Fine …) that fonts 2 to 5 point to / die Wörter des Satzes, auf die Schrift 2 bis 5 zeigt |
@@ -184,6 +188,7 @@ staff=2 clef=bass g2/2. | b2/2. | c3/2. | g2/2. |
 | `multirest=on` | in the header: several empty measures in a row as one rest with their number / mehrere leere Takte als eine Mehrtaktpause |
 | `part="Violine"` `abbr="Vl."` | the current staff is the first of an instrument (the next ones without `part=` belong to it): the name before the first line, the abbreviation before the others / mit diesem System beginnt ein Instrument |
 | `group=3` | a bracket around three instruments, from the one of this staff on; the bar lines run through them, except where lyrics are in the way / eine eckige Klammer um drei Instrumente ab diesem; die Taktstriche gehen durch, außer durch Liedtext |
+| `bars=4` | in the header: so many measures per line (fewer if they do not fit; a pickup does not count; `break` still works), `bars=auto`: as many as fit / so viele Takte je Zeile |
 | `hide=on` | in the header: an instrument that rests for a whole line is left out of it (the first line shows all) / wer eine Zeile lang schweigt, fehlt in ihr; die erste zeigt alle |
 | `frames=on` `frame="Am7 x02010"` | in the header: chord diagrams under the chord symbols, for the strings of the staff (`tuning=`); `frame=` sets one by hand, from the lowest string, `x` is muted, from fret 10 on with `-` (`x-12-14-14-13-12`) / Griffbilder unter den Akkordsymbolen; `frame=` gibt einen Griff vor |
 | `program=41` | the sound of the instrument of this staff in General MIDI (1 to 128), for the program that plays it / der Klang des Instruments nach General MIDI |
@@ -336,6 +341,25 @@ NEXT
 DIM s AS SCORE = SCORE_FROM_NOTES(noten, "time=3/4 tempo=" + STR$(bpm))
 ```
 
+## Practising / Üben
+
+`SCORE_CLICKS` gives the metronome, `SCORE_MATCH` tells which note of the piece
+each played one hits: same pitch, at most `tolerance` quarter beats early or
+late, each note hit once (the nearest one counts). What `SCORE_MATCH` does not
+name was left out, and -1 is a wrong note. Times are played beats;
+`SCORE_BEAT_AT` turns the seconds of a keyboard into them.
+`SCORE_CLICKS` liefert das Metronom, `SCORE_MATCH` sagt, welche Note des Stücks
+jeder gespielte Ton trifft: gleiche Höhe, höchstens `tolerance` Viertel zu früh
+oder zu spät. -1 ist ein falscher Ton, und eine Note, die nicht vorkommt, fehlte.
+
+```basic
+IMPORT "score"
+DIM s AS SCORE = SCORE_NEW("c4/4 d e f |")
+' played / gespielt: start, duration, pitch, velocity, track
+DIM gespielt AS ARRAY OF FLOAT = [0.1, 1, 60, 80, 0,  1.0, 1, 63, 80, 0,  2.05, 1, 64, 80, 0]
+PRINT JOIN$(SCORE_MATCH(s, gespielt), " ")      ' 0 -1 2
+```
+
 The sheet tool shows its piece typeset this way / so zeigt das Notenblatt
 sein Stück gesetzt: [`examples/notensatz/gesetzt.dh`](../../../examples/notensatz/gesetzt.dh).
 
@@ -343,5 +367,5 @@ Plan: [docs/intern/entwurf-modul-notensatz.md](../../../docs/intern/entwurf-modu
 
 Source / Quelle: `src/modell.rs` (note text, events), `src/satz.rs`
 (layout), `src/musicxml.rs` (a small XML reader of its own, MusicXML in and
-out), `src/abc.rs` and `src/abc_schreiben.rs` (ABC in and out), `src/midi_lesen.rs` (MIDI files as notation), `src/linien.rs` (staves with fewer lines), `src/takte.rs` (whole measures), `src/stelle.rs` (what stands at a beat), `src/ausgabe.rs` (MIDI and SVG), `src/partitur.rs` (instruments), `src/trommel.rs` (drums), `src/taktart.rs` (time signatures), `src/griffbild.rs` (chord diagrams), `src/aus_midi.rs` (notation from played notes), `src/glyphen.rs` (metrics of Noto Music, checked against the font by
+out), `src/abc.rs` and `src/abc_schreiben.rs` (ABC in and out), `src/midi_lesen.rs` (MIDI files as notation), `src/linien.rs` (staves with fewer lines), `src/takte.rs` (whole measures), `src/stelle.rs` (what stands at a beat), `src/ausschnitt.rs` (copy and paste), `src/ueben.rs` (metronome, matching played notes), `src/ausgabe.rs` (MIDI and SVG), `src/partitur.rs` (instruments), `src/trommel.rs` (drums), `src/taktart.rs` (time signatures), `src/griffbild.rs` (chord diagrams), `src/aus_midi.rs` (notation from played notes), `src/glyphen.rs` (metrics of Noto Music, checked against the font by
 a test), `src/umriss.rs` (their outlines). Noto Music is part of the module under the SIL Open Font License ([LICENSE](LICENSE)). Crates: `ttf-parser` for the outlines, the module interface and `zip` (with miniz) for `.mxl`.

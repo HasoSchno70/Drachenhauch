@@ -1797,3 +1797,88 @@ TRUE H,P,full TRUE
 6.0 62.0 63.0 64.0
 time=4/4 key=C clef=percussion tempo=120 lines=1 / x81/4 x81/4 x81/2 | /  TRUE
 SCORE_NEW: lines=1 gibt es nur fuer Schlagzeug -- davor clef=percussion
+
+=== rueckgaengig ausschnitte metronom vergleich und takte je zeile
+' Stufe 13: SCORE_UNDO, SCORE_COPY$/PASTE, SCORE_CLICKS, SCORE_MATCH, bars=.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+' Der Notentext ohne Kopf, in einer Zeile
+FUNCTION noten$(s AS SCORE) AS STRING
+    DIM t AS STRING = SCORE_TEXT$(s)
+    RETURN REPLACE$(TRIM$(MID$(t, INSTR(t, CHR$(10)) + 1)), CHR$(10), " / ")
+END FUNCTION
+
+' Zurueck und wieder vor
+DIM a AS SCORE = SCORE_NEW("c4/4 d e f |")
+PRINT SCORE_UNDO(a); " ";
+SCORE_UNDO_PUSH(a)
+SCORE_NOTE_SET_PITCHES(a, 0, [67])
+SCORE_UNDO_PUSH(a)
+SCORE_TRANSPOSE(a, 2)
+PRINT SCORE_UNDO(a); " "; noten$(a)
+PRINT SCORE_UNDO(a); " "; noten$(a)
+PRINT SCORE_UNDO(a); " "; SCORE_REDO(a); " "; noten$(a)
+
+' Kopieren und einfuegen
+DIM b AS SCORE = SCORE_NEW("key=G ""G""g4/8( a b) c5 {3 d5/4 c5 b4 } | R | staff=2 clef=bass g2/1 | R |")
+DIM t AS STRING = SCORE_COPY$(b, 0, 2)
+PRINT t; " "; SCORE_COPY$(b, 0, 4, 2)
+PRINT SCORE_PASTE(b, 5, t); " "; noten$(b)
+TRY
+    t = SCORE_COPY$(b, 3, 1)
+CATCH f
+    PRINT f
+END TRY
+TRY
+    PRINT SCORE_PASTE(b, 0, "c4/4 | staff=2 d")
+CATCH f
+    PRINT f
+END TRY
+
+' Das Metronom: Auftakt, Wiederholung, 6/8
+PRINT JOIN$(SCORE_CLICKS(SCORE_NEW("time=2/4 partial=1/4 c4/4 |: d/2 :| time=6/8 e/2. |")), " ")
+
+' Gespieltes gegen die Noten: zu frueh, falscher Ton, zu spaet, Oktave
+DIM c AS SCORE = SCORE_NEW("c4/4 <e g> a/2 |")
+PRINT JOIN$(SCORE_MATCH(c, [0.1, 1, 60, 80, 0,  0.9, 1, 64, 80, 0,  1.0, 1, 66, 80, 0,  2.4, 1, 69, 80, 0,  2.0, 1, 57, 80, 0]), " "); " ";
+PRINT JOIN$(SCORE_MATCH(c, [2.4, 1, 69, 80, 0], 0.5), " ")
+
+' Vier Takte je Zeile, und volle Seiten reichen bis unten
+DIM d AS SCORE = SCORE_NEW("bars=4 " + REPEAT$("c4/4 d e f | ", 40))
+PRINT INSTR(SCORE_TEXT$(d), " bars=4") > 0; " ";
+DIM hoehe AS FLOAT = SCORE_LAYOUT(d, 120, 60)
+DIM l AS ARRAY OF FLOAT = SCORE_LINES(d)
+DIM unten AS FLOAT
+DIM k AS INTEGER
+FOR k = 0 TO LEN(l) - 1 STEP 5
+    IF l[k + 3] < 60 THEN unten = MAX(unten, l[k + 3])
+NEXT
+PRINT SCORE_PAGE_COUNT(d); " "; unten > 57
+TRY
+    d = SCORE_NEW("bars=99 c4/4")
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+FALSE TRUE g4/4 d4/4 e4/4 f4/4 |
+TRUE c4/4 d4/4 e4/4 f4/4 |
+FALSE TRUE g4/4 d4/4 e4/4 f4/4 |
+"G" g4/8( a4/8 b4/8) c5/8 g2/1
+2.0 "G" g4/8( a4/8 b4/8) c5/8 {3:2 d5/4 c5/4 b4/4 } | r/4 "G" g4/8( a4/8 b4/8) c5/8 r/4 | / staff=2 clef=bass / g2/1 | r/1 |
+SCORE_COPY$: Schlag 3 liegt mitten in einer Triole
+SCORE_PASTE: hier geht nur, was in einem System steht -- keine Wiederholungen, keine Wechsel von Takt, Tonart, Schluessel oder Tempo
+0.0 0.0 1.0 1.0 2.0 0.0 3.0 1.0 4.0 0.0 5.0 1.0 6.5 0.0
+0 1 -1 -1 -1 2
+TRUE 2 TRUE
+SCORE_NEW: bars=99 -- erwartet 1 bis 32 Takte je Zeile oder auto

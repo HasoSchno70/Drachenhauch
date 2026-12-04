@@ -388,6 +388,7 @@ d5/4 g4/8 a b c5 | d5/4 g4 g | e5/4 c5/8 d e f# | g5/4 g4~ g/8 r |
 | `tempo=4.=60`, `f#!` `f#?`, `{after …}`, `copyright=` `pages=on` | Tempo mit Notenwert, Vorzeichen zur Vorsicht, Nachschläge, Fußzeile und Seitenzahlen (10) |
 | `time=free` `partial=5/4`, `{3 c4/4 {3 d/8 e f } g/4 }`, <code>&#124;dashed</code>, `c#+4` | freie und überlange Takte, Triolen ineinander und über den Taktstrich, besondere Taktstriche, Vierteltöne (11) |
 | `-ho` `-po` `-bend1` … `-vib`, `lines=1` | Gitarrentechniken, Schlagzeug auf weniger Linien (12) |
+| `bars=4` | so viele Takte je Zeile (13) |
 | `partial=1/4`, `tempo=` überall, `above=` `below=` `mark=` `numbers=on` | Auftakt, Tempowechsel, Texte, Übungszeichen, Taktzahlen (5) |
 | `{trem3 c4/2 e}`, `clef=tab` `tuning=` `-s2`, `fig="6 4"`, `written=on` | Tremolo zwischen zwei Noten, Tabulatur, Generalbass, geschriebene Partitur (7) |
 | `part="Violine" abbr="Vl."` | mit diesem System beginnt ein Instrument (5) |
@@ -596,3 +597,13 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
      Saite. Die Suche nach dem bequemsten Griff nahm sonst für a-b die leere
      Nachbarsaite.
    - In MusicXML liegt E4 auf der untersten Linie, wie viele es auch sind.
+13. **gebaut**: Rückgängig und Wiederholen, Ausschnitte kopieren und einfügen,
+   Metronomschläge, Gespieltes mit den Noten vergleichen, feste Takte je
+   Zeile und volle Seiten bis unten. Funde:
+   - Gemerkt wird auf Zuruf (`SCORE_UNDO_PUSH`), nicht bei jedem Befehl: ein
+     Programm, das tausend Noten anhängt, merkte sich sonst tausend Stücke.
+     Ein Stand, seit dem sich nichts änderte, zählt nicht als Schritt.
+   - Ein Ausschnitt ist Notentext. Er lässt sich ansehen, über die
+     Zwischenablage reichen und auch von Hand schreiben.
+   - Ein Takt `sim` zeigt, was davor steht. Wird dort etwas eingefügt, muss er
+     vorher ausgeschrieben werden, sonst ändert er sich mit.
