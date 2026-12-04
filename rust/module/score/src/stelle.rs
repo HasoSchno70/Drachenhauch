@@ -124,6 +124,15 @@ mod tests {
         }
     }
 
+    /// Eine Stärke, die auf die nächste Note wartet, wartet weiter.
+    #[test]
+    fn wartende_staerke() {
+        let mut s = stueck("c4/1 | !f");
+        s.angaben_setzen(0, 0, "!p").unwrap();
+        s.lesen("d/1 |").unwrap();
+        assert!(s.text().contains("!p c4/1 | !f d4/1"), "{}", s.text());
+    }
+
     #[test]
     fn gefragt() {
         let s = stueck("time=3/4 key=F tempo=90 c4/2. | mark=\"a | b\" c/2. || !p \"C\" c/4 !cresc c c :| c/2. | staff=2 clef=bass !f c3/2. |");

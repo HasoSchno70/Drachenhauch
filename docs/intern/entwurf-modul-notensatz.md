@@ -385,6 +385,7 @@ d5/4 g4/8 a b c5 | d5/4 g4 g | e5/4 c5/8 d e f# | g5/4 g4~ g/8 r |
 | `-tr` `-arp` `-1` … `-5` | Triller, Arpeggio, Fingersatz (4) |
 | `time=`, `key=`, `clef=`, `tempo=` | Kopf, nur vor der ersten Note; `key=` als Name (`Bb`, `F#m`) oder Zahl (-7…7); `time=` und `key=` auch an jedem Taktstrich (2c), `clef=` überall (2d) |
 | `[1,2` `x3` `sim`, `!cresc.` `above="rit. ---"` `-trline`, `program=` `swing=` | Durchgänge, gestrichelte Linien, Klang (9) |
+| `tempo=4.=60`, `f#!` `f#?`, `{after …}`, `copyright=` `pages=on` | Tempo mit Notenwert, Vorzeichen zur Vorsicht, Nachschläge, Fußzeile und Seitenzahlen (10) |
 | `partial=1/4`, `tempo=` überall, `above=` `below=` `mark=` `numbers=on` | Auftakt, Tempowechsel, Texte, Übungszeichen, Taktzahlen (5) |
 | `{trem3 c4/2 e}`, `clef=tab` `tuning=` `-s2`, `fig="6 4"`, `written=on` | Tremolo zwischen zwei Noten, Tabulatur, Generalbass, geschriebene Partitur (7) |
 | `part="Violine" abbr="Vl."` | mit diesem System beginnt ein Instrument (5) |
@@ -551,3 +552,20 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
      eingefügt, müssen sie sich trennen -- ebenso `!end` und `!cresc`.
    - Ein `sim` hinter einer Naht wird vorher ausgeschrieben, sonst wiederholte
      es einen anderen Takt.
+10. **gebaut**: Tempoangaben mit eigenem Notenwert, Vorzeichen zur Vorsicht,
+   Nachschläge, Fußzeile und Seitenzahlen, Speichern als MIDI und SVG, und was
+   an einem Schlag steht per Befehl (`SCORE_BEAT_SET_MARKS`). Funde:
+   - Ein Tempo am Anfang stand nie im Satz. Jetzt steht es da, wenn es einen
+     Notenwert nennt oder sich später ändert -- sonst ist es nur die
+     Geschwindigkeit, mit der das Stück spielt.
+   - In MusicXML ist ein Nachschlag eine Vorschlagsnote, die der Note DAVOR
+     Zeit nimmt. Viele Dateien sagen das nicht; vor einer Pause oder einem
+     Taktstrich ist es gemeint.
+   - Das SVG braucht keine Schrift: die Zeichen kommen als Umrisse, nur die
+     Wörter bleiben Text.
+   - Was am Schlag gesetzt wird, liest derselbe Leser wie der Notentext, in
+     einem leeren Stück, das nur so weit reicht. Geprüft und erlaubt ist damit
+     genau dasselbe, und jede neue Angabe geht von selbst.
+   - Ein Zeichen an einer Taktgrenze kann den Takt davor beenden (`:|`,
+     `fine`) oder den danach beginnen (`|:`, `key=`). Gesetzt wird beides
+     zusammen: wer fragt, will wissen, was dort steht.
