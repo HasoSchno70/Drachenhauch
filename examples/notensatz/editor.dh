@@ -4,18 +4,23 @@
 '  Schreibt, aendert, spielt und druckt ein Stueck. Das Modul `score` haelt
 '  das Stueck und rechnet den Satz; dieses Programm ist die Oberflaeche dazu:
 '  jeder Menuepunkt ist ein Befehl in `tun`, und jede Aenderung an den Noten
-'  ist ein SCORE_-Befehl. Zeichnen, Abspielen und PDF stehen in blatt.dh.
+'  ist ein SCORE_-Befehl. Zeichnen, Abspielen und PDF stehen in blatt.dh, die
+'  Instrumente (F6) in besetzung.dh, die MIDI-Tastatur in einspielen.dh.
 '
 '  Das Modul holt `dhrt paket hole` (siehe main.dh).
 '
 '  Auswaehlen: Klick auf eine Note, Umschalt+Klick bis zu einer anderen, Klick
 '  daneben waehlt den Takt. Pfeile links/rechts gehen weiter, hoch/runter
-'  aendern den Ton (mit Strg um eine Oktave), Entf macht eine Pause daraus.
+'  aendern den Ton (mit Strg um eine Oktave), Entf macht eine Pause daraus. Mit
+'  der Maus laesst sich ein Ton auch hoch- und hinunterziehen.
 '
 '  Schreiben (N schaltet um): ein Klick setzt eine Note, Umschalt+Klick einen
 '  weiteren Ton in den Akkord. Oder ueber die Tasten: C D E F G A H schreiben an
 '  der Marke (mit Umschalt: in den Akkord davor), P eine Pause, 1 2 4 8 6 3
 '  waehlen den Notenwert (Ganze bis Zweiunddreissigstel), der Punkt punktiert.
+'  Im Schlagzeug: C Bass, D kleine Trommel, E Hi-Hat zu, F offen, G Ride, A Tom,
+'  H Crash. Eine MIDI-Tastatur (Menue Noten) schreibt an dieselbe Marke; Strg+R
+'  spielt sie zum Metronom ein, ab dem Takt der Marke.
 '
 '  Aufruf:  dhrt run examples/notensatz/editor.dh [-- stueck.musicxml]
 ' ============================================================

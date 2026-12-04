@@ -639,3 +639,15 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
    - `SCORE_UNDO` nach einem gescheiterten Befehl nimmt eine echte Änderung
      zurück: Der Befehl hat nichts geändert, also gibt es dafür keinen Schritt.
    - Ein Klick auf ein Untermenü liegt über dem Blatt und darf ihm nicht gelten.
+17. **gebaut**: der Noteneditor verwaltet die Besetzung (dazunehmen, wegnehmen,
+    umstellen, umbenennen, stumm und allein), nimmt Noten von einer
+    MIDI-Tastatur (einzeln oder zum Metronom eingespielt), zieht Töne mit der
+    Maus und schreibt Schlagzeug über die Buchstaben. Funde:
+    - Beim Umstellen wandert nicht alles mit: Das Tempo gilt allen und bleibt
+      oben, und die Tonart des Stücks ist immer die des obersten Systems.
+    - Eine Pause von ungerader Länge verteilt der Satz auf die Zählzeiten,
+      im Stück bleibt sie eine Pause.
+    - Nach dem Einfügen stand in stillen Takten eine Kette kleiner Pausen. Ein
+      Takt, in dem nichts klingt, ist wieder eine ganze Pause.
+    - Ein Eingabefeld merkt sich, was es gezeigt hat. Verglichen mit dem Stück,
+      hielt es ein Rückgängig für Getipptes und schrieb den alten Text zurück.

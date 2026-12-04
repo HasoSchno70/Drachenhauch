@@ -29,6 +29,7 @@ A whole program that draws and plays a piece / ein ganzes Programm, das ein
 Stück zeichnet und abspielt: [`examples/notensatz/main.dh`](../../../examples/notensatz/main.dh).
 A note editor with menu and toolbars / ein Noteneditor mit Menü und
 Werkzeugleisten: [`examples/notensatz/editor.dh`](../../../examples/notensatz/editor.dh).
+It also takes notes from a MIDI keyboard / er nimmt auch Noten von einer MIDI-Tastatur.
 
 An index counts notes, chords and rests voice by voice, staff by staff,
 from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
@@ -39,6 +40,10 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_LOAD(path, part = 0) AS SCORE` | from a file: note text, ABC (`part` picks the tune, from 0), MusicXML (`.musicxml`, `.xml`, `.mxl`) or a MIDI file (`.mid`, see below); `part` picks the part, -1 takes all of them, one below the other / aus einer Datei; `part` wählt den Teil, -1 nimmt alle |
 | `SCORE_PART_COUNT(score)`, `SCORE_PART_NAME$(score, part)`, `SCORE_PART_STAFF(score, part)` | the instruments of a full score (from 0): how many, the name, the first staff (from 1) / die Instrumente einer Partitur: Zahl, Name, erstes System |
 | `SCORE_PART_PROGRAM(score, part) AS INTEGER` | the sound of an instrument in General MIDI, 1 to 128 (`program=`; without: 1, a piano) / der Klang eines Instruments |
+| `SCORE_PART_ADD(score, text, part = -1) AS INTEGER` | add an instrument from note text (`part="Bass" clef=bass program=34`), before `part` or at the bottom; without notes it rests. Returns its number / ein Instrument dazu, aus Notentext, vor `part` oder unten; ohne Noten schweigt es. Liefert seine Nummer |
+| `SCORE_PART_DELETE(score, part)`, `SCORE_PART_MOVE(score, part, target)` | take an instrument away, put it in another place of the score (from 0) / ein Instrument wegnehmen, an eine andere Stelle der Partitur setzen |
+| `SCORE_PART_SET_NAME(score, part, name, abbr = "")`, `SCORE_PART_ABBR$(score, part)` | its name and the abbreviation before the further lines / sein Name und die Abkürzung vor den weiteren Zeilen |
+| `SCORE_PART_SET_PROGRAM(score, part, program)` | its sound in General MIDI, 1 to 128 / sein Klang nach General MIDI |
 | `SCORE_PART_EXTRACT(score, part) AS SCORE` | one instrument as a piece of its own, with the measures, tempo and title of the score; a transposing instrument as its player reads it, empty measures as multi-measure rests / ein Instrument als eigenes Stück (Stimmauszug), wie der Spieler es liest, mit Mehrtaktpausen |
 | `SCORE_FROM_NOTES(notes, options = "") AS SCORE` | a piece from played notes (5 numbers per note: start, duration in quarter beats, MIDI pitch, velocity, track -- like `SCORE_EVENTS`, or from `MIDI_FILE_NOTE` with the seconds turned into beats), see below / ein Stück aus gespielten Tönen, siehe unten |
 | `SCORE_PARTS(path) AS ARRAY OF STRING` | the names of the parts of a MusicXML or MIDI file, the titles of the tunes of an ABC file / die Namen der Teile, die Titel der Lieder |
@@ -417,5 +422,5 @@ Plan: [docs/intern/entwurf-modul-notensatz.md](../../../docs/intern/entwurf-modu
 
 Source / Quelle: `src/modell.rs` (note text, events), `src/satz.rs`
 (layout), `src/musicxml.rs` (a small XML reader of its own, MusicXML in and
-out), `src/abc.rs` and `src/abc_schreiben.rs` (ABC in and out), `src/midi_lesen.rs` (MIDI files as notation), `src/linien.rs` (staves with fewer lines), `src/takte.rs` (whole measures), `src/stelle.rs` (what stands at a beat), `src/anbau.rs` (ties, slurs, syllables and names of a note), `src/ausschnitt.rs` (copy and paste), `src/ueben.rs` (metronome, matching played notes), `src/ort.rs` (what lies at a point), `src/harmonie.rs` (chords: names, finding, playing), `src/ausgabe.rs` (MIDI and SVG), `src/partitur.rs` (instruments), `src/trommel.rs` (drums), `src/taktart.rs` (time signatures), `src/griffbild.rs` (chord diagrams), `src/aus_midi.rs` (notation from played notes), `src/glyphen.rs` (metrics of Noto Music, checked against the font by
+out), `src/abc.rs` and `src/abc_schreiben.rs` (ABC in and out), `src/midi_lesen.rs` (MIDI files as notation), `src/linien.rs` (staves with fewer lines), `src/takte.rs` (whole measures), `src/stelle.rs` (what stands at a beat), `src/anbau.rs` (ties, slurs, syllables and names of a note), `src/besetzung.rs` (the instruments of a score), `src/ausschnitt.rs` (copy and paste), `src/ueben.rs` (metronome, matching played notes), `src/ort.rs` (what lies at a point), `src/harmonie.rs` (chords: names, finding, playing), `src/ausgabe.rs` (MIDI and SVG), `src/partitur.rs` (instruments), `src/trommel.rs` (drums), `src/taktart.rs` (time signatures), `src/griffbild.rs` (chord diagrams), `src/aus_midi.rs` (notation from played notes), `src/glyphen.rs` (metrics of Noto Music, checked against the font by
 a test), `src/umriss.rs` (their outlines). Noto Music is part of the module under the SIL Open Font License ([LICENSE](LICENSE)). Crates: `ttf-parser` for the outlines, the module interface and `zip` (with miniz) for `.mxl`.
