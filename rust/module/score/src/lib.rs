@@ -732,6 +732,12 @@ fn get_option(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn paper(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let b = p.stueck.blatt;
+    zahlen(r, &[[b.papier.0, b.papier.1, b.rand, b.raum].map(|h| h as f64 / 100.0)])
+}
+
 fn text(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
     r.gib_text(&p.stueck.text());
@@ -1183,6 +1189,7 @@ modul!("score",
         befehl!("SCORE_GET_INFO$", "SCORE_GET_INFO$(score: SCORE, field: STRING) AS STRING", get_info),
         befehl!("SCORE_SET_OPTION", "SCORE_SET_OPTION(score: SCORE, name: STRING, value: STRING)", set_option),
         befehl!("SCORE_GET_OPTION$", "SCORE_GET_OPTION$(score: SCORE, name: STRING) AS STRING", get_option),
+        befehl!("SCORE_PAPER", "SCORE_PAPER(score: SCORE) AS ARRAY OF FLOAT", paper),
         befehl!("SCORE_COUNT", "SCORE_COUNT(score: SCORE) AS INTEGER", count),
         befehl!("SCORE_MEASURES", "SCORE_MEASURES(score: SCORE) AS INTEGER", measures),
         befehl!("SCORE_MEASURE_AT", "SCORE_MEASURE_AT(score: SCORE, beat: FLOAT) AS INTEGER", measure_at),
@@ -1296,6 +1303,7 @@ doku!(
         ("SCORE_SET_INFO", "eine Angabe ueber dem Stueck setzen: field title, subtitle, composer, lyricist, copyright oder text (weitere Strophen unter den Noten)", "set a heading of the piece: field title, subtitle, composer, lyricist, copyright or text (further verses below the notes)"),
         ("SCORE_SET_OPTION", "eine Angabe im Kopf setzen: numbers, pages, written, multirest, hide, swing und frames mit on oder off, bars, names, paper (a4, a4l quer, 170x240), margin und space in mm", "set an option of the header: numbers, pages, written, multirest, hide, swing and frames with on or off, bars, names, paper (a4, a4l landscape, 170x240), margin and space in mm"),
         ("SCORE_GET_OPTION$", "eine Angabe im Kopf, wie sie im Notentext steht, auch die Vorgabe", "an option of the header as in note text, also the default"),
+        ("SCORE_PAPER", "das Papier in mm: Breite, Hoehe, Rand, Abstand zweier Notenlinien", "the paper in mm: width, height, margin, distance of two staff lines"),
         ("SCORE_GET_INFO$", "eine Angabe ueber dem Stueck (title, subtitle, composer, lyricist, copyright), leer: keine", "a heading of the piece (title, subtitle, composer, lyricist, copyright), empty: none"),
         ("SCORE_COUNT", "Zahl der Noten, Akkorde und Pausen", "number of notes, chords and rests"),
         ("SCORE_MEASURES", "Zahl der Takte", "number of measures"),

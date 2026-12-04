@@ -1,0 +1,214 @@
+' ============================================================
+'  Seite einrichten, drucken, Einzelstimmen, Klang (Noteneditor)
+' ============================================================
+'  Gehoert zu editor.dh. Was die Seite angeht, steht im Stueck selbst
+'  (SCORE_SET_OPTION): das Fenster zeigt es und setzt es. Gedruckt wird dasselbe
+'  Blatt, das auch in das PDF geht (blatt.dh).
+' ============================================================
+
+' Ein Fenster mitten ueber dem Blatt auf- oder zumachen.
+DIM fenster AS ARRAY OF GUI_WINDOW
+
+FUNCTION dialogFenster(titel AS STRING, b AS INTEGER, h AS INTEGER) AS GUI_WINDOW
+    DIM w AS GUI_WINDOW = GUI_WINDOW(titel, 0, 0, b, h)
+    GUI_WINDOW_SET_VISIBLE(w, FALSE)
+    ARRAY_PUSH(fenster, w)
+    RETURN w
+END FUNCTION
+
+SUB fensterZeigen(w AS GUI_WINDOW, an AS BOOLEAN)
+    DIM b AS INTEGER = GUI_WINDOW_GET_W(w)
+    DIM h AS INTEGER = GUI_WINDOW_GET_H(w)
+    GUI_WINDOW_SET_BOUNDS(w, (SCREENWIDTH() - b) \ 2, (SCREENHEIGHT() - h) \ 2, b, h)
+    GUI_WINDOW_SET_VISIBLE(w, an)
+    GUI_WINDOW_SET_MODAL(w, an)
+    IF an THEN GUI_WINDOW_FRONT(w)
+    GUI_FOCUS(-1)
+END SUB
+
+' Zwei Knoepfe unten rechts: Eingabe nimmt den ersten, ESC den zweiten.
+FUNCTION dialogKnoepfe(w AS GUI_WINDOW, text AS STRING) AS ARRAY OF INTEGER
+    DIM b AS INTEGER = GUI_WINDOW_GET_W(w)
+    DIM y AS INTEGER = GUI_WINDOW_CONTENT_H(w) - 44
+    DIM ok AS INTEGER = GUI_BUTTON(w, text, b - 230, y, 100, 32)
+    DIM nein AS INTEGER = GUI_BUTTON(w, "Abbrechen", b - 120, y, 100, 32)
+    GUI_BUTTON_VARIANT(ok, "primaer")
+    GUI_WINDOW_DEFAULT(w, ok)
+    GUI_WINDOW_CANCEL(w, nein)
+    RETURN [ok, nein]
+END FUNCTION
+
+' ---- Seite einrichten: je Zeile eine Angabe und ihre Werte -------------------
+
+DIM seiteFenster AS GUI_WINDOW = dialogFenster("Seite einrichten", 430, 474)
+DIM listeText AS ARRAY OF STRING = ["Papier", "Noten", "Rand", "Takte je Zeile", "Notennamen"]
+DIM listeName AS ARRAY OF STRING = ["paper", "space", "margin", "bars", "names"]
+DIM listeWerte AS ARRAY OF STRING = [ _
+    "A4=a4|A4 quer=a4l|A5=a5|A5 quer=a5l|A3=a3|A3 quer=a3l|Letter=letter", _
+    "sehr klein=1.25|klein=1.5|normal=1.75|groß=2|sehr groß=2.5|für Anfänger=3.5", _
+    "10 mm=10|15 mm=15|20 mm=20|25 mm=25", _
+    "was hineinpasst=auto|1=1|2=2|3=3|4=4|5=5|6=6|8=8", _
+    "keine=off|C D E, B=on|C D E, H=german|Do Re Mi=solfege"]
+DIM listeFeld AS ARRAY OF INTEGER
+DIM hakenText AS ARRAY OF STRING = ["Taktzahlen", "Seitenzahlen", "Mehrtaktpausen", "schweigende Systeme weglassen", "Griffbilder über den Akkorden", "Achtel im Swing"]
+DIM hakenName AS ARRAY OF STRING = ["numbers", "pages", "multirest", "hide", "frames", "swing"]
+DIM hakenFeld AS ARRAY OF INTEGER
+DIM listeNr AS INTEGER
+FOR listeNr = 0 TO LEN(listeText) - 1
+    GUI_LABEL(seiteFenster, listeText[listeNr], 16, 22 + 38 * listeNr)
+    ARRAY_PUSH(listeFeld, GUI_DROPDOWN(seiteFenster, 150, 16 + 38 * listeNr, 260, 28, [""]))
+NEXT
+FOR listeNr = 0 TO LEN(hakenText) - 1
+    ARRAY_PUSH(hakenFeld, GUI_CHECKBOX(seiteFenster, hakenText[listeNr], 16, 212 + 28 * listeNr))
+NEXT
+DIM seiteKnopf AS ARRAY OF INTEGER = dialogKnoepfe(seiteFenster, "Übernehmen")
+
+' Die Werte einer Liste; ein anderer, der im Stueck steht, kommt dazu.
+FUNCTION werteVon(i AS INTEGER) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM ist AS STRING = SCORE_GET_OPTION$(stueck, listeName[i])
+    DIM da AS BOOLEAN = FALSE
+    DIM t AS STRING
+    FOR EACH t IN SPLIT$(listeWerte[i], "|")
+        ARRAY_PUSH(aus, t)
+        IF MID$(t, INSTR(t, "=") + 1) = ist THEN da = TRUE
+    NEXT
+    IF NOT da THEN ARRAY_PUSH(aus, ist + "=" + ist)
+    RETURN aus
+END FUNCTION
+
+SUB seiteZeigen()
+    DIM i AS INTEGER
+    DIM t AS STRING
+    FOR i = 0 TO LEN(listeName) - 1
+        DIM namen AS ARRAY OF STRING = []
+        DIM nr AS INTEGER = 0
+        FOR EACH t IN werteVon(i)
+            IF MID$(t, INSTR(t, "=") + 1) = SCORE_GET_OPTION$(stueck, listeName[i]) THEN nr = LEN(namen)
+            ARRAY_PUSH(namen, LEFT$(t, INSTR(t, "=")))
+        NEXT
+        GUI_DROPDOWN_ITEMS(listeFeld[i], namen)
+        GUI_DROPDOWN_SET_SELECTED(listeFeld[i], nr)
+    NEXT
+    FOR i = 0 TO LEN(hakenName) - 1
+        GUI_SET_CHECKED(hakenFeld[i], SCORE_GET_OPTION$(stueck, hakenName[i]) = "on")
+    NEXT
+    fensterZeigen(seiteFenster, TRUE)
+END SUB
+
+SUB seiteSetzen()
+    DIM i AS INTEGER
+    vorher()
+    TRY
+        ' (nur was sich aendert: so stoert kein Zwischenstand)
+        FOR i = 0 TO LEN(listeName) - 1
+            DIM t AS STRING = werteVon(i)[GUI_DROPDOWN_SELECTED(listeFeld[i])]
+            t = MID$(t, INSTR(t, "=") + 1)
+            IF t <> SCORE_GET_OPTION$(stueck, listeName[i]) THEN SCORE_SET_OPTION(stueck, listeName[i], t)
+        NEXT
+        FOR i = 0 TO LEN(hakenName) - 1
+            SCORE_SET_OPTION(stueck, hakenName[i], IIF(GUI_GET_CHECKED(hakenFeld[i]), "on", "off"))
+        NEXT
+    CATCH e
+        misslungen(e)
+    END TRY
+    satz()
+END SUB
+
+' ---- Drucken ------------------------------------------------------------------
+
+DIM druckFenster AS GUI_WINDOW = dialogFenster("Drucken", 430, 190)
+GUI_LABEL(druckFenster, "Drucker", 16, 22)
+GUI_LABEL(druckFenster, "Kopien", 16, 60)
+DIM druckWer AS GUI_WIDGET = GUI_DROPDOWN(druckFenster, 110, 16, 300, 28, [""])
+DIM druckZahl AS GUI_WIDGET = GUI_SPINNER(druckFenster, 110, 54, 120, 1, 99, 1)
+DIM druckKnopf AS ARRAY OF INTEGER = dialogKnoepfe(druckFenster, "Drucken")
+
+SUB druckZeigen()
+    DIM alle AS ARRAY OF STRING = PRINTERS()
+    IF LEN(alle) = 0 THEN
+        melden("Es ist kein Drucker eingerichtet. Als PDF geht es trotzdem.")
+        RETURN
+    END IF
+    GUI_DROPDOWN_ITEMS(druckWer, alle)
+    GUI_DROPDOWN_SET_SELECTED(druckWer, MAX(0, ARRAY_INDEXOF(alle, PRINTER_DEFAULT$())))
+    fensterZeigen(druckFenster, TRUE)
+END SUB
+
+SUB drucken(drucker AS STRING, kopien AS INTEGER, datei AS STRING = "")
+    DIM p AS PDF = pdfBauen()
+    TRY
+        IF datei = "" THEN PDF_PRINT(p, drucker, kopien) ELSE PDF_PRINT(p, drucker, kopien, datei)
+        melden("Gedruckt auf " + drucker)
+    CATCH e
+        melden(e)
+    END TRY
+    PDF_FREE(p)
+    satz()
+END SUB
+
+' ---- Einzelstimmen und Klang ----------------------------------------------------
+
+' Jedes Instrument in eine eigene Datei neben `pfad`: stueck - Violine 1.pdf.
+SUB einzelstimmen(wohin AS STRING)
+    DIM ganz AS SCORE = stueck
+    DIM anfang AS STRING = LEFT$(wohin, LEN(wohin) - IIF(LOWER$(RIGHT$(wohin, 4)) = ".pdf", 4, 0))
+    DIM k AS INTEGER
+    DIM zahl AS INTEGER = SCORE_PART_COUNT(ganz)
+    TRY
+        FOR k = 0 TO zahl - 1
+            DIM n AS STRING = SCORE_PART_NAME$(ganz, k)
+            IF n = "" THEN n = STR$(k + 1)
+            DIM c AS STRING
+            FOR EACH c IN ["/", "\", ":", "*", "?", Q, "<", ">", "|"]
+                n = REPLACE$(n, c, "_")
+            NEXT
+            stueck = SCORE_PART_EXTRACT(ganz, k)
+            pdfSchreiben(anfang + " - " + n + ".pdf")
+            SCORE_FREE(stueck)
+        NEXT
+        melden(IIF(zahl = 1, "eine Stimme", STR$(zahl) + " Stimmen") + " gesichert")
+    CATCH e
+        melden(e)
+    END TRY
+    stueck = ganz
+    satz()
+END SUB
+
+' Alles, was man beim Abspielen hoerte, in eine Klangdatei.
+SUB klangSchreiben(wohin AS STRING)
+    anhalten()
+    ereignisse = SCORE_EVENTS(stueck)
+    IF begleitung THEN ereignisse = zusammen(ereignisse, SCORE_CHORD_EVENTS(stueck, "beat"))
+    DIM ganz AS SOUND = AUDIO_SOUND_NEW(INT(SCORE_SECONDS(stueck, SCORE_BEATS(stueck)) * 1000) + 1500)
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(ereignisse) - 1 STEP 5
+        IF zuHoeren(instrument(ereignisse[i + 4])) THEN
+            DIM k AS INTEGER = klangVon(i)
+            AUDIO_SOUND_MIX(ganz, k, INT(SCORE_SECONDS(stueck, ereignisse[i]) * 1000), ereignisse[i + 3] / 127.0)
+            SOUND_FREE(k)
+        END IF
+    NEXT
+    TRY
+        AUDIO_SOUND_NORMALIZE(ganz, 0.9)
+        AUDIO_SAVE_WAV(ganz, wohin)
+        melden(PATH_BASE(wohin) + " gesichert")
+    CATCH e
+        melden(e)
+    END TRY
+    SOUND_FREE(ganz)
+END SUB
+
+' Je Bild einmal.
+SUB ausgabeLesen()
+    IF GUI_CLICKED(seiteKnopf[1]) THEN fensterZeigen(seiteFenster, FALSE)
+    IF GUI_CLICKED(druckKnopf[1]) THEN fensterZeigen(druckFenster, FALSE)
+    IF GUI_CLICKED(seiteKnopf[0]) THEN
+        fensterZeigen(seiteFenster, FALSE)
+        seiteSetzen()
+    END IF
+    IF GUI_CLICKED(druckKnopf[0]) THEN
+        fensterZeigen(druckFenster, FALSE)
+        drucken(GUI_DROPDOWN_TEXT(druckWer), INT(GUI_VALUE(druckZahl)))
+    END IF
+END SUB

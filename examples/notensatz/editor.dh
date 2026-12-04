@@ -78,7 +78,7 @@ DIM luft AS FLOAT = 0           ' ueber dem Blatt, damit es beim Schreiben nicht
 
 FUNCTION notenBild(text AS STRING) AS INTEGER
     stueck = SCORE_NEW(text)
-    sp = 14
+    groesse = 14
     setzen()
     ' nur die Note selbst, ohne Linien, Schluessel und Taktart
     DIM k AS INTEGER
@@ -165,7 +165,11 @@ eintrag(m, "Öffnen ...", "oeffnen", "Strg+O")
 eintrag(m, "Sichern", "sichern", "Strg+S")
 eintrag(m, "Sichern unter ...", "sichernunter", "Strg+Umschalt+S")
 GUI_MENU_SEPARATOR(m)
-eintrag(m, "Als PDF ...", "pdf", "Strg+P")
+eintrag(m, "Seite einrichten ...", "seite")
+eintrag(m, "Drucken ...", "drucken", "Strg+P")
+eintrag(m, "Als PDF ...", "pdf")
+eintrag(m, "Einzelstimmen als PDF ...", "stimmenpdf")
+eintrag(m, "Als Klang (WAV) ...", "klang")
 GUI_MENU_SEPARATOR(m)
 eintrag(m, "Beenden", "ende")
 m = GUI_MENU(oben, "Bearbeiten")
@@ -231,6 +235,9 @@ eintrag(m, "Instrumente", "leute", "F6")
 DIM miLeute AS INTEGER = punkte[LEN(punkte) - 1]
 GUI_MENU_SET_CHECKED(miLeute, FALSE)
 GUI_MENU_SEPARATOR(m)
+eintrag(m, "Seiten", "seiten", "F7")
+DIM miSeiten AS INTEGER = punkte[LEN(punkte) - 1]
+GUI_MENU_SET_CHECKED(miSeiten, FALSE)
 eintrag(m, "Größer", "zoom 1", "Strg++")
 eintrag(m, "Kleiner", "zoom -1", "Strg+-")
 eintrag(m, "Normale Größe", "zoom 0", "Strg+0")
@@ -260,7 +267,7 @@ END SUB
 knopf("neu", "neu", "Neues Stück (Strg+N)")
 knopf("oeffnen", "oeffnen", "Öffnen (Strg+O)")
 knopf("sichern", "sichern", "Sichern (Strg+S)")
-knopf("drucken", "pdf", "Als PDF (Strg+P)")
+knopf("drucken", "drucken", "Drucken (Strg+P)")
 knopf("", "")
 knopf("rueckgaengig", "zurueck", "Rückgängig (Strg+Z)")
 knopf("wiederholen", "vor", "Wiederholen (Strg+Y)")
@@ -317,6 +324,7 @@ DIM blattOben AS INTEGER
 DIM blattHoch AS INTEGER
 
 IMPORT "besetzung.dh"
+IMPORT "ausgeben.dh"
 
 SUB anordnen()
     DIM b AS INTEGER = SCREENWIDTH()
@@ -394,6 +402,7 @@ SUB satz()
     ' Notenlinie, wo sie ist, auch wenn eine hohe Note dazukommt.
     DIM r AS ARRAY OF FLOAT = SCORE_BEAT_RECT(stueck, 0, 1)
     luft = IIF(LEN(r) = 4, MAX(0.0, 8 - r[1]), 0.0) * sp
+    IF seitenweise THEN luft = papierMass[2] / papierMass[3] * sp
     nVon = []
     nLang = []
     nSys = []
@@ -412,7 +421,7 @@ END SUB
 SUB zeigen(beat AS FLOAT, sys AS INTEGER)
     DIM r AS ARRAY OF FLOAT = SCORE_BEAT_RECT(stueck, MIN(beat, stueckEnde()), sys)
     IF LEN(r) = 0 THEN RETURN
-    DIM y AS FLOAT = r[1] * sp + luft + 16
+    DIM y AS FLOAT = tiefer(r[1]) * sp + luft + 16
     IF y - 60 < gerollt THEN gerollt = MAX(0, y - 80)
     IF y + 100 > gerollt + blattHoch THEN gerollt = y + 120 - blattHoch
 END SUB
@@ -852,8 +861,7 @@ SUB fragen(wozu AS STRING, titel AS STRING, text AS STRING, vorgabe AS STRING)
 END SUB
 
 ' Neues Stueck: ein eigenes Fenster mit Besetzung, Takt und Tonart.
-DIM neuFenster AS GUI_WINDOW = GUI_WINDOW("Neues Stück", 0, 0, 420, 330)
-GUI_WINDOW_SET_VISIBLE(neuFenster, FALSE)
+DIM neuFenster AS GUI_WINDOW = dialogFenster("Neues Stück", 420, 330)
 DIM nfTitel AS GUI_WIDGET = GUI_TEXTINPUT(neuFenster, 130, 16, 270, 28, "Titel")
 DIM nfKomponist AS GUI_WIDGET = GUI_TEXTINPUT(neuFenster, 130, 54, 270, 28, "Komponist")
 DIM besetzungen AS ARRAY OF STRING = ["Melodie", "Klavier", "Gesang und Klavier", "Chor (SATB)", "Streichquartett", "Gitarre mit Tabulatur", "Schlagzeug"]
@@ -870,23 +878,7 @@ DIM nfNr AS INTEGER
 FOR nfNr = 0 TO 5
     GUI_LABEL(neuFenster, ["Titel", "Komponist", "Besetzung", "Taktart", "Tonart", "Takte"][nfNr], 16, 22 + 38 * nfNr)
 NEXT
-DIM nfOk AS GUI_WIDGET = GUI_BUTTON(neuFenster, "Anlegen", 190, 254, 100, 32)
-DIM nfAbbrechen AS GUI_WIDGET = GUI_BUTTON(neuFenster, "Abbrechen", 300, 254, 100, 32)
-GUI_BUTTON_VARIANT(nfOk, "primaer")
-GUI_WINDOW_DEFAULT(neuFenster, nfOk)
-GUI_WINDOW_CANCEL(neuFenster, nfAbbrechen)
-
-SUB neuZeigen(an AS BOOLEAN)
-    GUI_WINDOW_SET_BOUNDS(neuFenster, (SCREENWIDTH() - 420) \ 2, (SCREENHEIGHT() - 330) \ 2, 420, 330)
-    GUI_WINDOW_SET_VISIBLE(neuFenster, an)
-    GUI_WINDOW_SET_MODAL(neuFenster, an)
-    IF an THEN
-        GUI_WINDOW_FRONT(neuFenster)
-        GUI_FOCUS(nfTitel)
-    ELSE
-        GUI_FOCUS(-1)
-    END IF
-END SUB
+DIM nfKnopf AS ARRAY OF INTEGER = dialogKnoepfe(neuFenster, "Anlegen")
 
 FUNCTION leeresStueck(kopf AS STRING, besetzung AS STRING, takteZahl AS INTEGER) AS SCORE
     DIM t AS STRING = ""
@@ -910,15 +902,15 @@ FUNCTION leeresStueck(kopf AS STRING, besetzung AS STRING, takteZahl AS INTEGER)
 END FUNCTION
 
 SUB neuLesen()
-    IF GUI_CLICKED(nfAbbrechen) THEN neuZeigen(FALSE)
-    IF NOT GUI_CLICKED(nfOk) THEN RETURN
+    IF GUI_CLICKED(nfKnopf[1]) THEN fensterZeigen(neuFenster, FALSE)
+    IF NOT GUI_CLICKED(nfKnopf[0]) THEN RETURN
     DIM t AS STRING = tonarten[MAX(0, GUI_DROPDOWN_SELECTED(nfTonart))]
     frisch(leeresStueck("time=" + GUI_DROPDOWN_TEXT(nfTakt) + " key=" + MID$(t, INSTR(t, "=") + 8), GUI_DROPDOWN_TEXT(nfBesetzung), INT(GUI_VALUE(nfTakte))), "")
     IF GUI_GET_TEXT$(nfTitel) <> "" THEN SCORE_SET_INFO(stueck, "title", GUI_GET_TEXT$(nfTitel))
     IF GUI_GET_TEXT$(nfKomponist) <> "" THEN SCORE_SET_INFO(stueck, "composer", GUI_GET_TEXT$(nfKomponist))
     schreibt = TRUE
     satz()
-    neuZeigen(FALSE)
+    fensterZeigen(neuFenster, FALSE)
 END SUB
 
 ' Was nach der Frage "nicht gesichert" weitergeht.
@@ -927,7 +919,8 @@ DIM danach AS STRING = ""
 SUB weiter(was AS STRING)
     SELECT CASE was
         CASE "neu"
-            neuZeigen(TRUE)
+            fensterZeigen(neuFenster, TRUE)
+            GUI_FOCUS(nfTitel)
         CASE "oeffnen"
             DIM p AS STRING = FILE_OPEN_DIALOG("Stück öffnen", "musicxml,mxl,xml,abc,mid,txt")
             IF p <> "" THEN oeffnen(p)
@@ -1002,6 +995,16 @@ SUB tun(befehl AS STRING)
                 END TRY
                 satz()
             END IF
+        CASE "seite"
+            seiteZeigen()
+        CASE "drucken"
+            druckZeigen()
+        CASE "stimmenpdf"
+            p = FILE_SAVE_DIALOG("Einzelstimmen (je Instrument eine Datei)", "stimmen.pdf", "pdf")
+            IF p <> "" THEN einzelstimmen(p)
+        CASE "klang"
+            p = FILE_SAVE_DIALOG("Als Klang", "stueck.wav", "wav")
+            IF p <> "" THEN klangSchreiben(p)
         CASE "zurueck", "vor"
             IF IIF(teil[0] = "vor", SCORE_REDO(stueck), SCORE_UNDO(stueck)) THEN
                 geaendert = TRUE
@@ -1155,8 +1158,13 @@ SUB tun(befehl AS STRING)
             anordnen()
             satz()
             leuteZeigen()
+        CASE "seiten"
+            seitenweise = NOT seitenweise
+            GUI_MENU_SET_CHECKED(miSeiten, seitenweise)
+            gerollt = 0
+            satz()
         CASE "zoom"
-            sp = IIF(x = "0", 11.0, MAX(6.0, MIN(24.0, sp + VAL(x))))
+            groesse = IIF(x = "0", 11.0, MAX(5.0, MIN(24.0, sp + VAL(x))))
             satz()
     END SELECT
 END SUB
@@ -1264,7 +1272,7 @@ SUB maus(ox AS FLOAT, oy AS FLOAT)
     vorschau = []
     IF NOT GUI_HOVERED(flaeche) THEN RETURN
     DIM x AS FLOAT = (MOUSE_X() - ox) / sp
-    DIM y AS FLOAT = (MOUSE_Y() - oy) / sp
+    DIM y AS FLOAT = hinauf((MOUSE_Y() - oy) / sp)
     DIM um AS BOOLEAN = KEY_DOWN(KEY_LSHIFT) OR KEY_DOWN(KEY_RSHIFT)
     gerollt = gerollt - MOUSE_WHEEL() * 60
     DIM o AS ARRAY OF FLOAT = SCORE_POINT(stueck, x, y, MIN(1.0, dauerBeats()))
@@ -1366,7 +1374,7 @@ END SUB
 
 ' ---- Los ------------------------------------------------------------------------
 
-sp = 11
+groesse = 11
 IF ARGC() > 0 AND FILE_EXISTS(ARGPATH$(0)) THEN
     oeffnen(ARGPATH$(0))
 ELSE
@@ -1396,6 +1404,7 @@ WHILE NOT fertig
     NEXT
     leisten()
     neuLesen()
+    ausgabeLesen()
     leuteLesen()
     tastaturLesen()
     IF dlgFuer <> "" THEN
@@ -1409,7 +1418,7 @@ WHILE NOT fertig
     gerollt = MAX(0, MIN(luft + hoehe * sp + 100 - blattHoch, gerollt))
     DIM oy AS FLOAT = blattOben + luft + 16 - gerollt
     IF NOT GUI_MODAL() THEN
-        maus(RAND, oy)
+        maus(blattX, oy)
         IF GUI_FOCUSED() < 0 THEN tasten()
     END IF
     zeileUnten()
@@ -1420,23 +1429,28 @@ WHILE NOT fertig
     CLS(PAPIER)
     GUI_DRAW(FALSE)
     GUI_CANVAS_BEGIN(flaeche)
-    BOX(0, blattOben, SCREENWIDTH(), blattOben + blattHoch, PAPIER)
+    BOX(0, blattOben, SCREENWIDTH(), blattOben + blattHoch, IIF(seitenweise, &HD8D3C8, PAPIER))
+    papierZeichnen(blattX, oy)
     IF schreibt THEN
         ' die Marke: wo die naechste Note hinkommt
         DIM r AS ARRAY OF FLOAT = SCORE_BEAT_RECT(stueck, MIN(mBeat, stueckEnde()), mSys)
-        IF LEN(r) = 4 THEN BOX(RAND + (r[0] - 0.4) * sp, oy + (r[1] - 1) * sp, RAND + (r[0] + 1.6) * sp, oy + (r[1] + r[3] + 1) * sp, RGBA(46, 134, 193, 60))
+        IF LEN(r) = 4 THEN BOX(blattX + (r[0] - 0.4) * sp, oy + (tiefer(r[1]) - 1) * sp, blattX + (r[0] + 1.6) * sp, oy + (tiefer(r[1]) + r[3] + 1) * sp, RGBA(46, 134, 193, 60))
     END IF
-    blattZeichnen(RAND, oy)
-    IF LEN(vorschau) = 5 THEN ELLIPSE(INT(RAND + (vorschau[3] - 0.05) * sp), INT(oy + (vorschau[4] - 0.5) * sp), INT(RAND + (vorschau[3] + 1.25) * sp), INT(oy + (vorschau[4] + 0.5) * sp), RGBA(46, 134, 193, 130))
+    blattZeichnen(blattX, oy)
+    IF LEN(vorschau) = 5 THEN ELLIPSE(INT(blattX + (vorschau[3] - 0.05) * sp), INT(oy + (tiefer(vorschau[4]) - 0.5) * sp), INT(blattX + (vorschau[3] + 1.25) * sp), INT(oy + (tiefer(vorschau[4]) + 0.5) * sp), RGBA(46, 134, 193, 130))
     IF spielt THEN
         DIM kopfLage AS ARRAY OF FLOAT = SCORE_CURSOR(stueck, schlag)
+        kopfLage[2] = kopfLage[2] + tiefer(kopfLage[1]) - kopfLage[1]
+        kopfLage[1] = tiefer(kopfLage[1])
         IF oy + kopfLage[2] * sp > blattOben + blattHoch - 20 OR oy + kopfLage[1] * sp < blattOben THEN gerollt = kopfLage[1] * sp + luft
-        LINEW(RAND + kopfLage[0] * sp, oy + kopfLage[1] * sp, RAND + kopfLage[0] * sp, oy + kopfLage[2] * sp, 2, KOPF)
+        LINEW(blattX + kopfLage[0] * sp, oy + kopfLage[1] * sp, blattX + kopfLage[0] * sp, oy + kopfLage[2] * sp, 2, KOPF)
     END IF
     GUI_CANVAS_END()
     ' Dialoge liegen ueber dem Blatt
     IF dlgFuer <> "" THEN GUI_DRAW_WINDOW(dlg)
-    IF GUI_WINDOW_SHOWN(neuFenster) THEN GUI_DRAW_WINDOW(neuFenster)
+    FOR EACH offen IN fenster
+        IF GUI_WINDOW_SHOWN(offen) THEN GUI_DRAW_WINDOW(offen)
+    NEXT
     GUI_DRAW_TOP()
     FLIP()
 WEND
