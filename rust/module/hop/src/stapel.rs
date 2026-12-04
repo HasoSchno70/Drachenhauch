@@ -144,6 +144,49 @@ fn zerquetschen_und_wiederkommen() {
     assert!(!s.w.dinge[0].da);
 }
 
+/// Eine Kiste auf Boden mit diesem Halt; `e` und `a` sind Schraegen daraus.
+fn eis(kopf: &str, halt: &str, karte: &str) -> Spiel {
+    let q = format!("{kopf}\ncrate k\nlevel a\n  k = k\n  i = solid grip {halt}\n  e = slope_down grip {halt}\n  map\n    {}", karte.replace('\n', "\n    "));
+    let k = crate::sprache::lesen(&q, "t").unwrap();
+    let mut s = Spiel::neu(k.clone());
+    s.starten(crate::sprache::karte_bauen(&k, 0).unwrap()).unwrap();
+    s
+}
+
+#[test]
+fn auf_eis_rutscht_eine_kiste_weiter() {
+    let weg = |halt: &str| {
+        let mut s = eis("", halt, &format!(".@k{}#\n##{}", ".".repeat(30), "i".repeat(32)));
+        for _ in 0..200 { if ort(&s, 0).0 < 36 { lauf(&mut s, 1, ein(1.0, 0.0, false)); } }
+        still(&mut s, 1500);
+        assert_eq!(s.w.dinge[0].v.0, 0.0);
+        ort(&s, 0).0 - 36
+    };
+    // Ganz ohne Halt geht es bis zur Wand.
+    assert!(weg("1") <= 1 && weg("0.5") <= 1 && weg("0.12") > 30, "{} {} {}", weg("1"), weg("0.5"), weg("0.12"));
+    assert_eq!(weg("0"), 33 * 16 - 16 - 36);
+    // Wo das Eis endet, bleibt sie liegen, und wer im Weg steht, haelt sie auf.
+    let mut s = eis("", "0", ".@k............\n##iiii#########");
+    lauf(&mut s, 30, ein(1.0, 0.0, false));
+    still(&mut s, 600);
+    assert_eq!(ort(&s, 0).0 / 16, 5);
+}
+
+#[test]
+fn eine_kiste_gleitet_den_eishang_hinunter() {
+    let karte = "..k..........\n##e..........\n###e.........\n####e.......@\n#####iiiiiiii";
+    let mut s = eis("", "0.1", karte);
+    let mut luft = 0;
+    for _ in 0..150 {
+        still(&mut s, 1);
+        luft += !s.liegt(0) as i32;
+    }
+    assert!(ort(&s, 0).0 > 80 && luft < 5, "{:?} {luft}", ort(&s, 0));
+    let mut s = eis("", "1", karte);
+    still(&mut s, 300);
+    assert!(ort(&s, 0).0 < 36);
+}
+
 /// Viele Kisten, Aufzuege, Gegner und Zufall: keine steckt je in einer Wand
 /// oder in einer anderen, und derselbe Lauf gibt dieselbe Welt.
 #[test]
@@ -166,6 +209,8 @@ fn kisten_stecken_nie_ineinander() {
             if let Some(j) = s.hinzu(0, n, z.n(384) as i32, z.n(176) as i32).unwrap() { s.w.dinge[j].frisch = false; }
         }
         assert!(s.w.kisten.len() > 5);
+        // Ein Drittel der Kacheln ist glatt.
+        for k in &mut s.w.kacheln { if z.n(3) == 0 { k.glatt = 40 + z.n(61) as u8; } }
         s.spieler(1 + saat as usize % 3).unwrap();
         for i in 0..4000 {
             let p = z.n(s.f.len() as u64) as usize;

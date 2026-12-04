@@ -565,7 +565,8 @@ impl Spiel {
         if matches!(f.zustand, Zustand::Steht | Zustand::Laeuft) { f.zustand = Zustand::Schiebt; }
         if (0..p).any(|q| self.stemmt_an(q) == an) { return; }
         let f = &mut self.f[p];
-        f.schub += f.k.push * DT;
+        let tempo = f.k.push;
+        f.schub += tempo * DT;
         if f.schub < 1.0 { return; }
         f.schub -= 1.0;
         let r = (f.x + s, f.y, f.w, f.h);
@@ -573,6 +574,11 @@ impl Spiel {
         self.sanft = true;
         self.davor(r, s, 0, &mut vec![]);
         self.sanft = false;
+        // Auf Eis genuegt ein Schubs.
+        if let Some((j, _)) = an.filter(|a| self.auf_eis(a.0)) {
+            let v = &mut self.w.dinge[j].v.0;
+            if *v * (s as f64) < tempo { *v = s as f64 * tempo; }
+        }
         for q in mit { self.f[q].geh_x(&self.w, s, true); }
     }
 

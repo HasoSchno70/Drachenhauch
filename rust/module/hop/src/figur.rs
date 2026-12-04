@@ -173,7 +173,7 @@ pub struct Figur {
 /// Was im Schritt geschah, fuer die Ereignisse des Spiels.
 pub type Melder<'a> = &'a mut Vec<&'static str>;
 
-fn naeher(v: f64, ziel: f64, um: f64) -> f64 {
+pub fn naeher(v: f64, ziel: f64, um: f64) -> f64 {
     if v < ziel { (v + um).min(ziel) } else { (v - um).max(ziel) }
 }
 
@@ -714,11 +714,8 @@ impl Figur {
         let geduckt = self.h != self.hoch();
         let fuss = self.fuss();
         // Worauf sie steht, wie gut es dort haelt und wohin es zieht.
-        let platte = w.platte_unter(self.x, self.w, fuss);
-        let unter = w.kachel_unter(self.x, self.w, fuss);
-        let glatt = unter.map(|k| k.glatt).or(platte.map(|i| w.dinge[i].glatt)).unwrap_or(0);
-        let halt = (1.0 - glatt as f64 / 100.0).max(k.grip);
-        let unter = unter.map_or(Art::Leer, |k| k.art);
+        let (unter, halt) = w.halt_unter(self.x, self.w, fuss);
+        let halt = halt.max(k.grip);
 
         // Was sie traegt: ein Band sofort, eine Plattform beim Absprung (am
         // Boden faehrt sie schon mit, siehe Spiel::platten).
@@ -726,7 +723,7 @@ impl Figur {
         if self.boden {
             if !war_boden { self.landen(m); }
             let band = match unter { Art::BandLinks => -k.belt, Art::BandRechts => k.belt, _ => 0.0 };
-            let platte = platte.map_or(0.0, |i| w.tempo(i).0);
+            let platte = w.platte_unter(self.x, self.w, fuss).map_or(0.0, |i| w.tempo(i).0);
             self.trag = band + platte;
             mit = band;
             self.gnade = k.coyote / 1000.0;

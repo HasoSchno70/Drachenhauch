@@ -15,7 +15,7 @@ const RUHE: u64 = 1200;
 /// Von so hoch ueber seinem Kopf gilt es noch als Tritt (Pixel).
 const TRITT: i32 = 8;
 /// So faellt eine Kiste: Schwerkraft, hoechstens, und im Wasser.
-const FALL: (f64, f64, f64) = (900.0, 420.0, 40.0);
+pub const FALL: (f64, f64, f64) = (900.0, 420.0, 40.0);
 /// Nach so vielen Schritten (einer Sekunde) liegt eine verlorene wieder da.
 const KISTE_ZURUECK: u64 = 120;
 
@@ -252,8 +252,8 @@ impl Spiel {
         let ruht = self.liegt(i);
         let d = &mut self.w.dinge[i];
         (d.v.1, d.r.1) = if ruht { (0.0, 0.0) } else { (v, weg - weg.round()) };
-        if ruht { (d.v.0, d.r.0) = (0.0, 0.0); }
-        if self.w.dinge[i].v.0 != 0.0 { self.kiste_fliegt(i); }
+        if ruht { self.kiste_gleitet(i); }
+        if self.w.dinge[i].v.0 != 0.0 { self.kiste_fliegt(i, ruht); }
         let d = &self.w.dinge[i];
         if d.y > self.w.hoehe * self.w.t { self.verlieren(i); }
     }

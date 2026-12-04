@@ -438,6 +438,10 @@ The less grip, the slower the hero gets going and the further they slide after l
 go. On a slope with less than about 0.2 they glide down by themselves and only get up
 with a run-up. While they slide without any input, their state is `slip`.
 
+Crates slide too where the grip is below 0.5: after a nudge they keep going, and down a
+slick slope they go by themselves. With 0 only something in the way stops them, or the end
+of the ice. On their way they hit enemies as if thrown.
+
 Enemies slide just the same. One that should not gets `grip 1`, and as an item that
 makes crampons:
 

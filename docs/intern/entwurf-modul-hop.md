@@ -475,3 +475,5 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
 * **Erst zieht es, dann bremst es.** Andersherum kröche die Figur auf jeder etwas glatten
   Schräge langsam hinunter, statt zu stehen.
 * **Geister bremsen, wo die Figur rutscht:** Ein gespeicherter Lauf kennt nur 16 Zustände.
+* **Kisten bremst eigene Reibung,** viel weniger als die Figur: Ein Schubs soll über ein
+  Eisfeld reichen, sonst taugt es nicht für Rätsel.

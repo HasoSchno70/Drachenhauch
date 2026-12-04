@@ -442,6 +442,10 @@ wenn man loslässt. Auf einer Schräge mit weniger als etwa 0.2 gleitet sie von 
 hinunter und kommt nur mit Anlauf hinauf. Solange sie ohne Eingabe rutscht, ist ihr
 Zustand `slip`.
 
+Auch Kisten rutschen, wo es weniger als 0.5 hält: Nach einem Schubs gleiten sie weiter
+und einen glatten Hang von selbst hinunter. Bei 0 hält sie erst auf, was im Weg steht
+oder wo das Eis endet. Unterwegs treffen sie Gegner wie geworfen.
+
 Gegner rutschen genauso. Wer das nicht soll, bekommt `grip 1`, und als Gegenstand werden
 daraus Steigeisen:
 

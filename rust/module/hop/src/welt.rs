@@ -383,10 +383,17 @@ impl Welt {
 
     /// Die Kachel, auf der diese Fuesse stehen: die unter der Mitte, sonst die
     /// unter einer Ecke (auf einer Schraege traegt nur eine).
-    pub fn kachel_unter(&self, x: i32, w: i32, fuss: i32) -> Option<Kachel> {
+    fn kachel_unter(&self, x: i32, w: i32, fuss: i32) -> Option<Kachel> {
         [x + w / 2, x, x + w - 1].into_iter()
             .find(|&x| self.kacheln_fest(x, fuss, 1, 1) || self.kachel_steg(x, 1, fuss))
             .map(|x| self.kachel(x.div_euclid(self.t), fuss.div_euclid(self.t)))
+    }
+
+    /// Worauf das steht und wie gut es dort haelt (0 bis 1).
+    pub fn halt_unter(&self, x: i32, w: i32, fuss: i32) -> (Art, f64) {
+        let k = self.kachel_unter(x, w, fuss);
+        let glatt = k.map(|k| k.glatt).or_else(|| self.platte_unter(x, w, fuss).map(|i| self.dinge[i].glatt)).unwrap_or(0);
+        (k.map_or(Art::Leer, |k| k.art), 1.0 - glatt as f64 / 100.0)
     }
 
     /// Die Plattform, auf der diese Fuesse stehen.
