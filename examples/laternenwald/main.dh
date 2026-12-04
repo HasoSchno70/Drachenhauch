@@ -94,6 +94,7 @@ SUB klangLaden()
         klangNeu("goal", "triangle", 523, 900, 0.4, 12)
         klangNeu("spring", "sine", 220, 260, 0.5, 14)
         klangNeu("stomp", "triangle", 180, 120, 0.4, -8)
+        klangNeu("kick", "triangle", 240, 110, 0.4, 9)
         klangNeu("hit", "square", 320, 70, 0.2, -6)
         klangNeu("kill", "triangle", 300, 260, 0.35, -14)
         klangNeu("break", "square", 90, 160, 0.25, -6)
@@ -209,7 +210,7 @@ SUB ereignisse()
             spruehen(x, y - 4, 10, warm, 110)
         CASE "checkpoint"
             spruehen(x, y - 26, 24, warm, 150)
-        CASE "stomp", "hit"
+        CASE "stomp", "hit", "kick"
             spruehen(x, y - 6, 8, schrift, 90)
         CASE "kill"
             spruehen(x, y - 6, 18, RGB(170, 210, 160), 140)
@@ -458,6 +459,14 @@ SUB gegner(d AS INTEGER, art AS STRING, x AS INTEGER, y AS INTEGER)
     IF z = "hurt" AND INT(uhr * 24) MOD 2 = 0 THEN EXIT SUB
     SELECT CASE art
     CASE "schnecke"
+        IF z = "shell" OR z = "roll" THEN
+            ' Nur das Haus. Es wackelt, bevor sie herauskommt, und rollt nach einem Tritt.
+            DIM wach AS INTEGER = IIF(z = "shell" AND HOP_THING_GET(h, d, "left", 9999) < 900, INT(SIN(uhr * 50) * 1.5), 0)
+            DIM dreh AS FLOAT = IIF(z = "roll", x / 5, 1.5)
+            CIRCLE(x + wach, y - 6, 5, RGB(150, 96, 120))
+            CIRCLE(x + wach + INT(COS(dreh) * 2), y - 6 + INT(SIN(dreh) * 2), 2, RGB(196, 138, 158))
+            EXIT SUB
+        END IF
         BOX(x - 7, y - 3, x + 6, y - 1, RGB(206, 178, 132))
         LINE(x + b * 6, y - 3, x + b * 8, y - 8, RGB(206, 178, 132))
         CIRCLE(x - b, y - 6, 5, RGB(150, 96, 120))

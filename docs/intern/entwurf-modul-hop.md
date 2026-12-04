@@ -404,3 +404,10 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   sich gerade durch ein Brett fallen oder duckte sich.
 * **Ein Tor lässt niemanden gleich zurück:** Erst muss die Figur es verlassen oder die
   Taste loslassen.
+
+**Stufe 11** (2026-12-04): Panzer zum Wegtreten.
+
+* **Ein Panzer ist derselbe Gegner,** nur lenkt ihn keiner mehr. Schrägen, Plattformen
+  und Wasser gelten ohne eine Zeile extra, und wacht er auf, läuft er weiter.
+* **Weh tut er nur, wenn er beim Berühren auf einen zukommt.** Sonst verletzte sich, wer
+  dem eigenen Panzer hinterherrennt.

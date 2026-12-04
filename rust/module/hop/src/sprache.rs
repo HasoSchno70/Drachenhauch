@@ -63,6 +63,8 @@ pub struct Bau {
     pub welle: (f64, f64),
     pub schiesst: Option<(usize, u32)>,
     pub tritt: i64,
+    /// Nach einem Tritt: wie schnell sein Panzer rutscht und wie lange er darin bleibt.
+    pub panzer: Option<(f64, u32)>,
     /// enemy, shot
     pub schaden: i64,
     // shot
@@ -116,7 +118,7 @@ const KOEPFE: [(&str, Sorte, &str); 9] = [
     ("item", Sorte::Gegenstand, "size, gives, heals, safe, boost, back"),
     ("mark", Sorte::Marke, "size, checkpoint, air, bounce, wind, opens, toggles, holds, leads"),
     ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge, blink"),
-    ("enemy", Sorte::Gegner, "size, walk, edge, hop, chase, fly, move, loop, time, wait, wave, shoot, stomp, damage, drops, back, free"),
+    ("enemy", Sorte::Gegner, "size, walk, edge, hop, chase, fly, move, loop, time, wait, wave, shoot, stomp, shell, damage, drops, back, free"),
     ("shot", Sorte::Schuss, "size, speed, gravity, damage, time, aim, friendly"),
     ("door", Sorte::Tuer, "size, key, open"),
     ("block", Sorte::Block, "size, head, hit, step, bridge, drops, back"),
@@ -498,6 +500,10 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
         }
         (Gegner, "shoot") => { name()?; zeigt = Some(Zeigt::Schiesst(zeit(2, 50)?)); bis = 3; }
         (Gegner, "stomp") => { b.tritt = ganz(w, 1, n, 0, 1_000_000)?; bis = 2; }
+        (Gegner, "shell") => {
+            b.panzer = Some((ganz(w, 1, n, 10, 1000)? as f64, if w.len() > 2 { zeit(2, 100)? } else { schritte(5000) }));
+            bis = 3;
+        }
         (Gegner | Schuss, "damage") => { b.schaden = ganz(w, 1, n, 0, 1_000_000)?; bis = 2; }
         (Schuss, "speed") => { b.tempo = ganz(w, 1, n, 0, 3000)? as f64; bis = 2; }
         (Schuss, "gravity") => { b.schwere = ganz(w, 1, n, -5000, 5000)? as f64; bis = 2; }

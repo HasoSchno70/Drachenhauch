@@ -223,6 +223,7 @@ Zeilen, beliebig kombiniert:
 | `wave px [ms]` | schwebt dabei auf und ab |
 | `shoot schuss ms` | schießt so oft, wenn die Figur höchstens 20 Kacheln weit weg ist |
 | `stomp n` | ein Sprung auf den Kopf kostet ihn so viel Leben (1); bei 0 tut er der Figur weh |
+| `shell tempo [ms]` | ein Sprung auf den Kopf schickt ihn stattdessen in seinen Panzer, für so lange (5000); nicht mit `fly` |
 | `damage n` | eine Berührung kostet die Figur so viel (1); bei 0 meldet er nur `enter` |
 | `drops name`, `back ms` | lässt etwas fallen; kommt nach so langer Zeit wieder |
 | `free` | das Programm lenkt ihn |
@@ -241,6 +242,10 @@ enemy distel
   shoot dorn 1700
   stomp 0
 ```
+
+Einen Panzer tritt weg, wer dagegenläuft oder daraufspringt. Er rutscht mit diesem
+Tempo los, trifft Gegner, bricht Blöcke mit `hit` und kehrt an Wänden um. Der Figur tut
+er weh, wenn er auf sie zukommt; ein Sprung darauf hält ihn an.
 
 Einen Gegner mit `free` lenkt `HOP_THING_SET_INPUT`, wie `HOP_SET_INPUT` die
 Figur. So entsteht ein Endgegner, auf Wunsch mit dem Modul
@@ -374,7 +379,7 @@ Was geschah, holt `HOP_NEXT$` ab, eines nach dem anderen, bis `""` kommt:
 | `pound`, `warp` | beim Stampfen aufgekommen, durch ein Tor gegangen |
 | `enter`, `checkpoint` | eine Marke betreten; beim ersten Mal auch gespeichert |
 | `spring`, `switch`, `door`, `locked` | Feder, Schalter, eine Tür ging auf oder zu, der Schlüssel fehlt |
-| `stomp`, `hit`, `kill` | auf einen Gegner gesprungen, ihn getroffen, er ist besiegt |
+| `stomp`, `kick`, `hit`, `kill` | auf einen Gegner gesprungen, seinen Panzer weggetreten, ihn getroffen, er ist besiegt |
 | `break`, `burst` | ein Block brach oder eine Kiste wurde zerdrückt, ein Schuss schlug ein |
 | `hurt`, `crush`, `drown`, `dead` | getroffen, von einer Plattform oder Kiste zerquetscht, die Luft ist aus, tot |
 | `fade` | ein `boost` auf Zeit ist vorbei |
@@ -552,8 +557,8 @@ WEND
 | `HOP_THING_TYPE$(hop, thing)` | was für ein Ding es ist: `item`, `mark`, `platform`, `enemy`, `shot`, `door`, `block`, `crate` oder `rope` |
 | `HOP_THING_X(hop, thing)` | Mitte des Dings |
 | `HOP_THING_Y(hop, thing)` | seine Unterkante |
-| `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (betreten, gedrückt, bröckelt), `open` oder `closed` (Tür), `open` (eine Plattform, solange man hindurchkommt), `carried` (eine Kiste, die jemand trägt), `gone` (weg); ein Gegner wie `HOP_STATE$`, dazu `fly` |
-| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `top_x` und `top_y` eines Seils, `left` einer Plattform mit `blink`, `health` und `speed` … eines Gegners |
+| `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (betreten, gedrückt, bröckelt), `open` oder `closed` (Tür), `open` (eine Plattform, solange man hindurchkommt), `carried` (eine Kiste, die jemand trägt), `gone` (weg); ein Gegner wie `HOP_STATE$`, dazu `fly`, `shell` (liegt im Panzer) und `roll` (rutscht darin) |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `top_x` und `top_y` eines Seils, `left` einer Plattform mit `blink` und eines Gegners im Panzer (ms), `health` und `speed` … eines Gegners |
 | `HOP_THING_SET(hop, thing, name, value)` | ändert einen eigenen Wert, `open` einer Tür oder `health`, `speed` … eines Gegners |
 | `HOP_THING_FACING(hop, thing)` | Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links |
 | `HOP_THING_ADD(hop, name, x, y, player = 0)` | stellt ein Ding ins Level (Mitte der Unterkante) und liefert seine Nummer, -1 = kein Platz |

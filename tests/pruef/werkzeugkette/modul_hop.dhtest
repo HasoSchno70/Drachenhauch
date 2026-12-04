@@ -1149,6 +1149,67 @@ unten land pound break land: idle 303 144 0.0
 HOP_NEW: hop:2: leads kennt up und down, nicht 'links'
 HOP_NEW: hop:3: o steht hier fuer ein Ding der Art mark
 
+=== panzer wegtreten
+' Auf den Kaefer springen, warten, seinen Panzer gegen den anderen treten.
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+enemy kaefer
+  shell 200 2000
+enemy igel
+level a
+  k = kaefer
+  i = igel
+  map
+    ....................
+    ....................
+    ....................
+    ....................
+    .@......k.....i.....
+    ####################
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_LEVEL_START(h, "a")
+DIM k AS INTEGER = HOP_THINGS(h, "kaefer")[0]
+SUB weiter(text AS STRING, x AS INTEGER, n AS INTEGER)
+    DIM i AS INTEGER
+    HOP_SET_INPUT(h, x, 0, FALSE)
+    FOR i = 1 TO n
+        HOP_STEP(h, 1 / 60)
+    NEXT
+    DIM e AS STRING = HOP_NEXT$(h)
+    WHILE e <> ""
+        text = text + " " + e
+        e = HOP_NEXT$(h)
+    WEND
+    PRINT text; ": "; HOP_THING_STATE$(h, k); " "; INT(HOP_THING_X(h, k)); " "; HOP_THING_GET(h, k, "left", -1); " "; HOP_HEALTH(h)
+END SUB
+weiter("da", 0, 5)
+HOP_SET_POS(h, 136, 50)
+weiter("gesprungen", 0, 10)
+HOP_SET_POS(h, 100, 80)
+weiter("liegt", 0, 10)
+weiter("getreten", 1, 24)
+weiter("rutscht", 0, 30)
+PRINT LEN(HOP_THINGS(h))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+da: idle 136 -1 1
+gesprungen stomp: shell 136 1983.0 1
+liegt: shell 136 1817.0 1
+getreten land kick: roll 169 -1 1
+rutscht hit kill: roll 269 -1 1
+1
+
 === die zeichenhilfe zeigt ein level
 ' rust/module/hop/view.dh aus pakete/hop, wie es ein Paket dort ablegt.
 IMPORT "hop"

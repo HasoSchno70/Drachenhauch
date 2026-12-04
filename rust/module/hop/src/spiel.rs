@@ -82,7 +82,7 @@ pub fn ding_bauen(k: &Katalog, bau: usize, (x, y, w, h): (i32, i32, i32, i32)) -
     Ding {
         bau, sorte: b.sorte, x, y, w, h, x0: x, y0: y, alt: mitte, neu: mitte, da: true, getragen: false, an: false, drin: 0,
         steg: b.steg, fahrt: b.fahrt.clone(), offen: b.offen || b.takt.is_some_and(|t| t.stand(0).0), soll: b.offen, leib, v: (0.0, 0.0), r: (0.0, 0.0),
-        uhr: 0, lade: 0, frisch: false, weg: 0, werte: vec![],
+        panzer: None, uhr: 0, lade: 0, frisch: false, weg: 0, werte: vec![],
     }
 }
 

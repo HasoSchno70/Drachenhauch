@@ -33,6 +33,8 @@ dhrt run main.dh
   ab, X wirft ihn.
 * **X oder K:** die Laterne schwenken, gegen Gegner und Kisten. Auf die
   meisten kann man auch springen, auf Igel und Disteln nicht.
+* **Schnecken** ziehen sich nach einem Sprung ins Haus zurück. Wer dagegenläuft,
+  kickt es weg. Es wirft Gegner um und kommt von der Wand zurück.
 * **R:** zurück zur letzten Laterne.
 * **Gamepad:** Kreuz oder Stick, A springt, X schwenkt.
 * **2:** zu zweit spielen, jederzeit. Dann lenken A/D/W/S, Leertaste und X die

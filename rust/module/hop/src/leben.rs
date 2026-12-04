@@ -78,7 +78,7 @@ impl Spiel {
         if d.leib.is_some() && !self.k.bauten[d.bau].fliegt && self.w.fest(d.x0, d.y0, d.w, d.h) { return; }
         let d = &mut self.w.dinge[i];
         (d.x, d.y, d.da, d.uhr, d.lade, d.drin) = (d.x0, d.y0, true, 0, 0, 0);
-        (d.v, d.r) = ((0.0, 0.0), (0.0, 0.0));
+        (d.v, d.r, d.panzer) = ((0.0, 0.0), (0.0, 0.0), None);
         if d.sorte != Sorte::Marke { d.an = false; }
         if let Some(l) = &mut d.leib {
             l.aufstellen(d.x0 + d.w / 2, d.y0 + d.h);
@@ -237,6 +237,8 @@ impl Spiel {
                     Err(if lang < 2.0 { (0.0, 0.0) } else { (dx as f64 / lang * tempo, dy as f64 / lang * tempo) })
                 };
             l.fliegen(&self.w, wohin);
+        } else if let Some(r) = self.w.dinge[i].panzer {
+            self.rutschen(i, &mut l, r);
         } else {
             if !b.frei {
                 let e = self.lenken(i, &mut l, if jagt { weg.0 } else { 0 }, jagt);
@@ -245,7 +247,7 @@ impl Spiel {
             l.schritt(&self.w, &mut vec![]);
         }
         let unten = l.y > self.w.hoehe * self.w.t;
-        let laden = self.k.bauten[self.w.dinge[i].bau].schiesst.filter(|_| fern <= 20 * self.w.t);
+        let laden = self.k.bauten[self.w.dinge[i].bau].schiesst.filter(|_| fern <= 20 * self.w.t && self.w.dinge[i].panzer.is_none());
         let (x, y, blick) = (l.mitte(), l.y + l.h / 2, l.blick);
         let d = &mut self.w.dinge[i];
         (d.x, d.y, d.w, d.h) = (l.x, l.y, l.w, l.h);
@@ -261,6 +263,52 @@ impl Spiel {
         d.lade = 0;
         let (w, h) = self.k.bauten[s].gross;
         if let Some(j) = self.dazu(s, (x - w / 2, y - h / 2, w, h)) { self.abfeuern(j, blick); }
+    }
+
+    /// Ein Schritt im Panzer. Er liegt still oder rutscht nach `r`, trifft, wer im
+    /// Weg ist, und kehrt an Waenden um.
+    fn rutschen(&mut self, i: usize, l: &mut Figur, r: i32) {
+        let Some((tempo, bleibt)) = self.k.bauten[self.w.dinge[i].bau].panzer else { return };
+        let sonst = std::mem::replace(&mut l.k.speed, tempo);
+        l.vx = r as f64 * tempo;
+        l.eingeben(Eingabe { x: r as f64, ..Default::default() });
+        l.schritt(&self.w, &mut vec![]);
+        l.k.speed = sonst;
+        if r == 0 {
+            let d = &mut self.w.dinge[i];
+            d.lade += 1;
+            if d.lade >= bleibt { (d.panzer, d.lade) = (None, 0); }
+            return;
+        }
+        if l.wand_bei(&self.w, r) {
+            self.hauen((l.x + r, l.y, l.w, l.h));
+            self.w.dinge[i].panzer = Some(-r);
+        }
+        for n in 0..self.w.wesen.len() {
+            let j = self.w.wesen[n];
+            let d = &self.w.dinge[j];
+            if j != i && d.da && d.trifft(l.x, l.y, l.w, l.h) { self.treffen(j, 1, r, Some("hit")); }
+        }
+    }
+
+    /// Spieler `p` beruehrt einen Panzer.
+    fn treten(&mut self, p: usize, i: usize, r: i32, neu: bool) {
+        let f = &mut self.f[p];
+        let d = &mut self.w.dinge[i];
+        let weg = if d.x + d.w / 2 < f.mitte() { -1 } else { 1 };
+        let oben = f.vy > 0.0 && !f.boden && f.fuss() - d.y <= TRITT;
+        if oben { f.abprallen(); }
+        if r == 0 {
+            if !oben && !neu { return; }
+            d.panzer = Some(weg);
+            self.melden_von("kick", i, p as i64);
+        } else if oben {
+            (d.panzer, d.lade) = (Some(0), 0);
+            self.melden_von("stomp", i, p as i64);
+        } else if neu && r != weg {
+            let n = self.k.bauten[d.bau].schaden;
+            self.verletzen_nach(p, n, r);
+        }
     }
 
     /// Was ein Gegner am Boden gerade will; `dx` zur Figur, wenn er jagt.
@@ -451,13 +499,19 @@ impl Spiel {
     pub fn begegnen(&mut self, p: usize, i: usize, neu: bool) {
         let d = &self.w.dinge[i];
         let b = &self.k.bauten[d.bau];
-        let (tritt, schaden) = (b.tritt, b.schaden);
+        if let Some(r) = d.panzer { return self.treten(p, i, r, neu); }
+        let (tritt, schaden, panzer) = (b.tritt, b.schaden, b.panzer.is_some() && !b.fliegt);
         let sicher = d.leib.as_ref().is_some_and(|l| l.sicher > 0.0);
         let wer = p as i64;
         let f = &mut self.f[p];
         if tritt > 0 && f.vy > 0.0 && !f.boden && f.fuss() - d.y <= TRITT {
             f.abprallen();
             self.melden_von("stomp", i, wer);
+            if panzer {
+                let d = &mut self.w.dinge[i];
+                (d.panzer, d.lade) = (Some(0), 0);
+                return;
+            }
             // Jeder Tritt zaehlt, und er drueckt nieder statt zu stossen.
             if let Some(l) = &mut self.w.dinge[i].leib { l.sicher = 0.0; }
             self.treffen(i, tritt, 0, None);

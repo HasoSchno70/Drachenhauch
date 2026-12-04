@@ -249,7 +249,10 @@ pub struct Ding {
     /// wie schnell sein Ende ist und wie weit es aus der Ruhe ist.
     pub v: (f64, f64),
     pub r: (f64, f64),
-    /// Schritte: Sprung, Broeckeln oder Alter; und bis zum naechsten Schuss.
+    /// Ein Gegner steckt in seinem Panzer: 0 = er liegt, sonst rutscht er dorthin.
+    pub panzer: Option<i32>,
+    /// Schritte: Sprung, Broeckeln oder Alter; und bis zum naechsten Schuss oder
+    /// wie lange der Panzer schon liegt.
     pub uhr: u32,
     pub lade: u32,
     /// Im Spiel dazugekommen, und seit wann es weg ist.

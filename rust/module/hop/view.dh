@@ -93,7 +93,8 @@ CLASS HopView
     END SUB
 
     ' An image instead of the shape, for a thing from the file or for "hero".
-    ' With `count` frames side by side it moves.
+    ' With `count` frames side by side it moves. An enemy in its shell has an
+    ' image of its own if there is one: "turtle_shell" for "turtle".
     SUB SetImage(name AS STRING, image AS INTEGER, count AS INTEGER = 1)
         images[LOWER$(name)] = image
         frames[LOWER$(name)] = MAX(1, count)
@@ -254,6 +255,8 @@ CLASS HopView
             DIM left AS INTEGER = INT(HOP_THING_GET(world, i, "left", 9999))
             gone = left < 400 AND (left \ 80) MOD 2 = 0
         END IF
+        DIM shell AS BOOLEAN = state = "shell" OR state = "roll"
+        IF shell AND MAP_HAS(images, name + "_shell") THEN name = name + "_shell"
         IF kind = "rope" THEN
             LINEW(HOP_THING_GET(world, i, "top_x"), HOP_THING_GET(world, i, "top_y"), x, y, 2, colour)
         ELSEIF MAP_HAS(images, name) THEN
@@ -265,6 +268,12 @@ CLASS HopView
             CASE "item", "shot"
                 ELLIPSE(x1, y1, x2, y - 1, colour)
             CASE "enemy"
+                IF shell THEN
+                    ' Rolled up; it flickers before it comes out again.
+                    IF state = "roll" OR HOP_THING_GET(world, i, "left") > 900 OR INT(GET_TIME() * 12) MOD 2 = 0 THEN ELLIPSE(x1, y - tall * 2 \ 3, x2, y - 1, colour)
+                    DrawFrame(x1 + 2, y - tall \ 3, x2 - 2, y - 1, colors["solid"])
+                    RETURN
+                END IF
                 ELLIPSE(x1, y1, x2, y - 1 + tall \ 4, colour)
                 BOX(x + facing * w \ 4 - 1, y1 + tall \ 3, x + facing * w \ 4, y1 + tall \ 3 + 1, RGB(30, 26, 40))
             CASE "mark"

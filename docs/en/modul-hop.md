@@ -222,6 +222,7 @@ combination:
 | `wave px [ms]` | floats up and down while doing so |
 | `shoot shot ms` | shoots this often when the hero is at most 20 tiles away |
 | `stomp n` | a jump on its head costs it this much health (1); with 0 it hurts the hero |
+| `shell speed [ms]` | a jump on its head sends it into its shell instead, for this long (5000); not with `fly` |
 | `damage n` | a touch costs the hero this much (1); with 0 it only reports `enter` |
 | `drops name`, `back ms` | drops something; comes back after this time |
 | `free` | the program steers it |
@@ -240,6 +241,10 @@ enemy distel
   shoot dorn 1700
   stomp 0
 ```
+
+Walking or jumping into a shell kicks it away. It slides off at this speed, hits
+enemies, breaks blocks with `hit` and turns round at walls. It hurts the hero when it
+comes towards them; a jump on it stops it.
 
 `HOP_THING_SET_INPUT` steers an enemy with `free`, like `HOP_SET_INPUT` the
 hero. That makes a boss, if you like with the module
@@ -372,7 +377,7 @@ press itself.
 | `pound`, `warp` | came down pounding, went through a gate |
 | `enter`, `checkpoint` | a mark was entered; the first time it is also saved |
 | `spring`, `switch`, `door`, `locked` | spring, switch, a door opened or closed, the key is missing |
-| `stomp`, `hit`, `kill` | jumped on an enemy, hit it, it is defeated |
+| `stomp`, `kick`, `hit`, `kill` | jumped on an enemy, kicked its shell away, hit it, it is defeated |
 | `break`, `burst` | a block broke or a crate was crushed, a shot struck something |
 | `hurt`, `crush`, `drown`, `dead` | hit, crushed by a platform or crate, out of air, dead |
 | `fade` | a `boost` with a time is over |
@@ -550,8 +555,8 @@ WEND
 | `HOP_THING_TYPE$(hop, thing)` | what sort of thing it is: `item`, `mark`, `platform`, `enemy`, `shot`, `door`, `block`, `crate` or `rope` |
 | `HOP_THING_X(hop, thing)` | middle of the thing |
 | `HOP_THING_Y(hop, thing)` | its lower edge |
-| `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (entered, pressed, crumbling), `open` or `closed` (door), `open` (a platform while one can pass), `carried` (a crate someone carries), `gone`; an enemy like `HOP_STATE$`, also `fly` |
-| `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `top_x` and `top_y` of a rope, `left` of a platform with `blink`, `health` and `speed` … of an enemy |
+| `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (entered, pressed, crumbling), `open` or `closed` (door), `open` (a platform while one can pass), `carried` (a crate someone carries), `gone`; an enemy like `HOP_STATE$`, also `fly`, `shell` (lies in its shell) and `roll` (slides in it) |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `top_x` and `top_y` of a rope, `left` of a platform with `blink` and of an enemy in its shell (ms), `health` and `speed` … of an enemy |
 | `HOP_THING_SET(hop, thing, name, value)` | changes an own value, `open` of a door or `health`, `speed` … of an enemy |
 | `HOP_THING_FACING(hop, thing)` | facing of an enemy or shot, 1 = right, -1 = left |
 | `HOP_THING_ADD(hop, name, x, y, player = 0)` | puts a thing into the level (middle of the lower edge) and returns its number, -1 = no room |
