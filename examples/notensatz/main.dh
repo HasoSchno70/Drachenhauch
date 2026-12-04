@@ -28,7 +28,7 @@
 '  Stueck einen Halbton hoeher, Umschalt+T tiefer (SCORE_TRANSPOSE). Strg+Z
 '  nimmt die letzte Aenderung zurueck, Strg+Y holt sie wieder (SCORE_UNDO);
 '  Strg+C merkt sich, was ab der gewaehlten Note ein Viertel lang steht,
-'  mit Umschalt den Rest des Takts, Strg+V setzt es ab einer anderen ein
+'  mit Umschalt den Rest des Takts (beide Haende), Strg+V setzt es ab einer anderen ein
 '  (SCORE_COPY$, SCORE_PASTE). Ein Rechtsklick schreibt eine Viertel dorthin,
 '  wo die Maus steht (SCORE_POINT). K sucht Akkordsymbole zu den Noten
 '  (SCORE_FIND_CHORDS), B laesst sie mitklingen (SCORE_CHORD_EVENTS). Das
@@ -371,13 +371,27 @@ SUB zurueck(vor AS BOOLEAN)
     END IF
 END SUB
 
+' Das erste System des Instruments, zu dem ein System gehoert.
+FUNCTION erstesSystem(system AS INTEGER) AS INTEGER
+    RETURN SCORE_PART_STAFF(stueck, instrument((system - 1) * 4))
+END FUNCTION
+
 SUB kopieren(ganzerTakt AS BOOLEAN)
     IF gewaehlt < 0 THEN RETURN
     TRY
         DIM ab AS FLOAT = SCORE_NOTE_START(stueck, gewaehlt)
-        DIM lang AS FLOAT = 1
-        IF ganzerTakt THEN lang = SCORE_MEASURE_START(stueck, SCORE_MEASURE_AT(stueck, ab) + 1) - ab
-        ablage = SCORE_COPY$(stueck, ab, lang, SCORE_NOTE_STAFF(stueck, gewaehlt))
+        DIM system AS INTEGER = SCORE_NOTE_STAFF(stueck, gewaehlt)
+        IF ganzerTakt THEN
+            ' alle Systeme des Instruments: beide Haende am Klavier
+            DIM n AS INTEGER = 1
+            system = erstesSystem(system)
+            WHILE system + n <= SCORE_STAFF_COUNT(stueck) AND erstesSystem(system + n) = system
+                n = n + 1
+            WEND
+            ablage = SCORE_COPY$(stueck, ab, SCORE_MEASURE_START(stueck, SCORE_MEASURE_AT(stueck, ab) + 1) - ab, system, n)
+        ELSE
+            ablage = SCORE_COPY$(stueck, ab, 1, system)
+        END IF
         PRINT ablage
     CATCH e
         PRINT e
@@ -388,7 +402,9 @@ SUB einfuegen()
     IF gewaehlt < 0 OR ablage = "" THEN RETURN
     SCORE_UNDO_PUSH(stueck)
     TRY
-        SCORE_PASTE(stueck, SCORE_NOTE_START(stueck, gewaehlt), ablage, SCORE_NOTE_STAFF(stueck, gewaehlt))
+        DIM system AS INTEGER = SCORE_NOTE_STAFF(stueck, gewaehlt)
+        IF INSTR(ablage, "staff=2") >= 0 THEN system = erstesSystem(system)
+        SCORE_PASTE(stueck, SCORE_NOTE_START(stueck, gewaehlt), ablage, system)
         gewaehlt = -1
     CATCH e
         PRINT e
