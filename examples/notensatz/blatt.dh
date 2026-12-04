@@ -142,6 +142,7 @@ DIM ereignisse AS ARRAY OF FLOAT
 DIM geplant AS INTEGER          ' so weit (in ereignisse) ist geplant
 DIM klaenge AS ARRAY OF INTEGER
 DIM abSekunde AS FLOAT = 0      ' von hier an spielt die Uhr
+DIM abSchlag AS FLOAT = 0       ' ... und das Stueck (davor zaehlt das Metronom ein)
 DIM stumm AS ARRAY OF STRING    ' die Namen der Instrumente, die schweigen, ...
 DIM allein AS ARRAY OF STRING   ' ... und die, die man allein hoert
 
@@ -210,7 +211,7 @@ FUNCTION spielSchlag() AS FLOAT
     planen(jetzt)
     DIM schlag AS FLOAT = SCORE_BEAT_AT(stueck, jetzt)
     IF schlag > ende + 1 THEN anhalten()
-    RETURN schlag
+    RETURN MAX(abSchlag, schlag)
 END FUNCTION
 
 ' Die Toene der naechsten zwei Sekunden planen -- nicht alle auf einmal:
@@ -220,6 +221,11 @@ SUB planen(jetzt AS FLOAT)
         DIM schlag AS FLOAT = ereignisse[geplant]
         DIM t AS FLOAT = SCORE_SECONDS(stueck, schlag)
         IF t > jetzt + 2 THEN RETURN
+        IF ereignisse[geplant + 4] < 0 THEN
+            klick(t - abSekunde, ereignisse[geplant + 3])
+            geplant = geplant + 5
+            CONTINUE
+        END IF
         IF NOT zuHoeren(instrument(ereignisse[geplant + 4])) THEN
             geplant = geplant + 5
             CONTINUE
@@ -255,14 +261,41 @@ FUNCTION zusammen(a AS ARRAY OF FLOAT, b AS ARRAY OF FLOAT) AS ARRAY OF FLOAT
 END FUNCTION
 
 DIM begleitung AS BOOLEAN = FALSE       ' klingen die Akkordsymbole mit?
+DIM metronom AS BOOLEAN = FALSE         ' schlaegt das Metronom mit?
 
-' Ab einem (gespielten) Schlag.
-SUB abspielen(ab AS FLOAT = 0)
+SUB klick(sekunde AS FLOAT, staerke AS FLOAT)
+    ARRAY_PUSH(klaenge, AUDIO_NOTE("sine", IIF(staerke > 90, 1760, 1175), 40, 1, 40, 0.0, 10, 0.8))
+    AUDIO_PLAY_AT(klaenge[LEN(klaenge) - 1], uhr, INT(ROUND(sekunde * TICKS)), staerke / 127.0)
+END SUB
+
+' Die Schlaege des Metronoms als Ereignisse der Stimme -1.
+FUNCTION klicks() AS ARRAY OF FLOAT
+    DIM c AS ARRAY OF FLOAT = SCORE_CLICKS(stueck)
+    DIM r AS ARRAY OF FLOAT
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(c) - 1 STEP 2
+        FOR EACH x IN [c[k], 0.1, 0.0, IIF(c[k + 1] > 0, 110.0, 70.0), -1.0]
+            ARRAY_PUSH(r, x)
+        NEXT
+    NEXT
+    RETURN r
+END FUNCTION
+
+' Ab einem (gespielten) Schlag; davor zaehlt das Metronom `vorlauf` Viertel ein.
+SUB abspielen(ab AS FLOAT = 0, vorlauf AS FLOAT = 0)
     anhalten()
     uhr = AUDIO_CLOCK_NEW(TICKS)
     ereignisse = SCORE_EVENTS(stueck)
     IF begleitung THEN ereignisse = zusammen(ereignisse, SCORE_CHORD_EVENTS(stueck, "beat"))
-    abSekunde = SCORE_SECONDS(stueck, ab)
+    IF metronom OR vorlauf > 0 THEN ereignisse = zusammen(ereignisse, klicks())
+    DIM viertel AS FLOAT = SCORE_SECONDS(stueck, ab + 1) - SCORE_SECONDS(stueck, ab)
+    abSekunde = SCORE_SECONDS(stueck, ab) - vorlauf * viertel
+    abSchlag = ab
+    DIM c AS ARRAY OF FLOAT = SCORE_CLICKS(stueck)
+    DIM j AS INTEGER
+    FOR j = 0 TO IIF(vorlauf > 0, LEN(c), 0) - 1 STEP 2
+        IF c[j] > ab - 0.001 AND c[j] < ab + vorlauf - 0.001 THEN klick((c[j] - ab) * viertel, IIF(c[j + 1] > 0, 110.0, 70.0))
+    NEXT
     geplant = 0
     WHILE geplant < LEN(ereignisse) AND ereignisse[MIN(geplant, LEN(ereignisse) - 1)] < ab - 0.001
         geplant = geplant + 5

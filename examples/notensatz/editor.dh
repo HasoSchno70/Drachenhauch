@@ -152,6 +152,8 @@ SUB auswahlMenu(menu AS INTEGER, text AS STRING, paare AS ARRAY OF STRING)
     NEXT
 END SUB
 
+IMPORT "einspielen.dh"
+
 DIM m AS INTEGER = GUI_MENU(oben, "Datei")
 eintrag(m, "Neu ...", "neu", "Strg+N")
 eintrag(m, "Öffnen ...", "oeffnen", "Strg+O")
@@ -173,6 +175,8 @@ m = GUI_MENU(oben, "Noten")
 eintrag(m, "Noten schreiben (N)", "schreiben")
 auswahlMenu(m, "Stimme", ["1=stimme 1", "2=stimme 2", "3=stimme 3", "4=stimme 4"])
 eintrag(m, "Triole an der Marke", "triole", "Strg+3")
+tastaturMenue(m)
+eintrag(m, "Einspielen", "einspielen", "Strg+R")
 GUI_MENU_SEPARATOR(m)
 eintrag(m, "Haltebogen (T)", "halten")
 eintrag(m, "Legatobogen (S)", "bogen")
@@ -211,6 +215,9 @@ eintrag(m, "Übungszeichen ...", "text mark")
 m = GUI_MENU(oben, "Wiedergabe")
 eintrag(m, "Spielen / Anhalten", "spielen", "F5")
 eintrag(m, "Ab der Auswahl spielen", "spielenab", "Umschalt+F5")
+eintrag(m, "Metronom", "metronom")
+DIM miMetronom AS INTEGER = punkte[LEN(punkte) - 1]
+GUI_MENU_SET_CHECKED(miMetronom, FALSE)
 eintrag(m, "Akkordsymbole mitspielen", "begleitung")
 DIM miBegleitung AS INTEGER = punkte[LEN(punkte) - 1]
 GUI_MENU_SET_CHECKED(miBegleitung, FALSE)
@@ -484,7 +491,13 @@ END SUB
 ' gewaehlten) und in der Oktave, die dem letzten Ton am naechsten liegt.
 SUB buchstabe(stufe AS INTEGER, akkord AS BOOLEAN)
     IF SCORE_STAFF_CLEF$(stueck, mSys) = "percussion" THEN
-        melden("Schlagzeug schreibt man mit der Maus: die Höhe sagt, welches Instrument.")
+        ' C Bass, D kleine Trommel, E Hi-Hat zu, F offen, G Ride, A Tom, H Crash
+        DIM nr AS INTEGER = [36, 38, 42, 46, 51, 45, 49][stufe]
+        IF akkord THEN
+            dazu(elementAn(mBeat - 0.01, mSys, stimme), nr)
+        ELSE
+            schreibenAn(mBeat, mSys, SCORE_PITCH_NAME$(stueck, nr, MIN(mBeat, stueckEnde()), mSys), nr)
+        END IF
         RETURN
     END IF
     DIM alter AS INTEGER = 0
@@ -1121,6 +1134,13 @@ SUB tun(befehl AS STRING)
             IF spielt THEN anhalten() ELSE abspielen()
         CASE "spielenab"
             abspielen(MAX(0, SCORE_BEAT_PLAYED(stueck, IIF(gewaehlt, wVon, 0))))
+        CASE "tastatur"
+            tastaturWaehlen(VAL(x))
+        CASE "einspielen"
+            IF nimmtAuf THEN anhalten() ELSE aufnehmen()
+        CASE "metronom"
+            metronom = NOT metronom
+            GUI_MENU_SET_CHECKED(miMetronom, metronom)
         CASE "begleitung"
             begleitung = NOT begleitung
             GUI_MENU_SET_CHECKED(miBegleitung, begleitung)
@@ -1202,6 +1222,39 @@ END SUB
 
 DIM vorschau AS ARRAY OF FLOAT          ' wo die Maus eine Note schriebe
 
+' Eine Note mit der Maus hoch- und hinunterziehen: auf jeder Linie und jedem
+' Zwischenraum klingt sie, wie die Tonart es will.
+DIM ziehNote AS INTEGER = -1
+DIM ziehKopf AS INTEGER                 ' welcher Ton des Akkords
+DIM ziehAb AS FLOAT                     ' die Maus beim Druecken
+DIM ziehNeu AS BOOLEAN                  ' hat sich schon etwas geaendert?
+
+SUB ziehen(x AS FLOAT, y AS FLOAT)
+    IF ziehNote < 0 THEN RETURN
+    IF NOT MOUSE_DOWN(0) THEN
+        ziehNote = -1
+        RETURN
+    END IF
+    DIM o AS ARRAY OF FLOAT = SCORE_POINT(stueck, x, y)
+    IF LEN(o) = 0 OR (NOT ziehNeu AND ABS(y - ziehAb) < 0.4) THEN RETURN
+    IF INT(o[1]) <> nSys[ziehNote] THEN RETURN
+    DIM namen AS ARRAY OF STRING = SPLIT$(SCORE_NOTE_GET_NAME$(stueck, ziehNote), " ")
+    DIM t AS STRING = SCORE_PITCH_NAME$(stueck, INT(o[2]), nVon[ziehNote], nSys[ziehNote])
+    IF ARRAY_INDEXOF(namen, t) >= 0 THEN RETURN
+    namen[ziehKopf] = t
+    IF NOT ziehNeu THEN vorher()
+    ziehNeu = TRUE
+    TRY
+        SCORE_NOTE_SET_NAME(stueck, ziehNote, JOIN$(namen, " "))
+        ' der Akkord ordnet sich neu
+        ziehKopf = MAX(0, ARRAY_INDEXOF(SPLIT$(SCORE_NOTE_GET_NAME$(stueck, ziehNote), " "), t))
+    CATCH e
+        misslungen(e)
+    END TRY
+    satz()
+    hoeren(INT(o[2]), nSys[ziehNote])
+END SUB
+
 SUB maus(ox AS FLOAT, oy AS FLOAT)
     vorschau = []
     IF NOT GUI_HOVERED(flaeche) THEN RETURN
@@ -1211,6 +1264,7 @@ SUB maus(ox AS FLOAT, oy AS FLOAT)
     gerollt = gerollt - MOUSE_WHEEL() * 60
     DIM o AS ARRAY OF FLOAT = SCORE_POINT(stueck, x, y, MIN(1.0, dauerBeats()))
     IF schreibt THEN vorschau = o
+    ziehen(x, y)
     IF NOT MOUSE_HIT(0) THEN RETURN
     GUI_FOCUS(-1)
     IF schreibt THEN
@@ -1231,7 +1285,18 @@ SUB maus(ox AS FLOAT, oy AS FLOAT)
         ELSE
             noteWaehlen(i)
             DIM t AS ARRAY OF INTEGER = SCORE_NOTE_PITCHES(stueck, i)
-            IF LEN(t) > 0 THEN hoeren(t[0], nSys[i])
+            IF LEN(t) > 0 THEN
+                ' welcher Ton liegt der Maus am naechsten?
+                ziehNote = i
+                ziehKopf = 0
+                ziehAb = y
+                ziehNeu = FALSE
+                DIM k AS INTEGER
+                FOR k = 1 TO IIF(LEN(o) > 0, LEN(t), 0) - 1
+                    IF ABS(t[k] - o[2]) < ABS(t[ziehKopf] - o[2]) THEN ziehKopf = k
+                NEXT
+                hoeren(t[ziehKopf], nSys[i])
+            END IF
         END IF
     ELSEIF LEN(o) > 0 THEN
         DIM takt AS INTEGER = SCORE_MEASURE_AT(stueck, MIN(o[0], stueckEnde() - 0.01))
@@ -1327,6 +1392,7 @@ WHILE NOT fertig
     leisten()
     neuLesen()
     leuteLesen()
+    tastaturLesen()
     IF dlgFuer <> "" THEN
         DIM a AS INTEGER = GUI_ANSWER(dlg)
         IF a <> 0 THEN
