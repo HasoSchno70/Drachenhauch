@@ -33,7 +33,7 @@ impl Spiel {
             if d.sorte == Sorte::Schuss || (d.frisch && !d.da) { continue; }
             let mut m = Map::new();
             // Was von selbst wiederkommt, ist nach dem Laden wieder da.
-            if !d.da && b.zurueck == 0 { m.insert("gone".into(), json!(true)); }
+            if !d.da && b.zurueck == 0 && !(d.sorte == Sorte::Kiste && d.an) { m.insert("gone".into(), json!(true)); }
             if d.an && d.sorte == Sorte::Marke { m.insert("on".into(), json!(true)); }
             if d.sorte == Sorte::Tuer && d.soll != b.offen { m.insert("open".into(), json!(d.soll)); }
             if d.frisch { m.insert("new".into(), json!(true)); }

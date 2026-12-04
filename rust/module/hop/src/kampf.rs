@@ -7,7 +7,7 @@ use crate::sprache::{karte_bauen, lesen};
 use crate::welt::Sorte;
 
 /// Jedes Ding der Datei traegt auf der Karte seinen ersten Buchstaben.
-fn spiel(kopf: &str, karte: &str) -> Spiel {
+pub fn spiel(kopf: &str, karte: &str) -> Spiel {
     let mut q = format!("{kopf}\nlevel a\n");
     for z in kopf.lines().filter(|z| !z.starts_with(' ') && !z.starts_with("hero")) {
         let name = z.split_whitespace().nth(1).unwrap();

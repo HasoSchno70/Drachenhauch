@@ -1,7 +1,7 @@
 ' Laternenwald -- ein kleines Jump-and-Run mit dem eigenen Modul hop
 ' (rust/module/hop). Eine Laternenwaerterin zuendet im Nachtwald die
 ' Laternen an, sammelt Lichter und weicht aus, was im Dunkeln lebt. Figur,
-' Gegner und die drei Level stehen in wald.hop; das Modul bewegt alles und
+' Gegner und die vier Level stehen in wald.hop; das Modul bewegt alles und
 ' meldet, was geschieht. Dieses Programm liest die Tasten und zeichnet. Der
 ' schnellste Lauf durch ein Level bleibt in laternenwald.save und laeuft beim
 ' naechsten Mal als Geist mit.
@@ -71,6 +71,7 @@ END SUB
 SUB klangLaden()
     TRY
         klangNeu("jump", "triangle", 260, 140, 0.35, 7)
+        klangNeu("grab", "triangle", 200, 70, 0.3, 5)
         klangNeu("land", "sine", 110, 80, 0.4, -4)
         klangNeu("splash", "sine", 190, 220, 0.4, -9)
         klangNeu("item", "triangle", 880, 180, 0.3, 5)
@@ -426,6 +427,16 @@ SUB dinge()
             BOX(x - 8, y - 16, x + 7, y - 1, RGB(96, 68, 52))
             BOX(x - 7, y - 15, x + 6, y - 2, holz)
             LINE(x - 7, y - 15, x + 6, y - 2, RGB(96, 68, 52))
+        CASE "stein"
+            BOX(x - 8, y - 16, x + 7, y - 1, RGB(74, 80, 104))
+            BOX(x - 7, y - 15, x + 6, y - 3, RGB(112, 118, 144))
+            LINE(x - 5, y - 12, x - 1, y - 8, RGB(74, 80, 104))
+            LINE(x - 1, y - 8, x - 2, y - 4, RGB(74, 80, 104))
+        CASE "platte"
+            BOX(x - 8, y - IIF(HOP_THING_STATE$(h, d) = "on", 1, 3), x + 7, y - 1, RGB(226, 96, 104))
+        CASE "schranke"
+            BOX(x - 3, y - 32, x + 3, IIF(HOP_THING_STATE$(h, d) = "open", y - 28, y - 1), RGB(150, 156, 176))
+            IF HOP_THING_STATE$(h, d) = "closed" THEN BOX(x - 3, y - 18, x + 3, y - 15, RGB(226, 96, 104))
         CASE "wind"
             FOR s = 0 TO 11
                 DIM hoch AS INTEGER = INT(streu(s) * 128 + uhr * 120) MOD 128
@@ -453,7 +464,7 @@ SUB dinge()
             ELLIPSE(x - 9, y - 11, x + 9, y - 2, RGB(196, 84, 96))
             BOX(x - 4, y - 8, x - 3, y - 7, schrift)
             BOX(x + 3, y - 9, x + 4, y - 8, schrift)
-        CASE "floss", "aufzug"
+        CASE "floss", "aufzug", "gondel"
             BOX(x - 24, y - 8, x + 23, y - 5, RGB(150, 112, 84))
             BOX(x - 22, y - 4, x + 21, y - 1, RGB(100, 72, 58))
         CASE "blatt"
@@ -493,7 +504,7 @@ SUB figur()
     IF z = "dead" THEN EXIT SUB
     ' nach einem Treffer blinkt sie
     IF z = "hurt" AND INT(uhr * 20) MOD 2 = 0 THEN EXIT SUB
-    DIM bein AS FLOAT = IIF(z = "run", SIN(uhr * 18) * 4, IIF(z = "jump" OR z = "fall", 3, 1.5))
+    DIM bein AS FLOAT = IIF(z = "run" OR z = "push", SIN(uhr * IIF(z = "push", 9, 18)) * 4, IIF(z = "jump" OR z = "fall", 3, 1.5))
     DIM mantel AS INTEGER = RGB(178, 74, 78)
     ' Schein der Handlaterne, Beine, Mantel, Kopf, Hut
     CIRCLE_GRADIENT(x + b * 9, y - 8, 34, RGBA(255, 200, 110, 90), RGBA(255, 200, 110, 1))
@@ -507,6 +518,9 @@ SUB figur()
     TRIANGLE(x - 4, y - 18, x - b * 3, y - 25, x + 4, y - 18, RGB(58, 52, 84))
     DIM hand AS INTEGER = y - 9 + IIF(z = "climb", INT(SIN(y * 0.5) * 3), 0)
     LINE(x + b * 2, y - 11, x + b * 8, hand - 2, mantel)
+    ' der andere Arm greift nach der Kante oder stemmt sich gegen den Stein
+    IF z = "hang" THEN LINE(x - b, y - 11, x + b * 5, y - 20, mantel)
+    IF z = "push" THEN LINE(x, y - 11, x + b * 5, y - 11, mantel)
     BOX(x + b * 9 - 1, hand - 2, x + b * 9 + 1, hand + 2, RGB(255, 240, 190))
     IF schwung > 0 THEN
         ' der Schweif der Laterne, von oben nach unten

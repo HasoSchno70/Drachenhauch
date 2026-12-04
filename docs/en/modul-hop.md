@@ -80,7 +80,7 @@ WEND
 `HOP_X` and `HOP_Y` name the **middle of the feet**. That way an image of any
 size fits without knowing the hit box.
 
-A complete game with three levels, enemies, parallax and sound is
+A complete game with four levels, enemies, parallax and sound is
 [`examples/laternenwald`](../../examples/laternenwald/LIESMICH.md).
 
 ## The file
@@ -95,15 +95,18 @@ are pixels, speeds pixels per second, times milliseconds.
 | `hero` | the hero | see below |
 | `item name` | something to collect | `size w h`, `gives count [amount]` |
 | `mark name` | a spot that reports when the hero enters it | `size w h`, `checkpoint`, `bounce px`, `wind x y`, `opens door`, `toggles door`, `holds door` |
-| `platform name` | a platform | `size w h`, `move x y`, `time ms`, `wait ms`, `bridge` |
+| `platform name` | a platform | `size w h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge` |
 | `enemy name` | an enemy | see below |
 | `shot name` | a shot | `size w h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
 | `door name` | a door | `size w h`, `key count [amount]`, `open` |
 | `block name` | a block that can break | `size w h`, `head`, `hit`, `step ms`, `bridge`, `drops name`, `back ms` |
+| `crate name` | a crate to push | `size w h` |
 | `level name "Title"` | a level | `character = name`, `room`, `map` |
 
 A platform moves by `move` and back in the same time, and waits for `wait` at
-both ends. With `bridge` one can jump through it from below. Every thing also
+both ends. Every further line `move` continues the way, `time` is for all of
+it. With `loop` the platform goes straight from the last point to the start
+instead of turning back. With `bridge` one can jump through it from below. Every thing also
 carries values of its own (`farbe = "gelb"`), which `HOP_THING_GET` reads and
 `HOP_THING_SET` changes.
 
@@ -122,15 +125,20 @@ Everything has a default; a hero without any lines runs and jumps at once.
 | `coyote`, `buffer` | 90, 110 | grace period after the edge and before landing |
 | `air_jumps` | 0 | jumps in the air |
 | `wall_slide`, `wall_jump` | 0, 0 | sliding down walls, pushing off |
+| `ledge` | 0 | holds on to ledges and takes this many ms to pull up |
 | `dash`, `dash_time` | 0, 140 | a dash in one direction, once per touch of the ground |
 | `duck` | 0 | height when ducking |
 | `climb`, `swim` | 80, 100 | climbing, swimming |
+| `push` | 50 | pushes crates at this speed, at most 120 (0 = cannot) |
 | `belt` | 60 | speed of conveyor belts |
 | `health`, `safe` | 1, 1000 | health and safe time after a hit |
 
 You write the **jump height** and not force and gravity: whether the hero
 gets over three tiles is in the file. `HOP_SET` changes a value during the
 game, such as `air_jumps` after a find.
+
+A hero with `ledge` holds on when it presses against a wall while falling and
+its head reaches the edge. Jump or up pulls it up, down lets go.
 
 ### Enemies
 
@@ -145,7 +153,7 @@ combination:
 | `edge` | also turns around at edges |
 | `hop ms` | jumps this often; without `walk` it only moves on while jumping |
 | `chase px` | walks towards the hero when it is this close |
-| `fly` | flies, with `move x y`, `time ms`, `wait ms` to and fro like a platform |
+| `fly` | flies, with `move x y`, `loop`, `time ms`, `wait ms` like a platform |
 | `wave px [ms]` | floats up and down while doing so |
 | `shoot shot ms` | shoots this often when the hero is at most 20 tiles away |
 | `stomp n` | a jump on its head costs it this much health (1); with 0 it hurts the hero |
@@ -178,11 +186,11 @@ DIM boss AS INTEGER = HOP_THINGS(h, "boss")[0]
 HOP_THING_SET_INPUT(h, boss, SGN(HOP_X(h) - HOP_THING_X(h, boss)), 0, NOT HOP_ON_GROUND(h))
 ```
 
-### Doors, switches, blocks
+### Doors, switches, blocks, crates
 
 A mark opens a door when it is entered (`opens`), switches it every time
-(`toggles`) or keeps it open while somebody stands on it (`holds`, an enemy
-too). A door with `key` takes the key when it is touched. No door closes on
+(`toggles`) or keeps it open while somebody stands on it (`holds`, an enemy or
+a crate too). A door with `key` takes the key when it is touched. No door closes on
 somebody.
 
 ```text
@@ -200,6 +208,19 @@ A block breaks when the hero jumps against it from below (`head`), when a blow
 or a shot of its own hits it (`hit`), or some time after the hero stepped on
 it (`step`). A mark with `bounce 100` throws the hero 100 pixels up, one with
 `wind 0 -120` carries it upwards.
+
+A crate (`crate`) is pushed along by the hero, several at once too. Crates
+fall, ride on platforms, can be stacked and carry whoever stands on them. They
+do not go up a slope. Whoever gets one on the head is flat. A crate that falls
+out of the level is back in its place after a second, and with `HOP_RESPAWN` all
+of them are: a puzzle that went wrong starts again that way.
+
+```text
+crate stein
+mark platte
+  size 16 4
+  holds tor
+```
 
 ### The map
 
@@ -244,13 +265,13 @@ press itself.
 
 | Event | When |
 |---|---|
-| `jump`, `land`, `dash`, `splash` | jumped, landed, dashed, into the water |
+| `jump`, `land`, `dash`, `grab`, `splash` | jumped, landed, dashed, at a ledge, into the water |
 | `item` | something was collected (`gives` has already counted) |
 | `enter`, `checkpoint` | a mark was entered; the first time it is also saved |
 | `spring`, `switch`, `door`, `locked` | spring, switch, a door opened or closed, the key is missing |
 | `stomp`, `hit`, `kill` | jumped on an enemy, hit it, it is defeated |
-| `break`, `burst` | a block broke, a shot struck something |
-| `hurt`, `crush`, `dead` | hit, crushed by a platform, dead |
+| `break`, `burst` | a block broke or a crate was crushed, a shot struck something |
+| `hurt`, `crush`, `dead` | hit, crushed by a platform or crate, dead |
 | `goal` | at the goal |
 
 `HOP_EVENT_THING` names the thing, `HOP_EVENT_X` and `HOP_EVENT_Y` the place.
@@ -361,7 +382,7 @@ nothing. It ends with the level.
 | `HOP_Y(hop)` | height of the feet for drawing |
 | `HOP_VX(hop)` | speed to the right |
 | `HOP_VY(hop)` | speed downwards |
-| `HOP_STATE$(hop)` | `idle`, `run`, `brake`, `jump`, `fall`, `duck`, `slide`, `climb`, `swim`, `dash`, `hurt` or `dead` |
+| `HOP_STATE$(hop)` | `idle`, `run`, `brake`, `jump`, `fall`, `duck`, `slide`, `hang`, `push`, `climb`, `swim`, `dash`, `hurt` or `dead` |
 | `HOP_FACING(hop)` | 1 = looks to the right, -1 = to the left |
 | `HOP_ON_GROUND(hop)` | does the hero stand on something? |
 | `HOP_PUSH(hop, vx, vy)` | pushes the hero; the controls pause for a moment |
@@ -370,7 +391,7 @@ nothing. It ends with the level.
 | `HOP_GET(hop, name)` | a value of the hero, also `width` and `height`, how big it is right now |
 | `HOP_HURT(hop, amount = 1)` | hurts the hero; `FALSE` while it is safe after a hit |
 | `HOP_HEALTH(hop)` | the hero's health, 0 = dead |
-| `HOP_RESPAWN(hop)` | puts the hero with full health at the start or the last checkpoint, living enemies to their places |
+| `HOP_RESPAWN(hop)` | puts the hero with full health at the start or the last checkpoint, living enemies and all crates to their places |
 | `HOP_COUNT(hop, name)` | how much has been collected |
 | `HOP_SET_COUNT(hop, name, value)` | sets a count |
 | `HOP_NEXT$(hop)` | the next event, `""` = none left |
