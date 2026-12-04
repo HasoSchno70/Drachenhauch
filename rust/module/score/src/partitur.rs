@@ -52,7 +52,7 @@ impl Stueck {
         (st.zaehler, st.nenner, st.tonart, st.tempo, st.taktzahlen) = (self.zaehler, self.nenner, self.tonart_in(r.start, -1), self.tempo, self.taktzahlen);
         st.taktbild = self.taktbild.clone();
         (st.griffbilder, st.griffe_hand) = (self.griffbilder, self.griffe_hand.clone());
-        (st.mehrtaktpausen, st.geschrieben) = (self.mehrtaktpausen, self.geschrieben);
+        (st.mehrtaktpausen, st.geschrieben, st.seitenzahlen) = (self.mehrtaktpausen, self.geschrieben, self.seitenzahlen);
         st.swing = self.swing;
         if self.programm_von(ins) != 1 { st.programme.insert(0, self.programm_von(ins)); }
         if self.versatz_von(ins) != 0 { st.versatz.insert(0, self.versatz_von(ins)); }

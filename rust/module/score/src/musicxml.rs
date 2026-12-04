@@ -256,6 +256,7 @@ fn angaben_lesen(st: &mut Stueck, w: &Knoten) {
             let i = match c.attr("type") { Some("composer") => 2, Some("lyricist") | Some("poet") => 3, _ => continue };
             if st.angaben[i].is_empty() { st.angaben[i] = c.text.trim().to_string(); }
         }
+        if let Some(t) = id.text_von("rights") { st.angaben[4] = t.split_whitespace().collect::<Vec<_>>().join(" "); }
     }
 }
 
@@ -1527,7 +1528,7 @@ pub fn schreiben(st: &Stueck) -> String {
     x.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n");
     x.push_str("<!DOCTYPE score-partwise PUBLIC \"-//Recordare//DTD MusicXML 4.0 Partwise//EN\" \"http://www.musicxml.org/dtds/partwise.dtd\">\n");
     x.push_str("<score-partwise version=\"4.0\">\n");
-    let [titel, unter, komponist, dichter] = &st.angaben;
+    let [titel, unter, komponist, dichter, rechte] = &st.angaben;
     if !titel.is_empty() {
         x.push_str(&format!("  <work>\n    <work-title>{}</work-title>\n  </work>\n", xml_text(titel)));
     }
@@ -1535,6 +1536,7 @@ pub fn schreiben(st: &Stueck) -> String {
     for (art, wer) in [("composer", komponist), ("lyricist", dichter)] {
         if !wer.is_empty() { x.push_str(&format!("    <creator type=\"{}\">{}</creator>\n", art, xml_text(wer))); }
     }
+    if !rechte.is_empty() { x.push_str(&format!("    <rights>{}</rights>\n", xml_text(rechte))); }
     x.push_str("    <encoding>\n      <software>Drachenhauch score</software>\n    </encoding>\n  </identification>\n");
     if !unter.is_empty() {
         x.push_str(&format!("  <credit page=\"1\">\n    <credit-type>subtitle</credit-type>\n    <credit-words>{}</credit-words>\n  </credit>\n", xml_text(unter)));
@@ -1857,7 +1859,7 @@ mod tests {
         assert_eq!(lesen(&x, 0).unwrap().text(), u.text());
 
         // Titel, Untertitel, Komponist und Dichter gehen mit
-        let t = stueck("title=\"Alle <meine> & Entchen\" subtitle=\"Kinderlied\" composer=\"Volksweise\" lyricist=\"Unbekannt\" c4/1");
+        let t = stueck("title=\"Alle <meine> & Entchen\" subtitle=\"Kinderlied\" composer=\"Volksweise\" lyricist=\"Unbekannt\" copyright=\"(c) K & D\" c4/1");
         let x = schreiben(&t);
         assert!(x.contains("<work-title>Alle &lt;meine&gt; &amp; Entchen</work-title>"));
         assert!(x.contains("<creator type=\"composer\">Volksweise</creator>"));

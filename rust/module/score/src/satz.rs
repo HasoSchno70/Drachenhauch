@@ -85,6 +85,8 @@ const AKKORD: f64 = 1.9;
 const TITEL: f64 = 3.0;
 const UNTERTITEL: f64 = 2.0;
 const NAME: f64 = 1.5;
+/// Platz für die Fußzeile einer Seite.
+const FUSS: f64 = 2.8;
 /// Der Name eines Instruments vor seinen Systemen.
 const INSTRUMENT: f64 = 1.6;
 /// Ein Schlüsselwechsel ist so viel kleiner als der Schlüssel am Zeilenanfang.
@@ -2082,6 +2084,9 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         kopf_unten = Some(k.unten - k.oben);
         satz.hoehe = k.unten - k.oben;
     }
+    // Unten auf der ersten Seite die Rechte, auf den anderen die Seitenzahl.
+    let rechte = &st.angaben[4];
+    let fuss = if !rechte.is_empty() || st.seitenzahlen { FUSS } else { 0.0 };
     let mut seite_nr = 0usize;
     let mut erste_auf_seite = true;
     for (z, (a, _)) in zeilen_aus.iter().enumerate() {
@@ -2094,7 +2099,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         // erste ihrer Seite (dann ragt eine zu hohe Zeile eben hinaus).
         if seite > 0.0 && z > 0 {
             let neu = grenze(takte[zeilen[z].start].start).umbruch == 2;
-            if neu || (!erste_auf_seite && y + a.unten > (seite_nr + 1) as f64 * seite) {
+            if neu || (!erste_auf_seite && y + a.unten > (seite_nr + 1) as f64 * seite - fuss) {
                 seite_nr += 1;
                 y = seite_nr as f64 * seite - a.oben;
             }
@@ -2109,6 +2114,16 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         satz.dreiecke.extend(alles.d);
         satz.treffer.extend(alles.treffer);
         satz.hoehe = y + a.unten;
+    }
+    for p in 0..=seite_nr {
+        let t = if p == 0 { rechte.clone() } else if st.seitenzahlen { (p + 1).to_string() } else { String::new() };
+        if t.is_empty() { continue; }
+        let y = if seite > 0.0 { (p + 1) as f64 * seite } else { satz.hoehe + FUSS } - 0.25 * NAME;
+        let mut alles = Ausgabe { w: std::mem::take(&mut satz.woerter), ..Default::default() };
+        alles.wort_an(&t, gesamt / 2.0, y, NAME, 3.0);
+        satz.woerter = alles.w;
+        satz.glyphen.extend(alles.g);
+        satz.hoehe = satz.hoehe.max(y + 0.25 * NAME);
     }
     // Spalten für den Spielkopf: von einer Spalte bis zur nächsten in
     // derselben Zeile, die letzte einer Zeile bis zu deren Ende.
@@ -2387,8 +2402,8 @@ fn probe_zeichnen(a: &mut Ausgabe, t: &str, x: f64) {
 /// Titel und Untertitel mittig, darunter links der Dichter und rechts der
 /// Komponist; `None` ohne Angaben.
 fn titel_zeichnen(st: &Stueck, breite: f64) -> Option<Ausgabe> {
-    let [titel, unter, komponist, dichter] = &st.angaben;
-    if st.angaben.iter().all(|a| a.is_empty()) { return None; }
+    let [titel, unter, komponist, dichter, _] = &st.angaben;
+    if st.angaben[..4].iter().all(|a| a.is_empty()) { return None; }
     let mut a = Ausgabe::default();
     let mut y = 0.0;
     for (t, g) in [(titel, TITEL), (unter, UNTERTITEL)] {
@@ -3105,6 +3120,33 @@ mod tests {
         let oben = zeilen_oben(&p, 200.0);
         assert_eq!(p.seiten, 2);
         assert!(oben[1] < 100.0 && oben[2] >= 100.0, "{:?}", oben);
+    }
+
+    #[test]
+    fn fusszeile_und_seitenzahlen() {
+        let wort = |s: &Satz| -> Vec<(String, f64, f64)> { s.glyphen.iter().filter(|g| g[4] == 3.0).map(|g| (s.woerter[g[0] as usize].clone(), g[1], g[2])).collect() };
+        let noten = "c4/4 d e f | g a b c5 | d e f g | a g f e |".repeat(8);
+        let ohne = setzen_seiten(&stueck(&noten), 40.0, 48.0);
+        assert!(wort(&ohne).is_empty());
+        let mit = setzen_seiten(&stueck(&format!("pages=on copyright=\"frei\" {}", noten)), 40.0, 48.0);
+        let w = wort(&mit);
+        let namen: Vec<&str> = w.iter().map(|w| w.0.as_str()).collect();
+        assert_eq!(namen[..3], ["frei", "2", "3"]);
+        assert_eq!(namen.len(), mit.seiten);
+        for (p, (_, x, y)) in w.iter().enumerate() {
+            assert!((x - 20.0).abs() < 0.01 && *y < 48.0 * (p + 1) as f64 && *y > 48.0 * (p + 1) as f64 - 1.0, "{:?}", w);
+            // über ihr steht nichts mehr in ihrer Höhe
+            let rand = 48.0 * (p + 1) as f64 - FUSS;
+            assert!(!mit.linien.iter().any(|l| l[3] > rand && l[1] < rand + FUSS), "Seite {}", p);
+        }
+        assert!(mit.seiten >= ohne.seiten);
+        assert_eq!(mit.linien[0], ohne.linien[0]);
+        // auf einer endlosen Seite darunter, ohne Seitenzahlen
+        let z = setzen(&stueck(&format!("pages=on copyright=\"frei\" {}", noten)), 40.0);
+        let w = wort(&z);
+        assert_eq!(w.len(), 1);
+        assert!(z.linien.iter().all(|l| l[3] + 1.0 < w[0].2) && w[0].2 < z.hoehe);
+        assert_eq!(stueck("pages=on c4/1 |").text(), "time=4/4 key=C clef=treble tempo=120 pages=on\nc4/1 |\n");
     }
 
     #[test]

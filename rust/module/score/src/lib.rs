@@ -475,11 +475,11 @@ fn add_rest(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
-/// Welche Angabe (title, subtitle, composer, lyricist) gemeint ist.
+/// Welche Angabe (title, subtitle, composer, lyricist, copyright) gemeint ist.
 fn angabe(r: &Ruf, i: usize) -> Result<usize, Fehler> {
     let k = r.text(i)?;
     modell::ANGABEN.iter().position(|a| a.eq_ignore_ascii_case(k))
-        .ok_or_else(|| r.fehler(&format!("field '{}' -- erwartet title, subtitle, composer oder lyricist", k)))
+        .ok_or_else(|| r.fehler(&format!("field '{}' -- erwartet title, subtitle, composer, lyricist oder copyright", k)))
 }
 
 fn set_info(r: &mut Ruf) -> Result<(), Fehler> {
@@ -811,8 +811,8 @@ doku!(
         ("SCORE_ADD_REST", "eine Pause anhaengen, Dauer in Vierteln", "append a rest, duration in quarter beats"),
         ("SCORE_ADD_LYRICS", "Liedtext fuer die naechsten Noten der aktuellen Stimme: Silben mit -, _ fuer einen weiteren Ton der Silbe davor; verse 1 bis 4", "lyrics for the next notes of the current voice: syllables joined by -, _ for another note of the syllable before; verse 1 to 4"),
         ("SCORE_TEXT$", "das Stueck als Notentext", "the piece as note text"),
-        ("SCORE_SET_INFO", "eine Angabe ueber dem Stueck setzen: field title, subtitle, composer oder lyricist", "set a heading of the piece: field title, subtitle, composer or lyricist"),
-        ("SCORE_GET_INFO$", "eine Angabe ueber dem Stueck (title, subtitle, composer, lyricist), leer: keine", "a heading of the piece (title, subtitle, composer, lyricist), empty: none"),
+        ("SCORE_SET_INFO", "eine Angabe ueber dem Stueck setzen: field title, subtitle, composer, lyricist oder copyright", "set a heading of the piece: field title, subtitle, composer, lyricist or copyright"),
+        ("SCORE_GET_INFO$", "eine Angabe ueber dem Stueck (title, subtitle, composer, lyricist, copyright), leer: keine", "a heading of the piece (title, subtitle, composer, lyricist, copyright), empty: none"),
         ("SCORE_COUNT", "Zahl der Noten, Akkorde und Pausen", "number of notes, chords and rests"),
         ("SCORE_MEASURES", "Zahl der Takte", "number of measures"),
         ("SCORE_MEASURE_AT", "in welchem Takt (ab 0) ein geschriebener Schlag liegt (wie SCORE_NOTE_START)", "which measure (from 0) a written beat lies in (as in SCORE_NOTE_START)"),
@@ -867,7 +867,7 @@ doku!(
         ("Stimme {} -- erwartet 1 bis {}", "voice {} -- expected 1 to {}"),
         ("page_height {} -- erwartet 0 (keine Seiten) oder 10 bis 100000 Linienabstaende", "page_height {} -- expected 0 (no pages) or 10 to 100000 staff spaces"),
         ("verse {} -- erwartet 1 bis {}", "verse {} -- expected 1 to {}"),
-        ("field '{}' -- erwartet title, subtitle, composer oder lyricist", "field '{}' -- expected title, subtitle, composer or lyricist"),
+        ("field '{}' -- erwartet title, subtitle, composer, lyricist oder copyright", "field '{}' -- expected title, subtitle, composer, lyricist or copyright"),
         ("ein Bogen bleibt in einer Stimme", "a slur stays in one voice"),
         ("ein Bogen fuehrt von einer Note zu einer spaeteren", "a slur goes from a note to a later one"),
         ("ein Bogen beginnt und endet an einer Note, nicht an einer Pause", "a slur starts and ends at a note, not at a rest"),

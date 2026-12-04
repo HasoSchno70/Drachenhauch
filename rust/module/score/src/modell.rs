@@ -440,7 +440,7 @@ pub enum Sprung { DaCapo, DalSegno }
 pub const MAX_STIMMEN: usize = 4;
 
 /// Die Angaben über dem Stück, wie der Notentext sie nennt.
-pub const ANGABEN: [&str; 4] = ["title", "subtitle", "composer", "lyricist"];
+pub const ANGABEN: [&str; 5] = ["title", "subtitle", "composer", "lyricist", "copyright"];
 /// Die Wörter für Sprünge: Segno, Coda, Zur Coda, Fine, D.C., D.S.
 pub const MARKEN: [&str; 6] = ["segno", "coda", "tocoda", "fine", "dc", "ds"];
 /// So viele Legatobögen dürfen in einer Stimme ineinander offen sein.
@@ -499,6 +499,8 @@ pub struct Stueck {
     pub tempo: Tempo,
     /// Taktzahlen an den Zeilenanfängen.
     pub taktzahlen: bool,
+    /// Seitenzahlen unten, ab der zweiten Seite.
+    pub seitenzahlen: bool,
     /// Transponierende Instrumente: je erstem System, um wie viele Halbtöne
     /// es anders klingt, als der Spieler liest (Klarinette in B: -2).
     pub versatz: BTreeMap<usize, i32>,
@@ -526,8 +528,8 @@ pub struct Stueck {
     pub stimme: usize,
     /// Was an den Taktgrenzen steht, nach dem Tick.
     pub grenzen: BTreeMap<i64, Grenze>,
-    /// Titel, Untertitel, Komponist, Dichter (Reihenfolge wie `ANGABEN`).
-    pub angaben: [String; 4],
+    /// Titel, Untertitel, Komponist, Dichter, Fußzeile (Reihenfolge wie `ANGABEN`).
+    pub angaben: [String; 5],
     /// Das System, mit dem ein Instrument beginnt, und wie es heißt
     /// (`instrumente` in partitur.rs).
     pub namen: BTreeMap<usize, Name>,
@@ -813,7 +815,7 @@ fn marken_teil(e: &Element, erstes: bool, letztes: bool) -> String {
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
-            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: Tempo { zahl: 120.0, wert: None }, taktzahlen: false, versatz: BTreeMap::new(), programme: BTreeMap::new(), swing: false, stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, griffbilder: false, griffe_hand: BTreeMap::new(), verbund: BTreeMap::new(), leere_weg: false,
+            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: Tempo { zahl: 120.0, wert: None }, taktzahlen: false, seitenzahlen: false, versatz: BTreeMap::new(), programme: BTreeMap::new(), swing: false, stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, griffbilder: false, griffe_hand: BTreeMap::new(), verbund: BTreeMap::new(), leere_weg: false,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: None, gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
             angaben: Default::default(), namen: BTreeMap::new(), lied: BTreeMap::new(), kurzer_strich: None,
@@ -1822,6 +1824,11 @@ impl Stueck {
                 "off" => false,
                 _ => return Err(format!("multirest={} -- erwartet on oder off", v)),
             },
+            "pages" => self.seitenzahlen = match v {
+                "on" => true,
+                "off" => false,
+                _ => return Err(format!("pages={} -- erwartet on oder off", v)),
+            },
             "numbers" => self.taktzahlen = match v {
                 "on" => true,
                 "off" => false,
@@ -1836,7 +1843,7 @@ impl Stueck {
                 let i = ANGABEN.iter().position(|&a| a == k).unwrap();
                 self.angaben[i] = text_lesen(k, v)?;
             }
-            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, hide, program, swing, transpose, tuning, frames, frame, above, below, fig, mark, numbers, title, subtitle, composer oder lyricist", k)),
+            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, hide, program, swing, transpose, tuning, frames, frame, above, below, fig, mark, numbers, pages, title, subtitle, composer, lyricist oder copyright", k)),
         }
         Ok(())
     }
@@ -1980,6 +1987,7 @@ impl Stueck {
         let mut t = format!("time={} key={} clef={} tempo={}", crate::taktart::text((self.zaehler, self.nenner), &self.taktbild),
             tonart_name(self.tonart), self.schluessel[0].name(), self.tempo.text());
         if self.taktzahlen { t.push_str(" numbers=on"); }
+        if self.seitenzahlen { t.push_str(" pages=on"); }
         if self.geschrieben { t.push_str(" written=on"); }
         if self.mehrtaktpausen { t.push_str(" multirest=on"); }
         if self.leere_weg { t.push_str(" hide=on"); }
