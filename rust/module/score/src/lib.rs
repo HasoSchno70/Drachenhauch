@@ -18,6 +18,7 @@
 mod abc;
 mod abc_schreiben;
 mod aus_midi;
+mod ausschnitt;
 mod ausgabe;
 mod generalbass;
 mod taktart;
@@ -33,6 +34,7 @@ mod stelle;
 mod tab;
 mod takte;
 mod trommel;
+mod ueben;
 mod umriss;
 
 use drachenhauch_modul::{art, befehl, doku, modul, typ, Fehler, Ruf, Wert};
@@ -45,12 +47,36 @@ struct Partitur {
     /// Seitenhöhe des letzten Satzes, 0: keine Seiten.
     seite: f64,
     satz: Option<satz::Satz>,
+    /// Frühere Stände (SCORE_UNDO_PUSH) und die, von denen es zurückging.
+    zurueck: Vec<Stueck>,
+    vor: Vec<Stueck>,
 }
 
+/// So viele Stände merkt sich ein Stück.
+const MAX_SCHRITTE: usize = 200;
+
 impl Partitur {
-    fn neu(stueck: Stueck) -> Partitur { Partitur { stueck, breite: None, seite: 0.0, satz: None } }
+    fn neu(stueck: Stueck) -> Partitur { Partitur { stueck, breite: None, seite: 0.0, satz: None, zurueck: vec![], vor: vec![] } }
     /// Etwas hat sich geaendert: der Satz wird beim naechsten Fragen neu gerechnet.
     fn geaendert(&mut self) { self.satz = None; }
+    fn merken(&mut self) {
+        if self.zurueck.len() == MAX_SCHRITTE { self.zurueck.remove(0); }
+        self.zurueck.push(self.stueck.clone());
+        self.vor.clear();
+    }
+    /// Zum letzten Stand des einen Stapels, der anders ist als jetzt; der
+    /// jetzige kommt auf den anderen.
+    fn schritt(&mut self, rueckwaerts: bool) -> bool {
+        let (von, nach) = if rueckwaerts { (&mut self.zurueck, &mut self.vor) } else { (&mut self.vor, &mut self.zurueck) };
+        let jetzt = self.stueck.text();
+        while let Some(s) = von.pop() {
+            if s.text() == jetzt { continue; }
+            nach.push(std::mem::replace(&mut self.stueck, s));
+            self.satz = None;
+            return true;
+        }
+        false
+    }
 }
 
 const SCORE: u32 = 0;
@@ -74,19 +100,24 @@ fn neu(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
-/// Ein Stück aus gespielten Tönen (Notation aus MIDI).
-fn from_notes(r: &mut Ruf) -> Result<(), Fehler> {
+/// Ein Feld gespielter Noten (je 5 Zahlen).
+fn noten_feld(r: &Ruf, i: usize) -> Result<Vec<aus_midi::Gespielt>, Fehler> {
     let mut feld = Vec::new();
-    for w in r.feld(0)? {
+    for w in r.feld(i)? {
         match w {
             Wert::Zahl(x) => feld.push(x),
             Wert::Ganz(n) => feld.push(n as f64),
             _ => return Err(r.fehler("notes -- erwartet ein Feld von FLOAT (je Note Beginn, Dauer, Ton, Anschlag, Spur)")),
         }
     }
+    aus_midi::noten_lesen(&feld).map_err(|e| r.fehler(&e))
+}
+
+/// Ein Stück aus gespielten Tönen (Notation aus MIDI).
+fn from_notes(r: &mut Ruf) -> Result<(), Fehler> {
+    let noten = noten_feld(r, 0)?;
     let wahl = if r.anzahl() > 1 { r.text(1)? } else { "" };
     let wahl = aus_midi::wahl_lesen(wahl).map_err(|e| r.fehler(&e))?;
-    let noten = aus_midi::noten_lesen(&feld).map_err(|e| r.fehler(&e))?;
     let s = aus_midi::notieren(&noten, &wahl).map_err(|e| r.fehler(&e))?;
     r.gib_handle(SCORE, Box::new(Partitur::neu(s)));
     Ok(())
@@ -622,6 +653,62 @@ fn measure_copy(r: &mut Ruf) -> Result<(), Fehler> {
     takte_aendern(r, |s| s.takte_kopieren(m, ziel, n))
 }
 
+/// Den Stand merken, zu dem SCORE_UNDO zurueckgeht.
+fn undo_push(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    p.merken();
+    Ok(())
+}
+
+fn undo(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_bool(p.schritt(true));
+    Ok(())
+}
+
+fn redo(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_bool(p.schritt(false));
+    Ok(())
+}
+
+/// Ein Ausschnitt als Notentext.
+fn copy(r: &mut Ruf) -> Result<(), Fehler> {
+    let lang = Stueck::ticks(r.zahl(2)?).map_err(|e| r.fehler(&e))?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (s, pos) = stelle(r, p, 3)?;
+    let t = p.stueck.ausschnitt(s, pos, pos + lang).map_err(|e| r.fehler(&e))?;
+    r.gib_text(&t);
+    Ok(())
+}
+
+/// Notentext an die Stelle dessen setzen, was dort steht.
+fn paste(r: &mut Ruf) -> Result<(), Fehler> {
+    let text = r.text(2)?.to_string();
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (s, pos) = stelle(r, p, 3)?;
+    let lang = p.stueck.einsetzen(s, pos, &text).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    r.gib_zahl(lang as f64 / modell::PPQ as f64);
+    Ok(())
+}
+
+/// Die Schlaege des Metronoms: je zwei Zahlen (Schlag, 1 am Taktanfang).
+fn clicks(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    zahlen(r, &p.stueck.schlaege())
+}
+
+/// Zu welcher Note jeder gespielte Ton gehoert.
+fn match_notes(r: &mut Ruf) -> Result<(), Fehler> {
+    let noten = noten_feld(r, 1)?;
+    let spanne = if r.anzahl() > 2 { r.zahl(2)? } else { 0.25 };
+    if !(0.0..=100.0).contains(&spanne) { return Err(r.fehler(&format!("tolerance {} -- erwartet 0 bis 100 Viertel", spanne))); }
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let w: Vec<Wert> = p.stueck.zuordnen(&noten, spanne).into_iter().map(Wert::Ganz).collect();
+    r.gib_feld(typ::INTEGER, &w)
+}
+
 fn takte_aendern(r: &mut Ruf, was: impl FnOnce(&mut Stueck) -> Result<(), String>) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
     was(&mut p.stueck).map_err(|e| r.fehler(&e))?;
@@ -864,6 +951,13 @@ modul!("score",
         befehl!("SCORE_CURSOR", "SCORE_CURSOR(score: SCORE, beat: FLOAT) AS ARRAY OF FLOAT", cursor),
         befehl!("SCORE_GLYPH_OUTLINE", "SCORE_GLYPH_OUTLINE(code: INTEGER) AS ARRAY OF FLOAT", glyph_outline),
         befehl!("SCORE_EVENTS", "SCORE_EVENTS(score: SCORE) AS ARRAY OF FLOAT", events),
+        befehl!("SCORE_UNDO_PUSH", "SCORE_UNDO_PUSH(score: SCORE)", undo_push),
+        befehl!("SCORE_UNDO", "SCORE_UNDO(score: SCORE) AS BOOLEAN", undo),
+        befehl!("SCORE_REDO", "SCORE_REDO(score: SCORE) AS BOOLEAN", redo),
+        befehl!("SCORE_COPY$", "SCORE_COPY$(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1) AS STRING", copy),
+        befehl!("SCORE_PASTE", "SCORE_PASTE(score: SCORE, beat: FLOAT, text: STRING, staff: INTEGER = 1) AS FLOAT", paste),
+        befehl!("SCORE_CLICKS", "SCORE_CLICKS(score: SCORE) AS ARRAY OF FLOAT", clicks),
+        befehl!("SCORE_MATCH", "SCORE_MATCH(score: SCORE, notes: ARRAY OF FLOAT, tolerance: FLOAT = 0.25) AS ARRAY OF INTEGER", match_notes),
         befehl!("SCORE_GLYPH_NOTES", "SCORE_GLYPH_NOTES(score: SCORE) AS ARRAY OF INTEGER", glyph_notes),
         befehl!("SCORE_LINE_NOTES", "SCORE_LINE_NOTES(score: SCORE) AS ARRAY OF INTEGER", line_notes),
         befehl!("SCORE_SHAPE_NOTES", "SCORE_SHAPE_NOTES(score: SCORE) AS ARRAY OF INTEGER", shape_notes),
@@ -943,6 +1037,13 @@ doku!(
         ("SCORE_CURSOR", "x, oben, unten des Spielkopfs bei diesem (gespielten) Schlag", "x, top, bottom of the playhead at this (played) beat"),
         ("SCORE_GLYPH_OUTLINE", "der Umriss eines Musikzeichens als ein gefuelltes Vieleck (x, y, x, y ...) bei Groesse 1 -- mal der Groesse aus SCORE_GLYPHS, ab seinem Punkt; fuer PDF_POLYGON_FILL", "the outline of a music glyph as one filled polygon (x, y, x, y ...) at size 1 -- times the size from SCORE_GLYPHS, from its point; for PDF_POLYGON_FILL"),
         ("SCORE_EVENTS", "je Ereignis 5 Zahlen: Schlag, Dauer, Ton (60.5: ein Viertelton ueber c4), Staerke, Stimme -- Wiederholungen ausgeschrieben", "5 numbers per event: beat, duration, pitch (60.5: a quarter tone above c4), velocity, voice -- repeats written out"),
+        ("SCORE_UNDO_PUSH", "den Stand merken, zu dem SCORE_UNDO zurueckgeht -- vor jeder Aenderung des Nutzers", "remember the state that SCORE_UNDO returns to -- before each change of the user"),
+        ("SCORE_UNDO", "zum letzten gemerkten Stand zurueck; FALSE, wenn es keinen gibt", "back to the last remembered state; FALSE if there is none"),
+        ("SCORE_REDO", "ein SCORE_UNDO zuruecknehmen; FALSE, wenn es nichts gibt", "take back an SCORE_UNDO; FALSE if there is none"),
+        ("SCORE_COPY$", "was in einem System ab einem geschriebenen Schlag so viele Viertel lang steht, als Notentext fuer SCORE_PASTE", "what stands in a staff from a written beat on, so many quarter beats of it, as note text for SCORE_PASTE"),
+        ("SCORE_PASTE", "Notentext ab einem geschriebenen Schlag an die Stelle dessen setzen, was dort steht; liefert, wie viele Viertel er dauert", "put note text at a written beat in place of what stands there; returns its length in quarter beats"),
+        ("SCORE_CLICKS", "die Schlaege des Metronoms ueber die gespielte Zeit, je zwei Zahlen: Schlag, 1 am Anfang eines Takts", "the clicks of a metronome as played, two numbers each: beat, 1 at the start of a measure"),
+        ("SCORE_MATCH", "zu jedem gespielten Ton (5 Zahlen wie bei SCORE_FROM_NOTES) die Nummer der Note, die er trifft, -1: keine; tolerance in Vierteln", "for each played note (5 numbers as in SCORE_FROM_NOTES) the index of the note it hits, -1: none; tolerance in quarter beats"),
         ("SCORE_GLYPH_NOTES", "zu jedem Zeichen aus SCORE_GLYPHS die Nummer der Note, zu der es gehoert, -1: zu keiner -- um Noten einzufaerben", "for each glyph of SCORE_GLYPHS the index of the note it belongs to, -1: none -- to colour notes"),
         ("SCORE_LINE_NOTES", "dasselbe zu jeder Linie aus SCORE_LINES", "the same for each line of SCORE_LINES"),
         ("SCORE_SHAPE_NOTES", "dasselbe zu jedem Dreieck aus SCORE_SHAPES", "the same for each triangle of SCORE_SHAPES"),
@@ -1007,6 +1108,9 @@ doku!(
         ("mitten in einer Triole laesst sich nichts einfuegen", "nothing can be inserted inside a tuplet"),
         ("die Dauer reicht in eine Triole -- dort bleibt jede Note, wie sie ist", "the duration reaches into a tuplet -- every note there stays as it is"),
         ("transpose={} -- erwartet -36 bis 36 Halbtoene, Klarinette in B: -2", "transpose={} -- expected -36 to 36 semitones, clarinet in B flat: -2"),
+        ("Schlag {} liegt mitten in einer Triole", "beat {} is in the middle of a tuplet"),
+        ("hier geht nur, was in einem System steht -- keine Wiederholungen, keine Wechsel von Takt, Tonart, Schluessel oder Tempo", "only what stands in one staff goes here -- no repeats, no changes of time, key, clef or tempo"),
+        ("tolerance {} -- erwartet 0 bis 100 Viertel", "tolerance {} -- expected 0 to 100 quarter beats"),
         ("lines={} -- erwartet 1 bis 5", "lines={} -- expected 1 to 5"),
         ("lines={} gibt es nur fuer Schlagzeug -- davor clef=percussion", "lines={} is only for drums -- clef=percussion before it"),
         ("written={} -- erwartet on oder off", "written={} -- expected on or off"),
@@ -1016,3 +1120,33 @@ doku!(
         ("partial= an Schlag {}: eine andere Stimme reicht schon weiter -- es steht in der Stimme, die zuerst kommt", "partial= at beat {}: another voice already reaches further -- it belongs in the voice that comes first"),
         ("Taktstrich in Takt {}: der Takt hat erst {} von {} Vierteln", "bar line in measure {}: the measure has only {} of {} quarter beats"),
     ]);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zurueck_und_wieder_vor() {
+        let mut p = Partitur { stueck: Stueck::neu(), breite: None, seite: 0.0, satz: None, zurueck: vec![], vor: vec![] };
+        assert!(!p.schritt(true) && !p.schritt(false));
+        for t in ["c4/4", "d4/4", ""] {
+            p.merken();
+            p.stueck.lesen(t).unwrap();
+        }
+        let ende = p.stueck.text();
+        // der letzte Stand änderte nichts: er zählt nicht als Schritt
+        assert!(p.schritt(true));
+        assert_eq!(p.stueck.anzahl(), 1);
+        assert!(p.schritt(true));
+        assert!(p.stueck.leer() && !p.schritt(true));
+        assert!(p.schritt(false) && p.schritt(false) && !p.schritt(false));
+        assert_eq!(p.stueck.text(), ende);
+        // nach einer neuen Änderung gibt es kein Vor mehr
+        assert!(p.schritt(true));
+        p.merken();
+        p.stueck.lesen("e4/4").unwrap();
+        assert!(!p.schritt(false));
+        for _ in 0..MAX_SCHRITTE + 5 { p.merken(); }
+        assert_eq!(p.zurueck.len(), MAX_SCHRITTE);
+    }
+}
