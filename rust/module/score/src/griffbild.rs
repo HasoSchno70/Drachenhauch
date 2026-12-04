@@ -86,7 +86,7 @@ fn gelernt(art: &str, grund: i32, stimmung: &[i32]) -> Option<Bild> {
 
 /// Die Töne eines Akkordsymbols (0 = C), der, der fehlen darf (die Quinte,
 /// wenn es genug andere gibt), der tiefste und die Art, wenn nichts dazukommt.
-fn toene(akkord: &str) -> Option<(Vec<i32>, Option<i32>, i32, Option<&'static str>)> {
+pub fn toene(akkord: &str) -> Option<(Vec<i32>, Option<i32>, i32, Option<&'static str>)> {
     let hoehe = |t: &str| crate::musicxml::grundton(t).map(|(_, stufe, alter, rest)| {
         let h = [9, 11, 0, 2, 4, 5, 7][(stufe as u8 - b'A') as usize] + alter;
         (h.rem_euclid(12), rest.to_string())

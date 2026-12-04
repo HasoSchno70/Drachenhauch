@@ -4,10 +4,23 @@
 use std::collections::BTreeMap;
 
 use crate::aus_midi::Gespielt;
-use crate::modell::{Stueck, GANZE, PPQ};
+use crate::modell::{Stueck, Takt, GANZE, PPQ};
 use crate::taktart::balken_gruppe;
 
 impl Stueck {
+    /// Wo in einem Takt gezählt wird, geschrieben (bei einem Auftakt auch davor).
+    pub fn schlaege_im(&self, t: &Takt) -> Vec<i64> {
+        let (art, bild) = (self.taktart_an(t.start), self.taktbild_an(t.start));
+        // (kürzer als ein Achtel ist kein Schlag)
+        let raster = GANZE / art.1.clamp(4, 8);
+        let schlag = |p: i64| if art.1 == 2 { p / (GANZE / 2) } else { balken_gruppe(p, art, bild) };
+        let mut davor = None;
+        (0..t.versatz + t.laenge).step_by((raster / 2) as usize).filter(|&p| {
+            let nr = Some(schlag(p));
+            std::mem::replace(&mut davor, nr) != nr
+        }).map(|p| t.start + p - t.versatz).collect()
+    }
+
     /// Die Schläge über die gespielte Zeit: wann (in Vierteln), und ob mit ihm
     /// ein Takt beginnt. Gezählt wird, wie die Taktart zählt (6/8: zwei).
     pub fn schlaege(&self) -> Vec<[f64; 2]> {
@@ -15,19 +28,10 @@ impl Stueck {
         let mut aus = Vec::new();
         for (von, bis, ab) in self.ablauf() {
             for t in takte.iter().filter(|t| t.start < bis && t.ende() > von) {
-                let (art, bild) = (self.taktart_an(t.start), self.taktbild_an(t.start));
-                // (kürzer als ein Achtel ist kein Schlag)
-                let raster = GANZE / art.1.clamp(4, 8);
-                let schlag = |p: i64| if art.1 == 2 { p / (GANZE / 2) } else { balken_gruppe(p, art, bild) };
-                let mut davor = None;
-                // eine Pickup-Note zählt am Ende ihres vollen Takts
-                for p in (0..t.versatz + t.laenge).step_by((raster / 2) as usize) {
-                    let nr = Some(schlag(p));
-                    if nr == davor { continue; }
-                    davor = nr;
-                    let geschrieben = t.start + p - t.versatz;
-                    if p < t.versatz || geschrieben < von || geschrieben >= bis { continue; }
-                    aus.push([(ab + geschrieben - von) as f64 / PPQ as f64, (p == 0) as i64 as f64]);
+                for p in self.schlaege_im(t) {
+                    // ein Auftakt zählt am Ende ihres vollen Takts
+                    if p < t.start || p < von || p >= bis { continue; }
+                    aus.push([(ab + p - von) as f64 / PPQ as f64, (p == t.start - t.versatz) as i64 as f64]);
                 }
             }
         }
