@@ -277,6 +277,15 @@ mod tests {
         assert_eq!(n.tempo.zahl, 100.0);
     }
 
+    /// Liegen zwei übereinander, ist das kleinere gemeint.
+    #[test]
+    fn treffen() {
+        let mut s = crate::satz::setzen(&stueck("!f c5/1"), 60.0);
+        let m = s.zeichen[0].0;
+        s.zeichen = vec![(m, [0.0, 0.0, 10.0, 10.0]), (m, [4.0, 4.0, 5.0, 5.0])];
+        assert_eq!([s.zeichen_bei(4.5, 4.5), s.zeichen_bei(1.0, 1.0), s.zeichen_bei(20.0, 1.0)], [1, 0, -1]);
+    }
+
     #[test]
     fn ersetzen() {
         let nach = |t: &str, was: &str, neu: &str| { let mut s = stueck(t); let m = finden(&s, was); s.zeichen_setzen(m, neu).unwrap(); s.text() };
@@ -321,6 +330,9 @@ mod tests {
         gleich(nach("above=\"rit. ---\" c5/4 d above=end e f", "above=\"rit. ---\"", 0, 0.0, Some(3.0)), "above=\"rit. ---\" c5/4 d e above=end f");
         // an den nächsten Taktstrich; was den Takt davor schließt, nicht an den Anfang
         gleich(nach("c5/1 | mark=\"A\" d | e | f", "mark=\"A\"", 0, 9.0, None), "c5/1 | d | mark=\"A\" e | f");
+        gleich(nach("c5/1 | mark=\"A\" d | e | f", "mark=\"A\"", 0, 11.0, None), "c5/1 | d | e | mark=\"A\" f");
+        // vor der Stärke endet sie von selbst
+        gleich(nach("!cresc c5/4 d e !f f", "!cresc", 0, 1.0, Some(3.0)), "c5/4 !cresc d e !f f");
         gleich(nach("c5/1 | d fine | e | f", "fine", 0, 0.5, None), "c5/1 fine | d | e | f");
         gleich(nach("c5/1 | d | key=G e | f", "key=G", 0, 4.0, None), "c5/1 | key=G d | e | f");
         gleich(nach("c5/1 | d :| e | f", ":|", 0, 12.5, None), "c5/1 | d | e :| f");

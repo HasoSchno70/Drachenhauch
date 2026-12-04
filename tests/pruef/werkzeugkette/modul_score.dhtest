@@ -1360,6 +1360,186 @@ zuletzt eins.txt zwei.txt.
 im Menue eine Note FALSE
 danach eine Note TRUE
 
+=== der noteneditor fasst zeichen an und formt um
+' Was keine Note ist, laesst sich anklicken: Entf nimmt es weg, Eingabe und
+' Doppelklick fragen, Pfeile und Maus verschieben (an einer Gabel auch das Ende).
+' Die Taste, die den Dialog schliesst, gilt nicht auch dem Blatt.
+DIM bildNr AS INTEGER = 0
+AUTOMATION_PLAY("../ev.txt")
+SUB probe()
+    frisch(SCORE_NEW("title=" + Q + "Probe" + Q + " tempo=4=100 key=G " + Q + "G" + Q + " !p g4/4 a b !cresc c5 | " + Q + "D" + Q + " d/2 e | mark=" + Q + "B" + Q + " above=" + Q + "rit." + Q + " !f d/4 c b4 a | {3:2 g/4 a b} g/2 |"), "")
+    schreibt = FALSE
+END SUB
+' Was der Schritt geaendert hat; danach steht wieder der alte Stand da.
+SUB zeig(was AS STRING)
+    PRINT was; ": "; REPLACE$(SCORE_TEXT$(stueck), CHR$(10), " / ")
+    IF GUI_STATUSBAR_TEXT$(status, 0) <> "" THEN PRINT "  "; GUI_STATUSBAR_TEXT$(status, 0)
+    probe()
+END SUB
+' Das erste Zeichen dieser Art anfassen und ersetzen.
+SUB aendern(art AS STRING, neu AS STRING)
+    DIM nr AS INTEGER
+    FOR nr = 0 TO LEN(SCORE_MARKS(stueck)) \ 7 - 1
+        anfassen(nr)
+        IF artVon(zText) = art THEN BREAK
+    NEXT
+    antwort("angefasst", 1, neu)
+    zeig(art)
+END SUB
+--- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
+--- ersetzen SCREEN(1280, 800, "Noteneditor", 1)
+SCREEN(1000, 700, "Noteneditor", 1)
+--- einschub nach GUI_UPDATE()
+    bildNr = bildNr + 1
+    IF bildNr = 6 THEN probe()
+    IF bildNr = 24 THEN zeig("weg")
+    IF bildNr = 46 THEN zeig("Text")
+    IF bildNr = 68 THEN zeig("Triole")
+    IF bildNr = 90 THEN zeig("Ende")
+    IF bildNr = 112 THEN zeig("Gabel")
+    IF bildNr = 134 THEN zeig("Pfeil")
+    IF bildNr = 156 THEN zeig("Taktstrich")
+    IF bildNr = 197 THEN zeig("Frage")
+    IF bildNr = 219 THEN zeig("Titel")
+    IF bildNr = 242 THEN PRINT "doppelt "; dlgFuer
+    IF bildNr = 257 THEN PRINT "danach "; dlgFuer; zeichenName$(); angefasst >= 0; GUI_MENU_ENABLED(miWeg)
+    IF bildNr = 283 THEN PRINT "sonst "; angefasst >= 0; GUI_MENU_ENABLED(miAendern2); GUI_MENU_ENABLED(miWeg)
+    IF bildNr = 286 THEN probe()
+    IF bildNr = 289 THEN aendern("title", "A " + Q + "B" + Q + " \ C")
+    IF bildNr = 292 THEN aendern("tempo", "8=90")
+    IF bildNr = 295 THEN aendern("staerke", "quark")
+    IF bildNr = 298 THEN
+        waehlen(0, 4, 1, 1, 0)
+        tun("umformen steps 2")
+        PRINT wVon; " "; wBis;
+        zeig(" steps 2")
+    END IF
+    IF bildNr = 301 THEN
+        waehlen(0, 4, 1, 1, 0)
+        tun("umformen mirror")
+        PRINT wVon; " "; wBis;
+        zeig(" mirror")
+    END IF
+    IF bildNr = 304 THEN
+        waehlen(0, 4, 1, 1, 0)
+        tun("umformen backwards")
+        PRINT wVon; " "; wBis;
+        zeig(" backwards")
+    END IF
+    IF bildNr = 307 THEN
+        waehlen(0, 4, 1, 1, 0)
+        tun("umformen halve")
+        PRINT wVon; " "; wBis;
+        zeig(" halve")
+    END IF
+    IF bildNr = 310 THEN
+        waehlen(0, 4, 1, 1, 0)
+        tun("umformen double")
+        PRINT wVon; " "; wBis;
+        zeig(" double")
+    END IF
+--- vorher
+IMPORT "helfer.dh"
+MKDIR("pakete")
+MKDIR(PATHJOIN("pakete", "score"))
+cargoBauen(SCORE_QUELLE, "score", PATHJOIN(CWD$(), "pakete", "score"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- datei ev.txt
+c 63
+e 0 7 300 400 0 0
+e 9 7 385 315 0 0
+e 11 6 0 0 0 0
+e 13 5 0 0 0 0
+e 18 2 261 0 0 0
+e 20 1 261 0 0 0
+e 31 7 400 219 0 0
+e 33 6 0 0 0 0
+e 36 7 450 220 0 0
+e 39 7 500 222 0 0
+e 42 5 0 0 0 0
+e 53 7 400 219 0 0
+e 55 6 0 0 0 0
+e 58 7 497 219 0 0
+e 61 7 594 219 0 0
+e 64 5 0 0 0 0
+e 75 7 362 314 0 0
+e 77 6 0 0 0 0
+e 80 7 331 314 0 0
+e 83 7 300 314 0 0
+e 86 5 0 0 0 0
+e 97 7 280 314 0 0
+e 99 6 0 0 0 0
+e 102 7 299 314 0 0
+e 105 7 318 314 0 0
+e 108 5 0 0 0 0
+e 119 7 287 217 0 0
+e 121 6 0 0 0 0
+e 123 5 0 0 0 0
+e 128 2 262 0 0 0
+e 130 1 262 0 0 0
+e 141 7 383 192 0 0
+e 143 6 0 0 0 0
+e 145 5 0 0 0 0
+e 150 2 262 0 0 0
+e 152 1 262 0 0 0
+e 163 7 287 217 0 0
+e 165 6 0 0 0 0
+e 167 5 0 0 0 0
+e 172 2 257 0 0 0
+e 174 1 257 0 0 0
+e 184 2 259 0 0 0
+e 186 1 259 0 0 0
+e 191 2 257 0 0 0
+e 193 1 257 0 0 0
+e 204 7 500 133 0 0
+e 206 6 0 0 0 0
+e 208 5 0 0 0 0
+e 213 2 262 0 0 0
+e 215 1 262 0 0 0
+e 226 7 287 217 0 0
+e 228 6 0 0 0 0
+e 230 5 0 0 0 0
+e 234 7 287 217 0 0
+e 236 6 0 0 0 0
+e 238 5 0 0 0 0
+e 251 2 256 0 0 0
+e 253 1 256 0 0 0
+e 260 7 180 400 0 0
+e 262 6 1 0 0 0
+e 264 5 1 0 0 0
+e 274 2 256 0 0 0
+e 276 1 256 0 0 0
+
+--- umgebung
+DHRT_FRAMES=317
+DHRT_NO_AUDIO=1
+DH_NOTEN_ORDNER={fall}
+--- enthaelt
+weg: time=4/4 key=G clef=treble tempo=4=100 title="Probe" / "G" !p g4/4 a4/4 b4/4 !cresc c5/4 | "D" d5/2 e5/2 | mark="B" above="rit." d5/4 c5/4 b4/4 a4/4 | {3:2 g4/4 a4/4 b4/4 } g4/2 | /
+Text: time=4/4 key=G clef=treble tempo=4=100 title="Probe" / "G" !p g4/4 a4/4 b4/4 !cresc c5/4 | "D" d5/2 e5/2 | mark="B" !f d5/4 c5/4 b4/4 above="rit." a4/4 | {3:2 g4/4 a4/4 b4/4 } g4/2 | /
+Triole: time=4/4 key=G clef=treble tempo=4=100 title="Probe" / "G" !p g4/4 a4/4 b4/4 !cresc c5/4 | "D" d5/2 e5/2 | mark="B" !f d5/4 c5/4 b4/4 a4/4 | {3:2 g4/4 above="rit." a4/4 b4/4 } g4/2 | /
+Ende: time=4/4 key=G clef=treble tempo=4=100 title="Probe" / "G" !p g4/4 a4/4 b4/4 !cresc c5/4 | "D" !end@0.5 d5/2 e5/2 | mark="B" above="rit." !f d5/4 c5/4 b4/4 a4/4 | {3:2 g4/4 a4/4 b4/4 } g4/2 | /
+Gabel: time=4/4 key=G clef=treble tempo=4=100 title="Probe" / "G" !p g4/4 a4/4 b4/4 c5/4 | "D" !cresc d5/2 e5/2 | mark="B" above="rit." !f d5/4 c5/4 b4/4 a4/4 | {3:2 g4/4 a4/4 b4/4 } g4/2 | /
+Pfeil: time=4/4 key=G clef=treble tempo=4=100 title="Probe" / "G" !p g4/4 a4/4 b4/4 !cresc c5/4 | d5/2 "D" e5/2 | mark="B" above="rit." !f d5/4 c5/4 b4/4 a4/4 | {3:2 g4/4 a4/4 b4/4 } g4/2 | /
+Taktstrich: time=4/4 key=G clef=treble tempo=4=100 title="Probe" / "G" !p g4/4 a4/4 b4/4 !cresc c5/4 | "D" d5/2 e5/2 | above="rit." !f d5/4 c5/4 b4/4 a4/4 | mark="B" {3:2 g4/4 a4/4 b4/4 } g4/2 | /
+Frage: time=4/4 key=G clef=treble tempo=4=100 title="Probe" / "G" !p g4/4 a4/4 b4/4 !cresc c5/4 | d5/2 e5/2 | mark="B" above="rit." !f d5/4 c5/4 b4/4 a4/4 | {3:2 g4/4 a4/4 b4/4 } g4/2 | /
+Titel: time=4/4 key=G clef=treble tempo=4=100 title="Probe" / "G" !p g4/4 a4/4 b4/4 !cresc c5/4 | "D" d5/2 e5/2 | mark="B" above="rit." !f d5/4 c5/4 b4/4 a4/4 | {3:2 g4/4 a4/4 b4/4 } g4/2 | /
+doppelt angefasst
+danach AkkordsymbolTRUETRUE
+sonst FALSEFALSEFALSE
+title: time=4/4 key=G clef=treble tempo=4=100 title="A \"B\" \\ C" / "G" !p g4/4 a4/4 b4/4 !cresc c5/4 | "D" d5/2 e5/2 | mark="B" above="rit." !f d5/4 c5/4 b4/4 a4/4 | {3:2 g4/4 a4/4 b4/4 } g4/2 | /
+tempo: time=4/4 key=G clef=treble tempo=8=90 title="Probe" / "G" !p g4/4 a4/4 b4/4 !cresc c5/4 | "D" d5/2 e5/2 | mark="B" above="rit." !f d5/4 c5/4 b4/4 a4/4 | {3:2 g4/4 a4/4 b4/4 } g4/2 | /
+staerke: time=4/4 key=G clef=treble tempo=4=100 title="Probe" / "G" !p g4/4 a4/4 b4/4 !cresc c5/4 | "D" d5/2 e5/2 | mark="B" above="rit." !f d5/4 c5/4 b4/4 a4/4 | {3:2 g4/4 a4/4 b4/4 } g4/2 | /
+  unbekannte Staerke '!quark' -- erwartet !ppp !pp !p !mp !mf !f !ff !fff, !sf !sfz !fp !sfp, !cresc, !dim oder !end
+0.0 4.0 steps 2: time=4/4 key=G clef=treble tempo=4=100 title="Probe" / "G" !p b4/4 c5/4 d5/4 !cresc e5/4 | "D" d5/2 e5/2 | mark="B" above="rit." !f d5/4 c5/4 b4/4 a4/4 | {3:2 g4/4 a4/4 b4/4 } g4/2 | /
+0.0 4.0 mirror: time=4/4 key=G clef=treble tempo=4=100 title="Probe" / "G" !p g4/4 f#4/4 e4/4 !cresc d4/4 | "D" d5/2 e5/2 | mark="B" above="rit." !f d5/4 c5/4 b4/4 a4/4 | {3:2 g4/4 a4/4 b4/4 } g4/2 | /
+0.0 4.0 backwards: time=4/4 key=G clef=treble tempo=4=100 title="Probe" / "G" !p c5/4 b4/4 a4/4 !cresc g4/4 | "D" d5/2 e5/2 | mark="B" above="rit." !f d5/4 c5/4 b4/4 a4/4 | {3:2 g4/4 a4/4 b4/4 } g4/2 | /
+0.0 2.0 halve: time=4/4 key=G clef=treble tempo=4=100 title="Probe" / "G" !p g4/8 a4/8 b4/8 c5/8 !cresc@1 r/2 | "D" d5/2 e5/2 | mark="B" above="rit." !f d5/4 c5/4 b4/4 a4/4 | {3:2 g4/4 a4/4 b4/4 } g4/2 | /
+0.0 8.0 double: time=4/4 key=G clef=treble tempo=4=100 title="Probe" / "G" !p g4/2 !cresc@1 a4/2 | "D" b4/2 c5/2 | mark="B" above="rit." !f d5/4 c5/4 b4/4 a4/4 | {3:2 g4/4 a4/4 b4/4 } g4/2 | /
+
 === das notenblatt zeigt sein stueck gesetzt
 ' 199 importiert score nicht: es fragt MODULE_AVAILABLE vom Ordner seines
 ' Fensters (notensatz/gesetzt.dh) aus, oeffnet es mit WINDOW_OPEN und
@@ -2443,3 +2623,79 @@ SCORE_PASTE: staff=2 im Notentext -- ab System 2 gibt es hier nur 1
 SCORE_COPY$: staves 2 -- erwartet 1 bis 1
 0.0 -1.0 0.25 0.0 0.0 0.0
 time=2/4 key=C clef=treble tempo=120 / c5/4 {grace d5/8 } c5/4 | g4/2-> |
+
+=== zeichen im satz finden, aendern und schieben; eine stelle umformen
+' Stufe 20: SCORE_MARKS, SCORE_MARK_*, SCORE_TRANSFORM.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+DIM a AS SCORE = SCORE_NEW("title=""Lied"" ""Am"" !cresc a4/4 b c5 !f d | e/1 | staff=2 R | R |")
+SCORE_LAYOUT(a, 60)
+DIM m AS ARRAY OF FLOAT = SCORE_MARKS(a)
+DIM i AS INTEGER
+DIM treffer AS BOOLEAN = TRUE
+FOR i = 0 TO LEN(m) \ 7 - 1
+    PRINT SCORE_MARK_GET_TEXT$(a, i); " "; m[i * 7]; " "; m[i * 7 + 1]; " "; m[i * 7 + 2]
+    IF SCORE_MARK_AT(a, m[i * 7 + 3] + m[i * 7 + 5] / 2, m[i * 7 + 4] + m[i * 7 + 6] / 2) <> i THEN treffer = FALSE
+NEXT
+PRINT treffer; SCORE_MARK_AT(a, 59, 500)
+
+' Das Zeichen mit diesem Text
+FUNCTION nummer(t AS STRING) AS INTEGER
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(SCORE_MARKS(a)) \ 7 - 1
+        IF SCORE_MARK_GET_TEXT$(a, k) = t THEN RETURN k
+    NEXT
+    RETURN -1
+END FUNCTION
+i = SCORE_MARK_SET_TEXT(a, nummer(!"\"Am\""), !"\"F\"")
+PRINT SCORE_MARK_GET_TEXT$(a, i);
+i = SCORE_MARK_MOVE(a, i, 2, 2)
+PRINT SCORE_MARKS(a)[i * 7]; " "; SCORE_MARKS(a)[i * 7 + 2]; " "; SCORE_BEAT_GET_MARKS$(a, 2, 2)
+i = SCORE_MARK_MOVE(a, nummer("!cresc"), 1, 0, 2)
+PRINT SCORE_BEAT_GET_MARKS$(a, 1); " "; SCORE_BEAT_GET_MARKS$(a, 2)
+PRINT SCORE_MARK_SET_TEXT(a, i, ""); SCORE_BEAT_GET_MARKS$(a, 1); SCORE_BEAT_GET_MARKS$(a, 2); "."
+TRY
+    i = SCORE_MARK_MOVE(a, nummer(!"title=\"Lied\""), 4)
+CATCH f
+    PRINT f
+END TRY
+TRY
+    PRINT SCORE_MARK_GET_TEXT$(a, 99)
+CATCH f
+    PRINT f
+END TRY
+
+PRINT SCORE_TRANSFORM(a, 0, 4, "steps 1"); " "; SCORE_COPY$(a, 0, 4)
+PRINT SCORE_TRANSFORM(a, 0, 4, "halve"); " "; SCORE_COPY$(a, 0, 4)
+PRINT SCORE_TRANSFORM(a, 0, 2, "double"); " "; SCORE_COPY$(a, 0, 4)
+TRY
+    PRINT SCORE_TRANSFORM(a, 0, 4, "quer")
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+title="Lied" -1.0 -1.0 1.0
+!f 3.0 3.0 1.0
+!cresc 0.0 3.0 1.0
+"Am" 0.0 0.0 1.0
+TRUE-1
+"F"2.0 2.0 "F"
+!cresc !end
+-1.
+SCORE_MARK_MOVE: title="Lied" hat seinen festen Platz
+SCORE_MARK_GET_TEXT$: index 99 -- erwartet 0 bis 2
+4.0 b4/4 c5/4 d5/4 !f e5/4
+2.0 b4/8 c5/8 d5/8 !f e5/8 r/2
+4.0 b4/4 c5/4 d5/4 !f e5/4
+SCORE_TRANSFORM: how 'quer' -- erwartet "steps 2" (-35 bis 35), "mirror", "backwards", "double" oder "halve"

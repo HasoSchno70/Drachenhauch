@@ -1458,6 +1458,7 @@ SUB rechtsklick(x AS FLOAT, y AS FLOAT)
         anfassen(SCORE_MARK_AT(stueck, x, y))
         RETURN
     END IF
+    angefasst = -1
     IF i >= 0 AND ARRAY_INDEXOF(markiert, i) < 0 THEN noteWaehlen(i)
     IF i < 0 AND LEN(o) > 0 AND NOT (gewaehlt AND o[0] > wVon - 0.001 AND o[0] < wBis AND o[1] >= wSys AND o[1] <= wSys2) THEN taktWaehlen(o)
 END SUB
