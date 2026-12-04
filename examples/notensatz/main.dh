@@ -25,7 +25,11 @@
 '  macht sie doppelt bzw. halb so lang, Entf loescht sie. Einfg schiebt einen
 '  leeren Takt vor ihren, D verdoppelt ihn, Umschalt+Entf loescht ihn
 '  (SCORE_MEASURE_INSERT, _COPY, _DELETE). T setzt das ganze
-'  Stueck einen Halbton hoeher, Umschalt+T tiefer (SCORE_TRANSPOSE). Das
+'  Stueck einen Halbton hoeher, Umschalt+T tiefer (SCORE_TRANSPOSE). Strg+Z
+'  nimmt die letzte Aenderung zurueck, Strg+Y holt sie wieder (SCORE_UNDO);
+'  Strg+C merkt sich, was ab der gewaehlten Note ein Viertel lang steht,
+'  mit Umschalt den Rest des Takts, Strg+V setzt es ab einer anderen ein
+'  (SCORE_COPY$, SCORE_PASTE). Das
 '  Fenster laesst sich groesser ziehen, das Mausrad rollt das Blatt.
 '
 '  Aufruf:  dhrt run examples/notensatz/main.dh [-- stueck.txt]
@@ -334,6 +338,40 @@ END SUB
 ' ---- Eine Note waehlen und umstimmen: das Modul kennt die Lage jeder Note
 ' im Satz (SCORE_NOTE_AT, SCORE_NOTE_RECT) und aendert ihre Toene.
 DIM gewaehlt AS INTEGER = -1
+DIM ablage AS STRING = ""
+
+' Strg+Z und Strg+Y; gemerkt wird mit SCORE_UNDO_PUSH vor jeder Aenderung.
+SUB zurueck(vor AS BOOLEAN)
+    IF IIF(vor, SCORE_REDO(stueck), SCORE_UNDO(stueck)) THEN
+        gewaehlt = -1
+        setzen()
+    END IF
+END SUB
+
+SUB kopieren(ganzerTakt AS BOOLEAN)
+    IF gewaehlt < 0 THEN RETURN
+    TRY
+        DIM ab AS FLOAT = SCORE_NOTE_START(stueck, gewaehlt)
+        DIM lang AS FLOAT = 1
+        IF ganzerTakt THEN lang = SCORE_MEASURE_START(stueck, SCORE_MEASURE_AT(stueck, ab) + 1) - ab
+        ablage = SCORE_COPY$(stueck, ab, lang, SCORE_NOTE_STAFF(stueck, gewaehlt))
+        PRINT ablage
+    CATCH e
+        PRINT e
+    END TRY
+END SUB
+
+SUB einfuegen()
+    IF gewaehlt < 0 OR ablage = "" THEN RETURN
+    SCORE_UNDO_PUSH(stueck)
+    TRY
+        SCORE_PASTE(stueck, SCORE_NOTE_START(stueck, gewaehlt), ablage, SCORE_NOTE_STAFF(stueck, gewaehlt))
+        gewaehlt = -1
+    CATCH e
+        PRINT e
+    END TRY
+    setzen()
+END SUB
 
 SUB umstimmen(schritt AS INTEGER)
     IF gewaehlt < 0 THEN RETURN
@@ -343,6 +381,7 @@ SUB umstimmen(schritt AS INTEGER)
     FOR k = 0 TO LEN(toene) - 1
         toene[k] = MAX(0, MIN(127, toene[k] + schritt))
     NEXT
+    SCORE_UNDO_PUSH(stueck)
     SCORE_NOTE_SET_PITCHES(stueck, gewaehlt, toene)
     setzen()
 END SUB
@@ -350,6 +389,7 @@ END SUB
 ' Laenger und kuerzer (der Rest des Takts bleibt, wo er ist) und loeschen.
 SUB dauerMal(faktor AS FLOAT)
     IF gewaehlt < 0 THEN RETURN
+    SCORE_UNDO_PUSH(stueck)
     TRY
         SCORE_NOTE_SET_BEATS(stueck, gewaehlt, SCORE_NOTE_BEATS(stueck, gewaehlt) * faktor)
     CATCH e
@@ -360,6 +400,7 @@ END SUB
 
 SUB loeschen()
     IF gewaehlt < 0 THEN RETURN
+    SCORE_UNDO_PUSH(stueck)
     TRY
         SCORE_NOTE_DELETE(stueck, gewaehlt)
         gewaehlt = -1
@@ -373,6 +414,7 @@ END SUB
 SUB taktAendern(was AS STRING)
     IF gewaehlt < 0 THEN RETURN
     DIM takt AS INTEGER = SCORE_MEASURE_AT(stueck, SCORE_NOTE_START(stueck, gewaehlt))
+    SCORE_UNDO_PUSH(stueck)
     SELECT CASE was
         CASE "leer"
             SCORE_MEASURE_INSERT(stueck, takt)
@@ -414,7 +456,14 @@ WHILE NOT QUITREQUESTED()
     END IF
     IF KEY_HIT(KEY_INSERT) THEN taktAendern("leer")
     IF KEY_HIT(KEY_D) THEN taktAendern("doppelt")
+    IF KEY_DOWN(KEY_LCTRL) OR KEY_DOWN(KEY_RCTRL) THEN
+        IF KEY_HIT("z") THEN zurueck(FALSE)
+        IF KEY_HIT("y") THEN zurueck(TRUE)
+        IF KEY_HIT("c") THEN kopieren(umschalt)
+        IF KEY_HIT("v") THEN einfuegen()
+    END IF
     IF KEY_HIT(KEY_T) THEN
+        SCORE_UNDO_PUSH(stueck)
         SCORE_TRANSPOSE(stueck, IIF(umschalt, -1, 1))
         setzen()
     END IF
@@ -446,6 +495,6 @@ WHILE NOT QUITREQUESTED()
             ", Dauer " + FORMAT$(SCORE_NOTE_BEATS(stueck, gewaehlt), "%.2f") + ", Toene " + JOIN$(SCORE_NOTE_PITCHES(stueck, gewaehlt), " ")
         TEXT(RAND, SCREENHEIGHT() - 54, wahlText, WAHL)
     END IF
-    TEXT(RAND, SCREENHEIGHT() - 30, IIF(spielt, "Leertaste: anhalten", "Leertaste: spielen") + "   Klick: Note waehlen, Pfeile/Entf: aendern   T: transponieren   M: stueck.mid   X: stueck.musicxml   P: stueck.pdf   ESC: Ende", &H606060)
+    TEXT(RAND, SCREENHEIGHT() - 30, IIF(spielt, "Leertaste: anhalten", "Leertaste: spielen") + "   Klick: Note waehlen, Pfeile/Entf: aendern   Strg+Z: zurueck   T: transponieren   M, X, P: MIDI, MusicXML, PDF   ESC: Ende", &H606060)
     FLIP()
 WEND

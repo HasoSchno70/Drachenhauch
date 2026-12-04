@@ -29,7 +29,7 @@ fn teilen(a: &Anweisung) -> (Anweisung, Anweisung) {
 }
 
 /// Was `neu` sagt, steht danach in `a`.
-fn dazu(a: &mut Anweisung, neu: Anweisung) {
+pub(crate) fn dazu(a: &mut Anweisung, neu: Anweisung) {
     let alt = std::mem::replace(a, neu);
     a.akkord = a.akkord.take().or(alt.akkord);
     a.gabel = a.gabel.or(alt.gabel);
@@ -42,7 +42,7 @@ fn dazu(a: &mut Anweisung, neu: Anweisung) {
 }
 
 /// Pausen von `von` bis `bis`, an den Taktstrichen geteilt.
-fn pausen(s: &mut Vec<Element>, von: i64, bis: i64, striche: &[i64], unsichtbar: bool) {
+pub(crate) fn pausen(s: &mut Vec<Element>, von: i64, bis: i64, striche: &[i64], unsichtbar: bool) {
     let mut p = von;
     while p < bis {
         let n = striche.iter().copied().find(|t| *t > p).unwrap_or(bis).min(bis);
@@ -54,7 +54,7 @@ fn pausen(s: &mut Vec<Element>, von: i64, bis: i64, striche: &[i64], unsichtbar:
 }
 
 /// Nur die Legatobögen behalten, die ganz in den Elementen liegen.
-fn innere_boegen(e: &mut [Element]) {
+pub(crate) fn innere_boegen(e: &mut [Element]) {
     let mut offen: Vec<usize> = Vec::new();
     for i in 0..e.len() {
         e[i].legato_zu = e[i].legato_zu.min(offen.len() as u8);
@@ -163,7 +163,7 @@ impl Stueck {
     }
 
     /// Ein Element, das über `t` reicht, dort teilen.
-    fn schneiden(&mut self, v: usize, t: i64) {
+    pub(crate) fn schneiden(&mut self, v: usize, t: i64) {
         let mut p = 0;
         let Some(k) = self.stimmen[v].iter().position(|e| { p += e.dauer; p > t }) else { return };
         let vorn = t - (p - self.stimmen[v][k].dauer);
@@ -181,7 +181,7 @@ impl Stueck {
     }
 
     /// Ein `sim` an der Stelle `t` ausschreiben (sein Takt davor bleibt nicht).
-    fn sim_ausschreiben(&mut self, v: usize, t: i64) {
+    pub(crate) fn sim_ausschreiben(&mut self, v: usize, t: i64) {
         let mut p = 0;
         let Some(k) = self.stimmen[v].iter().position(|e| { p += e.dauer; p > t }) else { return };
         let e = &self.stimmen[v][k];

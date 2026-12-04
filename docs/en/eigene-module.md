@@ -473,8 +473,10 @@ and slurs (`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`,
 `SCORE_NOTE_SET_MARKS`, `SCORE_ADD_SLUR`) or what stands at a beat, from
 the key to the chord symbol (`SCORE_BEAT_SET_MARKS`), inserts and deletes notes
 (`SCORE_NOTE_INSERT`, `SCORE_NOTE_DELETE`), whole measures too (`SCORE_MEASURE_INSERT`,
-`SCORE_MEASURE_DELETE`, `SCORE_MEASURE_COPY`), or transposes everything
-(`SCORE_TRANSPOSE`). A full score has several instruments with names, if
+`SCORE_MEASURE_DELETE`, `SCORE_MEASURE_COPY`), copies passages (`SCORE_COPY$`,
+`SCORE_PASTE`), transposes everything (`SCORE_TRANSPOSE`) and takes steps back
+(`SCORE_UNDO`). A program for practising gets the clicks of the metronome
+(`SCORE_CLICKS`) and which note a played one hits (`SCORE_MATCH`). A full score has several instruments with names, if
 you like with brackets around groups and without empty staves;
 `SCORE_PART_EXTRACT` turns one into a part of its own, for transposing
 instruments as their player reads it; `SCORE_SET_WRITTEN` writes the whole

@@ -30,6 +30,10 @@ const HALS_LAENGE: f64 = 3.5;
 const KLAMMER: f64 = 0.11;
 /// Die Klammer über Takten einer Wiederholung (1., 2.).
 const VOLTA: f64 = 0.1;
+/// So eng werden Noten, damit die verlangten Takte in eine Zeile passen.
+const ENGER: f64 = 0.7;
+/// Um so viel rücken Zeilen höchstens auseinander, um eine Seite zu füllen.
+const ZEILEN_MEHR: f64 = 8.0;
 /// Platz nach dem Taktstrich bzw. dem Kopf der Zeile.
 const RAND: f64 = 1.0;
 /// Breite eines Takts mit Ganztaktpause.
@@ -1502,9 +1506,16 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
     while a < takte.len() {
         let mut w = kopf_breite(a);
         let mut b = a;
+        // (Auftakt und zweite Hälfte eines geteilten Takts zählen nicht)
+        let mut volle = 0;
         while b < takte.len() {
             if b > a && grenze(takte[b].start).umbruch > 0 { break; }
-            let tw = takte[b].fest + takte[b].dehnbar + if b > a { takte[b].wechsel } else { 0.0 };
+            let voll = st.takte_je_zeile > 0 && st.takt_an(takte[b].start).versatz == 0;
+            if voll && volle == st.takte_je_zeile { break; }
+            volle += voll as usize;
+            // verlangte Takte dürfen enger stehen
+            let eng = if st.takte_je_zeile > 0 { ENGER } else { 1.0 };
+            let tw = takte[b].fest + takte[b].dehnbar * eng + if b > a { takte[b].wechsel } else { 0.0 };
             if b > a && w + tw + warnung(b + 1) > breite(zeilen.len()) { break; }
             w += tw;
             b += 1;
@@ -2167,8 +2178,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
     // Zeilen untereinander, alles um die Klammer nach rechts; darüber der
     // Kopf mit Titel und Namen.
     let mut satz = Satz::default();
-    let mut versatz = Vec::new();
-    let mut y = 0.0;
+    let mut versatz: Vec<f64> = Vec::new();
     let mut kopf_unten = None;
     if let Some(k) = titel_zeichnen(st, gesamt) {
         let mut alles = Ausgabe::default();
@@ -2183,24 +2193,34 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
     let rechte = &st.angaben[4];
     let fuss = if !rechte.is_empty() || st.seitenzahlen { FUSS } else { 0.0 };
     let mut seite_nr = 0usize;
-    let mut erste_auf_seite = true;
+    let mut erste = 0;
     for (z, (a, _)) in zeilen_aus.iter().enumerate() {
-        y = if z == 0 { kopf_unten.map(|k| k + 2.0).unwrap_or(0.0) - a.oben } else {
+        let mut y = if z == 0 { kopf_unten.map(|k| k + 2.0).unwrap_or(0.0) - a.oben } else {
             let (v, v_linie) = &zeilen_aus[z - 1];
-            y + (v.unten - a.oben + 1.5).max(v_linie + ZEILEN_ABSTAND - 4.0)
+            versatz[z - 1] + (v.unten - a.oben + 1.5).max(v_linie + ZEILEN_ABSTAND - 4.0)
         };
         // Passt die Zeile nicht mehr auf die Seite (oder verlangt der Text
         // eine neue), beginnt sie die nächste -- außer sie ist schon die
         // erste ihrer Seite (dann ragt eine zu hohe Zeile eben hinaus).
         if seite > 0.0 && z > 0 {
             let neu = grenze(takte[zeilen[z].start].start).umbruch == 2;
-            if neu || (!erste_auf_seite && y + a.unten > (seite_nr + 1) as f64 * seite - fuss) {
+            if neu || (z > erste && y + a.unten > (seite_nr + 1) as f64 * seite - fuss) {
+                // Die volle Seite wird ganz gefüllt, der Rest zwischen ihren
+                // Zeilen verteilt (nicht, wenn sie weit auseinander gerieten).
+                let frei = (seite_nr + 1) as f64 * seite - fuss - versatz[z - 1] - zeilen_aus[z - 1].0.unten;
+                let mehr = frei / (z - 1 - erste).max(1) as f64;
+                if (0.0..=ZEILEN_MEHR).contains(&mehr) {
+                    for (i, v) in versatz[erste..].iter_mut().enumerate() { *v += mehr * i as f64; }
+                }
                 seite_nr += 1;
+                erste = z;
                 y = seite_nr as f64 * seite - a.oben;
             }
         }
-        erste_auf_seite = false;
         versatz.push(y);
+    }
+    for (z, (a, _)) in zeilen_aus.iter().enumerate() {
+        let y = versatz[z];
         let mut alles = Ausgabe { w: std::mem::take(&mut satz.woerter), ..Default::default() };
         alles.dazu(a, dx(z), y);
         satz.woerter = alles.w;
@@ -3259,18 +3279,63 @@ mod tests {
         let s = setzen_seiten(&st, 40.0, seite);
         assert!(s.seiten >= 2);
         assert_eq!(zeilen_oben(&s, 40.0).len(), z);
-        // jede Zeile ganz auf einer Seite: alle Linien, Zeichen und Dreiecke
-        // einer Zeile auf derselben Seite wie ihre oberste Linie
+        // jede Zeile ganz auf einer Seite: kein Strich und keine Zeile aus
+        // fünf Linien über die Grenze
         let seite_von = |y: f64| (y / seite).floor() as i64;
         let oben = zeilen_oben(&s, 40.0);
-        for l in &s.linien {
-            let z = oben.iter().rposition(|&o| o <= l[1] + 3.0).unwrap_or(0);
-            assert_eq!(seite_von(l[1]), seite_von(oben[z]), "Linie {:?}", l);
-        }
+        for l in &s.linien { assert_eq!(seite_von(l[1]), seite_von(l[3]), "Linie {:?}", l); }
+        for &o in &oben { assert_eq!(seite_von(o), seite_von(o + 4.0)); }
         // die letzte Seite ist die der letzten Zeile
         assert_eq!(seite_von(*oben.last().unwrap()) + 1, s.seiten as i64);
         // ohne Seitenhoehe dieselben Zeilen dichter
         assert!(s.hoehe > eine.hoehe);
+    }
+
+    #[test]
+    fn volle_seiten_bis_unten() {
+        let st = stueck(&"c4/4 d e f | g a b c5 | ".repeat(12));
+        let (seite, n) = (44.0, 40.0);
+        let s = setzen_seiten(&st, n, seite);
+        let oben = zeilen_oben(&s, n);
+        let auf = |p: usize| -> Vec<f64> { oben.iter().copied().filter(|y| (y / seite) as usize == p).map(|y| y - seite * p as f64).collect() };
+        assert!(s.seiten >= 3 && auf(0).len() >= 3, "{:?}", oben);
+        // alle Abstände gleich, die letzte Zeile reicht bis unten
+        let abstand = |p: usize| -> Vec<f64> { auf(p).windows(2).map(|w| w[1] - w[0]).collect() };
+        let unten = |p: usize| s.linien.iter().map(|l| l[1].max(l[3])).filter(|y| (y / seite) as usize == p).fold(0.0, f64::max) - seite * p as f64;
+        assert!(unten(0) > seite - 2.5 && unten(0) <= seite, "{}", unten(0));
+        assert!((abstand(0)[0] - abstand(0)[1]).abs() < 1.5);
+        // die letzte Seite bleibt, wie sie ist -- ebenso eine fast leere
+        assert!(unten(s.seiten - 1) < seite - 5.0);
+        let wenig = setzen_seiten(&stueck("c4/1 | break d/1 | pagebreak e/1 |"), n, 60.0);
+        let endlos = setzen(&stueck("c4/1 | break d/1 | pagebreak e/1 |"), n);
+        assert_eq!(zeilen_oben(&wenig, n)[..2], zeilen_oben(&endlos, n)[..2]);
+    }
+
+    #[test]
+    fn takte_je_zeile() {
+        let zeilen = |t: &str, b: f64| -> Vec<usize> {
+            let s = setzen(&stueck(t), b);
+            let oben = zeilen_oben(&s, b);
+            let mut n = vec![0; oben.len()];
+            // Takte je Zeile an den Spalten gezählt, mit denen einer beginnt
+            for c in &s.spalten { if c[0] % 4.0 == 0.0 { n[oben.iter().rposition(|&o| o <= c[4] + 3.0).unwrap_or(0)] += 1; } }
+            n
+        };
+        let t = "c4/4 d e f | ".repeat(10);
+        assert_eq!(zeilen(&format!("bars=4 {}", t), 300.0), [4, 4, 2]);
+        assert_eq!(zeilen(&t, 300.0), [10]);
+        // passen sie nicht, werden es weniger; von Hand geht immer
+        assert!(zeilen(&format!("bars=8 {}", t), 40.0)[0] < 8);
+        assert_eq!(zeilen("bars=4 c4/1 | d | break e | f | g | a | b |", 300.0), [2, 4, 1]);
+        // sie stehen dafür enger
+        let eng = |b: &str| zeilen(&format!("{}{}", b, t), 62.0)[0];
+        assert!(eng("bars=8 ") > eng(""), "{} {}", eng("bars=8 "), eng(""));
+        // der Auftakt zählt nicht mit
+        let s = setzen(&stueck("bars=2 partial=1/4 c4/4 | d/1 | e | f | g |"), 300.0);
+        assert_eq!(zeilen_oben(&s, 300.0).len(), 2);
+        let st = stueck("bars=3 c4/1 |");
+        assert!(st.text().contains(" bars=3") && !stueck("bars=3 bars=auto c4/1 |").text().contains("bars"));
+        assert!(crate::modell::Stueck::neu().lesen("bars=0 c4/1").unwrap_err().contains("1 bis 32"));
     }
 
     #[test]
