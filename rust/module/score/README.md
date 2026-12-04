@@ -75,12 +75,12 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_SHAPES(score)` | per triangle: x1, y1, x2, y2, x3, y3 / je Dreieck |
 | `SCORE_GLYPH_OUTLINE(code) AS ARRAY OF FLOAT` | the outline of a music glyph as one filled polygon (x, y, x, y …) at size 1: times the size from `SCORE_GLYPHS`, from its point -- for `PDF_POLYGON_FILL`, no font needed / der Umriss eines Musikzeichens als ein Vieleck bei Größe 1, für ein PDF ohne Notenschrift |
 | `SCORE_CURSOR(score, beat)` | playhead at a played beat: x, top, bottom / Spielkopf bei einem gespielten Schlag |
-| `SCORE_EVENTS(score)` | per event: beat, duration, pitch as it sounds, velocity, voice (from 0; staff 2 from 4), repeats written out / je Ereignis: Schlag, Dauer, Ton, Stärke, Stimme |
+| `SCORE_EVENTS(score)` | per event: beat, duration, pitch as it sounds (60.5: a quarter tone above c4), velocity, voice (from 0; staff 2 from 4), repeats written out / je Ereignis: Schlag, Dauer, Ton, Stärke, Stimme |
 | `SCORE_NOTE_AT(score, x, y) AS INTEGER` | the index of the note, chord or rest at this point of the layout, -1: none / die Nummer an diesem Punkt |
 | `SCORE_NOTE_RECT(score, idx)` | x, y, width, height of it in the layout / sein Rechteck im Satz |
 | `SCORE_NOTE_START(score, idx)` | where it starts (beat as written) / wo es beginnt |
 | `SCORE_NOTE_BEATS(score, idx)` | its duration in quarter beats / seine Dauer |
-| `SCORE_NOTE_PITCHES(score, idx)` | its MIDI pitches, empty for a rest / seine Töne |
+| `SCORE_NOTE_PITCHES(score, idx)` | its MIDI pitches (without quarter tones), empty for a rest / seine Töne, ohne Vierteltöne |
 | `SCORE_NOTE_VOICE(score, idx)`, `SCORE_NOTE_STAFF(score, idx)` | its voice and the staff it stands in (from 1; with `cross=` another than its voice's) / Stimme und System, in dem es steht |
 | `SCORE_NOTE_SET_PITCHES(score, idx, pitches)` | new pitches (empty: a rest), the duration stays / neue Töne |
 | `SCORE_NOTE_SET_BEATS(score, idx, beats)` | a new duration: what follows in the voice gives way or is filled with a rest, the measures after it stay / neue Dauer; was danach kommt, weicht oder wird mit Pause gefüllt |
@@ -120,6 +120,7 @@ staff=2 clef=bass g2/2. | b2/2. | c3/2. | g2/2. |
 |---|---|
 | `c d e f g a b` (also `h`) | pitch / Ton |
 | `#` `##` `b` `bb` `n` | sharp, double sharp, flat, double flat, natural (forces the sign) / Kreuz … Auflösung |
+| `c+4` `cb+4` `c#+4` | a quarter tone higher than written without the `+` (so `cb+` is a quarter tone below c); drawn with an arrow / einen Viertelton höher als ohne das `+`, gezeichnet mit einem Pfeil |
 | digit / Ziffer | octave as in MIDI, `c4` = 60; kept until changed / Oktave, gilt weiter |
 | `/1 /2 /4 /8 /16 /32 /64`, then `.` or `..` | duration, dotted; the duration is kept until changed, a dot is not / Dauer, punktiert; die Dauer gilt weiter, der Punkt nicht |
 | `<c4 e g>/4` | chord: pitches between `<` and `>`, the duration after it / Akkord |
@@ -141,17 +142,18 @@ staff=2 clef=bass g2/2. | b2/2. | c3/2. | g2/2. |
 | `{grace d5/16 e}`, `{grace/ c5/8}` | grace notes before the next note (small; `grace/` slashed and short), they take their time from it / Vorschlagsnoten vor der nächsten Note |
 | `{after f/16 g}` | after a note: small notes at its end, they take at most a quarter of it / Nachschläge, hinter der Note: sie nehmen ihr höchstens ein Viertel |
 | `r/4`, `R`, `s/4` | rest; `R` fills the measure; `s` is invisible (fills time) / Pause; `R` füllt den Takt; `s` unsichtbar |
-| `{3 c4/8 d e}`, `{5:4 ...}` | tuplet: 3 in the time of 2, 5 in the time of 4; within one measure / Triole, Quintole; in einem Takt |
+| `{3 c4/8 d e}`, `{5:4 ...}` | tuplet: 3 in the time of 2, 5 in the time of 4; also across a bar line, and one inside another (`{3 c4/4 {3 d/8 e f } g/4 }`) / Triole, Quintole; auch über den Taktstrich und eine in der anderen |
 | `voice=2` | the following notes go to voice 2 (1 to 4) of the current staff; each voice starts at the beginning / die folgenden Noten in Stimme 2 |
 | `staff=2` | the following notes go to staff 2 (1 to 16), voice 1; `clef=` right after it sets its clef / das zweite System |
 | `cross=2` | the following notes of the voice stand in staff 2 (beams between the staves; ties, slurs and tuplet brackets reach across), `cross=1` returns / die folgenden Noten der Stimme im anderen System |
-| `clef=` | `treble` `bass` `alto` `tenor`, an octave lower or higher `treble8vb` `treble8va` `bass8vb`, drums `percussion` / Schlüssel |
+| `clef=` | `treble` `bass` `alto` `tenor`, an octave lower or higher `treble8vb` `treble8va` `bass8vb` `bass8va`, two octaves `treble15ma` `treble15mb`, the old ones `soprano` `mezzosoprano` `baritone` `baritonef` `subbass` `french`, drums `percussion` / Schlüssel |
 | `clef=tab` | before the first note: a tablature. Without notes of its own it shows the frets of the staff above (of the same instrument), else of the notes in it / Tabulatur; ohne eigene Noten zeigt sie die Griffe des Systems darüber |
 | `tuning=guitar` `-s2` | for a tablature: the strings, `guitar` `dropd` `bass` `ukulele` or a list from the lowest (`tuning="d2 a2 d3 g3 a3 d4"`); `-s2` after a note puts it on the second string (from the highest), in a chord one per pitch from the lowest / Stimmung; `-s2` legt eine Note auf die zweite Saite |
 | `bd sn ss hh hho hhp cr rd rdb th tm tl fh fl` … `x75` | after `clef=percussion` instead of pitches: bass drum, snare, side stick, hi-hat closed, open, by foot, crash, ride, its bell, toms from high to low, floor toms; also `bda sne cl crb cow tamb`, or `x` and a number of General MIDI; no octave (`<bd hh>/8 hh`) / Schlagzeug: Name statt Ton |
 | `clef=bass` | in the middle of a piece: a change of clef before the next note (small), at a bar line before the bar line / Schlüsselwechsel |
 | <code>&#124;</code> | bar line check / Taktstrich-Probe |
 | <code>&#124;&#124;</code> <code>&#124;:</code> <code>:&#124;</code> <code>:&#124;:</code> | double bar, start and end of a repeat (without <code>&#124;:</code> from the beginning) / Doppelstrich, Wiederholung |
+| <code>&#124;dashed</code> <code>&#124;dotted</code> <code>&#124;hidden</code> <code>&#124;final</code> | another bar line: dashed, dotted, invisible, or the final one in the middle of a piece / ein anderer Taktstrich: gestrichelt, gepunktet, unsichtbar, oder der Schlussstrich mitten im Stück |
 | `[1` `[2` `]` | first and second ending at the start of a measure, `]` closes it (else `:|` or the next one does) / 1. und 2. Klammer |
 | `[1,2` `[1-3` | an ending for several passes / eine Klammer für mehrere Durchgänge |
 | `x3` | right after <code>:&#124;</code>: played so many times in all (2 to 9) / gleich hinter <code>:&#124;</code>: erklingt im Ganzen so oft |
@@ -169,7 +171,8 @@ staff=2 clef=bass g2/2. | b2/2. | c3/2. | g2/2. |
 | `time=` `key=` `clef=` `tempo=` | header, before the first note; `key=Bb`, `key=F#m`, `key=-2`; `time=` and `key=` also at any bar line (a change of time in the voice written first), `tempo=` anywhere (`tempo=60@2`) / Kopf, Takt und Tonart auch an jedem Taktstrich, das Tempo überall |
 | `tempo=4.=60` | a tempo with its own note value: dotted quarters; `1 2 4 8 16`, also dotted. At the start of a piece a tempo is drawn only if it has one or changes later / ein Tempo mit eigenem Notenwert: punktierte Viertel |
 | `time=common` `time=cut` `time=3+2/8` | drawn as C or alla breve; a sum, which also groups the beams (5/8 and 7/8 have a grouping of their own) / als C oder Alla breve; eine Summe, nach der auch die Balken gehen |
-| `partial=1/4` | at the start of a measure: it only lasts so long (pickup; the last measure is then shorter by it) / Auftakt, der letzte Takt wird um ihn kürzer |
+| `partial=1/4` | at the start of a measure: it only lasts so long (pickup; the last measure is then shorter by it), or longer than the time says (`partial=5/4`) / Auftakt, der letzte Takt wird um ihn kürzer; auch länger als die Taktart |
+| `time=free` | a cadenza: every measure lasts to its bar line, no time signature is drawn / eine Kadenz: jeder Takt reicht bis zu seinem Taktstrich, ohne Taktart im Satz |
 | `above="rit."` `below="dolce"` | text above or below the staff, also `above="rit."@2` / Text über und unter dem System |
 | `above="rit. ---"` `above=end` | with a dashed line to the next text there, a `tempo=` or `above=end` (also `below=`); rit., rall., allarg. and accel., string. above the top staff really change the tempo, towards the one at the end / mit gestrichelter Linie; rit. und accel. über dem obersten System ändern das Tempo wirklich |
 | `fig="6 4"` | figured bass below the staff, from top to bottom: a number with `#` `b` `n` before it (also alone), `6/` struck through, `5+`, `_` continues the figure before with a line; `fig="6"@1` a quarter later / Generalbass, von oben nach unten |
@@ -238,13 +241,15 @@ arpeggios, texts, rehearsal marks, changes of tempo, pickup measures, drums
 figured bass, cue notes (`<cue/>`), noteheads, stems and beams where they differ from
 the rules, brackets (`<part-group>`) and chord diagrams (`<frame>`); `hide=on` and
 `pages=on` are not written; a
-voice that starts later begins with invisible rests; a tuplet across a bar
-line is an error naming the measure. Writing gives MusicXML 4.0
+voice that starts later begins with invisible rests. A measure that is longer
+or shorter than the time says stays so, `<senza-misura/>` is `time=free`, and files
+ordered by measure (`<score-timewise>`) are read too. A MIDI file plays the note
+below a quarter tone. Writing gives MusicXML 4.0
 (a `<part>` per instrument, written as its player reads it, `<staves>`, `<staff>` per note, further voices after `<backup>`).
 MusicXML lesen: ein Teil oder alle (-1) mit zusammen bis zu 16 Systemen zu je vier Stimmen, mit
 Wechseln, Wiederholungen und Sprüngen, Schlüsselwechseln, Vorschlägen,
-Noten im anderen System und Bögen ineinander; eine Triole über den
-Taktstrich ist ein Fehler mit Taktnummer.
+Noten im anderen System und Bögen ineinander; auch nach Takten geordnete
+Dateien (`<score-timewise>`) und Takte, die länger sind als die Taktart.
 
 ## ABC
 
@@ -254,14 +259,13 @@ Read are title, composer, time, default length, tempo, key (with modes and
 signs of its own) and voices with clef and name (`V:`, `%%score`, several in
 one staff with `( )`); notes, chords, rests, ties, slurs, tuplets, grace notes, broken rhythm
 (`>`), chord symbols and texts (`"^..."`), decorations (`.`, `~`, `!trill!`,
-`!p!` …), repeats and endings, parts (`P:`), changes in the middle (`[K:D]`)
-and lyrics (`w:`). Not read: voices within one measure (`&`), free time
-(`M:none`), macros and the texts below a tune. An error names the line of the
+`!p!` …), repeats and endings, parts (`P:`), changes in the middle (`[K:D]`),
+lyrics (`w:`), voices within one measure (`&`), free time (`M:none`) and quarter
+tones (`^/c`). Not read: macros and the texts below a tune. An error names the line of the
 file or the measure.
 Ein Text mit `X:` und danach `K:` ist ABC, die Schrift der meisten
 Volkslied-Sammlungen; `SCORE_NEW`, `SCORE_LOAD` und `SCORE_PARTS` nehmen ihn,
-wie er ist. Nicht gelesen werden Stimmen in einem Takt (`&`), freier Takt
-(`M:none`), Makros und Texte unter dem Lied.
+wie er ist. Nicht gelesen werden Makros und Texte unter dem Lied.
 
 ```
 X:1

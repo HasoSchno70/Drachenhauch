@@ -460,7 +460,7 @@ Wiederholungen, Segno, Coda und D.C./D.S. und bis zu 16 Systemen zu je
 vier Stimmen, auch mit Balken, Bögen und Triolen über zwei Systeme, dazu
 Crescendo-Gabeln, Akkordsymbole, Fingersatz, Triller, Arpeggio,
 Oktavierung und Pedal, Auftakt, Tempowechsel und Texte, Tabulatur,
-Griffbilder, Stichnoten und Generalbass
+Griffbilder, Stichnoten, Generalbass, freie Takte und Vierteltöne
 (`SCORE_NEW`, `SCORE_ADD`, `SCORE_SET_STAFF`, `SCORE_SET_VOICE`), aus
 MusicXML und ABC (`SCORE_LOAD`, auch `.mxl`) oder Ton für Ton (`SCORE_ADD_NOTE`,
 `SCORE_ADD_CHORD`),
