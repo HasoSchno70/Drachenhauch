@@ -394,3 +394,13 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
 * **Ein `boost` gilt allen,** wie die Zähler. Sonst käme zu zweit nur einer weiter.
 * **Was nur auf Zeit wirkt, steht nicht im Spielstand.** Gesichert wird, was die Figur
   ohne kann.
+
+**Stufe 10** (2026-12-04): Gleiten, Stampfen und Tore.
+
+* **Beides sind Werte der Figur,** also auch Power-ups (`boost glide 50`).
+* **Zwei Zustände mehr, als ein gespeicherter Lauf fasst:** Ein Geist zeigt `glide` und
+  `pound` als `fall`. So bleiben alte Läufe gültig.
+* **Stampfen gilt nur, wenn man Runter in der Luft drückt.** Wer es schon hielt, ließ
+  sich gerade durch ein Brett fallen oder duckte sich.
+* **Ein Tor lässt niemanden gleich zurück:** Erst muss die Figur es verlassen oder die
+  Taste loslassen.

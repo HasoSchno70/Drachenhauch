@@ -313,6 +313,8 @@ CLASS HopView
             BOX(x - w \ 2, y - tall, x - w \ 2 + w - 1, y - 1, colors[name])
             BOX(x + HOP_FACING(world, p) * w \ 4 - 1, y - tall + 4, x + HOP_FACING(world, p) * w \ 4, y - tall + 6, RGB(30, 26, 40))
         END IF
+        ' Gliding: something like a kite over the head.
+        IF state = "glide" THEN TRIANGLE(x - w, y - tall - 2, x, y - tall - 8, x + w, y - tall - 2, colors["bridge"])
         IF boxes THEN DrawFrame(x - w \ 2, y - tall, x - w \ 2 + w - 1, y - 1, RGB(255, 255, 0))
     END SUB
 

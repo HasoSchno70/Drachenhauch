@@ -49,6 +49,8 @@ pub struct Bau {
     /// Hier holt die Figur Luft.
     pub luft: bool,
     pub schaltet: Option<(Schalt, usize)>,
+    /// Zu welchem Ding sie fuehrt, und mit welcher Taste (-1 hoch, 1 runter, 0 von selbst).
+    pub leitet: Option<(usize, i32)>,
     // enemy
     pub k: Werte,
     pub geht: bool,
@@ -106,13 +108,13 @@ impl Bau {
 fn schritte(ms: i64) -> u32 { ((ms as f64 / 1000.0 * JE_SEKUNDE).round() as u32).max(1) }
 
 /// Ein Name, der auf ein anderes Ding zeigt; aufgeloest am Ende der Datei.
-enum Zeigt { Schaltet(Schalt), Schiesst(u32), Laesst }
+enum Zeigt { Schaltet(Schalt), Schiesst(u32), Laesst, Leitet(i32) }
 struct Verweis { von: usize, wie: Zeigt, name: String, zeile: usize }
 
 /// Die Koepfe der Dinge und was darunter stehen darf.
 const KOEPFE: [(&str, Sorte, &str); 9] = [
     ("item", Sorte::Gegenstand, "size, gives, heals, safe, boost, back"),
-    ("mark", Sorte::Marke, "size, checkpoint, air, bounce, wind, opens, toggles, holds"),
+    ("mark", Sorte::Marke, "size, checkpoint, air, bounce, wind, opens, toggles, holds, leads"),
     ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge, blink"),
     ("enemy", Sorte::Gegner, "size, walk, edge, hop, chase, fly, move, loop, time, wait, wave, shoot, stomp, damage, drops, back, free"),
     ("shot", Sorte::Schuss, "size, speed, gravity, damage, time, aim, friendly"),
@@ -332,7 +334,7 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
     }
     for v in verweise {
         let i = k.bauten.iter().position(|b| gleich(&b.name, &v.name)).ok_or_else(|| (v.zeile, format!("ein Ding {} gibt es nicht", v.name)))?;
-        let soll = match v.wie { Zeigt::Schaltet(_) => Some(Sorte::Tuer), Zeigt::Schiesst(_) => Some(Sorte::Schuss), Zeigt::Laesst => None };
+        let soll = match v.wie { Zeigt::Schaltet(_) => Some(Sorte::Tuer), Zeigt::Schiesst(_) => Some(Sorte::Schuss), Zeigt::Leitet(_) => Some(Sorte::Marke), Zeigt::Laesst => None };
         if soll.is_some_and(|s| s != k.bauten[i].sorte) {
             let was = KOEPFE.iter().find(|p| Some(p.1) == soll).map_or("", |p| p.0);
             return Err((v.zeile, format!("{} steht hier fuer ein Ding der Art {}", v.name, was)));
@@ -342,6 +344,7 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
             Zeigt::Schaltet(s) => b.schaltet = Some((s, i)),
             Zeigt::Schiesst(n) => b.schiesst = Some((i, n)),
             Zeigt::Laesst => b.laesst = Some(i),
+            Zeigt::Leitet(t) => b.leitet = Some((i, t)),
         }
     }
     for (l, z, n, nr) in offen {
@@ -456,6 +459,16 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
             name()?;
             zeigt = Some(Zeigt::Schaltet(match n { "opens" => Schalt::Auf, "toggles" => Schalt::Um, _ => Schalt::Halten }));
             bis = 2;
+        }
+        (Marke, "leads") => {
+            name()?;
+            zeigt = Some(Zeigt::Leitet(match w.get(2).map(|s| s.as_str()) {
+                None => 0,
+                Some("up") => -1,
+                Some("down") => 1,
+                Some(s) => return Err(format!("leads kennt up und down, nicht '{}'", s)),
+            }));
+            bis = 3;
         }
         (Plattform | Block, "bridge") => b.steg = true,
         (Plattform, "blink") => {

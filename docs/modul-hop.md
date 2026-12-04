@@ -116,7 +116,7 @@ Millisekunden.
 | `tile 16` | Seite einer Kachel, gerade, 4 bis 256 | keine |
 | `hero` | die Figur | siehe unten |
 | `item name` | etwas zum Einsammeln | `size b h`, `gives zähler [menge]`, `heals n`, `safe ms`, `boost wert zahl [ms]`, `back ms` |
-| `mark name` | eine Stelle, die meldet, wenn die Figur sie betritt | `size b h`, `checkpoint`, `air`, `bounce px`, `wind x y`, `opens tür`, `toggles tür`, `holds tür` |
+| `mark name` | eine Stelle, die meldet, wenn die Figur sie betritt | `size b h`, `checkpoint`, `air`, `bounce px`, `wind x y`, `opens tür`, `toggles tür`, `holds tür`, `leads marke [up]` |
 | `platform name` | eine Plattform | `size b h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `blink ms [ms] [ms]` |
 | `enemy name` | ein Gegner | siehe unten |
 | `shot name` | ein Schuss | `size b h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
@@ -162,6 +162,8 @@ Alles hat eine Vorgabe; eine Figur ganz ohne Zeilen läuft und springt sofort.
 | `fall`, `max_fall` | 1.4, 420 | so viel schneller fällt sie als sie steigt, höchstens |
 | `coyote`, `buffer` | 90, 110 | Gnadenfrist nach der Kante und vor der Landung |
 | `air_jumps` | 0 | Sprünge in der Luft |
+| `glide` | 0 | so schnell sinkt sie, solange Springen gehalten ist (0 = gleitet nicht) |
+| `pound` | 0 | so schnell stampft sie, wenn man in der Luft Runter drückt (0 = kann sie nicht) |
 | `wall_slide`, `wall_jump` | 0, 0 | an der Wand rutschen, sich abstoßen |
 | `ledge` | 0 | hält sich an Kanten fest und braucht so viele ms, sich hochzuziehen |
 | `dash`, `dash_time` | 0, 140 | Sprint in eine Richtung, einmal je Bodenkontakt |
@@ -250,6 +252,22 @@ DIM boss AS INTEGER = HOP_THINGS(h, "boss")[0]
 HOP_THING_SET_INPUT(h, boss, SGN(HOP_X(h) - HOP_THING_X(h, boss)), 0, NOT HOP_ON_GROUND(h))
 ```
 
+### Tore
+
+Eine Marke mit `leads` bringt die Figur zu einer anderen. Führt sie zu ihrem eigenen
+Namen, verbindet sie alle Tore dieser Art der Reihe nach, bei zweien also hin und
+zurück. Mit `up` oder `down` dahinter geht es erst weiter, wenn man davorsteht und in
+diese Richtung drückt, wie bei einer Haustür oder einem Rohr.
+
+```text
+mark tunnel
+  size 16 24
+  leads tunnel up
+mark falle
+  leads keller
+mark keller
+```
+
 ### Türen, Schalter, Blöcke, Kisten, Seile
 
 Eine Marke öffnet eine Tür beim Betreten (`opens`), schaltet sie jedes Mal um
@@ -269,7 +287,7 @@ door gitter
 ```
 
 Ein Block bricht, wenn die Figur von unten dagegenspringt (`head`), wenn ein
-Hieb oder ein eigener Schuss ihn trifft (`hit`) oder eine Weile, nachdem sie
+Hieb, ein eigener Schuss oder ein Stampfen ihn trifft (`hit`) oder eine Weile, nachdem sie
 ihn betreten hat (`step`). Eine Marke mit `bounce 100` wirft die Figur 100
 Pixel hoch, eine mit `wind 0 -120` trägt sie nach oben.
 
@@ -353,6 +371,7 @@ Was geschah, holt `HOP_NEXT$` ab, eines nach dem anderen, bis `""` kommt:
 |---|---|
 | `jump`, `land`, `dash`, `grab`, `splash` | gesprungen, gelandet, Sprint, an einer Kante oder einem Seil, ins Wasser |
 | `item` | etwas eingesammelt (`gives` hat schon gezählt) |
+| `pound`, `warp` | beim Stampfen aufgekommen, durch ein Tor gegangen |
 | `enter`, `checkpoint` | eine Marke betreten; beim ersten Mal auch gespeichert |
 | `spring`, `switch`, `door`, `locked` | Feder, Schalter, eine Tür ging auf oder zu, der Schlüssel fehlt |
 | `stomp`, `hit`, `kill` | auf einen Gegner gesprungen, ihn getroffen, er ist besiegt |
@@ -508,7 +527,7 @@ WEND
 | `HOP_Y(hop, player = 0)` | Höhe der Füße zum Zeichnen |
 | `HOP_VX(hop, player = 0)` | Geschwindigkeit nach rechts |
 | `HOP_VY(hop, player = 0)` | Geschwindigkeit nach unten |
-| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `jump`, `fall`, `duck`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` oder `dead` |
+| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `jump`, `fall`, `glide`, `pound`, `duck`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` oder `dead` |
 | `HOP_FACING(hop, player = 0)` | 1 = schaut nach rechts, -1 = nach links |
 | `HOP_ON_GROUND(hop, player = 0)` | steht sie? |
 | `HOP_PUSH(hop, vx, vy, player = 0)` | stößt sie; die Steuerung setzt kurz aus |

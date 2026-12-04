@@ -81,6 +81,8 @@ SUB klangLaden()
     TRY
         klangNeu("jump", "triangle", 260, 140, 0.35, 7)
         klangNeu("grab", "triangle", 200, 70, 0.3, 5)
+        klangNeu("pound", "square", 70, 160, 0.3, -6)
+        klangNeu("warp", "sine", 130, 420, 0.4, 9)
         klangNeu("land", "sine", 110, 80, 0.4, -4)
         klangNeu("splash", "sine", 190, 220, 0.4, -9)
         klangNeu("item", "triangle", 880, 180, 0.3, 5)
@@ -154,6 +156,7 @@ SUB vonVorn()
     DIM p AS INTEGER
     FOR p = 0 TO HOP_PLAYERS(h) - 1
         HOP_SET(h, "air_jumps", 0, p)
+        HOP_SET(h, "glide", 0, p)
         HOP_SET(h, "breath", 5000, p)
     NEXT
 END SUB
@@ -195,6 +198,11 @@ SUB ereignisse()
             spruehen(x, y, 4, RGB(120, 140, 130), 40)
         CASE "land"
             spruehen(x, y, 6, RGB(120, 140, 130), 60)
+        CASE "pound"
+            spruehen(x, y, 16, RGB(150, 150, 140), 120)
+            CAMERA_SHAKE(2, 120)
+        CASE "warp"
+            spruehen(x, y - 10, 14, RGB(150, 140, 220), 90)
         CASE "splash"
             spruehen(x, y - 10, 14, RGB(120, 190, 230), 130)
         CASE "item"
@@ -553,6 +561,14 @@ SUB dinge()
             DIM f AS INTEGER = y - 6 + INT(SIN(uhr * 2) * 3)
             CIRCLE_GRADIENT(x, f, 16, RGBA(160, 230, 255, 120), RGBA(160, 230, 255, 1))
             LINEW(x - 4, f + 5, x + 4, f - 5, 3, RGB(220, 246, 255))
+        CASE "hoehle"
+            ELLIPSE(x - 10, y - 26, x + 10, y - 2, RGB(96, 92, 116))
+            BOX(x - 10, y - 14, x + 10, y - 1, RGB(96, 92, 116))
+            ELLIPSE(x - 7, y - 23, x + 7, y - 5, RGB(16, 14, 28))
+            BOX(x - 7, y - 14, x + 7, y - 1, RGB(16, 14, 28))
+        CASE "pusteblume"
+            CIRCLE_GRADIENT(x, y - 11, 13, RGBA(220, 236, 255, 110), RGBA(220, 236, 255, 1))
+            pusteblume(x, y - 1, 10)
         CASE "muschel"
             CIRCLE_GRADIENT(x, y - 5, 14, RGBA(255, 190, 220, 110), RGBA(255, 190, 220, 1))
             ELLIPSE(x - 6, y - 9, x + 6, y - 1, RGB(246, 190, 206))
@@ -621,6 +637,16 @@ SUB geisterbild()
     CIRCLE_GRADIENT(x + b * 9, y - 8, 16, RGBA(176, 206, 255, 70), RGBA(176, 206, 255, 1))
 END SUB
 
+' Ihr Stiel faengt unten bei `y` an.
+SUB pusteblume(x AS INTEGER, y AS INTEGER, lang AS INTEGER)
+    DIM i AS INTEGER
+    LINE(x, y, x, y - lang, RGB(130, 170, 120))
+    FOR i = 0 TO 7
+        DIM w AS FLOAT = i * PI / 4 + SIN(uhr * 2) * 0.1
+        LINE(x, y - lang, x + INT(COS(w) * 5), y - lang + INT(SIN(w) * 5), RGB(226, 236, 250))
+    NEXT
+END SUB
+
 SUB figur(p AS INTEGER)
     DIM x AS INTEGER = INT(HOP_X(h, p))
     DIM y AS INTEGER = INT(HOP_Y(h, p))
@@ -664,6 +690,10 @@ SUB figur(p AS INTEGER)
     IF HOP_CARRIED(h, p) >= 0 THEN
         LINE(x - 4, y - 11, x - 6, y - 20, mantel)
         LINE(x + 4, y - 11, x + 6, y - 20, mantel)
+    END IF
+    IF z = "glide" THEN
+        LINE(x, y - 11, x + b * 4, y - 20, mantel)
+        pusteblume(x + b * 4, y - 19, 14)
     END IF
     IF z = "swing" THEN LINE(x - b, y - 11, x, y - 22, mantel)
     IF z = "push" THEN LINE(x, y - 11, x + b * 5, y - 11, mantel)

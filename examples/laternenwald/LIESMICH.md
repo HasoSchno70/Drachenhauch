@@ -19,11 +19,14 @@ dhrt run main.dh
 * **Pfeile oder A/D:** laufen; hoch und runter auf der Leiter und im Wasser.
 * **Leertaste oder W:** springen. Wer gedrückt hält, springt höher.
 * **Runter + Leertaste:** durch ein Brett nach unten.
+* **Runter im Sprung:** stampfen. Das zerschlägt Kisten am Boden.
+* **Hoch vor einer Höhle:** hindurch zum anderen Ende.
 * **An einer Kante:** Springen oder Hoch zieht hinauf, Runter lässt los.
 * **Eine Ranke** greift man im Sprung. Links und rechts holen Schwung, hoch und
   runter klettern, Springen lässt los.
 * **Eine Feder** schenkt einen zweiten Sprung, eine **Muschel** mehr Atem, ein
-  **Herz** ein Leben, eine **Beere** macht für kurze Zeit schnell.
+  **Herz** ein Leben, eine **Beere** macht für kurze Zeit schnell. Mit einer
+  **Pusteblume** schwebt, wer Springen gedrückt hält.
 * **Im Wasser** wird die Luft knapp. Aufsteigende Blasen geben neue.
 * **Nebelstege** tragen nur, solange sie leuchten.
 * **Steine** schiebt, wer dagegenläuft. Runter + X hebt einen auf oder stellt ihn

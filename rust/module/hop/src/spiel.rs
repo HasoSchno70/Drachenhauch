@@ -347,8 +347,13 @@ impl Spiel {
             let unten = self.f[p].y > self.w.hoehe * self.w.t;
             if unten { self.f[p].sterben(&mut m); } else if self.stachelt(p) { self.f[p].verletzen(1, 0, &mut m); }
             self.f[p].atmen(&self.w, &mut m);
+            let wucht = m.contains(&"pound");
             self.melden_figur(p, m);
             if !self.f[p].tot() { self.kopfstoss(p); }
+            if wucht {
+                let f = &self.f[p];
+                self.hauen((f.x, f.fuss(), f.w, 1));
+            }
         }
         self.leben();
         for p in 0..self.f.len() {
@@ -520,6 +525,12 @@ impl Spiel {
                     let bau = &self.k.bauten[d.bau];
                     if trifft && bau.luft { self.f[p].atem = 0.0; }
                     if trifft { wind = (wind.0 + bau.wind.0, wind.1 + bau.wind.1); }
+                    if let Some((ziel, taste)) = bau.leitet {
+                        let f = &self.f[p];
+                        let will = if taste == 0 { neu } else { trifft && f.boden && f.tor_frei && f.ein.y * taste as f64 > 0.5 };
+                        if will && self.durchs_tor(p, i, ziel) { return; }
+                    }
+                    let bau = &self.k.bauten[self.w.dinge[i].bau];
                     if bau.feder > 0.0 {
                         if trifft && self.f[p].vy >= 0.0 {
                             self.f[p].federn(bau.feder);
@@ -545,6 +556,21 @@ impl Spiel {
         if !ziel || self.am_ziel & bit != 0 { return; }
         self.melden(Ereignis { art: "goal", ding: -1, wer, x: x as f64 + b as f64 / 2.0, y: (y + h) as f64 });
         self.am_ziel |= bit;
+    }
+
+    /// Von Tor `i` zum naechsten Ding `ziel` im Level. `false`, wenn es dort nicht
+    /// hinausgeht.
+    fn durchs_tor(&mut self, p: usize, i: usize, ziel: usize) -> bool {
+        let n = self.w.dinge.len();
+        let da = |j: &usize| { let d = &self.w.dinge[*j]; d.da && d.bau == ziel };
+        let Some(j) = (i + 1..n).chain(0..i).find(da) else { return false };
+        let d = &self.w.dinge[j];
+        if !self.versetzen(p, d.x + d.w / 2, d.y + d.h) { return false; }
+        self.f[p].tor_frei = false;
+        // Wer ankommt, geht nicht gleich weiter.
+        if self.k.bauten[ziel].leitet.is_some() { self.w.dinge[j].drin |= 1 << p; }
+        self.melden_von("warp", i, p as i64);
+        true
     }
 
     fn aufnehmen(&mut self, p: usize, i: usize) {

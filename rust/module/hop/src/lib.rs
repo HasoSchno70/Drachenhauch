@@ -29,6 +29,8 @@ mod leben;
 #[cfg(test)]
 mod kraftproben;
 #[cfg(test)]
+mod luftproben;
+#[cfg(test)]
 mod proben;
 mod seil;
 mod spiel;
@@ -768,8 +770,8 @@ doku!(
         ("HOP_Y", "Hoehe der Fuesse zum Zeichnen", "height of the feet for drawing"),
         ("HOP_VX", "Geschwindigkeit nach rechts in Pixeln je Sekunde", "speed to the right in pixels per second"),
         ("HOP_VY", "Geschwindigkeit nach unten in Pixeln je Sekunde", "speed downwards in pixels per second"),
-        ("HOP_STATE$", "was die Figur tut: idle, run, brake, jump, fall, duck, slide, hang, push, swing, climb, swim, dash, hurt, dead",
-                       "what the hero does: idle, run, brake, jump, fall, duck, slide, hang, push, swing, climb, swim, dash, hurt, dead"),
+        ("HOP_STATE$", "was die Figur tut: idle, run, brake, jump, fall, glide, pound, duck, slide, hang, push, swing, climb, swim, dash, hurt, dead",
+                       "what the hero does: idle, run, brake, jump, fall, glide, pound, duck, slide, hang, push, swing, climb, swim, dash, hurt, dead"),
         ("HOP_FACING", "Blickrichtung, 1 = rechts, -1 = links", "facing, 1 = right, -1 = left"),
         ("HOP_ON_GROUND", "steht die Figur?", "does the hero stand on something?"),
         ("HOP_PUSH", "stoesst die Figur; die Steuerung setzt kurz aus", "pushes the hero; the controls pause for a moment"),
@@ -876,6 +878,7 @@ doku!(
         ("ein Text in \"...\" endet nicht", "a text in \"...\" does not end"),
         ("{}: es fehlt eine Zahl", "{}: a number is missing"),
         ("{}: hier steht '{}' statt einer Zahl", "{}: here stands '{}' instead of a number"),
+        ("leads kennt up und down, nicht '{}'", "leads knows up and down, not '{}'"),
         ("{} braucht eine ganze Zahl von {} bis {}, nicht {}", "{} needs a whole number from {} to {}, not {}"),
         ("am Ende steht noch '{}'", "at the end there is still '{}'"),
         ("ein Wert ist eine Zahl, \"Text\", true oder false, nicht '{}'", "a value is a number, \"text\", true or false, not '{}'"),

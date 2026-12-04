@@ -116,7 +116,7 @@ are pixels, speeds pixels per second, times milliseconds.
 | `tile 16` | side of a tile, even, 4 to 256 | none |
 | `hero` | the hero | see below |
 | `item name` | something to collect | `size w h`, `gives count [amount]`, `heals n`, `safe ms`, `boost value number [ms]`, `back ms` |
-| `mark name` | a spot that reports when the hero enters it | `size w h`, `checkpoint`, `air`, `bounce px`, `wind x y`, `opens door`, `toggles door`, `holds door` |
+| `mark name` | a spot that reports when the hero enters it | `size w h`, `checkpoint`, `air`, `bounce px`, `wind x y`, `opens door`, `toggles door`, `holds door`, `leads mark [up]` |
 | `platform name` | a platform | `size w h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `blink ms [ms] [ms]` |
 | `enemy name` | an enemy | see below |
 | `shot name` | a shot | `size w h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
@@ -162,6 +162,8 @@ Everything has a default; a hero without any lines runs and jumps at once.
 | `fall`, `max_fall` | 1.4, 420 | how much faster the hero falls than rises, at most |
 | `coyote`, `buffer` | 90, 110 | grace period after the edge and before landing |
 | `air_jumps` | 0 | jumps in the air |
+| `glide` | 0 | sinks this fast while jump is held (0 = cannot glide) |
+| `pound` | 0 | pounds down this fast when down is pressed in the air (0 = cannot) |
 | `wall_slide`, `wall_jump` | 0, 0 | sliding down walls, pushing off |
 | `ledge` | 0 | holds on to ledges and takes this many ms to pull up |
 | `dash`, `dash_time` | 0, 140 | a dash in one direction, once per touch of the ground |
@@ -249,6 +251,22 @@ DIM boss AS INTEGER = HOP_THINGS(h, "boss")[0]
 HOP_THING_SET_INPUT(h, boss, SGN(HOP_X(h) - HOP_THING_X(h, boss)), 0, NOT HOP_ON_GROUND(h))
 ```
 
+### Gates
+
+A mark with `leads` takes the hero to another one. If it leads to its own name, it joins
+all gates of that kind in turn, so with two of them there and back. With `up` or `down`
+after it, the hero only goes through when standing there and pressing that direction, as
+with a front door or a pipe.
+
+```text
+mark tunnel
+  size 16 24
+  leads tunnel up
+mark falle
+  leads keller
+mark keller
+```
+
 ### Doors, switches, blocks, crates, ropes
 
 A mark opens a door when it is entered (`opens`), switches it every time
@@ -267,8 +285,8 @@ mark hebel
 door gitter
 ```
 
-A block breaks when the hero jumps against it from below (`head`), when a blow
-or a shot of its own hits it (`hit`), or some time after the hero stepped on
+A block breaks when the hero jumps against it from below (`head`), when a blow,
+a shot of its own or a pound hits it (`hit`), or some time after the hero stepped on
 it (`step`). A mark with `bounce 100` throws the hero 100 pixels up, one with
 `wind 0 -120` carries it upwards.
 
@@ -351,6 +369,7 @@ press itself.
 |---|---|
 | `jump`, `land`, `dash`, `grab`, `splash` | jumped, landed, dashed, at a ledge or a rope, into the water |
 | `item` | something was collected (`gives` has already counted) |
+| `pound`, `warp` | came down pounding, went through a gate |
 | `enter`, `checkpoint` | a mark was entered; the first time it is also saved |
 | `spring`, `switch`, `door`, `locked` | spring, switch, a door opened or closed, the key is missing |
 | `stomp`, `hit`, `kill` | jumped on an enemy, hit it, it is defeated |
@@ -506,7 +525,7 @@ WEND
 | `HOP_Y(hop, player = 0)` | height of the feet for drawing |
 | `HOP_VX(hop, player = 0)` | speed to the right |
 | `HOP_VY(hop, player = 0)` | speed downwards |
-| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `jump`, `fall`, `duck`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` or `dead` |
+| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `jump`, `fall`, `glide`, `pound`, `duck`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` or `dead` |
 | `HOP_FACING(hop, player = 0)` | 1 = looks to the right, -1 = to the left |
 | `HOP_ON_GROUND(hop, player = 0)` | does the hero stand on something? |
 | `HOP_PUSH(hop, vx, vy, player = 0)` | pushes the hero; the controls pause for a moment |
