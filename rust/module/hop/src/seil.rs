@@ -63,7 +63,7 @@ impl Spiel {
         let f = &self.f[p];
         if !f.kann_seil() { return; }
         let hand = (f.mitte() as f64, f.y as f64);
-        let nah = f.w as f64 / 2.0 + 1.0;
+        let (nah, tief) = (f.w as f64 / 2.0 + 1.0, f.h as f64 / 2.0);
         for i in 0..self.w.dinge.len() {
             let d = &self.w.dinge[i];
             if d.sorte != Sorte::Seil || !d.da || self.f.iter().any(|f| f.seil.is_some_and(|s| s.0 == i)) { continue; }
@@ -71,7 +71,8 @@ impl Spiel {
             let weg = ((hand.0 - a.0) * e.0 + (hand.1 - a.1) * e.1) / l;
             let halt = weg.clamp(OBEN.min(l), l);
             let ab = (a.0 + e.0 / l * halt - hand.0, a.1 + e.1 / l * halt - hand.1);
-            if lang(ab) > nah { continue; }
+            // Springt sie knapp ueber den Haken, greift sie noch hinunter.
+            if ab.0.abs() > nah || ab.1 < -nah || ab.1 > tief { continue; }
             // Ihr Schwung geht auf das Seil ueber.
             let mal = (l / halt).min(1.5);
             let v = (self.f[p].vx * mal, self.f[p].vy * mal);

@@ -8,8 +8,7 @@ use crate::spiel::Spiel;
 /// Ein Seil von 64 Pixeln ueber einer Grube; die Figur steht links am Rand.
 const GRUBE: &str = "......r........\n...............\n...............\n...............\n.@.............\n####.......####\n####.......####\n####^^^^^^^####";
 
-fn grube() -> Spiel { spiel("rope r
-  length 64", GRUBE) }
+fn grube() -> Spiel { spiel("rope r\n  length 64", GRUBE) }
 
 /// Anlauf, Sprung und Griff: danach haengt sie am Seil.
 fn am_seil(s: &mut Spiel) {
@@ -66,14 +65,13 @@ fn schwingt_allein_aus_und_nie_von_selbst_hoeher() {
     // Losgelassen pendelt es aus.
     lauf(&mut s, 1, ein(0.0, 1.0, true));
     assert_eq!(s.f[0].seil, None);
-    lauf(&mut s, 1200, ein(0.0, 0.0, false));
+    lauf(&mut s, 1200, ein(0.0, 1.0, false));
     assert_eq!((s.w.dinge[0].r, s.w.dinge[0].v), ((0.0, 0.0), (0.0, 0.0)));
 }
 
 #[test]
 fn schwung_holen_hat_eine_grenze() {
-    let mut s = spiel("rope r
-  length 64", "...............\n...............\n.......r.......\n...............\n...............\n.......@.......\n...............\n...............\n...............\n###############");
+    let mut s = spiel("rope r\n  length 64", "...............\n...............\n.......r.......\n...............\n...............\n.......@.......\n...............\n...............\n...............\n###############");
     lauf(&mut s, 1, ein(0.0, 0.0, false));
     assert!(s.f[0].seil.is_some());
     let mut weit: f64 = 0.0;
@@ -108,8 +106,7 @@ fn klettern_und_loslassen() {
 #[test]
 fn eine_wand_haelt_auf_und_der_boden_auch() {
     // Rechts eine Wand: sie schwingt dagegen, steckt nie darin und haengt weiter.
-    let mut s = spiel("rope r
-  length 64", "....r#.....\n.....#.....\n.....#.....\n....@#.....\n.....#.....\n.....#.....\n.....#.....\n###########");
+    let mut s = spiel("rope r\n  length 64", "....r#.....\n.....#.....\n.....#.....\n....@#.....\n.....#.....\n.....#.....\n.....#.....\n###########");
     lauf(&mut s, 5, ein(0.0, 0.0, false));
     assert!(s.f[0].seil.is_some());
     let mut an = 0;
@@ -125,8 +122,7 @@ fn eine_wand_haelt_auf_und_der_boden_auch() {
     }
     assert_eq!(an, 80);
     // Reicht das Seil bis zum Boden, steigt sie unten ab.
-    let mut s = spiel("rope r
-  length 64", "....r......\n...........\n....@......\n...........\n...........\n###########");
+    let mut s = spiel("rope r\n  length 64", "....r......\n...........\n....@......\n...........\n...........\n###########");
     lauf(&mut s, 5, ein(0.0, 0.0, false));
     assert!(s.f[0].seil.is_some());
     lauf(&mut s, 300, ein(0.0, 1.0, false));
@@ -134,11 +130,24 @@ fn eine_wand_haelt_auf_und_der_boden_auch() {
 }
 
 #[test]
+fn knapp_ueber_dem_haken_greift_sie_hinunter() {
+    for (hoch, ja) in [(0, true), (9, true), (16, false), (-44, true), (-58, false)] {
+        let mut s = spiel("rope r\n  length 48", ".........\n.........\n....r....\n.........\n.........\n.........\n@........\n#########");
+        // Hoechstens 10 unter dem Haken haelt sie sich fest.
+        let h = s.f[0].h;
+        s.f[0].versetzen(72, 32 + crate::seil::OBEN as i32 - hoch + h);
+        (s.f[0].vx, s.f[0].vy) = (0.0, 0.0);
+        lauf(&mut s, 1, ein(0.0, 0.0, false));
+        assert_eq!(s.f[0].seil.is_some(), ja, "{hoch}");
+    }
+}
+
+#[test]
 fn eins_fuer_jeden_und_wer_stirbt_laesst_los() {
     let mut s = grube();
     s.spieler(2).unwrap();
     am_seil(&mut s);
-    let (x, y) = (s.f[0].x + 5, s.f[0].fuss());
+    let (x, y) = (104, s.f[0].fuss());
     s.f[1].versetzen(x, y);
     lauf(&mut s, 1, ein(0.0, 0.0, false));
     assert!(s.f[0].seil.is_some() && s.f[1].seil.is_none());
