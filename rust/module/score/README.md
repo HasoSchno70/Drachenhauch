@@ -63,6 +63,7 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_SET_INFO(score, field, text)`, `SCORE_GET_INFO$(score, field)` | `title`, `subtitle`, `composer` or `lyricist`, drawn above the piece, `copyright`, below it, or `text`, further verses below the notes (lines split by `CHR$(10)`, an empty one between two verses) / Titel, Untertitel, Komponist, Dichter über dem Satz, die Rechte darunter, weitere Strophen unter den Noten |
 | `SCORE_TEXT$(score)` | the piece as note text / das Stück als Notentext |
 | `SCORE_COUNT(score)` | notes, chords and rests / Noten, Akkorde und Pausen |
+| `SCORE_NOTES(score) AS ARRAY OF FLOAT` | all of them at once, four numbers each: beat as written, duration in quarter beats, staff, voice; much faster than asking one by one / alle auf einmal, je vier Zahlen: Schlag, Dauer in Vierteln, System, Stimme |
 | `SCORE_MEASURES(score)` | measures / Takte |
 | `SCORE_MEASURE_AT(score, beat)`, `SCORE_MEASURE_START(score, measure)` | the measure (from 0) of a written beat, and where one starts / der Takt eines geschriebenen Schlags, und wo einer beginnt |
 | `SCORE_MEASURE_INSERT(score, measure, count = 1)` | empty measures before this one (`SCORE_MEASURES`: after the last) / leere Takte vor diesem |
@@ -73,8 +74,8 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_COPY$(score, beat, beats, staff = 1, staves = 1) AS STRING`, `SCORE_PASTE(score, beat, text, staff = 1) AS FLOAT` | what stands in a staff from a written beat on, as note text, and note text in place of what stands there (returns its length); all voices; a note that reaches in or out is cut; with `staves = 2` both hands of a piano, the second after `staff=2` in the text, and pasting puts it one staff below the first / ein Ausschnitt eines Systems als Notentext, und Notentext an die Stelle dessen, was dort steht; mit `staves = 2` beide Hände |
 | `SCORE_UNDO_PUSH(score)`, `SCORE_UNDO(score) AS BOOLEAN`, `SCORE_REDO(score) AS BOOLEAN` | remember the state before a change of the user (the last 200), go back to it, and forward again; `FALSE`: nothing left / den Stand vor einer Änderung merken, zurück und wieder vor |
 | `SCORE_CLICKS(score) AS ARRAY OF FLOAT` | the clicks of a metronome as played, two numbers each: beat, 1 at the start of a measure (6/8 counts two) / die Schläge des Metronoms: wann, und ob ein Takt beginnt |
-| `SCORE_MATCH(score, notes, tolerance = 0.25) AS ARRAY OF INTEGER` | for each played note (5 numbers, see below) the index of the note of the piece it hits, -1: none, see [practising](#practising--üben) / welche Note jeder gespielte Ton trifft |
-| `SCORE_MATCH_OFFSETS(score, notes, tolerance = 0.25) AS ARRAY OF FLOAT` | for each played note two numbers in quarter beats: how much later it began and how much longer it sounded than the note it hits (negative: earlier, shorter) / um wie viele Viertel jeder gespielte Ton zu spät begann und zu lang klang |
+| `SCORE_MATCH(score, notes, tolerance = 0.25, staff = 0, staves = 1) AS ARRAY OF INTEGER` | for each played note (5 numbers, see below) the index of the note of the piece it hits, -1: none, see [practising](#practising--üben) / welche Note jeder gespielte Ton trifft |
+| `SCORE_MATCH_OFFSETS(score, notes, tolerance = 0.25, staff = 0, staves = 1) AS ARRAY OF FLOAT` | for each played note two numbers in quarter beats: how much later it began and how much longer it sounded than the note it hits (negative: earlier, shorter) / um wie viele Viertel jeder gespielte Ton zu spät begann und zu lang klang |
 | `SCORE_CHORD_PITCHES(chord) AS ARRAY OF INTEGER` | the MIDI pitches of a chord symbol like `Am7` or `G/B`, the bass first (empty: `N.C.`) / die Töne eines Akkordsymbols |
 | `SCORE_CHORD_NAME$(score, pitches)` | the name of the chord of these MIDI pitches, spelled after the key, empty: none it knows / wie der Akkord aus diesen Tönen heißt |
 | `SCORE_FIND_CHORDS(score, staff = 1) AS INTEGER` | finds chord symbols for the notes of all instruments but the drums and puts them above a staff, in place of the old ones; returns how many. A suggestion: a melody can often be harmonized in several ways / sucht Akkordsymbole zu den Noten und setzt sie über ein System, an die Stelle der alten: ein Vorschlag |
@@ -401,12 +402,14 @@ danach. Leere Takte bleiben ganze Pausen, und der letzte wird aufgefüllt.
 `SCORE_CLICKS` gives the metronome, `SCORE_MATCH` tells which note of the piece
 each played one hits: same pitch, at most `tolerance` quarter beats early or
 late, each note hit once (the nearest one counts). What `SCORE_MATCH` does not
-name was left out, and -1 is a wrong note. `SCORE_MATCH_OFFSETS` tells how early or
+name was left out, and -1 is a wrong note. With `staff` (and `staves`) only the notes
+of these staves count: a singer does not take away the pianist's note. `SCORE_MATCH_OFFSETS` tells how early or
 late and how long each one was. Times are played beats;
 `SCORE_BEAT_AT` turns the seconds of a keyboard into them.
 `SCORE_CLICKS` liefert das Metronom, `SCORE_MATCH` sagt, welche Note des Stücks
 jeder gespielte Ton trifft: gleiche Höhe, höchstens `tolerance` Viertel zu früh
-oder zu spät. -1 ist ein falscher Ton, und eine Note, die nicht vorkommt, fehlte.
+oder zu spät. -1 ist ein falscher Ton, und eine Note, die nicht vorkommt, fehlte. Mit `staff`
+(und `staves`) zählen nur die Noten dieser Systeme.
 `SCORE_MATCH_OFFSETS` sagt, wie viel zu früh oder zu spät und wie lang jeder war.
 
 ```basic

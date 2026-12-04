@@ -665,3 +665,17 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
       Notentext. Ein Fehler darin lässt Fenster und Stück, wie sie waren.
     - Zwei Instrumente dürfen gleich heißen. Ihre Einzelstimmen überschrieben
       sich gegenseitig, unter Windows auch bei anderer Groß- und Kleinschreibung.
+19. **gebaut**: Der Noteneditor bleibt bei langen Stücken flüssig, hilft beim
+    Üben (langsamer, in einer Schleife, auf der MIDI-Tastatur mitspielen oder
+    Schritt für Schritt) und im Alltag (Kontextmenü, zuletzt geöffnet,
+    Wiederherstellen nach einem Absturz). Im Modul: `SCORE_NOTES`, und
+    `SCORE_MATCH` nimmt auf Wunsch nur einige Systeme. Funde:
+    - Gesetzt sind 600 Takte in 13 ms. Langsam war das Zeichnen: Es ging in jedem
+      Bild über das ganze Stück und suchte jede Note in der Auswahl. Mit 400
+      Takten, alles ausgewählt, brauchte ein Bild 197 ms, jetzt 3.
+    - Wer alle Noten einzeln nach ihrem Beginn fragt, lässt jede Frage die Stimme
+      von vorn durchzählen.
+    - Spielen Sänger und Klavier denselben Ton, traf der Pianist die Note des
+      Sängers, und seine eigene galt als ausgelassen.
+    - An der Naht einer Schleife ist ein etwas zu früher Ton der erste der
+      nächsten Runde, kein falscher am Ende.

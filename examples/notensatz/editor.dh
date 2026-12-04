@@ -7,7 +7,8 @@
 '  ist ein SCORE_-Befehl. Zeichnen, Abspielen und PDF stehen in blatt.dh, die
 '  Instrumente (F6) in besetzung.dh, die MIDI-Tastatur in einspielen.dh, die
 '  Seite, Drucken und Einzelstimmen in ausgeben.dh, das Menue Zeichen in
-'  zeichen.dh.
+'  zeichen.dh, das Ueben in ueben.dh, zuletzt Geoeffnetes und das Wiederherstellen
+'  nach einem Absturz in merken.dh.
 '
 '  Das Modul holt `dhrt paket hole` (siehe main.dh).
 '
@@ -25,7 +26,10 @@
 '  spielt sie zum Metronom ein, ab dem Takt der Marke.
 '
 '  F7 zeigt das Stueck auf seinen Seiten. Strg+E oeffnet die Auswahl als
-'  Notentext: damit geht auch, was kein Menuepunkt kennt.
+'  Notentext: damit geht auch, was kein Menuepunkt kennt. F1 zeigt die Tasten.
+'
+'  Ueben (Menue Wiedergabe): langsamer spielen, die Auswahl wiederholen (Strg+W),
+'  auf der MIDI-Tastatur mitspielen (Strg+M) oder Schritt fuer Schritt, ohne Takt.
 '
 '  Aufruf:  dhrt run examples/notensatz/editor.dh [-- stueck.musicxml]
 ' ============================================================
