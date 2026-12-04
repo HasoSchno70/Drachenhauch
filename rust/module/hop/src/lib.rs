@@ -23,8 +23,11 @@ mod kamera;
 mod atem;
 #[cfg(test)]
 mod kampf;
+mod kraft;
 mod last;
 mod leben;
+#[cfg(test)]
+mod kraftproben;
 #[cfg(test)]
 mod proben;
 mod seil;
@@ -313,6 +316,17 @@ fn set(r: &mut Ruf) -> Result<(), Fehler> {
         Some(Ok(())) => {}
     }
     s.f[p].leben = s.f[p].leben.min(s.f[p].k.health as i64);
+    s.grundwert_setzen(p, &name, x);
+    Ok(())
+}
+
+fn boost_left(r: &mut Ruf) -> Result<(), Fehler> {
+    let s = spiel(r)?;
+    let name = r.text(1)?.to_lowercase();
+    if s.k.werte.lesen(&name).is_none() {
+        return Err(r.fehler(&format!("die Figur hat keinen Wert {} -- es gibt {}", name, figur::Werte::NAMEN.join(", "))));
+    }
+    r.gib_zahl(s.kraft_noch(&name) as f64 * 1000.0 / JE_SEKUNDE);
     Ok(())
 }
 
@@ -680,6 +694,7 @@ modul!("hop",
         befehl!("HOP_SET_POS", "HOP_SET_POS(hop: HOP, x: FLOAT, y: FLOAT, player: INTEGER = 0)", set_pos),
         befehl!("HOP_SET", "HOP_SET(hop: HOP, name: STRING, value: FLOAT, player: INTEGER = 0)", set),
         befehl!("HOP_GET", "HOP_GET(hop: HOP, name: STRING, player: INTEGER = 0) AS FLOAT", get),
+        befehl!("HOP_BOOST_LEFT", "HOP_BOOST_LEFT(hop: HOP, name: STRING) AS FLOAT", boost_left),
         befehl!("HOP_HURT", "HOP_HURT(hop: HOP, amount: INTEGER = 1, player: INTEGER = 0) AS BOOLEAN", hurt),
         befehl!("HOP_HEALTH", "HOP_HEALTH(hop: HOP, player: INTEGER = 0) AS INTEGER", health),
         befehl!("HOP_RESPAWN", "HOP_RESPAWN(hop: HOP, player: INTEGER = -1)", respawn),
@@ -761,6 +776,7 @@ doku!(
         ("HOP_SET_POS", "versetzt die Figur (Mitte der Fuesse)", "moves the hero there (middle of the feet)"),
         ("HOP_SET", "aendert einen Wert der Figur, mit den Namen aus hero (speed, jump_height, air_jumps ...)", "changes a value of the hero, by the names of hero (speed, jump_height, air_jumps ...)"),
         ("HOP_GET", "ein Wert der Figur, dazu width und height, wie gross sie gerade ist", "a value of the hero, also width and height, how big it is right now"),
+        ("HOP_BOOST_LEFT", "wie viele Millisekunden ein boost auf diesen Wert noch wirkt, 0 = keiner", "for how many milliseconds a boost of this value lasts, 0 = none"),
         ("HOP_HURT", "verletzt die Figur; FALSE, solange sie nach einem Treffer sicher ist", "hurts the hero; FALSE while it is safe after a hit"),
         ("HOP_HEALTH", "Leben der Figur, 0 = tot", "the hero's health, 0 = dead"),
         ("HOP_RESPAWN", "stellt alle mit vollem Leben an den Start oder den letzten Speicherpunkt, lebende Gegner auf ihren Platz; mit player kommt nur dieser wieder, neben einem, der noch lebt",

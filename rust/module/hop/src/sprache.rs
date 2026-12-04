@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 use crate::figur::Werte;
 use crate::kamera::Raum;
+use crate::kraft::Kraft;
 use crate::welt::{Art, Fahrt, Kachel, Sorte, Takt, ARTEN, JE_SEKUNDE};
 
 /// Hoechstens so viele Kacheln hat ein Level.
@@ -32,6 +33,10 @@ pub struct Bau {
     pub sorte: Sorte,
     pub gross: (i32, i32),
     pub gibt: Option<(String, i64)>,
+    // item: heilt, schuetzt (Sekunden) und staerkt
+    pub heilt: i64,
+    pub schutz: f64,
+    pub kraefte: Vec<Kraft>,
     pub speicher: bool,
     pub steg: bool,
     pub fahrt: Option<Fahrt>,
@@ -75,6 +80,7 @@ pub struct Bau {
     pub bricht: u32,
     /// enemy, block
     pub laesst: Option<usize>,
+    /// item, enemy, block
     pub zurueck: u32,
 }
 
@@ -105,7 +111,7 @@ struct Verweis { von: usize, wie: Zeigt, name: String, zeile: usize }
 
 /// Die Koepfe der Dinge und was darunter stehen darf.
 const KOEPFE: [(&str, Sorte, &str); 9] = [
-    ("item", Sorte::Gegenstand, "size, gives"),
+    ("item", Sorte::Gegenstand, "size, gives, heals, safe, boost, back"),
     ("mark", Sorte::Marke, "size, checkpoint, air, bounce, wind, opens, toggles, holds"),
     ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge, blink"),
     ("enemy", Sorte::Gegner, "size, walk, edge, hop, chase, fly, move, loop, time, wait, wave, shoot, stomp, damage, drops, back, free"),
@@ -427,6 +433,20 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
             if n == "key" { b.schluessel = g } else { b.gibt = g }
             bis = 3;
         }
+        (Gegenstand, "heals") => { b.heilt = ganz(w, 1, n, 1, 1_000_000)?; bis = 2; }
+        (Gegenstand, "safe") => { b.schutz = ganz(w, 1, n, 10, 1_000_000)? as f64 / 1000.0; bis = 2; }
+        (Gegenstand, "boost") => {
+            let name = name()?.to_lowercase();
+            let wert = zahl(w, 2, n)?;
+            let dazu = w[2].starts_with(['+', '-']);
+            match Werte::default().setzen(&name, wert) {
+                None => return Err(format!("die Figur hat keinen Wert {} -- es gibt {}", name, Werte::NAMEN.join(", "))),
+                Some(Err((a, z))) if !dazu => return Err(format!("{} muss {} bis {} sein, nicht {}", name, a, z, wert)),
+                _ => {}
+            }
+            b.kraefte.push(Kraft { name, wert, dazu, dauer: if w.len() > 3 { Some(zeit(3, 10)?) } else { None } });
+            bis = 4;
+        }
         (Kiste, "heavy") => b.schwer = true,
         (Marke, "air") => b.luft = true,
         (Marke, "checkpoint") => b.speicher = true,
@@ -476,7 +496,7 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
         (Block, "hit") => b.hieb = true,
         (Block, "step") => { b.bricht = zeit(1, 0)?; bis = 2; }
         (Gegner | Block, "drops") => { name()?; zeigt = Some(Zeigt::Laesst); bis = 2; }
-        (Gegner | Block, "back") => { b.zurueck = zeit(1, 10)?; bis = 2; }
+        (Gegenstand | Gegner | Block, "back") => { b.zurueck = zeit(1, 10)?; bis = 2; }
         // Ein Gegner hat dieselben Werte wie die Figur.
         (Gegner, _) if Werte::NAMEN.contains(&n) => {
             let x = zahl(w, 1, n)?;

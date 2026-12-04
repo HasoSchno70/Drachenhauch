@@ -85,6 +85,8 @@ SUB klangLaden()
         klangNeu("item", "triangle", 880, 180, 0.3, 5)
         klangNeu("checkpoint", "triangle", 440, 700, 0.4, 0)
         klangNeu("hurt", "square", 170, 180, 0.2, -5)
+        klangNeu("drown", "sine", 150, 260, 0.45, -7)
+        klangNeu("fade", "triangle", 330, 200, 0.25, -7)
         klangNeu("dead", "square", 130, 420, 0.2, -10)
         klangNeu("goal", "triangle", 523, 900, 0.4, 12)
         klangNeu("spring", "sine", 220, 260, 0.5, 14)
@@ -147,10 +149,11 @@ SUB spruehen(x AS FLOAT, y AS FLOAT, anzahl AS INTEGER, farbe AS INTEGER, kraft 
 END SUB
 
 ' Was die Waerterin lernt, lernt auch ihr Lehrling.
-SUB zweiterSprung(n AS INTEGER)
+SUB vonVorn()
     DIM p AS INTEGER
     FOR p = 0 TO HOP_PLAYERS(h) - 1
-        HOP_SET(h, "air_jumps", n, p)
+        HOP_SET(h, "air_jumps", 0, p)
+        HOP_SET(h, "breath", 5000, p)
     NEXT
 END SUB
 
@@ -159,7 +162,7 @@ SUB levelStarten(i AS INTEGER)
     HOP_LEVEL_START(h, levels[i])
     HOP_SET_COUNT(h, "licht", 0)
     HOP_SET_COUNT(h, "schluessel", 0)
-    IF i = 0 THEN zweiterSprung(0)
+    IF i = 0 THEN vonVorn()
     allein = HOP_PLAYERS(h) = 1
     HOP_CAMERA_SET(h, BREITE, HOEHE)
     geist = -1
@@ -195,7 +198,6 @@ SUB ereignisse()
             spruehen(x, y - 10, 14, RGB(120, 190, 230), 130)
         CASE "item"
             spruehen(x, y - 4, 10, warm, 110)
-            IF HOP_THING_KIND$(h, ding) = "feder" THEN zweiterSprung(1)
         CASE "checkpoint"
             spruehen(x, y - 26, 24, warm, 150)
         CASE "stomp", "hit"
@@ -542,6 +544,22 @@ SUB dinge()
             DIM f AS INTEGER = y - 6 + INT(SIN(uhr * 2) * 3)
             CIRCLE_GRADIENT(x, f, 16, RGBA(160, 230, 255, 120), RGBA(160, 230, 255, 1))
             LINEW(x - 4, f + 5, x + 4, f - 5, 3, RGB(220, 246, 255))
+        CASE "muschel"
+            CIRCLE_GRADIENT(x, y - 5, 14, RGBA(255, 190, 220, 110), RGBA(255, 190, 220, 1))
+            ELLIPSE(x - 6, y - 9, x + 6, y - 1, RGB(246, 190, 206))
+            FOR s = -1 TO 1
+                LINE(x, y - 1, x + s * 4, y - 8, RGB(196, 120, 150))
+            NEXT
+        CASE "beere"
+            CIRCLE_GRADIENT(x, y - 5, 13, RGBA(120, 255, 190, 110), RGBA(120, 255, 190, 1))
+            CIRCLE(x - 2, y - 4, 3, RGB(110, 220, 170))
+            CIRCLE(x + 2, y - 4, 3, RGB(90, 190, 150))
+            LINE(x, y - 7, x + 2, y - 10, gras)
+        CASE "herz"
+            DIM schlag AS INTEGER = IIF(INT(uhr * 4) MOD 3 = 0, 1, 0)
+            CIRCLE(x - 3, y - 8 - schlag, 3, RGB(236, 96, 110))
+            CIRCLE(x + 3, y - 8 - schlag, 3, RGB(236, 96, 110))
+            TRIANGLE(x - 6, y - 7 - schlag, x, y - schlag, x + 6, y - 7 - schlag, RGB(236, 96, 110))
         CASE "laterne"
             DIM an AS BOOLEAN = HOP_THING_STATE$(h, d) = "on"
             IF an THEN CIRCLE_GRADIENT(x, y - 27, 46 + INT(SIN(uhr * 9 + d) * 2), RGBA(255, 190, 90, 120), RGBA(255, 190, 90, 1))
@@ -600,6 +618,14 @@ SUB figur(p AS INTEGER)
     DIM b AS INTEGER = HOP_FACING(h, p)
     DIM z AS STRING = HOP_STATE$(h, p)
     IF z = "dead" THEN EXIT SUB
+    ' Die Beere wirkt noch: ein Schweif, der gegen Ende flackert.
+    DIM noch AS FLOAT = HOP_BOOST_LEFT(h, "speed")
+    IF noch > 1200 OR INT(noch / 120) MOD 2 = 1 THEN
+        DIM schweif AS INTEGER
+        FOR schweif = 1 TO 3
+            CIRCLE(x - b * (schweif * 5 + 2), y - 9 + INT(SIN(uhr * 14 + schweif) * 3), 3 - schweif \ 2, RGBA(120, 255, 190, 170 - schweif * 40))
+        NEXT
+    END IF
     ' Die Luft beim Tauchen: fuenf Blasen, die letzte flackert.
     DIM luft AS FLOAT = HOP_GET(h, "breath_left", p) / HOP_GET(h, "breath", p)
     IF luft < 1 THEN

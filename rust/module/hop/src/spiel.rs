@@ -6,6 +6,7 @@ use crate::figur::{Figur, Zustand};
 use crate::kamera::{Kamera, Sicht};
 use crate::sprache::{Karte, Katalog, Schalt};
 use crate::spur::Spur;
+use crate::kraft::Wirkt;
 use crate::welt::{Art, Ding, Kachel, Sorte, Welt, DT, JE_SEKUNDE};
 
 /// So viele Ereignisse warten hoechstens; das aelteste faellt dann weg.
@@ -64,6 +65,8 @@ pub struct Spiel {
     /// Stemmt sich gerade jemand gegen eine Kiste? Dann haelt ein anderer
     /// Spieler dahinter sie auf.
     sanft: bool,
+    /// Was gerade auf Zeit wirkt.
+    pub kraefte: Vec<Wirkt>,
 }
 
 /// Ein Ding, wie es im Level anfaengt (Ecke und Groesse).
@@ -119,7 +122,7 @@ impl Spiel {
             k, karte: Karte::default(), laeuft: false, w: Welt::default(), f, start: (0, 0), rest: 0.0,
             warten: VecDeque::new(), jetzt: Ereignis::KEINS,
             zaehler: BTreeMap::new(), am_ziel: 0, kamera: None, zeit: 0, dauer: 0, spur: None, geister: vec![],
-            sanft: false,
+            sanft: false, kraefte: vec![],
         }
     }
 
@@ -148,6 +151,7 @@ impl Spiel {
         if w.fest(x - b / 2, y - h, b, h) {
             return Err(format!("am Start von {} ist kein Platz fuer die Figur ({} x {})", karte.name, b, h));
         }
+        self.kraefte_aus();
         self.w = w;
         self.start = karte.start;
         self.karte = karte;
@@ -174,6 +178,7 @@ impl Spiel {
         let (b, h) = self.k.gross;
         let y = (0..=fuss.max(0)).map(|n| fuss - n).find(|y| !self.w.fest(x - b / 2, y - h, b, h))
             .ok_or("am Speicherpunkt ist kein Platz fuer die Figur")?;
+        self.kraefte_aus();
         for p in 0..self.f.len() { self.hinstellen(p, x, y, p); }
         self.alle_heim();
         for p in 0..self.f.len() { self.bild_neu(p); }
@@ -329,6 +334,7 @@ impl Spiel {
         self.w.zeit += 1;
         self.zeit = self.zeit.saturating_add(1);
         let im_lauf = self.am_ziel == 0;
+        self.kraefte_pruefen();
         self.platten();
         for p in 0..self.f.len() {
             let mut m = vec![];
@@ -547,6 +553,11 @@ impl Spiel {
             let z = self.zaehler.entry(name.to_lowercase()).or_insert(0);
             *z = z.saturating_add(*n);
         }
+        let bau = &self.k.bauten[self.w.dinge[i].bau];
+        let f = &mut self.f[p];
+        f.leben = f.leben.saturating_add(bau.heilt).min(f.k.health as i64);
+        f.sicher = f.sicher.max(bau.schutz);
+        for k in bau.kraefte.clone() { self.staerken(&k); }
         self.melden_von("item", i, p as i64);
     }
 

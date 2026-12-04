@@ -49,9 +49,9 @@ impl Spiel {
             .filter(|(_, (a, b))| a != b)
             .map(|(i, (k, _))| json!([i as i32 % self.w.breite, i as i32 / self.w.breite, k.art.name(), k.bild]))
             .collect();
-        let mut werte = self.f.iter().map(|f| J::Object(Werte::NAMEN.iter()
-            .filter(|n| f.k.lesen(n) != self.k.werte.lesen(n))
-            .map(|n| (n.to_string(), json!(f.k.lesen(n))))
+        let mut werte = (0..self.f.len()).map(|p| J::Object(Werte::NAMEN.iter()
+            .filter(|n| self.grundwert(p, n) != self.k.werte.lesen(n))
+            .map(|n| (n.to_string(), json!(self.grundwert(p, n))))
             .collect())).collect::<Vec<_>>();
         let erster = werte.remove(0);
         json!({"hop": 1, "level": self.karte.name, "start": [self.start.0, self.start.1], "counts": self.zaehler, "time": self.dauer,
@@ -71,6 +71,7 @@ impl Spiel {
             Err(_) if self.laeuft && self.karte.name == name => self.karte.clone(),
             Err(_) => return Err(format!("der Stand gehoert zum Level {} -- erst das anfangen", name)),
         };
+        self.kraefte_aus();
         let alte: Vec<Werte> = self.f.iter().map(|f| f.k.clone()).collect();
         for (p, f) in self.f.iter_mut().enumerate() {
             // Wer damals nicht mitspielte, kann, was der erste konnte.

@@ -22,6 +22,9 @@ dhrt run main.dh
 * **An einer Kante:** Springen oder Hoch zieht hinauf, Runter lässt los.
 * **Eine Ranke** greift man im Sprung. Links und rechts holen Schwung, hoch und
   runter klettern, Springen lässt los.
+* **Eine Feder** schenkt einen zweiten Sprung, eine **Muschel** mehr Atem, ein
+  **Herz** ein Leben, eine **Beere** macht für kurze Zeit schnell.
+* **Im Wasser** wird die Luft knapp. Aufsteigende Blasen geben neue.
 * **Nebelstege** tragen nur, solange sie leuchten.
 * **Steine** schiebt, wer dagegenläuft. Runter + X hebt einen auf oder stellt ihn
   ab, X wirft ihn.
