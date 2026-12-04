@@ -903,6 +903,128 @@ groesse 1000 700
 700 420 #F7F3EA +-10
 700 600 #F7F3EA +-10
 
+=== der noteneditor schreibt aendert und sichert
+' examples/notensatz/editor.dh, bedient mit einer Aufnahme: Noten ueber die
+' Tasten (mit Umschalt in den Akkord davor), eine Pause, ein Bereich mit Klick
+' und Umschalt+Klick, ein Legatobogen darueber, zwei Halbtoene hoeher, ein
+' Haltebogen, der nicht geht (die Auswahl bleibt, nichts verschwindet), und
+' aus dem Menue ein Dreivierteltakt -- der Klick auf das Untermenue liegt ueber
+' dem Blatt und gilt ihm nicht. Strg+S sichert in die Datei des Aufrufs.
+' Danach die Befehle, die in einem Dialog eine Eingabe brauchen.
+DIM bildNr AS INTEGER = 0
+AUTOMATION_PLAY("../ev.txt")
+--- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
+--- einschub nach GUI_UPDATE()
+    bildNr = bildNr + 1
+    IF bildNr = 250 THEN
+        noteWaehlen(0)
+        antwort("lied", 1, "Al-le mei-ne")
+        antwort("akkord", 1, "Am7")
+        antwort("info title", 1, "Probe")
+        tun("staerke !mf")
+        tun("strich |:")
+        tun("strich :|")
+        tun("vorz b")
+        tun("vorz n")
+        PRINT SCORE_TEXT$(stueck)
+        PRINT liedtext$(); " / "; SCORE_NOTE_GET_NAME$(stueck, 1)
+        tun("transponieren 3")
+        tun("zurueck")
+        noteWaehlen(1)
+    END IF
+--- vorher
+IMPORT "helfer.dh"
+MKDIR("pakete")
+MKDIR(PATHJOIN("pakete", "score"))
+cargoBauen(SCORE_QUELLE, "score", PATHJOIN(CWD$(), "pakete", "score"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- datei ev.txt
+c 62
+e 0 7 300 400 0 0
+e 7 2 67 0 0 0
+e 9 1 67 0 0 0
+e 13 2 68 0 0 0
+e 15 1 68 0 0 0
+e 18 2 340 0 0 0
+e 19 2 70 0 0 0
+e 21 1 70 0 0 0
+e 22 1 340 0 0 0
+e 25 2 69 0 0 0
+e 27 1 69 0 0 0
+e 31 2 56 0 0 0
+e 33 1 56 0 0 0
+e 37 2 70 0 0 0
+e 39 1 70 0 0 0
+e 43 2 71 0 0 0
+e 45 1 71 0 0 0
+e 49 2 52 0 0 0
+e 51 1 52 0 0 0
+e 55 2 65 0 0 0
+e 57 1 65 0 0 0
+e 61 2 80 0 0 0
+e 63 1 80 0 0 0
+e 67 2 256 0 0 0
+e 69 1 256 0 0 0
+e 72 7 139 223 0 0
+e 74 6 0 0 0 0
+e 76 5 0 0 0 0
+e 80 2 340 0 0 0
+e 80 7 213 223 0 0
+e 82 6 0 0 0 0
+e 84 5 0 0 0 0
+e 85 1 340 0 0 0
+e 89 2 83 0 0 0
+e 91 1 83 0 0 0
+e 95 2 265 0 0 0
+e 97 1 265 0 0 0
+e 101 2 265 0 0 0
+e 103 1 265 0 0 0
+e 107 2 256 0 0 0
+e 109 1 256 0 0 0
+e 112 7 139 223 0 0
+e 114 6 0 0 0 0
+e 116 5 0 0 0 0
+e 121 2 84 0 0 0
+e 123 1 84 0 0 0
+e 127 2 262 0 0 0
+e 129 1 262 0 0 0
+e 133 2 74 0 0 0
+e 135 1 74 0 0 0
+e 138 7 213 12 0 0
+e 140 6 0 0 0 0
+e 142 5 0 0 0 0
+e 166 7 225 160 0 0
+e 200 7 520 160 0 0
+e 214 7 522 183 0 0
+e 216 6 0 0 0 0
+e 218 5 0 0 0 0
+e 232 2 341 0 0 0
+e 233 2 83 0 0 0
+e 235 1 83 0 0 0
+e 236 1 341 0 0 0
+
+--- argumente
+neu.txt
+--- umgebung
+DHRT_FRAMES=260
+DHRT_NO_AUDIO=1
+--- enthaelt
+time=3/4 key=C clef=treble tempo=120 title="Probe"
+|: "Am7" lyrics="Al-le mei-ne" !mf d5/4( <fb5 g5>/4 f#5/4 :| g5/8 a5/8) a5/4 r/4 | r/2. | r/2. |
+Al-le mei-ne / fb5 g5
+--- inhalt neu.txt
+time=3/4 key=C clef=treble tempo=120
+d5/4( <fb5 g5>/4 f#5/4 | g5/8 a5/8) a5/4 r/4 | r/2. | r/2. |
+--- bild
+groesse 1280 800
+625 500 #202020 +-40
+200 219 #2E86C1 +-60
+900 219 #202020 +-60
+900 650 #F7F3EA +-10
+
 === das notenblatt zeigt sein stueck gesetzt
 ' 199 importiert score nicht: es fragt MODULE_AVAILABLE vom Ordner seines
 ' Fensters (notensatz/gesetzt.dh) aus, oeffnet es mit WINDOW_OPEN und
