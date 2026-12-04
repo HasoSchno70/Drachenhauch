@@ -481,13 +481,13 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
         }
     }
     for i in 0..v_teile.len() {
-        let naechste: Vec<i32> = v_teile.get(i + 1).map(|n| n.koepfe.iter().map(|k| k.ton.midi()).collect()).unwrap_or_default();
+        let naechste: Vec<i32> = v_teile.get(i + 1).map(|n| n.koepfe.iter().map(|k| k.ton.klang()).collect()).unwrap_or_default();
         for k in v_teile[i].koepfe.iter_mut() {
-            if !naechste.contains(&k.ton.midi()) { k.bogen = false; }
+            if !naechste.contains(&k.ton.klang()) { k.bogen = false; }
         }
-        let gebunden: Vec<i32> = v_teile[i].koepfe.iter().filter(|k| k.bogen).map(|k| k.ton.midi()).collect();
+        let gebunden: Vec<i32> = v_teile[i].koepfe.iter().filter(|k| k.bogen).map(|k| k.ton.klang()).collect();
         if i + 1 < v_teile.len() {
-            for k in v_teile[i + 1].koepfe.iter_mut() { k.fortsetzung = gebunden.contains(&k.ton.midi()); }
+            for k in v_teile[i + 1].koepfe.iter_mut() { k.fortsetzung = gebunden.contains(&k.ton.klang()); }
         }
     }
     v_teile
@@ -542,6 +542,13 @@ fn vorzeichen_zeichnen(a: &mut Ausgabe, k: &TKopf, rechts: f64, y: f64, gr: f64)
     let rand = if k.ton.zeigen == Zeigen::Klammer { VZ_KLAMMER * gr } else { 0.0 };
     let x = rechts - rand - g.b() * gr;
     a.glyphe_k(g, x, y, b, gr);
+    if v >= 8 {
+        // ein Pfeil am Stiel (die der Schrift gehen in den Notenlinien unter)
+        let (xs, s) = (x + gr * match v { 11.. => 0.66 * g.b(), _ => 0.05 }, if v == 8 { 1.0 } else { -1.0 });
+        let ab = y - (if v == 8 { g.unten } else { g.oben } - b) / S * gr;
+        a.linie(xs, ab - 0.1 * s * gr, xs, ab + 0.35 * s * gr, 0.1 * gr);
+        a.dreieck((xs - 0.28 * gr, ab + 0.3 * s * gr), (xs + 0.28 * gr, ab + 0.3 * s * gr), (xs, ab + 0.85 * s * gr));
+    }
     if rand > 0.0 {
         for (x, s) in [(x - 0.12 * gr, -1.0), (rechts - rand + 0.12 * gr, 1.0)] {
             let p = |dx: f64, dy: f64| (x + s * dx * gr, y + dy * gr);
@@ -574,8 +581,9 @@ pub(crate) fn vorzeichen(st: &Stueck, teile: &mut [Teil]) {
                 if k.ton.trommel != 0 || k.fortsetzung { return; }
                 let d = k.ton.diatonisch() - oktave;
                 let gilt = *stand.get(&d).unwrap_or(&crate::modell::tonart_alter(tonart, k.ton.stufe));
-                if k.ton.alter != gilt || k.ton.zeigen != Zeigen::Regel { k.vorzeichen = Some(k.ton.alter); }
-                stand.insert(d, k.ton.alter);
+                let z = k.ton.zeichen();
+                if z != gilt || k.ton.zeigen != Zeigen::Regel { k.vorzeichen = Some(z); }
+                stand.insert(d, z);
             };
             t.vorschlaege.iter_mut().filter(|g| !g.nach).flat_map(|g| g.koepfe.iter_mut()).for_each(&mut setzen);
             t.koepfe.iter_mut().for_each(&mut setzen);
@@ -791,6 +799,9 @@ fn vz_glyphe(alter: i32) -> (Glyphe, f64) {
         -1 => (gl::BE, 134.0),
         1 => (gl::KREUZ, gl::KREUZ.mitte()),
         2 => (gl::DOPPELKREUZ, gl::DOPPELKREUZ.mitte()),
+        // einen Viertelton höher (Ton::zeichen)
+        8 | 9 => (gl::BE, 134.0),
+        11.. => (gl::KREUZ, gl::KREUZ.mitte()),
         _ => (gl::AUFLOESUNG, gl::AUFLOESUNG.mitte()),
     }
 }
@@ -1763,7 +1774,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 let n = &teile[nk];
                 for (i, kp) in t.koepfe.iter().enumerate() {
                     if !kp.bogen { continue; }
-                    let Some(ziel) = n.koepfe.iter().find(|q| q.ton.midi() == kp.ton.midi()) else { continue };
+                    let Some(ziel) = n.koepfe.iter().find(|q| q.ton.klang() == kp.ton.klang()) else { continue };
                     // in ein anderes System derselben Zeile: erst, wenn die Systeme liegen
                     if n.zeile == z && n.system != t.system { continue; }
                     let s = bogen_richtung(t, i);
@@ -1784,7 +1795,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 if n.zeile != z || n.system != s { continue; }
                 for (i, kp) in t.koepfe.iter().enumerate() {
                     if !kp.bogen { continue; }
-                    let Some(ziel) = n.koepfe.iter().find(|q| q.ton.midi() == kp.ton.midi()) else { continue };
+                    let Some(ziel) = n.koepfe.iter().find(|q| q.ton.klang() == kp.ton.klang()) else { continue };
                     let s = bogen_richtung(t, i);
                     let xz = n.kopf_x(ziel);
                     haltebogen(&mut a, (xz - 2.0).max(kopf_x[z] - 0.5), xz - 0.12, y_von(ziel.p) + s * bogen_abstand(t), s);
@@ -1994,7 +2005,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             if t.artikel & GLISSANDO != 0 { gliss_zeichnen(&mut a, t, n, &|t: &Teil| lagen[t.system]); }
             for (i, kp) in t.koepfe.iter().enumerate() {
                 if !kp.bogen { continue; }
-                let Some(ziel) = n.koepfe.iter().find(|q| q.ton.midi() == kp.ton.midi()) else { continue };
+                let Some(ziel) = n.koepfe.iter().find(|q| q.ton.klang() == kp.ton.klang()) else { continue };
                 let s = bogen_richtung(t, i);
                 let p1 = (bogen_x(t, kp), lagen[t.system] + y_von(kp.p) + s * bogen_abstand(t));
                 let p2 = (n.kopf_x(ziel) - 0.12, lagen[n.system] + y_von(ziel.p) + s * bogen_abstand(n));

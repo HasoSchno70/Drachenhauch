@@ -218,7 +218,7 @@ fn ton_auf(midi: i32, stufe: i32) -> Ton {
         if a > 6 { a - 12 } else { a }
     };
     let oktave = (midi - alter - STAMM[s as usize]).div_euclid(12) - 1;
-    Ton { stufe: s, alter, oktave, zeigen: Zeigen::Regel, trommel: 0 }
+    Ton { stufe: s, alter, oktave, zeigen: Zeigen::Regel, trommel: 0, hoeher: false }
 }
 
 /// Die Schreibweise eines Tons: leitereigen nach der Tonart; der Leitton in

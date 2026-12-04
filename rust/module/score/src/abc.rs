@@ -164,6 +164,13 @@ fn tonart(t: &str) -> Ergebnis<(Option<i32>, [Option<i32>; 7], String)> {
 /// Ein Vorzeichen vor einem Tonnamen (`^` `_` `=`) und wie viele Zeichen es hat.
 fn alter(z: &[char]) -> (Option<i32>, usize) {
     match z {
+        // Vierteltöne (Ton::zeichen): einen halben oder anderthalb Schritte
+        ['^', '3', '/', '2', ..] => (Some(11), 4),
+        ['_', '3', '/', '2', ..] => (Some(8), 4),
+        ['^', '/', '2', ..] => (Some(10), 3),
+        ['_', '/', '2', ..] => (Some(9), 3),
+        ['^', '/', ..] => (Some(10), 2),
+        ['_', '/', ..] => (Some(9), 2),
         ['^', '^', ..] => (Some(2), 2),
         ['_', '_', ..] => (Some(-2), 2),
         ['^', ..] => (Some(1), 1),
@@ -295,7 +302,7 @@ impl Stimme {
         let vorher = self.gebunden.iter().find(|g| (g.0, g.2) == (stufe as i32, oktave)).map(|g| g.1);
         if let Some(a) = zeichen { self.vorzeichen[stufe] = Some(a); }
         let a = zeichen.or(vorher).or(self.vorzeichen[stufe]).or(self.lage.eigene[stufe]).unwrap_or_else(|| tonart_alter(self.lage.tonart, stufe as i32));
-        let vz = match a { -2 => "bb", -1 => "b", 1 => "#", 2 => "##", _ => "" };
+        let vz = match a { -2 => "bb", -1 => "b", 1 => "#", 2 => "##", 8 => "bb+", 9 => "b+", 10 => "+", 11 => "#+", _ => "" };
         Some((format!("{}{}{}", NAMEN[stufe], vz, oktave), (stufe as i32, a, oktave)))
     }
 

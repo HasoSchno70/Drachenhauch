@@ -95,6 +95,8 @@ pub struct Ton {
     /// Schlagzeug: die Nummer in General MIDI, die klingt (sonst 0);
     /// Stufe und Oktave sagen dann nur, wo es steht (trommel.rs).
     pub trommel: u8,
+    /// Einen Viertelton höher als geschrieben (`c#+` ist drei Viertel über c).
+    pub hoeher: bool,
 }
 
 /// Wann das Vorzeichen dasteht: wenn es nötig ist, immer (`f#!`), oder wo es
@@ -107,6 +109,10 @@ impl Ton {
         if self.trommel > 0 { return self.trommel as i32; }
         (self.oktave + 1) * 12 + STAMM[self.stufe as usize] + self.alter
     }
+    /// Die Höhe in Vierteltönen.
+    pub fn klang(&self) -> i32 { 2 * self.midi() + self.hoeher as i32 }
+    /// Das Vorzeichen, ein Viertelton höher als +10.
+    pub fn zeichen(&self) -> i32 { self.alter + 10 * self.hoeher as i32 }
     pub fn diatonisch(&self) -> i32 { self.oktave * 7 + self.stufe }
 }
 
@@ -340,7 +346,7 @@ impl Element {
     pub fn fortsetzung_von(&self, vorher: Option<&Element>) -> bool {
         let Some(v) = vorher else { return false };
         !self.koepfe.is_empty() && !v.koepfe.is_empty()
-            && self.koepfe.iter().all(|k| v.koepfe.iter().any(|p| p.bogen && p.ton.midi() == k.ton.midi()))
+            && self.koepfe.iter().all(|k| v.koepfe.iter().any(|p| p.bogen && p.ton.klang() == k.ton.klang()))
     }
     /// Die geschriebene Dauer (Notenwert): in einer Triole länger als die
     /// klingende.
@@ -1090,7 +1096,7 @@ impl Stueck {
             if tonart < 0 { be[pc as usize] } else { kreuz[pc as usize] }
         });
         let oktave = (midi - alter - STAMM[stufe as usize]).div_euclid(12) - 1;
-        Ton { stufe, alter, oktave, zeigen: Zeigen::Regel, trommel: 0 }
+        Ton { stufe, alter, oktave, zeigen: Zeigen::Regel, trommel: 0, hoeher: false }
     }
 
     // ------------------------------------------------------------ anhängen
@@ -1098,8 +1104,8 @@ impl Stueck {
     /// Ein Element anhängen; die Köpfe werden aufsteigend geordnet, ein Ton
     /// zweimal im selben Akkord zählt einmal.
     pub fn hinzu(&mut self, mut koepfe: Vec<Kopf>, dauer: i64) {
-        koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
-        koepfe.dedup_by_key(|k| k.ton.midi());
+        koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.zeichen()));
+        koepfe.dedup_by_key(|k| k.ton.klang());
         let mut e = Element::neu(koepfe, dauer);
         e.staerke = self.staerke.take();
         e.kreuz = self.kreuz.get(self.stimme).copied().flatten();
@@ -1134,8 +1140,8 @@ impl Stueck {
             if z.auf > 0 || z.zu > 0 || z.artikel != 0 || z.bogen || !z.finger.is_empty() || !z.saiten.is_empty() {
                 return Err(format!("'{}': eine Vorschlagsnote hat keine Boegen, keine Artikulation und keinen Fingersatz", w));
             }
-            koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
-            koepfe.dedup_by_key(|k| k.ton.midi());
+            koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.zeichen()));
+            koepfe.dedup_by_key(|k| k.ton.klang());
             liste.push(Vorschlag { koepfe, wert: z.dauer, schraeg: *art == "{grace/", nach: *art == "{after" });
             return Ok(());
         }
@@ -1174,7 +1180,7 @@ impl Stueck {
             return Err(format!("'{}': mehr als {} Legatoboegen ineinander", w, MAX_LEGATO));
         }
         offen += z.auf;
-        let toene: std::collections::HashSet<i32> = koepfe.iter().map(|k| k.ton.midi()).collect();
+        let toene: std::collections::HashSet<i32> = koepfe.iter().map(|k| k.ton.klang()).collect();
         if z.saiten.len() > toene.len() { return Err(format!("'{}': mehr Saiten als Toene", w)); }
         if z.finger.len() > toene.len() {
             return Err(format!("'{}': {} Finger fuer {}", w, z.finger.len(), if toene.len() == 1 { "einen Ton".into() } else { format!("{} Toene", toene.len()) }));
@@ -1281,8 +1287,8 @@ impl Stueck {
         let Some(e) = self.stimmen[self.stimme].last_mut() else { return false };
         if e.koepfe.is_empty() { return false; }
         e.koepfe.push(k);
-        e.koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
-        e.koepfe.dedup_by_key(|k| k.ton.midi());
+        e.koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.zeichen()));
+        e.koepfe.dedup_by_key(|k| k.ton.klang());
         true
     }
 
@@ -1743,6 +1749,8 @@ impl Stueck {
         if aufloesung && alter != 0 {
             return Err(format!("'{}': n (Aufloesung) passt nicht zu # oder b", w));
         }
+        let hoeher = z.get(i) == Some(&'+');
+        i += hoeher as usize;
         let anfang = i;
         while i < z.len() && z[i].is_ascii_digit() { i += 1; }
         if i > anfang {
@@ -1755,7 +1763,7 @@ impl Stueck {
             zeigen = if z[i] == '!' { Zeigen::Immer } else { Zeigen::Klammer };
             i += 1;
         }
-        let ton = Ton { stufe, alter, oktave: self.oktave, zeigen, trommel: 0 };
+        let ton = Ton { stufe, alter, oktave: self.oktave, zeigen, trommel: 0, hoeher };
         if !(0..=127).contains(&ton.midi()) {
             return Err(format!("'{}' liegt ausserhalb von MIDI 0 bis 127", w));
         }
@@ -2177,6 +2185,7 @@ impl Stueck {
             s.push(NAMEN[ton.stufe as usize]);
             match ton.alter { -2 => s.push_str("bb"), -1 => s.push('b'), 1 => s.push('#'), 2 => s.push_str("##"), _ => {} }
             if ton.zeigen == Zeigen::Immer && ton.alter == 0 { s.push('n'); }
+            if ton.hoeher { s.push('+'); }
             s.push_str(&ton.oktave.to_string());
             match ton.zeigen { Zeigen::Immer if ton.alter != 0 => s.push('!'), Zeigen::Klammer => s.push('?'), _ => {} }
             s
@@ -2515,7 +2524,7 @@ impl Stueck {
                 let (nach, zeiten_nach) = vorschlag_zeiten(e, true);
                 let zeiten_nach = zeiten_nach.into_iter().map(|(ab, d)| (e.dauer - nach + ab, d));
                 for (g, (ab, d)) in e.vorschlaege.iter().filter(|g| !g.nach).zip(zeiten).chain(e.vorschlaege.iter().filter(|g| g.nach).zip(zeiten_nach)) {
-                    for k in &g.koepfe { roh.push((pos + ab, d, k.ton.midi(), staerke, v)); }
+                    for k in &g.koepfe { roh.push((pos + ab, d, k.ton.klang(), staerke, v)); }
                 }
                 let dauer = e.dauer - vor - nach;
                 let mut neu_gebunden = Vec::new();
@@ -2529,7 +2538,7 @@ impl Stueck {
                         let mal = (gesamt / schlag).clamp(2, (gesamt / 8).max(2));
                         for j in 0..mal {
                             let (a, b) = (gesamt * j / mal, gesamt * (j + 1) / mal);
-                            for k in &(if j % 2 == 0 { e } else { n }).koepfe { roh.push((pos + vor + a, b - a, k.ton.midi(), laut, v)); }
+                            for k in &(if j % 2 == 0 { e } else { n }).koepfe { roh.push((pos + vor + a, b - a, k.ton.klang(), laut, v)); }
                         }
                     }
                     gebunden.clear();
@@ -2546,7 +2555,7 @@ impl Stueck {
                     _ => None,
                 };
                 for (nr, k) in e.koepfe.iter().enumerate().take(if hoch.is_some() { 1 } else { usize::MAX }) {
-                    let m = k.ton.midi();
+                    let m = k.ton.klang();
                     let d = match e.artikel {
                         _ if k.bogen => dauer,
                         a if a & KEIL != 0 => dauer / 4,
@@ -2560,7 +2569,7 @@ impl Stueck {
                     let trillert = e.artikel & TRILLERT != 0 && nr + 1 == e.koepfe.len();
                     for n in stimme[ei + 1..].iter().take_while({
                         let mut offen = k.bogen && trillert;
-                        move |n| { let da = offen && n.koepfe.iter().any(|q| q.ton.midi() == m); offen = da && n.koepfe.iter().any(|q| q.ton.midi() == m && q.bogen); da }
+                        move |n| { let da = offen && n.koepfe.iter().any(|q| q.ton.klang() == m); offen = da && n.koepfe.iter().any(|q| q.ton.klang() == m && q.bogen); da }
                     }) { d += n.dauer; }
                     let i = match gebunden.iter().find(|(t, _)| *t == m) {
                         Some(&(_, usize::MAX)) => usize::MAX,
@@ -2568,7 +2577,9 @@ impl Stueck {
                         None => {
                             let ab = pos + vor + spaeter;
                             for (a, b, ton) in self.spielweise(e, nr, (v / MAX_STIMMEN, pos), d - spaeter, stimme.get(ei + 1)) {
-                                roh.push((ab + a, b - a, ton + hoch.unwrap_or(0), laut, v));
+                                // (ein Nebenton liegt in der Tonart, nicht daneben)
+                                let viertel = k.ton.hoeher && ton == k.ton.midi();
+                                roh.push((ab + a, b - a, 2 * (ton + hoch.unwrap_or(0)) + viertel as i32, laut, v));
                             }
                             if trillert { usize::MAX } else { roh.len() - 1 }
                         }
@@ -2607,14 +2618,14 @@ impl Stueck {
             }
         }
         let klingt: Vec<i32> = self.instrumente().iter().flat_map(|i| vec![self.klingt(i); i.systeme.len()]).collect();
-        for r in roh.iter_mut() { r.2 = (r.2 + klingt.get(r.4 / MAX_STIMMEN).copied().unwrap_or(0)).clamp(0, 127); }
+        for r in roh.iter_mut() { r.2 = (r.2 + 2 * klingt.get(r.4 / MAX_STIMMEN).copied().unwrap_or(0)).clamp(0, 254); }
         let beats = |t: i64| t as f64 / PPQ as f64;
         let mut aus: Vec<[f64; 5]> = Vec::new();
         for (ws, we, ps) in self.ablauf() {
             for &(start, dauer, m, st, v) in &roh {
                 if start < ws || start >= we { continue; }
                 let d = dauer.min(we - start);
-                aus.push([beats(ps + start - ws), beats(d), m as f64, st as f64, v as f64]);
+                aus.push([beats(ps + start - ws), beats(d), m as f64 / 2.0, st as f64, v as f64]);
             }
         }
         aus.sort_by(|a, b| a[0].partial_cmp(&b[0]).unwrap().then(a[4].partial_cmp(&b[4]).unwrap()).then(a[2].partial_cmp(&b[2]).unwrap()));
@@ -2687,7 +2698,7 @@ impl Stueck {
         if t.trommel > 0 { return t.midi(); } // ein Wirbel
         let d = t.stufe + richtung;
         let (stufe, oktave) = (d.rem_euclid(7), t.oktave + d.div_euclid(7));
-        let neben = Ton { stufe, alter: tonart_alter(self.tonart_in(system, pos), stufe), oktave, zeigen: Zeigen::Regel, trommel: 0 }.midi();
+        let neben = Ton { stufe, alter: tonart_alter(self.tonart_in(system, pos), stufe), oktave, zeigen: Zeigen::Regel, trommel: 0, hoeher: false }.midi();
         // ein hochalteriertes E oder H läge sonst gleich hoch
         if (neben - t.midi()) * richtung > 0 { neben.clamp(0, 127) } else { (t.midi() + richtung).clamp(0, 127) }
     }
@@ -2735,10 +2746,10 @@ impl Stueck {
                 let f = neu.tonart_in(sys, pos) - tonart;
                 for k in e.koepfe.iter_mut().chain(e.vorschlaege.iter_mut().flat_map(|v| v.koepfe.iter_mut())) {
                     if k.ton.trommel > 0 { continue; }
-                    k.ton = versetzt(&k.ton, n, f).unwrap_or_else(|| alt.schreibweise_in(k.ton.midi() + n, tonart + f));
+                    k.ton = versetzt(&k.ton, n, f).unwrap_or_else(|| Ton { hoeher: k.ton.hoeher, ..alt.schreibweise_in(k.ton.midi() + n, tonart + f) });
                 }
-                for v in e.vorschlaege.iter_mut() { v.koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter)); }
-                e.koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
+                for v in e.vorschlaege.iter_mut() { v.koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.zeichen())); }
+                e.koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.zeichen()));
                 pos += e.dauer;
             }
         }
@@ -2751,7 +2762,7 @@ impl Stueck {
             for x in a.figuren.iter_mut().flatten() {
                 let Some(v) = x.vorzeichen else { continue };
                 let stufe = (bass.stufe + x.zahl.parse().unwrap_or(3) - 1).rem_euclid(7);
-                let ton = Ton { stufe, alter: v, oktave: 4, zeigen: Zeigen::Regel, trommel: 0 };
+                let ton = Ton { stufe, alter: v, oktave: 4, zeigen: Zeigen::Regel, trommel: 0, hoeher: false };
                 if let Some(t) = versetzt(&ton, um(s), f) { x.vorzeichen = Some(t.alter); }
             }
         }
@@ -2902,7 +2913,7 @@ fn versetzt(t: &Ton, n: i32, f: i32) -> Option<Ton> {
     // die Oktave, in der die Stufe dem Ziel am nächsten liegt
     let oktave = (ziel - STAMM[stufe as usize] + 6).div_euclid(12) - 1;
     let alter = ziel - (oktave + 1) * 12 - STAMM[stufe as usize];
-    ((-2..=2).contains(&alter)).then_some(Ton { stufe, alter, oktave, zeigen: t.zeigen, trommel: 0 })
+    ((-2..=2).contains(&alter)).then_some(Ton { stufe, alter, oktave, zeigen: t.zeigen, trommel: 0, hoeher: t.hoeher })
 }
 
 /// Ein Akkordsymbol versetzt: Grundton und Basston (`Am7/G`).
@@ -2913,7 +2924,7 @@ fn akkord_versetzt(text: &str, n: i32, f: i32) -> String {
         let rest: String = z.collect();
         let b = rest.chars().take_while(|&c| c == '#' || c == 'b').collect::<String>();
         let alter = b.chars().map(|c| if c == '#' { 1 } else { -1 }).sum();
-        let alt = Ton { stufe: stufe as i32, alter, oktave: 5, zeigen: Zeigen::Regel, trommel: 0 };
+        let alt = Ton { stufe: stufe as i32, alter, oktave: 5, zeigen: Zeigen::Regel, trommel: 0, hoeher: false };
         let Some(neu) = versetzt(&alt, n, f) else { return t.to_string() };
         let vz = if neu.alter > 0 { "#" } else { "b" }.repeat(neu.alter.unsigned_abs() as usize);
         format!("{}{}{}", NAMEN[neu.stufe as usize].to_ascii_uppercase(), vz, &rest[b.len()..])
@@ -3069,9 +3080,9 @@ mod tests {
     #[test]
     fn schreibweise_nach_tonart() {
         let mut s = Stueck::neu();
-        assert_eq!(s.schreibweise(61), Ton { stufe: 0, alter: 1, oktave: 4, zeigen: Zeigen::Regel, trommel: 0 });
+        assert_eq!(s.schreibweise(61), Ton { stufe: 0, alter: 1, oktave: 4, zeigen: Zeigen::Regel, trommel: 0, hoeher: false });
         s.tonart = -3;
-        assert_eq!(s.schreibweise(61), Ton { stufe: 1, alter: -1, oktave: 4, zeigen: Zeigen::Regel, trommel: 0 });
+        assert_eq!(s.schreibweise(61), Ton { stufe: 1, alter: -1, oktave: 4, zeigen: Zeigen::Regel, trommel: 0, hoeher: false });
         assert_eq!(s.schreibweise(63).stufe, 2); // Es aus der Tonart
         s.tonart = 7; // Cis-Dur: H# statt C
         let t = s.schreibweise(60);

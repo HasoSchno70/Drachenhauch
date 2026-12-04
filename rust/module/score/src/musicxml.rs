@@ -469,8 +469,8 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
                         match gnaden[v].last_mut() {
                             Some(letzter) if akkord => {
                                 letzter.koepfe.push(k);
-                                letzter.koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
-                                letzter.koepfe.dedup_by_key(|k| k.ton.midi());
+                                letzter.koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.zeichen()));
+                                letzter.koepfe.dedup_by_key(|k| k.ton.klang());
                             }
                             _ => gnaden[v].push(Vorschlag { koepfe: vec![k], wert: typ_wert(el), schraeg: g.attr("slash") == Some("yes"), nach: g.attr("steal-time-previous").is_some() }),
                         }
@@ -811,14 +811,14 @@ fn notationen_lesen(st: &mut Stueck, el: &Knoten, v: usize, legato: &mut [Vec<St
         // der Finger steht am Ton: einreihen, wo sein Kopf im Akkord liegt
         let finger = n.alle("technical").find_map(|t| t.text_von("fingering")).and_then(|f| f.parse::<u8>().ok()).filter(|f| *f <= 5);
         if let (Some(f), Ok(Some(k))) = (finger, kopf_lesen(el, "", trommeln)) {
-            let i = e.koepfe.iter().position(|q| q.ton.midi() == k.ton.midi()).unwrap_or(e.finger.len());
+            let i = e.koepfe.iter().position(|q| q.ton.klang() == k.ton.klang()).unwrap_or(e.finger.len());
             e.finger.insert(i.min(e.finger.len()), f);
             e.finger.truncate(e.koepfe.len());
         }
         let saite = n.alle("technical").find_map(|t| t.text_von("string")).and_then(|s| s.parse::<u8>().ok()).filter(|s| (1..=10).contains(s));
         if let (Some(s), Ok(Some(k))) = (saite, kopf_lesen(el, "", trommeln)) {
             // (die Töne des Akkords kommen nach und nach: die Saite sitzt an ihrem)
-            let i = e.koepfe.iter().position(|q| q.ton.midi() == k.ton.midi()).unwrap_or(0);
+            let i = e.koepfe.iter().position(|q| q.ton.klang() == k.ton.klang()).unwrap_or(0);
             while e.saiten.len() + 1 < e.koepfe.len() { e.saiten.push(0); }
             e.saiten.insert(i.min(e.saiten.len()), s);
             e.saiten.truncate(e.koepfe.len());
@@ -1000,15 +1000,15 @@ fn kopf_lesen(el: &Knoten, takt: &str, trommeln: &Trommeln) -> Ergebnis<Option<K
         None => 0.0,
         Some(a) => a.parse::<f64>().map_err(|_| format!("MusicXML Takt {}: <alter> '{}'", takt, a))?,
     };
-    if alter.fract() != 0.0 || !(-2.0..=2.0).contains(&alter) {
-        return Err(format!("MusicXML Takt {}: Vorzeichen {} (Vierteltoene kann das Modul nicht)", takt, zahl(alter)));
+    if (2.0 * alter).fract() != 0.0 || !(-2.0..=2.0).contains(&alter) {
+        return Err(format!("MusicXML Takt {}: Vorzeichen {} (das Modul kennt Halb- und Vierteltoene)", takt, zahl(alter)));
     }
     let oktave = zahl_lesen(p, "octave", takt)? as i32;
     // Was die Regeln nicht verlangen, steht in MusicXML als Vorsichtszeichen.
     let zeigen = el.kind("accidental").map_or(Zeigen::Regel, |a| {
         if a.attr("parentheses") == Some("yes") { Zeigen::Klammer } else if a.attr("cautionary") == Some("yes") { Zeigen::Immer } else { Zeigen::Regel }
     });
-    let ton = Ton { stufe, alter: alter as i32, oktave, zeigen, trommel: 0 };
+    let ton = Ton { stufe, alter: alter.floor() as i32, oktave, zeigen, trommel: 0, hoeher: alter.fract() != 0.0 };
     if !(0..=127).contains(&ton.midi()) {
         return Err(format!("MusicXML Takt {}: Ton ausserhalb von MIDI 0 bis 127", takt));
     }
@@ -1299,7 +1299,8 @@ fn typ_name(wert: i64) -> &'static str {
 }
 
 fn vz_name(alter: i32) -> &'static str {
-    match alter { -2 => "flat-flat", -1 => "flat", 1 => "sharp", 2 => "double-sharp", _ => "natural" }
+    match alter { -2 => "flat-flat", -1 => "flat", 1 => "sharp", 2 => "double-sharp",
+        8 => "flat-down", 9 => "flat-up", 10 => "natural-up", 11 => "sharp-up", _ => "natural" }
 }
 
 /// Eine Anweisung über dem System: ein Zeichen oder Worte, dazu was sie
@@ -1322,7 +1323,7 @@ fn hoehe_xml(t: &Ton) -> String {
     if t.trommel > 0 {
         return format!("        <unpitched>\n          <display-step>{}</display-step>\n          <display-octave>{}</display-octave>\n        </unpitched>\n", stufe, t.oktave);
     }
-    let alter = if t.alter != 0 { format!("          <alter>{}</alter>\n", t.alter) } else { String::new() };
+    let alter = if t.zeichen() != 0 { format!("          <alter>{}</alter>\n", zahl(t.alter as f64 + t.hoeher as i32 as f64 / 2.0)) } else { String::new() };
     format!("        <pitch>\n          <step>{}</step>\n{}          <octave>{}</octave>\n        </pitch>\n", stufe, alter, t.oktave)
 }
 
@@ -2050,6 +2051,29 @@ mod tests {
         assert!(lesen(&krumm, 0).unwrap_err().contains("laesst sich nicht schreiben"));
         assert!(lesen("<score-timewise/>", 0).unwrap_err().contains("ohne <part>"));
         assert!(lesen("<html/>", 0).unwrap_err().contains("kein MusicXML"));
+    }
+
+    #[test]
+    fn vierteltoene() {
+        let s = stueck("c+4/4 cb+ c#+ cbb+ | c+~ c+ c c+ | <d d+>/2 g+/2-tr | {grace e+/8} f#+/1 |");
+        assert_eq!(stueck(&s.text()).text(), s.text());
+        let x = schreiben(&s);
+        for (a, z) in [("0.5", "natural-up"), ("-0.5", "flat-up"), ("1.5", "sharp-up"), ("-1.5", "flat-down")] {
+            assert!(x.contains(&format!("<alter>{}</alter>", a)) && x.contains(&format!(">{}</accidental>", z)), "{}", a);
+        }
+        assert_eq!(lesen(&x, 0).unwrap().text(), s.text());
+        let toene: Vec<f64> = s.ereignisse().iter().map(|e| e[2]).collect();
+        assert_eq!(toene[..9], [60.5, 59.5, 61.5, 58.5, 60.5, 60.0, 60.5, 62.0, 62.5]);
+        assert!(toene.contains(&67.5) && toene.contains(&69.0) && !toene.contains(&69.5));
+        // das Vorzeichen gilt im Takt; transponiert bleibt es ein Viertelton
+        let mut t = satz::teile(&s);
+        satz::vorzeichen(&s, &mut t);
+        assert_eq!(t[4..8].iter().map(|t| t.koepfe[0].vorzeichen).collect::<Vec<_>>(), [Some(10), None, Some(0), Some(10)]);
+        let mut h = stueck("c+4/4 r r/2");
+        h.transponieren(2).unwrap();
+        assert!(h.text().contains("d+4/4"), "{}", h.text());
+        let abc = crate::abc::lesen("X:1\nL:1/4\nK:C\n^/c _/c ^3/2c _3/2c|", 0).unwrap().text();
+        assert!(abc.contains("c+5/4 cb+5/4 c#+5/4 cbb+5/4"), "{}", abc);
     }
 
     #[test]

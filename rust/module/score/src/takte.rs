@@ -275,7 +275,7 @@ impl Stueck {
                 // Haltebögen, deren Ziel nicht mehr folgt
                 for i in 1..s.len() {
                     let (a, b) = s.split_at_mut(i);
-                    for k in a[i - 1].koepfe.iter_mut().filter(|k| k.bogen) { k.bogen = b[0].koepfe.iter().any(|z| z.ton.midi() == k.ton.midi()); }
+                    for k in a[i - 1].koepfe.iter_mut().filter(|k| k.bogen) { k.bogen = b[0].koepfe.iter().any(|z| z.ton.klang() == k.ton.klang()); }
                 }
                 karte
             });

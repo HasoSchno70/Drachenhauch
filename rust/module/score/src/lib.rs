@@ -435,8 +435,8 @@ fn toene(r: &Ruf, nr: usize) -> Result<Vec<i32>, Fehler> {
 /// Notenkoepfe, geschrieben nach der Tonart an einer Stelle der Stimme `v`.
 fn koepfe_an(p: &Partitur, midi: &[i32], v: usize, start: i64) -> Vec<Kopf> {
     let mut koepfe: Vec<Kopf> = midi.iter().map(|&m| Kopf { ton: p.stueck.schreibweise_an(m, v / modell::MAX_STIMMEN, start), bogen: false }).collect();
-    koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
-    koepfe.dedup_by_key(|k| k.ton.midi());
+    koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.zeichen()));
+    koepfe.dedup_by_key(|k| k.ton.klang());
     koepfe
 }
 
