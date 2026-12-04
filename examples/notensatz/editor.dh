@@ -682,6 +682,12 @@ FUNCTION taktSchluss() AS FLOAT
     RETURN SCORE_MEASURE_START(stueck, letzterTakt() + 1)
 END FUNCTION
 
+' Wo der Takt endet, in dem die Marke steht.
+FUNCTION taktEndeNach(beat AS FLOAT) AS FLOAT
+    DIM t AS INTEGER = SCORE_MEASURE_AT(stueck, beat) + 1
+    RETURN IIF(t < SCORE_MEASURES(stueck), SCORE_MEASURE_START(stueck, t), stueckEnde())
+END FUNCTION
+
 SUB takte(was AS STRING)
     DIM a AS INTEGER = erster()
     DIM n AS INTEGER = letzterTakt() - a + 1
@@ -955,7 +961,12 @@ SUB tun(befehl AS STRING)
         CASE "pdf"
             DIM p AS STRING = FILE_SAVE_DIALOG("Als PDF", "stueck.pdf", "pdf")
             IF p <> "" THEN
-                melden(PATH_BASE(p) + ": " + STR$(pdfSchreiben(p)) + " Seiten")
+                TRY
+                    DIM seiten AS INTEGER = pdfSchreiben(p)
+                    melden(PATH_BASE(p) + ": " + IIF(seiten = 1, "eine Seite", STR$(seiten) + " Seiten"))
+                CATCH e
+                    melden(e)
+                END TRY
                 satz()
             END IF
         CASE "zurueck", "vor"
@@ -1004,6 +1015,10 @@ SUB tun(befehl AS STRING)
         CASE "vorz"
             IF schreibt THEN vorz = IIF(vorz = x, "", x) ELSE vorzeichen(x)
         CASE "triole"
+            IF mBeat < stueckEnde() AND mBeat + 8.0 / wert > taktEndeNach(mBeat) + 0.001 THEN
+                melden("Für drei solche Noten ist im Takt kein Platz mehr.")
+                RETURN
+            END IF
             vorher()
             TRY
                 DIM rest AS STRING = "r/" + STR$(wert)
