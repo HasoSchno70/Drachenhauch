@@ -475,10 +475,12 @@ und andere Programme, ABC, eine MIDI-Datei zum Hören oder ein SVG-Bild. Ein Edi
 Satzes steht, und ändert ihre Töne, Zeichen und Bögen (`SCORE_NOTE_AT`,
 `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`, `SCORE_NOTE_SET_MARKS`,
 `SCORE_ADD_SLUR`) oder was an einem Schlag steht, von der Tonart bis zum
-Akkordsymbol (`SCORE_BEAT_SET_MARKS`), fügt Noten ein und löscht sie (`SCORE_NOTE_INSERT`,
+Akkordsymbol (`SCORE_BEAT_SET_MARKS`), fasst jedes Zeichen dort an, wo es steht
+(`SCORE_MARK_AT`, `SCORE_MARK_SET_TEXT`, `SCORE_MARK_MOVE`), fügt Noten ein und löscht sie (`SCORE_NOTE_INSERT`,
 `SCORE_NOTE_DELETE`), auch ganze Takte (`SCORE_MEASURE_INSERT`,
 `SCORE_MEASURE_DELETE`, `SCORE_MEASURE_COPY`), kopiert Ausschnitte
-(`SCORE_COPY$`, `SCORE_PASTE`), transponiert alles (`SCORE_TRANSPOSE`) und nimmt
+(`SCORE_COPY$`, `SCORE_PASTE`), formt sie um (`SCORE_TRANSFORM`: spiegeln, rückwärts,
+andere Notenwerte), transponiert alles (`SCORE_TRANSPOSE`) und nimmt
 Schritte zurück (`SCORE_UNDO`). Ein Programm zum Üben bekommt die Schläge des
 Metronoms (`SCORE_CLICKS`) und welche Note ein gespielter Ton trifft (`SCORE_MATCH`), wie pünktlich und wie
 lang (`SCORE_MATCH_OFFSETS`). Für einen Klick

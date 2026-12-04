@@ -679,3 +679,17 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
       Sängers, und seine eigene galt als ausgelassen.
     - An der Naht einer Schleife ist ein etwas zu früher Ton der erste der
       nächsten Runde, kein falscher am Ende.
+20. **gebaut**: Was keine Note ist, lässt sich anfassen (Stärke, Gabel,
+    Akkordsymbol, Text, Tempo, Taktstrich, Sprung, Titel): `SCORE_MARKS` und
+    `SCORE_MARK_*` finden, ändern und verschieben es, im Noteneditor mit Klick,
+    Entf, Eingabe, Pfeilen und Maus. `SCORE_TRANSFORM` formt eine Stelle um.
+    Funde:
+    - Ein Zeichen hat keinen eigenen Platz im Stück, es gehört zu einem Schlag
+      oder Taktstrich. Es heißt darum nach Art, System und Stelle, und seine
+      Nummer gilt nur für den Satz, der gerade steht.
+    - Wer eine Gabel wegnimmt, nimmt ihr Ende mit, sonst bliebe ein `!end`
+      ohne Anfang im Text. Endet sie an einer Stärke, bleibt die stehen.
+    - Rückwärts gehört ein Haltebogen zur anderen Note: Er hängt immer an der
+      ersten von beiden.
+    - Die Taste, die einen Dialog schließt, sah im selben Bild auch das Blatt.
+      ESC nahm so die Auswahl mit, die Eingabetaste öffnete den Dialog neu.

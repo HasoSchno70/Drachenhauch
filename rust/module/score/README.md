@@ -74,6 +74,7 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_COPY$(score, beat, beats, staff = 1, staves = 1) AS STRING`, `SCORE_PASTE(score, beat, text, staff = 1) AS FLOAT` | what stands in a staff from a written beat on, as note text, and note text in place of what stands there (returns its length); all voices; a note that reaches in or out is cut; with `staves = 2` both hands of a piano, the second after `staff=2` in the text, and pasting puts it one staff below the first / ein Ausschnitt eines Systems als Notentext, und Notentext an die Stelle dessen, was dort steht; mit `staves = 2` beide Hände |
 | `SCORE_UNDO_PUSH(score)`, `SCORE_UNDO(score) AS BOOLEAN`, `SCORE_REDO(score) AS BOOLEAN` | remember the state before a change of the user (the last 200), go back to it, and forward again; `FALSE`: nothing left / den Stand vor einer Änderung merken, zurück und wieder vor |
 | `SCORE_CLICKS(score) AS ARRAY OF FLOAT` | the clicks of a metronome as played, two numbers each: beat, 1 at the start of a measure (6/8 counts two) / die Schläge des Metronoms: wann, und ob ein Takt beginnt |
+| `SCORE_TRANSFORM(score, beat, beats, how, staff = 1, staves = 1, voice = 0) AS FLOAT` | reshape a passage: `"steps 2"` (shift within the key), `"mirror"` (around the first note), `"backwards"`, `"double"`, `"halve"` (note values); `voice` 0: all. Returns its new length / eine Stelle umformen: in der Tonart verschieben, spiegeln, rückwärts, doppelte oder halbe Notenwerte; liefert ihre neue Länge |
 | `SCORE_MATCH(score, notes, tolerance = 0.25, staff = 0, staves = 1) AS ARRAY OF INTEGER` | for each played note (5 numbers, see below) the index of the note of the piece it hits, -1: none, see [practising](#practising--üben) / welche Note jeder gespielte Ton trifft |
 | `SCORE_MATCH_OFFSETS(score, notes, tolerance = 0.25, staff = 0, staves = 1) AS ARRAY OF FLOAT` | for each played note two numbers in quarter beats: how much later it began and how much longer it sounded than the note it hits (negative: earlier, shorter) / um wie viele Viertel jeder gespielte Ton zu spät begann und zu lang klang |
 | `SCORE_CHORD_PITCHES(chord) AS ARRAY OF INTEGER` | the MIDI pitches of a chord symbol like `Am7` or `G/B`, the bass first (empty: `N.C.`) / die Töne eines Akkordsymbols |
@@ -98,6 +99,10 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_CURSOR(score, beat)` | playhead at a played beat: x, top, bottom / Spielkopf bei einem gespielten Schlag |
 | `SCORE_EVENTS(score)` | per event: beat, duration, pitch as it sounds (60.5: a quarter tone above c4), velocity, voice (from 0; staff 2 from 4), repeats written out / je Ereignis: Schlag, Dauer, Ton, Stärke, Stimme |
 | `SCORE_NOTE_AT(score, x, y) AS INTEGER` | the index of the note, chord or rest at this point of the layout, -1: none / die Nummer an diesem Punkt |
+| `SCORE_MARKS(score) AS ARRAY OF FLOAT` | everything in the layout that is no note (dynamics, hairpins, chord symbols, texts, tempo, repeats, titles ...), seven numbers each: beat as written (-1: title or name), how far it reaches, staff, x, y, width, height / alles im Satz, was keine Note ist, je sieben Zahlen: Schlag, Ende, System, x, y, Breite, Höhe |
+| `SCORE_MARK_AT(score, x, y) AS INTEGER`, `SCORE_MARK_GET_TEXT$(score, idx) AS STRING` | the index of the sign at this point, -1: none; a sign as note text (`!f`, `above="rit."`) / die Nummer des Zeichens an diesem Punkt; ein Zeichen als Notentext |
+| `SCORE_MARK_SET_TEXT(score, idx, text) AS INTEGER` | replace a sign; empty takes it away, with its end. Returns its new index, -1: gone / ein Zeichen ersetzen, leer nimmt es weg; liefert seine neue Nummer |
+| `SCORE_MARK_MOVE(score, idx, beat, staff = 0, end = -1) AS INTEGER` | move a sign to another beat and staff (0: its own), with `end` also how far it reaches. Returns its new index / ein Zeichen verschieben, mit `end` auch sein Ende |
 | `SCORE_POINT(score, x, y, grid = 1) AS ARRAY OF FLOAT` | what lies at a point of the layout, to write there: written beat, staff, MIDI pitch, and x and y for a notehead; empty beside the staves; `grid`: precise to so many quarter beats / was an einem Punkt liegt, um dort zu schreiben: Schlag, System, Ton, Lage des Kopfs |
 | `SCORE_PITCH_NAME$(score, pitch, beat = 0, staff = 1)` | a MIDI pitch as note text (`f#4`), spelled after the key there / ein MIDI-Ton als Notentext, geschrieben nach der Tonart dort |
 | `SCORE_BEAT_RECT(score, beat, staff = 1) AS ARRAY OF FLOAT` | where a written beat lies in the layout: x, top line of the staff, width up to the next note of any staff, height -- for the mark where the next note goes / wo ein geschriebener Schlag im Satz liegt: x, oberste Linie, Breite bis zur nächsten Note, Höhe |
@@ -390,6 +395,23 @@ IF LEN(o) > 0 THEN
     SCORE_PASTE(s, o[0], ton + "/4", INT(o[1]))
 END IF
 PRINT SCORE_FIND_CHORDS(s); " "; SCORE_CHORD_NAME$(s, [66, 69, 72, 74])   ' ... D7/F#
+```
+
+Signs that are no notes can be taken hold of as well. The index of a sign counts
+for the layout as it is now; a command that changes one returns the new index.
+Auch was keine Note ist, lässt sich anfassen. Die Nummer gilt für den Satz, wie er
+gerade ist; ein Befehl, der ein Zeichen ändert, liefert die neue.
+
+```basic
+IMPORT "score"
+DIM s AS SCORE = SCORE_NEW("!p c5/4 d e f | g/1 |")
+SCORE_LAYOUT(s, 60)
+DIM m AS ARRAY OF FLOAT = SCORE_MARKS(s)
+DIM i AS INTEGER = SCORE_MARK_AT(s, m[3] + 0.5, m[4] + 0.5)
+IF i >= 0 THEN i = SCORE_MARK_MOVE(s, SCORE_MARK_SET_TEXT(s, i, "!f"), 2)
+PRINT SCORE_BEAT_GET_MARKS$(s, 2)                 ' !f
+PRINT SCORE_TRANSFORM(s, 0, 4, "mirror")          ' 4.0: so many quarter beats
+PRINT SCORE_COPY$(s, 0, 4)                        ' c5/4 b4/4 !f a4/4 g4/4
 ```
 
 A change of time (`SCORE_BEAT_SET_MARKS` with `time=`) moves the bar lines of what
