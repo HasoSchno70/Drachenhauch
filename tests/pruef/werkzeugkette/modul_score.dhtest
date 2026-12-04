@@ -1209,6 +1209,7 @@ pegel 0 1000 > 0.01
 ' unter ihm liegt. Geuebt wird ohne Takt (das Stueck wartet auf alle Toene; ein
 ' Triller ist einer) und zum laufenden Stueck: an der Naht einer Schleife meint
 ' ein frueher Ton die naechste Runde. Was nicht gesichert ist, liegt als Kopie da.
+' Ein Buchstabe in einem offenen Menue schreibt keine Note.
 DIM bildNr AS INTEGER = 0
 DIM kopie AS ARRAY OF STRING
 AUTOMATION_PLAY("../ev.txt")
@@ -1293,6 +1294,13 @@ SCREEN(1000, 700, "Noteneditor", 1)
         oeffnen("eins.txt")
         PRINT "zuletzt "; JOIN$(zuletztPfade(), " "); "."
     END IF
+    ' bis dahin hat ESC die Frage von oben geschlossen
+    IF bildNr = 36 THEN
+        frisch(SCORE_NEW("r/1"), "")
+        schreibt = TRUE
+    END IF
+    IF bildNr = 56 THEN PRINT "im Menue eine Note "; INSTR(SCORE_TEXT$(stueck), "c5") >= 0
+    IF bildNr = 66 THEN PRINT "danach eine Note "; INSTR(SCORE_TEXT$(stueck), "c5") >= 0
 --- vorher
 IMPORT "helfer.dh"
 MKDIR("pakete")
@@ -1303,13 +1311,24 @@ IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
 CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
 --- datei ev.txt
-c 6
+c 17
 e 0 7 300 400 0 0
 e 12 7 174 255 0 0
 e 14 6 1 0 0 0
 e 17 5 1 0 0 0
 e 19 2 256 0 0 0
 e 21 1 256 0 0 0
+e 29 2 256 0 0 0
+e 31 1 256 0 0 0
+e 39 7 30 12 0 0
+e 41 6 0 0 0 0
+e 43 5 0 0 0 0
+e 46 2 67 0 0 0
+e 48 1 67 0 0 0
+e 51 2 256 0 0 0
+e 53 1 256 0 0 0
+e 58 2 67 0 0 0
+e 60 1 67 0 0 0
 
 --- zwischen
 IMPORT "helfer.dh"
@@ -1318,7 +1337,7 @@ WRITEALL("check.txt", "befunde " + TRIM$(dlAus))
 --- inhalt check.txt
 befunde []
 --- umgebung
-DHRT_FRAMES=30
+DHRT_FRAMES=70
 DHRT_NO_AUDIO=1
 DH_NOTEN_ORDNER={fall}
 --- enthaelt
@@ -1338,6 +1357,8 @@ zu frisch:.
 gerettet?
 alt.txtTRUE100
 zuletzt eins.txt zwei.txt.
+im Menue eine Note FALSE
+danach eine Note TRUE
 
 === das notenblatt zeigt sein stueck gesetzt
 ' 199 importiert score nicht: es fragt MODULE_AVAILABLE vom Ordner seines
