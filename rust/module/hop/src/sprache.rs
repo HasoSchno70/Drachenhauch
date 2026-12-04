@@ -51,6 +51,8 @@ pub struct Bau {
     /// Hier holt die Figur Luft.
     pub luft: bool,
     pub schaltet: Option<(Schalt, usize)>,
+    /// So viele Schritte gilt das, 0 = fuer immer.
+    pub frist: u32,
     /// Zu welchem Ding sie fuehrt, und mit welcher Taste (-1 hoch, 1 runter, 0 von selbst).
     pub leitet: Option<(usize, i32)>,
     // enemy
@@ -462,7 +464,8 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
         (Marke, "opens" | "toggles" | "holds") => {
             name()?;
             zeigt = Some(Zeigt::Schaltet(match n { "opens" => Schalt::Auf, "toggles" => Schalt::Um, _ => Schalt::Halten }));
-            bis = 2;
+            bis = if n == "toggles" { 2 } else { 3 };
+            b.frist = if bis == 3 && w.len() > 2 { zeit(2, 10)? } else { 0 };
         }
         (Marke, "leads") => {
             name()?;

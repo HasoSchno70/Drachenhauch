@@ -31,6 +31,8 @@ mod kraftproben;
 #[cfg(test)]
 mod fallproben;
 #[cfg(test)]
+mod fristproben;
+#[cfg(test)]
 mod luftproben;
 #[cfg(test)]
 mod panzerproben;
@@ -485,6 +487,7 @@ fn thing_get(r: &mut Ruf) -> Result<(), Fehler> {
         ("height", _) => r.gib_ganz(d.h as i64),
         ("left", _) if b.takt.is_some() => r.gib_zahl((b.takt.map_or(0, |t| t.stand(s.w.zeit).1) as f64 * 1000.0 / JE_SEKUNDE).round()),
         ("left", _) if d.panzer == Some(0) => r.gib_zahl((b.panzer.map_or(0, |p| p.1.saturating_sub(d.lade)) as f64 * 1000.0 / JE_SEKUNDE).round()),
+        ("left", _) if b.frist > 0 => r.gib_zahl((if d.an { d.uhr } else { 0 } as f64 * 1000.0 / JE_SEKUNDE).round()),
         ("open", _) if d.sorte == Sorte::Tuer => r.gib_bool(d.soll),
         ("top_x", _) if d.sorte == Sorte::Seil => r.gib_zahl(d.haken().0),
         ("top_y", _) if d.sorte == Sorte::Seil => r.gib_zahl(d.haken().1),
@@ -808,8 +811,8 @@ doku!(
         ("HOP_THING_Y", "Unterkante des Dings zum Zeichnen", "lower edge of the thing for drawing"),
         ("HOP_THING_STATE$", "idle, on (betreten, gedrueckt, broeckelt), open oder closed (Tuer), gone (weg); ein Gegner wie HOP_STATE$, dazu fly",
                              "idle, on (entered, pressed, crumbling), open or closed (door), gone; an enemy like HOP_STATE$, also fly"),
-        ("HOP_THING_GET", "ein Wert des Dings: eigene, width, height, open einer Tuer, top_x und top_y eines Seils, left einer Plattform mit blink und eines Gegners im Panzer, health und speed ... eines Gegners; fallback, wenn es ihn nicht gibt",
-                          "a value of the thing: own ones, width, height, open of a door, top_x and top_y of a rope, left of a platform with blink and of an enemy in its shell, health and speed ... of an enemy; fallback if there is none"),
+        ("HOP_THING_GET", "ein Wert des Dings: eigene, width, height, open einer Tuer, top_x und top_y eines Seils, left einer Plattform mit blink, eines Gegners im Panzer und eines Schalters auf Zeit, health und speed ... eines Gegners; fallback, wenn es ihn nicht gibt",
+                          "a value of the thing: own ones, width, height, open of a door, top_x and top_y of a rope, left of a platform with blink, of an enemy in its shell and of a timed switch, health and speed ... of an enemy; fallback if there is none"),
         ("HOP_THING_SET", "aendert einen eigenen Wert, open einer Tuer oder health, speed ... eines Gegners", "changes an own value, open of a door or health, speed ... of an enemy"),
         ("HOP_THING_FACING", "Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links", "facing of an enemy or shot, 1 = right, -1 = left"),
         ("HOP_THING_ADD", "stellt ein Ding ins Level (Mitte der Unterkante) und liefert seine Nummer, -1 = kein Platz; ein Schuss fliegt, wohin die Figur schaut",

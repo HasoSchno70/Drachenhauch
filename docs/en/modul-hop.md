@@ -116,7 +116,7 @@ are pixels, speeds pixels per second, times milliseconds.
 | `tile 16` | side of a tile, even, 4 to 256 | none |
 | `hero` | the hero | see below |
 | `item name` | something to collect | `size w h`, `gives count [amount]`, `heals n`, `safe ms`, `boost value number [ms]`, `back ms` |
-| `mark name` | a spot that reports when the hero enters it | `size w h`, `checkpoint`, `air`, `bounce px`, `wind x y`, `opens door`, `toggles door`, `holds door`, `leads mark [up]` |
+| `mark name` | a spot that reports when the hero enters it | `size w h`, `checkpoint`, `air`, `bounce px`, `wind x y`, `opens door [ms]`, `toggles door`, `holds door [ms]`, `leads mark [up]` |
 | `platform name` | a platform | `size w h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `blink ms [ms] [ms]`, `falls ms`, `back ms` |
 | `enemy name` | an enemy | see below |
 | `shot name` | a shot | `size w h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
@@ -290,6 +290,20 @@ A mark opens a door when it is entered (`opens`), switches it every time
 (`toggles`) or keeps it open while somebody stands on it (`holds`, an enemy or
 a crate too). A door with `key` takes the key when it is touched. No door closes on
 somebody.
+
+With a time a switch goes back by itself: `opens gitter 5000` after five seconds,
+`holds gitter 5000` five seconds after the last one has left it. Stepping on it again
+gives the full time again. `HOP_THING_GET(h, i, "left")` tells how much is left. If the door
+is open at first (`open`), the switch closes it, and lying flat it becomes a bridge
+for a while:
+
+```text
+mark glocke
+  opens lichtsteg 5000
+door lichtsteg
+  size 48 6
+  open
+```
 
 ```text
 item schluessel
@@ -568,7 +582,7 @@ WEND
 | `HOP_THING_X(hop, thing)` | middle of the thing |
 | `HOP_THING_Y(hop, thing)` | its lower edge |
 | `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (entered, pressed, crumbling), `open` or `closed` (door), `open` (a platform while one can pass), `carried` (a crate someone carries), `gone`; an enemy like `HOP_STATE$`, also `fly`, `shell` (lies in its shell) and `roll` (slides in it) |
-| `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `top_x` and `top_y` of a rope, `left` of a platform with `blink` and of an enemy in its shell (ms), `health` and `speed` … of an enemy |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `top_x` and `top_y` of a rope, `left` of a platform with `blink`, of an enemy in its shell and of a timed switch (ms), `health` and `speed` … of an enemy |
 | `HOP_THING_SET(hop, thing, name, value)` | changes an own value, `open` of a door or `health`, `speed` … of an enemy |
 | `HOP_THING_FACING(hop, thing)` | facing of an enemy or shot, 1 = right, -1 = left |
 | `HOP_THING_ADD(hop, name, x, y, player = 0)` | puts a thing into the level (middle of the lower edge) and returns its number, -1 = no room |

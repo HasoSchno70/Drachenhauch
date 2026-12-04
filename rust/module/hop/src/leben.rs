@@ -205,6 +205,7 @@ impl Spiel {
                 Sorte::Tuer => self.tuer(i),
                 Sorte::Kiste => self.kiste(i),
                 Sorte::Seil => self.seil_frei(i),
+                Sorte::Marke if d.an && self.k.bauten[d.bau].frist > 0 => self.ablaufen(i),
                 _ => {}
             }
         }
@@ -510,9 +511,19 @@ impl Spiel {
         self.melden_ding("door", i);
     }
 
-    /// Die Tueren einer Marke: `Um` kehrt sie um, sonst gilt, ob sie gedrueckt ist.
+    /// Ein Schalter auf Zeit. Eine Druckplatte geht in `beruehren` aus.
+    fn ablaufen(&mut self, i: usize) {
+        let d = &mut self.w.dinge[i];
+        d.uhr = d.uhr.saturating_sub(1);
+        let Some((Schalt::Auf, tuer)) = self.k.bauten[d.bau].schaltet.filter(|_| d.uhr == 0) else { return };
+        d.an = false;
+        self.schalten(Schalt::Auf, tuer);
+        self.melden_ding("switch", i);
+    }
+
+    /// Die Tueren einer Marke: `Um` kehrt sie um, sonst gilt, ob eine an ist.
     pub fn schalten(&mut self, wie: Schalt, tuer: usize) {
-        let an = self.w.dinge.iter().any(|d| d.an && self.k.bauten[d.bau].schaltet == Some((wie, tuer)));
+        let an = self.w.dinge.iter().any(|d| d.an && self.k.bauten[d.bau].schaltet.is_some_and(|(s, t)| s != Schalt::Um && t == tuer));
         let zu = self.k.bauten[tuer].offen;
         for d in self.w.dinge.iter_mut().filter(|d| d.bau == tuer) {
             d.soll = if wie == Schalt::Um { !d.soll } else { an != zu };

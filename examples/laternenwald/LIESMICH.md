@@ -29,6 +29,7 @@ dhrt run main.dh
   **Pusteblume** schwebt, wer Springen gedrückt hält.
 * **Im Wasser** wird die Luft knapp. Aufsteigende Blasen geben neue.
 * **Morsche Äste** fallen, kurz nachdem man daraufsteht.
+* **Eine Glocke** lässt für fünf Sekunden Lichtstege erscheinen.
 * **Nebelstege** tragen nur, solange sie leuchten.
 * **Steine** schiebt, wer dagegenläuft. Runter + X hebt einen auf oder stellt ihn
   ab, X wirft ihn.

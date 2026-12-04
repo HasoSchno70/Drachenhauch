@@ -284,8 +284,9 @@ CLASS HopView
                 ELLIPSE(x1, y1, x2, y - 1 + tall \ 4, colour)
                 BOX(x + facing * w \ 4 - 1, y1 + tall \ 3, x + facing * w \ 4, y1 + tall \ 3 + 1, RGB(30, 26, 40))
             CASE "mark"
-                ' Only a frame; filled once it has been reached or pressed.
-                IF state = "on" THEN BOX(x1, y1, x2, y - 1, colour) ELSE DrawFrame(x1, y1, x2, y - 1, colour)
+                ' Only a frame; filled once it has been reached or pressed. It blinks
+                ' before its time is up.
+                IF state = "on" AND (HOP_THING_GET(world, i, "left", 1000) > 900 OR INT(GET_TIME() * 12) MOD 2 = 0) THEN BOX(x1, y1, x2, y - 1, colour) ELSE DrawFrame(x1, y1, x2, y - 1, colour)
             CASE "door"
                 BOX(x1, y1, x2, IIF(state = "open", y1 + 3, y - 1), colour)
             CASE "crate"

@@ -540,7 +540,11 @@ impl Spiel {
                         continue;
                     }
                     if let Some((Schalt::Halten, tuer)) = bau.schaltet {
-                        let an = self.gedrueckt(i);
+                        let frist = bau.frist;
+                        let drauf = self.gedrueckt(i);
+                        let d = &mut self.w.dinge[i];
+                        if drauf { d.uhr = frist; }
+                        let an = drauf || (d.an && d.uhr > 0);
                         if an != self.w.dinge[i].an {
                             self.w.dinge[i].an = an;
                             self.schalten(Schalt::Halten, tuer);
@@ -595,9 +599,9 @@ impl Spiel {
         match bau.schaltet {
             Some((Schalt::Um, _)) => d.an = !d.an,
             Some((Schalt::Halten, _)) => {}
-            _ => d.an = true,
+            _ => (d.an, d.uhr) = (true, bau.frist),
         }
-        let (speichert, schaltet) = (bau.speicher, bau.schaltet);
+        let (speichert, schaltet, frist) = (bau.speicher, bau.schaltet, bau.frist);
         if speichert {
             // Die Marke kann halb in der Wand stehen, die Figur nicht.
             let (gb, gh) = self.k.gross;
@@ -608,7 +612,7 @@ impl Spiel {
         if speichert && erstmals { self.melden_von("checkpoint", i, p as i64); }
         match schaltet {
             Some((s @ Schalt::Um, tuer)) => self.schalten(s, tuer),
-            Some((s @ Schalt::Auf, tuer)) if erstmals => self.schalten(s, tuer),
+            Some((s @ Schalt::Auf, tuer)) if erstmals || frist > 0 => self.schalten(s, tuer),
             _ => return,
         }
         self.melden_von("switch", i, p as i64);

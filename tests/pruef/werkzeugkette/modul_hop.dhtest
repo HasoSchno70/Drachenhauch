@@ -1267,6 +1267,69 @@ CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 8 idle 40 96
 9 idle 40 96
 
+=== ein schalter auf zeit
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+mark glocke
+  opens steg 500
+door steg
+  size 48 6
+  open
+level a
+  g = glocke
+  s = steg
+  map
+    ..........
+    .@g.......
+    ##.s.#####
+    ##...#####
+--- datei falsch.hop
+mark m
+  toggles t 500
+door t
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_LEVEL_START(h, "a")
+DIM i AS INTEGER
+DIM n AS INTEGER
+DIM e AS STRING
+HOP_SET_POS(h, 36, 32)
+FOR n = 1 TO 5
+    FOR i = 1 TO 9
+        HOP_STEP(h, 1 / 60)
+    NEXT
+    PRINT HOP_THING_STATE$(h, 0); " "; HOP_THING_GET(h, 0, "left"); " "; HOP_THING_STATE$(h, 1);
+    e = HOP_NEXT$(h)
+    WHILE e <> ""
+        PRINT " "; e;
+        e = HOP_NEXT$(h)
+    WEND
+    PRINT
+NEXT
+TRY
+    h = HOP_LOAD("falsch.hop")
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+on 358.0 closed enter switch door
+on 208.0 closed
+on 58.0 closed
+idle 0.0 open switch door
+idle 0.0 open
+HOP_LOAD: falsch.hop:2: am Ende steht noch '500'
+
 === die zeichenhilfe zeigt ein level
 ' rust/module/hop/view.dh aus pakete/hop, wie es ein Paket dort ablegt.
 IMPORT "hop"

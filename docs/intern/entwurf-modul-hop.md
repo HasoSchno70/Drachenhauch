@@ -418,3 +418,11 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   fest, wer den Sprung nicht schafft.
 * **Eine fahrende kommt dorthin zurück, wo sie jetzt wäre.** So bleibt sie mit den
   anderen im Takt.
+
+**Stufe 13** (2026-12-04): Schalter auf Zeit.
+
+* **`toggles` hat keine Zeit.** Ob ein zweiter Tritt zurückschaltet oder verlängert, wäre
+  Auslegungssache.
+* **`opens` und `holds` an derselben Tür gelten zusammen:** Sie bleibt offen, solange einer
+  der Schalter an ist. Vorher schloss eine losgelassene Platte auch, was ein Hebel geöffnet hatte.
+* **Der Spielstand hält die Zeit nicht fest.** Geladen geht ein solcher Schalter sofort zurück.

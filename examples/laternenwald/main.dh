@@ -525,6 +525,20 @@ SUB dinge()
             DIM um AS INTEGER = IIF(HOP_THING_STATE$(h, d) = "on", 5, -5)
             LINEW(x, y - 3, x + um, y - 11, 2, holz)
             CIRCLE(x + um, y - 12, 2, RGB(226, 96, 104))
+        CASE "glocke"
+            ' Sie schwingt, solange sie klingt.
+            DIM klingt AS INTEGER = IIF(HOP_THING_STATE$(h, d) = "on", INT(SIN(uhr * 14) * 4), 0)
+            BOX(x - 7, y - 22, x - 6, y - 1, holz)
+            BOX(x + 6, y - 22, x + 7, y - 1, holz)
+            BOX(x - 7, y - 23, x + 7, y - 22, holz)
+            TRIANGLE(x - 5 + klingt, y - 11, x + 5 + klingt, y - 11, x, y - 21, warm)
+            CIRCLE(x + klingt, y - 10, 2, RGB(200, 150, 80))
+        CASE "lichtsteg"
+            ' Kurz bevor er vergeht, flackert er.
+            DIM rest AS INTEGER = INT(HOP_THING_GET(h, HOP_THINGS(h, "glocke")[0], "left"))
+            DIM hell AS BOOLEAN = HOP_THING_STATE$(h, d) = "closed" AND (rest >= 1000 OR (rest \ 80) MOD 2 = 1)
+            BOX(x - 24, y - 6, x + 23, y - 1, RGBA(255, 214, 130, IIF(hell, 210, 30)))
+            IF hell THEN BOX(x - 24, y - 6, x + 23, y - 5, RGB(255, 246, 214))
         CASE "planke"
             ' Sie zittert, bevor sie bricht.
             DIM wackelt AS INTEGER = IIF(HOP_THING_STATE$(h, d) = "on", INT(SIN(uhr * 60) * 1.5), 0)

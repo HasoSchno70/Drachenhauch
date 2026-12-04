@@ -116,7 +116,7 @@ Millisekunden.
 | `tile 16` | Seite einer Kachel, gerade, 4 bis 256 | keine |
 | `hero` | die Figur | siehe unten |
 | `item name` | etwas zum Einsammeln | `size b h`, `gives zähler [menge]`, `heals n`, `safe ms`, `boost wert zahl [ms]`, `back ms` |
-| `mark name` | eine Stelle, die meldet, wenn die Figur sie betritt | `size b h`, `checkpoint`, `air`, `bounce px`, `wind x y`, `opens tür`, `toggles tür`, `holds tür`, `leads marke [up]` |
+| `mark name` | eine Stelle, die meldet, wenn die Figur sie betritt | `size b h`, `checkpoint`, `air`, `bounce px`, `wind x y`, `opens tür [ms]`, `toggles tür`, `holds tür [ms]`, `leads marke [up]` |
 | `platform name` | eine Plattform | `size b h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `blink ms [ms] [ms]`, `falls ms`, `back ms` |
 | `enemy name` | ein Gegner | siehe unten |
 | `shot name` | ein Schuss | `size b h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
@@ -291,6 +291,20 @@ Eine Marke öffnet eine Tür beim Betreten (`opens`), schaltet sie jedes Mal um
 (`toggles`) oder hält sie offen, solange jemand daraufsteht (`holds`, auch ein
 Gegner oder eine Kiste). Eine Tür mit `key` nimmt sich den Schlüssel beim Berühren. Keine Tür
 geht auf jemanden zu.
+
+Mit einer Zeit geht ein Schalter von selbst zurück: `opens gitter 5000` nach fünf
+Sekunden, `holds gitter 5000` fünf Sekunden, nachdem der Letzte herunter ist. Wer noch
+einmal daraufgeht, hat wieder die volle Zeit. Wie viel davon übrig ist, sagt
+`HOP_THING_GET(h, i, "left")`. Ist die Tür anfangs offen (`open`), schließt der Schalter sie,
+und flach hingelegt wird sie zur Brücke auf Zeit:
+
+```text
+mark glocke
+  opens lichtsteg 5000
+door lichtsteg
+  size 48 6
+  open
+```
 
 ```text
 item schluessel
@@ -570,7 +584,7 @@ WEND
 | `HOP_THING_X(hop, thing)` | Mitte des Dings |
 | `HOP_THING_Y(hop, thing)` | seine Unterkante |
 | `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (betreten, gedrückt, bröckelt), `open` oder `closed` (Tür), `open` (eine Plattform, solange man hindurchkommt), `carried` (eine Kiste, die jemand trägt), `gone` (weg); ein Gegner wie `HOP_STATE$`, dazu `fly`, `shell` (liegt im Panzer) und `roll` (rutscht darin) |
-| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `top_x` und `top_y` eines Seils, `left` einer Plattform mit `blink` und eines Gegners im Panzer (ms), `health` und `speed` … eines Gegners |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `top_x` und `top_y` eines Seils, `left` einer Plattform mit `blink`, eines Gegners im Panzer und eines Schalters auf Zeit (ms), `health` und `speed` … eines Gegners |
 | `HOP_THING_SET(hop, thing, name, value)` | ändert einen eigenen Wert, `open` einer Tür oder `health`, `speed` … eines Gegners |
 | `HOP_THING_FACING(hop, thing)` | Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links |
 | `HOP_THING_ADD(hop, name, x, y, player = 0)` | stellt ein Ding ins Level (Mitte der Unterkante) und liefert seine Nummer, -1 = kein Platz |
