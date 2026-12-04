@@ -366,11 +366,23 @@ impl Anweisung {
     }
 }
 
+/// Wie ein Taktstrich aussieht (ohne Wiederholung). Der letzte ist von sich
+/// aus ein Schlussstrich.
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub enum Strich { #[default] Einfach, Doppelt, Schluss, Gestrichelt, Gepunktet, Unsichtbar }
+
+const TAKTSTRICHE: [(Strich, &str); 6] = [(Strich::Einfach, "|"), (Strich::Doppelt, "||"), (Strich::Schluss, "|final"),
+    (Strich::Gestrichelt, "|dashed"), (Strich::Gepunktet, "|dotted"), (Strich::Unsichtbar, "|hidden")];
+
+impl Strich {
+    pub fn zeichen(self) -> &'static str { TAKTSTRICHE.iter().find(|s| s.0 == self).unwrap().1 }
+}
+
 /// Was an einer Taktgrenze steht (Schlüssel: der Tick der Grenze). Takt
 /// und Tonart gelten ab hier; `auf`/`zu` sind Wiederholungszeichen (`zu`
 /// schließt den Takt davor, `mal` sagt, wie oft die Stelle im Ganzen
 /// erklingt, 0: zweimal), `volta` beginnt eine Klammer (je Durchgang ein Bit),
-/// `volta_zu` schließt sie, `doppelt` ist ein Doppelstrich. `segno` und
+/// `volta_zu` schließt sie, `strich` ist der Taktstrich. `segno` und
 /// `coda` stehen über dem Takt danach (Ziel eines D.S., Anfang der Coda),
 /// `zur_coda`, `fine` und `sprung` am Ende des Takts davor.
 #[derive(Clone, Default, Debug, PartialEq)]
@@ -383,7 +395,7 @@ pub struct Grenze {
     pub mal: u8,
     pub volta: Option<u16>,
     pub volta_zu: bool,
-    pub doppelt: bool,
+    pub strich: Strich,
     pub segno: bool,
     pub coda: bool,
     pub zur_coda: bool,
@@ -750,6 +762,11 @@ fn woerter(zeile: &str) -> Vec<String> {
             while i < z.len() && (z[i] == '|' || z[i] == ':') {
                 strich.push(z[i]);
                 i += 1;
+            }
+            // `|dashed` -- aber `|d` ist ein Strich und eine Note
+            if strich == "|" {
+                let wort: String = z[i..].iter().take_while(|c| c.is_ascii_alphabetic()).collect();
+                if let Some(s) = TAKTSTRICHE.iter().find(|s| s.1[1..] == *wort && wort.len() > 1) { strich = s.1.into(); i += wort.len(); }
             }
             aus.push(strich);
             continue;
@@ -1437,12 +1454,12 @@ impl Stueck {
         Ok(pos)
     }
 
-    /// Ein Taktstrich: `|`, `||`, `|:`, `:|`, `:|:`.
+    /// Ein Taktstrich: `|`, `||`, `|:`, `:|`, `:|:`, `|dashed` ...
     fn taktstrich(&mut self, w: &str) -> Ergebnis<()> {
         let pos = self.an_grenze(w)?;
         match w {
             "|" => {}
-            "||" => self.grenzen.entry(pos).or_default().doppelt = true,
+            w if TAKTSTRICHE.iter().any(|s| s.1 == w) => self.grenzen.entry(pos).or_default().strich = TAKTSTRICHE.iter().find(|s| s.1 == w).unwrap().0,
             "|:" => self.grenzen.entry(pos).or_default().auf = true,
             ":|" | ":|:" => {
                 if pos == 0 { return Err(format!("'{}' am Anfang des Stuecks", w)); }
@@ -1450,7 +1467,7 @@ impl Stueck {
                 g.zu = true;
                 if w == ":|:" { g.auf = true; }
             }
-            _ => return Err(format!("'{}' -- erwartet |, ||, |:, :| oder :|:", w)),
+            _ => return Err(format!("'{}' -- erwartet |, ||, |:, :|, :|:, |final, |dashed, |dotted oder |hidden", w)),
         }
         Ok(())
     }
@@ -2097,7 +2114,8 @@ impl Stueck {
         let mut s = String::new();
         if g.volta_zu { s.push_str(" ]"); }
         if pos > 0 {
-            s.push_str(match (g.zu, g.auf) { (true, true) => " :|:", (true, false) => " :|", (false, true) => " |:", _ if g.doppelt => " ||", _ => " |" });
+            let strich = format!(" {}", g.strich.zeichen());
+            s.push_str(match (g.zu, g.auf) { (true, true) => " :|:", (true, false) => " :|", (false, true) => " |:", _ => &strich });
             if g.zu && g.mal > 0 { s.push_str(&format!(" x{}", g.mal)); }
         } else if g.auf {
             s.push_str(" |:");

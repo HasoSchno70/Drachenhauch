@@ -1,7 +1,7 @@
 //! ABC-Notation (Standard 2.1) lesen: ein Lied wird zu Notentext, den das
 //! Modell liest. Was es schon prüft und kann, steht hier nicht noch einmal.
 
-use crate::modell::{tonart_alter, tonart_name, text_schreiben, zerlegen, Ergebnis, Stueck, Tempo, GANZE, KUERZESTE, MAX_STIMMEN, NAMEN};
+use crate::modell::{Strich, tonart_alter, tonart_name, text_schreiben, zerlegen, Ergebnis, Stueck, Tempo, GANZE, KUERZESTE, MAX_STIMMEN, NAMEN};
 
 /// Ob ein Text ABC ist: eine Zeile `X:`, danach eine mit `K:`.
 pub fn ist_abc(text: &str) -> bool {
@@ -79,7 +79,7 @@ struct Takt {
     ende: String,
     auf: bool,
     zu: bool,
-    doppelt: bool,
+    strich: Strich,
     volta: String,
 }
 
@@ -321,7 +321,14 @@ impl Stimme {
     /// Ein Taktstrich: schließt den Takt, oder trifft (am Zeilenanfang) den davor.
     fn strich(&mut self, s: &str) {
         let (zu, auf) = (s.starts_with(':'), s.ends_with(':'));
-        let doppelt = !zu && !auf && (s.contains("||") || s.contains("|]") || s.contains("[|"));
+        let art = match s {
+            _ if zu || auf => Strich::Einfach,
+            "[|]" => Strich::Unsichtbar,
+            ".|" => Strich::Gepunktet,
+            _ if s.contains("|]") => Strich::Schluss,
+            _ if s.contains("||") || s.contains("[|") => Strich::Doppelt,
+            _ => Strich::Einfach,
+        };
         self.vorzeichen = [None; 7];
         // (kleine Noten vor dem Taktstrich gehören zur Note davor)
         while let Some(i) = self.vor.find(" {grace") {
@@ -334,7 +341,7 @@ impl Stimme {
             t.voll = self.lage.voll;
             self.takte.push(t);
         }
-        if let Some(t) = self.takte.last_mut().filter(|_| self.takt.volta.is_empty()) { t.zu |= zu; t.doppelt |= doppelt; }
+        if let Some(t) = self.takte.last_mut().filter(|_| self.takt.volta.is_empty()) { t.zu |= zu; if art != Strich::Einfach { t.strich = art; } }
         self.takt.auf |= auf;
     }
 
@@ -509,8 +516,9 @@ fn stimme_schreiben(aus: &mut String, s: &Stimme, raster: &[Takt], tempo: &str) 
     let mut offen = 0usize;
     for (m, t) in s.takte.iter().enumerate() {
         if let Some(v) = vor {
-            if in_volta && (v.zu || v.doppelt || t.auf) { if !v.zu { aus.push_str(" ]"); } in_volta = false; }
-            aus.push_str(match (v.zu, t.auf) { (true, true) => " :|:", (true, false) => " :|", (false, true) => " |:", _ if v.doppelt => " ||", _ => " |" });
+            if in_volta && (v.zu || v.strich != Strich::Einfach || t.auf) { if !v.zu { aus.push_str(" ]"); } in_volta = false; }
+            let strich = format!(" {}", v.strich.zeichen());
+            aus.push_str(match (v.zu, t.auf) { (true, true) => " :|:", (true, false) => " :|", (false, true) => " |:", _ => &strich });
             aus.push_str(&v.ende);
         } else if t.auf { aus.push_str(" |:"); }
         let (laenge, voll) = (raster[m].laenge, raster[m].voll);
@@ -755,6 +763,7 @@ fn noten(z: &[char], nr: usize, grund: &Lage, stimmen: &mut Vec<Stimme>, jetzt: 
                 if let Some(n) = s.letzte_note() { for t in n.toene.iter_mut() { t.1 = true; } }
                 s.gebunden = s.letzte.clone();
             }
+            '.' if z.get(i + 1) == Some(&'|') => { s.strich(".|"); i += 2; }
             '.' | '~' | 'H'..='W' | 'h'..='w' => { s.verziert(&c.to_string()); i += 1; }
             _ => return Err(format!("unerwartet '{}'", c)),
         }

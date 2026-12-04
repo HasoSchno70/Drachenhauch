@@ -329,7 +329,7 @@ impl Stueck {
         for (&p, g) in self.grenzen.range(von..=bis) {
             let h = neu.grenzen.entry(o + p - von).or_default();
             if p > von {
-                h.doppelt = g.doppelt;
+                h.strich = g.strich;
                 if !kopie { (h.zu, h.mal, h.volta_zu, h.zur_coda, h.fine, h.sprung) = (g.zu, g.mal, g.volta_zu, g.zur_coda, g.fine, g.sprung); }
             }
             if p < bis {

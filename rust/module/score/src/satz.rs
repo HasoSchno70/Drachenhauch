@@ -15,7 +15,7 @@ use crate::glyphen::{self as gl, Glyphe, GROESSE, OBERLAENGE, S};
 use crate::taktart::{balken_gruppe, Taktart, Taktbild};
 use crate::trommel::{self, Form};
 use crate::griffbild;
-use crate::modell::{durchgaenge, ohne_striche, zerlegen, Element, GabelSpanne, Schluessel, Sprung, Stueck, Ton, Tuole, Zeigen, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
+use crate::modell::{Strich, durchgaenge, ohne_striche, zerlegen, Element, GabelSpanne, Schluessel, Sprung, Stueck, Ton, Tuole, Zeigen, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
     ABSTRICH, AM_ENDE, AN_ALLEN, BALKEN_NEU, BALKEN_ZU, HALS_HOCH, HALS_RUNTER, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, ARPEGGIO, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, STACCATO, TENUTO, TREMOLO,
     TRILLERT, TRILLERZUG, WIE_DAVOR, ZAESUR};
 
@@ -1102,7 +1102,7 @@ struct Takt {
     wechsel: f64,
     auf: bool,
     zu: bool,
-    doppelt: bool,
+    strich: Strich,
     // ---- Lage in der Zeile
     x0: f64,
     x_auf: f64,
@@ -1363,7 +1363,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             if wechsel > 0.0 { wechsel += 0.4; }
         }
         takte.push(Takt { start: mt.start, ende: mt.ende(), spalten, mitte, fest, dehnbar, wechsel, auf: ga.auf, zu: ge.zu,
-                          doppelt: ge.doppelt, x0: 0.0, x_auf: 0.0, x_ende: 0.0, schl_ende: 0.0, x_schl: 0.0 });
+                          strich: ge.strich, x0: 0.0, x_auf: 0.0, x_ende: 0.0, schl_ende: 0.0, x_schl: 0.0 });
     }
 
     // Liedtext: eine Spalte macht Platz für die Hälfte ihrer Silben rechts
@@ -1952,14 +1952,22 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 strich(&mut a, x - SCHLUSSSTRICH / 2.0, SCHLUSSSTRICH);
                 strich(&mut a, x - SCHLUSSSTRICH - 0.35 - TAKTSTRICH / 2.0, TAKTSTRICH);
                 punkte(&mut a, x - SCHLUSSSTRICH - 0.35 - TAKTSTRICH - 0.45);
-            } else if m == letzter_takt {
+                continue;
+            }
+            let art = if m == letzter_takt && t.strich == Strich::Einfach { Strich::Schluss } else { t.strich };
+            if art == Strich::Schluss {
                 strich(&mut a, x - SCHLUSSSTRICH / 2.0, SCHLUSSSTRICH);
                 strich(&mut a, x - SCHLUSSSTRICH - 0.4 - TAKTSTRICH / 2.0, TAKTSTRICH);
-            } else if t.doppelt {
+            } else if matches!(art, Strich::Gestrichelt | Strich::Gepunktet) {
+                for &(o, u) in &striche {
+                    for k in 0..(u - o).round() as usize {
+                        let y = o + k as f64 + 0.5;
+                        if art == Strich::Gepunktet { a.punkt(x - 0.15, y, 0.15); } else { a.linie(x - TAKTSTRICH / 2.0, y - 0.3, x - TAKTSTRICH / 2.0, y + 0.3, TAKTSTRICH); }
+                    }
+                }
+            } else if art != Strich::Unsichtbar {
                 strich(&mut a, x - TAKTSTRICH / 2.0, TAKTSTRICH);
-                strich(&mut a, x - TAKTSTRICH / 2.0 - 0.5, TAKTSTRICH);
-            } else {
-                strich(&mut a, x - TAKTSTRICH / 2.0, TAKTSTRICH);
+                if art == Strich::Doppelt { strich(&mut a, x - TAKTSTRICH / 2.0 - 0.5, TAKTSTRICH); }
             }
         }
         // Balken über zwei Systeme: jetzt, wo die Systeme liegen.

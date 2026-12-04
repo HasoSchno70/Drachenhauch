@@ -16,7 +16,7 @@ impl Stueck {
         if let Some(g) = self.grenzen.get(&pos) {
             let mut grenze = self.grenze_text(pos, true);
             // (ein einfacher Taktstrich steht überall)
-            if pos > 0 && !g.zu && !g.auf && !g.doppelt { grenze = grenze.replacen(" |", "", 1); }
+            if pos > 0 && !g.zu && !g.auf && g.strich == Default::default() { grenze = grenze.replacen(" |", "", 1); }
             t.push_str(&grenze);
         }
         if let Some(k) = self.schluessel_wechsel.get(&(s, pos)) { t.push_str(&format!(" clef={}", k.name())); }

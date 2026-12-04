@@ -13,7 +13,7 @@
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
 //! Attribute, Text und die fünf Entitäten -- keine Namensräume, kein Schema.
 
-use crate::modell::{zerlegen, Tempo, Zeigen, ohne_striche, STRICHE, TRILLERT, TRILLERZUG, staerke_klang, staerke_lesen, staerke_name, zahl, STAMM, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, HALS_HOCH, HALS_RUNTER, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
+use crate::modell::{Strich, zerlegen, Tempo, Zeigen, ohne_striche, STRICHE, TRILLERT, TRILLERZUG, staerke_klang, staerke_lesen, staerke_name, zahl, STAMM, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, HALS_HOCH, HALS_RUNTER, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
     MAX_SYSTEME, PPQ, STACCATO, TENUTO};
 use crate::griffbild::{self, Bild};
 use crate::partitur::Name;
@@ -610,6 +610,12 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
     }
     st.enden_kuerzen();
     st.tab_falten();
+    // (der letzte Strich ist von sich aus ein Schlussstrich)
+    let ende = st.laenge();
+    if let Some(g) = st.grenzen.get_mut(&ende).filter(|g| g.strich == Strich::Schluss) {
+        g.strich = Strich::Einfach;
+        if *g == Default::default() { st.grenzen.remove(&ende); }
+    }
     Ok((st, gelesen))
 }
 
@@ -874,7 +880,10 @@ fn marke_setzen(st: &mut Stueck, pos: i64, w: &str) {
     }
 }
 
-/// Wiederholungen, Klammern und Doppelstriche aus `<barline>` an der
+const STILE: [(Strich, &str); 5] = [(Strich::Doppelt, "light-light"), (Strich::Schluss, "light-heavy"),
+    (Strich::Gestrichelt, "dashed"), (Strich::Gepunktet, "dotted"), (Strich::Unsichtbar, "none")];
+
+/// Wiederholungen, Klammern und besondere Striche aus `<barline>` an der
 /// Grenze `pos` (links: Anfang des Takts, rechts: sein Ende).
 fn taktstrich_lesen(st: &mut Stueck, el: &Knoten, pos: i64, links: bool) {
     let g = st.grenzen.entry(pos).or_default();
@@ -897,7 +906,7 @@ fn taktstrich_lesen(st: &mut Stueck, el: &Knoten, pos: i64, links: bool) {
             _ => {}
         }
     }
-    if !links && el.text_von("bar-style") == Some("light-light") { g.doppelt = true; }
+    if let Some(s) = STILE.iter().find(|s| Some(s.1) == el.text_von("bar-style")).filter(|_| pos > 0 && el.kind("repeat").is_none()) { g.strich = s.0; }
     if *g == Default::default() { st.grenzen.remove(&pos); }
 }
 
@@ -1838,9 +1847,10 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
         let (volta, haken) = klammern[m];
         let volta_ende = volta.filter(|_| haken || klammern.get(m + 1).is_none_or(|k| k.0 != volta)
             || grenze(takt.ende()).volta.is_some());
-        if ge.zu || letzter || ge.doppelt || volta_ende.is_some() {
+        if ge.zu || letzter || ge.strich != Strich::Einfach || volta_ende.is_some() {
             x.push_str("      <barline location=\"right\">\n");
-            let stil = if ge.zu || letzter { "light-heavy" } else if ge.doppelt { "light-light" } else { "regular" };
+            let schluss = ge.zu || letzter && ge.strich == Strich::Einfach;
+            let stil = if schluss { "light-heavy" } else { STILE.iter().find(|s| s.0 == ge.strich).map_or("regular", |s| s.1) };
             x.push_str(&format!("        <bar-style>{}</bar-style>\n", stil));
             if let Some(n) = volta_ende {
                 x.push_str(&format!("        <ending number=\"{}\" type=\"{}\"/>\n", nummer(n), if haken { "stop" } else { "discontinue" }));
@@ -2040,6 +2050,26 @@ mod tests {
         assert!(lesen(&krumm, 0).unwrap_err().contains("laesst sich nicht schreiben"));
         assert!(lesen("<score-timewise/>", 0).unwrap_err().contains("ohne <part>"));
         assert!(lesen("<html/>", 0).unwrap_err().contains("kein MusicXML"));
+    }
+
+    #[test]
+    fn taktstriche() {
+        let t = "c5/1 |dashed d |dotted e |hidden f |final g || a |d |:e :|";
+        let s = stueck(t);
+        assert_eq!(s.grenzen.values().map(|g| g.strich).filter(|&s| s != Strich::Einfach).count(), 5);
+        let x = schreiben(&s);
+        for k in ["dashed", "dotted", "none", "light-light"] { assert_eq!(x.matches(&format!("<bar-style>{}<", k)).count(), 1, "{}", k); }
+        assert_eq!(lesen(&x, 0).unwrap().text(), s.text());
+        assert_eq!(stueck(&s.text()).text(), s.text());
+        // am Schluss steht er nicht da, ein anderer schon
+        let s = stueck("c5/1 | d |dashed");
+        assert_eq!(lesen(&schreiben(&s), 0).unwrap().text(), s.text());
+        assert!(!lesen(&schreiben(&stueck("c5/1 | d |")), 0).unwrap().text().contains("final"));
+        let striche = |t: &str| satz::setzen(&stueck(t), 40.0).linien.len();
+        let voll = striche("c5/1 | d | e |");
+        assert_eq!((striche("c5/1 |hidden d | e |"), striche("c5/1 |dashed d | e |"), striche("c5/1 | d | e |hidden")), (voll - 1, voll + 3, voll - 2));
+        let abc = crate::abc::lesen("X:1\nL:1/4\nK:C\nc4 .| d4 [|] e4 |] f4 || g4 |]", 0).unwrap().text();
+        for k in [" |dotted ", " |hidden ", " |final ", " ||"] { assert!(abc.contains(k), "{}", abc); }
     }
 
     #[test]
