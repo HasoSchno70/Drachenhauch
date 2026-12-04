@@ -797,7 +797,7 @@ CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 0
 HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, wall_slide, wall_jump, ledge, dash, dash_time, duck, push, climb, swim, breath, belt, health, safe
 HOP_NEW: kurz:2: speed muss 0 bis 5000 sein, nicht -4
-HOP_NEW: kurz:2: item kennt 'bridge' nicht -- es gibt size, gives, name = ...
+HOP_NEW: kurz:2: item kennt 'bridge' nicht -- es gibt size, gives, heals, safe, boost, back, name = ...
 HOP_NEW: kurz:2: 'licht' ist weder eine Kachelart noch ein Ding der Datei
 HOP_NEW: kurz:3: es fehlt der Start der Figur (@)
 HOP_NEW: kurz:3: das Zeichen '?' kennt das Level nicht
