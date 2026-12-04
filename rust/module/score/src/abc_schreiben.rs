@@ -7,7 +7,7 @@ use crate::trommel::{self, Form};
 use std::collections::BTreeMap;
 
 /// Verzierungen: ABC setzt sie vor die Note.
-const ZEICHEN: [(u32, &str); 19] = [
+const ZEICHEN: [(u64, &str); 19] = [
     (STACCATO, "."), (TENUTO, "!tenuto!"), (AKZENT, "!>!"), (MARCATO, "!marcato!"), (FERMATE, "!fermata!"), (TRILLER, "!trill!"), (TRILLERZUG, "!trill!"),
     (TREMOLO[0], "!/!"), (TREMOLO[1], "!//!"), (TREMOLO[2], "!///!"), (ARPEGGIO, "!arpeggio!"), (KEIL, "!wedge!"), (MORDENT, "!lowermordent!"),
     (PRALLER, "!uppermordent!"), (DOPPELSCHLAG, "!turn!"), (DOPPELSCHLAG_UM, "!invertedturn!"), (ABSTRICH, "!downbow!"), (AUFSTRICH, "!upbow!"), (ATEM, "!breath!"),

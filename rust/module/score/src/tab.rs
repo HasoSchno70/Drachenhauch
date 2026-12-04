@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::modell::{Element, Ergebnis, Kopf, Schluessel, Stueck, MAX_STIMMEN, NAMEN, STAMM};
+use crate::modell::{Element, Ergebnis, FLAGEOLETT, KREUZKOPF, ZIEHEN, ZUR_NAECHSTEN, Kopf, Schluessel, Stueck, MAX_STIMMEN, NAMEN, STAMM};
 use crate::satz::{self, Teil};
 
 /// Abstand zweier Saiten in Linienabständen.
@@ -120,14 +120,44 @@ impl Stueck {
     /// Die Griffe der Teile eines Systems auf dem Tab-System `s`, in ihrer Folge.
     pub(crate) fn griffe(&self, teile: &[Teil], von: usize, s: usize) -> BTreeMap<usize, Vec<Griff>> {
         let klingt = self.instrumente().iter().find(|i| i.systeme.contains(&s)).map(|i| self.klingt(i)).unwrap_or(0);
+        let auf_einer = self.auf_einer_saite(teile, von, s, klingt);
         let mut hand = 1;
         let mut aus = BTreeMap::new();
         for (k, t) in teile.iter().enumerate().filter(|(_, t)| t.system == von && !t.pause()) {
             if t.koepfe.iter().all(|k| k.fortsetzung) { continue; }
             let toene: Vec<i32> = t.koepfe.iter().map(|k| k.ton.midi() + klingt).collect();
-            let g = griff(&toene, &t.saiten, self.stimmung(s), hand);
+            let g = griff(&toene, auf_einer.get(&k).unwrap_or(&t.saiten), self.stimmung(s), hand);
             hand = hand_danach(&g, hand);
             aus.insert(k, g);
+        }
+        aus
+    }
+
+    /// Aufschlagen, Abziehen und Rutschen gehen nur auf einer Saite: je Teil
+    /// solcher Reihen einzelner Töne die Saite mit den kleinsten Bünden, auf der
+    /// alle liegen (oder die verlangte).
+    fn auf_einer_saite(&self, teile: &[Teil], von: usize, s: usize, klingt: i32) -> BTreeMap<usize, Vec<u8>> {
+        let mut aus: BTreeMap<usize, Vec<u8>> = BTreeMap::new();
+        for (k, t) in teile.iter().enumerate().filter(|(_, t)| t.system == von && t.koepfe.len() == 1) {
+            if aus.contains_key(&k) || t.koepfe[0].fortsetzung { continue; }
+            let mut reihe = vec![k];
+            let mut i = k;
+            while let Some(n) = teile[i].naechster.filter(|&n| teile[n].koepfe.len() == 1 && teile[n].system == von) {
+                let bindet = teile[i].koepfe[0].bogen;
+                if !bindet && teile[i].artikel & ZUR_NAECHSTEN == 0 { break; }
+                if !bindet { reihe.push(n); }
+                i = n;
+            }
+            if reihe.len() < 2 { continue; }
+            let verlangt = reihe.iter().find_map(|&k| teile[k].saiten.first().copied().filter(|&s| s > 0));
+            let stimmung = self.stimmung(s);
+            let summe = |saite: usize| -> Option<i32> {
+                reihe.iter().map(|&k| Some(teile[k].koepfe[0].ton.midi() + klingt - stimmung[saite]).filter(|b| (0..=BUENDE).contains(b))).sum()
+            };
+            let frei = (0..stimmung.len()).filter(|&i| verlangt.is_none_or(|v| i + v as usize == stimmung.len()));
+            if let Some((_, i)) = frei.filter_map(|i| summe(i).map(|b| (b, i))).min() {
+                for k in reihe { aus.insert(k, vec![(stimmung.len() - i) as u8]); }
+            }
         }
         aus
     }
@@ -140,7 +170,8 @@ impl Stueck {
             st.stimmen.resize(st.stimmen.len().max((s + 1) * MAX_STIMMEN), Vec::new());
             for (v, w) in self.stimmen_von(s - 1).zip(self.stimmen_von(s)) {
                 st.stimmen[w] = self.stimmen.get(v).into_iter().flatten().map(|e| Element {
-                    tuole: e.tuole, unsichtbar: e.unsichtbar, saiten: e.saiten.clone(), ..Element::neu(e.koepfe.clone(), e.dauer)
+                    tuole: e.tuole, unsichtbar: e.unsichtbar, saiten: e.saiten.clone(), artikel: e.artikel & (ZUR_NAECHSTEN | KREUZKOPF | FLAGEOLETT | ZIEHEN.iter().sum::<u64>()),
+                    ..Element::neu(e.koepfe.clone(), e.dauer)
                 }).collect();
             }
         }
@@ -177,6 +208,9 @@ impl Stueck {
             // der Reihe nach wie beim Setzen: die Hand liegt, wo sie wirklich war
             let teile = satz::teile(self);
             let wirklich = self.griffe(&teile, von, s);
+            let mut ohne = self.clone();
+            for v in ohne.stimmen_von(von) { for e in ohne.stimmen.get_mut(v).into_iter().flatten() { e.saiten.clear(); } }
+            if ohne.griffe(&satz::teile(&ohne), von, s) == wirklich { *self = ohne; continue; }
             let mut hand = 1;
             for (k, g) in wirklich {
                 let (Some((v, i, _)), false) = (teile[k].element.and_then(|e| self.element_nr(e)), teile[k].saiten.is_empty()) else {
@@ -215,6 +249,51 @@ mod tests {
 
     fn stueck(t: &str) -> Stueck { let mut s = Stueck::neu(); s.lesen(t).unwrap(); s }
     const GITARRE: &[i32] = STIMMUNGEN[0].1;
+
+    #[test]
+    fn gitarrentechniken() {
+        let t = "clef=treble8vb a3/8-ho b3 a3-gliss b3 g3/4-po d3 | a3/4~ a3/8-ho b3 <e3 g3>/4-x e4-bend2 | (c4/2-ho d4) staff=2 clef=tab".replace("(c4/2-ho d4)", "c4/2-ho( d4)");
+        let s = stueck(&t);
+        assert_eq!(s.text(), stueck(&s.text()).text());
+        assert!(s.text().contains("-ho") && s.text().contains("-bend2"), "{}", s.text());
+        // a b: auf der dritten Saite (2, 4), nicht b auf der leeren zweiten
+        let b = |s: &Stueck| -> Vec<Vec<(usize, i32)>> {
+            s.griffe(&satz::teile(s), 0, 1).values().map(|g| g.iter().flatten().map(|g| (6 - g.0, g.1)).collect()).collect()
+        };
+        let erwartet = vec![vec![(3, 2)], vec![(3, 4)], vec![(3, 2)], vec![(3, 4)], vec![(4, 5)], vec![(4, 0)], vec![(3, 2)], vec![(3, 4)], vec![(4, 2), (3, 0)]];
+        assert_eq!(b(&s)[..9], erwartet);
+        // eine verlangte Saite gilt für die Reihe
+        assert_eq!(b(&stueck("clef=treble8vb a3/8-ho-s4 b3 r/2. staff=2 clef=tab")), vec![vec![(4, 7)], vec![(4, 9)]]);
+        // der Bogen und die Buchstaben: in der Tabulatur, der Bogen auch über den Noten
+        let z = satz::setzen(&s, 400.0);
+        let w = |x: &str| z.woerter.iter().filter(|w| *w == x).count();
+        assert_eq!((w("H"), w("P"), w("full")), (3, 1, 1));
+        let allein = satz::setzen(&stueck("a3/8-ho b3-po a3 c4-bend1 r/2"), 400.0);
+        assert_eq!(allein.woerter, ["H", "P", "½"]);
+        // ein geschriebener Bogen wird nicht verdoppelt
+        let dreiecke = |t: &str| satz::setzen(&stueck(t), 400.0).dreiecke.len();
+        assert_eq!(dreiecke("a3/4-ho( b3) r/2"), dreiecke("a3/4-ho b3 r/2"));
+        assert!(dreiecke("a3/4-ho b3 r/2") > dreiecke("a3/4 b3 r/2"));
+        // MusicXML, hin und zurück
+        let x = musicxml::schreiben(&s);
+        assert_eq!(x.matches("<hammer-on type=\"start\"").count(), x.matches("<hammer-on type=\"stop\"").count());
+        assert!(x.contains("<bend-alter>2</bend-alter>"));
+        let zurueck = musicxml::lesen(&x, 0).unwrap();
+        assert_eq!(b(&zurueck), b(&s));
+        assert_eq!(zurueck.text(), s.text());
+        // ohne eine Note danach führt nichts hin
+        assert!(satz::teile(&stueck("a3/2-ho r/2"))[0].artikel == 0);
+        let v = stueck("g4/2-vib a4-tr");
+        assert_eq!(musicxml::lesen(&musicxml::schreiben(&v), 0).unwrap().text(), v.text());
+    }
+
+    #[test]
+    fn gezogene_saite_klingt() {
+        let t: Vec<(f64, f64)> = stueck("tempo=60 d4/1-bend2").ereignisse().iter().map(|e| (e[0], e[2])).collect();
+        assert_eq!(t, vec![(0.0, 62.0), (0.25, 63.0), (0.375, 64.0)]);
+        let t: f64 = stueck("d4/1-bend4").ereignisse().iter().map(|e| e[1]).sum();
+        assert_eq!(t, 4.0);
+    }
 
     #[test]
     fn griffe_finden() {

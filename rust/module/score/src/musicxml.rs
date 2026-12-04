@@ -13,7 +13,7 @@
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
 //! Attribute, Text und die fünf Entitäten -- keine Namensräume, kein Schema.
 
-use crate::modell::{Strich, zerlegen, Tempo, Zeigen, ohne_striche, STRICHE, TRILLERT, TRILLERZUG, staerke_klang, staerke_lesen, staerke_name, zahl, STAMM, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, HALS_HOCH, HALS_RUNTER, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
+use crate::modell::{Strich, AUFSCHLAG, ABZUG, VIBRATO, ZIEHEN, zerlegen, Tempo, Zeigen, ohne_striche, STRICHE, TRILLERT, TRILLERZUG, staerke_klang, staerke_lesen, staerke_name, zahl, STAMM, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, HALS_HOCH, HALS_RUNTER, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
     MAX_SYSTEME, PPQ, STACCATO, TENUTO};
 use crate::griffbild::{self, Bild};
 use crate::partitur::Name;
@@ -771,7 +771,7 @@ fn lyric_lesen(st: &mut Stueck, el: &Knoten, v: usize, melisma: &mut [bool; MAX_
 }
 
 /// Artikulation und Verzierungen: Bit, Gruppe und Name in `<notations>`.
-const ZEICHEN: [(u32, &str, &str); 14] = [(STACCATO, "articulations", "staccato"), (TENUTO, "articulations", "tenuto"), (AKZENT, "articulations", "accent"),
+const ZEICHEN: [(u64, &str, &str); 14] = [(STACCATO, "articulations", "staccato"), (TENUTO, "articulations", "tenuto"), (AKZENT, "articulations", "accent"),
     (MARCATO, "articulations", "strong-accent"), (KEIL, "articulations", "staccatissimo"), (ATEM, "articulations", "breath-mark"),
     (ZAESUR, "articulations", "caesura"), (TRILLERT, "ornaments", "trill-mark"), (MORDENT, "ornaments", "mordent"), (PRALLER, "ornaments", "inverted-mordent"),
     (DOPPELSCHLAG, "ornaments", "turn"), (DOPPELSCHLAG_UM, "ornaments", "inverted-turn"), (ABSTRICH, "technical", "down-bow"), (AUFSTRICH, "technical", "up-bow")];
@@ -800,11 +800,21 @@ fn notationen_lesen(st: &mut Stueck, el: &Knoten, v: usize, legato: &mut [Vec<St
                 "tremolo" if k.attr("type").unwrap_or("single") == "single" =>
                     k.text.trim().parse::<usize>().ok().and_then(|n| TREMOLO.get(n.wrapping_sub(1))).copied().unwrap_or(0),
                 "trill-mark" => TRILLER,
+                "hammer-on" if k.attr("type") == Some("start") => AUFSCHLAG,
+                "pull-off" if k.attr("type") == Some("start") => ABZUG,
+                "bend" => match k.text_von("bend-alter").and_then(|a| a.parse::<f64>().ok()) {
+                    Some(a) if a > 0.0 => ZIEHEN[(a.round() as usize).clamp(1, 4) - 1],
+                    _ => 0,
+                },
                 name => ZEICHEN.iter().find(|z| z.2 == name).map(|z| z.0).unwrap_or(0),
             };
         }
         if n.alle("glissando").chain(n.alle("slide")).any(|g| g.attr("type") == Some("start")) { e.artikel |= GLISSANDO; }
-        if n.alle("ornaments").flat_map(|o| o.alle("wavy-line")).any(|w| w.attr("type") == Some("start")) { e.artikel |= TRILLERT; }
+        if n.alle("ornaments").flat_map(|o| o.alle("wavy-line")).any(|w| w.attr("type") == Some("start")) {
+            // eine Schlange ohne tr, die an derselben Note endet, ist ein Vibrato
+            let allein = n.alle("ornaments").flat_map(|o| o.alle("wavy-line")).any(|w| w.attr("type") == Some("stop")) && e.artikel & TRILLER == 0;
+            e.artikel |= if allein { VIBRATO } else { TRILLERT };
+        }
         if e.artikel & TRILLERZUG != 0 { e.artikel &= !TRILLER; }
         if n.kind("fermata").is_some() { e.artikel |= FERMATE; }
         if n.kind("arpeggiate").is_some() { e.artikel |= ARPEGGIO; }
@@ -1067,7 +1077,7 @@ fn attribute(st: &mut Stueck, el: &Knoten, nr: &str, teilung: &mut f64, pos: i64
             let alter = t.text_von("tuning-alter").and_then(|a| a.parse::<f64>().ok()).unwrap_or(0.0) as i32;
             Some((t.text_von("tuning-octave")?.parse::<i32>().ok()? + 1) * 12 + STAMM[stufe] + alter)
         }).collect();
-        if st.tab(s) && (3..=10).contains(&saiten.len()) { st.stimmungen.insert(s, saiten); }
+        if st.tab(s) && (3..=10).contains(&saiten.len()) && saiten != crate::tab::GITARRE { st.stimmungen.insert(s, saiten); }
     }
     if let Some(t) = el.kind("transpose").filter(|_| st.versatz.is_empty()) {
         let z = |n: &str| t.text_von(n).and_then(|c| c.parse::<f64>().ok()).unwrap_or(0.0) as i32;
@@ -1394,6 +1404,7 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, balken: &str, teil: usize, sti
     for gruppe in ["articulations", "ornaments", "technical"] {
         let mut drin: String = ZEICHEN.iter().filter(|(b, g, _)| t.artikel & b != 0 && *g == gruppe).map(|(_, _, n)| format!("            <{}/>\n", n)).collect();
         if gruppe == "ornaments" {
+            if t.artikel & VIBRATO != 0 { drin.push_str("            <wavy-line type=\"start\" number=\"2\"/>\n            <wavy-line type=\"stop\" number=\"2\"/>\n"); }
             if t.artikel & TRILLERZUG != 0 { drin.push_str("            <wavy-line type=\"start\" number=\"1\"/>\n"); }
             if t.zug_zu { drin.push_str("            <wavy-line type=\"stop\" number=\"1\"/>\n"); }
             if let Some(n) = TREMOLO.iter().position(|b| t.artikel & b != 0) { drin.push_str(&format!("            <tremolo type=\"single\">{}</tremolo>\n", n + 1)); }
@@ -1402,9 +1413,16 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, balken: &str, teil: usize, sti
                 drin.push_str(&format!("            <tremolo type=\"{}\">{}</tremolo>\n", art, tremolo));
             }
         }
+        if gruppe == "technical" {
+            for (bit, name, wort) in [(AUFSCHLAG, "hammer-on", "H"), (ABZUG, "pull-off", "P")] {
+                if t.zu & bit != 0 { drin.push_str(&format!("            <{} type=\"stop\" number=\"1\"/>\n", name)); }
+                if t.artikel & bit != 0 { drin.push_str(&format!("            <{0} type=\"start\" number=\"1\">{1}</{0}>\n", name, wort)); }
+            }
+            if let Some(n) = ZIEHEN.iter().position(|b| t.artikel & b != 0) { drin.push_str(&format!("            <bend><bend-alter>{}</bend-alter></bend>\n", n + 1)); }
+        }
         if !drin.is_empty() { einmal.push_str(&format!("          <{0}>\n{1}          </{0}>\n", gruppe, drin)); }
     }
-    if t.gliss_zu { einmal.push_str("          <slide type=\"stop\" number=\"1\"/>\n"); }
+    if t.zu & GLISSANDO != 0 { einmal.push_str("          <slide type=\"stop\" number=\"1\"/>\n"); }
     if t.artikel & GLISSANDO != 0 { einmal.push_str("          <slide type=\"start\" number=\"1\"/>\n"); }
     if t.artikel & FERMATE != 0 { einmal.push_str("          <fermata type=\"upright\"/>\n"); }
     if t.pause() {
