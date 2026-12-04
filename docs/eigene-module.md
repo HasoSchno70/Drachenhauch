@@ -496,7 +496,9 @@ um, `SCORE_GLYPH_OUTLINE` liefert die Umrisse der Zeichen für ein PDF, und `SCO
 Keyboard) als Noten: quantisiert, mit Triolen, Stimmen, Systemen, Tonart
 und Schreibweise. Das Modul rechnet, das Programm zeichnet und
 spielt -- wie, zeigt
-[`examples/notensatz/main.dh`](../examples/notensatz/main.dh). Jede
+[`examples/notensatz/main.dh`](../examples/notensatz/main.dh). Einen ganzen
+Noteneditor mit Menü, Werkzeugleisten und Schreiben mit Maus, Tasten oder
+einer MIDI-Tastatur enthält [`examples/notensatz/editor.dh`](../examples/notensatz/editor.dh). Jede
 Fassung ab 2026.57 hängt es als `drachenhauch-modul-score.zip` an ihr
 Release (`dhrt paket suche notensatz`); selbst bauen: `cargo build --release`
 im Ordner des Moduls.

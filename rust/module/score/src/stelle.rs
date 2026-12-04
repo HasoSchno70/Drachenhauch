@@ -2,7 +2,8 @@
 //! Akkordsymbol, Text --, als Notentext gefragt und gesetzt. Gelesen wird es
 //! vom selben Leser wie das Stück: er bekommt ein leeres Stück bis dorthin.
 
-use crate::modell::{staerke_name, tonart_name, viertel, Ergebnis, Stueck, MAX_STIMMEN};
+use crate::modell::{staerke_name, tonart_name, viertel, Element, Ergebnis, Stueck, MAX_STIMMEN};
+use crate::takte::pausen;
 
 impl Stueck {
     /// Die Angaben im System `s` bei `pos`: die der Taktgrenze (für alle
@@ -74,9 +75,37 @@ impl Stueck {
                 return Err(format!("damit laege Schlag {} mitten im Takt, dort steht aber etwas am Taktstrich", viertel(p)));
             }
         }
+        let anfaenge = |s: &Stueck| s.takte_bis(laenge).iter().map(|t| t.start).collect::<Vec<_>>();
+        if anfaenge(&n) != anfaenge(self) { n.pausen_ordnen(pos); }
         Stueck::neu().lesen(&n.text()).map_err(|e| format!("so geht das Stueck nicht auf: {}", e))?;
         *self = n;
         Ok(())
+    }
+
+    /// Die Pausen ab `ab` auf die Takte verteilen, nachdem die sich verschoben
+    /// haben: wo ein ganzer Takt schweigt, steht eine Taktpause, und der letzte
+    /// Takt wird voll (nach einem Auftakt ist er kürzer), samt dem, was am
+    /// Schluss steht.
+    fn pausen_ordnen(&mut self, ab: i64) {
+        let laenge = self.laenge();
+        let takte = self.takte_bis(laenge);
+        let striche: Vec<i64> = takte.iter().map(|t| t.start).collect();
+        let schluss = laenge.max(takte[takte.len() - 1].ende() - self.auftakt());
+        if schluss > laenge { if let Some(g) = self.grenzen.remove(&laenge) { self.grenzen.insert(schluss, g); } }
+        for v in 0..self.stimmen.len() {
+            let (mut neu, mut p, mut seit) = (Vec::new(), 0, None);
+            for e in std::mem::take(&mut self.stimmen[v]) {
+                let schlicht = e == Element::neu(Vec::new(), e.dauer);
+                if p >= ab && schlicht { seit.get_or_insert(p); } else {
+                    if let Some(a) = seit.take() { pausen(&mut neu, a, p, &striche, false); }
+                    neu.push(e.clone());
+                }
+                p += e.dauer;
+            }
+            let bis = if p == laenge { schluss } else { p };
+            if seit.is_some() || bis > p { pausen(&mut neu, seit.unwrap_or(p), bis, &striche, false); }
+            self.stimmen[v] = neu;
+        }
     }
 }
 
@@ -122,6 +151,20 @@ mod tests {
             a.angaben_setzen(s, schlag * PPQ, "").unwrap();
             if !angaben.starts_with("time=2/2") { assert_eq!(a.text(), stueck(LIED).text()); }
         }
+    }
+
+    #[test]
+    fn andere_taktart_ordnet_die_pausen() {
+        let nach = |t: &str, b: i64, a: &str| { let mut s = stueck(t); s.angaben_setzen(0, b * PPQ, a).unwrap(); s.text().split_once('\n').unwrap().1.trim().replace('\n', " ") };
+        assert_eq!(nach("c4/2 r | R | R | R |", 0, "time=3/4"), "c4/2 r/4 | r/2. | r/2. | r/2. | r/2. | r/2. |");
+        // eine Fermate bleibt, was vor der Stelle steht, auch; Noten gehen über den Strich
+        assert_eq!(nach("r/4 r r r | R | r/4-fermata r/2. | d/1 | staff=2 c4/1 | R | R | R |", 4, "time=2/4"),
+            "r/4 r/4 r/4 r/4 | time=2/4 r/2 | r/2 | r/4-fermata r/4 | r/2 | d4/1 | staff=2 clef=treble c4/1 | r/2 | r/2 | r/2 | r/2 | r/2 | r/2 |");
+        assert_eq!(nach("R | R |", 4, "key=G"), "r/1 | key=G r/1 |");
+        // steht am Schluss etwas, bleibt er, wo er ist
+        assert_eq!(nach("R | R :|", 0, "time=3/4"), "r/2. | r/2. | r/2. :|");
+        assert_eq!(nach("R | c4/1 :|", 0, "time=3/4"), "r/2. | r/4 c4/1 r/4 :|");
+        assert_eq!(nach("partial=1/4 c4/4 | R | d/2 r/4 |", 0, "time=3/4 partial=1/4"), "partial=1/4 c4/4 | r/2. | r/4 d4/2 | r/2");
     }
 
     /// Eine Stärke, die auf die nächste Note wartet, wartet weiter.

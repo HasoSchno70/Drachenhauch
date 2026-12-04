@@ -1,0 +1,147 @@
+' ============================================================
+'  Noten von einer MIDI-Tastatur in den Noteneditor
+' ============================================================
+'  Gehoert zu editor.dh. Zwei Wege: Beim Schreiben setzt jede Taste eine Note
+'  an die Marke, zusammen gedrueckte einen Akkord (taste). Beim Einspielen laeuft
+'  das Stueck mit Metronom, und SCORE_FROM_NOTES macht Noten aus dem Gespielten
+'  (aufnehmen, aufnahmeSetzen).
+'  Das Modul midi steckt nicht in jedem Bau von dhrt: OPTIONAL.
+' ============================================================
+IMPORT "midi" OPTIONAL
+
+DIM tastatur AS INTEGER = -1            ' der offene Eingang
+DIM gehalten AS ARRAY OF INTEGER        ' die Tasten, die unten sind ...
+DIM seit AS ARRAY OF FLOAT              ' ... ab welchem Schlag und ...
+DIM fest AS ARRAY OF INTEGER            ' ... wie fest angeschlagen
+DIM nimmtAuf AS BOOLEAN = FALSE
+DIM aufAb AS FLOAT = 0                  ' hier beginnt die Aufnahme: geschrieben ...
+DIM aufGespielt AS FLOAT = 0            ' ... und gespielt
+DIM aufStand AS FLOAT = 0               ' so weit ist sie
+DIM gespielt AS ARRAY OF FLOAT          ' fuenf Zahlen je Note, wie SCORE_FROM_NOTES sie nimmt
+
+SUB tastaturMenue(menu AS INTEGER)
+    DIM u AS INTEGER = GUI_SUBMENU(menu, "MIDI-Tastatur")
+    IF NOT MODULE_AVAILABLE("midi") THEN
+        eintrag(u, "gibt es in dieser Laufzeit nicht", "")
+        RETURN
+    END IF
+    DIM k AS INTEGER
+    FOR k = 0 TO MIDI_IN_COUNT() - 1
+        eintrag(u, MIDI_IN_NAME$(k), "tastatur " + STR$(k))
+    NEXT
+    eintrag(u, IIF(MIDI_IN_COUNT() = 0, "keine gefunden", "keine"), "tastatur -1")
+END SUB
+
+SUB tastaturWaehlen(k AS INTEGER)
+    IF tastatur >= 0 THEN MIDI_IN_CLOSE(tastatur)
+    tastatur = -1
+    gehalten = []
+    seit = []
+    fest = []
+    IF k < 0 THEN RETURN
+    TRY
+        tastatur = MIDI_IN_OPEN(k)
+        melden(MIDI_IN_NAME$(k) + " ist bereit.")
+    CATCH e
+        melden(e)
+    END TRY
+END SUB
+
+' Der Schlag der Aufnahme, der gerade klingt (davor: negativ).
+FUNCTION aufSchlag() AS FLOAT
+    DIM s AS FLOAT = AUDIO_CLOCK_TICKS(uhr) / TICKS + abSekunde
+    DIM a AS FLOAT = SCORE_SECONDS(stueck, aufGespielt)
+    IF s < a THEN RETURN (s - a) / (SCORE_SECONDS(stueck, aufGespielt + 1) - a)
+    RETURN SCORE_BEAT_AT(stueck, s) - aufGespielt
+END FUNCTION
+
+' Eine Taste geht hinunter (staerke > 0) oder hoch.
+SUB taste(midi AS INTEGER, staerke AS INTEGER, schlag AS FLOAT = 0)
+    DIM i AS INTEGER = ARRAY_INDEXOF(gehalten, midi)
+    IF i >= 0 THEN
+        ' wer kurz vor dem ersten Schlag anfaengt, meint ihn
+        IF nimmtAuf AND seit[i] > -0.4 THEN
+            DIM a AS FLOAT = MAX(0.0, seit[i])
+            FOR EACH x IN [a, MAX(0.05, schlag - a), midi, fest[i], 0]
+                ARRAY_PUSH(gespielt, x)
+            NEXT
+        END IF
+        ARRAY_REMOVE_AT(gehalten, i)
+        ARRAY_REMOVE_AT(seit, i)
+        ARRAY_REMOVE_AT(fest, i)
+    END IF
+    IF staerke = 0 THEN RETURN
+    IF schreibt AND NOT nimmtAuf AND NOT GUI_MODAL() THEN
+        IF LEN(gehalten) = 0 THEN
+            schreibenAn(mBeat, mSys, SCORE_PITCH_NAME$(stueck, midi, MIN(mBeat, stueckEnde()), mSys), midi)
+        ELSE
+            dazu(elementAn(mBeat - 0.01, mSys, stimme), midi)
+        END IF
+    ELSE
+        hoeren(midi, mSys)
+    END IF
+    ARRAY_PUSH(gehalten, midi)
+    ARRAY_PUSH(seit, schlag)
+    ARRAY_PUSH(fest, staerke)
+END SUB
+
+' Je Bild einmal.
+SUB tastaturLesen()
+    IF nimmtAuf THEN
+        IF spielt THEN aufStand = aufSchlag() ELSE aufnahmeSetzen()
+    END IF
+    IF tastatur < 0 THEN RETURN
+    WHILE MIDI_NEXT(tastatur)
+        IF MIDI_IS_NOTE_ON(tastatur) THEN taste(MIDI_NOTE(tastatur), MIDI_VELOCITY(tastatur), aufStand)
+        IF MIDI_IS_NOTE_OFF(tastatur) THEN taste(MIDI_NOTE(tastatur), 0, aufStand)
+    WEND
+END SUB
+
+' Ab dem Takt der Marke: ein Takt Metronom voraus, dann spielt das Stueck mit.
+SUB aufnehmen()
+    DIM takt AS INTEGER = erster()
+    aufAb = SCORE_MEASURE_START(stueck, takt)
+    aufGespielt = MAX(0.0, SCORE_BEAT_PLAYED(stueck, aufAb))
+    gespielt = []
+    gehalten = []
+    seit = []
+    fest = []
+    abspielen(aufGespielt, SCORE_MEASURE_START(stueck, takt + 1) - aufAb)
+    nimmtAuf = TRUE
+    melden("Es geht los nach einem Takt. Leertaste: fertig.")
+END SUB
+
+' Das Gespielte als Noten in das Stueck: in die Systeme des Instruments, an dem
+' die Marke steht.
+SUB aufnahmeSetzen()
+    ' was noch unten ist, endet hier
+    WHILE LEN(gehalten) > 0
+        taste(gehalten[0], 0, aufStand)
+    WEND
+    nimmtAuf = FALSE
+    IF LEN(gespielt) = 0 THEN
+        melden("Es kam keine Note an" + IIF(tastatur < 0, ": erst unter Noten eine MIDI-Tastatur wählen.", "."))
+        RETURN
+    END IF
+    DIM teil AS INTEGER = instrument((mSys - 1) * 4)
+    DIM sys AS INTEGER = SCORE_PART_STAFF(stueck, teil)
+    DIM systeme AS INTEGER = IIF(teil < SCORE_PART_COUNT(stueck) - 1, SCORE_PART_STAFF(stueck, MIN(teil + 1, SCORE_PART_COUNT(stueck) - 1)), SCORE_STAFF_COUNT(stueck) + 1) - sys
+    ' nur das Klavier spielt in zwei Systeme; eine Tabulatur schreibt sich selbst
+    systeme = IIF(systeme > 1 AND SCORE_STAFF_CLEF$(stueck, sys + 1) <> "tab", 2, 1)
+    IF systeme = 1 THEN sys = mSys
+    DIM lang AS FLOAT = SCORE_MEASURE_START(stueck, SCORE_MEASURE_AT(stueck, aufAb) + 1) - aufAb
+    DIM optionen AS STRING = "time=" + STR$(INT(ROUND(lang * 4))) + "/16 key=" + STR$(SCORE_BEAT_KEY(stueck, aufAb, sys)) + " dynamics=off staves=" + STR$(systeme)
+    IF SCORE_STAFF_CLEF$(stueck, sys) = "percussion" THEN optionen = optionen + " clefs=percussion"
+    vorher()
+    TRY
+        DIM neu AS SCORE = SCORE_FROM_NOTES(gespielt, optionen)
+        DIM bis AS FLOAT = MIN(stueckEnde() - aufAb, SCORE_MEASURE_START(neu, SCORE_MEASURES(neu)))
+        SCORE_PASTE(stueck, aufAb, SCORE_COPY$(neu, 0, bis, 1, systeme), sys)
+        SCORE_FREE(neu)
+        waehlen(aufAb, aufAb + bis, sys, sys + systeme - 1, 0)
+        melden(IIF(LEN(gespielt) = 5, "eine Note", STR$(LEN(gespielt) \ 5) + " Noten") + " eingespielt")
+    CATCH e
+        misslungen(e)
+    END TRY
+    satz()
+END SUB

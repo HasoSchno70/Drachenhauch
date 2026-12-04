@@ -17,9 +17,11 @@
 
 mod abc;
 mod abc_schreiben;
+mod anbau;
 mod aus_midi;
 mod ausschnitt;
 mod ausgabe;
+mod besetzung;
 mod generalbass;
 mod taktart;
 mod glyphen;
@@ -205,6 +207,58 @@ fn part_staff(r: &mut Ruf) -> Result<(), Fehler> {
     let i = instrument(r)?;
     r.gib_ganz(i.systeme.start as i64 + 1);
     Ok(())
+}
+
+fn part_abbr(r: &mut Ruf) -> Result<(), Fehler> {
+    let i = instrument(r)?;
+    r.gib_text(&i.name.kurz);
+    Ok(())
+}
+
+/// Ein Instrument dazu, aus Notentext; die Antwort ist seine Nummer.
+fn part_add(r: &mut Ruf) -> Result<(), Fehler> {
+    let (text, wo) = (r.text(1)?, r.ganz_oder(2, -1)?);
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let zahl = p.stueck.instrumente().len();
+    let wo = match usize::try_from(wo) {
+        Ok(w) if w <= zahl => w,
+        _ if wo == -1 => zahl,
+        _ => return Err(r.fehler(&format!("part {} -- erwartet 0 bis {} oder -1 (unten)", wo, zahl))),
+    };
+    p.stueck.instrument_dazu(text, wo).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    r.gib_ganz(wo as i64);
+    Ok(())
+}
+
+fn part_delete(r: &mut Ruf) -> Result<(), Fehler> {
+    instrument(r)?;
+    let i = r.ganz(1)? as usize;
+    takte_aendern(r, |s| s.instrument_weg(i))
+}
+
+fn part_move(r: &mut Ruf) -> Result<(), Fehler> {
+    instrument(r)?;
+    let (i, ziel) = (r.ganz(1)? as usize, r.ganz(2)?);
+    takte_aendern(r, |s| {
+        let zahl = s.instrumente().len();
+        let z = usize::try_from(ziel).ok().filter(|z| *z < zahl).ok_or_else(|| format!("target {} -- erwartet 0 bis {}", ziel, zahl - 1))?;
+        s.instrument_ruecken(i, z);
+        Ok(())
+    })
+}
+
+fn part_set_name(r: &mut Ruf) -> Result<(), Fehler> {
+    instrument(r)?;
+    let (i, name, kurz) = (r.ganz(1)? as usize, r.text(2)?, if r.anzahl() > 3 { r.text(3)? } else { "" });
+    takte_aendern(r, |s| s.instrument_nennen(i, name, kurz))
+}
+
+fn part_set_program(r: &mut Ruf) -> Result<(), Fehler> {
+    instrument(r)?;
+    let (i, n) = (r.ganz(1)? as usize, r.ganz(2)?);
+    if !(1..=128).contains(&n) { return Err(r.fehler(&format!("program {} -- erwartet 1 bis 128 (General MIDI, Violine: 41)", n))); }
+    takte_aendern(r, |s| { s.instrument_klingt_als(i, n as u8); Ok(()) })
 }
 
 /// Ein Instrument als eigenes Stueck -- ohne die Umbrueche der Partitur.
@@ -436,18 +490,7 @@ fn note_set_pitches(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let (v, k, start) = element(r, p, 1)?;
     let koepfe = koepfe_an(p, &midi, v, start);
-    let e = &mut p.stueck.stimmen[v][k];
-    e.koepfe = koepfe;
-    e.unsichtbar = false;
-    e.finger.truncate(e.koepfe.len());
-    e.saiten.truncate(e.koepfe.len());
-    if e.koepfe.is_empty() {
-        e.artikel &= modell::FERMATE;
-        e.legato_auf = 0;
-        e.legato_zu = 0;
-    } else {
-        e.artikel &= !modell::WIE_DAVOR;
-    }
+    p.stueck.toene_setzen(v, k, koepfe);
     p.geaendert();
     Ok(())
 }
@@ -534,15 +577,87 @@ fn add_slur(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// Legatoboegen wegnehmen, die an einem Element beginnen oder enden.
+fn remove_slur(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    let gab = p.stueck.boegen_weg(v, k);
+    p.geaendert();
+    r.gib_bool(gab);
+    Ok(())
+}
+
+fn note_set_tie(r: &mut Ruf) -> Result<(), Fehler> {
+    let an = r.schalter(2)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    p.stueck.halten(v, k, an).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+fn note_get_tie(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    r.gib_bool(p.stueck.stimmen[v][k].koepfe.iter().any(|k| k.bogen));
+    Ok(())
+}
+
+fn note_set_name(r: &mut Ruf) -> Result<(), Fehler> {
+    let text = r.text(2)?.to_string();
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    p.stueck.namen_setzen(v, k, &text).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+fn note_get_name(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    r.gib_text(&p.stueck.namen_lesen(v, k));
+    Ok(())
+}
+
+fn note_respell(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    p.stueck.anders_schreiben(v, k);
+    p.geaendert();
+    Ok(())
+}
+
+/// Die Strophe (Argument `i`, sonst die erste), ab 0.
+fn strophe(r: &Ruf, i: usize) -> Result<u8, Fehler> {
+    let n = r.ganz_oder(i, 1)?;
+    if !(1..=modell::MAX_STROPHEN as i64).contains(&n) { return Err(r.fehler(&format!("verse {} -- erwartet 1 bis {}", n, modell::MAX_STROPHEN))); }
+    Ok((n - 1) as u8)
+}
+
+fn note_set_lyric(r: &mut Ruf) -> Result<(), Fehler> {
+    let (text, n) = (r.text(2)?.to_string(), strophe(r, 3)?);
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    p.stueck.silbe_setzen(v, k, n, &text).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+fn note_get_lyric(r: &mut Ruf) -> Result<(), Fehler> {
+    let n = strophe(r, 2)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    let t = p.stueck.stimmen[v][k].silbe(n).map(|s| modell::silben_text(std::slice::from_ref(s))).unwrap_or_default();
+    r.gib_text(&t);
+    Ok(())
+}
+
 /// Liedtext für die nächsten Noten der aktuellen Stimme.
 fn add_lyrics(r: &mut Ruf) -> Result<(), Fehler> {
     let text = r.text(1)?.to_string();
-    let n = r.ganz_oder(2, 1)?;
-    if !(1..=modell::MAX_STROPHEN as i64).contains(&n) {
-        return Err(r.fehler(&format!("verse {} -- erwartet 1 bis {}", n, modell::MAX_STROPHEN)));
-    }
+    let n = strophe(r, 2)?;
     let p: &mut Partitur = r.handle(0, SCORE)?;
-    p.stueck.lied_hinzu((n - 1) as u8, &text);
+    p.stueck.lied_hinzu(n, &text);
     Ok(())
 }
 
@@ -712,6 +827,30 @@ fn point(r: &mut Ruf) -> Result<(), Fehler> {
     let o = p.satz.as_ref().and_then(|s| p.stueck.ort(s, x, y, raster));
     let aus: Vec<[f64; 5]> = o.map(|o| [o.pos as f64 / modell::PPQ as f64, (o.system + 1) as f64, o.ton.midi() as f64, o.x, o.y]).into_iter().collect();
     zahlen(r, &aus)
+}
+
+/// Wo ein geschriebener Schlag im Satz liegt.
+fn beat_rect(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (s, pos) = stelle(r, p, 2)?;
+    let k = gesetzt(r, p)?.schlag_rechteck(pos as f64 / modell::PPQ as f64, s);
+    zahlen(r, &k.into_iter().collect::<Vec<_>>())
+}
+
+/// Wann ein geschriebener Schlag zum ersten Mal erklingt.
+fn beat_played(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (_, pos) = stelle(r, p, 9)?;
+    r.gib_zahl(p.stueck.gespielt_ab(pos).map(|t| t as f64 / modell::PPQ as f64).unwrap_or(-1.0));
+    Ok(())
+}
+
+/// Die Tonart an einem geschriebenen Schlag.
+fn beat_key(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (s, pos) = stelle(r, p, 2)?;
+    r.gib_ganz(p.stueck.tonart_in(s, pos) as i64);
+    Ok(())
 }
 
 /// Ein MIDI-Ton, wie ihn der Notentext schreibt.
@@ -977,6 +1116,12 @@ modul!("score",
         befehl!("SCORE_PART_NAME$", "SCORE_PART_NAME$(score: SCORE, part: INTEGER) AS STRING", part_name),
         befehl!("SCORE_PART_PROGRAM", "SCORE_PART_PROGRAM(score: SCORE, part: INTEGER) AS INTEGER", part_program),
         befehl!("SCORE_PART_STAFF", "SCORE_PART_STAFF(score: SCORE, part: INTEGER) AS INTEGER", part_staff),
+        befehl!("SCORE_PART_ABBR$", "SCORE_PART_ABBR$(score: SCORE, part: INTEGER) AS STRING", part_abbr),
+        befehl!("SCORE_PART_ADD", "SCORE_PART_ADD(score: SCORE, text: STRING, part: INTEGER = -1) AS INTEGER", part_add),
+        befehl!("SCORE_PART_DELETE", "SCORE_PART_DELETE(score: SCORE, part: INTEGER)", part_delete),
+        befehl!("SCORE_PART_MOVE", "SCORE_PART_MOVE(score: SCORE, part: INTEGER, target: INTEGER)", part_move),
+        befehl!("SCORE_PART_SET_NAME", "SCORE_PART_SET_NAME(score: SCORE, part: INTEGER, name: STRING, abbr: STRING = \"\")", part_set_name),
+        befehl!("SCORE_PART_SET_PROGRAM", "SCORE_PART_SET_PROGRAM(score: SCORE, part: INTEGER, program: INTEGER)", part_set_program),
         befehl!("SCORE_PART_EXTRACT", "SCORE_PART_EXTRACT(score: SCORE, part: INTEGER) AS SCORE", part_extract),
         befehl!("SCORE_SAVE", "SCORE_SAVE(score: SCORE, path: STRING)", save),
         befehl!("SCORE_SVG$", "SCORE_SVG$(score: SCORE, page: INTEGER = -1) AS STRING", svg_text),
@@ -1028,6 +1173,9 @@ modul!("score",
         befehl!("SCORE_REDO", "SCORE_REDO(score: SCORE) AS BOOLEAN", redo),
         befehl!("SCORE_COPY$", "SCORE_COPY$(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1, staves: INTEGER = 1) AS STRING", copy),
         befehl!("SCORE_PASTE", "SCORE_PASTE(score: SCORE, beat: FLOAT, text: STRING, staff: INTEGER = 1) AS FLOAT", paste),
+        befehl!("SCORE_BEAT_RECT", "SCORE_BEAT_RECT(score: SCORE, beat: FLOAT, staff: INTEGER = 1) AS ARRAY OF FLOAT", beat_rect),
+        befehl!("SCORE_BEAT_KEY", "SCORE_BEAT_KEY(score: SCORE, beat: FLOAT, staff: INTEGER = 1) AS INTEGER", beat_key),
+        befehl!("SCORE_BEAT_PLAYED", "SCORE_BEAT_PLAYED(score: SCORE, beat: FLOAT) AS FLOAT", beat_played),
         befehl!("SCORE_POINT", "SCORE_POINT(score: SCORE, x: FLOAT, y: FLOAT, grid: FLOAT = 1) AS ARRAY OF FLOAT", point),
         befehl!("SCORE_PITCH_NAME$", "SCORE_PITCH_NAME$(score: SCORE, pitch: INTEGER, beat: FLOAT = 0, staff: INTEGER = 1) AS STRING", pitch_name),
         befehl!("SCORE_CHORD_PITCHES", "SCORE_CHORD_PITCHES(chord: STRING) AS ARRAY OF INTEGER", chord_pitches),
@@ -1055,6 +1203,14 @@ modul!("score",
         befehl!("SCORE_NOTE_SET_MARKS", "SCORE_NOTE_SET_MARKS(score: SCORE, idx: INTEGER, marks: STRING)", note_set_marks),
         befehl!("SCORE_NOTE_GET_MARKS$", "SCORE_NOTE_GET_MARKS$(score: SCORE, idx: INTEGER) AS STRING", note_get_marks),
         befehl!("SCORE_ADD_SLUR", "SCORE_ADD_SLUR(score: SCORE, from_idx: INTEGER, to_idx: INTEGER)", add_slur),
+        befehl!("SCORE_REMOVE_SLUR", "SCORE_REMOVE_SLUR(score: SCORE, idx: INTEGER) AS BOOLEAN", remove_slur),
+        befehl!("SCORE_NOTE_SET_TIE", "SCORE_NOTE_SET_TIE(score: SCORE, idx: INTEGER, tie: BOOLEAN)", note_set_tie),
+        befehl!("SCORE_NOTE_GET_TIE", "SCORE_NOTE_GET_TIE(score: SCORE, idx: INTEGER) AS BOOLEAN", note_get_tie),
+        befehl!("SCORE_NOTE_SET_NAME", "SCORE_NOTE_SET_NAME(score: SCORE, idx: INTEGER, name: STRING)", note_set_name),
+        befehl!("SCORE_NOTE_GET_NAME$", "SCORE_NOTE_GET_NAME$(score: SCORE, idx: INTEGER) AS STRING", note_get_name),
+        befehl!("SCORE_NOTE_RESPELL", "SCORE_NOTE_RESPELL(score: SCORE, idx: INTEGER)", note_respell),
+        befehl!("SCORE_NOTE_SET_LYRIC", "SCORE_NOTE_SET_LYRIC(score: SCORE, idx: INTEGER, text: STRING, verse: INTEGER = 1)", note_set_lyric),
+        befehl!("SCORE_NOTE_GET_LYRIC$", "SCORE_NOTE_GET_LYRIC$(score: SCORE, idx: INTEGER, verse: INTEGER = 1) AS STRING", note_get_lyric),
         befehl!("SCORE_FREE", "SCORE_FREE(score: SCORE)", free),
     ],
     arten: [art!("SCORE", "SCORE_FREE", Partitur)],
@@ -1068,6 +1224,12 @@ doku!(
         ("SCORE_PART_NAME$", "der Name eines Instruments (ab 0)", "the name of an instrument (from 0)"),
         ("SCORE_PART_PROGRAM", "der Klang eines Instruments nach General MIDI, 1 bis 128 (im Notentext program=41; ohne: 1, Klavier)", "the sound of an instrument in General MIDI, 1 to 128 (program=41 in note text; without: 1, a piano)"),
         ("SCORE_PART_STAFF", "das erste System eines Instruments (ab 1)", "the first staff of an instrument (from 1)"),
+        ("SCORE_PART_ABBR$", "die Abkuerzung eines Instruments vor den weiteren Zeilen", "the abbreviation of an instrument before the further lines"),
+        ("SCORE_PART_ADD", "ein Instrument dazu, aus Notentext (part=\"Bass\" clef=bass program=34), vor part oder unten; ohne Noten schweigt es", "add an instrument from note text (part=\"Bass\" clef=bass program=34), before part or at the bottom; without notes it rests"),
+        ("SCORE_PART_DELETE", "ein Instrument mit seinen Noten wegnehmen", "take away an instrument with its notes"),
+        ("SCORE_PART_MOVE", "ein Instrument an eine andere Stelle ruecken; Tempo und Takte bleiben oben", "move an instrument to another place; tempo and measures stay on top"),
+        ("SCORE_PART_SET_NAME", "ein Instrument umbenennen; abbr steht vor den weiteren Zeilen", "rename an instrument; abbr stands before the further lines"),
+        ("SCORE_PART_SET_PROGRAM", "der Klang eines Instruments nach General MIDI, 1 bis 128 (Violine: 41)", "the sound of an instrument in General MIDI, 1 to 128 (violin: 41)"),
         ("SCORE_PART_EXTRACT", "ein Instrument als eigenes Stueck (Stimmauszug)", "one instrument as a piece of its own"),
         ("SCORE_FROM_NOTES", "ein Stueck aus gespielten Toenen (je Note Beginn, Dauer in Vierteln, Ton, Anschlag, Spur -- wie SCORE_EVENTS): quantisiert, Triolen, Systeme, Stimmen, Tonart und Schreibweise; options etwa \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\"", "a piece from played notes (per note start, duration in quarter beats, pitch, velocity, track -- like SCORE_EVENTS): quantized, triplets, staves, voices, key and spelling; options like \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\""),
         ("SCORE_PARTS", "die Namen der Teile (part) einer MusicXML- oder MIDI-Datei, die Titel einer ABC-Datei", "the names of the parts of a MusicXML or MIDI file, the titles of an ABC file"),
@@ -1121,6 +1283,9 @@ doku!(
         ("SCORE_REDO", "ein SCORE_UNDO zuruecknehmen; FALSE, wenn es nichts gibt", "take back an SCORE_UNDO; FALSE if there is none"),
         ("SCORE_COPY$", "was in einem System (oder staves Systemen) ab einem geschriebenen Schlag so viele Viertel lang steht, als Notentext fuer SCORE_PASTE", "what stands in a staff (or staves staves) from a written beat on, so many quarter beats of it, as note text for SCORE_PASTE"),
         ("SCORE_PASTE", "Notentext ab einem geschriebenen Schlag an die Stelle dessen setzen, was dort steht; liefert, wie viele Viertel er dauert", "put note text at a written beat in place of what stands there; returns its length in quarter beats"),
+        ("SCORE_BEAT_RECT", "wo ein geschriebener Schlag in einem System liegt: x, oberste Linie, Breite bis zur naechsten Note irgendeines Systems, Hoehe", "where a written beat lies in a staff: x, top line, width up to the next note of any staff, height"),
+        ("SCORE_BEAT_KEY", "die Tonart an einem geschriebenen Schlag: 2 zwei Kreuze, -3 drei b", "the key at a written beat: 2 two sharps, -3 three flats"),
+        ("SCORE_BEAT_PLAYED", "wann ein geschriebener Schlag zum ersten Mal erklingt, -1: gar nicht", "when a written beat first sounds, -1: not at all"),
         ("SCORE_POINT", "was an einem Punkt des Satzes liegt: geschriebener Schlag, System, MIDI-Ton, x und y fuer seinen Kopf; leer neben den Systemen. grid: auf so viele Viertel genau", "what lies at a point of the layout: written beat, staff, MIDI pitch, x and y for its head; empty beside the staves. grid: precise to so many quarter beats"),
         ("SCORE_PITCH_NAME$", "ein MIDI-Ton als Notentext (f#4), geschrieben nach der Tonart dort", "a MIDI pitch as note text (f#4), spelled after the key there"),
         ("SCORE_CHORD_PITCHES", "die MIDI-Toene eines Akkordsymbols wie Am7 oder G/B, der Bass zuerst", "the MIDI pitches of a chord symbol like Am7 or G/B, the bass first"),
@@ -1148,6 +1313,14 @@ doku!(
         ("SCORE_NOTE_SET_MARKS", "Artikulation und Fingersatz eines Elements wie im Notentext (\"-.\" \"-tr\" \"-1-3-5\", leer: keine)", "articulation and fingering of an element as in the note text (\"-.\" \"-tr\" \"-1-3-5\", empty: none)"),
         ("SCORE_NOTE_GET_MARKS$", "Artikulation und Fingersatz eines Elements, wie im Notentext", "articulation and fingering of an element, as in the note text"),
         ("SCORE_ADD_SLUR", "ein Legatobogen vom einen Element zum anderen (dieselbe Stimme)", "a slur from one element to the other (same voice)"),
+        ("SCORE_REMOVE_SLUR", "die Legatoboegen wegnehmen, die an einem Element beginnen oder enden; FALSE: es gab keinen", "take away the slurs that begin or end at an element; FALSE: there was none"),
+        ("SCORE_NOTE_SET_TIE", "ein Haltebogen zur naechsten Note (zu ihren gleichen Toenen), oder keiner", "a tie to the next note (to the same pitches in it), or none"),
+        ("SCORE_NOTE_GET_TIE", "ob ein Haltebogen von diesem Element weitergeht", "whether a tie goes on from this element"),
+        ("SCORE_NOTE_SET_NAME", "neue Toene fuer ein Element, geschrieben wie im Notentext: \"db5 f5\", leer: eine Pause", "new pitches for an element, spelled as in note text: \"db5 f5\", empty: a rest"),
+        ("SCORE_NOTE_GET_NAME$", "die Toene eines Elements, wie sie dastehen: \"c#5 e5\", leer: eine Pause", "the pitches of an element as spelled: \"c#5 e5\", empty: a rest"),
+        ("SCORE_NOTE_RESPELL", "dieselben Toene anders schreiben: fis als ges, e als fes", "spell the same pitches the other way: F sharp as G flat, E as F flat"),
+        ("SCORE_NOTE_SET_LYRIC", "die Silbe eines Elements, wie im Liedtext: \"Al-\" geht weiter, \"_\" haelt die davor, \"\" nimmt sie weg", "the syllable of an element as in lyrics: \"Al-\" goes on, \"_\" holds the one before, \"\" takes it away"),
+        ("SCORE_NOTE_GET_LYRIC$", "die Silbe eines Elements, leer: keine", "the syllable of an element, empty: none"),
         ("SCORE_FREE", "das Handle freigeben", "free the handle"),
     ],
     meldungen: [
@@ -1182,6 +1355,9 @@ doku!(
         ("staff={} im Notentext -- ab System {} gibt es hier nur {}", "staff={} in the note text -- from staff {} on there are only {} here"),
         ("Stimme {} -- erwartet 1 bis {}", "voice {} -- expected 1 to {}"),
         ("page_height {} -- erwartet 0 (keine Seiten) oder 10 bis 100000 Linienabstaende", "page_height {} -- expected 0 (no pages) or 10 to 100000 staff spaces"),
+        ("die naechste Note hat keinen gleichen Ton -- ein Haltebogen geht nur dorthin", "the next note has no such pitch -- a tie only goes there"),
+        ("'{}' -- erwartet eine Silbe, etwa \"Al-\" oder \"_\"", "'{}' -- expected one syllable, such as \"Al-\" or \"_\""),
+        ("an einer Pause steht kein Liedtext", "a rest has no lyrics"),
         ("verse {} -- erwartet 1 bis {}", "verse {} -- expected 1 to {}"),
         ("field '{}' -- erwartet title, subtitle, composer, lyricist, copyright oder text", "field '{}' -- expected title, subtitle, composer, lyricist, copyright or text"),
         ("ein Bogen bleibt in einer Stimme", "a slur stays in one voice"),

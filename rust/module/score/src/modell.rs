@@ -680,13 +680,13 @@ pub struct Stueck {
     tuole: Vec<(Tuole, i64)>,
     pub gruppen: u32,
     /// Je Stimme: ein Legatobogen ist offen.
-    legato: Vec<u8>,
+    pub(crate) legato: Vec<u8>,
     /// Eine offene Gruppe `{grace`: durchgestrichen, die Noten, die Dauer davor.
     vorschlag: Option<(&'static str, Vec<Vorschlag>, i64)>,
     /// Silben, die auf ihre Noten warten, je (Stimme, Strophe).
     pub lied: BTreeMap<(usize, u8), VecDeque<Silbe>>,
     /// Je Stimme: in welches andere System sie gerade schreibt (`cross=`).
-    kreuz: Vec<Option<usize>>,
+    pub(crate) kreuz: Vec<Option<usize>>,
     /// Eine geschlossene Gruppe, die auf ihre Note wartet: Stimme, Noten.
     wartend: Option<(usize, Vec<Vorschlag>)>,
     /// Ein Taktstrich am Schluss nach einem Auftakt: Stimme, Stelle und der
@@ -2548,6 +2548,11 @@ impl Stueck {
         laeufe.last().map(|l| l.1).unwrap_or(0)
     }
 
+    /// Wann eine geschriebene Stelle zum ersten Mal erklingt.
+    pub fn gespielt_ab(&self, pos: i64) -> Option<i64> {
+        self.ablauf().iter().find(|l| l.0 <= pos && pos < l.1).map(|l| l.2 + pos - l.0)
+    }
+
     /// Was erklingt: (Schlag, Dauer in Vierteln, MIDI-Ton, Stärke, Stimme),
     /// in gespielter Zeit (Wiederholungen ausgeschrieben); übergebundene
     /// Töne gleicher Höhe sind einer, ein Akkord gibt je Ton ein Ereignis.
@@ -2894,7 +2899,7 @@ impl Stueck {
 
     /// Die Legatobögen einer Stimme (von, bis); einer, der noch offen ist,
     /// endet bei `usize::MAX`.
-    fn boegen(&self, v: usize) -> Vec<(usize, usize)> {
+    pub fn boegen(&self, v: usize) -> Vec<(usize, usize)> {
         let mut aus: Vec<(usize, usize)> = Vec::new();
         let mut offen: Vec<usize> = Vec::new();
         for (i, e) in self.stimmen[v].iter().enumerate() {
@@ -2910,14 +2915,23 @@ impl Stueck {
     pub fn umbauen(&mut self, v: usize, um: impl FnOnce(&mut Vec<Element>) -> Vec<Option<usize>>) {
         let boegen = self.boegen(v);
         let neu = um(&mut self.stimmen[v]);
-        let s = &mut self.stimmen[v];
-        for e in s.iter_mut() { e.legato_auf = 0; e.legato_zu = 0; }
-        let mut offen = 0;
+        let s = &self.stimmen[v];
+        let mut bleiben = Vec::new();
         for (a, b) in boegen {
             let a = neu[a..].iter().flatten().copied().find(|&i| !s[i].koepfe.is_empty());
             let b = if b == usize::MAX { Some(b) } else { neu[..=b].iter().rev().flatten().copied().find(|&i| !s[i].koepfe.is_empty()) };
             let (Some(a), Some(b)) = (a, b) else { continue };
-            if a >= b { continue; }
+            if a < b { bleiben.push((a, b)); }
+        }
+        self.boegen_setzen(v, &bleiben);
+    }
+
+    /// Die Legatobögen einer Stimme, statt derer, die sie hat.
+    pub fn boegen_setzen(&mut self, v: usize, boegen: &[(usize, usize)]) {
+        let s = &mut self.stimmen[v];
+        for e in s.iter_mut() { e.legato_auf = 0; e.legato_zu = 0; }
+        let mut offen = 0;
+        for &(a, b) in boegen {
             s[a].legato_auf += 1;
             if b < usize::MAX { s[b].legato_zu += 1; } else { offen += 1; }
         }
@@ -3528,6 +3542,15 @@ mod tests {
         let mut s = stueck("c4/1 | key=Eb");
         assert_eq!(s.schreibweise(63).stufe, 2);
         s.stimme_waehlen(1).unwrap();
+    }
+
+    #[test]
+    fn wann_eine_stelle_zum_ersten_mal_klingt() {
+        let ab = |t: &str, b: i64| { let mut s = Stueck::neu(); s.lesen(t).unwrap(); s.gespielt_ab(b * PPQ).map(|t| t / PPQ) };
+        let t = "|: c4/1 | [1 d :| [2 e | f |";
+        assert_eq!([ab(t, 1), ab(t, 6), ab(t, 9), ab(t, 12)], [Some(1), Some(6), Some(13), Some(16)]);
+        // die zweite Klammer ueberspringt die erste; hinter dem Schluss klingt nichts
+        assert_eq!([ab("c4/1 | d |", 8), ab("c4/1 | d |", 4)], [None, Some(4)]);
     }
 
     #[test]
