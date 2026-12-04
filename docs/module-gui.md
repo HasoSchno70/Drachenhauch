@@ -401,6 +401,7 @@ IMPORT "gui"
 | `GUI_MENU_SET_CHECKED(item, on)` | — | macht den Eintrag zum **Häkchen-Eintrag** und setzt ihn; ein Klick kippt ihn danach selbst — bisher `GUI_MENU_CHECK` |
 | `GUI_MENU_CHECKED(item)` | BOOLEAN | Zustand des Häkchens |
 | `GUI_MENU_SET_ICON(item, image)` | — | Sinnbild links vom Text (Name eines eingebauten Sinnbilds oder Textur-Handle wie bei `GUI_ICON_BUTTON`, -1 entfernt) — bisher `GUI_MENU_ICON` |
+| `GUI_MENU_IS_OPEN()` | BOOLEAN | steht ein Menü offen (Leiste, Untermenü, Kontextmenü)? Dann gehören die Tasten ihm: wer `KEY_HIT` fragt, fragt vorher hier, nach `GUI_UPDATE`. Auch noch `TRUE` in dem Bild, in dem eine Taste oder ein Klick das Menü schließt |
 | `GUI_MENU_SET_TEXT(item, label$)` | — | Beschriftung ändern („Pause" / „Weiter") — bisher `GUI_MENU_TEXT` |
 
 Klick-Auswertung wie bei Buttons über `GUI_CLICKED(item)`. Die Menüleiste schiebt den Fensterinhalt automatisch nach unten; Klick auf ein Menü öffnet das Dropdown, Klick daneben schließt es. Komplettes Beispiel: [`examples/129_gui_menu.dh`](../examples/129_gui_menu.dh).

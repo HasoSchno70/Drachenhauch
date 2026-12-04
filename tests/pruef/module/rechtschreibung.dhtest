@@ -429,6 +429,7 @@ DIM n AS INTEGER : n = 0
 WHILE NOT QUITREQUESTED()
     GUI_UPDATE()
     IF GUI_CLICKED(ab) THEN gedrueckt = TRUE
+    IF KEY_HIT(KEY_ESCAPE) THEN PRINT "menue offen "; GUI_MENU_IS_OPEN()
     n = n + 1
     IF n = 20 THEN PRINT "erstes esc "; gedrueckt
     IF n = 35 THEN PRINT "zweites esc "; gedrueckt
@@ -459,7 +460,9 @@ e 26 1 256 0 0 0
 --- umgebung
 DHRT_FRAMES=38
 --- erwartet
+menue offen TRUE
 erstes esc FALSE
+menue offen FALSE
 zweites esc TRUE
 
 === falsche ziele und ein freigegebenes woerterbuch

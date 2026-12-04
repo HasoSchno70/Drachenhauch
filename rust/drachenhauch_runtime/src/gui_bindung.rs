@@ -1112,6 +1112,14 @@ impl Gui {
         }
         self.tiefstes_menue()
     }
+    /// Steht gerade ein Menue offen -- Leiste, Kontext oder die Vorschlaege
+    /// der Rechtschreibung?
+    pub(super) fn menue_steht(&self) -> bool {
+        self.open_menu.is_some() || self.context_open.is_some() || self.rs_menue.is_some()
+    }
+    /// GUI_MENU_IS_OPEN(): auch noch in dem Bild, in dem eine Taste oder ein
+    /// Klick das Menue schloss -- KEY_HIT im Programm saehe die Taste sonst.
+    pub fn menue_offen(&self) -> bool { self.menue_vorher || self.menue_steht() }
     /// Alle Popups schliessen (Leiste, Kontext, Untermenues).
     pub(super) fn menues_zu(&mut self) {
         self.open_menu = None; self.context_open = None; self.sub_chain.clear(); self.menu_cursor = None;

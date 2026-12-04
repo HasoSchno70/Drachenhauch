@@ -5512,6 +5512,11 @@
    "module": "gui"
   },
   {
+   "name": "GUI_MENU_IS_OPEN",
+   "signature": "GUI_MENU_IS_OPEN() AS BOOLEAN",
+   "module": "gui"
+  },
+  {
    "name": "GUI_MENU_ITEM",
    "signature": "GUI_MENU_ITEM(menu: GUI_MENU, label$[, shortcut$]) AS GUI_MENU_ITEM",
    "module": "gui"

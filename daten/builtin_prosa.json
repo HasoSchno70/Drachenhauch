@@ -1,6 +1,6 @@
 {
  "_comment": "Erzeugt aus docs/ von `dhrt doku prosa` -- NICHT von Hand aendern. Ausfuehrlichere Texte gehoeren in builtin_docs.json (die gewinnen), Korrekturen an einer Beschreibung in das jeweilige docs/module-*.md.",
- "count": 2910,
+ "count": 2911,
  "docs": {
   "ABS": "Absolutbetrag.",
   "ACOS": "Arcus-Sinus/-Cosinus (x in [-1, 1])",
@@ -1005,6 +1005,7 @@
   "GUI_MENU_GET_SYMBOL$": "das eingebaute Sinnbild eines Eintrags, englisch, \"\" = keins",
   "GUI_MENU_GET_TEXT$": "die Beschriftung eines Eintrags (GUI_MENU_SET_TEXT)",
   "GUI_MENU_ICON": "Sinnbild links vom Text (Name eines eingebauten Sinnbilds oder Textur-Handle wie bei GUI_ICON_BUTTON, -1 entfernt)",
+  "GUI_MENU_IS_OPEN": "BOOLEAN — steht ein Menü offen (Leiste, Untermenü, Kontextmenü)? Dann gehören die Tasten ihm: wer KEY_HIT fragt, fragt vorher hier, nach GUI_UPDATE. Auch noch TRUE in dem Bild, in dem eine Taste oder ein Klick das Menü schließt",
   "GUI_MENU_ITEM": "Item-Handle — Eintrag anhängen — Handle für GUI_CLICKED; shortcut$ z. B. \"Strg+S\"",
   "GUI_MENU_SEPARATOR": "Trennlinie anhängen",
   "GUI_MENU_SET_CHECKED": "macht den Eintrag zum Häkchen-Eintrag und setzt ihn; ein Klick kippt ihn danach selbst — bisher GUI_MENU_CHECK",
