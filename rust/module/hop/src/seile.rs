@@ -131,8 +131,8 @@ fn eine_wand_haelt_auf_und_der_boden_auch() {
 
 #[test]
 fn knapp_ueber_dem_haken_greift_sie_hinunter() {
-    for (hoch, ja) in [(0, true), (9, true), (16, false), (-44, true), (-58, false)] {
-        let mut s = spiel("rope r\n  length 48", ".........\n.........\n....r....\n.........\n.........\n.........\n@........\n#########");
+    for (hoch, ja) in [(0, true), (9, true), (16, false), (-10, true), (-26, false)] {
+        let mut s = spiel("rope r\n  length 16", ".........\n.........\n....r....\n.........\n.........\n.........\n@........\n#########");
         // Hoechstens 10 unter dem Haken haelt sie sich fest.
         let h = s.f[0].h;
         s.f[0].versetzen(72, 32 + crate::seil::OBEN as i32 - hoch + h);
