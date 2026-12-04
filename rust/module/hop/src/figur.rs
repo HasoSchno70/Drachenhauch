@@ -263,12 +263,14 @@ impl Figur {
         let voll = self.k.breath;
         if voll <= 0.0 || self.tot() { return; }
         if w.art_bei(self.mitte(), self.y) != Art::Wasser {
-            self.atem = (self.atem - voll * 2.0 * DT).max(0.0);
+            self.atem = (self.atem.min(voll) - voll * 2.0 * DT).max(0.0);
             return;
         }
+        // Wie oft es bis dahin ein Leben gekostet hat.
+        let mal = |a: f64| ((a - voll + 1e-6) / 1000.0).floor() as i64;
+        let vorher = self.atem;
         self.atem += 1000.0 * DT;
-        if self.atem < voll - 1e-6 { return; }
-        self.atem = (voll - 1000.0).max(0.0);
+        if self.atem < voll - 1e-6 || mal(self.atem) == mal(vorher) { return; }
         self.leben -= 1;
         m.push("drown");
         self.pruefe_tod(m);

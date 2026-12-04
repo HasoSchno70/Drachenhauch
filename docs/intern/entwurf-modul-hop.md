@@ -385,3 +385,12 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   Sonst hinge es am Zufall, ob man stirbt.
 * **Der Takt folgt der Uhr des Levels,** nicht dem Spieler. Ein Geist und ein
   wiederholter Lauf sehen darum dieselben Plattformen.
+
+**Stufe 9** (2026-12-04): Luft beim Tauchen und Gegenstände, die etwas geben.
+
+* **Ohne `breath` taucht man ewig,** wie bisher. Alte Level ändern sich nicht.
+* **Gezählt wird verbrauchte Luft,** nicht die übrige. So ist die Figur voll, wenn der
+  Wert mitten im Tauchen dazukommt oder steigt.
+* **Ein `boost` gilt allen,** wie die Zähler. Sonst käme zu zweit nur einer weiter.
+* **Was nur auf Zeit wirkt, steht nicht im Spielstand.** Gesichert wird, was die Figur
+  ohne kann.

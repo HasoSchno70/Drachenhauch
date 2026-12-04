@@ -25,6 +25,7 @@ fn unter_wasser_wird_die_luft_knapp() {
     assert_eq!(s.f[0].leben, 2);
     lauf(&mut s, 3, ein(0.0, 1.0, false));
     assert_eq!(s.f[0].leben, 1);
+    assert!(s.f[0].atem >= 3000.0, "leer bleibt leer: {}", s.f[0].atem);
     let m = lauf(&mut s, 120, ein(0.0, 1.0, false));
     assert!(s.f[0].tot() && m.contains(&"dead"), "{m:?}");
     // Wieder da, wieder Luft.
@@ -41,6 +42,10 @@ fn oben_holt_sie_luft() {
     lauf(&mut s, 30, ein(0.0, 0.0, false));
     assert!((s.f[0].atem - 508.3).abs() < 1.0, "{}", s.f[0].atem);
     lauf(&mut s, 60, ein(0.0, 0.0, false));
+    assert_eq!(s.f[0].atem, 0.0);
+    // Auch wer schon lange keine hatte, ist nach einer halben Sekunde voll.
+    s.f[0].atem = 4900.0;
+    lauf(&mut s, 61, ein(0.0, 0.0, false));
     assert_eq!(s.f[0].atem, 0.0);
     // Wer nur bis zum Bauch im Wasser steht, atmet.
     let mut s = spiel("hero\n  breath 500", "........\n........\n.@~~....\n########");

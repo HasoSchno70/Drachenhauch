@@ -795,7 +795,7 @@ IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
 CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 --- erwartet
 0
-HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, wall_slide, wall_jump, ledge, dash, dash_time, duck, push, climb, swim, belt, health, safe
+HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, wall_slide, wall_jump, ledge, dash, dash_time, duck, push, climb, swim, breath, belt, health, safe
 HOP_NEW: kurz:2: speed muss 0 bis 5000 sein, nicht -4
 HOP_NEW: kurz:2: item kennt 'bridge' nicht -- es gibt size, gives, name = ...
 HOP_NEW: kurz:2: 'licht' ist weder eine Kachelart noch ein Ding der Datei
@@ -804,7 +804,7 @@ HOP_NEW: kurz:3: das Zeichen '?' kennt das Level nicht
 HOP_LOAD: kann fehlt.hop nicht lese
 HOP_X: es laeuft kein Level -- erst HOP_LEVEL_START
 HOP_LEVEL_TITLE$: das Level b gibt es nicht
-HOP_GET: die Figur hat keinen Wert spped -- es gibt speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, wall_slide, wall_jump, ledge, dash, dash_time, duck, push, climb, swim, belt, health, safe
+HOP_GET: die Figur hat keinen Wert spped -- es gibt speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, wall_slide, wall_jump, ledge, dash, dash_time, duck, push, climb, swim, breath, belt, health, safe
 HOP_COUNT: nichts zaehlt lciht (gives oder HOP_SET_COUNT)
 -> 
 HOP_THING_X: das Ding 1 gibt es nicht (das Level hat 1)
@@ -911,6 +911,96 @@ open 500.0 idle 144.0 32.0
 open 250.0 idle 136.0 48.0
 open 1000.0 open 128.0 48.0
 HOP_NEW: hop:2: blink: es fehlt eine Zahl
+
+=== luft und power-ups
+' breath und air, dann heals und boost auf Zeit samt fade.
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+hero
+  size 12 22
+  health 3
+  breath 1000
+mark blasen
+  air
+item beere
+  size 10 10
+  boost speed +50 1000
+  heals 1
+level becken
+  b = blasen
+  map
+    ..........
+    .@........
+    ##~~~~~~##
+    ##~~~~~~##
+    ##~~~~~b##
+    ##########
+level wiese
+  i = beere
+  map
+    ..........
+    .@.i......
+    ##########
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+DIM i AS INTEGER
+SUB weiter(text AS STRING)
+    HOP_STEP(h, 0.25)
+    HOP_STEP(h, 0.25)
+    DIM e AS STRING = HOP_NEXT$(h)
+    WHILE e <> ""
+        text = text + " " + e
+        e = HOP_NEXT$(h)
+    WEND
+    PRINT text; " "; HOP_HEALTH(h); " "; HOP_GET(h, "breath_left"); " "; HOP_GET(h, "speed"); " "; HOP_BOOST_LEFT(h, "speed")
+END SUB
+HOP_LEVEL_START(h, "becken")
+HOP_SET_POS(h, 64, 80)
+HOP_SET_INPUT(h, 0, 1, FALSE)
+FOR i = 1 TO 3
+    weiter("unten")
+NEXT
+HOP_SET_POS(h, 120, 80)
+weiter("blasen")
+HOP_LEVEL_START(h, "wiese")
+HOP_HURT(h)
+HOP_SET_POS(h, 56, 32)
+FOR i = 1 TO 3
+    weiter("beere")
+NEXT
+TRY
+    PRINT HOP_BOOST_LEFT(h, "tempo")
+CATCH f
+    PRINT LEFT$(f, 48)
+END TRY
+TRY
+    PRINT HOP_NEW("item p" + CHR$(10) + "  boost speed -5")
+    PRINT HOP_NEW("item p" + CHR$(10) + "  boost speed 9999")
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+unten splash 3 500.0 150.0 0.0
+unten drown 2 0.0 150.0 0.0
+unten 2 0.0 150.0 0.0
+blasen enter 2 1000.0 150.0 0.0
+beere hurt item land 3 1000.0 200.0 508.0
+beere 3 1000.0 200.0 8.0
+beere fade 3 1000.0 150.0 0.0
+HOP_BOOST_LEFT: die Figur hat keinen Wert tempo 
+1
+HOP_NEW: hop:2: speed muss 0 bis 5000 sein, nicht 9999
 
 === die zeichenhilfe zeigt ein level
 ' rust/module/hop/view.dh aus pakete/hop, wie es ein Paket dort ablegt.

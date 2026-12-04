@@ -114,8 +114,8 @@ are pixels, speeds pixels per second, times milliseconds.
 |---|---|---|
 | `tile 16` | side of a tile, even, 4 to 256 | none |
 | `hero` | the hero | see below |
-| `item name` | something to collect | `size w h`, `gives count [amount]` |
-| `mark name` | a spot that reports when the hero enters it | `size w h`, `checkpoint`, `bounce px`, `wind x y`, `opens door`, `toggles door`, `holds door` |
+| `item name` | something to collect | `size w h`, `gives count [amount]`, `heals n`, `safe ms`, `boost value number [ms]`, `back ms` |
+| `mark name` | a spot that reports when the hero enters it | `size w h`, `checkpoint`, `air`, `bounce px`, `wind x y`, `opens door`, `toggles door`, `holds door` |
 | `platform name` | a platform | `size w h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `blink ms [ms] [ms]` |
 | `enemy name` | an enemy | see below |
 | `shot name` | a shot | `size w h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
@@ -166,13 +166,38 @@ Everything has a default; a hero without any lines runs and jumps at once.
 | `dash`, `dash_time` | 0, 140 | a dash in one direction, once per touch of the ground |
 | `duck` | 0 | height when ducking |
 | `climb`, `swim` | 80, 100 | climbing (0 = neither ladders nor ropes), swimming |
+| `breath` | 0 | for so many ms the air lasts under water (0 = for ever) |
 | `push` | 50 | pushes crates at this speed, at most 120 (0 = cannot) |
 | `belt` | 60 | speed of conveyor belts |
 | `health`, `safe` | 1, 1000 | health and safe time after a hit |
 
 You write the **jump height** and not force and gravity: whether the hero
 gets over three tiles is in the file. `HOP_SET` changes a value during the
-game, such as `air_jumps` after a find.
+game.
+
+With `breath` the air runs short while diving. Once it is gone, every second costs one
+health (`drown`). With the head above water or at a mark with `air`, such as bubbles,
+the hero breathes again. `HOP_GET(h, "breath_left")` says how much is left.
+
+### What items give
+
+`boost` changes a value of the hero: `1` replaces it, `+60` adds to it. With a time
+after it, it lasts only that long, otherwise for ever. `heals` gives health back, `safe`
+protects from hits for a while, and with `back` the item returns.
+
+```text
+item feder
+  boost air_jumps 1
+item beere
+  boost speed +60 6000
+  back 9000
+item herz
+  heals 1
+```
+
+A `boost` helps all players. Getting the same one again only makes it last longer.
+`HOP_BOOST_LEFT(h, "speed")` says how long it still lasts; when it wears off, the event
+`fade` comes. It also ends when everyone starts again.
 
 A hero with `ledge` holds on when it presses against a wall while falling and
 its head reaches the edge. Jump or up pulls it up, down lets go.
@@ -329,7 +354,8 @@ press itself.
 | `spring`, `switch`, `door`, `locked` | spring, switch, a door opened or closed, the key is missing |
 | `stomp`, `hit`, `kill` | jumped on an enemy, hit it, it is defeated |
 | `break`, `burst` | a block broke or a crate was crushed, a shot struck something |
-| `hurt`, `crush`, `dead` | hit, crushed by a platform or crate, dead |
+| `hurt`, `crush`, `drown`, `dead` | hit, crushed by a platform or crate, out of air, dead |
+| `fade` | a `boost` with a time is over |
 | `goal` | at the goal |
 
 `HOP_EVENT_THING` names the thing, `HOP_EVENT_X` and `HOP_EVENT_Y` the place.
@@ -485,7 +511,8 @@ WEND
 | `HOP_PUSH(hop, vx, vy, player = 0)` | pushes the hero; the controls pause for a moment |
 | `HOP_SET_POS(hop, x, y, player = 0)` | moves the hero there (middle of the feet); an error if there is no room |
 | `HOP_SET(hop, name, value, player = 0)` | changes a value of the hero |
-| `HOP_GET(hop, name, player = 0)` | a value of the hero, also `width` and `height`, how big it is right now |
+| `HOP_GET(hop, name, player = 0)` | a value of the hero, also `width` and `height`, how big it is right now, and `breath_left`, for how many ms the air lasts |
+| `HOP_BOOST_LEFT(hop, name)` | for how many ms a `boost` of this value still lasts, 0 = none |
 | `HOP_HURT(hop, amount = 1, player = 0)` | hurts the hero; `FALSE` while it is safe after a hit |
 | `HOP_HEALTH(hop, player = 0)` | the hero's health, 0 = dead |
 | `HOP_RESPAWN(hop, player = -1)` | puts everyone with full health at the start or the last checkpoint, living enemies, all crates and ropes to their places; with `player` only that one returns, next to one who is still alive |

@@ -326,7 +326,7 @@ fn boost_left(r: &mut Ruf) -> Result<(), Fehler> {
     if s.k.werte.lesen(&name).is_none() {
         return Err(r.fehler(&format!("die Figur hat keinen Wert {} -- es gibt {}", name, figur::Werte::NAMEN.join(", "))));
     }
-    r.gib_zahl(s.kraft_noch(&name) as f64 * 1000.0 / JE_SEKUNDE);
+    r.gib_zahl((s.kraft_noch(&name) as f64 * 1000.0 / JE_SEKUNDE).round());
     Ok(())
 }
 
@@ -337,7 +337,7 @@ fn get(r: &mut Ruf) -> Result<(), Fehler> {
     match (name.as_str(), l.k.lesen(&name)) {
         ("width", _) => r.gib_zahl(l.w as f64),
         ("height", _) => r.gib_zahl(l.h as f64),
-        ("breath_left", _) => r.gib_zahl((l.k.breath - l.atem).max(0.0)),
+        ("breath_left", _) => r.gib_zahl((l.k.breath - l.atem).max(0.0).round()),
         (_, Some(x)) => r.gib_zahl(x),
         _ => return Err(r.fehler(&format!("die Figur hat keinen Wert {} -- es gibt {}", name, figur::Werte::NAMEN.join(", ")))),
     }
@@ -476,7 +476,7 @@ fn thing_get(r: &mut Ruf) -> Result<(), Fehler> {
     match (n.as_str(), &d.leib) {
         ("width", _) => r.gib_ganz(d.w as i64),
         ("height", _) => r.gib_ganz(d.h as i64),
-        ("left", _) if b.takt.is_some() => r.gib_zahl(b.takt.map_or(0, |t| t.stand(s.w.zeit).1) as f64 * 1000.0 / JE_SEKUNDE),
+        ("left", _) if b.takt.is_some() => r.gib_zahl((b.takt.map_or(0, |t| t.stand(s.w.zeit).1) as f64 * 1000.0 / JE_SEKUNDE).round()),
         ("open", _) if d.sorte == Sorte::Tuer => r.gib_bool(d.soll),
         ("top_x", _) if d.sorte == Sorte::Seil => r.gib_zahl(d.haken().0),
         ("top_y", _) if d.sorte == Sorte::Seil => r.gib_zahl(d.haken().1),
@@ -775,7 +775,8 @@ doku!(
         ("HOP_PUSH", "stoesst die Figur; die Steuerung setzt kurz aus", "pushes the hero; the controls pause for a moment"),
         ("HOP_SET_POS", "versetzt die Figur (Mitte der Fuesse)", "moves the hero there (middle of the feet)"),
         ("HOP_SET", "aendert einen Wert der Figur, mit den Namen aus hero (speed, jump_height, air_jumps ...)", "changes a value of the hero, by the names of hero (speed, jump_height, air_jumps ...)"),
-        ("HOP_GET", "ein Wert der Figur, dazu width und height, wie gross sie gerade ist", "a value of the hero, also width and height, how big it is right now"),
+        ("HOP_GET", "ein Wert der Figur, dazu width und height, wie gross sie gerade ist, und breath_left, wie viele Millisekunden die Luft noch reicht",
+                    "a value of the hero, also width and height, how big it is right now, and breath_left, for how many milliseconds the air lasts"),
         ("HOP_BOOST_LEFT", "wie viele Millisekunden ein boost auf diesen Wert noch wirkt, 0 = keiner", "for how many milliseconds a boost of this value lasts, 0 = none"),
         ("HOP_HURT", "verletzt die Figur; FALSE, solange sie nach einem Treffer sicher ist", "hurts the hero; FALSE while it is safe after a hit"),
         ("HOP_HEALTH", "Leben der Figur, 0 = tot", "the hero's health, 0 = dead"),
@@ -799,8 +800,8 @@ doku!(
         ("HOP_THING_Y", "Unterkante des Dings zum Zeichnen", "lower edge of the thing for drawing"),
         ("HOP_THING_STATE$", "idle, on (betreten, gedrueckt, broeckelt), open oder closed (Tuer), gone (weg); ein Gegner wie HOP_STATE$, dazu fly",
                              "idle, on (entered, pressed, crumbling), open or closed (door), gone; an enemy like HOP_STATE$, also fly"),
-        ("HOP_THING_GET", "ein Wert des Dings: eigene, width, height, open einer Tuer, top_x und top_y eines Seils, health und speed ... eines Gegners; fallback, wenn es ihn nicht gibt",
-                          "a value of the thing: own ones, width, height, open of a door, top_x and top_y of a rope, health and speed ... of an enemy; fallback if there is none"),
+        ("HOP_THING_GET", "ein Wert des Dings: eigene, width, height, open einer Tuer, top_x und top_y eines Seils, left einer Plattform mit blink, health und speed ... eines Gegners; fallback, wenn es ihn nicht gibt",
+                          "a value of the thing: own ones, width, height, open of a door, top_x and top_y of a rope, left of a platform with blink, health and speed ... of an enemy; fallback if there is none"),
         ("HOP_THING_SET", "aendert einen eigenen Wert, open einer Tuer oder health, speed ... eines Gegners", "changes an own value, open of a door or health, speed ... of an enemy"),
         ("HOP_THING_FACING", "Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links", "facing of an enemy or shot, 1 = right, -1 = left"),
         ("HOP_THING_ADD", "stellt ein Ding ins Level (Mitte der Unterkante) und liefert seine Nummer, -1 = kein Platz; ein Schuss fliegt, wohin die Figur schaut",

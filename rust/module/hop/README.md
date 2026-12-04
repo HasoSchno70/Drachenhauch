@@ -2,12 +2,12 @@
 
 A module of its own (native library), not part of the runtime: slopes,
 one-way floors, moving platforms, ladders, water, a hero with a forgiving
-jump, enemies, doors, switches, crates to push and throw, ropes to swing on, platforms that come and go. Hero, enemies and levels are in a small text file, maps can come from Tiled. The
+jump, enemies, doors, switches, crates to push and throw, ropes to swing on, platforms that come and go, air that runs short under water, power-ups. Hero, enemies and levels are in a small text file, maps can come from Tiled. The
 module moves everything and reports events, the program does the drawing --
 `view.dh` does it for a start.
 Ein eigenes Modul (Bibliothek), nicht Teil der Laufzeit: Schrägen, Flächen
 zum Durchspringen, fahrende Plattformen, Leitern, Wasser, eine Figur mit
-verzeihendem Sprung, Gegner, Türen, Schalter, Kisten zum Schieben und Werfen, Seile zum Schwingen, Plattformen, die kommen und gehen. Figur, Gegner und Level stehen in einer kleinen Textdatei,
+verzeihendem Sprung, Gegner, Türen, Schalter, Kisten zum Schieben und Werfen, Seile zum Schwingen, Plattformen, die kommen und gehen, knappe Luft unter Wasser, Power-ups. Figur, Gegner und Level stehen in einer kleinen Textdatei,
 Karten kommen auf Wunsch aus Tiled. Das Modul bewegt alles und meldet
 Ereignisse, zeichnen tut das Programm, für den Anfang `view.dh`.
 
@@ -59,7 +59,7 @@ Built by `.github/workflows/release.yml` (job `modul_hop`) for Windows,
 Linux x86_64/aarch64 and macOS. Source: `src/lib.rs` (the commands),
 `src/welt.rs` (tiles and platforms), `src/figur.rs` (the hero),
 `src/leben.rs` (enemies, shots, doors, blocks, crates), `src/last.rs` (carrying and
-throwing), `src/seil.rs` (ropes), `src/spiel.rs` (steps and
+throwing), `src/seil.rs` (ropes), `src/kraft.rs` (power-ups), `src/spiel.rs` (steps and
 events), `src/stand.rs` (saved games), `src/kamera.rs`, `src/spur.rs` (ghosts),
 `src/sprache.rs` and `src/tiled.rs`
 (reading levels) -- `cargo test`. Only other crate: `serde_json`, for Tiled.
