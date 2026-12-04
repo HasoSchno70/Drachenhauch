@@ -34,6 +34,8 @@ const VOLTA: f64 = 0.1;
 const ENGER: f64 = 0.7;
 /// Um so viel rücken Zeilen höchstens auseinander, um eine Seite zu füllen.
 const ZEILEN_MEHR: f64 = 8.0;
+/// Die Schriftgröße der Notennamen.
+const NAMEN: f64 = 1.4;
 /// Platz nach dem Taktstrich bzw. dem Kopf der Zeile.
 const RAND: f64 = 1.0;
 /// Breite eines Takts mit Ganztaktpause.
@@ -102,7 +104,8 @@ pub struct Satz {
     /// Zeichen, Code, x, y, Größe, Schrift (0 Noten, 1 Text, 2 bis 5 ein
     /// Wort aus `woerter`: Code = seine Nummer, (x, y) auf seiner
     /// Grundlinie das rechte Ende (2), die Mitte (3) oder der Anfang (4);
-    /// 5 eine Silbe des Liedtexts, mittig; Größe = Schriftgröße).
+    /// 5 eine Silbe des Liedtexts, mittig, 6 eine Zeile in derselben Schrift
+    /// ab ihrem Anfang; Größe = Schriftgröße).
     pub glyphen: Vec<[f64; 5]>,
     /// Die Wörter (D.C. al Fine, To Coda …), auf die Schrift 2 zeigt.
     pub woerter: Vec<String>,
@@ -118,6 +121,8 @@ pub struct Satz {
     pub seiten: usize,
     /// Je Spalte: Schlag von, bis, x von, bis, oben, unten.
     pub spalten: Vec<[f64; 6]>,
+    /// Je System in einer Zeile: Zeile, System, y der obersten Linie, Höhe.
+    pub systeme: Vec<[f64; 4]>,
     /// Je gezeichnetem Teil: Nummer des Elements, x0, y0, x1, y1.
     pub treffer: Vec<(usize, [f64; 4])>,
 }
@@ -887,13 +892,13 @@ impl Ausgabe {
     /// `groesse` (seine Breite kennt nur das Programm).
     fn wort(&mut self, text: &str, x: f64, y: f64, groesse: f64) { self.wort_an(text, x, y, groesse, 2.0); }
     /// Ein Wort, `x` ist sein rechtes Ende (2), seine Mitte (3) oder sein
-    /// Anfang (4).
+    /// Anfang (4, aufrecht 6).
     fn wort_an(&mut self, text: &str, x: f64, y: f64, groesse: f64, schrift: f64) {
         self.gehoert(0);
         self.g.push([self.w.len() as f64, x, y, groesse, schrift]);
         self.w.push(text.to_string());
         let b = groesse * LIED_ZEICHEN * text.chars().count() as f64;
-        let x0 = x - match schrift as i32 { 2 => b, 4 => 0.0, _ => b / 2.0 };
+        let x0 = x - match schrift as i32 { 2 => b, 4 | 6 => 0.0, _ => b / 2.0 };
         self.kasten(x0, y - 0.75 * groesse, x0 + b, y + 0.25 * groesse);
     }
     fn linie(&mut self, x1: f64, y1: f64, x2: f64, y2: f64, dicke: f64) {
@@ -1413,10 +1418,11 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
     // Texts, eine getrennte Silbe noch für den Strich); über den Taktstrich
     // zählt, was zwischen den Spalten schon liegt.
     let platz = |k: usize| -> Vec<((usize, u8), f64, f64)> {
+        let name = namen_von(st, &teile[k]).iter().map(|n| silben_breite(&n.1) * NAMEN / LIED / 2.0 + 0.15).reduce(f64::max).map(|h| ((usize::MAX, 0), h, h));
         teile[k].silben.iter().filter(|(_, s)| !s.melisma()).map(|(n, s)| {
             let h = silben_breite(&s.text) / 2.0 + 0.25;
             ((teile[k].stimme, *n), h, h + if s.trenn { 0.9 } else { 0.0 })
-        }).collect()
+        }).chain(name).collect()
     };
     let spalten_platz: Vec<Vec<Vec<((usize, u8), f64, f64)>>> = takte.iter()
         .map(|t| t.spalten.iter().map(|s| s.teile.iter().flat_map(|&k| platz(k)).collect()).collect()).collect();
@@ -1713,6 +1719,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
     let gabeln: Vec<Vec<GabelSpanne>> = (0..systeme).map(|s| st.gabeln(s)).collect();
 
     // Ausgabe je Zeile: jedes System für sich, dann untereinander.
+    let mut sys_lagen: Vec<[f64; 4]> = Vec::new();
     let mut zeilen_aus: Vec<(Ausgabe, f64)> = Vec::new(); // (Zeile, Unterkante der letzten Linie)
     for (z, r) in zeilen.iter().enumerate() {
         let ende = zeilen_breite[z];
@@ -1911,6 +1918,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 }
             }
             ziffern_zeichnen(&mut a, st, s, &kopf_spalten, z);
+            if st.notennamen.is_some() && !st.tab(s) { namen_zeichnen(&mut a, st, &im_system.iter().map(|&k| &teile[k]).collect::<Vec<_>>()); }
             // Dynamik unter dem System, unter allem anderen (das f reicht
             // 1.6 über seine Grundlinie).
             let y_dyn = (a.unten + 1.9).max(7.0);
@@ -2173,6 +2181,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             }
         }
         zeilen_aus.push((a, unten_linie));
+        sys_lagen.extend(steht.iter().map(|&s| [z as f64, s as f64, lagen[s], hoehe[s]]));
     }
 
     // Zeilen untereinander, alles um die Klammer nach rechts; darüber der
@@ -2231,6 +2240,19 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         satz.treffer.extend(alles.treffer);
         satz.hoehe = y + a.unten;
     }
+    for a in strophen_zeichnen(&st.angaben[5], gesamt) {
+        let mut y = satz.hoehe + 2.5;
+        if seite > 0.0 && y + a.unten > (seite_nr + 1) as f64 * seite - fuss {
+            seite_nr += 1;
+            y = seite_nr as f64 * seite;
+        }
+        let mut alles = Ausgabe { w: std::mem::take(&mut satz.woerter), ..Default::default() };
+        alles.dazu(&a, 0.0, y);
+        satz.woerter = alles.w;
+        satz.glyphen.extend(alles.g);
+        satz.von[0].extend(&alles.von[0]);
+        satz.hoehe = y + a.unten;
+    }
     for p in 0..=seite_nr {
         let t = if p == 0 { rechte.clone() } else if st.seitenzahlen { (p + 1).to_string() } else { String::new() };
         if t.is_empty() { continue; }
@@ -2255,6 +2277,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         satz.spalten.push([start as f64 / b, bis as f64 / b, x + dx(z), x_bis + dx(z), versatz[z] - 1.0, versatz[z] + zeilen_aus[z].1 + 1.0]);
     }
     satz.seiten = seite_nr + 1;
+    satz.systeme = sys_lagen.into_iter().map(|[z, s, y, h]| [z, s, y + versatz[z as usize], h]).collect();
     satz
 }
 
@@ -2521,7 +2544,7 @@ fn probe_zeichnen(a: &mut Ausgabe, t: &str, x: f64) {
 /// Titel und Untertitel mittig, darunter links der Dichter und rechts der
 /// Komponist; `None` ohne Angaben.
 fn titel_zeichnen(st: &Stueck, breite: f64) -> Option<Ausgabe> {
-    let [titel, unter, komponist, dichter, _] = &st.angaben;
+    let [titel, unter, komponist, dichter, ..] = &st.angaben;
     if st.angaben[..4].iter().all(|a| a.is_empty()) { return None; }
     let mut a = Ausgabe::default();
     let mut y = 0.0;
@@ -2892,6 +2915,53 @@ fn finger_zeichnen(a: &mut Ausgabe, t: &Teil, unten: bool) {
         let mut y = a.oberkante(x0, x1).min(-0.2) - 0.3 - H / 2.0;
         for f in &t.finger { a.text(char::from(b'0' + f), x, y, H); y -= H + 0.2; }
     }
+}
+
+/// Die Töne eines Teils, die einen Namen bekommen (`names=`): Lage und Name.
+fn namen_von(st: &Stueck, t: &Teil) -> Vec<(i32, String)> {
+    let Some(n) = st.notennamen else { return vec![] };
+    if t.unsichtbar || t.tab.is_some() { return vec![]; }
+    t.koepfe.iter().filter(|k| !k.fortsetzung && k.ton.trommel == 0).map(|k| (k.ton.klang(), n.von(&k.ton))).collect()
+}
+
+/// Die Namen der Noten in Reihen unter dem System, die tiefste zuunterst.
+fn namen_zeichnen(a: &mut Ausgabe, st: &Stueck, teile: &[&Teil]) {
+    let mut spalten: std::collections::BTreeMap<i64, (f64, Vec<(i32, String, Option<usize>)>)> = Default::default();
+    for t in teile {
+        let n = namen_von(st, t);
+        if n.is_empty() { continue; }
+        let s = spalten.entry(t.start).or_insert((t.x + t.kopf().b() / 2.0, vec![]));
+        for (p, n) in n { if !s.1.iter().any(|q| q.0 == p) { s.1.push((p, n, t.element)); } }
+    }
+    let y0 = (a.unten + 0.4).max(4.6) + 0.75 * NAMEN;
+    for (x, mut n) in spalten.into_values() {
+        n.sort_by_key(|n| -n.0);
+        for (i, (_, n, e)) in n.iter().enumerate() {
+            a.wer = *e;
+            a.wort_an(n, x, y0 + i as f64 * NAMEN * 1.05, NAMEN, 5.0);
+        }
+    }
+    a.wer = None;
+}
+
+/// Weitere Strophen (`text=`), durch leere Zeilen getrennt: je zwei
+/// nebeneinander, wenn es passt. Liefert die Reihen.
+fn strophen_zeichnen(text: &str, breite: f64) -> Vec<Ausgabe> {
+    let mut strophen: Vec<Vec<&str>> = vec![vec![]];
+    for z in text.lines() {
+        if !z.trim().is_empty() { strophen.last_mut().unwrap().push(z); } else if !strophen.last().unwrap().is_empty() { strophen.push(vec![]); }
+    }
+    strophen.retain(|s| !s.is_empty());
+    let weit = strophen.iter().flatten().map(|z| silben_breite(z)).fold(0.0, f64::max);
+    let n = if strophen.len() > 1 && 2.0 * weit + 4.0 <= breite { 2 } else { 1 };
+    let x0 = ((breite - n as f64 * weit - (n - 1) as f64 * 4.0) / 2.0).max(0.0);
+    strophen.chunks(n).map(|reihe| {
+        let mut a = Ausgabe::default();
+        for (i, s) in reihe.iter().enumerate() {
+            for (k, z) in s.iter().enumerate() { a.wort_an(z.trim(), x0 + i as f64 * (weit + 4.0), 0.75 * LIED + k as f64 * LIED_ZEILE, LIED, 6.0); }
+        }
+        a
+    }).collect()
 }
 
 /// Ein Arpeggio: eine Wellenlinie links vor dem Akkord samt Vorzeichen.
@@ -3336,6 +3406,57 @@ mod tests {
         let st = stueck("bars=3 c4/1 |");
         assert!(st.text().contains(" bars=3") && !stueck("bars=3 bars=auto c4/1 |").text().contains("bars"));
         assert!(crate::modell::Stueck::neu().lesen("bars=0 c4/1").unwrap_err().contains("1 bis 32"));
+    }
+
+    #[test]
+    fn namen_der_noten() {
+        let namen = |t: &str| -> String {
+            let s = setzen(&stueck(t), 100.0);
+            s.glyphen.iter().filter(|g| g[4] == 5.0).map(|g| s.woerter[g[0] as usize].clone()).collect::<Vec<_>>().join(" ")
+        };
+        assert_eq!(namen("names=on c4/4 f# bb~ bb | r/1 | <c4 e g>/1 |"), "C F# Bb G E C");
+        assert_eq!(namen("names=german cb4/4 eb ab bb | f#/4 b g## ebb |"), "Ces Es As B Fis H Gisis Eses");
+        assert_eq!(namen("names=solfege c4/4 g a b |"), "Do Sol La Si");
+        assert_eq!(namen("names=off c4/1"), "");
+        assert_eq!(namen("names=on clef=percussion bd/1"), "");
+        // zwei Stimmen: ein Name je Ton, unter dem System, gehört zur Note
+        assert_eq!(namen("names=on e5/1 | voice=2 c4/1 |"), "E C");
+        assert_eq!(namen("names=on e5/1 | voice=2 e5/1 |"), "E");
+        let s = setzen(&stueck("names=on c3/4 d5 e f | below=\"x\" r/1"), 100.0);
+        let y: Vec<f64> = s.glyphen.iter().filter(|g| g[4] == 5.0).map(|g| g[2]).collect();
+        assert!(y.iter().all(|&q| q == y[0] && q > s.systeme[0][2] + 8.0), "{:?}", y);
+        let wem: Vec<i64> = s.glyphen.iter().zip(&s.von[0]).filter(|g| g.0[4] == 5.0).map(|g| *g.1).collect();
+        assert_eq!(wem, [0, 1, 2, 3]);
+        // lange Namen brauchen Platz
+        let breit = |t: &str| setzen(&stueck(t), 300.0).spalten.last().unwrap()[3];
+        assert!(breit("names=solfege g4/32 g g g g g g g") > breit("g4/32 g g g g g g g") + 4.0);
+        assert!(stueck("names=german c4").text().contains(" names=german") && Stueck::neu().lesen("names=x c4").unwrap_err().contains("solfege"));
+    }
+
+    #[test]
+    fn strophen_unter_dem_lied() {
+        let t = "c4/1 | text=\"2. Der Mond\" text=\"ist rund\" text=\"\" text=\"3. Die Nacht\" text=\"ist still\" text=\"\" text=\"4. Ende\"";
+        let st = stueck(t);
+        assert_eq!(stueck(&st.text()).angaben, st.angaben);
+        assert_eq!(st.angaben[5].lines().count(), 7);
+        let zeilen = |b: f64, seite: f64| -> Vec<(String, f64, f64)> {
+            let s = setzen_seiten(&st, b, seite);
+            assert!(s.hoehe >= s.glyphen.iter().filter(|g| g[4] == 6.0).map(|g| g[2]).fold(0.0, f64::max));
+            s.glyphen.iter().filter(|g| g[4] == 6.0).map(|g| (s.woerter[g[0] as usize].clone(), g[1], g[2])).collect()
+        };
+        // zwei nebeneinander, die vierte darunter; schmal alle untereinander
+        let z = zeilen(60.0, 0.0);
+        assert_eq!(z.len(), 5);
+        assert!(z[0].2 == z[2].2 && z[2].1 > z[0].1 + 10.0 && z[4].1 == z[0].1 && z[4].2 > z[1].2 + 2.0, "{:?}", z);
+        assert!(z[0].2 > setzen(&stueck("c4/1 |"), 60.0).hoehe);
+        let z = zeilen(22.0, 0.0);
+        assert!(z.windows(2).all(|w| w[0].2 < w[1].2 && w[0].1 == w[1].1), "{:?}", z);
+        // eine Strophe steht ganz auf einer Seite
+        for h in 12..24 {
+            let z = zeilen(22.0, h as f64);
+            let s: Vec<usize> = z.iter().map(|z| (z.2 / h as f64) as usize).collect();
+            assert!(s[0] == s[1] && s[2] == s[3], "{} {:?}", h, z);
+        }
     }
 
     #[test]

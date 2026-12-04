@@ -469,9 +469,11 @@ fn notentext(lied: &[(usize, &str)]) -> Ergebnis<String> {
         // (`c:|` ist Musik)
         if z.len() > 1 && z[1] == ':' && z[0].is_ascii_alphabetic() && !matches!(z.get(2), Some('|' | ':')) {
             let wert = zeile[2..].trim();
+            let klar = || text_schreiben(&wert.replace("\\%", "%"));
             match z[0] {
-                'T' if titel < 2 && !musik => { kopf.push_str(&format!(" {}={}", ["title", "subtitle"][titel], text_schreiben(wert))); titel += 1; }
-                'C' if !komponist => { komponist = true; kopf.push_str(&format!(" composer={}", text_schreiben(wert))); }
+                'T' if titel < 2 && !musik => { kopf.push_str(&format!(" {}={}", ["title", "subtitle"][titel], klar())); titel += 1; }
+                'C' if !komponist => { komponist = true; kopf.push_str(&format!(" composer={}", klar())); }
+                'W' => kopf.push_str(&format!(" text={}", klar())),
                 'w' => if let Some(s) = stimmen.get_mut(jetzt) { s.lied(wert); },
                 'P' | 'M' | 'L' | 'Q' | 'K' | 'V' if musik => feld(&lage, &mut stimmen, &mut jetzt, z[0], wert).map_err(fehler)?,
                 'M' => {

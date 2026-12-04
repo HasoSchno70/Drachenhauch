@@ -73,7 +73,7 @@ impl Stueck {
         let davor = kopf(&zettel);
         zettel.lesen(text)?;
         let fremd = zettel.grenzen.iter().any(|(_, g)| Grenze { kurz: None, ..g.clone() } != Grenze::default());
-        if fremd || kopf(&zettel) != davor || zettel.systeme() > 1 || !zettel.schluessel_wechsel.is_empty() || zettel.anweisungen.values().any(|a| a.tempo.is_some()) {
+        if fremd || kopf(&zettel) != davor || !zettel.angaben[5].is_empty() || zettel.systeme() > 1 || !zettel.schluessel_wechsel.is_empty() || zettel.anweisungen.values().any(|a| a.tempo.is_some()) {
             return Err("hier geht nur, was in einem System steht -- keine Wiederholungen, keine Wechsel von Takt, Tonart, Schluessel oder Tempo".into());
         }
         let lang = zettel.laenge();
