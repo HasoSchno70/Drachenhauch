@@ -680,13 +680,13 @@ pub struct Stueck {
     tuole: Vec<(Tuole, i64)>,
     pub gruppen: u32,
     /// Je Stimme: ein Legatobogen ist offen.
-    legato: Vec<u8>,
+    pub(crate) legato: Vec<u8>,
     /// Eine offene Gruppe `{grace`: durchgestrichen, die Noten, die Dauer davor.
     vorschlag: Option<(&'static str, Vec<Vorschlag>, i64)>,
     /// Silben, die auf ihre Noten warten, je (Stimme, Strophe).
     pub lied: BTreeMap<(usize, u8), VecDeque<Silbe>>,
     /// Je Stimme: in welches andere System sie gerade schreibt (`cross=`).
-    kreuz: Vec<Option<usize>>,
+    pub(crate) kreuz: Vec<Option<usize>>,
     /// Eine geschlossene Gruppe, die auf ihre Note wartet: Stimme, Noten.
     wartend: Option<(usize, Vec<Vorschlag>)>,
     /// Ein Taktstrich am Schluss nach einem Auftakt: Stimme, Stelle und der

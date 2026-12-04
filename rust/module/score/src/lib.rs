@@ -21,6 +21,7 @@ mod anbau;
 mod aus_midi;
 mod ausschnitt;
 mod ausgabe;
+mod besetzung;
 mod generalbass;
 mod taktart;
 mod glyphen;
@@ -206,6 +207,58 @@ fn part_staff(r: &mut Ruf) -> Result<(), Fehler> {
     let i = instrument(r)?;
     r.gib_ganz(i.systeme.start as i64 + 1);
     Ok(())
+}
+
+fn part_abbr(r: &mut Ruf) -> Result<(), Fehler> {
+    let i = instrument(r)?;
+    r.gib_text(&i.name.kurz);
+    Ok(())
+}
+
+/// Ein Instrument dazu, aus Notentext; die Antwort ist seine Nummer.
+fn part_add(r: &mut Ruf) -> Result<(), Fehler> {
+    let (text, wo) = (r.text(1)?, r.ganz_oder(2, -1)?);
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let zahl = p.stueck.instrumente().len();
+    let wo = match usize::try_from(wo) {
+        Ok(w) if w <= zahl => w,
+        _ if wo == -1 => zahl,
+        _ => return Err(r.fehler(&format!("part {} -- erwartet 0 bis {} oder -1 (unten)", wo, zahl))),
+    };
+    p.stueck.instrument_dazu(text, wo).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    r.gib_ganz(wo as i64);
+    Ok(())
+}
+
+fn part_delete(r: &mut Ruf) -> Result<(), Fehler> {
+    instrument(r)?;
+    let i = r.ganz(1)? as usize;
+    takte_aendern(r, |s| s.instrument_weg(i))
+}
+
+fn part_move(r: &mut Ruf) -> Result<(), Fehler> {
+    instrument(r)?;
+    let (i, ziel) = (r.ganz(1)? as usize, r.ganz(2)?);
+    takte_aendern(r, |s| {
+        let zahl = s.instrumente().len();
+        let z = usize::try_from(ziel).ok().filter(|z| *z < zahl).ok_or_else(|| format!("target {} -- erwartet 0 bis {}", ziel, zahl - 1))?;
+        s.instrument_ruecken(i, z);
+        Ok(())
+    })
+}
+
+fn part_set_name(r: &mut Ruf) -> Result<(), Fehler> {
+    instrument(r)?;
+    let (i, name, kurz) = (r.ganz(1)? as usize, r.text(2)?, if r.anzahl() > 3 { r.text(3)? } else { "" });
+    takte_aendern(r, |s| s.instrument_nennen(i, name, kurz))
+}
+
+fn part_set_program(r: &mut Ruf) -> Result<(), Fehler> {
+    instrument(r)?;
+    let (i, n) = (r.ganz(1)? as usize, r.ganz(2)?);
+    if !(1..=128).contains(&n) { return Err(r.fehler(&format!("program {} -- erwartet 1 bis 128 (General MIDI, Violine: 41)", n))); }
+    takte_aendern(r, |s| { s.instrument_klingt_als(i, n as u8); Ok(()) })
 }
 
 /// Ein Instrument als eigenes Stueck -- ohne die Umbrueche der Partitur.
@@ -1063,6 +1116,12 @@ modul!("score",
         befehl!("SCORE_PART_NAME$", "SCORE_PART_NAME$(score: SCORE, part: INTEGER) AS STRING", part_name),
         befehl!("SCORE_PART_PROGRAM", "SCORE_PART_PROGRAM(score: SCORE, part: INTEGER) AS INTEGER", part_program),
         befehl!("SCORE_PART_STAFF", "SCORE_PART_STAFF(score: SCORE, part: INTEGER) AS INTEGER", part_staff),
+        befehl!("SCORE_PART_ABBR$", "SCORE_PART_ABBR$(score: SCORE, part: INTEGER) AS STRING", part_abbr),
+        befehl!("SCORE_PART_ADD", "SCORE_PART_ADD(score: SCORE, text: STRING, part: INTEGER = -1) AS INTEGER", part_add),
+        befehl!("SCORE_PART_DELETE", "SCORE_PART_DELETE(score: SCORE, part: INTEGER)", part_delete),
+        befehl!("SCORE_PART_MOVE", "SCORE_PART_MOVE(score: SCORE, part: INTEGER, target: INTEGER)", part_move),
+        befehl!("SCORE_PART_SET_NAME", "SCORE_PART_SET_NAME(score: SCORE, part: INTEGER, name: STRING, abbr: STRING = \"\")", part_set_name),
+        befehl!("SCORE_PART_SET_PROGRAM", "SCORE_PART_SET_PROGRAM(score: SCORE, part: INTEGER, program: INTEGER)", part_set_program),
         befehl!("SCORE_PART_EXTRACT", "SCORE_PART_EXTRACT(score: SCORE, part: INTEGER) AS SCORE", part_extract),
         befehl!("SCORE_SAVE", "SCORE_SAVE(score: SCORE, path: STRING)", save),
         befehl!("SCORE_SVG$", "SCORE_SVG$(score: SCORE, page: INTEGER = -1) AS STRING", svg_text),
@@ -1165,6 +1224,12 @@ doku!(
         ("SCORE_PART_NAME$", "der Name eines Instruments (ab 0)", "the name of an instrument (from 0)"),
         ("SCORE_PART_PROGRAM", "der Klang eines Instruments nach General MIDI, 1 bis 128 (im Notentext program=41; ohne: 1, Klavier)", "the sound of an instrument in General MIDI, 1 to 128 (program=41 in note text; without: 1, a piano)"),
         ("SCORE_PART_STAFF", "das erste System eines Instruments (ab 1)", "the first staff of an instrument (from 1)"),
+        ("SCORE_PART_ABBR$", "die Abkuerzung eines Instruments vor den weiteren Zeilen", "the abbreviation of an instrument before the further lines"),
+        ("SCORE_PART_ADD", "ein Instrument dazu, aus Notentext (part=\"Bass\" clef=bass program=34), vor part oder unten; ohne Noten schweigt es", "add an instrument from note text (part=\"Bass\" clef=bass program=34), before part or at the bottom; without notes it rests"),
+        ("SCORE_PART_DELETE", "ein Instrument mit seinen Noten wegnehmen", "take away an instrument with its notes"),
+        ("SCORE_PART_MOVE", "ein Instrument an eine andere Stelle ruecken; Tempo und Takte bleiben oben", "move an instrument to another place; tempo and measures stay on top"),
+        ("SCORE_PART_SET_NAME", "ein Instrument umbenennen; abbr steht vor den weiteren Zeilen", "rename an instrument; abbr stands before the further lines"),
+        ("SCORE_PART_SET_PROGRAM", "der Klang eines Instruments nach General MIDI, 1 bis 128 (Violine: 41)", "the sound of an instrument in General MIDI, 1 to 128 (violin: 41)"),
         ("SCORE_PART_EXTRACT", "ein Instrument als eigenes Stueck (Stimmauszug)", "one instrument as a piece of its own"),
         ("SCORE_FROM_NOTES", "ein Stueck aus gespielten Toenen (je Note Beginn, Dauer in Vierteln, Ton, Anschlag, Spur -- wie SCORE_EVENTS): quantisiert, Triolen, Systeme, Stimmen, Tonart und Schreibweise; options etwa \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\"", "a piece from played notes (per note start, duration in quarter beats, pitch, velocity, track -- like SCORE_EVENTS): quantized, triplets, staves, voices, key and spelling; options like \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\""),
         ("SCORE_PARTS", "die Namen der Teile (part) einer MusicXML- oder MIDI-Datei, die Titel einer ABC-Datei", "the names of the parts of a MusicXML or MIDI file, the titles of an ABC file"),
