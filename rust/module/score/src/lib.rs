@@ -1111,6 +1111,7 @@ doku!(
         ("Schlag {} liegt mitten in einer Triole", "beat {} is in the middle of a tuplet"),
         ("hier geht nur, was in einem System steht -- keine Wiederholungen, keine Wechsel von Takt, Tonart, Schluessel oder Tempo", "only what stands in one staff goes here -- no repeats, no changes of time, key, clef or tempo"),
         ("tolerance {} -- erwartet 0 bis 100 Viertel", "tolerance {} -- expected 0 to 100 quarter beats"),
+        ("bars={} -- erwartet 1 bis 32 Takte je Zeile oder auto", "bars={} -- expected 1 to 32 measures per line or auto"),
         ("lines={} -- erwartet 1 bis 5", "lines={} -- expected 1 to 5"),
         ("lines={} gibt es nur fuer Schlagzeug -- davor clef=percussion", "lines={} is only for drums -- clef=percussion before it"),
         ("written={} -- erwartet on oder off", "written={} -- expected on or off"),

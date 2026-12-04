@@ -620,6 +620,8 @@ pub struct Stueck {
     pub verbund: BTreeMap<usize, usize>,
     /// Wer eine Zeile lang schweigt, fehlt in ihr (nicht in der ersten).
     pub leere_weg: bool,
+    /// So viele volle Takte je Zeile (0: was hineinpasst).
+    pub takte_je_zeile: usize,
     /// Die Stimmen, Stelle = System * 4 + Stimme; jede beginnt bei 0.
     pub stimmen: Vec<Vec<Element>>,
     /// In diese Stimme schreibt der Notentext gerade (Stelle wie oben).
@@ -918,7 +920,7 @@ fn marken_teil(e: &Element, erstes: bool, letztes: bool) -> String {
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
-            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], linien: BTreeMap::new(), schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: Tempo { zahl: 120.0, wert: None }, taktzahlen: false, seitenzahlen: false, versatz: BTreeMap::new(), programme: BTreeMap::new(), swing: false, stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, griffbilder: false, griffe_hand: BTreeMap::new(), verbund: BTreeMap::new(), leere_weg: false,
+            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], linien: BTreeMap::new(), schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: Tempo { zahl: 120.0, wert: None }, taktzahlen: false, seitenzahlen: false, versatz: BTreeMap::new(), programme: BTreeMap::new(), swing: false, stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, griffbilder: false, griffe_hand: BTreeMap::new(), verbund: BTreeMap::new(), takte_je_zeile: 0, leere_weg: false,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: vec![], gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
             angaben: Default::default(), namen: BTreeMap::new(), lied: BTreeMap::new(), kurzer_strich: None,
@@ -1892,6 +1894,10 @@ impl Stueck {
                 let (a, g) = crate::griffbild::angabe_lesen(&text_lesen(k, v)?)?;
                 self.griffe_hand.insert(a, g);
             }
+            "bars" => self.takte_je_zeile = match v {
+                "auto" => 0,
+                _ => v.parse().ok().filter(|n| (1..=32).contains(n)).ok_or_else(|| format!("bars={} -- erwartet 1 bis 32 Takte je Zeile oder auto", v))?,
+            },
             "hide" => self.leere_weg = match v {
                 "on" => true,
                 "off" => false,
@@ -1954,7 +1960,7 @@ impl Stueck {
                 let i = ANGABEN.iter().position(|&a| a == k).unwrap();
                 self.angaben[i] = text_lesen(k, v)?;
             }
-            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, hide, program, swing, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, pages, title, subtitle, composer, lyricist oder copyright", k)),
+            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, swing, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, pages, title, subtitle, composer, lyricist oder copyright", k)),
         }
         Ok(())
     }
@@ -2101,6 +2107,7 @@ impl Stueck {
         if self.seitenzahlen { t.push_str(" pages=on"); }
         if self.geschrieben { t.push_str(" written=on"); }
         if self.mehrtaktpausen { t.push_str(" multirest=on"); }
+        if self.takte_je_zeile > 0 { t.push_str(&format!(" bars={}", self.takte_je_zeile)); }
         if self.leere_weg { t.push_str(" hide=on"); }
         if self.swing { t.push_str(" swing=on"); }
         if self.griffbilder { t.push_str(" frames=on"); }
