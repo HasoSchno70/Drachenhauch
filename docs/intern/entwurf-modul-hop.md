@@ -435,3 +435,9 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   Taste es ist und ob vorher etwas anderes gilt (ein Stein in der Hand), weiß das Programm.
 * **Der Vorrat ist ein Zähler** wie jeder andere. So ist ein Power-up zum Schießen eine Zeile
   mit `gives`.
+
+**Stufe 15** (2026-12-04): Wachsen und eine Kamera, die fährt.
+
+* **Wachsen ist ein Wert wie jeder andere** (`grow`), kein eigener Zustand. Passt sie nicht
+  unter die Decke, bleibt sie klein, bis Platz ist.
+* **`hit` macht jeden `boost` zum Schild,** nicht nur das Wachsen.

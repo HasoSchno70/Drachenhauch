@@ -605,6 +605,11 @@ SUB dinge()
         CASE "pusteblume"
             CIRCLE_GRADIENT(x, y - 11, 13, RGBA(220, 236, 255, 110), RGBA(220, 236, 255, 1))
             pusteblume(x, y - 1, 10)
+        CASE "stelzen"
+            LINEW(x - 3, y - 18, x - 1, y - 1, 2, holz)
+            LINEW(x + 3, y - 18, x + 1, y - 1, 2, holz)
+            BOX(x - 5, y - 8, x - 2, y - 7, holz)
+            BOX(x + 2, y - 8, x + 5, y - 7, holz)
         CASE "muschel"
             CIRCLE_GRADIENT(x, y - 5, 14, RGBA(255, 190, 220, 110), RGBA(255, 190, 220, 1))
             ELLIPSE(x - 6, y - 9, x + 6, y - 1, RGB(246, 190, 206))
@@ -694,6 +699,14 @@ SUB figur(p AS INTEGER)
     DIM b AS INTEGER = HOP_FACING(h, p)
     DIM z AS STRING = HOP_STATE$(h, p)
     IF z = "dead" THEN EXIT SUB
+    ' Auf Stelzen steht alles andere hoeher.
+    DIM stelzen AS INTEGER = HOP_GET(h, "height", p) - 20 - IIF(HOP_CARRIED(h, p) >= 0, 16, 0)
+    IF stelzen > 0 THEN
+        DIM schritt1 AS INTEGER = IIF(z = "run", INT(SIN(uhr * 18) * 4), 0)
+        LINEW(x - 2, y - stelzen - 4, x - 2 + schritt1, y - 1, 2, holz)
+        LINEW(x + 2, y - stelzen - 4, x + 2 - schritt1, y - 1, 2, holz)
+        y = y - stelzen
+    END IF
     ' Die Beere wirkt noch: ein Schweif, der gegen Ende flackert.
     DIM noch AS FLOAT = HOP_BOOST_LEFT(h, "speed")
     IF noch > 1200 OR INT(noch / 120) MOD 2 = 1 THEN

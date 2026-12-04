@@ -7,19 +7,12 @@ use crate::sprache::lesen;
 
 fn still(s: &mut Spiel, n: usize) -> Vec<&'static str> { lauf(s, n, ein(0.0, 0.0, false)) }
 
-const FELD: &str = "............
-@......g....
-############";
-const DINGE: &str = "shot f
-  friendly
-  size 4 4
-enemy g";
+const FELD: &str = "............\n@......g....\n############";
+const DINGE: &str = "shot f\n  friendly\n  size 4 4\nenemy g";
 
 #[test]
 fn ein_schuss_trifft_und_die_pause_gilt() {
-    let mut s = spiel(&format!("hero
-  shoot f 500
-{DINGE}"), FELD);
+    let mut s = spiel(&format!("hero\n  shoot f 500\n{DINGE}"), FELD);
     still(&mut s, 5);
     assert_eq!(s.schuesse(), None);
     let i = s.schiessen(0).unwrap();
@@ -38,11 +31,7 @@ fn ein_schuss_trifft_und_die_pause_gilt() {
 
 #[test]
 fn er_kostet_und_der_vorrat_geht_aus() {
-    let mut s = spiel(&format!("hero
-  shoot f 0 Glut
-item k
-  gives glut 2
-{DINGE}"), FELD);
+    let mut s = spiel(&format!("hero\n  shoot f 0 Glut\nitem k\n  gives glut 2\n{DINGE}"), FELD);
     still(&mut s, 5);
     assert_eq!((s.schuesse(), s.schiessen(0)), (Some(0), None));
     s.zaehler.insert("glut".into(), 2);
@@ -53,12 +42,7 @@ item k
 
 #[test]
 fn tot_oder_mit_vollen_haenden_nicht() {
-    let mut s = spiel(&format!("hero
-  shoot f 0
-crate k
-{DINGE}"), "............
-@.k....g....
-############");
+    let mut s = spiel(&format!("hero\n  shoot f 0\ncrate k\n{DINGE}"), "............\n@.k....g....\n############");
     still(&mut s, 5);
     s.f[0].versetzen(24, 32);
     still(&mut s, 2);
@@ -73,12 +57,7 @@ crate k
 #[test]
 fn fehler_in_der_datei() {
     let f = |t: &str| lesen(t, "a").err().unwrap_or_default();
-    assert_eq!(f("hero
-  shoot f 100
-shot f"), "a:2: f braucht friendly, sonst trifft er die Figur");
-    assert_eq!(f("hero
-  shoot f 100
-item f"), "a:2: f steht hier fuer ein Ding der Art shot");
-    assert_eq!(f("hero
-  shoot"), "a:2: shoot: es fehlt ein Name");
+    assert_eq!(f("hero\n  shoot f 100\nshot f"), "a:2: f braucht friendly, sonst trifft er die Figur");
+    assert_eq!(f("hero\n  shoot f 100\nitem f"), "a:2: f steht hier fuer ein Ding der Art shot");
+    assert_eq!(f("hero\n  shoot"), "a:2: shoot: es fehlt ein Name");
 }

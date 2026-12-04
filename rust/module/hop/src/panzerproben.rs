@@ -54,12 +54,7 @@ fn treten_und_umwerfen() {
 
 #[test]
 fn zwischen_zwei_waenden_bleibt_er_liegen() {
-    const ENG: &str = "....................
-....................
-....................
-....................
-@...#...k...#.......
-####################";
+    const ENG: &str = "....................\n....................\n....................\n....................\n@...#...k...#.......\n####################";
     let drei = |mehr: &str, n: usize| {
         let mut s = platt(mehr, ENG);
         s.f[0].versetzen(8, 80);
@@ -77,10 +72,8 @@ fn zwischen_zwei_waenden_bleibt_er_liegen() {
     assert!(s.w.dinge[0].x > 160, "an der dritten Wand");
     // Danach wacht er auf.
     assert_eq!(drei("", 330).0, [1, -1, 1, 0, 9]);
-    assert_eq!(drei("
-  shell 180 5000 0", 200).0, [1, 0]);
-    assert_eq!(drei("
-  shell 180 5000 1", 200).0, [1, -1, 0]);
+    assert_eq!(drei("\n  shell 180 5000 0", 200).0, [1, 0]);
+    assert_eq!(drei("\n  shell 180 5000 1", 200).0, [1, -1, 0]);
 }
 
 #[test]

@@ -1,8 +1,11 @@
 //! Was ein Gegenstand der Figur gibt: Leben, Schutz und Werte, fuer immer oder
 //! auf Zeit. Werte gelten fuer alle Spieler, wie die Zaehler auch.
 
-use crate::figur::Werte;
+use crate::figur::{Melder, Werte};
 use crate::spiel::Spiel;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Dauer { Immer, Schritte(u32), BisTreffer }
 
 /// Eine Zeile `boost`.
 #[derive(Clone, Debug, PartialEq)]
@@ -11,16 +14,15 @@ pub struct Kraft {
     pub wert: f64,
     /// `+20` kommt dazu, `20` ersetzt.
     pub dazu: bool,
-    /// So viele Schritte lang, sonst fuer immer.
-    pub dauer: Option<u32>,
+    pub dauer: Dauer,
 }
 
-/// Ein Wert, der gerade auf Zeit anders ist.
+/// Ein Wert, der gerade anders ist, aber nicht fuer immer.
 #[derive(Clone, Debug)]
 pub struct Wirkt {
     name: String,
-    /// Bis zu diesem Schritt des Levels.
-    bis: u64,
+    /// Bis zu diesem Schritt des Levels, `None` = bis zum naechsten Treffer.
+    bis: Option<u64>,
     /// Was danach wieder gilt, je Spieler.
     sonst: Vec<f64>,
 }
@@ -45,7 +47,12 @@ impl Spiel {
             // Wer mehr Leben haben kann, hat sie auch gleich.
             if !f.tot() { f.leben = (f.leben + (f.k.health - vorher).max(0.0) as i64).min(f.k.health as i64); }
         }
-        if let Some(n) = k.dauer { self.kraefte.push(Wirkt { name: k.name.clone(), bis: self.w.zeit + n as u64, sonst }); }
+        let bis = match k.dauer {
+            Dauer::Immer => return,
+            Dauer::Schritte(n) => Some(self.w.zeit + n as u64),
+            Dauer::BisTreffer => None,
+        };
+        self.kraefte.push(Wirkt { name: k.name.clone(), bis, sonst });
     }
 
     /// Den Wert wieder stellen, wie er vorher war.
@@ -61,14 +68,31 @@ impl Spiel {
     pub fn kraefte_aus(&mut self) { while !self.kraefte.is_empty() { self.abklingen(0); } }
 
     pub fn kraefte_pruefen(&mut self) {
-        while let Some(i) = self.kraefte.iter().position(|w| w.bis <= self.w.zeit) {
+        while let Some(i) = self.kraefte.iter().position(|w| w.bis.is_some_and(|b| b <= self.w.zeit)) {
             self.abklingen(i);
             self.melden_figur(0, vec!["fade"]);
         }
     }
 
-    /// So viele Schritte wirkt es noch.
-    pub fn kraft_noch(&self, name: &str) -> u64 { self.kraefte.iter().find(|w| w.name == name).map_or(0, |w| w.bis - self.w.zeit) }
+    /// So viele Schritte wirkt es noch, -1 = bis zum naechsten Treffer.
+    pub fn kraft_noch(&self, name: &str) -> i64 {
+        self.kraefte.iter().find(|w| w.name == name).map_or(0, |w| w.bis.map_or(-1, |b| (b - self.w.zeit) as i64))
+    }
+
+    /// Ein Treffer fuer Spieler `p`. Was bis dahin wirkte, faengt ihn ab.
+    pub fn treffer(&mut self, p: usize, n: i64, weg: i32, m: Melder) -> bool {
+        let f = &mut self.f[p];
+        let schild = !f.tot() && self.kraefte.iter().any(|w| w.bis.is_none());
+        let leben = f.leben;
+        if schild { f.leben = leben.saturating_add(n.max(0)); }
+        let ja = f.verletzen(n, weg, m);
+        if !schild { return ja; }
+        f.leben = leben;
+        if !ja { return false; }
+        while let Some(i) = self.kraefte.iter().position(|w| w.bis.is_none()) { self.abklingen(i); }
+        m.push("fade");
+        true
+    }
 
     /// Der Wert, wie er ohne das gilt, was nur auf Zeit wirkt.
     pub fn grundwert(&self, p: usize, name: &str) -> Option<f64> {

@@ -336,7 +336,8 @@ fn boost_left(r: &mut Ruf) -> Result<(), Fehler> {
     if s.k.werte.lesen(&name).is_none() {
         return Err(r.fehler(&format!("die Figur hat keinen Wert {} -- es gibt {}", name, figur::Werte::NAMEN.join(", "))));
     }
-    r.gib_zahl((s.kraft_noch(&name) as f64 * 1000.0 / JE_SEKUNDE).round());
+    let n = s.kraft_noch(&name);
+    r.gib_zahl(if n < 0 { -1.0 } else { (n as f64 * 1000.0 / JE_SEKUNDE).round() });
     Ok(())
 }
 
@@ -799,7 +800,7 @@ doku!(
         ("HOP_SET", "aendert einen Wert der Figur, mit den Namen aus hero (speed, jump_height, air_jumps ...)", "changes a value of the hero, by the names of hero (speed, jump_height, air_jumps ...)"),
         ("HOP_GET", "ein Wert der Figur, dazu width und height, wie gross sie gerade ist, breath_left, wie viele Millisekunden die Luft noch reicht, und shots, wie oft sie schiessen kann (-1 = beliebig oft)",
                     "a value of the hero, also width and height, how big it is right now, breath_left, for how many milliseconds the air lasts, and shots, how often it can shoot (-1 = any number of times)"),
-        ("HOP_BOOST_LEFT", "wie viele Millisekunden ein boost auf diesen Wert noch wirkt, 0 = keiner", "for how many milliseconds a boost of this value lasts, 0 = none"),
+        ("HOP_BOOST_LEFT", "wie viele Millisekunden ein boost auf diesen Wert noch wirkt, 0 = keiner, -1 = bis zum naechsten Treffer", "for how many milliseconds a boost of this value lasts, 0 = none, -1 = until the next hit"),
         ("HOP_HURT", "verletzt die Figur; FALSE, solange sie nach einem Treffer sicher ist", "hurts the hero; FALSE while it is safe after a hit"),
         ("HOP_HEALTH", "Leben der Figur, 0 = tot", "the hero's health, 0 = dead"),
         ("HOP_RESPAWN", "stellt alle mit vollem Leben an den Start oder den letzten Speicherpunkt, lebende Gegner auf ihren Platz; mit player kommt nur dieser wieder, neben einem, der noch lebt",

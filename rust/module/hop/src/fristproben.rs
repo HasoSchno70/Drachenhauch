@@ -8,16 +8,11 @@ fn still(s: &mut Spiel, n: usize) -> Vec<&'static str> { lauf(s, n, ein(0.0, 0.0
 
 fn hin(s: &mut Spiel, x: i32) { assert!(s.versetzen(0, x, 32)); }
 
-const KARTE: &str = "............
-.@..m...t...
-############";
+const KARTE: &str = "............\n.@..m...t...\n############";
 
 #[test]
 fn die_tuer_geht_wieder_zu() {
-    let mut s = spiel("mark m
-  opens t 500
-door t
-  size 8 32", KARTE);
+    let mut s = spiel("mark m\n  opens t 500\ndoor t\n  size 8 32", KARTE);
     still(&mut s, 5);
     hin(&mut s, 72);
     assert_eq!(still(&mut s, 2), ["enter", "switch", "door"]);
@@ -36,10 +31,7 @@ door t
 
 #[test]
 fn die_platte_haelt_noch_nach() {
-    let mut s = spiel("mark m
-  holds t 500
-door t
-  size 8 32", KARTE);
+    let mut s = spiel("mark m\n  holds t 500\ndoor t\n  size 8 32", KARTE);
     still(&mut s, 5);
     hin(&mut s, 72);
     assert_eq!(still(&mut s, 200), ["switch", "enter", "door"]);
@@ -51,16 +43,7 @@ door t
 
 #[test]
 fn ein_anderer_schalter_haelt_sie_offen() {
-    let mut s = spiel("mark m
-  opens t
-mark n
-  holds t
-mark o
-  opens t 100
-door t
-  size 8 32", "............
-.@..m.n.o.t.
-############");
+    let mut s = spiel("mark m\n  opens t\nmark n\n  holds t\nmark o\n  opens t 100\ndoor t\n  size 8 32", "............\n.@..m.n.o.t.\n############");
     still(&mut s, 5);
     for x in [72, 104, 20] { hin(&mut s, x); still(&mut s, 2); }
     assert!(s.w.dinge[3].offen && !s.w.dinge[1].an, "die Platte ist aus, der Hebel nicht");
@@ -71,10 +54,7 @@ door t
 
 #[test]
 fn der_stand_haelt_ihn_nicht_fest() {
-    let mut s = spiel("mark m
-  opens t 5000
-door t
-  size 8 32", KARTE);
+    let mut s = spiel("mark m\n  opens t 5000\ndoor t\n  size 8 32", KARTE);
     still(&mut s, 5);
     hin(&mut s, 72);
     still(&mut s, 2);

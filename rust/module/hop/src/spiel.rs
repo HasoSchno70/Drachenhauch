@@ -193,7 +193,7 @@ impl Spiel {
         self.hinstellen(p, x, fuss, p.max(1));
         let f = &mut self.f[p];
         // Wer sich unter etwas duckt, hat nur geduckt Platz neben sich.
-        if self.w.fest(f.x, f.y, f.w, f.h) { (f.y, f.h) = (fuss - h, h); }
+        if h < f.h && self.w.fest(f.x, f.y, f.w, f.h) { (f.y, f.h) = (fuss - h, h); }
         f.sicher = f.k.safe / 1000.0;
         self.bild_neu(p);
         Ok(())
@@ -315,7 +315,7 @@ impl Spiel {
 
     pub fn verletzen_nach(&mut self, p: usize, n: i64, weg: i32) -> bool {
         let mut m = vec![];
-        let ja = self.f[p].verletzen(n, weg, &mut m);
+        let ja = self.treffer(p, n, weg, &mut m);
         self.melden_figur(p, m);
         ja
     }
@@ -345,7 +345,7 @@ impl Spiel {
             self.seil_greifen(p);
             self.druecken(p);
             let unten = self.f[p].y > self.w.hoehe * self.w.t;
-            if unten { self.f[p].sterben(&mut m); } else if self.stachelt(p) { self.f[p].verletzen(1, 0, &mut m); }
+            if unten { self.f[p].sterben(&mut m); } else if self.stachelt(p) { self.treffer(p, 1, 0, &mut m); }
             self.f[p].atmen(&self.w, &mut m);
             let wucht = m.contains(&"pound");
             self.melden_figur(p, m);

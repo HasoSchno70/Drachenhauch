@@ -115,7 +115,7 @@ Millisekunden.
 |---|---|---|
 | `tile 16` | Seite einer Kachel, gerade, 4 bis 256 | keine |
 | `hero` | die Figur | siehe unten |
-| `item name` | etwas zum Einsammeln | `size b h`, `gives zähler [menge]`, `heals n`, `safe ms`, `boost wert zahl [ms]`, `back ms` |
+| `item name` | etwas zum Einsammeln | `size b h`, `gives zähler [menge]`, `heals n`, `safe ms`, `boost wert zahl [ms]`, `boost wert zahl hit`, `back ms` |
 | `mark name` | eine Stelle, die meldet, wenn die Figur sie betritt | `size b h`, `checkpoint`, `air`, `bounce px`, `wind x y`, `opens tür [ms]`, `toggles tür`, `holds tür [ms]`, `leads marke [up]` |
 | `platform name` | eine Plattform | `size b h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `blink ms [ms] [ms]`, `falls ms`, `back ms` |
 | `enemy name` | ein Gegner | siehe unten |
@@ -180,6 +180,7 @@ Alles hat eine Vorgabe; eine Figur ganz ohne Zeilen läuft und springt sofort.
 | `ledge` | 0 | hält sich an Kanten fest und braucht so viele ms, sich hochzuziehen |
 | `dash`, `dash_time` | 0, 140 | Sprint in eine Richtung, einmal je Bodenkontakt |
 | `duck` | 0 | Höhe, wenn sie sich duckt |
+| `grow` | 0 | so viele Pixel ist sie größer als sonst |
 | `climb`, `swim` | 80, 100 | klettern (0 = weder an Leitern noch an Seilen), schwimmen |
 | `breath` | 0 | so viele ms reicht die Luft unter Wasser (0 = ewig) |
 | `push` | 50 | schiebt Kisten so schnell, höchstens 120 (0 = kann sie nicht) |
@@ -214,6 +215,15 @@ item herz
 Ein `boost` hilft allen Spielern. Denselben noch einmal zu holen, verlängert ihn nur.
 `HOP_BOOST_LEFT(h, "speed")` sagt, wie lange er noch wirkt; klingt er ab, kommt das
 Ereignis `fade`. Er endet auch, wenn alle neu anfangen.
+
+Mit `hit` statt einer Zeit gilt er bis zum nächsten Treffer, und der kostet dann kein
+Leben. Das passt zu `grow`: Die Figur wächst, sobald über ihr Platz ist, und schrumpft,
+wenn sie etwas abbekommt.
+
+```text
+item trank
+  boost grow 12 hit
+```
 
 Eine Figur mit `ledge` hält sich fest, wenn sie im Fallen gegen eine Wand
 drückt und ihr Kopf die Kante erreicht. Springen oder Hoch zieht sie hinauf,
@@ -411,7 +421,7 @@ Was geschah, holt `HOP_NEXT$` ab, eines nach dem anderen, bis `""` kommt:
 | `break`, `burst` | ein Block brach oder eine Kiste wurde zerdrückt, ein Schuss schlug ein |
 | `shoot` | die Figur schoss |
 | `hurt`, `crush`, `drown`, `dead` | getroffen, von einer Plattform oder Kiste zerquetscht, die Luft ist aus, tot |
-| `fade` | ein `boost` auf Zeit ist vorbei |
+| `fade` | ein `boost` auf Zeit oder bis zum Treffer ist vorbei |
 | `goal` | am Ziel |
 
 Das Ding dazu nennt `HOP_EVENT_THING`, den Ort `HOP_EVENT_X` und
@@ -583,7 +593,7 @@ WEND
 | `HOP_SET_POS(hop, x, y, player = 0)` | versetzt sie (Mitte der Füße); ein Fehler, wenn dort kein Platz ist |
 | `HOP_SET(hop, name, value, player = 0)` | ändert einen Wert der Figur |
 | `HOP_GET(hop, name, player = 0)` | ein Wert der Figur, dazu `width` und `height`, wie groß sie gerade ist, `breath_left`, wie viele ms die Luft noch reicht, und `shots`, wie oft sie noch schießen kann (-1 = beliebig oft) |
-| `HOP_BOOST_LEFT(hop, name)` | wie viele ms ein `boost` auf diesen Wert noch wirkt, 0 = keiner |
+| `HOP_BOOST_LEFT(hop, name)` | wie viele ms ein `boost` auf diesen Wert noch wirkt, 0 = keiner, -1 = bis zum nächsten Treffer |
 | `HOP_HURT(hop, amount = 1, player = 0)` | verletzt sie; `FALSE`, solange sie nach einem Treffer sicher ist |
 | `HOP_HEALTH(hop, player = 0)` | ihr Leben, 0 = tot |
 | `HOP_RESPAWN(hop, player = -1)` | stellt alle mit vollem Leben an den Start oder den letzten Speicherpunkt, lebende Gegner, alle Kisten und Seile auf ihren Platz; mit `player` kommt nur dieser wieder, neben einem, der noch lebt |

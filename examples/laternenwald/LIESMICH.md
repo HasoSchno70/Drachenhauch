@@ -35,6 +35,8 @@ dhrt run main.dh
   ab, X wirft ihn.
 * **X oder K:** die Laterne schwenken, gegen Gegner und Kisten. Auf die
   meisten kann man auch springen, auf Igel und Disteln nicht.
+* **Auf Stelzen** ist sie größer. Der nächste Treffer kostet dann die Stelzen statt
+  eines Lebens.
 * **Glut** lässt die Laterne beim Schwenken Funken werfen, zehnmal.
 * **Schnecken** ziehen sich nach einem Sprung ins Haus zurück. Wer dagegenläuft,
   kickt es weg. Es wirft Gegner um und kommt von der Wand zurück, zweimal, dann bleibt es liegen.

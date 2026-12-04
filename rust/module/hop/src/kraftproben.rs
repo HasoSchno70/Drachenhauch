@@ -2,6 +2,7 @@
 
 use crate::kampf::spiel;
 use crate::proben::{ein, lauf};
+use crate::figur::Zustand;
 use crate::spiel::Spiel;
 
 /// Sie steht gleich darauf und hat es nach dem ersten Schritt.
@@ -59,6 +60,57 @@ fn auf_zeit() {
     let m = still(&mut s, 1);
     assert_eq!((s.f[0].k.speed, s.f[1].k.speed, s.kraft_noch("speed")), (100.0, 100.0, 0));
     assert!(m.contains(&"fade"));
+}
+
+#[test]
+fn wachsen_bis_zum_treffer() {
+    let mut s = mit("  boost grow 10 hit");
+    s.f[0].leben = 1;
+    let h = s.f[0].h;
+    still(&mut s, 2);
+    assert_eq!((s.f[0].h, s.f[0].fuss(), s.kraft_noch("grow")), (h + 10, 32, -1));
+    assert!(s.f[0].zustand != Zustand::Geduckt);
+    // Der Treffer kostet die Groesse und kein Leben.
+    assert!(s.verletzen(0, 5));
+    let m = still(&mut s, 1);
+    assert!(m.contains(&"hurt") && m.contains(&"fade") && !m.contains(&"dead"), "{m:?}");
+    assert_eq!((s.f[0].h, s.f[0].leben, s.kraefte.len()), (h, 1, 0));
+    assert!(!s.verletzen(0, 5), "und danach ist sie kurz sicher");
+    still(&mut s, 130);
+    assert!(s.verletzen(0, 5) && s.f[0].tot());
+    assert!(!s.verletzen(0, 5));
+}
+
+#[test]
+fn solange_sie_sicher_ist_bleibt_es() {
+    let mut s = mit("  boost grow 10 hit\n  safe 1000");
+    still(&mut s, 2);
+    assert!(!s.verletzen(0, 1));
+    assert_eq!((s.f[0].leben, s.kraefte.len()), (1, 1));
+    // Und wer tot ist, steht davon nicht auf.
+    (s.f[0].leben, s.f[0].sicher) = (0, 0.0);
+    assert!(!s.verletzen(0, 1) && s.f[0].tot());
+}
+
+#[test]
+fn auch_stacheln_nehmen_nur_die_groesse() {
+    let mut s = spiel("hero\n  health 3\nitem i\n  boost grow 10 hit", ".......\n@i..^..\n#######");
+    lauf(&mut s, 20, ein(1.0, 0.0, false));
+    assert_eq!(s.kraefte.len(), 1);
+    for _ in 0..200 { lauf(&mut s, 1, ein(1.0, 0.0, false)); if s.kraefte.is_empty() { break; } }
+    assert_eq!((s.kraefte.len(), s.f[0].leben), (0, 3));
+}
+
+#[test]
+fn unter_einer_decke_waechst_sie_erst_danach() {
+    let mut s = spiel("item i\n  boost grow 20", "####....\n........\n@i......\n########");
+    s.f[0].versetzen(24, 48);
+    let h = s.f[0].h;
+    still(&mut s, 5);
+    assert_eq!((s.f[0].k.grow, s.f[0].h), (20.0, h));
+    s.f[0].versetzen(100, 48);
+    still(&mut s, 2);
+    assert_eq!((s.f[0].h, s.f[0].fuss()), (h + 20, 48));
 }
 
 #[test]

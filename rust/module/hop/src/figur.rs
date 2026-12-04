@@ -48,6 +48,7 @@ werte! {
     dash = 0.0, 0.0, 5000.0;
     dash_time = 140.0, 10.0, 5000.0;
     duck = 0.0, 0.0, 500.0;
+    grow = 0.0, 0.0, 500.0;
     push = 50.0, 0.0, 120.0;
     climb = 80.0, 0.0, 5000.0;
     swim = 100.0, 0.0, 5000.0;
@@ -480,7 +481,7 @@ impl Figur {
         {
             self.klettert = true;
             (self.springt, self.trag, self.dash_rest, self.griff) = (false, 0.0, 0.0, None);
-            self.hoehe_setzen(w, self.gross.1);
+            self.hoehe_setzen(w, self.stehend());
         }
     }
 
@@ -554,9 +555,12 @@ impl Figur {
 
     // ---------------------------------------------------------------- Last
 
-    fn hoch(&self) -> i32 { self.gross.1 + self.last.map_or(0, |l| l.1) }
+    /// So gross ist sie im Stehen, ohne das, was sie traegt.
+    fn stehend(&self) -> i32 { self.gross.1 + self.k.grow as i32 }
 
-    pub fn kann_heben(&self) -> bool { !self.tot() && self.boden && !self.klettert && self.last.is_none() && self.h == self.gross.1 }
+    fn hoch(&self) -> i32 { self.stehend() + self.last.map_or(0, |l| l.1) }
+
+    pub fn kann_heben(&self) -> bool { !self.tot() && self.boden && !self.klettert && self.last.is_none() && self.h == self.stehend() }
 
     /// Die Figur ohne das, was sie traegt: nur das sammelt und nur das tut weh.
     pub fn koerper(&self) -> (i32, i32, i32, i32) {
@@ -668,12 +672,12 @@ impl Figur {
 
     fn ducken(&mut self, w: &Welt, ey: f64) {
         let klein = self.k.duck as i32;
-        if klein <= 0 || klein >= self.gross.1 || self.last.is_some() {
+        if klein <= 0 || klein >= self.stehend() || self.last.is_some() {
             if self.h != self.hoch() { self.hoehe_setzen(w, self.hoch()); }
         } else if self.boden && ey > 0.5 {
             if self.h != klein { self.hoehe_setzen(w, klein); }
-        } else if self.h != self.gross.1 {
-            self.hoehe_setzen(w, self.gross.1);
+        } else if self.h != self.stehend() {
+            self.hoehe_setzen(w, self.stehend());
         }
     }
 
@@ -779,7 +783,7 @@ impl Figur {
             else { Zustand::Steht };
 
         let greift = k.ledge > 0.0 && !self.boden && self.vy >= 0.0 && ex.abs() > 0.5 && ey <= 0.5;
-        if greift && self.leiter_sperre <= 0.0 && self.wind.1 == 0.0 && self.h == self.gross.1 {
+        if greift && self.leiter_sperre <= 0.0 && self.wind.1 == 0.0 && self.h == self.stehend() {
             self.greifen(w, self.blick, (self.y - oben).max(0), m);
         }
     }

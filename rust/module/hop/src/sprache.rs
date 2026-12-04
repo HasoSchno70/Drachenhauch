@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use crate::figur::Werte;
 use crate::kamera::Raum;
-use crate::kraft::Kraft;
+use crate::kraft::{Dauer, Kraft};
 use crate::welt::{Art, Fahrt, Kachel, Sorte, Takt, ARTEN, JE_SEKUNDE};
 
 /// Hoechstens so viele Kacheln hat ein Level.
@@ -472,7 +472,11 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
                 Some(Err((a, z))) if !dazu => return Err(format!("{} muss {} bis {} sein, nicht {}", name, a, z, wert)),
                 _ => {}
             }
-            b.kraefte.push(Kraft { name, wert, dazu, dauer: if w.len() > 3 { Some(zeit(3, 10)?) } else { None } });
+            b.kraefte.push(Kraft { name, wert, dazu, dauer: match w.get(3).map(|s| s.as_str()) {
+                None => Dauer::Immer,
+                Some("hit") => Dauer::BisTreffer,
+                Some(_) => Dauer::Schritte(zeit(3, 10)?),
+            } });
             bis = 4;
         }
         (Kiste, "heavy") => b.schwer = true,
