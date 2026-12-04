@@ -1123,6 +1123,84 @@ r/1 | r/4 c3/2. | r/1 | r/1 |
 heisst Trommeln
 wieder Schlagzeug, im Feld Schlagzeug
 
+=== der noteneditor richtet seiten ein und kennt die uebrigen zeichen
+' Als Seiten: das Papier steht im Stueck (SCORE_SET_OPTION), ein Klick auf der
+' zweiten Seite trifft den Takt dort (dazwischen liegen Raender und eine Luecke,
+' die der Satz nicht kennt). Vorschlaege, Finger, Oktavierung, eine Quintole und
+' die Auswahl als Notentext -- ein Fehler darin laesst das Stueck, wie es war.
+' Die Einzelstimmen kommen je in eine Datei, der Klang in eine WAV.
+DIM bildNr AS INTEGER = 0
+AUTOMATION_PLAY("../ev.txt")
+--- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
+--- ersetzen SCREEN(1280, 800, "Noteneditor", 1)
+SCREEN(1000, 700, "Noteneditor", 1)
+--- einschub nach GUI_UPDATE()
+    bildNr = bildNr + 1
+    IF bildNr = 3 THEN
+        frisch(SCORE_NEW(REPEAT$("c5/4 d e f | ", 80)), "")
+        tun("seite")
+        GUI_DROPDOWN_SET_SELECTED(listeFeld[0], 3)
+        GUI_DROPDOWN_SET_SELECTED(listeFeld[3], 4)
+        GUI_SET_CHECKED(hakenFeld[0], TRUE)
+        fensterZeigen(seiteFenster, FALSE)
+        seiteSetzen()
+        tun("seiten")
+        PRINT LEFT$(SCORE_TEXT$(stueck), 64); " / "; SCORE_PAGE_COUNT(stueck); " Seiten"
+        gerollt = (seiteHoch + zwischen) * sp
+    END IF
+    IF bildNr = 20 THEN
+        PRINT GUI_STATUSBAR_TEXT$(status, 1)
+        frisch(SCORE_NEW("part=" + Q + "A/B" + Q + " c5/4 d e f | staff=2 part=" + Q + "a/b" + Q + " g4/1 |"), "")
+        noteWaehlen(1)
+        vorschlagSetzen("grace/", "e5")
+        vorschlagSetzen("after", "e5 f5")
+        tun("finger 2")
+        tun("finger 3")
+        tun("spanne 8va loco")
+        noteWaehlen(3)
+        textZeigen()
+        GUI_SET_TEXT(textFeld, "q")
+        textSetzen()
+        PRINT "Fehler "; LEFT$(GUI_GET_TEXT$(textFehler), 20)
+        GUI_SET_TEXT(textFeld, "g5/8 a")
+        textSetzen()
+        wert = 16
+        mBeat = 0
+        tun("gruppe 5:4")
+        PRINT SCORE_TEXT$(stueck)
+        einzelstimmen("teil.pdf")
+        klangSchreiben("../teil.wav")
+        PRINT "Stimmen "; FILE_EXISTS("teil - A_B.pdf"); FILE_EXISTS("teil - a_b 2.pdf")
+    END IF
+--- vorher
+IMPORT "helfer.dh"
+MKDIR("pakete")
+MKDIR(PATHJOIN("pakete", "score"))
+cargoBauen(SCORE_QUELLE, "score", PATHJOIN(CWD$(), "pakete", "score"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- datei ev.txt
+c 4
+e 0 7 300 400 0 0
+e 10 7 400 260 0 0
+e 12 6 0 0 0 0
+e 15 5 0 0 0 0
+
+--- umgebung
+DHRT_FRAMES=24
+DHRT_NO_AUDIO=1
+--- enthaelt
+time=4/4 key=C clef=treble tempo=120 numbers=on bars=4 paper=a5l / 4 Seiten
+Takt 30, Schlag 3.00, System 1, Stimme 1
+Fehler 'q' ist weder Note n
+{5:4 r/16 r/16 r/16 r/16 r/16 } 8va {grace/ e5/8 } d5/4-3 {after e5/16 f5/16 } loco e5/4 g5/8 a5/8 |
+Stimmen TRUETRUE
+--- ton teil.wav
+spitze 0.9 +-0.02
+pegel 0 1000 > 0.01
+
 === das notenblatt zeigt sein stueck gesetzt
 ' 199 importiert score nicht: es fragt MODULE_AVAILABLE vom Ordner seines
 ' Fensters (notensatz/gesetzt.dh) aus, oeffnet es mit WINDOW_OPEN und

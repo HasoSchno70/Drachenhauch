@@ -154,6 +154,7 @@ SUB einzelstimmen(wohin AS STRING)
     DIM ganz AS SCORE = stueck
     DIM anfang AS STRING = LEFT$(wohin, LEN(wohin) - IIF(LOWER$(RIGHT$(wohin, 4)) = ".pdf", 4, 0))
     DIM k AS INTEGER
+    DIM schon AS ARRAY OF STRING = []
     DIM zahl AS INTEGER = SCORE_PART_COUNT(ganz)
     TRY
         FOR k = 0 TO zahl - 1
@@ -163,6 +164,9 @@ SUB einzelstimmen(wohin AS STRING)
             FOR EACH c IN ["/", "\", ":", "*", "?", Q, "<", ">", "|"]
                 n = REPLACE$(n, c, "_")
             NEXT
+            ' (zwei Geigen: die zweite Datei darf die erste nicht ersetzen)
+            IF ARRAY_INDEXOF(schon, LOWER$(n)) >= 0 THEN n = n + " " + STR$(k + 1)
+            ARRAY_PUSH(schon, LOWER$(n))
             stueck = SCORE_PART_EXTRACT(ganz, k)
             pdfSchreiben(anfang + " - " + n + ".pdf")
             SCORE_FREE(stueck)
