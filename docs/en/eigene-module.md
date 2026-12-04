@@ -464,10 +464,12 @@ out by the rules of engraving (`SCORE_LAYOUT`) and returned as glyphs of
 the built-in music font, lines and triangles (`SCORE_GLYPHS`,
 `SCORE_LINES`, `SCORE_SHAPES`, words like "D.C. al Fine" in `SCORE_WORDS`),
 plus the events to play (`SCORE_EVENTS`);
-`SCORE_SAVE` writes MusicXML for MuseScore and other programs. An editor
+`SCORE_SAVE` writes MusicXML for MuseScore and other programs, a MIDI file to
+listen to or an SVG picture. An editor
 asks which note is at a point of the layout and changes its pitches, marks
 and slurs (`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`,
-`SCORE_NOTE_SET_MARKS`, `SCORE_ADD_SLUR`), inserts and deletes notes
+`SCORE_NOTE_SET_MARKS`, `SCORE_ADD_SLUR`) or what stands at a beat, from
+the key to the chord symbol (`SCORE_BEAT_SET_MARKS`), inserts and deletes notes
 (`SCORE_NOTE_INSERT`, `SCORE_NOTE_DELETE`), whole measures too (`SCORE_MEASURE_INSERT`,
 `SCORE_MEASURE_DELETE`, `SCORE_MEASURE_COPY`), or transposes everything
 (`SCORE_TRANSPOSE`). A full score has several instruments with names, if
@@ -476,7 +478,7 @@ you like with brackets around groups and without empty staves;
 instruments as their player reads it; `SCORE_SET_WRITTEN` writes the whole
 score that way, each instrument in its own key. Drums have a clef of their own
 (`SCORE_STAFF_CLEF$`). Title,
-composer and lyrics are part of the layout (`SCORE_SET_INFO`,
+composer, copyright and lyrics are part of the layout (`SCORE_SET_INFO`,
 `SCORE_ADD_LYRICS`), `SCORE_LAYOUT` breaks onto pages,
 `SCORE_GLYPH_OUTLINE` gives the outlines of the glyphs for a PDF, and
 `SCORE_FROM_NOTES` writes played notes (a `.mid` file, a keyboard) as

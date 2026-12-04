@@ -54,6 +54,34 @@ pub fn umriss(code: u32) -> Option<Vec<[f64; 2]>> {
     Some(aus.into_iter().map(|[x, y]| [x / g, (OBERLAENGE - y) / g]).collect())
 }
 
+/// Der Umriss als Pfad für ein SVG, bezogen wie `umriss`.
+pub fn pfad(code: u32) -> Option<String> {
+    let f = ttf_parser::Face::parse(SCHRIFT, 0).ok()?;
+    let mut p = Pfad::default();
+    f.outline_glyph(f.glyph_index(char::from_u32(code)?)?, &mut p)?;
+    Some(p.0)
+}
+
+#[derive(Default)]
+struct Pfad(String);
+
+impl Pfad {
+    fn dazu(&mut self, art: char, punkte: &[[f32; 2]]) {
+        let g = GROESSE * S;
+        let z = |x: f64| crate::modell::zahl((x * 10_000.0).round() / 10_000.0);
+        let p: Vec<String> = punkte.iter().map(|[x, y]| format!("{} {}", z(*x as f64 / g), z((OBERLAENGE - *y as f64) / g))).collect();
+        self.0.push_str(&format!("{}{}", art, p.join(" ")));
+    }
+}
+
+impl ttf_parser::OutlineBuilder for Pfad {
+    fn move_to(&mut self, x: f32, y: f32) { self.dazu('M', &[[x, y]]); }
+    fn line_to(&mut self, x: f32, y: f32) { self.dazu('L', &[[x, y]]); }
+    fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32) { self.dazu('Q', &[[x1, y1], [x, y]]); }
+    fn curve_to(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, x: f32, y: f32) { self.dazu('C', &[[x1, y1], [x2, y2], [x, y]]); }
+    fn close(&mut self) { self.0.push('Z'); }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

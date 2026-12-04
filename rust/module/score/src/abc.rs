@@ -1,7 +1,7 @@
 //! ABC-Notation (Standard 2.1) lesen: ein Lied wird zu Notentext, den das
 //! Modell liest. Was es schon prüft und kann, steht hier nicht noch einmal.
 
-use crate::modell::{tonart_alter, tonart_name, text_schreiben, zerlegen, Ergebnis, Stueck, GANZE, KUERZESTE, MAX_STIMMEN, NAMEN};
+use crate::modell::{tonart_alter, tonart_name, text_schreiben, zerlegen, Ergebnis, Stueck, Tempo, GANZE, KUERZESTE, MAX_STIMMEN, NAMEN};
 
 /// Ob ein Text ABC ist: eine Zeile `X:`, danach eine mit `K:`.
 pub fn ist_abc(text: &str) -> bool {
@@ -44,6 +44,8 @@ pub fn lesen(text: &str, nr: usize) -> Ergebnis<Stueck> {
 struct Note {
     /// Vor ihr: Akkordsymbol, Stärke, Vorschlag.
     vor: String,
+    /// Nachschläge hinter ihr.
+    nach: String,
     /// Mit ihr beginnt eine Triole.
     tuole: Option<(i64, i64)>,
     toene: Vec<(String, bool)>,
@@ -240,9 +242,15 @@ fn tempo(t: &str, einheit: i64) -> String {
     let mut text = String::new();
     for c in t.chars() { if c == '"' { drin = !drin; } else if drin { text.push(c); } else { ohne.push(c); } }
     let (schlag, zahl) = ohne.split_once('=').unwrap_or(("", &ohne));
-    let schlag: f64 = schlag.split_whitespace().filter_map(|b| { let (a, b) = b.split_once('/')?; Some(a.parse::<f64>().ok()? / b.parse::<f64>().ok()?) }).sum();
-    let viertel = if schlag > 0.0 { schlag * 4.0 } else { einheit as f64 * 4.0 / GANZE as f64 };
-    if let Ok(n) = zahl.trim().parse::<f64>() { aus.push_str(&format!(" tempo={}", crate::modell::zahl((n * viertel * 100.0).round() / 100.0))); }
+    let schlag: i64 = schlag.split_whitespace().filter_map(|b| { let (a, b) = b.split_once('/')?; Some(GANZE * a.trim().parse::<i64>().ok()?.clamp(0, 64) / b.trim().parse::<i64>().ok().filter(|b| *b > 0)?) }).sum();
+    let schlag = if schlag > 0 { schlag } else { einheit };
+    if let Ok(zahl) = zahl.trim().parse::<f64>() {
+        // ein Schlag, für den es keine einzelne Note gibt, wird zu Vierteln
+        let tempo = Tempo { zahl, wert: Some(schlag) };
+        let einfach = matches!(zerlegen(schlag)[..], [(w, 0 | 1, _)] if w >= GANZE / 16);
+        let tempo = if einfach { tempo } else { Tempo { zahl: (tempo.viertel() * 100.0).round() / 100.0, wert: Some(GANZE / 4) } };
+        aus.push_str(&format!(" tempo={}", tempo.text()));
+    }
     if !text.trim().is_empty() { aus.push_str(&format!(" above={}", text_schreiben(text.trim()))); }
     aus
 }
@@ -312,6 +320,12 @@ impl Stimme {
         let (zu, auf) = (s.starts_with(':'), s.ends_with(':'));
         let doppelt = !zu && !auf && (s.contains("||") || s.contains("|]") || s.contains("[|"));
         self.vorzeichen = [None; 7];
+        // (kleine Noten vor dem Taktstrich gehören zur Note davor)
+        while let Some(i) = self.vor.find(" {grace") {
+            let bis = self.vor[i..].find('}').map_or(self.vor.len(), |n| i + n + 1);
+            let nach: String = self.vor.drain(i..bis).collect();
+            if let Some(n) = self.letzte_note() { n.nach.push_str(&nach.replace("{grace/", "{after").replace("{grace", "{after")); }
+        }
         if !self.takt.noten.is_empty() {
             let mut t = std::mem::take(&mut self.takt);
             t.voll = self.lage.voll;
@@ -541,6 +555,7 @@ fn stimme_schreiben(aus: &mut String, s: &Stimme, raster: &[Takt], tempo: &str) 
                 if letztes { for _ in 0..zu.min(offen) { aus.push(')'); offen -= 1; } }
                 if k == 0 { for _ in 0..auf.min(4 - offen.min(4)) { aus.push('('); offen += 1; } }
             }
+            aus.push_str(&n.nach);
             if n.tuole_zu { aus.push_str(" }"); }
         }
         // Wer früher aufhört als die anderen, schweigt.
@@ -790,9 +805,21 @@ mod tests {
     fn noten(abc: &str, noten: &str) { gleich(&format!("X:1\nL:1/4\nK:C\n{}\n", abc), noten); }
 
     #[test]
+    fn nachschlaege() {
+        noten("Tc4{Bc}|{de}d4{/c}\"Am\"|z4|", "c5/1-tr {after b4/16 c5 } | {grace d5/16 e } d/1 {after c/8 } | \"Am\" r/1 |");
+    }
+
+    #[test]
+    fn tempo_mit_notenwert() {
+        for (q, t) in [("3/8=90", " tempo=4.=90"), ("80", " tempo=8=80"), ("1/4 3/8=40", " tempo=4=100"), ("\"Vivo\"", " above=\"Vivo\""), ("1/0=5", " tempo=8=5")] {
+            assert_eq!(tempo(q, GANZE / 8), t);
+        }
+    }
+
+    #[test]
     fn ein_reel() {
         gleich("X:1\nT:Reel % Name\nT:Zweiter\nR:reel\nM:4/4\nL:1/8\nQ:1/4=180\nK:D\nde|\"D\"f2fe fagf|\"G\"~e3d B2AB|1 d2 (3cBA d2:|2 d4-d2||\n|:a>b a<f {g}a3 f|[df]2 [A-d-]4 [Ad]2:|\n",
-            "title=\"Reel\" subtitle=\"Zweiter\" key=D tempo=180 partial=1/4 d5/8 e | \"D\" f#5/4 f#/8 e f# a g f# | \"G\" e5/4.-turn d/8 b4/4 a/8 b |
+            "title=\"Reel\" subtitle=\"Zweiter\" key=D tempo=4=180 partial=1/4 d5/8 e | \"D\" f#5/4 f#/8 e f# a g f# | \"G\" e5/4.-turn d/8 b4/4 a/8 b |
              partial=3/4 [1 d5/4 {3 c#/8 b4 a } d5/4 :| partial=3/4 [2 d5/2~ d5/4 ] |: a5/8. b/16 a/16 f#/8. {grace g/8 } a/4. f#/8 | <d5 f#>/4 <a4 d5>/2~ <a4 d5>/4 :|");
     }
 
@@ -834,7 +861,7 @@ mod tests {
         gleich("X:1\nL:1/1\nK:C\n|:e|\nc:|\n", "|: e5/1 | c :|");
         noten("(CD5/2)z/|", "c4/4( d/2~ d/8) r |");
         noten("CDEF::GABc:|", "c4/4 d e f :|: g a b c5 :|");
-        gleich("X:1\nL:1/4\nK:C\nP:A\nCDEF|\nP:B\nQ:\"Presto\" 1/2=90\nx2z2|Z|\n", "mark=\"A\" c4/4 d e f | mark=\"B\" tempo=180 above=\"Presto\" s/2 r | r/1 |");
+        gleich("X:1\nL:1/4\nK:C\nP:A\nCDEF|\nP:B\nQ:\"Presto\" 1/2=90\nx2z2|Z|\n", "mark=\"A\" c4/4 d e f | mark=\"B\" tempo=2=90 above=\"Presto\" s/2 r | r/1 |");
         assert!(lesen("X:1\nK:C\nc\"Am|\n", 0).unwrap_err().contains("ABC Zeile 3"));
     }
 

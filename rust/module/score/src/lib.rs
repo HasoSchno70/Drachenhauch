@@ -17,6 +17,7 @@
 
 mod abc;
 mod aus_midi;
+mod ausgabe;
 mod generalbass;
 mod taktart;
 mod glyphen;
@@ -25,6 +26,7 @@ mod modell;
 mod musicxml;
 mod partitur;
 mod satz;
+mod stelle;
 mod tab;
 mod takte;
 mod trommel;
@@ -174,7 +176,11 @@ fn save(r: &mut Ruf) -> Result<(), Fehler> {
     let pfad = r.text(1)?;
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let klein = pfad.to_ascii_lowercase();
-    let bytes = if klein.ends_with(".mxl") {
+    let bytes = if klein.ends_with(".mid") || klein.ends_with(".midi") {
+        ausgabe::midi(&p.stueck)
+    } else if klein.ends_with(".svg") {
+        svg_von(r, p, None)?.into_bytes()
+    } else if klein.ends_with(".mxl") {
         musicxml::mxl_schreiben(&musicxml::schreiben(&p.stueck)).map_err(|e| r.fehler(&e))?
     } else if klein.ends_with(".musicxml") || klein.ends_with(".xml") {
         musicxml::schreiben(&p.stueck).into_bytes()
@@ -182,6 +188,24 @@ fn save(r: &mut Ruf) -> Result<(), Fehler> {
         p.stueck.text().into_bytes()
     };
     std::fs::write(pfad, bytes).map_err(|e| r.fehler(&format!("'{}' laesst sich nicht schreiben ({})", pfad, e)))?;
+    Ok(())
+}
+
+/// Das Bild des letzten Satzes.
+fn svg_von(r: &Ruf, p: &mut Partitur, nr: Option<usize>) -> Result<String, Fehler> {
+    gesetzt(r, p)?;
+    let (breite, seite) = (p.breite.unwrap_or(0.0), p.seite);
+    let s = gesetzt(r, p)?;
+    if let Some(n) = nr.filter(|n| *n >= s.seiten) { return Err(r.fehler(&format!("page {} -- erwartet 0 bis {} (-1: alle)", n, s.seiten - 1))); }
+    Ok(ausgabe::svg(s, breite, seite, nr))
+}
+
+fn svg_text(r: &mut Ruf) -> Result<(), Fehler> {
+    let nr = if r.anzahl() > 1 { r.ganz(1)? } else { -1 };
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    if nr < -1 { return Err(r.fehler(&format!("page {} -- erwartet 0 bis {} (-1: alle)", nr, gesetzt(r, p)?.seiten - 1))); }
+    let t = svg_von(r, p, usize::try_from(nr).ok())?;
+    r.gib_text(&t);
     Ok(())
 }
 
@@ -475,11 +499,11 @@ fn add_rest(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
-/// Welche Angabe (title, subtitle, composer, lyricist) gemeint ist.
+/// Welche Angabe (title, subtitle, composer, lyricist, copyright) gemeint ist.
 fn angabe(r: &Ruf, i: usize) -> Result<usize, Fehler> {
     let k = r.text(i)?;
     modell::ANGABEN.iter().position(|a| a.eq_ignore_ascii_case(k))
-        .ok_or_else(|| r.fehler(&format!("field '{}' -- erwartet title, subtitle, composer oder lyricist", k)))
+        .ok_or_else(|| r.fehler(&format!("field '{}' -- erwartet title, subtitle, composer, lyricist oder copyright", k)))
 }
 
 fn set_info(r: &mut Ruf) -> Result<(), Fehler> {
@@ -522,6 +546,33 @@ fn measure_at(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let a = p.stueck.taktanfaenge();
     r.gib_ganz(a[..a.len() - 1].partition_point(|&s| s <= t).max(1) as i64 - 1);
+    Ok(())
+}
+
+/// Das System (Argument `i`, ab 1, sonst das erste) und der Schlag (Argument 1).
+fn stelle(r: &Ruf, p: &Partitur, i: usize) -> Result<(usize, i64), Fehler> {
+    let n = if r.anzahl() > i { r.ganz(i)? } else { 1 };
+    let s = usize::try_from(n - 1).ok().filter(|s| *s < p.stueck.systeme())
+        .ok_or_else(|| r.fehler(&format!("System {} -- erwartet 1 bis {}", n, p.stueck.systeme())))?;
+    let (b, ppq) = (r.zahl(1)?, modell::PPQ as f64);
+    let ende = p.stueck.laenge() as f64 / ppq;
+    if !(0.0..=ende).contains(&b) { return Err(r.fehler(&format!("Schlag {} -- erwartet 0 bis {}", b, ende))); }
+    Ok((s, (b * ppq).round() as i64))
+}
+
+fn beat_set_marks(r: &mut Ruf) -> Result<(), Fehler> {
+    let text = r.text(2)?.to_string();
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (s, pos) = stelle(r, p, 3)?;
+    p.stueck.angaben_setzen(s, pos, &text).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+fn beat_get_marks(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (s, pos) = stelle(r, p, 2)?;
+    r.gib_text(&p.stueck.angaben_an(s, pos));
     Ok(())
 }
 
@@ -587,7 +638,7 @@ fn set_written(r: &mut Ruf) -> Result<(), Fehler> {
 
 fn tempo(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
-    r.gib_zahl(p.stueck.tempo);
+    r.gib_zahl(p.stueck.tempo.viertel());
     Ok(())
 }
 
@@ -726,6 +777,7 @@ modul!("score",
         befehl!("SCORE_PART_STAFF", "SCORE_PART_STAFF(score: SCORE, part: INTEGER) AS INTEGER", part_staff),
         befehl!("SCORE_PART_EXTRACT", "SCORE_PART_EXTRACT(score: SCORE, part: INTEGER) AS SCORE", part_extract),
         befehl!("SCORE_SAVE", "SCORE_SAVE(score: SCORE, path: STRING)", save),
+        befehl!("SCORE_SVG$", "SCORE_SVG$(score: SCORE, page: INTEGER = -1) AS STRING", svg_text),
         befehl!("SCORE_MUSICXML$", "SCORE_MUSICXML$(score: SCORE) AS STRING", musicxml_text),
         befehl!("SCORE_ADD", "SCORE_ADD(score: SCORE, text: STRING)", add),
         befehl!("SCORE_ADD_NOTE", "SCORE_ADD_NOTE(score: SCORE, pitch: INTEGER, beats: FLOAT, tie: BOOLEAN = FALSE)", add_note),
@@ -746,6 +798,8 @@ modul!("score",
         befehl!("SCORE_MEASURES", "SCORE_MEASURES(score: SCORE) AS INTEGER", measures),
         befehl!("SCORE_MEASURE_AT", "SCORE_MEASURE_AT(score: SCORE, beat: FLOAT) AS INTEGER", measure_at),
         befehl!("SCORE_MEASURE_START", "SCORE_MEASURE_START(score: SCORE, measure: INTEGER) AS FLOAT", measure_start),
+        befehl!("SCORE_BEAT_SET_MARKS", "SCORE_BEAT_SET_MARKS(score: SCORE, beat: FLOAT, marks: STRING, staff: INTEGER = 1)", beat_set_marks),
+        befehl!("SCORE_BEAT_GET_MARKS$", "SCORE_BEAT_GET_MARKS$(score: SCORE, beat: FLOAT, staff: INTEGER = 1) AS STRING", beat_get_marks),
         befehl!("SCORE_MEASURE_INSERT", "SCORE_MEASURE_INSERT(score: SCORE, measure: INTEGER, count: INTEGER = 1)", measure_insert),
         befehl!("SCORE_MEASURE_DELETE", "SCORE_MEASURE_DELETE(score: SCORE, measure: INTEGER, count: INTEGER = 1)", measure_delete),
         befehl!("SCORE_MEASURE_COPY", "SCORE_MEASURE_COPY(score: SCORE, measure: INTEGER, target: INTEGER, count: INTEGER = 1)", measure_copy),
@@ -796,7 +850,8 @@ doku!(
         ("SCORE_PART_EXTRACT", "ein Instrument als eigenes Stueck (Stimmauszug)", "one instrument as a piece of its own"),
         ("SCORE_FROM_NOTES", "ein Stueck aus gespielten Toenen (je Note Beginn, Dauer in Vierteln, Ton, Anschlag, Spur -- wie SCORE_EVENTS): quantisiert, Triolen, Systeme, Stimmen, Tonart und Schreibweise; options etwa \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\"", "a piece from played notes (per note start, duration in quarter beats, pitch, velocity, track -- like SCORE_EVENTS): quantized, triplets, staves, voices, key and spelling; options like \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\""),
         ("SCORE_PARTS", "die Namen der Teile (part) einer MusicXML-Datei", "the names of the parts of a MusicXML file"),
-        ("SCORE_SAVE", "speichern: .musicxml/.xml als MusicXML, .mxl gepackt, sonst Notentext", "save: .musicxml/.xml as MusicXML, .mxl packed, else note text"),
+        ("SCORE_SAVE", "speichern: .musicxml/.xml als MusicXML, .mxl gepackt, .mid zum Hoeren, .svg das Bild des letzten Satzes, sonst Notentext", "save: .musicxml/.xml as MusicXML, .mxl packed, .mid to listen to, .svg the picture of the last layout, else note text"),
+        ("SCORE_SVG$", "das Bild des letzten Satzes als SVG-Text: alles, oder eine Seite (ab 0)", "the picture of the last layout as SVG text: all of it, or one page (from 0)"),
         ("SCORE_MUSICXML$", "das Stueck als MusicXML-Text", "the piece as MusicXML text"),
         ("SCORE_ADD", "Notentext anhaengen", "append note text"),
         ("SCORE_ADD_NOTE", "einen MIDI-Ton anhaengen, Dauer in Vierteln; Schreibweise nach der Tonart", "append a MIDI pitch, duration in quarter beats; spelled after the key"),
@@ -811,12 +866,14 @@ doku!(
         ("SCORE_ADD_REST", "eine Pause anhaengen, Dauer in Vierteln", "append a rest, duration in quarter beats"),
         ("SCORE_ADD_LYRICS", "Liedtext fuer die naechsten Noten der aktuellen Stimme: Silben mit -, _ fuer einen weiteren Ton der Silbe davor; verse 1 bis 4", "lyrics for the next notes of the current voice: syllables joined by -, _ for another note of the syllable before; verse 1 to 4"),
         ("SCORE_TEXT$", "das Stueck als Notentext", "the piece as note text"),
-        ("SCORE_SET_INFO", "eine Angabe ueber dem Stueck setzen: field title, subtitle, composer oder lyricist", "set a heading of the piece: field title, subtitle, composer or lyricist"),
-        ("SCORE_GET_INFO$", "eine Angabe ueber dem Stueck (title, subtitle, composer, lyricist), leer: keine", "a heading of the piece (title, subtitle, composer, lyricist), empty: none"),
+        ("SCORE_SET_INFO", "eine Angabe ueber dem Stueck setzen: field title, subtitle, composer, lyricist oder copyright", "set a heading of the piece: field title, subtitle, composer, lyricist or copyright"),
+        ("SCORE_GET_INFO$", "eine Angabe ueber dem Stueck (title, subtitle, composer, lyricist, copyright), leer: keine", "a heading of the piece (title, subtitle, composer, lyricist, copyright), empty: none"),
         ("SCORE_COUNT", "Zahl der Noten, Akkorde und Pausen", "number of notes, chords and rests"),
         ("SCORE_MEASURES", "Zahl der Takte", "number of measures"),
         ("SCORE_MEASURE_AT", "in welchem Takt (ab 0) ein geschriebener Schlag liegt (wie SCORE_NOTE_START)", "which measure (from 0) a written beat lies in (as in SCORE_NOTE_START)"),
         ("SCORE_MEASURE_START", "wo ein Takt beginnt, in geschriebenen Vierteln", "where a measure starts, in written quarter beats"),
+        ("SCORE_BEAT_SET_MARKS", "was an einem geschriebenen Schlag steht, als Notentext ersetzen: \"key=G |: !f\"; leer nimmt alles weg", "replace what stands at a written beat, as note text: \"key=G |: !f\"; empty takes it all away"),
+        ("SCORE_BEAT_GET_MARKS$", "was an einem geschriebenen Schlag steht (Tonart, Wiederholung, Staerke, Akkordsymbol, Text), als Notentext", "what stands at a written beat (key, repeat, dynamics, chord symbol, text), as note text"),
         ("SCORE_MEASURE_INSERT", "leere Takte vor einem Takt einfuegen (SCORE_MEASURES: hinter dem letzten)", "insert empty measures before a measure (SCORE_MEASURES: after the last)"),
         ("SCORE_MEASURE_DELETE", "Takte loeschen; was danach gilt (Tonart, Schluessel, Tempo), bleibt", "delete measures; what holds afterwards (key, clef, tempo) stays"),
         ("SCORE_MEASURE_COPY", "Takte vor den Takt target kopieren, ohne ihre Wiederholungszeichen", "copy measures before the measure target, without their repeat signs"),
@@ -859,6 +916,16 @@ doku!(
         ("'{}' laesst sich nicht schreiben ({})", "cannot write '{}' ({})"),
         ("'{}' ist kein MusicXML", "'{}' is not MusicXML"),
         ("index {} -- erwartet 0 bis {}", "index {} -- expected 0 to {}"),
+        ("page {} -- erwartet 0 bis {} (-1: alle)", "page {} -- expected 0 to {} (-1: all)"),
+        ("Schlag {} -- erwartet 0 bis {}", "beat {} -- expected 0 to {}"),
+        ("'{}' -- erwartet nur Angaben wie key=G, |:, !f oder \"Am\", keine Noten und kein Liedtext", "'{}' -- expected only marks like key=G, |:, !f or \"Am\", no notes and no lyrics"),
+        ("an Schlag {} beginnt im System {} keine Note, die eine Staerke haben koennte", "at beat {} no note starts in staff {} that could have dynamics"),
+        ("Schlag {} ist mitten im Takt -- dort steht nur, was zu einer Note gehoert", "beat {} is inside a measure -- only what belongs to a note can stand there"),
+        ("damit laege Schlag {} mitten im Takt, dort steht aber etwas am Taktstrich", "beat {} would then be inside a measure, but something stands at the bar line there"),
+        ("so geht das Stueck nicht auf: {}", "the piece does not work out like this: {}"),
+        ("pages={} -- erwartet on oder off", "pages={} -- expected on or off"),
+        ("tempo={} -- vor dem = steht ein Notenwert: 1, 2, 4, 8 oder 16, auch mit Punkt (4.=60)", "tempo={} -- a note value stands before the =: 1, 2, 4, 8 or 16, also dotted (4.=60)"),
+        ("'{after': ein Nachschlag steht hinter einer Note", "'{after': an after-grace stands behind a note"),
         ("part {} -- erwartet 0 bis {}", "part {} -- expected 0 to {}"),
         ("part {} -- erwartet 0 oder mehr (-1: alle)", "part {} -- expected 0 or more (-1: all)"),
         ("{} Systeme -- das Modul kann hoechstens {}", "{} staves -- the module can do at most {}"),
@@ -867,7 +934,7 @@ doku!(
         ("Stimme {} -- erwartet 1 bis {}", "voice {} -- expected 1 to {}"),
         ("page_height {} -- erwartet 0 (keine Seiten) oder 10 bis 100000 Linienabstaende", "page_height {} -- expected 0 (no pages) or 10 to 100000 staff spaces"),
         ("verse {} -- erwartet 1 bis {}", "verse {} -- expected 1 to {}"),
-        ("field '{}' -- erwartet title, subtitle, composer oder lyricist", "field '{}' -- expected title, subtitle, composer or lyricist"),
+        ("field '{}' -- erwartet title, subtitle, composer, lyricist oder copyright", "field '{}' -- expected title, subtitle, composer, lyricist or copyright"),
         ("ein Bogen bleibt in einer Stimme", "a slur stays in one voice"),
         ("ein Bogen fuehrt von einer Note zu einer spaeteren", "a slur goes from a note to a later one"),
         ("ein Bogen beginnt und endet an einer Note, nicht an einer Pause", "a slur starts and ends at a note, not at a rest"),

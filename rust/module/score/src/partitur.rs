@@ -52,7 +52,7 @@ impl Stueck {
         (st.zaehler, st.nenner, st.tonart, st.tempo, st.taktzahlen) = (self.zaehler, self.nenner, self.tonart_in(r.start, -1), self.tempo, self.taktzahlen);
         st.taktbild = self.taktbild.clone();
         (st.griffbilder, st.griffe_hand) = (self.griffbilder, self.griffe_hand.clone());
-        (st.mehrtaktpausen, st.geschrieben) = (self.mehrtaktpausen, self.geschrieben);
+        (st.mehrtaktpausen, st.geschrieben, st.seitenzahlen) = (self.mehrtaktpausen, self.geschrieben, self.seitenzahlen);
         st.swing = self.swing;
         if self.programm_von(ins) != 1 { st.programme.insert(0, self.programm_von(ins)); }
         if self.versatz_von(ins) != 0 { st.versatz.insert(0, self.versatz_von(ins)); }
@@ -112,6 +112,12 @@ impl Stueck {
         let t = self.tonart_an(pos);
         if !self.geschrieben { return t; }
         t + crate::modell::quinten(t, self.versatz_in(0) - self.versatz_in(system))
+    }
+
+    /// Die Tonart, in der das Stück an dieser Stelle klingt.
+    pub fn tonart_klingend(&self, pos: i64) -> i32 {
+        let t = self.tonart_an(pos);
+        if self.geschrieben { t + crate::modell::quinten(t, self.versatz_in(0)) } else { t }
     }
 
     /// Um wie viele Halbtöne es anders klingt, als es hier steht: eine
@@ -216,7 +222,7 @@ mod tests {
     fn auszug_eines_instruments() {
         let s = neu(TRIO);
         let k = s.auszug(1).unwrap();
-        assert_eq!((k.systeme(), k.tonart, k.tempo), (2, 1, 90.0));
+        assert_eq!((k.systeme(), k.tonart, k.tempo.viertel()), (2, 1, 90.0));
         assert_eq!(k.schluessel[1], crate::modell::Schluessel::Bass);
         assert_eq!(k.instrumente()[0].name.name, "Klavier");
         // überkreuzt zeigt auf das eigene obere System, nicht auf das alte

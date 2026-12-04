@@ -309,7 +309,7 @@ toene 62@0.0:1.0 66@0.0:1.0 69@0.0:1.0 61@1.0:3.0 64@1.0:2.0 67@1.0:2.0 69@1.0:2
 musicxml <?xml TRUE TRUE
 zurueck TRUE TRUE TRUE TRUE
 teile Klavier, Flöte
-time=2/4 key=F clef=treble tempo=72 / voice=1 / partial=1/8 c5/8 | !p {grace g4/8 } <f4~ a4>/4 f4/8 b4/8 | / voice=2 / s/8 | c3/2 | / 
+time=2/4 key=F clef=treble tempo=4=72 / voice=1 / partial=1/8 c5/8 | !p {grace g4/8 } <f4~ a4>/4 f4/8 b4/8 | / voice=2 / s/8 | c3/2 | / 
 time=4/4 key=C clef=bass tempo=120 / eb3/2 / 
 SCORE_LOAD: MusicXML hat 2 Teile (part), keinen mit der Nummer 2
 triole time=4/4 key=C clef=treble tempo=120 / {3:2 c4/8 } / 
@@ -858,7 +858,7 @@ auf seiten 4 TRUE
 time=3/4 key=D clef=treble tempo=100 / !f d4/4 f#4/8 a4/8 {3:2 b4/8 c#5/8 d5/8 } | <a4 d5>/2. | / staff=2 clef=bass / !mf d3/2. | <d2 a2>/2. | / 
 time=3/4 key=Bb clef=treble tempo=120 / d4/4 f#4/8 a4/8 b4/16 c#5/8 d5/16 | <a4 d5>/2. | / staff=2 clef=bass / d3/2. | <d2 a2>/2. | / 
 SCORE_ADD_LYRICS: verse 5 -- erwartet 1 bis 4
-SCORE_SET_INFO: field 'verlag' -- erwartet title, subtitle, composer oder lyricist
+SCORE_SET_INFO: field 'verlag' -- erwartet title, subtitle, composer, lyricist oder copyright
 SCORE_LAYOUT: page_height 5 -- erwartet 0 (keine Seiten) oder 10 bis 100000 Linienabstaende
 SCORE_FROM_NOTES: notes hat 3 Zahlen -- erwartet je Note 5: Beginn, Dauer (in Vierteln), Ton, Anschlag, Spur
 SCORE_FROM_NOTES: grid=12 -- erwartet 4, 8, 16 oder 32
@@ -1541,3 +1541,83 @@ SCORE_NEW: ABC Takt 2: 4.5 Viertel in einem Takt von 4
 time=3/4 key=C clef=treble tempo=120 / "D" d5/4( e5/4 f#5/4) | key=G "D" d5/4( e5/4 f#5/4) | / 
 0 1 1 6.0
 SCORE_MEASURE_DELETE: measure 5 -- erwartet 0 bis 1
+
+=== tempo mit notenwert nachschlaege fusszeile ausgabe und angaben am schlag
+' Stufe 10: tempo=4.=60, Vorzeichen zur Vorsicht, Nachschlaege, Fusszeile,
+' Seitenzahlen, Speichern als MIDI und SVG, Angaben an einem Schlag.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+IMPORT "midi" OPTIONAL
+' Der Notentext eines Stuecks in einer Zeile
+FUNCTION zeile$(s AS SCORE) AS STRING
+    RETURN REPLACE$(SCORE_TEXT$(s), CHR$(10), " / ")
+END FUNCTION
+' Der Rundweg ueber MusicXML: derselbe Notentext?
+FUNCTION rund(s AS SCORE) AS BOOLEAN
+    SCORE_SAVE(s, "r.musicxml")
+    RETURN SCORE_TEXT$(SCORE_LOAD("r.musicxml")) = SCORE_TEXT$(s)
+END FUNCTION
+
+' Tempo mit Notenwert: 60 punktierte Viertel sind 90 Viertel je Minute
+DIM a AS SCORE = SCORE_NEW("time=6/8 tempo=4.=60 c4/4. d/4. | tempo=8=120 e/2. |")
+PRINT SCORE_TEMPO(a); " "; SCORE_SECONDS(a, 6); " "; rund(a)
+
+' Vorzeichen zur Vorsicht, Nachschlaege am Ende der Note
+DIM b AS SCORE = SCORE_NEW("key=G f#4!/4 f#? g/2-tr {after f#/16 g } | c5/1 |")
+DIM e AS ARRAY OF FLOAT = SCORE_EVENTS(b)
+PRINT zeile$(b)
+PRINT rund(b); " "; e[LEN(e) - 5]; " "; e[LEN(e) - 10] > 3; " "; e[LEN(e) - 10] < 4
+
+' Fusszeile und Seitenzahlen: eine Zahl je Seite ab der zweiten
+DIM c AS SCORE = SCORE_NEW("pages=on copyright=""frei"" c4/1 | pagebreak d | pagebreak e |")
+PRINT SCORE_GET_INFO$(c, "copyright"); " "; SCORE_LAYOUT(c, 40, 60); " "; SCORE_PAGE_COUNT(c); " "; JOIN$(SCORE_WORDS(c), ",")
+
+' Als MIDI und als Bild
+SCORE_SAVE(b, "b.mid")
+DIM m AS MIDI_FILE = MIDI_FILE_LOAD("b.mid")
+PRINT MIDI_FILE_NOTES(m) = LEN(e) \ 5; " "; MIDI_FILE_TEMPO(m)
+TRY
+    SCORE_SAVE(b, "b.svg")
+CATCH f
+    PRINT f
+END TRY
+SCORE_SAVE(c, "c.svg")
+PRINT LEFT$(SCORE_SVG$(c, 1), 4); " "; INSTR(SCORE_SVG$(c, 0), "frei") > 0; " "; INSTR(SCORE_SVG$(c, 1), "frei"); " "; FILEEXISTS("c.svg")
+
+' Was an einem Schlag steht, fragen und ersetzen
+DIM d AS SCORE = SCORE_NEW("c4/4 d e f | g/1 |")
+SCORE_BEAT_SET_MARKS(d, 4, "key=G !f ""D""")
+SCORE_BEAT_SET_MARKS(d, 8, ":|")
+SCORE_BEAT_SET_MARKS(d, 2, "!p")
+PRINT zeile$(d)
+PRINT SCORE_BEAT_GET_MARKS$(d, 4); " "; SCORE_BEAT_GET_MARKS$(d, 1) = ""
+SCORE_BEAT_SET_MARKS(d, 4, "")
+PRINT zeile$(d)
+TRY
+    SCORE_BEAT_SET_MARKS(d, 1, "c4/4")
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+90.0 5.0 TRUE
+time=4/4 key=G clef=treble tempo=120 / f#4!/4 f#4?/4 g4/2-tr {after f#4/16 g4/16 } | c5/1 | / 
+TRUE 4.0 TRUE TRUE
+frei 180.0 3 frei,2,3
+TRUE 120.0
+SCORE_SAVE: das Stueck ist noch nicht gesetzt -- erst SCORE_LAYOUT(score, width)
+<svg TRUE -1 TRUE
+time=4/4 key=C clef=treble tempo=120 / c4/4 d4/4 !p e4/4 f4/4 | key=G "D" !f g4/1 :| / 
+key=G "D" !f TRUE
+time=4/4 key=C clef=treble tempo=120 / c4/4 d4/4 !p e4/4 f4/4 | g4/1 :| / 
+SCORE_BEAT_SET_MARKS: 'c4/4' -- erwartet nur Angaben wie key=G, |:, !f oder "Am", keine Noten und kein Liedtext

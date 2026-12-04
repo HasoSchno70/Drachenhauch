@@ -2,7 +2,7 @@
 //! mit welchem Kopf. Ein Ton mit `trommel` (> 0) klingt als diese Nummer, und
 //! Stufe und Oktave sagen nur, wo er steht (wie im Violinschlüssel gelesen).
 
-use crate::modell::Ton;
+use crate::modell::{Ton, Zeigen};
 
 /// Der Notenkopf eines Schlaginstruments.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,7 +37,7 @@ const TROMMELN: [(&str, u8, i32, i32, Form); 20] = [
 /// kleinen Trommel.
 pub fn ton(midi: u8) -> Ton {
     let (stufe, oktave) = TROMMELN.iter().find(|t| t.1 == midi).map(|t| (t.2, t.3)).unwrap_or((0, 5));
-    Ton { stufe, alter: 0, oktave, aufloesung: false, trommel: midi }
+    Ton { stufe, alter: 0, oktave, zeigen: Zeigen::Regel, trommel: midi }
 }
 
 pub fn form(midi: u8) -> Form {

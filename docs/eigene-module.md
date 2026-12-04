@@ -469,17 +469,18 @@ Zeichen der eingebauten Notenschrift, Linien und Dreiecke
 (`SCORE_GLYPHS`, `SCORE_LINES`, `SCORE_SHAPES`, Wörter wie „D.C. al Fine“
 in `SCORE_WORDS`), dazu die Ereignisse zum
 Abspielen (`SCORE_EVENTS`); `SCORE_SAVE` schreibt MusicXML für MuseScore
-und andere Programme. Ein Editor fragt, welche Note an einer Stelle des
+und andere Programme, eine MIDI-Datei zum Hören oder ein SVG-Bild. Ein Editor fragt, welche Note an einer Stelle des
 Satzes steht, und ändert ihre Töne, Zeichen und Bögen (`SCORE_NOTE_AT`,
 `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`, `SCORE_NOTE_SET_MARKS`,
-`SCORE_ADD_SLUR`), fügt Noten ein und löscht sie (`SCORE_NOTE_INSERT`,
+`SCORE_ADD_SLUR`) oder was an einem Schlag steht, von der Tonart bis zum
+Akkordsymbol (`SCORE_BEAT_SET_MARKS`), fügt Noten ein und löscht sie (`SCORE_NOTE_INSERT`,
 `SCORE_NOTE_DELETE`), auch ganze Takte (`SCORE_MEASURE_INSERT`,
 `SCORE_MEASURE_DELETE`, `SCORE_MEASURE_COPY`), oder transponiert alles (`SCORE_TRANSPOSE`). Eine
 Partitur hat mehrere Instrumente mit Namen, auf Wunsch in Gruppen
 geklammert und ohne leere Systeme; `SCORE_PART_EXTRACT` macht aus
 einem den Stimmauszug, für transponierende Instrumente so, wie der Spieler
 liest; `SCORE_SET_WRITTEN` schreibt die ganze Partitur so, jedes Instrument
-in seiner Tonart. Schlagzeug hat seinen eigenen Schlüssel (`SCORE_STAFF_CLEF$`). Titel, Komponist und Liedtext stehen im Satz
+in seiner Tonart. Schlagzeug hat seinen eigenen Schlüssel (`SCORE_STAFF_CLEF$`). Titel, Komponist, Fußzeile und Liedtext stehen im Satz
 (`SCORE_SET_INFO`, `SCORE_ADD_LYRICS`), `SCORE_LAYOUT` bricht auf Seiten
 um, `SCORE_GLYPH_OUTLINE` liefert die Umrisse der Zeichen für ein PDF, und `SCORE_FROM_NOTES` schreibt gespielte Töne (eine `.mid`-Datei, ein
 Keyboard) als Noten: quantisiert, mit Triolen, Stimmen, Systemen, Tonart
