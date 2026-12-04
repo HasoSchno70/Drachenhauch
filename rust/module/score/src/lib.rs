@@ -771,6 +771,30 @@ fn point(r: &mut Ruf) -> Result<(), Fehler> {
     zahlen(r, &aus)
 }
 
+/// Wo ein geschriebener Schlag im Satz liegt.
+fn beat_rect(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (s, pos) = stelle(r, p, 2)?;
+    let k = gesetzt(r, p)?.schlag_rechteck(pos as f64 / modell::PPQ as f64, s);
+    zahlen(r, &k.into_iter().collect::<Vec<_>>())
+}
+
+/// Wann ein geschriebener Schlag zum ersten Mal erklingt.
+fn beat_played(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (_, pos) = stelle(r, p, 9)?;
+    r.gib_zahl(p.stueck.gespielt_ab(pos).map(|t| t as f64 / modell::PPQ as f64).unwrap_or(-1.0));
+    Ok(())
+}
+
+/// Die Tonart an einem geschriebenen Schlag.
+fn beat_key(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (s, pos) = stelle(r, p, 2)?;
+    r.gib_ganz(p.stueck.tonart_in(s, pos) as i64);
+    Ok(())
+}
+
 /// Ein MIDI-Ton, wie ihn der Notentext schreibt.
 fn pitch_name(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
@@ -1085,6 +1109,9 @@ modul!("score",
         befehl!("SCORE_REDO", "SCORE_REDO(score: SCORE) AS BOOLEAN", redo),
         befehl!("SCORE_COPY$", "SCORE_COPY$(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1, staves: INTEGER = 1) AS STRING", copy),
         befehl!("SCORE_PASTE", "SCORE_PASTE(score: SCORE, beat: FLOAT, text: STRING, staff: INTEGER = 1) AS FLOAT", paste),
+        befehl!("SCORE_BEAT_RECT", "SCORE_BEAT_RECT(score: SCORE, beat: FLOAT, staff: INTEGER = 1) AS ARRAY OF FLOAT", beat_rect),
+        befehl!("SCORE_BEAT_KEY", "SCORE_BEAT_KEY(score: SCORE, beat: FLOAT, staff: INTEGER = 1) AS INTEGER", beat_key),
+        befehl!("SCORE_BEAT_PLAYED", "SCORE_BEAT_PLAYED(score: SCORE, beat: FLOAT) AS FLOAT", beat_played),
         befehl!("SCORE_POINT", "SCORE_POINT(score: SCORE, x: FLOAT, y: FLOAT, grid: FLOAT = 1) AS ARRAY OF FLOAT", point),
         befehl!("SCORE_PITCH_NAME$", "SCORE_PITCH_NAME$(score: SCORE, pitch: INTEGER, beat: FLOAT = 0, staff: INTEGER = 1) AS STRING", pitch_name),
         befehl!("SCORE_CHORD_PITCHES", "SCORE_CHORD_PITCHES(chord: STRING) AS ARRAY OF INTEGER", chord_pitches),
@@ -1184,6 +1211,9 @@ doku!(
         ("SCORE_REDO", "ein SCORE_UNDO zuruecknehmen; FALSE, wenn es nichts gibt", "take back an SCORE_UNDO; FALSE if there is none"),
         ("SCORE_COPY$", "was in einem System (oder staves Systemen) ab einem geschriebenen Schlag so viele Viertel lang steht, als Notentext fuer SCORE_PASTE", "what stands in a staff (or staves staves) from a written beat on, so many quarter beats of it, as note text for SCORE_PASTE"),
         ("SCORE_PASTE", "Notentext ab einem geschriebenen Schlag an die Stelle dessen setzen, was dort steht; liefert, wie viele Viertel er dauert", "put note text at a written beat in place of what stands there; returns its length in quarter beats"),
+        ("SCORE_BEAT_RECT", "wo ein geschriebener Schlag in einem System liegt: x, oberste Linie, Breite bis zur naechsten Note irgendeines Systems, Hoehe", "where a written beat lies in a staff: x, top line, width up to the next note of any staff, height"),
+        ("SCORE_BEAT_KEY", "die Tonart an einem geschriebenen Schlag: 2 zwei Kreuze, -3 drei b", "the key at a written beat: 2 two sharps, -3 three flats"),
+        ("SCORE_BEAT_PLAYED", "wann ein geschriebener Schlag zum ersten Mal erklingt, -1: gar nicht", "when a written beat first sounds, -1: not at all"),
         ("SCORE_POINT", "was an einem Punkt des Satzes liegt: geschriebener Schlag, System, MIDI-Ton, x und y fuer seinen Kopf; leer neben den Systemen. grid: auf so viele Viertel genau", "what lies at a point of the layout: written beat, staff, MIDI pitch, x and y for its head; empty beside the staves. grid: precise to so many quarter beats"),
         ("SCORE_PITCH_NAME$", "ein MIDI-Ton als Notentext (f#4), geschrieben nach der Tonart dort", "a MIDI pitch as note text (f#4), spelled after the key there"),
         ("SCORE_CHORD_PITCHES", "die MIDI-Toene eines Akkordsymbols wie Am7 oder G/B, der Bass zuerst", "the MIDI pitches of a chord symbol like Am7 or G/B, the bass first"),

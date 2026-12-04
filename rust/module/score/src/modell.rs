@@ -2548,6 +2548,11 @@ impl Stueck {
         laeufe.last().map(|l| l.1).unwrap_or(0)
     }
 
+    /// Wann eine geschriebene Stelle zum ersten Mal erklingt.
+    pub fn gespielt_ab(&self, pos: i64) -> Option<i64> {
+        self.ablauf().iter().find(|l| l.0 <= pos && pos < l.1).map(|l| l.2 + pos - l.0)
+    }
+
     /// Was erklingt: (Schlag, Dauer in Vierteln, MIDI-Ton, Stärke, Stimme),
     /// in gespielter Zeit (Wiederholungen ausgeschrieben); übergebundene
     /// Töne gleicher Höhe sind einer, ein Akkord gibt je Ton ein Ereignis.
@@ -3537,6 +3542,15 @@ mod tests {
         let mut s = stueck("c4/1 | key=Eb");
         assert_eq!(s.schreibweise(63).stufe, 2);
         s.stimme_waehlen(1).unwrap();
+    }
+
+    #[test]
+    fn wann_eine_stelle_zum_ersten_mal_klingt() {
+        let ab = |t: &str, b: i64| { let mut s = Stueck::neu(); s.lesen(t).unwrap(); s.gespielt_ab(b * PPQ).map(|t| t / PPQ) };
+        let t = "|: c4/1 | [1 d :| [2 e | f |";
+        assert_eq!([ab(t, 1), ab(t, 6), ab(t, 9), ab(t, 12)], [Some(1), Some(6), Some(13), Some(16)]);
+        // die zweite Klammer ueberspringt die erste; hinter dem Schluss klingt nichts
+        assert_eq!([ab("c4/1 | d |", 8), ab("c4/1 | d |", 4)], [None, Some(4)]);
     }
 
     #[test]

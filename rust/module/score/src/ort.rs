@@ -52,6 +52,18 @@ impl Stueck {
     }
 }
 
+impl Satz {
+    /// Wo ein geschriebener Schlag im System `s` liegt: x, oberste Linie,
+    /// Breite bis zum nächsten, Höhe. Am Schluss die Stelle dahinter.
+    pub fn schlag_rechteck(&self, beat: f64, s: usize) -> Option<[f64; 4]> {
+        let c = self.spalten.iter().find(|c| beat < c[1]).or(self.spalten.last())?;
+        let sys = self.systeme.iter().find(|y| y[1] as usize == s && c[4] <= y[2] + y[3] / 2.0 && y[2] + y[3] / 2.0 <= c[5])?;
+        let anteil = ((beat - c[0]) / (c[1] - c[0])).clamp(0.0, 1.0);
+        let x = c[2] + anteil * (c[3] - c[2]);
+        Some([x, sys[2], (c[3] - x).max(0.0), sys[3]])
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -78,6 +90,24 @@ mod tests {
                 p[v] += e.dauer;
                 nr += 1;
             }
+        }
+    }
+
+    #[test]
+    fn ein_schlag_hat_seine_stelle() {
+        let st = stueck("time=2/4 c5/2 | e/4 f | g/2 | staff=2 c4/2 | d/2 | e/2 |");
+        for breite in [60.0, 20.0] {
+            let satz = crate::satz::setzen(&st, breite);
+            let r = |b: f64, s: usize| satz.schlag_rechteck(b, s).unwrap();
+            // die Note auf Schlag 3 steht dort, im System darunter in der Mitte ihrer Halben
+            let n = satz.rechteck(2).unwrap();
+            assert!((r(3.0, 0)[0] - n[0]).abs() < 0.6, "{:?} {:?}", r(3.0, 0), n);
+            assert_eq!(r(3.0, 0)[0], r(3.0, 1)[0]);
+            assert!(r(3.0, 1)[1] > r(3.0, 0)[1] + 4.0 && r(3.0, 0)[3] == 4.0);
+            assert!((r(0.0, 0)[0] + r(0.0, 0)[2] - r(1.0, 0)[0] - r(1.0, 0)[2]).abs() < 1e-9);
+            // dahinter die Stelle nach dem letzten Takt, ohne Breite
+            assert!(r(6.0, 0)[0] > r(5.0, 0)[0] && r(6.0, 0)[2] == 0.0);
+            assert_eq!(satz.schlag_rechteck(0.0, 2), None);
         }
     }
 

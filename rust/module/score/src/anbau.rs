@@ -7,9 +7,8 @@ use crate::modell::{silben_lesen, Ergebnis, Stueck, Ton, Zeigen, STAMM};
 /// Schreibweise mit höchstens einem Vorzeichen bleibt er.
 fn umgeschrieben(t: Ton) -> Ton {
     if t.trommel > 0 { return t; }
-    // erst die Seite, zu der das Vorzeichen zeigt: ein Kreuz nach oben
-    let seiten = if t.alter < 0 { [-1, 1] } else { [1, -1] };
-    for s in seiten {
+    // mit höchstens einem Vorzeichen geht es nur zu einer Seite
+    for s in [1, -1] {
         let d = t.diatonisch() + s;
         let (stufe, oktave) = (d.rem_euclid(7), d.div_euclid(7));
         let alter = t.midi() - (oktave + 1) * 12 - STAMM[stufe as usize];
