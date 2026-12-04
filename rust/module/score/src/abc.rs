@@ -1131,15 +1131,16 @@ mod tests {
         assert_eq!(m("m:Tn = !turn!n", "Te TC,"), "!turn!e !turn!C,");
         // das längere gilt, das letzte auch; Zeichen kommen danach
         assert_eq!(m("m:~g = g;m:~g2 = gf;m:~g = Mg;U:M = !trill!;U:T = !nil!", "~g2 ~g TA [K:T] !M!"), "gf !trill!g A [K:T] !M!");
+        assert_eq!(m("m:~g = g;m:~g2 = gf", "~g2 ~g"), "gf g");
         assert!(lesen("X:1\nm:xyz\nK:C\nc\n", 0).unwrap_err().contains("Zeile 2: m:xyz"));
         gleich("X:1\nM:2/4\nL:1/8\nm: ~n2 = n{o}n\nU: u = !accent!\nK:C\n~c2 uG2|\n", "time=2/4 key=C c5/8 {grace d5/8 } c5 g4/4-> |");
     }
 
     #[test]
     fn ein_kopf_fuer_alle_lieder() {
-        let t = "%abc-2.1\nM:3/4\nL:1/4\nC:trad.\nU:T=!accent!\n\nL:1/16\nX:1\nT:a\nK:C\nTc3|\n\nX:2\nM:2/4\nC:Bach\nK:C\nc2|\n";
+        let t = "%abc-2.1\nM:3/4\nL:1/4\nC:trad.\nU:T=!accent!\n\nL:1/16\nX:1\nT:a\nK:C\nTc3|\n\nX:2\nM:2/4\nC:Bach\nU:M=!trill!\nK:C\nTc2|\n";
         assert_eq!(lesen(t, 0).unwrap().text(), { let mut s = Stueck::neu(); s.lesen("title=\"a\" composer=\"trad.\" time=3/4 key=C c5/2.-> |").unwrap(); s.text() });
-        assert_eq!(lesen(t, 1).unwrap().text(), { let mut s = Stueck::neu(); s.lesen("composer=\"Bach\" time=2/4 key=C c5/2 |").unwrap(); s.text() });
+        assert_eq!(lesen(t, 1).unwrap().text(), { let mut s = Stueck::neu(); s.lesen("composer=\"Bach\" time=2/4 key=C c5/2-> |").unwrap(); s.text() });
     }
 
     #[test]
