@@ -2,7 +2,7 @@
 
 Ein kleines Jump-and-Run in sechs Leveln: Eine Laternenwärterin zündet im
 Nachtwald die Laternen an, sammelt Lichter und weicht Igeln, Fröschen und
-Nachtfaltern aus. In der Windmühle wohnt eine Kröte, die den Schlüssel hat.
+Nachtfaltern aus. In der Windmühle wohnt eine Kröte, die den Schlüssel hat und ihn erst nach drei Phasen hergibt.
 Bewegung, Plattformen, Gegner und Türen rechnet das eigene Modul `hop`
 ([rust/module/hop](../../rust/module/hop/README.md)).
 

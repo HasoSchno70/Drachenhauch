@@ -70,7 +70,12 @@ pub struct Bau {
     pub jagt: i32,
     /// Auf und ab: Pixel und Dauer.
     pub welle: (f64, f64),
-    pub schiesst: Option<(usize, u32)>,
+    /// Womit, alle wie viele Schritte und wie viele auf einmal.
+    pub schiesst: Option<(usize, u32, i32)>,
+    /// Wen er ruft, alle wie viele Schritte und wie viele hoechstens.
+    pub ruft: Option<(usize, u32, usize)>,
+    /// Was aus ihm wird, wenn er nur noch so viel Leben hat.
+    pub phase: Option<(usize, i64)>,
     pub tritt: i64,
     /// Nach einem Tritt: wie schnell sein Panzer rutscht, wie lange er darin bleibt
     /// und an wie vielen Waenden er umkehrt, bevor er liegen bleibt.
@@ -120,7 +125,7 @@ impl Bau {
 fn schritte(ms: i64) -> u32 { ((ms as f64 / 1000.0 * JE_SEKUNDE).round() as u32).max(1) }
 
 /// Ein Name, der auf ein anderes Ding zeigt; aufgeloest am Ende der Datei.
-enum Zeigt { Schaltet(Schalt), Schiesst(u32), Laesst, Leitet(i32), Held(f64, Option<String>) }
+enum Zeigt { Schaltet(Schalt), Schiesst(u32, i32), Ruft(u32, usize), Phase(i64), Laesst, Leitet(i32), Held(f64, Option<String>) }
 struct Verweis { von: usize, wie: Zeigt, name: String, zeile: usize }
 
 /// Die Koepfe der Dinge und was darunter stehen darf.
@@ -128,7 +133,7 @@ const KOEPFE: [(&str, Sorte, &str); 9] = [
     ("item", Sorte::Gegenstand, "size, gives, heals, safe, boost, back"),
     ("mark", Sorte::Marke, "size, checkpoint, air, bounce, launch, wind, opens, toggles, holds, leads"),
     ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge, grip, blink, falls, back"),
-    ("enemy", Sorte::Gegner, "size, walk, edge, crawl, hop, chase, fly, move, loop, time, wait, wave, shoot, stomp, shell, damage, drops, back, free"),
+    ("enemy", Sorte::Gegner, "size, walk, edge, crawl, hop, chase, fly, move, loop, time, wait, wave, shoot, calls, phase, stomp, shell, damage, drops, back, free"),
     ("shot", Sorte::Schuss, "size, speed, gravity, damage, time, aim, friendly"),
     ("door", Sorte::Tuer, "size, key, open, grip"),
     ("block", Sorte::Block, "size, head, hit, step, bridge, grip, drops, back"),
@@ -377,9 +382,10 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
             }
         }
     }
+    let mut phasen = vec![];
     for v in verweise {
         let i = k.bauten.iter().position(|b| gleich(&b.name, &v.name)).ok_or_else(|| (v.zeile, format!("ein Ding {} gibt es nicht", v.name)))?;
-        let soll = match v.wie { Zeigt::Schaltet(_) => Some(Sorte::Tuer), Zeigt::Schiesst(_) | Zeigt::Held(..) => Some(Sorte::Schuss), Zeigt::Leitet(_) => Some(Sorte::Marke), Zeigt::Laesst => None };
+        let soll = match v.wie { Zeigt::Schaltet(_) => Some(Sorte::Tuer), Zeigt::Schiesst(..) | Zeigt::Held(..) => Some(Sorte::Schuss), Zeigt::Ruft(..) | Zeigt::Phase(_) => Some(Sorte::Gegner), Zeigt::Leitet(_) => Some(Sorte::Marke), Zeigt::Laesst => None };
         if soll.is_some_and(|s| s != k.bauten[i].sorte) {
             let was = KOEPFE.iter().find(|p| Some(p.1) == soll).map_or("", |p| p.0);
             return Err((v.zeile, format!("{} steht hier fuer ein Ding der Art {}", v.name, was)));
@@ -392,10 +398,19 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
         let b = &mut k.bauten[v.von];
         match v.wie {
             Zeigt::Schaltet(s) => b.schaltet = Some((s, i)),
-            Zeigt::Schiesst(n) => b.schiesst = Some((i, n)),
+            Zeigt::Schiesst(n, viele) => b.schiesst = Some((i, n, viele)),
+            Zeigt::Ruft(n, viele) => b.ruft = Some((i, n, viele)),
+            Zeigt::Phase(n) => { b.phase = Some((i, n)); phasen.push((v.von, v.zeile)); }
             Zeigt::Laesst => b.laesst = Some(i),
             Zeigt::Leitet(t) => b.leitet = Some((i, t)),
             Zeigt::Held(..) => {}
+        }
+    }
+    // Jede Phase kommt mit weniger Leben als die davor; so ist keine zweimal dran.
+    for (i, zeile) in phasen {
+        let Some((z, n)) = k.bauten[i].phase else { continue };
+        if let Some((_, m)) = k.bauten[z].phase.filter(|p| p.1 >= n) {
+            return Err((zeile, format!("{} hat selbst phase mit {}, das muss weniger sein als {}", k.bauten[z].name, m, n)));
         }
     }
     for (l, z, n, halt, nr) in offen {
@@ -571,7 +586,17 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
             b.welle = (ganz(w, 1, n, -1000, 1000)? as f64, if w.len() > 2 { zeit(2, 100)? } else { schritte(2000) } as f64);
             bis = 3;
         }
-        (Gegner, "shoot") => { name()?; zeigt = Some(Zeigt::Schiesst(zeit(2, 50)?)); bis = 3; }
+        (Gegner, "shoot") => {
+            name()?;
+            zeigt = Some(Zeigt::Schiesst(zeit(2, 50)?, if w.len() > 3 { ganz(w, 3, n, 1, 18)? as i32 } else { 1 }));
+            bis = 4;
+        }
+        (Gegner, "calls") => {
+            name()?;
+            zeigt = Some(Zeigt::Ruft(zeit(2, 50)?, if w.len() > 3 { ganz(w, 3, n, 1, 100)? as usize } else { 3 }));
+            bis = 4;
+        }
+        (Gegner, "phase") => { name()?; zeigt = Some(Zeigt::Phase(ganz(w, 2, n, 1, 1_000_000)?)); bis = 3; }
         (Gegner, "stomp") => { b.tritt = ganz(w, 1, n, 0, 1_000_000)?; bis = 2; }
         (Gegner, "shell") => {
             b.panzer = Some((ganz(w, 1, n, 10, 1000)? as f64, if w.len() > 2 { zeit(2, 100)? } else { schritte(5000) },

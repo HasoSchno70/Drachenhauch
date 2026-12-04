@@ -186,6 +186,7 @@ CLASS HopView
     DIM lastX AS ARRAY OF INTEGER
     DIM weather AS HopWeather
     DIM layers AS ARRAY OF HopLayer
+    DIM bosses AS ARRAY OF INTEGER
 
     ' `width` and `height`: how many pixels of the world fit on the screen.
     ' A level has to be running.
@@ -316,6 +317,7 @@ CLASS HopView
         DIM n AS INTEGER = HOP_PLAYERS(world)
         DIM w AS INTEGER = wide \ 2
         DIM tall AS INTEGER = high \ IIF(n > 2, 2, 1)
+        bosses = []
         IF n > 1 AND NOT whole THEN
             FOR i = 0 TO n - 1
                 HOP_CAMERA_SET(world, w, tall, 20, player: i)
@@ -326,11 +328,13 @@ CLASS HopView
                 NEXT
                 BOX(w - 1, 0, w, high - 1, RGB(0, 0, 0))
                 IF n > 2 THEN BOX(0, tall - 1, wide - 1, tall, RGB(0, 0, 0))
+                DrawBosses()
                 DrawSign()
                 RETURN
             END IF
         END IF
         DrawScene(INT(HOP_CAMERA_X(world)), INT(HOP_CAMERA_Y(world)), 0, 0, wide, high)
+        DrawBosses()
         DrawSign()
     END SUB
 
@@ -386,6 +390,9 @@ CLASS HopView
         DrawTiles(FALSE)
         FOR EACH i IN HOP_THINGS(world)
             DrawThing(i)
+            IF HOP_THING_TYPE$(world, i) = "enemy" AND ABS(HOP_THING_X(world, i) - x - w / 2) < w / 2 AND ABS(HOP_THING_Y(world, i) - y - tall / 2) < tall / 2 THEN
+                IF HOP_THING_GET(world, i, "boss", "") <> "" AND ARRAY_INDEXOF(bosses, i) < 0 THEN ARRAY_PUSH(bosses, i)
+            END IF
         NEXT
         FOR i = HOP_PLAYERS(world) - 1 TO 0 STEP -1
             DrawHero(i)
@@ -625,6 +632,22 @@ CLASS HopView
         ' Gliding: something like a kite over the head.
         IF state = "glide" THEN TRIANGLE(x - w, y - tall - 2, x, y - tall - 8, x + w, y - tall - 2, colors["bridge"])
         IF boxes THEN DrawFrame(x - w \ 2, y - tall, x - w \ 2 + w - 1, y - 1, RGB(255, 255, 0))
+    END SUB
+
+    ' An enemy with a value `boss` has its name and its health at the bottom of
+    ' the screen, as long as it is in sight.
+    SUB DrawBosses()
+        DIM i AS INTEGER
+        DIM y AS INTEGER = high - 12
+        FOR EACH i IN bosses
+            DIM name AS STRING = HOP_THING_GET(world, i, "boss")
+            DIM long AS INTEGER = wide \ 2
+            DIM full AS INTEGER = INT(long * HOP_THING_GET(world, i, "health") / HOP_THING_GET(world, i, "max_health"))
+            BOX(wide \ 4 - 1, y - 1, wide \ 4 + long, y + 5, RGBA(0, 0, 0, 160))
+            BOX(wide \ 4, y, wide \ 4 + MAX(full, 1) - 1, y + 4, colors["hero"])
+            TEXT((wide - TEXT_WIDTH(name)) \ 2, y - TEXT_HEIGHT() - 3, name, RGB(255, 255, 255))
+            y = y - TEXT_HEIGHT() - 14
+        NEXT
     END SUB
 
     ' A mark with a value `text` is a sign: it speaks when a hero is there.

@@ -494,3 +494,14 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   liest daraus, was sie braucht. So geht es auch mit Musik oder Farben.
 * **Jeder Tropfen folgt aus der Uhr** statt aus einem Zustand. Darum stimmt es im geteilten Bild.
 * **`HopWeather` steht für sich,** damit auch ein Programm es nutzen kann, das selbst zeichnet.
+
+**Stufe 22** (2026-12-04): Bosse mit Phasen, Schüsse als Fächer, gerufene Gegner.
+
+* **Eine Phase ist ein anderer Gegner der Datei.** So braucht sie keine eigene Sprache, und
+  alles, was ein Gegner kann, kann auch eine Phase.
+* **Im Level und im Spielstand bleibt er, was er war** (`urform`). Nur solange er lebt, hat er
+  eine andere Form.
+* **Eine Sekunde nach dem Wechsel zählt auch kein Tritt.** Sonst federt man auf ihm auf und ab,
+  und die Phasen rauschen vorbei. Für gewöhnliche Gegner gilt weiter: Jeder Tritt zählt.
+* **Gerufene Gegner gehören zum Kampf:** Sie stehen nicht im Spielstand und gehen, wenn die
+  Figur neu anfängt.

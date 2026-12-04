@@ -25,7 +25,7 @@ impl Spiel {
     // ------------------------------------------------------------ kommen, gehen
 
     /// Ein Ding dazu (Ecke und Groesse). `None` = kein Platz mehr im Level.
-    fn dazu(&mut self, bau: usize, r: Rechteck) -> Option<usize> {
+    pub fn dazu(&mut self, bau: usize, r: Rechteck) -> Option<usize> {
         let mut d = ding_bauen(&self.k, bau, r);
         d.frisch = true;
         let frei = |d: &Ding| d.frisch && !d.da && !d.getragen && self.w.zeit > d.weg + RUHE;
@@ -67,6 +67,7 @@ impl Spiel {
         let d = &mut self.w.dinge[i];
         if d.da { (d.da, d.weg) = (false, self.w.zeit); }
         d.getragen = false;
+        self.urform(i);
         for f in &mut self.f {
             if f.last.is_some_and(|l| l.0 == i) { f.abladen(); }
             if f.seil.is_some_and(|s| s.0 == i) { f.seil_lassen((0.0, 0.0)); }
@@ -81,9 +82,12 @@ impl Spiel {
 
     /// Ein Ding faengt an seinem Platz von vorn an, wenn der frei ist.
     fn heim(&mut self, i: usize) {
-        let (x, y) = self.platz(i);
         let d = &self.w.dinge[i];
-        if d.leib.is_some() && !self.k.bauten[d.bau].fliegt && self.w.fest(d.x0, d.y0, d.w, d.h) { return; }
+        let (w, h) = d.urmass();
+        let (x, y) = (d.x0 + d.w / 2 - w / 2, d.y0 + d.h - h);
+        if d.leib.is_some() && !self.k.bauten[d.eigentlich()].fliegt && self.w.fest(x, y, w, h) { return; }
+        self.urform(i);
+        let (x, y) = self.platz(i);
         let d = &mut self.w.dinge[i];
         (d.x, d.y, d.da, d.uhr, d.lade, d.drin) = (x, y, true, 0, 0, 0);
         (d.v, d.r, d.panzer, d.haftet) = ((0.0, 0.0), (0.0, 0.0), None, (0, 0));
@@ -100,6 +104,7 @@ impl Spiel {
     /// Platz, Seile haengen still.
     pub fn alle_heim(&mut self) {
         self.lasten();
+        self.gerufene_weg();
         // Erst alle weg, sonst steht eine auf dem Platz der anderen.
         for n in 0..self.w.kisten.len() {
             let i = self.w.kisten[n];
@@ -264,6 +269,7 @@ impl Spiel {
     }
 
     fn gegner(&mut self, i: usize) {
+        self.phase(i);
         let Some(mut l) = self.w.dinge[i].leib.take() else { return };
         let b = &self.k.bauten[self.w.dinge[i].bau];
         let held = self.naechster(l.mitte(), l.y + l.h / 2);
@@ -280,10 +286,11 @@ impl Spiel {
             }
             let tempo = l.k.speed;
             let wohin = if b.frei { Err((l.ein.x * tempo, l.ein.y * tempo)) }
-                else if b.jagt == 0 { Ok((zx, zy)) }
+                else if b.jagt == 0 && !self.w.dinge[i].an { Ok((zx, zy)) }
                 else {
                     let (dx, dy) = if jagt { weg } else { (zx - l.x, zy - l.y) };
                     let lang = ((dx * dx + dy * dy) as f64).sqrt();
+                    if lang < 2.0 && !jagt { self.w.dinge[i].an = false; }
                     Err(if lang < 2.0 { (0.0, 0.0) } else { (dx as f64 / lang * tempo, dy as f64 / lang * tempo) })
                 };
             l.fliegen(&self.w, wohin);
@@ -302,7 +309,6 @@ impl Spiel {
             l.schritt(&self.w, &mut vec![]);
         }
         let unten = l.y > self.w.hoehe * self.w.t;
-        let laden = self.k.bauten[self.w.dinge[i].bau].schiesst.filter(|_| fern <= 20 * self.w.t && self.w.dinge[i].panzer.is_none());
         let (x, y, blick) = (l.mitte(), l.y + l.h / 2, kriechen::blick(&l, self.w.dinge[i].haftet));
         let d = &mut self.w.dinge[i];
         (d.x, d.y, d.w, d.h) = (l.x, l.y, l.w, l.h);
@@ -312,12 +318,10 @@ impl Spiel {
             self.melden_ding("kill", i);
             return;
         }
-        let Some((s, alle)) = laden else { return };
-        d.lade += 1;
-        if d.lade < alle { return; }
-        d.lade = 0;
-        let (w, h) = self.k.bauten[s].gross;
-        if let Some(j) = self.dazu(s, (x - w / 2, y - h / 2, w, h)) { self.abfeuern(j, blick); }
+        if fern > 20 * self.w.t || d.panzer.is_some() { return; }
+        let fuss = (x, d.y + d.h);
+        self.feuern(i, (x, y), blick);
+        self.rufen(i, fuss, weg.0);
     }
 
     /// Ein Schritt im Panzer. Er liegt still oder rutscht nach `r`, trifft, wer im
@@ -409,7 +413,7 @@ impl Spiel {
         Eingabe { x: r as f64, sprung, ..Default::default() }
     }
 
-    fn abfeuern(&mut self, i: usize, blick: i32) {
+    pub fn abfeuern(&mut self, i: usize, blick: i32) {
         let d = &self.w.dinge[i];
         let b = &self.k.bauten[d.bau];
         let mut v = (blick as f64, 0.0);
@@ -560,7 +564,7 @@ impl Spiel {
     /// Ein Gegner wird getroffen und nach `weg` gestossen. Liefert, ob es zaehlte.
     pub fn treffen(&mut self, i: usize, n: i64, weg: i32, ereignis: Option<&'static str>) -> bool {
         let d = &mut self.w.dinge[i];
-        let Some(l) = d.leib.as_mut().filter(|_| d.da) else { return false };
+        let Some(l) = d.leib.as_mut().filter(|_| d.da && self.w.zeit >= d.gefeit) else { return false };
         if !l.verletzen(n, weg, &mut vec![]) { return false; }
         let tot = l.tot();
         if let Some(e) = ereignis { self.melden_ding(e, i); }
@@ -580,12 +584,14 @@ impl Spiel {
         let b = &self.k.bauten[d.bau];
         if let Some(r) = d.panzer { return self.treten(p, i, r, neu); }
         let (tritt, schaden, panzer) = (b.tritt, b.schaden, b.panzer.is_some() && !b.fliegt);
-        let sicher = d.leib.as_ref().is_some_and(|l| l.sicher > 0.0);
+        let gefeit = self.w.zeit < d.gefeit;
+        let sicher = gefeit || d.leib.as_ref().is_some_and(|l| l.sicher > 0.0);
         let wer = p as i64;
         let f = &mut self.f[p];
         if tritt > 0 && f.vy > 0.0 && !f.boden && f.fuss() - d.y <= TRITT {
             f.abprallen();
             self.melden_von("stomp", i, wer);
+            if gefeit { return; }
             if panzer {
                 let d = &mut self.w.dinge[i];
                 (d.panzer, d.lade) = (Some(0), 0);

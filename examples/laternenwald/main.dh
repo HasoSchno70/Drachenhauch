@@ -103,6 +103,8 @@ SUB klangLaden()
         klangNeu("kick", "triangle", 240, 110, 0.4, 9)
         klangNeu("hit", "square", 320, 70, 0.2, -6)
         klangNeu("kill", "triangle", 300, 260, 0.35, -14)
+        klangNeu("phase", "square", 80, 420, 0.3, 9)
+        klangNeu("call", "triangle", 210, 160, 0.3, 6)
         klangNeu("break", "square", 90, 160, 0.25, -6)
         klangNeu("switch", "triangle", 520, 90, 0.3, 0)
         klangNeu("door", "sine", 90, 500, 0.5, 3)
@@ -224,6 +226,11 @@ SUB ereignisse()
             spruehen(x, y - 26, 24, warm, 150)
         CASE "stomp", "hit", "kick"
             spruehen(x, y - 6, 8, schrift, 90)
+        CASE "phase"
+            spruehen(x, y - 12, 30, RGB(220, 110, 70), 170)
+            CAMERA_SHAKE(4, 300)
+        CASE "call"
+            spruehen(x, y - 6, 10, RGB(96, 168, 92), 90)
         CASE "kill"
             spruehen(x, y - 6, 18, RGB(170, 210, 160), 140)
         CASE "break"
@@ -486,10 +493,13 @@ SUB gegner(d AS INTEGER, art AS STRING, x AS INTEGER, y AS INTEGER)
         BOX(x + b * 7, y - 4, x + b * 7, y - 3, RGB(20, 20, 30))
     CASE "frosch"
         frosch(x, y, 14, b, z = "jump" OR z = "fall", RGB(96, 168, 92))
-    CASE "kroete"
-        frosch(x, y, 34, b, z = "jump" OR z = "fall", RGB(150, 128, 76))
-        BOX(x + b * 8 - 4, y - 30, x + b * 8 + 4, y - 28, warm)
-        TRIANGLE(x + b * 8 - 2, y - 30, x + b * 8, y - 34, x + b * 8 + 2, y - 30, warm)
+    CASE "kroete", "spucker", "flitzer"
+        ' Der Muehlenwirt wird von Phase zu Phase roeter, und zuletzt kleiner.
+        DIM g AS INTEGER = IIF(art = "flitzer", 26, 34)
+        DIM o AS INTEGER = y - g * 7 \ 8
+        frosch(x, y, g, b, z = "jump" OR z = "fall", IIF(art = "kroete", RGB(150, 128, 76), IIF(art = "spucker", RGB(176, 112, 70), RGB(204, 88, 66))))
+        BOX(x + b * 8 - 4, o, x + b * 8 + 4, o + 2, warm)
+        TRIANGLE(x + b * 8 - 2, o, x + b * 8, o - 4, x + b * 8 + 2, o, warm)
     CASE "falter"
         DIM f AS INTEGER = 3 + INT(SIN(uhr * 26 + d) * 3)
         TRIANGLE(x, y - 5, x - 8, y - 6 - f, x - 6, y, RGB(150, 140, 190))
@@ -522,8 +532,11 @@ SUB dinge()
         IF x < kx - 60 OR x > kx + BREITE + 60 THEN CONTINUE
         DIM art AS STRING = HOP_THING_KIND$(h, d)
         SELECT CASE art
-        CASE "schnecke", "igel", "frosch", "kroete", "falter", "distel", "spinne"
+        CASE "schnecke", "igel", "frosch", "kroete", "spucker", "flitzer", "falter", "distel", "spinne"
             gegner(d, art, x, y)
+        CASE "blase"
+            CIRCLE(x, y - 4, 4, RGBA(150, 210, 190, 150))
+            CIRCLE(x - 1, y - 5, 1, RGB(230, 250, 240))
         CASE "funke"
             CIRCLE_GRADIENT(x, y - 3, 12, RGBA(255, 190, 90, 150), RGBA(255, 190, 90, 1))
             CIRCLE(x - HOP_THING_FACING(h, d) * 4, y - 3, 2, RGBA(255, 150, 70, 160))
@@ -824,9 +837,19 @@ SUB anzeige()
     IF HOP_COUNT(h, "schluessel") > 0 THEN TEXT(BREITE - 80, 7, "Schluessel", warm)
     IF HOP_TIME(h) < 3 THEN zentriert(60, HOP_LEVEL_TITLE$(h))
     IF HOP_TIME(h) < 6 AND nummer = 0 AND HOP_PLAYERS(h) = 1 THEN TEXT(BREITE - 96, HOEHE - 16, "2: zu zweit", schrift)
-    ' Wer vor einem Schild steht, liest es.
+    ' Wer vor einem Schild steht, liest es. Ein Boss in der Naehe zeigt, wie viel
+    ' Leben er noch hat.
     DIM d AS INTEGER
     FOR EACH d IN HOP_THINGS(h)
+        DIM wer AS STRING = HOP_THING_GET(h, d, "boss", "")
+        IF wer <> "" AND ABS(HOP_THING_X(h, d) - HOP_X(h)) < BREITE \ 2 THEN
+            zentriert(HOEHE - 28, wer)
+            DIM n AS INTEGER
+            FOR n = 1 TO HOP_THING_GET(h, d, "max_health")
+                DIM ab AS INTEGER = BREITE \ 2 - HOP_THING_GET(h, d, "max_health") * 12 + n * 24 - 24
+                BOX(ab, HOEHE - 12, ab + 21, HOEHE - 8, IIF(n <= HOP_THING_GET(h, d, "health"), RGB(226, 96, 104), RGB(70, 66, 90)))
+            NEXT
+        END IF
         DIM t AS STRING = HOP_THING_GET(h, d, "text", "")
         IF t <> "" AND ABS(HOP_THING_X(h, d) - HOP_X(h)) < 24 AND ABS(HOP_THING_Y(h, d) - HOP_Y(h)) < 30 THEN
             BOX_ROUND((BREITE - TEXT_WIDTH(t)) \ 2 - 8, 26, (BREITE + TEXT_WIDTH(t)) \ 2 + 8, 46, 4, RGBA(14, 16, 34, 210))

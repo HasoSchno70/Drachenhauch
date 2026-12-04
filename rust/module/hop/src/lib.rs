@@ -21,6 +21,7 @@ mod figur;
 mod kamera;
 #[cfg(test)]
 mod atem;
+mod boss;
 #[cfg(test)]
 mod kampf;
 mod kraft;
@@ -49,6 +50,8 @@ mod panzerproben;
 mod proben;
 #[cfg(test)]
 mod rollproben;
+#[cfg(test)]
+mod bossproben;
 mod seil;
 mod spiel;
 mod sprache;
@@ -467,7 +470,7 @@ fn things(r: &mut Ruf) -> Result<(), Fehler> {
     let name = text_oder(r, 1, "")?;
     let s = lauf(r)?;
     let nur = bau(r, s, &name)?;
-    ganze(r, s.w.dinge.iter().enumerate().filter(|(_, d)| (d.da || d.getragen) && nur.is_none_or(|n| n == d.bau)).map(|(i, _)| i as i64).collect())
+    ganze(r, s.w.dinge.iter().enumerate().filter(|(_, d)| (d.da || d.getragen) && nur.is_none_or(|n| n == d.bau || n == d.eigentlich())).map(|(i, _)| i as i64).collect())
 }
 
 fn thing_kind(r: &mut Ruf) -> Result<(), Fehler> {
@@ -513,7 +516,7 @@ fn thing_get(r: &mut Ruf) -> Result<(), Fehler> {
     let b = &s.k.bauten[d.bau];
     let name = r.text(2)?;
     let n = name.to_lowercase();
-    if let Some((_, w)) = d.werte.iter().chain(&b.werte).find(|(x, _)| x.to_lowercase() == n) {
+    if let Some((_, w)) = d.werte.iter().chain(&b.werte).chain(&s.k.bauten[d.eigentlich()].werte).find(|(x, _)| x.to_lowercase() == n) {
         gib_wert(r, w);
         return Ok(());
     }
@@ -528,6 +531,7 @@ fn thing_get(r: &mut Ruf) -> Result<(), Fehler> {
         ("top_y", _) if d.sorte == Sorte::Seil => r.gib_zahl(d.haken().1),
         ("angle", Some(_)) => r.gib_ganz(kriechen::winkel(d.haftet)),
         ("health", Some(l)) => r.gib_ganz(l.leben),
+        ("max_health", Some(l)) => r.gib_ganz(l.k.health as i64),
         (n, Some(l)) if l.k.lesen(n).is_some() => r.gib_zahl(l.k.lesen(n).unwrap_or(0.0)),
         _ if r.anzahl() > 3 => gib_wert(r, &wert_lesen(r, 3, "fallback")?),
         _ => return Err(r.fehler(&format!("{} hat keinen Wert {}", b.name, name))),
@@ -542,7 +546,7 @@ fn thing_set(r: &mut Ruf) -> Result<(), Fehler> {
     let b = &s.k.bauten[d.bau];
     let name = r.text(2)?;
     let n = name.to_lowercase();
-    if let Some((eigen, _)) = b.werte.iter().find(|(x, _)| x.to_lowercase() == n) {
+    if let Some((eigen, _)) = b.werte.iter().chain(&s.k.bauten[d.eigentlich()].werte).find(|(x, _)| x.to_lowercase() == n) {
         let w = wert_lesen(r, 3, "value")?;
         d.werte.retain(|(x, _)| x != eigen);
         d.werte.push((eigen.clone(), w));
@@ -579,7 +583,7 @@ fn thing_at(r: &mut Ruf) -> Result<(), Fehler> {
     let name = text_oder(r, 3, "")?;
     let s = lauf(r)?;
     let nur = bau(r, s, &name)?;
-    let i = s.w.dinge.iter().position(|d| d.da && d.trifft(a, b, 1, 1) && nur.is_none_or(|n| n == d.bau));
+    let i = s.w.dinge.iter().position(|d| d.da && d.trifft(a, b, 1, 1) && nur.is_none_or(|n| n == d.bau || n == d.eigentlich()));
     r.gib_ganz(i.map_or(-1, |i| i as i64));
     Ok(())
 }
@@ -859,22 +863,22 @@ doku!(
         ("HOP_PLAYERS", "wie viele mitspielen", "how many play along"),
         ("HOP_COUNT", "wie viel gesammelt ist (gives)", "how much has been collected (gives)"),
         ("HOP_SET_COUNT", "setzt einen Zaehler", "sets a count"),
-        ("HOP_NEXT$", "das naechste Ereignis, \"\" = keins mehr: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, kill, shoot, burst, hurt, crush, dead, goal",
-                      "the next event, \"\" = none left: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, kill, shoot, burst, hurt, crush, dead, goal"),
+        ("HOP_NEXT$", "das naechste Ereignis, \"\" = keins mehr: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, goal",
+                      "the next event, \"\" = none left: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, goal"),
         ("HOP_EVENT_THING", "das Ding des Ereignisses, -1 ohne", "the thing of the event, -1 without one"),
         ("HOP_EVENT_PLAYER", "der Spieler, dem es geschah, ab 0; -1 = keinem", "the player it happened to, from 0; -1 = none"),
         ("HOP_EVENT_X", "wo es geschah", "where it happened"),
         ("HOP_EVENT_Y", "wo es geschah", "where it happened"),
-        ("HOP_THINGS", "die Nummern der Dinge, die da sind, mit name nur diese", "the numbers of the things that are there, with name only those"),
-        ("HOP_THING_KIND$", "der Name des Dings in der Datei", "the thing's name in the file"),
+        ("HOP_THINGS", "die Nummern der Dinge, die da sind, mit name nur diese, in jeder Phase", "the numbers of the things that are there, with name only those, in every phase"),
+        ("HOP_THING_KIND$", "der Name des Dings in der Datei; bei einem Gegner mit phase der seiner Phase", "the thing's name in the file; for an enemy with phase that of its phase"),
         ("HOP_THING_TYPE$", "was fuer ein Ding es ist: item, mark, platform, enemy, shot, door, block, crate oder rope",
                             "what sort of thing it is: item, mark, platform, enemy, shot, door, block, crate or rope"),
         ("HOP_THING_X", "Mitte des Dings zum Zeichnen", "middle of the thing for drawing"),
         ("HOP_THING_Y", "Unterkante des Dings zum Zeichnen", "lower edge of the thing for drawing"),
         ("HOP_THING_STATE$", "idle, on (betreten, gedrueckt, broeckelt), open oder closed (Tuer), gone (weg); ein Gegner wie HOP_STATE$, dazu fly",
                              "idle, on (entered, pressed, crumbling), open or closed (door), gone; an enemy like HOP_STATE$, also fly"),
-        ("HOP_THING_GET", "ein Wert des Dings: eigene, width, height, angle eines Gegners mit crawl, open einer Tuer, top_x und top_y eines Seils, left einer Plattform mit blink, eines Gegners im Panzer und eines Schalters auf Zeit, health und speed ... eines Gegners; fallback, wenn es ihn nicht gibt",
-                          "a value of the thing: own ones, width, height, angle of an enemy with crawl, open of a door, top_x and top_y of a rope, left of a platform with blink, of an enemy in its shell and of a timed switch, health and speed ... of an enemy; fallback if there is none"),
+        ("HOP_THING_GET", "ein Wert des Dings: eigene, width, height, angle eines Gegners mit crawl, open einer Tuer, top_x und top_y eines Seils, left einer Plattform mit blink, eines Gegners im Panzer und eines Schalters auf Zeit, health, max_health und speed ... eines Gegners; fallback, wenn es ihn nicht gibt",
+                          "a value of the thing: own ones, width, height, angle of an enemy with crawl, open of a door, top_x and top_y of a rope, left of a platform with blink, of an enemy in its shell and of a timed switch, health, max_health and speed ... of an enemy; fallback if there is none"),
         ("HOP_THING_SET", "aendert einen eigenen Wert, open einer Tuer oder health, speed ... eines Gegners", "changes an own value, open of a door or health, speed ... of an enemy"),
         ("HOP_THING_FACING", "Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links", "facing of an enemy or shot, 1 = right, -1 = left"),
         ("HOP_THING_ADD", "stellt ein Ding ins Level (Mitte der Unterkante) und liefert seine Nummer, -1 = kein Platz; ein Schuss fliegt, wohin die Figur schaut",

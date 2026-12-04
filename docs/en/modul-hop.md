@@ -309,7 +309,9 @@ combination:
 | `chase px` | walks towards the hero when it is this close |
 | `fly` | flies, with `move x y`, `loop`, `time ms`, `wait ms` like a platform |
 | `wave px [ms]` | floats up and down while doing so |
-| `shoot shot ms` | shoots this often when the hero is at most 20 tiles away |
+| `shoot shot ms [number]` | shoots this often when the hero is at most 20 tiles away; several shots make a fan, 18 a ring |
+| `calls name ms [number]` | calls another enemy this often, as long as fewer than `number` (3) of them are there |
+| `phase name n` | turns into another enemy as soon as it has only `n` health left, see [Bosses](#bosses) |
 | `stomp n` | a jump on its head costs it this much health (1); with 0 it hurts the hero |
 | `shell speed [ms] [walls]` | a jump on its head sends it into its shell instead, for this long (5000); not with `fly` |
 | `damage n` | a touch costs the hero this much (1); with 0 it only reports `enter` |
@@ -346,7 +348,7 @@ DRAW_IMAGE(kaefer, x, y, angle_deg: HOP_THING_GET(h, i, "angle"), flip_x: HOP_TH
 ```
 
 `HOP_THING_SET_INPUT` steers an enemy with `free`, like `HOP_SET_INPUT` the
-hero. That makes a boss, if you like with the module
+hero. That makes an enemy with rules of its own, if you like with the module
 [`behavior`](modul-behavior.md):
 
 ```basic
@@ -354,6 +356,43 @@ DIM boss AS INTEGER = HOP_THINGS(h, "boss")[0]
 ' It comes closer and jumps while the hero is in the air.
 HOP_THING_SET_INPUT(h, boss, SGN(HOP_X(h) - HOP_THING_X(h, boss)), 0, NOT HOP_ON_GROUND(h))
 ```
+
+### Bosses
+
+```text
+enemy kroete
+  size 28 24
+  health 6
+  hop 1000
+  boss = "Der Muehlenwirt"
+  phase spucker 4
+  drops schluessel
+
+enemy spucker
+  size 28 24
+  shoot blase 1800 3
+  phase flitzer 2
+
+enemy flitzer
+  size 22 19
+  speed 115
+  hop 700
+  calls frosch 1800 2
+
+shot blase
+  aim
+```
+
+Every phase is an enemy with lines of its own. With four health left the toad turns into
+the `spucker`, with two into the `flitzer`. It keeps its health and its place in the level.
+What it drops and whether it comes back is decided by its first form. After each change
+nothing hits it for a second, and it hurts nobody either. The event `phase` arrives, and
+`HOP_THING_KIND$` names the new form. `HOP_THINGS(h, "kroete")` finds it in every phase.
+When the hero starts again, the fight starts again too.
+
+`HopView` gives an enemy with an own value `boss` a health bar with that name, as long as it
+is in sight. Whoever draws it themselves takes `health` and `max_health` from
+`HOP_THING_GET`. Each form has its own picture (`v.SetImage("spucker", ...)`).
 
 ### Gates
 
@@ -555,6 +594,7 @@ press itself.
 | `enter`, `checkpoint` | a mark was entered; the first time it is also saved |
 | `spring`, `switch`, `door`, `locked` | spring or `launch`, switch, a door opened or closed, the key is missing |
 | `stomp`, `kick`, `hit`, `kill` | jumped on an enemy, kicked its shell away, hit it, it is defeated |
+| `phase`, `call` | an enemy enters its next phase, it calls another one |
 | `break`, `burst` | a block broke or a crate was crushed, a shot struck something |
 | `shoot` | the hero shot |
 | `hurt`, `crush`, `drown`, `dead` | hit, crushed by a platform or crate, out of air, dead |
@@ -778,13 +818,13 @@ END IF
 | `HOP_EVENT_PLAYER(hop)` | the player it happened to, from 0; -1 = none |
 | `HOP_EVENT_X(hop)` | where it happened |
 | `HOP_EVENT_Y(hop)` | where it happened |
-| `HOP_THINGS(hop, name = "")` | the numbers of the things that are there, with `name` only those |
-| `HOP_THING_KIND$(hop, thing)` | the name in the file |
+| `HOP_THINGS(hop, name = "")` | the numbers of the things that are there, with `name` only those, in every phase |
+| `HOP_THING_KIND$(hop, thing)` | the name in the file, for an enemy with `phase` that of its phase |
 | `HOP_THING_TYPE$(hop, thing)` | what sort of thing it is: `item`, `mark`, `platform`, `enemy`, `shot`, `door`, `block`, `crate` or `rope` |
 | `HOP_THING_X(hop, thing)` | middle of the thing |
 | `HOP_THING_Y(hop, thing)` | its lower edge |
 | `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (entered, pressed, crumbling), `open` or `closed` (door), `open` (a platform while one can pass), `carried` (a crate someone carries), `gone`; an enemy like `HOP_STATE$`, also `fly`, `shell` (lies in its shell) and `roll` (slides in it) |
-| `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `top_x` and `top_y` of a rope, `left` of a platform with `blink`, of an enemy in its shell and of a timed switch (ms), `health`, `speed` … and `angle` of an enemy (how far `crawl` turns it right now, 0 = on the floor) |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `top_x` and `top_y` of a rope, `left` of a platform with `blink`, of an enemy in its shell and of a timed switch (ms), `health`, `max_health`, `speed` … and `angle` of an enemy (how far `crawl` turns it right now, 0 = on the floor) |
 | `HOP_THING_SET(hop, thing, name, value)` | changes an own value, `open` of a door or `health`, `speed` … of an enemy |
 | `HOP_THING_FACING(hop, thing)` | facing of an enemy or shot, 1 = right, -1 = left (with `crawl`: before turning it by `angle`) |
 | `HOP_THING_ADD(hop, name, x, y, player = 0)` | puts a thing into the level (middle of the lower edge) and returns its number, -1 = no room |

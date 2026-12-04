@@ -309,7 +309,9 @@ Zeilen, beliebig kombiniert:
 | `chase px` | läuft auf die Figur zu, wenn sie so nah ist |
 | `fly` | fliegt, mit `move x y`, `loop`, `time ms`, `wait ms` wie eine Plattform |
 | `wave px [ms]` | schwebt dabei auf und ab |
-| `shoot schuss ms` | schießt so oft, wenn die Figur höchstens 20 Kacheln weit weg ist |
+| `shoot schuss ms [anzahl]` | schießt so oft, wenn die Figur höchstens 20 Kacheln weit weg ist; mehrere Schüsse sind ein Fächer, 18 ein Ring |
+| `calls name ms [anzahl]` | ruft so oft einen anderen Gegner, solange davon weniger als `anzahl` (3) da sind |
+| `phase name n` | wird zu einem anderen Gegner, sobald er nur noch `n` Leben hat, siehe [Bosse](#bosse) |
 | `stomp n` | ein Sprung auf den Kopf kostet ihn so viel Leben (1); bei 0 tut er der Figur weh |
 | `shell tempo [ms] [wände]` | ein Sprung auf den Kopf schickt ihn stattdessen in seinen Panzer, für so lange (5000); nicht mit `fly` |
 | `damage n` | eine Berührung kostet die Figur so viel (1); bei 0 meldet er nur `enter` |
@@ -347,7 +349,7 @@ DRAW_IMAGE(kaefer, x, y, angle_deg: HOP_THING_GET(h, i, "angle"), flip_x: HOP_TH
 ```
 
 Einen Gegner mit `free` lenkt `HOP_THING_SET_INPUT`, wie `HOP_SET_INPUT` die
-Figur. So entsteht ein Endgegner, auf Wunsch mit dem Modul
+Figur. So entsteht ein Gegner mit eigenen Regeln, auf Wunsch mit dem Modul
 [`behavior`](modul-behavior.md):
 
 ```basic
@@ -355,6 +357,43 @@ DIM boss AS INTEGER = HOP_THINGS(h, "boss")[0]
 ' Er kommt näher und springt, wenn die Figur in der Luft ist.
 HOP_THING_SET_INPUT(h, boss, SGN(HOP_X(h) - HOP_THING_X(h, boss)), 0, NOT HOP_ON_GROUND(h))
 ```
+
+### Bosse
+
+```text
+enemy kroete
+  size 28 24
+  health 6
+  hop 1000
+  boss = "Der Muehlenwirt"
+  phase spucker 4
+  drops schluessel
+
+enemy spucker
+  size 28 24
+  shoot blase 1800 3
+  phase flitzer 2
+
+enemy flitzer
+  size 22 19
+  speed 115
+  hop 700
+  calls frosch 1800 2
+
+shot blase
+  aim
+```
+
+Jede Phase ist ein Gegner mit eigenen Zeilen. Hat die Kröte nur noch vier Leben, wird
+sie zum `spucker`, bei zwei zum `flitzer`. Leben und Platz im Level behält sie. Was sie
+fallen lässt und ob sie wiederkommt, steht bei ihrer ersten Form. Nach jedem Wechsel
+trifft sie eine Sekunde lang nichts, und sie tut auch niemandem weh. Es kommt das Ereignis
+`phase`, und `HOP_THING_KIND$` nennt die neue Form. `HOP_THINGS(h, "kroete")` findet sie
+in jeder Phase. Fängt die Figur neu an, fängt auch der Kampf von vorn an.
+
+Ein Gegner mit dem eigenen Wert `boss` bekommt von `HopView` einen Lebensbalken mit diesem
+Namen, solange man ihn sieht. Wer selbst zeichnet, nimmt `health` und `max_health` aus
+`HOP_THING_GET`. Bilder gibt man jeder Form einzeln (`v.SetImage("spucker", ...)`).
 
 ### Tore
 
@@ -559,6 +598,7 @@ Was geschah, holt `HOP_NEXT$` ab, eines nach dem anderen, bis `""` kommt:
 | `enter`, `checkpoint` | eine Marke betreten; beim ersten Mal auch gespeichert |
 | `spring`, `switch`, `door`, `locked` | Feder oder `launch`, Schalter, eine Tür ging auf oder zu, der Schlüssel fehlt |
 | `stomp`, `kick`, `hit`, `kill` | auf einen Gegner gesprungen, seinen Panzer weggetreten, ihn getroffen, er ist besiegt |
+| `phase`, `call` | ein Gegner kommt in die nächste Phase, er ruft einen anderen |
 | `break`, `burst` | ein Block brach oder eine Kiste wurde zerdrückt, ein Schuss schlug ein |
 | `shoot` | die Figur schoss |
 | `hurt`, `crush`, `drown`, `dead` | getroffen, von einer Plattform oder Kiste zerquetscht, die Luft ist aus, tot |
@@ -782,13 +822,13 @@ einem Level mit `scroll` bleibt es ein Bild.
 | `HOP_EVENT_PLAYER(hop)` | der Spieler, dem es geschah, ab 0; -1 = keinem |
 | `HOP_EVENT_X(hop)` | wo es geschah |
 | `HOP_EVENT_Y(hop)` | wo es geschah |
-| `HOP_THINGS(hop, name = "")` | die Nummern der Dinge, die da sind, mit `name` nur diese |
-| `HOP_THING_KIND$(hop, thing)` | der Name in der Datei |
+| `HOP_THINGS(hop, name = "")` | die Nummern der Dinge, die da sind, mit `name` nur diese, in jeder Phase |
+| `HOP_THING_KIND$(hop, thing)` | der Name in der Datei, bei einem Gegner mit `phase` der seiner Phase |
 | `HOP_THING_TYPE$(hop, thing)` | was für ein Ding es ist: `item`, `mark`, `platform`, `enemy`, `shot`, `door`, `block`, `crate` oder `rope` |
 | `HOP_THING_X(hop, thing)` | Mitte des Dings |
 | `HOP_THING_Y(hop, thing)` | seine Unterkante |
 | `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (betreten, gedrückt, bröckelt), `open` oder `closed` (Tür), `open` (eine Plattform, solange man hindurchkommt), `carried` (eine Kiste, die jemand trägt), `gone` (weg); ein Gegner wie `HOP_STATE$`, dazu `fly`, `shell` (liegt im Panzer) und `roll` (rutscht darin) |
-| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `top_x` und `top_y` eines Seils, `left` einer Plattform mit `blink`, eines Gegners im Panzer und eines Schalters auf Zeit (ms), `health`, `speed` … und `angle` eines Gegners (wie weit ihn `crawl` gerade dreht, 0 = am Boden) |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `top_x` und `top_y` eines Seils, `left` einer Plattform mit `blink`, eines Gegners im Panzer und eines Schalters auf Zeit (ms), `health`, `max_health`, `speed` … und `angle` eines Gegners (wie weit ihn `crawl` gerade dreht, 0 = am Boden) |
 | `HOP_THING_SET(hop, thing, name, value)` | ändert einen eigenen Wert, `open` einer Tür oder `health`, `speed` … eines Gegners |
 | `HOP_THING_FACING(hop, thing)` | Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links (mit `crawl`: bevor man ihn um `angle` dreht) |
 | `HOP_THING_ADD(hop, name, x, y, player = 0)` | stellt ein Ding ins Level (Mitte der Unterkante) und liefert seine Nummer, -1 = kein Platz |

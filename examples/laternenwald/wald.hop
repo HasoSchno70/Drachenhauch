@@ -161,16 +161,40 @@ shot funke
   speed 240
   time 800
   friendly
-// Der Wirt der Muehle: drei Tritte, und er gibt den Schluessel her.
+// Der Wirt der Muehle: sechs Tritte, und er gibt den Schluessel her. Erst huepft er
+// nur, dann spuckt er Blasen, und zuletzt wird er flink und ruft die Froesche.
 enemy kroete
   size 28 24
   speed 85
   jump_height 46
-  health 3
+  health 6
   hop 1000
   chase 150
   edge
+  boss = "Der Muehlenwirt"
+  phase spucker 4
   drops schluessel
+enemy spucker
+  size 28 24
+  speed 60
+  jump_height 30
+  hop 1600
+  chase 110
+  edge
+  shoot blase 1800 3
+  phase flitzer 2
+enemy flitzer
+  size 22 19
+  speed 115
+  jump_height 40
+  hop 700
+  chase 150
+  edge
+  calls frosch 1800 2
+shot blase
+  size 7 7
+  speed 95
+  time 1600
 
 item schluessel
   size 12 10

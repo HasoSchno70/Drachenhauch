@@ -277,6 +277,14 @@ pub struct Ding {
     pub haftet: Seite,
     /// Ein Gegner steckt in seinem Panzer: 0 = er liegt, sonst rutscht er dorthin.
     pub panzer: Option<i32>,
+    /// Ein Gegner in einer spaeteren Phase: was er im Level ist, und wie gross.
+    pub urform: Option<(usize, i32, i32)>,
+    /// Bis zu diesem Schritt trifft ihn nichts, auch kein Tritt.
+    pub gefeit: u64,
+    /// Ein Gegner rief ihn.
+    pub gerufen: bool,
+    /// So lange rief er selbst keinen.
+    pub ruf: u32,
     /// Schritte: Sprung, Broeckeln oder Alter; und bis zum naechsten Schuss oder
     /// wie lange der Panzer schon liegt.
     pub uhr: u32,

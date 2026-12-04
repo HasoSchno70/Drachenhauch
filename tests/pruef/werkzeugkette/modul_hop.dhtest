@@ -1820,6 +1820,93 @@ TRUE TRUE
 rain keine
 TRUE
 
+=== ein boss mit phasen und lebensbalken
+' Der Balken steht unten, 160 Pixel breit ab 80; er zeigt den Boss nur, wenn man
+' ihn sieht.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("burg.hop")
+DIM n AS INTEGER
+DIM d AS INTEGER
+DIM e AS STRING
+HOP_LEVEL_START(h, "a")
+SCREEN(320, 96, "hop")
+DIM v AS HopView = NEW HopView(h, 320, 96)
+v.SetColor("hero", RGB(200, 1, 1))
+DIM boss AS INTEGER = HOP_THINGS(h, "riese")[0]
+
+FUNCTION balken() AS INTEGER
+    DIM x AS INTEGER
+    DIM z AS INTEGER
+    SCREENSHOT_SAVE("b.png")
+    DIM bild AS IMAGE = LOADIMAGE("b.png")
+    FOR x = 80 TO 239
+        IF GETPIXEL(bild, x, 86) = RGB(200, 1, 1) THEN z = z + 1
+    NEXT
+    RETURN z
+END FUNCTION
+
+WHILE NOT QUITREQUESTED()
+    n = n + 1
+    IF n = 5 THEN PRINT HOP_THING_KIND$(h, boss); " "; HOP_THING_HURT(h, boss, 5)
+    HOP_STEP(h, 1 / 60)
+    e = HOP_NEXT$(h)
+    WHILE e <> ""
+        PRINT e; " "; HOP_THING_KIND$(h, HOP_EVENT_THING(h))
+        e = HOP_NEXT$(h)
+    WEND
+    v.Draw()
+    IF n = 4 THEN PRINT balken()
+    IF n = 10 THEN
+        PRINT balken(); " "; HOP_THING_GET(h, boss, "health"); " "; HOP_THING_GET(h, boss, "max_health"); " "; HOP_THING_GET(h, boss, "width")
+        PRINT LEN(HOP_THINGS(h, "riese")); LEN(HOP_THINGS(h, "zornig")); " "; HOP_THING_GET(h, boss, "boss")
+        ' Gleich danach trifft ihn nichts.
+        PRINT HOP_THING_HURT(h, boss, 5)
+        HOP_SET_POS(h, 24, 80)
+    END IF
+    IF n = 90 THEN PRINT balken()
+    FLIP()
+WEND
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei burg.hop
+enemy riese
+  size 16 30
+  health 10
+  boss = "Riese"
+  phase zornig 5
+enemy zornig
+  size 30 30
+level a
+  r = riese
+  map
+    .......................................................
+    .......................................................
+    .......................................................
+    .......................................................
+    ..............................................@..r.....
+    #######################################################
+--- umgebung
+DHRT_FRAMES=95
+--- erwartet
+160
+riese TRUE
+hit zornig
+phase zornig
+80 5 10 30
+11 Riese
+FALSE
+0
+
 === im editor malen
 ' Es aendert sich die Karte, sonst nichts in der Datei: Kommentare, Titel und
 ' Leerzeilen bleiben. Was neu im Level ist, bekommt ein Zeichen.
