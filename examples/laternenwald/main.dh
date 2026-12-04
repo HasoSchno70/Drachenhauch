@@ -64,6 +64,7 @@ DIM allein AS BOOLEAN = TRUE
 ' so lange schwingen die Laternen noch, so lange ist der Lehrling ausser Sicht
 DIM schwung AS ARRAY OF FLOAT = [0.0, 0.0]
 DIM fern AS FLOAT = 0
+DIM zuletzt AS ARRAY OF INTEGER = [0, 0]
 ' spielt, geschafft, ende
 DIM stand AS STRING = "spielt"
 
@@ -230,8 +231,16 @@ FUNCTION stein(p AS INTEGER, runter AS BOOLEAN) AS BOOLEAN
     RETURN FALSE
 END FUNCTION
 
+' Wer im Sprung umgreift, haelt kurz beide Richtungen: die neue gilt.
+FUNCTION richtung(p AS INTEGER) AS INTEGER
+    DIM x AS INTEGER = INPUT_AXIS("links" + STR$(p), "rechts" + STR$(p))
+    IF x = 0 AND INPUT_DOWN("links" + STR$(p)) THEN RETURN -zuletzt[p]
+    zuletzt[p] = x
+    RETURN x
+END FUNCTION
+
 SUB lenken(p AS INTEGER, dt AS FLOAT)
-    DIM x AS FLOAT = INPUT_AXIS("links" + STR$(p), "rechts" + STR$(p))
+    DIM x AS FLOAT = richtung(p)
     DIM y AS FLOAT = INPUT_AXIS("hoch" + STR$(p), "runter" + STR$(p))
     ' Das Gamepad gehoert dem, der zuletzt dazukam.
     IF p = HOP_PLAYERS(h) - 1 AND INPUT_JOY_COUNT() > 0 AND x = 0 AND y = 0 THEN

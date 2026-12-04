@@ -68,7 +68,8 @@ WEND
 
 `HopView` comes with the module and draws everything as simple shapes. `Control`
 reads the arrow keys or WASD, Space and the gamepad; with two players `Control(0)`
-uses WASD and `Control(1)` the arrow keys. A mark with a value of its own
+uses WASD and `Control(1)` the arrow keys. While both directions are held, the new
+one counts: that way you turn quickly in mid-air. A mark with a value of its own
 `text = "..."` is a sign. Your own images and colours can follow piece by piece:
 
 ```basic
@@ -155,7 +156,7 @@ Everything has a default; a hero without any lines runs and jumps at once.
 |---|---|---|
 | `size w h` | 12 22 | hit box |
 | `speed`, `run` | 150, 0 | walking and running (0 = cannot) |
-| `accel`, `brake`, `air` | 1200, 1600, 0.7 | speeding up, braking, the share of both in the air |
+| `accel`, `brake`, `air` | 1200, 1600, 0.7 | speeding up, braking, the share of both in the air: the more, the faster the hero turns in a jump |
 | `jump_height`, `jump_time` | 56, 340 | how high the hero jumps, and after how many ms the top is reached |
 | `cut` | 3 | when the key is let go, gravity pulls that much harder while rising |
 | `fall`, `max_fall` | 1.4, 420 | how much faster the hero falls than rises, at most |

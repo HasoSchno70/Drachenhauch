@@ -67,7 +67,8 @@ WEND
 
 `HopView` kommt mit dem Modul und zeichnet alles als einfache Formen. `Control`
 liest Pfeile oder WASD, die Leertaste und das Gamepad; bei zwei Spielern steuert
-`Control(0)` mit WASD, `Control(1)` mit den Pfeilen. Eine Marke mit dem eigenen Wert
+`Control(0)` mit WASD, `Control(1)` mit den Pfeilen. Hält man beide Richtungen, gilt
+die neue: So lenkt man im Sprung schnell um. Eine Marke mit dem eigenen Wert
 `text = "..."` ist ein Schild. Eigene Bilder und Farben kommen Stück für Stück dazu:
 
 ```basic
@@ -155,7 +156,7 @@ Alles hat eine Vorgabe; eine Figur ganz ohne Zeilen läuft und springt sofort.
 |---|---|---|
 | `size b h` | 12 22 | Trefferrechteck |
 | `speed`, `run` | 150, 0 | laufen und rennen (0 = kann sie nicht) |
-| `accel`, `brake`, `air` | 1200, 1600, 0.7 | beschleunigen, bremsen, Anteil davon in der Luft |
+| `accel`, `brake`, `air` | 1200, 1600, 0.7 | beschleunigen, bremsen, Anteil davon in der Luft: Je mehr, desto schneller lenkt sie im Sprung um |
 | `jump_height`, `jump_time` | 56, 340 | so hoch springt sie, nach so vielen ms ist sie oben |
 | `cut` | 3 | lässt man die Taste los, zieht die Schwerkraft im Steigen so viel stärker |
 | `fall`, `max_fall` | 1.4, 420 | so viel schneller fällt sie als sie steigt, höchstens |

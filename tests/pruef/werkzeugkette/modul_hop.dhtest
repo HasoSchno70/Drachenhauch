@@ -1002,6 +1002,73 @@ HOP_BOOST_LEFT: die Figur hat keinen Wert tempo
 1
 HOP_NEW: hop:2: speed muss 0 bis 5000 sein, nicht 9999
 
+=== im sprung umlenken
+' Rechts bleibt gedrueckt, Links kommt dazu: die neue Richtung gilt, und nach
+' dem Loslassen wieder die alte.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_LEVEL_START(h, "a")
+SCREEN(160, 96, "hop")
+DIM v AS HopView = NEW HopView(h, 160, 96)
+DIM n AS INTEGER
+AUTOMATION_PLAY("ev.txt")
+WHILE NOT QUITREQUESTED()
+    v.Control()
+    HOP_STEP(h, 1 / 60)
+    n = n + 1
+    IF n MOD 12 = 0 THEN PRINT SGN(HOP_VX(h)); " "; HOP_FACING(h); " "; HOP_ON_GROUND(h)
+    v.Draw()
+    FLIP()
+WEND
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei wald.hop
+hero
+  jump_height 80
+  jump_time 600
+level a
+  map
+    ................................
+    ................................
+    ................................
+    ................................
+    ................................
+    ................................
+    ........@.......................
+    ################################
+--- datei ev.txt
+# rechts (262), springen (32), dazu links (263), links wieder los;
+# dann links allein und rechts dazu
+c 8
+e 0 7 0 0 0 0
+e 1 2 262 0 0 0
+e 8 2 32 0 0 0
+e 13 2 263 0 0 0
+e 37 1 263 0 0 0
+e 49 1 262 0 0 0
+e 49 2 263 0 0 0
+e 61 2 262 0 0 0
+
+--- umgebung
+DHRT_FRAMES=72
+--- erwartet
+1 1 FALSE
+-1 -1 FALSE
+-1 -1 FALSE
+1 1 FALSE
+-1 -1 FALSE
+1 1 FALSE
+
 === die zeichenhilfe zeigt ein level
 ' rust/module/hop/view.dh aus pakete/hop, wie es ein Paket dort ablegt.
 IMPORT "hop"

@@ -27,6 +27,7 @@ CLASS HopView
     DIM tileset AS INTEGER
     DIM firstTile AS INTEGER
     DIM boxes AS BOOLEAN
+    DIM lastX AS ARRAY OF INTEGER
 
     ' `width` and `height`: how many pixels of the world fit on the screen.
     ' A level has to be running.
@@ -35,6 +36,7 @@ CLASS HopView
         wide = width
         high = height
         tileset = -1
+        lastX = [0, 0, 0, 0]
         colors = {
             "sky": RGB(24, 28, 54), "solid": RGB(52, 68, 78), "top": RGB(96, 176, 118),
             "ice": RGB(160, 208, 236), "belt": RGB(120, 116, 140), "bridge": RGB(176, 128, 82),
@@ -72,7 +74,13 @@ CLASS HopView
                 jump = jump OR JOYSTICK_DOWN(0, 0)
             END IF
         END IF
-        x = x + IIF(right, 1, 0) - IIF(left, 1, 0)
+        ' Both directions at once, as when turning in mid-air: the new one counts.
+        IF left AND right THEN
+            x = -lastX[player]
+        ELSE
+            lastX[player] = IIF(right, 1, 0) - IIF(left, 1, 0)
+            x = x + lastX[player]
+        END IF
         y = y + IIF(down, 1, 0) - IIF(up, 1, 0)
         HOP_SET_INPUT(world, x, y, jump, player: player)
     END SUB
