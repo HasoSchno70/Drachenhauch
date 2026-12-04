@@ -29,9 +29,9 @@ fn kamera_ruht_schaut_voraus_und_huepft_nicht_mit() {
     // In der Ruhezone bleibt sie stehen, beim Springen auch.
     let (mut weg, mut hoch) = (0, 0);
     for i in 0..600 {
-        let x = (808 + if i / 60 % 2 == 0 { 5 } else { -5 } - s.f.mitte()).signum() as f64;
+        let x = (808 + if i / 60 % 2 == 0 { 5 } else { -5 } - s.f[0].mitte()).signum() as f64;
         lauf(&mut s, 1, ein(x, 0.0, i % 100 < 40));
-        (weg, hoch) = (weg.max((s.f.mitte() - 808).abs()), hoch.max(400 - s.f.fuss()));
+        (weg, hoch) = (weg.max((s.f[0].mitte() - 808).abs()), hoch.max(400 - s.f[0].fuss()));
         assert!((kamera(&s).1 - anfang.1).abs() < 1.0, "{} {}", kamera(&s).1, anfang.1);
     }
     assert!((6..16).contains(&weg) && hoch > 40, "{weg} {hoch}");
@@ -44,7 +44,7 @@ fn kamera_ruht_schaut_voraus_und_huepft_nicht_mit() {
             assert!((kamera(&s).0 - vor).abs() < 4.0);
             vor = kamera(&s).0;
         }
-        let mitte = kamera(&s).0 + 160.0 - s.bild().0;
+        let mitte = kamera(&s).0 + 160.0 - s.bild(0).0;
         assert!((mitte - richtung * 24.0).abs() < 1.0, "{mitte}");
     }
 }
@@ -56,14 +56,14 @@ fn kamera_bleibt_im_level_und_folgt_dem_fall() {
     lauf(&mut s, 1200, ein(-1.0, 0.0, false));
     assert_eq!(kamera(&s).0, 0.0);
     // Ein langer Fall: die Figur bleibt immer im Bild.
-    assert!(s.versetzen(800, 40));
+    assert!(s.versetzen(0, 800, 40));
     assert_eq!(kamera(&s), (800.0 - 40.0 - 160.0, 0.0), "versetzt heisst ohne Schwenk");
     for _ in 0..300 {
         lauf(&mut s, 1, ein(0.0, 0.0, false));
-        let y = s.bild().1 - kamera(&s).1;
+        let y = s.bild(0).1 - kamera(&s).1;
         assert!((0.0..=180.0 * 0.75).contains(&y), "{y}");
     }
-    assert_eq!(s.f.fuss(), 400);
+    assert_eq!(s.f[0].fuss(), 400);
     // Ein Bild, das groesser ist als das Level, steht in der Mitte.
     s.kamera_setzen((2000.0, 180.0, 0.0, 0.0));
     assert_eq!(kamera(&s).0, -200.0);
@@ -73,13 +73,13 @@ fn kamera_bleibt_im_level_und_folgt_dem_fall() {
 fn raeume_halten_die_kamera() {
     let mut s = spiel("  room 0 0 60 30\n  room 60 10 40 20\n", &weit());
     s.kamera_setzen((320.0, 180.0, 40.0, 16.0));
-    while s.f.mitte() < 958 { lauf(&mut s, 1, ein(1.0, 0.0, false)); }
+    while s.f[0].mitte() < 958 { lauf(&mut s, 1, ein(1.0, 0.0, false)); }
     assert_eq!(kamera(&s).0, 960.0 - 320.0, "der erste Raum endet bei 960");
     let mut vor = kamera(&s).0;
     let mut schwenk = 0;
     for _ in 0..240 {
         lauf(&mut s, 1, ein(0.0, 0.0, false));
-        s.f.vx = if s.f.mitte() < 970 { 100.0 } else { 0.0 };
+        s.f[0].vx = if s.f[0].mitte() < 970 { 100.0 } else { 0.0 };
         let x = kamera(&s).0;
         assert!(x >= vor - 1e-9 && x - vor < 20.0, "ein Schwenk und kein Schnitt: {vor} {x}");
         schwenk += (x > vor + 0.5) as i32;
@@ -113,14 +113,14 @@ fn geist_laeuft_wie_die_figur() {
     let mut daneben = 0;
     rennen(&mut s, Box::new(move |s| {
         let ((x, y), was, _) = s.geist(0);
-        let (a, b) = s.bild();
+        let (a, b) = s.bild(0);
         // Nach dem Versetzen darf er einen Ort lang (vier Schritte) nachhaengen.
         daneben += ((a - x).abs() > 3.0 || (b - y).abs() > 4.0) as i32;
         assert!(daneben <= 5, "{x} {y} statt {a} {b} nach {}", s.zeit);
         assert!(was.is_some());
     }));
     let ((x, _), was, blick) = s.geist(0);
-    assert!((s.bild().0 - x).abs() < 1.0 && blick == s.f.blick && was == Some(s.f.zustand), "{was:?} {:?}", s.f.zustand);
+    assert!((s.bild(0).0 - x).abs() < 1.0 && blick == s.f[0].blick && was == Some(s.f[0].zustand), "{was:?} {:?}", s.f[0].zustand);
     lauf(&mut s, 8, ein(0.0, 0.0, false));
     assert_eq!(s.geist(0).1, None, "der Lauf ist vorbei");
 }
@@ -129,7 +129,7 @@ fn geist_laeuft_wie_die_figur() {
 fn nach_dem_versetzen_gleitet_der_geist_nicht() {
     let mut s = spiel("", &weit());
     lauf(&mut s, 41, ein(0.0, 0.0, false));
-    s.versetzen(1400, 400);
+    s.versetzen(0, 1400, 400);
     lauf(&mut s, 40, ein(0.0, 0.0, false));
     let (spur, _) = Spur::aus(&s.spur.as_ref().unwrap().text("a")).map(|(s, l)| (s, l.to_string())).unwrap();
     for i in 0..160 { assert!([808.0, 1400.0].contains(&spur.bei(i as f64 / 2.0).0 .0), "{i}"); }

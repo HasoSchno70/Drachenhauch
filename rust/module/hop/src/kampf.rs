@@ -41,7 +41,7 @@ fn gegner_dreht_an_wand_und_kante() {
     let mut s = spiel("enemy g\n  size 14 12\n  walk\n  edge", "#.............#\n#.............#\n#.......g.....#\n#....../#\\....#\n#@..../###\\...#\n###############");
     let (mut links, mut rechts) = (9999, 0);
     for _ in 0..4000 {
-        s.f.sicher = 1.0;
+        s.f[0].sicher = 1.0;
         still(&mut s, 1);
         let d = &s.w.dinge[0];
         assert!(d.leib.as_ref().unwrap().boden || s.w.zeit < 10, "in der Luft bei {}", d.x);
@@ -58,20 +58,20 @@ fn tritt_toetet_beruehrung_verletzt() {
     let mut m = vec![];
     while m.is_empty() { m = still(&mut s, 1); }
     assert_eq!(m, ["stomp"]);
-    assert!(s.f.vy < 0.0 && s.f.leben == 3 && s.w.dinge[0].leib.as_ref().unwrap().leben == 1);
+    assert!(s.f[0].vy < 0.0 && s.f[0].leben == 3 && s.w.dinge[0].leib.as_ref().unwrap().leben == 1);
     let m = still(&mut s, 200);
     assert_eq!(m[..2], ["stomp", "kill"]);
-    assert_eq!((s.w.dinge[0].da, s.f.leben), (false, 3));
+    assert_eq!((s.w.dinge[0].da, s.f[0].leben), (false, 3));
     assert!(s.w.dinge.len() == 2 && m.contains(&"item"), "er liess etwas fallen: {m:?}");
     // Wer die Taste haelt, springt hoeher ab.
     let mut hoch = vec![];
     for taste in [false, true] {
         let mut s = spiel(kopf, karte);
         // gedrueckt, ohne dass vorher ein Sprung daraus wird
-        s.f.ein.sprung = taste;
+        s.f[0].ein.sprung = taste;
         let mut oben = 999;
         while still_oder(&mut s, taste) != ["stomp"] {}
-        for _ in 0..60 { still_oder(&mut s, taste); oben = oben.min(s.f.fuss()); }
+        for _ in 0..60 { still_oder(&mut s, taste); oben = oben.min(s.f[0].fuss()); }
         hoch.push(80 - oben);
     }
     assert!(hoch[1] > 50 && hoch[0] < 30, "{hoch:?}");
@@ -92,8 +92,8 @@ item o", ".g......g.
     still(&mut s, 10);
     let mut m = vec![];
     while m.is_empty() { m = lauf(&mut s, 1, ein(1.0, 0.0, false)); }
-    assert_eq!((m, s.f.leben), (vec!["hurt"], 1));
-    assert!(s.f.vx < 0.0);
+    assert_eq!((m, s.f[0].leben), (vec!["hurt"], 1));
+    assert!(s.f[0].vx < 0.0);
     // stachelig: auch der Tritt tut weh
     let mut s = spiel("enemy g\n  stomp 0", "......\n.@....\n......\n......\n.g....\n######");
     assert_eq!(still(&mut s, 60), ["hurt", "dead"]);
@@ -123,7 +123,7 @@ fn huepfen_jagen_fliegen() {
     let x = s.w.dinge[0].x;
     still(&mut s, 60);
     assert_eq!(s.w.dinge[0].x, x);
-    s.versetzen(100, 32);
+    s.versetzen(0, 100, 32);
     still(&mut s, 30);
     assert!(s.w.dinge[0].x < x - 8 && s.w.dinge[0].leib.as_ref().unwrap().blick == -1);
     // Fliegen: hin und her auf dem Pixel genau, dazu eine Welle, auch durch Waende.
@@ -140,9 +140,9 @@ fn huepfen_jagen_fliegen() {
     let mut s = spiel("hero\n  health 99\nenemy g\n  fly\n  chase 80\n  damage 0\n  speed 70", "..........\n..g.......\n..........\n..........\n.....@....\n##########");
     still(&mut s, 120);
     let d = &s.w.dinge[0];
-    assert!((d.x - s.f.x).abs() < 6 && (d.y - s.f.y).abs() < 8, "{} {} bei {} {}", d.x, d.y, s.f.x, s.f.y);
-    s.versetzen(150, 80);
-    s.f.leben = 0;
+    assert!((d.x - s.f[0].x).abs() < 6 && (d.y - s.f[0].y).abs() < 8, "{} {} bei {} {}", d.x, d.y, s.f[0].x, s.f[0].y);
+    s.versetzen(0, 150, 80);
+    s.f[0].leben = 0;
     still(&mut s, 200);
     assert!((s.w.dinge[0].x - 32).abs() <= 2 && (s.w.dinge[0].y - 16).abs() <= 2);
 }
@@ -157,13 +157,13 @@ fn schuesse() {
     assert_eq!(s.w.dinge.iter().filter(|d| d.sorte == Sorte::Schuss).count(), 1, "nach einer halben Sekunde");
     let m = still(&mut s, 70);
     assert_eq!(m, ["hurt", "burst"]);
-    assert!(s.f.vx <= 0.0 && s.f.leben == 8);
+    assert!(s.f[0].vx <= 0.0 && s.f[0].leben == 8);
     // eigener Schuss: trifft den Gegner, dann die Kiste dahinter
-    s.f.blick = 1;
+    s.f[0].blick = 1;
     let n = s.k.bauten.iter().position(|b| b.name == "f").unwrap();
     let mut alles = vec![];
     for _ in 0..2 {
-        let i = s.hinzu(n, 60, 28).unwrap().unwrap();
+        let i = s.hinzu(0, n, 60, 28).unwrap().unwrap();
         assert!(s.w.dinge[i].v.0 > 0.0);
         alles.extend(still(&mut s, 100).into_iter().filter(|e| !["hurt", "land"].contains(e)));
     }
@@ -177,8 +177,8 @@ shot s
   speed 3000", "....................
 .............@......
 ####################");
-        s.f.blick = 1;
-        s.hinzu(0, 20 + ab, 28).unwrap();
+        s.f[0].blick = 1;
+        s.hinzu(0, 0, 20 + ab, 28).unwrap();
         assert!(still(&mut s, 12).contains(&"hurt"), "ab {ab}");
     }
     // Gezielt trifft er auch nach oben.
@@ -198,21 +198,21 @@ fn feder_wind_und_bloecke() {
         let mut m = vec![];
         while m.is_empty() { m = lauf(&mut s, 1, ein(1.0, 0.0, false)); }
         assert_eq!(m, ["spring"]);
-        let (fuss, mut oben) = (s.f.fuss(), 999);
-        for _ in 0..90 { still(&mut s, 1); oben = oben.min(s.f.fuss()); }
+        let (fuss, mut oben) = (s.f[0].fuss(), 999);
+        for _ in 0..90 { still(&mut s, 1); oben = oben.min(s.f[0].fuss()); }
         assert!((fuss - oben - hoehe).abs() <= 1, "{} statt {hoehe}", fuss - oben);
     }
     // Wind traegt zur Seite und hebt; danach faellt sie wieder.
     let mut s = spiel("mark w\n  size 64 32\n  wind 60 0", "............\n.@.w........\n############");
-    s.versetzen(60, 32);
+    s.versetzen(0, 60, 32);
     still(&mut s, 2);
-    let x = s.f.x;
+    let x = s.f[0].x;
     still(&mut s, 60);
-    assert!((s.f.x - x - 30).abs() <= 1);
+    assert!((s.f[0].x - x - 30).abs() <= 1);
     let mut s = spiel("mark w\n  size 16 80\n  wind 0 -90", "......\n......\n......\n......\n......\n......\n......\n@.w...\n######");
-    s.versetzen(40, 128);
+    s.versetzen(0, 40, 128);
     still(&mut s, 200);
-    assert!(s.f.fuss() < 64, "{}", s.f.fuss());
+    assert!(s.f[0].fuss() < 64, "{}", s.f[0].fuss());
     // von unten, beim Betreten, und wieder da
     let kopf = "block k\n  head\n  drops o\nitem o\nblock b\n  step 250\n  back 1000\n  bridge";
     let mut s = spiel(kopf, "......\n......\n......\n.k....\n......\n.@..b.\n######");
@@ -220,9 +220,9 @@ fn feder_wind_und_bloecke() {
     assert_eq!(lauf(&mut s, 40, ein(0.0, 0.0, true))[..2], ["jump", "break"]);
     let mut s = spiel(kopf, "......\n....@.\n......\n....b.\n......\n......\n######");
     let m = still(&mut s, 35);
-    assert_eq!((m, s.f.fuss(), s.w.dinge[0].an), (vec!["land"], 48, true));
+    assert_eq!((m, s.f[0].fuss(), s.w.dinge[0].an), (vec!["land"], 48, true));
     assert_eq!(still(&mut s, 80), ["break", "land"]);
-    assert!(!s.w.dinge[0].da && s.f.fuss() == 96);
+    assert!(!s.w.dinge[0].da && s.f[0].fuss() == 96);
     still(&mut s, 100);
     assert!(s.w.dinge[0].da && !s.w.dinge[0].an);
 }
@@ -235,35 +235,35 @@ fn schalter_tueren_schluessel() {
     let mut s = spiel(&format!("mark m\n  opens t\n{tuer}"), karte);
     still(&mut s, 5);
     assert_eq!(lauf(&mut s, 180, ein(1.0, 0.0, false)), ["enter", "switch", "door"]);
-    assert!(s.f.x > 150);
+    assert!(s.f[0].x > 150);
     // ohne Schalter bleibt sie davor stehen
     let mut s = spiel(&format!("mark m\n{tuer}"), karte);
     lauf(&mut s, 180, ein(1.0, 0.0, false));
-    assert_eq!(s.f.x + s.f.w, s.w.dinge[1].x);
+    assert_eq!(s.f[0].x + s.f[0].w, s.w.dinge[1].x);
     // toggles: auf, zu, auf -- aber nie auf jemanden zu
     let mut s = spiel(&format!("mark m\n  toggles t\n{tuer}"), karte);
     let mut zu = vec![];
     for _ in 0..3 {
-        s.versetzen(72, 32);
+        s.versetzen(0, 72, 32);
         still(&mut s, 2);
         zu.push(s.w.dinge[1].offen);
-        s.versetzen(20, 32);
+        s.versetzen(0, 20, 32);
         still(&mut s, 2);
     }
     assert_eq!(zu, [true, false, true]);
-    s.versetzen(s.w.dinge[1].x + 4, 32);
+    s.versetzen(0, s.w.dinge[1].x + 4, 32);
     s.w.dinge[1].soll = false;
     still(&mut s, 30);
     assert!(s.w.dinge[1].offen, "sie steht darin");
-    s.versetzen(20, 32);
+    s.versetzen(0, 20, 32);
     still(&mut s, 2);
     assert!(!s.w.dinge[1].offen);
     // holds: solange jemand daraufsteht, auch ein Gegner
     let mut s = spiel(&format!("mark m\n  holds t\n{tuer}\nenemy g\n  damage 0"), "............\n.@..m...t.g.\n############");
     still(&mut s, 5);
-    s.versetzen(72, 32);
+    s.versetzen(0, 72, 32);
     assert_eq!(still(&mut s, 2), ["switch", "enter", "door"]);
-    s.versetzen(20, 32);
+    s.versetzen(0, 20, 32);
     assert_eq!(still(&mut s, 2), ["switch", "door"]);
     let l = s.w.dinge[2].leib.as_mut().unwrap();
     l.versetzen(72, 32);
@@ -281,13 +281,13 @@ fn schalter_tueren_schluessel() {
 fn hieb_nach_vorn() {
     let mut s = spiel("enemy g\n  health 2\n  safe 100\nblock b\n  hit", ".........\n.@.g...b.\n#########");
     still(&mut s, 5);
-    assert_eq!(s.angriff(6, 0, 1), 0, "zu kurz");
-    assert_eq!((s.angriff(24, 0, 1), s.angriff(24, 0, 1)), (1, 0), "einmal je Schonzeit");
-    s.f.blick = -1;
+    assert_eq!(s.angriff(0, 6, 0, 1), 0, "zu kurz");
+    assert_eq!((s.angriff(0, 24, 0, 1), s.angriff(0, 24, 0, 1)), (1, 0), "einmal je Schonzeit");
+    s.f[0].blick = -1;
     still(&mut s, 60);
-    assert_eq!(s.angriff(200, 0, 1), 0, "nach hinten nicht");
-    s.f.blick = 1;
-    assert_eq!(s.angriff(200, 0, 1), 2);
+    assert_eq!(s.angriff(0, 200, 0, 1), 0, "nach hinten nicht");
+    s.f[0].blick = 1;
+    assert_eq!(s.angriff(0, 200, 0, 1), 2);
     let m = still(&mut s, 1);
     assert_eq!(m.iter().filter(|e| ["hit", "kill", "break"].contains(e)).count(), 3, "{m:?}");
 }
@@ -315,7 +315,7 @@ fn stand_und_wieder_laden() {
     let karte = ".............\n.@.o.m.....t.\n#############\n.g..r..s.....\n#############";
     let mut s = spiel(kopf, karte);
     lauf(&mut s, 70, ein(1.0, 0.0, false));
-    s.f.k.air_jumps = 2.0;
+    s.f[0].k.air_jumps = 2.0;
     let nr = |s: &Spiel, n: &str| s.w.dinge.iter().position(|d| s.k.bauten[d.bau].name == n).unwrap();
     for n in ["g", "r"] { let i = nr(&s, n); s.toeten(i); }
     let (t, f) = (nr(&s, "t"), nr(&s, "s"));
@@ -325,7 +325,7 @@ fn stand_und_wieder_laden() {
     let stand = s.sichern();
     let mut n = Spiel::neu(s.k.clone());
     n.laden(&stand).unwrap();
-    assert_eq!((n.f.mitte(), n.f.fuss(), n.f.k.air_jumps, n.zaehler["licht"]), (88, 32, 2.0, 1));
+    assert_eq!((n.f[0].mitte(), n.f[0].fuss(), n.f[0].k.air_jumps, n.zaehler["licht"]), (88, 32, 2.0, 1));
     let da = |s: &Spiel| s.w.dinge.iter().map(|d| (s.k.bauten[d.bau].name.clone(), d.da, d.soll, d.an)).collect::<Vec<_>>();
     let (mut a, b) = (da(&s), da(&n));
     a[nr(&s, "r")].1 = true; // kommt von selbst wieder
@@ -345,12 +345,12 @@ fn volle_welt_bleibt_heil_und_gleich() {
         let mut s = spiel(kopf, "....................\n.@....g....j....f...\n====================\n..p.......p.........\n.....b.b.b....t..m..\n.g..j....g....t.....\n########....########\n....w........w......\n.j......g......p....\n####################");
         let mut z = Z(keim);
         for schritt in 0..20_000 {
-            if z.n(10) == 0 { s.f.eingeben(Eingabe { x: z.n(3) as f64 - 1.0, y: z.n(3) as f64 - 1.0, sprung: z.n(2) == 0, ..Default::default() }); }
-            if z.n(300) == 0 { s.angriff(30, 0, 1); }
+            if z.n(10) == 0 { s.f[0].eingeben(Eingabe { x: z.n(3) as f64 - 1.0, y: z.n(3) as f64 - 1.0, sprung: z.n(2) == 0, ..Default::default() }); }
+            if z.n(300) == 0 { s.angriff(0, 30, 0, 1); }
             s.schritt(1.0 / 120.0);
-            if s.f.tot() { s.wieder().unwrap(); }
+            if s.f[0].tot() { s.wieder().unwrap(); }
             let frei = |x, y, w, h| !s.w.fest(x, y, w, h);
-            assert!(frei(s.f.x, s.f.y, s.f.w, s.f.h), "Figur, Schritt {schritt}");
+            assert!(frei(s.f[0].x, s.f[0].y, s.f[0].w, s.f[0].h), "Figur, Schritt {schritt}");
             for &i in &s.w.wesen {
                 let d = &s.w.dinge[i];
                 assert!(!d.da || s.k.bauten[d.bau].fliegt || frei(d.x, d.y, d.w, d.h), "{} Schritt {schritt}", s.k.bauten[d.bau].name);

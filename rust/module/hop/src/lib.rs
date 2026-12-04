@@ -34,6 +34,8 @@ mod tiled;
 mod welt;
 #[cfg(test)]
 mod wettlauf;
+#[cfg(test)]
+mod zuzweit;
 
 use figur::Eingabe;
 use spiel::Spiel;
@@ -94,6 +96,20 @@ fn wert_lesen(r: &Ruf, i: usize, name: &str) -> Result<W, Fehler> {
         Some(typ::STRING) => Ok(W::Text(r.text(i)?.to_string())),
         _ => Err(r.fehler(&format!("{} muss BOOLEAN, INTEGER, FLOAT oder STRING sein (Arg {})", name, i + 1))),
     }
+}
+
+/// Der Spieler am Argument `i`, ohne Angabe der erste.
+fn wer(r: &Ruf, s: &Spiel, i: usize) -> Result<usize, Fehler> {
+    let p = r.ganz_oder(i, 0)?;
+    if p >= 0 && (p as usize) < s.f.len() { return Ok(p as usize); }
+    Err(r.fehler(&format!("den Spieler {} gibt es nicht (es spielen {} mit)", p, s.f.len())))
+}
+
+/// Wie `lauf`, dazu der Spieler.
+fn figur<'a>(r: &Ruf<'a>, i: usize) -> Result<(&'a mut Spiel, usize), Fehler> {
+    let s = lauf(r)?;
+    let p = wer(r, s, i)?;
+    Ok((s, p))
 }
 
 /// Das Ding am Argument 1.
@@ -240,7 +256,8 @@ fn eingabe(r: &Ruf, i: usize) -> Result<Eingabe, Fehler> {
 
 fn set_input(r: &mut Ruf) -> Result<(), Fehler> {
     let e = eingabe(r, 1)?;
-    lauf(r)?.f.eingeben(e);
+    let (s, p) = figur(r, 6)?;
+    s.f[p].eingeben(e);
     Ok(())
 }
 
@@ -251,25 +268,25 @@ fn step(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
-fn x(r: &mut Ruf) -> Result<(), Fehler> { r.gib_zahl(lauf(r)?.bild().0); Ok(()) }
-fn y(r: &mut Ruf) -> Result<(), Fehler> { r.gib_zahl(lauf(r)?.bild().1); Ok(()) }
-fn vx(r: &mut Ruf) -> Result<(), Fehler> { r.gib_zahl(lauf(r)?.f.vx); Ok(()) }
-fn vy(r: &mut Ruf) -> Result<(), Fehler> { r.gib_zahl(lauf(r)?.f.vy); Ok(()) }
-fn state(r: &mut Ruf) -> Result<(), Fehler> { r.gib_text(lauf(r)?.f.zustand.name()); Ok(()) }
-fn facing(r: &mut Ruf) -> Result<(), Fehler> { r.gib_ganz(lauf(r)?.f.blick as i64); Ok(()) }
-fn on_ground(r: &mut Ruf) -> Result<(), Fehler> { r.gib_bool(lauf(r)?.f.boden); Ok(()) }
+fn x(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_zahl(s.bild(p).0); Ok(()) }
+fn y(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_zahl(s.bild(p).1); Ok(()) }
+fn vx(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_zahl(s.f[p].vx); Ok(()) }
+fn vy(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_zahl(s.f[p].vy); Ok(()) }
+fn state(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_text(s.f[p].zustand.name()); Ok(()) }
+fn facing(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_ganz(s.f[p].blick as i64); Ok(()) }
+fn on_ground(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_bool(s.f[p].boden); Ok(()) }
 
 fn push(r: &mut Ruf) -> Result<(), Fehler> {
     let (a, b) = (zahl(r, 1, "vx")?, zahl(r, 2, "vy")?);
-    let s = lauf(r)?;
-    if !s.f.tot() { s.f.stossen(a, b); }
+    let (s, p) = figur(r, 3)?;
+    if !s.f[p].tot() { s.f[p].stossen(a, b); }
     Ok(())
 }
 
 fn set_pos(r: &mut Ruf) -> Result<(), Fehler> {
     let (a, b) = (zahl(r, 1, "x")?, zahl(r, 2, "y")?);
-    let s = lauf(r)?;
-    if !s.versetzen(a.round() as i32, b.round() as i32) {
+    let (s, p) = figur(r, 3)?;
+    if !s.versetzen(p, a.round() as i32, b.round() as i32) {
         return Err(r.fehler(&format!("bei {}, {} ist kein Platz fuer die Figur", a, b)));
     }
     Ok(())
@@ -277,22 +294,25 @@ fn set_pos(r: &mut Ruf) -> Result<(), Fehler> {
 
 fn set(r: &mut Ruf) -> Result<(), Fehler> {
     let s = spiel(r)?;
+    let p = wer(r, s, 3)?;
+    let k = &mut s.f[p].k;
     let (name, x) = (r.text(1)?.to_lowercase(), r.zahl(2)?);
-    match s.f.k.setzen(&name, x) {
+    match k.setzen(&name, x) {
         None => return Err(r.fehler(&format!("die Figur hat keinen Wert {} -- es gibt {}", name, figur::Werte::NAMEN.join(", ")))),
         Some(Err((a, b))) => return Err(r.fehler(&format!("{} muss {} bis {} sein, nicht {}", name, a, b, x))),
         Some(Ok(())) => {}
     }
-    s.f.leben = s.f.leben.min(s.f.k.health as i64);
+    s.f[p].leben = s.f[p].leben.min(s.f[p].k.health as i64);
     Ok(())
 }
 
 fn get(r: &mut Ruf) -> Result<(), Fehler> {
     let s = spiel(r)?;
+    let l = &s.f[wer(r, s, 2)?];
     let name = r.text(1)?.to_lowercase();
-    match (name.as_str(), s.f.k.lesen(&name)) {
-        ("width", _) => r.gib_zahl(s.f.w as f64),
-        ("height", _) => r.gib_zahl(s.f.h as f64),
+    match (name.as_str(), l.k.lesen(&name)) {
+        ("width", _) => r.gib_zahl(l.w as f64),
+        ("height", _) => r.gib_zahl(l.h as f64),
         (_, Some(x)) => r.gib_zahl(x),
         _ => return Err(r.fehler(&format!("die Figur hat keinen Wert {} -- es gibt {}", name, figur::Werte::NAMEN.join(", ")))),
     }
@@ -309,12 +329,27 @@ fn menge(r: &Ruf, i: usize) -> Result<i64, Fehler> {
 
 fn hurt(r: &mut Ruf) -> Result<(), Fehler> {
     let n = menge(r, 1)?;
-    r.gib_bool(lauf(r)?.verletzen(n));
+    let (s, p) = figur(r, 2)?;
+    r.gib_bool(s.verletzen(p, n));
     Ok(())
 }
 
-fn health(r: &mut Ruf) -> Result<(), Fehler> { r.gib_ganz(lauf(r)?.f.leben); Ok(()) }
-fn respawn(r: &mut Ruf) -> Result<(), Fehler> { let s = lauf(r)?; f(r, s.wieder()) }
+fn health(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_ganz(s.f[p].leben); Ok(()) }
+
+fn respawn(r: &mut Ruf) -> Result<(), Fehler> {
+    if r.ganz_oder(1, -1)? == -1 { return f(r, lauf(r)?.wieder()); }
+    let (s, p) = figur(r, 1)?;
+    f(r, s.nachkommen(p))
+}
+
+fn set_players(r: &mut Ruf) -> Result<(), Fehler> {
+    let n = r.ganz(1)?;
+    let max = spiel::MAX_SPIELER;
+    if n < 1 || n > max as i64 { return Err(r.fehler(&format!("{} muss {} bis {} sein, nicht {}", "count", 1, max, n))); }
+    f(r, spiel(r)?.spieler(n as usize))
+}
+
+fn players(r: &mut Ruf) -> Result<(), Fehler> { r.gib_ganz(spiel(r)?.f.len() as i64); Ok(()) }
 
 fn count(r: &mut Ruf) -> Result<(), Fehler> {
     let s = spiel(r)?;
@@ -339,12 +374,13 @@ fn set_count(r: &mut Ruf) -> Result<(), Fehler> {
 
 fn next(r: &mut Ruf) -> Result<(), Fehler> {
     let s = spiel(r)?;
-    s.jetzt = s.warten.pop_front().unwrap_or(spiel::Ereignis { ding: -1, ..Default::default() });
+    s.jetzt = s.warten.pop_front().unwrap_or(spiel::Ereignis::KEINS);
     r.gib_text(s.jetzt.art);
     Ok(())
 }
 
 fn event_thing(r: &mut Ruf) -> Result<(), Fehler> { r.gib_ganz(spiel(r)?.jetzt.ding); Ok(()) }
+fn event_player(r: &mut Ruf) -> Result<(), Fehler> { r.gib_ganz(spiel(r)?.jetzt.wer); Ok(()) }
 fn event_x(r: &mut Ruf) -> Result<(), Fehler> { r.gib_zahl(spiel(r)?.jetzt.x); Ok(()) }
 fn event_y(r: &mut Ruf) -> Result<(), Fehler> { r.gib_zahl(spiel(r)?.jetzt.y); Ok(()) }
 
@@ -446,9 +482,9 @@ fn thing_set(r: &mut Ruf) -> Result<(), Fehler> {
 
 fn thing_add(r: &mut Ruf) -> Result<(), Fehler> {
     let (a, b) = (zahl(r, 2, "x")?, zahl(r, 3, "y")?);
-    let s = lauf(r)?;
+    let (s, p) = figur(r, 4)?;
     let Some(i) = bau(r, s, r.text(1)?)? else { return Err(r.fehler("name: es fehlt ein Name")) };
-    let n = f(r, s.hinzu(i, a.round() as i32, b.round() as i32))?;
+    let n = f(r, s.hinzu(p, i, a.round() as i32, b.round() as i32))?;
     r.gib_ganz(n.map_or(-1, |n| n as i64));
     Ok(())
 }
@@ -512,7 +548,8 @@ fn attack(r: &mut Ruf) -> Result<(), Fehler> {
     for (name, x) in [("reach", weite), ("height", hoch)] {
         if !(0..=10_000).contains(&x) { return Err(r.fehler(&format!("{} muss {} bis {} sein, nicht {}", name, 0, 10_000, x))); }
     }
-    r.gib_ganz(lauf(r)?.angriff(weite as i32, hoch as i32, n));
+    let (s, p) = figur(r, 4)?;
+    r.gib_ganz(s.angriff(p, weite as i32, hoch as i32, n));
     Ok(())
 }
 
@@ -585,26 +622,29 @@ modul!("hop",
         befehl!("HOP_TILE$", "HOP_TILE$(hop: HOP, column: INTEGER, row: INTEGER) AS STRING", tile),
         befehl!("HOP_SET_TILE", "HOP_SET_TILE(hop: HOP, column: INTEGER, row: INTEGER, kind: STRING, image: INTEGER = -1) AS BOOLEAN", set_tile),
         befehl!("HOP_TILES", "HOP_TILES(hop: HOP, column: INTEGER, row: INTEGER, columns: INTEGER, rows: INTEGER) AS ARRAY OF INTEGER", tiles),
-        befehl!("HOP_SET_INPUT", "HOP_SET_INPUT(hop: HOP, x: FLOAT, y: FLOAT, jump: BOOLEAN, run: BOOLEAN = FALSE, dash: BOOLEAN = FALSE)", set_input),
+        befehl!("HOP_SET_INPUT", "HOP_SET_INPUT(hop: HOP, x: FLOAT, y: FLOAT, jump: BOOLEAN, run: BOOLEAN = FALSE, dash: BOOLEAN = FALSE, player: INTEGER = 0)", set_input),
         befehl!("HOP_STEP", "HOP_STEP(hop: HOP, dt: FLOAT)", step),
-        befehl!("HOP_X", "HOP_X(hop: HOP) AS FLOAT", x),
-        befehl!("HOP_Y", "HOP_Y(hop: HOP) AS FLOAT", y),
-        befehl!("HOP_VX", "HOP_VX(hop: HOP) AS FLOAT", vx),
-        befehl!("HOP_VY", "HOP_VY(hop: HOP) AS FLOAT", vy),
-        befehl!("HOP_STATE$", "HOP_STATE$(hop: HOP) AS STRING", state),
-        befehl!("HOP_FACING", "HOP_FACING(hop: HOP) AS INTEGER", facing),
-        befehl!("HOP_ON_GROUND", "HOP_ON_GROUND(hop: HOP) AS BOOLEAN", on_ground),
-        befehl!("HOP_PUSH", "HOP_PUSH(hop: HOP, vx: FLOAT, vy: FLOAT)", push),
-        befehl!("HOP_SET_POS", "HOP_SET_POS(hop: HOP, x: FLOAT, y: FLOAT)", set_pos),
-        befehl!("HOP_SET", "HOP_SET(hop: HOP, name: STRING, value: FLOAT)", set),
-        befehl!("HOP_GET", "HOP_GET(hop: HOP, name: STRING) AS FLOAT", get),
-        befehl!("HOP_HURT", "HOP_HURT(hop: HOP, amount: INTEGER = 1) AS BOOLEAN", hurt),
-        befehl!("HOP_HEALTH", "HOP_HEALTH(hop: HOP) AS INTEGER", health),
-        befehl!("HOP_RESPAWN", "HOP_RESPAWN(hop: HOP)", respawn),
+        befehl!("HOP_X", "HOP_X(hop: HOP, player: INTEGER = 0) AS FLOAT", x),
+        befehl!("HOP_Y", "HOP_Y(hop: HOP, player: INTEGER = 0) AS FLOAT", y),
+        befehl!("HOP_VX", "HOP_VX(hop: HOP, player: INTEGER = 0) AS FLOAT", vx),
+        befehl!("HOP_VY", "HOP_VY(hop: HOP, player: INTEGER = 0) AS FLOAT", vy),
+        befehl!("HOP_STATE$", "HOP_STATE$(hop: HOP, player: INTEGER = 0) AS STRING", state),
+        befehl!("HOP_FACING", "HOP_FACING(hop: HOP, player: INTEGER = 0) AS INTEGER", facing),
+        befehl!("HOP_ON_GROUND", "HOP_ON_GROUND(hop: HOP, player: INTEGER = 0) AS BOOLEAN", on_ground),
+        befehl!("HOP_PUSH", "HOP_PUSH(hop: HOP, vx: FLOAT, vy: FLOAT, player: INTEGER = 0)", push),
+        befehl!("HOP_SET_POS", "HOP_SET_POS(hop: HOP, x: FLOAT, y: FLOAT, player: INTEGER = 0)", set_pos),
+        befehl!("HOP_SET", "HOP_SET(hop: HOP, name: STRING, value: FLOAT, player: INTEGER = 0)", set),
+        befehl!("HOP_GET", "HOP_GET(hop: HOP, name: STRING, player: INTEGER = 0) AS FLOAT", get),
+        befehl!("HOP_HURT", "HOP_HURT(hop: HOP, amount: INTEGER = 1, player: INTEGER = 0) AS BOOLEAN", hurt),
+        befehl!("HOP_HEALTH", "HOP_HEALTH(hop: HOP, player: INTEGER = 0) AS INTEGER", health),
+        befehl!("HOP_RESPAWN", "HOP_RESPAWN(hop: HOP, player: INTEGER = -1)", respawn),
+        befehl!("HOP_SET_PLAYERS", "HOP_SET_PLAYERS(hop: HOP, count: INTEGER)", set_players),
+        befehl!("HOP_PLAYERS", "HOP_PLAYERS(hop: HOP) AS INTEGER", players),
         befehl!("HOP_COUNT", "HOP_COUNT(hop: HOP, name: STRING) AS INTEGER", count),
         befehl!("HOP_SET_COUNT", "HOP_SET_COUNT(hop: HOP, name: STRING, value: INTEGER)", set_count),
         befehl!("HOP_NEXT$", "HOP_NEXT$(hop: HOP) AS STRING", next),
         befehl!("HOP_EVENT_THING", "HOP_EVENT_THING(hop: HOP) AS INTEGER", event_thing),
+        befehl!("HOP_EVENT_PLAYER", "HOP_EVENT_PLAYER(hop: HOP) AS INTEGER", event_player),
         befehl!("HOP_EVENT_X", "HOP_EVENT_X(hop: HOP) AS FLOAT", event_x),
         befehl!("HOP_EVENT_Y", "HOP_EVENT_Y(hop: HOP) AS FLOAT", event_y),
         befehl!("HOP_THINGS", "HOP_THINGS(hop: HOP, name: STRING = \"\") AS ARRAY OF INTEGER", things),
@@ -615,13 +655,13 @@ modul!("hop",
         befehl!("HOP_THING_GET", "HOP_THING_GET(hop: HOP, thing: INTEGER, name: STRING [, fallback])", thing_get),
         befehl!("HOP_THING_SET", "HOP_THING_SET(hop: HOP, thing: INTEGER, name: STRING, value)", thing_set),
         befehl!("HOP_THING_FACING", "HOP_THING_FACING(hop: HOP, thing: INTEGER) AS INTEGER", thing_facing),
-        befehl!("HOP_THING_ADD", "HOP_THING_ADD(hop: HOP, name: STRING, x: FLOAT, y: FLOAT) AS INTEGER", thing_add),
+        befehl!("HOP_THING_ADD", "HOP_THING_ADD(hop: HOP, name: STRING, x: FLOAT, y: FLOAT, player: INTEGER = 0) AS INTEGER", thing_add),
         befehl!("HOP_THING_REMOVE", "HOP_THING_REMOVE(hop: HOP, thing: INTEGER)", thing_remove),
         befehl!("HOP_THING_AT", "HOP_THING_AT(hop: HOP, x: FLOAT, y: FLOAT, name: STRING = \"\") AS INTEGER", thing_at),
         befehl!("HOP_THING_PUSH", "HOP_THING_PUSH(hop: HOP, thing: INTEGER, vx: FLOAT, vy: FLOAT)", thing_push),
         befehl!("HOP_THING_HURT", "HOP_THING_HURT(hop: HOP, thing: INTEGER, amount: INTEGER = 1) AS BOOLEAN", thing_hurt),
         befehl!("HOP_THING_SET_INPUT", "HOP_THING_SET_INPUT(hop: HOP, thing: INTEGER, x: FLOAT, y: FLOAT, jump: BOOLEAN = FALSE, run: BOOLEAN = FALSE, dash: BOOLEAN = FALSE)", thing_set_input),
-        befehl!("HOP_ATTACK", "HOP_ATTACK(hop: HOP, reach: INTEGER, height: INTEGER = 0, amount: INTEGER = 1) AS INTEGER", attack),
+        befehl!("HOP_ATTACK", "HOP_ATTACK(hop: HOP, reach: INTEGER, height: INTEGER = 0, amount: INTEGER = 1, player: INTEGER = 0) AS INTEGER", attack),
         befehl!("HOP_SAVE$", "HOP_SAVE$(hop: HOP) AS STRING", save),
         befehl!("HOP_RESTORE", "HOP_RESTORE(hop: HOP, state: STRING)", restore),
         befehl!("HOP_CAMERA_SET", "HOP_CAMERA_SET(hop: HOP, width: FLOAT, height: FLOAT, ahead: FLOAT = 40, zone: FLOAT = 16)", camera_set),
@@ -674,12 +714,16 @@ doku!(
         ("HOP_GET", "ein Wert der Figur, dazu width und height, wie gross sie gerade ist", "a value of the hero, also width and height, how big it is right now"),
         ("HOP_HURT", "verletzt die Figur; FALSE, solange sie nach einem Treffer sicher ist", "hurts the hero; FALSE while it is safe after a hit"),
         ("HOP_HEALTH", "Leben der Figur, 0 = tot", "the hero's health, 0 = dead"),
-        ("HOP_RESPAWN", "stellt die Figur mit vollem Leben an den Start oder den letzten Speicherpunkt, lebende Gegner auf ihren Platz", "puts the hero with full health at the start or the last checkpoint, living enemies to their places"),
+        ("HOP_RESPAWN", "stellt alle mit vollem Leben an den Start oder den letzten Speicherpunkt, lebende Gegner auf ihren Platz; mit player kommt nur dieser wieder, neben einem, der noch lebt",
+                        "puts everyone with full health at the start or the last checkpoint, living enemies to their places; with player only that one returns, next to one who is still alive"),
+        ("HOP_SET_PLAYERS", "so viele spielen mit, 1 bis 4; auch mitten im Level", "so many play along, 1 to 4; also in the middle of a level"),
+        ("HOP_PLAYERS", "wie viele mitspielen", "how many play along"),
         ("HOP_COUNT", "wie viel gesammelt ist (gives)", "how much has been collected (gives)"),
         ("HOP_SET_COUNT", "setzt einen Zaehler", "sets a count"),
         ("HOP_NEXT$", "das naechste Ereignis, \"\" = keins mehr: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, kill, burst, hurt, crush, dead, goal",
                       "the next event, \"\" = none left: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, kill, burst, hurt, crush, dead, goal"),
         ("HOP_EVENT_THING", "das Ding des Ereignisses, -1 ohne", "the thing of the event, -1 without one"),
+        ("HOP_EVENT_PLAYER", "der Spieler, dem es geschah, ab 0; -1 = keinem", "the player it happened to, from 0; -1 = none"),
         ("HOP_EVENT_X", "wo es geschah", "where it happened"),
         ("HOP_EVENT_Y", "wo es geschah", "where it happened"),
         ("HOP_THINGS", "die Nummern der Dinge, die da sind, mit name nur diese", "the numbers of the things that are there, with name only those"),
@@ -732,6 +776,7 @@ doku!(
         ("die Kachelart '{}' gibt es nicht", "there is no kind of tile '{}'"),
         ("ein Ausschnitt von {} x {} Kacheln geht nicht", "a section of {} x {} tiles is not possible"),
         ("dt sind die Sekunden seit dem letzten Bild, nicht {}", "dt is the seconds since the last frame, not {}"),
+        ("den Spieler {} gibt es nicht (es spielen {} mit)", "there is no player {} ({} play along)"),
         ("bei {}, {} ist kein Platz fuer die Figur", "at {}, {} there is no room for the hero"),
         ("die Figur hat keinen Wert {} -- es gibt {}", "the hero has no value {} -- there are {}"),
         ("{} muss {} bis {} sein, nicht {}", "{} must be {} to {}, not {}"),

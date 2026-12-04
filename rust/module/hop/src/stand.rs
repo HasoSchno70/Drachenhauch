@@ -49,12 +49,13 @@ impl Spiel {
             .filter(|(_, (a, b))| a != b)
             .map(|(i, (k, _))| json!([i as i32 % self.w.breite, i as i32 / self.w.breite, k.art.name(), k.bild]))
             .collect();
-        let werte: Map<String, J> = Werte::NAMEN.iter()
-            .filter(|n| self.f.k.lesen(n) != self.k.werte.lesen(n))
-            .map(|n| (n.to_string(), json!(self.f.k.lesen(n))))
-            .collect();
+        let mut werte = self.f.iter().map(|f| J::Object(Werte::NAMEN.iter()
+            .filter(|n| f.k.lesen(n) != self.k.werte.lesen(n))
+            .map(|n| (n.to_string(), json!(f.k.lesen(n))))
+            .collect())).collect::<Vec<_>>();
+        let erster = werte.remove(0);
         json!({"hop": 1, "level": self.karte.name, "start": [self.start.0, self.start.1], "counts": self.zaehler, "time": self.dauer,
-               "set": werte, "things": dinge, "tiles": kacheln}).to_string()
+               "set": erster, "others": werte, "things": dinge, "tiles": kacheln}).to_string()
     }
 
     pub fn laden(&mut self, text: &str) -> Result<(), String> {
@@ -70,12 +71,16 @@ impl Spiel {
             Err(_) if self.laeuft && self.karte.name == name => self.karte.clone(),
             Err(_) => return Err(format!("der Stand gehoert zum Level {} -- erst das anfangen", name)),
         };
-        let mut werte = self.k.werte.clone();
-        for (n, x) in v["set"].as_object().into_iter().flatten() {
-            if let Some(x) = x.as_f64() { werte.setzen(n, x); }
+        let alte: Vec<Werte> = self.f.iter().map(|f| f.k.clone()).collect();
+        for (p, f) in self.f.iter_mut().enumerate() {
+            // Wer damals nicht mitspielte, kann, was der erste konnte.
+            let set = if p == 0 { &v["set"] } else { v["others"].get(p - 1).unwrap_or(&v["set"]) };
+            f.k = self.k.werte.clone();
+            for (n, x) in set.as_object().into_iter().flatten() {
+                if let Some(x) = x.as_f64() { f.k.setzen(n, x); }
+            }
         }
-        let alte = std::mem::replace(&mut self.f.k, werte);
-        self.starten(karte).inspect_err(|_| self.f.k = alte)?;
+        self.starten(karte).inspect_err(|_| for (f, k) in self.f.iter_mut().zip(alte) { f.k = k })?;
         self.zaehler = v["counts"].as_object().into_iter().flatten().filter_map(|(n, x)| Some((n.clone(), x.as_i64()?))).collect();
         for k in liste("tiles") {
             let (Some((x, y)), Some(art)) = (punkt(&k), k[2].as_str().and_then(Art::aus)) else { continue };
@@ -86,7 +91,7 @@ impl Spiel {
         for m in liste("things") {
             let (Some(kind), Some((x, y))) = (m["kind"].as_str(), punkt(&m["at"])) else { continue };
             let Some(bau) = self.k.bauten.iter().position(|b| gleich(&b.name, kind)) else { continue };
-            let i = if m["new"] == json!(true) { self.hinzu(bau, x, y)? } else {
+            let i = if m["new"] == json!(true) { self.hinzu(0, bau, x, y)? } else {
                 self.w.dinge.iter().position(|d| d.bau == bau && !d.frisch && (d.x0 + d.w / 2, d.y0 + d.h) == (x, y))
             };
             let Some(i) = i else { continue };
