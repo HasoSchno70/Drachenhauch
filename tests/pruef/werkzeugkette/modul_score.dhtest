@@ -1836,7 +1836,7 @@ CATCH f
     PRINT f
 END TRY
 TRY
-    PRINT SCORE_PASTE(b, 0, "c4/4 | staff=2 d")
+    PRINT SCORE_PASTE(b, 0, "c4/4 | key=D d")
 CATCH f
     PRINT f
 END TRY
@@ -1939,3 +1939,50 @@ CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
 SCORE_CHORD_EVENTS: style "x" -- erwartet hold, beat oder strum
 Fis,H,2. Wie schoen,ist es 2. Wie schoen/ist es
 TRUE
+
+=== beide haende kopieren, gespieltes nach dauer, abc mit makros
+' Stufe 15: SCORE_COPY$ ueber mehrere Systeme, SCORE_MATCH_OFFSETS, ABC mit m: und U:.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+' Beide Haende kopieren und einen Takt weiter einfuegen
+DIM a AS SCORE = SCORE_NEW("key=G d5/4 e f# g | R | staff=2 clef=bass g2/2 d3/2 | R |")
+DIM t AS STRING = SCORE_COPY$(a, 2, 2, 1, 2)
+PRINT REPLACE$(t, CHR$(10), " / ")
+PRINT SCORE_PASTE(a, 4, t); " "; REPLACE$(SCORE_COPY$(a, 4, 4, 1, 2), CHR$(10), " / ")
+TRY
+    PRINT SCORE_PASTE(a, 0, t, 2)
+CATCH f
+    PRINT f
+END TRY
+TRY
+    t = SCORE_COPY$(a, 0, 1, 2, 2)
+CATCH f
+    PRINT f
+END TRY
+
+' Gespielt: puenktlich, aber zu kurz; zu spaet; falsch
+DIM b AS SCORE = SCORE_NEW("c4/2 d/4 e |")
+DIM o AS ARRAY OF FLOAT = SCORE_MATCH_OFFSETS(b, [0, 1, 60, 80, 0,  2.25, 1, 62, 80, 0,  3, 1, 61, 80, 0])
+PRINT JOIN$(o, " ")
+
+' ABC: Makros, eigene Zeichen und ein Kopf fuer alle Lieder
+DIM abc AS STRING = JOIN$(["%abc-2.1", "L:1/4", "M:2/4", "m: ~n2 = n{o}n", "U: T = !accent!", "", "X:1", "K:C", "~c2|TG2|"], CHR$(10))
+PRINT REPLACE$(TRIM$(SCORE_TEXT$(SCORE_NEW(abc))), CHR$(10), " / ")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+f#5/4 g5/4 / staff=2 / d3/2
+2.0 f#5/4 g5/4 r/2 / staff=2 / d3/2 r/2
+SCORE_PASTE: staff=2 im Notentext -- ab System 2 gibt es hier nur 1
+SCORE_COPY$: staves 2 -- erwartet 1 bis 1
+0.0 -1.0 0.25 0.0 0.0 0.0
+time=2/4 key=C clef=treble tempo=120 / c5/4 {grace d5/8 } c5/4 | g4/2-> |

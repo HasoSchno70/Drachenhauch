@@ -63,10 +63,11 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_MEASURE_COPY(score, measure, target, count = 1)` | copy measures before the measure `target`: their notes and what stands at them, without repeat signs and jumps / Takte kopieren, ohne Wiederholungszeichen und Sprünge |
 | `SCORE_BEATS(score)` | length as played (repeats written out) in quarter beats / gespielte Länge in Vierteln |
 | `SCORE_IS_WRITTEN(score)`, `SCORE_SET_WRITTEN(score, written)` | whether the score stands as its players read it (`written=on`), and write it so: each transposing instrument in its own key, or all at sounding pitch; it sounds the same / ob die Partitur steht, wie ihre Spieler sie lesen, und sie so (oder klingend) schreiben |
-| `SCORE_COPY$(score, beat, beats, staff = 1) AS STRING`, `SCORE_PASTE(score, beat, text, staff = 1) AS FLOAT` | what stands in a staff from a written beat on, as note text, and note text in place of what stands there (returns its length); all voices; a note that reaches in or out is cut / ein Ausschnitt eines Systems als Notentext, und Notentext an die Stelle dessen, was dort steht |
+| `SCORE_COPY$(score, beat, beats, staff = 1, staves = 1) AS STRING`, `SCORE_PASTE(score, beat, text, staff = 1) AS FLOAT` | what stands in a staff from a written beat on, as note text, and note text in place of what stands there (returns its length); all voices; a note that reaches in or out is cut; with `staves = 2` both hands of a piano, the second after `staff=2` in the text, and pasting puts it one staff below the first / ein Ausschnitt eines Systems als Notentext, und Notentext an die Stelle dessen, was dort steht; mit `staves = 2` beide Hände |
 | `SCORE_UNDO_PUSH(score)`, `SCORE_UNDO(score) AS BOOLEAN`, `SCORE_REDO(score) AS BOOLEAN` | remember the state before a change of the user (the last 200), go back to it, and forward again; `FALSE`: nothing left / den Stand vor einer Änderung merken, zurück und wieder vor |
 | `SCORE_CLICKS(score) AS ARRAY OF FLOAT` | the clicks of a metronome as played, two numbers each: beat, 1 at the start of a measure (6/8 counts two) / die Schläge des Metronoms: wann, und ob ein Takt beginnt |
 | `SCORE_MATCH(score, notes, tolerance = 0.25) AS ARRAY OF INTEGER` | for each played note (5 numbers, see below) the index of the note of the piece it hits, -1: none, see [practising](#practising--üben) / welche Note jeder gespielte Ton trifft |
+| `SCORE_MATCH_OFFSETS(score, notes, tolerance = 0.25) AS ARRAY OF FLOAT` | for each played note two numbers in quarter beats: how much later it began and how much longer it sounded than the note it hits (negative: earlier, shorter) / um wie viele Viertel jeder gespielte Ton zu spät begann und zu lang klang |
 | `SCORE_CHORD_PITCHES(chord) AS ARRAY OF INTEGER` | the MIDI pitches of a chord symbol like `Am7` or `G/B`, the bass first (empty: `N.C.`) / die Töne eines Akkordsymbols |
 | `SCORE_CHORD_NAME$(score, pitches)` | the name of the chord of these MIDI pitches, spelled after the key, empty: none it knows / wie der Akkord aus diesen Tönen heißt |
 | `SCORE_FIND_CHORDS(score, staff = 1) AS INTEGER` | finds chord symbols for the notes of all instruments but the drums and puts them above a staff, in place of the old ones; returns how many. A suggestion: a melody can often be harmonized in several ways / sucht Akkordsymbole zu den Noten und setzt sie über ein System, an die Stelle der alten: ein Vorschlag |
@@ -278,13 +279,14 @@ one staff with `( )`); notes, chords, rests, ties, slurs, tuplets, grace notes, 
 (`>`), chord symbols and texts (`"^..."`), decorations (`.`, `~`, `!trill!`,
 `!p!` …), repeats and endings, parts (`P:`), changes in the middle (`[K:D]`),
 lyrics (`w:`) and further verses below the tune (`W:`), voices within one measure (`&`), free time (`M:none`) and quarter
-tones (`^/c`), General MIDI sounds and drums (`%%MIDI program`, `%%MIDI drummap`). Not read: macros. An error names the line of the
+tones (`^/c`), General MIDI sounds and drums (`%%MIDI program`, `%%MIDI drummap`), macros (`m:`, also
+for any note), signs of its own (`U:`) and the header of a file for all its tunes. An error names the line of the
 file or the measure. `SCORE_SAVE(s, "x.abc")` and `SCORE_ABC$` write ABC; what it has no
 sign for is left out: chord diagrams, figured bass, other noteheads, glissando and guitar
 signs, octave lines, notes in another staff.
 Ein Text mit `X:` und danach `K:` ist ABC, die Schrift der meisten
 Volkslied-Sammlungen; `SCORE_NEW`, `SCORE_LOAD` und `SCORE_PARTS` nehmen ihn,
-wie er ist. Nicht gelesen werden Makros. Geschrieben
+wie er ist, samt Makros (`m:`), eigenen Zeichen (`U:`) und dem Kopf der Datei. Geschrieben
 wird ABC mit `SCORE_SAVE(s, "x.abc")` und `SCORE_ABC$`; was ABC nicht kennt, fehlt.
 
 ```
@@ -375,11 +377,13 @@ PRINT SCORE_FIND_CHORDS(s); " "; SCORE_CHORD_NAME$(s, [66, 69, 72, 74])   ' ... 
 `SCORE_CLICKS` gives the metronome, `SCORE_MATCH` tells which note of the piece
 each played one hits: same pitch, at most `tolerance` quarter beats early or
 late, each note hit once (the nearest one counts). What `SCORE_MATCH` does not
-name was left out, and -1 is a wrong note. Times are played beats;
+name was left out, and -1 is a wrong note. `SCORE_MATCH_OFFSETS` tells how early or
+late and how long each one was. Times are played beats;
 `SCORE_BEAT_AT` turns the seconds of a keyboard into them.
 `SCORE_CLICKS` liefert das Metronom, `SCORE_MATCH` sagt, welche Note des Stücks
 jeder gespielte Ton trifft: gleiche Höhe, höchstens `tolerance` Viertel zu früh
 oder zu spät. -1 ist ein falscher Ton, und eine Note, die nicht vorkommt, fehlte.
+`SCORE_MATCH_OFFSETS` sagt, wie viel zu früh oder zu spät und wie lang jeder war.
 
 ```basic
 IMPORT "score"
@@ -387,6 +391,8 @@ DIM s AS SCORE = SCORE_NEW("c4/4 d e f |")
 ' played / gespielt: start, duration, pitch, velocity, track
 DIM gespielt AS ARRAY OF FLOAT = [0.1, 1, 60, 80, 0,  1.0, 1, 63, 80, 0,  2.05, 1, 64, 80, 0]
 PRINT JOIN$(SCORE_MATCH(s, gespielt), " ")      ' 0 -1 2
+' the first began a tenth late / der erste begann ein Zehntel zu spaet
+PRINT FORMAT$(SCORE_MATCH_OFFSETS(s, gespielt)[0], "%.1f")
 ```
 
 The sheet tool shows its piece typeset this way / so zeigt das Notenblatt

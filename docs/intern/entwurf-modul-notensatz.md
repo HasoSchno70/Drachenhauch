@@ -619,3 +619,11 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
    - Akkordsymbole stießen aneinander (F#m ist breiter als drei Zeichen einer
      Schätzung) und an die Ziffern der Klammern darüber. Auf beides kam erst
      ein Bild des Beispiels mit gefundenen Akkorden.
+15. **gebaut**: mehrere Systeme auf einmal kopieren und einfügen, Gespieltes
+   nach Zeit und Dauer vergleichen, ABC mit Makros (`m:`), eigenen Zeichen
+   (`U:`) und dem Kopf einer Datei. Funde:
+   - Ein System, das früher endet als das Stück, muss beim Kopieren als Pause
+     mitkommen. Sonst bliebe beim Einfügen dort stehen, was die andere Hand
+     vorher spielte.
+   - Makros und eigene Zeichen sind beide Textersatz vor dem Lesen, aber in
+     zwei Durchgängen: Was ein Makro schreibt, darf eigene Zeichen enthalten.

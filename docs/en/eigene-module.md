@@ -476,7 +476,8 @@ the key to the chord symbol (`SCORE_BEAT_SET_MARKS`), inserts and deletes notes
 `SCORE_MEASURE_DELETE`, `SCORE_MEASURE_COPY`), copies passages (`SCORE_COPY$`,
 `SCORE_PASTE`), transposes everything (`SCORE_TRANSPOSE`) and takes steps back
 (`SCORE_UNDO`). A program for practising gets the clicks of the metronome
-(`SCORE_CLICKS`) and which note a played one hits (`SCORE_MATCH`). For a click
+(`SCORE_CLICKS`) and which note a played one hits (`SCORE_MATCH`), how punctual and how long it was
+(`SCORE_MATCH_OFFSETS`). For a click
 `SCORE_POINT` tells which beat and which pitch lie there. The module finds
 chord symbols by itself (`SCORE_FIND_CHORDS`) and plays them along
 (`SCORE_CHORD_EVENTS`). If you like, the names of the notes stand below them,
