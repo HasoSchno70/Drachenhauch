@@ -15,7 +15,7 @@ use crate::glyphen::{self as gl, Glyphe, GROESSE, OBERLAENGE, S};
 use crate::taktart::{balken_gruppe, Taktart, Taktbild};
 use crate::trommel::{self, Form};
 use crate::griffbild;
-use crate::modell::{durchgaenge, ohne_striche, zerlegen, Element, GabelSpanne, Schluessel, Sprung, Stueck, Ton, Tuole, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
+use crate::modell::{durchgaenge, ohne_striche, zerlegen, Element, GabelSpanne, Schluessel, Sprung, Stueck, Ton, Tuole, Zeigen, AKZENT, FERMATE, GANZE, MARCATO, MAX_STIMMEN, PPQ,
     ABSTRICH, AM_ENDE, AN_ALLEN, BALKEN_NEU, BALKEN_ZU, HALS_HOCH, HALS_RUNTER, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, ARPEGGIO, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, STACCATO, TENUTO, TREMOLO,
     TRILLERT, TRILLERZUG, WIE_DAVOR, ZAESUR};
 
@@ -189,6 +189,7 @@ pub(crate) struct TVorschlag {
     pub wert: i64,
     pub punkte: u8,
     pub schraeg: bool,
+    pub nach: bool,
 }
 
 impl TVorschlag {
@@ -201,9 +202,19 @@ impl TVorschlag {
     }
     /// Platz für das breiteste Vorzeichen davor.
     fn vz_breite(&self) -> f64 {
-        self.koepfe.iter().filter_map(|k| k.vorzeichen).map(|v| vz_glyphe(v).0.b() * VK + 0.1).fold(0.0, f64::max)
+        self.koepfe.iter().filter(|k| k.vorzeichen.is_some()).map(|k| k.vz_breite() * VK + 0.1).fold(0.0, f64::max)
     }
 }
+
+impl TKopf {
+    /// Breite des Vorzeichens mit seinen Klammern (0: keins).
+    fn vz_breite(&self) -> f64 {
+        self.vorzeichen.map_or(0.0, |v| vz_glyphe(v).0.b() + if self.ton.zeigen == Zeigen::Klammer { 2.0 * VZ_KLAMMER } else { 0.0 })
+    }
+}
+
+/// So breit ist eine Klammer um ein Vorzeichen.
+const VZ_KLAMMER: f64 = 0.5;
 
 /// Vorschlagsnoten sind so viel kleiner als Noten.
 const VK: f64 = 0.6;
@@ -338,8 +349,11 @@ impl Teil {
     fn arpeggio_breite(&self) -> f64 { if self.artikel & ARPEGGIO != 0 { 0.9 } else { 0.0 } }
     /// Platz für die Vorschlagsnoten vor allem anderen.
     fn vorschlag_breite(&self) -> f64 {
-        if self.vorschlaege.is_empty() { return 0.0; }
-        0.15 + self.vorschlaege.iter().map(|g| g.vz_breite() + g.kopf().b() * VK + 0.45).sum::<f64>() + 0.2
+        self.kleine_breite(false)
+    }
+    fn kleine_breite(&self, nach: bool) -> f64 {
+        if !self.vorschlaege.iter().any(|g| g.nach == nach) { return 0.0; }
+        0.35 + self.vorschlaege.iter().filter(|g| g.nach == nach).map(|g| g.vz_breite() + g.kopf().b() * VK + 0.45).sum::<f64>()
     }
     /// Die Pause: Zeichen, Lage, Bezugspunkt. Mehrstimmig rückt die obere
     /// Stimme hinauf, die untere hinunter.
@@ -409,21 +423,22 @@ fn teile_einer_stimme(st: &Stueck, v: usize, ende: i64) -> Vec<Teil> {
                 t.element = element;
                 t.system = sys;
                 t.saiten = e.saiten.clone();
+                // (Vorschläge stehen am ersten Teil, Nachschläge am letzten)
+                let unten = st.schluessel_an(sys, t.start).unten() + 7 * st.oktave_an(sys, t.start);
+                t.vorschlaege = e.vorschlaege.iter().filter(|g| if g.nach { letztes } else { erstes }).map(|g| {
+                    let (wert, punkte, _) = zerlegen(g.wert)[0];
+                    let koepfe = g.koepfe.iter().map(|kp| TKopf {
+                        ton: kp.ton, bogen: false, fortsetzung: false, vorzeichen: None,
+                        p: kp.ton.diatonisch() - unten, versetzt: false, vz_spalte: 0, griff: None,
+                    }).collect();
+                    TVorschlag { koepfe, wert, punkte, schraeg: g.schraeg, nach: g.nach }
+                }).collect();
                 if erstes {
                     t.staerke = e.staerke;
                     t.silben = e.silben.clone();
                     t.artikel |= e.artikel & !AM_ENDE;
                     t.finger = e.finger.clone();
                     t.legato_auf = e.legato_auf;
-                    let unten = st.schluessel_an(sys, t.start).unten() + 7 * st.oktave_an(sys, t.start);
-                    t.vorschlaege = e.vorschlaege.iter().map(|g| {
-                        let (wert, punkte, _) = zerlegen(g.wert)[0];
-                        let koepfe = g.koepfe.iter().map(|kp| TKopf {
-                            ton: kp.ton, bogen: false, fortsetzung: false, vorzeichen: None,
-                            p: kp.ton.diatonisch() - unten, versetzt: false, vz_spalte: 0, griff: None,
-                        }).collect();
-                        TVorschlag { koepfe, wert, punkte, schraeg: g.schraeg }
-                    }).collect();
                 }
                 t.artikel |= e.artikel & AN_ALLEN;
                 if letztes {
@@ -518,6 +533,23 @@ pub(crate) fn teile(st: &Stueck) -> Vec<Teil> {
     aus
 }
 
+/// Das Vorzeichen eines Kopfes, rechtsbündig bis `rechts`.
+fn vorzeichen_zeichnen(a: &mut Ausgabe, k: &TKopf, rechts: f64, y: f64, gr: f64) {
+    let Some(v) = k.vorzeichen else { return };
+    let (g, b) = vz_glyphe(v);
+    let rand = if k.ton.zeigen == Zeigen::Klammer { VZ_KLAMMER * gr } else { 0.0 };
+    let x = rechts - rand - g.b() * gr;
+    a.glyphe_k(g, x, y, b, gr);
+    if rand > 0.0 {
+        for (x, s) in [(x - 0.12 * gr, -1.0), (rechts - rand + 0.12 * gr, 1.0)] {
+            let p = |dx: f64, dy: f64| (x + s * dx * gr, y + dy * gr);
+            let aussen = bezier([p(0.0, -1.1), p(0.5, -0.5), p(0.5, 0.5), p(0.0, 1.1)], 12);
+            let innen = bezier([p(0.0, -1.1), p(0.25, -0.45), p(0.25, 0.45), p(0.0, 1.1)], 12);
+            a.streifen(&aussen, &innen);
+        }
+    }
+}
+
 /// (2) Sichtbare Vorzeichen: die Tonart gilt, ein Zeichen gilt bis zum
 /// Taktende in seiner Oktave (für alle Stimmen eines Systems); eine
 /// übergebundene Fortsetzung zeigt keins. Im Akkord stehen sie in Spalten,
@@ -536,29 +568,24 @@ pub(crate) fn vorzeichen(st: &Stueck, teile: &mut [Teil]) {
             // Es zählt, wo die Note steht (unter 8va eine Oktave tiefer).
             let oktave = 7 * st.oktave_an(sys, t.start);
             // Vorschläge zuerst: sie erklingen vor der Note und zählen im Takt mit.
-            for g in t.vorschlaege.iter_mut() {
-                for k in g.koepfe.iter_mut().filter(|k| k.ton.trommel == 0) {
-                    let d = k.ton.diatonisch() - oktave;
-                    let gilt = *stand.get(&d).unwrap_or(&crate::modell::tonart_alter(tonart, k.ton.stufe));
-                    if k.ton.alter != gilt || k.ton.aufloesung { k.vorzeichen = Some(k.ton.alter); }
-                    stand.insert(d, k.ton.alter);
-                }
-            }
-            for k in t.koepfe.iter_mut().filter(|k| k.ton.trommel == 0) {
+            let mut setzen = |k: &mut TKopf| {
+                if k.ton.trommel != 0 || k.fortsetzung { return; }
                 let d = k.ton.diatonisch() - oktave;
                 let gilt = *stand.get(&d).unwrap_or(&crate::modell::tonart_alter(tonart, k.ton.stufe));
-                if k.fortsetzung { continue; }
-                if k.ton.alter != gilt || k.ton.aufloesung { k.vorzeichen = Some(k.ton.alter); }
+                if k.ton.alter != gilt || k.ton.zeigen != Zeigen::Regel { k.vorzeichen = Some(k.ton.alter); }
                 stand.insert(d, k.ton.alter);
-            }
+            };
+            t.vorschlaege.iter_mut().filter(|g| !g.nach).flat_map(|g| g.koepfe.iter_mut()).for_each(&mut setzen);
+            t.koepfe.iter_mut().for_each(&mut setzen);
+            t.vorschlaege.iter_mut().filter(|g| g.nach).flat_map(|g| g.koepfe.iter_mut()).for_each(&mut setzen);
             let mut spalten: Vec<Vec<i32>> = Vec::new();
             let mut breiten: Vec<f64> = Vec::new();
             for k in t.koepfe.iter_mut().rev() {
-                let Some(v) = k.vorzeichen else { continue };
+                if k.vorzeichen.is_none() { continue; }
                 let c = spalten.iter().position(|sp| sp.iter().all(|&q| (q - k.p).abs() >= 6)).unwrap_or(spalten.len());
                 if c == spalten.len() { spalten.push(vec![]); breiten.push(0.0); }
                 spalten[c].push(k.p);
-                breiten[c] = breiten[c].max(vz_glyphe(v).0.b());
+                breiten[c] = breiten[c].max(k.vz_breite());
                 k.vz_spalte = c;
             }
             t.vz_breiten = breiten;
@@ -1095,7 +1122,7 @@ fn platz_machen(t: &mut Takt, j: usize, bis: Option<usize>, w: f64) {
 fn mindestbreite(t: &Teil) -> f64 {
     if t.pause() { return t.pausen_glyphe().0.b() + 0.5 * t.punkte as f64 + 0.3; }
     let rechts = if t.hals_oben && t.koepfe.iter().any(|k| k.versetzt) { 2.0 * t.kopf().b() - HALS } else { t.kopf().b() };
-    t.verschub + rechts + 0.5 * t.punkte as f64 + if t.artikel & GLISSANDO != 0 { 1.8 } else if t.tuole.is_some_and(|t| t.tremolo > 0) { 2.6 } else { 0.3 }
+    t.verschub + rechts + 0.5 * t.punkte as f64 + if t.artikel & GLISSANDO != 0 { 1.8 } else if t.tuole.is_some_and(|t| t.tremolo > 0) { 2.6 } else { 0.3 } + t.kleine_breite(true)
 }
 
 /// Zwei Stimmen eines Systems in einer Spalte, die sich zu nahe kommen
@@ -1665,7 +1692,14 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                 .filter(|&k| teile[k].zeile == z && teile[k].system == s && teile[k].sichtbar()).collect();
             for &k in &im_system {
                 teil_zeichnen(&mut a, &teile[k]);
-                vorschlaege_zeichnen(&mut a, &teile[k]);
+                let t = &teile[k];
+                vorschlaege_zeichnen(&mut a, t, false, t.x - t.vor() + 0.15);
+                if t.vorschlaege.iter().any(|g| g.nach) {
+                    // dicht vor dem, was danach kommt
+                    let danach = im_system.iter().map(|&k| &teile[k]).filter(|n| n.start == t.start + t.dauer).map(|n| n.vor()).fold(0.0, f64::max);
+                    let bis = lage.ende(t.start, t.start + t.dauer, z).unwrap_or(t.x) - danach;
+                    vorschlaege_zeichnen(&mut a, t, true, (bis - t.kleine_breite(true) + 0.6).max(t.rechts() + 0.5 * t.punkte as f64 + 0.3));
+                }
                 artikulation_zeichnen(&mut a, &teile[k]);
                 if let Some(e) = teile[k].element {
                     let t = &teile[k];
@@ -2837,11 +2871,10 @@ fn teil_zeichnen(a: &mut Ausgabe, t: &Teil) {
         } else {
             a.glyphe_k(g, t.kopf_x(k), y, g.mitte(), gr);
         }
-        if let Some(v) = k.vorzeichen {
-            let (g, b) = vz_glyphe(v);
+        if k.vorzeichen.is_some() {
             // Die Spalten von rechts nach links, die erste am Akkord.
             let rechts: f64 = links - 0.2 - t.vz_breiten[..k.vz_spalte].iter().map(|w| w + 0.12).sum::<f64>();
-            a.glyphe_k(g, rechts - g.b() * gr, y, b, gr);
+            vorzeichen_zeichnen(a, k, rechts, y, gr);
         }
     }
     // Punkte: auf einer Linie in den Zwischenraum darüber (mehrstimmig die
@@ -2873,27 +2906,27 @@ fn teil_zeichnen(a: &mut Ausgabe, t: &Teil) {
     }
 }
 
-/// Die Vorschlagsnoten eines Teils, klein und links vor ihm: Hälse nach
+/// Die Vorschlagsnoten (oder Nachschläge) eines Teils, klein ab x: Hälse nach
 /// oben, mehrere Achtel und kürzere unter einem Balken, eine einzelne mit
 /// Fähnchen; ein durchgestrichener Vorschlag bekommt den Strich am ersten Hals.
-fn vorschlaege_zeichnen(a: &mut Ausgabe, t: &Teil) {
-    let n = t.vorschlaege.len();
+fn vorschlaege_zeichnen(a: &mut Ausgabe, t: &Teil, nach: bool, mut x: f64) {
+    let vorschlaege: Vec<&TVorschlag> = t.vorschlaege.iter().filter(|g| g.nach == nach).collect();
+    let n = vorschlaege.len();
     if n == 0 { return; }
     let hals = HALS * 0.8;
-    let mut x = t.x - t.vor() + 0.15;
     let mut xs = Vec::new();
-    for g in &t.vorschlaege {
+    for g in &vorschlaege {
         x += g.vz_breite();
         xs.push(x);
         x += g.kopf().b() * VK + 0.45;
     }
     let p_oben = |g: &TVorschlag| g.koepfe.last().unwrap().p;
     let p_unten = |g: &TVorschlag| g.koepfe.first().unwrap().p;
-    let balken = n > 1 && t.vorschlaege.iter().all(|g| g.balken() >= 1);
-    let oben_gemeinsam = t.vorschlaege.iter().map(|g| y_von(p_oben(g)) - 2.5).fold(f64::MAX, f64::min);
+    let balken = n > 1 && vorschlaege.iter().all(|g| g.balken() >= 1);
+    let oben_gemeinsam = vorschlaege.iter().map(|g| y_von(p_oben(g)) - 2.5).fold(f64::MAX, f64::min);
     let mut hx_erster = 0.0;
     let mut top_erster = 0.0;
-    for (i, g) in t.vorschlaege.iter().enumerate() {
+    for (i, g) in vorschlaege.iter().enumerate() {
         let kopf = g.kopf();
         let kb = kopf.b() * VK;
         let xg = xs[i];
@@ -2906,10 +2939,7 @@ fn vorschlaege_zeichnen(a: &mut Ausgabe, t: &Teil) {
             let y = y_von(k.p);
             let z = kopf_form(kopf, k.ton.trommel);
             a.glyphe_k(z, xg, y, z.mitte(), VK);
-            if let Some(v) = k.vorzeichen {
-                let (z, b) = vz_glyphe(v);
-                a.glyphe_k(z, xg - 0.1 - z.b() * VK, y, b, VK);
-            }
+            vorzeichen_zeichnen(a, k, xg - 0.1, y, VK);
         }
         if g.wert >= GANZE { continue; }
         let hx = xg + kb - hals / 2.0;
@@ -2919,15 +2949,15 @@ fn vorschlaege_zeichnen(a: &mut Ausgabe, t: &Teil) {
         if i == 0 { hx_erster = hx; top_erster = top; }
     }
     if balken {
-        let stufen = t.vorschlaege.iter().map(|g| g.balken()).min().unwrap();
-        let x0 = xs[0] + t.vorschlaege[0].kopf().b() * VK - hals;
-        let x1 = xs[n - 1] + t.vorschlaege[n - 1].kopf().b() * VK;
+        let stufen = vorschlaege.iter().map(|g| g.balken()).min().unwrap();
+        let x0 = xs[0] + vorschlaege[0].kopf().b() * VK - hals;
+        let x1 = xs[n - 1] + vorschlaege[n - 1].kopf().b() * VK;
         for st in 0..stufen {
             let y = oben_gemeinsam + st as f64 * BALKEN_ABSTAND * VK;
             a.viereck((x0, y), (x1, y), (x1, y + BALKEN * VK), (x0, y + BALKEN * VK));
         }
     }
-    if t.vorschlaege[0].schraeg {
+    if vorschlaege[0].schraeg {
         a.linie(hx_erster - 0.5, top_erster + 1.4, hx_erster + 0.6, top_erster + 0.5, hals);
     }
 }
@@ -3117,6 +3147,24 @@ mod tests {
         assert_eq!((t[2].start, t[2].dauer, t[2].koepfe[0].fortsetzung), (4 * PPQ, PPQ, true));
         assert!(t[4].pause());
         assert_eq!(t[4].dauer, 2 * PPQ);
+    }
+
+    #[test]
+    fn vorzeichen_zur_vorsicht() {
+        let s = stueck("key=G f#5/4 f#5! f5? <a4 f#5?> | {grace f#5?/8 } g#4?/1~ | g#/1 |");
+        assert_eq!(s.text(), "time=4/4 key=G clef=treble tempo=120\nf#5/4 f#5!/4 f5?/4 <a4 f#5?>/4 | {grace f#5?/8 } g#4?/1~ | g#4/1 |\n");
+        assert_eq!(stueck(&s.text()).text(), s.text());
+        let mut t = teile(&s);
+        vorzeichen(&s, &mut t);
+        let v: Vec<Option<i32>> = t.iter().map(|t| t.koepfe.last().and_then(|k| k.vorzeichen)).collect();
+        assert_eq!(v, [None, Some(1), Some(0), Some(1), Some(1), None]);
+        assert_eq!(t[4].vorschlaege[0].koepfe[0].vorzeichen, Some(1));
+        // In Klammern ist es breiter und hat zwei Striche mehr.
+        let z = |t: &str| { let z = setzen(&stueck(t), 60.0); (z.glyphen.len(), z.dreiecke.len()) };
+        let (ohne, mit) = (z("c5/4 f#5! g g"), z("c5/4 f#5? g g"));
+        assert_eq!(ohne.0, mit.0);
+        assert!(mit.1 > ohne.1 + 40);
+        assert!(t[3].koepfe[1].vz_breite() > t[1].koepfe[0].vz_breite() + 0.9);
     }
 
     #[test]
@@ -3758,6 +3806,27 @@ mod tests {
         let koepfe: Vec<f64> = z.glyphen.iter().filter(|q| q[0] as u32 == gl::KOPF_HOHL.code).map(|q| q[1]).collect();
         assert!(koepfe[0] < x_schl && x_schl < koepfe[1], "{:?} {}", koepfe, x_schl);
         assert_eq!(z.linien.iter().filter(|l| l[4] == HILFSLINIE && l[1] == l[3]).count(), 1);
+    }
+
+    #[test]
+    fn nachschlaege_im_satz() {
+        // Klein, hinter der Note und vor der nächsten samt ihrem Vorzeichen.
+        let z = setzen(&stueck("c5/4 {after d#/16 e } f#/4 g/2~ | g/1 {after a/8 } | c/1 |"), 60.0);
+        let koepfe: Vec<[f64; 5]> = z.glyphen.iter().filter(|g| g[4] == 0.0 && [gl::KOPF_SCHWARZ.code, gl::KOPF_HOHL.code, gl::KOPF_GANZ.code].contains(&(g[0] as u32))).copied().collect();
+        let klein: Vec<bool> = koepfe.iter().map(|g| g[3] < GROESSE * 0.9).collect();
+        assert_eq!(klein, [false, true, true, false, false, false, true, false], "{:?}", koepfe);
+        assert!(koepfe[..4].windows(2).all(|w| w[0][1] + 0.5 < w[1][1]), "{:?}", koepfe);
+        let kreuze: Vec<f64> = z.glyphen.iter().filter(|g| g[4] == 0.0 && g[0] as u32 == gl::KREUZ.code).map(|g| g[1]).collect();
+        assert!(kreuze.len() == 2 && koepfe[2][1] + 0.6 < kreuze[1] && kreuze[0] < koepfe[1][1], "{:?} {:?}", kreuze, koepfe);
+        // dicht vor dem Taktstrich, nicht dahinter
+        let strich = z.linien.iter().filter(|l| l[0] == l[2] && (l[3] - l[1] - 4.0).abs() < 0.2 && l[0] > koepfe[5][1]).map(|l| l[0]).fold(f64::MAX, f64::min);
+        assert!(koepfe[6][1] + 0.7 < strich && strich < koepfe[6][1] + 3.0, "{} {:?}", strich, koepfe[6]);
+        // am letzten Teil einer Note über den Taktstrich
+        let t = gesetzt("{grace d5/8 } c5/2 {grace d5/8 } d5/1 {after e/8 } c/2");
+        assert_eq!(t.iter().map(|t| t.vorschlaege.iter().map(|g| g.nach).collect::<Vec<_>>()).collect::<Vec<_>>(), [vec![false], vec![false], vec![true], vec![]]);
+        // Platz braucht er auch, wenn es eng ist
+        let eng = |t: &str| setzen(&stueck(t), 20.0).hoehe;
+        assert!(eng("c5/4 {after d/16 e f g } c {after d/16 e f g } c {after d/16 e f g } c {after d/16 e f g } | c/4 c c c |") > eng("c5/4 c c c | c/4 c c c |"));
     }
 
     #[test]

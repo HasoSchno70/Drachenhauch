@@ -5,7 +5,7 @@
 //! Stimmen verteilt, Tonart erkannt, jeder Ton nach Tonart und Melodie
 //! geschrieben.
 
-use crate::modell::{tonart_alter, tonart_lesen, Ergebnis, Kopf, Schluessel, Stueck, Ton, Tuole, MAX_STIMMEN, MAX_SYSTEME,
+use crate::modell::{tonart_alter, tonart_lesen, Ergebnis, Kopf, Schluessel, Stueck, Ton, Tuole, Zeigen, MAX_STIMMEN, MAX_SYSTEME,
                     PPQ, STAERKEN, STAMM};
 use std::collections::BTreeMap;
 
@@ -218,7 +218,7 @@ fn ton_auf(midi: i32, stufe: i32) -> Ton {
         if a > 6 { a - 12 } else { a }
     };
     let oktave = (midi - alter - STAMM[s as usize]).div_euclid(12) - 1;
-    Ton { stufe: s, alter, oktave, aufloesung: false, trommel: 0 }
+    Ton { stufe: s, alter, oktave, zeigen: Zeigen::Regel, trommel: 0 }
 }
 
 /// Die Schreibweise eines Tons: leitereigen nach der Tonart; der Leitton in

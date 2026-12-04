@@ -44,6 +44,8 @@ pub fn lesen(text: &str, nr: usize) -> Ergebnis<Stueck> {
 struct Note {
     /// Vor ihr: Akkordsymbol, Stärke, Vorschlag.
     vor: String,
+    /// Nachschläge hinter ihr.
+    nach: String,
     /// Mit ihr beginnt eine Triole.
     tuole: Option<(i64, i64)>,
     toene: Vec<(String, bool)>,
@@ -318,6 +320,12 @@ impl Stimme {
         let (zu, auf) = (s.starts_with(':'), s.ends_with(':'));
         let doppelt = !zu && !auf && (s.contains("||") || s.contains("|]") || s.contains("[|"));
         self.vorzeichen = [None; 7];
+        // (kleine Noten vor dem Taktstrich gehören zur Note davor)
+        while let Some(i) = self.vor.find(" {grace") {
+            let bis = self.vor[i..].find('}').map_or(self.vor.len(), |n| i + n + 1);
+            let nach: String = self.vor.drain(i..bis).collect();
+            if let Some(n) = self.letzte_note() { n.nach.push_str(&nach.replace("{grace/", "{after").replace("{grace", "{after")); }
+        }
         if !self.takt.noten.is_empty() {
             let mut t = std::mem::take(&mut self.takt);
             t.voll = self.lage.voll;
@@ -547,6 +555,7 @@ fn stimme_schreiben(aus: &mut String, s: &Stimme, raster: &[Takt], tempo: &str) 
                 if letztes { for _ in 0..zu.min(offen) { aus.push(')'); offen -= 1; } }
                 if k == 0 { for _ in 0..auf.min(4 - offen.min(4)) { aus.push('('); offen += 1; } }
             }
+            aus.push_str(&n.nach);
             if n.tuole_zu { aus.push_str(" }"); }
         }
         // Wer früher aufhört als die anderen, schweigt.
@@ -794,6 +803,11 @@ mod tests {
 
     /// Nur die Noten, in C-Dur und Vierteln.
     fn noten(abc: &str, noten: &str) { gleich(&format!("X:1\nL:1/4\nK:C\n{}\n", abc), noten); }
+
+    #[test]
+    fn nachschlaege() {
+        noten("Tc4{Bc}|{de}d4{/c}\"Am\"|z4|", "c5/1-tr {after b4/16 c5 } | {grace d5/16 e } d/1 {after c/8 } | \"Am\" r/1 |");
+    }
 
     #[test]
     fn tempo_mit_notenwert() {

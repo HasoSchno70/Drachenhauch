@@ -13,7 +13,7 @@
 //! Der XML-Leser ist klein und eigen: MusicXML braucht nur Elemente,
 //! Attribute, Text und die fünf Entitäten -- keine Namensräume, kein Schema.
 
-use crate::modell::{zerlegen, Tempo, ohne_striche, STRICHE, TRILLERT, TRILLERZUG, staerke_klang, staerke_lesen, staerke_name, zahl, STAMM, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, HALS_HOCH, HALS_RUNTER, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
+use crate::modell::{zerlegen, Tempo, Zeigen, ohne_striche, STRICHE, TRILLERT, TRILLERZUG, staerke_klang, staerke_lesen, staerke_name, zahl, STAMM, FLAGEOLETT, STICHNOTE, KREUZKOPF, SCHRAEG, HALS_HOCH, HALS_RUNTER, ABSTRICH, ATEM, AUFSTRICH, DOPPELSCHLAG, DOPPELSCHLAG_UM, GLISSANDO, KEIL, MORDENT, PRALLER, TREMOLO, ZAESUR, ARPEGGIO, TRILLER, Gabel, Ergebnis, Kopf, Schluessel, Silbe, MAX_STROPHEN, Sprung, Stueck, Ton, Tuole, Vorschlag, AKZENT, FERMATE, GANZE, KUERZESTE, MARCATO, MAX_LEGATO, MAX_STIMMEN,
     MAX_SYSTEME, PPQ, STACCATO, TENUTO};
 use crate::griffbild::{self, Bild};
 use crate::partitur::Name;
@@ -454,7 +454,7 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
                                 letzter.koepfe.sort_by_key(|k| (k.ton.diatonisch(), k.ton.alter));
                                 letzter.koepfe.dedup_by_key(|k| k.ton.midi());
                             }
-                            _ => gnaden[v].push(Vorschlag { koepfe: vec![k], wert: typ_wert(el), schraeg: g.attr("slash") == Some("yes") }),
+                            _ => gnaden[v].push(Vorschlag { koepfe: vec![k], wert: typ_wert(el), schraeg: g.attr("slash") == Some("yes"), nach: g.attr("steal-time-previous").is_some() }),
                         }
                         continue;
                     }
@@ -485,6 +485,7 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
                     let d = ticks(zahl_lesen(el, "duration", nr)?, teilung, nr, verhaeltnis)?;
                     aufholen(&mut st, v, takt_anfang + im_takt[v]);
                     st.stimme = v;
+                    nachschlaege_ablegen(&mut st, v, &mut gnaden[v], el.kind("rest").is_some());
                     match kopf_lesen(el, nr, &trommeln)? {
                         Some(k) => {
                             st.hinzu(vec![k], d);
@@ -495,7 +496,7 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
                             haende.push((v, st.stimmen[v].len() - 1, hals, balken));
                             lyric_lesen(&mut st, el, v, &mut melisma[v]);
                         }
-                        None => { st.hinzu(vec![], d); gnaden[v].clear(); melisma[v] = [false; MAX_STROPHEN as usize]; }
+                        None => { st.hinzu(vec![], d); melisma[v] = [false; MAX_STROPHEN as usize]; }
                     }
                     if let Some(e) = st.stimmen[v].last_mut() { e.kreuz = kreuz; }
                     notationen_lesen(&mut st, el, v, &mut legato, &trommeln);
@@ -539,6 +540,7 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
         }
         let soll = st.takt_an(takt_anfang).laenge;
         for v in 0..alle_stimmen {
+            nachschlaege_ablegen(&mut st, v, &mut gnaden[v], true);
             let sys = v / MAX_STIMMEN;
             let benutzt = namen[sys].len() > v % MAX_STIMMEN || (v % MAX_STIMMEN == 0 && sys < st.systeme());
             if !benutzt { continue; }
@@ -931,10 +933,11 @@ fn kopf_lesen(el: &Knoten, takt: &str, trommeln: &Trommeln) -> Ergebnis<Option<K
         return Err(format!("MusicXML Takt {}: Vorzeichen {} (Vierteltoene kann das Modul nicht)", takt, zahl(alter)));
     }
     let oktave = zahl_lesen(p, "octave", takt)? as i32;
-    // Ein Auflösungszeichen, das die Regeln nicht verlangen, steht in
-    // MusicXML als Vorsichtszeichen.
-    let vorsicht = el.kind("accidental").is_some_and(|a| a.attr("cautionary") == Some("yes") || a.attr("parentheses") == Some("yes"));
-    let ton = Ton { stufe, alter: alter as i32, oktave, aufloesung: vorsicht && alter == 0.0, trommel: 0 };
+    // Was die Regeln nicht verlangen, steht in MusicXML als Vorsichtszeichen.
+    let zeigen = el.kind("accidental").map_or(Zeigen::Regel, |a| {
+        if a.attr("parentheses") == Some("yes") { Zeigen::Klammer } else if a.attr("cautionary") == Some("yes") { Zeigen::Immer } else { Zeigen::Regel }
+    });
+    let ton = Ton { stufe, alter: alter as i32, oktave, zeigen, trommel: 0 };
     if !(0..=127).contains(&ton.midi()) {
         return Err(format!("MusicXML Takt {}: Ton ausserhalb von MIDI 0 bis 127", takt));
     }
@@ -1144,6 +1147,16 @@ fn richtung(st: &mut Stueck, el: &Knoten, nr: &str, pos: i64) -> Ergebnis<()> {
     Ok(())
 }
 
+/// Nachschläge an die Note davor: die so bezeichneten, vor einer Pause oder
+/// dem Taktstrich alle.
+fn nachschlaege_ablegen(st: &mut Stueck, v: usize, gnaden: &mut Vec<Vorschlag>, alle: bool) {
+    let (nach, vor): (Vec<_>, Vec<_>) = std::mem::take(gnaden).into_iter().partition(|g| alle || g.nach);
+    *gnaden = vor;
+    if let Some(e) = st.stimmen.get_mut(v).and_then(|s| s.last_mut()).filter(|e| !e.koepfe.is_empty()) {
+        e.vorschlaege.extend(nach.into_iter().map(|g| Vorschlag { nach: true, schraeg: false, ..g }));
+    }
+}
+
 /// `<sound tempo="96"/>`, wenn nicht schon die Angabe darüber dasselbe sagt.
 fn tempo_aus(st: &mut Stueck, el: &Knoten, nr: &str, pos: i64) -> Ergebnis<()> {
     if let Some(t) = el.attr("tempo").and_then(|x| x.parse::<f64>().ok()) {
@@ -1326,20 +1339,7 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, balken: &str, teil: usize, sti
         x.push_str("      </note>\n");
         return;
     }
-    for g in &t.vorschlaege {
-        let schraeg = if g.schraeg { " slash=\"yes\"" } else { "" };
-        for (i, k) in g.koepfe.iter().enumerate() {
-            x.push_str(&format!("      <note>\n        <grace{}/>\n", schraeg));
-            if i > 0 { x.push_str("        <chord/>\n"); }
-            x.push_str(&hoehe_xml(&k.ton));
-            let (instrument, kopf) = trommel_xml(&k.ton, teil);
-            x.push_str(&format!("{}        <voice>{}</voice>\n        <type>{}</type>\n{}", instrument, stimme, typ_name(g.wert), "        <dot/>\n".repeat(g.punkte as usize)));
-            if let Some(v) = k.vorzeichen { x.push_str(&format!("        <accidental>{}</accidental>\n", vz_name(v))); }
-            x.push_str(kopf);
-            x.push_str(&staff);
-            x.push_str("      </note>\n");
-        }
-    }
+    kleine_xml(x, t, false, stimme, teil, &staff);
     let stich = t.artikel & STICHNOTE != 0;
     for (i, k) in t.koepfe.iter().enumerate() {
         x.push_str("      <note>\n");
@@ -1355,8 +1355,7 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, balken: &str, teil: usize, sti
         if t.artikel & SCHRAEG != 0 { kopf = "        <notehead>slash</notehead>\n"; }
         x.push_str(&format!("{}        <voice>{}</voice>\n        <type>{}</type>\n{}", instrument, stimme, typ_name(t.wert), punkte));
         if let Some(v) = k.vorzeichen {
-            let vorsicht = if k.ton.aufloesung && k.ton.alter == 0 { " cautionary=\"yes\"" } else { "" };
-            x.push_str(&format!("        <accidental{}>{}</accidental>\n", vorsicht, vz_name(v)));
+            x.push_str(&format!("        <accidental{}>{}</accidental>\n", vorsicht(k), vz_name(v)));
         }
         x.push_str(zeitmod);
         if t.artikel & HALS_HOCH != 0 { x.push_str("        <stem>up</stem>\n"); } else if t.artikel & HALS_RUNTER != 0 { x.push_str("        <stem>down</stem>\n"); }
@@ -1380,6 +1379,29 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, balken: &str, teil: usize, sti
         }
         if i == 0 { lyric_schreiben(x, t, nachher, lied); }
         x.push_str("      </note>\n");
+    }
+    kleine_xml(x, t, true, stimme, teil, &staff);
+}
+
+fn vorsicht(k: &satz::TKopf) -> &'static str {
+    match k.ton.zeigen { Zeigen::Regel => "", Zeigen::Immer => " cautionary=\"yes\"", Zeigen::Klammer => " parentheses=\"yes\"" }
+}
+
+/// Die Vorschläge vor oder die Nachschläge hinter einer Note.
+fn kleine_xml(x: &mut String, t: &satz::Teil, nach: bool, stimme: usize, teil: usize, staff: &str) {
+    for g in t.vorschlaege.iter().filter(|g| g.nach == nach) {
+        let art = if nach { " steal-time-previous=\"25\"" } else if g.schraeg { " slash=\"yes\"" } else { "" };
+        for (i, k) in g.koepfe.iter().enumerate() {
+            x.push_str(&format!("      <note>\n        <grace{}/>\n", art));
+            if i > 0 { x.push_str("        <chord/>\n"); }
+            x.push_str(&hoehe_xml(&k.ton));
+            let (instrument, kopf) = trommel_xml(&k.ton, teil);
+            x.push_str(&format!("{}        <voice>{}</voice>\n        <type>{}</type>\n{}", instrument, stimme, typ_name(g.wert), "        <dot/>\n".repeat(g.punkte as usize)));
+            if let Some(v) = k.vorzeichen { x.push_str(&format!("        <accidental{}>{}</accidental>\n", vorsicht(k), vz_name(v))); }
+            x.push_str(kopf);
+            x.push_str(staff);
+            x.push_str("      </note>\n");
+        }
     }
 }
 
@@ -1913,7 +1935,7 @@ mod tests {
         assert_eq!(s.text(), "time=3/4 key=G clef=treble tempo=2=40\nvoice=1\npartial=1/4 d4/4 | !f {grace a4/8 } <g4~ b4>/4. g4/8 f4/4 | r/2. |\nvoice=2\ns/4 | c3/2. |\n");
         // Das fn ohne cautionary ist kein erzwungenes Zeichen: die Regeln
         // setzen es ohnehin (G-Dur hat fis).
-        assert!(!s.stimmen[0][3].koepfe[0].ton.aufloesung);
+        assert_eq!(s.stimmen[0][3].koepfe[0].ton.zeigen, Zeigen::Regel);
         let ev = s.ereignisse();
         // der Vorschlag a4 nimmt dem Akkord eine Achtel vorn weg
         assert_eq!(ev.iter().map(|e| e[2] as i32).collect::<Vec<_>>(), vec![62, 69, 48, 67, 71, 65]);
@@ -2011,6 +2033,18 @@ mod tests {
         // Takt 0 (Auftakt, ein Viertel) und in Takt 2 nach 3 von 6 Achteln
         assert_eq!(z.schluessel_wechsel.iter().map(|(&(s, p), &k)| (s, p, k)).collect::<Vec<_>>(),
             vec![(0, PPQ + 3 * PPQ / 2, Schluessel::Bass)]);
+    }
+
+    #[test]
+    fn nachschlaege_ueber_musicxml() {
+        let s = stueck("{grace/ a5/8 } g5/2-tr {after f#5/16 g5 } {grace a/8 } b/2 {after <a5 c6>/8 } | {3 c5/4 d {after e/8 } e } r/2 |");
+        let x = schreiben(&s);
+        assert_eq!(x.matches("<grace steal-time-previous=\"25\"/>").count(), 5);
+        assert_eq!(lesen(&x, 0).unwrap().text(), s.text());
+        // ohne die Angabe: vor einer Pause und vor dem Taktstrich
+        let s = stueck("c5/2 {after d/8 } r | c/1 {after e/8 } | f/1 |");
+        let z = lesen(&schreiben(&s).replace(" steal-time-previous=\"25\"", ""), 0).unwrap();
+        assert_eq!(z.text(), s.text());
     }
 
     #[test]
@@ -2199,6 +2233,9 @@ mod tests {
             let s = stueck(t);
             assert_eq!(lesen(&schreiben(&s), 0).unwrap().text(), s.text());
         }
+        // Vorzeichen zur Vorsicht
+        let s = stueck("key=G f#5/4 f#5! f5? fn5 | {grace f#5?/8 } g/1 |");
+        assert_eq!(lesen(&schreiben(&s), 0).unwrap().text(), s.text());
         // Die Woerter zu einem Sprung sind kein Text.
         let s = stueck("c4/1 | d/1 | fine e/1 | dc");
         let z = lesen(&schreiben(&s), 0).unwrap();
