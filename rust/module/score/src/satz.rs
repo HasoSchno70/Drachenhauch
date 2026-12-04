@@ -65,7 +65,14 @@ const LIED_ZEICHEN: f64 = 0.58;
 /// Die angenommene Breite einer Silbe.
 fn silben_breite(t: &str) -> f64 { LIED * LIED_ZEICHEN * t.chars().count() as f64 }
 /// Die angenommene Breite eines Akkordsymbols.
-fn akkord_breite(t: &str) -> f64 { AKKORD * LIED_ZEICHEN * t.chars().count() as f64 }
+fn akkord_breite(t: &str) -> f64 {
+    AKKORD * t.chars().map(|c| match c {
+        'm' | 'M' => 0.94,
+        '#' | 'A'..='Z' => 0.71,
+        'i' | 'j' | '/' | '.' => 0.33,
+        _ => 0.6,
+    }).sum::<f64>()
+}
 /// Ein Griffbild: Abstand der Saiten und der Bünde.
 const SAITE: f64 = 0.75;
 const BUND: f64 = 1.0;
@@ -2115,7 +2122,8 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             if !n.is_empty() { a.wort_an(n, -klammer - 0.3, (oben + unten) / 2.0 + 0.25 * INSTRUMENT, INSTRUMENT, 2.0); }
         }
         // Die Klammern der Wiederholung über dem ersten System, alle auf einer Höhe.
-        let y_volta = (sys_aus[steht[0]].oben - 1.0).min(-2.0);
+        let mut y_volta = (sys_aus[steht[0]].oben - 1.0).min(-2.0);
+        let mut voltas = Vec::new();
         let mut m = r.start;
         while m < r.end {
             let Some(nr) = klammern[m].0 else { m += 1; continue };
@@ -2128,6 +2136,15 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             let nr = durchgaenge(nr);
             let x0 = if neu { takte[anfang].x_auf + 0.2 } else { kopf_x[z] };
             let x1 = takte[m].x_ende - 0.3;
+            // Die Ziffern und die Haken ragen nach unten: über ein Akkordsymbol.
+            let breit = if neu { 0.4 + nr.iter().map(|n| if n.0 == n.1 { 1.45 } else { 3.6 }).sum::<f64>() } else { 0.0 };
+            for (von, bis) in [(x0, x0 + breit), (x1 - 0.2, x1 + 0.2)] {
+                y_volta = y_volta.min(sys_aus[steht[0]].oberkante(von, bis) - 1.9);
+            }
+            voltas.push((x0, x1, neu, nr, klammern[m].1));
+            m += 1;
+        }
+        for (x0, x1, neu, nr, zu) in voltas {
             a.linie(x0, y_volta, x1, y_volta, VOLTA);
             if neu {
                 a.linie(x0, y_volta - VOLTA / 2.0, x0, y_volta + 1.5, VOLTA);
@@ -2144,8 +2161,7 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
                     }
                 }
             }
-            if klammern[m].1 { a.linie(x1, y_volta - VOLTA / 2.0, x1, y_volta + 1.5, VOLTA); }
-            m += 1;
+            if zu { a.linie(x1, y_volta - VOLTA / 2.0, x1, y_volta + 1.5, VOLTA); }
         }
         // Segno und Coda über dem Anfang des Takts, Zur Coda, Fine und
         // D.C./D.S. über seinem Ende (mehrere übereinander) -- über einer
@@ -4156,6 +4172,17 @@ mod tests {
         // Ohne Haken: eine Klammer, die bis zum Ende laeuft.
         let z = setzen(&stueck("time=1/4 c4/4 :| [2 e |"), 80.0);
         assert_eq!(z.linien.iter().filter(|l| l[4] == VOLTA).count(), 2);
+    }
+
+    #[test]
+    fn klammer_ueber_den_akkordsymbolen() {
+        let z = setzen(&stueck("time=2/4 \"F#m\" a4/4 \"G\" b |: c5/2 | [1 \"Am\" c5/2 :| [2 \"C\" e5/2 |"), 80.0);
+        let worte: Vec<_> = z.glyphen.iter().filter(|g| g[4] == 4.0).collect();
+        assert_eq!(worte.len(), 4);
+        let haken = z.linien.iter().filter(|l| l[4] == VOLTA).map(|l| l[1].max(l[3])).fold(f64::MIN, f64::max);
+        assert!(worte.iter().all(|w| haken < w[2] - 0.75 * AKKORD), "{} {:?}", haken, worte);
+        // F#m ist 4.2 breit (DejaVu Serif fett kursiv)
+        assert!(worte[1][1] - worte[0][1] > 4.7);
     }
 
     #[test]
