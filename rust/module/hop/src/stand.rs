@@ -47,7 +47,7 @@ impl Spiel {
         }
         let kacheln: Vec<J> = self.w.kacheln.iter().zip(&self.karte.kacheln).enumerate()
             .filter(|(_, (a, b))| a != b)
-            .map(|(i, (k, _))| json!([i as i32 % self.w.breite, i as i32 / self.w.breite, k.art.name(), k.bild]))
+            .map(|(i, (k, _))| json!([i as i32 % self.w.breite, i as i32 / self.w.breite, k.art.name(), k.bild, k.glatt]))
             .collect();
         let mut werte = (0..self.f.len()).map(|p| J::Object(Werte::NAMEN.iter()
             .filter(|n| self.grundwert(p, n) != self.k.werte.lesen(n))
@@ -86,7 +86,9 @@ impl Spiel {
         for k in liste("tiles") {
             let (Some((x, y)), Some(art)) = (punkt(&k), k[2].as_str().and_then(Art::aus)) else { continue };
             if x >= 0 && y >= 0 && x < self.w.breite && y < self.w.hoehe {
-                self.w.kacheln[(y * self.w.breite + x) as usize] = Kachel { art, bild: k[3].as_i64().unwrap_or(0) };
+                let neu = Kachel::neu(art, k[3].as_i64().unwrap_or(0));
+                let glatt = k[4].as_u64().map_or(neu.glatt, |g| g.min(100) as u8);
+                self.w.kacheln[(y * self.w.breite + x) as usize] = Kachel { glatt, ..neu };
             }
         }
         for m in liste("things") {

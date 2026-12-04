@@ -467,3 +467,11 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   ist darum immer ein spielbarer Stand.
 * **Dinge legt man nicht im Editor an,** sondern in der Datei. Er liest sie neu, sobald sie
   sich ändert.
+
+**Stufe 19** (2026-12-04): Glatter Boden.
+
+* **Wie gut es hält, gehört zur Kachel,** nicht zu einer eigenen Art: So geht es auf jeder
+  Schräge und jedem Steg. `ice` ist nur noch eine feste Kachel mit wenig Halt.
+* **Erst zieht es, dann bremst es.** Andersherum kröche die Figur auf jeder etwas glatten
+  Schräge langsam hinunter, statt zu stehen.
+* **Geister bremsen, wo die Figur rutscht:** Ein gespeicherter Lauf kennt nur 16 Zustände.

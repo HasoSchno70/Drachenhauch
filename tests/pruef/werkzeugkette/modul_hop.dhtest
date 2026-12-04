@@ -856,7 +856,7 @@ IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
 CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 --- erwartet
 0
-HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, shoot, speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, grow, push, climb, swim, breath, belt, health, safe
+HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, shoot, speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, grow, push, climb, swim, grip, breath, belt, health, safe
 HOP_NEW: kurz:2: speed muss 0 bis 5000 sein, nicht -4
 HOP_NEW: kurz:2: item kennt 'bridge' nicht -- es gibt size, gives, heals, safe, boost, back, name = ...
 HOP_NEW: kurz:2: 'licht' ist weder eine Kachelart noch ein Ding der Datei
@@ -865,7 +865,7 @@ HOP_NEW: kurz:3: das Zeichen '?' kennt das Level nicht
 HOP_LOAD: kann fehlt.hop nicht lese
 HOP_X: es laeuft kein Level -- erst HOP_LEVEL_START
 HOP_LEVEL_TITLE$: das Level b gibt es nicht
-HOP_GET: die Figur hat keinen Wert spped -- es gibt speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, grow, push, climb, swim, breath, belt, health, safe
+HOP_GET: die Figur hat keinen Wert spped -- es gibt speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, grow, push, climb, swim, grip, breath, belt, health, safe
 HOP_COUNT: nichts zaehlt lciht (gives oder HOP_SET_COUNT)
 -> 
 HOP_THING_X: das Ding 1 gibt es nicht (das Level hat 1)
@@ -1766,8 +1766,13 @@ SUB waehlen(x AS INTEGER, y AS INTEGER)
     tu(5)
 END SUB
 ' Die Feder (zweite in der Liste) auf eine Kachel, und eine Reihe davon.
-waehlen(1100, 214)
+waehlen(1100, 256)
 ziehen(6, 2, 8, 2)
+' Eine vereiste Schraege bekommt ihr eigenes Zeichen, eine gewoehnliche nicht.
+waehlen(1086, 190)
+ziehen(5, 0, 5, 0)
+waehlen(1128, 64)
+ziehen(6, 1, 6, 1)
 ' Ein Rechteck aus festen Kacheln (Umschalt), eine wieder weg (rechts).
 waehlen(1044, 64)
 tu(2, 340)
@@ -1845,16 +1850,63 @@ item feder
 level a "Am Anfang"
   o = licht // gelb
   f = feder
+  s = slope_down grip 0.12
   room 0 0 13 6
   map
     .............
-    o.......##...
-    ...o....###..
+    o....s..##...
+    ...o..\.###..
     o@o...fff....
     #############
     #############
 
 // Ende
+
+=== glatter boden
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+level see
+  e = slope_down grip 0.12
+  i = ice
+  map
+    ..@........\
+    ##e.........
+    ###e........
+    ####iiiiiii#
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+DIM i AS INTEGER
+HOP_LEVEL_START(h, "see")
+PRINT HOP_TILE_GRIP(h, 2, 1); " "; HOP_TILE_GRIP(h, 5, 3); " "; HOP_TILE_GRIP(h, 0, 1); " "; HOP_TILE_GRIP(h, -1, 0)
+FOR i = 1 TO 20
+    HOP_STEP(h, 1 / 60)
+NEXT
+PRINT HOP_STATE$(h); " "; HOP_VX(h) > 20
+' Das Bild kommt von einer gleich glatten Kachel.
+PRINT HOP_SET_TILE(h, 8, 0, "slope_down", grip: 0.12); " "; HOP_TILE_GRIP(h, 8, 0); " "; CHR$(HOP_TILES(h, 8, 0, 1, 1)[0])
+PRINT HOP_SET_TILE(h, 9, 0, "solid", grip: 0.5); " "; HOP_TILE_GRIP(h, 9, 0); " "; CHR$(HOP_TILES(h, 9, 0, 1, 1)[0])
+TRY
+    HOP_SET_TILE(h, 9, 0, "solid", grip: 2)
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+0.12 0.12 1.0 1.0
+slip TRUE
+TRUE 0.12 e
+TRUE 0.5 #
+HOP_SET_TILE: grip muss 0 bis 1 sein, nicht 2
 
 === der editor haelt die datei spielbar
 ' Was hop nicht lesen kann, macht er nicht mit. Zeilenenden bleiben, und was

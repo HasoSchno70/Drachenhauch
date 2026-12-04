@@ -38,8 +38,8 @@ DIM grid AS ARRAY OF STRING  ' the rows
 DIM columns AS INTEGER
 
 ' What can be painted
-DIM tileNames AS ARRAY OF STRING = ["solid", "slope_up", "slope_down", "bridge", "ladder", "water", "slope_up_low", "slope_up_high", "slope_down_high", "slope_down_low", "spikes", "goal", "bridge_up", "bridge_down", "ice", "belt_left", "belt_right", "start"]
-DIM tileSigns AS STRING = "#/\=H~    ^>     @"
+DIM tileNames AS ARRAY OF STRING = ["solid", "slope_up", "slope_down", "bridge", "ladder", "water", "slope_up_low", "slope_up_high", "slope_down_high", "slope_down_low", "spikes", "goal", "bridge_up", "bridge_down", "ice", "belt_left", "belt_right", "start", "slope_up grip 0.12", "slope_down grip 0.12", "slope_up_low grip 0.12", "slope_up_high grip 0.12", "slope_down_high grip 0.12", "slope_down_low grip 0.12"]
+DIM tileSigns AS STRING = "#/\=H~    ^>     @      "
 DIM thingNames AS ARRAY OF STRING
 DIM thingKinds AS ARRAY OF STRING
 DIM thingTop AS INTEGER
@@ -141,6 +141,7 @@ SUB FindLevel()
             WEND
         ELSEIF inside AND LEN(w) >= 3 AND w[1] = "=" THEN
             signs[w[0]] = LOWER$(w[2])
+            IF LEN(w) >= 5 THEN signs[w[0]] = LOWER$(w[2] + " " + w[3] + " " + w[4])
             signLine = i
         END IF
     WEND
@@ -329,7 +330,7 @@ FUNCTION SignFor$(name AS STRING) AS STRING
     DIM all AS STRING = name + UPPER$(name) + "abcdefghijklmnopqrstuvwxyzABCDEFGIJKLMNOPQRSTUVWXYZ0123456789!$%&*+,-:;?_|"
     FOR i = 0 TO LEN(all) - 1
         c = MID$(all, i, 1)
-        IF c = "_" OR c = "H" OR MAP_HAS(signs, c) THEN CONTINUE
+        IF c = "_" OR c = " " OR c = "." OR c = "H" OR MAP_HAS(signs, c) THEN CONTINUE
         ARRAY_INSERT(lines, signLine, "  " + c + " = " + name + IIF(RIGHT$(lines[mapLine], 1) = CHR$(13), CHR$(13), ""))
         signs[c] = name
         signLine = signLine + 1
@@ -680,7 +681,7 @@ SUB DrawPanel()
         DIM x AS INTEGER = x0 + 4 + (i MOD 6) * 21
         DIM y AS INTEGER = BAR + 4 + (i \ 6) * 21
         BOX(x, y, x + 19, y + 19, view.colors["sky"])
-        IF tileNames[i] = "start" THEN BOX(x + 6, y + 3, x + 13, y + 17, view.colors["hero"]) ELSE view.DrawTile(tileNames[i], x + 2, y + 2, 16, "empty")
+        IF tileNames[i] = "start" THEN BOX(x + 6, y + 3, x + 13, y + 17, view.colors["hero"]) ELSE view.DrawTile(SPLIT$(tileNames[i], " ")[0], x + 2, y + 2, 16, "empty", TEXT_CONTAINS(tileNames[i], " grip "))
         IF tileNames[i] = "belt_left" OR tileNames[i] = "belt_right" THEN TEXT(x + 7, y + 7, IIF(tileNames[i] = "belt_left", "<", ">"), RGB(255, 255, 255))
         IF brush = tileNames[i] THEN RECT(x - 1, y - 1, x + 20, y + 20, RGB(255, 220, 130))
         IF mouseX >= x AND mouseX < x + 20 AND mouseY >= y AND mouseY < y + 20 THEN
@@ -688,7 +689,7 @@ SUB DrawPanel()
             IF MOUSE_HIT(0) THEN brush = tileNames[i]
         END IF
     NEXT
-    DIM top AS INTEGER = BAR + 70
+    DIM top AS INTEGER = BAR + 91
     DIM fit AS INTEGER = (SCREEN_H - top - 2) \ 13
     IF mouseX >= x0 THEN thingTop = thingTop - MOUSE_WHEEL() * 3
     thingTop = MAX(0, MIN(thingTop, LEN(thingNames) - fit))

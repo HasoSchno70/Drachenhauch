@@ -32,6 +32,7 @@ CONST K AS INTEGER = 16
 DIM erde AS INTEGER = RGB(38, 44, 62)
 DIM erdeHell AS INTEGER = RGB(48, 56, 76)
 DIM gras AS INTEGER = RGB(84, 150, 112)
+DIM eis AS INTEGER = RGB(170, 214, 240)
 DIM holz AS INTEGER = RGB(132, 96, 72)
 DIM warm AS INTEGER = RGB(255, 206, 120)
 DIM schrift AS INTEGER = RGB(236, 232, 214)
@@ -347,10 +348,11 @@ END SUB
 
 SUB schraege(x AS INTEGER, y AS INTEGER, links AS INTEGER, rechts AS INTEGER)
     DIM i AS INTEGER
+    DIM rand AS INTEGER = IIF(HOP_TILE_GRIP(h, x \ K, y \ K) < 0.5, eis, gras)
     FOR i = 0 TO K - 1
         DIM oben AS INTEGER = y + K - (links + (rechts - links) * (i + IIF(rechts > links, 1, 0)) \ K)
         BOX(x + i, oben, x + i, y + K - 1, erde)
-        BOX(x + i, oben, x + i, oben + 2, gras)
+        BOX(x + i, oben, x + i, oben + 2, rand)
     NEXT
 END SUB
 
@@ -374,7 +376,7 @@ SUB kacheln()
             CASE "#", "i", "/", "\", "s", "S", "z", "Z"
                 ' darunter ist Erde
             CASE ELSE
-                BOX(x, y, x + K - 1, y + 2, IIF(CHR$(t[i]) = "i", RGB(170, 214, 240), gras))
+                BOX(x, y, x + K - 1, y + 2, IIF(CHR$(t[i]) = "i", eis, gras))
                 IF r > 0.35 AND CHR$(t[i]) = "#" THEN LINE(x + INT(r * 13), y, x + INT(r * 13) + INT(SIN(uhr * 2 + x) * 1.6), y - 4, gras)
             END SELECT
         CASE "="
@@ -724,7 +726,7 @@ SUB figur(p AS INTEGER)
     END IF
     ' nach einem Treffer blinkt sie
     IF z = "hurt" AND INT(uhr * 20) MOD 2 = 0 THEN EXIT SUB
-    DIM bein AS FLOAT = IIF(z = "run" OR z = "push", SIN(uhr * IIF(z = "push", 9, 18)) * 4, IIF(z = "jump" OR z = "fall", 3, 1.5))
+    DIM bein AS FLOAT = IIF(z = "run" OR z = "push", SIN(uhr * IIF(z = "push", 9, 18)) * 4, IIF(z = "jump" OR z = "fall" OR z = "slip", 3, 1.5))
     DIM mantel AS INTEGER = IIF(p = 0, RGB(178, 74, 78), RGB(66, 128, 140))
     ' Schein der Handlaterne, Beine, Mantel, Kopf, Hut
     CIRCLE_GRADIENT(x + b * 9, y - 8, 34, RGBA(255, 200, 110, 90), RGBA(255, 200, 110, 1))
@@ -740,6 +742,8 @@ SUB figur(p AS INTEGER)
     LINE(x + b * 2, y - 11, x + b * 8, hand - 2, mantel)
     ' der andere Arm greift nach der Kante oder stemmt sich gegen den Stein
     IF z = "hang" THEN LINE(x - b, y - 11, x + b * 5, y - 20, mantel)
+    ' und rudert auf dem Eis
+    IF z = "slip" THEN LINE(x - b, y - 11, x - b * 7, y - 13 + INT(SIN(uhr * 20) * 4), mantel)
     IF HOP_CARRIED(h, p) >= 0 THEN
         LINE(x - 4, y - 11, x - 6, y - 20, mantel)
         LINE(x + 4, y - 11, x + 6, y - 20, mantel)

@@ -142,12 +142,12 @@ Millisekunden.
 | `hero` | die Figur | siehe unten |
 | `item name` | etwas zum Einsammeln | `size b h`, `gives zähler [menge]`, `heals n`, `safe ms`, `boost wert zahl [ms]`, `boost wert zahl hit`, `back ms` |
 | `mark name` | eine Stelle, die meldet, wenn die Figur sie betritt | `size b h`, `checkpoint`, `air`, `bounce px`, `wind x y`, `opens tür [ms]`, `toggles tür`, `holds tür [ms]`, `leads marke [up]` |
-| `platform name` | eine Plattform | `size b h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `blink ms [ms] [ms]`, `falls ms`, `back ms` |
+| `platform name` | eine Plattform | `size b h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `grip x`, `blink ms [ms] [ms]`, `falls ms`, `back ms` |
 | `enemy name` | ein Gegner | siehe unten |
 | `shot name` | ein Schuss | `size b h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
-| `door name` | eine Tür | `size b h`, `key zähler [menge]`, `open` |
-| `block name` | ein Block, der brechen kann | `size b h`, `head`, `hit`, `step ms`, `bridge`, `drops name`, `back ms` |
-| `crate name` | eine Kiste zum Schieben und Werfen | `size b h`, `heavy` |
+| `door name` | eine Tür | `size b h`, `key zähler [menge]`, `open`, `grip x` |
+| `block name` | ein Block, der brechen kann | `size b h`, `head`, `hit`, `step ms`, `bridge`, `grip x`, `drops name`, `back ms` |
+| `crate name` | eine Kiste zum Schieben und Werfen | `size b h`, `heavy`, `grip x` |
 | `rope name` | ein Seil zum Schwingen | `length px` |
 | `level name "Titel"` | ein Level | `zeichen = name`, `room`, `scroll x [y]`, `map` |
 
@@ -210,6 +210,7 @@ Alles hat eine Vorgabe; eine Figur ganz ohne Zeilen läuft und springt sofort.
 | `breath` | 0 | so viele ms reicht die Luft unter Wasser (0 = ewig) |
 | `push` | 50 | schiebt Kisten so schnell, höchstens 120 (0 = kann sie nicht) |
 | `belt` | 60 | Tempo der Laufbänder |
+| `grip` | 0 | so gut hält sie mindestens, auch auf Eis (1 = rutscht nie) |
 | `health`, `safe` | 1, 1000 | Leben und sichere Zeit nach einem Treffer |
 | `shoot schuss ms [zähler]` | | womit sie schießt, die Pause danach und was jeder Schuss kostet |
 
@@ -416,16 +417,44 @@ andere bekommt im Level ein eigenes Zeichen:
 | `slope_up_low`, `slope_up_high` | flache Schräge nach rechts hinauf, zwei Kacheln |
 | `slope_down_high`, `slope_down_low` | flache Schräge nach rechts hinunter |
 | `bridge_up`, `bridge_down` | Schräge zum Durchspringen |
-| `ice` | rutschig |
+| `ice` | rutschig, wie `solid grip 0.12` |
 | `belt_left`, `belt_right` | Laufband |
 
 Die Ränder links und rechts sind zu, unten fällt man
 hinaus. Ein Ding im Becken steht im Wasser.
 
+### Glatter Boden
+
+`grip` hinter einer Kachelart sagt, wie gut es darauf hält, von 1 (fest) bis 0
+(spiegelglatt). `platform`, `door`, `block` und `crate` haben dafür eine eigene Zeile:
+
+```text
+platform scholle
+  grip 0.1
+
+level see
+  e = slope_down grip 0.12
+  m = solid grip 0.4
+```
+
+Je weniger Halt, desto langsamer kommt die Figur in Gang und desto weiter rutscht sie,
+wenn man loslässt. Auf einer Schräge mit weniger als etwa 0.2 gleitet sie von selbst
+hinunter und kommt nur mit Anlauf hinauf. Solange sie ohne Eingabe rutscht, ist ihr
+Zustand `slip`.
+
+Gegner rutschen genauso. Wer das nicht soll, bekommt `grip 1`, und als Gegenstand werden
+daraus Steigeisen:
+
+```text
+item steigeisen
+  boost grip 1 10000
+```
+
 ## Aus Tiled oder aus einem Feld
 
 `HOP_LEVEL_LOAD` liest eine Karte aus Tiled (JSON, Kacheln als CSV). Die
-Kachelart steht im Tileset in der Eigenschaft `kind` (`slope_up`, `ice`).
+Kachelart steht im Tileset in der Eigenschaft `kind` (`slope_up`, `ice`), wie gut
+sie hält, als Zahl in `grip`.
 Kennt ein Tileset nur `solid`, wie es `tile_collide` liest, geht das auch;
 ohne beides ist jede Kachel fest. Objekte werden zu Dingen: ihr Typ ist der
 Name aus der `.hop`-Datei, der Typ `start` ist der Start der Figur, ein
@@ -647,7 +676,8 @@ einem Level mit `scroll` bleibt es ein Bild.
 | `HOP_LEVEL_HEIGHT(hop)` | Höhe des Levels in Pixeln |
 | `HOP_TILE_SIZE(hop)` | Seite einer Kachel |
 | `HOP_TILE$(hop, column, row)` | Art einer Kachel (`solid`, `slope_up` …), `""` außerhalb |
-| `HOP_SET_TILE(hop, column, row, kind, image = -1)` | setzt eine Kachel; `FALSE`, wenn dort jemand im Weg ist |
+| `HOP_TILE_GRIP(hop, column, row)` | wie gut es auf einer Kachel hält: 1 = fest, 0 = spiegelglatt |
+| `HOP_SET_TILE(hop, column, row, kind, image = -1, grip = -1)` | setzt eine Kachel; `FALSE`, wenn dort jemand im Weg ist |
 | `HOP_TILES(hop, column, row, columns, rows)` | die Bildnummern eines Ausschnitts, Reihe um Reihe: Zeichen der Karte oder GID aus Tiled, 0 = leer |
 | `HOP_SET_INPUT(hop, x, y, jump, run = FALSE, dash = FALSE, player = 0)` | was der Spieler hält: Richtung -1 bis 1, Springen, Rennen, Sprint |
 | `HOP_STEP(hop, dt)` | rechnet die vergangenen Sekunden weiter |
@@ -655,7 +685,7 @@ einem Level mit `scroll` bleibt es ein Bild.
 | `HOP_Y(hop, player = 0)` | Höhe der Füße zum Zeichnen |
 | `HOP_VX(hop, player = 0)` | Geschwindigkeit nach rechts |
 | `HOP_VY(hop, player = 0)` | Geschwindigkeit nach unten |
-| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `jump`, `fall`, `glide`, `pound`, `duck`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` oder `dead` |
+| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `slip`, `jump`, `fall`, `glide`, `pound`, `duck`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` oder `dead` |
 | `HOP_FACING(hop, player = 0)` | 1 = schaut nach rechts, -1 = nach links |
 | `HOP_ON_GROUND(hop, player = 0)` | steht sie? |
 | `HOP_PUSH(hop, vx, vy, player = 0)` | stößt sie; die Steuerung setzt kurz aus |

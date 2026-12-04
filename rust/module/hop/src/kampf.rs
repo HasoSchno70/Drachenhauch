@@ -300,7 +300,7 @@ fn gegner_fahren_mit_und_kommen_heim() {
     for _ in 0..500 { still(&mut s, 1); assert_eq!(s.w.dinge[0].x - s.w.dinge[1].x, d); }
     // Nach dem Tod der Figur stehen Lebende am Platz, Besiegte bleiben weg.
     let mut s = spiel("enemy g\n  walk", "............\n.@..g...g...\n############");
-    let fest = crate::welt::Kachel { art: crate::welt::Art::Fest, bild: 35 };
+    let fest = crate::welt::Kachel::neu(crate::welt::Art::Fest, 35);
     assert!(!s.kachel_setzen(12 + 8, fest), "auch ein Gegner ist im Weg");
     assert!(s.kachel_setzen(8, fest));
     s.toeten(0);
@@ -321,7 +321,7 @@ fn stand_und_wieder_laden() {
     let (t, f) = (nr(&s, "t"), nr(&s, "s"));
     s.w.dinge[t].soll = true;
     s.w.dinge[f].werte.push(("farbe".into(), crate::sprache::W::Text("blau".into())));
-    s.kachel_setzen(2, crate::welt::Kachel { art: crate::welt::Art::Eis, bild: 5 });
+    s.kachel_setzen(2, crate::welt::Kachel::neu(crate::welt::Art::Eis, 5));
     let stand = s.sichern();
     let mut n = Spiel::neu(s.k.clone());
     n.laden(&stand).unwrap();
@@ -368,7 +368,7 @@ fn fehler_der_neuen_zeilen() {
         ("enemy g\n  shoot s 100\nitem s", "t:2: s steht hier fuer ein Ding der Art shot"),
         ("mark m\n  opens m", "t:2: m steht hier fuer ein Ding der Art door"),
         ("enemy g\n  speed -4", "t:2: speed muss 0 bis 5000 sein"),
-        ("door t\n  walk", "t:2: door kennt 'walk' nicht -- es gibt size, key, open, name = ..."),
+        ("door t\n  walk", "t:2: door kennt 'walk' nicht -- es gibt size, key, open, grip, name = ..."),
         ("block b\n  head 3", "t:2: am Ende steht noch '3'"),
         ("boss b", "t:1: ohne Einzug steht tile, hero, item"),
     ] {

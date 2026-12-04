@@ -324,11 +324,13 @@ impl Spiel {
     /// Weg ist, und kehrt an Waenden um.
     fn rutschen(&mut self, i: usize, l: &mut Figur, r: i32) {
         let Some((tempo, bleibt, prallt)) = self.k.bauten[self.w.dinge[i].bau].panzer else { return };
-        let sonst = std::mem::replace(&mut l.k.speed, tempo);
+        // Er liegt fest, auch auf einer glatten Schraege.
+        let sonst = (l.k.speed, l.k.grip);
+        (l.k.speed, l.k.grip) = (tempo, 1.0);
         l.vx = r as f64 * tempo;
         l.eingeben(Eingabe { x: r as f64, ..Default::default() });
         l.schritt(&self.w, &mut vec![]);
-        l.k.speed = sonst;
+        (l.k.speed, l.k.grip) = sonst;
         if r == 0 {
             let d = &mut self.w.dinge[i];
             d.lade += 1;

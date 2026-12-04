@@ -6,7 +6,7 @@ in den ersten Abschnitt „Was sich für bestehende Programme ändert“.
 Für den Abschnitt „Neu“ nach 2026.59: **Modul `hop`** -- bis zu vier Spieler
 zugleich, Kisten zum Schieben und Werfen, Seile zum Schwingen, an Kanten festhalten, Plattformen, die um Ecken fahren, unter der Figur
 wegfallen oder im Wechsel fest und durchlässig sind, Luft, die beim Tauchen
-knapp wird, Power-ups ohne Programmzeile (auch zum Wachsen), Gleiten, Stampfen, Schießen, Tore, Schalter auf Zeit, Panzer zum Wegtreten, Gegner an Wänden und Decken, eine Kamera, die von selbst weiterfährt, ein Bild, das sich für mehrere Spieler teilt, eine fertige Zeichenhilfe (`hop/view.dh`) und ein Editor zum Malen der Level (`hop/editor.dh`)
+knapp wird, Power-ups ohne Programmzeile (auch zum Wachsen), Gleiten, Stampfen, Schießen, Tore, Schalter auf Zeit, Panzer zum Wegtreten, Eis zum Rutschen, Gegner an Wänden und Decken, eine Kamera, die von selbst weiterfährt, ein Bild, das sich für mehrere Spieler teilt, eine fertige Zeichenhilfe (`hop/view.dh`) und ein Editor zum Malen der Level (`hop/editor.dh`)
 ([Handbuch](../modul-hop.md), Beispiel `examples/laternenwald`).
 
 Was bis 2026.59 hier stand, ist in die Notizen der jeweiligen Fassung

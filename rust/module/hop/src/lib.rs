@@ -40,6 +40,8 @@ mod treibproben;
 #[cfg(test)]
 mod feuerproben;
 #[cfg(test)]
+mod glatteis;
+#[cfg(test)]
 mod luftproben;
 #[cfg(test)]
 mod panzerproben;
@@ -69,7 +71,7 @@ use figur::Eingabe;
 use spiel::Spiel;
 use sprache::{gleich, ist_name, W};
 use spur::Spur;
-use welt::{Art, Kachel, Sorte, ARTEN, JE_SEKUNDE};
+use welt::{glatt, Art, Kachel, Sorte, ARTEN, JE_SEKUNDE};
 
 const HOP: u32 = 0;
 const MAX_GROESSE: usize = 16 * 1024 * 1024;
@@ -236,6 +238,12 @@ fn tile(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn tile_grip(r: &mut Ruf) -> Result<(), Fehler> {
+    let s = lauf(r)?;
+    r.gib_zahl(kachel_lage(r, s, 1)?.map_or(1.0, |i| (100 - s.w.kacheln[i].glatt) as f64 / 100.0));
+    Ok(())
+}
+
 fn set_tile(r: &mut Ruf) -> Result<(), Fehler> {
     let s = lauf(r)?;
     let Some(i) = kachel_lage(r, s, 1)? else {
@@ -244,12 +252,17 @@ fn set_tile(r: &mut Ruf) -> Result<(), Fehler> {
     let name = r.text(3)?;
     let art = Art::aus(name).ok_or_else(|| r.fehler(&format!("die Kachelart '{}' gibt es nicht", name)))?;
     let bild = r.ganz_oder(4, -1)?;
+    let halt = if r.anzahl() > 5 { r.zahl(5)? } else { -1.0 };
+    if halt > 1.0 { return Err(r.fehler(&format!("{} muss {} bis {} sein, nicht {}", "grip", 0, 1, halt))); }
+    let neu = Kachel::neu(art, 0);
+    let neu = if halt < 0.0 { neu } else { Kachel { glatt: glatt(halt), ..neu } };
     let bild = if art == Art::Leer && bild < 0 { 0 } else if bild >= 0 { bild } else {
         // So, wie das Level diese Art sonst zeichnet.
-        s.karte.kacheln.iter().find(|k| k.art == art).map(|k| k.bild)
+        let gibt = |genau: bool| s.karte.kacheln.iter().find(|k| k.art == art && (!genau || k.glatt == neu.glatt));
+        gibt(true).or(gibt(false)).map(|k| k.bild)
             .unwrap_or_else(|| ARTEN.iter().find(|a| a.1 == art).map_or(0, |a| a.2 as i64))
     };
-    r.gib_bool(s.kachel_setzen(i, Kachel { art, bild }));
+    r.gib_bool(s.kachel_setzen(i, Kachel { bild, ..neu }));
     Ok(())
 }
 
@@ -720,7 +733,8 @@ modul!("hop",
         befehl!("HOP_LEVEL_HEIGHT", "HOP_LEVEL_HEIGHT(hop: HOP) AS INTEGER", level_height),
         befehl!("HOP_TILE_SIZE", "HOP_TILE_SIZE(hop: HOP) AS INTEGER", tile_size),
         befehl!("HOP_TILE$", "HOP_TILE$(hop: HOP, column: INTEGER, row: INTEGER) AS STRING", tile),
-        befehl!("HOP_SET_TILE", "HOP_SET_TILE(hop: HOP, column: INTEGER, row: INTEGER, kind: STRING, image: INTEGER = -1) AS BOOLEAN", set_tile),
+        befehl!("HOP_SET_TILE", "HOP_SET_TILE(hop: HOP, column: INTEGER, row: INTEGER, kind: STRING, image: INTEGER = -1, grip: FLOAT = -1) AS BOOLEAN", set_tile),
+        befehl!("HOP_TILE_GRIP", "HOP_TILE_GRIP(hop: HOP, column: INTEGER, row: INTEGER) AS FLOAT", tile_grip),
         befehl!("HOP_TILES", "HOP_TILES(hop: HOP, column: INTEGER, row: INTEGER, columns: INTEGER, rows: INTEGER) AS ARRAY OF INTEGER", tiles),
         befehl!("HOP_SET_INPUT", "HOP_SET_INPUT(hop: HOP, x: FLOAT, y: FLOAT, jump: BOOLEAN, run: BOOLEAN = FALSE, dash: BOOLEAN = FALSE, player: INTEGER = 0)", set_input),
         befehl!("HOP_STEP", "HOP_STEP(hop: HOP, dt: FLOAT)", step),
@@ -802,6 +816,7 @@ doku!(
         ("HOP_LEVEL_HEIGHT", "Hoehe des Levels in Pixeln", "height of the level in pixels"),
         ("HOP_TILE_SIZE", "Seite einer Kachel in Pixeln", "side of a tile in pixels"),
         ("HOP_TILE$", "die Art einer Kachel (solid, slope_up ...), \"\" ausserhalb", "the kind of a tile (solid, slope_up ...), \"\" outside"),
+        ("HOP_TILE_GRIP", "wie gut es auf einer Kachel haelt: 1 = fest, 0 = spiegelglatt", "how well a tile holds: 1 = firm, 0 = slick as glass"),
         ("HOP_SET_TILE", "setzt eine Kachel; FALSE, wenn dort gerade jemand im Weg ist", "sets a tile; FALSE if somebody is in the way there"),
         ("HOP_TILES", "die Bildnummern eines Ausschnitts, Reihe um Reihe: Zeichen der Karte oder GID aus Tiled, 0 = leer",
                       "the image numbers of a section, row by row: character of the map or GID from Tiled, 0 = empty"),
@@ -956,6 +971,8 @@ doku!(
         ("{} ist kein JSON: {}", "{} is not JSON: {}"),
         ("{} ist keine Karte aus Tiled (JSON)", "{} is not a map from Tiled (JSON)"),
         ("Kachel {}: die Art '{}' gibt es nicht", "tile {}: there is no kind '{}'"),
+        ("Kachel {}: grip muss 0 bis 1 sein, nicht {}", "tile {}: grip must be 0 to 1, not {}"),
+        ("grip steht hier nur bei einer Kachel -- bei {} gehoert es unter den Kopf", "grip only follows a tile here -- for {} it goes below the head"),
         ("{}: die Kacheln muessen quadratisch sein, mit gerader Seite von 4 bis {}", "{}: the tiles must be square, with an even side from 4 to {}"),
         ("{} hat keine Kachelebene", "{} has no tile layer"),
         ("{} hat keine Kachelebene {}", "{} has no tile layer {}"),

@@ -142,12 +142,12 @@ are pixels, speeds pixels per second, times milliseconds.
 | `hero` | the hero | see below |
 | `item name` | something to collect | `size w h`, `gives count [amount]`, `heals n`, `safe ms`, `boost value number [ms]`, `boost value number hit`, `back ms` |
 | `mark name` | a spot that reports when the hero enters it | `size w h`, `checkpoint`, `air`, `bounce px`, `wind x y`, `opens door [ms]`, `toggles door`, `holds door [ms]`, `leads mark [up]` |
-| `platform name` | a platform | `size w h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `blink ms [ms] [ms]`, `falls ms`, `back ms` |
+| `platform name` | a platform | `size w h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `grip x`, `blink ms [ms] [ms]`, `falls ms`, `back ms` |
 | `enemy name` | an enemy | see below |
 | `shot name` | a shot | `size w h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
-| `door name` | a door | `size w h`, `key count [amount]`, `open` |
-| `block name` | a block that can break | `size w h`, `head`, `hit`, `step ms`, `bridge`, `drops name`, `back ms` |
-| `crate name` | a crate to push and throw | `size w h`, `heavy` |
+| `door name` | a door | `size w h`, `key count [amount]`, `open`, `grip x` |
+| `block name` | a block that can break | `size w h`, `head`, `hit`, `step ms`, `bridge`, `grip x`, `drops name`, `back ms` |
+| `crate name` | a crate to push and throw | `size w h`, `heavy`, `grip x` |
 | `rope name` | a rope to swing on | `length px` |
 | `level name "Title"` | a level | `character = name`, `room`, `scroll x [y]`, `map` |
 
@@ -210,6 +210,7 @@ Everything has a default; a hero without any lines runs and jumps at once.
 | `breath` | 0 | for so many ms the air lasts under water (0 = for ever) |
 | `push` | 50 | pushes crates at this speed, at most 120 (0 = cannot) |
 | `belt` | 60 | speed of conveyor belts |
+| `grip` | 0 | how well the hero holds at least, even on ice (1 = never slips) |
 | `health`, `safe` | 1, 1000 | health and safe time after a hit |
 | `shoot shot ms [count]` | | what the hero shoots, the pause after it and what each shot costs |
 
@@ -413,16 +414,43 @@ else gets a character of its own in the level:
 | `slope_up_low`, `slope_up_high` | gentle slope up to the right, two tiles |
 | `slope_down_high`, `slope_down_low` | gentle slope down to the right |
 | `bridge_up`, `bridge_down` | one-way slope |
-| `ice` | slippery |
+| `ice` | slippery, like `solid grip 0.12` |
 | `belt_left`, `belt_right` | conveyor belt |
 
 The left and right edges are closed, at the bottom one falls out.
 A thing inside a pool stands in the water.
 
+### Slippery ground
+
+`grip` after a kind of tile says how well it holds, from 1 (firm) to 0 (slick as glass).
+`platform`, `door`, `block` and `crate` have a line of their own for it:
+
+```text
+platform scholle
+  grip 0.1
+
+level see
+  e = slope_down grip 0.12
+  m = solid grip 0.4
+```
+
+The less grip, the slower the hero gets going and the further they slide after letting
+go. On a slope with less than about 0.2 they glide down by themselves and only get up
+with a run-up. While they slide without any input, their state is `slip`.
+
+Enemies slide just the same. One that should not gets `grip 1`, and as an item that
+makes crampons:
+
+```text
+item steigeisen
+  boost grip 1 10000
+```
+
 ## From Tiled or from an array
 
 `HOP_LEVEL_LOAD` reads a map from Tiled (JSON, tiles as CSV). The kind of tile
-is in the tileset in the property `kind` (`slope_up`, `ice`). If a tileset
+is in the tileset in the property `kind` (`slope_up`, `ice`), how well it
+holds as a number in `grip`. If a tileset
 only knows `solid`, the way `tile_collide` reads it, that works too; without
 either, every tile is solid. Objects become things: their type is the name
 from the `.hop` file, the type `start` is the start of the hero, a rectangle
@@ -644,7 +672,8 @@ END IF
 | `HOP_LEVEL_HEIGHT(hop)` | height of the level in pixels |
 | `HOP_TILE_SIZE(hop)` | side of a tile |
 | `HOP_TILE$(hop, column, row)` | kind of a tile (`solid`, `slope_up` …), `""` outside |
-| `HOP_SET_TILE(hop, column, row, kind, image = -1)` | sets a tile; `FALSE` if somebody is in the way there |
+| `HOP_TILE_GRIP(hop, column, row)` | how well a tile holds: 1 = firm, 0 = slick as glass |
+| `HOP_SET_TILE(hop, column, row, kind, image = -1, grip = -1)` | sets a tile; `FALSE` if somebody is in the way there |
 | `HOP_TILES(hop, column, row, columns, rows)` | the image numbers of a section, row by row: character of the map or GID from Tiled, 0 = empty |
 | `HOP_SET_INPUT(hop, x, y, jump, run = FALSE, dash = FALSE, player = 0)` | what the player holds: direction -1 to 1, jump, run, dash |
 | `HOP_STEP(hop, dt)` | moves on by the seconds that passed |
@@ -652,7 +681,7 @@ END IF
 | `HOP_Y(hop, player = 0)` | height of the feet for drawing |
 | `HOP_VX(hop, player = 0)` | speed to the right |
 | `HOP_VY(hop, player = 0)` | speed downwards |
-| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `jump`, `fall`, `glide`, `pound`, `duck`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` or `dead` |
+| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `slip`, `jump`, `fall`, `glide`, `pound`, `duck`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` or `dead` |
 | `HOP_FACING(hop, player = 0)` | 1 = looks to the right, -1 = to the left |
 | `HOP_ON_GROUND(hop, player = 0)` | does the hero stand on something? |
 | `HOP_PUSH(hop, vx, vy, player = 0)` | pushes the hero; the controls pause for a moment |

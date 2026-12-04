@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use crate::figur::Werte;
 use crate::kamera::Raum;
 use crate::kraft::{Dauer, Kraft};
-use crate::welt::{Art, Fahrt, Kachel, Sorte, Takt, ARTEN, JE_SEKUNDE};
+use crate::welt::{Art, Fahrt, glatt, Kachel, Sorte, Takt, ARTEN, JE_SEKUNDE};
 
 /// Hoechstens so viele Kacheln hat ein Level.
 pub const MAX_KACHELN: usize = 4_000_000;
@@ -39,6 +39,8 @@ pub struct Bau {
     pub kraefte: Vec<Kraft>,
     pub speicher: bool,
     pub steg: bool,
+    /// platform, door, block, crate: wie glatt es darauf ist.
+    pub glatt: u8,
     pub fahrt: Option<Fahrt>,
     /// platform: im Wechsel fest und durchlaessig.
     pub takt: Option<Takt>,
@@ -123,12 +125,12 @@ struct Verweis { von: usize, wie: Zeigt, name: String, zeile: usize }
 const KOEPFE: [(&str, Sorte, &str); 9] = [
     ("item", Sorte::Gegenstand, "size, gives, heals, safe, boost, back"),
     ("mark", Sorte::Marke, "size, checkpoint, air, bounce, wind, opens, toggles, holds, leads"),
-    ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge, blink, falls, back"),
+    ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge, grip, blink, falls, back"),
     ("enemy", Sorte::Gegner, "size, walk, edge, crawl, hop, chase, fly, move, loop, time, wait, wave, shoot, stomp, shell, damage, drops, back, free"),
     ("shot", Sorte::Schuss, "size, speed, gravity, damage, time, aim, friendly"),
-    ("door", Sorte::Tuer, "size, key, open"),
-    ("block", Sorte::Block, "size, head, hit, step, bridge, drops, back"),
-    ("crate", Sorte::Kiste, "size, heavy"),
+    ("door", Sorte::Tuer, "size, key, open, grip"),
+    ("block", Sorte::Block, "size, head, hit, step, bridge, grip, drops, back"),
+    ("crate", Sorte::Kiste, "size, heavy, grip"),
     ("rope", Sorte::Seil, "length"),
 ];
 
@@ -138,7 +140,7 @@ impl Sorte {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Was { Kachel(Art), Ding(usize) }
+pub enum Was { Kachel(Art, u8), Ding(usize) }
 
 #[derive(Clone, Debug, Default)]
 pub struct Level {
@@ -250,6 +252,14 @@ fn ganz(w: &[String], i: usize, was: &str, von: i64, bis: i64) -> Result<i64, St
     Ok(x as i64)
 }
 
+/// Wie gut es haelt, 0 bis 1; liefert, wie glatt das ist.
+fn halt(w: &[String], i: usize) -> Result<u8, String> {
+    match zahl(w, i, "grip")? {
+        x if (0.0..=1.0).contains(&x) => Ok(glatt(x)),
+        x => Err(format!("{} muss {} bis {} sein, nicht {}", "grip", 0, 1, x)),
+    }
+}
+
 fn ende(w: &[String], n: usize) -> Result<(), String> {
     match w.get(n) { Some(s) => Err(format!("am Ende steht noch '{}'", s.trim_start_matches('"'))), None => Ok(()) }
 }
@@ -284,7 +294,7 @@ pub fn lesen(quelle: &str, name: &str) -> Result<Katalog, String> {
 fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
     let mut k = Katalog { name: name.into(), t: 16, werte: Werte::default(), gross: (12, 22), schuss: None, bauten: vec![], levels: vec![] };
     // Zeichen eines Levels: (Level, Zeichen, Name, Zeile) -- aufgeloest, wenn alles gelesen ist.
-    let mut offen: Vec<(usize, char, String, usize)> = vec![];
+    let mut offen: Vec<(usize, char, String, Option<u8>, usize)> = vec![];
     let mut verweise: Vec<Verweis> = vec![];
     let mut kopf: Option<Kopf> = None;
     let mut held = false;
@@ -348,9 +358,10 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
                 };
                 if w.get(1).map(|s| s.as_str()) != Some("=") { return Err((nr, format!("{} steht hier ohne =", z))); }
                 let Some(n) = w.get(2) else { return Err((nr, format!("{}: es fehlt ein Name", z))) };
-                ende(&w, 3).map_err(f)?;
+                let halt = if w.get(3).map(|s| s.as_str()) == Some("grip") { Some(halt(&w, 4).map_err(f)?) } else { None };
+                ende(&w, if halt.is_some() { 5 } else { 3 }).map_err(f)?;
                 if z == '@' { return Err((nr, "@ ist der Start der Figur".into())); }
-                offen.push((*i, z, n.clone(), nr));
+                offen.push((*i, z, n.clone(), halt, nr));
             }
         }
     }
@@ -375,9 +386,10 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
             Zeigt::Held(..) => {}
         }
     }
-    for (l, z, n, nr) in offen {
+    for (l, z, n, halt, nr) in offen {
         let was = match (Art::aus(&n), k.bauten.iter().position(|b| gleich(&b.name, &n))) {
-            (Some(a), _) => Was::Kachel(a),
+            (Some(a), _) => Was::Kachel(a, halt.unwrap_or(Kachel::neu(a, 0).glatt)),
+            (_, Some(_)) if halt.is_some() => return Err((nr, format!("grip steht hier nur bei einer Kachel -- bei {} gehoert es unter den Kopf", n))),
             (_, Some(i)) => Was::Ding(i),
             _ => return Err((nr, format!("'{}' ist weder eine Kachelart noch ein Ding der Datei", n))),
         };
@@ -511,6 +523,7 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
             bis = 3;
         }
         (Plattform | Block, "bridge") => b.steg = true,
+        (Plattform | Tuer | Block | Kiste, "grip") => { b.glatt = halt(w, 1)?; bis = 2; }
         (Plattform, "blink") => {
             let fest = zeit(1, 10)?;
             let weg = if w.len() > 2 { zeit(2, 10)? } else { fest };
@@ -612,10 +625,11 @@ impl Katalog {
             for tx in 0..breite {
                 let c = z.next().unwrap_or('.');
                 let was = wie.and_then(|l| self.levels[l].zeichen.get(&c).copied())
-                    .or_else(|| ARTEN.iter().find(|a| a.2 == c && c != '\0').map(|a| Was::Kachel(a.1)));
-                let mut art = Art::Leer;
+                    .or_else(|| ARTEN.iter().find(|a| a.2 == c && c != '\0').map(|a| Was::Kachel(a.1, Kachel::neu(a.1, 0).glatt)));
+                let mut kachel = Kachel::neu(Art::Leer, 0);
                 match was {
-                    Some(Was::Kachel(a)) => art = a,
+                    Some(Was::Kachel(Art::Leer, _)) => {}
+                    Some(Was::Kachel(art, glatt)) => kachel = Kachel { art, bild: c as i64, glatt },
                     Some(Was::Ding(b)) => k.dinge.push(self.stelle(b, tx as i32, ty as i32)),
                     None if c == '@' => {
                         if start.is_some() { return Err((*nr, "@ steht schon da".into())); }
@@ -623,9 +637,8 @@ impl Katalog {
                     }
                     None => return Err((*nr, format!("das Zeichen '{}' kennt das Level nicht", c))),
                 }
-                let mut kachel = Kachel { art, bild: if art == Art::Leer { 0 } else { c as i64 } };
                 // Ein Ding im Becken steht im Wasser und nicht in einem Loch darin.
-                if !matches!(was, Some(Was::Kachel(_))) {
+                if !matches!(was, Some(Was::Kachel(..))) {
                     let i = k.kacheln.len();
                     let nass = |j: Option<usize>| j.map(|j| k.kacheln[j]).filter(|k| k.art == Art::Wasser);
                     let links = if tx > 0 { i.checked_sub(1) } else { None };

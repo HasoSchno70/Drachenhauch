@@ -133,7 +133,7 @@ fn ohne_halt_faellt_er() {
     let mut s = spiel("enemy g\n  size 10 10\n  crawl", "..........\n....#.....\n....g.....\n..........\n..........\n@.........\n##########");
     still(&mut s, 2);
     assert_eq!(wo(&s).2, 180);
-    assert!(s.kachel_setzen(14, Kachel { art: Art::Leer, bild: 0 }));
+    assert!(s.kachel_setzen(14, Kachel::neu(Art::Leer, 0)));
     still(&mut s, 120);
     assert_eq!((wo(&s).1, wo(&s).2), (86, 0));
 }

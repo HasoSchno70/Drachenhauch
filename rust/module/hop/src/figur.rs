@@ -52,6 +52,7 @@ werte! {
     push = 50.0, 0.0, 120.0;
     climb = 80.0, 0.0, 5000.0;
     swim = 100.0, 0.0, 5000.0;
+    grip = 0.0, 0.0, 1.0;
     breath = 0.0, 0.0, 1e6;
     belt = 60.0, 0.0, 5000.0;
     health = 1.0, 1.0, 1e6;
@@ -69,7 +70,7 @@ pub struct Eingabe {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Zustand { Steht, Laeuft, Bremst, Springt, Faellt, Geduckt, Rutscht, Klettert, Schwimmt, Dash, Getroffen, Tot, Fliegt, Haengt, Schiebt, Schwingt, Gleitet, Stampft }
+pub enum Zustand { Steht, Laeuft, Bremst, Springt, Faellt, Geduckt, Rutscht, Klettert, Schwimmt, Dash, Getroffen, Tot, Fliegt, Haengt, Schiebt, Schwingt, Gleitet, Stampft, Schlittert }
 
 impl Zustand {
     pub fn name(self) -> &'static str {
@@ -92,6 +93,7 @@ impl Zustand {
             Zustand::Schwingt => "swing",
             Zustand::Gleitet => "glide",
             Zustand::Stampft => "pound",
+            Zustand::Schlittert => "slip",
         }
     }
 }
@@ -711,8 +713,12 @@ impl Figur {
         let k = self.k.clone();
         let geduckt = self.h != self.hoch();
         let fuss = self.fuss();
-        let unter = [w.art_bei(self.mitte(), fuss), w.art_bei(self.x, fuss), w.art_bei(self.x + self.w - 1, fuss)];
-        let unter = unter.into_iter().find(|a| *a != Art::Leer).unwrap_or(Art::Leer);
+        // Worauf sie steht, wie gut es dort haelt und wohin es zieht.
+        let platte = w.platte_unter(self.x, self.w, fuss);
+        let unter = w.kachel_unter(self.x, self.w, fuss);
+        let glatt = unter.map(|k| k.glatt).or(platte.map(|i| w.dinge[i].glatt)).unwrap_or(0);
+        let halt = (1.0 - glatt as f64 / 100.0).max(k.grip);
+        let unter = unter.map_or(Art::Leer, |k| k.art);
 
         // Was sie traegt: ein Band sofort, eine Plattform beim Absprung (am
         // Boden faehrt sie schon mit, siehe Spiel::platten).
@@ -720,7 +726,7 @@ impl Figur {
         if self.boden {
             if !war_boden { self.landen(m); }
             let band = match unter { Art::BandLinks => -k.belt, Art::BandRechts => k.belt, _ => 0.0 };
-            let platte = w.platte_unter(self.x, self.w, fuss).map_or(0.0, |i| w.tempo(i).0);
+            let platte = platte.map_or(0.0, |i| w.tempo(i).0);
             self.trag = band + platte;
             mit = band;
             self.gnade = k.coyote / 1000.0;
@@ -730,7 +736,16 @@ impl Figur {
         let tempo = if self.ein.rennen && k.run > 0.0 { k.run } else { k.speed } * if geduckt { 0.4 } else { 1.0 };
         let ziel = ex * tempo;
         let mut um = if ziel * self.vx >= 0.0 && ziel.abs() >= self.vx.abs() && ziel != 0.0 { k.accel } else { k.brake };
-        if !self.boden { um *= k.air } else if unter == Art::Eis { um *= 0.12 }
+        if !self.boden { um *= k.air } else {
+            um *= halt;
+            // Auf einer glatten Schraege zieht es sie bergab, bis etwas im Weg ist.
+            let zug = self.schwere() * unter.hang() * (1.0 - halt);
+            let hin = zug.signum();
+            let hoechstens = k.speed.max(k.run) * 1.5;
+            if zug != 0.0 && self.vx * hin < hoechstens && self.frei(w, hin as i32, 0) {
+                self.vx = hin * (self.vx * hin + zug.abs() * DT).min(hoechstens);
+            }
+        }
         if self.starr > 0.0 { um *= 0.15; }
         let bremst = self.boden && ex * self.vx < 0.0 && self.vx.abs() > k.speed * 0.3;
         self.vx = naeher(self.vx, ziel, um * DT);
@@ -789,6 +804,7 @@ impl Figur {
             }
             else if self.h != self.hoch() { Zustand::Geduckt }
             else if bremst { Zustand::Bremst }
+            else if ex == 0.0 && self.vx != 0.0 && halt < 0.5 { Zustand::Schlittert }
             else if self.vx != 0.0 || ex != 0.0 { Zustand::Laeuft }
             else { Zustand::Steht };
 

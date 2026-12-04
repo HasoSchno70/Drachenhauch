@@ -38,7 +38,7 @@ PRINT HOP_X(h); " "; HOP_STATE$(h)
 |---|---|
 | `HOP_LOAD(path) AS HOP`, `HOP_NEW(source, name = "hop") AS HOP`, `HOP_FREE` | read a file or a text / Datei oder Text lesen |
 | `HOP_LEVEL_START`, `HOP_LEVEL_LOAD`, `HOP_LEVEL_NEW`, `HOP_LEVELS` … | levels from the file, from Tiled, from rows / Level aus Datei, Tiled, Zeichenreihen |
-| `HOP_TILES`, `HOP_TILE$`, `HOP_SET_TILE` | the tiles to draw and to change / Kacheln zeichnen und ändern |
+| `HOP_TILES`, `HOP_TILE$`, `HOP_TILE_GRIP`, `HOP_SET_TILE` | the tiles to draw and to change / Kacheln zeichnen und ändern |
 | `HOP_SET_INPUT`, `HOP_STEP` | what the player holds, move on / was der Spieler hält, weiterrechnen |
 | `HOP_X`, `HOP_Y`, `HOP_STATE$`, `HOP_FACING`, `HOP_PUSH`, `HOP_SET` … | the hero / die Figur |
 | `HOP_SET_PLAYERS`, `HOP_PLAYERS`, `HOP_EVENT_PLAYER` | up to four players / bis zu vier Spieler |

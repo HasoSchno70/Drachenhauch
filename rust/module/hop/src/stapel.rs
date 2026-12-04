@@ -60,7 +60,7 @@ fn kiste_faellt_und_fuellt_die_grube() {
     still(&mut s, 120);
     assert_eq!((ort(&s, 0), ort(&s, 1)), ((48, 32), (48, 64)));
     // In eine Kiste setzt man keine Wand.
-    let wand = Kachel { art: Art::Fest, bild: 0 };
+    let wand = Kachel::neu(Art::Fest, 0);
     assert!(!s.kachel_setzen(2 * 6 + 3, wand) && s.kachel_setzen(2 * 6 + 4, wand));
     // Hinausgefallen: nach einer Sekunde liegt sie wieder da.
     let mut s = spiel("crate k", "......\n.k...@\n##..##");
