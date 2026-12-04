@@ -340,6 +340,7 @@ impl Spiel {
             self.druecken(p);
             let unten = self.f[p].y > self.w.hoehe * self.w.t;
             if unten { self.f[p].sterben(&mut m); } else if self.stachelt(p) { self.f[p].verletzen(1, 0, &mut m); }
+            self.f[p].atmen(&self.w, &mut m);
             self.melden_figur(p, m);
             if !self.f[p].tot() { self.kopfstoss(p); }
         }
@@ -511,6 +512,7 @@ impl Spiel {
                 Sorte::Gegenstand if neu => self.aufnehmen(p, i),
                 Sorte::Marke => {
                     let bau = &self.k.bauten[d.bau];
+                    if trifft && bau.luft { self.f[p].atem = 0.0; }
                     if trifft { wind = (wind.0 + bau.wind.0, wind.1 + bau.wind.1); }
                     if bau.feder > 0.0 {
                         if trifft && self.f[p].vy >= 0.0 {

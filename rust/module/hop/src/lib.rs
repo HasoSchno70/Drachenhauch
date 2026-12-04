@@ -20,6 +20,8 @@ use drachenhauch_modul::{art, befehl, doku, modul, typ, Fehler, Ruf, Wert};
 mod figur;
 mod kamera;
 #[cfg(test)]
+mod atem;
+#[cfg(test)]
 mod kampf;
 mod last;
 mod leben;
@@ -321,6 +323,7 @@ fn get(r: &mut Ruf) -> Result<(), Fehler> {
     match (name.as_str(), l.k.lesen(&name)) {
         ("width", _) => r.gib_zahl(l.w as f64),
         ("height", _) => r.gib_zahl(l.h as f64),
+        ("breath_left", _) => r.gib_zahl((l.k.breath - l.atem).max(0.0)),
         (_, Some(x)) => r.gib_zahl(x),
         _ => return Err(r.fehler(&format!("die Figur hat keinen Wert {} -- es gibt {}", name, figur::Werte::NAMEN.join(", ")))),
     }

@@ -10,6 +10,7 @@ hero
   jump_height 54
   jump_time 340
   swim 90
+  breath 5000
   ledge 260
   health 3
 
@@ -126,6 +127,10 @@ crate stein
 // Daran schwingt man sich ueber die Grube.
 rope ranke
   length 96
+// Hier steigen Blasen auf: Luft holen.
+mark blasen
+  size 14 24
+  air
 mark platte
   size 16 4
   holds schranke
@@ -149,7 +154,7 @@ mark schild2
 mark schild3
   text = "Das Floss nimmt dich mit. Eine Laterne merkt sich, wo du warst."
 mark schild4
-  text = "Im Wasser taucht man mit den Pfeilen und springt an der Oberflaeche heraus."
+  text = "Pfeile: tauchen. Die Luft reicht nicht ewig. Blasen geben neue."
 mark schild5
   text = "Die Feder schenkt dir einen zweiten Sprung in der Luft."
 mark schild6
@@ -252,6 +257,7 @@ level schlucht "In der Schlucht"
   q = blatt
   v = aufzug
   4 = schild4
+  B = blasen
   5 = schild5
   c = schnecke
   j = igel
@@ -278,8 +284,8 @@ level schlucht "In der Schlucht"
     ##########~~~~~~~~~##############.......######.............######################...#########################
     ##########~~~~~~~~~##############.......######.............######################...#########################
     ##########~~~~~~~~~##############.......######.............######################...#########################
-    ##########~~o~~~o~~##############.......######.............######################...#########################
-    ##########~~~~o~~~~##############.......######.............######################...#########################
+    ##########~~o~~~o~~~~~~~~~~o~~~##.......######.............######################...#########################
+    ##########~~~~o~~~~~~~~B~~~~~o~##.......######.............######################...#########################
     #################################.......######.............######################...#########################
     #################################.......######.............######################...#########################
     #################################.......######.............######################...#########################

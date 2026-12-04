@@ -291,6 +291,12 @@ CLASS HopView
         DIM name AS STRING = IIF(p = 0, "hero", "hero" + STR$(p + 1))
         DIM load AS INTEGER = HOP_CARRIED(world, p)
         IF load >= 0 THEN tall = tall - HOP_THING_GET(world, load, "height")
+        ' The air while diving, as a bar over the head.
+        DIM air AS FLOAT = HOP_GET(world, "breath_left", p)
+        IF HOP_HEALTH(world, p) > 0 AND air < HOP_GET(world, "breath", p) THEN
+            BOX(x - 10, y - tall - 8, x + 9, y - tall - 6, RGBA(0, 0, 0, 160))
+            BOX(x - 10, y - tall - 8, x - 10 + INT(19 * air / HOP_GET(world, "breath", p)), y - tall - 6, RGB(200, 236, 255))
+        END IF
         ' Safe after a hit: it blinks.
         IF HOP_HEALTH(world, p) = 0 OR (state = "hurt" AND INT(GET_TIME() * 12) MOD 2 = 0) THEN RETURN
         IF MAP_HAS(images, name) OR MAP_HAS(images, "hero") THEN

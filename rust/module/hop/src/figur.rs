@@ -49,6 +49,7 @@ werte! {
     push = 50.0, 0.0, 120.0;
     climb = 80.0, 0.0, 5000.0;
     swim = 100.0, 0.0, 5000.0;
+    breath = 0.0, 0.0, 1e6;
     belt = 60.0, 0.0, 5000.0;
     health = 1.0, 1.0, 1e6;
     safe = 1000.0, 0.0, 60000.0;
@@ -142,6 +143,8 @@ pub struct Figur {
     pub last: Option<(usize, i32)>,
     zug: f64,
     nass: bool,
+    /// So viel Atem ist verbraucht, in Millisekunden.
+    pub atem: f64,
     luftzeit: f64,
     /// Was an dieser Stelle weht (Pixel je Sekunde), setzt das Spiel.
     pub wind: (f64, f64),
@@ -169,7 +172,7 @@ impl Figur {
             boden: false, leben, zustand: Zustand::Faellt, ein: Eingabe::default(), trag: 0.0, puffer: 0.0,
             dash_will: 0.0, gnade: 0.0, luft: 0, springt: false, starr: 0.0, getroffen: 0.0, sicher: 0.0,
             durch: 0.0, dash_rest: 0.0, dash_frei: true, dash_richtung: (1.0, 0.0), klettert: false,
-            leiter_sperre: 0.0, griff: None, seil: None, last: None, zieht: false, zug: 0.0, nass: false, luftzeit: 0.0, wind: (0.0, 0.0), kopf: false,
+            leiter_sperre: 0.0, griff: None, seil: None, last: None, zieht: false, zug: 0.0, nass: false, atem: 0.0, luftzeit: 0.0, wind: (0.0, 0.0), kopf: false,
             alt: (0.0, 0.0), neu: (0.0, 0.0), schub: 0.0,
         }
     }
@@ -252,6 +255,23 @@ impl Figur {
         self.zustand = Zustand::Getroffen;
         self.pruefe_tod(m);
         true
+    }
+
+    /// Unter Wasser wird die Luft knapp. Ist sie weg, kostet jede Sekunde ein
+    /// Leben; darueber atmet sie doppelt so schnell wieder ein.
+    pub fn atmen(&mut self, w: &Welt, m: Melder) {
+        let voll = self.k.breath;
+        if voll <= 0.0 || self.tot() { return; }
+        if w.art_bei(self.mitte(), self.y) != Art::Wasser {
+            self.atem = (self.atem - voll * 2.0 * DT).max(0.0);
+            return;
+        }
+        self.atem += 1000.0 * DT;
+        if self.atem < voll - 1e-6 { return; }
+        self.atem = (voll - 1000.0).max(0.0);
+        self.leben -= 1;
+        m.push("drown");
+        self.pruefe_tod(m);
     }
 
     pub fn sterben(&mut self, m: Melder) {

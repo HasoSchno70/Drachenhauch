@@ -41,6 +41,8 @@ pub struct Bau {
     // mark
     pub feder: f64,
     pub wind: (f64, f64),
+    /// Hier holt die Figur Luft.
+    pub luft: bool,
     pub schaltet: Option<(Schalt, usize)>,
     // enemy
     pub k: Werte,
@@ -104,7 +106,7 @@ struct Verweis { von: usize, wie: Zeigt, name: String, zeile: usize }
 /// Die Koepfe der Dinge und was darunter stehen darf.
 const KOEPFE: [(&str, Sorte, &str); 9] = [
     ("item", Sorte::Gegenstand, "size, gives"),
-    ("mark", Sorte::Marke, "size, checkpoint, bounce, wind, opens, toggles, holds"),
+    ("mark", Sorte::Marke, "size, checkpoint, air, bounce, wind, opens, toggles, holds"),
     ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge, blink"),
     ("enemy", Sorte::Gegner, "size, walk, edge, hop, chase, fly, move, loop, time, wait, wave, shoot, stomp, damage, drops, back, free"),
     ("shot", Sorte::Schuss, "size, speed, gravity, damage, time, aim, friendly"),
@@ -426,6 +428,7 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
             bis = 3;
         }
         (Kiste, "heavy") => b.schwer = true,
+        (Marke, "air") => b.luft = true,
         (Marke, "checkpoint") => b.speicher = true,
         (Marke, "bounce") => { b.feder = ganz(w, 1, n, 1, 5000)? as f64; bis = 2; }
         (Marke, "wind") => { b.wind = (ganz(w, 1, n, -5000, 5000)? as f64, ganz(w, 2, n, -5000, 5000)? as f64); bis = 3; }
