@@ -1038,6 +1038,7 @@ fn staerke_breite(v: u8) -> f64 { staerke_glyphen(v).map(|g| g.v()).sum() }
 
 /// Eine Taktart ab `x`; liefert die Breite.
 fn taktart_zeichnen(a: Option<&mut Ausgabe>, x: f64, ((z, n), bild): Taktart) -> f64 {
+    if bild == Some(Taktbild::Frei) { return 0.0; }
     if bild == Some(Taktbild::Zeichen) {
         let g = if n == 4 { gl::TAKT_C } else { gl::TAKT_HALB };
         if let Some(a) = a { let y = a.boden / 2.0; a.glyphe(g, x, y, g.mitte()); }

@@ -532,11 +532,12 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
         }
         // Ein Takt, der in jeder Stimme kürzer ist (Auftakt, vor einer
         // Wiederholung geteilt), ist ein kurzer Takt -- der letzte bleibt es so.
-        let voll = st.takt_an(takt_anfang).laenge;
+        // Länger darf er auch sein (eine Kadenz).
         let laengste = im_takt.iter().copied().max().unwrap_or(0).max(cursor);
         gelesen.push(laengste);
         let laengste = laengste.max(laengen.get(mi).copied().unwrap_or(0));
-        if laengste > 0 && laengste < voll && mi + 1 < takte.len() && st.kurz_moeglich(laengste) {
+        let (z, n) = st.taktart_an(takt_anfang);
+        if laengste > 0 && st.eigene_laenge(takt_anfang, laengste) && (mi + 1 < takte.len() || laengste > GANZE * z / n) && st.kurz_moeglich(laengste) {
             st.grenzen.entry(takt_anfang).or_default().kurz = Some(laengste);
         }
         let soll = st.takt_an(takt_anfang).laenge;
@@ -972,8 +973,9 @@ fn attribute(st: &mut Stueck, el: &Knoten, nr: &str, teilung: &mut f64, pos: i64
         let texte = |n: &str| t.alle(n).map(|k| k.text.trim().to_string()).collect::<Vec<_>>();
         let (z, mut n) = (texte("beats").join("+"), texte("beat-type"));
         n.dedup();
+        let frei = t.kind("senza-misura").map(|_| "free");
         let zeichen = t.attr("symbol").filter(|s| matches!((*s, z.as_str(), n.join("").as_str()), ("common", "4", "4") | ("cut", "2", "2")));
-        let text = zeichen.map(String::from).unwrap_or_else(|| format!("{}/{}", z, n.join("+")));
+        let text = frei.or(zeichen).map(String::from).unwrap_or_else(|| format!("{}/{}", z, n.join("+")));
         takt = Some(crate::taktart::lesen(&text).map_err(|_| format!("MusicXML Takt {}: Taktart '{}' kann das Modul nicht", nr, text))?);
     }
     st.wechsel_an(if anfang { 0 } else { pos }, takt, tonart).map_err(|e| format!("MusicXML Takt {}: {}", nr, e))?;

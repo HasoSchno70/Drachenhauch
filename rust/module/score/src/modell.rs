@@ -845,6 +845,7 @@ impl Stueck {
     pub fn takt_an(&self, pos: i64) -> Takt {
         let (mut nr, mut zahl, mut start) = (0, 1, 0);
         let mut tl = GANZE * self.zaehler / self.nenner;
+        let mut frei = self.taktbild == Some(Taktbild::Frei);
         // Die erste Hälfte eines geteilten Takts steht direkt davor.
         let mut haelfte = 0;
         for (&p, g) in self.grenzen.iter() {
@@ -855,10 +856,10 @@ impl Stueck {
             zahl += n;
             if n > 0 { haelfte = 0; }
             start = p;
-            if let Some((z, n)) = g.takt { tl = GANZE * z / n; }
+            if let Some((z, n)) = g.takt { (tl, frei) = (GANZE * z / n, g.taktbild == Some(Taktbild::Frei)); }
             let Some(k) = g.kurz else { haelfte = 0; continue };
             // Ein Auftakt und eine zweite Hälfte enden mit dem vollen Takt.
-            let hinten = p == 0 || haelfte + k == tl;
+            let hinten = !frei && (p == 0 && k < tl || haelfte + k == tl);
             if pos < p + k {
                 return Takt { nr, start: p, laenge: k, versatz: if hinten { tl - k } else { 0 }, zahl: if hinten { zahl - 1 } else { zahl } };
             }
@@ -867,6 +868,8 @@ impl Stueck {
             haelfte = if hinten { 0 } else { k };
             start = p + k;
         }
+        // Ein freier Takt ohne Strich geht bis ans Ende.
+        if frei { tl = Some(self.laenge() - start).filter(|&l| l > 0).unwrap_or(tl); }
         let k = (pos - start).max(0) / tl;
         Takt { nr: nr + k, start: start + k * tl, laenge: tl, versatz: 0, zahl: zahl + k }
     }
@@ -876,10 +879,15 @@ impl Stueck {
 
     /// Ob ein Takt so lang sein kann (der Notentext schreibt ihn als Bruch).
     pub fn kurz_moeglich(&self, k: i64) -> bool { (1..=1000).any(|n| k * n % GANZE == 0) }
-    /// Ob an `pos` ein kurzer Takt beginnt.
-    pub fn kurz_an(&self, pos: i64) -> bool { self.grenzen.get(&pos).is_some_and(|g| g.kurz.is_some()) }
+    /// Ein Takt bei `pos`, der so lang ist, muss es sagen.
+    pub fn eigene_laenge(&self, pos: i64, k: i64) -> bool { let (z, n) = self.taktart_an(pos); self.frei_an(pos) || k != GANZE * z / n }
+    /// Ob an `pos` ein Takt beginnt, der kürzer ist als seine Taktart.
+    pub fn kurz_an(&self, pos: i64) -> bool {
+        let (z, n) = self.taktart_an(pos);
+        !self.frei_an(pos) && self.grenzen.get(&pos).and_then(|g| g.kurz).is_some_and(|k| k < GANZE * z / n)
+    }
     /// Die Länge des Auftakts (0: keiner).
-    pub fn auftakt(&self) -> i64 { self.grenzen.get(&0).and_then(|g| g.kurz).unwrap_or(0) }
+    pub fn auftakt(&self) -> i64 { self.grenzen.get(&0).and_then(|g| g.kurz).filter(|_| self.kurz_an(0)).unwrap_or(0) }
 
     /// Alle Takte bis `ende` (mindestens einer). Nach einem Auftakt darf der
     /// letzte um dessen Länge kürzer sein.
@@ -1357,6 +1365,11 @@ impl Stueck {
     fn an_grenze(&mut self, w: &str) -> Ergebnis<i64> {
         let pos = self.laenge_von(self.stimme);
         let t = self.takt_an(pos);
+        if pos > 0 && self.laenge() == pos && self.frei_an(pos - 1) {
+            // (wer zuerst schreibt, sagt, wo ein freier Takt endet)
+            let start = self.takt_an(pos - 1).start;
+            self.grenzen.entry(start).or_default().kurz = Some(pos - start);
+        }
         if t.start != pos {
             let fehler = format!("{} in Takt {}: der Takt hat erst {} von {} Vierteln",
                 if w == "|" { "Taktstrich".to_string() } else { format!("'{}'", w) },
@@ -1443,12 +1456,12 @@ impl Stueck {
         Ok(())
     }
 
-    /// Der Takt an der Stelle der aktuellen Stimme dauert nur `k` Ticks.
-    fn kurz_setzen(&mut self, k: i64, v: &str) -> Ergebnis<()> {
+    /// Der Takt an der Stelle der aktuellen Stimme dauert `k` Ticks.
+    fn kurz_setzen(&mut self, k: i64) -> Ergebnis<()> {
         let pos = self.an_grenze("partial=")?;
         if self.grenzen.get(&pos).and_then(|g| g.kurz) == Some(k) { return Ok(()); }
         let voll = self.takt_an(pos).laenge;
-        if k >= voll { return Err(format!("partial={} -- der Takt dauert nur {} Viertel", v, viertel(voll))); }
+        if k == voll { return Ok(()); }
         if self.laenge() > pos {
             return Err(format!("partial= an Schlag {}: eine andere Stimme reicht schon weiter -- es steht in der Stimme, die zuerst kommt", viertel(pos)));
         }
@@ -1731,8 +1744,8 @@ impl Stueck {
             "partial" => {
                 let k = v.split_once('/').and_then(|(a, b)| Some((a.parse::<i64>().ok()?, b.parse::<i64>().ok()?)))
                     .filter(|&(a, b)| a > 0 && b > 0 && a <= 1000 && b <= 1000 && GANZE * a % b == 0).map(|(a, b)| GANZE * a / b)
-                    .ok_or_else(|| format!("partial={} -- erwartet die Laenge des Auftakts, etwa partial=1/4", v))?;
-                self.kurz_setzen(k, v)?;
+                    .ok_or_else(|| format!("partial={} -- erwartet die Laenge des Takts, etwa partial=1/4", v))?;
+                self.kurz_setzen(k)?;
             }
             "clef" => {
                 // vor der ersten Note der Schlüssel des Systems, danach ein
@@ -2046,7 +2059,7 @@ impl Stueck {
         match g.umbruch { 1 => s.push_str(" break"), 2 => s.push_str(" pagebreak"), _ => {} }
         if let Some(t) = g.takt { s.push_str(&format!(" time={}", crate::taktart::text(t, &g.taktbild))); }
         if let Some(k) = g.tonart { s.push_str(&format!(" key={}", tonart_name(k))); }
-        if let Some(k) = g.kurz {
+        if let Some(k) = g.kurz.filter(|_| !self.frei_an(pos)) {
             let t = (1..).find(|t| k * t % GANZE == 0).unwrap_or(1);
             s.push_str(&format!(" partial={}/{}", k * t / GANZE, t));
         }
@@ -3660,6 +3673,25 @@ mod tests {
     }
 
     #[test]
+    fn freie_takte() {
+        let laengen = |s: &Stueck| s.takte_bis(s.laenge()).iter().map(|t| (t.zahl, t.laenge as f64 / PPQ as f64)).collect::<Vec<_>>();
+        // Bis zum Taktstrich; die zweite Stimme richtet sich danach.
+        let s = stueck("time=free c4/4 d e f g a b | c5/8 d | time=3/4 e/2. | time=free f/1 g/4 | R | a/2 staff=2 clef=bass R | R | R | c3/1 d/4 | R | R |");
+        assert_eq!(laengen(&s), [(1, 7.0), (2, 1.0), (3, 3.0), (4, 5.0), (5, 4.0), (6, 2.0)]);
+        assert_eq!(s.stimmen[4].iter().map(|e| e.dauer / PPQ).collect::<Vec<_>>(), [7, 1, 3, 4, 1, 4, 2]);
+        assert!(s.text().starts_with("time=free ") && s.text().contains("| time=free f5/1") && !s.text().contains("partial"), "{}", s.text());
+        assert_eq!(stueck(&s.text()).text(), s.text());
+        assert_eq!(laengen(&stueck(&s.text())), laengen(&s));
+        assert!(Stueck::neu().lesen("time=free c4/4 d | staff=2 c/4 | d |").unwrap_err().contains("erst 1 von 2"));
+        // Ein Takt, der länger ist als seine Taktart
+        let s = stueck("time=2/4 partial=9/8 c4/1 d/8 | e/2 | partial=2/4 f/2 |");
+        assert_eq!(laengen(&s), [(1, 4.5), (2, 2.0), (3, 2.0)]);
+        assert_eq!((s.auftakt(), stueck(&s.text()).text()), (0, s.text()));
+        // Wiederholung und Zeichen an seinem Ende
+        assert_eq!(gespielt("time=free |: c4/4 d e f g :| a/4 fine"), gespielt("time=5/4 |: c4/4 d e f g :| partial=1/4 a/4 |"));
+    }
+
+    #[test]
     fn auftakt_und_geteilte_takte() {
         let zahlen = |s: &Stueck| s.takte_bis(s.laenge()).iter().map(|t| (t.zahl, t.laenge / PPQ)).collect::<Vec<_>>();
         // Der Auftakt zaehlt nicht, der letzte Takt ist um ihn kuerzer.
@@ -3681,7 +3713,7 @@ mod tests {
                        ("time=3/4 partial=1/4 g4/4 | c5/4 |", "erst 1 von 3"),
                        ("time=3/4 c5/2 |", "erst 2 von 3"),
                        ("partial=1/4 g4/8 |", "Takt 0: der Takt hat erst 0.5 von 1"),
-                       ("partial=4/4 c", "dauert nur 4"), ("partial=0/4 c", "Laenge des Auftakts"), ("c4/2 partial=1/4", "erst 2 von 4"),
+                       ("partial=0/4 c", "Laenge des Takts"), ("c4/2 partial=1/4", "erst 2 von 4"),
                        ("c4/1 | c/1 | staff=2 c/1 | partial=1/4", "reicht schon weiter")] {
             let e = Stueck::neu().lesen(t).unwrap_err();
             assert!(e.contains(f), "{} -> {}", t, e);

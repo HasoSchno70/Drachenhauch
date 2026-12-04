@@ -229,7 +229,7 @@ fn stimmkopf(t: &str) -> (String, i32) {
 /// `M:` als `time=` und die Länge eines Takts.
 fn taktart(t: &str) -> Ergebnis<(String, i64, bool)> {
     let t = t.trim().replace(['(', ')', ' '], "");
-    let text = match t.as_str() { "C" => "common".to_string(), "C|" => "cut".to_string(), _ => t.clone() };
+    let text = match t.as_str() { "none" | "" => "free".to_string(), "C" => "common".to_string(), "C|" => "cut".to_string(), _ => t.clone() };
     let ((z, n), _) = crate::taktart::lesen(&text).map_err(|_| format!("M:{} -- diese Taktart kann das Modul nicht", t))?;
     Ok((format!(" time={}", text), GANZE * z / n, n == 8 && z % 3 == 0))
 }
@@ -471,7 +471,6 @@ fn notentext(lied: &[(usize, &str)]) -> Ergebnis<String> {
         for t in stimmen.iter_mut().filter_map(|s| s.takte.get_mut(m)) {
             for n in t.noten.iter_mut().filter(|n| n.ganz) { (n.dauer, t.laenge) = (r.laenge, r.laenge); }
         }
-        if r.laenge > voll { return Err(format!("ABC Takt {}: {} Viertel in einem Takt von {}", m + 1, crate::modell::viertel(r.laenge), crate::modell::viertel(voll))); }
         raster.push(r);
     }
     let systeme: Vec<Vec<usize>> = if gruppen.is_empty() { (0..stimmen.len()).map(|i| vec![i]).collect() } else {
@@ -521,7 +520,7 @@ fn stimme_schreiben(aus: &mut String, s: &Stimme, raster: &[Takt], tempo: &str) 
         aus.push_str(&t.vor);
         let auftakt = if raster[0].laenge < raster[0].voll { raster[0].laenge } else { 0 };
         let schluss = m > 0 && m + 1 == raster.len() && laenge + auftakt == voll;
-        if laenge < voll && !schluss {
+        if laenge != voll && !schluss {
             let n = (1..).find(|n| laenge * n % GANZE == 0).unwrap_or(1);
             aus.push_str(&format!(" partial={}/{}", laenge * n / GANZE, n));
         }
@@ -847,7 +846,9 @@ mod tests {
         gleich("X:1\nM:6/8\nK:C\n(2cd e3|(5cdefg z3|\n", "time=6/8 {2:3 c5/8 d } e/4. | {5:3 c/8 d e f g } r/4. |");
         gleich("X:1\nM:2/4\nK:C\ncdef gfed|\n", "time=2/4 c5/16 d e f g f e d |");
         assert!(lesen("X:1\nK:C\n(3cd|e\n", 0).unwrap_err().contains("ueber den Taktstrich"));
-        assert!(lesen("X:1\nK:C\nc8|c9|\n", 0).unwrap_err().contains("Takt 2: 4.5 Viertel in einem Takt von 4"));
+        // ein zu langer Takt ist einer, freie gehen bis zum Strich
+        gleich("X:1\nK:C\nc8|c9|\n", "c5/1 | partial=9/8 c/1~ c/8 |");
+        gleich("X:1\nM:none\nL:1/4\nK:C\ncdefg|c2|[M:2/4]cd|\n", "time=free c5/4 d e f g | c/2 | time=2/4 c/4 d |");
         assert!(lesen("X:1\nK:C\nc///////|\n", 0).unwrap_err().contains("Zeile 3"));
     }
 
