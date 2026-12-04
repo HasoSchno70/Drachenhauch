@@ -15,12 +15,18 @@
 //!
 //! Der Entwurf: docs/intern/entwurf-modul-notensatz.md.
 
+mod abc;
 mod aus_midi;
+mod generalbass;
+mod taktart;
 mod glyphen;
+mod griffbild;
 mod modell;
 mod musicxml;
 mod partitur;
 mod satz;
+mod tab;
+mod takte;
 mod trommel;
 mod umriss;
 
@@ -44,11 +50,13 @@ impl Partitur {
 
 const SCORE: u32 = 0;
 
-/// Notentext oder MusicXML (am Anfang erkannt), bei MusicXML der Teil `teil`.
+/// Notentext, ABC oder MusicXML (am Anfang erkannt), bei MusicXML der Teil
+/// `teil`, bei ABC das Lied.
 fn stueck_aus(r: &Ruf, text: &str, teil: usize) -> Result<Stueck, Fehler> {
     if musicxml::ist_musicxml(text) {
         return musicxml::lesen(text, teil).map_err(|e| r.fehler(&e));
     }
+    if abc::ist_abc(text) { return abc::lesen(text, teil).map_err(|e| r.fehler(&e)); }
     let mut s = Stueck::neu();
     s.lesen(text).map_err(|e| r.fehler(&e))?;
     Ok(s)
@@ -107,10 +115,11 @@ fn load(r: &mut Ruf) -> Result<(), Fehler> {
 fn parts(r: &mut Ruf) -> Result<(), Fehler> {
     let pfad = r.text(0)?;
     let text = datei_text(r, pfad)?;
-    if !musicxml::ist_musicxml(&text) {
-        return Err(r.fehler(&format!("'{}' ist kein MusicXML", pfad)));
-    }
-    let namen = musicxml::stimmen(&text).map_err(|e| r.fehler(&e))?;
+    let namen = if abc::ist_abc(&text) { abc::titel(&text) } else if musicxml::ist_musicxml(&text) {
+        musicxml::stimmen(&text).map_err(|e| r.fehler(&e))?
+    } else {
+        return Err(r.fehler(&format!("'{}' ist weder MusicXML noch ABC", pfad)));
+    };
     let w: Vec<Wert> = namen.into_iter().map(Wert::Text).collect();
     r.gib_feld(typ::STRING, &w)
 }
@@ -133,6 +142,13 @@ fn instrument(r: &mut Ruf) -> Result<partitur::Instrument, Fehler> {
 fn part_name(r: &mut Ruf) -> Result<(), Fehler> {
     let i = instrument(r)?;
     r.gib_text(&i.name.name);
+    Ok(())
+}
+
+fn part_program(r: &mut Ruf) -> Result<(), Fehler> {
+    let i = instrument(r)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_ganz(p.stueck.programm_von(&i) as i64);
     Ok(())
 }
 
@@ -344,10 +360,13 @@ fn note_set_pitches(r: &mut Ruf) -> Result<(), Fehler> {
     e.koepfe = koepfe;
     e.unsichtbar = false;
     e.finger.truncate(e.koepfe.len());
+    e.saiten.truncate(e.koepfe.len());
     if e.koepfe.is_empty() {
         e.artikel &= modell::FERMATE;
         e.legato_auf = 0;
         e.legato_zu = 0;
+    } else {
+        e.artikel &= !modell::WIE_DAVOR;
     }
     p.geaendert();
     Ok(())
@@ -401,7 +420,7 @@ fn koepfe_an(p: &Partitur, midi: &[i32], v: usize, start: i64) -> Vec<Kopf> {
 /// was vorher da war, weicht.
 fn note_set_marks(r: &mut Ruf) -> Result<(), Fehler> {
     let text = r.text(2)?.to_string();
-    let (artikel, finger) = modell::marken_lesen(&text).map_err(|e| r.fehler(&e))?;
+    let (artikel, finger, saiten) = modell::marken_lesen(&text).map_err(|e| r.fehler(&e))?;
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let (v, k, _) = element(r, p, 1)?;
     let e = &mut p.stueck.stimmen[v][k];
@@ -413,6 +432,7 @@ fn note_set_marks(r: &mut Ruf) -> Result<(), Fehler> {
     }
     e.artikel = artikel;
     e.finger = finger;
+    e.saiten = saiten;
     p.geaendert();
     Ok(())
 }
@@ -496,6 +516,45 @@ fn measures(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// In welchem Takt (ab 0) ein geschriebener Schlag liegt.
+fn measure_at(r: &mut Ruf) -> Result<(), Fehler> {
+    let t = (r.zahl(1)? * modell::PPQ as f64).round() as i64;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let a = p.stueck.taktanfaenge();
+    r.gib_ganz(a[..a.len() - 1].partition_point(|&s| s <= t).max(1) as i64 - 1);
+    Ok(())
+}
+
+fn measure_start(r: &mut Ruf) -> Result<(), Fehler> {
+    let m = r.ganz(1)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let s = p.stueck.taktstelle(m, "measure").map_err(|e| r.fehler(&e))?;
+    r.gib_zahl(s as f64 / modell::PPQ as f64);
+    Ok(())
+}
+
+fn measure_insert(r: &mut Ruf) -> Result<(), Fehler> {
+    let (m, n) = (r.ganz(1)?, r.ganz_oder(2, 1)?);
+    takte_aendern(r, |s| s.takte_einfuegen(m, n))
+}
+
+fn measure_delete(r: &mut Ruf) -> Result<(), Fehler> {
+    let (m, n) = (r.ganz(1)?, r.ganz_oder(2, 1)?);
+    takte_aendern(r, |s| s.takte_loeschen(m, n))
+}
+
+fn measure_copy(r: &mut Ruf) -> Result<(), Fehler> {
+    let (m, ziel, n) = (r.ganz(1)?, r.ganz(2)?, r.ganz_oder(3, 1)?);
+    takte_aendern(r, |s| s.takte_kopieren(m, ziel, n))
+}
+
+fn takte_aendern(r: &mut Ruf, was: impl FnOnce(&mut Stueck) -> Result<(), String>) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    was(&mut p.stueck).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
 /// Die gespielte Laenge (mit Wiederholungen) in Vierteln.
 fn beats(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
@@ -507,6 +566,21 @@ fn transpose(r: &mut Ruf) -> Result<(), Fehler> {
     let n = r.ganz(1)?;
     let p: &mut Partitur = r.handle(0, SCORE)?;
     p.stueck.transponieren(n).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+/// Ob die Partitur steht, wie ihre Spieler sie lesen (`written=on`).
+fn is_written(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_bool(p.stueck.geschrieben);
+    Ok(())
+}
+
+fn set_written(r: &mut Ruf) -> Result<(), Fehler> {
+    let an = r.schalter(1)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    p.stueck.umschreiben(an).map_err(|e| r.fehler(&e))?;
     p.geaendert();
     Ok(())
 }
@@ -648,6 +722,7 @@ modul!("score",
         befehl!("SCORE_PARTS", "SCORE_PARTS(path: STRING) AS ARRAY OF STRING", parts),
         befehl!("SCORE_PART_COUNT", "SCORE_PART_COUNT(score: SCORE) AS INTEGER", part_count),
         befehl!("SCORE_PART_NAME$", "SCORE_PART_NAME$(score: SCORE, part: INTEGER) AS STRING", part_name),
+        befehl!("SCORE_PART_PROGRAM", "SCORE_PART_PROGRAM(score: SCORE, part: INTEGER) AS INTEGER", part_program),
         befehl!("SCORE_PART_STAFF", "SCORE_PART_STAFF(score: SCORE, part: INTEGER) AS INTEGER", part_staff),
         befehl!("SCORE_PART_EXTRACT", "SCORE_PART_EXTRACT(score: SCORE, part: INTEGER) AS SCORE", part_extract),
         befehl!("SCORE_SAVE", "SCORE_SAVE(score: SCORE, path: STRING)", save),
@@ -669,8 +744,15 @@ modul!("score",
         befehl!("SCORE_GET_INFO$", "SCORE_GET_INFO$(score: SCORE, field: STRING) AS STRING", get_info),
         befehl!("SCORE_COUNT", "SCORE_COUNT(score: SCORE) AS INTEGER", count),
         befehl!("SCORE_MEASURES", "SCORE_MEASURES(score: SCORE) AS INTEGER", measures),
+        befehl!("SCORE_MEASURE_AT", "SCORE_MEASURE_AT(score: SCORE, beat: FLOAT) AS INTEGER", measure_at),
+        befehl!("SCORE_MEASURE_START", "SCORE_MEASURE_START(score: SCORE, measure: INTEGER) AS FLOAT", measure_start),
+        befehl!("SCORE_MEASURE_INSERT", "SCORE_MEASURE_INSERT(score: SCORE, measure: INTEGER, count: INTEGER = 1)", measure_insert),
+        befehl!("SCORE_MEASURE_DELETE", "SCORE_MEASURE_DELETE(score: SCORE, measure: INTEGER, count: INTEGER = 1)", measure_delete),
+        befehl!("SCORE_MEASURE_COPY", "SCORE_MEASURE_COPY(score: SCORE, measure: INTEGER, target: INTEGER, count: INTEGER = 1)", measure_copy),
         befehl!("SCORE_BEATS", "SCORE_BEATS(score: SCORE) AS FLOAT", beats),
         befehl!("SCORE_TRANSPOSE", "SCORE_TRANSPOSE(score: SCORE, semitones: INTEGER)", transpose),
+        befehl!("SCORE_IS_WRITTEN", "SCORE_IS_WRITTEN(score: SCORE) AS BOOLEAN", is_written),
+        befehl!("SCORE_SET_WRITTEN", "SCORE_SET_WRITTEN(score: SCORE, written: BOOLEAN)", set_written),
         befehl!("SCORE_TEMPO", "SCORE_TEMPO(score: SCORE) AS FLOAT", tempo),
         befehl!("SCORE_TEMPOS", "SCORE_TEMPOS(score: SCORE) AS ARRAY OF FLOAT", tempos),
         befehl!("SCORE_SECONDS", "SCORE_SECONDS(score: SCORE, beat: FLOAT) AS FLOAT", seconds),
@@ -709,6 +791,7 @@ doku!(
         ("SCORE_LOAD", "ein Stueck aus einer Datei: Notentext, MusicXML (.musicxml, .xml) oder .mxl; part waehlt den Teil, -1 nimmt alle untereinander", "a piece from a file: note text, MusicXML (.musicxml, .xml) or .mxl; part picks the part, -1 takes all of them"),
         ("SCORE_PART_COUNT", "Zahl der Instrumente (im Notentext part=\"...\" an ihrem ersten System)", "number of instruments (part=\"...\" at their first staff in note text)"),
         ("SCORE_PART_NAME$", "der Name eines Instruments (ab 0)", "the name of an instrument (from 0)"),
+        ("SCORE_PART_PROGRAM", "der Klang eines Instruments nach General MIDI, 1 bis 128 (im Notentext program=41; ohne: 1, Klavier)", "the sound of an instrument in General MIDI, 1 to 128 (program=41 in note text; without: 1, a piano)"),
         ("SCORE_PART_STAFF", "das erste System eines Instruments (ab 1)", "the first staff of an instrument (from 1)"),
         ("SCORE_PART_EXTRACT", "ein Instrument als eigenes Stueck (Stimmauszug)", "one instrument as a piece of its own"),
         ("SCORE_FROM_NOTES", "ein Stueck aus gespielten Toenen (je Note Beginn, Dauer in Vierteln, Ton, Anschlag, Spur -- wie SCORE_EVENTS): quantisiert, Triolen, Systeme, Stimmen, Tonart und Schreibweise; options etwa \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\"", "a piece from played notes (per note start, duration in quarter beats, pitch, velocity, track -- like SCORE_EVENTS): quantized, triplets, staves, voices, key and spelling; options like \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\""),
@@ -732,7 +815,14 @@ doku!(
         ("SCORE_GET_INFO$", "eine Angabe ueber dem Stueck (title, subtitle, composer, lyricist), leer: keine", "a heading of the piece (title, subtitle, composer, lyricist), empty: none"),
         ("SCORE_COUNT", "Zahl der Noten, Akkorde und Pausen", "number of notes, chords and rests"),
         ("SCORE_MEASURES", "Zahl der Takte", "number of measures"),
+        ("SCORE_MEASURE_AT", "in welchem Takt (ab 0) ein geschriebener Schlag liegt (wie SCORE_NOTE_START)", "which measure (from 0) a written beat lies in (as in SCORE_NOTE_START)"),
+        ("SCORE_MEASURE_START", "wo ein Takt beginnt, in geschriebenen Vierteln", "where a measure starts, in written quarter beats"),
+        ("SCORE_MEASURE_INSERT", "leere Takte vor einem Takt einfuegen (SCORE_MEASURES: hinter dem letzten)", "insert empty measures before a measure (SCORE_MEASURES: after the last)"),
+        ("SCORE_MEASURE_DELETE", "Takte loeschen; was danach gilt (Tonart, Schluessel, Tempo), bleibt", "delete measures; what holds afterwards (key, clef, tempo) stays"),
+        ("SCORE_MEASURE_COPY", "Takte vor den Takt target kopieren, ohne ihre Wiederholungszeichen", "copy measures before the measure target, without their repeat signs"),
         ("SCORE_BEATS", "Laenge in Vierteln", "length in quarter beats"),
+        ("SCORE_IS_WRITTEN", "ob die Partitur steht, wie ihre Spieler sie lesen (written=on)", "whether the score stands as its players read it (written=on)"),
+        ("SCORE_SET_WRITTEN", "die Partitur so schreiben, wie ihre Spieler sie lesen (TRUE, jedes Instrument in seiner Tonart), oder klingend; sie klingt gleich", "write the score as its players read it (TRUE, each instrument in its own key) or at sounding pitch; it sounds the same"),
         ("SCORE_TRANSPOSE", "alles um so viele Halbtoene hoeher (oder tiefer): Toene, Tonarten und Akkordsymbole", "everything up (or down) by so many semitones: pitches, keys and chord symbols"),
         ("SCORE_TEMPO", "Tempo am Anfang, in Vierteln je Minute", "tempo at the start, in quarter beats per minute"),
         ("SCORE_TEMPOS", "alle Tempi, je 2 Zahlen: ab welchem gespielten Schlag, Viertel je Minute", "all tempos, 2 numbers each: from which played beat, quarter beats per minute"),

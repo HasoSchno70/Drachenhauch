@@ -384,8 +384,13 @@ d5/4 g4/8 a b c5 | d5/4 g4 g | e5/4 c5/8 d e f# | g5/4 g4~ g/8 r |
 | `!cresc` `!dim` `!end`, `"Am7"`, `8va` … `loco`, `ped` `pedoff`, je auch `@Schläge` später | Gabeln, Akkordsymbole, Oktavierung, Pedal (4) |
 | `-tr` `-arp` `-1` … `-5` | Triller, Arpeggio, Fingersatz (4) |
 | `time=`, `key=`, `clef=`, `tempo=` | Kopf, nur vor der ersten Note; `key=` als Name (`Bb`, `F#m`) oder Zahl (-7…7); `time=` und `key=` auch an jedem Taktstrich (2c), `clef=` überall (2d) |
+| `[1,2` `x3` `sim`, `!cresc.` `above="rit. ---"` `-trline`, `program=` `swing=` | Durchgänge, gestrichelte Linien, Klang (9) |
 | `partial=1/4`, `tempo=` überall, `above=` `below=` `mark=` `numbers=on` | Auftakt, Tempowechsel, Texte, Übungszeichen, Taktzahlen (5) |
+| `{trem3 c4/2 e}`, `clef=tab` `tuning=` `-s2`, `fig="6 4"`, `written=on` | Tremolo zwischen zwei Noten, Tabulatur, Generalbass, geschriebene Partitur (7) |
 | `part="Violine" abbr="Vl."` | mit diesem System beginnt ein Instrument (5) |
+| `!ppp` `!fff` `!sf` `!sfz` `!fp` `!sfp`, `time=common` `time=cut` `time=3+2/8` | mehr Stärken, Taktarten als Zeichen und Summe (8) |
+| `-stemup` `-stemdown` `-beam` `-nobeam`, `-harm` `-x` `-slash` `-small` | Hals und Balken von Hand, andere Köpfe, Stichnoten (8) |
+| `group=3`, `hide=on`, `frames=on` `frame="Am7 x02010"` | eckige Klammer, leere Systeme weglassen, Griffbilder (8) |
 | `% …` | Kommentar bis zum Zeilenende |
 
 LilyPond-ähnlich, aber kleiner (absolute Oktaven, keine Befehle mit `\`).
@@ -495,5 +500,54 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
      Oktaven versetzt ist (Gitarre, Kontrabass), steht auch dort wie gelesen.
    - Ein PDF nimmt die Zeichen als Umrisse (`SCORE_GLYPH_OUTLINE`): beim
      Drucken unter Windows ersetzt GDI eine geladene Schrift durch Arial.
-   Offen: Tremolo zwischen zwei Noten, Tabulatur, Generalbass, eine eigene
-   Tonart je Instrument in einer geschriebenen Partitur.
+7. **gebaut**: Tremolo zwischen zwei Noten, Tabulatur, Generalbass und eine
+   eigene Tonart je Instrument in einer geschriebenen Partitur
+   (`SCORE_SET_WRITTEN`). Funde:
+   - Ein Tremolo zwischen zwei Noten ist eine Zweiergruppe im Verhältnis 2:1:
+     jede steht mit dem Wert da, den beide zusammen dauern. Es erbt damit, was
+     Triolen schon können (Takt, MusicXML, Editor).
+   - Eine Tabulatur ohne eigene Noten spiegelt das System darüber. MusicXML
+     kennt das nicht; dort stehen die Noten doppelt und werden beim Lesen
+     wieder eins, sonst klänge alles zweimal.
+   - Die Tonart steht weiter nur einmal im Modell, als die des ersten Systems;
+     die der anderen folgt aus dem Abstand der Stimmungen. Wer wissen will,
+     welche Vorzeichen an einer Note gelten, fragt `tonart_in`, nicht
+     `tonart_an`.
+   - Das Vorzeichen einer Ziffer gehört zu einem Ton: beim Transponieren wird
+     aus dem Kreuz unter d in d-Moll ein Auflöser unter c in c-Moll.
+   - `<figured-bass>` hat kein `<offset>`: Ziffern mitten in einer Note stehen
+     hinter einer unsichtbaren mit der Zeit davor (`<duration>`).
+   - Taktarten standen nur untereinander, solange alle Systeme dieselben
+     Vorzeichen hatten; neben Schlagzeug waren sie schon vorher verrutscht.
+8. **gebaut**: mehr Stärken (auch für eine Note), Taktarten als C, Alla breve
+   und Summe, Hals und Balken von Hand, Köpfe für Flageolett, Kreuz und
+   Schrägstrich, Stichnoten, Klammern um Instrumentengruppen, leere Systeme
+   weglassen, Griffbilder. Funde:
+   - Was eine fremde Datei über Hälse und Balken sagt, wird nur behalten, wo
+     der Satz es anders machte; sonst trüge jede gelesene Note vier Zeichen.
+   - Der Satz baut jedes System für sich und legt sie dann untereinander.
+     Darum fehlt ein leeres System einfach in der Liste `steht`; was über dem
+     obersten steht (Tempo, Übungszeichen, Taktzahl), fragt `steht[0]`, nicht
+     das System 0.
+   - Eine Suche nach dem bequemsten Griff findet bei offenen Akkorden das
+     Übliche, bei Barré-Griffen nicht (Cm als x31013). Für die Gitarre steht
+     darum eine Tafel davor; gesucht wird der Rest (andere Saiten, Zusätze,
+     anderer Basston).
+9. **gebaut**: Klammern für mehrere Durchgänge, Wiederholungen mit Anzahl und
+   Taktwiederholung, gestrichelte Linien (ein rit. wird wirklich langsamer),
+   Triller mit Schlangenlinie, Klang je Instrument und Swing, ABC-Notation,
+   ganze Takte einfügen, löschen und kopieren. Funde:
+   - ABC wird zu Notentext, den das Modell liest (`abc.rs`). So prüft und kann
+     es dasselbe; umgerechnet wird nur, was dort anders gemeint ist: ein
+     Vorzeichen gilt im Takt für alle Oktaven, die Tonart färbt jede Note, ein
+     zu kurzer Takt ist keiner, der fehlt.
+   - In ABC gilt `(AB(B)c)` als zwei Bögen, die sich an einer Note treffen,
+     nicht als einer um eine einzelne.
+   - Takte ändern heißt, das Stück aus Teilen neu zusammenzusetzen
+     (`takte.rs`). An jeder Naht wird verglichen, was im alten Stück dort galt
+     und was im neuen gilt; nur der Unterschied wird ein Zeichen.
+   - An einer Taktgrenze hängt, was den Takt davor beendet (`:|`, `fine`), und
+     was den danach beginnt (`|:`, `key=`). Wird zwischen beiden etwas
+     eingefügt, müssen sie sich trennen -- ebenso `!end` und `!cresc`.
+   - Ein `sim` hinter einer Naht wird vorher ausgeschrieben, sonst wiederholte
+     es einen anderen Takt.

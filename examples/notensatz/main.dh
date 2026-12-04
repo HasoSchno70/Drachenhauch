@@ -22,14 +22,16 @@
 '  (Modul midi), X schreibt stueck.musicxml (fuer MuseScore & Co.), P ein
 '  Notenblatt stueck.pdf, ESC beendet. Ein Klick waehlt eine Note, Pfeil hoch/runter stimmt sie um
 '  einen Halbton um (SCORE_NOTE_AT, SCORE_NOTE_SET_PITCHES), rechts/links
-'  macht sie doppelt bzw. halb so lang, Entf loescht sie. T setzt das ganze
+'  macht sie doppelt bzw. halb so lang, Entf loescht sie. Einfg schiebt einen
+'  leeren Takt vor ihren, D verdoppelt ihn, Umschalt+Entf loescht ihn
+'  (SCORE_MEASURE_INSERT, _COPY, _DELETE). T setzt das ganze
 '  Stueck einen Halbton hoeher, Umschalt+T tiefer (SCORE_TRANSPOSE). Das
 '  Fenster laesst sich groesser ziehen, das Mausrad rollt das Blatt.
 '
 '  Aufruf:  dhrt run examples/notensatz/main.dh [-- stueck.txt]
 '  Ein eigenes Stueck: eine Textdatei mit Notentext (Form siehe
-'  rust/module/score/README.md) oder MusicXML (.musicxml, .mxl) -- alle
-'  Instrumente untereinander.
+'  rust/module/score/README.md), ABC (.abc) oder MusicXML (.musicxml, .mxl)
+'  -- alle Instrumente untereinander.
 ' ============================================================
 IMPORT "score"
 IMPORT "audio"
@@ -163,6 +165,29 @@ FUNCTION schlagzeug(stimme AS FLOAT) AS BOOLEAN
     RETURN SCORE_STAFF_CLEF$(stueck, INT(stimme) \ 4 + 1) = "percussion"
 END FUNCTION
 
+' Welches Instrument spielt eine Stimme? (ab 0, wie SCORE_PART_...)
+FUNCTION instrument(stimme AS FLOAT) AS INTEGER
+    DIM teil AS INTEGER = SCORE_PART_COUNT(stueck) - 1
+    WHILE teil > 0 AND SCORE_PART_STAFF(stueck, teil) > INT(stimme) \ 4 + 1
+        teil = teil - 1
+    WEND
+    RETURN teil
+END FUNCTION
+
+' Ein Ton in der Klangfarbe seines Instruments (program= im Notentext, nach
+' General MIDI): Streicher und Blech, Rohrblatt, Floeten, sonst gezupft.
+FUNCTION ton(programm AS INTEGER, hz AS FLOAT, ms AS INTEGER) AS INTEGER
+    SELECT CASE programm
+        CASE 41 TO 64
+            RETURN AUDIO_NOTE("saw", hz, ms, 40, 200, 0.8, 120, 0.3, 0.004, 5.5)
+        CASE 65 TO 72
+            RETURN AUDIO_NOTE("square", hz, ms, 20, 200, 0.7, 80, 0.25)
+        CASE 73 TO 80
+            RETURN AUDIO_NOTE("sine", hz, ms, 30, 200, 0.8, 100, 0.6, 0.003, 5)
+    END SELECT
+    RETURN AUDIO_NOTE("triangle", hz, ms, 4, 250, 0.5, 120, 0.6)
+END FUNCTION
+
 ' Ein Schlag: Trommeln als kurzer, fallender Ton, Becken als Rauschen.
 FUNCTION trommel(nr AS INTEGER) AS INTEGER
     SELECT CASE nr
@@ -190,7 +215,7 @@ SUB planen(jetzt AS FLOAT)
         IF schlagzeug(ereignisse[geplant + 4]) THEN
             klang = trommel(INT(ereignisse[geplant + 2]))
         ELSE
-            klang = AUDIO_NOTE("triangle", 440.0 * POW(2.0, (ereignisse[geplant + 2] - 69) / 12.0), ms, 4, 250, 0.5, 120, 0.6)
+            klang = ton(SCORE_PART_PROGRAM(stueck, instrument(ereignisse[geplant + 4])), 440.0 * POW(2.0, (ereignisse[geplant + 2] - 69) / 12.0), ms)
         END IF
         AUDIO_PLAY_AT(klang, uhr, INT(ROUND(t * TICKS)), ereignisse[geplant + 3] / 127.0)
         ARRAY_PUSH(klaenge, klang)
@@ -212,6 +237,11 @@ END SUB
 ' ---- Ueber MIDI: dieselben Ereignisse als .mid. Dateien schreibt das Modul
 ' midi in jedem Bau (darum OPTIONAL: ohne Geraete-Teil keine Warnung);
 ' abspielen an einem Geraet: MIDI_FILE_PLAY.
+FUNCTION kanal(teil AS INTEGER) AS INTEGER
+    DIM n AS INTEGER = teil MOD 15 + 1
+    RETURN IIF(n >= 10, n + 1, n)
+END FUNCTION
+
 SUB midiSchreiben()
     DIM mf AS MIDI_FILE = MIDI_FILE_NEW()
     DIM k AS INTEGER
@@ -219,10 +249,13 @@ SUB midiSchreiben()
     FOR k = 0 TO LEN(tempi) - 1 STEP 2
         MIDI_FILE_SET_TEMPO(mf, tempi[k + 1], tempi[k])
     NEXT
+    ' Je Instrument ein Kanal mit seinem Klang; Schlagzeug steht auf Kanal 10.
+    FOR k = 0 TO MIN(SCORE_PART_COUNT(stueck), 15) - 1
+        MIDI_FILE_ADD_EVENT(mf, 0, 0, 192, SCORE_PART_PROGRAM(stueck, k) - 1, 0, kanal(k))
+    NEXT
     DIM e AS ARRAY OF FLOAT = SCORE_EVENTS(stueck)
     FOR k = 0 TO LEN(e) - 1 STEP 5
-        ' (Schlagzeug steht in MIDI auf Kanal 10)
-        MIDI_FILE_ADD_NOTE(mf, 0, IIF(schlagzeug(e[k + 4]), 10, 1), INT(e[k + 2]), INT(e[k + 3]), e[k], e[k + 1])
+        MIDI_FILE_ADD_NOTE(mf, 0, IIF(schlagzeug(e[k + 4]), 10, kanal(instrument(e[k + 4]))), INT(e[k + 2]), INT(e[k + 3]), e[k], e[k + 1])
     NEXT
     MIDI_FILE_SAVE(mf, "stueck.mid")
     MIDI_FILE_FREE(mf)
@@ -345,6 +378,22 @@ SUB loeschen()
     setzen()
 END SUB
 
+' Der ganze Takt der gewaehlten Note.
+SUB taktAendern(was AS STRING)
+    IF gewaehlt < 0 THEN RETURN
+    DIM takt AS INTEGER = SCORE_MEASURE_AT(stueck, SCORE_NOTE_START(stueck, gewaehlt))
+    SELECT CASE was
+        CASE "leer"
+            SCORE_MEASURE_INSERT(stueck, takt)
+        CASE "doppelt"
+            SCORE_MEASURE_COPY(stueck, takt, takt + 1)
+        CASE "weg"
+            SCORE_MEASURE_DELETE(stueck, takt)
+    END SELECT
+    gewaehlt = -1
+    setzen()
+END SUB
+
 PRINT SCORE_MEASURES(stueck); " Takte, "; SCORE_STAFF_COUNT(stueck); " Systeme, "; SCORE_COUNT(stueck); " Noten, Akkorde und Pausen, "; LEN(SCORE_EVENTS(stueck)) \ 5; " Ereignisse"
 abspielen()
 
@@ -368,9 +417,14 @@ WHILE NOT QUITREQUESTED()
     IF KEY_HIT(KEY_DOWN) THEN umstimmen(-1)
     IF KEY_HIT(KEY_RIGHT) THEN dauerMal(2.0)
     IF KEY_HIT(KEY_LEFT) THEN dauerMal(0.5)
-    IF KEY_HIT(KEY_DELETE) THEN loeschen()
+    DIM umschalt AS BOOLEAN = KEY_DOWN(KEY_LSHIFT) OR KEY_DOWN(KEY_RSHIFT)
+    IF KEY_HIT(KEY_DELETE) THEN
+        IF umschalt THEN taktAendern("weg") ELSE loeschen()
+    END IF
+    IF KEY_HIT(KEY_INSERT) THEN taktAendern("leer")
+    IF KEY_HIT(KEY_D) THEN taktAendern("doppelt")
     IF KEY_HIT(KEY_T) THEN
-        SCORE_TRANSPOSE(stueck, IIF(KEY_DOWN(KEY_LSHIFT) OR KEY_DOWN(KEY_RSHIFT), -1, 1))
+        SCORE_TRANSPOSE(stueck, IIF(umschalt, -1, 1))
         setzen()
     END IF
     DIM schlag AS FLOAT = 0

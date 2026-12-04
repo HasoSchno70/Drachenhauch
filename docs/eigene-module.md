@@ -459,9 +459,10 @@ ineinander), Vorschlagsnoten, Takt-, Tonart- und Schlüsselwechseln,
 Wiederholungen, Segno, Coda und D.C./D.S. und bis zu 16 Systemen zu je
 vier Stimmen, auch mit Balken, Bögen und Triolen über zwei Systeme, dazu
 Crescendo-Gabeln, Akkordsymbole, Fingersatz, Triller, Arpeggio,
-Oktavierung und Pedal, Auftakt, Tempowechsel und Texte
+Oktavierung und Pedal, Auftakt, Tempowechsel und Texte, Tabulatur,
+Griffbilder, Stichnoten und Generalbass
 (`SCORE_NEW`, `SCORE_ADD`, `SCORE_SET_STAFF`, `SCORE_SET_VOICE`), aus
-MusicXML (`SCORE_LOAD`, auch `.mxl`) oder Ton für Ton (`SCORE_ADD_NOTE`,
+MusicXML und ABC (`SCORE_LOAD`, auch `.mxl`) oder Ton für Ton (`SCORE_ADD_NOTE`,
 `SCORE_ADD_CHORD`),
 gesetzt nach den Regeln des Notenstichs (`SCORE_LAYOUT`) und zurück als
 Zeichen der eingebauten Notenschrift, Linien und Dreiecke
@@ -472,10 +473,13 @@ und andere Programme. Ein Editor fragt, welche Note an einer Stelle des
 Satzes steht, und ändert ihre Töne, Zeichen und Bögen (`SCORE_NOTE_AT`,
 `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`, `SCORE_NOTE_SET_MARKS`,
 `SCORE_ADD_SLUR`), fügt Noten ein und löscht sie (`SCORE_NOTE_INSERT`,
-`SCORE_NOTE_DELETE`) oder transponiert alles (`SCORE_TRANSPOSE`). Eine
-Partitur hat mehrere Instrumente mit Namen; `SCORE_PART_EXTRACT` macht aus
+`SCORE_NOTE_DELETE`), auch ganze Takte (`SCORE_MEASURE_INSERT`,
+`SCORE_MEASURE_DELETE`, `SCORE_MEASURE_COPY`), oder transponiert alles (`SCORE_TRANSPOSE`). Eine
+Partitur hat mehrere Instrumente mit Namen, auf Wunsch in Gruppen
+geklammert und ohne leere Systeme; `SCORE_PART_EXTRACT` macht aus
 einem den Stimmauszug, für transponierende Instrumente so, wie der Spieler
-liest. Schlagzeug hat seinen eigenen Schlüssel (`SCORE_STAFF_CLEF$`). Titel, Komponist und Liedtext stehen im Satz
+liest; `SCORE_SET_WRITTEN` schreibt die ganze Partitur so, jedes Instrument
+in seiner Tonart. Schlagzeug hat seinen eigenen Schlüssel (`SCORE_STAFF_CLEF$`). Titel, Komponist und Liedtext stehen im Satz
 (`SCORE_SET_INFO`, `SCORE_ADD_LYRICS`), `SCORE_LAYOUT` bricht auf Seiten
 um, `SCORE_GLYPH_OUTLINE` liefert die Umrisse der Zeichen für ein PDF, und `SCORE_FROM_NOTES` schreibt gespielte Töne (eine `.mid`-Datei, ein
 Keyboard) als Noten: quantisiert, mit Triolen, Stimmen, Systemen, Tonart
