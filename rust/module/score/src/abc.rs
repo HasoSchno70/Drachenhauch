@@ -69,6 +69,8 @@ struct Note {
 #[derive(Clone, Default)]
 struct Takt {
     noten: Vec<Note>,
+    /// Was im selben Takt noch einmal von vorn beginnt (`&`).
+    neben: Vec<Vec<Note>>,
     /// Klingende Ticks und die Länge nach der Taktart.
     laenge: i64,
     voll: i64,
@@ -97,6 +99,11 @@ struct Stimme {
     vorzeichen: [Option<i32>; 7],
     gebunden: Vec<(i32, i32, i32)>,
     letzte: Vec<(i32, i32, i32)>,
+    /// Dasselbe je Schicht eines Takts (`&`) und die, in der sie gerade ist.
+    schichten: Vec<[Vec<(i32, i32, i32)>; 2]>,
+    schicht: usize,
+    /// Ist selbst nur eine Schicht: schweigt unsichtbar.
+    neben: bool,
     /// Was auf die nächste Note wartet.
     vor: String,
     marken: String,
@@ -286,7 +293,7 @@ fn verzierung(n: &str) -> (&'static str, &'static str, &'static str, &'static st
 
 impl Stimme {
     fn neu(id: &str, lage: &Lage) -> Stimme {
-        Stimme { id: id.to_string(), lage: lage.clone(), kopf: String::new(), oktave: 0, takte: vec![], takt: Takt::default(), vorzeichen: [None; 7], gebunden: vec![], letzte: vec![], vor: String::new(),
+        Stimme { id: id.to_string(), lage: lage.clone(), kopf: String::new(), oktave: 0, takte: vec![], takt: Takt::default(), vorzeichen: [None; 7], gebunden: vec![], letzte: vec![], schichten: vec![], schicht: 0, neben: false, vor: String::new(),
                  marken: String::new(), auf: 0, faktor: (1, 1), tuole: None, tuole_auf: None, zeile: (0, 0), strophe: 0 }
     }
 
@@ -325,6 +332,22 @@ impl Stimme {
         Ok(())
     }
 
+    /// Zur Schicht `n` des Takts (`&`, 0 nach dem Taktstrich).
+    fn zur_schicht(&mut self, n: usize) {
+        if n == self.schicht { return; }
+        self.schichten.resize_with(self.schichten.len().max(n.max(self.schicht) + 1), Default::default);
+        self.schichten[self.schicht] = [std::mem::take(&mut self.gebunden), std::mem::take(&mut self.letzte)];
+        [self.gebunden, self.letzte] = std::mem::take(&mut self.schichten[n]);
+        self.schicht = n;
+        if n > 0 { self.takt.neben.push(std::mem::take(&mut self.takt.noten)); }
+        else {
+            let letzte = std::mem::take(&mut self.takt.noten);
+            self.takt.neben.push(letzte);
+            self.takt.noten = self.takt.neben.remove(0);
+        }
+        self.vorzeichen = [None; 7];
+    }
+
     /// Ein Taktstrich: schließt den Takt, oder trifft (am Zeilenanfang) den davor.
     fn strich(&mut self, s: &str) {
         let (zu, auf) = (s.starts_with(':'), s.ends_with(':'));
@@ -343,6 +366,7 @@ impl Stimme {
             let nach: String = self.vor.drain(i..bis).collect();
             if let Some(n) = self.letzte_note() { n.nach.push_str(&nach.replace("{grace/", "{after").replace("{grace", "{after")); }
         }
+        self.zur_schicht(0);
         if !self.takt.noten.is_empty() {
             let mut t = std::mem::take(&mut self.takt);
             t.voll = self.lage.voll;
@@ -472,6 +496,21 @@ fn notentext(lied: &[(usize, &str)]) -> Ergebnis<String> {
     }
     stimmen.retain(|s| !s.takte.is_empty());
     if stimmen.is_empty() { return Ok(aus); }
+    // Schichten eines Takts (`&`) werden Stimmen im selben System.
+    let ganze = stimmen.len();
+    let mut herkunft: Vec<usize> = Vec::new();
+    for i in 0..ganze {
+        let mehr = stimmen[i].takte.iter().map(|t| t.neben.len()).max().unwrap_or(0);
+        for k in 0..mehr {
+            let mut s = Stimme { neben: true, ..Stimme::neu("", &lage) };
+            s.takte = stimmen[i].takte.iter_mut().map(|t| {
+                let noten = t.neben.get_mut(k).map(std::mem::take).unwrap_or_default();
+                Takt { noten, auf: t.auf, zu: t.zu, strich: t.strich, volta: t.volta.clone(), voll: t.voll, ..Default::default() }
+            }).collect();
+            stimmen.push(s);
+            herkunft.push(i);
+        }
+    }
     // Jeder Takt ist so lang wie in der längsten Stimme; ein Taktwechsel gilt
     // für alle, auch wenn ihn nur eine nennt.
     let n = stimmen.iter().map(|s| s.takte.len()).max().unwrap();
@@ -492,12 +531,15 @@ fn notentext(lied: &[(usize, &str)]) -> Ergebnis<String> {
         }
         raster.push(r);
     }
-    let systeme: Vec<Vec<usize>> = if gruppen.is_empty() { (0..stimmen.len()).map(|i| vec![i]).collect() } else {
+    let mut systeme: Vec<Vec<usize>> = if gruppen.is_empty() { (0..ganze).map(|i| vec![i]).collect() } else {
         let mut g: Vec<Vec<usize>> = gruppen.iter().map(|g| g.iter().filter_map(|id| stimmen.iter().position(|s| s.id == *id)).take(MAX_STIMMEN).collect()).collect();
         g.retain(|g| !g.is_empty());
-        for i in 0..stimmen.len() { if !g.iter().flatten().any(|j| *j == i) { g.push(vec![i]); } }
+        for i in 0..ganze { if !g.iter().flatten().any(|j| *j == i) { g.push(vec![i]); } }
         g
     };
+    for (k, i) in herkunft.into_iter().enumerate() {
+        if let Some(g) = systeme.iter_mut().find(|g| g.contains(&i)) { g.push(ganze + k); }
+    }
     for (s, g) in systeme.iter().enumerate() {
         for (k, &i) in g.iter().enumerate() {
             if k == 0 {
@@ -572,12 +614,14 @@ fn stimme_schreiben(aus: &mut String, s: &Stimme, raster: &[Takt], tempo: &str) 
         }
         // Wer früher aufhört als die anderen, schweigt.
         let fehlt = laenge - t.laenge;
-        if fehlt > 0 { for (w, p, _) in zerlegen(fehlt) { aus.push_str(&format!(" r/{}{}", GANZE / w, ".".repeat(p as usize))); } }
+        if fehlt > 0 { for (w, p, _) in zerlegen(fehlt) { aus.push_str(&format!(" {}/{}{}", if s.neben { "s" } else { "r" }, GANZE / w, ".".repeat(p as usize))); } }
         vor = Some(t);
     }
     if let Some(v) = vor {
         if in_volta && !v.zu { aus.push_str(" ]"); }
-        aus.push_str(if v.zu { " :|" } else { " |" });
+        // (der letzte ist von sich aus ein Schlussstrich)
+        let strich = if v.strich == Strich::Schluss { Strich::Einfach } else { v.strich };
+        if v.zu { aus.push_str(" :|"); } else { aus.push_str(&format!(" {}", strich.zeichen())); }
         aus.push_str(&v.ende);
     }
 }
@@ -770,6 +814,7 @@ fn noten(z: &[char], nr: usize, grund: &Lage, stimmen: &mut Vec<Stimme>, jetzt: 
                 if let Some(n) = s.letzte_note() { for t in n.toene.iter_mut() { t.1 = true; } }
                 s.gebunden = s.letzte.clone();
             }
+            '&' => { let n = s.schicht + 1; s.zur_schicht(n); i += 1; }
             '.' if z.get(i + 1) == Some(&'|') => { s.strich(".|"); i += 2; }
             '.' | '~' | 'H'..='W' | 'h'..='w' => { s.verziert(&c.to_string()); i += 1; }
             _ => return Err(format!("unerwartet '{}'", c)),
@@ -834,6 +879,15 @@ mod tests {
         gleich("X:1\nT:Reel % Name\nT:Zweiter\nR:reel\nM:4/4\nL:1/8\nQ:1/4=180\nK:D\nde|\"D\"f2fe fagf|\"G\"~e3d B2AB|1 d2 (3cBA d2:|2 d4-d2||\n|:a>b a<f {g}a3 f|[df]2 [A-d-]4 [Ad]2:|\n",
             "title=\"Reel\" subtitle=\"Zweiter\" key=D tempo=4=180 partial=1/4 d5/8 e | \"D\" f#5/4 f#/8 e f# a g f# | \"G\" e5/4.-turn d/8 b4/4 a/8 b |
              partial=3/4 [1 d5/4 {3 c#/8 b4 a } d5/4 :| partial=3/4 [2 d5/2~ d5/4 ] |: a5/8. b/16 a/16 f#/8. {grace g/8 } a/4. f#/8 | <d5 f#>/4 <a4 d5>/2~ <a4 d5>/4 :|");
+    }
+
+    #[test]
+    fn stimmen_in_einem_takt() {
+        noten("c4|e2f2&c4|g4&z2e2&c3|c'4-&c4-|c'4&c4|d4|\nw: a b c d e f",
+            "lyrics=\"a b c d e f\" c5/1 | e/2 f | g/1 | c6~ | c | d5 | voice=2 s/1 | c5 | r/2 e | c/1~ | c | s | voice=3 s/1 | s | c5/2. s/4 | s/1 | s | s |");
+        // Vorzeichen gelten in ihrer Schicht, die zweite Stimme bleibt die zweite
+        gleich("X:1\n%%score (1 2) 3\nL:1/4\nK:C\nV:1\n^c4&c4|e4||\nV:2\nC4|D4|\nV:3\nA,4|B,4&G,4|\n",
+            "c#5/1 | e || voice=2 c4/1 | d | voice=3 c5/1 | s | staff=2 a3/1 | b | voice=2 s/1 | g3 |");
     }
 
     #[test]
