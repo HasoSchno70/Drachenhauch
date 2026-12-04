@@ -487,3 +487,10 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
 * **Wen man nicht treten kann, den überrollt man auch nicht.** Das ist dieselbe Regel (`stomp 0`),
   und man sieht es dem Gegner schon an.
 * **Geister ducken sich, wo die Figur rollt,** aus demselben Grund wie beim Rutschen.
+
+**Stufe 21** (2026-12-04): Wetter und Hintergrund in `view.dh`.
+
+* **Das Modul kennt kein Wetter.** Es kennt nur eigene Werte eines Levels, und die Zeichenhilfe
+  liest daraus, was sie braucht. So geht es auch mit Musik oder Farben.
+* **Jeder Tropfen folgt aus der Uhr** statt aus einem Zustand. Darum stimmt es im geteilten Bild.
+* **`HopWeather` steht für sich,** damit auch ein Programm es nutzen kann, das selbst zeichnet.

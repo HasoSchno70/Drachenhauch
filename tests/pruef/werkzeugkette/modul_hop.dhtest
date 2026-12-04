@@ -1735,6 +1735,91 @@ groesse 160 96
 79 40 #000000 +-2
 88 70 #5BA0E0 +-6
 
+=== die zeichenhilfe kennt nebel, regen und hintergrund
+' Geprueft wird an Flaechen: Nebel faerbt den Himmel, der Huegel steht
+' dahinter, und unter dem Dach ist kein einziger Tropfen.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+DIM n AS INTEGER
+DIM bild AS IMAGE
+HOP_LEVEL_START(h, "regen")
+SCREEN(320, 96, "hop")
+DIM v AS HopView = NEW HopView(h, 320, 96)
+v.SetColor("hero", RGB(1, 1, 1))
+
+' Wie viele Punkte im Streifen nicht Himmel sind.
+FUNCTION punkte(x AS INTEGER, y AS INTEGER, w AS INTEGER, tall AS INTEGER) AS INTEGER
+    DIM i AS INTEGER
+    DIM j AS INTEGER
+    DIM z AS INTEGER
+    FOR i = x TO x + w - 1
+        FOR j = y TO y + tall - 1
+            IF GETPIXEL(bild, i, j) <> RGB(24, 28, 54) THEN z = z + 1
+        NEXT
+    NEXT
+    RETURN z
+END FUNCTION
+
+WHILE NOT QUITREQUESTED()
+    n = n + 1
+    IF n = 20 THEN
+        PRINT punkte(8, 4, 140, 50) > 40; " "; punkte(180, 34, 100, 40)
+        v.AddHills(RGB(0, 90, 0), 0.5, 60)
+        v.SetWeather("")
+    END IF
+    IF n = 26 THEN
+        PRINT HOP_LEVEL_GET(h, "weather"); " "; HOP_LEVEL_GET(h, "musik", "keine")
+        HOP_LEVEL_START(h, "nebel")
+    END IF
+    v.Draw()
+    IF n = 19 OR n = 25 OR n = 31 THEN
+        SCREENSHOT_SAVE("b.png")
+        bild = LOADIMAGE("b.png")
+    END IF
+    IF n = 25 THEN PRINT GETPIXEL(bild, 8, 70) = RGB(0, 90, 0); " "; GETPIXEL(bild, 8, 4) = RGB(24, 28, 54)
+    IF n = 31 THEN PRINT (GETPIXEL(bild, 8, 4) BAND 255) > 100
+    FLIP()
+WEND
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei wald.hop
+level regen
+  weather = "rain"
+  weather_amount = 4
+  map
+    ....................
+    ..........#########.
+    ....................
+    ....................
+    .@..................
+    ####################
+level nebel
+  fog = 0.8
+  map
+    ....................
+    ....................
+    ....................
+    ....................
+    .@..................
+    ####################
+--- umgebung
+DHRT_FRAMES=33
+--- erwartet
+TRUE 0
+TRUE TRUE
+rain keine
+TRUE
+
 === im editor malen
 ' Es aendert sich die Karte, sonst nichts in der Datei: Kommentare, Titel und
 ' Leerzeilen bleiben. Was neu im Level ist, bekommt ein Zeichen.
@@ -2071,7 +2156,10 @@ TRUE TRUE
 ' gebauten geprueft.
 IMPORT "helfer.dh"
 COPYFILE(BEISPIEL, "main.dh")
-cargoBauen(HOP_QUELLE, "hop", CWD$())
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
 dlStarten(["--check", "main.dh"])
 PRINT dlCode
 PRINT dlAus;
@@ -2080,6 +2168,7 @@ IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
 CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 CONST BEISPIEL = "{sammlung}/../../../examples/laternenwald/main.dh"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
 --- erwartet
 0
 []
@@ -2087,8 +2176,8 @@ CONST BEISPIEL = "{sammlung}/../../../examples/laternenwald/main.dh"
 === im laternenwald laufen und springen
 ' Mit Tasten aus einer Aufnahme: nach rechts ueber den ersten Huegel (zwei
 ' Lichter, die erste Laterne geht an), ein Sprung ueber die Luecke dahinter.
-' Das Modul liegt in lib/ (DHRT_PATH), die Level neben der Kopie in
-' _programm/, beides von --- vorher.
+' Modul und Level liegen neben der Kopie in _programm/, beides von
+' --- vorher.
 DIM zeile AS STRING
 SUB merken()
     DIM an AS INTEGER = 0
@@ -2107,15 +2196,18 @@ AUTOMATION_PLAY("ev.txt")
 merken()
 --- vorher
 IMPORT "helfer.dh"
-DIR_CREATE("lib")
-cargoBauen(HOP_QUELLE, "hop", PATHJOIN(CWD$(), "lib"))
 IF NOT DIR_EXISTS("_programm") THEN DIR_CREATE("_programm")
+DIR_CREATE("_programm/pakete")
+DIR_CREATE("_programm/pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "_programm/pakete/hop")
+COPYFILE(HILFE, "_programm/pakete/hop/view.dh")
 COPYFILE(LEVEL, "_programm/wald.hop")
 --- datei helfer.dh
 IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
 CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 CONST LEVEL = "{sammlung}/../../../examples/laternenwald/wald.hop"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
 --- datei _programm/ev.txt
 # nach rechts (262), vor der Luecke ein Sprung (32)
 c 5
@@ -2126,7 +2218,6 @@ e 215 1 32 0 0 0
 e 230 1 262 0 0 0
 
 --- umgebung
-DHRT_PATH={fall}/lib
 DHRT_FRAMES=260
 --- erwartet
 0 Lichter, 0 Laterne
@@ -2162,15 +2253,18 @@ AUTOMATION_PLAY("ev.txt")
 merken()
 --- vorher
 IMPORT "helfer.dh"
-DIR_CREATE("lib")
-cargoBauen(HOP_QUELLE, "hop", PATHJOIN(CWD$(), "lib"))
 IF NOT DIR_EXISTS("_programm") THEN DIR_CREATE("_programm")
+DIR_CREATE("_programm/pakete")
+DIR_CREATE("_programm/pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "_programm/pakete/hop")
+COPYFILE(HILFE, "_programm/pakete/hop/view.dh")
 COPYFILE(LEVEL, "_programm/wald.hop")
 --- datei helfer.dh
 IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
 CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 CONST LEVEL = "{sammlung}/../../../examples/laternenwald/wald.hop"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
 --- datei _programm/ev.txt
 # die 2 (50), dann nach rechts der Lehrling (262) und laenger die Waerterin (68)
 c 8
@@ -2185,7 +2279,6 @@ e 220 1 263 0 0 0
 e 240 1 68 0 0 0
 
 --- umgebung
-DHRT_PATH={fall}/lib
 DHRT_FRAMES=250
 --- erwartet
 1

@@ -189,6 +189,17 @@ fn level_title(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn level_get(r: &mut Ruf) -> Result<(), Fehler> {
+    let s = lauf(r)?;
+    let name = r.text(1)?;
+    match s.karte.werte.iter().find(|(n, _)| sprache::gleich(n, name)) {
+        Some((_, w)) => gib_wert(r, w),
+        None if r.anzahl() > 2 => gib_wert(r, &wert_lesen(r, 2, "fallback")?),
+        None => return Err(r.fehler(&format!("{} hat keinen Wert {}", s.karte.name, name))),
+    }
+    Ok(())
+}
+
 fn level_start(r: &mut Ruf) -> Result<(), Fehler> {
     let s = spiel(r)?;
     let karte = f(r, s.k.level(r.text(1)?).and_then(|i| sprache::karte_bauen(&s.k, i)))?;
@@ -731,6 +742,7 @@ modul!("hop",
         befehl!("HOP_LEVEL_START", "HOP_LEVEL_START(hop: HOP, level: STRING)", level_start),
         befehl!("HOP_LEVEL_LOAD", "HOP_LEVEL_LOAD(hop: HOP, path: STRING, layer: STRING = \"\")", level_load),
         befehl!("HOP_LEVEL_NEW", "HOP_LEVEL_NEW(hop: HOP, rows: ARRAY OF STRING, like: STRING = \"\")", level_new),
+        befehl!("HOP_LEVEL_GET", "HOP_LEVEL_GET(hop: HOP, name: STRING [, fallback])", level_get),
         befehl!("HOP_LEVEL_WIDTH", "HOP_LEVEL_WIDTH(hop: HOP) AS INTEGER", level_width),
         befehl!("HOP_LEVEL_HEIGHT", "HOP_LEVEL_HEIGHT(hop: HOP) AS INTEGER", level_height),
         befehl!("HOP_TILE_SIZE", "HOP_TILE_SIZE(hop: HOP) AS INTEGER", tile_size),
@@ -814,6 +826,7 @@ doku!(
         ("HOP_LEVEL_START", "faengt ein Level der Datei an; Werte und Zaehler der Figur bleiben", "starts a level of the file; the hero's values and counts stay"),
         ("HOP_LEVEL_LOAD", "faengt eine Karte aus Tiled (JSON) an; layer waehlt die Kachelebene, sonst die erste", "starts a map from Tiled (JSON); layer picks the tile layer, otherwise the first"),
         ("HOP_LEVEL_NEW", "faengt ein Level aus Zeichenreihen an, mit den eigenen Zeichen des Levels like", "starts a level from rows of characters, with the own characters of the level like"),
+        ("HOP_LEVEL_GET", "ein eigener Wert des laufenden Levels; fallback, wenn es ihn nicht gibt", "an own value of the running level; fallback if it has none"),
         ("HOP_LEVEL_WIDTH", "Breite des Levels in Pixeln", "width of the level in pixels"),
         ("HOP_LEVEL_HEIGHT", "Hoehe des Levels in Pixeln", "height of the level in pixels"),
         ("HOP_TILE_SIZE", "Seite einer Kachel in Pixeln", "side of a tile in pixels"),
@@ -947,7 +960,7 @@ doku!(
         ("unter tile steht nichts", "nothing stands below tile"),
         ("vor der ersten eingerueckten Zeile fehlt ein Kopf (hero, item, level ...)", "before the first indented line a heading is missing (hero, item, level ...)"),
         ("map steht schon da", "map is already there"),
-        ("ein Level kennt map, room, scroll und einzelne Zeichen (o = name), nicht '{}'", "a level knows map, room, scroll and single characters (o = name), not '{}'"),
+        ("ein Level kennt map, room, scroll, einzelne Zeichen (o = name) und eigene Werte (name = 1), nicht '{}'", "a level knows map, room, scroll, single characters (o = name) and own values (name = 1), not '{}'"),
         ("{} steht hier ohne =", "{} stands here without ="),
         ("{}: es fehlt ein Name", "{}: a name is missing"),
         ("@ ist der Start der Figur", "@ is the start of the hero"),

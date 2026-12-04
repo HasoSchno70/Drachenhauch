@@ -20,6 +20,7 @@
 ' Das Modul holt `dhrt paket hole` (paket.json neben dieser Datei).
 
 IMPORT "hop"
+IMPORT "hop/view.dh"
 IMPORT "audio"
 IMPORT "input"
 IMPORT "camera"
@@ -48,6 +49,8 @@ END CLASS
 
 DIM h AS HOP = HOP_LOAD("wald.hop")
 DIM levels AS ARRAY OF STRING = HOP_LEVELS(h)
+' Regen, Schnee, Laub und Nebel; was wo ist, steht im Level.
+DIM wetter AS HopWeather = NEW HopWeather(h)
 DIM nummer AS INTEGER = 0
 DIM funken AS ARRAY OF Funke
 ' Zeit, Kamera und wie lange sie schon tot ist
@@ -854,6 +857,7 @@ SUB ausschnitt(x AS FLOAT, y AS FLOAT, links AS INTEGER, breit AS INTEGER)
     CAMERA_RESET()
     SCISSOR(links, 0, breit, HOEHE)
     himmel()
+    wetter.Behind(x, y, links, 0, breit, HOEHE)
     CAMERA_SET(INT(kx) - links, INT(ky))
     kacheln()
     dinge()
@@ -868,6 +872,7 @@ SUB ausschnitt(x AS FLOAT, y AS FLOAT, links AS INTEGER, breit AS INTEGER)
         BOX(INT(n.x), INT(n.y), INT(n.x) + 1, INT(n.y) + 1, n.farbe)
     NEXT
     CAMERA_RESET()
+    wetter.Front(x, y, links, 0, breit, HOEHE)
     SCISSOR_END()
 END SUB
 

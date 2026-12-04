@@ -7,7 +7,7 @@ use std::path::Path;
 
 use serde_json::Value as J;
 
-use crate::sprache::{gleich, Karte, Katalog, MAX_KACHEL, MAX_KACHELN};
+use crate::sprache::{gleich, Karte, Katalog, MAX_KACHEL, MAX_KACHELN, W};
 use crate::welt::{glatt, Art, Kachel, Sorte};
 
 const H: u64 = 0x8000_0000;
@@ -95,6 +95,15 @@ fn bauen(k: &Katalog, m: &J, pfad: &str, ebene: &str, holen: &dyn Fn(&str) -> Re
     let mut karte = Karte {
         name: pfad.into(), titel: pfad.into(), breite: breite as i32, hoehe: hoehe as i32, t: t as i32, kacheln, ..Default::default()
     };
+    for p in liste(m, "properties") {
+        let w = match p.get("value") {
+            Some(J::Bool(b)) => W::Bool(*b),
+            Some(J::String(t)) => W::Text(t.clone()),
+            Some(J::Number(n)) => n.as_i64().map_or(W::Zahl(n.as_f64().unwrap_or(0.0)), W::Ganz),
+            _ => continue,
+        };
+        karte.werte.push((text(p, "name").into(), w));
+    }
     let mut start = None;
     for o in liste(m, "layers").iter().filter(|l| text(l, "type") == "objectgroup").flat_map(|l| liste(l, "objects")) {
         let art = if text(o, "type").is_empty() { text(o, "class") } else { text(o, "type") };
@@ -128,6 +137,7 @@ mod tests {
             {"id": 0, "properties": [{"name": "solid", "value": true}]},
             {"id": 1, "properties": [{"name": "kind", "value": "slope_up"}, {"name": "grip", "value": 0.1}]}]});
         let m = serde_json::json!({"type": "map", "tilewidth": 16, "tileheight": 16,
+            "properties": [{"name": "weather", "value": "rain"}, {"name": "fog", "value": 0.5}],
             "tilesets": [{"firstgid": 5, "source": "wald.tsj"}],
             "layers": [
                 {"type": "tilelayer", "name": "boden", "width": 4, "height": 1, "data": [5, 6, 0x8000_0006u64, 7]},
@@ -143,6 +153,7 @@ mod tests {
         assert_eq!(a, [Art::Fest, Art::Auf, Art::Ab, Art::Leer]);
         assert_eq!(q.kacheln.iter().map(|k| k.glatt).collect::<Vec<_>>(), [0, 90, 90, 0]);
         assert_eq!((q.start, &q.raeume[..]), ((10, 16), &[(0, 0, 32, 16)][..]));
+        assert_eq!(format!("{:?}", q.werte), r#"[("weather", Text("rain")), ("fog", Zahl(0.5))]"#);
         assert_eq!(q.dinge, [(0, 25, 6, 10, 10), (1, 0, 0, 48, 6), (2, 38, 3, 4, 64)]);
         // ohne solid und kind ist jede Kachel fest
         let q = bauen(&k, &m, "a.json", "boden", &|_| Ok(serde_json::json!({}))).unwrap();

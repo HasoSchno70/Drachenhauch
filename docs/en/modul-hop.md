@@ -82,6 +82,42 @@ v.SetColor("sky", RGB(90, 160, 220))
 `SetTileset(image)` takes the tileset of a map from Tiled, `ShowBoxes(TRUE)`
 shows the hit boxes.
 
+### Weather and background
+
+Rain, snow, leaves and fog are part of the level, and `HopView` draws them:
+
+```text
+level schlucht
+  weather = "snow"
+  weather_wind = -20
+  fog = 0.3
+```
+
+`weather` is `"rain"`, `"snow"` or `"leaves"`. `weather_amount` says how much of it
+(default 1), `weather_wind` where it blows, in pixels per second. `fog` goes from 0 to 1
+and hides first what is far away. Under a roof it does not rain. The hero feels nothing of
+the weather: for that there is [slippery ground](#slippery-ground) and marks with `wind`.
+
+It also works from the program, along with a background that moves more slowly than the
+level (0 stands still, 1 moves with it). What comes first is farthest away:
+
+```basic
+v.AddBackground(LOADIMAGE("berge.png"), 0.2)
+v.AddHills(RGB(34, 40, 78), 0.4, 80)
+v.SetWeather("rain", 1.5, -60)
+v.SetFog(0.5)
+```
+
+Whoever draws everything else can take the weather alone: `Behind` after the background,
+`Front` after the world, both without a camera. The numbers are the corner of the camera
+and the part of the screen.
+
+```basic
+DIM wetter AS HopWeather = NEW HopWeather(h)
+wetter.Behind(kx, ky, 0, 0, 480, 270)
+wetter.Front(kx, ky, 0, 0, 480, 270)
+```
+
 ### Drawing it yourself
 
 ```basic
@@ -149,7 +185,7 @@ are pixels, speeds pixels per second, times milliseconds.
 | `block name` | a block that can break | `size w h`, `head`, `hit`, `step ms`, `bridge`, `grip x`, `drops name`, `back ms` |
 | `crate name` | a crate to push and throw | `size w h`, `heavy`, `grip x` |
 | `rope name` | a rope to swing on | `length px` |
-| `level name "Title"` | a level | `character = name`, `room`, `scroll x [y]`, `map` |
+| `level name "Title"` | a level | `character = name`, own values, `room`, `scroll x [y]`, `map` |
 
 A platform moves by `move` and back in the same time, and waits for `wait` at
 both ends. Every further line `move` continues the way, `time` is for all of
@@ -183,7 +219,8 @@ platform ast
 ```
 
 Every thing also carries values of its own (`farbe = "gelb"`), which `HOP_THING_GET` reads and
-`HOP_THING_SET` changes.
+`HOP_THING_SET` changes. Those of a level are read by `HOP_LEVEL_GET`; there the name has
+at least two characters (`musik = "wald.ogg"`).
 
 ### The hero
 
@@ -490,7 +527,7 @@ All of this is best put into an item (`boost momentum 330`, `boost roll 12`): wi
 is in the tileset in the property `kind` (`slope_up`, `ice`), how well it
 holds as a number in `grip`. If a tileset
 only knows `solid`, the way `tile_collide` reads it, that works too; without
-either, every tile is solid. Objects become things: their type is the name
+either, every tile is solid. Properties of the map are own values of the level (`weather`). Objects become things: their type is the name
 from the `.hop` file, the type `start` is the start of the hero, a rectangle
 of the type `room` is a room of the camera.
 
@@ -704,6 +741,7 @@ END IF
 | `HOP_LEVELS(hop)` | the names of the levels in the file |
 | `HOP_LEVEL$(hop)` | the running level, `""` without one |
 | `HOP_LEVEL_TITLE$(hop, level = "")` | the title of a level, without a name that of the running one |
+| `HOP_LEVEL_GET(hop, name [, fallback])` | an own value of the running level; `fallback` if it has none |
 | `HOP_LEVEL_START(hop, level)` | starts a level; the hero's values and counts stay |
 | `HOP_LEVEL_LOAD(hop, path, layer = "")` | starts a map from Tiled; `layer` picks the tile layer |
 | `HOP_LEVEL_NEW(hop, rows, like = "")` | starts a level from rows of characters, with the characters of the level `like` |

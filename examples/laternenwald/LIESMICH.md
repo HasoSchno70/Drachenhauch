@@ -14,7 +14,7 @@ dhrt run main.dh
 `dhrt paket hole` holt das Modul nach `pakete/hop/` (es steht in
 `paket.json`). Wer es selbst baut: `cargo build --release` in
 `rust/module/hop` und die Bibliothek (`hop.dll`, `libhop.so`,
-`libhop.dylib`) neben `main.dh` legen.
+`libhop.dylib`) zusammen mit `view.dh` nach `pakete/hop/` legen.
 
 * **Pfeile oder A/D:** laufen; hoch und runter auf der Leiter und im Wasser.
 * **Leertaste oder W:** springen. Wer gedrückt hält, springt höher.
@@ -46,6 +46,7 @@ dhrt run main.dh
 * **Spinnen** hängen an der Decke und lassen sich fallen, wenn man darunter steht.
 * **Schnecken** ziehen sich nach einem Sprung ins Haus zurück. Wer dagegenläuft,
   kickt es weg. Es wirft Gegner um und kommt von der Wand zurück, zweimal, dann bleibt es liegen.
+* **Das Wetter** (Regen, Schnee, Laub, Nebel) steht bei jedem Level in `wald.hop`.
 * **R:** zurück zur letzten Laterne.
 * **Gamepad:** Kreuz oder Stick, A springt, X schwenkt.
 * **2:** zu zweit spielen, jederzeit. Dann lenken A/D/W/S, Leertaste und X die

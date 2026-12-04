@@ -81,6 +81,41 @@ v.SetColor("sky", RGB(90, 160, 220))
 `SetTileset(bild)` nimmt das Tileset einer Karte aus Tiled, `ShowBoxes(TRUE)`
 zeigt die Trefferrechtecke.
 
+### Wetter und Hintergrund
+
+Regen, Schnee, Laub und Nebel stehen im Level, und `HopView` zeichnet sie:
+
+```text
+level schlucht
+  weather = "snow"
+  weather_wind = -20
+  fog = 0.3
+```
+
+`weather` ist `"rain"`, `"snow"` oder `"leaves"`. `weather_amount` sagt, wie viel davon
+(Vorgabe 1), `weather_wind`, wohin es weht, in Pixeln je Sekunde. `fog` geht von 0 bis 1
+und verdeckt zuerst, was fern ist. Unter einem Dach regnet es nicht. Die Figur spürt vom
+Wetter nichts: Dafür gibt es [glatten Boden](#glatter-boden) und Marken mit `wind`.
+
+Aus dem Programm geht es auch, und dazu ein Hintergrund, der sich langsamer bewegt als
+das Level (0 steht still, 1 geht mit). Was zuerst kommt, ist am weitesten weg:
+
+```basic
+v.AddBackground(LOADIMAGE("berge.png"), 0.2)
+v.AddHills(RGB(34, 40, 78), 0.4, 80)
+v.SetWeather("rain", 1.5, -60)
+v.SetFog(0.5)
+```
+
+Wer selbst zeichnet, nimmt nur das Wetter: `Behind` nach dem Hintergrund, `Front` nach
+der Welt, beides ohne Kamera. Die Zahlen sind die Ecke der Kamera und der Teil des Bilds.
+
+```basic
+DIM wetter AS HopWeather = NEW HopWeather(h)
+wetter.Behind(kx, ky, 0, 0, 480, 270)
+wetter.Front(kx, ky, 0, 0, 480, 270)
+```
+
 ### Selbst zeichnen
 
 ```basic
@@ -149,7 +184,7 @@ Millisekunden.
 | `block name` | ein Block, der brechen kann | `size b h`, `head`, `hit`, `step ms`, `bridge`, `grip x`, `drops name`, `back ms` |
 | `crate name` | eine Kiste zum Schieben und Werfen | `size b h`, `heavy`, `grip x` |
 | `rope name` | ein Seil zum Schwingen | `length px` |
-| `level name "Titel"` | ein Level | `zeichen = name`, `room`, `scroll x [y]`, `map` |
+| `level name "Titel"` | ein Level | `zeichen = name`, eigene Werte, `room`, `scroll x [y]`, `map` |
 
 Eine Plattform fährt um `move` hin und in derselben Zeit zurück und wartet an
 beiden Enden `wait`. Jede weitere Zeile `move` setzt den Weg fort, `time` gilt
@@ -183,7 +218,8 @@ platform ast
 ```
 
 Jedes Ding trägt auch eigene Werte (`farbe = "gelb"`), die `HOP_THING_GET` liest und
-`HOP_THING_SET` ändert.
+`HOP_THING_SET` ändert. Bei einem Level liest sie `HOP_LEVEL_GET`; ihr Name hat dort
+mindestens zwei Zeichen (`musik = "wald.ogg"`).
 
 ### Die Figur
 
@@ -494,7 +530,8 @@ Ohne `momentum` und `roll` spielt sich ein Level wie immer.
 Kachelart steht im Tileset in der Eigenschaft `kind` (`slope_up`, `ice`), wie gut
 sie hält, als Zahl in `grip`.
 Kennt ein Tileset nur `solid`, wie es `tile_collide` liest, geht das auch;
-ohne beides ist jede Kachel fest. Objekte werden zu Dingen: ihr Typ ist der
+ohne beides ist jede Kachel fest. Eigenschaften der Karte sind eigene Werte des Levels
+(`weather`). Objekte werden zu Dingen: ihr Typ ist der
 Name aus der `.hop`-Datei, der Typ `start` ist der Start der Figur, ein
 Rechteck vom Typ `room` ein Raum der Kamera.
 
@@ -708,6 +745,7 @@ einem Level mit `scroll` bleibt es ein Bild.
 | `HOP_LEVELS(hop)` | die Namen der Level in der Datei |
 | `HOP_LEVEL$(hop)` | das laufende Level, `""` ohne |
 | `HOP_LEVEL_TITLE$(hop, level = "")` | der Titel eines Levels, ohne Namen der des laufenden |
+| `HOP_LEVEL_GET(hop, name [, fallback])` | ein eigener Wert des laufenden Levels; `fallback`, wenn es ihn nicht gibt |
 | `HOP_LEVEL_START(hop, level)` | fängt ein Level an; Werte und Zähler der Figur bleiben |
 | `HOP_LEVEL_LOAD(hop, path, layer = "")` | fängt eine Karte aus Tiled an; `layer` wählt die Kachelebene |
 | `HOP_LEVEL_NEW(hop, rows, like = "")` | fängt ein Level aus Zeichenreihen an, mit den Zeichen des Levels `like` |

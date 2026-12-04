@@ -260,6 +260,8 @@ mark schild19
   text = "Im Stehen: Runter halten, Springen tippen, loslassen."
 
 level waldrand "Am Waldrand"
+  weather = "leaves"
+  weather_wind = 25
   s = slope_up_low
   S = slope_up_high
   z = slope_down_high
@@ -300,6 +302,8 @@ level waldrand "Am Waldrand"
     ############################...#############################...........#############################....###....############
 
 level steinbruch "Im Steinbruch"
+  weather = "rain"
+  weather_wind = -50
   o = licht
   L = laterne
   c = schnecke
@@ -346,6 +350,7 @@ level steinbruch "Im Steinbruch"
     ############################################################...........#################..........#############
 
 level schlucht "In der Schlucht"
+  weather = "snow"
   s = slope_up_low
   S = slope_up_high
   z = slope_down_high
@@ -449,6 +454,7 @@ level rollberg "Am Rollberg"
     ############################################################################################################################################
 
 level nebelflucht "Vor dem Nebel"
+  fog = 0.35
   // Das Bild faehrt von selbst weiter, 48 Pixel je Sekunde.
   scroll 48
   o = licht
@@ -480,6 +486,9 @@ level nebelflucht "Vor dem Nebel"
     ####################...##########....######################.....#########....##############....############....##############...##############
 
 level muehle "Die Windmuehle"
+  weather = "leaves"
+  weather_amount = 2
+  weather_wind = 90
   o = licht
   L = laterne
   c = schnecke
