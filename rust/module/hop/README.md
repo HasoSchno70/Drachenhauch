@@ -46,7 +46,7 @@ PRINT HOP_X(h); " "; HOP_STATE$(h)
 | `HOP_NEXT$`, `HOP_EVENT_THING`, `HOP_EVENT_X`, `HOP_EVENT_Y` | what happened / was geschah |
 | `HOP_THINGS`, `HOP_THING_KIND$`, `HOP_THING_X`, `HOP_THING_GET` … | items, enemies, doors, platforms / Gegenstände, Gegner, Türen, Plattformen |
 | `HOP_THING_ADD`, `HOP_THING_SET`, `HOP_THING_SET_INPUT` … | add, change and steer them / hinzufügen, ändern, lenken |
-| `HOP_ATTACK`, `HOP_THING_HURT`, `HOP_THING_PUSH` | fighting / kämpfen |
+| `HOP_ATTACK`, `HOP_SHOOT`, `HOP_THING_HURT`, `HOP_THING_PUSH` | fighting / kämpfen |
 | `HOP_SAVE$`, `HOP_RESTORE` | saved games / Spielstand |
 | `HOP_CAMERA_SET`, `HOP_CAMERA_X`, `HOP_CAMERA_Y` | a calm camera / eine ruhige Kamera |
 | `HOP_TIME`, `HOP_REPLAY$`, `HOP_GHOST_ADD` … | time and a ghost to race / Zeit und ein Geist als Gegner |

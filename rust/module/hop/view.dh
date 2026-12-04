@@ -51,13 +51,14 @@ CLASS HopView
 
     ' Arrow keys or WASD and Space, the first gamepad too. With several
     ' players the first has WASD and Space, the second the arrow keys, Enter
-    ' and the gamepad.
+    ' and the gamepad. X (the second: right Shift) shoots, if the hero can.
     SUB Control(player AS INTEGER = 0)
         DIM left AS BOOLEAN = player = 0 AND KEY_DOWN("A")
         DIM right AS BOOLEAN = player = 0 AND KEY_DOWN("D")
         DIM up AS BOOLEAN = player = 0 AND KEY_DOWN("W")
         DIM down AS BOOLEAN = player = 0 AND KEY_DOWN("S")
         DIM jump AS BOOLEAN = player = 0 AND KEY_DOWN(KEY_SPACE)
+        DIM fire AS BOOLEAN = player = 0 AND KEY_DOWN("X")
         DIM x AS FLOAT
         DIM y AS FLOAT
         IF player = MIN(HOP_PLAYERS(world), 2) - 1 THEN
@@ -66,12 +67,14 @@ CLASS HopView
             up = up OR KEY_DOWN(KEY_UP)
             down = down OR KEY_DOWN(KEY_DOWN)
             jump = jump OR KEY_DOWN(KEY_ENTER)
+            fire = fire OR KEY_DOWN(KEY_RSHIFT)
             IF JOYSTICK_COUNT() > 0 THEN
                 x = JOYSTICK_AXIS(0, 0)
                 y = JOYSTICK_AXIS(0, 1)
                 IF ABS(x) < 0.25 THEN x = 0
                 IF ABS(y) < 0.25 THEN y = 0
                 jump = jump OR JOYSTICK_DOWN(0, 0)
+                fire = fire OR JOYSTICK_DOWN(0, 2)
             END IF
         END IF
         ' Both directions at once, as when turning in mid-air: the new one counts.
@@ -83,6 +86,7 @@ CLASS HopView
         END IF
         y = y + IIF(down, 1, 0) - IIF(up, 1, 0)
         HOP_SET_INPUT(world, x, y, jump, player: player)
+        IF fire AND HOP_GET(world, "shots", player) <> 0 THEN HOP_SHOOT(world, player)
     END SUB
 
     ' The colour of a thing from the file ("coin"), of a whole kind of things

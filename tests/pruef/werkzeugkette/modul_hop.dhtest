@@ -795,7 +795,7 @@ IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
 CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 --- erwartet
 0
-HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, push, climb, swim, breath, belt, health, safe
+HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, shoot, speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, push, climb, swim, breath, belt, health, safe
 HOP_NEW: kurz:2: speed muss 0 bis 5000 sein, nicht -4
 HOP_NEW: kurz:2: item kennt 'bridge' nicht -- es gibt size, gives, heals, safe, boost, back, name = ...
 HOP_NEW: kurz:2: 'licht' ist weder eine Kachelart noch ein Ding der Datei
@@ -827,7 +827,7 @@ IMPORT "helfer.dh"
 cargoBauen(HOP_QUELLE, "hop", CWD$())
 dlStarten(["main.dh"])
 PRINT dlCode
-PRINT INSTR(dlErr, "HOP_NEW: kurz:2: hero does not know 'spped' -- there are size, speed") >= 0
+PRINT INSTR(dlErr, "HOP_NEW: kurz:2: hero does not know 'spped' -- there are size, shoot, speed") >= 0
 PRINT INSTR(dlErr, "kennt") < 0
 --- datei main.dh
 IMPORT "hop"
@@ -1329,6 +1329,81 @@ on 58.0 closed
 idle 0.0 open switch door
 idle 0.0 open
 HOP_LOAD: falsch.hop:2: am Ende steht noch '500'
+
+=== die figur schiesst
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+hero
+  shoot funke 200 glut
+shot funke
+  friendly
+item glut
+  gives glut 2
+enemy igel
+level a
+  g = glut
+  i = igel
+  map
+    ............
+    .@g....i....
+    ############
+--- datei ohne.hop
+hero
+  health 1
+level a
+  map
+    @
+    #
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_LEVEL_START(h, "a")
+DIM e AS STRING
+DIM i AS INTEGER
+PRINT HOP_GET(h, "shots"); " "; HOP_SHOOT(h)
+HOP_SET_POS(h, 36, 32)
+HOP_STEP(h, 0.05)
+PRINT HOP_GET(h, "shots"); " "; HOP_THING_KIND$(h, HOP_SHOOT(h)); " "; HOP_SHOOT(h); " "; HOP_GET(h, "shots")
+FOR i = 1 TO 60
+    HOP_STEP(h, 1 / 60)
+    HOP_SHOOT(h)
+NEXT
+e = HOP_NEXT$(h)
+WHILE e <> ""
+    PRINT e; " "; HOP_EVENT_PLAYER(h)
+    e = HOP_NEXT$(h)
+WEND
+PRINT HOP_GET(h, "shots")
+DIM o AS HOP = HOP_LOAD("ohne.hop")
+HOP_LEVEL_START(o, "a")
+PRINT HOP_GET(o, "shots")
+TRY
+    HOP_SHOOT(o)
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+0 -1
+2 funke -1 1
+item 0
+shoot 0
+shoot 0
+hit -1
+kill -1
+burst -1
+0
+0
+HOP_SHOOT: in ohne.hop steht unter hero kein shoot
 
 === die zeichenhilfe zeigt ein level
 ' rust/module/hop/view.dh aus pakete/hop, wie es ein Paket dort ablegt.

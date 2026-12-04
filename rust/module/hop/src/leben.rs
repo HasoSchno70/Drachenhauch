@@ -317,7 +317,7 @@ impl Spiel {
     /// Ein Schritt im Panzer. Er liegt still oder rutscht nach `r`, trifft, wer im
     /// Weg ist, und kehrt an Waenden um.
     fn rutschen(&mut self, i: usize, l: &mut Figur, r: i32) {
-        let Some((tempo, bleibt)) = self.k.bauten[self.w.dinge[i].bau].panzer else { return };
+        let Some((tempo, bleibt, prallt)) = self.k.bauten[self.w.dinge[i].bau].panzer else { return };
         let sonst = std::mem::replace(&mut l.k.speed, tempo);
         l.vx = r as f64 * tempo;
         l.eingeben(Eingabe { x: r as f64, ..Default::default() });
@@ -330,8 +330,10 @@ impl Spiel {
             return;
         }
         if l.wand_bei(&self.w, r) {
-            self.hauen((l.x + r, l.y, l.w, l.h));
-            self.w.dinge[i].panzer = Some(-r);
+            let brach = self.hauen((l.x + r, l.y, l.w, l.h)) > 0;
+            let d = &mut self.w.dinge[i];
+            if !brach { d.lade += 1; }
+            (d.panzer, d.lade) = if d.lade > prallt { (Some(0), 0) } else { (Some(-r), d.lade) };
         }
         for n in 0..self.w.wesen.len() {
             let j = self.w.wesen[n];
@@ -349,7 +351,7 @@ impl Spiel {
         if oben { f.abprallen(); }
         if r == 0 {
             if !oben && !neu { return; }
-            d.panzer = Some(weg);
+            (d.panzer, d.lade) = (Some(weg), 0);
             self.melden_von("kick", i, p as i64);
         } else if oben {
             (d.panzer, d.lade) = (Some(0), 0);
@@ -582,6 +584,29 @@ impl Spiel {
             let weg = if f.mitte() < d.x + d.w / 2 { -1 } else { 1 };
             self.verletzen_nach(p, schaden, weg);
         }
+    }
+
+    /// Wie oft die Figur noch schiessen kann, `None` = beliebig oft.
+    pub fn schuesse(&self) -> Option<i64> {
+        match &self.k.schuss {
+            Some((_, _, Some(n))) => Some(self.zaehler.get(n).copied().unwrap_or(0).max(0)),
+            Some(_) => None,
+            None => Some(0),
+        }
+    }
+
+    /// Spieler `p` schiesst nach vorn, wenn er gerade kann.
+    pub fn schiessen(&mut self, p: usize) -> Option<usize> {
+        let (b, pause, kostet) = self.k.schuss.clone()?;
+        let f = &self.f[p];
+        if f.tot() || f.laedt > 0.0 || f.last.is_some() || self.schuesse() == Some(0) { return None; }
+        let (blick, (w, h)) = (f.blick, self.k.bauten[b].gross);
+        let i = self.dazu(b, (f.mitte() - w / 2, f.y + f.h / 2 - h / 2, w, h))?;
+        self.f[p].laedt = pause;
+        if let Some(z) = kostet.and_then(|n| self.zaehler.get_mut(&n)) { *z -= 1; }
+        self.abfeuern(i, blick);
+        self.melden_von("shoot", i, p as i64);
+        Some(i)
     }
 
     /// Ein Hieb nach vorn. Liefert, wie viele Gegner und Bloecke er traf.

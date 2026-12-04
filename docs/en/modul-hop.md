@@ -68,7 +68,7 @@ WEND
 
 `HopView` comes with the module and draws everything as simple shapes. `Control`
 reads the arrow keys or WASD, Space and the gamepad; with two players `Control(0)`
-uses WASD and `Control(1)` the arrow keys. While both directions are held, the new
+uses WASD and `Control(1)` the arrow keys. X shoots, if the hero can. While both directions are held, the new
 one counts: that way you turn quickly in mid-air. A mark with a value of its own
 `text = "..."` is a sign. Your own images and colours can follow piece by piece:
 
@@ -185,6 +185,7 @@ Everything has a default; a hero without any lines runs and jumps at once.
 | `push` | 50 | pushes crates at this speed, at most 120 (0 = cannot) |
 | `belt` | 60 | speed of conveyor belts |
 | `health`, `safe` | 1, 1000 | health and safe time after a hit |
+| `shoot shot ms [count]` | | what the hero shoots, the pause after it and what each shot costs |
 
 You write the **jump height** and not force and gravity: whether the hero
 gets over three tiles is in the file. `HOP_SET` changes a value during the
@@ -234,7 +235,7 @@ combination:
 | `wave px [ms]` | floats up and down while doing so |
 | `shoot shot ms` | shoots this often when the hero is at most 20 tiles away |
 | `stomp n` | a jump on its head costs it this much health (1); with 0 it hurts the hero |
-| `shell speed [ms]` | a jump on its head sends it into its shell instead, for this long (5000); not with `fly` |
+| `shell speed [ms] [walls]` | a jump on its head sends it into its shell instead, for this long (5000); not with `fly` |
 | `damage n` | a touch costs the hero this much (1); with 0 it only reports `enter` |
 | `drops name`, `back ms` | drops something; comes back after this time |
 | `free` | the program steers it |
@@ -255,8 +256,8 @@ enemy distel
 ```
 
 Walking or jumping into a shell kicks it away. It slides off at this speed, hits
-enemies, breaks blocks with `hit` and turns round at walls. It hurts the hero when it
-comes towards them; a jump on it stops it.
+enemies, breaks blocks with `hit` and turns round at walls, as often as given (2). At the next one
+it stays. It hurts the hero when it comes towards them; a jump on it stops it.
 
 `HOP_THING_SET_INPUT` steers an enemy with `free`, like `HOP_SET_INPUT` the
 hero. That makes a boss, if you like with the module
@@ -405,6 +406,7 @@ press itself.
 | `spring`, `switch`, `door`, `locked` | spring, switch, a door opened or closed, the key is missing |
 | `stomp`, `kick`, `hit`, `kill` | jumped on an enemy, kicked its shell away, hit it, it is defeated |
 | `break`, `burst` | a block broke or a crate was crushed, a shot struck something |
+| `shoot` | the hero shot |
 | `hurt`, `crush`, `drown`, `dead` | hit, crushed by a platform or crate, out of air, dead |
 | `fade` | a `boost` with a time is over |
 | `goal` | at the goal |
@@ -418,14 +420,29 @@ IF e = "item" THEN
 END IF
 ```
 
-A blow or a shot by the hero:
+### Shooting and hitting
 
-```basic
-IF KEY_HIT(KEY_X) THEN HOP_ATTACK(h, 20)
-IF KEY_HIT(KEY_C) THEN HOP_THING_ADD(h, "funke", HOP_X(h), HOP_Y(h) - 10)
+`shoot` in `hero` says what the hero shoots. The shot needs `friendly`: that way it
+hits enemies instead of the hero. With a count behind it every shot costs one of
+them, and an item fills it up:
+
+```text
+hero
+  shoot funke 250 glut
+shot funke
+  friendly
+item glut
+  gives glut 10
 ```
 
-`funke` is a `shot` with `friendly`: it hits enemies instead of the hero.
+```basic
+IF KEY_DOWN(KEY_X) THEN HOP_SHOOT(h)
+IF KEY_HIT(KEY_C) THEN HOP_ATTACK(h, 20)
+```
+
+You may call `HOP_SHOOT` every frame, it keeps the pause by itself. How many shots are
+left is in `HOP_GET(h, "shots")`. `HOP_THING_ADD` puts shots in other directions into the
+level, and `HOP_THING_PUSH` steers them.
 
 ## Saved games
 
@@ -562,7 +579,7 @@ WEND
 | `HOP_PUSH(hop, vx, vy, player = 0)` | pushes the hero; the controls pause for a moment |
 | `HOP_SET_POS(hop, x, y, player = 0)` | moves the hero there (middle of the feet); an error if there is no room |
 | `HOP_SET(hop, name, value, player = 0)` | changes a value of the hero |
-| `HOP_GET(hop, name, player = 0)` | a value of the hero, also `width` and `height`, how big it is right now, and `breath_left`, for how many ms the air lasts |
+| `HOP_GET(hop, name, player = 0)` | a value of the hero, also `width` and `height`, how big it is right now, `breath_left`, for how many ms the air lasts, and `shots`, how often it can still shoot (-1 = any number of times) |
 | `HOP_BOOST_LEFT(hop, name)` | for how many ms a `boost` of this value still lasts, 0 = none |
 | `HOP_HURT(hop, amount = 1, player = 0)` | hurts the hero; `FALSE` while it is safe after a hit |
 | `HOP_HEALTH(hop, player = 0)` | the hero's health, 0 = dead |
@@ -592,6 +609,7 @@ WEND
 | `HOP_THING_HURT(hop, thing, amount = 1)` | hits an enemy; `FALSE` while it is safe after a hit |
 | `HOP_THING_SET_INPUT(hop, thing, x, y, jump = FALSE, run = FALSE, dash = FALSE)` | steers an enemy with `free` |
 | `HOP_ATTACK(hop, reach, height = 0, amount = 1, player = 0)` | a blow to the front, this many pixels far; returns how many enemies and blocks it hit |
+| `HOP_SHOOT(hop, player = 0)` | shoots to the front, as `shoot` says; returns the shot, -1 = not now |
 | `HOP_LIFT(hop, player = 0)` | lifts the crate in front of the hero overhead, otherwise the one below, and returns its number, -1 = none there or no room |
 | `HOP_THROW(hop, vx = 200, vy = -140, player = 0)` | throws the carried crate to the front (pixels per second), with `vx` 0 it is put down; `FALSE` = no room |
 | `HOP_CARRIED(hop, player = 0)` | the number of the crate the hero carries, -1 = none |

@@ -53,9 +53,40 @@ fn treten_und_umwerfen() {
 }
 
 #[test]
+fn zwischen_zwei_waenden_bleibt_er_liegen() {
+    const ENG: &str = "....................
+....................
+....................
+....................
+@...#...k...#.......
+####################";
+    let drei = |mehr: &str, n: usize| {
+        let mut s = platt(mehr, ENG);
+        s.f[0].versetzen(8, 80);
+        (s.w.dinge[0].panzer, s.w.dinge[0].lade) = (Some(1), 0);
+        let mut um = vec![1];
+        for _ in 0..n {
+            still(&mut s, 1);
+            let r = s.w.dinge[0].panzer.unwrap_or(9);
+            if um.last() != Some(&r) { um.push(r); }
+        }
+        (um, s)
+    };
+    let (um, s) = drei("", 200);
+    assert_eq!(um, [1, -1, 1, 0], "zweimal kehrt er um");
+    assert!(s.w.dinge[0].x > 160, "an der dritten Wand");
+    // Danach wacht er auf.
+    assert_eq!(drei("", 330).0, [1, -1, 1, 0, 9]);
+    assert_eq!(drei("
+  shell 180 5000 0", 200).0, [1, 0]);
+    assert_eq!(drei("
+  shell 180 5000 1", 200).0, [1, -1, 0]);
+}
+
+#[test]
 fn ein_tritt_haelt_ihn_an() {
     let mut s = platt("", FELD);
-    s.w.dinge[0].panzer = Some(1);
+    (s.w.dinge[0].panzer, s.w.dinge[0].lade) = (Some(1), 0);
     still(&mut s, 10);
     let (x, y) = (s.w.dinge[0].x + 8, s.w.dinge[0].y);
     s.f[0].versetzen(x + 10, y - 6);
@@ -83,7 +114,7 @@ fn wer_noch_darin_steckt() {
     assert!(m.contains(&"stomp") && !m.contains(&"kick"), "{m:?}");
     // Von hinten eingeholt tut er nichts.
     let mut s = platt("", FELD);
-    (s.w.dinge[0].panzer, s.k.bauten[0].panzer) = (Some(1), Some((30.0, 600)));
+    (s.w.dinge[0].panzer, s.k.bauten[0].panzer) = (Some(1), Some((30.0, 600, 2)));
     let m = lauf(&mut s, 70, ein(1.0, 0.0, false));
     assert!(s.f[0].x + s.f[0].w > s.w.dinge[0].x && !m.contains(&"hurt"), "{m:?}");
 }
@@ -91,9 +122,10 @@ fn wer_noch_darin_steckt() {
 #[test]
 fn er_bricht_bloecke_und_faengt_neu_an() {
     let mut s = platt("\nblock b\n  hit", "....................\n....................\n....................\n....................\n@.......k...b.......\n####################");
-    s.w.dinge[0].panzer = Some(1);
+    (s.w.dinge[0].panzer, s.w.dinge[0].lade) = (Some(1), 0);
     let m = still(&mut s, 60);
     assert!(m.contains(&"break") && s.w.dinge[0].panzer == Some(-1), "{m:?}");
+    assert_eq!(s.w.dinge[0].lade, 0, "ein Block zaehlt nicht als Wand");
     s.wieder().unwrap();
     assert_eq!((s.w.dinge[0].panzer, s.w.dinge[0].x), (None, s.w.dinge[0].x0));
     // Wer fliegt, hat keinen.

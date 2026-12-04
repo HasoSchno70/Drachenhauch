@@ -67,7 +67,7 @@ WEND
 
 `HopView` kommt mit dem Modul und zeichnet alles als einfache Formen. `Control`
 liest Pfeile oder WASD, die Leertaste und das Gamepad; bei zwei Spielern steuert
-`Control(0)` mit WASD, `Control(1)` mit den Pfeilen. Hält man beide Richtungen, gilt
+`Control(0)` mit WASD, `Control(1)` mit den Pfeilen. X schießt, wenn die Figur das kann. Hält man beide Richtungen, gilt
 die neue: So lenkt man im Sprung schnell um. Eine Marke mit dem eigenen Wert
 `text = "..."` ist ein Schild. Eigene Bilder und Farben kommen Stück für Stück dazu:
 
@@ -185,6 +185,7 @@ Alles hat eine Vorgabe; eine Figur ganz ohne Zeilen läuft und springt sofort.
 | `push` | 50 | schiebt Kisten so schnell, höchstens 120 (0 = kann sie nicht) |
 | `belt` | 60 | Tempo der Laufbänder |
 | `health`, `safe` | 1, 1000 | Leben und sichere Zeit nach einem Treffer |
+| `shoot schuss ms [zähler]` | | womit sie schießt, die Pause danach und was jeder Schuss kostet |
 
 Man schreibt die **Sprunghöhe** und nicht Kraft und Schwerkraft: ob sie über
 drei Kacheln kommt, steht in der Datei. `HOP_SET` ändert einen Wert im
@@ -235,7 +236,7 @@ Zeilen, beliebig kombiniert:
 | `wave px [ms]` | schwebt dabei auf und ab |
 | `shoot schuss ms` | schießt so oft, wenn die Figur höchstens 20 Kacheln weit weg ist |
 | `stomp n` | ein Sprung auf den Kopf kostet ihn so viel Leben (1); bei 0 tut er der Figur weh |
-| `shell tempo [ms]` | ein Sprung auf den Kopf schickt ihn stattdessen in seinen Panzer, für so lange (5000); nicht mit `fly` |
+| `shell tempo [ms] [wände]` | ein Sprung auf den Kopf schickt ihn stattdessen in seinen Panzer, für so lange (5000); nicht mit `fly` |
 | `damage n` | eine Berührung kostet die Figur so viel (1); bei 0 meldet er nur `enter` |
 | `drops name`, `back ms` | lässt etwas fallen; kommt nach so langer Zeit wieder |
 | `free` | das Programm lenkt ihn |
@@ -256,8 +257,9 @@ enemy distel
 ```
 
 Einen Panzer tritt weg, wer dagegenläuft oder daraufspringt. Er rutscht mit diesem
-Tempo los, trifft Gegner, bricht Blöcke mit `hit` und kehrt an Wänden um. Der Figur tut
-er weh, wenn er auf sie zukommt; ein Sprung darauf hält ihn an.
+Tempo los, trifft Gegner, bricht Blöcke mit `hit` und kehrt an Wänden um, so oft wie angegeben (2). An der nächsten
+bleibt er liegen. Der Figur tut er weh, wenn er auf sie zukommt; ein Sprung darauf hält
+ihn an.
 
 Einen Gegner mit `free` lenkt `HOP_THING_SET_INPUT`, wie `HOP_SET_INPUT` die
 Figur. So entsteht ein Endgegner, auf Wunsch mit dem Modul
@@ -407,6 +409,7 @@ Was geschah, holt `HOP_NEXT$` ab, eines nach dem anderen, bis `""` kommt:
 | `spring`, `switch`, `door`, `locked` | Feder, Schalter, eine Tür ging auf oder zu, der Schlüssel fehlt |
 | `stomp`, `kick`, `hit`, `kill` | auf einen Gegner gesprungen, seinen Panzer weggetreten, ihn getroffen, er ist besiegt |
 | `break`, `burst` | ein Block brach oder eine Kiste wurde zerdrückt, ein Schuss schlug ein |
+| `shoot` | die Figur schoss |
 | `hurt`, `crush`, `drown`, `dead` | getroffen, von einer Plattform oder Kiste zerquetscht, die Luft ist aus, tot |
 | `fade` | ein `boost` auf Zeit ist vorbei |
 | `goal` | am Ziel |
@@ -420,14 +423,29 @@ IF e = "item" THEN
 END IF
 ```
 
-Ein Schlag oder ein Schuss der Figur:
+### Schießen und schlagen
 
-```basic
-IF KEY_HIT(KEY_X) THEN HOP_ATTACK(h, 20)
-IF KEY_HIT(KEY_C) THEN HOP_THING_ADD(h, "funke", HOP_X(h), HOP_Y(h) - 10)
+`shoot` unter `hero` sagt, womit die Figur schießt. Der Schuss braucht `friendly`: So
+trifft er Gegner statt der Figur. Mit einem Zähler dahinter kostet jeder Schuss einen
+davon, und ein Gegenstand füllt ihn auf:
+
+```text
+hero
+  shoot funke 250 glut
+shot funke
+  friendly
+item glut
+  gives glut 10
 ```
 
-`funke` ist ein `shot` mit `friendly`: Er trifft Gegner statt der Figur.
+```basic
+IF KEY_DOWN(KEY_X) THEN HOP_SHOOT(h)
+IF KEY_HIT(KEY_C) THEN HOP_ATTACK(h, 20)
+```
+
+`HOP_SHOOT` darf man jedes Bild rufen, die Pause hält es selbst ein. Wie viele Schüsse
+noch da sind, sagt `HOP_GET(h, "shots")`. Schüsse in andere Richtungen setzt
+`HOP_THING_ADD` ins Level, und `HOP_THING_PUSH` lenkt sie.
 
 ## Spielstand
 
@@ -564,7 +582,7 @@ WEND
 | `HOP_PUSH(hop, vx, vy, player = 0)` | stößt sie; die Steuerung setzt kurz aus |
 | `HOP_SET_POS(hop, x, y, player = 0)` | versetzt sie (Mitte der Füße); ein Fehler, wenn dort kein Platz ist |
 | `HOP_SET(hop, name, value, player = 0)` | ändert einen Wert der Figur |
-| `HOP_GET(hop, name, player = 0)` | ein Wert der Figur, dazu `width` und `height`, wie groß sie gerade ist, und `breath_left`, wie viele ms die Luft noch reicht |
+| `HOP_GET(hop, name, player = 0)` | ein Wert der Figur, dazu `width` und `height`, wie groß sie gerade ist, `breath_left`, wie viele ms die Luft noch reicht, und `shots`, wie oft sie noch schießen kann (-1 = beliebig oft) |
 | `HOP_BOOST_LEFT(hop, name)` | wie viele ms ein `boost` auf diesen Wert noch wirkt, 0 = keiner |
 | `HOP_HURT(hop, amount = 1, player = 0)` | verletzt sie; `FALSE`, solange sie nach einem Treffer sicher ist |
 | `HOP_HEALTH(hop, player = 0)` | ihr Leben, 0 = tot |
@@ -594,6 +612,7 @@ WEND
 | `HOP_THING_HURT(hop, thing, amount = 1)` | trifft einen Gegner; `FALSE`, solange er nach einem Treffer sicher ist |
 | `HOP_THING_SET_INPUT(hop, thing, x, y, jump = FALSE, run = FALSE, dash = FALSE)` | lenkt einen Gegner mit `free` |
 | `HOP_ATTACK(hop, reach, height = 0, amount = 1, player = 0)` | ein Hieb nach vorn, so viele Pixel weit; liefert, wie viele Gegner und Blöcke er traf |
+| `HOP_SHOOT(hop, player = 0)` | schießt nach vorn, wie bei `shoot` steht; liefert den Schuss, -1 = gerade nicht |
 | `HOP_LIFT(hop, player = 0)` | hebt die Kiste vor der Figur über den Kopf, sonst die unter ihr, und liefert ihre Nummer, -1 = keine da oder kein Platz |
 | `HOP_THROW(hop, vx = 200, vy = -140, player = 0)` | wirft die getragene Kiste nach vorn (Pixel je Sekunde), mit `vx` 0 stellt sie sie ab; `FALSE` = kein Platz |
 | `HOP_CARRIED(hop, player = 0)` | die Nummer der Kiste, die die Figur trägt, -1 = keine |

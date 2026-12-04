@@ -94,6 +94,7 @@ SUB klangLaden()
         klangNeu("goal", "triangle", 523, 900, 0.4, 12)
         klangNeu("spring", "sine", 220, 260, 0.5, 14)
         klangNeu("stomp", "triangle", 180, 120, 0.4, -8)
+        klangNeu("shoot", "square", 620, 90, 0.15, -12)
         klangNeu("kick", "triangle", 240, 110, 0.4, 9)
         klangNeu("hit", "square", 320, 70, 0.2, -6)
         klangNeu("kill", "triangle", 300, 260, 0.35, -14)
@@ -168,6 +169,7 @@ SUB levelStarten(i AS INTEGER)
     HOP_SET_COUNT(h, "licht", 0)
     HOP_SET_COUNT(h, "schluessel", 0)
     IF i = 0 THEN vonVorn()
+    IF i = 0 THEN HOP_SET_COUNT(h, "glut", 0)
     allein = HOP_PLAYERS(h) = 1
     HOP_CAMERA_SET(h, BREITE, HOEHE)
     geist = -1
@@ -260,7 +262,10 @@ SUB lenken(p AS INTEGER, dt AS FLOAT)
     ' Ein Schwung dauert 0.18 Sekunden und trifft jeden einmal: nach einem
     ' Treffer ist ein Gegner kurz sicher.
     IF INPUT_HIT("schwenken" + STR$(p)) THEN
-        IF NOT stein(p, y > 0.5) AND schwung[p] < -0.15 THEN schwung[p] = 0.18
+        IF NOT stein(p, y > 0.5) AND schwung[p] < -0.15 THEN
+            schwung[p] = 0.18
+            HOP_SHOOT(h, p)
+        END IF
     END IF
     schwung[p] = schwung[p] - dt
     IF schwung[p] > 0 THEN HOP_ATTACK(h, 18, player: p)
@@ -508,6 +513,14 @@ SUB dinge()
         SELECT CASE art
         CASE "schnecke", "igel", "frosch", "kroete", "falter", "distel"
             gegner(d, art, x, y)
+        CASE "funke"
+            CIRCLE_GRADIENT(x, y - 3, 12, RGBA(255, 190, 90, 150), RGBA(255, 190, 90, 1))
+            CIRCLE(x - HOP_THING_FACING(h, d) * 4, y - 3, 2, RGBA(255, 150, 70, 160))
+            CIRCLE(x, y - 3, 3, RGB(255, 236, 170))
+        CASE "glut"
+            CIRCLE_GRADIENT(x, y - 5, 14, RGBA(255, 130, 60, 130), RGBA(255, 130, 60, 1))
+            TRIANGLE(x - 4, y - 3, x + INT(SIN(uhr * 9) * 2), y - 12, x + 4, y - 3, RGB(255, 130, 60))
+            CIRCLE(x, y - 4, 3, RGB(255, 220, 130))
         CASE "dorn"
             CIRCLE(x, y - 2, 2, RGB(236, 150, 180))
         CASE "schluessel"
@@ -751,6 +764,10 @@ SUB anzeige()
             CIRCLE(44 + p * 60 + i * 10, 13, 3, IIF(i <= HOP_HEALTH(h, p), IIF(p = 0, RGB(226, 96, 104), RGB(96, 178, 190)), RGB(70, 66, 90)))
         NEXT
     NEXT
+    IF HOP_COUNT(h, "glut") > 0 THEN
+        TRIANGLE(12 - 4, 29, 12, 20, 12 + 4, 29, RGB(255, 130, 60))
+        TEXT(20, 21, STR$(HOP_COUNT(h, "glut")), schrift)
+    END IF
     IF HOP_COUNT(h, "schluessel") > 0 THEN TEXT(BREITE - 80, 7, "Schluessel", warm)
     IF HOP_TIME(h) < 3 THEN zentriert(60, HOP_LEVEL_TITLE$(h))
     IF HOP_TIME(h) < 6 AND nummer = 0 AND HOP_PLAYERS(h) = 1 THEN TEXT(BREITE - 96, HOEHE - 16, "2: zu zweit", schrift)

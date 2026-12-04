@@ -131,6 +131,8 @@ pub struct Figur {
     starr: f64,
     getroffen: f64,
     pub sicher: f64,
+    /// So lange schiesst sie nicht wieder.
+    pub laedt: f64,
     durch: f64,
     dash_rest: f64,
     dash_frei: bool,
@@ -178,7 +180,7 @@ impl Figur {
         Figur {
             k, gross, x: 0, y: 0, w: gross.0, h: gross.1, rx: 0.0, ry: 0.0, vx: 0.0, vy: 0.0, blick: 1,
             boden: false, leben, zustand: Zustand::Faellt, ein: Eingabe::default(), trag: 0.0, puffer: 0.0,
-            dash_will: 0.0, gnade: 0.0, luft: 0, springt: false, starr: 0.0, getroffen: 0.0, sicher: 0.0,
+            dash_will: 0.0, gnade: 0.0, luft: 0, springt: false, starr: 0.0, getroffen: 0.0, sicher: 0.0, laedt: 0.0,
             durch: 0.0, dash_rest: 0.0, dash_frei: true, dash_richtung: (1.0, 0.0), stampf_will: 0.0, stampft: false, klettert: false,
             leiter_sperre: 0.0, griff: None, seil: None, last: None, zieht: false, zug: 0.0, nass: false, atem: 0.0, tor_frei: true, luftzeit: 0.0, wind: (0.0, 0.0), kopf: false,
             alt: (0.0, 0.0), neu: (0.0, 0.0), schub: 0.0,
@@ -402,7 +404,7 @@ impl Figur {
 
     fn uhren(&mut self) {
         for t in [&mut self.puffer, &mut self.dash_will, &mut self.stampf_will, &mut self.gnade, &mut self.starr, &mut self.getroffen,
-                  &mut self.sicher, &mut self.durch, &mut self.leiter_sperre] {
+                  &mut self.sicher, &mut self.laedt, &mut self.durch, &mut self.leiter_sperre] {
             *t = (*t - DT).max(0.0);
         }
     }

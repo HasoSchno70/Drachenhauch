@@ -426,3 +426,12 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
 * **`opens` und `holds` an derselben Tür gelten zusammen:** Sie bleibt offen, solange einer
   der Schalter an ist. Vorher schloss eine losgelassene Platte auch, was ein Hebel geöffnet hatte.
 * **Der Spielstand hält die Zeit nicht fest.** Geladen geht ein solcher Schalter sofort zurück.
+
+**Stufe 14** (2026-12-04): Schießen, und Panzer bleiben liegen.
+
+* **Ein Panzer kehrt zweimal um** und bleibt an der nächsten Wand liegen. Zwischen zwei
+  Wänden sauste er sonst für immer hin und her. Ein Block, den er bricht, zählt nicht.
+* **Geschossen wird mit einem Befehl,** nicht mit einer Eingabe wie beim Springen: Welche
+  Taste es ist und ob vorher etwas anderes gilt (ein Stein in der Hand), weiß das Programm.
+* **Der Vorrat ist ein Zähler** wie jeder andere. So ist ein Power-up zum Schießen eine Zeile
+  mit `gives`.
