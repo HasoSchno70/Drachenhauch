@@ -493,7 +493,9 @@ composer, copyright and lyrics are part of the layout (`SCORE_SET_INFO`,
 `SCORE_FROM_NOTES` writes played notes (from a keyboard) as
 notation: quantized, with triplets, voices, staves, key and spelling.
 The module computes, the program draws and plays -- how is shown by
-[`examples/notensatz/main.dh`](../../examples/notensatz/main.dh). Every
+[`examples/notensatz/main.dh`](../../examples/notensatz/main.dh). A whole
+note editor with menu, toolbars and writing by mouse or keyboard is
+[`examples/notensatz/editor.dh`](../../examples/notensatz/editor.dh). Every
 version from 2026.57 on attaches it to its release as
 `drachenhauch-modul-score.zip` (`dhrt paket suche music`); to build it
 yourself: `cargo build --release` in the module's folder.

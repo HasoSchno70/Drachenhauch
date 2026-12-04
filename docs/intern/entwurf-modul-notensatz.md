@@ -627,3 +627,15 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
      vorher spielte.
    - Makros und eigene Zeichen sind beide Textersatz vor dem Lesen, aber in
      zwei Durchgängen: Was ein Makro schreibt, darf eigene Zeichen enthalten.
+16. **gebaut**: ein Noteneditor (`examples/notensatz/editor.dh`) und was ihm
+   fehlte: Haltebogen, Schreibweise, Silbe und Name einer Note setzen, einen
+   Legatobogen wegnehmen, wo ein Schlag auf dem Blatt liegt, seine Tonart und
+   wann er klingt. Funde:
+   - Ein Vorzeichen an einer gewählten Note meint ihren Buchstaben. Über den
+     MIDI-Ton gesetzt, wurde aus des ein c. Darum lassen sich Töne jetzt beim
+     Namen setzen.
+   - Eine andere Taktart ließ leere Takte als zerhackte Pausen zurück, und ein
+     Wiederholungsstrich am Ende ging verloren.
+   - `SCORE_UNDO` nach einem gescheiterten Befehl nimmt eine echte Änderung
+     zurück: Der Befehl hat nichts geändert, also gibt es dafür keinen Schritt.
+   - Ein Klick auf ein Untermenü liegt über dem Blatt und darf ihm nicht gelten.
