@@ -40,6 +40,7 @@ PRINT HOP_X(h); " "; HOP_STATE$(h)
 | `HOP_TILES`, `HOP_TILE$`, `HOP_SET_TILE` | the tiles to draw and to change / Kacheln zeichnen und ändern |
 | `HOP_SET_INPUT`, `HOP_STEP` | what the player holds, move on / was der Spieler hält, weiterrechnen |
 | `HOP_X`, `HOP_Y`, `HOP_STATE$`, `HOP_FACING`, `HOP_PUSH`, `HOP_SET` … | the hero / die Figur |
+| `HOP_SET_PLAYERS`, `HOP_PLAYERS`, `HOP_EVENT_PLAYER` | up to four players / bis zu vier Spieler |
 | `HOP_HURT`, `HOP_HEALTH`, `HOP_RESPAWN`, `HOP_COUNT` | health, checkpoints, what was collected / Leben, Speicherpunkte, Gesammeltes |
 | `HOP_NEXT$`, `HOP_EVENT_THING`, `HOP_EVENT_X`, `HOP_EVENT_Y` | what happened / was geschah |
 | `HOP_THINGS`, `HOP_THING_KIND$`, `HOP_THING_X`, `HOP_THING_GET` … | items, enemies, doors, platforms / Gegenstände, Gegner, Türen, Plattformen |

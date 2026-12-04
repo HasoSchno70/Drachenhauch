@@ -54,7 +54,7 @@ fn wer_stirbt_kommt_neben_einen_der_lebt() {
     los(&mut s, 60, &[0.0, 1.0]);
     s.f[0].sterben(&mut vec![]);
     s.nachkommen(0).unwrap();
-    assert!((orte(&s)[0] - orte(&s)[1]).abs() <= s.f[0].w + 2);
+    assert_eq!(orte(&s)[1] - orte(&s)[0], s.f[0].w + 2);
     // Lebt keiner mehr, fangen alle neu an.
     for f in &mut s.f { f.sterben(&mut vec![]); }
     s.nachkommen(1).unwrap();

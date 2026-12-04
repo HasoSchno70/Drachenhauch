@@ -102,7 +102,7 @@ fn wert_lesen(r: &Ruf, i: usize, name: &str) -> Result<W, Fehler> {
 fn wer(r: &Ruf, s: &Spiel, i: usize) -> Result<usize, Fehler> {
     let p = r.ganz_oder(i, 0)?;
     if p >= 0 && (p as usize) < s.f.len() { return Ok(p as usize); }
-    Err(r.fehler(&format!("den Spieler {} gibt es nicht (es spielen {} mit)", p, s.f.len())))
+    Err(r.fehler(&format!("den Spieler {} gibt es nicht (Anzahl: {})", p, s.f.len())))
 }
 
 /// Wie `lauf`, dazu der Spieler.
@@ -776,7 +776,7 @@ doku!(
         ("die Kachelart '{}' gibt es nicht", "there is no kind of tile '{}'"),
         ("ein Ausschnitt von {} x {} Kacheln geht nicht", "a section of {} x {} tiles is not possible"),
         ("dt sind die Sekunden seit dem letzten Bild, nicht {}", "dt is the seconds since the last frame, not {}"),
-        ("den Spieler {} gibt es nicht (es spielen {} mit)", "there is no player {} ({} play along)"),
+        ("den Spieler {} gibt es nicht (Anzahl: {})", "there is no player {} (count: {})"),
         ("bei {}, {} ist kein Platz fuer die Figur", "at {}, {} there is no room for the hero"),
         ("die Figur hat keinen Wert {} -- es gibt {}", "the hero has no value {} -- there are {}"),
         ("{} muss {} bis {} sein, nicht {}", "{} must be {} to {}, not {}"),

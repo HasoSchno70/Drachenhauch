@@ -155,7 +155,7 @@ impl Spiel {
         self.warten.clear();
         self.rest = 0.0;
         self.am_ziel = 0;
-        for p in 0..self.f.len() { self.hinstellen(p, x, y); }
+        for p in 0..self.f.len() { self.hinstellen(p, x, y, p); }
         for i in 0..self.w.dinge.len() { self.ding_lage(i); }
         for d in &mut self.w.dinge { d.alt = d.neu; }
         for p in 0..self.f.len() { self.bild_neu(p); }
@@ -174,7 +174,7 @@ impl Spiel {
         let (b, h) = self.k.gross;
         let y = (0..=fuss.max(0)).map(|n| fuss - n).find(|y| !self.w.fest(x - b / 2, y - h, b, h))
             .ok_or("am Speicherpunkt ist kein Platz fuer die Figur")?;
-        for p in 0..self.f.len() { self.hinstellen(p, x, y); }
+        for p in 0..self.f.len() { self.hinstellen(p, x, y, p); }
         self.alle_heim();
         for p in 0..self.f.len() { self.bild_neu(p); }
         Ok(())
@@ -185,7 +185,7 @@ impl Spiel {
     pub fn nachkommen(&mut self, p: usize) -> Result<(), String> {
         let Some(q) = (0..self.f.len()).find(|&q| q != p && !self.f[q].tot()) else { return self.wieder() };
         let (x, fuss, h) = (self.f[q].mitte(), self.f[q].fuss(), self.f[q].h);
-        self.hinstellen(p, x, fuss);
+        self.hinstellen(p, x, fuss, p.max(1));
         let f = &mut self.f[p];
         // Wer sich unter etwas duckt, hat nur geduckt Platz neben sich.
         if self.w.fest(f.x, f.y, f.w, f.h) { (f.y, f.h) = (fuss - h, h); }
@@ -206,13 +206,13 @@ impl Spiel {
         Ok(())
     }
 
-    /// Von vorn an dieser Stelle; mehrere stehen nebeneinander, wo Platz ist.
-    fn hinstellen(&mut self, p: usize, x: i32, fuss: i32) {
+    /// Von vorn an dieser Stelle oder so viele Plaetze daneben, wo frei ist.
+    fn hinstellen(&mut self, p: usize, x: i32, fuss: i32, neben: usize) {
         let (b, h) = self.k.gross;
         let w = &self.w;
         let passt = |d: &i32| !w.fest(x.min(x + d) - b / 2, fuss - h, b + d.abs(), h)
             && (w.fest(x + d - b / 2, fuss, b, 1) || w.steg_auf(x + d - b / 2, b, fuss));
-        let n = p as i32 * (b + 2);
+        let n = neben as i32 * (b + 2);
         let d = [-n, n].into_iter().find(passt).unwrap_or(0);
         self.f[p].aufstellen(x + d, fuss);
     }
