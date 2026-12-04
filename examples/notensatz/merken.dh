@@ -129,7 +129,7 @@ DIM tastenListe AS ARRAY OF STRING = [ _
     "N|Noten schreiben an und aus", "C D E F G A H|eine Note schreiben", "Umschalt+Buchstabe|den Ton in den Akkord davor", _
     "1 2 4 8 6 3|Notenwert: Ganze bis Zweiunddreißigstel", "Punkt, P|punktiert, Pause", _
     "Links, Rechts|zur vorigen und nächsten Note", "Hoch, Runter|Ton höher, tiefer (mit Strg eine Oktave)", _
-    "Entf|eine Pause daraus machen", "T, S, J|Haltebogen, Legatobogen, fis oder ges", _
+    "Entf|eine Pause daraus machen, ein Zeichen löschen", "Eingabe, Doppelklick|ein Zeichen ändern", "T, S, J|Haltebogen, Legatobogen, fis oder ges", _
     "Leertaste|spielen und anhalten", "Strg+W|die Auswahl beim Spielen wiederholen", _
     "Strg+M|auf der MIDI-Tastatur mitspielen", "Strg+E|die Auswahl als Notentext", "Esc|nichts auswählen, nicht mehr schreiben"]
 DIM tastenFenster AS GUI_WINDOW = dialogFenster("Tasten", 560, 80 + 25 * LEN(tastenListe) + 44)

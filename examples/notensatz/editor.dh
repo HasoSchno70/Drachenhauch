@@ -62,6 +62,7 @@ DIM wBis AS FLOAT
 DIM wSys AS INTEGER = 1
 DIM wSys2 AS INTEGER = 1
 DIM wStimme AS INTEGER
+DIM angefasst AS INTEGER = -1           ' oder ein Zeichen, das keine Note ist (anfassen.dh)
 
 ' Schreiben: an welcher Stelle, was fuer eine Note
 DIM schreibt AS BOOLEAN = FALSE
@@ -191,6 +192,10 @@ eintrag(m, "Kopieren", "kopieren", "Strg+C")
 eintrag(m, "Einfügen", "einfuegen", "Strg+V")
 eintrag(m, "Als Notentext ...", "alstext", "Strg+E")
 eintrag(m, "Alles auswählen", "alles", "Strg+A")
+GUI_MENU_SEPARATOR(m)
+eintrag(m, "Angefasstes Zeichen ändern ...", "angefasst aendern")
+DIM miAendern AS INTEGER = punkte[LEN(punkte) - 1]
+auswahlMenu(m, "Auswahl umformen", ["Eine Stufe höher=umformen steps 1", "Eine Stufe tiefer=umformen steps -1", "Eine Terz höher=umformen steps 2", "Eine Terz tiefer=umformen steps -2", "Spiegeln=umformen mirror", "Rückwärts=umformen backwards", "Doppelte Notenwerte=umformen double", "Halbe Notenwerte=umformen halve"])
 m = GUI_MENU(oben, "Noten")
 eintrag(m, "Noten schreiben (N)", "schreiben")
 auswahlMenu(m, "Stimme", ["1=stimme 1", "2=stimme 2", "3=stimme 3", "4=stimme 4"])
@@ -347,6 +352,11 @@ GUI_WINDOW_BACKGROUND(mitte, TRUE)
 DIM flaeche AS GUI_WIDGET = GUI_CANVAS(mitte, 0, 0, SCREENWIDTH(), 600)
 ' Rechtsklick: was zu der Auswahl passt
 m = GUI_CONTEXT(mitte)
+eintrag(m, "Zeichen ändern ...", "angefasst aendern")
+DIM miAendern2 AS INTEGER = punkte[LEN(punkte) - 1]
+eintrag(m, "Zeichen löschen", "angefasst weg")
+DIM miWeg AS INTEGER = punkte[LEN(punkte) - 1]
+GUI_MENU_SEPARATOR(m)
 eintrag(m, "Ab hier spielen", "spielenab")
 GUI_MENU_SEPARATOR(m)
 eintrag(m, "Ausschneiden", "ausschneiden")
@@ -403,6 +413,7 @@ END SUB
 
 SUB markieren()
     markiert = []
+    angefasst = -1
     IF NOT gewaehlt THEN RETURN
     DIM i AS INTEGER
     FOR i = 0 TO LEN(nVon) - 1
@@ -1032,6 +1043,8 @@ SUB antwort(wozu AS STRING, a AS INTEGER, t AS STRING)
             liedtextSetzen(t, MAX(1, VAL(teil[1])))
         CASE "vorschlag"
             vorschlagSetzen(teil[1], t)
+        CASE "angefasst"
+            zeichenErsetzen(t)
         CASE "akkord"
             angabeSetzen(mBeat, mSys, "akkord", IIF(t = "", "", Q + t + Q))
         CASE "text"
@@ -1050,6 +1063,7 @@ END FUNCTION
 
 DIM wiederholt AS BOOLEAN = FALSE       ' spielt die Auswahl immer wieder
 IMPORT "zeichen.dh"
+IMPORT "anfassen.dh"
 IMPORT "ueben.dh"
 IMPORT "merken.dh"
 
@@ -1101,6 +1115,12 @@ SUB tun(befehl AS STRING)
             END IF
         CASE "alles"
             waehlen(0, stueckEnde(), 1, SCORE_STAFF_COUNT(stueck), 0)
+        CASE "angefasst"
+            IF angefasst >= 0 THEN
+                IF x = "weg" THEN zeichenErsetzen("") ELSE zeichenAendern()
+            END IF
+        CASE "umformen"
+            umformen(TRIM$(x + " " + teil[2]))
         CASE "kopieren", "ausschneiden"
             IF gewaehlt THEN
                 TRY
@@ -1285,6 +1305,23 @@ SUB tun(befehl AS STRING)
     END SELECT
 END SUB
 
+' Die Auswahl umformen; danach ist sie so lang, wie sie geworden ist.
+SUB umformen(wie AS STRING)
+    IF NOT gewaehlt THEN
+        melden("Erst eine Stelle auswählen.")
+        RETURN
+    END IF
+    DIM lang AS FLOAT = wBis - wVon
+    vorher()
+    TRY
+        lang = SCORE_TRANSFORM(stueck, wVon, lang, wie, wSys, wSys2 - wSys + 1, wStimme)
+    CATCH e
+        misslungen(e)
+    END TRY
+    satz()
+    waehlen(wVon, wVon + lang, wSys, wSys2, wStimme)
+END SUB
+
 ' Ein neuer Notenwert gilt beim Schreiben der naechsten Note, sonst der
 ' gewaehlten.
 SUB werteAnwenden()
@@ -1302,6 +1339,10 @@ END SUB
 ' ---- Tastatur und Maus --------------------------------------------------------
 
 SUB weitergehen(schritt AS INTEGER)
+    IF angefasst >= 0 THEN
+        zeichenSchritt(schritt)
+        RETURN
+    END IF
     DIM i AS INTEGER = elementAn(IIF(schreibt, mBeat - IIF(schritt < 0, 0.01, 0), wVon), mSys, stimme)
     IF i < 0 THEN RETURN
     IF schreibt THEN
@@ -1322,7 +1363,10 @@ SUB tasten()
     IF strg THEN RETURN
     IF KEY_HIT(KEY_LEFT) THEN weitergehen(-1)
     IF KEY_HIT(KEY_RIGHT) THEN weitergehen(1)
-    IF KEY_HIT(KEY_DELETE) THEN inPausen()
+    IF KEY_HIT(KEY_DELETE) THEN
+        IF angefasst >= 0 THEN zeichenErsetzen("") ELSE inPausen()
+    END IF
+    IF KEY_HIT(KEY_ENTER) THEN tun("angefasst aendern")
     IF KEY_HIT(KEY_HOME) THEN gerollt = 0
     IF KEY_HIT(KEY_PAGE_DOWN) THEN gerollt = gerollt + blattHoch * 0.8
     IF KEY_HIT(KEY_PAGE_UP) THEN gerollt = gerollt - blattHoch * 0.8
@@ -1409,15 +1453,21 @@ END FUNCTION
 ' Das Kontextmenue meint, was unter der Maus liegt; eine Auswahl dort bleibt.
 SUB rechtsklick(x AS FLOAT, y AS FLOAT)
     DIM o AS ARRAY OF FLOAT = SCORE_POINT(stueck, x, y)
-    IF LEN(o) = 0 THEN RETURN
     DIM i AS INTEGER = SCORE_NOTE_AT(stueck, x, y)
+    IF i < 0 AND SCORE_MARK_AT(stueck, x, y) >= 0 THEN
+        anfassen(SCORE_MARK_AT(stueck, x, y))
+        RETURN
+    END IF
     IF i >= 0 AND ARRAY_INDEXOF(markiert, i) < 0 THEN noteWaehlen(i)
-    IF i < 0 AND NOT (gewaehlt AND o[0] > wVon - 0.001 AND o[0] < wBis AND o[1] >= wSys AND o[1] <= wSys2) THEN taktWaehlen(o)
+    IF i < 0 AND LEN(o) > 0 AND NOT (gewaehlt AND o[0] > wVon - 0.001 AND o[0] < wBis AND o[1] >= wSys AND o[1] <= wSys2) THEN taktWaehlen(o)
 END SUB
 
 SUB maus(ox AS FLOAT, oy AS FLOAT)
     vorschau = []
-    IF NOT GUI_HOVERED(flaeche) THEN RETURN
+    IF NOT GUI_HOVERED(flaeche) THEN
+        IF NOT MOUSE_DOWN(0) THEN zieht = ""
+        RETURN
+    END IF
     DIM x AS FLOAT = (MOUSE_X() - ox) / sp
     DIM y AS FLOAT = hinauf((MOUSE_Y() - oy) / sp)
     DIM um AS BOOLEAN = KEY_DOWN(KEY_LSHIFT) OR KEY_DOWN(KEY_RSHIFT)
@@ -1426,6 +1476,7 @@ SUB maus(ox AS FLOAT, oy AS FLOAT)
     IF schreibt THEN vorschau = o
     IF MOUSE_HIT(1) THEN rechtsklick(x, y)
     ziehen(x, y)
+    zeichenZiehen(x, y)
     IF NOT MOUSE_HIT(0) THEN RETURN
     GUI_FOCUS(-1)
     IF schreibt THEN
@@ -1459,6 +1510,8 @@ SUB maus(ox AS FLOAT, oy AS FLOAT)
                 hoeren(t[ziehKopf], nSys[i])
             END IF
         END IF
+    ELSEIF NOT um AND SCORE_MARK_AT(stueck, x, y) >= 0 THEN
+        zeichenGreifen(SCORE_MARK_AT(stueck, x, y), x, y)
     ELSEIF LEN(o) > 0 THEN
         DIM takt AS INTEGER = SCORE_MEASURE_AT(stueck, MIN(o[0], stueckEnde() - 0.01))
         DIM a AS FLOAT = SCORE_MEASURE_START(stueck, takt)
@@ -1512,6 +1565,7 @@ SUB zeileUnten()
         DIM takt AS INTEGER = SCORE_MEASURE_AT(stueck, MAX(0, MIN(b, stueckEnde() - 0.01)))
         t = "Takt " + STR$(takt + 1) + ", Schlag " + FORMAT$(b - SCORE_MEASURE_START(stueck, takt) + 1, "%.2f") + ", System " + STR$(mSys) + ", Stimme " + STR$(stimme)
     END IF
+    IF angefasst >= 0 THEN t = zeichenName$() + "  " + zText
     IF LEN(markiert) = 1 AND NOT schreibt THEN t = t + "  " + SCORE_NOTE_GET_NAME$(stueck, markiert[0])
     GUI_STATUSBAR_SET_TEXT(status, 1, t)
     GUI_STATUSBAR_SET_TEXT(status, 2, IIF(spielt, "spielt", IIF(schreibt, "schreiben", "auswählen")))
@@ -1545,6 +1599,11 @@ WHILE NOT fertig
         anordnen()
         satz()
     END IF
+    ' (die Taste, die einen Dialog schliesst, gilt nicht auch dem Blatt)
+    DIM imDialog AS BOOLEAN = dlgFuer <> ""
+    GUI_MENU_SET_ENABLED(miAendern, angefasst >= 0)
+    GUI_MENU_SET_ENABLED(miAendern2, angefasst >= 0)
+    GUI_MENU_SET_ENABLED(miWeg, angefasst >= 0)
     GUI_UPDATE()
     DIM k AS INTEGER
     FOR k = 0 TO LEN(punkte) - 1
@@ -1570,7 +1629,7 @@ WHILE NOT fertig
     DIM oy AS FLOAT = blattOben + luft + 16 - gerollt
     IF NOT GUI_MODAL() THEN
         maus(blattX, oy)
-        IF GUI_FOCUSED() < 0 AND NOT imMenue() THEN tasten()
+        IF GUI_FOCUSED() < 0 AND NOT imDialog AND NOT imMenue() THEN tasten()
     END IF
     zeileUnten()
 
@@ -1589,6 +1648,7 @@ WHILE NOT fertig
         DIM r AS ARRAY OF FLOAT = SCORE_BEAT_RECT(stueck, MIN(mBeat, stueckEnde()), mSys)
         IF LEN(r) = 4 THEN BOX(blattX + (r[0] - 0.4) * sp, oy + (tiefer(r[1]) - 1) * sp, blattX + (r[0] + 1.6) * sp, oy + (tiefer(r[1]) + r[3] + 1) * sp, RGBA(46, 134, 193, 60))
     END IF
+    zeichenRahmen(blattX, oy)
     blattZeichnen(blattX, oy)
     IF LEN(vorschau) = 5 THEN ELLIPSE(INT(blattX + (vorschau[3] - 0.05) * sp), INT(oy + (tiefer(vorschau[4]) - 0.5) * sp), INT(blattX + (vorschau[3] + 1.25) * sp), INT(oy + (tiefer(vorschau[4]) + 0.5) * sp), RGBA(46, 134, 193, 130))
     IF spielt THEN
