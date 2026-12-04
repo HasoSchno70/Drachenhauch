@@ -1,6 +1,6 @@
 # Entwurf: das Modul hop (Jump-and-Run-Spiele)
 
-Stand 2026-12-04. Alle drei Stufen und eine vierte sind gebaut als eigenes Modul
+Stand 2026-12-04. Die drei Stufen und vier weitere sind gebaut als eigenes Modul
 (`rust/module/hop`, [Handbuch](../modul-hop.md)). Was beim Bau anders wurde,
 steht unter „Beim Bau“.
 
@@ -351,3 +351,24 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   und die Kamera kann nicht an zwei Orten sein.
 * **Die Kamera bleibt beim ersten,** statt genau in die Mitte zu gehen. Die Mitte
   zwischen zwei Räumen läge in keinem.
+
+**Stufe 6** (2026-12-04): Seile zum Schwingen.
+
+* **Gerechnet wird mit dem Ende, nicht mit dem Winkel.** Ein Schritt Schwerkraft,
+  dann zurück auf die Länge: Das braucht nur eine Wurzel, und die ist überall
+  dieselbe. Ein Sinus wäre es nicht.
+* **Das Seil führt, die Figur folgt** Pixel für Pixel wie sonst auch, und steckt
+  darum nie in einer Wand. Kommt sie nicht mit, richtet sich das Seil nach ihr.
+* **Über die Waagerechte kommt keiner.** Wer lange genug im Takt schwingt, führe
+  sonst Karussell.
+* **Mit diesem Zustand sind 16 vergeben,** mehr fasst ein Zeichen in einem
+  gespeicherten Lauf nicht (`src/spur.rs`).
+
+**Stufe 7** (2026-12-04): Kisten aufheben und werfen.
+
+* **Eine getragene Kiste ist nicht im Level,** die Figur ist so lange um sie
+  größer. So braucht keine Regel über Wände und Plattformen eine Ausnahme.
+* **Geworfen wird von vor ihr aus,** nie von über dem Kopf: Sonst erschlüge sie
+  sich selbst.
+* **Ein eigener Befehl statt einer Taste in `HOP_SET_INPUT`:** Ob die Figur
+  überhaupt heben kann, entscheidet das Programm.

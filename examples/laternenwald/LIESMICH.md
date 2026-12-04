@@ -20,7 +20,10 @@ dhrt run main.dh
 * **Leertaste oder W:** springen. Wer gedrückt hält, springt höher.
 * **Runter + Leertaste:** durch ein Brett nach unten.
 * **An einer Kante:** Springen oder Hoch zieht hinauf, Runter lässt los.
-* **Steine** schiebt, wer dagegenläuft.
+* **Eine Ranke** greift man im Sprung. Links und rechts holen Schwung, hoch und
+  runter klettern, Springen lässt los.
+* **Steine** schiebt, wer dagegenläuft. Runter + X hebt einen auf oder stellt ihn
+  ab, X wirft ihn.
 * **X oder K:** die Laterne schwenken, gegen Gegner und Kisten. Auf die
   meisten kann man auch springen, auf Igel und Disteln nicht.
 * **R:** zurück zur letzten Laterne.

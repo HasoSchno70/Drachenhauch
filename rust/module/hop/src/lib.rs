@@ -21,9 +21,11 @@ mod figur;
 mod kamera;
 #[cfg(test)]
 mod kampf;
+mod last;
 mod leben;
 #[cfg(test)]
 mod proben;
+mod seil;
 mod spiel;
 mod sprache;
 mod spur;
@@ -32,6 +34,10 @@ mod stand;
 mod stapel;
 mod tiled;
 mod welt;
+#[cfg(test)]
+mod seile;
+#[cfg(test)]
+mod traegt;
 #[cfg(test)]
 mod wettlauf;
 #[cfg(test)]
@@ -399,7 +405,7 @@ fn things(r: &mut Ruf) -> Result<(), Fehler> {
     let name = text_oder(r, 1, "")?;
     let s = lauf(r)?;
     let nur = bau(r, s, &name)?;
-    ganze(r, s.w.dinge.iter().enumerate().filter(|(_, d)| d.da && nur.is_none_or(|n| n == d.bau)).map(|(i, _)| i as i64).collect())
+    ganze(r, s.w.dinge.iter().enumerate().filter(|(_, d)| (d.da || d.getragen) && nur.is_none_or(|n| n == d.bau)).map(|(i, _)| i as i64).collect())
 }
 
 fn thing_kind(r: &mut Ruf) -> Result<(), Fehler> {
@@ -415,6 +421,7 @@ fn thing_state(r: &mut Ruf) -> Result<(), Fehler> {
     let s = lauf(r)?;
     let d = &s.w.dinge[ding(r, s)?];
     r.gib_text(match (&d.leib, d.sorte) {
+        _ if d.getragen => "carried",
         _ if !d.da => "gone",
         (Some(l), _) => l.zustand.name(),
         (_, Sorte::Tuer) => if d.offen { "open" } else { "closed" },
@@ -444,6 +451,8 @@ fn thing_get(r: &mut Ruf) -> Result<(), Fehler> {
         ("width", _) => r.gib_ganz(d.w as i64),
         ("height", _) => r.gib_ganz(d.h as i64),
         ("open", _) if d.sorte == Sorte::Tuer => r.gib_bool(d.soll),
+        ("top_x", _) if d.sorte == Sorte::Seil => r.gib_zahl(d.haken().0),
+        ("top_y", _) if d.sorte == Sorte::Seil => r.gib_zahl(d.haken().1),
         ("health", Some(l)) => r.gib_ganz(l.leben),
         (n, Some(l)) if l.k.lesen(n).is_some() => r.gib_zahl(l.k.lesen(n).unwrap_or(0.0)),
         _ if r.anzahl() > 3 => gib_wert(r, &wert_lesen(r, 3, "fallback")?),
@@ -550,6 +559,29 @@ fn attack(r: &mut Ruf) -> Result<(), Fehler> {
     }
     let (s, p) = figur(r, 4)?;
     r.gib_ganz(s.angriff(p, weite as i32, hoch as i32, n));
+    Ok(())
+}
+
+fn lift(r: &mut Ruf) -> Result<(), Fehler> {
+    let (s, p) = figur(r, 1)?;
+    r.gib_ganz(s.heben(p).map_or(-1, |i| i as i64));
+    Ok(())
+}
+
+fn throw(r: &mut Ruf) -> Result<(), Fehler> {
+    let oder = |i: usize, sonst: f64| if r.anzahl() > i { r.zahl(i) } else { Ok(sonst) };
+    let v = (oder(1, 200.0)?, oder(2, -140.0)?);
+    for (name, x, von) in [("vx", v.0, 0.0), ("vy", v.1, -1000.0)] {
+        if !(von..=1000.0).contains(&x) { return Err(r.fehler(&format!("{} muss {} bis {} sein, nicht {}", name, von, 1000, x))); }
+    }
+    let (s, p) = figur(r, 3)?;
+    r.gib_bool(s.werfen(p, v.0, v.1));
+    Ok(())
+}
+
+fn carried(r: &mut Ruf) -> Result<(), Fehler> {
+    let (s, p) = figur(r, 1)?;
+    r.gib_ganz(s.f[p].last.map_or(-1, |l| l.0 as i64));
     Ok(())
 }
 
@@ -662,6 +694,9 @@ modul!("hop",
         befehl!("HOP_THING_HURT", "HOP_THING_HURT(hop: HOP, thing: INTEGER, amount: INTEGER = 1) AS BOOLEAN", thing_hurt),
         befehl!("HOP_THING_SET_INPUT", "HOP_THING_SET_INPUT(hop: HOP, thing: INTEGER, x: FLOAT, y: FLOAT, jump: BOOLEAN = FALSE, run: BOOLEAN = FALSE, dash: BOOLEAN = FALSE)", thing_set_input),
         befehl!("HOP_ATTACK", "HOP_ATTACK(hop: HOP, reach: INTEGER, height: INTEGER = 0, amount: INTEGER = 1, player: INTEGER = 0) AS INTEGER", attack),
+        befehl!("HOP_LIFT", "HOP_LIFT(hop: HOP, player: INTEGER = 0) AS INTEGER", lift),
+        befehl!("HOP_THROW", "HOP_THROW(hop: HOP, vx: FLOAT = 200, vy: FLOAT = -140, player: INTEGER = 0) AS BOOLEAN", throw),
+        befehl!("HOP_CARRIED", "HOP_CARRIED(hop: HOP, player: INTEGER = 0) AS INTEGER", carried),
         befehl!("HOP_SAVE$", "HOP_SAVE$(hop: HOP) AS STRING", save),
         befehl!("HOP_RESTORE", "HOP_RESTORE(hop: HOP, state: STRING)", restore),
         befehl!("HOP_CAMERA_SET", "HOP_CAMERA_SET(hop: HOP, width: FLOAT, height: FLOAT, ahead: FLOAT = 40, zone: FLOAT = 16)", camera_set),
@@ -704,8 +739,8 @@ doku!(
         ("HOP_Y", "Hoehe der Fuesse zum Zeichnen", "height of the feet for drawing"),
         ("HOP_VX", "Geschwindigkeit nach rechts in Pixeln je Sekunde", "speed to the right in pixels per second"),
         ("HOP_VY", "Geschwindigkeit nach unten in Pixeln je Sekunde", "speed downwards in pixels per second"),
-        ("HOP_STATE$", "was die Figur tut: idle, run, brake, jump, fall, duck, slide, hang, push, climb, swim, dash, hurt, dead",
-                       "what the hero does: idle, run, brake, jump, fall, duck, slide, hang, push, climb, swim, dash, hurt, dead"),
+        ("HOP_STATE$", "was die Figur tut: idle, run, brake, jump, fall, duck, slide, hang, push, swing, climb, swim, dash, hurt, dead",
+                       "what the hero does: idle, run, brake, jump, fall, duck, slide, hang, push, swing, climb, swim, dash, hurt, dead"),
         ("HOP_FACING", "Blickrichtung, 1 = rechts, -1 = links", "facing, 1 = right, -1 = left"),
         ("HOP_ON_GROUND", "steht die Figur?", "does the hero stand on something?"),
         ("HOP_PUSH", "stoesst die Figur; die Steuerung setzt kurz aus", "pushes the hero; the controls pause for a moment"),
@@ -732,8 +767,8 @@ doku!(
         ("HOP_THING_Y", "Unterkante des Dings zum Zeichnen", "lower edge of the thing for drawing"),
         ("HOP_THING_STATE$", "idle, on (betreten, gedrueckt, broeckelt), open oder closed (Tuer), gone (weg); ein Gegner wie HOP_STATE$, dazu fly",
                              "idle, on (entered, pressed, crumbling), open or closed (door), gone; an enemy like HOP_STATE$, also fly"),
-        ("HOP_THING_GET", "ein Wert des Dings: eigene, width, height, open einer Tuer, health und speed ... eines Gegners; fallback, wenn es ihn nicht gibt",
-                          "a value of the thing: own ones, width, height, open of a door, health and speed ... of an enemy; fallback if there is none"),
+        ("HOP_THING_GET", "ein Wert des Dings: eigene, width, height, open einer Tuer, top_x und top_y eines Seils, health und speed ... eines Gegners; fallback, wenn es ihn nicht gibt",
+                          "a value of the thing: own ones, width, height, open of a door, top_x and top_y of a rope, health and speed ... of an enemy; fallback if there is none"),
         ("HOP_THING_SET", "aendert einen eigenen Wert, open einer Tuer oder health, speed ... eines Gegners", "changes an own value, open of a door or health, speed ... of an enemy"),
         ("HOP_THING_FACING", "Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links", "facing of an enemy or shot, 1 = right, -1 = left"),
         ("HOP_THING_ADD", "stellt ein Ding ins Level (Mitte der Unterkante) und liefert seine Nummer, -1 = kein Platz; ein Schuss fliegt, wohin die Figur schaut",
@@ -744,6 +779,11 @@ doku!(
         ("HOP_THING_HURT", "trifft einen Gegner; FALSE, solange er nach einem Treffer sicher ist", "hits an enemy; FALSE while it is safe after a hit"),
         ("HOP_THING_SET_INPUT", "lenkt einen Gegner mit free, wie HOP_SET_INPUT die Figur", "steers an enemy with free, like HOP_SET_INPUT the hero"),
         ("HOP_ATTACK", "ein Hieb nach vorn, reach Pixel weit; liefert, wie viele Gegner und Bloecke er traf", "a blow to the front, reach pixels far; returns how many enemies and blocks it hit"),
+        ("HOP_LIFT", "hebt die Kiste vor der Figur ueber den Kopf und liefert ihre Nummer, -1 = keine da oder kein Platz",
+                     "lifts the crate in front of the hero overhead and returns its number, -1 = none there or no room"),
+        ("HOP_THROW", "wirft die getragene Kiste nach vorn, mit vx 0 stellt sie sie ab; FALSE = kein Platz",
+                      "throws the carried crate to the front, with vx 0 it is put down; FALSE = no room"),
+        ("HOP_CARRIED", "die Nummer der Kiste, die die Figur traegt, -1 = keine", "the number of the crate the hero carries, -1 = none"),
         ("HOP_SAVE$", "was geschafft ist, als Text", "what has been achieved, as a text"),
         ("HOP_RESTORE", "liest einen Stand von HOP_SAVE$; die Figur steht am letzten Speicherpunkt", "reads a state from HOP_SAVE$; the hero stands at the last checkpoint"),
         ("HOP_CAMERA_SET", "stellt die Kamera ein: so viele Pixel der Welt sind zu sehen, so weit schaut sie voraus, so weit laeuft die Figur, ehe sie mitgeht",

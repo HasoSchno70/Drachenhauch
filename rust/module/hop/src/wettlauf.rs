@@ -158,7 +158,7 @@ fn uhr_steht_am_ziel_und_ueberlebt_den_stand() {
 
 #[test]
 fn kaputte_laeufe_sind_ein_fehler() {
-    for t in ["", "hop1", "hop1:9::a", "hop1:9:AAA", "hop1:x:AAA:a", "hop1:9:AA:a", "hop1:9:AA?:a", "hop1:9:AA_:a", "hop2:9:AAA:a", "hop1:9:ggggggggggggA:a"] {
+    for t in ["", "hop1", "hop1:9::a", "hop1:9:AAA", "hop1:x:AAA:a", "hop1:9:AA:a", "hop1:9:AA?:a", "hop2:9:AAA:a", "hop1:9:ggggggggggggA:a"] {
         assert!(Spur::aus(t).is_err(), "{t}");
     }
     let (s, l) = Spur::aus("hop1:9:AAA:a").unwrap();
