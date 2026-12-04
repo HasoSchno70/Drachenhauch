@@ -82,7 +82,7 @@ fn lage_von(w: &Welt, f: &Figur) -> (f64, f64) {
 fn sicht<'a>(w: &Welt, f: &Figur, karte: &'a Karte, fuss: (f64, f64)) -> Sicht<'a> {
     Sicht {
         fuss, mitte: (f.mitte(), f.y + f.h / 2), blick: f.blick, level: (0, 0, w.breite * w.t, w.hoehe * w.t), raeume: &karte.raeume,
-        ruhig: f.boden || matches!(f.zustand, Zustand::Klettert | Zustand::Schwimmt),
+        ruhig: f.boden || matches!(f.zustand, Zustand::Klettert | Zustand::Schwimmt | Zustand::Haengt),
     }
 }
 
@@ -298,7 +298,8 @@ impl Spiel {
     /// ist, wird geschoben. Sie selbst zaehlt dabei nicht als Wand.
     fn schieben(&mut self, i: usize, dx: i32, dy: i32, m: &mut Vec<&'static str>) {
         let d = &self.w.dinge[i];
-        let drauf = |f: &Figur| !f.tot() && f.boden && f.vy >= 0.0 && d.y == f.fuss() && f.x < d.x + d.w && d.x < f.x + f.w;
+        let steht = |f: &Figur| f.boden && f.vy >= 0.0 && d.y == f.fuss() && f.x < d.x + d.w && d.x < f.x + f.w;
+        let drauf = |f: &Figur| !f.tot() && (steht(f) || f.griff.is_some_and(|(x, y)| d.trifft(x, y, 1, 1)));
         let held = drauf(&self.f);
         let geht = |j: &usize| { let d = &self.w.dinge[*j]; d.da && !self.k.bauten[d.bau].fliegt };
         let mit: Vec<usize> = self.w.wesen.iter().copied().filter(|j| geht(j) && self.w.dinge[*j].leib.as_ref().is_some_and(|l| drauf(l))).collect();
@@ -412,6 +413,7 @@ fn mitnehmen(w: &mut Welt, f: &mut Figur, i: usize, drauf: bool, dx: i32, dy: i3
     if f.tot() || !(drauf || (!steg && d.trifft(f.x, f.y, f.w, f.h))) { return false; }
     w.ohne = Some(i);
     if dx != 0 { f.geh_x(w, dx, false); } else { f.geh_y(w, dy); }
+    if let Some((x, y)) = f.griff.filter(|_| drauf) { f.griff = Some((x + dx, y + dy)); }
     w.ohne = None;
     !steg && w.dinge[i].trifft(f.x, f.y, f.w, f.h)
 }

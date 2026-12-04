@@ -177,7 +177,7 @@ fn plattform_schiebt_und_zerquetscht() {
 fn nie_in_einer_wand_auch_in_verrueckten_leveln() {
     let mut z = Z(0x2545F4914F6CDD1D);
     for runde in 0..60 {
-        let mut s = spiel("hero\n  dash 400\n  wall_slide 60\n  wall_jump 160\n  air_jumps 1\n  duck 12\n  health 999999\n  safe 0\nplatform p\n  size 32 8\n  move 40 -24\n  time 700\n  wait 100",
+        let mut s = spiel("hero\n  dash 400\n  wall_slide 60\n  wall_jump 160\n  ledge 200\n  air_jumps 1\n  duck 12\n  health 999999\n  safe 0\nplatform p\n  size 32 8\n  move 40 -24\n  time 700\n  wait 100",
             &format!("{}.@.......p..........\n####################", "....p.........p.....\n".repeat(9)));
         s.f.gross = (6 + z.n(20) as i32, 14 + z.n(24) as i32);
         for i in 0..s.w.kacheln.len() {
@@ -301,6 +301,68 @@ fn wandsprung_rutschen_und_luftsprung() {
     let mut n = 0;
     for _ in 0..3 { n += lauf(&mut s, 10, ein(0.0, 0.0, true)).len(); lauf(&mut s, 10, ein(0.0, 0.0, false)); }
     assert_eq!(n, 2);
+}
+
+#[test]
+fn an_kanten_festhalten() {
+    let karte = "..............\n..............\n......####....\n......####....\n......####....\n......####....\n..@...####....\n##############";
+    let kopf = "hero\n  ledge 250\n  jump_height 70";
+    // Wer gegen die Wand springt, haengt danach mit dem Kopf an ihrer Kante.
+    let haengt = |kopf: &str, karte: &str, dx: f64| {
+        let mut s = spiel(kopf, karte);
+        lauf(&mut s, 30, ein(0.0, 0.0, false));
+        lauf(&mut s, 60, ein(dx, 0.0, false));
+        let m = lauf(&mut s, 120, ein(dx, 0.0, true));
+        (s, m)
+    };
+    let (s, m) = haengt(kopf, karte, 1.0);
+    assert_eq!((m, s.f.zustand, s.f.y, s.f.x + s.f.w), (vec!["jump", "grab"], Zustand::Haengt, 32, 96));
+    // Mehrere Pixel je Schritt: sie faellt an keiner Kante vorbei.
+    for hoehe in 60..78 {
+        let (s, _) = haengt(&format!("hero\n  ledge 250\n  jump_height {hoehe}"), karte, 1.0);
+        assert_eq!((s.f.zustand, s.f.y), (Zustand::Haengt, 32), "{hoehe}");
+    }
+    let (s, _) = haengt("hero\n  jump_height 70", karte, 1.0);
+    assert!(s.f.boden, "ohne ledge faellt sie");
+    // Sie haelt sich ohne Taste, Hoch zieht sie hinauf, in 250 ms.
+    let (mut s, _) = haengt(kopf, karte, 1.0);
+    lauf(&mut s, 200, ein(0.0, 0.0, false));
+    assert_eq!((s.f.zustand, s.f.y), (Zustand::Haengt, 32));
+    let mut n = 0;
+    while !s.f.boden { lauf(&mut s, 1, ein(0.0, -1.0, false)); n += 1; assert!(n < 99 && !s.w.fest(s.f.x, s.f.y, s.f.w, s.f.h)); }
+    assert!((28..=34).contains(&n), "{n} Schritte");
+    lauf(&mut s, 20, ein(0.0, 0.0, false));
+    assert_eq!((s.f.fuss(), s.f.mitte(), s.f.zustand), (32, 96, Zustand::Steht));
+    // Runter laesst los, und sie greift nicht gleich wieder zu.
+    let (mut s, _) = haengt(kopf, karte, 1.0);
+    lauf(&mut s, 1, ein(0.0, 1.0, false));
+    assert!(lauf(&mut s, 120, ein(1.0, 0.0, false)).contains(&"land") && s.f.boden);
+    // Abwenden und springen geht noch.
+    let (mut s, _) = haengt(kopf, karte, 1.0);
+    lauf(&mut s, 4, ein(-1.0, 0.0, false));
+    assert_eq!(lauf(&mut s, 4, ein(-1.0, 0.0, true)), ["jump"]);
+    assert!(s.f.vy < 0.0);
+    // Auch nach links; unter einer Decke ist kein Platz zum Hochziehen.
+    let links: String = karte.lines().map(|z| z.chars().rev().collect::<String>() + "\n").collect();
+    let (s, _) = haengt(kopf, &links, -1.0);
+    assert_eq!((s.f.zustand, s.f.y, s.f.x), (Zustand::Haengt, 32, 128));
+    let (s, _) = haengt(kopf, &karte.replacen("..............", "......####....", 1), 1.0);
+    assert!(s.f.boden, "{:?}", s.f.zustand);
+    // Eine Plattform nimmt mit, wer an ihr haengt, auch beim Hochziehen.
+    for (dx, dy) in [(48, 0), (0, 8), (0, -8), (-32, 8)] {
+        let mut s = spiel(&format!("hero\n  ledge 250\n  jump_height 84\nplatform p\n  size 32 96\n  move {dx} {dy}\n  time 900"),
+            &format!("{0}{0}{0}..........p.........\n{0}{0}{0}{0}.......@............\n####################", "....................\n"));
+        lauf(&mut s, 30, ein(0.0, 0.0, false));
+        let mut e = ein(1.0, 0.0, true);
+        for i in 0..2000 { lauf(&mut s, 1, e); e.sprung = i % 100 < 60; if s.f.griff.is_some() { break; } }
+        let lage = (s.f.x - s.w.dinge[0].x, s.f.y - s.w.dinge[0].y);
+        for i in 0..400 {
+            lauf(&mut s, 1, ein(0.0, 0.0, false));
+            assert_eq!((s.f.x - s.w.dinge[0].x, s.f.y - s.w.dinge[0].y, s.f.zustand), (lage.0, lage.1, Zustand::Haengt), "{dx} {dy} Schritt {i}");
+        }
+        lauf(&mut s, 50, ein(0.0, -1.0, false));
+        assert!(s.f.boden && s.f.fuss() == s.w.dinge[0].y, "{dx} {dy} {:?}", s.f.zustand);
+    }
 }
 
 #[test]

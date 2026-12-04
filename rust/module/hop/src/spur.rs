@@ -13,9 +13,10 @@ const TEIL: u32 = 4;
 const MAX_ORTE: usize = 108_000;
 const ZEICHEN: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 /// Die Reihenfolge steht in gespeicherten Laeufen: nur hinten anfuegen.
-const ZUSTAENDE: [Zustand; 13] = [
+const ZUSTAENDE: [Zustand; 14] = [
     Zustand::Steht, Zustand::Laeuft, Zustand::Bremst, Zustand::Springt, Zustand::Faellt, Zustand::Geduckt, Zustand::Rutscht,
     Zustand::Klettert, Zustand::Schwimmt, Zustand::Dash, Zustand::Getroffen, Zustand::Tot, Zustand::Fliegt,
+    Zustand::Haengt,
 ];
 
 /// Ein Ort in halben Pixeln (Mitte der Fuesse).
