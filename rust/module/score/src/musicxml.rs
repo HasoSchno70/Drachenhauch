@@ -1077,6 +1077,7 @@ fn attribute(st: &mut Stueck, el: &Knoten, nr: &str, teilung: &mut f64, pos: i64
             let alter = t.text_von("tuning-alter").and_then(|a| a.parse::<f64>().ok()).unwrap_or(0.0) as i32;
             Some((t.text_von("tuning-octave")?.parse::<i32>().ok()? + 1) * 12 + STAMM[stufe] + alter)
         }).collect();
+        if let Some(n @ 1..=4) = d.text_von("staff-lines").and_then(|n| n.parse::<u8>().ok()).filter(|_| st.schluessel.get(s) == Some(&Schluessel::Schlagzeug)) { st.linien.insert(s, n); }
         if st.tab(s) && (3..=10).contains(&saiten.len()) && saiten != crate::tab::GITARRE { st.stimmungen.insert(s, saiten); }
     }
     if let Some(t) = el.kind("transpose").filter(|_| st.versatz.is_empty()) {
@@ -1338,9 +1339,9 @@ fn hoehe_xml(t: &Ton) -> String {
 }
 
 /// Instrument und Notenkopf eines Schlagzeugtons.
-fn trommel_xml(t: &Ton, teil: usize) -> (String, &'static str) {
+fn trommel_xml(t: &Ton, teil: usize, linien: i32) -> (String, &'static str) {
     if t.trommel == 0 { return (String::new(), ""); }
-    (format!("        <instrument id=\"P{}-I{}\"/>\n", teil, t.trommel), match trommel::form(t.trommel) {
+    (format!("        <instrument id=\"P{}-I{}\"/>\n", teil, t.trommel), match trommel::form_auf(t.trommel, linien) {
         Form::Normal => "",
         Form::Kreuz => "        <notehead>x</notehead>\n",
         Form::Kreis => "        <notehead>circle-x</notehead>\n",
@@ -1450,7 +1451,7 @@ fn note_schreiben(x: &mut String, t: &satz::Teil, balken: &str, teil: usize, sti
         x.push_str(&format!("        <duration>{}</duration>\n", t.dauer));
         if k.fortsetzung && !stich { x.push_str("        <tie type=\"stop\"/>\n"); }
         if k.bogen && !stich { x.push_str("        <tie type=\"start\"/>\n"); }
-        let (instrument, mut kopf) = trommel_xml(&k.ton, teil);
+        let (instrument, mut kopf) = trommel_xml(&k.ton, teil, t.linien);
         if t.artikel & FLAGEOLETT != 0 && i + 1 == t.koepfe.len() { kopf = "        <notehead filled=\"no\">diamond</notehead>\n"; }
         if t.artikel & KREUZKOPF != 0 { kopf = "        <notehead>x</notehead>\n"; }
         if t.artikel & SCHRAEG != 0 { kopf = "        <notehead>slash</notehead>\n"; }
@@ -1496,7 +1497,7 @@ fn kleine_xml(x: &mut String, t: &satz::Teil, nach: bool, stimme: usize, teil: u
             x.push_str(&format!("      <note>\n        <grace{}/>\n", art));
             if i > 0 { x.push_str("        <chord/>\n"); }
             x.push_str(&hoehe_xml(&k.ton));
-            let (instrument, kopf) = trommel_xml(&k.ton, teil);
+            let (instrument, kopf) = trommel_xml(&k.ton, teil, t.linien);
             x.push_str(&format!("{}        <voice>{}</voice>\n        <type>{}</type>\n{}", instrument, stimme, typ_name(g.wert), "        <dot/>\n".repeat(g.punkte as usize)));
             if let Some(v) = k.vorzeichen { x.push_str(&format!("        <accidental{}>{}</accidental>\n", vorsicht(k), vz_name(v))); }
             x.push_str(kopf);
@@ -1692,6 +1693,8 @@ fn teilung_kuerzen(x: &str) -> String {
 /// Die Takte eines Instruments, des `nr`-ten Teils (ab 1).
 fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
     let mut st = st.tab_ausschreiben();
+    // in MusicXML liegt E4 auf der untersten Linie, so wenige es sind
+    if let Some(s) = st.auf_linien(Some(0)) { st = s; }
     // Takte, die den davor wiederholen, stehen mit ihren Noten da.
     let mut sim: std::collections::BTreeSet<(usize, i64)> = Default::default();
     for v in 0..st.stimmen.len() {
@@ -1743,8 +1746,12 @@ fn teil_schreiben(x: &mut String, st: &Stueck, nr: usize) {
                 PPQ, st.tonart, crate::taktart::xml((st.zaehler, st.nenner), &st.taktbild)));
             if systeme > 1 { x.push_str(&format!("        <staves>{}</staves>\n", systeme)); }
             for (s, &sl) in st.schluessel.iter().enumerate() { x.push_str(&clef_xml(s, sl, systeme)); }
-            for s in (0..systeme).filter(|&s| st.tab(s)) {
+            for s in (0..systeme).filter(|&s| st.tab(s) || st.linien_von(s) < 5) {
                 let nummer = if systeme > 1 { format!(" number=\"{}\"", s + 1) } else { String::new() };
+                if !st.tab(s) {
+                    x.push_str(&format!("        <staff-details{}>\n          <staff-lines>{}</staff-lines>\n        </staff-details>\n", nummer, st.linien_von(s)));
+                    continue;
+                }
                 x.push_str(&format!("        <staff-details{}>\n          <staff-lines>{}</staff-lines>\n", nummer, st.stimmung(s).len()));
                 for (i, &m) in st.stimmung(s).iter().enumerate() {
                     let t = st.schreibweise_in(m, 0);

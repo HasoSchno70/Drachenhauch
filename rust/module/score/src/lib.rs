@@ -27,6 +27,7 @@ mod midi_lesen;
 mod modell;
 mod musicxml;
 mod partitur;
+mod linien;
 mod satz;
 mod stelle;
 mod tab;

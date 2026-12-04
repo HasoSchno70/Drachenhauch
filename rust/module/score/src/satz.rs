@@ -261,6 +261,8 @@ pub(crate) struct Teil {
     pub saiten: Vec<u8>,
     /// Steht in einer Tabulatur mit so vielen Saiten.
     pub tab: Option<usize>,
+    /// Die Linien seines Systems.
+    pub linien: i32,
     pub legato_auf: u8,
     pub legato_zu: u8,
     /// Vorschlagsnoten davor (am ersten Teil eines Elements).
@@ -295,7 +297,7 @@ fn y_von(p: i32) -> f64 { 4.0 - p as f64 / 2.0 }
 impl Teil {
     fn neu(start: i64, dauer: i64, wert: i64, punkte: u8, koepfe: Vec<TKopf>, e: &Element, stimme: usize, ganztakt: bool) -> Teil {
         Teil { start, dauer, wert, punkte, koepfe, staerke: None, ganztakt, stimme, system: stimme / MAX_STIMMEN, takt: 0,
-               im_takt: 0, tuole: e.tuole, unsichtbar: e.unsichtbar, naechster: None, element: None, artikel: 0, zu: 0, zug: None, zug_zu: false, finger: vec![], saiten: vec![], tab: None,
+               im_takt: 0, tuole: e.tuole, unsichtbar: e.unsichtbar, naechster: None, element: None, artikel: 0, zu: 0, zug: None, zug_zu: false, finger: vec![], saiten: vec![], tab: None, linien: 5,
                legato_auf: 0, legato_zu: 0, vorschlaege: vec![], silben: vec![], mehr: false, oben: stimme % 2 == 0, hals_oben: false, gruppe: None, x: 0.0, verschub: 0.0,
                pause_dy: 0.0, zeile: 0, hals_ende: 0.0, vz_breiten: vec![], kreuz: false }
     }
@@ -377,6 +379,12 @@ impl Teil {
         // in einer Tabulatur um ihre Mitte, ganze und halbe an einer Saite
         let mitte = self.tab.map(|n| if self.wert >= GANZE / 2 { crate::tab::ABSTAND * ((n - 1) / 2) as f64 - y }
             else { (crate::tab::ABSTAND * (n - 1) as f64 - 4.0) / 2.0 }).unwrap_or(0.0);
+        // die ganze hängt an einer Linie, die halbe sitzt auf einer
+        let mitte = mitte + match (self.linien, self.wert) {
+            (1, w) if w >= GANZE => 1.0,
+            (2 | 4, w) if w >= GANZE / 2 => 0.5,
+            _ => 0.0,
+        };
         (g, y + dy + self.pause_dy + mitte, b)
     }
     /// Oben und unten der Tinte (ohne Hals) im System.
@@ -536,6 +544,7 @@ pub(crate) fn teile(st: &Stueck) -> Vec<Teil> {
             _ => aus[k].artikel &= !ZUR_NAECHSTEN,
         }
     }
+    for t in aus.iter_mut() { t.linien = st.linien_von(t.system) as i32; }
     aus
 }
 
@@ -1272,6 +1281,8 @@ pub fn setzen(st: &Stueck, breite: f64) -> Satz { setzen_seiten(st, breite, 0.0)
 /// Der Satz auf Seiten der Höhe `seite` (0: eine endlose Seite): Seite p
 /// reicht von y = p · seite bis (p + 1) · seite, keine Zeile über die Grenze.
 pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
+    let verteilt = st.auf_linien(None);
+    let st = verteilt.as_ref().unwrap_or(st);
     let mut teile = teile(st);
     crate::tab::auf_saiten(st, &mut teile);
     vorzeichen(st, &mut teile);
@@ -1712,7 +1723,10 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
             if !steht.contains(&s) { sys_aus.push(Ausgabe::default()); continue; }
             let mut a = Ausgabe::hoch(hoehe[s]);
             if st.tab(s) { tab_zeichnen(&mut a, &teile, s, spiegel[s].as_ref(), z, ende, st.stimmung(s).len()); }
-            else { for k in 0..5 { a.linie(0.0, k as f64, ende, k as f64, LINIE); } }
+            else {
+                let n = st.linien_von(s);
+                for k in 0..n { let y = 2.0 + k as f64 - (n - 1) as f64 / 2.0; a.linie(0.0, y, ende, y, LINIE); }
+            }
             let m0 = r.start;
             zeilenkopf(Some(&mut a), st.schluessel_an(s, takte[m0].start), schl_b, (st.tonart_in(s, takte[m0].start), ton_breite(takte[m0].start, false)), kopf_takt(m0).filter(|_| spiegel[s].is_none()));
             for &(s2, m, j, k) in &schl_wechsel {
@@ -1972,7 +1986,12 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         for &s in &steht { a.dazu(&sys_aus[s], 0.0, lagen[s]); }
 
         // Taktstriche und Wiederholungen über alle Systeme eines Instruments.
-        let spannen: Vec<(f64, f64)> = instrumente.iter().map(|i| (lagen[i.systeme.start], lagen[i.systeme.end - 1] + hoehe[i.systeme.end - 1])).collect();
+        // (auf weniger als drei Linien ragen sie um eine über die Mitte hinaus)
+        let rand = |s: usize| if st.tab(s) { 0.0 } else { 2.0 - ((st.linien_von(s) - 1) as f64 / 2.0).max(1.0) };
+        let spannen: Vec<(f64, f64)> = instrumente.iter().map(|i| {
+            let letztes = i.systeme.end - 1;
+            (lagen[i.systeme.start] + rand(i.systeme.start), lagen[letztes] + hoehe[letztes] - rand(letztes))
+        }).collect();
         // In einer eckigen Klammer gehen sie durch, außer durch Liedtext.
         let mut striche: Vec<(f64, f64)> = Vec::new();
         for i in (0..instrumente.len()).filter(|&i| da[i]) {
@@ -1988,11 +2007,11 @@ pub fn setzen_seiten(st: &Stueck, breite: f64, seite: f64) -> Satz {
         let punkte = |a: &mut Ausgabe, x: f64| for &s in &steht {
             let l = lagen[s];
             // in die Zwischenräume neben der Mitte
-            let d = if !st.tab(s) { 0.5 } else if st.stimmung(s).len() % 2 == 0 { crate::tab::ABSTAND } else { crate::tab::ABSTAND / 2.0 };
+            let d = if !st.tab(s) { if st.linien_von(s) % 2 == 0 { 1.0 } else { 0.5 } } else if st.stimmung(s).len() % 2 == 0 { crate::tab::ABSTAND } else { crate::tab::ABSTAND / 2.0 };
             for y in [-d, d] { a.punkt(x, l + hoehe[s] / 2.0 + y, 0.2); }
         };
         // (der vor der Zeile hält alle zusammen)
-        if steht.len() > 1 { a.linie(TAKTSTRICH / 2.0, 0.0, TAKTSTRICH / 2.0, unten_linie, TAKTSTRICH); }
+        if steht.len() > 1 { a.linie(TAKTSTRICH / 2.0, rand(steht[0]), TAKTSTRICH / 2.0, unten_linie - rand(steht[steht.len() - 1]), TAKTSTRICH); }
         for m in r.clone() {
             let t = &takte[m];
             if t.auf {
@@ -2961,8 +2980,8 @@ fn tab_zeichnen(a: &mut Ausgabe, teile: &[Teil], s: usize, spiegel: Option<&std:
 }
 
 /// Der Kopf eines Schlaginstruments statt des gewöhnlichen.
-fn kopf_form(kopf: Glyphe, midi: u8) -> Glyphe {
-    match trommel::form(midi) { Form::Normal => kopf, Form::Kreuz => gl::KOPF_KREUZ, Form::Kreis => gl::KOPF_KREIS, Form::Raute => gl::KOPF_RAUTE }
+fn kopf_form(kopf: Glyphe, midi: u8, linien: i32) -> Glyphe {
+    match trommel::form_auf(midi, linien) { Form::Normal => kopf, Form::Kreuz => gl::KOPF_KREUZ, Form::Kreis => gl::KOPF_KREIS, Form::Raute => gl::KOPF_RAUTE }
 }
 
 fn teil_zeichnen(a: &mut Ausgabe, t: &Teil) {
@@ -3003,15 +3022,15 @@ fn teil_zeichnen(a: &mut Ausgabe, t: &Teil) {
     }
     // Hilfslinien über die ganze Breite des Akkords.
     let (hl0, hl1) = (t.links() - 0.35, t.rechts() + 0.35);
-    let mut q = -2;
+    let mut q = 3 - t.linien;
     while q >= t.p_unten() { a.linie(hl0, y_von(q), hl1, y_von(q), HILFSLINIE); q -= 2; }
-    let mut q = 10;
+    let mut q = 5 + t.linien;
     while q <= t.p_oben() { a.linie(hl0, y_von(q), hl1, y_von(q), HILFSLINIE); q += 2; }
     let links = t.links();
     for (i, k) in t.koepfe.iter().enumerate() {
         let y = y_von(k.p);
         let g = if t.artikel & FLAGEOLETT != 0 && i + 1 == t.koepfe.len() { gl::KOPF_RAUTE_HOHL }
-            else if t.artikel & KREUZKOPF != 0 { gl::KOPF_KREUZ } else { kopf_form(kopf, k.ton.trommel) };
+            else if t.artikel & KREUZKOPF != 0 { gl::KOPF_KREUZ } else { kopf_form(kopf, k.ton.trommel, t.linien) };
         if t.artikel & SCHRAEG != 0 {
             let x = t.kopf_x(k);
             // schräg von (links unten) nach (rechts oben), ab der Halben hohl
@@ -3059,7 +3078,7 @@ fn teil_zeichnen(a: &mut Ausgabe, t: &Teil) {
     let ende = t.hals_ende;
     // (ein Kreuz berührt den Hals an seiner Ecke, nicht in der Mitte)
     let fern = if t.hals_oben { t.koepfe.first() } else { t.koepfe.last() };
-    let ecke = if fern.is_some_and(|k| trommel::form(k.ton.trommel) != Form::Normal || t.artikel & (KREUZKOPF | FLAGEOLETT) != 0) { if t.hals_oben { -0.45 } else { 0.45 } } else { 0.0 };
+    let ecke = if fern.is_some_and(|k| trommel::form_auf(k.ton.trommel, t.linien) != Form::Normal || t.artikel & (KREUZKOPF | FLAGEOLETT) != 0) { if t.hals_oben { -0.45 } else { 0.45 } } else { 0.0 };
     a.linie(hx, t.y_fern() + ecke, hx, ende, HALS);
     if t.gruppe.is_none() && t.balken() > 0 {
         faehnchen_k(a, hx, ende, t.hals_oben, t.balken(), gr);
@@ -3091,13 +3110,13 @@ fn vorschlaege_zeichnen(a: &mut Ausgabe, t: &Teil, nach: bool, mut x: f64) {
         let kb = kopf.b() * VK;
         let xg = xs[i];
         // Hilfslinien
-        let mut q = -2;
+        let mut q = 3 - t.linien;
         while q >= p_unten(g) { a.linie(xg - 0.25, y_von(q), xg + kb + 0.25, y_von(q), HILFSLINIE * 0.8); q -= 2; }
-        let mut q = 10;
+        let mut q = 5 + t.linien;
         while q <= p_oben(g) { a.linie(xg - 0.25, y_von(q), xg + kb + 0.25, y_von(q), HILFSLINIE * 0.8); q += 2; }
         for k in &g.koepfe {
             let y = y_von(k.p);
-            let z = kopf_form(kopf, k.ton.trommel);
+            let z = kopf_form(kopf, k.ton.trommel, t.linien);
             a.glyphe_k(z, xg, y, z.mitte(), VK);
             vorzeichen_zeichnen(a, k, xg - 0.1, y, VK);
         }

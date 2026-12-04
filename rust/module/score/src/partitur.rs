@@ -57,6 +57,7 @@ impl Stueck {
         if self.programm_von(ins) != 1 { st.programme.insert(0, self.programm_von(ins)); }
         if self.versatz_von(ins) != 0 { st.versatz.insert(0, self.versatz_von(ins)); }
         for (&s, t) in self.stimmungen.range(r.clone()) { st.stimmungen.insert(s - r.start, t.clone()); }
+        for (&s, &n) in self.linien.range(r.clone()) { st.linien.insert(s - r.start, n); }
         (st.grenzen, st.angaben, st.gruppen) = (self.grenzen.clone(), self.angaben.clone(), self.gruppen);
         for (&p, g) in st.grenzen.iter_mut() { g.tonart = g.tonart.map(|_| self.tonart_in(r.start, p)); }
         st.schluessel = self.schluessel[r.clone()].to_vec();
@@ -172,6 +173,7 @@ impl Stueck {
         for (a, g) in b.griffe_hand { self.griffe_hand.entry(a).or_insert(g); }
         for (s, n) in b.verbund { self.verbund.insert(s + s0, n); }
         for (s, t) in b.stimmungen { self.stimmungen.insert(s + s0, t); }
+        for (s, n) in b.linien { self.linien.insert(s + s0, n); }
         for (p, g) in b.grenzen { self.grenzen.entry(p).or_insert(g); }
         self.namen.insert(s0, name);
         Ok(())
