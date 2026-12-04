@@ -179,19 +179,19 @@ GUI_MENU_SEPARATOR(m)
 eintrag(m, "Ausschneiden", "ausschneiden", "Strg+X")
 eintrag(m, "Kopieren", "kopieren", "Strg+C")
 eintrag(m, "Einfügen", "einfuegen", "Strg+V")
+eintrag(m, "Als Notentext ...", "alstext", "Strg+E")
 eintrag(m, "Alles auswählen", "alles", "Strg+A")
 m = GUI_MENU(oben, "Noten")
 eintrag(m, "Noten schreiben (N)", "schreiben")
 auswahlMenu(m, "Stimme", ["1=stimme 1", "2=stimme 2", "3=stimme 3", "4=stimme 4"])
-eintrag(m, "Triole an der Marke", "triole", "Strg+3")
+eintrag(m, "Triole an der Marke", "gruppe 3:2", "Strg+3")
+auswahlMenu(m, "Andere Gruppe", ["Duole=gruppe 2:3", "Quartole=gruppe 4:3", "Quintole=gruppe 5:4", "Sextole=gruppe 6:4", "Septole=gruppe 7:4"])
 tastaturMenue(m)
 eintrag(m, "Einspielen", "einspielen", "Strg+R")
 GUI_MENU_SEPARATOR(m)
 eintrag(m, "Haltebogen (T)", "halten")
 eintrag(m, "Legatobogen (S)", "bogen")
 eintrag(m, "Anders schreiben, fis/ges (J)", "anders")
-auswahlMenu(m, "Zeichen", ["Staccato=zeichen -.", "Tenuto=zeichen --", "Akzent=zeichen ->", "Marcato=zeichen -^", "Fermate=zeichen -fermata", "Triller=zeichen -tr", "Pralltriller=zeichen -prall", "Mordent=zeichen -mordent", "Doppelschlag=zeichen -turn", "Arpeggio=zeichen -arp", "Glissando=zeichen -gliss", "Atemzeichen=zeichen -breath"])
-auswahlMenu(m, "Stärke", ["ppp=staerke !ppp", "pp=staerke !pp", "p=staerke !p", "mp=staerke !mp", "mf=staerke !mf", "f=staerke !f", "ff=staerke !ff", "fff=staerke !fff", "sfz=staerke !sfz", "Crescendo=gabel !cresc", "Diminuendo=gabel !dim", "keine=staerke "])
 GUI_MENU_SEPARATOR(m)
 eintrag(m, "Alles höher", "transponieren 1", "Strg+Umschalt+Hoch")
 eintrag(m, "Alles tiefer", "transponieren -1", "Strg+Umschalt+Runter")
@@ -209,18 +209,31 @@ GUI_MENU_SEPARATOR(m)
 auswahlMenu(m, "Wiederholung", ["Anfang=strich |:", "Ende=strich :|", "1. Klammer=klammer [1", "2. Klammer=klammer [2", "Doppelstrich=strich ||", "nichts davon=strichweg"])
 auswahlMenu(m, "Sprung", ["Segno=sprung segno", "Coda=sprung coda", "Zur Coda=sprungnach tocoda", "Fine=sprungnach fine", "D.C.=sprungnach dc", "D.S.=sprungnach ds"])
 eintrag(m, "Neue Zeile ab hier", "umbruch")
+auswahlMenu(m, "Auftakt", ["ein Achtel=auftakt 1/8", "ein Viertel=auftakt 1/4", "drei Achtel=auftakt 3/8", "zwei Viertel=auftakt 2/4", "drei Viertel=auftakt 3/4", "keiner=auftakt "])
+m = GUI_MENU(oben, "Zeichen")
+auswahlMenu(m, "Artikulation", ["Staccato=zeichen -.", "Keil=zeichen -wedge", "Tenuto=zeichen --", "Akzent=zeichen ->", "Marcato=zeichen -^", "Fermate=zeichen -fermata", "Atemzeichen=zeichen -breath", "Zäsur=zeichen -caesura"])
+auswahlMenu(m, "Verzierung", ["Triller=zeichen -tr", "Triller mit Schlangenlinie=zeichen -trline", "Pralltriller=zeichen -prall", "Mordent=zeichen -mordent", "Doppelschlag=zeichen -turn", "umgekehrter Doppelschlag=zeichen -iturn", "Arpeggio=zeichen -arp", "Glissando=zeichen -gliss", "Tremolo, ein Strich=zeichen -trem1", "Tremolo, zwei Striche=zeichen -trem2", "Tremolo, drei Striche=zeichen -trem3"])
+auswahlMenu(m, "Vorschlag", ["kurz ...=vorschlag grace/", "lang ...=vorschlag grace", "Nachschlag ...=vorschlag after"])
+auswahlMenu(m, "Spielweise", ["Abstrich=zeichen -down", "Aufstrich=zeichen -up", "Flageolett=zeichen -harm", "Kreuz als Kopf=zeichen -x", "Stichnote=zeichen -small", "Hammer-on=zeichen -ho", "Pull-off=zeichen -po", "Bending, ein Ton=zeichen -bend2", "Vibrato=zeichen -vib"])
+auswahlMenu(m, "Finger", ["1=finger 1", "2=finger 2", "3=finger 3", "4=finger 4", "5=finger 5", "keiner=finger 0"])
+GUI_MENU_SEPARATOR(m)
+auswahlMenu(m, "Stärke", ["ppp=staerke !ppp", "pp=staerke !pp", "p=staerke !p", "mp=staerke !mp", "mf=staerke !mf", "f=staerke !f", "ff=staerke !ff", "fff=staerke !fff", "sfz=staerke !sfz", "Crescendo=gabel !cresc", "Diminuendo=gabel !dim", "keine=staerke "])
+auswahlMenu(m, "Oktave", ["8va, klingt höher=spanne 8va loco", "8vb, klingt tiefer=spanne 8vb loco"])
+eintrag(m, "Pedal über der Auswahl", "spanne ped pedoff")
 m = GUI_MENU(oben, "Text")
 eintrag(m, "Titel ...", "info title")
 eintrag(m, "Untertitel ...", "info subtitle")
 eintrag(m, "Komponist ...", "info composer")
 GUI_MENU_SEPARATOR(m)
 eintrag(m, "Liedtext ab hier ...", "lied", "Strg+L")
+auswahlMenu(m, "Weitere Strophe", ["2. Strophe ...=lied 2", "3. Strophe ...=lied 3", "4. Strophe ...=lied 4"])
 eintrag(m, "Akkordsymbol ...", "akkord", "Strg+K")
 eintrag(m, "Akkorde zu den Noten suchen", "akkorde")
 eintrag(m, "Text darüber ...", "text above")
 eintrag(m, "Text darunter ...", "text below")
 eintrag(m, "Tempo ...", "tempo", "Strg+T")
 eintrag(m, "Übungszeichen ...", "text mark")
+eintrag(m, "Generalbass ...", "text fig")
 m = GUI_MENU(oben, "Wiedergabe")
 eintrag(m, "Spielen / Anhalten", "spielen", "F5")
 eintrag(m, "Ab der Auswahl spielen", "spielenab", "Umschalt+F5")
@@ -673,6 +686,8 @@ FUNCTION artVon(wort AS STRING) AS STRING
     IF c = "!" THEN RETURN IIF(LEFT$(wort, 6) = "!cresc" OR LEFT$(wort, 4) = "!dim" OR wort = "!end", "gabel", "staerke")
     IF c = "[" OR c = "]" THEN RETURN "klammer"
     IF INSTR(wort, "|") >= 0 THEN RETURN "strich"
+    IF wort IN ["8va", "8vb", "15ma", "15mb", "loco"] THEN RETURN "oktave"
+    IF wort IN ["ped", "pedoff"] THEN RETURN "pedal"
     IF INSTR(wort, "=") > 0 THEN RETURN LEFT$(wort, INSTR(wort, "="))
     RETURN wort
 END FUNCTION
@@ -758,13 +773,13 @@ FUNCTION singbar(i AS INTEGER) AS BOOLEAN
     RETURN TRUE
 END FUNCTION
 
-FUNCTION liedtext$() AS STRING
+FUNCTION liedtext$(strophe AS INTEGER = 1) AS STRING
     DIM t AS STRING = ""
     DIM i AS INTEGER = markiert[0]
     DIM a AS INTEGER = i
     WHILE i < LEN(nVon) AND nSys[MIN(i, LEN(nVon) - 1)] = nSys[a] AND nStimme[MIN(i, LEN(nVon) - 1)] = nStimme[a]
         IF singbar(i) THEN
-            DIM s AS STRING = SCORE_NOTE_GET_LYRIC$(stueck, i)
+            DIM s AS STRING = SCORE_NOTE_GET_LYRIC$(stueck, i, strophe)
             IF s = "" THEN RETURN TRIM$(t)
             t = t + s + IIF(RIGHT$(s, 1) = "-", "", " ")
         END IF
@@ -773,7 +788,7 @@ FUNCTION liedtext$() AS STRING
     RETURN TRIM$(t)
 END FUNCTION
 
-SUB liedtextSetzen(t AS STRING)
+SUB liedtextSetzen(t AS STRING, strophe AS INTEGER = 1)
     DIM i AS INTEGER = markiert[0]
     DIM a AS INTEGER = i
     DIM silben AS ARRAY OF STRING
@@ -786,7 +801,7 @@ SUB liedtextSetzen(t AS STRING)
         DIM k AS INTEGER = 0
         WHILE i < LEN(nVon) AND k < LEN(silben) AND nSys[MIN(i, LEN(nVon) - 1)] = nSys[a] AND nStimme[MIN(i, LEN(nVon) - 1)] = nStimme[a]
             IF singbar(i) THEN
-                SCORE_NOTE_SET_LYRIC(stueck, i, silben[k])
+                SCORE_NOTE_SET_LYRIC(stueck, i, silben[k], strophe)
                 k = k + 1
             END IF
             i = i + 1
@@ -955,7 +970,9 @@ SUB antwort(wozu AS STRING, a AS INTEGER, t AS STRING)
             SCORE_SET_INFO(stueck, teil[1], t)
             satz()
         CASE "lied"
-            liedtextSetzen(t)
+            liedtextSetzen(t, MAX(1, VAL(teil[1])))
+        CASE "vorschlag"
+            vorschlagSetzen(teil[1], t)
         CASE "akkord"
             angabeSetzen(mBeat, mSys, "akkord", IIF(t = "", "", Q + t + Q))
         CASE "text"
@@ -971,6 +988,8 @@ FUNCTION vorgabe(beat AS FLOAT, sys AS INTEGER, art AS STRING) AS STRING
     IF INSTR(t, "=") > 0 AND art <> "akkord" THEN t = MID$(t, INSTR(t, "=") + 1)
     RETURN REPLACE$(t, Q, "")
 END FUNCTION
+
+IMPORT "zeichen.dh"
 
 ' ---- Alle Befehle -----------------------------------------------------------
 
@@ -1050,15 +1069,17 @@ SUB tun(befehl AS STRING)
             END IF
         CASE "vorz"
             IF schreibt THEN vorz = IIF(vorz = x, "", x) ELSE vorzeichen(x)
-        CASE "triole"
-            IF mBeat < stueckEnde() AND mBeat + 8.0 / wert > taktEndeNach(mBeat) + 0.001 THEN
-                melden("Für drei solche Noten ist im Takt kein Platz mehr.")
+        CASE "gruppe"
+            ' x ist 3:2 -- drei Noten in der Zeit von zweien
+            DIM soll AS INTEGER = VAL(RIGHT$(x, 1))
+            IF mBeat < stueckEnde() AND mBeat + soll * 4.0 / wert > taktEndeNach(mBeat) + 0.001 THEN
+                melden("Für diese Gruppe ist im Takt kein Platz mehr: erst einen kürzeren Notenwert wählen.")
                 RETURN
             END IF
             vorher()
             TRY
-                DIM rest AS STRING = "r/" + STR$(wert)
-                SCORE_PASTE(stueck, mBeat, "voice=" + STR$(stimme) + " {3 " + rest + " " + rest + " " + rest + " }", mSys)
+                DIM rest AS STRING = REPEAT$("r/" + STR$(wert) + " ", VAL(LEFT$(x, 1)))
+                SCORE_PASTE(stueck, mBeat, "voice=" + STR$(stimme) + " {" + x + " " + rest + "}", mSys)
                 schreibt = TRUE
             CATCH e
                 misslungen(e)
@@ -1079,6 +1100,16 @@ SUB tun(befehl AS STRING)
             END IF
         CASE "zeichen"
             zeichenSetzen(x)
+        CASE "finger"
+            fingerSetzen(x)
+        CASE "vorschlag"
+            vorschlagFragen(x)
+        CASE "spanne"
+            spanne(x, teil[2])
+        CASE "alstext"
+            textZeigen()
+        CASE "auftakt"
+            angabeSetzen(0, 1, "partial", IIF(x = "", "", "partial=" + x))
         CASE "staerke"
             angabeSetzen(mBeat, mSys, "staerke", x)
         CASE "gabel"
@@ -1127,7 +1158,7 @@ SUB tun(befehl AS STRING)
         CASE "info"
             fragen(befehl, "Text", IIF(x = "title", "Titel:", IIF(x = "composer", "Komponist:", "Untertitel:")), SCORE_GET_INFO$(stueck, x))
         CASE "lied"
-            IF LEN(markiert) > 0 THEN fragen("lied", "Liedtext", "Silben ab der gewählten Note, mit Bindestrichen getrennt (Al-le mei-ne Ent-chen):", liedtext$()) ELSE melden("Erst eine Note wählen.")
+            IF LEN(markiert) > 0 THEN fragen("lied " + x, "Liedtext", "Silben ab der gewählten Note, mit Bindestrichen getrennt (Al-le mei-ne Ent-chen):", liedtext$(MAX(1, VAL(x)))) ELSE melden("Erst eine Note wählen.")
         CASE "akkord"
             fragen("akkord", "Akkordsymbol", "Akkord über der Marke (Am7, G/B; leer: keiner):", vorgabe(mBeat, mSys, "akkord"))
         CASE "akkorde"
@@ -1135,7 +1166,7 @@ SUB tun(befehl AS STRING)
             melden(STR$(SCORE_FIND_CHORDS(stueck)) + " Akkorde gefunden")
             satz()
         CASE "text"
-            fragen(befehl, "Text", IIF(x = "mark", "Übungszeichen am Takt:", IIF(x = "above", "Text über dem System:", "Text unter dem System:")), vorgabe(IIF(x = "mark", taktBeginn(), mBeat), IIF(x = "mark", 1, mSys), x))
+            fragen(befehl, "Text", IIF(x = "mark", "Übungszeichen am Takt:", IIF(x = "above", "Text über dem System:", IIF(x = "fig", "Generalbass unter der Marke, von oben nach unten (6 4, #, 7 #3):", "Text unter dem System:"))), vorgabe(IIF(x = "mark", taktBeginn(), mBeat), IIF(x = "mark", 1, mSys), x))
         CASE "tempo"
             fragen("tempo", "Tempo", "Viertel je Minute ab der Marke:", vorgabe(mBeat, 1, "tempo"))
         CASE "spielen"
@@ -1405,6 +1436,7 @@ WHILE NOT fertig
     leisten()
     neuLesen()
     ausgabeLesen()
+    textLesen()
     leuteLesen()
     tastaturLesen()
     IF dlgFuer <> "" THEN
