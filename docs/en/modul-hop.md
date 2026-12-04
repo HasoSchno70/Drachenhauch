@@ -357,6 +357,45 @@ What is recorded is the trail of the hero, not the keys. An old run therefore
 stays valid even if enemies, values or the program change. A ghost touches
 nothing. It ends with the level.
 
+## Several players
+
+`HOP_SET_PLAYERS` lets up to four heroes play at once. Whoever joins in the middle
+of a level stands next to the others. The commands of the hero take `player` at the
+end, counted from 0; without it the first player is meant.
+
+```basic
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+DIM p AS INTEGER
+SCREEN(480, 270, "hop", 2)
+HOP_SET_PLAYERS(h, 2)
+HOP_LEVEL_START(h, "waldrand")
+WHILE NOT QUITREQUESTED()
+    HOP_SET_INPUT(h, AXISX(), 0, KEYDOWN(KEY_SPACE))
+    HOP_SET_INPUT(h, KEYDOWN(KEY_L) - KEYDOWN(KEY_J), 0, KEYDOWN(KEY_I), player: 1)
+    HOP_STEP(h, DELTA())
+    CLS()
+    FOR p = 0 TO HOP_PLAYERS(h) - 1
+        IF HOP_HEALTH(h, p) = 0 THEN HOP_RESPAWN(h, p)
+        BOX(HOP_X(h, p) - 5, HOP_Y(h, p) - 20, HOP_X(h, p) + 5, HOP_Y(h, p), WHITE)
+    NEXT
+    FLIP()
+WEND
+```
+
+* **Shared** are counts, checkpoints, switches and doors. Health and values belong to
+  each player; whoever joins can do what the first one can.
+* **Coming back:** `HOP_RESPAWN(h, p)` brings a player next to one who is still
+  alive. If nobody is, everyone starts at the checkpoint.
+* **Whom it happened to** is told by `HOP_EVENT_PLAYER`. Everyone reports the goal
+  once, the clock stops at the first.
+* **Heroes walk through each other.** They push a crate together; whoever stands on
+  the other side holds it.
+* **The camera** follows the first one alive and moves towards the others. Whoever
+  stays far behind leaves the picture; `HOP_RESPAWN(h, 1)` fetches them.
+* **The ghost** of `HOP_REPLAY$` takes the way of the first player. How many play
+  along is not in the saved game, the program decides that.
+
 ## Commands
 
 | Command | What it does |
@@ -376,26 +415,29 @@ nothing. It ends with the level.
 | `HOP_TILE$(hop, column, row)` | kind of a tile (`solid`, `slope_up` …), `""` outside |
 | `HOP_SET_TILE(hop, column, row, kind, image = -1)` | sets a tile; `FALSE` if somebody is in the way there |
 | `HOP_TILES(hop, column, row, columns, rows)` | the image numbers of a section, row by row: character of the map or GID from Tiled, 0 = empty |
-| `HOP_SET_INPUT(hop, x, y, jump, run = FALSE, dash = FALSE)` | what the player holds: direction -1 to 1, jump, run, dash |
+| `HOP_SET_INPUT(hop, x, y, jump, run = FALSE, dash = FALSE, player = 0)` | what the player holds: direction -1 to 1, jump, run, dash |
 | `HOP_STEP(hop, dt)` | moves on by the seconds that passed |
-| `HOP_X(hop)` | middle of the feet for drawing |
-| `HOP_Y(hop)` | height of the feet for drawing |
-| `HOP_VX(hop)` | speed to the right |
-| `HOP_VY(hop)` | speed downwards |
-| `HOP_STATE$(hop)` | `idle`, `run`, `brake`, `jump`, `fall`, `duck`, `slide`, `hang`, `push`, `climb`, `swim`, `dash`, `hurt` or `dead` |
-| `HOP_FACING(hop)` | 1 = looks to the right, -1 = to the left |
-| `HOP_ON_GROUND(hop)` | does the hero stand on something? |
-| `HOP_PUSH(hop, vx, vy)` | pushes the hero; the controls pause for a moment |
-| `HOP_SET_POS(hop, x, y)` | moves the hero there (middle of the feet); an error if there is no room |
-| `HOP_SET(hop, name, value)` | changes a value of the hero |
-| `HOP_GET(hop, name)` | a value of the hero, also `width` and `height`, how big it is right now |
-| `HOP_HURT(hop, amount = 1)` | hurts the hero; `FALSE` while it is safe after a hit |
-| `HOP_HEALTH(hop)` | the hero's health, 0 = dead |
-| `HOP_RESPAWN(hop)` | puts the hero with full health at the start or the last checkpoint, living enemies and all crates to their places |
+| `HOP_X(hop, player = 0)` | middle of the feet for drawing |
+| `HOP_Y(hop, player = 0)` | height of the feet for drawing |
+| `HOP_VX(hop, player = 0)` | speed to the right |
+| `HOP_VY(hop, player = 0)` | speed downwards |
+| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `jump`, `fall`, `duck`, `slide`, `hang`, `push`, `climb`, `swim`, `dash`, `hurt` or `dead` |
+| `HOP_FACING(hop, player = 0)` | 1 = looks to the right, -1 = to the left |
+| `HOP_ON_GROUND(hop, player = 0)` | does the hero stand on something? |
+| `HOP_PUSH(hop, vx, vy, player = 0)` | pushes the hero; the controls pause for a moment |
+| `HOP_SET_POS(hop, x, y, player = 0)` | moves the hero there (middle of the feet); an error if there is no room |
+| `HOP_SET(hop, name, value, player = 0)` | changes a value of the hero |
+| `HOP_GET(hop, name, player = 0)` | a value of the hero, also `width` and `height`, how big it is right now |
+| `HOP_HURT(hop, amount = 1, player = 0)` | hurts the hero; `FALSE` while it is safe after a hit |
+| `HOP_HEALTH(hop, player = 0)` | the hero's health, 0 = dead |
+| `HOP_RESPAWN(hop, player = -1)` | puts everyone with full health at the start or the last checkpoint, living enemies and all crates to their places; with `player` only that one returns, next to one who is still alive |
+| `HOP_SET_PLAYERS(hop, count)` | so many play along, 1 to 4 |
+| `HOP_PLAYERS(hop)` | how many play along |
 | `HOP_COUNT(hop, name)` | how much has been collected |
 | `HOP_SET_COUNT(hop, name, value)` | sets a count |
 | `HOP_NEXT$(hop)` | the next event, `""` = none left |
 | `HOP_EVENT_THING(hop)` | its thing, -1 without one |
+| `HOP_EVENT_PLAYER(hop)` | the player it happened to, from 0; -1 = none |
 | `HOP_EVENT_X(hop)` | where it happened |
 | `HOP_EVENT_Y(hop)` | where it happened |
 | `HOP_THINGS(hop, name = "")` | the numbers of the things that are there, with `name` only those |
@@ -406,13 +448,13 @@ nothing. It ends with the level.
 | `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `health` and `speed` … of an enemy |
 | `HOP_THING_SET(hop, thing, name, value)` | changes an own value, `open` of a door or `health`, `speed` … of an enemy |
 | `HOP_THING_FACING(hop, thing)` | facing of an enemy or shot, 1 = right, -1 = left |
-| `HOP_THING_ADD(hop, name, x, y)` | puts a thing into the level (middle of the lower edge) and returns its number, -1 = no room |
+| `HOP_THING_ADD(hop, name, x, y, player = 0)` | puts a thing into the level (middle of the lower edge) and returns its number, -1 = no room |
 | `HOP_THING_REMOVE(hop, thing)` | takes a thing away, without an event |
 | `HOP_THING_AT(hop, x, y, name = "")` | the thing at this place, -1 = none |
 | `HOP_THING_PUSH(hop, thing, vx, vy)` | pushes an enemy or redirects a shot |
 | `HOP_THING_HURT(hop, thing, amount = 1)` | hits an enemy; `FALSE` while it is safe after a hit |
 | `HOP_THING_SET_INPUT(hop, thing, x, y, jump = FALSE, run = FALSE, dash = FALSE)` | steers an enemy with `free` |
-| `HOP_ATTACK(hop, reach, height = 0, amount = 1)` | a blow to the front, this many pixels far; returns how many enemies and blocks it hit |
+| `HOP_ATTACK(hop, reach, height = 0, amount = 1, player = 0)` | a blow to the front, this many pixels far; returns how many enemies and blocks it hit |
 | `HOP_SAVE$(hop)` | what has been achieved, as a text |
 | `HOP_RESTORE(hop, state)` | reads a state from `HOP_SAVE$` |
 | `HOP_CAMERA_SET(hop, width, height, ahead = 40, zone = 16)` | sets up the camera: visible section, look-ahead, quiet zone |

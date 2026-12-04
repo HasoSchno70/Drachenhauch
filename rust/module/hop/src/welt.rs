@@ -214,7 +214,7 @@ pub struct Ding {
     /// Sprung. Eine Kiste, die weg ist: sie kommt an ihren Platz zurueck.
     pub an: bool,
     /// Die Figur beruehrt es gerade.
-    pub drin: bool,
+    pub drin: u8,
     /// Zum Durchspringen.
     pub steg: bool,
     pub fahrt: Option<Fahrt>,

@@ -11,6 +11,10 @@
 '   X / K              die Laterne schwenken (trifft Gegner und Kisten)
 '   R                  zurueck zur letzten Laterne
 '   Gamepad            Kreuz oder Stick, A springt, X schwenkt
+'   2                  zu zweit: der Lehrling kommt dazu oder geht. Dann gelten
+'                      A D W S, Leertaste und X fuer die Waerterin, Pfeile,
+'                      Eingabe und rechte Umschalttaste (oder das Gamepad)
+'                      fuer den Lehrling
 '
 ' Das Modul holt `dhrt paket hole` (paket.json neben dieser Datei).
 
@@ -48,14 +52,17 @@ DIM funken AS ARRAY OF Funke
 DIM uhr AS FLOAT = 0
 DIM kx AS FLOAT = 0
 DIM ky AS FLOAT = 0
-DIM totSeit AS FLOAT = 0
+DIM totSeit AS ARRAY OF FLOAT = [0.0, 0.0]
 DIM fertig AS FLOAT = 0
 ' der beste Lauf je Level, sein Geist (-1 = keiner), und ob dieser besser war
 DIM laeufe AS SAVE_HANDLE = SAVE_LOAD_OR_NEW("laternenwald.save")
 DIM geist AS INTEGER = -1
 DIM bestzeit AS BOOLEAN = FALSE
-' so lange schwingt die Laterne noch
-DIM schwung AS FLOAT = 0
+' lief bisher nur die Waerterin? Nur dann zaehlt die Zeit.
+DIM allein AS BOOLEAN = TRUE
+' so lange schwingen die Laternen noch, so lange ist der Lehrling ausser Sicht
+DIM schwung AS ARRAY OF FLOAT = [0.0, 0.0]
+DIM fern AS FLOAT = 0
 ' spielt, geschafft, ende
 DIM stand AS STRING = "spielt"
 
@@ -99,6 +106,31 @@ END SUB
 
 ' --------------------------------------------------------------- Ablauf
 
+' Allein gelten beide Haelften der Tastatur, zu zweit hat jeder seine.
+SUB tastenWaehlen()
+    IF HOP_PLAYERS(h) = 1 THEN
+        INPUT_BIND("links0", KEY_LEFT, KEY_A, JOY_DPAD_LEFT)
+        INPUT_BIND("rechts0", KEY_RIGHT, KEY_D, JOY_DPAD_RIGHT)
+        INPUT_BIND("hoch0", KEY_UP, JOY_DPAD_UP)
+        INPUT_BIND("runter0", KEY_DOWN, KEY_S, JOY_DPAD_DOWN)
+        INPUT_BIND("springen0", KEY_SPACE, KEY_W, JOY_BUTTON_A)
+        INPUT_BIND("schwenken0", KEY_X, KEY_K, JOY_BUTTON_X)
+    ELSE
+        INPUT_BIND("links0", KEY_A)
+        INPUT_BIND("rechts0", KEY_D)
+        INPUT_BIND("hoch0", KEY_W)
+        INPUT_BIND("runter0", KEY_S)
+        INPUT_BIND("springen0", KEY_SPACE)
+        INPUT_BIND("schwenken0", KEY_X)
+        INPUT_BIND("links1", KEY_LEFT, JOY_DPAD_LEFT)
+        INPUT_BIND("rechts1", KEY_RIGHT, JOY_DPAD_RIGHT)
+        INPUT_BIND("hoch1", KEY_UP, JOY_DPAD_UP)
+        INPUT_BIND("runter1", KEY_DOWN, JOY_DPAD_DOWN)
+        INPUT_BIND("springen1", KEY_RETURN, JOY_BUTTON_A)
+        INPUT_BIND("schwenken1", KEY_RSHIFT, JOY_BUTTON_X)
+    END IF
+END SUB
+
 SUB spruehen(x AS FLOAT, y AS FLOAT, anzahl AS INTEGER, farbe AS INTEGER, kraft AS FLOAT)
     DIM i AS INTEGER
     FOR i = 1 TO anzahl
@@ -113,17 +145,37 @@ SUB spruehen(x AS FLOAT, y AS FLOAT, anzahl AS INTEGER, farbe AS INTEGER, kraft 
     NEXT
 END SUB
 
+' Was die Waerterin lernt, lernt auch ihr Lehrling.
+SUB zweiterSprung(n AS INTEGER)
+    DIM p AS INTEGER
+    FOR p = 0 TO HOP_PLAYERS(h) - 1
+        HOP_SET(h, "air_jumps", n, p)
+    NEXT
+END SUB
+
 SUB levelStarten(i AS INTEGER)
     nummer = i
     HOP_LEVEL_START(h, levels[i])
     HOP_SET_COUNT(h, "licht", 0)
     HOP_SET_COUNT(h, "schluessel", 0)
-    IF i = 0 THEN HOP_SET(h, "air_jumps", 0)
+    IF i = 0 THEN zweiterSprung(0)
+    allein = HOP_PLAYERS(h) = 1
     HOP_CAMERA_SET(h, BREITE, HOEHE)
     geist = -1
     IF SAVE_HAS(laeufe, levels[i]) THEN geist = HOP_GHOST_ADD(h, SAVE_GET_STRING(laeufe, levels[i]))
-    totSeit = 0
+    totSeit = [0.0, 0.0]
     stand = "spielt"
+END SUB
+
+SUB amZiel()
+    fertig = uhr
+    bestzeit = allein
+    IF allein AND geist >= 0 THEN bestzeit = HOP_TIME(h) < HOP_GHOST_TIME(h, geist)
+    IF bestzeit THEN
+        SAVE_SET_STRING(laeufe, levels[nummer], HOP_REPLAY$(h))
+        SAVE_WRITE(laeufe, "laternenwald.save")
+    END IF
+    stand = IIF(nummer = LEN(levels) - 1, "ende", "geschafft")
 END SUB
 
 SUB ereignisse()
@@ -142,7 +194,7 @@ SUB ereignisse()
             spruehen(x, y - 10, 14, RGB(120, 190, 230), 130)
         CASE "item"
             spruehen(x, y - 4, 10, warm, 110)
-            IF HOP_THING_KIND$(h, ding) = "feder" THEN HOP_SET(h, "air_jumps", 1)
+            IF HOP_THING_KIND$(h, ding) = "feder" THEN zweiterSprung(1)
         CASE "checkpoint"
             spruehen(x, y - 26, 24, warm, 150)
         CASE "stomp", "hit"
@@ -157,50 +209,63 @@ SUB ereignisse()
             spruehen(x, y - 10, 12, RGB(240, 110, 110), 120)
             CAMERA_SHAKE(3, 200)
         CASE "goal"
-            fertig = uhr
-            bestzeit = TRUE
-            IF geist >= 0 THEN bestzeit = HOP_TIME(h) < HOP_GHOST_TIME(h, geist)
-            IF bestzeit THEN
-                SAVE_SET_STRING(laeufe, levels[nummer], HOP_REPLAY$(h))
-                SAVE_WRITE(laeufe, "laternenwald.save")
-            END IF
-            stand = IIF(nummer = LEN(levels) - 1, "ende", "geschafft")
+            ' Zu zweit reicht es, wenn einer ankommt.
+            IF stand = "spielt" THEN amZiel()
         END SELECT
         e = HOP_NEXT$(h)
     WEND
 END SUB
 
+SUB lenken(p AS INTEGER, dt AS FLOAT)
+    DIM x AS FLOAT = INPUT_AXIS("links" + STR$(p), "rechts" + STR$(p))
+    DIM y AS FLOAT = INPUT_AXIS("hoch" + STR$(p), "runter" + STR$(p))
+    ' Das Gamepad gehoert dem, der zuletzt dazukam.
+    IF p = HOP_PLAYERS(h) - 1 AND INPUT_JOY_COUNT() > 0 AND x = 0 AND y = 0 THEN
+        x = INPUT_JOY_AXIS(0, "left_x")
+        y = INPUT_JOY_AXIS(0, "left_y")
+    END IF
+    HOP_SET_INPUT(h, x, y, INPUT_DOWN("springen" + STR$(p)), player: p)
+    ' Ein Schwung dauert 0.18 Sekunden und trifft jeden einmal: nach einem
+    ' Treffer ist ein Gegner kurz sicher.
+    IF INPUT_HIT("schwenken" + STR$(p)) AND schwung[p] < -0.15 THEN schwung[p] = 0.18
+    schwung[p] = schwung[p] - dt
+    IF schwung[p] > 0 THEN HOP_ATTACK(h, 18, player: p)
+END SUB
+
 SUB schritt(dt AS FLOAT)
     uhr = uhr + dt
-    IF stand <> "spielt" THEN
-        HOP_SET_INPUT(h, 0, 0, FALSE)
-        ' nicht schon mit dem Sprung ins Ziel
-        IF INPUT_HIT("springen") AND uhr - fertig > 0.7 THEN levelStarten((nummer + 1) MOD LEN(levels))
-    ELSE
-        DIM x AS FLOAT = INPUT_AXIS("links", "rechts")
-        DIM y AS FLOAT = INPUT_AXIS("hoch", "runter")
-        IF INPUT_JOY_COUNT() > 0 AND x = 0 AND y = 0 THEN
-            x = INPUT_JOY_AXIS(0, "left_x")
-            y = INPUT_JOY_AXIS(0, "left_y")
-        END IF
-        HOP_SET_INPUT(h, x, y, INPUT_DOWN("springen"))
-        ' Ein Schwung dauert 0.18 Sekunden und trifft jeden einmal: nach einem
-        ' Treffer ist ein Gegner kurz sicher.
-        IF INPUT_HIT("schwenken") AND schwung < -0.15 THEN schwung = 0.18
-        schwung = schwung - dt
-        IF schwung > 0 THEN HOP_ATTACK(h, 18)
+    DIM p AS INTEGER
+    IF KEYHIT(KEY_2) THEN
+        HOP_SET_PLAYERS(h, 3 - HOP_PLAYERS(h))
+        allein = FALSE
+        tastenWaehlen()
     END IF
+    FOR p = 0 TO HOP_PLAYERS(h) - 1
+        IF stand = "spielt" THEN
+            lenken(p, dt)
+        ELSE
+            HOP_SET_INPUT(h, 0, 0, FALSE, player: p)
+        END IF
+    NEXT
+    ' nicht schon mit dem Sprung ins Ziel
+    IF stand <> "spielt" AND INPUT_HIT("springen0") AND uhr - fertig > 0.7 THEN levelStarten((nummer + 1) MOD LEN(levels))
     HOP_STEP(h, dt)
     ereignisse()
-    IF HOP_HEALTH(h) = 0 THEN
-        totSeit = totSeit + dt
-        IF totSeit > 0.8 THEN HOP_RESPAWN(h)
-    ELSE
-        totSeit = 0
-    END IF
-    IF INPUT_HIT("zurueck") THEN HOP_RESPAWN(h)
     kx = HOP_CAMERA_X(h)
     ky = HOP_CAMERA_Y(h)
+    FOR p = 0 TO HOP_PLAYERS(h) - 1
+        totSeit[p] = IIF(HOP_HEALTH(h, p) = 0, totSeit[p] + dt, 0.0)
+        IF totSeit[p] > 0.8 THEN HOP_RESPAWN(h, p)
+    NEXT
+    ' Die Kamera bleibt bei der Waerterin: wer zurueckbleibt, wird geholt.
+    fern = fern + dt
+    IF HOP_PLAYERS(h) = 1 THEN
+        fern = 0
+    ELSEIF HOP_X(h, 1) > kx - 8 AND HOP_X(h, 1) < kx + BREITE + 8 AND HOP_Y(h, 1) > ky - 8 AND HOP_Y(h, 1) < ky + HOEHE + 24 THEN
+        fern = 0
+    END IF
+    IF fern > 1.5 THEN HOP_RESPAWN(h, 1)
+    IF INPUT_HIT("zurueck") THEN HOP_RESPAWN(h)
     DIM i AS INTEGER
     FOR i = LEN(funken) - 1 TO 0 STEP -1
         DIM n AS Funke = funken[i]
@@ -480,7 +545,7 @@ END SUB
 
 ' Der beste Lauf bisher: dieselbe Gestalt, blass wie Mondlicht.
 SUB geisterbild()
-    IF geist < 0 THEN EXIT SUB
+    IF geist < 0 OR NOT allein THEN EXIT SUB
     DIM z AS STRING = HOP_GHOST_STATE$(h, geist)
     IF z = "gone" OR z = "dead" THEN EXIT SUB
     DIM x AS INTEGER = INT(HOP_GHOST_X(h, geist))
@@ -496,16 +561,16 @@ SUB geisterbild()
     CIRCLE_GRADIENT(x + b * 9, y - 8, 16, RGBA(176, 206, 255, 70), RGBA(176, 206, 255, 1))
 END SUB
 
-SUB figur()
-    DIM x AS INTEGER = INT(HOP_X(h))
-    DIM y AS INTEGER = INT(HOP_Y(h))
-    DIM b AS INTEGER = HOP_FACING(h)
-    DIM z AS STRING = HOP_STATE$(h)
+SUB figur(p AS INTEGER)
+    DIM x AS INTEGER = INT(HOP_X(h, p))
+    DIM y AS INTEGER = INT(HOP_Y(h, p))
+    DIM b AS INTEGER = HOP_FACING(h, p)
+    DIM z AS STRING = HOP_STATE$(h, p)
     IF z = "dead" THEN EXIT SUB
     ' nach einem Treffer blinkt sie
     IF z = "hurt" AND INT(uhr * 20) MOD 2 = 0 THEN EXIT SUB
     DIM bein AS FLOAT = IIF(z = "run" OR z = "push", SIN(uhr * IIF(z = "push", 9, 18)) * 4, IIF(z = "jump" OR z = "fall", 3, 1.5))
-    DIM mantel AS INTEGER = RGB(178, 74, 78)
+    DIM mantel AS INTEGER = IIF(p = 0, RGB(178, 74, 78), RGB(66, 128, 140))
     ' Schein der Handlaterne, Beine, Mantel, Kopf, Hut
     CIRCLE_GRADIENT(x + b * 9, y - 8, 34, RGBA(255, 200, 110, 90), RGBA(255, 200, 110, 1))
     LINEW(x - 1, y - 5, x - 1 + INT(bein), y - 1, 2, RGB(52, 44, 60))
@@ -522,11 +587,11 @@ SUB figur()
     IF z = "hang" THEN LINE(x - b, y - 11, x + b * 5, y - 20, mantel)
     IF z = "push" THEN LINE(x, y - 11, x + b * 5, y - 11, mantel)
     BOX(x + b * 9 - 1, hand - 2, x + b * 9 + 1, hand + 2, RGB(255, 240, 190))
-    IF schwung > 0 THEN
+    IF schwung[p] > 0 THEN
         ' der Schweif der Laterne, von oben nach unten
         DIM i AS INTEGER
         FOR i = 0 TO 5
-            DIM w AS FLOAT = -1.1 + (0.18 - schwung) / 0.18 * 2 - i * 0.18
+            DIM w AS FLOAT = -1.1 + (0.18 - schwung[p]) / 0.18 * 2 - i * 0.18
             CIRCLE(x + b * INT(COS(w) * 19), y - 10 + INT(SIN(w) * 19), 4 - i \ 2, RGBA(255, 220, 140, 220 - i * 34))
         NEXT
     END IF
@@ -541,11 +606,15 @@ SUB anzeige()
     CIRCLE(12, 13, 3, warm)
     TEXT(20, 7, STR$(HOP_COUNT(h, "licht")), schrift)
     DIM i AS INTEGER
-    FOR i = 1 TO HOP_GET(h, "health")
-        CIRCLE(44 + i * 10, 13, 3, IIF(i <= HOP_HEALTH(h), RGB(226, 96, 104), RGB(70, 66, 90)))
+    DIM p AS INTEGER
+    FOR p = 0 TO HOP_PLAYERS(h) - 1
+        FOR i = 1 TO HOP_GET(h, "health", p)
+            CIRCLE(44 + p * 60 + i * 10, 13, 3, IIF(i <= HOP_HEALTH(h, p), IIF(p = 0, RGB(226, 96, 104), RGB(96, 178, 190)), RGB(70, 66, 90)))
+        NEXT
     NEXT
     IF HOP_COUNT(h, "schluessel") > 0 THEN TEXT(BREITE - 80, 7, "Schluessel", warm)
     IF HOP_TIME(h) < 3 THEN zentriert(60, HOP_LEVEL_TITLE$(h))
+    IF HOP_TIME(h) < 6 AND nummer = 0 AND HOP_PLAYERS(h) = 1 THEN TEXT(BREITE - 96, HOEHE - 16, "2: zu zweit", schrift)
     ' Wer vor einem Schild steht, liest es.
     DIM d AS INTEGER
     FOR EACH d IN HOP_THINGS(h)
@@ -570,7 +639,10 @@ SUB zeichnen()
     kacheln()
     dinge()
     geisterbild()
-    figur()
+    DIM p AS INTEGER
+    FOR p = HOP_PLAYERS(h) - 1 TO 0 STEP -1
+        figur(p)
+    NEXT
     wasser()
     DIM n AS Funke
     FOR EACH n IN funken
@@ -581,12 +653,7 @@ SUB zeichnen()
 END SUB
 
 SCREEN(BREITE, HOEHE, "Laternenwald -- Modul hop", 2)
-INPUT_BIND("links", KEY_LEFT, KEY_A, JOY_DPAD_LEFT)
-INPUT_BIND("rechts", KEY_RIGHT, KEY_D, JOY_DPAD_RIGHT)
-INPUT_BIND("hoch", KEY_UP, JOY_DPAD_UP)
-INPUT_BIND("runter", KEY_DOWN, KEY_S, JOY_DPAD_DOWN)
-INPUT_BIND("springen", KEY_SPACE, KEY_W, JOY_BUTTON_A)
-INPUT_BIND("schwenken", KEY_X, KEY_K, JOY_BUTTON_X)
+tastenWaehlen()
 INPUT_BIND("zurueck", KEY_R, JOY_BUTTON_BACK)
 klangLaden()
 levelStarten(0)

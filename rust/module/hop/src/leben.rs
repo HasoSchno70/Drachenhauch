@@ -45,8 +45,9 @@ impl Spiel {
         Some(i)
     }
 
-    /// Ein Ding mit den Fuessen an dieser Stelle. `Ok(None)` = dort ist etwas im Weg.
-    pub fn hinzu(&mut self, bau: usize, x: i32, fuss: i32) -> Result<Option<usize>, String> {
+    /// Ein Ding mit den Fuessen an dieser Stelle. `Ok(None)` = dort ist etwas im
+    /// Weg. Ein Schuss fliegt, wohin Spieler `p` schaut.
+    pub fn hinzu(&mut self, p: usize, bau: usize, x: i32, fuss: i32) -> Result<Option<usize>, String> {
         let b = &self.k.bauten[bau];
         let (w, h) = b.gross;
         let r = (x - w / 2, fuss - h, w, h);
@@ -57,7 +58,7 @@ impl Spiel {
         };
         if zu { return Ok(None); }
         let i = self.dazu(bau, r).ok_or_else(|| format!("das Level hat schon {} Dinge", MAX_DINGE))?;
-        if self.w.dinge[i].sorte == Sorte::Schuss { self.abfeuern(i, self.f.blick); }
+        if self.w.dinge[i].sorte == Sorte::Schuss { self.abfeuern(i, self.f[p].blick); }
         Ok(Some(i))
     }
 
@@ -71,7 +72,7 @@ impl Spiel {
         let d = &self.w.dinge[i];
         if d.leib.is_some() && !self.k.bauten[d.bau].fliegt && self.w.fest(d.x0, d.y0, d.w, d.h) { return; }
         let d = &mut self.w.dinge[i];
-        (d.x, d.y, d.da, d.uhr, d.lade, d.drin) = (d.x0, d.y0, true, 0, 0, false);
+        (d.x, d.y, d.da, d.uhr, d.lade, d.drin) = (d.x0, d.y0, true, 0, 0, 0);
         (d.v, d.r) = ((0.0, 0.0), (0.0, 0.0));
         if d.sorte != Sorte::Marke { d.an = false; }
         if let Some(l) = &mut d.leib {
@@ -104,8 +105,7 @@ impl Spiel {
 
     /// Steht die Figur, ein Gegner oder eine Kiste (ausser `ohne`) in diesem Rechteck?
     fn jemand_in(&self, (x, y, w, h): Rechteck, ohne: Option<usize>) -> bool {
-        let drin = |f: &Figur| x < f.x + f.w && f.x < x + w && y < f.y + f.h && f.y < y + h;
-        (!self.f.tot() && drin(&self.f))
+        self.f.iter().any(|f| f.in_rechteck((x, y, w, h)))
             || self.w.wesen.iter().any(|&j| {
                 let d = &self.w.dinge[j];
                 d.da && Some(j) != ohne && !self.k.bauten[d.bau].fliegt && d.trifft(x, y, w, h)
@@ -176,25 +176,28 @@ impl Spiel {
         let nass = self.w.art_bei(d.x + d.w / 2, d.y + d.h / 2) == Art::Wasser;
         let v = (d.v.1 + FALL.0 * DT).min(if nass { FALL.2 } else { FALL.1 });
         let weg = d.r.1 + v * DT;
-        let mut m = vec![];
         let mut n = weg.round() as i32;
         while n > 0 && !self.liegt(i) {
-            self.schieben(i, 0, 1, &mut vec![], &mut m);
+            self.schieben(i, 0, 1, &mut vec![]);
             n -= 1;
         }
         let ruht = self.liegt(i);
         let d = &mut self.w.dinge[i];
         (d.v.1, d.r.1) = if ruht { (0.0, 0.0) } else { (v, weg - weg.round()) };
         if d.y > self.w.hoehe * self.w.t { self.verlieren(i); }
-        self.melden_figur(m);
+    }
+
+    /// Wie weit es von hier zum naechsten Spieler ist, der lebt.
+    fn naechster(&self, x: i32, y: i32) -> Option<(i32, i32)> {
+        self.f.iter().filter(|f| !f.tot()).map(|f| (f.mitte() - x, f.y + f.h / 2 - y)).min_by_key(|w| w.0.abs().max(w.1.abs()))
     }
 
     fn gegner(&mut self, i: usize) {
         let Some(mut l) = self.w.dinge[i].leib.take() else { return };
         let b = &self.k.bauten[self.w.dinge[i].bau];
-        let held = (self.f.mitte(), self.f.y + self.f.h / 2);
-        let weg = (held.0 - l.mitte(), held.1 - l.y - l.h / 2);
-        let fern = if self.f.tot() { i32::MAX } else { weg.0.abs().max(weg.1.abs()) };
+        let held = self.naechster(l.mitte(), l.y + l.h / 2);
+        let weg = held.unwrap_or_default();
+        let fern = held.map_or(i32::MAX, |w| w.0.abs().max(w.1.abs()));
         let jagt = fern <= b.jagt;
         if b.fliegt {
             let (zx, mut zy) = self.w.ziel_der_platte(i);
@@ -282,8 +285,7 @@ impl Spiel {
         let d = &self.w.dinge[i];
         let b = &self.k.bauten[d.bau];
         let mut v = (blick as f64, 0.0);
-        if b.zielt && !b.freund && !self.f.tot() {
-            let (dx, dy) = (self.f.mitte() - d.x - d.w / 2, self.f.y + self.f.h / 2 - d.y - d.h / 2);
+        if let Some((dx, dy)) = self.naechster(d.x + d.w / 2, d.y + d.h / 2).filter(|_| b.zielt && !b.freund) {
             let lang = ((dx * dx + dy * dy) as f64).sqrt();
             if lang > 0.0 { v = (dx as f64 / lang, dy as f64 / lang); }
         }
@@ -321,10 +323,10 @@ impl Spiel {
                 let d = &self.w.dinge[i];
                 self.hauen((d.x - 1, d.y - 1, d.w + 2, d.h + 2));
             }
-        } else if !self.f.tot() {
-            let f = &self.f;
-            let da = bahn.0 < f.x + f.w && f.x < bahn.0 + bahn.2 && bahn.1 < f.y + f.h && f.y < bahn.1 + bahn.3;
-            an |= da && self.verletzen_nach(schaden, richtung);
+        } else {
+            for p in 0..self.f.len() {
+                an |= self.f[p].in_rechteck(bahn) && self.verletzen_nach(p, schaden, richtung);
+            }
         }
         if an { self.melden_ding("burst", i); }
         if an || alt { self.entfernen(i); }
@@ -334,8 +336,7 @@ impl Spiel {
         let d = &mut self.w.dinge[i];
         let bricht = self.k.bauten[d.bau].bricht;
         if bricht == 0 { return; }
-        let f = &self.f;
-        if !d.an { d.an = !f.tot() && f.boden && f.fuss() == d.y && f.x < d.x + d.w && d.x < f.x + f.w; }
+        d.an |= self.f.iter().any(|f| !f.tot() && f.boden && f.fuss() == d.y && f.x < d.x + d.w && d.x < f.x + f.w);
         if d.an { d.uhr += 1; }
         if d.uhr >= bricht { self.brechen(i); }
     }
@@ -360,8 +361,8 @@ impl Spiel {
     }
 
     /// Die Figur stiess von unten an: der Block, der am meisten ueber ihr liegt.
-    pub fn kopfstoss(&mut self) {
-        let f = &self.f;
+    pub fn kopfstoss(&mut self, p: usize) {
+        let f = &self.f[p];
         if !f.kopf { return; }
         let ueber = |d: &Ding| (d.x + d.w).min(f.x + f.w) - d.x.max(f.x);
         let i = self.w.platten.iter().copied()
@@ -372,16 +373,16 @@ impl Spiel {
 
     fn tuer(&mut self, i: usize) {
         let d = &self.w.dinge[i];
-        let f = &self.f;
         if let (Some((name, n)), false) = (&self.k.bauten[d.bau].schluessel, d.soll) {
-            let da = !f.tot() && d.trifft(f.x - 1, f.y - 1, f.w + 2, f.h + 2);
-            let neu = da && !d.drin;
+            let wer = self.f.iter().position(|f| f.in_rechteck((d.x - 1, d.y - 1, d.w + 2, d.h + 2)));
+            let da = wer.is_some();
+            let neu = da && d.drin == 0;
             let hat = self.zaehler.get_mut(&name.to_lowercase()).filter(|z| **z >= *n);
             let d = &mut self.w.dinge[i];
-            d.drin = da;
+            d.drin = da as u8;
             match hat {
                 Some(z) if da => { *z -= n; d.soll = true; }
-                _ if neu => self.melden_ding("locked", i),
+                _ if neu => self.melden_von("locked", i, wer.map_or(-1, |p| p as i64)),
                 _ => {}
             }
         }
@@ -425,31 +426,32 @@ impl Spiel {
         self.lassen(i);
     }
 
-    /// Die Figur und ein Gegner beruehren sich.
-    pub fn begegnen(&mut self, i: usize, neu: bool) {
+    /// Spieler `p` und ein Gegner beruehren sich.
+    pub fn begegnen(&mut self, p: usize, i: usize, neu: bool) {
         let d = &self.w.dinge[i];
         let b = &self.k.bauten[d.bau];
         let (tritt, schaden) = (b.tritt, b.schaden);
         let sicher = d.leib.as_ref().is_some_and(|l| l.sicher > 0.0);
-        let f = &mut self.f;
+        let wer = p as i64;
+        let f = &mut self.f[p];
         if tritt > 0 && f.vy > 0.0 && !f.boden && f.fuss() - d.y <= TRITT {
             f.abprallen();
-            self.melden_ding("stomp", i);
+            self.melden_von("stomp", i, wer);
             // Jeder Tritt zaehlt, und er drueckt nieder statt zu stossen.
             if let Some(l) = &mut self.w.dinge[i].leib { l.sicher = 0.0; }
             self.treffen(i, tritt, 0, None);
             if let Some(l) = &mut self.w.dinge[i].leib { l.stossen(0.0, 0.0); }
         } else if schaden == 0 {
-            if neu { self.melden_ding("enter", i); }
+            if neu { self.melden_von("enter", i, wer); }
         } else if !sicher {
             let weg = if f.mitte() < d.x + d.w / 2 { -1 } else { 1 };
-            self.verletzen_nach(schaden, weg);
+            self.verletzen_nach(p, schaden, weg);
         }
     }
 
     /// Ein Hieb nach vorn. Liefert, wie viele Gegner und Bloecke er traf.
-    pub fn angriff(&mut self, weite: i32, hoch: i32, n: i64) -> i64 {
-        let f = &self.f;
+    pub fn angriff(&mut self, p: usize, weite: i32, hoch: i32, n: i64) -> i64 {
+        let f = &self.f[p];
         if f.tot() { return 0; }
         let h = if hoch > 0 { hoch } else { f.h };
         let x = if f.blick > 0 { f.mitte() } else { f.mitte() - f.w / 2 - weite };
