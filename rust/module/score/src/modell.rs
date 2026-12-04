@@ -2894,7 +2894,7 @@ impl Stueck {
 
     /// Die Legatobögen einer Stimme (von, bis); einer, der noch offen ist,
     /// endet bei `usize::MAX`.
-    fn boegen(&self, v: usize) -> Vec<(usize, usize)> {
+    pub fn boegen(&self, v: usize) -> Vec<(usize, usize)> {
         let mut aus: Vec<(usize, usize)> = Vec::new();
         let mut offen: Vec<usize> = Vec::new();
         for (i, e) in self.stimmen[v].iter().enumerate() {
@@ -2910,14 +2910,23 @@ impl Stueck {
     pub fn umbauen(&mut self, v: usize, um: impl FnOnce(&mut Vec<Element>) -> Vec<Option<usize>>) {
         let boegen = self.boegen(v);
         let neu = um(&mut self.stimmen[v]);
-        let s = &mut self.stimmen[v];
-        for e in s.iter_mut() { e.legato_auf = 0; e.legato_zu = 0; }
-        let mut offen = 0;
+        let s = &self.stimmen[v];
+        let mut bleiben = Vec::new();
         for (a, b) in boegen {
             let a = neu[a..].iter().flatten().copied().find(|&i| !s[i].koepfe.is_empty());
             let b = if b == usize::MAX { Some(b) } else { neu[..=b].iter().rev().flatten().copied().find(|&i| !s[i].koepfe.is_empty()) };
             let (Some(a), Some(b)) = (a, b) else { continue };
-            if a >= b { continue; }
+            if a < b { bleiben.push((a, b)); }
+        }
+        self.boegen_setzen(v, &bleiben);
+    }
+
+    /// Die Legatobögen einer Stimme, statt derer, die sie hat.
+    pub fn boegen_setzen(&mut self, v: usize, boegen: &[(usize, usize)]) {
+        let s = &mut self.stimmen[v];
+        for e in s.iter_mut() { e.legato_auf = 0; e.legato_zu = 0; }
+        let mut offen = 0;
+        for &(a, b) in boegen {
             s[a].legato_auf += 1;
             if b < usize::MAX { s[b].legato_zu += 1; } else { offen += 1; }
         }

@@ -17,6 +17,7 @@
 
 mod abc;
 mod abc_schreiben;
+mod anbau;
 mod aus_midi;
 mod ausschnitt;
 mod ausgabe;
@@ -534,15 +535,71 @@ fn add_slur(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// Legatoboegen wegnehmen, die an einem Element beginnen oder enden.
+fn remove_slur(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    let gab = p.stueck.boegen_weg(v, k);
+    p.geaendert();
+    r.gib_bool(gab);
+    Ok(())
+}
+
+fn note_set_tie(r: &mut Ruf) -> Result<(), Fehler> {
+    let an = r.schalter(2)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    p.stueck.halten(v, k, an).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+fn note_get_tie(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    r.gib_bool(p.stueck.stimmen[v][k].koepfe.iter().any(|k| k.bogen));
+    Ok(())
+}
+
+fn note_respell(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    p.stueck.anders_schreiben(v, k);
+    p.geaendert();
+    Ok(())
+}
+
+/// Die Strophe (Argument `i`, sonst die erste), ab 0.
+fn strophe(r: &Ruf, i: usize) -> Result<u8, Fehler> {
+    let n = r.ganz_oder(i, 1)?;
+    if !(1..=modell::MAX_STROPHEN as i64).contains(&n) { return Err(r.fehler(&format!("verse {} -- erwartet 1 bis {}", n, modell::MAX_STROPHEN))); }
+    Ok((n - 1) as u8)
+}
+
+fn note_set_lyric(r: &mut Ruf) -> Result<(), Fehler> {
+    let (text, n) = (r.text(2)?.to_string(), strophe(r, 3)?);
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    p.stueck.silbe_setzen(v, k, n, &text).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+fn note_get_lyric(r: &mut Ruf) -> Result<(), Fehler> {
+    let n = strophe(r, 2)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    let t = p.stueck.stimmen[v][k].silbe(n).map(|s| modell::silben_text(std::slice::from_ref(s))).unwrap_or_default();
+    r.gib_text(&t);
+    Ok(())
+}
+
 /// Liedtext für die nächsten Noten der aktuellen Stimme.
 fn add_lyrics(r: &mut Ruf) -> Result<(), Fehler> {
     let text = r.text(1)?.to_string();
-    let n = r.ganz_oder(2, 1)?;
-    if !(1..=modell::MAX_STROPHEN as i64).contains(&n) {
-        return Err(r.fehler(&format!("verse {} -- erwartet 1 bis {}", n, modell::MAX_STROPHEN)));
-    }
+    let n = strophe(r, 2)?;
     let p: &mut Partitur = r.handle(0, SCORE)?;
-    p.stueck.lied_hinzu((n - 1) as u8, &text);
+    p.stueck.lied_hinzu(n, &text);
     Ok(())
 }
 
@@ -1055,6 +1112,12 @@ modul!("score",
         befehl!("SCORE_NOTE_SET_MARKS", "SCORE_NOTE_SET_MARKS(score: SCORE, idx: INTEGER, marks: STRING)", note_set_marks),
         befehl!("SCORE_NOTE_GET_MARKS$", "SCORE_NOTE_GET_MARKS$(score: SCORE, idx: INTEGER) AS STRING", note_get_marks),
         befehl!("SCORE_ADD_SLUR", "SCORE_ADD_SLUR(score: SCORE, from_idx: INTEGER, to_idx: INTEGER)", add_slur),
+        befehl!("SCORE_REMOVE_SLUR", "SCORE_REMOVE_SLUR(score: SCORE, idx: INTEGER) AS BOOLEAN", remove_slur),
+        befehl!("SCORE_NOTE_SET_TIE", "SCORE_NOTE_SET_TIE(score: SCORE, idx: INTEGER, tie: BOOLEAN)", note_set_tie),
+        befehl!("SCORE_NOTE_GET_TIE", "SCORE_NOTE_GET_TIE(score: SCORE, idx: INTEGER) AS BOOLEAN", note_get_tie),
+        befehl!("SCORE_NOTE_RESPELL", "SCORE_NOTE_RESPELL(score: SCORE, idx: INTEGER)", note_respell),
+        befehl!("SCORE_NOTE_SET_LYRIC", "SCORE_NOTE_SET_LYRIC(score: SCORE, idx: INTEGER, text: STRING, verse: INTEGER = 1)", note_set_lyric),
+        befehl!("SCORE_NOTE_GET_LYRIC$", "SCORE_NOTE_GET_LYRIC$(score: SCORE, idx: INTEGER, verse: INTEGER = 1) AS STRING", note_get_lyric),
         befehl!("SCORE_FREE", "SCORE_FREE(score: SCORE)", free),
     ],
     arten: [art!("SCORE", "SCORE_FREE", Partitur)],
@@ -1148,6 +1211,12 @@ doku!(
         ("SCORE_NOTE_SET_MARKS", "Artikulation und Fingersatz eines Elements wie im Notentext (\"-.\" \"-tr\" \"-1-3-5\", leer: keine)", "articulation and fingering of an element as in the note text (\"-.\" \"-tr\" \"-1-3-5\", empty: none)"),
         ("SCORE_NOTE_GET_MARKS$", "Artikulation und Fingersatz eines Elements, wie im Notentext", "articulation and fingering of an element, as in the note text"),
         ("SCORE_ADD_SLUR", "ein Legatobogen vom einen Element zum anderen (dieselbe Stimme)", "a slur from one element to the other (same voice)"),
+        ("SCORE_REMOVE_SLUR", "die Legatoboegen wegnehmen, die an einem Element beginnen oder enden; FALSE: es gab keinen", "take away the slurs that begin or end at an element; FALSE: there was none"),
+        ("SCORE_NOTE_SET_TIE", "ein Haltebogen zur naechsten Note (zu ihren gleichen Toenen), oder keiner", "a tie to the next note (to the same pitches in it), or none"),
+        ("SCORE_NOTE_GET_TIE", "ob ein Haltebogen von diesem Element weitergeht", "whether a tie goes on from this element"),
+        ("SCORE_NOTE_RESPELL", "dieselben Toene anders schreiben: fis als ges, e als fes", "spell the same pitches the other way: F sharp as G flat, E as F flat"),
+        ("SCORE_NOTE_SET_LYRIC", "die Silbe eines Elements, wie im Liedtext: \"Al-\" geht weiter, \"_\" haelt die davor, \"\" nimmt sie weg", "the syllable of an element as in lyrics: \"Al-\" goes on, \"_\" holds the one before, \"\" takes it away"),
+        ("SCORE_NOTE_GET_LYRIC$", "die Silbe eines Elements, leer: keine", "the syllable of an element, empty: none"),
         ("SCORE_FREE", "das Handle freigeben", "free the handle"),
     ],
     meldungen: [
@@ -1182,6 +1251,9 @@ doku!(
         ("staff={} im Notentext -- ab System {} gibt es hier nur {}", "staff={} in the note text -- from staff {} on there are only {} here"),
         ("Stimme {} -- erwartet 1 bis {}", "voice {} -- expected 1 to {}"),
         ("page_height {} -- erwartet 0 (keine Seiten) oder 10 bis 100000 Linienabstaende", "page_height {} -- expected 0 (no pages) or 10 to 100000 staff spaces"),
+        ("die naechste Note hat keinen gleichen Ton -- ein Haltebogen geht nur dorthin", "the next note has no such pitch -- a tie only goes there"),
+        ("'{}' -- erwartet eine Silbe, etwa \"Al-\" oder \"_\"", "'{}' -- expected one syllable, such as \"Al-\" or \"_\""),
+        ("an einer Pause steht kein Liedtext", "a rest has no lyrics"),
         ("verse {} -- erwartet 1 bis {}", "verse {} -- expected 1 to {}"),
         ("field '{}' -- erwartet title, subtitle, composer, lyricist, copyright oder text", "field '{}' -- expected title, subtitle, composer, lyricist, copyright or text"),
         ("ein Bogen bleibt in einer Stimme", "a slur stays in one voice"),
