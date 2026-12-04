@@ -1,11 +1,62 @@
-//! Einen Ausschnitt eines Systems als Notentext herausgeben und einen anderen
+//! Einen Ausschnitt eines oder mehrerer Systeme als Notentext herausgeben und einen anderen
 //! an seine Stelle setzen -- Kopieren und Einfügen für einen Editor.
 
 use crate::modell::{zahl, Anweisung, Element, Ergebnis, Gabel, Grenze, Stueck, MAX_STIMMEN, PPQ};
 use crate::takte::{innere_boegen, pausen};
 use crate::taktart::{Taktbild, FREI};
 
+/// Ein Notentext nach Systemen: die Nummer aus `staff=` (ab 0) und was dort
+/// steht. Was vor dem ersten `staff=` kommt, ist für das erste.
+fn nach_systemen(text: &str) -> Vec<(usize, String)> {
+    let mut aus: Vec<(usize, String)> = vec![(0, String::new())];
+    let (mut drin, mut vor) = (false, ' ');
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        if !drin && vor.is_whitespace() {
+            let wort = &rest[..rest.find(char::is_whitespace).unwrap_or(rest.len())];
+            if let Some(n) = wort.strip_prefix("staff=").and_then(|n| n.parse::<usize>().ok()).filter(|n| *n > 0) {
+                // ein System, das noch einmal kommt, geht dort in Stimme 1 weiter
+                match aus.iter().position(|a| a.0 == n - 1) {
+                    Some(i) => { let mut a = aus.remove(i); if !a.1.trim().is_empty() { a.1.push_str("\nvoice=1 "); } aus.push(a); }
+                    None => aus.push((n - 1, String::new())),
+                }
+                rest = &rest[wort.len()..];
+                continue;
+            }
+        }
+        if c == '"' && vor != '\\' { drin = !drin; }
+        aus.last_mut().unwrap().1.push(c);
+        vor = c;
+        rest = &rest[c.len_utf8()..];
+    }
+    aus.retain(|a| !a.1.trim().is_empty());
+    aus
+}
+
 impl Stueck {
+    /// Was in `n` Systemen ab `s` von `von` bis `bis` steht: hinter dem ersten
+    /// steht jedes mit `staff=`, gezählt ab dem ersten.
+    pub fn ausschnitte(&self, s: usize, n: usize, von: i64, bis: i64) -> Ergebnis<String> {
+        let mut aus = self.ausschnitt(s, von, bis)?;
+        for k in 1..n { aus.push_str(&format!("\nstaff={}\n{}", k + 1, self.ausschnitt(s + k, von, bis)?)); }
+        Ok(aus)
+    }
+
+    /// Notentext ab `pos` an die Stelle dessen setzen, was dort steht: das
+    /// erste System nach `s`, die nächsten (`staff=2`) darunter. Liefert, wie
+    /// lang er ist.
+    pub fn einsetzen(&mut self, s: usize, pos: i64, text: &str) -> Ergebnis<i64> {
+        let teile = nach_systemen(text);
+        if let Some(t) = teile.iter().find(|t| s + t.0 >= self.systeme()) {
+            return Err(format!("staff={} im Notentext -- ab System {} gibt es hier nur {}", t.0 + 1, s + 1, self.systeme() - s));
+        }
+        let mut st = self.clone();
+        let mut lang = 0;
+        for (k, t) in &teile { lang = lang.max(st.einsetzen_in(s + k, pos, t)?); }
+        *self = st;
+        Ok(lang)
+    }
+
     /// Ein leeres Stück in einem freien Takt, im Schlüssel dieser Stelle.
     fn zettel(&self, s: usize, pos: i64) -> Stueck {
         let mut st = Stueck::neu();
@@ -38,9 +89,15 @@ impl Stueck {
         let mut alt = self.clone();
         let mut neu = self.zettel(s, von);
         neu.gruppen = alt.gruppen;
-        for v in self.stimmen_von(s).filter(|&v| self.stimmen.get(v).is_some_and(|e| !e.is_empty())) {
-            alt.stimmen[v] = self.ausgeschrieben(v);
+        alt.stimmen.resize(alt.stimmen.len().max(s * MAX_STIMMEN + 1), Vec::new());
+        for v in (s * MAX_STIMMEN..(s + 1) * MAX_STIMMEN).filter(|&v| v % MAX_STIMMEN == 0 || self.stimmen.get(v).is_some_and(|e| !e.is_empty())) {
+            if v < self.stimmen.len() { alt.stimmen[v] = self.ausgeschrieben(v); }
             self.triolen_pruefen(v, [von, bis])?;
+            // ein System, das früher endet, schweigt bis zum Schluss
+            if v % MAX_STIMMEN == 0 {
+                let da = alt.laenge_von(v);
+                if da < bis.min(self.laenge()) { pausen(&mut alt.stimmen[v], da, bis.min(self.laenge()), &[], false); }
+            }
             for t in [von, bis] { alt.schneiden(v, t); }
             let mut p = 0;
             let mut e: Vec<Element> = alt.stimmen[v].iter().filter(|e| { p += e.dauer; p > von && p <= bis }).cloned().collect();
@@ -65,9 +122,8 @@ impl Stueck {
         Ok(zeilen.join("\n").trim().to_string())
     }
 
-    /// Notentext ab `pos` ins System `s` setzen, an die Stelle dessen, was dort
-    /// steht. Liefert, wie lang er ist.
-    pub fn einsetzen(&mut self, s: usize, pos: i64, text: &str) -> Ergebnis<i64> {
+    /// Dasselbe für ein System.
+    fn einsetzen_in(&mut self, s: usize, pos: i64, text: &str) -> Ergebnis<i64> {
         let mut zettel = self.zettel(s, pos);
         let kopf = |z: &Stueck| z.text().lines().next().map(str::to_string);
         let davor = kopf(&zettel);
@@ -185,6 +241,31 @@ mod tests {
     }
 
     #[test]
+    fn mehrere_systeme() {
+        let t = "key=G d5/4 e f# g | a/1 |\nstaff=2 clef=bass\nvoice=1\ng2/2 d3/2 |\nvoice=2\ns/2 b2/2 |\nstaff=3\nc4/1 | d |";
+        let s = stueck(t);
+        let a = s.ausschnitte(0, 2, 2 * PPQ, 4 * PPQ).unwrap();
+        assert_eq!(a, "f#5/4 g5/4\nstaff=2\nvoice=1\nd3/2\nvoice=2\nb2/2");
+        // an dieselbe Stelle: nichts ändert sich; einen Takt weiter in beide
+        let mut z = s.clone();
+        assert_eq!(z.einsetzen(0, 2 * PPQ, &a), Ok(2 * PPQ));
+        assert_eq!(z.text(), s.text());
+        z.einsetzen(0, 4 * PPQ, &a).unwrap();
+        assert_eq!(z.ausschnitte(0, 2, 4 * PPQ, 6 * PPQ).unwrap(), a);
+        assert_eq!(z.ausschnitt(2, 0, 8 * PPQ), s.ausschnitt(2, 0, 8 * PPQ));
+        // ein System tiefer, und was nicht mehr passt, ändert nichts
+        z.einsetzen(1, 0, &a).unwrap();
+        assert!(z.ausschnitt(1, 0, 2 * PPQ).unwrap().contains("f#5/4 g5/4"));
+        let vorher = z.text();
+        assert!(z.einsetzen(2, 0, &a).unwrap_err().contains("ab System 3 gibt es hier nur 1"));
+        assert!(z.einsetzen(0, 0, "c4/4 staff=2 xyz").is_err() && z.text() == vorher);
+        // ein System, das früher endet, kommt als Pause mit
+        assert_eq!(s.ausschnitt(1, 4 * PPQ, 8 * PPQ).unwrap(), "r/1");
+        // ein Text mit staff= darin ist keiner
+        assert_eq!(nach_systemen("\"a staff=2 b\"c4 staff=2 d staff=1 e"), [(1, " d ".to_string()), (0, "\"a staff=2 b\"c4 \nvoice=1  e".to_string())]);
+    }
+
+    #[test]
     fn hin_und_zurueck() {
         let t = "key=Eb !mf eb4/8-.( f g ab) {3 bb/4 c5 d } | eb5/2.-tr r/4 |\nvoice=2\nr/2 eb3/2 | bb3/1 |";
         let s = stueck(t);
@@ -193,7 +274,7 @@ mod tests {
             z.einsetzen(0, (von * PPQ as f64) as i64, &aus(&s, von, lang).unwrap()).unwrap();
             assert_eq!(z.text(), s.text(), "{} {}", von, lang);
         }
-        for (t, f) in [("c4/4 | key=G d", "keine Wiederholungen"), ("|: c4/4", "keine Wiederholungen"), ("tempo=90 c4", "Tempo"), ("c4/4 staff=2 d", "einem System"), ("xyz", "xyz")] {
+        for (t, f) in [("c4/4 | key=G d", "keine Wiederholungen"), ("|: c4/4", "keine Wiederholungen"), ("tempo=90 c4", "Tempo"), ("c4/4 staff=2 d", "staff=2 im Notentext -- ab System 1 gibt es hier nur 1"), ("xyz", "xyz")] {
             let mut z = s.clone();
             let e = z.einsetzen(0, 0, t).expect_err(t);
             assert!(e.contains(f), "{}: {}", t, e);

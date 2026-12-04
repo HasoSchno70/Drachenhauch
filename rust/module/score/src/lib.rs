@@ -684,7 +684,9 @@ fn copy(r: &mut Ruf) -> Result<(), Fehler> {
     let lang = Stueck::ticks(r.zahl(2)?).map_err(|e| r.fehler(&e))?;
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let (s, pos) = stelle(r, p, 3)?;
-    let t = p.stueck.ausschnitt(s, pos, pos + lang).map_err(|e| r.fehler(&e))?;
+    let (n, da) = (if r.anzahl() > 4 { r.ganz(4)? } else { 1 }, p.stueck.systeme() - s);
+    if n < 1 || n > da as i64 { return Err(r.fehler(&format!("staves {} -- erwartet 1 bis {}", n, da))); }
+    let t = p.stueck.ausschnitte(s, n as usize, pos, pos + lang).map_err(|e| r.fehler(&e))?;
     r.gib_text(&t);
     Ok(())
 }
@@ -766,14 +768,18 @@ fn clicks(r: &mut Ruf) -> Result<(), Fehler> {
 }
 
 /// Zu welcher Note jeder gespielte Ton gehoert.
-fn match_notes(r: &mut Ruf) -> Result<(), Fehler> {
+fn abgleich(r: &mut Ruf, versatz: bool) -> Result<(), Fehler> {
     let noten = noten_feld(r, 1)?;
     let spanne = if r.anzahl() > 2 { r.zahl(2)? } else { 0.25 };
     if !(0.0..=100.0).contains(&spanne) { return Err(r.fehler(&format!("tolerance {} -- erwartet 0 bis 100 Viertel", spanne))); }
     let p: &mut Partitur = r.handle(0, SCORE)?;
-    let w: Vec<Wert> = p.stueck.zuordnen(&noten, spanne).into_iter().map(Wert::Ganz).collect();
+    let z = p.stueck.zuordnen(&noten, spanne);
+    if versatz { return zahlen(r, &z.iter().map(|z| z.map_or([0.0; 2], |z| z.1)).collect::<Vec<_>>()); }
+    let w: Vec<Wert> = z.iter().map(|z| Wert::Ganz(z.map_or(-1, |z| z.0 as i64))).collect();
     r.gib_feld(typ::INTEGER, &w)
 }
+fn match_notes(r: &mut Ruf) -> Result<(), Fehler> { abgleich(r, false) }
+fn match_offsets(r: &mut Ruf) -> Result<(), Fehler> { abgleich(r, true) }
 
 fn takte_aendern(r: &mut Ruf, was: impl FnOnce(&mut Stueck) -> Result<(), String>) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
@@ -1020,7 +1026,7 @@ modul!("score",
         befehl!("SCORE_UNDO_PUSH", "SCORE_UNDO_PUSH(score: SCORE)", undo_push),
         befehl!("SCORE_UNDO", "SCORE_UNDO(score: SCORE) AS BOOLEAN", undo),
         befehl!("SCORE_REDO", "SCORE_REDO(score: SCORE) AS BOOLEAN", redo),
-        befehl!("SCORE_COPY$", "SCORE_COPY$(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1) AS STRING", copy),
+        befehl!("SCORE_COPY$", "SCORE_COPY$(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1, staves: INTEGER = 1) AS STRING", copy),
         befehl!("SCORE_PASTE", "SCORE_PASTE(score: SCORE, beat: FLOAT, text: STRING, staff: INTEGER = 1) AS FLOAT", paste),
         befehl!("SCORE_POINT", "SCORE_POINT(score: SCORE, x: FLOAT, y: FLOAT, grid: FLOAT = 1) AS ARRAY OF FLOAT", point),
         befehl!("SCORE_PITCH_NAME$", "SCORE_PITCH_NAME$(score: SCORE, pitch: INTEGER, beat: FLOAT = 0, staff: INTEGER = 1) AS STRING", pitch_name),
@@ -1030,6 +1036,7 @@ modul!("score",
         befehl!("SCORE_CHORD_EVENTS", "SCORE_CHORD_EVENTS(score: SCORE, style: STRING = \"hold\") AS ARRAY OF FLOAT", chord_events),
         befehl!("SCORE_CLICKS", "SCORE_CLICKS(score: SCORE) AS ARRAY OF FLOAT", clicks),
         befehl!("SCORE_MATCH", "SCORE_MATCH(score: SCORE, notes: ARRAY OF FLOAT, tolerance: FLOAT = 0.25) AS ARRAY OF INTEGER", match_notes),
+        befehl!("SCORE_MATCH_OFFSETS", "SCORE_MATCH_OFFSETS(score: SCORE, notes: ARRAY OF FLOAT, tolerance: FLOAT = 0.25) AS ARRAY OF FLOAT", match_offsets),
         befehl!("SCORE_GLYPH_NOTES", "SCORE_GLYPH_NOTES(score: SCORE) AS ARRAY OF INTEGER", glyph_notes),
         befehl!("SCORE_LINE_NOTES", "SCORE_LINE_NOTES(score: SCORE) AS ARRAY OF INTEGER", line_notes),
         befehl!("SCORE_SHAPE_NOTES", "SCORE_SHAPE_NOTES(score: SCORE) AS ARRAY OF INTEGER", shape_notes),
@@ -1112,7 +1119,7 @@ doku!(
         ("SCORE_UNDO_PUSH", "den Stand merken, zu dem SCORE_UNDO zurueckgeht -- vor jeder Aenderung des Nutzers", "remember the state that SCORE_UNDO returns to -- before each change of the user"),
         ("SCORE_UNDO", "zum letzten gemerkten Stand zurueck; FALSE, wenn es keinen gibt", "back to the last remembered state; FALSE if there is none"),
         ("SCORE_REDO", "ein SCORE_UNDO zuruecknehmen; FALSE, wenn es nichts gibt", "take back an SCORE_UNDO; FALSE if there is none"),
-        ("SCORE_COPY$", "was in einem System ab einem geschriebenen Schlag so viele Viertel lang steht, als Notentext fuer SCORE_PASTE", "what stands in a staff from a written beat on, so many quarter beats of it, as note text for SCORE_PASTE"),
+        ("SCORE_COPY$", "was in einem System (oder staves Systemen) ab einem geschriebenen Schlag so viele Viertel lang steht, als Notentext fuer SCORE_PASTE", "what stands in a staff (or staves staves) from a written beat on, so many quarter beats of it, as note text for SCORE_PASTE"),
         ("SCORE_PASTE", "Notentext ab einem geschriebenen Schlag an die Stelle dessen setzen, was dort steht; liefert, wie viele Viertel er dauert", "put note text at a written beat in place of what stands there; returns its length in quarter beats"),
         ("SCORE_POINT", "was an einem Punkt des Satzes liegt: geschriebener Schlag, System, MIDI-Ton, x und y fuer seinen Kopf; leer neben den Systemen. grid: auf so viele Viertel genau", "what lies at a point of the layout: written beat, staff, MIDI pitch, x and y for its head; empty beside the staves. grid: precise to so many quarter beats"),
         ("SCORE_PITCH_NAME$", "ein MIDI-Ton als Notentext (f#4), geschrieben nach der Tonart dort", "a MIDI pitch as note text (f#4), spelled after the key there"),
@@ -1122,6 +1129,7 @@ doku!(
         ("SCORE_CHORD_EVENTS", "wie die Akkordsymbole klingen, 5 Zahlen je Ton wie SCORE_EVENTS; style: hold, beat (Bass und Akkord im Wechsel) oder strum", "how the chord symbols sound, 5 numbers per note as in SCORE_EVENTS; style: hold, beat (bass and chord in turn) or strum"),
         ("SCORE_CLICKS", "die Schlaege des Metronoms ueber die gespielte Zeit, je zwei Zahlen: Schlag, 1 am Anfang eines Takts", "the clicks of a metronome as played, two numbers each: beat, 1 at the start of a measure"),
         ("SCORE_MATCH", "zu jedem gespielten Ton (5 Zahlen wie bei SCORE_FROM_NOTES) die Nummer der Note, die er trifft, -1: keine; tolerance in Vierteln", "for each played note (5 numbers as in SCORE_FROM_NOTES) the index of the note it hits, -1: none; tolerance in quarter beats"),
+        ("SCORE_MATCH_OFFSETS", "zu jedem gespielten Ton zwei Zahlen in Vierteln: wie viel spaeter er begann und wie viel laenger er klang als die Note, die er trifft (negativ: frueher, kuerzer); 0 und 0 ohne Note", "for each played note two numbers in quarter beats: how much later it began and how much longer it sounded than the note it hits (negative: earlier, shorter); 0 and 0 without a note"),
         ("SCORE_GLYPH_NOTES", "zu jedem Zeichen aus SCORE_GLYPHS die Nummer der Note, zu der es gehoert, -1: zu keiner -- um Noten einzufaerben", "for each glyph of SCORE_GLYPHS the index of the note it belongs to, -1: none -- to colour notes"),
         ("SCORE_LINE_NOTES", "dasselbe zu jeder Linie aus SCORE_LINES", "the same for each line of SCORE_LINES"),
         ("SCORE_SHAPE_NOTES", "dasselbe zu jedem Dreieck aus SCORE_SHAPES", "the same for each triangle of SCORE_SHAPES"),
@@ -1170,6 +1178,8 @@ doku!(
         ("{} Systeme -- das Modul kann hoechstens {}", "{} staves -- the module can do at most {}"),
         ("System {} -- erwartet 1 bis {}", "staff {} -- expected 1 to {}"),
         ("Ton {} -- erwartet MIDI 0 bis 127", "pitch {} -- expected MIDI 0 to 127"),
+        ("staves {} -- erwartet 1 bis {}", "staves {} -- expected 1 to {}"),
+        ("staff={} im Notentext -- ab System {} gibt es hier nur {}", "staff={} in the note text -- from staff {} on there are only {} here"),
         ("Stimme {} -- erwartet 1 bis {}", "voice {} -- expected 1 to {}"),
         ("page_height {} -- erwartet 0 (keine Seiten) oder 10 bis 100000 Linienabstaende", "page_height {} -- expected 0 (no pages) or 10 to 100000 staff spaces"),
         ("verse {} -- erwartet 1 bis {}", "verse {} -- expected 1 to {}"),
