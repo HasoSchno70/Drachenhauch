@@ -236,7 +236,7 @@ fn verbunde_lesen(w: &Knoten) -> Vec<std::ops::Range<usize>> {
 }
 
 /// Text für XML: `&`, `<`, `>` und `"` maskiert.
-fn xml_text(t: &str) -> String {
+pub fn xml_text(t: &str) -> String {
     t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 

@@ -17,6 +17,7 @@
 
 mod abc;
 mod aus_midi;
+mod ausgabe;
 mod generalbass;
 mod taktart;
 mod glyphen;
@@ -174,7 +175,11 @@ fn save(r: &mut Ruf) -> Result<(), Fehler> {
     let pfad = r.text(1)?;
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let klein = pfad.to_ascii_lowercase();
-    let bytes = if klein.ends_with(".mxl") {
+    let bytes = if klein.ends_with(".mid") || klein.ends_with(".midi") {
+        ausgabe::midi(&p.stueck)
+    } else if klein.ends_with(".svg") {
+        svg_von(r, p, None)?.into_bytes()
+    } else if klein.ends_with(".mxl") {
         musicxml::mxl_schreiben(&musicxml::schreiben(&p.stueck)).map_err(|e| r.fehler(&e))?
     } else if klein.ends_with(".musicxml") || klein.ends_with(".xml") {
         musicxml::schreiben(&p.stueck).into_bytes()
@@ -182,6 +187,24 @@ fn save(r: &mut Ruf) -> Result<(), Fehler> {
         p.stueck.text().into_bytes()
     };
     std::fs::write(pfad, bytes).map_err(|e| r.fehler(&format!("'{}' laesst sich nicht schreiben ({})", pfad, e)))?;
+    Ok(())
+}
+
+/// Das Bild des letzten Satzes.
+fn svg_von(r: &Ruf, p: &mut Partitur, nr: Option<usize>) -> Result<String, Fehler> {
+    gesetzt(r, p)?;
+    let (breite, seite) = (p.breite.unwrap_or(0.0), p.seite);
+    let s = gesetzt(r, p)?;
+    if let Some(n) = nr.filter(|n| *n >= s.seiten) { return Err(r.fehler(&format!("page {} -- erwartet 0 bis {} (-1: alle)", n, s.seiten - 1))); }
+    Ok(ausgabe::svg(s, breite, seite, nr))
+}
+
+fn svg_text(r: &mut Ruf) -> Result<(), Fehler> {
+    let nr = if r.anzahl() > 1 { r.ganz(1)? } else { -1 };
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    if nr < -1 { return Err(r.fehler(&format!("page {} -- erwartet 0 bis {} (-1: alle)", nr, gesetzt(r, p)?.seiten - 1))); }
+    let t = svg_von(r, p, usize::try_from(nr).ok())?;
+    r.gib_text(&t);
     Ok(())
 }
 
@@ -726,6 +749,7 @@ modul!("score",
         befehl!("SCORE_PART_STAFF", "SCORE_PART_STAFF(score: SCORE, part: INTEGER) AS INTEGER", part_staff),
         befehl!("SCORE_PART_EXTRACT", "SCORE_PART_EXTRACT(score: SCORE, part: INTEGER) AS SCORE", part_extract),
         befehl!("SCORE_SAVE", "SCORE_SAVE(score: SCORE, path: STRING)", save),
+        befehl!("SCORE_SVG$", "SCORE_SVG$(score: SCORE, page: INTEGER = -1) AS STRING", svg_text),
         befehl!("SCORE_MUSICXML$", "SCORE_MUSICXML$(score: SCORE) AS STRING", musicxml_text),
         befehl!("SCORE_ADD", "SCORE_ADD(score: SCORE, text: STRING)", add),
         befehl!("SCORE_ADD_NOTE", "SCORE_ADD_NOTE(score: SCORE, pitch: INTEGER, beats: FLOAT, tie: BOOLEAN = FALSE)", add_note),
@@ -796,7 +820,8 @@ doku!(
         ("SCORE_PART_EXTRACT", "ein Instrument als eigenes Stueck (Stimmauszug)", "one instrument as a piece of its own"),
         ("SCORE_FROM_NOTES", "ein Stueck aus gespielten Toenen (je Note Beginn, Dauer in Vierteln, Ton, Anschlag, Spur -- wie SCORE_EVENTS): quantisiert, Triolen, Systeme, Stimmen, Tonart und Schreibweise; options etwa \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\"", "a piece from played notes (per note start, duration in quarter beats, pitch, velocity, track -- like SCORE_EVENTS): quantized, triplets, staves, voices, key and spelling; options like \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\""),
         ("SCORE_PARTS", "die Namen der Teile (part) einer MusicXML-Datei", "the names of the parts of a MusicXML file"),
-        ("SCORE_SAVE", "speichern: .musicxml/.xml als MusicXML, .mxl gepackt, sonst Notentext", "save: .musicxml/.xml as MusicXML, .mxl packed, else note text"),
+        ("SCORE_SAVE", "speichern: .musicxml/.xml als MusicXML, .mxl gepackt, .mid zum Hoeren, .svg das Bild des letzten Satzes, sonst Notentext", "save: .musicxml/.xml as MusicXML, .mxl packed, .mid to listen to, .svg the picture of the last layout, else note text"),
+        ("SCORE_SVG$", "das Bild des letzten Satzes als SVG-Text: alles, oder eine Seite (ab 0)", "the picture of the last layout as SVG text: all of it, or one page (from 0)"),
         ("SCORE_MUSICXML$", "das Stueck als MusicXML-Text", "the piece as MusicXML text"),
         ("SCORE_ADD", "Notentext anhaengen", "append note text"),
         ("SCORE_ADD_NOTE", "einen MIDI-Ton anhaengen, Dauer in Vierteln; Schreibweise nach der Tonart", "append a MIDI pitch, duration in quarter beats; spelled after the key"),
@@ -859,6 +884,10 @@ doku!(
         ("'{}' laesst sich nicht schreiben ({})", "cannot write '{}' ({})"),
         ("'{}' ist kein MusicXML", "'{}' is not MusicXML"),
         ("index {} -- erwartet 0 bis {}", "index {} -- expected 0 to {}"),
+        ("page {} -- erwartet 0 bis {} (-1: alle)", "page {} -- expected 0 to {} (-1: all)"),
+        ("pages={} -- erwartet on oder off", "pages={} -- expected on or off"),
+        ("tempo={} -- vor dem = steht ein Notenwert: 1, 2, 4, 8 oder 16, auch mit Punkt (4.=60)", "tempo={} -- a note value stands before the =: 1, 2, 4, 8 or 16, also dotted (4.=60)"),
+        ("'{after': ein Nachschlag steht hinter einer Note", "'{after': an after-grace stands behind a note"),
         ("part {} -- erwartet 0 bis {}", "part {} -- expected 0 to {}"),
         ("part {} -- erwartet 0 oder mehr (-1: alle)", "part {} -- expected 0 or more (-1: all)"),
         ("{} Systeme -- das Modul kann hoechstens {}", "{} staves -- the module can do at most {}"),

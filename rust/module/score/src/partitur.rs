@@ -114,6 +114,12 @@ impl Stueck {
         t + crate::modell::quinten(t, self.versatz_in(0) - self.versatz_in(system))
     }
 
+    /// Die Tonart, in der das Stück an dieser Stelle klingt.
+    pub fn tonart_klingend(&self, pos: i64) -> i32 {
+        let t = self.tonart_an(pos);
+        if self.geschrieben { t + crate::modell::quinten(t, self.versatz_in(0)) } else { t }
+    }
+
     /// Um wie viele Halbtöne es anders klingt, als es hier steht: eine
     /// Partitur steht klingend, nur wer um Oktaven versetzt ist (Gitarre,
     /// Kontrabass), steht immer, wie er liest.
