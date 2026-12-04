@@ -22,7 +22,8 @@ installed.*
   (`<cue/>`) from MusicXML are now in the engraving, small and silent; until now
   they were skipped. Playing a MusicXML file now also follows repeats with a
   count and endings for several passes, and a rit. or accel. with a dashed line
-  changes the tempo. This holds only with the module from this release.
+  changes the tempo. If the tempo changes within a piece, the first one is now
+  shown in the engraving too. This holds only with the module from this release.
 
 ## New in this version
 
@@ -38,10 +39,12 @@ commands, example `examples/kramladen` (together with `story`).
 
 **Platform games: hop** ([manual](../en/modul-hop.md)) -- slopes, one-way
 floors, moving platforms, ladders, water and a hero with a forgiving jump; plus
-enemies, doors, switches, and the saved state as text. Levels come from a text
-file or from Tiled. 54 commands, example `examples/laternenwald`.
+enemies, doors, switches, and the saved state as text. A calm camera follows the
+hero, from room to room too, and the fastest run comes along as a ghost the next
+time. Levels come from a text file or from Tiled. 65 commands, example
+`examples/laternenwald`.
 
-**Music engraving: score, fourth to ninth stage**
+**Music engraving: score, fourth to tenth stage**
 ([manual](../en/eigene-module.md)) -- chord symbols, crescendo hairpins,
 fingering, trills, arpeggios, octave signs and pedal; pickup measures,
 tempo changes, rehearsal marks and measure numbers; `SCORE_TRANSPOSE`;
@@ -50,8 +53,8 @@ rests, ornaments and transposing instruments; tablature, chord diagrams and
 figured bass; time signatures, beams and stems set by hand; the outlines of the
 music glyphs for a PDF sheet. The module now also reads ABC, the notation of
 most folk tune collections, and inserts, deletes and copies whole measures
-(`SCORE_MEASURE_INSERT`, `_DELETE`, `_COPY`). It is saved as MusicXML, and what
-is written is what you hear.
+(`SCORE_MEASURE_INSERT`, `_DELETE`, `_COPY`). It is saved as MusicXML,
+MIDI or an SVG picture, and what is written is what you hear.
 
 **IDE: menu "Modules"** ([manual](../en/ide.md)) -- the modules `IMPORT`
 finds, with one sentence each. One click inserts the `IMPORT` line, opens
@@ -68,9 +71,9 @@ in the
 ## Under the hood
 
 **Numbers.** 2947 commands of the runtime (unchanged) in 57 modules,
-plus 13 modules of their own with 512 commands (ten with
-348); 241 examples at the top level of `examples/`, **6676 cases
-in 562 test collections** (6646 in 556) and 1187 Rust test
+plus 13 modules of their own with 526 commands (ten with
+348); 241 examples at the top level of `examples/`, **6678 cases
+in 562 test collections** (6646 in 556) and 1210 Rust test
 functions (1037).
 
 * A pull request that only changes packages, modules of their own or the

@@ -23,8 +23,9 @@ in die Notizen, nicht hierher.*
   Stichnoten (`<cue/>`) aus MusicXML stehen jetzt klein und stumm im Satz; bisher
   wurden sie übersprungen. Beim Abspielen einer MusicXML-Datei zählen jetzt auch
   Wiederholungen mit Anzahl und Klammern für mehrere Durchgänge, und ein rit.
-  oder accel. mit gestrichelter Linie ändert das Tempo. Das gilt erst mit dem
-  Modul aus diesem Release.
+  oder accel. mit gestrichelter Linie ändert das Tempo. Wechselt das Tempo im
+  Stück, steht jetzt auch das erste im Notenbild. Das gilt erst mit dem Modul aus
+  diesem Release.
 
 [Alle Notizen zu 2026.59](releases/release-2026.59.md)
 
