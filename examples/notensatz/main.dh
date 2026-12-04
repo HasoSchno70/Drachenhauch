@@ -243,12 +243,7 @@ WHILE NOT QUITREQUESTED()
         setzen()
     END IF
     DIM schlag AS FLOAT = 0
-    IF spielt THEN
-        DIM jetzt AS FLOAT = AUDIO_CLOCK_TICKS(uhr) / TICKS
-        planen(jetzt)
-        schlag = SCORE_BEAT_AT(stueck, jetzt)
-        IF schlag > ende + 1 THEN anhalten()
-    END IF
+    IF spielt THEN schlag = spielSchlag()
     IF spielt THEN klingt = SCORE_NOTES_PLAYING(stueck, schlag) ELSE klingt = []
     CLS(PAPIER)
     IF gewaehlt >= 0 THEN

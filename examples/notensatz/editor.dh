@@ -1,0 +1,1334 @@
+' ============================================================
+'  DRACHENHAUCH -- Noteneditor mit dem Modul score
+' ============================================================
+'  Schreibt, aendert, spielt und druckt ein Stueck. Das Modul `score` haelt
+'  das Stueck und rechnet den Satz; dieses Programm ist die Oberflaeche dazu:
+'  jeder Menuepunkt ist ein Befehl in `tun`, und jede Aenderung an den Noten
+'  ist ein SCORE_-Befehl. Zeichnen, Abspielen und PDF stehen in blatt.dh.
+'
+'  Das Modul holt `dhrt paket hole` (siehe main.dh).
+'
+'  Auswaehlen: Klick auf eine Note, Umschalt+Klick bis zu einer anderen, Klick
+'  daneben waehlt den Takt. Pfeile links/rechts gehen weiter, hoch/runter
+'  aendern den Ton (mit Strg um eine Oktave), Entf macht eine Pause daraus.
+'
+'  Schreiben (N schaltet um): ein Klick setzt eine Note, Umschalt+Klick einen
+'  weiteren Ton in den Akkord. Oder ueber die Tasten: C D E F G A H schreiben an
+'  der Marke (mit Umschalt: in den Akkord davor), P eine Pause, 1 2 4 8 6 3
+'  waehlen den Notenwert (Ganze bis Zweiunddreissigstel), der Punkt punktiert.
+'
+'  Aufruf:  dhrt run examples/notensatz/editor.dh [-- stueck.musicxml]
+' ============================================================
+IMPORT "gui"
+IMPORT "blatt.dh"
+
+CONST LEISTE = 38               ' Hoehe einer Werkzeugleiste
+CONST FUSS = 26                 ' Hoehe der Statuszeile
+CONST Q = CHR$(34)
+
+SCREEN(1280, 800, "Noteneditor", 1)
+WINDOW_RESIZABLE(TRUE)
+WINDOW_MIN_SIZE(800, 500)
+SETFPS(60)
+GUI_THEME_PRESET("modern_light")
+GUI_FONT(LOADFONT("sans", 32), 15)
+schriftenLaden()
+
+' ---- Zustand -------------------------------------------------------------
+
+DIM pfad AS STRING = ""
+DIM geaendert AS BOOLEAN = FALSE
+DIM fertig AS BOOLEAN = FALSE
+
+' Die Auswahl ist ein Bereich des Stuecks, keine Liste von Nummern: die
+' aendern sich mit jeder Note, die dazukommt. wStimme 0: alle Stimmen.
+DIM gewaehlt AS BOOLEAN = FALSE
+DIM wVon AS FLOAT
+DIM wBis AS FLOAT
+DIM wSys AS INTEGER = 1
+DIM wSys2 AS INTEGER = 1
+DIM wStimme AS INTEGER
+
+' Schreiben: an welcher Stelle, was fuer eine Note
+DIM schreibt AS BOOLEAN = FALSE
+DIM mBeat AS FLOAT = 0
+DIM mSys AS INTEGER = 1
+DIM stimme AS INTEGER = 1
+DIM wert AS INTEGER = 4         ' 1, 2, 4 ... 32
+DIM punkt AS BOOLEAN = FALSE
+DIM pause AS BOOLEAN = FALSE
+DIM vorz AS STRING = ""         ' "#", "b", "n" fuer die naechste Note
+DIM letzter AS INTEGER = -1     ' der zuletzt geschriebene Ton
+
+' Je Note des Stuecks: Beginn, Dauer, System, Stimme
+DIM nVon AS ARRAY OF FLOAT
+DIM nLang AS ARRAY OF FLOAT
+DIM nSys AS ARRAY OF INTEGER
+DIM nStimme AS ARRAY OF INTEGER
+
+DIM gerollt AS FLOAT = 0
+DIM luft AS FLOAT = 0           ' ueber dem Blatt, damit es beim Schreiben nicht huepft
+
+' ---- Sinnbilder fuer die Werkzeugleiste: Noten, wie das Modul sie setzt ----
+
+FUNCTION notenBild(text AS STRING) AS INTEGER
+    stueck = SCORE_NEW(text)
+    sp = 14
+    setzen()
+    ' nur die Note selbst, ohne Linien, Schluessel und Taktart
+    DIM k AS INTEGER
+    DIM hals AS FLOAT = 0           ' mit Hals liegt die Mitte ueber dem Kopf
+    FOR k = 0 TO LEN(linienNote) - 1
+        ' (weit weg, wo das Bild nicht mehr hinreicht)
+        IF linienNote[k] = 0 THEN
+            hals = 1.5
+        ELSE
+            linien[5 * k + 1] = -999.0
+            linien[5 * k + 3] = -999.0
+        END IF
+    NEXT
+    FOR k = 0 TO LEN(zeichenNote) - 1
+        IF zeichenNote[k] <> 0 THEN glyphen[5 * k + 2] = -999.0
+    NEXT
+    DIM r AS ARRAY OF FLOAT = SCORE_NOTE_RECT(stueck, 0)
+    DIM ziel AS INTEGER = RENDERTARGET_NEW(56, 56)
+    RENDERTARGET_BEGIN(ziel)
+    blattZeichnen(28 - (r[0] + r[2] / 2) * sp, 28 - (r[1] + r[3] / 2 - hals) * sp)
+    RENDERTARGET_END()
+    SCORE_FREE(stueck)
+    RETURN RENDERTARGET_IMAGE(ziel)
+END FUNCTION
+
+' Ein Zeichen der Notenschrift, hoch `h` Pixel.
+FUNCTION zeichenBild(code AS INTEGER, h AS FLOAT) AS INTEGER
+    DIM f AS INTEGER = LOADFONT("noten", 160, CHR$(code))
+    DIM b AS TUPLE = FONT_GLYPH_BOX(f, CHR$(code), 100)
+    DIM m AS FLOAT = MIN(h / b[3], 44.0 / b[2])
+    DIM ziel AS INTEGER = RENDERTARGET_NEW(56, 56)
+    RENDERTARGET_BEGIN(ziel)
+    SETFONT(f, INT(100 * m))
+    TEXT(INT(28 - (b[0] + b[2] / 2) * m), INT(28 - (b[1] + b[3] / 2) * m), CHR$(code), TINTE)
+    RENDERTARGET_END()
+    RETURN RENDERTARGET_IMAGE(ziel)
+END FUNCTION
+
+' Ein Bogen: oben der Legatobogen, flacher und unten der Haltebogen.
+FUNCTION bogenBild(hoch AS FLOAT, mitte AS FLOAT) AS INTEGER
+    DIM ziel AS INTEGER = RENDERTARGET_NEW(56, 56)
+    DIM k AS INTEGER
+    RENDERTARGET_BEGIN(ziel)
+    FOR k = 0 TO 15
+        DIM a AS FLOAT = k / 8.0 - 1
+        DIM b AS FLOAT = (k + 1) / 8.0 - 1
+        LINEW(28 + a * 22, mitte + a * a * hoch, 28 + b * 22, mitte + b * b * hoch, 4 - ABS(a) * 2, TINTE)
+    NEXT
+    ELLIPSE(3, INT(mitte + hoch + SGN(hoch) * 9) - 4, 13, INT(mitte + hoch + SGN(hoch) * 9) + 4, TINTE)
+    ELLIPSE(43, INT(mitte + hoch + SGN(hoch) * 9) - 4, 53, INT(mitte + hoch + SGN(hoch) * 9) + 4, TINTE)
+    RENDERTARGET_END()
+    RETURN RENDERTARGET_IMAGE(ziel)
+END FUNCTION
+
+' ---- Fenster, Menue und Leisten: jeder Eintrag traegt einen Befehl ---------
+
+DIM oben AS GUI_WINDOW = GUI_WINDOW("Werkzeuge", 0, 0, SCREENWIDTH(), 2 * LEISTE + 30)
+GUI_WINDOW_CHROME(oben, FALSE)
+GUI_WINDOW_SET_MOVABLE(oben, FALSE)
+
+DIM punkte AS ARRAY OF INTEGER          ' Menuepunkte ...
+DIM punktTut AS ARRAY OF STRING         ' ... und was sie tun
+
+SUB eintrag(menu AS INTEGER, text AS STRING, befehl AS STRING, kuerzel AS STRING = "")
+    ARRAY_PUSH(punkte, GUI_MENU_ITEM(menu, text, kuerzel))
+    ARRAY_PUSH(punktTut, befehl)
+END SUB
+
+' Ein Untermenue aus `Text=Befehl`-Paaren.
+SUB auswahlMenu(menu AS INTEGER, text AS STRING, paare AS ARRAY OF STRING)
+    DIM u AS INTEGER = GUI_SUBMENU(menu, text)
+    DIM p AS STRING
+    FOR EACH p IN paare
+        DIM i AS INTEGER = INSTR(p, "=")
+        eintrag(u, LEFT$(p, i), MID$(p, i + 1))
+    NEXT
+END SUB
+
+DIM m AS INTEGER = GUI_MENU(oben, "Datei")
+eintrag(m, "Neu ...", "neu", "Strg+N")
+eintrag(m, "Öffnen ...", "oeffnen", "Strg+O")
+eintrag(m, "Sichern", "sichern", "Strg+S")
+eintrag(m, "Sichern unter ...", "sichernunter", "Strg+Umschalt+S")
+GUI_MENU_SEPARATOR(m)
+eintrag(m, "Als PDF ...", "pdf", "Strg+P")
+GUI_MENU_SEPARATOR(m)
+eintrag(m, "Beenden", "ende")
+m = GUI_MENU(oben, "Bearbeiten")
+eintrag(m, "Rückgängig", "zurueck", "Strg+Z")
+eintrag(m, "Wiederholen", "vor", "Strg+Y")
+GUI_MENU_SEPARATOR(m)
+eintrag(m, "Ausschneiden", "ausschneiden", "Strg+X")
+eintrag(m, "Kopieren", "kopieren", "Strg+C")
+eintrag(m, "Einfügen", "einfuegen", "Strg+V")
+eintrag(m, "Alles auswählen", "alles", "Strg+A")
+m = GUI_MENU(oben, "Noten")
+eintrag(m, "Noten schreiben (N)", "schreiben")
+auswahlMenu(m, "Stimme", ["1=stimme 1", "2=stimme 2", "3=stimme 3", "4=stimme 4"])
+eintrag(m, "Triole an der Marke", "triole", "Strg+3")
+GUI_MENU_SEPARATOR(m)
+eintrag(m, "Haltebogen (T)", "halten")
+eintrag(m, "Legatobogen (S)", "bogen")
+eintrag(m, "Anders schreiben, fis/ges (J)", "anders")
+auswahlMenu(m, "Zeichen", ["Staccato=zeichen -.", "Tenuto=zeichen --", "Akzent=zeichen ->", "Marcato=zeichen -^", "Fermate=zeichen -fermata", "Triller=zeichen -tr", "Pralltriller=zeichen -prall", "Mordent=zeichen -mordent", "Doppelschlag=zeichen -turn", "Arpeggio=zeichen -arp", "Glissando=zeichen -gliss", "Atemzeichen=zeichen -breath"])
+auswahlMenu(m, "Stärke", ["ppp=staerke !ppp", "pp=staerke !pp", "p=staerke !p", "mp=staerke !mp", "mf=staerke !mf", "f=staerke !f", "ff=staerke !ff", "fff=staerke !fff", "sfz=staerke !sfz", "Crescendo=gabel !cresc", "Diminuendo=gabel !dim", "keine=staerke "])
+GUI_MENU_SEPARATOR(m)
+eintrag(m, "Alles höher", "transponieren 1", "Strg+Umschalt+Hoch")
+eintrag(m, "Alles tiefer", "transponieren -1", "Strg+Umschalt+Runter")
+m = GUI_MENU(oben, "Takt")
+eintrag(m, "Leeren Takt einfügen", "taktneu", "Strg+I")
+eintrag(m, "Takte anhängen", "taktende", "Strg+Umschalt+I")
+eintrag(m, "Takte verdoppeln", "taktdoppelt", "Strg+D")
+eintrag(m, "Takte löschen", "taktweg", "Strg+Entf")
+GUI_MENU_SEPARATOR(m)
+auswahlMenu(m, "Taktart", ["4/4=takt 4/4", "3/4=takt 3/4", "2/4=takt 2/4", "6/8=takt 6/8", "3/8=takt 3/8", "9/8=takt 9/8", "12/8=takt 12/8", "5/4=takt 5/4", "alla breve=takt cut"])
+DIM tonarten AS ARRAY OF STRING = ["C-Dur / a-Moll=tonart C", "G-Dur / e-Moll=tonart G", "D-Dur / h-Moll=tonart D", "A-Dur / fis-Moll=tonart A", "E-Dur / cis-Moll=tonart E", "H-Dur / gis-Moll=tonart B", "F-Dur / d-Moll=tonart F", "B-Dur / g-Moll=tonart Bb", "Es-Dur / c-Moll=tonart Eb", "As-Dur / f-Moll=tonart Ab", "Des-Dur / b-Moll=tonart Db", "Ges-Dur / es-Moll=tonart Gb"]
+auswahlMenu(m, "Tonart", tonarten)
+auswahlMenu(m, "Schlüssel", ["Violine=schluessel treble", "Bass=schluessel bass", "Alt=schluessel alto", "Tenor=schluessel tenor", "Violine, Oktave tiefer=schluessel treble8vb"])
+GUI_MENU_SEPARATOR(m)
+auswahlMenu(m, "Wiederholung", ["Anfang=strich |:", "Ende=strich :|", "1. Klammer=klammer [1", "2. Klammer=klammer [2", "Doppelstrich=strich ||", "nichts davon=strichweg"])
+auswahlMenu(m, "Sprung", ["Segno=sprung segno", "Coda=sprung coda", "Zur Coda=sprungnach tocoda", "Fine=sprungnach fine", "D.C.=sprungnach dc", "D.S.=sprungnach ds"])
+eintrag(m, "Neue Zeile ab hier", "umbruch")
+m = GUI_MENU(oben, "Text")
+eintrag(m, "Titel ...", "info title")
+eintrag(m, "Untertitel ...", "info subtitle")
+eintrag(m, "Komponist ...", "info composer")
+GUI_MENU_SEPARATOR(m)
+eintrag(m, "Liedtext ab hier ...", "lied", "Strg+L")
+eintrag(m, "Akkordsymbol ...", "akkord", "Strg+K")
+eintrag(m, "Akkorde zu den Noten suchen", "akkorde")
+eintrag(m, "Text darüber ...", "text above")
+eintrag(m, "Text darunter ...", "text below")
+eintrag(m, "Tempo ...", "tempo", "Strg+T")
+eintrag(m, "Übungszeichen ...", "text mark")
+m = GUI_MENU(oben, "Wiedergabe")
+eintrag(m, "Spielen / Anhalten", "spielen", "F5")
+eintrag(m, "Ab der Auswahl spielen", "spielenab", "Umschalt+F5")
+eintrag(m, "Akkordsymbole mitspielen", "begleitung")
+DIM miBegleitung AS INTEGER = punkte[LEN(punkte) - 1]
+GUI_MENU_SET_CHECKED(miBegleitung, FALSE)
+m = GUI_MENU(oben, "Ansicht")
+eintrag(m, "Größer", "zoom 1", "Strg++")
+eintrag(m, "Kleiner", "zoom -1", "Strg+-")
+eintrag(m, "Normale Größe", "zoom 0", "Strg+0")
+
+' Eine Werkzeugleiste und was ihre Knoepfe tun (Trenner: "").
+DIM leiste1 AS GUI_WIDGET = GUI_TOOLBAR(oben, 0, 0, SCREENWIDTH(), LEISTE)
+DIM leiste2 AS GUI_WIDGET = GUI_TOOLBAR(oben, 0, LEISTE, SCREENWIDTH(), LEISTE)
+DIM tut1 AS ARRAY OF STRING
+DIM tut2 AS ARRAY OF STRING
+GUI_TOOLBAR_SET(leiste2, "symbolgroesse", 28)
+
+SUB knopf(sinnbild AS STRING, befehl AS STRING, tip AS STRING = "")
+    IF sinnbild = "" THEN GUI_TOOLBAR_SEPARATOR(leiste1) ELSE GUI_TOOLBAR_ADD(leiste1, sinnbild, tip)
+    ARRAY_PUSH(tut1, befehl)
+END SUB
+
+SUB notenKnopf(bild AS INTEGER, befehl AS STRING, tip AS STRING)
+    GUI_TOOLBAR_CHECKABLE(leiste2, GUI_TOOLBAR_ADD(leiste2, bild, tip), TRUE)
+    ARRAY_PUSH(tut2, befehl)
+END SUB
+
+SUB trenner()
+    GUI_TOOLBAR_SEPARATOR(leiste2)
+    ARRAY_PUSH(tut2, "")
+END SUB
+
+knopf("neu", "neu", "Neues Stück (Strg+N)")
+knopf("oeffnen", "oeffnen", "Öffnen (Strg+O)")
+knopf("sichern", "sichern", "Sichern (Strg+S)")
+knopf("drucken", "pdf", "Als PDF (Strg+P)")
+knopf("", "")
+knopf("rueckgaengig", "zurueck", "Rückgängig (Strg+Z)")
+knopf("wiederholen", "vor", "Wiederholen (Strg+Y)")
+knopf("", "")
+knopf("ausschneiden", "ausschneiden", "Ausschneiden (Strg+X)")
+knopf("kopieren", "kopieren", "Kopieren (Strg+C)")
+knopf("einfuegen", "einfuegen", "Einfügen (Strg+V)")
+knopf("", "")
+knopf("start", "spielen", "Spielen / Anhalten (F5)")
+knopf("", "")
+knopf("minus", "zoom -1", "Kleiner (Strg+-)")
+knopf("plus", "zoom 1", "Größer (Strg++)")
+
+GUI_TOOLBAR_CHECKABLE(leiste2, GUI_TOOLBAR_ADD(leiste2, "stift", "Noten schreiben (N)"), TRUE)
+ARRAY_PUSH(tut2, "schreiben")
+trenner()
+DIM werte AS ARRAY OF INTEGER = [1, 2, 4, 8, 16, 32]
+DIM w AS INTEGER
+FOR EACH w IN werte
+    notenKnopf(notenBild("a4/" + STR$(w)), "wert " + STR$(w), ["Ganze (1)", "Halbe (2)", "Viertel (4)", "Achtel (8)", "Sechzehntel (6)", "Zweiunddreißigstel (3)"][ARRAY_INDEXOF(werte, w)])
+NEXT
+notenKnopf(notenBild("a4/4."), "punkt", "Punktiert (.)")
+notenKnopf(notenBild("r/4"), "pause", "Pause (P)")
+trenner()
+notenKnopf(zeichenBild(&H266F, 40), "vorz #", "Kreuz")
+notenKnopf(zeichenBild(&H266D, 40), "vorz b", "B")
+notenKnopf(zeichenBild(&H266E, 40), "vorz n", "Auflösung")
+trenner()
+notenKnopf(bogenBild(12, 12), "halten", "Haltebogen (T)")
+notenKnopf(bogenBild(20, 8), "bogen", "Legatobogen (S)")
+trenner()
+notenKnopf(zeichenBild(&H1D17C, 8), "zeichen -.", "Staccato")
+notenKnopf(zeichenBild(&H1D17D, 6), "zeichen --", "Tenuto")
+notenKnopf(zeichenBild(&H1D17B, 20), "zeichen ->", "Akzent")
+notenKnopf(zeichenBild(&H1D110, 26), "zeichen -fermata", "Fermate")
+
+' Das Blatt ist eine Zeichenflaeche der gui: so weiss sie, ob ein Menue oder
+' ein Dialog darueber liegt, und der Klick gilt dann dem.
+DIM mitte AS GUI_WINDOW = GUI_WINDOW("Blatt", 0, 100, SCREENWIDTH(), 600)
+GUI_WINDOW_CHROME(mitte, FALSE)
+GUI_WINDOW_SET_MOVABLE(mitte, FALSE)
+GUI_WINDOW_BACKGROUND(mitte, TRUE)
+DIM flaeche AS GUI_WIDGET = GUI_CANVAS(mitte, 0, 0, SCREENWIDTH(), 600)
+DIM unten AS GUI_WINDOW = GUI_WINDOW("Status", 0, 700, SCREENWIDTH(), FUSS)
+GUI_WINDOW_CHROME(unten, FALSE)
+GUI_WINDOW_SET_MOVABLE(unten, FALSE)
+DIM status AS GUI_WIDGET = GUI_STATUSBAR(unten, 0, 0, SCREENWIDTH(), FUSS, "")
+GUI_STATUSBAR_ADD(status, "", 320)
+GUI_STATUSBAR_ADD(status, "", 130)
+
+DIM blattOben AS INTEGER
+DIM blattHoch AS INTEGER
+
+SUB anordnen()
+    DIM b AS INTEGER = SCREENWIDTH()
+    DIM kopfHoch AS INTEGER = GUI_WINDOW_GET_H(oben) - GUI_WINDOW_CONTENT_H(oben)
+    blattOben = kopfHoch + 2 * LEISTE
+    blattHoch = SCREENHEIGHT() - blattOben - FUSS
+    GUI_WINDOW_SET_BOUNDS(oben, 0, 0, b, blattOben)
+    GUI_SET_BOUNDS(leiste1, 0, 0, b, LEISTE)
+    GUI_SET_BOUNDS(leiste2, 0, LEISTE, b, LEISTE)
+    GUI_WINDOW_SET_BOUNDS(mitte, 0, blattOben, b, blattHoch)
+    GUI_SET_BOUNDS(flaeche, 0, 0, b, blattHoch)
+    GUI_WINDOW_SET_BOUNDS(unten, 0, SCREENHEIGHT() - FUSS, b, FUSS)
+    GUI_SET_BOUNDS(status, 0, 0, b, FUSS)
+END SUB
+
+SUB melden(t AS STRING)
+    GUI_STATUSBAR_SET_TEXT(status, 0, t)
+END SUB
+
+' ---- Auswahl --------------------------------------------------------------
+
+SUB markieren()
+    markiert = []
+    IF NOT gewaehlt THEN RETURN
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(nVon) - 1
+        IF nVon[i] > wVon - 0.001 AND nVon[i] < wBis - 0.001 AND nSys[i] >= wSys AND nSys[i] <= wSys2 AND (wStimme = 0 OR wStimme = nStimme[i]) THEN ARRAY_PUSH(markiert, i)
+    NEXT
+END SUB
+
+SUB waehlen(von AS FLOAT, bis AS FLOAT, sys AS INTEGER, sys2 AS INTEGER, st AS INTEGER)
+    gewaehlt = TRUE
+    wVon = von
+    wBis = bis
+    wSys = sys
+    wSys2 = sys2
+    wStimme = st
+    mBeat = von
+    mSys = sys
+    markieren()
+END SUB
+
+SUB noteWaehlen(i AS INTEGER)
+    waehlen(nVon[i], nVon[i] + nLang[i], nSys[i], nSys[i], nStimme[i])
+    stimme = nStimme[i]
+END SUB
+
+' Bis zu dieser Note: alles dazwischen, in allen Systemen dazwischen.
+SUB waehlenBis(i AS INTEGER)
+    DIM st AS INTEGER = IIF(nSys[i] = wSys AND wSys = wSys2 AND nStimme[i] = wStimme, wStimme, 0)
+    waehlen(MIN(wVon, nVon[i]), MAX(wBis, nVon[i] + nLang[i]), MIN(wSys, nSys[i]), MAX(wSys2, nSys[i]), st)
+END SUB
+
+' Das Element einer Stimme, das an diesem Schlag steht; -1: keins.
+FUNCTION elementAn(beat AS FLOAT, sys AS INTEGER, st AS INTEGER) AS INTEGER
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(nVon) - 1
+        IF nSys[i] = sys AND nStimme[i] = st AND beat > nVon[i] - 0.001 AND beat < nVon[i] + nLang[i] - 0.001 THEN RETURN i
+    NEXT
+    RETURN -1
+END FUNCTION
+
+' Wo das letzte Element endet, und wo der letzte Takt.
+FUNCTION stueckEnde() AS FLOAT
+    RETURN SCORE_MEASURE_START(stueck, SCORE_MEASURES(stueck))
+END FUNCTION
+
+' Neu setzen nach einer Aenderung.
+SUB satz()
+    setzen()
+    ' Der Satz beginnt an seinem hoechsten Zeichen: so bleibt die erste
+    ' Notenlinie, wo sie ist, auch wenn eine hohe Note dazukommt.
+    DIM r AS ARRAY OF FLOAT = SCORE_BEAT_RECT(stueck, 0, 1)
+    luft = IIF(LEN(r) = 4, MAX(0.0, 8 - r[1]), 0.0) * sp
+    nVon = []
+    nLang = []
+    nSys = []
+    nStimme = []
+    DIM i AS INTEGER
+    FOR i = 0 TO SCORE_COUNT(stueck) - 1
+        ARRAY_PUSH(nVon, SCORE_NOTE_START(stueck, i))
+        ARRAY_PUSH(nLang, SCORE_NOTE_BEATS(stueck, i))
+        ARRAY_PUSH(nSys, SCORE_NOTE_STAFF(stueck, i))
+        ARRAY_PUSH(nStimme, SCORE_NOTE_VOICE(stueck, i))
+    NEXT
+    markieren()
+END SUB
+
+' Rollen, bis diese Stelle im Bild ist.
+SUB zeigen(beat AS FLOAT, sys AS INTEGER)
+    DIM r AS ARRAY OF FLOAT = SCORE_BEAT_RECT(stueck, MIN(beat, stueckEnde()), sys)
+    IF LEN(r) = 0 THEN RETURN
+    DIM y AS FLOAT = r[1] * sp + luft + 16
+    IF y - 60 < gerollt THEN gerollt = MAX(0, y - 80)
+    IF y + 100 > gerollt + blattHoch THEN gerollt = y + 120 - blattHoch
+END SUB
+
+' ---- Aendern ----------------------------------------------------------------
+
+' Vor jeder Aenderung; danach satz().
+SUB vorher()
+    IF spielt THEN anhalten()
+    SCORE_UNDO_PUSH(stueck)
+    geaendert = TRUE
+    melden("")
+END SUB
+
+' Ging es schief, sagt die Statuszeile warum (ohne den Namen des Befehls). Das
+' Stueck ist dann, wie es war: ein SCORE_-Befehl gelingt ganz oder gar nicht.
+SUB misslungen(grund AS STRING)
+    IF LEFT$(grund, 6) = "SCORE_" THEN grund = MID$(grund, INSTR(grund, ": ") + 2)
+    melden(grund)
+END SUB
+
+FUNCTION dauerBeats() AS FLOAT
+    RETURN 4.0 / wert * IIF(punkt, 1.5, 1.0)
+END FUNCTION
+
+' Einen Ton hoeren, wie ihn sein Instrument spielt.
+DIM proben AS ARRAY OF INTEGER
+SUB hoeren(midi AS INTEGER, sys AS INTEGER)
+    IF spielt OR midi < 0 THEN RETURN
+    WHILE LEN(proben) > 3
+        SOUND_FREE(proben[0])
+        ARRAY_REMOVE_AT(proben, 0)
+    WEND
+    DIM st AS FLOAT = (sys - 1) * 4
+    IF schlagzeug(st) THEN ARRAY_PUSH(proben, trommel(midi)) ELSE ARRAY_PUSH(proben, ton(SCORE_PART_PROGRAM(stueck, instrument(st)), 440.0 * POW(2.0, (midi - 69) / 12.0), 300))
+    SOUND_PLAY(proben[LEN(proben) - 1])
+END SUB
+
+' Einen Ton (Notentext ohne Dauer, "r": Pause) in die aktuelle Stimme
+' schreiben; die Marke geht weiter. Reicht das Stueck nicht, waechst es.
+SUB schreibenAn(beat AS FLOAT, sys AS INTEGER, toene AS STRING, midi AS INTEGER)
+    DIM da AS INTEGER = elementAn(beat, sys, stimme)
+    vorher()
+    TRY
+        WHILE beat + dauerBeats() > stueckEnde() + 0.001
+            SCORE_MEASURE_INSERT(stueck, SCORE_MEASURES(stueck))
+        WEND
+        mBeat = beat + SCORE_PASTE(stueck, beat, "voice=" + STR$(stimme) + " " + toene + "/" + STR$(wert) + IIF(punkt, ".", ""), sys)
+    CATCH e
+        ' mitten in einer Triole behaelt die Note ihre Dauer
+        IF da >= 0 AND midi >= 0 THEN
+            SCORE_NOTE_SET_PITCHES(stueck, da, [midi])
+            mBeat = nVon[da] + nLang[da]
+        ELSE
+            misslungen(e)
+            RETURN
+        END IF
+    END TRY
+    mSys = sys
+    letzter = midi
+    vorz = ""
+    satz()
+    zeigen(mBeat, sys)
+    hoeren(midi, sys)
+END SUB
+
+' Einen weiteren Ton in einen Akkord.
+SUB dazu(i AS INTEGER, midi AS INTEGER)
+    IF i < 0 THEN RETURN
+    DIM toene AS ARRAY OF INTEGER = SCORE_NOTE_PITCHES(stueck, i)
+    IF LEN(toene) = 0 OR ARRAY_INDEXOF(toene, midi) >= 0 THEN RETURN
+    ARRAY_PUSH(toene, midi)
+    vorher()
+    SCORE_NOTE_SET_PITCHES(stueck, i, toene)
+    letzter = midi
+    satz()
+    hoeren(midi, nSys[i])
+END SUB
+
+' Der Ton zu einem Buchstaben: mit dem Vorzeichen der Tonart (oder dem
+' gewaehlten) und in der Oktave, die dem letzten Ton am naechsten liegt.
+SUB buchstabe(stufe AS INTEGER, akkord AS BOOLEAN)
+    IF SCORE_STAFF_CLEF$(stueck, mSys) = "percussion" THEN
+        melden("Schlagzeug schreibt man mit der Maus: die Höhe sagt, welches Instrument.")
+        RETURN
+    END IF
+    DIM alter AS INTEGER = 0
+    DIM quinten AS INTEGER = SCORE_BEAT_KEY(stueck, MIN(mBeat, stueckEnde()), mSys)
+    ' die wievielte Stufe traegt ein Kreuz (f c g d a e h) oder ein b (h e a d g c f)
+    DIM kreuz AS INTEGER = ARRAY_INDEXOF([3, 0, 4, 1, 5, 2, 6], stufe)
+    IF quinten > kreuz THEN alter = 1
+    IF -quinten > 6 - kreuz THEN alter = -1
+    IF vorz <> "" THEN alter = IIF(vorz = "#", 1, IIF(vorz = "b", -1, 0))
+    DIM nah AS INTEGER = letzter
+    IF nah < 0 THEN nah = IIF(SCORE_STAFF_CLEF$(stueck, mSys) = "bass", 50, 71)
+    DIM klasse AS INTEGER = [0, 2, 4, 5, 7, 9, 11][stufe]
+    DIM oktave AS INTEGER = INT(ROUND((nah - klasse) / 12.0)) - 1
+    oktave = MAX(0, MIN(8, oktave))
+    DIM midi AS INTEGER = (oktave + 1) * 12 + klasse + alter
+    IF akkord THEN
+        dazu(elementAn(mBeat - 0.01, mSys, stimme), midi)
+    ELSE
+        schreibenAn(mBeat, mSys, MID$("cdefgab", stufe, 1) + IIF(alter = 1, "#", IIF(alter = -1, "b", "")) + STR$(oktave), midi)
+    END IF
+END SUB
+
+' Die Toene der Auswahl um Halbtoene aendern.
+SUB umstimmen(schritt AS INTEGER)
+    IF LEN(markiert) = 0 THEN RETURN
+    DIM i AS INTEGER
+    DIM erster AS INTEGER = -1
+    vorher()
+    FOR EACH i IN markiert
+        DIM toene AS ARRAY OF INTEGER = SCORE_NOTE_PITCHES(stueck, i)
+        IF LEN(toene) > 0 THEN
+            DIM k AS INTEGER
+            FOR k = 0 TO LEN(toene) - 1
+                toene[k] = MAX(0, MIN(127, toene[k] + schritt))
+            NEXT
+            SCORE_NOTE_SET_PITCHES(stueck, i, toene)
+            IF erster < 0 THEN erster = toene[0]
+        END IF
+    NEXT
+    satz()
+    hoeren(erster, wSys)
+END SUB
+
+' Ein Vorzeichen an die gewaehlten Noten: aus `d5` und `db5` wird `d#5`.
+SUB vorzeichen(v AS STRING)
+    DIM i AS INTEGER
+    DIM n AS STRING
+    vorher()
+    FOR EACH i IN markiert
+        DIM namen AS ARRAY OF STRING
+        FOR EACH n IN SPLIT$(SCORE_NOTE_GET_NAME$(stueck, i), " ")
+            IF n <> "" THEN ARRAY_PUSH(namen, LEFT$(n, 1) + IIF(v = "n", "", v) + RIGHT$(n, 1))
+        NEXT
+        IF LEN(namen) > 0 THEN SCORE_NOTE_SET_NAME(stueck, i, JOIN$(namen, " "))
+    NEXT
+    satz()
+END SUB
+
+' Eine Artikulation an allen gewaehlten Noten setzen oder wegnehmen. Die
+' Zeichen einer Note stehen als "-.-fermata": jedes beginnt mit einem Strich.
+FUNCTION zeichenVon(t AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(t) - 1
+        DIM c AS STRING = MID$(t, k, 1)
+        DIM tenuto AS BOOLEAN = LEN(aus) > 0 AND aus[MAX(0, LEN(aus) - 1)] = "-"
+        IF c = "-" AND NOT tenuto THEN ARRAY_PUSH(aus, "-") ELSE aus[LEN(aus) - 1] = aus[LEN(aus) - 1] + c
+    NEXT
+    RETURN aus
+END FUNCTION
+
+SUB zeichenSetzen(z AS STRING)
+    IF LEN(markiert) = 0 THEN RETURN
+    vorher()
+    TRY
+        DIM weg AS BOOLEAN = ARRAY_INDEXOF(zeichenVon(SCORE_NOTE_GET_MARKS$(stueck, markiert[0])), z) >= 0
+        DIM i AS INTEGER
+        FOR EACH i IN markiert
+            IF LEN(SCORE_NOTE_PITCHES(stueck, i)) > 0 THEN
+                DIM da AS ARRAY OF STRING = zeichenVon(SCORE_NOTE_GET_MARKS$(stueck, i))
+                DIM k AS INTEGER = ARRAY_INDEXOF(da, z)
+                IF weg AND k >= 0 THEN ARRAY_REMOVE_AT(da, k)
+                IF NOT weg AND k < 0 THEN ARRAY_PUSH(da, z)
+                SCORE_NOTE_SET_MARKS(stueck, i, JOIN$(da, ""))
+            END IF
+        NEXT
+    CATCH e
+        misslungen(e)
+    END TRY
+    satz()
+END SUB
+
+SUB haltebogen()
+    IF LEN(markiert) = 0 THEN RETURN
+    vorher()
+    TRY
+        SCORE_NOTE_SET_TIE(stueck, markiert[0], NOT SCORE_NOTE_GET_TIE(stueck, markiert[0]))
+    CATCH e
+        misslungen(e)
+    END TRY
+    satz()
+END SUB
+
+' Ein Bogen ueber die Auswahl (eine Note: bis zur naechsten); steht schon
+' einer da, kommt er weg.
+SUB legatobogen()
+    IF LEN(markiert) = 0 THEN RETURN
+    DIM a AS INTEGER = markiert[0]
+    DIM b AS INTEGER = a
+    DIM i AS INTEGER
+    FOR EACH i IN markiert
+        IF nSys[i] = nSys[a] AND nStimme[i] = nStimme[a] AND LEN(SCORE_NOTE_PITCHES(stueck, i)) > 0 THEN b = i
+    NEXT
+    IF a = b THEN b = a + 1
+    vorher()
+    TRY
+        IF NOT SCORE_REMOVE_SLUR(stueck, a) THEN SCORE_ADD_SLUR(stueck, a, b)
+    CATCH e
+        misslungen(e)
+    END TRY
+    satz()
+END SUB
+
+SUB inPausen()
+    DIM k AS INTEGER
+    vorher()
+    FOR k = LEN(markiert) - 1 TO 0 STEP -1
+        SCORE_NOTE_SET_PITCHES(stueck, markiert[k], [])
+    NEXT
+    satz()
+END SUB
+
+' ---- Was an einem Schlag steht: Takt, Tonart, Staerke, Text ... -------------
+
+' Die Woerter einer Angabe; was in Anfuehrungszeichen steht, bleibt ganz.
+FUNCTION woerterVon(t AS STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM wort AS STRING = ""
+    DIM drin AS BOOLEAN = FALSE
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(t) - 1
+        DIM c AS STRING = MID$(t, k, 1)
+        IF c = Q AND (k = 0 OR MID$(t, MAX(0, k - 1), 1) <> "\") THEN drin = NOT drin
+        IF c = " " AND NOT drin THEN
+            IF wort <> "" THEN ARRAY_PUSH(aus, wort)
+            wort = ""
+        ELSE
+            wort = wort + c
+        END IF
+    NEXT
+    IF wort <> "" THEN ARRAY_PUSH(aus, wort)
+    RETURN aus
+END FUNCTION
+
+' Zu welcher Art gehoert ein Wort? Von jeder steht an einem Schlag eines.
+FUNCTION artVon(wort AS STRING) AS STRING
+    DIM c AS STRING = LEFT$(wort, 1)
+    IF c = Q THEN RETURN "akkord"
+    IF c = "!" THEN RETURN IIF(LEFT$(wort, 6) = "!cresc" OR LEFT$(wort, 4) = "!dim" OR wort = "!end", "gabel", "staerke")
+    IF c = "[" OR c = "]" THEN RETURN "klammer"
+    IF INSTR(wort, "|") >= 0 THEN RETURN "strich"
+    IF INSTR(wort, "=") > 0 THEN RETURN LEFT$(wort, INSTR(wort, "="))
+    RETURN wort
+END FUNCTION
+
+' An einem Schlag die Angabe einer Art ersetzen ("": wegnehmen).
+SUB angabe(beat AS FLOAT, sys AS INTEGER, art AS STRING, neu AS STRING)
+    DIM aus AS ARRAY OF STRING
+    DIM wort AS STRING
+    FOR EACH wort IN woerterVon(SCORE_BEAT_GET_MARKS$(stueck, beat, sys))
+        IF artVon(wort) <> art THEN ARRAY_PUSH(aus, wort)
+    NEXT
+    IF neu <> "" THEN ARRAY_PUSH(aus, neu)
+    SCORE_BEAT_SET_MARKS(stueck, beat, JOIN$(aus, " "), sys)
+END SUB
+
+FUNCTION angabeLesen(beat AS FLOAT, sys AS INTEGER, art AS STRING) AS STRING
+    DIM wort AS STRING
+    FOR EACH wort IN woerterVon(SCORE_BEAT_GET_MARKS$(stueck, beat, sys))
+        IF artVon(wort) = art THEN RETURN wort
+    NEXT
+    RETURN ""
+END FUNCTION
+
+SUB angabeSetzen(beat AS FLOAT, sys AS INTEGER, art AS STRING, neu AS STRING)
+    vorher()
+    TRY
+        angabe(beat, sys, art, neu)
+    CATCH e
+        misslungen(e)
+    END TRY
+    satz()
+END SUB
+
+' Der erste und der letzte Takt der Auswahl (ohne Auswahl: der Marke).
+FUNCTION erster() AS INTEGER
+    RETURN SCORE_MEASURE_AT(stueck, IIF(gewaehlt, wVon, MIN(mBeat, stueckEnde() - 0.01)))
+END FUNCTION
+FUNCTION letzterTakt() AS INTEGER
+    RETURN IIF(gewaehlt, SCORE_MEASURE_AT(stueck, MAX(0, MIN(wBis, stueckEnde()) - 0.01)), erster())
+END FUNCTION
+FUNCTION taktBeginn() AS FLOAT
+    RETURN SCORE_MEASURE_START(stueck, erster())
+END FUNCTION
+FUNCTION taktSchluss() AS FLOAT
+    RETURN SCORE_MEASURE_START(stueck, letzterTakt() + 1)
+END FUNCTION
+
+SUB takte(was AS STRING)
+    DIM a AS INTEGER = erster()
+    DIM n AS INTEGER = letzterTakt() - a + 1
+    vorher()
+    TRY
+        SELECT CASE was
+            CASE "taktneu"
+                SCORE_MEASURE_INSERT(stueck, a)
+            CASE "taktende"
+                SCORE_MEASURE_INSERT(stueck, SCORE_MEASURES(stueck), 4)
+            CASE "taktdoppelt"
+                SCORE_MEASURE_COPY(stueck, a, a + n, n)
+            CASE "taktweg"
+                SCORE_MEASURE_DELETE(stueck, a, n)
+                gewaehlt = FALSE
+                mBeat = MIN(mBeat, stueckEnde())
+        END SELECT
+    CATCH e
+        misslungen(e)
+    END TRY
+    satz()
+END SUB
+
+' Liedtext auf die Noten ab der ersten gewaehlten verteilen: Woerter mit
+' Leerzeichen, Silben mit "-" ("Al-le mei-ne"). Pausen und gehaltene Noten
+' bekommen keine.
+FUNCTION singbar(i AS INTEGER) AS BOOLEAN
+    IF LEN(SCORE_NOTE_PITCHES(stueck, i)) = 0 THEN RETURN FALSE
+    IF i > 0 AND nSys[MAX(0, i - 1)] = nSys[i] AND nStimme[MAX(0, i - 1)] = nStimme[i] THEN RETURN NOT SCORE_NOTE_GET_TIE(stueck, i - 1)
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION liedtext$() AS STRING
+    DIM t AS STRING = ""
+    DIM i AS INTEGER = markiert[0]
+    DIM a AS INTEGER = i
+    WHILE i < LEN(nVon) AND nSys[MIN(i, LEN(nVon) - 1)] = nSys[a] AND nStimme[MIN(i, LEN(nVon) - 1)] = nStimme[a]
+        IF singbar(i) THEN
+            DIM s AS STRING = SCORE_NOTE_GET_LYRIC$(stueck, i)
+            IF s = "" THEN RETURN TRIM$(t)
+            t = t + s + IIF(RIGHT$(s, 1) = "-", "", " ")
+        END IF
+        i = i + 1
+    WEND
+    RETURN TRIM$(t)
+END FUNCTION
+
+SUB liedtextSetzen(t AS STRING)
+    DIM i AS INTEGER = markiert[0]
+    DIM a AS INTEGER = i
+    DIM silben AS ARRAY OF STRING
+    DIM wort AS STRING
+    FOR EACH wort IN SPLIT$(REPLACE$(TRIM$(t), "-", "- "), " ")
+        IF wort <> "" THEN ARRAY_PUSH(silben, wort)
+    NEXT
+    vorher()
+    TRY
+        DIM k AS INTEGER = 0
+        WHILE i < LEN(nVon) AND k < LEN(silben) AND nSys[MIN(i, LEN(nVon) - 1)] = nSys[a] AND nStimme[MIN(i, LEN(nVon) - 1)] = nStimme[a]
+            IF singbar(i) THEN
+                SCORE_NOTE_SET_LYRIC(stueck, i, silben[k])
+                k = k + 1
+            END IF
+            i = i + 1
+        WEND
+        IF k < LEN(silben) THEN melden(STR$(LEN(silben) - k) + " Silben haben keine Note mehr.")
+    CATCH e
+        misslungen(e)
+    END TRY
+    satz()
+END SUB
+
+' ---- Datei ------------------------------------------------------------------
+
+SUB titelzeile()
+    WINDOW_SET_TITLE(IIF(pfad = "", "Unbenannt", PATH_BASE(pfad)) + IIF(geaendert, " *", "") + " - Noteneditor")
+END SUB
+
+SUB frisch(s AS SCORE, p AS STRING)
+    IF spielt THEN anhalten()
+    stueck = s
+    pfad = p
+    geaendert = FALSE
+    gewaehlt = FALSE
+    mBeat = 0
+    mSys = 1
+    stimme = 1
+    letzter = -1
+    gerollt = 0
+    satz()
+END SUB
+
+SUB oeffnen(p AS STRING)
+    TRY
+        frisch(SCORE_LOAD(p, -1), p)
+        melden(PATH_BASE(p) + ": " + STR$(SCORE_MEASURES(stueck)) + " Takte")
+    CATCH e
+        melden(e)
+    END TRY
+END SUB
+
+FUNCTION sichern(fragen AS BOOLEAN) AS BOOLEAN
+    DIM p AS STRING = pfad
+    IF fragen OR p = "" THEN p = FILE_SAVE_DIALOG("Sichern unter", IIF(pfad = "", "stueck.musicxml", PATH_BASE(pfad)), "musicxml,mxl,txt,abc,mid,svg")
+    IF p = "" THEN RETURN FALSE
+    TRY
+        SCORE_SAVE(stueck, p)
+        ' aus MIDI und SVG kommt das Stueck nicht so zurueck, wie es war
+        IF LOWER$(RIGHT$(p, 4)) <> ".mid" AND LOWER$(RIGHT$(p, 4)) <> ".svg" THEN
+            pfad = p
+            geaendert = FALSE
+        END IF
+        melden(PATH_BASE(p) + " gesichert")
+        RETURN TRUE
+    CATCH e
+        melden(e)
+    END TRY
+    RETURN FALSE
+END FUNCTION
+
+' ---- Dialoge: eine Frage auf einmal, `dlgFuer` sagt, wozu --------------------
+
+DIM dlg AS GUI_WINDOW
+DIM dlgFuer AS STRING = ""
+
+SUB fragen(wozu AS STRING, titel AS STRING, text AS STRING, vorgabe AS STRING)
+    dlg = GUI_PROMPT(titel, text, vorgabe)
+    dlgFuer = wozu
+END SUB
+
+' Neues Stueck: ein eigenes Fenster mit Besetzung, Takt und Tonart.
+DIM neuFenster AS GUI_WINDOW = GUI_WINDOW("Neues Stück", 0, 0, 420, 330)
+GUI_WINDOW_SET_VISIBLE(neuFenster, FALSE)
+DIM nfTitel AS GUI_WIDGET = GUI_TEXTINPUT(neuFenster, 130, 16, 270, 28, "Titel")
+DIM nfKomponist AS GUI_WIDGET = GUI_TEXTINPUT(neuFenster, 130, 54, 270, 28, "Komponist")
+DIM besetzungen AS ARRAY OF STRING = ["Melodie", "Klavier", "Gesang und Klavier", "Chor (SATB)", "Streichquartett", "Gitarre mit Tabulatur", "Schlagzeug"]
+DIM nfBesetzung AS GUI_WIDGET = GUI_DROPDOWN(neuFenster, 130, 92, 270, 28, besetzungen)
+DIM nfTakt AS GUI_WIDGET = GUI_DROPDOWN(neuFenster, 130, 130, 120, 28, ["4/4", "3/4", "2/4", "6/8", "2/2"])
+DIM tonartNamen AS ARRAY OF STRING
+DIM zeile AS STRING
+FOR EACH zeile IN tonarten
+    ARRAY_PUSH(tonartNamen, LEFT$(zeile, INSTR(zeile, "=")))
+NEXT
+DIM nfTonart AS GUI_WIDGET = GUI_DROPDOWN(neuFenster, 130, 168, 270, 28, tonartNamen)
+DIM nfTakte AS GUI_WIDGET = GUI_SPINNER(neuFenster, 130, 206, 120, 1, 200, 16)
+DIM nfNr AS INTEGER
+FOR nfNr = 0 TO 5
+    GUI_LABEL(neuFenster, ["Titel", "Komponist", "Besetzung", "Taktart", "Tonart", "Takte"][nfNr], 16, 22 + 38 * nfNr)
+NEXT
+DIM nfOk AS GUI_WIDGET = GUI_BUTTON(neuFenster, "Anlegen", 190, 254, 100, 32)
+DIM nfAbbrechen AS GUI_WIDGET = GUI_BUTTON(neuFenster, "Abbrechen", 300, 254, 100, 32)
+GUI_BUTTON_VARIANT(nfOk, "primaer")
+GUI_WINDOW_DEFAULT(neuFenster, nfOk)
+GUI_WINDOW_CANCEL(neuFenster, nfAbbrechen)
+
+SUB neuZeigen(an AS BOOLEAN)
+    GUI_WINDOW_SET_BOUNDS(neuFenster, (SCREENWIDTH() - 420) \ 2, (SCREENHEIGHT() - 330) \ 2, 420, 330)
+    GUI_WINDOW_SET_VISIBLE(neuFenster, an)
+    GUI_WINDOW_SET_MODAL(neuFenster, an)
+    IF an THEN
+        GUI_WINDOW_FRONT(neuFenster)
+        GUI_FOCUS(nfTitel)
+    ELSE
+        GUI_FOCUS(-1)
+    END IF
+END SUB
+
+FUNCTION leeresStueck(kopf AS STRING, besetzung AS STRING, takteZahl AS INTEGER) AS SCORE
+    DIM t AS STRING = ""
+    SELECT CASE besetzung
+        CASE "Klavier"
+            t = "staff=2 clef=bass"
+        CASE "Gesang und Klavier"
+            t = "part='Gesang' staff=2 part='Klavier' staff=3 clef=bass"
+        CASE "Chor (SATB)"
+            t = "group=4 part='Sopran' program=53 staff=2 part='Alt' program=53 staff=3 clef=treble8vb part='Tenor' program=53 staff=4 clef=bass part='Bass' program=53"
+        CASE "Streichquartett"
+            t = "group=4 part='Violine 1' program=41 staff=2 part='Violine 2' program=41 staff=3 clef=alto part='Viola' program=42 staff=4 clef=bass part='Violoncello' program=43"
+        CASE "Gitarre mit Tabulatur"
+            t = "clef=treble8vb tuning=guitar program=25 staff=2 clef=tab"
+        CASE "Schlagzeug"
+            t = "clef=percussion"
+    END SELECT
+    DIM s AS SCORE = SCORE_NEW(kopf + " " + REPLACE$(t, "'", Q))
+    SCORE_MEASURE_INSERT(s, 0, takteZahl)
+    RETURN s
+END FUNCTION
+
+SUB neuLesen()
+    IF GUI_CLICKED(nfAbbrechen) THEN neuZeigen(FALSE)
+    IF NOT GUI_CLICKED(nfOk) THEN RETURN
+    DIM t AS STRING = tonarten[MAX(0, GUI_DROPDOWN_SELECTED(nfTonart))]
+    frisch(leeresStueck("time=" + GUI_DROPDOWN_TEXT(nfTakt) + " key=" + MID$(t, INSTR(t, "=") + 8), GUI_DROPDOWN_TEXT(nfBesetzung), INT(GUI_VALUE(nfTakte))), "")
+    IF GUI_GET_TEXT$(nfTitel) <> "" THEN SCORE_SET_INFO(stueck, "title", GUI_GET_TEXT$(nfTitel))
+    IF GUI_GET_TEXT$(nfKomponist) <> "" THEN SCORE_SET_INFO(stueck, "composer", GUI_GET_TEXT$(nfKomponist))
+    schreibt = TRUE
+    satz()
+    neuZeigen(FALSE)
+END SUB
+
+' Was nach der Frage "nicht gesichert" weitergeht.
+DIM danach AS STRING = ""
+
+SUB weiter(was AS STRING)
+    SELECT CASE was
+        CASE "neu"
+            neuZeigen(TRUE)
+        CASE "oeffnen"
+            DIM p AS STRING = FILE_OPEN_DIALOG("Stück öffnen", "musicxml,mxl,xml,abc,mid,txt")
+            IF p <> "" THEN oeffnen(p)
+        CASE "ende"
+            fertig = TRUE
+    END SELECT
+END SUB
+
+SUB mitSichern(was AS STRING)
+    IF NOT geaendert THEN
+        weiter(was)
+        RETURN
+    END IF
+    danach = was
+    dlg = GUI_DIALOG("Noteneditor", "Das Stück ist nicht gesichert.", "Sichern|Verwerfen|Abbrechen")
+    dlgFuer = "gesichert?"
+END SUB
+
+SUB antwort(wozu AS STRING, a AS INTEGER, t AS STRING)
+    IF wozu = "gesichert?" THEN
+        IF a = 2 THEN weiter(danach)
+        IF a = 1 THEN
+            IF sichern(FALSE) THEN weiter(danach)
+        END IF
+        RETURN
+    END IF
+    IF a <> 1 THEN RETURN
+    DIM teil AS ARRAY OF STRING = SPLIT$(wozu + " ", " ")
+    SELECT CASE teil[0]
+        CASE "info"
+            vorher()
+            SCORE_SET_INFO(stueck, teil[1], t)
+            satz()
+        CASE "lied"
+            liedtextSetzen(t)
+        CASE "akkord"
+            angabeSetzen(mBeat, mSys, "akkord", IIF(t = "", "", Q + t + Q))
+        CASE "text"
+            angabeSetzen(IIF(teil[1] = "mark", taktBeginn(), mBeat), IIF(teil[1] = "mark", 1, mSys), teil[1], IIF(t = "", "", teil[1] + "=" + Q + REPLACE$(t, Q, "'") + Q))
+        CASE "tempo"
+            angabeSetzen(mBeat, 1, "tempo", IIF(t = "", "", "tempo=" + t))
+    END SELECT
+END SUB
+
+' Der Text, der schon dort steht, ohne sein `above="` und die Anfuehrungszeichen.
+FUNCTION vorgabe(beat AS FLOAT, sys AS INTEGER, art AS STRING) AS STRING
+    DIM t AS STRING = angabeLesen(beat, sys, art)
+    IF INSTR(t, "=") > 0 AND art <> "akkord" THEN t = MID$(t, INSTR(t, "=") + 1)
+    RETURN REPLACE$(t, Q, "")
+END FUNCTION
+
+' ---- Alle Befehle -----------------------------------------------------------
+
+SUB tun(befehl AS STRING)
+    DIM teil AS ARRAY OF STRING = SPLIT$(befehl + " ", " ")
+    DIM x AS STRING = teil[1]
+    SELECT CASE teil[0]
+        CASE "neu", "oeffnen", "ende"
+            mitSichern(teil[0])
+        CASE "sichern"
+            sichern(FALSE)
+        CASE "sichernunter"
+            sichern(TRUE)
+        CASE "pdf"
+            DIM p AS STRING = FILE_SAVE_DIALOG("Als PDF", "stueck.pdf", "pdf")
+            IF p <> "" THEN
+                melden(PATH_BASE(p) + ": " + STR$(pdfSchreiben(p)) + " Seiten")
+                satz()
+            END IF
+        CASE "zurueck", "vor"
+            IF IIF(teil[0] = "vor", SCORE_REDO(stueck), SCORE_UNDO(stueck)) THEN
+                geaendert = TRUE
+                mBeat = MIN(mBeat, stueckEnde())
+                wBis = MIN(wBis, stueckEnde())
+                satz()
+            END IF
+        CASE "alles"
+            waehlen(0, stueckEnde(), 1, SCORE_STAFF_COUNT(stueck), 0)
+        CASE "kopieren", "ausschneiden"
+            IF gewaehlt THEN
+                TRY
+                    CLIPBOARD_SET(SCORE_COPY$(stueck, wVon, wBis - wVon, wSys, wSys2 - wSys + 1))
+                    IF teil[0] = "ausschneiden" THEN inPausen()
+                CATCH e
+                    melden(e)
+                END TRY
+            END IF
+        CASE "einfuegen"
+            vorher()
+            TRY
+                DIM lang AS FLOAT = SCORE_PASTE(stueck, mBeat, CLIPBOARD_GET(), mSys)
+                waehlen(mBeat, mBeat + lang, mSys, mSys, 0)
+            CATCH e
+                misslungen(e)
+            END TRY
+            satz()
+        CASE "schreiben"
+            schreibt = NOT schreibt
+        CASE "stimme"
+            stimme = VAL(x)
+        CASE "wert"
+            wert = VAL(x)
+            werteAnwenden()
+        CASE "punkt"
+            punkt = NOT punkt
+            werteAnwenden()
+        CASE "pause"
+            IF schreibt THEN
+                schreibenAn(mBeat, mSys, "r", -1)
+            ELSE
+                inPausen()
+            END IF
+        CASE "vorz"
+            IF schreibt THEN vorz = IIF(vorz = x, "", x) ELSE vorzeichen(x)
+        CASE "triole"
+            vorher()
+            TRY
+                DIM rest AS STRING = "r/" + STR$(wert)
+                SCORE_PASTE(stueck, mBeat, "voice=" + STR$(stimme) + " {3 " + rest + " " + rest + " " + rest + " }", mSys)
+                schreibt = TRUE
+            CATCH e
+                misslungen(e)
+            END TRY
+            satz()
+        CASE "halten"
+            haltebogen()
+        CASE "bogen"
+            legatobogen()
+        CASE "anders"
+            IF LEN(markiert) > 0 THEN
+                vorher()
+                DIM i AS INTEGER
+                FOR EACH i IN markiert
+                    SCORE_NOTE_RESPELL(stueck, i)
+                NEXT
+                satz()
+            END IF
+        CASE "zeichen"
+            zeichenSetzen(x)
+        CASE "staerke"
+            angabeSetzen(mBeat, mSys, "staerke", x)
+        CASE "gabel"
+            IF gewaehlt THEN
+                vorher()
+                TRY
+                    angabe(wVon, wSys, "gabel", x)
+                    IF wBis < stueckEnde() - 0.001 THEN angabe(wBis, wSys, "gabel", "!end")
+                CATCH e
+                    misslungen(e)
+                END TRY
+                satz()
+            END IF
+        CASE "transponieren"
+            vorher()
+            SCORE_TRANSPOSE(stueck, VAL(x))
+            satz()
+        CASE "taktneu", "taktende", "taktdoppelt", "taktweg"
+            takte(teil[0])
+        CASE "takt"
+            angabeSetzen(taktBeginn(), 1, "time", "time=" + x)
+        CASE "tonart"
+            angabeSetzen(taktBeginn(), 1, "key", "key=" + x)
+        CASE "schluessel"
+            angabeSetzen(IIF(schreibt OR gewaehlt, mBeat, 0), mSys, "clef", "clef=" + x)
+        CASE "strich"
+            DIM wo AS FLOAT = IIF(x = "|:", taktBeginn(), taktSchluss())
+            DIM da AS STRING = angabeLesen(wo, 1, "strich")
+            ' zwei Wiederholungen, die sich beruehren, sind ein Strich
+            IF (x = "|:" AND da = ":|") OR (x = ":|" AND da = "|:") THEN x = ":|:"
+            angabeSetzen(wo, 1, "strich", x)
+        CASE "klammer"
+            angabeSetzen(taktBeginn(), 1, "klammer", x)
+        CASE "strichweg"
+            vorher()
+            angabe(taktBeginn(), 1, "strich", "")
+            angabe(taktBeginn(), 1, "klammer", "")
+            angabe(taktSchluss(), 1, "strich", "")
+            satz()
+        CASE "sprung"
+            angabeSetzen(taktBeginn(), 1, x, x)
+        CASE "sprungnach"
+            angabeSetzen(taktSchluss(), 1, x, x)
+        CASE "umbruch"
+            angabeSetzen(taktBeginn(), 1, "break", IIF(angabeLesen(taktBeginn(), 1, "break") = "", "break", ""))
+        CASE "info"
+            fragen(befehl, "Text", IIF(x = "title", "Titel:", IIF(x = "composer", "Komponist:", "Untertitel:")), SCORE_GET_INFO$(stueck, x))
+        CASE "lied"
+            IF LEN(markiert) > 0 THEN fragen("lied", "Liedtext", "Silben ab der gewählten Note, mit Bindestrichen getrennt (Al-le mei-ne Ent-chen):", liedtext$()) ELSE melden("Erst eine Note wählen.")
+        CASE "akkord"
+            fragen("akkord", "Akkordsymbol", "Akkord über der Marke (Am7, G/B; leer: keiner):", vorgabe(mBeat, mSys, "akkord"))
+        CASE "akkorde"
+            vorher()
+            melden(STR$(SCORE_FIND_CHORDS(stueck)) + " Akkorde gefunden")
+            satz()
+        CASE "text"
+            fragen(befehl, "Text", IIF(x = "mark", "Übungszeichen am Takt:", IIF(x = "above", "Text über dem System:", "Text unter dem System:")), vorgabe(IIF(x = "mark", taktBeginn(), mBeat), IIF(x = "mark", 1, mSys), x))
+        CASE "tempo"
+            fragen("tempo", "Tempo", "Viertel je Minute ab der Marke:", vorgabe(mBeat, 1, "tempo"))
+        CASE "spielen"
+            IF spielt THEN anhalten() ELSE abspielen()
+        CASE "spielenab"
+            abspielen(MAX(0, SCORE_BEAT_PLAYED(stueck, IIF(gewaehlt, wVon, 0))))
+        CASE "begleitung"
+            begleitung = NOT begleitung
+            GUI_MENU_SET_CHECKED(miBegleitung, begleitung)
+        CASE "zoom"
+            sp = IIF(x = "0", 11.0, MAX(6.0, MIN(24.0, sp + VAL(x))))
+            satz()
+    END SELECT
+END SUB
+
+' Ein neuer Notenwert gilt beim Schreiben der naechsten Note, sonst der
+' gewaehlten.
+SUB werteAnwenden()
+    IF schreibt OR LEN(markiert) <> 1 THEN RETURN
+    vorher()
+    TRY
+        SCORE_NOTE_SET_BEATS(stueck, markiert[0], dauerBeats())
+        wBis = wVon + dauerBeats()
+    CATCH e
+        misslungen(e)
+    END TRY
+    satz()
+END SUB
+
+' ---- Tastatur und Maus --------------------------------------------------------
+
+SUB weitergehen(schritt AS INTEGER)
+    DIM i AS INTEGER = elementAn(IIF(schreibt, mBeat - IIF(schritt < 0, 0.01, 0), wVon), mSys, stimme)
+    IF i < 0 THEN RETURN
+    IF schreibt THEN
+        mBeat = IIF(schritt < 0, nVon[i], nVon[i] + nLang[i])
+        gewaehlt = FALSE
+        markieren()
+    ELSEIF i + schritt >= 0 AND i + schritt < LEN(nVon) THEN
+        IF nSys[i + schritt] = nSys[i] AND nStimme[i + schritt] = nStimme[i] THEN noteWaehlen(i + schritt)
+    END IF
+    zeigen(mBeat, mSys)
+END SUB
+
+SUB tasten()
+    DIM strg AS BOOLEAN = KEY_DOWN(KEY_LCTRL) OR KEY_DOWN(KEY_RCTRL)
+    DIM um AS BOOLEAN = KEY_DOWN(KEY_LSHIFT) OR KEY_DOWN(KEY_RSHIFT)
+    IF KEY_HIT(KEY_UP) AND NOT um THEN umstimmen(IIF(strg, 12, 1))
+    IF KEY_HIT(KEY_DOWN) AND NOT um THEN umstimmen(IIF(strg, -12, -1))
+    IF strg THEN RETURN
+    IF KEY_HIT(KEY_LEFT) THEN weitergehen(-1)
+    IF KEY_HIT(KEY_RIGHT) THEN weitergehen(1)
+    IF KEY_HIT(KEY_DELETE) THEN inPausen()
+    IF KEY_HIT(KEY_HOME) THEN gerollt = 0
+    IF KEY_HIT(KEY_PAGE_DOWN) THEN gerollt = gerollt + blattHoch * 0.8
+    IF KEY_HIT(KEY_PAGE_UP) THEN gerollt = gerollt - blattHoch * 0.8
+    IF KEY_HIT(KEY_SPACE) THEN tun("spielen")
+    IF KEY_HIT(KEY_ESCAPE) THEN
+        schreibt = FALSE
+        gewaehlt = FALSE
+        markieren()
+    END IF
+    IF KEY_HIT("n") THEN tun("schreiben")
+    IF KEY_HIT("t") THEN tun("halten")
+    IF KEY_HIT("s") THEN tun("bogen")
+    IF KEY_HIT("j") THEN tun("anders")
+    IF KEY_HIT("p") THEN tun("pause")
+    IF KEY_HIT(46) THEN tun("punkt")            ' der Punkt hat keine Konstante
+    DIM k AS INTEGER
+    FOR k = 0 TO 5
+        IF KEY_HIT(MID$("124863", k, 1)) THEN tun("wert " + STR$(werte[k]))
+    NEXT
+    IF NOT schreibt THEN RETURN
+    FOR k = 0 TO 7
+        ' H und B sind derselbe Ton: deutsch und englisch
+        IF KEY_HIT(MID$("cdefgahb", k, 1)) THEN buchstabe(MIN(k, 6), um)
+    NEXT
+END SUB
+
+DIM vorschau AS ARRAY OF FLOAT          ' wo die Maus eine Note schriebe
+
+SUB maus(ox AS FLOAT, oy AS FLOAT)
+    vorschau = []
+    IF NOT GUI_HOVERED(flaeche) THEN RETURN
+    DIM x AS FLOAT = (MOUSE_X() - ox) / sp
+    DIM y AS FLOAT = (MOUSE_Y() - oy) / sp
+    DIM um AS BOOLEAN = KEY_DOWN(KEY_LSHIFT) OR KEY_DOWN(KEY_RSHIFT)
+    gerollt = gerollt - MOUSE_WHEEL() * 60
+    DIM o AS ARRAY OF FLOAT = SCORE_POINT(stueck, x, y, MIN(1.0, dauerBeats()))
+    IF schreibt THEN vorschau = o
+    IF NOT MOUSE_HIT(0) THEN RETURN
+    GUI_FOCUS(-1)
+    IF schreibt THEN
+        IF LEN(o) = 0 THEN RETURN
+        DIM midi AS INTEGER = INT(o[2]) + IIF(vorz = "#", 1, IIF(vorz = "b", -1, 0))
+        IF um THEN
+            stimme = IIF(elementAn(o[0], INT(o[1]), stimme) < 0, 1, stimme)
+            dazu(elementAn(o[0], INT(o[1]), stimme), midi)
+        ELSE
+            schreibenAn(o[0], INT(o[1]), SCORE_PITCH_NAME$(stueck, midi, o[0], INT(o[1])), midi)
+        END IF
+        RETURN
+    END IF
+    DIM i AS INTEGER = SCORE_NOTE_AT(stueck, x, y)
+    IF i >= 0 THEN
+        IF um AND gewaehlt THEN
+            waehlenBis(i)
+        ELSE
+            noteWaehlen(i)
+            DIM t AS ARRAY OF INTEGER = SCORE_NOTE_PITCHES(stueck, i)
+            IF LEN(t) > 0 THEN hoeren(t[0], nSys[i])
+        END IF
+    ELSEIF LEN(o) > 0 THEN
+        DIM takt AS INTEGER = SCORE_MEASURE_AT(stueck, MIN(o[0], stueckEnde() - 0.01))
+        DIM a AS FLOAT = SCORE_MEASURE_START(stueck, takt)
+        DIM b AS FLOAT = SCORE_MEASURE_START(stueck, takt + 1)
+        IF um AND gewaehlt THEN
+            waehlen(MIN(a, wVon), MAX(b, wBis), MIN(wSys, INT(o[1])), MAX(wSys2, INT(o[1])), 0)
+        ELSE
+            waehlen(a, b, INT(o[1]), INT(o[1]), 0)
+        END IF
+    ELSE
+        gewaehlt = FALSE
+        markieren()
+    END IF
+END SUB
+
+' ---- Leisten und Statuszeile nachfuehren --------------------------------------
+
+SUB leisten()
+    DIM k AS INTEGER = GUI_TOOLBAR_CLICKED(leiste1)
+    IF k >= 0 THEN tun(tut1[k])
+    k = GUI_TOOLBAR_CLICKED(leiste2)
+    IF k >= 0 THEN tun(tut2[k])
+    DIM z AS STRING = ""
+    IF LEN(markiert) > 0 AND NOT schreibt THEN z = SCORE_NOTE_GET_MARKS$(stueck, markiert[0])
+    DIM da AS ARRAY OF STRING = zeichenVon(z)
+    FOR k = 0 TO LEN(tut2) - 1
+        DIM teil AS ARRAY OF STRING = SPLIT$(tut2[k] + " ", " ")
+        DIM an AS BOOLEAN = FALSE
+        SELECT CASE teil[0]
+            CASE "schreiben"
+                an = schreibt
+            CASE "wert"
+                an = wert = VAL(teil[1])
+            CASE "punkt"
+                an = punkt
+            CASE "vorz"
+                an = vorz = teil[1]
+            CASE "zeichen"
+                an = ARRAY_INDEXOF(da, teil[1]) >= 0
+        END SELECT
+        IF teil[0] <> "" THEN GUI_TOOLBAR_SET_CHECKED(leiste2, k, an)
+    NEXT
+END SUB
+
+DIM warTitel AS STRING = ""
+
+SUB zeileUnten()
+    DIM t AS STRING = ""
+    IF schreibt OR gewaehlt THEN
+        DIM b AS FLOAT = MIN(mBeat, stueckEnde())
+        DIM takt AS INTEGER = SCORE_MEASURE_AT(stueck, MAX(0, MIN(b, stueckEnde() - 0.01)))
+        t = "Takt " + STR$(takt + 1) + ", Schlag " + FORMAT$(b - SCORE_MEASURE_START(stueck, takt) + 1, "%.2f") + ", System " + STR$(mSys) + ", Stimme " + STR$(stimme)
+    END IF
+    IF LEN(markiert) = 1 AND NOT schreibt THEN t = t + "  " + SCORE_NOTE_GET_NAME$(stueck, markiert[0])
+    GUI_STATUSBAR_SET_TEXT(status, 1, t)
+    GUI_STATUSBAR_SET_TEXT(status, 2, IIF(spielt, "spielt", IIF(schreibt, "schreiben", "auswählen")))
+    DIM titel AS STRING = pfad + IIF(geaendert, "*", "")
+    IF titel <> warTitel THEN titelzeile()
+    warTitel = titel
+END SUB
+
+' ---- Los ------------------------------------------------------------------------
+
+sp = 11
+IF ARGC() > 0 AND FILE_EXISTS(ARGPATH$(0)) THEN
+    oeffnen(ARGPATH$(0))
+ELSE
+    frisch(leeresStueck("time=4/4", "Klavier", 16), IIF(ARGC() > 0, ARGPATH$(0), ""))
+    schreibt = TRUE
+END IF
+titelzeile()
+DIM warB AS INTEGER = 0
+DIM warH AS INTEGER = 0
+
+WHILE NOT fertig
+    IF WINDOW_CLOSE_REQUESTED() THEN
+        IF dlgFuer = "" AND NOT GUI_MODAL() THEN tun("ende")
+    ELSEIF QUITREQUESTED() THEN
+        BREAK
+    END IF
+    IF SCREENWIDTH() <> warB OR SCREENHEIGHT() <> warH THEN
+        warB = SCREENWIDTH()
+        warH = SCREENHEIGHT()
+        anordnen()
+        satz()
+    END IF
+    GUI_UPDATE()
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(punkte) - 1
+        IF GUI_CLICKED(punkte[k]) THEN tun(punktTut[k])
+    NEXT
+    leisten()
+    neuLesen()
+    IF dlgFuer <> "" THEN
+        DIM a AS INTEGER = GUI_ANSWER(dlg)
+        IF a <> 0 THEN
+            DIM wozu AS STRING = dlgFuer
+            dlgFuer = ""
+            IF wozu = "gesichert?" THEN antwort(wozu, a, "") ELSE antwort(wozu, a, GUI_DIALOG_TEXT(dlg))
+        END IF
+    END IF
+    gerollt = MAX(0, MIN(luft + hoehe * sp + 100 - blattHoch, gerollt))
+    DIM oy AS FLOAT = blattOben + luft + 16 - gerollt
+    IF NOT GUI_MODAL() THEN
+        maus(RAND, oy)
+        IF GUI_FOCUSED() < 0 THEN tasten()
+    END IF
+    zeileUnten()
+
+    DIM schlag AS FLOAT = 0
+    IF spielt THEN schlag = spielSchlag()
+    IF spielt THEN klingt = SCORE_NOTES_PLAYING(stueck, schlag) ELSE klingt = []
+    CLS(PAPIER)
+    GUI_DRAW(FALSE)
+    GUI_CANVAS_BEGIN(flaeche)
+    BOX(0, blattOben, SCREENWIDTH(), blattOben + blattHoch, PAPIER)
+    IF schreibt THEN
+        ' die Marke: wo die naechste Note hinkommt
+        DIM r AS ARRAY OF FLOAT = SCORE_BEAT_RECT(stueck, MIN(mBeat, stueckEnde()), mSys)
+        IF LEN(r) = 4 THEN BOX(RAND + (r[0] - 0.4) * sp, oy + (r[1] - 1) * sp, RAND + (r[0] + 1.6) * sp, oy + (r[1] + r[3] + 1) * sp, RGBA(46, 134, 193, 60))
+    END IF
+    blattZeichnen(RAND, oy)
+    IF LEN(vorschau) = 5 THEN ELLIPSE(INT(RAND + (vorschau[3] - 0.05) * sp), INT(oy + (vorschau[4] - 0.5) * sp), INT(RAND + (vorschau[3] + 1.25) * sp), INT(oy + (vorschau[4] + 0.5) * sp), RGBA(46, 134, 193, 130))
+    IF spielt THEN
+        DIM kopfLage AS ARRAY OF FLOAT = SCORE_CURSOR(stueck, schlag)
+        IF oy + kopfLage[2] * sp > blattOben + blattHoch - 20 OR oy + kopfLage[1] * sp < blattOben THEN gerollt = kopfLage[1] * sp + luft
+        LINEW(RAND + kopfLage[0] * sp, oy + kopfLage[1] * sp, RAND + kopfLage[0] * sp, oy + kopfLage[2] * sp, 2, KOPF)
+    END IF
+    GUI_CANVAS_END()
+    ' Dialoge liegen ueber dem Blatt
+    IF dlgFuer <> "" THEN GUI_DRAW_WINDOW(dlg)
+    IF GUI_WINDOW_SHOWN(neuFenster) THEN GUI_DRAW_WINDOW(neuFenster)
+    GUI_DRAW_TOP()
+    FLIP()
+WEND

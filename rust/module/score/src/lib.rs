@@ -437,18 +437,7 @@ fn note_set_pitches(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let (v, k, start) = element(r, p, 1)?;
     let koepfe = koepfe_an(p, &midi, v, start);
-    let e = &mut p.stueck.stimmen[v][k];
-    e.koepfe = koepfe;
-    e.unsichtbar = false;
-    e.finger.truncate(e.koepfe.len());
-    e.saiten.truncate(e.koepfe.len());
-    if e.koepfe.is_empty() {
-        e.artikel &= modell::FERMATE;
-        e.legato_auf = 0;
-        e.legato_zu = 0;
-    } else {
-        e.artikel &= !modell::WIE_DAVOR;
-    }
+    p.stueck.toene_setzen(v, k, koepfe);
     p.geaendert();
     Ok(())
 }
@@ -558,6 +547,22 @@ fn note_get_tie(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let (v, k, _) = element(r, p, 1)?;
     r.gib_bool(p.stueck.stimmen[v][k].koepfe.iter().any(|k| k.bogen));
+    Ok(())
+}
+
+fn note_set_name(r: &mut Ruf) -> Result<(), Fehler> {
+    let text = r.text(2)?.to_string();
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    p.stueck.namen_setzen(v, k, &text).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+fn note_get_name(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    r.gib_text(&p.stueck.namen_lesen(v, k));
     Ok(())
 }
 
@@ -1142,6 +1147,8 @@ modul!("score",
         befehl!("SCORE_REMOVE_SLUR", "SCORE_REMOVE_SLUR(score: SCORE, idx: INTEGER) AS BOOLEAN", remove_slur),
         befehl!("SCORE_NOTE_SET_TIE", "SCORE_NOTE_SET_TIE(score: SCORE, idx: INTEGER, tie: BOOLEAN)", note_set_tie),
         befehl!("SCORE_NOTE_GET_TIE", "SCORE_NOTE_GET_TIE(score: SCORE, idx: INTEGER) AS BOOLEAN", note_get_tie),
+        befehl!("SCORE_NOTE_SET_NAME", "SCORE_NOTE_SET_NAME(score: SCORE, idx: INTEGER, name: STRING)", note_set_name),
+        befehl!("SCORE_NOTE_GET_NAME$", "SCORE_NOTE_GET_NAME$(score: SCORE, idx: INTEGER) AS STRING", note_get_name),
         befehl!("SCORE_NOTE_RESPELL", "SCORE_NOTE_RESPELL(score: SCORE, idx: INTEGER)", note_respell),
         befehl!("SCORE_NOTE_SET_LYRIC", "SCORE_NOTE_SET_LYRIC(score: SCORE, idx: INTEGER, text: STRING, verse: INTEGER = 1)", note_set_lyric),
         befehl!("SCORE_NOTE_GET_LYRIC$", "SCORE_NOTE_GET_LYRIC$(score: SCORE, idx: INTEGER, verse: INTEGER = 1) AS STRING", note_get_lyric),
@@ -1244,6 +1251,8 @@ doku!(
         ("SCORE_REMOVE_SLUR", "die Legatoboegen wegnehmen, die an einem Element beginnen oder enden; FALSE: es gab keinen", "take away the slurs that begin or end at an element; FALSE: there was none"),
         ("SCORE_NOTE_SET_TIE", "ein Haltebogen zur naechsten Note (zu ihren gleichen Toenen), oder keiner", "a tie to the next note (to the same pitches in it), or none"),
         ("SCORE_NOTE_GET_TIE", "ob ein Haltebogen von diesem Element weitergeht", "whether a tie goes on from this element"),
+        ("SCORE_NOTE_SET_NAME", "neue Toene fuer ein Element, geschrieben wie im Notentext: \"db5 f5\", leer: eine Pause", "new pitches for an element, spelled as in note text: \"db5 f5\", empty: a rest"),
+        ("SCORE_NOTE_GET_NAME$", "die Toene eines Elements, wie sie dastehen: \"c#5 e5\", leer: eine Pause", "the pitches of an element as spelled: \"c#5 e5\", empty: a rest"),
         ("SCORE_NOTE_RESPELL", "dieselben Toene anders schreiben: fis als ges, e als fes", "spell the same pitches the other way: F sharp as G flat, E as F flat"),
         ("SCORE_NOTE_SET_LYRIC", "die Silbe eines Elements, wie im Liedtext: \"Al-\" geht weiter, \"_\" haelt die davor, \"\" nimmt sie weg", "the syllable of an element as in lyrics: \"Al-\" goes on, \"_\" holds the one before, \"\" takes it away"),
         ("SCORE_NOTE_GET_LYRIC$", "die Silbe eines Elements, leer: keine", "the syllable of an element, empty: none"),

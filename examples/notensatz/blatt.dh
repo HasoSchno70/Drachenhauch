@@ -140,6 +140,7 @@ DIM ende AS FLOAT = 0
 DIM ereignisse AS ARRAY OF FLOAT
 DIM geplant AS INTEGER          ' so weit (in ereignisse) ist geplant
 DIM klaenge AS ARRAY OF INTEGER
+DIM abSekunde AS FLOAT = 0      ' von hier an spielt die Uhr
 
 SUB anhalten()
     IF spielt THEN AUDIO_CLOCK_REMOVE(uhr)
@@ -192,6 +193,16 @@ FUNCTION trommel(nr AS INTEGER) AS INTEGER
     RETURN AUDIO_NOTE("noise", 9000, 50, 1, 45, 0.0, 10, 0.3)
 END FUNCTION
 
+' Der (gespielte) Schlag, bei dem das Stueck gerade ist; plant weiter und
+' haelt am Schluss an.
+FUNCTION spielSchlag() AS FLOAT
+    DIM jetzt AS FLOAT = AUDIO_CLOCK_TICKS(uhr) / TICKS + abSekunde
+    planen(jetzt)
+    DIM schlag AS FLOAT = SCORE_BEAT_AT(stueck, jetzt)
+    IF schlag > ende + 1 THEN anhalten()
+    RETURN schlag
+END FUNCTION
+
 ' Die Toene der naechsten zwei Sekunden planen -- nicht alle auf einmal:
 ' mehr als ein paar hundert wartende Klaenge nimmt die Tonausgabe nicht.
 SUB planen(jetzt AS FLOAT)
@@ -206,7 +217,7 @@ SUB planen(jetzt AS FLOAT)
         ELSE
             klang = ton(SCORE_PART_PROGRAM(stueck, instrument(ereignisse[geplant + 4])), 440.0 * POW(2.0, (ereignisse[geplant + 2] - 69) / 12.0), ms)
         END IF
-        AUDIO_PLAY_AT(klang, uhr, INT(ROUND(t * TICKS)), ereignisse[geplant + 3] / 127.0)
+        AUDIO_PLAY_AT(klang, uhr, INT(ROUND((t - abSekunde) * TICKS)), ereignisse[geplant + 3] / 127.0)
         ARRAY_PUSH(klaenge, klang)
         geplant = geplant + 5
     WEND
@@ -231,15 +242,20 @@ END FUNCTION
 
 DIM begleitung AS BOOLEAN = FALSE       ' klingen die Akkordsymbole mit?
 
-SUB abspielen()
+' Ab einem (gespielten) Schlag.
+SUB abspielen(ab AS FLOAT = 0)
     anhalten()
     uhr = AUDIO_CLOCK_NEW(TICKS)
     ereignisse = SCORE_EVENTS(stueck)
     IF begleitung THEN ereignisse = zusammen(ereignisse, SCORE_CHORD_EVENTS(stueck, "beat"))
+    abSekunde = SCORE_SECONDS(stueck, ab)
     geplant = 0
+    WHILE geplant < LEN(ereignisse) AND ereignisse[MIN(geplant, LEN(ereignisse) - 1)] < ab - 0.001
+        geplant = geplant + 5
+    WEND
     ende = SCORE_BEATS(stueck)
     spielt = TRUE
-    planen(0)
+    planen(abSekunde)
     AUDIO_CLOCK_START(uhr)
 END SUB
 

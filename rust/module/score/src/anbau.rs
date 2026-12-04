@@ -1,7 +1,7 @@
 //! Was ein Editor an einer einzelnen Note ändert: Haltebogen, Schreibweise,
 //! Silbe, und Legatobögen, die an ihr beginnen oder enden.
 
-use crate::modell::{silben_lesen, Ergebnis, Stueck, Ton, Zeigen, STAMM};
+use crate::modell::{self, silben_lesen, Ergebnis, Kopf, Schluessel, Stueck, Ton, Zeigen, MAX_STIMMEN, STAMM};
 
 /// Derselbe Ton anders geschrieben: fis als ges, e als fes. Ohne eine
 /// Schreibweise mit höchstens einem Vorzeichen bleibt er.
@@ -18,6 +18,39 @@ fn umgeschrieben(t: Ton) -> Ton {
 }
 
 impl Stueck {
+    /// Andere Töne für ein Element (keine: eine Pause); Dauer und Zeichen
+    /// bleiben. Was an einer Pause nicht sein kann, geht: ihre Bögen, und
+    /// ein Haltebogen zu ihr.
+    pub fn toene_setzen(&mut self, v: usize, k: usize, koepfe: Vec<Kopf>) {
+        if koepfe.is_empty() { self.boegen_weg(v, k); }
+        let s = &mut self.stimmen[v];
+        if k > 0 { for d in s[k - 1].koepfe.iter_mut() { d.bogen &= koepfe.iter().any(|n| n.ton.klang() == d.ton.klang()); } }
+        let e = &mut s[k];
+        e.koepfe = koepfe;
+        e.unsichtbar = false;
+        e.finger.truncate(e.koepfe.len());
+        e.saiten.truncate(e.koepfe.len());
+        e.artikel &= if e.koepfe.is_empty() { modell::FERMATE } else { !modell::WIE_DAVOR };
+    }
+
+    /// Die Töne eines Elements, wie sie dastehen: `c#5 e5`, leer: eine Pause.
+    pub fn namen_lesen(&self, v: usize, k: usize) -> String {
+        self.stimmen[v][k].koepfe.iter().map(|k| k.ton.text()).collect::<Vec<_>>().join(" ")
+    }
+
+    /// Dasselbe setzen: Töne wie im Notentext, mit der Schreibweise, die dasteht.
+    pub fn namen_setzen(&mut self, v: usize, k: usize, text: &str) -> Ergebnis<()> {
+        let mut z = Stueck::neu();
+        let start = self.stimmen[v][..k].iter().map(|e| e.dauer).sum();
+        if self.schluessel_an(v / MAX_STIMMEN, start) == Schluessel::Schlagzeug { z.schluessel[0] = Schluessel::Schlagzeug; }
+        if !text.trim().is_empty() { z.lesen(&format!("<{}>/4", text))?; }
+        let mut koepfe = z.stimmen.first().and_then(|s| s.first()).map(|e| e.koepfe.clone()).unwrap_or_default();
+        if z.stimmen.iter().map(|s| s.len()).sum::<usize>() > 1 { return Err(format!("'{}' -- erwartet Toene wie \"c#5 e5\"", text)); }
+        for k in koepfe.iter_mut() { k.bogen = false; }
+        self.toene_setzen(v, k, koepfe);
+        Ok(())
+    }
+
     /// Einen Haltebogen von Element `k` zur nächsten Note, oder keinen.
     pub fn halten(&mut self, v: usize, k: usize, an: bool) -> Ergebnis<()> {
         let s = &mut self.stimmen[v];
@@ -100,6 +133,28 @@ mod tests {
         assert_eq!(um("f#4/4~ f# f#", 1), "gb4/4~ gb4/4 f#4/4");
         assert_eq!(um("<f#4 g>/4", 0), "<gb4 g4>/4");
         for t in ["f#4/4", "bb3/4", "c#+4/4"] { let mut s = stueck(t); s.anders_schreiben(0, 0); s.anders_schreiben(0, 0); assert_eq!(s.text(), stueck(t).text()); }
+    }
+
+    #[test]
+    fn beim_namen() {
+        let mut s = stueck("key=Eb <c#5 e5>/4-. d( e f) |");
+        assert_eq!([s.namen_lesen(0, 0), s.namen_lesen(0, 1)], ["c#5 e5", "d5"]);
+        s.namen_setzen(0, 0, "f4 db5").unwrap();
+        s.namen_setzen(0, 1, "fb5").unwrap();
+        assert_eq!(noten(&s), "<f4 db5>/4-. fb5/4( e5/4 f5/4) |");
+        // eine Pause trägt keinen Bogen, und keiner bleibt offen
+        s.namen_setzen(0, 3, "").unwrap();
+        assert_eq!(noten(&s), "<f4 db5>/4-. fb5/4 e5/4 r/4 |");
+        for t in ["x", "c5 /8", "c5>/4 d5 <e"] { assert!(s.namen_setzen(0, 0, t).is_err(), "{}", t); }
+        assert_eq!(s.namen_lesen(0, 0), "f4 db5");
+        // der Haltebogen zu einem Ton, den es nicht mehr gibt
+        let mut s = stueck("<c4 e>/4~ <c e> r/2 |");
+        s.namen_setzen(0, 1, "c4 f").unwrap();
+        assert_eq!(noten(&s), "<c4~ e4>/4 <c4 f4>/4 r/2 |");
+        let mut s = stueck("clef=percussion <bd hh>/4 sn r/2 |");
+        assert_eq!(s.namen_lesen(0, 1), "sn");
+        s.namen_setzen(0, 1, "bd cr").unwrap();
+        assert_eq!(s.namen_lesen(0, 1), "bd cr");
     }
 
     #[test]
