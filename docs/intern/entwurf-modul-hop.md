@@ -276,8 +276,7 @@ bleibt, wo er ist.
 * **Zeichnen und Ton.** Der Hintergrund mit Parallaxe ist eine
   Multiplikation mit der Kameralage und steht als Codezeile im Handbuch.
 * **Dialoge, Inventar, Licht:** dafür gibt es `story`, `items` und `glow`.
-* **Ein Leveleditor:** Zeichenkarte, Tiled und der Kachel-Editor
-  (`examples/187_tilemap_editor.dh`) reichen.
+* **Ein Leveleditor:** kam mit Stufe 18 doch noch.
 * **Zwei Figuren zugleich:** kam mit Stufe 5 doch noch (siehe unten).
 
 ## Beim Bau
@@ -459,3 +458,12 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
 * **Auseinander geht es später als wieder zusammen:** Getrennt ist, wer ganz aus dem Bild ist,
   zusammen kommen alle erst, wenn sie ganz darin und nah beieinander sind. Sonst flackerte es.
 * **In einem Level mit `scroll` bleibt es ein Bild,** denn dessen Rand ist Teil des Spiels.
+
+**Stufe 18** (2026-12-04): Ein Editor zum Malen, `editor.dh` neben `view.dh`.
+
+* **Er malt in die Textdatei,** Zeile für Zeile, statt ein eigenes Format zu schreiben.
+  Kommentare und alles außerhalb der Karte bleiben stehen.
+* **`hop` selbst prüft jeden Strich:** Was es nicht liest, wird zurückgenommen. Gespeichert
+  ist darum immer ein spielbarer Stand.
+* **Dinge legt man nicht im Editor an,** sondern in der Datei. Er liest sie neu, sobald sie
+  sich ändert.

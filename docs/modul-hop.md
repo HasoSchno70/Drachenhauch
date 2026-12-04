@@ -104,6 +104,31 @@ Größe, ohne dass man das Trefferrechteck kennt.
 Ein vollständiges Spiel mit fünf Leveln, Gegnern, Parallaxe und Tönen ist
 [`examples/laternenwald`](../examples/laternenwald/LIESMICH.md).
 
+## Level malen
+
+Mit dem Modul kommt auch ein Editor:
+
+```bash
+dhrt run pakete/hop/editor.dh -- wald.hop
+```
+
+Links malt man, was rechts ausgewählt ist, mit der rechten Maustaste löscht man. `F5`
+probiert das Level aus, mit Umschalt ab der Maus.
+
+| Bedienung | Was sie tut |
+|---|---|
+| Umschalt + Ziehen | füllt ein Rechteck, rechts leert es |
+| Strg + Klick | nimmt auf, was dort liegt |
+| Rand ziehen | macht das Level größer oder kleiner |
+| Mausrad, Pfeile, mittlere Taste | zoomen, rollen, verschieben |
+| Strg + Z, Strg + Y, Strg + S | zurück, wieder, speichern |
+| Bild auf, Bild ab, `+` oben | anderes Level, neues Level |
+
+Der Editor ändert nur die Karte und ergänzt die Zeichen, die ein Level braucht (`o = licht`).
+Figur, Gegner und Dinge schreibt man weiter in der Datei; speichert man sie, zeigt der Editor
+sie gleich an. Was `hop` nicht lesen kann, etwa ein Level ohne Start, macht er nicht mit.
+Fehlt die Datei noch, legt er sie beim Speichern an.
+
 ## Die Datei
 
 Ohne Einzug steht, worum es geht, darunter eingerückt die Zeilen dazu. `//`

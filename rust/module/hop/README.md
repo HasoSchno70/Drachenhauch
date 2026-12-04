@@ -4,12 +4,12 @@ A module of its own (native library), not part of the runtime: slopes,
 one-way floors, moving platforms, ladders, water, a hero with a forgiving
 jump, enemies, doors, switches, crates to push and throw, ropes to swing on, platforms that come and go, air that runs short under water, power-ups, gates, gliding. Hero, enemies and levels are in a small text file, maps can come from Tiled. The
 module moves everything and reports events, the program does the drawing --
-`view.dh` does it for a start.
+`view.dh` does it for a start, and `editor.dh` paints levels.
 Ein eigenes Modul (Bibliothek), nicht Teil der Laufzeit: Schrägen, Flächen
 zum Durchspringen, fahrende Plattformen, Leitern, Wasser, eine Figur mit
 verzeihendem Sprung, Gegner, Türen, Schalter, Kisten zum Schieben und Werfen, Seile zum Schwingen, Plattformen, die kommen und gehen, knappe Luft unter Wasser, Power-ups, Tore, Gleiten. Figur, Gegner und Level stehen in einer kleinen Textdatei,
 Karten kommen auf Wunsch aus Tiled. Das Modul bewegt alles und meldet
-Ereignisse, zeichnen tut das Programm, für den Anfang `view.dh`.
+Ereignisse, zeichnen tut das Programm, für den Anfang `view.dh`; Level malt `editor.dh`.
 
 ```bash
 dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-hop.zip --als hop

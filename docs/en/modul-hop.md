@@ -105,6 +105,31 @@ size fits without knowing the hit box.
 A complete game with five levels, enemies, parallax and sound is
 [`examples/laternenwald`](../../examples/laternenwald/LIESMICH.md).
 
+## Painting levels
+
+The module comes with an editor, too:
+
+```bash
+dhrt run pakete/hop/editor.dh -- wald.hop
+```
+
+The left button paints what is selected on the right, the right button erases. `F5` tries the
+level out, with Shift from where the mouse is.
+
+| Input | What it does |
+|---|---|
+| Shift + drag | fills a rectangle, with the right button it empties one |
+| Ctrl + click | picks up what is there |
+| dragging an edge | makes the level larger or smaller |
+| wheel, arrow keys, middle button | zoom, scroll, move |
+| Ctrl + Z, Ctrl + Y, Ctrl + S | undo, redo, save |
+| Page Up, Page Down, `+` at the top | another level, a new level |
+
+The editor changes only the map and adds the characters a level needs (`o = licht`). The hero,
+enemies and things are still written in the file; save it, and the editor shows them at once.
+It does not go along with anything `hop` cannot read, such as a level without a start. If the
+file does not exist yet, saving creates it.
+
 ## The file
 
 Without indentation stands what it is about, indented below it the lines for

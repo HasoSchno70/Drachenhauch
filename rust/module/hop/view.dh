@@ -30,6 +30,7 @@ CLASS HopView
     DIM whole AS BOOLEAN
     DIM camX AS INTEGER
     DIM camY AS INTEGER
+    DIM zoom AS FLOAT
     DIM lastX AS ARRAY OF INTEGER
 
     ' `width` and `height`: how many pixels of the world fit on the screen.
@@ -38,6 +39,7 @@ CLASS HopView
         world = hop
         wide = width
         high = height
+        zoom = 1
         tileset = -1
         lastX = [0, 0, 0, 0]
         colors = {
@@ -164,7 +166,7 @@ CLASS HopView
         camX = x
         camY = y
         SCISSOR(left, top, w, tall)
-        CAMERA_SET(x - left, y - top)
+        CAMERA_SET(x - left / zoom, y - top / zoom, zoom)
         DrawTiles(FALSE)
         FOR EACH i IN HOP_THINGS(world)
             DrawThing(i)
