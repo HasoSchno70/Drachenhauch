@@ -7,6 +7,24 @@ sich ändern darf, sagt [Stabilität](stabilitaet.md).
 *Erzeugt mit `dhrt doku aenderungen` aus `docs/releases/`; Änderungen gehören
 in die Notizen, nicht hierher.*
 
+## 2026.59
+
+* **`CHAR_SET_VX` wirkt jetzt** (Modul `controller`). Bisher überschrieb
+  `CHAR_UPDATE` den Wert in jedem Bild, der Stoß blieb ohne Folge. Nun gilt er
+  sofort und klingt zur Laufgeschwindigkeit ab (nach 0,1 s etwa die Hälfte; ein
+  Stoß von 4 trägt knapp 40 Pixel, eine Wand beendet ihn). Wer den Befehl schon
+  aufruft, sieht jetzt eine Wirkung; `CHAR_SET_VX(c, 0)` im Laufen bremst die
+  Figur kurz. Ohne `CHAR_SET_VX` ändert sich nichts.
+* **Modul `score`:** Ein Auftakt aus einer MusicXML-Datei wird nicht mehr
+  mit Pausen zum vollen Takt aufgefüllt; er bleibt ein kurzer Takt, und der
+  letzte wird um ihn kürzer. `SCORE_PART_EXTRACT` fasst mehrere Pausentakte zu
+  einer Mehrtaktpause zusammen, und `SCORE_EVENTS` nennt bei einem einzeln
+  geladenen MusicXML-Teil eines transponierenden Instruments den klingenden Ton.
+  Stichnoten (`<cue/>`) aus MusicXML stehen jetzt klein und stumm im Satz; bisher
+  wurden sie übersprungen. Das gilt erst mit dem Modul aus diesem Release.
+
+[Alle Notizen zu 2026.59](releases/release-2026.59.md)
+
 ## 2026.58
 
 * **`OPENDOC` öffnet auch einen Ordner** (Explorer, Finder). Vorher war
