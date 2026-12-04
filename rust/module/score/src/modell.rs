@@ -297,6 +297,23 @@ impl Element {
     }
 }
 
+impl Anweisung {
+    /// Als Notentext, hinter jedem Wort `an` (`@2`).
+    pub fn text(&self, an: &str) -> String {
+        let mut t = String::new();
+        if let Some(k) = &self.akkord { t.push_str(&format!(" {}{}", text_schreiben(k), an)); }
+        if let Some((n, _)) = GABELN.iter().find(|g| Some(g.1) == self.gabel) { t.push_str(&format!(" {}{}", n, an)); }
+        let text = |x: &String| if x == STRICHE { "end".to_string() } else { text_schreiben(x) };
+        if let Some(n) = self.oktave { t.push_str(&format!(" {}{}", OKTAVEN.iter().find(|o| o.1 == n).map(|o| o.0).unwrap_or("loco"), an)); }
+        if let Some(p) = self.pedal { t.push_str(&format!(" {}{}", if p { "ped" } else { "pedoff" }, an)); }
+        if let Some(x) = self.tempo { t.push_str(&format!(" tempo={}{}", x.text(), an)); }
+        if let Some(x) = &self.ueber { t.push_str(&format!(" above={}{}", text(x), an)); }
+        if let Some(x) = &self.figuren { t.push_str(&format!(" fig=\"{}\"{}", crate::generalbass::text(x), an)); }
+        if let Some(x) = &self.unter { t.push_str(&format!(" below={}{}", text(x), an)); }
+        t
+    }
+}
+
 /// Was an einer Taktgrenze steht (Schlüssel: der Tick der Grenze). Takt
 /// und Tonart gelten ab hier; `auf`/`zu` sind Wiederholungszeichen (`zu`
 /// schließt den Takt davor, `mal` sagt, wie oft die Stelle im Ganzen
@@ -536,7 +553,7 @@ pub struct Stueck {
     // Was im Notentext von Note zu Note weiter gilt.
     oktave: i32,
     dauer: i64,
-    staerke: Option<u8>,
+    pub staerke: Option<u8>,
     /// Ein Akkord, dessen `>` noch aussteht.
     akkord: Option<Vec<Kopf>>,
     /// Eine offene Triole und wo sie beginnt.
@@ -547,7 +564,7 @@ pub struct Stueck {
     /// Eine offene Gruppe `{grace`: durchgestrichen, die Noten, die Dauer davor.
     vorschlag: Option<(&'static str, Vec<Vorschlag>, i64)>,
     /// Silben, die auf ihre Noten warten, je (Stimme, Strophe).
-    lied: BTreeMap<(usize, u8), VecDeque<Silbe>>,
+    pub lied: BTreeMap<(usize, u8), VecDeque<Silbe>>,
     /// Je Stimme: in welches andere System sie gerade schreibt (`cross=`).
     kreuz: Vec<Option<usize>>,
     /// Eine geschlossene Gruppe, die auf ihre Note wartet: Stimme, Noten.
@@ -1329,17 +1346,7 @@ impl Stueck {
             let v = volle.iter().copied().find(|&v| grenze_vor(v) == pos).or(volle.first().copied());
             let p = v.map(grenze_vor).unwrap_or(0);
             let an = if pos > p { format!("@{}", viertel(pos - p)) } else { String::new() };
-            let mut t = String::new();
-            if let Some(k) = &a.akkord { t.push_str(&format!(" {}{}", text_schreiben(k), an)); }
-            if let Some((n, _)) = GABELN.iter().find(|g| Some(g.1) == a.gabel) { t.push_str(&format!(" {}{}", n, an)); }
-            let text = |x: &String| if x == STRICHE { "end".to_string() } else { text_schreiben(x) };
-            if let Some(n) = a.oktave { t.push_str(&format!(" {}{}", OKTAVEN.iter().find(|o| o.1 == n).map(|o| o.0).unwrap_or("loco"), an)); }
-            if let Some(p) = a.pedal { t.push_str(&format!(" {}{}", if p { "ped" } else { "pedoff" }, an)); }
-            if let Some(x) = a.tempo { t.push_str(&format!(" tempo={}{}", x.text(), an)); }
-            if let Some(x) = &a.ueber { t.push_str(&format!(" above={}{}", text(x), an)); }
-            if let Some(x) = &a.figuren { t.push_str(&format!(" fig=\"{}\"{}", crate::generalbass::text(x), an)); }
-            if let Some(x) = &a.unter { t.push_str(&format!(" below={}{}", text(x), an)); }
-            aus.push((v.unwrap_or(s * MAX_STIMMEN), p, t));
+            aus.push((v.unwrap_or(s * MAX_STIMMEN), p, a.text(&an)));
         }
         aus
     }
@@ -2023,7 +2030,7 @@ impl Stueck {
 
     /// Was an der Grenze `pos` steht: was den Takt davor schließt (`]`, der
     /// Strich) und was den nächsten öffnet (Wechsel, Klammer).
-    fn grenze_text(&self, pos: i64, marken: bool) -> String {
+    pub fn grenze_text(&self, pos: i64, marken: bool) -> String {
         let g = if marken { self.grenzen.get(&pos).cloned().unwrap_or_default() } else { Grenze::default() };
         let mut s = String::new();
         if g.volta_zu { s.push_str(" ]"); }

@@ -26,6 +26,7 @@ mod modell;
 mod musicxml;
 mod partitur;
 mod satz;
+mod stelle;
 mod tab;
 mod takte;
 mod trommel;
@@ -548,6 +549,33 @@ fn measure_at(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// Das System (Argument `i`, ab 1, sonst das erste) und der Schlag (Argument 1).
+fn stelle(r: &Ruf, p: &Partitur, i: usize) -> Result<(usize, i64), Fehler> {
+    let n = if r.anzahl() > i { r.ganz(i)? } else { 1 };
+    let s = usize::try_from(n - 1).ok().filter(|s| *s < p.stueck.systeme())
+        .ok_or_else(|| r.fehler(&format!("System {} -- erwartet 1 bis {}", n, p.stueck.systeme())))?;
+    let (b, ppq) = (r.zahl(1)?, modell::PPQ as f64);
+    let ende = p.stueck.laenge() as f64 / ppq;
+    if !(0.0..=ende).contains(&b) { return Err(r.fehler(&format!("Schlag {} -- erwartet 0 bis {}", b, ende))); }
+    Ok((s, (b * ppq).round() as i64))
+}
+
+fn beat_set_marks(r: &mut Ruf) -> Result<(), Fehler> {
+    let text = r.text(2)?.to_string();
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (s, pos) = stelle(r, p, 3)?;
+    p.stueck.angaben_setzen(s, pos, &text).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+fn beat_get_marks(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (s, pos) = stelle(r, p, 2)?;
+    r.gib_text(&p.stueck.angaben_an(s, pos));
+    Ok(())
+}
+
 fn measure_start(r: &mut Ruf) -> Result<(), Fehler> {
     let m = r.ganz(1)?;
     let p: &mut Partitur = r.handle(0, SCORE)?;
@@ -770,6 +798,8 @@ modul!("score",
         befehl!("SCORE_MEASURES", "SCORE_MEASURES(score: SCORE) AS INTEGER", measures),
         befehl!("SCORE_MEASURE_AT", "SCORE_MEASURE_AT(score: SCORE, beat: FLOAT) AS INTEGER", measure_at),
         befehl!("SCORE_MEASURE_START", "SCORE_MEASURE_START(score: SCORE, measure: INTEGER) AS FLOAT", measure_start),
+        befehl!("SCORE_BEAT_SET_MARKS", "SCORE_BEAT_SET_MARKS(score: SCORE, beat: FLOAT, marks: STRING, staff: INTEGER = 1)", beat_set_marks),
+        befehl!("SCORE_BEAT_GET_MARKS$", "SCORE_BEAT_GET_MARKS$(score: SCORE, beat: FLOAT, staff: INTEGER = 1) AS STRING", beat_get_marks),
         befehl!("SCORE_MEASURE_INSERT", "SCORE_MEASURE_INSERT(score: SCORE, measure: INTEGER, count: INTEGER = 1)", measure_insert),
         befehl!("SCORE_MEASURE_DELETE", "SCORE_MEASURE_DELETE(score: SCORE, measure: INTEGER, count: INTEGER = 1)", measure_delete),
         befehl!("SCORE_MEASURE_COPY", "SCORE_MEASURE_COPY(score: SCORE, measure: INTEGER, target: INTEGER, count: INTEGER = 1)", measure_copy),
@@ -842,6 +872,8 @@ doku!(
         ("SCORE_MEASURES", "Zahl der Takte", "number of measures"),
         ("SCORE_MEASURE_AT", "in welchem Takt (ab 0) ein geschriebener Schlag liegt (wie SCORE_NOTE_START)", "which measure (from 0) a written beat lies in (as in SCORE_NOTE_START)"),
         ("SCORE_MEASURE_START", "wo ein Takt beginnt, in geschriebenen Vierteln", "where a measure starts, in written quarter beats"),
+        ("SCORE_BEAT_SET_MARKS", "was an einem geschriebenen Schlag steht, als Notentext ersetzen: \"key=G |: !f\"; leer nimmt alles weg", "replace what stands at a written beat, as note text: \"key=G |: !f\"; empty takes it all away"),
+        ("SCORE_BEAT_GET_MARKS$", "was an einem geschriebenen Schlag steht (Tonart, Wiederholung, Staerke, Akkordsymbol, Text), als Notentext", "what stands at a written beat (key, repeat, dynamics, chord symbol, text), as note text"),
         ("SCORE_MEASURE_INSERT", "leere Takte vor einem Takt einfuegen (SCORE_MEASURES: hinter dem letzten)", "insert empty measures before a measure (SCORE_MEASURES: after the last)"),
         ("SCORE_MEASURE_DELETE", "Takte loeschen; was danach gilt (Tonart, Schluessel, Tempo), bleibt", "delete measures; what holds afterwards (key, clef, tempo) stays"),
         ("SCORE_MEASURE_COPY", "Takte vor den Takt target kopieren, ohne ihre Wiederholungszeichen", "copy measures before the measure target, without their repeat signs"),
@@ -885,6 +917,12 @@ doku!(
         ("'{}' ist kein MusicXML", "'{}' is not MusicXML"),
         ("index {} -- erwartet 0 bis {}", "index {} -- expected 0 to {}"),
         ("page {} -- erwartet 0 bis {} (-1: alle)", "page {} -- expected 0 to {} (-1: all)"),
+        ("Schlag {} -- erwartet 0 bis {}", "beat {} -- expected 0 to {}"),
+        ("'{}' -- erwartet nur Angaben wie key=G, |:, !f oder \"Am\", keine Noten und kein Liedtext", "'{}' -- expected only marks like key=G, |:, !f or \"Am\", no notes and no lyrics"),
+        ("an Schlag {} beginnt im System {} keine Note, die eine Staerke haben koennte", "at beat {} no note starts in staff {} that could have dynamics"),
+        ("Schlag {} ist mitten im Takt -- dort steht nur, was zu einer Note gehoert", "beat {} is inside a measure -- only what belongs to a note can stand there"),
+        ("damit laege Schlag {} mitten im Takt, dort steht aber etwas am Taktstrich", "beat {} would then be inside a measure, but something stands at the bar line there"),
+        ("so geht das Stueck nicht auf: {}", "the piece does not work out like this: {}"),
         ("pages={} -- erwartet on oder off", "pages={} -- expected on or off"),
         ("tempo={} -- vor dem = steht ein Notenwert: 1, 2, 4, 8 oder 16, auch mit Punkt (4.=60)", "tempo={} -- a note value stands before the =: 1, 2, 4, 8 or 16, also dotted (4.=60)"),
         ("'{after': ein Nachschlag steht hinter einer Note", "'{after': an after-grace stands behind a note"),
