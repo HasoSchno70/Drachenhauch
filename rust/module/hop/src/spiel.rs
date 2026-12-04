@@ -78,7 +78,7 @@ pub fn ding_bauen(k: &Katalog, bau: usize, (x, y, w, h): (i32, i32, i32, i32)) -
     let mitte = (x as f64 + w as f64 / 2.0, (y + h) as f64);
     Ding {
         bau, sorte: b.sorte, x, y, w, h, x0: x, y0: y, alt: mitte, neu: mitte, da: true, getragen: false, an: false, drin: 0,
-        steg: b.steg, fahrt: b.fahrt.clone(), offen: b.offen, soll: b.offen, leib, v: (0.0, 0.0), r: (0.0, 0.0),
+        steg: b.steg, fahrt: b.fahrt.clone(), offen: b.offen || b.takt.is_some_and(|t| t.stand(0).0), soll: b.offen, leib, v: (0.0, 0.0), r: (0.0, 0.0),
         uhr: 0, lade: 0, frisch: false, weg: 0, werte: vec![],
     }
 }
@@ -367,6 +367,14 @@ impl Spiel {
         for n in 0..self.w.platten.len() {
             let i = self.w.platten[n];
             let (zx, zy) = self.w.ziel_der_platte(i);
+            if let Some(t) = self.k.bauten[self.w.dinge[i].bau].takt {
+                let d = &mut self.w.dinge[i];
+                // Durchlaessig schiebt sie niemanden und nimmt niemanden mit.
+                if d.offen { (d.x, d.y) = (zx, zy); }
+                let (war, steg, r) = (d.offen, d.steg, (d.x, d.y, d.w, d.h));
+                // Fest wird sie erst, wenn niemand mehr darin steckt.
+                self.w.dinge[i].offen = t.stand(self.w.zeit).0 || (war && !steg && self.jemand_in(r, None));
+            }
             loop {
                 let d = &self.w.dinge[i];
                 let (dx, dy) = ((zx - d.x).signum(), (zy - d.y).signum());

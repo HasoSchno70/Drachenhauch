@@ -37,6 +37,8 @@ mod welt;
 #[cfg(test)]
 mod seile;
 #[cfg(test)]
+mod takt;
+#[cfg(test)]
 mod traegt;
 #[cfg(test)]
 mod wettlauf;
@@ -47,7 +49,7 @@ use figur::Eingabe;
 use spiel::Spiel;
 use sprache::{gleich, ist_name, W};
 use spur::Spur;
-use welt::{Art, Kachel, Sorte, ARTEN};
+use welt::{Art, Kachel, Sorte, ARTEN, JE_SEKUNDE};
 
 const HOP: u32 = 0;
 const MAX_GROESSE: usize = 16 * 1024 * 1024;
@@ -414,6 +416,12 @@ fn thing_kind(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn thing_type(r: &mut Ruf) -> Result<(), Fehler> {
+    let s = lauf(r)?;
+    r.gib_text(s.w.dinge[ding(r, s)?].sorte.kopf());
+    Ok(())
+}
+
 fn thing_x(r: &mut Ruf) -> Result<(), Fehler> { let s = lauf(r)?; r.gib_zahl(s.ding_bild(ding(r, s)?).0); Ok(()) }
 fn thing_y(r: &mut Ruf) -> Result<(), Fehler> { let s = lauf(r)?; r.gib_zahl(s.ding_bild(ding(r, s)?).1); Ok(()) }
 
@@ -425,6 +433,7 @@ fn thing_state(r: &mut Ruf) -> Result<(), Fehler> {
         _ if !d.da => "gone",
         (Some(l), _) => l.zustand.name(),
         (_, Sorte::Tuer) => if d.offen { "open" } else { "closed" },
+        _ if d.offen => "open",
         _ => if d.an { "on" } else { "idle" },
     });
     Ok(())
@@ -450,6 +459,7 @@ fn thing_get(r: &mut Ruf) -> Result<(), Fehler> {
     match (n.as_str(), &d.leib) {
         ("width", _) => r.gib_ganz(d.w as i64),
         ("height", _) => r.gib_ganz(d.h as i64),
+        ("left", _) if b.takt.is_some() => r.gib_zahl(b.takt.map_or(0, |t| t.stand(s.w.zeit).1) as f64 * 1000.0 / JE_SEKUNDE),
         ("open", _) if d.sorte == Sorte::Tuer => r.gib_bool(d.soll),
         ("top_x", _) if d.sorte == Sorte::Seil => r.gib_zahl(d.haken().0),
         ("top_y", _) if d.sorte == Sorte::Seil => r.gib_zahl(d.haken().1),
@@ -681,6 +691,7 @@ modul!("hop",
         befehl!("HOP_EVENT_Y", "HOP_EVENT_Y(hop: HOP) AS FLOAT", event_y),
         befehl!("HOP_THINGS", "HOP_THINGS(hop: HOP, name: STRING = \"\") AS ARRAY OF INTEGER", things),
         befehl!("HOP_THING_KIND$", "HOP_THING_KIND$(hop: HOP, thing: INTEGER) AS STRING", thing_kind),
+        befehl!("HOP_THING_TYPE$", "HOP_THING_TYPE$(hop: HOP, thing: INTEGER) AS STRING", thing_type),
         befehl!("HOP_THING_X", "HOP_THING_X(hop: HOP, thing: INTEGER) AS FLOAT", thing_x),
         befehl!("HOP_THING_Y", "HOP_THING_Y(hop: HOP, thing: INTEGER) AS FLOAT", thing_y),
         befehl!("HOP_THING_STATE$", "HOP_THING_STATE$(hop: HOP, thing: INTEGER) AS STRING", thing_state),
@@ -763,6 +774,8 @@ doku!(
         ("HOP_EVENT_Y", "wo es geschah", "where it happened"),
         ("HOP_THINGS", "die Nummern der Dinge, die da sind, mit name nur diese", "the numbers of the things that are there, with name only those"),
         ("HOP_THING_KIND$", "der Name des Dings in der Datei", "the thing's name in the file"),
+        ("HOP_THING_TYPE$", "was fuer ein Ding es ist: item, mark, platform, enemy, shot, door, block, crate oder rope",
+                            "what sort of thing it is: item, mark, platform, enemy, shot, door, block, crate or rope"),
         ("HOP_THING_X", "Mitte des Dings zum Zeichnen", "middle of the thing for drawing"),
         ("HOP_THING_Y", "Unterkante des Dings zum Zeichnen", "lower edge of the thing for drawing"),
         ("HOP_THING_STATE$", "idle, on (betreten, gedrueckt, broeckelt), open oder closed (Tuer), gone (weg); ein Gegner wie HOP_STATE$, dazu fly",

@@ -109,6 +109,24 @@ pub struct Kachel {
     pub bild: i64,
 }
 
+/// Eine Plattform, die im Wechsel fest und durchlaessig ist, in Schritten.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Takt {
+    pub fest: u32,
+    pub weg: u32,
+    /// So viel spaeter faengt sie damit an; vorher laeuft schon der Takt davor.
+    pub ab: u32,
+}
+
+impl Takt {
+    /// Ist sie nach `t` Schritten durchlaessig, und wie lange bleibt es so?
+    pub fn stand(&self, t: u64) -> (bool, u64) {
+        let (fest, um) = (self.fest as u64, self.fest as u64 + self.weg as u64);
+        let r = (t + um - self.ab as u64 % um) % um;
+        if r < fest { (false, fest - r) } else { (true, um - r) }
+    }
+}
+
 /// Der Weg einer Plattform, Zeiten in Schritten.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Fahrt {
@@ -221,7 +239,8 @@ pub struct Ding {
     /// Zum Durchspringen.
     pub steg: bool,
     pub fahrt: Option<Fahrt>,
-    /// Eine Tuer: ist sie offen, und soll sie es sein?
+    /// Eine Tuer: ist sie offen, und soll sie es sein? Eine Plattform ist
+    /// `offen`, solange man hindurchkommt.
     pub offen: bool,
     pub soll: bool,
     /// Ein Gegner bewegt sich mit dem Koerper der Figur.

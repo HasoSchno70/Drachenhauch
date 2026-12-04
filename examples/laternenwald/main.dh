@@ -553,6 +553,13 @@ SUB dinge()
         CASE "floss", "aufzug", "gondel"
             BOX(x - 24, y - 8, x + 23, y - 5, RGB(150, 112, 84))
             BOX(x - 22, y - 4, x + 21, y - 1, RGB(100, 72, 58))
+        CASE "nebel", "dunst"
+            ' Fest leuchten sie, kurz davor flackern sie, sonst bleibt ein Hauch.
+            DIM fest AS BOOLEAN = HOP_THING_STATE$(h, d) <> "open"
+            DIM noch AS INTEGER = INT(HOP_THING_GET(h, d, "left"))
+            IF fest AND noch < 500 AND (noch \ 80) MOD 2 = 0 THEN fest = FALSE
+            BOX(x - 16, y - 6, x + 15, y - 1, RGBA(170, 220, 255, IIF(fest, 210, 45)))
+            IF fest THEN BOX(x - 16, y - 6, x + 15, y - 5, RGB(236, 248, 255))
         CASE "blatt"
             ELLIPSE(x - 16, y - 7, x + 16, y - 1, RGB(96, 170, 110))
             LINE(x - 12, y - 4, x + 12, y - 4, RGB(60, 120, 80))

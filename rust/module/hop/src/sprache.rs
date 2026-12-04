@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use crate::figur::Werte;
 use crate::kamera::Raum;
-use crate::welt::{Art, Fahrt, Kachel, Sorte, ARTEN, JE_SEKUNDE};
+use crate::welt::{Art, Fahrt, Kachel, Sorte, Takt, ARTEN, JE_SEKUNDE};
 
 /// Hoechstens so viele Kacheln hat ein Level.
 pub const MAX_KACHELN: usize = 4_000_000;
@@ -35,6 +35,8 @@ pub struct Bau {
     pub speicher: bool,
     pub steg: bool,
     pub fahrt: Option<Fahrt>,
+    /// platform: im Wechsel fest und durchlaessig.
+    pub takt: Option<Takt>,
     pub werte: Vec<(String, W)>,
     // mark
     pub feder: f64,
@@ -103,7 +105,7 @@ struct Verweis { von: usize, wie: Zeigt, name: String, zeile: usize }
 const KOEPFE: [(&str, Sorte, &str); 9] = [
     ("item", Sorte::Gegenstand, "size, gives"),
     ("mark", Sorte::Marke, "size, checkpoint, bounce, wind, opens, toggles, holds"),
-    ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge"),
+    ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge, blink"),
     ("enemy", Sorte::Gegner, "size, walk, edge, hop, chase, fly, move, loop, time, wait, wave, shoot, stomp, damage, drops, back, free"),
     ("shot", Sorte::Schuss, "size, speed, gravity, damage, time, aim, friendly"),
     ("door", Sorte::Tuer, "size, key, open"),
@@ -111,6 +113,11 @@ const KOEPFE: [(&str, Sorte, &str); 9] = [
     ("crate", Sorte::Kiste, "size, heavy"),
     ("rope", Sorte::Seil, "length"),
 ];
+
+impl Sorte {
+    /// Wie sie in der Datei heisst.
+    pub fn kopf(self) -> &'static str { KOEPFE.iter().find(|k| k.1 == self).map_or("", |k| k.0) }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Was { Kachel(Art), Ding(usize) }
@@ -428,6 +435,13 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
             bis = 2;
         }
         (Plattform | Block, "bridge") => b.steg = true,
+        (Plattform, "blink") => {
+            let fest = zeit(1, 10)?;
+            let weg = if w.len() > 2 { zeit(2, 10)? } else { fest };
+            let ab = if w.len() > 3 && ganz(w, 3, n, 0, 1_000_000)? > 0 { zeit(3, 0)? } else { 0 };
+            b.takt = Some(Takt { fest, weg, ab });
+            bis = 4;
+        }
         (Plattform | Gegner, "move") => {
             let (x, y) = (ganz(w, 1, n, -100_000, 100_000)?, ganz(w, 2, n, -100_000, 100_000)?);
             fahrt(b).weiter(x as f64, y as f64);
