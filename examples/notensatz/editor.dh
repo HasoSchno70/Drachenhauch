@@ -5,7 +5,9 @@
 '  das Stueck und rechnet den Satz; dieses Programm ist die Oberflaeche dazu:
 '  jeder Menuepunkt ist ein Befehl in `tun`, und jede Aenderung an den Noten
 '  ist ein SCORE_-Befehl. Zeichnen, Abspielen und PDF stehen in blatt.dh, die
-'  Instrumente (F6) in besetzung.dh, die MIDI-Tastatur in einspielen.dh.
+'  Instrumente (F6) in besetzung.dh, die MIDI-Tastatur in einspielen.dh, die
+'  Seite, Drucken und Einzelstimmen in ausgeben.dh, das Menue Zeichen in
+'  zeichen.dh.
 '
 '  Das Modul holt `dhrt paket hole` (siehe main.dh).
 '
@@ -21,6 +23,9 @@
 '  Im Schlagzeug: C Bass, D kleine Trommel, E Hi-Hat zu, F offen, G Ride, A Tom,
 '  H Crash. Eine MIDI-Tastatur (Menue Noten) schreibt an dieselbe Marke; Strg+R
 '  spielt sie zum Metronom ein, ab dem Takt der Marke.
+'
+'  F7 zeigt das Stueck auf seinen Seiten. Strg+E oeffnet die Auswahl als
+'  Notentext: damit geht auch, was kein Menuepunkt kennt.
 '
 '  Aufruf:  dhrt run examples/notensatz/editor.dh [-- stueck.musicxml]
 ' ============================================================

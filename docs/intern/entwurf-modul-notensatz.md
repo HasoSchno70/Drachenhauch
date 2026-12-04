@@ -651,3 +651,17 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
       Takt, in dem nichts klingt, ist wieder eine ganze Pause.
     - Ein Eingabefeld merkt sich, was es gezeigt hat. Verglichen mit dem Stück,
       hielt es ein Rückgängig für Getipptes und schrieb den alten Text zurück.
+18. **gebaut**: Papier, Rand und Notengröße gehören zum Stück (`paper=`,
+    `margin=`, `space=`, in MusicXML `<defaults>`), Vorschläge und die Angaben
+    im Kopf lassen sich per Befehl setzen. Der Noteneditor zeigt Seiten, druckt,
+    sichert Einzelstimmen und den Klang, kennt die übrigen Zeichen und öffnet
+    die Auswahl als Notentext. Funde:
+    - Das Modul setzt weiter in Notenlinien-Abständen und kennt keine
+      Millimeter. Es merkt sich das Papier nur, das Programm rechnet um.
+    - In der Seitenansicht liegen Ränder und Lücken zwischen den Seiten, die
+      der Satz nicht kennt. Zeichnen und Klicken gehen durch dasselbe Paar
+      (`tiefer`, `hinauf`), sonst trifft der Klick ab Seite 2 daneben.
+    - Nicht alles braucht ein Fenster: Was selten vorkommt, schreibt man als
+      Notentext. Ein Fehler darin lässt Fenster und Stück, wie sie waren.
+    - Zwei Instrumente dürfen gleich heißen. Ihre Einzelstimmen überschrieben
+      sich gegenseitig, unter Windows auch bei anderer Groß- und Kleinschreibung.
