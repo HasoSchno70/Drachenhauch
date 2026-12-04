@@ -305,8 +305,8 @@ system, one level up.
 libraries. The reusable workflow
 [`.github/workflows/modul.yml`](../../.github/workflows/modul.yml) of this
 repository does that: it builds on Windows, Linux (x86_64 and aarch64) and
-macOS and packs a ZIP with `name/<system>/<library>`, `paket.json` and
-`README.md`. `dhrt modul neu` already creates the workflow that calls it
+macOS and packs a ZIP with `name/<system>/<library>`, `paket.json`, `README.md`
+and the `.dh` files next to it (`IMPORT "name/file.dh"`). `dhrt modul neu` already creates the workflow that calls it
 and attaches the ZIP to the release of a tag:
 
 ```bash

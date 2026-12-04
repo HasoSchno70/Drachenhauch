@@ -372,3 +372,16 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   sich selbst.
 * **Ein eigener Befehl statt einer Taste in `HOP_SET_INPUT`:** Ob die Figur
   überhaupt heben kann, entscheidet das Programm.
+
+**Stufe 8** (2026-12-04): eine Zeichenhilfe und Plattformen im Takt.
+
+* **Die Zeichenhilfe ist Drachenhauch, nicht Rust** (`rust/module/hop/view.dh`, im
+  Paket dabei). Wer mehr will, liest sie oder kopiert sie; das Modul braucht sie nicht.
+* **Formen zuerst, Bilder nach und nach.** Ein Spiel soll sich spielen lassen, bevor
+  jemand gemalt hat.
+* **Eine durchlässige Plattform ist `offen` wie eine Tür.** Bewegung, Kisten und
+  Gegner kennen das schon und brauchten keine neue Regel.
+* **Niemand wird eingeschlossen:** Sie wird erst fest, wenn keiner mehr darin steckt.
+  Sonst hinge es am Zufall, ob man stirbt.
+* **Der Takt folgt der Uhr des Levels,** nicht dem Spieler. Ein Geist und ein
+  wiederholter Lauf sehen darum dieselben Plattformen.

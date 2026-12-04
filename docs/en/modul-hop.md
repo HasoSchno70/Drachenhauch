@@ -46,35 +46,56 @@ The whole game for it:
 
 ```basic
 IMPORT "hop"
+IMPORT "hop/view.dh"
 DIM h AS HOP = HOP_LOAD("wald.hop")
 HOP_LEVEL_START(h, "waldrand")
 SCREEN(480, 270, HOP_LEVEL_TITLE$(h), 2)
-DIM i AS INTEGER
+DIM v AS HopView = NEW HopView(h, 480, 270)
 DIM e AS STRING
 WHILE NOT QUITREQUESTED()
-    DIM x AS INTEGER = 0
-    IF KEY_DOWN(KEY_LEFT) THEN x = -1
-    IF KEY_DOWN(KEY_RIGHT) THEN x = 1
-    HOP_SET_INPUT(h, x, 0, KEY_DOWN(KEY_SPACE))
+    v.Control()
     HOP_STEP(h, DELTA())
     e = HOP_NEXT$(h)
     WHILE e <> ""
         IF e = "dead" THEN HOP_RESPAWN(h)
         e = HOP_NEXT$(h)
     WEND
-    CLS(RGB(20, 24, 48))
-    ' 30 x 17 tiles of 16 pixels
-    DIM t AS ARRAY OF INTEGER = HOP_TILES(h, 0, 0, 30, 17)
-    FOR i = 0 TO LEN(t) - 1
-        IF t[i] <> 0 THEN BOX((i MOD 30) * 16, (i \ 30) * 16, (i MOD 30) * 16 + 15, (i \ 30) * 16 + 15, RGB(80, 140, 110))
-    NEXT
-    FOR EACH i IN HOP_THINGS(h)
-        CIRCLE(HOP_THING_X(h, i), HOP_THING_Y(h, i) - 4, 4, RGB(255, 220, 130))
-    NEXT
-    BOX(HOP_X(h) - 6, HOP_Y(h) - 22, HOP_X(h) + 5, HOP_Y(h) - 1, RGB(200, 80, 80))
+    v.Draw()
     TEXT(8, 8, STR$(HOP_COUNT(h, "licht")), RGB(255, 255, 255))
     FLIP()
 WEND
+```
+
+`HopView` comes with the module and draws everything as simple shapes. `Control`
+reads the arrow keys or WASD, Space and the gamepad; with two players `Control(0)`
+uses WASD and `Control(1)` the arrow keys. A mark with a value of its own
+`text = "..."` is a sign. Your own images and colours can follow piece by piece:
+
+```basic
+v.SetImage("hero", LOADIMAGE("heldin.png"), 4)
+v.SetImage("licht", LOADIMAGE("licht.png"))
+v.SetTile("#", LOADIMAGE("erde.png"))
+v.SetColor("sky", RGB(90, 160, 220))
+```
+
+`SetTileset(image)` takes the tileset of a map from Tiled, `ShowBoxes(TRUE)`
+shows the hit boxes.
+
+### Drawing it yourself
+
+```basic
+HOP_CAMERA_SET(h, 480, 270)
+CAMERA_SET(INT(HOP_CAMERA_X(h)), INT(HOP_CAMERA_Y(h)))
+' 30 x 17 tiles of 16 pixels
+DIM t AS ARRAY OF INTEGER = HOP_TILES(h, 0, 0, 30, 17)
+FOR i = 0 TO LEN(t) - 1
+    IF t[i] <> 0 THEN DRAWIMAGE(erde, (i MOD 30) * 16, (i \ 30) * 16)
+NEXT
+FOR EACH i IN HOP_THINGS(h)
+    CIRCLE(HOP_THING_X(h, i), HOP_THING_Y(h, i) - 4, 4, RGB(255, 220, 130))
+NEXT
+DRAWIMAGE(heldin, HOP_X(h) - 8, HOP_Y(h) - 24)
+CAMERA_RESET()
 ```
 
 `HOP_X` and `HOP_Y` name the **middle of the feet**. That way an image of any
@@ -95,7 +116,7 @@ are pixels, speeds pixels per second, times milliseconds.
 | `hero` | the hero | see below |
 | `item name` | something to collect | `size w h`, `gives count [amount]` |
 | `mark name` | a spot that reports when the hero enters it | `size w h`, `checkpoint`, `bounce px`, `wind x y`, `opens door`, `toggles door`, `holds door` |
-| `platform name` | a platform | `size w h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge` |
+| `platform name` | a platform | `size w h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `blink ms [ms] [ms]` |
 | `enemy name` | an enemy | see below |
 | `shot name` | a shot | `size w h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
 | `door name` | a door | `size w h`, `key count [amount]`, `open` |
@@ -107,7 +128,22 @@ are pixels, speeds pixels per second, times milliseconds.
 A platform moves by `move` and back in the same time, and waits for `wait` at
 both ends. Every further line `move` continues the way, `time` is for all of
 it. With `loop` the platform goes straight from the last point to the start
-instead of turning back. With `bridge` one can jump through it from below. Every thing also
+instead of turning back. With `bridge` one can jump through it from below.
+
+With `blink 2000 1000` it is solid for two seconds and lets everyone through for
+one, again and again, also while it moves. A third number makes it start that much
+later. So two platforms take turns:
+
+```text
+platform rot
+  blink 1500 1500
+platform blau
+  blink 1500 1500 1500
+```
+
+While someone is inside, it stays passable. As long as one can pass, its state is
+`open`; `HOP_THING_GET(h, i, "left")` says in how many milliseconds it changes.
+Every thing also
 carries values of its own (`farbe = "gelb"`), which `HOP_THING_GET` reads and
 `HOP_THING_SET` changes.
 
@@ -464,10 +500,11 @@ WEND
 | `HOP_EVENT_Y(hop)` | where it happened |
 | `HOP_THINGS(hop, name = "")` | the numbers of the things that are there, with `name` only those |
 | `HOP_THING_KIND$(hop, thing)` | the name in the file |
+| `HOP_THING_TYPE$(hop, thing)` | what sort of thing it is: `item`, `mark`, `platform`, `enemy`, `shot`, `door`, `block`, `crate` or `rope` |
 | `HOP_THING_X(hop, thing)` | middle of the thing |
 | `HOP_THING_Y(hop, thing)` | its lower edge |
-| `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (entered, pressed, crumbling), `open` or `closed` (door), `carried` (a crate someone carries), `gone`; an enemy like `HOP_STATE$`, also `fly` |
-| `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `top_x` and `top_y` of a rope, `health` and `speed` … of an enemy |
+| `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (entered, pressed, crumbling), `open` or `closed` (door), `open` (a platform while one can pass), `carried` (a crate someone carries), `gone`; an enemy like `HOP_STATE$`, also `fly` |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `top_x` and `top_y` of a rope, `left` of a platform with `blink`, `health` and `speed` … of an enemy |
 | `HOP_THING_SET(hop, thing, name, value)` | changes an own value, `open` of a door or `health`, `speed` … of an enemy |
 | `HOP_THING_FACING(hop, thing)` | facing of an enemy or shot, 1 = right, -1 = left |
 | `HOP_THING_ADD(hop, name, x, y, player = 0)` | puts a thing into the level (middle of the lower edge) and returns its number, -1 = no room |

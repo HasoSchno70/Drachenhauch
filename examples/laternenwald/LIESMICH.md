@@ -22,6 +22,7 @@ dhrt run main.dh
 * **An einer Kante:** Springen oder Hoch zieht hinauf, Runter lässt los.
 * **Eine Ranke** greift man im Sprung. Links und rechts holen Schwung, hoch und
   runter klettern, Springen lässt los.
+* **Nebelstege** tragen nur, solange sie leuchten.
 * **Steine** schiebt, wer dagegenläuft. Runter + X hebt einen auf oder stellt ihn
   ab, X wirft ihn.
 * **X oder K:** die Laterne schwenken, gegen Gegner und Kisten. Auf die
