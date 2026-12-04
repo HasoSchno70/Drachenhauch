@@ -2848,6 +2848,21 @@ impl Stueck {
         None
     }
 
+    /// Alle Elemente auf einmal: Beginn und Dauer in Vierteln, System, Stimme.
+    /// (Einzeln gefragt, zählt jede Frage die Stimme von vorn durch.)
+    pub fn elemente(&self) -> Vec<[f64; 4]> {
+        let mut aus = Vec::with_capacity(self.anzahl());
+        for (v, s) in self.stimmen.iter().enumerate() {
+            let mut t = 0;
+            for e in s {
+                let system = e.kreuz.unwrap_or(v / MAX_STIMMEN) + 1;
+                aus.push([t as f64 / PPQ as f64, e.dauer as f64 / PPQ as f64, system as f64, (v % MAX_STIMMEN + 1) as f64]);
+                t += e.dauer;
+            }
+        }
+        aus
+    }
+
     /// Die Noten (ihre Nummern), die am geschriebenen Tick `t` klingen.
     pub fn klingend(&self, t: i64) -> Vec<usize> {
         let mut aus = Vec::new();

@@ -132,6 +132,10 @@ SUB setzen()
     dreieckNote = SCORE_SHAPE_NOTES(stueck)
     gesetztFuer = SCREENWIDTH()
     notenschriftLaden()
+    sichtUnten = -1
+    WHILE LEN(farben) <= SCORE_COUNT(stueck)
+        ARRAY_PUSH(farben, TINTE)
+    WEND
     IF seiteHoch = 0 THEN RETURN
     DIM k AS INTEGER
     FOR k = 0 TO LEN(glyphen) - 1 STEP 5
@@ -163,28 +167,64 @@ SUB textZeichen(code AS INTEGER, cx AS FLOAT, cy AS FLOAT, h AS FLOAT)
     TEXT(INT(cx - (b[0] + b[2] / 2.0) * f + 0.5), INT(cy - (b[1] + b[3] / 2.0) * f + 0.5), CHR$(code), TINTE)
 END SUB
 
-' Die Farbe einer Note: rot, was klingt, blau, was markiert ist.
-FUNCTION notenFarbe(note AS INTEGER) AS INTEGER
-    IF note >= 0 AND ARRAY_INDEXOF(klingt, note) >= 0 THEN RETURN KOPF
-    IF note >= 0 AND ARRAY_INDEXOF(markiert, note) >= 0 THEN RETURN WAHL
-    RETURN TINTE
-END FUNCTION
+' Die Farbe jeder Note (rot, was klingt, blau, was markiert ist), eins weiter
+' gezaehlt: farben[0] gilt allem, was zu keiner Note gehoert (Nummer -1).
+DIM farben AS ARRAY OF INTEGER
+
+SUB faerben(welche AS ARRAY OF INTEGER, f AS INTEGER)
+    DIM i AS INTEGER
+    FOR EACH i IN welche
+        IF i < LEN(farben) - 1 THEN farben[i + 1] = f
+    NEXT
+END SUB
+
+' Gezeichnet wird nur, was im Bild liegt: ein langes Stueck hat zehntausende
+' Zeichen, zu sehen sind ein paar hundert. Gesucht wird eine Bildhoehe voraus,
+' also nicht in jedem Bild.
+DIM sichtLinien AS ARRAY OF INTEGER
+DIM sichtDreiecke AS ARRAY OF INTEGER
+DIM sichtGlyphen AS ARRAY OF INTEGER
+DIM sichtOben AS FLOAT = 0
+DIM sichtUnten AS FLOAT = -1            ' -1: neu suchen
+
+SUB sichtbares(bildOben AS FLOAT, bildUnten AS FLOAT)
+    IF sichtUnten >= bildUnten AND sichtOben <= bildOben THEN RETURN
+    DIM k AS INTEGER
+    sichtOben = 2 * bildOben - bildUnten
+    sichtUnten = 2 * bildUnten - bildOben
+    sichtLinien = []
+    sichtDreiecke = []
+    sichtGlyphen = []
+    FOR k = 0 TO LEN(linien) - 1 STEP 5
+        IF MAX(linien[k + 1], linien[k + 3]) > sichtOben AND MIN(linien[k + 1], linien[k + 3]) < sichtUnten THEN ARRAY_PUSH(sichtLinien, k)
+    NEXT
+    FOR k = 0 TO LEN(dreiecke) - 1 STEP 6
+        IF MAX(dreiecke[k + 1], dreiecke[k + 5]) > sichtOben AND MIN(dreiecke[k + 1], dreiecke[k + 5]) < sichtUnten THEN ARRAY_PUSH(sichtDreiecke, k)
+    NEXT
+    FOR k = 0 TO LEN(glyphen) - 1 STEP 5
+        IF glyphen[k + 2] + glyphen[k + 3] > sichtOben AND glyphen[k + 2] - glyphen[k + 3] < sichtUnten THEN ARRAY_PUSH(sichtGlyphen, k)
+    NEXT
+END SUB
 
 SUB blattZeichnen(ox AS FLOAT, oy AS FLOAT)
     DIM k AS INTEGER
-    FOR k = 0 TO LEN(linien) - 1 STEP 5
-        LINEW(ox + linien[k] * sp, oy + linien[k + 1] * sp, ox + linien[k + 2] * sp, oy + linien[k + 3] * sp, MAX(1.0, linien[k + 4] * sp), notenFarbe(linienNote[k \ 5]))
+    sichtbares(-oy / sp - 4, (SCREENHEIGHT() - oy) / sp + 4)
+    ARRAY_FILL(farben, TINTE)
+    faerben(markiert, WAHL)
+    faerben(klingt, KOPF)
+    FOR EACH k IN sichtLinien
+        LINEW(ox + linien[k] * sp, oy + linien[k + 1] * sp, ox + linien[k + 2] * sp, oy + linien[k + 3] * sp, MAX(1.0, linien[k + 4] * sp), farben[linienNote[k \ 5] + 1])
     NEXT
-    FOR k = 0 TO LEN(dreiecke) - 1 STEP 6
+    FOR EACH k IN sichtDreiecke
         TRIANGLE(INT(ox + dreiecke[k] * sp + 0.5), INT(oy + dreiecke[k + 1] * sp + 0.5), _
                  INT(ox + dreiecke[k + 2] * sp + 0.5), INT(oy + dreiecke[k + 3] * sp + 0.5), _
-                 INT(ox + dreiecke[k + 4] * sp + 0.5), INT(oy + dreiecke[k + 5] * sp + 0.5), notenFarbe(dreieckNote[k \ 6]))
+                 INT(ox + dreiecke[k + 4] * sp + 0.5), INT(oy + dreiecke[k + 5] * sp + 0.5), farben[dreieckNote[k \ 6] + 1])
     NEXT
-    FOR k = 0 TO LEN(glyphen) - 1 STEP 5
+    FOR EACH k IN sichtGlyphen
         IF glyphen[k + 4] = 0 THEN
             ' Ein Musikzeichen: (x, y) ist der Punkt, an den TEXT die Zeile setzt.
             SETFONT(noten, INT(glyphen[k + 3] * sp + 0.5))
-            TEXT(INT(ox + glyphen[k + 1] * sp + 0.5), INT(oy + glyphen[k + 2] * sp + 0.5), CHR$(INT(glyphen[k])), notenFarbe(zeichenNote[k \ 5]))
+            TEXT(INT(ox + glyphen[k + 1] * sp + 0.5), INT(oy + glyphen[k + 2] * sp + 0.5), CHR$(INT(glyphen[k])), farben[zeichenNote[k \ 5] + 1])
         ELSEIF glyphen[k + 4] >= 2 THEN
             ' Ein Wort (Titel, D.C. al Fine): (x, y) auf der Grundlinie, x ist
             ' sein rechtes Ende (2), seine Mitte (3) oder sein Anfang (4); 5 ist
@@ -197,7 +237,7 @@ SUB blattZeichnen(ox AS FLOAT, oy AS FLOAT)
             DIM wx AS FLOAT = ox + glyphen[k + 1] * sp
             IF glyphen[k + 4] = 2 THEN wx = wx - TEXT_WIDTH(wort)
             IF glyphen[k + 4] = 3 OR glyphen[k + 4] = 5 THEN wx = wx - TEXT_WIDTH(wort) / 2.0
-            TEXT(INT(wx + 0.5), INT(oy + glyphen[k + 2] * sp - FONT_BASELINE(f, px) + 0.5), wort, notenFarbe(zeichenNote[k \ 5]))
+            TEXT(INT(wx + 0.5), INT(oy + glyphen[k + 2] * sp - FONT_BASELINE(f, px) + 0.5), wort, farben[zeichenNote[k \ 5] + 1])
         ELSE
             textZeichen(INT(glyphen[k]), ox + glyphen[k + 1] * sp, oy + glyphen[k + 2] * sp, glyphen[k + 3] * sp)
         END IF

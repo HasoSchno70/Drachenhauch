@@ -435,6 +435,11 @@ fn note_at(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn notes(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    zahlen(r, &p.stueck.elemente())
+}
+
 fn note_start(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let (_, _, start) = element(r, p, 1)?;
@@ -1238,6 +1243,7 @@ modul!("score",
         befehl!("SCORE_SHAPE_NOTES", "SCORE_SHAPE_NOTES(score: SCORE) AS ARRAY OF INTEGER", shape_notes),
         befehl!("SCORE_NOTES_PLAYING", "SCORE_NOTES_PLAYING(score: SCORE, beat: FLOAT) AS ARRAY OF INTEGER", notes_playing),
         befehl!("SCORE_NOTE_AT", "SCORE_NOTE_AT(score: SCORE, x: FLOAT, y: FLOAT) AS INTEGER", note_at),
+        befehl!("SCORE_NOTES", "SCORE_NOTES(score: SCORE) AS ARRAY OF FLOAT", notes),
         befehl!("SCORE_NOTE_START", "SCORE_NOTE_START(score: SCORE, idx: INTEGER) AS FLOAT", note_start),
         befehl!("SCORE_NOTE_BEATS", "SCORE_NOTE_BEATS(score: SCORE, idx: INTEGER) AS FLOAT", note_beats),
         befehl!("SCORE_NOTE_PITCHES", "SCORE_NOTE_PITCHES(score: SCORE, idx: INTEGER) AS ARRAY OF INTEGER", note_pitches),
@@ -1353,6 +1359,7 @@ doku!(
         ("SCORE_SHAPE_NOTES", "dasselbe zu jedem Dreieck aus SCORE_SHAPES", "the same for each triangle of SCORE_SHAPES"),
         ("SCORE_NOTES_PLAYING", "die Nummern der Noten, die an einem gespielten Schlag klingen", "the indexes of the notes that sound at a played beat"),
         ("SCORE_NOTE_AT", "die Nummer der Note, des Akkords oder der Pause an diesem Punkt des Satzes, -1: keine", "the index of the note, chord or rest at this point of the layout, -1: none"),
+        ("SCORE_NOTES", "alle Elemente auf einmal, je vier Zahlen: Schlag (geschrieben), Dauer in Vierteln, System, Stimme", "all elements at once, four numbers each: beat as written, duration in quarter beats, staff, voice"),
         ("SCORE_NOTE_START", "wo ein Element beginnt (Schlag, geschrieben)", "where an element starts (beat, as written)"),
         ("SCORE_NOTE_BEATS", "die Dauer eines Elements in Vierteln", "the duration of an element in quarter beats"),
         ("SCORE_NOTE_PITCHES", "die MIDI-Toene eines Elements (leer: Pause)", "the MIDI pitches of an element (empty: rest)"),

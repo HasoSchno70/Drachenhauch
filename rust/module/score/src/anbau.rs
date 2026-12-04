@@ -217,6 +217,19 @@ mod tests {
     }
 
     #[test]
+    fn alle_auf_einmal() {
+        let s = stueck("c4/4 {3:2 d/8 e f } g/2 | voice=2 r/2 cross=2 a3/2 | cross=1 staff=2 c3/1 |");
+        let alle = s.elemente();
+        assert_eq!(alle.len(), s.anzahl());
+        for (nr, e) in alle.iter().enumerate() {
+            let (v, k, t) = s.element_nr(nr).unwrap();
+            assert_eq!((e[0], e[1]), (t as f64 / modell::PPQ as f64, s.stimmen[v][k].dauer as f64 / modell::PPQ as f64), "{}", nr);
+        }
+        // (das a steht im unteren System, gehoert aber zur Stimme 2 des oberen)
+        assert_eq!(alle[6], [2.0, 2.0, 2.0, 2.0], "{:?}", alle);
+    }
+
+    #[test]
     fn eine_silbe() {
         let mut s = stueck("lyrics=\"Al-le mei\" c4/4 d e r |");
         s.silbe_setzen(0, 1, 0, "so-").unwrap();

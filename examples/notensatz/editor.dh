@@ -425,12 +425,13 @@ SUB satz()
     nLang = []
     nSys = []
     nStimme = []
+    DIM n AS ARRAY OF FLOAT = SCORE_NOTES(stueck)
     DIM i AS INTEGER
-    FOR i = 0 TO SCORE_COUNT(stueck) - 1
-        ARRAY_PUSH(nVon, SCORE_NOTE_START(stueck, i))
-        ARRAY_PUSH(nLang, SCORE_NOTE_BEATS(stueck, i))
-        ARRAY_PUSH(nSys, SCORE_NOTE_STAFF(stueck, i))
-        ARRAY_PUSH(nStimme, SCORE_NOTE_VOICE(stueck, i))
+    FOR i = 0 TO LEN(n) - 1 STEP 4
+        ARRAY_PUSH(nVon, n[i])
+        ARRAY_PUSH(nLang, n[i + 1])
+        ARRAY_PUSH(nSys, INT(n[i + 2]))
+        ARRAY_PUSH(nStimme, INT(n[i + 3]))
     NEXT
     markieren()
 END SUB
