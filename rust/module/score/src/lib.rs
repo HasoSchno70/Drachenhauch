@@ -1763,7 +1763,11 @@ mod tests {
     /// Die Literale hinter `format!(` und `Err(` in einem Quelltext (ohne
     /// seine Tests), so wie sie dastehen, und ob es ein `format!` ist.
     fn meldungs_literale(quelle: &str) -> Vec<(String, bool)> {
-        let quelle = match quelle.find("#[cfg(test)]\nmod tests") { Some(i) => &quelle[..i], None => quelle };
+        // (ein Windows-Klon hat CRLF: darum nicht "#[cfg(test)]\nmod tests" suchen)
+        let ende = quelle.match_indices("#[cfg(test)]")
+            .find(|(i, k)| quelle[i + k.len()..].trim_start().starts_with("mod tests"))
+            .map_or(quelle.len(), |(i, _)| i);
+        let quelle = &quelle[..ende];
         let mut aus = Vec::new();
         for (kopf, format) in [("format!(", true), ("Err(", false)] {
             for (i, _) in quelle.match_indices(kopf) {
