@@ -82,6 +82,8 @@ mod wippenproben;
 #[cfg(test)]
 mod reitproben;
 #[cfg(test)]
+mod schraegproben;
+#[cfg(test)]
 mod bossproben;
 mod seil;
 mod spiel;

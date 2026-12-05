@@ -549,6 +549,20 @@ CLASS HopView
             DrawSlope(x, y, side, side, side \ 2, TRUE, top)
         CASE "slope_down_low"
             DrawSlope(x, y, side, side \ 2, 0, TRUE, top)
+        CASE "slope_up_flat1", "slope_up_flat2", "slope_up_flat3", "slope_up_flat4"
+            i = VAL(RIGHT$(kind, 1)) - 1
+            DrawSlope(x, y, side, i * side \ 4, (i + 1) * side \ 4, TRUE, top)
+        CASE "slope_down_flat1", "slope_down_flat2", "slope_down_flat3", "slope_down_flat4"
+            i = VAL(RIGHT$(kind, 1)) - 1
+            DrawSlope(x, y, side, (i + 1) * side \ 4, i * side \ 4, TRUE, top)
+        CASE "steep_up_low"
+            DrawSlope(x, y, side, 0, 2 * side, TRUE, top)
+        CASE "steep_up_high"
+            DrawSlope(x, y, side, -side, side, TRUE, top)
+        CASE "steep_down_high"
+            DrawSlope(x, y, side, side, -side, TRUE, top)
+        CASE "steep_down_low"
+            DrawSlope(x, y, side, 2 * side, 0, TRUE, top)
         CASE "bridge_up"
             DrawSlope(x, y, side, 0, side, FALSE, bridge)
         CASE "bridge_down"
@@ -569,11 +583,14 @@ CLASS HopView
         END SELECT
     END SUB
 
-    ' A slope from `a` pixels high on the left to `b` on the right.
+    ' A slope from `a` pixels high on the left to `b` on the right. A steep one
+    ' goes beyond the tile (below 0, above side): only its part inside is drawn.
     SUB DrawSlope(x AS INTEGER, y AS INTEGER, side AS INTEGER, a AS INTEGER, b AS INTEGER, filled AS BOOLEAN, colour AS INTEGER)
         DIM i AS INTEGER
         FOR i = 0 TO side - 1
-            DIM top AS INTEGER = y + side - (a + (b - a) * (i + IIF(b > a, 1, 0)) \ side)
+            DIM high AS INTEGER = a + (b - a) * (i + IIF(b > a, 1, 0)) \ side
+            IF high <= 0 AND (a < 0 OR b < 0) THEN CONTINUE
+            DIM top AS INTEGER = y + side - MIN(high, side)
             IF filled AND top < y + side THEN BOX(x + i, top, x + i, y + side - 1, colors["solid"])
             BOX(x + i, top, x + i, top + side \ 8, colour)
         NEXT

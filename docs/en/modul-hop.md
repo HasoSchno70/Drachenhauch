@@ -582,6 +582,10 @@ else gets a character of its own in the level:
 |---|---|
 | `slope_up_low`, `slope_up_high` | gentle slope up to the right, two tiles |
 | `slope_down_high`, `slope_down_low` | gentle slope down to the right |
+| `slope_up_flat1` to `slope_up_flat4` | gentler still, up over four tiles (1 = the lowest) |
+| `slope_down_flat4` to `slope_down_flat1` | the same, down |
+| `steep_up_low`, `steep_up_high` | steep slope up to the right, two tiles stacked; too steep to walk up, whoever stands on it slides down (unless with `grip`) |
+| `steep_down_high`, `steep_down_low` | the same, down to the right |
 | `bridge_up`, `bridge_down` | one-way slope |
 | `ice` | slippery, like `solid grip 0.12` |
 | `belt_left`, `belt_right` | conveyor belt |
@@ -1073,7 +1077,7 @@ releases it ten seconds after its end.
 
 ## Limits
 
-Slopes up to 45 degrees; only a loop (`loop`), a circle standing on the
+Slopes come in four gradients (a quarter, a half, 45 degrees, and steep at twice that); only a loop (`loop`), a circle standing on the
 ground, is round. Platforms only turn as a seesaw (`tilt`), and never past 45 degrees; freely turning bodies are in `physics2d`. A
 level has at most 4 million tiles and 100,000 things. Enemies only get in each
 other's way with `bump`, and even then only for the one that walks: nobody pushes

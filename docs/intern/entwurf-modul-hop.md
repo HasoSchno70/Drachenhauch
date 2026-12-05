@@ -660,3 +660,15 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   Schritt lässt es davonlaufen.
 * **Wieder aufsteigen erst nach dem Loslassen:** Das Bit in `drin` steht noch vom
   Aufsteigen, weil ein getragenes Ding nicht berührt wird.
+
+**Stufe 33** (2026-12-05): flachere und steilere Schrägen.
+
+* **Neue Arten mit einer Zahl** (`Art::AufFlach(0..3)`, `Art::SteilAuf(0..1)`): Die
+  Höhe je Spalte rechnet `hoehe` aus dem Teil, an dem die Kachel anfängt. Die neuen
+  Namen stehen hinten in `ARTEN`, damit die Nummern der alten bleiben.
+* **Steil heißt: zwei Pixel je Spalte.** Die Figur steigt beim Gehen nur ein Pixel auf
+  einmal, also kommt sie nicht hinauf, ohne dass es eine eigene Regel braucht. Damit sie
+  nicht stehen bleibt, hält auf einer steilen Schräge nichts (`halt_unter` liefert 0) und
+  der Hang zieht fast mit voller Schwere; `grip` der Figur hält trotzdem.
+* **Alles, was Schrägen kennt, nimmt sie mit:** `kacheln_fest` braucht nur, dass die
+  Höhe in einer Kachel nach einer Seite steigt, und das tun alle.

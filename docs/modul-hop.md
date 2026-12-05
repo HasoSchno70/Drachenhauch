@@ -586,6 +586,10 @@ andere bekommt im Level ein eigenes Zeichen:
 |---|---|
 | `slope_up_low`, `slope_up_high` | flache Schräge nach rechts hinauf, zwei Kacheln |
 | `slope_down_high`, `slope_down_low` | flache Schräge nach rechts hinunter |
+| `slope_up_flat1` bis `slope_up_flat4` | noch flacher hinauf, über vier Kacheln (1 = die unterste) |
+| `slope_down_flat4` bis `slope_down_flat1` | ebenso hinunter |
+| `steep_up_low`, `steep_up_high` | steil nach rechts hinauf, zwei Kacheln übereinander; zu steil zum Hinaufgehen, wer darauf steht, rutscht hinunter (außer mit `grip`) |
+| `steep_down_high`, `steep_down_low` | ebenso nach rechts hinunter |
 | `bridge_up`, `bridge_down` | Schräge zum Durchspringen |
 | `ice` | rutschig, wie `solid grip 0.12` |
 | `belt_left`, `belt_right` | Laufband |
@@ -1081,7 +1085,7 @@ sie zehn Sekunden nach seinem Ende frei.
 
 ## Grenzen
 
-Schrägen bis 45 Grad; rund geht es nur im Looping (`loop`), der als Kreis
+Schrägen gibt es in vier Steigungen (ein Viertel, die Hälfte, 45 Grad und steil, doppelt so steil); rund geht es nur im Looping (`loop`), der als Kreis
 über dem Boden steht. Plattformen drehen sich nur als Wippe (`tilt`) und kippen dabei nie über 45 Grad; frei drehende Körper gibt es in `physics2d`.
 Ein Level hat höchstens 4 Millionen Kacheln und 100 000 Dinge. Gegner stehen
 einander nur mit `bump` im Weg, und auch dann nur, wer selbst geht: Niemand schiebt

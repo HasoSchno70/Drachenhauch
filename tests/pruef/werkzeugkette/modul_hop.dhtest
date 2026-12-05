@@ -2529,6 +2529,72 @@ TRUE TRUE TRUE
 TRUE FALSE
 -1 150.0 idle
 dismount TRUE
+=== flache und steile schraegen in der zeichenhilfe
+' slope_up_flat1..4 steigen ueber vier Kacheln, steep_up_low/high doppelt so steil ueber eine.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("schraeg.hop")
+DIM n AS INTEGER
+DIM bild AS IMAGE
+CONST GRAU = RGB(60, 60, 60)
+HOP_LEVEL_START(h, "a")
+SCREEN(256, 160, "hop")
+DIM v AS HopView = NEW HopView(h, 256, 160)
+v.SetColor("solid", GRAU)
+v.SetColor("top", GRAU)
+PRINT HOP_TILE$(h, 1, 8); " "; HOP_TILE$(h, 4, 8); " "; HOP_TILE$(h, 10, 7); " "; HOP_TILE$(h, 10, 8)
+
+WHILE NOT QUITREQUESTED()
+    n = n + 1
+    HOP_SET_INPUT(h, 0, 0, FALSE)
+    HOP_STEP(h, 1 / 60)
+    v.Draw()
+    IF n = 3 THEN
+        SCREENSHOT_SAVE("b.png")
+        bild = LOADIMAGE("b.png")
+        ' Flach: am Ende der ersten Kachel ein Viertel hoch, am Ende der vierten voll.
+        PRINT GETPIXEL(bild, 31, 141) = GRAU; " "; GETPIXEL(bild, 31, 138) = GRAU; " "; GETPIXEL(bild, 79, 130) = GRAU
+        ' Steil: in der Mitte schon eine ganze Kachel hoch, rechts fast zwei.
+        PRINT GETPIXEL(bild, 164, 140) = GRAU; " "; GETPIXEL(bild, 167, 129) = GRAU; " "; GETPIXEL(bild, 167, 126) = GRAU; " "; GETPIXEL(bild, 174, 117) = GRAU; " "; GETPIXEL(bild, 162, 120) = GRAU
+    END IF
+    FLIP()
+WEND
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei schraeg.hop
+level a
+  1 = slope_up_flat1
+  2 = slope_up_flat2
+  3 = slope_up_flat3
+  4 = slope_up_flat4
+  s = steep_up_low
+  S = steep_up_high
+  map
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ..........S#####
+    @1234#####s#####
+    ################
+--- umgebung
+DHRT_FRAMES=10
+--- erwartet
+slope_up_flat1 slope_up_flat4 steep_up_high steep_up_low
+TRUE FALSE TRUE
+TRUE TRUE FALSE TRUE FALSE
 === verlorene ringe in der zeichenhilfe
 ' Ein Treffer kostet die Ringe statt Leben; sie fliegen umher, flackern und vergehen.
 IMPORT "hop"
@@ -2656,8 +2722,8 @@ SUB waehlen(x AS INTEGER, y AS INTEGER)
     tu(6)
     tu(5)
 END SUB
-' Die Feder (zweite in der Liste) auf eine Kachel, und eine Reihe davon.
-waehlen(1100, 256)
+' Die Feder (zweite in der Liste unter den sechs Reihen Kacheln) auf eine Kachel, und eine Reihe davon.
+waehlen(1100, 340)
 ziehen(6, 2, 8, 2)
 ' Eine vereiste Schraege bekommt ihr eigenes Zeichen, eine gewoehnliche nicht.
 waehlen(1086, 190)

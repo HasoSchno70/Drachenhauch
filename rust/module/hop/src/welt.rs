@@ -35,10 +35,18 @@ pub enum Art {
     BandLinks,
     BandRechts,
     Ziel,
+    /// Ein Viertel so steil, ueber vier Kacheln; die Zahl ist das Viertel der
+    /// Hoehe, auf dem die Kachel anfaengt (0 = unten).
+    AufFlach(u8),
+    AbFlach(u8),
+    /// Doppelt so steil, ueber zwei Kacheln uebereinander (0 = die untere).
+    /// Zu steil zum Hinaufgehen: Wer darauf steht, rutscht hinunter.
+    SteilAuf(u8),
+    SteilAb(u8),
 }
 
 /// Name in Datei und Befehl, Art, festes Zeichen der Karte (`\0` = keins).
-pub const ARTEN: [(&str, Art, char); 18] = [
+pub const ARTEN: [(&str, Art, char); 30] = [
     ("empty", Art::Leer, '.'),
     ("solid", Art::Fest, '#'),
     ("slope_up", Art::Auf, '/'),
@@ -57,6 +65,18 @@ pub const ARTEN: [(&str, Art, char); 18] = [
     ("belt_left", Art::BandLinks, '\0'),
     ("belt_right", Art::BandRechts, '\0'),
     ("goal", Art::Ziel, '>'),
+    ("slope_up_flat1", Art::AufFlach(0), '\0'),
+    ("slope_up_flat2", Art::AufFlach(1), '\0'),
+    ("slope_up_flat3", Art::AufFlach(2), '\0'),
+    ("slope_up_flat4", Art::AufFlach(3), '\0'),
+    ("slope_down_flat4", Art::AbFlach(3), '\0'),
+    ("slope_down_flat3", Art::AbFlach(2), '\0'),
+    ("slope_down_flat2", Art::AbFlach(1), '\0'),
+    ("slope_down_flat1", Art::AbFlach(0), '\0'),
+    ("steep_up_low", Art::SteilAuf(0), '\0'),
+    ("steep_up_high", Art::SteilAuf(1), '\0'),
+    ("steep_down_high", Art::SteilAb(1), '\0'),
+    ("steep_down_low", Art::SteilAb(0), '\0'),
 ];
 
 impl Art {
@@ -77,6 +97,10 @@ impl Art {
             Art::AufHoch => t / 2 + c / 2 + 1,
             Art::AbHoch => t / 2 + (t - 1 - c) / 2 + 1,
             Art::AbTief => (t - 1 - c) / 2 + 1,
+            Art::AufFlach(k) => k as i32 * t / 4 + c / 4 + 1,
+            Art::AbFlach(k) => k as i32 * t / 4 + (t - 1 - c) / 4 + 1,
+            Art::SteilAuf(k) => (2 * (c + 1) - k as i32 * t).clamp(0, t),
+            Art::SteilAb(k) => (2 * (t - c) - k as i32 * t).clamp(0, t),
             _ => 0,
         }
     }
@@ -88,12 +112,17 @@ impl Art {
             Art::Ab | Art::StegAb => 0.5,
             Art::AufTief | Art::AufHoch => -0.4,
             Art::AbHoch | Art::AbTief => 0.4,
+            Art::AufFlach(_) => -0.25,
+            Art::AbFlach(_) => 0.25,
+            Art::SteilAuf(_) => -0.9,
+            Art::SteilAb(_) => 0.9,
             _ => 0.0,
         }
     }
 
     pub fn schraeg(self) -> bool {
-        matches!(self, Art::Auf | Art::Ab | Art::AufTief | Art::AufHoch | Art::AbHoch | Art::AbTief | Art::StegAuf | Art::StegAb)
+        matches!(self, Art::Auf | Art::Ab | Art::AufTief | Art::AufHoch | Art::AbHoch | Art::AbTief | Art::StegAuf | Art::StegAb
+            | Art::AufFlach(_) | Art::AbFlach(_) | Art::SteilAuf(_) | Art::SteilAb(_))
     }
 
     /// Links und rechts vertauscht (gespiegelte Kacheln aus Tiled).
@@ -109,6 +138,10 @@ impl Art {
             Art::StegAb => Art::StegAuf,
             Art::BandLinks => Art::BandRechts,
             Art::BandRechts => Art::BandLinks,
+            Art::AufFlach(k) => Art::AbFlach(k),
+            Art::AbFlach(k) => Art::AufFlach(k),
+            Art::SteilAuf(k) => Art::SteilAb(k),
+            Art::SteilAb(k) => Art::SteilAuf(k),
             a => a,
         }
     }
@@ -445,7 +478,9 @@ impl Welt {
     pub fn halt_unter(&self, x: i32, w: i32, fuss: i32) -> (Art, f64) {
         let k = self.kachel_unter(x, w, fuss);
         let glatt = k.map(|k| k.glatt).or_else(|| self.platte_unter(x, w, fuss).map(|i| self.dinge[i].glatt)).unwrap_or(0);
-        (k.map_or(Art::Leer, |k| k.art), 1.0 - glatt as f64 / 100.0)
+        let art = k.map_or(Art::Leer, |k| k.art);
+        // Auf einer steilen Schraege haelt nichts.
+        (art, if matches!(art, Art::SteilAuf(_) | Art::SteilAb(_)) { 0.0 } else { 1.0 - glatt as f64 / 100.0 })
     }
 
     /// Die Plattform, auf der diese Fuesse stehen.
@@ -532,7 +567,7 @@ mod tests {
         let mut n = |m: u64| { z ^= z << 13; z ^= z >> 7; z ^= z << 17; (z >> 11) % m };
         for t in [8, 16, 32] {
             let mut w = Welt { breite: 12, hoehe: 10, t, ..Default::default() };
-            for _ in 0..120 { w.kacheln.push(Kachel::neu(ARTEN[n(18) as usize].1, 0)); }
+            for _ in 0..120 { w.kacheln.push(Kachel::neu(ARTEN[n(ARTEN.len() as u64) as usize].1, 0)); }
             for _ in 0..4000 {
                 let (x, y) = (n((12 * t + 40) as u64) as i32 - 20, n((10 * t) as u64) as i32 - 10);
                 let (b, h) = (1 + n(30) as i32, 1 + n(40) as i32);
@@ -570,5 +605,34 @@ mod tests {
             assert_eq!(runter, rauf);
         }
         for (_, a, _) in ARTEN { assert_eq!(a.gespiegelt().gespiegelt(), a); }
+    }
+
+    /// Hoehen nebeneinanderliegender Kacheln, von links nach rechts.
+    fn verlauf(arten: &[Art], t: i32) -> Vec<i32> { arten.iter().flat_map(|a| (0..t).map(move |c| a.hoehe(c, t))).collect() }
+
+    #[test]
+    fn flache_und_steile_schraegen_gehen_ineinander_ueber() {
+        for t in [8, 10, 12, 16, 32] {
+            // Flach: hoechstens ein Pixel je Spalte, vom Boden bis zur vollen Kachel.
+            let mut h = vec![0];
+            h.extend(verlauf(&[Art::AufFlach(0), Art::AufFlach(1), Art::AufFlach(2), Art::AufFlach(3), Art::Fest], t));
+            assert!(h.windows(2).all(|p| (0..=1).contains(&(p[1] - p[0]))), "{t} {h:?}");
+            let mut rauf = verlauf(&[Art::AufFlach(0), Art::AufFlach(1), Art::AufFlach(2), Art::AufFlach(3)], t);
+            rauf.reverse();
+            assert_eq!(verlauf(&[Art::AbFlach(3), Art::AbFlach(2), Art::AbFlach(1), Art::AbFlach(0)], t), rauf);
+            // Steil: zwei Pixel je Spalte, unten und oben zusammen eine Rampe ueber zwei Kacheln.
+            let unten = verlauf(&[Art::SteilAuf(0)], t);
+            let oben = verlauf(&[Art::SteilAuf(1)], t);
+            let ganz: Vec<i32> = unten.iter().zip(&oben).map(|(u, o)| u + o).collect();
+            assert_eq!(ganz, (0..t).map(|c| 2 * (c + 1)).collect::<Vec<_>>(), "{t}");
+            let mut ab = verlauf(&[Art::SteilAb(0)], t);
+            ab.reverse();
+            assert_eq!(ab, unten);
+            // Gespiegelt heisst jede Schraege wie ihr Gegenstueck und steigt andersherum.
+            for (name, a, _) in ARTEN.iter().filter(|a| a.0.contains("_up")) {
+                assert_eq!(a.gespiegelt().name(), name.replace("_up", "_down"));
+                assert!((0..t).all(|c| a.hoehe(c, t) == a.gespiegelt().hoehe(t - 1 - c, t)), "{name} {t}");
+            }
+        }
     }
 }
