@@ -257,7 +257,7 @@ jobs:
           ref: ${{ env.TAG }}
 
       - name: Pakete einsammeln
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           pattern: drachenhauch-ide-*
           path: dist
