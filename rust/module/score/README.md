@@ -93,6 +93,7 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_FIND_CHORDS(score, staff = 1) AS INTEGER` | finds chord symbols for the notes of all instruments but the drums and puts them above a staff, in place of the old ones; returns how many. A suggestion: a melody can often be harmonized in several ways / sucht Akkordsymbole zu den Noten und setzt sie über ein System, an die Stelle der alten: ein Vorschlag |
 | `SCORE_ACCOMPANY(score, beat, beats, staff = 1, style = "hold")` | writes the chord symbols as notes into the first voice of a staff, from a written beat on so many quarter beats: `hold`, `beat`, `strum`, `arpeggio`, `alberti` or `walking`, see [accompaniment](#accompaniment--begleitung) / die Akkordsymbole als Noten in ein System, in sechs Arten |
 | `SCORE_CHORD_EVENTS(score, style = "hold") AS ARRAY OF FLOAT` | how the chord symbols sound, 5 numbers per note as in `SCORE_EVENTS`: `hold` sustained, `beat` the bass and the chord in turn, `strum` on every beat / wie die Akkordsymbole klingen: gehalten, Bass und Akkord im Wechsel, auf jedem Schlag |
+| `SCORE_FIND(score, notes, mode = "pitches") AS ARRAY OF FLOAT` | finds a motif given as note text (`c5/4 d e`), 5 numbers per match: beat, beats, staff, voice, semitones; `mode` is `pitches`, `intervals` (in any position) and/or `rhythm`, see [finding](#finding--suchen) / sucht ein Motiv, genau, versetzt oder im Rhythmus |
 | `SCORE_TRANSPOSE(score, semitones)` | everything up (or down) by semitones: pitches, keys and chord symbols, intervals keep their spelling / alles um Halbtöne versetzen: Töne, Tonarten, Akkordsymbole |
 | `SCORE_TEMPO(score)` | quarter beats per minute at the start / Viertel je Minute am Anfang |
 | `SCORE_TEMPOS(score) AS ARRAY OF FLOAT` | the tempos as played, two numbers each: beat, quarter beats per minute; under a fermata slower (`fermata=`), in the silent half of a note with a caesura half as fast / die Tempi über die gespielte Zeit, unter einer Fermate langsamer |
@@ -529,6 +530,55 @@ eighth are not broken.
 Grenzen: eine Stimme, kein eigener Rhythmus über die sechs Arten hinaus (ein
 Programm schreibt sein Muster selbst mit `SCORE_PASTE`); Akkorde, die
 innerhalb eines Achtels wechseln, werden nicht gebrochen.
+
+## Finding / Suchen
+
+`SCORE_FIND` looks for a motif in the whole score, given as note text like
+`c5/4 d e`. Each match gives five numbers: the written beat where it begins,
+how many quarter beats it lasts, the staff and the voice (both from 1) and by
+how many semitones it lies higher (negative: lower). `mode` holds one or more
+words:
+
+| word | a match has |
+|---|---|
+| `pitches` | the same pitches (the default) |
+| `intervals` | the same steps from note to note, in any position |
+| `rhythm` | the same note values; with neither of the others only the rhythm counts |
+
+```
+IMPORT "score"
+DIM a AS SCORE = SCORE_NEW("c4/4 d e c | c d e c | e f g/2 | staff=2 clef=bass r/1 | g3/4 a b g | r/1 |")
+PRINT JOIN$(SCORE_FIND(a, "c4 d e", "intervals"), " ")
+' 0.0 3.0 1.0 1.0 0.0 4.0 3.0 1.0 1.0 0.0 4.0 3.0 2.0 1.0 -5.0
+PRINT JOIN$(SCORE_FIND(a, "e4/4 f g/2", "pitches rhythm"), " ")
+' 8.0 4.0 1.0 1.0 0.0
+```
+
+A voice is searched as a line: in a chord its top note, tied notes count once,
+a rest breaks the line. The pitches are the written ones; drum staves are
+left out. Matches may overlap, each is listed. In the note editor
+"Edit → Find ..." (Ctrl+F) and "Find transposed ..." (Ctrl+Shift+F) take the
+selected notes as a suggestion, F3 goes to the next match after the
+selection; with note values in the text the rhythm counts too.
+
+`SCORE_FIND` sucht ein Motiv im ganzen Stück, als Notentext wie `c5/4 d e`.
+Jeder Fund gibt fünf Zahlen: den geschriebenen Schlag, an dem er beginnt, wie
+viele Viertel er dauert, System und Stimme (beide ab 1) und um wie viele
+Halbtöne er höher liegt (negativ: tiefer). `mode` nennt ein Wort oder mehrere:
+
+| Wort | ein Fund hat |
+|---|---|
+| `pitches` | dieselben Töne (die Vorgabe) |
+| `intervals` | dieselben Schritte von Note zu Note, in jeder Lage |
+| `rhythm` | dieselben Notenwerte; ohne die anderen zählt nur der Rhythmus |
+
+Eine Stimme wird als Linie durchsucht: im Akkord der oberste Ton, gebundene
+Noten zählen einmal, eine Pause unterbricht. Gesucht wird nach den
+geschriebenen Tönen; Schlagzeugsysteme bleiben aus. Funde dürfen sich
+überlappen, jeder steht da. Im Noteneditor schlagen „Bearbeiten → Suchen …“
+(Strg+F) und „Versetzt suchen …“ (Strg+Umschalt+F) die gewählten Noten vor,
+F3 geht zum nächsten Fund nach der Auswahl; stehen Notenwerte im Text, zählt
+auch der Rhythmus.
 
 ## Checking / Satz prüfen
 

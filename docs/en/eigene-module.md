@@ -488,7 +488,8 @@ instrument and for consecutive fifths and octaves (`SCORE_CHECK`,
 `SCORE_POINT` tells which beat and which pitch lie there. The module finds
 chord symbols by itself (`SCORE_FIND_CHORDS`), plays them along
 (`SCORE_CHORD_EVENTS`) and writes an accompaniment from them in six styles
-(`SCORE_ACCOMPANY`). If you like, the names of the notes stand below them,
+(`SCORE_ACCOMPANY`). `SCORE_FIND` finds a motif, exactly, transposed or by
+its rhythm. If you like, the names of the notes stand below them,
 and further verses below the song. A full score has several instruments with names, if
 you like with brackets around groups and without empty staves;
 `SCORE_PART_EXTRACT` turns one into a part of its own, for transposing

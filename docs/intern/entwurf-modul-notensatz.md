@@ -819,3 +819,20 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
       Bedingung nie entschied).
     Grenzen: eine Stimme, sechs feste Muster; Akkorde, die innerhalb eines
     Achtels wechseln, werden nicht gebrochen.
+26. **gebaut**: Suchen. `SCORE_FIND` findet ein Motiv als Notentext im
+    ganzen Stück, genau, versetzt (gleiche Intervalle) oder im Rhythmus,
+    fünf Zahlen je Fund (`suchen.rs`). Im Noteneditor „Bearbeiten →
+    Suchen …“ (Strg+F), „Versetzt suchen …“ (Strg+Umschalt+F) und
+    „Weitersuchen“ (F3), `examples/notensatz/suchen.dh`. Funde:
+    - Das erste Suchen setzte die Auswahl zurück und sprang so immer zum
+      ersten Fund; es sucht jetzt wie Weitersuchen nach der Auswahl.
+    - Der Rhythmus zählt im Editor nur, wenn im Text Notenwerte stehen
+      (`/`); sonst hätte die Vorgabe-Viertel jedes Motiv in Achteln
+      verfehlt.
+    - Die Gegenprobe „Rhythmus nie“ griff erst mit einem eigenen Fall, der
+      nur am Rhythmus scheitert (`e4/4 f g/4` gegen `g/2`).
+    - Ein Muster ist selten ein ganzer Takt: gelesen wird es mit
+      `time=free`.
+    - `linie` gab es schon (`pruefen.rs`); die Suche heißt `such_linie`.
+    Grenzen: im Akkord nur der oberste Ton, eine Pause unterbricht, die
+    Töne sind die geschriebenen; Schlagzeug bleibt aus; kein Ersetzen.
