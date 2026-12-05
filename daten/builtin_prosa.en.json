@@ -1,6 +1,6 @@
 {
  "_comment": "Erzeugt aus docs/en und dem englischen Buch von `dhrt doku prosa` -- NICHT von Hand aendern. Der Hover nimmt sie mit DHRT_LANG=en.",
- "count": 2904,
+ "count": 2905,
  "docs": {
   "ABS": "Absolute value.",
   "ACOS": "Arc sine/cosine (x in [-1, 1])",
@@ -538,6 +538,7 @@
   "EPRINT": "line to stderr instead of stdout",
   "ERROR_CODE$": "in CATCH: the code of the error",
   "ERROR_LINE": "in CATCH: the line of the error",
+  "ERROR_MESSAGE$": "a caught message in the language of the runtime, to show it to a person",
   "EURO$": "STRING — display a cent amount in German notation (1999 becomes 19,99 €)",
   "EXEPATH$": "path of the running program file",
   "EXIT": "end immediately, code = return value (0..255, default 0)",

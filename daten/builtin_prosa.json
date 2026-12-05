@@ -1,6 +1,6 @@
 {
  "_comment": "Erzeugt aus docs/ von `dhrt doku prosa` -- NICHT von Hand aendern. Ausfuehrlichere Texte gehoeren in builtin_docs.json (die gewinnen), Korrekturen an einer Beschreibung in das jeweilige docs/module-*.md.",
- "count": 2911,
+ "count": 2912,
  "docs": {
   "ABS": "Absolutbetrag.",
   "ACOS": "Arcus-Sinus/-Cosinus (x in [-1, 1])",
@@ -537,6 +537,7 @@
   "EPRINT": "Zeile nach stderr statt stdout",
   "ERROR_CODE$": "im CATCH: der Code des Fehlers",
   "ERROR_LINE": "im CATCH: die Zeile des Fehlers",
+  "ERROR_MESSAGE$": "eine gefangene Meldung in der Sprache der Laufzeit, um sie einem Menschen zu zeigen",
   "EURO$": "STRING — Cent-Betrag in deutscher Schreibweise anzeigen (1999 wird zu 19,99 €)",
   "EXEPATH$": "Pfad der laufenden Programmdatei",
   "EXIT": "sofort beenden, code = Rückgabewert (0..255, Vorgabe 0)",

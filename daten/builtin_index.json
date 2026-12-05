@@ -3022,6 +3022,11 @@
    "module": "core"
   },
   {
+   "name": "ERROR_MESSAGE$",
+   "signature": "ERROR_MESSAGE$(text) AS STRING",
+   "module": "core"
+  },
+  {
    "name": "ERROR_LINE",
    "signature": "ERROR_LINE() AS INTEGER",
    "module": "core"
