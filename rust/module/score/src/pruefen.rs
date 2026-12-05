@@ -74,9 +74,9 @@ pub fn umfang_lesen(v: &str) -> Ergebnis<(u8, u8)> {
     Ok((a as u8, b as u8))
 }
 
-/// Ein MIDI-Ton als Name im Notentext (mit Kreuzen).
+/// Ein MIDI-Ton als Name im Notentext (schwarze Tasten wie gewohnt: c#, eb, f#, ab, bb).
 pub fn ton_text(m: i32) -> String {
-    const NAME: [&str; 12] = ["c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b"];
+    const NAME: [&str; 12] = ["c", "c#", "d", "eb", "e", "f", "f#", "g", "ab", "a", "bb", "b"];
     format!("{}{}", NAME[m.rem_euclid(12) as usize], m.div_euclid(12) - 1)
 }
 
@@ -225,7 +225,7 @@ mod tests {
         assert!(umfang_lesen("e7-g3").unwrap_err().contains("der tiefste zuerst"));
         assert!(umfang_lesen("g3").is_err());
         assert_eq!(umfang_text((55, 100)), "g3-e7");
-        assert_eq!(ton_text(61), "c#4");
+        assert_eq!((ton_text(61), ton_text(46), ton_text(75)), ("c#4".to_string(), "bb2".to_string(), "eb5".to_string()));
     }
 
     #[test]

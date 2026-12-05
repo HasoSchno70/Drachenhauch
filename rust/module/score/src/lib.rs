@@ -306,7 +306,7 @@ fn part_range(r: &mut Ruf) -> Result<(), Fehler> {
 fn part_set_range(r: &mut Ruf) -> Result<(), Fehler> {
     instrument(r)?;
     let (i, t) = (r.ganz(1)? as usize, if r.anzahl() > 2 { r.text(2)?.trim().to_string() } else { String::new() });
-    let u = if t.is_empty() { None } else { Some(pruefen::umfang_lesen(&t).map_err(|e| r.fehler(&e.replacen("range=", "range ", 1)))?) };
+    let u = if t.is_empty() { None } else { Some(pruefen::umfang_lesen(&t).map_err(|_| r.fehler(&format!("range {} -- erwartet zwei Toene wie c4-a5 (der tiefste zuerst)", t)))?) };
     takte_aendern(r, |s| { s.instrument_umfang(i, u); Ok(()) })
 }
 
@@ -1694,6 +1694,7 @@ doku!(
         ("volume {} -- erwartet 0 bis 100 (Prozent)", "volume {} -- expected 0 to 100 (percent)"),
         ("pan {} -- erwartet -100 (links) bis 100 (rechts)", "pan {} -- expected -100 (left) to 100 (right)"),
         ("range={} -- erwartet zwei Toene wie c4-a5 (der tiefste zuerst)", "range={} -- expected two pitches like c4-a5 (the lowest first)"),
+        ("range {} -- erwartet zwei Toene wie c4-a5 (der tiefste zuerst)", "range {} -- expected two pitches like c4-a5 (the lowest first)"),
         ("rules '{}' -- erwartet range, fifths oder octaves", "rules '{}' -- expected range, fifths or octaves"),
         ("{}:{} -- erwartet {}", "{}:{} -- expected {}"),
         ("ABC hat {} Lieder, keins mit der Nummer {}", "ABC has {} tunes, none with the number {}"),
