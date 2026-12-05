@@ -486,8 +486,9 @@ instrument and for consecutive fifths and octaves (`SCORE_CHECK`,
 (`SCORE_CLICKS`) and which note a played one hits (`SCORE_MATCH`), how punctual and how long it was
 (`SCORE_MATCH_OFFSETS`). For a click
 `SCORE_POINT` tells which beat and which pitch lie there. The module finds
-chord symbols by itself (`SCORE_FIND_CHORDS`) and plays them along
-(`SCORE_CHORD_EVENTS`). If you like, the names of the notes stand below them,
+chord symbols by itself (`SCORE_FIND_CHORDS`), plays them along
+(`SCORE_CHORD_EVENTS`) and writes an accompaniment from them in six styles
+(`SCORE_ACCOMPANY`). If you like, the names of the notes stand below them,
 and further verses below the song. A full score has several instruments with names, if
 you like with brackets around groups and without empty staves;
 `SCORE_PART_EXTRACT` turns one into a part of its own, for transposing

@@ -795,3 +795,27 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
     Grenzen: verdeckte Quinten und Oktaven und Parallelen innerhalb von
     Akkorden werden nicht gesucht. Die Tafel der Umfänge ist ungefähr.
     MusicXML und ABC behalten `range=` nicht.
+25. **gebaut**: Begleitung schreiben. `SCORE_ACCOMPANY` macht aus den
+    Akkordsymbolen Noten in der ersten Stimme eines Systems: gehalten,
+    Bass und Akkord, Akkord auf jedem Schlag, gebrochen, Alberti, laufender
+    Bass (`begleiten.rs`). Im Noteneditor „Bearbeiten → Begleitung
+    schreiben“ für die Auswahl; hat das Stück keine Symbole, sucht der
+    Editor sie vorher (`SCORE_FIND_CHORDS`, ein Strg+Z nimmt beides
+    zurück). Funde:
+    - Eine Lage je Akkord (wie `SCORE_CHORD_EVENTS`) springt; erst die
+      Umkehrung, die sich am wenigsten bewegt, klingt wie gespielt.
+    - Nach der Tonart geschrieben stünde in C-Dur unter `E` ein as; jetzt
+      zählt die Schreibweise vom Grundton des Akkords, der Bass eines
+      Schrägstrichs folgt dem Buchstaben im Symbol, die Annäherung im
+      laufenden Bass dem Akkord, zu dem sie führt.
+    - Der laufende Bass nahm den Zielton immer im selben Fenster und
+      sprang dann eine Oktave (f3, g#2); er nimmt jetzt den nächsten, läuft
+      hinab, wo er hoch liegt, und schlägt nie denselben Ton als
+      Annäherung an.
+    - Der Bass eines Schrägstrichs (`G7/B`) lag oben noch einmal; er liegt
+      jetzt nur unten.
+    - `beat` brauchte keine eigene Prüfung der Eins: der Takt beginnt jede
+      gebrochene Art ohnehin neu (die Gegenprobe zeigte, dass die zweite
+      Bedingung nie entschied).
+    Grenzen: eine Stimme, sechs feste Muster; Akkorde, die innerhalb eines
+    Achtels wechseln, werden nicht gebrochen.

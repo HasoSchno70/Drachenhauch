@@ -91,6 +91,7 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_CHORD_PITCHES(chord) AS ARRAY OF INTEGER` | the MIDI pitches of a chord symbol like `Am7` or `G/B`, the bass first (empty: `N.C.`) / die Töne eines Akkordsymbols |
 | `SCORE_CHORD_NAME$(score, pitches)` | the name of the chord of these MIDI pitches, spelled after the key, empty: none it knows / wie der Akkord aus diesen Tönen heißt |
 | `SCORE_FIND_CHORDS(score, staff = 1) AS INTEGER` | finds chord symbols for the notes of all instruments but the drums and puts them above a staff, in place of the old ones; returns how many. A suggestion: a melody can often be harmonized in several ways / sucht Akkordsymbole zu den Noten und setzt sie über ein System, an die Stelle der alten: ein Vorschlag |
+| `SCORE_ACCOMPANY(score, beat, beats, staff = 1, style = "hold")` | writes the chord symbols as notes into the first voice of a staff, from a written beat on so many quarter beats: `hold`, `beat`, `strum`, `arpeggio`, `alberti` or `walking`, see [accompaniment](#accompaniment--begleitung) / die Akkordsymbole als Noten in ein System, in sechs Arten |
 | `SCORE_CHORD_EVENTS(score, style = "hold") AS ARRAY OF FLOAT` | how the chord symbols sound, 5 numbers per note as in `SCORE_EVENTS`: `hold` sustained, `beat` the bass and the chord in turn, `strum` on every beat / wie die Akkordsymbole klingen: gehalten, Bass und Akkord im Wechsel, auf jedem Schlag |
 | `SCORE_TRANSPOSE(score, semitones)` | everything up (or down) by semitones: pitches, keys and chord symbols, intervals keep their spelling / alles um Halbtöne versetzen: Töne, Tonarten, Akkordsymbole |
 | `SCORE_TEMPO(score)` | quarter beats per minute at the start / Viertel je Minute am Anfang |
@@ -471,6 +472,63 @@ Limits: triplets are not reduced (an error says where); a note that goes on
 past the end of the passage is struck again there.
 Grenzen: Triolen werden nicht zusammengezogen (ein Fehler sagt, wo); ein
 Ton, der über das Ende der Stelle hinausklingt, wird dort neu angeschlagen.
+
+## Accompaniment / Begleitung
+
+`SCORE_ACCOMPANY` turns the chord symbols into notes. The first voice of the
+staff gets them from a written beat on, the other voices of the staff rest
+there; the symbols are those of the first staff that has any.
+
+| style | what is written |
+|---|---|
+| `hold` | the chord with its bass, held until the next symbol, tied over the bar line |
+| `beat` | the bass on the first beat of each measure and of each new chord, the chord on the others |
+| `strum` | the chord with its bass on every beat |
+| `arpeggio` | broken in eighths: the bass, then the chord up and down |
+| `alberti` | eighths low, high, middle, high |
+| `walking` | a bass line in quarters through the notes of the chord, before a new chord a semitone beside its bass |
+
+From one chord to the next the notes move as little as they can (voice
+leading). In a bass clef the chord lies around g3 and the bass below it, in a
+treble clef an octave higher. Notes are spelled after the chord (`E` has a
+g#, `Ab` a c), the bass of `C/A#` as written. A walking bass begins on the bass
+note nearest to the last one and goes down where it lies high. A score with
+`written=on` gets its accompaniment as its player reads it.
+
+`SCORE_ACCOMPANY` schreibt die Akkordsymbole als Noten. Die erste Stimme des
+Systems bekommt sie ab einem geschriebenen Schlag, die anderen Stimmen des
+Systems schweigen dort; die Symbole sind die des ersten Systems, das welche hat.
+
+| Art | was geschrieben wird |
+|---|---|
+| `hold` | der Akkord mit seinem Bass, gehalten bis zum nächsten Symbol, über den Taktstrich gebunden |
+| `beat` | der Bass auf der Eins jedes Takts und jedes neuen Akkords, sonst der Akkord |
+| `strum` | der Akkord mit Bass auf jedem Schlag |
+| `arpeggio` | gebrochen in Achteln: der Bass, dann der Akkord hinauf und hinab |
+| `alberti` | Achtel unten, oben, Mitte, oben |
+| `walking` | eine Basslinie in Vierteln durch die Töne des Akkords, vor einem neuen Akkord ein Halbton neben dessen Bass |
+
+Von Akkord zu Akkord bewegen sich die Töne so wenig wie möglich
+(Stimmführung). Im Bassschlüssel liegt der Akkord um g3 und der Bass darunter,
+im Violinschlüssel eine Oktave höher. Geschrieben wird nach dem Akkord (`E`
+hat ein gis, `Ab` ein c), der Bass von `C/A#` wie im Symbol. Ein laufender
+Bass beginnt mit dem Basston, der dem letzten am nächsten liegt, und läuft
+hinab, wo er hoch liegt. Eine Partitur mit `written=on` bekommt die
+Begleitung, wie ihr Spieler sie liest.
+
+```basic
+IMPORT "score"
+DIM s AS SCORE = SCORE_NEW("""C""c5/2 e5 | ""Am""a4/2 ""G7/B""b4 | staff=2 clef=bass r/1 | r/1 |")
+SCORE_ACCOMPANY(s, 0, 8, 2)              ' <c3 g3 c4 e4>/1 | <a2 a3 c4 e4>/2 <b2 g3 d4 f4>/2 |
+SCORE_ACCOMPANY(s, 4, 4, 2, "alberti")   ' measure 2: a3/8 e4/8 c4/8 e4/8 g3/8 f4/8 d4/8 f4/8
+```
+
+Limits: one voice, no rhythm of its own beyond the six styles (a program
+writes its own pattern with `SCORE_PASTE`); chords that change within an
+eighth are not broken.
+Grenzen: eine Stimme, kein eigener Rhythmus über die sechs Arten hinaus (ein
+Programm schreibt sein Muster selbst mit `SCORE_PASTE`); Akkorde, die
+innerhalb eines Achtels wechseln, werden nicht gebrochen.
 
 ## Checking / Satz prüfen
 
