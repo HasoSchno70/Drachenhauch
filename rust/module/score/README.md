@@ -92,6 +92,7 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_CHORD_NAME$(score, pitches)` | the name of the chord of these MIDI pitches, spelled after the key, empty: none it knows / wie der Akkord aus diesen Tönen heißt |
 | `SCORE_FIND_CHORDS(score, staff = 1) AS INTEGER` | finds chord symbols for the notes of all instruments but the drums and puts them above a staff, in place of the old ones; returns how many. A suggestion: a melody can often be harmonized in several ways / sucht Akkordsymbole zu den Noten und setzt sie über ein System, an die Stelle der alten: ein Vorschlag |
 | `SCORE_ACCOMPANY(score, beat, beats, staff = 1, style = "hold")` | writes the chord symbols as notes into the first voice of a staff, from a written beat on so many quarter beats: `hold`, `beat`, `strum`, `arpeggio`, `alberti` or `walking`, see [accompaniment](#accompaniment--begleitung) / die Akkordsymbole als Noten in ein System, in sechs Arten |
+| `SCORE_HARMONIZE(score, beat, beats, staff = 1, how = "thirds")` | writes a second voice to the first voice of a staff, from a written beat on for so many quarter beats, into voice 2: `thirds` or `sixths` in the key, `chords` a note of the chord symbol, each below the melody or with `above` above it, see [second voice](#second-voice--zweite-stimme) / eine zweite Stimme zur Melodie, in Terzen, Sexten oder nach den Akkordsymbolen |
 | `SCORE_CHORD_EVENTS(score, style = "hold") AS ARRAY OF FLOAT` | how the chord symbols sound, 5 numbers per note as in `SCORE_EVENTS`: `hold` sustained, `beat` the bass and the chord in turn, `strum` on every beat / wie die Akkordsymbole klingen: gehalten, Bass und Akkord im Wechsel, auf jedem Schlag |
 | `SCORE_FIND(score, notes, mode = "pitches") AS ARRAY OF FLOAT` | finds a motif given as note text (`c5/4 d e`), 5 numbers per match: beat, beats, staff, voice, semitones; `mode` is `pitches`, `intervals` (in any position) and/or `rhythm`, see [finding](#finding--suchen) / sucht ein Motiv, genau, versetzt oder im Rhythmus |
 | `SCORE_TRANSPOSE(score, semitones)` | everything up (or down) by semitones: pitches, keys and chord symbols, intervals keep their spelling / alles um Halbtöne versetzen: Töne, Tonarten, Akkordsymbole |
@@ -530,6 +531,55 @@ eighth are not broken.
 Grenzen: eine Stimme, kein eigener Rhythmus über die sechs Arten hinaus (ein
 Programm schreibt sein Muster selbst mit `SCORE_PASTE`); Akkorde, die
 innerhalb eines Achtels wechseln, werden nicht gebrochen.
+
+## Second voice / Zweite Stimme
+
+`SCORE_HARMONIZE` writes a second voice to the melody in the first voice of a
+staff, into voice 2 of the same staff; what stood there in the passage goes,
+the melody stays. `how` holds one word, if you like with `above`:
+
+| how | the second voice |
+|---|---|
+| `thirds` | a third below in the key (the default) |
+| `sixths` | a sixth below in the key |
+| `chords` | the note of the chord symbol that fits best: a third, else a sixth, else a fourth or fifth; a note that fits no chord tone gets a third |
+| `thirds above`, `sixths above`, `chords above` | the same above the melody |
+
+```
+IMPORT "score"
+DIM a AS SCORE = SCORE_NEW("key=G g4/4 a b c5 | d5/2 r/2 |")
+SCORE_HARMONIZE(a, 0, 8)
+PRINT SCORE_TEXT$(a)
+' voice=2: e4/4 f#4/4 g4/4 a4/4 | b4/2 s/2 |
+```
+
+In a chord the melody is its top note. A note with an accidental outside the
+key keeps it below (`c#5` gets `a#4`), a tied note keeps its partner, where
+the melody rests the second voice is silent (`s`). Articulation goes along,
+lyrics, dynamics and fingering stay above. With `chords` it needs chord
+symbols (`SCORE_FIND_CHORDS`); a score with `written=on` gets its second voice
+as its player reads it. In the note editor "Edit → Second voice" writes it
+for each selected staff and looks for missing chord symbols first.
+
+`SCORE_HARMONIZE` schreibt zur Melodie in der ersten Stimme eines Systems eine
+zweite, in Stimme 2 desselben Systems; was dort in der Stelle stand, geht, die
+Melodie bleibt. `how` nennt ein Wort, auf Wunsch mit `above`:
+
+| how | die zweite Stimme |
+|---|---|
+| `thirds` | eine Terz darunter in der Tonart (die Vorgabe) |
+| `sixths` | eine Sexte darunter in der Tonart |
+| `chords` | der Ton des Akkordsymbols, der am besten passt: eine Terz, sonst eine Sexte, sonst Quarte oder Quinte; ein Ton, zu dem keiner passt, bekommt eine Terz |
+| `thirds above`, `sixths above`, `chords above` | dasselbe über der Melodie |
+
+Im Akkord ist die Melodie sein oberster Ton. Ein Vorzeichen außerhalb der
+Tonart bleibt unten erhalten (`c#5` bekommt `a#4`), ein gebundener Ton behält
+seinen Partner, wo die Melodie schweigt, schweigt auch die zweite Stimme
+(`s`). Artikulation geht mit, Liedtext, Stärken und Fingersatz bleiben oben.
+`chords` braucht Akkordsymbole (`SCORE_FIND_CHORDS`); eine Partitur mit
+`written=on` bekommt die zweite Stimme, wie ihr Spieler liest. Im Noteneditor
+schreibt „Bearbeiten → Zweite Stimme“ sie für jedes gewählte System und sucht
+fehlende Akkordsymbole vorher.
 
 ## Finding / Suchen
 

@@ -836,3 +836,25 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
     - `linie` gab es schon (`pruefen.rs`); die Suche heißt `such_linie`.
     Grenzen: im Akkord nur der oberste Ton, eine Pause unterbricht, die
     Töne sind die geschriebenen; Schlagzeug bleibt aus; kein Ersetzen.
+27. **gebaut**: Zweite Stimme. `SCORE_HARMONIZE` schreibt zur ersten
+    Stimme eines Systems eine zweite in Stimme 2: Terzen oder Sexten in der
+    Tonart, oder nach den Akkordsymbolen der Ton, der am besten passt (Terz,
+    Sexte, dann Quarte oder Quinte), darunter oder mit `above` darüber
+    (`zweistimmig.rs`). Im Noteneditor „Bearbeiten → Zweite Stimme“ für
+    jedes gewählte System; fehlen Akkordsymbole, sucht der Editor sie
+    vorher. Ein gebundener Ton behält seinen Partner über einen
+    Akkordwechsel (sonst bände der Bogen zwei verschiedene Töne); wo die
+    Melodie schweigt, füllt die zweite Stimme unsichtbar (`s`). Funde:
+    - Ein Ton unter c0 fiel erst beim Wiedereinlesen auf („unerwartet
+      '/1'“); er ist jetzt eine eigene Meldung mit dem Namen des Tons.
+    - Drei Stellen waren überflüssig, Gegenproben und Nachdenken zeigten
+      es: der Bass eines Schrägstrichs steht schon in den Tönen des
+      Griffs, das Zurücksetzen des letzten Bogens erledigt `herausnehmen`,
+      und im Editor kann ein zweiter Fehler im CATCH ohnehin nicht noch
+      einmal gefangen werden.
+    - Die Probe „nicht klingend“ griff erst mit einer Klarinette nach
+      Akkordsymbolen: geschrieben verglichen, passte unter d5 ein g statt
+      fis; bei Terzen in der Tonart ist es geschrieben wie klingend gleich.
+    Grenzen: die zweite Stimme steht immer in Stimme 2, auch darüber (die
+    Hälse zeigen dann nach unten); feste Abstände, keine Gegenbewegung;
+    `chords` schaut nur auf den Ton der Melodie, nicht auf die Linie.
