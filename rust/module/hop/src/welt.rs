@@ -5,6 +5,7 @@
 //! unter diesen Fuessen?). Bewegt wird Pixel fuer Pixel, siehe figur.rs.
 
 use crate::figur::Figur;
+use crate::kriechen::Seite;
 use crate::sprache::W;
 
 /// Innen rechnet alles mit 120 Schritten je Sekunde.
@@ -80,6 +81,17 @@ impl Art {
         }
     }
 
+    /// Wie stark es auf ihr bergab zieht, nach rechts positiv (Anteil der Schwere).
+    pub fn hang(self) -> f64 {
+        match self {
+            Art::Auf | Art::StegAuf => -0.5,
+            Art::Ab | Art::StegAb => 0.5,
+            Art::AufTief | Art::AufHoch => -0.4,
+            Art::AbHoch | Art::AbTief => 0.4,
+            _ => 0.0,
+        }
+    }
+
     pub fn schraeg(self) -> bool {
         matches!(self, Art::Auf | Art::Ab | Art::AufTief | Art::AufHoch | Art::AbHoch | Art::AbTief | Art::StegAuf | Art::StegAb)
     }
@@ -107,7 +119,17 @@ pub struct Kachel {
     pub art: Art,
     /// Zum Zeichnen: das Zeichen der Karte (Unicode) oder die GID aus Tiled.
     pub bild: i64,
+    /// Was ihr zu vollem Halt fehlt, in Prozent.
+    pub glatt: u8,
 }
+
+impl Kachel {
+    /// So glatt, wie diese Art von sich aus ist.
+    pub fn neu(art: Art, bild: i64) -> Kachel { Kachel { art, bild, glatt: if art == Art::Eis { 88 } else { 0 } } }
+}
+
+/// Aus einem Halt von 0 bis 1.
+pub fn glatt(halt: f64) -> u8 { 100 - (halt * 100.0).round() as u8 }
 
 /// Eine Plattform, die im Wechsel fest und durchlaessig ist, in Schritten.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -238,6 +260,8 @@ pub struct Ding {
     pub drin: u8,
     /// Zum Durchspringen.
     pub steg: bool,
+    /// Wie eine Kachel.
+    pub glatt: u8,
     pub fahrt: Option<Fahrt>,
     /// Eine Tuer: ist sie offen, und soll sie es sein? Eine Plattform ist
     /// `offen`, solange man hindurchkommt.
@@ -249,8 +273,18 @@ pub struct Ding {
     /// wie schnell sein Ende ist und wie weit es aus der Ruhe ist.
     pub v: (f64, f64),
     pub r: (f64, f64),
+    /// Ein Gegner mit `crawl`: an welcher Seite er gerade haftet.
+    pub haftet: Seite,
     /// Ein Gegner steckt in seinem Panzer: 0 = er liegt, sonst rutscht er dorthin.
     pub panzer: Option<i32>,
+    /// Ein Gegner in einer spaeteren Phase: was er im Level ist, und wie gross.
+    pub urform: Option<(usize, i32, i32)>,
+    /// Bis zu diesem Schritt trifft ihn nichts, auch kein Tritt.
+    pub gefeit: u64,
+    /// Ein Gegner rief ihn.
+    pub gerufen: bool,
+    /// So lange rief er selbst keinen.
+    pub ruf: u32,
     /// Schritte: Sprung, Broeckeln oder Alter; und bis zum naechsten Schuss oder
     /// wie lange der Panzer schon liegt.
     pub uhr: u32,
@@ -258,6 +292,8 @@ pub struct Ding {
     /// Im Spiel dazugekommen, und seit wann es weg ist.
     pub frisch: bool,
     pub weg: u64,
+    /// Ein verstreuter Gegenstand: so viele Schritte bleibt er noch.
+    pub streut: u32,
     /// Mit HOP_THING_SET geaenderte eigene Werte.
     pub werte: Vec<(String, W)>,
 }
@@ -292,11 +328,13 @@ pub struct Welt {
 impl Welt {
     /// Die Kachel an einer Stelle. Links und rechts ist die Welt fest zu,
     /// oben und unten offen (unten faellt man hinaus).
-    pub fn art(&self, tx: i32, ty: i32) -> Art {
-        if tx < 0 || tx >= self.breite { Art::Fest }
-        else if ty < 0 || ty >= self.hoehe { Art::Leer }
-        else { self.kacheln[(ty * self.breite + tx) as usize].art }
+    pub fn kachel(&self, tx: i32, ty: i32) -> Kachel {
+        if tx < 0 || tx >= self.breite { Kachel::neu(Art::Fest, 0) }
+        else if ty < 0 || ty >= self.hoehe { Kachel::neu(Art::Leer, 0) }
+        else { self.kacheln[(ty * self.breite + tx) as usize] }
     }
+
+    pub fn art(&self, tx: i32, ty: i32) -> Art { self.kachel(tx, ty).art }
 
     pub fn art_bei(&self, x: i32, y: i32) -> Art { self.art(x.div_euclid(self.t), y.div_euclid(self.t)) }
 
@@ -328,6 +366,13 @@ impl Welt {
     /// Liegt eine Flaeche zum Durchspringen genau auf Hoehe `fuss` unter
     /// `x..x+w`? Das obere Ende einer Leiter ist auch eine.
     pub fn steg_auf(&self, x: i32, w: i32, fuss: i32) -> bool {
+        self.kachel_steg(x, w, fuss) || self.platten.iter().any(|&i| {
+            let d = &self.dinge[i];
+            d.steg && d.im_weg() && !self.ohne.contains(&Some(i)) && d.y == fuss && x < d.x + d.w && d.x < x + w
+        })
+    }
+
+    fn kachel_steg(&self, x: i32, w: i32, fuss: i32) -> bool {
         let t = self.t;
         let ty = fuss.div_euclid(t);
         let o = fuss - ty * t;
@@ -343,10 +388,22 @@ impl Welt {
             };
             if ja { return true; }
         }
-        self.platten.iter().any(|&i| {
-            let d = &self.dinge[i];
-            d.steg && d.im_weg() && !self.ohne.contains(&Some(i)) && d.y == fuss && x < d.x + d.w && d.x < x + w
-        })
+        false
+    }
+
+    /// Die Kachel, auf der diese Fuesse stehen: die unter der Mitte, sonst die
+    /// unter einer Ecke (auf einer Schraege traegt nur eine).
+    fn kachel_unter(&self, x: i32, w: i32, fuss: i32) -> Option<Kachel> {
+        [x + w / 2, x, x + w - 1].into_iter()
+            .find(|&x| self.kacheln_fest(x, fuss, 1, 1) || self.kachel_steg(x, 1, fuss))
+            .map(|x| self.kachel(x.div_euclid(self.t), fuss.div_euclid(self.t)))
+    }
+
+    /// Worauf das steht und wie gut es dort haelt (0 bis 1).
+    pub fn halt_unter(&self, x: i32, w: i32, fuss: i32) -> (Art, f64) {
+        let k = self.kachel_unter(x, w, fuss);
+        let glatt = k.map(|k| k.glatt).or_else(|| self.platte_unter(x, w, fuss).map(|i| self.dinge[i].glatt)).unwrap_or(0);
+        (k.map_or(Art::Leer, |k| k.art), 1.0 - glatt as f64 / 100.0)
     }
 
     /// Die Plattform, auf der diese Fuesse stehen.
@@ -355,6 +412,14 @@ impl Welt {
             let d = &self.dinge[i];
             d.im_weg() && d.y == fuss && x < d.x + d.w && d.x < x + w
         })
+    }
+
+    /// Eine Stelle an einem festen Ding in diesem Rechteck; `None`, wenn dort auch
+    /// eine Kachel haelt.
+    pub fn mitnehmer(&self, (x, y, w, h): (i32, i32, i32, i32)) -> Option<(i32, i32)> {
+        if self.kacheln_fest(x, y, w, h) { return None; }
+        let d = self.platten.iter().map(|&i| &self.dinge[i]).find(|d| !d.steg && d.im_weg() && d.trifft(x, y, w, h))?;
+        Some((x.max(d.x), y.max(d.y)))
     }
 
     /// Ihre Geschwindigkeit in Pixeln je Sekunde.
@@ -421,7 +486,7 @@ mod tests {
         let mut n = |m: u64| { z ^= z << 13; z ^= z >> 7; z ^= z << 17; (z >> 11) % m };
         for t in [8, 16, 32] {
             let mut w = Welt { breite: 12, hoehe: 10, t, ..Default::default() };
-            for _ in 0..120 { w.kacheln.push(Kachel { art: ARTEN[n(18) as usize].1, bild: 0 }); }
+            for _ in 0..120 { w.kacheln.push(Kachel::neu(ARTEN[n(18) as usize].1, 0)); }
             for _ in 0..4000 {
                 let (x, y) = (n((12 * t + 40) as u64) as i32 - 20, n((10 * t) as u64) as i32 - 10);
                 let (b, h) = (1 + n(30) as i32, 1 + n(40) as i32);

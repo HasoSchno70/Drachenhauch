@@ -300,7 +300,7 @@ fn gegner_fahren_mit_und_kommen_heim() {
     for _ in 0..500 { still(&mut s, 1); assert_eq!(s.w.dinge[0].x - s.w.dinge[1].x, d); }
     // Nach dem Tod der Figur stehen Lebende am Platz, Besiegte bleiben weg.
     let mut s = spiel("enemy g\n  walk", "............\n.@..g...g...\n############");
-    let fest = crate::welt::Kachel { art: crate::welt::Art::Fest, bild: 35 };
+    let fest = crate::welt::Kachel::neu(crate::welt::Art::Fest, 35);
     assert!(!s.kachel_setzen(12 + 8, fest), "auch ein Gegner ist im Weg");
     assert!(s.kachel_setzen(8, fest));
     s.toeten(0);
@@ -321,7 +321,7 @@ fn stand_und_wieder_laden() {
     let (t, f) = (nr(&s, "t"), nr(&s, "s"));
     s.w.dinge[t].soll = true;
     s.w.dinge[f].werte.push(("farbe".into(), crate::sprache::W::Text("blau".into())));
-    s.kachel_setzen(2, crate::welt::Kachel { art: crate::welt::Art::Eis, bild: 5 });
+    s.kachel_setzen(2, crate::welt::Kachel::neu(crate::welt::Art::Eis, 5));
     let stand = s.sichern();
     let mut n = Spiel::neu(s.k.clone());
     n.laden(&stand).unwrap();
@@ -341,8 +341,8 @@ fn stand_und_wieder_laden() {
 #[test]
 fn volle_welt_bleibt_heil_und_gleich() {
     let bau = |keim: u64| {
-        let kopf = "hero\n  health 99999\n  safe 100\n  air_jumps 1\nenemy g\n  walk\n  hop 700\n  shoot s 300\n  health 9\nenemy j\n  chase 90\n  edge\n  back 400\nenemy f\n  fly\n  chase 70\nshot s\n  aim\nplatform p\n  move 40 -24\n  time 700\nblock b\n  step 100\n  back 300\ndoor t\n  size 8 24\nmark m\n  holds t\nmark w\n  wind 30 -80";
-        let mut s = spiel(kopf, "....................\n.@....g....j....f...\n====================\n..p.......p.........\n.....b.b.b....t..m..\n.g..j....g....t.....\n########....########\n....w........w......\n.j......g......p....\n####################");
+        let kopf = "hero\n  health 99999\n  safe 100\n  air_jumps 1\nenemy g\n  walk\n  hop 700\n  shoot s 300\n  health 9\nenemy j\n  chase 90\n  edge\n  back 400\nenemy f\n  fly\n  chase 70\nenemy c\n  size 10 10\n  speed 90\n  crawl\n  chase 60\n  shell 200 300\n  back 400\nshot s\n  aim\nplatform p\n  move 40 -24\n  time 700\nblock b\n  step 100\n  back 300\ndoor t\n  size 8 24\nmark m\n  holds t\nmark w\n  wind 30 -80";
+        let mut s = spiel(kopf, "....................\n.@....g....j....f...\n====================\n..p.......p..c......\n.....b.b.b....t..m..\n.g..j....g....t.....\n########....########\n....w..c.....w..c...\n.j......g......p....\n####################");
         let mut z = Z(keim);
         for schritt in 0..20_000 {
             if z.n(10) == 0 { s.f[0].eingeben(Eingabe { x: z.n(3) as f64 - 1.0, y: z.n(3) as f64 - 1.0, sprung: z.n(2) == 0, ..Default::default() }); }
@@ -368,7 +368,7 @@ fn fehler_der_neuen_zeilen() {
         ("enemy g\n  shoot s 100\nitem s", "t:2: s steht hier fuer ein Ding der Art shot"),
         ("mark m\n  opens m", "t:2: m steht hier fuer ein Ding der Art door"),
         ("enemy g\n  speed -4", "t:2: speed muss 0 bis 5000 sein"),
-        ("door t\n  walk", "t:2: door kennt 'walk' nicht -- es gibt size, key, open, name = ..."),
+        ("door t\n  walk", "t:2: door kennt 'walk' nicht -- es gibt size, key, open, grip, name = ..."),
         ("block b\n  head 3", "t:2: am Ende steht noch '3'"),
         ("boss b", "t:1: ohne Einzug steht tile, hero, item"),
     ] {

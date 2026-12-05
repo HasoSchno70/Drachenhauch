@@ -1,6 +1,8 @@
 //! Kisten aufheben, tragen und werfen. Eine getragene Kiste ist nicht `da`:
 //! sie haelt niemanden auf, dafuer ist die Figur so viel groesser.
 
+use crate::figur::naeher;
+use crate::leben::FALL;
 use crate::spiel::Spiel;
 use crate::welt::DT;
 
@@ -8,6 +10,10 @@ type Rechteck = (i32, i32, i32, i32);
 
 /// So weit reichen ihre Arme.
 const NAH: i32 = 4;
+/// Was eine Kiste auf Eis bremst, waere es ganz stumpf (Pixel je Sekunde im
+/// Quadrat), und so schnell wird sie dort bergab.
+const REIBUNG: f64 = 200.0;
+const BERGAB: f64 = 225.0;
 
 impl Spiel {
     /// Hebt die Kiste vor Spieler `p` ueber den Kopf, sonst die unter ihm.
@@ -50,8 +56,35 @@ impl Spiel {
         !wer.is_empty()
     }
 
-    /// Eine Kiste im Flug, ein Schritt zur Seite.
-    pub fn kiste_fliegt(&mut self, i: usize) {
+    /// Liegt die Kiste auf Eis?
+    pub fn auf_eis(&self, i: usize) -> bool {
+        let d = &self.w.dinge[i];
+        self.liegt(i) && self.w.halt_unter(d.x, d.w, d.y + d.h).1 < 0.5
+    }
+
+    /// Eine Kiste am Boden haelt sofort an, ausser auf Eis. Dort zieht es sie
+    /// auch bergab.
+    pub fn kiste_gleitet(&mut self, i: usize) {
+        if !self.auf_eis(i) {
+            let d = &mut self.w.dinge[i];
+            (d.v.0, d.r.0) = (0.0, 0.0);
+            return;
+        }
+        let d = &self.w.dinge[i];
+        let (art, halt) = self.w.halt_unter(d.x, d.w, d.y + d.h);
+        let zug = FALL.0 * art.hang() * (1.0 - halt);
+        let hin = zug.signum();
+        self.w.ohne = [Some(i), None];
+        let zieht = zug != 0.0 && d.v.0 * hin < BERGAB && !self.w.fest(d.x + hin as i32, d.y, d.w, d.h);
+        self.w.ohne = [None; 2];
+        let d = &mut self.w.dinge[i];
+        if zieht { d.v.0 = hin * (d.v.0 * hin + zug.abs() * DT).min(BERGAB); }
+        d.v.0 = naeher(d.v.0, 0.0, REIBUNG * halt * DT);
+    }
+
+    /// Eine Kiste in Fahrt, ein Schritt zur Seite. Mit `kleben` bleibt sie bergab
+    /// am Boden, statt jeden Pixel neu zu fallen.
+    pub fn kiste_fliegt(&mut self, i: usize, kleben: bool) {
         let d = &mut self.w.dinge[i];
         let weg = d.r.0 + d.v.0 * DT;
         d.r.0 = weg - weg.round();
@@ -69,6 +102,9 @@ impl Spiel {
                 return;
             }
             self.schieben(i, s, 0, &mut vec![]);
+            let d = &self.w.dinge[i];
+            let (x, w, fuss) = (d.x, d.w, d.y + d.h + 1);
+            if kleben && !self.liegt(i) && (self.w.fest(x, fuss, w, 1) || self.w.steg_auf(x, w, fuss)) { self.schieben(i, 0, 1, &mut vec![]); }
         }
     }
 

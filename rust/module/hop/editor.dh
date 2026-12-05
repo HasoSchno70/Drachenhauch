@@ -1,0 +1,784 @@
+' editor -- paints the levels of a .hop file.
+'
+'   dhrt run pakete/hop/editor.dh -- forest.hop
+'
+' Only the map of a level changes, and a line like `o = coin` when something
+' new appears in it; everything else in the file stays as it is, comments
+' included. The heroes, items and enemies are written in the file itself: the
+' editor notices when it has changed and reads it again.
+
+IMPORT "hop"
+IMPORT "hop/view.dh"
+
+CONST SCREEN_W = 640
+CONST SCREEN_H = 360
+CONST BAR = 18
+CONST FOOT = 16
+CONST PANEL = 132
+CONST AREA_W = SCREEN_W - PANEL
+CONST AREA_H = SCREEN_H - BAR - FOOT
+
+' The file
+DIM path AS STRING
+DIM text AS STRING           ' what hop has read last; always playable
+DIM saved AS STRING          ' what is on the disk
+DIM savedAt AS INTEGER
+DIM seenAt AS INTEGER        ' when somebody last changed it
+DIM lines AS ARRAY OF STRING
+DIM game AS HOP
+DIM view AS HopView
+DIM running AS BOOLEAN       ' is there a level to show?
+
+' The level in it
+DIM level AS STRING
+DIM mapLine AS INTEGER       ' the line `map`
+DIM signLine AS INTEGER      ' where the next `o = coin` belongs
+DIM signs AS MAP OF STRING   ' character -> name
+DIM grid AS ARRAY OF STRING  ' the rows
+DIM columns AS INTEGER
+
+' What can be painted
+DIM tileNames AS ARRAY OF STRING = ["solid", "slope_up", "slope_down", "bridge", "ladder", "water", "slope_up_low", "slope_up_high", "slope_down_high", "slope_down_low", "spikes", "goal", "bridge_up", "bridge_down", "ice", "belt_left", "belt_right", "start", "slope_up grip 0.12", "slope_down grip 0.12", "slope_up_low grip 0.12", "slope_up_high grip 0.12", "slope_down_high grip 0.12", "slope_down_low grip 0.12"]
+DIM tileSigns AS STRING = "#/\=H~    ^>     @      "
+DIM thingNames AS ARRAY OF STRING
+DIM thingKinds AS ARRAY OF STRING
+DIM thingTop AS INTEGER
+DIM brush AS STRING = "solid"
+
+' The picture
+DIM camX AS FLOAT
+DIM camY AS FLOAT
+DIM zoom AS FLOAT = 1
+DIM hint AS STRING           ' the name of what the mouse is over
+DIM message AS STRING
+DIM messageUntil AS FLOAT
+DIM warned AS STRING
+DIM playing AS BOOLEAN
+
+' What the mouse is doing: "", "paint", "erase", "box", "clear", "move" or an
+' edge of the level: "left", "right", "top", "bottom" (then lastX and lastY are
+' how far the mouse has gone and how much larger the level is)
+DIM action AS STRING
+DIM before AS STRING
+DIM fromX AS INTEGER
+DIM fromY AS INTEGER
+DIM lastX AS INTEGER
+DIM lastY AS INTEGER
+DIM mouseX AS INTEGER
+DIM mouseY AS INTEGER
+DIM undoList AS ARRAY OF STRING
+DIM redoList AS ARRAY OF STRING
+
+FUNCTION Say$(de AS STRING, en AS STRING) AS STRING
+    RETURN IIF(LEFT$(LOWER$(ENV_GET$("DHRT_LANG", SYSTEM_LANGUAGE$())), 2) = "de", de, en)
+END FUNCTION
+
+SUB Tell(t AS STRING)
+    message = t
+    messageUntil = GET_TIME() + 5
+END SUB
+
+' ------------------------------------------------------------ the file
+
+' A line without its comment.
+FUNCTION Code$(i AS INTEGER) AS STRING
+    DIM n AS INTEGER = INSTR(lines[i], "//")
+    RETURN TRIM$(IIF(n < 0, lines[i], LEFT$(lines[i], MAX(n, 0))))
+END FUNCTION
+
+FUNCTION Words(i AS INTEGER) AS ARRAY OF STRING
+    DIM list AS ARRAY OF STRING
+    DIM w AS STRING
+    FOR EACH w IN SPLIT$(REPLACE$(Code$(i), CHR$(9), " "), " ")
+        IF w <> "" THEN ARRAY_PUSH(list, w)
+    NEXT
+    RETURN list
+END FUNCTION
+
+FUNCTION Indent(i AS INTEGER) AS INTEGER
+    DIM n AS INTEGER
+    WHILE n < LEN(lines[i]) AND (MID$(lines[i], n, 1) = " " OR MID$(lines[i], n, 1) = CHR$(9))
+        n = n + 1
+    WEND
+    RETURN n
+END FUNCTION
+
+' Finds the level in the lines, and every thing that can be put into it.
+SUB FindLevel()
+    DIM i AS INTEGER
+    DIM inside AS BOOLEAN
+    DIM w AS ARRAY OF STRING
+    mapLine = -1
+    columns = 0
+    grid = []
+    signs = {}
+    thingNames = []
+    thingKinds = []
+    WHILE i < LEN(lines)
+        w = Words(i)
+        i = i + 1
+        IF LEN(w) = 0 THEN CONTINUE
+        IF Indent(i - 1) = 0 THEN
+            inside = FALSE
+            IF LEN(w) < 2 THEN CONTINUE
+            IF w[0] = "level" THEN
+                inside = LOWER$(w[1]) = LOWER$(level)
+                IF inside THEN signLine = i
+            ELSEIF ARRAY_INDEXOF(["item", "mark", "platform", "enemy", "door", "block", "crate", "rope"], w[0]) >= 0 THEN
+                ARRAY_PUSH(thingNames, LOWER$(w[1]))
+                ARRAY_PUSH(thingKinds, w[0])
+            END IF
+        ELSEIF w[0] = "map" THEN
+            IF inside THEN mapLine = i - 1
+            DIM deep AS INTEGER = Indent(i - 1)
+            WHILE i < LEN(lines)
+                IF TRIM$(lines[i]) = "" OR Indent(i) <= deep THEN EXIT WHILE
+                IF inside THEN
+                    ARRAY_PUSH(grid, TRIM$(lines[i]))
+                    columns = MAX(columns, LEN(TRIM$(lines[i])))
+                END IF
+                i = i + 1
+            WEND
+        ELSEIF inside AND LEN(w) >= 3 AND w[1] = "=" THEN
+            signs[w[0]] = LOWER$(w[2])
+            IF LEN(w) >= 5 THEN signs[w[0]] = LOWER$(w[2] + " " + w[3] + " " + w[4])
+            signLine = i
+        END IF
+    WEND
+    FOR i = 0 TO LEN(grid) - 1
+        grid[i] = grid[i] + REPEAT$(".", columns - LEN(grid[i]))
+    NEXT
+END SUB
+
+' Takes over a new text if hop can read it. If not, everything stays as it
+' was and the message says why: what is saved can always be played.
+FUNCTION Accept(new_text AS STRING) AS BOOLEAN
+    DIM fresh AS HOP
+    DIM list AS ARRAY OF STRING
+    DIM ok AS BOOLEAN = TRUE
+    TRY
+        fresh = HOP_NEW(new_text, BASENAME(path))
+        list = HOP_LEVELS(fresh)
+        IF ARRAY_INDEXOF(list, level) < 0 THEN level = list[0]
+        HOP_LEVEL_START(fresh, level)
+    CATCH e
+        Tell(REPLACE$(e, "HOP_NEW: ", ""))
+        ok = FALSE
+    END TRY
+    IF ok THEN
+        IF running THEN HOP_FREE(game)
+        game = fresh
+        view = NEW HopView(game, SCREEN_W, SCREEN_H)
+        running = TRUE
+        text = new_text
+    END IF
+    lines = SPLIT$(text, CHR$(10))
+    FindLevel()
+    RETURN ok
+END FUNCTION
+
+' Puts the painted rows back between the lines.
+FUNCTION TakeGrid() AS BOOLEAN
+    DIM out AS ARRAY OF STRING
+    DIM i AS INTEGER
+    DIM pad AS STRING = LEFT$(lines[mapLine], Indent(mapLine)) + "  "
+    DIM tail AS STRING = IIF(RIGHT$(lines[mapLine], 1) = CHR$(13), CHR$(13), "")
+    DIM old AS INTEGER = mapLine + 1
+    DIM deep AS INTEGER = Indent(mapLine)
+    WHILE old < LEN(lines)
+        IF TRIM$(lines[old]) = "" OR Indent(old) <= deep THEN EXIT WHILE
+        old = old + 1
+    WEND
+    IF old > mapLine + 1 THEN pad = LEFT$(lines[mapLine + 1], Indent(mapLine + 1))
+    FOR i = 0 TO mapLine
+        ARRAY_PUSH(out, lines[i])
+    NEXT
+    FOR i = 0 TO LEN(grid) - 1
+        ARRAY_PUSH(out, pad + grid[i] + tail)
+    NEXT
+    FOR i = old TO LEN(lines) - 1
+        ARRAY_PUSH(out, lines[i])
+    NEXT
+    RETURN Accept(JOIN$(out, CHR$(10)))
+END FUNCTION
+
+FUNCTION LoadFile() AS BOOLEAN
+    DIM t AS STRING
+    IF FILE_EXISTS(path) THEN
+        DIM f AS FILE = FILE_OPEN(path, "r")
+        t = FILE_READ$(f)
+        FILE_CLOSE(f)
+        seenAt = FILE_TIME(path)
+    END IF
+    DIM disk AS STRING = t
+    IF TRIM$(t) = "" THEN t = !"hero\n\nitem coin\n  size 8 8\n  gives coin\n\nenemy snail\n  speed 25\n  walk\n  edge\n"
+    ' Nothing to paint yet: begin with a floor.
+    IF NOT TEXT_CONTAINS(CHR$(10) + t, !"\nlevel ") THEN t = t + NewLevel$("level1")
+    DIM first AS BOOLEAN = NOT running
+    ' Half written just now? Then wait for the next change.
+    IF NOT Accept(t) THEN RETURN FALSE
+    saved = disk
+    savedAt = seenAt
+    undoList = []
+    redoList = []
+    IF first THEN
+        IF HOP_TILE_SIZE(game) >= 24 THEN zoom = 0.5
+        ShowLevel(level)
+    END IF
+    RETURN TRUE
+END FUNCTION
+
+FUNCTION NewLevel$(name AS STRING) AS STRING
+    DIM t AS STRING = !"\nlevel " + name + !"\n  map\n"
+    DIM i AS INTEGER
+    FOR i = 1 TO 12
+        t = t + "    " + REPEAT$(".", 40) + CHR$(10)
+    NEXT
+    RETURN t + "    ..@" + REPEAT$(".", 37) + !"\n    " + REPEAT$("#", 40) + !"\n    " + REPEAT$("#", 40) + !"\n"
+END FUNCTION
+
+SUB SaveFile()
+    IF NOT running THEN RETURN
+    IF FILE_EXISTS(path) AND warned <> "save" THEN
+        IF FILE_TIME(path) <> savedAt THEN
+            warned = "save"
+            Tell(Say$("Die Datei wurde woanders geändert. Nochmal speichern ersetzt sie.", "The file was changed elsewhere. Save again to replace it."))
+            RETURN
+        END IF
+    END IF
+    warned = ""
+    TRY
+        FILE_WRITE(path, text)
+        saved = text
+        savedAt = FILE_TIME(path)
+        seenAt = savedAt
+        Tell(Say$("Gespeichert: ", "Saved: ") + BASENAME(path))
+    CATCH e
+        Tell(e)
+    END TRY
+END SUB
+
+' Somebody has written another enemy into the file: show it at once.
+SUB WatchFile()
+    IF NOT FILE_EXISTS(path) THEN RETURN
+    IF FILE_TIME(path) = seenAt OR (running AND text <> saved) OR action <> "" THEN RETURN
+    IF LoadFile() THEN Tell(Say$("Neu gelesen: ", "Read again: ") + BASENAME(path))
+END SUB
+
+' ------------------------------------------------------------ undo
+
+' Every entry: the level that was shown, then the text.
+SUB Remember()
+    IF text = before THEN RETURN
+    ARRAY_PUSH(undoList, level + CHR$(10) + before)
+    redoList = []
+    warned = ""
+END SUB
+
+SUB Undo(BYREF source AS ARRAY OF STRING, BYREF target AS ARRAY OF STRING)
+    IF LEN(source) = 0 THEN RETURN
+    DIM t AS STRING = ARRAY_POP(source)
+    DIM n AS INTEGER = INSTR(t, CHR$(10))
+    ARRAY_PUSH(target, LEFT$(t, n) + CHR$(10) + text)
+    level = LEFT$(t, n)
+    Accept(MID$(t, n + 1))
+END SUB
+
+SUB ShowLevel(name AS STRING)
+    level = name
+    Accept(text)
+    ' The start at the lower left, where one begins to paint.
+    camX = HOP_X(game) - 60 / zoom
+    camY = MIN(HOP_Y(game) + 60 / zoom, HOP_LEVEL_HEIGHT(game) + 16 / zoom) - AREA_H / zoom
+    IF HOP_LEVEL_HEIGHT(game) * zoom < AREA_H - 32 THEN camY = -(AREA_H / zoom - HOP_LEVEL_HEIGHT(game)) / 2
+    camX = MAX(camX, -16 / zoom)
+END SUB
+
+SUB OtherLevel(way AS INTEGER)
+    DIM list AS ARRAY OF STRING = HOP_LEVELS(game)
+    ShowLevel(list[(ARRAY_INDEXOF(list, level) + way + LEN(list)) MOD LEN(list)])
+END SUB
+
+SUB AddLevel()
+    DIM n AS INTEGER = 1
+    WHILE ARRAY_INDEXOF(HOP_LEVELS(game), "level" + STR$(n)) >= 0
+        n = n + 1
+    WEND
+    before = text
+    DIM more AS STRING = IIF(RIGHT$(text, 1) = CHR$(10), "", CHR$(10)) + NewLevel$("level" + STR$(n))
+    IF TEXT_CONTAINS(text, CHR$(13)) THEN more = REPLACE$(more, CHR$(10), CHR$(13) + CHR$(10))
+    IF Accept(text + more) THEN
+        Remember()
+        ShowLevel("level" + STR$(n))
+        Tell(Say$("Neues Level. Wie es heißt, steht in der Datei.", "A new level. Its name is in the file."))
+    END IF
+END SUB
+
+' ------------------------------------------------------------ painting
+
+' The character for the brush; a thing new to this level gets one.
+FUNCTION SignFor$(name AS STRING) AS STRING
+    DIM c AS STRING
+    FOR EACH c IN MAP_KEYS(signs)
+        IF signs[c] = name THEN RETURN c
+    NEXT
+    DIM i AS INTEGER = ARRAY_INDEXOF(tileNames, name)
+    IF i >= 0 THEN
+        c = MID$(tileSigns, i, 1)
+        IF c <> " " AND NOT MAP_HAS(signs, c) THEN RETURN c
+    END IF
+    DIM all AS STRING = name + UPPER$(name) + "abcdefghijklmnopqrstuvwxyzABCDEFGIJKLMNOPQRSTUVWXYZ0123456789!$%&*+,-:;?_|"
+    FOR i = 0 TO LEN(all) - 1
+        c = MID$(all, i, 1)
+        IF c = "_" OR c = " " OR c = "." OR c = "H" OR MAP_HAS(signs, c) THEN CONTINUE
+        ARRAY_INSERT(lines, signLine, "  " + c + " = " + name + IIF(RIGHT$(lines[mapLine], 1) = CHR$(13), CHR$(13), ""))
+        signs[c] = name
+        signLine = signLine + 1
+        mapLine = mapLine + 1
+        RETURN c
+    NEXT
+    RETURN "."
+END FUNCTION
+
+FUNCTION Cell$(x AS INTEGER, y AS INTEGER) AS STRING
+    IF x < 0 OR y < 0 OR x >= columns OR y >= LEN(grid) THEN RETURN ""
+    RETURN MID$(grid[y], x, 1)
+END FUNCTION
+
+SUB Put(x AS INTEGER, y AS INTEGER, c AS STRING)
+    DIM i AS INTEGER
+    ' The start can be moved, but it cannot get lost.
+    IF Cell$(x, y) = "" OR Cell$(x, y) = "@" THEN RETURN
+    IF c = "@" THEN
+        FOR i = 0 TO LEN(grid) - 1
+            grid[i] = REPLACE$(grid[i], "@", ".")
+        NEXT
+    END IF
+    grid[y] = LEFT$(grid[y], x) + c + MID$(grid[y], x + 1)
+END SUB
+
+SUB PaintLine(x AS INTEGER, y AS INTEGER, c AS STRING)
+    DIM n AS INTEGER = MAX(ABS(x - lastX), ABS(y - lastY))
+    DIM i AS INTEGER
+    FOR i = 0 TO n
+        Put(lastX + ROUND((x - lastX) * i / MAX(n, 1)), lastY + ROUND((y - lastY) * i / MAX(n, 1)), c)
+    NEXT
+END SUB
+
+SUB PaintBox(x AS INTEGER, y AS INTEGER, c AS STRING)
+    DIM i AS INTEGER
+    DIM j AS INTEGER
+    IF c = "@" THEN
+        Put(x, y, c)
+        RETURN
+    END IF
+    FOR j = MAX(0, MIN(y, fromY)) TO MIN(LEN(grid) - 1, MAX(y, fromY))
+        FOR i = MAX(0, MIN(x, fromX)) TO MIN(columns - 1, MAX(x, fromX))
+            Put(i, j, c)
+        NEXT
+    NEXT
+END SUB
+
+' Makes the level larger at one side, or smaller. Rooms of the camera move
+' along; one that reaches the edge still does so afterwards. Secret rooms and
+' loops only move along. The ground goes on.
+FUNCTION Resize(side AS STRING, n AS INTEGER) AS BOOLEAN
+    DIM i AS INTEGER
+    DIM wide AS BOOLEAN = side = "left" OR side = "right"
+    DIM w AS INTEGER = columns
+    DIM high AS INTEGER = LEN(grid)
+    n = MAX(n, 1 - IIF(wide, w, high))
+    IF wide THEN
+        FOR i = 0 TO high - 1
+            IF side = "left" THEN
+                grid[i] = IIF(n > 0, REPEAT$(Ground$(LEFT$(grid[i], 1)), MAX(n, 0)) + grid[i], MID$(grid[i], MAX(-n, 0)))
+            ELSE
+                grid[i] = IIF(n > 0, grid[i] + REPEAT$(Ground$(RIGHT$(grid[i], 1)), MAX(n, 0)), LEFT$(grid[i], w + MIN(n, 0)))
+            END IF
+        NEXT
+        columns = w + n
+    ELSE
+        FOR i = 1 TO ABS(n)
+            IF n < 0 THEN
+                ARRAY_REMOVE_AT(grid, IIF(side = "top", 0, LEN(grid) - 1))
+            ELSE
+                ARRAY_INSERT(grid, IIF(side = "top", 0, LEN(grid)), IIF(side = "top", REPEAT$(".", columns), Ground$(grid[LEN(grid) - 1])))
+            END IF
+        NEXT
+    END IF
+    DIM moveX AS INTEGER = IIF(side = "left", n, 0)
+    DIM moveY AS INTEGER = IIF(side = "top", n, 0)
+    DIM r AS ARRAY OF STRING
+    i = mapLine - 1
+    WHILE Indent(i) > 0 OR Code$(i) = ""
+        r = Words(i)
+        IF LEN(r) >= 5 AND (r[0] = "room" OR r[0] = "secret") THEN
+            DIM x1 AS INTEGER = VAL(r[1])
+            DIM y1 AS INTEGER = VAL(r[2])
+            DIM x2 AS INTEGER = x1 + VAL(r[3])
+            DIM y2 AS INTEGER = y1 + VAL(r[4])
+            ' A room at the edge stays at the edge; a secret only moves along.
+            DIM sticks AS BOOLEAN = r[0] = "room"
+            x1 = IIF(x1 = 0 AND sticks, 0, x1 + moveX)
+            y1 = IIF(y1 = 0 AND sticks, 0, y1 + moveY)
+            x2 = IIF(x2 = w AND sticks, columns, x2 + moveX)
+            y2 = IIF(y2 = high AND sticks, LEN(grid), y2 + moveY)
+            lines[i] = LEFT$(lines[i], Indent(i)) + r[0] + " " + STR$(x1) + " " + STR$(y1) + " " + STR$(x2 - x1) + " " + STR$(y2 - y1) + MID$(lines[i], Indent(i) + LEN(Code$(i)))
+        END IF
+        ' A loop keeps its size and only moves along.
+        IF LEN(r) >= 4 AND r[0] = "loop" THEN
+            r[1] = STR$(VAL(r[1]) + moveX)
+            r[2] = STR$(VAL(r[2]) + moveY)
+            lines[i] = LEFT$(lines[i], Indent(i)) + JOIN$(r, " ") + MID$(lines[i], Indent(i) + LEN(Code$(i)))
+        END IF
+        i = i - 1
+    WEND
+    RETURN TakeGrid()
+END FUNCTION
+
+' Only what is ground or water in it.
+FUNCTION Ground$(row AS STRING) AS STRING
+    DIM t AS STRING
+    DIM i AS INTEGER
+    FOR i = 0 TO LEN(row) - 1
+        t = t + IIF(MID$(row, i, 1) = "#" OR MID$(row, i, 1) = "~", MID$(row, i, 1), ".")
+    NEXT
+    RETURN t
+END FUNCTION
+
+' ------------------------------------------------------------ the mouse
+
+FUNCTION CellX() AS INTEGER
+    RETURN FLOOR((camX + mouseX / zoom) / HOP_TILE_SIZE(game))
+END FUNCTION
+
+FUNCTION CellY() AS INTEGER
+    RETURN FLOOR((camY + (mouseY - BAR) / zoom) / HOP_TILE_SIZE(game))
+END FUNCTION
+
+FUNCTION OverLevel() AS BOOLEAN
+    RETURN mouseX >= 0 AND mouseX < AREA_W AND mouseY >= BAR AND mouseY < SCREEN_H - FOOT
+END FUNCTION
+
+' Just outside the level one takes hold of its edge.
+FUNCTION Edge$() AS STRING
+    DIM x AS FLOAT = -camX * zoom
+    DIM y AS FLOAT = BAR - camY * zoom
+    DIM x2 AS FLOAT = x + HOP_LEVEL_WIDTH(game) * zoom
+    DIM y2 AS FLOAT = y + HOP_LEVEL_HEIGHT(game) * zoom
+    IF NOT OverLevel() THEN RETURN ""
+    IF mouseY >= y AND mouseY < y2 THEN
+        IF mouseX < x AND mouseX >= x - 12 THEN RETURN "left"
+        IF mouseX >= x2 AND mouseX < x2 + 12 THEN RETURN "right"
+    ELSEIF mouseX >= x AND mouseX < x2 THEN
+        IF mouseY < y AND mouseY >= y - 12 THEN RETURN "top"
+        IF mouseY >= y2 AND mouseY < y2 + 12 THEN RETURN "bottom"
+    END IF
+    RETURN ""
+END FUNCTION
+
+' The name of what is at this place, for the line below and for picking.
+FUNCTION NameAt$(x AS INTEGER, y AS INTEGER) AS STRING
+    DIM c AS STRING = Cell$(x, y)
+    IF c = "" OR c = "." THEN RETURN ""
+    IF MAP_HAS(signs, c) THEN RETURN signs[c]
+    RETURN tileNames[INSTR(tileSigns, c)]
+END FUNCTION
+
+SUB StartAction()
+    DIM shift AS BOOLEAN = KEY_DOWN(KEY_LSHIFT) OR KEY_DOWN(KEY_RSHIFT)
+    IF MOUSE_HIT(2) AND OverLevel() THEN
+        action = "move"
+    ELSEIF (MOUSE_HIT(0) OR MOUSE_HIT(1)) AND OverLevel() THEN
+        IF MOUSE_HIT(0) AND (KEY_DOWN(KEY_LCTRL) OR KEY_DOWN(KEY_RCTRL)) THEN
+            IF NameAt$(CellX(), CellY()) <> "" THEN brush = NameAt$(CellX(), CellY())
+            RETURN
+        END IF
+        action = IIF(MOUSE_HIT(1), IIF(shift, "clear", "erase"), IIF(shift, "box", "paint"))
+        IF MOUSE_HIT(0) AND Edge$() <> "" THEN action = Edge$()
+    ELSE
+        RETURN
+    END IF
+    before = text
+    fromX = CellX()
+    fromY = CellY()
+    lastX = fromX
+    lastY = fromY
+    IF action = "left" OR action = "right" OR action = "top" OR action = "bottom" OR action = "move" THEN
+        fromX = mouseX
+        fromY = mouseY
+        lastX = IIF(action = "move", mouseX, 0)
+        lastY = IIF(action = "move", mouseY, 0)
+    ELSE
+        Paint()
+    END IF
+END SUB
+
+SUB Paint()
+    DIM x AS INTEGER = CellX()
+    DIM y AS INTEGER = CellY()
+    ' A rectangle starts again from what was there when the mouse went down.
+    IF action = "box" OR action = "clear" THEN
+        lines = SPLIT$(before, CHR$(10))
+        FindLevel()
+    END IF
+    DIM c AS STRING = IIF(action = "paint" OR action = "box", SignFor$(brush), ".")
+    IF action = "box" OR action = "clear" THEN PaintBox(x, y, c) ELSE PaintLine(x, y, c)
+    lastX = x
+    lastY = y
+    TakeGrid()
+END SUB
+
+SUB DragEdge(n AS INTEGER, k AS INTEGER)
+    lines = SPLIT$(before, CHR$(10))
+    FindLevel()
+    DIM size AS INTEGER = columns + LEN(grid)
+    IF NOT Resize(action, n) THEN RETURN
+    ' What is already painted stays where it is on the screen.
+    size = columns + LEN(grid) - size
+    IF action = "left" THEN camX = camX + (size - lastY) * k
+    IF action = "top" THEN camY = camY + (size - lastY) * k
+    lastX = n
+    lastY = size
+END SUB
+
+SUB GoOn()
+    DIM k AS INTEGER = HOP_TILE_SIZE(game)
+    SELECT CASE action
+    CASE "move"
+        camX = camX - (mouseX - lastX) / zoom
+        camY = camY - (mouseY - lastY) / zoom
+        lastX = mouseX
+        lastY = mouseY
+    CASE "left", "right", "top", "bottom"
+        DIM n AS INTEGER = ROUND(IIF(action = "left" OR action = "right", mouseX - fromX, mouseY - fromY) / zoom / k)
+        IF action = "left" OR action = "top" THEN n = -n
+        IF n <> lastX THEN DragEdge(n, k)
+    CASE ELSE
+        IF CellX() <> lastX OR CellY() <> lastY THEN Paint()
+    END SELECT
+    IF NOT (MOUSE_DOWN(0) OR MOUSE_DOWN(1) OR MOUSE_DOWN(2)) THEN
+        IF action <> "move" THEN Remember()
+        action = ""
+    END IF
+END SUB
+
+SUB ZoomTo(factor AS FLOAT)
+    DIM z AS FLOAT = MIN(2, MAX(0.25, zoom * factor))
+    camX = camX + mouseX / zoom - mouseX / z
+    camY = camY + (mouseY - BAR) / zoom - (mouseY - BAR) / z
+    zoom = z
+END SUB
+
+' ------------------------------------------------------------ the keys
+
+SUB Keys()
+    DIM ctrl AS BOOLEAN = KEY_DOWN(KEY_LCTRL) OR KEY_DOWN(KEY_RCTRL)
+    DIM speed AS FLOAT = 400 * DELTA() / zoom
+    IF ctrl THEN
+        IF KEY_HIT("S") THEN SaveFile()
+        IF KEY_REPEAT("Z") THEN Undo(undoList, redoList)
+        IF KEY_REPEAT("Y") THEN Undo(redoList, undoList)
+        RETURN
+    END IF
+    IF KEY_DOWN(KEY_LEFT) THEN camX = camX - speed
+    IF KEY_DOWN(KEY_RIGHT) THEN camX = camX + speed
+    IF KEY_DOWN(KEY_UP) THEN camY = camY - speed
+    IF KEY_DOWN(KEY_DOWN) THEN camY = camY + speed
+    IF KEY_HIT(KEY_PAGEUP) THEN OtherLevel(-1)
+    IF KEY_HIT(KEY_PAGEDOWN) THEN OtherLevel(1)
+    IF KEY_HIT(KEY_F5) THEN StartPlay(KEY_DOWN(KEY_LSHIFT) OR KEY_DOWN(KEY_RSHIFT))
+END SUB
+
+' ------------------------------------------------------------ trying it out
+
+SUB StartPlay(here AS BOOLEAN)
+    DIM x AS FLOAT = camX + mouseX / zoom
+    DIM y AS FLOAT = camY + (mouseY - BAR) / zoom
+    Accept(text)
+    playing = TRUE
+    IF NOT here THEN RETURN
+    TRY
+        HOP_SET_POS(game, x, y)
+    CATCH e
+        Tell(REPLACE$(e, "HOP_SET_POS: ", ""))
+    END TRY
+END SUB
+
+SUB StopPlay(t AS STRING)
+    playing = FALSE
+    Accept(text)
+    IF t <> "" THEN Tell(t)
+END SUB
+
+SUB Play()
+    DIM e AS STRING
+    view.Control()
+    HOP_STEP(game, MIN(DELTA(), 0.1))
+    e = HOP_NEXT$(game)
+    WHILE e <> ""
+        IF e = "dead" THEN HOP_RESPAWN(game)
+        IF e = "goal" THEN
+            StopPlay(Say$("Geschafft in ", "Done in ") + STR$(ROUND(HOP_TIME(game) * 10) / 10) + " s")
+            RETURN
+        END IF
+        e = HOP_NEXT$(game)
+    WEND
+    view.Draw()
+    TEXT(6, SCREEN_H - 13, Say$("F5: zurück zum Malen", "F5: back to painting"), RGB(255, 255, 255))
+    IF KEY_HIT(KEY_F5) OR KEY_HIT(KEY_ESCAPE) THEN StopPlay("")
+END SUB
+
+' ------------------------------------------------------------ the picture
+
+SUB DrawLevel()
+    DIM k AS FLOAT = HOP_TILE_SIZE(game) * zoom
+    DIM x AS INTEGER = ROUND(-camX * zoom)
+    DIM y AS INTEGER = ROUND(BAR - camY * zoom)
+    DIM x2 AS INTEGER = x + HOP_LEVEL_WIDTH(game) * zoom
+    DIM y2 AS INTEGER = y + HOP_LEVEL_HEIGHT(game) * zoom
+    DIM e AS STRING = IIF(action = "", Edge$(), action)
+    SCISSOR(0, BAR, AREA_W, AREA_H)
+    BOX(x, y, x2 - 1, y2 - 1, view.colors["sky"])
+    SCISSOR_END()
+    view.wide = CEIL(AREA_W / zoom)
+    view.high = CEIL(AREA_H / zoom)
+    view.zoom = zoom
+    view.seeThrough = TRUE
+    view.DrawPart(FLOOR(camX), FLOOR(camY), 0, BAR, AREA_W, AREA_H)
+    SCISSOR(0, BAR, AREA_W, AREA_H)
+    RECT(x - 1, y - 1, x2, y2, RGB(90, 100, 140))
+    DIM bright AS INTEGER = RGB(255, 220, 130)
+    IF e = "left" THEN BOX(x - 4, y, x - 1, y2, bright)
+    IF e = "right" THEN BOX(x2, y, x2 + 3, y2, bright)
+    IF e = "top" THEN BOX(x, y - 4, x2, y - 1, bright)
+    IF e = "bottom" THEN BOX(x, y2, x2, y2 + 3, bright)
+    DIM cx AS INTEGER = CellX()
+    DIM cy AS INTEGER = CellY()
+    IF OverLevel() AND Cell$(cx, cy) <> "" THEN
+        RECT(x + cx * k, y + cy * k, x + (cx + 1) * k - 1, y + (cy + 1) * k - 1, RGB(255, 255, 255))
+        IF NameAt$(cx, cy) <> "" THEN hint = STR$(cx) + ", " + STR$(cy) + "  " + NameAt$(cx, cy)
+    END IF
+    SCISSOR_END()
+END SUB
+
+' A button of the top bar; TRUE when it is pressed.
+FUNCTION Button(x AS INTEGER, w AS INTEGER, t AS STRING, on AS BOOLEAN = TRUE) AS BOOLEAN
+    DIM over AS BOOLEAN = on AND action = "" AND mouseX >= x AND mouseX < x + w AND mouseY >= 0 AND mouseY < BAR
+    BOX(x, 2, x + w - 1, BAR - 3, IIF(over, RGB(70, 80, 120), RGB(46, 52, 80)))
+    TEXT(x + (w - TEXT_WIDTH(t)) \ 2, 4, t, IIF(on, RGB(235, 235, 245), RGB(110, 115, 140)))
+    RETURN over AND MOUSE_HIT(0)
+END FUNCTION
+
+SUB DrawBar()
+    DIM t AS STRING = HOP_LEVEL_TITLE$(game)
+    BOX(0, 0, SCREEN_W - 1, BAR - 1, RGB(32, 36, 58))
+    IF Button(2, 16, "<") THEN OtherLevel(-1)
+    IF Button(20, 16, ">") THEN OtherLevel(1)
+    IF Button(38, 16, "+") THEN AddLevel()
+    TEXT(62, 4, IIF(t = "" OR t = level, level, level + " - " + t), RGB(255, 220, 130))
+    IF Button(330, 58, Say$("Zurück", "Undo"), LEN(undoList) > 0) THEN Undo(undoList, redoList)
+    IF Button(390, 58, Say$("Wieder", "Redo"), LEN(redoList) > 0) THEN Undo(redoList, undoList)
+    IF Button(450, 78, Say$("Speichern", "Save"), text <> saved) THEN SaveFile()
+    IF Button(SCREEN_W - PANEL + 24, 84, Say$("Spielen F5", "Play F5")) THEN StartPlay(FALSE)
+END SUB
+
+SUB DrawPanel()
+    DIM i AS INTEGER
+    DIM x0 AS INTEGER = AREA_W
+    BOX(x0, BAR, SCREEN_W - 1, SCREEN_H - 1, RGB(32, 36, 58))
+    FOR i = 0 TO LEN(tileNames) - 1
+        DIM x AS INTEGER = x0 + 4 + (i MOD 6) * 21
+        DIM y AS INTEGER = BAR + 4 + (i \ 6) * 21
+        BOX(x, y, x + 19, y + 19, view.colors["sky"])
+        IF tileNames[i] = "start" THEN BOX(x + 6, y + 3, x + 13, y + 17, view.colors["hero"]) ELSE view.DrawTile(SPLIT$(tileNames[i], " ")[0], x + 2, y + 2, 16, "empty", TEXT_CONTAINS(tileNames[i], " grip "))
+        IF tileNames[i] = "belt_left" OR tileNames[i] = "belt_right" THEN TEXT(x + 7, y + 7, IIF(tileNames[i] = "belt_left", "<", ">"), RGB(255, 255, 255))
+        IF brush = tileNames[i] THEN RECT(x - 1, y - 1, x + 20, y + 20, RGB(255, 220, 130))
+        IF mouseX >= x AND mouseX < x + 20 AND mouseY >= y AND mouseY < y + 20 THEN
+            hint = tileNames[i]
+            IF MOUSE_HIT(0) THEN brush = tileNames[i]
+        END IF
+    NEXT
+    DIM top AS INTEGER = BAR + 91
+    DIM fit AS INTEGER = (SCREEN_H - top - 2) \ 13
+    IF mouseX >= x0 THEN thingTop = thingTop - MOUSE_WHEEL() * 3
+    thingTop = MAX(0, MIN(thingTop, LEN(thingNames) - fit))
+    FOR i = thingTop TO MIN(LEN(thingNames), thingTop + fit) - 1
+        DIM line AS INTEGER = top + (i - thingTop) * 13
+        IF mouseX >= x0 AND mouseY >= line AND mouseY < line + 13 THEN
+            BOX(x0, line, SCREEN_W - 1, line + 12, RGB(46, 52, 80))
+            IF MOUSE_HIT(0) THEN brush = thingNames[i]
+        END IF
+        IF brush = thingNames[i] THEN RECT(x0 + 1, line, SCREEN_W - 2, line + 12, RGB(255, 220, 130))
+        BOX(x0 + 5, line + 3, x0 + 11, line + 9, view.ColorOf(thingNames[i], thingKinds[i]))
+        TEXT(x0 + 16, line + 2, thingNames[i], RGB(225, 228, 240))
+    NEXT
+END SUB
+
+SUB DrawFoot()
+    DIM t AS STRING = Say$("Links malt, rechts löscht, Umschalt füllt ein Rechteck, Rad zoomt, Pfeile rollen", "Left paints, right erases, Shift fills a box, wheel zooms, arrows scroll")
+    IF hint <> "" THEN t = hint
+    hint = ""
+    IF GET_TIME() < messageUntil THEN t = message
+    BOX(0, SCREEN_H - FOOT, AREA_W - 1, SCREEN_H - 1, RGB(32, 36, 58))
+    SCISSOR(0, SCREEN_H - FOOT, AREA_W, FOOT)
+    TEXT(4, SCREEN_H - FOOT + 3, t, IIF(GET_TIME() < messageUntil, RGB(255, 220, 130), RGB(170, 176, 205)))
+    SCISSOR_END()
+END SUB
+
+SUB Edit()
+    CLS(RGB(18, 20, 36))
+    IF running THEN
+        IF action = "" THEN
+            Keys()
+            IF playing THEN
+                view.Draw()
+                RETURN
+            END IF
+            StartAction()
+        ELSE
+            GoOn()
+        END IF
+        IF OverLevel() THEN
+            DIM wheel AS INTEGER = MOUSE_WHEEL()
+            IF wheel <> 0 THEN ZoomTo(IIF(wheel > 0, 2, 0.5))
+        END IF
+        DrawLevel()
+        DrawPanel()
+        DrawBar()
+    ELSE
+        TEXT(8, 30, message, RGB(255, 220, 130))
+    END IF
+    DrawFoot()
+END SUB
+
+' ------------------------------------------------------------ the start
+
+IF ARGC() > 0 THEN
+    path = ARGPATH$(0)
+ELSE
+    DIM found AS ARRAY OF STRING = DIR_LIST(STARTDIR$(), "*.hop")
+    path = PATHJOIN(STARTDIR$(), IIF(LEN(found) > 0, found[0], "level.hop"))
+END IF
+SCREEN(SCREEN_W, SCREEN_H, BASENAME(path) + " - hop", 2)
+WINDOW_ESC_QUIT(FALSE)
+SETFONT(FONT_LOAD("sans", 18))
+TEXT_SET_SIZE(9)
+LoadFile()
+
+DIM frame AS INTEGER
+DIM leave AS BOOLEAN
+WHILE NOT leave
+    mouseX = MOUSE_X()
+    mouseY = MOUSE_Y()
+    IF playing THEN Play() ELSE Edit()
+    frame = frame + 1
+    IF frame MOD 60 = 0 AND NOT playing THEN WatchFile()
+    FLIP()
+    IF WINDOW_CLOSE_REQUESTED() AND running AND text <> saved AND warned <> "close" THEN
+        warned = "close"
+        Tell(Say$("Nicht gespeichert. Strg+S speichert, nochmal schließen verwirft.", "Not saved. Ctrl+S saves, close again to discard."))
+    ELSEIF QUITREQUESTED() THEN
+        leave = TRUE
+    END IF
+WEND

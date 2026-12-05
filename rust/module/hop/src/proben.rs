@@ -181,7 +181,7 @@ fn nie_in_einer_wand_auch_in_verrueckten_leveln() {
             &format!("{}.@.......p..........\n####################", "....p.........p.....\n".repeat(9)));
         s.f[0].gross = (6 + z.n(20) as i32, 14 + z.n(24) as i32);
         for i in 0..s.w.kacheln.len() {
-            if z.n(100) < 45 && i % 20 != 1 { s.w.kacheln[i] = Kachel { art: ARTEN[z.n(18) as usize].1, bild: 0 }; }
+            if z.n(100) < 45 && i % 20 != 1 { s.w.kacheln[i] = Kachel { glatt: z.n(101) as u8, ..Kachel::neu(ARTEN[z.n(18) as usize].1, 0) }; }
         }
         let _ = s.wieder();
         for schritt in 0..3000 {
@@ -478,7 +478,7 @@ fn laternenwald_ist_zu_schaffen() {
         let mut s = Spiel::neu(k.clone());
         s.starten(karte_bauen(&k, i).unwrap()).unwrap();
         // Wo die Kamera von selbst faehrt, muss es auch vor ihrem Rand gehen.
-        if s.karte.treibt != (0.0, 0.0) { s.kamera_setzen((480.0, 270.0, 40.0, 16.0)); }
+        if s.karte.treibt != (0.0, 0.0) { s.kamera_setzen((480.0, 270.0, 40.0, 16.0), None); }
         for j in 0..s.w.dinge.len() {
             let d = s.w.dinge[j].clone();
             if d.leib.is_none() { continue; }

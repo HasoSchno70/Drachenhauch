@@ -81,6 +81,41 @@ v.SetColor("sky", RGB(90, 160, 220))
 `SetTileset(bild)` nimmt das Tileset einer Karte aus Tiled, `ShowBoxes(TRUE)`
 zeigt die Trefferrechtecke.
 
+### Wetter und Hintergrund
+
+Regen, Schnee, Laub und Nebel stehen im Level, und `HopView` zeichnet sie:
+
+```text
+level schlucht
+  weather = "snow"
+  weather_wind = -20
+  fog = 0.3
+```
+
+`weather` ist `"rain"`, `"snow"` oder `"leaves"`. `weather_amount` sagt, wie viel davon
+(Vorgabe 1), `weather_wind`, wohin es weht, in Pixeln je Sekunde. `fog` geht von 0 bis 1
+und verdeckt zuerst, was fern ist. Unter einem Dach regnet es nicht. Die Figur spürt vom
+Wetter nichts: Dafür gibt es [glatten Boden](#glatter-boden) und Marken mit `wind`.
+
+Aus dem Programm geht es auch, und dazu ein Hintergrund, der sich langsamer bewegt als
+das Level (0 steht still, 1 geht mit). Was zuerst kommt, ist am weitesten weg:
+
+```basic
+v.AddBackground(LOADIMAGE("berge.png"), 0.2)
+v.AddHills(RGB(34, 40, 78), 0.4, 80)
+v.SetWeather("rain", 1.5, -60)
+v.SetFog(0.5)
+```
+
+Wer selbst zeichnet, nimmt nur das Wetter: `Behind` nach dem Hintergrund, `Front` nach
+der Welt, beides ohne Kamera. Die Zahlen sind die Ecke der Kamera und der Teil des Bilds.
+
+```basic
+DIM wetter AS HopWeather = NEW HopWeather(h)
+wetter.Behind(kx, ky, 0, 0, 480, 270)
+wetter.Front(kx, ky, 0, 0, 480, 270)
+```
+
 ### Selbst zeichnen
 
 ```basic
@@ -101,8 +136,33 @@ CAMERA_RESET()
 `HOP_X` und `HOP_Y` nennen die **Mitte der Füße**. So passt ein Bild jeder
 Größe, ohne dass man das Trefferrechteck kennt.
 
-Ein vollständiges Spiel mit fünf Leveln, Gegnern, Parallaxe und Tönen ist
+Ein vollständiges Spiel mit sechs Leveln, Gegnern, Parallaxe und Tönen ist
 [`examples/laternenwald`](../examples/laternenwald/LIESMICH.md).
+
+## Level malen
+
+Mit dem Modul kommt auch ein Editor:
+
+```bash
+dhrt run pakete/hop/editor.dh -- wald.hop
+```
+
+Links malt man, was rechts ausgewählt ist, mit der rechten Maustaste löscht man. `F5`
+probiert das Level aus, mit Umschalt ab der Maus.
+
+| Bedienung | Was sie tut |
+|---|---|
+| Umschalt + Ziehen | füllt ein Rechteck, rechts leert es |
+| Strg + Klick | nimmt auf, was dort liegt |
+| Rand ziehen | macht das Level größer oder kleiner |
+| Mausrad, Pfeile, mittlere Taste | zoomen, rollen, verschieben |
+| Strg + Z, Strg + Y, Strg + S | zurück, wieder, speichern |
+| Bild auf, Bild ab, `+` oben | anderes Level, neues Level |
+
+Der Editor ändert nur die Karte und ergänzt die Zeichen, die ein Level braucht (`o = licht`).
+Figur, Gegner und Dinge schreibt man weiter in der Datei; speichert man sie, zeigt der Editor
+sie gleich an. Was `hop` nicht lesen kann, etwa ein Level ohne Start, macht er nicht mit.
+Fehlt die Datei noch, legt er sie beim Speichern an.
 
 ## Die Datei
 
@@ -116,15 +176,15 @@ Millisekunden.
 | `tile 16` | Seite einer Kachel, gerade, 4 bis 256 | keine |
 | `hero` | die Figur | siehe unten |
 | `item name` | etwas zum Einsammeln | `size b h`, `gives zähler [menge]`, `heals n`, `safe ms`, `boost wert zahl [ms]`, `boost wert zahl hit`, `back ms` |
-| `mark name` | eine Stelle, die meldet, wenn die Figur sie betritt | `size b h`, `checkpoint`, `air`, `bounce px`, `wind x y`, `opens tür [ms]`, `toggles tür`, `holds tür [ms]`, `leads marke [up]` |
-| `platform name` | eine Plattform | `size b h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `blink ms [ms] [ms]`, `falls ms`, `back ms` |
+| `mark name` | eine Stelle, die meldet, wenn die Figur sie betritt | `size b h`, `checkpoint`, `air`, `bounce px`, `launch x [y]`, `wind x y`, `opens tür [ms]`, `toggles tür`, `holds tür [ms]`, `leads marke [up]` |
+| `platform name` | eine Plattform | `size b h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `grip x`, `blink ms [ms] [ms]`, `falls ms`, `back ms` |
 | `enemy name` | ein Gegner | siehe unten |
 | `shot name` | ein Schuss | `size b h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
-| `door name` | eine Tür | `size b h`, `key zähler [menge]`, `open` |
-| `block name` | ein Block, der brechen kann | `size b h`, `head`, `hit`, `step ms`, `bridge`, `drops name`, `back ms` |
-| `crate name` | eine Kiste zum Schieben und Werfen | `size b h`, `heavy` |
+| `door name` | eine Tür | `size b h`, `key zähler [menge]`, `open`, `grip x` |
+| `block name` | ein Block, der brechen kann | `size b h`, `head`, `hit`, `step ms`, `bridge`, `grip x`, `drops name`, `back ms` |
+| `crate name` | eine Kiste zum Schieben und Werfen | `size b h`, `heavy`, `grip x` |
 | `rope name` | ein Seil zum Schwingen | `length px` |
-| `level name "Titel"` | ein Level | `zeichen = name`, `room`, `scroll x [y]`, `map` |
+| `level name "Titel"` | ein Level | `zeichen = name`, eigene Werte, `room`, `secret`, `loop`, `scroll x [y]`, `map` |
 
 Eine Plattform fährt um `move` hin und in derselben Zeit zurück und wartet an
 beiden Enden `wait`. Jede weitere Zeile `move` setzt den Weg fort, `time` gilt
@@ -158,7 +218,8 @@ platform ast
 ```
 
 Jedes Ding trägt auch eigene Werte (`farbe = "gelb"`), die `HOP_THING_GET` liest und
-`HOP_THING_SET` ändert.
+`HOP_THING_SET` ändert. Bei einem Level liest sie `HOP_LEVEL_GET`; ihr Name hat dort
+mindestens zwei Zeichen (`musik = "wald.ogg"`).
 
 ### Die Figur
 
@@ -169,6 +230,7 @@ Alles hat eine Vorgabe; eine Figur ganz ohne Zeilen läuft und springt sofort.
 | `size b h` | 12 22 | Trefferrechteck |
 | `speed`, `run` | 150, 0 | laufen und rennen (0 = kann sie nicht) |
 | `accel`, `brake`, `air` | 1200, 1600, 0.7 | beschleunigen, bremsen, Anteil davon in der Luft: Je mehr, desto schneller lenkt sie im Sprung um |
+| `momentum` | 0 | so schnell wird sie bergab (0 = nicht schneller als sonst) |
 | `jump_height`, `jump_time` | 56, 340 | so hoch springt sie, nach so vielen ms ist sie oben |
 | `cut` | 3 | lässt man die Taste los, zieht die Schwerkraft im Steigen so viel stärker |
 | `fall`, `max_fall` | 1.4, 420 | so viel schneller fällt sie als sie steigt, höchstens |
@@ -180,13 +242,16 @@ Alles hat eine Vorgabe; eine Figur ganz ohne Zeilen läuft und springt sofort.
 | `ledge` | 0 | hält sich an Kanten fest und braucht so viele ms, sich hochzuziehen |
 | `dash`, `dash_time` | 0, 140 | Sprint in eine Richtung, einmal je Bodenkontakt |
 | `duck` | 0 | Höhe, wenn sie sich duckt |
+| `roll`, `spin` | 0, 0 | Höhe, wenn sie rollt, und so schnell saust sie aufgeladen los (0 = kann sie nicht) |
 | `grow` | 0 | so viele Pixel ist sie größer als sonst |
 | `climb`, `swim` | 80, 100 | klettern (0 = weder an Leitern noch an Seilen), schwimmen |
 | `breath` | 0 | so viele ms reicht die Luft unter Wasser (0 = ewig) |
 | `push` | 50 | schiebt Kisten so schnell, höchstens 120 (0 = kann sie nicht) |
 | `belt` | 60 | Tempo der Laufbänder |
+| `grip` | 0 | so gut hält sie mindestens, auch auf Eis (1 = rutscht nie) |
 | `health`, `safe` | 1, 1000 | Leben und sichere Zeit nach einem Treffer |
 | `shoot schuss ms [zähler]` | | womit sie schießt, die Pause danach und was jeder Schuss kostet |
+| `scatter gegenstand [anzahl]` | | ein Treffer kostet statt Leben, was sie davon gesammelt hat; höchstens so viele (32) fliegen umher |
 
 Man schreibt die **Sprunghöhe** und nicht Kraft und Schwerkraft: ob sie über
 drei Kacheln kommt, steht in der Datei. `HOP_SET` ändert einen Wert im
@@ -225,6 +290,26 @@ item trank
   boost grow 12 hit
 ```
 
+### Ringe verlieren
+
+```text
+hero
+  health 1
+  scatter ring
+item ring
+  gives rings
+```
+
+Mit `scatter` kostet ein Treffer kein Leben, solange die Figur etwas von dem Zähler hat,
+den der Gegenstand gibt. Der Zähler ist danach leer, und was er war, fliegt als solche
+Gegenstände aus ihr heraus, höchstens 32 (oder die Zahl hinter dem Namen, 0 = keiner).
+Sie springen über den Boden, und nach einer Dreiviertelsekunde kann die Figur sie wieder
+einsammeln. Nach gut vier Sekunden sind sie weg; in der letzten anderthalben flackern
+sie in der Zeichenhilfe, und `HOP_THING_GET(h, i, "left")` sagt, wie lange sie noch
+bleiben. Nach `hurt` kommt das Ereignis `scatter`. Hat sie nichts, kostet der Treffer
+Leben wie sonst, und ein `boost` bis zum Treffer fängt ihn vorher ab. In einen Spielstand
+kommen die verlorenen nicht.
+
 Eine Figur mit `ledge` hält sich fest, wenn sie im Fallen gegen eine Wand
 drückt und ihr Kopf die Kante erreicht. Springen oder Hoch zieht sie hinauf,
 Runter lässt los.
@@ -240,11 +325,14 @@ Zeilen, beliebig kombiniert:
 |---|---|
 | `walk` | läuft und dreht an Wänden um |
 | `edge` | dreht auch an Kanten um |
+| `crawl` | kriecht an Boden, Wänden und Decken entlang, auch um Ecken; mit `edge` bleibt er auf seiner Seite |
 | `hop ms` | springt so oft; ohne `walk` kommt er nur im Sprung voran |
 | `chase px` | läuft auf die Figur zu, wenn sie so nah ist |
 | `fly` | fliegt, mit `move x y`, `loop`, `time ms`, `wait ms` wie eine Plattform |
 | `wave px [ms]` | schwebt dabei auf und ab |
-| `shoot schuss ms` | schießt so oft, wenn die Figur höchstens 20 Kacheln weit weg ist |
+| `shoot schuss ms [anzahl]` | schießt so oft, wenn die Figur höchstens 20 Kacheln weit weg ist; mehrere Schüsse sind ein Fächer, 18 ein Ring |
+| `calls name ms [anzahl]` | ruft so oft einen anderen Gegner, solange davon weniger als `anzahl` (3) da sind |
+| `phase name n` | wird zu einem anderen Gegner, sobald er nur noch `n` Leben hat, siehe [Bosse](#bosse) |
 | `stomp n` | ein Sprung auf den Kopf kostet ihn so viel Leben (1); bei 0 tut er der Figur weh |
 | `shell tempo [ms] [wände]` | ein Sprung auf den Kopf schickt ihn stattdessen in seinen Panzer, für so lange (5000); nicht mit `fly` |
 | `damage n` | eine Berührung kostet die Figur so viel (1); bei 0 meldet er nur `enter` |
@@ -271,8 +359,18 @@ Tempo los, trifft Gegner, bricht Blöcke mit `hit` und kehrt an Wänden um, so o
 bleibt er liegen. Der Figur tut er weh, wenn er auf sie zukommt; ein Sprung darauf hält
 ihn an.
 
+Ein Gegner mit `crawl` fängt am Boden an. Steht er im Level in der Luft, hängt er an der
+Decke über sich oder an der Wand daneben, sofern sie höchstens eine Kachel entfernt ist.
+Mit `chase` lässt er sich von der Decke auf die Figur fallen. Ein Treffer wirft ihn
+herunter. Sein Platz im Level dreht sich nicht mit, am besten ist er also so breit wie
+hoch. Das Bild dreht man um `angle` Grad:
+
+```basic
+DRAW_IMAGE(kaefer, x, y, angle_deg: HOP_THING_GET(h, i, "angle"), flip_x: HOP_THING_FACING(h, i) < 0)
+```
+
 Einen Gegner mit `free` lenkt `HOP_THING_SET_INPUT`, wie `HOP_SET_INPUT` die
-Figur. So entsteht ein Endgegner, auf Wunsch mit dem Modul
+Figur. So entsteht ein Gegner mit eigenen Regeln, auf Wunsch mit dem Modul
 [`behavior`](modul-behavior.md):
 
 ```basic
@@ -280,6 +378,43 @@ DIM boss AS INTEGER = HOP_THINGS(h, "boss")[0]
 ' Er kommt näher und springt, wenn die Figur in der Luft ist.
 HOP_THING_SET_INPUT(h, boss, SGN(HOP_X(h) - HOP_THING_X(h, boss)), 0, NOT HOP_ON_GROUND(h))
 ```
+
+### Bosse
+
+```text
+enemy kroete
+  size 28 24
+  health 6
+  hop 1000
+  boss = "Der Muehlenwirt"
+  phase spucker 4
+  drops schluessel
+
+enemy spucker
+  size 28 24
+  shoot blase 1800 3
+  phase flitzer 2
+
+enemy flitzer
+  size 22 19
+  speed 115
+  hop 700
+  calls frosch 1800 2
+
+shot blase
+  aim
+```
+
+Jede Phase ist ein Gegner mit eigenen Zeilen. Hat die Kröte nur noch vier Leben, wird
+sie zum `spucker`, bei zwei zum `flitzer`. Leben und Platz im Level behält sie. Was sie
+fallen lässt und ob sie wiederkommt, steht bei ihrer ersten Form. Nach jedem Wechsel
+trifft sie eine Sekunde lang nichts, und sie tut auch niemandem weh. Es kommt das Ereignis
+`phase`, und `HOP_THING_KIND$` nennt die neue Form. `HOP_THINGS(h, "kroete")` findet sie
+in jeder Phase. Fängt die Figur neu an, fängt auch der Kampf von vorn an.
+
+Ein Gegner mit dem eigenen Wert `boss` bekommt von `HopView` einen Lebensbalken mit diesem
+Namen, solange man ihn sieht. Wer selbst zeichnet, nimmt `health` und `max_health` aus
+`HOP_THING_GET`. Bilder gibt man jeder Form einzeln (`v.SetImage("spucker", ...)`).
 
 ### Tore
 
@@ -332,7 +467,8 @@ door gitter
 Ein Block bricht, wenn die Figur von unten dagegenspringt (`head`), wenn ein
 Hieb, ein eigener Schuss oder ein Stampfen ihn trifft (`hit`) oder eine Weile, nachdem sie
 ihn betreten hat (`step`). Eine Marke mit `bounce 100` wirft die Figur 100
-Pixel hoch, eine mit `wind 0 -120` trägt sie nach oben.
+Pixel hoch, eine mit `launch` stößt sie an (siehe [Schwung und Rollen](#schwung-und-rollen)),
+eine mit `wind 0 -120` trägt sie nach oben.
 
 Eine Kiste (`crate`) schiebt die Figur vor sich her, auch mehrere auf einmal.
 Kisten fallen, fahren auf Plattformen mit, lassen sich stapeln und tragen, wer
@@ -380,20 +516,126 @@ andere bekommt im Level ein eigenes Zeichen:
 | `slope_up_low`, `slope_up_high` | flache Schräge nach rechts hinauf, zwei Kacheln |
 | `slope_down_high`, `slope_down_low` | flache Schräge nach rechts hinunter |
 | `bridge_up`, `bridge_down` | Schräge zum Durchspringen |
-| `ice` | rutschig |
+| `ice` | rutschig, wie `solid grip 0.12` |
 | `belt_left`, `belt_right` | Laufband |
 
 Die Ränder links und rechts sind zu, unten fällt man
 hinaus. Ein Ding im Becken steht im Wasser.
 
+### Geheime Räume
+
+```text
+level hoehle
+  secret 12 3 6 2
+  secret 16 5 2 3
+```
+
+`secret spalte zeile breite höhe` verdeckt einen Teil der Karte, gezählt in Kacheln ab 0.
+Er sieht aus wie Erde, bis jemand hineingeht; dann kommt das Ereignis `secret`, und die Wand
+davor verblasst. Den Raum selbst malt man in die Karte, wie er ist, mit einem Eingang.
+Rechtecke, die aneinanderstoßen, sind ein Raum, auch um die Ecke.
+
+`HOP_SECRETS(h)` zählt die Räume des Levels, `HOP_SECRETS(h, TRUE)` die gefundenen. Gefunden
+bleiben sie auch nach einem Neuanfang und im Spielstand, bis das Level von vorn beginnt. Der
+Editor zeigt sie durchscheinend. Wer selbst zeichnet, fragt `HOP_COVER`, wie dicht eine Kachel
+verdeckt ist.
+
+### Glatter Boden
+
+`grip` hinter einer Kachelart sagt, wie gut es darauf hält, von 1 (fest) bis 0
+(spiegelglatt). `platform`, `door`, `block` und `crate` haben dafür eine eigene Zeile:
+
+```text
+platform scholle
+  grip 0.1
+
+level see
+  e = slope_down grip 0.12
+  m = solid grip 0.4
+```
+
+Je weniger Halt, desto langsamer kommt die Figur in Gang und desto weiter rutscht sie,
+wenn man loslässt. Auf einer Schräge mit weniger als etwa 0.2 gleitet sie von selbst
+hinunter und kommt nur mit Anlauf hinauf. Solange sie ohne Eingabe rutscht, ist ihr
+Zustand `slip`.
+
+Auch Kisten rutschen, wo es weniger als 0.5 hält: Nach einem Schubs gleiten sie weiter
+und einen glatten Hang von selbst hinunter. Bei 0 hält sie erst auf, was im Weg steht
+oder wo das Eis endet. Unterwegs treffen sie Gegner wie geworfen.
+
+Gegner rutschen genauso. Wer das nicht soll, bekommt `grip 1`, und als Gegenstand werden
+daraus Steigeisen:
+
+```text
+item steigeisen
+  boost grip 1 10000
+```
+
+### Schwung und Rollen
+
+```text
+hero
+  momentum 330
+  roll 12
+  spin 340
+
+mark windhose
+  launch 330
+mark zweig
+  launch 150 -330
+```
+
+Mit `momentum` wird die Figur bergab schneller als sonst und bergauf langsamer. Was sie
+zu schnell ist, behält sie eine Weile, solange man in die Richtung hält. Endet eine
+Schräge, fliegt sie mit genug Tempo darüber hinaus: Das ist eine Schanze.
+
+Mit `roll` rollt sie sich ein, sobald man im Lauf Runter drückt. Rollend wird sie auf
+jeder Schräge schneller, trifft Gegner, die sich treten lassen, und bricht Blöcke mit
+`hit`. Ein Sprung rollt sie wieder aus, sonst rollt sie, bis sie fast steht.
+
+Mit `spin` lädt sie sich im Stehen auf: Runter halten, Springen tippen, bis zu dreimal,
+und loslassen. Ihr Zustand ist solange `spin`, danach `roll`.
+
+Eine Marke mit `launch` stößt die Figur beim Betreten an, mit einer zweiten Zahl auch
+nach oben oder unten. Wer schon schneller ist, bleibt es.
+
+Am besten steckt das alles in einem Gegenstand (`boost momentum 330`, `boost roll 12`):
+Ohne `momentum` und `roll` spielt sich ein Level wie immer.
+
+### Loopings
+
+```text
+level rollberg
+  loop 91 25 6 280
+```
+
+`loop spalte zeile größe [tempo]` stellt einen Looping auf: ein Kreis, so breit und hoch
+wie `größe` Kacheln, mit der linken oberen Ecke in dieser Kachel. Er steht auf dem Boden
+darunter, und in seinem Quadrat ist die Karte leer. Fährt die Figur unten durch seine Mitte,
+kommt das Ereignis `loop`, und sie fährt an der Innenseite hinauf.
+
+Im Looping zählt nur der Schwung, lenken kann sie nicht; springen geht, von der Bahn weg zur
+Mitte hin. Ist sie unten mindestens so schnell wie `tempo` (300 Pixel je Sekunde), kommt sie
+einmal herum und läuft dahinter weiter. Etwas langsamer fällt sie oben herunter, noch
+langsamer rollt sie zurück, und wer nicht halb so schnell ist, läuft unten einfach durch.
+Steht im Kreis eine feste Kachel, fällt sie dort heraus.
+
+Der Looping ist keine Kachel. `HOP_LOOPS`, `HOP_LOOP_X`, `HOP_LOOP_Y` und
+`HOP_LOOP_RADIUS` sagen, wo man ihn zeichnet, und `HOP_ANGLE`, wie weit die Figur darin
+gekippt ist. Die Zeichenhilfe zeichnet den Ring (Farbe `loop`) und kippt die Figur um ihre
+Füße.
+
 ## Aus Tiled oder aus einem Feld
 
 `HOP_LEVEL_LOAD` liest eine Karte aus Tiled (JSON, Kacheln als CSV). Die
-Kachelart steht im Tileset in der Eigenschaft `kind` (`slope_up`, `ice`).
+Kachelart steht im Tileset in der Eigenschaft `kind` (`slope_up`, `ice`), wie gut
+sie hält, als Zahl in `grip`.
 Kennt ein Tileset nur `solid`, wie es `tile_collide` liest, geht das auch;
-ohne beides ist jede Kachel fest. Objekte werden zu Dingen: ihr Typ ist der
+ohne beides ist jede Kachel fest. Eigenschaften der Karte sind eigene Werte des Levels
+(`weather`). Objekte werden zu Dingen: ihr Typ ist der
 Name aus der `.hop`-Datei, der Typ `start` ist der Start der Figur, ein
-Rechteck vom Typ `room` ein Raum der Kamera.
+Rechteck vom Typ `room` ein Raum der Kamera, vom Typ `secret` ein geheimer Raum, vom Typ
+`loop` ein Looping (das Tempo in der Eigenschaft `speed`).
 
 `HOP_LEVEL_NEW` nimmt Zeichenreihen, zum Beispiel aus `mapgen` oder `wfc`:
 
@@ -414,13 +656,18 @@ Was geschah, holt `HOP_NEXT$` ab, eines nach dem anderen, bis `""` kommt:
 |---|---|
 | `jump`, `land`, `dash`, `grab`, `splash` | gesprungen, gelandet, Sprint, an einer Kante oder einem Seil, ins Wasser |
 | `item` | etwas eingesammelt (`gives` hat schon gezählt) |
+| `roll`, `charge` | losgerollt, sich ein Stück aufgeladen |
+| `loop` | in einen Looping gefahren |
 | `pound`, `warp` | beim Stampfen aufgekommen, durch ein Tor gegangen |
 | `enter`, `checkpoint` | eine Marke betreten; beim ersten Mal auch gespeichert |
-| `spring`, `switch`, `door`, `locked` | Feder, Schalter, eine Tür ging auf oder zu, der Schlüssel fehlt |
+| `secret` | einen geheimen Raum gefunden |
+| `spring`, `switch`, `door`, `locked` | Feder oder `launch`, Schalter, eine Tür ging auf oder zu, der Schlüssel fehlt |
 | `stomp`, `kick`, `hit`, `kill` | auf einen Gegner gesprungen, seinen Panzer weggetreten, ihn getroffen, er ist besiegt |
+| `phase`, `call` | ein Gegner kommt in die nächste Phase, er ruft einen anderen |
 | `break`, `burst` | ein Block brach oder eine Kiste wurde zerdrückt, ein Schuss schlug ein |
 | `shoot` | die Figur schoss |
 | `hurt`, `crush`, `drown`, `dead` | getroffen, von einer Plattform oder Kiste zerquetscht, die Luft ist aus, tot |
+| `scatter` | der Treffer kostete statt Leben, was `scatter` nennt |
 | `fade` | ein `boost` auf Zeit oder bis zum Treffer ist vorbei |
 | `goal` | am Ziel |
 
@@ -567,9 +814,32 @@ WEND
 * **Figuren laufen durcheinander hindurch.** Eine Kiste schieben sie zusammen; wer
   auf der anderen Seite steht, hält sie auf.
 * **Die Kamera** folgt dem ersten, der lebt, und rückt auf die anderen zu. Wer sehr
-  weit zurückbleibt, gerät aus dem Bild; `HOP_RESPAWN(h, 1)` holt ihn nach.
+  weit zurückbleibt, gerät aus dem Bild. Dann holt ihn `HOP_RESPAWN(h, 1)` nach, oder das
+  Bild teilt sich (siehe unten).
 * **Der Geist** aus `HOP_REPLAY$` läuft den Weg des ersten Spielers. Wie viele
   mitspielen, steht nicht im Spielstand, das bestimmt das Programm.
+
+`HopView` teilt das Bild von selbst, wenn nicht mehr alle hineinpassen, und fügt es wieder
+zusammen, sobald sie nah genug beieinander sind (`Split(FALSE)` schaltet das ab). Wer selbst
+zeichnet, gibt jedem Spieler mit `player` eine eigene Kamera und fragt `HOP_APART`:
+
+```basic
+FOR p = 0 TO 1
+    HOP_CAMERA_SET(h, 240, 270, player: p)
+NEXT
+IF HOP_APART(h) THEN
+    FOR p = 0 TO 1
+        SCISSOR(p * 240, 0, 240, 270)
+        CAMERA_SET(INT(HOP_CAMERA_X(h, p)) - p * 240, INT(HOP_CAMERA_Y(h, p)))
+        ' ... die Welt zeichnen
+        CAMERA_RESET()
+        SCISSOR_END()
+    NEXT
+END IF
+```
+
+`HOP_APART` richtet sich nach der gemeinsamen Kamera, sie muss also auch eingestellt sein. In
+einem Level mit `scroll` bleibt es ein Bild.
 
 ## Befehle
 
@@ -581,6 +851,7 @@ WEND
 | `HOP_LEVELS(hop)` | die Namen der Level in der Datei |
 | `HOP_LEVEL$(hop)` | das laufende Level, `""` ohne |
 | `HOP_LEVEL_TITLE$(hop, level = "")` | der Titel eines Levels, ohne Namen der des laufenden |
+| `HOP_LEVEL_GET(hop, name [, fallback])` | ein eigener Wert des laufenden Levels; `fallback`, wenn es ihn nicht gibt |
 | `HOP_LEVEL_START(hop, level)` | fängt ein Level an; Werte und Zähler der Figur bleiben |
 | `HOP_LEVEL_LOAD(hop, path, layer = "")` | fängt eine Karte aus Tiled an; `layer` wählt die Kachelebene |
 | `HOP_LEVEL_NEW(hop, rows, like = "")` | fängt ein Level aus Zeichenreihen an, mit den Zeichen des Levels `like` |
@@ -588,15 +859,23 @@ WEND
 | `HOP_LEVEL_HEIGHT(hop)` | Höhe des Levels in Pixeln |
 | `HOP_TILE_SIZE(hop)` | Seite einer Kachel |
 | `HOP_TILE$(hop, column, row)` | Art einer Kachel (`solid`, `slope_up` …), `""` außerhalb |
-| `HOP_SET_TILE(hop, column, row, kind, image = -1)` | setzt eine Kachel; `FALSE`, wenn dort jemand im Weg ist |
+| `HOP_TILE_GRIP(hop, column, row)` | wie gut es auf einer Kachel hält: 1 = fest, 0 = spiegelglatt |
+| `HOP_SET_TILE(hop, column, row, kind, image = -1, grip = -1)` | setzt eine Kachel; `FALSE`, wenn dort jemand im Weg ist |
 | `HOP_TILES(hop, column, row, columns, rows)` | die Bildnummern eines Ausschnitts, Reihe um Reihe: Zeichen der Karte oder GID aus Tiled, 0 = leer |
+| `HOP_SECRETS(hop, found = FALSE)` | wie viele geheime Räume das Level hat, mit `found` wie viele davon gefunden sind |
+| `HOP_COVER(hop, column, row)` | wie dicht eine Kachel verdeckt ist: 1 = ganz (geheimer Raum), 0 = gar nicht |
+| `HOP_LOOPS(hop)` | wie viele Loopings das Level hat |
+| `HOP_LOOP_X(hop, loop)` | Mitte eines Loopings, waagerecht |
+| `HOP_LOOP_Y(hop, loop)` | Mitte eines Loopings, senkrecht |
+| `HOP_LOOP_RADIUS(hop, loop)` | Halbmesser eines Loopings bis zu den Füßen |
 | `HOP_SET_INPUT(hop, x, y, jump, run = FALSE, dash = FALSE, player = 0)` | was der Spieler hält: Richtung -1 bis 1, Springen, Rennen, Sprint |
 | `HOP_STEP(hop, dt)` | rechnet die vergangenen Sekunden weiter |
 | `HOP_X(hop, player = 0)` | Mitte der Füße zum Zeichnen |
 | `HOP_Y(hop, player = 0)` | Höhe der Füße zum Zeichnen |
 | `HOP_VX(hop, player = 0)` | Geschwindigkeit nach rechts |
 | `HOP_VY(hop, player = 0)` | Geschwindigkeit nach unten |
-| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `jump`, `fall`, `glide`, `pound`, `duck`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` oder `dead` |
+| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `slip`, `jump`, `fall`, `glide`, `pound`, `duck`, `roll`, `spin`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` oder `dead` |
+| `HOP_ANGLE(hop, player = 0)` | wie weit die Figur im Looping gekippt ist, in Grad im Uhrzeigersinn um die Füße; sonst 0 |
 | `HOP_FACING(hop, player = 0)` | 1 = schaut nach rechts, -1 = nach links |
 | `HOP_ON_GROUND(hop, player = 0)` | steht sie? |
 | `HOP_PUSH(hop, vx, vy, player = 0)` | stößt sie; die Steuerung setzt kurz aus |
@@ -616,15 +895,15 @@ WEND
 | `HOP_EVENT_PLAYER(hop)` | der Spieler, dem es geschah, ab 0; -1 = keinem |
 | `HOP_EVENT_X(hop)` | wo es geschah |
 | `HOP_EVENT_Y(hop)` | wo es geschah |
-| `HOP_THINGS(hop, name = "")` | die Nummern der Dinge, die da sind, mit `name` nur diese |
-| `HOP_THING_KIND$(hop, thing)` | der Name in der Datei |
+| `HOP_THINGS(hop, name = "")` | die Nummern der Dinge, die da sind, mit `name` nur diese, in jeder Phase |
+| `HOP_THING_KIND$(hop, thing)` | der Name in der Datei, bei einem Gegner mit `phase` der seiner Phase |
 | `HOP_THING_TYPE$(hop, thing)` | was für ein Ding es ist: `item`, `mark`, `platform`, `enemy`, `shot`, `door`, `block`, `crate` oder `rope` |
 | `HOP_THING_X(hop, thing)` | Mitte des Dings |
 | `HOP_THING_Y(hop, thing)` | seine Unterkante |
 | `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (betreten, gedrückt, bröckelt), `open` oder `closed` (Tür), `open` (eine Plattform, solange man hindurchkommt), `carried` (eine Kiste, die jemand trägt), `gone` (weg); ein Gegner wie `HOP_STATE$`, dazu `fly`, `shell` (liegt im Panzer) und `roll` (rutscht darin) |
-| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `top_x` und `top_y` eines Seils, `left` einer Plattform mit `blink`, eines Gegners im Panzer und eines Schalters auf Zeit (ms), `health` und `speed` … eines Gegners |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `top_x` und `top_y` eines Seils, `left` einer Plattform mit `blink`, eines Gegners im Panzer, eines Schalters auf Zeit und eines verlorenen Gegenstands (ms), `health`, `max_health`, `speed` … und `angle` eines Gegners (wie weit ihn `crawl` gerade dreht, 0 = am Boden) |
 | `HOP_THING_SET(hop, thing, name, value)` | ändert einen eigenen Wert, `open` einer Tür oder `health`, `speed` … eines Gegners |
-| `HOP_THING_FACING(hop, thing)` | Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links |
+| `HOP_THING_FACING(hop, thing)` | Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links (mit `crawl`: bevor man ihn um `angle` dreht) |
 | `HOP_THING_ADD(hop, name, x, y, player = 0)` | stellt ein Ding ins Level (Mitte der Unterkante) und liefert seine Nummer, -1 = kein Platz |
 | `HOP_THING_REMOVE(hop, thing)` | nimmt ein Ding weg, ohne Ereignis |
 | `HOP_THING_AT(hop, x, y, name = "")` | das Ding an dieser Stelle, -1 = keins |
@@ -638,9 +917,10 @@ WEND
 | `HOP_CARRIED(hop, player = 0)` | die Nummer der Kiste, die die Figur trägt, -1 = keine |
 | `HOP_SAVE$(hop)` | was geschafft ist, als Text |
 | `HOP_RESTORE(hop, state)` | liest einen Stand von `HOP_SAVE$` |
-| `HOP_CAMERA_SET(hop, width, height, ahead = 40, zone = 16)` | stellt die Kamera ein: sichtbarer Ausschnitt, Vorausschau, Ruhezone |
-| `HOP_CAMERA_X(hop)` | linker Rand des Bilds in der Welt |
-| `HOP_CAMERA_Y(hop)` | oberer Rand des Bilds in der Welt |
+| `HOP_CAMERA_SET(hop, width, height, ahead = 40, zone = 16, player = -1)` | stellt die Kamera ein: sichtbarer Ausschnitt, Vorausschau, Ruhezone; mit `player` die eigene eines Spielers |
+| `HOP_CAMERA_X(hop, player = -1)` | linker Rand des Bilds in der Welt |
+| `HOP_CAMERA_Y(hop, player = -1)` | oberer Rand des Bilds in der Welt |
+| `HOP_APART(hop)` | TRUE, solange nicht alle Spieler in ein Bild passen |
 | `HOP_TIME(hop)` | Sekunden seit dem Anfang des Levels; am Ziel bleibt die Uhr stehen |
 | `HOP_REPLAY$(hop)` | der Lauf als Text; leer nach `HOP_RESTORE` mitten im Level |
 | `HOP_GHOST_ADD(hop, replay)` | lässt einen Lauf als Geist mitlaufen und liefert seine Nummer |

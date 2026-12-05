@@ -83,12 +83,20 @@ impl Spiel {
     pub fn treffer(&mut self, p: usize, n: i64, weg: i32, m: Melder) -> bool {
         let f = &mut self.f[p];
         let schild = !f.tot() && self.kraefte.iter().any(|w| w.bis.is_none());
+        // Wer gesammelt hat, verliert das statt Leben.
+        let muenzen = !schild && self.zu_verlieren() > 0;
+        let f = &mut self.f[p];
         let leben = f.leben;
-        if schild { f.leben = leben.saturating_add(n.max(0)); }
+        if schild || muenzen { f.leben = leben.saturating_add(n.max(0)); }
         let ja = f.verletzen(n, weg, m);
-        if !schild { return ja; }
+        if !schild && !muenzen { return ja; }
         f.leben = leben;
         if !ja { return false; }
+        if muenzen {
+            self.verstreuen(p);
+            m.push("scatter");
+            return true;
+        }
         while let Some(i) = self.kraefte.iter().position(|w| w.bis.is_none()) { self.abklingen(i); }
         m.push("fade");
         true

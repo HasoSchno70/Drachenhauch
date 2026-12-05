@@ -1,7 +1,7 @@
 ' Laternenwald -- ein kleines Jump-and-Run mit dem eigenen Modul hop
 ' (rust/module/hop). Eine Laternenwaerterin zuendet im Nachtwald die
 ' Laternen an, sammelt Lichter und weicht aus, was im Dunkeln lebt. Figur,
-' Gegner und die fuenf Level stehen in wald.hop; das Modul bewegt alles und
+' Gegner und die sechs Level stehen in wald.hop; das Modul bewegt alles und
 ' meldet, was geschieht. Dieses Programm liest die Tasten und zeichnet. Der
 ' schnellste Lauf durch ein Level bleibt in laternenwald.save und laeuft beim
 ' naechsten Mal als Geist mit.
@@ -20,6 +20,7 @@
 ' Das Modul holt `dhrt paket hole` (paket.json neben dieser Datei).
 
 IMPORT "hop"
+IMPORT "hop/view.dh"
 IMPORT "audio"
 IMPORT "input"
 IMPORT "camera"
@@ -32,6 +33,7 @@ CONST K AS INTEGER = 16
 DIM erde AS INTEGER = RGB(38, 44, 62)
 DIM erdeHell AS INTEGER = RGB(48, 56, 76)
 DIM gras AS INTEGER = RGB(84, 150, 112)
+DIM eis AS INTEGER = RGB(170, 214, 240)
 DIM holz AS INTEGER = RGB(132, 96, 72)
 DIM warm AS INTEGER = RGB(255, 206, 120)
 DIM schrift AS INTEGER = RGB(236, 232, 214)
@@ -47,6 +49,8 @@ END CLASS
 
 DIM h AS HOP = HOP_LOAD("wald.hop")
 DIM levels AS ARRAY OF STRING = HOP_LEVELS(h)
+' Regen, Schnee, Laub und Nebel; was wo ist, steht im Level.
+DIM wetter AS HopWeather = NEW HopWeather(h)
 DIM nummer AS INTEGER = 0
 DIM funken AS ARRAY OF Funke
 ' Zeit, Kamera und wie lange sie schon tot ist
@@ -63,7 +67,6 @@ DIM bestzeit AS BOOLEAN = FALSE
 DIM allein AS BOOLEAN = TRUE
 ' so lange schwingen die Laternen noch, so lange ist der Lehrling ausser Sicht
 DIM schwung AS ARRAY OF FLOAT = [0.0, 0.0]
-DIM fern AS FLOAT = 0
 DIM zuletzt AS ARRAY OF INTEGER = [0, 0]
 ' spielt, geschafft, ende
 DIM stand AS STRING = "spielt"
@@ -88,16 +91,23 @@ SUB klangLaden()
         klangNeu("item", "triangle", 880, 180, 0.3, 5)
         klangNeu("checkpoint", "triangle", 440, 700, 0.4, 0)
         klangNeu("hurt", "square", 170, 180, 0.2, -5)
+        klangNeu("scatter", "triangle", 990, 420, 0.3, -12)
         klangNeu("drown", "sine", 150, 260, 0.45, -7)
         klangNeu("fade", "triangle", 330, 200, 0.25, -7)
         klangNeu("dead", "square", 130, 420, 0.2, -10)
         klangNeu("goal", "triangle", 523, 900, 0.4, 12)
         klangNeu("spring", "sine", 220, 260, 0.5, 14)
+        klangNeu("roll", "triangle", 150, 200, 0.3, 10)
+        klangNeu("charge", "square", 200, 110, 0.15, 8)
         klangNeu("stomp", "triangle", 180, 120, 0.4, -8)
         klangNeu("shoot", "square", 620, 90, 0.15, -12)
         klangNeu("kick", "triangle", 240, 110, 0.4, 9)
         klangNeu("hit", "square", 320, 70, 0.2, -6)
+        klangNeu("loop", "sine", 300, 600, 0.35, 12)
+        klangNeu("secret", "sine", 392, 900, 0.4, 12)
         klangNeu("kill", "triangle", 300, 260, 0.35, -14)
+        klangNeu("phase", "square", 80, 420, 0.3, 9)
+        klangNeu("call", "triangle", 210, 160, 0.3, 6)
         klangNeu("break", "square", 90, 160, 0.25, -6)
         klangNeu("switch", "triangle", 520, 90, 0.3, 0)
         klangNeu("door", "sine", 90, 500, 0.5, 3)
@@ -160,6 +170,9 @@ SUB vonVorn()
         HOP_SET(h, "air_jumps", 0, p)
         HOP_SET(h, "glide", 0, p)
         HOP_SET(h, "breath", 5000, p)
+        HOP_SET(h, "momentum", 0, p)
+        HOP_SET(h, "roll", 0, p)
+        HOP_SET(h, "spin", 0, p)
     NEXT
 END SUB
 
@@ -199,6 +212,8 @@ SUB ereignisse()
         SELECT CASE e
         CASE "jump"
             spruehen(x, y, 4, RGB(120, 140, 130), 40)
+        CASE "roll", "charge", "loop"
+            spruehen(x, y, 8, RGB(150, 150, 140), 90)
         CASE "land"
             spruehen(x, y, 6, RGB(120, 140, 130), 60)
         CASE "pound"
@@ -214,12 +229,21 @@ SUB ereignisse()
             spruehen(x, y - 26, 24, warm, 150)
         CASE "stomp", "hit", "kick"
             spruehen(x, y - 6, 8, schrift, 90)
+        CASE "secret"
+            spruehen(x, y - 16, 40, warm, 150)
+        CASE "phase"
+            spruehen(x, y - 12, 30, RGB(220, 110, 70), 170)
+            CAMERA_SHAKE(4, 300)
+        CASE "call"
+            spruehen(x, y - 6, 10, RGB(96, 168, 92), 90)
         CASE "kill"
             spruehen(x, y - 6, 18, RGB(170, 210, 160), 140)
         CASE "break"
             spruehen(x, y - 6, 14, holz, 120)
         CASE "burst"
             spruehen(x, y, 4, RGB(206, 112, 140), 60)
+        CASE "scatter"
+            spruehen(x, y - 10, 20, warm, 160)
         CASE "hurt", "dead", "drown"
             spruehen(x, y - 10, 12, RGB(240, 110, 110), 120)
             CAMERA_SHAKE(3, 200)
@@ -290,20 +314,10 @@ SUB schritt(dt AS FLOAT)
     IF stand <> "spielt" AND INPUT_HIT("springen0") AND uhr - fertig > 0.7 THEN levelStarten((nummer + 1) MOD LEN(levels))
     HOP_STEP(h, dt)
     ereignisse()
-    kx = HOP_CAMERA_X(h)
-    ky = HOP_CAMERA_Y(h)
     FOR p = 0 TO HOP_PLAYERS(h) - 1
         totSeit[p] = IIF(HOP_HEALTH(h, p) = 0, totSeit[p] + dt, 0.0)
         IF totSeit[p] > 0.8 THEN HOP_RESPAWN(h, p)
     NEXT
-    ' Die Kamera bleibt bei der Waerterin: wer zurueckbleibt, wird geholt.
-    fern = fern + dt
-    IF HOP_PLAYERS(h) = 1 THEN
-        fern = 0
-    ELSEIF HOP_X(h, 1) > kx - 8 AND HOP_X(h, 1) < kx + BREITE + 8 AND HOP_Y(h, 1) > ky - 8 AND HOP_Y(h, 1) < ky + HOEHE + 24 THEN
-        fern = 0
-    END IF
-    IF fern > 1.5 THEN HOP_RESPAWN(h, 1)
     IF INPUT_HIT("zurueck") THEN HOP_RESPAWN(h)
     DIM i AS INTEGER
     FOR i = LEN(funken) - 1 TO 0 STEP -1
@@ -358,12 +372,37 @@ END SUB
 
 SUB schraege(x AS INTEGER, y AS INTEGER, links AS INTEGER, rechts AS INTEGER)
     DIM i AS INTEGER
+    DIM rand AS INTEGER = IIF(HOP_TILE_GRIP(h, x \ K, y \ K) < 0.5, eis, gras)
     FOR i = 0 TO K - 1
         DIM oben AS INTEGER = y + K - (links + (rechts - links) * (i + IIF(rechts > links, 1, 0)) \ K)
         BOX(x + i, oben, x + i, y + K - 1, erde)
-        BOX(x + i, oben, x + i, oben + 2, gras)
+        BOX(x + i, oben, x + i, oben + 2, rand)
     NEXT
 END SUB
+
+' Was verdeckt ist, sieht aus wie die Erde ringsum.
+FUNCTION verdeckt(spalte AS INTEGER, zeile AS INTEGER) AS BOOLEAN
+    RETURN HOP_COVER(h, spalte, zeile) > 0.5
+END FUNCTION
+
+FUNCTION matt(farbe AS INTEGER, dicht AS FLOAT) AS INTEGER
+    RETURN (farbe BAND &HFFFFFF) + &H1000000 * MAX(1, INT(dicht * 255))
+END FUNCTION
+
+' Ein Stueck Erde oder Eis; ist darueber Luft, waechst Gras.
+SUB boden(x AS INTEGER, y AS INTEGER, art AS STRING, luft AS BOOLEAN, dicht AS FLOAT)
+    BOX(x, y, x + K - 1, y + K - 1, matt(erde, dicht))
+    DIM r AS FLOAT = streu(x * 0.7 + y * 1.3)
+    IF r > 0.6 THEN BOX(x + INT(r * 9), y + INT(r * 22) MOD 12, x + INT(r * 9) + 3, y + INT(r * 22) MOD 12 + 1, matt(erdeHell, dicht))
+    IF NOT luft THEN EXIT SUB
+    BOX(x, y, x + K - 1, y + 2, matt(IIF(art = "i", eis, gras), dicht))
+    IF r > 0.35 AND art = "#" THEN LINE(x + INT(r * 13), y, x + INT(r * 13) + INT(SIN(uhr * 2 + x) * 1.6), y - 4, matt(gras, dicht))
+END SUB
+
+' Waechst unter diesem Zeichen Gras?
+FUNCTION istLuft(zeichen AS INTEGER) AS BOOLEAN
+    RETURN INSTR("#i/\sSzZ", CHR$(zeichen)) < 0
+END FUNCTION
 
 SUB kacheln()
     DIM s0 AS INTEGER = INT(kx) \ K
@@ -378,16 +417,7 @@ SUB kacheln()
         DIM y AS INTEGER = (z0 + i \ n) * K
         SELECT CASE CHR$(t[i])
         CASE "#", "i"
-            BOX(x, y, x + K - 1, y + K - 1, erde)
-            DIM r AS FLOAT = streu(x * 0.7 + y * 1.3)
-            IF r > 0.6 THEN BOX(x + INT(r * 9), y + INT(r * 22) MOD 12, x + INT(r * 9) + 3, y + INT(r * 22) MOD 12 + 1, erdeHell)
-            SELECT CASE CHR$(t[i - n])
-            CASE "#", "i", "/", "\", "s", "S", "z", "Z"
-                ' darunter ist Erde
-            CASE ELSE
-                BOX(x, y, x + K - 1, y + 2, IIF(CHR$(t[i]) = "i", RGB(170, 214, 240), gras))
-                IF r > 0.35 AND CHR$(t[i]) = "#" THEN LINE(x + INT(r * 13), y, x + INT(r * 13) + INT(SIN(uhr * 2 + x) * 1.6), y - 4, gras)
-            END SELECT
+            boden(x, y, CHR$(t[i]), istLuft(t[i - n]) AND NOT verdeckt(s0 + i MOD n, z0 + i \ n - 1), 1)
         CASE "="
             BOX(x, y, x + K - 1, y + 3, holz)
             BOX(x + 7, y, x + 7, y + 3, RGB(96, 68, 52))
@@ -423,6 +453,20 @@ SUB kacheln()
         CASE "Z"
             schraege(x, y, 8, 0)
         END SELECT
+    NEXT
+END SUB
+
+' Ueber geheimen Raeumen, bis jemand hineingeht.
+SUB decken()
+    IF HOP_SECRETS(h) = 0 THEN EXIT SUB
+    DIM s0 AS INTEGER = INT(kx) \ K
+    DIM z0 AS INTEGER = INT(ky) \ K - 1
+    DIM n AS INTEGER = BREITE \ K + 2
+    DIM t AS ARRAY OF INTEGER = HOP_TILES(h, s0, z0, n, HOEHE \ K + 3)
+    DIM i AS INTEGER
+    FOR i = n TO LEN(t) - 1
+        DIM dicht AS FLOAT = HOP_COVER(h, s0 + i MOD n, z0 + i \ n)
+        IF dicht > 0 THEN boden((s0 + i MOD n) * K, (z0 + i \ n) * K, "#", istLuft(t[i - n]) AND HOP_COVER(h, s0 + i MOD n, z0 + i \ n - 1) = 0, dicht)
     NEXT
 END SUB
 
@@ -485,15 +529,28 @@ SUB gegner(d AS INTEGER, art AS STRING, x AS INTEGER, y AS INTEGER)
         BOX(x + b * 7, y - 4, x + b * 7, y - 3, RGB(20, 20, 30))
     CASE "frosch"
         frosch(x, y, 14, b, z = "jump" OR z = "fall", RGB(96, 168, 92))
-    CASE "kroete"
-        frosch(x, y, 34, b, z = "jump" OR z = "fall", RGB(150, 128, 76))
-        BOX(x + b * 8 - 4, y - 30, x + b * 8 + 4, y - 28, warm)
-        TRIANGLE(x + b * 8 - 2, y - 30, x + b * 8, y - 34, x + b * 8 + 2, y - 30, warm)
+    CASE "kroete", "spucker", "flitzer"
+        ' Der Muehlenwirt wird von Phase zu Phase roeter, und zuletzt kleiner.
+        DIM g AS INTEGER = IIF(art = "flitzer", 26, 34)
+        DIM o AS INTEGER = y - g * 7 \ 8
+        frosch(x, y, g, b, z = "jump" OR z = "fall", IIF(art = "kroete", RGB(150, 128, 76), IIF(art = "spucker", RGB(176, 112, 70), RGB(204, 88, 66))))
+        BOX(x + b * 8 - 4, o, x + b * 8 + 4, o + 2, warm)
+        TRIANGLE(x + b * 8 - 2, o, x + b * 8, o - 4, x + b * 8 + 2, o, warm)
     CASE "falter"
         DIM f AS INTEGER = 3 + INT(SIN(uhr * 26 + d) * 3)
         TRIANGLE(x, y - 5, x - 8, y - 6 - f, x - 6, y, RGB(150, 140, 190))
         TRIANGLE(x, y - 5, x + 8, y - 6 - f, x + 6, y, RGB(150, 140, 190))
         BOX(x - 1, y - 8, x, y - 2, RGB(90, 80, 120))
+    CASE "spinne"
+        ' Haengt sie, zeigen die Augen trotzdem nach vorn.
+        DIM n AS INTEGER
+        FOR n = 0 TO 7
+            DIM r AS FLOAT = n * PI / 4 + 0.4 + SIN(uhr * 18 + n * 2) * 0.2
+            LINE(x, y - 5, x + INT(COS(r) * 8), y - 5 + INT(SIN(r) * 8), RGB(176, 160, 204))
+        NEXT
+        CIRCLE(x, y - 5, 4, RGB(132, 108, 168))
+        DIM vorn AS FLOAT = RAD(HOP_THING_GET(h, d, "angle") + IIF(b > 0, 0, 180))
+        CIRCLE(x + INT(COS(vorn) * 3), y - 5 + INT(SIN(vorn) * 3), 1, warm)
     CASE "distel"
         LINEW(x, y, x, y - 12, 2, RGB(84, 150, 112))
         LINE(x, y - 5, x - 6, y - 9, RGB(84, 150, 112))
@@ -509,10 +566,14 @@ SUB dinge()
         DIM x AS INTEGER = INT(HOP_THING_X(h, d))
         DIM y AS INTEGER = INT(HOP_THING_Y(h, d))
         IF x < kx - 60 OR x > kx + BREITE + 60 THEN CONTINUE
+        IF verdeckt(x \ K, (y - 4) \ K) THEN CONTINUE
         DIM art AS STRING = HOP_THING_KIND$(h, d)
         SELECT CASE art
-        CASE "schnecke", "igel", "frosch", "kroete", "falter", "distel"
+        CASE "schnecke", "igel", "frosch", "kroete", "spucker", "flitzer", "falter", "distel", "spinne"
             gegner(d, art, x, y)
+        CASE "blase"
+            CIRCLE(x, y - 4, 4, RGBA(150, 210, 190, 150))
+            CIRCLE(x - 1, y - 5, 1, RGB(230, 250, 240))
         CASE "funke"
             CIRCLE_GRADIENT(x, y - 3, 12, RGBA(255, 190, 90, 150), RGBA(255, 190, 90, 1))
             CIRCLE(x - HOP_THING_FACING(h, d) * 4, y - 3, 2, RGBA(255, 150, 70, 160))
@@ -590,9 +651,12 @@ SUB dinge()
                 CIRCLE(x - 5 + INT(streu(s + 50) * 10), y - steigt, 1 + s MOD 2, RGBA(210, 240, 255, 190))
             NEXT
         CASE "licht"
-            DIM w AS INTEGER = y - 4 + INT(SIN(uhr * 3 + d) * 2)
-            CIRCLE_GRADIENT(x, w, 11, RGBA(255, 220, 130, 120), RGBA(255, 220, 130, 1))
-            CIRCLE(x, w, 2, RGB(255, 246, 210))
+            ' Verlorene flackern, bevor sie vergehen.
+            IF HOP_THING_GET(h, d, "left", 9999) > 1500 OR INT(uhr * 12) MOD 2 = 0 THEN
+                DIM w AS INTEGER = y - 4 + INT(SIN(uhr * 3 + d) * 2)
+                CIRCLE_GRADIENT(x, w, 11, RGBA(255, 220, 130, 120), RGBA(255, 220, 130, 1))
+                CIRCLE(x, w, 2, RGB(255, 246, 210))
+            END IF
         CASE "feder"
             DIM f AS INTEGER = y - 6 + INT(SIN(uhr * 2) * 3)
             CIRCLE_GRADIENT(x, f, 16, RGBA(160, 230, 255, 120), RGBA(160, 230, 255, 1))
@@ -610,6 +674,20 @@ SUB dinge()
             LINEW(x + 3, y - 18, x + 1, y - 1, 2, holz)
             BOX(x - 5, y - 8, x - 2, y - 7, holz)
             BOX(x + 2, y - 8, x + 5, y - 7, holz)
+        CASE "umhang"
+            CIRCLE_GRADIENT(x, y - 6, 15, RGBA(255, 150, 150, 110), RGBA(255, 150, 150, 1))
+            TRIANGLE(x - 7, y - 1, x, y - 13, x + 7, y - 1, RGB(214, 92, 96))
+            BOX(x - 2, y - 11, x + 1, y - 9, warm)
+        CASE "windhose"
+            ' Ein Wirbel, dessen Striche dahin ziehen, wohin er schubst.
+            FOR s = 0 TO 4
+                DIM zieht AS INTEGER = INT(streu(s + 60) * 24 + uhr * 70) MOD 24
+                LINE(x - 12 + zieht, y - 2 - s * 4, x - 5 + zieht, y - 2 - s * 4, RGBA(210, 232, 255, 200))
+            NEXT
+        CASE "zweig"
+            LINEW(x - 8, y - 2, x + 7, y - 9, 2, RGB(140, 108, 82))
+            LINE(x + 7, y - 9, x + 7, y - 1, RGB(120, 170, 120))
+            CIRCLE(x - 4, y - 5, 2, gras)
         CASE "muschel"
             CIRCLE_GRADIENT(x, y - 5, 14, RGBA(255, 190, 220, 110), RGBA(255, 190, 220, 1))
             ELLIPSE(x - 6, y - 9, x + 6, y - 1, RGB(246, 190, 206))
@@ -725,8 +803,25 @@ SUB figur(p AS INTEGER)
     END IF
     ' nach einem Treffer blinkt sie
     IF z = "hurt" AND INT(uhr * 20) MOD 2 = 0 THEN EXIT SUB
-    DIM bein AS FLOAT = IIF(z = "run" OR z = "push", SIN(uhr * IIF(z = "push", 9, 18)) * 4, IIF(z = "jump" OR z = "fall", 3, 1.5))
     DIM mantel AS INTEGER = IIF(p = 0, RGB(178, 74, 78), RGB(66, 128, 140))
+    ' Im Looping ist sie gekippt; dort rollt sie sich immer ein.
+    DIM kipp AS FLOAT = RAD(HOP_ANGLE(h, p))
+    IF z = "roll" OR z = "spin" OR kipp <> 0 THEN
+        ' Eingerollt: nur noch Mantel, der sich dreht, und das Licht darin.
+        DIM dreh AS FLOAT = IIF(z = "spin", uhr * 26 * b, IIF(kipp <> 0, uhr * 20 * b, x / 5))
+        DIM mx AS INTEGER = x + ROUND(SIN(kipp) * 6)
+        DIM my AS INTEGER = y - ROUND(COS(kipp) * 6)
+        CIRCLE_GRADIENT(mx, my + 1, 30, RGBA(255, 200, 110, 90), RGBA(255, 200, 110, 1))
+        DIM spur AS INTEGER
+        FOR spur = 3 TO 1 STEP -1
+            CIRCLE(mx - ROUND(b * spur * 6 * COS(kipp)), my - ROUND(b * spur * 6 * SIN(kipp)), 6 - spur, RGBA(255, 190, 120, 130 - spur * 34))
+        NEXT
+        CIRCLE(mx, my, 6, mantel)
+        LINEW(mx, my, mx + INT(COS(dreh) * 5), my + INT(SIN(dreh) * 5), 2, RGB(58, 52, 84))
+        CIRCLE(mx - INT(COS(dreh) * 3), my - INT(SIN(dreh) * 3), 1, RGB(255, 240, 190))
+        EXIT SUB
+    END IF
+    DIM bein AS FLOAT = IIF(z = "run" OR z = "push", SIN(uhr * IIF(z = "push", 9, 18)) * 4, IIF(z = "jump" OR z = "fall" OR z = "slip", 3, 1.5))
     ' Schein der Handlaterne, Beine, Mantel, Kopf, Hut
     CIRCLE_GRADIENT(x + b * 9, y - 8, 34, RGBA(255, 200, 110, 90), RGBA(255, 200, 110, 1))
     LINEW(x - 1, y - 5, x - 1 + INT(bein), y - 1, 2, RGB(52, 44, 60))
@@ -741,6 +836,8 @@ SUB figur(p AS INTEGER)
     LINE(x + b * 2, y - 11, x + b * 8, hand - 2, mantel)
     ' der andere Arm greift nach der Kante oder stemmt sich gegen den Stein
     IF z = "hang" THEN LINE(x - b, y - 11, x + b * 5, y - 20, mantel)
+    ' und rudert auf dem Eis
+    IF z = "slip" THEN LINE(x - b, y - 11, x - b * 7, y - 13 + INT(SIN(uhr * 20) * 4), mantel)
     IF HOP_CARRIED(h, p) >= 0 THEN
         LINE(x - 4, y - 11, x - 6, y - 20, mantel)
         LINE(x + 4, y - 11, x + 6, y - 20, mantel)
@@ -784,9 +881,19 @@ SUB anzeige()
     IF HOP_COUNT(h, "schluessel") > 0 THEN TEXT(BREITE - 80, 7, "Schluessel", warm)
     IF HOP_TIME(h) < 3 THEN zentriert(60, HOP_LEVEL_TITLE$(h))
     IF HOP_TIME(h) < 6 AND nummer = 0 AND HOP_PLAYERS(h) = 1 THEN TEXT(BREITE - 96, HOEHE - 16, "2: zu zweit", schrift)
-    ' Wer vor einem Schild steht, liest es.
+    ' Wer vor einem Schild steht, liest es. Ein Boss in der Naehe zeigt, wie viel
+    ' Leben er noch hat.
     DIM d AS INTEGER
     FOR EACH d IN HOP_THINGS(h)
+        DIM wer AS STRING = HOP_THING_GET(h, d, "boss", "")
+        IF wer <> "" AND ABS(HOP_THING_X(h, d) - HOP_X(h)) < BREITE \ 2 THEN
+            zentriert(HOEHE - 28, wer)
+            DIM n AS INTEGER
+            FOR n = 1 TO HOP_THING_GET(h, d, "max_health")
+                DIM ab AS INTEGER = BREITE \ 2 - HOP_THING_GET(h, d, "max_health") * 12 + n * 24 - 24
+                BOX(ab, HOEHE - 12, ab + 21, HOEHE - 8, IIF(n <= HOP_THING_GET(h, d, "health"), RGB(226, 96, 104), RGB(70, 66, 90)))
+            NEXT
+        END IF
         DIM t AS STRING = HOP_THING_GET(h, d, "text", "")
         IF t <> "" AND ABS(HOP_THING_X(h, d) - HOP_X(h)) < 24 AND ABS(HOP_THING_Y(h, d) - HOP_Y(h)) < 30 THEN
             BOX_ROUND((BREITE - TEXT_WIDTH(t)) \ 2 - 8, 26, (BREITE + TEXT_WIDTH(t)) \ 2 + 8, 46, 4, RGBA(14, 16, 34, 210))
@@ -796,7 +903,7 @@ SUB anzeige()
     IF stand <> "spielt" THEN
         BOX(0, 100, BREITE, 170, RGBA(14, 16, 34, 220))
         zentriert(112, IIF(stand = "ende", "Der Wald leuchtet wieder!", "Geschafft!"))
-        zentriert(130, STR$(HOP_COUNT(h, "licht")) + " Lichter in " + ZAHL$(HOP_TIME(h), 2) + " Sekunden" + IIF(bestzeit, " -- Bestzeit!", ""))
+        zentriert(130, STR$(HOP_COUNT(h, "licht")) + " Lichter in " + ZAHL$(HOP_TIME(h), 2) + " Sekunden" + IIF(HOP_SECRETS(h, TRUE) > 0, " und ein Versteck", "") + IIF(bestzeit, " -- Bestzeit!", ""))
         zentriert(148, IIF(stand = "ende", "Leertaste: noch einmal von vorn", "Leertaste: weiter"))
     END IF
 END SUB
@@ -810,10 +917,28 @@ SUB nebel()
     NEXT
 END SUB
 
-SUB zeichnen()
+' Was ab (x, y) in der Welt liegt, in diesen Streifen des Bilds.
+' Ein Ring aus gebogenem Holz um jeden Looping; der Boden deckt seinen Fuss.
+SUB loopings()
+    DIM i AS INTEGER
+    FOR i = 0 TO HOP_LOOPS(h) - 1
+        DIM r AS FLOAT = HOP_LOOP_RADIUS(h, i)
+        DIM x AS FLOAT = HOP_LOOP_X(h, i)
+        DIM y AS FLOAT = HOP_LOOP_Y(h, i)
+        ARC_DEG(x - r - 3, y - r - 3, x + r + 3, y + r + 3, 0, 360, holz, 6)
+        ARC_DEG(x - r - 1, y - r - 1, x + r + 1, y + r + 1, 0, 360, RGB(176, 132, 96), 1)
+    NEXT
+END SUB
+
+SUB ausschnitt(x AS FLOAT, y AS FLOAT, links AS INTEGER, breit AS INTEGER)
+    kx = x
+    ky = y
     CAMERA_RESET()
+    SCISSOR(links, 0, breit, HOEHE)
     himmel()
-    CAMERA_SET(INT(kx), INT(ky))
+    wetter.Behind(x, y, links, 0, breit, HOEHE)
+    CAMERA_SET(INT(kx) - links, INT(ky))
+    loopings()
     kacheln()
     dinge()
     geisterbild()
@@ -822,11 +947,30 @@ SUB zeichnen()
         figur(p)
     NEXT
     wasser()
+    decken()
     DIM n AS Funke
     FOR EACH n IN funken
         BOX(INT(n.x), INT(n.y), INT(n.x) + 1, INT(n.y) + 1, n.farbe)
     NEXT
     CAMERA_RESET()
+    wetter.Front(x, y, links, 0, breit, HOEHE)
+    SCISSOR_END()
+END SUB
+
+SUB zeichnen()
+    DIM p AS INTEGER
+    FOR p = 0 TO HOP_PLAYERS(h) - 1
+        HOP_CAMERA_SET(h, BREITE \ 2, HOEHE, 20, player: p)
+    NEXT
+    ' Laufen die beiden auseinander, bekommt jeder sein halbes Bild.
+    IF HOP_APART(h) THEN
+        FOR p = 0 TO 1
+            ausschnitt(HOP_CAMERA_X(h, p), HOP_CAMERA_Y(h, p), p * (BREITE \ 2), BREITE \ 2)
+        NEXT
+        BOX(BREITE \ 2 - 1, 0, BREITE \ 2, HOEHE, RGB(10, 12, 26))
+    ELSE
+        ausschnitt(HOP_CAMERA_X(h), HOP_CAMERA_Y(h), 0, BREITE)
+    END IF
     IF levels[nummer] = "nebelflucht" THEN nebel()
     anzeige()
 END SUB

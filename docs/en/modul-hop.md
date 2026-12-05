@@ -82,6 +82,42 @@ v.SetColor("sky", RGB(90, 160, 220))
 `SetTileset(image)` takes the tileset of a map from Tiled, `ShowBoxes(TRUE)`
 shows the hit boxes.
 
+### Weather and background
+
+Rain, snow, leaves and fog are part of the level, and `HopView` draws them:
+
+```text
+level schlucht
+  weather = "snow"
+  weather_wind = -20
+  fog = 0.3
+```
+
+`weather` is `"rain"`, `"snow"` or `"leaves"`. `weather_amount` says how much of it
+(default 1), `weather_wind` where it blows, in pixels per second. `fog` goes from 0 to 1
+and hides first what is far away. Under a roof it does not rain. The hero feels nothing of
+the weather: for that there is [slippery ground](#slippery-ground) and marks with `wind`.
+
+It also works from the program, along with a background that moves more slowly than the
+level (0 stands still, 1 moves with it). What comes first is farthest away:
+
+```basic
+v.AddBackground(LOADIMAGE("berge.png"), 0.2)
+v.AddHills(RGB(34, 40, 78), 0.4, 80)
+v.SetWeather("rain", 1.5, -60)
+v.SetFog(0.5)
+```
+
+Whoever draws everything else can take the weather alone: `Behind` after the background,
+`Front` after the world, both without a camera. The numbers are the corner of the camera
+and the part of the screen.
+
+```basic
+DIM wetter AS HopWeather = NEW HopWeather(h)
+wetter.Behind(kx, ky, 0, 0, 480, 270)
+wetter.Front(kx, ky, 0, 0, 480, 270)
+```
+
 ### Drawing it yourself
 
 ```basic
@@ -102,8 +138,33 @@ CAMERA_RESET()
 `HOP_X` and `HOP_Y` name the **middle of the feet**. That way an image of any
 size fits without knowing the hit box.
 
-A complete game with five levels, enemies, parallax and sound is
+A complete game with six levels, enemies, parallax and sound is
 [`examples/laternenwald`](../../examples/laternenwald/LIESMICH.md).
+
+## Painting levels
+
+The module comes with an editor, too:
+
+```bash
+dhrt run pakete/hop/editor.dh -- wald.hop
+```
+
+The left button paints what is selected on the right, the right button erases. `F5` tries the
+level out, with Shift from where the mouse is.
+
+| Input | What it does |
+|---|---|
+| Shift + drag | fills a rectangle, with the right button it empties one |
+| Ctrl + click | picks up what is there |
+| dragging an edge | makes the level larger or smaller |
+| wheel, arrow keys, middle button | zoom, scroll, move |
+| Ctrl + Z, Ctrl + Y, Ctrl + S | undo, redo, save |
+| Page Up, Page Down, `+` at the top | another level, a new level |
+
+The editor changes only the map and adds the characters a level needs (`o = licht`). The hero,
+enemies and things are still written in the file; save it, and the editor shows them at once.
+It does not go along with anything `hop` cannot read, such as a level without a start. If the
+file does not exist yet, saving creates it.
 
 ## The file
 
@@ -116,15 +177,15 @@ are pixels, speeds pixels per second, times milliseconds.
 | `tile 16` | side of a tile, even, 4 to 256 | none |
 | `hero` | the hero | see below |
 | `item name` | something to collect | `size w h`, `gives count [amount]`, `heals n`, `safe ms`, `boost value number [ms]`, `boost value number hit`, `back ms` |
-| `mark name` | a spot that reports when the hero enters it | `size w h`, `checkpoint`, `air`, `bounce px`, `wind x y`, `opens door [ms]`, `toggles door`, `holds door [ms]`, `leads mark [up]` |
-| `platform name` | a platform | `size w h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `blink ms [ms] [ms]`, `falls ms`, `back ms` |
+| `mark name` | a spot that reports when the hero enters it | `size w h`, `checkpoint`, `air`, `bounce px`, `launch x [y]`, `wind x y`, `opens door [ms]`, `toggles door`, `holds door [ms]`, `leads mark [up]` |
+| `platform name` | a platform | `size w h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `grip x`, `blink ms [ms] [ms]`, `falls ms`, `back ms` |
 | `enemy name` | an enemy | see below |
 | `shot name` | a shot | `size w h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
-| `door name` | a door | `size w h`, `key count [amount]`, `open` |
-| `block name` | a block that can break | `size w h`, `head`, `hit`, `step ms`, `bridge`, `drops name`, `back ms` |
-| `crate name` | a crate to push and throw | `size w h`, `heavy` |
+| `door name` | a door | `size w h`, `key count [amount]`, `open`, `grip x` |
+| `block name` | a block that can break | `size w h`, `head`, `hit`, `step ms`, `bridge`, `grip x`, `drops name`, `back ms` |
+| `crate name` | a crate to push and throw | `size w h`, `heavy`, `grip x` |
 | `rope name` | a rope to swing on | `length px` |
-| `level name "Title"` | a level | `character = name`, `room`, `scroll x [y]`, `map` |
+| `level name "Title"` | a level | `character = name`, own values, `room`, `secret`, `loop`, `scroll x [y]`, `map` |
 
 A platform moves by `move` and back in the same time, and waits for `wait` at
 both ends. Every further line `move` continues the way, `time` is for all of
@@ -158,7 +219,8 @@ platform ast
 ```
 
 Every thing also carries values of its own (`farbe = "gelb"`), which `HOP_THING_GET` reads and
-`HOP_THING_SET` changes.
+`HOP_THING_SET` changes. Those of a level are read by `HOP_LEVEL_GET`; there the name has
+at least two characters (`musik = "wald.ogg"`).
 
 ### The hero
 
@@ -169,6 +231,7 @@ Everything has a default; a hero without any lines runs and jumps at once.
 | `size w h` | 12 22 | hit box |
 | `speed`, `run` | 150, 0 | walking and running (0 = cannot) |
 | `accel`, `brake`, `air` | 1200, 1600, 0.7 | speeding up, braking, the share of both in the air: the more, the faster the hero turns in a jump |
+| `momentum` | 0 | how fast the hero gets downhill (0 = no faster than usual) |
 | `jump_height`, `jump_time` | 56, 340 | how high the hero jumps, and after how many ms the top is reached |
 | `cut` | 3 | when the key is let go, gravity pulls that much harder while rising |
 | `fall`, `max_fall` | 1.4, 420 | how much faster the hero falls than rises, at most |
@@ -180,13 +243,16 @@ Everything has a default; a hero without any lines runs and jumps at once.
 | `ledge` | 0 | holds on to ledges and takes this many ms to pull up |
 | `dash`, `dash_time` | 0, 140 | a dash in one direction, once per touch of the ground |
 | `duck` | 0 | height when ducking |
+| `roll`, `spin` | 0, 0 | height when rolling, and how fast the hero dashes off when charged up (0 = cannot) |
 | `grow` | 0 | this many pixels taller than usual |
 | `climb`, `swim` | 80, 100 | climbing (0 = neither ladders nor ropes), swimming |
 | `breath` | 0 | for so many ms the air lasts under water (0 = for ever) |
 | `push` | 50 | pushes crates at this speed, at most 120 (0 = cannot) |
 | `belt` | 60 | speed of conveyor belts |
+| `grip` | 0 | how well the hero holds at least, even on ice (1 = never slips) |
 | `health`, `safe` | 1, 1000 | health and safe time after a hit |
 | `shoot shot ms [count]` | | what the hero shoots, the pause after it and what each shot costs |
+| `scatter item [number]` | | instead of health a hit costs what the hero has collected of it; at most this many (32) fly about |
 
 You write the **jump height** and not force and gravity: whether the hero
 gets over three tiles is in the file. `HOP_SET` changes a value during the
@@ -225,6 +291,25 @@ item trank
   boost grow 12 hit
 ```
 
+### Losing rings
+
+```text
+hero
+  health 1
+  scatter ring
+item ring
+  gives rings
+```
+
+With `scatter` a hit costs no health as long as the hero has something of the count the
+item gives. The count is empty afterwards, and what it was flies out of the hero as such
+items, at most 32 (or the number after the name, 0 = none). They bounce across the ground,
+and after three quarters of a second the hero can collect them again. After a good four
+seconds they are gone; during the last one and a half they flicker in the drawing helper,
+and `HOP_THING_GET(h, i, "left")` says how long they stay. After `hurt` comes the event
+`scatter`. If the hero has nothing, the hit costs health as usual, and a `boost` until the
+next hit catches it first. The lost ones do not go into a saved game.
+
 A hero with `ledge` holds on when it presses against a wall while falling and
 its head reaches the edge. Jump or up pulls it up, down lets go.
 
@@ -239,11 +324,14 @@ combination:
 |---|---|
 | `walk` | walks and turns around at walls |
 | `edge` | also turns around at edges |
+| `crawl` | crawls along floors, walls and ceilings, around corners too; with `edge` it stays on its side |
 | `hop ms` | jumps this often; without `walk` it only moves on while jumping |
 | `chase px` | walks towards the hero when it is this close |
 | `fly` | flies, with `move x y`, `loop`, `time ms`, `wait ms` like a platform |
 | `wave px [ms]` | floats up and down while doing so |
-| `shoot shot ms` | shoots this often when the hero is at most 20 tiles away |
+| `shoot shot ms [number]` | shoots this often when the hero is at most 20 tiles away; several shots make a fan, 18 a ring |
+| `calls name ms [number]` | calls another enemy this often, as long as fewer than `number` (3) of them are there |
+| `phase name n` | turns into another enemy as soon as it has only `n` health left, see [Bosses](#bosses) |
 | `stomp n` | a jump on its head costs it this much health (1); with 0 it hurts the hero |
 | `shell speed [ms] [walls]` | a jump on its head sends it into its shell instead, for this long (5000); not with `fly` |
 | `damage n` | a touch costs the hero this much (1); with 0 it only reports `enter` |
@@ -269,8 +357,18 @@ Walking or jumping into a shell kicks it away. It slides off at this speed, hits
 enemies, breaks blocks with `hit` and turns round at walls, as often as given (2). At the next one
 it stays. It hurts the hero when it comes towards them; a jump on it stops it.
 
+An enemy with `crawl` begins on the floor. If it hangs in the air in the level, it holds on to
+the ceiling above it or to the wall beside it, as long as that is at most one tile away.
+With `chase` it drops from the ceiling onto the hero. A hit throws it down. Its place in the
+level does not turn with it, so it is best as wide as it is high. The picture is turned by
+`angle` degrees:
+
+```basic
+DRAW_IMAGE(kaefer, x, y, angle_deg: HOP_THING_GET(h, i, "angle"), flip_x: HOP_THING_FACING(h, i) < 0)
+```
+
 `HOP_THING_SET_INPUT` steers an enemy with `free`, like `HOP_SET_INPUT` the
-hero. That makes a boss, if you like with the module
+hero. That makes an enemy with rules of its own, if you like with the module
 [`behavior`](modul-behavior.md):
 
 ```basic
@@ -278,6 +376,43 @@ DIM boss AS INTEGER = HOP_THINGS(h, "boss")[0]
 ' It comes closer and jumps while the hero is in the air.
 HOP_THING_SET_INPUT(h, boss, SGN(HOP_X(h) - HOP_THING_X(h, boss)), 0, NOT HOP_ON_GROUND(h))
 ```
+
+### Bosses
+
+```text
+enemy kroete
+  size 28 24
+  health 6
+  hop 1000
+  boss = "Der Muehlenwirt"
+  phase spucker 4
+  drops schluessel
+
+enemy spucker
+  size 28 24
+  shoot blase 1800 3
+  phase flitzer 2
+
+enemy flitzer
+  size 22 19
+  speed 115
+  hop 700
+  calls frosch 1800 2
+
+shot blase
+  aim
+```
+
+Every phase is an enemy with lines of its own. With four health left the toad turns into
+the `spucker`, with two into the `flitzer`. It keeps its health and its place in the level.
+What it drops and whether it comes back is decided by its first form. After each change
+nothing hits it for a second, and it hurts nobody either. The event `phase` arrives, and
+`HOP_THING_KIND$` names the new form. `HOP_THINGS(h, "kroete")` finds it in every phase.
+When the hero starts again, the fight starts again too.
+
+`HopView` gives an enemy with an own value `boss` a health bar with that name, as long as it
+is in sight. Whoever draws it themselves takes `health` and `max_health` from
+`HOP_THING_GET`. Each form has its own picture (`v.SetImage("spucker", ...)`).
 
 ### Gates
 
@@ -330,7 +465,8 @@ door gitter
 A block breaks when the hero jumps against it from below (`head`), when a blow,
 a shot of its own or a pound hits it (`hit`), or some time after the hero stepped on
 it (`step`). A mark with `bounce 100` throws the hero 100 pixels up, one with
-`wind 0 -120` carries it upwards.
+`launch` pushes them on (see [Momentum and rolling](#momentum-and-rolling)), one with
+`wind 0 -120` carries them upwards.
 
 A crate (`crate`) is pushed along by the hero, several at once too. Crates
 fall, ride on platforms, can be stacked and carry whoever stands on them. They
@@ -377,20 +513,123 @@ else gets a character of its own in the level:
 | `slope_up_low`, `slope_up_high` | gentle slope up to the right, two tiles |
 | `slope_down_high`, `slope_down_low` | gentle slope down to the right |
 | `bridge_up`, `bridge_down` | one-way slope |
-| `ice` | slippery |
+| `ice` | slippery, like `solid grip 0.12` |
 | `belt_left`, `belt_right` | conveyor belt |
 
 The left and right edges are closed, at the bottom one falls out.
 A thing inside a pool stands in the water.
 
+### Secret rooms
+
+```text
+level hoehle
+  secret 12 3 6 2
+  secret 16 5 2 3
+```
+
+`secret column row columns rows` covers part of the map, counted in tiles from 0. It looks
+like earth until somebody goes in; then the event `secret` arrives, and the wall in front
+fades. The room itself is painted into the map as it is, with a way in. Rectangles that
+touch are one room, even around a corner.
+
+`HOP_SECRETS(h)` counts the rooms of the level, `HOP_SECRETS(h, TRUE)` those that have been
+found. They stay found after a respawn and in a saved game, until the level starts anew. The
+editor shows them half transparent. Whoever draws everything themselves asks `HOP_COVER` how
+much a tile is covered.
+
+### Slippery ground
+
+`grip` after a kind of tile says how well it holds, from 1 (firm) to 0 (slick as glass).
+`platform`, `door`, `block` and `crate` have a line of their own for it:
+
+```text
+platform scholle
+  grip 0.1
+
+level see
+  e = slope_down grip 0.12
+  m = solid grip 0.4
+```
+
+The less grip, the slower the hero gets going and the further they slide after letting
+go. On a slope with less than about 0.2 they glide down by themselves and only get up
+with a run-up. While they slide without any input, their state is `slip`.
+
+Crates slide too where the grip is below 0.5: after a nudge they keep going, and down a
+slick slope they go by themselves. With 0 only something in the way stops them, or the end
+of the ice. On their way they hit enemies as if thrown.
+
+Enemies slide just the same. One that should not gets `grip 1`, and as an item that
+makes crampons:
+
+```text
+item steigeisen
+  boost grip 1 10000
+```
+
+### Momentum and rolling
+
+```text
+hero
+  momentum 330
+  roll 12
+  spin 340
+
+mark windhose
+  launch 330
+mark zweig
+  launch 150 -330
+```
+
+With `momentum` the hero gets faster than usual downhill and slower uphill. Extra speed
+lasts for a while as long as that direction is held. Where a slope ends, a fast hero flies
+on past it: that makes a ramp.
+
+With `roll` the hero rolls up as soon as down is pressed while running. Rolling, they speed
+up on every slope, hit enemies that can be stomped, and break blocks with `hit`. A jump
+ends it, otherwise they roll until they have almost stopped.
+
+With `spin` they charge up while standing: hold down, tap jump up to three times, and let
+go. Until then their state is `spin`, afterwards `roll`.
+
+A mark with `launch` pushes the hero on when they enter it, with a second number also up or
+down. Whoever is faster already stays so.
+
+All of this is best put into an item (`boost momentum 330`, `boost roll 12`): without
+`momentum` and `roll` a level plays as always.
+
+### Loops
+
+```text
+level rollberg
+  loop 91 25 6 280
+```
+
+`loop column row size [speed]` sets up a loop: a circle as wide and high as `size` tiles,
+with its upper left corner in this tile. It stands on the ground below, and the map is
+empty inside its square. When the hero passes through its middle at the bottom, the event
+`loop` arrives, and they ride up along the inside.
+
+In a loop only momentum counts, there is no steering; jumping works, away from the track
+towards the middle. Whoever is at least as fast as `speed` at the bottom (300 pixels per
+second) goes all the way round and runs on behind it. A little slower, they fall off at the
+top; slower still, they roll back, and whoever is not half as fast simply runs through below.
+If a solid tile stands in the circle, they fall out there.
+
+The loop is not a tile. `HOP_LOOPS`, `HOP_LOOP_X`, `HOP_LOOP_Y` and `HOP_LOOP_RADIUS` say
+where to draw it, and `HOP_ANGLE` how far the hero is tilted in it. The drawing helper draws
+the ring (colour `loop`) and tilts the hero about their feet.
+
 ## From Tiled or from an array
 
 `HOP_LEVEL_LOAD` reads a map from Tiled (JSON, tiles as CSV). The kind of tile
-is in the tileset in the property `kind` (`slope_up`, `ice`). If a tileset
+is in the tileset in the property `kind` (`slope_up`, `ice`), how well it
+holds as a number in `grip`. If a tileset
 only knows `solid`, the way `tile_collide` reads it, that works too; without
-either, every tile is solid. Objects become things: their type is the name
+either, every tile is solid. Properties of the map are own values of the level (`weather`). Objects become things: their type is the name
 from the `.hop` file, the type `start` is the start of the hero, a rectangle
-of the type `room` is a room of the camera.
+of the type `room` is a room of the camera, one of the type `secret` a secret room, one
+of the type `loop` a loop (its speed in the property `speed`).
 
 `HOP_LEVEL_NEW` takes rows of characters, for example from `mapgen` or `wfc`:
 
@@ -411,13 +650,18 @@ press itself.
 |---|---|
 | `jump`, `land`, `dash`, `grab`, `splash` | jumped, landed, dashed, at a ledge or a rope, into the water |
 | `item` | something was collected (`gives` has already counted) |
+| `roll`, `charge` | started to roll, charged up a bit |
+| `loop` | rode into a loop |
 | `pound`, `warp` | came down pounding, went through a gate |
 | `enter`, `checkpoint` | a mark was entered; the first time it is also saved |
-| `spring`, `switch`, `door`, `locked` | spring, switch, a door opened or closed, the key is missing |
+| `secret` | a secret room was found |
+| `spring`, `switch`, `door`, `locked` | spring or `launch`, switch, a door opened or closed, the key is missing |
 | `stomp`, `kick`, `hit`, `kill` | jumped on an enemy, kicked its shell away, hit it, it is defeated |
+| `phase`, `call` | an enemy enters its next phase, it calls another one |
 | `break`, `burst` | a block broke or a crate was crushed, a shot struck something |
 | `shoot` | the hero shot |
 | `hurt`, `crush`, `drown`, `dead` | hit, crushed by a platform or crate, out of air, dead |
+| `scatter` | instead of health the hit cost what `scatter` names |
 | `fade` | a `boost` with a time or until a hit is over |
 | `goal` | at the goal |
 
@@ -564,9 +808,32 @@ WEND
 * **Heroes walk through each other.** They push a crate together; whoever stands on
   the other side holds it.
 * **The camera** follows the first one alive and moves towards the others. Whoever
-  stays far behind leaves the picture; `HOP_RESPAWN(h, 1)` fetches them.
+  stays far behind leaves the picture. Then `HOP_RESPAWN(h, 1)` fetches them, or the
+  picture splits (see below).
 * **The ghost** of `HOP_REPLAY$` takes the way of the first player. How many play
   along is not in the saved game, the program decides that.
+
+`HopView` splits the picture by itself when not everyone fits into it, and joins it again as
+soon as they are close enough (`Split(FALSE)` turns that off). Whoever draws on their own
+gives every player a camera with `player` and asks `HOP_APART`:
+
+```basic
+FOR p = 0 TO 1
+    HOP_CAMERA_SET(h, 240, 270, player: p)
+NEXT
+IF HOP_APART(h) THEN
+    FOR p = 0 TO 1
+        SCISSOR(p * 240, 0, 240, 270)
+        CAMERA_SET(INT(HOP_CAMERA_X(h, p)) - p * 240, INT(HOP_CAMERA_Y(h, p)))
+        ' ... die Welt zeichnen
+        CAMERA_RESET()
+        SCISSOR_END()
+    NEXT
+END IF
+```
+
+`HOP_APART` goes by the shared camera, so that one has to be set up too. In a level with
+`scroll` it stays one picture.
 
 ## Commands
 
@@ -578,6 +845,7 @@ WEND
 | `HOP_LEVELS(hop)` | the names of the levels in the file |
 | `HOP_LEVEL$(hop)` | the running level, `""` without one |
 | `HOP_LEVEL_TITLE$(hop, level = "")` | the title of a level, without a name that of the running one |
+| `HOP_LEVEL_GET(hop, name [, fallback])` | an own value of the running level; `fallback` if it has none |
 | `HOP_LEVEL_START(hop, level)` | starts a level; the hero's values and counts stay |
 | `HOP_LEVEL_LOAD(hop, path, layer = "")` | starts a map from Tiled; `layer` picks the tile layer |
 | `HOP_LEVEL_NEW(hop, rows, like = "")` | starts a level from rows of characters, with the characters of the level `like` |
@@ -585,15 +853,23 @@ WEND
 | `HOP_LEVEL_HEIGHT(hop)` | height of the level in pixels |
 | `HOP_TILE_SIZE(hop)` | side of a tile |
 | `HOP_TILE$(hop, column, row)` | kind of a tile (`solid`, `slope_up` …), `""` outside |
-| `HOP_SET_TILE(hop, column, row, kind, image = -1)` | sets a tile; `FALSE` if somebody is in the way there |
+| `HOP_TILE_GRIP(hop, column, row)` | how well a tile holds: 1 = firm, 0 = slick as glass |
+| `HOP_SET_TILE(hop, column, row, kind, image = -1, grip = -1)` | sets a tile; `FALSE` if somebody is in the way there |
 | `HOP_TILES(hop, column, row, columns, rows)` | the image numbers of a section, row by row: character of the map or GID from Tiled, 0 = empty |
+| `HOP_SECRETS(hop, found = FALSE)` | how many secret rooms the level has, with `found` how many of them have been found |
+| `HOP_COVER(hop, column, row)` | how much a tile is covered: 1 = wholly (secret room), 0 = not at all |
+| `HOP_LOOPS(hop)` | how many loops the level has |
+| `HOP_LOOP_X(hop, loop)` | middle of a loop, horizontally |
+| `HOP_LOOP_Y(hop, loop)` | middle of a loop, vertically |
+| `HOP_LOOP_RADIUS(hop, loop)` | radius of a loop out to the feet |
 | `HOP_SET_INPUT(hop, x, y, jump, run = FALSE, dash = FALSE, player = 0)` | what the player holds: direction -1 to 1, jump, run, dash |
 | `HOP_STEP(hop, dt)` | moves on by the seconds that passed |
 | `HOP_X(hop, player = 0)` | middle of the feet for drawing |
 | `HOP_Y(hop, player = 0)` | height of the feet for drawing |
 | `HOP_VX(hop, player = 0)` | speed to the right |
 | `HOP_VY(hop, player = 0)` | speed downwards |
-| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `jump`, `fall`, `glide`, `pound`, `duck`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` or `dead` |
+| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `slip`, `jump`, `fall`, `glide`, `pound`, `duck`, `roll`, `spin`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` or `dead` |
+| `HOP_ANGLE(hop, player = 0)` | how far the hero is tilted in a loop, in degrees clockwise about the feet; otherwise 0 |
 | `HOP_FACING(hop, player = 0)` | 1 = looks to the right, -1 = to the left |
 | `HOP_ON_GROUND(hop, player = 0)` | does the hero stand on something? |
 | `HOP_PUSH(hop, vx, vy, player = 0)` | pushes the hero; the controls pause for a moment |
@@ -613,15 +889,15 @@ WEND
 | `HOP_EVENT_PLAYER(hop)` | the player it happened to, from 0; -1 = none |
 | `HOP_EVENT_X(hop)` | where it happened |
 | `HOP_EVENT_Y(hop)` | where it happened |
-| `HOP_THINGS(hop, name = "")` | the numbers of the things that are there, with `name` only those |
-| `HOP_THING_KIND$(hop, thing)` | the name in the file |
+| `HOP_THINGS(hop, name = "")` | the numbers of the things that are there, with `name` only those, in every phase |
+| `HOP_THING_KIND$(hop, thing)` | the name in the file, for an enemy with `phase` that of its phase |
 | `HOP_THING_TYPE$(hop, thing)` | what sort of thing it is: `item`, `mark`, `platform`, `enemy`, `shot`, `door`, `block`, `crate` or `rope` |
 | `HOP_THING_X(hop, thing)` | middle of the thing |
 | `HOP_THING_Y(hop, thing)` | its lower edge |
 | `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (entered, pressed, crumbling), `open` or `closed` (door), `open` (a platform while one can pass), `carried` (a crate someone carries), `gone`; an enemy like `HOP_STATE$`, also `fly`, `shell` (lies in its shell) and `roll` (slides in it) |
-| `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `top_x` and `top_y` of a rope, `left` of a platform with `blink`, of an enemy in its shell and of a timed switch (ms), `health` and `speed` … of an enemy |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `top_x` and `top_y` of a rope, `left` of a platform with `blink`, of an enemy in its shell, of a timed switch and of a lost item (ms), `health`, `max_health`, `speed` … and `angle` of an enemy (how far `crawl` turns it right now, 0 = on the floor) |
 | `HOP_THING_SET(hop, thing, name, value)` | changes an own value, `open` of a door or `health`, `speed` … of an enemy |
-| `HOP_THING_FACING(hop, thing)` | facing of an enemy or shot, 1 = right, -1 = left |
+| `HOP_THING_FACING(hop, thing)` | facing of an enemy or shot, 1 = right, -1 = left (with `crawl`: before turning it by `angle`) |
 | `HOP_THING_ADD(hop, name, x, y, player = 0)` | puts a thing into the level (middle of the lower edge) and returns its number, -1 = no room |
 | `HOP_THING_REMOVE(hop, thing)` | takes a thing away, without an event |
 | `HOP_THING_AT(hop, x, y, name = "")` | the thing at this place, -1 = none |
@@ -635,9 +911,10 @@ WEND
 | `HOP_CARRIED(hop, player = 0)` | the number of the crate the hero carries, -1 = none |
 | `HOP_SAVE$(hop)` | what has been achieved, as a text |
 | `HOP_RESTORE(hop, state)` | reads a state from `HOP_SAVE$` |
-| `HOP_CAMERA_SET(hop, width, height, ahead = 40, zone = 16)` | sets up the camera: visible section, look-ahead, quiet zone |
-| `HOP_CAMERA_X(hop)` | left edge of the picture in the world |
-| `HOP_CAMERA_Y(hop)` | upper edge of the picture in the world |
+| `HOP_CAMERA_SET(hop, width, height, ahead = 40, zone = 16, player = -1)` | sets up the camera: visible section, look-ahead, quiet zone; with `player` a player's own one |
+| `HOP_CAMERA_X(hop, player = -1)` | left edge of the picture in the world |
+| `HOP_CAMERA_Y(hop, player = -1)` | upper edge of the picture in the world |
+| `HOP_APART(hop)` | TRUE while not all players fit into one picture |
 | `HOP_TIME(hop)` | seconds since the level started; the clock stops at the goal |
 | `HOP_REPLAY$(hop)` | the run as a text; empty after `HOP_RESTORE` in the middle of a level |
 | `HOP_GHOST_ADD(hop, replay)` | lets a run come along as a ghost and returns its number |

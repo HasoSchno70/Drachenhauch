@@ -29,8 +29,8 @@ impl Spiel {
     pub fn sichern(&self) -> String {
         let mut dinge = vec![];
         for d in &self.w.dinge {
-            let b = &self.k.bauten[d.bau];
-            if d.sorte == Sorte::Schuss || (d.frisch && !d.da && !d.getragen) { continue; }
+            let b = &self.k.bauten[d.eigentlich()];
+            if d.sorte == Sorte::Schuss || d.gerufen || d.streut > 0 || (d.frisch && !d.da && !d.getragen) { continue; }
             let mut m = Map::new();
             // Was von selbst wiederkommt, ist nach dem Laden wieder da.
             if !d.da && !d.getragen && b.zurueck == 0 && !(d.sorte == Sorte::Kiste && d.an) { m.insert("gone".into(), json!(true)); }
@@ -47,7 +47,7 @@ impl Spiel {
         }
         let kacheln: Vec<J> = self.w.kacheln.iter().zip(&self.karte.kacheln).enumerate()
             .filter(|(_, (a, b))| a != b)
-            .map(|(i, (k, _))| json!([i as i32 % self.w.breite, i as i32 / self.w.breite, k.art.name(), k.bild]))
+            .map(|(i, (k, _))| json!([i as i32 % self.w.breite, i as i32 / self.w.breite, k.art.name(), k.bild, k.glatt]))
             .collect();
         let mut werte = (0..self.f.len()).map(|p| J::Object(Werte::NAMEN.iter()
             .filter(|n| self.grundwert(p, n) != self.k.werte.lesen(n))
@@ -55,7 +55,7 @@ impl Spiel {
             .collect())).collect::<Vec<_>>();
         let erster = werte.remove(0);
         json!({"hop": 1, "level": self.karte.name, "start": [self.start.0, self.start.1], "counts": self.zaehler, "time": self.dauer,
-               "set": erster, "others": werte, "things": dinge, "tiles": kacheln}).to_string()
+               "set": erster, "others": werte, "things": dinge, "tiles": kacheln, "secrets": self.geheim_stand()}).to_string()
     }
 
     pub fn laden(&mut self, text: &str) -> Result<(), String> {
@@ -83,10 +83,13 @@ impl Spiel {
         }
         self.starten(karte).inspect_err(|_| for (f, k) in self.f.iter_mut().zip(alte) { f.k = k })?;
         self.zaehler = v["counts"].as_object().into_iter().flatten().filter_map(|(n, x)| Some((n.clone(), x.as_i64()?))).collect();
+        for k in liste("secrets") { if let Some(ecke) = punkt(&k) { self.geheim_laden(ecke); } }
         for k in liste("tiles") {
             let (Some((x, y)), Some(art)) = (punkt(&k), k[2].as_str().and_then(Art::aus)) else { continue };
             if x >= 0 && y >= 0 && x < self.w.breite && y < self.w.hoehe {
-                self.w.kacheln[(y * self.w.breite + x) as usize] = Kachel { art, bild: k[3].as_i64().unwrap_or(0) };
+                let neu = Kachel::neu(art, k[3].as_i64().unwrap_or(0));
+                let glatt = k[4].as_u64().map_or(neu.glatt, |g| g.min(100) as u8);
+                self.w.kacheln[(y * self.w.breite + x) as usize] = Kachel { glatt, ..neu };
             }
         }
         for m in liste("things") {
