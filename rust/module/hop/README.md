@@ -2,13 +2,14 @@
 
 A module of its own (native library), not part of the runtime: slopes,
 one-way floors, moving platforms, ladders, water, a hero with a forgiving
-jump, enemies, doors, switches, crates to push and throw, ropes to swing on. Hero, enemies and levels are in a small text file, maps can come from Tiled. The
-module moves everything and reports events, the program does the drawing.
+jump, enemies, doors, switches, crates to push and throw, ropes to swing on, platforms that come and go, air that runs short under water, power-ups, gates, gliding. Hero, enemies and levels are in a small text file, maps can come from Tiled. The
+module moves everything and reports events, the program does the drawing --
+`view.dh` does it for a start.
 Ein eigenes Modul (Bibliothek), nicht Teil der Laufzeit: Schrägen, Flächen
 zum Durchspringen, fahrende Plattformen, Leitern, Wasser, eine Figur mit
-verzeihendem Sprung, Gegner, Türen, Schalter, Kisten zum Schieben und Werfen, Seile zum Schwingen. Figur, Gegner und Level stehen in einer kleinen Textdatei,
+verzeihendem Sprung, Gegner, Türen, Schalter, Kisten zum Schieben und Werfen, Seile zum Schwingen, Plattformen, die kommen und gehen, knappe Luft unter Wasser, Power-ups, Tore, Gleiten. Figur, Gegner und Level stehen in einer kleinen Textdatei,
 Karten kommen auf Wunsch aus Tiled. Das Modul bewegt alles und meldet
-Ereignisse, zeichnen tut das Programm.
+Ereignisse, zeichnen tut das Programm, für den Anfang `view.dh`.
 
 ```bash
 dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-hop.zip --als hop
@@ -45,7 +46,7 @@ PRINT HOP_X(h); " "; HOP_STATE$(h)
 | `HOP_NEXT$`, `HOP_EVENT_THING`, `HOP_EVENT_X`, `HOP_EVENT_Y` | what happened / was geschah |
 | `HOP_THINGS`, `HOP_THING_KIND$`, `HOP_THING_X`, `HOP_THING_GET` … | items, enemies, doors, platforms / Gegenstände, Gegner, Türen, Plattformen |
 | `HOP_THING_ADD`, `HOP_THING_SET`, `HOP_THING_SET_INPUT` … | add, change and steer them / hinzufügen, ändern, lenken |
-| `HOP_ATTACK`, `HOP_THING_HURT`, `HOP_THING_PUSH` | fighting / kämpfen |
+| `HOP_ATTACK`, `HOP_SHOOT`, `HOP_THING_HURT`, `HOP_THING_PUSH` | fighting / kämpfen |
 | `HOP_SAVE$`, `HOP_RESTORE` | saved games / Spielstand |
 | `HOP_CAMERA_SET`, `HOP_CAMERA_X`, `HOP_CAMERA_Y` | a calm camera / eine ruhige Kamera |
 | `HOP_TIME`, `HOP_REPLAY$`, `HOP_GHOST_ADD` … | time and a ghost to race / Zeit und ein Geist als Gegner |
@@ -58,7 +59,7 @@ Built by `.github/workflows/release.yml` (job `modul_hop`) for Windows,
 Linux x86_64/aarch64 and macOS. Source: `src/lib.rs` (the commands),
 `src/welt.rs` (tiles and platforms), `src/figur.rs` (the hero),
 `src/leben.rs` (enemies, shots, doors, blocks, crates), `src/last.rs` (carrying and
-throwing), `src/seil.rs` (ropes), `src/spiel.rs` (steps and
+throwing), `src/seil.rs` (ropes), `src/kraft.rs` (power-ups), `src/spiel.rs` (steps and
 events), `src/stand.rs` (saved games), `src/kamera.rs`, `src/spur.rs` (ghosts),
 `src/sprache.rs` and `src/tiled.rs`
 (reading levels) -- `cargo test`. Only other crate: `serde_json`, for Tiled.

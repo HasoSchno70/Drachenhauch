@@ -795,16 +795,16 @@ IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
 CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 --- erwartet
 0
-HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, wall_slide, wall_jump, ledge, dash, dash_time, duck, push, climb, swim, belt, health, safe
+HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, shoot, speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, grow, push, climb, swim, breath, belt, health, safe
 HOP_NEW: kurz:2: speed muss 0 bis 5000 sein, nicht -4
-HOP_NEW: kurz:2: item kennt 'bridge' nicht -- es gibt size, gives, name = ...
+HOP_NEW: kurz:2: item kennt 'bridge' nicht -- es gibt size, gives, heals, safe, boost, back, name = ...
 HOP_NEW: kurz:2: 'licht' ist weder eine Kachelart noch ein Ding der Datei
 HOP_NEW: kurz:3: es fehlt der Start der Figur (@)
 HOP_NEW: kurz:3: das Zeichen '?' kennt das Level nicht
 HOP_LOAD: kann fehlt.hop nicht lese
 HOP_X: es laeuft kein Level -- erst HOP_LEVEL_START
 HOP_LEVEL_TITLE$: das Level b gibt es nicht
-HOP_GET: die Figur hat keinen Wert spped -- es gibt speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, wall_slide, wall_jump, ledge, dash, dash_time, duck, push, climb, swim, belt, health, safe
+HOP_GET: die Figur hat keinen Wert spped -- es gibt speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, grow, push, climb, swim, breath, belt, health, safe
 HOP_COUNT: nichts zaehlt lciht (gives oder HOP_SET_COUNT)
 -> 
 HOP_THING_X: das Ding 1 gibt es nicht (das Level hat 1)
@@ -827,7 +827,7 @@ IMPORT "helfer.dh"
 cargoBauen(HOP_QUELLE, "hop", CWD$())
 dlStarten(["main.dh"])
 PRINT dlCode
-PRINT INSTR(dlErr, "HOP_NEW: kurz:2: hero does not know 'spped' -- there are size, speed") >= 0
+PRINT INSTR(dlErr, "HOP_NEW: kurz:2: hero does not know 'spped' -- there are size, shoot, speed") >= 0
 PRINT INSTR(dlErr, "kennt") < 0
 --- datei main.dh
 IMPORT "hop"
@@ -842,6 +842,677 @@ DHRT_LANG=en
 2
 TRUE
 TRUE
+
+=== plattformen im takt
+' blink: fest, durchlaessig, und um die dritte Zahl versetzt.
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+platform rot
+  blink 1000 500
+platform blau
+  blink 500 1000 1000
+  move 32 0
+  time 1000
+item licht
+rope ranke
+crate stein
+level a
+  r = rot
+  b = blau
+  o = licht
+  s = ranke
+  k = stein
+  map
+    ..........s.
+    ..@....o....
+    ..r...b...k.
+    ############
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_LEVEL_START(h, "a")
+DIM i AS INTEGER
+FOR EACH i IN HOP_THINGS(h)
+    PRINT HOP_THING_KIND$(h, i); " "; HOP_THING_TYPE$(h, i)
+NEXT
+DIM rot AS INTEGER = HOP_THINGS(h, "rot")[0]
+DIM blau AS INTEGER = HOP_THINGS(h, "blau")[0]
+FOR i = 1 TO 7
+    PRINT HOP_THING_STATE$(h, rot); " "; HOP_THING_GET(h, rot, "left"); " "; HOP_THING_STATE$(h, blau); " "; HOP_THING_X(h, blau); " "; HOP_Y(h)
+    HOP_STEP(h, 0.125)
+    HOP_STEP(h, 0.125)
+NEXT
+TRY
+    PRINT HOP_NEW("platform p" + CHR$(10) + "  blink")
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+ranke rope
+licht item
+rot platform
+blau platform
+stein crate
+idle 1000.0 open 112.0 32.0
+idle 750.0 open 120.0 32.0
+idle 500.0 open 128.0 32.0
+idle 250.0 open 136.0 32.0
+open 500.0 idle 144.0 32.0
+open 250.0 idle 136.0 48.0
+open 1000.0 open 128.0 48.0
+HOP_NEW: hop:2: blink: es fehlt eine Zahl
+
+=== luft und power-ups
+' breath und air, dann heals und boost auf Zeit samt fade.
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+hero
+  size 12 22
+  health 3
+  breath 1000
+mark blasen
+  air
+item beere
+  size 10 10
+  boost speed +50 1000
+  heals 1
+level becken
+  b = blasen
+  map
+    ..........
+    .@........
+    ##~~~~~~##
+    ##~~~~~~##
+    ##~~~~~b##
+    ##########
+level wiese
+  i = beere
+  map
+    ..........
+    .@.i......
+    ##########
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+DIM i AS INTEGER
+SUB weiter(text AS STRING)
+    HOP_STEP(h, 0.25)
+    HOP_STEP(h, 0.25)
+    DIM e AS STRING = HOP_NEXT$(h)
+    WHILE e <> ""
+        text = text + " " + e
+        e = HOP_NEXT$(h)
+    WEND
+    PRINT text; " "; HOP_HEALTH(h); " "; HOP_GET(h, "breath_left"); " "; HOP_GET(h, "speed"); " "; HOP_BOOST_LEFT(h, "speed")
+END SUB
+HOP_LEVEL_START(h, "becken")
+HOP_SET_POS(h, 64, 80)
+HOP_SET_INPUT(h, 0, 1, FALSE)
+FOR i = 1 TO 3
+    weiter("unten")
+NEXT
+HOP_SET_POS(h, 120, 80)
+weiter("blasen")
+HOP_LEVEL_START(h, "wiese")
+HOP_HURT(h)
+HOP_SET_POS(h, 56, 32)
+FOR i = 1 TO 3
+    weiter("beere")
+NEXT
+TRY
+    PRINT HOP_BOOST_LEFT(h, "tempo")
+CATCH f
+    PRINT LEFT$(f, 48)
+END TRY
+TRY
+    PRINT HOP_NEW("item p" + CHR$(10) + "  boost speed -5")
+    PRINT HOP_NEW("item p" + CHR$(10) + "  boost speed 9999")
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+unten splash 3 500.0 150.0 0.0
+unten drown 2 0.0 150.0 0.0
+unten 2 0.0 150.0 0.0
+blasen enter 2 1000.0 150.0 0.0
+beere hurt item land 3 1000.0 200.0 508.0
+beere 3 1000.0 200.0 8.0
+beere fade 3 1000.0 150.0 0.0
+HOP_BOOST_LEFT: die Figur hat keinen Wert tempo 
+1
+HOP_NEW: hop:2: speed muss 0 bis 5000 sein, nicht 9999
+
+=== im sprung umlenken
+' Rechts bleibt gedrueckt, Links kommt dazu: die neue Richtung gilt, und nach
+' dem Loslassen wieder die alte.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_LEVEL_START(h, "a")
+SCREEN(160, 96, "hop")
+DIM v AS HopView = NEW HopView(h, 160, 96)
+DIM n AS INTEGER
+AUTOMATION_PLAY("ev.txt")
+WHILE NOT QUITREQUESTED()
+    v.Control()
+    HOP_STEP(h, 1 / 60)
+    n = n + 1
+    IF n MOD 12 = 0 THEN PRINT SGN(HOP_VX(h)); " "; HOP_FACING(h); " "; HOP_ON_GROUND(h)
+    v.Draw()
+    FLIP()
+WEND
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei wald.hop
+hero
+  jump_height 80
+  jump_time 600
+level a
+  map
+    ................................
+    ................................
+    ................................
+    ................................
+    ................................
+    ................................
+    ........@.......................
+    ################################
+--- datei ev.txt
+# rechts (262), springen (32), dazu links (263), links wieder los;
+# dann links allein und rechts dazu
+c 8
+e 0 7 0 0 0 0
+e 1 2 262 0 0 0
+e 8 2 32 0 0 0
+e 13 2 263 0 0 0
+e 37 1 263 0 0 0
+e 49 1 262 0 0 0
+e 49 2 263 0 0 0
+e 61 2 262 0 0 0
+
+--- umgebung
+DHRT_FRAMES=72
+--- erwartet
+1 1 FALSE
+-1 -1 FALSE
+-1 -1 FALSE
+1 1 FALSE
+-1 -1 FALSE
+1 1 FALSE
+
+=== gleiten, stampfen und tore
+' Erst durch das Tor (hoch druecken), dann schweben, dann auf die Kiste stampfen.
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+hero
+  size 12 22
+  glide 40
+  pound 500
+mark tor
+  leads tor up
+block kiste
+  hit
+level a
+  t = tor
+  k = kiste
+  map
+    ....................
+    ....................
+    ...............t....
+    ...............##...
+    ....................
+    ....................
+    ....................
+    ....................
+    ...@t.............k.
+    ####################
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_LEVEL_START(h, "a")
+SUB weiter(text AS STRING, x AS INTEGER, y AS INTEGER, halten AS BOOLEAN, n AS INTEGER)
+    DIM i AS INTEGER
+    HOP_SET_INPUT(h, x, y, halten)
+    FOR i = 1 TO n
+        HOP_STEP(h, 1 / 60)
+    NEXT
+    DIM e AS STRING = HOP_NEXT$(h)
+    WHILE e <> ""
+        text = text + " " + e
+        e = HOP_NEXT$(h)
+    WEND
+    PRINT text; ": "; HOP_STATE$(h); " "; INT(HOP_X(h)); " "; INT(HOP_Y(h)); " "; HOP_VY(h)
+END SUB
+HOP_SET_POS(h, 72, 144)
+weiter("da", 0, 0, FALSE, 5)
+weiter("tor", 0, -1, FALSE, 5)
+weiter("kante", 1, 0, FALSE, 22)
+weiter("schweben", 0, 0, TRUE, 30)
+weiter("stampfen", 0, 1, FALSE, 6)
+weiter("unten", 0, 1, FALSE, 30)
+TRY
+    PRINT HOP_NEW("mark t" + CHR$(10) + "  leads t links")
+CATCH f
+    PRINT f
+END TRY
+TRY
+    PRINT HOP_NEW("item o" + CHR$(10) + "mark t" + CHR$(10) + "  leads o")
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+da enter: idle 72 144 0.0
+tor warp: idle 248 48 0.0
+kante: fall 293 54 146.94348327566317
+schweben: glide 303 75 40.0
+stampfen: pound 303 121 500.0
+unten land pound break land: idle 303 144 0.0
+HOP_NEW: hop:2: leads kennt up und down, nicht 'links'
+HOP_NEW: hop:3: o steht hier fuer ein Ding der Art mark
+
+=== panzer wegtreten
+' Auf den Kaefer springen, warten, seinen Panzer gegen den anderen treten.
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+enemy kaefer
+  shell 200 2000
+enemy igel
+level a
+  k = kaefer
+  i = igel
+  map
+    ....................
+    ....................
+    ....................
+    ....................
+    .@......k.....i.....
+    ####################
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_LEVEL_START(h, "a")
+DIM k AS INTEGER = HOP_THINGS(h, "kaefer")[0]
+SUB weiter(text AS STRING, x AS INTEGER, n AS INTEGER)
+    DIM i AS INTEGER
+    HOP_SET_INPUT(h, x, 0, FALSE)
+    FOR i = 1 TO n
+        HOP_STEP(h, 1 / 60)
+    NEXT
+    DIM e AS STRING = HOP_NEXT$(h)
+    WHILE e <> ""
+        text = text + " " + e
+        e = HOP_NEXT$(h)
+    WEND
+    PRINT text; ": "; HOP_THING_STATE$(h, k); " "; INT(HOP_THING_X(h, k)); " "; HOP_THING_GET(h, k, "left", -1); " "; HOP_HEALTH(h)
+END SUB
+weiter("da", 0, 5)
+HOP_SET_POS(h, 136, 50)
+weiter("gesprungen", 0, 10)
+HOP_SET_POS(h, 100, 80)
+weiter("liegt", 0, 10)
+weiter("getreten", 1, 24)
+weiter("rutscht", 0, 30)
+PRINT LEN(HOP_THINGS(h))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+da: idle 136 -1 1
+gesprungen stomp: shell 136 1983.0 1
+liegt: shell 136 1817.0 1
+getreten land kick: roll 169 -1 1
+rutscht hit kill: roll 269 -1 1
+1
+
+=== eine plattform faellt und kommt wieder
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+platform ast
+  bridge
+  falls 400
+  back 1000
+level a
+  a = ast
+  map
+    ..........
+    ..@.......
+    ..a.......
+    ..........
+    ..........
+    ..........
+    ##########
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_LEVEL_START(h, "a")
+DIM i AS INTEGER
+DIM n AS INTEGER
+DIM e AS STRING
+FOR n = 1 TO 9
+    FOR i = 1 TO 15
+        HOP_STEP(h, 1 / 60)
+    NEXT
+    PRINT n; " "; HOP_THING_STATE$(h, 0); " "; INT(HOP_THING_Y(h, 0)); " "; INT(HOP_Y(h));
+    e = HOP_NEXT$(h)
+    WHILE e <> ""
+        PRINT " "; e;
+        e = HOP_NEXT$(h)
+    WEND
+    PRINT
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+1 on 40 32
+2 on 44 36
+3 on 93 86
+4 gone 96 96 break land
+5 gone 96 96
+6 gone 96 96
+7 gone 96 96
+8 idle 40 96
+9 idle 40 96
+
+=== ein schalter auf zeit
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+mark glocke
+  opens steg 500
+door steg
+  size 48 6
+  open
+level a
+  g = glocke
+  s = steg
+  map
+    ..........
+    .@g.......
+    ##.s.#####
+    ##...#####
+--- datei falsch.hop
+mark m
+  toggles t 500
+door t
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_LEVEL_START(h, "a")
+DIM i AS INTEGER
+DIM n AS INTEGER
+DIM e AS STRING
+HOP_SET_POS(h, 36, 32)
+FOR n = 1 TO 5
+    FOR i = 1 TO 9
+        HOP_STEP(h, 1 / 60)
+    NEXT
+    PRINT HOP_THING_STATE$(h, 0); " "; HOP_THING_GET(h, 0, "left"); " "; HOP_THING_STATE$(h, 1);
+    e = HOP_NEXT$(h)
+    WHILE e <> ""
+        PRINT " "; e;
+        e = HOP_NEXT$(h)
+    WEND
+    PRINT
+NEXT
+TRY
+    h = HOP_LOAD("falsch.hop")
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+on 358.0 closed enter switch door
+on 208.0 closed
+on 58.0 closed
+idle 0.0 open switch door
+idle 0.0 open
+HOP_LOAD: falsch.hop:2: am Ende steht noch '500'
+
+=== die figur schiesst
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+hero
+  shoot funke 200 glut
+shot funke
+  friendly
+item glut
+  gives glut 2
+enemy igel
+level a
+  g = glut
+  i = igel
+  map
+    ............
+    .@g....i....
+    ############
+--- datei ohne.hop
+hero
+  health 1
+level a
+  map
+    @
+    #
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_LEVEL_START(h, "a")
+DIM e AS STRING
+DIM i AS INTEGER
+PRINT HOP_GET(h, "shots"); " "; HOP_SHOOT(h)
+HOP_SET_POS(h, 36, 32)
+HOP_STEP(h, 0.05)
+PRINT HOP_GET(h, "shots"); " "; HOP_THING_KIND$(h, HOP_SHOOT(h)); " "; HOP_SHOOT(h); " "; HOP_GET(h, "shots")
+FOR i = 1 TO 60
+    HOP_STEP(h, 1 / 60)
+    HOP_SHOOT(h)
+NEXT
+e = HOP_NEXT$(h)
+WHILE e <> ""
+    PRINT e; " "; HOP_EVENT_PLAYER(h)
+    e = HOP_NEXT$(h)
+WEND
+PRINT HOP_GET(h, "shots")
+DIM o AS HOP = HOP_LOAD("ohne.hop")
+HOP_LEVEL_START(o, "a")
+PRINT HOP_GET(o, "shots")
+TRY
+    HOP_SHOOT(o)
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+0 -1
+2 funke -1 1
+item 0
+shoot 0
+shoot 0
+hit -1
+kill -1
+burst -1
+0
+0
+HOP_SHOOT: in ohne.hop steht unter hero kein shoot
+
+=== wachsen, und die kamera faehrt
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+item trank
+  boost grow 10 hit
+level a
+  scroll 60
+  t = trank
+  map
+    ........................................
+    ........................................
+    .....@t.................................
+    ########################################
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_LEVEL_START(h, "a")
+HOP_CAMERA_SET(h, 160, 64)
+DIM i AS INTEGER
+DIM x AS FLOAT = HOP_CAMERA_X(h)
+PRINT HOP_GET(h, "height"); " "; HOP_BOOST_LEFT(h, "grow")
+HOP_SET_INPUT(h, 1, 0, FALSE)
+FOR i = 1 TO 60
+    HOP_STEP(h, 1 / 60)
+NEXT
+PRINT HOP_GET(h, "height"); " "; HOP_BOOST_LEFT(h, "grow"); " "; HOP_CAMERA_X(h) - x
+PRINT HOP_HURT(h); " "; HOP_HEALTH(h)
+HOP_SET_INPUT(h, 0, 0, FALSE)
+FOR i = 1 TO 240
+    HOP_STEP(h, 1 / 60)
+NEXT
+PRINT HOP_GET(h, "height"); " "; HOP_BOOST_LEFT(h, "grow"); " "; HOP_CAMERA_X(h) - x; " "; INT(HOP_X(h) - HOP_CAMERA_X(h))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+22.0 0.0
+32.0 -1.0 59.5
+TRUE 1
+22.0 0.0 299.5 5
+
+=== die zeichenhilfe zeigt ein level
+' rust/module/hop/view.dh aus pakete/hop, wie es ein Paket dort ablegt.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_LEVEL_START(h, "a")
+SCREEN(160, 96, "hop")
+DIM v AS HopView = NEW HopView(h, 160, 96)
+v.SetColor("licht", RGB(10, 200, 30))
+DIM b AS IMAGE = IMAGE_NEW(12, 8, RGB(0, 0, 255))
+v.SetImage("stein", b)
+WHILE NOT QUITREQUESTED()
+    v.Control()
+    HOP_STEP(h, DELTA())
+    v.Draw()
+    FLIP()
+WEND
+PRINT "gezeichnet"
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei wald.hop
+hero
+  size 12 22
+item licht
+  size 12 12
+crate stein
+platform steg
+  size 32 8
+  blink 100 9000
+level a
+  o = licht
+  k = stein
+  p = steg
+  map
+    ..........
+    ......p...
+    ..........
+    ..........
+    .@.o.k./~~
+    ##########
+--- umgebung
+DHRT_FRAMES=40
+--- erwartet
+gezeichnet
+--- bild
+groesse 160 96
+20 70 #E2605C +-6
+56 74 #0AC81E +-6
+88 76 #0000FF +-6
+112 20 #181C36 +-6
+126 92 #34444E +-6
 
 === das beispiel laternenwald besteht --check
 ' examples/laternenwald braucht das Modul; der Lauf ueber alle Beispiele

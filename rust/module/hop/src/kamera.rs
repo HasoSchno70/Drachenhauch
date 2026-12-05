@@ -17,6 +17,8 @@ const FUSS: f64 = 0.62;
 /// Kamera mitgeht.
 const STEIGEN: f64 = 0.35;
 const FALLEN: f64 = 0.12;
+/// So weit neben dem Bild holt ihr Rand noch jeden ein, wenn sie von selbst faehrt.
+const KNAPP: f64 = 40.0;
 /// So weit (Anteil des Bilds) ziehen andere Spieler sie zu sich.
 const NEBEN: (f64, f64) = (0.25, 0.2);
 
@@ -31,6 +33,8 @@ pub struct Kamera {
     richtung: f64,
     schau: f64,
     raum: Option<usize>,
+    /// Wo sie im Level von selbst hingefahren ist.
+    fahrt: Option<(f64, f64)>,
     /// Wem sie folgt, und wie weit die anderen sie zu sich ziehen.
     wer: usize,
     neben: (f64, f64),
@@ -53,6 +57,9 @@ pub struct Sicht<'a> {
     pub ruhig: bool,
     pub level: Raum,
     pub raeume: &'a [Raum],
+    /// So schnell faehrt sie von selbst, und ob sie gerade wartet.
+    pub treibt: (f64, f64),
+    pub steht: bool,
 }
 
 fn in_grenzen(v: f64, von: i32, gross: i32, sicht: f64) -> f64 {
@@ -64,21 +71,29 @@ fn in_grenzen(v: f64, von: i32, gross: i32, sicht: f64) -> f64 {
 impl Kamera {
     pub fn neu(wie: (f64, f64, f64, f64), s: &Sicht) -> Kamera {
         let mut k = Kamera {
-            wie, x: 0.0, y: 0.0, richtung: 0.0, schau: 0.0, raum: None, wer: 0, neben: (0.0, 0.0),
+            wie, x: 0.0, y: 0.0, richtung: 0.0, schau: 0.0, raum: None, fahrt: None, wer: 0, neben: (0.0, 0.0),
             nach: (0.0, 0.0), alt: (0.0, 0.0), neu: (0.0, 0.0),
         };
         k.hin(s);
         k
     }
 
-    /// Ohne Schwenk dorthin, wo die Figur ist.
+    /// Wenn alle neu anfangen, faehrt auch sie von vorn.
+    pub fn von_vorn(&mut self) { self.fahrt = None; }
+
+    /// Ohne Schwenk dorthin, wo die Figur ist. Faehrt sie von selbst und hat die
+    /// Figur noch im Bild, bleibt sie.
     pub fn hin(&mut self, s: &Sicht) {
+        let (b, h, ..) = self.wie;
+        let (x, y) = (s.mitte.0 as f64 - self.neu.0, s.mitte.1 as f64 - self.neu.1);
+        if !((-KNAPP..b + KNAPP).contains(&x) && (-KNAPP..h + KNAPP).contains(&y)) { self.fahrt = None; }
         (self.x, self.y) = s.fuss;
         self.richtung = s.blick as f64;
         self.schau = self.richtung * self.wie.2;
         self.raum = self.raum_von(s);
         (self.wer, self.neben) = (s.wer, self.zug(s));
         self.nach = (0.0, 0.0);
+        if self.fahrt.is_none() && s.treibt != (0.0, 0.0) { self.fahrt = Some(self.ecke(s)); }
         self.neu = self.ecke(s);
         self.alt = self.neu;
     }
@@ -100,7 +115,12 @@ impl Kamera {
         let (b, h, ..) = self.wie;
         let r = self.raum.map_or(s.level, |i| s.raeume[i]);
         let (x, y) = (self.x + self.neben.0, self.y + self.neben.1);
-        (in_grenzen(x + self.schau - b / 2.0, r.0, r.2, b), in_grenzen(y - h * FUSS, r.1, r.3, h))
+        let (mut x, mut y) = (x + self.schau - b / 2.0, y - h * FUSS);
+        if let Some(f) = self.fahrt {
+            if s.treibt.0 != 0.0 { x = f.0; }
+            if s.treibt.1 != 0.0 { y = f.1; }
+        }
+        (in_grenzen(x, r.0, r.2, b), in_grenzen(y, r.1, r.3, h))
     }
 
     /// Ein anderer Ausschnitt (Zoomen) gilt sofort, ohne neuen Schwenk.
@@ -114,7 +134,11 @@ impl Kamera {
 
     pub fn schritt(&mut self, s: &Sicht) {
         self.alt = self.neu;
-        let (_, h, voraus, ruhe) = self.wie;
+        let (b, h, voraus, ruhe) = self.wie;
+        if let Some(f) = self.fahrt.as_mut().filter(|_| !s.steht) {
+            let l = s.level;
+            *f = (in_grenzen(f.0 + s.treibt.0 * DT, l.0, l.2, b), in_grenzen(f.1 + s.treibt.1 * DT, l.1, l.3, h));
+        }
         let (x, y) = s.fuss;
         if (x - self.x).abs() > ruhe {
             self.richtung = (x - self.x).signum();

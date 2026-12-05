@@ -321,6 +321,8 @@ impl<'p> Vm<'p> {
             // AUDIO_SET_VOLUME ist der neue Name (namen.rs).
             "audio_volume" => { let i = gi(a, 0, "AUDIO_VOLUME")?; let v = a_num(a, 1, "AUDIO_VOLUME")?; self.audio_mut()?.ch_set_volume(i, v)?; Value::Nil }
             "audio_get_volume" => { let i = gi(a, 0, "AUDIO_GET_VOLUME")?; Value::Float(round_audio(self.audio_mut()?.ch_get_volume(i)?)) }
+            // In der Skala von AUDIO_SET_PAN: -1 (links) .. 0 (Mitte) .. 1 (rechts).
+            "audio_get_pan" => { let i = gi(a, 0, "AUDIO_GET_PAN")?; Value::Float(round_audio(self.audio_mut()?.ch_get_pan(i)? * 2.0 - 1.0)) }
             "audio_pan" => { let i = gi(a, 0, "AUDIO_PAN")?; let l = a_num(a, 1, "AUDIO_PAN")?; let r = a_num(a, 2, "AUDIO_PAN")?; self.audio_mut()?.ch_pan(i, l, r)?; Value::Nil }
             "audio_pitch" => {
                 let i = gi(a, 0, "AUDIO_PITCH")?;

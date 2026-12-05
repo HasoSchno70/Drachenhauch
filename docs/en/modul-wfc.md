@@ -13,7 +13,7 @@ cells in the same order.
 
 ```bash
 dhrt paket suche kachel
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.57/drachenhauch-modul-wfc.zip --als wfc
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-wfc.zip --als wfc
 ```
 
 This puts the library for every system into `pakete/wfc/`. To build it

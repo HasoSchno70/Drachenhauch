@@ -109,6 +109,24 @@ pub struct Kachel {
     pub bild: i64,
 }
 
+/// Eine Plattform, die im Wechsel fest und durchlaessig ist, in Schritten.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Takt {
+    pub fest: u32,
+    pub weg: u32,
+    /// So viel spaeter faengt sie damit an; vorher laeuft schon der Takt davor.
+    pub ab: u32,
+}
+
+impl Takt {
+    /// Ist sie nach `t` Schritten durchlaessig, und wie lange bleibt es so?
+    pub fn stand(&self, t: u64) -> (bool, u64) {
+        let (fest, um) = (self.fest as u64, self.fest as u64 + self.weg as u64);
+        let r = (t + um - self.ab as u64 % um) % um;
+        if r < fest { (false, fest - r) } else { (true, um - r) }
+    }
+}
+
 /// Der Weg einer Plattform, Zeiten in Schritten.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Fahrt {
@@ -214,14 +232,15 @@ pub struct Ding {
     /// Eine Kiste, die jemand traegt; sie ist dann nicht `da`.
     pub getragen: bool,
     /// Eine Marke: schon betreten. Ein Block: er broeckelt. Ein Gegner: im
-    /// Sprung. Eine Kiste, die weg ist: sie kommt an ihren Platz zurueck.
+    /// Sprung. Eine Plattform: sie faellt gleich. Eine Kiste, die weg ist: sie kommt an ihren Platz zurueck.
     pub an: bool,
     /// Die Figur beruehrt es gerade.
     pub drin: u8,
     /// Zum Durchspringen.
     pub steg: bool,
     pub fahrt: Option<Fahrt>,
-    /// Eine Tuer: ist sie offen, und soll sie es sein?
+    /// Eine Tuer: ist sie offen, und soll sie es sein? Eine Plattform ist
+    /// `offen`, solange man hindurchkommt.
     pub offen: bool,
     pub soll: bool,
     /// Ein Gegner bewegt sich mit dem Koerper der Figur.
@@ -230,7 +249,10 @@ pub struct Ding {
     /// wie schnell sein Ende ist und wie weit es aus der Ruhe ist.
     pub v: (f64, f64),
     pub r: (f64, f64),
-    /// Schritte: Sprung, Broeckeln oder Alter; und bis zum naechsten Schuss.
+    /// Ein Gegner steckt in seinem Panzer: 0 = er liegt, sonst rutscht er dorthin.
+    pub panzer: Option<i32>,
+    /// Schritte: Sprung, Broeckeln oder Alter; und bis zum naechsten Schuss oder
+    /// wie lange der Panzer schon liegt.
     pub uhr: u32,
     pub lade: u32,
     /// Im Spiel dazugekommen, und seit wann es weg ist.
@@ -340,7 +362,8 @@ impl Welt {
         let d = &self.dinge[i];
         // Eine Kiste faehrt so schnell wie das, worauf sie steht.
         if d.sorte == Sorte::Kiste { return self.platte_unter(d.x, d.w, d.y + d.h).map_or((0.0, 0.0), |j| self.tempo(j)); }
-        match &d.fahrt {
+        // Wer faellt, faehrt nicht mehr.
+        match d.fahrt.as_ref().filter(|_| d.v.1 == 0.0) {
             Some(f) => {
                 let v = f.stand(self.zeit).1;
                 (v.0 * JE_SEKUNDE, v.1 * JE_SEKUNDE)

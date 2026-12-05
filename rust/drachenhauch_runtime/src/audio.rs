@@ -759,6 +759,10 @@ struct SoundSlot {
     vol: f32,                 // getrackte Lautstaerke (linear 0..1)
     loops: i64,               // verbleibende endliche Wiederholungen (>0); -1 endlos via loop_region; 0 keine
     pan_anim: Option<Pendulum>, // AUTOPAN (per-Frame); SLIDE laeuft als Kira-Tween
+    /// Wo die zuletzt gestartete Instanz steht -- gespiegelt, weil Kira das
+    /// Pan nur setzen, nicht lesen kann (AUDIO_GET_PAN). Eine neue Instanz
+    /// beginnt in der Mitte; AUTOPAN steht in pan_anim und gewinnt.
+    pan: PanLage,
     /// Dieselbe Welle ohne die 5-ms-Blenden -- nur bei AUDIO_TONE und
     /// AUDIO_NOISE. Endlos gespielt (loops = -1) laeuft diese: Die Blenden
     /// sind fuer einen einzelnen Ton da, in einer Schleife waeren sie an
@@ -823,6 +827,39 @@ struct Pendulum { period_s: f64, depth: f64, start: std::time::Instant }
 /// Da Drachenhauch der einzige Aufrufer ist, ist der selbst mitgefuehrte Wert
 /// immer sofort korrekt (kein Audio-Thread-Race).
 struct ClockSlot { handle: ClockHandle, ticking: bool }
+
+/// Die Lage eines Klangs ohne AUTOPAN, 0 = links .. 1 = rechts wie pan_of.
+/// Gleiten ist eine Wanderung (AUDIO_PAN_SLIDE), die Kira als Tween fuehrt;
+/// wo sie gerade ist, rechnet jetzt() mit derselben Kurve nach.
+#[derive(Clone, Copy)]
+enum PanLage {
+    Fest(f64),
+    Gleiten { von: f64, nach: f64, start: std::time::Instant, ms: i64, kurve: FadeCurve },
+}
+
+impl PanLage {
+    const MITTE: PanLage = PanLage::Fest(0.5);
+
+    fn jetzt(&self) -> f64 {
+        match *self {
+            PanLage::Fest(p) => p,
+            PanLage::Gleiten { von, nach, start, ms, kurve } => {
+                let t = start.elapsed().as_secs_f64() * 1000.0 / ms.max(1) as f64;
+                von + (nach - von) * kurve.apply(t as f32) as f64
+            }
+        }
+    }
+
+    /// Setzt die Lage an einer neuen Instanz (eine Wanderung laeuft fuer den
+    /// Rest ihrer Zeit weiter).
+    fn anwenden(&self, h: &mut StaticSoundHandle) {
+        h.set_panning(pan_of(self.jetzt()), tween_now());
+        if let PanLage::Gleiten { nach, start, ms, kurve, .. } = *self {
+            let rest = ms - start.elapsed().as_millis() as i64;
+            if rest > 0 { h.set_panning(pan_of(nach), tween_ms_eased(rest, kurve)); }
+        }
+    }
+}
 
 /// Pendel-Position 0..1 (pure, fuer #[test]). Kosinus-foermig, startet links.
 fn pendulum_pos(elapsed_s: f64, period_s: f64, depth: f64) -> f64 {
@@ -1081,7 +1118,7 @@ impl Audio {
     }
 
     fn push_slot(&mut self, data: StaticSoundData, vol: f32) -> i64 {
-        self.sounds.push(SoundSlot { data: Some(data), handle: None, geplant: Vec::new(), start: None, vol, loops: 0, pan_anim: None, schleife: None, frei_von: None });
+        self.sounds.push(SoundSlot { data: Some(data), handle: None, geplant: Vec::new(), start: None, vol, loops: 0, pan_anim: None, pan: PanLage::MITTE, schleife: None, frei_von: None });
         (self.sounds.len() - 1) as i64
     }
 
@@ -1203,6 +1240,7 @@ impl Audio {
         s.vol = vol as f32;
         s.loops = if loops < 0 { -1 } else { loops };
         s.pan_anim = None;
+        s.pan = PanLage::MITTE;
         Ok(())
     }
 
@@ -1236,6 +1274,7 @@ impl Audio {
         s.vol = vol as f32;
         s.loops = if loops < 0 { -1 } else { loops };
         s.pan_anim = None;
+        s.pan = PanLage::MITTE;
         Ok(idx)
     }
 
@@ -1261,6 +1300,7 @@ impl Audio {
         s.vol = vol as f32;
         s.loops = if loops < 0 { -1 } else { loops };
         s.pan_anim = None;
+        s.pan = PanLage::MITTE;
         Ok(idx)
     }
 
@@ -1642,6 +1682,7 @@ resonance/reverb/distortion", other)),
         s.vol = vol as f32;
         s.loops = if loops < 0 { -1 } else { loops };
         s.pan_anim = None;
+        s.pan = PanLage::MITTE;
         Ok(idx)
     }
 
@@ -2468,6 +2509,15 @@ resonance/reverb/distortion", other)),
     pub fn ch_get_volume(&self, idx: i64) -> Result<f64, String> {
         Ok(self.slot(idx, "AUDIO_GET_VOLUME")?.vol as f64)
     }
+    /// AUDIO_GET_PAN(ch) -- wo die zuletzt gestartete Instanz steht, 0..1;
+    /// waehrend AUTOPAN oder einer Wanderung die Lage in diesem Augenblick.
+    pub fn ch_get_pan(&self, idx: i64) -> Result<f64, String> {
+        let s = self.slot(idx, "AUDIO_GET_PAN")?;
+        Ok(match &s.pan_anim {
+            Some(p) => pendulum_pos(p.start.elapsed().as_secs_f64(), p.period_s, p.depth),
+            None => s.pan.jetzt(),
+        })
+    }
     /// AUDIO_PITCH(ch, faktor) -- Abspielgeschwindigkeit/Tonhoehe (1.0 normal,
     /// 2.0 Oktave hoeher, 0.5 tiefer). Kira braucht &mut auf dem Handle; die VM
     /// ruft ueber audio_mut() (=&mut Audio), daher ist die Signatur &mut self.
@@ -2485,6 +2535,7 @@ resonance/reverb/distortion", other)),
         let s = self.lebt_mut(idx, "AUDIO_PAN")?;
         s.vol = vol as f32;
         s.pan_anim = None;
+        s.pan = PanLage::Fest(pos);
         for h in s.alle() {
             h.set_volume(db(vol), tween_now());
             h.set_panning(pan_of(pos), tween_now());
@@ -2494,6 +2545,7 @@ resonance/reverb/distortion", other)),
     pub fn ch_pan_pos(&mut self, idx: i64, p: f64, fn_: &str) -> Result<(), String> {
         let s = self.lebt_mut(idx, fn_)?;
         s.pan_anim = None;
+        s.pan = PanLage::Fest(p.clamp(0.0, 1.0));
         for h in s.alle() { h.set_panning(pan_of(p), tween_now()); }
         Ok(())
     }
@@ -2503,6 +2555,7 @@ resonance/reverb/distortion", other)),
         let (from, to) = (from.clamp(0.0, 1.0), to.clamp(0.0, 1.0));
         let s = self.lebt_mut(idx, "AUDIO_PAN_SLIDE")?;
         s.pan_anim = None;
+        s.pan = PanLage::Gleiten { von: from, nach: to, start: std::time::Instant::now(), ms: dur_ms, kurve: curve };
         for h in s.alle() {
             h.set_panning(pan_of(from), tween_now());                    // Startpunkt
             h.set_panning(pan_of(to), tween_ms_eased(dur_ms, curve));    // Kira tweent nativ
@@ -2512,6 +2565,10 @@ resonance/reverb/distortion", other)),
     pub fn ch_autopan(&mut self, idx: i64, period_s: f64, depth: f64, fn_: &str) -> Result<(), String> {
         // Einschalten ist Setzen (Fehler nach SOUND_FREE), Ausschalten (0) still.
         let s = if period_s > 0.0 { self.lebt_mut(idx, fn_)? } else { self.slot_mut(idx, fn_)? };
+        // Ausschalten laesst den Klang, wo das Pendel gerade war.
+        if let Some(p) = &s.pan_anim {
+            s.pan = PanLage::Fest(pendulum_pos(p.start.elapsed().as_secs_f64(), p.period_s, p.depth));
+        }
         s.pan_anim = if period_s <= 0.0 { None } else {
             Some(Pendulum { period_s, depth: depth.clamp(0.0, 1.0), start: std::time::Instant::now() })
         };
@@ -2793,10 +2850,16 @@ resonance/reverb/distortion", other)),
                 // logische Wiedergabe, kein neuer AUDIO_PLAY. Ohne diese
                 // Rettung stoppte AUTOPAN nach der ersten Wiederholung eines
                 // Sounds mit `AUDIO_PLAY(ch, 3)` + `AUDIO_AUTOPAN(ch, ...)`.
-                let (vol, rem, pan) = { let s = &self.sounds[i]; (s.vol as f64, s.loops - 1, s.pan_anim) };
+                // Ebenso die feste Lage und eine laufende Wanderung: bis
+                // 2026.59 stand jede Wiederholung wieder in der Mitte, auch
+                // nach AUDIO_SET_PAN (AUDIO_GET_PAN haette sonst gelogen).
+                let (vol, rem, pan, lage) = { let s = &self.sounds[i]; (s.vol as f64, s.loops - 1, s.pan_anim, s.pan) };
                 let _ = self.start_slot(i as i64, "AUDIO_PLAY", vol, 0, 0, FadeCurve::Linear);
-                self.sounds[i].loops = rem;
-                self.sounds[i].pan_anim = pan;
+                let s = &mut self.sounds[i];
+                s.loops = rem;
+                s.pan_anim = pan;
+                s.pan = lage;
+                if pan.is_none() { if let Some(h) = s.handle.as_mut() { lage.anwenden(h); } }
             }
         }
         // Musik: endliche Loops + Queue.
