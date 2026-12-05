@@ -512,6 +512,11 @@
    "module": "audio"
   },
   {
+   "name": "AUDIO_GET_PAN",
+   "signature": "AUDIO_GET_PAN(ch: SOUND) AS FLOAT",
+   "module": "audio"
+  },
+  {
    "name": "AUDIO_INIT",
    "signature": "AUDIO_INIT([frequency[, channels[, buffer]]])",
    "module": "audio"

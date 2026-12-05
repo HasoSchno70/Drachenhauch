@@ -3,6 +3,13 @@
 Sammelstelle, bis die Fassung ihre Notizen bekommt
 (`docs/releases/release-<fassung>.md` und `.en.md`). Was hier steht, gehört
 in den ersten Abschnitt „Was sich für bestehende Programme ändert“.
+
+* **Audio: eine Wiederholung bleibt, wo sie war.** `AUDIO_PLAY(ch, 3)` mit
+  `AUDIO_SET_PAN` (oder `AUDIO_PAN`, `_PAN_POS`, `_PAN_SLIDE`) klang bisher
+  nur beim ersten Mal an seinem Platz, jede Wiederholung wieder in der Mitte;
+  jetzt behält sie ihn wie schon `AUDIO_AUTOPAN`. Neu dazu `AUDIO_GET_PAN(ch)`:
+  wo der zuletzt gestartete Klang steht (-1 .. 1), auch mitten in einer
+  Wanderung oder einem Pendel.
 Für den Abschnitt „Neu“ nach 2026.59: **Modul `hop`** -- bis zu vier Spieler
 zugleich, Kisten zum Schieben und Werfen, Seile zum Schwingen, an Kanten festhalten, Plattformen, die um Ecken fahren, unter der Figur
 wegfallen oder im Wechsel fest und durchlässig sind, Luft, die beim Tauchen

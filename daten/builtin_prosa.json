@@ -1,6 +1,6 @@
 {
  "_comment": "Erzeugt aus docs/ von `dhrt doku prosa` -- NICHT von Hand aendern. Ausfuehrlichere Texte gehoeren in builtin_docs.json (die gewinnen), Korrekturen an einer Beschreibung in das jeweilige docs/module-*.md.",
- "count": 2910,
+ "count": 2911,
  "docs": {
   "ABS": "Absolutbetrag.",
   "ACOS": "Arcus-Sinus/-Cosinus (x in [-1, 1])",
@@ -105,6 +105,7 @@
   "AUDIO_EQ": "parametrischer Glocken-EQ (eine Band). gain_db 0 = transparent, >0 anheben / <0 absenken, q Bandbreite (Default 1)",
   "AUDIO_FFT": "das Spektrum des Masters: fuellt ein ARRAY OF FLOAT mit so vielen Baendern, wie es Plaetze hat, tief links, hoch rechts, logarithmisch verteilt (jede Oktave gleich viele), jedes 0..1. Die Hoehe regelt sich selbst nach (der lauteste Wert der letzten Sekunden ist 1), und ein Band faellt langsam statt sofort (auf 80 % je sechzigstel Sekunde) -- beides nach der Uhr, nicht nach der Zahl der Aufrufe. …",
   "AUDIO_FILTER": "Tiefpass. cutoff_hz 20..20000 (≤0 oder ≥20000 = offen/aus), resonance 0..1 (Betonung am Cutoff — der „weeoow\"-SID/Acid-Charakter)",
+  "AUDIO_GET_PAN": "wo der zuletzt gestartete Klang steht, -1 .. 1 -- auch mitten in einer Wanderung oder einem Pendel; ein neues AUDIO_PLAY beginnt in der Mitte (0)",
   "AUDIO_GET_VOLUME": "aktuelle Lautstaerke",
   "AUDIO_INIT": "stellt sicher, dass das Audio-System laeuft. Nimmt Argumente entgegen und ignoriert sie -- sie stammen aus der Mixer-Zeit und sind nur der Vertraeglichkeit halber geduldet",
   "AUDIO_IS_PLAYING": "Klingt der Sound gerade? Ein mit AUDIO_PLAY_AT geplanter erst ab seinem Tick",
