@@ -400,6 +400,7 @@ CLASS HopView
             DrawHero(i)
         NEXT
         DrawTiles(TRUE)
+        DrawFlood()
         IF HOP_SECRETS(world) > 0 THEN DrawCovers()
         CAMERA_RESET()
         SCISSOR_END()
@@ -444,6 +445,27 @@ CLASS HopView
             ELSE
                 DrawTile(kind, column * side, row * side, side, KindAbove$(column, row), HOP_TILE_GRIP(world, column, row) < 0.5)
             END IF
+        NEXT
+    END SUB
+
+    ' Rising and falling water (`flood`) fills the empty tiles below its surface,
+    ' with a brighter line on top.
+    SUB DrawFlood()
+        DIM side AS INTEGER = HOP_TILE_SIZE(world)
+        DIM top AS INTEGER = HOP_WATER_Y(world)
+        DIM rows AS INTEGER = HOP_LEVEL_HEIGHT(world) \ side
+        IF top \ side >= rows OR top >= camY + high THEN RETURN
+        DIM c0 AS INTEGER = MAX(0, camX \ side)
+        DIM c1 AS INTEGER = MIN(HOP_LEVEL_WIDTH(world) \ side - 1, (camX + wide) \ side + 1)
+        DIM row AS INTEGER
+        DIM column AS INTEGER
+        FOR row = MAX(top \ side, camY \ side) TO MIN(rows - 1, (camY + high) \ side + 1)
+            DIM y0 AS INTEGER = MAX(row * side, top)
+            FOR column = c0 TO c1
+                IF HOP_TILE$(world, column, row) <> "empty" THEN CONTINUE
+                BOX(column * side, y0, column * side + side - 1, row * side + side - 1, colors["water"])
+                IF y0 = top THEN BOX(column * side, top, column * side + side - 1, top + 1, colors["water"])
+            NEXT
         NEXT
     END SUB
 

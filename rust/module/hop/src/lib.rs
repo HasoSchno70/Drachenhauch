@@ -30,6 +30,7 @@ mod kriechen;
 mod last;
 mod leben;
 mod looping;
+mod flut;
 mod streuen;
 #[cfg(test)]
 mod kraftproben;
@@ -63,6 +64,8 @@ mod streuproben;
 mod folgeproben;
 #[cfg(test)]
 mod stossproben;
+#[cfg(test)]
+mod flutproben;
 #[cfg(test)]
 mod bossproben;
 mod seil;
@@ -246,6 +249,18 @@ fn level_new(r: &mut Ruf) -> Result<(), Fehler> {
 
 fn level_width(r: &mut Ruf) -> Result<(), Fehler> { let s = lauf(r)?; r.gib_ganz((s.w.breite * s.w.t) as i64); Ok(()) }
 fn level_height(r: &mut Ruf) -> Result<(), Fehler> { let s = lauf(r)?; r.gib_ganz((s.w.hoehe * s.w.t) as i64); Ok(()) }
+fn water_y(r: &mut Ruf) -> Result<(), Fehler> { let s = lauf(r)?; r.gib_ganz(s.flut_y() as i64); Ok(()) }
+
+fn water_set(r: &mut Ruf) -> Result<(), Fehler> {
+    let (y, ms) = (zahl(r, 1, "y")?.round(), r.ganz_oder(2, 0)?);
+    let s = lauf(r)?;
+    let unten = s.w.hoehe * s.w.t;
+    if !(0.0..=unten as f64).contains(&y) { return Err(r.fehler(&format!("{} muss {} bis {} sein, nicht {}", "y", 0, unten, y))); }
+    if !(0..=10_000_000).contains(&ms) { return Err(r.fehler(&format!("{} muss {} bis {} sein, nicht {}", "ms", 0, 10_000_000, ms))); }
+    let dauer = (ms as f64 / 1000.0 * JE_SEKUNDE).round() as u32;
+    s.w.flut = flut::Flut::fahrt(s.flut_y(), y as i32, dauer, false);
+    Ok(())
+}
 
 // ---------------------------------------------------------------- Kacheln
 
@@ -793,6 +808,8 @@ modul!("hop",
         befehl!("HOP_LEVEL_GET", "HOP_LEVEL_GET(hop: HOP, name: STRING [, fallback])", level_get),
         befehl!("HOP_LEVEL_WIDTH", "HOP_LEVEL_WIDTH(hop: HOP) AS INTEGER", level_width),
         befehl!("HOP_LEVEL_HEIGHT", "HOP_LEVEL_HEIGHT(hop: HOP) AS INTEGER", level_height),
+        befehl!("HOP_WATER_Y", "HOP_WATER_Y(hop: HOP) AS INTEGER", water_y),
+        befehl!("HOP_WATER_SET", "HOP_WATER_SET(hop: HOP, y: FLOAT, ms: INTEGER = 0)", water_set),
         befehl!("HOP_TILE_SIZE", "HOP_TILE_SIZE(hop: HOP) AS INTEGER", tile_size),
         befehl!("HOP_TILE$", "HOP_TILE$(hop: HOP, column: INTEGER, row: INTEGER) AS STRING", tile),
         befehl!("HOP_SET_TILE", "HOP_SET_TILE(hop: HOP, column: INTEGER, row: INTEGER, kind: STRING, image: INTEGER = -1, grip: FLOAT = -1) AS BOOLEAN", set_tile),
@@ -885,6 +902,8 @@ doku!(
         ("HOP_LEVEL_GET", "ein eigener Wert des laufenden Levels; fallback, wenn es ihn nicht gibt", "an own value of the running level; fallback if it has none"),
         ("HOP_LEVEL_WIDTH", "Breite des Levels in Pixeln", "width of the level in pixels"),
         ("HOP_LEVEL_HEIGHT", "Hoehe des Levels in Pixeln", "height of the level in pixels"),
+        ("HOP_WATER_Y", "wo der Wasserspiegel steht (flood), in Pixeln; ohne Wasser die Unterkante des Levels", "where the water surface is (flood), in pixels; without water the bottom of the level"),
+        ("HOP_WATER_SET", "laesst den Wasserspiegel in ms Millisekunden nach y gehen, 0 = sofort; die Unterkante des Levels = kein Wasser", "moves the water surface to y within ms milliseconds, 0 = at once; the bottom of the level = no water"),
         ("HOP_TILE_SIZE", "Seite einer Kachel in Pixeln", "side of a tile in pixels"),
         ("HOP_TILE$", "die Art einer Kachel (solid, slope_up ...), \"\" ausserhalb", "the kind of a tile (solid, slope_up ...), \"\" outside"),
         ("HOP_TILE_GRIP", "wie gut es auf einer Kachel haelt: 1 = fest, 0 = spiegelglatt", "how well a tile holds: 1 = firm, 0 = slick as glass"),
@@ -1026,7 +1045,11 @@ doku!(
         ("unter tile steht nichts", "nothing stands below tile"),
         ("vor der ersten eingerueckten Zeile fehlt ein Kopf (hero, item, level ...)", "before the first indented line a heading is missing (hero, item, level ...)"),
         ("map steht schon da", "map is already there"),
-        ("ein Level kennt map, room, secret, loop, scroll, einzelne Zeichen (o = name) und eigene Werte (name = 1), nicht '{}'", "a level knows map, room, secret, loop, scroll, single characters (o = name) and own values (name = 1), not '{}'"),
+        ("ein Level kennt map, room, secret, loop, scroll, flood, einzelne Zeichen (o = name) und eigene Werte (name = 1), nicht '{}'", "a level knows map, room, secret, loop, scroll, flood, single characters (o = name) and own values (name = 1), not '{}'"),
+        ("flood: nach der Reihe, bis zu der es geht, fehlt die Zeit in ms", "flood: after the row it goes to, the time in ms is missing"),
+        ("flood: loop braucht eine zweite Reihe und eine Zeit", "flood: loop needs a second row and a time"),
+        ("flood steht schon da", "flood is already there"),
+        ("flood {} liegt unter dem Level ({} Kacheln hoch)", "flood {} lies below the level ({} tiles high)"),
         ("{} steht hier ohne =", "{} stands here without ="),
         ("{}: es fehlt ein Name", "{}: a name is missing"),
         ("@ ist der Start der Figur", "@ is the start of the hero"),

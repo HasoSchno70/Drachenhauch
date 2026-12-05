@@ -184,7 +184,7 @@ Millisekunden.
 | `block name` | ein Block, der brechen kann | `size b h`, `head`, `hit`, `step ms`, `bridge`, `grip x`, `drops name`, `back ms` |
 | `crate name` | eine Kiste zum Schieben und Werfen | `size b h`, `heavy`, `grip x` |
 | `rope name` | ein Seil zum Schwingen | `length px` |
-| `level name "Titel"` | ein Level | `zeichen = name`, eigene Werte, `room`, `secret`, `loop`, `scroll x [y]`, `map` |
+| `level name "Titel"` | ein Level | `zeichen = name`, eigene Werte, `room`, `secret`, `loop`, `scroll x [y]`, `flood`, `map` |
 
 Eine Plattform fährt um `move` hin und in derselben Zeit zurück und wartet an
 beiden Enden `wait`. Jede weitere Zeile `move` setzt den Weg fort, `time` gilt
@@ -522,6 +522,28 @@ andere bekommt im Level ein eigenes Zeichen:
 
 Die Ränder links und rechts sind zu, unten fällt man
 hinaus. Ein Ding im Becken steht im Wasser.
+
+### Steigendes Wasser
+
+```text
+level brunnen
+  flood 20 4 30000
+  map
+    ...
+```
+
+`flood zeile` setzt einen Wasserspiegel über das ganze Level: Unter der Oberkante dieser
+Reihe ist jede leere Kachel Wasser, mit allem, was `~` tut (schwimmen, `splash`, `breath`).
+`flood zeile ziel ms` lässt ihn in so vielen Millisekunden bis zur Reihe `ziel` steigen oder
+fallen; dann bleibt er stehen. Mit `loop` dahinter geht er immer hin und her, wie Ebbe und
+Flut. Gezählt wird in Kachelreihen ab 0.
+
+Im Programm sagt `HOP_WATER_Y(h)`, wo der Spiegel gerade steht (in Pixeln), und
+`HOP_WATER_SET(h, y, ms)` lässt ihn dorthin gehen, etwa wenn ein Schalter das Becken
+leert. Die Unterkante des Levels (`HOP_LEVEL_HEIGHT`) heißt: kein Wasser. Beim
+Neuanfang (`HOP_RESPAWN`, `HOP_RESTORE`) steht das Wasser wieder, wie `flood` es sagt;
+wer es dann anders will, setzt es danach. `HOP_TILE$` bleibt `empty`, und die
+Zeichenhilfe malt das Wasser über die leeren Kacheln.
 
 ### Geheime Räume
 
@@ -867,6 +889,8 @@ einem Level mit `scroll` bleibt es ein Bild.
 | `HOP_LEVEL_NEW(hop, rows, like = "")` | fängt ein Level aus Zeichenreihen an, mit den Zeichen des Levels `like` |
 | `HOP_LEVEL_WIDTH(hop)` | Breite des Levels in Pixeln |
 | `HOP_LEVEL_HEIGHT(hop)` | Höhe des Levels in Pixeln |
+| `HOP_WATER_Y(hop)` | wo der Wasserspiegel steht (`flood`), in Pixeln; ohne Wasser die Unterkante des Levels |
+| `HOP_WATER_SET(hop, y, ms = 0)` | lässt den Wasserspiegel in `ms` Millisekunden nach `y` gehen, 0 = sofort; die Unterkante des Levels = kein Wasser |
 | `HOP_TILE_SIZE(hop)` | Seite einer Kachel |
 | `HOP_TILE$(hop, column, row)` | Art einer Kachel (`solid`, `slope_up` …), `""` außerhalb |
 | `HOP_TILE_GRIP(hop, column, row)` | wie gut es auf einer Kachel hält: 1 = fest, 0 = spiegelglatt |

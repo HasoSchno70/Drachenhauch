@@ -323,6 +323,8 @@ pub struct Welt {
     pub ohne: [Option<usize>; 2],
     /// Schritte seit dem Start des Levels.
     pub zeit: u64,
+    /// Der Wasserspiegel (`flood`).
+    pub flut: crate::flut::Flut,
 }
 
 impl Welt {
@@ -336,7 +338,11 @@ impl Welt {
 
     pub fn art(&self, tx: i32, ty: i32) -> Art { self.kachel(tx, ty).art }
 
-    pub fn art_bei(&self, x: i32, y: i32) -> Art { self.art(x.div_euclid(self.t), y.div_euclid(self.t)) }
+    /// Die Art an einem Pixel. Unter dem Wasserspiegel ist, was leer ist, Wasser.
+    pub fn art_bei(&self, x: i32, y: i32) -> Art {
+        let a = self.art(x.div_euclid(self.t), y.div_euclid(self.t));
+        if a == Art::Leer && y >= self.flut.y { Art::Wasser } else { a }
+    }
 
     pub fn kacheln_fest(&self, x: i32, y: i32, w: i32, h: i32) -> bool {
         let t = self.t;

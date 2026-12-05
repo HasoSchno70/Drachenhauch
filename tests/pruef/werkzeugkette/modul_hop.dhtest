@@ -2079,6 +2079,75 @@ oben TRUE run
 TRUE FALSE
 0.0 TRUE TRUE
 
+=== steigendes wasser in der zeichenhilfe
+' flood laesst das Wasser steigen, HOP_WATER_SET laesst es wieder ab.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("flut.hop")
+DIM n AS INTEGER
+DIM bild AS IMAGE
+CONST WASSER = RGB(1, 1, 200)
+HOP_LEVEL_START(h, "a")
+SCREEN(480, 144, "hop")
+DIM v AS HopView = NEW HopView(h, 480, 144)
+v.SetColor("water", WASSER)
+PRINT HOP_WATER_Y(h)
+TRY
+    HOP_WATER_SET(h, -5)
+CATCH err
+    PRINT err
+END TRY
+
+WHILE NOT QUITREQUESTED()
+    n = n + 1
+    HOP_SET_INPUT(h, 0, 0, FALSE)
+    HOP_STEP(h, 1 / 60)
+    IF n = 30 THEN PRINT HOP_WATER_Y(h)
+    IF n = 95 THEN HOP_WATER_SET(h, HOP_LEVEL_HEIGHT(h), 500)
+    v.Draw()
+    IF n = 4 OR n = 90 OR n = 128 THEN
+        SCREENSHOT_SAVE("b.png")
+        bild = LOADIMAGE("b.png")
+        PRINT n; ": "; HOP_WATER_Y(h); " "; GETPIXEL(bild, 100, 120) = WASSER; " "; GETPIXEL(bild, 100, 100) = WASSER; " "; GETPIXEL(bild, 100, 52) = WASSER; " "; GETPIXEL(bild, 100, 40) = WASSER; " "; GETPIXEL(bild, 100, 136) = WASSER
+    END IF
+    FLIP()
+WEND
+PRINT HOP_NEXT$(h) = ""; " "; HOP_HEALTH(h)
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei flut.hop
+level a
+  flood 7 3 1000
+  map
+    ..............................
+    .@............................
+    ####..........................
+    ..............................
+    ..............................
+    ..............................
+    ..............................
+    ..............................
+    ##############################
+--- umgebung
+DHRT_FRAMES=130
+--- erwartet
+112
+HOP_WATER_SET: y muss 0 bis 144 sein, nicht -5
+4: 108 TRUE FALSE FALSE FALSE FALSE
+80
+90: 48 TRUE TRUE TRUE FALSE FALSE
+128: 144 FALSE FALSE FALSE FALSE FALSE
+TRUE 1
+
 === verlorene ringe in der zeichenhilfe
 ' Ein Treffer kostet die Ringe statt Leben; sie fliegen umher, flackern und vergehen.
 IMPORT "hop"
@@ -2267,6 +2336,7 @@ level a "Am Anfang"
   room 0 0 12 5
   secret 0 0 2 1 // hier
   loop 3 0 3 // ring
+  flood 4 1 800 loop // steigt
   map
     ............
     ...o........
@@ -2297,6 +2367,7 @@ level a "Am Anfang"
   room 0 0 13 6
   secret 0 1 2 1 // hier
   loop 3 1 3 // ring
+  flood 5 2 800 loop // steigt
   map
     .............
     o....s..##...

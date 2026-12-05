@@ -571,3 +571,19 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   die man im Level nicht sieht.
 * **Fliegende zählen nicht,** weder als Hindernis noch selbst: Sie folgen ihrer Bahn.
   Ein rutschender Panzer trifft wie bisher, ein liegender steht im Weg.
+
+**Stufe 28** (2026-12-05): Steigendes und fallendes Wasser.
+
+* **Ein Spiegel, keine Kacheln.** Unter `Welt::flut.y` ist jede leere Kachel Wasser; das
+  fragt `art_bei`, und alles, was dort nach Wasser fragt (Schwimmen, Atem, Kisten), merkt es
+  ohne eigene Zeile. Die Kacheln selbst ändern sich nicht: So muss weder der Spielstand
+  noch `HOP_TILES` Wasserkacheln nachführen, und ein Becken aus `~` bleibt, wie es ist.
+* **Nur leere Kacheln.** Eine Leiter oder ein Steg unter dem Spiegel bleibt Leiter und Steg,
+  wie ein `~` neben einer Leiter.
+* **Ganze Zahlen:** Der Spiegel rechnet `von + (nach - von) * schritt / dauer` mit ganzen
+  Zahlen und steigt auf jedem Rechner gleich.
+* **Beim Neuanfang steht es wieder wie im Level,** auch was das Programm gesetzt hatte.
+  Sonst stünde nach dem Ertrinken das Wasser über dem Speicherpunkt, und die Figur
+  ertränke gleich wieder. Wer es anders will, setzt es nach `HOP_RESPAWN` selbst.
+* **Der Editor verschiebt die Reihen mit,** wenn oben Reihen dazukommen, wie bei `room`
+  und `loop`; die Zeit bleibt.

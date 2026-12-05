@@ -172,6 +172,7 @@ impl Spiel {
         self.start = karte.start;
         self.gefunden = vec![None; karte.geheim.len()];
         self.karte = karte;
+        self.flut_anfangen();
         self.getrennt = false;
         self.laeuft = true;
         self.warten.clear();
@@ -200,6 +201,7 @@ impl Spiel {
         if let Some(k) = &mut self.kamera { k.von_vorn(); }
         for p in 0..self.f.len() { self.hinstellen(p, x, y, p); }
         self.alle_heim();
+        self.flut_anfangen();
         for p in 0..self.f.len() { self.bild_neu(p); }
         Ok(())
     }
@@ -379,6 +381,7 @@ impl Spiel {
         for f in &mut self.f { f.alt = f.neu; }
         for d in &mut self.w.dinge { d.alt = d.neu; }
         self.w.zeit += 1;
+        self.w.flut.schritt();
         self.zeit = self.zeit.saturating_add(1);
         let im_lauf = self.am_ziel == 0;
         self.kraefte_pruefen();

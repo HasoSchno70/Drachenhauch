@@ -431,6 +431,14 @@ FUNCTION Resize(side AS STRING, n AS INTEGER) AS BOOLEAN
             r[2] = STR$(VAL(r[2]) + moveY)
             lines[i] = LEFT$(lines[i], Indent(i)) + JOIN$(r, " ") + MID$(lines[i], Indent(i) + LEN(Code$(i)))
         END IF
+        ' The water keeps standing on the same row; the time behind it stays.
+        IF LEN(r) >= 2 AND r[0] = "flood" THEN
+            DIM k AS INTEGER
+            FOR k = 1 TO MIN(2, LEN(r) - 1)
+                IF r[k] <> "loop" THEN r[k] = STR$(MAX(0, VAL(r[k]) + moveY))
+            NEXT
+            lines[i] = LEFT$(lines[i], Indent(i)) + JOIN$(r, " ") + MID$(lines[i], Indent(i) + LEN(Code$(i)))
+        END IF
         i = i - 1
     WEND
     RETURN TakeGrid()

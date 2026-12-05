@@ -185,7 +185,7 @@ are pixels, speeds pixels per second, times milliseconds.
 | `block name` | a block that can break | `size w h`, `head`, `hit`, `step ms`, `bridge`, `grip x`, `drops name`, `back ms` |
 | `crate name` | a crate to push and throw | `size w h`, `heavy`, `grip x` |
 | `rope name` | a rope to swing on | `length px` |
-| `level name "Title"` | a level | `character = name`, own values, `room`, `secret`, `loop`, `scroll x [y]`, `map` |
+| `level name "Title"` | a level | `character = name`, own values, `room`, `secret`, `loop`, `scroll x [y]`, `flood`, `map` |
 
 A platform moves by `move` and back in the same time, and waits for `wait` at
 both ends. Every further line `move` continues the way, `time` is for all of
@@ -519,6 +519,28 @@ else gets a character of its own in the level:
 
 The left and right edges are closed, at the bottom one falls out.
 A thing inside a pool stands in the water.
+
+### Rising water
+
+```text
+level brunnen
+  flood 20 4 30000
+  map
+    ...
+```
+
+`flood row` puts a water surface over the whole level: below the top edge of that row
+every empty tile is water, with everything `~` does (swimming, `splash`, `breath`).
+`flood row target ms` makes it rise or fall to row `target` within that many
+milliseconds; then it stays. With `loop` behind it, it keeps going back and forth, like
+the tide. Rows are counted in tiles from 0.
+
+In the program `HOP_WATER_Y(h)` says where the surface is right now (in pixels), and
+`HOP_WATER_SET(h, y, ms)` moves it there, for instance when a switch drains the pool.
+The bottom of the level (`HOP_LEVEL_HEIGHT`) means: no water. On a new start
+(`HOP_RESPAWN`, `HOP_RESTORE`) the water stands as `flood` says again; whoever wants it
+otherwise sets it afterwards. `HOP_TILE$` stays `empty`, and the drawing helper paints
+the water over the empty tiles.
 
 ### Secret rooms
 
@@ -860,6 +882,8 @@ END IF
 | `HOP_LEVEL_NEW(hop, rows, like = "")` | starts a level from rows of characters, with the characters of the level `like` |
 | `HOP_LEVEL_WIDTH(hop)` | width of the level in pixels |
 | `HOP_LEVEL_HEIGHT(hop)` | height of the level in pixels |
+| `HOP_WATER_Y(hop)` | where the water surface is (`flood`), in pixels; without water the bottom of the level |
+| `HOP_WATER_SET(hop, y, ms = 0)` | moves the water surface to `y` within `ms` milliseconds, 0 = at once; the bottom of the level = no water |
 | `HOP_TILE_SIZE(hop)` | side of a tile |
 | `HOP_TILE$(hop, column, row)` | kind of a tile (`solid`, `slope_up` …), `""` outside |
 | `HOP_TILE_GRIP(hop, column, row)` | how well a tile holds: 1 = firm, 0 = slick as glass |

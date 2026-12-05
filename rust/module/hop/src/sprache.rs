@@ -166,6 +166,8 @@ pub struct Level {
     /// (Zeile, Quadrat in Kacheln, Tempo)
     loopings: Vec<(usize, Raum, f64)>,
     treibt: (f64, f64),
+    /// (Zeile, von, nach in Kachelreihen, Schritte, hin und her)
+    flut: Option<(usize, i32, i32, u32, bool)>,
     werte: Vec<(String, W)>,
 }
 
@@ -190,6 +192,8 @@ pub struct Karte {
     pub loopings: Vec<(Raum, f64)>,
     /// So schnell faehrt die Kamera von selbst (Pixel je Sekunde).
     pub treibt: (f64, f64),
+    /// Der Wasserspiegel: von, nach (Pixel), Schritte, hin und her.
+    pub flut: Option<(i32, i32, u32, bool)>,
     /// Eigene Werte des Levels.
     pub werte: Vec<(String, W)>,
 }
@@ -368,6 +372,19 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
                     ende(&w, 3).map_err(f)?;
                     continue;
                 }
+                if w[0] == "flood" {
+                    let z = |i: usize| ganz(&w, i, "flood", 0, MAX_KACHELN as i64).map(|n| n as i32).map_err(f);
+                    let pendelt = w.last().is_some_and(|s| s == "loop");
+                    let n = w.len() - pendelt as usize;
+                    if pendelt && n < 4 { return Err((nr, "flood: loop braucht eine zweite Reihe und eine Zeit".into())); }
+                    if n == 3 { return Err((nr, "flood: nach der Reihe, bis zu der es geht, fehlt die Zeit in ms".into())); }
+                    let von = z(1)?;
+                    let (nach, dauer) = if n > 2 { (z(2)?, schritte(ganz(&w, 3, "flood", 1, 10_000_000).map_err(f)?)) } else { (von, 0) };
+                    if k.levels[*i].flut.is_some() { return Err((nr, "flood steht schon da".into())); }
+                    k.levels[*i].flut = Some((nr, von, nach, dauer, pendelt));
+                    ende(&w[..n], 4).map_err(f)?;
+                    continue;
+                }
                 if w[0] == "loop" {
                     let z = |i: usize, von: i64| ganz(&w, i, "loop", von, MAX_KACHELN as i64).map(|n| n as i32).map_err(f);
                     let (x, y, d) = (z(1, 0)?, z(2, 0)?, z(3, 3)?);
@@ -393,7 +410,7 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
                 }
                 let mut c = w[0].chars();
                 let (Some(z), None) = (c.next(), c.next()) else {
-                    return Err((nr, format!("ein Level kennt map, room, secret, loop, scroll, einzelne Zeichen (o = name) und eigene Werte (name = 1), nicht '{}'", w[0])));
+                    return Err((nr, format!("ein Level kennt map, room, secret, loop, scroll, flood, einzelne Zeichen (o = name) und eigene Werte (name = 1), nicht '{}'", w[0])));
                 };
                 if w.get(1).map(|s| s.as_str()) != Some("=") { return Err((nr, format!("{} steht hier ohne =", z))); }
                 let Some(n) = w.get(2) else { return Err((nr, format!("{}: es fehlt ein Name", z))) };
@@ -731,6 +748,12 @@ fn karte_bauen_(k: &Katalog, i: usize) -> Result<Karte, Fehl> {
     let mut q = k.aus_reihen(&l.name, &l.titel, &l.reihen, Some(i)).map_err(|(z, s)| (if z == 0 { l.zeile } else { z }, s))?;
     q.treibt = l.treibt;
     q.werte = l.werte.clone();
+    if let Some((nr, von, nach, dauer, pendelt)) = l.flut {
+        if von.max(nach) > q.hoehe {
+            return Err((nr, format!("flood {} liegt unter dem Level ({} Kacheln hoch)", von.max(nach), q.hoehe)));
+        }
+        q.flut = Some((von * k.t, nach * k.t, dauer, pendelt));
+    }
     for (n, &(nr, (x, y, b, h))) in l.raeume.iter().chain(&l.geheim).enumerate() {
         if x + b > q.breite || y + h > q.hoehe {
             return Err((nr, format!("der Raum {} {} {} {} ragt aus dem Level ({} x {} Kacheln)", x, y, b, h, q.breite, q.hoehe)));
