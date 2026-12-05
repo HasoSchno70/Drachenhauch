@@ -18,6 +18,7 @@
 mod abc;
 mod abc_schreiben;
 mod anbau;
+mod arrangieren;
 mod aus_midi;
 mod ausschnitt;
 mod ausgabe;
@@ -968,6 +969,46 @@ fn transform(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// Ab dem System (Argument `i`) so viele (Argument `i + 1`, sonst `vorgabe`),
+/// samt der Länge der Stelle (Argument 2).
+fn systeme_ab(r: &Ruf, p: &Partitur, i: usize, vorgabe: i64, mindestens: i64) -> Result<(usize, usize, i64, i64), Fehler> {
+    let lang = Stueck::ticks(r.zahl(2)?).map_err(|e| r.fehler(&e))?;
+    let (s, pos) = stelle(r, p, i)?;
+    let (n, da) = (if r.anzahl() > i + 1 { r.ganz(i + 1)? } else { vorgabe }, (p.stueck.systeme() - s) as i64);
+    if mindestens > da { return Err(r.fehler(&format!("staves {} -- ab System {} gibt es nur {}", n, s + 1, da))); }
+    if n < mindestens || n > da { return Err(r.fehler(&format!("staves {} -- erwartet {} bis {}", n, mindestens, da))); }
+    Ok((s, n as usize, pos, pos + lang))
+}
+
+/// Die Akkorde eines Systems auf mehrere verteilen.
+fn explode(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (s, n, von, bis) = systeme_ab(r, p, 3, 2, 2)?;
+    p.stueck.verteilen(s, n, von, bis).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+/// Mehrere Systeme als Akkorde in eines.
+fn reduce(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (s, n, von, bis) = systeme_ab(r, p, 3, 2, 1)?;
+    let ziel = if r.anzahl() > 5 && r.ganz(5)? != 0 { system(r, p, r.ganz(5)?)? } else { s };
+    p.stueck.zusammenziehen(s, n, ziel, von, bis).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+/// Die Partitur als Klavierauszug, ein neues Stück.
+fn piano_reduction(r: &mut Ruf) -> Result<(), Fehler> {
+    let teilung = if r.anzahl() > 1 { r.ganz(1)? } else { 60 };
+    if !(0..=127).contains(&teilung) { return Err(r.fehler(&format!("split {} -- erwartet einen MIDI-Ton 0 bis 127 (60 = c1)", teilung))); }
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let k = p.stueck.klavierauszug(teilung as i32).map_err(|e| r.fehler(&e))?;
+    r.gib_handle(SCORE, Box::new(Partitur::neu(k)));
+    Ok(())
+}
+
 /// Notentext an die Stelle dessen setzen, was dort steht.
 fn paste(r: &mut Ruf) -> Result<(), Fehler> {
     let text = r.text(2)?.to_string();
@@ -1350,6 +1391,9 @@ modul!("score",
         befehl!("SCORE_COPY$", "SCORE_COPY$(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1, staves: INTEGER = 1) AS STRING", copy),
         befehl!("SCORE_TRANSFORM", "SCORE_TRANSFORM(score: SCORE, beat: FLOAT, beats: FLOAT, how: STRING, staff: INTEGER = 1, staves: INTEGER = 1, voice: INTEGER = 0) AS FLOAT", transform),
         befehl!("SCORE_PASTE", "SCORE_PASTE(score: SCORE, beat: FLOAT, text: STRING, staff: INTEGER = 1) AS FLOAT", paste),
+        befehl!("SCORE_EXPLODE", "SCORE_EXPLODE(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1, staves: INTEGER = 2)", explode),
+        befehl!("SCORE_REDUCE", "SCORE_REDUCE(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1, staves: INTEGER = 2, target: INTEGER = 0)", reduce),
+        befehl!("SCORE_PIANO_REDUCTION", "SCORE_PIANO_REDUCTION(score: SCORE, split: INTEGER = 60) AS SCORE", piano_reduction),
         befehl!("SCORE_BEAT_RECT", "SCORE_BEAT_RECT(score: SCORE, beat: FLOAT, staff: INTEGER = 1) AS ARRAY OF FLOAT", beat_rect),
         befehl!("SCORE_BEAT_KEY", "SCORE_BEAT_KEY(score: SCORE, beat: FLOAT, staff: INTEGER = 1) AS INTEGER", beat_key),
         befehl!("SCORE_BEAT_PLAYED", "SCORE_BEAT_PLAYED(score: SCORE, beat: FLOAT) AS FLOAT", beat_played),
@@ -1476,6 +1520,9 @@ doku!(
         ("SCORE_COPY$", "was in einem System (oder staves Systemen) ab einem geschriebenen Schlag so viele Viertel lang steht, als Notentext fuer SCORE_PASTE", "what stands in a staff (or staves staves) from a written beat on, so many quarter beats of it, as note text for SCORE_PASTE"),
         ("SCORE_TRANSFORM", "eine Stelle umformen: steps 2 (in der Tonart verschieben), mirror (am ersten Ton spiegeln), backwards, double, halve (Notenwerte); liefert, wie viele Viertel sie danach lang ist", "reshape a passage: steps 2 (shift within the key), mirror (around the first note), backwards, double, halve (note values); returns how many quarter beats it lasts now"),
         ("SCORE_PASTE", "Notentext ab einem geschriebenen Schlag an die Stelle dessen setzen, was dort steht; liefert, wie viele Viertel er dauert", "put note text at a written beat in place of what stands there; returns its length in quarter beats"),
+        ("SCORE_EXPLODE", "die Akkorde der ersten Stimme eines Systems ab einem geschriebenen Schlag so viele Viertel lang auf staves Systeme verteilen: der oberste Ton ins erste, der Rest ins letzte", "spread the chords of a staff's first voice from a written beat on, so many quarter beats of it, over staves staves: the top note to the first, the rest to the last"),
+        ("SCORE_REDUCE", "was in staves Systemen ab einem geschriebenen Schlag klingt, als Akkorde in eine Stimme von target (0: das erste der Systeme)", "what sounds in staves staves from a written beat on, as chords in one voice of target (0: the first of those staves)"),
+        ("SCORE_PIANO_REDUCTION", "die Partitur als Klavierauszug, ein neues Stueck mit zwei Systemen: Toene ab split (MIDI, 60 = c1) rechts, darunter links; ohne Schlagzeug", "the score as a piano reduction, a new piece with two staves: notes from split (MIDI, 60 = middle C) on in the right hand, below in the left; without drums"),
         ("SCORE_BEAT_RECT", "wo ein geschriebener Schlag in einem System liegt: x, oberste Linie, Breite bis zur naechsten Note irgendeines Systems, Hoehe", "where a written beat lies in a staff: x, top line, width up to the next note of any staff, height"),
         ("SCORE_BEAT_KEY", "die Tonart an einem geschriebenen Schlag: 2 zwei Kreuze, -3 drei b", "the key at a written beat: 2 two sharps, -3 three flats"),
         ("SCORE_BEAT_PLAYED", "wann ein geschriebener Schlag zum ersten Mal erklingt, -1: gar nicht", "when a written beat first sounds, -1: not at all"),
@@ -1553,6 +1600,13 @@ doku!(
         ("System {} -- erwartet 1 bis {}", "staff {} -- expected 1 to {}"),
         ("Ton {} -- erwartet MIDI 0 bis 127", "pitch {} -- expected MIDI 0 to 127"),
         ("staves {} -- erwartet 1 bis {}", "staves {} -- expected 1 to {}"),
+        ("staves {} -- erwartet {} bis {}", "staves {} -- expected {} to {}"),
+        ("staves {} -- ab System {} gibt es nur {}", "staves {} -- from staff {} on there are only {}"),
+        ("split {} -- erwartet einen MIDI-Ton 0 bis 127 (60 = c1)", "split {} -- expected a MIDI pitch 0 to 127 (60 = middle C)"),
+        ("verteilen braucht mindestens zwei Systeme", "spreading needs at least two staves"),
+        ("System {}, Takt {}: Triolen lassen sich nicht zusammenziehen", "staff {}, measure {}: triplets cannot be merged"),
+        ("das Stueck hat nur Schlagzeug", "the piece has only percussion"),
+        ("so geht der Klavierauszug nicht auf: {}", "the piano reduction does not work out like this: {}"),
         ("staff={} im Notentext -- ab System {} gibt es hier nur {}", "staff={} in the note text -- from staff {} on there are only {} here"),
         ("Stimme {} -- erwartet 1 bis {}", "voice {} -- expected 1 to {}"),
         ("page_height {} -- erwartet 0 (keine Seiten) oder 10 bis 100000 Linienabstaende", "page_height {} -- expected 0 (no pages) or 10 to 100000 staff spaces"),
@@ -1844,7 +1898,7 @@ mod tests {
             .collect();
         let bausteine = ["Part {}", "time={} key={} clef={} tempo={}", "lyrics{}", "MusicXML '{}': {}", "{}-step",
                          "{}-alter", ".mxl: {}", "clef={}", "tempo={}"];
-        let quellen = [include_str!("abc.rs"), include_str!("abc_schreiben.rs"), include_str!("anbau.rs"),
+        let quellen = [include_str!("abc.rs"), include_str!("abc_schreiben.rs"), include_str!("anbau.rs"), include_str!("arrangieren.rs"),
             include_str!("aus_midi.rs"), include_str!("ausgabe.rs"), include_str!("ausschnitt.rs"),
             include_str!("besetzung.rs"), include_str!("blatt.rs"), include_str!("generalbass.rs"),
             include_str!("glyphen.rs"), include_str!("griffbild.rs"), include_str!("harmonie.rs"), lib,
