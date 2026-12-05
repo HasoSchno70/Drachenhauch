@@ -1708,6 +1708,78 @@ vorgabe c4/4 d4/4 e4/4
   gewaehlt 0.0 3.0 1 1 -- Nicht gefunden.
   gewaehlt 0.0 3.0 1 1 -- notes "quark" -- 'quark' ist weder Note noch Pause -- erwartet etwa c4/4, r/8, <c4 e g>/2 oder |
 
+=== der noteneditor schreibt eine zweite stimme
+' "Zweite Stimme" schreibt zur Melodie jedes gewaehlten Systems Stimme 2:
+' ohne Auswahl sagt die Statuszeile, was fehlt; nach den Akkorden sucht der
+' Editor fehlende Symbole vorher, ein Strg+Z nimmt alles zurueck.
+DIM bildNr AS INTEGER = 0
+SUB zeig(was AS STRING)
+    PRINT was; ": "; REPLACE$(TRIM$(SCORE_TEXT$(stueck)), CHR$(10), " / ")
+    IF GUI_STATUSBAR_TEXT$(status, 0) <> "" THEN PRINT "  "; GUI_STATUSBAR_TEXT$(status, 0)
+END SUB
+--- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
+--- ersetzen SCREEN(1280, 800, tr$("Noteneditor"), 1)
+SCREEN(1000, 700, tr$("Noteneditor"), 1)
+--- einschub nach GUI_UPDATE()
+    bildNr = bildNr + 1
+    IF bildNr = 3 THEN
+        frisch(SCORE_NEW(Q + "C" + Q + "e5/4 c5 g4 d5 | " + Q + "G7" + Q + "f5/4 d5 b4 g4 |"), "")
+        schreibt = FALSE
+    END IF
+    IF bildNr = 5 THEN
+        gewaehlt = FALSE
+        tun("zweite thirds")
+        PRINT "ohne Auswahl: "; GUI_STATUSBAR_TEXT$(status, 0)
+        waehlen(0, 8, 1, 1, 0)
+        tun("zweite chords")
+        zeig("akkorde")
+        PRINT "gewaehlt "; wVon; " "; wBis; " "; wSys; " "; wSys2
+    END IF
+    IF bildNr = 7 THEN
+        tun("zurueck")
+        waehlen(4, 8, 1, 1, 0)
+        tun("zweite sixths")
+        zeig("sexten im zweiten takt")
+    END IF
+    IF bildNr = 9 THEN
+        frisch(SCORE_NEW("c5/4 d e c | g4/1 | staff=2 clef=bass c3/4 d e c | g2/1 |"), "")
+        waehlen(0, 8, 1, 2, 0)
+        tun("zweite chords above")
+        zeig("beide systeme")
+        tun("zurueck")
+        zeig("alles zurueck")
+    END IF
+    IF bildNr = 11 THEN
+        frisch(SCORE_NEW(Q + "C" + Q + "c5/1 | staff=2 clef=percussion bd/1 |"), "")
+        waehlen(0, 4, 2, 2, 0)
+        tun("zweite thirds")
+        zeig("schlagzeug")
+    END IF
+--- vorher
+IMPORT "helfer.dh"
+MKDIR("pakete")
+MKDIR(PATHJOIN("pakete", "score"))
+cargoBauen(SCORE_QUELLE, "score", PATHJOIN(CWD$(), "pakete", "score"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- umgebung
+DHRT_FRAMES=12
+DHRT_NO_AUDIO=1
+DH_NOTEN_ORDNER={fall}
+--- erwartet
+ohne Auswahl: Erst die Stelle mit der Melodie auswählen.
+akkorde: time=4/4 key=C clef=treble tempo=120 / voice=1 / "C" e5/4 c5/4 g4/4 d5/4 | "G7" f5/4 d5/4 b4/4 g4/4 | / voice=2 / c5/4 e4/4 e4/4 g4/4 | d5/4 b4/4 g4/4 b3/4 |
+gewaehlt 0.0 8.0 1 1
+sexten im zweiten takt: time=4/4 key=C clef=treble tempo=120 / voice=1 / "C" e5/4 c5/4 g4/4 d5/4 | "G7" f5/4 d5/4 b4/4 g4/4 | / voice=2 / s/1 | a4/4 f4/4 d4/4 b3/4 |
+beide systeme: time=4/4 key=C clef=treble tempo=120 / voice=1 / "C" c5/4 d5/4 e5/4 c5/4 | "G" g4/1 | / voice=2 / e5/4 g5/4 g5/4 e5/4 | b4/1 | / staff=2 clef=bass / voice=1 / c3/4 d3/4 e3/4 c3/4 | g2/1 | / voice=2 / e3/4 g3/4 g3/4 e3/4 | b2/1 |
+  Keine Akkordsymbole da -- 2 zu den Noten gesucht und danach die zweite Stimme geschrieben.
+alles zurueck: time=4/4 key=C clef=treble tempo=120 / c5/4 d5/4 e5/4 c5/4 | g4/1 | / staff=2 clef=bass / c3/4 d3/4 e3/4 c3/4 | g2/1 |
+  Keine Akkordsymbole da -- 2 zu den Noten gesucht und danach die zweite Stimme geschrieben.
+schlagzeug: time=4/4 key=C clef=treble tempo=120 / "C" c5/1 | / staff=2 clef=percussion / bd/1 |
+  System 2 ist ein Schlagzeug, seine Toene haben keine Stufen
+
 === der noteneditor fasst zeichen an und formt um
 ' Was keine Note ist, laesst sich anklicken: Entf nimmt es weg, Eingabe und
 ' Doppelklick fragen, Pfeile und Maus verschieben (an einer Gabel auch das Ende).
@@ -3425,3 +3497,51 @@ CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
 0
 SCORE_FIND: mode 'pitch' -- erwartet pitches, intervals oder rhythm
 SCORE_FIND: notes "r/4" -- erwartet Noten wie c5/4 d e
+
+=== eine zweite stimme
+' Stufe 27: SCORE_HARMONIZE in Terzen, Sexten, nach Akkorden, darueber, mit Fehlern.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+DIM t AS STRING = "key=G g4/4 a b c5 | d5/2 r/2 |"
+DIM a AS SCORE = SCORE_NEW(t)
+SCORE_HARMONIZE(a, 0, 8)
+PRINT REPLACE$(TRIM$(SCORE_TEXT$(a)), CHR$(10), " / ")
+a = SCORE_NEW(t)
+SCORE_HARMONIZE(a, 4, 4, how: "Sixths")
+PRINT REPLACE$(TRIM$(SCORE_TEXT$(a)), CHR$(10), " / ")
+a = SCORE_NEW(CHR$(34) + "C" + CHR$(34) + "e4/4 c4 g4 c4 |")
+SCORE_HARMONIZE(a, 0, 4, 1, "chords above")
+PRINT REPLACE$(TRIM$(SCORE_TEXT$(a)), CHR$(10), " / ")
+TRY
+    SCORE_HARMONIZE(SCORE_NEW("c4/1 |"), 0, 4, 1, "chords")
+CATCH f
+    PRINT f
+END TRY
+TRY
+    SCORE_HARMONIZE(SCORE_NEW("c4/1 |"), 0, 4, 1, "fourths")
+CATCH f
+    PRINT f
+END TRY
+TRY
+    SCORE_HARMONIZE(SCORE_NEW("g9/1 |"), 0, 4, 1, "thirds above")
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+time=4/4 key=G clef=treble tempo=120 / voice=1 / g4/4 a4/4 b4/4 c5/4 | d5/2 r/2 | / voice=2 / e4/4 f#4/4 g4/4 a4/4 | b4/2 s/2 |
+time=4/4 key=G clef=treble tempo=120 / voice=1 / g4/4 a4/4 b4/4 c5/4 | d5/2 r/2 | / voice=2 / s/1 | f#4/2 s/2 |
+time=4/4 key=C clef=treble tempo=120 / voice=1 / "C" e4/4 c4/4 g4/4 c4/4 | / voice=2 / g4/4 e4/4 e5/4 e4/4 |
+SCORE_HARMONIZE: das Stueck hat keine Akkordsymbole -- erst SCORE_FIND_CHORDS oder "Am" im Notentext
+SCORE_HARMONIZE: how "fourths" -- erwartet thirds, sixths oder chords, auf Wunsch mit above
+SCORE_HARMONIZE: ein Ton laege bei b9 -- erwartet c0 bis g9

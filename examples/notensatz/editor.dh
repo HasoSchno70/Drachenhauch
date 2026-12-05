@@ -204,6 +204,7 @@ DIM miAendern AS INTEGER = punkte[LEN(punkte) - 1]
 auswahlMenu(m, "Auswahl umformen", ["Eine Stufe höher=umformen steps 1", "Eine Stufe tiefer=umformen steps -1", "Eine Terz höher=umformen steps 2", "Eine Terz tiefer=umformen steps -2", "Spiegeln=umformen mirror", "Rückwärts=umformen backwards", "Doppelte Notenwerte=umformen double", "Halbe Notenwerte=umformen halve"])
 auswahlMenu(m, "Arrangieren", ["Akkorde auf die gewählten Systeme verteilen=arrangieren verteilen", "Gewählte Systeme ins oberste zusammenziehen=arrangieren zusammen"])
 auswahlMenu(m, "Begleitung schreiben", ["Gehalten=begleiten hold", "Bass, dann Akkord=begleiten beat", "Akkord auf jedem Schlag=begleiten strum", "Gebrochen=begleiten arpeggio", "Alberti-Bass=begleiten alberti", "Laufender Bass=begleiten walking"])
+auswahlMenu(m, "Zweite Stimme", ["Terzen darunter=zweite thirds", "Sexten darunter=zweite sixths", "Terzen darüber=zweite thirds above", "Nach den Akkorden, darunter=zweite chords", "Nach den Akkorden, darüber=zweite chords above"])
 m = GUI_MENU(oben, tr$("Noten"))
 eintrag(m, "Noten schreiben (N)", "schreiben")
 auswahlMenu(m, "Stimme", ["1=stimme 1", "2=stimme 2", "3=stimme 3", "4=stimme 4"])
@@ -1154,6 +1155,8 @@ SUB tun(befehl AS STRING)
             arrangieren(x)
         CASE "begleiten"
             begleiten(x)
+        CASE "zweite"
+            zweiteStimme(TRIM$(x + " " + teil[2]))
         CASE "kopieren", "ausschneiden"
             IF gewaehlt THEN
                 TRY
@@ -1402,6 +1405,35 @@ SUB begleiten(art AS STRING)
     END TRY
     satz()
     waehlen(wVon, wBis, wSys, wSys, 0)
+END SUB
+
+' Zur ersten Stimme jedes gewaehlten Systems eine zweite (Stimme 2), so weit
+' die Auswahl reicht. Nach den Akkorden: fehlen sie, sucht der Editor sie
+' vorher wie beim Begleiten.
+SUB zweiteStimme(wie AS STRING)
+    IF NOT gewaehlt THEN
+        melden(tr$("Erst die Stelle mit der Melodie auswählen."))
+        RETURN
+    END IF
+    vorher()
+    DIM gefunden AS INTEGER = -1
+    DIM s AS INTEGER
+    TRY
+        FOR s = wSys TO wSys2
+            TRY
+                SCORE_HARMONIZE(stueck, wVon, wBis - wVon, s, wie)
+            CATCH e
+                IF INSTR(e, "SCORE_FIND_CHORDS") < 0 THEN THROW e
+                gefunden = SCORE_FIND_CHORDS(stueck)
+                SCORE_HARMONIZE(stueck, wVon, wBis - wVon, s, wie)
+            END TRY
+        NEXT
+        IF gefunden >= 0 THEN melden(trf$("Keine Akkordsymbole da -- {1} zu den Noten gesucht und danach die zweite Stimme geschrieben.", [STR$(gefunden)]))
+    CATCH f
+        misslungen(f)
+    END TRY
+    satz()
+    waehlen(wVon, wBis, wSys, wSys2, 0)
 END SUB
 
 ' Ein neuer Notenwert gilt beim Schreiben der naechsten Note, sonst der
