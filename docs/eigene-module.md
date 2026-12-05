@@ -469,7 +469,8 @@ gesetzt nach den Regeln des Notenstichs (`SCORE_LAYOUT`) und zurück als
 Zeichen der eingebauten Notenschrift, Linien und Dreiecke
 (`SCORE_GLYPHS`, `SCORE_LINES`, `SCORE_SHAPES`, Wörter wie „D.C. al Fine“
 in `SCORE_WORDS`), dazu die Ereignisse zum
-Abspielen (`SCORE_EVENTS`) und welche Note gerade klingt
+Abspielen (`SCORE_EVENTS`; Fermaten halten an, jedes Instrument hat seine
+Lautstärke und seinen Platz, `SCORE_PART_SET_VOLUME`, `SCORE_PART_SET_PAN`) und welche Note gerade klingt
 (`SCORE_NOTES_PLAYING`, `SCORE_GLYPH_NOTES`); `SCORE_SAVE` schreibt MusicXML für MuseScore
 und andere Programme, ABC, eine MIDI-Datei zum Hören oder ein SVG-Bild. Ein Editor fragt, welche Note an einer Stelle des
 Satzes steht, und ändert ihre Töne, Zeichen und Bögen (`SCORE_NOTE_AT`,
@@ -480,13 +481,20 @@ Akkordsymbol (`SCORE_BEAT_SET_MARKS`), fasst jedes Zeichen dort an, wo es steht
 `SCORE_NOTE_DELETE`), auch ganze Takte (`SCORE_MEASURE_INSERT`,
 `SCORE_MEASURE_DELETE`, `SCORE_MEASURE_COPY`), kopiert Ausschnitte
 (`SCORE_COPY$`, `SCORE_PASTE`), formt sie um (`SCORE_TRANSFORM`: spiegeln, rückwärts,
-andere Notenwerte), transponiert alles (`SCORE_TRANSPOSE`) und nimmt
+andere Notenwerte), verteilt Akkorde auf mehrere Systeme und zieht Systeme
+zusammen (`SCORE_EXPLODE`, `SCORE_REDUCE`), macht einen Klavierauszug
+(`SCORE_PIANO_REDUCTION`), prüft den Satz auf Töne außerhalb des Umfangs
+eines Instruments und auf Quint- und Oktavparallelen (`SCORE_CHECK`,
+`SCORE_PART_SET_RANGE`), transponiert alles (`SCORE_TRANSPOSE`) und nimmt
 Schritte zurück (`SCORE_UNDO`). Ein Programm zum Üben bekommt die Schläge des
 Metronoms (`SCORE_CLICKS`) und welche Note ein gespielter Ton trifft (`SCORE_MATCH`), wie pünktlich und wie
 lang (`SCORE_MATCH_OFFSETS`). Für einen Klick
 sagt `SCORE_POINT`, welcher Schlag und welcher Ton dort liegen. Akkordsymbole
-findet das Modul selbst (`SCORE_FIND_CHORDS`) und lässt sie mitklingen
-(`SCORE_CHORD_EVENTS`). Unter den Noten stehen auf Wunsch ihre Namen, unter
+findet das Modul selbst (`SCORE_FIND_CHORDS`), lässt sie mitklingen
+(`SCORE_CHORD_EVENTS`) und schreibt aus ihnen eine Begleitung in sechs Arten
+(`SCORE_ACCOMPANY`). Eine zweite Stimme schreibt
+`SCORE_HARMONIZE` in Terzen, Sexten oder nach den Akkorden. Ein Motiv
+findet `SCORE_FIND` genau, versetzt oder im Rhythmus. Unter den Noten stehen auf Wunsch ihre Namen, unter
 dem Lied weitere Strophen. Eine
 Partitur hat mehrere Instrumente mit Namen, auf Wunsch in Gruppen
 geklammert und ohne leere Systeme; `SCORE_PART_EXTRACT` macht aus
@@ -500,7 +508,7 @@ und Schreibweise. Das Modul rechnet, das Programm zeichnet und
 spielt -- wie, zeigt
 [`examples/notensatz/main.dh`](../examples/notensatz/main.dh). Einen ganzen
 Noteneditor mit Menü, Werkzeugleisten, Schreiben mit Maus, Tasten oder
-einer MIDI-Tastatur, Üben, Seitenansicht und Drucken enthält [`examples/notensatz/editor.dh`](../examples/notensatz/editor.dh);
+einer MIDI-Tastatur, Mischen, Üben, Seitenansicht und Drucken enthält [`examples/notensatz/editor.dh`](../examples/notensatz/editor.dh);
 er spricht die Sprache der Laufzeit, Deutsch oder Englisch
 (`DH_NOTEN_SPRACHE=de` oder `en` wählt eine andere), und die Meldungen des
 Moduls gibt es in beiden Sprachen (`ERROR_MESSAGE$`). Jede

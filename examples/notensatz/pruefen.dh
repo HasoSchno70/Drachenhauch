@@ -1,0 +1,89 @@
+' ============================================================
+'  Satz pruefen (Noteneditor)
+' ============================================================
+'  Gehoert zu editor.dh. SCORE_CHECK findet Toene ausserhalb des Umfangs
+'  eines Instruments und Quint- und Oktavparallelen; die Liste sagt, wo, und
+'  "Hingehen" waehlt die Stelle.
+' ============================================================
+
+DIM pruefFenster AS GUI_WINDOW = dialogFenster("Satz prüfen", 620, 400)
+DIM pruefListe AS GUI_WIDGET = GUI_LISTBOX(pruefFenster, 16, 16, 588, 290, [])
+DIM pruefKnopf AS ARRAY OF INTEGER = dialogKnoepfe(pruefFenster, "Hingehen")
+DIM befunde AS ARRAY OF FLOAT           ' je Befund 6 Zahlen (SCORE_CHECK)
+DIM tonNamen AS ARRAY OF STRING = ["c", "c#", "d", "eb", "e", "f", "f#", "g", "ab", "a", "bb", "b"]
+
+' Ein MIDI-Ton, wie ihn der Notentext schreibt: c4, f#5.
+FUNCTION tonName$(m AS INTEGER) AS STRING
+    RETURN tonNamen[m MOD 12] + STR$(m \ 12 - 1)
+END FUNCTION
+
+' Das Instrument, zu dem System `s` (ab 1) gehoert.
+FUNCTION teilVon(s AS INTEGER) AS INTEGER
+    DIM k AS INTEGER
+    DIM t AS INTEGER = 0
+    FOR k = 0 TO SCORE_PART_COUNT(stueck) - 1
+        IF SCORE_PART_STAFF(stueck, k) <= s THEN t = k
+    NEXT
+    RETURN t
+END FUNCTION
+
+FUNCTION systemName$(s AS INTEGER) AS STRING
+    DIM n AS STRING = SCORE_PART_NAME$(stueck, teilVon(s))
+    RETURN IIF(n = "", trf$("System {1}", [STR$(s)]), n)
+END FUNCTION
+
+' Was der Befund `i` sagt, in einer Zeile.
+FUNCTION befundText$(i AS INTEGER) AS STRING
+    DIM b AS INTEGER = i * 6
+    DIM takt AS STRING = STR$(SCORE_MEASURE_AT(stueck, befunde[b]) + 1)
+    DIM s AS INTEGER = INT(befunde[b + 2])
+    DIM o AS INTEGER = INT(befunde[b + 4])
+    DIM wer AS STRING = systemName$(s)
+    IF o = s THEN wer = trf$("{1}, zwei Stimmen", [wer])
+    IF o > 0 AND o <> s THEN wer = trf$("{1} und {2}", [wer, systemName$(o)])
+    SELECT CASE INT(befunde[b + 3])
+        CASE 1
+            RETURN trf$("Takt {1}, {2}: {3} liegt außerhalb des Umfangs {4}", [takt, wer, tonName$(INT(befunde[b + 5])), SCORE_PART_RANGE$(stueck, teilVon(s))])
+        CASE 2
+            RETURN trf$("Takt {1}, {2}: Quintparallelen", [takt, wer])
+    END SELECT
+    RETURN trf$("Takt {1}, {2}: Oktavparallelen", [takt, wer])
+END FUNCTION
+
+SUB pruefenZeigen()
+    befunde = SCORE_CHECK(stueck)
+    DIM n AS INTEGER = LEN(befunde) \ 6
+    GUI_LISTBOX_CLEAR(pruefListe)
+    IF n = 0 THEN
+        melden(tr$("Nichts gefunden: kein Ton außerhalb des Umfangs, keine Quint- oder Oktavparallelen."))
+        RETURN
+    END IF
+    DIM i AS INTEGER
+    FOR i = 0 TO n - 1
+        GUI_LISTBOX_ADD(pruefListe, befundText$(i))
+    NEXT
+    GUI_LISTBOX_SET_SELECTED(pruefListe, 0)
+    melden(IIF(n = 1, tr$("ein Befund"), trf$("{1} Befunde", [STR$(n)])))
+    fensterZeigen(pruefFenster, TRUE)
+    GUI_FOCUS(pruefListe)
+END SUB
+
+' Die Stelle des Befunds `i` waehlen: bei Parallelen beide Systeme.
+SUB hingehen(i AS INTEGER)
+    DIM b AS INTEGER = i * 6
+    IF b < 0 OR b >= LEN(befunde) THEN RETURN
+    DIM s AS INTEGER = INT(befunde[b + 2])
+    DIM o AS INTEGER = INT(befunde[b + 4])
+    IF o = 0 THEN o = s
+    waehlen(befunde[b], befunde[b] + befunde[b + 1], MIN(s, o), MAX(s, o), 0)
+    zeigen(mBeat, mSys)
+END SUB
+
+' Je Bild einmal.
+SUB pruefenLesen()
+    IF GUI_CLICKED(pruefKnopf[1]) THEN fensterZeigen(pruefFenster, FALSE)
+    IF GUI_CLICKED(pruefKnopf[0]) OR GUI_DOUBLE_CLICKED(pruefListe) THEN
+        fensterZeigen(pruefFenster, FALSE)
+        hingehen(MAX(0, GUI_LISTBOX_SELECTED(pruefListe)))
+    END IF
+END SUB

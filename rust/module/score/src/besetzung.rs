@@ -28,6 +28,7 @@ impl Stueck {
         n.schluessel_wechsel = self.schluessel_wechsel.iter().filter_map(|(&(s, p), &k)| Some(((neu(s)?, p), k))).collect();
         (n.versatz, n.programme, n.linien) = (karte(&self.versatz, neu), karte(&self.programme, neu), karte(&self.linien, neu));
         (n.stimmungen, n.namen) = (karte(&self.stimmungen, neu), karte(&self.namen, neu));
+        (n.lautstaerken, n.panorama, n.umfaenge) = (karte(&self.lautstaerken, neu), karte(&self.panorama, neu), karte(&self.umfaenge, neu));
         // Tempo und `rit. ---` gelten allen und stehen immer oben.
         let mut oben: BTreeMap<i64, Anweisung> = BTreeMap::new();
         let mut an = self.anweisungen.clone();
@@ -143,6 +144,19 @@ impl Stueck {
         self.programme.retain(|s, _| !r.contains(s));
         if programm != 1 { self.programme.insert(r.start, programm); }
     }
+
+    /// Lautstärke (0 bis 100) oder Platz (-100 bis 100) eines Instruments.
+    pub fn instrument_mischen(&mut self, i: usize, lautstaerke: Option<u8>, panorama: Option<i8>) {
+        let r = self.instrumente()[i].systeme.clone();
+        if let Some(l) = lautstaerke {
+            self.lautstaerken.retain(|s, _| !r.contains(s));
+            if l != 100 { self.lautstaerken.insert(r.start, l); }
+        }
+        if let Some(p) = panorama {
+            self.panorama.retain(|s, _| !r.contains(s));
+            if p != 0 { self.panorama.insert(r.start, p); }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -227,6 +241,12 @@ mod tests {
     fn name_und_klang() {
         wird(TRIO, |s| { s.instrument_klingt_als(0, 1); s.instrument_klingt_als(1, 7); s.instrument_nennen(1, "Cembalo", "Cemb.") },
             &TRIO.replace(" program=74", "").replace("part=\"Klavier\"", "part=\"Cembalo\" abbr=\"Cemb.\" program=7"));
+        // Lautstärke und Platz gehen mit, wenn das Instrument rückt oder ein anderes geht
+        let ab = "part=\"A\" volume=50 c4/1 | staff=2 part=\"B\" pan=40 c4/1 |";
+        wird(ab, |s| { s.instrument_ruecken(1, 0); Ok(()) }, "part=\"B\" pan=40 c4/1 | staff=2 part=\"A\" volume=50 c4/1 |");
+        wird(ab, |s| s.instrument_weg(0), "part=\"B\" pan=40 c4/1 |");
+        wird(ab, |s| { s.instrument_mischen(0, Some(100), Some(-100)); s.instrument_mischen(1, Some(0), None); Ok(()) },
+            "part=\"A\" pan=-100 c4/1 | staff=2 part=\"B\" volume=0 pan=40 c4/1 |");
         let mut s = stueck("part=\"A\" c4/1 | staff=2 part=\"B\" c4/1 |");
         assert!(s.instrument_nennen(1, " ", "").is_err() && s.instrument_nennen(0, "", "").is_ok());
         assert_eq!(s.instrumente().len(), 2);

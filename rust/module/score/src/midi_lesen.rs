@@ -16,6 +16,11 @@ struct Teil {
     kanal: u8,
     /// Nach General MIDI ab 1.
     programm: u8,
+    /// Regler 7, wie er in der Datei steht, und daraus in Prozent (das lauteste Instrument 100).
+    laut: Option<u8>,
+    lautstaerke: u8,
+    /// Regler 10 als -100 (links) bis 100 (rechts).
+    panorama: i8,
     /// Seine Spuren (je eine Hand).
     spuren: Vec<usize>,
     noten: Vec<Gespielt>,
@@ -86,6 +91,8 @@ fn datei_lesen(b: &[u8]) -> Ergebnis<Datei> {
     let fest = |t: i64| (tick(t) / (PPQ / 16) as f64).round() as i64 * (PPQ / 16);
     let mut d = Datei::default();
     let mut klaenge: Vec<(i64, u8, u8)> = Vec::new();
+    // (Zeit, Kanal, Regler, Wert) für Lautstärke und Platz
+    let mut regler: Vec<(i64, u8, u8, u8)> = Vec::new();
     let (mut nr, mut teile): (usize, Vec<Teil>) = (0, Vec::new());
     while let Some((name, inhalt)) = l.block() {
         if name != b"MTrk" { continue; }
@@ -111,7 +118,11 @@ fn datei_lesen(b: &[u8]) -> Ergebnis<Datei> {
                     let (ton, v) = (s.byte()? & 0x7F, s.byte()? & 0x7F);
                     if art >= 0x90 && v > 0 { offen.push((k, ton, t, v)); } else { ton_aus(&mut offen, k, ton, t); }
                 }
-                0xA0..=0xBF | 0xE0..=0xEF => { s.nimm(2)?; }
+                0xB0..=0xBF => {
+                    let (r, v) = (s.byte()? & 0x7F, s.byte()? & 0x7F);
+                    if r == 7 || r == 10 { regler.push((t, k, r, v)); }
+                }
+                0xA0..=0xAF | 0xE0..=0xEF => { s.nimm(2)?; }
                 0xC0..=0xCF => klaenge.push((t, k, s.byte()? & 0x7F)),
                 0xD0..=0xDF => { s.byte()?; }
                 0xFF => {
@@ -150,13 +161,21 @@ fn datei_lesen(b: &[u8]) -> Ergebnis<Datei> {
             };
             match dazu {
                 Some(p) => { p.noten.extend(noten); p.spuren.push(nr); }
-                None => teile.push(Teil { name: if eins || kanal == 9 { spurname.clone() } else { String::new() }, kanal, programm: 1, spuren: vec![nr], noten }),
+                None => teile.push(Teil { name: if eins || kanal == 9 { spurname.clone() } else { String::new() }, kanal, programm: 1, laut: None, lautstaerke: 100, panorama: 0, spuren: vec![nr], noten }),
             }
         }
         nr += 1;
     }
     for p in &mut teile {
         if let Some(k) = klaenge.iter().filter(|k| k.1 == p.kanal).min_by_key(|k| k.0) { p.programm = k.2 + 1; }
+        let kanal = p.kanal;
+        let erst = |nr: u8| regler.iter().filter(|r| r.1 == kanal && r.2 == nr).min_by_key(|r| r.0).map(|r| r.3 as i64);
+        p.laut = erst(7).map(|v| v as u8);
+        p.panorama = erst(10).map_or(0, |v| ((v - 64) as f64 * 100.0 / if v < 64 { 64.0 } else { 63.0 }).round() as i8);
+    }
+    // Wie laut, zählt nur im Verhältnis: das lauteste wird 100 (ohne Regler gilt, was General MIDI vorgibt, 100 von 127).
+    if let Some(lautest) = teile.iter().filter_map(|p| p.laut).max().filter(|&m| m > 0) {
+        for p in &mut teile { p.lautstaerke = (p.laut.unwrap_or(100) as f64 * 100.0 / lautest as f64).round().min(100.0) as u8; }
     }
     // Ohne Namen wären mehrere Instrumente eins.
     if teile.len() > 1 { for (i, p) in teile.iter_mut().enumerate().filter(|p| p.1.name.is_empty()) { p.name = format!("Part {}", i + 1); } }
@@ -269,6 +288,8 @@ impl Datei {
         };
         let mut st = notieren_in(st, &p.noten, &w, &moll)?;
         if p.programm > 1 && !p.trommel() { st.programme.insert(0, p.programm); }
+        if p.lautstaerke != 100 { st.lautstaerken.insert(0, p.lautstaerke); }
+        if p.panorama != 0 { st.panorama.insert(0, p.panorama); }
         Ok(st)
     }
 }
@@ -326,9 +347,23 @@ mod tests {
             // zwei Haende, ein Schlagzeug, ein Bass
             "key=G part=\"Klavier\" !mf g4/4 a b g | g/1 | staff=2 clef=bass !mf g2/1 | <g2 d3> | staff=3 clef=bass8vb part=\"Bass\" program=33 !mf g1/2 d2 | g1/1 | staff=4 clef=percussion part=\"Trommeln\" !mf bd/4 sn bd sn | bd/1 |",
             "key=G program=26 clef=treble8vb !mf g3/4 b d4 g | g/1 |",
+            // Lautstärke und Platz je Instrument, auch für die Trommeln
+            "key=G part=\"Klavier\" volume=80 pan=-30 !mf g4/4 a b g | g/1 | staff=2 clef=bass !mf g2/1 | <g2 d3> | staff=3 clef=bass8vb part=\"Bass\" program=33 pan=40 !mf g1/2 d2 | g1/1 | staff=4 clef=percussion part=\"Trommeln\" volume=60 pan=100 !mf bd/4 sn bd sn | bd/1 |",
         ] {
             assert_eq!(zurueck(t), stueck(t).text(), "{}", t);
         }
+    }
+
+    #[test]
+    fn lautstaerke_und_platz_als_regler() {
+        let m = midi(&stueck("volume=80 pan=-100 !mf c4/1 |"));
+        assert!(m.windows(3).any(|w| w == [0xB0, 7, 102]) && m.windows(3).any(|w| w == [0xB0, 10, 0]));
+        assert!(!midi(&stueck("!mf c4/1 |")).windows(2).any(|w| w[0] == 0xB0));
+        // es zählt das Verhältnis: allein ist ein Instrument so laut, wie es geht
+        assert!(!zurueck("volume=80 !mf c4/1 |").contains("volume="));
+        // Regler 7 auf 100 (die Vorgabe von General MIDI) und 50, Regler 10 ganz rechts
+        let s = lesen(&datei(&[0, 0xB0, 7, 50, 0, 0xB0, 10, 127, 0, 0x90, 60, 80, 0x83, 0x00, 0x80, 60, 0, 0, 0xB1, 7, 100, 0, 0x91, 48, 80, 0x83, 0x00, 0x81, 48, 0, 0, 0xFF, 0x2F, 0]), None).unwrap();
+        assert_eq!(s.instrumente().iter().map(|i| (s.lautstaerke_von(i), s.panorama_von(i))).collect::<Vec<_>>(), [(50, 100), (100, 0)]);
     }
 
     /// Eine Datei mit einer Spur, 96 Ticks je Viertel.

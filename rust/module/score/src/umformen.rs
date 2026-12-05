@@ -24,7 +24,7 @@ impl Form {
 
 /// Der Ton auf einer anderen Stufe; ein Vorzeichen, das von der Tonart abweicht,
 /// weicht dort ebenso ab (gespiegelt: andersherum).
-fn auf_stufe(t: &Ton, d: i32, (alt, neu): (i32, i32), um: i32) -> Ton {
+pub(crate) fn auf_stufe(t: &Ton, d: i32, (alt, neu): (i32, i32), um: i32) -> Ton {
     let stufe = d.rem_euclid(7);
     let ab = (t.alter - tonart_alter(alt, t.stufe)) * um;
     Ton { stufe, oktave: d.div_euclid(7), alter: (tonart_alter(neu, stufe) + ab).clamp(-2, 2), ..*t }

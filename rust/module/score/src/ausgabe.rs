@@ -69,11 +69,20 @@ pub fn midi(st: &Stueck) -> Vec<u8> {
     }
     let instrumente = st.instrumente();
     let mut spuren = vec![vorn];
+    // (mischt eins, bekommen alle den Regler -- ohne nähme ein Leser die Vorgabe von General MIDI, 100 von 127)
+    let gemischt = instrumente.iter().any(|i| st.lautstaerke_von(i) != 100);
     for (i, ins) in instrumente.iter().enumerate() {
         let mut s = Spur::default();
         if !ins.name.name.is_empty() { s.meta(0, 3, ins.name.name.as_bytes()); }
         let kanal = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15][i % 15];
         s.dazu(0, 1, &[0xC0 | kanal, st.programm_von(ins).clamp(1, 128) as u8 - 1]);
+        // Lautstärke (Regler 7, 100 Prozent = 127) und Platz (Regler 10, Mitte 64), auch für die Trommeln
+        let (laut, platz) = (st.lautstaerke_von(ins) as i64, st.panorama_von(ins) as i64);
+        let trommeln = ins.systeme.clone().any(|y| st.schluessel.get(y) == Some(&Schluessel::Schlagzeug));
+        for k in std::iter::once(kanal).chain(trommeln.then_some(9)) {
+            if gemischt { s.dazu(0, 1, &[0xB0 | k, 7, ((laut * 127 + 50) / 100) as u8]); }
+            if platz != 0 { s.dazu(0, 1, &[0xB0 | k, 10, (64.0 + (platz * if platz < 0 { 64 } else { 63 }) as f64 / 100.0).round().clamp(0.0, 127.0) as u8]); }
+        }
         spuren.push(s);
     }
     for [beat, dauer, ton, staerke, stimme] in st.ereignisse() {

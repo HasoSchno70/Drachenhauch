@@ -637,6 +637,16 @@ pub struct Stueck {
     /// Der Klang eines Instruments je erstem System, nach General MIDI ab 1
     /// (sonst 1, ein Klavier).
     pub programme: BTreeMap<usize, u8>,
+    /// Die Lautstärke eines Instruments je erstem System, 0 bis 100 Prozent
+    /// (sonst 100). Das Programm mischt damit, die Stärken bleiben.
+    pub lautstaerken: BTreeMap<usize, u8>,
+    /// Wo ein Instrument steht, -100 (links) bis 100 (rechts), sonst 0.
+    pub panorama: BTreeMap<usize, i8>,
+    /// Der klingende Umfang eines Instruments (tiefster, höchster MIDI-Ton),
+    /// sonst nach seinem Klang (`pruefen::gm_umfang`).
+    pub umfaenge: BTreeMap<usize, (u8, u8)>,
+    /// So viel länger klingt, was unter einer Fermate steht (1: nicht, sonst 2).
+    pub fermate: f64,
     /// Achtelpaare klingen lang-kurz.
     pub swing: bool,
     /// Die leeren Saiten der Tab-Systeme, von unten (sonst Gitarre).
@@ -959,7 +969,7 @@ fn marken_teil(e: &Element, erstes: bool, letztes: bool) -> String {
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
-            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], linien: BTreeMap::new(), schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: Tempo { zahl: 120.0, wert: None }, taktzahlen: false, seitenzahlen: false, versatz: BTreeMap::new(), programme: BTreeMap::new(), swing: false, stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, griffbilder: false, griffe_hand: BTreeMap::new(), verbund: BTreeMap::new(), takte_je_zeile: 0, blatt: Default::default(), notennamen: None, leere_weg: false,
+            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], linien: BTreeMap::new(), schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: Tempo { zahl: 120.0, wert: None }, taktzahlen: false, seitenzahlen: false, versatz: BTreeMap::new(), programme: BTreeMap::new(), lautstaerken: BTreeMap::new(), panorama: BTreeMap::new(), umfaenge: BTreeMap::new(), fermate: 2.0, swing: false, stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, griffbilder: false, griffe_hand: BTreeMap::new(), verbund: BTreeMap::new(), takte_je_zeile: 0, blatt: Default::default(), notennamen: None, leere_weg: false,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: vec![], gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
             angaben: Default::default(), namen: BTreeMap::new(), lied: BTreeMap::new(), kurzer_strich: None,
@@ -1966,6 +1976,26 @@ impl Stueck {
                 let s = self.system();
                 if n == 1 { self.programme.remove(&s); } else { self.programme.insert(s, n); }
             }
+            "volume" => {
+                let n = v.parse::<u8>().ok().filter(|n| *n <= 100)
+                    .ok_or_else(|| format!("volume={} -- erwartet 0 bis 100 (Prozent)", v))?;
+                let s = self.system();
+                if n == 100 { self.lautstaerken.remove(&s); } else { self.lautstaerken.insert(s, n); }
+            }
+            "range" => {
+                let u = crate::pruefen::umfang_lesen(v)?;
+                self.umfaenge.insert(self.system(), u);
+            }
+            "pan" => {
+                let n = v.parse::<i8>().ok().filter(|n| (-100..=100).contains(n))
+                    .ok_or_else(|| format!("pan={} -- erwartet -100 (links) bis 100 (rechts)", v))?;
+                let s = self.system();
+                if n == 0 { self.panorama.remove(&s); } else { self.panorama.insert(s, n); }
+            }
+            "fermata" => {
+                self.fermate = v.parse::<f64>().ok().filter(|f| (1.0..=4.0).contains(f)).map(|f| (f * 10.0).round() / 10.0)
+                    .ok_or_else(|| format!("fermata={} -- erwartet 1 (nicht laenger) bis 4, Vorgabe 2", v))?;
+            }
             "swing" => self.swing = match v {
                 "on" => true,
                 "off" => false,
@@ -2011,7 +2041,7 @@ impl Stueck {
                 let i = ANGABEN.iter().position(|&a| a == k).unwrap();
                 self.angaben[i] = text_lesen(k, v)?;
             }
-            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, swing, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, paper, margin, space, text, title, subtitle, composer, lyricist oder copyright", k)),
+            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, volume, pan, range, swing, fermata, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, paper, margin, space, text, title, subtitle, composer, lyricist oder copyright", k)),
         }
         Ok(())
     }
@@ -2096,20 +2126,42 @@ impl Stueck {
         }).collect()
     }
 
+    /// Wo die Zeit sich dehnt (geschriebene Ticks): unter einer Fermate um
+    /// `fermate`, die stumme Hälfte einer Note mit Zäsur um 2. (von, bis, Faktor)
+    pub fn dehnungen(&self) -> Vec<(i64, i64, f64)> {
+        let mut aus = Vec::new();
+        for v in 0..self.stimmen.len() {
+            let mut pos = 0;
+            for e in self.ausgeschrieben(v) {
+                if e.artikel & FERMATE != 0 && self.fermate > 1.0 { aus.push((pos, pos + e.dauer, self.fermate)); }
+                if e.artikel & ZAESUR != 0 && !e.koepfe.is_empty() { aus.push((pos + e.dauer / 2, pos + e.dauer, 2.0)); }
+                pos += e.dauer;
+            }
+        }
+        aus
+    }
+
     /// Das Tempo über die gespielte Zeit: (ab Tick, Viertel je Minute); ein
-    /// Ritardando in Stufen von einer Achtel.
+    /// Ritardando in Stufen von einer Achtel, eine Fermate langsamer.
     pub fn tempi(&self) -> Vec<(i64, f64)> {
         const STUFE: i64 = PPQ / 2;
         let mut aus: Vec<(i64, f64)> = Vec::new();
         let linien = self.tempo_linien();
+        let dehnungen = self.dehnungen();
         let mut stellen: std::collections::BTreeSet<i64> = self.anweisungen.iter().filter(|a| a.1.tempo.is_some()).map(|a| a.0 .1).collect();
         for l in &linien { stellen.extend((l.0..l.1).step_by(STUFE as usize).chain([l.1])); }
-        let tempo = |p: i64| match linien.iter().find(|l| l.0 <= p && p < l.1) {
+        for d in &dehnungen { stellen.extend([d.0, d.1]); }
+        let grund = |p: i64| match linien.iter().find(|l| l.0 <= p && p < l.1) {
             Some(&(von, bis, a, b)) => {
                 let mitte = (p - von) / STUFE * STUFE + STUFE / 2;
                 ((a + (b - a) * (mitte as f64 / (bis - von) as f64).min(1.0)) * 100.0).round() / 100.0
             }
             None => self.tempo_an(p).viertel(),
+        };
+        // (stehen zwei Dehnungen übereinander, gilt die stärkere)
+        let tempo = |p: i64| {
+            let um = dehnungen.iter().filter(|d| d.0 <= p && p < d.1).map(|d| d.2).fold(1.0, f64::max);
+            (grund(p) / um * 100.0).round() / 100.0
         };
         for (a, b, p) in self.ablauf() {
             let wechsel = stellen.range(a + 1..b.max(a + 1)).map(|&q| (p + q - a, tempo(q)));
@@ -2165,7 +2217,9 @@ impl Stueck {
         let name = |s: usize| self.namen.get(&s).map(|n| {
             let kurz = if n.kurz.is_empty() { String::new() } else { format!(" abbr={}", text_schreiben(&n.kurz)) };
             format!(" part={}{}", text_schreiben(&n.name), kurz)
-        }).unwrap_or_default() + &self.verbund.get(&s).map(|n| format!(" group={}", n)).unwrap_or_default() + &self.versatz.get(&s).map(|n| format!(" transpose={}", n)).unwrap_or_default() + &self.programme.get(&s).map(|n| format!(" program={}", n)).unwrap_or_default() + &self.stimmung_als_text(s)
+        }).unwrap_or_default() + &self.verbund.get(&s).map(|n| format!(" group={}", n)).unwrap_or_default() + &self.versatz.get(&s).map(|n| format!(" transpose={}", n)).unwrap_or_default() + &self.programme.get(&s).map(|n| format!(" program={}", n)).unwrap_or_default()
+            + &self.lautstaerken.get(&s).map(|n| format!(" volume={}", n)).unwrap_or_default() + &self.panorama.get(&s).map(|n| format!(" pan={}", n)).unwrap_or_default()
+            + &self.umfaenge.get(&s).map(|&u| format!(" range={}", crate::pruefen::umfang_text(u))).unwrap_or_default() + &self.stimmung_als_text(s)
             + &self.linien.get(&s).filter(|_| self.linien_von(s) < 5).map(|n| format!(" lines={}", n)).unwrap_or_default();
         t.push_str(&name(0));
         let laengste = (0..self.stimmen.len()).find(|&v| self.laenge_von(v) == self.laenge()).unwrap_or(0);
@@ -3832,6 +3886,55 @@ mod tests {
         assert!(!crate::musicxml::alle_lesen(&crate::musicxml::schreiben(&stueck("c4/1"))).unwrap().swing);
         assert!(Stueck::neu().lesen("program=129").unwrap_err().contains("1 bis 128"));
         assert!(Stueck::neu().lesen("swing=ja").unwrap_err().contains("on oder off"));
+    }
+
+    #[test]
+    fn fermate_und_zaesur_halten_an() {
+        // unter der Fermate halb so schnell, danach wieder im Tempo
+        let s = stueck("tempo=120 c4/4 d e f-fermata | g/1 |");
+        assert_eq!(s.tempi(), [(0, 120.0), (3 * PPQ, 60.0), (4 * PPQ, 120.0)]);
+        assert_eq!(s.sekunden(4.0), 2.5);
+        assert_eq!(s.schlag_bei(2.5), 4.0);
+        assert_eq!(stueck("fermata=3 tempo=120 c4/4 d e f-fermata | g/1 |").tempi()[1], (3 * PPQ, 40.0));
+        assert_eq!(stueck("fermata=1 tempo=120 c4/4 d e f-fermata | g/1 |").tempi(), [(0, 120.0)]);
+        // auch über einer Pause; zwei Fermaten übereinander halten nicht doppelt
+        assert_eq!(stueck("c4/2 r/2-fermata |").tempi(), [(0, 120.0), (2 * PPQ, 60.0)]);
+        assert_eq!(stueck("c4/2 d/2-fermata | staff=2 c3/2 d/2-fermata |").tempi(), [(0, 120.0), (2 * PPQ, 60.0)]);
+        // in einem Ritardando gilt beides
+        assert_eq!(stueck("tempo=120 c4/2 above=\"rit. ---\" d/4 e-fermata | tempo=60 f/1 |").tempi(), [(0, 120.0), (2 * PPQ, 112.5), (5 * PPQ / 2, 97.5), (3 * PPQ, 41.25), (7 * PPQ / 2, 33.75), (4 * PPQ, 60.0)]);
+        // die Zäsur: die stumme Hälfte doppelt so lang
+        assert_eq!(stueck("c4/2-caesura d/2 |").tempi(), [(0, 120.0), (PPQ, 60.0), (2 * PPQ, 120.0)]);
+        // nach einer Wiederholung hält sie wieder
+        assert_eq!(stueck("|: c4/2 d-fermata :| e/1 |").tempi(), [(0, 120.0), (2 * PPQ, 60.0), (4 * PPQ, 120.0), (6 * PPQ, 60.0), (8 * PPQ, 120.0)]);
+        let s = stueck("fermata=2.5 c4/1-fermata |");
+        assert!(s.text().starts_with("fermata=2.5 ") || s.text().contains(" fermata=2.5"), "{}", s.text());
+        assert_eq!(stueck(&s.text()).fermate, 2.5);
+        let x = crate::musicxml::schreiben(&s);
+        assert!(x.contains("<miscellaneous-field name=\"fermata\">2.5</miscellaneous-field>"), "{}", x);
+        assert_eq!(crate::musicxml::alle_lesen(&x).unwrap().text(), s.text());
+        assert!(!crate::musicxml::schreiben(&stueck("c4/1-fermata |")).contains("<miscellaneous>"));
+        assert!(!stueck("c4/1-fermata |").text().contains("fermata="));
+        assert!(Stueck::neu().lesen("fermata=5").unwrap_err().contains("1 (nicht laenger) bis 4"));
+        assert!(Stueck::neu().lesen("fermata=x").unwrap_err().contains("Vorgabe 2"));
+    }
+
+    #[test]
+    fn lautstaerke_und_panorama_je_instrument() {
+        let s = stueck("part=\"A\" volume=80 pan=-30 c4/1 | staff=2 part=\"B\" volume=100 pan=0 c4/1 | staff=3 part=\"C\" pan=100 c4 |");
+        let ins = s.instrumente();
+        assert_eq!(ins.iter().map(|i| (s.lautstaerke_von(i), s.panorama_von(i))).collect::<Vec<_>>(), [(80, -30), (100, 0), (100, 100)]);
+        assert_eq!(stueck(&s.text()).text(), s.text());
+        assert!(s.text().contains("part=\"A\" volume=80 pan=-30") && !s.text().contains("volume=100") && !s.text().contains("pan=0"), "{}", s.text());
+        assert!(Stueck::neu().lesen("volume=101").unwrap_err().contains("0 bis 100"));
+        assert!(Stueck::neu().lesen("pan=-101").unwrap_err().contains("-100 (links) bis 100 (rechts)"));
+        // MusicXML: in Prozent und Grad (-90 links), auch für die Trommeln
+        let s = stueck(&(s.text() + " staff=4 clef=percussion part=\"D\" volume=60 pan=-50 bd/1 |"));
+        let x = crate::musicxml::schreiben(&s);
+        assert!(x.contains("<volume>80</volume>") && x.contains("<pan>-27</pan>") && x.contains("<pan>90</pan>") && x.contains("<pan>-45</pan>"), "{}", x);
+        assert_eq!(crate::musicxml::alle_lesen(&x).unwrap().text(), s.text());
+        // der Auszug nimmt sie mit
+        let a = s.auszug(0).unwrap();
+        assert_eq!((a.lautstaerke_von(&a.instrumente()[0]), a.panorama_von(&a.instrumente()[0])), (80, -30));
     }
 
     #[test]

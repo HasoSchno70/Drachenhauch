@@ -19,8 +19,8 @@ impl Default for Blatt {
 const PAPIERE: [(&str, (i32, i32)); 5] = [("a4", (21000, 29700)), ("a3", (29700, 42000)), ("a5", (14800, 21000)), ("letter", (21590, 27940)), ("legal", (21590, 35560))];
 
 /// Was im Kopf an- und ausgeht oder einen Wert hat, mit seiner Vorgabe.
-pub const WAHLEN: [(&str, &str); 12] = [("numbers", "off"), ("pages", "off"), ("written", "off"), ("multirest", "off"), ("bars", "auto"), ("names", "off"),
-    ("hide", "off"), ("swing", "off"), ("frames", "off"), ("paper", "a4"), ("margin", "15"), ("space", "1.75")];
+pub const WAHLEN: [(&str, &str); 13] = [("numbers", "off"), ("pages", "off"), ("written", "off"), ("multirest", "off"), ("bars", "auto"), ("names", "off"),
+    ("hide", "off"), ("swing", "off"), ("frames", "off"), ("paper", "a4"), ("margin", "15"), ("space", "1.75"), ("fermata", "2")];
 
 fn mm(h: i32) -> String { format!("{}", h as f64 / 100.0) }
 
@@ -83,6 +83,7 @@ impl Stueck {
             "frames" => an(self.griffbilder),
             "paper" => self.blatt.papier_text(),
             "margin" => mm(self.blatt.rand),
+            "fermata" => format!("{}", self.fermate),
             _ => mm(self.blatt.raum),
         }
     }
@@ -111,14 +112,14 @@ mod tests {
     #[test]
     fn jede_angabe_im_kopf() {
         // alle auf einen anderen Wert, einzeln gesetzt und als Notentext gelesen
-        let werte = ["on", "on", "on", "on", "3", "german", "on", "on", "on", "a5l", "12.5", "2"];
+        let werte = ["on", "on", "on", "on", "3", "german", "on", "on", "on", "a5l", "12.5", "2", "1.5"];
         let mut s = stueck("c4/1 |");
         for ((k, v), w) in WAHLEN.iter().zip(werte) {
             assert_eq!(s.wahl(k), *v, "{}", k);
             s.wahl_setzen(k, w).unwrap();
             assert_eq!(s.wahl(k), w, "{}", k);
         }
-        assert_eq!(kopf(&s), "numbers=on pages=on written=on multirest=on bars=3 names=german hide=on swing=on frames=on paper=a5l margin=12.5 space=2");
+        assert_eq!(kopf(&s), "numbers=on pages=on written=on multirest=on bars=3 names=german hide=on swing=on frames=on paper=a5l margin=12.5 space=2 fermata=1.5");
         let z = stueck(&s.text());
         for ((k, v), w) in WAHLEN.iter().zip(werte) {
             assert_eq!(z.wahl(k), w, "{}", k);

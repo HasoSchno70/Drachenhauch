@@ -1,0 +1,81 @@
+' ============================================================
+'  Suchen (Noteneditor)
+' ============================================================
+'  Gehoert zu editor.dh. "Suchen ..." findet Noten (Notentext wie c5/4 d e)
+'  im Stueck, "Versetzt suchen ..." dieselbe Folge in jeder Lage; stehen
+'  Notenwerte dabei (/4, /8), zaehlt auch der Rhythmus. Weitersuchen geht
+'  zum naechsten Fund nach der Auswahl, am Ende wieder vorn; auch das erste
+'  Suchen beginnt nach der Auswahl.
+' ============================================================
+
+DIM suchText AS STRING = ""            ' was zuletzt gesucht wurde
+DIM suchVersetzt AS BOOLEAN = FALSE
+
+' Was das Suchen vorschlaegt: die gewaehlten Noten eines Systems, sonst das
+' zuletzt Gesuchte.
+FUNCTION suchVorgabe$() AS STRING
+    IF gewaehlt AND wSys = wSys2 AND wBis > wVon THEN RETURN TRIM$(SCORE_COPY$(stueck, wVon, wBis - wVon, wSys))
+    RETURN suchText
+END FUNCTION
+
+SUB suchenFragen(versetzt AS BOOLEAN)
+    suchVersetzt = versetzt
+    fragen("suchen", IIF(versetzt, tr$("Versetzt suchen"), tr$("Suchen")), tr$("Noten wie c5/4 d e -- mit Notenwerten zählt auch der Rhythmus:"), suchVorgabe$())
+END SUB
+
+' Die Funde zum letzten Suchtext, je 5 Zahlen (SCORE_FIND); frisch, denn
+' das Stueck kann sich seitdem geaendert haben.
+FUNCTION suchFunde() AS ARRAY OF FLOAT
+    DIM art AS STRING = IIF(suchVersetzt, "intervals", "pitches")
+    IF INSTR(suchText, "/") >= 0 THEN art = art + " rhythm"
+    RETURN SCORE_FIND(stueck, suchText, art)
+END FUNCTION
+
+SUB suchen(t AS STRING)
+    suchText = TRIM$(t)
+    IF suchText = "" THEN RETURN
+    weitersuchen()
+END SUB
+
+' Ob der Fund `i` nach der Auswahl kommt: spaeter, oder am selben Schlag in
+' einem System oder einer Stimme weiter unten.
+FUNCTION nachDerAuswahl(f AS ARRAY OF FLOAT, i AS INTEGER) AS BOOLEAN
+    DIM b AS INTEGER = i * 5
+    IF f[b] > wVon + 0.001 THEN RETURN TRUE
+    RETURN ABS(f[b] - wVon) < 0.001 AND f[b + 2] * 10 + f[b + 3] > wSys * 10 + wStimme
+END FUNCTION
+
+' Zum naechsten Fund nach der Auswahl (ohne Auswahl: zum ersten).
+SUB weitersuchen()
+    IF suchText = "" THEN
+        suchenFragen(FALSE)
+        RETURN
+    END IF
+    DIM f AS ARRAY OF FLOAT
+    TRY
+        f = suchFunde()
+    CATCH e
+        misslungen(e)
+        RETURN
+    END TRY
+    DIM n AS INTEGER = LEN(f) \ 5
+    IF n = 0 THEN
+        melden(tr$("Nicht gefunden."))
+        RETURN
+    END IF
+    ' der erste nach der Auswahl; keiner mehr: wieder der erste
+    DIM k AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = n - 1 TO 0 STEP -1
+        IF gewaehlt AND nachDerAuswahl(f, i) THEN k = i
+    NEXT
+    DIM b AS INTEGER = k * 5
+    DIM s AS INTEGER = INT(f[b + 2])
+    waehlen(f[b], f[b] + f[b + 1], s, s, INT(f[b + 3]))
+    zeigen(f[b], s)
+    DIM text AS STRING = trf$("Fund {1} von {2}", [STR$(k + 1), STR$(n)])
+    DIM h AS INTEGER = INT(f[b + 4])
+    IF h > 0 THEN text = trf$("{1}, {2} Halbtöne höher", [text, STR$(h)])
+    IF h < 0 THEN text = trf$("{1}, {2} Halbtöne tiefer", [text, STR$(-h)])
+    melden(text)
+END SUB

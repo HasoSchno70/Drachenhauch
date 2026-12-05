@@ -48,6 +48,9 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_PART_DELETE(score, part)`, `SCORE_PART_MOVE(score, part, target)` | take an instrument away, put it in another place of the score (from 0) / ein Instrument wegnehmen, an eine andere Stelle der Partitur setzen |
 | `SCORE_PART_SET_NAME(score, part, name, abbr = "")`, `SCORE_PART_ABBR$(score, part)` | its name and the abbreviation before the further lines / sein Name und die Abkürzung vor den weiteren Zeilen |
 | `SCORE_PART_SET_PROGRAM(score, part, program)` | its sound in General MIDI, 1 to 128 / sein Klang nach General MIDI |
+| `SCORE_PART_VOLUME(score, part) AS INTEGER`, `SCORE_PART_SET_VOLUME(score, part, volume)` | how loud it sounds, 0 to 100 percent (`volume=`; without: 100) -- the program mixes with it, the dynamics stay / wie laut es klingt, 0 bis 100 Prozent; das Programm mischt damit |
+| `SCORE_PART_PAN(score, part) AS INTEGER`, `SCORE_PART_SET_PAN(score, part, pan)` | where it stands, -100 (left) to 100 (right) (`pan=`; without: 0, the centre) / wo es steht, -100 (links) bis 100 (rechts) |
+| `SCORE_PART_RANGE$(score, part) AS STRING`, `SCORE_PART_SET_RANGE(score, part, range = "")` | the lowest and highest pitch it can play, like `c4-a5` (`range=`); without, the usual range of its General MIDI sound, empty for drums; setting "" takes that back / der tiefste und höchste Ton, den es spielen kann; ohne den üblichen seines Klangs |
 | `SCORE_PART_EXTRACT(score, part) AS SCORE` | one instrument as a piece of its own, with the measures, tempo and title of the score; a transposing instrument as its player reads it, empty measures as multi-measure rests / ein Instrument als eigenes Stück (Stimmauszug), wie der Spieler es liest, mit Mehrtaktpausen |
 | `SCORE_FROM_NOTES(notes, options = "") AS SCORE` | a piece from played notes (5 numbers per note: start, duration in quarter beats, MIDI pitch, velocity, track -- like `SCORE_EVENTS`, or from `MIDI_FILE_NOTE` with the seconds turned into beats), see below / ein Stück aus gespielten Tönen, siehe unten |
 | `SCORE_PARTS(path) AS ARRAY OF STRING` | the names of the parts of a MusicXML or MIDI file, the titles of the tunes of an ABC file / die Namen der Teile, die Titel der Lieder |
@@ -79,18 +82,25 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_UNDO_PUSH(score)`, `SCORE_UNDO(score) AS BOOLEAN`, `SCORE_REDO(score) AS BOOLEAN` | remember the state before a change of the user (the last 200), go back to it, and forward again; `FALSE`: nothing left / den Stand vor einer Änderung merken, zurück und wieder vor |
 | `SCORE_CLICKS(score) AS ARRAY OF FLOAT` | the clicks of a metronome as played, two numbers each: beat, 1 at the start of a measure (6/8 counts two) / die Schläge des Metronoms: wann, und ob ein Takt beginnt |
 | `SCORE_TRANSFORM(score, beat, beats, how, staff = 1, staves = 1, voice = 0) AS FLOAT` | reshape a passage: `"steps 2"` (shift within the key), `"mirror"` (around the first note), `"backwards"`, `"double"`, `"halve"` (note values); `voice` 0: all. Returns its new length / eine Stelle umformen: in der Tonart verschieben, spiegeln, rückwärts, doppelte oder halbe Notenwerte; liefert ihre neue Länge |
+| `SCORE_EXPLODE(score, beat, beats, staff = 1, staves = 2)` | spread the chords of the staff's first voice over `staves` staves: the top note to the first, the next to the second, what is left to the last; see [arranging](#arranging--arrangieren) / die Akkorde eines Systems auf mehrere verteilen, der oberste Ton ins erste |
+| `SCORE_REDUCE(score, beat, beats, staff = 1, staves = 2, target = 0)` | what sounds in `staves` staves, as chords in the first voice of `target` (0: the first of them); if `target` is one of them, the others rest afterwards, otherwise they stay / was in mehreren Systemen klingt, als Akkorde in eines; die anderen schweigen danach, wenn das Ziel eines von ihnen ist |
+| `SCORE_PIANO_REDUCTION(score, split = 60) AS SCORE` | the whole score as a new piece on two staves for piano: notes from `split` (MIDI, 60 = middle C) up in the right hand, below in the left; without drums / die Partitur als Klavierauszug, ein neues Stück |
+| `SCORE_CHECK(score, rules = "range fifths octaves") AS ARRAY OF FLOAT` | what a teacher would mark: notes outside the range of their instrument and consecutive fifths and octaves, 6 numbers per finding, see [checking](#checking--satz-prüfen) / Töne außerhalb des Umfangs, Quint- und Oktavparallelen |
 | `SCORE_MATCH(score, notes, tolerance = 0.25, staff = 0, staves = 1) AS ARRAY OF INTEGER` | for each played note (5 numbers, see below) the index of the note of the piece it hits, -1: none, see [practising](#practising--üben) / welche Note jeder gespielte Ton trifft |
 | `SCORE_MATCH_OFFSETS(score, notes, tolerance = 0.25, staff = 0, staves = 1) AS ARRAY OF FLOAT` | for each played note two numbers in quarter beats: how much later it began and how much longer it sounded than the note it hits (negative: earlier, shorter) / um wie viele Viertel jeder gespielte Ton zu spät begann und zu lang klang |
 | `SCORE_CHORD_PITCHES(chord) AS ARRAY OF INTEGER` | the MIDI pitches of a chord symbol like `Am7` or `G/B`, the bass first (empty: `N.C.`) / die Töne eines Akkordsymbols |
 | `SCORE_CHORD_NAME$(score, pitches)` | the name of the chord of these MIDI pitches, spelled after the key, empty: none it knows / wie der Akkord aus diesen Tönen heißt |
 | `SCORE_FIND_CHORDS(score, staff = 1) AS INTEGER` | finds chord symbols for the notes of all instruments but the drums and puts them above a staff, in place of the old ones; returns how many. A suggestion: a melody can often be harmonized in several ways / sucht Akkordsymbole zu den Noten und setzt sie über ein System, an die Stelle der alten: ein Vorschlag |
+| `SCORE_ACCOMPANY(score, beat, beats, staff = 1, style = "hold")` | writes the chord symbols as notes into the first voice of a staff, from a written beat on so many quarter beats: `hold`, `beat`, `strum`, `arpeggio`, `alberti` or `walking`, see [accompaniment](#accompaniment--begleitung) / die Akkordsymbole als Noten in ein System, in sechs Arten |
+| `SCORE_HARMONIZE(score, beat, beats, staff = 1, how = "thirds")` | writes a second voice to the first voice of a staff, from a written beat on for so many quarter beats, into voice 2: `thirds` or `sixths` in the key, `chords` a note of the chord symbol, each below the melody or with `above` above it, see [second voice](#second-voice--zweite-stimme) / eine zweite Stimme zur Melodie, in Terzen, Sexten oder nach den Akkordsymbolen |
 | `SCORE_CHORD_EVENTS(score, style = "hold") AS ARRAY OF FLOAT` | how the chord symbols sound, 5 numbers per note as in `SCORE_EVENTS`: `hold` sustained, `beat` the bass and the chord in turn, `strum` on every beat / wie die Akkordsymbole klingen: gehalten, Bass und Akkord im Wechsel, auf jedem Schlag |
+| `SCORE_FIND(score, notes, mode = "pitches") AS ARRAY OF FLOAT` | finds a motif given as note text (`c5/4 d e`), 5 numbers per match: beat, beats, staff, voice, semitones; `mode` is `pitches`, `intervals` (in any position) and/or `rhythm`, see [finding](#finding--suchen) / sucht ein Motiv, genau, versetzt oder im Rhythmus |
 | `SCORE_TRANSPOSE(score, semitones)` | everything up (or down) by semitones: pitches, keys and chord symbols, intervals keep their spelling / alles um Halbtöne versetzen: Töne, Tonarten, Akkordsymbole |
 | `SCORE_TEMPO(score)` | quarter beats per minute at the start / Viertel je Minute am Anfang |
-| `SCORE_TEMPOS(score) AS ARRAY OF FLOAT` | the tempos as played, two numbers each: beat, quarter beats per minute / die Tempi über die gespielte Zeit |
-| `SCORE_SECONDS(score, beat)`, `SCORE_BEAT_AT(score, seconds)` | a played beat in seconds and back, with all changes of tempo / gespielter Schlag in Sekunden und zurück |
+| `SCORE_TEMPOS(score) AS ARRAY OF FLOAT` | the tempos as played, two numbers each: beat, quarter beats per minute; under a fermata slower (`fermata=`), in the silent half of a note with a caesura half as fast / die Tempi über die gespielte Zeit, unter einer Fermate langsamer |
+| `SCORE_SECONDS(score, beat)`, `SCORE_BEAT_AT(score, seconds)` | a played beat in seconds and back, with all changes of tempo, fermatas and caesuras / gespielter Schlag in Sekunden und zurück, samt Fermaten |
 | `SCORE_LAYOUT(score, width, page_height = 0) AS FLOAT` | lay out on lines `width` staff spaces wide, returns the height; with `page_height` (10 to 100000) on pages: page p lies at y from p × page_height, no line crosses a page border, full pages are filled to the bottom / setzt auf Zeilen dieser Breite, liefert die Höhe; mit `page_height` auf Seiten |
-| `SCORE_SET_OPTION(score, name, value)`, `SCORE_GET_OPTION$(score, name) AS STRING` | an option of the header as in note text: `numbers`, `pages`, `written`, `multirest`, `hide`, `swing`, `frames` (on or off), `bars`, `names`, `paper`, `margin`, `space` / eine Angabe im Kopf, wie im Notentext |
+| `SCORE_SET_OPTION(score, name, value)`, `SCORE_GET_OPTION$(score, name) AS STRING` | an option of the header as in note text: `numbers`, `pages`, `written`, `multirest`, `hide`, `swing`, `frames` (on or off), `bars`, `names`, `paper`, `margin`, `space`, `fermata` / eine Angabe im Kopf, wie im Notentext |
 | `SCORE_PAPER(score) AS ARRAY OF FLOAT` | the paper in mm: width, height, margin, distance of two staff lines. A page is then `(width - 2 * margin) / space` wide in the layout / das Papier in mm: Breite, Höhe, Rand, Abstand zweier Notenlinien |
 | `SCORE_PAGE_COUNT(score) AS INTEGER` | pages of the last layout (1 without `page_height`) / Seiten des letzten Satzes |
 | `SCORE_GLYPHS(score)` | per glyph: code, x, y, size, font (0 music, 1 text, 2 to 4 a word right-aligned, centred, left-aligned, 5 a syllable of the lyrics, centred, 6 a line of a verse, left-aligned) / je Zeichen: Code, x, y, Größe, Schrift |
@@ -231,6 +241,9 @@ staff=2 clef=bass g2/2. | b2/2. | c3/2. | g2/2. |
 | `frames=on` `frame="Am7 x02010"` | in the header: chord diagrams under the chord symbols, for the strings of the staff (`tuning=`); `frame=` sets one by hand, from the lowest string, `x` is muted, from fret 10 on with `-` (`x-12-14-14-13-12`) / Griffbilder unter den Akkordsymbolen; `frame=` gibt einen Griff vor |
 | `program=41` | the sound of the instrument of this staff in General MIDI (1 to 128), for the program that plays it / der Klang des Instruments nach General MIDI |
 | `swing=on` | in the header: pairs of eighths sound long and short / Achtelpaare klingen lang und kurz |
+| `fermata=1.5` | in the header: a note or rest under a fermata sounds so many times as long, 1 to 4 (default 2, 1: not longer); a caesura doubles the silent half of its note / so viel länger klingt, was unter einer Fermate steht (Vorgabe doppelt) |
+| `volume=80` `pan=-30` | the instrument of this staff sounds at 80 percent (default 100) and stands a little to the left (-100 left to 100 right, default 0), for the program that plays it / Lautstärke und Platz des Instruments |
+| `range=c4-a5` | the lowest and highest pitch the instrument of this staff can play, at sounding pitch (default: the usual range of its sound); `SCORE_CHECK` marks what lies outside / Umfang des Instruments, klingend |
 | `transpose=-2` | the instrument of this staff sounds so many semitones higher than its player reads (clarinet in B flat -2, guitar -12). The piece stands at sounding pitch -- only whole octaves are always written as read -- until `written=on` in the header says it is written as read: then `key=` is the key of the first staff and each other instrument gets its own / transponierendes Instrument: so viele Halbtöne klingt es höher, als der Spieler liest; das Stück steht klingend, mit `written=on` im Kopf wie gelesen, jedes Instrument in seiner Tonart (`key=` ist die des ersten) |
 | `title="..."` `subtitle=` `composer=` `lyricist=` | in the header: the words above the piece, in quotes (`\"` and `\\` inside) / Titel, Untertitel, Komponist, Dichter |
 | `copyright="..."` `pages=on` | in the header: a line at the foot of the first page; page numbers from the second page on / eine Zeile am Fuß der ersten Seite; Seitenzahlen ab der zweiten |
@@ -287,7 +300,8 @@ arpeggios, texts, rehearsal marks, changes of tempo, pickup measures, drums
 (`<unpitched>`), `<transpose>`, multi-measure rests, tablature (`<string>`, `<fret>`),
 figured bass, cue notes (`<cue/>`), noteheads, stems and beams where they differ from
 the rules, brackets (`<part-group>`) and chord diagrams (`<frame>`); `hide=on`,
-`pages=on` and `names=` are not written, further verses go into `<miscellaneous-field name="text">`; a
+`pages=on` and `names=` are not written, further verses go into `<miscellaneous-field name="text">`, `fermata=`
+into `<miscellaneous-field name="fermata">`, `volume=` and `pan=` into `<midi-instrument>` (`<pan>` in degrees, -90 left); a
 voice that starts later begins with invisible rests. A measure that is longer
 or shorter than the time says stays so, `<senza-misura/>` is `time=free`, and files
 ordered by measure (`<score-timewise>`) are read too. A MIDI file plays the note
@@ -312,7 +326,7 @@ tones (`^/c`), General MIDI sounds and drums (`%%MIDI program`, `%%MIDI drummap`
 for any note), signs of its own (`U:`) and the header of a file for all its tunes. An error names the line of the
 file or the measure. `SCORE_SAVE(s, "x.abc")` and `SCORE_ABC$` write ABC; what it has no
 sign for is left out: chord diagrams, figured bass, other noteheads, glissando and guitar
-signs, octave lines, notes in another staff.
+signs, octave lines, notes in another staff, `volume=`, `pan=` and `fermata=`.
 Ein Text mit `X:` und danach `K:` ist ABC, die Schrift der meisten
 Volkslied-Sammlungen; `SCORE_NEW`, `SCORE_LOAD` und `SCORE_PARTS` nehmen ihn,
 wie er ist, samt Makros (`m:`), eigenen Zeichen (`U:`) und dem Kopf der Datei. Geschrieben
@@ -332,9 +346,12 @@ K:D
 `SCORE_LOAD("x.mid")` writes a MIDI file as notation: time, key and tempo are
 those of the file, each channel of a track is an instrument (`part`; -1 takes
 all), two tracks in a row on one channel are the two hands of a piano, channel
-10 is drums.
+10 is drums. Controllers 7 and 10 give `volume=` and `pan=`; as only the
+balance counts, the loudest instrument becomes 100. Writing a MIDI file sets
+them, controller 7 for every instrument as soon as one is not at 100.
 `SCORE_LOAD("x.mid")` schreibt eine MIDI-Datei als Noten: Takt, Tonart und Tempo
-aus der Datei, je Kanal einer Spur ein Instrument, Kanal 10 ist Schlagzeug.
+aus der Datei, je Kanal einer Spur ein Instrument, Kanal 10 ist Schlagzeug;
+die Regler 7 und 10 geben Lautstärke und Platz (das lauteste Instrument wird 100).
 
 `SCORE_FROM_NOTES(notes, options)` writes notation for notes as they were
 played, from a keyboard or a program: it quantizes each quarter beat
@@ -422,6 +439,252 @@ A change of time (`SCORE_BEAT_SET_MARKS` with `time=`) moves the bar lines of wh
 follows. Empty measures stay whole rests, and the last one is filled up.
 Eine andere Taktart (`SCORE_BEAT_SET_MARKS` mit `time=`) verschiebt die Taktstriche
 danach. Leere Takte bleiben ganze Pausen, und der letzte wird aufgefüllt.
+
+## Arranging / Arrangieren
+
+`SCORE_EXPLODE` spreads chords over several staves, for a string section from
+a piano part: the top note goes to the first staff, the next to the second,
+and the last staff takes what is left. A chord with fewer notes than staves
+gives some of them the same note. A tie only stays where the same note goes
+on. `SCORE_REDUCE` goes the other way: a new chord wherever any note begins
+or ends, tied where one sounds on. `SCORE_PIANO_REDUCTION` does this for the
+whole score and splits it into two hands; title, time, key, tempo and repeats
+stay. A score with `written=on` is worked on at sounding pitch and written
+back afterwards.
+`SCORE_EXPLODE` verteilt Akkorde auf mehrere Systeme, etwa vom Klavier auf
+Streicher: der oberste Ton ins erste System, der nächste ins zweite, das
+letzte nimmt den Rest. Hat ein Akkord weniger Töne als Systeme, spielen
+manche denselben. Ein Haltebogen bleibt nur, wo derselbe Ton weiterklingt.
+`SCORE_REDUCE` geht den Weg zurück: ein neuer Akkord, wo irgendein Ton
+beginnt oder endet, gebunden, wo einer weiterklingt. `SCORE_PIANO_REDUCTION`
+macht das mit der ganzen Partitur und teilt sie auf zwei Hände; Titel,
+Takt, Tonart, Tempo und Wiederholungen bleiben. Eine Partitur mit
+`written=on` wird dafür klingend bearbeitet und danach zurückgeschrieben.
+
+```basic
+IMPORT "score"
+DIM s AS SCORE = SCORE_NEW("<c4 e g c5>/2 <d4 f a>/2 | staff=2 r/1 | staff=3 clef=bass r/1 |")
+SCORE_EXPLODE(s, 0, 4, 1, 3)       ' c5/2 a4/2, g4/2 f4/2, <c4 e4>/2 d4/2
+SCORE_REDUCE(s, 0, 4, 1, 3)        ' all back in the first staff, the others rest
+DIM klavier AS SCORE = SCORE_PIANO_REDUCTION(s, 60)
+PRINT SCORE_STAFF_COUNT(klavier)   ' 2
+```
+
+Limits: triplets are not reduced (an error says where); a note that goes on
+past the end of the passage is struck again there.
+Grenzen: Triolen werden nicht zusammengezogen (ein Fehler sagt, wo); ein
+Ton, der über das Ende der Stelle hinausklingt, wird dort neu angeschlagen.
+
+## Accompaniment / Begleitung
+
+`SCORE_ACCOMPANY` turns the chord symbols into notes. The first voice of the
+staff gets them from a written beat on, the other voices of the staff rest
+there; the symbols are those of the first staff that has any.
+
+| style | what is written |
+|---|---|
+| `hold` | the chord with its bass, held until the next symbol, tied over the bar line |
+| `beat` | the bass on the first beat of each measure and of each new chord, the chord on the others |
+| `strum` | the chord with its bass on every beat |
+| `arpeggio` | broken in eighths: the bass, then the chord up and down |
+| `alberti` | eighths low, high, middle, high |
+| `walking` | a bass line in quarters through the notes of the chord, before a new chord a semitone beside its bass |
+
+From one chord to the next the notes move as little as they can (voice
+leading). In a bass clef the chord lies around g3 and the bass below it, in a
+treble clef an octave higher. Notes are spelled after the chord (`E` has a
+g#, `Ab` a c), the bass of `C/A#` as written. A walking bass begins on the bass
+note nearest to the last one and goes down where it lies high. A score with
+`written=on` gets its accompaniment as its player reads it.
+
+`SCORE_ACCOMPANY` schreibt die Akkordsymbole als Noten. Die erste Stimme des
+Systems bekommt sie ab einem geschriebenen Schlag, die anderen Stimmen des
+Systems schweigen dort; die Symbole sind die des ersten Systems, das welche hat.
+
+| Art | was geschrieben wird |
+|---|---|
+| `hold` | der Akkord mit seinem Bass, gehalten bis zum nächsten Symbol, über den Taktstrich gebunden |
+| `beat` | der Bass auf der Eins jedes Takts und jedes neuen Akkords, sonst der Akkord |
+| `strum` | der Akkord mit Bass auf jedem Schlag |
+| `arpeggio` | gebrochen in Achteln: der Bass, dann der Akkord hinauf und hinab |
+| `alberti` | Achtel unten, oben, Mitte, oben |
+| `walking` | eine Basslinie in Vierteln durch die Töne des Akkords, vor einem neuen Akkord ein Halbton neben dessen Bass |
+
+Von Akkord zu Akkord bewegen sich die Töne so wenig wie möglich
+(Stimmführung). Im Bassschlüssel liegt der Akkord um g3 und der Bass darunter,
+im Violinschlüssel eine Oktave höher. Geschrieben wird nach dem Akkord (`E`
+hat ein gis, `Ab` ein c), der Bass von `C/A#` wie im Symbol. Ein laufender
+Bass beginnt mit dem Basston, der dem letzten am nächsten liegt, und läuft
+hinab, wo er hoch liegt. Eine Partitur mit `written=on` bekommt die
+Begleitung, wie ihr Spieler sie liest.
+
+```basic
+IMPORT "score"
+DIM s AS SCORE = SCORE_NEW("""C""c5/2 e5 | ""Am""a4/2 ""G7/B""b4 | staff=2 clef=bass r/1 | r/1 |")
+SCORE_ACCOMPANY(s, 0, 8, 2)              ' <c3 g3 c4 e4>/1 | <a2 a3 c4 e4>/2 <b2 g3 d4 f4>/2 |
+SCORE_ACCOMPANY(s, 4, 4, 2, "alberti")   ' measure 2: a3/8 e4/8 c4/8 e4/8 g3/8 f4/8 d4/8 f4/8
+```
+
+Limits: one voice, no rhythm of its own beyond the six styles (a program
+writes its own pattern with `SCORE_PASTE`); chords that change within an
+eighth are not broken.
+Grenzen: eine Stimme, kein eigener Rhythmus über die sechs Arten hinaus (ein
+Programm schreibt sein Muster selbst mit `SCORE_PASTE`); Akkorde, die
+innerhalb eines Achtels wechseln, werden nicht gebrochen.
+
+## Second voice / Zweite Stimme
+
+`SCORE_HARMONIZE` writes a second voice to the melody in the first voice of a
+staff, into voice 2 of the same staff; what stood there in the passage goes,
+the melody stays. `how` holds one word, if you like with `above`:
+
+| how | the second voice |
+|---|---|
+| `thirds` | a third below in the key (the default) |
+| `sixths` | a sixth below in the key |
+| `chords` | the note of the chord symbol that fits best: a third, else a sixth, else a fourth or fifth; a note that fits no chord tone gets a third |
+| `thirds above`, `sixths above`, `chords above` | the same above the melody |
+
+```
+IMPORT "score"
+DIM a AS SCORE = SCORE_NEW("key=G g4/4 a b c5 | d5/2 r/2 |")
+SCORE_HARMONIZE(a, 0, 8)
+PRINT SCORE_TEXT$(a)
+' voice=2: e4/4 f#4/4 g4/4 a4/4 | b4/2 s/2 |
+```
+
+In a chord the melody is its top note. A note with an accidental outside the
+key keeps it below (`c#5` gets `a#4`), a tied note keeps its partner, where
+the melody rests the second voice is silent (`s`). Articulation goes along,
+lyrics, dynamics and fingering stay above. With `chords` it needs chord
+symbols (`SCORE_FIND_CHORDS`); a score with `written=on` gets its second voice
+as its player reads it. In the note editor "Edit → Second voice" writes it
+for each selected staff and looks for missing chord symbols first.
+
+`SCORE_HARMONIZE` schreibt zur Melodie in der ersten Stimme eines Systems eine
+zweite, in Stimme 2 desselben Systems; was dort in der Stelle stand, geht, die
+Melodie bleibt. `how` nennt ein Wort, auf Wunsch mit `above`:
+
+| how | die zweite Stimme |
+|---|---|
+| `thirds` | eine Terz darunter in der Tonart (die Vorgabe) |
+| `sixths` | eine Sexte darunter in der Tonart |
+| `chords` | der Ton des Akkordsymbols, der am besten passt: eine Terz, sonst eine Sexte, sonst Quarte oder Quinte; ein Ton, zu dem keiner passt, bekommt eine Terz |
+| `thirds above`, `sixths above`, `chords above` | dasselbe über der Melodie |
+
+Im Akkord ist die Melodie sein oberster Ton. Ein Vorzeichen außerhalb der
+Tonart bleibt unten erhalten (`c#5` bekommt `a#4`), ein gebundener Ton behält
+seinen Partner, wo die Melodie schweigt, schweigt auch die zweite Stimme
+(`s`). Artikulation geht mit, Liedtext, Stärken und Fingersatz bleiben oben.
+`chords` braucht Akkordsymbole (`SCORE_FIND_CHORDS`); eine Partitur mit
+`written=on` bekommt die zweite Stimme, wie ihr Spieler liest. Im Noteneditor
+schreibt „Bearbeiten → Zweite Stimme“ sie für jedes gewählte System und sucht
+fehlende Akkordsymbole vorher.
+
+## Finding / Suchen
+
+`SCORE_FIND` looks for a motif in the whole score, given as note text like
+`c5/4 d e`. Each match gives five numbers: the written beat where it begins,
+how many quarter beats it lasts, the staff and the voice (both from 1) and by
+how many semitones it lies higher (negative: lower). `mode` holds one or more
+words:
+
+| word | a match has |
+|---|---|
+| `pitches` | the same pitches (the default) |
+| `intervals` | the same steps from note to note, in any position |
+| `rhythm` | the same note values; with neither of the others only the rhythm counts |
+
+```
+IMPORT "score"
+DIM a AS SCORE = SCORE_NEW("c4/4 d e c | c d e c | e f g/2 | staff=2 clef=bass r/1 | g3/4 a b g | r/1 |")
+PRINT JOIN$(SCORE_FIND(a, "c4 d e", "intervals"), " ")
+' 0.0 3.0 1.0 1.0 0.0 4.0 3.0 1.0 1.0 0.0 4.0 3.0 2.0 1.0 -5.0
+PRINT JOIN$(SCORE_FIND(a, "e4/4 f g/2", "pitches rhythm"), " ")
+' 8.0 4.0 1.0 1.0 0.0
+```
+
+A voice is searched as a line: in a chord its top note, tied notes count once,
+a rest breaks the line. The pitches are the written ones; drum staves are
+left out. Matches may overlap, each is listed. In the note editor
+"Edit → Find ..." (Ctrl+F) and "Find transposed ..." (Ctrl+Shift+F) take the
+selected notes as a suggestion, F3 goes to the next match after the
+selection; with note values in the text the rhythm counts too.
+
+`SCORE_FIND` sucht ein Motiv im ganzen Stück, als Notentext wie `c5/4 d e`.
+Jeder Fund gibt fünf Zahlen: den geschriebenen Schlag, an dem er beginnt, wie
+viele Viertel er dauert, System und Stimme (beide ab 1) und um wie viele
+Halbtöne er höher liegt (negativ: tiefer). `mode` nennt ein Wort oder mehrere:
+
+| Wort | ein Fund hat |
+|---|---|
+| `pitches` | dieselben Töne (die Vorgabe) |
+| `intervals` | dieselben Schritte von Note zu Note, in jeder Lage |
+| `rhythm` | dieselben Notenwerte; ohne die anderen zählt nur der Rhythmus |
+
+Eine Stimme wird als Linie durchsucht: im Akkord der oberste Ton, gebundene
+Noten zählen einmal, eine Pause unterbricht. Gesucht wird nach den
+geschriebenen Tönen; Schlagzeugsysteme bleiben aus. Funde dürfen sich
+überlappen, jeder steht da. Im Noteneditor schlagen „Bearbeiten → Suchen …“
+(Strg+F) und „Versetzt suchen …“ (Strg+Umschalt+F) die gewählten Noten vor,
+F3 geht zum nächsten Fund nach der Auswahl; stehen Notenwerte im Text, zählt
+auch der Rhythmus.
+
+## Checking / Satz prüfen
+
+`SCORE_CHECK` gives six numbers per finding: the beat where it begins, how
+many beats it covers, the staff (from 1), the rule (1 outside the range,
+2 consecutive fifths, 3 consecutive octaves), the other staff of a pair of
+parallels (0 for a range; the same staff for two voices of one staff) and
+the pitch outside the range (-1 for parallels). The findings come in the
+order of the piece. `rules` names what to look for: `range`, `fifths`,
+`octaves`.
+
+The range of an instrument is `range=` in the note text or
+`SCORE_PART_SET_RANGE`; without it, the usual range of its General MIDI
+sound (flute c4-c7, bassoon bb1-eb5, a piano its 88 keys); drums have none.
+Pitches count as they sound, also with `written=on`. Parallels are looked
+for between every two voices that move from one note to the next at the
+same moment, both of them, to the same fifth or octave (or unison) again.
+A voice that only doubles another (the same line an octave higher) is no
+finding; it would be one in every step.
+
+`SCORE_CHECK` gibt je Befund sechs Zahlen: den Schlag, an dem er beginnt,
+wie viele Schläge er umfasst, das System (ab 1), die Regel (1 außerhalb
+des Umfangs, 2 Quintparallelen, 3 Oktavparallelen), das andere System bei
+Parallelen (0 beim Umfang; dasselbe für zwei Stimmen eines Systems) und
+den Ton außerhalb des Umfangs (-1 bei Parallelen), in der Reihenfolge des
+Stücks. `rules` sagt, was gesucht wird: `range`, `fifths`, `octaves`.
+
+Der Umfang eines Instruments ist `range=` im Notentext oder
+`SCORE_PART_SET_RANGE`; ohne ihn der übliche seines Klangs nach General
+MIDI (Flöte c4-c7, Fagott bb1-eb5, ein Klavier seine 88 Tasten);
+Schlagzeug hat keinen. Gezählt wird, wie es klingt, auch mit
+`written=on`. Parallelen sucht es zwischen je zwei Stimmen, die beide im
+selben Augenblick zur nächsten Note gehen und wieder in einer Quinte oder
+Oktave (oder im Einklang) landen. Eine Stimme, die eine andere nur
+verdoppelt (dieselbe Linie eine Oktave höher), ist kein Befund; sie wäre
+es bei jedem Schritt.
+
+```basic
+IMPORT "score"
+DIM s AS SCORE = SCORE_NEW("part=""Flute"" program=74 c5/4 d e f | d7/1 | staff=2 part=""Bassoon"" clef=bass program=71 f3/4 g3 c4 d4 | c3/1 |")
+PRINT SCORE_PART_RANGE$(s, 0)          ' c4-c7, a flute
+PRINT JOIN$(SCORE_CHECK(s), " ")
+' 0.0 2.0 1.0 2.0 2.0 -1.0    fifths between staff 1 and 2 on beats 0 to 2
+' 4.0 4.0 1.0 1.0 0.0 98.0    d7 is too high for a flute
+SCORE_PART_SET_RANGE(s, 0, "c4-e7")
+PRINT LEN(SCORE_CHECK(s, "range"))     ' 0
+```
+
+Limits: only single notes count for parallels -- a chord or a rest
+interrupts the line; hidden fifths and octaves (both voices moving in the
+same direction into one) are not looked for. The ranges by sound are
+approximate. MusicXML and ABC do not keep `range=`.
+Grenzen: für Parallelen zählen nur einzelne Noten -- ein Akkord oder eine
+Pause unterbricht die Linie; verdeckte Quinten und Oktaven (beide Stimmen
+gleichläufig in eine hinein) werden nicht gesucht. Die Umfänge nach Klang
+sind ungefähr. MusicXML und ABC behalten `range=` nicht.
 
 ## Practising / Üben
 
