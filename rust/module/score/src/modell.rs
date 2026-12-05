@@ -1235,7 +1235,8 @@ impl Stueck {
         let toene: std::collections::HashSet<i32> = koepfe.iter().map(|k| k.ton.klang()).collect();
         if z.saiten.len() > toene.len() { return Err(format!("'{}': mehr Saiten als Toene", w)); }
         if z.finger.len() > toene.len() {
-            return Err(format!("'{}': {} Finger fuer {}", w, z.finger.len(), if toene.len() == 1 { "einen Ton".into() } else { format!("{} Toene", toene.len()) }));
+            return Err(if toene.len() == 1 { format!("'{}': {} Finger fuer einen Ton", w, z.finger.len()) }
+                       else { format!("'{}': {} Finger fuer {} Toene", w, z.finger.len(), toene.len()) });
         }
         if unsichtbar { self.unsichtbar_hinzu(dauer); } else { self.hinzu(koepfe, dauer); }
         self.legato[v] = offen;
