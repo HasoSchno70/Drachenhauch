@@ -856,7 +856,7 @@ IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
 CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 --- erwartet
 0
-HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, shoot, scatter, speed, run, accel, brake, air, momentum, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, roll, spin, grow, push, climb, swim, grip, breath, belt, health, safe
+HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, shoot, scatter, hook, speed, run, accel, brake, air, momentum, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, roll, spin, grow, push, climb, swim, grip, breath, belt, health, safe
 HOP_NEW: kurz:2: speed muss 0 bis 5000 sein, nicht -4
 HOP_NEW: kurz:2: item kennt 'bridge' nicht -- es gibt size, gives, heals, safe, boost, back, name = ...
 HOP_NEW: kurz:2: 'licht' ist weder eine Kachelart noch ein Ding der Datei
@@ -888,7 +888,7 @@ IMPORT "helfer.dh"
 cargoBauen(HOP_QUELLE, "hop", CWD$())
 dlStarten(["main.dh"])
 PRINT dlCode
-PRINT INSTR(dlErr, "HOP_NEW: kurz:2: hero does not know 'spped' -- there are size, shoot, scatter, speed") >= 0
+PRINT INSTR(dlErr, "HOP_NEW: kurz:2: hero does not know 'spped' -- there are size, shoot, scatter, hook, speed") >= 0
 PRINT INSTR(dlErr, "kennt") < 0
 --- datei main.dh
 IMPORT "hop"
@@ -1271,6 +1271,88 @@ liegt: shell 136 1817.0 1
 getreten land kick: roll 169 -1 1
 rutscht hit kill: roll 269 -1 1
 1
+
+=== der enterhaken
+' HOP_HOOK greift nur in der Luft, das Seil haengt an der Decke und ist weg,
+' sobald die Figur loslaesst.
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei halle.hop
+hero
+  hook ranke 160
+rope ranke
+level a
+  map
+    ############
+    ............
+    ............
+    ............
+    ............
+    ............
+    .....@......
+    ############
+--- datei ohne.hop
+level a
+  map
+    @.
+    ##
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("halle.hop")
+HOP_LEVEL_START(h, "a")
+SUB weiter(n AS INTEGER, springen AS BOOLEAN)
+    DIM i AS INTEGER
+    HOP_SET_INPUT(h, 0, 0, springen)
+    FOR i = 1 TO n
+        HOP_STEP(h, 1 / 60)
+    NEXT
+END SUB
+FUNCTION alle() AS STRING
+    DIM aus AS STRING
+    DIM e AS STRING = HOP_NEXT$(h)
+    WHILE e <> ""
+        aus = aus + " " + e
+        e = HOP_NEXT$(h)
+    WEND
+    RETURN aus
+END FUNCTION
+weiter(5, FALSE)
+PRINT "am Boden "; HOP_HOOK(h, 0, -1)
+weiter(5, TRUE)
+PRINT "in der Luft "; HOP_HOOK(h, 0, -1); alle(); " "; HOP_STATE$(h)
+DIM r AS INTEGER = HOP_THINGS(h, "ranke")[0]
+PRINT HOP_THING_TYPE$(h, r); " "; HOP_THING_GET(h, r, "top_y"); " "; INT(HOP_THING_GET(h, r, "top_x")) = INT(HOP_X(h))
+weiter(30, FALSE)
+weiter(2, TRUE)
+PRINT "losgelassen "; HOP_STATE$(h); " "; LEN(HOP_THINGS(h, "ranke"))
+TRY
+    PRINT HOP_HOOK(h, 0, 0)
+CATCH err
+    PRINT err
+END TRY
+DIM o AS HOP = HOP_LOAD("ohne.hop")
+HOP_LEVEL_START(o, "a")
+TRY
+    PRINT HOP_HOOK(o, 1, -1)
+CATCH err
+    PRINT err
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+am Boden FALSE
+in der Luft TRUE jump hook swing
+rope 16.0 TRUE
+losgelassen jump 0
+HOP_HOOK: dx und dy sind beide 0 -- wohin soll der Haken?
+HOP_HOOK: in ohne.hop steht unter hero kein hook
 
 === eine plattform faellt und kommt wieder
 IMPORT "helfer.dh"

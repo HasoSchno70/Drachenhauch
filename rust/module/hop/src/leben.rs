@@ -116,6 +116,7 @@ impl Spiel {
         }
         for i in 0..self.w.dinge.len() {
             match self.w.dinge[i].sorte {
+                Sorte::Seil if self.w.dinge[i].geworfen => self.entfernen(i),
                 Sorte::Gegner | Sorte::Seil if self.w.dinge[i].da => self.heim(i),
                 Sorte::Schuss => self.entfernen(i),
                 Sorte::Plattform if self.gefallen(i) => {

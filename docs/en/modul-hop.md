@@ -253,6 +253,7 @@ Everything has a default; a hero without any lines runs and jumps at once.
 | `health`, `safe` | 1, 1000 | health and safe time after a hit |
 | `shoot shot ms [count]` | | what the hero shoots, the pause after it and what each shot costs |
 | `scatter item [number]` | | instead of health a hit costs what the hero has collected of it; at most this many (32) fly about |
+| `hook rope [px]` | | a grappling hook with this rope, reaching that far (160) |
 
 You write the **jump height** and not force and gravity: whether the hero
 gets over three tiles is in the file. `HOP_SET` changes a value during the
@@ -312,6 +313,25 @@ next hit catches it first. The lost ones do not go into a saved game.
 
 A hero with `ledge` holds on when it presses against a wall while falling and
 its head reaches the edge. Jump or up pulls it up, down lets go.
+
+### Grappling hook
+
+```text
+hero
+  hook ranke 200
+rope ranke
+```
+
+`HOP_HOOK(h, dx, dy)` throws the hook in this direction. It catches the first solid tile
+it meets within reach, but only above the hero's hand and only while she is in the air
+(not on a rope, not in water). Then she hangs from a rope of the kind `hook` names and
+swings as on any other: running gives momentum, up and down climbs, jumping lets go
+(events `hook` and `jump`). As soon as nobody hangs from it the rope is gone; it does not
+go into the saved game. `HOP_HOOK` returns whether it caught.
+
+```basic
+IF KEY_HIT(KEY_Z) THEN HOP_HOOK(h, HOP_FACING(h), -2)
+```
 
 ### Enemies
 
@@ -694,6 +714,7 @@ press itself.
 | Event | When |
 |---|---|
 | `jump`, `land`, `dash`, `grab`, `splash` | jumped, landed, dashed, at a ledge or a rope, into the water |
+| `hook` | the grappling hook caught |
 | `item` | something was collected (`gives` has already counted) |
 | `roll`, `charge` | started to roll, charged up a bit |
 | `loop` | rode into a loop |
@@ -962,6 +983,7 @@ END IF
 | `HOP_THING_HURT(hop, thing, amount = 1)` | hits an enemy; `FALSE` while it is safe after a hit |
 | `HOP_THING_SET_INPUT(hop, thing, x, y, jump = FALSE, run = FALSE, dash = FALSE)` | steers an enemy with `free` |
 | `HOP_ATTACK(hop, reach, height = 0, amount = 1, player = 0)` | a blow to the front, this many pixels far; returns how many enemies and blocks it hit |
+| `HOP_HOOK(hop, dx, dy, player = 0)` | throws the grappling hook (`hook` in `hero`) in this direction; returns whether it caught. It only works in the air, into the first solid tile above the hero within reach |
 | `HOP_SHOOT(hop, player = 0)` | shoots to the front, as `shoot` says; returns the shot, -1 = not now |
 | `HOP_LIFT(hop, player = 0)` | lifts the crate in front of the hero overhead, otherwise the one below, and returns its number, -1 = none there or no room |
 | `HOP_THROW(hop, vx = 200, vy = -140, player = 0)` | throws the carried crate to the front (pixels per second), with `vx` 0 it is put down; `FALSE` = no room |

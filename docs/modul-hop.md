@@ -252,6 +252,7 @@ Alles hat eine Vorgabe; eine Figur ganz ohne Zeilen läuft und springt sofort.
 | `health`, `safe` | 1, 1000 | Leben und sichere Zeit nach einem Treffer |
 | `shoot schuss ms [zähler]` | | womit sie schießt, die Pause danach und was jeder Schuss kostet |
 | `scatter gegenstand [anzahl]` | | ein Treffer kostet statt Leben, was sie davon gesammelt hat; höchstens so viele (32) fliegen umher |
+| `hook seil [px]` | | ein Enterhaken mit diesem Seil, der so weit reicht (160) |
 
 Man schreibt die **Sprunghöhe** und nicht Kraft und Schwerkraft: ob sie über
 drei Kacheln kommt, steht in der Datei. `HOP_SET` ändert einen Wert im
@@ -313,6 +314,25 @@ kommen die verlorenen nicht.
 Eine Figur mit `ledge` hält sich fest, wenn sie im Fallen gegen eine Wand
 drückt und ihr Kopf die Kante erreicht. Springen oder Hoch zieht sie hinauf,
 Runter lässt los.
+
+### Enterhaken
+
+```text
+hero
+  hook ranke 200
+rope ranke
+```
+
+`HOP_HOOK(h, dx, dy)` wirft den Haken in diese Richtung. Er greift in die erste feste
+Kachel, die er in Reichweite trifft, aber nur über ihrer Hand und nur, solange sie in der
+Luft ist (nicht am Seil, nicht im Wasser). Dann hängt sie an einem Seil der Art, die `hook`
+nennt, und schwingt wie an jedem anderen: Laufen gibt Schwung, hoch und runter klettert,
+Springen lässt los (Ereignisse `hook` und `jump`). Sobald niemand mehr daran hängt, ist
+das Seil weg; in den Spielstand kommt es nicht. `HOP_HOOK` liefert, ob er griff.
+
+```basic
+IF KEY_HIT(KEY_Z) THEN HOP_HOOK(h, HOP_FACING(h), -2)
+```
 
 ### Gegner
 
@@ -701,6 +721,7 @@ Was geschah, holt `HOP_NEXT$` ab, eines nach dem anderen, bis `""` kommt:
 | Ereignis | Wann |
 |---|---|
 | `jump`, `land`, `dash`, `grab`, `splash` | gesprungen, gelandet, Sprint, an einer Kante oder einem Seil, ins Wasser |
+| `hook` | der Enterhaken hat gegriffen |
 | `item` | etwas eingesammelt (`gives` hat schon gezählt) |
 | `roll`, `charge` | losgerollt, sich ein Stück aufgeladen |
 | `loop` | in einen Looping gefahren |
@@ -970,6 +991,7 @@ einem Level mit `scroll` bleibt es ein Bild.
 | `HOP_THING_HURT(hop, thing, amount = 1)` | trifft einen Gegner; `FALSE`, solange er nach einem Treffer sicher ist |
 | `HOP_THING_SET_INPUT(hop, thing, x, y, jump = FALSE, run = FALSE, dash = FALSE)` | lenkt einen Gegner mit `free` |
 | `HOP_ATTACK(hop, reach, height = 0, amount = 1, player = 0)` | ein Hieb nach vorn, so viele Pixel weit; liefert, wie viele Gegner und Blöcke er traf |
+| `HOP_HOOK(hop, dx, dy, player = 0)` | wirft den Enterhaken (`hook` unter `hero`) in diese Richtung; liefert, ob er griff. Er greift nur in der Luft, in die erste feste Kachel über ihr in Reichweite |
 | `HOP_SHOOT(hop, player = 0)` | schießt nach vorn, wie bei `shoot` steht; liefert den Schuss, -1 = gerade nicht |
 | `HOP_LIFT(hop, player = 0)` | hebt die Kiste vor der Figur über den Kopf, sonst die unter ihr, und liefert ihre Nummer, -1 = keine da oder kein Platz |
 | `HOP_THROW(hop, vx = 200, vy = -140, player = 0)` | wirft die getragene Kiste nach vorn (Pixel je Sekunde), mit `vx` 0 stellt sie sie ab; `FALSE` = kein Platz |

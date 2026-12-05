@@ -32,6 +32,7 @@ mod leben;
 mod looping;
 mod flut;
 mod kanone;
+mod haken;
 mod streuen;
 #[cfg(test)]
 mod kraftproben;
@@ -69,6 +70,8 @@ mod stossproben;
 mod flutproben;
 #[cfg(test)]
 mod kanonenproben;
+#[cfg(test)]
+mod hakenproben;
 #[cfg(test)]
 mod bossproben;
 mod seil;
@@ -709,6 +712,16 @@ fn shoot(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn hook(r: &mut Ruf) -> Result<(), Fehler> {
+    let (dx, dy) = (zahl(r, 1, "dx")?, zahl(r, 2, "dy")?);
+    let (s, p) = figur(r, 3)?;
+    if dx == 0.0 && dy == 0.0 { return Err(r.fehler("dx und dy sind beide 0 -- wohin soll der Haken?")); }
+    match s.haken_werfen(p, (dx, dy)) {
+        None => Err(r.fehler(&format!("in {} steht unter hero kein hook", s.k.name))),
+        Some(griff) => { r.gib_bool(griff); Ok(()) }
+    }
+}
+
 fn lift(r: &mut Ruf) -> Result<(), Fehler> {
     let (s, p) = figur(r, 1)?;
     r.gib_ganz(s.heben(p).map_or(-1, |i| i as i64));
@@ -869,6 +882,7 @@ modul!("hop",
         befehl!("HOP_THING_SET_INPUT", "HOP_THING_SET_INPUT(hop: HOP, thing: INTEGER, x: FLOAT, y: FLOAT, jump: BOOLEAN = FALSE, run: BOOLEAN = FALSE, dash: BOOLEAN = FALSE)", thing_set_input),
         befehl!("HOP_ATTACK", "HOP_ATTACK(hop: HOP, reach: INTEGER, height: INTEGER = 0, amount: INTEGER = 1, player: INTEGER = 0) AS INTEGER", attack),
         befehl!("HOP_SHOOT", "HOP_SHOOT(hop: HOP, player: INTEGER = 0) AS INTEGER", shoot),
+        befehl!("HOP_HOOK", "HOP_HOOK(hop: HOP, dx: FLOAT, dy: FLOAT, player: INTEGER = 0) AS BOOLEAN", hook),
         befehl!("HOP_LIFT", "HOP_LIFT(hop: HOP, player: INTEGER = 0) AS INTEGER", lift),
         befehl!("HOP_THROW", "HOP_THROW(hop: HOP, vx: FLOAT = 200, vy: FLOAT = -140, player: INTEGER = 0) AS BOOLEAN", throw),
         befehl!("HOP_CARRIED", "HOP_CARRIED(hop: HOP, player: INTEGER = 0) AS INTEGER", carried),
@@ -944,8 +958,8 @@ doku!(
         ("HOP_PLAYERS", "wie viele mitspielen", "how many play along"),
         ("HOP_COUNT", "wie viel gesammelt ist (gives)", "how much has been collected (gives)"),
         ("HOP_SET_COUNT", "setzt einen Zaehler", "sets a count"),
-        ("HOP_NEXT$", "das naechste Ereignis, \"\" = keins mehr: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, secret, loop, pipe, fire, warp, goal",
-                      "the next event, \"\" = none left: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, secret, loop, pipe, fire, warp, goal"),
+        ("HOP_NEXT$", "das naechste Ereignis, \"\" = keins mehr: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, secret, loop, pipe, fire, warp, hook, goal",
+                      "the next event, \"\" = none left: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, secret, loop, pipe, fire, warp, hook, goal"),
         ("HOP_EVENT_THING", "das Ding des Ereignisses, -1 ohne", "the thing of the event, -1 without one"),
         ("HOP_EVENT_PLAYER", "der Spieler, dem es geschah, ab 0; -1 = keinem", "the player it happened to, from 0; -1 = none"),
         ("HOP_EVENT_X", "wo es geschah", "where it happened"),
@@ -971,6 +985,7 @@ doku!(
         ("HOP_THING_HURT", "trifft einen Gegner; FALSE, solange er nach einem Treffer sicher ist", "hits an enemy; FALSE while it is safe after a hit"),
         ("HOP_THING_SET_INPUT", "lenkt einen Gegner mit free, wie HOP_SET_INPUT die Figur", "steers an enemy with free, like HOP_SET_INPUT the hero"),
         ("HOP_ATTACK", "ein Hieb nach vorn, reach Pixel weit; liefert, wie viele Gegner und Bloecke er traf", "a blow to the front, reach pixels far; returns how many enemies and blocks it hit"),
+        ("HOP_HOOK", "wirft den Enterhaken (hook unter hero) in diese Richtung; liefert, ob er griff. Er greift nur in der Luft, in die erste feste Kachel ueber ihr in Reichweite", "throws the grappling hook (hook in hero) in this direction; returns whether it caught. It only works in the air, into the first solid tile above the hero within reach"),
         ("HOP_SHOOT", "die Figur schiesst nach vorn, wie unter hero bei shoot steht; liefert den Schuss, -1 = gerade nicht", "the hero shoots to the front, as shoot says in hero; returns the shot, -1 = not now"),
         ("HOP_LIFT", "hebt die Kiste vor der Figur ueber den Kopf und liefert ihre Nummer, -1 = keine da oder kein Platz",
                      "lifts the crate in front of the hero overhead and returns its number, -1 = none there or no room"),
@@ -1062,6 +1077,8 @@ doku!(
         ("{} braucht friendly, sonst trifft er die Figur", "{} needs friendly, otherwise it hits the hero"),
         ("{} braucht gives mit mehr als 0, sonst gibt es nichts zu verlieren", "{} needs gives above 0, otherwise there is nothing to lose"),
         ("in {} steht unter hero kein shoot", "{} has no shoot in hero"),
+        ("in {} steht unter hero kein hook", "{} has no hook in hero"),
+        ("dx und dy sind beide 0 -- wohin soll der Haken?", "dx and dy are both 0 -- where should the hook go?"),
         ("ohne Einzug steht {} oder level, nicht '{}'", "without indentation stands {} or level, not '{}'"),
         ("{} steht hier fuer ein Ding der Art {}", "{} stands here for a thing of the kind {}"),
         ("{}: hier steht '{}' statt eines Namens", "{}: here stands '{}' instead of a name"),

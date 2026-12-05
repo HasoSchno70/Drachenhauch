@@ -605,3 +605,16 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   im selben Augenblick.
 * **Im Geist (`HOP_REPLAY$`) steht die Figur** in der Kanone und in der Röhre (`idle`):
   Das Format der Spur bleibt bei seinen sechzehn Zuständen.
+
+**Stufe 30** (2026-12-05): Enterhaken.
+
+* **Der Haken legt ein Seil.** `haken_werfen` stellt ein Seil (`rope`) mit dem Anker oben
+  und der Hand am Ende ins Level, und die Figur greift es wie jedes andere. Schwingen,
+  Klettern, Loslassen, Wände: alles aus `seil.rs`, nichts doppelt.
+* **Der Wurf trifft sofort,** ohne fliegenden Haken: Er geht in ganzen Pixeln die Richtung
+  entlang bis zur ersten festen Kachel. Plattformen greift er nicht, sie fahren davon.
+* **Nur über der Hand und nur in der Luft.** Ein Seil hängt nach unten; ein Anker unter
+  der Hand gäbe ein Seil, das steht. Vom Boden aus hinge sie an einem Seil, auf dem sie
+  steht, und ließe gleich wieder los.
+* **Das Seil ist weg, sobald niemand mehr daran hängt** (`Ding::geworfen`, in
+  `seil_frei`), beim Neuanfang sofort, und in den Spielstand kommt es nicht.

@@ -294,6 +294,8 @@ pub struct Ding {
     pub weg: u64,
     /// Ein verstreuter Gegenstand: so viele Schritte bleibt er noch.
     pub streut: u32,
+    /// Das Seil eines Enterhakens.
+    pub geworfen: bool,
     /// Mit HOP_THING_SET geaenderte eigene Werte.
     pub werte: Vec<(String, W)>,
 }

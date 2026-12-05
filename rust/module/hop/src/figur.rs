@@ -157,7 +157,7 @@ pub struct Figur {
     /// Eingerollt, und wie weit sie sich dafuer schon aufgeladen hat (0 bis 1).
     pub rollt: bool,
     spannt: f64,
-    klettert: bool,
+    pub klettert: bool,
     /// So lange fasst sie keine Leiter und keine Kante an.
     leiter_sperre: f64,
     /// Das Pixel der Kante, an der sie haengt, und ob sie sich hochzieht.
@@ -168,7 +168,7 @@ pub struct Figur {
     /// Die Kiste ueber ihrem Kopf und wie hoch die ist; so viel groesser ist sie.
     pub last: Option<(usize, i32)>,
     zug: f64,
-    nass: bool,
+    pub nass: bool,
     /// So viel Atem ist verbraucht, in Millisekunden.
     pub atem: f64,
     /// Wer mit einer Taste durch ein Tor kam, laesst sie erst los.
