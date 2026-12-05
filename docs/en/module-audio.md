@@ -103,6 +103,7 @@ frame (FLIP), non-blocking:
 |---|---|
 | `AUDIO_SET_PAN_POS(ch, p)` | set the position directly, 0 = left .. 1 = right (ends a running animation) — formerly `AUDIO_PAN_POS` |
 | `AUDIO_SET_PAN(ch, pan)` | position on the scale -1 (left) .. 0 (centre) .. 1 (right) like `AUDIO_BUS_PAN` and `AUDIO_SOUND_MIX` |
+| `AUDIO_GET_PAN(ch)` → FLOAT | where the sound started last stands, -1 .. 1 -- also in the middle of a slide or a swing; a new `AUDIO_PLAY` starts in the centre (0) |
 | `AUDIO_PAN_SLIDE(ch, from, to, duration_ms[, easing$])` | one-time move from → to; stays at the target |
 | `AUDIO_SET_PAN_SLIDE(ch, from, to, duration_ms[, easing$])` | the same move on the scale -1..1 |
 | `AUDIO_AUTOPAN(ch, period_s[, depth])` | endless swinging left↔right (starts left); `depth` 0..1 = deflection around the centre, `period_s <= 0` switches it off |

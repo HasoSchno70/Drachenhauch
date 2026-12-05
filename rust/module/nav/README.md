@@ -10,7 +10,7 @@ Hindernissen, der kürzeste Weg um Ecken, Sichtlinien und viele Figuren,
 die einander ausweichen (ORCA).
 
 ```bash
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.58/drachenhauch-modul-nav.zip --als nav
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-nav.zip --als nav
 ```
 
 ```basic

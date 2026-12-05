@@ -372,3 +372,75 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   sich selbst.
 * **Ein eigener Befehl statt einer Taste in `HOP_SET_INPUT`:** Ob die Figur
   überhaupt heben kann, entscheidet das Programm.
+
+**Stufe 8** (2026-12-04): eine Zeichenhilfe und Plattformen im Takt.
+
+* **Die Zeichenhilfe ist Drachenhauch, nicht Rust** (`rust/module/hop/view.dh`, im
+  Paket dabei). Wer mehr will, liest sie oder kopiert sie; das Modul braucht sie nicht.
+* **Formen zuerst, Bilder nach und nach.** Ein Spiel soll sich spielen lassen, bevor
+  jemand gemalt hat.
+* **Eine durchlässige Plattform ist `offen` wie eine Tür.** Bewegung, Kisten und
+  Gegner kennen das schon und brauchten keine neue Regel.
+* **Niemand wird eingeschlossen:** Sie wird erst fest, wenn keiner mehr darin steckt.
+  Sonst hinge es am Zufall, ob man stirbt.
+* **Der Takt folgt der Uhr des Levels,** nicht dem Spieler. Ein Geist und ein
+  wiederholter Lauf sehen darum dieselben Plattformen.
+
+**Stufe 9** (2026-12-04): Luft beim Tauchen und Gegenstände, die etwas geben.
+
+* **Ohne `breath` taucht man ewig,** wie bisher. Alte Level ändern sich nicht.
+* **Gezählt wird verbrauchte Luft,** nicht die übrige. So ist die Figur voll, wenn der
+  Wert mitten im Tauchen dazukommt oder steigt.
+* **Ein `boost` gilt allen,** wie die Zähler. Sonst käme zu zweit nur einer weiter.
+* **Was nur auf Zeit wirkt, steht nicht im Spielstand.** Gesichert wird, was die Figur
+  ohne kann.
+
+**Stufe 10** (2026-12-04): Gleiten, Stampfen und Tore.
+
+* **Beides sind Werte der Figur,** also auch Power-ups (`boost glide 50`).
+* **Zwei Zustände mehr, als ein gespeicherter Lauf fasst:** Ein Geist zeigt `glide` und
+  `pound` als `fall`. So bleiben alte Läufe gültig.
+* **Stampfen gilt nur, wenn man Runter in der Luft drückt.** Wer es schon hielt, ließ
+  sich gerade durch ein Brett fallen oder duckte sich.
+* **Ein Tor lässt niemanden gleich zurück:** Erst muss die Figur es verlassen oder die
+  Taste loslassen.
+
+**Stufe 11** (2026-12-04): Panzer zum Wegtreten.
+
+* **Ein Panzer ist derselbe Gegner,** nur lenkt ihn keiner mehr. Schrägen, Plattformen
+  und Wasser gelten ohne eine Zeile extra, und wacht er auf, läuft er weiter.
+* **Weh tut er nur, wenn er beim Berühren auf einen zukommt.** Sonst verletzte sich, wer
+  dem eigenen Panzer hinterherrennt.
+
+**Stufe 12** (2026-12-04): Plattformen, die fallen.
+
+* **Sie kommen immer wieder,** auch ohne `back`, und mit der Figur sofort. Sonst steckte
+  fest, wer den Sprung nicht schafft.
+* **Eine fahrende kommt dorthin zurück, wo sie jetzt wäre.** So bleibt sie mit den
+  anderen im Takt.
+
+**Stufe 13** (2026-12-04): Schalter auf Zeit.
+
+* **`toggles` hat keine Zeit.** Ob ein zweiter Tritt zurückschaltet oder verlängert, wäre
+  Auslegungssache.
+* **`opens` und `holds` an derselben Tür gelten zusammen:** Sie bleibt offen, solange einer
+  der Schalter an ist. Vorher schloss eine losgelassene Platte auch, was ein Hebel geöffnet hatte.
+* **Der Spielstand hält die Zeit nicht fest.** Geladen geht ein solcher Schalter sofort zurück.
+
+**Stufe 14** (2026-12-04): Schießen, und Panzer bleiben liegen.
+
+* **Ein Panzer kehrt zweimal um** und bleibt an der nächsten Wand liegen. Zwischen zwei
+  Wänden sauste er sonst für immer hin und her. Ein Block, den er bricht, zählt nicht.
+* **Geschossen wird mit einem Befehl,** nicht mit einer Eingabe wie beim Springen: Welche
+  Taste es ist und ob vorher etwas anderes gilt (ein Stein in der Hand), weiß das Programm.
+* **Der Vorrat ist ein Zähler** wie jeder andere. So ist ein Power-up zum Schießen eine Zeile
+  mit `gives`.
+
+**Stufe 15** (2026-12-04): Wachsen und eine Kamera, die fährt.
+
+* **Wachsen ist ein Wert wie jeder andere** (`grow`), kein eigener Zustand. Passt sie nicht
+  unter die Decke, bleibt sie klein, bis Platz ist.
+* **`hit` macht jeden `boost` zum Schild,** nicht nur das Wachsen.
+* **Die fahrende Kamera drückt erst tot, wer ganz aus dem Bild ist.** Wer nur halb hinter dem
+  Rand steckt, kommt vielleicht noch über die Wand.
+* **Ohne `HOP_CAMERA_SET` fährt nichts.** Ein Rand braucht ein Bild.

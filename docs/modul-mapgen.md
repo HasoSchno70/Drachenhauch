@@ -12,7 +12,7 @@ Programm das Ergebnis abholt. `mapgen` ist ein
 
 ```bash
 dhrt paket suche karte
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.57/drachenhauch-modul-mapgen.zip --als mapgen
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-mapgen.zip --als mapgen
 ```
 
 Das legt die Bibliothek für alle Systeme nach `pakete/mapgen/`. Selbst

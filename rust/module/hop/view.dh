@@ -1,0 +1,376 @@
+' view -- draws a whole hop level, so that a game is playable before it has
+' any pictures. Replace shape by shape with your own images, or draw
+' yourself from the start: the module hop does not need this file.
+'
+'   IMPORT "hop"
+'   IMPORT "hop/view.dh"
+'   DIM h AS HOP = HOP_LOAD("forest.hop")
+'   HOP_LEVEL_START(h, "start")
+'   SCREEN(480, 270, "Forest", 2)
+'   DIM v AS HopView = NEW HopView(h, 480, 270)
+'   ... in the loop:
+'   v.Control()
+'   HOP_STEP(h, DELTA())
+'   v.Draw()
+
+IMPORT "hop"
+IMPORT "camera"
+
+CLASS HopView
+    DIM world AS HOP
+    DIM wide AS INTEGER
+    DIM high AS INTEGER
+    DIM colors AS MAP OF INTEGER
+    DIM images AS MAP OF INTEGER
+    DIM frames AS MAP OF INTEGER
+    DIM tiles AS MAP OF INTEGER
+    DIM tileset AS INTEGER
+    DIM firstTile AS INTEGER
+    DIM boxes AS BOOLEAN
+    DIM lastX AS ARRAY OF INTEGER
+
+    ' `width` and `height`: how many pixels of the world fit on the screen.
+    ' A level has to be running.
+    SUB Init(hop AS HOP, width AS INTEGER, height AS INTEGER)
+        world = hop
+        wide = width
+        high = height
+        tileset = -1
+        lastX = [0, 0, 0, 0]
+        colors = {
+            "sky": RGB(24, 28, 54), "solid": RGB(52, 68, 78), "top": RGB(96, 176, 118),
+            "ice": RGB(160, 208, 236), "belt": RGB(120, 116, 140), "bridge": RGB(176, 128, 82),
+            "ladder": RGB(176, 128, 82), "water": RGBA(80, 150, 220, 110), "spikes": RGB(206, 112, 140),
+            "goal": RGBA(200, 240, 255, 150), "hero": RGB(226, 96, 92), "hero2": RGB(92, 160, 226),
+            "hero3": RGB(240, 190, 80), "hero4": RGB(150, 200, 110), "item": RGB(255, 220, 130),
+            "mark": RGB(150, 160, 190), "platform": RGB(176, 128, 82), "enemy": RGB(190, 120, 210),
+            "shot": RGB(250, 160, 120), "door": RGB(150, 156, 176), "block": RGB(140, 104, 78),
+            "crate": RGB(168, 136, 96), "rope": RGB(140, 170, 110)
+        }
+    END SUB
+
+    ' Arrow keys or WASD and Space, the first gamepad too. With several
+    ' players the first has WASD and Space, the second the arrow keys, Enter
+    ' and the gamepad. X (the second: right Shift) shoots, if the hero can.
+    SUB Control(player AS INTEGER = 0)
+        DIM left AS BOOLEAN = player = 0 AND KEY_DOWN("A")
+        DIM right AS BOOLEAN = player = 0 AND KEY_DOWN("D")
+        DIM up AS BOOLEAN = player = 0 AND KEY_DOWN("W")
+        DIM down AS BOOLEAN = player = 0 AND KEY_DOWN("S")
+        DIM jump AS BOOLEAN = player = 0 AND KEY_DOWN(KEY_SPACE)
+        DIM fire AS BOOLEAN = player = 0 AND KEY_DOWN("X")
+        DIM x AS FLOAT
+        DIM y AS FLOAT
+        IF player = MIN(HOP_PLAYERS(world), 2) - 1 THEN
+            left = left OR KEY_DOWN(KEY_LEFT)
+            right = right OR KEY_DOWN(KEY_RIGHT)
+            up = up OR KEY_DOWN(KEY_UP)
+            down = down OR KEY_DOWN(KEY_DOWN)
+            jump = jump OR KEY_DOWN(KEY_ENTER)
+            fire = fire OR KEY_DOWN(KEY_RSHIFT)
+            IF JOYSTICK_COUNT() > 0 THEN
+                x = JOYSTICK_AXIS(0, 0)
+                y = JOYSTICK_AXIS(0, 1)
+                IF ABS(x) < 0.25 THEN x = 0
+                IF ABS(y) < 0.25 THEN y = 0
+                jump = jump OR JOYSTICK_DOWN(0, 0)
+                fire = fire OR JOYSTICK_DOWN(0, 2)
+            END IF
+        END IF
+        ' Both directions at once, as when turning in mid-air: the new one counts.
+        IF left AND right THEN
+            x = -lastX[player]
+        ELSE
+            lastX[player] = IIF(right, 1, 0) - IIF(left, 1, 0)
+            x = x + lastX[player]
+        END IF
+        y = y + IIF(down, 1, 0) - IIF(up, 1, 0)
+        HOP_SET_INPUT(world, x, y, jump, player: player)
+        IF fire AND HOP_GET(world, "shots", player) <> 0 THEN HOP_SHOOT(world, player)
+    END SUB
+
+    ' The colour of a thing from the file ("coin"), of a whole kind of things
+    ' ("enemy"), of tiles ("solid", "water" ...), of the hero or of the sky.
+    ' -1 for the sky: do not clear the screen, there is a background already.
+    SUB SetColor(name AS STRING, colour AS INTEGER)
+        colors[LOWER$(name)] = colour
+    END SUB
+
+    ' An image instead of the shape, for a thing from the file or for "hero".
+    ' With `count` frames side by side it moves. An enemy in its shell has an
+    ' image of its own if there is one: "turtle_shell" for "turtle".
+    SUB SetImage(name AS STRING, image AS INTEGER, count AS INTEGER = 1)
+        images[LOWER$(name)] = image
+        frames[LOWER$(name)] = MAX(1, count)
+    END SUB
+
+    ' An image for a character of the map, for example "#".
+    SUB SetTile(character AS STRING, image AS INTEGER)
+        tiles[STR$(ASC(character))] = image
+    END SUB
+
+    ' The tileset of a map from Tiled; `first` is its firstgid.
+    SUB SetTileset(image AS INTEGER, first AS INTEGER = 1)
+        tileset = image
+        firstTile = first
+    END SUB
+
+    ' Draws the hit boxes over everything.
+    SUB ShowBoxes(on AS BOOLEAN)
+        boxes = on
+    END SUB
+
+    ' The whole level as the camera of hop sees it. Afterwards (0, 0) is the
+    ' corner of the screen again.
+    SUB Draw()
+        DIM i AS INTEGER
+        IF colors["sky"] <> -1 THEN CLS(colors["sky"])
+        HOP_CAMERA_SET(world, wide, high)
+        CAMERA_SET(INT(HOP_CAMERA_X(world)), INT(HOP_CAMERA_Y(world)))
+        DrawTiles(FALSE)
+        FOR EACH i IN HOP_THINGS(world)
+            DrawThing(i)
+        NEXT
+        FOR i = HOP_PLAYERS(world) - 1 TO 0 STEP -1
+            DrawHero(i)
+        NEXT
+        DrawTiles(TRUE)
+        CAMERA_RESET()
+        DrawSign()
+    END SUB
+
+    ' ------------------------------------------------------------ inside
+
+    FUNCTION ColorOf(name AS STRING, other AS STRING) AS INTEGER
+        IF MAP_HAS(colors, LOWER$(name)) THEN RETURN colors[LOWER$(name)]
+        RETURN colors[other]
+    END FUNCTION
+
+    ' Water lies over the things, everything else below them.
+    SUB DrawTiles(water AS BOOLEAN)
+        DIM k AS INTEGER = HOP_TILE_SIZE(world)
+        DIM c0 AS INTEGER = INT(HOP_CAMERA_X(world)) \ k
+        DIM r0 AS INTEGER = INT(HOP_CAMERA_Y(world)) \ k
+        DIM n AS INTEGER = wide \ k + 2
+        DIM t AS ARRAY OF INTEGER = HOP_TILES(world, c0, r0, n, high \ k + 2)
+        DIM i AS INTEGER
+        ' From below, so that the edge of a slope lies over the ground.
+        FOR i = LEN(t) - 1 TO 0 STEP -1
+            IF t[i] = 0 THEN CONTINUE
+            DIM column AS INTEGER = c0 + i MOD n
+            DIM row AS INTEGER = r0 + i \ n
+            DIM kind AS STRING = HOP_TILE$(world, column, row)
+            IF (kind = "water") <> water THEN CONTINUE
+            IF tileset >= 0 THEN
+                DrawFromTileset(t[i], column * k, row * k, k)
+            ELSEIF MAP_HAS(tiles, STR$(t[i])) THEN
+                DRAWIMAGE(tiles[STR$(t[i])], column * k, row * k, k, k)
+            ELSE
+                DrawTile(kind, column * k, row * k, k, HOP_TILE$(world, column, row - 1))
+            END IF
+        NEXT
+    END SUB
+
+    SUB DrawFromTileset(number AS INTEGER, x AS INTEGER, y AS INTEGER, k AS INTEGER)
+        DIM n AS INTEGER = number - firstTile
+        DIM columns AS INTEGER = MAX(1, IMAGE_WIDTH(tileset) \ k)
+        IF n >= 0 THEN DRAWIMAGE(tileset, x, y, k, k, sx: (n MOD columns) * k, sy: (n \ columns) * k, sw: k, sh: k)
+    END SUB
+
+    SUB DrawTile(kind AS STRING, x AS INTEGER, y AS INTEGER, k AS INTEGER, above AS STRING)
+        DIM i AS INTEGER
+        SELECT CASE kind
+        CASE "solid", "ice", "belt_left", "belt_right"
+            BOX(x, y, x + k - 1, y + k - 1, colors["solid"])
+            IF kind = "ice" THEN
+                BOX(x, y, x + k - 1, y + k \ 5, colors["ice"])
+            ELSEIF kind <> "solid" THEN
+                BOX(x, y, x + k - 1, y + k \ 5, colors["belt"])
+            ELSEIF above = "empty" OR above = "spikes" OR above = "goal" OR above = "ladder" THEN
+                BOX(x, y, x + k - 1, y + k \ 8, colors["top"])
+            END IF
+        CASE "slope_up"
+            DrawSlope(x, y, k, 0, k, TRUE)
+        CASE "slope_down"
+            DrawSlope(x, y, k, k, 0, TRUE)
+        CASE "slope_up_low"
+            DrawSlope(x, y, k, 0, k \ 2, TRUE)
+        CASE "slope_up_high"
+            DrawSlope(x, y, k, k \ 2, k, TRUE)
+        CASE "slope_down_high"
+            DrawSlope(x, y, k, k, k \ 2, TRUE)
+        CASE "slope_down_low"
+            DrawSlope(x, y, k, k \ 2, 0, TRUE)
+        CASE "bridge_up"
+            DrawSlope(x, y, k, 0, k, FALSE)
+        CASE "bridge_down"
+            DrawSlope(x, y, k, k, 0, FALSE)
+        CASE "bridge"
+            BOX(x, y, x + k - 1, y + k \ 4, colors["bridge"])
+        CASE "ladder"
+            BOX(x + k \ 8, y, x + k \ 8 + 1, y + k - 1, colors["ladder"])
+            BOX(x + k - k \ 8 - 2, y, x + k - k \ 8 - 1, y + k - 1, colors["ladder"])
+            FOR i = k \ 4 TO k - 1 STEP k \ 2
+                BOX(x + k \ 8, y + i, x + k - k \ 8 - 1, y + i + 1, colors["ladder"])
+            NEXT
+        CASE "water", "goal"
+            BOX(x, y, x + k - 1, y + k - 1, colors[kind])
+        CASE "spikes"
+            TRIANGLE(x, y + k, x + k \ 4, y + k \ 2, x + k \ 2, y + k, colors["spikes"])
+            TRIANGLE(x + k \ 2, y + k, x + k - k \ 4, y + k \ 2, x + k, y + k, colors["spikes"])
+        END SELECT
+    END SUB
+
+    ' A slope from `a` pixels high on the left to `b` on the right.
+    SUB DrawSlope(x AS INTEGER, y AS INTEGER, k AS INTEGER, a AS INTEGER, b AS INTEGER, filled AS BOOLEAN)
+        DIM i AS INTEGER
+        FOR i = 0 TO k - 1
+            DIM top AS INTEGER = y + k - (a + (b - a) * (i + IIF(b > a, 1, 0)) \ k)
+            IF filled AND top < y + k THEN BOX(x + i, top, x + i, y + k - 1, colors["solid"])
+            BOX(x + i, top, x + i, top + k \ 8, IIF(filled, colors["top"], colors["bridge"]))
+        NEXT
+    END SUB
+
+    SUB DrawPicture(name AS STRING, x AS INTEGER, y AS INTEGER, facing AS INTEGER, moves AS BOOLEAN, tint AS INTEGER = -1)
+        DIM image AS INTEGER = images[name]
+        DIM w AS INTEGER = IMAGE_WIDTH(image) \ frames[name]
+        DIM tall AS INTEGER = IMAGE_HEIGHT(image)
+        DIM n AS INTEGER = IIF(moves, INT(GET_TIME() * 10) MOD frames[name], 0)
+        DRAWIMAGE(image, x - w \ 2, y - tall, w, tall, tint: IIF(tint = -1, RGB(255, 255, 255), tint), flip_x: facing < 0, sx: n * w, sy: 0, sw: w, sh: tall)
+    END SUB
+
+    SUB DrawThing(i AS INTEGER)
+        DIM x AS INTEGER = INT(HOP_THING_X(world, i))
+        DIM y AS INTEGER = INT(HOP_THING_Y(world, i))
+        DIM w AS INTEGER = HOP_THING_GET(world, i, "width")
+        DIM tall AS INTEGER = HOP_THING_GET(world, i, "height")
+        DIM name AS STRING = LOWER$(HOP_THING_KIND$(world, i))
+        DIM kind AS STRING = HOP_THING_TYPE$(world, i)
+        DIM state AS STRING = HOP_THING_STATE$(world, i)
+        DIM facing AS INTEGER = HOP_THING_FACING(world, i)
+        DIM colour AS INTEGER = ColorOf(name, kind)
+        DIM x1 AS INTEGER = x - w \ 2
+        DIM x2 AS INTEGER = x1 + w - 1
+        DIM y1 AS INTEGER = y - tall
+        ' A blinking platform: only its outline while it lets things through,
+        ' and it flickers just before that.
+        DIM gone AS BOOLEAN = kind = "platform" AND state = "open"
+        IF kind = "platform" AND NOT gone THEN
+            DIM left AS INTEGER = INT(HOP_THING_GET(world, i, "left", 9999))
+            gone = left < 400 AND (left \ 80) MOD 2 = 0
+        END IF
+        ' Trembles before it breaks or falls.
+        IF state = "on" AND (kind = "platform" OR kind = "block") THEN
+            DIM shake AS INTEGER = INT(SIN(GET_TIME() * 60) * 1.5)
+            x = x + shake
+            x1 = x1 + shake
+            x2 = x2 + shake
+        END IF
+        DIM shell AS BOOLEAN = state = "shell" OR state = "roll"
+        IF shell AND MAP_HAS(images, name + "_shell") THEN name = name + "_shell"
+        IF kind = "rope" THEN
+            LINEW(HOP_THING_GET(world, i, "top_x"), HOP_THING_GET(world, i, "top_y"), x, y, 2, colour)
+        ELSEIF MAP_HAS(images, name) THEN
+            DrawPicture(name, x, y, facing, TRUE, IIF(gone, RGBA(255, 255, 255, 80), -1))
+        ELSEIF gone THEN
+            DrawFrame(x1, y1, x2, y - 1, colour)
+        ELSE
+            SELECT CASE kind
+            CASE "item", "shot"
+                ELLIPSE(x1, y1, x2, y - 1, colour)
+            CASE "enemy"
+                IF shell THEN
+                    ' Rolled up; it flickers before it comes out again.
+                    IF state = "roll" OR HOP_THING_GET(world, i, "left") > 900 OR INT(GET_TIME() * 12) MOD 2 = 0 THEN ELLIPSE(x1, y - tall * 2 \ 3, x2, y - 1, colour)
+                    DrawFrame(x1 + 2, y - tall \ 3, x2 - 2, y - 1, colors["solid"])
+                    RETURN
+                END IF
+                ELLIPSE(x1, y1, x2, y - 1 + tall \ 4, colour)
+                BOX(x + facing * w \ 4 - 1, y1 + tall \ 3, x + facing * w \ 4, y1 + tall \ 3 + 1, RGB(30, 26, 40))
+            CASE "mark"
+                ' Only a frame; filled once it has been reached or pressed. It blinks
+                ' before its time is up.
+                IF state = "on" AND (HOP_THING_GET(world, i, "left", 1000) > 900 OR INT(GET_TIME() * 12) MOD 2 = 0) THEN BOX(x1, y1, x2, y - 1, colour) ELSE DrawFrame(x1, y1, x2, y - 1, colour)
+            CASE "door"
+                BOX(x1, y1, x2, IIF(state = "open", y1 + 3, y - 1), colour)
+            CASE "crate"
+                BOX(x1, y1, x2, y - 1, colour)
+                LINE(x1 + 2, y1 + 2, x2 - 2, y - 3, colors["block"])
+                LINE(x2 - 2, y1 + 2, x1 + 2, y - 3, colors["block"])
+            CASE ELSE
+                BOX(x1, y1, x2, y - 1, colour)
+            END SELECT
+        END IF
+        IF boxes AND kind <> "rope" THEN DrawFrame(x1, y1, x2, y - 1, RGB(255, 255, 0))
+    END SUB
+
+    SUB DrawFrame(x1 AS INTEGER, y1 AS INTEGER, x2 AS INTEGER, y2 AS INTEGER, colour AS INTEGER)
+        BOX(x1, y1, x2, y1, colour)
+        BOX(x1, y2, x2, y2, colour)
+        BOX(x1, y1, x1, y2, colour)
+        BOX(x2, y1, x2, y2, colour)
+    END SUB
+
+    SUB DrawHero(p AS INTEGER)
+        DIM x AS INTEGER = INT(HOP_X(world, p))
+        DIM y AS INTEGER = INT(HOP_Y(world, p))
+        DIM w AS INTEGER = HOP_GET(world, "width", p)
+        DIM tall AS INTEGER = HOP_GET(world, "height", p)
+        DIM state AS STRING = HOP_STATE$(world, p)
+        DIM name AS STRING = IIF(p = 0, "hero", "hero" + STR$(p + 1))
+        DIM load AS INTEGER = HOP_CARRIED(world, p)
+        IF load >= 0 THEN tall = tall - HOP_THING_GET(world, load, "height")
+        ' The air while diving, as a bar over the head.
+        DIM air AS FLOAT = HOP_GET(world, "breath_left", p)
+        IF HOP_HEALTH(world, p) > 0 AND air < HOP_GET(world, "breath", p) THEN
+            BOX(x - 10, y - tall - 8, x + 9, y - tall - 6, RGBA(0, 0, 0, 160))
+            BOX(x - 10, y - tall - 8, x - 10 + INT(19 * air / HOP_GET(world, "breath", p)), y - tall - 6, RGB(200, 236, 255))
+        END IF
+        ' Safe after a hit: it blinks.
+        IF HOP_HEALTH(world, p) = 0 OR (state = "hurt" AND INT(GET_TIME() * 12) MOD 2 = 0) THEN RETURN
+        IF MAP_HAS(images, name) OR MAP_HAS(images, "hero") THEN
+            DrawPicture(IIF(MAP_HAS(images, name), name, "hero"), x, y, HOP_FACING(world, p), state <> "idle" AND state <> "duck" AND state <> "hang")
+        ELSE
+            BOX(x - w \ 2, y - tall, x - w \ 2 + w - 1, y - 1, colors[name])
+            BOX(x + HOP_FACING(world, p) * w \ 4 - 1, y - tall + 4, x + HOP_FACING(world, p) * w \ 4, y - tall + 6, RGB(30, 26, 40))
+        END IF
+        ' Gliding: something like a kite over the head.
+        IF state = "glide" THEN TRIANGLE(x - w, y - tall - 2, x, y - tall - 8, x + w, y - tall - 2, colors["bridge"])
+        IF boxes THEN DrawFrame(x - w \ 2, y - tall, x - w \ 2 + w - 1, y - 1, RGB(255, 255, 0))
+    END SUB
+
+    ' A mark with a value `text` is a sign: it speaks when the hero is there.
+    SUB DrawSign()
+        DIM i AS INTEGER
+        FOR EACH i IN HOP_THINGS(world)
+            IF HOP_THING_TYPE$(world, i) <> "mark" THEN CONTINUE
+            IF ABS(HOP_THING_X(world, i) - HOP_X(world)) > 20 OR ABS(HOP_THING_Y(world, i) - HOP_Y(world)) > 30 THEN CONTINUE
+            DIM t AS STRING = STR$(HOP_THING_GET(world, i, "text", ""))
+            IF t = "" THEN CONTINUE
+            DrawText(t)
+            RETURN
+        NEXT
+    END SUB
+
+    ' Centred at the top, broken between words.
+    SUB DrawText(t AS STRING)
+        DIM lines AS ARRAY OF STRING
+        DIM line AS STRING
+        DIM word AS STRING
+        FOR EACH word IN SPLIT$(t, " ")
+            IF line <> "" AND TEXT_WIDTH(line + " " + word) > wide - 40 THEN
+                ARRAY_PUSH(lines, line)
+                line = word
+            ELSE
+                line = IIF(line = "", word, line + " " + word)
+            END IF
+        NEXT
+        ARRAY_PUSH(lines, line)
+        DIM tall AS INTEGER = TEXT_HEIGHT() + 2
+        BOX(0, 8, wide - 1, 15 + LEN(lines) * tall, RGBA(0, 0, 0, 160))
+        DIM i AS INTEGER
+        FOR i = 0 TO LEN(lines) - 1
+            TEXT((wide - TEXT_WIDTH(lines[i])) \ 2, 12 + i * tall, lines[i], RGB(255, 255, 255))
+        NEXT
+    END SUB
+END CLASS

@@ -103,6 +103,7 @@ pro Frame (FLIP), nicht-blockierend:
 |---|---|
 | `AUDIO_SET_PAN_POS(ch, p)` | Position direkt setzen, 0 = links .. 1 = rechts (beendet eine laufende Animation) — bisher `AUDIO_PAN_POS` |
 | `AUDIO_SET_PAN(ch, pan)` | Position in der Skala -1 (links) .. 0 (Mitte) .. 1 (rechts) wie `AUDIO_BUS_PAN` und `AUDIO_SOUND_MIX` |
+| `AUDIO_GET_PAN(ch)` → FLOAT | wo der zuletzt gestartete Klang steht, -1 .. 1 -- auch mitten in einer Wanderung oder einem Pendel; ein neues `AUDIO_PLAY` beginnt in der Mitte (0) |
 | `AUDIO_PAN_SLIDE(ch, from, to, duration_ms[, easing$])` | einmalige Wanderung von → nach; bleibt am Ziel stehen |
 | `AUDIO_SET_PAN_SLIDE(ch, from, to, duration_ms[, easing$])` | dieselbe Wanderung in der Skala -1..1 |
 | `AUDIO_AUTOPAN(ch, period_s[, depth])` | endloses Pendeln links↔rechts (startet links); `depth` 0..1 = Auslenkung um die Mitte, `period_s <= 0` schaltet ab |

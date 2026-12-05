@@ -524,3 +524,58 @@ AUDIO_BUS_VOLUME: die Lautstaerke ist 0..1, erhalten 2
 AUDIO_PITCH: faktor muss > 0 und <= 64 sein, erhalten 100
 AUDIO_SET_PAN: pan ist -1..1, erhalten 2
 sfx mit alten und neuen namen
+
+=== audio_get_pan sagt, wo der klang steht
+' Kira kann das Pan nur setzen; die Laufzeit merkt es sich. Eine Wanderung
+' und das Pendel stehen mittendrin dazwischen, ausgeschaltet bleibt das
+' Pendel stehen, ein neues AUDIO_PLAY beginnt in der Mitte, und eine
+' Wiederholung (AUDIO_PLAY mit Anzahl) behaelt ihren Platz.
+IMPORT "audio"
+DIM t AS SOUND : t = AUDIO_TONE(440, 3000, "sine", 0.5)
+PRINT "neu "; AUDIO_GET_PAN(t)
+AUDIO_PLAY(t)
+AUDIO_SET_PAN(t, -0.5)
+PRINT "gesetzt "; AUDIO_GET_PAN(t)
+AUDIO_PAN(t, 1, 0)
+PRINT "links und rechts "; AUDIO_GET_PAN(t)
+AUDIO_SET_PAN_POS(t, 0.75)
+PRINT "pos "; AUDIO_GET_PAN(t)
+AUDIO_SET_PAN_SLIDE(t, -1, 1, 800)
+SLEEP(400)
+DIM p AS FLOAT = AUDIO_GET_PAN(t)
+PRINT "mitten im gleiten "; p > -0.8 AND p < 0.8
+SLEEP(600)
+PRINT "am ziel "; AUDIO_GET_PAN(t)
+AUDIO_AUTOPAN_MS(t, 4000)
+PRINT "pendel startet links "; AUDIO_GET_PAN(t) < -0.9
+SLEEP(700)
+AUDIO_AUTOPAN(t, 0)
+p = AUDIO_GET_PAN(t)
+SLEEP(300)
+PRINT "pendel aus bleibt stehen "; p > -0.9 AND p < 0.9 AND AUDIO_GET_PAN(t) = p
+AUDIO_PLAY(t)
+PRINT "neues play "; AUDIO_GET_PAN(t)
+DIM k AS SOUND : k = AUDIO_TONE(440, 60, "sine", 0.5)
+AUDIO_PLAY(k, 3)
+AUDIO_SET_PAN(k, 1)
+SLEEP(150)
+PRINT "wiederholung "; AUDIO_GET_PAN(k)
+TRY
+    PRINT AUDIO_GET_PAN(99)
+CATCH e
+    PRINT e
+END TRY
+--- umgebung
+DHRT_OHNE_AUDIO=1
+--- erwartet
+neu 0.0
+gesetzt -0.5
+links und rechts -1.0
+pos 0.5
+mitten im gleiten TRUE
+am ziel 1.0
+pendel startet links TRUE
+pendel aus bleibt stehen TRUE
+neues play 0.0
+wiederholung 1.0
+AUDIO_GET_PAN: ungueltiges SOUND-Handle 99

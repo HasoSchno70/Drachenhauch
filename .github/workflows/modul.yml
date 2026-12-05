@@ -129,6 +129,8 @@ jobs:
           for f in paket.json README.md LICENSE LICENSE-MIT LICENSE-APACHE; do
             if [ -f "$PFAD/$f" ]; then cp "$PFAD/$f" "paket/$MODUL/"; fi
           done
+          # Drachenhauch-Dateien dazu: IMPORT "<name>/<datei>.dh".
+          find "$PFAD" -maxdepth 1 -name '*.dh' -exec cp {} "paket/$MODUL/" ';'
           # Je System genau eine Bibliothek -- sonst fehlte dort das Modul.
           for p in windows-x86_64 linux-x86_64 linux-aarch64 macos-aarch64; do
             n=$(ls "paket/$MODUL/$p" 2>/dev/null | wc -l)

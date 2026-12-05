@@ -306,8 +306,8 @@ Unterordner seines Systems, eine Stufe höher.
 Bibliotheken bei. Das übernimmt der wiederverwendbare Workflow
 [`.github/workflows/modul.yml`](../.github/workflows/modul.yml) dieses
 Repositorys: er baut auf Windows, Linux (x86_64 und aarch64) und macOS und
-packt ein ZIP mit `name/<system>/<bibliothek>`, `paket.json` und
-`README.md`. Den Workflow, der ihn ruft und das ZIP an das Release eines
+packt ein ZIP mit `name/<system>/<bibliothek>`, `paket.json`, `README.md` und
+den `.dh`-Dateien daneben (`IMPORT "name/datei.dh"`). Den Workflow, der ihn ruft und das ZIP an das Release eines
 Tags hängt, legt `dhrt modul neu` schon an:
 
 ```bash
