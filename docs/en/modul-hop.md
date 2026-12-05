@@ -178,7 +178,7 @@ are pixels, speeds pixels per second, times milliseconds.
 | `hero` | the hero | see below |
 | `item name` | something to collect | `size w h`, `gives count [amount]`, `heals n`, `safe ms`, `boost value number [ms]`, `boost value number hit`, `back ms` |
 | `mark name` | a spot that reports when the hero enters it | `size w h`, `checkpoint`, `air`, `bounce px`, `launch x [y]`, `wind x y`, `opens door [ms]`, `toggles door`, `holds door [ms]`, `leads mark [direction] [ms]`, `cannon x y [ms]` |
-| `platform name` | a platform | `size w h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `grip x`, `blink ms [ms] [ms]`, `falls ms`, `back ms` |
+| `platform name` | a platform | `size w h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `grip x`, `blink ms [ms] [ms]`, `falls ms`, `back ms`, `tilt [degrees] [ms]` |
 | `enemy name` | an enemy | see below |
 | `shot name` | a shot | `size w h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
 | `door name` | a door | `size w h`, `key count [amount]`, `open`, `grip x` |
@@ -703,6 +703,24 @@ are follows from the time alone.
 `HOP_THING_GET(h, i, "hub_x")` and `"hub_y"` give the hub of a gondola. The drawing helper
 draws the spokes (colour `loop`).
 
+### Seesaws
+
+```text
+platform wippe
+  size 64 6
+  tilt 20 500
+```
+
+With `tilt` a platform is a seesaw: it turns about its middle and tips towards the side
+with more weight on it (heroes, enemies, crates; the further out, the more), up to
+`degrees` (1 to 45, default 20) in `ms` milliseconds (default 500). With no weight, or
+weight right in the middle, it levels out again. Whoever stands on it goes up and down
+with it; tilted, one walks on it like on a slope of tiles. When an end hits a tile, it
+tips no further. A seesaw does not move (`move`).
+
+`HOP_THING_GET(h, i, "angle")` says how far it is tipped (degrees, positive = right side
+lower). The drawing helper draws it tilted, an image too.
+
 ## From Tiled or from an array
 
 `HOP_LEVEL_LOAD` reads a map from Tiled (JSON, tiles as CSV). The kind of tile
@@ -991,7 +1009,7 @@ END IF
 | `HOP_THING_X(hop, thing)` | middle of the thing |
 | `HOP_THING_Y(hop, thing)` | its lower edge |
 | `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (entered, pressed, crumbling), `open` or `closed` (door), `open` (a platform while one can pass), `carried` (a crate someone carries), `gone`; an enemy like `HOP_STATE$`, also `fly`, `shell` (lies in its shell) and `roll` (slides in it) |
-| `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `top_x` and `top_y` of a rope, `hub_x` and `hub_y` of a gondola, `left` of a platform with `blink`, of an enemy in its shell, of a timed switch and of a lost item (ms), `health`, `max_health`, `speed` … and `angle` of an enemy (how far `crawl` turns it right now, 0 = on the floor) |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `top_x` and `top_y` of a rope, `hub_x` and `hub_y` of a gondola, `left` of a platform with `blink`, of an enemy in its shell, of a timed switch and of a lost item (ms), `health`, `max_health`, `speed` … and `angle` of an enemy (how far `crawl` turns it right now, 0 = on the floor) and of a seesaw (degrees, positive = right side lower) |
 | `HOP_THING_SET(hop, thing, name, value)` | changes an own value, `open` of a door or `health`, `speed` … of an enemy |
 | `HOP_THING_FACING(hop, thing)` | facing of an enemy or shot, 1 = right, -1 = left (with `crawl`: before turning it by `angle`) |
 | `HOP_THING_ADD(hop, name, x, y, player = 0)` | puts a thing into the level (middle of the lower edge) and returns its number, -1 = no room |
@@ -1027,7 +1045,7 @@ releases it ten seconds after its end.
 ## Limits
 
 Slopes up to 45 degrees; only a loop (`loop`), a circle standing on the
-ground, is round. No rotating platforms (that is what `physics2d` is for). A
+ground, is round. Platforms only turn as a seesaw (`tilt`), and never past 45 degrees; freely turning bodies are in `physics2d`. A
 level has at most 4 million tiles and 100,000 things. Enemies only get in each
 other's way with `bump`, and even then only for the one that walks: nobody pushes
 another one, and flying enemies do not count.

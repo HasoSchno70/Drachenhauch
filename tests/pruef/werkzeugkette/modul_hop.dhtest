@@ -2386,6 +2386,71 @@ TRUE -1
 TRUE TRUE TRUE FALSE
 166.0 93.0
 
+=== eine wippe in der zeichenhilfe
+' tilt kippt ein Brett zur schwereren Seite; die Zeichenhilfe zeichnet es schraeg.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("wippe.hop")
+DIM n AS INTEGER
+DIM bild AS IMAGE
+DIM b AS INTEGER
+CONST GRUEN = RGB(1, 200, 1)
+HOP_LEVEL_START(h, "a")
+SCREEN(256, 160, "hop")
+DIM v AS HopView = NEW HopView(h, 256, 160)
+v.SetColor("brett", GRUEN)
+b = HOP_THINGS(h, "brett")[0]
+PRINT HOP_THING_GET(h, b, "angle"); " "; HOP_THING_GET(h, HOP_THINGS(h, "stein")[0], "angle", -1)
+
+WHILE NOT QUITREQUESTED()
+    n = n + 1
+    HOP_SET_INPUT(h, 0, 0, FALSE)
+    HOP_STEP(h, 1 / 60)
+    v.Draw()
+    IF n = 40 THEN
+        PRINT HOP_THING_GET(h, b, "angle"); " "; HOP_Y(h) > 86
+        SCREENSHOT_SAVE("b.png")
+        bild = LOADIMAGE("b.png")
+        PRINT GETPIXEL(bild, 172, 94) = GRUEN; " "; GETPIXEL(bild, 116, 72) = GRUEN; " "; GETPIXEL(bild, 172, 82) = GRUEN; " "; GETPIXEL(bild, 144, 83) = GRUEN
+    END IF
+    FLIP()
+WEND
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei wippe.hop
+platform brett
+  size 64 6
+  tilt 20 300
+platform stein
+level a
+  b = brett
+  s = stein
+  map
+    ................
+    ................
+    ................
+    ................
+    ..........@.....
+    .......b........
+    ................
+    ................
+    .s..............
+    ################
+--- umgebung
+DHRT_FRAMES=60
+--- erwartet
+0.0 -1
+20.0 TRUE
+TRUE TRUE FALSE TRUE
 === verlorene ringe in der zeichenhilfe
 ' Ein Treffer kostet die Ringe statt Leben; sie fliegen umher, flackern und vergehen.
 IMPORT "hop"

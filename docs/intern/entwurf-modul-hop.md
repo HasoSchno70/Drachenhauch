@@ -632,3 +632,15 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   und nach dem Laden stehen die Gondeln, wo die Uhr sie hinstellt.
 * **Das Rad steht im Level, nicht auf der Karte,** wie ein Looping: Mehrere Gondeln an
   einer Stelle ließen sich mit Zeichen nicht malen.
+* **Eine Wippe ist schräg Spalte für Spalte** (`Ding::oben_bei`): Jede Pixelspalte hat
+  ihre eigene Oberkante, bis 45 Grad höchstens ein Pixel über der Nachbarin. So gilt
+  für sie dieselbe Rechnung wie für Schrägen aus Kacheln, die Figur steigt Pixel für
+  Pixel hinauf, und `trifft`, `traegt` und `steg_auf` brauchen nur die höchste und die
+  tiefste Oberkante unter einem Rechteck.
+* **Der Winkel ist der Zustand, die Steigung folgt daraus** (`Ding::neigen`, mit dem
+  Kreis der Räder): bitgleich auf jedem Rechner.
+* **Kippen ist alles oder nichts:** Stieße ein Ende an eine Kachel oder eine Last an die
+  Decke, bleibt das Brett in diesem Schritt, wie es ist (`wippe::kippen`). Eine Kiste
+  zählt dabei nicht gegen sich selbst (`Welt::ohne`).
+* **Ohne Last wird sie gerade:** Eine Wippe, die schief stehen bleibt, sähe aus wie ein
+  Fehler im Level, und wer zurückkommt, fände sie anders vor.

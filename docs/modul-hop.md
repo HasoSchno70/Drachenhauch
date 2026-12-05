@@ -177,7 +177,7 @@ Millisekunden.
 | `hero` | die Figur | siehe unten |
 | `item name` | etwas zum Einsammeln | `size b h`, `gives zähler [menge]`, `heals n`, `safe ms`, `boost wert zahl [ms]`, `boost wert zahl hit`, `back ms` |
 | `mark name` | eine Stelle, die meldet, wenn die Figur sie betritt | `size b h`, `checkpoint`, `air`, `bounce px`, `launch x [y]`, `wind x y`, `opens tür [ms]`, `toggles tür`, `holds tür [ms]`, `leads marke [richtung] [ms]`, `cannon x y [ms]` |
-| `platform name` | eine Plattform | `size b h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `grip x`, `blink ms [ms] [ms]`, `falls ms`, `back ms` |
+| `platform name` | eine Plattform | `size b h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `grip x`, `blink ms [ms] [ms]`, `falls ms`, `back ms`, `tilt [grad] [ms]` |
 | `enemy name` | ein Gegner | siehe unten |
 | `shot name` | ein Schuss | `size b h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
 | `door name` | eine Tür | `size b h`, `key zähler [menge]`, `open`, `grip x` |
@@ -709,6 +709,24 @@ steht, wie jede fahrende Plattform. Wo sie stehen, folgt allein aus der Zeit.
 `HOP_THING_GET(h, i, "hub_x")` und `"hub_y"` nennen die Nabe einer Gondel. Die
 Zeichenhilfe zeichnet die Speichen (Farbe `loop`).
 
+### Wippen
+
+```text
+platform wippe
+  size 64 6
+  tilt 20 500
+```
+
+Mit `tilt` ist eine Plattform eine Wippe: Sie dreht sich um ihre Mitte und kippt zur
+Seite, auf der mehr Last steht (Figuren, Gegner, Kisten; je weiter außen, desto mehr),
+bis `grad` Grad (1 bis 45, Vorgabe 20) in `ms` Millisekunden (Vorgabe 500). Ohne Last
+oder mit Last genau in der Mitte wird sie wieder gerade. Wer darauf steht, geht mit
+hinauf und hinunter; schräg geht man darauf wie auf einer Schräge aus Kacheln. Stößt
+ein Ende an eine Kachel, kippt sie nicht weiter. Eine Wippe fährt nicht (`move`).
+
+`HOP_THING_GET(h, i, "angle")` sagt, wie weit sie gekippt ist (Grad, positiv = rechts
+tiefer). Die Zeichenhilfe zeichnet sie schräg, auch ein Bild.
+
 ## Aus Tiled oder aus einem Feld
 
 `HOP_LEVEL_LOAD` liest eine Karte aus Tiled (JSON, Kacheln als CSV). Die
@@ -999,7 +1017,7 @@ einem Level mit `scroll` bleibt es ein Bild.
 | `HOP_THING_X(hop, thing)` | Mitte des Dings |
 | `HOP_THING_Y(hop, thing)` | seine Unterkante |
 | `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (betreten, gedrückt, bröckelt), `open` oder `closed` (Tür), `open` (eine Plattform, solange man hindurchkommt), `carried` (eine Kiste, die jemand trägt), `gone` (weg); ein Gegner wie `HOP_STATE$`, dazu `fly`, `shell` (liegt im Panzer) und `roll` (rutscht darin) |
-| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `top_x` und `top_y` eines Seils, `hub_x` und `hub_y` einer Gondel, `left` einer Plattform mit `blink`, eines Gegners im Panzer, eines Schalters auf Zeit und eines verlorenen Gegenstands (ms), `health`, `max_health`, `speed` … und `angle` eines Gegners (wie weit ihn `crawl` gerade dreht, 0 = am Boden) |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `top_x` und `top_y` eines Seils, `hub_x` und `hub_y` einer Gondel, `left` einer Plattform mit `blink`, eines Gegners im Panzer, eines Schalters auf Zeit und eines verlorenen Gegenstands (ms), `health`, `max_health`, `speed` … und `angle` eines Gegners (wie weit ihn `crawl` gerade dreht, 0 = am Boden) und einer Wippe (Grad, positiv = rechts tiefer) |
 | `HOP_THING_SET(hop, thing, name, value)` | ändert einen eigenen Wert, `open` einer Tür oder `health`, `speed` … eines Gegners |
 | `HOP_THING_FACING(hop, thing)` | Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links (mit `crawl`: bevor man ihn um `angle` dreht) |
 | `HOP_THING_ADD(hop, name, x, y, player = 0)` | stellt ein Ding ins Level (Mitte der Unterkante) und liefert seine Nummer, -1 = kein Platz |
@@ -1035,7 +1053,7 @@ sie zehn Sekunden nach seinem Ende frei.
 ## Grenzen
 
 Schrägen bis 45 Grad; rund geht es nur im Looping (`loop`), der als Kreis
-über dem Boden steht. Keine drehenden Plattformen (dafür gibt es `physics2d`).
+über dem Boden steht. Plattformen drehen sich nur als Wippe (`tilt`) und kippen dabei nie über 45 Grad; frei drehende Körper gibt es in `physics2d`.
 Ein Level hat höchstens 4 Millionen Kacheln und 100 000 Dinge. Gegner stehen
 einander nur mit `bump` im Weg, und auch dann nur, wer selbst geht: Niemand schiebt
 einen anderen, und wer fliegt, zählt nicht.

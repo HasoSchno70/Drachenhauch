@@ -90,7 +90,7 @@ pub fn ding_bauen(k: &Katalog, bau: usize, (x, y, w, h): (i32, i32, i32, i32)) -
     Ding {
         bau, sorte: b.sorte, x, y, w, h, x0: x, y0: y, alt: mitte, neu: mitte, da: true, getragen: false, an: false, drin: 0,
         steg: b.steg, glatt: b.glatt, fahrt: b.fahrt.clone(), rad: None, offen: b.offen || b.takt.is_some_and(|t| t.stand(0).0), soll: b.offen, leib, v: (0.0, 0.0), r: (0.0, 0.0),
-        haftet: (0, 0), panzer: None, urform: None, gefeit: 0, gerufen: false, ruf: 0, uhr: 0, lade: 0, frisch: false, weg: 0, streut: 0, geworfen: false, werte: vec![],
+        haftet: (0, 0), panzer: None, urform: None, gefeit: 0, gerufen: false, ruf: 0, uhr: 0, lade: 0, frisch: false, weg: 0, streut: 0, geworfen: false, neigung: 0.0, steigung: 0.0, werte: vec![],
     }
 }
 
@@ -394,6 +394,7 @@ impl Spiel {
         let im_lauf = self.am_ziel == 0;
         self.kraefte_pruefen();
         self.platten();
+        self.wippen();
         for p in 0..self.f.len() {
             let mut m = vec![];
             self.ueberrollen(p);
@@ -505,7 +506,7 @@ impl Spiel {
     pub fn schieben(&mut self, i: usize, dx: i32, dy: i32, war: War) {
         let d = &self.w.dinge[i];
         let steg = d.steg;
-        let auf = |x: i32, w: i32, fuss: i32| d.y == fuss && x < d.x + d.w && d.x < x + w;
+        let auf = |x: i32, w: i32, fuss: i32| d.traegt(x, w, fuss);
         let drauf = |f: &Figur| !f.tot()
             && ((f.boden && f.vy >= 0.0 && auf(f.x, f.w, f.fuss())) || f.griff.is_some_and(|(x, y)| d.trifft(x, y, 1, 1)));
         let mut held = [false; MAX_SPIELER];
@@ -748,7 +749,7 @@ impl Spiel {
     }
 }
 
-fn geht_er(s: &Spiel, j: usize) -> bool { let d = &s.w.dinge[j]; d.da && !s.k.bauten[d.bau].fliegt }
+pub fn geht_er(s: &Spiel, j: usize) -> bool { let d = &s.w.dinge[j]; d.da && !s.k.bauten[d.bau].fliegt }
 
 /// Einen Koerper mit der Plattform `i` bewegen. Liefert, ob er zerquetscht ist.
 fn mitnehmen(w: &mut Welt, f: &mut Figur, i: usize, drauf: bool, dx: i32, dy: i32) -> bool {

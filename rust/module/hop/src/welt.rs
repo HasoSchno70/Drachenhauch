@@ -298,13 +298,45 @@ pub struct Ding {
     pub streut: u32,
     /// Das Seil eines Enterhakens.
     pub geworfen: bool,
+    /// Eine Wippe: wie weit sie gekippt ist (Grad, positiv = rechts tiefer),
+    /// und wie steil das ist (Pixel je Pixel).
+    pub neigung: f64,
+    pub steigung: f64,
     /// Mit HOP_THING_SET geaenderte eigene Werte.
     pub werte: Vec<(String, W)>,
 }
 
 impl Ding {
     pub fn trifft(&self, x: i32, y: i32, w: i32, h: i32) -> bool {
-        x < self.x + self.w && self.x < x + w && y < self.y + self.h && self.y < y + h
+        if !(x < self.x + self.w && self.x < x + w) { return false; }
+        let (oben, unten) = self.oben_unten(x, w);
+        y < unten + self.h && oben < y + h
+    }
+
+    /// Die Oberkante ueber der Spalte `px`; eine Wippe dreht sich um ihre Mitte.
+    pub fn oben_bei(&self, px: i32) -> i32 {
+        if self.steigung == 0.0 { return self.y; }
+        self.y + (self.steigung * (px as f64 + 0.5 - (self.x as f64 + self.w as f64 / 2.0))).round() as i32
+    }
+
+    /// Die hoechste und die tiefste Oberkante ueber `x..x+w`. Bis 45 Grad
+    /// liegen dazwischen alle Hoehen: jede Spalte steigt hoechstens ein Pixel.
+    pub fn oben_unten(&self, x: i32, w: i32) -> (i32, i32) {
+        if self.steigung == 0.0 { return (self.y, self.y); }
+        let (a, b) = (self.oben_bei(x.max(self.x)), self.oben_bei((x + w).min(self.x + self.w) - 1));
+        (a.min(b), a.max(b))
+    }
+
+    /// Steht, was bei `x..x+w` mit den Fuessen auf `fuss` ist, hierauf?
+    pub fn traegt(&self, x: i32, w: i32, fuss: i32) -> bool {
+        x < self.x + self.w && self.x < x + w && self.oben_unten(x, w).0 == fuss
+    }
+
+    /// Kippen: die Steigung kommt aus dem Winkel, mit dem Kreis der Raeder.
+    pub fn neigen(&mut self, grad: f64) {
+        self.neigung = grad;
+        let (c, s) = crate::rad::kreis(grad / 360.0);
+        self.steigung = if grad == 0.0 { 0.0 } else { s / c };
     }
 
     fn im_weg(&self) -> bool { self.da && !self.offen }
@@ -378,7 +410,7 @@ impl Welt {
     pub fn steg_auf(&self, x: i32, w: i32, fuss: i32) -> bool {
         self.kachel_steg(x, w, fuss) || self.platten.iter().any(|&i| {
             let d = &self.dinge[i];
-            d.steg && d.im_weg() && !self.ohne.contains(&Some(i)) && d.y == fuss && x < d.x + d.w && d.x < x + w
+            d.steg && d.im_weg() && !self.ohne.contains(&Some(i)) && d.traegt(x, w, fuss)
         })
     }
 
@@ -420,7 +452,7 @@ impl Welt {
     pub fn platte_unter(&self, x: i32, w: i32, fuss: i32) -> Option<usize> {
         self.platten.iter().copied().find(|&i| {
             let d = &self.dinge[i];
-            d.im_weg() && d.y == fuss && x < d.x + d.w && d.x < x + w
+            d.im_weg() && d.traegt(x, w, fuss)
         })
     }
 

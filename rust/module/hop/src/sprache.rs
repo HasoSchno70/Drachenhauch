@@ -46,6 +46,8 @@ pub struct Bau {
     pub takt: Option<Takt>,
     /// platform: so viele Schritte nach dem Betreten faellt sie.
     pub faellt: Option<u32>,
+    /// platform: eine Wippe, die so weit kippt (Grad) und dafuer so viele Schritte braucht.
+    pub kippt: Option<(f64, u32)>,
     pub werte: Vec<(String, W)>,
     // mark
     pub feder: f64,
@@ -658,7 +660,14 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
             if b.zurueck == 0 { b.zurueck = schritte(2000); }
             bis = 2;
         }
+        (Plattform, "tilt") => {
+            if b.fahrt.is_some() { return Err("tilt: eine Wippe faehrt nicht (move)".into()); }
+            let grad = if w.len() > 1 { ganz(w, 1, n, 1, 45)? as f64 } else { 20.0 };
+            b.kippt = Some((grad, if w.len() > 2 { zeit(2, 10)? } else { schritte(500) }));
+            bis = 3;
+        }
         (Plattform | Gegner, "move") => {
+            if b.kippt.is_some() { return Err("tilt: eine Wippe faehrt nicht (move)".into()); }
             let (x, y) = (ganz(w, 1, n, -100_000, 100_000)?, ganz(w, 2, n, -100_000, 100_000)?);
             fahrt(b).weiter(x as f64, y as f64);
             bis = 3;

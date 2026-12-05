@@ -34,6 +34,7 @@ mod flut;
 mod kanone;
 mod haken;
 mod rad;
+mod wippe;
 mod streuen;
 #[cfg(test)]
 mod kraftproben;
@@ -75,6 +76,8 @@ mod kanonenproben;
 mod hakenproben;
 #[cfg(test)]
 mod radproben;
+#[cfg(test)]
+mod wippenproben;
 #[cfg(test)]
 mod bossproben;
 mod seil;
@@ -597,6 +600,7 @@ fn thing_get(r: &mut Ruf) -> Result<(), Fehler> {
         ("open", _) if d.sorte == Sorte::Tuer => r.gib_bool(d.soll),
         ("top_x", _) if d.sorte == Sorte::Seil => r.gib_zahl(d.haken().0),
         ("top_y", _) if d.sorte == Sorte::Seil => r.gib_zahl(d.haken().1),
+        ("angle", _) if b.kippt.is_some() => r.gib_zahl(d.neigung),
         ("hub_x", _) if d.rad.is_some() => r.gib_zahl(d.rad.map_or(0, |a| a.mitte.0) as f64),
         ("hub_y", _) if d.rad.is_some() => r.gib_zahl(d.rad.map_or(0, |a| a.mitte.1) as f64),
         ("angle", Some(_)) => r.gib_ganz(kriechen::winkel(d.haftet)),
@@ -1069,6 +1073,7 @@ doku!(
         ("vor der ersten eingerueckten Zeile fehlt ein Kopf (hero, item, level ...)", "before the first indented line a heading is missing (hero, item, level ...)"),
         ("map steht schon da", "map is already there"),
         ("ein Level kennt map, room, secret, loop, scroll, flood, wheel, einzelne Zeichen (o = name) und eigene Werte (name = 1), nicht '{}'", "a level knows map, room, secret, loop, scroll, flood, wheel, single characters (o = name) and own values (name = 1), not '{}'"),
+        ("tilt: eine Wippe faehrt nicht (move)", "tilt: a seesaw does not move (move)"),
         ("wheel: eine Umdrehung dauert mindestens 100 ms (negativ = gegen den Uhrzeigersinn)", "wheel: one turn takes at least 100 ms (negative = counterclockwise)"),
         ("wheel: es fehlt der Name der Gondel", "wheel: the name of the gondola is missing"),
         ("die Nabe {} {} liegt ausserhalb des Levels ({} x {} Kacheln)", "the hub {} {} lies outside the level ({} x {} tiles)"),

@@ -640,9 +640,17 @@ CLASS HopView
         DIM shell AS BOOLEAN = state = "shell" OR state = "roll"
         ' An enemy with `crawl` hangs on walls and ceilings.
         DIM angle AS INTEGER = IIF(kind = "enemy", HOP_THING_GET(world, i, "angle", 0), 0)
+        ' A seesaw turns about its middle.
+        DIM tilt AS FLOAT = IIF(kind = "platform", HOP_THING_GET(world, i, "angle", 0), 0)
         IF shell AND MAP_HAS(images, name + "_shell") THEN name = name + "_shell"
         IF kind = "rope" THEN
             LINEW(HOP_THING_GET(world, i, "top_x"), HOP_THING_GET(world, i, "top_y"), x, y, 2, colour)
+        ELSEIF tilt <> 0 AND NOT gone THEN
+            IF MAP_HAS(images, name) THEN
+                DRAWIMAGE(images[name], x - w \ 2, y - tall, w, tall, angle_deg: tilt)
+            ELSE
+                DrawPlank(x, y - tall / 2, w, tall, tilt, colour)
+            END IF
         ELSEIF MAP_HAS(images, name) THEN
             DrawPicture(name, x - UpX(angle) * w \ 2, IIF(angle = 0, y, y - tall \ 2 - UpY(angle) * tall \ 2), facing, TRUE, IIF(gone, RGBA(255, 255, 255, 80), -1), angle)
         ELSEIF gone THEN
@@ -682,6 +690,18 @@ CLASS HopView
             END SELECT
         END IF
         IF boxes AND kind <> "rope" THEN DrawFrame(x1, y1, x2, y - 1, RGB(255, 255, 0))
+    END SUB
+
+    ' A plank of w by tall, turned by `angle` degrees (clockwise) about its middle.
+    SUB DrawPlank(cx AS FLOAT, cy AS FLOAT, w AS INTEGER, tall AS INTEGER, angle AS FLOAT, colour AS INTEGER)
+        DIM c AS FLOAT = COS(RAD(angle))
+        DIM s AS FLOAT = SIN(RAD(angle))
+        DIM ax AS FLOAT = w / 2 * c
+        DIM ay AS FLOAT = w / 2 * s
+        DIM bx AS FLOAT = -tall / 2 * s
+        DIM by AS FLOAT = tall / 2 * c
+        TRIANGLE(cx - ax - bx, cy - ay - by, cx + ax - bx, cy + ay - by, cx + ax + bx, cy + ay + by, colour)
+        TRIANGLE(cx - ax - bx, cy - ay - by, cx + ax + bx, cy + ay + by, cx - ax + bx, cy - ay + by, colour)
     END SUB
 
     SUB DrawFrame(x1 AS INTEGER, y1 AS INTEGER, x2 AS INTEGER, y2 AS INTEGER, colour AS INTEGER)
