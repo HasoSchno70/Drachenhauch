@@ -3901,6 +3901,10 @@ mod tests {
         let s = stueck("fermata=2.5 c4/1-fermata |");
         assert!(s.text().starts_with("fermata=2.5 ") || s.text().contains(" fermata=2.5"), "{}", s.text());
         assert_eq!(stueck(&s.text()).fermate, 2.5);
+        let x = crate::musicxml::schreiben(&s);
+        assert!(x.contains("<miscellaneous-field name=\"fermata\">2.5</miscellaneous-field>"), "{}", x);
+        assert_eq!(crate::musicxml::alle_lesen(&x).unwrap().text(), s.text());
+        assert!(!crate::musicxml::schreiben(&stueck("c4/1-fermata |")).contains("<miscellaneous>"));
         assert!(!stueck("c4/1-fermata |").text().contains("fermata="));
         assert!(Stueck::neu().lesen("fermata=5").unwrap_err().contains("1 (nicht laenger) bis 4"));
         assert!(Stueck::neu().lesen("fermata=x").unwrap_err().contains("Vorgabe 2"));

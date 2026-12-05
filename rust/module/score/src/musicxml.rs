@@ -276,6 +276,10 @@ fn angaben_lesen(st: &mut Stueck, w: &Knoten) {
         if let Some(m) = id.kind("miscellaneous") {
             let z: Vec<&str> = m.alle("miscellaneous-field").filter(|f| f.attr("name") == Some("text")).map(|f| f.text.trim()).collect();
             st.angaben[5] = z.join("\n");
+            // (wie lange eine Fermate hält, kennt MusicXML nicht)
+            if let Some(f) = m.alle("miscellaneous-field").find(|f| f.attr("name") == Some("fermata")).and_then(|f| f.text.trim().parse::<f64>().ok()) {
+                if (1.0..=4.0).contains(&f) { st.fermate = (f * 10.0).round() / 10.0; }
+            }
         }
         if let Some(t) = id.text_von("rights") { st.angaben[4] = t.split_whitespace().collect::<Vec<_>>().join(" "); }
     }
@@ -1664,10 +1668,12 @@ pub fn schreiben(st: &Stueck) -> String {
     }
     if !rechte.is_empty() { x.push_str(&format!("    <rights>{}</rights>\n", xml_text(rechte))); }
     x.push_str("    <encoding>\n      <software>Drachenhauch score</software>\n    </encoding>\n");
-    // (eine Stelle für Strophen unter den Noten hat MusicXML nicht)
-    if !strophen.is_empty() {
+    // (eine Stelle für Strophen unter den Noten hat MusicXML nicht, auch keine
+    // für die Länge einer Fermate)
+    if !strophen.is_empty() || st.fermate != 2.0 {
         x.push_str("    <miscellaneous>\n");
         for z in strophen.lines() { x.push_str(&format!("      <miscellaneous-field name=\"text\">{}</miscellaneous-field>\n", xml_text(z))); }
+        if st.fermate != 2.0 { x.push_str(&format!("      <miscellaneous-field name=\"fermata\">{}</miscellaneous-field>\n", zahl(st.fermate))); }
         x.push_str("    </miscellaneous>\n");
     }
     x.push_str("  </identification>\n");
