@@ -858,7 +858,7 @@ CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 0
 HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, shoot, scatter, hook, speed, run, accel, brake, air, momentum, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, roll, spin, grow, push, climb, swim, grip, breath, belt, health, safe
 HOP_NEW: kurz:2: speed muss 0 bis 5000 sein, nicht -4
-HOP_NEW: kurz:2: item kennt 'bridge' nicht -- es gibt size, gives, heals, safe, boost, back, name = ...
+HOP_NEW: kurz:2: item kennt 'bridge' nicht -- es gibt size, gives, heals, safe, boost, ride, back, name = ...
 HOP_NEW: kurz:2: 'licht' ist weder eine Kachelart noch ein Ding der Datei
 HOP_NEW: kurz:3: es fehlt der Start der Figur (@)
 HOP_NEW: kurz:3: das Zeichen '?' kennt das Level nicht
@@ -1207,7 +1207,7 @@ kante: fall 293 54 146.94348327566317
 schweben: glide 303 75 40.0
 stampfen: pound 303 121 500.0
 unten land pound break land: idle 303 144 0.0
-HOP_NEW: hop:2: leads kennt up und down, nicht 'links'
+HOP_NEW: hop:2: leads kennt up, down, left und right, nicht 'links'
 HOP_NEW: hop:3: o steht hier fuer ein Ding der Art mark
 
 === panzer wegtreten
