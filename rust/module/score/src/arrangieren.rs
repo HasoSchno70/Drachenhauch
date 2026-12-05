@@ -93,7 +93,8 @@ impl Stueck {
                 }
             }
         }
-        let mut stellen: Vec<i64> = toene.iter().flat_map(|t| [t.0, t.1]).chain([von, bis]).collect();
+        let striche: Vec<i64> = self.taktanfaenge().into_iter().filter(|&t| t > von && t < bis).collect();
+        let mut stellen: Vec<i64> = toene.iter().flat_map(|t| [t.0, t.1]).chain([von, bis]).chain(striche.iter().copied()).collect();
         stellen.sort_unstable();
         stellen.dedup();
         let mut aus = Vec::new();
@@ -117,36 +118,58 @@ impl Stueck {
             el.koepfe = koepfe;
             aus.push(el);
         }
-        // zwei Pausen hintereinander sind eine
+        // zwei Pausen hintereinander sind eine, nur nicht ueber den Taktstrich
         let mut fertig: Vec<Element> = Vec::new();
+        let mut p = von;
         for e in aus {
+            let lang = e.dauer;
             match fertig.last_mut() {
-                Some(l) if l.koepfe.is_empty() && e.koepfe.is_empty() && l.staerke.is_none() && e.staerke.is_none() => l.dauer += e.dauer,
+                Some(l) if l.koepfe.is_empty() && e.koepfe.is_empty() && l.staerke.is_none() && e.staerke.is_none() && !striche.contains(&p) => l.dauer += e.dauer,
                 _ => fertig.push(e),
             }
+            p += lang;
         }
         Ok(fertig)
     }
 
-    /// Die Systeme `s` bis `s + n - 1` als Akkorde in System `ziel`.
+    /// Schweigen von `von` bis `bis`, je Takt eine Pause.
+    fn stille(&self, von: i64, bis: i64, unsichtbar: bool) -> Vec<Element> {
+        let mut stellen: Vec<i64> = self.taktanfaenge().into_iter().filter(|&t| t > von && t < bis).collect();
+        stellen.insert(0, von);
+        stellen.push(bis);
+        stellen.windows(2).map(|w| Element { unsichtbar, ..Element::neu(Vec::new(), w[1] - w[0]) }).collect()
+    }
+
+    /// Von `von` bis `bis` in System `s` die erste Stimme durch `erste`
+    /// ersetzen (keine: eine Pause), die übrigen schweigen unsichtbar.
+    fn system_ersetzen(&mut self, s: usize, von: i64, bis: i64, erste: Option<Vec<Element>>) -> Ergebnis<()> {
+        let mut z = self.herausnehmen(s, von, bis)?;
+        z.anweisungen.clear();
+        for v in s * MAX_STIMMEN + 1..((s + 1) * MAX_STIMMEN).min(self.stimmen.len()) {
+            if self.stimmen[v].is_empty() { continue; }
+            let mut leer = z.clone();
+            leer.stimmen = vec![Vec::new(); v - s * MAX_STIMMEN];
+            leer.stimmen.push(self.stille(von, bis, true));
+            self.hineinsetzen(s, von, leer)?;
+        }
+        z.stimmen = vec![erste.unwrap_or_else(|| self.stille(von, bis, false))];
+        self.hineinsetzen(s, von, z)?;
+        Ok(())
+    }
+
+    /// Die Systeme `s` bis `s + n - 1` als Akkorde in System `ziel`. Ist das
+    /// eines von ihnen, schweigen die anderen danach (zusammengezogen); sonst
+    /// bleiben sie, wie sie sind (eine Kopie in `ziel`).
     pub fn zusammenziehen(&mut self, s: usize, n: usize, ziel: usize, von: i64, bis: i64) -> Ergebnis<()> {
         if self.geschrieben { return self.als_klingend(|st| st.zusammenziehen(s, n, ziel, von, bis)); }
         if self.schlagzeug(ziel) { return Err(format!("System {} ist ein Schlagzeug, seine Toene haben keine Stufen", ziel + 1)); }
         let quellen: Vec<usize> = (s..s + n).collect();
         let e = self.zusammen(&quellen, von, bis, &|_| true)?;
-        let mut z = self.herausnehmen(ziel, von, bis)?;
-        z.anweisungen.clear();
-        z.stimmen = vec![e];
         let mut st = self.clone();
-        // was das Ziel sonst noch in weiteren Stimmen hatte, ist jetzt im Akkord
-        for v in ziel * MAX_STIMMEN + 1..((ziel + 1) * MAX_STIMMEN).min(st.stimmen.len()) {
-            if st.stimmen[v].is_empty() { continue; }
-            let mut leer = z.clone();
-            leer.stimmen = vec![Vec::new(); v - ziel * MAX_STIMMEN];
-            leer.stimmen.push(vec![Element { unsichtbar: true, ..Element::neu(Vec::new(), bis - von) }]);
-            st.hineinsetzen(ziel, von, leer)?;
+        if quellen.contains(&ziel) {
+            for &q in quellen.iter().filter(|&&q| q != ziel && !self.schlagzeug(q)) { st.system_ersetzen(q, von, bis, None)?; }
         }
-        st.hineinsetzen(ziel, von, z)?;
+        st.system_ersetzen(ziel, von, bis, Some(e))?;
         Stueck::neu().lesen(&st.text()).map_err(|e| format!("so geht das Stueck nicht auf: {}", e))?;
         *self = st;
         Ok(())
@@ -233,14 +256,28 @@ mod tests {
         assert_eq!(e.iter().map(|e| (e.dauer / (PPQ / 1), e.koepfe.iter().map(|k| (k.ton.midi(), k.bogen)).collect::<Vec<_>>())).collect::<Vec<_>>(),
             [(1, vec![(72, false), (76, true)]), (1, vec![(71, false), (76, false)]), (2, vec![(69, false), (74, false)])]);
         assert_eq!(e[0].staerke, s.stimmen[0][0].staerke);
+        // ein Ziel ausserhalb: die Systeme bleiben, wie sie sind
+        assert!(s.text().contains("!f e5/2 d5/2 |\nstaff=2 clef=treble\nc5/4 b4/4 a4/2 |"), "{}", s.text());
         // gleiche Töne nur einmal, Pausen bleiben Pausen
         let mut s = stueck("c5/2 r/2 | staff=2 c5/2 r/2 |");
         s.zusammenziehen(0, 2, 0, 0, 4 * PPQ).unwrap();
-        assert!(s.text().contains("c5/2 r/2 |\nstaff=2"), "{}", s.text());
+        gleich(&s, "c5/2 r/2 | staff=2 r/1 |");
         // die zweite Stimme des Ziels steckt danach im Akkord; der zweite Takt bleibt
         let mut s = stueck("g4/1 | a4/1 | voice=2 c4/1 | d4/1 | staff=2 e4/1 | f4/1 |");
         s.zusammenziehen(0, 2, 0, 0, 4 * PPQ).unwrap();
-        gleich(&s, "<c4 e4 g4>/1 | a4/1 | voice=2 s/1 | d4/1 | staff=2 e4/1 | f4/1 |");
+        gleich(&s, "<c4 e4 g4>/1 | a4/1 | voice=2 s/1 | d4/1 | staff=2 r/1 | f4/1 |");
+        // ein Ziel unter ihnen: die anderen schweigen, eine Pause ueber den Taktstrich
+        let mut s = stueck("c5/2 d e f | staff=2 a4/1 | b4/1 | voice=2 g4/1 | g4/1 | staff=3 clef=percussion bd/1 | bd/1 |");
+        s.zusammenziehen(0, 3, 0, 2 * PPQ, 5 * PPQ).unwrap();
+        gleich(&s, "c5/2 <g4 a4 d5>/2 | <g4 b4 e5>/4 e5/4 f5/2 | staff=2 a4/2 r/2 | r/4 b4/2. | voice=2 g4/2 s/2 | s/4 g4/2. | staff=3 clef=percussion bd/1 | bd/1 |");
+        // ein gehaltener Ton ueber den Strich wird zwei gebundene, eine Pause zwei
+        let mut s = stueck("c5/2 d5/2~ | d5/4 r/2. | r/1 | staff=2 r/1 | r/1 | r/1 |");
+        s.zusammenziehen(0, 2, 1, 0, 12 * PPQ).unwrap();
+        assert!(s.text().ends_with("staff=2 clef=treble\nc5/2 d5/2~ | d5/4 r/2. | r/1 |\n"), "{}", s.text());
+        // ein Abschnitt, der kein einzelner Notenwert ist (5/16)
+        let mut s = stueck("c5/8. d5/2 e5/16 f5/4 | staff=2 g4/2 a4/2 |");
+        s.zusammenziehen(0, 2, 0, 0, 4 * PPQ).unwrap();
+        gleich(&s, "<g4~ c5>/8. <g4 d5>/4~ <g4 d5~>/16 <a4~ d5>/8. <a4~ e5>/16 <a4 f5>/4 | staff=2 r/1 |");
         // Triolen nicht
         let mut s = stueck("{3 c5/8 d e} f/4 g/2 | staff=2 c4/1 |");
         assert!(s.zusammenziehen(0, 2, 1, 0, 4 * PPQ).unwrap_err().contains("Triolen"));
