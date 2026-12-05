@@ -185,7 +185,7 @@ are pixels, speeds pixels per second, times milliseconds.
 | `block name` | a block that can break | `size w h`, `head`, `hit`, `step ms`, `bridge`, `grip x`, `drops name`, `back ms` |
 | `crate name` | a crate to push and throw | `size w h`, `heavy`, `grip x` |
 | `rope name` | a rope to swing on | `length px` |
-| `level name "Title"` | a level | `character = name`, own values, `room`, `secret`, `loop`, `scroll x [y]`, `flood`, `map` |
+| `level name "Title"` | a level | `character = name`, own values, `room`, `secret`, `loop`, `scroll x [y]`, `flood`, `wheel`, `map` |
 
 A platform moves by `move` and back in the same time, and waits for `wait` at
 both ends. Every further line `move` continues the way, `time` is for all of
@@ -685,6 +685,24 @@ The loop is not a tile. `HOP_LOOPS`, `HOP_LOOP_X`, `HOP_LOOP_Y` and `HOP_LOOP_RA
 where to draw it, and `HOP_ANGLE` how far the hero is tilted in it. The drawing helper draws
 the ring (colour `loop`) and tilts the hero about their feet.
 
+### Ferris wheels
+
+```text
+platform gondel
+  size 24 6
+level a
+  wheel 12 6 64 8000 4 gondel
+```
+
+`wheel column row radius ms count platform` hangs that many gondolas on a circle around the
+middle of this tile, evenly spread. In `ms` milliseconds they go round once, clockwise; a
+negative time turns the other way. The gondolas stay level (the middle of their top edge
+lies on the circle) and carry whoever stands on them, like any moving platform. Where they
+are follows from the time alone.
+
+`HOP_THING_GET(h, i, "hub_x")` and `"hub_y"` give the hub of a gondola. The drawing helper
+draws the spokes (colour `loop`).
+
 ## From Tiled or from an array
 
 `HOP_LEVEL_LOAD` reads a map from Tiled (JSON, tiles as CSV). The kind of tile
@@ -973,7 +991,7 @@ END IF
 | `HOP_THING_X(hop, thing)` | middle of the thing |
 | `HOP_THING_Y(hop, thing)` | its lower edge |
 | `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (entered, pressed, crumbling), `open` or `closed` (door), `open` (a platform while one can pass), `carried` (a crate someone carries), `gone`; an enemy like `HOP_STATE$`, also `fly`, `shell` (lies in its shell) and `roll` (slides in it) |
-| `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `top_x` and `top_y` of a rope, `left` of a platform with `blink`, of an enemy in its shell, of a timed switch and of a lost item (ms), `health`, `max_health`, `speed` … and `angle` of an enemy (how far `crawl` turns it right now, 0 = on the floor) |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `top_x` and `top_y` of a rope, `hub_x` and `hub_y` of a gondola, `left` of a platform with `blink`, of an enemy in its shell, of a timed switch and of a lost item (ms), `health`, `max_health`, `speed` … and `angle` of an enemy (how far `crawl` turns it right now, 0 = on the floor) |
 | `HOP_THING_SET(hop, thing, name, value)` | changes an own value, `open` of a door or `health`, `speed` … of an enemy |
 | `HOP_THING_FACING(hop, thing)` | facing of an enemy or shot, 1 = right, -1 = left (with `crawl`: before turning it by `angle`) |
 | `HOP_THING_ADD(hop, name, x, y, player = 0)` | puts a thing into the level (middle of the lower edge) and returns its number, -1 = no room |

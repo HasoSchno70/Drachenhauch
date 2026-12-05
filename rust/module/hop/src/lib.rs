@@ -33,6 +33,7 @@ mod looping;
 mod flut;
 mod kanone;
 mod haken;
+mod rad;
 mod streuen;
 #[cfg(test)]
 mod kraftproben;
@@ -72,6 +73,8 @@ mod flutproben;
 mod kanonenproben;
 #[cfg(test)]
 mod hakenproben;
+#[cfg(test)]
+mod radproben;
 #[cfg(test)]
 mod bossproben;
 mod seil;
@@ -594,6 +597,8 @@ fn thing_get(r: &mut Ruf) -> Result<(), Fehler> {
         ("open", _) if d.sorte == Sorte::Tuer => r.gib_bool(d.soll),
         ("top_x", _) if d.sorte == Sorte::Seil => r.gib_zahl(d.haken().0),
         ("top_y", _) if d.sorte == Sorte::Seil => r.gib_zahl(d.haken().1),
+        ("hub_x", _) if d.rad.is_some() => r.gib_zahl(d.rad.map_or(0, |a| a.mitte.0) as f64),
+        ("hub_y", _) if d.rad.is_some() => r.gib_zahl(d.rad.map_or(0, |a| a.mitte.1) as f64),
         ("angle", Some(_)) => r.gib_ganz(kriechen::winkel(d.haftet)),
         ("health", Some(l)) => r.gib_ganz(l.leben),
         ("max_health", Some(l)) => r.gib_ganz(l.k.health as i64),
@@ -1063,7 +1068,10 @@ doku!(
         ("unter tile steht nichts", "nothing stands below tile"),
         ("vor der ersten eingerueckten Zeile fehlt ein Kopf (hero, item, level ...)", "before the first indented line a heading is missing (hero, item, level ...)"),
         ("map steht schon da", "map is already there"),
-        ("ein Level kennt map, room, secret, loop, scroll, flood, einzelne Zeichen (o = name) und eigene Werte (name = 1), nicht '{}'", "a level knows map, room, secret, loop, scroll, flood, single characters (o = name) and own values (name = 1), not '{}'"),
+        ("ein Level kennt map, room, secret, loop, scroll, flood, wheel, einzelne Zeichen (o = name) und eigene Werte (name = 1), nicht '{}'", "a level knows map, room, secret, loop, scroll, flood, wheel, single characters (o = name) and own values (name = 1), not '{}'"),
+        ("wheel: eine Umdrehung dauert mindestens 100 ms (negativ = gegen den Uhrzeigersinn)", "wheel: one turn takes at least 100 ms (negative = counterclockwise)"),
+        ("wheel: es fehlt der Name der Gondel", "wheel: the name of the gondola is missing"),
+        ("die Nabe {} {} liegt ausserhalb des Levels ({} x {} Kacheln)", "the hub {} {} lies outside the level ({} x {} tiles)"),
         ("flood: nach der Reihe, bis zu der es geht, fehlt die Zeit in ms", "flood: after the row it goes to, the time in ms is missing"),
         ("flood: loop braucht eine zweite Reihe und eine Zeit", "flood: loop needs a second row and a time"),
         ("flood steht schon da", "flood is already there"),

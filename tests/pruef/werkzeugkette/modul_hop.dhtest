@@ -2312,6 +2312,80 @@ warp@137 idle
 enter idle
 8 32
 
+=== ein riesenrad in der zeichenhilfe
+' wheel haengt Gondeln an einen Kreis; die Zeichenhilfe malt die Speichen dazu.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("rad.hop")
+DIM n AS INTEGER
+DIM bild AS IMAGE
+DIM g AS INTEGER
+CONST GRUEN = RGB(1, 200, 1)
+CONST BLAU = RGB(1, 1, 200)
+HOP_LEVEL_START(h, "a")
+SCREEN(256, 160, "hop")
+DIM v AS HopView = NEW HopView(h, 256, 160)
+v.SetColor("gondel", GRUEN)
+v.SetColor("loop", BLAU)
+FOR EACH g IN HOP_THINGS(h, "gondel")
+    PRINT g; ": "; HOP_THING_X(h, g); " "; HOP_THING_Y(h, g); " "; HOP_THING_GET(h, g, "hub_x"); " "; HOP_THING_GET(h, g, "hub_y")
+NEXT
+PRINT HOP_THING_GET(h, HOP_THINGS(h, "gondel")[0], "hub_x", -1) >= 0; " "; HOP_THING_GET(h, HOP_THINGS(h, "stein")[0], "hub_x", -1)
+
+WHILE NOT QUITREQUESTED()
+    n = n + 1
+    HOP_SET_INPUT(h, 0, 0, FALSE)
+    HOP_STEP(h, 1 / 60)
+    v.Draw()
+    IF n = 5 THEN
+        SCREENSHOT_SAVE("b.png")
+        bild = LOADIMAGE("b.png")
+        PRINT GETPIXEL(bild, 168, 75) = GRUEN; " "; GETPIXEL(bild, 140, 72) = BLAU; " "; GETPIXEL(bild, 120, 100) = BLAU; " "; GETPIXEL(bild, 140, 100) = BLAU
+    END IF
+    FLIP()
+WEND
+g = HOP_THINGS(h, "gondel")[0]
+PRINT HOP_THING_X(h, g); " "; HOP_THING_Y(h, g)
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei rad.hop
+platform gondel
+  size 24 6
+platform stein
+level a
+  s = stein
+  wheel 7 4 48 40000 4 gondel
+  map
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    .@s.............
+    ################
+--- umgebung
+DHRT_FRAMES=120
+--- erwartet
+1: 168.0 78.0 120.0 72.0
+2: 120.0 126.0 120.0 72.0
+3: 72.0 78.0 120.0 72.0
+4: 120.0 30.0 120.0 72.0
+TRUE -1
+TRUE TRUE TRUE FALSE
+166.0 93.0
+
 === verlorene ringe in der zeichenhilfe
 ' Ein Treffer kostet die Ringe statt Leben; sie fliegen umher, flackern und vergehen.
 IMPORT "hop"
@@ -2494,6 +2568,8 @@ item licht
   gives licht
 item feder
   boost air_jumps 1
+platform brett
+  size 16 4
 
 level a "Am Anfang"
   o = licht // gelb
@@ -2501,6 +2577,7 @@ level a "Am Anfang"
   secret 0 0 2 1 // hier
   loop 3 0 3 // ring
   flood 4 1 800 loop // steigt
+  wheel 6 1 20 3000 2 brett
   map
     ............
     ...o........
@@ -2523,6 +2600,8 @@ item licht
   gives licht
 item feder
   boost air_jumps 1
+platform brett
+  size 16 4
 
 level a "Am Anfang"
   o = licht // gelb
@@ -2532,6 +2611,7 @@ level a "Am Anfang"
   secret 0 1 2 1 // hier
   loop 3 1 3 // ring
   flood 5 2 800 loop // steigt
+  wheel 6 2 20 3000 2 brett
   map
     .............
     o....s..##...

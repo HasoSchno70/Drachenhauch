@@ -425,8 +425,8 @@ FUNCTION Resize(side AS STRING, n AS INTEGER) AS BOOLEAN
             y2 = IIF(y2 = high AND sticks, LEN(grid), y2 + moveY)
             lines[i] = LEFT$(lines[i], Indent(i)) + r[0] + " " + STR$(x1) + " " + STR$(y1) + " " + STR$(x2 - x1) + " " + STR$(y2 - y1) + MID$(lines[i], Indent(i) + LEN(Code$(i)))
         END IF
-        ' A loop keeps its size and only moves along.
-        IF LEN(r) >= 4 AND r[0] = "loop" THEN
+        ' A loop or a wheel keeps its size and only moves along.
+        IF LEN(r) >= 4 AND (r[0] = "loop" OR r[0] = "wheel") THEN
             r[1] = STR$(VAL(r[1]) + moveX)
             r[2] = STR$(VAL(r[2]) + moveY)
             lines[i] = LEFT$(lines[i], Indent(i)) + JOIN$(r, " ") + MID$(lines[i], Indent(i) + LEN(Code$(i)))

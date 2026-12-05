@@ -184,7 +184,7 @@ Millisekunden.
 | `block name` | ein Block, der brechen kann | `size b h`, `head`, `hit`, `step ms`, `bridge`, `grip x`, `drops name`, `back ms` |
 | `crate name` | eine Kiste zum Schieben und Werfen | `size b h`, `heavy`, `grip x` |
 | `rope name` | ein Seil zum Schwingen | `length px` |
-| `level name "Titel"` | ein Level | `zeichen = name`, eigene Werte, `room`, `secret`, `loop`, `scroll x [y]`, `flood`, `map` |
+| `level name "Titel"` | ein Level | `zeichen = name`, eigene Werte, `room`, `secret`, `loop`, `scroll x [y]`, `flood`, `wheel`, `map` |
 
 Eine Plattform fährt um `move` hin und in derselben Zeit zurück und wartet an
 beiden Enden `wait`. Jede weitere Zeile `move` setzt den Weg fort, `time` gilt
@@ -691,6 +691,24 @@ Der Looping ist keine Kachel. `HOP_LOOPS`, `HOP_LOOP_X`, `HOP_LOOP_Y` und
 gekippt ist. Die Zeichenhilfe zeichnet den Ring (Farbe `loop`) und kippt die Figur um ihre
 Füße.
 
+### Riesenräder
+
+```text
+platform gondel
+  size 24 6
+level a
+  wheel 12 6 64 8000 4 gondel
+```
+
+`wheel spalte zeile halbmesser ms anzahl plattform` hängt so viele Gondeln an einen Kreis
+um die Mitte dieser Kachel, gleichmäßig verteilt. In `ms` Millisekunden drehen sie sich
+einmal herum, im Uhrzeigersinn; eine negative Zeit dreht andersherum. Die Gondeln bleiben
+waagerecht (die Mitte ihrer Oberkante liegt auf dem Kreis) und nehmen mit, wer darauf
+steht, wie jede fahrende Plattform. Wo sie stehen, folgt allein aus der Zeit.
+
+`HOP_THING_GET(h, i, "hub_x")` und `"hub_y"` nennen die Nabe einer Gondel. Die
+Zeichenhilfe zeichnet die Speichen (Farbe `loop`).
+
 ## Aus Tiled oder aus einem Feld
 
 `HOP_LEVEL_LOAD` liest eine Karte aus Tiled (JSON, Kacheln als CSV). Die
@@ -981,7 +999,7 @@ einem Level mit `scroll` bleibt es ein Bild.
 | `HOP_THING_X(hop, thing)` | Mitte des Dings |
 | `HOP_THING_Y(hop, thing)` | seine Unterkante |
 | `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (betreten, gedrückt, bröckelt), `open` oder `closed` (Tür), `open` (eine Plattform, solange man hindurchkommt), `carried` (eine Kiste, die jemand trägt), `gone` (weg); ein Gegner wie `HOP_STATE$`, dazu `fly`, `shell` (liegt im Panzer) und `roll` (rutscht darin) |
-| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `top_x` und `top_y` eines Seils, `left` einer Plattform mit `blink`, eines Gegners im Panzer, eines Schalters auf Zeit und eines verlorenen Gegenstands (ms), `health`, `max_health`, `speed` … und `angle` eines Gegners (wie weit ihn `crawl` gerade dreht, 0 = am Boden) |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `top_x` und `top_y` eines Seils, `hub_x` und `hub_y` einer Gondel, `left` einer Plattform mit `blink`, eines Gegners im Panzer, eines Schalters auf Zeit und eines verlorenen Gegenstands (ms), `health`, `max_health`, `speed` … und `angle` eines Gegners (wie weit ihn `crawl` gerade dreht, 0 = am Boden) |
 | `HOP_THING_SET(hop, thing, name, value)` | ändert einen eigenen Wert, `open` einer Tür oder `health`, `speed` … eines Gegners |
 | `HOP_THING_FACING(hop, thing)` | Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links (mit `crawl`: bevor man ihn um `angle` dreht) |
 | `HOP_THING_ADD(hop, name, x, y, player = 0)` | stellt ein Ding ins Level (Mitte der Unterkante) und liefert seine Nummer, -1 = kein Platz |

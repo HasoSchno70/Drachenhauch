@@ -172,6 +172,8 @@ pub struct Level {
     treibt: (f64, f64),
     /// (Zeile, von, nach in Kachelreihen, Schritte, hin und her)
     flut: Option<(usize, i32, i32, u32, bool)>,
+    /// (Zeile, Nabe in Kacheln, Halbmesser, ms je Umdrehung, Gondeln, Name)
+    raeder: Vec<(usize, (i32, i32), i32, i64, u32, String)>,
     werte: Vec<(String, W)>,
 }
 
@@ -198,6 +200,8 @@ pub struct Karte {
     pub treibt: (f64, f64),
     /// Der Wasserspiegel: von, nach (Pixel), Schritte, hin und her.
     pub flut: Option<(i32, i32, u32, bool)>,
+    /// Je Gondel eines Riesenrads: ihr Bau und ihr Rad.
+    pub raeder: Vec<(usize, crate::rad::Rad)>,
     /// Eigene Werte des Levels.
     pub werte: Vec<(String, W)>,
 }
@@ -378,6 +382,17 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
                     ende(&w, 3).map_err(f)?;
                     continue;
                 }
+                if w[0] == "wheel" {
+                    let z = |i: usize, von: i64, bis: i64| ganz(&w, i, "wheel", von, bis).map_err(f);
+                    let (x, y, r) = (z(1, 0, MAX_KACHELN as i64)? as i32, z(2, 0, MAX_KACHELN as i64)? as i32, z(3, 8, 100_000)? as i32);
+                    let ms = z(4, -10_000_000, 10_000_000)?;
+                    if ms.abs() < 100 { return Err((nr, "wheel: eine Umdrehung dauert mindestens 100 ms (negativ = gegen den Uhrzeigersinn)".into())); }
+                    let n = z(5, 1, 64)? as u32;
+                    let name = w.get(6).filter(|n| ist_name(n)).ok_or((nr, "wheel: es fehlt der Name der Gondel".to_string()))?;
+                    k.levels[*i].raeder.push((nr, (x, y), r, ms, n, name.clone()));
+                    ende(&w, 7).map_err(f)?;
+                    continue;
+                }
                 if w[0] == "flood" {
                     let z = |i: usize| ganz(&w, i, "flood", 0, MAX_KACHELN as i64).map(|n| n as i32).map_err(f);
                     let pendelt = w.last().is_some_and(|s| s == "loop");
@@ -416,7 +431,7 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
                 }
                 let mut c = w[0].chars();
                 let (Some(z), None) = (c.next(), c.next()) else {
-                    return Err((nr, format!("ein Level kennt map, room, secret, loop, scroll, flood, einzelne Zeichen (o = name) und eigene Werte (name = 1), nicht '{}'", w[0])));
+                    return Err((nr, format!("ein Level kennt map, room, secret, loop, scroll, flood, wheel, einzelne Zeichen (o = name) und eigene Werte (name = 1), nicht '{}'", w[0])));
                 };
                 if w.get(1).map(|s| s.as_str()) != Some("=") { return Err((nr, format!("{} steht hier ohne =", z))); }
                 let Some(n) = w.get(2) else { return Err((nr, format!("{}: es fehlt ein Name", z))) };
@@ -780,6 +795,18 @@ fn karte_bauen_(k: &Katalog, i: usize) -> Result<Karte, Fehl> {
             return Err((nr, format!("flood {} liegt unter dem Level ({} Kacheln hoch)", von.max(nach), q.hoehe)));
         }
         q.flut = Some((von * k.t, nach * k.t, dauer, pendelt));
+    }
+    for (nr, (x, y), r, ms, n, name) in &l.raeder {
+        if *x >= q.breite || *y >= q.hoehe {
+            return Err((*nr, format!("die Nabe {} {} liegt ausserhalb des Levels ({} x {} Kacheln)", x, y, q.breite, q.hoehe)));
+        }
+        let bau = k.bauten.iter().position(|b| gleich(&b.name, name)).ok_or_else(|| (*nr, format!("ein Ding {} gibt es nicht", name)))?;
+        if k.bauten[bau].sorte != Sorte::Plattform { return Err((*nr, format!("{} steht hier fuer ein Ding der Art {}", name, "platform"))); }
+        let dauer = schritte(ms.abs()) as u64;
+        for g in 0..*n {
+            let rad = crate::rad::Rad { mitte: (x * k.t + k.t / 2, y * k.t + k.t / 2), r: *r, dauer, versatz: g as f64 / *n as f64, links: *ms < 0 };
+            q.raeder.push((bau, rad));
+        }
     }
     for (n, &(nr, (x, y, b, h))) in l.raeume.iter().chain(&l.geheim).enumerate() {
         if x + b > q.breite || y + h > q.hoehe {

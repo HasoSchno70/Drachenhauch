@@ -618,3 +618,17 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   steht, und ließe gleich wieder los.
 * **Das Seil ist weg, sobald niemand mehr daran hängt** (`Ding::geworfen`, in
   `seil_frei`), beim Neuanfang sofort, und in den Spielstand kommt es nicht.
+
+**Stufe 31** (2026-12-05): Riesenräder und Wippen.
+
+* **Eine Gondel ist eine fahrende Plattform,** deren Ziel ein Punkt auf dem Kreis ist
+  (`ziel_der_platte`); fahren, schieben und mitnehmen macht `platten` wie immer. Gondeln
+  drehen sich nicht, so wie die Gondeln eines echten Rads.
+* **Der Kreis kommt aus Polynomen** (`rad::kreis`, Reihen bis zur 12. Potenz in einem
+  Achtel, der Rest gespiegelt): nur Grundrechenarten, also auf jedem Rechner bitgleich,
+  und auf ein Millionstel Pixel genau. `sin` und `cos` der Bibliothek dürfen sich je
+  System im letzten Bit unterscheiden.
+* **Die Stellung folgt aus der Zeit,** nicht aus der letzten Stellung: Nichts läuft weg,
+  und nach dem Laden stehen die Gondeln, wo die Uhr sie hinstellt.
+* **Das Rad steht im Level, nicht auf der Karte,** wie ein Looping: Mehrere Gondeln an
+  einer Stelle ließen sich mit Zeichen nicht malen.

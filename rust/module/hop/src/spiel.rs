@@ -89,7 +89,7 @@ pub fn ding_bauen(k: &Katalog, bau: usize, (x, y, w, h): (i32, i32, i32, i32)) -
     let mitte = (x as f64 + w as f64 / 2.0, (y + h) as f64);
     Ding {
         bau, sorte: b.sorte, x, y, w, h, x0: x, y0: y, alt: mitte, neu: mitte, da: true, getragen: false, an: false, drin: 0,
-        steg: b.steg, glatt: b.glatt, fahrt: b.fahrt.clone(), offen: b.offen || b.takt.is_some_and(|t| t.stand(0).0), soll: b.offen, leib, v: (0.0, 0.0), r: (0.0, 0.0),
+        steg: b.steg, glatt: b.glatt, fahrt: b.fahrt.clone(), rad: None, offen: b.offen || b.takt.is_some_and(|t| t.stand(0).0), soll: b.offen, leib, v: (0.0, 0.0), r: (0.0, 0.0),
         haftet: (0, 0), panzer: None, urform: None, gefeit: 0, gerufen: false, ruf: 0, uhr: 0, lade: 0, frisch: false, weg: 0, streut: 0, geworfen: false, werte: vec![],
     }
 }
@@ -145,8 +145,16 @@ impl Spiel {
     /// Zaehler bleiben.
     pub fn starten(&mut self, karte: Karte) -> Result<(), String> {
         let mut w = Welt { breite: karte.breite, hoehe: karte.hoehe, t: karte.t, kacheln: karte.kacheln.clone(), ..Default::default() };
-        for &(bau, x, y, b, h) in &karte.dinge {
-            let d = ding_bauen(&self.k, bau, (x, y, b, h));
+        // Die Gondeln der Riesenraeder stehen, wo sie zur Zeit 0 sind.
+        let gondeln = karte.raeder.iter().map(|&(bau, rad)| {
+            let (b, h) = self.k.bauten[bau].gross;
+            let (x, y) = rad.stelle(0);
+            (bau, x - b / 2, y, b, h, Some(rad))
+        });
+        let dinge = karte.dinge.iter().map(|&(bau, x, y, b, h)| (bau, x, y, b, h, None)).chain(gondeln).collect::<Vec<_>>();
+        for (bau, x, y, b, h, rad) in dinge {
+            let mut d = ding_bauen(&self.k, bau, (x, y, b, h));
+            d.rad = rad;
             if d.sorte.fest() { w.platten.push(w.dinge.len()); }
             if d.leib.is_some() { w.wesen.push(w.dinge.len()); }
             if d.sorte == Sorte::Kiste { w.kisten.push(w.dinge.len()); }

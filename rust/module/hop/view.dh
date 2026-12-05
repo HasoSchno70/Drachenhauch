@@ -416,6 +416,11 @@ CLASS HopView
             DIM y AS FLOAT = HOP_LOOP_Y(world, i)
             ARC_DEG(x - r, y - r, x + r, y + r, 0, 360, colors["loop"], thick)
         NEXT
+        ' The spokes of a wheel, from its hub to the top of each gondola.
+        FOR EACH i IN HOP_THINGS(world)
+            IF HOP_THING_GET(world, i, "hub_x", -1) < 0 THEN CONTINUE
+            LINEW(HOP_THING_GET(world, i, "hub_x"), HOP_THING_GET(world, i, "hub_y"), HOP_THING_X(world, i), HOP_THING_Y(world, i) - HOP_THING_GET(world, i, "height"), 2, colors["loop"])
+        NEXT
     END SUB
 
     FUNCTION ColorOf(name AS STRING, other AS STRING) AS INTEGER

@@ -263,6 +263,8 @@ pub struct Ding {
     /// Wie eine Kachel.
     pub glatt: u8,
     pub fahrt: Option<Fahrt>,
+    /// Eine Gondel an einem Riesenrad.
+    pub rad: Option<crate::rad::Rad>,
     /// Eine Tuer: ist sie offen, und soll sie es sein? Eine Plattform ist
     /// `offen`, solange man hindurchkommt.
     pub offen: bool,
@@ -448,6 +450,10 @@ impl Welt {
     /// Wohin die Plattform im Schritt `zeit` gehoert.
     pub fn ziel_der_platte(&self, i: usize) -> (i32, i32) {
         let d = &self.dinge[i];
+        if let Some(rad) = d.rad {
+            let (x, y) = rad.stelle(self.zeit);
+            return (x - d.w / 2, y);
+        }
         match &d.fahrt {
             Some(f) => {
                 let s = f.stand(self.zeit).0;
