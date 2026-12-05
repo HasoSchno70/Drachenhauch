@@ -207,7 +207,7 @@ CLASS HopView
             "hero3": RGB(240, 190, 80), "hero4": RGB(150, 200, 110), "item": RGB(255, 220, 130),
             "mark": RGB(150, 160, 190), "platform": RGB(176, 128, 82), "enemy": RGB(190, 120, 210),
             "shot": RGB(250, 160, 120), "door": RGB(150, 156, 176), "block": RGB(140, 104, 78),
-            "crate": RGB(168, 136, 96), "rope": RGB(140, 170, 110)
+            "crate": RGB(168, 136, 96), "rope": RGB(140, 170, 110), "loop": RGB(96, 176, 118)
         }
     END SUB
 
@@ -388,6 +388,7 @@ CLASS HopView
         camY = y
         SCISSOR(left, top, w, tall)
         CAMERA_SET(x - left / zoom, y - top / zoom, zoom)
+        DrawLoops()
         DrawTiles(FALSE)
         FOR EACH i IN HOP_THINGS(world)
             DrawThing(i)
@@ -402,6 +403,18 @@ CLASS HopView
         IF HOP_SECRETS(world) > 0 THEN DrawCovers()
         CAMERA_RESET()
         SCISSOR_END()
+    END SUB
+
+    ' A ring around each loop, behind everything; the floor covers its foot.
+    SUB DrawLoops()
+        DIM i AS INTEGER
+        DIM thick AS INTEGER = MAX(2, HOP_TILE_SIZE(world) \ 4)
+        FOR i = 0 TO HOP_LOOPS(world) - 1
+            DIM r AS FLOAT = HOP_LOOP_RADIUS(world, i) + thick / 2
+            DIM x AS FLOAT = HOP_LOOP_X(world, i)
+            DIM y AS FLOAT = HOP_LOOP_Y(world, i)
+            ARC_DEG(x - r, y - r, x + r, y + r, 0, 360, colors["loop"], thick)
+        NEXT
     END SUB
 
     FUNCTION ColorOf(name AS STRING, other AS STRING) AS INTEGER
@@ -548,14 +561,20 @@ CLASS HopView
         RETURN IIF(angle = 0, -1, IIF(angle = 180, 1, 0))
     END FUNCTION
 
-    SUB DrawPicture(name AS STRING, x AS INTEGER, y AS INTEGER, facing AS INTEGER, moves AS BOOLEAN, tint AS INTEGER = -1, angle AS INTEGER = 0)
+    SUB DrawPicture(name AS STRING, x AS INTEGER, y AS INTEGER, facing AS INTEGER, moves AS BOOLEAN, tint AS INTEGER = -1, angle AS FLOAT = 0)
         DIM image AS INTEGER = images[name]
         DIM w AS INTEGER = IMAGE_WIDTH(image) \ frames[name]
         DIM tall AS INTEGER = IMAGE_HEIGHT(image)
         DIM n AS INTEGER = IIF(moves, INT(GET_TIME() * 10) MOD frames[name], 0)
-        ' x and y are its feet, also on a wall or a ceiling.
-        x = x + UpX(angle) * tall \ 2
-        y = y + UpY(angle) * tall \ 2
+        ' x and y are its feet, also on a wall or a ceiling, and in a loop.
+        IF angle < 0 THEN angle = angle + 360
+        IF angle = INT(angle) AND INT(angle) MOD 90 = 0 THEN
+            x = x + UpX(INT(angle)) * tall \ 2
+            y = y + UpY(INT(angle)) * tall \ 2
+        ELSE
+            x = x + ROUND(SIN(RAD(angle)) * tall / 2)
+            y = y - ROUND(COS(RAD(angle)) * tall / 2)
+        END IF
         DRAWIMAGE(image, x - w \ 2, y - tall \ 2, w, tall, angle_deg: angle, tint: IIF(tint = -1, RGB(255, 255, 255), tint), flip_x: facing < 0, sx: n * w, sy: 0, sw: w, sh: tall)
     END SUB
 
@@ -660,19 +679,25 @@ CLASS HopView
         END IF
         ' Safe after a hit: it blinks.
         IF HOP_HEALTH(world, p) = 0 OR (state = "hurt" AND INT(GET_TIME() * 12) MOD 2 = 0) THEN RETURN
+        ' In a loop she is tilted about her feet; the middle of her body moves along.
+        DIM angle AS FLOAT = HOP_ANGLE(world, p)
+        DIM ox AS INTEGER = IIF(angle = 0, 0, ROUND(SIN(RAD(angle)) * tall / 2))
+        DIM oy AS INTEGER = IIF(angle = 0, tall \ 2, ROUND(COS(RAD(angle)) * tall / 2))
         IF state = "roll" OR state = "spin" THEN
             ' Rolled up she is a ball that turns, with her picture on it.
             DIM turn AS FLOAT = IIF(state = "spin", GET_TIME() * 1400 * HOP_FACING(world, p), HOP_X(world, p) * 115 / tall)
             IF MAP_HAS(images, name) OR MAP_HAS(images, "hero") THEN
                 DIM image AS INTEGER = images[IIF(MAP_HAS(images, name), name, "hero")]
                 DIM part AS INTEGER = IMAGE_WIDTH(image) \ frames[IIF(MAP_HAS(images, name), name, "hero")]
-                DRAWIMAGE(image, x - tall \ 2, y - tall, tall, tall, angle_deg: turn, sx: 0, sy: 0, sw: part, sh: IMAGE_HEIGHT(image))
+                DRAWIMAGE(image, x + ox - tall \ 2, y - oy - tall \ 2 - IIF(angle = 0, tall MOD 2, 0), tall, tall, angle_deg: turn, sx: 0, sy: 0, sw: part, sh: IMAGE_HEIGHT(image))
             ELSE
-                CIRCLE(x, y - tall \ 2, tall \ 2, colors[name])
-                LINE(x, y - tall \ 2, x + INT(COS(RAD(turn)) * tall / 2), y - tall \ 2 + INT(SIN(RAD(turn)) * tall / 2), RGB(30, 26, 40))
+                CIRCLE(x + ox, y - oy, tall \ 2, colors[name])
+                LINE(x + ox, y - oy, x + ox + INT(COS(RAD(turn)) * tall / 2), y - oy + INT(SIN(RAD(turn)) * tall / 2), RGB(30, 26, 40))
             END IF
         ELSEIF MAP_HAS(images, name) OR MAP_HAS(images, "hero") THEN
-            DrawPicture(IIF(MAP_HAS(images, name), name, "hero"), x, y, HOP_FACING(world, p), state <> "idle" AND state <> "duck" AND state <> "hang" AND state <> "slip")
+            DrawPicture(IIF(MAP_HAS(images, name), name, "hero"), x, y, HOP_FACING(world, p), state <> "idle" AND state <> "duck" AND state <> "hang" AND state <> "slip", -1, angle)
+        ELSEIF angle <> 0 THEN
+            DrawTilted(x, y, w, tall, angle, HOP_FACING(world, p), colors[name])
         ELSE
             BOX(x - w \ 2, y - tall, x - w \ 2 + w - 1, y - 1, colors[name])
             BOX(x + HOP_FACING(world, p) * w \ 4 - 1, y - tall + 4, x + HOP_FACING(world, p) * w \ 4, y - tall + 6, RGB(30, 26, 40))
@@ -680,6 +705,22 @@ CLASS HopView
         ' Gliding: something like a kite over the head.
         IF state = "glide" THEN TRIANGLE(x - w, y - tall - 2, x, y - tall - 8, x + w, y - tall - 2, colors["bridge"])
         IF boxes THEN DrawFrame(x - w \ 2, y - tall, x - w \ 2 + w - 1, y - 1, RGB(255, 255, 0))
+    END SUB
+
+    ' The hero as a box turned about its feet (x, y) by `angle` degrees.
+    SUB DrawTilted(x AS INTEGER, y AS INTEGER, w AS INTEGER, tall AS INTEGER, angle AS FLOAT, facing AS INTEGER, colour AS INTEGER)
+        DIM s AS FLOAT = SIN(RAD(angle))
+        DIM c AS FLOAT = COS(RAD(angle))
+        ' Across her (rx, ry) and from the feet to the head (s, -c).
+        DIM ax AS FLOAT = x - c * w / 2
+        DIM ay AS FLOAT = y - s * w / 2
+        DIM bx AS FLOAT = x + c * w / 2
+        DIM by AS FLOAT = y + s * w / 2
+        TRIANGLE(ax, ay, bx, by, bx + s * tall, by - c * tall, colour)
+        TRIANGLE(ax, ay, bx + s * tall, by - c * tall, ax + s * tall, ay - c * tall, colour)
+        DIM ex AS FLOAT = x + s * (tall - 5) + c * facing * w / 4
+        DIM ey AS FLOAT = y - c * (tall - 5) + s * facing * w / 4
+        BOX(INT(ex) - 1, INT(ey) - 1, INT(ex), INT(ey), RGB(30, 26, 40))
     END SUB
 
     ' An enemy with a value `boss` has its name and its health at the bottom of

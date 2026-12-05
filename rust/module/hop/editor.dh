@@ -380,7 +380,8 @@ SUB PaintBox(x AS INTEGER, y AS INTEGER, c AS STRING)
 END SUB
 
 ' Makes the level larger at one side, or smaller. Rooms of the camera move
-' along; one that reaches the edge still does so afterwards. The ground goes on.
+' along; one that reaches the edge still does so afterwards. Secret rooms and
+' loops only move along. The ground goes on.
 FUNCTION Resize(side AS STRING, n AS INTEGER) AS BOOLEAN
     DIM i AS INTEGER
     DIM wide AS BOOLEAN = side = "left" OR side = "right"
@@ -423,6 +424,12 @@ FUNCTION Resize(side AS STRING, n AS INTEGER) AS BOOLEAN
             x2 = IIF(x2 = w AND sticks, columns, x2 + moveX)
             y2 = IIF(y2 = high AND sticks, LEN(grid), y2 + moveY)
             lines[i] = LEFT$(lines[i], Indent(i)) + r[0] + " " + STR$(x1) + " " + STR$(y1) + " " + STR$(x2 - x1) + " " + STR$(y2 - y1) + MID$(lines[i], Indent(i) + LEN(Code$(i)))
+        END IF
+        ' A loop keeps its size and only moves along.
+        IF LEN(r) >= 4 AND r[0] = "loop" THEN
+            r[1] = STR$(VAL(r[1]) + moveX)
+            r[2] = STR$(VAL(r[2]) + moveY)
+            lines[i] = LEFT$(lines[i], Indent(i)) + JOIN$(r, " ") + MID$(lines[i], Indent(i) + LEN(Code$(i)))
         END IF
         i = i - 1
     WEND

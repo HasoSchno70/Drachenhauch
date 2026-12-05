@@ -514,3 +514,17 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   ein Zeichen mehr.
 * **Was ganz verdeckt ist, zeichnet die Zeichenhilfe nicht.** Sonst schaut ein hoher Gegner oben
   aus der Wand. Auch das Gras auf dem Boden darunter bleibt weg.
+
+**Stufe 24** (2026-12-05): Loopings.
+
+* **Ein Looping ist keine Kachel,** sondern ein Kreis über dem Boden. Kacheln können keine
+  Decke sein, an der man entlangläuft, und ein Kreis aus Schrägen wäre nie rund.
+* **Darin führt die Bahn,** wie das Seil den, der daran hängt: Die Figur hat nur noch ein
+  Tempo entlang des Kreises, und die Schwere zieht daran. Gerechnet wird ohne Sinus, mit der
+  Richtung von der Mitte zu den Füßen, damit überall dasselbe herauskommt.
+* **Die Schwere im Looping folgt aus `tempo`:** Wer unten so schnell ist, kommt gerade herum.
+  So stellt man ein, was man spürt, statt eine Zahl, die keiner kennt.
+* **Lenken geht im Looping nicht.** Mit Laufen dagegen oder dafür klebte die Figur sonst an
+  der Wand, wo Laufen und Schwere sich die Waage halten.
+* **Wer nicht halb so schnell ist, läuft unten durch.** Sonst käme man ohne Anlauf nie an
+  einem Looping vorbei.

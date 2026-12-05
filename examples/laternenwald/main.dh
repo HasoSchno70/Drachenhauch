@@ -102,6 +102,7 @@ SUB klangLaden()
         klangNeu("shoot", "square", 620, 90, 0.15, -12)
         klangNeu("kick", "triangle", 240, 110, 0.4, 9)
         klangNeu("hit", "square", 320, 70, 0.2, -6)
+        klangNeu("loop", "sine", 300, 600, 0.35, 12)
         klangNeu("secret", "sine", 392, 900, 0.4, 12)
         klangNeu("kill", "triangle", 300, 260, 0.35, -14)
         klangNeu("phase", "square", 80, 420, 0.3, 9)
@@ -210,7 +211,7 @@ SUB ereignisse()
         SELECT CASE e
         CASE "jump"
             spruehen(x, y, 4, RGB(120, 140, 130), 40)
-        CASE "roll", "charge"
+        CASE "roll", "charge", "loop"
             spruehen(x, y, 8, RGB(150, 150, 140), 90)
         CASE "land"
             spruehen(x, y, 6, RGB(120, 140, 130), 60)
@@ -797,17 +798,21 @@ SUB figur(p AS INTEGER)
     ' nach einem Treffer blinkt sie
     IF z = "hurt" AND INT(uhr * 20) MOD 2 = 0 THEN EXIT SUB
     DIM mantel AS INTEGER = IIF(p = 0, RGB(178, 74, 78), RGB(66, 128, 140))
-    IF z = "roll" OR z = "spin" THEN
+    ' Im Looping ist sie gekippt; dort rollt sie sich immer ein.
+    DIM kipp AS FLOAT = RAD(HOP_ANGLE(h, p))
+    IF z = "roll" OR z = "spin" OR kipp <> 0 THEN
         ' Eingerollt: nur noch Mantel, der sich dreht, und das Licht darin.
-        DIM dreh AS FLOAT = IIF(z = "spin", uhr * 26 * b, x / 5)
-        CIRCLE_GRADIENT(x, y - 5, 30, RGBA(255, 200, 110, 90), RGBA(255, 200, 110, 1))
+        DIM dreh AS FLOAT = IIF(z = "spin", uhr * 26 * b, IIF(kipp <> 0, uhr * 20 * b, x / 5))
+        DIM mx AS INTEGER = x + ROUND(SIN(kipp) * 6)
+        DIM my AS INTEGER = y - ROUND(COS(kipp) * 6)
+        CIRCLE_GRADIENT(mx, my + 1, 30, RGBA(255, 200, 110, 90), RGBA(255, 200, 110, 1))
         DIM spur AS INTEGER
         FOR spur = 3 TO 1 STEP -1
-            CIRCLE(x - b * spur * 6, y - 6, 6 - spur, RGBA(255, 190, 120, 130 - spur * 34))
+            CIRCLE(mx - ROUND(b * spur * 6 * COS(kipp)), my - ROUND(b * spur * 6 * SIN(kipp)), 6 - spur, RGBA(255, 190, 120, 130 - spur * 34))
         NEXT
-        CIRCLE(x, y - 6, 6, mantel)
-        LINEW(x, y - 6, x + INT(COS(dreh) * 5), y - 6 + INT(SIN(dreh) * 5), 2, RGB(58, 52, 84))
-        CIRCLE(x - INT(COS(dreh) * 3), y - 6 - INT(SIN(dreh) * 3), 1, RGB(255, 240, 190))
+        CIRCLE(mx, my, 6, mantel)
+        LINEW(mx, my, mx + INT(COS(dreh) * 5), my + INT(SIN(dreh) * 5), 2, RGB(58, 52, 84))
+        CIRCLE(mx - INT(COS(dreh) * 3), my - INT(SIN(dreh) * 3), 1, RGB(255, 240, 190))
         EXIT SUB
     END IF
     DIM bein AS FLOAT = IIF(z = "run" OR z = "push", SIN(uhr * IIF(z = "push", 9, 18)) * 4, IIF(z = "jump" OR z = "fall" OR z = "slip", 3, 1.5))
@@ -907,6 +912,18 @@ SUB nebel()
 END SUB
 
 ' Was ab (x, y) in der Welt liegt, in diesen Streifen des Bilds.
+' Ein Ring aus gebogenem Holz um jeden Looping; der Boden deckt seinen Fuss.
+SUB loopings()
+    DIM i AS INTEGER
+    FOR i = 0 TO HOP_LOOPS(h) - 1
+        DIM r AS FLOAT = HOP_LOOP_RADIUS(h, i)
+        DIM x AS FLOAT = HOP_LOOP_X(h, i)
+        DIM y AS FLOAT = HOP_LOOP_Y(h, i)
+        ARC_DEG(x - r - 3, y - r - 3, x + r + 3, y + r + 3, 0, 360, holz, 6)
+        ARC_DEG(x - r - 1, y - r - 1, x + r + 1, y + r + 1, 0, 360, RGB(176, 132, 96), 1)
+    NEXT
+END SUB
+
 SUB ausschnitt(x AS FLOAT, y AS FLOAT, links AS INTEGER, breit AS INTEGER)
     kx = x
     ky = y
@@ -915,6 +932,7 @@ SUB ausschnitt(x AS FLOAT, y AS FLOAT, links AS INTEGER, breit AS INTEGER)
     himmel()
     wetter.Behind(x, y, links, 0, breit, HOEHE)
     CAMERA_SET(INT(kx) - links, INT(ky))
+    loopings()
     kacheln()
     dinge()
     geisterbild()

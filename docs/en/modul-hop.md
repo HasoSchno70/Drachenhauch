@@ -185,7 +185,7 @@ are pixels, speeds pixels per second, times milliseconds.
 | `block name` | a block that can break | `size w h`, `head`, `hit`, `step ms`, `bridge`, `grip x`, `drops name`, `back ms` |
 | `crate name` | a crate to push and throw | `size w h`, `heavy`, `grip x` |
 | `rope name` | a rope to swing on | `length px` |
-| `level name "Title"` | a level | `character = name`, own values, `room`, `secret`, `scroll x [y]`, `map` |
+| `level name "Title"` | a level | `character = name`, own values, `room`, `secret`, `loop`, `scroll x [y]`, `map` |
 
 A platform moves by `move` and back in the same time, and waits for `wait` at
 both ends. Every further line `move` continues the way, `time` is for all of
@@ -578,6 +578,28 @@ down. Whoever is faster already stays so.
 All of this is best put into an item (`boost momentum 330`, `boost roll 12`): without
 `momentum` and `roll` a level plays as always.
 
+### Loops
+
+```text
+level rollberg
+  loop 91 25 6 280
+```
+
+`loop column row size [speed]` sets up a loop: a circle as wide and high as `size` tiles,
+with its upper left corner in this tile. It stands on the ground below, and the map is
+empty inside its square. When the hero passes through its middle at the bottom, the event
+`loop` arrives, and they ride up along the inside.
+
+In a loop only momentum counts, there is no steering; jumping works, away from the track
+towards the middle. Whoever is at least as fast as `speed` at the bottom (300 pixels per
+second) goes all the way round and runs on behind it. A little slower, they fall off at the
+top; slower still, they roll back, and whoever is not half as fast simply runs through below.
+If a solid tile stands in the circle, they fall out there.
+
+The loop is not a tile. `HOP_LOOPS`, `HOP_LOOP_X`, `HOP_LOOP_Y` and `HOP_LOOP_RADIUS` say
+where to draw it, and `HOP_ANGLE` how far the hero is tilted in it. The drawing helper draws
+the ring (colour `loop`) and tilts the hero about their feet.
+
 ## From Tiled or from an array
 
 `HOP_LEVEL_LOAD` reads a map from Tiled (JSON, tiles as CSV). The kind of tile
@@ -586,7 +608,8 @@ holds as a number in `grip`. If a tileset
 only knows `solid`, the way `tile_collide` reads it, that works too; without
 either, every tile is solid. Properties of the map are own values of the level (`weather`). Objects become things: their type is the name
 from the `.hop` file, the type `start` is the start of the hero, a rectangle
-of the type `room` is a room of the camera, one of the type `secret` a secret room.
+of the type `room` is a room of the camera, one of the type `secret` a secret room, one
+of the type `loop` a loop (its speed in the property `speed`).
 
 `HOP_LEVEL_NEW` takes rows of characters, for example from `mapgen` or `wfc`:
 
@@ -608,6 +631,7 @@ press itself.
 | `jump`, `land`, `dash`, `grab`, `splash` | jumped, landed, dashed, at a ledge or a rope, into the water |
 | `item` | something was collected (`gives` has already counted) |
 | `roll`, `charge` | started to roll, charged up a bit |
+| `loop` | rode into a loop |
 | `pound`, `warp` | came down pounding, went through a gate |
 | `enter`, `checkpoint` | a mark was entered; the first time it is also saved |
 | `secret` | a secret room was found |
@@ -813,6 +837,10 @@ END IF
 | `HOP_TILES(hop, column, row, columns, rows)` | the image numbers of a section, row by row: character of the map or GID from Tiled, 0 = empty |
 | `HOP_SECRETS(hop, found = FALSE)` | how many secret rooms the level has, with `found` how many of them have been found |
 | `HOP_COVER(hop, column, row)` | how much a tile is covered: 1 = wholly (secret room), 0 = not at all |
+| `HOP_LOOPS(hop)` | how many loops the level has |
+| `HOP_LOOP_X(hop, loop)` | middle of a loop, horizontally |
+| `HOP_LOOP_Y(hop, loop)` | middle of a loop, vertically |
+| `HOP_LOOP_RADIUS(hop, loop)` | radius of a loop out to the feet |
 | `HOP_SET_INPUT(hop, x, y, jump, run = FALSE, dash = FALSE, player = 0)` | what the player holds: direction -1 to 1, jump, run, dash |
 | `HOP_STEP(hop, dt)` | moves on by the seconds that passed |
 | `HOP_X(hop, player = 0)` | middle of the feet for drawing |
@@ -820,6 +848,7 @@ END IF
 | `HOP_VX(hop, player = 0)` | speed to the right |
 | `HOP_VY(hop, player = 0)` | speed downwards |
 | `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `slip`, `jump`, `fall`, `glide`, `pound`, `duck`, `roll`, `spin`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` or `dead` |
+| `HOP_ANGLE(hop, player = 0)` | how far the hero is tilted in a loop, in degrees clockwise about the feet; otherwise 0 |
 | `HOP_FACING(hop, player = 0)` | 1 = looks to the right, -1 = to the left |
 | `HOP_ON_GROUND(hop, player = 0)` | does the hero stand on something? |
 | `HOP_PUSH(hop, vx, vy, player = 0)` | pushes the hero; the controls pause for a moment |

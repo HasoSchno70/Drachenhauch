@@ -95,6 +95,7 @@ pub fn ding_bauen(k: &Katalog, bau: usize, (x, y, w, h): (i32, i32, i32, i32)) -
 /// Die Mitte der Fuesse zum Zeichnen. Auf einer Schraege liegt eine Ecke
 /// auf und nicht die Mitte: das Bild rueckt auf den Boden.
 fn lage_von(w: &Welt, f: &Figur) -> (f64, f64) {
+    if let Some(b) = f.bahn { return b.fuss; }
     let x = f.x as f64 + f.w as f64 / 2.0 + f.rx;
     let mut y = f.fuss() as f64 + if f.boden { 0.0 } else { f.ry };
     if f.boden {
@@ -382,7 +383,12 @@ impl Spiel {
             self.ueberrollen(p);
             match self.f[p].seil {
                 Some(s) => self.schwingen(p, s, &mut m),
-                None => self.f[p].schritt(&self.w, &mut m),
+                None if self.f[p].bahn.is_some() => self.im_looping(p, &mut m),
+                None => {
+                    let vorher = self.f[p].mitte();
+                    self.f[p].schritt(&self.w, &mut m);
+                    self.looping_fassen(p, vorher, &mut m);
+                }
             }
             self.seil_greifen(p);
             self.druecken(p);

@@ -1991,6 +1991,93 @@ secret 0 1
 TRUE TRUE
 TRUE 0.0
 
+=== ein looping in der zeichenhilfe
+' Der Ring steht hinter dem Boden; oben haengt die Figur kopfueber an ihm.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("ring.hop")
+DIM n AS INTEGER
+DIM e AS STRING
+DIM halt AS INTEGER
+DIM bild AS IMAGE
+HOP_LEVEL_START(h, "a")
+SCREEN(480, 144, "hop")
+DIM v AS HopView = NEW HopView(h, 480, 144)
+v.SetColor("loop", RGB(1, 200, 1))
+v.SetColor("hero", RGB(200, 1, 1))
+PRINT HOP_LOOPS(h); " "; HOP_LOOP_X(h, 0); " "; HOP_LOOP_Y(h, 0); " "; HOP_LOOP_RADIUS(h, 0)
+TRY
+    PRINT HOP_LOOP_X(h, 1)
+CATCH err
+    PRINT err
+END TRY
+
+WHILE NOT QUITREQUESTED()
+    n = n + 1
+    HOP_SET_INPUT(h, 1, 0, FALSE)
+    ' Oben angekommen bleibt alles einen Moment stehen.
+    IF halt = 0 AND ABS(HOP_ANGLE(h)) > 170 THEN
+        halt = n
+        PRINT "oben "; HOP_Y(h) < 36; " "; HOP_STATE$(h)
+    END IF
+    IF halt = 0 OR n > halt + 5 THEN HOP_STEP(h, 1 / 60)
+    e = HOP_NEXT$(h)
+    WHILE e <> ""
+        PRINT e
+        e = HOP_NEXT$(h)
+    WEND
+    v.Draw()
+    IF n = 4 OR (halt > 0 AND n = halt + 4) THEN
+        SCREENSHOT_SAVE("b.png")
+        bild = LOADIMAGE("b.png")
+    END IF
+    IF n = 4 THEN PRINT GETPIXEL(bild, 232, 30) = RGB(1, 200, 1); " "; GETPIXEL(bild, 232, 115) = RGB(1, 200, 1)
+    IF halt > 0 AND n = halt + 4 THEN PRINT GETPIXEL(bild, INT(HOP_X(h)), INT(HOP_Y(h)) + 12) = RGB(200, 1, 1); " "; GETPIXEL(bild, INT(HOP_X(h)), INT(HOP_Y(h)) - 6) = RGB(200, 1, 1)
+    FLIP()
+WEND
+PRINT HOP_ANGLE(h); " "; HOP_X(h) > 300; " "; HOP_ON_GROUND(h)
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei ring.hop
+hero
+  size 10 20
+  momentum 600
+mark m
+  launch 420
+level a
+  m = m
+  loop 12 2 5
+  map
+    ..............................
+    ..............................
+    ..............................
+    ..............................
+    ..............................
+    ..............................
+    .@.........m..................
+    ##############################
+    ##############################
+--- umgebung
+DHRT_FRAMES=170
+--- erwartet
+1 232.0 72.0 40.0
+HOP_LOOP_X: den Looping 1 gibt es nicht (im Level sind 1)
+TRUE FALSE
+spring
+loop
+oben TRUE run
+TRUE FALSE
+0.0 TRUE TRUE
+
 === im editor malen
 ' Es aendert sich die Karte, sonst nichts in der Datei: Kommentare, Titel und
 ' Leerzeilen bleiben. Was neu im Level ist, bekommt ein Zeichen.
@@ -2081,6 +2168,7 @@ level a "Am Anfang"
   o = licht // gelb
   room 0 0 12 5
   secret 0 0 2 1 // hier
+  loop 3 0 3 // ring
   map
     ............
     ...o........
@@ -2110,6 +2198,7 @@ level a "Am Anfang"
   s = slope_down grip 0.12
   room 0 0 13 6
   secret 0 1 2 1 // hier
+  loop 3 1 3 // ring
   map
     .............
     o....s..##...

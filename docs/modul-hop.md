@@ -184,7 +184,7 @@ Millisekunden.
 | `block name` | ein Block, der brechen kann | `size b h`, `head`, `hit`, `step ms`, `bridge`, `grip x`, `drops name`, `back ms` |
 | `crate name` | eine Kiste zum Schieben und Werfen | `size b h`, `heavy`, `grip x` |
 | `rope name` | ein Seil zum Schwingen | `length px` |
-| `level name "Titel"` | ein Level | `zeichen = name`, eigene Werte, `room`, `secret`, `scroll x [y]`, `map` |
+| `level name "Titel"` | ein Level | `zeichen = name`, eigene Werte, `room`, `secret`, `loop`, `scroll x [y]`, `map` |
 
 Eine Plattform fährt um `move` hin und in derselben Zeit zurück und wartet an
 beiden Enden `wait`. Jede weitere Zeile `move` setzt den Weg fort, `time` gilt
@@ -581,6 +581,29 @@ nach oben oder unten. Wer schon schneller ist, bleibt es.
 Am besten steckt das alles in einem Gegenstand (`boost momentum 330`, `boost roll 12`):
 Ohne `momentum` und `roll` spielt sich ein Level wie immer.
 
+### Loopings
+
+```text
+level rollberg
+  loop 91 25 6 280
+```
+
+`loop spalte zeile größe [tempo]` stellt einen Looping auf: ein Kreis, so breit und hoch
+wie `größe` Kacheln, mit der linken oberen Ecke in dieser Kachel. Er steht auf dem Boden
+darunter, und in seinem Quadrat ist die Karte leer. Fährt die Figur unten durch seine Mitte,
+kommt das Ereignis `loop`, und sie fährt an der Innenseite hinauf.
+
+Im Looping zählt nur der Schwung, lenken kann sie nicht; springen geht, von der Bahn weg zur
+Mitte hin. Ist sie unten mindestens so schnell wie `tempo` (300 Pixel je Sekunde), kommt sie
+einmal herum und läuft dahinter weiter. Etwas langsamer fällt sie oben herunter, noch
+langsamer rollt sie zurück, und wer nicht halb so schnell ist, läuft unten einfach durch.
+Steht im Kreis eine feste Kachel, fällt sie dort heraus.
+
+Der Looping ist keine Kachel. `HOP_LOOPS`, `HOP_LOOP_X`, `HOP_LOOP_Y` und
+`HOP_LOOP_RADIUS` sagen, wo man ihn zeichnet, und `HOP_ANGLE`, wie weit die Figur darin
+gekippt ist. Die Zeichenhilfe zeichnet den Ring (Farbe `loop`) und kippt die Figur um ihre
+Füße.
+
 ## Aus Tiled oder aus einem Feld
 
 `HOP_LEVEL_LOAD` liest eine Karte aus Tiled (JSON, Kacheln als CSV). Die
@@ -590,7 +613,8 @@ Kennt ein Tileset nur `solid`, wie es `tile_collide` liest, geht das auch;
 ohne beides ist jede Kachel fest. Eigenschaften der Karte sind eigene Werte des Levels
 (`weather`). Objekte werden zu Dingen: ihr Typ ist der
 Name aus der `.hop`-Datei, der Typ `start` ist der Start der Figur, ein
-Rechteck vom Typ `room` ein Raum der Kamera, vom Typ `secret` ein geheimer Raum.
+Rechteck vom Typ `room` ein Raum der Kamera, vom Typ `secret` ein geheimer Raum, vom Typ
+`loop` ein Looping (das Tempo in der Eigenschaft `speed`).
 
 `HOP_LEVEL_NEW` nimmt Zeichenreihen, zum Beispiel aus `mapgen` oder `wfc`:
 
@@ -612,6 +636,7 @@ Was geschah, holt `HOP_NEXT$` ab, eines nach dem anderen, bis `""` kommt:
 | `jump`, `land`, `dash`, `grab`, `splash` | gesprungen, gelandet, Sprint, an einer Kante oder einem Seil, ins Wasser |
 | `item` | etwas eingesammelt (`gives` hat schon gezählt) |
 | `roll`, `charge` | losgerollt, sich ein Stück aufgeladen |
+| `loop` | in einen Looping gefahren |
 | `pound`, `warp` | beim Stampfen aufgekommen, durch ein Tor gegangen |
 | `enter`, `checkpoint` | eine Marke betreten; beim ersten Mal auch gespeichert |
 | `secret` | einen geheimen Raum gefunden |
@@ -817,6 +842,10 @@ einem Level mit `scroll` bleibt es ein Bild.
 | `HOP_TILES(hop, column, row, columns, rows)` | die Bildnummern eines Ausschnitts, Reihe um Reihe: Zeichen der Karte oder GID aus Tiled, 0 = leer |
 | `HOP_SECRETS(hop, found = FALSE)` | wie viele geheime Räume das Level hat, mit `found` wie viele davon gefunden sind |
 | `HOP_COVER(hop, column, row)` | wie dicht eine Kachel verdeckt ist: 1 = ganz (geheimer Raum), 0 = gar nicht |
+| `HOP_LOOPS(hop)` | wie viele Loopings das Level hat |
+| `HOP_LOOP_X(hop, loop)` | Mitte eines Loopings, waagerecht |
+| `HOP_LOOP_Y(hop, loop)` | Mitte eines Loopings, senkrecht |
+| `HOP_LOOP_RADIUS(hop, loop)` | Halbmesser eines Loopings bis zu den Füßen |
 | `HOP_SET_INPUT(hop, x, y, jump, run = FALSE, dash = FALSE, player = 0)` | was der Spieler hält: Richtung -1 bis 1, Springen, Rennen, Sprint |
 | `HOP_STEP(hop, dt)` | rechnet die vergangenen Sekunden weiter |
 | `HOP_X(hop, player = 0)` | Mitte der Füße zum Zeichnen |
@@ -824,6 +853,7 @@ einem Level mit `scroll` bleibt es ein Bild.
 | `HOP_VX(hop, player = 0)` | Geschwindigkeit nach rechts |
 | `HOP_VY(hop, player = 0)` | Geschwindigkeit nach unten |
 | `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `slip`, `jump`, `fall`, `glide`, `pound`, `duck`, `roll`, `spin`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` oder `dead` |
+| `HOP_ANGLE(hop, player = 0)` | wie weit die Figur im Looping gekippt ist, in Grad im Uhrzeigersinn um die Füße; sonst 0 |
 | `HOP_FACING(hop, player = 0)` | 1 = schaut nach rechts, -1 = nach links |
 | `HOP_ON_GROUND(hop, player = 0)` | steht sie? |
 | `HOP_PUSH(hop, vx, vy, player = 0)` | stößt sie; die Steuerung setzt kurz aus |

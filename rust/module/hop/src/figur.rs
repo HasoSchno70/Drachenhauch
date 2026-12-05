@@ -2,6 +2,7 @@
 //! sich Pixel fuer Pixel durch die Welt bewegt (Entwurf: docs/intern/
 //! entwurf-modul-hop.md, „Bewegung in ganzen Pixeln“).
 
+use crate::looping::Bahn;
 use crate::welt::{Art, Welt, DT};
 
 macro_rules! werte {
@@ -180,6 +181,8 @@ pub struct Figur {
     pub alt: (f64, f64),
     pub neu: (f64, f64),
     pub schub: f64,
+    /// Der Looping, in dem sie faehrt.
+    pub bahn: Option<Bahn>,
 }
 
 /// Was im Schritt geschah, fuer die Ereignisse des Spiels.
@@ -198,7 +201,7 @@ impl Figur {
             dash_will: 0.0, gnade: 0.0, luft: 0, springt: false, starr: 0.0, getroffen: 0.0, sicher: 0.0, laedt: 0.0,
             durch: 0.0, dash_rest: 0.0, dash_frei: true, dash_richtung: (1.0, 0.0), stampf_will: 0.0, stampft: false, rollt: false, spannt: 0.0, klettert: false,
             leiter_sperre: 0.0, griff: None, seil: None, last: None, zieht: false, zug: 0.0, nass: false, atem: 0.0, tor_frei: true, luftzeit: 0.0, wind: (0.0, 0.0), kopf: false,
-            alt: (0.0, 0.0), neu: (0.0, 0.0), schub: 0.0,
+            alt: (0.0, 0.0), neu: (0.0, 0.0), schub: 0.0, bahn: None,
         }
     }
 
@@ -214,7 +217,7 @@ impl Figur {
         self.abladen();
         self.x = x - self.w / 2;
         self.y = fuss - self.h;
-        (self.rx, self.ry, self.griff, self.seil, self.stampft) = (0.0, 0.0, None, None, false);
+        (self.rx, self.ry, self.griff, self.seil, self.stampft, self.bahn) = (0.0, 0.0, None, None, false, None);
     }
 
     pub fn fuss(&self) -> i32 { self.y + self.h }
@@ -247,7 +250,7 @@ impl Figur {
 
     /// Ein Stoss: gilt sofort, die Steuerung setzt kurz aus.
     pub fn stossen(&mut self, vx: f64, vy: f64) {
-        (self.vx, self.vy) = (vx, vy);
+        (self.vx, self.vy, self.bahn) = (vx, vy, None);
         (self.starr, self.springt, self.klettert, self.dash_rest) = (0.2, false, false, 0.0);
         self.leiter_sperre = 0.25;
         (self.boden, self.griff, self.seil, self.stampft) = (false, None, None, false);
@@ -260,7 +263,7 @@ impl Figur {
         if vy != 0.0 { self.federn(1.0); }
         if vx != 0.0 { self.vx = vx.signum() * vx.abs().max(schon); self.blick = vx.signum() as i32; }
         if vy != 0.0 { self.vy = vy; }
-        (self.starr, self.trag, self.rollt) = (0.2, 0.0, dreht);
+        (self.starr, self.trag, self.rollt, self.bahn) = (0.2, 0.0, dreht, None);
     }
 
     /// Eine Feder wirft sie so viele Pixel hoch; lenken kann sie dabei.
@@ -268,13 +271,13 @@ impl Figur {
         self.vy = -(2.0 * self.schwere() * hoehe).sqrt();
         (self.springt, self.klettert, self.boden, self.dash_rest, self.gnade) = (false, false, false, 0.0, 0.0);
         (self.luft, self.dash_frei, self.leiter_sperre, self.griff) = (self.k.air_jumps as i64, true, 0.25, None);
-        (self.seil, self.stampft, self.rollt, self.spannt) = (None, false, false, 0.0);
+        (self.seil, self.stampft, self.rollt, self.spannt, self.bahn) = (None, false, false, 0.0, None);
     }
 
     /// Vom Kopf eines Gegners weg: wer die Taste haelt, springt voll.
     pub fn abprallen(&mut self) {
         self.vy = -self.absprung();
-        (self.springt, self.boden, self.dash_rest, self.stampft) = (true, false, 0.0, false);
+        (self.springt, self.boden, self.dash_rest, self.stampft, self.bahn) = (true, false, 0.0, false, None);
         (self.luft, self.dash_frei) = (self.k.air_jumps as i64, true);
     }
 
@@ -322,7 +325,7 @@ impl Figur {
     fn pruefe_tod(&mut self, m: Melder) {
         if !self.tot() { return; }
         m.push("dead");
-        (self.zustand, self.seil) = (Zustand::Tot, None);
+        (self.zustand, self.seil, self.bahn) = (Zustand::Tot, None, None);
         self.abladen();
         (self.vx, self.vy) = (0.0, 0.0);
     }
@@ -627,7 +630,7 @@ impl Figur {
 
     pub fn kann_seil(&self) -> bool {
         !self.tot() && self.k.climb > 0.0 && !self.boden && !self.klettert && self.griff.is_none() && self.seil.is_none() && self.last.is_none()
-            && self.leiter_sperre <= 0.0 && self.starr <= 0.0 && !self.nass && self.dash_rest <= 0.0 && !self.stampft && !self.rollt && self.ein.y <= 0.5
+            && self.leiter_sperre <= 0.0 && self.starr <= 0.0 && !self.nass && self.dash_rest <= 0.0 && !self.stampft && !self.rollt && self.ein.y <= 0.5 && self.bahn.is_none()
     }
 
     pub fn seil_fassen(&mut self, s: (usize, f64)) {
@@ -666,6 +669,63 @@ impl Figur {
         (self.vx, self.vy, self.zustand) = (v.0, v.1, Zustand::Schwingt);
         if self.ein.x != 0.0 { self.blick = if self.ein.x > 0.0 { 1 } else { -1 }; }
         unten
+    }
+
+    /// Kann sie in einen Looping fahren?
+    pub fn kann_bahn(&self) -> bool {
+        !self.tot() && self.boden && self.bahn.is_none() && self.last.is_none() && self.seil.is_none() && self.griff.is_none()
+            && !self.klettert && !self.nass && self.dash_rest <= 0.0
+    }
+
+    /// Ein Schritt im Looping mit der Mitte `c`, dem Halbmesser `r` und der
+    /// Schwere `g`. Nur der Schwung zaehlt, springen geht.
+    pub fn fahren(&mut self, w: &Welt, c: (f64, f64), r: f64, g: f64, m: Melder) {
+        let will = self.puffer > 0.0;
+        self.uhren();
+        (self.kopf, self.luftzeit, self.boden, self.trag) = (false, 0.0, false, 0.0);
+        let Some(mut b) = self.bahn else { return };
+        let (ux, uy) = b.u;
+        if will {
+            // Ab, von der Bahn weg zur Mitte hin.
+            let (tx, ty) = (b.v * uy, -b.v * ux);
+            self.bahn_lassen(b, b.u);
+            self.springen(m);
+            let a = self.absprung();
+            (self.vx, self.vy) = (tx - ux * a, ty - uy * a);
+            self.zustand = Zustand::Springt;
+            return;
+        }
+        b.v -= g * ux * DT;
+        let d = b.v * DT / r;
+        let (nx, ny) = (ux + d * uy, uy - d * ux);
+        let l = (nx * nx + ny * ny).sqrt();
+        let n = (nx / l, ny / l);
+        if uy > 0.0 && ux != 0.0 && ux * n.0 <= 0.0 {
+            // Unten angekommen: weiter auf dem Boden, schon ein Stueck hinter der Mitte.
+            self.bahn_lassen(b, n);
+            let (x, fuss) = ((c.0 + b.v.signum() * (r * n.0).abs().ceil().max(1.0)) as i32, (c.1 + r) as i32);
+            (self.x, self.y, self.vy, self.ry) = (x - self.w / 2, fuss - self.h, 0.0, 0.0);
+            self.boden = true;
+            self.zustand = if self.rollt { Zustand::Rollt } else { Zustand::Laeuft };
+            return;
+        }
+        // Zu langsam, um oben zu bleiben: herunter.
+        if b.v * b.v / r + g * n.1 < 0.0 { self.bahn_lassen(b, n); self.zustand = Zustand::Faellt; return; }
+        let fuss = (c.0 + r * n.0, c.1 + r * n.1);
+        let (h, bw) = (self.h as f64, self.w as f64);
+        let (x, y) = ((fuss.0 - n.0 * h / 2.0 - bw / 2.0).round() as i32, (fuss.1 - n.1 * h / 2.0 - h / 2.0).round() as i32);
+        if w.fest(x, y, self.w, self.h) { self.bahn_lassen(b, b.u); self.zustand = Zustand::Faellt; return; }
+        (self.x, self.y, self.rx, self.ry) = (x, y, 0.0, 0.0);
+        (self.vx, self.vy) = (b.v * n.1, -b.v * n.0);
+        if b.v != 0.0 { self.blick = b.v.signum() as i32; }
+        (b.u, b.fuss) = (n, fuss);
+        self.bahn = Some(b);
+        self.zustand = if self.rollt { Zustand::Rollt } else { Zustand::Laeuft };
+    }
+
+    /// Aus dem Looping, mit dem Tempo entlang der Bahn an der Stelle `u`.
+    fn bahn_lassen(&mut self, b: Bahn, u: (f64, f64)) {
+        (self.vx, self.vy, self.bahn) = (b.v * u.1, -b.v * u.0, None);
     }
 
     fn dash(&mut self, w: &Welt, ex: f64, ey: f64, m: Melder) -> bool {

@@ -29,6 +29,7 @@ mod kraft;
 mod kriechen;
 mod last;
 mod leben;
+mod looping;
 #[cfg(test)]
 mod kraftproben;
 #[cfg(test)]
@@ -53,6 +54,8 @@ mod proben;
 mod rollproben;
 #[cfg(test)]
 mod geheimproben;
+#[cfg(test)]
+mod loopingproben;
 #[cfg(test)]
 mod bossproben;
 mod seil;
@@ -275,6 +278,22 @@ fn cover(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn loops(r: &mut Ruf) -> Result<(), Fehler> { let n = lauf(r)?.karte.loopings.len(); r.gib_ganz(n as i64); Ok(()) }
+
+/// Mitte und Halbmesser des Loopings am Argument 1.
+fn looping(r: &Ruf) -> Result<((f64, f64), f64), Fehler> {
+    let (s, n) = (lauf(r)?, r.ganz(1)?);
+    if n < 0 || n as usize >= s.karte.loopings.len() {
+        return Err(r.fehler(&format!("den Looping {} gibt es nicht (im Level sind {})", n, s.karte.loopings.len())));
+    }
+    let (c, h, _) = s.looping_mass(n as usize);
+    Ok((c, h))
+}
+
+fn loop_x(r: &mut Ruf) -> Result<(), Fehler> { let (c, _) = looping(r)?; r.gib_zahl(c.0); Ok(()) }
+fn loop_y(r: &mut Ruf) -> Result<(), Fehler> { let (c, _) = looping(r)?; r.gib_zahl(c.1); Ok(()) }
+fn loop_radius(r: &mut Ruf) -> Result<(), Fehler> { let (_, h) = looping(r)?; r.gib_zahl(h); Ok(()) }
+
 fn set_tile(r: &mut Ruf) -> Result<(), Fehler> {
     let s = lauf(r)?;
     let Some(i) = kachel_lage(r, s, 1)? else {
@@ -345,6 +364,7 @@ fn y(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_zahl(
 fn vx(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_zahl(s.f[p].vx); Ok(()) }
 fn vy(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_zahl(s.f[p].vy); Ok(()) }
 fn state(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_text(s.f[p].zustand.name()); Ok(()) }
+fn angle(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_zahl(s.neigung(p)); Ok(()) }
 fn facing(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_ganz(s.f[p].blick as i64); Ok(()) }
 fn on_ground(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_bool(s.f[p].boden); Ok(()) }
 
@@ -771,6 +791,10 @@ modul!("hop",
         befehl!("HOP_TILES", "HOP_TILES(hop: HOP, column: INTEGER, row: INTEGER, columns: INTEGER, rows: INTEGER) AS ARRAY OF INTEGER", tiles),
         befehl!("HOP_SECRETS", "HOP_SECRETS(hop: HOP, found: BOOLEAN = FALSE) AS INTEGER", secrets),
         befehl!("HOP_COVER", "HOP_COVER(hop: HOP, column: INTEGER, row: INTEGER) AS FLOAT", cover),
+        befehl!("HOP_LOOPS", "HOP_LOOPS(hop: HOP) AS INTEGER", loops),
+        befehl!("HOP_LOOP_X", "HOP_LOOP_X(hop: HOP, loop: INTEGER) AS FLOAT", loop_x),
+        befehl!("HOP_LOOP_Y", "HOP_LOOP_Y(hop: HOP, loop: INTEGER) AS FLOAT", loop_y),
+        befehl!("HOP_LOOP_RADIUS", "HOP_LOOP_RADIUS(hop: HOP, loop: INTEGER) AS FLOAT", loop_radius),
         befehl!("HOP_SET_INPUT", "HOP_SET_INPUT(hop: HOP, x: FLOAT, y: FLOAT, jump: BOOLEAN, run: BOOLEAN = FALSE, dash: BOOLEAN = FALSE, player: INTEGER = 0)", set_input),
         befehl!("HOP_STEP", "HOP_STEP(hop: HOP, dt: FLOAT)", step),
         befehl!("HOP_X", "HOP_X(hop: HOP, player: INTEGER = 0) AS FLOAT", x),
@@ -778,6 +802,7 @@ modul!("hop",
         befehl!("HOP_VX", "HOP_VX(hop: HOP, player: INTEGER = 0) AS FLOAT", vx),
         befehl!("HOP_VY", "HOP_VY(hop: HOP, player: INTEGER = 0) AS FLOAT", vy),
         befehl!("HOP_STATE$", "HOP_STATE$(hop: HOP, player: INTEGER = 0) AS STRING", state),
+        befehl!("HOP_ANGLE", "HOP_ANGLE(hop: HOP, player: INTEGER = 0) AS FLOAT", angle),
         befehl!("HOP_FACING", "HOP_FACING(hop: HOP, player: INTEGER = 0) AS INTEGER", facing),
         befehl!("HOP_ON_GROUND", "HOP_ON_GROUND(hop: HOP, player: INTEGER = 0) AS BOOLEAN", on_ground),
         befehl!("HOP_PUSH", "HOP_PUSH(hop: HOP, vx: FLOAT, vy: FLOAT, player: INTEGER = 0)", push),
@@ -858,6 +883,10 @@ doku!(
                       "the image numbers of a section, row by row: character of the map or GID from Tiled, 0 = empty"),
         ("HOP_SECRETS", "wie viele geheime Raeume das Level hat, mit found wie viele davon gefunden sind", "how many secret rooms the level has, with found how many of them have been found"),
         ("HOP_COVER", "wie dicht eine Kachel verdeckt ist: 1 = ganz (geheimer Raum), 0 = gar nicht", "how much a tile is covered: 1 = wholly (secret room), 0 = not at all"),
+        ("HOP_LOOPS", "wie viele Loopings das Level hat", "how many loops the level has"),
+        ("HOP_LOOP_X", "Mitte eines Loopings, waagerecht", "middle of a loop, horizontally"),
+        ("HOP_LOOP_Y", "Mitte eines Loopings, senkrecht", "middle of a loop, vertically"),
+        ("HOP_LOOP_RADIUS", "Halbmesser eines Loopings bis zu den Fuessen", "radius of a loop out to the feet"),
         ("HOP_SET_INPUT", "was der Spieler haelt: Richtung -1 bis 1, Springen, Rennen, Dash", "what the player holds: direction -1 to 1, jump, run, dash"),
         ("HOP_STEP", "rechnet die vergangenen Sekunden weiter", "moves on by the seconds that passed"),
         ("HOP_X", "Mitte der Fuesse zum Zeichnen", "middle of the feet for drawing"),
@@ -866,6 +895,7 @@ doku!(
         ("HOP_VY", "Geschwindigkeit nach unten in Pixeln je Sekunde", "speed downwards in pixels per second"),
         ("HOP_STATE$", "was die Figur tut: idle, run, brake, jump, fall, glide, pound, duck, slide, hang, push, swing, climb, swim, dash, hurt, dead",
                        "what the hero does: idle, run, brake, jump, fall, glide, pound, duck, slide, hang, push, swing, climb, swim, dash, hurt, dead"),
+        ("HOP_ANGLE", "wie weit die Figur im Looping gekippt ist, in Grad im Uhrzeigersinn um die Fuesse; sonst 0", "how far the hero is tilted in a loop, in degrees clockwise about the feet; otherwise 0"),
         ("HOP_FACING", "Blickrichtung, 1 = rechts, -1 = links", "facing, 1 = right, -1 = left"),
         ("HOP_ON_GROUND", "steht die Figur?", "does the hero stand on something?"),
         ("HOP_PUSH", "stoesst die Figur; die Steuerung setzt kurz aus", "pushes the hero; the controls pause for a moment"),
@@ -882,8 +912,8 @@ doku!(
         ("HOP_PLAYERS", "wie viele mitspielen", "how many play along"),
         ("HOP_COUNT", "wie viel gesammelt ist (gives)", "how much has been collected (gives)"),
         ("HOP_SET_COUNT", "setzt einen Zaehler", "sets a count"),
-        ("HOP_NEXT$", "das naechste Ereignis, \"\" = keins mehr: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, secret, goal",
-                      "the next event, \"\" = none left: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, secret, goal"),
+        ("HOP_NEXT$", "das naechste Ereignis, \"\" = keins mehr: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, secret, loop, goal",
+                      "the next event, \"\" = none left: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, secret, loop, goal"),
         ("HOP_EVENT_THING", "das Ding des Ereignisses, -1 ohne", "the thing of the event, -1 without one"),
         ("HOP_EVENT_PLAYER", "der Spieler, dem es geschah, ab 0; -1 = keinem", "the player it happened to, from 0; -1 = none"),
         ("HOP_EVENT_X", "wo es geschah", "where it happened"),
@@ -970,8 +1000,10 @@ doku!(
         ("das ist kein Lauf von HOP_REPLAY$", "this is not a run from HOP_REPLAY$"),
         ("der Lauf gehoert zum Level {}, nicht zu {}", "the run belongs to the level {}, not to {}"),
         ("den Geist {} gibt es nicht (im Level sind {})", "there is no ghost {} (the level has {})"),
+        ("den Looping {} gibt es nicht (im Level sind {})", "there is no loop {} (the level has {})"),
         // Lesen der Datei
         ("der Raum {} {} {} {} ragt aus dem Level ({} x {} Kacheln)", "the room {} {} {} {} sticks out of the level ({} x {} tiles)"),
+        ("der Looping {} {} {} ragt aus dem Level ({} x {} Kacheln)", "the loop {} {} {} sticks out of the level ({} x {} tiles)"),
         ("ein Text in \"...\" endet nicht", "a text in \"...\" does not end"),
         ("{}: es fehlt eine Zahl", "{}: a number is missing"),
         ("{}: hier steht '{}' statt einer Zahl", "{}: here stands '{}' instead of a number"),
@@ -983,7 +1015,7 @@ doku!(
         ("unter tile steht nichts", "nothing stands below tile"),
         ("vor der ersten eingerueckten Zeile fehlt ein Kopf (hero, item, level ...)", "before the first indented line a heading is missing (hero, item, level ...)"),
         ("map steht schon da", "map is already there"),
-        ("ein Level kennt map, room, secret, scroll, einzelne Zeichen (o = name) und eigene Werte (name = 1), nicht '{}'", "a level knows map, room, secret, scroll, single characters (o = name) and own values (name = 1), not '{}'"),
+        ("ein Level kennt map, room, secret, loop, scroll, einzelne Zeichen (o = name) und eigene Werte (name = 1), nicht '{}'", "a level knows map, room, secret, loop, scroll, single characters (o = name) and own values (name = 1), not '{}'"),
         ("{} steht hier ohne =", "{} stands here without ="),
         ("{}: es fehlt ein Name", "{}: a name is missing"),
         ("@ ist der Start der Figur", "@ is the start of the hero"),
@@ -1016,6 +1048,7 @@ doku!(
         ("{} hat keine Kachelebene {}", "{} has no tile layer {}"),
         ("{}: die Kacheln muessen als CSV gespeichert sein (Karteneigenschaften in Tiled)", "{}: the tiles must be saved as CSV (map properties in Tiled)"),
         ("{}: die Ebene nennt {} x {} Kacheln und hat {}", "{}: the layer names {} x {} tiles and has {}"),
+        ("{}: der Looping ({}, {}) ist zu klein oder hat kein Tempo", "{}: the loop ({}, {}) is too small or has no speed"),
         ("{}: das Objekt {} ({}, {}) steht nicht in der .hop-Datei", "{}: the object {} ({}, {}) is not in the .hop file"),
         ("{}: es fehlt ein Objekt mit dem Typ start", "{}: an object with the type start is missing"),
     ]);

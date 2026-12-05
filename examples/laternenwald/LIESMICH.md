@@ -47,6 +47,7 @@ dhrt run main.dh
 * **Schnecken** ziehen sich nach einem Sprung ins Haus zurück. Wer dagegenläuft,
   kickt es weg. Es wirft Gegner um und kommt von der Wand zurück, zweimal, dann bleibt es liegen.
 * **Das Wetter** (Regen, Schnee, Laub, Nebel) steht bei jedem Level in `wald.hop`.
+* **Im Ring aus Holz** am Rollberg fährt sie einmal herum, wenn sie schnell genug ist.
 * **Drei Verstecke** liegen hinter Wänden, durch die man hindurchgehen kann.
 * **R:** zurück zur letzten Laterne.
 * **Gamepad:** Kreuz oder Stick, A springt, X schwenkt.

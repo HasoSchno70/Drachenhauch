@@ -114,6 +114,13 @@ fn bauen(k: &Katalog, m: &J, pfad: &str, ebene: &str, holen: &dyn Fn(&str) -> Re
         if gleich(art, "start") { start = Some((x + w / 2, y + h)); continue; }
         if gleich(art, "secret") { karte.geheim.push((x, y, w, h)); continue; }
         if gleich(art, "room") { karte.raeume.push((x, y, w, h)); continue; }
+        if gleich(art, "loop") {
+            let tempo = liste(o, "properties").iter().find(|p| gleich(text(p, "name"), "speed")).and_then(|p| p.get("value")).and_then(|v| v.as_f64());
+            let d = w.min(h);
+            if d < 2 * karte.t || tempo.is_some_and(|t| t <= 0.0) { return Err(format!("{}: der Looping ({}, {}) ist zu klein oder hat kein Tempo", pfad, x, y)); }
+            karte.loopings.push(((x, y + h - d, d, d), tempo.unwrap_or(crate::looping::TEMPO)));
+            continue;
+        }
         let i = k.bauten.iter().position(|b| gleich(&b.name, art))
             .ok_or_else(|| format!("{}: das Objekt {} ({}, {}) steht nicht in der .hop-Datei", pfad, art, x, y))?;
         let b = &k.bauten[i];
@@ -149,6 +156,8 @@ mod tests {
                     {"type": "ranke", "x": 40, "y": 3, "width": 0, "height": 0},
                     {"type": "room", "x": 0, "y": 0, "width": 32, "height": 16},
                     {"type": "secret", "x": 32, "y": 0, "width": 16, "height": 16},
+                    {"type": "loop", "x": 8, "y": 0, "width": 40, "height": 32, "properties": [{"name": "speed", "value": 260}]},
+                    {"type": "loop", "x": 0, "y": 0, "width": 32, "height": 32},
                     {"type": "", "x": 0, "y": 0}]}]});
         let q = bauen(&k, &m, "a.json", "", &|_| Ok(fremd.clone())).unwrap();
         let a: Vec<Art> = q.kacheln.iter().map(|k| k.art).collect();
@@ -156,6 +165,7 @@ mod tests {
         assert_eq!(q.kacheln.iter().map(|k| k.glatt).collect::<Vec<_>>(), [0, 90, 90, 0]);
         assert_eq!((q.start, &q.raeume[..]), ((10, 16), &[(0, 0, 32, 16)][..]));
         assert_eq!(q.geheim, [(32, 0, 16, 16)]);
+        assert_eq!(q.loopings, [((8, 0, 32, 32), 260.0), ((0, 0, 32, 32), 300.0)]);
         assert_eq!(format!("{:?}", q.werte), r#"[("weather", Text("rain")), ("fog", Zahl(0.5))]"#);
         assert_eq!(q.dinge, [(0, 25, 6, 10, 10), (1, 0, 0, 48, 6), (2, 38, 3, 4, 64)]);
         // ohne solid und kind ist jede Kachel fest

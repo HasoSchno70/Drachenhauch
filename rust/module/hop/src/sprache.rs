@@ -161,6 +161,8 @@ pub struct Level {
     /// (Zeile der Datei, Raum in Kacheln)
     raeume: Vec<(usize, Raum)>,
     geheim: Vec<(usize, Raum)>,
+    /// (Zeile, Quadrat in Kacheln, Tempo)
+    loopings: Vec<(usize, Raum, f64)>,
     treibt: (f64, f64),
     werte: Vec<(String, W)>,
 }
@@ -182,6 +184,8 @@ pub struct Karte {
     pub raeume: Vec<Raum>,
     /// Was verdeckt ist, bis jemand hineingeht.
     pub geheim: Vec<Raum>,
+    /// Loopings in Pixeln, und wie schnell man unten sein muss, um herumzukommen.
+    pub loopings: Vec<(Raum, f64)>,
     /// So schnell faehrt die Kamera von selbst (Pixel je Sekunde).
     pub treibt: (f64, f64),
     /// Eigene Werte des Levels.
@@ -359,6 +363,14 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
                     ende(&w, 3).map_err(f)?;
                     continue;
                 }
+                if w[0] == "loop" {
+                    let z = |i: usize, von: i64| ganz(&w, i, "loop", von, MAX_KACHELN as i64).map(|n| n as i32).map_err(f);
+                    let (x, y, d) = (z(1, 0)?, z(2, 0)?, z(3, 3)?);
+                    let tempo = if w.len() > 4 { ganz(&w, 4, "loop", 1, 5000).map_err(f)? as f64 } else { crate::looping::TEMPO };
+                    k.levels[*i].loopings.push((nr, (x, y, d, d), tempo));
+                    ende(&w, 5).map_err(f)?;
+                    continue;
+                }
                 if w[0] == "room" || w[0] == "secret" {
                     let z = |i: usize, von: i64| ganz(&w, i, &w[0], von, MAX_KACHELN as i64).map(|n| n as i32).map_err(f);
                     let r = (nr, (z(1, 0)?, z(2, 0)?, z(3, 1)?, z(4, 1)?));
@@ -376,7 +388,7 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
                 }
                 let mut c = w[0].chars();
                 let (Some(z), None) = (c.next(), c.next()) else {
-                    return Err((nr, format!("ein Level kennt map, room, secret, scroll, einzelne Zeichen (o = name) und eigene Werte (name = 1), nicht '{}'", w[0])));
+                    return Err((nr, format!("ein Level kennt map, room, secret, loop, scroll, einzelne Zeichen (o = name) und eigene Werte (name = 1), nicht '{}'", w[0])));
                 };
                 if w.get(1).map(|s| s.as_str()) != Some("=") { return Err((nr, format!("{} steht hier ohne =", z))); }
                 let Some(n) = w.get(2) else { return Err((nr, format!("{}: es fehlt ein Name", z))) };
@@ -709,6 +721,12 @@ fn karte_bauen_(k: &Katalog, i: usize) -> Result<Karte, Fehl> {
         }
         let r = (x * k.t, y * k.t, b * k.t, h * k.t);
         if n < l.raeume.len() { q.raeume.push(r); } else { q.geheim.push(r); }
+    }
+    for &(nr, (x, y, d, _), tempo) in &l.loopings {
+        if x + d > q.breite || y + d > q.hoehe {
+            return Err((nr, format!("der Looping {} {} {} ragt aus dem Level ({} x {} Kacheln)", x, y, d, q.breite, q.hoehe)));
+        }
+        q.loopings.push(((x * k.t, y * k.t, d * k.t, d * k.t), tempo));
     }
     Ok(q)
 }
