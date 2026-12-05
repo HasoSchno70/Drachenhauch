@@ -206,6 +206,20 @@ fn part_program(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn part_volume(r: &mut Ruf) -> Result<(), Fehler> {
+    let i = instrument(r)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_ganz(p.stueck.lautstaerke_von(&i) as i64);
+    Ok(())
+}
+
+fn part_pan(r: &mut Ruf) -> Result<(), Fehler> {
+    let i = instrument(r)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_ganz(p.stueck.panorama_von(&i) as i64);
+    Ok(())
+}
+
 fn part_staff(r: &mut Ruf) -> Result<(), Fehler> {
     let i = instrument(r)?;
     r.gib_ganz(i.systeme.start as i64 + 1);
@@ -262,6 +276,20 @@ fn part_set_program(r: &mut Ruf) -> Result<(), Fehler> {
     let (i, n) = (r.ganz(1)? as usize, r.ganz(2)?);
     if !(1..=128).contains(&n) { return Err(r.fehler(&format!("program {} -- erwartet 1 bis 128 (General MIDI, Violine: 41)", n))); }
     takte_aendern(r, |s| { s.instrument_klingt_als(i, n as u8); Ok(()) })
+}
+
+fn part_set_volume(r: &mut Ruf) -> Result<(), Fehler> {
+    instrument(r)?;
+    let (i, n) = (r.ganz(1)? as usize, r.ganz(2)?);
+    if !(0..=100).contains(&n) { return Err(r.fehler(&format!("volume {} -- erwartet 0 bis 100 (Prozent)", n))); }
+    takte_aendern(r, |s| { s.instrument_mischen(i, Some(n as u8), None); Ok(()) })
+}
+
+fn part_set_pan(r: &mut Ruf) -> Result<(), Fehler> {
+    instrument(r)?;
+    let (i, n) = (r.ganz(1)? as usize, r.ganz(2)?);
+    if !(-100..=100).contains(&n) { return Err(r.fehler(&format!("pan {} -- erwartet -100 (links) bis 100 (rechts)", n))); }
+    takte_aendern(r, |s| { s.instrument_mischen(i, None, Some(n as i8)); Ok(()) })
 }
 
 /// Ein Instrument als eigenes Stueck -- ohne die Umbrueche der Partitur.
@@ -1263,6 +1291,10 @@ modul!("score",
         befehl!("SCORE_PART_MOVE", "SCORE_PART_MOVE(score: SCORE, part: INTEGER, target: INTEGER)", part_move),
         befehl!("SCORE_PART_SET_NAME", "SCORE_PART_SET_NAME(score: SCORE, part: INTEGER, name: STRING, abbr: STRING = \"\")", part_set_name),
         befehl!("SCORE_PART_SET_PROGRAM", "SCORE_PART_SET_PROGRAM(score: SCORE, part: INTEGER, program: INTEGER)", part_set_program),
+        befehl!("SCORE_PART_VOLUME", "SCORE_PART_VOLUME(score: SCORE, part: INTEGER) AS INTEGER", part_volume),
+        befehl!("SCORE_PART_SET_VOLUME", "SCORE_PART_SET_VOLUME(score: SCORE, part: INTEGER, volume: INTEGER)", part_set_volume),
+        befehl!("SCORE_PART_PAN", "SCORE_PART_PAN(score: SCORE, part: INTEGER) AS INTEGER", part_pan),
+        befehl!("SCORE_PART_SET_PAN", "SCORE_PART_SET_PAN(score: SCORE, part: INTEGER, pan: INTEGER)", part_set_pan),
         befehl!("SCORE_PART_EXTRACT", "SCORE_PART_EXTRACT(score: SCORE, part: INTEGER) AS SCORE", part_extract),
         befehl!("SCORE_SAVE", "SCORE_SAVE(score: SCORE, path: STRING)", save),
         befehl!("SCORE_SVG$", "SCORE_SVG$(score: SCORE, page: INTEGER = -1) AS STRING", svg_text),
@@ -1383,6 +1415,10 @@ doku!(
         ("SCORE_PART_MOVE", "ein Instrument an eine andere Stelle ruecken; Tempo und Takte bleiben oben", "move an instrument to another place; tempo and measures stay on top"),
         ("SCORE_PART_SET_NAME", "ein Instrument umbenennen; abbr steht vor den weiteren Zeilen", "rename an instrument; abbr stands before the further lines"),
         ("SCORE_PART_SET_PROGRAM", "der Klang eines Instruments nach General MIDI, 1 bis 128 (Violine: 41)", "the sound of an instrument in General MIDI, 1 to 128 (violin: 41)"),
+        ("SCORE_PART_VOLUME", "wie laut ein Instrument klingt, 0 bis 100 Prozent (im Notentext volume=80; ohne: 100) -- das Programm mischt damit", "how loud an instrument sounds, 0 to 100 percent (volume=80 in note text; without: 100) -- the program mixes with it"),
+        ("SCORE_PART_SET_VOLUME", "die Lautstaerke eines Instruments, 0 bis 100 Prozent", "the volume of an instrument, 0 to 100 percent"),
+        ("SCORE_PART_PAN", "wo ein Instrument steht, -100 (links) bis 100 (rechts) (im Notentext pan=-30; ohne: 0, die Mitte)", "where an instrument stands, -100 (left) to 100 (right) (pan=-30 in note text; without: 0, the centre)"),
+        ("SCORE_PART_SET_PAN", "den Platz eines Instruments setzen, -100 (links) bis 100 (rechts)", "set the place of an instrument, -100 (left) to 100 (right)"),
         ("SCORE_PART_EXTRACT", "ein Instrument als eigenes Stueck (Stimmauszug)", "one instrument as a piece of its own"),
         ("SCORE_FROM_NOTES", "ein Stueck aus gespielten Toenen (je Note Beginn, Dauer in Vierteln, Ton, Anschlag, Spur -- wie SCORE_EVENTS): quantisiert, Triolen, Systeme, Stimmen, Tonart und Schreibweise; options etwa \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\"", "a piece from played notes (per note start, duration in quarter beats, pitch, velocity, track -- like SCORE_EVENTS): quantized, triplets, staves, voices, key and spelling; options like \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\""),
         ("SCORE_PARTS", "die Namen der Teile (part) einer MusicXML- oder MIDI-Datei, die Titel einer ABC-Datei", "the names of the parts of a MusicXML or MIDI file, the titles of an ABC file"),
@@ -1553,6 +1589,11 @@ doku!(
         ("partial={} -- erwartet die Laenge des Takts, etwa partial=1/4", "partial={} -- expected the length of the measure, like partial=1/4"),
         ("partial= an Schlag {}: eine andere Stimme reicht schon weiter -- es steht in der Stimme, die zuerst kommt", "partial= at beat {}: another voice already reaches further -- it belongs in the voice that comes first"),
         ("Taktstrich in Takt {}: der Takt hat erst {} von {} Vierteln", "bar line in measure {}: the measure has only {} of {} quarter beats"),
+        ("volume={} -- erwartet 0 bis 100 (Prozent)", "volume={} -- expected 0 to 100 (percent)"),
+        ("pan={} -- erwartet -100 (links) bis 100 (rechts)", "pan={} -- expected -100 (left) to 100 (right)"),
+        ("fermata={} -- erwartet 1 (nicht laenger) bis 4, Vorgabe 2", "fermata={} -- expected 1 (no longer) to 4, default 2"),
+        ("volume {} -- erwartet 0 bis 100 (Prozent)", "volume {} -- expected 0 to 100 (percent)"),
+        ("pan {} -- erwartet -100 (links) bis 100 (rechts)", "pan {} -- expected -100 (left) to 100 (right)"),
         ("{}:{} -- erwartet {}", "{}:{} -- expected {}"),
         ("ABC hat {} Lieder, keins mit der Nummer {}", "ABC has {} tunes, none with the number {}"),
         ("K:{} -- die Tonart kennt das Modul nicht", "K:{} -- the module does not know this key"),
@@ -1696,7 +1737,7 @@ doku!(
         ("hide={} -- erwartet on oder off", "hide={} -- expected on or off"),
         ("program={} -- erwartet 1 bis 128 (General MIDI, Violine: 41)", "program={} -- expected 1 to 128 (General MIDI, violin: 41)"),
         ("swing={} -- erwartet on oder off", "swing={} -- expected on or off"),
-        ("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, swing, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, paper, margin, space, text, title, subtitle, composer, lyricist oder copyright", "unknown setting '{}=' -- expected time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, swing, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, paper, margin, space, text, title, subtitle, composer, lyricist or copyright"),
+        ("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, volume, pan, swing, fermata, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, paper, margin, space, text, title, subtitle, composer, lyricist oder copyright", "unknown setting '{}=' -- expected time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, volume, pan, swing, fermata, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, paper, margin, space, text, title, subtitle, composer, lyricist or copyright"),
         ("Tempo {} -- erwartet 10 bis 1000 Viertel je Minute", "tempo {} -- expected 10 to 1000 quarter beats per minute"),
         ("mehr als {} Legatoboegen ineinander", "more than {} slurs inside each other"),
         ("Taktart {}/{} -- Zaehler 1 bis 32, Nenner 1, 2, 4, 8, 16 oder 32", "time signature {}/{} -- numerator 1 to 32, denominator 1, 2, 4, 8, 16 or 32"),
