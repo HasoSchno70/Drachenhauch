@@ -512,6 +512,11 @@
    "module": "audio"
   },
   {
+   "name": "AUDIO_GET_PAN",
+   "signature": "AUDIO_GET_PAN(ch: SOUND) AS FLOAT",
+   "module": "audio"
+  },
+  {
    "name": "AUDIO_INIT",
    "signature": "AUDIO_INIT([frequency[, channels[, buffer]]])",
    "module": "audio"
@@ -14304,6 +14309,16 @@
   {
    "name": "IMAGE_MIPMAPS",
    "signature": "IMAGE_MIPMAPS(image: IMAGE) AS INTEGER",
+   "module": "imgfx"
+  },
+  {
+   "name": "IMAGE_SET_SMOOTH",
+   "signature": "IMAGE_SET_SMOOTH(image: IMAGE, on: BOOLEAN)",
+   "module": "imgfx"
+  },
+  {
+   "name": "IMAGE_GET_SMOOTH",
+   "signature": "IMAGE_GET_SMOOTH(image: IMAGE) AS BOOLEAN",
    "module": "imgfx"
   },
   {

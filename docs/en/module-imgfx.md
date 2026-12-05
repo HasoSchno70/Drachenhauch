@@ -140,6 +140,8 @@ at all could be saved.
 | `IMAGE_FROM_BUFFER(buffer)` | IMAGE — an image from the bytes of an image file (PNG, JPG, BMP, GIF, QOI, DDS), for example from `HTTP_BYTES` or `BUFFER_FROM_BASE64`; the format is in the first bytes |
 | `IMAGE_TO_BUFFER(image [, with_alpha])` | BUFFER — the image as PNG bytes, without a detour through a file; with `FALSE` without an opacity channel as with `IMAGE_SAVE` |
 | `IMAGE_MIPMAPS(image)` | INTEGER — create downscaled levels for the texture and filter trilinearly: a fine pattern on a distant 3D surface then no longer flickers. Returns the number of levels; after `IMAGE_DRAW_*` they are updated |
+| `IMAGE_SET_SMOOTH(image, on)` | enlarges smoothly instead of in sharp points (bilinear) -- for a small map shown large (light, fog, heights), without creating mipmaps; `FALSE` makes the points sharp again. A new image (a copy too) starts sharp |
+| `IMAGE_GET_SMOOTH(image)` | BOOLEAN — whether the image is enlarged smoothly (after `IMAGE_SET_SMOOTH` or `IMAGE_MIPMAPS`) |
 | `IMAGE_SAVE_GIF(images, path$ [, fps_or_durations [, repeat [, count]]])` | write several images as an **animated GIF** |
 | `IMAGE_LOAD_GIF(path$)` | ARRAY OF IMAGE — all frames of an animated GIF, already composed (even if a frame only renews a part); a file that is not a GIF yields a single image |
 | `IMAGE_GIF_DELAYS(path$)` | ARRAY OF INTEGER — the duration of each frame in milliseconds, in the same order; the counterpart of the array that `IMAGE_SAVE_GIF` takes (core, no window needed) |

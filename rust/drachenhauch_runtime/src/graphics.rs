@@ -1460,6 +1460,10 @@ pub struct Graphics {
     /// IMAGE_MIPMAPS: Bilder, deren Textur Mipmaps hat -- nach jedem Hochladen
     /// neu erzeugt, sonst zeigten die kleineren Stufen den alten Inhalt.
     tex_mipmaps: std::collections::HashSet<usize>,
+    /// IMAGE_SET_SMOOTH (und IMAGE_MIPMAPS): Bilder, die beim Vergroessern
+    /// weich gefiltert werden statt in scharfen Punkten. Gilt auch fuer eine
+    /// neue Textur desselben Bildes (filter_anwenden).
+    tex_glatt: std::collections::HashSet<usize>,
     skybox_shader: Option<Shader>,
     skybox_loc_proj: i32,
     skybox_loc_view: i32,
@@ -2470,6 +2474,7 @@ impl Graphics {
             skybox_bild: None,
             skybox_loc_ldr: -1,
             tex_mipmaps: std::collections::HashSet::new(),
+            tex_glatt: std::collections::HashSet::new(),
             skybox_shader: None,
             skybox_loc_proj: -1,
             skybox_loc_view: -1,
@@ -4591,9 +4596,35 @@ impl Graphics {
         if !self.tex_ok(idx) { return Err(self.tex_fehler(idx, "IMAGE_MIPMAPS")); }
         let i = idx as usize;
         self.textures[i].tex.gen_texture_mipmaps();
-        self.textures[i].tex.set_texture_filter(&self.thread, raylib::consts::TextureFilter::TEXTURE_FILTER_TRILINEAR);
         self.tex_mipmaps.insert(i);
+        self.tex_glatt.insert(i);
+        self.filter_anwenden(i);
         Ok(self.textures[i].tex.mipmaps as i64)
+    }
+
+    /// IMAGE_SET_SMOOTH: beim Vergroessern weich (bilinear, mit Mipmaps
+    /// trilinear) oder in scharfen Punkten zeichnen -- ohne Mipmaps anzulegen.
+    pub fn image_set_smooth(&mut self, idx: i64, an: bool) -> Result<(), String> {
+        if !self.tex_ok(idx) { return Err(self.tex_fehler(idx, "IMAGE_SET_SMOOTH")); }
+        let i = idx as usize;
+        if an { self.tex_glatt.insert(i); } else { self.tex_glatt.remove(&i); }
+        self.filter_anwenden(i);
+        Ok(())
+    }
+    pub fn image_get_smooth(&self, idx: i64) -> Result<bool, String> {
+        if !self.tex_ok(idx) { return Err(self.tex_fehler(idx, "IMAGE_GET_SMOOTH")); }
+        Ok(self.tex_glatt.contains(&(idx as usize)))
+    }
+
+    /// Der Filter einer Textur aus EINER Quelle: geglaettet oder nicht, mit
+    /// oder ohne Mipmaps. Wer eine Textur neu anlegt, ruft das danach.
+    fn filter_anwenden(&mut self, i: usize) {
+        use raylib::core::texture::RaylibTexture2D;
+        use raylib::consts::TextureFilter;
+        let f = if !self.tex_glatt.contains(&i) { TextureFilter::TEXTURE_FILTER_POINT }
+            else if self.tex_mipmaps.contains(&i) { TextureFilter::TEXTURE_FILTER_TRILINEAR }
+            else { TextureFilter::TEXTURE_FILTER_BILINEAR };
+        self.textures[i].tex.set_texture_filter(&self.thread, f);
     }
 
     /// WINDOW_RENDER_WIDTH/HEIGHT: die echte Pixelgroesse der Zeichenflaeche
@@ -6609,6 +6640,14 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
             let tex = self.rl.load_texture_from_image(&self.thread, &self.textures[i].img)
                 .map_err(|e| format!("{}: {}", fn_, e))?;
             self.textures[i].tex = tex;
+            // Die neue Textur kennt weder Mipmaps noch Filter der alten (bis
+            // 2026.59 gingen beide hier verloren, wenn ein Modul in ein Bild
+            // schrieb, das nicht RGBA war).
+            if self.tex_mipmaps.contains(&i) {
+                use raylib::core::texture::RaylibTexture2D;
+                self.textures[i].tex.gen_texture_mipmaps();
+            }
+            self.filter_anwenden(i);
         }
         let t = &mut self.textures[i];
         let (w, h) = (t.img.width, t.img.height);

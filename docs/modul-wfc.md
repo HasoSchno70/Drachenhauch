@@ -13,7 +13,7 @@ lädt, nicht Teil der Laufzeit. Es passt zu [grid](modul-grid.md) und
 
 ```bash
 dhrt paket suche kachel
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.57/drachenhauch-modul-wfc.zip --als wfc
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-wfc.zip --als wfc
 ```
 
 Das legt die Bibliothek für alle Systeme nach `pakete/wfc/`. Selbst bauen:
