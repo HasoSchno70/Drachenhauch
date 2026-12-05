@@ -2148,6 +2148,88 @@ HOP_WATER_SET: y muss 0 bis 144 sein, nicht -5
 128: 144 FALSE FALSE FALSE FALSE FALSE
 TRUE 1
 
+=== kanone und roehre in der zeichenhilfe
+' Die Kanone nimmt die Figur auf und schiesst sie auf Sprung hinaus, die Roehre
+' bringt sie zur Seite hinein ans andere Ende. Drin sieht man sie nicht.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("kanone.hop")
+DIM n AS INTEGER
+DIM e AS STRING
+DIM bild AS IMAGE
+DIM text AS STRING
+DIM springen AS BOOLEAN
+DIM x AS INTEGER = 1
+CONST ROT = RGB(200, 1, 1)
+HOP_LEVEL_START(h, "a")
+SCREEN(240, 96, "hop")
+DIM v AS HopView = NEW HopView(h, 240, 96)
+v.SetColor("hero", ROT)
+
+WHILE NOT QUITREQUESTED()
+    n = n + 1
+    springen = n >= 60 AND n < 64
+    HOP_SET_INPUT(h, x, 0, springen)
+    HOP_STEP(h, 1 / 60)
+    e = HOP_NEXT$(h)
+    WHILE e <> ""
+        text = e + IIF(e = "warp" OR e = "pipe" OR e = "fire", "@" + STR$(n), "")
+        IF e <> "land" AND e <> "jump" THEN PRINT text; " "; HOP_STATE$(h)
+        IF e = "enter" AND HOP_STATE$(h) = "cannon" THEN x = 0
+        IF e = "fire" THEN x = 1
+        IF e = "warp" THEN x = 0
+        e = HOP_NEXT$(h)
+    WEND
+    v.Draw()
+    IF n = 5 OR n = 40 OR n = 110 THEN
+        SCREENSHOT_SAVE("b.png")
+        bild = LOADIMAGE("b.png")
+        PRINT n; ": "; HOP_STATE$(h); " "; GETPIXEL(bild, INT(HOP_X(h)), INT(HOP_Y(h)) - 6) = ROT
+    END IF
+    FLIP()
+WEND
+PRINT INT(HOP_X(h)); " "; INT(HOP_Y(h))
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei kanone.hop
+mark kanone
+  cannon 150 -330
+mark rohr
+  leads ausgang right 500
+mark ausgang
+level a
+  k = kanone
+  r = rohr
+  a = ausgang
+  map
+    ...............
+    a..............
+    ##..........#..
+    ............#..
+    .@.k.......r#..
+    ###############
+--- umgebung
+DHRT_FRAMES=150
+--- erwartet
+5: run TRUE
+enter cannon
+40: cannon FALSE
+fire@60 jump
+pipe@107 pipe
+110: pipe FALSE
+warp@137 idle
+enter idle
+8 32
+
 === verlorene ringe in der zeichenhilfe
 ' Ein Treffer kostet die Ringe statt Leben; sie fliegen umher, flackern und vergehen.
 IMPORT "hop"

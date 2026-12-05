@@ -176,7 +176,7 @@ Millisekunden.
 | `tile 16` | Seite einer Kachel, gerade, 4 bis 256 | keine |
 | `hero` | die Figur | siehe unten |
 | `item name` | etwas zum Einsammeln | `size b h`, `gives zähler [menge]`, `heals n`, `safe ms`, `boost wert zahl [ms]`, `boost wert zahl hit`, `back ms` |
-| `mark name` | eine Stelle, die meldet, wenn die Figur sie betritt | `size b h`, `checkpoint`, `air`, `bounce px`, `launch x [y]`, `wind x y`, `opens tür [ms]`, `toggles tür`, `holds tür [ms]`, `leads marke [up]` |
+| `mark name` | eine Stelle, die meldet, wenn die Figur sie betritt | `size b h`, `checkpoint`, `air`, `bounce px`, `launch x [y]`, `wind x y`, `opens tür [ms]`, `toggles tür`, `holds tür [ms]`, `leads marke [richtung] [ms]`, `cannon x y [ms]` |
 | `platform name` | eine Plattform | `size b h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `grip x`, `blink ms [ms] [ms]`, `falls ms`, `back ms` |
 | `enemy name` | ein Gegner | siehe unten |
 | `shot name` | ein Schuss | `size b h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
@@ -422,7 +422,9 @@ Namen, solange man ihn sieht. Wer selbst zeichnet, nimmt `health` und `max_healt
 Eine Marke mit `leads` bringt die Figur zu einer anderen. Führt sie zu ihrem eigenen
 Namen, verbindet sie alle Tore dieser Art der Reihe nach, bei zweien also hin und
 zurück. Mit `up` oder `down` dahinter geht es erst weiter, wenn man davorsteht und in
-diese Richtung drückt, wie bei einer Haustür oder einem Rohr.
+diese Richtung drückt, wie bei einer Haustür oder einem Rohr; mit `left` oder `right`
+drückt man gegen eine Röhre in der Wand. Wer angekommen ist, lässt die Richtung erst
+los, bevor es wieder hineingeht.
 
 ```text
 mark tunnel
@@ -432,6 +434,27 @@ mark falle
   leads keller
 mark keller
 ```
+
+Eine Zeit dahinter macht aus dem Tor eine Röhre: `leads keller down 600` zieht die Figur
+hinein (Ereignis `pipe`, Zustand `pipe`), und erst 600 Millisekunden später kommt sie am
+anderen Ende heraus (`warp`). Unterwegs trifft sie nichts.
+
+### Kanonen
+
+```text
+mark kanone
+  size 24 24
+  cannon 300 -420
+mark spaetzuender
+  cannon 0 -600 1500
+```
+
+Eine Marke mit `cannon x y` nimmt die Figur auf, wenn sie hineingerät: Sie steht dann
+in ihrer Mitte, unsichtbar (Zustand `cannon`), und nichts trifft sie. Auf Sprung schießt
+die Kanone sie hinaus, so viele Pixel je Sekunde nach rechts und unten (Ereignis
+`fire`); mit einer Zeit dahinter von selbst nach so vielen Millisekunden. Wer mit
+gedrücktem Sprung hineinfällt, lässt ihn erst los. Wie das Rohr aussieht und wohin es
+zeigt, malt das Programm; die Zeichenhilfe lässt nur die Figur verschwinden.
 
 ### Türen, Schalter, Blöcke, Kisten, Seile
 
@@ -682,6 +705,7 @@ Was geschah, holt `HOP_NEXT$` ab, eines nach dem anderen, bis `""` kommt:
 | `roll`, `charge` | losgerollt, sich ein Stück aufgeladen |
 | `loop` | in einen Looping gefahren |
 | `pound`, `warp` | beim Stampfen aufgekommen, durch ein Tor gegangen |
+| `pipe`, `fire` | in eine Röhre gestiegen, aus einer Kanone geschossen |
 | `enter`, `checkpoint` | eine Marke betreten; beim ersten Mal auch gespeichert |
 | `secret` | einen geheimen Raum gefunden |
 | `spring`, `switch`, `door`, `locked` | Feder oder `launch`, Schalter, eine Tür ging auf oder zu, der Schlüssel fehlt |
@@ -908,7 +932,7 @@ einem Level mit `scroll` bleibt es ein Bild.
 | `HOP_Y(hop, player = 0)` | Höhe der Füße zum Zeichnen |
 | `HOP_VX(hop, player = 0)` | Geschwindigkeit nach rechts |
 | `HOP_VY(hop, player = 0)` | Geschwindigkeit nach unten |
-| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `slip`, `jump`, `fall`, `glide`, `pound`, `duck`, `roll`, `spin`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` oder `dead` |
+| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `slip`, `jump`, `fall`, `glide`, `pound`, `duck`, `roll`, `spin`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt`, `cannon`, `pipe` oder `dead` |
 | `HOP_ANGLE(hop, player = 0)` | wie weit die Figur im Looping gekippt ist, in Grad im Uhrzeigersinn um die Füße; sonst 0 |
 | `HOP_FACING(hop, player = 0)` | 1 = schaut nach rechts, -1 = nach links |
 | `HOP_ON_GROUND(hop, player = 0)` | steht sie? |

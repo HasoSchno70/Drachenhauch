@@ -391,6 +391,7 @@ impl Spiel {
             self.ueberrollen(p);
             match self.f[p].seil {
                 Some(s) => self.schwingen(p, s, &mut m),
+                None if self.f[p].halt.is_some() => self.gehalten(p, &mut m),
                 None if self.f[p].bahn.is_some() => self.im_looping(p, &mut m),
                 None => {
                     let vorher = self.f[p].mitte();
@@ -398,10 +399,13 @@ impl Spiel {
                     self.looping_fassen(p, vorher, &mut m);
                 }
             }
-            self.seil_greifen(p);
-            self.druecken(p);
+            let frei = self.f[p].halt.is_none();
+            if frei {
+                self.seil_greifen(p);
+                self.druecken(p);
+            }
             let unten = self.f[p].y > self.w.hoehe * self.w.t;
-            if unten { self.f[p].sterben(&mut m); } else if self.stachelt(p) { self.treffer(p, 1, 0, &mut m); }
+            if unten { self.f[p].sterben(&mut m); } else if frei && self.stachelt(p) { self.treffer(p, 1, 0, &mut m); }
             self.f[p].atmen(&self.w, &mut m);
             let wucht = m.contains(&"pound");
             self.melden_figur(p, m);
@@ -414,7 +418,7 @@ impl Spiel {
         self.am_rand();
         self.leben();
         for p in 0..self.f.len() {
-            if self.f[p].tot() { continue; }
+            if self.f[p].tot() || self.f[p].halt.is_some() { continue; }
             self.beruehren(p);
             self.entdecken(p);
         }
@@ -625,7 +629,16 @@ impl Spiel {
                     if trifft { wind = (wind.0 + bau.wind.0, wind.1 + bau.wind.1); }
                     if let Some((ziel, taste)) = bau.leitet {
                         let f = &self.f[p];
-                        let will = if taste == 0 { neu } else { trifft && f.boden && f.tor_frei && f.ein.y * taste as f64 > 0.5 };
+                        let will = match taste {
+                            0 => neu,
+                            -1 | 1 => trifft && f.boden && f.tor_frei && f.ein.y * taste as f64 > 0.5,
+                            _ => trifft && f.boden && f.tor_frei_x && f.ein.x * taste.signum() as f64 > 0.5,
+                        };
+                        if will && bau.rohr > 0.0 {
+                            let zeit = bau.rohr;
+                            self.einsteigen(p, i, ziel, zeit);
+                            return;
+                        }
                         if will && self.durchs_tor(p, i, ziel) { return; }
                     }
                     let bau = &self.k.bauten[self.w.dinge[i].bau];
@@ -655,6 +668,10 @@ impl Spiel {
                             self.melden_ding("switch", i);
                         }
                     }
+                    if neu && self.k.bauten[self.w.dinge[i].bau].kanone.is_some() && self.kanone_laden(p, i) {
+                        self.betreten(p, i);
+                        return;
+                    }
                     if neu { self.betreten(p, i); }
                 }
                 _ => {}
@@ -669,13 +686,13 @@ impl Spiel {
 
     /// Von Tor `i` zum naechsten Ding `ziel` im Level. `false`, wenn es dort nicht
     /// hinausgeht.
-    fn durchs_tor(&mut self, p: usize, i: usize, ziel: usize) -> bool {
+    pub fn durchs_tor(&mut self, p: usize, i: usize, ziel: usize) -> bool {
         let n = self.w.dinge.len();
         let da = |j: &usize| { let d = &self.w.dinge[*j]; d.da && d.bau == ziel };
         let Some(j) = (i + 1..n).chain(0..i).find(da) else { return false };
         let d = &self.w.dinge[j];
         if !self.versetzen(p, d.x + d.w / 2, d.y + d.h) { return false; }
-        self.f[p].tor_frei = false;
+        (self.f[p].tor_frei, self.f[p].tor_frei_x) = (false, false);
         // Wer ankommt, geht nicht gleich weiter.
         if self.k.bauten[ziel].leitet.is_some() { self.w.dinge[j].drin |= 1 << p; }
         self.melden_von("warp", i, p as i64);

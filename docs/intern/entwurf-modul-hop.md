@@ -587,3 +587,21 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   ertränke gleich wieder. Wer es anders will, setzt es nach `HOP_RESPAWN` selbst.
 * **Der Editor verschiebt die Reihen mit,** wenn oben Reihen dazukommen, wie bei `room`
   und `loop`; die Zeit bleibt.
+
+**Stufe 29** (2026-12-05): Kanonen und Röhren.
+
+* **Beides ist ein Halt** (`Figur::halt`): Solange die Figur in einer Kanone oder Röhre
+  steckt, rechnet `gehalten` statt `schritt`; sie bewegt sich nicht, berührt nichts, greift
+  kein Seil und tritt nicht auf Stacheln. Ein Versetzen löst den Halt, so auch der Neuanfang.
+* **Die Röhre ist ein Tor mit Zeit.** Sie braucht keinen eigenen Weg durch das Level: Wer
+  einen sehen will, legt die Röhre in die Karte und die Ausgänge ans Ende. Ohne Zeit bleibt
+  `leads`, wie es war.
+* **`left` und `right` haben ein eigenes `tor_frei_x`.** Ein gemeinsames hieße, dass eine
+  Haustür erst nach dem Loslassen der Laufrichtung aufgeht.
+* **Die Kanone schießt mit `stossen`,** also mit genau dieser Geschwindigkeit und kurz
+  ohne Lenken, anders als `launch`, das die Fahrt der Figur behält. Eine Kanone soll
+  jedes Mal gleich treffen.
+* **Auf Sprung erst nach dem Loslassen:** Sonst feuerte eine Kanone, in die man springt,
+  im selben Augenblick.
+* **Im Geist (`HOP_REPLAY$`) steht die Figur** in der Kanone und in der Röhre (`idle`):
+  Das Format der Spur bleibt bei seinen sechzehn Zuständen.

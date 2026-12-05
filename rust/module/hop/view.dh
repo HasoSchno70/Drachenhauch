@@ -701,8 +701,9 @@ CLASS HopView
             BOX(x - 10, y - tall - 8, x + 9, y - tall - 6, RGBA(0, 0, 0, 160))
             BOX(x - 10, y - tall - 8, x - 10 + INT(19 * air / HOP_GET(world, "breath", p)), y - tall - 6, RGB(200, 236, 255))
         END IF
-        ' Safe after a hit: it blinks.
+        ' Safe after a hit: it blinks. Inside a cannon or a pipe nobody sees her.
         IF HOP_HEALTH(world, p) = 0 OR (state = "hurt" AND INT(GET_TIME() * 12) MOD 2 = 0) THEN RETURN
+        IF state = "cannon" OR state = "pipe" THEN RETURN
         ' In a loop she is tilted about her feet; the middle of her body moves along.
         DIM angle AS FLOAT = HOP_ANGLE(world, p)
         DIM ox AS INTEGER = IIF(angle = 0, 0, ROUND(SIN(RAD(angle)) * tall / 2))

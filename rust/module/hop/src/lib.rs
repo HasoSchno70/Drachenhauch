@@ -31,6 +31,7 @@ mod last;
 mod leben;
 mod looping;
 mod flut;
+mod kanone;
 mod streuen;
 #[cfg(test)]
 mod kraftproben;
@@ -66,6 +67,8 @@ mod folgeproben;
 mod stossproben;
 #[cfg(test)]
 mod flutproben;
+#[cfg(test)]
+mod kanonenproben;
 #[cfg(test)]
 mod bossproben;
 mod seil;
@@ -922,8 +925,8 @@ doku!(
         ("HOP_Y", "Hoehe der Fuesse zum Zeichnen", "height of the feet for drawing"),
         ("HOP_VX", "Geschwindigkeit nach rechts in Pixeln je Sekunde", "speed to the right in pixels per second"),
         ("HOP_VY", "Geschwindigkeit nach unten in Pixeln je Sekunde", "speed downwards in pixels per second"),
-        ("HOP_STATE$", "was die Figur tut: idle, run, brake, jump, fall, glide, pound, duck, slide, hang, push, swing, climb, swim, dash, hurt, dead",
-                       "what the hero does: idle, run, brake, jump, fall, glide, pound, duck, slide, hang, push, swing, climb, swim, dash, hurt, dead"),
+        ("HOP_STATE$", "was die Figur tut: idle, run, brake, slip, jump, fall, glide, pound, duck, roll, spin, slide, hang, push, swing, climb, swim, dash, hurt, cannon, pipe, dead",
+                       "what the hero does: idle, run, brake, slip, jump, fall, glide, pound, duck, roll, spin, slide, hang, push, swing, climb, swim, dash, hurt, cannon, pipe, dead"),
         ("HOP_ANGLE", "wie weit die Figur im Looping gekippt ist, in Grad im Uhrzeigersinn um die Fuesse; sonst 0", "how far the hero is tilted in a loop, in degrees clockwise about the feet; otherwise 0"),
         ("HOP_FACING", "Blickrichtung, 1 = rechts, -1 = links", "facing, 1 = right, -1 = left"),
         ("HOP_ON_GROUND", "steht die Figur?", "does the hero stand on something?"),
@@ -941,8 +944,8 @@ doku!(
         ("HOP_PLAYERS", "wie viele mitspielen", "how many play along"),
         ("HOP_COUNT", "wie viel gesammelt ist (gives)", "how much has been collected (gives)"),
         ("HOP_SET_COUNT", "setzt einen Zaehler", "sets a count"),
-        ("HOP_NEXT$", "das naechste Ereignis, \"\" = keins mehr: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, secret, loop, goal",
-                      "the next event, \"\" = none left: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, secret, loop, goal"),
+        ("HOP_NEXT$", "das naechste Ereignis, \"\" = keins mehr: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, secret, loop, pipe, fire, warp, goal",
+                      "the next event, \"\" = none left: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, secret, loop, pipe, fire, warp, goal"),
         ("HOP_EVENT_THING", "das Ding des Ereignisses, -1 ohne", "the thing of the event, -1 without one"),
         ("HOP_EVENT_PLAYER", "der Spieler, dem es geschah, ab 0; -1 = keinem", "the player it happened to, from 0; -1 = none"),
         ("HOP_EVENT_X", "wo es geschah", "where it happened"),
@@ -1037,7 +1040,7 @@ doku!(
         ("ein Text in \"...\" endet nicht", "a text in \"...\" does not end"),
         ("{}: es fehlt eine Zahl", "{}: a number is missing"),
         ("{}: hier steht '{}' statt einer Zahl", "{}: here stands '{}' instead of a number"),
-        ("leads kennt up und down, nicht '{}'", "leads knows up and down, not '{}'"),
+        ("leads kennt up, down, left und right, nicht '{}'", "leads knows up and down, not '{}'"),
         ("{} braucht eine ganze Zahl von {} bis {}, nicht {}", "{} needs a whole number from {} to {}, not {}"),
         ("am Ende steht noch '{}'", "at the end there is still '{}'"),
         ("ein Wert ist eine Zahl, \"Text\", true oder false, nicht '{}'", "a value is a number, \"text\", true or false, not '{}'"),

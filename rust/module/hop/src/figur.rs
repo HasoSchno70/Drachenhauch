@@ -74,7 +74,7 @@ pub struct Eingabe {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Zustand { Steht, Laeuft, Bremst, Springt, Faellt, Geduckt, Rutscht, Klettert, Schwimmt, Dash, Getroffen, Tot, Fliegt, Haengt, Schiebt, Schwingt, Gleitet, Stampft, Schlittert, Rollt, Spannt }
+pub enum Zustand { Steht, Laeuft, Bremst, Springt, Faellt, Geduckt, Rutscht, Klettert, Schwimmt, Dash, Getroffen, Tot, Fliegt, Haengt, Schiebt, Schwingt, Gleitet, Stampft, Schlittert, Rollt, Spannt, Kanone, Rohr }
 
 impl Zustand {
     pub fn name(self) -> &'static str {
@@ -100,6 +100,8 @@ impl Zustand {
             Zustand::Schlittert => "slip",
             Zustand::Rollt => "roll",
             Zustand::Spannt => "spin",
+            Zustand::Kanone => "cannon",
+            Zustand::Rohr => "pipe",
         }
     }
 }
@@ -171,6 +173,10 @@ pub struct Figur {
     pub atem: f64,
     /// Wer mit einer Taste durch ein Tor kam, laesst sie erst los.
     pub tor_frei: bool,
+    /// Dasselbe fuer Roehren zur Seite: erst nach dem Loslassen wieder.
+    pub tor_frei_x: bool,
+    /// In einer Kanone oder Roehre.
+    pub halt: Option<crate::kanone::Halt>,
     luftzeit: f64,
     /// Tritte in Folge, seit sie zuletzt am Boden war.
     pub kette: i64,
@@ -202,7 +208,7 @@ impl Figur {
             boden: false, leben, zustand: Zustand::Faellt, ein: Eingabe::default(), trag: 0.0, puffer: 0.0,
             dash_will: 0.0, gnade: 0.0, luft: 0, springt: false, starr: 0.0, getroffen: 0.0, sicher: 0.0, laedt: 0.0,
             durch: 0.0, dash_rest: 0.0, dash_frei: true, dash_richtung: (1.0, 0.0), stampf_will: 0.0, stampft: false, rollt: false, spannt: 0.0, klettert: false,
-            leiter_sperre: 0.0, griff: None, seil: None, last: None, zieht: false, zug: 0.0, nass: false, atem: 0.0, tor_frei: true, luftzeit: 0.0, kette: 0, wind: (0.0, 0.0), kopf: false,
+            leiter_sperre: 0.0, griff: None, seil: None, last: None, zieht: false, zug: 0.0, nass: false, atem: 0.0, tor_frei: true, tor_frei_x: true, halt: None, luftzeit: 0.0, kette: 0, wind: (0.0, 0.0), kopf: false,
             alt: (0.0, 0.0), neu: (0.0, 0.0), schub: 0.0, bahn: None,
         }
     }
@@ -220,6 +226,7 @@ impl Figur {
         self.x = x - self.w / 2;
         self.y = fuss - self.h;
         (self.rx, self.ry, self.griff, self.seil, self.stampft, self.bahn) = (0.0, 0.0, None, None, false, None);
+        self.halt = None;
     }
 
     pub fn fuss(&self) -> i32 { self.y + self.h }
@@ -247,6 +254,7 @@ impl Figur {
         if e.dash && !self.ein.dash { self.dash_will = 0.1; }
         if e.y > 0.5 && self.ein.y <= 0.5 { self.stampf_will = 0.1; }
         if e.y.abs() <= 0.5 { self.tor_frei = true; }
+        if e.x.abs() <= 0.5 { self.tor_frei_x = true; }
         self.ein = e;
     }
 

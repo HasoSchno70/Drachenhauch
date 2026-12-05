@@ -177,7 +177,7 @@ are pixels, speeds pixels per second, times milliseconds.
 | `tile 16` | side of a tile, even, 4 to 256 | none |
 | `hero` | the hero | see below |
 | `item name` | something to collect | `size w h`, `gives count [amount]`, `heals n`, `safe ms`, `boost value number [ms]`, `boost value number hit`, `back ms` |
-| `mark name` | a spot that reports when the hero enters it | `size w h`, `checkpoint`, `air`, `bounce px`, `launch x [y]`, `wind x y`, `opens door [ms]`, `toggles door`, `holds door [ms]`, `leads mark [up]` |
+| `mark name` | a spot that reports when the hero enters it | `size w h`, `checkpoint`, `air`, `bounce px`, `launch x [y]`, `wind x y`, `opens door [ms]`, `toggles door`, `holds door [ms]`, `leads mark [direction] [ms]`, `cannon x y [ms]` |
 | `platform name` | a platform | `size w h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `grip x`, `blink ms [ms] [ms]`, `falls ms`, `back ms` |
 | `enemy name` | an enemy | see below |
 | `shot name` | a shot | `size w h`, `speed`, `gravity`, `damage`, `time ms`, `aim`, `friendly` |
@@ -420,7 +420,8 @@ is in sight. Whoever draws it themselves takes `health` and `max_health` from
 A mark with `leads` takes the hero to another one. If it leads to its own name, it joins
 all gates of that kind in turn, so with two of them there and back. With `up` or `down`
 after it, the hero only goes through when standing there and pressing that direction, as
-with a front door or a pipe.
+with a front door or a pipe; with `left` or `right` one pushes against a pipe in the
+wall. Whoever has arrived lets go of the direction before going in again.
 
 ```text
 mark tunnel
@@ -430,6 +431,27 @@ mark falle
   leads keller
 mark keller
 ```
+
+A time behind it turns the gate into a pipe: `leads keller down 600` pulls the hero in
+(event `pipe`, state `pipe`), and only 600 milliseconds later she comes out at the other
+end (`warp`). Nothing hits her on the way.
+
+### Cannons
+
+```text
+mark kanone
+  size 24 24
+  cannon 300 -420
+mark spaetzuender
+  cannon 0 -600 1500
+```
+
+A mark with `cannon x y` takes the hero in when she gets into it: she then stands in its
+middle, invisible (state `cannon`), and nothing hits her. On jump the cannon shoots her
+out, that many pixels per second to the right and down (event `fire`); with a time
+behind it by itself after that many milliseconds. Whoever falls in holding jump lets go
+of it first. What the barrel looks like and where it points is drawn by the program; the
+drawing helper only makes the hero disappear.
 
 ### Doors, switches, blocks, crates, ropes
 
@@ -676,6 +698,7 @@ press itself.
 | `roll`, `charge` | started to roll, charged up a bit |
 | `loop` | rode into a loop |
 | `pound`, `warp` | came down pounding, went through a gate |
+| `pipe`, `fire` | went into a pipe, was shot out of a cannon |
 | `enter`, `checkpoint` | a mark was entered; the first time it is also saved |
 | `secret` | a secret room was found |
 | `spring`, `switch`, `door`, `locked` | spring or `launch`, switch, a door opened or closed, the key is missing |
@@ -901,7 +924,7 @@ END IF
 | `HOP_Y(hop, player = 0)` | height of the feet for drawing |
 | `HOP_VX(hop, player = 0)` | speed to the right |
 | `HOP_VY(hop, player = 0)` | speed downwards |
-| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `slip`, `jump`, `fall`, `glide`, `pound`, `duck`, `roll`, `spin`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt` or `dead` |
+| `HOP_STATE$(hop, player = 0)` | `idle`, `run`, `brake`, `slip`, `jump`, `fall`, `glide`, `pound`, `duck`, `roll`, `spin`, `slide`, `hang`, `push`, `swing`, `climb`, `swim`, `dash`, `hurt`, `cannon`, `pipe` or `dead` |
 | `HOP_ANGLE(hop, player = 0)` | how far the hero is tilted in a loop, in degrees clockwise about the feet; otherwise 0 |
 | `HOP_FACING(hop, player = 0)` | 1 = looks to the right, -1 = to the left |
 | `HOP_ON_GROUND(hop, player = 0)` | does the hero stand on something? |

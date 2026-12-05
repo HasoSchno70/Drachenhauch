@@ -51,6 +51,10 @@ pub struct Bau {
     pub feder: f64,
     /// Damit schleudert sie die Figur (Pixel je Sekunde).
     pub wurf: (f64, f64),
+    /// Eine Kanone: so schiesst sie die Figur hinaus, und nach wie vielen Sekunden (0 = auf Sprung).
+    pub kanone: Option<(f64, f64, f64)>,
+    /// Durch eine Roehre (`leads`) dauert es so viele Sekunden.
+    pub rohr: f64,
     pub wind: (f64, f64),
     /// Hier holt die Figur Luft.
     pub luft: bool,
@@ -585,6 +589,13 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
             b.wurf = (ganz(w, 1, n, -3000, 3000)? as f64, if w.len() > 2 { ganz(w, 2, n, -3000, 3000)? as f64 } else { 0.0 });
             bis = 3;
         }
+        (Marke, "cannon") => {
+            let v = (ganz(w, 1, n, -3000, 3000)? as f64, ganz(w, 2, n, -3000, 3000)? as f64);
+            let t = if w.len() > 3 { ganz(w, 3, n, 0, 1_000_000)? as f64 / 1000.0 } else { 0.0 };
+            if v == (0.0, 0.0) { return Err("cannon: 0 0 schiesst nirgendwohin".into()); }
+            b.kanone = Some((v.0, v.1, t));
+            bis = 4;
+        }
         (Marke, "wind") => { b.wind = (ganz(w, 1, n, -5000, 5000)? as f64, ganz(w, 2, n, -5000, 5000)? as f64); bis = 3; }
         (Marke, "opens" | "toggles" | "holds") => {
             name()?;
@@ -594,13 +605,18 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
         }
         (Marke, "leads") => {
             name()?;
-            zeigt = Some(Zeigt::Leitet(match w.get(2).map(|s| s.as_str()) {
-                None => 0,
+            let mut k = 2;
+            let taste = match w.get(2).map(|s| s.as_str()) {
                 Some("up") => -1,
                 Some("down") => 1,
-                Some(s) => return Err(format!("leads kennt up und down, nicht '{}'", s)),
-            }));
-            bis = 3;
+                Some("left") => -2,
+                Some("right") => 2,
+                Some(s) if s.parse::<i64>().is_err() => return Err(format!("leads kennt up, down, left und right, nicht '{}'", s)),
+                _ => { k = 1; 0 }
+            };
+            zeigt = Some(Zeigt::Leitet(taste));
+            if w.len() > k + 1 { b.rohr = ganz(w, k + 1, n, 0, 1_000_000)? as f64 / 1000.0; }
+            bis = k + 2;
         }
         (Plattform | Block, "bridge") => b.steg = true,
         (Plattform | Tuer | Block | Kiste, "grip") => { b.glatt = halt(w, 1)?; bis = 2; }
