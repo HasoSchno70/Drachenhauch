@@ -740,3 +740,30 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
     Grenze: ABC schreibt weder Lautstärke noch Platz noch die Länge der
     Fermate. Den Platz eines geplanten Klangs fragt der Test des Editors
     mit `AUDIO_GET_PAN` (seit #682).
+23. **gebaut**: Arrangieren. `SCORE_EXPLODE` verteilt die Akkorde der
+    ersten Stimme eines Systems auf mehrere (oben ins erste, der Rest ins
+    letzte), `SCORE_REDUCE` zieht Systeme als Akkorde in eines zusammen,
+    `SCORE_PIANO_REDUCTION` macht aus der Partitur einen Klavierauszug auf
+    zwei Systemen, geteilt an einem MIDI-Ton. Im Noteneditor stehen
+    „Bearbeiten → Arrangieren“ für die Auswahl und „Datei → Klavierauszug“
+    (ein neues Stück ohne Datei; vorher fragt er, ob das alte gesichert
+    werden soll). Funde:
+    - Ein Haltebogen beim Verteilen hält nur, wo dasselbe System danach
+      denselben Ton bekommt; sonst bliebe ein Bogen ins Leere.
+    - Zusammengezogene Abschnitte und Pausen dürfen nicht über den
+      Taktstrich reichen: der Notentext schrieb eine Pause von drei Vierteln
+      quer über ihn (`r/2.` ohne `|`), und das Lesen nahm sie an. Geteilt
+      wird jetzt an jedem Taktanfang.
+    - Wer die Quellen nach dem Zusammenziehen im Editor einzeln zu Pausen
+      macht, bekommt eine Pause je alter Note (`r/4 r/4 r/2`). Ist das Ziel
+      eines der Systeme, schweigen die anderen jetzt im Modul selbst, mit
+      einer Pause je Takt.
+    - Eine Länge, die kein Notenwert ist (5/16 zwischen einem punktierten
+      Achtel und einer Halben), teilt der Notentext selbst in gebundene
+      Werte; das Modul muss sie nicht vermeiden.
+    - Eine Partitur mit `written=on` wird klingend bearbeitet und danach
+      zurückgeschrieben; `umschreiben` versetzt intervalltreu, der Rundweg
+      ändert keine Schreibweise.
+    Grenzen: Triolen werden nicht zusammengezogen. Ein Ton, der über das
+    Ende der Stelle hinausklingt, wird dort neu angeschlagen. Der
+    Klavierauszug kennt eine Stimme je Hand.

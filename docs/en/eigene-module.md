@@ -477,7 +477,9 @@ stands (`SCORE_MARK_AT`, `SCORE_MARK_SET_TEXT`, `SCORE_MARK_MOVE`), inserts and 
 (`SCORE_NOTE_INSERT`, `SCORE_NOTE_DELETE`), whole measures too (`SCORE_MEASURE_INSERT`,
 `SCORE_MEASURE_DELETE`, `SCORE_MEASURE_COPY`), copies passages (`SCORE_COPY$`,
 `SCORE_PASTE`), reshapes them (`SCORE_TRANSFORM`: mirrored, backwards, other note
-values), transposes everything (`SCORE_TRANSPOSE`) and takes steps back
+values), spreads chords over several staves and merges staves
+(`SCORE_EXPLODE`, `SCORE_REDUCE`), makes a piano reduction
+(`SCORE_PIANO_REDUCTION`), transposes everything (`SCORE_TRANSPOSE`) and takes steps back
 (`SCORE_UNDO`). A program for practising gets the clicks of the metronome
 (`SCORE_CLICKS`) and which note a played one hits (`SCORE_MATCH`), how punctual and how long it was
 (`SCORE_MATCH_OFFSETS`). For a click

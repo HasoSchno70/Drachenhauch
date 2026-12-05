@@ -481,7 +481,9 @@ Akkordsymbol (`SCORE_BEAT_SET_MARKS`), fasst jedes Zeichen dort an, wo es steht
 `SCORE_NOTE_DELETE`), auch ganze Takte (`SCORE_MEASURE_INSERT`,
 `SCORE_MEASURE_DELETE`, `SCORE_MEASURE_COPY`), kopiert Ausschnitte
 (`SCORE_COPY$`, `SCORE_PASTE`), formt sie um (`SCORE_TRANSFORM`: spiegeln, rückwärts,
-andere Notenwerte), transponiert alles (`SCORE_TRANSPOSE`) und nimmt
+andere Notenwerte), verteilt Akkorde auf mehrere Systeme und zieht Systeme
+zusammen (`SCORE_EXPLODE`, `SCORE_REDUCE`), macht einen Klavierauszug
+(`SCORE_PIANO_REDUCTION`), transponiert alles (`SCORE_TRANSPOSE`) und nimmt
 Schritte zurück (`SCORE_UNDO`). Ein Programm zum Üben bekommt die Schläge des
 Metronoms (`SCORE_CLICKS`) und welche Note ein gespielter Ton trifft (`SCORE_MATCH`), wie pünktlich und wie
 lang (`SCORE_MATCH_OFFSETS`). Für einen Klick

@@ -81,6 +81,9 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_UNDO_PUSH(score)`, `SCORE_UNDO(score) AS BOOLEAN`, `SCORE_REDO(score) AS BOOLEAN` | remember the state before a change of the user (the last 200), go back to it, and forward again; `FALSE`: nothing left / den Stand vor einer Änderung merken, zurück und wieder vor |
 | `SCORE_CLICKS(score) AS ARRAY OF FLOAT` | the clicks of a metronome as played, two numbers each: beat, 1 at the start of a measure (6/8 counts two) / die Schläge des Metronoms: wann, und ob ein Takt beginnt |
 | `SCORE_TRANSFORM(score, beat, beats, how, staff = 1, staves = 1, voice = 0) AS FLOAT` | reshape a passage: `"steps 2"` (shift within the key), `"mirror"` (around the first note), `"backwards"`, `"double"`, `"halve"` (note values); `voice` 0: all. Returns its new length / eine Stelle umformen: in der Tonart verschieben, spiegeln, rückwärts, doppelte oder halbe Notenwerte; liefert ihre neue Länge |
+| `SCORE_EXPLODE(score, beat, beats, staff = 1, staves = 2)` | spread the chords of the staff's first voice over `staves` staves: the top note to the first, the next to the second, what is left to the last; see [arranging](#arranging--arrangieren) / die Akkorde eines Systems auf mehrere verteilen, der oberste Ton ins erste |
+| `SCORE_REDUCE(score, beat, beats, staff = 1, staves = 2, target = 0)` | what sounds in `staves` staves, as chords in the first voice of `target` (0: the first of them); if `target` is one of them, the others rest afterwards, otherwise they stay / was in mehreren Systemen klingt, als Akkorde in eines; die anderen schweigen danach, wenn das Ziel eines von ihnen ist |
+| `SCORE_PIANO_REDUCTION(score, split = 60) AS SCORE` | the whole score as a new piece on two staves for piano: notes from `split` (MIDI, 60 = middle C) up in the right hand, below in the left; without drums / die Partitur als Klavierauszug, ein neues Stück |
 | `SCORE_MATCH(score, notes, tolerance = 0.25, staff = 0, staves = 1) AS ARRAY OF INTEGER` | for each played note (5 numbers, see below) the index of the note of the piece it hits, -1: none, see [practising](#practising--üben) / welche Note jeder gespielte Ton trifft |
 | `SCORE_MATCH_OFFSETS(score, notes, tolerance = 0.25, staff = 0, staves = 1) AS ARRAY OF FLOAT` | for each played note two numbers in quarter beats: how much later it began and how much longer it sounded than the note it hits (negative: earlier, shorter) / um wie viele Viertel jeder gespielte Ton zu spät begann und zu lang klang |
 | `SCORE_CHORD_PITCHES(chord) AS ARRAY OF INTEGER` | the MIDI pitches of a chord symbol like `Am7` or `G/B`, the bass first (empty: `N.C.`) / die Töne eines Akkordsymbols |
@@ -430,6 +433,41 @@ A change of time (`SCORE_BEAT_SET_MARKS` with `time=`) moves the bar lines of wh
 follows. Empty measures stay whole rests, and the last one is filled up.
 Eine andere Taktart (`SCORE_BEAT_SET_MARKS` mit `time=`) verschiebt die Taktstriche
 danach. Leere Takte bleiben ganze Pausen, und der letzte wird aufgefüllt.
+
+## Arranging / Arrangieren
+
+`SCORE_EXPLODE` spreads chords over several staves, for a string section from
+a piano part: the top note goes to the first staff, the next to the second,
+and the last staff takes what is left. A chord with fewer notes than staves
+gives some of them the same note. A tie only stays where the same note goes
+on. `SCORE_REDUCE` goes the other way: a new chord wherever any note begins
+or ends, tied where one sounds on. `SCORE_PIANO_REDUCTION` does this for the
+whole score and splits it into two hands; title, time, key, tempo and repeats
+stay. A score with `written=on` is worked on at sounding pitch and written
+back afterwards.
+`SCORE_EXPLODE` verteilt Akkorde auf mehrere Systeme, etwa vom Klavier auf
+Streicher: der oberste Ton ins erste System, der nächste ins zweite, das
+letzte nimmt den Rest. Hat ein Akkord weniger Töne als Systeme, spielen
+manche denselben. Ein Haltebogen bleibt nur, wo derselbe Ton weiterklingt.
+`SCORE_REDUCE` geht den Weg zurück: ein neuer Akkord, wo irgendein Ton
+beginnt oder endet, gebunden, wo einer weiterklingt. `SCORE_PIANO_REDUCTION`
+macht das mit der ganzen Partitur und teilt sie auf zwei Hände; Titel,
+Takt, Tonart, Tempo und Wiederholungen bleiben. Eine Partitur mit
+`written=on` wird dafür klingend bearbeitet und danach zurückgeschrieben.
+
+```basic
+IMPORT "score"
+DIM s AS SCORE = SCORE_NEW("<c4 e g c5>/2 <d4 f a>/2 | staff=2 r/1 | staff=3 clef=bass r/1 |")
+SCORE_EXPLODE(s, 0, 4, 1, 3)       ' c5/2 a4/2, g4/2 f4/2, <c4 e4>/2 d4/2
+SCORE_REDUCE(s, 0, 4, 1, 3)        ' all back in the first staff, the others rest
+DIM klavier AS SCORE = SCORE_PIANO_REDUCTION(s, 60)
+PRINT SCORE_STAFF_COUNT(klavier)   ' 2
+```
+
+Limits: triplets are not reduced (an error says where); a note that goes on
+past the end of the passage is struck again there.
+Grenzen: Triolen werden nicht zusammengezogen (ein Fehler sagt, wo); ein
+Ton, der über das Ende der Stelle hinausklingt, wird dort neu angeschlagen.
 
 ## Practising / Üben
 
