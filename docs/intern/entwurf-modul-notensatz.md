@@ -693,3 +693,23 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
       ersten von beiden.
     - Die Taste, die einen Dialog schließt, sah im selben Bild auch das Blatt.
       ESC nahm so die Auswahl mit, die Eingabetaste öffnete den Dialog neu.
+21. **gebaut**: Der Noteneditor spricht Englisch. Jeder Anzeigetext geht
+    durch `tr$`/`trf$` (`examples/notensatz/sprache.dh`), die Tafel steht in
+    `sprache_en.dh`; die Sprache ist die der Laufzeit, `DH_NOTEN_SPRACHE`
+    wählt eine andere. Jede Fehlermeldung des Moduls hat eine englische
+    Vorlage (201 fehlten), ein Rust-Test hält das fest. Funde:
+    - Eine gefangene Meldung (`CATCH e`) bleibt deutsch, auch unter
+      `DHRT_LANG=en`: Programme vergleichen sie. Für Menschen gibt es jetzt
+      `ERROR_MESSAGE$(e)`, das sie in die Sprache der Laufzeit bringt.
+    - Die Tafel ist Drachenhauch-Code (`en("…", "…")`), keine Datei daneben:
+      so nehmen `--export` und die Kopien der Prüfungen sie mit, ohne dass
+      jemand an sie denkt.
+    - Ein deutscher Schlüssel stand für zwei Dinge: „Violine“ war ein
+      Instrument und im Menü der Violinschlüssel. Die Menüpunkte heißen jetzt
+      „Violinschlüssel“ usw.
+    - Kürzel stehen so im Menü, wie sie übergeben werden; die gui versteht
+      `Strg+` wie `Ctrl+`, der Editor schreibt sie englisch (`kuerzel$`).
+    - Eine Meldung aus zwei Literalen („… Finger fuer “ + „einen Ton“) lässt
+      sich nicht als Ganzes übersetzen; jetzt zwei ganze Sätze.
+    - `dhrt test` stürzte an einer Zeile ab, deren sechstes Byte mitten in
+      einem Umlaut lag (`en("Rückgängig", …)`), beim Suchen nach `IMPORT`.

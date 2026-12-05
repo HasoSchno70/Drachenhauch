@@ -498,7 +498,10 @@ The module computes, the program draws and plays -- how is shown by
 [`examples/notensatz/main.dh`](../../examples/notensatz/main.dh). A whole
 note editor with menu, toolbars, writing by mouse, keys or a MIDI keyboard, practising,
 a page view and printing is
-[`examples/notensatz/editor.dh`](../../examples/notensatz/editor.dh). Every
+[`examples/notensatz/editor.dh`](../../examples/notensatz/editor.dh);
+it speaks the language of the runtime, English or German
+(`DH_NOTEN_SPRACHE=en` or `de` picks another), and the module's messages
+come in both languages (`ERROR_MESSAGE$`). Every
 version from 2026.57 on attaches it to its release as
 `drachenhauch-modul-score.zip` (`dhrt paket suche music`); to build it
 yourself: `cargo build --release` in the module's folder.

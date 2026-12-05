@@ -500,7 +500,10 @@ und Schreibweise. Das Modul rechnet, das Programm zeichnet und
 spielt -- wie, zeigt
 [`examples/notensatz/main.dh`](../examples/notensatz/main.dh). Einen ganzen
 Noteneditor mit Menü, Werkzeugleisten, Schreiben mit Maus, Tasten oder
-einer MIDI-Tastatur, Üben, Seitenansicht und Drucken enthält [`examples/notensatz/editor.dh`](../examples/notensatz/editor.dh). Jede
+einer MIDI-Tastatur, Üben, Seitenansicht und Drucken enthält [`examples/notensatz/editor.dh`](../examples/notensatz/editor.dh);
+er spricht die Sprache der Laufzeit, Deutsch oder Englisch
+(`DH_NOTEN_SPRACHE=de` oder `en` wählt eine andere), und die Meldungen des
+Moduls gibt es in beiden Sprachen (`ERROR_MESSAGE$`). Jede
 Fassung ab 2026.57 hängt es als `drachenhauch-modul-score.zip` an ihr
 Release (`dhrt paket suche notensatz`); selbst bauen: `cargo build --release`
 im Ordner des Moduls.

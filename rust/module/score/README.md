@@ -30,6 +30,10 @@ Stück zeichnet und abspielt: [`examples/notensatz/main.dh`](../../../examples/n
 A note editor with menu and toolbars / ein Noteneditor mit Menü und
 Werkzeugleisten: [`examples/notensatz/editor.dh`](../../../examples/notensatz/editor.dh).
 It also takes notes from a MIDI keyboard / er nimmt auch Noten von einer MIDI-Tastatur.
+It speaks the language of the runtime, English or German (`DH_NOTEN_SPRACHE=en` or `de`
+picks another) / er spricht die Sprache der Laufzeit, Englisch oder Deutsch.
+Every error message of the module also comes in English (`DHRT_LANG=en`, `ERROR_MESSAGE$`) /
+jede Fehlermeldung des Moduls gibt es auch englisch.
 
 An index counts notes, chords and rests voice by voice, staff by staff,
 from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
