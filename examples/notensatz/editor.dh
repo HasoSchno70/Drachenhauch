@@ -181,6 +181,7 @@ eintrag(m, "Seite einrichten ...", "seite")
 eintrag(m, "Drucken ...", "drucken", "Strg+P")
 eintrag(m, "Als PDF ...", "pdf")
 eintrag(m, "Einzelstimmen als PDF ...", "stimmenpdf")
+eintrag(m, "Klavierauszug", "klavierauszug")
 eintrag(m, "Als Klang (WAV) ...", "klang")
 GUI_MENU_SEPARATOR(m)
 eintrag(m, "Beenden", "ende")
@@ -197,6 +198,7 @@ GUI_MENU_SEPARATOR(m)
 eintrag(m, "Angefasstes Zeichen ändern ...", "angefasst aendern")
 DIM miAendern AS INTEGER = punkte[LEN(punkte) - 1]
 auswahlMenu(m, "Auswahl umformen", ["Eine Stufe höher=umformen steps 1", "Eine Stufe tiefer=umformen steps -1", "Eine Terz höher=umformen steps 2", "Eine Terz tiefer=umformen steps -2", "Spiegeln=umformen mirror", "Rückwärts=umformen backwards", "Doppelte Notenwerte=umformen double", "Halbe Notenwerte=umformen halve"])
+auswahlMenu(m, "Arrangieren", ["Akkorde auf die gewählten Systeme verteilen=arrangieren verteilen", "Gewählte Systeme ins oberste zusammenziehen=arrangieren zusammen"])
 m = GUI_MENU(oben, tr$("Noten"))
 eintrag(m, "Noten schreiben (N)", "schreiben")
 auswahlMenu(m, "Stimme", ["1=stimme 1", "2=stimme 2", "3=stimme 3", "4=stimme 4"])
@@ -996,6 +998,14 @@ SUB weiter(was AS STRING)
     SELECT CASE was
         CASE "neu"
             fensterZeigen(neuFenster, TRUE)
+        CASE "klavierauszug"
+            TRY
+                frisch(SCORE_PIANO_REDUCTION(stueck), "")
+                geaendert = TRUE
+                melden(trf$("Klavierauszug: {1} Takte", [STR$(SCORE_MEASURES(stueck))]))
+            CATCH e
+                misslungen(e)
+            END TRY
             GUI_FOCUS(nfTitel)
         CASE "oeffnen"
             DIM p AS STRING = FILE_OPEN_DIALOG(tr$("Stück öffnen"), "musicxml,mxl,xml,abc,mid,txt")
@@ -1075,7 +1085,7 @@ SUB tun(befehl AS STRING)
     DIM teil AS ARRAY OF STRING = SPLIT$(befehl + " ", " ")
     DIM x AS STRING = teil[1]
     SELECT CASE teil[0]
-        CASE "neu", "oeffnen", "ende"
+        CASE "neu", "oeffnen", "ende", "klavierauszug"
             mitSichern(teil[0])
         CASE "zuletzt"
             zuletztZeigen()
@@ -1123,6 +1133,8 @@ SUB tun(befehl AS STRING)
             END IF
         CASE "umformen"
             umformen(TRIM$(x + " " + teil[2]))
+        CASE "arrangieren"
+            arrangieren(x)
         CASE "kopieren", "ausschneiden"
             IF gewaehlt THEN
                 TRY
@@ -1322,6 +1334,27 @@ SUB umformen(wie AS STRING)
     END TRY
     satz()
     waehlen(wVon, wVon + lang, wSys, wSys2, wStimme)
+END SUB
+
+' Die Akkorde der Auswahl auf ihre Systeme verteilen, oder alles, was in
+' ihren Systemen klingt, als Akkorde ins oberste (die anderen schweigen dann).
+SUB arrangieren(wie AS STRING)
+    IF NOT gewaehlt OR wSys2 = wSys THEN
+        melden(tr$("Erst eine Stelle über mehrere Systeme auswählen."))
+        RETURN
+    END IF
+    vorher()
+    TRY
+        IF wie = "verteilen" THEN
+            SCORE_EXPLODE(stueck, wVon, wBis - wVon, wSys, wSys2 - wSys + 1)
+        ELSE
+            SCORE_REDUCE(stueck, wVon, wBis - wVon, wSys, wSys2 - wSys + 1)
+        END IF
+    CATCH e
+        misslungen(e)
+    END TRY
+    satz()
+    waehlen(wVon, wBis, wSys, wSys2, 0)
 END SUB
 
 ' Ein neuer Notenwert gilt beim Schreiben der naechsten Note, sonst der
