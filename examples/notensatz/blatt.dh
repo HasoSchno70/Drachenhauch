@@ -281,8 +281,9 @@ END SUB
 
 ' Einen Klang fuer eine Sekunde des Stuecks planen. Was laengst verklungen ist,
 ' wird frei: eine Schleife spielt, solange jemand uebt.
-SUB einplanen(klang AS INTEGER, sekunde AS FLOAT, laut AS FLOAT)
+SUB einplanen(klang AS INTEGER, sekunde AS FLOAT, laut AS FLOAT, platz AS FLOAT = 0)
     AUDIO_PLAY_AT(klang, uhr, INT(ROUND((sekunde - abSekunde) * TICKS)), laut)
+    IF platz <> 0 THEN AUDIO_SET_PAN(klang, platz)
     ARRAY_PUSH(klaenge, klang)
     ARRAY_PUSH(klangBis, sekunde + AUDIO_SOUND_DURATION(klang) * tempo + 1)
     WHILE klangBis[0] < spielZeit()
@@ -364,6 +365,16 @@ FUNCTION spielSchlag() AS FLOAT
     RETURN MAX(abSchlag, schlag)
 END FUNCTION
 
+' Wie laut ein Instrument klingt (0 bis 1) und wo es steht (-1 links bis 1
+' rechts) -- so, wie es im Stueck steht (volume=, pan=).
+FUNCTION lautVon(ins AS INTEGER) AS FLOAT
+    RETURN SCORE_PART_VOLUME(stueck, ins) / 100.0
+END FUNCTION
+
+FUNCTION platzVon(ins AS INTEGER) AS FLOAT
+    RETURN SCORE_PART_PAN(stueck, ins) / 100.0
+END FUNCTION
+
 ' Der Klang eines Ereignisses (seine Stelle im Feld).
 FUNCTION klangVon(i AS INTEGER, schnell AS FLOAT = 1) AS INTEGER
     IF schlagzeug(ereignisse[i + 4]) THEN RETURN trommel(INT(ereignisse[i + 2]))
@@ -390,7 +401,7 @@ SUB planen(jetzt AS FLOAT)
         IF st < 0 THEN
             klick(t, ereignisse[geplant + 3])
         ELSEIF zuHoeren(instrument(st)) AND (INT(st) \ 4 + 1 < selbstVon OR INT(st) \ 4 + 1 > selbstBis) THEN
-            einplanen(klangVon(geplant, tempo), t, ereignisse[geplant + 3] / 127.0)
+            einplanen(klangVon(geplant, tempo), t, ereignisse[geplant + 3] / 127.0 * lautVon(instrument(st)), platzVon(instrument(st)))
         END IF
         geplant = geplant + 5
     WEND

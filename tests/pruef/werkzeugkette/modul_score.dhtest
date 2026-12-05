@@ -1360,6 +1360,63 @@ zuletzt eins.txt zwei.txt.
 im Menue eine Note FALSE
 danach eine Note TRUE
 
+=== der noteneditor mischt und haelt fermaten an
+' Ein Instrument halb so laut: so klingt es auch beim Abspielen. Die Regler im
+' Feld Besetzung gelten, wenn die Maus loslaesst; Strg+Z nimmt es zurueck, und
+' die Regler zeigen es -- ohne es gleich wieder zu setzen. Die Fermate haelt
+' an, wie lange, sagt "Seite einrichten".
+DIM bildNr AS INTEGER = 0
+--- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
+--- ersetzen SCREEN(1280, 800, tr$("Noteneditor"), 1)
+SCREEN(1000, 700, tr$("Noteneditor"), 1)
+--- einschub nach GUI_UPDATE()
+    bildNr = bildNr + 1
+    IF bildNr = 3 THEN frisch(SCORE_NEW("part=" + Q + "A" + Q + " volume=50 pan=-60 !mf c4/4 d e f-fermata | g/1 |"), "")
+    IF bildNr = 5 THEN
+        PRINT "Sekunden "; SCORE_SECONDS(stueck, 4)
+        abspielen(0)
+        PRINT "laut "; INT(ROUND(AUDIO_GET_VOLUME(klaenge[0]) * 127 / ereignisse[3] * 100)); " geplant "; LEN(klaenge)
+        anhalten()
+        tun("leute")
+    END IF
+    IF bildNr = 8 THEN
+        GUI_SET_VALUE(slLaut, 80)
+        GUI_SET_VALUE(slPlatz, 30)
+        mischtNoch = TRUE
+    END IF
+    IF bildNr = 10 THEN
+        PRINT "gemischt "; SCORE_PART_VOLUME(stueck, 0); " "; SCORE_PART_PAN(stueck, 0)
+        tun("zurueck")
+    END IF
+    IF bildNr = 13 THEN
+        PRINT "zurueck "; SCORE_PART_VOLUME(stueck, 0); " "; SCORE_PART_PAN(stueck, 0); " Regler "; INT(GUI_GET_VALUE(slLaut)); " "; INT(GUI_GET_VALUE(slPlatz))
+        tun("seite")
+    END IF
+    IF bildNr = 15 THEN
+        GUI_DROPDOWN_SET_SELECTED(listeFeld[ARRAY_INDEXOF(listeName, "fermata")], 3)
+        seiteSetzen()
+        PRINT "fermata "; SCORE_GET_OPTION$(stueck, "fermata"); " "; SCORE_SECONDS(stueck, 4); " "; INSTR(SCORE_TEXT$(stueck), "fermata=3 ") >= 0
+    END IF
+--- vorher
+IMPORT "helfer.dh"
+MKDIR("pakete")
+MKDIR(PATHJOIN("pakete", "score"))
+cargoBauen(SCORE_QUELLE, "score", PATHJOIN(CWD$(), "pakete", "score"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- umgebung
+DHRT_FRAMES=18
+DHRT_NO_AUDIO=1
+DH_NOTEN_ORDNER={fall}
+--- enthaelt
+Sekunden 2.5
+laut 50 geplant 4
+gemischt 80 30
+zurueck 50 -60 Regler 50 -60
+fermata 3 3.0 TRUE
+
 === der noteneditor fasst zeichen an und formt um
 ' Was keine Note ist, laesst sich anklicken: Entf nimmt es weg, Eingabe und
 ' Doppelklick fragen, Pfeile und Maus verschieben (an einer Gabel auch das Ende).
@@ -2274,6 +2331,29 @@ PRINT toene$(a); " "; rund(a)
 DIM b AS SCORE = SCORE_NEW("tempo=120 swing=on program=41 c5/8 d e/4-trline f/2 | above=""rit. ---"" g/1 |")
 PRINT ROUND(SCORE_SECONDS(b, 4), 3); " "; SCORE_SECONDS(b, 8) > 4.1; " "; ROUND(SCORE_EVENTS(b)[5], 3); " "; SCORE_PART_PROGRAM(b, 0); " "; rund(b)
 
+' Stufe 22: eine Fermate haelt an (fermata=, Vorgabe doppelt so lang),
+' Lautstaerke und Platz je Instrument; der Rundweg mit allen Instrumenten
+FUNCTION rundAlle(s AS SCORE) AS BOOLEAN
+    SCORE_SAVE(s, "r.musicxml")
+    RETURN SCORE_TEXT$(SCORE_LOAD("r.musicxml", -1)) = SCORE_TEXT$(s)
+END FUNCTION
+DIM f AS SCORE = SCORE_NEW("tempo=120 part=""A"" volume=50 c4/4 d e f-fermata | staff=2 part=""B"" c3/1 |")
+SCORE_PART_SET_PAN(f, 1, -40)
+PRINT SCORE_SECONDS(f, 4); " "; SCORE_PART_VOLUME(f, 0); " "; SCORE_PART_PAN(f, 0); " "; SCORE_PART_VOLUME(f, 1); " "; SCORE_PART_PAN(f, 1); " "; rundAlle(f)
+SCORE_SET_OPTION(f, "fermata", "1.5")
+SCORE_PART_SET_VOLUME(f, 0, 100)
+PRINT SCORE_SECONDS(f, 4); " "; SCORE_GET_OPTION$(f, "fermata"); " "; rundAlle(f); " "; TRIM$(zeile$(f))
+TRY
+    SCORE_PART_SET_VOLUME(f, 0, 101)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    SCORE_PART_SET_PAN(f, 2, 0)
+CATCH e
+    PRINT e
+END TRY
+
 ' ABC: zwei Lieder in einer Datei
 PRINT JOIN$(SCORE_PARTS("lieder.abc"), ", ")
 PRINT zeile$(SCORE_LOAD("lieder.abc"))
@@ -2320,6 +2400,10 @@ CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
 0
  60 62 60 62 60 64 65 65 65 65 TRUE
 2.0 TRUE 0.667 41 TRUE
+2.5 50 0 100 -40 TRUE
+2.25 1.5 TRUE time=4/4 key=C clef=treble tempo=120 fermata=1.5 part="A" / c4/4 d4/4 e4/4 f4/4-fermata | / staff=2 clef=treble part="B" pan=-40 / c3/1 | /
+SCORE_PART_SET_VOLUME: volume 101 -- erwartet 0 bis 100 (Prozent)
+SCORE_PART_SET_PAN: part 2 -- erwartet 0 bis 1
 Reel, Lied
 time=4/4 key=D clef=treble tempo=120 title="Reel" / partial=1/4 d5/8 e5/8 | "D" f#5/4 f#5/8 e5/8 f#5/8 a5/8 g5/8 f#5/8 | partial=3/4 [1 d5/4 {3:2 c#5/8 b4/8 a4/8 } d5/4 :| partial=3/4 [2 d5/2. ] || / 
 time=3/4 key=F clef=treble tempo=120 title="Lied" / partial=1/4 lyrics="Al-le Vö-gel sind _ da" f4/4 | f4/4 g4/4 a4/4 | bb4/2( a4/4) | f4/2 / 

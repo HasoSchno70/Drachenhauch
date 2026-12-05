@@ -40,15 +40,16 @@ END FUNCTION
 
 ' ---- Seite einrichten: je Zeile eine Angabe und ihre Werte -------------------
 
-DIM seiteFenster AS GUI_WINDOW = dialogFenster("Seite einrichten", 430, 474)
-DIM listeText AS ARRAY OF STRING = ["Papier", "Noten", "Rand", "Takte je Zeile", "Notennamen"]
-DIM listeName AS ARRAY OF STRING = ["paper", "space", "margin", "bars", "names"]
+DIM seiteFenster AS GUI_WINDOW = dialogFenster("Seite einrichten", 430, 512)
+DIM listeText AS ARRAY OF STRING = ["Papier", "Noten", "Rand", "Takte je Zeile", "Notennamen", "Fermaten"]
+DIM listeName AS ARRAY OF STRING = ["paper", "space", "margin", "bars", "names", "fermata"]
 DIM listeWerte AS ARRAY OF STRING = [ _
     "A4=a4|A4 quer=a4l|A5=a5|A5 quer=a5l|A3=a3|A3 quer=a3l|Letter=letter", _
     "sehr klein=1.25|klein=1.5|normal=1.75|groß=2|sehr groß=2.5|für Anfänger=3.5", _
     "10 mm=10|15 mm=15|20 mm=20|25 mm=25", _
     "was hineinpasst=auto|1=1|2=2|3=3|4=4|5=5|6=6|8=8", _
-    "keine=off|C D E, B=on|C D E, H=german|Do Re Mi=solfege"]
+    "keine=off|C D E, B=on|C D E, H=german|Do Re Mi=solfege", _
+    "nicht länger=1|anderthalbmal so lang=1.5|doppelt so lang=2|dreimal so lang=3"]
 DIM listeFeld AS ARRAY OF INTEGER
 DIM hakenText AS ARRAY OF STRING = ["Taktzahlen", "Seitenzahlen", "Mehrtaktpausen", "schweigende Systeme weglassen", "Griffbilder über den Akkorden", "Achtel im Swing"]
 DIM hakenName AS ARRAY OF STRING = ["numbers", "pages", "multirest", "hide", "frames", "swing"]
@@ -59,7 +60,7 @@ FOR listeNr = 0 TO LEN(listeText) - 1
     ARRAY_PUSH(listeFeld, GUI_DROPDOWN(seiteFenster, 150, 16 + 38 * listeNr, 260, 28, [""]))
 NEXT
 FOR listeNr = 0 TO LEN(hakenText) - 1
-    ARRAY_PUSH(hakenFeld, GUI_CHECKBOX(seiteFenster, tr$(hakenText[listeNr]), 16, 212 + 28 * listeNr))
+    ARRAY_PUSH(hakenFeld, GUI_CHECKBOX(seiteFenster, tr$(hakenText[listeNr]), 16, 250 + 28 * listeNr))
 NEXT
 DIM seiteKnopf AS ARRAY OF INTEGER = dialogKnoepfe(seiteFenster, "Übernehmen")
 
@@ -187,9 +188,10 @@ SUB klangSchreiben(wohin AS STRING)
     DIM ganz AS SOUND = AUDIO_SOUND_NEW(INT(SCORE_SECONDS(stueck, SCORE_BEATS(stueck)) * 1000) + 1500)
     DIM i AS INTEGER
     FOR i = 0 TO LEN(ereignisse) - 1 STEP 5
-        IF zuHoeren(instrument(ereignisse[i + 4])) THEN
+        DIM ins AS INTEGER = instrument(ereignisse[i + 4])
+        IF zuHoeren(ins) THEN
             DIM k AS INTEGER = klangVon(i)
-            AUDIO_SOUND_MIX(ganz, k, INT(SCORE_SECONDS(stueck, ereignisse[i]) * 1000), ereignisse[i + 3] / 127.0)
+            AUDIO_SOUND_MIX(ganz, k, INT(SCORE_SECONDS(stueck, ereignisse[i]) * 1000), ereignisse[i + 3] / 127.0 * lautVon(ins), platzVon(ins))
             SOUND_FREE(k)
         END IF
     NEXT
