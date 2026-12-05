@@ -20,9 +20,26 @@ use drachenhauch_modul::{art, befehl, doku, modul, typ, Fehler, Ruf, Wert};
 mod figur;
 mod kamera;
 #[cfg(test)]
+mod atem;
+#[cfg(test)]
 mod kampf;
+mod kraft;
 mod last;
 mod leben;
+#[cfg(test)]
+mod kraftproben;
+#[cfg(test)]
+mod fallproben;
+#[cfg(test)]
+mod fristproben;
+#[cfg(test)]
+mod treibproben;
+#[cfg(test)]
+mod feuerproben;
+#[cfg(test)]
+mod luftproben;
+#[cfg(test)]
+mod panzerproben;
 #[cfg(test)]
 mod proben;
 mod seil;
@@ -37,6 +54,8 @@ mod welt;
 #[cfg(test)]
 mod seile;
 #[cfg(test)]
+mod takt;
+#[cfg(test)]
 mod traegt;
 #[cfg(test)]
 mod wettlauf;
@@ -47,7 +66,7 @@ use figur::Eingabe;
 use spiel::Spiel;
 use sprache::{gleich, ist_name, W};
 use spur::Spur;
-use welt::{Art, Kachel, Sorte, ARTEN};
+use welt::{Art, Kachel, Sorte, ARTEN, JE_SEKUNDE};
 
 const HOP: u32 = 0;
 const MAX_GROESSE: usize = 16 * 1024 * 1024;
@@ -309,6 +328,18 @@ fn set(r: &mut Ruf) -> Result<(), Fehler> {
         Some(Ok(())) => {}
     }
     s.f[p].leben = s.f[p].leben.min(s.f[p].k.health as i64);
+    s.grundwert_setzen(p, &name, x);
+    Ok(())
+}
+
+fn boost_left(r: &mut Ruf) -> Result<(), Fehler> {
+    let s = spiel(r)?;
+    let name = r.text(1)?.to_lowercase();
+    if s.k.werte.lesen(&name).is_none() {
+        return Err(r.fehler(&format!("die Figur hat keinen Wert {} -- es gibt {}", name, figur::Werte::NAMEN.join(", "))));
+    }
+    let n = s.kraft_noch(&name);
+    r.gib_zahl(if n < 0 { -1.0 } else { (n as f64 * 1000.0 / JE_SEKUNDE).round() });
     Ok(())
 }
 
@@ -319,6 +350,8 @@ fn get(r: &mut Ruf) -> Result<(), Fehler> {
     match (name.as_str(), l.k.lesen(&name)) {
         ("width", _) => r.gib_zahl(l.w as f64),
         ("height", _) => r.gib_zahl(l.h as f64),
+        ("shots", _) => r.gib_ganz(s.schuesse().unwrap_or(-1)),
+        ("breath_left", _) => r.gib_zahl((l.k.breath - l.atem).max(0.0).round()),
         (_, Some(x)) => r.gib_zahl(x),
         _ => return Err(r.fehler(&format!("die Figur hat keinen Wert {} -- es gibt {}", name, figur::Werte::NAMEN.join(", ")))),
     }
@@ -414,6 +447,12 @@ fn thing_kind(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn thing_type(r: &mut Ruf) -> Result<(), Fehler> {
+    let s = lauf(r)?;
+    r.gib_text(s.w.dinge[ding(r, s)?].sorte.kopf());
+    Ok(())
+}
+
 fn thing_x(r: &mut Ruf) -> Result<(), Fehler> { let s = lauf(r)?; r.gib_zahl(s.ding_bild(ding(r, s)?).0); Ok(()) }
 fn thing_y(r: &mut Ruf) -> Result<(), Fehler> { let s = lauf(r)?; r.gib_zahl(s.ding_bild(ding(r, s)?).1); Ok(()) }
 
@@ -423,8 +462,10 @@ fn thing_state(r: &mut Ruf) -> Result<(), Fehler> {
     r.gib_text(match (&d.leib, d.sorte) {
         _ if d.getragen => "carried",
         _ if !d.da => "gone",
+        (Some(_), _) if d.panzer.is_some() => if d.panzer == Some(0) { "shell" } else { "roll" },
         (Some(l), _) => l.zustand.name(),
         (_, Sorte::Tuer) => if d.offen { "open" } else { "closed" },
+        _ if d.offen => "open",
         _ => if d.an { "on" } else { "idle" },
     });
     Ok(())
@@ -450,6 +491,9 @@ fn thing_get(r: &mut Ruf) -> Result<(), Fehler> {
     match (n.as_str(), &d.leib) {
         ("width", _) => r.gib_ganz(d.w as i64),
         ("height", _) => r.gib_ganz(d.h as i64),
+        ("left", _) if b.takt.is_some() => r.gib_zahl((b.takt.map_or(0, |t| t.stand(s.w.zeit).1) as f64 * 1000.0 / JE_SEKUNDE).round()),
+        ("left", _) if d.panzer == Some(0) => r.gib_zahl((b.panzer.map_or(0, |p| p.1.saturating_sub(d.lade)) as f64 * 1000.0 / JE_SEKUNDE).round()),
+        ("left", _) if b.frist > 0 => r.gib_zahl((if d.an { d.uhr } else { 0 } as f64 * 1000.0 / JE_SEKUNDE).round()),
         ("open", _) if d.sorte == Sorte::Tuer => r.gib_bool(d.soll),
         ("top_x", _) if d.sorte == Sorte::Seil => r.gib_zahl(d.haken().0),
         ("top_y", _) if d.sorte == Sorte::Seil => r.gib_zahl(d.haken().1),
@@ -562,6 +606,13 @@ fn attack(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn shoot(r: &mut Ruf) -> Result<(), Fehler> {
+    let (s, p) = figur(r, 1)?;
+    if s.k.schuss.is_none() { return Err(r.fehler(&format!("in {} steht unter hero kein shoot", s.k.name))); }
+    r.gib_ganz(s.schiessen(p).map_or(-1, |i| i as i64));
+    Ok(())
+}
+
 fn lift(r: &mut Ruf) -> Result<(), Fehler> {
     let (s, p) = figur(r, 1)?;
     r.gib_ganz(s.heben(p).map_or(-1, |i| i as i64));
@@ -667,6 +718,7 @@ modul!("hop",
         befehl!("HOP_SET_POS", "HOP_SET_POS(hop: HOP, x: FLOAT, y: FLOAT, player: INTEGER = 0)", set_pos),
         befehl!("HOP_SET", "HOP_SET(hop: HOP, name: STRING, value: FLOAT, player: INTEGER = 0)", set),
         befehl!("HOP_GET", "HOP_GET(hop: HOP, name: STRING, player: INTEGER = 0) AS FLOAT", get),
+        befehl!("HOP_BOOST_LEFT", "HOP_BOOST_LEFT(hop: HOP, name: STRING) AS FLOAT", boost_left),
         befehl!("HOP_HURT", "HOP_HURT(hop: HOP, amount: INTEGER = 1, player: INTEGER = 0) AS BOOLEAN", hurt),
         befehl!("HOP_HEALTH", "HOP_HEALTH(hop: HOP, player: INTEGER = 0) AS INTEGER", health),
         befehl!("HOP_RESPAWN", "HOP_RESPAWN(hop: HOP, player: INTEGER = -1)", respawn),
@@ -681,6 +733,7 @@ modul!("hop",
         befehl!("HOP_EVENT_Y", "HOP_EVENT_Y(hop: HOP) AS FLOAT", event_y),
         befehl!("HOP_THINGS", "HOP_THINGS(hop: HOP, name: STRING = \"\") AS ARRAY OF INTEGER", things),
         befehl!("HOP_THING_KIND$", "HOP_THING_KIND$(hop: HOP, thing: INTEGER) AS STRING", thing_kind),
+        befehl!("HOP_THING_TYPE$", "HOP_THING_TYPE$(hop: HOP, thing: INTEGER) AS STRING", thing_type),
         befehl!("HOP_THING_X", "HOP_THING_X(hop: HOP, thing: INTEGER) AS FLOAT", thing_x),
         befehl!("HOP_THING_Y", "HOP_THING_Y(hop: HOP, thing: INTEGER) AS FLOAT", thing_y),
         befehl!("HOP_THING_STATE$", "HOP_THING_STATE$(hop: HOP, thing: INTEGER) AS STRING", thing_state),
@@ -694,6 +747,7 @@ modul!("hop",
         befehl!("HOP_THING_HURT", "HOP_THING_HURT(hop: HOP, thing: INTEGER, amount: INTEGER = 1) AS BOOLEAN", thing_hurt),
         befehl!("HOP_THING_SET_INPUT", "HOP_THING_SET_INPUT(hop: HOP, thing: INTEGER, x: FLOAT, y: FLOAT, jump: BOOLEAN = FALSE, run: BOOLEAN = FALSE, dash: BOOLEAN = FALSE)", thing_set_input),
         befehl!("HOP_ATTACK", "HOP_ATTACK(hop: HOP, reach: INTEGER, height: INTEGER = 0, amount: INTEGER = 1, player: INTEGER = 0) AS INTEGER", attack),
+        befehl!("HOP_SHOOT", "HOP_SHOOT(hop: HOP, player: INTEGER = 0) AS INTEGER", shoot),
         befehl!("HOP_LIFT", "HOP_LIFT(hop: HOP, player: INTEGER = 0) AS INTEGER", lift),
         befehl!("HOP_THROW", "HOP_THROW(hop: HOP, vx: FLOAT = 200, vy: FLOAT = -140, player: INTEGER = 0) AS BOOLEAN", throw),
         befehl!("HOP_CARRIED", "HOP_CARRIED(hop: HOP, player: INTEGER = 0) AS INTEGER", carried),
@@ -739,14 +793,16 @@ doku!(
         ("HOP_Y", "Hoehe der Fuesse zum Zeichnen", "height of the feet for drawing"),
         ("HOP_VX", "Geschwindigkeit nach rechts in Pixeln je Sekunde", "speed to the right in pixels per second"),
         ("HOP_VY", "Geschwindigkeit nach unten in Pixeln je Sekunde", "speed downwards in pixels per second"),
-        ("HOP_STATE$", "was die Figur tut: idle, run, brake, jump, fall, duck, slide, hang, push, swing, climb, swim, dash, hurt, dead",
-                       "what the hero does: idle, run, brake, jump, fall, duck, slide, hang, push, swing, climb, swim, dash, hurt, dead"),
+        ("HOP_STATE$", "was die Figur tut: idle, run, brake, jump, fall, glide, pound, duck, slide, hang, push, swing, climb, swim, dash, hurt, dead",
+                       "what the hero does: idle, run, brake, jump, fall, glide, pound, duck, slide, hang, push, swing, climb, swim, dash, hurt, dead"),
         ("HOP_FACING", "Blickrichtung, 1 = rechts, -1 = links", "facing, 1 = right, -1 = left"),
         ("HOP_ON_GROUND", "steht die Figur?", "does the hero stand on something?"),
         ("HOP_PUSH", "stoesst die Figur; die Steuerung setzt kurz aus", "pushes the hero; the controls pause for a moment"),
         ("HOP_SET_POS", "versetzt die Figur (Mitte der Fuesse)", "moves the hero there (middle of the feet)"),
         ("HOP_SET", "aendert einen Wert der Figur, mit den Namen aus hero (speed, jump_height, air_jumps ...)", "changes a value of the hero, by the names of hero (speed, jump_height, air_jumps ...)"),
-        ("HOP_GET", "ein Wert der Figur, dazu width und height, wie gross sie gerade ist", "a value of the hero, also width and height, how big it is right now"),
+        ("HOP_GET", "ein Wert der Figur, dazu width und height, wie gross sie gerade ist, breath_left, wie viele Millisekunden die Luft noch reicht, und shots, wie oft sie schiessen kann (-1 = beliebig oft)",
+                    "a value of the hero, also width and height, how big it is right now, breath_left, for how many milliseconds the air lasts, and shots, how often it can shoot (-1 = any number of times)"),
+        ("HOP_BOOST_LEFT", "wie viele Millisekunden ein boost auf diesen Wert noch wirkt, 0 = keiner, -1 = bis zum naechsten Treffer", "for how many milliseconds a boost of this value lasts, 0 = none, -1 = until the next hit"),
         ("HOP_HURT", "verletzt die Figur; FALSE, solange sie nach einem Treffer sicher ist", "hurts the hero; FALSE while it is safe after a hit"),
         ("HOP_HEALTH", "Leben der Figur, 0 = tot", "the hero's health, 0 = dead"),
         ("HOP_RESPAWN", "stellt alle mit vollem Leben an den Start oder den letzten Speicherpunkt, lebende Gegner auf ihren Platz; mit player kommt nur dieser wieder, neben einem, der noch lebt",
@@ -755,20 +811,22 @@ doku!(
         ("HOP_PLAYERS", "wie viele mitspielen", "how many play along"),
         ("HOP_COUNT", "wie viel gesammelt ist (gives)", "how much has been collected (gives)"),
         ("HOP_SET_COUNT", "setzt einen Zaehler", "sets a count"),
-        ("HOP_NEXT$", "das naechste Ereignis, \"\" = keins mehr: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, kill, burst, hurt, crush, dead, goal",
-                      "the next event, \"\" = none left: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, kill, burst, hurt, crush, dead, goal"),
+        ("HOP_NEXT$", "das naechste Ereignis, \"\" = keins mehr: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, kill, shoot, burst, hurt, crush, dead, goal",
+                      "the next event, \"\" = none left: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, kill, shoot, burst, hurt, crush, dead, goal"),
         ("HOP_EVENT_THING", "das Ding des Ereignisses, -1 ohne", "the thing of the event, -1 without one"),
         ("HOP_EVENT_PLAYER", "der Spieler, dem es geschah, ab 0; -1 = keinem", "the player it happened to, from 0; -1 = none"),
         ("HOP_EVENT_X", "wo es geschah", "where it happened"),
         ("HOP_EVENT_Y", "wo es geschah", "where it happened"),
         ("HOP_THINGS", "die Nummern der Dinge, die da sind, mit name nur diese", "the numbers of the things that are there, with name only those"),
         ("HOP_THING_KIND$", "der Name des Dings in der Datei", "the thing's name in the file"),
+        ("HOP_THING_TYPE$", "was fuer ein Ding es ist: item, mark, platform, enemy, shot, door, block, crate oder rope",
+                            "what sort of thing it is: item, mark, platform, enemy, shot, door, block, crate or rope"),
         ("HOP_THING_X", "Mitte des Dings zum Zeichnen", "middle of the thing for drawing"),
         ("HOP_THING_Y", "Unterkante des Dings zum Zeichnen", "lower edge of the thing for drawing"),
         ("HOP_THING_STATE$", "idle, on (betreten, gedrueckt, broeckelt), open oder closed (Tuer), gone (weg); ein Gegner wie HOP_STATE$, dazu fly",
                              "idle, on (entered, pressed, crumbling), open or closed (door), gone; an enemy like HOP_STATE$, also fly"),
-        ("HOP_THING_GET", "ein Wert des Dings: eigene, width, height, open einer Tuer, top_x und top_y eines Seils, health und speed ... eines Gegners; fallback, wenn es ihn nicht gibt",
-                          "a value of the thing: own ones, width, height, open of a door, top_x and top_y of a rope, health and speed ... of an enemy; fallback if there is none"),
+        ("HOP_THING_GET", "ein Wert des Dings: eigene, width, height, open einer Tuer, top_x und top_y eines Seils, left einer Plattform mit blink, eines Gegners im Panzer und eines Schalters auf Zeit, health und speed ... eines Gegners; fallback, wenn es ihn nicht gibt",
+                          "a value of the thing: own ones, width, height, open of a door, top_x and top_y of a rope, left of a platform with blink, of an enemy in its shell and of a timed switch, health and speed ... of an enemy; fallback if there is none"),
         ("HOP_THING_SET", "aendert einen eigenen Wert, open einer Tuer oder health, speed ... eines Gegners", "changes an own value, open of a door or health, speed ... of an enemy"),
         ("HOP_THING_FACING", "Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links", "facing of an enemy or shot, 1 = right, -1 = left"),
         ("HOP_THING_ADD", "stellt ein Ding ins Level (Mitte der Unterkante) und liefert seine Nummer, -1 = kein Platz; ein Schuss fliegt, wohin die Figur schaut",
@@ -779,6 +837,7 @@ doku!(
         ("HOP_THING_HURT", "trifft einen Gegner; FALSE, solange er nach einem Treffer sicher ist", "hits an enemy; FALSE while it is safe after a hit"),
         ("HOP_THING_SET_INPUT", "lenkt einen Gegner mit free, wie HOP_SET_INPUT die Figur", "steers an enemy with free, like HOP_SET_INPUT the hero"),
         ("HOP_ATTACK", "ein Hieb nach vorn, reach Pixel weit; liefert, wie viele Gegner und Bloecke er traf", "a blow to the front, reach pixels far; returns how many enemies and blocks it hit"),
+        ("HOP_SHOOT", "die Figur schiesst nach vorn, wie unter hero bei shoot steht; liefert den Schuss, -1 = gerade nicht", "the hero shoots to the front, as shoot says in hero; returns the shot, -1 = not now"),
         ("HOP_LIFT", "hebt die Kiste vor der Figur ueber den Kopf und liefert ihre Nummer, -1 = keine da oder kein Platz",
                      "lifts the crate in front of the hero overhead and returns its number, -1 = none there or no room"),
         ("HOP_THROW", "wirft die getragene Kiste nach vorn, mit vx 0 stellt sie sie ab; FALSE = kein Platz",
@@ -843,6 +902,7 @@ doku!(
         ("ein Text in \"...\" endet nicht", "a text in \"...\" does not end"),
         ("{}: es fehlt eine Zahl", "{}: a number is missing"),
         ("{}: hier steht '{}' statt einer Zahl", "{}: here stands '{}' instead of a number"),
+        ("leads kennt up und down, nicht '{}'", "leads knows up and down, not '{}'"),
         ("{} braucht eine ganze Zahl von {} bis {}, nicht {}", "{} needs a whole number from {} to {}, not {}"),
         ("am Ende steht noch '{}'", "at the end there is still '{}'"),
         ("ein Wert ist eine Zahl, \"Text\", true oder false, nicht '{}'", "a value is a number, \"text\", true or false, not '{}'"),
@@ -850,13 +910,15 @@ doku!(
         ("unter tile steht nichts", "nothing stands below tile"),
         ("vor der ersten eingerueckten Zeile fehlt ein Kopf (hero, item, level ...)", "before the first indented line a heading is missing (hero, item, level ...)"),
         ("map steht schon da", "map is already there"),
-        ("ein Level kennt map, room und einzelne Zeichen (o = name), nicht '{}'", "a level knows map, room and single characters (o = name), not '{}'"),
+        ("ein Level kennt map, room, scroll und einzelne Zeichen (o = name), nicht '{}'", "a level knows map, room, scroll and single characters (o = name), not '{}'"),
         ("{} steht hier ohne =", "{} stands here without ="),
         ("{}: es fehlt ein Name", "{}: a name is missing"),
         ("@ ist der Start der Figur", "@ is the start of the hero"),
         ("'{}' ist weder eine Kachelart noch ein Ding der Datei", "'{}' is neither a kind of tile nor a thing of the file"),
         ("{} steht schon da", "{} is already there"),
         ("tile braucht eine gerade Zahl, nicht {}", "tile needs an even number, not {}"),
+        ("{} braucht friendly, sonst trifft er die Figur", "{} needs friendly, otherwise it hits the hero"),
+        ("in {} steht unter hero kein shoot", "{} has no shoot in hero"),
         ("ohne Einzug steht {} oder level, nicht '{}'", "without indentation stands {} or level, not '{}'"),
         ("{} steht hier fuer ein Ding der Art {}", "{} stands here for a thing of the kind {}"),
         ("{}: hier steht '{}' statt eines Namens", "{}: here stands '{}' instead of a name"),

@@ -71,6 +71,8 @@ impl Spur {
     /// Ein Schritt ist vorbei, der `dauer`-te des Laufs (0 = der Anfang).
     pub fn merken(&mut self, dauer: u32, (x, y): (f64, f64), z: Zustand, blick: i32) {
         self.dauer = dauer;
+        // Neuere Zustaende als die 16 sieht man einem Geist nicht an.
+        let z = if matches!(z, Zustand::Gleitet | Zustand::Stampft) { Zustand::Faellt } else { z };
         if dauer % TEIL != 0 || self.orte.len() >= MAX_ORTE { return; }
         self.orte.push(Ort {
             x: (x * 2.0).round() as i32, y: (y * 2.0).round() as i32, rechts: blick > 0, sprung: self.versetzt,

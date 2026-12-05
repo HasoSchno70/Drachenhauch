@@ -1,6 +1,6 @@
 # Laternenwald
 
-Ein kleines Jump-and-Run in vier Leveln: Eine Laternenwärterin zündet im
+Ein kleines Jump-and-Run in fünf Leveln: Eine Laternenwärterin zündet im
 Nachtwald die Laternen an, sammelt Lichter und weicht Igeln, Fröschen und
 Nachtfaltern aus. In der Windmühle wohnt eine Kröte, die den Schlüssel hat.
 Bewegung, Plattformen, Gegner und Türen rechnet das eigene Modul `hop`
@@ -19,13 +19,29 @@ dhrt run main.dh
 * **Pfeile oder A/D:** laufen; hoch und runter auf der Leiter und im Wasser.
 * **Leertaste oder W:** springen. Wer gedrückt hält, springt höher.
 * **Runter + Leertaste:** durch ein Brett nach unten.
+* **Runter im Sprung:** stampfen. Das zerschlägt Kisten am Boden.
+* **Hoch vor einer Höhle:** hindurch zum anderen Ende.
 * **An einer Kante:** Springen oder Hoch zieht hinauf, Runter lässt los.
 * **Eine Ranke** greift man im Sprung. Links und rechts holen Schwung, hoch und
   runter klettern, Springen lässt los.
+* **Eine Feder** schenkt einen zweiten Sprung, eine **Muschel** mehr Atem, ein
+  **Herz** ein Leben, eine **Beere** macht für kurze Zeit schnell. Mit einer
+  **Pusteblume** schwebt, wer Springen gedrückt hält.
+* **Im Wasser** wird die Luft knapp. Aufsteigende Blasen geben neue.
+* **Morsche Äste** fallen, kurz nachdem man daraufsteht.
+* **Vor dem Nebel** fährt das Bild von selbst weiter. Wer nicht mitkommt, den drückt es
+  an die Wand.
+* **Eine Glocke** lässt für fünf Sekunden Lichtstege erscheinen.
+* **Nebelstege** tragen nur, solange sie leuchten.
 * **Steine** schiebt, wer dagegenläuft. Runter + X hebt einen auf oder stellt ihn
   ab, X wirft ihn.
 * **X oder K:** die Laterne schwenken, gegen Gegner und Kisten. Auf die
   meisten kann man auch springen, auf Igel und Disteln nicht.
+* **Auf Stelzen** ist sie größer. Der nächste Treffer kostet dann die Stelzen statt
+  eines Lebens.
+* **Glut** lässt die Laterne beim Schwenken Funken werfen, zehnmal.
+* **Schnecken** ziehen sich nach einem Sprung ins Haus zurück. Wer dagegenläuft,
+  kickt es weg. Es wirft Gegner um und kommt von der Wand zurück, zweimal, dann bleibt es liegen.
 * **R:** zurück zur letzten Laterne.
 * **Gamepad:** Kreuz oder Stick, A springt, X schwenkt.
 * **2:** zu zweit spielen, jederzeit. Dann lenken A/D/W/S, Leertaste und X die
