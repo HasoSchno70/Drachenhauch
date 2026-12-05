@@ -416,8 +416,10 @@ SUB schraege(x AS INTEGER, y AS INTEGER, links AS INTEGER, rechts AS INTEGER)
     DIM rand AS INTEGER = IIF(HOP_TILE_GRIP(h, x \ K, y \ K) < 0.5, eis, gras)
     FOR i = 0 TO K - 1
         DIM oben AS INTEGER = y + K - (links + (rechts - links) * (i + IIF(rechts > links, 1, 0)) \ K)
-        BOX(x + i, oben, x + i, y + K - 1, erde)
-        BOX(x + i, oben, x + i, oben + 2, rand)
+        ' Steile Haelften: oben ganz Erde, unten nur, wo der Hang noch ist.
+        IF oben > y + K - 1 THEN CONTINUE
+        BOX(x + i, MAX(oben, y), x + i, y + K - 1, erde)
+        IF oben >= y THEN BOX(x + i, oben, x + i, oben + 2, rand)
     NEXT
 END SUB
 
@@ -442,7 +444,7 @@ END SUB
 
 ' Waechst unter diesem Zeichen Gras?
 FUNCTION istLuft(zeichen AS INTEGER) AS BOOLEAN
-    RETURN INSTR("#i/\sSzZ", CHR$(zeichen)) < 0
+    RETURN INSTR("#i/\sSzZvwxyKN", CHR$(zeichen)) < 0
 END FUNCTION
 
 SUB kacheln()
@@ -493,6 +495,20 @@ SUB kacheln()
             schraege(x, y, 16, 8)
         CASE "Z"
             schraege(x, y, 8, 0)
+        CASE "v"
+            ' flach hinunter, ueber vier Kacheln
+            schraege(x, y, 16, 12)
+        CASE "w"
+            schraege(x, y, 12, 8)
+        CASE "x"
+            schraege(x, y, 8, 4)
+        CASE "y"
+            schraege(x, y, 4, 0)
+        CASE "K"
+            ' steil hinunter, zwei Kacheln uebereinander
+            schraege(x, y, 16, -16)
+        CASE "N"
+            schraege(x, y, 32, 0)
         END SELECT
     NEXT
 END SUB
@@ -527,6 +543,23 @@ SUB wasser()
             DIM j AS INTEGER
             FOR j = 0 TO K - 1 STEP 2
                 DIM w AS INTEGER = y + INT(SIN(uhr * 3 + (x + j) * 0.3) * 1.5)
+                BOX(x + j, w, x + j + 1, w + 1, RGBA(190, 230, 255, 200))
+            NEXT
+        END IF
+    NEXT
+    ' Steigendes Wasser (flood): ueber jeder leeren Kachel unter dem Spiegel.
+    DIM spiegel AS INTEGER = INT(HOP_WATER_Y(h))
+    IF spiegel >= HOP_LEVEL_HEIGHT(h) THEN EXIT SUB
+    FOR i = n TO LEN(t) - 1
+        IF t[i] <> 0 THEN CONTINUE
+        DIM x AS INTEGER = (s0 + i MOD n) * K
+        DIM y AS INTEGER = (z0 + i \ n) * K
+        IF y + K <= spiegel THEN CONTINUE
+        BOX(x, MAX(y, spiegel), x + K - 1, y + K - 1, RGBA(60, 120, 180, 130))
+        IF y <= spiegel THEN
+            DIM j AS INTEGER
+            FOR j = 0 TO K - 1 STEP 2
+                DIM w AS INTEGER = spiegel + INT(SIN(uhr * 3 + (x + j) * 0.3) * 1.5)
                 BOX(x + j, w, x + j + 1, w + 1, RGBA(190, 230, 255, 200))
             NEXT
         END IF
@@ -758,9 +791,45 @@ SUB dinge()
             ELLIPSE(x - 9, y - 11, x + 9, y - 2, RGB(196, 84, 96))
             BOX(x - 4, y - 8, x - 3, y - 7, schrift)
             BOX(x + 3, y - 9, x + 4, y - 8, schrift)
-        CASE "floss", "aufzug", "gondel"
+        CASE "floss", "aufzug"
             BOX(x - 24, y - 8, x + 23, y - 5, RGB(150, 112, 84))
             BOX(x - 22, y - 4, x + 21, y - 1, RGB(100, 72, 58))
+        CASE "korb"
+            ' Eine Speiche von der Nabe, daran der Korb.
+            DIM nx AS INTEGER = INT(HOP_THING_GET(h, d, "hub_x"))
+            DIM ny AS INTEGER = INT(HOP_THING_GET(h, d, "hub_y"))
+            LINEW(nx, ny, x, y - 6, 3, RGB(96, 68, 52))
+            CIRCLE(nx, ny, 6, holz)
+            CIRCLE(nx, ny, 2, RGB(96, 68, 52))
+            LINE(x - 14, y - 6, x, y - 14, RGB(96, 68, 52))
+            LINE(x + 13, y - 6, x, y - 14, RGB(96, 68, 52))
+            BOX(x - 16, y - 6, x + 15, y - 1, RGB(150, 112, 84))
+            BOX(x - 14, y - 4, x + 13, y - 3, RGB(100, 72, 58))
+        CASE "wippe"
+            ' Ein Brett, das um seine Mitte kippt, auf einem Bock.
+            DIM kipp AS FLOAT = RAD(HOP_THING_GET(h, d, "angle"))
+            TRIANGLE(x - 6, y + 10, x, y - 3, x + 6, y + 10, RGB(96, 68, 52))
+            LINEW(x - INT(COS(kipp) * 32), y - 3 - INT(SIN(kipp) * 32), x + INT(COS(kipp) * 32), y - 3 + INT(SIN(kipp) * 32), 6, holz)
+            CIRCLE(x, y - 3, 2, RGB(96, 68, 52))
+        CASE "kanone"
+            ' Ein hohler Stamm, schraeg nach oben gerichtet.
+            LINEW(x - 7, y - 2, x + 5, y - 17, 12, RGB(112, 84, 66))
+            CIRCLE(x + 5, y - 17, 5, RGB(140, 108, 82))
+            CIRCLE(x + 5, y - 17, 3, RGB(24, 20, 34))
+        CASE "reh"
+            ' Es geht mit, solange sie reitet, und schaut, wohin sie schaut.
+            DIM rb AS INTEGER = HOP_THING_FACING(h, d)
+            DIM lauf AS INTEGER = IIF(HOP_THING_STATE$(h, d) = "carried", INT(SIN(uhr * 16) * 3), 0)
+            DIM fell AS INTEGER = RGB(168, 118, 80)
+            LINEW(x - 7, y - 8, x - 7 + lauf, y - 1, 2, RGB(120, 84, 60))
+            LINEW(x + 6, y - 8, x + 6 - lauf, y - 1, 2, RGB(120, 84, 60))
+            ELLIPSE(x - 11, y - 15, x + 10, y - 7, fell)
+            BOX(x - 6, y - 10, x + 5, y - 9, RGB(222, 196, 160))
+            LINEW(x + rb * 8, y - 12, x + rb * 11, y - 19, 4, fell)
+            CIRCLE(x + rb * 12, y - 20, 3, fell)
+            LINE(x + rb * 11, y - 23, x + rb * 9, y - 27, RGB(120, 84, 60))
+            CIRCLE(x - rb * 11, y - 13, 2, RGB(240, 230, 214))
+            BOX(x + rb * 14, y - 21, x + rb * 14, y - 20, RGB(30, 24, 36))
         CASE "nebel", "dunst"
             ' Fest leuchten sie, kurz davor flackern sie, sonst bleibt ein Hauch.
             DIM fest AS BOOLEAN = HOP_THING_STATE$(h, d) <> "open"
@@ -817,7 +886,7 @@ SUB figur(p AS INTEGER)
     DIM y AS INTEGER = INT(HOP_Y(h, p))
     DIM b AS INTEGER = HOP_FACING(h, p)
     DIM z AS STRING = HOP_STATE$(h, p)
-    IF z = "dead" THEN EXIT SUB
+    IF z = "dead" OR z = "cannon" OR z = "pipe" THEN EXIT SUB
     ' Auf Stelzen steht alles andere hoeher.
     DIM stelzen AS INTEGER = HOP_GET(h, "height", p) - 20 - IIF(HOP_CARRIED(h, p) >= 0, 16, 0)
     IF stelzen > 0 THEN

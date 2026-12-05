@@ -487,8 +487,10 @@ fn laternenwald_ist_zu_schaffen() {
         }
         let mut offen: HashSet<i64> = (0..s.w.dinge.len()).filter(|&i| s.w.dinge[i].da && !s.w.dinge[i].sorte.fest()).map(|i| i as i64).collect();
         offen.insert(-1); // das Ziel
-        // Was sich ausser der Figur merken muss, wo sie war.
-        let merken = |s: &Spiel| (s.f[0].clone(), s.kamera.clone(), s.w.zeit, s.zaehler.clone(), s.kraefte.clone(), s.w.dinge.iter().map(|d| (d.da, d.an, d.soll, d.offen, d.uhr, d.weg, (d.x, d.y), (d.v, d.r))).collect::<Vec<_>>());
+        // Was sich ausser der Figur merken muss, wo sie war: auch, ob ein Reittier
+        // getragen wird, wie eine Wippe steht und wo das Wasser.
+        let merken = |s: &Spiel| (s.f[0].clone(), s.kamera.clone(), s.w.zeit, s.zaehler.clone(), s.kraefte.clone(), s.w.flut,
+            s.w.dinge.iter().map(|d| (d.da, d.an, d.soll, d.offen, d.uhr, d.weg, (d.x, d.y), (d.v, d.r), (d.getragen, d.neigung, d.steigung))).collect::<Vec<_>>());
         let mut orte = vec![merken(&s)];
         // Zuerst von dort weiter, wo zuletzt etwas Neues kam, sonst der Reihe nach.
         let mut heap = BinaryHeap::from([(0, 0i64, 0usize)]);
@@ -497,10 +499,10 @@ fn laternenwald_ist_zu_schaffen() {
             if offen.is_empty() || orte.len() > 400_000 { break; }
             for (x, y, sprung) in [(1.0, 0.0, false), (1.0, 0.0, true), (0.0, 0.0, false), (0.0, 0.0, true), (-1.0, 0.0, false), (-1.0, 0.0, true), (0.0, -1.0, false), (0.0, 1.0, false)] {
                 let dinge;
-                (s.f[0], s.kamera, s.w.zeit, s.zaehler, s.kraefte, dinge) = orte[n].clone();
+                (s.f[0], s.kamera, s.w.zeit, s.zaehler, s.kraefte, s.w.flut, dinge) = orte[n].clone();
                 for (j, d) in dinge.into_iter().enumerate() {
                     let z = &mut s.w.dinge[j];
-                    (z.da, z.an, z.soll, z.offen, z.uhr, z.weg, (z.x, z.y), (z.v, z.r)) = d;
+                    (z.da, z.an, z.soll, z.offen, z.uhr, z.weg, (z.x, z.y), (z.v, z.r), (z.getragen, z.neigung, z.steigung)) = d;
                     z.drin = 0;
                 }
                 let war_offen = offen.len();
