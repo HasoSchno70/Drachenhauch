@@ -199,6 +199,7 @@ impl Stueck {
         st.programme.clear();
         st.lautstaerken.clear();
         st.panorama.clear();
+        st.umfaenge.clear();
         st.stimmungen.clear();
         st.linien.clear();
         st.verbund.clear();

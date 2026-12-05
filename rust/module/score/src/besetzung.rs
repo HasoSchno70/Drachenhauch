@@ -28,7 +28,7 @@ impl Stueck {
         n.schluessel_wechsel = self.schluessel_wechsel.iter().filter_map(|(&(s, p), &k)| Some(((neu(s)?, p), k))).collect();
         (n.versatz, n.programme, n.linien) = (karte(&self.versatz, neu), karte(&self.programme, neu), karte(&self.linien, neu));
         (n.stimmungen, n.namen) = (karte(&self.stimmungen, neu), karte(&self.namen, neu));
-        (n.lautstaerken, n.panorama) = (karte(&self.lautstaerken, neu), karte(&self.panorama, neu));
+        (n.lautstaerken, n.panorama, n.umfaenge) = (karte(&self.lautstaerken, neu), karte(&self.panorama, neu), karte(&self.umfaenge, neu));
         // Tempo und `rit. ---` gelten allen und stehen immer oben.
         let mut oben: BTreeMap<i64, Anweisung> = BTreeMap::new();
         let mut an = self.anweisungen.clone();

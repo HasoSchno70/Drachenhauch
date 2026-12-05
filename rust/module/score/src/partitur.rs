@@ -57,6 +57,7 @@ impl Stueck {
         if self.programm_von(ins) != 1 { st.programme.insert(0, self.programm_von(ins)); }
         if self.lautstaerke_von(ins) != 100 { st.lautstaerken.insert(0, self.lautstaerke_von(ins)); }
         if self.panorama_von(ins) != 0 { st.panorama.insert(0, self.panorama_von(ins)); }
+        if let Some((_, &u)) = self.umfaenge.range(r.clone()).next() { st.umfaenge.insert(0, u); }
         if self.versatz_von(ins) != 0 { st.versatz.insert(0, self.versatz_von(ins)); }
         for (&s, t) in self.stimmungen.range(r.clone()) { st.stimmungen.insert(s - r.start, t.clone()); }
         for (&s, &n) in self.linien.range(r.clone()) { st.linien.insert(s - r.start, n); }
@@ -178,6 +179,7 @@ impl Stueck {
         for (s, n) in b.programme { self.programme.insert(s + s0, n); }
         for (s, n) in b.lautstaerken { self.lautstaerken.insert(s + s0, n); }
         for (s, n) in b.panorama { self.panorama.insert(s + s0, n); }
+        for (s, n) in b.umfaenge { self.umfaenge.insert(s + s0, n); }
         for (s, n) in b.versatz { self.versatz.insert(s + s0, n); }
         self.griffbilder |= b.griffbilder;
         for (a, g) in b.griffe_hand { self.griffe_hand.entry(a).or_insert(g); }

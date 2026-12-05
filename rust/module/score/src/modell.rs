@@ -642,6 +642,9 @@ pub struct Stueck {
     pub lautstaerken: BTreeMap<usize, u8>,
     /// Wo ein Instrument steht, -100 (links) bis 100 (rechts), sonst 0.
     pub panorama: BTreeMap<usize, i8>,
+    /// Der klingende Umfang eines Instruments (tiefster, höchster MIDI-Ton),
+    /// sonst nach seinem Klang (`pruefen::gm_umfang`).
+    pub umfaenge: BTreeMap<usize, (u8, u8)>,
     /// So viel länger klingt, was unter einer Fermate steht (1: nicht, sonst 2).
     pub fermate: f64,
     /// Achtelpaare klingen lang-kurz.
@@ -966,7 +969,7 @@ fn marken_teil(e: &Element, erstes: bool, letztes: bool) -> String {
 impl Stueck {
     pub fn neu() -> Stueck {
         Stueck {
-            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], linien: BTreeMap::new(), schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: Tempo { zahl: 120.0, wert: None }, taktzahlen: false, seitenzahlen: false, versatz: BTreeMap::new(), programme: BTreeMap::new(), lautstaerken: BTreeMap::new(), panorama: BTreeMap::new(), fermate: 2.0, swing: false, stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, griffbilder: false, griffe_hand: BTreeMap::new(), verbund: BTreeMap::new(), takte_je_zeile: 0, blatt: Default::default(), notennamen: None, leere_weg: false,
+            zaehler: 4, nenner: 4, taktbild: None, tonart: 0, schluessel: vec![Schluessel::Violin], linien: BTreeMap::new(), schluessel_wechsel: BTreeMap::new(), anweisungen: BTreeMap::new(), tempo: Tempo { zahl: 120.0, wert: None }, taktzahlen: false, seitenzahlen: false, versatz: BTreeMap::new(), programme: BTreeMap::new(), lautstaerken: BTreeMap::new(), panorama: BTreeMap::new(), umfaenge: BTreeMap::new(), fermate: 2.0, swing: false, stimmungen: BTreeMap::new(), geschrieben: false, mehrtaktpausen: false, griffbilder: false, griffe_hand: BTreeMap::new(), verbund: BTreeMap::new(), takte_je_zeile: 0, blatt: Default::default(), notennamen: None, leere_weg: false,
             stimmen: vec![Vec::new()], stimme: 0, grenzen: BTreeMap::new(), oktave: 4, dauer: PPQ, staerke: None,
             akkord: None, tuole: vec![], gruppen: 0, legato: vec![], vorschlag: None, wartend: None, kreuz: vec![],
             angaben: Default::default(), namen: BTreeMap::new(), lied: BTreeMap::new(), kurzer_strich: None,
@@ -1979,6 +1982,10 @@ impl Stueck {
                 let s = self.system();
                 if n == 100 { self.lautstaerken.remove(&s); } else { self.lautstaerken.insert(s, n); }
             }
+            "range" => {
+                let u = crate::pruefen::umfang_lesen(v)?;
+                self.umfaenge.insert(self.system(), u);
+            }
             "pan" => {
                 let n = v.parse::<i8>().ok().filter(|n| (-100..=100).contains(n))
                     .ok_or_else(|| format!("pan={} -- erwartet -100 (links) bis 100 (rechts)", v))?;
@@ -2034,7 +2041,7 @@ impl Stueck {
                 let i = ANGABEN.iter().position(|&a| a == k).unwrap();
                 self.angaben[i] = text_lesen(k, v)?;
             }
-            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, volume, pan, swing, fermata, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, paper, margin, space, text, title, subtitle, composer, lyricist oder copyright", k)),
+            _ => return Err(format!("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, volume, pan, range, swing, fermata, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, paper, margin, space, text, title, subtitle, composer, lyricist oder copyright", k)),
         }
         Ok(())
     }
@@ -2211,7 +2218,8 @@ impl Stueck {
             let kurz = if n.kurz.is_empty() { String::new() } else { format!(" abbr={}", text_schreiben(&n.kurz)) };
             format!(" part={}{}", text_schreiben(&n.name), kurz)
         }).unwrap_or_default() + &self.verbund.get(&s).map(|n| format!(" group={}", n)).unwrap_or_default() + &self.versatz.get(&s).map(|n| format!(" transpose={}", n)).unwrap_or_default() + &self.programme.get(&s).map(|n| format!(" program={}", n)).unwrap_or_default()
-            + &self.lautstaerken.get(&s).map(|n| format!(" volume={}", n)).unwrap_or_default() + &self.panorama.get(&s).map(|n| format!(" pan={}", n)).unwrap_or_default() + &self.stimmung_als_text(s)
+            + &self.lautstaerken.get(&s).map(|n| format!(" volume={}", n)).unwrap_or_default() + &self.panorama.get(&s).map(|n| format!(" pan={}", n)).unwrap_or_default()
+            + &self.umfaenge.get(&s).map(|&u| format!(" range={}", crate::pruefen::umfang_text(u))).unwrap_or_default() + &self.stimmung_als_text(s)
             + &self.linien.get(&s).filter(|_| self.linien_von(s) < 5).map(|n| format!(" lines={}", n)).unwrap_or_default();
         t.push_str(&name(0));
         let laengste = (0..self.stimmen.len()).find(|&v| self.laenge_von(v) == self.laenge()).unwrap_or(0);

@@ -34,6 +34,7 @@ mod modell;
 mod musicxml;
 mod ort;
 mod partitur;
+mod pruefen;
 mod linien;
 mod satz;
 mod stelle;
@@ -291,6 +292,44 @@ fn part_set_pan(r: &mut Ruf) -> Result<(), Fehler> {
     let (i, n) = (r.ganz(1)? as usize, r.ganz(2)?);
     if !(-100..=100).contains(&n) { return Err(r.fehler(&format!("pan {} -- erwartet -100 (links) bis 100 (rechts)", n))); }
     takte_aendern(r, |s| { s.instrument_mischen(i, None, Some(n as i8)); Ok(()) })
+}
+
+/// Der klingende Umfang eines Instruments als Notentext (`c4-a5`), leer: keiner.
+fn part_range(r: &mut Ruf) -> Result<(), Fehler> {
+    let i = instrument(r)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let u = p.stueck.umfang_von(&i).map(|(a, b)| pruefen::umfang_text((a as u8, b as u8))).unwrap_or_default();
+    r.gib_text(&u);
+    Ok(())
+}
+
+fn part_set_range(r: &mut Ruf) -> Result<(), Fehler> {
+    instrument(r)?;
+    let (i, t) = (r.ganz(1)? as usize, if r.anzahl() > 2 { r.text(2)?.trim().to_string() } else { String::new() });
+    let u = if t.is_empty() { None } else { Some(pruefen::umfang_lesen(&t).map_err(|e| r.fehler(&e.replacen("range=", "range ", 1)))?) };
+    takte_aendern(r, |s| { s.instrument_umfang(i, u); Ok(()) })
+}
+
+/// Was die Pruefung findet: je Befund Schlag, Laenge, System, Regel, das
+/// andere System (0: keins) und der Ton (-1: keiner).
+fn check(r: &mut Ruf) -> Result<(), Fehler> {
+    let worte = if r.anzahl() > 1 { r.text(1)?.to_string() } else { "range fifths octaves".to_string() };
+    let mut regeln = 0;
+    for w in worte.split_whitespace() {
+        regeln |= 1 << match w.to_ascii_lowercase().as_str() {
+            "range" => pruefen::UMFANG,
+            "fifths" => pruefen::QUINTEN,
+            "octaves" => pruefen::OKTAVEN,
+            _ => return Err(r.fehler(&format!("rules '{}' -- erwartet range, fifths oder octaves", w))),
+        };
+    }
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let ppq = modell::PPQ as f64;
+    let aus: Vec<[f64; 6]> = p.stueck.pruefen(regeln).iter().map(|b| [
+        b.pos as f64 / ppq, b.lang as f64 / ppq, (b.system + 1) as f64, b.regel as f64,
+        b.anderes.map(|s| s + 1).unwrap_or(0) as f64, b.ton.map(|t| t as f64).unwrap_or(-1.0),
+    ]).collect();
+    zahlen(r, &aus)
 }
 
 /// Ein Instrument als eigenes Stueck -- ohne die Umbrueche der Partitur.
@@ -1336,6 +1375,9 @@ modul!("score",
         befehl!("SCORE_PART_SET_VOLUME", "SCORE_PART_SET_VOLUME(score: SCORE, part: INTEGER, volume: INTEGER)", part_set_volume),
         befehl!("SCORE_PART_PAN", "SCORE_PART_PAN(score: SCORE, part: INTEGER) AS INTEGER", part_pan),
         befehl!("SCORE_PART_SET_PAN", "SCORE_PART_SET_PAN(score: SCORE, part: INTEGER, pan: INTEGER)", part_set_pan),
+        befehl!("SCORE_PART_RANGE$", "SCORE_PART_RANGE$(score: SCORE, part: INTEGER) AS STRING", part_range),
+        befehl!("SCORE_PART_SET_RANGE", "SCORE_PART_SET_RANGE(score: SCORE, part: INTEGER, range: STRING = \"\")", part_set_range),
+        befehl!("SCORE_CHECK", "SCORE_CHECK(score: SCORE, rules: STRING = \"range fifths octaves\") AS ARRAY OF FLOAT", check),
         befehl!("SCORE_PART_EXTRACT", "SCORE_PART_EXTRACT(score: SCORE, part: INTEGER) AS SCORE", part_extract),
         befehl!("SCORE_SAVE", "SCORE_SAVE(score: SCORE, path: STRING)", save),
         befehl!("SCORE_SVG$", "SCORE_SVG$(score: SCORE, page: INTEGER = -1) AS STRING", svg_text),
@@ -1463,6 +1505,9 @@ doku!(
         ("SCORE_PART_SET_VOLUME", "die Lautstaerke eines Instruments, 0 bis 100 Prozent", "the volume of an instrument, 0 to 100 percent"),
         ("SCORE_PART_PAN", "wo ein Instrument steht, -100 (links) bis 100 (rechts) (im Notentext pan=-30; ohne: 0, die Mitte)", "where an instrument stands, -100 (left) to 100 (right) (pan=-30 in note text; without: 0, the centre)"),
         ("SCORE_PART_SET_PAN", "den Platz eines Instruments setzen, -100 (links) bis 100 (rechts)", "set the place of an instrument, -100 (left) to 100 (right)"),
+        ("SCORE_PART_RANGE$", "der klingende Umfang eines Instruments wie im Notentext (range=c4-a5); ohne Angabe nach seinem Klang, leer beim Schlagzeug und bei einem Klang, den das Modul nicht kennt", "the sounding range of an instrument as in note text (range=c4-a5); without one after its sound, empty for drums and for a sound the module does not know"),
+        ("SCORE_PART_SET_RANGE", "den Umfang eines Instruments setzen, etwa \"c4-a5\"; leer: wieder nach seinem Klang", "set the range of an instrument, like \"c4-a5\"; empty: after its sound again"),
+        ("SCORE_CHECK", "den Satz pruefen: Toene ausserhalb des Umfangs (range), Quint- und Oktavparallelen (fifths, octaves); je Befund 6 Zahlen: Schlag, Laenge in Vierteln, System, Regel (1 range, 2 fifths, 3 octaves), das andere System (0: keins), der Ton (-1: keiner)", "check the score: notes outside the range (range), consecutive fifths and octaves (fifths, octaves); 6 numbers per finding: beat, length in quarter beats, staff, rule (1 range, 2 fifths, 3 octaves), the other staff (0: none), the pitch (-1: none)"),
         ("SCORE_PART_EXTRACT", "ein Instrument als eigenes Stueck (Stimmauszug)", "one instrument as a piece of its own"),
         ("SCORE_FROM_NOTES", "ein Stueck aus gespielten Toenen (je Note Beginn, Dauer in Vierteln, Ton, Anschlag, Spur -- wie SCORE_EVENTS): quantisiert, Triolen, Systeme, Stimmen, Tonart und Schreibweise; options etwa \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\"", "a piece from played notes (per note start, duration in quarter beats, pitch, velocity, track -- like SCORE_EVENTS): quantized, triplets, staves, voices, key and spelling; options like \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\""),
         ("SCORE_PARTS", "die Namen der Teile (part) einer MusicXML- oder MIDI-Datei, die Titel einer ABC-Datei", "the names of the parts of a MusicXML or MIDI file, the titles of an ABC file"),
@@ -1648,6 +1693,8 @@ doku!(
         ("fermata={} -- erwartet 1 (nicht laenger) bis 4, Vorgabe 2", "fermata={} -- expected 1 (no longer) to 4, default 2"),
         ("volume {} -- erwartet 0 bis 100 (Prozent)", "volume {} -- expected 0 to 100 (percent)"),
         ("pan {} -- erwartet -100 (links) bis 100 (rechts)", "pan {} -- expected -100 (left) to 100 (right)"),
+        ("range={} -- erwartet zwei Toene wie c4-a5 (der tiefste zuerst)", "range={} -- expected two pitches like c4-a5 (the lowest first)"),
+        ("rules '{}' -- erwartet range, fifths oder octaves", "rules '{}' -- expected range, fifths or octaves"),
         ("{}:{} -- erwartet {}", "{}:{} -- expected {}"),
         ("ABC hat {} Lieder, keins mit der Nummer {}", "ABC has {} tunes, none with the number {}"),
         ("K:{} -- die Tonart kennt das Modul nicht", "K:{} -- the module does not know this key"),
@@ -1791,7 +1838,7 @@ doku!(
         ("hide={} -- erwartet on oder off", "hide={} -- expected on or off"),
         ("program={} -- erwartet 1 bis 128 (General MIDI, Violine: 41)", "program={} -- expected 1 to 128 (General MIDI, violin: 41)"),
         ("swing={} -- erwartet on oder off", "swing={} -- expected on or off"),
-        ("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, volume, pan, swing, fermata, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, paper, margin, space, text, title, subtitle, composer, lyricist oder copyright", "unknown setting '{}=' -- expected time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, volume, pan, swing, fermata, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, paper, margin, space, text, title, subtitle, composer, lyricist or copyright"),
+        ("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, volume, pan, range, swing, fermata, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, paper, margin, space, text, title, subtitle, composer, lyricist oder copyright", "unknown setting '{}=' -- expected time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, volume, pan, range, swing, fermata, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, paper, margin, space, text, title, subtitle, composer, lyricist or copyright"),
         ("Tempo {} -- erwartet 10 bis 1000 Viertel je Minute", "tempo {} -- expected 10 to 1000 quarter beats per minute"),
         ("mehr als {} Legatoboegen ineinander", "more than {} slurs inside each other"),
         ("Taktart {}/{} -- Zaehler 1 bis 32, Nenner 1, 2, 4, 8, 16 oder 32", "time signature {}/{} -- numerator 1 to 32, denominator 1, 2, 4, 8, 16 or 32"),
@@ -1903,7 +1950,7 @@ mod tests {
             include_str!("besetzung.rs"), include_str!("blatt.rs"), include_str!("generalbass.rs"),
             include_str!("glyphen.rs"), include_str!("griffbild.rs"), include_str!("harmonie.rs"), lib,
             include_str!("linien.rs"), include_str!("midi_lesen.rs"), include_str!("modell.rs"),
-            include_str!("musicxml.rs"), include_str!("ort.rs"), include_str!("partitur.rs"), include_str!("satz.rs"),
+            include_str!("musicxml.rs"), include_str!("ort.rs"), include_str!("partitur.rs"), include_str!("pruefen.rs"), include_str!("satz.rs"),
             include_str!("stelle.rs"), include_str!("tab.rs"), include_str!("taktart.rs"), include_str!("takte.rs"),
             include_str!("trommel.rs"), include_str!("ueben.rs"), include_str!("umformen.rs"),
             include_str!("umriss.rs"), include_str!("zeichen.rs")];
