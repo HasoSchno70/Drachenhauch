@@ -84,7 +84,10 @@ das System schon benutzt, braucht nur, wer ankündigt — er wird geteilt.
 
 **Prüfen ohne Netz:** `DHRT_MDNS_PORT=n` lässt Fragen und Ankündigen über
 `127.0.0.1:n` laufen statt über die Gruppe `224.0.0.251` — zwei Programme auf
-einem Rechner finden sich dann auch dort, wo kein Multicast geht.
+einem Rechner finden sich dann auch dort, wo kein Multicast geht. Mit `0` wählt
+das System den Anschluss, und ein Programm findet seine eigenen Dienste; so
+hängt eine Prüfung an keinem festen Anschluss, den Windows gesperrt haben
+kann.
 
 ## Grenzen
 

@@ -83,7 +83,9 @@ port 5353, which the system already uses — it is shared.
 **Testing without a network:** `DHRT_MDNS_PORT=n` sends questions and
 announcements through `127.0.0.1:n` instead of the group `224.0.0.251` — two
 programs on one computer then find each other even where multicast does not
-work.
+work. With `0` the system picks the port, and a program finds its own
+services; that way a test depends on no fixed port that Windows may have
+blocked.
 
 ## Limits
 

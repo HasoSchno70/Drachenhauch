@@ -55,7 +55,13 @@ pub struct Spiel {
     pub zaehler: BTreeMap<String, i64>,
     /// Wer schon am Ziel war, ein Bit je Spieler.
     am_ziel: u8,
+    /// Je geheimem Rechteck der Karte: in welchem Schritt es gefunden wurde.
+    pub gefunden: Vec<Option<i64>>,
     pub kamera: Option<Kamera>,
+    /// Spieler mit eigener Kamera, fuer ein geteiltes Bild.
+    pub eigene: [Option<Kamera>; MAX_SPIELER],
+    /// Passen gerade nicht alle in ein Bild?
+    pub getrennt: bool,
     /// Schritte seit dem Anfang des Levels, und wie viele es bis zum Ziel waren.
     pub zeit: u32,
     pub dauer: u32,
@@ -81,14 +87,15 @@ pub fn ding_bauen(k: &Katalog, bau: usize, (x, y, w, h): (i32, i32, i32, i32)) -
     let mitte = (x as f64 + w as f64 / 2.0, (y + h) as f64);
     Ding {
         bau, sorte: b.sorte, x, y, w, h, x0: x, y0: y, alt: mitte, neu: mitte, da: true, getragen: false, an: false, drin: 0,
-        steg: b.steg, fahrt: b.fahrt.clone(), offen: b.offen || b.takt.is_some_and(|t| t.stand(0).0), soll: b.offen, leib, v: (0.0, 0.0), r: (0.0, 0.0),
-        panzer: None, uhr: 0, lade: 0, frisch: false, weg: 0, werte: vec![],
+        steg: b.steg, glatt: b.glatt, fahrt: b.fahrt.clone(), offen: b.offen || b.takt.is_some_and(|t| t.stand(0).0), soll: b.offen, leib, v: (0.0, 0.0), r: (0.0, 0.0),
+        haftet: (0, 0), panzer: None, urform: None, gefeit: 0, gerufen: false, ruf: 0, uhr: 0, lade: 0, frisch: false, weg: 0, streut: 0, werte: vec![],
     }
 }
 
 /// Die Mitte der Fuesse zum Zeichnen. Auf einer Schraege liegt eine Ecke
 /// auf und nicht die Mitte: das Bild rueckt auf den Boden.
 fn lage_von(w: &Welt, f: &Figur) -> (f64, f64) {
+    if let Some(b) = f.bahn { return b.fuss; }
     let x = f.x as f64 + f.w as f64 / 2.0 + f.rx;
     let mut y = f.fuss() as f64 + if f.boden { 0.0 } else { f.ry };
     if f.boden {
@@ -100,9 +107,15 @@ fn lage_von(w: &Welt, f: &Figur) -> (f64, f64) {
     (x, y)
 }
 
+/// Die eigene Kamera von Spieler `wer` kuemmert sich um keinen anderen.
+fn sicht_von<'a>(w: &Welt, alle: &[Figur], karte: &'a Karte, wer: usize) -> Sicht<'a> {
+    Sicht { mit: (0.0, 0.0), treibt: (0.0, 0.0), ..sicht_auf(w, alle, karte, wer) }
+}
+
 /// Die Kamera folgt dem ersten, der lebt; die anderen ziehen sie zu sich.
-fn sicht<'a>(w: &Welt, alle: &[Figur], karte: &'a Karte) -> Sicht<'a> {
-    let wer = vorn(alle);
+fn sicht<'a>(w: &Welt, alle: &[Figur], karte: &'a Karte) -> Sicht<'a> { sicht_auf(w, alle, karte, vorn(alle)) }
+
+fn sicht_auf<'a>(w: &Welt, alle: &[Figur], karte: &'a Karte, wer: usize) -> Sicht<'a> {
     let f = &alle[wer];
     let da = alle.iter().filter(|g| !g.tot());
     let n = da.clone().count().max(1) as f64;
@@ -121,7 +134,7 @@ impl Spiel {
         Spiel {
             k, karte: Karte::default(), laeuft: false, w: Welt::default(), f, start: (0, 0), rest: 0.0,
             warten: VecDeque::new(), jetzt: Ereignis::KEINS,
-            zaehler: BTreeMap::new(), am_ziel: 0, kamera: None, zeit: 0, dauer: 0, spur: None, geister: vec![],
+            zaehler: BTreeMap::new(), am_ziel: 0, gefunden: vec![], kamera: None, eigene: Default::default(), getrennt: false, zeit: 0, dauer: 0, spur: None, geister: vec![],
             sanft: false, kraefte: vec![],
         }
     }
@@ -155,7 +168,9 @@ impl Spiel {
         if let Some(k) = &mut self.kamera { k.von_vorn(); }
         self.w = w;
         self.start = karte.start;
+        self.gefunden = vec![None; karte.geheim.len()];
         self.karte = karte;
+        self.getrennt = false;
         self.laeuft = true;
         self.warten.clear();
         self.rest = 0.0;
@@ -256,6 +271,7 @@ impl Spiel {
         if p == vorn(&self.f) {
             if let Some(k) = &mut self.kamera { k.hin(&sicht(&self.w, &self.f, &self.karte)); }
         }
+        if let Some(k) = &mut self.eigene[p] { k.hin(&sicht_von(&self.w, &self.f, &self.karte, p)); }
         if let Some(s) = self.spur.as_mut().filter(|_| p == 0) { s.versetzen(); }
     }
 
@@ -266,15 +282,39 @@ impl Spiel {
 
     pub fn bild(&self, p: usize) -> (f64, f64) { self.zwischen(self.f[p].alt, self.f[p].neu) }
 
-    pub fn kamera_setzen(&mut self, wie: (f64, f64, f64, f64)) {
-        let s = sicht(&self.w, &self.f, &self.karte);
-        match &mut self.kamera {
+    /// Die gemeinsame Kamera oder die eines Spielers.
+    pub fn kamera_setzen(&mut self, wie: (f64, f64, f64, f64), p: Option<usize>) {
+        let (s, k) = match p {
+            Some(p) => (sicht_von(&self.w, &self.f, &self.karte, p), &mut self.eigene[p]),
+            None => (sicht(&self.w, &self.f, &self.karte), &mut self.kamera),
+        };
+        match k {
             Some(k) => k.stellen(wie, &s),
-            None => self.kamera = Some(Kamera::neu(wie, &s)),
+            None => *k = Some(Kamera::neu(wie, &s)),
         }
     }
 
-    pub fn kamera_bild(&self) -> Option<(f64, f64)> { self.kamera.as_ref().map(|k| self.zwischen(k.alt, k.neu)) }
+    pub fn kamera_bild(&self, p: Option<usize>) -> Option<(f64, f64)> {
+        p.map_or(&self.kamera, |p| &self.eigene[p]).as_ref().map(|k| self.zwischen(k.alt, k.neu))
+    }
+
+    /// Getrennt ist, wer ganz aus dem gemeinsamen Bild ist. Zusammen kommen sie
+    /// erst, wenn alle ganz darin und nicht weiter als ein halbes auseinander sind.
+    fn trennen(&mut self) {
+        let Some(k) = self.kamera.as_ref().filter(|_| self.karte.treibt == (0.0, 0.0)) else { self.getrennt = false; return };
+        let (x, y, b, h) = (k.neu.0 as i32, k.neu.1 as i32, k.wie.0 as i32, k.wie.1 as i32);
+        let da = || self.f.iter().filter(|f| !f.tot());
+        if da().count() < 2 { self.getrennt = false; return; }
+        let hoch = |f: &Figur| f.y.max(0);
+        self.getrennt = if self.getrennt {
+            let weit = |von: i32, bis: i32, sicht: i32| bis - von > sicht / 2;
+            let (links, rechts) = da().fold((i32::MAX, 0), |a, f| (a.0.min(f.x), a.1.max(f.x)));
+            let (oben, unten) = da().fold((i32::MAX, 0), |a, f| (a.0.min(hoch(f)), a.1.max(hoch(f))));
+            weit(links, rechts, b) || weit(oben, unten, h) || da().any(|f| f.x < x || f.x + f.w > x + b || hoch(f) < y || f.fuss() > y + h)
+        } else {
+            da().any(|f| f.x + f.w <= x || f.x >= x + b || f.fuss().max(1) <= y || f.y >= y + h)
+        };
+    }
 
     /// Wo der Geist gerade ist, was er tut und wohin er schaut.
     pub fn geist(&self, i: usize) -> ((f64, f64), Option<Zustand>, i32) { self.geister[i].bei(self.zeit as f64 - 1.0 + self.rest) }
@@ -294,7 +334,7 @@ impl Spiel {
         self.w.dinge[i].neu = neu;
     }
 
-    fn melden(&mut self, e: Ereignis) {
+    pub fn melden(&mut self, e: Ereignis) {
         if self.warten.len() >= MAX_EREIGNISSE { self.warten.pop_front(); }
         self.warten.push_back(e);
     }
@@ -340,9 +380,15 @@ impl Spiel {
         self.platten();
         for p in 0..self.f.len() {
             let mut m = vec![];
+            self.ueberrollen(p);
             match self.f[p].seil {
                 Some(s) => self.schwingen(p, s, &mut m),
-                None => self.f[p].schritt(&self.w, &mut m),
+                None if self.f[p].bahn.is_some() => self.im_looping(p, &mut m),
+                None => {
+                    let vorher = self.f[p].mitte();
+                    self.f[p].schritt(&self.w, &mut m);
+                    self.looping_fassen(p, vorher, &mut m);
+                }
             }
             self.seil_greifen(p);
             self.druecken(p);
@@ -360,13 +406,19 @@ impl Spiel {
         self.am_rand();
         self.leben();
         for p in 0..self.f.len() {
-            if !self.f[p].tot() { self.beruehren(p); }
+            if self.f[p].tot() { continue; }
+            self.beruehren(p);
+            self.entdecken(p);
         }
         for f in &mut self.f { f.neu = lage_von(&self.w, f); }
         for i in 0..self.w.dinge.len() { if self.w.dinge[i].da { self.ding_lage(i); } }
         self.lasten();
         let steht = self.am_ziel != 0 || self.f.iter().all(|f| f.tot());
         if let Some(k) = &mut self.kamera { k.schritt(&Sicht { steht, ..sicht(&self.w, &self.f, &self.karte) }); }
+        for p in 0..self.f.len() {
+            if let Some(k) = &mut self.eigene[p] { k.schritt(&sicht_von(&self.w, &self.f, &self.karte, p)); }
+        }
+        self.trennen();
         if im_lauf {
             self.dauer = self.zeit;
             let f = &self.f[0];
@@ -525,7 +577,8 @@ impl Spiel {
         if matches!(f.zustand, Zustand::Steht | Zustand::Laeuft) { f.zustand = Zustand::Schiebt; }
         if (0..p).any(|q| self.stemmt_an(q) == an) { return; }
         let f = &mut self.f[p];
-        f.schub += f.k.push * DT;
+        let tempo = f.k.push;
+        f.schub += tempo * DT;
         if f.schub < 1.0 { return; }
         f.schub -= 1.0;
         let r = (f.x + s, f.y, f.w, f.h);
@@ -533,6 +586,11 @@ impl Spiel {
         self.sanft = true;
         self.davor(r, s, 0, &mut vec![]);
         self.sanft = false;
+        // Auf Eis genuegt ein Schubs.
+        if let Some((j, _)) = an.filter(|a| self.auf_eis(a.0)) {
+            let v = &mut self.w.dinge[j].v.0;
+            if *v * (s as f64) < tempo { *v = s as f64 * tempo; }
+        }
         for q in mit { self.f[q].geh_x(&self.w, s, true); }
     }
 
@@ -551,6 +609,7 @@ impl Spiel {
                     self.begegnen(p, i, neu);
                     if self.f[p].tot() { return; }
                 }
+                Sorte::Gegenstand if neu && d.streut + crate::streuen::SPERRE > crate::streuen::LEBEN => d.drin &= !bit,
                 Sorte::Gegenstand if neu => self.aufnehmen(p, i),
                 Sorte::Marke => {
                     let bau = &self.k.bauten[d.bau];
@@ -562,6 +621,13 @@ impl Spiel {
                         if will && self.durchs_tor(p, i, ziel) { return; }
                     }
                     let bau = &self.k.bauten[self.w.dinge[i].bau];
+                    if bau.wurf != (0.0, 0.0) {
+                        if neu {
+                            self.f[p].schleudern(bau.wurf);
+                            self.melden_von("spring", i, wer);
+                        }
+                        continue;
+                    }
                     if bau.feder > 0.0 {
                         if trifft && self.f[p].vy >= 0.0 {
                             self.f[p].federn(bau.feder);

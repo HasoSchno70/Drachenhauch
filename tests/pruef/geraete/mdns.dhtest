@@ -3,10 +3,9 @@
 ' ein Programm seinen eigenen Dienst auch dort, wo kein Multicast geht (die
 ' Laeufer der CI). Ein Fall prueft das echte Multicast auf Port 5353; geht es
 ' auf dem Rechner nicht, ueberspringt er sich.
-' Nacheinander: der Pruefport ist fest. Er liegt unter 32768: darueber sperrt
-' Windows manchmal ganze Bereiche (os error 10013).
+' Der Pruefport ist 0: Das System waehlt ihn, ein fester kann unter Windows
+' gesperrt sein (os error 10013, Hyper-V behaelt sich Bereiche ab 49152 vor).
 ' Format: docs/werkzeuge.md, dhrt test.
---- seriell
 
 === einen angekuendigten dienst finden
 IMPORT "mdns"
@@ -16,7 +15,7 @@ PRINT "gefunden "; MDNS_BROWSE("_http._tcp", 600)
 PRINT MDNS_SERVICE_NAME$(0); " "; MDNS_SERVICE_HOST$(0); " "; MDNS_SERVICE_ADDRESS$(0); " "; MDNS_SERVICE_PORT(0)
 PRINT "txt ["; MDNS_SERVICE_TXT$(0, "pfad"); "] ["; MDNS_SERVICE_TXT$(0, "an"); "] ["; MDNS_SERVICE_TXT$(0, "gibts-nicht"); "]"
 --- umgebung
-DHRT_MDNS_PORT=25351
+DHRT_MDNS_PORT=0
 --- erwartet
 kueche.local
 aufgeloest 127.0.0.1
@@ -33,7 +32,7 @@ PRINT MDNS_BROWSE("_http._tcp", 600)
 PRINT MDNS_SERVICE_NAME$(0); " "; MDNS_SERVICE_PORT(0); " / "; MDNS_SERVICE_NAME$(1); " "; MDNS_SERVICE_PORT(1)
 PRINT MDNS_BROWSE("_ipp._tcp.local", 600); " "; MDNS_SERVICE_NAME$(0)
 --- umgebung
-DHRT_MDNS_PORT=25351
+DHRT_MDNS_PORT=0
 --- erwartet
 2
 Arbeitszimmer 81 / Wohnzimmer 80
@@ -46,7 +45,7 @@ PRINT "["; MDNS_RESOLVE$("gibt-es-nicht", 300); "]"
 PRINT MDNS_BROWSE("_nichts._tcp", 300)
 PRINT "gewartet "; MILLIS() - t >= 550
 --- umgebung
-DHRT_MDNS_PORT=25352
+DHRT_MDNS_PORT=0
 --- erwartet
 []
 0
@@ -59,7 +58,7 @@ PRINT MDNS_RESOLVE$("garage", 1000)
 MDNS_STOP()
 PRINT "["; MDNS_RESOLVE$("garage", 300); "]"
 --- umgebung
-DHRT_MDNS_PORT=25351
+DHRT_MDNS_PORT=0
 --- erwartet
 127.0.0.1
 []

@@ -18,12 +18,12 @@ fn spiel(kopf: &str, karte: &str) -> Spiel {
 /// 100 x 30 Kacheln, der Boden bei y = 400, die Figur bei x = 808.
 fn weit() -> String { format!("{}{}@{}\n{}", format!("{}\n", ".".repeat(100)).repeat(24), ".".repeat(50), ".".repeat(49), format!("{}\n", "#".repeat(100)).repeat(5)) }
 
-fn kamera(s: &Spiel) -> (f64, f64) { s.kamera_bild().unwrap() }
+fn kamera(s: &Spiel) -> (f64, f64) { s.kamera_bild(None).unwrap() }
 
 #[test]
 fn kamera_ruht_schaut_voraus_und_huepft_nicht_mit() {
     let mut s = spiel("", &weit());
-    s.kamera_setzen((320.0, 180.0, 40.0, 16.0));
+    s.kamera_setzen((320.0, 180.0, 40.0, 16.0), None);
     let anfang = kamera(&s);
     assert_eq!(anfang, (808.0 + 40.0 - 160.0, 400.0 - 180.0 * 0.62));
     // In der Ruhezone bleibt sie stehen, beim Springen auch.
@@ -52,7 +52,7 @@ fn kamera_ruht_schaut_voraus_und_huepft_nicht_mit() {
 #[test]
 fn kamera_bleibt_im_level_und_folgt_dem_fall() {
     let mut s = spiel("", &weit());
-    s.kamera_setzen((320.0, 180.0, 40.0, 16.0));
+    s.kamera_setzen((320.0, 180.0, 40.0, 16.0), None);
     lauf(&mut s, 1200, ein(-1.0, 0.0, false));
     assert_eq!(kamera(&s).0, 0.0);
     // Ein langer Fall: die Figur bleibt immer im Bild.
@@ -65,14 +65,14 @@ fn kamera_bleibt_im_level_und_folgt_dem_fall() {
     }
     assert_eq!(s.f[0].fuss(), 400);
     // Ein Bild, das groesser ist als das Level, steht in der Mitte.
-    s.kamera_setzen((2000.0, 180.0, 0.0, 0.0));
+    s.kamera_setzen((2000.0, 180.0, 0.0, 0.0), None);
     assert_eq!(kamera(&s).0, -200.0);
 }
 
 #[test]
 fn raeume_halten_die_kamera() {
     let mut s = spiel("  room 0 0 60 30\n  room 60 10 40 20\n", &weit());
-    s.kamera_setzen((320.0, 180.0, 40.0, 16.0));
+    s.kamera_setzen((320.0, 180.0, 40.0, 16.0), None);
     while s.f[0].mitte() < 958 { lauf(&mut s, 1, ein(1.0, 0.0, false)); }
     assert_eq!(kamera(&s).0, 960.0 - 320.0, "der erste Raum endet bei 960");
     let mut vor = kamera(&s).0;

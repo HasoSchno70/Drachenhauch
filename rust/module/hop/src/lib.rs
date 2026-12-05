@@ -21,13 +21,20 @@ mod figur;
 mod kamera;
 #[cfg(test)]
 mod atem;
+mod boss;
+mod geheim;
 #[cfg(test)]
 mod kampf;
 mod kraft;
+mod kriechen;
 mod last;
 mod leben;
+mod looping;
+mod streuen;
 #[cfg(test)]
 mod kraftproben;
+#[cfg(test)]
+mod kriechproben;
 #[cfg(test)]
 mod fallproben;
 #[cfg(test)]
@@ -37,11 +44,23 @@ mod treibproben;
 #[cfg(test)]
 mod feuerproben;
 #[cfg(test)]
+mod glatteis;
+#[cfg(test)]
 mod luftproben;
 #[cfg(test)]
 mod panzerproben;
 #[cfg(test)]
 mod proben;
+#[cfg(test)]
+mod rollproben;
+#[cfg(test)]
+mod geheimproben;
+#[cfg(test)]
+mod loopingproben;
+#[cfg(test)]
+mod streuproben;
+#[cfg(test)]
+mod bossproben;
 mod seil;
 mod spiel;
 mod sprache;
@@ -66,7 +85,7 @@ use figur::Eingabe;
 use spiel::Spiel;
 use sprache::{gleich, ist_name, W};
 use spur::Spur;
-use welt::{Art, Kachel, Sorte, ARTEN, JE_SEKUNDE};
+use welt::{glatt, Art, Kachel, Sorte, ARTEN, JE_SEKUNDE};
 
 const HOP: u32 = 0;
 const MAX_GROESSE: usize = 16 * 1024 * 1024;
@@ -182,6 +201,17 @@ fn level_title(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn level_get(r: &mut Ruf) -> Result<(), Fehler> {
+    let s = lauf(r)?;
+    let name = r.text(1)?;
+    match s.karte.werte.iter().find(|(n, _)| sprache::gleich(n, name)) {
+        Some((_, w)) => gib_wert(r, w),
+        None if r.anzahl() > 2 => gib_wert(r, &wert_lesen(r, 2, "fallback")?),
+        None => return Err(r.fehler(&format!("{} hat keinen Wert {}", s.karte.name, name))),
+    }
+    Ok(())
+}
+
 fn level_start(r: &mut Ruf) -> Result<(), Fehler> {
     let s = spiel(r)?;
     let karte = f(r, s.k.level(r.text(1)?).and_then(|i| sprache::karte_bauen(&s.k, i)))?;
@@ -233,6 +263,40 @@ fn tile(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn tile_grip(r: &mut Ruf) -> Result<(), Fehler> {
+    let s = lauf(r)?;
+    r.gib_zahl(kachel_lage(r, s, 1)?.map_or(1.0, |i| (100 - s.w.kacheln[i].glatt) as f64 / 100.0));
+    Ok(())
+}
+
+fn secrets(r: &mut Ruf) -> Result<(), Fehler> {
+    let (alle, gefunden) = lauf(r)?.geheimnisse();
+    r.gib_ganz(if r.anzahl() > 1 && r.schalter(1)? { gefunden } else { alle });
+    Ok(())
+}
+
+fn cover(r: &mut Ruf) -> Result<(), Fehler> {
+    let (x, y) = (r.ganz(1)?, r.ganz(2)?);
+    r.gib_zahl(lauf(r)?.decke(x, y));
+    Ok(())
+}
+
+fn loops(r: &mut Ruf) -> Result<(), Fehler> { let n = lauf(r)?.karte.loopings.len(); r.gib_ganz(n as i64); Ok(()) }
+
+/// Mitte und Halbmesser des Loopings am Argument 1.
+fn looping(r: &Ruf) -> Result<((f64, f64), f64), Fehler> {
+    let (s, n) = (lauf(r)?, r.ganz(1)?);
+    if n < 0 || n as usize >= s.karte.loopings.len() {
+        return Err(r.fehler(&format!("den Looping {} gibt es nicht (im Level sind {})", n, s.karte.loopings.len())));
+    }
+    let (c, h, _) = s.looping_mass(n as usize);
+    Ok((c, h))
+}
+
+fn loop_x(r: &mut Ruf) -> Result<(), Fehler> { let (c, _) = looping(r)?; r.gib_zahl(c.0); Ok(()) }
+fn loop_y(r: &mut Ruf) -> Result<(), Fehler> { let (c, _) = looping(r)?; r.gib_zahl(c.1); Ok(()) }
+fn loop_radius(r: &mut Ruf) -> Result<(), Fehler> { let (_, h) = looping(r)?; r.gib_zahl(h); Ok(()) }
+
 fn set_tile(r: &mut Ruf) -> Result<(), Fehler> {
     let s = lauf(r)?;
     let Some(i) = kachel_lage(r, s, 1)? else {
@@ -241,12 +305,17 @@ fn set_tile(r: &mut Ruf) -> Result<(), Fehler> {
     let name = r.text(3)?;
     let art = Art::aus(name).ok_or_else(|| r.fehler(&format!("die Kachelart '{}' gibt es nicht", name)))?;
     let bild = r.ganz_oder(4, -1)?;
+    let halt = if r.anzahl() > 5 { r.zahl(5)? } else { -1.0 };
+    if halt > 1.0 { return Err(r.fehler(&format!("{} muss {} bis {} sein, nicht {}", "grip", 0, 1, halt))); }
+    let neu = Kachel::neu(art, 0);
+    let neu = if halt < 0.0 { neu } else { Kachel { glatt: glatt(halt), ..neu } };
     let bild = if art == Art::Leer && bild < 0 { 0 } else if bild >= 0 { bild } else {
         // So, wie das Level diese Art sonst zeichnet.
-        s.karte.kacheln.iter().find(|k| k.art == art).map(|k| k.bild)
+        let gibt = |genau: bool| s.karte.kacheln.iter().find(|k| k.art == art && (!genau || k.glatt == neu.glatt));
+        gibt(true).or(gibt(false)).map(|k| k.bild)
             .unwrap_or_else(|| ARTEN.iter().find(|a| a.1 == art).map_or(0, |a| a.2 as i64))
     };
-    r.gib_bool(s.kachel_setzen(i, Kachel { art, bild }));
+    r.gib_bool(s.kachel_setzen(i, Kachel { bild, ..neu }));
     Ok(())
 }
 
@@ -298,6 +367,7 @@ fn y(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_zahl(
 fn vx(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_zahl(s.f[p].vx); Ok(()) }
 fn vy(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_zahl(s.f[p].vy); Ok(()) }
 fn state(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_text(s.f[p].zustand.name()); Ok(()) }
+fn angle(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_zahl(s.neigung(p)); Ok(()) }
 fn facing(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_ganz(s.f[p].blick as i64); Ok(()) }
 fn on_ground(r: &mut Ruf) -> Result<(), Fehler> { let (s, p) = figur(r, 1)?; r.gib_bool(s.f[p].boden); Ok(()) }
 
@@ -438,7 +508,7 @@ fn things(r: &mut Ruf) -> Result<(), Fehler> {
     let name = text_oder(r, 1, "")?;
     let s = lauf(r)?;
     let nur = bau(r, s, &name)?;
-    ganze(r, s.w.dinge.iter().enumerate().filter(|(_, d)| (d.da || d.getragen) && nur.is_none_or(|n| n == d.bau)).map(|(i, _)| i as i64).collect())
+    ganze(r, s.w.dinge.iter().enumerate().filter(|(_, d)| (d.da || d.getragen) && nur.is_none_or(|n| n == d.bau || n == d.eigentlich())).map(|(i, _)| i as i64).collect())
 }
 
 fn thing_kind(r: &mut Ruf) -> Result<(), Fehler> {
@@ -484,20 +554,23 @@ fn thing_get(r: &mut Ruf) -> Result<(), Fehler> {
     let b = &s.k.bauten[d.bau];
     let name = r.text(2)?;
     let n = name.to_lowercase();
-    if let Some((_, w)) = d.werte.iter().chain(&b.werte).find(|(x, _)| x.to_lowercase() == n) {
+    if let Some((_, w)) = d.werte.iter().chain(&b.werte).chain(&s.k.bauten[d.eigentlich()].werte).find(|(x, _)| x.to_lowercase() == n) {
         gib_wert(r, w);
         return Ok(());
     }
     match (n.as_str(), &d.leib) {
         ("width", _) => r.gib_ganz(d.w as i64),
         ("height", _) => r.gib_ganz(d.h as i64),
+        ("left", _) if d.streut > 0 => r.gib_zahl((d.streut as f64 * 1000.0 / JE_SEKUNDE).round()),
         ("left", _) if b.takt.is_some() => r.gib_zahl((b.takt.map_or(0, |t| t.stand(s.w.zeit).1) as f64 * 1000.0 / JE_SEKUNDE).round()),
         ("left", _) if d.panzer == Some(0) => r.gib_zahl((b.panzer.map_or(0, |p| p.1.saturating_sub(d.lade)) as f64 * 1000.0 / JE_SEKUNDE).round()),
         ("left", _) if b.frist > 0 => r.gib_zahl((if d.an { d.uhr } else { 0 } as f64 * 1000.0 / JE_SEKUNDE).round()),
         ("open", _) if d.sorte == Sorte::Tuer => r.gib_bool(d.soll),
         ("top_x", _) if d.sorte == Sorte::Seil => r.gib_zahl(d.haken().0),
         ("top_y", _) if d.sorte == Sorte::Seil => r.gib_zahl(d.haken().1),
+        ("angle", Some(_)) => r.gib_ganz(kriechen::winkel(d.haftet)),
         ("health", Some(l)) => r.gib_ganz(l.leben),
+        ("max_health", Some(l)) => r.gib_ganz(l.k.health as i64),
         (n, Some(l)) if l.k.lesen(n).is_some() => r.gib_zahl(l.k.lesen(n).unwrap_or(0.0)),
         _ if r.anzahl() > 3 => gib_wert(r, &wert_lesen(r, 3, "fallback")?),
         _ => return Err(r.fehler(&format!("{} hat keinen Wert {}", b.name, name))),
@@ -512,7 +585,7 @@ fn thing_set(r: &mut Ruf) -> Result<(), Fehler> {
     let b = &s.k.bauten[d.bau];
     let name = r.text(2)?;
     let n = name.to_lowercase();
-    if let Some((eigen, _)) = b.werte.iter().find(|(x, _)| x.to_lowercase() == n) {
+    if let Some((eigen, _)) = b.werte.iter().chain(&s.k.bauten[d.eigentlich()].werte).find(|(x, _)| x.to_lowercase() == n) {
         let w = wert_lesen(r, 3, "value")?;
         d.werte.retain(|(x, _)| x != eigen);
         d.werte.push((eigen.clone(), w));
@@ -549,7 +622,7 @@ fn thing_at(r: &mut Ruf) -> Result<(), Fehler> {
     let name = text_oder(r, 3, "")?;
     let s = lauf(r)?;
     let nur = bau(r, s, &name)?;
-    let i = s.w.dinge.iter().position(|d| d.da && d.trifft(a, b, 1, 1) && nur.is_none_or(|n| n == d.bau));
+    let i = s.w.dinge.iter().position(|d| d.da && d.trifft(a, b, 1, 1) && nur.is_none_or(|n| n == d.bau || n == d.eigentlich()));
     r.gib_ganz(i.map_or(-1, |i| i as i64));
     Ok(())
 }
@@ -647,13 +720,26 @@ fn camera_set(r: &mut Ruf) -> Result<(), Fehler> {
         if r.anzahl() > i + 1 { wie[i] = r.zahl(i + 1)?; }
         if !(von..=100_000.0).contains(&wie[i]) { return Err(r.fehler(&format!("{} muss {} bis {} sein, nicht {}", name, von, 100_000, wie[i]))); }
     }
-    lauf(r)?.kamera_setzen((wie[0], wie[1], wie[2], wie[3]));
+    let p = kamera_von(r, 5)?;
+    lauf(r)?.kamera_setzen((wie[0], wie[1], wie[2], wie[3]), p);
     Ok(())
 }
 
-fn kamera(r: &Ruf) -> Result<(f64, f64), Fehler> {
-    lauf(r)?.kamera_bild().ok_or_else(|| r.fehler("es gibt noch keine Kamera -- erst HOP_CAMERA_SET"))
+/// Wessen Kamera das Argument `i` meint; `None` = die gemeinsame.
+fn kamera_von(r: &Ruf, i: usize) -> Result<Option<usize>, Fehler> {
+    if r.anzahl() <= i || r.ganz(i)? == -1 { return Ok(None); }
+    Ok(Some(figur(r, i)?.1))
 }
+
+fn kamera(r: &Ruf) -> Result<(f64, f64), Fehler> {
+    let p = kamera_von(r, 1)?;
+    lauf(r)?.kamera_bild(p).ok_or_else(|| r.fehler(&match p {
+        Some(p) => format!("Spieler {} hat noch keine eigene Kamera -- erst HOP_CAMERA_SET mit player", p),
+        None => "es gibt noch keine Kamera -- erst HOP_CAMERA_SET".into(),
+    }))
+}
+
+fn apart(r: &mut Ruf) -> Result<(), Fehler> { let s = lauf(r)?; r.gib_bool(s.getrennt); Ok(()) }
 
 fn camera_x(r: &mut Ruf) -> Result<(), Fehler> { r.gib_zahl(kamera(r)?.0); Ok(()) }
 fn camera_y(r: &mut Ruf) -> Result<(), Fehler> { r.gib_zahl(kamera(r)?.1); Ok(()) }
@@ -699,12 +785,20 @@ modul!("hop",
         befehl!("HOP_LEVEL_START", "HOP_LEVEL_START(hop: HOP, level: STRING)", level_start),
         befehl!("HOP_LEVEL_LOAD", "HOP_LEVEL_LOAD(hop: HOP, path: STRING, layer: STRING = \"\")", level_load),
         befehl!("HOP_LEVEL_NEW", "HOP_LEVEL_NEW(hop: HOP, rows: ARRAY OF STRING, like: STRING = \"\")", level_new),
+        befehl!("HOP_LEVEL_GET", "HOP_LEVEL_GET(hop: HOP, name: STRING [, fallback])", level_get),
         befehl!("HOP_LEVEL_WIDTH", "HOP_LEVEL_WIDTH(hop: HOP) AS INTEGER", level_width),
         befehl!("HOP_LEVEL_HEIGHT", "HOP_LEVEL_HEIGHT(hop: HOP) AS INTEGER", level_height),
         befehl!("HOP_TILE_SIZE", "HOP_TILE_SIZE(hop: HOP) AS INTEGER", tile_size),
         befehl!("HOP_TILE$", "HOP_TILE$(hop: HOP, column: INTEGER, row: INTEGER) AS STRING", tile),
-        befehl!("HOP_SET_TILE", "HOP_SET_TILE(hop: HOP, column: INTEGER, row: INTEGER, kind: STRING, image: INTEGER = -1) AS BOOLEAN", set_tile),
+        befehl!("HOP_SET_TILE", "HOP_SET_TILE(hop: HOP, column: INTEGER, row: INTEGER, kind: STRING, image: INTEGER = -1, grip: FLOAT = -1) AS BOOLEAN", set_tile),
+        befehl!("HOP_TILE_GRIP", "HOP_TILE_GRIP(hop: HOP, column: INTEGER, row: INTEGER) AS FLOAT", tile_grip),
         befehl!("HOP_TILES", "HOP_TILES(hop: HOP, column: INTEGER, row: INTEGER, columns: INTEGER, rows: INTEGER) AS ARRAY OF INTEGER", tiles),
+        befehl!("HOP_SECRETS", "HOP_SECRETS(hop: HOP, found: BOOLEAN = FALSE) AS INTEGER", secrets),
+        befehl!("HOP_COVER", "HOP_COVER(hop: HOP, column: INTEGER, row: INTEGER) AS FLOAT", cover),
+        befehl!("HOP_LOOPS", "HOP_LOOPS(hop: HOP) AS INTEGER", loops),
+        befehl!("HOP_LOOP_X", "HOP_LOOP_X(hop: HOP, loop: INTEGER) AS FLOAT", loop_x),
+        befehl!("HOP_LOOP_Y", "HOP_LOOP_Y(hop: HOP, loop: INTEGER) AS FLOAT", loop_y),
+        befehl!("HOP_LOOP_RADIUS", "HOP_LOOP_RADIUS(hop: HOP, loop: INTEGER) AS FLOAT", loop_radius),
         befehl!("HOP_SET_INPUT", "HOP_SET_INPUT(hop: HOP, x: FLOAT, y: FLOAT, jump: BOOLEAN, run: BOOLEAN = FALSE, dash: BOOLEAN = FALSE, player: INTEGER = 0)", set_input),
         befehl!("HOP_STEP", "HOP_STEP(hop: HOP, dt: FLOAT)", step),
         befehl!("HOP_X", "HOP_X(hop: HOP, player: INTEGER = 0) AS FLOAT", x),
@@ -712,6 +806,7 @@ modul!("hop",
         befehl!("HOP_VX", "HOP_VX(hop: HOP, player: INTEGER = 0) AS FLOAT", vx),
         befehl!("HOP_VY", "HOP_VY(hop: HOP, player: INTEGER = 0) AS FLOAT", vy),
         befehl!("HOP_STATE$", "HOP_STATE$(hop: HOP, player: INTEGER = 0) AS STRING", state),
+        befehl!("HOP_ANGLE", "HOP_ANGLE(hop: HOP, player: INTEGER = 0) AS FLOAT", angle),
         befehl!("HOP_FACING", "HOP_FACING(hop: HOP, player: INTEGER = 0) AS INTEGER", facing),
         befehl!("HOP_ON_GROUND", "HOP_ON_GROUND(hop: HOP, player: INTEGER = 0) AS BOOLEAN", on_ground),
         befehl!("HOP_PUSH", "HOP_PUSH(hop: HOP, vx: FLOAT, vy: FLOAT, player: INTEGER = 0)", push),
@@ -753,9 +848,10 @@ modul!("hop",
         befehl!("HOP_CARRIED", "HOP_CARRIED(hop: HOP, player: INTEGER = 0) AS INTEGER", carried),
         befehl!("HOP_SAVE$", "HOP_SAVE$(hop: HOP) AS STRING", save),
         befehl!("HOP_RESTORE", "HOP_RESTORE(hop: HOP, state: STRING)", restore),
-        befehl!("HOP_CAMERA_SET", "HOP_CAMERA_SET(hop: HOP, width: FLOAT, height: FLOAT, ahead: FLOAT = 40, zone: FLOAT = 16)", camera_set),
-        befehl!("HOP_CAMERA_X", "HOP_CAMERA_X(hop: HOP) AS FLOAT", camera_x),
-        befehl!("HOP_CAMERA_Y", "HOP_CAMERA_Y(hop: HOP) AS FLOAT", camera_y),
+        befehl!("HOP_CAMERA_SET", "HOP_CAMERA_SET(hop: HOP, width: FLOAT, height: FLOAT, ahead: FLOAT = 40, zone: FLOAT = 16, player: INTEGER = -1)", camera_set),
+        befehl!("HOP_CAMERA_X", "HOP_CAMERA_X(hop: HOP, player: INTEGER = -1) AS FLOAT", camera_x),
+        befehl!("HOP_CAMERA_Y", "HOP_CAMERA_Y(hop: HOP, player: INTEGER = -1) AS FLOAT", camera_y),
+        befehl!("HOP_APART", "HOP_APART(hop: HOP) AS BOOLEAN", apart),
         befehl!("HOP_TIME", "HOP_TIME(hop: HOP) AS FLOAT", time),
         befehl!("HOP_REPLAY$", "HOP_REPLAY$(hop: HOP) AS STRING", replay),
         befehl!("HOP_GHOST_ADD", "HOP_GHOST_ADD(hop: HOP, replay: STRING) AS INTEGER", ghost_add),
@@ -780,13 +876,21 @@ doku!(
         ("HOP_LEVEL_START", "faengt ein Level der Datei an; Werte und Zaehler der Figur bleiben", "starts a level of the file; the hero's values and counts stay"),
         ("HOP_LEVEL_LOAD", "faengt eine Karte aus Tiled (JSON) an; layer waehlt die Kachelebene, sonst die erste", "starts a map from Tiled (JSON); layer picks the tile layer, otherwise the first"),
         ("HOP_LEVEL_NEW", "faengt ein Level aus Zeichenreihen an, mit den eigenen Zeichen des Levels like", "starts a level from rows of characters, with the own characters of the level like"),
+        ("HOP_LEVEL_GET", "ein eigener Wert des laufenden Levels; fallback, wenn es ihn nicht gibt", "an own value of the running level; fallback if it has none"),
         ("HOP_LEVEL_WIDTH", "Breite des Levels in Pixeln", "width of the level in pixels"),
         ("HOP_LEVEL_HEIGHT", "Hoehe des Levels in Pixeln", "height of the level in pixels"),
         ("HOP_TILE_SIZE", "Seite einer Kachel in Pixeln", "side of a tile in pixels"),
         ("HOP_TILE$", "die Art einer Kachel (solid, slope_up ...), \"\" ausserhalb", "the kind of a tile (solid, slope_up ...), \"\" outside"),
+        ("HOP_TILE_GRIP", "wie gut es auf einer Kachel haelt: 1 = fest, 0 = spiegelglatt", "how well a tile holds: 1 = firm, 0 = slick as glass"),
         ("HOP_SET_TILE", "setzt eine Kachel; FALSE, wenn dort gerade jemand im Weg ist", "sets a tile; FALSE if somebody is in the way there"),
         ("HOP_TILES", "die Bildnummern eines Ausschnitts, Reihe um Reihe: Zeichen der Karte oder GID aus Tiled, 0 = leer",
                       "the image numbers of a section, row by row: character of the map or GID from Tiled, 0 = empty"),
+        ("HOP_SECRETS", "wie viele geheime Raeume das Level hat, mit found wie viele davon gefunden sind", "how many secret rooms the level has, with found how many of them have been found"),
+        ("HOP_COVER", "wie dicht eine Kachel verdeckt ist: 1 = ganz (geheimer Raum), 0 = gar nicht", "how much a tile is covered: 1 = wholly (secret room), 0 = not at all"),
+        ("HOP_LOOPS", "wie viele Loopings das Level hat", "how many loops the level has"),
+        ("HOP_LOOP_X", "Mitte eines Loopings, waagerecht", "middle of a loop, horizontally"),
+        ("HOP_LOOP_Y", "Mitte eines Loopings, senkrecht", "middle of a loop, vertically"),
+        ("HOP_LOOP_RADIUS", "Halbmesser eines Loopings bis zu den Fuessen", "radius of a loop out to the feet"),
         ("HOP_SET_INPUT", "was der Spieler haelt: Richtung -1 bis 1, Springen, Rennen, Dash", "what the player holds: direction -1 to 1, jump, run, dash"),
         ("HOP_STEP", "rechnet die vergangenen Sekunden weiter", "moves on by the seconds that passed"),
         ("HOP_X", "Mitte der Fuesse zum Zeichnen", "middle of the feet for drawing"),
@@ -795,6 +899,7 @@ doku!(
         ("HOP_VY", "Geschwindigkeit nach unten in Pixeln je Sekunde", "speed downwards in pixels per second"),
         ("HOP_STATE$", "was die Figur tut: idle, run, brake, jump, fall, glide, pound, duck, slide, hang, push, swing, climb, swim, dash, hurt, dead",
                        "what the hero does: idle, run, brake, jump, fall, glide, pound, duck, slide, hang, push, swing, climb, swim, dash, hurt, dead"),
+        ("HOP_ANGLE", "wie weit die Figur im Looping gekippt ist, in Grad im Uhrzeigersinn um die Fuesse; sonst 0", "how far the hero is tilted in a loop, in degrees clockwise about the feet; otherwise 0"),
         ("HOP_FACING", "Blickrichtung, 1 = rechts, -1 = links", "facing, 1 = right, -1 = left"),
         ("HOP_ON_GROUND", "steht die Figur?", "does the hero stand on something?"),
         ("HOP_PUSH", "stoesst die Figur; die Steuerung setzt kurz aus", "pushes the hero; the controls pause for a moment"),
@@ -811,22 +916,22 @@ doku!(
         ("HOP_PLAYERS", "wie viele mitspielen", "how many play along"),
         ("HOP_COUNT", "wie viel gesammelt ist (gives)", "how much has been collected (gives)"),
         ("HOP_SET_COUNT", "setzt einen Zaehler", "sets a count"),
-        ("HOP_NEXT$", "das naechste Ereignis, \"\" = keins mehr: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, kill, shoot, burst, hurt, crush, dead, goal",
-                      "the next event, \"\" = none left: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, kill, shoot, burst, hurt, crush, dead, goal"),
+        ("HOP_NEXT$", "das naechste Ereignis, \"\" = keins mehr: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, secret, loop, goal",
+                      "the next event, \"\" = none left: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, secret, loop, goal"),
         ("HOP_EVENT_THING", "das Ding des Ereignisses, -1 ohne", "the thing of the event, -1 without one"),
         ("HOP_EVENT_PLAYER", "der Spieler, dem es geschah, ab 0; -1 = keinem", "the player it happened to, from 0; -1 = none"),
         ("HOP_EVENT_X", "wo es geschah", "where it happened"),
         ("HOP_EVENT_Y", "wo es geschah", "where it happened"),
-        ("HOP_THINGS", "die Nummern der Dinge, die da sind, mit name nur diese", "the numbers of the things that are there, with name only those"),
-        ("HOP_THING_KIND$", "der Name des Dings in der Datei", "the thing's name in the file"),
+        ("HOP_THINGS", "die Nummern der Dinge, die da sind, mit name nur diese, in jeder Phase", "the numbers of the things that are there, with name only those, in every phase"),
+        ("HOP_THING_KIND$", "der Name des Dings in der Datei; bei einem Gegner mit phase der seiner Phase", "the thing's name in the file; for an enemy with phase that of its phase"),
         ("HOP_THING_TYPE$", "was fuer ein Ding es ist: item, mark, platform, enemy, shot, door, block, crate oder rope",
                             "what sort of thing it is: item, mark, platform, enemy, shot, door, block, crate or rope"),
         ("HOP_THING_X", "Mitte des Dings zum Zeichnen", "middle of the thing for drawing"),
         ("HOP_THING_Y", "Unterkante des Dings zum Zeichnen", "lower edge of the thing for drawing"),
         ("HOP_THING_STATE$", "idle, on (betreten, gedrueckt, broeckelt), open oder closed (Tuer), gone (weg); ein Gegner wie HOP_STATE$, dazu fly",
                              "idle, on (entered, pressed, crumbling), open or closed (door), gone; an enemy like HOP_STATE$, also fly"),
-        ("HOP_THING_GET", "ein Wert des Dings: eigene, width, height, open einer Tuer, top_x und top_y eines Seils, left einer Plattform mit blink, eines Gegners im Panzer und eines Schalters auf Zeit, health und speed ... eines Gegners; fallback, wenn es ihn nicht gibt",
-                          "a value of the thing: own ones, width, height, open of a door, top_x and top_y of a rope, left of a platform with blink, of an enemy in its shell and of a timed switch, health and speed ... of an enemy; fallback if there is none"),
+        ("HOP_THING_GET", "ein Wert des Dings: eigene, width, height, angle eines Gegners mit crawl, open einer Tuer, top_x und top_y eines Seils, left einer Plattform mit blink, eines Gegners im Panzer, eines Schalters auf Zeit und eines verlorenen Gegenstands, health, max_health und speed ... eines Gegners; fallback, wenn es ihn nicht gibt",
+                          "a value of the thing: own ones, width, height, angle of an enemy with crawl, open of a door, top_x and top_y of a rope, left of a platform with blink, of an enemy in its shell, of a timed switch and of a lost item, health, max_health and speed ... of an enemy; fallback if there is none"),
         ("HOP_THING_SET", "aendert einen eigenen Wert, open einer Tuer oder health, speed ... eines Gegners", "changes an own value, open of a door or health, speed ... of an enemy"),
         ("HOP_THING_FACING", "Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links", "facing of an enemy or shot, 1 = right, -1 = left"),
         ("HOP_THING_ADD", "stellt ein Ding ins Level (Mitte der Unterkante) und liefert seine Nummer, -1 = kein Platz; ein Schuss fliegt, wohin die Figur schaut",
@@ -849,6 +954,7 @@ doku!(
                            "sets up the camera: so many pixels of the world are visible, it looks so far ahead, the hero walks so far before it follows"),
         ("HOP_CAMERA_X", "linker Rand des Bilds in der Welt, fuer CAMERA_SET", "left edge of the picture in the world, for CAMERA_SET"),
         ("HOP_CAMERA_Y", "oberer Rand des Bilds in der Welt, fuer CAMERA_SET", "upper edge of the picture in the world, for CAMERA_SET"),
+        ("HOP_APART", "passen gerade nicht alle Spieler in ein Bild? Dann ist es Zeit, es zu teilen", "do the players not fit into one picture right now? Then it is time to split it"),
         ("HOP_TIME", "Sekunden seit dem Anfang des Levels; am Ziel bleibt die Uhr stehen", "seconds since the level started; the clock stops at the goal"),
         ("HOP_REPLAY$", "der Lauf durch das Level als Text, fuer HOP_GHOST_ADD; nach HOP_RESTORE mitten im Level leer",
                         "the run through the level as a text, for HOP_GHOST_ADD; empty after HOP_RESTORE in the middle of a level"),
@@ -894,11 +1000,14 @@ doku!(
         ("das ist kein Stand von HOP_SAVE$", "this is not a state from HOP_SAVE$"),
         ("der Stand gehoert zum Level {} -- erst das anfangen", "the state belongs to the level {} -- start that first"),
         ("es gibt noch keine Kamera -- erst HOP_CAMERA_SET", "there is no camera yet -- HOP_CAMERA_SET first"),
+        ("Spieler {} hat noch keine eigene Kamera -- erst HOP_CAMERA_SET mit player", "player {} has no camera of their own yet -- HOP_CAMERA_SET with player first"),
         ("das ist kein Lauf von HOP_REPLAY$", "this is not a run from HOP_REPLAY$"),
         ("der Lauf gehoert zum Level {}, nicht zu {}", "the run belongs to the level {}, not to {}"),
         ("den Geist {} gibt es nicht (im Level sind {})", "there is no ghost {} (the level has {})"),
+        ("den Looping {} gibt es nicht (im Level sind {})", "there is no loop {} (the level has {})"),
         // Lesen der Datei
         ("der Raum {} {} {} {} ragt aus dem Level ({} x {} Kacheln)", "the room {} {} {} {} sticks out of the level ({} x {} tiles)"),
+        ("der Looping {} {} {} ragt aus dem Level ({} x {} Kacheln)", "the loop {} {} {} sticks out of the level ({} x {} tiles)"),
         ("ein Text in \"...\" endet nicht", "a text in \"...\" does not end"),
         ("{}: es fehlt eine Zahl", "{}: a number is missing"),
         ("{}: hier steht '{}' statt einer Zahl", "{}: here stands '{}' instead of a number"),
@@ -910,7 +1019,7 @@ doku!(
         ("unter tile steht nichts", "nothing stands below tile"),
         ("vor der ersten eingerueckten Zeile fehlt ein Kopf (hero, item, level ...)", "before the first indented line a heading is missing (hero, item, level ...)"),
         ("map steht schon da", "map is already there"),
-        ("ein Level kennt map, room, scroll und einzelne Zeichen (o = name), nicht '{}'", "a level knows map, room, scroll and single characters (o = name), not '{}'"),
+        ("ein Level kennt map, room, secret, loop, scroll, einzelne Zeichen (o = name) und eigene Werte (name = 1), nicht '{}'", "a level knows map, room, secret, loop, scroll, single characters (o = name) and own values (name = 1), not '{}'"),
         ("{} steht hier ohne =", "{} stands here without ="),
         ("{}: es fehlt ein Name", "{}: a name is missing"),
         ("@ ist der Start der Figur", "@ is the start of the hero"),
@@ -918,6 +1027,7 @@ doku!(
         ("{} steht schon da", "{} is already there"),
         ("tile braucht eine gerade Zahl, nicht {}", "tile needs an even number, not {}"),
         ("{} braucht friendly, sonst trifft er die Figur", "{} needs friendly, otherwise it hits the hero"),
+        ("{} braucht gives mit mehr als 0, sonst gibt es nichts zu verlieren", "{} needs gives above 0, otherwise there is nothing to lose"),
         ("in {} steht unter hero kein shoot", "{} has no shoot in hero"),
         ("ohne Einzug steht {} oder level, nicht '{}'", "without indentation stands {} or level, not '{}'"),
         ("{} steht hier fuer ein Ding der Art {}", "{} stands here for a thing of the kind {}"),
@@ -936,11 +1046,14 @@ doku!(
         ("{} ist kein JSON: {}", "{} is not JSON: {}"),
         ("{} ist keine Karte aus Tiled (JSON)", "{} is not a map from Tiled (JSON)"),
         ("Kachel {}: die Art '{}' gibt es nicht", "tile {}: there is no kind '{}'"),
+        ("Kachel {}: grip muss 0 bis 1 sein, nicht {}", "tile {}: grip must be 0 to 1, not {}"),
+        ("grip steht hier nur bei einer Kachel -- bei {} gehoert es unter den Kopf", "grip only follows a tile here -- for {} it goes below the head"),
         ("{}: die Kacheln muessen quadratisch sein, mit gerader Seite von 4 bis {}", "{}: the tiles must be square, with an even side from 4 to {}"),
         ("{} hat keine Kachelebene", "{} has no tile layer"),
         ("{} hat keine Kachelebene {}", "{} has no tile layer {}"),
         ("{}: die Kacheln muessen als CSV gespeichert sein (Karteneigenschaften in Tiled)", "{}: the tiles must be saved as CSV (map properties in Tiled)"),
         ("{}: die Ebene nennt {} x {} Kacheln und hat {}", "{}: the layer names {} x {} tiles and has {}"),
+        ("{}: der Looping ({}, {}) ist zu klein oder hat kein Tempo", "{}: the loop ({}, {}) is too small or has no speed"),
         ("{}: das Objekt {} ({}, {}) steht nicht in der .hop-Datei", "{}: the object {} ({}, {}) is not in the .hop file"),
         ("{}: es fehlt ein Objekt mit dem Typ start", "{}: an object with the type start is missing"),
     ]);

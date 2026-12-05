@@ -10,9 +10,13 @@
 //!
 //! **Pruefen ohne Netz:** `DHRT_MDNS_PORT=n` laesst Fragen und Ankuendigen
 //! ueber 127.0.0.1:n laufen statt ueber die Gruppe -- zwei Programme auf
-//! einem Rechner finden sich dann auch dort, wo kein Multicast geht.
+//! einem Rechner finden sich dann auch dort, wo kein Multicast geht. Mit 0
+//! waehlt das System den Anschluss, und das Programm findet seine eigenen
+//! Dienste: Ein fester Anschluss kann unter Windows gesperrt sein (Hyper-V
+//! behaelt sich Bereiche ab 49152 vor, os error 10013).
 
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, UdpSocket};
+use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -232,8 +236,13 @@ fn testport() -> Option<u16> {
     crate::umgebung::zahl("DHRT_MDNS_PORT")
 }
 
+/// Mit `DHRT_MDNS_PORT=0`: der Anschluss, den das System dem Antworter gab
+/// (0 = noch keiner, die Fragen gehen dann ins Leere).
+static GEWAEHLT: AtomicU16 = AtomicU16::new(0);
+
 fn ziel() -> SocketAddr {
     match testport() {
+        Some(0) => SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::LOCALHOST, GEWAEHLT.load(Ordering::Relaxed))),
         Some(p) => SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::LOCALHOST, p)),
         None => SocketAddr::V4(SocketAddrV4::new(GRUPPE, PORT)),
     }
@@ -341,6 +350,10 @@ fn anschluss() -> Result<(UdpSocket, bool), String> {
     use socket2::{Domain, Protocol, Socket, Type};
     if let Some(p) = testport() {
         let s = UdpSocket::bind((Ipv4Addr::LOCALHOST, p)).map_err(|e| format!("MDNS_ANNOUNCE: 127.0.0.1:{} -- {}", p, e))?;
+        if p == 0 {
+            let gewaehlt = s.local_addr().map_err(|e| format!("MDNS_ANNOUNCE: {}", e))?.port();
+            GEWAEHLT.store(gewaehlt, Ordering::Relaxed);
+        }
         return Ok((s, false));
     }
     let s = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP)).map_err(|e| format!("MDNS_ANNOUNCE: {}", e))?;

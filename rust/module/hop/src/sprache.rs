@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use crate::figur::Werte;
 use crate::kamera::Raum;
 use crate::kraft::{Dauer, Kraft};
-use crate::welt::{Art, Fahrt, Kachel, Sorte, Takt, ARTEN, JE_SEKUNDE};
+use crate::welt::{Art, Fahrt, glatt, Kachel, Sorte, Takt, ARTEN, JE_SEKUNDE};
 
 /// Hoechstens so viele Kacheln hat ein Level.
 pub const MAX_KACHELN: usize = 4_000_000;
@@ -39,6 +39,8 @@ pub struct Bau {
     pub kraefte: Vec<Kraft>,
     pub speicher: bool,
     pub steg: bool,
+    /// platform, door, block, crate: wie glatt es darauf ist.
+    pub glatt: u8,
     pub fahrt: Option<Fahrt>,
     /// platform: im Wechsel fest und durchlaessig.
     pub takt: Option<Takt>,
@@ -47,6 +49,8 @@ pub struct Bau {
     pub werte: Vec<(String, W)>,
     // mark
     pub feder: f64,
+    /// Damit schleudert sie die Figur (Pixel je Sekunde).
+    pub wurf: (f64, f64),
     pub wind: (f64, f64),
     /// Hier holt die Figur Luft.
     pub luft: bool,
@@ -60,12 +64,18 @@ pub struct Bau {
     pub geht: bool,
     pub kante: bool,
     pub fliegt: bool,
+    pub kriecht: bool,
     pub frei: bool,
     pub huepft: u32,
     pub jagt: i32,
     /// Auf und ab: Pixel und Dauer.
     pub welle: (f64, f64),
-    pub schiesst: Option<(usize, u32)>,
+    /// Womit, alle wie viele Schritte und wie viele auf einmal.
+    pub schiesst: Option<(usize, u32, i32)>,
+    /// Wen er ruft, alle wie viele Schritte und wie viele hoechstens.
+    pub ruft: Option<(usize, u32, usize)>,
+    /// Was aus ihm wird, wenn er nur noch so viel Leben hat.
+    pub phase: Option<(usize, i64)>,
     pub tritt: i64,
     /// Nach einem Tritt: wie schnell sein Panzer rutscht, wie lange er darin bleibt
     /// und an wie vielen Waenden er umkehrt, bevor er liegen bleibt.
@@ -115,19 +125,19 @@ impl Bau {
 fn schritte(ms: i64) -> u32 { ((ms as f64 / 1000.0 * JE_SEKUNDE).round() as u32).max(1) }
 
 /// Ein Name, der auf ein anderes Ding zeigt; aufgeloest am Ende der Datei.
-enum Zeigt { Schaltet(Schalt), Schiesst(u32), Laesst, Leitet(i32), Held(f64, Option<String>) }
+enum Zeigt { Schaltet(Schalt), Schiesst(u32, i32), Ruft(u32, usize), Phase(i64), Laesst, Leitet(i32), Held(f64, Option<String>), Streut(u32) }
 struct Verweis { von: usize, wie: Zeigt, name: String, zeile: usize }
 
 /// Die Koepfe der Dinge und was darunter stehen darf.
 const KOEPFE: [(&str, Sorte, &str); 9] = [
     ("item", Sorte::Gegenstand, "size, gives, heals, safe, boost, back"),
-    ("mark", Sorte::Marke, "size, checkpoint, air, bounce, wind, opens, toggles, holds, leads"),
-    ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge, blink, falls, back"),
-    ("enemy", Sorte::Gegner, "size, walk, edge, hop, chase, fly, move, loop, time, wait, wave, shoot, stomp, shell, damage, drops, back, free"),
+    ("mark", Sorte::Marke, "size, checkpoint, air, bounce, launch, wind, opens, toggles, holds, leads"),
+    ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge, grip, blink, falls, back"),
+    ("enemy", Sorte::Gegner, "size, walk, edge, crawl, hop, chase, fly, move, loop, time, wait, wave, shoot, calls, phase, stomp, shell, damage, drops, back, free"),
     ("shot", Sorte::Schuss, "size, speed, gravity, damage, time, aim, friendly"),
-    ("door", Sorte::Tuer, "size, key, open"),
-    ("block", Sorte::Block, "size, head, hit, step, bridge, drops, back"),
-    ("crate", Sorte::Kiste, "size, heavy"),
+    ("door", Sorte::Tuer, "size, key, open, grip"),
+    ("block", Sorte::Block, "size, head, hit, step, bridge, grip, drops, back"),
+    ("crate", Sorte::Kiste, "size, heavy, grip"),
     ("rope", Sorte::Seil, "length"),
 ];
 
@@ -137,7 +147,7 @@ impl Sorte {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Was { Kachel(Art), Ding(usize) }
+pub enum Was { Kachel(Art, u8), Ding(usize) }
 
 #[derive(Clone, Debug, Default)]
 pub struct Level {
@@ -150,7 +160,11 @@ pub struct Level {
     reihen: Vec<(usize, String)>,
     /// (Zeile der Datei, Raum in Kacheln)
     raeume: Vec<(usize, Raum)>,
+    geheim: Vec<(usize, Raum)>,
+    /// (Zeile, Quadrat in Kacheln, Tempo)
+    loopings: Vec<(usize, Raum, f64)>,
     treibt: (f64, f64),
+    werte: Vec<(String, W)>,
 }
 
 /// Ein fertiges Level, aus der Datei, aus Tiled oder aus einem Feld.
@@ -168,8 +182,14 @@ pub struct Karte {
     pub dinge: Vec<(usize, i32, i32, i32, i32)>,
     /// Was die Kamera nicht verlaesst, solange die Figur darin ist.
     pub raeume: Vec<Raum>,
+    /// Was verdeckt ist, bis jemand hineingeht.
+    pub geheim: Vec<Raum>,
+    /// Loopings in Pixeln, und wie schnell man unten sein muss, um herumzukommen.
+    pub loopings: Vec<(Raum, f64)>,
     /// So schnell faehrt die Kamera von selbst (Pixel je Sekunde).
     pub treibt: (f64, f64),
+    /// Eigene Werte des Levels.
+    pub werte: Vec<(String, W)>,
 }
 
 #[derive(Clone, Debug)]
@@ -181,6 +201,9 @@ pub struct Katalog {
     pub gross: (i32, i32),
     /// Womit die Figur schiesst, die Pause danach (Sekunden) und der Zaehler, den es kostet.
     pub schuss: Option<(usize, f64, Option<String>)>,
+    /// Was die Figur bei einem Treffer verliert: der Gegenstand, der den Zaehler
+    /// gibt, und wie viele davon hoechstens umherfliegen.
+    pub streut: Option<(usize, u32)>,
     pub bauten: Vec<Bau>,
     pub levels: Vec<Level>,
 }
@@ -249,6 +272,14 @@ fn ganz(w: &[String], i: usize, was: &str, von: i64, bis: i64) -> Result<i64, St
     Ok(x as i64)
 }
 
+/// Wie gut es haelt, 0 bis 1; liefert, wie glatt das ist.
+fn halt(w: &[String], i: usize) -> Result<u8, String> {
+    match zahl(w, i, "grip")? {
+        x if (0.0..=1.0).contains(&x) => Ok(glatt(x)),
+        x => Err(format!("{} muss {} bis {} sein, nicht {}", "grip", 0, 1, x)),
+    }
+}
+
 fn ende(w: &[String], n: usize) -> Result<(), String> {
     match w.get(n) { Some(s) => Err(format!("am Ende steht noch '{}'", s.trim_start_matches('"'))), None => Ok(()) }
 }
@@ -281,9 +312,9 @@ pub fn lesen(quelle: &str, name: &str) -> Result<Katalog, String> {
 }
 
 fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
-    let mut k = Katalog { name: name.into(), t: 16, werte: Werte::default(), gross: (12, 22), schuss: None, bauten: vec![], levels: vec![] };
+    let mut k = Katalog { name: name.into(), t: 16, werte: Werte::default(), gross: (12, 22), schuss: None, streut: None, bauten: vec![], levels: vec![] };
     // Zeichen eines Levels: (Level, Zeichen, Name, Zeile) -- aufgeloest, wenn alles gelesen ist.
-    let mut offen: Vec<(usize, char, String, usize)> = vec![];
+    let mut offen: Vec<(usize, char, String, Option<u8>, usize)> = vec![];
     let mut verweise: Vec<Verweis> = vec![];
     let mut kopf: Option<Kopf> = None;
     let mut held = false;
@@ -335,27 +366,46 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
                     ende(&w, 3).map_err(f)?;
                     continue;
                 }
-                if w[0] == "room" {
-                    let z = |i: usize, von: i64| ganz(&w, i, "room", von, MAX_KACHELN as i64).map(|n| n as i32).map_err(f);
-                    k.levels[*i].raeume.push((nr, (z(1, 0)?, z(2, 0)?, z(3, 1)?, z(4, 1)?)));
+                if w[0] == "loop" {
+                    let z = |i: usize, von: i64| ganz(&w, i, "loop", von, MAX_KACHELN as i64).map(|n| n as i32).map_err(f);
+                    let (x, y, d) = (z(1, 0)?, z(2, 0)?, z(3, 3)?);
+                    let tempo = if w.len() > 4 { ganz(&w, 4, "loop", 1, 5000).map_err(f)? as f64 } else { crate::looping::TEMPO };
+                    k.levels[*i].loopings.push((nr, (x, y, d, d), tempo));
                     ende(&w, 5).map_err(f)?;
+                    continue;
+                }
+                if w[0] == "room" || w[0] == "secret" {
+                    let z = |i: usize, von: i64| ganz(&w, i, &w[0], von, MAX_KACHELN as i64).map(|n| n as i32).map_err(f);
+                    let r = (nr, (z(1, 0)?, z(2, 0)?, z(3, 1)?, z(4, 1)?));
+                    let l = &mut k.levels[*i];
+                    if w[0] == "room" { l.raeume.push(r); } else { l.geheim.push(r); }
+                    ende(&w, 5).map_err(f)?;
+                    continue;
+                }
+                if w[0].chars().count() > 1 && w.get(1).is_some_and(|s| s == "=") {
+                    let l = &mut k.levels[*i];
+                    if l.werte.iter().any(|(n, _)| gleich(n, &w[0])) { return Err((nr, format!("{} steht schon da", w[0]))); }
+                    l.werte.push((w[0].clone(), wert(&w, 2).map_err(f)?));
+                    ende(&w, 3).map_err(f)?;
                     continue;
                 }
                 let mut c = w[0].chars();
                 let (Some(z), None) = (c.next(), c.next()) else {
-                    return Err((nr, format!("ein Level kennt map, room, scroll und einzelne Zeichen (o = name), nicht '{}'", w[0])));
+                    return Err((nr, format!("ein Level kennt map, room, secret, loop, scroll, einzelne Zeichen (o = name) und eigene Werte (name = 1), nicht '{}'", w[0])));
                 };
                 if w.get(1).map(|s| s.as_str()) != Some("=") { return Err((nr, format!("{} steht hier ohne =", z))); }
                 let Some(n) = w.get(2) else { return Err((nr, format!("{}: es fehlt ein Name", z))) };
-                ende(&w, 3).map_err(f)?;
+                let halt = if w.get(3).map(|s| s.as_str()) == Some("grip") { Some(halt(&w, 4).map_err(f)?) } else { None };
+                ende(&w, if halt.is_some() { 5 } else { 3 }).map_err(f)?;
                 if z == '@' { return Err((nr, "@ ist der Start der Figur".into())); }
-                offen.push((*i, z, n.clone(), nr));
+                offen.push((*i, z, n.clone(), halt, nr));
             }
         }
     }
+    let mut phasen = vec![];
     for v in verweise {
         let i = k.bauten.iter().position(|b| gleich(&b.name, &v.name)).ok_or_else(|| (v.zeile, format!("ein Ding {} gibt es nicht", v.name)))?;
-        let soll = match v.wie { Zeigt::Schaltet(_) => Some(Sorte::Tuer), Zeigt::Schiesst(_) | Zeigt::Held(..) => Some(Sorte::Schuss), Zeigt::Leitet(_) => Some(Sorte::Marke), Zeigt::Laesst => None };
+        let soll = match v.wie { Zeigt::Schaltet(_) => Some(Sorte::Tuer), Zeigt::Schiesst(..) | Zeigt::Held(..) => Some(Sorte::Schuss), Zeigt::Streut(_) => Some(Sorte::Gegenstand), Zeigt::Ruft(..) | Zeigt::Phase(_) => Some(Sorte::Gegner), Zeigt::Leitet(_) => Some(Sorte::Marke), Zeigt::Laesst => None };
         if soll.is_some_and(|s| s != k.bauten[i].sorte) {
             let was = KOEPFE.iter().find(|p| Some(p.1) == soll).map_or("", |p| p.0);
             return Err((v.zeile, format!("{} steht hier fuer ein Ding der Art {}", v.name, was)));
@@ -365,18 +415,33 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
             k.schuss = Some((i, pause, kostet));
             continue;
         }
+        if let Zeigt::Streut(n) = v.wie {
+            if k.bauten[i].gibt.as_ref().is_none_or(|g| g.1 <= 0) { return Err((v.zeile, format!("{} braucht gives mit mehr als 0, sonst gibt es nichts zu verlieren", v.name))); }
+            k.streut = Some((i, n));
+            continue;
+        }
         let b = &mut k.bauten[v.von];
         match v.wie {
             Zeigt::Schaltet(s) => b.schaltet = Some((s, i)),
-            Zeigt::Schiesst(n) => b.schiesst = Some((i, n)),
+            Zeigt::Schiesst(n, viele) => b.schiesst = Some((i, n, viele)),
+            Zeigt::Ruft(n, viele) => b.ruft = Some((i, n, viele)),
+            Zeigt::Phase(n) => { b.phase = Some((i, n)); phasen.push((v.von, v.zeile)); }
             Zeigt::Laesst => b.laesst = Some(i),
             Zeigt::Leitet(t) => b.leitet = Some((i, t)),
-            Zeigt::Held(..) => {}
+            Zeigt::Held(..) | Zeigt::Streut(_) => {}
         }
     }
-    for (l, z, n, nr) in offen {
+    // Jede Phase kommt mit weniger Leben als die davor; so ist keine zweimal dran.
+    for (i, zeile) in phasen {
+        let Some((z, n)) = k.bauten[i].phase else { continue };
+        if let Some((_, m)) = k.bauten[z].phase.filter(|p| p.1 >= n) {
+            return Err((zeile, format!("{} hat selbst phase mit {}, das muss weniger sein als {}", k.bauten[z].name, m, n)));
+        }
+    }
+    for (l, z, n, halt, nr) in offen {
         let was = match (Art::aus(&n), k.bauten.iter().position(|b| gleich(&b.name, &n))) {
-            (Some(a), _) => Was::Kachel(a),
+            (Some(a), _) => Was::Kachel(a, halt.unwrap_or(Kachel::neu(a, 0).glatt)),
+            (_, Some(_)) if halt.is_some() => return Err((nr, format!("grip steht hier nur bei einer Kachel -- bei {} gehoert es unter den Kopf", n))),
             (_, Some(i)) => Was::Ding(i),
             _ => return Err((nr, format!("'{}' ist weder eine Kachelart noch ein Ding der Datei", n))),
         };
@@ -439,9 +504,14 @@ fn held_zeile(k: &mut Katalog, w: &[String]) -> Result<Option<Zeigt>, String> {
         let kostet = if w.len() > 3 { Some(name(3)?.to_lowercase()) } else { None };
         return ende(w, 4).map(|_| Some(Zeigt::Held(pause, kostet)));
     }
+    if w[0] == "scatter" {
+        w.get(1).filter(|n| ist_name(n)).ok_or("scatter: es fehlt ein Name")?;
+        let n = if w.len() > 2 { ganz(w, 2, "scatter", 0, 256)? as u32 } else { 32 };
+        return ende(w, 3).map(|_| Some(Zeigt::Streut(n)));
+    }
     let x = if Werte::NAMEN.contains(&w[0].as_str()) { zahl(w, 1, &w[0])? } else { 0.0 };
     match k.werte.setzen(&w[0], x) {
-        None => Err(format!("{} kennt '{}' nicht -- es gibt {}", "hero", w[0], format!("size, shoot, {}", Werte::NAMEN.join(", ")))),
+        None => Err(format!("{} kennt '{}' nicht -- es gibt {}", "hero", w[0], format!("size, shoot, scatter, {}", Werte::NAMEN.join(", ")))),
         Some(Err((a, b))) => Err(format!("{} muss {} bis {} sein, nicht {}", w[0], a, b, x)),
         Some(Ok(())) => ende(w, 2).map(|_| None),
     }
@@ -492,6 +562,10 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
         (Marke, "air") => b.luft = true,
         (Marke, "checkpoint") => b.speicher = true,
         (Marke, "bounce") => { b.feder = ganz(w, 1, n, 1, 5000)? as f64; bis = 2; }
+        (Marke, "launch") => {
+            b.wurf = (ganz(w, 1, n, -3000, 3000)? as f64, if w.len() > 2 { ganz(w, 2, n, -3000, 3000)? as f64 } else { 0.0 });
+            bis = 3;
+        }
         (Marke, "wind") => { b.wind = (ganz(w, 1, n, -5000, 5000)? as f64, ganz(w, 2, n, -5000, 5000)? as f64); bis = 3; }
         (Marke, "opens" | "toggles" | "holds") => {
             name()?;
@@ -510,6 +584,7 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
             bis = 3;
         }
         (Plattform | Block, "bridge") => b.steg = true,
+        (Plattform | Tuer | Block | Kiste, "grip") => { b.glatt = halt(w, 1)?; bis = 2; }
         (Plattform, "blink") => {
             let fest = zeit(1, 10)?;
             let weg = if w.len() > 2 { zeit(2, 10)? } else { fest };
@@ -533,6 +608,7 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
         (Gegner, "walk") => b.geht = true,
         (Gegner, "edge") => b.kante = true,
         (Gegner, "fly") => b.fliegt = true,
+        (Gegner, "crawl") => b.kriecht = true,
         (Gegner, "free") => b.frei = true,
         (Gegner, "hop") => { b.huepft = zeit(1, 10)?; bis = 2; }
         (Gegner, "chase") => { b.jagt = ganz(w, 1, n, 1, 100_000)? as i32; bis = 2; }
@@ -540,7 +616,17 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
             b.welle = (ganz(w, 1, n, -1000, 1000)? as f64, if w.len() > 2 { zeit(2, 100)? } else { schritte(2000) } as f64);
             bis = 3;
         }
-        (Gegner, "shoot") => { name()?; zeigt = Some(Zeigt::Schiesst(zeit(2, 50)?)); bis = 3; }
+        (Gegner, "shoot") => {
+            name()?;
+            zeigt = Some(Zeigt::Schiesst(zeit(2, 50)?, if w.len() > 3 { ganz(w, 3, n, 1, 18)? as i32 } else { 1 }));
+            bis = 4;
+        }
+        (Gegner, "calls") => {
+            name()?;
+            zeigt = Some(Zeigt::Ruft(zeit(2, 50)?, if w.len() > 3 { ganz(w, 3, n, 1, 100)? as usize } else { 3 }));
+            bis = 4;
+        }
+        (Gegner, "phase") => { name()?; zeigt = Some(Zeigt::Phase(ganz(w, 2, n, 1, 1_000_000)?)); bis = 3; }
         (Gegner, "stomp") => { b.tritt = ganz(w, 1, n, 0, 1_000_000)?; bis = 2; }
         (Gegner, "shell") => {
             b.panzer = Some((ganz(w, 1, n, 10, 1000)? as f64, if w.len() > 2 { zeit(2, 100)? } else { schritte(5000) },
@@ -610,10 +696,11 @@ impl Katalog {
             for tx in 0..breite {
                 let c = z.next().unwrap_or('.');
                 let was = wie.and_then(|l| self.levels[l].zeichen.get(&c).copied())
-                    .or_else(|| ARTEN.iter().find(|a| a.2 == c && c != '\0').map(|a| Was::Kachel(a.1)));
-                let mut art = Art::Leer;
+                    .or_else(|| ARTEN.iter().find(|a| a.2 == c && c != '\0').map(|a| Was::Kachel(a.1, Kachel::neu(a.1, 0).glatt)));
+                let mut kachel = Kachel::neu(Art::Leer, 0);
                 match was {
-                    Some(Was::Kachel(a)) => art = a,
+                    Some(Was::Kachel(Art::Leer, _)) => {}
+                    Some(Was::Kachel(art, glatt)) => kachel = Kachel { art, bild: c as i64, glatt },
                     Some(Was::Ding(b)) => k.dinge.push(self.stelle(b, tx as i32, ty as i32)),
                     None if c == '@' => {
                         if start.is_some() { return Err((*nr, "@ steht schon da".into())); }
@@ -621,9 +708,8 @@ impl Katalog {
                     }
                     None => return Err((*nr, format!("das Zeichen '{}' kennt das Level nicht", c))),
                 }
-                let mut kachel = Kachel { art, bild: if art == Art::Leer { 0 } else { c as i64 } };
                 // Ein Ding im Becken steht im Wasser und nicht in einem Loch darin.
-                if !matches!(was, Some(Was::Kachel(_))) {
+                if !matches!(was, Some(Was::Kachel(..))) {
                     let i = k.kacheln.len();
                     let nass = |j: Option<usize>| j.map(|j| k.kacheln[j]).filter(|k| k.art == Art::Wasser);
                     let links = if tx > 0 { i.checked_sub(1) } else { None };
@@ -641,11 +727,19 @@ fn karte_bauen_(k: &Katalog, i: usize) -> Result<Karte, Fehl> {
     let l = &k.levels[i];
     let mut q = k.aus_reihen(&l.name, &l.titel, &l.reihen, Some(i)).map_err(|(z, s)| (if z == 0 { l.zeile } else { z }, s))?;
     q.treibt = l.treibt;
-    for &(nr, (x, y, b, h)) in &l.raeume {
+    q.werte = l.werte.clone();
+    for (n, &(nr, (x, y, b, h))) in l.raeume.iter().chain(&l.geheim).enumerate() {
         if x + b > q.breite || y + h > q.hoehe {
             return Err((nr, format!("der Raum {} {} {} {} ragt aus dem Level ({} x {} Kacheln)", x, y, b, h, q.breite, q.hoehe)));
         }
-        q.raeume.push((x * k.t, y * k.t, b * k.t, h * k.t));
+        let r = (x * k.t, y * k.t, b * k.t, h * k.t);
+        if n < l.raeume.len() { q.raeume.push(r); } else { q.geheim.push(r); }
+    }
+    for &(nr, (x, y, d, _), tempo) in &l.loopings {
+        if x + d > q.breite || y + d > q.hoehe {
+            return Err((nr, format!("der Looping {} {} {} ragt aus dem Level ({} x {} Kacheln)", x, y, d, q.breite, q.hoehe)));
+        }
+        q.loopings.push(((x * k.t, y * k.t, d * k.t, d * k.t), tempo));
     }
     Ok(q)
 }

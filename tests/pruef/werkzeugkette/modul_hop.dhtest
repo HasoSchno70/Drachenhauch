@@ -657,6 +657,67 @@ HOP_X: den Spieler -1 gibt es nicht (Anzahl: 2)
 HOP_SET_PLAYERS: count muss 1 bis 4 sein, nicht 5
 HOP_X: den Spieler 1 gibt es nicht (Anzahl: 1)
 
+=== das bild teilt sich
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_NEW("")
+HOP_SET_PLAYERS(h, 2)
+HOP_LEVEL_NEW(h, [REPEAT$(".", 60), REPEAT$(".", 60), REPEAT$(".", 60), REPEAT$(".", 30) + "@" + REPEAT$(".", 29), REPEAT$("#", 60)])
+SUB laufen(bilder AS INTEGER, x AS FLOAT)
+    DIM i AS INTEGER
+    FOR i = 1 TO bilder
+        HOP_SET_INPUT(h, x, 0, FALSE, player: 0)
+        HOP_SET_INPUT(h, -x, 0, FALSE, player: 1)
+        HOP_STEP(h, 1 / 60)
+    NEXT
+    PRINT HOP_APART(h);
+END SUB
+TRY
+    PRINT HOP_CAMERA_X(h, 1)
+CATCH e
+    PRINT e
+END TRY
+' Ohne gemeinsame Kamera gibt es nichts zu teilen.
+laufen(1, 0)
+HOP_CAMERA_SET(h, 240, 80)
+HOP_CAMERA_SET(h, 120, 80, 0, 0, player: 0)
+HOP_CAMERA_SET(h, 120, 80, 0, 0, player: 1)
+laufen(1, 0)
+laufen(100, 1)
+PRINT
+DIM p AS INTEGER
+FOR p = 0 TO 1
+    PRINT ABS(HOP_CAMERA_X(h, p) + 60 - HOP_X(h, p) - 8) < 12; " "; HOP_CAMERA_Y(h, p)
+NEXT
+PRINT ABS(HOP_CAMERA_X(h, 1) - HOP_CAMERA_X(h, 0)) > 150; " "; HOP_CAMERA_X(h) = HOP_CAMERA_X(h, -1)
+laufen(95, -1)
+laufen(30, 0)
+PRINT
+TRY
+    HOP_CAMERA_SET(h, 120, 80, player: 2)
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+HOP_CAMERA_X: Spieler 1 hat noch keine eigene Kamera -- erst HOP_CAMERA_SET mit player
+FALSEFALSETRUE
+TRUE 0.0
+TRUE 0.0
+TRUE TRUE
+FALSEFALSE
+HOP_CAMERA_SET: den Spieler 2 gibt es nicht (Anzahl: 2)
+
 === karten aus tiled und aus reihen
 IMPORT "helfer.dh"
 cargoBauen(HOP_QUELLE, "hop", CWD$())
@@ -795,7 +856,7 @@ IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
 CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 --- erwartet
 0
-HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, shoot, speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, grow, push, climb, swim, breath, belt, health, safe
+HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, shoot, scatter, speed, run, accel, brake, air, momentum, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, roll, spin, grow, push, climb, swim, grip, breath, belt, health, safe
 HOP_NEW: kurz:2: speed muss 0 bis 5000 sein, nicht -4
 HOP_NEW: kurz:2: item kennt 'bridge' nicht -- es gibt size, gives, heals, safe, boost, back, name = ...
 HOP_NEW: kurz:2: 'licht' ist weder eine Kachelart noch ein Ding der Datei
@@ -804,7 +865,7 @@ HOP_NEW: kurz:3: das Zeichen '?' kennt das Level nicht
 HOP_LOAD: kann fehlt.hop nicht lese
 HOP_X: es laeuft kein Level -- erst HOP_LEVEL_START
 HOP_LEVEL_TITLE$: das Level b gibt es nicht
-HOP_GET: die Figur hat keinen Wert spped -- es gibt speed, run, accel, brake, air, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, grow, push, climb, swim, breath, belt, health, safe
+HOP_GET: die Figur hat keinen Wert spped -- es gibt speed, run, accel, brake, air, momentum, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, roll, spin, grow, push, climb, swim, grip, breath, belt, health, safe
 HOP_COUNT: nichts zaehlt lciht (gives oder HOP_SET_COUNT)
 -> 
 HOP_THING_X: das Ding 1 gibt es nicht (das Level hat 1)
@@ -827,7 +888,7 @@ IMPORT "helfer.dh"
 cargoBauen(HOP_QUELLE, "hop", CWD$())
 dlStarten(["main.dh"])
 PRINT dlCode
-PRINT INSTR(dlErr, "HOP_NEW: kurz:2: hero does not know 'spped' -- there are size, shoot, speed") >= 0
+PRINT INSTR(dlErr, "HOP_NEW: kurz:2: hero does not know 'spped' -- there are size, shoot, scatter, speed") >= 0
 PRINT INSTR(dlErr, "kennt") < 0
 --- datei main.dh
 IMPORT "hop"
@@ -1453,6 +1514,112 @@ CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 TRUE 1
 22.0 0.0 299.5 5
 
+=== ein gegner kriecht ringsum
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+enemy kaefer
+  size 10 10
+  speed 60
+  crawl
+level a
+  k = kaefer
+  map
+    ########
+    #......#
+    #..k..@#
+    ########
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_LEVEL_START(h, "a")
+DIM k AS INTEGER = HOP_THINGS(h, "kaefer")[0]
+DIM i AS INTEGER
+DIM alt AS INTEGER = -1
+FOR i = 1 TO 300
+    HOP_STEP(h, 1 / 60)
+    DIM w AS INTEGER = HOP_THING_GET(h, k, "angle")
+    IF w <> alt THEN PRINT w; " "; HOP_THING_STATE$(h, k); " "; HOP_THING_FACING(h, k)
+    alt = w
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+0 run -1
+90 run -1
+180 run -1
+270 run -1
+0 run -1
+90 run -1
+180 run -1
+
+=== die zeichenhilfe dreht, was an decke und wand haengt
+' Das Bild ist unten gruen und oben rot; gruen liegt an der Flaeche.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_LEVEL_START(h, "a")
+SCREEN(160, 96, "hop")
+DIM z AS RENDERTARGET = RENDERTARGET_NEW(12, 12, TRUE)
+RENDERTARGET_BEGIN(z)
+BOX(0, 0, 11, 5, RGB(255, 0, 0))
+BOX(0, 6, 11, 11, RGB(0, 255, 0))
+RENDERTARGET_END()
+DIM v AS HopView = NEW HopView(h, 160, 96)
+v.SetImage("kaefer", RENDERTARGET_IMAGE(z))
+WHILE NOT QUITREQUESTED()
+    HOP_STEP(h, DELTA())
+    v.Draw()
+    FLIP()
+WEND
+PRINT "gezeichnet"
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei wald.hop
+enemy kaefer
+  size 12 12
+  speed 0
+  crawl
+level a
+  k = kaefer
+  map
+    ##########
+    #...k....#
+    #........#
+    #k......k#
+    #...k..@.#
+    ##########
+--- umgebung
+DHRT_FRAMES=20
+--- erwartet
+gezeichnet
+--- bild
+groesse 160 96
+72 18 #00FF00 +-6
+72 25 #FF0000 +-6
+18 58 #00FF00 +-6
+25 58 #FF0000 +-6
+141 58 #00FF00 +-6
+134 58 #FF0000 +-6
+72 77 #00FF00 +-6
+72 70 #FF0000 +-6
+
 === die zeichenhilfe zeigt ein level
 ' rust/module/hop/view.dh aus pakete/hop, wie es ein Paket dort ablegt.
 IMPORT "hop"
@@ -1514,13 +1681,844 @@ groesse 160 96
 112 20 #181C36 +-6
 126 92 #34444E +-6
 
+=== die zeichenhilfe teilt das bild
+' Zwei laufen auseinander: jeder hat seine Haelfte, dazwischen ein Strich.
+' Mit Split(FALSE) bleibt es ein Bild.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+HOP_SET_PLAYERS(h, 2)
+HOP_LEVEL_START(h, "a")
+SCREEN(160, 96, "hop")
+DIM v AS HopView = NEW HopView(h, 160, 96)
+DIM n AS INTEGER
+WHILE NOT QUITREQUESTED()
+    n = n + 1
+    HOP_SET_INPUT(h, IIF(n < 100, 1, 0), 0, FALSE, player: 0)
+    HOP_SET_INPUT(h, IIF(n < 100, -1, 0), 0, FALSE, player: 1)
+    HOP_STEP(h, DELTA())
+    v.Draw()
+    FLIP()
+WEND
+PRINT HOP_APART(h); " "; INT(HOP_X(h)); " "; INT(HOP_X(h, 1))
+v.Split(FALSE)
+v.Draw()
+PRINT v.camX = INT(HOP_CAMERA_X(h))
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei wald.hop
+level a
+  map
+    ..............................
+    ..............................
+    ..............................
+    ..............................
+    .............@................
+    ##############################
+--- umgebung
+DHRT_FRAMES=130
+--- erwartet
+TRUE 461 6
+TRUE
+--- bild
+groesse 160 96
+65 70 #E2605C +-6
+79 40 #000000 +-2
+88 70 #5BA0E0 +-6
+
+=== die zeichenhilfe kennt nebel, regen und hintergrund
+' Geprueft wird an Flaechen: Nebel faerbt den Himmel, der Huegel steht
+' dahinter, und unter dem Dach ist kein einziger Tropfen.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+DIM n AS INTEGER
+DIM bild AS IMAGE
+HOP_LEVEL_START(h, "regen")
+SCREEN(320, 96, "hop")
+DIM v AS HopView = NEW HopView(h, 320, 96)
+v.SetColor("hero", RGB(1, 1, 1))
+
+' Wie viele Punkte im Streifen nicht Himmel sind.
+FUNCTION punkte(x AS INTEGER, y AS INTEGER, w AS INTEGER, tall AS INTEGER) AS INTEGER
+    DIM i AS INTEGER
+    DIM j AS INTEGER
+    DIM z AS INTEGER
+    FOR i = x TO x + w - 1
+        FOR j = y TO y + tall - 1
+            IF GETPIXEL(bild, i, j) <> RGB(24, 28, 54) THEN z = z + 1
+        NEXT
+    NEXT
+    RETURN z
+END FUNCTION
+
+WHILE NOT QUITREQUESTED()
+    n = n + 1
+    IF n = 20 THEN
+        PRINT punkte(8, 4, 140, 50) > 40; " "; punkte(180, 34, 100, 40)
+        v.AddHills(RGB(0, 90, 0), 0.5, 60)
+        v.SetWeather("")
+    END IF
+    IF n = 26 THEN
+        PRINT HOP_LEVEL_GET(h, "weather"); " "; HOP_LEVEL_GET(h, "musik", "keine")
+        HOP_LEVEL_START(h, "nebel")
+    END IF
+    v.Draw()
+    IF n = 19 OR n = 25 OR n = 31 THEN
+        SCREENSHOT_SAVE("b.png")
+        bild = LOADIMAGE("b.png")
+    END IF
+    IF n = 25 THEN PRINT GETPIXEL(bild, 8, 70) = RGB(0, 90, 0); " "; GETPIXEL(bild, 8, 4) = RGB(24, 28, 54)
+    IF n = 31 THEN PRINT (GETPIXEL(bild, 8, 4) BAND 255) > 100
+    FLIP()
+WEND
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei wald.hop
+level regen
+  weather = "rain"
+  weather_amount = 4
+  map
+    ....................
+    ..........#########.
+    ....................
+    ....................
+    .@..................
+    ####################
+level nebel
+  fog = 0.8
+  map
+    ....................
+    ....................
+    ....................
+    ....................
+    .@..................
+    ####################
+--- umgebung
+DHRT_FRAMES=33
+--- erwartet
+TRUE 0
+TRUE TRUE
+rain keine
+TRUE
+
+=== ein boss mit phasen und lebensbalken
+' Der Balken steht unten, 160 Pixel breit ab 80; er zeigt den Boss nur, wenn man
+' ihn sieht.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("burg.hop")
+DIM n AS INTEGER
+DIM d AS INTEGER
+DIM e AS STRING
+HOP_LEVEL_START(h, "a")
+SCREEN(320, 96, "hop")
+DIM v AS HopView = NEW HopView(h, 320, 96)
+v.SetColor("hero", RGB(200, 1, 1))
+DIM boss AS INTEGER = HOP_THINGS(h, "riese")[0]
+
+FUNCTION balken() AS INTEGER
+    DIM x AS INTEGER
+    DIM z AS INTEGER
+    SCREENSHOT_SAVE("b.png")
+    DIM bild AS IMAGE = LOADIMAGE("b.png")
+    FOR x = 80 TO 239
+        IF GETPIXEL(bild, x, 86) = RGB(200, 1, 1) THEN z = z + 1
+    NEXT
+    RETURN z
+END FUNCTION
+
+WHILE NOT QUITREQUESTED()
+    n = n + 1
+    IF n = 5 THEN PRINT HOP_THING_KIND$(h, boss); " "; HOP_THING_HURT(h, boss, 5)
+    HOP_STEP(h, 1 / 60)
+    e = HOP_NEXT$(h)
+    WHILE e <> ""
+        PRINT e; " "; HOP_THING_KIND$(h, HOP_EVENT_THING(h))
+        e = HOP_NEXT$(h)
+    WEND
+    v.Draw()
+    IF n = 4 THEN PRINT balken()
+    IF n = 10 THEN
+        PRINT balken(); " "; HOP_THING_GET(h, boss, "health"); " "; HOP_THING_GET(h, boss, "max_health"); " "; HOP_THING_GET(h, boss, "width")
+        PRINT LEN(HOP_THINGS(h, "riese")); LEN(HOP_THINGS(h, "zornig")); " "; HOP_THING_GET(h, boss, "boss")
+        ' Gleich danach trifft ihn nichts.
+        PRINT HOP_THING_HURT(h, boss, 5)
+        HOP_SET_POS(h, 24, 80)
+    END IF
+    IF n = 90 THEN PRINT balken()
+    FLIP()
+WEND
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei burg.hop
+enemy riese
+  size 16 30
+  health 10
+  boss = "Riese"
+  phase zornig 5
+enemy zornig
+  size 30 30
+level a
+  r = riese
+  map
+    .......................................................
+    .......................................................
+    .......................................................
+    .......................................................
+    ..............................................@..r.....
+    #######################################################
+--- umgebung
+DHRT_FRAMES=95
+--- erwartet
+160
+riese TRUE
+hit zornig
+phase zornig
+80 5 10 30
+11 Riese
+FALSE
+0
+
+=== ein geheimer raum sieht aus wie wand
+' Auch das Gras darunter und was oben herausragt verraten ihn nicht.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("berg.hop")
+DIM n AS INTEGER
+DIM e AS STRING
+HOP_LEVEL_START(h, "a")
+SCREEN(320, 96, "hop")
+DIM v AS HopView = NEW HopView(h, 320, 96)
+v.SetColor("solid", RGB(90, 50, 20))
+
+' Was am Berg nicht Erde ist.
+FUNCTION fremd() AS INTEGER
+    DIM x AS INTEGER
+    DIM y AS INTEGER
+    DIM z AS INTEGER
+    SCREENSHOT_SAVE("b.png")
+    DIM bild AS IMAGE = LOADIMAGE("b.png")
+    FOR x = 160 TO 255
+        FOR y = 34 TO 95
+            IF GETPIXEL(bild, x, y) <> RGB(90, 50, 20) THEN z = z + 1
+        NEXT
+    NEXT
+    RETURN z
+END FUNCTION
+
+WHILE NOT QUITREQUESTED()
+    n = n + 1
+    HOP_STEP(h, 1 / 60)
+    e = HOP_NEXT$(h)
+    WHILE e <> ""
+        PRINT e; " "; HOP_EVENT_PLAYER(h); " "; HOP_SECRETS(h, TRUE)
+        e = HOP_NEXT$(h)
+    WEND
+    v.Draw()
+    IF n = 5 THEN
+        PRINT fremd(); " "; HOP_SECRETS(h); HOP_SECRETS(h, TRUE); " "; HOP_COVER(h, 10, 4); " "; HOP_COVER(h, 9, 4)
+        v.seeThrough = TRUE
+    END IF
+    IF n = 10 THEN
+        PRINT fremd() > 3000
+        v.seeThrough = FALSE
+        HOP_SET_POS(h, 168, 80)
+    END IF
+    IF n = 20 THEN PRINT HOP_COVER(h, 10, 4) > 0.3; " "; HOP_COVER(h, 10, 4) < 0.8
+    IF n = 50 THEN PRINT fremd() > 3000; " "; HOP_COVER(h, 10, 4)
+    FLIP()
+WEND
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei berg.hop
+hero
+  size 10 20
+item fahne
+  size 12 40
+level a
+  f = fahne
+  secret 10 3 6 2
+  map
+    ....................
+    ..........##########
+    ..........##########
+    ................####
+    .@............f.####
+    ####################
+--- umgebung
+DHRT_FRAMES=55
+--- erwartet
+0 10 1.0 0.0
+TRUE
+secret 0 1
+TRUE TRUE
+TRUE 0.0
+
+=== ein looping in der zeichenhilfe
+' Der Ring steht hinter dem Boden; oben haengt die Figur kopfueber an ihm.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("ring.hop")
+DIM n AS INTEGER
+DIM e AS STRING
+DIM halt AS INTEGER
+DIM bild AS IMAGE
+HOP_LEVEL_START(h, "a")
+SCREEN(480, 144, "hop")
+DIM v AS HopView = NEW HopView(h, 480, 144)
+v.SetColor("loop", RGB(1, 200, 1))
+v.SetColor("hero", RGB(200, 1, 1))
+PRINT HOP_LOOPS(h); " "; HOP_LOOP_X(h, 0); " "; HOP_LOOP_Y(h, 0); " "; HOP_LOOP_RADIUS(h, 0)
+TRY
+    PRINT HOP_LOOP_X(h, 1)
+CATCH err
+    PRINT err
+END TRY
+
+WHILE NOT QUITREQUESTED()
+    n = n + 1
+    HOP_SET_INPUT(h, 1, 0, FALSE)
+    ' Oben angekommen bleibt alles einen Moment stehen.
+    IF halt = 0 AND ABS(HOP_ANGLE(h)) > 170 THEN
+        halt = n
+        PRINT "oben "; HOP_Y(h) < 36; " "; HOP_STATE$(h)
+    END IF
+    IF halt = 0 OR n > halt + 5 THEN HOP_STEP(h, 1 / 60)
+    e = HOP_NEXT$(h)
+    WHILE e <> ""
+        PRINT e
+        e = HOP_NEXT$(h)
+    WEND
+    v.Draw()
+    IF n = 4 OR (halt > 0 AND n = halt + 4) THEN
+        SCREENSHOT_SAVE("b.png")
+        bild = LOADIMAGE("b.png")
+    END IF
+    IF n = 4 THEN PRINT GETPIXEL(bild, 232, 30) = RGB(1, 200, 1); " "; GETPIXEL(bild, 232, 115) = RGB(1, 200, 1)
+    IF halt > 0 AND n = halt + 4 THEN PRINT GETPIXEL(bild, INT(HOP_X(h)), INT(HOP_Y(h)) + 12) = RGB(200, 1, 1); " "; GETPIXEL(bild, INT(HOP_X(h)), INT(HOP_Y(h)) - 6) = RGB(200, 1, 1)
+    FLIP()
+WEND
+PRINT HOP_ANGLE(h); " "; HOP_X(h) > 300; " "; HOP_ON_GROUND(h)
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei ring.hop
+hero
+  size 10 20
+  momentum 600
+mark m
+  launch 420
+level a
+  m = m
+  loop 12 2 5
+  map
+    ..............................
+    ..............................
+    ..............................
+    ..............................
+    ..............................
+    ..............................
+    .@.........m..................
+    ##############################
+    ##############################
+--- umgebung
+DHRT_FRAMES=170
+--- erwartet
+1 232.0 72.0 40.0
+HOP_LOOP_X: den Looping 1 gibt es nicht (im Level sind 1)
+TRUE FALSE
+spring
+loop
+oben TRUE run
+TRUE FALSE
+0.0 TRUE TRUE
+
+=== verlorene ringe in der zeichenhilfe
+' Ein Treffer kostet die Ringe statt Leben; sie fliegen umher, flackern und vergehen.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("ringe.hop")
+DIM n AS INTEGER
+DIM e AS STRING
+DIM ring AS INTEGER
+DIM rest AS INTEGER = 9999
+DIM vorher AS INTEGER
+DIM bild AS IMAGE
+
+' Wie viele Punkte im Bild die Farbe der Ringe haben.
+FUNCTION punkte() AS INTEGER
+    SCREENSHOT_SAVE("b.png")
+    bild = LOADIMAGE("b.png")
+    DIM zahl AS INTEGER
+    DIM x AS INTEGER
+    DIM y AS INTEGER
+    FOR y = 0 TO 95
+        FOR x = 0 TO 319
+            IF GETPIXEL(bild, x, y) = RGB(1, 200, 1) THEN zahl = zahl + 1
+        NEXT
+    NEXT
+    RETURN zahl
+END FUNCTION
+
+HOP_LEVEL_START(h, "a")
+SCREEN(320, 96, "hop")
+DIM v AS HopView = NEW HopView(h, 320, 96)
+v.SetColor("ring", RGB(1, 200, 1))
+HOP_SET_COUNT(h, "rings", 5)
+PRINT HOP_HURT(h); " "; HOP_HEALTH(h); " "; HOP_COUNT(h, "rings"); " "; LEN(HOP_THINGS(h, "ring"))
+e = HOP_NEXT$(h)
+WHILE e <> ""
+    PRINT e
+    e = HOP_NEXT$(h)
+WEND
+ring = HOP_THINGS(h, "ring")[0]
+PRINT HOP_THING_GET(h, ring, "left")
+
+WHILE NOT QUITREQUESTED()
+    n = n + 1
+    HOP_SET_INPUT(h, 0, 0, FALSE)
+    HOP_STEP(h, 1 / 60)
+    vorher = rest
+    rest = 0
+    FOR EACH ring IN HOP_THINGS(h, "ring")
+        rest = INT(HOP_THING_GET(h, ring, "left", 0))
+    NEXT
+    v.Draw()
+    ' Das Bildschirmfoto hinkt ein, zwei Bilder hinterher: geprueft wird mitten in
+    ' einer Phase (unter 1,5 s versteckt, unter 1,4 s wieder da).
+    IF n = 5 THEN PRINT "zu sehen "; punkte() > 0
+    IF vorher >= 1440 AND rest < 1440 THEN PRINT "versteckt "; punkte()
+    IF vorher >= 1340 AND rest < 1340 THEN PRINT "wieder da "; punkte() > 0
+    FLIP()
+WEND
+PRINT LEN(HOP_THINGS(h, "ring")); " "; HOP_HEALTH(h)
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei ringe.hop
+hero
+  health 2
+  scatter ring
+item ring
+  size 6 6
+  gives rings
+level a
+  map
+    ....................
+    ....................
+    ....................
+    ....................
+    .........@..........
+    ####################
+--- umgebung
+DHRT_FRAMES=300
+--- erwartet
+TRUE 2 0 5
+hurt
+scatter
+4267.0
+zu sehen TRUE
+versteckt 0
+wieder da TRUE
+0 2
+
+=== im editor malen
+' Es aendert sich die Karte, sonst nichts in der Datei: Kommentare, Titel und
+' Leerzeilen bleiben. Was neu im Level ist, bekommt ein Zeichen.
+DIM spur AS ARRAY OF STRING = ["e 0 7 0 0 0 0"]
+DIM bei AS INTEGER = 3
+SUB tu(art AS INTEGER, a AS INTEGER = 0, b AS INTEGER = 0)
+    ARRAY_PUSH(spur, "e " + STR$(bei) + " " + STR$(art) + " " + STR$(a) + " " + STR$(b) + " 0 0")
+    bei = bei + 3
+END SUB
+' Die Maus auf die Mitte einer Kachel.
+SUB hin(x AS INTEGER, y AS INTEGER)
+    tu(7, ROUND((x * 16 + 8 - camX) * 2), ROUND((BAR + y * 16 + 8 - camY) * 2))
+END SUB
+SUB ziehen(x AS INTEGER, y AS INTEGER, x2 AS INTEGER, y2 AS INTEGER, taste AS INTEGER = 0)
+    hin(x, y)
+    tu(6, taste)
+    hin(x2, y2)
+    tu(5, taste)
+END SUB
+SUB tasteMit(halten AS INTEGER, taste AS INTEGER)
+    tu(2, halten)
+    tu(2, taste)
+    tu(1, taste)
+    tu(1, halten)
+END SUB
+SUB waehlen(x AS INTEGER, y AS INTEGER)
+    tu(7, x, y)
+    tu(6)
+    tu(5)
+END SUB
+' Die Feder (zweite in der Liste) auf eine Kachel, und eine Reihe davon.
+waehlen(1100, 256)
+ziehen(6, 2, 8, 2)
+' Eine vereiste Schraege bekommt ihr eigenes Zeichen, eine gewoehnliche nicht.
+waehlen(1086, 190)
+ziehen(5, 0, 5, 0)
+waehlen(1128, 64)
+ziehen(6, 1, 6, 1)
+' Ein Rechteck aus festen Kacheln (Umschalt), eine wieder weg (rechts).
+waehlen(1044, 64)
+tu(2, 340)
+ziehen(8, 0, 10, 1)
+tu(1, 340)
+ziehen(10, 0, 10, 0, 1)
+' Das Licht wird aufgenommen (Strg) und noch einmal gesetzt.
+tu(2, 341)
+ziehen(3, 1, 3, 1)
+tu(1, 341)
+ziehen(0, 0, 0, 0)
+' Eine Reihe am Himmel dazu, eine Spalte rechts; ein Strich zuviel geht zurueck.
+ziehen(5, -1, 5, -2)
+ziehen(12, 2, 13, 2)
+ziehen(1, 0, 4, 0)
+tasteMit(341, 90)
+' Der Start bleibt, auch unter dem Pinsel.
+ziehen(0, 2, 2, 2)
+tasteMit(341, 83)
+tu(1, 340)
+FILE_WRITE("ev.txt", "c " + STR$(LEN(spur)) + CHR$(10) + JOIN$(spur, CHR$(10)) + CHR$(10) + CHR$(10))
+AUTOMATION_PLAY("ev.txt")
+--- programm ../../../rust/module/hop/editor.dh nach DIM frame AS INTEGER
+--- einschub nach     FLIP()
+IF frame > bei + 3 THEN leave = TRUE
+--- argumente
+wald.hop
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei wald.hop
+// Der Wald. Nur die Karte wird gemalt.
+hero
+  speed 120   // gemuetlich
+
+item licht
+  gives licht
+item feder
+  boost air_jumps 1
+
+level a "Am Anfang"
+  o = licht // gelb
+  room 0 0 12 5
+  secret 0 0 2 1 // hier
+  loop 3 0 3 // ring
+  map
+    ............
+    ...o........
+    .@..........
+    ############
+    ############
+
+// Ende
+--- umgebung
+DHRT_FRAMES=600
+--- nachher
+IMPORT "helfer.dh"
+PRINT JOIN$(FILE_READ_LINES("wald.hop"), CHR$(10))
+--- erwartet
+// Der Wald. Nur die Karte wird gemalt.
+hero
+  speed 120   // gemuetlich
+
+item licht
+  gives licht
+item feder
+  boost air_jumps 1
+
+level a "Am Anfang"
+  o = licht // gelb
+  f = feder
+  s = slope_down grip 0.12
+  room 0 0 13 6
+  secret 0 1 2 1 // hier
+  loop 3 1 3 // ring
+  map
+    .............
+    o....s..##...
+    ...o..\.###..
+    o@o...fff....
+    #############
+    #############
+
+// Ende
+
+=== glatter boden
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+level see
+  e = slope_down grip 0.12
+  i = ice
+  map
+    ..@........\
+    ##e.........
+    ###e........
+    ####iiiiiii#
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+DIM i AS INTEGER
+HOP_LEVEL_START(h, "see")
+PRINT HOP_TILE_GRIP(h, 2, 1); " "; HOP_TILE_GRIP(h, 5, 3); " "; HOP_TILE_GRIP(h, 0, 1); " "; HOP_TILE_GRIP(h, -1, 0)
+FOR i = 1 TO 20
+    HOP_STEP(h, 1 / 60)
+NEXT
+PRINT HOP_STATE$(h); " "; HOP_VX(h) > 20
+' Das Bild kommt von einer gleich glatten Kachel.
+PRINT HOP_SET_TILE(h, 8, 0, "slope_down", grip: 0.12); " "; HOP_TILE_GRIP(h, 8, 0); " "; CHR$(HOP_TILES(h, 8, 0, 1, 1)[0])
+PRINT HOP_SET_TILE(h, 9, 0, "solid", grip: 0.5); " "; HOP_TILE_GRIP(h, 9, 0); " "; CHR$(HOP_TILES(h, 9, 0, 1, 1)[0])
+TRY
+    HOP_SET_TILE(h, 9, 0, "solid", grip: 2)
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+0.12 0.12 1.0 1.0
+slip TRUE
+TRUE 0.12 e
+TRUE 0.5 #
+HOP_SET_TILE: grip muss 0 bis 1 sein, nicht 2
+
+=== schwung und rollen
+IMPORT "helfer.dh"
+cargoBauen(HOP_QUELLE, "hop", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei wald.hop
+item umhang
+  boost momentum 300
+  boost roll 12
+  boost spin 300
+enemy g
+  size 10 10
+mark w
+  launch 250
+level a
+  u = umhang
+  g = g
+  w = w
+  map
+    @.u.....g.....w.............
+    ############################
+--- datei main.dh
+IMPORT "hop"
+DIM h AS HOP = HOP_LOAD("wald.hop")
+DIM e AS STRING
+HOP_LEVEL_START(h, "a")
+
+SUB lauf(n AS INTEGER, x AS FLOAT, y AS FLOAT, springen AS BOOLEAN = FALSE)
+    DIM i AS INTEGER
+    FOR i = 1 TO n
+        HOP_SET_INPUT(h, x, y, springen)
+        HOP_STEP(h, 1 / 60)
+    NEXT
+    e = HOP_NEXT$(h)
+    WHILE e <> ""
+        PRINT e; " ";
+        e = HOP_NEXT$(h)
+    WEND
+    PRINT HOP_STATE$(h); " "; HOP_GET(h, "height")
+END SUB
+
+lauf(25, 1, 0)
+lauf(10, 0, 0)
+lauf(2, 0, 1)
+lauf(2, 0, 1, TRUE)
+lauf(50, 0, 0)
+lauf(60, 1, 0)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+--- erwartet
+0
+item run 22.0
+idle 22.0
+idle 22.0
+charge spin 12.0
+roll hit kill roll 12.0
+spring roll 12.0
+
+=== der editor haelt die datei spielbar
+' Was hop nicht lesen kann, macht er nicht mit. Zeilenenden bleiben, und was
+' jemand woanders dazuschreibt, steht gleich in der Liste.
+DIM spur AS ARRAY OF STRING = ["e 0 7 0 0 0 0"]
+DIM bei AS INTEGER = 3
+SUB tu(art AS INTEGER, a AS INTEGER = 0, b AS INTEGER = 0)
+    ARRAY_PUSH(spur, "e " + STR$(bei) + " " + STR$(art) + " " + STR$(a) + " " + STR$(b) + " 0 0")
+    bei = bei + 3
+END SUB
+' Die Maus auf die Mitte einer Kachel.
+SUB hin(x AS INTEGER, y AS INTEGER)
+    tu(7, ROUND((x * 16 + 8 - camX) * 2), ROUND((BAR + y * 16 + 8 - camY) * 2))
+END SUB
+SUB ziehen(x AS INTEGER, y AS INTEGER, x2 AS INTEGER, y2 AS INTEGER, taste AS INTEGER = 0)
+    hin(x, y)
+    tu(6, taste)
+    hin(x2, y2)
+    tu(5, taste)
+END SUB
+SUB tasteMit(halten AS INTEGER, taste AS INTEGER)
+    tu(2, halten)
+    tu(2, taste)
+    tu(1, taste)
+    tu(1, halten)
+END SUB
+SUB waehlen(x AS INTEGER, y AS INTEGER)
+    tu(7, x, y)
+    tu(6)
+    tu(5)
+END SUB
+' So schmal, dass der Start draussen waere: geht nur bis zu ihm.
+hin(-1, 1)
+tu(6)
+hin(1, 1)
+hin(4, 1)
+tu(5)
+waehlen(92, 16)
+DIM runde AS INTEGER
+tu(1, 340)
+FILE_WRITE("ev.txt", "c " + STR$(LEN(spur)) + CHR$(10) + JOIN$(spur, CHR$(10)) + CHR$(10) + CHR$(10))
+AUTOMATION_PLAY("ev.txt")
+--- programm ../../../rust/module/hop/editor.dh nach DIM frame AS INTEGER
+--- einschub nach     FLIP()
+runde = runde + 1
+IF runde = 18 THEN PRINT level; " "; columns; " "; message
+IF runde = 70 THEN
+    PRINT level; " "; columns; " "; text <> saved; " "; message
+    SaveFile()
+    ' Halb geschrieben: es bleibt, wie es war, bis die Datei wieder stimmt.
+    FILE_WRITE(path, REPLACE$(text, "hero", "enemy"))
+    seenAt = 0
+END IF
+IF runde = 125 THEN
+    PRINT message; " "; text = saved
+    FILE_WRITE(path, REPLACE$(text, "hero", "enemy igel" + CHR$(13) + CHR$(10) + "hero"))
+    seenAt = 0
+END IF
+IF runde = 190 THEN
+    PRINT JOIN$(thingNames, " "); " "; level
+    ' Anderswo geaendert, waehrend hier gemalt wurde: erst beim zweiten Mal.
+    Put(5, 5, "#")
+    TakeGrid()
+    savedAt = 0
+    SaveFile()
+    PRINT text = saved; " "; message
+    SaveFile()
+    PRINT text = saved; " "; TEXT_COUNT(text, CHR$(10)) = TEXT_COUNT(text, CHR$(13) + CHR$(10))
+    StartPlay(FALSE)
+END IF
+IF runde = 210 THEN PRINT playing; " "; HOP_TIME(game) > 0.2
+--- argumente
+wald.hop
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+FILE_WRITE("wald.hop", JOIN$(["hero", "level a", "  map", "    ..@....", "    #######"], CHR$(13) + CHR$(10)) + CHR$(13) + CHR$(10))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- umgebung
+DHRT_FRAMES=215
+--- erwartet
+a 5 wald.hop:4: es fehlt der Start der Figur (@)
+level1 40 TRUE Neues Level. Wie es heißt, steht in der Datei.
+wald.hop:1: enemy: es fehlt ein Name TRUE
+igel level1
+FALSE Die Datei wurde woanders geändert. Nochmal speichern ersetzt sie.
+TRUE TRUE
+TRUE TRUE
+
 === das beispiel laternenwald besteht --check
 ' examples/laternenwald braucht das Modul; der Lauf ueber alle Beispiele
 ' (dhrt_check.dhtest) uebergeht es darum, hier wird es mit dem frisch
 ' gebauten geprueft.
 IMPORT "helfer.dh"
 COPYFILE(BEISPIEL, "main.dh")
-cargoBauen(HOP_QUELLE, "hop", CWD$())
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
 dlStarten(["--check", "main.dh"])
 PRINT dlCode
 PRINT dlAus;
@@ -1529,6 +2527,7 @@ IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
 CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 CONST BEISPIEL = "{sammlung}/../../../examples/laternenwald/main.dh"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
 --- erwartet
 0
 []
@@ -1536,8 +2535,8 @@ CONST BEISPIEL = "{sammlung}/../../../examples/laternenwald/main.dh"
 === im laternenwald laufen und springen
 ' Mit Tasten aus einer Aufnahme: nach rechts ueber den ersten Huegel (zwei
 ' Lichter, die erste Laterne geht an), ein Sprung ueber die Luecke dahinter.
-' Das Modul liegt in lib/ (DHRT_PATH), die Level neben der Kopie in
-' _programm/, beides von --- vorher.
+' Modul und Level liegen neben der Kopie in _programm/, beides von
+' --- vorher.
 DIM zeile AS STRING
 SUB merken()
     DIM an AS INTEGER = 0
@@ -1556,15 +2555,18 @@ AUTOMATION_PLAY("ev.txt")
 merken()
 --- vorher
 IMPORT "helfer.dh"
-DIR_CREATE("lib")
-cargoBauen(HOP_QUELLE, "hop", PATHJOIN(CWD$(), "lib"))
 IF NOT DIR_EXISTS("_programm") THEN DIR_CREATE("_programm")
+DIR_CREATE("_programm/pakete")
+DIR_CREATE("_programm/pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "_programm/pakete/hop")
+COPYFILE(HILFE, "_programm/pakete/hop/view.dh")
 COPYFILE(LEVEL, "_programm/wald.hop")
 --- datei helfer.dh
 IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
 CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 CONST LEVEL = "{sammlung}/../../../examples/laternenwald/wald.hop"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
 --- datei _programm/ev.txt
 # nach rechts (262), vor der Luecke ein Sprung (32)
 c 5
@@ -1575,7 +2577,6 @@ e 215 1 32 0 0 0
 e 230 1 262 0 0 0
 
 --- umgebung
-DHRT_PATH={fall}/lib
 DHRT_FRAMES=260
 --- erwartet
 0 Lichter, 0 Laterne
@@ -1593,7 +2594,7 @@ groesse 960 540
 
 === im laternenwald zu zweit
 ' Die 2 holt den Lehrling dazu. Danach laufen mit den Pfeilen nur noch er und
-' mit D die Waerterin.
+' mit D die Waerterin, bis sich das Bild teilt.
 DIM zeile AS STRING
 SUB merken()
     DIM jetzt AS STRING = STR$(HOP_PLAYERS(h))
@@ -1601,6 +2602,7 @@ SUB merken()
         DIM weg AS FLOAT = HOP_X(h, 1) - HOP_X(h)
         jetzt = jetzt + IIF(weg > 50, " Lehrling vorn", IIF(weg < -50, " Waerterin vorn", ""))
     END IF
+    IF HOP_APART(h) THEN jetzt = jetzt + ", geteilt"
     IF jetzt <> zeile THEN PRINT jetzt
     zeile = jetzt
 END SUB
@@ -1610,15 +2612,18 @@ AUTOMATION_PLAY("ev.txt")
 merken()
 --- vorher
 IMPORT "helfer.dh"
-DIR_CREATE("lib")
-cargoBauen(HOP_QUELLE, "hop", PATHJOIN(CWD$(), "lib"))
 IF NOT DIR_EXISTS("_programm") THEN DIR_CREATE("_programm")
+DIR_CREATE("_programm/pakete")
+DIR_CREATE("_programm/pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "_programm/pakete/hop")
+COPYFILE(HILFE, "_programm/pakete/hop/view.dh")
 COPYFILE(LEVEL, "_programm/wald.hop")
 --- datei helfer.dh
 IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
 IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
 CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 CONST LEVEL = "{sammlung}/../../../examples/laternenwald/wald.hop"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
 --- datei _programm/ev.txt
 # die 2 (50), dann nach rechts der Lehrling (262) und laenger die Waerterin (68)
 c 8
@@ -1628,15 +2633,19 @@ e 8 1 50 0 0 0
 e 15 2 262 0 0 0
 e 50 1 262 0 0 0
 e 60 2 68 0 0 0
-e 135 1 68 0 0 0
-e 140 1 68 0 0 0
+e 80 2 263 0 0 0
+e 220 1 263 0 0 0
+e 240 1 68 0 0 0
 
 --- umgebung
-DHRT_PATH={fall}/lib
-DHRT_FRAMES=150
+DHRT_FRAMES=250
 --- erwartet
 1
 2
 2 Lehrling vorn
 2
 2 Waerterin vorn
+2 Waerterin vorn, geteilt
+--- bild
+groesse 960 540
+479 300 #0A0C1A +-3
