@@ -50,6 +50,16 @@ dhrt run main.dh
 * **Ein Treffer** kostet erst die Lichter. Sie fliegen umher, und wer schnell ist,
   sammelt einige wieder ein, bevor sie verlöschen.
 * **Im Ring aus Holz** am Rollberg fährt sie einmal herum, wenn sie schnell genug ist.
+  Dort stürzt der erste Hang einmal steil ab, und in der Grube am Ende liegt ein
+  **hohler Stamm**: Wer hineinfällt, den schießt Springen schräg hinauf.
+* **Das Förderrad** im Steinbruch trägt sie in seinen Körben über die Grube.
+* **Die Wippe** in der Schlucht kippt zu der Seite, auf der sie steht.
+* **Ein Reh** wartet vor dem Nebel. Wer es berührt, reitet schneller und springt
+  weiter, bis ein Treffer es verscheucht.
+* **Der Mühlbach** unter den Planken steigt und fällt: Wer bei Flut hineinfällt,
+  schwimmt.
+* **Vom letzten Hügel** am Waldrand fällt der Weg flach ab, über vier Kacheln
+  je Stufe.
 * **Drei Verstecke** liegen hinter Wänden, durch die man hindurchgehen kann.
 * **C oder L:** die Ranke schräg nach vorn oben werfen. Sie greift in die erste
   Wand oder Decke, und die Wärterin hängt daran wie an jeder Ranke.
