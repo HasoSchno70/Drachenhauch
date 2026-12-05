@@ -385,6 +385,7 @@ d5/4 g4/8 a b c5 | d5/4 g4 g | e5/4 c5/8 d e f# | g5/4 g4~ g/8 r |
 | `-tr` `-arp` `-1` … `-5` | Triller, Arpeggio, Fingersatz (4) |
 | `time=`, `key=`, `clef=`, `tempo=` | Kopf, nur vor der ersten Note; `key=` als Name (`Bb`, `F#m`) oder Zahl (-7…7); `time=` und `key=` auch an jedem Taktstrich (2c), `clef=` überall (2d) |
 | `[1,2` `x3` `sim`, `!cresc.` `above="rit. ---"` `-trline`, `program=` `swing=` | Durchgänge, gestrichelte Linien, Klang (9) |
+| `fermata=` `volume=` `pan=` | wie lange eine Fermate hält, Lautstärke und Platz je Instrument (22) |
 | `tempo=4.=60`, `f#!` `f#?`, `{after …}`, `copyright=` `pages=on` | Tempo mit Notenwert, Vorzeichen zur Vorsicht, Nachschläge, Fußzeile und Seitenzahlen (10) |
 | `time=free` `partial=5/4`, `{3 c4/4 {3 d/8 e f } g/4 }`, <code>&#124;dashed</code>, `c#+4` | freie und überlange Takte, Triolen ineinander und über den Taktstrich, besondere Taktstriche, Vierteltöne (11) |
 | `-ho` `-po` `-bend1` … `-vib`, `lines=1` | Gitarrentechniken, Schlagzeug auf weniger Linien (12) |
@@ -713,3 +714,29 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
       sich nicht als Ganzes übersetzen; jetzt zwei ganze Sätze.
     - `dhrt test` stürzte an einer Zeile ab, deren sechstes Byte mitten in
       einem Umlaut lag (`en("Rückgängig", …)`), beim Suchen nach `IMPORT`.
+22. **gebaut**: Die Wiedergabe atmet und mischt. Unter einer Fermate läuft
+    die Zeit langsamer (`fermata=`, Vorgabe doppelt so lang, 1 = nicht),
+    eine Zäsur verdoppelt die stumme Hälfte ihrer Note -- in
+    `SCORE_TEMPOS`, `SCORE_SECONDS` und der MIDI-Datei. Jedes Instrument hat
+    Lautstärke und Platz (`volume=`, `pan=`, `SCORE_PART_SET_VOLUME`,
+    `SCORE_PART_SET_PAN`), über MusicXML (`<volume>`, `<pan>`) und MIDI
+    (Regler 7 und 10). Der Noteneditor mischt im Feld Besetzung mit zwei
+    Reglern, „Seite einrichten“ sagt, wie lange Fermaten halten. Funde:
+    - Zwei Fermaten übereinander (in zwei Stimmen) halten nicht doppelt so
+      lang wie eine: es gilt die stärkere Dehnung, nicht ihr Produkt.
+    - Wer nur das Instrument mit eigener Lautstärke in die MIDI-Datei
+      schreibt, verliert beim Lesen das Verhältnis: ohne Regler nimmt ein
+      Leser die Vorgabe von General MIDI (100 von 127). Mischt eins,
+      bekommen jetzt alle Regler 7; beim Lesen wird das lauteste 100.
+    - Ein Regler, der sein Stück bei jeder Bewegung ändert, legte beim
+      Ziehen Dutzende Schritte zum Zurücknehmen an und hielt das Abspielen
+      an. Er gilt jetzt beim Loslassen und spielt weiter. Und nach Strg+Z
+      darf er seinen alten Wert nicht gleich wieder setzen: er setzt nur,
+      was jemand an ihm bewegt hat.
+    - MusicXML kennt keine Länge der Fermate; sie steht wie die Strophen in
+      `<miscellaneous-field>`.
+    - `SCORE_LOAD(datei)` nimmt bei MusicXML nur den ersten Teil; wer eine
+      Partitur im Rundweg prüft, lädt mit `-1`.
+    Grenzen: ABC schreibt weder Lautstärke noch Platz noch die Länge der
+    Fermate; den Platz eines geplanten Klangs kann ein Test nicht fragen
+    (es gibt kein `AUDIO_GET_PAN`), geprüft ist dort nur die Lautstärke.

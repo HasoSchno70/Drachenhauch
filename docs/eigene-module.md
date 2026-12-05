@@ -469,7 +469,8 @@ gesetzt nach den Regeln des Notenstichs (`SCORE_LAYOUT`) und zurück als
 Zeichen der eingebauten Notenschrift, Linien und Dreiecke
 (`SCORE_GLYPHS`, `SCORE_LINES`, `SCORE_SHAPES`, Wörter wie „D.C. al Fine“
 in `SCORE_WORDS`), dazu die Ereignisse zum
-Abspielen (`SCORE_EVENTS`) und welche Note gerade klingt
+Abspielen (`SCORE_EVENTS`; Fermaten halten an, jedes Instrument hat seine
+Lautstärke und seinen Platz, `SCORE_PART_SET_VOLUME`, `SCORE_PART_SET_PAN`) und welche Note gerade klingt
 (`SCORE_NOTES_PLAYING`, `SCORE_GLYPH_NOTES`); `SCORE_SAVE` schreibt MusicXML für MuseScore
 und andere Programme, ABC, eine MIDI-Datei zum Hören oder ein SVG-Bild. Ein Editor fragt, welche Note an einer Stelle des
 Satzes steht, und ändert ihre Töne, Zeichen und Bögen (`SCORE_NOTE_AT`,
@@ -500,7 +501,7 @@ und Schreibweise. Das Modul rechnet, das Programm zeichnet und
 spielt -- wie, zeigt
 [`examples/notensatz/main.dh`](../examples/notensatz/main.dh). Einen ganzen
 Noteneditor mit Menü, Werkzeugleisten, Schreiben mit Maus, Tasten oder
-einer MIDI-Tastatur, Üben, Seitenansicht und Drucken enthält [`examples/notensatz/editor.dh`](../examples/notensatz/editor.dh);
+einer MIDI-Tastatur, Mischen, Üben, Seitenansicht und Drucken enthält [`examples/notensatz/editor.dh`](../examples/notensatz/editor.dh);
 er spricht die Sprache der Laufzeit, Deutsch oder Englisch
 (`DH_NOTEN_SPRACHE=de` oder `en` wählt eine andere), und die Meldungen des
 Moduls gibt es in beiden Sprachen (`ERROR_MESSAGE$`). Jede

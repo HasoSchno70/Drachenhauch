@@ -48,6 +48,8 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_PART_DELETE(score, part)`, `SCORE_PART_MOVE(score, part, target)` | take an instrument away, put it in another place of the score (from 0) / ein Instrument wegnehmen, an eine andere Stelle der Partitur setzen |
 | `SCORE_PART_SET_NAME(score, part, name, abbr = "")`, `SCORE_PART_ABBR$(score, part)` | its name and the abbreviation before the further lines / sein Name und die Abkürzung vor den weiteren Zeilen |
 | `SCORE_PART_SET_PROGRAM(score, part, program)` | its sound in General MIDI, 1 to 128 / sein Klang nach General MIDI |
+| `SCORE_PART_VOLUME(score, part) AS INTEGER`, `SCORE_PART_SET_VOLUME(score, part, volume)` | how loud it sounds, 0 to 100 percent (`volume=`; without: 100) -- the program mixes with it, the dynamics stay / wie laut es klingt, 0 bis 100 Prozent; das Programm mischt damit |
+| `SCORE_PART_PAN(score, part) AS INTEGER`, `SCORE_PART_SET_PAN(score, part, pan)` | where it stands, -100 (left) to 100 (right) (`pan=`; without: 0, the centre) / wo es steht, -100 (links) bis 100 (rechts) |
 | `SCORE_PART_EXTRACT(score, part) AS SCORE` | one instrument as a piece of its own, with the measures, tempo and title of the score; a transposing instrument as its player reads it, empty measures as multi-measure rests / ein Instrument als eigenes Stück (Stimmauszug), wie der Spieler es liest, mit Mehrtaktpausen |
 | `SCORE_FROM_NOTES(notes, options = "") AS SCORE` | a piece from played notes (5 numbers per note: start, duration in quarter beats, MIDI pitch, velocity, track -- like `SCORE_EVENTS`, or from `MIDI_FILE_NOTE` with the seconds turned into beats), see below / ein Stück aus gespielten Tönen, siehe unten |
 | `SCORE_PARTS(path) AS ARRAY OF STRING` | the names of the parts of a MusicXML or MIDI file, the titles of the tunes of an ABC file / die Namen der Teile, die Titel der Lieder |
@@ -87,10 +89,10 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_CHORD_EVENTS(score, style = "hold") AS ARRAY OF FLOAT` | how the chord symbols sound, 5 numbers per note as in `SCORE_EVENTS`: `hold` sustained, `beat` the bass and the chord in turn, `strum` on every beat / wie die Akkordsymbole klingen: gehalten, Bass und Akkord im Wechsel, auf jedem Schlag |
 | `SCORE_TRANSPOSE(score, semitones)` | everything up (or down) by semitones: pitches, keys and chord symbols, intervals keep their spelling / alles um Halbtöne versetzen: Töne, Tonarten, Akkordsymbole |
 | `SCORE_TEMPO(score)` | quarter beats per minute at the start / Viertel je Minute am Anfang |
-| `SCORE_TEMPOS(score) AS ARRAY OF FLOAT` | the tempos as played, two numbers each: beat, quarter beats per minute / die Tempi über die gespielte Zeit |
-| `SCORE_SECONDS(score, beat)`, `SCORE_BEAT_AT(score, seconds)` | a played beat in seconds and back, with all changes of tempo / gespielter Schlag in Sekunden und zurück |
+| `SCORE_TEMPOS(score) AS ARRAY OF FLOAT` | the tempos as played, two numbers each: beat, quarter beats per minute; under a fermata slower (`fermata=`), in the silent half of a note with a caesura half as fast / die Tempi über die gespielte Zeit, unter einer Fermate langsamer |
+| `SCORE_SECONDS(score, beat)`, `SCORE_BEAT_AT(score, seconds)` | a played beat in seconds and back, with all changes of tempo, fermatas and caesuras / gespielter Schlag in Sekunden und zurück, samt Fermaten |
 | `SCORE_LAYOUT(score, width, page_height = 0) AS FLOAT` | lay out on lines `width` staff spaces wide, returns the height; with `page_height` (10 to 100000) on pages: page p lies at y from p × page_height, no line crosses a page border, full pages are filled to the bottom / setzt auf Zeilen dieser Breite, liefert die Höhe; mit `page_height` auf Seiten |
-| `SCORE_SET_OPTION(score, name, value)`, `SCORE_GET_OPTION$(score, name) AS STRING` | an option of the header as in note text: `numbers`, `pages`, `written`, `multirest`, `hide`, `swing`, `frames` (on or off), `bars`, `names`, `paper`, `margin`, `space` / eine Angabe im Kopf, wie im Notentext |
+| `SCORE_SET_OPTION(score, name, value)`, `SCORE_GET_OPTION$(score, name) AS STRING` | an option of the header as in note text: `numbers`, `pages`, `written`, `multirest`, `hide`, `swing`, `frames` (on or off), `bars`, `names`, `paper`, `margin`, `space`, `fermata` / eine Angabe im Kopf, wie im Notentext |
 | `SCORE_PAPER(score) AS ARRAY OF FLOAT` | the paper in mm: width, height, margin, distance of two staff lines. A page is then `(width - 2 * margin) / space` wide in the layout / das Papier in mm: Breite, Höhe, Rand, Abstand zweier Notenlinien |
 | `SCORE_PAGE_COUNT(score) AS INTEGER` | pages of the last layout (1 without `page_height`) / Seiten des letzten Satzes |
 | `SCORE_GLYPHS(score)` | per glyph: code, x, y, size, font (0 music, 1 text, 2 to 4 a word right-aligned, centred, left-aligned, 5 a syllable of the lyrics, centred, 6 a line of a verse, left-aligned) / je Zeichen: Code, x, y, Größe, Schrift |
@@ -231,6 +233,8 @@ staff=2 clef=bass g2/2. | b2/2. | c3/2. | g2/2. |
 | `frames=on` `frame="Am7 x02010"` | in the header: chord diagrams under the chord symbols, for the strings of the staff (`tuning=`); `frame=` sets one by hand, from the lowest string, `x` is muted, from fret 10 on with `-` (`x-12-14-14-13-12`) / Griffbilder unter den Akkordsymbolen; `frame=` gibt einen Griff vor |
 | `program=41` | the sound of the instrument of this staff in General MIDI (1 to 128), for the program that plays it / der Klang des Instruments nach General MIDI |
 | `swing=on` | in the header: pairs of eighths sound long and short / Achtelpaare klingen lang und kurz |
+| `fermata=1.5` | in the header: a note or rest under a fermata sounds so many times as long, 1 to 4 (default 2, 1: not longer); a caesura doubles the silent half of its note / so viel länger klingt, was unter einer Fermate steht (Vorgabe doppelt) |
+| `volume=80` `pan=-30` | the instrument of this staff sounds at 80 percent (default 100) and stands a little to the left (-100 left to 100 right, default 0), for the program that plays it / Lautstärke und Platz des Instruments |
 | `transpose=-2` | the instrument of this staff sounds so many semitones higher than its player reads (clarinet in B flat -2, guitar -12). The piece stands at sounding pitch -- only whole octaves are always written as read -- until `written=on` in the header says it is written as read: then `key=` is the key of the first staff and each other instrument gets its own / transponierendes Instrument: so viele Halbtöne klingt es höher, als der Spieler liest; das Stück steht klingend, mit `written=on` im Kopf wie gelesen, jedes Instrument in seiner Tonart (`key=` ist die des ersten) |
 | `title="..."` `subtitle=` `composer=` `lyricist=` | in the header: the words above the piece, in quotes (`\"` and `\\` inside) / Titel, Untertitel, Komponist, Dichter |
 | `copyright="..."` `pages=on` | in the header: a line at the foot of the first page; page numbers from the second page on / eine Zeile am Fuß der ersten Seite; Seitenzahlen ab der zweiten |
@@ -287,7 +291,8 @@ arpeggios, texts, rehearsal marks, changes of tempo, pickup measures, drums
 (`<unpitched>`), `<transpose>`, multi-measure rests, tablature (`<string>`, `<fret>`),
 figured bass, cue notes (`<cue/>`), noteheads, stems and beams where they differ from
 the rules, brackets (`<part-group>`) and chord diagrams (`<frame>`); `hide=on`,
-`pages=on` and `names=` are not written, further verses go into `<miscellaneous-field name="text">`; a
+`pages=on` and `names=` are not written, further verses go into `<miscellaneous-field name="text">`, `fermata=`
+into `<miscellaneous-field name="fermata">`, `volume=` and `pan=` into `<midi-instrument>` (`<pan>` in degrees, -90 left); a
 voice that starts later begins with invisible rests. A measure that is longer
 or shorter than the time says stays so, `<senza-misura/>` is `time=free`, and files
 ordered by measure (`<score-timewise>`) are read too. A MIDI file plays the note
@@ -312,7 +317,7 @@ tones (`^/c`), General MIDI sounds and drums (`%%MIDI program`, `%%MIDI drummap`
 for any note), signs of its own (`U:`) and the header of a file for all its tunes. An error names the line of the
 file or the measure. `SCORE_SAVE(s, "x.abc")` and `SCORE_ABC$` write ABC; what it has no
 sign for is left out: chord diagrams, figured bass, other noteheads, glissando and guitar
-signs, octave lines, notes in another staff.
+signs, octave lines, notes in another staff, `volume=`, `pan=` and `fermata=`.
 Ein Text mit `X:` und danach `K:` ist ABC, die Schrift der meisten
 Volkslied-Sammlungen; `SCORE_NEW`, `SCORE_LOAD` und `SCORE_PARTS` nehmen ihn,
 wie er ist, samt Makros (`m:`), eigenen Zeichen (`U:`) und dem Kopf der Datei. Geschrieben
@@ -332,9 +337,12 @@ K:D
 `SCORE_LOAD("x.mid")` writes a MIDI file as notation: time, key and tempo are
 those of the file, each channel of a track is an instrument (`part`; -1 takes
 all), two tracks in a row on one channel are the two hands of a piano, channel
-10 is drums.
+10 is drums. Controllers 7 and 10 give `volume=` and `pan=`; as only the
+balance counts, the loudest instrument becomes 100. Writing a MIDI file sets
+them, controller 7 for every instrument as soon as one is not at 100.
 `SCORE_LOAD("x.mid")` schreibt eine MIDI-Datei als Noten: Takt, Tonart und Tempo
-aus der Datei, je Kanal einer Spur ein Instrument, Kanal 10 ist Schlagzeug.
+aus der Datei, je Kanal einer Spur ein Instrument, Kanal 10 ist Schlagzeug;
+die Regler 7 und 10 geben Lautstärke und Platz (das lauteste Instrument wird 100).
 
 `SCORE_FROM_NOTES(notes, options)` writes notation for notes as they were
 played, from a keyboard or a program: it quantizes each quarter beat

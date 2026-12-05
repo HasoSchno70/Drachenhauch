@@ -464,7 +464,8 @@ MIDI files (`SCORE_LOAD`) or pitch by pitch (`SCORE_ADD_NOTE`, `SCORE_ADD_CHORD`
 out by the rules of engraving (`SCORE_LAYOUT`) and returned as glyphs of
 the built-in music font, lines and triangles (`SCORE_GLYPHS`,
 `SCORE_LINES`, `SCORE_SHAPES`, words like "D.C. al Fine" in `SCORE_WORDS`),
-plus the events to play (`SCORE_EVENTS`) and which note sounds just now
+plus the events to play (`SCORE_EVENTS`; fermatas hold, each instrument has its
+volume and place, `SCORE_PART_SET_VOLUME`, `SCORE_PART_SET_PAN`) and which note sounds just now
 (`SCORE_NOTES_PLAYING`, `SCORE_GLYPH_NOTES`);
 `SCORE_SAVE` writes MusicXML for MuseScore and other programs, ABC, a MIDI file to
 listen to or an SVG picture. An editor
@@ -496,7 +497,7 @@ composer, copyright and lyrics are part of the layout (`SCORE_SET_INFO`,
 notation: quantized, with triplets, voices, staves, key and spelling.
 The module computes, the program draws and plays -- how is shown by
 [`examples/notensatz/main.dh`](../../examples/notensatz/main.dh). A whole
-note editor with menu, toolbars, writing by mouse, keys or a MIDI keyboard, practising,
+note editor with menu, toolbars, writing by mouse, keys or a MIDI keyboard, mixing, practising,
 a page view and printing is
 [`examples/notensatz/editor.dh`](../../examples/notensatz/editor.dh);
 it speaks the language of the runtime, English or German
