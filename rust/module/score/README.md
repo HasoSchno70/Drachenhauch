@@ -50,6 +50,7 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_PART_SET_PROGRAM(score, part, program)` | its sound in General MIDI, 1 to 128 / sein Klang nach General MIDI |
 | `SCORE_PART_VOLUME(score, part) AS INTEGER`, `SCORE_PART_SET_VOLUME(score, part, volume)` | how loud it sounds, 0 to 100 percent (`volume=`; without: 100) -- the program mixes with it, the dynamics stay / wie laut es klingt, 0 bis 100 Prozent; das Programm mischt damit |
 | `SCORE_PART_PAN(score, part) AS INTEGER`, `SCORE_PART_SET_PAN(score, part, pan)` | where it stands, -100 (left) to 100 (right) (`pan=`; without: 0, the centre) / wo es steht, -100 (links) bis 100 (rechts) |
+| `SCORE_PART_RANGE$(score, part) AS STRING`, `SCORE_PART_SET_RANGE(score, part, range = "")` | the lowest and highest pitch it can play, like `c4-a5` (`range=`); without, the usual range of its General MIDI sound, empty for drums; setting "" takes that back / der tiefste und höchste Ton, den es spielen kann; ohne den üblichen seines Klangs |
 | `SCORE_PART_EXTRACT(score, part) AS SCORE` | one instrument as a piece of its own, with the measures, tempo and title of the score; a transposing instrument as its player reads it, empty measures as multi-measure rests / ein Instrument als eigenes Stück (Stimmauszug), wie der Spieler es liest, mit Mehrtaktpausen |
 | `SCORE_FROM_NOTES(notes, options = "") AS SCORE` | a piece from played notes (5 numbers per note: start, duration in quarter beats, MIDI pitch, velocity, track -- like `SCORE_EVENTS`, or from `MIDI_FILE_NOTE` with the seconds turned into beats), see below / ein Stück aus gespielten Tönen, siehe unten |
 | `SCORE_PARTS(path) AS ARRAY OF STRING` | the names of the parts of a MusicXML or MIDI file, the titles of the tunes of an ABC file / die Namen der Teile, die Titel der Lieder |
@@ -84,6 +85,7 @@ from 0 to `SCORE_COUNT - 1`. Eine Nummer zählt Stimme für Stimme, ab 0.
 | `SCORE_EXPLODE(score, beat, beats, staff = 1, staves = 2)` | spread the chords of the staff's first voice over `staves` staves: the top note to the first, the next to the second, what is left to the last; see [arranging](#arranging--arrangieren) / die Akkorde eines Systems auf mehrere verteilen, der oberste Ton ins erste |
 | `SCORE_REDUCE(score, beat, beats, staff = 1, staves = 2, target = 0)` | what sounds in `staves` staves, as chords in the first voice of `target` (0: the first of them); if `target` is one of them, the others rest afterwards, otherwise they stay / was in mehreren Systemen klingt, als Akkorde in eines; die anderen schweigen danach, wenn das Ziel eines von ihnen ist |
 | `SCORE_PIANO_REDUCTION(score, split = 60) AS SCORE` | the whole score as a new piece on two staves for piano: notes from `split` (MIDI, 60 = middle C) up in the right hand, below in the left; without drums / die Partitur als Klavierauszug, ein neues Stück |
+| `SCORE_CHECK(score, rules = "range fifths octaves") AS ARRAY OF FLOAT` | what a teacher would mark: notes outside the range of their instrument and consecutive fifths and octaves, 6 numbers per finding, see [checking](#checking--satz-prüfen) / Töne außerhalb des Umfangs, Quint- und Oktavparallelen |
 | `SCORE_MATCH(score, notes, tolerance = 0.25, staff = 0, staves = 1) AS ARRAY OF INTEGER` | for each played note (5 numbers, see below) the index of the note of the piece it hits, -1: none, see [practising](#practising--üben) / welche Note jeder gespielte Ton trifft |
 | `SCORE_MATCH_OFFSETS(score, notes, tolerance = 0.25, staff = 0, staves = 1) AS ARRAY OF FLOAT` | for each played note two numbers in quarter beats: how much later it began and how much longer it sounded than the note it hits (negative: earlier, shorter) / um wie viele Viertel jeder gespielte Ton zu spät begann und zu lang klang |
 | `SCORE_CHORD_PITCHES(chord) AS ARRAY OF INTEGER` | the MIDI pitches of a chord symbol like `Am7` or `G/B`, the bass first (empty: `N.C.`) / die Töne eines Akkordsymbols |
@@ -238,6 +240,7 @@ staff=2 clef=bass g2/2. | b2/2. | c3/2. | g2/2. |
 | `swing=on` | in the header: pairs of eighths sound long and short / Achtelpaare klingen lang und kurz |
 | `fermata=1.5` | in the header: a note or rest under a fermata sounds so many times as long, 1 to 4 (default 2, 1: not longer); a caesura doubles the silent half of its note / so viel länger klingt, was unter einer Fermate steht (Vorgabe doppelt) |
 | `volume=80` `pan=-30` | the instrument of this staff sounds at 80 percent (default 100) and stands a little to the left (-100 left to 100 right, default 0), for the program that plays it / Lautstärke und Platz des Instruments |
+| `range=c4-a5` | the lowest and highest pitch the instrument of this staff can play, at sounding pitch (default: the usual range of its sound); `SCORE_CHECK` marks what lies outside / Umfang des Instruments, klingend |
 | `transpose=-2` | the instrument of this staff sounds so many semitones higher than its player reads (clarinet in B flat -2, guitar -12). The piece stands at sounding pitch -- only whole octaves are always written as read -- until `written=on` in the header says it is written as read: then `key=` is the key of the first staff and each other instrument gets its own / transponierendes Instrument: so viele Halbtöne klingt es höher, als der Spieler liest; das Stück steht klingend, mit `written=on` im Kopf wie gelesen, jedes Instrument in seiner Tonart (`key=` ist die des ersten) |
 | `title="..."` `subtitle=` `composer=` `lyricist=` | in the header: the words above the piece, in quotes (`\"` and `\\` inside) / Titel, Untertitel, Komponist, Dichter |
 | `copyright="..."` `pages=on` | in the header: a line at the foot of the first page; page numbers from the second page on / eine Zeile am Fuß der ersten Seite; Seitenzahlen ab der zweiten |
@@ -468,6 +471,62 @@ Limits: triplets are not reduced (an error says where); a note that goes on
 past the end of the passage is struck again there.
 Grenzen: Triolen werden nicht zusammengezogen (ein Fehler sagt, wo); ein
 Ton, der über das Ende der Stelle hinausklingt, wird dort neu angeschlagen.
+
+## Checking / Satz prüfen
+
+`SCORE_CHECK` gives six numbers per finding: the beat where it begins, how
+many beats it covers, the staff (from 1), the rule (1 outside the range,
+2 consecutive fifths, 3 consecutive octaves), the other staff of a pair of
+parallels (0 for a range; the same staff for two voices of one staff) and
+the pitch outside the range (-1 for parallels). The findings come in the
+order of the piece. `rules` names what to look for: `range`, `fifths`,
+`octaves`.
+
+The range of an instrument is `range=` in the note text or
+`SCORE_PART_SET_RANGE`; without it, the usual range of its General MIDI
+sound (flute c4-c7, bassoon bb1-eb5, a piano its 88 keys); drums have none.
+Pitches count as they sound, also with `written=on`. Parallels are looked
+for between every two voices that move from one note to the next at the
+same moment, both of them, to the same fifth or octave (or unison) again.
+A voice that only doubles another (the same line an octave higher) is no
+finding; it would be one in every step.
+
+`SCORE_CHECK` gibt je Befund sechs Zahlen: den Schlag, an dem er beginnt,
+wie viele Schläge er umfasst, das System (ab 1), die Regel (1 außerhalb
+des Umfangs, 2 Quintparallelen, 3 Oktavparallelen), das andere System bei
+Parallelen (0 beim Umfang; dasselbe für zwei Stimmen eines Systems) und
+den Ton außerhalb des Umfangs (-1 bei Parallelen), in der Reihenfolge des
+Stücks. `rules` sagt, was gesucht wird: `range`, `fifths`, `octaves`.
+
+Der Umfang eines Instruments ist `range=` im Notentext oder
+`SCORE_PART_SET_RANGE`; ohne ihn der übliche seines Klangs nach General
+MIDI (Flöte c4-c7, Fagott bb1-eb5, ein Klavier seine 88 Tasten);
+Schlagzeug hat keinen. Gezählt wird, wie es klingt, auch mit
+`written=on`. Parallelen sucht es zwischen je zwei Stimmen, die beide im
+selben Augenblick zur nächsten Note gehen und wieder in einer Quinte oder
+Oktave (oder im Einklang) landen. Eine Stimme, die eine andere nur
+verdoppelt (dieselbe Linie eine Oktave höher), ist kein Befund; sie wäre
+es bei jedem Schritt.
+
+```basic
+IMPORT "score"
+DIM s AS SCORE = SCORE_NEW("part=""Flute"" program=74 c5/4 d e f | d7/1 | staff=2 part=""Bassoon"" clef=bass program=71 f3/4 g3 c4 d4 | c3/1 |")
+PRINT SCORE_PART_RANGE$(s, 0)          ' c4-c7, a flute
+PRINT JOIN$(SCORE_CHECK(s), " ")
+' 0.0 2.0 1.0 2.0 2.0 -1.0    fifths between staff 1 and 2 on beats 0 to 2
+' 4.0 4.0 1.0 1.0 0.0 98.0    d7 is too high for a flute
+SCORE_PART_SET_RANGE(s, 0, "c4-e7")
+PRINT LEN(SCORE_CHECK(s, "range"))     ' 0
+```
+
+Limits: only single notes count for parallels -- a chord or a rest
+interrupts the line; hidden fifths and octaves (both voices moving in the
+same direction into one) are not looked for. The ranges by sound are
+approximate. MusicXML and ABC do not keep `range=`.
+Grenzen: für Parallelen zählen nur einzelne Noten -- ein Akkord oder eine
+Pause unterbricht die Linie; verdeckte Quinten und Oktaven (beide Stimmen
+gleichläufig in eine hinein) werden nicht gesucht. Die Umfänge nach Klang
+sind ungefähr. MusicXML und ABC behalten `range=` nicht.
 
 ## Practising / Üben
 

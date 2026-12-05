@@ -386,6 +386,7 @@ d5/4 g4/8 a b c5 | d5/4 g4 g | e5/4 c5/8 d e f# | g5/4 g4~ g/8 r |
 | `time=`, `key=`, `clef=`, `tempo=` | Kopf, nur vor der ersten Note; `key=` als Name (`Bb`, `F#m`) oder Zahl (-7…7); `time=` und `key=` auch an jedem Taktstrich (2c), `clef=` überall (2d) |
 | `[1,2` `x3` `sim`, `!cresc.` `above="rit. ---"` `-trline`, `program=` `swing=` | Durchgänge, gestrichelte Linien, Klang (9) |
 | `fermata=` `volume=` `pan=` | wie lange eine Fermate hält, Lautstärke und Platz je Instrument (22) |
+| `range=c4-a5` | Umfang je Instrument, klingend (24) |
 | `tempo=4.=60`, `f#!` `f#?`, `{after …}`, `copyright=` `pages=on` | Tempo mit Notenwert, Vorzeichen zur Vorsicht, Nachschläge, Fußzeile und Seitenzahlen (10) |
 | `time=free` `partial=5/4`, `{3 c4/4 {3 d/8 e f } g/4 }`, <code>&#124;dashed</code>, `c#+4` | freie und überlange Takte, Triolen ineinander und über den Taktstrich, besondere Taktstriche, Vierteltöne (11) |
 | `-ho` `-po` `-bend1` … `-vib`, `lines=1` | Gitarrentechniken, Schlagzeug auf weniger Linien (12) |
@@ -767,3 +768,30 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
     Grenzen: Triolen werden nicht zusammengezogen. Ein Ton, der über das
     Ende der Stelle hinausklingt, wird dort neu angeschlagen. Der
     Klavierauszug kennt eine Stimme je Hand.
+24. **gebaut**: Satz prüfen. Jedes Instrument hat einen Umfang
+    (`range=c4-a5`, `SCORE_PART_RANGE$`, `SCORE_PART_SET_RANGE`), ohne
+    Angabe den üblichen seines GM-Klangs (Tafel in `pruefen.rs`),
+    Schlagzeug keinen. `SCORE_CHECK` findet Töne außerhalb des Umfangs
+    und Quint- und Oktavparallelen, sechs Zahlen je Befund. Im
+    Noteneditor „Noten → Satz prüfen …“ mit einer Liste und „Hingehen“
+    (wählt die Stelle, bei Parallelen beide Systeme), der Umfang steht im
+    Feld Besetzung und gilt wie ein Name. Funde:
+    - Eine Stimme, die eine andere in Oktaven verdoppelt, ist bei jedem
+      Schritt eine Oktavparallele -- die Liste wäre voll davon. Laufen
+      zwei Stimmen über mindestens vier Schritte mehr als zur Hälfte im
+      selben Abstand, gelten sie als Verdopplung; kürzere Stellen bleiben
+      Befunde.
+    - Eine Stimme, die liegen bleibt, während die andere springt, macht
+      keine Parallele: beide müssen sich bewegen. Ein Akkord oder eine
+      Pause unterbricht die Linie.
+    - Mit `written=on` zählt der Klang (Versatz des Instruments), sonst
+      läge eine Klarinette um einen Ton daneben.
+    - Vom weitesten Ton eines Akkords außerhalb wird einer gemeldet, nicht
+      der erste; die Probe hatte zufällig den weitesten vorn.
+    - Die Liste im Editor muss vor dem Prüfen geleert werden, sonst stehen
+      bei „Nichts gefunden“ die alten Befunde darin.
+    - Der Umfang heißt wie üblich `bb1-eb5`, nicht `a#1-d#5`; die Meldung
+      beim Setzen ist ein eigenes Literal mit englischer Fassung.
+    Grenzen: verdeckte Quinten und Oktaven und Parallelen innerhalb von
+    Akkorden werden nicht gesucht. Die Tafel der Umfänge ist ungefähr.
+    MusicXML und ABC behalten `range=` nicht.
