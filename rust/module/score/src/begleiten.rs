@@ -190,21 +190,26 @@ impl Stueck {
                 "strum" => aus.push((a, b - a, voll, false, None)),
                 "beat" => aus.push((a, b - a, if frisch { vec![bass] } else { oben.clone() }, false, None)),
                 "walking" => {
-                    // ein Lauf vom Bass durch die Töne des Akkords hinauf und zurück;
-                    // vor einem neuen Akkord ein Halbton daneben
-                    // (der Bass, der dem letzten Ton am nächsten liegt)
+                    // ein Lauf vom Bass durch die Töne des Akkords und zurück, hinab,
+                    // wenn der Bass hoch liegt; vor einem neuen Akkord ein Halbton
+                    // daneben (der Bass, der dem letzten Ton am nächsten liegt)
                     let nah = |pc: i32, o: i32| (40 + o..=57 + o).filter(|x| x.rem_euclid(12) == pc).min_by_key(|x| zuletzt.map_or((x - 43 - o).rem_euclid(12), |z| (x - z).abs())).unwrap_or(bass);
                     if lauf.1 == 0 { lauf_bass = nah(g.bass.1, o); }
                     let bass = lauf_bass;
-                    let mut auf: Vec<i32> = std::iter::once(bass).chain(g.oben.iter().map(|&q| bass + (q - bass).rem_euclid(12)).filter(|&t| t > bass)).collect();
+                    let hinab = bass - (40 + o) > 9;
+                    let mut auf: Vec<i32> = std::iter::once(bass).chain(g.oben.iter()
+                        .map(|&q| if hinab { bass - (bass - q).rem_euclid(12) } else { bass + (q - bass).rem_euclid(12) }).filter(|&t| t != bass)).collect();
                     auf.sort();
+                    if hinab { auf.reverse(); }
                     auf.dedup();
                     let kreis: Vec<i32> = auf.iter().copied().chain(auf.iter().rev().skip(1).take(auf.len().saturating_sub(2)).copied()).collect();
                     let naechster = liste.get(i + 1).and_then(|n| welcher(n.0).filter(|&k| k != nr.unwrap_or(usize::MAX) || n.3)).filter(|&k| symbole[k].1.is_some());
                     let (ton, nach) = match naechster {
                         Some(k) if lauf.1 > 0 => {
                             let ziel = nah(symbole[k].1.as_ref().unwrap().bass.1, self.begleitung_hoehe(s, b));
-                            (if zuletzt.is_some_and(|z| z < ziel) { ziel - 1 } else { ziel + 1 }, Some(k))
+                            // (nicht derselbe Ton zweimal)
+                            let t = if zuletzt.is_some_and(|z| z < ziel) { ziel - 1 } else { ziel + 1 };
+                            (if zuletzt == Some(t) { 2 * ziel - t } else { t }, Some(k))
                         }
                         _ => (kreis[lauf.1 % kreis.len()], None),
                     };
@@ -292,6 +297,9 @@ mod tests {
         let t = "time=3/4 \"Am\"a4/2. | \"E\"b/4 \"E7\"d5 \"Am\"c | staff=2 clef=bass r/2. | r/2. |";
         assert_eq!(begleitet(t, 1, "beat"), "2 clef=bass a2/4 <a3 c4 e4>/4 <a3 c4 e4>/4 | e3/4 e3/4 a2/4 |");
         assert_eq!(begleitet(t, 1, "walking"), "2 clef=bass a2/4 c3/4 d#3/4 | e3/4 e3/4 a3/4 |");
+        // liegt der Bass hoch, läuft die Linie hinab; nie derselbe Ton als Annäherung
+        let t = "\"C\"c5/2 e5 | \"G\"d5/2 b4 | \"C\"c5/1 | staff=2 clef=bass r/1 | r/1 | r/1 |";
+        assert_eq!(begleitet(t, 1, "walking"), "2 clef=bass c3/4 e3/4 g3/4 ab3/4 | g3/4 d3/4 b2/4 db3/4 | c3/4 e3/4 g3/4 e3/4 |");
     }
 
     #[test]
