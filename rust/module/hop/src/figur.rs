@@ -74,7 +74,7 @@ pub struct Eingabe {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Zustand { Steht, Laeuft, Bremst, Springt, Faellt, Geduckt, Rutscht, Klettert, Schwimmt, Dash, Getroffen, Tot, Fliegt, Haengt, Schiebt, Schwingt, Gleitet, Stampft, Schlittert, Rollt, Spannt }
+pub enum Zustand { Steht, Laeuft, Bremst, Springt, Faellt, Geduckt, Rutscht, Klettert, Schwimmt, Dash, Getroffen, Tot, Fliegt, Haengt, Schiebt, Schwingt, Gleitet, Stampft, Schlittert, Rollt, Spannt, Kanone, Rohr }
 
 impl Zustand {
     pub fn name(self) -> &'static str {
@@ -100,6 +100,8 @@ impl Zustand {
             Zustand::Schlittert => "slip",
             Zustand::Rollt => "roll",
             Zustand::Spannt => "spin",
+            Zustand::Kanone => "cannon",
+            Zustand::Rohr => "pipe",
         }
     }
 }
@@ -112,6 +114,16 @@ const DURCH: f64 = 0.12;
 /// rollt oder schneller ist, als sie laeuft (Pixel je Sekunde im Quadrat).
 const ROLL_ENDE: f64 = 25.0;
 const ROLL_REIBUNG: f64 = 90.0;
+
+/// Ein Reittier: welches Ding, wie hoch es ist, wie breit die Figur ohne es
+/// war, und welche Werte sie vorher hatte.
+#[derive(Clone, Debug)]
+pub struct Ritt {
+    pub ding: usize,
+    pub h: i32,
+    pub w: i32,
+    pub sonst: Vec<(String, f64)>,
+}
 
 #[derive(Clone, Debug)]
 pub struct Figur {
@@ -155,7 +167,7 @@ pub struct Figur {
     /// Eingerollt, und wie weit sie sich dafuer schon aufgeladen hat (0 bis 1).
     pub rollt: bool,
     spannt: f64,
-    klettert: bool,
+    pub klettert: bool,
     /// So lange fasst sie keine Leiter und keine Kante an.
     leiter_sperre: f64,
     /// Das Pixel der Kante, an der sie haengt, und ob sie sich hochzieht.
@@ -165,13 +177,24 @@ pub struct Figur {
     pub seil: Option<(usize, f64)>,
     /// Die Kiste ueber ihrem Kopf und wie hoch die ist; so viel groesser ist sie.
     pub last: Option<(usize, i32)>,
+    /// Das Reittier unter ihr; so viel groesser ist sie auch.
+    pub ritt: Option<Ritt>,
+    /// Ein Reittier, von dem sie abstieg, ohne dass das Spiel dabei war
+    /// (gestorben, versetzt): das Spiel laesst es davonlaufen.
+    pub abgesessen: Option<usize>,
     zug: f64,
-    nass: bool,
+    pub nass: bool,
     /// So viel Atem ist verbraucht, in Millisekunden.
     pub atem: f64,
     /// Wer mit einer Taste durch ein Tor kam, laesst sie erst los.
     pub tor_frei: bool,
+    /// Dasselbe fuer Roehren zur Seite: erst nach dem Loslassen wieder.
+    pub tor_frei_x: bool,
+    /// In einer Kanone oder Roehre.
+    pub halt: Option<crate::kanone::Halt>,
     luftzeit: f64,
+    /// Tritte in Folge, seit sie zuletzt am Boden war.
+    pub kette: i64,
     /// Was an dieser Stelle weht (Pixel je Sekunde), setzt das Spiel.
     pub wind: (f64, f64),
     /// Stiess sie in diesem Schritt mit dem Kopf an?
@@ -200,7 +223,7 @@ impl Figur {
             boden: false, leben, zustand: Zustand::Faellt, ein: Eingabe::default(), trag: 0.0, puffer: 0.0,
             dash_will: 0.0, gnade: 0.0, luft: 0, springt: false, starr: 0.0, getroffen: 0.0, sicher: 0.0, laedt: 0.0,
             durch: 0.0, dash_rest: 0.0, dash_frei: true, dash_richtung: (1.0, 0.0), stampf_will: 0.0, stampft: false, rollt: false, spannt: 0.0, klettert: false,
-            leiter_sperre: 0.0, griff: None, seil: None, last: None, zieht: false, zug: 0.0, nass: false, atem: 0.0, tor_frei: true, luftzeit: 0.0, wind: (0.0, 0.0), kopf: false,
+            leiter_sperre: 0.0, griff: None, seil: None, last: None, ritt: None, abgesessen: None, zieht: false, zug: 0.0, nass: false, atem: 0.0, tor_frei: true, tor_frei_x: true, halt: None, luftzeit: 0.0, kette: 0, wind: (0.0, 0.0), kopf: false,
             alt: (0.0, 0.0), neu: (0.0, 0.0), schub: 0.0, bahn: None,
         }
     }
@@ -208,16 +231,19 @@ impl Figur {
     /// Wieder von vorn an dieser Stelle (Mitte der Fuesse), mit vollem Leben.
     pub fn aufstellen(&mut self, x: i32, fuss: i32) {
         let ein = self.ein;
+        let los = self.absitzen().or(self.abgesessen);
         *self = Figur::neu(self.k.clone(), self.gross);
-        self.ein = ein;
+        (self.ein, self.abgesessen) = (ein, los);
         self.versetzen(x, fuss);
     }
 
     pub fn versetzen(&mut self, x: i32, fuss: i32) {
+        if let Some(i) = self.absitzen() { self.abgesessen = Some(i); }
         self.abladen();
         self.x = x - self.w / 2;
         self.y = fuss - self.h;
         (self.rx, self.ry, self.griff, self.seil, self.stampft, self.bahn) = (0.0, 0.0, None, None, false, None);
+        self.halt = None;
     }
 
     pub fn fuss(&self) -> i32 { self.y + self.h }
@@ -245,6 +271,7 @@ impl Figur {
         if e.dash && !self.ein.dash { self.dash_will = 0.1; }
         if e.y > 0.5 && self.ein.y <= 0.5 { self.stampf_will = 0.1; }
         if e.y.abs() <= 0.5 { self.tor_frei = true; }
+        if e.x.abs() <= 0.5 { self.tor_frei_x = true; }
         self.ein = e;
     }
 
@@ -327,6 +354,7 @@ impl Figur {
         m.push("dead");
         (self.zustand, self.seil, self.bahn) = (Zustand::Tot, None, None);
         self.abladen();
+        if let Some(i) = self.absitzen() { self.abgesessen = Some(i); }
         (self.vx, self.vy) = (0.0, 0.0);
     }
 
@@ -426,7 +454,7 @@ impl Figur {
 
     fn landen(&mut self, m: Melder) {
         if self.luftzeit > 0.1 { m.push("land"); }
-        (self.luftzeit, self.springt) = (0.0, false);
+        (self.luftzeit, self.springt, self.kette) = (0.0, false, 0);
     }
 
     // ------------------------------------------------------------- Schritt
@@ -521,7 +549,7 @@ impl Figur {
         let drunter = w.art_bei(self.mitte(), self.fuss()) == Art::Leiter;
         if self.klettert {
             if !da && !(ey > 0.5 && drunter) { self.klettert = false; self.vy = 0.0; }
-        } else if self.k.climb > 0.0 && self.last.is_none() && self.leiter_sperre <= 0.0
+        } else if self.k.climb > 0.0 && !self.beladen() && self.leiter_sperre <= 0.0
             && ((ey < -0.5 && da) || (ey > 0.5 && drunter && self.frei(w, 0, 1)))
         {
             self.klettert = true;
@@ -603,7 +631,10 @@ impl Figur {
     /// So gross ist sie im Stehen, ohne das, was sie traegt.
     fn stehend(&self) -> i32 { self.gross.1 + self.k.grow as i32 }
 
-    fn hoch(&self) -> i32 { self.stehend() + self.last.map_or(0, |l| l.1) }
+    fn hoch(&self) -> i32 { self.stehend() + self.last.map_or(0, |l| l.1) + self.ritt.as_ref().map_or(0, |r| r.h) }
+
+    /// Traegt sie etwas oder wird sie getragen? Dann duckt, rollt und klettert sie nicht.
+    pub fn beladen(&self) -> bool { self.last.is_some() || self.ritt.is_some() }
 
     pub fn kann_heben(&self) -> bool { !self.tot() && self.boden && !self.klettert && self.last.is_none() && self.h == self.stehend() }
 
@@ -626,10 +657,22 @@ impl Figur {
         (self.y, self.h, self.last) = (y, h, None);
     }
 
+    /// Vom Reittier herunter: die Werte wie vorher, die Groesse ohne es, die
+    /// Fuesse bleiben, wo sie sind. Liefert das Reittier.
+    pub fn absitzen(&mut self) -> Option<usize> {
+        let r = self.ritt.take()?;
+        for (name, x) in &r.sonst { self.k.setzen(name, *x); }
+        let (mitte, fuss) = (self.mitte(), self.fuss());
+        (self.w, self.h) = (r.w, self.h - r.h);
+        (self.x, self.y) = (mitte - self.w / 2, fuss - self.h);
+        self.leben = self.leben.min(self.k.health as i64);
+        Some(r.ding)
+    }
+
     // ---------------------------------------------------------------- Seil
 
     pub fn kann_seil(&self) -> bool {
-        !self.tot() && self.k.climb > 0.0 && !self.boden && !self.klettert && self.griff.is_none() && self.seil.is_none() && self.last.is_none()
+        !self.tot() && self.k.climb > 0.0 && !self.boden && !self.klettert && self.griff.is_none() && self.seil.is_none() && !self.beladen()
             && self.leiter_sperre <= 0.0 && self.starr <= 0.0 && !self.nass && self.dash_rest <= 0.0 && !self.stampft && !self.rollt && self.ein.y <= 0.5 && self.bahn.is_none()
     }
 
@@ -775,7 +818,7 @@ impl Figur {
     /// Faengt an zu rollen oder sich aufzuladen, und hoert wieder auf.
     fn rollen(&mut self, w: &Welt, ey: f64, will: bool, m: Melder) {
         let k = &self.k;
-        if k.roll <= 0.0 || k.roll as i32 >= self.stehend() || self.last.is_some() {
+        if k.roll <= 0.0 || k.roll as i32 >= self.stehend() || self.beladen() {
             (self.rollt, self.spannt) = (false, 0.0);
             return;
         }
@@ -800,7 +843,7 @@ impl Figur {
     fn ducken(&mut self, w: &Welt, ey: f64) {
         let kugel = self.rollt || self.spannt > 0.0;
         let klein = if kugel { self.k.roll } else { self.k.duck } as i32;
-        if klein <= 0 || klein >= self.stehend() || self.last.is_some() {
+        if klein <= 0 || klein >= self.stehend() || self.beladen() {
             if self.h != self.hoch() { self.hoehe_setzen(w, self.hoch()); }
         } else if kugel || (self.boden && ey > 0.5) {
             if self.h != klein { self.hoehe_setzen(w, klein); }

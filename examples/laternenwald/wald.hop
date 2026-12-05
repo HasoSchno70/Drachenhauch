@@ -16,6 +16,8 @@ hero
   pound 380
   health 3
   shoot funke 250 glut
+  // Die Ranke als Enterhaken (C): sie greift in die erste Wand oder Decke.
+  hook ranke 180
   // Ein Treffer kostet erst die Lichter; zwanzig davon fliegen umher.
   scatter licht 20
 
@@ -566,3 +568,18 @@ level muehle "Die Windmuehle"
     ##########################..........##################################################################################
     ##########################..........##################################################################################
     ##########################..........##################################################################################
+
+// Die Karte des Walds: jedes geschaffte Level oeffnet die Wege, die von ihm fortfuehren.
+world wald "Der Nachtwald"
+  1 = waldrand
+  2 = steinbruch
+  3 = schlucht
+  4 = rollberg
+  5 = nebelflucht
+  6 = muehle
+  map
+    @-1-2-+
+    ......|
+    +-4-3-+
+    |......
+    +-5---6

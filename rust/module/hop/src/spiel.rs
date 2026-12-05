@@ -1,6 +1,6 @@
 //! Ein laufendes Level: feste Schritte, Plattformen, Dinge, Ereignisse.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use crate::figur::{Figur, Zustand};
 use crate::kamera::{Kamera, Sicht};
@@ -32,10 +32,12 @@ pub struct Ereignis {
     pub wer: i64,
     pub x: f64,
     pub y: f64,
+    /// Eine Zahl dazu: bei `stomp` der wievielte Tritt in Folge.
+    pub n: i64,
 }
 
 impl Ereignis {
-    pub const KEINS: Ereignis = Ereignis { art: "", ding: -1, wer: -1, x: 0.0, y: 0.0 };
+    pub const KEINS: Ereignis = Ereignis { art: "", ding: -1, wer: -1, x: 0.0, y: 0.0, n: 0 };
 }
 
 pub struct Spiel {
@@ -73,6 +75,10 @@ pub struct Spiel {
     sanft: bool,
     /// Was gerade auf Zeit wirkt.
     pub kraefte: Vec<Wirkt>,
+    /// Welche Level schon geschafft sind (Namen klein), fuer die Weltkarte.
+    pub geschafft: BTreeSet<String>,
+    /// Unterwegs auf einer Weltkarte.
+    pub reise: Option<crate::weltkarte::Reise>,
 }
 
 /// Ein Ding, wie es im Level anfaengt (Ecke und Groesse).
@@ -87,8 +93,8 @@ pub fn ding_bauen(k: &Katalog, bau: usize, (x, y, w, h): (i32, i32, i32, i32)) -
     let mitte = (x as f64 + w as f64 / 2.0, (y + h) as f64);
     Ding {
         bau, sorte: b.sorte, x, y, w, h, x0: x, y0: y, alt: mitte, neu: mitte, da: true, getragen: false, an: false, drin: 0,
-        steg: b.steg, glatt: b.glatt, fahrt: b.fahrt.clone(), offen: b.offen || b.takt.is_some_and(|t| t.stand(0).0), soll: b.offen, leib, v: (0.0, 0.0), r: (0.0, 0.0),
-        haftet: (0, 0), panzer: None, urform: None, gefeit: 0, gerufen: false, ruf: 0, uhr: 0, lade: 0, frisch: false, weg: 0, streut: 0, werte: vec![],
+        steg: b.steg, glatt: b.glatt, fahrt: b.fahrt.clone(), rad: None, offen: b.offen || b.takt.is_some_and(|t| t.stand(0).0), soll: b.offen, leib, v: (0.0, 0.0), r: (0.0, 0.0),
+        haftet: (0, 0), panzer: None, urform: None, gefeit: 0, gerufen: false, ruf: 0, uhr: 0, lade: 0, frisch: false, weg: 0, streut: 0, geworfen: false, neigung: 0.0, steigung: 0.0, werte: vec![],
     }
 }
 
@@ -97,7 +103,8 @@ pub fn ding_bauen(k: &Katalog, bau: usize, (x, y, w, h): (i32, i32, i32, i32)) -
 fn lage_von(w: &Welt, f: &Figur) -> (f64, f64) {
     if let Some(b) = f.bahn { return b.fuss; }
     let x = f.x as f64 + f.w as f64 / 2.0 + f.rx;
-    let mut y = f.fuss() as f64 + if f.boden { 0.0 } else { f.ry };
+    // Wer reitet, steht auf seinem Tier.
+    let mut y = f.fuss() as f64 + if f.boden { 0.0 } else { f.ry } - f.ritt.as_ref().map_or(0, |r| r.h) as f64;
     if f.boden {
         if let Some((n, schraeg)) = w.boden_unter(f.mitte(), f.fuss(), f.w / 2 + 1) {
             let ecke = |x: i32| w.art_bei(x, f.fuss()).schraeg();
@@ -135,7 +142,7 @@ impl Spiel {
             k, karte: Karte::default(), laeuft: false, w: Welt::default(), f, start: (0, 0), rest: 0.0,
             warten: VecDeque::new(), jetzt: Ereignis::KEINS,
             zaehler: BTreeMap::new(), am_ziel: 0, gefunden: vec![], kamera: None, eigene: Default::default(), getrennt: false, zeit: 0, dauer: 0, spur: None, geister: vec![],
-            sanft: false, kraefte: vec![],
+            sanft: false, kraefte: vec![], geschafft: BTreeSet::new(), reise: None,
         }
     }
 
@@ -143,8 +150,16 @@ impl Spiel {
     /// Zaehler bleiben.
     pub fn starten(&mut self, karte: Karte) -> Result<(), String> {
         let mut w = Welt { breite: karte.breite, hoehe: karte.hoehe, t: karte.t, kacheln: karte.kacheln.clone(), ..Default::default() };
-        for &(bau, x, y, b, h) in &karte.dinge {
-            let d = ding_bauen(&self.k, bau, (x, y, b, h));
+        // Die Gondeln der Riesenraeder stehen, wo sie zur Zeit 0 sind.
+        let gondeln = karte.raeder.iter().map(|&(bau, rad)| {
+            let (b, h) = self.k.bauten[bau].gross;
+            let (x, y) = rad.stelle(0);
+            (bau, x - b / 2, y, b, h, Some(rad))
+        });
+        let dinge = karte.dinge.iter().map(|&(bau, x, y, b, h)| (bau, x, y, b, h, None)).chain(gondeln).collect::<Vec<_>>();
+        for (bau, x, y, b, h, rad) in dinge {
+            let mut d = ding_bauen(&self.k, bau, (x, y, b, h));
+            d.rad = rad;
             if d.sorte.fest() { w.platten.push(w.dinge.len()); }
             if d.leib.is_some() { w.wesen.push(w.dinge.len()); }
             if d.sorte == Sorte::Kiste { w.kisten.push(w.dinge.len()); }
@@ -170,6 +185,7 @@ impl Spiel {
         self.start = karte.start;
         self.gefunden = vec![None; karte.geheim.len()];
         self.karte = karte;
+        self.flut_anfangen();
         self.getrennt = false;
         self.laeuft = true;
         self.warten.clear();
@@ -198,6 +214,7 @@ impl Spiel {
         if let Some(k) = &mut self.kamera { k.von_vorn(); }
         for p in 0..self.f.len() { self.hinstellen(p, x, y, p); }
         self.alle_heim();
+        self.flut_anfangen();
         for p in 0..self.f.len() { self.bild_neu(p); }
         Ok(())
     }
@@ -342,15 +359,18 @@ impl Spiel {
     pub fn melden_ding(&mut self, art: &'static str, i: usize) { self.melden_von(art, i, -1); }
 
     /// Was Spieler `wer` mit einem Ding tat.
-    pub fn melden_von(&mut self, art: &'static str, i: usize, wer: i64) {
+    pub fn melden_von(&mut self, art: &'static str, i: usize, wer: i64) { self.melden_mit(art, i, wer, 0); }
+
+    /// Dasselbe mit einer Zahl dazu (`HOP_EVENT_VALUE`).
+    pub fn melden_mit(&mut self, art: &'static str, i: usize, wer: i64, n: i64) {
         let d = &self.w.dinge[i];
         let (x, y) = (d.x as f64 + d.w as f64 / 2.0, (d.y + d.h) as f64);
-        self.melden(Ereignis { art, ding: i as i64, wer, x, y });
+        self.melden(Ereignis { art, ding: i as i64, wer, x, y, n });
     }
 
     pub fn melden_figur(&mut self, p: usize, arten: Vec<&'static str>) {
         let (x, y) = (self.f[p].mitte() as f64, self.f[p].fuss() as f64);
-        for art in arten { self.melden(Ereignis { art, ding: -1, wer: p as i64, x, y }); }
+        for art in arten { self.melden(Ereignis { art, ding: -1, wer: p as i64, x, y, n: 0 }); }
     }
 
     pub fn verletzen(&mut self, p: usize, n: i64) -> bool { self.verletzen_nach(p, n, 0) }
@@ -374,15 +394,18 @@ impl Spiel {
         for f in &mut self.f { f.alt = f.neu; }
         for d in &mut self.w.dinge { d.alt = d.neu; }
         self.w.zeit += 1;
+        self.w.flut.schritt();
         self.zeit = self.zeit.saturating_add(1);
         let im_lauf = self.am_ziel == 0;
         self.kraefte_pruefen();
         self.platten();
+        self.wippen();
         for p in 0..self.f.len() {
             let mut m = vec![];
             self.ueberrollen(p);
             match self.f[p].seil {
                 Some(s) => self.schwingen(p, s, &mut m),
+                None if self.f[p].halt.is_some() => self.gehalten(p, &mut m),
                 None if self.f[p].bahn.is_some() => self.im_looping(p, &mut m),
                 None => {
                     let vorher = self.f[p].mitte();
@@ -390,10 +413,13 @@ impl Spiel {
                     self.looping_fassen(p, vorher, &mut m);
                 }
             }
-            self.seil_greifen(p);
-            self.druecken(p);
+            let frei = self.f[p].halt.is_none();
+            if frei {
+                self.seil_greifen(p);
+                self.druecken(p);
+            }
             let unten = self.f[p].y > self.w.hoehe * self.w.t;
-            if unten { self.f[p].sterben(&mut m); } else if self.stachelt(p) { self.treffer(p, 1, 0, &mut m); }
+            if unten { self.f[p].sterben(&mut m); } else if frei && self.stachelt(p) { self.treffer(p, 1, 0, &mut m); }
             self.f[p].atmen(&self.w, &mut m);
             let wucht = m.contains(&"pound");
             self.melden_figur(p, m);
@@ -406,13 +432,14 @@ impl Spiel {
         self.am_rand();
         self.leben();
         for p in 0..self.f.len() {
-            if self.f[p].tot() { continue; }
+            if self.f[p].tot() || self.f[p].halt.is_some() { continue; }
             self.beruehren(p);
             self.entdecken(p);
         }
         for f in &mut self.f { f.neu = lage_von(&self.w, f); }
         for i in 0..self.w.dinge.len() { if self.w.dinge[i].da { self.ding_lage(i); } }
         self.lasten();
+        self.reittiere();
         let steht = self.am_ziel != 0 || self.f.iter().all(|f| f.tot());
         if let Some(k) = &mut self.kamera { k.schritt(&Sicht { steht, ..sicht(&self.w, &self.f, &self.karte) }); }
         for p in 0..self.f.len() {
@@ -485,7 +512,7 @@ impl Spiel {
     pub fn schieben(&mut self, i: usize, dx: i32, dy: i32, war: War) {
         let d = &self.w.dinge[i];
         let steg = d.steg;
-        let auf = |x: i32, w: i32, fuss: i32| d.y == fuss && x < d.x + d.w && d.x < x + w;
+        let auf = |x: i32, w: i32, fuss: i32| d.traegt(x, w, fuss);
         let drauf = |f: &Figur| !f.tot()
             && ((f.boden && f.vy >= 0.0 && auf(f.x, f.w, f.fuss())) || f.griff.is_some_and(|(x, y)| d.trifft(x, y, 1, 1)));
         let mut held = [false; MAX_SPIELER];
@@ -617,7 +644,16 @@ impl Spiel {
                     if trifft { wind = (wind.0 + bau.wind.0, wind.1 + bau.wind.1); }
                     if let Some((ziel, taste)) = bau.leitet {
                         let f = &self.f[p];
-                        let will = if taste == 0 { neu } else { trifft && f.boden && f.tor_frei && f.ein.y * taste as f64 > 0.5 };
+                        let will = match taste {
+                            0 => neu,
+                            -1 | 1 => trifft && f.boden && f.tor_frei && f.ein.y * taste as f64 > 0.5,
+                            _ => trifft && f.boden && f.tor_frei_x && f.ein.x * taste.signum() as f64 > 0.5,
+                        };
+                        if will && bau.rohr > 0.0 {
+                            let zeit = bau.rohr;
+                            self.einsteigen(p, i, ziel, zeit);
+                            return;
+                        }
                         if will && self.durchs_tor(p, i, ziel) { return; }
                     }
                     let bau = &self.k.bauten[self.w.dinge[i].bau];
@@ -647,6 +683,10 @@ impl Spiel {
                             self.melden_ding("switch", i);
                         }
                     }
+                    if neu && self.k.bauten[self.w.dinge[i].bau].kanone.is_some() && self.kanone_laden(p, i) {
+                        self.betreten(p, i);
+                        return;
+                    }
                     if neu { self.betreten(p, i); }
                 }
                 _ => {}
@@ -655,19 +695,20 @@ impl Spiel {
         self.f[p].wind = wind;
         let ziel = self.w.beruehrt(Art::Ziel, x, y, b, h, 0);
         if !ziel || self.am_ziel & bit != 0 { return; }
-        self.melden(Ereignis { art: "goal", ding: -1, wer, x: x as f64 + b as f64 / 2.0, y: (y + h) as f64 });
+        self.melden(Ereignis { art: "goal", ding: -1, wer, x: x as f64 + b as f64 / 2.0, y: (y + h) as f64, n: 0 });
         self.am_ziel |= bit;
+        self.geschafft.insert(self.karte.name.to_lowercase());
     }
 
     /// Von Tor `i` zum naechsten Ding `ziel` im Level. `false`, wenn es dort nicht
     /// hinausgeht.
-    fn durchs_tor(&mut self, p: usize, i: usize, ziel: usize) -> bool {
+    pub fn durchs_tor(&mut self, p: usize, i: usize, ziel: usize) -> bool {
         let n = self.w.dinge.len();
         let da = |j: &usize| { let d = &self.w.dinge[*j]; d.da && d.bau == ziel };
         let Some(j) = (i + 1..n).chain(0..i).find(da) else { return false };
         let d = &self.w.dinge[j];
         if !self.versetzen(p, d.x + d.w / 2, d.y + d.h) { return false; }
-        self.f[p].tor_frei = false;
+        (self.f[p].tor_frei, self.f[p].tor_frei_x) = (false, false);
         // Wer ankommt, geht nicht gleich weiter.
         if self.k.bauten[ziel].leitet.is_some() { self.w.dinge[j].drin |= 1 << p; }
         self.melden_von("warp", i, p as i64);
@@ -675,6 +716,10 @@ impl Spiel {
     }
 
     fn aufnehmen(&mut self, p: usize, i: usize) {
+        if self.k.bauten[self.w.dinge[i].bau].reitet {
+            self.aufsteigen(p, i);
+            return;
+        }
         self.entfernen(i);
         if let Some((name, n)) = &self.k.bauten[self.w.dinge[i].bau].gibt {
             let z = self.zaehler.entry(name.to_lowercase()).or_insert(0);
@@ -715,7 +760,7 @@ impl Spiel {
     }
 }
 
-fn geht_er(s: &Spiel, j: usize) -> bool { let d = &s.w.dinge[j]; d.da && !s.k.bauten[d.bau].fliegt }
+pub fn geht_er(s: &Spiel, j: usize) -> bool { let d = &s.w.dinge[j]; d.da && !s.k.bauten[d.bau].fliegt }
 
 /// Einen Koerper mit der Plattform `i` bewegen. Liefert, ob er zerquetscht ist.
 fn mitnehmen(w: &mut Welt, f: &mut Figur, i: usize, drauf: bool, dx: i32, dy: i32) -> bool {

@@ -21,7 +21,7 @@ const FERN: f64 = 12.0;
 fn lang(p: P) -> f64 { (p.0 * p.0 + p.1 * p.1).sqrt() }
 
 /// Nur was quer zum Seil geht, bewegt sein Ende.
-fn quer(v: P, e: P) -> P {
+pub fn quer(v: P, e: P) -> P {
     let l = lang(e);
     let n = (e.0 / l, e.1 / l);
     let d = v.0 * n.0 + v.1 * n.1;
@@ -35,7 +35,7 @@ impl Ding {
     /// Von dort bis zum Ende; `r` ist, wie weit es aus der Ruhe ist.
     fn seil(&self) -> P { (self.r.0, self.r.1 + self.h as f64) }
 
-    fn seil_setzen(&mut self, e: P, v: P) {
+    pub fn seil_setzen(&mut self, e: P, v: P) {
         let (l, h) = (lang(e), self.h as f64);
         let e = (e.0 / l * h, e.1 / l * h);
         self.r = (e.0, e.1 - h);
@@ -54,6 +54,8 @@ impl Spiel {
     /// Ein Seil, an dem niemand haengt, pendelt aus.
     pub fn seil_frei(&mut self, i: usize) {
         if self.f.iter().any(|f| f.seil.is_some_and(|s| s.0 == i)) { return; }
+        // Das Seil eines Enterhakens haelt nur, solange jemand daran haengt.
+        if self.w.dinge[i].geworfen { self.entfernen(i); return; }
         let d = &mut self.w.dinge[i];
         if lang(d.v) < 1.0 && lang(d.r) < 0.5 { (d.v, d.r) = Default::default(); } else { d.pendeln(0.0, REIBUNG.0); }
     }

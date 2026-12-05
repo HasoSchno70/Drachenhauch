@@ -72,7 +72,7 @@ impl Spur {
     pub fn merken(&mut self, dauer: u32, (x, y): (f64, f64), z: Zustand, blick: i32) {
         self.dauer = dauer;
         // Neuere Zustaende als die 16 sieht man einem Geist nicht an.
-        let z = match z { Zustand::Gleitet | Zustand::Stampft => Zustand::Faellt, Zustand::Schlittert => Zustand::Bremst, Zustand::Rollt | Zustand::Spannt => Zustand::Geduckt, z => z };
+        let z = match z { Zustand::Gleitet | Zustand::Stampft => Zustand::Faellt, Zustand::Schlittert => Zustand::Bremst, Zustand::Rollt | Zustand::Spannt => Zustand::Geduckt, Zustand::Kanone | Zustand::Rohr => Zustand::Steht, z => z };
         if dauer % TEIL != 0 || self.orte.len() >= MAX_ORTE { return; }
         self.orte.push(Ort {
             x: (x * 2.0).round() as i32, y: (y * 2.0).round() as i32, rechts: blick > 0, sprung: self.versetzt,

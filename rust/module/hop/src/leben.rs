@@ -116,6 +116,7 @@ impl Spiel {
         }
         for i in 0..self.w.dinge.len() {
             match self.w.dinge[i].sorte {
+                Sorte::Seil if self.w.dinge[i].geworfen => self.entfernen(i),
                 Sorte::Gegner | Sorte::Seil if self.w.dinge[i].da => self.heim(i),
                 Sorte::Schuss => self.entfernen(i),
                 Sorte::Plattform if self.gefallen(i) => {
@@ -139,6 +140,8 @@ impl Spiel {
 
     fn wiederkommen(&mut self, i: usize) {
         let d = &self.w.dinge[i];
+        // Wer getragen wird, ist nicht weg.
+        if d.getragen { return; }
         if d.sorte == Sorte::Kiste {
             if d.an && !d.frisch && self.w.zeit >= d.weg + KISTE_ZURUECK && self.kiste_passt(i) { self.heim(i); }
             return;
@@ -368,7 +371,7 @@ impl Spiel {
             self.melden_von("kick", i, p as i64);
         } else if oben {
             (d.panzer, d.lade) = (Some(0), 0);
-            self.melden_von("stomp", i, p as i64);
+            self.tritt_melden(p, i);
         } else if neu && r != weg {
             let n = self.k.bauten[d.bau].schaden;
             self.verletzen_nach(p, n, r);
@@ -381,10 +384,17 @@ impl Spiel {
         let w = &self.w;
         let tief = (l.w / 2 + 2).min(w.t - 1);
         let abgrund = |r: i32| b.kante && l.boden && !w.grund(l.mitte() + r, l.fuss(), tief);
-        let zu = |r: i32| l.wand_bei(w, r) || abgrund(r);
+        // Mit `bump` steht ihm ein anderer Gegner am Boden im Weg, der auf dieser Seite liegt.
+        // Wer schon in ihm steckt, kommt so nur von ihm weg.
+        let andere = |r: i32| b.stoesst && w.wesen.iter().any(|&j| {
+            let d = &w.dinge[j];
+            j != i && d.da && d.leib.is_some() && !self.k.bauten[d.bau].fliegt
+                && (d.x + d.w / 2 - l.mitte()).signum() == r && d.trifft(l.x + r * 2, l.y, l.w, l.h)
+        });
+        let zu = |r: i32| l.wand_bei(w, r) || abgrund(r) || andere(r);
         let mut r = 0;
         if jagt {
-            if dx.abs() > 2 && !abgrund(dx.signum()) { r = dx.signum(); }
+            if dx.abs() > 2 && !abgrund(dx.signum()) && !andere(dx.signum()) { r = dx.signum(); }
         } else if b.geht || b.huepft > 0 {
             r = if !zu(l.blick) { l.blick } else if !zu(-l.blick) { -l.blick } else { 0 };
         }
@@ -573,6 +583,14 @@ impl Spiel {
         true
     }
 
+    /// Spieler `p` trat auf Ding `i`: der wievielte Tritt in Folge, seit er am Boden war.
+    fn tritt_melden(&mut self, p: usize, i: usize) {
+        let f = &mut self.f[p];
+        f.kette += 1;
+        let n = f.kette;
+        self.melden_mit("stomp", i, p as i64, n);
+    }
+
     pub fn toeten(&mut self, i: usize) {
         self.entfernen(i);
         self.melden_ding("kill", i);
@@ -591,7 +609,7 @@ impl Spiel {
         let f = &mut self.f[p];
         if tritt > 0 && f.vy > 0.0 && !f.boden && f.fuss() - d.y <= TRITT {
             f.abprallen();
-            self.melden_von("stomp", i, wer);
+            self.tritt_melden(p, i);
             if gefeit { return; }
             if panzer {
                 let d = &mut self.w.dinge[i];

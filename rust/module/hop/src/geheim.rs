@@ -45,7 +45,7 @@ impl Spiel {
             if self.gefunden[i].is_some() || !self.f[p].in_rechteck(r) { continue; }
             for j in self.geheimraum(i) { self.gefunden[j] = Some(self.w.zeit as i64); }
             let (x, y) = (r.0 as f64 + r.2 as f64 / 2.0, (r.1 + r.3) as f64);
-            self.melden(Ereignis { art: "secret", ding: -1, wer: p as i64, x, y });
+            self.melden(Ereignis { art: "secret", ding: -1, wer: p as i64, x, y, n: 0 });
         }
     }
 

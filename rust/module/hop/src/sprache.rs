@@ -37,6 +37,8 @@ pub struct Bau {
     pub heilt: i64,
     pub schutz: f64,
     pub kraefte: Vec<Kraft>,
+    /// item: ein Reittier statt etwas zum Aufsammeln.
+    pub reitet: bool,
     pub speicher: bool,
     pub steg: bool,
     /// platform, door, block, crate: wie glatt es darauf ist.
@@ -46,11 +48,17 @@ pub struct Bau {
     pub takt: Option<Takt>,
     /// platform: so viele Schritte nach dem Betreten faellt sie.
     pub faellt: Option<u32>,
+    /// platform: eine Wippe, die so weit kippt (Grad) und dafuer so viele Schritte braucht.
+    pub kippt: Option<(f64, u32)>,
     pub werte: Vec<(String, W)>,
     // mark
     pub feder: f64,
     /// Damit schleudert sie die Figur (Pixel je Sekunde).
     pub wurf: (f64, f64),
+    /// Eine Kanone: so schiesst sie die Figur hinaus, und nach wie vielen Sekunden (0 = auf Sprung).
+    pub kanone: Option<(f64, f64, f64)>,
+    /// Durch eine Roehre (`leads`) dauert es so viele Sekunden.
+    pub rohr: f64,
     pub wind: (f64, f64),
     /// Hier holt die Figur Luft.
     pub luft: bool,
@@ -65,6 +73,8 @@ pub struct Bau {
     pub kante: bool,
     pub fliegt: bool,
     pub kriecht: bool,
+    /// Andere Gegner am Boden stehen ihm im Weg.
+    pub stoesst: bool,
     pub frei: bool,
     pub huepft: u32,
     pub jagt: i32,
@@ -125,14 +135,14 @@ impl Bau {
 fn schritte(ms: i64) -> u32 { ((ms as f64 / 1000.0 * JE_SEKUNDE).round() as u32).max(1) }
 
 /// Ein Name, der auf ein anderes Ding zeigt; aufgeloest am Ende der Datei.
-enum Zeigt { Schaltet(Schalt), Schiesst(u32, i32), Ruft(u32, usize), Phase(i64), Laesst, Leitet(i32), Held(f64, Option<String>), Streut(u32) }
+enum Zeigt { Schaltet(Schalt), Schiesst(u32, i32), Ruft(u32, usize), Phase(i64), Laesst, Leitet(i32), Held(f64, Option<String>), Streut(u32), Haken(i32) }
 struct Verweis { von: usize, wie: Zeigt, name: String, zeile: usize }
 
 /// Die Koepfe der Dinge und was darunter stehen darf.
 const KOEPFE: [(&str, Sorte, &str); 9] = [
-    ("item", Sorte::Gegenstand, "size, gives, heals, safe, boost, back"),
+    ("item", Sorte::Gegenstand, "size, gives, heals, safe, boost, ride, back"),
     ("mark", Sorte::Marke, "size, checkpoint, air, bounce, launch, wind, opens, toggles, holds, leads"),
-    ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge, grip, blink, falls, back"),
+    ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge, grip, blink, falls, tilt, back"),
     ("enemy", Sorte::Gegner, "size, walk, edge, crawl, hop, chase, fly, move, loop, time, wait, wave, shoot, calls, phase, stomp, shell, damage, drops, back, free"),
     ("shot", Sorte::Schuss, "size, speed, gravity, damage, time, aim, friendly"),
     ("door", Sorte::Tuer, "size, key, open, grip"),
@@ -164,6 +174,10 @@ pub struct Level {
     /// (Zeile, Quadrat in Kacheln, Tempo)
     loopings: Vec<(usize, Raum, f64)>,
     treibt: (f64, f64),
+    /// (Zeile, von, nach in Kachelreihen, Schritte, hin und her)
+    flut: Option<(usize, i32, i32, u32, bool)>,
+    /// (Zeile, Nabe in Kacheln, Halbmesser, ms je Umdrehung, Gondeln, Name)
+    raeder: Vec<(usize, (i32, i32), i32, i64, u32, String)>,
     werte: Vec<(String, W)>,
 }
 
@@ -188,6 +202,10 @@ pub struct Karte {
     pub loopings: Vec<(Raum, f64)>,
     /// So schnell faehrt die Kamera von selbst (Pixel je Sekunde).
     pub treibt: (f64, f64),
+    /// Der Wasserspiegel: von, nach (Pixel), Schritte, hin und her.
+    pub flut: Option<(i32, i32, u32, bool)>,
+    /// Je Gondel eines Riesenrads: ihr Bau und ihr Rad.
+    pub raeder: Vec<(usize, crate::rad::Rad)>,
     /// Eigene Werte des Levels.
     pub werte: Vec<(String, W)>,
 }
@@ -204,8 +222,11 @@ pub struct Katalog {
     /// Was die Figur bei einem Treffer verliert: der Gegenstand, der den Zaehler
     /// gibt, und wie viele davon hoechstens umherfliegen.
     pub streut: Option<(usize, u32)>,
+    /// Das Seil des Enterhakens und wie weit er reicht (Pixel).
+    pub haken: Option<(usize, i32)>,
     pub bauten: Vec<Bau>,
     pub levels: Vec<Level>,
+    pub welten: Vec<crate::weltkarte::Weltkarte>,
 }
 
 /// Ein Lesefehler: (Zeile, Satz).
@@ -305,14 +326,14 @@ fn groesse(w: &[String]) -> Result<(i32, i32), String> {
     Ok(g)
 }
 
-enum Kopf { Kachel, Held, Bau(usize), Level(usize) }
+enum Kopf { Kachel, Held, Bau(usize), Level(usize), Welt(usize) }
 
 pub fn lesen(quelle: &str, name: &str) -> Result<Katalog, String> {
     lesen_(quelle, name).map_err(|(z, s)| if z > 0 { format!("{}:{}: {}", name, z, s) } else { format!("{}: {}", name, s) })
 }
 
 fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
-    let mut k = Katalog { name: name.into(), t: 16, werte: Werte::default(), gross: (12, 22), schuss: None, streut: None, bauten: vec![], levels: vec![] };
+    let mut k = Katalog { name: name.into(), t: 16, werte: Werte::default(), gross: (12, 22), schuss: None, streut: None, haken: None, bauten: vec![], levels: vec![], welten: vec![] };
     // Zeichen eines Levels: (Level, Zeichen, Name, Zeile) -- aufgeloest, wenn alles gelesen ist.
     let mut offen: Vec<(usize, char, String, Option<u8>, usize)> = vec![];
     let mut verweise: Vec<Verweis> = vec![];
@@ -323,13 +344,17 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
         let nr = nr + 1;
         let einzug = roh.chars().take_while(|c| *c == ' ' || *c == '\t').count();
         // In der Karte ist / eine Schraege und kein Kommentar.
-        if let (Some(e), Some(Kopf::Level(l))) = (karte, &kopf) {
+        if let (Some(e), Some(Kopf::Level(_) | Kopf::Welt(_))) = (karte, &kopf) {
             let t = roh.trim();
             if !t.is_empty() && einzug > e {
                 if t.contains(char::is_whitespace) {
                     return Err((nr, "in der Karte steht ein Leerzeichen (leer ist .)".into()));
                 }
-                k.levels[*l].reihen.push((nr, t.into()));
+                match &kopf {
+                    Some(Kopf::Welt(i)) => k.welten[*i].reihen.push((nr, t.into())),
+                    Some(Kopf::Level(l)) => k.levels[*l].reihen.push((nr, t.into())),
+                    _ => {}
+                }
                 continue;
             }
             karte = None;
@@ -353,6 +378,23 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
                 let wie = bau_zeile(&mut k.bauten[*i], &w).map_err(f)?;
                 if let Some(wie) = wie { verweise.push(Verweis { von: *i, wie, name: w[1].clone(), zeile: nr }); }
             }
+            Some(Kopf::Welt(i)) => {
+                let welt = &mut k.welten[*i];
+                if w[0] == "map" {
+                    ende(&w, 1).map_err(f)?;
+                    if !welt.reihen.is_empty() { return Err((nr, "map steht schon da".into())); }
+                    karte = Some(einzug);
+                    continue;
+                }
+                let mut c = w[0].chars();
+                let (Some(z), None, Some("=")) = (c.next(), c.next(), w.get(1).map(|s| s.as_str())) else {
+                    return Err((nr, format!("eine Weltkarte kennt map und Zeichen fuer Level (o = level), nicht '{}'", w[0])));
+                };
+                let Some(n) = w.get(2) else { return Err((nr, format!("{}: es fehlt ein Level", z))) };
+                ende(&w, 3).map_err(f)?;
+                if welt.zeichen.iter().any(|x| x.0 == z) { return Err((nr, format!("{} steht schon da", z))); }
+                welt.zeichen.push((z, n.clone(), nr));
+            }
             Some(Kopf::Level(i)) => {
                 if w[0] == "map" {
                     ende(&w, 1).map_err(f)?;
@@ -364,6 +406,30 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
                     let z = |i: usize| ganz(&w, i, "scroll", -2000, 2000).map(|n| n as f64).map_err(f);
                     k.levels[*i].treibt = (z(1)?, if w.len() > 2 { z(2)? } else { 0.0 });
                     ende(&w, 3).map_err(f)?;
+                    continue;
+                }
+                if w[0] == "wheel" {
+                    let z = |i: usize, von: i64, bis: i64| ganz(&w, i, "wheel", von, bis).map_err(f);
+                    let (x, y, r) = (z(1, 0, MAX_KACHELN as i64)? as i32, z(2, 0, MAX_KACHELN as i64)? as i32, z(3, 8, 100_000)? as i32);
+                    let ms = z(4, -10_000_000, 10_000_000)?;
+                    if ms.abs() < 100 { return Err((nr, "wheel: eine Umdrehung dauert mindestens 100 ms (negativ = gegen den Uhrzeigersinn)".into())); }
+                    let n = z(5, 1, 64)? as u32;
+                    let name = w.get(6).filter(|n| ist_name(n)).ok_or((nr, "wheel: es fehlt der Name der Gondel".to_string()))?;
+                    k.levels[*i].raeder.push((nr, (x, y), r, ms, n, name.clone()));
+                    ende(&w, 7).map_err(f)?;
+                    continue;
+                }
+                if w[0] == "flood" {
+                    let z = |i: usize| ganz(&w, i, "flood", 0, MAX_KACHELN as i64).map(|n| n as i32).map_err(f);
+                    let pendelt = w.last().is_some_and(|s| s == "loop");
+                    let n = w.len() - pendelt as usize;
+                    if pendelt && n < 4 { return Err((nr, "flood: loop braucht eine zweite Reihe und eine Zeit".into())); }
+                    if n == 3 { return Err((nr, "flood: nach der Reihe, bis zu der es geht, fehlt die Zeit in ms".into())); }
+                    let von = z(1)?;
+                    let (nach, dauer) = if n > 2 { (z(2)?, schritte(ganz(&w, 3, "flood", 1, 10_000_000).map_err(f)?)) } else { (von, 0) };
+                    if k.levels[*i].flut.is_some() { return Err((nr, "flood steht schon da".into())); }
+                    k.levels[*i].flut = Some((nr, von, nach, dauer, pendelt));
+                    ende(&w[..n], 4).map_err(f)?;
                     continue;
                 }
                 if w[0] == "loop" {
@@ -391,7 +457,7 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
                 }
                 let mut c = w[0].chars();
                 let (Some(z), None) = (c.next(), c.next()) else {
-                    return Err((nr, format!("ein Level kennt map, room, secret, loop, scroll, einzelne Zeichen (o = name) und eigene Werte (name = 1), nicht '{}'", w[0])));
+                    return Err((nr, format!("ein Level kennt map, room, secret, loop, scroll, flood, wheel, einzelne Zeichen (o = name) und eigene Werte (name = 1), nicht '{}'", w[0])));
                 };
                 if w.get(1).map(|s| s.as_str()) != Some("=") { return Err((nr, format!("{} steht hier ohne =", z))); }
                 let Some(n) = w.get(2) else { return Err((nr, format!("{}: es fehlt ein Name", z))) };
@@ -405,7 +471,7 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
     let mut phasen = vec![];
     for v in verweise {
         let i = k.bauten.iter().position(|b| gleich(&b.name, &v.name)).ok_or_else(|| (v.zeile, format!("ein Ding {} gibt es nicht", v.name)))?;
-        let soll = match v.wie { Zeigt::Schaltet(_) => Some(Sorte::Tuer), Zeigt::Schiesst(..) | Zeigt::Held(..) => Some(Sorte::Schuss), Zeigt::Streut(_) => Some(Sorte::Gegenstand), Zeigt::Ruft(..) | Zeigt::Phase(_) => Some(Sorte::Gegner), Zeigt::Leitet(_) => Some(Sorte::Marke), Zeigt::Laesst => None };
+        let soll = match v.wie { Zeigt::Schaltet(_) => Some(Sorte::Tuer), Zeigt::Schiesst(..) | Zeigt::Held(..) => Some(Sorte::Schuss), Zeigt::Streut(_) => Some(Sorte::Gegenstand), Zeigt::Haken(_) => Some(Sorte::Seil), Zeigt::Ruft(..) | Zeigt::Phase(_) => Some(Sorte::Gegner), Zeigt::Leitet(_) => Some(Sorte::Marke), Zeigt::Laesst => None };
         if soll.is_some_and(|s| s != k.bauten[i].sorte) {
             let was = KOEPFE.iter().find(|p| Some(p.1) == soll).map_or("", |p| p.0);
             return Err((v.zeile, format!("{} steht hier fuer ein Ding der Art {}", v.name, was)));
@@ -413,6 +479,10 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
         if let Zeigt::Held(pause, kostet) = v.wie {
             if !k.bauten[i].freund { return Err((v.zeile, format!("{} braucht friendly, sonst trifft er die Figur", v.name))); }
             k.schuss = Some((i, pause, kostet));
+            continue;
+        }
+        if let Zeigt::Haken(weit) = v.wie {
+            k.haken = Some((i, weit));
             continue;
         }
         if let Zeigt::Streut(n) = v.wie {
@@ -428,7 +498,7 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
             Zeigt::Phase(n) => { b.phase = Some((i, n)); phasen.push((v.von, v.zeile)); }
             Zeigt::Laesst => b.laesst = Some(i),
             Zeigt::Leitet(t) => b.leitet = Some((i, t)),
-            Zeigt::Held(..) | Zeigt::Streut(_) => {}
+            Zeigt::Held(..) | Zeigt::Streut(_) | Zeigt::Haken(_) => {}
         }
     }
     // Jede Phase kommt mit weniger Leben als die davor; so ist keine zweimal dran.
@@ -449,6 +519,9 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
     }
     // Jede Karte einmal bauen: ein Fehler faellt beim Laden auf, nicht im dritten Level.
     for i in 0..k.levels.len() { karte_bauen_(&k, i)?; }
+    let mut welten = std::mem::take(&mut k.welten);
+    for w in &mut welten { w.bauen(&k)?; }
+    k.welten = welten;
     Ok(k)
 }
 
@@ -469,10 +542,10 @@ fn kopf_lesen(k: &mut Katalog, w: &[String], nr: usize, held: &mut bool) -> Resu
             *held = true;
             return Ok(Kopf::Held);
         }
-        "level" => None,
+        "level" | "world" => None,
         s => match KOEPFE.iter().find(|p| p.0 == s) {
             Some(p) => Some(p.1),
-            None => return Err(format!("ohne Einzug steht {} oder level, nicht '{}'", format!("tile, hero, {}", KOEPFE.map(|p| p.0).join(", ")), s)),
+            None => return Err(format!("ohne Einzug steht {} oder world, nicht '{}'", format!("tile, hero, {}, level", KOEPFE.map(|p| p.0).join(", ")), s)),
         },
     };
     let name = w.get(1).ok_or_else(|| format!("{}: es fehlt ein Name", w[0]))?;
@@ -484,6 +557,11 @@ fn kopf_lesen(k: &mut Katalog, w: &[String], nr: usize, held: &mut bool) -> Resu
             None => name.clone(),
         };
         ende(w, 3)?;
+        if w[0] == "world" {
+            if k.welten.iter().any(|l| gleich(&l.name, name)) { return Err(format!("world {} gibt es schon", name)); }
+            k.welten.push(crate::weltkarte::Weltkarte { name: name.clone(), titel, zeile: nr, ..Default::default() });
+            return Ok(Kopf::Welt(k.welten.len() - 1));
+        }
         if k.levels.iter().any(|l| gleich(&l.name, name)) { return Err(format!("level {} gibt es schon", name)); }
         k.levels.push(Level { name: name.clone(), titel, zeile: nr, ..Default::default() });
         return Ok(Kopf::Level(k.levels.len() - 1));
@@ -504,6 +582,11 @@ fn held_zeile(k: &mut Katalog, w: &[String]) -> Result<Option<Zeigt>, String> {
         let kostet = if w.len() > 3 { Some(name(3)?.to_lowercase()) } else { None };
         return ende(w, 4).map(|_| Some(Zeigt::Held(pause, kostet)));
     }
+    if w[0] == "hook" {
+        w.get(1).filter(|n| ist_name(n)).ok_or("hook: es fehlt ein Name")?;
+        let weit = if w.len() > 2 { ganz(w, 2, "hook", 16, 4000)? as i32 } else { 160 };
+        return ende(w, 3).map(|_| Some(Zeigt::Haken(weit)));
+    }
     if w[0] == "scatter" {
         w.get(1).filter(|n| ist_name(n)).ok_or("scatter: es fehlt ein Name")?;
         let n = if w.len() > 2 { ganz(w, 2, "scatter", 0, 256)? as u32 } else { 32 };
@@ -511,7 +594,7 @@ fn held_zeile(k: &mut Katalog, w: &[String]) -> Result<Option<Zeigt>, String> {
     }
     let x = if Werte::NAMEN.contains(&w[0].as_str()) { zahl(w, 1, &w[0])? } else { 0.0 };
     match k.werte.setzen(&w[0], x) {
-        None => Err(format!("{} kennt '{}' nicht -- es gibt {}", "hero", w[0], format!("size, shoot, scatter, {}", Werte::NAMEN.join(", ")))),
+        None => Err(format!("{} kennt '{}' nicht -- es gibt {}", "hero", w[0], format!("size, shoot, scatter, hook, {}", Werte::NAMEN.join(", ")))),
         Some(Err((a, b))) => Err(format!("{} muss {} bis {} sein, nicht {}", w[0], a, b, x)),
         Some(Ok(())) => ende(w, 2).map(|_| None),
     }
@@ -541,6 +624,7 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
             bis = 3;
         }
         (Gegenstand, "heals") => { b.heilt = ganz(w, 1, n, 1, 1_000_000)?; bis = 2; }
+        (Gegenstand, "ride") => b.reitet = true,
         (Gegenstand, "safe") => { b.schutz = ganz(w, 1, n, 10, 1_000_000)? as f64 / 1000.0; bis = 2; }
         (Gegenstand, "boost") => {
             let name = name()?.to_lowercase();
@@ -566,6 +650,13 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
             b.wurf = (ganz(w, 1, n, -3000, 3000)? as f64, if w.len() > 2 { ganz(w, 2, n, -3000, 3000)? as f64 } else { 0.0 });
             bis = 3;
         }
+        (Marke, "cannon") => {
+            let v = (ganz(w, 1, n, -3000, 3000)? as f64, ganz(w, 2, n, -3000, 3000)? as f64);
+            let t = if w.len() > 3 { ganz(w, 3, n, 0, 1_000_000)? as f64 / 1000.0 } else { 0.0 };
+            if v == (0.0, 0.0) { return Err("cannon: 0 0 schiesst nirgendwohin".into()); }
+            b.kanone = Some((v.0, v.1, t));
+            bis = 4;
+        }
         (Marke, "wind") => { b.wind = (ganz(w, 1, n, -5000, 5000)? as f64, ganz(w, 2, n, -5000, 5000)? as f64); bis = 3; }
         (Marke, "opens" | "toggles" | "holds") => {
             name()?;
@@ -575,13 +666,18 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
         }
         (Marke, "leads") => {
             name()?;
-            zeigt = Some(Zeigt::Leitet(match w.get(2).map(|s| s.as_str()) {
-                None => 0,
+            let mut k = 2;
+            let taste = match w.get(2).map(|s| s.as_str()) {
                 Some("up") => -1,
                 Some("down") => 1,
-                Some(s) => return Err(format!("leads kennt up und down, nicht '{}'", s)),
-            }));
-            bis = 3;
+                Some("left") => -2,
+                Some("right") => 2,
+                Some(s) if s.parse::<i64>().is_err() => return Err(format!("leads kennt up, down, left und right, nicht '{}'", s)),
+                _ => { k = 1; 0 }
+            };
+            zeigt = Some(Zeigt::Leitet(taste));
+            if w.len() > k + 1 { b.rohr = ganz(w, k + 1, n, 0, 1_000_000)? as f64 / 1000.0; }
+            bis = k + 2;
         }
         (Plattform | Block, "bridge") => b.steg = true,
         (Plattform | Tuer | Block | Kiste, "grip") => { b.glatt = halt(w, 1)?; bis = 2; }
@@ -597,7 +693,14 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
             if b.zurueck == 0 { b.zurueck = schritte(2000); }
             bis = 2;
         }
+        (Plattform, "tilt") => {
+            if b.fahrt.is_some() { return Err("tilt: eine Wippe faehrt nicht (move)".into()); }
+            let grad = if w.len() > 1 { ganz(w, 1, n, 1, 45)? as f64 } else { 20.0 };
+            b.kippt = Some((grad, if w.len() > 2 { zeit(2, 10)? } else { schritte(500) }));
+            bis = 3;
+        }
         (Plattform | Gegner, "move") => {
+            if b.kippt.is_some() { return Err("tilt: eine Wippe faehrt nicht (move)".into()); }
             let (x, y) = (ganz(w, 1, n, -100_000, 100_000)?, ganz(w, 2, n, -100_000, 100_000)?);
             fahrt(b).weiter(x as f64, y as f64);
             bis = 3;
@@ -609,6 +712,7 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
         (Gegner, "edge") => b.kante = true,
         (Gegner, "fly") => b.fliegt = true,
         (Gegner, "crawl") => b.kriecht = true,
+        (Gegner, "bump") => b.stoesst = true,
         (Gegner, "free") => b.frei = true,
         (Gegner, "hop") => { b.huepft = zeit(1, 10)?; bis = 2; }
         (Gegner, "chase") => { b.jagt = ganz(w, 1, n, 1, 100_000)? as i32; bis = 2; }
@@ -728,6 +832,24 @@ fn karte_bauen_(k: &Katalog, i: usize) -> Result<Karte, Fehl> {
     let mut q = k.aus_reihen(&l.name, &l.titel, &l.reihen, Some(i)).map_err(|(z, s)| (if z == 0 { l.zeile } else { z }, s))?;
     q.treibt = l.treibt;
     q.werte = l.werte.clone();
+    if let Some((nr, von, nach, dauer, pendelt)) = l.flut {
+        if von.max(nach) > q.hoehe {
+            return Err((nr, format!("flood {} liegt unter dem Level ({} Kacheln hoch)", von.max(nach), q.hoehe)));
+        }
+        q.flut = Some((von * k.t, nach * k.t, dauer, pendelt));
+    }
+    for (nr, (x, y), r, ms, n, name) in &l.raeder {
+        if *x >= q.breite || *y >= q.hoehe {
+            return Err((*nr, format!("die Nabe {} {} liegt ausserhalb des Levels ({} x {} Kacheln)", x, y, q.breite, q.hoehe)));
+        }
+        let bau = k.bauten.iter().position(|b| gleich(&b.name, name)).ok_or_else(|| (*nr, format!("ein Ding {} gibt es nicht", name)))?;
+        if k.bauten[bau].sorte != Sorte::Plattform { return Err((*nr, format!("{} steht hier fuer ein Ding der Art {}", name, "platform"))); }
+        let dauer = schritte(ms.abs()) as u64;
+        for g in 0..*n {
+            let rad = crate::rad::Rad { mitte: (x * k.t + k.t / 2, y * k.t + k.t / 2), r: *r, dauer, versatz: g as f64 / *n as f64, links: *ms < 0 };
+            q.raeder.push((bau, rad));
+        }
+    }
     for (n, &(nr, (x, y, b, h))) in l.raeume.iter().chain(&l.geheim).enumerate() {
         if x + b > q.breite || y + h > q.hoehe {
             return Err((nr, format!("der Raum {} {} {} {} ragt aus dem Level ({} x {} Kacheln)", x, y, b, h, q.breite, q.hoehe)));

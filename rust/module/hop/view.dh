@@ -188,6 +188,7 @@ CLASS HopView
     DIM weather AS HopWeather
     DIM layers AS ARRAY OF HopLayer
     DIM bosses AS ARRAY OF INTEGER
+    DIM worldX AS FLOAT
 
     ' `width` and `height`: how many pixels of the world fit on the screen.
     ' A level has to be running.
@@ -207,7 +208,9 @@ CLASS HopView
             "hero3": RGB(240, 190, 80), "hero4": RGB(150, 200, 110), "item": RGB(255, 220, 130),
             "mark": RGB(150, 160, 190), "platform": RGB(176, 128, 82), "enemy": RGB(190, 120, 210),
             "shot": RGB(250, 160, 120), "door": RGB(150, 156, 176), "block": RGB(140, 104, 78),
-            "crate": RGB(168, 136, 96), "rope": RGB(140, 170, 110), "loop": RGB(96, 176, 118)
+            "crate": RGB(168, 136, 96), "rope": RGB(140, 170, 110), "loop": RGB(96, 176, 118),
+            "path": RGB(200, 180, 130), "start": RGB(150, 160, 190), "done": RGB(110, 200, 120),
+            "open": RGB(250, 210, 90), "locked": RGB(120, 110, 120)
         }
     END SUB
 
@@ -250,6 +253,84 @@ CLASS HopView
         HOP_SET_INPUT(world, x, y, jump, player: player)
         IF fire AND HOP_GET(world, "shots", player) <> 0 THEN HOP_SHOOT(world, player)
     END SUB
+
+    ' ------------------------------------------------------------ world map
+
+    ' Walks on the world map (HOP_WORLD_START first): arrows, WASD or the
+    ' stick set off along a path, and the hero walks it. Returns the level of
+    ' the node when space or Enter is pressed there, otherwise "".
+    FUNCTION ControlWorld(speed AS FLOAT = 4) AS STRING
+        DIM x AS FLOAT = IIF(KEY_DOWN("D") OR KEY_DOWN(KEY_RIGHT), 1, 0) - IIF(KEY_DOWN("A") OR KEY_DOWN(KEY_LEFT), 1, 0)
+        DIM y AS FLOAT = IIF(KEY_DOWN("S") OR KEY_DOWN(KEY_DOWN), 1, 0) - IIF(KEY_DOWN("W") OR KEY_DOWN(KEY_UP), 1, 0)
+        DIM enter AS BOOLEAN = KEY_HIT(KEY_SPACE) OR KEY_HIT(KEY_ENTER)
+        IF JOYSTICK_COUNT() > 0 THEN
+            IF ABS(JOYSTICK_AXIS(0, 0)) >= 0.5 THEN x = SGN(JOYSTICK_AXIS(0, 0))
+            IF ABS(JOYSTICK_AXIS(0, 1)) >= 0.5 THEN y = SGN(JOYSTICK_AXIS(0, 1))
+            enter = enter OR JOYSTICK_HIT(0, 0)
+        END IF
+        ' Diagonally: across first, and if there is no path, up or down.
+        DIM off AS BOOLEAN = x <> 0 AND HOP_WORLD_GO(world, x, 0)
+        IF NOT off AND y <> 0 THEN HOP_WORLD_GO(world, 0, y)
+        HOP_WORLD_STEP(world, DELTA(), speed)
+        IF enter THEN RETURN HOP_WORLD_LEVEL$(world)
+        RETURN ""
+    END FUNCTION
+
+    ' Draws the running world map: the paths, the nodes in the colours
+    ' "start", "done", "open" and "locked", and the hero on the way. One field
+    ' is one tile; a map larger than the screen follows the hero.
+    SUB DrawWorld()
+        DIM side AS INTEGER = HOP_TILE_SIZE(world)
+        DIM rows AS ARRAY OF STRING = HOP_WORLD_ROWS(world)
+        DIM cols AS INTEGER
+        DIM r AS STRING
+        FOR EACH r IN rows
+            cols = MAX(cols, LEN(r))
+        NEXT
+        DIM hx AS FLOAT = HOP_WORLD_X(world)
+        DIM hy AS FLOAT = HOP_WORLD_Y(world)
+        DIM left AS INTEGER = WorldShift(cols * side, wide, hx)
+        DIM top AS INTEGER = WorldShift(LEN(rows) * side, high, hy)
+        IF colors["sky"] <> -1 THEN CLS(colors["sky"])
+        DIM thick AS INTEGER = MAX(2, side \ 4)
+        DIM col AS INTEGER
+        DIM row AS INTEGER
+        DIM x AS INTEGER
+        DIM y AS INTEGER
+        DIM state AS STRING
+        ' A path piece from each field to its neighbours right and below.
+        FOR row = 0 TO LEN(rows) - 1
+            FOR col = 0 TO cols - 1
+                IF HOP_WORLD_STATE$(world, col, row) = "" THEN CONTINUE
+                x = left + col * side + side \ 2
+                y = top + row * side + side \ 2
+                IF HOP_WORLD_STATE$(world, col + 1, row) <> "" THEN BOX(x, y - thick \ 2, x + side, y + thick \ 2, colors["path"])
+                IF HOP_WORLD_STATE$(world, col, row + 1) <> "" THEN BOX(x - thick \ 2, y, x + thick \ 2, y + side, colors["path"])
+            NEXT
+        NEXT
+        FOR row = 0 TO LEN(rows) - 1
+            FOR col = 0 TO cols - 1
+                state = HOP_WORLD_STATE$(world, col, row)
+                IF state = "" OR state = "path" THEN CONTINUE
+                CIRCLE(left + col * side + side \ 2, top + row * side + side \ 2, side * 2 \ 5, colors[state])
+            NEXT
+        NEXT
+        ' The hero stands with its feet a little below the middle of the field.
+        x = left + INT(hx)
+        y = top + INT(hy) + side \ 4
+        IF MAP_HAS(images, "hero") THEN
+            DrawPicture("hero", x, y, 1, HOP_WORLD_LEVEL$(world) = "" AND HOP_WORLD_X(world) <> worldX)
+        ELSE
+            BOX(x - side \ 4, y - side * 3 \ 4, x + side \ 4 - 1, y - 1, colors["hero"])
+        END IF
+        worldX = HOP_WORLD_X(world)
+    END SUB
+
+    ' Where the map starts on the screen: in the middle, or following the hero.
+    FUNCTION WorldShift(size AS INTEGER, room AS INTEGER, at AS FLOAT) AS INTEGER
+        IF size <= room THEN RETURN (room - size) \ 2
+        RETURN -INT(CLAMP(at - room / 2, 0, size - room))
+    END FUNCTION
 
     ' The colour of a thing from the file ("coin"), of a whole kind of things
     ' ("enemy"), of tiles ("solid", "water" ...), of the hero or of the sky.
@@ -400,6 +481,7 @@ CLASS HopView
             DrawHero(i)
         NEXT
         DrawTiles(TRUE)
+        DrawFlood()
         IF HOP_SECRETS(world) > 0 THEN DrawCovers()
         CAMERA_RESET()
         SCISSOR_END()
@@ -414,6 +496,11 @@ CLASS HopView
             DIM x AS FLOAT = HOP_LOOP_X(world, i)
             DIM y AS FLOAT = HOP_LOOP_Y(world, i)
             ARC_DEG(x - r, y - r, x + r, y + r, 0, 360, colors["loop"], thick)
+        NEXT
+        ' The spokes of a wheel, from its hub to the top of each gondola.
+        FOR EACH i IN HOP_THINGS(world)
+            IF HOP_THING_GET(world, i, "hub_x", -1) < 0 THEN CONTINUE
+            LINEW(HOP_THING_GET(world, i, "hub_x"), HOP_THING_GET(world, i, "hub_y"), HOP_THING_X(world, i), HOP_THING_Y(world, i) - HOP_THING_GET(world, i, "height"), 2, colors["loop"])
         NEXT
     END SUB
 
@@ -444,6 +531,27 @@ CLASS HopView
             ELSE
                 DrawTile(kind, column * side, row * side, side, KindAbove$(column, row), HOP_TILE_GRIP(world, column, row) < 0.5)
             END IF
+        NEXT
+    END SUB
+
+    ' Rising and falling water (`flood`) fills the empty tiles below its surface,
+    ' with a brighter line on top.
+    SUB DrawFlood()
+        DIM side AS INTEGER = HOP_TILE_SIZE(world)
+        DIM top AS INTEGER = HOP_WATER_Y(world)
+        DIM rows AS INTEGER = HOP_LEVEL_HEIGHT(world) \ side
+        IF top \ side >= rows OR top >= camY + high THEN RETURN
+        DIM c0 AS INTEGER = MAX(0, camX \ side)
+        DIM c1 AS INTEGER = MIN(HOP_LEVEL_WIDTH(world) \ side - 1, (camX + wide) \ side + 1)
+        DIM row AS INTEGER
+        DIM column AS INTEGER
+        FOR row = MAX(top \ side, camY \ side) TO MIN(rows - 1, (camY + high) \ side + 1)
+            DIM y0 AS INTEGER = MAX(row * side, top)
+            FOR column = c0 TO c1
+                IF HOP_TILE$(world, column, row) <> "empty" THEN CONTINUE
+                BOX(column * side, y0, column * side + side - 1, row * side + side - 1, colors["water"])
+                IF y0 = top THEN BOX(column * side, top, column * side + side - 1, top + 1, colors["water"])
+            NEXT
         NEXT
     END SUB
 
@@ -522,6 +630,20 @@ CLASS HopView
             DrawSlope(x, y, side, side, side \ 2, TRUE, top)
         CASE "slope_down_low"
             DrawSlope(x, y, side, side \ 2, 0, TRUE, top)
+        CASE "slope_up_flat1", "slope_up_flat2", "slope_up_flat3", "slope_up_flat4"
+            i = VAL(RIGHT$(kind, 1)) - 1
+            DrawSlope(x, y, side, i * side \ 4, (i + 1) * side \ 4, TRUE, top)
+        CASE "slope_down_flat1", "slope_down_flat2", "slope_down_flat3", "slope_down_flat4"
+            i = VAL(RIGHT$(kind, 1)) - 1
+            DrawSlope(x, y, side, (i + 1) * side \ 4, i * side \ 4, TRUE, top)
+        CASE "steep_up_low"
+            DrawSlope(x, y, side, 0, 2 * side, TRUE, top)
+        CASE "steep_up_high"
+            DrawSlope(x, y, side, -side, side, TRUE, top)
+        CASE "steep_down_high"
+            DrawSlope(x, y, side, side, -side, TRUE, top)
+        CASE "steep_down_low"
+            DrawSlope(x, y, side, 2 * side, 0, TRUE, top)
         CASE "bridge_up"
             DrawSlope(x, y, side, 0, side, FALSE, bridge)
         CASE "bridge_down"
@@ -542,11 +664,14 @@ CLASS HopView
         END SELECT
     END SUB
 
-    ' A slope from `a` pixels high on the left to `b` on the right.
+    ' A slope from `a` pixels high on the left to `b` on the right. A steep one
+    ' goes beyond the tile (below 0, above side): only its part inside is drawn.
     SUB DrawSlope(x AS INTEGER, y AS INTEGER, side AS INTEGER, a AS INTEGER, b AS INTEGER, filled AS BOOLEAN, colour AS INTEGER)
         DIM i AS INTEGER
         FOR i = 0 TO side - 1
-            DIM top AS INTEGER = y + side - (a + (b - a) * (i + IIF(b > a, 1, 0)) \ side)
+            DIM high AS INTEGER = a + (b - a) * (i + IIF(b > a, 1, 0)) \ side
+            IF high <= 0 AND (a < 0 OR b < 0) THEN CONTINUE
+            DIM top AS INTEGER = y + side - MIN(high, side)
             IF filled AND top < y + side THEN BOX(x + i, top, x + i, y + side - 1, colors["solid"])
             BOX(x + i, top, x + i, top + side \ 8, colour)
         NEXT
@@ -613,9 +738,17 @@ CLASS HopView
         DIM shell AS BOOLEAN = state = "shell" OR state = "roll"
         ' An enemy with `crawl` hangs on walls and ceilings.
         DIM angle AS INTEGER = IIF(kind = "enemy", HOP_THING_GET(world, i, "angle", 0), 0)
+        ' A seesaw turns about its middle.
+        DIM tilt AS FLOAT = IIF(kind = "platform", HOP_THING_GET(world, i, "angle", 0), 0)
         IF shell AND MAP_HAS(images, name + "_shell") THEN name = name + "_shell"
         IF kind = "rope" THEN
             LINEW(HOP_THING_GET(world, i, "top_x"), HOP_THING_GET(world, i, "top_y"), x, y, 2, colour)
+        ELSEIF tilt <> 0 AND NOT gone THEN
+            IF MAP_HAS(images, name) THEN
+                DRAWIMAGE(images[name], x - w \ 2, y - tall, w, tall, angle_deg: tilt)
+            ELSE
+                DrawPlank(x, y - tall / 2, w, tall, tilt, colour)
+            END IF
         ELSEIF MAP_HAS(images, name) THEN
             DrawPicture(name, x - UpX(angle) * w \ 2, IIF(angle = 0, y, y - tall \ 2 - UpY(angle) * tall \ 2), facing, TRUE, IIF(gone, RGBA(255, 255, 255, 80), -1), angle)
         ELSEIF gone THEN
@@ -657,6 +790,18 @@ CLASS HopView
         IF boxes AND kind <> "rope" THEN DrawFrame(x1, y1, x2, y - 1, RGB(255, 255, 0))
     END SUB
 
+    ' A plank of w by tall, turned by `angle` degrees (clockwise) about its middle.
+    SUB DrawPlank(cx AS FLOAT, cy AS FLOAT, w AS INTEGER, tall AS INTEGER, angle AS FLOAT, colour AS INTEGER)
+        DIM c AS FLOAT = COS(RAD(angle))
+        DIM s AS FLOAT = SIN(RAD(angle))
+        DIM ax AS FLOAT = w / 2 * c
+        DIM ay AS FLOAT = w / 2 * s
+        DIM bx AS FLOAT = -tall / 2 * s
+        DIM by AS FLOAT = tall / 2 * c
+        TRIANGLE(cx - ax - bx, cy - ay - by, cx + ax - bx, cy + ay - by, cx + ax + bx, cy + ay + by, colour)
+        TRIANGLE(cx - ax - bx, cy - ay - by, cx + ax + bx, cy + ay + by, cx - ax + bx, cy - ay + by, colour)
+    END SUB
+
     SUB DrawFrame(x1 AS INTEGER, y1 AS INTEGER, x2 AS INTEGER, y2 AS INTEGER, colour AS INTEGER)
         BOX(x1, y1, x2, y1, colour)
         BOX(x1, y2, x2, y2, colour)
@@ -679,8 +824,9 @@ CLASS HopView
             BOX(x - 10, y - tall - 8, x + 9, y - tall - 6, RGBA(0, 0, 0, 160))
             BOX(x - 10, y - tall - 8, x - 10 + INT(19 * air / HOP_GET(world, "breath", p)), y - tall - 6, RGB(200, 236, 255))
         END IF
-        ' Safe after a hit: it blinks.
+        ' Safe after a hit: it blinks. Inside a cannon or a pipe nobody sees her.
         IF HOP_HEALTH(world, p) = 0 OR (state = "hurt" AND INT(GET_TIME() * 12) MOD 2 = 0) THEN RETURN
+        IF state = "cannon" OR state = "pipe" THEN RETURN
         ' In a loop she is tilted about her feet; the middle of her body moves along.
         DIM angle AS FLOAT = HOP_ANGLE(world, p)
         DIM ox AS INTEGER = IIF(angle = 0, 0, ROUND(SIN(RAD(angle)) * tall / 2))

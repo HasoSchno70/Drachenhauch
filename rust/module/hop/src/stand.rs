@@ -30,7 +30,7 @@ impl Spiel {
         let mut dinge = vec![];
         for d in &self.w.dinge {
             let b = &self.k.bauten[d.eigentlich()];
-            if d.sorte == Sorte::Schuss || d.gerufen || d.streut > 0 || (d.frisch && !d.da && !d.getragen) { continue; }
+            if d.sorte == Sorte::Schuss || d.gerufen || d.streut > 0 || d.geworfen || (d.frisch && !d.da && !d.getragen) { continue; }
             let mut m = Map::new();
             // Was von selbst wiederkommt, ist nach dem Laden wieder da.
             if !d.da && !d.getragen && b.zurueck == 0 && !(d.sorte == Sorte::Kiste && d.an) { m.insert("gone".into(), json!(true)); }
@@ -55,7 +55,7 @@ impl Spiel {
             .collect())).collect::<Vec<_>>();
         let erster = werte.remove(0);
         json!({"hop": 1, "level": self.karte.name, "start": [self.start.0, self.start.1], "counts": self.zaehler, "time": self.dauer,
-               "set": erster, "others": werte, "things": dinge, "tiles": kacheln, "secrets": self.geheim_stand()}).to_string()
+               "set": erster, "others": werte, "things": dinge, "tiles": kacheln, "secrets": self.geheim_stand(), "done": self.geschafft}).to_string()
     }
 
     pub fn laden(&mut self, text: &str) -> Result<(), String> {
@@ -106,6 +106,7 @@ impl Spiel {
             d.werte = m["values"].as_object().into_iter().flatten().filter_map(|(n, x)| Some((n.clone(), aus_json(x)?))).collect();
         }
         self.start = start;
+        if let Some(l) = v["done"].as_array() { self.geschafft = l.iter().filter_map(|n| Some(n.as_str()?.to_lowercase())).collect(); }
         self.dauer = v["time"].as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(0);
         self.zeit = self.dauer;
         if self.zeit > 0 { self.spur = None; }

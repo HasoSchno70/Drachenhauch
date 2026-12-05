@@ -226,7 +226,7 @@ bei `story`. Vorgesehen sind: `jump`, `land`, `item`, `stomp`, `hurt`,
 | Kacheln | `HOP_TILE_SIZE`, `HOP_TILE$`, `HOP_SET_TILE`, `HOP_TILES` (der sichtbare Ausschnitt als Feld) | 1 |
 | Schritt | `HOP_SET_INPUT`, `HOP_STEP` | 1 |
 | Figur | `HOP_X`, `HOP_Y`, `HOP_VX`, `HOP_VY`, `HOP_STATE$`, `HOP_FACING`, `HOP_ON_GROUND`, `HOP_PUSH`, `HOP_SET_POS`, `HOP_SET`, `HOP_GET` | 1 |
-| Ereignisse | `HOP_NEXT$`, `HOP_EVENT_THING`, `HOP_EVENT_X`, `HOP_EVENT_Y` | 1 |
+| Ereignisse | `HOP_NEXT$`, `HOP_EVENT_THING`, `HOP_EVENT_X`, `HOP_EVENT_Y`, `HOP_EVENT_VALUE` (Stufe 26) | 1 |
 | Dinge lesen | `HOP_THINGS`, `HOP_THING_KIND$`, `HOP_THING_X`, `HOP_THING_Y`, `HOP_THING_STATE$`, `HOP_THING_GET` | 1 |
 | Leben und Zähler | `HOP_HURT`, `HOP_HEALTH`, `HOP_RESPAWN`, `HOP_COUNT`, `HOP_SET_COUNT` | 1 |
 | Dinge ändern | `HOP_THING_FACING`, `HOP_THING_ADD`, `HOP_THING_REMOVE`, `HOP_THING_SET`, `HOP_THING_PUSH`, `HOP_THING_HURT`, `HOP_THING_SET_INPUT`, `HOP_THING_AT` | 2 |
@@ -547,3 +547,144 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   als drin; so zählt die Berührung, sobald sie vorbei ist.
 * **In den Spielstand kommen sie nicht.** Geladen wären sie sonst gewöhnliche Gegenstände,
   die für immer liegen bleiben.
+
+**Stufe 26** (2026-12-05): Treffer in Folge.
+
+* **Das Modul zählt, das Programm bewertet.** `HOP_EVENT_VALUE` nennt bei `stomp` die
+  Stelle in der Kette; Punkte, Leben ab dem achten Tritt oder ein Klang, der höher wird,
+  sind Sache des Spiels. Eine feste Punktetafel im Modul passte nur zu einem Spiel.
+* **Die Kette hängt an der Figur und endet beim Landen** (`Figur::landen`), also auch auf
+  einer Plattform oder einer Kiste. Ein Treffer bricht sie nicht ab: Wer getroffen in der
+  Luft weiter auf Gegner fällt, zählt weiter.
+* **Ein Ereignis hat jetzt eine Zahl dazu** (`Ereignis::n`), statt einen eigenen Befehl
+  für die Kette. Andere Ereignisse können sie später nutzen, ohne neuen Befehl.
+
+**Stufe 27** (2026-12-05): Gegner stehen einander im Weg.
+
+* **Nur mit `bump`.** Ohne die Zeile gehen Gegner weiter durcheinander hindurch, wie bisher;
+  Level, die das brauchen (ein Schwarm, der sich überholt), bleiben, wie sie sind.
+* **Ein anderer Gegner ist für `lenken` wie eine Wand,** nur auf der Seite, auf der seine
+  Mitte liegt. Stecken zwei schon ineinander (beide am selben Ort gesetzt), laufen sie so
+  auseinander statt festzuhängen.
+* **Geschoben wird nicht.** Wer gehen will, kehrt um; wer jagt, bleibt stehen. Schieben
+  hieße, dass ein Gegner den anderen über eine Kante drückt, und das wäre eine Regel mehr,
+  die man im Level nicht sieht.
+* **Fliegende zählen nicht,** weder als Hindernis noch selbst: Sie folgen ihrer Bahn.
+  Ein rutschender Panzer trifft wie bisher, ein liegender steht im Weg.
+
+**Stufe 28** (2026-12-05): Steigendes und fallendes Wasser.
+
+* **Ein Spiegel, keine Kacheln.** Unter `Welt::flut.y` ist jede leere Kachel Wasser; das
+  fragt `art_bei`, und alles, was dort nach Wasser fragt (Schwimmen, Atem, Kisten), merkt es
+  ohne eigene Zeile. Die Kacheln selbst ändern sich nicht: So muss weder der Spielstand
+  noch `HOP_TILES` Wasserkacheln nachführen, und ein Becken aus `~` bleibt, wie es ist.
+* **Nur leere Kacheln.** Eine Leiter oder ein Steg unter dem Spiegel bleibt Leiter und Steg,
+  wie ein `~` neben einer Leiter.
+* **Ganze Zahlen:** Der Spiegel rechnet `von + (nach - von) * schritt / dauer` mit ganzen
+  Zahlen und steigt auf jedem Rechner gleich.
+* **Beim Neuanfang steht es wieder wie im Level,** auch was das Programm gesetzt hatte.
+  Sonst stünde nach dem Ertrinken das Wasser über dem Speicherpunkt, und die Figur
+  ertränke gleich wieder. Wer es anders will, setzt es nach `HOP_RESPAWN` selbst.
+* **Der Editor verschiebt die Reihen mit,** wenn oben Reihen dazukommen, wie bei `room`
+  und `loop`; die Zeit bleibt.
+
+**Stufe 29** (2026-12-05): Kanonen und Röhren.
+
+* **Beides ist ein Halt** (`Figur::halt`): Solange die Figur in einer Kanone oder Röhre
+  steckt, rechnet `gehalten` statt `schritt`; sie bewegt sich nicht, berührt nichts, greift
+  kein Seil und tritt nicht auf Stacheln. Ein Versetzen löst den Halt, so auch der Neuanfang.
+* **Die Röhre ist ein Tor mit Zeit.** Sie braucht keinen eigenen Weg durch das Level: Wer
+  einen sehen will, legt die Röhre in die Karte und die Ausgänge ans Ende. Ohne Zeit bleibt
+  `leads`, wie es war.
+* **`left` und `right` haben ein eigenes `tor_frei_x`.** Ein gemeinsames hieße, dass eine
+  Haustür erst nach dem Loslassen der Laufrichtung aufgeht.
+* **Die Kanone schießt mit `stossen`,** also mit genau dieser Geschwindigkeit und kurz
+  ohne Lenken, anders als `launch`, das die Fahrt der Figur behält. Eine Kanone soll
+  jedes Mal gleich treffen.
+* **Auf Sprung erst nach dem Loslassen:** Sonst feuerte eine Kanone, in die man springt,
+  im selben Augenblick.
+* **Im Geist (`HOP_REPLAY$`) steht die Figur** in der Kanone und in der Röhre (`idle`):
+  Das Format der Spur bleibt bei seinen sechzehn Zuständen.
+
+**Stufe 30** (2026-12-05): Enterhaken.
+
+* **Der Haken legt ein Seil.** `haken_werfen` stellt ein Seil (`rope`) mit dem Anker oben
+  und der Hand am Ende ins Level, und die Figur greift es wie jedes andere. Schwingen,
+  Klettern, Loslassen, Wände: alles aus `seil.rs`, nichts doppelt.
+* **Der Wurf trifft sofort,** ohne fliegenden Haken: Er geht in ganzen Pixeln die Richtung
+  entlang bis zur ersten festen Kachel. Plattformen greift er nicht, sie fahren davon.
+* **Nur über der Hand und nur in der Luft.** Ein Seil hängt nach unten; ein Anker unter
+  der Hand gäbe ein Seil, das steht. Vom Boden aus hinge sie an einem Seil, auf dem sie
+  steht, und ließe gleich wieder los.
+* **Das Seil ist weg, sobald niemand mehr daran hängt** (`Ding::geworfen`, in
+  `seil_frei`), beim Neuanfang sofort, und in den Spielstand kommt es nicht.
+
+**Stufe 31** (2026-12-05): Riesenräder und Wippen.
+
+* **Eine Gondel ist eine fahrende Plattform,** deren Ziel ein Punkt auf dem Kreis ist
+  (`ziel_der_platte`); fahren, schieben und mitnehmen macht `platten` wie immer. Gondeln
+  drehen sich nicht, so wie die Gondeln eines echten Rads.
+* **Der Kreis kommt aus Polynomen** (`rad::kreis`, Reihen bis zur 12. Potenz in einem
+  Achtel, der Rest gespiegelt): nur Grundrechenarten, also auf jedem Rechner bitgleich,
+  und auf ein Millionstel Pixel genau. `sin` und `cos` der Bibliothek dürfen sich je
+  System im letzten Bit unterscheiden.
+* **Die Stellung folgt aus der Zeit,** nicht aus der letzten Stellung: Nichts läuft weg,
+  und nach dem Laden stehen die Gondeln, wo die Uhr sie hinstellt.
+* **Das Rad steht im Level, nicht auf der Karte,** wie ein Looping: Mehrere Gondeln an
+  einer Stelle ließen sich mit Zeichen nicht malen.
+* **Eine Wippe ist schräg Spalte für Spalte** (`Ding::oben_bei`): Jede Pixelspalte hat
+  ihre eigene Oberkante, bis 45 Grad höchstens ein Pixel über der Nachbarin. So gilt
+  für sie dieselbe Rechnung wie für Schrägen aus Kacheln, die Figur steigt Pixel für
+  Pixel hinauf, und `trifft`, `traegt` und `steg_auf` brauchen nur die höchste und die
+  tiefste Oberkante unter einem Rechteck.
+* **Der Winkel ist der Zustand, die Steigung folgt daraus** (`Ding::neigen`, mit dem
+  Kreis der Räder): bitgleich auf jedem Rechner.
+* **Kippen ist alles oder nichts:** Stieße ein Ende an eine Kachel oder eine Last an die
+  Decke, bleibt das Brett in diesem Schritt, wie es ist (`wippe::kippen`). Eine Kiste
+  zählt dabei nicht gegen sich selbst (`Welt::ohne`).
+* **Ohne Last wird sie gerade:** Eine Wippe, die schief stehen bleibt, sähe aus wie ein
+  Fehler im Level, und wer zurückkommt, fände sie anders vor.
+
+**Stufe 32** (2026-12-05): Reittiere.
+
+* **Ein Reittier ist ein Gegenstand mit `ride`,** keine neue Art: Karte, Editor,
+  Zeichenhilfe und Spielstand kennen es schon. Getragen ist es nicht `da`, wie eine Kiste
+  über dem Kopf, und `reittiere` führt es jeden Schritt unter der Figur mit.
+* **Die Figur ist um das Tier größer** (`Ritt::h`, in `hoch`), wie um eine Kiste: Wände,
+  Decken und Tritte gelten für beide zusammen. Gezeichnet wird sie auf ihm (`lage_von`),
+  `HOP_GET` nennt ihre eigene Größe.
+* **Seine Werte gelten je Spieler,** anders als `boost` von Gegenständen: Die Figur merkt
+  sich, was vorher galt (`Ritt::sonst`), und stellt es beim Absitzen zurück.
+* **Absitzen kann die Figur allein** (`Figur::absitzen` beim Tod und beim Versetzen); wo
+  das Spiel nicht dabei ist, hinterlässt sie das Tier in `abgesessen`, und der nächste
+  Schritt lässt es davonlaufen.
+* **Wieder aufsteigen erst nach dem Loslassen:** Das Bit in `drin` steht noch vom
+  Aufsteigen, weil ein getragenes Ding nicht berührt wird.
+
+**Stufe 33** (2026-12-05): flachere und steilere Schrägen.
+
+* **Neue Arten mit einer Zahl** (`Art::AufFlach(0..3)`, `Art::SteilAuf(0..1)`): Die
+  Höhe je Spalte rechnet `hoehe` aus dem Teil, an dem die Kachel anfängt. Die neuen
+  Namen stehen hinten in `ARTEN`, damit die Nummern der alten bleiben.
+* **Steil heißt: zwei Pixel je Spalte.** Die Figur steigt beim Gehen nur ein Pixel auf
+  einmal, also kommt sie nicht hinauf, ohne dass es eine eigene Regel braucht. Damit sie
+  nicht stehen bleibt, hält auf einer steilen Schräge nichts (`halt_unter` liefert 0) und
+  der Hang zieht fast mit voller Schwere; `grip` der Figur hält trotzdem.
+* **Alles, was Schrägen kennt, nimmt sie mit:** `kacheln_fest` braucht nur, dass die
+  Höhe in einer Kachel nach einer Seite steigt, und das tun alle.
+
+**Stufe 34** (2026-12-05): die Weltkarte.
+
+* **Ein eigener Kopf `world`** mit Zeichen und Karte wie ein Level; `Weltkarte::bauen`
+  läuft, wenn die ganze Datei gelesen ist (die Level müssen bekannt sein), und verfolgt
+  von jedem Knoten in jede Richtung den Weg bis zum nächsten Knoten. Ein Weg, der sich
+  verzweigt oder im Leeren endet, ist ein Lesefehler mit der Zeile der Karte -- so gibt
+  es zur Laufzeit nur Wege mit zwei Enden.
+* **Geschafft ist eine Menge von Levelnamen** (`Spiel::geschafft`, klein), gefüllt beim
+  ersten `goal` eines Levels; sie überlebt `HOP_LEVEL_START` und steht im Stand
+  (`done`). Ein Stand ohne `done` (von vor dieser Stufe) lässt sie, wie sie ist.
+* **Offen ist ein Weg, wenn eines seiner Enden geschafft ist;** der Anfang `@` gilt
+  immer als geschafft. Mehr Regeln (Schlüssel, Sterne) baut das Spiel mit
+  `HOP_LEVEL_SET_DONE` oder eigenen Abfragen.
+* **Die Reise rechnet in Feldern,** nicht in Schritten der Spielwelt: Sie ist
+  unabhängig vom Level und braucht keine 120 Schritte je Sekunde.

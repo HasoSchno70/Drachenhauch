@@ -38,8 +38,8 @@ DIM grid AS ARRAY OF STRING  ' the rows
 DIM columns AS INTEGER
 
 ' What can be painted
-DIM tileNames AS ARRAY OF STRING = ["solid", "slope_up", "slope_down", "bridge", "ladder", "water", "slope_up_low", "slope_up_high", "slope_down_high", "slope_down_low", "spikes", "goal", "bridge_up", "bridge_down", "ice", "belt_left", "belt_right", "start", "slope_up grip 0.12", "slope_down grip 0.12", "slope_up_low grip 0.12", "slope_up_high grip 0.12", "slope_down_high grip 0.12", "slope_down_low grip 0.12"]
-DIM tileSigns AS STRING = "#/\=H~    ^>     @      "
+DIM tileNames AS ARRAY OF STRING = ["solid", "slope_up", "slope_down", "bridge", "ladder", "water", "slope_up_low", "slope_up_high", "slope_down_high", "slope_down_low", "spikes", "goal", "bridge_up", "bridge_down", "ice", "belt_left", "belt_right", "start", "slope_up grip 0.12", "slope_down grip 0.12", "slope_up_low grip 0.12", "slope_up_high grip 0.12", "slope_down_high grip 0.12", "slope_down_low grip 0.12", "slope_up_flat1", "slope_up_flat2", "slope_up_flat3", "slope_up_flat4", "slope_down_flat4", "slope_down_flat3", "slope_down_flat2", "slope_down_flat1", "steep_up_low", "steep_up_high", "steep_down_high", "steep_down_low"]
+DIM tileSigns AS STRING = "#/\=H~    ^>     @                  "
 DIM thingNames AS ARRAY OF STRING
 DIM thingKinds AS ARRAY OF STRING
 DIM thingTop AS INTEGER
@@ -425,10 +425,18 @@ FUNCTION Resize(side AS STRING, n AS INTEGER) AS BOOLEAN
             y2 = IIF(y2 = high AND sticks, LEN(grid), y2 + moveY)
             lines[i] = LEFT$(lines[i], Indent(i)) + r[0] + " " + STR$(x1) + " " + STR$(y1) + " " + STR$(x2 - x1) + " " + STR$(y2 - y1) + MID$(lines[i], Indent(i) + LEN(Code$(i)))
         END IF
-        ' A loop keeps its size and only moves along.
-        IF LEN(r) >= 4 AND r[0] = "loop" THEN
+        ' A loop or a wheel keeps its size and only moves along.
+        IF LEN(r) >= 4 AND (r[0] = "loop" OR r[0] = "wheel") THEN
             r[1] = STR$(VAL(r[1]) + moveX)
             r[2] = STR$(VAL(r[2]) + moveY)
+            lines[i] = LEFT$(lines[i], Indent(i)) + JOIN$(r, " ") + MID$(lines[i], Indent(i) + LEN(Code$(i)))
+        END IF
+        ' The water keeps standing on the same row; the time behind it stays.
+        IF LEN(r) >= 2 AND r[0] = "flood" THEN
+            DIM k AS INTEGER
+            FOR k = 1 TO MIN(2, LEN(r) - 1)
+                IF r[k] <> "loop" THEN r[k] = STR$(MAX(0, VAL(r[k]) + moveY))
+            NEXT
             lines[i] = LEFT$(lines[i], Indent(i)) + JOIN$(r, " ") + MID$(lines[i], Indent(i) + LEN(Code$(i)))
         END IF
         i = i - 1
@@ -699,7 +707,8 @@ SUB DrawPanel()
             IF MOUSE_HIT(0) THEN brush = tileNames[i]
         END IF
     NEXT
-    DIM top AS INTEGER = BAR + 91
+    ' The things start below the last row of tiles.
+    DIM top AS INTEGER = BAR + 7 + ((LEN(tileNames) + 5) \ 6) * 21
     DIM fit AS INTEGER = (SCREEN_H - top - 2) \ 13
     IF mouseX >= x0 THEN thingTop = thingTop - MOUSE_WHEEL() * 3
     thingTop = MAX(0, MIN(thingTop, LEN(thingNames) - fit))
