@@ -47,6 +47,7 @@ mod ueben;
 mod umformen;
 mod umriss;
 mod zeichen;
+mod zweistimmig;
 
 use drachenhauch_modul::{art, befehl, doku, modul, typ, Fehler, Ruf, Wert};
 use modell::{Kopf, Stueck};
@@ -1065,6 +1066,18 @@ fn accompany(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// Eine zweite Stimme zur ersten eines Systems.
+fn harmonize(r: &mut Ruf) -> Result<(), Fehler> {
+    let wie = if r.anzahl() > 4 { r.text(4)?.to_string() } else { "thirds".into() };
+    let (abstand, oben) = zweistimmig::art_lesen(&wie).map_err(|e| r.fehler(&e))?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let lang = Stueck::ticks(r.zahl(2)?).map_err(|e| r.fehler(&e))?;
+    let (s, von) = stelle(r, p, 3)?;
+    p.stueck.zweite_stimme(s, von, von + lang, abstand, oben).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
 /// Die Partitur als Klavierauszug, ein neues Stück.
 fn piano_reduction(r: &mut Ruf) -> Result<(), Fehler> {
     let teilung = if r.anzahl() > 1 { r.ganz(1)? } else { 60 };
@@ -1465,6 +1478,7 @@ modul!("score",
         befehl!("SCORE_REDUCE", "SCORE_REDUCE(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1, staves: INTEGER = 2, target: INTEGER = 0)", reduce),
         befehl!("SCORE_PIANO_REDUCTION", "SCORE_PIANO_REDUCTION(score: SCORE, split: INTEGER = 60) AS SCORE", piano_reduction),
         befehl!("SCORE_ACCOMPANY", "SCORE_ACCOMPANY(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1, style: STRING = \"hold\")", accompany),
+        befehl!("SCORE_HARMONIZE", "SCORE_HARMONIZE(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1, how: STRING = \"thirds\")", harmonize),
         befehl!("SCORE_BEAT_RECT", "SCORE_BEAT_RECT(score: SCORE, beat: FLOAT, staff: INTEGER = 1) AS ARRAY OF FLOAT", beat_rect),
         befehl!("SCORE_BEAT_KEY", "SCORE_BEAT_KEY(score: SCORE, beat: FLOAT, staff: INTEGER = 1) AS INTEGER", beat_key),
         befehl!("SCORE_BEAT_PLAYED", "SCORE_BEAT_PLAYED(score: SCORE, beat: FLOAT) AS FLOAT", beat_played),
@@ -1598,6 +1612,7 @@ doku!(
         ("SCORE_EXPLODE", "die Akkorde der ersten Stimme eines Systems ab einem geschriebenen Schlag so viele Viertel lang auf staves Systeme verteilen: der oberste Ton ins erste, der Rest ins letzte", "spread the chords of a staff's first voice from a written beat on, so many quarter beats of it, over staves staves: the top note to the first, the rest to the last"),
         ("SCORE_REDUCE", "was in staves Systemen ab einem geschriebenen Schlag klingt, als Akkorde in eine Stimme von target (0: das erste der Systeme)", "what sounds in staves staves from a written beat on, as chords in one voice of target (0: the first of those staves)"),
         ("SCORE_PIANO_REDUCTION", "die Partitur als Klavierauszug, ein neues Stueck mit zwei Systemen: Toene ab split (MIDI, 60 = c1) rechts, darunter links; ohne Schlagzeug", "the score as a piano reduction, a new piece with two staves: notes from split (MIDI, 60 = middle C) on in the right hand, below in the left; without drums"),
+        ("SCORE_HARMONIZE", "eine zweite Stimme zur ersten eines Systems, ab einem geschriebenen Schlag so viele Viertel lang, in Stimme 2; how: thirds, sixths oder chords, auf Wunsch mit above", "a second voice to the first of a staff, from a written beat on for so many quarter beats, in voice 2; how: thirds, sixths or chords, if you like with above"),
         ("SCORE_ACCOMPANY", "die Akkordsymbole ab einem geschriebenen Schlag so viele Viertel lang als Noten in die erste Stimme eines Systems; style: hold, beat, strum, arpeggio, alberti oder walking", "the chord symbols from a written beat on, so many quarter beats of them, as notes in the first voice of a staff; style: hold, beat, strum, arpeggio, alberti or walking"),
         ("SCORE_BEAT_RECT", "wo ein geschriebener Schlag in einem System liegt: x, oberste Linie, Breite bis zur naechsten Note irgendeines Systems, Hoehe", "where a written beat lies in a staff: x, top line, width up to the next note of any staff, height"),
         ("SCORE_BEAT_KEY", "die Tonart an einem geschriebenen Schlag: 2 zwei Kreuze, -3 drei b", "the key at a written beat: 2 two sharps, -3 three flats"),
@@ -1698,6 +1713,8 @@ doku!(
         ("'{}': {} Finger fuer {} Toene", "'{}': {} fingers for {} pitches"),
         ("'{}' -- erwartet ein Akkordsymbol, etwa \"Am7\"", "'{}' -- expected a chord symbol, like \"Am7\""),
         ("ein Ton laege bei {} -- erwartet 0 bis 127", "a pitch would be at {} -- expected 0 to 127"),
+        ("ein Ton laege bei {} -- erwartet c0 bis g9", "a pitch would be at {} -- expected c0 to g9"),
+        ("how \"{}\" -- erwartet thirds, sixths oder chords, auf Wunsch mit above", "how \"{}\" -- expected thirds, sixths or chords, if you like with above"),
         ("{} Halbtoene -- erwartet -127 bis 127", "{} semitones -- expected -127 to 127"),
         ("die Note gehoert zu einer Triole -- dort geht nur eine Pause (SCORE_NOTE_SET_PITCHES mit [])", "the note belongs to a tuplet -- only a rest is possible there (SCORE_NOTE_SET_PITCHES with [])"),
         ("mitten in einer Triole laesst sich nichts einfuegen", "nothing can be inserted inside a tuplet"),
@@ -1982,7 +1999,7 @@ mod tests {
             .collect();
         let bausteine = ["Part {}", "time={} key={} clef={} tempo={}", "lyrics{}", "MusicXML '{}': {}", "{}-step",
                          "{}-alter", ".mxl: {}", "clef={}", "tempo={}", "time=free {}"];
-        let quellen = [include_str!("abc.rs"), include_str!("abc_schreiben.rs"), include_str!("anbau.rs"), include_str!("arrangieren.rs"), include_str!("begleiten.rs"), include_str!("suchen.rs"),
+        let quellen = [include_str!("abc.rs"), include_str!("abc_schreiben.rs"), include_str!("anbau.rs"), include_str!("arrangieren.rs"), include_str!("begleiten.rs"), include_str!("suchen.rs"), include_str!("zweistimmig.rs"),
             include_str!("aus_midi.rs"), include_str!("ausgabe.rs"), include_str!("ausschnitt.rs"),
             include_str!("besetzung.rs"), include_str!("blatt.rs"), include_str!("generalbass.rs"),
             include_str!("glyphen.rs"), include_str!("griffbild.rs"), include_str!("harmonie.rs"), lib,

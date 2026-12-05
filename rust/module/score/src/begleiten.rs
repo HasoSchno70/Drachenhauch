@@ -12,10 +12,10 @@ pub const ARTEN: [&str; 6] = ["hold", "beat", "strum", "arpeggio", "alberti", "w
 /// Ein Akkordsymbol, gelesen: Grundton und Bass als (Stufe, Tonklasse), die
 /// Abstände seiner Töne über dem Grundton und welche Tonklassen oben liegen.
 #[derive(Clone, Debug, PartialEq)]
-struct Griff {
-    grund: (i32, i32),
-    bass: (i32, i32),
-    abstaende: Vec<i32>,
+pub(crate) struct Griff {
+    pub(crate) grund: (i32, i32),
+    pub(crate) bass: (i32, i32),
+    pub(crate) abstaende: Vec<i32>,
     oben: Vec<i32>,
 }
 
@@ -42,7 +42,7 @@ fn griff(name: &str) -> Option<Griff> {
 impl Griff {
     /// Wie ein Ton (MIDI) dieses Akkords geschrieben wird: vom Grundton aus
     /// gezählt, der Bass mit dem Buchstaben des Symbols.
-    fn ton(&self, m: i32) -> Ton {
+    pub(crate) fn ton(&self, m: i32) -> Ton {
         let pc = m.rem_euclid(12);
         let stufe = if pc == self.bass.1 && self.bass != self.grund { self.bass.0 } else {
             let hat = |x: i32| self.abstaende.contains(&x);
@@ -96,7 +96,7 @@ type Note = (i64, i64, Vec<i32>, bool, Option<usize>);
 impl Stueck {
     /// Die Akkordsymbole, nach denen begleitet wird: die des ersten Systems,
     /// das welche hat. (Stelle, Akkord; `None` für `N.C.`)
-    fn symbole(&self) -> Vec<(i64, Option<Griff>)> {
+    pub(crate) fn symbole(&self) -> Vec<(i64, Option<Griff>)> {
         let Some(s) = (0..self.systeme()).find(|&s| self.anweisungen.range((s, i64::MIN)..=(s, i64::MAX)).any(|a| a.1.akkord.is_some())) else { return vec![] };
         self.anweisungen.range((s, i64::MIN)..=(s, i64::MAX)).filter_map(|(&(_, p), a)| Some((p, griff(a.akkord.as_ref()?)))).collect()
     }
