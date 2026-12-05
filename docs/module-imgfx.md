@@ -140,6 +140,8 @@ und ueberhaupt nichts speichern.
 | `IMAGE_FROM_BUFFER(buffer)` | IMAGE — ein Bild aus den Bytes einer Bilddatei (PNG, JPG, BMP, GIF, QOI, DDS), etwa aus `HTTP_BYTES` oder `BUFFER_FROM_BASE64`; das Format steht in den ersten Bytes |
 | `IMAGE_TO_BUFFER(image [, with_alpha])` | BUFFER — das Bild als PNG-Bytes, ohne Umweg über eine Datei; mit `FALSE` ohne Deckkraft-Kanal wie bei `IMAGE_SAVE` |
 | `IMAGE_MIPMAPS(image)` | INTEGER — verkleinerte Stufen für die Textur anlegen und trilinear filtern: ein feines Muster auf einer fernen 3D-Fläche flimmert dann nicht mehr. Liefert die Zahl der Stufen; nach `IMAGE_DRAW_*` werden sie nachgezogen |
+| `IMAGE_SET_SMOOTH(image, on)` | vergrößert weich statt in scharfen Punkten (bilinear) -- für eine kleine Karte, die groß gezeigt wird (Licht, Nebel, Höhen), ohne Mipmaps anzulegen; `FALSE` macht die Punkte wieder scharf. Ein neues Bild (auch eine Kopie) beginnt scharf |
+| `IMAGE_GET_SMOOTH(image)` | BOOLEAN — ob das Bild weich vergrößert wird (nach `IMAGE_SET_SMOOTH` oder `IMAGE_MIPMAPS`) |
 | `IMAGE_SAVE_GIF(images, path$ [, fps_or_durations [, repeat [, count]]])` | mehrere Bilder als **bewegtes GIF** schreiben |
 | `IMAGE_LOAD_GIF(path$)` | ARRAY OF IMAGE — alle Einzelbilder eines bewegten GIFs, schon zusammengesetzt (auch wenn ein Bild nur einen Teil erneuert); eine Datei, die kein GIF ist, ergibt ein einziges Bild |
 | `IMAGE_GIF_DELAYS(path$)` | ARRAY OF INTEGER — die Dauer jedes Einzelbilds in Millisekunden, in derselben Reihenfolge; das Gegenstück zum Feld, das `IMAGE_SAVE_GIF` nimmt (core, kein Fenster nötig) |

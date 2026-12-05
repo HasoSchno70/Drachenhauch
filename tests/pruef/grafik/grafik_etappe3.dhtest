@@ -178,6 +178,58 @@ DHRT_FRAMES=60
 --- erwartet
 ferne TRUE
 
+=== image_set_smooth vergroessert weich, ohne mipmaps
+' Zwei Punkte (schwarz, weiss) auf 200 Punkte Breite: scharf ist es links der
+' Mitte schwarz und rechts weiss, weich dazwischen grau. Ein Bild ohne Alpha
+' bekommt beim ersten Zeichnen mit der Leinwand (IMAGE_FILL_RECT) eine neue
+' Textur -- auch die muss weich bleiben.
+IMPORT "imgfx"
+SCREEN(320, 200, "t")
+FUNCTION lage(b AS IMAGE) AS STRING
+    DIM n AS INTEGER
+    FOR n = 1 TO 2
+        CLS(RGB(255, 0, 0))
+        DRAW_IMAGE(b, 0, 0, 200, 20)
+        FLIP()
+    NEXT
+    SAVESCREENSHOT("s.png")
+    FLIP()
+    DIM s AS IMAGE : s = LOADIMAGE("s.png")
+    DIM l AS INTEGER : l = GETPIXEL(s, 90, 10) BAND 255
+    DIM r AS INTEGER : r = GETPIXEL(s, 110, 10) BAND 255
+    IMAGE_FREE(s)
+    FILE_DELETE("s.png")
+    IF l < 20 AND r > 235 THEN RETURN "scharf"
+    IF l > 60 AND l < 200 AND r > 60 AND r < 200 THEN RETURN "weich"
+    RETURN "anders " + STR$(l) + " " + STR$(r)
+END FUNCTION
+DIM b AS IMAGE : b = IMAGE_NEW(2, 1, BLACK)
+IMAGE_FILL_RECT(b, 1, 0, 1, 0, WHITE)
+PRINT "vorgabe "; lage(b); " "; IMAGE_GET_SMOOTH(b)
+IMAGE_SET_SMOOTH(b, TRUE)
+PRINT "an "; lage(b); " "; IMAGE_GET_SMOOTH(b)
+IMAGE_SET_SMOOTH(b, FALSE)
+PRINT "aus "; lage(b); " "; IMAGE_GET_SMOOTH(b)
+DIM c AS IMAGE : c = IMAGE_FROM_BUFFER(IMAGE_TO_BUFFER(b, FALSE))
+IMAGE_SET_SMOOTH(c, TRUE)
+IMAGE_FILL_RECT(c, 0, 0, 0, 0, BLACK)
+PRINT "neue textur "; lage(c)
+PRINT "kopie "; IMAGE_GET_SMOOTH(IMAGE_COPY(c))
+TRY
+    IMAGE_SET_SMOOTH(999, TRUE)
+CATCH e
+    PRINT e
+END TRY
+--- umgebung
+DHRT_FRAMES=200
+--- erwartet
+vorgabe scharf FALSE
+an weich TRUE
+aus scharf FALSE
+neue textur weich
+kopie FALSE
+IMAGE_SET_SMOOTH: ungueltiges IMAGE-Handle 999
+
 === echte pixelgroesse und maus-massstab
 ' Die Pixelgroesse ist die logische mal die Bildschirm-Skalierung. Mit
 ' MOUSE_OFFSET(-40, 0) und MOUSE_SCALE(0.5, 0.5) wird aus einer Maus bei

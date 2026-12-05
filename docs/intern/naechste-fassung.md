@@ -10,6 +10,11 @@ in den ersten Abschnitt „Was sich für bestehende Programme ändert“.
   jetzt behält sie ihn wie schon `AUDIO_AUTOPAN`. Neu dazu `AUDIO_GET_PAN(ch)`:
   wo der zuletzt gestartete Klang steht (-1 .. 1), auch mitten in einer
   Wanderung oder einem Pendel.
+* **Bilder: weich vergrößern ohne Mipmaps.** `IMAGE_SET_SMOOTH(image, on)`
+  und `IMAGE_GET_SMOOTH(image)`; bisher ging das nur über `IMAGE_MIPMAPS`
+  (glow brauchte es für seine Lichtkarte). Behoben dabei: Schrieb die
+  Leinwand (`IMAGE_FILL_RECT` & Co.) oder ein eigenes Modul in ein Bild ohne
+  Alpha, verlor es Mipmaps und Glättung.
 Für den Abschnitt „Neu“ nach 2026.59: **Modul `hop`** -- bis zu vier Spieler
 zugleich, Kisten zum Schieben und Werfen, Seile zum Schwingen, an Kanten festhalten, Plattformen, die um Ecken fahren, unter der Figur
 wegfallen oder im Wechsel fest und durchlässig sind, Luft, die beim Tauchen

@@ -1623,6 +1623,8 @@ impl<'p> Vm<'p> {
             "skybox" => { g!().skybox(gb(a, 0, name)?); Value::Nil }
             "skybox_image" => { g!().skybox_image(gi(a, 0, "SKYBOX_IMAGE")?)?; Value::Nil }
             "image_mipmaps" => Value::Int(g!().image_mipmaps(gi(a, 0, "IMAGE_MIPMAPS")?)?),
+            "image_set_smooth" => { g!().image_set_smooth(gi(a, 0, "IMAGE_SET_SMOOTH")?, gb(a, 1, "IMAGE_SET_SMOOTH")?)?; Value::Nil }
+            "image_get_smooth" => Value::Bool(g!().image_get_smooth(gi(a, 0, "IMAGE_GET_SMOOTH")?)?),
             "light_directional" => Value::Int(g!().light_add(
                 0, a_num(a,0,"LIGHT_DIRECTIONAL")? as f32, a_num(a,1,"LIGHT_DIRECTIONAL")? as f32,
                 a_num(a,2,"LIGHT_DIRECTIONAL")? as f32, gi(a,3,"LIGHT_DIRECTIONAL")?, "LIGHT_DIRECTIONAL")?),
