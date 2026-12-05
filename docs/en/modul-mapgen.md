@@ -12,7 +12,7 @@ same order.
 
 ```bash
 dhrt paket suche karte
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.57/drachenhauch-modul-mapgen.zip --als mapgen
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-mapgen.zip --als mapgen
 ```
 
 This puts the library for every system into `pakete/mapgen/`. To build it
