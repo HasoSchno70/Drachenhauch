@@ -688,6 +688,13 @@ impl<'p> Vm<'p> {
                 if !a.is_empty() { return Err(crate::vm::falsche_argumente("ERROR_CODE$", a.len())); }
                 Value::str_rc(&self.error_code)
             }
+            // Eine gefangene Meldung bleibt deutsch (das Programm vergleicht
+            // sie); zeigt es sie einem Menschen, dann so wie die Laufzeit.
+            "error_message$" => {
+                if a.len() != 1 { return Err(crate::vm::falsche_argumente("ERROR_MESSAGE$", a.len())); }
+                let Value::Str(t) = &a[0] else { return Err(crate::argument::erwartet("ERROR_MESSAGE$", "STRING", Some(1), &a[0])); };
+                Value::str_rc(&crate::meldung::t(t))
+            }
             "assert" => {
                 if a.is_empty() || a.len() > 2 {
                     return Err(format!("ASSERT: erwartet 1 bis 2 Argumente, erhalten {}", a.len()));

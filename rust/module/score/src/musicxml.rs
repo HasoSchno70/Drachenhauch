@@ -239,6 +239,24 @@ pub fn xml_text(t: &str) -> String {
     t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
+/// Papier, Rand und Linienabstand: `<defaults>` zählt in Zehnteln eines
+/// Linienabstands. Was nicht aufgeht, bleibt, wie es ist.
+fn blatt_lesen(st: &mut Stueck, w: &Knoten) {
+    let Some(d) = w.kind("defaults") else { return };
+    let zahl = |k: &Knoten, n: &str| k.text_von(n).and_then(|t| t.parse::<f64>().ok()).filter(|z| *z > 0.0);
+    let Some(s) = d.kind("scaling") else { return };
+    let (Some(mm), Some(zehntel)) = (zahl(s, "millimeters"), zahl(s, "tenths")) else { return };
+    let mm = mm / zehntel;
+    let _ = st.blatt.setzen("space", &format!("{:.2}", mm * 10.0));
+    let Some(p) = d.kind("page-layout") else { return };
+    if let (Some(b), Some(h)) = (zahl(p, "page-width"), zahl(p, "page-height")) {
+        let _ = st.blatt.papier_setzen(b * mm, h * mm);
+    }
+    if let Some(r) = p.kind("page-margins").and_then(|m| zahl(m, "left-margin")) {
+        let _ = st.blatt.setzen("margin", &format!("{:.1}", r * mm));
+    }
+}
+
 /// Titel (`<work-title>`, sonst `<movement-title>`), Untertitel (ein
 /// `<credit>` der Art `subtitle`), Komponist und Dichter (`<creator>`).
 fn angaben_lesen(st: &mut Stueck, w: &Knoten) {
@@ -347,6 +365,7 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
     let part = teile.get(teil).ok_or_else(|| format!("MusicXML hat {} Teile (part), keinen mit der Nummer {}", teile.len(), teil))?;
     let mut st = Stueck::neu();
     angaben_lesen(&mut st, w);
+    blatt_lesen(&mut st, w);
     let trommeln = trommeln_lesen(w);
     let eintrag = w.kind("part-list").and_then(|l| l.alle("score-part").find(|p| p.attr("id") == part.attr("id")));
     if let Some(n) = eintrag.and_then(|p| p.alle("midi-instrument").find(|m| m.kind("midi-unpitched").is_none()))
@@ -1648,6 +1667,13 @@ pub fn schreiben(st: &Stueck) -> String {
         x.push_str("    </miscellaneous>\n");
     }
     x.push_str("  </identification>\n");
+    if st.blatt != Default::default() {
+        let z = |h: i32| format!("{:.4}", h as f64 / st.blatt.raum as f64 * 10.0);
+        x.push_str(&format!("  <defaults>\n    <scaling>\n      <millimeters>{}</millimeters>\n      <tenths>40</tenths>\n    </scaling>\n    <page-layout>\n      <page-height>{}</page-height>\n      <page-width>{}</page-width>\n      <page-margins type=\"both\">\n",
+            st.blatt.raum as f64 / 25.0, z(st.blatt.papier.1), z(st.blatt.papier.0)));
+        for s in ["left", "right", "top", "bottom"] { x.push_str(&format!("        <{}-margin>{}</{}-margin>\n", s, z(st.blatt.rand), s)); }
+        x.push_str("      </page-margins>\n    </page-layout>\n  </defaults>\n");
+    }
     if !unter.is_empty() {
         x.push_str(&format!("  <credit page=\"1\">\n    <credit-type>subtitle</credit-type>\n    <credit-words>{}</credit-words>\n  </credit>\n", xml_text(unter)));
     }

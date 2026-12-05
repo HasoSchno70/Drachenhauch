@@ -651,3 +651,65 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
       Takt, in dem nichts klingt, ist wieder eine ganze Pause.
     - Ein Eingabefeld merkt sich, was es gezeigt hat. Verglichen mit dem Stück,
       hielt es ein Rückgängig für Getipptes und schrieb den alten Text zurück.
+18. **gebaut**: Papier, Rand und Notengröße gehören zum Stück (`paper=`,
+    `margin=`, `space=`, in MusicXML `<defaults>`), Vorschläge und die Angaben
+    im Kopf lassen sich per Befehl setzen. Der Noteneditor zeigt Seiten, druckt,
+    sichert Einzelstimmen und den Klang, kennt die übrigen Zeichen und öffnet
+    die Auswahl als Notentext. Funde:
+    - Das Modul setzt weiter in Notenlinien-Abständen und kennt keine
+      Millimeter. Es merkt sich das Papier nur, das Programm rechnet um.
+    - In der Seitenansicht liegen Ränder und Lücken zwischen den Seiten, die
+      der Satz nicht kennt. Zeichnen und Klicken gehen durch dasselbe Paar
+      (`tiefer`, `hinauf`), sonst trifft der Klick ab Seite 2 daneben.
+    - Nicht alles braucht ein Fenster: Was selten vorkommt, schreibt man als
+      Notentext. Ein Fehler darin lässt Fenster und Stück, wie sie waren.
+    - Zwei Instrumente dürfen gleich heißen. Ihre Einzelstimmen überschrieben
+      sich gegenseitig, unter Windows auch bei anderer Groß- und Kleinschreibung.
+19. **gebaut**: Der Noteneditor bleibt bei langen Stücken flüssig, hilft beim
+    Üben (langsamer, in einer Schleife, auf der MIDI-Tastatur mitspielen oder
+    Schritt für Schritt) und im Alltag (Kontextmenü, zuletzt geöffnet,
+    Wiederherstellen nach einem Absturz). Im Modul: `SCORE_NOTES`, und
+    `SCORE_MATCH` nimmt auf Wunsch nur einige Systeme. Funde:
+    - Gesetzt sind 600 Takte in 13 ms. Langsam war das Zeichnen: Es ging in jedem
+      Bild über das ganze Stück und suchte jede Note in der Auswahl. Mit 400
+      Takten, alles ausgewählt, brauchte ein Bild 197 ms, jetzt 3.
+    - Wer alle Noten einzeln nach ihrem Beginn fragt, lässt jede Frage die Stimme
+      von vorn durchzählen.
+    - Spielen Sänger und Klavier denselben Ton, traf der Pianist die Note des
+      Sängers, und seine eigene galt als ausgelassen.
+    - An der Naht einer Schleife ist ein etwas zu früher Ton der erste der
+      nächsten Runde, kein falscher am Ende.
+20. **gebaut**: Was keine Note ist, lässt sich anfassen (Stärke, Gabel,
+    Akkordsymbol, Text, Tempo, Taktstrich, Sprung, Titel): `SCORE_MARKS` und
+    `SCORE_MARK_*` finden, ändern und verschieben es, im Noteneditor mit Klick,
+    Entf, Eingabe, Pfeilen und Maus. `SCORE_TRANSFORM` formt eine Stelle um.
+    Funde:
+    - Ein Zeichen hat keinen eigenen Platz im Stück, es gehört zu einem Schlag
+      oder Taktstrich. Es heißt darum nach Art, System und Stelle, und seine
+      Nummer gilt nur für den Satz, der gerade steht.
+    - Wer eine Gabel wegnimmt, nimmt ihr Ende mit, sonst bliebe ein `!end`
+      ohne Anfang im Text. Endet sie an einer Stärke, bleibt die stehen.
+    - Rückwärts gehört ein Haltebogen zur anderen Note: Er hängt immer an der
+      ersten von beiden.
+    - Die Taste, die einen Dialog schließt, sah im selben Bild auch das Blatt.
+      ESC nahm so die Auswahl mit, die Eingabetaste öffnete den Dialog neu.
+21. **gebaut**: Der Noteneditor spricht Englisch. Jeder Anzeigetext geht
+    durch `tr$`/`trf$` (`examples/notensatz/sprache.dh`), die Tafel steht in
+    `sprache_en.dh`; die Sprache ist die der Laufzeit, `DH_NOTEN_SPRACHE`
+    wählt eine andere. Jede Fehlermeldung des Moduls hat eine englische
+    Vorlage (201 fehlten), ein Rust-Test hält das fest. Funde:
+    - Eine gefangene Meldung (`CATCH e`) bleibt deutsch, auch unter
+      `DHRT_LANG=en`: Programme vergleichen sie. Für Menschen gibt es jetzt
+      `ERROR_MESSAGE$(e)`, das sie in die Sprache der Laufzeit bringt.
+    - Die Tafel ist Drachenhauch-Code (`en("…", "…")`), keine Datei daneben:
+      so nehmen `--export` und die Kopien der Prüfungen sie mit, ohne dass
+      jemand an sie denkt.
+    - Ein deutscher Schlüssel stand für zwei Dinge: „Violine“ war ein
+      Instrument und im Menü der Violinschlüssel. Die Menüpunkte heißen jetzt
+      „Violinschlüssel“ usw.
+    - Kürzel stehen so im Menü, wie sie übergeben werden; die gui versteht
+      `Strg+` wie `Ctrl+`, der Editor schreibt sie englisch (`kuerzel$`).
+    - Eine Meldung aus zwei Literalen („… Finger fuer “ + „einen Ton“) lässt
+      sich nicht als Ganzes übersetzen; jetzt zwei ganze Sätze.
+    - `dhrt test` stürzte an einer Zeile ab, deren sechstes Byte mitten in
+      einem Umlaut lag (`en("Rückgängig", …)`), beim Suchen nach `IMPORT`.

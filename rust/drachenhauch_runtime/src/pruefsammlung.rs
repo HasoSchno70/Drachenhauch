@@ -205,7 +205,7 @@ pub fn importierte_dateien(text: &str) -> Vec<String> {
     let mut aus = Vec::new();
     for zeile in text.lines() {
         let t = zeile.trim_start();
-        if t.len() < 7 || !t[..6].eq_ignore_ascii_case("IMPORT") { continue; }
+        if t.len() < 7 || !t.get(..6).is_some_and(|k| k.eq_ignore_ascii_case("IMPORT")) { continue; }
         let rest = t[6..].trim_start();
         let Some(rest) = rest.strip_prefix('"') else { continue };
         let Some(ende) = rest.find('"') else { continue };
@@ -1139,6 +1139,13 @@ IMPORT \"../b.dh\" ' x
 IMPORT \"{sammlung}/c.dh\"
 PRINT 1";
         assert_eq!(super::importierte_dateien(t), vec!["teile/a.dh".to_string(), "../b.dh".to_string()]);
+    }
+
+    #[test]
+    fn importierte_dateien_zeile_mit_umlaut_vorn() {
+        // Die sechs Bytes fuer "IMPORT" enden hier mitten im ue (2026-12-05: Absturz).
+        let t = "en(\"Rückgängig\", \"Undo\")\nIMPORT \"a.dh\"";
+        assert_eq!(super::importierte_dateien(t), vec!["a.dh".to_string()]);
     }
 
     use super::*;

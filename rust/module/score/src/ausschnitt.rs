@@ -86,6 +86,13 @@ impl Stueck {
 
     /// Was im System `s` von `von` bis `bis` steht, als Notentext ohne Kopf.
     pub fn ausschnitt(&self, s: usize, von: i64, bis: i64) -> Ergebnis<String> {
+        let t = self.herausnehmen(s, von, bis)?.text();
+        let zeilen: Vec<&str> = t.lines().skip(1).map(|z| z.trim_end().trim_end_matches('|').trim_end()).collect();
+        Ok(zeilen.join("\n").trim().to_string())
+    }
+
+    /// Dasselbe als Stück für sich, in einem einzigen freien Takt.
+    pub(crate) fn herausnehmen(&self, s: usize, von: i64, bis: i64) -> Ergebnis<Stueck> {
         let mut alt = self.clone();
         let mut neu = self.zettel(s, von);
         neu.gruppen = alt.gruppen;
@@ -117,9 +124,7 @@ impl Stueck {
             if let Some(a) = self.anweisungen.get(&(s, g.von)).and_then(|a| a.gabel) { neu.anweisung(0, g.von - von).gabel = Some(a); }
             if g.bis < bis && self.anweisungen.get(&(s, g.bis)).is_some_and(|a| a.gabel == Some(Gabel::Ende)) { neu.anweisung(0, g.bis - von).gabel = Some(Gabel::Ende); }
         }
-        let t = neu.text();
-        let zeilen: Vec<&str> = t.lines().skip(1).map(|z| z.trim_end().trim_end_matches('|').trim_end()).collect();
-        Ok(zeilen.join("\n").trim().to_string())
+        Ok(neu)
     }
 
     /// Dasselbe für ein System.
@@ -132,6 +137,12 @@ impl Stueck {
         if fremd || kopf(&zettel) != davor || !zettel.angaben[5].is_empty() || zettel.systeme() > 1 || !zettel.schluessel_wechsel.is_empty() || zettel.anweisungen.values().any(|a| a.tempo.is_some()) {
             return Err("hier geht nur, was in einem System steht -- keine Wiederholungen, keine Wechsel von Takt, Tonart, Schluessel oder Tempo".into());
         }
+        self.hineinsetzen(s, pos, zettel)
+    }
+
+    /// Ein Stück aus `herausnehmen` an die Stelle dessen setzen, was in seinen
+    /// Stimmen dort steht.
+    pub(crate) fn hineinsetzen(&mut self, s: usize, pos: i64, zettel: Stueck) -> Ergebnis<i64> {
         let lang = zettel.laenge();
         let ende = pos + lang;
         let mut st = self.clone();

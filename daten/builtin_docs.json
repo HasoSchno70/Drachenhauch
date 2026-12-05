@@ -638,6 +638,10 @@
    "ERROR_CODE$() AS STRING",
    "Code des zuletzt gefangenen Fehlers -- gesetzt von `THROW code, meldung`. Eingebaute Laufzeitfehler haben \"\"."
   ],
+  "error_message$": [
+   "ERROR_MESSAGE$(text) AS STRING",
+   "Eine gefangene Meldung, wie die Laufzeit sie einem Menschen zeigt: in ihrer Sprache (RUNTIME_LANGUAGE$). Der Wert der CATCH-Variable bleibt deutsch, damit ein Programm sich nicht je nach Sprache anders verhaelt."
+  ],
   "error_line": [
    "ERROR_LINE() AS INTEGER",
    "Zeile, in der der zuletzt gefangene Fehler entstand (0 = keiner)."

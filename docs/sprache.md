@@ -1097,6 +1097,7 @@ PRINT CORO_RESUME(c)     ' 99  (jetzt beendet: CORO_DONE(c) = TRUE)
 | `CORO_CLOSE(c)` | Suspendierte Coroutine abbauen. |
 | `ERROR_CODE$()` | im `CATCH`: der Code des Fehlers |
 | `ERROR_LINE()` | im `CATCH`: die Zeile des Fehlers |
+| `ERROR_MESSAGE$(text)` | eine gefangene Meldung in der Sprache der Laufzeit, um sie einem Menschen zu zeigen |
 | `IS_NIL(v)` | `BOOLEAN` — ist der Wert `NIL`? |
 
 **`YIELD` ist ein Ausdruck.** Als Statement (`YIELD v`) verwirft es den Sende-Wert; als Ausdruck liefert es den via `CORO_SEND` übergebenen Wert:
@@ -1675,6 +1676,11 @@ CATCH e
     END SELECT
 END TRY
 ```
+
+Was in `e` steht, ist immer deutsch, auch wenn die Laufzeit englisch
+spricht: ein Programm, das die Meldung vergleicht, verhält sich so überall
+gleich. Wer sie einem Menschen zeigt, nimmt `ERROR_MESSAGE$(e)` -- das ist
+die Meldung, wie die Laufzeit sie selbst ausgäbe.
 
 Ein eingebauter Laufzeitfehler (Division durch null, Index außerhalb, …) hat
 den Code `""` — nur ein `THROW` mit zwei Werten setzt einen. Beide Angaben

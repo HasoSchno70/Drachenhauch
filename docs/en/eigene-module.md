@@ -471,10 +471,12 @@ listen to or an SVG picture. An editor
 asks which note is at a point of the layout and changes its pitches, marks
 and slurs (`SCORE_NOTE_AT`, `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`,
 `SCORE_NOTE_SET_MARKS`, `SCORE_ADD_SLUR`) or what stands at a beat, from
-the key to the chord symbol (`SCORE_BEAT_SET_MARKS`), inserts and deletes notes
+the key to the chord symbol (`SCORE_BEAT_SET_MARKS`), takes hold of any sign where it
+stands (`SCORE_MARK_AT`, `SCORE_MARK_SET_TEXT`, `SCORE_MARK_MOVE`), inserts and deletes notes
 (`SCORE_NOTE_INSERT`, `SCORE_NOTE_DELETE`), whole measures too (`SCORE_MEASURE_INSERT`,
 `SCORE_MEASURE_DELETE`, `SCORE_MEASURE_COPY`), copies passages (`SCORE_COPY$`,
-`SCORE_PASTE`), transposes everything (`SCORE_TRANSPOSE`) and takes steps back
+`SCORE_PASTE`), reshapes them (`SCORE_TRANSFORM`: mirrored, backwards, other note
+values), transposes everything (`SCORE_TRANSPOSE`) and takes steps back
 (`SCORE_UNDO`). A program for practising gets the clicks of the metronome
 (`SCORE_CLICKS`) and which note a played one hits (`SCORE_MATCH`), how punctual and how long it was
 (`SCORE_MATCH_OFFSETS`). For a click
@@ -494,8 +496,12 @@ composer, copyright and lyrics are part of the layout (`SCORE_SET_INFO`,
 notation: quantized, with triplets, voices, staves, key and spelling.
 The module computes, the program draws and plays -- how is shown by
 [`examples/notensatz/main.dh`](../../examples/notensatz/main.dh). A whole
-note editor with menu, toolbars and writing by mouse, keys or a MIDI keyboard is
-[`examples/notensatz/editor.dh`](../../examples/notensatz/editor.dh). Every
+note editor with menu, toolbars, writing by mouse, keys or a MIDI keyboard, practising,
+a page view and printing is
+[`examples/notensatz/editor.dh`](../../examples/notensatz/editor.dh);
+it speaks the language of the runtime, English or German
+(`DH_NOTEN_SPRACHE=en` or `de` picks another), and the module's messages
+come in both languages (`ERROR_MESSAGE$`). Every
 version from 2026.57 on attaches it to its release as
 `drachenhauch-modul-score.zip` (`dhrt paket suche music`); to build it
 yourself: `cargo build --release` in the module's folder.

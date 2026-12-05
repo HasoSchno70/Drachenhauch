@@ -4112,6 +4112,9 @@ pub struct Gui {
     spin_edit: Option<(usize, usize, Vec<char>, i32, i32, f64, f64)>,
     open_menu: Option<(usize, usize)>,       // offenes Menueleisten-Dropdown (win, menu)
     context_open: Option<(usize, usize, i32, i32)>,  // Kontextmenue (win, menu, x, y)
+    /// War zu Beginn dieses `update` ein Menue offen? (GUI_MENU_IS_OPEN: die
+    /// Taste, die es schliesst, gehoerte noch ihm.)
+    menue_vorher: bool,
     /// Das Widget (Fenster, Index), dessen gebundenes Kontextmenue IN
     /// DIESEM BILD aufging -- es bekommt seinen Rechtsklick trotzdem (ein
     /// Textbereich setzt die Marke, bevor ein Befehl aus dem Menue sie liest).
@@ -4292,7 +4295,7 @@ impl Gui {
             open_dropdown: None, datum_auf: None, datum_zeigt: [2000, 1, 1], dd_auf_t: 0.0, dd_auf_von: None, dd_mark: -1, dd_pfeil: false, dd_scroll: 0, dd_tipp: String::new(), dd_tipp_zeit: 0.0, schirm_h: 0, schirm_b: 0, listbar_zug: None, tabar_zug: None, liste_taste: false, spin_edit: None, active_table: None, table_press: None, press_origin: None,
             drag: None, drop: None, cursors: true,
             editing_table: None, last_click: None, dbl_click: false,
-            open_menu: None, context_open: None, kontext_neu: None, rs_menue: None, sub_chain: Vec::new(), tasten_mod: (false, false),
+            open_menu: None, context_open: None, menue_vorher: false, kontext_neu: None, rs_menue: None, sub_chain: Vec::new(), tasten_mod: (false, false),
             kuerzel_gefeuert: false, was_right_down: false, was_mitte_down: false,
             scroll_drag: None,
             was_mouse_down: false, zug_feld: None, takt: 0.0, takt_dt: 0.0, kontrast_modus: 0, hoch_kontrast: false, bedarf: std::cell::Cell::new(f64::INFINITY),

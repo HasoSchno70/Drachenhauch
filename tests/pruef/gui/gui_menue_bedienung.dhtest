@@ -485,3 +485,89 @@ e 8 1 341 0 0 0
 DHRT_FRAMES=12
 --- erwartet
 menue
+
+=== GUI_MENU_IS_OPEN sagt, wem die taste gehoert
+' Eine Taste, die ein Menue bekommt, sieht KEY_HIT trotzdem. Gefragt wird mit
+' jeder Taste: C (frei), Q (kein Eintrag faengt so an), ESC und K schliessen das
+' Menue -- in ihrem Bild gehoeren sie noch ihm, die naechste Taste nicht mehr.
+IMPORT "gui"
+SCREEN(300, 300, "T", 1)
+SET_WINDOW_POS(-3000, -3000)
+AUTOMATION_PLAY("ev.txt")
+DIM w AS GUI_WINDOW : w = GUI_WINDOW("A", 0, 0, 300, 300)
+GUI_WINDOW_CHROME(w, FALSE)
+DIM m AS GUI_MENU = GUI_MENU(w, "Datei")
+DIM a AS GUI_MENU_ITEM = GUI_MENU_ITEM(m, "Kopieren")
+DIM k AS GUI_MENU = GUI_CONTEXT(w)
+DIM b AS GUI_MENU_ITEM = GUI_MENU_ITEM(k, "Loeschen")
+DIM tasten AS ARRAY OF INTEGER = [KEY_C, KEY_Q, KEY_K, KEY_ESCAPE]
+DIM namen AS ARRAY OF STRING = ["C", "Q", "K", "ESC"]
+DIM i AS INTEGER
+WHILE NOT QUITREQUESTED()
+    GUI_UPDATE()
+    FOR i = 0 TO 3
+        IF KEY_HIT(tasten[i]) THEN PRINT namen[i] + IIF(GUI_MENU_IS_OPEN(), " menue", " frei")
+    NEXT i
+    IF MOUSE_HIT(0) THEN PRINT "Klick" + IIF(GUI_MENU_IS_OPEN(), " menue", " frei")
+    IF GUI_CLICKED(a) THEN PRINT "kopieren"
+    CLS(0)
+    GUI_DRAW()
+    FLIP()
+WEND
+--- datei ev.txt
+c 36
+e 0 7 5 295 0 0
+e 3 2 67 0 0 0
+e 5 1 67 0 0 0
+e 8 7 20 12 0 0
+e 9 6 0 0 0 0
+e 10 5 0 0 0 0
+e 13 2 81 0 0 0
+e 15 1 81 0 0 0
+e 18 2 256 0 0 0
+e 20 1 256 0 0 0
+e 23 2 67 0 0 0
+e 25 1 67 0 0 0
+e 28 7 20 12 0 0
+e 29 6 0 0 0 0
+e 30 5 0 0 0 0
+e 33 2 75 0 0 0
+e 35 1 75 0 0 0
+e 38 2 67 0 0 0
+e 40 1 67 0 0 0
+e 43 7 20 12 0 0
+e 44 6 0 0 0 0
+e 45 5 0 0 0 0
+e 48 7 200 200 0 0
+e 49 6 0 0 0 0
+e 50 5 0 0 0 0
+e 53 2 67 0 0 0
+e 55 1 67 0 0 0
+e 58 7 100 100 0 0
+e 59 6 1 0 0 0
+e 60 5 1 0 0 0
+e 63 2 81 0 0 0
+e 65 1 81 0 0 0
+e 68 2 256 0 0 0
+e 70 1 256 0 0 0
+e 73 2 67 0 0 0
+e 75 1 67 0 0 0
+
+--- umgebung
+DHRT_FRAMES=81
+--- erwartet
+C frei
+Klick menue
+Q menue
+ESC menue
+C frei
+Klick menue
+K menue
+kopieren
+C frei
+Klick menue
+Klick menue
+C frei
+Q menue
+ESC menue
+C frei

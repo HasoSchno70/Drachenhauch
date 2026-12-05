@@ -1,6 +1,6 @@
 {
  "_comment": "Erzeugt aus docs/en und dem englischen Buch von `dhrt doku prosa` -- NICHT von Hand aendern. Der Hover nimmt sie mit DHRT_LANG=en.",
- "count": 2906,
+ "count": 2908,
  "docs": {
   "ABS": "Absolute value.",
   "ACOS": "Arc sine/cosine (x in [-1, 1])",
@@ -539,6 +539,7 @@
   "EPRINT": "line to stderr instead of stdout",
   "ERROR_CODE$": "in CATCH: the code of the error",
   "ERROR_LINE": "in CATCH: the line of the error",
+  "ERROR_MESSAGE$": "a caught message in the language of the runtime, to show it to a person",
   "EURO$": "STRING — display a cent amount in German notation (1999 becomes 19,99 €)",
   "EXEPATH$": "path of the running program file",
   "EXIT": "end immediately, code = return value (0..255, default 0)",
@@ -1006,6 +1007,7 @@
   "GUI_MENU_GET_SYMBOL$": "the built-in symbol of an item, in English, \"\" = none",
   "GUI_MENU_GET_TEXT$": "the label of an item (GUI_MENU_SET_TEXT)",
   "GUI_MENU_ICON": "icon to the left of the text (name of a built-in icon or texture handle as with GUI_ICON_BUTTON, -1 removes it)",
+  "GUI_MENU_IS_OPEN": "BOOLEAN — is a menu open (menu bar, submenu, context menu)? Then the keys belong to it: a program that asks KEY_HIT asks here first, after GUI_UPDATE. Still TRUE in the frame in which a key or a click closes the menu",
   "GUI_MENU_ITEM": "item handle — append an entry — handle for GUI_CLICKED; shortcut$ (shortcut) e.g. \"Strg+S\"",
   "GUI_MENU_SEPARATOR": "append a separator line",
   "GUI_MENU_SET_CHECKED": "makes the entry a check-mark entry and sets it; afterwards a click toggles it by itself — formerly GUI_MENU_CHECK",

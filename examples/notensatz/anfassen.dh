@@ -1,0 +1,213 @@
+' ============================================================
+'  Ein Zeichen anfassen, das keine Note ist (Noteneditor)
+' ============================================================
+'  Gehoert zu editor.dh. Staerke, Gabel, Akkordsymbol, Text, Tempo, Taktart,
+'  Wiederholung, Titel: anklicken, mit Entf loeschen, mit Eingabe oder
+'  Doppelklick aendern, mit der Maus oder den Pfeilen verschieben. Das Modul
+'  nennt jedes mit seinem Ort (SCORE_MARKS) und seinem Notentext.
+' ============================================================
+
+DIM zLage AS ARRAY OF FLOAT             ' Schlag, Ende, System, x, y, Breite, Hoehe
+DIM zText AS STRING                     ' was es im Notentext ist
+DIM zZeit AS FLOAT = -9                 ' wann es zuletzt angeklickt wurde
+DIM zieht AS STRING = ""                ' "ort", "ende": die Maus zieht daran, ...
+DIM ziehX AS FLOAT                      ' ... so weit schon
+DIM ziehY AS FLOAT
+DIM griffX AS FLOAT
+DIM griffY AS FLOAT
+
+SUB anfassen(i AS INTEGER)
+    gewaehlt = FALSE
+    markieren()
+    IF i < 0 THEN RETURN
+    DIM alle AS ARRAY OF FLOAT = SCORE_MARKS(stueck)
+    DIM k AS INTEGER
+    zLage = []
+    FOR k = i * 7 TO i * 7 + 6
+        ARRAY_PUSH(zLage, alle[k])
+    NEXT
+    zText = SCORE_MARK_GET_TEXT$(stueck, i)
+    angefasst = i
+    IF zLage[0] >= 0 THEN
+        ' was im Menue steht, gilt ab hier
+        mBeat = zLage[0]
+        mSys = INT(zLage[2])
+    END IF
+END SUB
+
+FUNCTION zeichenName$() AS STRING
+    SELECT CASE artVon(zText)
+        CASE "staerke"
+            RETURN tr$("Stärke")
+        CASE "gabel"
+            RETURN tr$("Gabel")
+        CASE "akkord"
+            RETURN tr$("Akkordsymbol")
+        CASE "oktave"
+            RETURN tr$("Oktave")
+        CASE "pedal"
+            RETURN tr$("Pedal")
+        CASE "klammer"
+            RETURN tr$("Klammer")
+        CASE "strich"
+            RETURN tr$("Taktstrich")
+        CASE "tempo"
+            RETURN tr$("Tempo")
+        CASE "time"
+            RETURN tr$("Taktart")
+        CASE "key"
+            RETURN tr$("Tonart")
+        CASE "clef"
+            RETURN tr$("Schlüssel")
+        CASE "mark"
+            RETURN tr$("Übungszeichen")
+        CASE "fig"
+            RETURN tr$("Generalbass")
+        CASE "segno", "coda", "tocoda", "fine", "dc", "ds"
+            RETURN tr$("Sprung")
+    END SELECT
+    RETURN tr$("Text")
+END FUNCTION
+
+' Ein Zeichen ist `above="rit."`, `"Am7"`, `tempo=90`, `!f` oder ein Wort fuer
+' sich: was davon vor dem steht, das man aendert.
+FUNCTION zeichenVorn$() AS STRING
+    DIM bis AS INTEGER = INSTR(zText, Q)
+    IF bis < 0 THEN bis = INSTR(zText, "=")
+    IF bis >= 0 THEN RETURN LEFT$(zText, bis + 1)
+    RETURN IIF(LEFT$(zText, 1) = "!", "!", "")
+END FUNCTION
+
+SUB zeichenAendern()
+    DIM kern AS STRING = MID$(zText, LEN(zeichenVorn$()))
+    IF RIGHT$(zeichenVorn$(), 1) = Q THEN kern = REPLACE$(REPLACE$(LEFT$(kern, LEN(kern) - 1), "\" + Q, Q), "\\", "\")
+    fragen("angefasst", zeichenName$(), zeichenName$() + tr$(" (leer: löschen):"), kern)
+END SUB
+
+' Ersetzen; leer nimmt es weg.
+SUB zeichenErsetzen(t AS STRING)
+    DIM i AS INTEGER = angefasst
+    IF t <> "" THEN
+        IF RIGHT$(zeichenVorn$(), 1) = Q THEN t = REPLACE$(REPLACE$(t, "\", "\\"), Q, "\" + Q) + Q
+        t = zeichenVorn$() + t
+    END IF
+    vorher()
+    TRY
+        i = SCORE_MARK_SET_TEXT(stueck, i, t)
+    CATCH e
+        misslungen(e)
+    END TRY
+    satz()
+    anfassen(i)
+END SUB
+
+SUB zeichenSchieben(beat AS FLOAT, sys AS INTEGER, ende AS FLOAT = -1)
+    DIM i AS INTEGER = angefasst
+    vorher()
+    TRY
+        i = SCORE_MARK_MOVE(stueck, i, beat, sys, ende)
+    CATCH e
+        misslungen(e)
+    END TRY
+    satz()
+    anfassen(i)
+END SUB
+
+' Wo ein Zeichen in diesem System stehen kann: an einer Note, was fuer alle
+' Systeme gilt an einem Taktstrich.
+FUNCTION zeichenPlaetze() AS ARRAY OF FLOAT
+    DIM aus AS ARRAY OF FLOAT
+    DIM k AS INTEGER
+    IF artVon(zText) IN ["strich", "klammer", "time", "key", "mark", "segno", "coda", "tocoda", "fine", "dc", "ds"] THEN
+        FOR k = 0 TO SCORE_MEASURES(stueck)
+            ARRAY_PUSH(aus, SCORE_MEASURE_START(stueck, k))
+        NEXT
+    ELSE
+        FOR k = 0 TO LEN(nVon) - 1
+            IF nSys[k] = INT(zLage[2]) THEN ARRAY_PUSH(aus, nVon[k])
+        NEXT
+    END IF
+    RETURN aus
+END FUNCTION
+
+' Mit den Pfeilen: zum naechsten Platz.
+SUB zeichenSchritt(schritt AS INTEGER)
+    IF zLage[0] < 0 THEN RETURN
+    DIM ziel AS FLOAT = -1
+    DIM p AS FLOAT
+    FOR EACH p IN zeichenPlaetze()
+        IF (p - zLage[0]) * schritt > 0.001 AND (ziel < 0 OR ABS(p - zLage[0]) < ABS(ziel - zLage[0])) THEN ziel = p
+    NEXT
+    IF ziel >= 0 THEN zeichenSchieben(ziel, 0)
+END SUB
+
+' Der Schlag unter einem Punkt, an der Note, die dort beginnt.
+FUNCTION einrasten(o AS ARRAY OF FLOAT) AS FLOAT
+    DIM k AS INTEGER
+    DIM ziel AS FLOAT = o[0]
+    DIM weit AS FLOAT = 0.4
+    FOR k = 0 TO LEN(nVon) - 1
+        IF nSys[k] = INT(o[1]) AND ABS(nVon[k] - o[0]) < weit THEN
+            weit = ABS(nVon[k] - o[0])
+            ziel = nVon[k]
+        END IF
+    NEXT
+    RETURN ziel
+END FUNCTION
+
+' Die Maus drueckt auf das angefasste Zeichen; am rechten Ende einer Gabel oder
+' einer Linie haelt sie das Ende.
+SUB zeichenGreifen(i AS INTEGER, x AS FLOAT, y AS FLOAT)
+    DIM nochmal AS BOOLEAN = i = angefasst AND GET_TIME() - zZeit < 0.4
+    anfassen(i)
+    zZeit = GET_TIME()
+    IF nochmal THEN
+        zeichenAendern()
+        RETURN
+    END IF
+    zieht = IIF(zLage[1] > zLage[0] AND x > zLage[3] + zLage[5] - 1.2, "ende", "ort")
+    griffX = x
+    griffY = y
+    ziehX = 0
+    ziehY = 0
+END SUB
+
+' Verschoben wird beim Loslassen: um so viel, wie die Maus gegangen ist.
+SUB zeichenZiehen(x AS FLOAT, y AS FLOAT)
+    IF zieht = "" THEN RETURN
+    ziehX = x - griffX
+    ziehY = y - griffY
+    IF MOUSE_DOWN(0) THEN RETURN
+    DIM was AS STRING = zieht
+    zieht = ""
+    IF angefasst < 0 OR ABS(ziehX) + ABS(ziehY) < 0.6 THEN RETURN
+    DIM sys AS INTEGER = INT(zLage[2])
+    DIM r AS ARRAY OF FLOAT = SCORE_BEAT_RECT(stueck, MAX(0, zLage[0]), sys)
+    DIM o AS ARRAY OF FLOAT
+    IF was = "ende" THEN
+        r = SCORE_BEAT_RECT(stueck, zLage[1] - 0.01, sys)
+        o = SCORE_POINT(stueck, x, r[1] + r[3] / 2 + ziehY, 0.5)
+        IF LEN(o) = 0 THEN RETURN
+        DIM bis AS FLOAT = einrasten(o)
+        IF bis > zLage[0] + 0.001 THEN zeichenSchieben(zLage[0], 0, bis)
+    ELSE
+        o = SCORE_POINT(stueck, r[0] + ziehX + 0.6, r[1] + r[3] / 2 + ziehY, 0.5)
+        IF LEN(o) > 0 THEN zeichenSchieben(einrasten(o), INT(o[1]))
+    END IF
+END SUB
+
+' Der Rahmen um das angefasste Zeichen; beim Ziehen geht er mit.
+SUB zeichenRahmen(ox AS FLOAT, oy AS FLOAT)
+    IF angefasst < 0 THEN RETURN
+    DIM l AS FLOAT = zLage[3] - 0.4
+    DIM o AS FLOAT = tiefer(zLage[4]) - 0.4
+    DIM b AS FLOAT = zLage[5] + 0.8
+    IF zieht = "ort" THEN
+        l = l + ziehX
+        o = o + ziehY
+    ELSEIF zieht = "ende" THEN
+        b = MAX(0.8, b + ziehX)
+    END IF
+    BOX(ox + l * sp, oy + o * sp, ox + (l + b) * sp, oy + (o + zLage[6] + 0.8) * sp, RGBA(46, 134, 193, 45))
+    RECT(ox + l * sp, oy + o * sp, ox + (l + b) * sp, oy + (o + zLage[6] + 0.8) * sp, WAHL)
+END SUB

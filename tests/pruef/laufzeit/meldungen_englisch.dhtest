@@ -363,3 +363,39 @@ DHRT_FRAMES=1
 DHRT_LANG=en
 --- erwartet
 SPACE LEFT
+
+=== eine gefangene meldung fuer menschen
+' Die CATCH-Variable bleibt deutsch; ERROR_MESSAGE$ zeigt sie, wie die
+' Laufzeit sie ausgaebe. Was kein Katalog kennt, bleibt, wie es ist.
+DIM a AS INTEGER = 0
+TRY
+    PRINT 7 \ a
+CATCH e
+    PRINT e
+    PRINT ERROR_MESSAGE$(e)
+END TRY
+PRINT ERROR_MESSAGE$("kein Katalog trifft das")
+TRY
+    PRINT ERROR_MESSAGE$(3)
+CATCH e
+    PRINT e
+END TRY
+--- umgebung
+DHRT_LANG=en
+--- erwartet
+Integer-Division durch 0
+Integer division by zero
+kein Katalog trifft das
+ERROR_MESSAGE$: erwartet STRING (Arg 1), erhalten INTEGER
+
+=== eine gefangene meldung auf einem deutschen system
+DIM a AS INTEGER = 0
+TRY
+    PRINT 7 \ a
+CATCH e
+    PRINT ERROR_MESSAGE$(e) = e
+END TRY
+--- umgebung
+DHRT_LANG=de
+--- erwartet
+TRUE

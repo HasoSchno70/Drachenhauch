@@ -1095,6 +1095,7 @@ PRINT CORO_RESUME(c)     ' 99  (now finished: CORO_DONE(c) = TRUE)
 | `CORO_CLOSE(c)` | Tear down a suspended coroutine. |
 | `ERROR_CODE$()` | in `CATCH`: the code of the error |
 | `ERROR_LINE()` | in `CATCH`: the line of the error |
+| `ERROR_MESSAGE$(text)` | a caught message in the language of the runtime, to show it to a person |
 | `IS_NIL(v)` | `BOOLEAN` — is the value `NIL`? |
 
 **`YIELD` is an expression.** As a statement (`YIELD v`) it discards the sent value; as an expression it returns the value passed via `CORO_SEND`:
@@ -1673,6 +1674,11 @@ CATCH e
     END SELECT
 END TRY
 ```
+
+What `e` holds is always German, even when the runtime speaks English:
+a program that compares the message behaves the same everywhere. To show it
+to a person, take `ERROR_MESSAGE$(e)` -- the message as the runtime itself
+would print it.
 
 A built-in run-time error (division by zero, index out of range, …) has
 the code `""` — only a `THROW` with two values sets one. Both pieces of information

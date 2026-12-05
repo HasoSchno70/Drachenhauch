@@ -475,10 +475,12 @@ und andere Programme, ABC, eine MIDI-Datei zum Hören oder ein SVG-Bild. Ein Edi
 Satzes steht, und ändert ihre Töne, Zeichen und Bögen (`SCORE_NOTE_AT`,
 `SCORE_NOTE_RECT`, `SCORE_NOTE_SET_PITCHES`, `SCORE_NOTE_SET_MARKS`,
 `SCORE_ADD_SLUR`) oder was an einem Schlag steht, von der Tonart bis zum
-Akkordsymbol (`SCORE_BEAT_SET_MARKS`), fügt Noten ein und löscht sie (`SCORE_NOTE_INSERT`,
+Akkordsymbol (`SCORE_BEAT_SET_MARKS`), fasst jedes Zeichen dort an, wo es steht
+(`SCORE_MARK_AT`, `SCORE_MARK_SET_TEXT`, `SCORE_MARK_MOVE`), fügt Noten ein und löscht sie (`SCORE_NOTE_INSERT`,
 `SCORE_NOTE_DELETE`), auch ganze Takte (`SCORE_MEASURE_INSERT`,
 `SCORE_MEASURE_DELETE`, `SCORE_MEASURE_COPY`), kopiert Ausschnitte
-(`SCORE_COPY$`, `SCORE_PASTE`), transponiert alles (`SCORE_TRANSPOSE`) und nimmt
+(`SCORE_COPY$`, `SCORE_PASTE`), formt sie um (`SCORE_TRANSFORM`: spiegeln, rückwärts,
+andere Notenwerte), transponiert alles (`SCORE_TRANSPOSE`) und nimmt
 Schritte zurück (`SCORE_UNDO`). Ein Programm zum Üben bekommt die Schläge des
 Metronoms (`SCORE_CLICKS`) und welche Note ein gespielter Ton trifft (`SCORE_MATCH`), wie pünktlich und wie
 lang (`SCORE_MATCH_OFFSETS`). Für einen Klick
@@ -497,8 +499,11 @@ Keyboard) als Noten: quantisiert, mit Triolen, Stimmen, Systemen, Tonart
 und Schreibweise. Das Modul rechnet, das Programm zeichnet und
 spielt -- wie, zeigt
 [`examples/notensatz/main.dh`](../examples/notensatz/main.dh). Einen ganzen
-Noteneditor mit Menü, Werkzeugleisten und Schreiben mit Maus, Tasten oder
-einer MIDI-Tastatur enthält [`examples/notensatz/editor.dh`](../examples/notensatz/editor.dh). Jede
+Noteneditor mit Menü, Werkzeugleisten, Schreiben mit Maus, Tasten oder
+einer MIDI-Tastatur, Üben, Seitenansicht und Drucken enthält [`examples/notensatz/editor.dh`](../examples/notensatz/editor.dh);
+er spricht die Sprache der Laufzeit, Deutsch oder Englisch
+(`DH_NOTEN_SPRACHE=de` oder `en` wählt eine andere), und die Meldungen des
+Moduls gibt es in beiden Sprachen (`ERROR_MESSAGE$`). Jede
 Fassung ab 2026.57 hängt es als `drachenhauch-modul-score.zip` an ihr
 Release (`dhrt paket suche notensatz`); selbst bauen: `cargo build --release`
 im Ordner des Moduls.

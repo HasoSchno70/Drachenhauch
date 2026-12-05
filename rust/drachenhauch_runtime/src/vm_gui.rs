@@ -855,6 +855,9 @@ impl<'p> Vm<'p> {
             "gui_clicked" => Value::Bool(self.gui.clicked(gi(a,0,"GUI_CLICKED")?)?),
             "gui_menu" => Value::Int(self.gui.add_menu(gi(a,0,"GUI_MENU")?, gs(a,1,"GUI_MENU")?.to_string())?),
             "gui_context" => Value::Int(self.gui.add_context(gi(a,0,"GUI_CONTEXT")?)?),
+            "gui_menu_is_open" => {
+                if !a.is_empty() { return Err(crate::vm::falsche_argumente("GUI_MENU_IS_OPEN", a.len())); }
+                Value::Bool(self.gui.menue_offen()) }
             "gui_context_tabs" => { self.gui.context_tabs(gi(a,0,"GUI_CONTEXT_TABS")?)?; Value::Nil }
             "gui_tab_context" => Value::Int(self.gui.tab_context(gi(a,0,"GUI_TAB_CONTEXT")?)?),
             "gui_context_widget" => { self.gui.context_widget(gi(a,0,"GUI_CONTEXT_WIDGET")?, gi(a,1,"GUI_CONTEXT_WIDGET")?)?; Value::Nil }

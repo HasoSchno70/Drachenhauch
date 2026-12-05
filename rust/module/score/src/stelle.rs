@@ -29,7 +29,7 @@ impl Stueck {
     }
 
     /// Die Elemente eines Systems, die bei `pos` beginnen: (Stimme, Nummer).
-    fn beginnende(&self, s: usize, pos: i64) -> Vec<(usize, usize)> {
+    pub(crate) fn beginnende(&self, s: usize, pos: i64) -> Vec<(usize, usize)> {
         self.stimmen_von(s).filter_map(|v| {
             let mut p = 0;
             let k = self.stimmen.get(v)?.iter().position(|e| { let da = p == pos; p += e.dauer; da })?;

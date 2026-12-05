@@ -43,6 +43,7 @@ impl Gui {
     }
 
     pub fn update(&mut self, g: &mut Graphics) {
+        self.menue_vorher = self.menue_steht();
         let jetzt = g.uhr_jetzt();
         self.takt_dt = if self.takt > 0.0 { (jetzt - self.takt).max(0.0) } else { g.delta() };
         self.takt = jetzt;

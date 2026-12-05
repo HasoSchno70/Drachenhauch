@@ -3027,6 +3027,11 @@
    "module": "core"
   },
   {
+   "name": "ERROR_MESSAGE$",
+   "signature": "ERROR_MESSAGE$(text) AS STRING",
+   "module": "core"
+  },
+  {
    "name": "ERROR_LINE",
    "signature": "ERROR_LINE() AS INTEGER",
    "module": "core"
@@ -5514,6 +5519,11 @@
   {
    "name": "GUI_MENU_SET_ICON",
    "signature": "GUI_MENU_SET_ICON(item: GUI_MENU_ITEM, image: IMAGE)",
+   "module": "gui"
+  },
+  {
+   "name": "GUI_MENU_IS_OPEN",
+   "signature": "GUI_MENU_IS_OPEN() AS BOOLEAN",
    "module": "gui"
   },
   {

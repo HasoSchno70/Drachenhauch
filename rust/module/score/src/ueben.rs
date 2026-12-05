@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use crate::aus_midi::Gespielt;
-use crate::modell::{Stueck, Takt, GANZE, PPQ};
+use crate::modell::{Stueck, Takt, GANZE, MAX_STIMMEN, PPQ};
 use crate::taktart::balken_gruppe;
 
 impl Stueck {
@@ -41,8 +41,9 @@ impl Stueck {
     /// Je gespieltem Ton die Nummer der Note, zu der er gehört, und um wie
     /// viele Viertel er zu spät begann und zu lang klang. Jeder Ton des Stücks
     /// gehört zu höchstens einem gespielten, dem nächsten in höchstens `spanne`
-    /// Vierteln.
-    pub fn zuordnen(&self, gespielt: &[Gespielt], spanne: f64) -> Vec<Option<(usize, [f64; 2])>> {
+    /// Vierteln. Es zählen nur die Noten dieser Systeme (ab 0): so nimmt eine
+    /// Singstimme dem Klavier nicht ihren gemeinsamen Ton weg.
+    pub fn zuordnen(&self, gespielt: &[Gespielt], spanne: f64, systeme: std::ops::Range<usize>) -> Vec<Option<(usize, [f64; 2])>> {
         let ppq = PPQ as f64;
         // je Ton: (wann er klingt, welche Note es ist, wie lang), der Zeit nach
         let mut soll: BTreeMap<i32, Vec<(f64, usize, f64)>> = BTreeMap::new();
@@ -52,6 +53,7 @@ impl Stueck {
         }).collect();
         for e in self.ereignisse() {
             let v = e[4] as usize;
+            if !systeme.contains(&(v / MAX_STIMMEN)) { continue; }
             let t = self.geschrieben_an((e[0] * ppq).round() as i64);
             let i = anfaenge[v].partition_point(|&a| a <= t).max(1) - 1;
             soll.entry(e[2].floor() as i32).or_default().push((e[0], self.erste_nr(v) + i, e[1]));
@@ -78,6 +80,7 @@ impl Stueck {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::modell::MAX_SYSTEME;
 
     fn stueck(t: &str) -> Stueck { let mut s = Stueck::neu(); s.lesen(t).unwrap(); s }
     fn schlaege(t: &str) -> String {
@@ -103,7 +106,7 @@ mod tests {
     #[test]
     fn gespieltes_gehoert_zu_noten() {
         let g = |t: &[(f64, i32)]| -> Vec<Gespielt> { t.iter().map(|&(b, ton)| Gespielt { start: b * PPQ as f64, ende: (b + 0.5) * PPQ as f64, ton, staerke: 80, spur: 0 }).collect() };
-        let nr = |s: &Stueck, t: &[(f64, i32)], spanne: f64| -> Vec<i64> { s.zuordnen(&g(t), spanne).iter().map(|z| z.map_or(-1, |z| z.0 as i64)).collect() };
+        let nr = |s: &Stueck, t: &[(f64, i32)], spanne: f64| -> Vec<i64> { s.zuordnen(&g(t), spanne, 0..MAX_SYSTEME).iter().map(|z| z.map_or(-1, |z| z.0 as i64)).collect() };
         let s = stueck("c4/4 <e g> r c | staff=2 c3/1");
         // etwas zu früh, zu spät, daneben, zu viel
         assert_eq!(nr(&s, &[(0.1, 60), (0.9, 64), (1.2, 67), (1.0, 65), (3.5, 60), (2.9, 60), (0.0, 48)], 0.25), [0, 1, 1, -1, -1, 3, 4]);
@@ -115,7 +118,11 @@ mod tests {
         assert_eq!(nr(&s, &[(0.0, 60), (2.0, 60), (3.0, 62), (4.0, 64), (4.125, 65)], 0.1), [0, 0, 1, 2, 2]);
         // gespielt wird 0.5 lang: eine Halbe zu kurz, eine Achtel eben recht
         let s = stueck("c4/2 d/8 e/8 f/4 |");
-        let z = s.zuordnen(&g(&[(0.25, 60), (1.75, 62), (2.5, 61)]), 0.3);
+        let z = s.zuordnen(&g(&[(0.25, 60), (1.75, 62), (2.5, 61)]), 0.3, 0..MAX_SYSTEME);
         assert_eq!(z, [Some((0, [0.25, -1.5])), Some((1, [-0.25, 0.0])), None]);
+        // derselbe Ton in zwei Systemen: gemeint ist das untere
+        let s = stueck("c4/2 d | staff=2 c4/2 e |");
+        let unten = |t: &[(f64, i32)]| s.zuordnen(&g(t), 0.25, 1..2).iter().map(|z| z.map(|z| z.0)).collect::<Vec<_>>();
+        assert_eq!(unten(&[(0.0, 60), (2.0, 62)]), [Some(2), None]);
     }
 }

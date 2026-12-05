@@ -20,7 +20,8 @@ CONST KOPF = &HC0392B            ' was klingt
 CONST WAHL = &H2E86C1
 
 DIM stueck AS SCORE
-DIM sp AS FLOAT = 11            ' Pixel je Linienabstand
+DIM groesse AS FLOAT = 11       ' Pixel je Linienabstand, wie gewuenscht ...
+DIM sp AS FLOAT = 11            ' ... und wie gezeichnet (eine Seite passt immer in die Breite)
 DIM daneben AS INTEGER = 0      ' so viele Pixel des Fensters gehoeren nicht zum Blatt
 
 ' Die Felder des Satzes -- neu, wenn sich die Breite aendert.
@@ -33,8 +34,46 @@ DIM linienNote AS ARRAY OF INTEGER
 DIM dreieckNote AS ARRAY OF INTEGER
 DIM klingt AS ARRAY OF INTEGER          ' ... und welche klingen gerade
 DIM markiert AS ARRAY OF INTEGER        ' ... und welche sind markiert
+DIM gut AS ARRAY OF INTEGER             ' ... und beim Ueben: gekommen, ...
+DIM schlecht AS ARRAY OF INTEGER        ' ... ausgelassen
 DIM hoehe AS FLOAT
 DIM gesetztFuer AS INTEGER = -1
+
+' Als Seiten statt in einer Rolle: Papier und Rand sagt das Stueck (SCORE_PAPER).
+' Der Satz zaehlt die Seiten ohne Rand untereinander; auf dem Schirm liegen
+' `zwischen` Linienabstaende dazwischen.
+CONST LUECKE = 24               ' Pixel zwischen zwei Seiten
+DIM seitenweise AS BOOLEAN = FALSE
+DIM blattX AS FLOAT = RAND      ' hier beginnen die Noten
+DIM seiteHoch AS FLOAT = 0      ' der Platz fuer Noten (0: eine Rolle)
+DIM zwischen AS FLOAT = 0
+DIM papierMass AS ARRAY OF FLOAT
+
+' Wo eine Hoehe des Satzes auf dem Schirm liegt, und zurueck.
+FUNCTION tiefer(y AS FLOAT) AS FLOAT
+    IF seiteHoch = 0 THEN RETURN y
+    RETURN y + INT(MAX(0.0, y) / seiteHoch) * zwischen
+END FUNCTION
+
+FUNCTION hinauf(y AS FLOAT) AS FLOAT
+    IF seiteHoch = 0 THEN RETURN y
+    DIM nr AS INTEGER = INT(MAX(0.0, y + zwischen / 2) / (seiteHoch + zwischen))
+    RETURN MAX(nr * seiteHoch, MIN((nr + 1) * seiteHoch - 0.01, y - nr * zwischen))
+END FUNCTION
+
+' Das Papier unter den Noten.
+SUB papierZeichnen(ox AS FLOAT, oy AS FLOAT)
+    IF seiteHoch = 0 THEN RETURN
+    DIM nr AS INTEGER
+    DIM saum AS FLOAT = papierMass[2] / papierMass[3] * sp
+    DIM b AS FLOAT = papierMass[0] / papierMass[3] * sp
+    DIM h AS FLOAT = papierMass[1] / papierMass[3] * sp
+    FOR nr = 0 TO SCORE_PAGE_COUNT(stueck) - 1
+        DIM y AS FLOAT = oy - saum + nr * (seiteHoch + zwischen) * sp
+        BOX(ox - saum + 3, y + 3, ox - saum + b + 3, y + h + 3, &HB8B2A6)
+        BOX(ox - saum, y, ox - saum + b, y + h, &HFFFFFF)
+    NEXT
+END SUB
 
 ' Die Notenschrift (Noto Music, eingebaut) mit genau den Zeichen, die der
 ' Satz braucht -- kommt mit einer Aenderung eines dazu, wird sie neu geladen.
@@ -69,7 +108,23 @@ END SUB
 
 ' Das Stueck auf die Breite des Fensters setzen und laden, was der Satz braucht.
 SUB setzen()
-    hoehe = SCORE_LAYOUT(stueck, (SCREENWIDTH() - daneben - 2 * RAND) / sp)
+    DIM breit AS FLOAT = SCREENWIDTH() - daneben
+    sp = groesse
+    blattX = RAND
+    seiteHoch = 0
+    IF seitenweise THEN
+        papierMass = SCORE_PAPER(stueck)
+        DIM raum AS FLOAT = papierMass[3]
+        DIM saum AS FLOAT = papierMass[2]
+        sp = MIN(groesse, (breit - 40) * raum / papierMass[0])
+        blattX = (breit - papierMass[0] / raum * sp) / 2 + saum / raum * sp
+        seiteHoch = (papierMass[1] - 2 * saum) / raum
+        zwischen = 2 * saum / raum + LUECKE / sp
+        SCORE_LAYOUT(stueck, (papierMass[0] - 2 * saum) / raum, seiteHoch)
+        hoehe = SCORE_PAGE_COUNT(stueck) * (seiteHoch + zwischen)
+    ELSE
+        hoehe = SCORE_LAYOUT(stueck, (breit - 2 * RAND) / sp)
+    END IF
     glyphen = SCORE_GLYPHS(stueck)
     woerter = SCORE_WORDS(stueck)
     linien = SCORE_LINES(stueck)
@@ -79,6 +134,29 @@ SUB setzen()
     dreieckNote = SCORE_SHAPE_NOTES(stueck)
     gesetztFuer = SCREENWIDTH()
     notenschriftLaden()
+    sichtUnten = -1
+    WHILE LEN(farben) <= SCORE_COUNT(stueck)
+        ARRAY_PUSH(farben, TINTE)
+    WEND
+    IF seiteHoch = 0 THEN RETURN
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(glyphen) - 1 STEP 5
+        ' (ein Musikzeichen nennt den Punkt, an den TEXT es setzt: seine
+        ' Grundlinie liegt gut drei Viertel seiner Groesse darunter)
+        DIM grund AS FLOAT = IIF(glyphen[k + 4] = 0, glyphen[k + 3] * 0.777, 0.0)
+        glyphen[k + 2] = tiefer(glyphen[k + 2] + grund) - grund
+    NEXT
+    FOR k = 0 TO LEN(linien) - 1 STEP 5
+        DIM um AS FLOAT = tiefer(linien[k + 1]) - linien[k + 1]
+        linien[k + 1] = linien[k + 1] + um
+        linien[k + 3] = linien[k + 3] + um
+    NEXT
+    FOR k = 0 TO LEN(dreiecke) - 1 STEP 6
+        um = tiefer(dreiecke[k + 1]) - dreiecke[k + 1]
+        dreiecke[k + 1] = dreiecke[k + 1] + um
+        dreiecke[k + 3] = dreiecke[k + 3] + um
+        dreiecke[k + 5] = dreiecke[k + 5] + um
+    NEXT
 END SUB
 
 ' Ein Textzeichen (Taktart) mittig bei (cx, cy), `h` Pixel hoch -- die Maße
@@ -91,28 +169,66 @@ SUB textZeichen(code AS INTEGER, cx AS FLOAT, cy AS FLOAT, h AS FLOAT)
     TEXT(INT(cx - (b[0] + b[2] / 2.0) * f + 0.5), INT(cy - (b[1] + b[3] / 2.0) * f + 0.5), CHR$(code), TINTE)
 END SUB
 
-' Die Farbe einer Note: rot, was klingt, blau, was markiert ist.
-FUNCTION notenFarbe(note AS INTEGER) AS INTEGER
-    IF note >= 0 AND ARRAY_INDEXOF(klingt, note) >= 0 THEN RETURN KOPF
-    IF note >= 0 AND ARRAY_INDEXOF(markiert, note) >= 0 THEN RETURN WAHL
-    RETURN TINTE
-END FUNCTION
+' Die Farbe jeder Note (rot, was klingt, blau, was markiert ist), eins weiter
+' gezaehlt: farben[0] gilt allem, was zu keiner Note gehoert (Nummer -1).
+DIM farben AS ARRAY OF INTEGER
+
+SUB faerben(welche AS ARRAY OF INTEGER, f AS INTEGER)
+    DIM i AS INTEGER
+    FOR EACH i IN welche
+        IF i < LEN(farben) - 1 THEN farben[i + 1] = f
+    NEXT
+END SUB
+
+' Gezeichnet wird nur, was im Bild liegt: ein langes Stueck hat zehntausende
+' Zeichen, zu sehen sind ein paar hundert. Gesucht wird eine Bildhoehe voraus,
+' also nicht in jedem Bild.
+DIM sichtLinien AS ARRAY OF INTEGER
+DIM sichtDreiecke AS ARRAY OF INTEGER
+DIM sichtGlyphen AS ARRAY OF INTEGER
+DIM sichtOben AS FLOAT = 0
+DIM sichtUnten AS FLOAT = -1            ' -1: neu suchen
+
+SUB sichtbares(bildOben AS FLOAT, bildUnten AS FLOAT)
+    IF sichtUnten >= bildUnten AND sichtOben <= bildOben THEN RETURN
+    DIM k AS INTEGER
+    sichtOben = 2 * bildOben - bildUnten
+    sichtUnten = 2 * bildUnten - bildOben
+    sichtLinien = []
+    sichtDreiecke = []
+    sichtGlyphen = []
+    FOR k = 0 TO LEN(linien) - 1 STEP 5
+        IF MAX(linien[k + 1], linien[k + 3]) > sichtOben AND MIN(linien[k + 1], linien[k + 3]) < sichtUnten THEN ARRAY_PUSH(sichtLinien, k)
+    NEXT
+    FOR k = 0 TO LEN(dreiecke) - 1 STEP 6
+        IF MAX(dreiecke[k + 1], dreiecke[k + 5]) > sichtOben AND MIN(dreiecke[k + 1], dreiecke[k + 5]) < sichtUnten THEN ARRAY_PUSH(sichtDreiecke, k)
+    NEXT
+    FOR k = 0 TO LEN(glyphen) - 1 STEP 5
+        IF glyphen[k + 2] + glyphen[k + 3] > sichtOben AND glyphen[k + 2] - glyphen[k + 3] < sichtUnten THEN ARRAY_PUSH(sichtGlyphen, k)
+    NEXT
+END SUB
 
 SUB blattZeichnen(ox AS FLOAT, oy AS FLOAT)
     DIM k AS INTEGER
-    FOR k = 0 TO LEN(linien) - 1 STEP 5
-        LINEW(ox + linien[k] * sp, oy + linien[k + 1] * sp, ox + linien[k + 2] * sp, oy + linien[k + 3] * sp, MAX(1.0, linien[k + 4] * sp), notenFarbe(linienNote[k \ 5]))
+    sichtbares(-oy / sp - 4, (SCREENHEIGHT() - oy) / sp + 4)
+    ARRAY_FILL(farben, TINTE)
+    faerben(markiert, WAHL)
+    faerben(gut, &H1E8449)
+    faerben(schlecht, &HE67E22)
+    faerben(klingt, KOPF)
+    FOR EACH k IN sichtLinien
+        LINEW(ox + linien[k] * sp, oy + linien[k + 1] * sp, ox + linien[k + 2] * sp, oy + linien[k + 3] * sp, MAX(1.0, linien[k + 4] * sp), farben[linienNote[k \ 5] + 1])
     NEXT
-    FOR k = 0 TO LEN(dreiecke) - 1 STEP 6
+    FOR EACH k IN sichtDreiecke
         TRIANGLE(INT(ox + dreiecke[k] * sp + 0.5), INT(oy + dreiecke[k + 1] * sp + 0.5), _
                  INT(ox + dreiecke[k + 2] * sp + 0.5), INT(oy + dreiecke[k + 3] * sp + 0.5), _
-                 INT(ox + dreiecke[k + 4] * sp + 0.5), INT(oy + dreiecke[k + 5] * sp + 0.5), notenFarbe(dreieckNote[k \ 6]))
+                 INT(ox + dreiecke[k + 4] * sp + 0.5), INT(oy + dreiecke[k + 5] * sp + 0.5), farben[dreieckNote[k \ 6] + 1])
     NEXT
-    FOR k = 0 TO LEN(glyphen) - 1 STEP 5
+    FOR EACH k IN sichtGlyphen
         IF glyphen[k + 4] = 0 THEN
             ' Ein Musikzeichen: (x, y) ist der Punkt, an den TEXT die Zeile setzt.
             SETFONT(noten, INT(glyphen[k + 3] * sp + 0.5))
-            TEXT(INT(ox + glyphen[k + 1] * sp + 0.5), INT(oy + glyphen[k + 2] * sp + 0.5), CHR$(INT(glyphen[k])), notenFarbe(zeichenNote[k \ 5]))
+            TEXT(INT(ox + glyphen[k + 1] * sp + 0.5), INT(oy + glyphen[k + 2] * sp + 0.5), CHR$(INT(glyphen[k])), farben[zeichenNote[k \ 5] + 1])
         ELSEIF glyphen[k + 4] >= 2 THEN
             ' Ein Wort (Titel, D.C. al Fine): (x, y) auf der Grundlinie, x ist
             ' sein rechtes Ende (2), seine Mitte (3) oder sein Anfang (4); 5 ist
@@ -125,7 +241,7 @@ SUB blattZeichnen(ox AS FLOAT, oy AS FLOAT)
             DIM wx AS FLOAT = ox + glyphen[k + 1] * sp
             IF glyphen[k + 4] = 2 THEN wx = wx - TEXT_WIDTH(wort)
             IF glyphen[k + 4] = 3 OR glyphen[k + 4] = 5 THEN wx = wx - TEXT_WIDTH(wort) / 2.0
-            TEXT(INT(wx + 0.5), INT(oy + glyphen[k + 2] * sp - FONT_BASELINE(f, px) + 0.5), wort, notenFarbe(zeichenNote[k \ 5]))
+            TEXT(INT(wx + 0.5), INT(oy + glyphen[k + 2] * sp - FONT_BASELINE(f, px) + 0.5), wort, farben[zeichenNote[k \ 5] + 1])
         ELSE
             textZeichen(INT(glyphen[k]), ox + glyphen[k + 1] * sp, oy + glyphen[k + 2] * sp, glyphen[k + 3] * sp)
         END IF
@@ -141,16 +257,38 @@ DIM ende AS FLOAT = 0
 DIM ereignisse AS ARRAY OF FLOAT
 DIM geplant AS INTEGER          ' so weit (in ereignisse) ist geplant
 DIM klaenge AS ARRAY OF INTEGER
+DIM klangBis AS ARRAY OF FLOAT  ' wann jeder verklungen ist
 DIM abSekunde AS FLOAT = 0      ' von hier an spielt die Uhr
 DIM abSchlag AS FLOAT = 0       ' ... und das Stueck (davor zaehlt das Metronom ein)
 DIM stumm AS ARRAY OF STRING    ' die Namen der Instrumente, die schweigen, ...
 DIM allein AS ARRAY OF STRING   ' ... und die, die man allein hoert
+DIM tempo AS FLOAT = 1          ' so schnell wie notiert (0.5: halb so schnell)
+DIM schleifeBis AS FLOAT = -1   ' bis zu diesem Schlag, dann von vorn; -1: ohne Schleife
+DIM rundeLang AS FLOAT = 0      ' eine Runde in Sekunden
+DIM runde AS INTEGER = 0        ' bis zu dieser ist geplant
+DIM rundeAb AS INTEGER = 0      ' ihr erstes Ereignis
+DIM selbstVon AS INTEGER = 0    ' diese Systeme spielt der Mensch (0: keins)
+DIM selbstBis AS INTEGER = -1
 
 SUB anhalten()
     IF spielt THEN AUDIO_CLOCK_REMOVE(uhr)
     spielt = FALSE
     WHILE LEN(klaenge) > 0
         SOUND_FREE(ARRAY_POP(klaenge))
+    WEND
+    klangBis = []
+END SUB
+
+' Einen Klang fuer eine Sekunde des Stuecks planen. Was laengst verklungen ist,
+' wird frei: eine Schleife spielt, solange jemand uebt.
+SUB einplanen(klang AS INTEGER, sekunde AS FLOAT, laut AS FLOAT)
+    AUDIO_PLAY_AT(klang, uhr, INT(ROUND((sekunde - abSekunde) * TICKS)), laut)
+    ARRAY_PUSH(klaenge, klang)
+    ARRAY_PUSH(klangBis, sekunde + AUDIO_SOUND_DURATION(klang) * tempo + 1)
+    WHILE klangBis[0] < spielZeit()
+        SOUND_FREE(klaenge[0])
+        ARRAY_REMOVE_AT(klaenge, 0)
+        ARRAY_REMOVE_AT(klangBis, 0)
     WEND
 END SUB
 
@@ -204,41 +342,56 @@ FUNCTION trommel(nr AS INTEGER) AS INTEGER
     RETURN AUDIO_NOTE("noise", 9000, 50, 1, 45, 0.0, 10, 0.3)
 END FUNCTION
 
+' Die Sekunde des Stuecks; in einer Schleife laeuft sie weiter.
+FUNCTION spielZeit() AS FLOAT
+    RETURN AUDIO_CLOCK_TICKS(uhr) / TICKS + abSekunde
+END FUNCTION
+
+' In welcher Runde der Schleife es gerade ist (ab 0).
+FUNCTION spielRunde() AS INTEGER
+    IF schleifeBis < 0 THEN RETURN 0
+    RETURN MAX(0, INT((spielZeit() - SCORE_SECONDS(stueck, abSchlag)) / rundeLang))
+END FUNCTION
+
 ' Der (gespielte) Schlag, bei dem das Stueck gerade ist; plant weiter und
 ' haelt am Schluss an.
 FUNCTION spielSchlag() AS FLOAT
-    DIM jetzt AS FLOAT = AUDIO_CLOCK_TICKS(uhr) / TICKS + abSekunde
+    DIM jetzt AS FLOAT = spielZeit()
     planen(jetzt)
+    jetzt = jetzt - spielRunde() * rundeLang
     DIM schlag AS FLOAT = SCORE_BEAT_AT(stueck, jetzt)
     IF schlag > ende + 1 THEN anhalten()
     RETURN MAX(abSchlag, schlag)
 END FUNCTION
 
+' Der Klang eines Ereignisses (seine Stelle im Feld).
+FUNCTION klangVon(i AS INTEGER, schnell AS FLOAT = 1) AS INTEGER
+    IF schlagzeug(ereignisse[i + 4]) THEN RETURN trommel(INT(ereignisse[i + 2]))
+    DIM ms AS INTEGER = MAX(30, INT((SCORE_SECONDS(stueck, ereignisse[i] + ereignisse[i + 1]) - SCORE_SECONDS(stueck, ereignisse[i])) * 1000 / schnell))
+    RETURN ton(SCORE_PART_PROGRAM(stueck, instrument(ereignisse[i + 4])), 440.0 * POW(2.0, (ereignisse[i + 2] - 69) / 12.0), ms)
+END FUNCTION
+
 ' Die Toene der naechsten zwei Sekunden planen -- nicht alle auf einmal:
 ' mehr als ein paar hundert wartende Klaenge nimmt die Tonausgabe nicht.
 SUB planen(jetzt AS FLOAT)
-    WHILE geplant < LEN(ereignisse)
-        DIM schlag AS FLOAT = ereignisse[geplant]
-        DIM t AS FLOAT = SCORE_SECONDS(stueck, schlag)
+    WHILE geplant < LEN(ereignisse) OR schleifeBis >= 0
+        DIM schlag AS FLOAT = schleifeBis
+        IF geplant < LEN(ereignisse) THEN schlag = ereignisse[geplant]
+        DIM vonVorn AS BOOLEAN = schleifeBis >= 0 AND schlag > schleifeBis - 0.001
+        IF vonVorn THEN schlag = schleifeBis
+        DIM t AS FLOAT = SCORE_SECONDS(stueck, schlag) + runde * rundeLang
         IF t > jetzt + 2 THEN RETURN
-        IF ereignisse[geplant + 4] < 0 THEN
-            klick(t - abSekunde, ereignisse[geplant + 3])
-            geplant = geplant + 5
+        IF vonVorn THEN
+            runde = runde + 1
+            geplant = rundeAb
             CONTINUE
         END IF
-        IF NOT zuHoeren(instrument(ereignisse[geplant + 4])) THEN
-            geplant = geplant + 5
-            CONTINUE
+        DIM st AS FLOAT = ereignisse[geplant + 4]
+        IF st < 0 THEN
+            klick(t, ereignisse[geplant + 3])
+        ELSEIF zuHoeren(instrument(st)) AND (INT(st) \ 4 + 1 < selbstVon OR INT(st) \ 4 + 1 > selbstBis) THEN
+            einplanen(klangVon(geplant, tempo), t, ereignisse[geplant + 3] / 127.0)
         END IF
-        DIM ms AS INTEGER = MAX(30, INT((SCORE_SECONDS(stueck, schlag + ereignisse[geplant + 1]) - t) * 1000))
-        DIM klang AS INTEGER
-        IF schlagzeug(ereignisse[geplant + 4]) THEN
-            klang = trommel(INT(ereignisse[geplant + 2]))
-        ELSE
-            klang = ton(SCORE_PART_PROGRAM(stueck, instrument(ereignisse[geplant + 4])), 440.0 * POW(2.0, (ereignisse[geplant + 2] - 69) / 12.0), ms)
-        END IF
-        AUDIO_PLAY_AT(klang, uhr, INT(ROUND((t - abSekunde) * TICKS)), ereignisse[geplant + 3] / 127.0)
-        ARRAY_PUSH(klaenge, klang)
         geplant = geplant + 5
     WEND
 END SUB
@@ -264,8 +417,7 @@ DIM begleitung AS BOOLEAN = FALSE       ' klingen die Akkordsymbole mit?
 DIM metronom AS BOOLEAN = FALSE         ' schlaegt das Metronom mit?
 
 SUB klick(sekunde AS FLOAT, staerke AS FLOAT)
-    ARRAY_PUSH(klaenge, AUDIO_NOTE("sine", IIF(staerke > 90, 1760, 1175), 40, 1, 40, 0.0, 10, 0.8))
-    AUDIO_PLAY_AT(klaenge[LEN(klaenge) - 1], uhr, INT(ROUND(sekunde * TICKS)), staerke / 127.0)
+    einplanen(AUDIO_NOTE("sine", IIF(staerke > 90, 1760, 1175), 40, 1, 40, 0.0, 10, 0.8), sekunde, staerke / 127.0)
 END SUB
 
 ' Die Schlaege des Metronoms als Ereignisse der Stimme -1.
@@ -282,35 +434,49 @@ FUNCTION klicks() AS ARRAY OF FLOAT
 END FUNCTION
 
 ' Ab einem (gespielten) Schlag; davor zaehlt das Metronom `vorlauf` Viertel ein.
-SUB abspielen(ab AS FLOAT = 0, vorlauf AS FLOAT = 0)
+' Mit `bis` (auch gespielt) immer wieder von `ab` bis dorthin.
+SUB abspielen(ab AS FLOAT = 0, vorlauf AS FLOAT = 0, bis AS FLOAT = -1)
     anhalten()
-    uhr = AUDIO_CLOCK_NEW(TICKS)
+    uhr = AUDIO_CLOCK_NEW(TICKS * tempo)
     ereignisse = SCORE_EVENTS(stueck)
     IF begleitung THEN ereignisse = zusammen(ereignisse, SCORE_CHORD_EVENTS(stueck, "beat"))
     IF metronom OR vorlauf > 0 THEN ereignisse = zusammen(ereignisse, klicks())
     DIM viertel AS FLOAT = SCORE_SECONDS(stueck, ab + 1) - SCORE_SECONDS(stueck, ab)
     abSekunde = SCORE_SECONDS(stueck, ab) - vorlauf * viertel
     abSchlag = ab
+    schleifeBis = IIF(bis > ab, bis, -1.0)
+    rundeLang = SCORE_SECONDS(stueck, MAX(ab, bis)) - SCORE_SECONDS(stueck, ab)
+    runde = 0
     DIM c AS ARRAY OF FLOAT = SCORE_CLICKS(stueck)
     DIM j AS INTEGER
     FOR j = 0 TO IIF(vorlauf > 0, LEN(c), 0) - 1 STEP 2
-        IF c[j] > ab - 0.001 AND c[j] < ab + vorlauf - 0.001 THEN klick((c[j] - ab) * viertel, IIF(c[j + 1] > 0, 110.0, 70.0))
+        IF c[j] > ab - 0.001 AND c[j] < ab + vorlauf - 0.001 THEN klick(abSekunde + (c[j] - ab) * viertel, IIF(c[j + 1] > 0, 110.0, 70.0))
     NEXT
     geplant = 0
     WHILE geplant < LEN(ereignisse) AND ereignisse[MIN(geplant, LEN(ereignisse) - 1)] < ab - 0.001
         geplant = geplant + 5
     WEND
+    rundeAb = geplant
     ende = SCORE_BEATS(stueck)
     spielt = TRUE
     planen(abSekunde)
     AUDIO_CLOCK_START(uhr)
 END SUB
 
-' ---- Als PDF: A4 mit 15 mm Rand, ein Linienabstand RAUM Millimeter. Die
+' ---- Als PDF, auf dem Papier des Stuecks (SCORE_PAPER). Die
 ' Musikzeichen kommen als Umrisse (SCORE_GLYPH_OUTLINE), darum braucht das
 ' Blatt keine Notenschrift und druckt sich ueberall gleich.
-CONST RAUM = 1.75
-CONST PDFRAND = 15
+
+' Das kleinste Papier mit Namen, auf das eine Seite passt.
+FUNCTION pdfNeu(b AS FLOAT, h AS FLOAT) AS PDF
+    DIM n AS STRING
+    FOR EACH n IN ["a5", "a4", "letter", "legal", "a3", "a2", "a1", "a0"]
+        DIM p AS PDF = PDF_NEW(n, IIF(b > h, "quer", "hoch"))
+        IF PDF_PAGE_WIDTH(p) > b - 1 AND PDF_PAGE_HEIGHT(p) > h - 1 THEN RETURN p
+        PDF_FREE(p)
+    NEXT
+    RETURN PDF_NEW("a4")
+END FUNCTION
 
 ' Der Umriss eines Zeichens, ab (x, y) mit der Groesse g.
 SUB pdfZeichen(p AS PDF, code AS INTEGER, x AS FLOAT, y AS FLOAT, g AS FLOAT)
@@ -332,11 +498,14 @@ SUB pdfText(p AS PDF, schrift AS STRING, t AS STRING, x AS FLOAT, y AS FLOAT, mm
     PDF_TEXT(p, x - PDF_TEXT_WIDTH(p, t) * links, y - mm, t)
 END SUB
 
-' Schreibt das Stueck in eine PDF-Datei; liefert die Zahl der Seiten.
-FUNCTION pdfSchreiben(pfad AS STRING) AS INTEGER
-    DIM p AS PDF = PDF_NEW("a4")
-    DIM seite AS FLOAT = (PDF_PAGE_HEIGHT(p) - 2 * PDFRAND) / RAUM
-    SCORE_LAYOUT(stueck, (PDF_PAGE_WIDTH(p) - 2 * PDFRAND) / RAUM, seite)
+' Das Stueck auf Seiten, zum Sichern (PDF_SAVE) oder Drucken (PDF_PRINT).
+FUNCTION pdfBauen() AS PDF
+    DIM blatt AS ARRAY OF FLOAT = SCORE_PAPER(stueck)
+    DIM raum AS FLOAT = blatt[3]
+    DIM pdfRand AS FLOAT = blatt[2]
+    DIM p AS PDF = pdfNeu(blatt[0], blatt[1])
+    DIM seite AS FLOAT = (blatt[1] - 2 * pdfRand) / raum
+    SCORE_LAYOUT(stueck, (blatt[0] - 2 * pdfRand) / raum, seite)
     DIM g AS ARRAY OF FLOAT = SCORE_GLYPHS(stueck)
     DIM w AS ARRAY OF STRING = SCORE_WORDS(stueck)
     DIM l AS ARRAY OF FLOAT = SCORE_LINES(stueck)
@@ -349,20 +518,20 @@ FUNCTION pdfSchreiben(pfad AS STRING) AS INTEGER
         DIM oben AS FLOAT = nr * seite
         FOR k = 0 TO LEN(l) - 1 STEP 5
             IF INT(l[k + 1] / seite) = nr THEN
-                PDF_LINE_WIDTH(p, l[k + 4] * RAUM)
-                PDF_LINE(p, PDFRAND + l[k] * RAUM, PDFRAND + (l[k + 1] - oben) * RAUM, PDFRAND + l[k + 2] * RAUM, PDFRAND + (l[k + 3] - oben) * RAUM)
+                PDF_LINE_WIDTH(p, l[k + 4] * raum)
+                PDF_LINE(p, pdfRand + l[k] * raum, pdfRand + (l[k + 1] - oben) * raum, pdfRand + l[k + 2] * raum, pdfRand + (l[k + 3] - oben) * raum)
             END IF
         NEXT
         FOR k = 0 TO LEN(d) - 1 STEP 6
             IF INT(d[k + 1] / seite) = nr THEN
-                PDF_POLYGON_FILL(p, [PDFRAND + d[k] * RAUM, PDFRAND + d[k + 2] * RAUM, PDFRAND + d[k + 4] * RAUM], _
-                    [PDFRAND + (d[k + 1] - oben) * RAUM, PDFRAND + (d[k + 3] - oben) * RAUM, PDFRAND + (d[k + 5] - oben) * RAUM])
+                PDF_POLYGON_FILL(p, [pdfRand + d[k] * raum, pdfRand + d[k + 2] * raum, pdfRand + d[k + 4] * raum], _
+                    [pdfRand + (d[k + 1] - oben) * raum, pdfRand + (d[k + 3] - oben) * raum, pdfRand + (d[k + 5] - oben) * raum])
             END IF
         NEXT
         FOR k = 0 TO LEN(g) - 1 STEP 5
-            DIM x AS FLOAT = PDFRAND + g[k + 1] * RAUM
-            DIM y AS FLOAT = PDFRAND + (g[k + 2] - oben) * RAUM
-            DIM h AS FLOAT = g[k + 3] * RAUM
+            DIM x AS FLOAT = pdfRand + g[k + 1] * raum
+            DIM y AS FLOAT = pdfRand + (g[k + 2] - oben) * raum
+            DIM h AS FLOAT = g[k + 3] * raum
             ' (ein Musikzeichen nennt den Punkt, an den TEXT es setzt: seine
             ' Grundlinie liegt gut drei Viertel seiner Groesse darunter)
             IF INT((g[k + 2] + IIF(g[k + 4] = 0, g[k + 3] * 0.777, 0.0)) / seite) = nr THEN
@@ -379,9 +548,15 @@ FUNCTION pdfSchreiben(pfad AS STRING) AS INTEGER
             END IF
         NEXT
     NEXT
+    setzen()
+    RETURN p
+END FUNCTION
+
+' Schreibt das Stueck in eine PDF-Datei; liefert die Zahl der Seiten.
+FUNCTION pdfSchreiben(pfad AS STRING) AS INTEGER
+    DIM p AS PDF = pdfBauen()
     PDF_SAVE(p, pfad)
     DIM seiten AS INTEGER = PDF_PAGE_COUNT(p)
     PDF_FREE(p)
-    setzen()
     RETURN seiten
 END FUNCTION

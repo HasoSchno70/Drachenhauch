@@ -22,6 +22,7 @@ mod aus_midi;
 mod ausschnitt;
 mod ausgabe;
 mod besetzung;
+mod blatt;
 mod generalbass;
 mod taktart;
 mod glyphen;
@@ -39,7 +40,9 @@ mod tab;
 mod takte;
 mod trommel;
 mod ueben;
+mod umformen;
 mod umriss;
+mod zeichen;
 
 use drachenhauch_modul::{art, befehl, doku, modul, typ, Fehler, Ruf, Wert};
 use modell::{Kopf, Stueck};
@@ -434,6 +437,77 @@ fn note_at(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// Das Zeichen Nummer `idx` des Satzes.
+fn marke(r: &Ruf, p: &mut Partitur) -> Result<zeichen::Marke, Fehler> {
+    let n = r.ganz(1)?;
+    let z = &gesetzt(r, p)?.zeichen;
+    usize::try_from(n).ok().and_then(|i| z.get(i)).map(|z| z.0).ok_or_else(|| r.fehler(&match z.len() {
+        0 => format!("index {} -- im Satz steht kein Zeichen", n),
+        k => format!("index {} -- erwartet 0 bis {}", n, k - 1),
+    }))
+}
+
+fn marks(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let liste: Vec<(zeichen::Marke, [f64; 4])> = gesetzt(r, p)?.zeichen.clone();
+    let ppq = modell::PPQ as f64;
+    zahlen(r, &liste.into_iter().map(|(m, k)| {
+        // (Titel und Namen haben keine Stelle im Stück)
+        let (von, bis) = if let zeichen::Art::Angabe(_) = m.art { (-1.0, -1.0) } else { (m.pos as f64 / ppq, p.stueck.zeichen_ende(m) as f64 / ppq) };
+        [von, bis, m.system as f64 + 1.0, k[0], k[1], k[2] - k[0], k[3] - k[1]]
+    }).collect::<Vec<_>>())
+}
+
+fn mark_at(r: &mut Ruf) -> Result<(), Fehler> {
+    let (x, y) = (r.zahl(1)?, r.zahl(2)?);
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_ganz(gesetzt(r, p)?.zeichen_bei(x, y));
+    Ok(())
+}
+
+fn mark_get_text(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let m = marke(r, p)?;
+    r.gib_text(&p.stueck.zeichen_text(m));
+    Ok(())
+}
+
+/// Die Nummer des Zeichens im neuen Satz (-1: es steht nicht mehr da).
+fn mark_neu(r: &mut Ruf, m: zeichen::Marke) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    p.geaendert();
+    let i = gesetzt(r, p)?.zeichen.iter().position(|z| z.0 == m);
+    r.gib_ganz(i.map_or(-1, |i| i as i64));
+    Ok(())
+}
+
+fn mark_set_text(r: &mut Ruf) -> Result<(), Fehler> {
+    let text = r.text(2)?.to_string();
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let m = marke(r, p)?;
+    p.stueck.zeichen_setzen(m, &text).map_err(|e| r.fehler(&e))?;
+    mark_neu(r, m)
+}
+
+fn mark_move(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let m = marke(r, p)?;
+    let schlag = |i: usize| -> Result<i64, Fehler> {
+        let (b, ende) = (r.zahl(i)?, p.stueck.laenge() as f64 / modell::PPQ as f64);
+        if (0.0..=ende).contains(&b) { Ok(modell::stelle(b)) } else { Err(r.fehler(&format!("Schlag {} -- erwartet 0 bis {}", b, ende))) }
+    };
+    let pos = schlag(2)?;
+    let s = match if r.anzahl() > 3 { r.ganz(3)? } else { 0 } { 0 => m.system, n => system(r, p, n)? };
+    let bis = if r.anzahl() > 4 && r.zahl(4)? >= 0.0 { Some(schlag(4)?) } else { None };
+    let neu = p.stueck.zeichen_schieben(m, s, pos, bis).map_err(|e| r.fehler(&e))?;
+    mark_neu(r, neu)
+}
+
+fn notes(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    zahlen(r, &p.stueck.elemente())
+}
+
 fn note_start(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
     let (_, _, start) = element(r, p, 1)?;
@@ -634,6 +708,22 @@ fn strophe(r: &Ruf, i: usize) -> Result<u8, Fehler> {
     Ok((n - 1) as u8)
 }
 
+fn note_set_grace(r: &mut Ruf) -> Result<(), Fehler> {
+    let text = r.text(2)?.to_string();
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    p.stueck.vorschlaege_setzen(v, k, &text).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+fn note_get_grace(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (v, k, _) = element(r, p, 1)?;
+    r.gib_text(&p.stueck.vorschlaege_lesen(v, k));
+    Ok(())
+}
+
 fn note_set_lyric(r: &mut Ruf) -> Result<(), Fehler> {
     let (text, n) = (r.text(2)?.to_string(), strophe(r, 3)?);
     let p: &mut Partitur = r.handle(0, SCORE)?;
@@ -691,6 +781,34 @@ fn get_info(r: &mut Ruf) -> Result<(), Fehler> {
     let p: &mut Partitur = r.handle(0, SCORE)?;
     r.gib_text(&p.stueck.angaben[i]);
     Ok(())
+}
+
+/// Welche Angabe im Kopf (numbers, bars, paper …) gemeint ist.
+fn option(r: &Ruf) -> Result<&'static str, Fehler> {
+    let k = r.text(1)?;
+    blatt::WAHLEN.iter().map(|w| w.0).find(|w| w.eq_ignore_ascii_case(k))
+        .ok_or_else(|| r.fehler(&format!("name '{}' -- erwartet {}", k, blatt::WAHLEN.map(|w| w.0).join(", "))))
+}
+
+fn set_option(r: &mut Ruf) -> Result<(), Fehler> {
+    let (k, v) = (option(r)?, r.text(2)?.to_string());
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    p.stueck.wahl_setzen(k, &v).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+fn get_option(r: &mut Ruf) -> Result<(), Fehler> {
+    let k = option(r)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_text(&p.stueck.wahl(k));
+    Ok(())
+}
+
+fn paper(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let b = p.stueck.blatt;
+    zahlen(r, &[[b.papier.0, b.papier.1, b.rand, b.raum].map(|h| h as f64 / 100.0)])
 }
 
 fn text(r: &mut Ruf) -> Result<(), Fehler> {
@@ -806,6 +924,22 @@ fn copy(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// Eine Stelle umformen: in der Tonart verschieben, spiegeln, rückwärts ...
+fn transform(r: &mut Ruf) -> Result<(), Fehler> {
+    let lang = Stueck::ticks(r.zahl(2)?).map_err(|e| r.fehler(&e))?;
+    let form = umformen::Form::lesen(r.text(3)?).map_err(|e| r.fehler(&e))?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (s, pos) = stelle(r, p, 4)?;
+    let (n, da) = (if r.anzahl() > 5 { r.ganz(5)? } else { 1 }, p.stueck.systeme() - s);
+    if n < 1 || n > da as i64 { return Err(r.fehler(&format!("staves {} -- erwartet 1 bis {}", n, da))); }
+    let v = if r.anzahl() > 6 { r.ganz(6)? } else { 0 };
+    if !(0..=modell::MAX_STIMMEN as i64).contains(&v) { return Err(r.fehler(&format!("voice {} -- erwartet 1 bis {}, 0: alle", v, modell::MAX_STIMMEN))); }
+    let neu = p.stueck.umformen(s, n as usize, v as usize, pos, pos + lang, form).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    r.gib_zahl(neu as f64 / modell::PPQ as f64);
+    Ok(())
+}
+
 /// Notentext an die Stelle dessen setzen, was dort steht.
 fn paste(r: &mut Ruf) -> Result<(), Fehler> {
     let text = r.text(2)?.to_string();
@@ -911,8 +1045,15 @@ fn abgleich(r: &mut Ruf, versatz: bool) -> Result<(), Fehler> {
     let noten = noten_feld(r, 1)?;
     let spanne = if r.anzahl() > 2 { r.zahl(2)? } else { 0.25 };
     if !(0.0..=100.0).contains(&spanne) { return Err(r.fehler(&format!("tolerance {} -- erwartet 0 bis 100 Viertel", spanne))); }
+    // (0: alle Systeme)
+    let staff = if r.anzahl() > 3 { r.ganz(3)? } else { 0 };
+    let zahl = if r.anzahl() > 4 { r.ganz(4)? } else { 1 };
     let p: &mut Partitur = r.handle(0, SCORE)?;
-    let z = p.stueck.zuordnen(&noten, spanne);
+    let da = p.stueck.systeme() as i64;
+    if staff < 0 || staff > da { return Err(r.fehler(&format!("staff {} -- erwartet 0 (alle) bis {}", staff, da))); }
+    if zahl < 1 || (staff > 0 && staff + zahl - 1 > da) { return Err(r.fehler(&format!("staves {} -- ab System {} gibt es {}", zahl, staff.max(1), da - staff.max(1) + 1))); }
+    let systeme = if staff == 0 { 0..da as usize } else { staff as usize - 1..(staff + zahl) as usize - 1 };
+    let z = p.stueck.zuordnen(&noten, spanne, systeme);
     if versatz { return zahlen(r, &z.iter().map(|z| z.map_or([0.0; 2], |z| z.1)).collect::<Vec<_>>()); }
     let w: Vec<Wert> = z.iter().map(|z| Wert::Ganz(z.map_or(-1, |z| z.0 as i64))).collect();
     r.gib_feld(typ::INTEGER, &w)
@@ -1142,6 +1283,9 @@ modul!("score",
         befehl!("SCORE_TEXT$", "SCORE_TEXT$(score: SCORE) AS STRING", text),
         befehl!("SCORE_SET_INFO", "SCORE_SET_INFO(score: SCORE, field: STRING, text: STRING)", set_info),
         befehl!("SCORE_GET_INFO$", "SCORE_GET_INFO$(score: SCORE, field: STRING) AS STRING", get_info),
+        befehl!("SCORE_SET_OPTION", "SCORE_SET_OPTION(score: SCORE, name: STRING, value: STRING)", set_option),
+        befehl!("SCORE_GET_OPTION$", "SCORE_GET_OPTION$(score: SCORE, name: STRING) AS STRING", get_option),
+        befehl!("SCORE_PAPER", "SCORE_PAPER(score: SCORE) AS ARRAY OF FLOAT", paper),
         befehl!("SCORE_COUNT", "SCORE_COUNT(score: SCORE) AS INTEGER", count),
         befehl!("SCORE_MEASURES", "SCORE_MEASURES(score: SCORE) AS INTEGER", measures),
         befehl!("SCORE_MEASURE_AT", "SCORE_MEASURE_AT(score: SCORE, beat: FLOAT) AS INTEGER", measure_at),
@@ -1172,6 +1316,7 @@ modul!("score",
         befehl!("SCORE_UNDO", "SCORE_UNDO(score: SCORE) AS BOOLEAN", undo),
         befehl!("SCORE_REDO", "SCORE_REDO(score: SCORE) AS BOOLEAN", redo),
         befehl!("SCORE_COPY$", "SCORE_COPY$(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1, staves: INTEGER = 1) AS STRING", copy),
+        befehl!("SCORE_TRANSFORM", "SCORE_TRANSFORM(score: SCORE, beat: FLOAT, beats: FLOAT, how: STRING, staff: INTEGER = 1, staves: INTEGER = 1, voice: INTEGER = 0) AS FLOAT", transform),
         befehl!("SCORE_PASTE", "SCORE_PASTE(score: SCORE, beat: FLOAT, text: STRING, staff: INTEGER = 1) AS FLOAT", paste),
         befehl!("SCORE_BEAT_RECT", "SCORE_BEAT_RECT(score: SCORE, beat: FLOAT, staff: INTEGER = 1) AS ARRAY OF FLOAT", beat_rect),
         befehl!("SCORE_BEAT_KEY", "SCORE_BEAT_KEY(score: SCORE, beat: FLOAT, staff: INTEGER = 1) AS INTEGER", beat_key),
@@ -1183,13 +1328,19 @@ modul!("score",
         befehl!("SCORE_FIND_CHORDS", "SCORE_FIND_CHORDS(score: SCORE, staff: INTEGER = 1) AS INTEGER", find_chords),
         befehl!("SCORE_CHORD_EVENTS", "SCORE_CHORD_EVENTS(score: SCORE, style: STRING = \"hold\") AS ARRAY OF FLOAT", chord_events),
         befehl!("SCORE_CLICKS", "SCORE_CLICKS(score: SCORE) AS ARRAY OF FLOAT", clicks),
-        befehl!("SCORE_MATCH", "SCORE_MATCH(score: SCORE, notes: ARRAY OF FLOAT, tolerance: FLOAT = 0.25) AS ARRAY OF INTEGER", match_notes),
-        befehl!("SCORE_MATCH_OFFSETS", "SCORE_MATCH_OFFSETS(score: SCORE, notes: ARRAY OF FLOAT, tolerance: FLOAT = 0.25) AS ARRAY OF FLOAT", match_offsets),
+        befehl!("SCORE_MATCH", "SCORE_MATCH(score: SCORE, notes: ARRAY OF FLOAT, tolerance: FLOAT = 0.25, staff: INTEGER = 0, staves: INTEGER = 1) AS ARRAY OF INTEGER", match_notes),
+        befehl!("SCORE_MATCH_OFFSETS", "SCORE_MATCH_OFFSETS(score: SCORE, notes: ARRAY OF FLOAT, tolerance: FLOAT = 0.25, staff: INTEGER = 0, staves: INTEGER = 1) AS ARRAY OF FLOAT", match_offsets),
         befehl!("SCORE_GLYPH_NOTES", "SCORE_GLYPH_NOTES(score: SCORE) AS ARRAY OF INTEGER", glyph_notes),
         befehl!("SCORE_LINE_NOTES", "SCORE_LINE_NOTES(score: SCORE) AS ARRAY OF INTEGER", line_notes),
         befehl!("SCORE_SHAPE_NOTES", "SCORE_SHAPE_NOTES(score: SCORE) AS ARRAY OF INTEGER", shape_notes),
         befehl!("SCORE_NOTES_PLAYING", "SCORE_NOTES_PLAYING(score: SCORE, beat: FLOAT) AS ARRAY OF INTEGER", notes_playing),
         befehl!("SCORE_NOTE_AT", "SCORE_NOTE_AT(score: SCORE, x: FLOAT, y: FLOAT) AS INTEGER", note_at),
+        befehl!("SCORE_MARKS", "SCORE_MARKS(score: SCORE) AS ARRAY OF FLOAT", marks),
+        befehl!("SCORE_MARK_AT", "SCORE_MARK_AT(score: SCORE, x: FLOAT, y: FLOAT) AS INTEGER", mark_at),
+        befehl!("SCORE_MARK_GET_TEXT$", "SCORE_MARK_GET_TEXT$(score: SCORE, idx: INTEGER) AS STRING", mark_get_text),
+        befehl!("SCORE_MARK_SET_TEXT", "SCORE_MARK_SET_TEXT(score: SCORE, idx: INTEGER, text: STRING) AS INTEGER", mark_set_text),
+        befehl!("SCORE_MARK_MOVE", "SCORE_MARK_MOVE(score: SCORE, idx: INTEGER, beat: FLOAT, staff: INTEGER = 0, end: FLOAT = -1) AS INTEGER", mark_move),
+        befehl!("SCORE_NOTES", "SCORE_NOTES(score: SCORE) AS ARRAY OF FLOAT", notes),
         befehl!("SCORE_NOTE_START", "SCORE_NOTE_START(score: SCORE, idx: INTEGER) AS FLOAT", note_start),
         befehl!("SCORE_NOTE_BEATS", "SCORE_NOTE_BEATS(score: SCORE, idx: INTEGER) AS FLOAT", note_beats),
         befehl!("SCORE_NOTE_PITCHES", "SCORE_NOTE_PITCHES(score: SCORE, idx: INTEGER) AS ARRAY OF INTEGER", note_pitches),
@@ -1209,6 +1360,8 @@ modul!("score",
         befehl!("SCORE_NOTE_SET_NAME", "SCORE_NOTE_SET_NAME(score: SCORE, idx: INTEGER, name: STRING)", note_set_name),
         befehl!("SCORE_NOTE_GET_NAME$", "SCORE_NOTE_GET_NAME$(score: SCORE, idx: INTEGER) AS STRING", note_get_name),
         befehl!("SCORE_NOTE_RESPELL", "SCORE_NOTE_RESPELL(score: SCORE, idx: INTEGER)", note_respell),
+        befehl!("SCORE_NOTE_SET_GRACE", "SCORE_NOTE_SET_GRACE(score: SCORE, idx: INTEGER, text: STRING)", note_set_grace),
+        befehl!("SCORE_NOTE_GET_GRACE$", "SCORE_NOTE_GET_GRACE$(score: SCORE, idx: INTEGER) AS STRING", note_get_grace),
         befehl!("SCORE_NOTE_SET_LYRIC", "SCORE_NOTE_SET_LYRIC(score: SCORE, idx: INTEGER, text: STRING, verse: INTEGER = 1)", note_set_lyric),
         befehl!("SCORE_NOTE_GET_LYRIC$", "SCORE_NOTE_GET_LYRIC$(score: SCORE, idx: INTEGER, verse: INTEGER = 1) AS STRING", note_get_lyric),
         befehl!("SCORE_FREE", "SCORE_FREE(score: SCORE)", free),
@@ -1251,6 +1404,9 @@ doku!(
         ("SCORE_ADD_LYRICS", "Liedtext fuer die naechsten Noten der aktuellen Stimme: Silben mit -, _ fuer einen weiteren Ton der Silbe davor; verse 1 bis 4", "lyrics for the next notes of the current voice: syllables joined by -, _ for another note of the syllable before; verse 1 to 4"),
         ("SCORE_TEXT$", "das Stueck als Notentext", "the piece as note text"),
         ("SCORE_SET_INFO", "eine Angabe ueber dem Stueck setzen: field title, subtitle, composer, lyricist, copyright oder text (weitere Strophen unter den Noten)", "set a heading of the piece: field title, subtitle, composer, lyricist, copyright or text (further verses below the notes)"),
+        ("SCORE_SET_OPTION", "eine Angabe im Kopf setzen: numbers, pages, written, multirest, hide, swing und frames mit on oder off, bars, names, paper (a4, a4l quer, 170x240), margin und space in mm", "set an option of the header: numbers, pages, written, multirest, hide, swing and frames with on or off, bars, names, paper (a4, a4l landscape, 170x240), margin and space in mm"),
+        ("SCORE_GET_OPTION$", "eine Angabe im Kopf, wie sie im Notentext steht, auch die Vorgabe", "an option of the header as in note text, also the default"),
+        ("SCORE_PAPER", "das Papier in mm: Breite, Hoehe, Rand, Abstand zweier Notenlinien", "the paper in mm: width, height, margin, distance of two staff lines"),
         ("SCORE_GET_INFO$", "eine Angabe ueber dem Stueck (title, subtitle, composer, lyricist, copyright), leer: keine", "a heading of the piece (title, subtitle, composer, lyricist, copyright), empty: none"),
         ("SCORE_COUNT", "Zahl der Noten, Akkorde und Pausen", "number of notes, chords and rests"),
         ("SCORE_MEASURES", "Zahl der Takte", "number of measures"),
@@ -1282,6 +1438,7 @@ doku!(
         ("SCORE_UNDO", "zum letzten gemerkten Stand zurueck; FALSE, wenn es keinen gibt", "back to the last remembered state; FALSE if there is none"),
         ("SCORE_REDO", "ein SCORE_UNDO zuruecknehmen; FALSE, wenn es nichts gibt", "take back an SCORE_UNDO; FALSE if there is none"),
         ("SCORE_COPY$", "was in einem System (oder staves Systemen) ab einem geschriebenen Schlag so viele Viertel lang steht, als Notentext fuer SCORE_PASTE", "what stands in a staff (or staves staves) from a written beat on, so many quarter beats of it, as note text for SCORE_PASTE"),
+        ("SCORE_TRANSFORM", "eine Stelle umformen: steps 2 (in der Tonart verschieben), mirror (am ersten Ton spiegeln), backwards, double, halve (Notenwerte); liefert, wie viele Viertel sie danach lang ist", "reshape a passage: steps 2 (shift within the key), mirror (around the first note), backwards, double, halve (note values); returns how many quarter beats it lasts now"),
         ("SCORE_PASTE", "Notentext ab einem geschriebenen Schlag an die Stelle dessen setzen, was dort steht; liefert, wie viele Viertel er dauert", "put note text at a written beat in place of what stands there; returns its length in quarter beats"),
         ("SCORE_BEAT_RECT", "wo ein geschriebener Schlag in einem System liegt: x, oberste Linie, Breite bis zur naechsten Note irgendeines Systems, Hoehe", "where a written beat lies in a staff: x, top line, width up to the next note of any staff, height"),
         ("SCORE_BEAT_KEY", "die Tonart an einem geschriebenen Schlag: 2 zwei Kreuze, -3 drei b", "the key at a written beat: 2 two sharps, -3 three flats"),
@@ -1293,13 +1450,19 @@ doku!(
         ("SCORE_FIND_CHORDS", "sucht Akkordsymbole zu den Noten und setzt sie ueber ein System, an die Stelle der alten; liefert ihre Zahl", "finds chord symbols for the notes and puts them above a staff, in place of the old ones; returns how many"),
         ("SCORE_CHORD_EVENTS", "wie die Akkordsymbole klingen, 5 Zahlen je Ton wie SCORE_EVENTS; style: hold, beat (Bass und Akkord im Wechsel) oder strum", "how the chord symbols sound, 5 numbers per note as in SCORE_EVENTS; style: hold, beat (bass and chord in turn) or strum"),
         ("SCORE_CLICKS", "die Schlaege des Metronoms ueber die gespielte Zeit, je zwei Zahlen: Schlag, 1 am Anfang eines Takts", "the clicks of a metronome as played, two numbers each: beat, 1 at the start of a measure"),
-        ("SCORE_MATCH", "zu jedem gespielten Ton (5 Zahlen wie bei SCORE_FROM_NOTES) die Nummer der Note, die er trifft, -1: keine; tolerance in Vierteln", "for each played note (5 numbers as in SCORE_FROM_NOTES) the index of the note it hits, -1: none; tolerance in quarter beats"),
+        ("SCORE_MATCH", "zu jedem gespielten Ton (5 Zahlen wie bei SCORE_FROM_NOTES) die Nummer der Note, die er trifft, -1: keine; tolerance in Vierteln, staff und staves: nur die Noten dieser Systeme (0: alle)", "for each played note (5 numbers as in SCORE_FROM_NOTES) the index of the note it hits, -1: none; tolerance in quarter beats, staff and staves: only the notes of these staves (0: all)"),
         ("SCORE_MATCH_OFFSETS", "zu jedem gespielten Ton zwei Zahlen in Vierteln: wie viel spaeter er begann und wie viel laenger er klang als die Note, die er trifft (negativ: frueher, kuerzer); 0 und 0 ohne Note", "for each played note two numbers in quarter beats: how much later it began and how much longer it sounded than the note it hits (negative: earlier, shorter); 0 and 0 without a note"),
         ("SCORE_GLYPH_NOTES", "zu jedem Zeichen aus SCORE_GLYPHS die Nummer der Note, zu der es gehoert, -1: zu keiner -- um Noten einzufaerben", "for each glyph of SCORE_GLYPHS the index of the note it belongs to, -1: none -- to colour notes"),
         ("SCORE_LINE_NOTES", "dasselbe zu jeder Linie aus SCORE_LINES", "the same for each line of SCORE_LINES"),
         ("SCORE_SHAPE_NOTES", "dasselbe zu jedem Dreieck aus SCORE_SHAPES", "the same for each triangle of SCORE_SHAPES"),
         ("SCORE_NOTES_PLAYING", "die Nummern der Noten, die an einem gespielten Schlag klingen", "the indexes of the notes that sound at a played beat"),
         ("SCORE_NOTE_AT", "die Nummer der Note, des Akkords oder der Pause an diesem Punkt des Satzes, -1: keine", "the index of the note, chord or rest at this point of the layout, -1: none"),
+        ("SCORE_MARKS", "alles im Satz, was keine Note ist (Staerke, Gabel, Akkordsymbol, Text, Tempo, Wiederholung, Titel ...), je sieben Zahlen: Schlag, bis wohin es reicht, System, x, y, Breite, Hoehe; der Schlag ist -1 bei Titel und Namen", "everything in the layout that is no note (dynamics, hairpin, chord symbol, text, tempo, repeat, title ...), seven numbers each: beat, how far it reaches, staff, x, y, width, height; the beat is -1 for title and names"),
+        ("SCORE_MARK_AT", "die Nummer des Zeichens an diesem Punkt des Satzes, -1: keins", "the index of the sign at this point of the layout, -1: none"),
+        ("SCORE_MARK_GET_TEXT$", "ein Zeichen als Notentext: \"!f\", above=\"rit.\"", "a sign as note text: \"!f\", above=\"rit.\""),
+        ("SCORE_MARK_SET_TEXT", "ein Zeichen ersetzen, leer nimmt es weg, samt seinem Ende; liefert seine neue Nummer, -1: es steht nicht mehr da", "replace a sign, empty takes it away, with its end; returns its new index, -1: it is gone"),
+        ("SCORE_MARK_MOVE", "ein Zeichen an einen anderen Schlag und in ein anderes System schieben, mit end auch, bis wohin es reicht; liefert seine neue Nummer", "move a sign to another beat and staff, with end also how far it reaches; returns its new index"),
+        ("SCORE_NOTES", "alle Elemente auf einmal, je vier Zahlen: Schlag (geschrieben), Dauer in Vierteln, System, Stimme", "all elements at once, four numbers each: beat as written, duration in quarter beats, staff, voice"),
         ("SCORE_NOTE_START", "wo ein Element beginnt (Schlag, geschrieben)", "where an element starts (beat, as written)"),
         ("SCORE_NOTE_BEATS", "die Dauer eines Elements in Vierteln", "the duration of an element in quarter beats"),
         ("SCORE_NOTE_PITCHES", "die MIDI-Toene eines Elements (leer: Pause)", "the MIDI pitches of an element (empty: rest)"),
@@ -1319,6 +1482,8 @@ doku!(
         ("SCORE_NOTE_SET_NAME", "neue Toene fuer ein Element, geschrieben wie im Notentext: \"db5 f5\", leer: eine Pause", "new pitches for an element, spelled as in note text: \"db5 f5\", empty: a rest"),
         ("SCORE_NOTE_GET_NAME$", "die Toene eines Elements, wie sie dastehen: \"c#5 e5\", leer: eine Pause", "the pitches of an element as spelled: \"c#5 e5\", empty: a rest"),
         ("SCORE_NOTE_RESPELL", "dieselben Toene anders schreiben: fis als ges, e als fes", "spell the same pitches the other way: F sharp as G flat, E as F flat"),
+        ("SCORE_NOTE_SET_GRACE", "Vorschlaege und Nachschlaege einer Note, wie im Notentext: \"{grace/ d5/8}\", \"{after f5/16 g5/16}\", \"\" nimmt sie weg", "the grace notes before and after a note as in note text: \"{grace/ d5/8}\", \"{after f5/16 g5/16}\", \"\" takes them away"),
+        ("SCORE_NOTE_GET_GRACE$", "Vorschlaege und Nachschlaege einer Note, wie im Notentext, leer: keine", "the grace notes before and after a note as in note text, empty: none"),
         ("SCORE_NOTE_SET_LYRIC", "die Silbe eines Elements, wie im Liedtext: \"Al-\" geht weiter, \"_\" haelt die davor, \"\" nimmt sie weg", "the syllable of an element as in lyrics: \"Al-\" goes on, \"_\" holds the one before, \"\" takes it away"),
         ("SCORE_NOTE_GET_LYRIC$", "die Silbe eines Elements, leer: keine", "the syllable of an element, empty: none"),
         ("SCORE_FREE", "das Handle freigeben", "free the handle"),
@@ -1388,11 +1553,282 @@ doku!(
         ("partial={} -- erwartet die Laenge des Takts, etwa partial=1/4", "partial={} -- expected the length of the measure, like partial=1/4"),
         ("partial= an Schlag {}: eine andere Stimme reicht schon weiter -- es steht in der Stimme, die zuerst kommt", "partial= at beat {}: another voice already reaches further -- it belongs in the voice that comes first"),
         ("Taktstrich in Takt {}: der Takt hat erst {} von {} Vierteln", "bar line in measure {}: the measure has only {} of {} quarter beats"),
+        ("{}:{} -- erwartet {}", "{}:{} -- expected {}"),
+        ("ABC hat {} Lieder, keins mit der Nummer {}", "ABC has {} tunes, none with the number {}"),
+        ("K:{} -- die Tonart kennt das Modul nicht", "K:{} -- the module does not know this key"),
+        ("K:{} -- mehr als sieben Vorzeichen", "K:{} -- more than seven sharps or flats"),
+        ("M:{} -- diese Taktart kann das Modul nicht", "M:{} -- the module cannot do this time signature"),
+        ("ABC Zeile {}: eine Note kuerzer als eine Vierundsechzigstel", "ABC line {}: a note shorter than a sixty-fourth"),
+        ("ABC Zeile {}: {}", "ABC line {}: {}"),
+        ("ABC: ein Lied ohne K:", "ABC: a tune without K:"),
+        ("L:{} -- erwartet eine Notenlaenge, etwa L:1/8", "L:{} -- expected a note length, like L:1/8"),
+        ("eine Gruppe ({} kann das Modul nicht", "the module cannot do a tuplet ({}"),
+        ("'{}' ohne Note dahinter", "'{}' without a note after it"),
+        ("unerwartet '{}'", "unexpected '{}'"),
+        ("'{}' -- erwartet Toene wie \"c#5 e5\"", "'{}' -- expected pitches like \"c#5 e5\""),
+        ("ein Vorschlag gehoert zu einer Note, nicht zu einer Pause", "a grace note belongs to a note, not to a rest"),
+        ("'{}' -- erwartet Vorschlaege wie {{grace/ d5/8}} oder {{after f5/16 g5/16}}", "'{}' -- expected grace notes like {{grace/ d5/8}} or {{after f5/16 g5/16}}"),
+        ("{}={} -- erwartet on oder off", "{}={} -- expected on or off"),
+        ("'{}' -- erwartet Angaben wie time=3/4 key=auto grid=16 staves=2", "'{}' -- expected settings like time=3/4 key=auto grid=16 staves=2"),
+        ("time={} -- erwartet etwa time=3/4", "time={} -- expected something like time=3/4"),
+        ("tempo={} -- erwartet eine Zahl", "tempo={} -- expected a number"),
+        ("tempo={} -- erwartet 10 bis 1000", "tempo={} -- expected 10 to 1000"),
+        ("grid={} -- erwartet 4, 8, 16 oder 32", "grid={} -- expected 4, 8, 16 or 32"),
+        ("clefs={} -- erwartet hoechstens {} Schluessel", "clefs={} -- expected at most {} clefs"),
+        ("staves={} -- erwartet auto, 1, 2 oder tracks", "staves={} -- expected auto, 1, 2 or tracks"),
+        ("split={} -- erwartet einen MIDI-Ton (60 = c4)", "split={} -- expected a MIDI pitch (60 = c4)"),
+        ("voices={} -- erwartet 1 bis {}", "voices={} -- expected 1 to {}"),
+        ("unbekannte Angabe '{}=' -- erwartet time, key, tempo, grid, triplets, staves, split, voices, clefs oder dynamics", "unknown setting '{}=' -- expected time, key, tempo, grid, triplets, staves, split, voices, clefs or dynamics"),
+        ("Note {}: Ton {} -- erwartet MIDI 0 bis 127", "note {}: pitch {} -- expected MIDI 0 to 127"),
+        ("Note {}: Beginn {} und Dauer {} -- erwartet Beginn ab 0 und Dauer ueber 0", "note {}: start {} and duration {} -- expected a start from 0 and a duration above 0"),
+        ("'{}' -- erwartet ein Instrument, nicht mehrere", "'{}' -- expected one instrument, not several"),
+        ("das Instrument hat eine andere Taktart als das Stueck", "the instrument has a different time signature than the piece"),
+        ("das Instrument ist {} Viertel lang, das Stueck {}", "the instrument is {} quarter beats long, the piece {}"),
+        ("das letzte Instrument bleibt -- ein Stueck braucht eines", "the last instrument stays -- a piece needs one"),
+        ("ein leerer Name -- nur das oberste Instrument geht ohne", "an empty name -- only the top instrument can do without"),
+        ("paper={} -- erwartet a3, a4, a5, letter, legal (quer: a4l) oder Breite und Hoehe in mm wie 170x240", "paper={} -- expected a3, a4, a5, letter, legal (landscape: a4l) or width and height in mm like 170x240"),
+        ("margin={} -- erwartet den Rand in mm, 0 bis 100", "margin={} -- expected the margin in mm, 0 to 100"),
+        ("space={} -- erwartet den Abstand zweier Notenlinien in mm, 0.5 bis 10", "space={} -- expected the distance between two staff lines in mm, 0.5 to 10"),
+        ("{}={} -- so bleibt auf dem Papier kein Platz fuer Noten", "{}={} -- this leaves no room for notes on the paper"),
+        ("fig=\"{}\" -- erwartet Ziffern von oben nach unten: \"6 4\", \"#6\", \"7/\", \"#\" oder \"_\" fuer einen Strich", "fig=\"{}\" -- expected figures from top to bottom: \"6 4\", \"#6\", \"7/\", \"#\" or \"_\" for a line"),
+        ("frame=\"{}\" -- erwartet Akkord und Griff von der tiefsten Saite: frame=\"Am7 x02010\" (ab Bund 10 mit -: x-12-14-14-13-12)", "frame=\"{}\" -- expected chord and fingering from the lowest string: frame=\"Am7 x02010\" (from fret 10 on with -: x-12-14-14-13-12)"),
+        ("'{}' ist kein UTF-8-Text", "'{}' is not UTF-8 text"),
+        ("part {} -- erwartet 0 bis {} oder -1 (unten)", "part {} -- expected 0 to {} or -1 (bottom)"),
+        ("target {} -- erwartet 0 bis {}", "target {} -- expected 0 to {}"),
+        ("program {} -- erwartet 1 bis 128 (General MIDI, Violine: 41)", "program {} -- expected 1 to 128 (General MIDI, violin: 41)"),
+        ("ein Akkord braucht mindestens einen Ton", "a chord needs at least one pitch"),
+        ("index {} -- das Stueck hat noch keine Noten", "index {} -- the piece has no notes yet"),
+        ("index {} -- im Satz steht kein Zeichen", "index {} -- the layout has no marks"),
+        ("pitches -- erwartet ein Feld von INTEGER (MIDI-Toene)", "pitches -- expected an array of INTEGER (MIDI pitches)"),
+        ("voice {} -- erwartet 1 bis {}, 0: alle", "voice {} -- expected 1 to {}, 0: all"),
+        ("staff {} -- erwartet 0 (alle) bis {}", "staff {} -- expected 0 (all) to {}"),
+        ("staves {} -- ab System {} gibt es {}", "staves {} -- from staff {} on there are {}"),
+        ("seconds {} -- erwartet eine Zahl", "seconds {} -- expected a number"),
+        ("beat {} -- erwartet eine Zahl", "beat {} -- expected a number"),
+        ("width {} -- erwartet 10 bis 10000 Linienabstaende", "width {} -- expected 10 to 10000 staff spaces"),
+        ("MIDI-Datei ohne Zeitmass", "a MIDI file without a time division"),
+        ("MIDI-Datei ohne Noten", "a MIDI file without notes"),
+        ("MIDI-Datei mit mehr als 100000 Vierteln", "a MIDI file of more than 100000 quarter beats"),
+        ("part {} -- die Datei hat {} Instrumente (gezaehlt ab 0)", "part {} -- the file has {} instruments (counted from 0)"),
+        ("clef={} -- erwartet treble, bass, alto, tenor, soprano, mezzosoprano, baritone, treble8vb, treble8va, bass8vb, percussion, tab und wenige andere", "clef={} -- expected treble, bass, alto, tenor, soprano, mezzosoprano, baritone, treble8vb, treble8va, bass8vb, percussion, tab and a few others"),
+        ("Tonart {} -- erwartet -7 bis 7 Vorzeichen", "key {} -- expected -7 to 7 sharps or flats"),
+        ("unbekannte Tonart '{}' -- erwartet etwa C, G, Bb, F#m oder -2", "unknown key '{}' -- expected something like C, G, Bb, F#m or -2"),
+        ("Tonart '{}' hat mehr als sieben Vorzeichen", "key '{}' has more than seven sharps or flats"),
+        ("{}={} -- erwartet einen Text in Anfuehrungszeichen, etwa {}=\"...\"", "{}={} -- expected a text in quotation marks, like {}=\"...\""),
+        ("'{}': Finger {} -- erwartet 0 bis 5", "'{}': finger {} -- expected 0 to 5"),
+        ("'{}': Saite {} -- erwartet 1 (die hoechste) bis 10", "'{}': string {} -- expected 1 (the highest) to 10"),
+        ("'{}': unbekannte Artikulation '-{}' -- erwartet -. -- -> -^ -fermata -tr -trem3 -mordent -prall -turn -gliss -breath (alle im Handbuch), einen Finger (-1) oder eine Saite (-s2)", "'{}': unknown articulation '-{}' -- expected -. -- -> -^ -fermata -tr -trem3 -mordent -prall -turn -gliss -breath (all in the manual), a finger (-1) or a string (-s2)"),
+        ("'{}': eine Pause hat keine Oktave", "'{}': a rest has no octave"),
+        ("'{}': unerwartet '{}'", "'{}': unexpected '{}'"),
+        ("'{}': hier stehen nur Artikulation und Fingersatz", "'{}': only articulation and fingering go here"),
+        ("voice= in einer offenen Triole -- erst '}}'", "voice= inside an open tuplet -- close it with '}}' first"),
+        ("staff= in einer offenen Triole -- erst '}}'", "staff= inside an open tuplet -- close it with '}}' first"),
+        ("cross={} -- erwartet 1 bis {}", "cross={} -- expected 1 to {}"),
+        ("cross= in einem Vorschlag -- erst '}}'", "cross= inside a grace note -- close it with '}}' first"),
+        ("'{}' im Vorschlag -- dort stehen nur Noten und Akkorde", "'{}' inside a grace note -- only notes and chords go there"),
+        ("'{}': eine Vorschlagsnote hat keine Boegen, keine Artikulation und keinen Fingersatz", "'{}': a grace note has no slurs, no articulation and no fingering"),
+        ("'{}': ein Vorschlag steht vor einer Note, nicht vor einer Pause", "'{}': a grace note stands before a note, not before a rest"),
+        ("'{}': diese Dauer geht in einer {}:{}-Gruppe nicht auf", "'{}': this duration does not fit evenly into a {}:{} tuplet"),
+        ("'{}': ein Legatobogen auf einer Note", "'{}': a slur on a single note"),
+        ("'{}': ')' ohne '(' davor", "'{}': ')' without '(' before it"),
+        ("'{}': mehr als {} Legatoboegen ineinander", "'{}': more than {} slurs inside each other"),
+        ("'{}': mehr Saiten als Toene", "'{}': more strings than pitches"),
+        ("'{}': {} Finger fuer einen Ton", "'{}': {} fingers for one pitch"),
+        ("'{}': {} Finger fuer {} Toene", "'{}': {} fingers for {} pitches"),
+        ("'{}': ein Vorschlag ist schon offen -- erst '}}'", "'{}': a grace note is already open -- close it with '}}' first"),
+        ("'{}': der Vorschlag davor hat noch keine Note", "'{}': the grace note before it has no note yet"),
+        ("ein leerer Vorschlag '{} }}'", "an empty grace note '{} }}'"),
+        ("{} in einem Vorschlag -- erst '}}'", "{} inside a grace note -- close it with '}}' first"),
+        ("{} nach einem Vorschlag -- erst die Note, zu der er gehoert", "{} after a grace note -- first the note it belongs to"),
+        ("'{}' -- erwartet etwa {{3 oder {{5:4", "'{}' -- expected something like {{3 or {{5:4"),
+        ("'{}' -- ein Tremolo zwischen zwei Noten hat einen bis drei Striche: {{trem3 c4/2 e }}", "'{}' -- a tremolo between two notes has one to three strokes: {{trem3 c4/2 e }}"),
+        ("'{}' in einer Triole", "'{}' inside a tuplet"),
+        ("'{}': {} in der Zeit von {} geht nicht", "'{}': {} in the time of {} is not possible"),
+        ("'}}' ohne '{{' davor", "'}}' without '{{' before it"),
+        ("ein Tremolo '{{trem' hat zwei gleich lange Noten oder Akkorde in einem System", "a tremolo '{{trem' has two notes or chords of equal length in one staff"),
+        ("eine leere Triole '{{}}'", "an empty tuplet '{{}}'"),
+        ("Dauer {} -- erwartet mehr als 0 Viertel", "duration {} -- expected more than 0 quarter beats"),
+        ("Dauer {} Viertel laesst sich nicht in Vierundsechzigsteln schreiben", "a duration of {} quarter beats cannot be written in sixty-fourths"),
+        ("'{}' -- hinter @ stehen Schlaege (Viertel), etwa @2", "'{}' -- beats (quarter beats) follow the @, like @2"),
+        ("{} in Takt {}: der Takt hat erst {} von {} Vierteln", "{} in measure {}: the measure has only {} of {} quarter beats"),
+        ("'{}' am Anfang des Stuecks", "'{}' at the start of the piece"),
+        ("'{}' -- erwartet |, ||, |:, :|, :|:, |final, |dashed, |dotted oder |hidden", "'{}' -- expected |, ||, |:, :|, :|:, |final, |dashed, |dotted or |hidden"),
+        ("'{}' am Anfang des Stuecks -- es gehoert ans Ende eines Takts", "'{}' at the start of the piece -- it belongs at the end of a measure"),
+        ("'{}': das Stueck springt schon bei Schlag {} zurueck -- nur ein D.C. oder D.S.", "'{}': the piece already jumps back at beat {} -- only one D.C. or D.S."),
+        ("'ds' ohne 'segno' davor -- D.S. springt zum Segno", "'ds' without 'segno' before it -- D.S. jumps to the segno"),
+        ("{}= steht am Anfang nur vor der ersten Note", "{}= at the start only stands before the first note"),
+        ("{}= an Schlag {}: eine andere Stimme reicht schon weiter -- den Taktwechsel in der Stimme schreiben, die zuerst kommt", "{}= at beat {}: another voice already reaches further -- write the time change in the voice that comes first"),
+        ("ein Akkord ist nicht geschlossen -- es fehlt '>'", "a chord is not closed -- '>' is missing"),
+        ("eine Triole ist nicht geschlossen -- es fehlt '}}'", "a tuplet is not closed -- '}}' is missing"),
+        ("ein Vorschlag ist nicht geschlossen -- es fehlt '}}'", "a grace note is not closed -- '}}' is missing"),
+        ("ein Vorschlag ohne Note danach", "a grace note without a note after it"),
+        ("'{}' ohne '<' davor", "'{}' without '<' before it"),
+        ("'{}' in einem Vorschlag -- dort stehen nur Noten und Akkorde, dann '}}'", "'{}' inside a grace note -- only notes and chords go there, then '}}'"),
+        ("'{}' -- erwartet [1 bis [9, auch [1,2 oder [1-3 (Klammer fuer die Wiederholung)", "'{}' -- expected [1 to [9, also [1,2 or [1-3 (bracket for the repeat)"),
+        ("'{}' -- erwartet x2 bis x9 (so oft erklingt die Stelle)", "'{}' -- expected x2 to x9 (how often the passage is played)"),
+        ("'{}' ohne ':|' davor", "'{}' without ':|' before it"),
+        ("'{}' am Anfang des Stuecks -- es steht zwischen zwei Takten", "'{}' at the start of the piece -- it stands between two measures"),
+        ("voice={} -- erwartet 1 bis {}", "voice={} -- expected 1 to {}"),
+        ("staff={} -- erwartet 1 bis {}", "staff={} -- expected 1 to {}"),
+        ("unbekannte Staerke '{}' -- erwartet !ppp !pp !p !mp !mf !f !ff !fff, !sf !sfz !fp !sfp, !cresc, !dim oder !end", "unknown dynamic '{}' -- expected !ppp !pp !p !mp !mf !f !ff !fff, !sf !sfz !fp !sfp, !cresc, !dim or !end"),
+        ("R in einer Triole -- erst '}}'", "R inside a tuplet -- close it with '}}' first"),
+        ("R nach einem Vorschlag -- ein Vorschlag steht vor einer Note", "R after a grace note -- a grace note stands before a note"),
+        ("sim in einer Triole -- erst '}}'", "sim inside a tuplet -- close it with '}}' first"),
+        ("sim nach einem Vorschlag -- ein Vorschlag steht vor einer Note", "sim after a grace note -- a grace note stands before a note"),
+        ("sim mitten im Takt -- es steht fuer einen ganzen", "sim inside a measure -- it stands for a whole one"),
+        ("sim ohne einen gleich langen Takt davor", "sim without a measure of the same length before it"),
+        ("'{}': eine Pause hat keinen Haltebogen", "'{}': a rest has no tie"),
+        ("'{}': eine Pause hat keinen Legatobogen", "'{}': a rest has no slur"),
+        ("ein leerer Akkord '<>'", "an empty chord '<>'"),
+        ("'{}' im Akkord -- dort stehen nur Toene, dann '>' mit der Dauer", "'{}' inside a chord -- only pitches go there, then '>' with the duration"),
+        ("'{}': unerwartet '{}' -- die Dauer steht hinter '>'", "'{}': unexpected '{}' -- the duration goes after '>'"),
+        ("'{}' ist Schlagzeug -- davor clef=percussion", "'{}' is percussion -- clef=percussion before it"),
+        ("'{}' ist weder Note noch Pause -- erwartet etwa c4/4, r/8, <c4 e g>/2 oder |", "'{}' is neither a note nor a rest -- expected something like c4/4, r/8, <c4 e g>/2 or |"),
+        ("'{}': hoechstens zwei Vorzeichen", "'{}': at most two accidentals"),
+        ("'{}': Oktave {} -- erwartet 0 bis 9", "'{}': octave {} -- expected 0 to 9"),
+        ("'{}' liegt ausserhalb von MIDI 0 bis 127", "'{}' lies outside MIDI 0 to 127"),
+        ("'{}': Dauer /{} -- erwartet /1 /2 /4 /8 /16 /32 oder /64", "'{}': duration /{} -- expected /1 /2 /4 /8 /16 /32 or /64"),
+        ("'{}': so viele Punkte gehen nicht", "'{}': that many dots are not possible"),
+        ("clef={} -- eine Tabulatur ist ein eigenes System: clef=tab steht vor der ersten Note", "clef={} -- a tablature is a staff of its own: clef=tab stands before the first note"),
+        ("abbr={} ohne part= -- die Abkuerzung gehoert zu einem Instrument", "abbr={} without part= -- the abbreviation belongs to an instrument"),
+        ("group={} -- erwartet, wie viele Instrumente ab diesem eine Klammer haben", "group={} -- expected how many instruments from this one on share a bracket"),
+        ("frames={} -- erwartet on oder off", "frames={} -- expected on or off"),
+        ("hide={} -- erwartet on oder off", "hide={} -- expected on or off"),
+        ("program={} -- erwartet 1 bis 128 (General MIDI, Violine: 41)", "program={} -- expected 1 to 128 (General MIDI, violin: 41)"),
+        ("swing={} -- erwartet on oder off", "swing={} -- expected on or off"),
+        ("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, swing, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, paper, margin, space, text, title, subtitle, composer, lyricist oder copyright", "unknown setting '{}=' -- expected time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, swing, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, paper, margin, space, text, title, subtitle, composer, lyricist or copyright"),
+        ("Tempo {} -- erwartet 10 bis 1000 Viertel je Minute", "tempo {} -- expected 10 to 1000 quarter beats per minute"),
+        ("mehr als {} Legatoboegen ineinander", "more than {} slurs inside each other"),
+        ("Taktart {}/{} -- Zaehler 1 bis 32, Nenner 1, 2, 4, 8, 16 oder 32", "time signature {}/{} -- numerator 1 to 32, denominator 1, 2, 4, 8, 16 or 32"),
+        ("XML: unbekannte Entitaet '&{};'", "XML: unknown entity '&{};'"),
+        ("XML Zeile {}: '{}' fehlt", "XML line {}: '{}' is missing"),
+        ("XML Zeile {}: Text ausserhalb des Wurzelelements", "XML line {}: text outside the root element"),
+        ("XML Zeile {}: '</{}>' ohne Anfang", "XML line {}: '</{}>' without a start"),
+        ("XML Zeile {}: '</{}>' schliesst '<{}>'", "XML line {}: '</{}>' closes '<{}>'"),
+        ("XML Zeile {}: '<' ohne Namen", "XML line {}: '<' without a name"),
+        ("XML Zeile {}: '<{}' endet nicht", "XML line {}: '<{}' does not end"),
+        ("XML Zeile {}: Attribut '{}' ohne Wert", "XML line {}: attribute '{}' without a value"),
+        ("XML Zeile {}: Wert von '{}' ohne Anfuehrungszeichen", "XML line {}: value of '{}' without quotation marks"),
+        ("XML Zeile {}: Wert von '{}' endet nicht", "XML line {}: value of '{}' does not end"),
+        ("XML: '<{}>' wird nicht geschlossen", "XML: '<{}>' is not closed"),
+        ("MusicXML '{}': andere Taktarten als im ersten Teil -- kann das Modul nur einzeln", "MusicXML '{}': other time signatures than in the first part -- the module can only read it on its own"),
+        ("kein MusicXML (das Wurzelelement heisst <{}>)", "not MusicXML (the root element is <{}>)"),
+        ("MusicXML ohne <part>", "MusicXML without <part>"),
+        ("MusicXML hat {} Teile (part), keinen mit der Nummer {}", "MusicXML has {} parts (part), none with the number {}"),
+        ("MusicXML Takt {}: eine Pause im Akkord", "MusicXML measure {}: a rest in a chord"),
+        ("MusicXML Takt {}: {} Viertel in einem Takt von {} (Stimme {})", "MusicXML measure {}: {} quarter beats in a measure of {} (voice {})"),
+        ("MusicXML Takt {}: eine Dauer von {}/{} Viertel laesst sich nicht schreiben", "MusicXML measure {}: a duration of {}/{} quarter beats cannot be written"),
+        ("MusicXML Takt {}: unbekannter Ton '{}'", "MusicXML measure {}: unknown pitch '{}'"),
+        ("MusicXML Takt {}: Vorzeichen {} (das Modul kennt Halb- und Vierteltoene)", "MusicXML measure {}: accidental {} (the module knows semitones and quarter tones)"),
+        ("MusicXML Takt {}: Ton ausserhalb von MIDI 0 bis 127", "MusicXML measure {}: pitch outside MIDI 0 to 127"),
+        ("MusicXML Takt {}: {} Systeme -- das Modul kann hoechstens {}", "MusicXML measure {}: {} staves -- the module can do at most {}"),
+        ("MusicXML Takt {}: Tonart mit {} Vorzeichen", "MusicXML measure {}: key with {} sharps or flats"),
+        ("MusicXML Takt {}: Taktart '{}' kann das Modul nicht", "MusicXML measure {}: the module cannot do time signature '{}'"),
+        ("MusicXML Takt {}: {}", "MusicXML measure {}: {}"),
+        ("keine .mxl-Datei ({})", "not an .mxl file ({})"),
+        (".mxl: '{}' fehlt im Archiv", ".mxl: '{}' is missing from the archive"),
+        ("Instrument {} -- das Stueck hat {} (gezaehlt ab 0)", "instrument {} -- the piece has {} (counted from 0)"),
+        ("tuning={} -- erwartet guitar, dropd, bass, ukulele oder die leeren Saiten von unten: tuning=\"d2 a2 d3 g3 a3 d4\"", "tuning={} -- expected guitar, dropd, bass, ukulele or the open strings from the bottom: tuning=\"d2 a2 d3 g3 a3 d4\""),
+        ("time={} -- erwartet etwa time=3/4, 3+2/8, common, cut oder free", "time={} -- expected something like time=3/4, 3+2/8, common, cut or free"),
+        ("measure {} -- erwartet 0 bis {}", "measure {} -- expected 0 to {}"),
+        ("count {} -- ab Takt {} sind es 1 bis {}", "count {} -- from measure {} on it is 1 to {}"),
+        ("{} {} -- erwartet 0 bis {} (hinter dem letzten Takt)", "{} {} -- expected 0 to {} (after the last measure)"),
+        ("count {} -- erwartet 1 bis 1000", "count {} -- expected 1 to 1000"),
+        ("das Stueck waere {} Schlaege lang", "the piece would be {} beats long"),
+        ("how '{}' -- erwartet \"steps 2\" (-35 bis 35), \"mirror\", \"backwards\", \"double\" oder \"halve\"", "how '{}' -- expected \"steps 2\" (-35 to 35), \"mirror\", \"backwards\", \"double\" or \"halve\""),
+        ("System {} ist ein Schlagzeug, seine Toene haben keine Stufen", "staff {} is percussion, its pitches have no scale steps"),
+        ("kuerzer als Vierundsechzigstel geht es nicht", "nothing shorter than a sixty-fourth is possible"),
+        ("das Zeichen steht nicht im Stueck", "the mark is not in the piece"),
+        ("'{}' -- erwartet {}=\"...\"", "'{}' -- expected {}=\"...\""),
+        ("das erste Tempo steht da, solange spaeter ein anderes kommt", "the first tempo stays as long as another one comes later"),
+        ("{} hat seinen festen Platz", "{} has a fixed place"),
+        ("notes hat {} Zahlen -- erwartet je Note 5: Beginn, Dauer (in Vierteln), Ton, Anschlag, Spur", "notes has {} numbers -- expected 5 per note: start, duration (in quarter beats), pitch, velocity, track"),
+        ("name '{}' -- erwartet {}", "name '{}' -- expected {}"),
+        ("'{}': n (Aufloesung) passt nicht zu # oder b", "'{}': n (natural) does not go with # or b"),
+        ("numbers={} -- erwartet on oder off", "numbers={} -- expected on or off"),
+        ("MusicXML Takt {}: <{}> fehlt in <{}>", "MusicXML measure {}: <{}> is missing in <{}>"),
+        ("MusicXML Takt {}: <{}> ist keine Zahl ('{}')", "MusicXML measure {}: <{}> is not a number ('{}')"),
+        ("MusicXML Takt {}: <chord/> ohne Note davor", "MusicXML measure {}: <chord/> without a note before it"),
+        ("MusicXML Takt {}: <time-modification> {}:{}", "MusicXML measure {}: <time-modification> {}:{}"),
+        ("MusicXML Takt {}: <note> ohne <pitch> und <rest>", "MusicXML measure {}: <note> without <pitch> and <rest>"),
+        ("MusicXML Takt {}: <alter> '{}'", "MusicXML measure {}: <alter> '{}'"),
+        ("MusicXML Takt {}: <divisions> '{}'", "MusicXML measure {}: <divisions> '{}'"),
+        ("MusicXML Takt {}: <fifths> '{}'", "MusicXML measure {}: <fifths> '{}'"),
     ]);
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Die Literale hinter `format!(` und `Err(` in einem Quelltext (ohne
+    /// seine Tests), so wie sie dastehen, und ob es ein `format!` ist.
+    fn meldungs_literale(quelle: &str) -> Vec<(String, bool)> {
+        // (ein Windows-Klon hat CRLF: darum nicht "#[cfg(test)]\nmod tests" suchen)
+        let ende = quelle.match_indices("#[cfg(test)]")
+            .find(|(i, k)| quelle[i + k.len()..].trim_start().starts_with("mod tests"))
+            .map_or(quelle.len(), |(i, _)| i);
+        let quelle = &quelle[..ende];
+        let mut aus = Vec::new();
+        for (kopf, format) in [("format!(", true), ("Err(", false)] {
+            for (i, _) in quelle.match_indices(kopf) {
+                let rest = quelle[i + kopf.len()..].trim_start();
+                let Some(rest) = rest.strip_prefix('"') else { continue };
+                let mut lit = String::new();
+                let mut z = rest.chars();
+                while let Some(c) = z.next() {
+                    match c {
+                        '\\' => { lit.push(c); if let Some(d) = z.next() { lit.push(d); } }
+                        '"' => break,
+                        _ => lit.push(c),
+                    }
+                }
+                aus.push((lit, format));
+            }
+        }
+        aus
+    }
+
+    /// Jede Fehlermeldung des Moduls hat eine englische Fassung in
+    /// `meldungen` -- sonst bliebe sie unter DHRT_LANG=en deutsch
+    /// (ERROR_MESSAGE$, Noteneditor auf Englisch, 2026-12-05). Ausgenommen
+    /// sind Bausteine der Ausgabeformate (Notentext, ABC, MusicXML).
+    #[test]
+    fn jede_meldung_hat_eine_englische_fassung() {
+        let lib = include_str!("lib.rs");
+        let block = &lib[lib.find("meldungen: [").unwrap()..];
+        let block = &block[..block.find("\n    ]);").unwrap()];
+        let deutsch: std::collections::HashSet<&str> = block.lines()
+            .filter_map(|z| z.trim().strip_prefix("(\""))
+            .filter_map(|z| z.split_once("\", \"").map(|(d, _)| d))
+            .collect();
+        let bausteine = ["Part {}", "time={} key={} clef={} tempo={}", "lyrics{}", "MusicXML '{}': {}", "{}-step",
+                         "{}-alter", ".mxl: {}", "clef={}", "tempo={}"];
+        let quellen = [include_str!("abc.rs"), include_str!("abc_schreiben.rs"), include_str!("anbau.rs"),
+            include_str!("aus_midi.rs"), include_str!("ausgabe.rs"), include_str!("ausschnitt.rs"),
+            include_str!("besetzung.rs"), include_str!("blatt.rs"), include_str!("generalbass.rs"),
+            include_str!("glyphen.rs"), include_str!("griffbild.rs"), include_str!("harmonie.rs"), lib,
+            include_str!("linien.rs"), include_str!("midi_lesen.rs"), include_str!("modell.rs"),
+            include_str!("musicxml.rs"), include_str!("ort.rs"), include_str!("partitur.rs"), include_str!("satz.rs"),
+            include_str!("stelle.rs"), include_str!("tab.rs"), include_str!("taktart.rs"), include_str!("takte.rs"),
+            include_str!("trommel.rs"), include_str!("ueben.rs"), include_str!("umformen.rs"),
+            include_str!("umriss.rs"), include_str!("zeichen.rs")];
+        let mut fehlt = Vec::new();
+        let mut gesehen = 0;
+        for q in quellen {
+            for (lit, format) in meldungs_literale(q) {
+                // nur Saetze: ein Wort aus drei Kleinbuchstaben, kein Formatbaustein
+                if !lit.split(|c: char| !c.is_alphabetic()).any(|w| w.chars().count() >= 3 && w.chars().all(|c| c.is_lowercase())) { continue; }
+                if lit.starts_with(['\\', ' ', '<', '%', '[']) || lit.starts_with("V:") || lit.contains("</") || bausteine.contains(&lit.as_str()) { continue; }
+                gesehen += 1;
+                // ohne format! meinen die Klammern sich selbst
+                let vorlage = if format { lit.clone() } else { lit.replace('{', "{{").replace('}', "}}") };
+                // (ein einzelnes '{' ohne '}' dahinter liest die Vorlage ohnehin woertlich)
+                if !deutsch.contains(vorlage.as_str()) && (format || !deutsch.contains(lit.as_str())) { fehlt.push(vorlage); }
+            }
+        }
+        assert!(gesehen > 250, "nur {} Meldungen gefunden", gesehen);
+        assert!(fehlt.is_empty(), "ohne englische Fassung in meldungen: {:#?}", fehlt);
+    }
 
     #[test]
     fn zurueck_und_wieder_vor() {

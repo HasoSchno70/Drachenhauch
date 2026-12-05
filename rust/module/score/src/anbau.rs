@@ -84,6 +84,29 @@ impl Stueck {
         bleiben.len() < alle.len()
     }
 
+    /// Vorschläge und Nachschläge eines Elements, wie im Notentext:
+    /// `{grace/ d5/8 } {after f5/16 g5/16 }`, leer: keine.
+    pub fn vorschlaege_lesen(&self, v: usize, k: usize) -> String {
+        (modell::vorschlaege_text(&self.stimmen[v][k], false) + &modell::vorschlaege_text(&self.stimmen[v][k], true)).trim().to_string()
+    }
+
+    /// Dasselbe setzen; Dauer und Töne des Elements bleiben.
+    pub fn vorschlaege_setzen(&mut self, v: usize, k: usize, text: &str) -> Ergebnis<()> {
+        if self.stimmen[v][k].koepfe.is_empty() && !text.trim().is_empty() { return Err("ein Vorschlag gehoert zu einer Note, nicht zu einer Pause".into()); }
+        let mut z = Stueck::neu();
+        let start = self.stimmen[v][..k].iter().map(|e| e.dauer).sum();
+        if self.schluessel_an(v / MAX_STIMMEN, start) == Schluessel::Schlagzeug { z.schluessel[0] = Schluessel::Schlagzeug; }
+        let (vor, nach) = text.split_at(text.find("{after").unwrap_or(text.len()));
+        let mut leer = z.clone();
+        leer.lesen("c4/1")?;
+        z.lesen(&format!("{} c4/1 {}", vor, nach))?;
+        // Außer den Vorschlägen darf nichts dazugekommen sein.
+        let neu = z.stimmen.first_mut().and_then(|s| s.first_mut()).map(|e| std::mem::take(&mut e.vorschlaege)).unwrap_or_default();
+        if z.text() != leer.text() { return Err(format!("'{}' -- erwartet Vorschlaege wie {{grace/ d5/8}} oder {{after f5/16 g5/16}}", text)); }
+        self.stimmen[v][k].vorschlaege = neu;
+        Ok(())
+    }
+
     /// Die Silbe eines Elements in einer Strophe (ab 0), wie im Liedtext:
     /// `Al-` geht weiter, `_` hält die Silbe davor, leer nimmt sie weg.
     pub fn silbe_setzen(&mut self, v: usize, k: usize, strophe: u8, text: &str) -> Ergebnis<()> {
@@ -136,6 +159,27 @@ mod tests {
     }
 
     #[test]
+    fn vorschlaege_an_der_note() {
+        let mut s = stueck("c5/4 d r f |");
+        s.vorschlaege_setzen(0, 1, "{grace/ e5/8}").unwrap();
+        s.vorschlaege_setzen(0, 3, "{grace e5/16 d} {after g5/16 f#}").unwrap();
+        assert_eq!(noten(&s), "c5/4 {grace/ e5/8 } d5/4 r/4 {grace e5/16 d5/16 } f5/4 {after g5/16 f#5/16 } |");
+        assert_eq!([s.vorschlaege_lesen(0, 0), s.vorschlaege_lesen(0, 1), s.vorschlaege_lesen(0, 3)], ["", "{grace/ e5/8 }", "{grace e5/16 d5/16 } {after g5/16 f#5/16 }"]);
+        // was man liest, kann man setzen
+        for k in [0, 1, 3] { let t = s.vorschlaege_lesen(0, k); s.vorschlaege_setzen(0, k, &t).unwrap(); assert_eq!(s.vorschlaege_lesen(0, k), t); }
+        let vorher = s.text();
+        for (k, t) in [(2, "{grace e5/16}"), (0, "e5/16"), (0, "{grace e5/16} f5/4"), (0, "{grace"), (0, "voice=2 {grace e5/8}"), (0, "lyrics=\"a\" {grace e5/8}")] { assert!(s.vorschlaege_setzen(0, k, t).is_err(), "{}", t); }
+        assert_eq!(s.text(), vorher);
+        s.vorschlaege_setzen(0, 1, "").unwrap();
+        s.vorschlaege_setzen(0, 2, "").unwrap();
+        s.vorschlaege_setzen(0, 3, "").unwrap();
+        assert_eq!(noten(&s), "c5/4 d5/4 r/4 f5/4 |");
+        let mut s = stueck("clef=percussion bd/2 sn/2 |");
+        s.vorschlaege_setzen(0, 1, "{grace/ sn/8}").unwrap();
+        assert!(s.text().contains("{grace/ sn/8 } sn/2"), "{}", s.text());
+    }
+
+    #[test]
     fn beim_namen() {
         let mut s = stueck("key=Eb <c#5 e5>/4-. d( e f) |");
         assert_eq!([s.namen_lesen(0, 0), s.namen_lesen(0, 1)], ["c#5 e5", "d5"]);
@@ -170,6 +214,19 @@ mod tests {
         assert!(s.boegen_weg(0, 2));
         s.lesen("g/4)").unwrap();
         assert!(s.lesen("a/4)").is_err());
+    }
+
+    #[test]
+    fn alle_auf_einmal() {
+        let s = stueck("c4/4 {3:2 d/8 e f } g/2 | voice=2 r/2 cross=2 a3/2 | cross=1 staff=2 c3/1 |");
+        let alle = s.elemente();
+        assert_eq!(alle.len(), s.anzahl());
+        for (nr, e) in alle.iter().enumerate() {
+            let (v, k, t) = s.element_nr(nr).unwrap();
+            assert_eq!((e[0], e[1]), (t as f64 / modell::PPQ as f64, s.stimmen[v][k].dauer as f64 / modell::PPQ as f64), "{}", nr);
+        }
+        // (das a steht im unteren System, gehoert aber zur Stimme 2 des oberen)
+        assert_eq!(alle[6], [2.0, 2.0, 2.0, 2.0], "{:?}", alle);
     }
 
     #[test]

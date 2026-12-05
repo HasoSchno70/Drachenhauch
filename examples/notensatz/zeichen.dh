@@ -1,0 +1,136 @@
+' ============================================================
+'  Das Menue "Zeichen" und die Auswahl als Notentext (Noteneditor)
+' ============================================================
+'  Gehoert zu editor.dh. Fast jedes Zeichen einer Note ist ein Wort im
+'  Notentext (-tr, -trem2, -1); das Menue nennt es beim Namen. Was kein Menue
+'  hat, schreibt man in den Text der Auswahl (Strg+E).
+' ============================================================
+
+DIM textFenster AS GUI_WINDOW = dialogFenster("Auswahl als Notentext", 720, 350)
+DIM textFeld AS GUI_WIDGET = GUI_TEXTAREA(textFenster, 16, 16, 688, 220, "")
+DIM textFehler AS GUI_WIDGET = GUI_LABEL(textFenster, "", 16, 244)
+DIM textKnopf AS ARRAY OF INTEGER = dialogKnoepfe(textFenster, "Übernehmen")
+
+SUB textZeigen()
+    IF NOT gewaehlt THEN waehlen(taktBeginn(), taktSchluss(), mSys, mSys, 0)
+    TRY
+        GUI_SET_TEXT(textFeld, SCORE_COPY$(stueck, wVon, wBis - wVon, wSys, wSys2 - wSys + 1))
+    CATCH e
+        misslungen(e)
+        RETURN
+    END TRY
+    GUI_SET_TEXT(textFehler, "")
+    fensterZeigen(textFenster, TRUE)
+    GUI_FOCUS(textFeld)
+END SUB
+
+' Der Text kommt an die Stelle der Auswahl; geht er nicht auf, bleibt das
+' Fenster offen und sagt warum.
+SUB textSetzen()
+    vorher()
+    TRY
+        DIM lang AS FLOAT = SCORE_PASTE(stueck, wVon, GUI_GET_TEXT$(textFeld), wSys)
+        waehlen(wVon, wVon + lang, wSys, wSys2, 0)
+        fensterZeigen(textFenster, FALSE)
+    CATCH e
+        misslungen(e)
+        GUI_SET_TEXT(textFehler, GUI_STATUSBAR_TEXT$(status, 0))
+    END TRY
+    satz()
+END SUB
+
+SUB textLesen()
+    IF GUI_CLICKED(textKnopf[1]) THEN fensterZeigen(textFenster, FALSE)
+    IF GUI_CLICKED(textKnopf[0]) THEN textSetzen()
+END SUB
+
+' Ein Finger an die gewaehlten Noten: im Akkord von unten nach oben einer nach
+' dem anderen; ist er voll, faengt es von vorn an. 0 nimmt sie weg.
+SUB fingerSetzen(f AS STRING)
+    IF LEN(markiert) = 0 THEN RETURN
+    DIM i AS INTEGER
+    vorher()
+    TRY
+        FOR EACH i IN markiert
+            DIM bleibt AS ARRAY OF STRING = []
+            DIM finger AS ARRAY OF STRING = []
+            DIM z AS STRING
+            FOR EACH z IN zeichenVon(SCORE_NOTE_GET_MARKS$(stueck, i))
+                IF LEN(z) = 2 AND INSTR("012345", RIGHT$(z, 1)) >= 0 THEN ARRAY_PUSH(finger, z) ELSE ARRAY_PUSH(bleibt, z)
+            NEXT
+            DIM toene AS INTEGER = LEN(SCORE_NOTE_PITCHES(stueck, i))
+            IF LEN(finger) >= toene OR f = "0" THEN finger = []
+            IF f <> "0" AND toene > 0 THEN ARRAY_PUSH(finger, "-" + f)
+            IF toene > 0 THEN SCORE_NOTE_SET_MARKS(stueck, i, JOIN$(bleibt, "") + JOIN$(finger, ""))
+        NEXT
+    CATCH e
+        misslungen(e)
+    END TRY
+    satz()
+END SUB
+
+' Etwas, das von hier bis dort gilt (8va ... loco, ped ... pedoff).
+SUB spanne(anfang AS STRING, schluss AS STRING)
+    IF NOT gewaehlt THEN
+        melden(tr$("Erst die Noten wählen, für die es gilt."))
+        RETURN
+    END IF
+    vorher()
+    TRY
+        angabe(wVon, wSys, artVon(anfang), anfang)
+        IF wBis < stueckEnde() - 0.001 AND angabeLesen(wBis, wSys, artVon(schluss)) = "" THEN angabe(wBis, wSys, artVon(schluss), schluss)
+    CATCH e
+        misslungen(e)
+    END TRY
+    satz()
+END SUB
+
+' ---- Vorschlaege: `art` ist grace/ (kurz), grace (lang) oder after ------------
+
+' Was an der Note steht, ohne die Klammer dieser Art: das bleibt.
+FUNCTION andereVorschlaege(i AS INTEGER, nach AS BOOLEAN) AS STRING
+    DIM t AS STRING = SCORE_NOTE_GET_GRACE$(stueck, i)
+    DIM k AS INTEGER = INSTR(t, "{after")
+    IF k < 0 THEN RETURN IIF(nach, t, "")
+    RETURN IIF(nach, LEFT$(t, k), MID$(t, k))
+END FUNCTION
+
+' Der Ton darueber, der zur Tonart gehoert.
+FUNCTION nachbar(i AS INTEGER) AS STRING
+    DIM midi AS INTEGER = SCORE_NOTE_PITCHES(stueck, i)[0] + 1
+    ' (im Quintenkreis liegen die sieben Toene einer Tonart beieinander)
+    IF (midi * 7 + 1 - SCORE_BEAT_KEY(stueck, nVon[i], nSys[i]) + 24) MOD 12 > 6 THEN midi = midi + 1
+    RETURN SCORE_PITCH_NAME$(stueck, midi, nVon[i], nSys[i])
+END FUNCTION
+
+SUB vorschlagFragen(art AS STRING)
+    IF LEN(markiert) = 0 THEN
+        melden(tr$("Erst eine Note wählen."))
+    ELSEIF LEN(SCORE_NOTE_PITCHES(stueck, markiert[0])) = 0 THEN
+        melden(tr$("Ein Vorschlag gehört zu einer Note, nicht zu einer Pause."))
+    ELSE
+        fragen("vorschlag " + art, tr$("Vorschlag"), tr$("Seine Töne, etwa d5 oder d5 e5 (leer: keiner):"), nachbar(markiert[0]))
+    END IF
+END SUB
+
+SUB vorschlagSetzen(art AS STRING, t AS STRING)
+    DIM i AS INTEGER = markiert[0]
+    DIM toene AS ARRAY OF STRING
+    DIM n AS STRING
+    FOR EACH n IN SPLIT$(t, " ")
+        IF n <> "" THEN ARRAY_PUSH(toene, n)
+    NEXT
+    DIM neu AS STRING = ""
+    FOR EACH n IN toene
+        neu = neu + " " + n + IIF(LEN(toene) = 1, "/8", "/16")
+    NEXT
+    IF neu <> "" THEN neu = "{" + art + neu + " }"
+    DIM bleibt AS STRING = andereVorschlaege(i, art = "after")
+    vorher()
+    TRY
+        SCORE_NOTE_SET_GRACE(stueck, i, IIF(art = "after", bleibt + " " + neu, neu + " " + bleibt))
+    CATCH e
+        misslungen(e)
+    END TRY
+    satz()
+END SUB

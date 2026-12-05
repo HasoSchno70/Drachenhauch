@@ -401,6 +401,7 @@ IMPORT "gui"
 | `GUI_MENU_SET_CHECKED(item, on)` | — | makes the entry a **check-mark entry** and sets it; afterwards a click toggles it by itself — formerly `GUI_MENU_CHECK` |
 | `GUI_MENU_CHECKED(item)` | BOOLEAN | state of the check mark |
 | `GUI_MENU_SET_ICON(item, image)` | — | icon to the left of the text (name of a built-in icon or texture handle as with `GUI_ICON_BUTTON`, -1 removes it) — formerly `GUI_MENU_ICON` |
+| `GUI_MENU_IS_OPEN()` | BOOLEAN | is a menu open (menu bar, submenu, context menu)? Then the keys belong to it: a program that asks `KEY_HIT` asks here first, after `GUI_UPDATE`. Still `TRUE` in the frame in which a key or a click closes the menu |
 | `GUI_MENU_SET_TEXT(item, label$)` | — | change the label ("Pause" / "Continue") — formerly `GUI_MENU_TEXT` |
 
 Clicks are evaluated as with buttons via `GUI_CLICKED(item)`. The menu bar pushes the window content down automatically; a click on a menu opens the dropdown, a click elsewhere closes it. Complete example: [`examples/129_gui_menu.dh`](../../examples/129_gui_menu.dh).

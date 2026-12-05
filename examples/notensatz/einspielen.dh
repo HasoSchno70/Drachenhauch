@@ -20,16 +20,16 @@ DIM aufStand AS FLOAT = 0               ' so weit ist sie
 DIM gespielt AS ARRAY OF FLOAT          ' fuenf Zahlen je Note, wie SCORE_FROM_NOTES sie nimmt
 
 SUB tastaturMenue(menu AS INTEGER)
-    DIM u AS INTEGER = GUI_SUBMENU(menu, "MIDI-Tastatur")
+    DIM u AS INTEGER = GUI_SUBMENU(menu, tr$("MIDI-Tastatur"))
     IF NOT MODULE_AVAILABLE("midi") THEN
         eintrag(u, "gibt es in dieser Laufzeit nicht", "")
         RETURN
     END IF
     DIM k AS INTEGER
     FOR k = 0 TO MIDI_IN_COUNT() - 1
-        eintrag(u, MIDI_IN_NAME$(k), "tastatur " + STR$(k))
+        eintrag(u, MIDI_IN_NAME$(k), "tastatur " + STR$(k), "", FALSE)
     NEXT
-    eintrag(u, IIF(MIDI_IN_COUNT() = 0, "keine gefunden", "keine"), "tastatur -1")
+    IF MIDI_IN_COUNT() = 0 THEN eintrag(u, "keine gefunden", "tastatur -1") ELSE eintrag(u, "keine", "tastatur -1")
 END SUB
 
 SUB tastaturWaehlen(k AS INTEGER)
@@ -41,9 +41,9 @@ SUB tastaturWaehlen(k AS INTEGER)
     IF k < 0 THEN RETURN
     TRY
         tastatur = MIDI_IN_OPEN(k)
-        melden(MIDI_IN_NAME$(k) + " ist bereit.")
+        melden(trf$("{1} ist bereit.", [MIDI_IN_NAME$(k)]))
     CATCH e
-        melden(e)
+        melden(ERROR_MESSAGE$(e))
     END TRY
 END SUB
 
@@ -71,7 +71,10 @@ SUB taste(midi AS INTEGER, staerke AS INTEGER, schlag AS FLOAT = 0)
         ARRAY_REMOVE_AT(fest, i)
     END IF
     IF staerke = 0 THEN RETURN
-    IF schreibt AND NOT nimmtAuf AND NOT GUI_MODAL() THEN
+    IF uebt <> "" THEN
+        hoeren(midi, mSys)
+        geuebt(midi)
+    ELSEIF schreibt AND NOT nimmtAuf AND NOT GUI_MODAL() THEN
         IF LEN(gehalten) = 0 THEN
             schreibenAn(mBeat, mSys, SCORE_PITCH_NAME$(stueck, midi, MIN(mBeat, stueckEnde()), mSys), midi)
         ELSE
@@ -108,7 +111,7 @@ SUB aufnehmen()
     fest = []
     abspielen(aufGespielt, SCORE_MEASURE_START(stueck, takt + 1) - aufAb)
     nimmtAuf = TRUE
-    melden("Es geht los nach einem Takt. Leertaste: fertig.")
+    melden(tr$("Es geht los nach einem Takt. Leertaste: fertig."))
 END SUB
 
 ' Das Gespielte als Noten in das Stueck: in die Systeme des Instruments, an dem
@@ -120,7 +123,7 @@ SUB aufnahmeSetzen()
     WEND
     nimmtAuf = FALSE
     IF LEN(gespielt) = 0 THEN
-        melden("Es kam keine Note an" + IIF(tastatur < 0, ": erst unter Noten eine MIDI-Tastatur wählen.", "."))
+        melden(tr$("Es kam keine Note an") + IIF(tastatur < 0, tr$(": erst unter Noten eine MIDI-Tastatur wählen."), "."))
         RETURN
     END IF
     DIM teil AS INTEGER = instrument((mSys - 1) * 4)
@@ -139,7 +142,7 @@ SUB aufnahmeSetzen()
         SCORE_PASTE(stueck, aufAb, SCORE_COPY$(neu, 0, bis, 1, systeme), sys)
         SCORE_FREE(neu)
         waehlen(aufAb, aufAb + bis, sys, sys + systeme - 1, 0)
-        melden(IIF(LEN(gespielt) = 5, "eine Note", STR$(LEN(gespielt) \ 5) + " Noten") + " eingespielt")
+        melden(IIF(LEN(gespielt) = 5, tr$("eine Note eingespielt"), trf$("{1} Noten eingespielt", [STR$(LEN(gespielt) \ 5)])))
     CATCH e
         misslungen(e)
     END TRY
