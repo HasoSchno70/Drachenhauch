@@ -39,6 +39,7 @@ mod pruefen;
 mod linien;
 mod satz;
 mod stelle;
+mod suchen;
 mod tab;
 mod takte;
 mod trommel;
@@ -329,6 +330,20 @@ fn check(r: &mut Ruf) -> Result<(), Fehler> {
     let aus: Vec<[f64; 6]> = p.stueck.pruefen(regeln).iter().map(|b| [
         b.pos as f64 / ppq, b.lang as f64 / ppq, (b.system + 1) as f64, b.regel as f64,
         b.anderes.map(|s| s + 1).unwrap_or(0) as f64, b.ton.map(|t| t as f64).unwrap_or(-1.0),
+    ]).collect();
+    zahlen(r, &aus)
+}
+
+/// Wo ein Motiv steht: je Fund 5 Zahlen.
+fn find(r: &mut Ruf) -> Result<(), Fehler> {
+    let gesucht = r.text(1)?.to_string();
+    let worte = if r.anzahl() > 2 { r.text(2)?.to_string() } else { "pitches".to_string() };
+    let art = suchen::art_lesen(&worte).map_err(|w| r.fehler(&format!("mode '{}' -- erwartet pitches, intervals oder rhythm", w)))?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let ppq = modell::PPQ as f64;
+    let funde = p.stueck.suchen(&gesucht, art).map_err(|e| r.fehler(&e))?;
+    let aus: Vec<[f64; 5]> = funde.iter().map(|f| [
+        f.pos as f64 / ppq, f.lang as f64 / ppq, (f.stimme / modell::MAX_STIMMEN + 1) as f64, (f.stimme % modell::MAX_STIMMEN + 1) as f64, f.versetzt as f64,
     ]).collect();
     zahlen(r, &aus)
 }
@@ -1390,6 +1405,7 @@ modul!("score",
         befehl!("SCORE_PART_RANGE$", "SCORE_PART_RANGE$(score: SCORE, part: INTEGER) AS STRING", part_range),
         befehl!("SCORE_PART_SET_RANGE", "SCORE_PART_SET_RANGE(score: SCORE, part: INTEGER, range: STRING = \"\")", part_set_range),
         befehl!("SCORE_CHECK", "SCORE_CHECK(score: SCORE, rules: STRING = \"range fifths octaves\") AS ARRAY OF FLOAT", check),
+        befehl!("SCORE_FIND", "SCORE_FIND(score: SCORE, notes: STRING, mode: STRING = \"pitches\") AS ARRAY OF FLOAT", find),
         befehl!("SCORE_PART_EXTRACT", "SCORE_PART_EXTRACT(score: SCORE, part: INTEGER) AS SCORE", part_extract),
         befehl!("SCORE_SAVE", "SCORE_SAVE(score: SCORE, path: STRING)", save),
         befehl!("SCORE_SVG$", "SCORE_SVG$(score: SCORE, page: INTEGER = -1) AS STRING", svg_text),
@@ -1520,6 +1536,7 @@ doku!(
         ("SCORE_PART_SET_PAN", "den Platz eines Instruments setzen, -100 (links) bis 100 (rechts)", "set the place of an instrument, -100 (left) to 100 (right)"),
         ("SCORE_PART_RANGE$", "der klingende Umfang eines Instruments wie im Notentext (range=c4-a5); ohne Angabe nach seinem Klang, leer beim Schlagzeug und bei einem Klang, den das Modul nicht kennt", "the sounding range of an instrument as in note text (range=c4-a5); without one after its sound, empty for drums and for a sound the module does not know"),
         ("SCORE_PART_SET_RANGE", "den Umfang eines Instruments setzen, etwa \"c4-a5\"; leer: wieder nach seinem Klang", "set the range of an instrument, like \"c4-a5\"; empty: after its sound again"),
+        ("SCORE_FIND", "wo Noten (Notentext wie c5/4 d e) im Stueck stehen; mode: pitches (dieselben Toene), intervals (dieselben Abstaende, versetzt), rhythm (auch dieselben Notenwerte); je Fund 5 Zahlen: Schlag, Laenge in Vierteln, System, Stimme, um wie viele Halbtoene hoeher", "where notes (note text like c5/4 d e) stand in the piece; mode: pitches (the same pitches), intervals (the same intervals, transposed), rhythm (the same note values too); 5 numbers per find: beat, length in quarter beats, staff, voice, how many semitones higher"),
         ("SCORE_CHECK", "den Satz pruefen: Toene ausserhalb des Umfangs (range), Quint- und Oktavparallelen (fifths, octaves); je Befund 6 Zahlen: Schlag, Laenge in Vierteln, System, Regel (1 range, 2 fifths, 3 octaves), das andere System (0: keins), der Ton (-1: keiner)", "check the score: notes outside the range (range), consecutive fifths and octaves (fifths, octaves); 6 numbers per finding: beat, length in quarter beats, staff, rule (1 range, 2 fifths, 3 octaves), the other staff (0: none), the pitch (-1: none)"),
         ("SCORE_PART_EXTRACT", "ein Instrument als eigenes Stueck (Stimmauszug)", "one instrument as a piece of its own"),
         ("SCORE_FROM_NOTES", "ein Stueck aus gespielten Toenen (je Note Beginn, Dauer in Vierteln, Ton, Anschlag, Spur -- wie SCORE_EVENTS): quantisiert, Triolen, Systeme, Stimmen, Tonart und Schreibweise; options etwa \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\"", "a piece from played notes (per note start, duration in quarter beats, pitch, velocity, track -- like SCORE_EVENTS): quantized, triplets, staves, voices, key and spelling; options like \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\""),
@@ -1692,6 +1709,9 @@ doku!(
         ("grid {} -- erwartet 0.0625 bis 64 Viertel", "grid {} -- expected 0.0625 to 64 quarter beats"),
         ("unbekannter Akkord \"{}\"", "unknown chord \"{}\""),
         ("style \"{}\" -- erwartet hold, beat oder strum", "style \"{}\" -- expected hold, beat or strum"),
+        ("mode '{}' -- erwartet pitches, intervals oder rhythm", "mode '{}' -- expected pitches, intervals or rhythm"),
+        ("notes \"{}\" -- erwartet Noten wie c5/4 d e", "notes \"{}\" -- expected notes like c5/4 d e"),
+        ("notes \"{}\" -- {}", "notes \"{}\" -- {}"),
         ("style \"{}\" -- erwartet hold, beat, strum, arpeggio, alberti oder walking", "style \"{}\" -- expected hold, beat, strum, arpeggio, alberti or walking"),
         ("das Stueck hat keine Akkordsymbole -- erst SCORE_FIND_CHORDS oder \"Am\" im Notentext", "the piece has no chord symbols -- first SCORE_FIND_CHORDS or \"Am\" in the note text"),
         ("names={} -- erwartet on, german, solfege oder off", "names={} -- expected on, german, solfege or off"),
@@ -1961,8 +1981,8 @@ mod tests {
             .filter_map(|z| z.split_once("\", \"").map(|(d, _)| d))
             .collect();
         let bausteine = ["Part {}", "time={} key={} clef={} tempo={}", "lyrics{}", "MusicXML '{}': {}", "{}-step",
-                         "{}-alter", ".mxl: {}", "clef={}", "tempo={}"];
-        let quellen = [include_str!("abc.rs"), include_str!("abc_schreiben.rs"), include_str!("anbau.rs"), include_str!("arrangieren.rs"), include_str!("begleiten.rs"),
+                         "{}-alter", ".mxl: {}", "clef={}", "tempo={}", "time=free {}"];
+        let quellen = [include_str!("abc.rs"), include_str!("abc_schreiben.rs"), include_str!("anbau.rs"), include_str!("arrangieren.rs"), include_str!("begleiten.rs"), include_str!("suchen.rs"),
             include_str!("aus_midi.rs"), include_str!("ausgabe.rs"), include_str!("ausschnitt.rs"),
             include_str!("besetzung.rs"), include_str!("blatt.rs"), include_str!("generalbass.rs"),
             include_str!("glyphen.rs"), include_str!("griffbild.rs"), include_str!("harmonie.rs"), lib,
