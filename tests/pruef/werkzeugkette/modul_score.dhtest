@@ -1633,6 +1633,81 @@ beides zurueck: time=4/4 key=C clef=treble tempo=120 / c5/2 e5/2 | d5/2 b4/2 | c
 schlagzeug: time=4/4 key=C clef=treble tempo=120 / "C" c5/1 | / staff=2 clef=percussion / bd/1 |
   System 2 ist ein Schlagzeug, seine Toene haben keine Stufen
 
+=== der noteneditor sucht noten
+' Weitersuchen ohne Suchtext fragt; "Suchen" waehlt den ersten Fund, F3 den
+' naechsten und am Ende wieder den ersten. "Versetzt suchen" schlaegt die
+' gewaehlten Noten vor und findet sie in jeder Lage; mit Notenwerten zaehlt
+' auch der Rhythmus.
+DIM bildNr AS INTEGER = 0
+SUB wo()
+    PRINT "  gewaehlt "; wVon; " "; wBis; " "; wSys; " "; wStimme; " -- "; GUI_STATUSBAR_TEXT$(status, 0)
+END SUB
+--- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
+--- ersetzen SCREEN(1280, 800, tr$("Noteneditor"), 1)
+SCREEN(1000, 700, tr$("Noteneditor"), 1)
+--- einschub nach GUI_UPDATE()
+    bildNr = bildNr + 1
+    IF bildNr = 3 THEN
+        frisch(SCORE_NEW("c4/4 d e c | c d e c | e f g/2 | staff=2 clef=bass r/1 | g3/4 a b g | r/1 |"), "")
+        schreibt = FALSE
+    END IF
+    IF bildNr = 5 THEN
+        gewaehlt = FALSE
+        tun("weitersuchen")
+        PRINT "frage "; dlgFuer
+        antwort("suchen", 1, "c4 d e")
+        wo()
+        tun("weitersuchen")
+        wo()
+        tun("weitersuchen")
+        wo()
+    END IF
+    IF bildNr = 7 THEN
+        waehlen(0, 3, 1, 1, 1)
+        tun("suchen versetzt")
+        PRINT "vorgabe "; suchVorgabe$()
+        antwort("suchen", 1, suchVorgabe$())
+        wo()
+        tun("weitersuchen")
+        wo()
+        tun("weitersuchen")
+        wo()
+    END IF
+    IF bildNr = 9 THEN
+        tun("suchen")
+        antwort("suchen", 1, "e4/4 f g/4")
+        wo()
+        antwort("suchen", 1, "c7 d7")
+        wo()
+        antwort("suchen", 1, "quark")
+        wo()
+    END IF
+--- vorher
+IMPORT "helfer.dh"
+MKDIR("pakete")
+MKDIR(PATHJOIN("pakete", "score"))
+cargoBauen(SCORE_QUELLE, "score", PATHJOIN(CWD$(), "pakete", "score"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- umgebung
+DHRT_FRAMES=12
+DHRT_NO_AUDIO=1
+DH_NOTEN_ORDNER={fall}
+--- erwartet
+frage suchen
+  gewaehlt 0.0 3.0 1 1 -- Fund 1 von 2
+  gewaehlt 4.0 7.0 1 1 -- Fund 2 von 2
+  gewaehlt 0.0 3.0 1 1 -- Fund 1 von 2
+vorgabe c4/4 d4/4 e4/4
+  gewaehlt 4.0 7.0 1 1 -- Fund 2 von 3
+  gewaehlt 4.0 7.0 2 1 -- Fund 3 von 3, 5 Halbtöne tiefer
+  gewaehlt 0.0 3.0 1 1 -- Fund 1 von 3
+  gewaehlt 0.0 3.0 1 1 -- Nicht gefunden.
+  gewaehlt 0.0 3.0 1 1 -- Nicht gefunden.
+  gewaehlt 0.0 3.0 1 1 -- notes "quark" -- 'quark' ist weder Note noch Pause -- erwartet etwa c4/4, r/8, <c4 e g>/2 oder |
+
 === der noteneditor fasst zeichen an und formt um
 ' Was keine Note ist, laesst sich anklicken: Entf nimmt es weg, Eingabe und
 ' Doppelklick fragen, Pfeile und Maus verschieben (an einer Gabel auch das Ende).
@@ -3312,3 +3387,41 @@ time=4/4 key=C clef=treble tempo=120 / "C" c4/4 e4/4 g4/4 e4/4 | "Am" a4/2 "G7/B
 SCORE_ACCOMPANY: style "bossa" -- erwartet hold, beat, strum, arpeggio, alberti oder walking
 SCORE_ACCOMPANY: System 3 -- erwartet 1 bis 2
 SCORE_ACCOMPANY: das Stueck hat keine Akkordsymbole -- erst SCORE_FIND_CHORDS oder "Am" im Notentext
+
+=== ein motiv suchen
+' Stufe 26: SCORE_FIND genau, versetzt, im Rhythmus, mit Fehlern.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+DIM a AS SCORE = SCORE_NEW("c4/4 d e c | c d e c | e f g/2 | staff=2 clef=bass r/1 | g3/4 a b g | r/1 |")
+PRINT JOIN$(SCORE_FIND(a, "c4 d e"), " ")
+PRINT JOIN$(SCORE_FIND(a, "c4 d e", "intervals"), " ")
+PRINT JOIN$(SCORE_FIND(a, "e4/4 f g/2", mode: "Pitches Rhythm"), " ")
+PRINT LEN(SCORE_FIND(a, "e4/4 f g/4", "pitches rhythm"))
+TRY
+    PRINT LEN(SCORE_FIND(a, "c4 d", "pitch"))
+CATCH f
+    PRINT f
+END TRY
+TRY
+    PRINT LEN(SCORE_FIND(a, "r/4"))
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+0.0 3.0 1.0 1.0 0.0 4.0 3.0 1.0 1.0 0.0
+0.0 3.0 1.0 1.0 0.0 4.0 3.0 1.0 1.0 0.0 4.0 3.0 2.0 1.0 -5.0
+8.0 4.0 1.0 1.0 0.0
+0
+SCORE_FIND: mode 'pitch' -- erwartet pitches, intervals oder rhythm
+SCORE_FIND: notes "r/4" -- erwartet Noten wie c5/4 d e

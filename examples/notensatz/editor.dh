@@ -195,6 +195,10 @@ eintrag(m, "Einfügen", "einfuegen", "Strg+V")
 eintrag(m, "Als Notentext ...", "alstext", "Strg+E")
 eintrag(m, "Alles auswählen", "alles", "Strg+A")
 GUI_MENU_SEPARATOR(m)
+eintrag(m, "Suchen ...", "suchen", "Strg+F")
+eintrag(m, "Versetzt suchen ...", "suchen versetzt", "Strg+Umschalt+F")
+eintrag(m, "Weitersuchen", "weitersuchen", "F3")
+GUI_MENU_SEPARATOR(m)
 eintrag(m, "Angefasstes Zeichen ändern ...", "angefasst aendern")
 DIM miAendern AS INTEGER = punkte[LEN(punkte) - 1]
 auswahlMenu(m, "Auswahl umformen", ["Eine Stufe höher=umformen steps 1", "Eine Stufe tiefer=umformen steps -1", "Eine Terz höher=umformen steps 2", "Eine Terz tiefer=umformen steps -2", "Spiegeln=umformen mirror", "Rückwärts=umformen backwards", "Doppelte Notenwerte=umformen double", "Halbe Notenwerte=umformen halve"])
@@ -1062,6 +1066,8 @@ SUB antwort(wozu AS STRING, a AS INTEGER, t AS STRING)
             zeichenErsetzen(t)
         CASE "akkord"
             angabeSetzen(mBeat, mSys, "akkord", IIF(t = "", "", Q + t + Q))
+        CASE "suchen"
+            suchen(t)
         CASE "text"
             angabeSetzen(IIF(teil[1] = "mark", taktBeginn(), mBeat), IIF(teil[1] = "mark", 1, mSys), teil[1], IIF(t = "", "", teil[1] + "=" + Q + REPLACE$(t, Q, "'") + Q))
         CASE "tempo"
@@ -1082,6 +1088,7 @@ IMPORT "anfassen.dh"
 IMPORT "ueben.dh"
 IMPORT "merken.dh"
 IMPORT "pruefen.dh"
+IMPORT "suchen.dh"
 
 ' ---- Alle Befehle -----------------------------------------------------------
 
@@ -1095,6 +1102,10 @@ SUB tun(befehl AS STRING)
             zuletztZeigen()
         CASE "pruefen"
             pruefenZeigen()
+        CASE "suchen"
+            suchenFragen(x = "versetzt")
+        CASE "weitersuchen"
+            weitersuchen()
         CASE "tasten"
             fensterZeigen(tastenFenster, TRUE)
         CASE "gehe"
