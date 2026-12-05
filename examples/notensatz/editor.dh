@@ -213,6 +213,8 @@ eintrag(m, "Anders schreiben, fis/ges (J)", "anders")
 GUI_MENU_SEPARATOR(m)
 eintrag(m, "Alles höher", "transponieren 1", "Strg+Umschalt+Hoch")
 eintrag(m, "Alles tiefer", "transponieren -1", "Strg+Umschalt+Runter")
+GUI_MENU_SEPARATOR(m)
+eintrag(m, "Satz prüfen ...", "pruefen")
 m = GUI_MENU(oben, tr$("Takt"))
 eintrag(m, "Leeren Takt einfügen", "taktneu", "Strg+I")
 eintrag(m, "Takte anhängen", "taktende", "Strg+Umschalt+I")
@@ -1078,6 +1080,7 @@ IMPORT "zeichen.dh"
 IMPORT "anfassen.dh"
 IMPORT "ueben.dh"
 IMPORT "merken.dh"
+IMPORT "pruefen.dh"
 
 ' ---- Alle Befehle -----------------------------------------------------------
 
@@ -1089,6 +1092,8 @@ SUB tun(befehl AS STRING)
             mitSichern(teil[0])
         CASE "zuletzt"
             zuletztZeigen()
+        CASE "pruefen"
+            pruefenZeigen()
         CASE "tasten"
             fensterZeigen(tastenFenster, TRUE)
         CASE "gehe"
@@ -1653,6 +1658,7 @@ WHILE NOT fertig
     tastaturLesen()
     uebenLesen()
     merkenLesen()
+    pruefenLesen()
     IF dlgFuer <> "" THEN
         DIM a AS INTEGER = GUI_ANSWER(dlg)
         IF a <> 0 THEN
