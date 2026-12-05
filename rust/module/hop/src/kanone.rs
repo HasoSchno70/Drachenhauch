@@ -30,6 +30,8 @@ impl Spiel {
 
     /// Spieler `p` geht in die Roehre `i`, die nach `ziel` fuehrt.
     pub fn einsteigen(&mut self, p: usize, i: usize, ziel: usize, zeit: f64) {
+        // Ein Reittier passt nicht mit hinein.
+        self.absteigen(p, true);
         let f = &mut self.f[p];
         (f.vx, f.vy, f.rx, f.ry) = (0.0, 0.0, 0.0, 0.0);
         f.halt = Some(Halt::Rohr { ding: i, ziel, rest: zeit });

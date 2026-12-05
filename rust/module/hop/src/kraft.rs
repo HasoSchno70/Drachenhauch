@@ -28,7 +28,7 @@ pub struct Wirkt {
 }
 
 /// Hoechstens und mindestens, was der Wert darf.
-fn stellen(k: &mut Werte, name: &str, x: f64) {
+pub fn stellen(k: &mut Werte, name: &str, x: f64) {
     if let Some(Err((a, b))) = k.setzen(name, x) { k.setzen(name, x.clamp(a, b)); }
 }
 
@@ -81,6 +81,16 @@ impl Spiel {
 
     /// Ein Treffer fuer Spieler `p`. Was bis dahin wirkte, faengt ihn ab.
     pub fn treffer(&mut self, p: usize, n: i64, weg: i32, m: Melder) -> bool {
+        // Ein Reittier faengt jeden Treffer ab und laeuft davon.
+        if !self.f[p].tot() && self.f[p].ritt.is_some() {
+            let f = &mut self.f[p];
+            let leben = f.leben;
+            f.leben = leben.saturating_add(n.max(0));
+            let ja = f.verletzen(n, weg, m);
+            f.leben = leben;
+            if ja { self.absteigen(p, true); }
+            return ja;
+        }
         let f = &mut self.f[p];
         let schild = !f.tot() && self.kraefte.iter().any(|w| w.bis.is_none());
         // Wer gesammelt hat, verliert das statt Leben.

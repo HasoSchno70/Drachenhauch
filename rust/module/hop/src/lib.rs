@@ -34,6 +34,7 @@ mod flut;
 mod kanone;
 mod haken;
 mod rad;
+mod reiten;
 mod wippe;
 mod streuen;
 #[cfg(test)]
@@ -78,6 +79,8 @@ mod hakenproben;
 mod radproben;
 #[cfg(test)]
 mod wippenproben;
+#[cfg(test)]
+mod reitproben;
 #[cfg(test)]
 mod bossproben;
 mod seil;
@@ -449,8 +452,10 @@ fn get(r: &mut Ruf) -> Result<(), Fehler> {
     let l = &s.f[wer(r, s, 2)?];
     let name = r.text(1)?.to_lowercase();
     match (name.as_str(), l.k.lesen(&name)) {
-        ("width", _) => r.gib_zahl(l.w as f64),
-        ("height", _) => r.gib_zahl(l.h as f64),
+        // Wer reitet, ist ohne sein Tier so gross.
+        ("width", _) => r.gib_zahl(l.ritt.as_ref().map_or(l.w, |t| t.w) as f64),
+        ("height", _) => r.gib_zahl((l.h - l.ritt.as_ref().map_or(0, |t| t.h)) as f64),
+        ("mount", _) => r.gib_ganz(l.ritt.as_ref().map_or(-1, |t| t.ding as i64)),
         ("shots", _) => r.gib_ganz(s.schuesse().unwrap_or(-1)),
         ("breath_left", _) => r.gib_zahl((l.k.breath - l.atem).max(0.0).round()),
         (_, Some(x)) => r.gib_zahl(x),
@@ -731,6 +736,12 @@ fn hook(r: &mut Ruf) -> Result<(), Fehler> {
     }
 }
 
+fn dismount(r: &mut Ruf) -> Result<(), Fehler> {
+    let (s, p) = figur(r, 1)?;
+    r.gib_bool(s.absteigen(p, false));
+    Ok(())
+}
+
 fn lift(r: &mut Ruf) -> Result<(), Fehler> {
     let (s, p) = figur(r, 1)?;
     r.gib_ganz(s.heben(p).map_or(-1, |i| i as i64));
@@ -892,6 +903,7 @@ modul!("hop",
         befehl!("HOP_ATTACK", "HOP_ATTACK(hop: HOP, reach: INTEGER, height: INTEGER = 0, amount: INTEGER = 1, player: INTEGER = 0) AS INTEGER", attack),
         befehl!("HOP_SHOOT", "HOP_SHOOT(hop: HOP, player: INTEGER = 0) AS INTEGER", shoot),
         befehl!("HOP_HOOK", "HOP_HOOK(hop: HOP, dx: FLOAT, dy: FLOAT, player: INTEGER = 0) AS BOOLEAN", hook),
+        befehl!("HOP_DISMOUNT", "HOP_DISMOUNT(hop: HOP, player: INTEGER = 0) AS BOOLEAN", dismount),
         befehl!("HOP_LIFT", "HOP_LIFT(hop: HOP, player: INTEGER = 0) AS INTEGER", lift),
         befehl!("HOP_THROW", "HOP_THROW(hop: HOP, vx: FLOAT = 200, vy: FLOAT = -140, player: INTEGER = 0) AS BOOLEAN", throw),
         befehl!("HOP_CARRIED", "HOP_CARRIED(hop: HOP, player: INTEGER = 0) AS INTEGER", carried),
@@ -956,8 +968,8 @@ doku!(
         ("HOP_PUSH", "stoesst die Figur; die Steuerung setzt kurz aus", "pushes the hero; the controls pause for a moment"),
         ("HOP_SET_POS", "versetzt die Figur (Mitte der Fuesse)", "moves the hero there (middle of the feet)"),
         ("HOP_SET", "aendert einen Wert der Figur, mit den Namen aus hero (speed, jump_height, air_jumps ...)", "changes a value of the hero, by the names of hero (speed, jump_height, air_jumps ...)"),
-        ("HOP_GET", "ein Wert der Figur, dazu width und height, wie gross sie gerade ist, breath_left, wie viele Millisekunden die Luft noch reicht, und shots, wie oft sie schiessen kann (-1 = beliebig oft)",
-                    "a value of the hero, also width and height, how big it is right now, breath_left, for how many milliseconds the air lasts, and shots, how often it can shoot (-1 = any number of times)"),
+        ("HOP_GET", "ein Wert der Figur, dazu width und height, wie gross sie gerade ist (ohne Reittier), mount, das Reittier (-1 = keins), breath_left, wie viele Millisekunden die Luft noch reicht, und shots, wie oft sie schiessen kann (-1 = beliebig oft)",
+                    "a value of the hero, also width and height, how big it is right now (without a mount), mount, the mount (-1 = none), breath_left, for how many milliseconds the air lasts, and shots, how often it can shoot (-1 = any number of times)"),
         ("HOP_BOOST_LEFT", "wie viele Millisekunden ein boost auf diesen Wert noch wirkt, 0 = keiner, -1 = bis zum naechsten Treffer", "for how many milliseconds a boost of this value lasts, 0 = none, -1 = until the next hit"),
         ("HOP_HURT", "verletzt die Figur; FALSE, solange sie nach einem Treffer sicher ist", "hurts the hero; FALSE while it is safe after a hit"),
         ("HOP_HEALTH", "Leben der Figur, 0 = tot", "the hero's health, 0 = dead"),
@@ -967,8 +979,8 @@ doku!(
         ("HOP_PLAYERS", "wie viele mitspielen", "how many play along"),
         ("HOP_COUNT", "wie viel gesammelt ist (gives)", "how much has been collected (gives)"),
         ("HOP_SET_COUNT", "setzt einen Zaehler", "sets a count"),
-        ("HOP_NEXT$", "das naechste Ereignis, \"\" = keins mehr: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, secret, loop, pipe, fire, warp, hook, goal",
-                      "the next event, \"\" = none left: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, secret, loop, pipe, fire, warp, hook, goal"),
+        ("HOP_NEXT$", "das naechste Ereignis, \"\" = keins mehr: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, secret, loop, pipe, fire, warp, hook, mount, dismount, goal",
+                      "the next event, \"\" = none left: jump, land, dash, splash, item, enter, checkpoint, spring, switch, door, locked, break, stomp, hit, phase, call, kill, shoot, burst, hurt, crush, dead, secret, loop, pipe, fire, warp, hook, mount, dismount, goal"),
         ("HOP_EVENT_THING", "das Ding des Ereignisses, -1 ohne", "the thing of the event, -1 without one"),
         ("HOP_EVENT_PLAYER", "der Spieler, dem es geschah, ab 0; -1 = keinem", "the player it happened to, from 0; -1 = none"),
         ("HOP_EVENT_X", "wo es geschah", "where it happened"),
@@ -994,6 +1006,7 @@ doku!(
         ("HOP_THING_HURT", "trifft einen Gegner; FALSE, solange er nach einem Treffer sicher ist", "hits an enemy; FALSE while it is safe after a hit"),
         ("HOP_THING_SET_INPUT", "lenkt einen Gegner mit free, wie HOP_SET_INPUT die Figur", "steers an enemy with free, like HOP_SET_INPUT the hero"),
         ("HOP_ATTACK", "ein Hieb nach vorn, reach Pixel weit; liefert, wie viele Gegner und Bloecke er traf", "a blow to the front, reach pixels far; returns how many enemies and blocks it hit"),
+        ("HOP_DISMOUNT", "steigt vom Reittier (ride unter item) ab; es bleibt stehen, wo es war. FALSE = sie reitet nicht", "gets off the mount (ride in item); it stays where it was. FALSE = the hero is not riding"),
         ("HOP_HOOK", "wirft den Enterhaken (hook unter hero) in diese Richtung; liefert, ob er griff. Er greift nur in der Luft, in die erste feste Kachel ueber ihr in Reichweite", "throws the grappling hook (hook in hero) in this direction; returns whether it caught. It only works in the air, into the first solid tile above the hero within reach"),
         ("HOP_SHOOT", "die Figur schiesst nach vorn, wie unter hero bei shoot steht; liefert den Schuss, -1 = gerade nicht", "the hero shoots to the front, as shoot says in hero; returns the shot, -1 = not now"),
         ("HOP_LIFT", "hebt die Kiste vor der Figur ueber den Kopf und liefert ihre Nummer, -1 = keine da oder kein Platz",

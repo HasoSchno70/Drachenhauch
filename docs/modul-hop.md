@@ -175,7 +175,7 @@ Millisekunden.
 |---|---|---|
 | `tile 16` | Seite einer Kachel, gerade, 4 bis 256 | keine |
 | `hero` | die Figur | siehe unten |
-| `item name` | etwas zum Einsammeln | `size b h`, `gives zähler [menge]`, `heals n`, `safe ms`, `boost wert zahl [ms]`, `boost wert zahl hit`, `back ms` |
+| `item name` | etwas zum Einsammeln | `size b h`, `gives zähler [menge]`, `heals n`, `safe ms`, `boost wert zahl [ms]`, `boost wert zahl hit`, `ride`, `back ms` |
 | `mark name` | eine Stelle, die meldet, wenn die Figur sie betritt | `size b h`, `checkpoint`, `air`, `bounce px`, `launch x [y]`, `wind x y`, `opens tür [ms]`, `toggles tür`, `holds tür [ms]`, `leads marke [richtung] [ms]`, `cannon x y [ms]` |
 | `platform name` | eine Plattform | `size b h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `grip x`, `blink ms [ms] [ms]`, `falls ms`, `back ms`, `tilt [grad] [ms]` |
 | `enemy name` | ein Gegner | siehe unten |
@@ -333,6 +333,33 @@ das Seil weg; in den Spielstand kommt es nicht. `HOP_HOOK` liefert, ob er griff.
 ```basic
 IF KEY_HIT(KEY_Z) THEN HOP_HOOK(h, HOP_FACING(h), -2)
 ```
+
+### Reittiere
+
+```text
+item pferd
+  size 24 16
+  ride
+  boost speed 260
+  boost jump_height +30
+  back 5000
+```
+
+Ein Gegenstand mit `ride` wird nicht eingesammelt, er trägt die Figur: Wer ihn berührt,
+steigt auf (Ereignis `mount`), wenn über ihm Platz für beide ist. Dann steht sie auf ihm,
+ist um ihn größer, und seine `boost`-Zeilen gelten für sie, für sie allein und ohne Zeit,
+bis sie absteigt. Ducken, Rollen, Klettern, Seile und Kisten gehen nicht, solange sie
+reitet.
+
+Einen Treffer fängt das Reittier ab: Die Figur verliert kein Leben, wird zurückgestoßen,
+ist eine Weile sicher, und das Tier läuft davon (`dismount`); mit `back` steht es später
+wieder an seinem Platz. So auch, wenn sie stirbt, durch eine Röhre geht oder versetzt
+wird. `HOP_DISMOUNT(h)` setzt sie ab, das Tier bleibt dann stehen; aufsteigen kann sie
+wieder, sobald sie es einmal losgelassen hat.
+
+`HOP_GET(h, "mount")` nennt das Reittier (-1 = keins), `width` und `height` die Figur
+ohne es, `HOP_Y` die Höhe ihrer Füße auf ihm. Das Tier geht unter ihr mit und schaut,
+wohin sie schaut (`HOP_THING_FACING`); sein Zustand ist `carried`.
 
 ### Gegner
 
@@ -758,6 +785,7 @@ Was geschah, holt `HOP_NEXT$` ab, eines nach dem anderen, bis `""` kommt:
 |---|---|
 | `jump`, `land`, `dash`, `grab`, `splash` | gesprungen, gelandet, Sprint, an einer Kante oder einem Seil, ins Wasser |
 | `hook` | der Enterhaken hat gegriffen |
+| `mount`, `dismount` | auf ein Reittier gestiegen, von ihm herunter (`HOP_EVENT_THING` nennt es) |
 | `item` | etwas eingesammelt (`gives` hat schon gezählt) |
 | `roll`, `charge` | losgerollt, sich ein Stück aufgeladen |
 | `loop` | in einen Looping gefahren |
@@ -996,7 +1024,7 @@ einem Level mit `scroll` bleibt es ein Bild.
 | `HOP_PUSH(hop, vx, vy, player = 0)` | stößt sie; die Steuerung setzt kurz aus |
 | `HOP_SET_POS(hop, x, y, player = 0)` | versetzt sie (Mitte der Füße); ein Fehler, wenn dort kein Platz ist |
 | `HOP_SET(hop, name, value, player = 0)` | ändert einen Wert der Figur |
-| `HOP_GET(hop, name, player = 0)` | ein Wert der Figur, dazu `width` und `height`, wie groß sie gerade ist, `breath_left`, wie viele ms die Luft noch reicht, und `shots`, wie oft sie noch schießen kann (-1 = beliebig oft) |
+| `HOP_GET(hop, name, player = 0)` | ein Wert der Figur, dazu `width` und `height`, wie groß sie gerade ist (ohne Reittier), `mount`, das Reittier (-1 = keins), `breath_left`, wie viele ms die Luft noch reicht, und `shots`, wie oft sie noch schießen kann (-1 = beliebig oft) |
 | `HOP_BOOST_LEFT(hop, name)` | wie viele ms ein `boost` auf diesen Wert noch wirkt, 0 = keiner, -1 = bis zum nächsten Treffer |
 | `HOP_HURT(hop, amount = 1, player = 0)` | verletzt sie; `FALSE`, solange sie nach einem Treffer sicher ist |
 | `HOP_HEALTH(hop, player = 0)` | ihr Leben, 0 = tot |
@@ -1027,6 +1055,7 @@ einem Level mit `scroll` bleibt es ein Bild.
 | `HOP_THING_HURT(hop, thing, amount = 1)` | trifft einen Gegner; `FALSE`, solange er nach einem Treffer sicher ist |
 | `HOP_THING_SET_INPUT(hop, thing, x, y, jump = FALSE, run = FALSE, dash = FALSE)` | lenkt einen Gegner mit `free` |
 | `HOP_ATTACK(hop, reach, height = 0, amount = 1, player = 0)` | ein Hieb nach vorn, so viele Pixel weit; liefert, wie viele Gegner und Blöcke er traf |
+| `HOP_DISMOUNT(hop, player = 0)` | steigt vom Reittier (`ride` unter `item`) ab; es bleibt stehen, wo es war. FALSE = sie reitet nicht |
 | `HOP_HOOK(hop, dx, dy, player = 0)` | wirft den Enterhaken (`hook` unter `hero`) in diese Richtung; liefert, ob er griff. Er greift nur in der Luft, in die erste feste Kachel über ihr in Reichweite |
 | `HOP_SHOOT(hop, player = 0)` | schießt nach vorn, wie bei `shoot` steht; liefert den Schuss, -1 = gerade nicht |
 | `HOP_LIFT(hop, player = 0)` | hebt die Kiste vor der Figur über den Kopf, sonst die unter ihr, und liefert ihre Nummer, -1 = keine da oder kein Platz |

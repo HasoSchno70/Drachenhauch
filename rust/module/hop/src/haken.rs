@@ -12,7 +12,7 @@ impl Spiel {
         let (bau, weit) = self.k.haken?;
         let f = &self.f[p];
         let frei = !f.tot() && !f.boden && f.seil.is_none() && f.halt.is_none() && f.bahn.is_none()
-            && f.griff.is_none() && f.last.is_none() && !f.klettert && !f.nass;
+            && f.griff.is_none() && !f.beladen() && !f.klettert && !f.nass;
         if !frei { return Some(false); }
         let hand = (f.mitte() as f64, f.y as f64);
         let l = (dx * dx + dy * dy).sqrt();

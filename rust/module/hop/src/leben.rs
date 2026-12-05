@@ -140,6 +140,8 @@ impl Spiel {
 
     fn wiederkommen(&mut self, i: usize) {
         let d = &self.w.dinge[i];
+        // Wer getragen wird, ist nicht weg.
+        if d.getragen { return; }
         if d.sorte == Sorte::Kiste {
             if d.an && !d.frisch && self.w.zeit >= d.weg + KISTE_ZURUECK && self.kiste_passt(i) { self.heim(i); }
             return;

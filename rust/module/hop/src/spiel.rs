@@ -99,7 +99,8 @@ pub fn ding_bauen(k: &Katalog, bau: usize, (x, y, w, h): (i32, i32, i32, i32)) -
 fn lage_von(w: &Welt, f: &Figur) -> (f64, f64) {
     if let Some(b) = f.bahn { return b.fuss; }
     let x = f.x as f64 + f.w as f64 / 2.0 + f.rx;
-    let mut y = f.fuss() as f64 + if f.boden { 0.0 } else { f.ry };
+    // Wer reitet, steht auf seinem Tier.
+    let mut y = f.fuss() as f64 + if f.boden { 0.0 } else { f.ry } - f.ritt.as_ref().map_or(0, |r| r.h) as f64;
     if f.boden {
         if let Some((n, schraeg)) = w.boden_unter(f.mitte(), f.fuss(), f.w / 2 + 1) {
             let ecke = |x: i32| w.art_bei(x, f.fuss()).schraeg();
@@ -434,6 +435,7 @@ impl Spiel {
         for f in &mut self.f { f.neu = lage_von(&self.w, f); }
         for i in 0..self.w.dinge.len() { if self.w.dinge[i].da { self.ding_lage(i); } }
         self.lasten();
+        self.reittiere();
         let steht = self.am_ziel != 0 || self.f.iter().all(|f| f.tot());
         if let Some(k) = &mut self.kamera { k.schritt(&Sicht { steht, ..sicht(&self.w, &self.f, &self.karte) }); }
         for p in 0..self.f.len() {
@@ -709,6 +711,10 @@ impl Spiel {
     }
 
     fn aufnehmen(&mut self, p: usize, i: usize) {
+        if self.k.bauten[self.w.dinge[i].bau].reitet {
+            self.aufsteigen(p, i);
+            return;
+        }
         self.entfernen(i);
         if let Some((name, n)) = &self.k.bauten[self.w.dinge[i].bau].gibt {
             let z = self.zaehler.entry(name.to_lowercase()).or_insert(0);

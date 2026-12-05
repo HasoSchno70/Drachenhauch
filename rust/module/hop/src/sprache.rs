@@ -37,6 +37,8 @@ pub struct Bau {
     pub heilt: i64,
     pub schutz: f64,
     pub kraefte: Vec<Kraft>,
+    /// item: ein Reittier statt etwas zum Aufsammeln.
+    pub reitet: bool,
     pub speicher: bool,
     pub steg: bool,
     /// platform, door, block, crate: wie glatt es darauf ist.
@@ -138,9 +140,9 @@ struct Verweis { von: usize, wie: Zeigt, name: String, zeile: usize }
 
 /// Die Koepfe der Dinge und was darunter stehen darf.
 const KOEPFE: [(&str, Sorte, &str); 9] = [
-    ("item", Sorte::Gegenstand, "size, gives, heals, safe, boost, back"),
+    ("item", Sorte::Gegenstand, "size, gives, heals, safe, boost, ride, back"),
     ("mark", Sorte::Marke, "size, checkpoint, air, bounce, launch, wind, opens, toggles, holds, leads"),
-    ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge, grip, blink, falls, back"),
+    ("platform", Sorte::Plattform, "size, move, loop, time, wait, bridge, grip, blink, falls, tilt, back"),
     ("enemy", Sorte::Gegner, "size, walk, edge, crawl, hop, chase, fly, move, loop, time, wait, wave, shoot, calls, phase, stomp, shell, damage, drops, back, free"),
     ("shot", Sorte::Schuss, "size, speed, gravity, damage, time, aim, friendly"),
     ("door", Sorte::Tuer, "size, key, open, grip"),
@@ -592,6 +594,7 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
             bis = 3;
         }
         (Gegenstand, "heals") => { b.heilt = ganz(w, 1, n, 1, 1_000_000)?; bis = 2; }
+        (Gegenstand, "ride") => b.reitet = true,
         (Gegenstand, "safe") => { b.schutz = ganz(w, 1, n, 10, 1_000_000)? as f64 / 1000.0; bis = 2; }
         (Gegenstand, "boost") => {
             let name = name()?.to_lowercase();

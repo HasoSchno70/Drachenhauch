@@ -176,7 +176,7 @@ are pixels, speeds pixels per second, times milliseconds.
 |---|---|---|
 | `tile 16` | side of a tile, even, 4 to 256 | none |
 | `hero` | the hero | see below |
-| `item name` | something to collect | `size w h`, `gives count [amount]`, `heals n`, `safe ms`, `boost value number [ms]`, `boost value number hit`, `back ms` |
+| `item name` | something to collect | `size w h`, `gives count [amount]`, `heals n`, `safe ms`, `boost value number [ms]`, `boost value number hit`, `ride`, `back ms` |
 | `mark name` | a spot that reports when the hero enters it | `size w h`, `checkpoint`, `air`, `bounce px`, `launch x [y]`, `wind x y`, `opens door [ms]`, `toggles door`, `holds door [ms]`, `leads mark [direction] [ms]`, `cannon x y [ms]` |
 | `platform name` | a platform | `size w h`, `move x y`, `loop`, `time ms`, `wait ms`, `bridge`, `grip x`, `blink ms [ms] [ms]`, `falls ms`, `back ms`, `tilt [degrees] [ms]` |
 | `enemy name` | an enemy | see below |
@@ -332,6 +332,33 @@ go into the saved game. `HOP_HOOK` returns whether it caught.
 ```basic
 IF KEY_HIT(KEY_Z) THEN HOP_HOOK(h, HOP_FACING(h), -2)
 ```
+
+### Mounts
+
+```text
+item pferd
+  size 24 16
+  ride
+  boost speed 260
+  boost jump_height +30
+  back 5000
+```
+
+An item with `ride` is not collected, it carries the hero: whoever touches it gets on
+(event `mount`), if there is room for both above it. Then the hero stands on it, is
+taller by its height, and its `boost` lines apply to the hero, to that hero alone and
+without a time limit, until they get off. Ducking, rolling, climbing, ropes and crates do
+not work while riding.
+
+The mount takes a hit for the hero: no health is lost, the hero is knocked back and safe
+for a while, and the mount runs off (`dismount`); with `back` it stands at its place again
+later. The same happens when the hero dies, goes through a pipe or is moved.
+`HOP_DISMOUNT(h)` lets the hero get off, and the mount stays where it is; the hero can get
+on again once they have let go of it.
+
+`HOP_GET(h, "mount")` gives the mount (-1 = none), `width` and `height` the hero without
+it, `HOP_Y` the height of the hero's feet on it. The mount moves along under the hero and
+faces where the hero faces (`HOP_THING_FACING`); its state is `carried`.
 
 ### Enemies
 
@@ -751,6 +778,7 @@ press itself.
 |---|---|
 | `jump`, `land`, `dash`, `grab`, `splash` | jumped, landed, dashed, at a ledge or a rope, into the water |
 | `hook` | the grappling hook caught |
+| `mount`, `dismount` | got on a mount, got off it (`HOP_EVENT_THING` gives it) |
 | `item` | something was collected (`gives` has already counted) |
 | `roll`, `charge` | started to roll, charged up a bit |
 | `loop` | rode into a loop |
@@ -988,7 +1016,7 @@ END IF
 | `HOP_PUSH(hop, vx, vy, player = 0)` | pushes the hero; the controls pause for a moment |
 | `HOP_SET_POS(hop, x, y, player = 0)` | moves the hero there (middle of the feet); an error if there is no room |
 | `HOP_SET(hop, name, value, player = 0)` | changes a value of the hero |
-| `HOP_GET(hop, name, player = 0)` | a value of the hero, also `width` and `height`, how big it is right now, `breath_left`, for how many ms the air lasts, and `shots`, how often it can still shoot (-1 = any number of times) |
+| `HOP_GET(hop, name, player = 0)` | a value of the hero, also `width` and `height`, how big it is right now (without a mount), `mount`, the mount (-1 = none), `breath_left`, for how many ms the air lasts, and `shots`, how often it can still shoot (-1 = any number of times) |
 | `HOP_BOOST_LEFT(hop, name)` | for how many ms a `boost` of this value still lasts, 0 = none, -1 = until the next hit |
 | `HOP_HURT(hop, amount = 1, player = 0)` | hurts the hero; `FALSE` while it is safe after a hit |
 | `HOP_HEALTH(hop, player = 0)` | the hero's health, 0 = dead |
@@ -1019,6 +1047,7 @@ END IF
 | `HOP_THING_HURT(hop, thing, amount = 1)` | hits an enemy; `FALSE` while it is safe after a hit |
 | `HOP_THING_SET_INPUT(hop, thing, x, y, jump = FALSE, run = FALSE, dash = FALSE)` | steers an enemy with `free` |
 | `HOP_ATTACK(hop, reach, height = 0, amount = 1, player = 0)` | a blow to the front, this many pixels far; returns how many enemies and blocks it hit |
+| `HOP_DISMOUNT(hop, player = 0)` | gets off the mount (`ride` in `item`); it stays where it was. FALSE = the hero is not riding |
 | `HOP_HOOK(hop, dx, dy, player = 0)` | throws the grappling hook (`hook` in `hero`) in this direction; returns whether it caught. It only works in the air, into the first solid tile above the hero within reach |
 | `HOP_SHOOT(hop, player = 0)` | shoots to the front, as `shoot` says; returns the shot, -1 = not now |
 | `HOP_LIFT(hop, player = 0)` | lifts the crate in front of the hero overhead, otherwise the one below, and returns its number, -1 = none there or no room |

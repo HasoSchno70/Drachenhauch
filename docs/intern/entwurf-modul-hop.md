@@ -644,3 +644,19 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   zählt dabei nicht gegen sich selbst (`Welt::ohne`).
 * **Ohne Last wird sie gerade:** Eine Wippe, die schief stehen bleibt, sähe aus wie ein
   Fehler im Level, und wer zurückkommt, fände sie anders vor.
+
+**Stufe 32** (2026-12-05): Reittiere.
+
+* **Ein Reittier ist ein Gegenstand mit `ride`,** keine neue Art: Karte, Editor,
+  Zeichenhilfe und Spielstand kennen es schon. Getragen ist es nicht `da`, wie eine Kiste
+  über dem Kopf, und `reittiere` führt es jeden Schritt unter der Figur mit.
+* **Die Figur ist um das Tier größer** (`Ritt::h`, in `hoch`), wie um eine Kiste: Wände,
+  Decken und Tritte gelten für beide zusammen. Gezeichnet wird sie auf ihm (`lage_von`),
+  `HOP_GET` nennt ihre eigene Größe.
+* **Seine Werte gelten je Spieler,** anders als `boost` von Gegenständen: Die Figur merkt
+  sich, was vorher galt (`Ritt::sonst`), und stellt es beim Absitzen zurück.
+* **Absitzen kann die Figur allein** (`Figur::absitzen` beim Tod und beim Versetzen); wo
+  das Spiel nicht dabei ist, hinterlässt sie das Tier in `abgesessen`, und der nächste
+  Schritt lässt es davonlaufen.
+* **Wieder aufsteigen erst nach dem Loslassen:** Das Bit in `drin` steht noch vom
+  Aufsteigen, weil ein getragenes Ding nicht berührt wird.
