@@ -558,3 +558,16 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   Luft weiter auf Gegner fällt, zählt weiter.
 * **Ein Ereignis hat jetzt eine Zahl dazu** (`Ereignis::n`), statt einen eigenen Befehl
   für die Kette. Andere Ereignisse können sie später nutzen, ohne neuen Befehl.
+
+**Stufe 27** (2026-12-05): Gegner stehen einander im Weg.
+
+* **Nur mit `bump`.** Ohne die Zeile gehen Gegner weiter durcheinander hindurch, wie bisher;
+  Level, die das brauchen (ein Schwarm, der sich überholt), bleiben, wie sie sind.
+* **Ein anderer Gegner ist für `lenken` wie eine Wand,** nur auf der Seite, auf der seine
+  Mitte liegt. Stecken zwei schon ineinander (beide am selben Ort gesetzt), laufen sie so
+  auseinander statt festzuhängen.
+* **Geschoben wird nicht.** Wer gehen will, kehrt um; wer jagt, bleibt stehen. Schieben
+  hieße, dass ein Gegner den anderen über eine Kante drückt, und das wäre eine Regel mehr,
+  die man im Level nicht sieht.
+* **Fliegende zählen nicht,** weder als Hindernis noch selbst: Sie folgen ihrer Bahn.
+  Ein rutschender Panzer trifft wie bisher, ein liegender steht im Weg.

@@ -62,6 +62,8 @@ mod streuproben;
 #[cfg(test)]
 mod folgeproben;
 #[cfg(test)]
+mod stossproben;
+#[cfg(test)]
 mod bossproben;
 mod seil;
 mod spiel;

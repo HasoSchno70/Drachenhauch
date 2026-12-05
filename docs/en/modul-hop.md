@@ -324,6 +324,7 @@ combination:
 |---|---|
 | `walk` | walks and turns around at walls |
 | `edge` | also turns around at edges |
+| `bump` | also turns around at other enemies on the ground; when chasing, it stops behind them |
 | `crawl` | crawls along floors, walls and ceilings, around corners too; with `edge` it stays on its side |
 | `hop ms` | jumps this often; without `walk` it only moves on while jumping |
 | `chase px` | walks towards the hero when it is this close |
@@ -940,8 +941,9 @@ releases it ten seconds after its end.
 
 Slopes up to 45 degrees; only a loop (`loop`), a circle standing on the
 ground, is round. No rotating platforms (that is what `physics2d` is for). A
-level has at most 4 million tiles and 100,000 things. Enemies do not get in
-each other's way.
+level has at most 4 million tiles and 100,000 things. Enemies only get in each
+other's way with `bump`, and even then only for the one that walks: nobody pushes
+another one, and flying enemies do not count.
 
 ## Errors
 

@@ -65,6 +65,8 @@ pub struct Bau {
     pub kante: bool,
     pub fliegt: bool,
     pub kriecht: bool,
+    /// Andere Gegner am Boden stehen ihm im Weg.
+    pub stoesst: bool,
     pub frei: bool,
     pub huepft: u32,
     pub jagt: i32,
@@ -609,6 +611,7 @@ fn bau_zeile(b: &mut Bau, w: &[String]) -> Result<Option<Zeigt>, String> {
         (Gegner, "edge") => b.kante = true,
         (Gegner, "fly") => b.fliegt = true,
         (Gegner, "crawl") => b.kriecht = true,
+        (Gegner, "bump") => b.stoesst = true,
         (Gegner, "free") => b.frei = true,
         (Gegner, "hop") => { b.huepft = zeit(1, 10)?; bis = 2; }
         (Gegner, "chase") => { b.jagt = ganz(w, 1, n, 1, 100_000)? as i32; bis = 2; }

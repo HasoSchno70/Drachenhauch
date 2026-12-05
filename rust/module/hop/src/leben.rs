@@ -381,10 +381,17 @@ impl Spiel {
         let w = &self.w;
         let tief = (l.w / 2 + 2).min(w.t - 1);
         let abgrund = |r: i32| b.kante && l.boden && !w.grund(l.mitte() + r, l.fuss(), tief);
-        let zu = |r: i32| l.wand_bei(w, r) || abgrund(r);
+        // Mit `bump` steht ihm ein anderer Gegner am Boden im Weg, der auf dieser Seite liegt.
+        // Wer schon in ihm steckt, kommt so nur von ihm weg.
+        let andere = |r: i32| b.stoesst && w.wesen.iter().any(|&j| {
+            let d = &w.dinge[j];
+            j != i && d.da && d.leib.is_some() && !self.k.bauten[d.bau].fliegt
+                && (d.x + d.w / 2 - l.mitte()).signum() == r && d.trifft(l.x + r * 2, l.y, l.w, l.h)
+        });
+        let zu = |r: i32| l.wand_bei(w, r) || abgrund(r) || andere(r);
         let mut r = 0;
         if jagt {
-            if dx.abs() > 2 && !abgrund(dx.signum()) { r = dx.signum(); }
+            if dx.abs() > 2 && !abgrund(dx.signum()) && !andere(dx.signum()) { r = dx.signum(); }
         } else if b.geht || b.huepft > 0 {
             r = if !zu(l.blick) { l.blick } else if !zu(-l.blick) { -l.blick } else { 0 };
         }

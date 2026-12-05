@@ -325,6 +325,7 @@ Zeilen, beliebig kombiniert:
 |---|---|
 | `walk` | läuft und dreht an Wänden um |
 | `edge` | dreht auch an Kanten um |
+| `bump` | dreht auch an anderen Gegnern am Boden um; jagt er, bleibt er hinter ihnen stehen |
 | `crawl` | kriecht an Boden, Wänden und Decken entlang, auch um Ecken; mit `edge` bleibt er auf seiner Seite |
 | `hop ms` | springt so oft; ohne `walk` kommt er nur im Sprung voran |
 | `chase px` | läuft auf die Figur zu, wenn sie so nah ist |
@@ -948,7 +949,8 @@ sie zehn Sekunden nach seinem Ende frei.
 Schrägen bis 45 Grad; rund geht es nur im Looping (`loop`), der als Kreis
 über dem Boden steht. Keine drehenden Plattformen (dafür gibt es `physics2d`).
 Ein Level hat höchstens 4 Millionen Kacheln und 100 000 Dinge. Gegner stehen
-einander nicht im Weg.
+einander nur mit `bump` im Weg, und auch dann nur, wer selbst geht: Niemand schiebt
+einen anderen, und wer fliegt, zählt nicht.
 
 ## Fehler
 
