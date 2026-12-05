@@ -125,7 +125,7 @@ impl Bau {
 fn schritte(ms: i64) -> u32 { ((ms as f64 / 1000.0 * JE_SEKUNDE).round() as u32).max(1) }
 
 /// Ein Name, der auf ein anderes Ding zeigt; aufgeloest am Ende der Datei.
-enum Zeigt { Schaltet(Schalt), Schiesst(u32, i32), Ruft(u32, usize), Phase(i64), Laesst, Leitet(i32), Held(f64, Option<String>) }
+enum Zeigt { Schaltet(Schalt), Schiesst(u32, i32), Ruft(u32, usize), Phase(i64), Laesst, Leitet(i32), Held(f64, Option<String>), Streut(u32) }
 struct Verweis { von: usize, wie: Zeigt, name: String, zeile: usize }
 
 /// Die Koepfe der Dinge und was darunter stehen darf.
@@ -201,6 +201,9 @@ pub struct Katalog {
     pub gross: (i32, i32),
     /// Womit die Figur schiesst, die Pause danach (Sekunden) und der Zaehler, den es kostet.
     pub schuss: Option<(usize, f64, Option<String>)>,
+    /// Was die Figur bei einem Treffer verliert: der Gegenstand, der den Zaehler
+    /// gibt, und wie viele davon hoechstens umherfliegen.
+    pub streut: Option<(usize, u32)>,
     pub bauten: Vec<Bau>,
     pub levels: Vec<Level>,
 }
@@ -309,7 +312,7 @@ pub fn lesen(quelle: &str, name: &str) -> Result<Katalog, String> {
 }
 
 fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
-    let mut k = Katalog { name: name.into(), t: 16, werte: Werte::default(), gross: (12, 22), schuss: None, bauten: vec![], levels: vec![] };
+    let mut k = Katalog { name: name.into(), t: 16, werte: Werte::default(), gross: (12, 22), schuss: None, streut: None, bauten: vec![], levels: vec![] };
     // Zeichen eines Levels: (Level, Zeichen, Name, Zeile) -- aufgeloest, wenn alles gelesen ist.
     let mut offen: Vec<(usize, char, String, Option<u8>, usize)> = vec![];
     let mut verweise: Vec<Verweis> = vec![];
@@ -402,7 +405,7 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
     let mut phasen = vec![];
     for v in verweise {
         let i = k.bauten.iter().position(|b| gleich(&b.name, &v.name)).ok_or_else(|| (v.zeile, format!("ein Ding {} gibt es nicht", v.name)))?;
-        let soll = match v.wie { Zeigt::Schaltet(_) => Some(Sorte::Tuer), Zeigt::Schiesst(..) | Zeigt::Held(..) => Some(Sorte::Schuss), Zeigt::Ruft(..) | Zeigt::Phase(_) => Some(Sorte::Gegner), Zeigt::Leitet(_) => Some(Sorte::Marke), Zeigt::Laesst => None };
+        let soll = match v.wie { Zeigt::Schaltet(_) => Some(Sorte::Tuer), Zeigt::Schiesst(..) | Zeigt::Held(..) => Some(Sorte::Schuss), Zeigt::Streut(_) => Some(Sorte::Gegenstand), Zeigt::Ruft(..) | Zeigt::Phase(_) => Some(Sorte::Gegner), Zeigt::Leitet(_) => Some(Sorte::Marke), Zeigt::Laesst => None };
         if soll.is_some_and(|s| s != k.bauten[i].sorte) {
             let was = KOEPFE.iter().find(|p| Some(p.1) == soll).map_or("", |p| p.0);
             return Err((v.zeile, format!("{} steht hier fuer ein Ding der Art {}", v.name, was)));
@@ -410,6 +413,11 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
         if let Zeigt::Held(pause, kostet) = v.wie {
             if !k.bauten[i].freund { return Err((v.zeile, format!("{} braucht friendly, sonst trifft er die Figur", v.name))); }
             k.schuss = Some((i, pause, kostet));
+            continue;
+        }
+        if let Zeigt::Streut(n) = v.wie {
+            if k.bauten[i].gibt.as_ref().is_none_or(|g| g.1 <= 0) { return Err((v.zeile, format!("{} braucht gives mit mehr als 0, sonst gibt es nichts zu verlieren", v.name))); }
+            k.streut = Some((i, n));
             continue;
         }
         let b = &mut k.bauten[v.von];
@@ -420,7 +428,7 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
             Zeigt::Phase(n) => { b.phase = Some((i, n)); phasen.push((v.von, v.zeile)); }
             Zeigt::Laesst => b.laesst = Some(i),
             Zeigt::Leitet(t) => b.leitet = Some((i, t)),
-            Zeigt::Held(..) => {}
+            Zeigt::Held(..) | Zeigt::Streut(_) => {}
         }
     }
     // Jede Phase kommt mit weniger Leben als die davor; so ist keine zweimal dran.
@@ -496,9 +504,14 @@ fn held_zeile(k: &mut Katalog, w: &[String]) -> Result<Option<Zeigt>, String> {
         let kostet = if w.len() > 3 { Some(name(3)?.to_lowercase()) } else { None };
         return ende(w, 4).map(|_| Some(Zeigt::Held(pause, kostet)));
     }
+    if w[0] == "scatter" {
+        w.get(1).filter(|n| ist_name(n)).ok_or("scatter: es fehlt ein Name")?;
+        let n = if w.len() > 2 { ganz(w, 2, "scatter", 0, 256)? as u32 } else { 32 };
+        return ende(w, 3).map(|_| Some(Zeigt::Streut(n)));
+    }
     let x = if Werte::NAMEN.contains(&w[0].as_str()) { zahl(w, 1, &w[0])? } else { 0.0 };
     match k.werte.setzen(&w[0], x) {
-        None => Err(format!("{} kennt '{}' nicht -- es gibt {}", "hero", w[0], format!("size, shoot, {}", Werte::NAMEN.join(", ")))),
+        None => Err(format!("{} kennt '{}' nicht -- es gibt {}", "hero", w[0], format!("size, shoot, scatter, {}", Werte::NAMEN.join(", ")))),
         Some(Err((a, b))) => Err(format!("{} muss {} bis {} sein, nicht {}", w[0], a, b, x)),
         Some(Ok(())) => ende(w, 2).map(|_| None),
     }

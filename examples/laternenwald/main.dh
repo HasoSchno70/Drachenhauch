@@ -91,6 +91,7 @@ SUB klangLaden()
         klangNeu("item", "triangle", 880, 180, 0.3, 5)
         klangNeu("checkpoint", "triangle", 440, 700, 0.4, 0)
         klangNeu("hurt", "square", 170, 180, 0.2, -5)
+        klangNeu("scatter", "triangle", 990, 420, 0.3, -12)
         klangNeu("drown", "sine", 150, 260, 0.45, -7)
         klangNeu("fade", "triangle", 330, 200, 0.25, -7)
         klangNeu("dead", "square", 130, 420, 0.2, -10)
@@ -241,6 +242,8 @@ SUB ereignisse()
             spruehen(x, y - 6, 14, holz, 120)
         CASE "burst"
             spruehen(x, y, 4, RGB(206, 112, 140), 60)
+        CASE "scatter"
+            spruehen(x, y - 10, 20, warm, 160)
         CASE "hurt", "dead", "drown"
             spruehen(x, y - 10, 12, RGB(240, 110, 110), 120)
             CAMERA_SHAKE(3, 200)
@@ -648,9 +651,12 @@ SUB dinge()
                 CIRCLE(x - 5 + INT(streu(s + 50) * 10), y - steigt, 1 + s MOD 2, RGBA(210, 240, 255, 190))
             NEXT
         CASE "licht"
-            DIM w AS INTEGER = y - 4 + INT(SIN(uhr * 3 + d) * 2)
-            CIRCLE_GRADIENT(x, w, 11, RGBA(255, 220, 130, 120), RGBA(255, 220, 130, 1))
-            CIRCLE(x, w, 2, RGB(255, 246, 210))
+            ' Verlorene flackern, bevor sie vergehen.
+            IF HOP_THING_GET(h, d, "left", 9999) > 1500 OR INT(uhr * 12) MOD 2 = 0 THEN
+                DIM w AS INTEGER = y - 4 + INT(SIN(uhr * 3 + d) * 2)
+                CIRCLE_GRADIENT(x, w, 11, RGBA(255, 220, 130, 120), RGBA(255, 220, 130, 1))
+                CIRCLE(x, w, 2, RGB(255, 246, 210))
+            END IF
         CASE "feder"
             DIM f AS INTEGER = y - 6 + INT(SIN(uhr * 2) * 3)
             CIRCLE_GRADIENT(x, f, 16, RGBA(160, 230, 255, 120), RGBA(160, 230, 255, 1))

@@ -252,6 +252,7 @@ Everything has a default; a hero without any lines runs and jumps at once.
 | `grip` | 0 | how well the hero holds at least, even on ice (1 = never slips) |
 | `health`, `safe` | 1, 1000 | health and safe time after a hit |
 | `shoot shot ms [count]` | | what the hero shoots, the pause after it and what each shot costs |
+| `scatter item [number]` | | instead of health a hit costs what the hero has collected of it; at most this many (32) fly about |
 
 You write the **jump height** and not force and gravity: whether the hero
 gets over three tiles is in the file. `HOP_SET` changes a value during the
@@ -289,6 +290,25 @@ shrinks when something hits them.
 item trank
   boost grow 12 hit
 ```
+
+### Losing rings
+
+```text
+hero
+  health 1
+  scatter ring
+item ring
+  gives rings
+```
+
+With `scatter` a hit costs no health as long as the hero has something of the count the
+item gives. The count is empty afterwards, and what it was flies out of the hero as such
+items, at most 32 (or the number after the name, 0 = none). They bounce across the ground,
+and after three quarters of a second the hero can collect them again. After a good four
+seconds they are gone; during the last one and a half they flicker in the drawing helper,
+and `HOP_THING_GET(h, i, "left")` says how long they stay. After `hurt` comes the event
+`scatter`. If the hero has nothing, the hit costs health as usual, and a `boost` until the
+next hit catches it first. The lost ones do not go into a saved game.
 
 A hero with `ledge` holds on when it presses against a wall while falling and
 its head reaches the edge. Jump or up pulls it up, down lets go.
@@ -641,6 +661,7 @@ press itself.
 | `break`, `burst` | a block broke or a crate was crushed, a shot struck something |
 | `shoot` | the hero shot |
 | `hurt`, `crush`, `drown`, `dead` | hit, crushed by a platform or crate, out of air, dead |
+| `scatter` | instead of health the hit cost what `scatter` names |
 | `fade` | a `boost` with a time or until a hit is over |
 | `goal` | at the goal |
 
@@ -874,7 +895,7 @@ END IF
 | `HOP_THING_X(hop, thing)` | middle of the thing |
 | `HOP_THING_Y(hop, thing)` | its lower edge |
 | `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (entered, pressed, crumbling), `open` or `closed` (door), `open` (a platform while one can pass), `carried` (a crate someone carries), `gone`; an enemy like `HOP_STATE$`, also `fly`, `shell` (lies in its shell) and `roll` (slides in it) |
-| `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `top_x` and `top_y` of a rope, `left` of a platform with `blink`, of an enemy in its shell and of a timed switch (ms), `health`, `max_health`, `speed` … and `angle` of an enemy (how far `crawl` turns it right now, 0 = on the floor) |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | an own value, also `width`, `height`, `open` of a door, `top_x` and `top_y` of a rope, `left` of a platform with `blink`, of an enemy in its shell, of a timed switch and of a lost item (ms), `health`, `max_health`, `speed` … and `angle` of an enemy (how far `crawl` turns it right now, 0 = on the floor) |
 | `HOP_THING_SET(hop, thing, name, value)` | changes an own value, `open` of a door or `health`, `speed` … of an enemy |
 | `HOP_THING_FACING(hop, thing)` | facing of an enemy or shot, 1 = right, -1 = left (with `crawl`: before turning it by `angle`) |
 | `HOP_THING_ADD(hop, name, x, y, player = 0)` | puts a thing into the level (middle of the lower edge) and returns its number, -1 = no room |

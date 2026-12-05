@@ -30,7 +30,7 @@ impl Spiel {
         let mut dinge = vec![];
         for d in &self.w.dinge {
             let b = &self.k.bauten[d.eigentlich()];
-            if d.sorte == Sorte::Schuss || d.gerufen || (d.frisch && !d.da && !d.getragen) { continue; }
+            if d.sorte == Sorte::Schuss || d.gerufen || d.streut > 0 || (d.frisch && !d.da && !d.getragen) { continue; }
             let mut m = Map::new();
             // Was von selbst wiederkommt, ist nach dem Laden wieder da.
             if !d.da && !d.getragen && b.zurueck == 0 && !(d.sorte == Sorte::Kiste && d.an) { m.insert("gone".into(), json!(true)); }

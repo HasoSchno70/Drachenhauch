@@ -88,7 +88,7 @@ pub fn ding_bauen(k: &Katalog, bau: usize, (x, y, w, h): (i32, i32, i32, i32)) -
     Ding {
         bau, sorte: b.sorte, x, y, w, h, x0: x, y0: y, alt: mitte, neu: mitte, da: true, getragen: false, an: false, drin: 0,
         steg: b.steg, glatt: b.glatt, fahrt: b.fahrt.clone(), offen: b.offen || b.takt.is_some_and(|t| t.stand(0).0), soll: b.offen, leib, v: (0.0, 0.0), r: (0.0, 0.0),
-        haftet: (0, 0), panzer: None, urform: None, gefeit: 0, gerufen: false, ruf: 0, uhr: 0, lade: 0, frisch: false, weg: 0, werte: vec![],
+        haftet: (0, 0), panzer: None, urform: None, gefeit: 0, gerufen: false, ruf: 0, uhr: 0, lade: 0, frisch: false, weg: 0, streut: 0, werte: vec![],
     }
 }
 
@@ -609,6 +609,7 @@ impl Spiel {
                     self.begegnen(p, i, neu);
                     if self.f[p].tot() { return; }
                 }
+                Sorte::Gegenstand if neu && d.streut + crate::streuen::SPERRE > crate::streuen::LEBEN => d.drin &= !bit,
                 Sorte::Gegenstand if neu => self.aufnehmen(p, i),
                 Sorte::Marke => {
                     let bau = &self.k.bauten[d.bau];

@@ -251,6 +251,7 @@ Alles hat eine Vorgabe; eine Figur ganz ohne Zeilen läuft und springt sofort.
 | `grip` | 0 | so gut hält sie mindestens, auch auf Eis (1 = rutscht nie) |
 | `health`, `safe` | 1, 1000 | Leben und sichere Zeit nach einem Treffer |
 | `shoot schuss ms [zähler]` | | womit sie schießt, die Pause danach und was jeder Schuss kostet |
+| `scatter gegenstand [anzahl]` | | ein Treffer kostet statt Leben, was sie davon gesammelt hat; höchstens so viele (32) fliegen umher |
 
 Man schreibt die **Sprunghöhe** und nicht Kraft und Schwerkraft: ob sie über
 drei Kacheln kommt, steht in der Datei. `HOP_SET` ändert einen Wert im
@@ -288,6 +289,26 @@ wenn sie etwas abbekommt.
 item trank
   boost grow 12 hit
 ```
+
+### Ringe verlieren
+
+```text
+hero
+  health 1
+  scatter ring
+item ring
+  gives rings
+```
+
+Mit `scatter` kostet ein Treffer kein Leben, solange die Figur etwas von dem Zähler hat,
+den der Gegenstand gibt. Der Zähler ist danach leer, und was er war, fliegt als solche
+Gegenstände aus ihr heraus, höchstens 32 (oder die Zahl hinter dem Namen, 0 = keiner).
+Sie springen über den Boden, und nach einer Dreiviertelsekunde kann die Figur sie wieder
+einsammeln. Nach gut vier Sekunden sind sie weg; in der letzten anderthalben flackern
+sie in der Zeichenhilfe, und `HOP_THING_GET(h, i, "left")` sagt, wie lange sie noch
+bleiben. Nach `hurt` kommt das Ereignis `scatter`. Hat sie nichts, kostet der Treffer
+Leben wie sonst, und ein `boost` bis zum Treffer fängt ihn vorher ab. In einen Spielstand
+kommen die verlorenen nicht.
 
 Eine Figur mit `ledge` hält sich fest, wenn sie im Fallen gegen eine Wand
 drückt und ihr Kopf die Kante erreicht. Springen oder Hoch zieht sie hinauf,
@@ -646,6 +667,7 @@ Was geschah, holt `HOP_NEXT$` ab, eines nach dem anderen, bis `""` kommt:
 | `break`, `burst` | ein Block brach oder eine Kiste wurde zerdrückt, ein Schuss schlug ein |
 | `shoot` | die Figur schoss |
 | `hurt`, `crush`, `drown`, `dead` | getroffen, von einer Plattform oder Kiste zerquetscht, die Luft ist aus, tot |
+| `scatter` | der Treffer kostete statt Leben, was `scatter` nennt |
 | `fade` | ein `boost` auf Zeit oder bis zum Treffer ist vorbei |
 | `goal` | am Ziel |
 
@@ -879,7 +901,7 @@ einem Level mit `scroll` bleibt es ein Bild.
 | `HOP_THING_X(hop, thing)` | Mitte des Dings |
 | `HOP_THING_Y(hop, thing)` | seine Unterkante |
 | `HOP_THING_STATE$(hop, thing)` | `idle`, `on` (betreten, gedrückt, bröckelt), `open` oder `closed` (Tür), `open` (eine Plattform, solange man hindurchkommt), `carried` (eine Kiste, die jemand trägt), `gone` (weg); ein Gegner wie `HOP_STATE$`, dazu `fly`, `shell` (liegt im Panzer) und `roll` (rutscht darin) |
-| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `top_x` und `top_y` eines Seils, `left` einer Plattform mit `blink`, eines Gegners im Panzer und eines Schalters auf Zeit (ms), `health`, `max_health`, `speed` … und `angle` eines Gegners (wie weit ihn `crawl` gerade dreht, 0 = am Boden) |
+| `HOP_THING_GET(hop, thing, name [, fallback])` | ein eigener Wert, dazu `width`, `height`, `open` einer Tür, `top_x` und `top_y` eines Seils, `left` einer Plattform mit `blink`, eines Gegners im Panzer, eines Schalters auf Zeit und eines verlorenen Gegenstands (ms), `health`, `max_health`, `speed` … und `angle` eines Gegners (wie weit ihn `crawl` gerade dreht, 0 = am Boden) |
 | `HOP_THING_SET(hop, thing, name, value)` | ändert einen eigenen Wert, `open` einer Tür oder `health`, `speed` … eines Gegners |
 | `HOP_THING_FACING(hop, thing)` | Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links (mit `crawl`: bevor man ihn um `angle` dreht) |
 | `HOP_THING_ADD(hop, name, x, y, player = 0)` | stellt ein Ding ins Level (Mitte der Unterkante) und liefert seine Nummer, -1 = kein Platz |

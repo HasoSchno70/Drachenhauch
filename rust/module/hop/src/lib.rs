@@ -30,6 +30,7 @@ mod kriechen;
 mod last;
 mod leben;
 mod looping;
+mod streuen;
 #[cfg(test)]
 mod kraftproben;
 #[cfg(test)]
@@ -56,6 +57,8 @@ mod rollproben;
 mod geheimproben;
 #[cfg(test)]
 mod loopingproben;
+#[cfg(test)]
+mod streuproben;
 #[cfg(test)]
 mod bossproben;
 mod seil;
@@ -558,6 +561,7 @@ fn thing_get(r: &mut Ruf) -> Result<(), Fehler> {
     match (n.as_str(), &d.leib) {
         ("width", _) => r.gib_ganz(d.w as i64),
         ("height", _) => r.gib_ganz(d.h as i64),
+        ("left", _) if d.streut > 0 => r.gib_zahl((d.streut as f64 * 1000.0 / JE_SEKUNDE).round()),
         ("left", _) if b.takt.is_some() => r.gib_zahl((b.takt.map_or(0, |t| t.stand(s.w.zeit).1) as f64 * 1000.0 / JE_SEKUNDE).round()),
         ("left", _) if d.panzer == Some(0) => r.gib_zahl((b.panzer.map_or(0, |p| p.1.saturating_sub(d.lade)) as f64 * 1000.0 / JE_SEKUNDE).round()),
         ("left", _) if b.frist > 0 => r.gib_zahl((if d.an { d.uhr } else { 0 } as f64 * 1000.0 / JE_SEKUNDE).round()),
@@ -926,8 +930,8 @@ doku!(
         ("HOP_THING_Y", "Unterkante des Dings zum Zeichnen", "lower edge of the thing for drawing"),
         ("HOP_THING_STATE$", "idle, on (betreten, gedrueckt, broeckelt), open oder closed (Tuer), gone (weg); ein Gegner wie HOP_STATE$, dazu fly",
                              "idle, on (entered, pressed, crumbling), open or closed (door), gone; an enemy like HOP_STATE$, also fly"),
-        ("HOP_THING_GET", "ein Wert des Dings: eigene, width, height, angle eines Gegners mit crawl, open einer Tuer, top_x und top_y eines Seils, left einer Plattform mit blink, eines Gegners im Panzer und eines Schalters auf Zeit, health, max_health und speed ... eines Gegners; fallback, wenn es ihn nicht gibt",
-                          "a value of the thing: own ones, width, height, angle of an enemy with crawl, open of a door, top_x and top_y of a rope, left of a platform with blink, of an enemy in its shell and of a timed switch, health, max_health and speed ... of an enemy; fallback if there is none"),
+        ("HOP_THING_GET", "ein Wert des Dings: eigene, width, height, angle eines Gegners mit crawl, open einer Tuer, top_x und top_y eines Seils, left einer Plattform mit blink, eines Gegners im Panzer, eines Schalters auf Zeit und eines verlorenen Gegenstands, health, max_health und speed ... eines Gegners; fallback, wenn es ihn nicht gibt",
+                          "a value of the thing: own ones, width, height, angle of an enemy with crawl, open of a door, top_x and top_y of a rope, left of a platform with blink, of an enemy in its shell, of a timed switch and of a lost item, health, max_health and speed ... of an enemy; fallback if there is none"),
         ("HOP_THING_SET", "aendert einen eigenen Wert, open einer Tuer oder health, speed ... eines Gegners", "changes an own value, open of a door or health, speed ... of an enemy"),
         ("HOP_THING_FACING", "Blickrichtung eines Gegners oder Schusses, 1 = rechts, -1 = links", "facing of an enemy or shot, 1 = right, -1 = left"),
         ("HOP_THING_ADD", "stellt ein Ding ins Level (Mitte der Unterkante) und liefert seine Nummer, -1 = kein Platz; ein Schuss fliegt, wohin die Figur schaut",
@@ -1023,6 +1027,7 @@ doku!(
         ("{} steht schon da", "{} is already there"),
         ("tile braucht eine gerade Zahl, nicht {}", "tile needs an even number, not {}"),
         ("{} braucht friendly, sonst trifft er die Figur", "{} needs friendly, otherwise it hits the hero"),
+        ("{} braucht gives mit mehr als 0, sonst gibt es nichts zu verlieren", "{} needs gives above 0, otherwise there is nothing to lose"),
         ("in {} steht unter hero kein shoot", "{} has no shoot in hero"),
         ("ohne Einzug steht {} oder level, nicht '{}'", "without indentation stands {} or level, not '{}'"),
         ("{} steht hier fuer ein Ding der Art {}", "{} stands here for a thing of the kind {}"),

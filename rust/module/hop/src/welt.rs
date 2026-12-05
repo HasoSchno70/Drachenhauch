@@ -292,6 +292,8 @@ pub struct Ding {
     /// Im Spiel dazugekommen, und seit wann es weg ist.
     pub frisch: bool,
     pub weg: u64,
+    /// Ein verstreuter Gegenstand: so viele Schritte bleibt er noch.
+    pub streut: u32,
     /// Mit HOP_THING_SET geaenderte eigene Werte.
     pub werte: Vec<(String, W)>,
 }

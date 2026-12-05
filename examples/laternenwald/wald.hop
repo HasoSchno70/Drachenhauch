@@ -16,6 +16,8 @@ hero
   pound 380
   health 3
   shoot funke 250 glut
+  // Ein Treffer kostet erst die Lichter; zwanzig davon fliegen umher.
+  scatter licht 20
 
 item licht
   size 8 8

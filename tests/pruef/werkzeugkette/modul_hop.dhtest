@@ -856,7 +856,7 @@ IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
 CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 --- erwartet
 0
-HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, shoot, speed, run, accel, brake, air, momentum, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, roll, spin, grow, push, climb, swim, grip, breath, belt, health, safe
+HOP_NEW: kurz:2: hero kennt 'spped' nicht -- es gibt size, shoot, scatter, speed, run, accel, brake, air, momentum, jump_height, jump_time, fall, max_fall, cut, coyote, buffer, air_jumps, glide, pound, wall_slide, wall_jump, ledge, dash, dash_time, duck, roll, spin, grow, push, climb, swim, grip, breath, belt, health, safe
 HOP_NEW: kurz:2: speed muss 0 bis 5000 sein, nicht -4
 HOP_NEW: kurz:2: item kennt 'bridge' nicht -- es gibt size, gives, heals, safe, boost, back, name = ...
 HOP_NEW: kurz:2: 'licht' ist weder eine Kachelart noch ein Ding der Datei
@@ -888,7 +888,7 @@ IMPORT "helfer.dh"
 cargoBauen(HOP_QUELLE, "hop", CWD$())
 dlStarten(["main.dh"])
 PRINT dlCode
-PRINT INSTR(dlErr, "HOP_NEW: kurz:2: hero does not know 'spped' -- there are size, shoot, speed") >= 0
+PRINT INSTR(dlErr, "HOP_NEW: kurz:2: hero does not know 'spped' -- there are size, shoot, scatter, speed") >= 0
 PRINT INSTR(dlErr, "kennt") < 0
 --- datei main.dh
 IMPORT "hop"
@@ -2077,6 +2077,103 @@ loop
 oben TRUE run
 TRUE FALSE
 0.0 TRUE TRUE
+
+=== verlorene ringe in der zeichenhilfe
+' Ein Treffer kostet die Ringe statt Leben; sie fliegen umher, flackern und vergehen.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("ringe.hop")
+DIM n AS INTEGER
+DIM e AS STRING
+DIM ring AS INTEGER
+DIM rest AS INTEGER = 9999
+DIM vorher AS INTEGER
+DIM bild AS IMAGE
+
+' Wie viele Punkte im Bild die Farbe der Ringe haben.
+FUNCTION punkte() AS INTEGER
+    SCREENSHOT_SAVE("b.png")
+    bild = LOADIMAGE("b.png")
+    DIM zahl AS INTEGER
+    DIM x AS INTEGER
+    DIM y AS INTEGER
+    FOR y = 0 TO 95
+        FOR x = 0 TO 319
+            IF GETPIXEL(bild, x, y) = RGB(1, 200, 1) THEN zahl = zahl + 1
+        NEXT
+    NEXT
+    RETURN zahl
+END FUNCTION
+
+HOP_LEVEL_START(h, "a")
+SCREEN(320, 96, "hop")
+DIM v AS HopView = NEW HopView(h, 320, 96)
+v.SetColor("ring", RGB(1, 200, 1))
+HOP_SET_COUNT(h, "rings", 5)
+PRINT HOP_HURT(h); " "; HOP_HEALTH(h); " "; HOP_COUNT(h, "rings"); " "; LEN(HOP_THINGS(h, "ring"))
+e = HOP_NEXT$(h)
+WHILE e <> ""
+    PRINT e
+    e = HOP_NEXT$(h)
+WEND
+ring = HOP_THINGS(h, "ring")[0]
+PRINT HOP_THING_GET(h, ring, "left")
+
+WHILE NOT QUITREQUESTED()
+    n = n + 1
+    HOP_SET_INPUT(h, 0, 0, FALSE)
+    HOP_STEP(h, 1 / 60)
+    vorher = rest
+    rest = 0
+    FOR EACH ring IN HOP_THINGS(h, "ring")
+        rest = INT(HOP_THING_GET(h, ring, "left", 0))
+    NEXT
+    v.Draw()
+    ' Das Bildschirmfoto hinkt ein, zwei Bilder hinterher: geprueft wird mitten in
+    ' einer Phase (unter 1,5 s versteckt, unter 1,4 s wieder da).
+    IF n = 5 THEN PRINT "zu sehen "; punkte() > 0
+    IF vorher >= 1440 AND rest < 1440 THEN PRINT "versteckt "; punkte()
+    IF vorher >= 1340 AND rest < 1340 THEN PRINT "wieder da "; punkte() > 0
+    FLIP()
+WEND
+PRINT LEN(HOP_THINGS(h, "ring")); " "; HOP_HEALTH(h)
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei ringe.hop
+hero
+  health 2
+  scatter ring
+item ring
+  size 6 6
+  gives rings
+level a
+  map
+    ....................
+    ....................
+    ....................
+    ....................
+    .........@..........
+    ####################
+--- umgebung
+DHRT_FRAMES=300
+--- erwartet
+TRUE 2 0 5
+hurt
+scatter
+4267.0
+zu sehen TRUE
+versteckt 0
+wieder da TRUE
+0 2
 
 === im editor malen
 ' Es aendert sich die Karte, sonst nichts in der Datei: Kommentare, Titel und

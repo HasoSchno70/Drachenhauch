@@ -528,3 +528,22 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   der Wand, wo Laufen und Schwere sich die Waage halten.
 * **Wer nicht halb so schnell ist, läuft unten durch.** Sonst käme man ohne Anlauf nie an
   einem Looping vorbei.
+
+**Stufe 25** (2026-12-05): Ringe verlieren.
+
+* **`scatter` steht bei der Figur und nennt einen Gegenstand, keinen Zähler.** So weiß
+  das Modul, was umherfliegt, und der Zähler ist der, den der Gegenstand gibt.
+* **Der Treffer läuft durch `verletzen` wie sonst,** mit Leben, das danach zurückgelegt
+  wird, wie beim Schild: Stoß, sichere Zeit und `hurt` bleiben dieselben. Ein Schild geht
+  vor; die Ringe sind die letzte Schicht vor dem Leben.
+* **Die Richtungen stehen in einer Tafel,** sechzehn Stück, je zwei gespiegelt, wie bei
+  den Loopings ohne Sinus im Zustand. Die zweiten sechzehn fliegen halb so schnell.
+* **Verlorene Gegenstände fallen nicht wie Kisten:** Sie prallen vom Boden ab (drei
+  Viertel des Tempos), von Wänden und Decken, und jede Berührung des Bodens bremst sie
+  waagerecht. Eine Schwelle, unter der sie liegen bleiben, braucht es nicht: Ein flacher
+  Sprung rundet auf null Pixel.
+* **Aufnehmen erst nach einer Sperre,** sonst sammelte die Figur sie im selben Schritt
+  wieder ein, in dem sie aus ihr herausfliegen. Wer sie in der Sperre berührt, gilt nicht
+  als drin; so zählt die Berührung, sobald sie vorbei ist.
+* **In den Spielstand kommen sie nicht.** Geladen wären sie sonst gewöhnliche Gegenstände,
+  die für immer liegen bleiben.

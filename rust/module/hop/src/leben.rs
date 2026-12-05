@@ -210,6 +210,7 @@ impl Spiel {
                 Sorte::Block => self.block(i),
                 Sorte::Tuer => self.tuer(i),
                 Sorte::Kiste => self.kiste(i),
+                Sorte::Gegenstand if d.streut > 0 => self.verstreut(i),
                 Sorte::Seil => self.seil_frei(i),
                 Sorte::Marke if d.an && self.k.bauten[d.bau].frist > 0 => self.ablaufen(i),
                 _ => {}
