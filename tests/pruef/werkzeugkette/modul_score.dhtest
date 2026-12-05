@@ -1361,7 +1361,7 @@ im Menue eine Note FALSE
 danach eine Note TRUE
 
 === der noteneditor mischt und haelt fermaten an
-' Ein Instrument halb so laut: so klingt es auch beim Abspielen. Die Regler im
+' Ein Instrument halb so laut und links: so klingt es auch beim Abspielen. Die Regler im
 ' Feld Besetzung gelten, wenn die Maus loslaesst; Strg+Z nimmt es zurueck, und
 ' die Regler zeigen es -- ohne es gleich wieder zu setzen. Die Fermate haelt
 ' an, wie lange, sagt "Seite einrichten".
@@ -1375,7 +1375,7 @@ SCREEN(1000, 700, tr$("Noteneditor"), 1)
     IF bildNr = 5 THEN
         PRINT "Sekunden "; SCORE_SECONDS(stueck, 4)
         abspielen(0)
-        PRINT "laut "; INT(ROUND(AUDIO_GET_VOLUME(klaenge[0]) * 127 / ereignisse[3] * 100)); " geplant "; LEN(klaenge)
+        PRINT "laut "; INT(ROUND(AUDIO_GET_VOLUME(klaenge[0]) * 127 / ereignisse[3] * 100)); " geplant "; LEN(klaenge); " platz "; INT(ROUND(AUDIO_GET_PAN(klaenge[0]) * 100))
         anhalten()
         tun("leute")
     END IF
@@ -1412,7 +1412,7 @@ DHRT_NO_AUDIO=1
 DH_NOTEN_ORDNER={fall}
 --- enthaelt
 Sekunden 2.5
-laut 50 geplant 4
+laut 50 geplant 4 platz -60
 gemischt 80 30
 zurueck 50 -60 Regler 50 -60
 fermata 3 3.0 TRUE

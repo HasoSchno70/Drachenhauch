@@ -737,6 +737,6 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
       `<miscellaneous-field>`.
     - `SCORE_LOAD(datei)` nimmt bei MusicXML nur den ersten Teil; wer eine
       Partitur im Rundweg prüft, lädt mit `-1`.
-    Grenzen: ABC schreibt weder Lautstärke noch Platz noch die Länge der
-    Fermate; den Platz eines geplanten Klangs kann ein Test nicht fragen
-    (es gibt kein `AUDIO_GET_PAN`), geprüft ist dort nur die Lautstärke.
+    Grenze: ABC schreibt weder Lautstärke noch Platz noch die Länge der
+    Fermate. Den Platz eines geplanten Klangs fragt der Test des Editors
+    mit `AUDIO_GET_PAN` (seit #682).
