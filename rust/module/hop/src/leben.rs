@@ -368,7 +368,7 @@ impl Spiel {
             self.melden_von("kick", i, p as i64);
         } else if oben {
             (d.panzer, d.lade) = (Some(0), 0);
-            self.melden_von("stomp", i, p as i64);
+            self.tritt_melden(p, i);
         } else if neu && r != weg {
             let n = self.k.bauten[d.bau].schaden;
             self.verletzen_nach(p, n, r);
@@ -573,6 +573,14 @@ impl Spiel {
         true
     }
 
+    /// Spieler `p` trat auf Ding `i`: der wievielte Tritt in Folge, seit er am Boden war.
+    fn tritt_melden(&mut self, p: usize, i: usize) {
+        let f = &mut self.f[p];
+        f.kette += 1;
+        let n = f.kette;
+        self.melden_mit("stomp", i, p as i64, n);
+    }
+
     pub fn toeten(&mut self, i: usize) {
         self.entfernen(i);
         self.melden_ding("kill", i);
@@ -591,7 +599,7 @@ impl Spiel {
         let f = &mut self.f[p];
         if tritt > 0 && f.vy > 0.0 && !f.boden && f.fuss() - d.y <= TRITT {
             f.abprallen();
-            self.melden_von("stomp", i, wer);
+            self.tritt_melden(p, i);
             if gefeit { return; }
             if panzer {
                 let d = &mut self.w.dinge[i];

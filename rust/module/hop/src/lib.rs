@@ -60,6 +60,8 @@ mod loopingproben;
 #[cfg(test)]
 mod streuproben;
 #[cfg(test)]
+mod folgeproben;
+#[cfg(test)]
 mod bossproben;
 mod seil;
 mod spiel;
@@ -492,6 +494,7 @@ fn event_thing(r: &mut Ruf) -> Result<(), Fehler> { r.gib_ganz(spiel(r)?.jetzt.d
 fn event_player(r: &mut Ruf) -> Result<(), Fehler> { r.gib_ganz(spiel(r)?.jetzt.wer); Ok(()) }
 fn event_x(r: &mut Ruf) -> Result<(), Fehler> { r.gib_zahl(spiel(r)?.jetzt.x); Ok(()) }
 fn event_y(r: &mut Ruf) -> Result<(), Fehler> { r.gib_zahl(spiel(r)?.jetzt.y); Ok(()) }
+fn event_value(r: &mut Ruf) -> Result<(), Fehler> { r.gib_ganz(spiel(r)?.jetzt.n); Ok(()) }
 
 // ------------------------------------------------------------------- Dinge
 
@@ -826,6 +829,7 @@ modul!("hop",
         befehl!("HOP_EVENT_PLAYER", "HOP_EVENT_PLAYER(hop: HOP) AS INTEGER", event_player),
         befehl!("HOP_EVENT_X", "HOP_EVENT_X(hop: HOP) AS FLOAT", event_x),
         befehl!("HOP_EVENT_Y", "HOP_EVENT_Y(hop: HOP) AS FLOAT", event_y),
+        befehl!("HOP_EVENT_VALUE", "HOP_EVENT_VALUE(hop: HOP) AS INTEGER", event_value),
         befehl!("HOP_THINGS", "HOP_THINGS(hop: HOP, name: STRING = \"\") AS ARRAY OF INTEGER", things),
         befehl!("HOP_THING_KIND$", "HOP_THING_KIND$(hop: HOP, thing: INTEGER) AS STRING", thing_kind),
         befehl!("HOP_THING_TYPE$", "HOP_THING_TYPE$(hop: HOP, thing: INTEGER) AS STRING", thing_type),
@@ -922,6 +926,7 @@ doku!(
         ("HOP_EVENT_PLAYER", "der Spieler, dem es geschah, ab 0; -1 = keinem", "the player it happened to, from 0; -1 = none"),
         ("HOP_EVENT_X", "wo es geschah", "where it happened"),
         ("HOP_EVENT_Y", "wo es geschah", "where it happened"),
+        ("HOP_EVENT_VALUE", "eine Zahl zum Ereignis: bei stomp der wievielte Tritt in Folge, ohne dazwischen den Boden zu beruehren; sonst 0", "a number for the event: for stomp which stomp in a row it was, without touching the ground in between; otherwise 0"),
         ("HOP_THINGS", "die Nummern der Dinge, die da sind, mit name nur diese, in jeder Phase", "the numbers of the things that are there, with name only those, in every phase"),
         ("HOP_THING_KIND$", "der Name des Dings in der Datei; bei einem Gegner mit phase der seiner Phase", "the thing's name in the file; for an enemy with phase that of its phase"),
         ("HOP_THING_TYPE$", "was fuer ein Ding es ist: item, mark, platform, enemy, shot, door, block, crate oder rope",

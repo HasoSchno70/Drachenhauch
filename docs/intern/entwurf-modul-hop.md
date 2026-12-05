@@ -226,7 +226,7 @@ bei `story`. Vorgesehen sind: `jump`, `land`, `item`, `stomp`, `hurt`,
 | Kacheln | `HOP_TILE_SIZE`, `HOP_TILE$`, `HOP_SET_TILE`, `HOP_TILES` (der sichtbare Ausschnitt als Feld) | 1 |
 | Schritt | `HOP_SET_INPUT`, `HOP_STEP` | 1 |
 | Figur | `HOP_X`, `HOP_Y`, `HOP_VX`, `HOP_VY`, `HOP_STATE$`, `HOP_FACING`, `HOP_ON_GROUND`, `HOP_PUSH`, `HOP_SET_POS`, `HOP_SET`, `HOP_GET` | 1 |
-| Ereignisse | `HOP_NEXT$`, `HOP_EVENT_THING`, `HOP_EVENT_X`, `HOP_EVENT_Y` | 1 |
+| Ereignisse | `HOP_NEXT$`, `HOP_EVENT_THING`, `HOP_EVENT_X`, `HOP_EVENT_Y`, `HOP_EVENT_VALUE` (Stufe 26) | 1 |
 | Dinge lesen | `HOP_THINGS`, `HOP_THING_KIND$`, `HOP_THING_X`, `HOP_THING_Y`, `HOP_THING_STATE$`, `HOP_THING_GET` | 1 |
 | Leben und Zähler | `HOP_HURT`, `HOP_HEALTH`, `HOP_RESPAWN`, `HOP_COUNT`, `HOP_SET_COUNT` | 1 |
 | Dinge ändern | `HOP_THING_FACING`, `HOP_THING_ADD`, `HOP_THING_REMOVE`, `HOP_THING_SET`, `HOP_THING_PUSH`, `HOP_THING_HURT`, `HOP_THING_SET_INPUT`, `HOP_THING_AT` | 2 |
@@ -547,3 +547,14 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   als drin; so zählt die Berührung, sobald sie vorbei ist.
 * **In den Spielstand kommen sie nicht.** Geladen wären sie sonst gewöhnliche Gegenstände,
   die für immer liegen bleiben.
+
+**Stufe 26** (2026-12-05): Treffer in Folge.
+
+* **Das Modul zählt, das Programm bewertet.** `HOP_EVENT_VALUE` nennt bei `stomp` die
+  Stelle in der Kette; Punkte, Leben ab dem achten Tritt oder ein Klang, der höher wird,
+  sind Sache des Spiels. Eine feste Punktetafel im Modul passte nur zu einem Spiel.
+* **Die Kette hängt an der Figur und endet beim Landen** (`Figur::landen`), also auch auf
+  einer Plattform oder einer Kiste. Ein Treffer bricht sie nicht ab: Wer getroffen in der
+  Luft weiter auf Gegner fällt, zählt weiter.
+* **Ein Ereignis hat jetzt eine Zahl dazu** (`Ereignis::n`), statt einen eigenen Befehl
+  für die Kette. Andere Ereignisse können sie später nutzen, ohne neuen Befehl.

@@ -674,6 +674,14 @@ IF e = "item" THEN
 END IF
 ```
 
+For `stomp`, `HOP_EVENT_VALUE` says which stomp in a row it was: if the hero bounces from
+one enemy to the next without touching the ground in between, it counts 1, 2, 3 …, and
+only landing starts again at 1. What a chain is worth is up to the program:
+
+```basic
+IF e = "stomp" THEN punkte = punkte + 100 * HOP_EVENT_VALUE(h)
+```
+
 ### Shooting and hitting
 
 `shoot` in `hero` says what the hero shoots. The shot needs `friendly`: that way it
@@ -889,6 +897,7 @@ END IF
 | `HOP_EVENT_PLAYER(hop)` | the player it happened to, from 0; -1 = none |
 | `HOP_EVENT_X(hop)` | where it happened |
 | `HOP_EVENT_Y(hop)` | where it happened |
+| `HOP_EVENT_VALUE(hop)` | a number for the event: for `stomp` which stomp in a row it was, without touching the ground in between; otherwise 0 |
 | `HOP_THINGS(hop, name = "")` | the numbers of the things that are there, with `name` only those, in every phase |
 | `HOP_THING_KIND$(hop, thing)` | the name in the file, for an enemy with `phase` that of its phase |
 | `HOP_THING_TYPE$(hop, thing)` | what sort of thing it is: `item`, `mark`, `platform`, `enemy`, `shot`, `door`, `block`, `crate` or `rope` |

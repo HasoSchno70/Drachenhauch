@@ -32,10 +32,12 @@ pub struct Ereignis {
     pub wer: i64,
     pub x: f64,
     pub y: f64,
+    /// Eine Zahl dazu: bei `stomp` der wievielte Tritt in Folge.
+    pub n: i64,
 }
 
 impl Ereignis {
-    pub const KEINS: Ereignis = Ereignis { art: "", ding: -1, wer: -1, x: 0.0, y: 0.0 };
+    pub const KEINS: Ereignis = Ereignis { art: "", ding: -1, wer: -1, x: 0.0, y: 0.0, n: 0 };
 }
 
 pub struct Spiel {
@@ -342,15 +344,18 @@ impl Spiel {
     pub fn melden_ding(&mut self, art: &'static str, i: usize) { self.melden_von(art, i, -1); }
 
     /// Was Spieler `wer` mit einem Ding tat.
-    pub fn melden_von(&mut self, art: &'static str, i: usize, wer: i64) {
+    pub fn melden_von(&mut self, art: &'static str, i: usize, wer: i64) { self.melden_mit(art, i, wer, 0); }
+
+    /// Dasselbe mit einer Zahl dazu (`HOP_EVENT_VALUE`).
+    pub fn melden_mit(&mut self, art: &'static str, i: usize, wer: i64, n: i64) {
         let d = &self.w.dinge[i];
         let (x, y) = (d.x as f64 + d.w as f64 / 2.0, (d.y + d.h) as f64);
-        self.melden(Ereignis { art, ding: i as i64, wer, x, y });
+        self.melden(Ereignis { art, ding: i as i64, wer, x, y, n });
     }
 
     pub fn melden_figur(&mut self, p: usize, arten: Vec<&'static str>) {
         let (x, y) = (self.f[p].mitte() as f64, self.f[p].fuss() as f64);
-        for art in arten { self.melden(Ereignis { art, ding: -1, wer: p as i64, x, y }); }
+        for art in arten { self.melden(Ereignis { art, ding: -1, wer: p as i64, x, y, n: 0 }); }
     }
 
     pub fn verletzen(&mut self, p: usize, n: i64) -> bool { self.verletzen_nach(p, n, 0) }
@@ -655,7 +660,7 @@ impl Spiel {
         self.f[p].wind = wind;
         let ziel = self.w.beruehrt(Art::Ziel, x, y, b, h, 0);
         if !ziel || self.am_ziel & bit != 0 { return; }
-        self.melden(Ereignis { art: "goal", ding: -1, wer, x: x as f64 + b as f64 / 2.0, y: (y + h) as f64 });
+        self.melden(Ereignis { art: "goal", ding: -1, wer, x: x as f64 + b as f64 / 2.0, y: (y + h) as f64, n: 0 });
         self.am_ziel |= bit;
     }
 

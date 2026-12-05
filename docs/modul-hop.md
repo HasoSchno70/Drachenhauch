@@ -680,6 +680,15 @@ IF e = "item" THEN
 END IF
 ```
 
+Bei `stomp` sagt `HOP_EVENT_VALUE`, der wievielte Tritt in Folge es war: Springt die
+Figur von einem Gegner auf den nächsten, ohne dazwischen den Boden zu berühren, zählt es
+1, 2, 3 …, und erst das Landen fängt wieder bei 1 an. Was eine Kette wert ist, bleibt
+dem Programm:
+
+```basic
+IF e = "stomp" THEN punkte = punkte + 100 * HOP_EVENT_VALUE(h)
+```
+
 ### Schießen und schlagen
 
 `shoot` unter `hero` sagt, womit die Figur schießt. Der Schuss braucht `friendly`: So
@@ -895,6 +904,7 @@ einem Level mit `scroll` bleibt es ein Bild.
 | `HOP_EVENT_PLAYER(hop)` | der Spieler, dem es geschah, ab 0; -1 = keinem |
 | `HOP_EVENT_X(hop)` | wo es geschah |
 | `HOP_EVENT_Y(hop)` | wo es geschah |
+| `HOP_EVENT_VALUE(hop)` | eine Zahl zum Ereignis: bei `stomp` der wievielte Tritt in Folge, ohne dazwischen den Boden zu berühren; sonst 0 |
 | `HOP_THINGS(hop, name = "")` | die Nummern der Dinge, die da sind, mit `name` nur diese, in jeder Phase |
 | `HOP_THING_KIND$(hop, thing)` | der Name in der Datei, bei einem Gegner mit `phase` der seiner Phase |
 | `HOP_THING_TYPE$(hop, thing)` | was für ein Ding es ist: `item`, `mark`, `platform`, `enemy`, `shot`, `door`, `block`, `crate` oder `rope` |

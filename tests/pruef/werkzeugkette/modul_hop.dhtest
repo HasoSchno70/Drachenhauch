@@ -1246,6 +1246,7 @@ SUB weiter(text AS STRING, x AS INTEGER, n AS INTEGER)
     DIM e AS STRING = HOP_NEXT$(h)
     WHILE e <> ""
         text = text + " " + e
+        IF e = "stomp" THEN text = text + STR$(HOP_EVENT_VALUE(h))
         e = HOP_NEXT$(h)
     WEND
     PRINT text; ": "; HOP_THING_STATE$(h, k); " "; INT(HOP_THING_X(h, k)); " "; HOP_THING_GET(h, k, "left", -1); " "; HOP_HEALTH(h)
@@ -1265,7 +1266,7 @@ CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
 --- erwartet
 0
 da: idle 136 -1 1
-gesprungen stomp: shell 136 1983.0 1
+gesprungen stomp1: shell 136 1983.0 1
 liegt: shell 136 1817.0 1
 getreten land kick: roll 169 -1 1
 rutscht hit kill: roll 269 -1 1
