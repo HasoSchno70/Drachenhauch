@@ -935,9 +935,10 @@ sie zehn Sekunden nach seinem Ende frei.
 
 ## Grenzen
 
-Schrägen bis 45 Grad, keine drehenden Plattformen, keine Loopings (dafür
-gibt es `physics2d`). Ein Level hat höchstens 4 Millionen Kacheln und 100 000
-Dinge. Gegner stehen einander nicht im Weg.
+Schrägen bis 45 Grad; rund geht es nur im Looping (`loop`), der als Kreis
+über dem Boden steht. Keine drehenden Plattformen (dafür gibt es `physics2d`).
+Ein Level hat höchstens 4 Millionen Kacheln und 100 000 Dinge. Gegner stehen
+einander nicht im Weg.
 
 ## Fehler
 

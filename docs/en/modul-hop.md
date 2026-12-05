@@ -929,9 +929,10 @@ releases it ten seconds after its end.
 
 ## Limits
 
-Slopes up to 45 degrees, no rotating platforms, no loops (that is what
-`physics2d` is for). A level has at most 4 million tiles and 100,000 things.
-Enemies do not get in each other's way.
+Slopes up to 45 degrees; only a loop (`loop`), a circle standing on the
+ground, is round. No rotating platforms (that is what `physics2d` is for). A
+level has at most 4 million tiles and 100,000 things. Enemies do not get in
+each other's way.
 
 ## Errors
 
