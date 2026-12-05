@@ -1,0 +1,61 @@
+' ============================================================
+'  Die Sprache des Noteneditors
+' ============================================================
+'  Gehoert zu editor.dh. Jeder Anzeigetext geht durch tr$("..."): deutsch
+'  kommt er zurueck, wie er ist, englisch aus der Tafel in sprache_en.dh. Die
+'  Tafel ist Drachenhauch-Code, keine Datei daneben: so nimmt ein Export sie
+'  mit, und eine Pruefung sieht, ob jedem Text eine Uebersetzung gegenueber-
+'  steht. Was die Tafel nicht kennt, bleibt deutsch.
+'  Die Sprache ist die der Laufzeit (DHRT_LANG, sonst das System);
+'  DH_NOTEN_SPRACHE=de oder en waehlt eine andere.
+'  Die Befehle in `tun` und die Schluessel der Dialoge bleiben deutsch.
+' ============================================================
+IMPORT "sprache_en.dh"
+
+DIM sprache AS STRING = LOWER$(GETENV$("DH_NOTEN_SPRACHE"))
+IF sprache = "" THEN sprache = RUNTIME_LANGUAGE$()
+DIM englisch AS BOOLEAN = sprache = "en"
+' DH_NOTEN_FEHLT=1 nennt jeden Text, der englisch gebraucht wird und in der
+' Tafel fehlt, einmal auf der Konsole (die Pruefungen lesen das).
+DIM fehltMelden AS BOOLEAN = GETENV$("DH_NOTEN_FEHLT") <> ""
+DIM fehltGemeldet AS MAP OF BOOLEAN = {}
+
+FUNCTION tr$(t AS STRING) AS STRING
+    IF NOT englisch OR t = "" THEN RETURN t
+    IF MAP_HAS(englischTafel, t) THEN RETURN MAP_GET(englischTafel, t)
+    ' (Zahlen wie 4/4 oder 40 % sind in jeder Sprache gleich)
+    IF fehltMelden AND UPPER$(t) <> LOWER$(t) AND NOT MAP_HAS(fehltGemeldet, t) THEN
+        MAP_PUT(fehltGemeldet, t, TRUE)
+        PRINT "fehlt in sprache_en.dh: " + t
+    END IF
+    RETURN t
+END FUNCTION
+
+' Mit Werten: {1}, {2} ... stehen fuer sie, in jeder Sprache an ihrem Platz.
+FUNCTION trf$(t AS STRING, werte AS ARRAY OF STRING) AS STRING
+    DIM aus AS STRING = tr$(t)
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(werte) - 1
+        aus = REPLACE$(aus, "{" + STR$(k + 1) + "}", werte[k])
+    NEXT
+    RETURN aus
+END FUNCTION
+
+FUNCTION trAlle(t AS ARRAY OF STRING) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM w AS STRING
+    FOR EACH w IN t
+        ARRAY_PUSH(aus, tr$(w))
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Ein Tastenkuerzel, wie es im Menue steht (die gui versteht beide Sprachen).
+FUNCTION kuerzel$(k AS STRING) AS STRING
+    IF NOT englisch THEN RETURN k
+    DIM w AS STRING
+    FOR EACH w IN ["Strg+=Ctrl+", "Umschalt+=Shift+", "Entf=Del", "Hoch=Up", "Runter=Down"]
+        k = REPLACE$(k, LEFT$(w, INSTR(w, "=")), MID$(w, INSTR(w, "=") + 1))
+    NEXT
+    RETURN k
+END FUNCTION

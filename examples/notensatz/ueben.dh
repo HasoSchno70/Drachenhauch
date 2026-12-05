@@ -79,7 +79,7 @@ SUB ueben(wie AS STRING)
     END IF
     sollLesen(ab, bis, sys, sys2)
     IF LEN(sollNote) = 0 THEN
-        melden("Hier ist nichts zu spielen.")
+        melden(tr$("Hier ist nichts zu spielen."))
         RETURN
     END IF
     schreibt = FALSE
@@ -102,7 +102,7 @@ SUB ueben(wie AS STRING)
         DIM takt AS INTEGER = SCORE_MEASURE_AT(stueck, taktBeginn())
         abspielen(ab, SCORE_MEASURE_START(stueck, takt + 1) - SCORE_MEASURE_START(stueck, takt), IIF(wiederholt, bis, -1.0))
     END IF
-    melden(IIF(tastatur < 0, "Erst unter Noten eine MIDI-Tastatur wählen.", IIF(wie = "takt", "Es geht los nach einem Takt.", "Die roten Noten sind dran.")) + " Leertaste: fertig.")
+    melden(IIF(tastatur < 0, tr$("Erst unter Noten eine MIDI-Tastatur wählen."), IIF(wie = "takt", tr$("Es geht los nach einem Takt."), tr$("Die roten Noten sind dran."))) + " " + tr$("Leertaste: fertig."))
 END SUB
 
 SUB uebenAus()
@@ -114,8 +114,9 @@ END SUB
 SUB uebenFertig()
     IF uebt = "" THEN RETURN
     uebenAus()
-    DIM t AS STRING = STR$(getroffen) + " von " + STR$(getroffen + ausgelassen) + " Tönen getroffen, " + IIF(falsch = 1, "einer", STR$(falsch)) + " falsch"
-    IF getroffen > 0 AND ABS(zuSpaet / getroffen) > 0.06 THEN t = t + IIF(zuSpaet > 0, ", eher zu spät", ", eher zu früh")
+    DIM werte AS ARRAY OF STRING = [STR$(getroffen), STR$(getroffen + ausgelassen), STR$(falsch)]
+    DIM t AS STRING = IIF(falsch = 1, trf$("{1} von {2} Tönen getroffen, einer falsch", werte), trf$("{1} von {2} Tönen getroffen, {3} falsch", werte))
+    IF getroffen > 0 AND ABS(zuSpaet / getroffen) > 0.06 THEN t = t + IIF(zuSpaet > 0, tr$(", eher zu spät"), tr$(", eher zu früh"))
     melden(t)
 END SUB
 
@@ -158,7 +159,7 @@ SUB schritt(midi AS INTEGER)
     WEND
     IF NOT passt THEN
         falsch = falsch + 1
-        melden("Das war " + SCORE_PITCH_NAME$(stueck, midi, nVon[sollNote[dran]], nSys[sollNote[dran]]) + ".")
+        melden(trf$("Das war {1}.", [SCORE_PITCH_NAME$(stueck, midi, nVon[sollNote[dran]], nSys[sollNote[dran]])]))
         RETURN
     END IF
     getroffen = getroffen + 1

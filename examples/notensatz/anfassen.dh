@@ -38,35 +38,35 @@ END SUB
 FUNCTION zeichenName$() AS STRING
     SELECT CASE artVon(zText)
         CASE "staerke"
-            RETURN "Stärke"
+            RETURN tr$("Stärke")
         CASE "gabel"
-            RETURN "Gabel"
+            RETURN tr$("Gabel")
         CASE "akkord"
-            RETURN "Akkordsymbol"
+            RETURN tr$("Akkordsymbol")
         CASE "oktave"
-            RETURN "Oktave"
+            RETURN tr$("Oktave")
         CASE "pedal"
-            RETURN "Pedal"
+            RETURN tr$("Pedal")
         CASE "klammer"
-            RETURN "Klammer"
+            RETURN tr$("Klammer")
         CASE "strich"
-            RETURN "Taktstrich"
+            RETURN tr$("Taktstrich")
         CASE "tempo"
-            RETURN "Tempo"
+            RETURN tr$("Tempo")
         CASE "time"
-            RETURN "Taktart"
+            RETURN tr$("Taktart")
         CASE "key"
-            RETURN "Tonart"
+            RETURN tr$("Tonart")
         CASE "clef"
-            RETURN "Schlüssel"
+            RETURN tr$("Schlüssel")
         CASE "mark"
-            RETURN "Übungszeichen"
+            RETURN tr$("Übungszeichen")
         CASE "fig"
-            RETURN "Generalbass"
+            RETURN tr$("Generalbass")
         CASE "segno", "coda", "tocoda", "fine", "dc", "ds"
-            RETURN "Sprung"
+            RETURN tr$("Sprung")
     END SELECT
-    RETURN "Text"
+    RETURN tr$("Text")
 END FUNCTION
 
 ' Ein Zeichen ist `above="rit."`, `"Am7"`, `tempo=90`, `!f` oder ein Wort fuer
@@ -81,7 +81,7 @@ END FUNCTION
 SUB zeichenAendern()
     DIM kern AS STRING = MID$(zText, LEN(zeichenVorn$()))
     IF RIGHT$(zeichenVorn$(), 1) = Q THEN kern = REPLACE$(REPLACE$(LEFT$(kern, LEN(kern) - 1), "\" + Q, Q), "\\", "\")
-    fragen("angefasst", zeichenName$(), zeichenName$() + " (leer: löschen):", kern)
+    fragen("angefasst", zeichenName$(), zeichenName$() + tr$(" (leer: löschen):"), kern)
 END SUB
 
 ' Ersetzen; leer nimmt es weg.

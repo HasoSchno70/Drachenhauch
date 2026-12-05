@@ -48,7 +48,7 @@ SUB zuletztZeigen()
         GUI_LISTBOX_ADD(zuletztListe, PATH_BASE(p) + "   " + PATH_DIR(p))
     NEXT
     IF GUI_LISTBOX_COUNT(zuletztListe) = 0 THEN
-        melden("Noch kein Stück geöffnet oder gesichert.")
+        melden(tr$("Noch kein Stück geöffnet oder gesichert."))
         RETURN
     END IF
     GUI_LISTBOX_SET_SELECTED(zuletztListe, 0)
@@ -78,7 +78,7 @@ SUB rettungSuchen(sekunden AS INTEGER = 12)
         DIM p AS STRING = PATHJOIN(ordner, n)
         IF p <> rettung AND FILE_TIME(p) < TIME_NOW() - sekunden THEN
             gefunden = p
-            dlg = GUI_DIALOG("Noteneditor", "Beim letzten Mal ging ein Stück verloren, das nicht gesichert war.", "Wiederherstellen|Verwerfen|Später")
+            dlg = GUI_DIALOG(tr$("Noteneditor"), tr$("Beim letzten Mal ging ein Stück verloren, das nicht gesichert war."), tr$("Wiederherstellen|Verwerfen|Später"))
             dlgFuer = "gerettet?"
             gestartet = -1000       ' einmal fragen genuegt
             RETURN
@@ -94,7 +94,7 @@ SUB wiederherstellen()
         geaendert = TRUE
         merkenAb = 0
         rettungWeg(gefunden)
-        melden("Wiederhergestellt, noch nicht gesichert")
+        melden(tr$("Wiederhergestellt, noch nicht gesichert"))
     CATCH e
         misslungen(e)
     END TRY
@@ -135,9 +135,10 @@ DIM tastenListe AS ARRAY OF STRING = [ _
 DIM tastenFenster AS GUI_WINDOW = dialogFenster("Tasten", 560, 80 + 25 * LEN(tastenListe) + 44)
 DIM tastenNr AS INTEGER
 FOR tastenNr = 0 TO LEN(tastenListe) - 1
-    GUI_LABEL(tastenFenster, LEFT$(tastenListe[tastenNr], INSTR(tastenListe[tastenNr], "|")), 16, 14 + 25 * tastenNr)
-    GUI_LABEL(tastenFenster, MID$(tastenListe[tastenNr], INSTR(tastenListe[tastenNr], "|") + 1), 210, 14 + 25 * tastenNr)
+    DIM tastenZeile AS STRING = tr$(tastenListe[tastenNr])
+    GUI_LABEL(tastenFenster, LEFT$(tastenZeile, INSTR(tastenZeile, "|")), 16, 14 + 25 * tastenNr)
+    GUI_LABEL(tastenFenster, MID$(tastenZeile, INSTR(tastenZeile, "|") + 1), 210, 14 + 25 * tastenNr)
 NEXT
-DIM tastenKnopf AS GUI_WIDGET = GUI_BUTTON(tastenFenster, "Schließen", 440, GUI_WINDOW_CONTENT_H(tastenFenster) - 44, 100, 32)
+DIM tastenKnopf AS GUI_WIDGET = GUI_BUTTON(tastenFenster, tr$("Schließen"), 440, GUI_WINDOW_CONTENT_H(tastenFenster) - 44, 100, 32)
 GUI_WINDOW_DEFAULT(tastenFenster, tastenKnopf)
 GUI_WINDOW_CANCEL(tastenFenster, tastenKnopf)

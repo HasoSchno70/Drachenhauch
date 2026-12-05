@@ -914,9 +914,9 @@ groesse 1000 700
 DIM bildNr AS INTEGER = 0
 AUTOMATION_PLAY("../ev.txt")
 --- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
---- ersetzen SCREEN(1280, 800, "Noteneditor", 1)
+--- ersetzen SCREEN(1280, 800, tr$("Noteneditor"), 1)
 ' (so gross, dass es auch auf den Bildschirm der CI passt)
-SCREEN(1000, 700, "Noteneditor", 1)
+SCREEN(1000, 700, tr$("Noteneditor"), 1)
 --- einschub nach GUI_UPDATE()
     bildNr = bildNr + 1
     IF bildNr = 250 THEN
@@ -1038,8 +1038,8 @@ groesse 1000 700
 DIM bildNr AS INTEGER = 0
 AUTOMATION_PLAY("../ev.txt")
 --- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
---- ersetzen SCREEN(1280, 800, "Noteneditor", 1)
-SCREEN(1000, 700, "Noteneditor", 1)
+--- ersetzen SCREEN(1280, 800, tr$("Noteneditor"), 1)
+SCREEN(1000, 700, tr$("Noteneditor"), 1)
 --- einschub nach GUI_UPDATE()
     bildNr = bildNr + 1
     IF bildNr = 5 THEN
@@ -1134,8 +1134,8 @@ wieder Schlagzeug, im Feld Schlagzeug
 DIM bildNr AS INTEGER = 0
 AUTOMATION_PLAY("../ev.txt")
 --- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
---- ersetzen SCREEN(1280, 800, "Noteneditor", 1)
-SCREEN(1000, 700, "Noteneditor", 1)
+--- ersetzen SCREEN(1280, 800, tr$("Noteneditor"), 1)
+SCREEN(1000, 700, tr$("Noteneditor"), 1)
 --- einschub nach GUI_UPDATE()
     bildNr = bildNr + 1
     IF bildNr = 3 THEN
@@ -1214,8 +1214,8 @@ DIM bildNr AS INTEGER = 0
 DIM kopie AS ARRAY OF STRING
 AUTOMATION_PLAY("../ev.txt")
 --- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
---- ersetzen SCREEN(1280, 800, "Noteneditor", 1)
-SCREEN(1000, 700, "Noteneditor", 1)
+--- ersetzen SCREEN(1280, 800, tr$("Noteneditor"), 1)
+SCREEN(1000, 700, tr$("Noteneditor"), 1)
 --- einschub nach GUI_UPDATE()
     bildNr = bildNr + 1
     IF bildNr = 3 THEN frisch(SCORE_NEW(REPEAT$("c5/4 d e f | ", 300)), "")
@@ -1387,8 +1387,8 @@ SUB aendern(art AS STRING, neu AS STRING)
     zeig(art)
 END SUB
 --- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
---- ersetzen SCREEN(1280, 800, "Noteneditor", 1)
-SCREEN(1000, 700, "Noteneditor", 1)
+--- ersetzen SCREEN(1280, 800, tr$("Noteneditor"), 1)
+SCREEN(1000, 700, tr$("Noteneditor"), 1)
 --- einschub nach GUI_UPDATE()
     bildNr = bildNr + 1
     IF bildNr = 6 THEN probe()
@@ -1539,6 +1539,154 @@ staerke: time=4/4 key=G clef=treble tempo=4=100 title="Probe" / "G" !p g4/4 a4/4
 0.0 4.0 backwards: time=4/4 key=G clef=treble tempo=4=100 title="Probe" / "G" !p c5/4 b4/4 a4/4 !cresc g4/4 | "D" d5/2 e5/2 | mark="B" above="rit." !f d5/4 c5/4 b4/4 a4/4 | {3:2 g4/4 a4/4 b4/4 } g4/2 | /
 0.0 2.0 halve: time=4/4 key=G clef=treble tempo=4=100 title="Probe" / "G" !p g4/8 a4/8 b4/8 c5/8 !cresc@1 r/2 | "D" d5/2 e5/2 | mark="B" above="rit." !f d5/4 c5/4 b4/4 a4/4 | {3:2 g4/4 a4/4 b4/4 } g4/2 | /
 0.0 8.0 double: time=4/4 key=G clef=treble tempo=4=100 title="Probe" / "G" !p g4/2 !cresc@1 a4/2 | "D" b4/2 c5/2 | mark="B" above="rit." !f d5/4 c5/4 b4/4 a4/4 | {3:2 g4/4 a4/4 b4/4 } g4/2 | /
+
+=== der noteneditor hat fuer jeden text eine englische uebersetzung
+' Der Noteneditor spricht die Sprache der Laufzeit (sprache.dh), die Tafel
+' steht in sprache_en.dh. Gesucht werden tr$("..."), trf$("...") und die
+' Menuepunkte eintrag(m, "..."); was erst zur Laufzeit durch tr$ geht
+' (Felder, Paare im Untermenue), prueft "der noteneditor auf englisch".
+' Ein Eintrag, den keine Zeichenkette der Quellen mehr enthaelt, ist zuviel.
+DIM ordner AS STRING = ARG$(0) + "/examples/notensatz"
+DIM Q2 AS STRING = CHR$(34)
+FUNCTION anzahl(s AS STRING, w AS STRING) AS INTEGER
+    RETURN (LEN(s) - LEN(REPLACE$(s, w, ""))) \ LEN(w)
+END FUNCTION
+DIM tafel AS MAP OF STRING = {}
+DIM doppelt AS INTEGER = 0
+DIM falsch AS INTEGER = 0
+DIM z AS STRING
+FOR EACH z IN READLINES(ordner + "/sprache_en.dh")
+    IF LEFT$(z, 4) <> "en(" + Q2 THEN CONTINUE
+    DIM teile AS ARRAY OF STRING = SPLIT$(MID$(z, 4, LEN(z) - 6), Q2 + ", " + Q2)
+    IF LEN(teile) <> 2 THEN
+        falsch = falsch + 1
+        PRINT "kaputt: "; z
+        CONTINUE
+    END IF
+    IF MAP_HAS(tafel, teile[0]) THEN
+        doppelt = doppelt + 1
+        PRINT "doppelt: "; teile[0]
+    END IF
+    MAP_PUT(tafel, teile[0], teile[1])
+    ' Platzhalter und die Teile hinter = und | gibt es in beiden Sprachen gleich oft
+    DIM w AS STRING
+    FOR EACH w IN ["{", "=", "|"]
+        IF anzahl(teile[0], w) <> anzahl(teile[1], w) THEN
+            falsch = falsch + 1
+            PRINT "anders viele "; w; ": "; teile[0]
+        END IF
+    NEXT
+NEXT
+DIM quellen AS STRING = ""
+DIM muster AS ARRAY OF STRING = ["trf?\$\(" + Q2 + "([^" + Q2 + "]*)" + Q2, "eintrag\(\w+, " + Q2 + "([^" + Q2 + "]*)" + Q2]
+DIM gesehen AS INTEGER = 0
+DIM fehlt AS INTEGER = 0
+DIM datei AS STRING
+FOR EACH datei IN DIRLIST(ordner, "*.dh")
+    IF LEFT$(datei, 7) = "sprache" THEN CONTINUE
+    FOR EACH z IN READLINES(PATHJOIN(ordner, datei))
+        IF LEFT$(TRIM$(z), 1) = "'" THEN CONTINUE
+        DIM w AS STRING
+        FOR EACH w IN REGEX_FIND_ALL(z, Q2 + "([^" + Q2 + "]*)" + Q2)
+            quellen = quellen + CHR$(1) + w
+        NEXT
+        DIM m AS STRING
+        FOR EACH m IN muster
+            FOR EACH w IN REGEX_FIND_ALL(z, m)
+                IF UPPER$(w) = LOWER$(w) THEN CONTINUE
+                gesehen = gesehen + 1
+                IF NOT MAP_HAS(tafel, w) THEN
+                    fehlt = fehlt + 1
+                    PRINT "fehlt: "; w
+                END IF
+            NEXT
+        NEXT
+    NEXT
+NEXT
+DIM zuviel AS INTEGER = 0
+DIM k AS STRING
+FOR EACH k IN MAP_KEYS(tafel)
+    IF INSTR(quellen, k) < 0 THEN
+        zuviel = zuviel + 1
+        PRINT "zuviel: "; k
+    END IF
+NEXT
+PRINT "tafel "; MAP_COUNT(tafel) > 400; ", texte "; gesehen > 200
+PRINT "fehlt "; fehlt; ", zuviel "; zuviel; ", doppelt "; doppelt; ", falsch "; falsch
+--- argumente
+{sammlung}/../../..
+--- erwartet
+tafel TRUE, texte TRUE
+fehlt 0, zuviel 0, doppelt 0, falsch 0
+
+=== der noteneditor auf englisch
+' Unter DHRT_LANG=en folgt der Editor der Laufzeit: Menues mit Kuerzeln,
+' Werkzeugleiste, Fenster, Statuszeile, die Werte im Seitendialog (die
+' Optionen dahinter bleiben), die Namen einer neuen Besetzung und eine
+' Fehlermeldung des Moduls (ERROR_MESSAGE$) sind englisch. DH_NOTEN_FEHLT
+' nennt jeden Text, der dabei durch tr$ geht und in der Tafel fehlt -- es
+' darf keiner sein.
+DIM bildNr AS INTEGER = 0
+FUNCTION punktNr(befehl AS STRING) AS INTEGER
+    RETURN punkte[ARRAY_INDEXOF(punktTut, befehl)]
+END FUNCTION
+SUB menuepunkt(befehl AS STRING)
+    PRINT GUI_MENU_GET_TEXT$(punktNr(befehl)); " | "; GUI_MENU_GET_SHORTCUT$(punktNr(befehl))
+END SUB
+--- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
+--- ersetzen SCREEN(1280, 800, tr$("Noteneditor"), 1)
+SCREEN(1000, 700, tr$("Noteneditor"), 1)
+--- einschub nach GUI_UPDATE()
+    bildNr = bildNr + 1
+    IF bildNr = 3 THEN
+        menuepunkt("neu")
+        menuepunkt("taktweg")
+        menuepunkt("transponieren 1")
+        menuepunkt("schluessel treble8vb")
+        PRINT GUI_TOOLBAR_GET_TIP$(leiste1, 0); " | "; GUI_TOOLBAR_GET_TIP$(leiste2, 2)
+        PRINT GUI_WINDOW_GET_TITLE$(tastenFenster); " | "; GUI_WINDOW_GET_TITLE$(seiteFenster)
+        PRINT GUI_STATUSBAR_TEXT$(status, 1); " | "; GUI_STATUSBAR_TEXT$(status, 2)
+        seiteZeigen()
+        PRINT GUI_DROPDOWN_TEXT(listeFeld[0]); " | "; GUI_DROPDOWN_TEXT(listeFeld[3])
+        GUI_DROPDOWN_SET_SELECTED(listeFeld[0], 1)
+        seiteSetzen()
+        fensterZeigen(seiteFenster, FALSE)
+        PRINT GUI_DROPDOWN_TEXT(listeFeld[0]); " = "; SCORE_GET_OPTION$(stueck, "paper")
+        frisch(leeresStueck("time=3/4", "Gesang und Klavier", 2), "")
+        PRINT SCORE_PART_NAME$(stueck, 0); " | "; SCORE_PART_NAME$(stueck, 1)
+        oeffnen("../kaputt.musicxml")
+        PRINT GUI_STATUSBAR_TEXT$(status, 0)
+    END IF
+--- vorher
+IMPORT "helfer.dh"
+MKDIR("pakete")
+MKDIR(PATHJOIN("pakete", "score"))
+cargoBauen(SCORE_QUELLE, "score", PATHJOIN(CWD$(), "pakete", "score"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- datei kaputt.musicxml
+<?xml version="1.0"?>
+<score-partwise version="4.0"></score-partwise>
+--- umgebung
+DHRT_FRAMES=6
+DHRT_NO_AUDIO=1
+DH_NOTEN_ORDNER={fall}
+DHRT_LANG=en
+DH_NOTEN_FEHLT=1
+--- erwartet
+New ... | Ctrl+N
+Delete measures | Ctrl+Del
+Everything up | Ctrl+Shift+Up
+Treble clef, octave lower | 
+New piece (Ctrl+N) | Whole (1)
+Keys | Page setup
+Measure 1, beat 1.00, staff 1, voice 1 | writing
+A4 | as many as fit
+A4 landscape = a4l
+Voice | Piano
+SCORE_LOAD: MusicXML without <part>
 
 === das notenblatt zeigt sein stueck gesetzt
 ' 199 importiert score nicht: es fragt MODULE_AVAILABLE vom Ordner seines

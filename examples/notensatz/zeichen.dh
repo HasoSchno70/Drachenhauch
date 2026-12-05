@@ -72,7 +72,7 @@ END SUB
 ' Etwas, das von hier bis dort gilt (8va ... loco, ped ... pedoff).
 SUB spanne(anfang AS STRING, schluss AS STRING)
     IF NOT gewaehlt THEN
-        melden("Erst die Noten wählen, für die es gilt.")
+        melden(tr$("Erst die Noten wählen, für die es gilt."))
         RETURN
     END IF
     vorher()
@@ -105,11 +105,11 @@ END FUNCTION
 
 SUB vorschlagFragen(art AS STRING)
     IF LEN(markiert) = 0 THEN
-        melden("Erst eine Note wählen.")
+        melden(tr$("Erst eine Note wählen."))
     ELSEIF LEN(SCORE_NOTE_PITCHES(stueck, markiert[0])) = 0 THEN
-        melden("Ein Vorschlag gehört zu einer Note, nicht zu einer Pause.")
+        melden(tr$("Ein Vorschlag gehört zu einer Note, nicht zu einer Pause."))
     ELSE
-        fragen("vorschlag " + art, "Vorschlag", "Seine Töne, etwa d5 oder d5 e5 (leer: keiner):", nachbar(markiert[0]))
+        fragen("vorschlag " + art, tr$("Vorschlag"), tr$("Seine Töne, etwa d5 oder d5 e5 (leer: keiner):"), nachbar(markiert[0]))
     END IF
 END SUB
 

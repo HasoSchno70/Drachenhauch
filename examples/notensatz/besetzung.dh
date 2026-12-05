@@ -8,45 +8,45 @@
 
 CONST FELD = 250                ' so breit
 
-DIM leute AS GUI_WINDOW = GUI_WINDOW("Besetzung", 0, 100, FELD, 600)
+DIM leute AS GUI_WINDOW = GUI_WINDOW(tr$("Besetzung"), 0, 100, FELD, 600)
 GUI_WINDOW_CHROME(leute, FALSE)
 GUI_WINDOW_SET_MOVABLE(leute, FALSE)
 GUI_WINDOW_BACKGROUND(leute, TRUE)
 GUI_WINDOW_SET_VISIBLE(leute, FALSE)
-GUI_LABEL(leute, "Instrumente", 12, 12)
+GUI_LABEL(leute, tr$("Instrumente"), 12, 12)
 DIM lbLeute AS GUI_WIDGET = GUI_LISTBOX(leute, 12, 34, FELD - 24, 150, [])
-DIM btHoch AS GUI_WIDGET = GUI_BUTTON(leute, "Höher", 12, 192, 70, 28)
-DIM btTief AS GUI_WIDGET = GUI_BUTTON(leute, "Tiefer", 88, 192, 70, 28)
-DIM btWeg AS GUI_WIDGET = GUI_BUTTON(leute, "Weg", 164, 192, 74, 28)
-GUI_LABEL(leute, "Name", 12, 238)
+DIM btHoch AS GUI_WIDGET = GUI_BUTTON(leute, tr$("Höher"), 12, 192, 70, 28)
+DIM btTief AS GUI_WIDGET = GUI_BUTTON(leute, tr$("Tiefer"), 88, 192, 70, 28)
+DIM btWeg AS GUI_WIDGET = GUI_BUTTON(leute, tr$("Weg"), 164, 192, 74, 28)
+GUI_LABEL(leute, tr$("Name"), 12, 238)
 DIM ipName AS GUI_WIDGET = GUI_TEXTINPUT(leute, 78, 232, FELD - 90, 28, "")
-GUI_LABEL(leute, "Kurz", 12, 272)
+GUI_LABEL(leute, tr$("Kurz"), 12, 272)
 DIM ipKurz AS GUI_WIDGET = GUI_TEXTINPUT(leute, 78, 266, FELD - 90, 28, "")
-GUI_LABEL(leute, "Klang", 12, 306)
+GUI_LABEL(leute, tr$("Klang"), 12, 306)
 
 ' Klaenge nach General MIDI, wie die Klappliste sie zeigt.
 DIM klangNr AS ARRAY OF INTEGER = [1, 7, 12, 20, 22, 25, 28, 33, 34, 41, 42, 43, 44, 47, 49, 53, 57, 58, 59, 61, 66, 69, 71, 72, 74]
 DIM klangName AS ARRAY OF STRING = ["Klavier", "Cembalo", "Vibraphon", "Orgel", "Akkordeon", "Gitarre", "E-Gitarre", "Bass", "E-Bass", "Violine", "Viola", "Violoncello", "Kontrabass", _
     "Harfe", "Streicher", "Chor", "Trompete", "Posaune", "Tuba", "Horn", "Saxophon", "Oboe", "Fagott", "Klarinette", "Flöte"]
-DIM ddKlang AS GUI_WIDGET = GUI_DROPDOWN(leute, 78, 300, FELD - 90, 28, klangName)
-DIM cbStumm AS GUI_WIDGET = GUI_CHECKBOX(leute, "stumm", 12, 338)
-DIM cbAllein AS GUI_WIDGET = GUI_CHECKBOX(leute, "allein", 120, 338)
-GUI_LABEL(leute, "Dazunehmen", 12, 376)
+DIM ddKlang AS GUI_WIDGET = GUI_DROPDOWN(leute, 78, 300, FELD - 90, 28, trAlle(klangName))
+DIM cbStumm AS GUI_WIDGET = GUI_CHECKBOX(leute, tr$("stumm"), 12, 338)
+DIM cbAllein AS GUI_WIDGET = GUI_CHECKBOX(leute, tr$("allein"), 120, 338)
+GUI_LABEL(leute, tr$("Dazunehmen"), 12, 376)
 
 ' Was man dazunehmen kann, als Notentext fuer SCORE_PART_ADD (' statt ").
 DIM zurWahl AS ARRAY OF STRING = [ _
-    "Flöte=abbr='Fl.' program=74", "Oboe=abbr='Ob.' program=69", "Klarinette in B=abbr='Klar.' program=72 transpose=-2", "Fagott=abbr='Fg.' program=71 clef=bass", _
-    "Altsaxophon=abbr='Alt' program=66 transpose=-9", "Trompete in B=abbr='Trp.' program=57 transpose=-2", "Horn in F=abbr='Hrn.' program=61 transpose=-7", _
-    "Posaune=abbr='Pos.' program=58 clef=bass", "Violine=abbr='Vl.' program=41", "Viola=abbr='Vla.' program=42 clef=alto", "Violoncello=abbr='Vc.' program=43 clef=bass", _
-    "Kontrabass=abbr='Kb.' program=44 clef=bass transpose=-12", "Gesang=abbr='Ges.' program=53", "Klavier=abbr='Kl.'|staff=2 clef=bass", "Gitarre=abbr='Git.' program=25 clef=treble8vb", _
-    "Gitarre mit Tabulatur=abbr='Git.' program=25 clef=treble8vb tuning=guitar|staff=2 clef=tab", "Bass=abbr='B.' program=34 clef=bass8vb", "Schlagzeug=abbr='Schl.' clef=percussion"]
+    tr$("Flöte=abbr='Fl.' program=74"), tr$("Oboe=abbr='Ob.' program=69"), tr$("Klarinette in B=abbr='Klar.' program=72 transpose=-2"), tr$("Fagott=abbr='Fg.' program=71 clef=bass"), _
+    tr$("Altsaxophon=abbr='Alt' program=66 transpose=-9"), tr$("Trompete in B=abbr='Trp.' program=57 transpose=-2"), tr$("Horn in F=abbr='Hrn.' program=61 transpose=-7"), _
+    tr$("Posaune=abbr='Pos.' program=58 clef=bass"), tr$("Violine=abbr='Vl.' program=41"), tr$("Viola=abbr='Vla.' program=42 clef=alto"), tr$("Violoncello=abbr='Vc.' program=43 clef=bass"), _
+    tr$("Kontrabass=abbr='Kb.' program=44 clef=bass transpose=-12"), tr$("Gesang=abbr='Ges.' program=53"), tr$("Klavier=abbr='Kl.'|staff=2 clef=bass"), tr$("Gitarre=abbr='Git.' program=25 clef=treble8vb"), _
+    tr$("Gitarre mit Tabulatur=abbr='Git.' program=25 clef=treble8vb tuning=guitar|staff=2 clef=tab"), tr$("Bass=abbr='B.' program=34 clef=bass8vb"), tr$("Schlagzeug=abbr='Schl.' clef=percussion")]
 DIM wahlNamen AS ARRAY OF STRING
 DIM wahlZeile AS STRING
 FOR EACH wahlZeile IN zurWahl
     ARRAY_PUSH(wahlNamen, LEFT$(wahlZeile, INSTR(wahlZeile, "=")))
 NEXT
 DIM ddDazu AS GUI_WIDGET = GUI_DROPDOWN(leute, 12, 398, FELD - 24, 28, wahlNamen)
-DIM btDazu AS GUI_WIDGET = GUI_BUTTON(leute, "Darunter einfügen", 12, 434, FELD - 24, 30)
+DIM btDazu AS GUI_WIDGET = GUI_BUTTON(leute, tr$("Darunter einfügen"), 12, 434, FELD - 24, 30)
 GUI_BUTTON_VARIANT(btDazu, "primaer")
 
 DIM gezeigt AS STRING = "-"             ' was das Feld gerade zeigt
@@ -58,7 +58,7 @@ FUNCTION leuteNamen() AS ARRAY OF STRING
     DIM k AS INTEGER
     FOR k = 0 TO SCORE_PART_COUNT(stueck) - 1
         DIM t AS STRING = SCORE_PART_NAME$(stueck, k)
-        ARRAY_PUSH(n, IIF(t = "", "(ohne Namen)", t))
+        ARRAY_PUSH(n, IIF(t = "", tr$("(ohne Namen)"), t))
     NEXT
     RETURN n
 END FUNCTION
@@ -92,7 +92,7 @@ SUB besetzung(was AS STRING)
         ' wer Gesellschaft bekommt, braucht einen Namen
         IF was = "dazu" AND SCORE_PART_NAME$(stueck, 0) = "" THEN
             DIM kl AS INTEGER = ARRAY_INDEXOF(klangNr, SCORE_PART_PROGRAM(stueck, 0))
-            SCORE_PART_SET_NAME(stueck, 0, IIF(kl < 0, "Instrument", klangName[MAX(0, kl)]))
+            SCORE_PART_SET_NAME(stueck, 0, IIF(kl < 0, tr$("Instrument"), tr$(klangName[MAX(0, kl)])))
         END IF
         SELECT CASE was
             CASE "hoch"

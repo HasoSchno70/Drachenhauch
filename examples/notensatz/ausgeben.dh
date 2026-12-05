@@ -10,7 +10,7 @@
 DIM fenster AS ARRAY OF GUI_WINDOW
 
 FUNCTION dialogFenster(titel AS STRING, b AS INTEGER, h AS INTEGER) AS GUI_WINDOW
-    DIM w AS GUI_WINDOW = GUI_WINDOW(titel, 0, 0, b, h)
+    DIM w AS GUI_WINDOW = GUI_WINDOW(tr$(titel), 0, 0, b, h)
     GUI_WINDOW_SET_VISIBLE(w, FALSE)
     ARRAY_PUSH(fenster, w)
     RETURN w
@@ -30,8 +30,8 @@ END SUB
 FUNCTION dialogKnoepfe(w AS GUI_WINDOW, text AS STRING) AS ARRAY OF INTEGER
     DIM b AS INTEGER = GUI_WINDOW_GET_W(w)
     DIM y AS INTEGER = GUI_WINDOW_CONTENT_H(w) - 44
-    DIM ok AS INTEGER = GUI_BUTTON(w, text, b - 230, y, 100, 32)
-    DIM nein AS INTEGER = GUI_BUTTON(w, "Abbrechen", b - 120, y, 100, 32)
+    DIM ok AS INTEGER = GUI_BUTTON(w, tr$(text), b - 230, y, 100, 32)
+    DIM nein AS INTEGER = GUI_BUTTON(w, tr$("Abbrechen"), b - 120, y, 100, 32)
     GUI_BUTTON_VARIANT(ok, "primaer")
     GUI_WINDOW_DEFAULT(w, ok)
     GUI_WINDOW_CANCEL(w, nein)
@@ -55,11 +55,11 @@ DIM hakenName AS ARRAY OF STRING = ["numbers", "pages", "multirest", "hide", "fr
 DIM hakenFeld AS ARRAY OF INTEGER
 DIM listeNr AS INTEGER
 FOR listeNr = 0 TO LEN(listeText) - 1
-    GUI_LABEL(seiteFenster, listeText[listeNr], 16, 22 + 38 * listeNr)
+    GUI_LABEL(seiteFenster, tr$(listeText[listeNr]), 16, 22 + 38 * listeNr)
     ARRAY_PUSH(listeFeld, GUI_DROPDOWN(seiteFenster, 150, 16 + 38 * listeNr, 260, 28, [""]))
 NEXT
 FOR listeNr = 0 TO LEN(hakenText) - 1
-    ARRAY_PUSH(hakenFeld, GUI_CHECKBOX(seiteFenster, hakenText[listeNr], 16, 212 + 28 * listeNr))
+    ARRAY_PUSH(hakenFeld, GUI_CHECKBOX(seiteFenster, tr$(hakenText[listeNr]), 16, 212 + 28 * listeNr))
 NEXT
 DIM seiteKnopf AS ARRAY OF INTEGER = dialogKnoepfe(seiteFenster, "Übernehmen")
 
@@ -69,7 +69,7 @@ FUNCTION werteVon(i AS INTEGER) AS ARRAY OF STRING
     DIM ist AS STRING = SCORE_GET_OPTION$(stueck, listeName[i])
     DIM da AS BOOLEAN = FALSE
     DIM t AS STRING
-    FOR EACH t IN SPLIT$(listeWerte[i], "|")
+    FOR EACH t IN SPLIT$(tr$(listeWerte[i]), "|")
         ARRAY_PUSH(aus, t)
         IF MID$(t, INSTR(t, "=") + 1) = ist THEN da = TRUE
     NEXT
@@ -118,8 +118,8 @@ END SUB
 ' ---- Drucken ------------------------------------------------------------------
 
 DIM druckFenster AS GUI_WINDOW = dialogFenster("Drucken", 430, 190)
-GUI_LABEL(druckFenster, "Drucker", 16, 22)
-GUI_LABEL(druckFenster, "Kopien", 16, 60)
+GUI_LABEL(druckFenster, tr$("Drucker"), 16, 22)
+GUI_LABEL(druckFenster, tr$("Kopien"), 16, 60)
 DIM druckWer AS GUI_WIDGET = GUI_DROPDOWN(druckFenster, 110, 16, 300, 28, [""])
 DIM druckZahl AS GUI_WIDGET = GUI_SPINNER(druckFenster, 110, 54, 120, 1, 99, 1)
 DIM druckKnopf AS ARRAY OF INTEGER = dialogKnoepfe(druckFenster, "Drucken")
@@ -127,7 +127,7 @@ DIM druckKnopf AS ARRAY OF INTEGER = dialogKnoepfe(druckFenster, "Drucken")
 SUB druckZeigen()
     DIM alle AS ARRAY OF STRING = PRINTERS()
     IF LEN(alle) = 0 THEN
-        melden("Es ist kein Drucker eingerichtet. Als PDF geht es trotzdem.")
+        melden(tr$("Es ist kein Drucker eingerichtet. Als PDF geht es trotzdem."))
         RETURN
     END IF
     GUI_DROPDOWN_ITEMS(druckWer, alle)
@@ -139,9 +139,9 @@ SUB drucken(drucker AS STRING, kopien AS INTEGER, datei AS STRING = "")
     DIM p AS PDF = pdfBauen()
     TRY
         IF datei = "" THEN PDF_PRINT(p, drucker, kopien) ELSE PDF_PRINT(p, drucker, kopien, datei)
-        melden("Gedruckt auf " + drucker)
+        melden(trf$("Gedruckt auf {1}", [drucker]))
     CATCH e
-        melden(e)
+        melden(ERROR_MESSAGE$(e))
     END TRY
     PDF_FREE(p)
     satz()
@@ -171,9 +171,9 @@ SUB einzelstimmen(wohin AS STRING)
             pdfSchreiben(anfang + " - " + n + ".pdf")
             SCORE_FREE(stueck)
         NEXT
-        melden(IIF(zahl = 1, "eine Stimme", STR$(zahl) + " Stimmen") + " gesichert")
+        melden(IIF(zahl = 1, tr$("eine Stimme gesichert"), trf$("{1} Stimmen gesichert", [STR$(zahl)])))
     CATCH e
-        melden(e)
+        melden(ERROR_MESSAGE$(e))
     END TRY
     stueck = ganz
     satz()
@@ -196,9 +196,9 @@ SUB klangSchreiben(wohin AS STRING)
     TRY
         AUDIO_SOUND_NORMALIZE(ganz, 0.9)
         AUDIO_SAVE_WAV(ganz, wohin)
-        melden(PATH_BASE(wohin) + " gesichert")
+        melden(trf$("{1} gesichert", [PATH_BASE(wohin)]))
     CATCH e
-        melden(e)
+        melden(ERROR_MESSAGE$(e))
     END TRY
     SOUND_FREE(ganz)
 END SUB
