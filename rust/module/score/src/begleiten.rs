@@ -188,7 +188,7 @@ impl Stueck {
                     _ => aus.push((a, b - a, voll, false, None)),
                 },
                 "strum" => aus.push((a, b - a, voll, false, None)),
-                "beat" => aus.push((a, b - a, if frisch || eins { vec![bass] } else { oben.clone() }, false, None)),
+                "beat" => aus.push((a, b - a, if frisch { vec![bass] } else { oben.clone() }, false, None)),
                 "walking" => {
                     // ein Lauf vom Bass durch die Töne des Akkords hinauf und zurück;
                     // vor einem neuen Akkord ein Halbton daneben
@@ -212,7 +212,7 @@ impl Stueck {
                     aus.push((a, b - a, vec![ton], false, nach));
                 }
                 _ => {
-                    // gebrochen in Achteln, je Schlag neu gezählt ab dem Anschlag
+                    // gebrochen in Achteln, gezählt ab dem Anschlag (jeder Takt, jeder Akkord neu)
                     let folge: Vec<i32> = if art == "alberti" {
                         let (u, m, h) = (oben[0], oben[1.min(oben.len() - 1)], oben[oben.len() - 1]);
                         if oben.len() > 2 { vec![u, h, m, h] } else { vec![u, h] }
@@ -269,6 +269,10 @@ mod tests {
         assert!(!g.oben.contains(&11), "{:?}", g.oben);
         let g = griff("D/F#").unwrap();
         assert_eq!(g.ton(54).text(), "f#3");
+        // der Bass, wie das Symbol ihn schreibt
+        let g = griff("C/A#").unwrap();
+        assert_eq!(g.ton(46).text(), "a#2");
+        assert_eq!(g.ton(70).text(), "a#4");
     }
 
     #[test]
@@ -297,6 +301,7 @@ mod tests {
         assert_eq!(begleitet(t, 1, "hold"), "2 clef=treble r/1 | <c4 g4 c5 e5>/1~ | <c4 g4 c5 e5>/1 | r/1 | r/1 |");
         assert_eq!(begleitet(t, 1, "walking"), "2 clef=treble r/1 | c4/4 e4/4 g4/4 e4/4 | c4/4 e4/4 g4/4 e4/4 | r/1 | r/1 |");
         // jeder Takt beginnt mit dem Bass
+        assert_eq!(begleitet(t, 1, "beat"), "2 clef=treble r/1 | c4/4 <g4 c5 e5>/4 <g4 c5 e5>/4 <g4 c5 e5>/4 | c4/4 <g4 c5 e5>/4 <g4 c5 e5>/4 <g4 c5 e5>/4 | r/1 | r/1 |");
         assert_eq!(begleitet(t, 1, "arpeggio"), "2 clef=treble r/1 | c4/8 g4/8 c5/8 e5/8 c5/8 g4/8 c5/8 e5/8 | c4/8 g4/8 c5/8 e5/8 c5/8 g4/8 c5/8 e5/8 | r/1 | r/1 |");
         // Auftakt, Wechsel mitten im Schlag
         let t = "partial=1/4 \"G\"d5/4 | \"C\"c5/2 \"F\"f5/8 \"G\"g5/8 a5/4 | staff=2 clef=bass r/4 | r/1 |";
