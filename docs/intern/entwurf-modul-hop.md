@@ -276,8 +276,7 @@ bleibt, wo er ist.
 * **Zeichnen und Ton.** Der Hintergrund mit Parallaxe ist eine
   Multiplikation mit der Kameralage und steht als Codezeile im Handbuch.
 * **Dialoge, Inventar, Licht:** dafür gibt es `story`, `items` und `glow`.
-* **Ein Leveleditor:** Zeichenkarte, Tiled und der Kachel-Editor
-  (`examples/187_tilemap_editor.dh`) reichen.
+* **Ein Leveleditor:** kam mit Stufe 18 doch noch.
 * **Zwei Figuren zugleich:** kam mit Stufe 5 doch noch (siehe unten).
 
 ## Beim Bau
@@ -444,3 +443,107 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
 * **Die fahrende Kamera drückt erst tot, wer ganz aus dem Bild ist.** Wer nur halb hinter dem
   Rand steckt, kommt vielleicht noch über die Wand.
 * **Ohne `HOP_CAMERA_SET` fährt nichts.** Ein Rand braucht ein Bild.
+
+**Stufe 16** (2026-12-04): Gegner, die an Wänden und Decken kriechen.
+
+* **Der Körper dreht sich nicht mit,** nur das Bild. Gedreht passte ein länglicher Gegner an
+  einer Ecke nicht mehr dorthin, wo er gerade war.
+* **Er hält sich an allem Festen,** auch an fahrenden Plattformen, und fährt dann mit wie eine
+  Figur, die an der Kante hängt. Eine Kachel hält fester als eine Plattform.
+* **Wo es um die Ecke keinen Halt gibt, kehrt er um** (am Ende eines Stegs, am Rand des Levels).
+
+**Stufe 17** (2026-12-04): Das Bild teilt sich.
+
+* **Geteilt wird nur, wenn es sein muss.** Nebeneinander spielt es sich in einem Bild besser.
+* **Auseinander geht es später als wieder zusammen:** Getrennt ist, wer ganz aus dem Bild ist,
+  zusammen kommen alle erst, wenn sie ganz darin und nah beieinander sind. Sonst flackerte es.
+* **In einem Level mit `scroll` bleibt es ein Bild,** denn dessen Rand ist Teil des Spiels.
+
+**Stufe 18** (2026-12-04): Ein Editor zum Malen, `editor.dh` neben `view.dh`.
+
+* **Er malt in die Textdatei,** Zeile für Zeile, statt ein eigenes Format zu schreiben.
+  Kommentare und alles außerhalb der Karte bleiben stehen.
+* **`hop` selbst prüft jeden Strich:** Was es nicht liest, wird zurückgenommen. Gespeichert
+  ist darum immer ein spielbarer Stand.
+* **Dinge legt man nicht im Editor an,** sondern in der Datei. Er liest sie neu, sobald sie
+  sich ändert.
+
+**Stufe 19** (2026-12-04): Glatter Boden.
+
+* **Wie gut es hält, gehört zur Kachel,** nicht zu einer eigenen Art: So geht es auf jeder
+  Schräge und jedem Steg. `ice` ist nur noch eine feste Kachel mit wenig Halt.
+* **Erst zieht es, dann bremst es.** Andersherum kröche die Figur auf jeder etwas glatten
+  Schräge langsam hinunter, statt zu stehen.
+* **Geister bremsen, wo die Figur rutscht:** Ein gespeicherter Lauf kennt nur 16 Zustände.
+* **Kisten bremst eigene Reibung,** viel weniger als die Figur: Ein Schubs soll über ein
+  Eisfeld reichen, sonst taugt es nicht für Rätsel.
+
+**Stufe 20** (2026-12-04): Schwung, Rollen und Schubfelder.
+
+* **Alles ist ein Wert der Figur** und steht von sich aus auf 0. So bleibt jedes Level, wie es
+  war, und im Laternenwald steckt es in einem Gegenstand.
+* **Auf die Schanze kommt es auf das Tempo an:** Wer nur läuft, geht am Ende einer Schräge
+  über die Kante wie immer.
+* **Wen man nicht treten kann, den überrollt man auch nicht.** Das ist dieselbe Regel (`stomp 0`),
+  und man sieht es dem Gegner schon an.
+* **Geister ducken sich, wo die Figur rollt,** aus demselben Grund wie beim Rutschen.
+
+**Stufe 21** (2026-12-04): Wetter und Hintergrund in `view.dh`.
+
+* **Das Modul kennt kein Wetter.** Es kennt nur eigene Werte eines Levels, und die Zeichenhilfe
+  liest daraus, was sie braucht. So geht es auch mit Musik oder Farben.
+* **Jeder Tropfen folgt aus der Uhr** statt aus einem Zustand. Darum stimmt es im geteilten Bild.
+* **`HopWeather` steht für sich,** damit auch ein Programm es nutzen kann, das selbst zeichnet.
+
+**Stufe 22** (2026-12-04): Bosse mit Phasen, Schüsse als Fächer, gerufene Gegner.
+
+* **Eine Phase ist ein anderer Gegner der Datei.** So braucht sie keine eigene Sprache, und
+  alles, was ein Gegner kann, kann auch eine Phase.
+* **Im Level und im Spielstand bleibt er, was er war** (`urform`). Nur solange er lebt, hat er
+  eine andere Form.
+* **Eine Sekunde nach dem Wechsel zählt auch kein Tritt.** Sonst federt man auf ihm auf und ab,
+  und die Phasen rauschen vorbei. Für gewöhnliche Gegner gilt weiter: Jeder Tritt zählt.
+* **Gerufene Gegner gehören zum Kampf:** Sie stehen nicht im Spielstand und gehen, wenn die
+  Figur neu anfängt.
+
+**Stufe 23** (2026-12-04): Geheime Räume.
+
+* **Verdeckt ist nur das Bild.** Fest ist, was in der Karte fest ist. So braucht die Physik
+  nichts davon zu wissen, und Gegner, Wasser und Gegenstände gehen darin wie überall.
+* **Rechtecke wie bei der Kamera,** keine eigene Kachelart: Sonst bräuchte jedes Ding im Raum
+  ein Zeichen mehr.
+* **Was ganz verdeckt ist, zeichnet die Zeichenhilfe nicht.** Sonst schaut ein hoher Gegner oben
+  aus der Wand. Auch das Gras auf dem Boden darunter bleibt weg.
+
+**Stufe 24** (2026-12-05): Loopings.
+
+* **Ein Looping ist keine Kachel,** sondern ein Kreis über dem Boden. Kacheln können keine
+  Decke sein, an der man entlangläuft, und ein Kreis aus Schrägen wäre nie rund.
+* **Darin führt die Bahn,** wie das Seil den, der daran hängt: Die Figur hat nur noch ein
+  Tempo entlang des Kreises, und die Schwere zieht daran. Gerechnet wird ohne Sinus, mit der
+  Richtung von der Mitte zu den Füßen, damit überall dasselbe herauskommt.
+* **Die Schwere im Looping folgt aus `tempo`:** Wer unten so schnell ist, kommt gerade herum.
+  So stellt man ein, was man spürt, statt eine Zahl, die keiner kennt.
+* **Lenken geht im Looping nicht.** Mit Laufen dagegen oder dafür klebte die Figur sonst an
+  der Wand, wo Laufen und Schwere sich die Waage halten.
+* **Wer nicht halb so schnell ist, läuft unten durch.** Sonst käme man ohne Anlauf nie an
+  einem Looping vorbei.
+
+**Stufe 25** (2026-12-05): Ringe verlieren.
+
+* **`scatter` steht bei der Figur und nennt einen Gegenstand, keinen Zähler.** So weiß
+  das Modul, was umherfliegt, und der Zähler ist der, den der Gegenstand gibt.
+* **Der Treffer läuft durch `verletzen` wie sonst,** mit Leben, das danach zurückgelegt
+  wird, wie beim Schild: Stoß, sichere Zeit und `hurt` bleiben dieselben. Ein Schild geht
+  vor; die Ringe sind die letzte Schicht vor dem Leben.
+* **Die Richtungen stehen in einer Tafel,** sechzehn Stück, je zwei gespiegelt, wie bei
+  den Loopings ohne Sinus im Zustand. Die zweiten sechzehn fliegen halb so schnell.
+* **Verlorene Gegenstände fallen nicht wie Kisten:** Sie prallen vom Boden ab (drei
+  Viertel des Tempos), von Wänden und Decken, und jede Berührung des Bodens bremst sie
+  waagerecht. Eine Schwelle, unter der sie liegen bleiben, braucht es nicht: Ein flacher
+  Sprung rundet auf null Pixel.
+* **Aufnehmen erst nach einer Sperre,** sonst sammelte die Figur sie im selben Schritt
+  wieder ein, in dem sie aus ihr herausfliegen. Wer sie in der Sperre berührt, gilt nicht
+  als drin; so zählt die Berührung, sobald sie vorbei ist.
+* **In den Spielstand kommen sie nicht.** Geladen wären sie sonst gewöhnliche Gegenstände,
+  die für immer liegen bleiben.

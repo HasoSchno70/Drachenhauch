@@ -1,8 +1,8 @@
 # Laternenwald
 
-Ein kleines Jump-and-Run in fünf Leveln: Eine Laternenwärterin zündet im
+Ein kleines Jump-and-Run in sechs Leveln: Eine Laternenwärterin zündet im
 Nachtwald die Laternen an, sammelt Lichter und weicht Igeln, Fröschen und
-Nachtfaltern aus. In der Windmühle wohnt eine Kröte, die den Schlüssel hat.
+Nachtfaltern aus. In der Windmühle wohnt eine Kröte, die den Schlüssel hat und ihn erst nach drei Phasen hergibt.
 Bewegung, Plattformen, Gegner und Türen rechnet das eigene Modul `hop`
 ([rust/module/hop](../../rust/module/hop/README.md)).
 
@@ -14,7 +14,7 @@ dhrt run main.dh
 `dhrt paket hole` holt das Modul nach `pakete/hop/` (es steht in
 `paket.json`). Wer es selbst baut: `cargo build --release` in
 `rust/module/hop` und die Bibliothek (`hop.dll`, `libhop.so`,
-`libhop.dylib`) neben `main.dh` legen.
+`libhop.dylib`) zusammen mit `view.dh` nach `pakete/hop/` legen.
 
 * **Pfeile oder A/D:** laufen; hoch und runter auf der Leiter und im Wasser.
 * **Leertaste oder W:** springen. Wer gedrückt hält, springt höher.
@@ -27,6 +27,9 @@ dhrt run main.dh
 * **Eine Feder** schenkt einen zweiten Sprung, eine **Muschel** mehr Atem, ein
   **Herz** ein Leben, eine **Beere** macht für kurze Zeit schnell. Mit einer
   **Pusteblume** schwebt, wer Springen gedrückt hält.
+* **Im Umhang** rollt sie sich ein: im Lauf Runter drücken. Bergab wird sie immer
+  schneller, rollt Gegner um, bricht Kisten und fliegt über Schanzen. Im Stehen Runter
+  halten, Springen tippen und loslassen: Sie saust los.
 * **Im Wasser** wird die Luft knapp. Aufsteigende Blasen geben neue.
 * **Morsche Äste** fallen, kurz nachdem man daraufsteht.
 * **Vor dem Nebel** fährt das Bild von selbst weiter. Wer nicht mitkommt, den drückt es
@@ -40,13 +43,19 @@ dhrt run main.dh
 * **Auf Stelzen** ist sie größer. Der nächste Treffer kostet dann die Stelzen statt
   eines Lebens.
 * **Glut** lässt die Laterne beim Schwenken Funken werfen, zehnmal.
+* **Spinnen** hängen an der Decke und lassen sich fallen, wenn man darunter steht.
 * **Schnecken** ziehen sich nach einem Sprung ins Haus zurück. Wer dagegenläuft,
   kickt es weg. Es wirft Gegner um und kommt von der Wand zurück, zweimal, dann bleibt es liegen.
+* **Das Wetter** (Regen, Schnee, Laub, Nebel) steht bei jedem Level in `wald.hop`.
+* **Ein Treffer** kostet erst die Lichter. Sie fliegen umher, und wer schnell ist,
+  sammelt einige wieder ein, bevor sie verlöschen.
+* **Im Ring aus Holz** am Rollberg fährt sie einmal herum, wenn sie schnell genug ist.
+* **Drei Verstecke** liegen hinter Wänden, durch die man hindurchgehen kann.
 * **R:** zurück zur letzten Laterne.
 * **Gamepad:** Kreuz oder Stick, A springt, X schwenkt.
 * **2:** zu zweit spielen, jederzeit. Dann lenken A/D/W/S, Leertaste und X die
   Wärterin, die Pfeile, Eingabe und die rechte Umschalttaste (oder das Gamepad)
-  ihren Lehrling. Wer fällt oder zurückbleibt, kommt zum anderen.
+  ihren Lehrling. Laufen sie auseinander, teilt sich das Bild. Wer fällt, kommt zum anderen.
 
 Figur, Gegner und Level stehen in `wald.hop`. Ein Level ist ein Bild aus
 Zeichen: `#` Erde, `/` und `\` Schrägen, `=` Bretter, `o` ein Licht. Zum

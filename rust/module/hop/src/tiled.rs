@@ -7,8 +7,8 @@ use std::path::Path;
 
 use serde_json::Value as J;
 
-use crate::sprache::{gleich, Karte, Katalog, MAX_KACHEL, MAX_KACHELN};
-use crate::welt::{Art, Kachel, Sorte};
+use crate::sprache::{gleich, Karte, Katalog, MAX_KACHEL, MAX_KACHELN, W};
+use crate::welt::{glatt, Art, Kachel, Sorte};
 
 const H: u64 = 0x8000_0000;
 const NUMMER: u64 = 0x1FFF_FFFF;
@@ -29,9 +29,12 @@ pub fn laden(k: &Katalog, pfad: &str, ebene: &str) -> Result<Karte, String> {
     bauen(k, &m, pfad, ebene, &|quelle| lesen(&ordner.join(quelle)))
 }
 
-/// `kind` und `solid` aller Kacheln: GID -> Art.
-fn arten(m: &J, holen: &dyn Fn(&str) -> Result<J, String>) -> Result<(HashMap<u64, Art>, bool), String> {
-    let (mut aus, mut kennt) = (HashMap::new(), false);
+/// `kind`, `solid` und `grip` aller Kacheln nach GID.
+#[derive(Default)]
+struct Satz { arten: HashMap<u64, Art>, kennt: bool, glatt: HashMap<u64, u8> }
+
+fn satz(m: &J, holen: &dyn Fn(&str) -> Result<J, String>) -> Result<Satz, String> {
+    let Satz { arten: mut aus, mut kennt, glatt: mut glatte } = Satz::default();
     for ts in liste(m, "tilesets") {
         let erste = ganz(ts, "firstgid").max(1) as u64;
         let fremd;
@@ -53,12 +56,17 @@ fn arten(m: &J, holen: &dyn Fn(&str) -> Result<J, String>) -> Result<(HashMap<u6
                         kennt = true;
                         if p.get("value").and_then(|v| v.as_bool()) == Some(true) { aus.entry(gid).or_insert(Art::Fest); }
                     }
+                    "grip" => {
+                        let x = p.get("value").and_then(|v| v.as_f64()).unwrap_or(1.0);
+                        if !(0.0..=1.0).contains(&x) { return Err(format!("Kachel {}: grip muss 0 bis 1 sein, nicht {}", gid, x)); }
+                        glatte.insert(gid, glatt(x));
+                    }
                     _ => {}
                 }
             }
         }
     }
-    Ok((aus, kennt))
+    Ok(Satz { arten: aus, kennt, glatt: glatte })
 }
 
 fn bauen(k: &Katalog, m: &J, pfad: &str, ebene: &str, holen: &dyn Fn(&str) -> Result<J, String>) -> Result<Karte, String> {
@@ -76,16 +84,26 @@ fn bauen(k: &Katalog, m: &J, pfad: &str, ebene: &str, holen: &dyn Fn(&str) -> Re
     if breite < 1 || hoehe < 1 || breite.saturating_mul(hoehe) > MAX_KACHELN as i64 || daten.len() as i64 != breite * hoehe {
         return Err(format!("{}: die Ebene nennt {} x {} Kacheln und hat {}", pfad, breite, hoehe, daten.len()));
     }
-    let (arten, kennt) = arten(m, holen)?;
+    let Satz { arten, kennt, glatt } = satz(m, holen)?;
     let kacheln = daten.iter().map(|v| {
         let roh = v.as_u64().unwrap_or(0);
         let gid = roh & NUMMER;
         let a = if gid == 0 { Art::Leer } else if kennt { arten.get(&gid).copied().unwrap_or(Art::Leer) } else { Art::Fest };
-        Kachel { art: if roh & H != 0 { a.gespiegelt() } else { a }, bild: roh as i64 }
+        let k = Kachel::neu(if roh & H != 0 { a.gespiegelt() } else { a }, roh as i64);
+        Kachel { glatt: glatt.get(&gid).copied().unwrap_or(k.glatt), ..k }
     }).collect();
     let mut karte = Karte {
         name: pfad.into(), titel: pfad.into(), breite: breite as i32, hoehe: hoehe as i32, t: t as i32, kacheln, ..Default::default()
     };
+    for p in liste(m, "properties") {
+        let w = match p.get("value") {
+            Some(J::Bool(b)) => W::Bool(*b),
+            Some(J::String(t)) => W::Text(t.clone()),
+            Some(J::Number(n)) => n.as_i64().map_or(W::Zahl(n.as_f64().unwrap_or(0.0)), W::Ganz),
+            _ => continue,
+        };
+        karte.werte.push((text(p, "name").into(), w));
+    }
     let mut start = None;
     for o in liste(m, "layers").iter().filter(|l| text(l, "type") == "objectgroup").flat_map(|l| liste(l, "objects")) {
         let art = if text(o, "type").is_empty() { text(o, "class") } else { text(o, "type") };
@@ -94,7 +112,15 @@ fn bauen(k: &Katalog, m: &J, pfad: &str, ebene: &str, holen: &dyn Fn(&str) -> Re
         // Ein Kachel-Objekt nennt seine untere linke Ecke.
         if o.get("gid").is_some() { y -= h; }
         if gleich(art, "start") { start = Some((x + w / 2, y + h)); continue; }
+        if gleich(art, "secret") { karte.geheim.push((x, y, w, h)); continue; }
         if gleich(art, "room") { karte.raeume.push((x, y, w, h)); continue; }
+        if gleich(art, "loop") {
+            let tempo = liste(o, "properties").iter().find(|p| gleich(text(p, "name"), "speed")).and_then(|p| p.get("value")).and_then(|v| v.as_f64());
+            let d = w.min(h);
+            if d < 2 * karte.t || tempo.is_some_and(|t| t <= 0.0) { return Err(format!("{}: der Looping ({}, {}) ist zu klein oder hat kein Tempo", pfad, x, y)); }
+            karte.loopings.push(((x, y + h - d, d, d), tempo.unwrap_or(crate::looping::TEMPO)));
+            continue;
+        }
         let i = k.bauten.iter().position(|b| gleich(&b.name, art))
             .ok_or_else(|| format!("{}: das Objekt {} ({}, {}) steht nicht in der .hop-Datei", pfad, art, x, y))?;
         let b = &k.bauten[i];
@@ -117,8 +143,9 @@ mod tests {
         let k = crate::sprache::lesen("item licht\nplatform brett\nrope ranke\n", "t").unwrap();
         let fremd = serde_json::json!({"tiles": [
             {"id": 0, "properties": [{"name": "solid", "value": true}]},
-            {"id": 1, "properties": [{"name": "kind", "value": "slope_up"}]}]});
+            {"id": 1, "properties": [{"name": "kind", "value": "slope_up"}, {"name": "grip", "value": 0.1}]}]});
         let m = serde_json::json!({"type": "map", "tilewidth": 16, "tileheight": 16,
+            "properties": [{"name": "weather", "value": "rain"}, {"name": "fog", "value": 0.5}],
             "tilesets": [{"firstgid": 5, "source": "wald.tsj"}],
             "layers": [
                 {"type": "tilelayer", "name": "boden", "width": 4, "height": 1, "data": [5, 6, 0x8000_0006u64, 7]},
@@ -128,11 +155,18 @@ mod tests {
                     {"type": "brett", "x": 0, "y": 0, "width": 48, "height": 6},
                     {"type": "ranke", "x": 40, "y": 3, "width": 0, "height": 0},
                     {"type": "room", "x": 0, "y": 0, "width": 32, "height": 16},
+                    {"type": "secret", "x": 32, "y": 0, "width": 16, "height": 16},
+                    {"type": "loop", "x": 8, "y": 0, "width": 40, "height": 32, "properties": [{"name": "speed", "value": 260}]},
+                    {"type": "loop", "x": 0, "y": 0, "width": 32, "height": 32},
                     {"type": "", "x": 0, "y": 0}]}]});
         let q = bauen(&k, &m, "a.json", "", &|_| Ok(fremd.clone())).unwrap();
         let a: Vec<Art> = q.kacheln.iter().map(|k| k.art).collect();
         assert_eq!(a, [Art::Fest, Art::Auf, Art::Ab, Art::Leer]);
+        assert_eq!(q.kacheln.iter().map(|k| k.glatt).collect::<Vec<_>>(), [0, 90, 90, 0]);
         assert_eq!((q.start, &q.raeume[..]), ((10, 16), &[(0, 0, 32, 16)][..]));
+        assert_eq!(q.geheim, [(32, 0, 16, 16)]);
+        assert_eq!(q.loopings, [((8, 0, 32, 32), 260.0), ((0, 0, 32, 32), 300.0)]);
+        assert_eq!(format!("{:?}", q.werte), r#"[("weather", Text("rain")), ("fog", Zahl(0.5))]"#);
         assert_eq!(q.dinge, [(0, 25, 6, 10, 10), (1, 0, 0, 48, 6), (2, 38, 3, 4, 64)]);
         // ohne solid und kind ist jede Kachel fest
         let q = bauen(&k, &m, "a.json", "boden", &|_| Ok(serde_json::json!({}))).unwrap();

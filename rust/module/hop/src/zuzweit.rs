@@ -157,12 +157,12 @@ fn gegner_nehmen_den_naechsten() {
 fn kamera_behaelt_beide_und_springt_nicht() {
     let karte = format!("{}{}@{}\n{}", format!("{}\n", ".".repeat(100)).repeat(24), ".".repeat(50), ".".repeat(49), format!("{}\n", "#".repeat(100)).repeat(5));
     let mut s = zu_zweit("", &karte);
-    s.kamera_setzen((320.0, 180.0, 40.0, 16.0));
-    let bild = |s: &Spiel, p: usize| s.f[p].neu.0 - s.kamera_bild().unwrap().0;
+    s.kamera_setzen((320.0, 180.0, 40.0, 16.0), None);
+    let bild = |s: &Spiel, p: usize| s.f[p].neu.0 - s.kamera_bild(None).unwrap().0;
     let weiter = |s: &mut Spiel, n: usize, x: &[f64], ruck: f64| for _ in 0..n {
-        let vorher = s.kamera_bild().unwrap();
+        let vorher = s.kamera_bild(None).unwrap();
         los(s, 1, x);
-        let nachher = s.kamera_bild().unwrap();
+        let nachher = s.kamera_bild(None).unwrap();
         assert!((vorher.0 - nachher.0).abs() < ruck, "Sprung von {vorher:?} nach {nachher:?}");
     };
     // 200 Pixel auseinander: beide im Bild, gleich weit vom Rand (bis auf die Vorausschau).
@@ -171,9 +171,9 @@ fn kamera_behaelt_beide_und_springt_nicht() {
     assert!((orte(&s)[0] - orte(&s)[1]).abs() > 160);
     assert!(bild(&s, 0) > 30.0 && bild(&s, 1) < 300.0, "{} {}", bild(&s, 0), bild(&s, 1));
     // Kommt der andere woanders wieder, ruckt sie nicht.
-    let vorher = s.kamera_bild();
+    let vorher = s.kamera_bild(None);
     s.nachkommen(1).unwrap();
-    assert_eq!(s.kamera_bild(), vorher);
+    assert_eq!(s.kamera_bild(None), vorher);
     // Viel weiter: den ersten behaelt sie.
     weiter(&mut s, 400, &[-1.0, 0.0], 4.0);
     assert!((20.0..300.0).contains(&bild(&s, 0)), "{}", bild(&s, 0));
@@ -212,4 +212,84 @@ fn der_zweite_bewegt_dieselbe_welt() {
     let mut allein = spiel(kopf, karte);
     los(&mut allein, s.zeit as usize, &[0.0]);
     assert_eq!(allein.spur, s.spur);
+}
+
+const LANG: &str = "............................................................\n............................................................\n............................................................\n.............................@..............................\n############################################################";
+
+#[test]
+fn jeder_hat_seine_kamera() {
+    let mut s = zu_zweit("", LANG);
+    for p in 0..2 { s.kamera_setzen((160.0, 80.0, 0.0, 0.0), Some(p)); }
+    assert_eq!(s.kamera_bild(None), None);
+    los(&mut s, 240, &[1.0, -1.0]);
+    for p in 0..2 {
+        let mitte = s.kamera_bild(Some(p)).unwrap().0 + 80.0;
+        assert!((mitte - s.f[p].neu.0).abs() < 4.0, "{p}: {mitte} {}", s.f[p].neu.0);
+    }
+    // Wer versetzt wird, den hat seine Kamera sofort.
+    assert!(s.versetzen(1, 200, 64));
+    assert_eq!(s.kamera_bild(Some(1)).unwrap().0, 120.0);
+}
+
+#[test]
+fn das_bild_teilt_sich_und_findet_wieder_zusammen() {
+    let mut s = zu_zweit("", LANG);
+    s.kamera_setzen((240.0, 80.0, 0.0, 0.0), None);
+    let mut wechsel = vec![];
+    let mut weiter = |s: &mut Spiel, n: usize, x: &[f64]| {
+        for _ in 0..n {
+            let war = s.getrennt;
+            los(s, 1, x);
+            if s.getrennt != war { wechsel.push((s.getrennt, (s.f[0].x - s.f[1].x).abs())); }
+        }
+    };
+    weiter(&mut s, 100, &[1.0, 0.0]);
+    assert!(!s.getrennt);
+    weiter(&mut s, 140, &[1.0, -1.0]);
+    assert!(s.getrennt);
+    weiter(&mut s, 60, &[0.0, 0.0]);
+    weiter(&mut s, 210, &[-1.0, 1.0]);
+    assert!(!s.getrennt);
+    // Genau einmal hin und einmal zurueck, und das erst, wenn sie nah genug sind.
+    assert_eq!(wechsel.iter().map(|w| w.0).collect::<Vec<_>>(), [true, false], "{wechsel:?}");
+    assert!(wechsel[0].1 > 150 && wechsel[1].1 <= 120, "{wechsel:?}");
+}
+
+#[test]
+fn allein_und_mit_fahrender_kamera_bleibt_es_ein_bild() {
+    let mut s = zu_zweit("", LANG);
+    s.kamera_setzen((120.0, 80.0, 0.0, 0.0), None);
+    los(&mut s, 200, &[1.0, -1.0]);
+    assert!(s.getrennt);
+    // Nur noch einer, auch wenn die Kamera erst zu ihm schwenken muss.
+    s.f[0].sterben(&mut vec![]);
+    los(&mut s, 1, &[0.0, 0.0]);
+    assert!(!s.getrennt);
+    s.nachkommen(0).unwrap();
+    s.karte.treibt = (0.0, -1.0);
+    los(&mut s, 200, &[1.0, -1.0]);
+    assert!(!s.getrennt && (s.f[0].x - s.f[1].x).abs() > 150);
+    // Ein neues Level beginnt mit einem Bild.
+    s.karte.treibt = (0.0, 0.0);
+    los(&mut s, 1, &[0.0, 0.0]);
+    assert!(s.getrennt);
+    let karte = s.karte.clone();
+    s.starten(karte).unwrap();
+    assert!(!s.getrennt);
+}
+
+#[test]
+fn in_zwei_raeumen_bleibt_es_geteilt() {
+    let mut s = zu_zweit("", LANG);
+    s.karte.raeume = vec![(0, 0, 480, 80), (480, 0, 480, 80)];
+    s.kamera_setzen((240.0, 80.0, 0.0, 0.0), None);
+    // Dicht beieinander, aber einer ist schon nebenan.
+    assert!(s.versetzen(0, 500, 64) && s.versetzen(1, 460, 64));
+    let mut wechsel = 0;
+    for _ in 0..240 {
+        let war = s.getrennt;
+        los(&mut s, 1, &[0.0, 0.0]);
+        wechsel += (war != s.getrennt) as i32;
+    }
+    assert_eq!((s.getrennt, wechsel), (true, 1));
 }

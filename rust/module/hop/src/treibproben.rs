@@ -13,7 +13,7 @@ fn treibt(zeile: &str, karte: &[&str]) -> Spiel {
     let q = karte_bauen(&k, 0).unwrap();
     let mut s = Spiel::neu(k);
     s.starten(q).unwrap();
-    s.kamera_setzen((160.0, 80.0, 0.0, 16.0));
+    s.kamera_setzen((160.0, 80.0, 0.0, 16.0), None);
     s
 }
 
@@ -32,7 +32,7 @@ fn sie_faehrt_und_schiebt() {
     still(&mut s, 120);
     assert_eq!(bei(&s), von + 60);
     // Ein neuer Ausschnitt haelt sie nicht auf.
-    s.kamera_setzen((160.0, 80.0, 0.0, 16.0));
+    s.kamera_setzen((160.0, 80.0, 0.0, 16.0), None);
     assert_eq!(bei(&s), von + 60);
     s.wieder().unwrap();
     assert_eq!(bei(&s), von, "auch aus der Naehe");
