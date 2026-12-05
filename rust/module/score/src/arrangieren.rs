@@ -12,11 +12,11 @@ fn anteil(j: usize, n: usize, k: usize) -> std::ops::Range<usize> {
 }
 
 impl Stueck {
-    fn schlagzeug(&self, s: usize) -> bool { self.schluessel.get(s) == Some(&Schluessel::Schlagzeug) }
+    pub(crate) fn schlagzeug(&self, s: usize) -> bool { self.schluessel.get(s) == Some(&Schluessel::Schlagzeug) }
 
     /// In einer Partitur, die steht, wie ihre Spieler sie lesen, klingend
     /// arbeiten und danach wieder umschreiben (es klingt gleich).
-    fn als_klingend(&mut self, f: impl FnOnce(&mut Stueck) -> Ergebnis<()>) -> Ergebnis<()> {
+    pub(crate) fn als_klingend(&mut self, f: impl FnOnce(&mut Stueck) -> Ergebnis<()>) -> Ergebnis<()> {
         let mut st = self.clone();
         st.umschreiben(false)?;
         f(&mut st)?;
@@ -142,7 +142,7 @@ impl Stueck {
 
     /// Von `von` bis `bis` in System `s` die erste Stimme durch `erste`
     /// ersetzen (keine: eine Pause), die übrigen schweigen unsichtbar.
-    fn system_ersetzen(&mut self, s: usize, von: i64, bis: i64, erste: Option<Vec<Element>>) -> Ergebnis<()> {
+    pub(crate) fn system_ersetzen(&mut self, s: usize, von: i64, bis: i64, erste: Option<Vec<Element>>) -> Ergebnis<()> {
         let mut z = self.herausnehmen(s, von, bis)?;
         z.anweisungen.clear();
         for v in s * MAX_STIMMEN + 1..((s + 1) * MAX_STIMMEN).min(self.stimmen.len()) {

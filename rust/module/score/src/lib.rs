@@ -22,6 +22,7 @@ mod arrangieren;
 mod aus_midi;
 mod ausschnitt;
 mod ausgabe;
+mod begleiten;
 mod besetzung;
 mod blatt;
 mod generalbass;
@@ -1038,6 +1039,17 @@ fn reduce(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// Die Akkordsymbole als Noten in einem System.
+fn accompany(r: &mut Ruf) -> Result<(), Fehler> {
+    let art = if r.anzahl() > 4 { r.text(4)?.to_ascii_lowercase() } else { "hold".into() };
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let lang = Stueck::ticks(r.zahl(2)?).map_err(|e| r.fehler(&e))?;
+    let (s, von) = stelle(r, p, 3)?;
+    p.stueck.begleiten(s, von, von + lang, &art).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
 /// Die Partitur als Klavierauszug, ein neues Stück.
 fn piano_reduction(r: &mut Ruf) -> Result<(), Fehler> {
     let teilung = if r.anzahl() > 1 { r.ganz(1)? } else { 60 };
@@ -1436,6 +1448,7 @@ modul!("score",
         befehl!("SCORE_EXPLODE", "SCORE_EXPLODE(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1, staves: INTEGER = 2)", explode),
         befehl!("SCORE_REDUCE", "SCORE_REDUCE(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1, staves: INTEGER = 2, target: INTEGER = 0)", reduce),
         befehl!("SCORE_PIANO_REDUCTION", "SCORE_PIANO_REDUCTION(score: SCORE, split: INTEGER = 60) AS SCORE", piano_reduction),
+        befehl!("SCORE_ACCOMPANY", "SCORE_ACCOMPANY(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1, style: STRING = \"hold\")", accompany),
         befehl!("SCORE_BEAT_RECT", "SCORE_BEAT_RECT(score: SCORE, beat: FLOAT, staff: INTEGER = 1) AS ARRAY OF FLOAT", beat_rect),
         befehl!("SCORE_BEAT_KEY", "SCORE_BEAT_KEY(score: SCORE, beat: FLOAT, staff: INTEGER = 1) AS INTEGER", beat_key),
         befehl!("SCORE_BEAT_PLAYED", "SCORE_BEAT_PLAYED(score: SCORE, beat: FLOAT) AS FLOAT", beat_played),
@@ -1568,6 +1581,7 @@ doku!(
         ("SCORE_EXPLODE", "die Akkorde der ersten Stimme eines Systems ab einem geschriebenen Schlag so viele Viertel lang auf staves Systeme verteilen: der oberste Ton ins erste, der Rest ins letzte", "spread the chords of a staff's first voice from a written beat on, so many quarter beats of it, over staves staves: the top note to the first, the rest to the last"),
         ("SCORE_REDUCE", "was in staves Systemen ab einem geschriebenen Schlag klingt, als Akkorde in eine Stimme von target (0: das erste der Systeme)", "what sounds in staves staves from a written beat on, as chords in one voice of target (0: the first of those staves)"),
         ("SCORE_PIANO_REDUCTION", "die Partitur als Klavierauszug, ein neues Stueck mit zwei Systemen: Toene ab split (MIDI, 60 = c1) rechts, darunter links; ohne Schlagzeug", "the score as a piano reduction, a new piece with two staves: notes from split (MIDI, 60 = middle C) on in the right hand, below in the left; without drums"),
+        ("SCORE_ACCOMPANY", "die Akkordsymbole ab einem geschriebenen Schlag so viele Viertel lang als Noten in die erste Stimme eines Systems; style: hold, beat, strum, arpeggio, alberti oder walking", "the chord symbols from a written beat on, so many quarter beats of them, as notes in the first voice of a staff; style: hold, beat, strum, arpeggio, alberti or walking"),
         ("SCORE_BEAT_RECT", "wo ein geschriebener Schlag in einem System liegt: x, oberste Linie, Breite bis zur naechsten Note irgendeines Systems, Hoehe", "where a written beat lies in a staff: x, top line, width up to the next note of any staff, height"),
         ("SCORE_BEAT_KEY", "die Tonart an einem geschriebenen Schlag: 2 zwei Kreuze, -3 drei b", "the key at a written beat: 2 two sharps, -3 three flats"),
         ("SCORE_BEAT_PLAYED", "wann ein geschriebener Schlag zum ersten Mal erklingt, -1: gar nicht", "when a written beat first sounds, -1: not at all"),
@@ -1678,6 +1692,8 @@ doku!(
         ("grid {} -- erwartet 0.0625 bis 64 Viertel", "grid {} -- expected 0.0625 to 64 quarter beats"),
         ("unbekannter Akkord \"{}\"", "unknown chord \"{}\""),
         ("style \"{}\" -- erwartet hold, beat oder strum", "style \"{}\" -- expected hold, beat or strum"),
+        ("style \"{}\" -- erwartet hold, beat, strum, arpeggio, alberti oder walking", "style \"{}\" -- expected hold, beat, strum, arpeggio, alberti or walking"),
+        ("das Stueck hat keine Akkordsymbole -- erst SCORE_FIND_CHORDS oder \"Am\" im Notentext", "the piece has no chord symbols -- first SCORE_FIND_CHORDS or \"Am\" in the note text"),
         ("names={} -- erwartet on, german, solfege oder off", "names={} -- expected on, german, solfege or off"),
         ("bars={} -- erwartet 1 bis 32 Takte je Zeile oder auto", "bars={} -- expected 1 to 32 measures per line or auto"),
         ("lines={} -- erwartet 1 bis 5", "lines={} -- expected 1 to 5"),
@@ -1946,7 +1962,7 @@ mod tests {
             .collect();
         let bausteine = ["Part {}", "time={} key={} clef={} tempo={}", "lyrics{}", "MusicXML '{}': {}", "{}-step",
                          "{}-alter", ".mxl: {}", "clef={}", "tempo={}"];
-        let quellen = [include_str!("abc.rs"), include_str!("abc_schreiben.rs"), include_str!("anbau.rs"), include_str!("arrangieren.rs"),
+        let quellen = [include_str!("abc.rs"), include_str!("abc_schreiben.rs"), include_str!("anbau.rs"), include_str!("arrangieren.rs"), include_str!("begleiten.rs"),
             include_str!("aus_midi.rs"), include_str!("ausgabe.rs"), include_str!("ausschnitt.rs"),
             include_str!("besetzung.rs"), include_str!("blatt.rs"), include_str!("generalbass.rs"),
             include_str!("glyphen.rs"), include_str!("griffbild.rs"), include_str!("harmonie.rs"), lib,
