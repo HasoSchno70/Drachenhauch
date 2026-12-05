@@ -186,6 +186,7 @@ are pixels, speeds pixels per second, times milliseconds.
 | `crate name` | a crate to push and throw | `size w h`, `heavy`, `grip x` |
 | `rope name` | a rope to swing on | `length px` |
 | `level name "Title"` | a level | `character = name`, own values, `room`, `secret`, `loop`, `scroll x [y]`, `flood`, `wheel`, `map` |
+| `world name "Title"` | a world map above the levels (see [World map](#world-map)) | `character = level`, `map` |
 
 A platform moves by `move` and back in the same time, and waits for `wait` at
 both ends. Every further line `move` continues the way, `time` is for all of
@@ -844,7 +845,7 @@ level, and `HOP_THING_PUSH` steers them.
 ## Saved games
 
 `HOP_SAVE$` returns a text: the level, the last checkpoint, counts, the hero's
-values and what has been achieved in the level. `HOP_RESTORE` starts there
+values, what has been achieved in the level and which levels are done. `HOP_RESTORE` starts there
 again, with full health. A state survives changes to the map.
 
 ```basic
@@ -855,6 +856,60 @@ IF FILE_EXISTS("wald.stand") THEN HOP_RESTORE(h, FILE_READ$("wald.stand"))
 
 `HOP_STATE$` says what the hero is doing. The words fit as names for
 `SPRITE_PLAY`.
+
+## World map
+
+```text
+world insel "Die Insel"
+  1 = waldrand
+  2 = hoehle
+  3 = gipfel
+  map
+    @-1-2
+    ..|..
+    ..+-3
+```
+
+A `world` block is a map above the levels: `@` is the start, every other
+character a level (`character = level`), `-`, `|` and `+` are paths, `.` is
+empty. A path leads from node to node and may turn corners but not branch; a
+crossing is a node. A field of the world map is as large as a tile.
+
+The hero walks a path when one of its ends is done: a level is done as soon as
+a hero has reached its goal (`HOP_LEVEL_DONE`), the start always is. So every
+level done opens the paths leading away from it.
+
+```basic
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("insel.hop")
+SCREEN(480, 270, "Insel", 2)
+DIM v AS HopView = NEW HopView(h, 480, 270)
+DIM wahl AS STRING
+HOP_WORLD_START(h, "insel")
+WHILE NOT QUITREQUESTED()
+    wahl = v.ControlWorld()
+    IF wahl <> "" THEN
+        HOP_LEVEL_START(h, wahl)
+        ' ... play the level until "goal" or given up ...
+        HOP_WORLD_START(h, "insel")
+    END IF
+    v.DrawWorld()
+    FLIP()
+WEND
+```
+
+`HOP_WORLD_START` puts the hero at the node of the level started last,
+otherwise at the start. `HOP_WORLD_GO(h, dx, dy)` sets off, `HOP_WORLD_STEP(h, dt)`
+walks on, `HOP_WORLD_LEVEL$` says which level it stands at. Whoever draws
+themselves asks `HOP_WORLD_ROWS` and per field `HOP_WORLD_STATE$` (`path`,
+`start`, `done`, `open`, `locked`). `HopView.DrawWorld` draws paths and nodes in
+the colours of these names (`SetColor("done", ...)`) and the hero;
+`ControlWorld` walks with arrows, WASD or stick and returns the level when
+space or Enter is pressed there.
+
+What is done is in the saved game (`HOP_SAVE$`); whoever keeps their own sets
+it with `HOP_LEVEL_SET_DONE`.
 
 ## Camera
 
@@ -990,6 +1045,18 @@ END IF
 | `HOP_LEVEL_TITLE$(hop, level = "")` | the title of a level, without a name that of the running one |
 | `HOP_LEVEL_GET(hop, name [, fallback])` | an own value of the running level; `fallback` if it has none |
 | `HOP_LEVEL_START(hop, level)` | starts a level; the hero's values and counts stay |
+| `HOP_LEVEL_DONE(hop, level)` | whether the level is done: a hero reached the goal; stays across `HOP_LEVEL_START` and is in the saved game |
+| `HOP_LEVEL_SET_DONE(hop, level, done = TRUE)` | marks a level done or not, say from a saved game of your own |
+| `HOP_WORLDS(hop)` | the names of the world maps (`world`) in the file |
+| `HOP_WORLD_START(hop, world)` | enters a world map: at the node of the level started last, otherwise at the start `@` |
+| `HOP_WORLD$(hop)` | the name of the running world map |
+| `HOP_WORLD_TITLE$(hop, world = "")` | the title of a world map, without a name the running one's |
+| `HOP_WORLD_GO(hop, dx, dy)` | sets off in the direction (the larger of `dx`, `dy` counts) if there is a path and one end of it is done. FALSE = no path, locked or already walking |
+| `HOP_WORLD_STEP(hop, dt, speed = 4)` | walks on for `dt` seconds, `speed` fields per second; TRUE when it arrived at a node |
+| `HOP_WORLD_X(hop)`, `HOP_WORLD_Y(hop)` | where the hero stands on the world map, centre in pixels (one field = one tile) |
+| `HOP_WORLD_LEVEL$(hop)` | the level of the node it stands at; empty at the start and while walking |
+| `HOP_WORLD_ROWS(hop)` | the rows of the map as they stand in the file |
+| `HOP_WORLD_STATE$(hop, col, row)` | a field of the map: empty, `path`, `start`, `done`, `open` (reachable) or `locked` |
 | `HOP_LEVEL_LOAD(hop, path, layer = "")` | starts a map from Tiled; `layer` picks the tile layer |
 | `HOP_LEVEL_NEW(hop, rows, like = "")` | starts a level from rows of characters, with the characters of the level `like` |
 | `HOP_LEVEL_WIDTH(hop)` | width of the level in pixels |

@@ -226,6 +226,7 @@ pub struct Katalog {
     pub haken: Option<(usize, i32)>,
     pub bauten: Vec<Bau>,
     pub levels: Vec<Level>,
+    pub welten: Vec<crate::weltkarte::Weltkarte>,
 }
 
 /// Ein Lesefehler: (Zeile, Satz).
@@ -325,14 +326,14 @@ fn groesse(w: &[String]) -> Result<(i32, i32), String> {
     Ok(g)
 }
 
-enum Kopf { Kachel, Held, Bau(usize), Level(usize) }
+enum Kopf { Kachel, Held, Bau(usize), Level(usize), Welt(usize) }
 
 pub fn lesen(quelle: &str, name: &str) -> Result<Katalog, String> {
     lesen_(quelle, name).map_err(|(z, s)| if z > 0 { format!("{}:{}: {}", name, z, s) } else { format!("{}: {}", name, s) })
 }
 
 fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
-    let mut k = Katalog { name: name.into(), t: 16, werte: Werte::default(), gross: (12, 22), schuss: None, streut: None, haken: None, bauten: vec![], levels: vec![] };
+    let mut k = Katalog { name: name.into(), t: 16, werte: Werte::default(), gross: (12, 22), schuss: None, streut: None, haken: None, bauten: vec![], levels: vec![], welten: vec![] };
     // Zeichen eines Levels: (Level, Zeichen, Name, Zeile) -- aufgeloest, wenn alles gelesen ist.
     let mut offen: Vec<(usize, char, String, Option<u8>, usize)> = vec![];
     let mut verweise: Vec<Verweis> = vec![];
@@ -343,13 +344,17 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
         let nr = nr + 1;
         let einzug = roh.chars().take_while(|c| *c == ' ' || *c == '\t').count();
         // In der Karte ist / eine Schraege und kein Kommentar.
-        if let (Some(e), Some(Kopf::Level(l))) = (karte, &kopf) {
+        if let (Some(e), Some(Kopf::Level(_) | Kopf::Welt(_))) = (karte, &kopf) {
             let t = roh.trim();
             if !t.is_empty() && einzug > e {
                 if t.contains(char::is_whitespace) {
                     return Err((nr, "in der Karte steht ein Leerzeichen (leer ist .)".into()));
                 }
-                k.levels[*l].reihen.push((nr, t.into()));
+                match &kopf {
+                    Some(Kopf::Welt(i)) => k.welten[*i].reihen.push((nr, t.into())),
+                    Some(Kopf::Level(l)) => k.levels[*l].reihen.push((nr, t.into())),
+                    _ => {}
+                }
                 continue;
             }
             karte = None;
@@ -372,6 +377,23 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
             Some(Kopf::Bau(i)) => {
                 let wie = bau_zeile(&mut k.bauten[*i], &w).map_err(f)?;
                 if let Some(wie) = wie { verweise.push(Verweis { von: *i, wie, name: w[1].clone(), zeile: nr }); }
+            }
+            Some(Kopf::Welt(i)) => {
+                let welt = &mut k.welten[*i];
+                if w[0] == "map" {
+                    ende(&w, 1).map_err(f)?;
+                    if !welt.reihen.is_empty() { return Err((nr, "map steht schon da".into())); }
+                    karte = Some(einzug);
+                    continue;
+                }
+                let mut c = w[0].chars();
+                let (Some(z), None, Some("=")) = (c.next(), c.next(), w.get(1).map(|s| s.as_str())) else {
+                    return Err((nr, format!("eine Weltkarte kennt map und Zeichen fuer Level (o = level), nicht '{}'", w[0])));
+                };
+                let Some(n) = w.get(2) else { return Err((nr, format!("{}: es fehlt ein Level", z))) };
+                ende(&w, 3).map_err(f)?;
+                if welt.zeichen.iter().any(|x| x.0 == z) { return Err((nr, format!("{} steht schon da", z))); }
+                welt.zeichen.push((z, n.clone(), nr));
             }
             Some(Kopf::Level(i)) => {
                 if w[0] == "map" {
@@ -497,6 +519,9 @@ fn lesen_(quelle: &str, name: &str) -> Result<Katalog, Fehl> {
     }
     // Jede Karte einmal bauen: ein Fehler faellt beim Laden auf, nicht im dritten Level.
     for i in 0..k.levels.len() { karte_bauen_(&k, i)?; }
+    let mut welten = std::mem::take(&mut k.welten);
+    for w in &mut welten { w.bauen(&k)?; }
+    k.welten = welten;
     Ok(k)
 }
 
@@ -517,10 +542,10 @@ fn kopf_lesen(k: &mut Katalog, w: &[String], nr: usize, held: &mut bool) -> Resu
             *held = true;
             return Ok(Kopf::Held);
         }
-        "level" => None,
+        "level" | "world" => None,
         s => match KOEPFE.iter().find(|p| p.0 == s) {
             Some(p) => Some(p.1),
-            None => return Err(format!("ohne Einzug steht {} oder level, nicht '{}'", format!("tile, hero, {}", KOEPFE.map(|p| p.0).join(", ")), s)),
+            None => return Err(format!("ohne Einzug steht {} oder world, nicht '{}'", format!("tile, hero, {}, level", KOEPFE.map(|p| p.0).join(", ")), s)),
         },
     };
     let name = w.get(1).ok_or_else(|| format!("{}: es fehlt ein Name", w[0]))?;
@@ -532,6 +557,11 @@ fn kopf_lesen(k: &mut Katalog, w: &[String], nr: usize, held: &mut bool) -> Resu
             None => name.clone(),
         };
         ende(w, 3)?;
+        if w[0] == "world" {
+            if k.welten.iter().any(|l| gleich(&l.name, name)) { return Err(format!("world {} gibt es schon", name)); }
+            k.welten.push(crate::weltkarte::Weltkarte { name: name.clone(), titel, zeile: nr, ..Default::default() });
+            return Ok(Kopf::Welt(k.welten.len() - 1));
+        }
         if k.levels.iter().any(|l| gleich(&l.name, name)) { return Err(format!("level {} gibt es schon", name)); }
         k.levels.push(Level { name: name.clone(), titel, zeile: nr, ..Default::default() });
         return Ok(Kopf::Level(k.levels.len() - 1));

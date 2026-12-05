@@ -1,6 +1,6 @@
 //! Ein laufendes Level: feste Schritte, Plattformen, Dinge, Ereignisse.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use crate::figur::{Figur, Zustand};
 use crate::kamera::{Kamera, Sicht};
@@ -75,6 +75,10 @@ pub struct Spiel {
     sanft: bool,
     /// Was gerade auf Zeit wirkt.
     pub kraefte: Vec<Wirkt>,
+    /// Welche Level schon geschafft sind (Namen klein), fuer die Weltkarte.
+    pub geschafft: BTreeSet<String>,
+    /// Unterwegs auf einer Weltkarte.
+    pub reise: Option<crate::weltkarte::Reise>,
 }
 
 /// Ein Ding, wie es im Level anfaengt (Ecke und Groesse).
@@ -138,7 +142,7 @@ impl Spiel {
             k, karte: Karte::default(), laeuft: false, w: Welt::default(), f, start: (0, 0), rest: 0.0,
             warten: VecDeque::new(), jetzt: Ereignis::KEINS,
             zaehler: BTreeMap::new(), am_ziel: 0, gefunden: vec![], kamera: None, eigene: Default::default(), getrennt: false, zeit: 0, dauer: 0, spur: None, geister: vec![],
-            sanft: false, kraefte: vec![],
+            sanft: false, kraefte: vec![], geschafft: BTreeSet::new(), reise: None,
         }
     }
 
@@ -693,6 +697,7 @@ impl Spiel {
         if !ziel || self.am_ziel & bit != 0 { return; }
         self.melden(Ereignis { art: "goal", ding: -1, wer, x: x as f64 + b as f64 / 2.0, y: (y + h) as f64, n: 0 });
         self.am_ziel |= bit;
+        self.geschafft.insert(self.karte.name.to_lowercase());
     }
 
     /// Von Tor `i` zum naechsten Ding `ziel` im Level. `false`, wenn es dort nicht

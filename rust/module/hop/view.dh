@@ -188,6 +188,7 @@ CLASS HopView
     DIM weather AS HopWeather
     DIM layers AS ARRAY OF HopLayer
     DIM bosses AS ARRAY OF INTEGER
+    DIM worldX AS FLOAT
 
     ' `width` and `height`: how many pixels of the world fit on the screen.
     ' A level has to be running.
@@ -207,7 +208,9 @@ CLASS HopView
             "hero3": RGB(240, 190, 80), "hero4": RGB(150, 200, 110), "item": RGB(255, 220, 130),
             "mark": RGB(150, 160, 190), "platform": RGB(176, 128, 82), "enemy": RGB(190, 120, 210),
             "shot": RGB(250, 160, 120), "door": RGB(150, 156, 176), "block": RGB(140, 104, 78),
-            "crate": RGB(168, 136, 96), "rope": RGB(140, 170, 110), "loop": RGB(96, 176, 118)
+            "crate": RGB(168, 136, 96), "rope": RGB(140, 170, 110), "loop": RGB(96, 176, 118),
+            "path": RGB(200, 180, 130), "start": RGB(150, 160, 190), "done": RGB(110, 200, 120),
+            "open": RGB(250, 210, 90), "locked": RGB(120, 110, 120)
         }
     END SUB
 
@@ -250,6 +253,84 @@ CLASS HopView
         HOP_SET_INPUT(world, x, y, jump, player: player)
         IF fire AND HOP_GET(world, "shots", player) <> 0 THEN HOP_SHOOT(world, player)
     END SUB
+
+    ' ------------------------------------------------------------ world map
+
+    ' Walks on the world map (HOP_WORLD_START first): arrows, WASD or the
+    ' stick set off along a path, and the hero walks it. Returns the level of
+    ' the node when space or Enter is pressed there, otherwise "".
+    FUNCTION ControlWorld(speed AS FLOAT = 4) AS STRING
+        DIM x AS FLOAT = IIF(KEY_DOWN("D") OR KEY_DOWN(KEY_RIGHT), 1, 0) - IIF(KEY_DOWN("A") OR KEY_DOWN(KEY_LEFT), 1, 0)
+        DIM y AS FLOAT = IIF(KEY_DOWN("S") OR KEY_DOWN(KEY_DOWN), 1, 0) - IIF(KEY_DOWN("W") OR KEY_DOWN(KEY_UP), 1, 0)
+        DIM enter AS BOOLEAN = KEY_HIT(KEY_SPACE) OR KEY_HIT(KEY_ENTER)
+        IF JOYSTICK_COUNT() > 0 THEN
+            IF ABS(JOYSTICK_AXIS(0, 0)) >= 0.5 THEN x = SGN(JOYSTICK_AXIS(0, 0))
+            IF ABS(JOYSTICK_AXIS(0, 1)) >= 0.5 THEN y = SGN(JOYSTICK_AXIS(0, 1))
+            enter = enter OR JOYSTICK_HIT(0, 0)
+        END IF
+        ' Diagonally: across first, and if there is no path, up or down.
+        DIM off AS BOOLEAN = x <> 0 AND HOP_WORLD_GO(world, x, 0)
+        IF NOT off AND y <> 0 THEN HOP_WORLD_GO(world, 0, y)
+        HOP_WORLD_STEP(world, DELTA(), speed)
+        IF enter THEN RETURN HOP_WORLD_LEVEL$(world)
+        RETURN ""
+    END FUNCTION
+
+    ' Draws the running world map: the paths, the nodes in the colours
+    ' "start", "done", "open" and "locked", and the hero on the way. One field
+    ' is one tile; a map larger than the screen follows the hero.
+    SUB DrawWorld()
+        DIM side AS INTEGER = HOP_TILE_SIZE(world)
+        DIM rows AS ARRAY OF STRING = HOP_WORLD_ROWS(world)
+        DIM cols AS INTEGER
+        DIM r AS STRING
+        FOR EACH r IN rows
+            cols = MAX(cols, LEN(r))
+        NEXT
+        DIM hx AS FLOAT = HOP_WORLD_X(world)
+        DIM hy AS FLOAT = HOP_WORLD_Y(world)
+        DIM left AS INTEGER = WorldShift(cols * side, wide, hx)
+        DIM top AS INTEGER = WorldShift(LEN(rows) * side, high, hy)
+        IF colors["sky"] <> -1 THEN CLS(colors["sky"])
+        DIM thick AS INTEGER = MAX(2, side \ 4)
+        DIM col AS INTEGER
+        DIM row AS INTEGER
+        DIM x AS INTEGER
+        DIM y AS INTEGER
+        DIM state AS STRING
+        ' A path piece from each field to its neighbours right and below.
+        FOR row = 0 TO LEN(rows) - 1
+            FOR col = 0 TO cols - 1
+                IF HOP_WORLD_STATE$(world, col, row) = "" THEN CONTINUE
+                x = left + col * side + side \ 2
+                y = top + row * side + side \ 2
+                IF HOP_WORLD_STATE$(world, col + 1, row) <> "" THEN BOX(x, y - thick \ 2, x + side, y + thick \ 2, colors["path"])
+                IF HOP_WORLD_STATE$(world, col, row + 1) <> "" THEN BOX(x - thick \ 2, y, x + thick \ 2, y + side, colors["path"])
+            NEXT
+        NEXT
+        FOR row = 0 TO LEN(rows) - 1
+            FOR col = 0 TO cols - 1
+                state = HOP_WORLD_STATE$(world, col, row)
+                IF state = "" OR state = "path" THEN CONTINUE
+                CIRCLE(left + col * side + side \ 2, top + row * side + side \ 2, side * 2 \ 5, colors[state])
+            NEXT
+        NEXT
+        ' The hero stands with its feet a little below the middle of the field.
+        x = left + INT(hx)
+        y = top + INT(hy) + side \ 4
+        IF MAP_HAS(images, "hero") THEN
+            DrawPicture("hero", x, y, 1, HOP_WORLD_LEVEL$(world) = "" AND HOP_WORLD_X(world) <> worldX)
+        ELSE
+            BOX(x - side \ 4, y - side * 3 \ 4, x + side \ 4 - 1, y - 1, colors["hero"])
+        END IF
+        worldX = HOP_WORLD_X(world)
+    END SUB
+
+    ' Where the map starts on the screen: in the middle, or following the hero.
+    FUNCTION WorldShift(size AS INTEGER, room AS INTEGER, at AS FLOAT) AS INTEGER
+        IF size <= room THEN RETURN (room - size) \ 2
+        RETURN -INT(CLAMP(at - room / 2, 0, size - room))
+    END FUNCTION
 
     ' The colour of a thing from the file ("coin"), of a whole kind of things
     ' ("enemy"), of tiles ("solid", "water" ...), of the hero or of the sky.

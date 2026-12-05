@@ -36,6 +36,7 @@ mod haken;
 mod rad;
 mod reiten;
 mod wippe;
+mod weltkarte;
 mod streuen;
 #[cfg(test)]
 mod kraftproben;
@@ -83,6 +84,8 @@ mod wippenproben;
 mod reitproben;
 #[cfg(test)]
 mod schraegproben;
+#[cfg(test)]
+mod weltproben;
 #[cfg(test)]
 mod bossproben;
 mod seil;
@@ -770,6 +773,111 @@ fn carried(r: &mut Ruf) -> Result<(), Fehler> {
 fn save(r: &mut Ruf) -> Result<(), Fehler> { r.gib_text(&lauf(r)?.sichern()); Ok(()) }
 fn restore(r: &mut Ruf) -> Result<(), Fehler> { let t = r.text(1)?; let s = spiel(r)?; f(r, s.laden(t)) }
 
+// ---------------------------------------------------------------- Weltkarte
+
+/// Das Spiel und die laufende Reise samt ihrer Weltkarte.
+fn reise<'a>(r: &Ruf<'a>) -> Result<&'a mut Spiel, Fehler> {
+    let s = spiel(r)?;
+    if s.reise.is_some() { Ok(s) } else { Err(r.fehler("es laeuft keine Weltkarte -- erst HOP_WORLD_START")) }
+}
+
+fn worlds(r: &mut Ruf) -> Result<(), Fehler> { texte(r, &spiel(r)?.k.welten.iter().map(|w| &w.name).collect::<Vec<_>>()) }
+
+fn world_start(r: &mut Ruf) -> Result<(), Fehler> {
+    let name = r.text(1)?.to_string();
+    let s = spiel(r)?;
+    let Some(i) = s.k.welten.iter().position(|w| gleich(&w.name, &name)) else {
+        return Err(r.fehler(&format!("die Weltkarte {} gibt es nicht", name)));
+    };
+    s.reise = Some(weltkarte::anfangen(&s.k, i, &s.karte.name));
+    Ok(())
+}
+
+fn world_go(r: &mut Ruf) -> Result<(), Fehler> {
+    let (dx, dy) = (r.zahl(1)?, r.zahl(2)?);
+    let s = reise(r)?;
+    let Spiel { k, reise, geschafft, .. } = s;
+    r.gib_bool(weltkarte::losgehen(k, reise.as_mut().unwrap(), (dx, dy), geschafft));
+    Ok(())
+}
+
+fn world_step(r: &mut Ruf) -> Result<(), Fehler> {
+    let dt = r.zahl(1)?;
+    if !(dt >= 0.0) { return Err(r.fehler(&format!("dt sind die Sekunden seit dem letzten Bild, nicht {}", dt))); }
+    let tempo = if r.anzahl() > 2 { r.zahl(2)? } else { 4.0 };
+    if !(tempo > 0.0 && tempo <= 1000.0) { return Err(r.fehler(&format!("speed sind Felder je Sekunde, 0 bis 1000, nicht {}", tempo))); }
+    let s = reise(r)?;
+    r.gib_bool(weltkarte::gehen(s.reise.as_mut().unwrap(), (dt * tempo).min(1000.0)));
+    Ok(())
+}
+
+/// Die Mitte der Figur auf der Weltkarte in Pixeln (eine Kachel je Feld).
+fn welt_lage(s: &Spiel) -> (f64, f64) {
+    let rs = s.reise.as_ref().unwrap();
+    let (x, y) = weltkarte::lage(&s.k.welten[rs.welt], rs);
+    let t = s.k.t as f64;
+    ((x + 0.5) * t, (y + 0.5) * t)
+}
+
+fn world_x(r: &mut Ruf) -> Result<(), Fehler> { let s = reise(r)?; r.gib_zahl(welt_lage(s).0); Ok(()) }
+fn world_y(r: &mut Ruf) -> Result<(), Fehler> { let s = reise(r)?; r.gib_zahl(welt_lage(s).1); Ok(()) }
+
+fn world(r: &mut Ruf) -> Result<(), Fehler> {
+    let s = reise(r)?;
+    r.gib_text(&s.k.welten[s.reise.as_ref().unwrap().welt].name);
+    Ok(())
+}
+
+fn world_title(r: &mut Ruf) -> Result<(), Fehler> {
+    let name = text_oder(r, 1, "")?;
+    let s = if name.is_empty() { reise(r)? } else { spiel(r)? };
+    let i = if name.is_empty() { s.reise.as_ref().unwrap().welt } else {
+        s.k.welten.iter().position(|w| gleich(&w.name, &name)).ok_or_else(|| r.fehler(&format!("die Weltkarte {} gibt es nicht", name)))?
+    };
+    r.gib_text(&s.k.welten[i].titel);
+    Ok(())
+}
+
+fn world_level(r: &mut Ruf) -> Result<(), Fehler> {
+    let s = reise(r)?;
+    let rs = s.reise.as_ref().unwrap();
+    let level = if rs.weg.is_some() { None } else { s.k.welten[rs.welt].knoten[rs.knoten].level.as_deref() };
+    r.gib_text(level.unwrap_or(""));
+    Ok(())
+}
+
+fn world_rows(r: &mut Ruf) -> Result<(), Fehler> {
+    let s = reise(r)?;
+    texte(r, &s.k.welten[s.reise.as_ref().unwrap().welt].reihen.iter().map(|z| &z.1).collect::<Vec<_>>())
+}
+
+fn world_state(r: &mut Ruf) -> Result<(), Fehler> {
+    let (x, y) = (r.ganz(1)?, r.ganz(2)?);
+    let s = reise(r)?;
+    let w = &s.k.welten[s.reise.as_ref().unwrap().welt];
+    let (x, y) = (i32::try_from(x).unwrap_or(-1), i32::try_from(y).unwrap_or(-1));
+    r.gib_text(w.stand(x, y, &s.geschafft));
+    Ok(())
+}
+
+fn level_done(r: &mut Ruf) -> Result<(), Fehler> {
+    let name = r.text(1)?.to_string();
+    let s = spiel(r)?;
+    let i = f(r, s.k.level(&name))?;
+    r.gib_bool(s.geschafft.contains(&s.k.levels[i].name.to_lowercase()));
+    Ok(())
+}
+
+fn level_set_done(r: &mut Ruf) -> Result<(), Fehler> {
+    let name = r.text(1)?.to_string();
+    let ja = if r.anzahl() > 2 { r.schalter(2)? } else { true };
+    let s = spiel(r)?;
+    let i = f(r, s.k.level(&name))?;
+    let n = s.k.levels[i].name.to_lowercase();
+    if ja { s.geschafft.insert(n); } else { s.geschafft.remove(&n); }
+    Ok(())
+}
+
 // --------------------------------------------------------- Kamera und Geist
 
 fn camera_set(r: &mut Ruf) -> Result<(), Fehler> {
@@ -842,6 +950,19 @@ modul!("hop",
         befehl!("HOP_LEVEL_TITLE$", "HOP_LEVEL_TITLE$(hop: HOP, level: STRING = \"\") AS STRING", level_title),
         befehl!("HOP_LEVEL_START", "HOP_LEVEL_START(hop: HOP, level: STRING)", level_start),
         befehl!("HOP_LEVEL_LOAD", "HOP_LEVEL_LOAD(hop: HOP, path: STRING, layer: STRING = \"\")", level_load),
+        befehl!("HOP_LEVEL_DONE", "HOP_LEVEL_DONE(hop: HOP, level: STRING) AS BOOLEAN", level_done),
+        befehl!("HOP_LEVEL_SET_DONE", "HOP_LEVEL_SET_DONE(hop: HOP, level: STRING, done: BOOLEAN = TRUE)", level_set_done),
+        befehl!("HOP_WORLDS", "HOP_WORLDS(hop: HOP) AS ARRAY OF STRING", worlds),
+        befehl!("HOP_WORLD_START", "HOP_WORLD_START(hop: HOP, world: STRING)", world_start),
+        befehl!("HOP_WORLD$", "HOP_WORLD$(hop: HOP) AS STRING", world),
+        befehl!("HOP_WORLD_TITLE$", "HOP_WORLD_TITLE$(hop: HOP, world: STRING = \"\") AS STRING", world_title),
+        befehl!("HOP_WORLD_GO", "HOP_WORLD_GO(hop: HOP, dx: FLOAT, dy: FLOAT) AS BOOLEAN", world_go),
+        befehl!("HOP_WORLD_STEP", "HOP_WORLD_STEP(hop: HOP, dt: FLOAT, speed: FLOAT = 4) AS BOOLEAN", world_step),
+        befehl!("HOP_WORLD_X", "HOP_WORLD_X(hop: HOP) AS FLOAT", world_x),
+        befehl!("HOP_WORLD_Y", "HOP_WORLD_Y(hop: HOP) AS FLOAT", world_y),
+        befehl!("HOP_WORLD_LEVEL$", "HOP_WORLD_LEVEL$(hop: HOP) AS STRING", world_level),
+        befehl!("HOP_WORLD_ROWS", "HOP_WORLD_ROWS(hop: HOP) AS ARRAY OF STRING", world_rows),
+        befehl!("HOP_WORLD_STATE$", "HOP_WORLD_STATE$(hop: HOP, col: INTEGER, row: INTEGER) AS STRING", world_state),
         befehl!("HOP_LEVEL_NEW", "HOP_LEVEL_NEW(hop: HOP, rows: ARRAY OF STRING, like: STRING = \"\")", level_new),
         befehl!("HOP_LEVEL_GET", "HOP_LEVEL_GET(hop: HOP, name: STRING [, fallback])", level_get),
         befehl!("HOP_LEVEL_WIDTH", "HOP_LEVEL_WIDTH(hop: HOP) AS INTEGER", level_width),
@@ -1008,6 +1129,19 @@ doku!(
         ("HOP_THING_HURT", "trifft einen Gegner; FALSE, solange er nach einem Treffer sicher ist", "hits an enemy; FALSE while it is safe after a hit"),
         ("HOP_THING_SET_INPUT", "lenkt einen Gegner mit free, wie HOP_SET_INPUT die Figur", "steers an enemy with free, like HOP_SET_INPUT the hero"),
         ("HOP_ATTACK", "ein Hieb nach vorn, reach Pixel weit; liefert, wie viele Gegner und Bloecke er traf", "a blow to the front, reach pixels far; returns how many enemies and blocks it hit"),
+        ("HOP_LEVEL_DONE", "ob das Level geschafft ist: die Figur war am Ziel (bleibt ueber HOP_LEVEL_START und steht im Stand)", "whether the level is done: the hero reached the goal (stays across HOP_LEVEL_START and is in the saved state)"),
+        ("HOP_LEVEL_SET_DONE", "setzt ein Level als geschafft oder nicht, etwa aus einem eigenen Spielstand", "marks a level done or not, say from a saved game of your own"),
+        ("HOP_WORLDS", "die Namen der Weltkarten (world) in der Datei", "the names of the world maps (world) in the file"),
+        ("HOP_WORLD_START", "betritt eine Weltkarte: am Knoten des zuletzt angefangenen Levels, sonst am Anfang @", "enters a world map: at the node of the level started last, otherwise at the start @"),
+        ("HOP_WORLD$", "der Name der laufenden Weltkarte", "the name of the running world map"),
+        ("HOP_WORLD_TITLE$", "der Titel einer Weltkarte (world name \"Titel\"), ohne Namen der laufenden", "the title of a world map (world name \"Title\"), without a name the running one's"),
+        ("HOP_WORLD_GO", "geht los in die Richtung (die groessere von dx, dy zaehlt), wenn dort ein Weg ist und ein Ende davon geschafft. FALSE = kein Weg, gesperrt oder schon unterwegs", "sets off in the direction (the larger of dx, dy counts) if there is a path and one end of it is done. FALSE = no path, locked or already walking"),
+        ("HOP_WORLD_STEP", "geht dt Sekunden weiter, speed Felder je Sekunde; TRUE, wenn sie dabei an einem Knoten ankam", "walks on for dt seconds, speed fields per second; TRUE when it arrived at a node"),
+        ("HOP_WORLD_X", "wo die Figur auf der Weltkarte steht, Mitte in Pixeln (ein Feld = eine Kachel)", "where the hero stands on the world map, centre in pixels (one field = one tile)"),
+        ("HOP_WORLD_Y", "ebenso senkrecht", "the same, vertically"),
+        ("HOP_WORLD_LEVEL$", "das Level des Knotens, an dem sie steht; leer am Anfang und unterwegs", "the level of the node it stands on; empty at the start and while walking"),
+        ("HOP_WORLD_ROWS", "die Reihen der Karte, wie sie in der Datei stehen", "the rows of the map as they stand in the file"),
+        ("HOP_WORLD_STATE$", "ein Feld der Karte: leer, path, start, done (geschafft), open (erreichbar) oder locked", "a field of the map: empty, path, start, done, open (reachable) or locked"),
         ("HOP_DISMOUNT", "steigt vom Reittier (ride unter item) ab; es bleibt stehen, wo es war. FALSE = sie reitet nicht", "gets off the mount (ride in item); it stays where it was. FALSE = the hero is not riding"),
         ("HOP_HOOK", "wirft den Enterhaken (hook unter hero) in diese Richtung; liefert, ob er griff. Er greift nur in der Luft, in die erste feste Kachel ueber ihr in Reichweite", "throws the grappling hook (hook in hero) in this direction; returns whether it caught. It only works in the air, into the first solid tile above the hero within reach"),
         ("HOP_SHOOT", "die Figur schiesst nach vorn, wie unter hero bei shoot steht; liefert den Schuss, -1 = gerade nicht", "the hero shoots to the front, as shoot says in hero; returns the shot, -1 = not now"),
@@ -1037,6 +1171,19 @@ doku!(
     meldungen: [
         // Anbindung
         ("es laeuft kein Level -- erst HOP_LEVEL_START", "no level is running -- HOP_LEVEL_START first"),
+        ("es laeuft keine Weltkarte -- erst HOP_WORLD_START", "no world map is running -- HOP_WORLD_START first"),
+        ("die Weltkarte {} gibt es nicht", "there is no world map {}"),
+        ("speed sind Felder je Sekunde, 0 bis 1000, nicht {}", "speed is fields per second, 0 to 1000, not {}"),
+        ("world {} gibt es schon", "world {} already exists"),
+        ("world {}: es fehlt map", "world {}: map is missing"),
+        ("world {}: auf der Karte fehlt der Anfang @", "world {}: the start @ is missing on the map"),
+        ("{} ist auf der Weltkarte schon vergeben", "{} is already taken on the world map"),
+        ("@ steht zweimal auf der Weltkarte", "@ stands twice on the world map"),
+        ("{} steht auf der Weltkarte ohne = (o = level)", "{} stands on the world map without = (o = level)"),
+        ("der Weg in Spalte {} endet ohne Knoten", "the path in column {} ends without a node"),
+        ("der Weg in Spalte {} verzweigt sich ohne Knoten", "the path in column {} branches without a node"),
+        ("eine Weltkarte kennt map und Zeichen fuer Level (o = level), nicht '{}'", "a world map knows map and characters for levels (o = level), not '{}'"),
+        ("{}: es fehlt ein Level", "{}: a level is missing"),
         ("{} ist {} -- moeglich sind -10000000 bis 10000000", "{} is {} -- possible are -10000000 to 10000000"),
         ("{} muss BOOLEAN, INTEGER, FLOAT oder STRING sein (Arg {})", "{} must be BOOLEAN, INTEGER, FLOAT or STRING (arg {})"),
         ("das Ding {} gibt es nicht (das Level hat {})", "there is no thing {} (the level has {})"),
@@ -1107,7 +1254,7 @@ doku!(
         ("in {} steht unter hero kein shoot", "{} has no shoot in hero"),
         ("in {} steht unter hero kein hook", "{} has no hook in hero"),
         ("dx und dy sind beide 0 -- wohin soll der Haken?", "dx and dy are both 0 -- where should the hook go?"),
-        ("ohne Einzug steht {} oder level, nicht '{}'", "without indentation stands {} or level, not '{}'"),
+        ("ohne Einzug steht {} oder world, nicht '{}'", "without indentation stands {} or world, not '{}'"),
         ("{} steht hier fuer ein Ding der Art {}", "{} stands here for a thing of the kind {}"),
         ("{}: hier steht '{}' statt eines Namens", "{}: here stands '{}' instead of a name"),
         ("hier steht '{}' statt eines Namens", "here stands '{}' instead of a name"),

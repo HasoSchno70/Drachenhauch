@@ -185,6 +185,7 @@ Millisekunden.
 | `crate name` | eine Kiste zum Schieben und Werfen | `size b h`, `heavy`, `grip x` |
 | `rope name` | ein Seil zum Schwingen | `length px` |
 | `level name "Titel"` | ein Level | `zeichen = name`, eigene Werte, `room`, `secret`, `loop`, `scroll x [y]`, `flood`, `wheel`, `map` |
+| `world name "Titel"` | eine Weltkarte über den Leveln (siehe [Weltkarte](#weltkarte)) | `zeichen = level`, `map` |
 
 Eine Plattform fährt um `move` hin und in derselben Zeit zurück und wartet an
 beiden Enden `wait`. Jede weitere Zeile `move` setzt den Weg fort, `time` gilt
@@ -852,7 +853,7 @@ noch da sind, sagt `HOP_GET(h, "shots")`. Schüsse in andere Richtungen setzt
 ## Spielstand
 
 `HOP_SAVE$` liefert einen Text: das Level, den letzten Speicherpunkt, Zähler,
-Werte der Figur und was im Level geschafft ist. `HOP_RESTORE` fängt dort
+Werte der Figur, was im Level geschafft ist und welche Level geschafft sind. `HOP_RESTORE` fängt dort
 wieder an, mit vollem Leben. Ein Stand überlebt, dass sich die Karte ändert.
 
 ```basic
@@ -863,6 +864,62 @@ IF FILE_EXISTS("wald.stand") THEN HOP_RESTORE(h, FILE_READ$("wald.stand"))
 
 `HOP_STATE$` sagt, was die Figur gerade tut. Die Wörter passen als Namen für
 `SPRITE_PLAY`.
+
+## Weltkarte
+
+```text
+world insel "Die Insel"
+  1 = waldrand
+  2 = hoehle
+  3 = gipfel
+  map
+    @-1-2
+    ..|..
+    ..+-3
+```
+
+Ein Block `world` ist eine Karte über den Leveln: `@` ist der Anfang, jedes
+andere Zeichen ein Level (`zeichen = level`), `-`, `|` und `+` sind Wege, `.`
+ist leer. Ein Weg führt von Knoten zu Knoten und darf um Ecken gehen, sich aber
+nicht verzweigen; eine Kreuzung ist ein Knoten. Ein Feld der Weltkarte ist so
+groß wie eine Kachel.
+
+Einen Weg geht die Figur, wenn eines seiner Enden geschafft ist: Ein Level ist
+geschafft, sobald eine Figur sein Ziel erreicht hat (`HOP_LEVEL_DONE`), der
+Anfang ist es immer. So öffnet jedes geschaffte Level die Wege, die von ihm
+fortführen.
+
+```basic
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("insel.hop")
+SCREEN(480, 270, "Insel", 2)
+DIM v AS HopView = NEW HopView(h, 480, 270)
+DIM wahl AS STRING
+HOP_WORLD_START(h, "insel")
+WHILE NOT QUITREQUESTED()
+    wahl = v.ControlWorld()
+    IF wahl <> "" THEN
+        HOP_LEVEL_START(h, wahl)
+        ' ... das Level spielen, bis "goal" oder aufgegeben ...
+        HOP_WORLD_START(h, "insel")
+    END IF
+    v.DrawWorld()
+    FLIP()
+WEND
+```
+
+`HOP_WORLD_START` stellt die Figur an den Knoten des zuletzt angefangenen Levels,
+sonst an den Anfang. `HOP_WORLD_GO(h, dx, dy)` geht los, `HOP_WORLD_STEP(h, dt)`
+weiter, `HOP_WORLD_LEVEL$` sagt, an welchem Level sie steht. Wer selbst zeichnet,
+fragt `HOP_WORLD_ROWS` und je Feld `HOP_WORLD_STATE$` (`path`, `start`, `done`,
+`open`, `locked`). `HopView.DrawWorld` zeichnet Wege und Knoten in den Farben
+dieser Namen (`SetColor("done", ...)`) und die Figur; `ControlWorld` geht mit
+Pfeilen, WASD oder Stick und liefert das Level, wenn dort Leertaste oder Enter
+gedrückt wird.
+
+Was geschafft ist, steht im Spielstand (`HOP_SAVE$`); wer einen eigenen führt,
+setzt es mit `HOP_LEVEL_SET_DONE`.
 
 ## Kamera
 
@@ -998,6 +1055,18 @@ einem Level mit `scroll` bleibt es ein Bild.
 | `HOP_LEVEL_TITLE$(hop, level = "")` | der Titel eines Levels, ohne Namen der des laufenden |
 | `HOP_LEVEL_GET(hop, name [, fallback])` | ein eigener Wert des laufenden Levels; `fallback`, wenn es ihn nicht gibt |
 | `HOP_LEVEL_START(hop, level)` | fängt ein Level an; Werte und Zähler der Figur bleiben |
+| `HOP_LEVEL_DONE(hop, level)` | ob das Level geschafft ist: eine Figur war am Ziel; bleibt über `HOP_LEVEL_START` und steht im Spielstand |
+| `HOP_LEVEL_SET_DONE(hop, level, done = TRUE)` | setzt ein Level als geschafft oder nicht, etwa aus einem eigenen Spielstand |
+| `HOP_WORLDS(hop)` | die Namen der Weltkarten (`world`) in der Datei |
+| `HOP_WORLD_START(hop, world)` | betritt eine Weltkarte: am Knoten des zuletzt angefangenen Levels, sonst am Anfang `@` |
+| `HOP_WORLD$(hop)` | der Name der laufenden Weltkarte |
+| `HOP_WORLD_TITLE$(hop, world = "")` | der Titel einer Weltkarte, ohne Namen der laufenden |
+| `HOP_WORLD_GO(hop, dx, dy)` | geht los in die Richtung (die größere von `dx`, `dy` zählt), wenn dort ein Weg ist und ein Ende davon geschafft. FALSE = kein Weg, gesperrt oder schon unterwegs |
+| `HOP_WORLD_STEP(hop, dt, speed = 4)` | geht `dt` Sekunden weiter, `speed` Felder je Sekunde; TRUE, wenn sie dabei an einem Knoten ankam |
+| `HOP_WORLD_X(hop)`, `HOP_WORLD_Y(hop)` | wo die Figur auf der Weltkarte steht, Mitte in Pixeln (ein Feld = eine Kachel) |
+| `HOP_WORLD_LEVEL$(hop)` | das Level des Knotens, an dem sie steht; leer am Anfang und unterwegs |
+| `HOP_WORLD_ROWS(hop)` | die Reihen der Karte, wie sie in der Datei stehen |
+| `HOP_WORLD_STATE$(hop, col, row)` | ein Feld der Karte: leer, `path`, `start`, `done` (geschafft), `open` (erreichbar) oder `locked` |
 | `HOP_LEVEL_LOAD(hop, path, layer = "")` | fängt eine Karte aus Tiled an; `layer` wählt die Kachelebene |
 | `HOP_LEVEL_NEW(hop, rows, like = "")` | fängt ein Level aus Zeichenreihen an, mit den Zeichen des Levels `like` |
 | `HOP_LEVEL_WIDTH(hop)` | Breite des Levels in Pixeln |

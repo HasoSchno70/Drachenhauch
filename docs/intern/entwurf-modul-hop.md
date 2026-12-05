@@ -672,3 +672,19 @@ Name, Textdatei, Beispiel und die Teilung in Stufen sind so entschieden
   der Hang zieht fast mit voller Schwere; `grip` der Figur hält trotzdem.
 * **Alles, was Schrägen kennt, nimmt sie mit:** `kacheln_fest` braucht nur, dass die
   Höhe in einer Kachel nach einer Seite steigt, und das tun alle.
+
+**Stufe 34** (2026-12-05): die Weltkarte.
+
+* **Ein eigener Kopf `world`** mit Zeichen und Karte wie ein Level; `Weltkarte::bauen`
+  läuft, wenn die ganze Datei gelesen ist (die Level müssen bekannt sein), und verfolgt
+  von jedem Knoten in jede Richtung den Weg bis zum nächsten Knoten. Ein Weg, der sich
+  verzweigt oder im Leeren endet, ist ein Lesefehler mit der Zeile der Karte -- so gibt
+  es zur Laufzeit nur Wege mit zwei Enden.
+* **Geschafft ist eine Menge von Levelnamen** (`Spiel::geschafft`, klein), gefüllt beim
+  ersten `goal` eines Levels; sie überlebt `HOP_LEVEL_START` und steht im Stand
+  (`done`). Ein Stand ohne `done` (von vor dieser Stufe) lässt sie, wie sie ist.
+* **Offen ist ein Weg, wenn eines seiner Enden geschafft ist;** der Anfang `@` gilt
+  immer als geschafft. Mehr Regeln (Schlüssel, Sterne) baut das Spiel mit
+  `HOP_LEVEL_SET_DONE` oder eigenen Abfragen.
+* **Die Reise rechnet in Feldern,** nicht in Schritten der Spielwelt: Sie ist
+  unabhängig vom Level und braucht keine 120 Schritte je Sekunde.

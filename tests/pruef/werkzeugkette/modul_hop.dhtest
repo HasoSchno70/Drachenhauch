@@ -2595,6 +2595,96 @@ DHRT_FRAMES=10
 slope_up_flat1 slope_up_flat4 steep_up_high steep_up_low
 TRUE FALSE TRUE
 TRUE TRUE FALSE TRUE FALSE
+=== weltkarte in der zeichenhilfe
+' Von @ nach a, gesperrt bis a geschafft ist, dann weiter nach b; DrawWorld zeichnet Wege, Knoten und Figur.
+IMPORT "hop"
+IMPORT "hop/view.dh"
+DIM h AS HOP = HOP_LOAD("welt.hop")
+DIM n AS INTEGER
+DIM x AS INTEGER
+DIM bild AS IMAGE
+CONST WEG = RGB(200, 0, 0)
+CONST START = RGB(0, 200, 0)
+CONST FERTIG = RGB(0, 0, 200)
+CONST OFFEN = RGB(200, 200, 0)
+CONST HELD = RGB(0, 200, 200)
+PRINT HOP_WORLDS(h)[0]; " "; HOP_WORLD_TITLE$(h, "insel")
+TRY
+    PRINT HOP_WORLD_X(h)
+CATCH e
+    PRINT e
+END TRY
+HOP_WORLD_START(h, "insel")
+PRINT HOP_WORLD$(h); " ["; HOP_WORLD_LEVEL$(h); "] "; INT(HOP_WORLD_X(h)); " "; INT(HOP_WORLD_Y(h)); " "; HOP_WORLD_TITLE$(h)
+PRINT HOP_WORLD_GO(h, 0, -1); " "; HOP_WORLD_GO(h, 1, 0); " "; HOP_WORLD_STEP(h, 0.25); " "; INT(HOP_WORLD_X(h)); " "; HOP_WORLD_STEP(h, 0.25); " "; HOP_WORLD_LEVEL$(h); " "; INT(HOP_WORLD_X(h))
+PRINT HOP_WORLD_GO(h, 1, 0); " "; HOP_LEVEL_DONE(h, "a")
+HOP_LEVEL_SET_DONE(h, "A")
+PRINT HOP_LEVEL_DONE(h, "a")
+FOR x = 0 TO 5
+    PRINT "["; HOP_WORLD_STATE$(h, x, 0); "]";
+NEXT
+PRINT
+SCREEN(160, 96, "hop")
+DIM v AS HopView = NEW HopView(h, 160, 96)
+v.SetColor("path", WEG)
+v.SetColor("start", START)
+v.SetColor("done", FERTIG)
+v.SetColor("open", OFFEN)
+v.SetColor("hero", HELD)
+WHILE NOT QUITREQUESTED()
+    n = n + 1
+    v.DrawWorld()
+    IF n = 3 THEN
+        SCREENSHOT_SAVE("b.png")
+        bild = LOADIMAGE("b.png")
+        ' Fuenf Felder ab x 40, eine Reihe bei y 40: Knoten bei 48, 80 und 112, die Figur auf a.
+        PRINT GETPIXEL(bild, 48, 48) = START; " "; GETPIXEL(bild, 60, 48) = WEG; " "; GETPIXEL(bild, 85, 48) = FERTIG; " "; GETPIXEL(bild, 80, 42) = HELD; " "; GETPIXEL(bild, 112, 48) = OFFEN
+    END IF
+    FLIP()
+WEND
+PRINT HOP_WORLD_GO(h, 1, 0); " "; HOP_WORLD_STEP(h, 1); " "; HOP_WORLD_LEVEL$(h); " "; INT(HOP_WORLD_X(h))
+' Nach einem Level geht es an dessen Knoten weiter.
+HOP_LEVEL_START(h, "a")
+HOP_WORLD_START(h, "insel")
+PRINT HOP_WORLD_LEVEL$(h)
+--- vorher
+IMPORT "helfer.dh"
+DIR_CREATE("pakete")
+DIR_CREATE("pakete/hop")
+cargoBauen(HOP_QUELLE, "hop", "pakete/hop")
+COPYFILE(HILFE, "pakete/hop/view.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST HOP_QUELLE = "{sammlung}/../../../rust/module/hop/Cargo.toml"
+CONST HILFE = "{sammlung}/../../../rust/module/hop/view.dh"
+--- datei welt.hop
+level a
+  map
+    @..>
+    ####
+level b
+  map
+    @..>
+    ####
+world insel "Die Insel"
+  1 = a
+  2 = b
+  map
+    @-1-2
+--- umgebung
+DHRT_FRAMES=10
+--- erwartet
+insel Die Insel
+HOP_WORLD_X: es laeuft keine Weltkarte -- erst HOP_WORLD_START
+insel [] 8 8 Die Insel
+FALSE TRUE FALSE 24 TRUE a 40
+FALSE FALSE
+TRUE
+[start][path][done][path][open][]
+TRUE TRUE TRUE TRUE TRUE
+TRUE TRUE b 72
+a
 === verlorene ringe in der zeichenhilfe
 ' Ein Treffer kostet die Ringe statt Leben; sie fliegen umher, flackern und vergehen.
 IMPORT "hop"
