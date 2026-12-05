@@ -51,18 +51,24 @@ dhrt run main.dh
   sammelt einige wieder ein, bevor sie verlöschen.
 * **Im Ring aus Holz** am Rollberg fährt sie einmal herum, wenn sie schnell genug ist.
 * **Drei Verstecke** liegen hinter Wänden, durch die man hindurchgehen kann.
+* **C oder L:** die Ranke schräg nach vorn oben werfen. Sie greift in die erste
+  Wand oder Decke, und die Wärterin hängt daran wie an jeder Ranke.
+* **Mehrere Tritte in Folge,** ohne den Boden zu berühren, zählt das Bild mit (x2, x3 …).
+* **Die Karte des Walds** kommt nach jedem Level. Pfeile wandern, Leertaste geht
+  hinein. Jedes geschaffte Level öffnet die Wege, die von ihm fortführen.
 * **R:** zurück zur letzten Laterne.
-* **Gamepad:** Kreuz oder Stick, A springt, X schwenkt.
+* **Gamepad:** Kreuz oder Stick, A springt, X schwenkt, Y wirft die Ranke.
 * **2:** zu zweit spielen, jederzeit. Dann lenken A/D/W/S, Leertaste und X die
-  Wärterin, die Pfeile, Eingabe und die rechte Umschalttaste (oder das Gamepad)
-  ihren Lehrling. Laufen sie auseinander, teilt sich das Bild. Wer fällt, kommt zum anderen.
+  Wärterin, die Pfeile, Eingabe, die rechte Umschalttaste und die rechte Strg-Taste
+  (oder das Gamepad) ihren Lehrling. Laufen sie auseinander, teilt sich das Bild. Wer fällt, kommt zum anderen.
 
 Figur, Gegner und Level stehen in `wald.hop`. Ein Level ist ein Bild aus
 Zeichen: `#` Erde, `/` und `\` Schrägen, `=` Bretter, `o` ein Licht. Zum
 Ausprobieren reicht es, dort Zahlen oder Zeichen zu ändern.
 
 Der schnellste Lauf durch ein Level läuft beim nächsten Mal als Geist mit. Er
-steht in `laternenwald.save`; löschen fängt von vorn an.
+steht in `laternenwald.save`, ebenso, welche Level geschafft sind; löschen fängt
+von vorn an. Die Karte steht als `world wald` am Ende von `wald.hop`.
 
 `main.dh` liest die Tasten, zeichnet und entscheidet, was ein Ereignis
 bedeutet: Die Feder gibt der Figur mit `HOP_SET` einen zweiten Sprung in der

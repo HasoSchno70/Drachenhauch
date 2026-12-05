@@ -1,21 +1,24 @@
 ' Laternenwald -- ein kleines Jump-and-Run mit dem eigenen Modul hop
 ' (rust/module/hop). Eine Laternenwaerterin zuendet im Nachtwald die
 ' Laternen an, sammelt Lichter und weicht aus, was im Dunkeln lebt. Figur,
-' Gegner und die sechs Level stehen in wald.hop; das Modul bewegt alles und
-' meldet, was geschieht. Dieses Programm liest die Tasten und zeichnet. Der
-' schnellste Lauf durch ein Level bleibt in laternenwald.save und laeuft beim
-' naechsten Mal als Geist mit.
+' Gegner, die sechs Level und die Karte des Walds stehen in wald.hop; das
+' Modul bewegt alles und meldet, was geschieht. Dieses Programm liest die
+' Tasten und zeichnet. Der schnellste Lauf durch ein Level bleibt in
+' laternenwald.save und laeuft beim naechsten Mal als Geist mit; dort steht
+' auch, welche Level geschafft sind.
 '
 '   Pfeile / A D       laufen (hoch und runter: Leiter, Wasser, Bretter)
 '   Leertaste / W      springen, gehalten hoeher
 '   X / K              die Laterne schwenken (trifft Gegner und Kisten)
+'   C / L              die Ranke werfen, schraeg nach vorn oben
 '   Runter + X         einen Stein aufheben oder abstellen; X wirft ihn
 '   R                  zurueck zur letzten Laterne
-'   Gamepad            Kreuz oder Stick, A springt, X schwenkt
+'   Gamepad            Kreuz oder Stick, A springt, X schwenkt, Y wirft die Ranke
 '   2                  zu zweit: der Lehrling kommt dazu oder geht. Dann gelten
 '                      A D W S, Leertaste und X fuer die Waerterin, Pfeile,
-'                      Eingabe und rechte Umschalttaste (oder das Gamepad)
-'                      fuer den Lehrling
+'                      Eingabe, rechte Umschalt- und Strg-Taste (oder das
+'                      Gamepad) fuer den Lehrling
+'   auf der Karte      Pfeile wandern, Leertaste geht ins Level
 '
 ' Das Modul holt `dhrt paket hole` (paket.json neben dieser Datei).
 
@@ -70,6 +73,13 @@ DIM schwung AS ARRAY OF FLOAT = [0.0, 0.0]
 DIM zuletzt AS ARRAY OF INTEGER = [0, 0]
 ' spielt, geschafft, ende
 DIM stand AS STRING = "spielt"
+' Die Karte des Walds zwischen den Leveln (stand = "karte").
+DIM karte AS HopView
+' Mehrere Tritte in Folge: wie viele, wo, und seit wann.
+DIM kette AS INTEGER = 0
+DIM ketteX AS FLOAT = 0
+DIM ketteY AS FLOAT = 0
+DIM ketteSeit AS FLOAT = 0
 
 ' ------------------------------------------------------------- Klaenge
 
@@ -133,6 +143,7 @@ SUB tastenWaehlen()
         INPUT_BIND("runter0", KEY_DOWN, KEY_S, JOY_DPAD_DOWN)
         INPUT_BIND("springen0", KEY_SPACE, KEY_W, JOY_BUTTON_A)
         INPUT_BIND("schwenken0", KEY_X, KEY_K, JOY_BUTTON_X)
+        INPUT_BIND("ranke0", KEY_C, KEY_L, JOY_BUTTON_Y)
     ELSE
         INPUT_BIND("links0", KEY_A)
         INPUT_BIND("rechts0", KEY_D)
@@ -140,12 +151,14 @@ SUB tastenWaehlen()
         INPUT_BIND("runter0", KEY_S)
         INPUT_BIND("springen0", KEY_SPACE)
         INPUT_BIND("schwenken0", KEY_X)
+        INPUT_BIND("ranke0", KEY_C)
         INPUT_BIND("links1", KEY_LEFT, JOY_DPAD_LEFT)
         INPUT_BIND("rechts1", KEY_RIGHT, JOY_DPAD_RIGHT)
         INPUT_BIND("hoch1", KEY_UP, JOY_DPAD_UP)
         INPUT_BIND("runter1", KEY_DOWN, JOY_DPAD_DOWN)
         INPUT_BIND("springen1", KEY_RETURN, JOY_BUTTON_A)
         INPUT_BIND("schwenken1", KEY_RSHIFT, JOY_BUTTON_X)
+        INPUT_BIND("ranke1", KEY_RCTRL, JOY_BUTTON_Y)
     END IF
 END SUB
 
@@ -200,6 +213,19 @@ SUB amZiel()
         SAVE_WRITE(laeufe, "laternenwald.save")
     END IF
     stand = IIF(nummer = LEN(levels) - 1, "ende", "geschafft")
+    ' Was geschafft ist, oeffnet Wege auf der Karte, auch beim naechsten Start.
+    DIM fertige AS ARRAY OF STRING
+    DIM l AS STRING
+    FOR EACH l IN levels
+        IF HOP_LEVEL_DONE(h, l) THEN ARRAY_PUSH(fertige, l)
+    NEXT
+    SAVE_SET_STRING(laeufe, "geschafft", JOIN$(fertige, ","))
+    SAVE_WRITE(laeufe, "laternenwald.save")
+END SUB
+
+SUB zurKarte()
+    HOP_WORLD_START(h, "wald")
+    stand = "karte"
 END SUB
 
 SUB ereignisse()
@@ -229,6 +255,13 @@ SUB ereignisse()
             spruehen(x, y - 26, 24, warm, 150)
         CASE "stomp", "hit", "kick"
             spruehen(x, y - 6, 8, schrift, 90)
+            ' Der zweite Tritt, ohne den Boden zu beruehren, und jeder weitere.
+            IF e = "stomp" AND HOP_EVENT_VALUE(h) >= 2 THEN
+                kette = HOP_EVENT_VALUE(h)
+                ketteX = x
+                ketteY = y
+                ketteSeit = uhr
+            END IF
         CASE "secret"
             spruehen(x, y - 16, 40, warm, 150)
         CASE "phase"
@@ -293,11 +326,19 @@ SUB lenken(p AS INTEGER, dt AS FLOAT)
     END IF
     schwung[p] = schwung[p] - dt
     IF schwung[p] > 0 THEN HOP_ATTACK(h, 18, player: p)
+    IF INPUT_HIT("ranke" + STR$(p)) THEN
+        IF HOP_HOOK(h, HOP_FACING(h, p), -1, p) THEN klang("grab")
+    END IF
 END SUB
 
 SUB schritt(dt AS FLOAT)
     uhr = uhr + dt
     DIM p AS INTEGER
+    IF stand = "karte" THEN
+        DIM wahl AS STRING = karte.ControlWorld(6)
+        IF wahl <> "" THEN levelStarten(ARRAY_INDEXOF(levels, wahl))
+        RETURN
+    END IF
     IF KEYHIT(KEY_2) THEN
         HOP_SET_PLAYERS(h, 3 - HOP_PLAYERS(h))
         allein = FALSE
@@ -311,7 +352,7 @@ SUB schritt(dt AS FLOAT)
         END IF
     NEXT
     ' nicht schon mit dem Sprung ins Ziel
-    IF stand <> "spielt" AND INPUT_HIT("springen0") AND uhr - fertig > 0.7 THEN levelStarten((nummer + 1) MOD LEN(levels))
+    IF stand <> "spielt" AND INPUT_HIT("springen0") AND uhr - fertig > 0.7 THEN zurKarte()
     HOP_STEP(h, dt)
     ereignisse()
     FOR p = 0 TO HOP_PLAYERS(h) - 1
@@ -904,7 +945,7 @@ SUB anzeige()
         BOX(0, 100, BREITE, 170, RGBA(14, 16, 34, 220))
         zentriert(112, IIF(stand = "ende", "Der Wald leuchtet wieder!", "Geschafft!"))
         zentriert(130, STR$(HOP_COUNT(h, "licht")) + " Lichter in " + ZAHL$(HOP_TIME(h), 2) + " Sekunden" + IIF(HOP_SECRETS(h, TRUE) > 0, " und ein Versteck", "") + IIF(bestzeit, " -- Bestzeit!", ""))
-        zentriert(148, IIF(stand = "ende", "Leertaste: noch einmal von vorn", "Leertaste: weiter"))
+        zentriert(148, "Leertaste: zur Karte")
     END IF
 END SUB
 
@@ -952,13 +993,35 @@ SUB ausschnitt(x AS FLOAT, y AS FLOAT, links AS INTEGER, breit AS INTEGER)
     FOR EACH n IN funken
         BOX(INT(n.x), INT(n.y), INT(n.x) + 1, INT(n.y) + 1, n.farbe)
     NEXT
+    IF kette >= 2 AND uhr - ketteSeit < 0.9 THEN
+        TEXT_SET_SIZE(10)
+        TEXT(INT(ketteX) - 6, INT(ketteY - 34 - (uhr - ketteSeit) * 24), "x" + STR$(kette), warm)
+    END IF
     CAMERA_RESET()
     wetter.Front(x, y, links, 0, breit, HOEHE)
     SCISSOR_END()
 END SUB
 
+' Die Karte: Wege, Laternen fuer die Level, die Waerterin unterwegs.
+SUB karteZeichnen()
+    karte.DrawWorld()
+    TEXT_SET_SIZE(10)
+    zentriert(16, HOP_WORLD_TITLE$(h))
+    DIM ort AS STRING = HOP_WORLD_LEVEL$(h)
+    IF ort <> "" THEN
+        zentriert(HOEHE - 44, HOP_LEVEL_TITLE$(h, ort) + IIF(HOP_LEVEL_DONE(h, ort), " -- geschafft", ""))
+        zentriert(HOEHE - 28, "Leertaste: hinein")
+    ELSE
+        zentriert(HOEHE - 28, "Pfeile: wandern")
+    END IF
+END SUB
+
 SUB zeichnen()
     DIM p AS INTEGER
+    IF stand = "karte" THEN
+        karteZeichnen()
+        RETURN
+    END IF
     FOR p = 0 TO HOP_PLAYERS(h) - 1
         HOP_CAMERA_SET(h, BREITE \ 2, HOEHE, 20, player: p)
     NEXT
@@ -979,7 +1042,20 @@ SCREEN(BREITE, HOEHE, "Laternenwald -- Modul hop", 2)
 tastenWaehlen()
 INPUT_BIND("zurueck", KEY_R, JOY_BUTTON_BACK)
 klangLaden()
+' Was schon geschafft war, steht im Spielstand.
+DIM schon AS STRING
+FOR EACH schon IN SPLIT$(SAVE_GET_STRING_OR(laeufe, "geschafft", ""), ",")
+    IF ARRAY_INDEXOF(levels, schon) >= 0 THEN HOP_LEVEL_SET_DONE(h, schon)
+NEXT
 levelStarten(0)
+karte = NEW HopView(h, BREITE, HOEHE)
+karte.SetColor("sky", RGB(14, 16, 34))
+karte.SetColor("path", holz)
+karte.SetColor("start", erdeHell)
+karte.SetColor("done", warm)
+karte.SetColor("open", gras)
+karte.SetColor("locked", RGB(70, 66, 90))
+karte.SetColor("hero", RGB(226, 96, 104))
 SETFPS(60)
 
 WHILE NOT QUITREQUESTED()
