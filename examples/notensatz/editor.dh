@@ -199,6 +199,7 @@ eintrag(m, "Angefasstes Zeichen ändern ...", "angefasst aendern")
 DIM miAendern AS INTEGER = punkte[LEN(punkte) - 1]
 auswahlMenu(m, "Auswahl umformen", ["Eine Stufe höher=umformen steps 1", "Eine Stufe tiefer=umformen steps -1", "Eine Terz höher=umformen steps 2", "Eine Terz tiefer=umformen steps -2", "Spiegeln=umformen mirror", "Rückwärts=umformen backwards", "Doppelte Notenwerte=umformen double", "Halbe Notenwerte=umformen halve"])
 auswahlMenu(m, "Arrangieren", ["Akkorde auf die gewählten Systeme verteilen=arrangieren verteilen", "Gewählte Systeme ins oberste zusammenziehen=arrangieren zusammen"])
+auswahlMenu(m, "Begleitung schreiben", ["Gehalten=begleiten hold", "Bass, dann Akkord=begleiten beat", "Akkord auf jedem Schlag=begleiten strum", "Gebrochen=begleiten arpeggio", "Alberti-Bass=begleiten alberti", "Laufender Bass=begleiten walking"])
 m = GUI_MENU(oben, tr$("Noten"))
 eintrag(m, "Noten schreiben (N)", "schreiben")
 auswahlMenu(m, "Stimme", ["1=stimme 1", "2=stimme 2", "3=stimme 3", "4=stimme 4"])
@@ -1140,6 +1141,8 @@ SUB tun(befehl AS STRING)
             umformen(TRIM$(x + " " + teil[2]))
         CASE "arrangieren"
             arrangieren(x)
+        CASE "begleiten"
+            begleiten(x)
         CASE "kopieren", "ausschneiden"
             IF gewaehlt THEN
                 TRY
@@ -1360,6 +1363,34 @@ SUB arrangieren(wie AS STRING)
     END TRY
     satz()
     waehlen(wVon, wBis, wSys, wSys2, 0)
+END SUB
+
+' Die Akkordsymbole als Noten in das oberste gewaehlte System, so weit die
+' Auswahl reicht. Hat das Stueck keine, sucht der Editor sie vorher zu den
+' Noten (ein Strg+Z nimmt beides zurueck).
+SUB begleiten(art AS STRING)
+    IF NOT gewaehlt THEN
+        melden(tr$("Erst die Stelle in dem System auswählen, das die Begleitung bekommt."))
+        RETURN
+    END IF
+    vorher()
+    TRY
+        SCORE_ACCOMPANY(stueck, wVon, wBis - wVon, wSys, art)
+    CATCH e
+        IF INSTR(e, "SCORE_FIND_CHORDS") >= 0 THEN
+            DIM gefunden AS INTEGER = SCORE_FIND_CHORDS(stueck)
+            TRY
+                SCORE_ACCOMPANY(stueck, wVon, wBis - wVon, wSys, art)
+                melden(trf$("Keine Akkordsymbole da -- {1} zu den Noten gesucht und danach begleitet.", [STR$(gefunden)]))
+            CATCH f
+                misslungen(f)
+            END TRY
+        ELSE
+            misslungen(e)
+        END IF
+    END TRY
+    satz()
+    waehlen(wVon, wBis, wSys, wSys, 0)
 END SUB
 
 ' Ein neuer Notenwert gilt beim Schreiben der naechsten Note, sonst der

@@ -1565,6 +1565,74 @@ quark c4-e7 range quark -- erwartet zwei Toene wie c4-a5 (der tiefste zuerst)
 leer c4-c7 c4-c7
 fenster FALSE Nichts gefunden: kein Ton außerhalb des Umfangs, keine Quint- oder Oktavparallelen.
 
+=== der noteneditor schreibt eine begleitung
+' "Begleitung schreiben" macht aus den Akkordsymbolen Noten im obersten
+' gewaehlten System; ohne Auswahl sagt die Statuszeile, was fehlt, ohne
+' Akkordsymbole sucht der Editor sie vorher (ein Strg+Z nimmt beides zurueck).
+DIM bildNr AS INTEGER = 0
+SUB zeig(was AS STRING)
+    PRINT was; ": "; REPLACE$(TRIM$(SCORE_TEXT$(stueck)), CHR$(10), " / ")
+    IF GUI_STATUSBAR_TEXT$(status, 0) <> "" THEN PRINT "  "; GUI_STATUSBAR_TEXT$(status, 0)
+END SUB
+--- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
+--- ersetzen SCREEN(1280, 800, tr$("Noteneditor"), 1)
+SCREEN(1000, 700, tr$("Noteneditor"), 1)
+--- einschub nach GUI_UPDATE()
+    bildNr = bildNr + 1
+    IF bildNr = 3 THEN
+        frisch(SCORE_NEW(Q + "C" + Q + "c5/2 e5 | " + Q + "F" + Q + "f5/2 " + Q + "G7" + Q + "g5 | staff=2 clef=bass r/1 | r/1 |"), "")
+        schreibt = FALSE
+    END IF
+    IF bildNr = 5 THEN
+        gewaehlt = FALSE
+        tun("begleiten hold")
+        PRINT "ohne Auswahl: "; GUI_STATUSBAR_TEXT$(status, 0)
+        waehlen(0, 8, 2, 2, 0)
+        tun("begleiten beat")
+        zeig("beat")
+        PRINT "gewaehlt "; wVon; " "; wBis; " "; wSys; " "; wSys2
+    END IF
+    IF bildNr = 7 THEN
+        tun("zurueck")
+        zeig("zurueck")
+        frisch(SCORE_NEW("c5/2 e5 | d5/2 b4 | c5/1 | staff=2 clef=bass r/1 | r/1 | r/1 |"), "")
+        waehlen(0, 12, 2, 2, 0)
+        tun("begleiten walking")
+        zeig("gesucht")
+    END IF
+    IF bildNr = 9 THEN
+        tun("zurueck")
+        zeig("beides zurueck")
+        frisch(SCORE_NEW(Q + "C" + Q + "c5/1 | staff=2 clef=percussion bd/1 |"), "")
+        waehlen(0, 4, 2, 2, 0)
+        tun("begleiten strum")
+        zeig("schlagzeug")
+    END IF
+--- vorher
+IMPORT "helfer.dh"
+MKDIR("pakete")
+MKDIR(PATHJOIN("pakete", "score"))
+cargoBauen(SCORE_QUELLE, "score", PATHJOIN(CWD$(), "pakete", "score"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- umgebung
+DHRT_FRAMES=12
+DHRT_NO_AUDIO=1
+DH_NOTEN_ORDNER={fall}
+--- erwartet
+ohne Auswahl: Erst die Stelle in dem System auswählen, das die Begleitung bekommt.
+beat: time=4/4 key=C clef=treble tempo=120 / "C" c5/2 e5/2 | "F" f5/2 "G7" g5/2 | / staff=2 clef=bass / c3/4 <g3 c4 e4>/4 <g3 c4 e4>/4 <g3 c4 e4>/4 | f3/4 <a3 c4 f4>/4 g2/4 <g3 b3 d4 f4>/4 |
+gewaehlt 0.0 8.0 2 2
+zurueck: time=4/4 key=C clef=treble tempo=120 / "C" c5/2 e5/2 | "F" f5/2 "G7" g5/2 | / staff=2 clef=bass / r/1 | r/1 |
+gesucht: time=4/4 key=C clef=treble tempo=120 / "C" c5/2 e5/2 | "G" d5/2 b4/2 | "C" c5/1 | / staff=2 clef=bass / c3/4 e3/4 g3/4 ab3/4 | g3/4 d3/4 b2/4 db3/4 | c3/4 e3/4 g3/4 e3/4 |
+  Keine Akkordsymbole da -- 3 zu den Noten gesucht und danach begleitet.
+beides zurueck: time=4/4 key=C clef=treble tempo=120 / c5/2 e5/2 | d5/2 b4/2 | c5/1 | / staff=2 clef=bass / r/1 | r/1 | r/1 |
+  Keine Akkordsymbole da -- 3 zu den Noten gesucht und danach begleitet.
+schlagzeug: time=4/4 key=C clef=treble tempo=120 / "C" c5/1 | / staff=2 clef=percussion / bd/1 |
+  System 2 ist ein Schlagzeug, seine Toene haben keine Stufen
+
 === der noteneditor fasst zeichen an und formt um
 ' Was keine Note ist, laesst sich anklicken: Entf nimmt es weg, Eingabe und
 ' Doppelklick fragen, Pfeile und Maus verschieben (an einer Gabel auch das Ende).
@@ -3196,3 +3264,51 @@ c4-c7 FALSE
 SCORE_PART_SET_RANGE: range e7-c4 -- erwartet zwei Toene wie c4-a5 (der tiefste zuerst)
 SCORE_CHECK: rules 'quinten' -- erwartet range, fifths oder octaves
 SCORE_NEW: range=c4 -- erwartet zwei Toene wie c4-a5 (der tiefste zuerst)
+
+=== begleitung aus akkordsymbolen
+' Stufe 25: SCORE_ACCOMPANY mit Vorgabe, Art, benanntem Argument und Fehlern.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+SUB zeig(a AS SCORE)
+    PRINT REPLACE$(TRIM$(SCORE_TEXT$(a)), CHR$(10), " / ")
+END SUB
+DIM a AS SCORE = SCORE_NEW("""C""c5/2 e5 | ""Am""a4/2 ""G7/B""b4 | staff=2 clef=bass r/1 | r/1 |")
+SCORE_ACCOMPANY(a, 0, 8, 2)
+zeig(a)
+SCORE_ACCOMPANY(a, 4, 4, 2, "Alberti")
+zeig(a)
+SCORE_ACCOMPANY(a, 0, 4, 1, style: "walking")
+zeig(a)
+TRY
+    SCORE_ACCOMPANY(a, 0, 8, 2, "bossa")
+CATCH f
+    PRINT f
+END TRY
+TRY
+    SCORE_ACCOMPANY(a, 0, 8, 3)
+CATCH f
+    PRINT f
+END TRY
+TRY
+    SCORE_ACCOMPANY(SCORE_NEW("c4/1 |"), 0, 4, 1)
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+time=4/4 key=C clef=treble tempo=120 / "C" c5/2 e5/2 | "Am" a4/2 "G7/B" b4/2 | / staff=2 clef=bass / <c3 g3 c4 e4>/1 | <a2 a3 c4 e4>/2 <b2 g3 d4 f4>/2 |
+time=4/4 key=C clef=treble tempo=120 / "C" c5/2 e5/2 | "Am" a4/2 "G7/B" b4/2 | / staff=2 clef=bass / <c3 g3 c4 e4>/1 | a3/8 e4/8 c4/8 e4/8 g3/8 f4/8 d4/8 f4/8 |
+time=4/4 key=C clef=treble tempo=120 / "C" c4/4 e4/4 g4/4 e4/4 | "Am" a4/2 "G7/B" b4/2 | / staff=2 clef=bass / <c3 g3 c4 e4>/1 | a3/8 e4/8 c4/8 e4/8 g3/8 f4/8 d4/8 f4/8 |
+SCORE_ACCOMPANY: style "bossa" -- erwartet hold, beat, strum, arpeggio, alberti oder walking
+SCORE_ACCOMPANY: System 3 -- erwartet 1 bis 2
+SCORE_ACCOMPANY: das Stueck hat keine Akkordsymbole -- erst SCORE_FIND_CHORDS oder "Am" im Notentext
