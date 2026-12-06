@@ -987,8 +987,9 @@ Pfadbasiert, ohne FILE-Handle:
 | `FILE_TRASH(path$)` | Datei oder Ordner in den Papierkorb des Systems verschieben statt endgültig löschen (Windows, macOS, Linux nach freedesktop). Ein Laufwerk ohne Papierkorb (Stick, Netz) ist ein Fehler — dort bleibt nur `FILE_DELETE` |
 | `FILE_TRASH_RESTORE(path$)` → BOOLEAN | das zuletzt von `path$` in den Papierkorb Verschobene an seinen Platz zurückholen; `FALSE`, wenn dort nichts von hier liegt, ein Fehler, wenn der Platz besetzt ist. Unter macOS nur, was ein Drachenhauch-Programm verschoben hat |
 | `DIR_EXISTS(path$)` → BOOLEAN | Verzeichnis vorhanden? — bisher `DIREXISTS` |
-| `DIR_LIST(path$, pattern$ = "", recursive = FALSE)` → ARRAY OF STRING | Eintragsnamen (sortiert), optional gefiltert; mit `recursive: TRUE` wie `DIRLIST_REC` — bisher `DIRLIST` |
-| `DIR_LIST_REC(path$[, pattern$])` → ARRAY OF STRING | wie oben, aber rekursiv — nur Dateien, Pfade relativ mit `/` — bisher `DIRLIST_REC` |
+| `DIR_LIST(path$, pattern$ = "", recursive = FALSE, kind$ = "all")` → ARRAY OF STRING | Eintragsnamen (sortiert), optional gefiltert; mit `recursive: TRUE` wie `DIRLIST_REC`. `kind$`: `"all"`, `"files"`, `"dirs"` oder `"marked"` (alles, Ordner mit `/` am Ende) — ohne ein `DIR_EXISTS` je Eintrag; rekursiv heißt `"all"` wie bisher nur Dateien — bisher `DIRLIST` |
+| `DIR_LIST_REC(path$[, pattern$])` → ARRAY OF STRING | wie oben, aber rekursiv — nur Dateien, Pfade relativ mit `/`. Ein Unterordner, der sich nicht lesen lässt, wird übersprungen (nur die Wurzel ist ein Fehler); Links und Junctions werden nicht betreten — so geht auch ein ganzes Laufwerk — bisher `DIRLIST_REC` |
+| `FILE_IS_LINK(path$)` → BOOLEAN | ein symbolischer Link oder (Windows) eine Junction, ohne ihm zu folgen; `FALSE`, wenn es den Pfad nicht gibt |
 | `DIR_DELETE(path$[, with_content])` | Verzeichnis löschen (leer; mit `TRUE` samt Inhalt) — bisher `RMDIR` |
 | `FILE_TIME(path$)` → INTEGER | zuletzt geändert, Sekunden wie im Modul `zeit` — bisher `FILETIME` |
 | `DIR_TEMP$()` → STRING | das Temp-Verzeichnis des Systems — bisher `TEMPDIR$` |

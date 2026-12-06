@@ -549,3 +549,106 @@ PRINT DIR_EXISTS(DIR_KNOWN$("heim"))
 PRINT DIR_KNOWN$("keller")
 --- fehler
 DIR_KNOWN$: Ordner 'keller' gibt es nicht
+
+=== dir_list sagt, was ordner ist
+' Bildzwilling, Befund 8: ohne kind$ braucht jeder Eintrag ein zweites
+' DIR_EXISTS. Das Muster gilt fuer Dateien und Ordner gleich.
+PRINT JOIN$(DIR_LIST("w", "", FALSE, "files"), " ")
+PRINT JOIN$(DIR_LIST("w", "", FALSE, "dirs"), " ")
+PRINT JOIN$(DIR_LIST("w", "", FALSE, "marked"), " ")
+PRINT JOIN$(DIR_LIST("w", "", FALSE, "Ordner"), " ")
+PRINT JOIN$(DIR_LIST("w", "s*", FALSE, "marked"), " ")
+PRINT JOIN$(DIR_LIST("w"), " ")
+--- datei w/a.txt
+a
+--- datei w/sub/b.txt
+b
+--- datei w/sz.txt
+s
+--- erwartet
+a.txt sz.txt
+sub
+a.txt sub/ sz.txt
+sub
+sub/ sz.txt
+a.txt sub sz.txt
+
+=== dir_list rekursiv mit kind
+PRINT JOIN$(DIR_LIST("w", "", TRUE), " ")
+PRINT JOIN$(DIR_LIST("w", "", TRUE, "dirs"), " ")
+PRINT JOIN$(DIR_LIST("w", "", TRUE, "marked"), " ")
+PRINT JOIN$(DIR_LIST("w", "*.txt", TRUE, "all"), " ")
+--- datei w/a.txt
+a
+--- datei w/sub/b.txt
+b
+--- datei w/sub/tief/c.dat
+c
+--- erwartet
+a.txt sub/b.txt sub/tief/c.dat
+sub sub/tief
+a.txt sub/ sub/b.txt sub/tief/ sub/tief/c.dat
+a.txt sub/b.txt
+
+=== dir_list kennt nur seine arten
+PRINT DIR_LIST(".", "", FALSE, "bilder")
+--- fehler
+DIR_LIST: Art 'bilder' gibt es nicht
+
+=== dir_list betritt keine junction (windows)
+' Bildzwilling, Befund 7: "Application Data" zeigt zurueck nach
+' AppData\Roaming -- wer Junctions folgt, laeuft im Kreis.
+DIM o AS STRING = SHELL_OUT$("cmd", "/c", "mklink", "/J", "w\schleife", REALPATH$("w"))
+PRINT FILE_IS_LINK("w/schleife"); " "; FILE_IS_LINK("w/sub"); " "; FILE_IS_LINK("w/a.txt"); " "; FILE_IS_LINK("fehlt")
+PRINT JOIN$(DIR_LIST_REC("w"), " ")
+PRINT JOIN$(DIR_LIST("w", "", FALSE, "marked"), " ")
+RMDIR("w/schleife")
+PRINT DIR_EXISTS("w/sub")
+--- system windows
+--- datei w/a.txt
+a
+--- datei w/sub/b.txt
+b
+--- erwartet
+TRUE FALSE FALSE FALSE
+a.txt sub/b.txt
+a.txt schleife/ sub/
+TRUE
+
+=== dir_list betritt keinen symlink (posix)
+SHELL("ln", "-s", REALPATH$("w"), "w/schleife")
+SHELL("ln", "-s", REALPATH$("w/a.txt"), "w/zeiger.txt")
+PRINT FILE_IS_LINK("w/schleife"); " "; FILE_IS_LINK("w/zeiger.txt"); " "; FILE_IS_LINK("w/a.txt")
+' ein Link auf eine Datei zaehlt als Datei
+PRINT JOIN$(DIR_LIST_REC("w"), " ")
+PRINT JOIN$(DIR_LIST("w", "", FALSE, "marked"), " ")
+--- system posix
+--- datei w/a.txt
+a
+--- datei w/sub/b.txt
+b
+--- erwartet
+TRUE TRUE FALSE
+a.txt sub/b.txt zeiger.txt
+a.txt schleife/ sub/ zeiger.txt
+
+=== dir_list_rec uebergeht einen gesperrten unterordner (windows)
+' Ein einziger Ordner ohne Leserecht (System Volume Information, fremde
+' Profile) brach bis 2026.60 die ganze Liste ab. Nur die Wurzel ist ein
+' Fehler.
+DIM o AS STRING = SHELL_OUT$("icacls", "w\gesperrt", "/deny", "*S-1-1-0:(RD)")
+PRINT JOIN$(DIR_LIST_REC("w"), " ")
+PRINT JOIN$(DIR_LIST("w", "", TRUE, "dirs"), " ")
+o = SHELL_OUT$("icacls", "w\gesperrt", "/remove:d", "*S-1-1-0")
+PRINT JOIN$(DIR_LIST_REC("w"), " ")
+--- system windows
+--- datei w/a.txt
+a
+--- datei w/gesperrt/geheim.txt
+g
+--- datei w/z/b.txt
+b
+--- erwartet
+a.txt z/b.txt
+gesperrt z
+a.txt gesperrt/geheim.txt z/b.txt

@@ -2693,17 +2693,22 @@
   },
   {
    "name": "DIRLIST",
-   "signature": "DIRLIST(path, pattern$ = \"\", recursive = FALSE) AS ARRAY OF STRING",
+   "signature": "DIRLIST(path, pattern$ = \"\", recursive = FALSE, kind$ = \"all\") AS ARRAY OF STRING",
    "module": "core"
   },
   {
    "name": "DIR_LIST",
-   "signature": "DIR_LIST(path, pattern$ = \"\", recursive = FALSE) AS ARRAY OF STRING",
+   "signature": "DIR_LIST(path, pattern$ = \"\", recursive = FALSE, kind$ = \"all\") AS ARRAY OF STRING",
    "module": "core"
   },
   {
    "name": "DIRLIST_REC",
    "signature": "DIRLIST_REC(path$ [, pattern$]) AS ARRAY OF STRING",
+   "module": "core"
+  },
+  {
+   "name": "FILE_IS_LINK",
+   "signature": "FILE_IS_LINK(path$) AS BOOLEAN",
    "module": "core"
   },
   {

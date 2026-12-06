@@ -2473,3 +2473,6 @@ ARRAY oder MAP	ARRAY or MAP
 {}: '{}' gibt es schon -- zurueckgeholt wird nur an einen freien Platz	{}: '{}' already exists -- items are only put back to a free place
 das Laufwerk {} hat keinen Papierkorb (Wechseldatentraeger oder Netz) -- FILE_DELETE loescht endgueltig	drive {} has no recycle bin (removable or network drive) -- FILE_DELETE deletes for good
 ein Netzpfad hat keinen Papierkorb -- FILE_DELETE loescht endgueltig	a network path has no recycle bin -- FILE_DELETE deletes for good
+{}: [[Schluessel]] '{}' gibt es nicht -- moeglich sind {}	{}: key '{}' does not exist -- possible are {}
+{}: [[Ordner]] '{}' gibt es nicht -- moeglich sind {}	{}: folder '{}' does not exist -- possible are {}
+{}: [[Art]] '{}' gibt es nicht -- moeglich sind {}	{}: kind '{}' does not exist -- possible are {}
