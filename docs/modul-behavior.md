@@ -14,7 +14,7 @@ verlangt (gehen, schlagen, einen Ton spielen). `behavior` ist ein
 
 ```bash
 dhrt paket suche verhalten
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-behavior.zip --als behavior
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-behavior/drachenhauch-modul-behavior.zip --als behavior
 ```
 
 Das legt die Bibliothek für alle Systeme nach `pakete/behavior/`. Selbst

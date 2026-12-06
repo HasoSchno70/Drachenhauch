@@ -12,7 +12,7 @@ Bibliothek, die `IMPORT "glow"` lädt, nicht Teil der Laufzeit. Licht für
 
 ```bash
 dhrt paket suche licht
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-glow.zip --als glow
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-glow/drachenhauch-modul-glow.zip --als glow
 ```
 
 Das legt die Bibliothek für alle Systeme nach `pakete/glow/`. Selbst

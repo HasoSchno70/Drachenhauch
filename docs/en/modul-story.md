@@ -13,7 +13,7 @@ game. `story` is a [module of its own](eigene-module.md) -- a library that
 
 ```bash
 dhrt paket suche dialog
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-story.zip --als story
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-story/drachenhauch-modul-story.zip --als story
 ```
 
 This puts the library for every system into `pakete/story/`. To build it

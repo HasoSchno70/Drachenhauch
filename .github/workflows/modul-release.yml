@@ -1,0 +1,133 @@
+# Veroeffentlicht EIN Modul aus rust/module/ -- ohne eine Fassung der
+# Laufzeit (seit 2026-12-06, docs/eigene-module.md, "Module veroeffentlichen").
+#
+# Ausgeloest von einem Tag `modul-<name>-<n>` (`modul-hop-3`), oder von Hand
+# mit diesem Tag. Gebaut wird aus dem Tag, fuer alle vier Systeme
+# (modul.yml), dann:
+#
+#   * ein Release `modul-<name>-<n>` mit dem ZIP -- der Stand fuer immer;
+#   * das Release `modul-<name>` bekommt dasselbe ZIP. Seine Adresse
+#     https://github.com/<repo>/releases/download/modul-<name>/drachenhauch-modul-<name>.zip
+#     aendert sich nie; auf sie zeigen Paketverzeichnis, Handbuch und die
+#     paket.json der Beispiele. Ein neues Modul-Release braucht darum keine
+#     einzige geaenderte Adresse.
+#
+# Keines von beiden wird "Latest" -- das bleibt die Fassung der Laufzeit, auf
+# deren Dateien die Website verweist.
+
+name: Modul veroeffentlichen
+
+on:
+  push:
+    tags: ['modul-*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag modul-<name>-<n>, der schon gepusht ist"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  auswahl:
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.lesen.outputs.name }}
+      pfad: ${{ steps.lesen.outputs.pfad }}
+      stand: ${{ steps.lesen.outputs.stand }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Tag lesen
+        id: lesen
+        shell: bash
+        run: |
+          rest="${TAG#modul-}"
+          name="${rest%-*}"
+          stand="${rest##*-}"
+          if [ "$rest" = "$TAG" ] || [ "$name" = "$rest" ] || ! [[ "$name" =~ ^[a-z0-9_]+$ ]] || ! [[ "$stand" =~ ^[0-9][0-9.]*$ ]]; then
+            echo "::error::Der Tag heisst modul-<name>-<n> (modul-hop-3), nicht $TAG"; exit 1
+          fi
+          # Der Ordner ist der mit diesem Namen in seiner paket.json (grid
+          # liegt in rust/module/spielfeld).
+          pfad=""
+          for j in rust/module/*/paket.json; do
+            if grep -Eq "\"name\": *\"$name\"" "$j"; then pfad="$(dirname "$j")"; fi
+          done
+          if [ -z "$pfad" ]; then echo "::error::Kein Modul '$name' in rust/module/*/paket.json"; exit 1; fi
+          echo "Modul $name aus $pfad, Stand $stand"
+          {
+            echo "name=$name"
+            echo "pfad=$pfad"
+            echo "stand=$stand"
+          } >> "$GITHUB_OUTPUT"
+
+  bauen:
+    needs: auswahl
+    uses: ./.github/workflows/modul.yml
+    with:
+      name: ${{ needs.auswahl.outputs.name }}
+      pfad: ${{ needs.auswahl.outputs.pfad }}
+      ref: ${{ inputs.tag || github.ref_name }}
+      zip: drachenhauch-modul-${{ needs.auswahl.outputs.name }}.zip
+      artefakt: modul-zip
+      pruefen: true
+
+  veroeffentlichen:
+    needs: [auswahl, bauen]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      NAME: ${{ needs.auswahl.outputs.name }}
+      STAND: ${{ needs.auswahl.outputs.stand }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: modul-zip
+          path: dist
+
+      - name: Releases
+        shell: bash
+        run: |
+          zip="dist/drachenhauch-modul-$NAME.zip"
+          ls -l dist
+          if [ ! -f "$zip" ]; then echo "::error::$zip fehlt"; exit 1; fi
+          (cd dist && sha256sum "drachenhauch-modul-$NAME.zip" > "drachenhauch-modul-$NAME.zip.sha256")
+          dhrt=$(grep -Eo '"dhrt": *"[^"]*"' "$(ls rust/module/*/paket.json | xargs grep -l "\"name\": *\"$NAME\"")" | sed 's/.*: *"//; s/"$//' || true)
+          notiz="Modul **$NAME**, Stand $STAND (Tag \`$TAG\`)."
+          if [ -n "$dhrt" ]; then notiz="$notiz Braucht Drachenhauch $dhrt."; fi
+          notiz="$notiz
+
+          \`\`\`
+          dhrt paket hole https://github.com/$GITHUB_REPOSITORY/releases/download/modul-$NAME/drachenhauch-modul-$NAME.zip
+          \`\`\`"
+          # Der Stand fuer immer.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --verify-tag --latest=false \
+              --title "Modul $NAME $STAND" --notes "$notiz"
+          fi
+          # Die feste Adresse: dasselbe ZIP unter modul-<name>.
+          fest="modul-$NAME"
+          if gh release view "$fest" >/dev/null 2>&1; then
+            gh release upload "$fest" dist/* --clobber
+            gh release edit "$fest" --latest=false --notes "$notiz"
+          else
+            gh release create "$fest" dist/* --target "$(git rev-parse HEAD)" --latest=false \
+              --title "Modul $NAME" --notes "$notiz"
+          fi
+          echo "Modul $NAME $STAND: $TAG und $fest"

@@ -12,7 +12,7 @@ lädt, nicht Teil der Laufzeit.
 
 ```bash
 dhrt paket suche inventar
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-items.zip --als items
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-items/drachenhauch-modul-items.zip --als items
 ```
 
 Das legt die Bibliothek für alle Systeme nach `pakete/items/`. Selbst

@@ -8,7 +8,7 @@ Dreiecksraster mit Koordinaten, Pixeln, Nachbarn, Linien, Ringen, einer
 Karte mit Kosten, Wegsuche (A*), Reichweite und Sichtfeld.
 
 ```bash
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-grid.zip --als grid
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-grid/drachenhauch-modul-grid.zip --als grid
 ```
 
 ```basic

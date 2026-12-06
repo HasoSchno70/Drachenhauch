@@ -24,7 +24,7 @@
     },
     {
       "name": "qr",
-      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-qr.zip",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-qr/drachenhauch-modul-qr.zip",
       "beschreibung": "QR-Codes erzeugen, als PNG oder SVG speichern und aus Bildern lesen (eigenes Modul in Rust)",
       "description": "create QR codes, save them as PNG or SVG and read them from images (a module of its own in Rust)",
       "stichworte": ["qr", "barcode", "code", "etikett", "label", "anwendung", "app", "modul", "module"],
@@ -32,7 +32,7 @@
     },
     {
       "name": "grid",
-      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-grid.zip",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-grid/drachenhauch-modul-grid.zip",
       "beschreibung": "Spielfelder: Hexfelder, Quadrate und Dreiecke mit Koordinaten, Wegsuche, Reichweite und Sichtfeld (eigenes Modul in Rust)",
       "description": "game boards: hex cells, squares and triangles with coordinates, path finding, movement range and field of view (a module of its own in Rust)",
       "stichworte": ["grid", "hex", "raster", "spielfeld", "karte", "map", "weg", "path", "astar", "strategie", "strategy", "spiel", "game", "modul", "module"],
@@ -40,7 +40,7 @@
     },
     {
       "name": "mapgen",
-      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-mapgen.zip",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-mapgen/drachenhauch-modul-mapgen.zip",
       "beschreibung": "Karten erzeugen: Inseln, Höhlen, Provinzen, Flüsse und Orte aus einem Keim (eigenes Modul in Rust)",
       "description": "map generation: islands, caves, regions, rivers and places from one seed (a module of its own in Rust)",
       "stichworte": ["mapgen", "karte", "map", "rauschen", "noise", "perlin", "insel", "island", "höhle", "cave", "fluss", "river", "provinz", "prozedural", "procedural", "strategie", "strategy", "spiel", "game", "modul", "module"],
@@ -48,7 +48,7 @@
     },
     {
       "name": "wfc",
-      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-wfc.zip",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-wfc/drachenhauch-modul-wfc.zip",
       "beschreibung": "Kachelsynthese (Wave Function Collapse): Karten aus Kacheln mit Kanten oder gelernt aus einem Beispiel (eigenes Modul in Rust)",
       "description": "tile synthesis (wave function collapse): maps from tiles with edges or learned from a sample (a module of its own in Rust)",
       "stichworte": ["wfc", "kachel", "tile", "tiles", "kachelsynthese", "wave function collapse", "karte", "map", "level", "dungeon", "strasse", "road", "prozedural", "procedural", "spiel", "game", "modul", "module"],
@@ -56,7 +56,7 @@
     },
     {
       "name": "story",
-      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-story.zip",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-story/drachenhauch-modul-story.zip",
       "beschreibung": "Dialoge und Erzählung aus einer Textdatei: Knoten, Antworten, Bedingungen, Variablen, Spielstand (eigenes Modul in Rust)",
       "description": "dialogues and narration from a text file: nodes, answers, conditions, variables, saved state (a module of its own in Rust)",
       "stichworte": ["story", "dialog", "dialoge", "dialogue", "gespräch", "conversation", "erzählung", "narrative", "quest", "adventure", "rollenspiel", "rpg", "yarn", "ink", "spiel", "game", "modul", "module"],
@@ -64,7 +64,7 @@
     },
     {
       "name": "behavior",
-      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-behavior.zip",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-behavior/drachenhauch-modul-behavior.zip",
       "beschreibung": "Verhaltensbäume aus einer Textdatei: Folgen, Auswahlen, Dekoratoren, Aktionen des Programms, Tick für Tick (eigenes Modul in Rust)",
       "description": "behavior trees from a text file: sequences, selectors, decorators, actions of the program, tick by tick (a module of its own in Rust)",
       "stichworte": ["behavior", "behaviour", "verhalten", "verhaltensbaum", "behavior tree", "ki", "ai", "npc", "gegner", "enemy", "wache", "guard", "spiel", "game", "modul", "module"],
@@ -72,7 +72,7 @@
     },
     {
       "name": "gtk",
-      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-gtk.zip",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-gtk/drachenhauch-modul-gtk.zip",
       "beschreibung": "Oberflächen mit GTK 3: Fenster, Widgets, Menüs, Glade/Cambalache, CSS, Dialoge des Systems; GTK selbst wird gebraucht, unter Windows neben dem Modul (eigenes Modul in Rust)",
       "description": "user interfaces with GTK 3: windows, widgets, menus, Glade/Cambalache, CSS, system dialogs; needs GTK itself, under Windows next to the module (a module of its own in Rust)",
       "stichworte": ["gtk", "gtk3", "gui", "oberfläche", "user interface", "fenster", "window", "widgets", "glade", "cambalache", "linux", "gnome", "modul", "module"],
@@ -80,7 +80,7 @@
     },
     {
       "name": "gtk4",
-      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-gtk4.zip",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-gtk4/drachenhauch-modul-gtk4.zip",
       "beschreibung": "Oberflächen mit GTK 4: Fenster, Widgets, Menüs als Modell, Cambalache, CSS, Dialoge ohne Warten; GTK selbst wird gebraucht, unter Windows neben dem Modul (eigenes Modul in Rust)",
       "description": "user interfaces with GTK 4: windows, widgets, menus as a model, Cambalache, CSS, dialogs without waiting; needs GTK itself, under Windows next to the module (a module of its own in Rust)",
       "stichworte": ["gtk", "gtk4", "gui", "oberfläche", "user interface", "fenster", "window", "widgets", "cambalache", "linux", "gnome", "modul", "module"],
@@ -88,7 +88,7 @@
     },
     {
       "name": "score",
-      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-score.zip",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-score/drachenhauch-modul-score.zip",
       "beschreibung": "Notensatz: Akkorde, Stimmen, Systeme, Liedtext, Titel und Seiten, MusicXML, Noten aus MIDI; zurück als Zeichen, Linien und Ereignisse für die Wiedergabe (eigenes Modul in Rust)",
       "description": "music engraving: chords, voices, staves, lyrics, titles and pages, MusicXML, notation from MIDI; returned as glyphs, lines and events to play (a module of its own in Rust)",
       "stichworte": ["score", "noten", "notes", "notensatz", "engraving", "musik", "music", "musicxml", "partitur", "sheet music", "akkord", "chord", "liedtext", "lyrics", "midi", "modul", "module"],
@@ -96,7 +96,7 @@
     },
     {
       "name": "nav",
-      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-nav.zip",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-nav/drachenhauch-modul-nav.zip",
       "beschreibung": "Navigation in freien 2D-Welten: Navigationsnetz aus Hindernissen, kürzester Weg um Ecken, Sichtlinien, Figuren, die einander ausweichen (eigenes Modul in Rust)",
       "description": "navigation in free 2D worlds: a navmesh from obstacles, the shortest path around corners, line of sight, agents that avoid each other (a module of its own in Rust)",
       "stichworte": ["nav", "navmesh", "navigation", "navigationsnetz", "wegsuche", "pathfinding", "pfad", "path", "ausweichen", "avoidance", "orca", "rvo", "crowd", "menge", "figuren", "agents", "npc", "sicht", "line of sight", "spiel", "game", "modul", "module"],
@@ -104,7 +104,7 @@
     },
     {
       "name": "glow",
-      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-glow.zip",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-glow/drachenhauch-modul-glow.zip",
       "beschreibung": "Licht und Schatten in 2D: Lampen, Taschenlampen und Wände mit weichen Schatten, eine Lichtkarte für die Szene, die Helligkeit an jedem Punkt (eigenes Modul in Rust)",
       "description": "light and shadow in 2D: lamps, flashlights and walls with soft shadows, a light map for the scene, the brightness at any point (a module of its own in Rust)",
       "stichworte": ["glow", "licht", "light", "lighting", "schatten", "shadow", "lampe", "lamp", "taschenlampe", "flashlight", "fackel", "torch", "nacht", "night", "schleichen", "stealth", "sichtkegel", "2d", "spiel", "game", "modul", "module"],
@@ -112,7 +112,7 @@
     },
     {
       "name": "items",
-      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-items.zip",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-items/drachenhauch-modul-items.zip",
       "beschreibung": "Gegenstände im Spiel: Inventar mit Plätzen und Gewicht, Ausrüstung, Beutetafeln und Rezepte aus einer Textdatei (eigenes Modul in Rust)",
       "description": "items in games: inventory with slots and weight, equipment, loot tables and recipes from a text file (a module of its own in Rust)",
       "stichworte": ["items", "inventar", "inventory", "gegenstände", "rucksack", "backpack", "ausrüstung", "equipment", "beute", "loot", "rezepte", "recipes", "handwerk", "crafting", "laden", "shop", "rpg", "spiel", "game", "modul", "module"],
@@ -120,7 +120,7 @@
     },
     {
       "name": "hop",
-      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-hop.zip",
+      "quelle": "https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-hop/drachenhauch-modul-hop.zip",
       "beschreibung": "Jump-and-Run-Spiele: Schrägen, Durchspringen, fahrende Plattformen, Leitern, Wasser, Gegner, Türen und eine Figur mit verzeihendem Sprung, Level aus einer Textdatei oder Tiled (eigenes Modul in Rust)",
       "description": "platform games: slopes, one-way floors, moving platforms, ladders, water, enemies, doors and a hero with a forgiving jump, levels from a text file or Tiled (a module of its own in Rust)",
       "stichworte": ["hop", "jump", "jump and run", "jump'n'run", "platformer", "plattformer", "springen", "laufen", "run", "plattform", "platform", "schräge", "slope", "leiter", "ladder", "level", "tiled", "spiel", "game", "modul", "module"],

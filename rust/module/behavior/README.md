@@ -8,7 +8,7 @@ Auswahlen, Dekoratoren, Bedingungen und Aktionen aus einer kleinen
 Textdatei, Tick für Tick gerechnet. Die Aktionen führt das Programm aus.
 
 ```bash
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-behavior.zip --als behavior
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-behavior/drachenhauch-modul-behavior.zip --als behavior
 ```
 
 ```

@@ -9,7 +9,7 @@ einer kleinen Textdatei. Das Modul kennt die Regeln, zeichnen tut das
 Programm.
 
 ```bash
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-items.zip --als items
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-items/drachenhauch-modul-items.zip --als items
 ```
 
 ```
