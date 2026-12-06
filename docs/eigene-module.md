@@ -115,8 +115,9 @@ Das ganze Beispiel mit mehr Befehlen (FLOAT, Text, BOOLEAN) steht in
 
 Zurück geht ein Wert mit `r.gib_ganz`, `gib_zahl`, `gib_bool`, `gib_text`
 oder `gib_handle(art, Box::new(ding))`; ohne `gib_*` liefert der Befehl
-nichts. Felder und MAPs gehen in dieser Fassung der Schnittstelle nicht
-hinüber -- als Text (JSON) schon.
+nichts. Felder und MAPs gehen ab Schnittstelle 2 hinüber, gemischte und
+verschachtelte Werte, Tupel und Werte der Laufzeit (VEC2, Bilder) ab
+Schnittstelle 4 (unten).
 
 ## Handles
 
@@ -140,7 +141,7 @@ einer älteren und sagt das mit beiden Nummern.
 | Felder, MAPs, Bytes zurück | `r.gib_feld(typ::INTEGER, &werte)`, `r.gib_map(...)`, `r.gib_bytes(...)` | `DIM s AS ARRAY OF INTEGER = ...` |
 | Rückrufe | `r.rufe(i, &[Wert::Ganz(5)])` -- die Signatur nennt den Parameter `fn: FUNCREF` | eine Funktion, ein Lambda oder eine gebundene Methode als Argument |
 | Hilfe im Editor | `doku!(befehle: [("NAME", "deutsch", "english")], meldungen: [...])` | Hover, F1 und Vervollständigung kennen den Befehl |
-| Englische Meldungen | `doku!(..., meldungen: [("deutsche Vorlage {}", "english {}")])` | unter `DHRT_LANG=en` englisch; im `CATCH` bleibt es deutsch wie jede Meldung |
+| Englische Meldungen | `doku!(..., meldungen: [("deutsche Vorlage {}", "english {}")])` | unter `DHRT_LANG=en` englisch; im `CATCH` bleibt es deutsch wie jede Meldung, `ERROR_MESSAGE$(e)` zeigt es englisch |
 | Bilder | `r.bild(i)` (RGBA-Kopie als `Bild`), `r.bild_setzen(i, &rgba)`, `r.gib_bild(&bild)` | ein `IMAGE` als Argument oder Ergebnis (`AS IMAGE`); ohne Grafik ein Fehler wie bei jedem Bildbefehl |
 
 ```basic
@@ -240,6 +241,59 @@ Das Beispiel `counter` zeigt alles davon (`COUNTER_WATCH`,
 die Module `gtk` und `gtk4` (`GTK_CONNECT` mit einer Funktion). Der
 Entwurf steht in [intern/entwurf-module-3.md](intern/entwurf-module-3.md).
 
+## Schnittstelle 4: Befehle der Laufzeit, Werte jeder Art
+
+Was ein Modul mit `modul!(..., abi: 4)` zusätzlich kann (ab der Fassung
+nach 2026.59). Eine Laufzeit mit 4 lädt auch Module für 1 bis 3. Damit
+braucht ein Modul, das einen eingebauten Befehl oder eine neue Art Wert
+braucht, keine neue Fassung der Laufzeit mehr.
+
+| Was | Im Modul | Im Programm |
+|---|---|---|
+| Einen eingebauten Befehl rufen | `let v = r.laufzeit("VEC2_NEW", &[Wert::Zahl(1.0), Wert::Zahl(2.0)])?;` | -- der Befehl läuft, als hätte das Programm ihn gerufen |
+| Ein Argument jeder Art lesen | `let w = r.wert(i)?;` -- einfache Werte direkt, alles andere als `Wert::Verweis` (`v.art()`: `ARRAY`, `MAP`, `TUPLE`, `VEC2`, `IMAGE` …) | ein Feld, eine MAP, ein Tupel, ein Objekt, ein VEC2 |
+| Hineinsehen | `r.elemente(&w)?` (Feld, Tupel, Werte einer MAP), `r.eintraege(&w)?` (MAP mit Schlüsseln) | auch verschachtelt |
+| Werte bauen | `r.feld_bauen(&[...])`, `r.map_bauen(&[("name".into(), w)])`, `r.tupel_bauen(&[...])` -- Elemente dürfen selbst Verweise sein | gemischt: `ARRAY OF ANY`, `MAP OF ANY` |
+| Einen Wert zurückgeben | `r.gib(&w)` -- auch einen Verweis: das Programm bekommt den Wert unverändert | `DIM p AS VEC2 = COUNTER_VEC(c)`, `(n, feld, m) = COUNTER_REPORT(c)` |
+| Einen Wert über den Befehl hinaus halten | `let g = r.halte_wert(&w)?;`, später `r.hole(&g)?`, `g.loslassen()` | -- |
+
+```basic
+IMPORT "counter"
+IMPORT "vec2"
+DIM c AS COUNTER = COUNTER_NEW(3)
+DIM p AS VEC2 = COUNTER_VEC(c)          ' baut das Modul mit VEC2_NEW
+PRINT p.x; " "; p.y                      ' 3 6
+PRINT COUNTER_RUN("UPPER$", ["abc"])     ' ABC -- jeder eingebaute Befehl
+DIM n AS INTEGER
+DIM feld AS ARRAY OF ANY
+DIM m AS MAP OF ANY
+(n, feld, m) = COUNTER_REPORT(c)         ' Tupel aus Zahl, gemischtem Feld, MAP
+PRINT feld[2]; " "; MAP_GET(m, "name")    ' drei zaehler
+```
+
+* **Verweise gelten für den Aufruf.** Jedes Argument und jeder gebaute
+  Wert ist für das Modul ein Verweis, der mit dem Befehl endet. Wer einen
+  Wert länger braucht, hält ihn (`halte_wert`) und lässt ihn los wie eine
+  gehaltene Funktion -- auch aus fremdem Faden.
+* **Wer ruft, sagt es -- auch hier.** Ruft das Modul über `laufzeit` einen
+  Befehl, der Drachenhauch-Code ausführt (mit einer Funktion als Argument,
+  `GUI_UPDATE`, `TIMER_UPDATE` oder einen Befehl eines Moduls aus
+  `ruft_code!`), muss der eigene Befehl einen Parameter `AS FUNCREF` haben
+  oder in `ruft_code!` stehen; sonst ist es ein Fehler mit seinem Namen.
+* Einen Befehl, den es nicht gibt, meldet die Laufzeit mit dem
+  ähnlichsten Namen (`COUNTER_RUN: das Modul ruft den Befehl ABZ, den es
+  nicht gibt. Meintest du ABS?`); Fehler des Befehls kommen als Fehler des
+  Moduls zurück (`r.laufzeit(...)?`).
+* Ein `match` über `Wert` in einem eigenen Modul braucht einen Arm `_ =>`
+  (oder `Wert::Verweis(_)`), sobald es die Crate mit Schnittstelle 4 nimmt.
+* In C (`drachenhauch_modul.h`) heißen die Funktionen `befehl_rufen`,
+  `gib_wert`, `wert_feld`, `wert_map`, `wert_tupel`, `wert_element`,
+  `wert_schluessel`, `wert_halten` und `wert_holen`; der Verweis steht in
+  `DhArg._frei`.
+
+Das Beispiel `counter` zeigt alles davon (`COUNTER_RUN`, `COUNTER_VEC`,
+`COUNTER_REPORT`, `COUNTER_LEAVES`, `COUNTER_KEEP`, `COUNTER_TAKE`).
+
 ## Wo die Bibliothek liegt
 
 `IMPORT "counter"` sucht, wenn es weder eine Datei `counter` noch ein
@@ -325,6 +379,32 @@ Ins [Verzeichnis der Pakete](pakete.md#das-verzeichnis-der-pakete) kommt es
 mit einem Eintrag in `bibliotheken/verzeichnis.json`. Die Bibliotheken für
 Linux sind auf dem Ubuntu der Läufer gebaut und brauchen eine ähnlich neue
 glibc.
+
+## Module veröffentlichen (ohne Fassung)
+
+Die Module in `rust/module/` dieses Repositorys erscheinen einzeln, ohne
+eine Fassung der Laufzeit. Ein Tag `modul-<name>-<n>` startet
+[`.github/workflows/modul-release.yml`](../.github/workflows/modul-release.yml):
+er baut das Modul für alle Systeme, prüft es und legt das ZIP an zwei
+Releases -- `modul-<name>-<n>` (dieser Stand, für immer) und `modul-<name>`
+(immer der neueste). Keines von beiden wird „Latest“; das bleibt die
+Fassung der Laufzeit.
+
+```bash
+git tag modul-hop-2
+git push origin modul-hop-2
+```
+
+Die Adresse des neuesten Stands ändert sich nie; auf sie zeigen das
+Verzeichnis der Pakete, dieses Handbuch und die `paket.json` der Beispiele:
+
+```bash
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-hop/drachenhauch-modul-hop.zip
+```
+
+Braucht ein neuer Stand eine neuere Laufzeit (etwa Schnittstelle 4), sagt
+es das Feld `"dhrt"` seiner `paket.json`; `dhrt paket hole` weist eine zu
+alte Laufzeit mit dieser Fassung ab.
 
 ## Das Modul qr
 
@@ -569,7 +649,7 @@ Module, deren Quelle du kennst.
 
 ## Zusage
 
-Die Schnittstelle hat eine eigene Fassung (`ABI` = 3; Module für 1 und 2 laden weiter). Ein Modul, das heute
+Die Schnittstelle hat eine eigene Fassung (`ABI` = 4; Module für 1 bis 3 laden weiter). Ein Modul, das heute
 lädt, lädt mit jeder späteren Fassung von dhrt ([stabilitaet.md](stabilitaet.md)).
 Der Entwurf mit den Entscheidungen steht in
 [intern/entwurf-module.md](intern/entwurf-module.md).

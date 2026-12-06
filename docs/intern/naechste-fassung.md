@@ -15,6 +15,23 @@ in den ersten Abschnitt „Was sich für bestehende Programme ändert“.
   (glow brauchte es für seine Lichtkarte). Behoben dabei: Schrieb die
   Leinwand (`IMAGE_FILL_RECT` & Co.) oder ein eigenes Modul in ein Bild ohne
   Alpha, verlor es Mipmaps und Glättung.
+* **Eigene Module: Schnittstelle 4.** Ein Modul ruft eingebaute Befehle
+  beim Namen und gibt gemischte und verschachtelte Felder, MAPs, Tupel und
+  Werte der Laufzeit (VEC2, Bilder) unverändert zurück
+  ([eigene-module.md](../eigene-module.md#schnittstelle-4-befehle-der-laufzeit-werte-jeder-art)).
+  Module für 1 bis 3 laden weiter. Wer die Crate `drachenhauch_modul` neu
+  nimmt: `Wert` hat die neue Variante `Verweis` -- ein `match` über alle
+  Varianten braucht einen Arm `_ =>`.
+* **Module erscheinen ohne Fassung.** Die Module aus `rust/module/` haben
+  eine feste Adresse
+  (`.../releases/download/modul-<name>/drachenhauch-modul-<name>.zip`), ein
+  neuer Stand kommt über einen Tag `modul-<name>-<n>`. Verzeichnis,
+  Handbuch und Beispiele zeigen jetzt dorthin; die alten Adressen an den
+  Fassungen bleiben, solange es die Fassung gibt.
+* **`dhrt test` sieht die eigene Bibliothek nicht.** Ein Modul oder Paket
+  in `~/.drachenhauch/bibliothek` kippte Fälle, die das Fehlen eines Moduls
+  prüfen. Ein Fall mit eigenem Benutzerordner sieht seine Bibliothek
+  weiter.
 Für den Abschnitt „Neu“ nach 2026.59: **Modul `hop`** -- bis zu vier Spieler
 zugleich, Kisten zum Schieben und Werfen, Seile zum Schwingen, an Kanten festhalten, Plattformen, die um Ecken fahren, unter der Figur
 wegfallen oder im Wechsel fest und durchlässig sind, Luft, die beim Tauchen

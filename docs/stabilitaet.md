@@ -15,7 +15,7 @@ für bestehende Programme geändert hat, steht im
 | Argumente | Was ein Befehl heute nimmt, nimmt er weiter. Neue Parameter kommen hinten dazu und sind optional. |
 | Parameternamen | Die Namen für benannte Argumente (`CIRCLE(x: 10, y: 20, r: 5)`) bleiben, wie sie sind. |
 | Dateien | Was ein Programm schreibt (Spielstände mit `save`, Formulare `.dhform`, Projekte des Studios), liest auch jede spätere Fassung. |
-| Eigene Module | Die Schnittstelle für [eigene Module](eigene-module.md) hat eine eigene Fassung (`ABI` = 3, Crate `drachenhauch_modul`). Ein Modul, das heute lädt, lädt mit jeder späteren Fassung: die Schnittstelle wächst nur hinten an, und eine Laufzeit lädt jedes Modul für ihre oder eine ältere Fassung. |
+| Eigene Module | Die Schnittstelle für [eigene Module](eigene-module.md) hat eine eigene Fassung (`ABI` = 4, Crate `drachenhauch_modul`). Ein Modul, das heute lädt, lädt mit jeder späteren Fassung: die Schnittstelle wächst nur hinten an, und eine Laufzeit lädt jedes Modul für ihre oder eine ältere Fassung. |
 | Exportierte Programme | Sie tragen ihre Laufzeit in sich und laufen weiter, gleich, was danach erscheint. |
 | Kommandozeile | `dhrt run`, `dhrt --export`, `dhrt --check`, `dhrt test` und ihre Schalter bleiben. Eine Vorgabe ändert sich nur, wenn das Ergebnis dasselbe tut (seit 2026.52 exportiert `dhrt --export` mit der kleinsten passenden Laufzeit; `--schlank` geht weiter, `--voll` nimmt die ganze). |
 

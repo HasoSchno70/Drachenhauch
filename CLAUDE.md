@@ -467,6 +467,15 @@ was nicht brechen darf) und Büchern; nach dem Merge
 Installer, Pakete und Prüfsummen und legt einen Release-**Entwurf** an, den der
 Nutzer veröffentlicht.
 
+Ein Modul aus `rust/module/` braucht keine Fassung: ein Tag
+`modul-<name>-<n>` (nur auf Zuruf des Nutzers) startet
+`.github/workflows/modul-release.yml`, das Release `modul-<name>` trägt den
+neuesten Stand unter fester Adresse (`docs/eigene-module.md`, „Module
+veröffentlichen“). Adressen in Verzeichnis, Handbuch und `paket.json` zeigen
+dorthin, nie auf `v<fassung>`. Braucht ein Modul etwas Neues von der
+Laufzeit, kommt es in die Schnittstelle (`drachenhauch_modul`, nur hinten
+anwachsen, `ABI` hochzählen) statt in einen Sonderweg für dieses Modul.
+
 Nicht Pflicht, aber zu beachten: `audit.yml` (`cargo audit`, bei Änderungen an
 `Cargo.toml`/`Cargo.lock` und jeden Montag) wird rot bei einer bekannten
 Sicherheitslücke in einer Crate; Dependabot (`.github/dependabot.yml`) bündelt
