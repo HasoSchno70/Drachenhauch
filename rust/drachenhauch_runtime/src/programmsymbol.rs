@@ -8,6 +8,9 @@
 //! so braucht es keinen eigenen BMP/Masken-Weg; gelesen wird aber jede .ico,
 //! auch mit BMP-Bildern (die gehen unveraendert in die Ressource).
 
+// .ico schreiben braucht die Grafik (IMAGE_SAVE), die Ressource Windows.
+#![cfg_attr(not(all(windows, feature = "graphics")), allow(dead_code))]
+
 /// Ein Bild einer .ico: Masse, Kopfangaben und die Bytes (PNG oder BMP
 /// ohne Dateikopf, so wie sie in .ico und Ressource stehen).
 #[derive(Debug, Clone, PartialEq)]
