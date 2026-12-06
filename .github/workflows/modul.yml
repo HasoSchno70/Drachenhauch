@@ -117,7 +117,7 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: teil-${{ inputs.name }}-*
           path: paket/${{ inputs.name }}
