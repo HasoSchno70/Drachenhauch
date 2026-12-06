@@ -14212,6 +14212,11 @@
    "module": "core"
   },
   {
+   "name": "IMAGE_EXIF$",
+   "signature": "IMAGE_EXIF$(path$, key$) AS STRING",
+   "module": "core"
+  },
+  {
    "name": "IMAGE_FROM_BUFFER",
    "signature": "IMAGE_FROM_BUFFER(buffer) AS IMAGE",
    "module": "imgfx"

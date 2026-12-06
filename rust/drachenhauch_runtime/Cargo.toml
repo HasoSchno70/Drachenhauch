@@ -207,6 +207,11 @@ libloading = { version = "0.9", optional = true }
 # nur fuer den Desktop eingetragen uebersetzte dhrt.wasm seit 2026.43 nicht
 # mehr (gefunden, als der Web-Bau in den Website-Lauf kam).
 zune-jpeg = { version = "0.5.15", optional = true }
+# WebP und TIFF fuer LOADIMAGE/IMAGE_FROM_BUFFER (src/bildlesen.rs), reines
+# Rust, fuer alle Ziele wie zune-jpeg: image-webp bringt krilla mit, tiff
+# das image-Crate von arboard -- die Fassungen stehen schon im Baum.
+image-webp = { version = "0.2.4", optional = true }
+tiff = { version = "0.11.3", optional = true }
 
 [target.'cfg(not(target_os = "emscripten"))'.dependencies]
 mimalloc = { version = "0.1", default-features = false }
@@ -252,7 +257,7 @@ raylib = { package = "sola-raylib", version = "6.4", optional = true, default-fe
 [features]
 default = []
 # Grafik (raylib: Fenster/GL/Input) + Audio (Kira: src/audio.rs) + native Dialoge.
-graphics = ["dep:raylib", "dep:kira", "dep:cpal", "webcam", "dep:mint", "dep:symphonia", "dep:xmrs", "dep:xmrsplayer", "dep:ttf-parser", "dep:rustybuzz", "a11y", "tray"]
+graphics = ["dep:raylib", "dep:kira", "dep:cpal", "webcam", "dep:image-webp", "dep:tiff", "dep:mint", "dep:symphonia", "dep:xmrs", "dep:xmrsplayer", "dep:ttf-parser", "dep:rustybuzz", "a11y", "tray"]
 # Grafik ueber OpenGL ES 3.0 statt OpenGL 3.3 -- fuer den Raspberry Pi (Pi 4/5
 # bieten ES 3.1, aber nur OpenGL 2.1/3.1). Dieselbe Sprache wie WebGL 2:
 # graphics.rs schreibt die Shader beim Laden auf `#version 300 es` um. Nur

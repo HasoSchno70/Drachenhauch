@@ -58,6 +58,9 @@ mod pdf;
 mod schriften;
 mod xlsx;
 mod gifschreiber;
+#[cfg(feature = "graphics")]
+mod bildlesen;
+mod exif;
 #[cfg_attr(not(feature = "graphics"), allow(dead_code))]
 mod leinwand;
 #[cfg_attr(not(feature = "graphics"), allow(dead_code))]
