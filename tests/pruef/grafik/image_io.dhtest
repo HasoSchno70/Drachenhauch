@@ -966,5 +966,20 @@ PRINT FILE_EXISTS("gut.png")
 DHRT_FRAMES=4
 --- erwartet
 SAVESCREENSHOT: 'gibtsnicht/x.png' liess sich nicht schreiben (Verzeichnis vorhanden? schreibbar?)
-SAVESCREENSHOT: 'x.gif' -- die Endung entscheidet ueber das Format, moeglich sind png, bmp, jpg, tga
+SAVESCREENSHOT: 'x.gif' -- die Endung entscheidet ueber das Format, moeglich sind png, bmp, jpg, tga, ico
 TRUE
+
+=== image_save schreibt eine ico
+' Bildzwilling, Befund 17: die .ico fuer das Programmsymbol baute das
+' Programm selbst per BUFFER_*. Vier PNG-Bilder: 256 (0 im Kopf), 48, 32,
+' 16; ein Bild mit 300x200 wird quadratisch, oben und unten durchsichtig.
+IMPORT "imgfx"
+IMAGE_SAVE(IMAGE_NEW(300, 200, RGB(255, 0, 0)), "x.ico")
+DIM d AS BUFFER = FILE_READ_BYTES("x.ico")
+PRINT BUFFER_GET_U16(d, 2); " "; BUFFER_GET_U16(d, 4); " "; BUFFER_GET(d, 6); " "; BUFFER_GET(d, 7); " "; BUFFER_GET(d, 22); " "; BUFFER_GET(d, 38); " "; BUFFER_GET(d, 54)
+DIM ort AS INTEGER = BUFFER_GET_U32(d, 18)
+DIM bild AS IMAGE = IMAGE_FROM_BUFFER(BUFFER_SLICE(d, ort, ort + BUFFER_GET_U32(d, 14)))
+PRINT IMAGEWIDTH(bild); "x"; IMAGEHEIGHT(bild); " "; HEX$(GETPIXEL(bild, 128, 128)); " "; GETALPHA(bild, 128, 128); " "; GETALPHA(bild, 128, 5)
+--- erwartet
+1 4 0 0 48 32 16
+256x256 FF0000 255 0

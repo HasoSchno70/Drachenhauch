@@ -11866,8 +11866,36 @@ pub fn knoten_fuer_raylib(radius: f32, dicke: f32) -> (f32, f32) {
 /// `()`), darum wird VOR dem Schreiben festgehalten, was vorher da war -- eine
 /// stehengebliebene alte Datei gilt sonst als Erfolg. Bis 2026.54 schwieg
 /// SAVESCREENSHOT bei fehlendem Ordner und bei `.gif` (Bericht 2, C6).
+/// Die Bilder einer .ico aus einem IMAGE: 256 (oder kleiner, wenn das Bild
+/// kleiner ist), 48, 32 und 16 Punkte, jedes quadratisch (ein nicht
+/// quadratisches Bild mittig auf durchsichtigem Grund) und als PNG.
+pub(crate) fn ico_bilder(img: &Image) -> Result<Vec<crate::programmsymbol::IcoBild>, String> {
+    let (w, h) = (img.width.max(1), img.height.max(1));
+    let groesste = w.max(h).min(256);
+    let mut seiten = vec![groesste];
+    seiten.extend([48, 32, 16].into_iter().filter(|s| *s < groesste));
+    let mut bilder = Vec::new();
+    for s in seiten {
+        let mut k = img.clone();
+        k.set_format(raylib::consts::PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+        let (nw, nh) = if w >= h { (s, (h * s / w).max(1)) } else { ((w * s / h).max(1), s) };
+        if (nw, nh) != (w, h) { k.resize(nw, nh); }
+        if (nw, nh) != (s, s) { k.resize_canvas(s, s, (s - nw) / 2, (s - nh) / 2, Color::new(0, 0, 0, 0)); }
+        let png = k.export_image_to_memory(".png").map_err(|e| std::format!("{}", e))?;
+        bilder.push(crate::programmsymbol::IcoBild::aus_png(png).ok_or_else(|| "PNG fuer das Symbol ging nicht".to_string())?);
+    }
+    Ok(bilder)
+}
+
+/// Fuer `dhrt --export --symbol bild.png`: ein PNG (oder anderes Bild) in
+/// die Groessen einer .ico.
+pub(crate) fn symbol_aus_bild(bytes: &[u8], wo: &str) -> Result<Vec<crate::programmsymbol::IcoBild>, String> {
+    let img = bild_dekodieren(bytes, "--symbol", Some(wo))?;
+    ico_bilder(&img)
+}
+
 fn bild_schreiben(img: &Image, pfad: &str, befehl: &str) -> Result<(), String> {
-    const ENDUNGEN: [&str; 4] = ["png", "bmp", "jpg", "tga"];
+    const ENDUNGEN: [&str; 5] = ["png", "bmp", "jpg", "tga", "ico"];
     let endung = std::path::Path::new(pfad).extension()
         .and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     if !ENDUNGEN.contains(&endung.as_str()) {
@@ -11877,6 +11905,12 @@ fn bild_schreiben(img: &Image, pfad: &str, befehl: &str) -> Result<(), String> {
     }
     let fehler = || std::format!(
         "{}: '{}' liess sich nicht schreiben (Verzeichnis vorhanden? schreibbar?)", befehl, pfad);
+    // ICO: PNG-Bilder in den ueblichen Groessen (Bildzwilling, Befund 17:
+    // das Programm baute die Datei selbst per BUFFER_*).
+    if endung == "ico" {
+        let ico = crate::programmsymbol::ico_bauen(&ico_bilder(img).map_err(|_| fehler())?);
+        return std::fs::write(pfad, &ico).map_err(|_| fehler());
+    }
     // PNG baut raylib im Speicher, geschrieben wird mit Rust: raylibs
     // `fopen` scheiterte unter Windows an Umlauten im Pfad (Bildzwilling,
     // Befund 6) -- und so meldet das Schreiben selbst, ob es ging.

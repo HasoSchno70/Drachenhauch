@@ -1072,6 +1072,18 @@ dhrt --export werkzeug.dh
 dhrt --export werkzeug.dh --voll
 ```
 
+**Programmsymbol** (Windows): `--symbol bild.ico` (oder ein Bild wie
+`bild.png`, daraus werden 256, 48, 32 und 16 Punkte) schreibt das Symbol in
+die Exe -- Explorer, Anheften an die Taskleiste und „Apps & Features“
+zeigen es. Das Fenster selbst bekommt sein Symbol weiter mit
+`WINDOW_ICON`. Unter macOS und Linux gibt eine einzelne Datei kein Symbol
+her; dort sagt der Export das und macht weiter. Eine `.ico` schreibt auch
+`IMAGE_SAVE(bild, "symbol.ico")`. Wer die Exe signiert, tut es danach.
+
+```
+dhrt --export bildzwilling.dh --symbol assets/symbol.png
+```
+
 Verifiziert: `89_heightmap.dh` exportiert (~3.7 MB Exe), die Exe **ohne
 Argumente aus fremdem Verzeichnis** gestartet, lädt das mitkopierte
 `assets/heightmap.png` und rendert das Terrain (Screenshot).

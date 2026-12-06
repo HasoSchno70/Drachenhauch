@@ -194,3 +194,83 @@ export 0
 nutzlast gefunden TRUE
 verwendung TRUE
 nicht gespielt TRUE
+
+=== --symbol gibt der exe ein eigenes symbol (windows)
+' Bildzwilling, Befund 17: die exportierte Exe trug im Explorer, beim
+' Anheften und unter "Apps & Features" kein eigenes Symbol. Ein rotes PNG
+' (32x32, die Groesse, die der Explorer hier fragt)
+' wird zur Symbolgruppe; der Wert von --symbol ist kein Ausgabeort, und
+' die Nutzlast haengt hinter den Ressourcen.
+IMPORT "helfer.dh"
+FILE_WRITE_BYTES("rot.png", BUFFER_FROM_BASE64("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAK0lEQVR42u3OIQEAAAwEoetfeovxBoGnq1tKQEBAQEBAQEBAQEBAQEBgHXhUDfhqeP5ugAAAAABJRU5ErkJggg=="))
+dlStarten(["--export", CWD$() + "/prog.dh", "--symbol", CWD$() + "/rot.png", CWD$() + "/dist"])
+PRINT "export "; dlCode
+DIM exe AS STRING : exe = CWD$() + "/dist/" + exeName$("prog")
+programmLauf(exe)
+PRINT "lauf "; lpCode; " "; TRIM$(lpAus)
+DIM farbe AS STRING = SHELL_OUT$("powershell", "-NoProfile", "-Command", "Add-Type -AssemblyName System.Drawing; [System.Drawing.Icon]::ExtractAssociatedIcon('" + exe + "').ToBitmap().GetPixel(16, 16).Name")
+PRINT "symbol "; TRIM$(farbe)
+--- system windows
+--- datei prog.dh
+PRINT "mit symbol"
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/exportlauf.dh"
+--- erwartet
+export 0
+lauf 0 mit symbol
+symbol ffff0000
+
+=== --symbol mit einer .ico (windows)
+' Eine .ico geht unveraendert in die Ressource (hier aus IMAGE_SAVE).
+IMPORT "helfer.dh"
+dlStarten(["run", CWD$() + "/ico.dh"])
+dlStarten(["--export", CWD$() + "/prog.dh", CWD$() + "/dist", "--icon", CWD$() + "/blau.ico"])
+PRINT "export "; dlCode
+DIM exe AS STRING : exe = CWD$() + "/dist/" + exeName$("prog")
+DIM farbe AS STRING = SHELL_OUT$("powershell", "-NoProfile", "-Command", "Add-Type -AssemblyName System.Drawing; [System.Drawing.Icon]::ExtractAssociatedIcon('" + exe + "').ToBitmap().GetPixel(16, 16).Name")
+PRINT "symbol "; TRIM$(farbe)
+--- system windows
+--- datei ico.dh
+IMPORT "imgfx"
+IMAGE_SAVE(IMAGE_NEW(64, 64, RGB(0, 0, 255)), "blau.ico")
+--- datei prog.dh
+PRINT "mit symbol"
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/exportlauf.dh"
+--- erwartet
+export 0
+symbol ff0000ff
+
+=== --symbol ohne datei oder mit einer fehlenden
+IMPORT "helfer.dh"
+dlStarten(["--export", CWD$() + "/prog.dh", "--symbol"])
+PRINT "ohne "; dlCode; " "; INSTR(dlErr, "--symbol braucht eine Datei") >= 0
+dlStarten(["--export", CWD$() + "/prog.dh", "--symbol", CWD$() + "/fehlt.png"])
+PRINT "fehlt "; dlCode; " "; INSTR(dlErr, "fehlt.png") >= 0; " "; DIREXISTS(CWD$() + "/prog_dist")
+--- datei prog.dh
+PRINT "x"
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/exportlauf.dh"
+--- erwartet
+ohne 2 TRUE
+fehlt 1 TRUE FALSE
+
+=== --symbol sagt unter macos und linux, dass es nichts tut
+IMPORT "helfer.dh"
+FILE_WRITE_BYTES("rot.png", BUFFER_FROM_BASE64("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAK0lEQVR42u3OIQEAAAwEoetfeovxBoGnq1tKQEBAQEBAQEBAQEBAQEBgHXhUDfhqeP5ugAAAAABJRU5ErkJggg=="))
+dlStarten(["--export", CWD$() + "/prog.dh", "--symbol", CWD$() + "/rot.png", CWD$() + "/dist"])
+PRINT "export "; dlCode; " "; INSTR(dlAus, "nur unter Windows") >= 0
+programmLauf(CWD$() + "/dist/prog")
+PRINT "lauf "; TRIM$(lpAus)
+--- system posix
+--- datei prog.dh
+PRINT "ohne symbol"
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/exportlauf.dh"
+--- erwartet
+export 0 TRUE
+lauf ohne symbol

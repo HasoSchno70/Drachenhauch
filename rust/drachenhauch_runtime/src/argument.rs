@@ -360,7 +360,7 @@ pub(crate) fn uhrzeigersinn(grad: f64) -> f64 { (360.0 - grad).rem_euclid(360.0)
 /// Zweitname (Bericht 3, G1). Die deutschen bleiben (docs/stabilitaet.md),
 /// `--help` nennt die englischen.
 pub(crate) const SCHALTER: &[(&str, &str)] = &[
-    ("--bilder", "--frames"), ("--voll", "--full"), ("--mit-daten", "--with-data"),
+    ("--bilder", "--frames"), ("--symbol", "--icon"), ("--voll", "--full"), ("--mit-daten", "--with-data"),
     ("--schnell", "--quick"), ("--zeitgrenze", "--timeout"), ("--fall", "--case"),
     ("--pruefen", "--check"), ("--einruecken", "--indent"), ("--schreibweise", "--spelling"),
 ];

@@ -62,6 +62,7 @@ mod gifschreiber;
 mod bildlesen;
 mod bekannte_ordner;
 mod exif;
+mod programmsymbol;
 mod papierkorb;
 #[cfg_attr(not(feature = "graphics"), allow(dead_code))]
 mod leinwand;
@@ -373,7 +374,8 @@ dhrt -- die Drachenhauch-Runtime
   dhrt --check <datei.dh> ...  nur uebersetzen und Probleme als JSON melden
   dhrt --export <datei.dh> [ziel]  zu einer eigenstaendigen .exe buendeln, mit der
                                kleinsten Laufzeit, der nichts fehlt (--voll: die ganze,
-                               --mit-daten: auch SQLite-Datenbanken mitnehmen)
+                               --mit-daten: auch SQLite-Datenbanken mitnehmen,
+                               --symbol bild.ico|png: Symbol der .exe)
   dhrt debug <datei.dh>        Debug-Sitzung (JSON-Protokoll, fuer den Editor)
   dhrt profile <datei.dh>      Laufzeit je Zeile messen
   dhrt lsp                     Sprachserver (LSP ueber stdin/stdout, fuer VS Code)
@@ -739,8 +741,20 @@ fn main() -> ExitCode {
             // nichts fehlt ("Hallo Welt" brachte sonst 45 MB mit). `--voll`
             // nimmt die ganze, `--schlank` bleibt erlaubt.
             let schlank = !raw.iter().any(|a| crate::argument::schalter_ist(a, "--voll"));
-            let out = raw.iter().skip(3).find(|a| !a.starts_with("--")).map(|s| s.as_str());
-            return export_main(&raw[2], out, mit_daten, schlank);
+            // `--symbol bild.ico|png`: das Programmsymbol der Exe (Windows;
+            // Bildzwilling, Befund 17). Sein Wert ist kein Ausgabeort.
+            let symbol_an = raw.iter().position(|a| crate::argument::schalter_ist(a, "--symbol"));
+            let symbol = match symbol_an {
+                Some(i) => match raw.get(i + 1).filter(|a| !a.starts_with("--")) {
+                    Some(s) => Some(s.as_str()),
+                    None => { eprintln!("{}", meldung::t("dhrt --export: --symbol braucht eine Datei (.ico oder ein Bild, etwa .png)")); return ExitCode::from(2); }
+                },
+                None => None,
+            };
+            let out = raw.iter().enumerate().skip(3)
+                .find(|(i, a)| !a.starts_with("--") && symbol_an.map(|s| *i != s + 1).unwrap_or(true))
+                .map(|(_, s)| s.as_str());
+            return export_main(&raw[2], out, mit_daten, schlank, symbol);
         }
         // `dhrt --fehlende name ...`: welche dieser Befehle hat DIESER Bau
         // nicht? So fragt `--export --schlank` die kleinen Laufzeiten.
@@ -2728,7 +2742,44 @@ fn mb(bytes: u64) -> String {
     if meldung::englisch() { z } else { z.replace('.', ",") }
 }
 
-fn export_main(path: &str, out_dir: Option<&str>, mit_daten: bool, schlank: bool) -> ExitCode {
+/// Die Bilder fuer `--symbol`: eine .ico wie sie ist, ein anderes Bild in
+/// den Groessen einer .ico (ohne Grafik nur ein PNG bis 256 Punkte).
+fn symbol_bilder(datei: &str) -> Result<Vec<programmsymbol::IcoBild>, String> {
+    let roh = std::fs::read(datei).map_err(|e| format!("--symbol: '{}': {}", datei, e))?;
+    if datei.to_lowercase().ends_with(".ico") {
+        return programmsymbol::ico_lesen(&roh, datei);
+    }
+    #[cfg(feature = "graphics")]
+    { graphics::symbol_aus_bild(&roh, datei) }
+    #[cfg(not(feature = "graphics"))]
+    {
+        match programmsymbol::IcoBild::aus_png(roh) {
+            Some(b) if b.w <= 256 && b.h <= 256 => Ok(vec![b]),
+            _ => Err(format!("--symbol: '{}' -- diese Laufzeit hat keine Grafik und nimmt nur eine .ico oder ein PNG bis 256 Punkte", datei)),
+        }
+    }
+}
+
+/// Das Symbol in eine Kopie der Laufzeit schreiben (vor dem Anhaengen des
+/// Programms: UpdateResource schreibt die Datei neu).
+#[cfg(windows)]
+fn symbol_einsetzen(laufzeit: Vec<u8>, bilder: &[programmsymbol::IcoBild]) -> Result<Vec<u8>, String> {
+    let tmp = std::env::temp_dir().join(format!("dhrt_symbol_{}.exe", std::process::id()));
+    std::fs::write(&tmp, &laufzeit).map_err(|e| format!("--symbol: {}: {}", tmp.display(), e))?;
+    let r = programmsymbol::in_exe_setzen(&tmp, bilder)
+        .and_then(|_| std::fs::read(&tmp).map_err(|e| format!("--symbol: {}: {}", tmp.display(), e)));
+    let _ = std::fs::remove_file(&tmp);
+    r
+}
+
+fn export_main(path: &str, out_dir: Option<&str>, mit_daten: bool, schlank: bool, symbol: Option<&str>) -> ExitCode {
+    // Das Symbol zuerst: ein Tippfehler im Pfad soll nicht erst nach dem
+    // Uebersetzen auffallen.
+    let symbol = match symbol.map(symbol_bilder) {
+        Some(Ok(b)) => Some(b),
+        Some(Err(e)) => { eprintln!("{}", meldung::t(&e)); return ExitCode::from(1); }
+        None => None,
+    };
     let abs = std::fs::canonicalize(path)
         .unwrap_or_else(|_| std::path::PathBuf::from(path));
     let base = abs.parent().map(|p| p.to_path_buf())
@@ -2808,6 +2859,20 @@ fn export_main(path: &str, out_dir: Option<&str>, mit_daten: bool, schlank: bool
         Ok(b) => b,
         Err(e) => { eprintln!("{}", meldung::t(&format!("Kann Runtime '{}' nicht lesen: {}", laufzeit.display(), e))); return ExitCode::from(1); }
     };
+    if let Some(bilder) = &symbol {
+        #[cfg(windows)]
+        {
+            bundle = match symbol_einsetzen(bundle, bilder) {
+                Ok(b) => b,
+                Err(e) => { eprintln!("{}", meldung::t(&e)); return ExitCode::from(1); }
+            };
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = bilder;
+            println!("{}", meldung::t("Hinweis: --symbol wirkt nur unter Windows (Symbol der .exe) -- unter macOS und Linux gibt die Datei selbst kein Symbol her"));
+        }
+    }
     bundle.extend_from_slice(&dhc_bytes);
     bundle.extend_from_slice(&(dhc_bytes.len() as u64).to_le_bytes());
     bundle.extend_from_slice(PAYLOAD_MAGIC);

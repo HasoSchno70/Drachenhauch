@@ -24,7 +24,7 @@ die deutschen bleiben gültig.
 | `dhrt modul` | `dhrt module` |
 | `--bilder`, `--schnell`, `--zeitgrenze`, `--fall` | `--frames`, `--quick`, `--timeout`, `--case` |
 | `--pruefen`, `--einruecken`, `--schreibweise` | `--check`, `--indent`, `--spelling` |
-| `--voll`, `--mit-daten` | `--full`, `--with-data` |
+| `--voll`, `--mit-daten`, `--symbol` | `--full`, `--with-data`, `--icon` |
 
 Die Werkzeuge enden mit **0**, wenn alles gut ging, mit **2** bei einem
 falschen Aufruf (Schalter ohne Wert, fehlendes Argument, ein unbekannter

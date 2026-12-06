@@ -2478,3 +2478,9 @@ ein Netzpfad hat keinen Papierkorb -- FILE_DELETE loescht endgueltig	a network p
 {}: HEIC/HEIF (Fotos von iPhone und manchen Android-Geraeten) liest Drachenhauch nur unter Windows -- das Bild vorher als JPG speichern (Kamera-Einstellung 'Maximal kompatibel'); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem	{}: Drachenhauch reads HEIC/HEIF (photos from iPhones and some Android devices) only on Windows -- save the picture as JPG first (camera setting 'Most Compatible'); IMAGE_EXIF$ still reads the date taken
 {}: HEIC/HEIF liest Windows erst mit den Erweiterungen 'HEIF-Bilderweiterungen' und 'HEVC-Videoerweiterungen' aus dem Microsoft Store ({}) -- oder das Bild vorher als JPG speichern (Kamera-Einstellung 'Maximal kompatibel'); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem	{}: Windows reads HEIC/HEIF only with the extensions 'HEIF Image Extensions' and 'HEVC Video Extensions' from the Microsoft Store ({}) -- or save the picture as JPG first (camera setting 'Most Compatible'); IMAGE_EXIF$ still reads the date taken
 {}: HEIC mit {}x{} Punkten geht nicht	{}: HEIC with {}x{} pixels is not possible
+dhrt --export: --symbol braucht eine Datei (.ico oder ein Bild, etwa .png)	dhrt --export: --symbol needs a file (.ico or a picture such as .png)
+--symbol: '{}' ist keine gueltige .ico-Datei	--symbol: '{}' is not a valid .ico file
+--symbol: '{}' -- diese Laufzeit hat keine Grafik und nimmt nur eine .ico oder ein PNG bis 256 Punkte	--symbol: '{}' -- this runtime has no graphics and only takes an .ico or a PNG up to 256 pixels
+das Symbol liess sich nicht in '{}' schreiben: {}	the icon could not be written into '{}': {}
+Hinweis: --symbol wirkt nur unter Windows (Symbol der .exe) -- unter macOS und Linux gibt die Datei selbst kein Symbol her	Note: --symbol only has an effect on Windows (icon of the .exe) -- on macOS and Linux the file itself carries no icon
+PNG fuer das Symbol ging nicht	PNG for the icon failed
