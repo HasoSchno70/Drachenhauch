@@ -2460,7 +2460,6 @@ ARRAY oder MAP	ARRAY or MAP
 {}: das Modul gibt ein Bild {}x{} mit {} Bytes zurueck	{}: the module returns an image {}x{} with {} bytes
 {}: die Bytes sind kein bekanntes Bildformat (PNG, JPG, BMP, GIF, QOI, DDS, WebP, TIFF)	{}: the bytes are not a known image format (PNG, JPG, BMP, GIF, QOI, DDS, WebP, TIFF)
 {}: {} liess sich nicht lesen	{}: {} could not be read
-{}: HEIC/HEIF (Fotos von iPhone und manchen Android-Geraeten) liest Drachenhauch nicht -- das Bild vorher als JPG speichern (Kamera-Einstellung 'Maximal kompatibel'); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem	{}: Drachenhauch does not read HEIC/HEIF (photos from iPhones and some Android devices) -- save the picture as JPG first (camera setting 'Most Compatible'); IMAGE_EXIF$ still reads the date taken
 {}: WebP liess sich nicht lesen ({})	{}: WebP could not be read ({})
 {}: WebP mit {}x{} Punkten geht nicht	{}: WebP with {}x{} pixels is not possible
 {}: WebP zu gross	{}: WebP too large
@@ -2476,3 +2475,6 @@ ein Netzpfad hat keinen Papierkorb -- FILE_DELETE loescht endgueltig	a network p
 {}: [[Schluessel]] '{}' gibt es nicht -- moeglich sind {}	{}: key '{}' does not exist -- possible are {}
 {}: [[Ordner]] '{}' gibt es nicht -- moeglich sind {}	{}: folder '{}' does not exist -- possible are {}
 {}: [[Art]] '{}' gibt es nicht -- moeglich sind {}	{}: kind '{}' does not exist -- possible are {}
+{}: HEIC/HEIF (Fotos von iPhone und manchen Android-Geraeten) liest Drachenhauch nur unter Windows -- das Bild vorher als JPG speichern (Kamera-Einstellung 'Maximal kompatibel'); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem	{}: Drachenhauch reads HEIC/HEIF (photos from iPhones and some Android devices) only on Windows -- save the picture as JPG first (camera setting 'Most Compatible'); IMAGE_EXIF$ still reads the date taken
+{}: HEIC/HEIF liest Windows erst mit den Erweiterungen 'HEIF-Bilderweiterungen' und 'HEVC-Videoerweiterungen' aus dem Microsoft Store ({}) -- oder das Bild vorher als JPG speichern (Kamera-Einstellung 'Maximal kompatibel'); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem	{}: Windows reads HEIC/HEIF only with the extensions 'HEIF Image Extensions' and 'HEVC Video Extensions' from the Microsoft Store ({}) -- or save the picture as JPG first (camera setting 'Most Compatible'); IMAGE_EXIF$ still reads the date taken
+{}: HEIC mit {}x{} Punkten geht nicht	{}: HEIC with {}x{} pixels is not possible

@@ -585,7 +585,7 @@ wie getippt über die Tipp-Warteschlange, die 256 Zeichen je Bild fasst
 
 | Funktion | Zweck |
 |---|---|
-| `IMAGE_LOAD(path$)` → IMAGE | Datei laden: PNG, JPG, BMP, GIF (das erste Bild), QOI, DDS, WebP (das erste Bild) und TIFF; auch unter Windows mit Umlauten im Pfad. HEIC (iPhone-Fotos) liest Drachenhauch nicht: der Decoder ist C-Code unter LGPL und HEVC patentbelastet — das Foto als JPG speichern — bisher `LOADIMAGE` |
+| `IMAGE_LOAD(path$)` → IMAGE | Datei laden: PNG, JPG, BMP, GIF (das erste Bild), QOI, DDS, WebP (das erste Bild) und TIFF; auch unter Windows mit Umlauten im Pfad. HEIC (iPhone-Fotos) liest nur Windows selbst (WIC, mit den Store-Erweiterungen „HEIF-Bilderweiterungen“ und „HEVC-Videoerweiterungen“, auf vielen Rechnern vorinstalliert); einen eigenen Decoder bringt Drachenhauch nicht mit (C-Code unter LGPL, HEVC patentbelastet) — sonst das Foto als JPG speichern — bisher `LOADIMAGE` |
 | `IMAGE_EXIF$(path$, key$)` → STRING | eine Angabe aus den EXIF-Daten eines Fotos, `""` wenn es sie nicht hat: `"date"` (Aufnahmedatum als `2024-05-17 14:03:22`, wie es `TIME_PARSE` liest), `"orientation"` (`1` aufrecht, `3` auf dem Kopf, `6` um 90° im Uhrzeigersinn zu drehen, `8` gegen ihn; `2`/`4`/`5`/`7` gespiegelt), `"make"`, `"model"`, `"software"`, `"width"`, `"height"`, `"latitude"`, `"longitude"` (Grad mit Komma, Süden und Westen negativ). Liest JPG, PNG, WebP, TIFF und HEIC, ohne Fenster |
 | `IMAGE_FREE(image)` | das Bild und seine Grafikspeicher-Textur freigeben -- das Handle ist sofort ungültig; was in diesem Bild schon damit gezeichnet wurde, erscheint beim `FLIP` noch |
 | `IMAGEWIDTH(image)`, `IMAGEHEIGHT(image)` → INTEGER | Pixelgröße; gleichwertig `IMAGE_WIDTH`/`IMAGE_HEIGHT` im Namensschema der übrigen `IMAGE_*`-Befehle |

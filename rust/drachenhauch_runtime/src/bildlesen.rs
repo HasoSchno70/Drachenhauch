@@ -4,10 +4,13 @@
 //! macht; ohne Fenster pruefbar. Gefunden beim Bau von Bildzwilling
 //! (Befund 3): Fotos aus dem Netz sind oft WebP, Scans oft TIFF.
 //!
-//! HEIC (iPhone-Fotos) steht hier nur als ERKANNTES Format: der Decoder
-//! (libheif/libde265) ist C-Code unter LGPL, und HEVC ist patentbelastet --
-//! beides passt nicht in eine Laufzeit, die mit jedem Programm ausgeliefert
-//! wird. Die Meldung sagt das, statt "kein Bild".
+//! HEIC (iPhone-Fotos) bringt dhrt keinen eigenen Decoder mit: libheif/
+//! libde265 sind C-Code unter LGPL, und HEVC ist patentbelastet -- beides
+//! passt nicht in eine Laufzeit, die mit jedem Programm ausgeliefert wird.
+//! Unter Windows liest es WIC, das System selbst (mit den Erweiterungen
+//! "HEIF-Bilderweiterungen" und "HEVC-Videoerweiterungen", auf vielen
+//! Rechnern vorinstalliert); fehlen sie, oder auf anderen Systemen, sagt
+//! die Meldung, warum und was hilft, statt "kein Bild".
 
 use std::io::Cursor;
 
@@ -38,9 +41,46 @@ pub(crate) fn lesen(b: &[u8], art: Art, fn_: &str) -> Result<Rgba, String> {
     match art {
         Art::Webp => webp(b, fn_),
         Art::Tiff => tiff(b, fn_),
-        Art::Heic => Err(format!(
-            "{}: HEIC/HEIF (Fotos von iPhone und manchen Android-Geraeten) liest Drachenhauch nicht -- das Bild vorher als JPG speichern (Kamera-Einstellung 'Maximal kompatibel'); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem",
-            fn_)),
+        Art::Heic => heic(b, fn_),
+    }
+}
+
+#[cfg(not(windows))]
+fn heic(_b: &[u8], fn_: &str) -> Result<Rgba, String> {
+    Err(format!(
+        "{}: HEIC/HEIF (Fotos von iPhone und manchen Android-Geraeten) liest Drachenhauch nur unter Windows -- das Bild vorher als JPG speichern (Kamera-Einstellung 'Maximal kompatibel'); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem",
+        fn_))
+}
+
+/// HEIC ueber WIC. Der Decoder gehoert zur Store-Erweiterung "HEIF-
+/// Bilderweiterungen", das Bild darin dekodiert die "HEVC-
+/// Videoerweiterungen"; fehlt eine, scheitert ein anderer Schritt.
+#[cfg(windows)]
+fn heic(b: &[u8], fn_: &str) -> Result<Rgba, String> {
+    use windows::Win32::Graphics::Imaging::*;
+    use windows::Win32::System::Com::*;
+    let fehlt = |e: windows::core::Error| format!(
+        "{}: HEIC/HEIF liest Windows erst mit den Erweiterungen 'HEIF-Bilderweiterungen' und 'HEVC-Videoerweiterungen' aus dem Microsoft Store ({}) -- oder das Bild vorher als JPG speichern (Kamera-Einstellung 'Maximal kompatibel'); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem",
+        fn_, format!("0x{:08X}", e.code().0 as u32));
+    unsafe {
+        // Wie rechtschreibung.rs: STA, damit OLE (Ablage, Ziehen) danach
+        // noch geht; war COM schon an, ist die Antwort egal.
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let f: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).map_err(fehlt)?;
+        let s = f.CreateStream().map_err(fehlt)?;
+        s.InitializeFromMemory(b).map_err(fehlt)?;
+        let dec = f.CreateDecoderFromStream(&s, std::ptr::null(), WICDecodeMetadataCacheOnDemand).map_err(fehlt)?;
+        let bild = dec.GetFrame(0).map_err(fehlt)?;
+        let (mut w, mut h) = (0u32, 0u32);
+        bild.GetSize(&mut w, &mut h).map_err(fehlt)?;
+        if w == 0 || h == 0 || (w as u64) * (h as u64) > MAX_PUNKTE {
+            return Err(format!("{}: HEIC mit {}x{} Punkten geht nicht", fn_, w, h));
+        }
+        let conv = f.CreateFormatConverter().map_err(fehlt)?;
+        conv.Initialize(&bild, &GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, None, 0.0, WICBitmapPaletteTypeCustom).map_err(fehlt)?;
+        let mut px = vec![0u8; (w as usize) * (h as usize) * 4];
+        conv.CopyPixels(std::ptr::null(), w * 4, &mut px).map_err(fehlt)?;
+        Ok((px, w, h))
     }
 }
 
@@ -162,6 +202,6 @@ mod tests {
         assert!(e.starts_with("LOADIMAGE: WebP"), "{}", e);
         let mut t = tiff_2x1(); t.truncate(20);
         assert!(lesen(&t, Art::Tiff, "IMAGE_FROM_BUFFER").unwrap_err().starts_with("IMAGE_FROM_BUFFER: TIFF"));
-        assert!(lesen(b"", Art::Heic, "LOADIMAGE").unwrap_err().contains("HEIC"));
+        assert!(lesen(b"\0\0\0\x18ftypheic\0\0\0\0", Art::Heic, "LOADIMAGE").unwrap_err().contains("HEIC"));
     }
 }

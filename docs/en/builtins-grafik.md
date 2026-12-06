@@ -582,7 +582,7 @@ of 16 would have silently shortened a confirmed sentence).
 
 | Function | Purpose |
 |---|---|
-| `IMAGE_LOAD(path$)` → IMAGE | load a file: PNG, JPG, BMP, GIF (the first frame), QOI, DDS, WebP (the first frame) and TIFF; also under Windows with umlauts in the path. HEIC (iPhone photos) is not read by Drachenhauch: the decoder is C code under the LGPL and HEVC is patent-encumbered — save the photo as JPG — formerly `LOADIMAGE` |
+| `IMAGE_LOAD(path$)` → IMAGE | load a file: PNG, JPG, BMP, GIF (the first frame), QOI, DDS, WebP (the first frame) and TIFF; also under Windows with umlauts in the path. HEIC (iPhone photos) is read only by Windows itself (WIC, with the Store extensions “HEIF Image Extensions” and “HEVC Video Extensions”, preinstalled on many PCs); Drachenhauch brings no decoder of its own (C code under the LGPL, HEVC is patent-encumbered) — otherwise save the photo as JPG — formerly `LOADIMAGE` |
 | `IMAGE_EXIF$(path$, key$)` → STRING | one entry from the EXIF data of a photo, `""` if it has none: `"date"` (date taken as `2024-05-17 14:03:22`, as `TIME_PARSE` reads it), `"orientation"` (`1` upright, `3` upside down, `6` to be turned 90° clockwise, `8` counterclockwise; `2`/`4`/`5`/`7` mirrored), `"make"`, `"model"`, `"software"`, `"width"`, `"height"`, `"latitude"`, `"longitude"` (decimal degrees, south and west negative). Reads JPG, PNG, WebP, TIFF and HEIC, without a window |
 | `IMAGE_FREE(image)` | release the image and its graphics-memory texture -- the handle is invalid at once; whatever this frame already drew with it still appears at `FLIP` |
 | `IMAGEWIDTH(image)`, `IMAGEHEIGHT(image)` → INTEGER | pixel size; equivalently `IMAGE_WIDTH`/`IMAGE_HEIGHT` in the naming scheme of the other `IMAGE_*` commands |
