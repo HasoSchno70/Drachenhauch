@@ -62,25 +62,44 @@ fn praefix(fn_: &str) -> String {
 /// `ca` NUR die aus dieser PEM-Datei (ein Broker mit selbst ausgestelltem
 /// Zertifikat).
 pub fn wurzeln(ca: Option<&str>, fn_: &str) -> Result<rustls::RootCertStore, String> {
-    let mut w = rustls::RootCertStore::empty();
     match ca {
-        None => w.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned()),
-        Some(pfad) => {
-            use rustls::pki_types::pem::PemObject;
-            let p = praefix(fn_);
-            let daten = std::fs::read(pfad).map_err(|e| format!("{}CA-Datei {}: {}", p, pfad, e))?;
-            let mut n = 0;
-            for z in rustls::pki_types::CertificateDer::pem_slice_iter(&daten) {
-                let z = z.map_err(|e| format!("{}CA-Datei {}: {:?}", p, pfad, e))?;
-                w.add(z).map_err(|e| format!("{}CA-Datei {}: {}", p, pfad, e))?;
-                n += 1;
-            }
-            if n == 0 {
-                return Err(format!("{}in der CA-Datei {} steht kein Zertifikat (erwartet PEM, -----BEGIN CERTIFICATE-----)", p, pfad));
-            }
+        None => {
+            let mut w = rustls::RootCertStore::empty();
+            w.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+            Ok(w)
         }
+        Some(pfad) => ca_lesen(pfad, fn_).map(|(w, _)| w),
     }
-    Ok(w)
+}
+
+/// Die Zertifikate einer eigenen CA-Datei, geprueft wie bei `wurzeln` --
+/// fuer HTTP, dessen Client (ureq) seine Wurzeln als Liste nimmt statt als
+/// rustls-Konfiguration.
+#[cfg_attr(not(feature = "http"), allow(dead_code))]
+pub fn ca_zertifikate(pfad: &str, fn_: &str)
+    -> Result<Vec<rustls::pki_types::CertificateDer<'static>>, String>
+{
+    ca_lesen(pfad, fn_).map(|(_, z)| z)
+}
+
+/// Liest eine CA-Datei (PEM): die Wurzeln und die Zertifikate selbst.
+fn ca_lesen(pfad: &str, fn_: &str)
+    -> Result<(rustls::RootCertStore, Vec<rustls::pki_types::CertificateDer<'static>>), String>
+{
+    use rustls::pki_types::pem::PemObject;
+    let p = praefix(fn_);
+    let daten = std::fs::read(pfad).map_err(|e| format!("{}CA-Datei {}: {}", p, pfad, e))?;
+    let mut w = rustls::RootCertStore::empty();
+    let mut alle = Vec::new();
+    for z in rustls::pki_types::CertificateDer::pem_slice_iter(&daten) {
+        let z = z.map_err(|e| format!("{}CA-Datei {}: {:?}", p, pfad, e))?;
+        w.add(z.clone()).map_err(|e| format!("{}CA-Datei {}: {}", p, pfad, e))?;
+        alle.push(z);
+    }
+    if alle.is_empty() {
+        return Err(format!("{}in der CA-Datei {} steht kein Zertifikat (erwartet PEM, -----BEGIN CERTIFICATE-----)", p, pfad));
+    }
+    Ok((w, alle))
 }
 
 /// Die Konfiguration eines Clients mit diesen Wurzeln.

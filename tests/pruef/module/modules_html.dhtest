@@ -4,7 +4,7 @@
 IMPORT "html"
 PRINT HTTP_GET("not-a-url")
 --- fehler
-HTTP_GET: Bad URL: failed to parse URL: RelativeUrlWithoutBase: relative URL without a base - not-a-url
+HTTP_GET: ungueltige URL 'not-a-url' -- erwartet eine Adresse mit http:// oder https://
 
 === url encode special chars
 IMPORT "html"
