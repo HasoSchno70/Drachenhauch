@@ -197,6 +197,39 @@ PRINT Tage(0, 172800)
 rueckgabe 0
 2
 
+=== dhrt test blendet die bibliothek des nutzers aus
+' Ein global installiertes Modul kippte sonst Faelle, die das FEHLEN eines
+' Moduls pruefen. dhrt test nennt den echten Benutzerordner in
+' DHRT_HEIM_OHNE_BIBLIOTHEK; ist er der des Laufs, zaehlt seine Bibliothek
+' nicht. Ein Fall mit eigenem Benutzerordner (die anderen hier) sieht sie.
+DIM heim AS STRING = GETENV$("USERPROFILE")
+IF heim = "" THEN heim = GETENV$("HOME")
+PRINT "gesetzt "; (GETENV$("DHRT_HEIM_OHNE_BIBLIOTHEK") = heim AND heim <> "")
+IMPORT "helfer.dh"
+laufe("proj/haupt.dh", "")
+PRINT "abbruch "; (dlCode <> 0)
+PRINT "nicht gefunden "; (INSTR(dlErr, "nicht gefunden") >= 0)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+SUB laufe(datei AS STRING, suchpfad AS STRING)
+    SETENV("DHRT_PATH", suchpfad)
+    SETENV("USERPROFILE", CWD$() + "/heim")
+    SETENV("HOME", CWD$() + "/heim")
+    SETENV("DHRT_HEIM_OHNE_BIBLIOTHEK", CWD$() + "/heim")
+    dlStarten(["run", CWD$() + "/" + datei])
+END SUB
+--- datei heim/.drachenhauch/bibliothek/zeitraum.dh
+FUNCTION Tage(von AS INTEGER, bis AS INTEGER) AS INTEGER
+    RETURN (bis - von) \ 86400
+END FUNCTION
+--- datei proj/haupt.dh
+IMPORT "zeitraum.dh"
+PRINT Tage(0, 172800)
+--- erwartet
+gesetzt TRUE
+abbruch TRUE
+nicht gefunden TRUE
+
 === eine bibliothek importiert relativ zu sich
 ' Und zwar relativ zu SICH -- nicht relativ zum Hauptprogramm.
 IMPORT "helfer.dh"

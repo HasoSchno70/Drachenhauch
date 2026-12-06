@@ -279,8 +279,25 @@ pub fn bibliothekspfade() -> Vec<std::path::PathBuf> {
 /// Der Ordner im Benutzerordner, dessen Pakete und Module jedes Programm
 /// findet (`~/.drachenhauch/bibliothek`).
 pub fn eigene_bibliothek() -> Option<std::path::PathBuf> {
-    let heim = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))?;
+    let heim = heim()?;
+    // `dhrt test` blendet die Bibliothek des echten Nutzers aus: ein global
+    // installiertes Modul kippte sonst Faelle, die das FEHLEN eines Moduls
+    // pruefen (bis 2026.59). Ein Fall mit eigenem Benutzerordner
+    // (USERPROFILE/HOME umgesetzt) sieht seine Bibliothek weiter.
+    if let Some(aus) = crate::umgebung::var_os("DHRT_HEIM_OHNE_BIBLIOTHEK") {
+        if std::path::Path::new(&aus) == std::path::Path::new(&heim) { return None; }
+    }
     Some(std::path::Path::new(&heim).join(".drachenhauch").join("bibliothek"))
+}
+
+fn heim() -> Option<std::ffi::OsString> {
+    std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))
+}
+
+/// Fuer die Kinder von `dhrt test`: die Bibliothek unter dem Benutzerordner
+/// dieses Laufs ausblenden (`eigene_bibliothek`).
+pub fn bibliothek_ausblenden() -> Vec<(&'static str, std::ffi::OsString)> {
+    heim().map(|h| vec![("DHRT_HEIM_OHNE_BIBLIOTHEK", h)]).unwrap_or_default()
 }
 
 /// Aus den importierten Modulen die Hardware-Module heraussuchen, die in diesem

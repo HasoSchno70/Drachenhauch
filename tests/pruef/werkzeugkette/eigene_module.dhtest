@@ -611,7 +611,8 @@ TRUE TRUE
 === das modul meldet sich auf englisch
 ' Schnittstelle 2d: das Modul bringt englische Vorlagen fuer seine
 ' Meldungen mit (dh_modul_doku); unter DHRT_LANG=en uebersetzt die
-' Laufzeit sie beim Ausgeben. Im Programm (CATCH) bleiben sie deutsch.
+' Laufzeit sie beim Ausgeben. Im Programm (CATCH) bleiben sie deutsch,
+' ERROR_MESSAGE$(e) zeigt sie, wie die Laufzeit sie ausgaebe.
 IMPORT "helfer.dh"
 modulBauen(CWD$(), MODUL_QUELLE)
 dlStarten(["main.dh"])
@@ -625,6 +626,7 @@ TRY
     COUNTER_ADD(c)
 CATCH e
     PRINT e
+    PRINT ERROR_MESSAGE$(e)
 END TRY
 COUNTER_ADD(c)
 --- datei helfer.dh
@@ -636,6 +638,7 @@ DHRT_LANG=en
 --- erwartet
 2
 COUNTER_ADD: der Zaehler laeuft ueber
+COUNTER_ADD: the counter overflows
 TRUE
 
 === ein modul liest und schreibt bilder
