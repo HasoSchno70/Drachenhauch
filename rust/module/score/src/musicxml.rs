@@ -276,6 +276,10 @@ fn angaben_lesen(st: &mut Stueck, w: &Knoten) {
         if let Some(m) = id.kind("miscellaneous") {
             let z: Vec<&str> = m.alle("miscellaneous-field").filter(|f| f.attr("name") == Some("text")).map(|f| f.text.trim()).collect();
             st.angaben[5] = z.join("\n");
+            // (wie lange eine Fermate hält, kennt MusicXML nicht)
+            if let Some(f) = m.alle("miscellaneous-field").find(|f| f.attr("name") == Some("fermata")).and_then(|f| f.text.trim().parse::<f64>().ok()) {
+                if (1.0..=4.0).contains(&f) { st.fermate = (f * 10.0).round() / 10.0; }
+            }
         }
         if let Some(t) = id.text_von("rights") { st.angaben[4] = t.split_whitespace().collect::<Vec<_>>().join(" "); }
     }
@@ -370,6 +374,10 @@ fn teil_lesen(w: &Knoten, teil: usize, laengen: &[i64]) -> Ergebnis<(Stueck, Vec
     let eintrag = w.kind("part-list").and_then(|l| l.alle("score-part").find(|p| p.attr("id") == part.attr("id")));
     if let Some(n) = eintrag.and_then(|p| p.alle("midi-instrument").find(|m| m.kind("midi-unpitched").is_none()))
         .and_then(|m| m.text_von("midi-program")).and_then(|n| n.parse::<u8>().ok()).filter(|n| (2..=128).contains(n)) { st.programme.insert(0, n); }
+    // Lautstärke in Prozent, der Platz in Grad (-90 links, 90 rechts; dahinter zählt wie daneben)
+    let misch = |name: &str| eintrag.and_then(|p| p.alle("midi-instrument").find_map(|m| m.text_von(name)).and_then(|n| n.trim().parse::<f64>().ok())).filter(|n| n.is_finite());
+    if let Some(l) = misch("volume").map(|l| l.round().clamp(0.0, 100.0) as u8).filter(|&l| l != 100) { st.lautstaerken.insert(0, l); }
+    if let Some(p) = misch("pan").map(|g| (g.clamp(-90.0, 90.0) * 10.0 / 9.0).round() as i8).filter(|&p| p != 0) { st.panorama.insert(0, p); }
     let mut schwung = Vec::new();
     part.suche("swing", &mut schwung);
     st.swing = schwung.first().is_some_and(|s| s.kind("straight").is_none());
@@ -1660,10 +1668,12 @@ pub fn schreiben(st: &Stueck) -> String {
     }
     if !rechte.is_empty() { x.push_str(&format!("    <rights>{}</rights>\n", xml_text(rechte))); }
     x.push_str("    <encoding>\n      <software>Drachenhauch score</software>\n    </encoding>\n");
-    // (eine Stelle für Strophen unter den Noten hat MusicXML nicht)
-    if !strophen.is_empty() {
+    // (eine Stelle für Strophen unter den Noten hat MusicXML nicht, auch keine
+    // für die Länge einer Fermate)
+    if !strophen.is_empty() || st.fermate != 2.0 {
         x.push_str("    <miscellaneous>\n");
         for z in strophen.lines() { x.push_str(&format!("      <miscellaneous-field name=\"text\">{}</miscellaneous-field>\n", xml_text(z))); }
+        if st.fermate != 2.0 { x.push_str(&format!("      <miscellaneous-field name=\"fermata\">{}</miscellaneous-field>\n", zahl(st.fermate))); }
         x.push_str("    </miscellaneous>\n");
     }
     x.push_str("  </identification>\n");
@@ -1691,15 +1701,18 @@ pub fn schreiben(st: &Stueck) -> String {
         let trommeln: std::collections::BTreeSet<u8> = st.stimmen.iter().take(ins.systeme.end * MAX_STIMMEN).skip(ins.systeme.start * MAX_STIMMEN).flatten()
             .flat_map(|e| e.koepfe.iter().chain(e.vorschlaege.iter().flat_map(|v| v.koepfe.iter()))).map(|k| k.ton.trommel).filter(|&t| t > 0).collect();
         let programm = st.programm_von(ins);
-        if trommeln.is_empty() && programm != 1 {
-            x.push_str(&format!("      <score-instrument id=\"P{0}-I0\">\n        <instrument-name>{1}</instrument-name>\n      </score-instrument>\n      <midi-instrument id=\"P{0}-I0\">\n        <midi-program>{2}</midi-program>\n      </midi-instrument>\n",
-                i + 1, xml_text(name), programm));
+        let (laut, platz) = (st.lautstaerke_von(ins), st.panorama_von(ins));
+        let misch = if laut != 100 { format!("        <volume>{}</volume>\n", laut) } else { String::new() }
+            + &if platz != 0 { format!("        <pan>{}</pan>\n", zahl(platz as f64 * 9.0 / 10.0)) } else { String::new() };
+        if trommeln.is_empty() && (programm != 1 || !misch.is_empty()) {
+            x.push_str(&format!("      <score-instrument id=\"P{0}-I0\">\n        <instrument-name>{1}</instrument-name>\n      </score-instrument>\n      <midi-instrument id=\"P{0}-I0\">\n        <midi-program>{2}</midi-program>\n{3}      </midi-instrument>\n",
+                i + 1, xml_text(name), programm, misch));
         }
         for t in &trommeln {
             x.push_str(&format!("      <score-instrument id=\"P{}-I{}\">\n        <instrument-name>{}</instrument-name>\n      </score-instrument>\n", i + 1, t, trommel::name(*t)));
         }
         for t in &trommeln {
-            x.push_str(&format!("      <midi-instrument id=\"P{}-I{}\">\n        <midi-channel>10</midi-channel>\n        <midi-unpitched>{}</midi-unpitched>\n      </midi-instrument>\n", i + 1, t, *t as u32 + 1));
+            x.push_str(&format!("      <midi-instrument id=\"P{}-I{}\">\n        <midi-channel>10</midi-channel>\n        <midi-unpitched>{}</midi-unpitched>\n{}      </midi-instrument>\n", i + 1, t, *t as u32 + 1, misch));
         }
         x.push_str("    </score-part>\n");
         if verbunde.iter().any(|v| v.end == i + 1) { x.push_str("    <part-group type=\"stop\" number=\"1\"/>\n"); }

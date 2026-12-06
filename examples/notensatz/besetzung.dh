@@ -2,8 +2,9 @@
 '  Das Feld rechts im Noteneditor: wer spielt mit?
 ' ============================================================
 '  Gehoert zu editor.dh. Instrumente dazunehmen, wegnehmen, umstellen und
-'  umbenennen (SCORE_PART_ADD, _DELETE, _MOVE, _SET_NAME, _SET_PROGRAM) und beim
-'  Abspielen stumm schalten oder allein hoeren (blatt.dh).
+'  umbenennen (SCORE_PART_ADD, _DELETE, _MOVE, _SET_NAME, _SET_PROGRAM), mischen
+'  (_SET_VOLUME, _SET_PAN) und beim Abspielen stumm schalten oder allein hoeren
+'  (blatt.dh).
 ' ============================================================
 
 CONST FELD = 250                ' so breit
@@ -29,9 +30,17 @@ DIM klangNr AS ARRAY OF INTEGER = [1, 7, 12, 20, 22, 25, 28, 33, 34, 41, 42, 43,
 DIM klangName AS ARRAY OF STRING = ["Klavier", "Cembalo", "Vibraphon", "Orgel", "Akkordeon", "Gitarre", "E-Gitarre", "Bass", "E-Bass", "Violine", "Viola", "Violoncello", "Kontrabass", _
     "Harfe", "Streicher", "Chor", "Trompete", "Posaune", "Tuba", "Horn", "Saxophon", "Oboe", "Fagott", "Klarinette", "Flöte"]
 DIM ddKlang AS GUI_WIDGET = GUI_DROPDOWN(leute, 78, 300, FELD - 90, 28, trAlle(klangName))
-DIM cbStumm AS GUI_WIDGET = GUI_CHECKBOX(leute, tr$("stumm"), 12, 338)
-DIM cbAllein AS GUI_WIDGET = GUI_CHECKBOX(leute, tr$("allein"), 120, 338)
-GUI_LABEL(leute, tr$("Dazunehmen"), 12, 376)
+GUI_LABEL(leute, tr$("Umfang"), 12, 340)
+DIM ipUmfang AS GUI_WIDGET = GUI_TEXTINPUT(leute, 78, 334, FELD - 90, 28, tr$("etwa c4-a5"))
+DIM cbStumm AS GUI_WIDGET = GUI_CHECKBOX(leute, tr$("stumm"), 12, 372)
+DIM cbAllein AS GUI_WIDGET = GUI_CHECKBOX(leute, tr$("allein"), 120, 372)
+GUI_LABEL(leute, tr$("Lautstärke"), 12, 410)
+DIM slLaut AS GUI_WIDGET = GUI_SLIDER(leute, 100, 406, FELD - 112, 0, 100, 100)
+GUI_LABEL(leute, tr$("links/rechts"), 12, 442)
+DIM slPlatz AS GUI_WIDGET = GUI_SLIDER(leute, 100, 438, FELD - 112, -100, 100, 0)
+GUI_SLIDER_MARK(slPlatz, 0)
+DIM mischtNoch AS BOOLEAN = FALSE       ' ein Regler bewegt, noch nicht im Stueck
+GUI_LABEL(leute, tr$("Dazunehmen"), 12, 474)
 
 ' Was man dazunehmen kann, als Notentext fuer SCORE_PART_ADD (' statt ").
 DIM zurWahl AS ARRAY OF STRING = [ _
@@ -45,13 +54,14 @@ DIM wahlZeile AS STRING
 FOR EACH wahlZeile IN zurWahl
     ARRAY_PUSH(wahlNamen, LEFT$(wahlZeile, INSTR(wahlZeile, "=")))
 NEXT
-DIM ddDazu AS GUI_WIDGET = GUI_DROPDOWN(leute, 12, 398, FELD - 24, 28, wahlNamen)
-DIM btDazu AS GUI_WIDGET = GUI_BUTTON(leute, tr$("Darunter einfügen"), 12, 434, FELD - 24, 30)
+DIM ddDazu AS GUI_WIDGET = GUI_DROPDOWN(leute, 12, 496, FELD - 24, 28, wahlNamen)
+DIM btDazu AS GUI_WIDGET = GUI_BUTTON(leute, tr$("Darunter einfügen"), 12, 532, FELD - 24, 30)
 GUI_BUTTON_VARIANT(btDazu, "primaer")
 
 DIM gezeigt AS STRING = "-"             ' was das Feld gerade zeigt
 DIM gezeigtNr AS INTEGER = -1
 DIM gezeigtName AS STRING = ""
+DIM gezeigtUmfang AS STRING = ""
 
 FUNCTION leuteNamen() AS ARRAY OF STRING
     DIM n AS ARRAY OF STRING
@@ -67,7 +77,8 @@ END FUNCTION
 SUB leuteZeigen()
     DIM namen AS ARRAY OF STRING = leuteNamen()
     DIM nr AS INTEGER = MAX(0, MIN(gezeigtNr, LEN(namen) - 1))
-    DIM jetzt AS STRING = JOIN$(namen, "|") + "#" + STR$(nr) + "#" + SCORE_PART_ABBR$(stueck, nr) + "#" + STR$(SCORE_PART_PROGRAM(stueck, nr))
+    DIM jetzt AS STRING = JOIN$(namen, "|") + "#" + STR$(nr) + "#" + SCORE_PART_ABBR$(stueck, nr) + "#" + STR$(SCORE_PART_PROGRAM(stueck, nr)) _
+        + "#" + STR$(SCORE_PART_VOLUME(stueck, nr)) + "#" + STR$(SCORE_PART_PAN(stueck, nr)) + "#" + SCORE_PART_RANGE$(stueck, nr)
     IF jetzt = gezeigt THEN RETURN
     gezeigt = jetzt
     gezeigtNr = nr
@@ -76,7 +87,12 @@ SUB leuteZeigen()
     GUI_SET_TEXT(ipName, SCORE_PART_NAME$(stueck, nr))
     GUI_SET_TEXT(ipKurz, SCORE_PART_ABBR$(stueck, nr))
     gezeigtName = imFeld()
+    gezeigtUmfang = SCORE_PART_RANGE$(stueck, nr)
+    GUI_SET_TEXT(ipUmfang, gezeigtUmfang)
     GUI_DROPDOWN_SET_SELECTED(ddKlang, ARRAY_INDEXOF(klangNr, SCORE_PART_PROGRAM(stueck, nr)))
+    GUI_SET_VALUE(slLaut, SCORE_PART_VOLUME(stueck, nr))
+    GUI_SET_VALUE(slPlatz, SCORE_PART_PAN(stueck, nr))
+    mischtNoch = FALSE
     GUI_SET_ENABLED(btHoch, nr > 0)
     GUI_SET_ENABLED(btTief, nr < LEN(namen) - 1)
     GUI_SET_ENABLED(btWeg, LEN(namen) > 1)
@@ -154,6 +170,36 @@ SUB namenUebernehmen()
     satz()
 END SUB
 
+' Der Umfang gilt wie ein Name; leer nimmt wieder den des Klangs.
+SUB umfangUebernehmen()
+    DIM u AS STRING = TRIM$(GUI_GET_TEXT$(ipUmfang))
+    IF gezeigtNr < 0 OR gezeigtNr >= SCORE_PART_COUNT(stueck) OR u = gezeigtUmfang THEN RETURN
+    vorher()
+    TRY
+        SCORE_PART_SET_RANGE(stueck, gezeigtNr, u)
+    CATCH e
+        misslungen(e)
+    END TRY
+    gezeigt = "-"
+END SUB
+
+' Lautstaerke und Platz gelten, sobald die Maus den Regler loslaesst. Beim
+' Abspielen geht es weiter: man hoert gleich, wie es klingt.
+SUB mischen(laut AS INTEGER, platz AS INTEGER)
+    mischtNoch = FALSE
+    IF gezeigtNr < 0 OR gezeigtNr >= SCORE_PART_COUNT(stueck) THEN RETURN
+    IF laut = SCORE_PART_VOLUME(stueck, gezeigtNr) AND platz = SCORE_PART_PAN(stueck, gezeigtNr) THEN RETURN
+    SCORE_UNDO_PUSH(stueck)
+    geaendert = TRUE
+    TRY
+        SCORE_PART_SET_VOLUME(stueck, gezeigtNr, laut)
+        SCORE_PART_SET_PAN(stueck, gezeigtNr, platz)
+    CATCH e
+        misslungen(e)
+    END TRY
+    weiterspielen()
+END SUB
+
 SUB umschalten(liste AS ARRAY OF STRING, n AS STRING, an AS BOOLEAN)
     DIM i AS INTEGER = ARRAY_INDEXOF(liste, n)
     IF i >= 0 THEN ARRAY_REMOVE_AT(liste, i)
@@ -171,6 +217,7 @@ SUB leuteLesen()
     IF NOT GUI_WINDOW_SHOWN(leute) THEN RETURN
     DIM f AS INTEGER = GUI_FOCUSED()
     IF (f <> ipName AND f <> ipKurz) OR KEY_HIT(KEY_ENTER) THEN namenUebernehmen()
+    IF f <> ipUmfang OR KEY_HIT(KEY_ENTER) THEN umfangUebernehmen()
     DIM nr AS INTEGER = GUI_LISTBOX_SELECTED(lbLeute)
     IF GUI_CHANGED(lbLeute) AND nr >= 0 AND nr <> gezeigtNr THEN
         gezeigtNr = nr
@@ -187,6 +234,8 @@ SUB leuteLesen()
         satz()
         weiterspielen()
     END IF
+    IF GUI_CHANGED(slLaut) OR GUI_CHANGED(slPlatz) THEN mischtNoch = TRUE
+    IF mischtNoch AND NOT MOUSE_DOWN(0) THEN mischen(INT(ROUND(GUI_GET_VALUE(slLaut))), INT(ROUND(GUI_GET_VALUE(slPlatz))))
     IF GUI_CHANGED(cbStumm) THEN umschalten(stumm, SCORE_PART_NAME$(stueck, gezeigtNr), GUI_GET_CHECKED(cbStumm))
     IF GUI_CHANGED(cbAllein) THEN umschalten(allein, SCORE_PART_NAME$(stueck, gezeigtNr), GUI_GET_CHECKED(cbAllein))
     leuteZeigen()

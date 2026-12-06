@@ -385,6 +385,8 @@ d5/4 g4/8 a b c5 | d5/4 g4 g | e5/4 c5/8 d e f# | g5/4 g4~ g/8 r |
 | `-tr` `-arp` `-1` … `-5` | Triller, Arpeggio, Fingersatz (4) |
 | `time=`, `key=`, `clef=`, `tempo=` | Kopf, nur vor der ersten Note; `key=` als Name (`Bb`, `F#m`) oder Zahl (-7…7); `time=` und `key=` auch an jedem Taktstrich (2c), `clef=` überall (2d) |
 | `[1,2` `x3` `sim`, `!cresc.` `above="rit. ---"` `-trline`, `program=` `swing=` | Durchgänge, gestrichelte Linien, Klang (9) |
+| `fermata=` `volume=` `pan=` | wie lange eine Fermate hält, Lautstärke und Platz je Instrument (22) |
+| `range=c4-a5` | Umfang je Instrument, klingend (24) |
 | `tempo=4.=60`, `f#!` `f#?`, `{after …}`, `copyright=` `pages=on` | Tempo mit Notenwert, Vorzeichen zur Vorsicht, Nachschläge, Fußzeile und Seitenzahlen (10) |
 | `time=free` `partial=5/4`, `{3 c4/4 {3 d/8 e f } g/4 }`, <code>&#124;dashed</code>, `c#+4` | freie und überlange Takte, Triolen ineinander und über den Taktstrich, besondere Taktstriche, Vierteltöne (11) |
 | `-ho` `-po` `-bend1` … `-vib`, `lines=1` | Gitarrentechniken, Schlagzeug auf weniger Linien (12) |
@@ -713,3 +715,146 @@ halten; MusicXML (Stufe 2) ist das Austauschformat.
       sich nicht als Ganzes übersetzen; jetzt zwei ganze Sätze.
     - `dhrt test` stürzte an einer Zeile ab, deren sechstes Byte mitten in
       einem Umlaut lag (`en("Rückgängig", …)`), beim Suchen nach `IMPORT`.
+22. **gebaut**: Die Wiedergabe atmet und mischt. Unter einer Fermate läuft
+    die Zeit langsamer (`fermata=`, Vorgabe doppelt so lang, 1 = nicht),
+    eine Zäsur verdoppelt die stumme Hälfte ihrer Note -- in
+    `SCORE_TEMPOS`, `SCORE_SECONDS` und der MIDI-Datei. Jedes Instrument hat
+    Lautstärke und Platz (`volume=`, `pan=`, `SCORE_PART_SET_VOLUME`,
+    `SCORE_PART_SET_PAN`), über MusicXML (`<volume>`, `<pan>`) und MIDI
+    (Regler 7 und 10). Der Noteneditor mischt im Feld Besetzung mit zwei
+    Reglern, „Seite einrichten“ sagt, wie lange Fermaten halten. Funde:
+    - Zwei Fermaten übereinander (in zwei Stimmen) halten nicht doppelt so
+      lang wie eine: es gilt die stärkere Dehnung, nicht ihr Produkt.
+    - Wer nur das Instrument mit eigener Lautstärke in die MIDI-Datei
+      schreibt, verliert beim Lesen das Verhältnis: ohne Regler nimmt ein
+      Leser die Vorgabe von General MIDI (100 von 127). Mischt eins,
+      bekommen jetzt alle Regler 7; beim Lesen wird das lauteste 100.
+    - Ein Regler, der sein Stück bei jeder Bewegung ändert, legte beim
+      Ziehen Dutzende Schritte zum Zurücknehmen an und hielt das Abspielen
+      an. Er gilt jetzt beim Loslassen und spielt weiter. Und nach Strg+Z
+      darf er seinen alten Wert nicht gleich wieder setzen: er setzt nur,
+      was jemand an ihm bewegt hat.
+    - MusicXML kennt keine Länge der Fermate; sie steht wie die Strophen in
+      `<miscellaneous-field>`.
+    - `SCORE_LOAD(datei)` nimmt bei MusicXML nur den ersten Teil; wer eine
+      Partitur im Rundweg prüft, lädt mit `-1`.
+    Grenze: ABC schreibt weder Lautstärke noch Platz noch die Länge der
+    Fermate. Den Platz eines geplanten Klangs fragt der Test des Editors
+    mit `AUDIO_GET_PAN` (seit #682).
+23. **gebaut**: Arrangieren. `SCORE_EXPLODE` verteilt die Akkorde der
+    ersten Stimme eines Systems auf mehrere (oben ins erste, der Rest ins
+    letzte), `SCORE_REDUCE` zieht Systeme als Akkorde in eines zusammen,
+    `SCORE_PIANO_REDUCTION` macht aus der Partitur einen Klavierauszug auf
+    zwei Systemen, geteilt an einem MIDI-Ton. Im Noteneditor stehen
+    „Bearbeiten → Arrangieren“ für die Auswahl und „Datei → Klavierauszug“
+    (ein neues Stück ohne Datei; vorher fragt er, ob das alte gesichert
+    werden soll). Funde:
+    - Ein Haltebogen beim Verteilen hält nur, wo dasselbe System danach
+      denselben Ton bekommt; sonst bliebe ein Bogen ins Leere.
+    - Zusammengezogene Abschnitte und Pausen dürfen nicht über den
+      Taktstrich reichen: der Notentext schrieb eine Pause von drei Vierteln
+      quer über ihn (`r/2.` ohne `|`), und das Lesen nahm sie an. Geteilt
+      wird jetzt an jedem Taktanfang.
+    - Wer die Quellen nach dem Zusammenziehen im Editor einzeln zu Pausen
+      macht, bekommt eine Pause je alter Note (`r/4 r/4 r/2`). Ist das Ziel
+      eines der Systeme, schweigen die anderen jetzt im Modul selbst, mit
+      einer Pause je Takt.
+    - Eine Länge, die kein Notenwert ist (5/16 zwischen einem punktierten
+      Achtel und einer Halben), teilt der Notentext selbst in gebundene
+      Werte; das Modul muss sie nicht vermeiden.
+    - Eine Partitur mit `written=on` wird klingend bearbeitet und danach
+      zurückgeschrieben; `umschreiben` versetzt intervalltreu, der Rundweg
+      ändert keine Schreibweise.
+    Grenzen: Triolen werden nicht zusammengezogen. Ein Ton, der über das
+    Ende der Stelle hinausklingt, wird dort neu angeschlagen. Der
+    Klavierauszug kennt eine Stimme je Hand.
+24. **gebaut**: Satz prüfen. Jedes Instrument hat einen Umfang
+    (`range=c4-a5`, `SCORE_PART_RANGE$`, `SCORE_PART_SET_RANGE`), ohne
+    Angabe den üblichen seines GM-Klangs (Tafel in `pruefen.rs`),
+    Schlagzeug keinen. `SCORE_CHECK` findet Töne außerhalb des Umfangs
+    und Quint- und Oktavparallelen, sechs Zahlen je Befund. Im
+    Noteneditor „Noten → Satz prüfen …“ mit einer Liste und „Hingehen“
+    (wählt die Stelle, bei Parallelen beide Systeme), der Umfang steht im
+    Feld Besetzung und gilt wie ein Name. Funde:
+    - Eine Stimme, die eine andere in Oktaven verdoppelt, ist bei jedem
+      Schritt eine Oktavparallele -- die Liste wäre voll davon. Laufen
+      zwei Stimmen über mindestens vier Schritte mehr als zur Hälfte im
+      selben Abstand, gelten sie als Verdopplung; kürzere Stellen bleiben
+      Befunde.
+    - Eine Stimme, die liegen bleibt, während die andere springt, macht
+      keine Parallele: beide müssen sich bewegen. Ein Akkord oder eine
+      Pause unterbricht die Linie.
+    - Mit `written=on` zählt der Klang (Versatz des Instruments), sonst
+      läge eine Klarinette um einen Ton daneben.
+    - Vom weitesten Ton eines Akkords außerhalb wird einer gemeldet, nicht
+      der erste; die Probe hatte zufällig den weitesten vorn.
+    - Die Liste im Editor muss vor dem Prüfen geleert werden, sonst stehen
+      bei „Nichts gefunden“ die alten Befunde darin.
+    - Der Umfang heißt wie üblich `bb1-eb5`, nicht `a#1-d#5`; die Meldung
+      beim Setzen ist ein eigenes Literal mit englischer Fassung.
+    Grenzen: verdeckte Quinten und Oktaven und Parallelen innerhalb von
+    Akkorden werden nicht gesucht. Die Tafel der Umfänge ist ungefähr.
+    MusicXML und ABC behalten `range=` nicht.
+25. **gebaut**: Begleitung schreiben. `SCORE_ACCOMPANY` macht aus den
+    Akkordsymbolen Noten in der ersten Stimme eines Systems: gehalten,
+    Bass und Akkord, Akkord auf jedem Schlag, gebrochen, Alberti, laufender
+    Bass (`begleiten.rs`). Im Noteneditor „Bearbeiten → Begleitung
+    schreiben“ für die Auswahl; hat das Stück keine Symbole, sucht der
+    Editor sie vorher (`SCORE_FIND_CHORDS`, ein Strg+Z nimmt beides
+    zurück). Funde:
+    - Eine Lage je Akkord (wie `SCORE_CHORD_EVENTS`) springt; erst die
+      Umkehrung, die sich am wenigsten bewegt, klingt wie gespielt.
+    - Nach der Tonart geschrieben stünde in C-Dur unter `E` ein as; jetzt
+      zählt die Schreibweise vom Grundton des Akkords, der Bass eines
+      Schrägstrichs folgt dem Buchstaben im Symbol, die Annäherung im
+      laufenden Bass dem Akkord, zu dem sie führt.
+    - Der laufende Bass nahm den Zielton immer im selben Fenster und
+      sprang dann eine Oktave (f3, g#2); er nimmt jetzt den nächsten, läuft
+      hinab, wo er hoch liegt, und schlägt nie denselben Ton als
+      Annäherung an.
+    - Der Bass eines Schrägstrichs (`G7/B`) lag oben noch einmal; er liegt
+      jetzt nur unten.
+    - `beat` brauchte keine eigene Prüfung der Eins: der Takt beginnt jede
+      gebrochene Art ohnehin neu (die Gegenprobe zeigte, dass die zweite
+      Bedingung nie entschied).
+    Grenzen: eine Stimme, sechs feste Muster; Akkorde, die innerhalb eines
+    Achtels wechseln, werden nicht gebrochen.
+26. **gebaut**: Suchen. `SCORE_FIND` findet ein Motiv als Notentext im
+    ganzen Stück, genau, versetzt (gleiche Intervalle) oder im Rhythmus,
+    fünf Zahlen je Fund (`suchen.rs`). Im Noteneditor „Bearbeiten →
+    Suchen …“ (Strg+F), „Versetzt suchen …“ (Strg+Umschalt+F) und
+    „Weitersuchen“ (F3), `examples/notensatz/suchen.dh`. Funde:
+    - Das erste Suchen setzte die Auswahl zurück und sprang so immer zum
+      ersten Fund; es sucht jetzt wie Weitersuchen nach der Auswahl.
+    - Der Rhythmus zählt im Editor nur, wenn im Text Notenwerte stehen
+      (`/`); sonst hätte die Vorgabe-Viertel jedes Motiv in Achteln
+      verfehlt.
+    - Die Gegenprobe „Rhythmus nie“ griff erst mit einem eigenen Fall, der
+      nur am Rhythmus scheitert (`e4/4 f g/4` gegen `g/2`).
+    - Ein Muster ist selten ein ganzer Takt: gelesen wird es mit
+      `time=free`.
+    - `linie` gab es schon (`pruefen.rs`); die Suche heißt `such_linie`.
+    Grenzen: im Akkord nur der oberste Ton, eine Pause unterbricht, die
+    Töne sind die geschriebenen; Schlagzeug bleibt aus; kein Ersetzen.
+27. **gebaut**: Zweite Stimme. `SCORE_HARMONIZE` schreibt zur ersten
+    Stimme eines Systems eine zweite in Stimme 2: Terzen oder Sexten in der
+    Tonart, oder nach den Akkordsymbolen der Ton, der am besten passt (Terz,
+    Sexte, dann Quarte oder Quinte), darunter oder mit `above` darüber
+    (`zweistimmig.rs`). Im Noteneditor „Bearbeiten → Zweite Stimme“ für
+    jedes gewählte System; fehlen Akkordsymbole, sucht der Editor sie
+    vorher. Ein gebundener Ton behält seinen Partner über einen
+    Akkordwechsel (sonst bände der Bogen zwei verschiedene Töne); wo die
+    Melodie schweigt, füllt die zweite Stimme unsichtbar (`s`). Funde:
+    - Ein Ton unter c0 fiel erst beim Wiedereinlesen auf („unerwartet
+      '/1'“); er ist jetzt eine eigene Meldung mit dem Namen des Tons.
+    - Drei Stellen waren überflüssig, Gegenproben und Nachdenken zeigten
+      es: der Bass eines Schrägstrichs steht schon in den Tönen des
+      Griffs, das Zurücksetzen des letzten Bogens erledigt `herausnehmen`,
+      und im Editor kann ein zweiter Fehler im CATCH ohnehin nicht noch
+      einmal gefangen werden.
+    - Die Probe „nicht klingend“ griff erst mit einer Klarinette nach
+      Akkordsymbolen: geschrieben verglichen, passte unter d5 ein g statt
+      fis; bei Terzen in der Tonart ist es geschrieben wie klingend gleich.
+    Grenzen: die zweite Stimme steht immer in Stimme 2, auch darüber (die
+    Hälse zeigen dann nach unten); feste Abstände, keine Gegenbewegung;
+    `chords` schaut nur auf den Ton der Melodie, nicht auf die Linie.

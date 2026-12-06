@@ -1360,6 +1360,426 @@ zuletzt eins.txt zwei.txt.
 im Menue eine Note FALSE
 danach eine Note TRUE
 
+=== der noteneditor mischt und haelt fermaten an
+' Ein Instrument halb so laut und links: so klingt es auch beim Abspielen. Die Regler im
+' Feld Besetzung gelten, wenn die Maus loslaesst; Strg+Z nimmt es zurueck, und
+' die Regler zeigen es -- ohne es gleich wieder zu setzen. Die Fermate haelt
+' an, wie lange, sagt "Seite einrichten".
+DIM bildNr AS INTEGER = 0
+--- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
+--- ersetzen SCREEN(1280, 800, tr$("Noteneditor"), 1)
+SCREEN(1000, 700, tr$("Noteneditor"), 1)
+--- einschub nach GUI_UPDATE()
+    bildNr = bildNr + 1
+    IF bildNr = 3 THEN frisch(SCORE_NEW("part=" + Q + "A" + Q + " volume=50 pan=-60 !mf c4/4 d e f-fermata | g/1 |"), "")
+    IF bildNr = 5 THEN
+        PRINT "Sekunden "; SCORE_SECONDS(stueck, 4)
+        abspielen(0)
+        PRINT "laut "; INT(ROUND(AUDIO_GET_VOLUME(klaenge[0]) * 127 / ereignisse[3] * 100)); " geplant "; LEN(klaenge); " platz "; INT(ROUND(AUDIO_GET_PAN(klaenge[0]) * 100))
+        anhalten()
+        tun("leute")
+    END IF
+    IF bildNr = 8 THEN
+        GUI_SET_VALUE(slLaut, 80)
+        GUI_SET_VALUE(slPlatz, 30)
+        mischtNoch = TRUE
+    END IF
+    IF bildNr = 10 THEN
+        PRINT "gemischt "; SCORE_PART_VOLUME(stueck, 0); " "; SCORE_PART_PAN(stueck, 0)
+        tun("zurueck")
+    END IF
+    IF bildNr = 13 THEN
+        PRINT "zurueck "; SCORE_PART_VOLUME(stueck, 0); " "; SCORE_PART_PAN(stueck, 0); " Regler "; INT(GUI_GET_VALUE(slLaut)); " "; INT(GUI_GET_VALUE(slPlatz))
+        tun("seite")
+    END IF
+    IF bildNr = 15 THEN
+        GUI_DROPDOWN_SET_SELECTED(listeFeld[ARRAY_INDEXOF(listeName, "fermata")], 3)
+        seiteSetzen()
+        PRINT "fermata "; SCORE_GET_OPTION$(stueck, "fermata"); " "; SCORE_SECONDS(stueck, 4); " "; INSTR(SCORE_TEXT$(stueck), "fermata=3 ") >= 0
+    END IF
+--- vorher
+IMPORT "helfer.dh"
+MKDIR("pakete")
+MKDIR(PATHJOIN("pakete", "score"))
+cargoBauen(SCORE_QUELLE, "score", PATHJOIN(CWD$(), "pakete", "score"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- umgebung
+DHRT_FRAMES=18
+DHRT_NO_AUDIO=1
+DH_NOTEN_ORDNER={fall}
+--- enthaelt
+Sekunden 2.5
+laut 50 geplant 4 platz -60
+gemischt 80 30
+zurueck 50 -60 Regler 50 -60
+fermata 3 3.0 TRUE
+
+=== der noteneditor arrangiert
+' Akkorde auf die gewaehlten Systeme verteilen und zurueck; Systeme ins oberste
+' zusammenziehen (die anderen schweigen danach); ein Klavierauszug ist ein neues
+' Stueck ohne Datei -- erst fragt der Editor, ob das alte gesichert werden soll.
+DIM bildNr AS INTEGER = 0
+SUB zeig(was AS STRING)
+    PRINT was; ": "; REPLACE$(TRIM$(SCORE_TEXT$(stueck)), CHR$(10), " / ")
+    IF GUI_STATUSBAR_TEXT$(status, 0) <> "" THEN PRINT "  "; GUI_STATUSBAR_TEXT$(status, 0)
+END SUB
+--- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
+--- ersetzen SCREEN(1280, 800, tr$("Noteneditor"), 1)
+SCREEN(1000, 700, tr$("Noteneditor"), 1)
+--- einschub nach GUI_UPDATE()
+    bildNr = bildNr + 1
+    IF bildNr = 3 THEN
+        frisch(SCORE_NEW("<c4 e g c5>/2 <d4 f a>/2 | <e4 g>/1 | staff=2 r/1 | r/1 | staff=3 clef=bass r/1 | r/1 |"), "")
+        schreibt = FALSE
+    END IF
+    IF bildNr = 5 THEN
+        waehlen(0, 4, 1, 3, 0)
+        tun("arrangieren verteilen")
+        zeig("verteilt")
+    END IF
+    IF bildNr = 7 THEN
+        tun("zurueck")
+        zeig("zurueck")
+        waehlen(0, 4, 1, 1, 0)
+        tun("arrangieren verteilen")
+        zeig("ein System")
+    END IF
+    IF bildNr = 9 THEN
+        frisch(SCORE_NEW("!f e5/2 d5/2 | f5/1 | staff=2 c5/4 b4 a/2 | g4/1 | staff=3 clef=bass c3/1 | c3/1 |"), "")
+        waehlen(0, 4, 1, 2, 0)
+        tun("arrangieren zusammen")
+        zeig("zusammen")
+        PRINT "gewaehlt "; wVon; " "; wBis; " "; wSys; " "; wSys2
+    END IF
+    IF bildNr = 11 THEN
+        tun("klavierauszug")
+        PRINT "frage "; dlgFuer
+        antwort("gesichert?", 2, "")
+        zeig("auszug")
+        PRINT "pfad "; Q; pfad; Q; " geaendert "; geaendert; " Systeme "; SCORE_STAFF_COUNT(stueck)
+    END IF
+--- vorher
+IMPORT "helfer.dh"
+MKDIR("pakete")
+MKDIR(PATHJOIN("pakete", "score"))
+cargoBauen(SCORE_QUELLE, "score", PATHJOIN(CWD$(), "pakete", "score"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- umgebung
+DHRT_FRAMES=14
+DHRT_NO_AUDIO=1
+DH_NOTEN_ORDNER={fall}
+--- erwartet
+verteilt: time=4/4 key=C clef=treble tempo=120 / c5/2 a4/2 | <e4 g4>/1 | / staff=2 clef=treble / g4/2 f4/2 | r/1 | / staff=3 clef=bass / <c4 e4>/2 d4/2 | r/1 |
+zurueck: time=4/4 key=C clef=treble tempo=120 / <c4 e4 g4 c5>/2 <d4 f4 a4>/2 | <e4 g4>/1 | / staff=2 clef=treble / r/1 | r/1 | / staff=3 clef=bass / r/1 | r/1 |
+ein System: time=4/4 key=C clef=treble tempo=120 / <c4 e4 g4 c5>/2 <d4 f4 a4>/2 | <e4 g4>/1 | / staff=2 clef=treble / r/1 | r/1 | / staff=3 clef=bass / r/1 | r/1 |
+  Erst eine Stelle über mehrere Systeme auswählen.
+zusammen: time=4/4 key=C clef=treble tempo=120 / !f <c5 e5~>/4 <b4 e5>/4 <a4 d5>/2 | f5/1 | / staff=2 clef=treble / r/1 | g4/1 | / staff=3 clef=bass / c3/1 | c3/1 |
+gewaehlt 0.0 4.0 1 2
+frage gesichert?
+auszug: time=4/4 key=C clef=treble tempo=120 / !f <c5 e5~>/4 <b4 e5>/4 <a4 d5>/2 | <g4 f5>/1 | / staff=2 clef=bass / c3/1 | c3/1 |
+  Klavierauszug: 2 Takte
+pfad "" geaendert TRUE Systeme 2
+
+=== der noteneditor prueft den satz
+' "Satz pruefen" listet Toene ausserhalb des Umfangs und Parallelen; "Hingehen"
+' waehlt die Stelle (bei Parallelen beide Systeme). Der Umfang steht im Feld
+' Besetzung und gilt wie ein Name; was nicht passt, sagt die Statuszeile.
+DIM bildNr AS INTEGER = 0
+SUB liste()
+    DIM i AS INTEGER
+    PRINT "fenster "; GUI_WINDOW_SHOWN(pruefFenster); " "; GUI_STATUSBAR_TEXT$(status, 0)
+    FOR i = 0 TO GUI_LISTBOX_COUNT(pruefListe) - 1
+        PRINT "  "; GUI_LISTBOX_ITEM(pruefListe, i)
+    NEXT
+END SUB
+--- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
+--- ersetzen SCREEN(1280, 800, tr$("Noteneditor"), 1)
+SCREEN(1000, 700, tr$("Noteneditor"), 1)
+--- einschub nach GUI_UPDATE()
+    bildNr = bildNr + 1
+    IF bildNr = 3 THEN frisch(SCORE_NEW("part=" + Q + "Flöte" + Q + " program=74 c5/4 d e f | d7/1 | staff=2 part=" + Q + "Fagott" + Q + " clef=bass program=71 f3/4 g3 c4 d4 | c3/1 |"), "")
+    IF bildNr = 5 THEN
+        tun("pruefen")
+        liste()
+    END IF
+    IF bildNr = 7 THEN
+        GUI_LISTBOX_SET_SELECTED(pruefListe, 1)
+        fensterZeigen(pruefFenster, FALSE)
+        hingehen(GUI_LISTBOX_SELECTED(pruefListe))
+        PRINT "gewaehlt "; wVon; " "; wBis; " "; wSys; " "; wSys2
+        hingehen(0)
+        PRINT "gewaehlt "; wVon; " "; wBis; " "; wSys; " "; wSys2
+        tun("leute")
+    END IF
+    IF bildNr = 9 THEN
+        PRINT "umfang "; GUI_GET_TEXT$(ipUmfang)
+        GUI_SET_TEXT(ipUmfang, "c4-e7")
+    END IF
+    IF bildNr = 11 THEN
+        PRINT "gesetzt "; SCORE_PART_RANGE$(stueck, 0); " "; INSTR(SCORE_TEXT$(stueck), "range=c4-e7") >= 0
+        tun("pruefen")
+        liste()
+        fensterZeigen(pruefFenster, FALSE)
+        GUI_SET_TEXT(ipUmfang, "quark")
+    END IF
+    IF bildNr = 13 THEN
+        PRINT "quark "; SCORE_PART_RANGE$(stueck, 0); " "; GUI_STATUSBAR_TEXT$(status, 0)
+        GUI_SET_TEXT(ipUmfang, "")
+    END IF
+    IF bildNr = 15 THEN
+        PRINT "leer "; SCORE_PART_RANGE$(stueck, 0); " "; GUI_GET_TEXT$(ipUmfang)
+        frisch(SCORE_NEW("c4/1 |"), "")
+        tun("pruefen")
+        liste()
+    END IF
+--- vorher
+IMPORT "helfer.dh"
+MKDIR("pakete")
+MKDIR(PATHJOIN("pakete", "score"))
+cargoBauen(SCORE_QUELLE, "score", PATHJOIN(CWD$(), "pakete", "score"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- umgebung
+DHRT_FRAMES=17
+DHRT_NO_AUDIO=1
+DH_NOTEN_ORDNER={fall}
+--- erwartet
+fenster TRUE 2 Befunde
+  Takt 1, Flöte und Fagott: Quintparallelen
+  Takt 2, Flöte: d7 liegt außerhalb des Umfangs c4-c7
+gewaehlt 4.0 8.0 1 1
+gewaehlt 0.0 2.0 1 2
+umfang c4-c7
+gesetzt c4-e7 TRUE
+fenster TRUE ein Befund
+  Takt 1, Flöte und Fagott: Quintparallelen
+quark c4-e7 range quark -- erwartet zwei Toene wie c4-a5 (der tiefste zuerst)
+leer c4-c7 c4-c7
+fenster FALSE Nichts gefunden: kein Ton außerhalb des Umfangs, keine Quint- oder Oktavparallelen.
+
+=== der noteneditor schreibt eine begleitung
+' "Begleitung schreiben" macht aus den Akkordsymbolen Noten im obersten
+' gewaehlten System; ohne Auswahl sagt die Statuszeile, was fehlt, ohne
+' Akkordsymbole sucht der Editor sie vorher (ein Strg+Z nimmt beides zurueck).
+DIM bildNr AS INTEGER = 0
+SUB zeig(was AS STRING)
+    PRINT was; ": "; REPLACE$(TRIM$(SCORE_TEXT$(stueck)), CHR$(10), " / ")
+    IF GUI_STATUSBAR_TEXT$(status, 0) <> "" THEN PRINT "  "; GUI_STATUSBAR_TEXT$(status, 0)
+END SUB
+--- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
+--- ersetzen SCREEN(1280, 800, tr$("Noteneditor"), 1)
+SCREEN(1000, 700, tr$("Noteneditor"), 1)
+--- einschub nach GUI_UPDATE()
+    bildNr = bildNr + 1
+    IF bildNr = 3 THEN
+        frisch(SCORE_NEW(Q + "C" + Q + "c5/2 e5 | " + Q + "F" + Q + "f5/2 " + Q + "G7" + Q + "g5 | staff=2 clef=bass r/1 | r/1 |"), "")
+        schreibt = FALSE
+    END IF
+    IF bildNr = 5 THEN
+        gewaehlt = FALSE
+        tun("begleiten hold")
+        PRINT "ohne Auswahl: "; GUI_STATUSBAR_TEXT$(status, 0)
+        waehlen(0, 8, 2, 2, 0)
+        tun("begleiten beat")
+        zeig("beat")
+        PRINT "gewaehlt "; wVon; " "; wBis; " "; wSys; " "; wSys2
+    END IF
+    IF bildNr = 7 THEN
+        tun("zurueck")
+        zeig("zurueck")
+        frisch(SCORE_NEW("c5/2 e5 | d5/2 b4 | c5/1 | staff=2 clef=bass r/1 | r/1 | r/1 |"), "")
+        waehlen(0, 12, 2, 2, 0)
+        tun("begleiten walking")
+        zeig("gesucht")
+    END IF
+    IF bildNr = 9 THEN
+        tun("zurueck")
+        zeig("beides zurueck")
+        frisch(SCORE_NEW(Q + "C" + Q + "c5/1 | staff=2 clef=percussion bd/1 |"), "")
+        waehlen(0, 4, 2, 2, 0)
+        tun("begleiten strum")
+        zeig("schlagzeug")
+    END IF
+--- vorher
+IMPORT "helfer.dh"
+MKDIR("pakete")
+MKDIR(PATHJOIN("pakete", "score"))
+cargoBauen(SCORE_QUELLE, "score", PATHJOIN(CWD$(), "pakete", "score"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- umgebung
+DHRT_FRAMES=12
+DHRT_NO_AUDIO=1
+DH_NOTEN_ORDNER={fall}
+--- erwartet
+ohne Auswahl: Erst die Stelle in dem System auswählen, das die Begleitung bekommt.
+beat: time=4/4 key=C clef=treble tempo=120 / "C" c5/2 e5/2 | "F" f5/2 "G7" g5/2 | / staff=2 clef=bass / c3/4 <g3 c4 e4>/4 <g3 c4 e4>/4 <g3 c4 e4>/4 | f3/4 <a3 c4 f4>/4 g2/4 <g3 b3 d4 f4>/4 |
+gewaehlt 0.0 8.0 2 2
+zurueck: time=4/4 key=C clef=treble tempo=120 / "C" c5/2 e5/2 | "F" f5/2 "G7" g5/2 | / staff=2 clef=bass / r/1 | r/1 |
+gesucht: time=4/4 key=C clef=treble tempo=120 / "C" c5/2 e5/2 | "G" d5/2 b4/2 | "C" c5/1 | / staff=2 clef=bass / c3/4 e3/4 g3/4 ab3/4 | g3/4 d3/4 b2/4 db3/4 | c3/4 e3/4 g3/4 e3/4 |
+  Keine Akkordsymbole da -- 3 zu den Noten gesucht und danach begleitet.
+beides zurueck: time=4/4 key=C clef=treble tempo=120 / c5/2 e5/2 | d5/2 b4/2 | c5/1 | / staff=2 clef=bass / r/1 | r/1 | r/1 |
+  Keine Akkordsymbole da -- 3 zu den Noten gesucht und danach begleitet.
+schlagzeug: time=4/4 key=C clef=treble tempo=120 / "C" c5/1 | / staff=2 clef=percussion / bd/1 |
+  System 2 ist ein Schlagzeug, seine Toene haben keine Stufen
+
+=== der noteneditor sucht noten
+' Weitersuchen ohne Suchtext fragt; "Suchen" waehlt den ersten Fund, F3 den
+' naechsten und am Ende wieder den ersten. "Versetzt suchen" schlaegt die
+' gewaehlten Noten vor und findet sie in jeder Lage; mit Notenwerten zaehlt
+' auch der Rhythmus.
+DIM bildNr AS INTEGER = 0
+SUB wo()
+    PRINT "  gewaehlt "; wVon; " "; wBis; " "; wSys; " "; wStimme; " -- "; GUI_STATUSBAR_TEXT$(status, 0)
+END SUB
+--- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
+--- ersetzen SCREEN(1280, 800, tr$("Noteneditor"), 1)
+SCREEN(1000, 700, tr$("Noteneditor"), 1)
+--- einschub nach GUI_UPDATE()
+    bildNr = bildNr + 1
+    IF bildNr = 3 THEN
+        frisch(SCORE_NEW("c4/4 d e c | c d e c | e f g/2 | staff=2 clef=bass r/1 | g3/4 a b g | r/1 |"), "")
+        schreibt = FALSE
+    END IF
+    IF bildNr = 5 THEN
+        gewaehlt = FALSE
+        tun("weitersuchen")
+        PRINT "frage "; dlgFuer
+        antwort("suchen", 1, "c4 d e")
+        wo()
+        tun("weitersuchen")
+        wo()
+        tun("weitersuchen")
+        wo()
+    END IF
+    IF bildNr = 7 THEN
+        waehlen(0, 3, 1, 1, 1)
+        tun("suchen versetzt")
+        PRINT "vorgabe "; suchVorgabe$()
+        antwort("suchen", 1, suchVorgabe$())
+        wo()
+        tun("weitersuchen")
+        wo()
+        tun("weitersuchen")
+        wo()
+    END IF
+    IF bildNr = 9 THEN
+        tun("suchen")
+        antwort("suchen", 1, "e4/4 f g/4")
+        wo()
+        antwort("suchen", 1, "c7 d7")
+        wo()
+        antwort("suchen", 1, "quark")
+        wo()
+    END IF
+--- vorher
+IMPORT "helfer.dh"
+MKDIR("pakete")
+MKDIR(PATHJOIN("pakete", "score"))
+cargoBauen(SCORE_QUELLE, "score", PATHJOIN(CWD$(), "pakete", "score"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- umgebung
+DHRT_FRAMES=12
+DHRT_NO_AUDIO=1
+DH_NOTEN_ORDNER={fall}
+--- erwartet
+frage suchen
+  gewaehlt 0.0 3.0 1 1 -- Fund 1 von 2
+  gewaehlt 4.0 7.0 1 1 -- Fund 2 von 2
+  gewaehlt 0.0 3.0 1 1 -- Fund 1 von 2
+vorgabe c4/4 d4/4 e4/4
+  gewaehlt 4.0 7.0 1 1 -- Fund 2 von 3
+  gewaehlt 4.0 7.0 2 1 -- Fund 3 von 3, 5 Halbtöne tiefer
+  gewaehlt 0.0 3.0 1 1 -- Fund 1 von 3
+  gewaehlt 0.0 3.0 1 1 -- Nicht gefunden.
+  gewaehlt 0.0 3.0 1 1 -- Nicht gefunden.
+  gewaehlt 0.0 3.0 1 1 -- notes "quark" -- 'quark' ist weder Note noch Pause -- erwartet etwa c4/4, r/8, <c4 e g>/2 oder |
+
+=== der noteneditor schreibt eine zweite stimme
+' "Zweite Stimme" schreibt zur Melodie jedes gewaehlten Systems Stimme 2:
+' ohne Auswahl sagt die Statuszeile, was fehlt; nach den Akkorden sucht der
+' Editor fehlende Symbole vorher, ein Strg+Z nimmt alles zurueck.
+DIM bildNr AS INTEGER = 0
+SUB zeig(was AS STRING)
+    PRINT was; ": "; REPLACE$(TRIM$(SCORE_TEXT$(stueck)), CHR$(10), " / ")
+    IF GUI_STATUSBAR_TEXT$(status, 0) <> "" THEN PRINT "  "; GUI_STATUSBAR_TEXT$(status, 0)
+END SUB
+--- programm ../../../examples/notensatz/editor.dh nach DIM warH AS INTEGER = 0
+--- ersetzen SCREEN(1280, 800, tr$("Noteneditor"), 1)
+SCREEN(1000, 700, tr$("Noteneditor"), 1)
+--- einschub nach GUI_UPDATE()
+    bildNr = bildNr + 1
+    IF bildNr = 3 THEN
+        frisch(SCORE_NEW(Q + "C" + Q + "e5/4 c5 g4 d5 | " + Q + "G7" + Q + "f5/4 d5 b4 g4 |"), "")
+        schreibt = FALSE
+    END IF
+    IF bildNr = 5 THEN
+        gewaehlt = FALSE
+        tun("zweite thirds")
+        PRINT "ohne Auswahl: "; GUI_STATUSBAR_TEXT$(status, 0)
+        waehlen(0, 8, 1, 1, 0)
+        tun("zweite chords")
+        zeig("akkorde")
+        PRINT "gewaehlt "; wVon; " "; wBis; " "; wSys; " "; wSys2
+    END IF
+    IF bildNr = 7 THEN
+        tun("zurueck")
+        waehlen(4, 8, 1, 1, 0)
+        tun("zweite sixths")
+        zeig("sexten im zweiten takt")
+    END IF
+    IF bildNr = 9 THEN
+        frisch(SCORE_NEW("c5/4 d e c | g4/1 | staff=2 clef=bass c3/4 d e c | g2/1 |"), "")
+        waehlen(0, 8, 1, 2, 0)
+        tun("zweite chords above")
+        zeig("beide systeme")
+        tun("zurueck")
+        zeig("alles zurueck")
+    END IF
+    IF bildNr = 11 THEN
+        frisch(SCORE_NEW(Q + "C" + Q + "c5/1 | staff=2 clef=percussion bd/1 |"), "")
+        waehlen(0, 4, 2, 2, 0)
+        tun("zweite thirds")
+        zeig("schlagzeug")
+    END IF
+--- vorher
+IMPORT "helfer.dh"
+MKDIR("pakete")
+MKDIR(PATHJOIN("pakete", "score"))
+cargoBauen(SCORE_QUELLE, "score", PATHJOIN(CWD$(), "pakete", "score"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- umgebung
+DHRT_FRAMES=12
+DHRT_NO_AUDIO=1
+DH_NOTEN_ORDNER={fall}
+--- erwartet
+ohne Auswahl: Erst die Stelle mit der Melodie auswählen.
+akkorde: time=4/4 key=C clef=treble tempo=120 / voice=1 / "C" e5/4 c5/4 g4/4 d5/4 | "G7" f5/4 d5/4 b4/4 g4/4 | / voice=2 / c5/4 e4/4 e4/4 g4/4 | d5/4 b4/4 g4/4 b3/4 |
+gewaehlt 0.0 8.0 1 1
+sexten im zweiten takt: time=4/4 key=C clef=treble tempo=120 / voice=1 / "C" e5/4 c5/4 g4/4 d5/4 | "G7" f5/4 d5/4 b4/4 g4/4 | / voice=2 / s/1 | a4/4 f4/4 d4/4 b3/4 |
+beide systeme: time=4/4 key=C clef=treble tempo=120 / voice=1 / "C" c5/4 d5/4 e5/4 c5/4 | "G" g4/1 | / voice=2 / e5/4 g5/4 g5/4 e5/4 | b4/1 | / staff=2 clef=bass / voice=1 / c3/4 d3/4 e3/4 c3/4 | g2/1 | / voice=2 / e3/4 g3/4 g3/4 e3/4 | b2/1 |
+  Keine Akkordsymbole da -- 2 zu den Noten gesucht und danach die zweite Stimme geschrieben.
+alles zurueck: time=4/4 key=C clef=treble tempo=120 / c5/4 d5/4 e5/4 c5/4 | g4/1 | / staff=2 clef=bass / c3/4 d3/4 e3/4 c3/4 | g2/1 |
+  Keine Akkordsymbole da -- 2 zu den Noten gesucht und danach die zweite Stimme geschrieben.
+schlagzeug: time=4/4 key=C clef=treble tempo=120 / "C" c5/1 | / staff=2 clef=percussion / bd/1 |
+  System 2 ist ein Schlagzeug, seine Toene haben keine Stufen
+
 === der noteneditor fasst zeichen an und formt um
 ' Was keine Note ist, laesst sich anklicken: Entf nimmt es weg, Eingabe und
 ' Doppelklick fragen, Pfeile und Maus verschieben (an einer Gabel auch das Ende).
@@ -2274,6 +2694,29 @@ PRINT toene$(a); " "; rund(a)
 DIM b AS SCORE = SCORE_NEW("tempo=120 swing=on program=41 c5/8 d e/4-trline f/2 | above=""rit. ---"" g/1 |")
 PRINT ROUND(SCORE_SECONDS(b, 4), 3); " "; SCORE_SECONDS(b, 8) > 4.1; " "; ROUND(SCORE_EVENTS(b)[5], 3); " "; SCORE_PART_PROGRAM(b, 0); " "; rund(b)
 
+' Stufe 22: eine Fermate haelt an (fermata=, Vorgabe doppelt so lang),
+' Lautstaerke und Platz je Instrument; der Rundweg mit allen Instrumenten
+FUNCTION rundAlle(s AS SCORE) AS BOOLEAN
+    SCORE_SAVE(s, "r.musicxml")
+    RETURN SCORE_TEXT$(SCORE_LOAD("r.musicxml", -1)) = SCORE_TEXT$(s)
+END FUNCTION
+DIM f AS SCORE = SCORE_NEW("tempo=120 part=""A"" volume=50 c4/4 d e f-fermata | staff=2 part=""B"" c3/1 |")
+SCORE_PART_SET_PAN(f, 1, -40)
+PRINT SCORE_SECONDS(f, 4); " "; SCORE_PART_VOLUME(f, 0); " "; SCORE_PART_PAN(f, 0); " "; SCORE_PART_VOLUME(f, 1); " "; SCORE_PART_PAN(f, 1); " "; rundAlle(f)
+SCORE_SET_OPTION(f, "fermata", "1.5")
+SCORE_PART_SET_VOLUME(f, 0, 100)
+PRINT SCORE_SECONDS(f, 4); " "; SCORE_GET_OPTION$(f, "fermata"); " "; rundAlle(f); " "; TRIM$(zeile$(f))
+TRY
+    SCORE_PART_SET_VOLUME(f, 0, 101)
+CATCH e
+    PRINT e
+END TRY
+TRY
+    SCORE_PART_SET_PAN(f, 2, 0)
+CATCH e
+    PRINT e
+END TRY
+
 ' ABC: zwei Lieder in einer Datei
 PRINT JOIN$(SCORE_PARTS("lieder.abc"), ", ")
 PRINT zeile$(SCORE_LOAD("lieder.abc"))
@@ -2320,6 +2763,10 @@ CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
 0
  60 62 60 62 60 64 65 65 65 65 TRUE
 2.0 TRUE 0.667 41 TRUE
+2.5 50 0 100 -40 TRUE
+2.25 1.5 TRUE time=4/4 key=C clef=treble tempo=120 fermata=1.5 part="A" / c4/4 d4/4 e4/4 f4/4-fermata | / staff=2 clef=treble part="B" pan=-40 / c3/1 | /
+SCORE_PART_SET_VOLUME: volume 101 -- erwartet 0 bis 100 (Prozent)
+SCORE_PART_SET_PAN: part 2 -- erwartet 0 bis 1
 Reel, Lied
 time=4/4 key=D clef=treble tempo=120 title="Reel" / partial=1/4 d5/8 e5/8 | "D" f#5/4 f#5/8 e5/8 f#5/8 a5/8 g5/8 f#5/8 | partial=3/4 [1 d5/4 {3:2 c#5/8 b4/8 a4/8 } d5/4 :| partial=3/4 [2 d5/2. ] || / 
 time=3/4 key=F clef=treble tempo=120 title="Lied" / partial=1/4 lyrics="Al-le Vö-gel sind _ da" f4/4 | f4/4 g4/4 a4/4 | bb4/2( a4/4) | f4/2 / 
@@ -2847,3 +3294,254 @@ SCORE_MARK_GET_TEXT$: index 99 -- erwartet 0 bis 2
 2.0 b4/8 c5/8 d5/8 !f e5/8 r/2
 4.0 b4/4 c5/4 d5/4 !f e5/4
 SCORE_TRANSFORM: how 'quer' -- erwartet "steps 2" (-35 bis 35), "mirror", "backwards", "double" oder "halve"
+
+=== akkorde verteilen, systeme zusammenziehen, klavierauszug
+' Stufe 23: SCORE_EXPLODE, SCORE_REDUCE, SCORE_PIANO_REDUCTION.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+FUNCTION zeile$(s AS SCORE) AS STRING
+    RETURN REPLACE$(TRIM$(SCORE_TEXT$(s)), CHR$(10), " / ")
+END FUNCTION
+' verteilen und wieder zusammenziehen: das alte Stueck
+DIM a AS SCORE = SCORE_NEW("<c4 e g c5>/4 <d4 f a>/4 r/2 | staff=2 r/1 | staff=3 clef=bass r/1 |")
+DIM vorher AS STRING = zeile$(a)
+SCORE_EXPLODE(a, 0, 4, 1, 3)
+PRINT zeile$(a)
+SCORE_REDUCE(a, 0, 4, 1, 3)
+PRINT zeile$(a) = vorher
+' ein Ziel ausserhalb: die Systeme bleiben
+DIM b AS SCORE = SCORE_NEW("e5/2 d5/2 | staff=2 c5/4 b4 a/2 | staff=3 r/1 |")
+SCORE_REDUCE(b, 0, 4, 1, 2, 3)
+PRINT zeile$(b)
+DIM k AS SCORE = SCORE_PIANO_REDUCTION(SCORE_NEW("title=""Satz"" part=""Floete"" f5/2 g/2 | staff=2 part=""Cello"" clef=bass c3/2 c5/2 | staff=3 clef=percussion bd/1 |"), 72)
+PRINT zeile$(k); " "; SCORE_PART_COUNT(k)
+TRY
+    SCORE_EXPLODE(a, 0, 4, 3)
+CATCH f
+    PRINT f
+END TRY
+TRY
+    SCORE_EXPLODE(a, 0, 4, 1, 1)
+CATCH f
+    PRINT f
+END TRY
+TRY
+    SCORE_REDUCE(a, 0, 4, 1, 2, 4)
+CATCH f
+    PRINT f
+END TRY
+TRY
+    k = SCORE_PIANO_REDUCTION(a, 128)
+CATCH f
+    PRINT f
+END TRY
+TRY
+    SCORE_REDUCE(SCORE_NEW("{3 c5/8 d e} f/4 g/2 | staff=2 c4/1 |"), 0, 4)
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+time=4/4 key=C clef=treble tempo=120 / c5/4 a4/4 r/2 | / staff=2 clef=treble / g4/4 f4/4 r/2 | / staff=3 clef=bass / <c4 e4>/4 d4/4 r/2 |
+TRUE
+time=4/4 key=C clef=treble tempo=120 / e5/2 d5/2 | / staff=2 clef=treble / c5/4 b4/4 a4/2 | / staff=3 clef=treble / <c5 e5~>/4 <b4 e5>/4 <a4 d5>/2 |
+time=4/4 key=C clef=treble tempo=120 title="Satz" / f5/2 <c5 g5>/2 | / staff=2 clef=bass / c3/2 r/2 | 1
+SCORE_EXPLODE: staves 2 -- ab System 3 gibt es nur 1
+SCORE_EXPLODE: staves 1 -- erwartet 2 bis 3
+SCORE_REDUCE: System 4 -- erwartet 1 bis 3
+SCORE_PIANO_REDUCTION: split 128 -- erwartet einen MIDI-Ton 0 bis 127 (60 = c1)
+SCORE_REDUCE: System 1, Takt 1: Triolen lassen sich nicht zusammenziehen
+
+=== umfang je instrument und satz pruefen
+' Stufe 24: SCORE_PART_RANGE$, SCORE_PART_SET_RANGE, SCORE_CHECK.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+DIM a AS SCORE = SCORE_NEW("part=""Floete"" program=74 c5/4 d e f | d7/1 | staff=2 part=""Fagott"" clef=bass program=71 f3/4 g3 c4 d4 | c3/1 | staff=3 part=""Trommel"" clef=percussion bd/1 | bd/1 |")
+PRINT SCORE_PART_RANGE$(a, 0); " "; SCORE_PART_RANGE$(a, 1); " ["; SCORE_PART_RANGE$(a, 2); "]"
+PRINT JOIN$(SCORE_CHECK(a), " ")
+PRINT JOIN$(SCORE_CHECK(a, "octaves"), " "); "."
+PRINT JOIN$(SCORE_CHECK(a, "range"), " ")
+SCORE_PART_SET_RANGE(a, 0, "c4-e7")
+PRINT SCORE_PART_RANGE$(a, 0); " "; LEN(SCORE_CHECK(a, "range")); " "; INSTR(SCORE_TEXT$(a), "range=c4-e7") >= 0
+SCORE_PART_SET_RANGE(a, 0)
+PRINT SCORE_PART_RANGE$(a, 0); " "; INSTR(SCORE_TEXT$(a), "range=") >= 0
+TRY
+    SCORE_PART_SET_RANGE(a, 0, "e7-c4")
+CATCH f
+    PRINT f
+END TRY
+TRY
+    PRINT LEN(SCORE_CHECK(a, "quinten"))
+CATCH f
+    PRINT f
+END TRY
+TRY
+    a = SCORE_NEW("range=c4 c4/1")
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+c4-c7 bb1-eb5 []
+0.0 2.0 1.0 2.0 2.0 -1.0 4.0 4.0 1.0 1.0 0.0 98.0
+.
+4.0 4.0 1.0 1.0 0.0 98.0
+c4-e7 0 TRUE
+c4-c7 FALSE
+SCORE_PART_SET_RANGE: range e7-c4 -- erwartet zwei Toene wie c4-a5 (der tiefste zuerst)
+SCORE_CHECK: rules 'quinten' -- erwartet range, fifths oder octaves
+SCORE_NEW: range=c4 -- erwartet zwei Toene wie c4-a5 (der tiefste zuerst)
+
+=== begleitung aus akkordsymbolen
+' Stufe 25: SCORE_ACCOMPANY mit Vorgabe, Art, benanntem Argument und Fehlern.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+SUB zeig(a AS SCORE)
+    PRINT REPLACE$(TRIM$(SCORE_TEXT$(a)), CHR$(10), " / ")
+END SUB
+DIM a AS SCORE = SCORE_NEW("""C""c5/2 e5 | ""Am""a4/2 ""G7/B""b4 | staff=2 clef=bass r/1 | r/1 |")
+SCORE_ACCOMPANY(a, 0, 8, 2)
+zeig(a)
+SCORE_ACCOMPANY(a, 4, 4, 2, "Alberti")
+zeig(a)
+SCORE_ACCOMPANY(a, 0, 4, 1, style: "walking")
+zeig(a)
+TRY
+    SCORE_ACCOMPANY(a, 0, 8, 2, "bossa")
+CATCH f
+    PRINT f
+END TRY
+TRY
+    SCORE_ACCOMPANY(a, 0, 8, 3)
+CATCH f
+    PRINT f
+END TRY
+TRY
+    SCORE_ACCOMPANY(SCORE_NEW("c4/1 |"), 0, 4, 1)
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+time=4/4 key=C clef=treble tempo=120 / "C" c5/2 e5/2 | "Am" a4/2 "G7/B" b4/2 | / staff=2 clef=bass / <c3 g3 c4 e4>/1 | <a2 a3 c4 e4>/2 <b2 g3 d4 f4>/2 |
+time=4/4 key=C clef=treble tempo=120 / "C" c5/2 e5/2 | "Am" a4/2 "G7/B" b4/2 | / staff=2 clef=bass / <c3 g3 c4 e4>/1 | a3/8 e4/8 c4/8 e4/8 g3/8 f4/8 d4/8 f4/8 |
+time=4/4 key=C clef=treble tempo=120 / "C" c4/4 e4/4 g4/4 e4/4 | "Am" a4/2 "G7/B" b4/2 | / staff=2 clef=bass / <c3 g3 c4 e4>/1 | a3/8 e4/8 c4/8 e4/8 g3/8 f4/8 d4/8 f4/8 |
+SCORE_ACCOMPANY: style "bossa" -- erwartet hold, beat, strum, arpeggio, alberti oder walking
+SCORE_ACCOMPANY: System 3 -- erwartet 1 bis 2
+SCORE_ACCOMPANY: das Stueck hat keine Akkordsymbole -- erst SCORE_FIND_CHORDS oder "Am" im Notentext
+
+=== ein motiv suchen
+' Stufe 26: SCORE_FIND genau, versetzt, im Rhythmus, mit Fehlern.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+DIM a AS SCORE = SCORE_NEW("c4/4 d e c | c d e c | e f g/2 | staff=2 clef=bass r/1 | g3/4 a b g | r/1 |")
+PRINT JOIN$(SCORE_FIND(a, "c4 d e"), " ")
+PRINT JOIN$(SCORE_FIND(a, "c4 d e", "intervals"), " ")
+PRINT JOIN$(SCORE_FIND(a, "e4/4 f g/2", mode: "Pitches Rhythm"), " ")
+PRINT LEN(SCORE_FIND(a, "e4/4 f g/4", "pitches rhythm"))
+TRY
+    PRINT LEN(SCORE_FIND(a, "c4 d", "pitch"))
+CATCH f
+    PRINT f
+END TRY
+TRY
+    PRINT LEN(SCORE_FIND(a, "r/4"))
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+0.0 3.0 1.0 1.0 0.0 4.0 3.0 1.0 1.0 0.0
+0.0 3.0 1.0 1.0 0.0 4.0 3.0 1.0 1.0 0.0 4.0 3.0 2.0 1.0 -5.0
+8.0 4.0 1.0 1.0 0.0
+0
+SCORE_FIND: mode 'pitch' -- erwartet pitches, intervals oder rhythm
+SCORE_FIND: notes "r/4" -- erwartet Noten wie c5/4 d e
+
+=== eine zweite stimme
+' Stufe 27: SCORE_HARMONIZE in Terzen, Sexten, nach Akkorden, darueber, mit Fehlern.
+IMPORT "helfer.dh"
+cargoBauen(SCORE_QUELLE, "score", CWD$())
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "score"
+DIM t AS STRING = "key=G g4/4 a b c5 | d5/2 r/2 |"
+DIM a AS SCORE = SCORE_NEW(t)
+SCORE_HARMONIZE(a, 0, 8)
+PRINT REPLACE$(TRIM$(SCORE_TEXT$(a)), CHR$(10), " / ")
+a = SCORE_NEW(t)
+SCORE_HARMONIZE(a, 4, 4, how: "Sixths")
+PRINT REPLACE$(TRIM$(SCORE_TEXT$(a)), CHR$(10), " / ")
+a = SCORE_NEW(CHR$(34) + "C" + CHR$(34) + "e4/4 c4 g4 c4 |")
+SCORE_HARMONIZE(a, 0, 4, 1, "chords above")
+PRINT REPLACE$(TRIM$(SCORE_TEXT$(a)), CHR$(10), " / ")
+TRY
+    SCORE_HARMONIZE(SCORE_NEW("c4/1 |"), 0, 4, 1, "chords")
+CATCH f
+    PRINT f
+END TRY
+TRY
+    SCORE_HARMONIZE(SCORE_NEW("c4/1 |"), 0, 4, 1, "fourths")
+CATCH f
+    PRINT f
+END TRY
+TRY
+    SCORE_HARMONIZE(SCORE_NEW("g9/1 |"), 0, 4, 1, "thirds above")
+CATCH f
+    PRINT f
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST SCORE_QUELLE = "{sammlung}/../../../rust/module/score/Cargo.toml"
+--- erwartet
+0
+time=4/4 key=G clef=treble tempo=120 / voice=1 / g4/4 a4/4 b4/4 c5/4 | d5/2 r/2 | / voice=2 / e4/4 f#4/4 g4/4 a4/4 | b4/2 s/2 |
+time=4/4 key=G clef=treble tempo=120 / voice=1 / g4/4 a4/4 b4/4 c5/4 | d5/2 r/2 | / voice=2 / s/1 | f#4/2 s/2 |
+time=4/4 key=C clef=treble tempo=120 / voice=1 / "C" e4/4 c4/4 g4/4 c4/4 | / voice=2 / g4/4 e4/4 e5/4 e4/4 |
+SCORE_HARMONIZE: das Stueck hat keine Akkordsymbole -- erst SCORE_FIND_CHORDS oder "Am" im Notentext
+SCORE_HARMONIZE: how "fourths" -- erwartet thirds, sixths oder chords, auf Wunsch mit above
+SCORE_HARMONIZE: ein Ton laege bei b9 -- erwartet c0 bis g9

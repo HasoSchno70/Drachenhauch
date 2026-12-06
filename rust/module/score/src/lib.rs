@@ -18,9 +18,11 @@
 mod abc;
 mod abc_schreiben;
 mod anbau;
+mod arrangieren;
 mod aus_midi;
 mod ausschnitt;
 mod ausgabe;
+mod begleiten;
 mod besetzung;
 mod blatt;
 mod generalbass;
@@ -33,9 +35,11 @@ mod modell;
 mod musicxml;
 mod ort;
 mod partitur;
+mod pruefen;
 mod linien;
 mod satz;
 mod stelle;
+mod suchen;
 mod tab;
 mod takte;
 mod trommel;
@@ -43,6 +47,7 @@ mod ueben;
 mod umformen;
 mod umriss;
 mod zeichen;
+mod zweistimmig;
 
 use drachenhauch_modul::{art, befehl, doku, modul, typ, Fehler, Ruf, Wert};
 use modell::{Kopf, Stueck};
@@ -206,6 +211,20 @@ fn part_program(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+fn part_volume(r: &mut Ruf) -> Result<(), Fehler> {
+    let i = instrument(r)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_ganz(p.stueck.lautstaerke_von(&i) as i64);
+    Ok(())
+}
+
+fn part_pan(r: &mut Ruf) -> Result<(), Fehler> {
+    let i = instrument(r)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    r.gib_ganz(p.stueck.panorama_von(&i) as i64);
+    Ok(())
+}
+
 fn part_staff(r: &mut Ruf) -> Result<(), Fehler> {
     let i = instrument(r)?;
     r.gib_ganz(i.systeme.start as i64 + 1);
@@ -262,6 +281,72 @@ fn part_set_program(r: &mut Ruf) -> Result<(), Fehler> {
     let (i, n) = (r.ganz(1)? as usize, r.ganz(2)?);
     if !(1..=128).contains(&n) { return Err(r.fehler(&format!("program {} -- erwartet 1 bis 128 (General MIDI, Violine: 41)", n))); }
     takte_aendern(r, |s| { s.instrument_klingt_als(i, n as u8); Ok(()) })
+}
+
+fn part_set_volume(r: &mut Ruf) -> Result<(), Fehler> {
+    instrument(r)?;
+    let (i, n) = (r.ganz(1)? as usize, r.ganz(2)?);
+    if !(0..=100).contains(&n) { return Err(r.fehler(&format!("volume {} -- erwartet 0 bis 100 (Prozent)", n))); }
+    takte_aendern(r, |s| { s.instrument_mischen(i, Some(n as u8), None); Ok(()) })
+}
+
+fn part_set_pan(r: &mut Ruf) -> Result<(), Fehler> {
+    instrument(r)?;
+    let (i, n) = (r.ganz(1)? as usize, r.ganz(2)?);
+    if !(-100..=100).contains(&n) { return Err(r.fehler(&format!("pan {} -- erwartet -100 (links) bis 100 (rechts)", n))); }
+    takte_aendern(r, |s| { s.instrument_mischen(i, None, Some(n as i8)); Ok(()) })
+}
+
+/// Der klingende Umfang eines Instruments als Notentext (`c4-a5`), leer: keiner.
+fn part_range(r: &mut Ruf) -> Result<(), Fehler> {
+    let i = instrument(r)?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let u = p.stueck.umfang_von(&i).map(|(a, b)| pruefen::umfang_text((a as u8, b as u8))).unwrap_or_default();
+    r.gib_text(&u);
+    Ok(())
+}
+
+fn part_set_range(r: &mut Ruf) -> Result<(), Fehler> {
+    instrument(r)?;
+    let (i, t) = (r.ganz(1)? as usize, if r.anzahl() > 2 { r.text(2)?.trim().to_string() } else { String::new() });
+    let u = if t.is_empty() { None } else { Some(pruefen::umfang_lesen(&t).map_err(|_| r.fehler(&format!("range {} -- erwartet zwei Toene wie c4-a5 (der tiefste zuerst)", t)))?) };
+    takte_aendern(r, |s| { s.instrument_umfang(i, u); Ok(()) })
+}
+
+/// Was die Pruefung findet: je Befund Schlag, Laenge, System, Regel, das
+/// andere System (0: keins) und der Ton (-1: keiner).
+fn check(r: &mut Ruf) -> Result<(), Fehler> {
+    let worte = if r.anzahl() > 1 { r.text(1)?.to_string() } else { "range fifths octaves".to_string() };
+    let mut regeln = 0;
+    for w in worte.split_whitespace() {
+        regeln |= 1 << match w.to_ascii_lowercase().as_str() {
+            "range" => pruefen::UMFANG,
+            "fifths" => pruefen::QUINTEN,
+            "octaves" => pruefen::OKTAVEN,
+            _ => return Err(r.fehler(&format!("rules '{}' -- erwartet range, fifths oder octaves", w))),
+        };
+    }
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let ppq = modell::PPQ as f64;
+    let aus: Vec<[f64; 6]> = p.stueck.pruefen(regeln).iter().map(|b| [
+        b.pos as f64 / ppq, b.lang as f64 / ppq, (b.system + 1) as f64, b.regel as f64,
+        b.anderes.map(|s| s + 1).unwrap_or(0) as f64, b.ton.map(|t| t as f64).unwrap_or(-1.0),
+    ]).collect();
+    zahlen(r, &aus)
+}
+
+/// Wo ein Motiv steht: je Fund 5 Zahlen.
+fn find(r: &mut Ruf) -> Result<(), Fehler> {
+    let gesucht = r.text(1)?.to_string();
+    let worte = if r.anzahl() > 2 { r.text(2)?.to_string() } else { "pitches".to_string() };
+    let art = suchen::art_lesen(&worte).map_err(|w| r.fehler(&format!("mode '{}' -- erwartet pitches, intervals oder rhythm", w)))?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let ppq = modell::PPQ as f64;
+    let funde = p.stueck.suchen(&gesucht, art).map_err(|e| r.fehler(&e))?;
+    let aus: Vec<[f64; 5]> = funde.iter().map(|f| [
+        f.pos as f64 / ppq, f.lang as f64 / ppq, (f.stimme / modell::MAX_STIMMEN + 1) as f64, (f.stimme % modell::MAX_STIMMEN + 1) as f64, f.versetzt as f64,
+    ]).collect();
+    zahlen(r, &aus)
 }
 
 /// Ein Instrument als eigenes Stueck -- ohne die Umbrueche der Partitur.
@@ -940,6 +1025,69 @@ fn transform(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+/// Ab dem System (Argument `i`) so viele (Argument `i + 1`, sonst `vorgabe`),
+/// samt der Länge der Stelle (Argument 2).
+fn systeme_ab(r: &Ruf, p: &Partitur, i: usize, vorgabe: i64, mindestens: i64) -> Result<(usize, usize, i64, i64), Fehler> {
+    let lang = Stueck::ticks(r.zahl(2)?).map_err(|e| r.fehler(&e))?;
+    let (s, pos) = stelle(r, p, i)?;
+    let (n, da) = (if r.anzahl() > i + 1 { r.ganz(i + 1)? } else { vorgabe }, (p.stueck.systeme() - s) as i64);
+    if mindestens > da { return Err(r.fehler(&format!("staves {} -- ab System {} gibt es nur {}", n, s + 1, da))); }
+    if n < mindestens || n > da { return Err(r.fehler(&format!("staves {} -- erwartet {} bis {}", n, mindestens, da))); }
+    Ok((s, n as usize, pos, pos + lang))
+}
+
+/// Die Akkorde eines Systems auf mehrere verteilen.
+fn explode(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (s, n, von, bis) = systeme_ab(r, p, 3, 2, 2)?;
+    p.stueck.verteilen(s, n, von, bis).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+/// Mehrere Systeme als Akkorde in eines.
+fn reduce(r: &mut Ruf) -> Result<(), Fehler> {
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let (s, n, von, bis) = systeme_ab(r, p, 3, 2, 1)?;
+    let ziel = if r.anzahl() > 5 && r.ganz(5)? != 0 { system(r, p, r.ganz(5)?)? } else { s };
+    p.stueck.zusammenziehen(s, n, ziel, von, bis).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+/// Die Akkordsymbole als Noten in einem System.
+fn accompany(r: &mut Ruf) -> Result<(), Fehler> {
+    let art = if r.anzahl() > 4 { r.text(4)?.to_ascii_lowercase() } else { "hold".into() };
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let lang = Stueck::ticks(r.zahl(2)?).map_err(|e| r.fehler(&e))?;
+    let (s, von) = stelle(r, p, 3)?;
+    p.stueck.begleiten(s, von, von + lang, &art).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+/// Eine zweite Stimme zur ersten eines Systems.
+fn harmonize(r: &mut Ruf) -> Result<(), Fehler> {
+    let wie = if r.anzahl() > 4 { r.text(4)?.to_string() } else { "thirds".into() };
+    let (abstand, oben) = zweistimmig::art_lesen(&wie).map_err(|e| r.fehler(&e))?;
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let lang = Stueck::ticks(r.zahl(2)?).map_err(|e| r.fehler(&e))?;
+    let (s, von) = stelle(r, p, 3)?;
+    p.stueck.zweite_stimme(s, von, von + lang, abstand, oben).map_err(|e| r.fehler(&e))?;
+    p.geaendert();
+    Ok(())
+}
+
+/// Die Partitur als Klavierauszug, ein neues Stück.
+fn piano_reduction(r: &mut Ruf) -> Result<(), Fehler> {
+    let teilung = if r.anzahl() > 1 { r.ganz(1)? } else { 60 };
+    if !(0..=127).contains(&teilung) { return Err(r.fehler(&format!("split {} -- erwartet einen MIDI-Ton 0 bis 127 (60 = c1)", teilung))); }
+    let p: &mut Partitur = r.handle(0, SCORE)?;
+    let k = p.stueck.klavierauszug(teilung as i32).map_err(|e| r.fehler(&e))?;
+    r.gib_handle(SCORE, Box::new(Partitur::neu(k)));
+    Ok(())
+}
+
 /// Notentext an die Stelle dessen setzen, was dort steht.
 fn paste(r: &mut Ruf) -> Result<(), Fehler> {
     let text = r.text(2)?.to_string();
@@ -1263,6 +1411,14 @@ modul!("score",
         befehl!("SCORE_PART_MOVE", "SCORE_PART_MOVE(score: SCORE, part: INTEGER, target: INTEGER)", part_move),
         befehl!("SCORE_PART_SET_NAME", "SCORE_PART_SET_NAME(score: SCORE, part: INTEGER, name: STRING, abbr: STRING = \"\")", part_set_name),
         befehl!("SCORE_PART_SET_PROGRAM", "SCORE_PART_SET_PROGRAM(score: SCORE, part: INTEGER, program: INTEGER)", part_set_program),
+        befehl!("SCORE_PART_VOLUME", "SCORE_PART_VOLUME(score: SCORE, part: INTEGER) AS INTEGER", part_volume),
+        befehl!("SCORE_PART_SET_VOLUME", "SCORE_PART_SET_VOLUME(score: SCORE, part: INTEGER, volume: INTEGER)", part_set_volume),
+        befehl!("SCORE_PART_PAN", "SCORE_PART_PAN(score: SCORE, part: INTEGER) AS INTEGER", part_pan),
+        befehl!("SCORE_PART_SET_PAN", "SCORE_PART_SET_PAN(score: SCORE, part: INTEGER, pan: INTEGER)", part_set_pan),
+        befehl!("SCORE_PART_RANGE$", "SCORE_PART_RANGE$(score: SCORE, part: INTEGER) AS STRING", part_range),
+        befehl!("SCORE_PART_SET_RANGE", "SCORE_PART_SET_RANGE(score: SCORE, part: INTEGER, range: STRING = \"\")", part_set_range),
+        befehl!("SCORE_CHECK", "SCORE_CHECK(score: SCORE, rules: STRING = \"range fifths octaves\") AS ARRAY OF FLOAT", check),
+        befehl!("SCORE_FIND", "SCORE_FIND(score: SCORE, notes: STRING, mode: STRING = \"pitches\") AS ARRAY OF FLOAT", find),
         befehl!("SCORE_PART_EXTRACT", "SCORE_PART_EXTRACT(score: SCORE, part: INTEGER) AS SCORE", part_extract),
         befehl!("SCORE_SAVE", "SCORE_SAVE(score: SCORE, path: STRING)", save),
         befehl!("SCORE_SVG$", "SCORE_SVG$(score: SCORE, page: INTEGER = -1) AS STRING", svg_text),
@@ -1318,6 +1474,11 @@ modul!("score",
         befehl!("SCORE_COPY$", "SCORE_COPY$(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1, staves: INTEGER = 1) AS STRING", copy),
         befehl!("SCORE_TRANSFORM", "SCORE_TRANSFORM(score: SCORE, beat: FLOAT, beats: FLOAT, how: STRING, staff: INTEGER = 1, staves: INTEGER = 1, voice: INTEGER = 0) AS FLOAT", transform),
         befehl!("SCORE_PASTE", "SCORE_PASTE(score: SCORE, beat: FLOAT, text: STRING, staff: INTEGER = 1) AS FLOAT", paste),
+        befehl!("SCORE_EXPLODE", "SCORE_EXPLODE(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1, staves: INTEGER = 2)", explode),
+        befehl!("SCORE_REDUCE", "SCORE_REDUCE(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1, staves: INTEGER = 2, target: INTEGER = 0)", reduce),
+        befehl!("SCORE_PIANO_REDUCTION", "SCORE_PIANO_REDUCTION(score: SCORE, split: INTEGER = 60) AS SCORE", piano_reduction),
+        befehl!("SCORE_ACCOMPANY", "SCORE_ACCOMPANY(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1, style: STRING = \"hold\")", accompany),
+        befehl!("SCORE_HARMONIZE", "SCORE_HARMONIZE(score: SCORE, beat: FLOAT, beats: FLOAT, staff: INTEGER = 1, how: STRING = \"thirds\")", harmonize),
         befehl!("SCORE_BEAT_RECT", "SCORE_BEAT_RECT(score: SCORE, beat: FLOAT, staff: INTEGER = 1) AS ARRAY OF FLOAT", beat_rect),
         befehl!("SCORE_BEAT_KEY", "SCORE_BEAT_KEY(score: SCORE, beat: FLOAT, staff: INTEGER = 1) AS INTEGER", beat_key),
         befehl!("SCORE_BEAT_PLAYED", "SCORE_BEAT_PLAYED(score: SCORE, beat: FLOAT) AS FLOAT", beat_played),
@@ -1383,6 +1544,14 @@ doku!(
         ("SCORE_PART_MOVE", "ein Instrument an eine andere Stelle ruecken; Tempo und Takte bleiben oben", "move an instrument to another place; tempo and measures stay on top"),
         ("SCORE_PART_SET_NAME", "ein Instrument umbenennen; abbr steht vor den weiteren Zeilen", "rename an instrument; abbr stands before the further lines"),
         ("SCORE_PART_SET_PROGRAM", "der Klang eines Instruments nach General MIDI, 1 bis 128 (Violine: 41)", "the sound of an instrument in General MIDI, 1 to 128 (violin: 41)"),
+        ("SCORE_PART_VOLUME", "wie laut ein Instrument klingt, 0 bis 100 Prozent (im Notentext volume=80; ohne: 100) -- das Programm mischt damit", "how loud an instrument sounds, 0 to 100 percent (volume=80 in note text; without: 100) -- the program mixes with it"),
+        ("SCORE_PART_SET_VOLUME", "die Lautstaerke eines Instruments, 0 bis 100 Prozent", "the volume of an instrument, 0 to 100 percent"),
+        ("SCORE_PART_PAN", "wo ein Instrument steht, -100 (links) bis 100 (rechts) (im Notentext pan=-30; ohne: 0, die Mitte)", "where an instrument stands, -100 (left) to 100 (right) (pan=-30 in note text; without: 0, the centre)"),
+        ("SCORE_PART_SET_PAN", "den Platz eines Instruments setzen, -100 (links) bis 100 (rechts)", "set the place of an instrument, -100 (left) to 100 (right)"),
+        ("SCORE_PART_RANGE$", "der klingende Umfang eines Instruments wie im Notentext (range=c4-a5); ohne Angabe nach seinem Klang, leer beim Schlagzeug und bei einem Klang, den das Modul nicht kennt", "the sounding range of an instrument as in note text (range=c4-a5); without one after its sound, empty for drums and for a sound the module does not know"),
+        ("SCORE_PART_SET_RANGE", "den Umfang eines Instruments setzen, etwa \"c4-a5\"; leer: wieder nach seinem Klang", "set the range of an instrument, like \"c4-a5\"; empty: after its sound again"),
+        ("SCORE_FIND", "wo Noten (Notentext wie c5/4 d e) im Stueck stehen; mode: pitches (dieselben Toene), intervals (dieselben Abstaende, versetzt), rhythm (auch dieselben Notenwerte); je Fund 5 Zahlen: Schlag, Laenge in Vierteln, System, Stimme, um wie viele Halbtoene hoeher", "where notes (note text like c5/4 d e) stand in the piece; mode: pitches (the same pitches), intervals (the same intervals, transposed), rhythm (the same note values too); 5 numbers per find: beat, length in quarter beats, staff, voice, how many semitones higher"),
+        ("SCORE_CHECK", "den Satz pruefen: Toene ausserhalb des Umfangs (range), Quint- und Oktavparallelen (fifths, octaves); je Befund 6 Zahlen: Schlag, Laenge in Vierteln, System, Regel (1 range, 2 fifths, 3 octaves), das andere System (0: keins), der Ton (-1: keiner)", "check the score: notes outside the range (range), consecutive fifths and octaves (fifths, octaves); 6 numbers per finding: beat, length in quarter beats, staff, rule (1 range, 2 fifths, 3 octaves), the other staff (0: none), the pitch (-1: none)"),
         ("SCORE_PART_EXTRACT", "ein Instrument als eigenes Stueck (Stimmauszug)", "one instrument as a piece of its own"),
         ("SCORE_FROM_NOTES", "ein Stueck aus gespielten Toenen (je Note Beginn, Dauer in Vierteln, Ton, Anschlag, Spur -- wie SCORE_EVENTS): quantisiert, Triolen, Systeme, Stimmen, Tonart und Schreibweise; options etwa \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\"", "a piece from played notes (per note start, duration in quarter beats, pitch, velocity, track -- like SCORE_EVENTS): quantized, triplets, staves, voices, key and spelling; options like \"time=3/4 key=auto grid=16 triplets=on staves=auto split=60 voices=2 clefs=treble,bass\""),
         ("SCORE_PARTS", "die Namen der Teile (part) einer MusicXML- oder MIDI-Datei, die Titel einer ABC-Datei", "the names of the parts of a MusicXML or MIDI file, the titles of an ABC file"),
@@ -1440,6 +1609,11 @@ doku!(
         ("SCORE_COPY$", "was in einem System (oder staves Systemen) ab einem geschriebenen Schlag so viele Viertel lang steht, als Notentext fuer SCORE_PASTE", "what stands in a staff (or staves staves) from a written beat on, so many quarter beats of it, as note text for SCORE_PASTE"),
         ("SCORE_TRANSFORM", "eine Stelle umformen: steps 2 (in der Tonart verschieben), mirror (am ersten Ton spiegeln), backwards, double, halve (Notenwerte); liefert, wie viele Viertel sie danach lang ist", "reshape a passage: steps 2 (shift within the key), mirror (around the first note), backwards, double, halve (note values); returns how many quarter beats it lasts now"),
         ("SCORE_PASTE", "Notentext ab einem geschriebenen Schlag an die Stelle dessen setzen, was dort steht; liefert, wie viele Viertel er dauert", "put note text at a written beat in place of what stands there; returns its length in quarter beats"),
+        ("SCORE_EXPLODE", "die Akkorde der ersten Stimme eines Systems ab einem geschriebenen Schlag so viele Viertel lang auf staves Systeme verteilen: der oberste Ton ins erste, der Rest ins letzte", "spread the chords of a staff's first voice from a written beat on, so many quarter beats of it, over staves staves: the top note to the first, the rest to the last"),
+        ("SCORE_REDUCE", "was in staves Systemen ab einem geschriebenen Schlag klingt, als Akkorde in eine Stimme von target (0: das erste der Systeme)", "what sounds in staves staves from a written beat on, as chords in one voice of target (0: the first of those staves)"),
+        ("SCORE_PIANO_REDUCTION", "die Partitur als Klavierauszug, ein neues Stueck mit zwei Systemen: Toene ab split (MIDI, 60 = c1) rechts, darunter links; ohne Schlagzeug", "the score as a piano reduction, a new piece with two staves: notes from split (MIDI, 60 = middle C) on in the right hand, below in the left; without drums"),
+        ("SCORE_HARMONIZE", "eine zweite Stimme zur ersten eines Systems, ab einem geschriebenen Schlag so viele Viertel lang, in Stimme 2; how: thirds, sixths oder chords, auf Wunsch mit above", "a second voice to the first of a staff, from a written beat on for so many quarter beats, in voice 2; how: thirds, sixths or chords, if you like with above"),
+        ("SCORE_ACCOMPANY", "die Akkordsymbole ab einem geschriebenen Schlag so viele Viertel lang als Noten in die erste Stimme eines Systems; style: hold, beat, strum, arpeggio, alberti oder walking", "the chord symbols from a written beat on, so many quarter beats of them, as notes in the first voice of a staff; style: hold, beat, strum, arpeggio, alberti or walking"),
         ("SCORE_BEAT_RECT", "wo ein geschriebener Schlag in einem System liegt: x, oberste Linie, Breite bis zur naechsten Note irgendeines Systems, Hoehe", "where a written beat lies in a staff: x, top line, width up to the next note of any staff, height"),
         ("SCORE_BEAT_KEY", "die Tonart an einem geschriebenen Schlag: 2 zwei Kreuze, -3 drei b", "the key at a written beat: 2 two sharps, -3 three flats"),
         ("SCORE_BEAT_PLAYED", "wann ein geschriebener Schlag zum ersten Mal erklingt, -1: gar nicht", "when a written beat first sounds, -1: not at all"),
@@ -1517,6 +1691,13 @@ doku!(
         ("System {} -- erwartet 1 bis {}", "staff {} -- expected 1 to {}"),
         ("Ton {} -- erwartet MIDI 0 bis 127", "pitch {} -- expected MIDI 0 to 127"),
         ("staves {} -- erwartet 1 bis {}", "staves {} -- expected 1 to {}"),
+        ("staves {} -- erwartet {} bis {}", "staves {} -- expected {} to {}"),
+        ("staves {} -- ab System {} gibt es nur {}", "staves {} -- from staff {} on there are only {}"),
+        ("split {} -- erwartet einen MIDI-Ton 0 bis 127 (60 = c1)", "split {} -- expected a MIDI pitch 0 to 127 (60 = middle C)"),
+        ("verteilen braucht mindestens zwei Systeme", "spreading needs at least two staves"),
+        ("System {}, Takt {}: Triolen lassen sich nicht zusammenziehen", "staff {}, measure {}: triplets cannot be merged"),
+        ("das Stueck hat nur Schlagzeug", "the piece has only percussion"),
+        ("so geht der Klavierauszug nicht auf: {}", "the piano reduction does not work out like this: {}"),
         ("staff={} im Notentext -- ab System {} gibt es hier nur {}", "staff={} in the note text -- from staff {} on there are only {} here"),
         ("Stimme {} -- erwartet 1 bis {}", "voice {} -- expected 1 to {}"),
         ("page_height {} -- erwartet 0 (keine Seiten) oder 10 bis 100000 Linienabstaende", "page_height {} -- expected 0 (no pages) or 10 to 100000 staff spaces"),
@@ -1532,6 +1713,8 @@ doku!(
         ("'{}': {} Finger fuer {} Toene", "'{}': {} fingers for {} pitches"),
         ("'{}' -- erwartet ein Akkordsymbol, etwa \"Am7\"", "'{}' -- expected a chord symbol, like \"Am7\""),
         ("ein Ton laege bei {} -- erwartet 0 bis 127", "a pitch would be at {} -- expected 0 to 127"),
+        ("ein Ton laege bei {} -- erwartet c0 bis g9", "a pitch would be at {} -- expected c0 to g9"),
+        ("how \"{}\" -- erwartet thirds, sixths oder chords, auf Wunsch mit above", "how \"{}\" -- expected thirds, sixths or chords, if you like with above"),
         ("{} Halbtoene -- erwartet -127 bis 127", "{} semitones -- expected -127 to 127"),
         ("die Note gehoert zu einer Triole -- dort geht nur eine Pause (SCORE_NOTE_SET_PITCHES mit [])", "the note belongs to a tuplet -- only a rest is possible there (SCORE_NOTE_SET_PITCHES with [])"),
         ("mitten in einer Triole laesst sich nichts einfuegen", "nothing can be inserted inside a tuplet"),
@@ -1543,6 +1726,11 @@ doku!(
         ("grid {} -- erwartet 0.0625 bis 64 Viertel", "grid {} -- expected 0.0625 to 64 quarter beats"),
         ("unbekannter Akkord \"{}\"", "unknown chord \"{}\""),
         ("style \"{}\" -- erwartet hold, beat oder strum", "style \"{}\" -- expected hold, beat or strum"),
+        ("mode '{}' -- erwartet pitches, intervals oder rhythm", "mode '{}' -- expected pitches, intervals or rhythm"),
+        ("notes \"{}\" -- erwartet Noten wie c5/4 d e", "notes \"{}\" -- expected notes like c5/4 d e"),
+        ("notes \"{}\" -- {}", "notes \"{}\" -- {}"),
+        ("style \"{}\" -- erwartet hold, beat, strum, arpeggio, alberti oder walking", "style \"{}\" -- expected hold, beat, strum, arpeggio, alberti or walking"),
+        ("das Stueck hat keine Akkordsymbole -- erst SCORE_FIND_CHORDS oder \"Am\" im Notentext", "the piece has no chord symbols -- first SCORE_FIND_CHORDS or \"Am\" in the note text"),
         ("names={} -- erwartet on, german, solfege oder off", "names={} -- expected on, german, solfege or off"),
         ("bars={} -- erwartet 1 bis 32 Takte je Zeile oder auto", "bars={} -- expected 1 to 32 measures per line or auto"),
         ("lines={} -- erwartet 1 bis 5", "lines={} -- expected 1 to 5"),
@@ -1553,6 +1741,14 @@ doku!(
         ("partial={} -- erwartet die Laenge des Takts, etwa partial=1/4", "partial={} -- expected the length of the measure, like partial=1/4"),
         ("partial= an Schlag {}: eine andere Stimme reicht schon weiter -- es steht in der Stimme, die zuerst kommt", "partial= at beat {}: another voice already reaches further -- it belongs in the voice that comes first"),
         ("Taktstrich in Takt {}: der Takt hat erst {} von {} Vierteln", "bar line in measure {}: the measure has only {} of {} quarter beats"),
+        ("volume={} -- erwartet 0 bis 100 (Prozent)", "volume={} -- expected 0 to 100 (percent)"),
+        ("pan={} -- erwartet -100 (links) bis 100 (rechts)", "pan={} -- expected -100 (left) to 100 (right)"),
+        ("fermata={} -- erwartet 1 (nicht laenger) bis 4, Vorgabe 2", "fermata={} -- expected 1 (no longer) to 4, default 2"),
+        ("volume {} -- erwartet 0 bis 100 (Prozent)", "volume {} -- expected 0 to 100 (percent)"),
+        ("pan {} -- erwartet -100 (links) bis 100 (rechts)", "pan {} -- expected -100 (left) to 100 (right)"),
+        ("range={} -- erwartet zwei Toene wie c4-a5 (der tiefste zuerst)", "range={} -- expected two pitches like c4-a5 (the lowest first)"),
+        ("range {} -- erwartet zwei Toene wie c4-a5 (der tiefste zuerst)", "range {} -- expected two pitches like c4-a5 (the lowest first)"),
+        ("rules '{}' -- erwartet range, fifths oder octaves", "rules '{}' -- expected range, fifths or octaves"),
         ("{}:{} -- erwartet {}", "{}:{} -- expected {}"),
         ("ABC hat {} Lieder, keins mit der Nummer {}", "ABC has {} tunes, none with the number {}"),
         ("K:{} -- die Tonart kennt das Modul nicht", "K:{} -- the module does not know this key"),
@@ -1696,7 +1892,7 @@ doku!(
         ("hide={} -- erwartet on oder off", "hide={} -- expected on or off"),
         ("program={} -- erwartet 1 bis 128 (General MIDI, Violine: 41)", "program={} -- expected 1 to 128 (General MIDI, violin: 41)"),
         ("swing={} -- erwartet on oder off", "swing={} -- expected on or off"),
-        ("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, swing, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, paper, margin, space, text, title, subtitle, composer, lyricist oder copyright", "unknown setting '{}=' -- expected time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, swing, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, paper, margin, space, text, title, subtitle, composer, lyricist or copyright"),
+        ("unbekannte Angabe '{}=' -- erwartet time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, volume, pan, range, swing, fermata, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, paper, margin, space, text, title, subtitle, composer, lyricist oder copyright", "unknown setting '{}=' -- expected time, key, clef, tempo, partial, staff, voice, lyrics, part, abbr, group, bars, hide, program, volume, pan, range, swing, fermata, transpose, tuning, lines, frames, frame, above, below, fig, mark, numbers, names, pages, paper, margin, space, text, title, subtitle, composer, lyricist or copyright"),
         ("Tempo {} -- erwartet 10 bis 1000 Viertel je Minute", "tempo {} -- expected 10 to 1000 quarter beats per minute"),
         ("mehr als {} Legatoboegen ineinander", "more than {} slurs inside each other"),
         ("Taktart {}/{} -- Zaehler 1 bis 32, Nenner 1, 2, 4, 8, 16 oder 32", "time signature {}/{} -- numerator 1 to 32, denominator 1, 2, 4, 8, 16 or 32"),
@@ -1802,13 +1998,13 @@ mod tests {
             .filter_map(|z| z.split_once("\", \"").map(|(d, _)| d))
             .collect();
         let bausteine = ["Part {}", "time={} key={} clef={} tempo={}", "lyrics{}", "MusicXML '{}': {}", "{}-step",
-                         "{}-alter", ".mxl: {}", "clef={}", "tempo={}"];
-        let quellen = [include_str!("abc.rs"), include_str!("abc_schreiben.rs"), include_str!("anbau.rs"),
+                         "{}-alter", ".mxl: {}", "clef={}", "tempo={}", "time=free {}"];
+        let quellen = [include_str!("abc.rs"), include_str!("abc_schreiben.rs"), include_str!("anbau.rs"), include_str!("arrangieren.rs"), include_str!("begleiten.rs"), include_str!("suchen.rs"), include_str!("zweistimmig.rs"),
             include_str!("aus_midi.rs"), include_str!("ausgabe.rs"), include_str!("ausschnitt.rs"),
             include_str!("besetzung.rs"), include_str!("blatt.rs"), include_str!("generalbass.rs"),
             include_str!("glyphen.rs"), include_str!("griffbild.rs"), include_str!("harmonie.rs"), lib,
             include_str!("linien.rs"), include_str!("midi_lesen.rs"), include_str!("modell.rs"),
-            include_str!("musicxml.rs"), include_str!("ort.rs"), include_str!("partitur.rs"), include_str!("satz.rs"),
+            include_str!("musicxml.rs"), include_str!("ort.rs"), include_str!("partitur.rs"), include_str!("pruefen.rs"), include_str!("satz.rs"),
             include_str!("stelle.rs"), include_str!("tab.rs"), include_str!("taktart.rs"), include_str!("takte.rs"),
             include_str!("trommel.rs"), include_str!("ueben.rs"), include_str!("umformen.rs"),
             include_str!("umriss.rs"), include_str!("zeichen.rs")];
