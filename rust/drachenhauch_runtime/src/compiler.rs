@@ -4137,6 +4137,15 @@ impl Compiler {
         // (case-insensitiv). Beim Aufruf gewinnt die Variable -> sonst kryptisches
         // "nicht aufrufbar" zur Laufzeit. Klare Meldung schon beim Kompilieren.
         if self.fn_sigs.contains_key(&name) && (is_local || is_global) {
+            // Eine CONST ist keine "Variable" -- und wer `CONST AUSLASSEN`
+            // neben `FUNCTION auslassen` schreibt, sieht zwei Namen
+            // (Bildzwilling, Befund 9). Die Meldung sagt, warum es einer ist.
+            if !is_local && self.global_consts.contains(&name.to_lowercase()) {
+                return Err(format!(
+                    "Namens-Kollision: '{}' ist zugleich eine Konstante (CONST) und eine SUB/FUNCTION -- \
+                     Gross-/Kleinschreibung zaehlt bei Namen nicht, '{}' und '{}' sind derselbe Name. \
+                     Benenne eines von beiden um.", name, name.to_uppercase(), name.to_lowercase()));
+            }
             return Err(format!(
                 "Namens-Kollision: '{}' ist zugleich eine Variable und eine \
                  SUB/FUNCTION -- beim Aufruf verdeckt die Variable die Funktion. \

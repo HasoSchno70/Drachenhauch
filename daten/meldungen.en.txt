@@ -291,6 +291,7 @@ SUPER.{}: Klasse {} hat keine Elternklasse (kein EXTENDS)	SUPER.{}: class {} has
 SUPER.{}: {} und ihre Elternklassen haben keine Methode '{}'	SUPER.{}: {} and its parent classes have no method '{}'
 Namens-Kollision: '{}' ist zugleich eine Variable/ein Parameter und eine Methode dieser Klasse -- beim Aufruf verdeckt die Variable die Methode. Benenne eines von beiden um.	Name collision: '{}' is both a variable/parameter and a method of this class -- when called, the variable hides the method. Rename one of them.
 {}: Named-Args bei Methoden-Call nicht unterstuetzt	{}: named arguments are not supported for method calls
+Namens-Kollision: '{}' ist zugleich eine Konstante (CONST) und eine SUB/FUNCTION -- Gross-/Kleinschreibung zaehlt bei Namen nicht, '{}' und '{}' sind derselbe Name. Benenne eines von beiden um.	Name collision: '{}' is both a constant (CONST) and a SUB/FUNCTION -- upper/lower case does not count in names, '{}' and '{}' are the same name. Rename one of them.
 Namens-Kollision: '{}' ist zugleich eine Variable und eine SUB/FUNCTION -- beim Aufruf verdeckt die Variable die Funktion. Benenne eines von beiden um.	Name collision: '{}' is both a variable and a SUB/FUNCTION -- when called, the variable hides the function. Rename one of them.
 {}: keine Named-Args bei variadic	{}: no named arguments with variadic parameters
 {}: BYREF-Parameter '{}' braucht ein zuweisbares Argument	{}: BYREF parameter '{}' needs an assignable argument
