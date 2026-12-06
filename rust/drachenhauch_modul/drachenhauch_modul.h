@@ -1,13 +1,13 @@
 /* Eigene Module fuer Drachenhauch in C -- dieselbe Schnittstelle wie die
  * Crate drachenhauch_modul (src/lib.rs, dort die Erklaerungen).
- * Schnittstelle 3 (DH_ABI). docs/eigene-module.md */
+ * Schnittstelle 4 (DH_ABI). docs/eigene-module.md */
 #ifndef DRACHENHAUCH_MODUL_H
 #define DRACHENHAUCH_MODUL_H
 
 #include <stddef.h>
 #include <stdint.h>
 
-#define DH_ABI 3
+#define DH_ABI 4
 
 enum { DH_NIL = 0, DH_BOOLEAN = 1, DH_INTEGER = 2, DH_FLOAT = 3, DH_STRING = 4, DH_ANDERES = 5,
        DH_FELD = 6, DH_MAP = 7, DH_BYTES = 8, DH_FUNKTION = 9 /* ab Schnittstelle 2 */,
@@ -57,6 +57,17 @@ typedef struct DhApi {
     int64_t (*handle_anlegen)(DhRuf *, uint32_t art, void *zeiger);    /* Nummer, -1 = Fehler */
     int32_t (*gib_handle_nr)(DhRuf *, uint32_t art, int64_t nr);
     int64_t (*handle_suchen)(DhRuf *, uint32_t art, const void *zeiger); /* -1 = keins */
+    /* ab 4: jeder DhArg der Laufzeit traegt in _frei einen Verweis auf seinen
+       Wert (gueltig fuer den Aufruf); so zurueckgegeben meint er diesen Wert. */
+    int32_t (*befehl_rufen)(DhRuf *, const uint8_t *name, size_t nlen, const DhArg *args, size_t n, DhArg *aus);
+    int32_t (*gib_wert)(DhRuf *, const DhArg *wert);
+    int32_t (*wert_feld)(DhRuf *, const DhArg *werte, size_t n, DhArg *aus);
+    int32_t (*wert_map)(DhRuf *, const DhArg *schluessel, const DhArg *werte, size_t n, DhArg *aus);
+    int32_t (*wert_tupel)(DhRuf *, const DhArg *werte, size_t n, DhArg *aus);
+    int32_t (*wert_element)(DhRuf *, const DhArg *quelle, size_t i, DhArg *aus);
+    int32_t (*wert_schluessel)(DhRuf *, const DhArg *quelle, size_t i, DhArg *aus);
+    uint64_t (*wert_halten)(DhRuf *, const DhArg *wert); /* loslassen: funktion_loslassen */
+    int32_t (*wert_holen)(DhRuf *, uint64_t id, DhArg *aus);
 } DhApi;
 
 typedef int32_t (*DhBefehlFn)(const DhApi *, DhRuf *, const DhArg *, size_t);

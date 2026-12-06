@@ -37,7 +37,7 @@ use std::ffi::{c_char, c_void};
 /// `DhApi::abi` sagt dem Modul, wie viel die Laufzeit kann -- wer eine
 /// Funktion braucht, die erst mit Fassung n dazukam, fragt `api.abi >= n`
 /// (docs/intern/entwurf-module-2.md).
-pub const ABI: u32 = 3;
+pub const ABI: u32 = 4;
 
 /// Die Art eines Arguments (`DhArg::typ`).
 pub mod typ {
@@ -178,6 +178,46 @@ pub struct DhApi {
     /// Die Nummer des Handles der Art `art`, das auf `zeiger` zeigt; -1 =
     /// keins (kein Fehler).
     pub handle_suchen: unsafe extern "C" fn(*mut DhRuf, u32, *const c_void) -> i64,
+    // ---- ab Schnittstelle 4 (nur benutzen, wenn `abi >= 4`) ----
+    //
+    // Verweise: Ab 4 traegt jeder `DhArg`, den die Laufzeit dem Modul gibt
+    // (Argumente, `element`, Ergebnisse), in `_frei` einen Verweis > 0 auf
+    // seinen Wert -- gueltig fuer die Dauer des Aufrufs. Gibt das Modul so
+    // einen `DhArg` an eine der Funktionen unten zurueck, meint er genau
+    // diesen Wert: ein Feld, eine MAP, ein Tupel, ein VEC2, ein Bild, ein
+    // Objekt. Einfache Werte (BOOLEAN, INTEGER, FLOAT, STRING, NIL) gehen
+    // auch ohne Verweis (`_frei` = 0), ebenso BYTES (`text`/`laenge`) und
+    // Handles des Moduls (HANDLE). Aeltere Funktionen (`gib_feld` ...)
+    // beachten `_frei` nicht.
+    /// Einen eingebauten Befehl der Laufzeit rufen, beim Namen (UTF-8, jede
+    /// Schreibweise, auch neue Namen und `$`): `IMAGE_SET_SMOOTH`,
+    /// `TEXT_WIDTH`, `DRAW_LINE`, `VEC2` ... Das Ergebnis nach `aus` (mit
+    /// Verweis). 1 = gelungen, 0 = Fehler (gesetzt). Ruft der Befehl
+    /// Drachenhauch-Code (eine Funktion als Argument, `TIMER_UPDATE`,
+    /// `GUI_UPDATE`, ein Befehl eines Moduls aus `ruft_code!`), muss der
+    /// rufende Befehl selbst Code rufen duerfen (`AS FUNCREF` oder `ruft_code!`).
+    pub befehl_rufen: unsafe extern "C" fn(*mut DhRuf, *const u8, usize, *const DhArg, usize, *mut DhArg) -> i32,
+    /// Den Wert `wert` zurueckgeben -- einfach, Handle oder Verweis.
+    pub gib_wert: unsafe extern "C" fn(*mut DhRuf, *const DhArg) -> i32,
+    /// Ein Feld aus `n` Werten bauen (gemischt, verschachtelt, mit Verweisen);
+    /// es kommt als Verweis nach `aus`.
+    pub wert_feld: unsafe extern "C" fn(*mut DhRuf, *const DhArg, usize, *mut DhArg) -> i32,
+    /// Eine MAP aus `n` Schluesseln (STRING) und Werten bauen, nach `aus`.
+    pub wert_map: unsafe extern "C" fn(*mut DhRuf, *const DhArg, *const DhArg, usize, *mut DhArg) -> i32,
+    /// Ein Tupel aus `n` Werten bauen, nach `aus` (`(a, b) = BEFEHL()`).
+    pub wert_tupel: unsafe extern "C" fn(*mut DhRuf, *const DhArg, usize, *mut DhArg) -> i32,
+    /// Element `i` des Felds, Tupels oder (Wert des Eintrags `i`) der MAP,
+    /// auf die `quelle` verweist, nach `aus`. `ganz` von `quelle` nennt die
+    /// Zahl der Elemente.
+    pub wert_element: unsafe extern "C" fn(*mut DhRuf, *const DhArg, usize, *mut DhArg) -> i32,
+    /// Schluessel des Eintrags `i` der MAP, auf die `quelle` verweist.
+    pub wert_schluessel: unsafe extern "C" fn(*mut DhRuf, *const DhArg, usize, *mut DhArg) -> i32,
+    /// Einen Wert ueber das Ende des Befehls hinaus halten (wie
+    /// `funktion_halten`, fuer jeden Wert). Eine Nummer > 0; 0 = Fehler.
+    /// Loslassen mit `funktion_loslassen`.
+    pub wert_halten: unsafe extern "C" fn(*mut DhRuf, *const DhArg) -> u64,
+    /// Einen gehaltenen Wert holen (mit Verweis) nach `aus`.
+    pub wert_holen: unsafe extern "C" fn(*mut DhRuf, u64, *mut DhArg) -> i32,
 }
 
 /// Ein Befehl: 0 = gelungen, sonst Fehler (mit `fehler`/`fehler_typ` gesetzt).
@@ -290,7 +330,26 @@ pub struct Bild {
     pub rgba: Vec<u8>,
 }
 
-/// Ein einfacher Wert in einem Feld oder einer MAP (Schnittstelle 2).
+/// Ab Schnittstelle 4: ein Wert der Laufzeit, den das Modul nicht selbst
+/// aufmacht -- ein Feld, eine MAP, ein Tupel, ein VEC2, ein Objekt, eine
+/// Funktion. Er gilt fuer die Dauer des Aufrufs; laenger mit `Ruf::halte_wert`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Verweis {
+    typ: u32,
+    nr: u32,
+    anzahl: i64,
+    art: String,
+}
+
+impl Verweis {
+    /// Der Typ, wie das Programm ihn nennt (`ARRAY`, `MAP`, `VEC2`, `Tuple` ...).
+    pub fn art(&self) -> &str { &self.art }
+    /// Wie viele Elemente ein Feld, eine MAP oder ein Tupel hat (sonst 0).
+    pub fn anzahl(&self) -> usize { self.anzahl.max(0) as usize }
+}
+
+/// Ein Wert in einem Feld oder einer MAP (Schnittstelle 2), ab 4 auch ein
+/// Verweis auf einen Wert der Laufzeit.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Wert {
     Nil,
@@ -303,6 +362,10 @@ pub enum Wert {
     /// Ab Schnittstelle 3, nur an `rufe`/`rufe_gehalten`: ein Handle des
     /// Moduls (Art, Nummer) -- im Programm ein Handle seines Typs.
     Handle(u32, i64),
+    /// Ab Schnittstelle 4: ein Wert der Laufzeit (Feld, MAP, Tupel, VEC2 ...).
+    /// Kommt von `Ruf::laufzeit`, `wert`, `feld_bauen` ...; aeltere
+    /// Laufzeiten liefern dafuer `Anderes`.
+    Verweis(Verweis),
 }
 
 const LEER: DhArg = DhArg { typ: typ::NIL, _frei: 0, ganz: 0, zahl: 0.0, text: std::ptr::null(), laenge: 0 };
@@ -416,6 +479,20 @@ impl<'a> Ruf<'a> {
                 Wert::Text(String::from_utf8_lossy(b).into_owned())
             }
             typ::NIL => Wert::Nil,
+            // Ab 4 verweist alles andere auf seinen Wert (`_frei`).
+            t if a._frei != 0 && t != typ::HANDLE => {
+                let art = match t {
+                    typ::FELD => "ARRAY".to_string(),
+                    typ::MAP => "MAP".to_string(),
+                    typ::BYTES => "BUFFER".to_string(),
+                    typ::FUNKTION => "FUNCREF".to_string(),
+                    _ if a.laenge > 0 && !a.text.is_null() => {
+                        String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(a.text, a.laenge) }).into_owned()
+                    }
+                    _ => String::new(),
+                };
+                Wert::Verweis(Verweis { typ: t, nr: a._frei, anzahl: a.ganz, art })
+            }
             _ => Wert::Anderes,
         }
     }
@@ -468,6 +545,7 @@ impl<'a> Ruf<'a> {
         match w {
             Wert::Nil | Wert::Anderes => {}
             Wert::Handle(art, nr) => { a.typ = typ::HANDLE; a._frei = *art; a.ganz = *nr; }
+            Wert::Verweis(v) => { a.typ = v.typ; a._frei = v.nr; a.ganz = v.anzahl; }
             Wert::Bool(b) => { a.typ = typ::BOOLEAN; a.ganz = *b as i64; }
             Wert::Ganz(n) => { a.typ = typ::INTEGER; a.ganz = *n; }
             Wert::Zahl(x) => { a.typ = typ::FLOAT; a.zahl = *x; }
@@ -614,6 +692,133 @@ impl<'a> Ruf<'a> {
 
     /// Wie viel die Laufzeit kann (`DhApi::abi`).
     pub fn abi(&self) -> u32 { self.api.abi }
+
+    // ---- ab Schnittstelle 4 ----
+
+    /// Das Argument `i` als `Wert` -- ab 4 auch Felder, MAPs, Tupel, VEC2 ...
+    /// als `Wert::Verweis`.
+    pub fn wert(&self, i: usize) -> Result<Wert, Fehler> {
+        match self.args.get(i) {
+            Some(a) => Ok(Self::arg_aus(a)),
+            None => Err(self.fehler(&format!("Argument {} fehlt", i + 1))),
+        }
+    }
+
+    fn roh(werte: &[Wert], texte: &mut Vec<String>) -> Vec<DhArg> {
+        werte.iter().map(|w| Self::arg_von(w, texte)).collect()
+    }
+
+    /// Einen eingebauten Befehl der Laufzeit rufen (Schnittstelle 4), beim
+    /// Namen wie im Programm: `r.laufzeit("IMAGE_SET_SMOOTH", &[bild, Wert::Bool(true)])`,
+    /// `r.laufzeit("TEXT_WIDTH", ...)`, `r.laufzeit("VEC2", ...)`. Ruft der
+    /// Befehl Drachenhauch-Code, braucht der rufende Befehl `AS FUNCREF` oder
+    /// `ruft_code!`.
+    pub fn laufzeit(&self, befehl: &str, args: &[Wert]) -> Result<Wert, Fehler> {
+        self.braucht(4, "Befehle der Laufzeit")?;
+        let mut texte = Vec::with_capacity(args.len());
+        let roh = Self::roh(args, &mut texte);
+        let mut aus = LEER;
+        if unsafe { (self.api.befehl_rufen)(self.ruf, befehl.as_ptr(), befehl.len(), roh.as_ptr(), roh.len(), &mut aus) } != 1 {
+            return Err(Fehler);
+        }
+        Ok(Self::arg_aus(&aus))
+    }
+
+    /// Einen Wert zurueckgeben (Schnittstelle 4): einfach, Handle des Moduls
+    /// oder Verweis.
+    pub fn gib(&self, w: &Wert) -> Result<(), Fehler> {
+        self.braucht(4, "Werte jeder Art")?;
+        let mut texte = Vec::new();
+        let a = Self::arg_von(w, &mut texte);
+        if unsafe { (self.api.gib_wert)(self.ruf, &a) } != 1 { return Err(Fehler); }
+        Ok(())
+    }
+
+    /// Ein Feld bauen (Schnittstelle 4): gemischt und verschachtelt
+    /// (`Wert::Verweis` aus `feld_bauen`, `map_bauen` ... als Element).
+    pub fn feld_bauen(&self, werte: &[Wert]) -> Result<Wert, Fehler> {
+        self.braucht(4, "Gebaute Felder")?;
+        let mut texte = Vec::with_capacity(werte.len());
+        let roh = Self::roh(werte, &mut texte);
+        let mut aus = LEER;
+        if unsafe { (self.api.wert_feld)(self.ruf, roh.as_ptr(), roh.len(), &mut aus) } != 1 { return Err(Fehler); }
+        Ok(Self::arg_aus(&aus))
+    }
+
+    /// Eine MAP bauen (Schnittstelle 4), Werte jeder Art.
+    pub fn map_bauen(&self, eintraege: &[(String, Wert)]) -> Result<Wert, Fehler> {
+        self.braucht(4, "Gebaute MAPs")?;
+        let mut texte = Vec::with_capacity(eintraege.len() * 2);
+        let schl: Vec<DhArg> = eintraege.iter().map(|(k, _)| Self::arg_von(&Wert::Text(k.clone()), &mut texte)).collect();
+        let werte: Vec<DhArg> = eintraege.iter().map(|(_, w)| Self::arg_von(w, &mut texte)).collect();
+        let mut aus = LEER;
+        if unsafe { (self.api.wert_map)(self.ruf, schl.as_ptr(), werte.as_ptr(), werte.len(), &mut aus) } != 1 { return Err(Fehler); }
+        Ok(Self::arg_aus(&aus))
+    }
+
+    /// Ein Tupel bauen (Schnittstelle 4): `(a, b) = MODUL_BEFEHL()`.
+    pub fn tupel_bauen(&self, werte: &[Wert]) -> Result<Wert, Fehler> {
+        self.braucht(4, "Tupel")?;
+        let mut texte = Vec::with_capacity(werte.len());
+        let roh = Self::roh(werte, &mut texte);
+        let mut aus = LEER;
+        if unsafe { (self.api.wert_tupel)(self.ruf, roh.as_ptr(), roh.len(), &mut aus) } != 1 { return Err(Fehler); }
+        Ok(Self::arg_aus(&aus))
+    }
+
+    /// Die Elemente eines Felds oder Tupels (bei einer MAP: die Werte), auf
+    /// das `w` verweist (Schnittstelle 4) -- verschachtelte wieder als Verweis.
+    pub fn elemente(&self, w: &Wert) -> Result<Vec<Wert>, Fehler> {
+        self.braucht(4, "Elemente eines Verweises")?;
+        let Wert::Verweis(v) = w else { return Err(self.fehler("erwartet ein Feld, eine MAP oder ein Tupel")) };
+        let mut texte = Vec::new();
+        let q = Self::arg_von(w, &mut texte);
+        let mut aus = Vec::with_capacity(v.anzahl());
+        for i in 0..v.anzahl() {
+            let mut e = LEER;
+            if unsafe { (self.api.wert_element)(self.ruf, &q, i, &mut e) } != 1 { return Err(Fehler); }
+            aus.push(Self::arg_aus(&e));
+        }
+        Ok(aus)
+    }
+
+    /// Schluessel und Werte einer MAP, auf die `w` verweist (Schnittstelle 4).
+    pub fn eintraege(&self, w: &Wert) -> Result<Vec<(String, Wert)>, Fehler> {
+        self.braucht(4, "Eintraege eines Verweises")?;
+        let Wert::Verweis(v) = w else { return Err(self.fehler("erwartet eine MAP")) };
+        let mut texte = Vec::new();
+        let q = Self::arg_von(w, &mut texte);
+        let mut aus = Vec::with_capacity(v.anzahl());
+        for i in 0..v.anzahl() {
+            let (mut s, mut e) = (LEER, LEER);
+            if unsafe { (self.api.wert_schluessel)(self.ruf, &q, i, &mut s) } != 1 { return Err(Fehler); }
+            if unsafe { (self.api.wert_element)(self.ruf, &q, i, &mut e) } != 1 { return Err(Fehler); }
+            let k = match Self::arg_aus(&s) { Wert::Text(t) => t, _ => String::new() };
+            aus.push((k, Self::arg_aus(&e)));
+        }
+        Ok(aus)
+    }
+
+    /// Einen Wert ueber das Ende des Befehls hinaus halten (Schnittstelle 4):
+    /// ein VEC2, ein Feld, ein Bild ... Holen mit `hole`, loslassen mit
+    /// `Funktion::loslassen`.
+    pub fn halte_wert(&self, w: &Wert) -> Result<Funktion, Fehler> {
+        self.braucht(4, "Gehaltene Werte")?;
+        let mut texte = Vec::new();
+        let a = Self::arg_von(w, &mut texte);
+        match unsafe { (self.api.wert_halten)(self.ruf, &a) } {
+            0 => Err(Fehler),
+            id => Ok(Funktion { id, api: self.api as *const DhApi }),
+        }
+    }
+
+    /// Einen gehaltenen Wert fuer diesen Aufruf holen (Schnittstelle 4).
+    pub fn hole(&self, g: &Funktion) -> Result<Wert, Fehler> {
+        self.braucht(4, "Gehaltene Werte")?;
+        let mut aus = LEER;
+        if unsafe { (self.api.wert_holen)(self.ruf, g.id, &mut aus) } != 1 { return Err(Fehler); }
+        Ok(Self::arg_aus(&aus))
+    }
 
     /// Ein `Melder` fuer Ereignisse des Moduls `modul` -- er darf in einen
     /// anderen Faden. Braucht eine Laufzeit mit Schnittstelle 2; sonst ein

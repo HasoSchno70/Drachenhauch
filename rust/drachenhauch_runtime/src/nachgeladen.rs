@@ -288,6 +288,12 @@ pub trait Wirt {
             f: &mut dyn FnMut(&mut [u8], i32, i32)) -> Result<(), String>;
     /// Ein neues, durchsichtiges Bild; liefert seine Nummer.
     fn bild_neu(&mut self, w: i32, h: i32, kontext: &str) -> Result<i64, String>;
+    /// Einen eingebauten Befehl beim Namen rufen (Schnittstelle 4,
+    /// `befehl_rufen`); `name` so, wie das Modul ihn schreibt.
+    fn befehl(&mut self, name: &str, args: Vec<Value>, kontext: &str) -> Result<Value, String> {
+        let _ = (name, args);
+        Err(format!("{}: Befehle der Laufzeit gibt es hier nicht", kontext))
+    }
 }
 
 /// Ein Aufruf, wie die Funktionen von `DhApi` ihn sehen.
@@ -496,6 +502,8 @@ fn arg_von(v: &Value) -> abi::DhArg {
         Value::Map(m) => { x.typ = abi::typ::MAP; x.ganz = m.borrow().len() as i64; }
         Value::Buffer(b) => { let b = b.borrow(); x.typ = abi::typ::BYTES; x.text = b.as_ptr(); x.laenge = b.len(); }
         Value::FuncRef(_) | Value::BoundMethod(_) | Value::Closure(_) => { x.typ = abi::typ::FUNKTION; }
+        // Ab 4: ein Tupel nennt seine Laenge (`wert_element`).
+        Value::Tuple(t) => { let tn = v.type_name(); x.typ = abi::typ::ANDERES; x.ganz = t.len() as i64; x.text = tn.as_ptr(); x.laenge = tn.len(); }
         // type_name ist 'static: der Zeiger bleibt gueltig.
         andere => { let tn = andere.type_name(); x.typ = abi::typ::ANDERES; x.text = tn.as_ptr(); x.laenge = tn.len(); }
     }
@@ -557,9 +565,57 @@ unsafe extern "C" fn element(r: *mut abi::DhRuf, stelle: usize, i: usize, aus: *
         ruf.fehler = Some(format!("{}: Argument {} hat kein Element {}", ruf.name, stelle + 1, i));
         return 0;
     };
-    ruf.halter.push(w);
-    *aus = arg_von(ruf.halter.last().expect("eben abgelegt"));
+    *aus = verweis_geben(ruf, w);
     1
+}
+
+/// Ein Wert der Laufzeit fuer das Modul: in `halter` (lebt bis zum Ende des
+/// Aufrufs) und als `DhArg` mit Verweis (Schnittstelle 4).
+fn verweis_geben(ruf: &mut Ruf, v: Value) -> abi::DhArg {
+    ruf.halter.push(v);
+    let mut a = arg_von(ruf.halter.last().expect("eben abgelegt"));
+    a._frei = (ruf.args.len() + ruf.halter.len()) as u32;
+    a
+}
+
+/// Der Wert, auf den ein `DhArg` des Moduls verweist: Verweise 1..=n sind
+/// die Argumente, darueber `halter`.
+fn verweis_wert(ruf: &Ruf, r: u32) -> Option<Value> {
+    let r = r as usize;
+    if r == 0 { return None; }
+    if r <= ruf.args.len() { return ruf.args.get(r - 1).cloned(); }
+    ruf.halter.get(r - 1 - ruf.args.len()).cloned()
+}
+
+/// Ein `DhArg` des Moduls als Wert, nach den Regeln von Schnittstelle 4:
+/// ein Handle des Moduls, ein Verweis, ein einfacher Wert, Bytes.
+unsafe fn wert_aus(ruf: &Ruf, a: &abi::DhArg) -> Result<Value, String> {
+    if a.typ == abi::typ::HANDLE { return arg_ans_programm(ruf, a); }
+    if a._frei != 0 {
+        return verweis_wert(ruf, a._frei).ok_or_else(|| format!(
+            "{}: das Modul verweist auf den Wert {}, den es in diesem Aufruf nicht gibt", ruf.name, a._frei));
+    }
+    match a.typ {
+        abi::typ::NIL | abi::typ::BOOLEAN | abi::typ::INTEGER | abi::typ::FLOAT | abi::typ::STRING => Ok(wert_von(a)),
+        abi::typ::BYTES => {
+            let b = if a.laenge == 0 || a.text.is_null() { Vec::new() } else { std::slice::from_raw_parts(a.text, a.laenge).to_vec() };
+            Ok(Value::Buffer(std::rc::Rc::new(std::cell::RefCell::new(b))))
+        }
+        t => Err(format!("{}: das Modul gibt einen Wert der Art {} ohne Verweis -- Felder, MAPs und Objekte gehen nur als Verweis (Schnittstelle 4)", ruf.name, t)),
+    }
+}
+
+/// Mehrere `DhArg` des Moduls als Werte; der Fehler ist gesetzt.
+unsafe fn werte_aus(ruf: &mut Ruf, p: *const abi::DhArg, n: usize) -> Option<Vec<Value>> {
+    let roh = if n == 0 || p.is_null() { &[][..] } else { std::slice::from_raw_parts(p, n) };
+    let mut v = Vec::with_capacity(roh.len());
+    for a in roh {
+        match wert_aus(ruf, a) {
+            Ok(w) => v.push(w),
+            Err(e) => { ruf.fehler = Some(e); return None; }
+        }
+    }
+    Some(v)
 }
 
 /// Schluessel des Eintrags `i` der MAP am Argument `stelle`.
@@ -574,8 +630,7 @@ unsafe extern "C" fn map_schluessel(r: *mut abi::DhRuf, stelle: usize, i: usize,
         ruf.fehler = Some(format!("{}: Argument {} hat keinen Eintrag {}", ruf.name, stelle + 1, i));
         return 0;
     };
-    ruf.halter.push(Value::str_rc(k));
-    *aus = arg_von(ruf.halter.last().expect("eben abgelegt"));
+    *aus = verweis_geben(ruf, Value::str_rc(k));
     1
 }
 
@@ -646,20 +701,10 @@ unsafe fn programm_rufen(ruf: &mut Ruf, f: &Value, args: *const abi::DhArg, n: u
     // gescheitert), ruft er nichts mehr: die naechsten Signale einer fremden
     // Bibliothek liefen sonst weiter und ueberschrieben den ersten Fehler.
     if ruf.fehler.is_some() { return 0; }
-    let roh = if n == 0 || args.is_null() { &[][..] } else { std::slice::from_raw_parts(args, n) };
-    let mut werte = Vec::with_capacity(roh.len());
-    for a in roh {
-        match arg_ans_programm(ruf, a) {
-            Ok(v) => werte.push(v),
-            Err(e) => { ruf.fehler = Some(e); return 0; }
-        }
-    }
+    // Ab 4 auch Verweise (ein Feld, ein VEC2 ... an die Funktion).
+    let Some(werte) = werte_aus(ruf, args, n) else { return 0 };
     match ruf.wirt.rufen(f, werte, ruf.name) {
-        Ok(v) => {
-            ruf.halter.push(v);
-            *aus = arg_von(ruf.halter.last().expect("eben abgelegt"));
-            1
-        }
+        Ok(v) => { *aus = verweis_geben(ruf, v); 1 }
         Err(e) => { ruf.fehler = Some(e); 0 }
     }
 }
@@ -832,6 +877,170 @@ unsafe extern "C" fn gib_bild(r: *mut abi::DhRuf, w: i32, h: i32, quelle: *const
     1
 }
 
+// ------------------------------------------------------------- Schnittstelle 4
+//
+// Ein Modul ruft eingebaute Befehle beim Namen und baut Werte jeder Art
+// (docs/intern/entwurf-module-4.md). So braucht nicht jeder Wunsch eines
+// Moduls eine neue Laufzeit: was ein Programm kann, kann das Modul auch.
+
+/// Ruft dieser Befehl mit diesen Argumenten Drachenhauch-Code? Wie
+/// `jit::befehl_im_bereich`, aber am Aufruf: eine Funktion oder Koroutine
+/// unter den Argumenten, die Befehle, die gemerkte Rueckrufe ausloesen, und
+/// Befehle eines Moduls aus `ruft_code!`.
+fn befehl_ruft_code(name: &str, args: &[Value]) -> bool {
+    let n = name.to_ascii_lowercase();
+    let n = n.trim_end_matches('$');
+    args.iter().any(|v| matches!(v, Value::FuncRef(_) | Value::BoundMethod(_) | Value::Closure(_) | Value::Coroutine(_)))
+        || matches!(n, "gui_update" | "timer_update")
+        || ruft_code(n)
+}
+
+unsafe extern "C" fn befehl_rufen(r: *mut abi::DhRuf, name: *const u8, nlen: usize, args: *const abi::DhArg, n: usize,
+                                  aus: *mut abi::DhArg) -> i32 {
+    let Some(ruf) = oben(r) else { return 0 };
+    if ruf.fehler.is_some() { return 0; }
+    let befehl = text_von(name, nlen);
+    if befehl.is_empty() || befehl.starts_with("__") {
+        ruf.fehler = Some(format!("{}: das Modul ruft den Befehl '{}', den es nicht gibt", ruf.name, befehl));
+        return 0;
+    }
+    let Some(werte) = werte_aus(ruf, args, n) else { return 0 };
+    if !ruf.ruft_code && befehl_ruft_code(&befehl, &werte) {
+        ruf.fehler = Some(format!(
+            "{}: ruft {}, der Drachenhauch-Code ausfuehrt, hat aber keinen Parameter AS FUNCREF und steht nicht in ruft_code! des Moduls",
+            ruf.name, befehl.to_uppercase()));
+        return 0;
+    }
+    let kontext = ruf.name;
+    match ruf.wirt.befehl(&befehl, werte, kontext) {
+        Ok(v) => { *aus = verweis_geben(ruf, v); 1 }
+        Err(e) => { ruf.fehler = Some(e); 0 }
+    }
+}
+
+unsafe extern "C" fn gib_wert(r: *mut abi::DhRuf, w: *const abi::DhArg) -> i32 {
+    let Some(ruf) = oben(r) else { return 0 };
+    if w.is_null() { ruf.ergebnis = Value::Nil; return 1; }
+    match wert_aus(ruf, &*w) {
+        Ok(v) => { ruf.ergebnis = v; 1 }
+        Err(e) => { ruf.fehler = Some(e); 0 }
+    }
+}
+
+/// Die Elementart eines gebauten Felds: die gemeinsame einfache Art, sonst
+/// `any` (gemischt, verschachtelt).
+fn feld_art(werte: &[Value]) -> &'static str {
+    let art = |v: &Value| match v {
+        Value::Int(_) => Some("integer"),
+        Value::Float(_) => Some("float"),
+        Value::Bool(_) => Some("boolean"),
+        Value::Str(_) => Some("string"),
+        _ => None,
+    };
+    match werte.first().and_then(art) {
+        Some(a) if werte.iter().all(|v| art(v) == Some(a)) => a,
+        _ => "any",
+    }
+}
+
+unsafe extern "C" fn wert_feld(r: *mut abi::DhRuf, p: *const abi::DhArg, n: usize, aus: *mut abi::DhArg) -> i32 {
+    let Some(ruf) = oben(r) else { return 0 };
+    let Some(werte) = werte_aus(ruf, p, n) else { return 0 };
+    let mut f = crate::value::DhArray::new(feld_art(&werte).to_string(), vec![werte.len() as i64], || Value::Nil);
+    for (i, v) in werte.into_iter().enumerate() { f.cells.set(i, v); }
+    *aus = verweis_geben(ruf, Value::Array(std::rc::Rc::new(std::cell::RefCell::new(f))));
+    1
+}
+
+unsafe extern "C" fn wert_map(r: *mut abi::DhRuf, k: *const abi::DhArg, w: *const abi::DhArg, n: usize, aus: *mut abi::DhArg) -> i32 {
+    let Some(ruf) = oben(r) else { return 0 };
+    let Some(schl) = werte_aus(ruf, k, n) else { return 0 };
+    let Some(werte) = werte_aus(ruf, w, n) else { return 0 };
+    let art = feld_art(&werte);
+    let mut m = crate::value::DhMap::new(art.to_string());
+    for (s, v) in schl.into_iter().zip(werte) {
+        let Value::Str(s) = s else {
+            ruf.fehler = Some(format!("{}: das Modul baut eine MAP mit einem Schluessel, der kein Text ist", ruf.name));
+            return 0;
+        };
+        m.put(s.to_string(), v);
+    }
+    *aus = verweis_geben(ruf, Value::Map(std::rc::Rc::new(std::cell::RefCell::new(m))));
+    1
+}
+
+unsafe extern "C" fn wert_tupel(r: *mut abi::DhRuf, p: *const abi::DhArg, n: usize, aus: *mut abi::DhArg) -> i32 {
+    let Some(ruf) = oben(r) else { return 0 };
+    let Some(werte) = werte_aus(ruf, p, n) else { return 0 };
+    *aus = verweis_geben(ruf, Value::Tuple(std::rc::Rc::new(werte)));
+    1
+}
+
+/// Der Wert hinter `quelle`, oder der Fehler (gesetzt).
+unsafe fn quelle_wert(ruf: &mut Ruf, quelle: *const abi::DhArg) -> Option<Value> {
+    if quelle.is_null() { ruf.fehler = Some(format!("{}: das Modul fragt ein Element von nichts", ruf.name)); return None; }
+    match wert_aus(ruf, &*quelle) {
+        Ok(v) => Some(v),
+        Err(e) => { ruf.fehler = Some(e); None }
+    }
+}
+
+unsafe extern "C" fn wert_element(r: *mut abi::DhRuf, quelle: *const abi::DhArg, i: usize, aus: *mut abi::DhArg) -> i32 {
+    let Some(ruf) = oben(r) else { return 0 };
+    let Some(q) = quelle_wert(ruf, quelle) else { return 0 };
+    let w = match &q {
+        Value::Array(f) => { let f = f.borrow(); if i < f.cells.len() { Some(f.cells.get(i)) } else { None } }
+        Value::Map(m) => m.borrow().entries().get_index(i).map(|(_, v)| v.clone()),
+        Value::Tuple(t) => t.get(i).cloned(),
+        andere => {
+            ruf.fehler = Some(format!("{}: das Modul fragt ein Element von {} -- erwartet ARRAY, MAP oder Tupel", ruf.name, andere.type_name()));
+            return 0;
+        }
+    };
+    let Some(w) = w else {
+        ruf.fehler = Some(format!("{}: der Wert hat kein Element {}", ruf.name, i));
+        return 0;
+    };
+    *aus = verweis_geben(ruf, w);
+    1
+}
+
+unsafe extern "C" fn wert_schluessel(r: *mut abi::DhRuf, quelle: *const abi::DhArg, i: usize, aus: *mut abi::DhArg) -> i32 {
+    let Some(ruf) = oben(r) else { return 0 };
+    let Some(q) = quelle_wert(ruf, quelle) else { return 0 };
+    let k = match &q {
+        Value::Map(m) => m.borrow().entries().get_index(i).map(|(k, _)| k.clone()),
+        andere => {
+            ruf.fehler = Some(format!("{}: das Modul fragt einen Schluessel von {} -- erwartet MAP", ruf.name, andere.type_name()));
+            return 0;
+        }
+    };
+    let Some(k) = k else {
+        ruf.fehler = Some(format!("{}: die MAP hat keinen Eintrag {}", ruf.name, i));
+        return 0;
+    };
+    *aus = verweis_geben(ruf, Value::str_rc(k));
+    1
+}
+
+unsafe extern "C" fn wert_halten(r: *mut abi::DhRuf, w: *const abi::DhArg) -> u64 {
+    let Some(ruf) = oben(r) else { return 0 };
+    let Some(v) = quelle_wert(ruf, w) else { return 0 };
+    let id = FADEN.with(|f| *f) << FADEN_BITS | NAECHSTE_FUNKTION.fetch_add(1, Ordering::Relaxed);
+    GEHALTEN.with(|g| g.borrow_mut().insert(id, v));
+    id
+}
+
+unsafe extern "C" fn wert_holen(r: *mut abi::DhRuf, id: u64, aus: *mut abi::DhArg) -> i32 {
+    let Some(ruf) = oben(r) else { return 0 };
+    let Some(v) = GEHALTEN.with(|g| g.borrow().get(&id).cloned()) else {
+        ruf.fehler = Some(format!("{}: das Modul holt den gehaltenen Wert {}, den es nicht (mehr) gibt", ruf.name, id));
+        return 0;
+    };
+    *aus = verweis_geben(ruf, v);
+    1
+}
+
 // ------------------------------------------------------------- Ereignisse
 //
 // Schnittstelle 2a (docs/intern/entwurf-module-2.md): ein Modul legt aus
@@ -914,6 +1123,7 @@ static API: abi::DhApi = abi::DhApi {
     melden, element, schluessel: map_schluessel, gib_feld, gib_map, gib_bytes, rufen: rueckruf,
     bild_groesse, bild_lesen, bild_schreiben, gib_bild,
     funktion_halten, rufen_gehalten, funktion_loslassen, handle_anlegen, gib_handle_nr, handle_suchen,
+    befehl_rufen, gib_wert, wert_feld, wert_map, wert_tupel, wert_element, wert_schluessel, wert_halten, wert_holen,
 };
 
 /// Ruft ein Befehl eines Moduls Drachenhauch-Code? Ja, wenn seine Signatur
@@ -943,7 +1153,8 @@ pub fn rufen(name: &str, a: &[Value], wirt: &mut dyn Wirt) -> Result<Option<Valu
     vorgemerkte_loslassen();
     // Die Texte leben in `a` (Rc<String>) bis zum Ende des Aufrufs; was
     // kein einfacher Wert ist, kommt mit seinem Typnamen.
-    let args: Vec<abi::DhArg> = a.iter().map(arg_von).collect();
+    // Ab 4 verweist jedes Argument auf seinen Wert (`_frei` = Stelle + 1).
+    let args: Vec<abi::DhArg> = a.iter().enumerate().map(|(i, v)| { let mut x = arg_von(v); x._frei = (i + 1) as u32; x }).collect();
     let mut ruf = Ruf { name: &anzeige, args: a, art_basis, art_anzahl, ergebnis: Value::Nil, fehler: None,
                         halter: Vec::new(), wirt, ruft_code };
     let zeiger = &mut ruf as *mut Ruf as *mut abi::DhRuf;

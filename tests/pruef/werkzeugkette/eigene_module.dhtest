@@ -674,3 +674,66 @@ TRUE TRUE
 3 2 IMAGE TRUE
 TRUE TRUE
 COUNTER_INVERT: das IMAGE-Handle 0 wurde mit IMAGE_FREE freigegeben
+
+=== ein modul ruft befehle der laufzeit und baut werte jeder art
+' Schnittstelle 4 (2026-12-06): COUNTER_RUN ruft einen eingebauten Befehl
+' beim Namen, COUNTER_VEC baut ein VEC2 mit dem Befehl VEC2_NEW, COUNTER_REPORT
+' gibt ein Tupel aus Zahl, gemischtem verschachteltem Feld und MAP zurueck,
+' COUNTER_LEAVES liest Verweise rekursiv, COUNTER_KEEP/TAKE halten einen Wert
+' ueber den Befehl hinaus. Befehle, die Code rufen, gehen nur aus einem
+' Befehl mit FUNCREF oder ruft_code!.
+IMPORT "helfer.dh"
+modulBauen(CWD$(), MODUL_QUELLE)
+dlStarten(["main.dh"])
+PRINT dlCode
+PRINT dlAus;
+PRINT dlErr;
+--- datei main.dh
+IMPORT "counter"
+IMPORT "vec2"
+DIM c AS COUNTER = COUNTER_NEW(3)
+PRINT COUNTER_RUN("ABS", [-7]); " "; COUNTER_RUN("upper$", ["abc"])
+DIM v AS VEC2 = COUNTER_VEC(c)
+PRINT v.x = 3.0; " "; v.y = 6.0; " "; v IS VEC2
+DIM n AS INTEGER
+DIM feld AS ARRAY OF ANY
+DIM m AS MAP OF ANY
+(n, feld, m) = COUNTER_REPORT(c)
+PRINT n; " "; LEN(feld); " "; feld[2]; " "; feld[3]; " "; feld[4][1]
+PRINT MAP_GET(m, "name"); " "; MAP_GET(m, "pos").y = 2.0; " "; COUNTER_GET(MAP_GET(m, "zaehler")); " "; MAP_GET(m, "zaehler") IS COUNTER
+PRINT COUNTER_LEAVES([1, [2, 3, [4]], (5, 6)]); " "; COUNTER_LEAVES(COUNTER_REPORT(c))
+COUNTER_KEEP([10, 20, 30])
+PRINT LEN(COUNTER_TAKE()); " "; COUNTER_TAKE()[2]
+COUNTER_KEEP(VEC2_NEW(7, 8))
+PRINT COUNTER_TAKE().x = 7.0
+TRY
+    PRINT COUNTER_RUN("ABZ", [1])
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT COUNTER_RUN("TIMER_UPDATE", [])
+CATCH e
+    PRINT e
+END TRY
+TRY
+    PRINT COUNTER_RUN("ABS", ["x"])
+CATCH e
+    PRINT e
+END TRY
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/eigene_module.dh"
+CONST MODUL_QUELLE = "{sammlung}/../../../rust/drachenhauch_modul/Cargo.toml"
+--- erwartet
+0
+7 ABC
+TRUE TRUE TRUE
+3 5 drei TRUE drin
+zaehler TRUE 3 TRUE
+6 10
+3 30
+TRUE
+COUNTER_RUN: das Modul ruft den Befehl ABZ, den es nicht gibt. Meintest du ABS?
+COUNTER_RUN: ruft TIMER_UPDATE, der Drachenhauch-Code ausfuehrt, hat aber keinen Parameter AS FUNCREF und steht nicht in ruft_code! des Moduls
+ABS: erwartet Zahl, erhalten STRING

@@ -256,6 +256,79 @@ fn free(r: &mut Ruf) -> Result<(), Fehler> {
     Ok(())
 }
 
+// ---- Schnittstelle 4: Befehle der Laufzeit, Werte jeder Art ----
+
+/// COUNTER_RUN(name, args): den eingebauten Befehl `name` mit den Elementen
+/// von `args` rufen und sein Ergebnis zurueckgeben -- was ein Programm kann,
+/// kann das Modul auch.
+fn run(r: &mut Ruf) -> Result<(), Fehler> {
+    let name = r.text(0)?.to_string();
+    let feld = r.wert(1)?;
+    let args = r.elemente(&feld)?;
+    let w = r.laufzeit(&name, &args)?;
+    r.gib(&w)
+}
+
+/// COUNTER_VEC(counter): ein VEC2 (Stand, doppelter Stand) -- gebaut mit dem
+/// Befehl VEC2_NEW der Laufzeit.
+fn vec(r: &mut Ruf) -> Result<(), Fehler> {
+    let z: &mut Zaehler = r.handle(0, COUNTER)?;
+    let w = z.wert as f64;
+    let v = r.laufzeit("VEC2_NEW", &[Wert::Zahl(w), Wert::Zahl(w * 2.0)])?;
+    r.gib(&v)
+}
+
+/// COUNTER_REPORT(counter): ein Tupel (Stand, gemischtes Feld, MAP mit VEC2).
+fn report(r: &mut Ruf) -> Result<(), Fehler> {
+    let z: &mut Zaehler = r.handle(0, COUNTER)?;
+    let w = z.wert;
+    let innen = r.feld_bauen(&[Wert::Ganz(w), Wert::Text("drin".into())])?;
+    let feld = r.feld_bauen(&[Wert::Ganz(1), Wert::Zahl(2.5), Wert::Text("drei".into()), Wert::Bool(true), innen])?;
+    let v = r.laufzeit("VEC2_NEW", &[Wert::Zahl(1.0), Wert::Zahl(2.0)])?;
+    let map = r.map_bauen(&[("name".into(), Wert::Text("zaehler".into())), ("pos".into(), v),
+                            ("zaehler".into(), Wert::Handle(COUNTER, r.ganz(0)?))])?;
+    let t = r.tupel_bauen(&[Wert::Ganz(w), feld, map])?;
+    r.gib(&t)
+}
+
+/// COUNTER_LEAVES(data): wie viele einfache Werte in einem verschachtelten
+/// Feld, Tupel oder einer MAP stecken -- liest Verweise rekursiv.
+fn leaves(r: &mut Ruf) -> Result<(), Fehler> {
+    fn zaehlen(r: &Ruf, w: &Wert) -> Result<i64, Fehler> {
+        match w {
+            Wert::Verweis(v) if matches!(v.art(), "ARRAY" | "MAP") || v.art().eq_ignore_ascii_case("tuple") => {
+                let mut n = 0;
+                for e in r.elemente(w)? { n += zaehlen(r, &e)?; }
+                Ok(n)
+            }
+            _ => Ok(1),
+        }
+    }
+    let w = r.wert(0)?;
+    let n = zaehlen(r, &w)?;
+    r.gib_ganz(n);
+    Ok(())
+}
+
+static GEHALTEN: std::sync::Mutex<Option<Funktion>> = std::sync::Mutex::new(None);
+
+/// COUNTER_KEEP(value): einen Wert jeder Art ueber den Befehl hinaus halten.
+fn keep(r: &mut Ruf) -> Result<(), Fehler> {
+    let w = r.wert(0)?;
+    let g = r.halte_wert(&w)?;
+    if let Some(alt) = GEHALTEN.lock().unwrap().replace(g) { alt.loslassen(); }
+    Ok(())
+}
+
+/// COUNTER_TAKE(): den gehaltenen Wert zurueckgeben (NIL, wenn keiner).
+fn take(r: &mut Ruf) -> Result<(), Fehler> {
+    let w = match GEHALTEN.lock().unwrap().as_ref() {
+        Some(g) => r.hole(g)?,
+        None => Wert::Nil,
+    };
+    r.gib(&w)
+}
+
 modul!("counter",
     befehle: [
         befehl!("COUNTER_NEW", "COUNTER_NEW(start: INTEGER = 0) AS COUNTER", neu),
@@ -279,9 +352,15 @@ modul!("counter",
         befehl!("COUNTER_UNWATCH", "COUNTER_UNWATCH(counter: COUNTER)", unwatch),
         befehl!("COUNTER_PAIR", "COUNTER_PAIR(start: INTEGER) AS ARRAY OF INTEGER", pair),
         befehl!("COUNTER_LAST", "COUNTER_LAST() AS COUNTER", last),
+        befehl!("COUNTER_RUN", "COUNTER_RUN(name: STRING, args: ARRAY)", run),
+        befehl!("COUNTER_VEC", "COUNTER_VEC(counter: COUNTER) AS VEC2", vec),
+        befehl!("COUNTER_REPORT", "COUNTER_REPORT(counter: COUNTER)", report),
+        befehl!("COUNTER_LEAVES", "COUNTER_LEAVES(data) AS INTEGER", leaves),
+        befehl!("COUNTER_KEEP", "COUNTER_KEEP(value)", keep),
+        befehl!("COUNTER_TAKE", "COUNTER_TAKE()", take),
     ],
     arten: [art!("COUNTER", "COUNTER_FREE", Zaehler)],
-    abi: 3);
+    abi: 4);
 
 // Befehle, die eine gehaltene Funktion rufen, ohne einen Parameter AS
 // FUNCREF zu haben (Schnittstelle 3) -- sie laufen nie als Maschinencode.
