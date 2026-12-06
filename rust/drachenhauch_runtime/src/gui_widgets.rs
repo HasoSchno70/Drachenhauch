@@ -984,7 +984,8 @@ impl Gui {
             Kind::ListBox => Ok(w.list.as_ref().map(|l| l.doppel).unwrap_or(false)),
             Kind::Table => Ok(w.tbl.as_ref().map(|t| t.doppel).unwrap_or(false)),
             Kind::Tree => Ok(w.tree.as_ref().map(|t| t.doppel).unwrap_or(false)),
-            _ => Err("GUI_DOUBLE_CLICKED: nur fuer Listen, Tabellen und Baeume (GUI_LISTBOX, GUI_TABLE, GUI_TREE)".into()),
+            Kind::Card => Ok(w.doppelt),
+            _ => Err("GUI_DOUBLE_CLICKED: nur fuer Listen, Tabellen, Baeume und Karten (GUI_LISTBOX, GUI_TABLE, GUI_TREE, GUI_CARD)".into()),
         }
     }
     /// Zeilenhoehe einer Liste: 22 Punkte, mit eigener Schriftgroesse

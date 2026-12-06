@@ -502,7 +502,7 @@ Native, blockierende Standarddialoge (kein IMPORT nötig — wie die Datei-Dialo
 | `GUI_LISTBOX_EDIT(lb, i)` | — | Eintrag i umbenennen: Eingabefeld über der Zeile, alles markiert |
 | `GUI_LISTBOX_EDITED(lb)` | INTEGER | in diesem Bild umbenannter Eintrag, -1 = keiner |
 | `GUI_LISTBOX_EDITING(lb)` | INTEGER | Eintrag, der gerade umbenannt wird, -1 = keiner |
-| `GUI_DOUBLE_CLICKED(lb)` | BOOLEAN | Doppelklick (oder Enter) auf einen Eintrag, ein Bild lang; auch für Tabellen und Bäume |
+| `GUI_DOUBLE_CLICKED(lb)` | BOOLEAN | Doppelklick (oder Enter) auf einen Eintrag, ein Bild lang; auch für Tabellen, Bäume und Kacheln (`GUI_CARD`) |
 | `GUI_IMAGE(win, x, y, w, h, image)` | GUI_WIDGET | Bild oder Symbol im Fenster |
 | `GUI_SET_IMAGE(widget, image)` | — | Bild austauschen (auch das einer Kachel) |
 | `GUI_CARD(win, x, y, w, h, image[, title$[, text$]])` | GUI_WIDGET | Kachel: Bild oben, Titel, Beschreibung -- das Ganze ist ein Knopf (`GUI_CLICKED`, Enter/Leertaste); `image` -1 = ohne |
@@ -3204,7 +3204,10 @@ ist `DELTA()` fest 1/60 s, jede Aufnahme zeigt also dieselbe Stufe.
 Eine Kachel (`GUI_CARD`) zeigt ein Bild, darunter einen Titel und eine
 Beschreibung -- und nimmt **überall** den Klick an, nicht nur auf einem
 Knopf darunter. Unter der Maus hebt sie sich und bekommt einen Akzentrahmen,
-gedrückt sinkt sie; mit Fokus lösen Enter und Leertaste sie aus.
+gedrückt sinkt sie; mit Fokus lösen Enter und Leertaste sie aus. Ein
+Doppelklick meldet sich ein Bild lang über `GUI_DOUBLE_CLICKED(k)` (der
+erste Klick ist dabei schon ein `GUI_CLICKED`) -- in einer Bildergalerie
+etwa „groß ansehen“.
 
 ```basic
 DIM k AS GUI_WIDGET

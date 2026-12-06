@@ -502,7 +502,7 @@ Native, blocking standard dialogs (no IMPORT needed — like the file dialogs):
 | `GUI_LISTBOX_EDIT(lb, i)` | — | rename entry i: input field over the row, everything selected |
 | `GUI_LISTBOX_EDITED(lb)` | INTEGER | entry renamed in this frame, -1 = none |
 | `GUI_LISTBOX_EDITING(lb)` | INTEGER | entry currently being renamed, -1 = none |
-| `GUI_DOUBLE_CLICKED(lb)` | BOOLEAN | double click (or Enter) on an entry, for one frame; also for tables and trees |
+| `GUI_DOUBLE_CLICKED(lb)` | BOOLEAN | double click (or Enter) on an entry, for one frame; also for tables, trees and cards (`GUI_CARD`) |
 | `GUI_IMAGE(win, x, y, w, h, image)` | GUI_WIDGET | image or icon in the window |
 | `GUI_SET_IMAGE(widget, image)` | — | replace the image (also that of a card) |
 | `GUI_CARD(win, x, y, w, h, image[, title$[, text$]])` | GUI_WIDGET | card: image at the top, title, description -- the whole thing is a button (`GUI_CLICKED`, Enter/Space); `image` -1 = without |
@@ -3187,7 +3187,10 @@ The calculation uses the real frame time (`DELTA()`), not frames: at
 A card (`GUI_CARD`) shows an image, below it a title and a
 description -- and accepts the click **everywhere**, not just on a
 button below it. Under the mouse it lifts and gets an accent border,
-pressed it sinks; with focus, Enter and the space bar trigger it.
+pressed it sinks; with focus, Enter and the space bar trigger it. A
+double click is reported for one frame by `GUI_DOUBLE_CLICKED(k)` (the
+first click is already a `GUI_CLICKED`) -- in an image gallery, say,
+"view large".
 
 ```basic
 DIM k AS GUI_WIDGET

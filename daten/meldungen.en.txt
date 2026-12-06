@@ -1258,7 +1258,7 @@ GUI_TOOLBAR_ITEM_X: Eintrag {} steht im Ueberlauf (>>), die Leiste ist zu schmal
 GUI_STATUSBAR_ADD: Breite muss >= 0 sein (0 = teilt sich den Rest)	GUI_STATUSBAR_ADD: width must be >= 0 (0 = shares the rest)
 GUI_STATUSBAR_FIELD_X: Feld {} gibt es nicht	GUI_STATUSBAR_FIELD_X: there is no field {}
 {}: Teil {} gibt es nicht ({} Teile)	{}: there is no part {} ({} parts)
-GUI_DOUBLE_CLICKED: nur fuer Listen, Tabellen und Baeume (GUI_LISTBOX, GUI_TABLE, GUI_TREE)	GUI_DOUBLE_CLICKED: only for lists, tables and trees (GUI_LISTBOX, GUI_TABLE, GUI_TREE)
+GUI_DOUBLE_CLICKED: nur fuer Listen, Tabellen, Baeume und Karten (GUI_LISTBOX, GUI_TABLE, GUI_TREE, GUI_CARD)	GUI_DOUBLE_CLICKED: only for lists, tables, trees and cards (GUI_LISTBOX, GUI_TABLE, GUI_TREE, GUI_CARD)
 {}: starts, laengen und farben muessen gleich lang sein ({}, {}, {})	{}: starts, lengths and colors must have the same length ({}, {}, {})
 {}: ein Dateibaum benennt keine Dateien um -- das Programm tut es (RENAME) und der Baum zeigt es	{}: a file tree does not rename files -- the program does it (RENAME) and the tree shows it
 {}: Knoten {} gibt es nicht	{}: there is no node {}
