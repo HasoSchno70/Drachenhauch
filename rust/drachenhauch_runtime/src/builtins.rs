@@ -1366,10 +1366,15 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "randomize" => {
             // `RANDOMIZE(TIMER())` -- das klassische Idiom -- reicht eine
             // Kommazahl herein. Deren Bits sind ein ebenso guter Startwert.
+            // Die Saat geht UNVERAENDERT in den Zustand: xorshift64 braucht
+            // nur einen Zustand ungleich 0 (das faengt `next_rand` ab), kein
+            // ungerades. Bis 2026.60 stand hier `| 1` -- RANDOMIZE(102) und
+            // RANDOMIZE(103) lieferten dieselbe Folge (Bildzwilling, Befund 1).
+            // Ungerade Saaten liefern dieselbe Folge wie vorher.
             let seed = if a.is_empty() { seed_from_time() }
-                else if let Value::Float(f) = &a[0] { f.to_bits() | 1 }
-                else { a_int(a, 0, "RANDOMIZE")? as u64 | 1 };
-            RNG.with(|s| s.set(if seed == 0 { 1 } else { seed }));
+                else if let Value::Float(f) = &a[0] { f.to_bits() }
+                else { a_int(a, 0, "RANDOMIZE")? as u64 };
+            RNG.with(|s| s.set(seed));
             Ok(Value::Nil)
         }
         "randint" => {
