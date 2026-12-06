@@ -244,6 +244,7 @@ Mit VAL() in eine Zahl umwandeln.	Convert to a number with VAL().
 Ein Vergleich wie `x > 0` liefert einen BOOLEAN.	A comparison like `x > 0` gives a BOOLEAN.
 BOOLEAN ist in Drachenhauch keine Zahl -- mit IIF(b, 1, 0) umwandeln.	BOOLEAN is not a number in Drachenhauch -- convert with IIF(b, 1, 0).
 '{}' ist als {} angesagt, rechts steht {}. Das bricht beim Laufen ab ('erwartet {}, erhalten {}').{}	'{}' is declared as {}, the right side is {}. That stops the program when it runs ('expected {}, got {}').{}
+{} ist als {} angesagt, ein Element bekommt hier {}. Das bricht beim Laufen ab ('erwartet {}, erhalten {}').{}	{} is declared as {}, an element gets {} here. That stops the program when it runs ('expected {}, got {}').{}
 {} hat kein Mitglied '{}' -- weder {} selbst noch eine ihrer Eltern- oder Kindklassen. [[Diese Methode]] gibt es nicht, der Zugriff bricht beim Laufen ab.{}	{1} has no member '{2}' -- neither {3} itself nor one of its parent or child classes. This method does not exist, the access stops the program when it runs.{4}
 {} hat kein Mitglied '{}' -- weder {} selbst noch eine ihrer Eltern- oder Kindklassen. [[Dieses Feld]] gibt es nicht, der Zugriff bricht beim Laufen ab.{}	{1} has no member '{2}' -- neither {3} itself nor one of its parent or child classes. This field does not exist, the access stops the program when it runs.{4}
 Meintest du '{}'?	Did you mean '{}'?
