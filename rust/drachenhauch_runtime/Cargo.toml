@@ -117,7 +117,7 @@ raylib = { package = "sola-raylib", version = "6.4", optional = true, default-fe
 # db-Modul: SQLite (bundled = eigenes sqlite3.c, kein System-SQLite noetig).
 rusqlite = { version = "0.43", features = ["bundled"], optional = true }
 # html-Modul: blockierender HTTP-Client (rustls-TLS fuer https).
-ureq = { version = "2", optional = true }
+ureq = { version = "3", optional = true }
 # smtp-Modul: E-Mail verschicken. Das Protokoll selbst ist std::net, aber
 # ohne TLS ist es heute unbrauchbar -- jeder Anbieter verlangt STARTTLS oder
 # TLS-von-Anfang-an. rustls und webpki-roots liegen ueber ureq ohnehin schon

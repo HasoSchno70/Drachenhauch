@@ -971,6 +971,9 @@ DB_GET_FLOAT: Spalte {} ist {}, nicht Zahl	DB_GET_FLOAT: column {} is {}, not a 
 DB_GET_BOOL: Spalte {} ist {}, nicht 0/1	DB_GET_BOOL: column {} is {}, not 0/1
 {}: Host '{}' nicht aufloesbar	{}: host '{}' cannot be resolved
 HTTP_REQUEST: unbekannte Methode '{}' (erlaubt: {})	HTTP_REQUEST: unknown method '{}' (allowed: {})
+ungueltige URL '{}'	invalid URL '{}'
+erwartet eine Adresse mit http:// oder https://	expected an address with http:// or https://
+HTTP_SET_HEADER: Kopfzeile '{}': {}	HTTP_SET_HEADER: header '{}': {}
 HTTP_DOWNLOAD: Datei nicht schreibbar: {}	HTTP_DOWNLOAD: file not writable: {}
 HTTPD_START: Port {} nicht belegbar: {}	HTTPD_START: port {} cannot be used: {}
 Anfrage zu gross	request too large

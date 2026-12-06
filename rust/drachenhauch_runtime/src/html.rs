@@ -31,21 +31,29 @@ pub struct HttpErr {
     pub headers: Vec<(String, String)>,
 }
 
-fn collect_headers(resp: &ureq::Response) -> Vec<(String, String)> {
-    resp.headers_names()
-        .into_iter()
-        .filter_map(|n| resp.header(&n).map(|v| (n.to_lowercase(), v.to_string())))
+/// Eine Antwort von ureq (seit ureq 3 die des Crates `http`).
+type Antwort = ureq::http::Response<ureq::Body>;
+
+/// Die Kopfzeilen in der Reihenfolge der Antwort, Namen klein (das liefert
+/// `http` schon so). Ein Wert, der kein UTF-8 ist, kommt verlustbehaftet
+/// mit, statt die ganze Zeile zu verlieren.
+fn collect_headers(resp: &Antwort) -> Vec<(String, String)> {
+    resp.headers()
+        .iter()
+        .map(|(n, v)| (n.as_str().to_string(), String::from_utf8_lossy(v.as_bytes()).into_owned()))
         .collect()
 }
 
-fn finish(resp: ureq::Response) -> Result<HttpResult, HttpErr> {
-    let status = resp.status() as i64;
+fn finish(resp: Antwort) -> Result<HttpResult, HttpErr> {
+    let status = resp.status().as_u16() as i64;
     let headers = collect_headers(&resp);
     let mut body = Vec::new();
     // `.ok()` hier wuerde einen abgebrochenen Transfer (Verbindung weg
     // mitten im Body) verschlucken -- Status bliebe z.B. 200 und der Aufrufer
     // haette einen still abgeschnittenen Body, ohne jeden Hinweis darauf.
-    let mut limited = resp.into_reader().take(MAX_READ_BYTES as u64 + 1);
+    // `into_reader` hat keine eigene Grenze (anders als `read_to_vec` mit
+    // 10 MB); die Grenze ist diese hier.
+    let mut limited = resp.into_body().into_reader().take(MAX_READ_BYTES as u64 + 1);
     match limited.read_to_end(&mut body) {
         Ok(_) if body.len() > MAX_READ_BYTES => Err(HttpErr {
             msg: format!("HTTP-Antwort ueberschreitet das Limit von {} Byte", MAX_READ_BYTES),
@@ -72,41 +80,53 @@ pub fn meldung(fn_: &str, msg: String) -> String {
     if hat_befehl { msg } else { format!("{}: {}", fn_, msg) }
 }
 
+/// Eine Antwort mit Fehlerstatus (4xx/5xx) als Fehler. Seit ureq 3 meldet
+/// ureq den Status nicht selbst (`http_status_as_error(false)`), damit die
+/// Kopfzeilen der Antwort erhalten bleiben.
+fn status_fehler(resp: &Antwort, url: &str) -> HttpErr {
+    let s = resp.status();
+    HttpErr {
+        msg: format!("HTTP {} {} - {}", s.as_u16(), s.canonical_reason().unwrap_or(""), url),
+        status: s.as_u16() as i64,
+        headers: collect_headers(resp),
+    }
+}
+
 fn map_err(e: ureq::Error, url: &str) -> HttpErr {
-    match e {
-        ureq::Error::Status(code, resp) => {
-            let headers = collect_headers(&resp);
-            HttpErr {
-                msg: format!("HTTP {} {} - {}", code, resp.status_text(), url),
-                status: code as i64,
-                headers,
-            }
-        }
-        ureq::Error::Transport(t) => {
-            // Ohne Verbindung (kein Netz, falscher Rechner, niemand am Port)
-            // ein Wort, was das heisst -- die Meldung von ureq ist englisch.
-            let zeit_um = {
-                use std::error::Error;
-                t.source().and_then(|s| s.downcast_ref::<std::io::Error>())
-                    .map(|io| matches!(io.kind(), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock))
-                    .unwrap_or(false)
-            };
-            let hinweis = match t.kind() {
-                ureq::ErrorKind::ConnectionFailed | ureq::ErrorKind::Dns =>
-                    " -- keine Verbindung: kein Netz, oder der Server ist nicht erreichbar",
-                _ if zeit_um => " -- keine Antwort in der Zeitgrenze (HTTP_TIMEOUT)",
-                _ => "",
-            };
-            // Die Meldung von ureq nennt die URL schon, wenn sie sich lesen
-            // liess; sonst stand sie doppelt da (Buch "Fenster, Formulare,
-            // Daten", Kapitel 16).
-            let msg = if t.url().is_some() {
-                format!("{}{}", t, hinweis)
-            } else {
-                format!("{} - {}{}", t, url, hinweis)
-            };
-            HttpErr { msg, status: 0, headers: vec![] }
-        }
+    use std::io::ErrorKind as K;
+    // Ohne Verbindung (kein Netz, falscher Rechner, niemand am Port)
+    // ein Wort, was das heisst -- die Meldung von ureq ist englisch.
+    let io_art = match &e {
+        ureq::Error::Io(io) => Some(io.kind()),
+        _ => None,
+    };
+    let hinweis = match (&e, io_art) {
+        (ureq::Error::ConnectionFailed | ureq::Error::HostNotFound, _)
+        | (_, Some(K::ConnectionRefused | K::ConnectionReset | K::ConnectionAborted
+            | K::NotConnected | K::AddrNotAvailable | K::HostUnreachable | K::NetworkUnreachable)) =>
+            " -- keine Verbindung: kein Netz, oder der Server ist nicht erreichbar",
+        (ureq::Error::Timeout(_), _) | (_, Some(K::TimedOut | K::WouldBlock)) =>
+            " -- keine Antwort in der Zeitgrenze (HTTP_TIMEOUT)",
+        _ => "",
+    };
+    if matches!(e, ureq::Error::BadUri(_) | ureq::Error::Http(_)) {
+        return url_fehler(url);
+    }
+    // Die Meldung von ureq 3 nennt die URL nicht; sie steht hier genau einmal
+    // und vorn, wie bei ureq 2 (Buch "Fenster, Formulare, Daten", Kapitel 16:
+    // "Keine Antwort: HTTP_RESULT:", die Adresse, was das System sagt, dann
+    // der Hinweis).
+    HttpErr { msg: format!("{}: {}{}", url, e, hinweis), status: 0, headers: vec![] }
+}
+
+/// Eine URL, mit der sich keine Anfrage bauen laesst (kein Schema, kaputte
+/// Zeichen). ureq 2 sagte es englisch ("Bad URL: failed to parse URL ..."),
+/// ureq 3 anders englisch -- jetzt mit einem Wort, was fehlt.
+fn url_fehler(url: &str) -> HttpErr {
+    HttpErr {
+        msg: format!("ungueltige URL '{}' -- erwartet eine Adresse mit http:// oder https://", url),
+        status: 0,
+        headers: vec![],
     }
 }
 
@@ -152,20 +172,57 @@ impl Anfrage {
     }
 }
 
-/// Der Client einer Anfrage: ohne eigene CA der gemeinsame, mit ihr einer,
+/// Der Client einer Anfrage, mit ihrer Zeitgrenze; mit eigener CA einer,
 /// der NUR ihr glaubt.
-fn agent(ca: Option<&str>) -> Result<ureq::Agent, HttpErr> {
-    let Some(pfad) = ca else { return Ok(ureq::agent()) };
+///
+/// Was ureq 3 anders vorgibt als ureq 2, ist hier auf den alten Stand
+/// gesetzt: kein Proxy aus der Umgebung (ureq 3 liest `HTTP_PROXY` & Co.),
+/// hoechstens 5 Weiterleitungen (ureq 3: 10), ein Fehlerstatus ist eine
+/// Antwort (entschieden wird in `http_request`). Die Zeitgrenze gilt fuer
+/// die ganze Anfrage samt Rumpf wie `timeout` in ureq 2.
+fn agent(ca: Option<&str>, timeout_ms: u64) -> Result<ureq::Agent, HttpErr> {
+    let konfig = ureq::Agent::config_builder()
+        .proxy(None)
+        .max_redirects(5)
+        .http_status_as_error(false)
+        .user_agent(USER_AGENT)
+        .timeout_global(Some(Duration::from_millis(timeout_ms)));
+    let Some(pfad) = ca else { return Ok(konfig.build().new_agent()) };
     #[cfg(feature = "net")]
     {
         let fehler = |msg: String| HttpErr { msg, status: 0, headers: vec![] };
-        let k = crate::tls::konfig(crate::tls::wurzeln(Some(pfad), "NET_SET_TLS_CA").map_err(fehler)?, "NET_SET_TLS_CA").map_err(fehler)?;
-        Ok(ureq::AgentBuilder::new().tls_config(std::sync::Arc::new(k)).build())
+        let wurzeln: Vec<ureq::tls::Certificate<'static>> =
+            crate::tls::ca_zertifikate(pfad, "NET_SET_TLS_CA").map_err(fehler)?
+                .iter().map(|z| ureq::tls::Certificate::from_der(z.as_ref()).to_owned()).collect();
+        let tls = ureq::tls::TlsConfig::builder()
+            .root_certs(ureq::tls::RootCerts::Specific(std::sync::Arc::new(wurzeln)))
+            .build();
+        Ok(konfig.tls_config(tls).build().new_agent())
     }
     #[cfg(not(feature = "net"))]
     {
         Err(HttpErr { msg: format!("NET_SET_TLS_CA: {} -- eine eigene CA braucht den Bau mit net", pfad), status: 0, headers: vec![] })
     }
+}
+
+/// Baut die Anfrage fuer ureq. Kopfzeilen ERSETZEN eine gleichnamige (wie
+/// `set` in ureq 2; `http::request::Builder::header` haengte sie an), so
+/// gewinnt die eigene `User-Agent`-Zeile ueber die Vorgabe.
+fn anfrage_bauen<B>(methode: &str, url: &str, header: &[(String, String)], body: B)
+    -> Result<ureq::http::Request<B>, HttpErr>
+{
+    use ureq::http::header::{HeaderName, HeaderValue};
+    let fehler = |msg: String| HttpErr { msg, status: 0, headers: vec![] };
+    let mut r = ureq::http::Request::builder().method(methode).uri(url).body(body)
+        .map_err(|_| url_fehler(url))?;
+    for (k, v) in header {
+        let name = HeaderName::from_bytes(k.as_bytes())
+            .map_err(|e| fehler(format!("HTTP_SET_HEADER: Kopfzeile '{}': {}", k, e)))?;
+        let wert = HeaderValue::from_bytes(v.as_bytes())
+            .map_err(|e| fehler(format!("HTTP_SET_HEADER: Kopfzeile '{}': {}", k, e)))?;
+        r.headers_mut().insert(name, wert);
+    }
+    Ok(r)
 }
 
 /// Prueft eine Kopfzeile, bevor sie ins Protokoll geht.
@@ -196,22 +253,24 @@ pub fn http_request(anfrage: &Anfrage) -> Result<HttpResult, HttpErr> {
             return Err(HttpErr { msg, status: 0, headers: vec![] });
         }
     }
-    let mut r = agent(anfrage.ca.as_deref())?.request(&m, &anfrage.url)
-        .timeout(Duration::from_millis(anfrage.timeout));
-    // Vorgabe zuerst, damit eine eigene Kopfzeile gleichen Namens sie
-    // ueberschreibt (`ureq::set` ersetzt).
-    r = r.set("User-Agent", USER_AGENT);
-    for (k, v) in &anfrage.header {
-        r = r.set(k, v);
-    }
+    let a = agent(anfrage.ca.as_deref(), anfrage.timeout)?;
+    // Die Vorgabe `User-Agent` setzt der Agent; eine eigene Kopfzeile
+    // gleichen Namens gewinnt (ureq setzt seine nur, wo keine steht).
     // KEIN geratener Content-Type: welchen Typ ein Rumpf hat, weiss nur der
     // Aufrufer. Ein falsch geratenes "application/json" waere schlimmer als
     // gar keines -- es setzte eine Behauptung in die Welt, die der Aufrufer
     // nicht mehr zurueckziehen kann, ohne sie zu kennen.
-    let antwort = if anfrage.body.is_empty() { r.call() } else { r.send_bytes(&anfrage.body) };
+    // Ohne Rumpf `()`: ein leerer `&[u8]` schickte bei GET ein
+    // `Content-Length: 0` mit, das ureq 2 nicht schickte.
+    let antwort = if anfrage.body.is_empty() {
+        a.run(anfrage_bauen(&m, &anfrage.url, &anfrage.header, ())?)
+    } else {
+        a.run(anfrage_bauen(&m, &anfrage.url, &anfrage.header, anfrage.body.as_slice())?)
+    };
     match antwort {
+        Ok(resp) if resp.status().as_u16() >= 400 && !anfrage.fehlerstatus_als_antwort =>
+            Err(status_fehler(&resp, &anfrage.url)),
         Ok(resp) => finish(resp),
-        Err(ureq::Error::Status(_, resp)) if anfrage.fehlerstatus_als_antwort => finish(resp),
         Err(e) => Err(map_err(e, &anfrage.url)),
     }
 }
@@ -245,21 +304,19 @@ pub fn http_download(anfrage: &Anfrage, path: &str) -> Result<HttpDownloadResult
         }
     }
     let url = anfrage.url.as_str();
-    let mut r = agent(anfrage.ca.as_deref())?.get(url)
-        .timeout(Duration::from_millis(anfrage.timeout))
-        .set("User-Agent", USER_AGENT);
-    for (k, v) in &anfrage.header {
-        r = r.set(k, v);
+    let a = agent(anfrage.ca.as_deref(), anfrage.timeout)?;
+    let resp = a.run(anfrage_bauen("GET", url, &anfrage.header, ())?).map_err(|e| map_err(e, url))?;
+    if resp.status().as_u16() >= 400 {
+        return Err(status_fehler(&resp, url));
     }
-    let resp = r.call().map_err(|e| map_err(e, url))?;
-    let status = resp.status() as i64;
+    let status = resp.status().as_u16() as i64;
     let headers = collect_headers(&resp);
     let file = std::fs::File::create(path).map_err(|e| HttpErr {
         msg: format!("HTTP_DOWNLOAD: Datei nicht schreibbar: {}", e),
         status, headers: headers.clone(),
     })?;
     let mut writer = std::io::BufWriter::new(file);
-    let mut reader = resp.into_reader();
+    let mut reader = resp.into_body().into_reader();
     match std::io::copy(&mut reader, &mut writer) {
         Ok(bytes) => Ok(HttpDownloadResult { status, headers, bytes: bytes as i64 }),
         Err(e) => {
@@ -555,5 +612,101 @@ mod tests {
         assert_eq!(html_text("1 <2 und x</ y"), "1 <2 und x</ y");
         assert_eq!(html_text("<p>x</p><!-- k -->y<br/>z"), "xy\nz");
         assert_eq!(html_text("a<b>fett</b>"), "afett");
+    }
+
+    // Ein selbst ausgestelltes Zertifikat fuer 127.0.0.1 (EC P-256, gueltig
+    // bis 2126, CA:FALSE) und sein Schluessel -- NUR fuer diese Tests, es
+    // schuetzt nichts. Erzeugt 2026-12-06 mit
+    // `openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes
+    //  -days 36500` (subjectAltName IP:127.0.0.1, extendedKeyUsage serverAuth).
+    #[cfg(feature = "net")]
+    const TEST_ZERT: &str = "-----BEGIN CERTIFICATE-----
+MIIBkjCCATegAwIBAgIUGnRurYyqGCYUhb+l1lGWc4DY2oowCgYIKoZIzj0EAwIw
+FDESMBAGA1UEAwwJMTI3LjAuMC4xMCAXDTI2MTIwNjEzNTUxMVoYDzIxMjYxMTEy
+MTM1NTExWjAUMRIwEAYDVQQDDAkxMjcuMC4wLjEwWTATBgcqhkjOPQIBBggqhkjO
+PQMBBwNCAATuhbBWKs4Z8JZOz7lhyYiueyk1usmF3FVW7m+hiqONOgHT7gVGjgc0
+4zLUjiWIeNF6CuXxv/nOxoInYz+S+F57o2UwYzAMBgNVHRMBAf8EAjAAMA4GA1Ud
+DwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDATAPBgNVHREECDAGhwR/AAAB
+MB0GA1UdDgQWBBTfgQLFtFcHJBRPaOQKhDGXvaLJBjAKBggqhkjOPQQDAgNJADBG
+AiEAnbXBzQv9d0C6kwv3835hu8CXwWCNG0Fgb1fUt7MRFxsCIQD3RtF+EcBP7ImI
+3VANMMjzMNyztUTEpyfZNuPZ04xJ8Q==
+-----END CERTIFICATE-----
+";
+    #[cfg(feature = "net")]
+    const TEST_SCHLUESSEL: &str = "-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgOxtnH5XecAzhmwSd
+Wgd4KHsA7TZu+nSZ/udaTaihZaGhRANCAATuhbBWKs4Z8JZOz7lhyYiueyk1usmF
+3FVW7m+hiqONOgHT7gVGjgc04zLUjiWIeNF6CuXxv/nOxoInYz+S+F57
+-----END PRIVATE KEY-----
+";
+
+    /// Ein HTTPS-Server auf 127.0.0.1 fuer `n` Verbindungen; jede bekommt
+    /// ihren eigenen Anfragekopf als Rumpf zurueck. Scheitert ein Handschlag
+    /// (der Client glaubt dem Zertifikat nicht), geht es mit der naechsten
+    /// Verbindung weiter.
+    #[cfg(feature = "net")]
+    fn tls_echo(n: usize) -> (u16, std::thread::JoinHandle<()>) {
+        use rustls::pki_types::{pem::PemObject, CertificateDer, PrivateKeyDer};
+        use std::io::Write;
+        let zert = CertificateDer::from_pem_slice(TEST_ZERT.as_bytes()).unwrap();
+        let schl = PrivateKeyDer::from_pem_slice(TEST_SCHLUESSEL.as_bytes()).unwrap();
+        let konfig = std::sync::Arc::new(
+            rustls::ServerConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
+                .with_safe_default_protocol_versions().unwrap()
+                .with_no_client_auth()
+                .with_single_cert(vec![zert], schl).unwrap());
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        let h = std::thread::spawn(move || {
+            for _ in 0..n {
+                let Ok((tcp, _)) = l.accept() else { return };
+                tcp.set_read_timeout(Some(Duration::from_secs(5))).ok();
+                let mut s = rustls::StreamOwned::new(rustls::ServerConnection::new(konfig.clone()).unwrap(), tcp);
+                let mut kopf = Vec::new();
+                let mut b = [0u8; 1];
+                while !kopf.ends_with(b"\r\n\r\n") {
+                    match s.read(&mut b) { Ok(1) => kopf.push(b[0]), _ => break }
+                }
+                if !kopf.ends_with(b"\r\n\r\n") { continue; }
+                let antwort = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", kopf.len());
+                let _ = s.write_all(antwort.as_bytes()).and_then(|_| s.write_all(&kopf)).and_then(|_| s.flush());
+                s.conn.send_close_notify();
+                let _ = s.flush();
+            }
+        });
+        (port, h)
+    }
+
+    /// HTTPS mit eigener CA (NET_SET_TLS_CA): mit ihr gelingt der Abruf, die
+    /// eigene Kopfzeile ersetzt die Vorgabe, und ein GET ohne Rumpf schickt
+    /// keine Laenge mit. Ohne sie glaubt der Client dem Zertifikat nicht --
+    /// er nimmt dann die oeffentlichen Wurzeln, nicht die Datei.
+    #[cfg(feature = "net")]
+    #[test]
+    fn https_mit_eigener_ca() {
+        let ca = std::env::temp_dir().join(format!("dhrt_html_ca_{}.pem", std::process::id()));
+        std::fs::write(&ca, TEST_ZERT).unwrap();
+        let (port, h) = tls_echo(3);
+        let url = format!("https://127.0.0.1:{}/pfad", port);
+
+        let mut a = Anfrage::neu("GET", &url);
+        a.ca = Some(ca.to_string_lossy().into_owned());
+        let r = http_request(&a).unwrap_or_else(|e| panic!("mit CA: {}", e.msg));
+        let kopf = String::from_utf8_lossy(&r.body).to_lowercase();
+        assert_eq!(r.status, 200);
+        assert!(kopf.starts_with("get /pfad http/1.1\r\n"), "{}", kopf);
+        assert!(kopf.contains("user-agent: drachenhauch/"), "{}", kopf);
+        assert!(!kopf.contains("content-length"), "GET ohne Rumpf: {}", kopf);
+
+        a.header = vec![("User-Agent".into(), "Mein/1".into())];
+        let r = http_request(&a).unwrap_or_else(|e| panic!("eigener user-agent: {}", e.msg));
+        let kopf = String::from_utf8_lossy(&r.body).to_lowercase();
+        assert_eq!(kopf.matches("user-agent:").count(), 1, "{}", kopf);
+        assert!(kopf.contains("user-agent: mein/1\r\n"), "{}", kopf);
+
+        let e = http_request(&Anfrage::neu("GET", &url)).err().expect("ohne CA darf es nicht gelingen");
+        assert!(e.msg.starts_with(&url), "{}", e.msg);
+        let _ = h.join();
+        let _ = std::fs::remove_file(&ca);
     }
 }
