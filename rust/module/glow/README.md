@@ -8,7 +8,7 @@ Taschenlampen und Wände, die weiche Schatten werfen, eine Lichtkarte, die
 über die Szene kommt, und die Helligkeit an jedem Punkt für Schleichspiele.
 
 ```bash
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-glow.zip --als glow
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-glow/drachenhauch-modul-glow.zip --als glow
 ```
 
 ```basic

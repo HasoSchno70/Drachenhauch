@@ -11,7 +11,7 @@ lädt, nicht Teil der Laufzeit.
 
 ```bash
 dhrt paket suche hex
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-grid.zip --als grid
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-grid/drachenhauch-modul-grid.zip --als grid
 ```
 
 Das legt die Bibliothek für alle Systeme nach `pakete/grid/`. Selbst

@@ -11,7 +11,7 @@ something else, the commands `LIGHT_*` in [g3d](module-g3d.md) do that.
 
 ```bash
 dhrt paket suche licht
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-glow.zip --als glow
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-glow/drachenhauch-modul-glow.zip --als glow
 ```
 
 This puts the library for every system into `pakete/glow/`. To build it

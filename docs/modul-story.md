@@ -14,7 +14,7 @@ lädt, nicht Teil der Laufzeit.
 
 ```bash
 dhrt paket suche dialog
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-story.zip --als story
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-story/drachenhauch-modul-story.zip --als story
 ```
 
 Das legt die Bibliothek für alle Systeme nach `pakete/story/`. Selbst

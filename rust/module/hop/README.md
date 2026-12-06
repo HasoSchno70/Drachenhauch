@@ -12,7 +12,7 @@ Karten kommen auf Wunsch aus Tiled. Das Modul bewegt alles und meldet
 Ereignisse, zeichnen tut das Programm, für den Anfang `view.dh`; Level malt `editor.dh`.
 
 ```bash
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-hop.zip --als hop
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-hop/drachenhauch-modul-hop.zip --als hop
 ```
 
 ```

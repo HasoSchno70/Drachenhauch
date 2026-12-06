@@ -237,6 +237,12 @@ exists only once -- two cases at the same time pasted each other's text.
 Whoever tests the real clipboard sets `DHRT_CLIPBOARD=system` in
 `--- umgebung` (as `zwischenablage.dhtest` does).
 
+**Without the user's library:** a module or package the user installed in
+`~/.drachenhauch/bibliothek` is not seen by the cases
+(`DHRT_HEIM_OHNE_BIBLIOTHEK` names the user folder of the run) -- it would
+otherwise tip over cases that check a module is missing. A case that sets
+`USERPROFILE`/`HOME` to a folder of its own sees that folder's library.
+
 **Testing tools without Python** (since stage 32): this is how the animation
 FSM editor's tests run in `tests/pruef/werkzeuge/werkzeug_animfsm.dhtest`. Two ways
 side by side — real clicks through a recording (insertion

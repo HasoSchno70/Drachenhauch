@@ -8,7 +8,7 @@ Antworten, Bedingungen und Variablen aus einer kleinen Textdatei, Ereignis
 für Ereignis an das Programm. Die Sprechblasen zeichnet das Programm.
 
 ```bash
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-story.zip --als story
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-story/drachenhauch-modul-story.zip --als story
 ```
 
 ```

@@ -11,7 +11,7 @@ loads, not part of the runtime.
 
 ```bash
 dhrt paket suche jump
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-hop.zip --als hop
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-hop/drachenhauch-modul-hop.zip --als hop
 ```
 
 This puts the library for all systems into `pakete/hop/`. To build it

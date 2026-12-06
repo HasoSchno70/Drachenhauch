@@ -18,7 +18,7 @@ etwa [behavior](modul-behavior.md).
 
 ```bash
 dhrt paket suche navigation
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-nav.zip --als nav
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-nav/drachenhauch-modul-nav.zip --als nav
 ```
 
 Das legt die Bibliothek für alle Systeme nach `pakete/nav/`. Selbst

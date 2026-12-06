@@ -233,6 +233,12 @@ Zwischenablage des Systems gibt es nur einmal -- zwei Fälle zugleich fügten
 den Text des anderen ein. Wer die echte Ablage prüft, setzt
 `DHRT_CLIPBOARD=system` in `--- umgebung` (so `zwischenablage.dhtest`).
 
+**Ohne die eigene Bibliothek:** ein Modul oder Paket, das der Nutzer in
+`~/.drachenhauch/bibliothek` installiert hat, sehen die Fälle nicht
+(`DHRT_HEIM_OHNE_BIBLIOTHEK` nennt den Benutzerordner des Laufs) -- sonst
+kippte es Fälle, die das Fehlen eines Moduls prüfen. Ein Fall, der
+`USERPROFILE`/`HOME` auf einen eigenen Ordner setzt, sieht dessen Bibliothek.
+
 **Werkzeuge ohne Python prüfen** (seit Stufe 32): so laufen die Tests des
 Anim-FSM-Editors in `tests/pruef/werkzeuge/werkzeug_animfsm.dhtest`. Zwei Wege
 nebeneinander — echte Klicks über eine Aufnahme (Einschub

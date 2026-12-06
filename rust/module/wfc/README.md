@@ -10,7 +10,7 @@ Kanten oder gelernt aus einem kleinen Beispiel, Quadrate in der Indexfolge
 von grid und mapgen.
 
 ```bash
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-wfc.zip --als wfc
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-wfc/drachenhauch-modul-wfc.zip --als wfc
 ```
 
 ```basic

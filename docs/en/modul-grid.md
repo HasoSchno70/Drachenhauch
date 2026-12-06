@@ -11,7 +11,7 @@ loads, not part of the runtime.
 
 ```bash
 dhrt paket suche hex
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-grid.zip --als grid
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-grid/drachenhauch-modul-grid.zip --als grid
 ```
 
 This puts the library for every system into `pakete/grid/`. To build it

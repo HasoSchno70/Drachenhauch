@@ -4727,6 +4727,18 @@ impl<'p> crate::nachgeladen::Wirt for Vm<'p> {
         self.wert_rufen(f, args, kontext)
     }
 
+    /// Schnittstelle 4: ein eingebauter Befehl beim Namen, aufgeloest wie
+    /// im Compiler (neue Namen, `$`), Handles getaggt wie im Programm.
+    fn befehl(&mut self, name: &str, args: Vec<Value>, kontext: &str) -> R<Value> {
+        let kanon = crate::compiler::builtin_kanonisch(name).to_lowercase();
+        if kanon.starts_with("__") || !crate::compiler::is_known_builtin(&kanon) {
+            let hinweis = crate::aehnlich::hinweis(&kanon, crate::compiler::known_builtins().iter().map(|s| s.as_str()));
+            return Err(format!("{}: das Modul ruft den Befehl {}, den es nicht gibt.{}", kontext, name.to_uppercase(), hinweis));
+        }
+        let merk = std::cell::Cell::new(0u8);
+        self.builtin_rufen(&kanon, &args, &merk, crate::handle::liefert(&kanon))
+    }
+
     #[cfg(feature = "graphics")]
     fn bild(&mut self, nr: i64, kontext: &str, schreiben: bool,
             f: &mut dyn FnMut(&mut [u8], i32, i32)) -> R<()> {

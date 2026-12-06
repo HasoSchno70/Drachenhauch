@@ -11,7 +11,7 @@ is a [module of its own](eigene-module.md) -- a library that
 
 ```bash
 dhrt paket suche inventar
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-items.zip --als items
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-items/drachenhauch-modul-items.zip --als items
 ```
 
 This puts the library for all systems into `pakete/items/`. To build it

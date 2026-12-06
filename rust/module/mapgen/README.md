@@ -8,7 +8,7 @@ Kontinente, Höhlen, Provinzen, Flüsse und Orte aus einem Keim, als Ebenen
 in der Indexfolge des Moduls grid.
 
 ```bash
-dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/v2026.59/drachenhauch-modul-mapgen.zip --als mapgen
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-mapgen/drachenhauch-modul-mapgen.zip --als mapgen
 ```
 
 ```basic

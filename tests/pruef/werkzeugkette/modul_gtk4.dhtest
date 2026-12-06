@@ -869,11 +869,14 @@ Ende.
 ' GDK 4 macht unter Windows seinen OpenGL-Kontext aktuell und laesst ihn so;
 ' ohne die Wache des Moduls zeichnete raylib danach ins Leere (das Bild
 ' bliebe schwarz -- Gegenprobe mit DHRT_GTK4_GL_LASSEN=1). Das GTK-Fenster
-' entsteht dafuer NACH dem raylib-Fenster. Nur unter Windows gemessen (die
-' Laeufer unter Linux und macOS haben keine Grafik).
+' entsteht dafuer NACH dem raylib-Fenster. Unter Linux (2026-12-06 in der
+' WSL ueber xvfb gemessen) tritt es nur mit GLX auf -- mit EGL, der Vorgabe
+' von GDK 4 unter X11, bleiben die Kontexte getrennt; darum erzwingt der Fall
+' GLX (--- umgebung; SETENV erreicht GDK nicht). Die Laeufer unter Linux haben keine Grafik (uebersprungen), macOS ist
+' nicht gemessen.
 IMPORT "helfer.dh"
-IF dlPfadTrenner$() <> ";" THEN
-    PRINT "UEBERSPRINGEN: die Wache ist unter Windows gemessen"
+IF FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
+    PRINT "UEBERSPRINGEN: die Wache ist unter macOS nicht gemessen"
     END
 END IF
 cargoBauen(GTK4_QUELLE, "gtk4", CWD$())
@@ -893,7 +896,12 @@ CATCH e
     PRINT "KEIN GTK "; e
     END
 END TRY
-SCREEN(320, 200, "raylib")
+TRY
+    SCREEN(320, 200, "raylib")
+CATCH e
+    PRINT "KEIN BILDSCHIRM"
+    END
+END TRY
 DIM f AS GTK4WIDGET = GTK4_WINDOW("daneben", 300, 160)
 GTK4_SHOW(f)
 DIM i AS INTEGER
@@ -914,11 +922,13 @@ CONST BEISPIELE = "{sammlung}/../../../examples"
 ' GTK 4 finden: unter Windows nur ueber DHRT_GTK4_PATH (den Ordner bin
 ' eines GTK-4-Baus, etwa von gvsbuild); unter Linux ohne Bildschirm einen
 ' ueber xvfb-run. xvfb-run legt stderr auf stdout -- die Warnungen von Mesa
-' und GTK kaemen in die Ausgabe; darum stderr in eine Datei.
+' und GTK kaemen in die Ausgabe; darum stderr in eine Datei. GDK_BACKEND=x11:
+' sonst nimmt GDK einen Wayland-Socket in XDG_RUNTIME_DIR (WSLg) und malt
+' nicht in xvfb -- dann gaebe es keinen fremden Kontext zu bewachen.
 SUB gtk4Starten(args AS ARRAY OF STRING)
     DIM ohne AS BOOLEAN = dlPfadTrenner$() = ":" AND ENV_GET$("DISPLAY") = "" AND ENV_GET$("WAYLAND_DISPLAY") = ""
     IF ohne AND FILEEXISTS("/usr/bin/xvfb-run") AND NOT FILEEXISTS("/System/Library/CoreServices/SystemVersion.plist") THEN
-        DIM befehl AS STRING = "exec '" + SYSTEM_EXE_PATH$() + "'"
+        DIM befehl AS STRING = "export GDK_BACKEND=x11; exec '" + SYSTEM_EXE_PATH$() + "'"
         DIM a AS STRING
         FOR EACH a IN args
             befehl = befehl + " '" + a + "'"
@@ -967,6 +977,9 @@ FUNCTION ohneFassung$(t AS STRING) AS STRING
     NEXT
     RETURN aus
 END FUNCTION
+--- umgebung
+GDK_DEBUG=gl-glx
+GDK_DISABLE=egl
 --- erwartet
 mitte C00000 ecke C000
 

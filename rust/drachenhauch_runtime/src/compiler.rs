@@ -544,7 +544,7 @@ pub struct Compiler {
 
 /// Namen aller dhrt-Builtins (lowercase), eingebettet aus dem maßgeblichen
 /// `builtin_index.json`. Quelle der Wahrheit fuer „kennt dhrt diesen Builtin?".
-fn known_builtins() -> &'static std::collections::HashSet<String> {
+pub(crate) fn known_builtins() -> &'static std::collections::HashSet<String> {
     use std::sync::OnceLock;
     static SET: OnceLock<std::collections::HashSet<String>> = OnceLock::new();
     SET.get_or_init(|| builtin_eintraege().iter().map(|(n, _, _)| n.to_lowercase()).collect())

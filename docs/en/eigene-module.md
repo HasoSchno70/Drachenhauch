@@ -116,8 +116,9 @@ The names in the crate are German (`Ruf` = call, `ganz` = whole number,
 
 A value goes back with `r.gib_ganz`, `gib_zahl`, `gib_bool`, `gib_text`
 or `gib_handle(art, Box::new(thing))`; without `gib_*` the command returns
-nothing. Arrays and MAPs do not cross over in this version of the
-interface -- as text (JSON) they do.
+nothing. Arrays and MAPs cross over from interface 2 on; mixed and nested
+values, tuples and runtime values (VEC2, images) from interface 4 on
+(below).
 
 ## Handles
 
@@ -141,7 +142,7 @@ an older one and says so with both numbers.
 | Returning arrays, MAPs, bytes | `r.gib_feld(typ::INTEGER, &werte)`, `r.gib_map(...)`, `r.gib_bytes(...)` | `DIM s AS ARRAY OF INTEGER = ...` |
 | Callbacks | `r.rufe(i, &[Wert::Ganz(5)])` -- the signature names the parameter `fn: FUNCREF` | a function, a lambda or a bound method as argument |
 | Help in the editor | `doku!(befehle: [("NAME", "deutsch", "english")], meldungen: [...])` | hover, F1 and completion know the command |
-| English messages | `doku!(..., meldungen: [("deutsche Vorlage {}", "english {}")])` | in English under `DHRT_LANG=en`; in `CATCH` it stays German like every message |
+| English messages | `doku!(..., meldungen: [("deutsche Vorlage {}", "english {}")])` | in English under `DHRT_LANG=en`; in `CATCH` it stays German like every message, `ERROR_MESSAGE$(e)` shows it in English |
 | Images | `r.bild(i)` (an RGBA copy as `Bild`), `r.bild_setzen(i, &rgba)`, `r.gib_bild(&bild)` | an `IMAGE` as argument or result (`AS IMAGE`); without graphics an error like every image command |
 
 ```basic
@@ -239,6 +240,59 @@ The example `counter` shows all of it (`COUNTER_WATCH`, `COUNTER_UNWATCH`,
 real (`GTK_CONNECT` with a function). The design is in
 [intern/entwurf-module-3.md](../intern/entwurf-module-3.md) (German).
 
+## Interface 4: runtime commands, values of every kind
+
+What a module with `modul!(..., abi: 4)` can do on top (from the version
+after 2026.59). A runtime with 4 also loads modules for 1 to 3. A module
+that needs a built-in command or a new kind of value no longer needs a new
+version of the runtime.
+
+| What | In the module | In the program |
+|---|---|---|
+| Calling a built-in command | `let v = r.laufzeit("VEC2_NEW", &[Wert::Zahl(1.0), Wert::Zahl(2.0)])?;` | -- the command runs as if the program had called it |
+| Reading an argument of any kind | `let w = r.wert(i)?;` -- simple values directly, everything else as `Wert::Verweis` (`v.art()`: `ARRAY`, `MAP`, `TUPLE`, `VEC2`, `IMAGE` ...) | an array, a MAP, a tuple, an object, a VEC2 |
+| Looking inside | `r.elemente(&w)?` (array, tuple, values of a MAP), `r.eintraege(&w)?` (MAP with keys) | nested as well |
+| Building values | `r.feld_bauen(&[...])`, `r.map_bauen(&[("name".into(), w)])`, `r.tupel_bauen(&[...])` -- elements may be references themselves | mixed: `ARRAY OF ANY`, `MAP OF ANY` |
+| Returning a value | `r.gib(&w)` -- a reference too: the program gets the value unchanged | `DIM p AS VEC2 = COUNTER_VEC(c)`, `(n, feld, m) = COUNTER_REPORT(c)` |
+| Holding a value beyond the command | `let g = r.halte_wert(&w)?;`, later `r.hole(&g)?`, `g.loslassen()` | -- |
+
+```basic
+IMPORT "counter"
+IMPORT "vec2"
+DIM c AS COUNTER = COUNTER_NEW(3)
+DIM p AS VEC2 = COUNTER_VEC(c)          ' baut das Modul mit VEC2_NEW
+PRINT p.x; " "; p.y                      ' 3 6
+PRINT COUNTER_RUN("UPPER$", ["abc"])     ' ABC -- jeder eingebaute Befehl
+DIM n AS INTEGER
+DIM feld AS ARRAY OF ANY
+DIM m AS MAP OF ANY
+(n, feld, m) = COUNTER_REPORT(c)         ' Tupel aus Zahl, gemischtem Feld, MAP
+PRINT feld[2]; " "; MAP_GET(m, "name")    ' drei zaehler
+```
+
+* **References live for the call.** Every argument and every value built
+  is a reference for the module that ends with the command. A module that
+  needs a value longer holds it (`halte_wert`) and releases it like a held
+  function -- from a foreign thread too.
+* **Who calls says so -- here as well.** If the module calls, through
+  `laufzeit`, a command that runs Drachenhauch code (with a function as an
+  argument, `GUI_UPDATE`, `TIMER_UPDATE` or a module command listed in
+  `ruft_code!`), its own command needs a parameter `AS FUNCREF` or an entry
+  in `ruft_code!`; otherwise that is an error naming it.
+* A command that does not exist is reported with the most similar name
+  (`COUNTER_RUN: the module calls the command ABZ, which does not exist.
+  Did you mean ABS?`); errors of the command come back as errors of the
+  module (`r.laufzeit(...)?`).
+* A `match` over `Wert` in a module of your own needs an arm `_ =>` (or
+  `Wert::Verweis(_)`) once it takes the crate with interface 4.
+* In C (`drachenhauch_modul.h`) the functions are `befehl_rufen`,
+  `gib_wert`, `wert_feld`, `wert_map`, `wert_tupel`, `wert_element`,
+  `wert_schluessel`, `wert_halten` and `wert_holen`; the reference is in
+  `DhArg._frei`.
+
+The example `counter` shows all of it (`COUNTER_RUN`, `COUNTER_VEC`,
+`COUNTER_REPORT`, `COUNTER_LEAVES`, `COUNTER_KEEP`, `COUNTER_TAKE`).
+
 ## Where the library lies
 
 `IMPORT "counter"` searches, when there is neither a file `counter` nor a
@@ -323,6 +377,32 @@ dhrt paket hole https://github.com/nutzer/wetter/releases/download/v0.1.0/wetter
 It gets into the [package directory](pakete.md#the-package-directory) with
 an entry in `bibliotheken/verzeichnis.json`. The Linux libraries are built
 on the Ubuntu of the runners and need a similarly recent glibc.
+
+## Publishing modules (without a version)
+
+The modules in `rust/module/` of this repository come out one by one,
+without a version of the runtime. A tag `modul-<name>-<n>` starts
+[`.github/workflows/modul-release.yml`](../../.github/workflows/modul-release.yml):
+it builds the module for every system, checks it and puts the ZIP on two
+releases -- `modul-<name>-<n>` (this state, for good) and `modul-<name>`
+(always the newest). Neither becomes "Latest"; that stays the version of
+the runtime.
+
+```bash
+git tag modul-hop-2
+git push origin modul-hop-2
+```
+
+The address of the newest state never changes; the package directory,
+this manual and the `paket.json` of the examples point to it:
+
+```bash
+dhrt paket hole https://github.com/HasoSchno70/Drachenhauch/releases/download/modul-hop/drachenhauch-modul-hop.zip
+```
+
+If a new state needs a newer runtime (interface 4, say), the field
+`"dhrt"` of its `paket.json` says so; `dhrt paket hole` turns a runtime
+that is too old away with that version.
 
 ## The module qr
 
@@ -578,7 +658,7 @@ whose source you know.
 
 ## Promise
 
-The interface has a version of its own (`ABI` = 3; modules for 1 and 2 keep loading). A module that loads
+The interface has a version of its own (`ABI` = 4; modules for 1 to 3 keep loading). A module that loads
 today loads with every later version of dhrt ([stabilitaet.md](stabilitaet.md)).
 The design with its decisions is in
 [intern/entwurf-module.md](../intern/entwurf-module.md) (German).

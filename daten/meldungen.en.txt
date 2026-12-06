@@ -2404,6 +2404,19 @@ IMPORT "{}" AS ...: ein eigenes Modul hat keinen Namensraum -- seine Befehle beg
 {}: das Modul uebergibt ein Handle der Art {}, es hat {} Arten	{}: the module passes a handle of kind {}, it has {} kinds
 {}: ruft eine Funktion des Programms, hat aber keinen Parameter AS FUNCREF und steht nicht in ruft_code! des Moduls	{}: calls a function of the program, but has no parameter AS FUNCREF and is not listed in the module's ruft_code!
 {}: das Modul ruft die gehaltene Funktion {}, die es nicht (mehr) gibt	{}: the module calls the held function {}, which does not exist (any more)
+{}: Befehle der Laufzeit gibt es hier nicht	{}: runtime commands are not available here
+{}: das Modul verweist auf den Wert {}, den es in diesem Aufruf nicht gibt	{}: the module refers to value {}, which does not exist in this call
+{}: das Modul gibt einen Wert der Art {} ohne Verweis -- Felder, MAPs und Objekte gehen nur als Verweis (Schnittstelle 4)	{}: the module passes a value of kind {} without a reference -- arrays, MAPs and objects only go as a reference (interface 4)
+{}: das Modul ruft den Befehl '{}', den es nicht gibt	{}: the module calls the command '{}', which does not exist
+{}: ruft {}, der Drachenhauch-Code ausfuehrt, hat aber keinen Parameter AS FUNCREF und steht nicht in ruft_code! des Moduls	{}: calls {}, which runs Drachenhauch code, but has no parameter AS FUNCREF and is not listed in ruft_code! of the module
+{}: das Modul baut eine MAP mit einem Schluessel, der kein Text ist	{}: the module builds a MAP with a key that is not text
+{}: das Modul fragt ein Element von nichts	{}: the module asks for an element of nothing
+{}: das Modul fragt ein Element von {} -- erwartet ARRAY, MAP oder Tupel	{}: the module asks for an element of {} -- expected ARRAY, MAP or tuple
+{}: der Wert hat kein Element {}	{}: the value has no element {}
+{}: das Modul fragt einen Schluessel von {} -- erwartet MAP	{}: the module asks for a key of {} -- expected MAP
+{}: die MAP hat keinen Eintrag {}	{}: the MAP has no entry {}
+{}: das Modul holt den gehaltenen Wert {}, den es nicht (mehr) gibt	{}: the module fetches the held value {}, which does not exist (any more)
+{}: das Modul ruft den Befehl {}, den es nicht gibt.{}	{}: the module calls the command {}, which does not exist.{}
 das Programm braucht das Modul '{}', aber {} liegt weder neben der Laufzeit noch im Arbeitsordner	the program needs the module '{}', but {} is neither next to the runtime nor in the working folder
 das Modul '{}' ist schon aus {} geladen, nicht noch einmal aus {}	the module '{}' is already loaded from {}, not again from {}
 {}: laesst sich nicht laden ({})	{}: cannot be loaded ({})
