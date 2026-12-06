@@ -983,6 +983,8 @@ Path-based, without a FILE handle:
 | `FILE_SIZE(path$)` → INTEGER | size in bytes — formerly `FILESIZE` |
 | `FILE_ENCODING$(path$)` → STRING | what `"auto"` would choose: `utf8`, `utf8bom`, `cp1252` or `binaer` (see encodings) |
 | `FILE_DELETE(path$)`, `FILE_RENAME(old$, new$)` | delete / rename·move — formerly `DELETEFILE`, `RENAME` |
+| `FILE_TRASH(path$)` | move a file or folder to the system's recycle bin instead of deleting it for good (Windows, macOS, Linux following freedesktop). A drive without a recycle bin (stick, network) is an error — only `FILE_DELETE` works there |
+| `FILE_TRASH_RESTORE(path$)` → BOOLEAN | put back what was last moved to the recycle bin from `path$`; `FALSE` if nothing from there is in it, an error if the place is taken. Under macOS only what a Drachenhauch program moved |
 | `DIR_EXISTS(path$)` → BOOLEAN | directory present? — formerly `DIREXISTS` |
 | `DIR_LIST(path$, pattern$ = "", recursive = FALSE)` → ARRAY OF STRING | entry names (sorted), optionally filtered; with `recursive: TRUE` like `DIRLIST_REC` — formerly `DIRLIST` |
 | `DIR_LIST_REC(path$[, pattern$])` → ARRAY OF STRING | as above, but recursive — files only, relative paths with `/` — formerly `DIRLIST_REC` |

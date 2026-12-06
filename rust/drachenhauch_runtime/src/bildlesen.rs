@@ -39,8 +39,7 @@ pub(crate) fn lesen(b: &[u8], art: Art, fn_: &str) -> Result<Rgba, String> {
         Art::Webp => webp(b, fn_),
         Art::Tiff => tiff(b, fn_),
         Art::Heic => Err(format!(
-            "{}: HEIC/HEIF (Fotos von iPhone und manchen Android-Geraeten) liest Drachenhauch nicht -- \
-             das Bild vorher als JPG speichern (\"Kompatibel\" in den Kamera-Einstellungen); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem",
+            "{}: HEIC/HEIF (Fotos von iPhone und manchen Android-Geraeten) liest Drachenhauch nicht -- das Bild vorher als JPG speichern (Kamera-Einstellung 'Maximal kompatibel'); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem",
             fn_)),
     }
 }
@@ -80,14 +79,14 @@ fn tiff(b: &[u8], fn_: &str) -> Result<Rgba, String> {
     let werte: Vec<u8> = match d.read_image().map_err(fehler)? {
         DecodingResult::U8(v) => v,
         DecodingResult::U16(v) => v.iter().map(|x| (x >> 8) as u8).collect(),
-        _ => return Err(format!("{}: TIFF mit Gleitkomma- oder 32-Bit-Werten liest Drachenhauch nicht ({:?})", fn_, farbe)),
+        _ => return Err(format!("{}: TIFF mit Gleitkomma- oder 32-Bit-Werten liest Drachenhauch nicht ({})", fn_, format!("{:?}", farbe))),
     };
     let n = (w as usize) * (h as usize);
     let kanaele = match farbe {
         ColorType::Gray(8 | 16) => 1, ColorType::GrayA(8 | 16) => 2,
         ColorType::RGB(8 | 16) => 3, ColorType::RGBA(8 | 16) => 4,
         ColorType::CMYK(8 | 16) => 4,
-        andere => return Err(format!("{}: diese TIFF-Farbart liest Drachenhauch nicht ({:?}) -- gelesen werden Grau, RGB, RGBA und CMYK mit 8 oder 16 Bit", fn_, andere)),
+        andere => return Err(format!("{}: diese TIFF-Farbart liest Drachenhauch nicht ({}) -- gelesen werden Grau, RGB, RGBA und CMYK mit 8 oder 16 Bit", fn_, format!("{:?}", andere))),
     };
     if werte.len() < n * kanaele {
         return Err(format!("{}: TIFF ist unvollstaendig ({} statt {} Werte)", fn_, werte.len(), n * kanaele));

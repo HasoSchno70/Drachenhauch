@@ -2642,6 +2642,16 @@
    "module": "core"
   },
   {
+   "name": "FILE_TRASH",
+   "signature": "FILE_TRASH(path$)",
+   "module": "core"
+  },
+  {
+   "name": "FILE_TRASH_RESTORE",
+   "signature": "FILE_TRASH_RESTORE(path$) AS BOOLEAN",
+   "module": "core"
+  },
+  {
    "name": "DELTA",
    "signature": "DELTA()",
    "module": "core"

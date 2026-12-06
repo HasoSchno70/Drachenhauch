@@ -1153,9 +1153,6 @@ LIGHT_ENV_HDR: Prefilter-Shader nicht ladbar	LIGHT_ENV_HDR: prefilter shader can
 LIGHT_ENV_HDR: BRDF-Shader nicht ladbar	LIGHT_ENV_HDR: BRDF shader cannot be loaded
 SKYBOX_IMAGE: ein Bild von {}x{} ist keine Cubemap -- erwartet ein Kreuz (4:3 oder 3:4) oder einen Streifen aus sechs Feldern (6:1 oder 1:6)	SKYBOX_IMAGE: an image of {}x{} is not a cubemap -- expected a cross (4:3 or 3:4) or a strip of six faces (6:1 or 1:6)
 DRAWIMAGE9: die Raender duerfen nicht negativ sein	DRAWIMAGE9: the borders must not be negative
-IMAGE_FROM_BUFFER: die Bytes sind kein bekanntes Bildformat (PNG, JPG, BMP, GIF, QOI, DDS)	IMAGE_FROM_BUFFER: the bytes are not a known image format (PNG, JPG, BMP, GIF, QOI, DDS)
-IMAGE_FROM_BUFFER: {} liess sich nicht lesen ({})	IMAGE_FROM_BUFFER: {} could not be read ({})
-IMAGE_FROM_BUFFER: {} liess sich nicht lesen	IMAGE_FROM_BUFFER: {} could not be read
 IMAGE_TO_BUFFER: raylib hat nichts geschrieben	IMAGE_TO_BUFFER: raylib wrote nothing
 {}: Breite*Hoehe ueberschreitet das Limit von {} Pixeln (erhalten {}x{})	{}: width*height exceeds the limit of {} pixels (got {}x{})
 LOADFONT: Font nicht ladbar: {}	LOADFONT: font cannot be loaded: {}
@@ -2252,7 +2249,6 @@ GUI_TEXTAREA_SWATCHES: die drei Listen muessen gleich lang sein ({} Starts, {} L
 GUI_WINDOW_ZOOM: der Faktor geht von 0.25 bis 4	GUI_WINDOW_ZOOM: the factor goes from 0.25 to 4
 HTTPD_SEND_DIR: ein fehlender Pfad ist eine 404, kein Fehler	HTTPD_SEND_DIR: a missing path is a 404, not an error
 IMAGE_DRAW: Textur-Update fehlgeschlagen: {}	IMAGE_DRAW: texture update failed: {}
-IMAGE_LOAD_GIF: der Pfad enthaelt ein Nullzeichen	IMAGE_LOAD_GIF: the path contains a null character
 IMAGE_SAVE_GIF: Bilder je Sekunde muessen > 0 sein	IMAGE_SAVE_GIF: frames per second must be > 0
 LIGHT_ENV_HDR: Panorama-Textur fehlgeschlagen	LIGHT_ENV_HDR: panorama texture failed
 MQTT_CONNECT: Schreiben fehlgeschlagen: {}	MQTT_CONNECT: writing failed: {}
@@ -2462,3 +2458,18 @@ ARRAY oder MAP	ARRAY or MAP
 {}: das Modul liest {} Bytes, das Bild hat {}	{}: the module reads {} bytes, the image has {}
 {}: das Modul schreibt {} Bytes, das Bild hat {}	{}: the module writes {} bytes, the image has {}
 {}: das Modul gibt ein Bild {}x{} mit {} Bytes zurueck	{}: the module returns an image {}x{} with {} bytes
+{}: die Bytes sind kein bekanntes Bildformat (PNG, JPG, BMP, GIF, QOI, DDS, WebP, TIFF)	{}: the bytes are not a known image format (PNG, JPG, BMP, GIF, QOI, DDS, WebP, TIFF)
+{}: {} liess sich nicht lesen	{}: {} could not be read
+{}: HEIC/HEIF (Fotos von iPhone und manchen Android-Geraeten) liest Drachenhauch nicht -- das Bild vorher als JPG speichern (Kamera-Einstellung 'Maximal kompatibel'); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem	{}: Drachenhauch does not read HEIC/HEIF (photos from iPhones and some Android devices) -- save the picture as JPG first (camera setting 'Most Compatible'); IMAGE_EXIF$ still reads the date taken
+{}: WebP liess sich nicht lesen ({})	{}: WebP could not be read ({})
+{}: WebP mit {}x{} Punkten geht nicht	{}: WebP with {}x{} pixels is not possible
+{}: WebP zu gross	{}: WebP too large
+{}: TIFF liess sich nicht lesen ({})	{}: TIFF could not be read ({})
+{}: TIFF mit {}x{} Punkten geht nicht	{}: TIFF with {}x{} pixels is not possible
+{}: TIFF mit Gleitkomma- oder 32-Bit-Werten liest Drachenhauch nicht ({})	{}: Drachenhauch does not read TIFF with floating-point or 32-bit values ({})
+{}: diese TIFF-Farbart liest Drachenhauch nicht ({}) -- gelesen werden Grau, RGB, RGBA und CMYK mit 8 oder 16 Bit	{}: Drachenhauch does not read this TIFF colour type ({}) -- readable are gray, RGB, RGBA and CMYK with 8 or 16 bits
+{}: TIFF ist unvollstaendig ({} statt {} Werte)	{}: TIFF is incomplete ({} instead of {} values)
+{}: '{}' liegt noch da -- der Papierkorb hat es nicht genommen	{}: '{}' is still there -- the recycle bin did not take it
+{}: '{}' gibt es schon -- zurueckgeholt wird nur an einen freien Platz	{}: '{}' already exists -- items are only put back to a free place
+das Laufwerk {} hat keinen Papierkorb (Wechseldatentraeger oder Netz) -- FILE_DELETE loescht endgueltig	drive {} has no recycle bin (removable or network drive) -- FILE_DELETE deletes for good
+ein Netzpfad hat keinen Papierkorb -- FILE_DELETE loescht endgueltig	a network path has no recycle bin -- FILE_DELETE deletes for good

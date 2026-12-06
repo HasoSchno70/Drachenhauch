@@ -61,6 +61,7 @@ mod gifschreiber;
 #[cfg(feature = "graphics")]
 mod bildlesen;
 mod exif;
+mod papierkorb;
 #[cfg_attr(not(feature = "graphics"), allow(dead_code))]
 mod leinwand;
 #[cfg_attr(not(feature = "graphics"), allow(dead_code))]

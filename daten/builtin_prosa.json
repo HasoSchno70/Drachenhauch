@@ -1,6 +1,6 @@
 {
  "_comment": "Erzeugt aus docs/ von `dhrt doku prosa` -- NICHT von Hand aendern. Ausfuehrlichere Texte gehoeren in builtin_docs.json (die gewinnen), Korrekturen an einer Beschreibung in das jeweilige docs/module-*.md.",
- "count": 2916,
+ "count": 2918,
  "docs": {
   "ABS": "Absolutbetrag.",
   "ACOS": "Arcus-Sinus/-Cosinus (x in [-1, 1])",
@@ -571,6 +571,8 @@
   "FILE_TELL": "aktuelle Position — bisher TELL",
   "FILE_TEMP$": "freier Name im Temp-Verzeichnis, leer angelegt — bisher TEMPFILE$",
   "FILE_TIME": "zuletzt geändert, Sekunden wie im Modul zeit — bisher FILETIME",
+  "FILE_TRASH": "Datei oder Ordner in den Papierkorb des Systems verschieben statt endgültig löschen (Windows, macOS, Linux nach freedesktop). Ein Laufwerk ohne Papierkorb (Stick, Netz) ist ein Fehler — dort bleibt nur FILE_DELETE",
+  "FILE_TRASH_RESTORE": "das zuletzt von path$ in den Papierkorb Verschobene an seinen Platz zurückholen; FALSE, wenn dort nichts von hier liegt, ein Fehler, wenn der Platz besetzt ist. Unter macOS nur, was ein Drachenhauch-Programm verschoben hat",
   "FILE_WRITE": "Text komplett schreiben (überschreibt/erzeugt) — bisher WRITEALL",
   "FILE_WRITE_BLOCK": "Bytes ans Handle — bisher WRITE_BYTES",
   "FILE_WRITE_BYTES": "Bytes in eine Datei (überschreibt) — bisher WRITEALL_BYTES",

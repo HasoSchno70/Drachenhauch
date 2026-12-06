@@ -1,6 +1,6 @@
 {
  "_comment": "Erzeugt aus docs/en und dem englischen Buch von `dhrt doku prosa` -- NICHT von Hand aendern. Der Hover nimmt sie mit DHRT_LANG=en.",
- "count": 2909,
+ "count": 2911,
  "docs": {
   "ABS": "Absolute value.",
   "ACOS": "Arc sine/cosine (x in [-1, 1])",
@@ -572,6 +572,8 @@
   "FILE_TELL": "current position — formerly TELL",
   "FILE_TEMP$": "a free name in the temp directory, created empty — formerly TEMPFILE$",
   "FILE_TIME": "last modified, seconds as in the module zeit — formerly FILETIME",
+  "FILE_TRASH": "move a file or folder to the system's recycle bin instead of deleting it for good (Windows, macOS, Linux following freedesktop). A drive without a recycle bin (stick, network) is an error — only FILE_DELETE works there",
+  "FILE_TRASH_RESTORE": "put back what was last moved to the recycle bin from path$; FALSE if nothing from there is in it, an error if the place is taken. Under macOS only what a Drachenhauch program moved",
   "FILE_WRITE": "write text completely (overwrites/creates) — formerly WRITEALL",
   "FILE_WRITE_BLOCK": "bytes to the handle — formerly WRITE_BYTES",
   "FILE_WRITE_BYTES": "bytes into a file (overwrites) — formerly WRITEALL_BYTES",

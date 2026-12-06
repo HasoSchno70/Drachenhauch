@@ -3825,6 +3825,20 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             std::fs::create_dir_all(&ordner).map_err(|e| format!("DIR_USER_DATA$: {}: {}", ordner.display(), e))?;
             Ok(Value::str_rc(ordner.to_string_lossy()))
         }
+        "file_trash" => {
+            // FILE_TRASH(path$) -- in den Papierkorb statt endgueltig
+            // loeschen (Bildzwilling, Befund 2). papierkorb.rs.
+            arity!(1);
+            crate::papierkorb::wegwerfen(a_text(a, 0, "FILE_TRASH")?)?;
+            Ok(Value::Nil)
+        }
+        "file_trash_restore" => {
+            // FILE_TRASH_RESTORE(path$) -- das zuletzt von diesem Ort in den
+            // Papierkorb Verschobene zurueckholen; FALSE, wenn dort nichts
+            // von hier liegt (Bildzwilling, Befund 10).
+            arity!(1);
+            Ok(Value::Bool(crate::papierkorb::zurueckholen(a_text(a, 0, "FILE_TRASH_RESTORE")?)?))
+        }
         "image_exif$" => {
             // IMAGE_EXIF$(path$, key$) -- eine Angabe aus den EXIF-Daten eines
             // Fotos (Aufnahmedatum, Ausrichtung, Kamera, Ort); "" wenn das
@@ -6439,7 +6453,7 @@ fn json_try_resolve<'a>(root: &'a serde_json::Value, path: &str) -> Option<&'a s
 /// Wo Programme die Daten ihres Benutzers ablegen (DIR_USER_DATA$): Windows
 /// %APPDATA%, macOS ~/Library/Application Support, sonst $XDG_DATA_HOME
 /// bzw. ~/.local/share. `None`, wenn die Umgebung keinen nennt.
-fn benutzer_datenordner() -> Option<std::path::PathBuf> {
+pub(crate) fn benutzer_datenordner() -> Option<std::path::PathBuf> {
     let env = |n: &str| std::env::var_os(n).filter(|v| !v.is_empty()).map(std::path::PathBuf::from);
     if cfg!(windows) {
         return env("APPDATA");
