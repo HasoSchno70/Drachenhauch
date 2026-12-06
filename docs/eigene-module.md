@@ -244,7 +244,7 @@ Entwurf steht in [intern/entwurf-module-3.md](intern/entwurf-module-3.md).
 ## Schnittstelle 4: Befehle der Laufzeit, Werte jeder Art
 
 Was ein Modul mit `modul!(..., abi: 4)` zusätzlich kann (ab der Fassung
-nach 2026.59). Eine Laufzeit mit 4 lädt auch Module für 1 bis 3. Damit
+2026.60). Eine Laufzeit mit 4 lädt auch Module für 1 bis 3. Damit
 braucht ein Modul, das einen eingebauten Befehl oder eine neue Art Wert
 braucht, keine neue Fassung der Laufzeit mehr.
 
