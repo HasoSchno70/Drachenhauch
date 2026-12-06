@@ -1,6 +1,6 @@
 {
  "_comment": "Erzeugt aus docs/en und dem englischen Buch von `dhrt doku prosa` -- NICHT von Hand aendern. Der Hover nimmt sie mit DHRT_LANG=en.",
- "count": 2911,
+ "count": 2912,
  "docs": {
   "ABS": "Absolute value.",
   "ACOS": "Arc sine/cosine (x in [-1, 1])",
@@ -471,6 +471,7 @@
   "DIR_CURRENT$": "current working directory — formerly CWD$",
   "DIR_DELETE": "delete a directory (empty; with TRUE including its contents) — formerly RMDIR",
   "DIR_EXISTS": "directory present? — formerly DIREXISTS",
+  "DIR_KNOWN$": "a well-known folder of the user as the system knows it (also when redirected, say to D:\\Photos or into OneDrive): \"home\", \"desktop\", \"documents\", \"downloads\", \"pictures\", \"music\", \"videos\", \"onedrive\" (German aliases such as \"bilder\" work too); on Linux from user-dirs.dirs; \"\" if the folder does not exist",
   "DIR_LIST": "entry names (sorted), optionally filtered; with recursive: TRUE like DIRLIST_REC — formerly DIRLIST",
   "DIR_LIST_REC": "as above, but recursive — files only, relative paths with / — formerly DIRLIST_REC",
   "DIR_TEMP$": "the system's temp directory — formerly TEMPDIR$",

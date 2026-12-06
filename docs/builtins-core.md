@@ -993,6 +993,7 @@ Pfadbasiert, ohne FILE-Handle:
 | `FILE_TIME(path$)` → INTEGER | zuletzt geändert, Sekunden wie im Modul `zeit` — bisher `FILETIME` |
 | `DIR_TEMP$()` → STRING | das Temp-Verzeichnis des Systems — bisher `TEMPDIR$` |
 | `DIR_USER_DATA$(app$)` → STRING | der Ordner für die Daten des Benutzers, angelegt, wenn er fehlt: Windows `%APPDATA%\app`, macOS `~/Library/Application Support/app`, sonst `$XDG_DATA_HOME/app` bzw. `~/.local/share/app` — dorthin gehören Datenbank und Einstellungen eines installierten Programms, nicht neben die Exe |
+| `DIR_KNOWN$(name$)` → STRING | ein bekannter Ordner des Benutzers, wie das System ihn kennt (auch umgeleitet, etwa nach `D:\Fotos` oder in OneDrive): `"home"`, `"desktop"`, `"documents"`, `"downloads"`, `"pictures"`, `"music"`, `"videos"`, `"onedrive"` (deutsch auch `"bilder"`, `"schreibtisch"` …); unter Linux aus `user-dirs.dirs`; `""`, wenn es den Ordner nicht gibt |
 | `FILE_TEMP$([prefix$[, extension$]])` → STRING | freier Name im Temp-Verzeichnis, **leer angelegt** — bisher `TEMPFILE$` |
 | `DIR_CREATE(path$)` | Verzeichnis anlegen (inkl. Eltern) — bisher `MKDIR` |
 | `FILE_COPY(src$, dst$)` | Datei kopieren — bisher `COPYFILE` |

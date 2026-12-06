@@ -12397,6 +12397,11 @@
    "module": "core"
   },
   {
+   "name": "DIR_KNOWN$",
+   "signature": "DIR_KNOWN$(name$) AS STRING",
+   "module": "core"
+  },
+  {
    "name": "TEMPFILE$",
    "signature": "TEMPFILE$([prefix$ = \"dh\" [, extension$]]) AS STRING",
    "module": "core"

@@ -3825,6 +3825,14 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             std::fs::create_dir_all(&ordner).map_err(|e| format!("DIR_USER_DATA$: {}: {}", ordner.display(), e))?;
             Ok(Value::str_rc(ordner.to_string_lossy()))
         }
+        "dir_known$" => {
+            // DIR_KNOWN$(name$) -- Bilder, Downloads, Schreibtisch ... wie das
+            // System sie kennt (auch umgeleitet); "" wenn es den Ordner nicht
+            // gibt (Bildzwilling, Befund 11). bekannte_ordner.rs.
+            arity!(1);
+            let name = crate::argument::optionswort("DIR_KNOWN$", "Ordner", a_text(a, 0, "DIR_KNOWN$")?, crate::bekannte_ordner::NAMEN)?;
+            Ok(Value::str_rc(crate::bekannte_ordner::ordner(name)))
+        }
         "file_trash" => {
             // FILE_TRASH(path$) -- in den Papierkorb statt endgueltig
             // loeschen (Bildzwilling, Befund 2). papierkorb.rs.

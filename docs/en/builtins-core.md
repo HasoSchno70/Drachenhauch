@@ -992,6 +992,7 @@ Path-based, without a FILE handle:
 | `FILE_TIME(path$)` → INTEGER | last modified, seconds as in the module `zeit` — formerly `FILETIME` |
 | `DIR_TEMP$()` → STRING | the system's temp directory — formerly `TEMPDIR$` |
 | `DIR_USER_DATA$(app$)` → STRING | the folder for the user's data, created if missing: Windows `%APPDATA%\app`, macOS `~/Library/Application Support/app`, otherwise `$XDG_DATA_HOME/app` or `~/.local/share/app` — that is where an installed program keeps its database and settings, not next to the executable |
+| `DIR_KNOWN$(name$)` → STRING | a well-known folder of the user as the system knows it (also when redirected, say to `D:\Photos` or into OneDrive): `"home"`, `"desktop"`, `"documents"`, `"downloads"`, `"pictures"`, `"music"`, `"videos"`, `"onedrive"` (German aliases such as `"bilder"` work too); on Linux from `user-dirs.dirs`; `""` if the folder does not exist |
 | `FILE_TEMP$([prefix$[, extension$]])` → STRING | a free name in the temp directory, **created empty** — formerly `TEMPFILE$` |
 | `DIR_CREATE(path$)` | create a directory (including parents) — formerly `MKDIR` |
 | `FILE_COPY(src$, dst$)` | copy a file — formerly `COPYFILE` |

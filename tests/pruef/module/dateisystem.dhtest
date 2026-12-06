@@ -483,3 +483,69 @@ PRINT FILE_EXISTS(p); " "; FILE_TRASH_RESTORE(p); " "; FILE_READ$(p)
 FILE_DELETE(p)
 --- erwartet
 FALSE TRUE kurz
+
+=== dir_known nennt die ordner, wie windows sie kennt
+' Bildzwilling, Befund 11: USERPROFILE + "\Pictures" verfehlt einen
+' umgeleiteten Bilder-Ordner. Verglichen mit dem, was .NET dem System
+' abfragt.
+FUNCTION netz$(art AS STRING) AS STRING
+  RETURN TRIM$(SHELL_OUT$("powershell", "-NoProfile", "-Command", "[Environment]::GetFolderPath('" + art + "')"))
+END FUNCTION
+PRINT DIR_KNOWN$("pictures") = netz$("MyPictures")
+PRINT DIR_KNOWN$("music") = netz$("MyMusic")
+PRINT DIR_KNOWN$("documents") = netz$("MyDocuments")
+PRINT DIR_KNOWN$("desktop") = netz$("Desktop")
+PRINT DIR_KNOWN$("home") = netz$("UserProfile")
+PRINT DIR_KNOWN$("Bilder") = DIR_KNOWN$("pictures")
+--- system windows
+--- erwartet
+TRUE
+TRUE
+TRUE
+TRUE
+TRUE
+TRUE
+
+=== dir_known liest unter linux user-dirs.dirs
+' Eine deutsche Einrichtung legt die Bilder nach ~/Bilder; ohne Eintrag
+' gilt der englische Name, und einen Ordner, den es nicht gibt, meldet ""
+DIM h AS STRING = DIR_KNOWN$("home")
+PRINT MID$(DIR_KNOWN$("pictures"), LEN(h))
+PRINT MID$(DIR_KNOWN$("downloads"), LEN(h))
+PRINT "[" + DIR_KNOWN$("music") + "]"
+--- system linux
+--- umgebung
+HOME={fall}
+XDG_CONFIG_HOME={fall}/konf
+--- datei konf/user-dirs.dirs
+# von xdg-user-dirs-update
+XDG_PICTURES_DIR="$HOME/Bilder"
+XDG_MUSIC_DIR="$HOME/Musik"
+--- datei Bilder/a.txt
+a
+--- datei Downloads/b.txt
+b
+--- erwartet
+/Bilder
+/Downloads
+[]
+
+=== dir_known unter macos
+DIM h AS STRING = DIR_KNOWN$("home")
+PRINT MID$(DIR_KNOWN$("videos"), LEN(h))
+PRINT "[" + DIR_KNOWN$("pictures") + "]"
+--- system macos
+--- umgebung
+HOME={fall}
+--- datei Movies/a.txt
+a
+--- erwartet
+/Movies
+[]
+
+=== dir_known kennt nur seine namen
+PRINT DIR_KNOWN$("home") <> ""
+PRINT DIR_EXISTS(DIR_KNOWN$("heim"))
+PRINT DIR_KNOWN$("keller")
+--- fehler
+DIR_KNOWN$: Ordner 'keller' gibt es nicht

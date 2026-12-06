@@ -1,6 +1,6 @@
 {
  "_comment": "Erzeugt aus docs/ von `dhrt doku prosa` -- NICHT von Hand aendern. Ausfuehrlichere Texte gehoeren in builtin_docs.json (die gewinnen), Korrekturen an einer Beschreibung in das jeweilige docs/module-*.md.",
- "count": 2918,
+ "count": 2919,
  "docs": {
   "ABS": "Absolutbetrag.",
   "ACOS": "Arcus-Sinus/-Cosinus (x in [-1, 1])",
@@ -470,6 +470,7 @@
   "DIR_CURRENT$": "aktuelles Arbeitsverzeichnis — bisher CWD$",
   "DIR_DELETE": "Verzeichnis löschen (leer; mit TRUE samt Inhalt) — bisher RMDIR",
   "DIR_EXISTS": "Verzeichnis vorhanden? — bisher DIREXISTS",
+  "DIR_KNOWN$": "ein bekannter Ordner des Benutzers, wie das System ihn kennt (auch umgeleitet, etwa nach D:\\Fotos oder in OneDrive): \"home\", \"desktop\", \"documents\", \"downloads\", \"pictures\", \"music\", \"videos\", \"onedrive\" (deutsch auch \"bilder\", \"schreibtisch\" …); unter Linux aus user-dirs.dirs; \"\", wenn es den Ordner nicht gibt",
   "DIR_LIST": "Eintragsnamen (sortiert), optional gefiltert; mit recursive: TRUE wie DIRLIST_REC — bisher DIRLIST",
   "DIR_LIST_REC": "wie oben, aber rekursiv — nur Dateien, Pfade relativ mit / — bisher DIRLIST_REC",
   "DIR_TEMP$": "das Temp-Verzeichnis des Systems — bisher TEMPDIR$",

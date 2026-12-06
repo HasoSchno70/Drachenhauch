@@ -60,6 +60,7 @@ mod xlsx;
 mod gifschreiber;
 #[cfg(feature = "graphics")]
 mod bildlesen;
+mod bekannte_ordner;
 mod exif;
 mod papierkorb;
 #[cfg_attr(not(feature = "graphics"), allow(dead_code))]
