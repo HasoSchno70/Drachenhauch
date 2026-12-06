@@ -222,18 +222,19 @@ lauf 0 mit symbol
 symbol ffff0000
 
 === --symbol mit einer .ico (windows)
-' Eine .ico geht unveraendert in die Ressource (hier aus IMAGE_SAVE).
+' Eine .ico geht unveraendert in die Ressource: ein blaues PNG (32x32)
+' hinter dem 22 Byte langen ICO-Kopf, als Bytes geschrieben -- IMAGE_SAVE
+' braucht ein Fenster, das der CI-Laeufer nicht immer hat (image_io prueft
+' das Schreiben selbst).
 IMPORT "helfer.dh"
-dlStarten(["run", CWD$() + "/ico.dh"])
+FILE_WRITE_BYTES("blau.ico", BUFFER_FROM_BASE64("AAABAAEAICAAAAEAIABjAAAAFgAAAIlQTkcNChoKAAAADUlIRFIAAAAgAAAAIAgGAAAAc3p69AAAACpJREFUeNrtziEBAAAAAiD/n9YZFgKdJO2XgICAgICAgICAgICAgIDAOTBblfhqcAVISAAAAABJRU5ErkJggg=="))
 dlStarten(["--export", CWD$() + "/prog.dh", CWD$() + "/dist", "--icon", CWD$() + "/blau.ico"])
 PRINT "export "; dlCode
+IF dlCode <> 0 THEN PRINT dlErr
 DIM exe AS STRING : exe = CWD$() + "/dist/" + exeName$("prog")
 DIM farbe AS STRING = SHELL_OUT$("powershell", "-NoProfile", "-Command", "Add-Type -AssemblyName System.Drawing; [System.Drawing.Icon]::ExtractAssociatedIcon('" + exe + "').ToBitmap().GetPixel(16, 16).Name")
 PRINT "symbol "; TRIM$(farbe)
 --- system windows
---- datei ico.dh
-IMPORT "imgfx"
-IMAGE_SAVE(IMAGE_NEW(64, 64, RGB(0, 0, 255)), "blau.ico")
 --- datei prog.dh
 PRINT "mit symbol"
 --- datei helfer.dh
