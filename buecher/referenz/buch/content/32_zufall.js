@@ -52,7 +52,7 @@ module.exports = (H) => [
       'PRINT RND(6) + 1',
       'PRINT RND(6) + 1',
     ],
-    { out: ["2", "5"] }),
-  H.note("Mit RANDOMIZE(42) erhältst du genau diese Folge (2, dann 5) – bei dir genauso. Lässt du das RANDOMIZE weg oder rufst es ohne Argument auf, ist die Folge bei jedem Programmstart anders."),
+    { out: ["5", "2"] }),
+  H.note("Mit RANDOMIZE(42) erhältst du genau diese Folge (5, dann 2) – bei dir genauso. Lässt du das RANDOMIZE weg oder rufst es ohne Argument auf, ist die Folge bei jedem Programmstart anders."),
   H.tip("Wann Seed setzen?", "Für echten Zufall im fertigen Spiel brauchst du RANDOMIZE meist gar nicht – ohne Seed ist jede Runde anders. Greife zum festen Seed gezielt: beim Testen, für nachbaubare Zufalls-Level oder wenn ein Fehler nur bei bestimmten Zufallswerten auftritt und du ihn zuverlässig wiederholen willst."),
 ];
