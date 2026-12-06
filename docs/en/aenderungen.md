@@ -7,6 +7,41 @@ described in [Stability](stabilitaet.md).
 *Generated with `dhrt doku aenderungen` from `docs/releases/`; changes belong
 in the release notes, not here.*
 
+## 2026.60
+
+* **Audio: a repetition stays where it was.** `AUDIO_PLAY(ch, 3)` with
+  `AUDIO_SET_PAN` (or `AUDIO_PAN`, `_PAN_POS`, `_PAN_SLIDE`) used to sound
+  in its place only the first time, every repetition back in the middle;
+  now it keeps its place, as `AUDIO_AUTOPAN` already did. New as well,
+  `AUDIO_GET_PAN(ch)`: where the most recently started sound stands
+  (-1 .. 1), even in the middle of a sweep or a swing.
+* **Images: smooth scaling without mipmaps.** `IMAGE_SET_SMOOTH(image, on)`
+  and `IMAGE_GET_SMOOTH(image)`; until now this only worked through
+  `IMAGE_MIPMAPS`. Fixed along the way: when the canvas (`IMAGE_FILL_RECT`
+  and friends) or a module of its own wrote into an image without alpha,
+  the image lost its mipmaps and smoothing.
+* **Modules of their own: interface 4.** Modules for interfaces 1 to 3 keep
+  loading. Whoever builds a module with the new `drachenhauch_modul` crate:
+  `Wert` has gained the variant `Verweis` -- a `match` over all variants
+  needs an arm `_ =>`.
+* **Modules are published without a version.** The modules from
+  `rust/module/` now live at a fixed address
+  (`.../releases/download/modul-<name>/drachenhauch-modul-<name>.zip`).
+  The directory, the manual and the examples point there; the old addresses
+  at the versions stay as long as the version exists. A module fetched
+  again with `dhrt paket` is therefore always the newest state.
+* **`dhrt test` does not see your own library.** A module or package in
+  `~/.drachenhauch/bibliothek` tipped over cases that check for a missing
+  module. A case with its own user folder still sees its library.
+* **Module `score`:** a `||` at the end of a piece is now a double bar;
+  until now the final bar always stood there. Whoever sets pages
+  (`page_height`) gets the lines of full pages further apart, and where
+  repeat brackets make way for slurs and chord symbols, the piece moves a
+  few pixels down. Rests of odd length stand on the beats. This applies
+  with the module from `modul-score-1` on.
+
+[All notes for 2026.60](../releases/release-2026.60.en.md)
+
 ## 2026.59
 
 * **`CHAR_SET_VX` now has an effect** (module `controller`). Until now

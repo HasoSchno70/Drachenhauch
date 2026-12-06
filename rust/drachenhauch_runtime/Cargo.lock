@@ -1268,7 +1268,7 @@ version = "1.0.0"
 
 [[package]]
 name = "drachenhauch_runtime"
-version = "2026.59.0"
+version = "2026.60.0"
 dependencies = [
  "accesskit",
  "accesskit_macos",

@@ -242,8 +242,8 @@ real (`GTK_CONNECT` with a function). The design is in
 
 ## Interface 4: runtime commands, values of every kind
 
-What a module with `modul!(..., abi: 4)` can do on top (from the version
-after 2026.59). A runtime with 4 also loads modules for 1 to 3. A module
+What a module with `modul!(..., abi: 4)` can do on top (from version
+2026.60 on). A runtime with 4 also loads modules for 1 to 3. A module
 that needs a built-in command or a new kind of value no longer needs a new
 version of the runtime.
 

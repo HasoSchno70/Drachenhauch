@@ -7,6 +7,41 @@ sich ändern darf, sagt [Stabilität](stabilitaet.md).
 *Erzeugt mit `dhrt doku aenderungen` aus `docs/releases/`; Änderungen gehören
 in die Notizen, nicht hierher.*
 
+## 2026.60
+
+* **Audio: eine Wiederholung bleibt, wo sie war.** `AUDIO_PLAY(ch, 3)` mit
+  `AUDIO_SET_PAN` (oder `AUDIO_PAN`, `_PAN_POS`, `_PAN_SLIDE`) klang bisher
+  nur beim ersten Mal an seinem Platz, jede Wiederholung wieder in der Mitte;
+  jetzt behält sie ihn wie schon `AUDIO_AUTOPAN`. Neu dazu `AUDIO_GET_PAN(ch)`:
+  wo der zuletzt gestartete Klang steht (-1 .. 1), auch mitten in einer
+  Wanderung oder einem Pendel.
+* **Bilder: weich vergrößern ohne Mipmaps.** `IMAGE_SET_SMOOTH(image, on)`
+  und `IMAGE_GET_SMOOTH(image)`; bisher ging das nur über `IMAGE_MIPMAPS`.
+  Behoben dabei: Schrieb die Leinwand (`IMAGE_FILL_RECT` & Co.) oder ein
+  eigenes Modul in ein Bild ohne Alpha, verlor es Mipmaps und Glättung.
+* **Eigene Module: Schnittstelle 4.** Module für die Schnittstellen 1 bis 3
+  laden weiter. Wer sein Modul mit der neuen Crate `drachenhauch_modul`
+  baut: `Wert` hat die Variante `Verweis` dazubekommen -- ein `match` über
+  alle Varianten braucht einen Arm `_ =>`.
+* **Module erscheinen ohne Fassung.** Die Module aus `rust/module/` liegen
+  jetzt unter einer festen Adresse
+  (`.../releases/download/modul-<name>/drachenhauch-modul-<name>.zip`).
+  Verzeichnis, Handbuch und Beispiele zeigen dorthin; die alten Adressen an
+  den Fassungen bleiben, solange es die Fassung gibt. Ein Modul, das man mit
+  `dhrt paket` neu holt, ist darum immer der neueste Stand.
+* **`dhrt test` sieht die eigene Bibliothek nicht.** Ein Modul oder Paket
+  in `~/.drachenhauch/bibliothek` kippte Fälle, die das Fehlen eines Moduls
+  prüfen. Ein Fall mit eigenem Benutzerordner sieht seine Bibliothek
+  weiter.
+* **Modul `score`:** Ein `||` am Ende eines Stücks ist jetzt ein
+  Doppelstrich; bisher stand dort immer der Schlussstrich. Wer Seiten setzt
+  (`page_height`), bekommt die Zeilen voller Seiten weiter auseinander, und
+  wo Klammern einer Wiederholung Bögen und Akkordsymbolen ausweichen, rückt
+  das Stück ein paar Pixel tiefer. Pausen von ungerader Länge stehen auf den
+  Zählzeiten. Das gilt mit dem Modul ab `modul-score-1`.
+
+[Alle Notizen zu 2026.60](releases/release-2026.60.md)
+
 ## 2026.59
 
 * **`CHAR_SET_VX` wirkt jetzt** (Modul `controller`). Bisher überschrieb
