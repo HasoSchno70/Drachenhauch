@@ -220,7 +220,7 @@ DIM rest AS MAP OF INTEGER = ITEMS_RESTORE(w, FILE_READ$("stand.txt"))
 | `ITEMS_TITLE$(items, item)` | der Name zum Anzeigen |
 | `ITEMS_TAGS(items, item)` | seine Marken als `ARRAY OF STRING` |
 | `ITEMS_HAS_TAG(items, item, tag)` | hat er die Marke? |
-| `ITEMS_NEEDS(items, item)` | was er zum Anlegen braucht, als Text (`kraft >= 4`) |
+| `ITEMS_NEEDS(items, item)` | was er zum Anlegen braucht: ein Feld mit einer Bedingung je Eintrag (`["kraft >= 4"]`), leer, wenn nichts |
 | `ITEMS_GET(items, item, name [, fallback])` | eine Eigenschaft: `title`, `stack`, `weight`, `value` oder eine eigene, in ihrem Typ |
 | `ITEMS_HAS(items, item, name)` | hat er die Eigenschaft? |
 | `ITEMS_BAGS(items)` | die Namen aller Behälter |

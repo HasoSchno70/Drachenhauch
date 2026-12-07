@@ -58,7 +58,11 @@ ausfiel. Ein vollständiges Programm mit Feuchte, Wald und Steppe ist
   `"hex"` (Spitze oben, ungerade Reihen um ein halbes Feld versetzt) oder
   `"hex-flat"` (versetzte Spalten); `offset` `"even"` versetzt die geraden.
   Die Lage bestimmt, wo ein Feld liegt (sonst wären Inseln auf einer
-  Hexkarte verzerrt), und wer Nachbar ist.
+  Hexkarte verzerrt), und wer Nachbar ist. Bei `"square8"` zählt
+  `MAPGEN_LABEL` einen schrägen Nachbarn nur, wenn auch die beiden Felder
+  daneben dazugehören -- wie die Wege in grid, die keine Ecke schneiden.
+  Sonst hingen Gebiete an einer Ecke zusammen, die man dort nicht
+  betreten kann.
 * **Keim:** Dieselben Befehle mit demselben Keim geben auf jedem System
   dieselbe Karte. Jede Ebene hat ihren eigenen Zufall: `"hoehe"` und
   `"feuchte"` unterscheiden sich, dieselbe Ebene zweimal erzeugt nicht.

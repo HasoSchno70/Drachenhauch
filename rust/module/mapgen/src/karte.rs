@@ -333,6 +333,18 @@ impl Karte {
         self.setzen(name, fels.into_iter().map(|f| if f { 1.0 } else { 0.0 }).collect());
     }
 
+    /// Ein Schritt schraeg von `a` nach `b` (nur `square8`) schneidet eine
+    /// Ecke, wenn eines der beiden Felder daneben nicht `frei` ist -- dann
+    /// geht er nicht, wie bei den Wegen in `grid`. Sonst haengen Gebiete an
+    /// einer Ecke zusammen, die man dort nicht betreten kann.
+    fn ecke_versperrt(&self, a: usize, b: usize, frei: impl Fn(usize) -> bool) -> bool {
+        if self.lage != Lage::Quadrat8 { return false; }
+        let (ac, ar) = (a % self.breite, a / self.breite);
+        let (bc, br) = (b % self.breite, b / self.breite);
+        if ac == bc || ar == br { return false; }
+        !frei(ar * self.breite + bc) || !frei(br * self.breite + ac)
+    }
+
     /// Zusammenhaengende Gebiete (Wert >= `min`), groesstes = 0, sonst -1.
     pub fn gebiete(&mut self, ziel: &str, quelle: &str, min: f64) -> usize {
         let q = self.ebene(quelle).expect("Ebene geprueft").clone();
@@ -347,7 +359,7 @@ impl Karte {
             let mut schlange = VecDeque::from([s]);
             while let Some(f) = schlange.pop_front() {
                 for j in self.nachbarn(f) {
-                    if q[j] >= min && kennung[j] == -1 {
+                    if q[j] >= min && kennung[j] == -1 && !self.ecke_versperrt(f, j, |e| q[e] >= min) {
                         kennung[j] = k;
                         teil.push(j);
                         schlange.push_back(j);
@@ -649,6 +661,22 @@ mod tests {
         let t = k.ebene("teil").unwrap();
         assert_eq!(&t[0..10], &[2.0, -1.0, -1.0, 0.0, 0.0, 0.0, 0.0, -1.0, 1.0, 1.0]);
         assert!(t[10..].iter().all(|v| *v == -1.0));
+    }
+
+    #[test]
+    fn gebiete_square8_ohne_eckenschnitt() {
+        // Zwei Felder, die sich nur an einer Ecke beruehren: in grid kommt
+        // man nicht hinueber, also sind es zwei Gebiete.
+        let mut k = Karte::neu(3, 3, 1, Lage::Quadrat8, true);
+        let mut w = vec![0.0; 9];
+        w[0] = 1.0;
+        w[4] = 1.0;
+        k.setzen("land", w.clone());
+        assert_eq!(k.gebiete("teil", "land", 0.5), 2);
+        // Mit einem Feld daneben ist es ein Gebiet: man geht aussen herum.
+        w[1] = 1.0;
+        k.setzen("land", w);
+        assert_eq!(k.gebiete("teil", "land", 0.5), 1);
     }
 
     fn zusammenhaengend(k: &Karte, felder: &[usize]) -> bool {

@@ -130,6 +130,9 @@ down); rings run in the same order.
 * **Sight:** a cell is visible when no opaque cell lies on the line to it;
   the opaque cell itself is seen. When the line runs exactly between two
   cells, one free side is enough.
+  `radius` counts steps like `GRID_DISTANCE`: with `square8` the sight is
+  therefore a square. To make it round, keep only the cells whose centre
+  is close enough (`GRID_TO_PIXEL`).
 * `GRID_NEIGHBORS`, `GRID_RING`, `GRID_RANGE`, `GRID_PATH`,
   `GRID_REACHABLE` and `GRID_FOV` return cells on the map only;
   `GRID_LINE` and `GRID_NEIGHBOR` are geometry and return what the

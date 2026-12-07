@@ -217,7 +217,7 @@ DIM rest AS MAP OF INTEGER = ITEMS_RESTORE(w, FILE_READ$("stand.txt"))
 | `ITEMS_TITLE$(items, item)` | the name to display |
 | `ITEMS_TAGS(items, item)` | its tags as `ARRAY OF STRING` |
 | `ITEMS_HAS_TAG(items, item, tag)` | does it have the tag? |
-| `ITEMS_NEEDS(items, item)` | what it needs to be worn, as text (`kraft >= 4`) |
+| `ITEMS_NEEDS(items, item)` | what it needs to be worn: an array with one condition per entry (`["kraft >= 4"]`), empty if nothing |
 | `ITEMS_GET(items, item, name [, fallback])` | a property: `title`, `stack`, `weight`, `value` or one of your own, in its type |
 | `ITEMS_HAS(items, item, name)` | does it have the property? |
 | `ITEMS_BAGS(items)` | the names of all bags |
