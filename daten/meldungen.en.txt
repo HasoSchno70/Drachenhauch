@@ -2479,6 +2479,8 @@ einen Papierkorb gibt es in dieser Laufzeit nicht	this runtime has no recycle bi
 {}: '{}' gibt es nicht	{}: '{}' does not exist
 {}: erwartet den Namen eines Programms ohne Ordner ("msedge.exe", "firefox")	{}: expected the name of a program without a folder ("msedge.exe", "firefox")
 in dieser Laufzeit gibt es keine Prozesse	this runtime has no processes
+  Fensterprogramm: ohne Konsolenfenster (--konsole fuer eins)	  Window program: without a console window (--console for one)
+  Konsolenprogramm: mit Konsolenfenster (--fenster fuer ohne)	  Console program: with a console window (--window for none)
 {}: [[Schluessel]] '{}' gibt es nicht -- moeglich sind {}	{}: key '{}' does not exist -- possible are {}
 {}: [[Ordner]] '{}' gibt es nicht -- moeglich sind {}	{}: folder '{}' does not exist -- possible are {}
 {}: [[Art]] '{}' gibt es nicht -- moeglich sind {}	{}: kind '{}' does not exist -- possible are {}

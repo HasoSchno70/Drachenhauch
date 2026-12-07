@@ -245,6 +245,18 @@ DIM dhrtKopie AS STRING : dhrtKopie = stufe + "/dhrt.exe"
 IF FILEEXISTS(dhrtKopie) THEN DELETEFILE(dhrtKopie)
 COPYFILE(runtime, dhrtKopie)
 IF NOT signieren(dhrtKopie) THEN EXIT(1)
+' dhrtw.exe: dieselbe Laufzeit ohne Konsolenfenster (build_runtime.py legt
+' sie neben dhrt.exe) -- IDE, Studio und Werkzeuge starten ueber sie.
+DIM dhrtwQuelle AS STRING : dhrtwQuelle = DIRNAME(runtime) + "/dhrtw.exe"
+DIM dhrtwKopie AS STRING : dhrtwKopie = ""
+IF FILEEXISTS(dhrtwQuelle) THEN
+    dhrtwKopie = stufe + "/dhrtw.exe"
+    IF FILEEXISTS(dhrtwKopie) THEN DELETEFILE(dhrtwKopie)
+    COPYFILE(dhrtwQuelle, dhrtwKopie)
+    IF NOT signieren(dhrtwKopie) THEN EXIT(1)
+ELSE
+    PRINT "Hinweis: keine dhrtw.exe (rust/build_runtime.py legt sie an) -- IDE und Studio starten dann mit Konsolenfenster."
+END IF
 
 ' Die kleinen Laufzeiten fuer `dhrt --export --schlank` (build_runtime.py
 ' --laufzeiten legt sie in laufzeiten/ neben die volle). Ohne sie geht der
@@ -295,6 +307,7 @@ PRINT "Inno Setup: "; iscc
 CHDIR(installer)
 DIM ia AS ARRAY OF STRING
 ia = ["/DAppVersion=" + fassung, "/DDhrtQuelle=" + REPLACE$(dhrtKopie, "/", CHR$(92))]
+IF dhrtwKopie <> "" THEN ARRAY_PUSH(ia, "/DDhrtwQuelle=" + REPLACE$(dhrtwKopie, "/", CHR$(92)))
 IF lzStufe <> "" THEN ARRAY_PUSH(ia, "/DLaufzeiten=" + REPLACE$(lzStufe, "/", CHR$(92)))
 IF bspStufe <> "" THEN ARRAY_PUSH(ia, "/DBeispiele=" + REPLACE$(bspStufe, "/", CHR$(92)))
 IF espStufe <> "" THEN ARRAY_PUSH(ia, "/DEsp32=" + REPLACE$(espStufe, "/", CHR$(92)))

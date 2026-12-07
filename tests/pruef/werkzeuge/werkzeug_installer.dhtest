@@ -233,6 +233,68 @@ signtool lief FALSE
 fertig gemeldet TRUE
 nicht signiert gesagt TRUE
 
+=== die laufzeit ohne konsole kommt mit
+' dhrtw.exe (build_runtime.py legt sie neben dhrt.exe) geht wie dhrt.exe als
+' Kopie an ISCC -- ueber sie starten IDE, Studio und Werkzeuge ohne leeres
+' Konsolenfenster daneben. Mit Fingerabdruck wird auch sie signiert.
+FUNCTION lauf$(p AS INTEGER) AS STRING
+    DIM aus AS STRING : aus = ""
+    DIM leer AS INTEGER : leer = 0
+    DIM t0 AS INTEGER : t0 = MILLIS()
+    WHILE MILLIS() - t0 < 60000 AND leer < 5
+        DIM teil AS STRING : teil = PROCESS_READ$(p) + PROCESS_ERR$(p)
+        IF teil <> "" THEN
+            aus = aus + teil
+            leer = 0
+        ELSEIF NOT PROCESS_RUNNING(p) THEN
+            leer = leer + 1
+        END IF
+        SLEEP(20)
+    WEND
+    RETURN REPLACE$(aus, CHR$(13), "")
+END FUNCTION
+FUNCTION win$(s AS STRING) AS STRING
+    RETURN REPLACE$(s, "/", CHR$(92))
+END FUNCTION
+DIM aus AS STRING : aus = CWD$() + "/aus"
+SETENV("ISCC", CWD$() + "/iscc.cmd")
+SETENV("SIGNTOOL", CWD$() + "/signtool.cmd")
+SETENV("ATTRAPPE_ZIEL", win$(aus + "/Drachenhauch-IDE-Setup-" + VERSION$() + ".exe"))
+SETENV("DH_SIGN_CERT", "ABC123")
+SETENV("DH_SIGN_PASS", "")
+DIM p AS INTEGER : p = PROCESS_START("dhrt", "run", ARG$(0), "--", _
+    "--ohne-lizenzen", "--wurzel", CWD$() + "/wurzel", "--ausgabe", aus)
+DIM text AS STRING : text = lauf$(p)
+PRINT "rueckgabe "; PROCESS_CODE(p)
+DIM iscc AS STRING : iscc = READLINES("iscc.txt")[0]
+PRINT "iscc bekam dhrtw "; INSTR(iscc, "/DDhrtwQuelle=" + win$(aus + "/stufe/dhrtw.exe")) >= 0
+PRINT "kopie da "; READLINES(aus + "/stufe/dhrtw.exe")[0]
+DIM z AS ARRAY OF STRING : z = READLINES("sign.txt")
+PRINT "signiert "; LEN(z); " "; INSTR(z[1], "dhrtw.exe") >= 0
+--- system windows
+--- argumente
+{sammlung}/../../../installer/bauen.dh
+--- datei wurzel/rust/drachenhauch_runtime/target/release/dhrt.exe
+keine echte Laufzeit
+--- datei wurzel/rust/drachenhauch_runtime/target/release/dhrtw.exe
+keine echte Fensterlaufzeit
+--- datei wurzel/installer/platzhalter.txt
+damit es den Ordner gibt
+--- datei iscc.cmd
+@echo off
+echo %* >> "%~dp0iscc.txt"
+echo setup> "%ATTRAPPE_ZIEL%"
+
+--- datei signtool.cmd
+@echo off
+echo %* >> "%~dp0sign.txt"
+
+--- erwartet
+rueckgabe 0
+iscc bekam dhrtw TRUE
+kopie da keine echte Fensterlaufzeit
+signiert 3 TRUE
+
 === mit fingerabdruck werden laufzeit und installer signiert
 ' Erst die Kopie der Laufzeit (VOR dem Einpacken, sonst steckte eine
 ' unsignierte im Installer), dann der fertige Installer.
@@ -417,23 +479,28 @@ gemeldet TRUE
 ' Beim Dogfooding gefunden: alle Verknuepfungen zeigen auf dieselbe
 ' dhrt.exe, Windows hielt sie ohne eigene AppUserModelID fuer EINE App --
 ' "Drachenhauch IDE" im Startmenue startete den Form-Designer. Geprueft
-' wird die .iss: jede Zeile im Abschnitt [Icons], die dhrt.exe startet,
-' nennt eine Kennung, und im Startmenue ({group}) kommt keine zweimal vor;
-' die Verknuepfung auf dem Schreibtisch teilt die der IDE.
+' wird die .iss: jede Zeile im Abschnitt [Icons], die die Laufzeit startet
+' ({#Starter} = dhrtw.exe, sonst dhrt.exe), nennt eine Kennung, und im
+' Startmenue ({group}) kommt keine zweimal vor; die Verknuepfung auf dem
+' Schreibtisch teilt die der IDE. Seit 2026.61 starten alle ueber
+' {#Starter}: mit dhrt.exe stand ein leeres Konsolenfenster daneben.
 DIM L AS ARRAY OF STRING : L = READLINES(ARG$(0))
 DIM inIcons AS BOOLEAN : inIcons = FALSE
 DIM gesehen AS MAP OF INTEGER : gesehen = {}
 DIM ohne AS INTEGER : ohne = 0
 DIM doppelt AS INTEGER : doppelt = 0
 DIM zahl AS INTEGER : zahl = 0
+DIM starter AS INTEGER : starter = 0
 DIM desktop AS STRING : desktop = ""
 DIM ide AS STRING : ide = ""
 DIM i AS INTEGER
 FOR i = 0 TO LEN(L) - 1
     DIM z AS STRING : z = TRIM$(L[i])
     IF LEFT$(z, 1) = "[" THEN inIcons = (z = "[Icons]")
-    IF NOT inIcons OR INSTR(z, "dhrt.exe") < 0 OR LEFT$(z, 5) <> "Name:" THEN CONTINUE
+    IF NOT inIcons OR LEFT$(z, 5) <> "Name:" THEN CONTINUE
+    IF INSTR(z, "dhrt.exe") < 0 AND INSTR(z, "{#Starter}") < 0 THEN CONTINUE
     zahl = zahl + 1
+    IF INSTR(z, "{#Starter}") >= 0 THEN starter = starter + 1
     DIM k AS INTEGER : k = INSTR(z, "AppUserModelID: " + CHR$(34))
     IF k < 0 THEN ohne = ohne + 1 : CONTINUE
     DIM rest AS STRING : rest = MID$(z, k + 17)
@@ -446,14 +513,14 @@ FOR i = 0 TO LEN(L) - 1
         IF INSTR(z, "Drachenhauch IDE" + CHR$(34)) >= 0 THEN ide = kennung
     END IF
 NEXT
-PRINT "verknuepfungen "; zahl
+PRINT "verknuepfungen "; zahl; ", ueber den starter "; starter
 PRINT "ohne kennung "; ohne
 PRINT "doppelt "; doppelt
 PRINT "schreibtisch wie die ide "; desktop = ide AND ide <> ""
 --- argumente
 {sammlung}/../../../installer/Drachenhauch-IDE.iss
 --- erwartet
-verknuepfungen 10
+verknuepfungen 10, ueber den starter 10
 ohne kennung 0
 doppelt 0
 schreibtisch wie die ide TRUE

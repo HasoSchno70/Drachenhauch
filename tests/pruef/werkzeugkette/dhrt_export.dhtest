@@ -275,3 +275,45 @@ IMPORT "{sammlung}/../_hilfen/exportlauf.dh"
 --- erwartet
 export 0 TRUE
 lauf ohne symbol
+
+=== ein programm mit fenster bekommt keine konsole daneben
+' Windows oeffnet fuer jede Exe mit dem Subsystem "Konsole" ein
+' Terminalfenster -- neben jedem exportierten Spiel stand ein leeres
+' (Plattenputz, 2026-12-07). Der Export setzt darum das Subsystem im Kopf
+' der Exe: 2 (Fenster) fuer ein Programm mit SCREEN, gui, ui, g3d oder
+' Tray, 3 (Konsole) fuer eines, das nur PRINTet; `--fenster`/`--konsole`
+' entscheiden selbst. Gelesen wird das Feld wie in konsole.rs: Offset 68
+' im optionalen Kopf.
+IMPORT "helfer.dh"
+FUNCTION subsystem(exe AS STRING) AS INTEGER
+    DIM b AS BUFFER : b = READALL_BYTES(exe)
+    DIM pe AS INTEGER : pe = BUFFER_GET_U32(b, 60)
+    RETURN BUFFER_GET_U16(b, pe + 24 + 68)
+END FUNCTION
+dlStarten(["--export", CWD$() + "/spiel.dh", CWD$() + "/a"])
+PRINT "spiel "; dlCode; " "; subsystem(CWD$() + "/a/spiel.exe")
+dlStarten(["--export", CWD$() + "/werkzeug.dh", CWD$() + "/b"])
+PRINT "werkzeug "; dlCode; " "; subsystem(CWD$() + "/b/werkzeug.exe")
+dlStarten(["--export", CWD$() + "/werkzeug.dh", CWD$() + "/c", "--fenster"])
+PRINT "werkzeug --fenster "; subsystem(CWD$() + "/c/werkzeug.exe")
+dlStarten(["--export", CWD$() + "/spiel.dh", CWD$() + "/d", "--konsole"])
+PRINT "spiel --konsole "; subsystem(CWD$() + "/d/spiel.exe")
+' Laeuft trotzdem und liefert seine Ausgabe ueber die Leitung.
+programmLauf(CWD$() + "/c/werkzeug.exe")
+PRINT "lauf "; lpCode; " "; lpAus;
+--- datei spiel.dh
+SCREEN(100, 100)
+CLS
+FLIP
+--- datei werkzeug.dh
+PRINT "nur text"
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+IMPORT "{sammlung}/../_hilfen/exportlauf.dh"
+--- system windows
+--- erwartet
+spiel 0 2
+werkzeug 0 3
+werkzeug --fenster 2
+spiel --konsole 3
+lauf 0 nur text

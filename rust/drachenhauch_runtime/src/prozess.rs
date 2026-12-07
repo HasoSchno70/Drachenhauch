@@ -105,11 +105,26 @@ pub(crate) fn test_variablen_entfernen(cmd: &mut Command) {
     }
 }
 
+/// Die eigene Laufzeit als Konsolenprogramm: laeuft diese als `dhrtw.exe`
+/// (ohne Konsole, die IDE aus dem Startmenue, konsole.rs), meint "dhrt"
+/// die `dhrt.exe` daneben -- ein Kind, das die IDE mit "dhrt" startet,
+/// verhaelt sich so wie vor dhrtw (ein Konsolenprogramm, das PRINTet,
+/// bekommt sein Terminal).
+pub(crate) fn eigene_laufzeit() -> std::io::Result<std::path::PathBuf> {
+    let exe = std::env::current_exe()?;
+    let stamm = exe.file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if stamm == "dhrtw" {
+        let daneben = exe.with_file_name(if cfg!(windows) { "dhrt.exe" } else { "dhrt" });
+        if daneben.is_file() { return Ok(daneben); }
+    }
+    Ok(exe)
+}
+
 /// Der Befehl fuer ein Kind: "dhrt" meint die eigene Laufzeit, die
 /// Testvariablen gehen nicht mit. EIN Weg fuer alle Kindprozesse.
 pub(crate) fn befehl(programm: &str, args: &[String], fn_: &str) -> Result<Command, String> {
     let exe = if programm.eq_ignore_ascii_case("dhrt") {
-        std::env::current_exe().map_err(|e| format!("{}: eigener Pfad unbekannt: {}", fn_, e))?
+        eigene_laufzeit().map_err(|e| format!("{}: eigener Pfad unbekannt: {}", fn_, e))?
             .to_string_lossy().into_owned()
     } else { programm.to_string() };
     let mut cmd = Command::new(&exe);
