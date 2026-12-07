@@ -983,8 +983,15 @@ Path-based, without a FILE handle:
 | `FILE_SIZE(path$)` → INTEGER | size in bytes — formerly `FILESIZE` |
 | `FILE_ENCODING$(path$)` → STRING | what `"auto"` would choose: `utf8`, `utf8bom`, `cp1252` or `binaer` (see encodings) |
 | `FILE_DELETE(path$)`, `FILE_RENAME(old$, new$)` | delete / rename·move — formerly `DELETEFILE`, `RENAME` |
-| `FILE_TRASH(path$)` | move a file or folder to the system's recycle bin instead of deleting it for good (Windows, macOS, Linux following freedesktop). A drive without a recycle bin (stick, network) is an error — only `FILE_DELETE` works there |
+| `FILE_TRASH(path$)` | move a file or folder to the system's recycle bin instead of deleting it for good (Windows, macOS, Linux following freedesktop). A drive without a recycle bin (stick, network) is an error — only `FILE_DELETE` works there. If a folder is too large for the recycle bin, Windows itself asks whether to delete it for good; the program waits until it is answered |
 | `FILE_TRASH_RESTORE(path$)` → BOOLEAN | put back what was last moved to the recycle bin from `path$`; `FALSE` if nothing from there is in it, an error if the place is taken. Under macOS only what a Drachenhauch program moved |
+| `TRASH_SIZE()` → INTEGER | how many bytes are in the user's recycle bin (Windows: all drives; macOS `~/.Trash`, needs "Full Disk Access" there; Linux `~/.local/share/Trash`) |
+| `TRASH_COUNT()` → INTEGER | how many entries are in it (a folder counts once) |
+| `TRASH_EMPTY()` | empty the recycle bin **for good**, without asking — the program asks first itself; an empty recycle bin is not an error |
+| `DISK_FREE(path$)` → INTEGER | free bytes on the drive of `path$` that this user may still write (as Explorer or `df` shows them); a path that does not exist is an error |
+| `DISK_SIZE(path$)` → INTEGER | size of that drive in bytes |
+| `FILE_SET_TIME(path$, time)` | set the modification time, seconds as with `FILE_TIME` — `FILE_SET_TIME(b$, FILE_TIME(a$))` copies it; works on folders and read-only files too |
+| `DIR_LIST_INFO(path$, pattern$ = "")` → ARRAY OF TUPLE | one tuple `(name$, size, time, kind$)` per entry, sorted by name: size in bytes (folders 0), time as with `FILE_TIME`, `kind$` `"file"`, `"dir"` or `"link"` (link or junction, not followed). On Windows the listing itself delivers size and time — much faster than `FILE_SIZE`/`FILE_TIME` per file |
 | `DIR_EXISTS(path$)` → BOOLEAN | directory present? — formerly `DIREXISTS` |
 | `DIR_LIST(path$, pattern$ = "", recursive = FALSE, kind$ = "all")` → ARRAY OF STRING | entry names (sorted), optionally filtered; with `recursive: TRUE` like `DIRLIST_REC`. `kind$`: `"all"`, `"files"`, `"dirs"` or `"marked"` (everything, folders with a trailing `/`) — without one `DIR_EXISTS` per entry; recursively `"all"` still means files only — formerly `DIRLIST` |
 | `DIR_LIST_REC(path$[, pattern$])` → ARRAY OF STRING | as above, but recursive — files only, relative paths with `/`. A subfolder that cannot be read is skipped (only the root is an error); links and junctions are not entered — so a whole drive works too — formerly `DIRLIST_REC` |
@@ -1001,7 +1008,7 @@ Path-based, without a FILE handle:
 | `PATH_JOIN(a$, b$, …)` → STRING | join path parts with `/` — formerly `PATHJOIN` |
 | `PATH_BASE(p$)` → STRING | last path component (file/folder name) — formerly `BASENAME` |
 | `PATH_DIR(p$)` → STRING | directory part (without the last component) — formerly `DIRNAME` |
-| `PATH_REAL$(path$)` → STRING | the full, cleaned-up path: absolute, `.`/`..` resolved, in the spelling on disk; if the file does not exist, only made absolute and cleaned up — formerly `REALPATH$` |
+| `PATH_REAL$(path$)` → STRING | the full, cleaned-up path: absolute, `.`/`..` resolved, in the spelling on disk; if the file does not exist, only made absolute and cleaned up, without an error (links and spelling then stay as they are — to compare two paths safely, ask `FILE_EXISTS`/`DIR_EXISTS` first or use `FILE_SAME`) — formerly `REALPATH$` |
 | `FILE_SAME(a$, b$)` → BOOLEAN | do both paths mean the same file? A text comparison goes wrong with `/` versus `\`, with a `..` in the path, with short 8.3 names and (on Windows) with upper/lower case — formerly `SAMEFILE` |
 
 ```basic
@@ -1382,6 +1389,8 @@ has to show what a program prints *while* it runs, and send it input
 | `PROCESS_CODE(process)` → INTEGER | return value; `-1` while it is running or if it was aborted |
 | `PROCESS_FRONT(process)` | brings the child's visible window to the front (Windows; TRUE if there was one). A program in the background may not bring itself to the front there — only whoever is currently in front may do so; without a window the child gets permission for its first one. Elsewhere FALSE |
 | `PROCESS_KILL(process)`, `PROCESS_CLOSE(process)` | end it (including everything the child started itself — `cmd /C ping ...` also ends the `ping`) / free the slot |
+| `PROCESS_LIST()` → ARRAY OF STRING | the names of all programs running on the system, not only your own children — each once, sorted; the name of the executable without folder (`"msedge.exe"`, on Linux and macOS `"firefox"`) |
+| `PROCESS_EXISTS(name$)` → BOOLEAN | is a program of this name running? On Windows with or without `.exe` and ignoring case; a name with a folder is an error |
 
 ```basic
 DIM p AS INTEGER

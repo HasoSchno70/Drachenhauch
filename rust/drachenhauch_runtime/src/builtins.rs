@@ -3863,6 +3863,86 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             arity!(1);
             Ok(Value::Bool(crate::papierkorb::zurueckholen(a_text(a, 0, "FILE_TRASH_RESTORE")?)?))
         }
+        // TRASH_SIZE() / TRASH_COUNT() / TRASH_EMPTY() -- der Papierkorb als
+        // Ganzes (Plattenputz, Befund 1). papierkorb.rs.
+        "trash_size" => { arity!(0); Ok(Value::Int(crate::papierkorb::inhalt("TRASH_SIZE")?.0)) }
+        "trash_count" => { arity!(0); Ok(Value::Int(crate::papierkorb::inhalt("TRASH_COUNT")?.1)) }
+        "trash_empty" => { arity!(0); crate::papierkorb::leeren()?; Ok(Value::Nil) }
+        // DISK_FREE(path$) / DISK_SIZE(path$) -- Bytes auf dem Laufwerk von
+        // path$ (Plattenputz, Befund 2). platte.rs.
+        "disk_free" => { arity!(1); Ok(Value::Int(crate::platte::platz(a_text(a, 0, "DISK_FREE")?, "DISK_FREE")?.0)) }
+        "disk_size" => { arity!(1); Ok(Value::Int(crate::platte::platz(a_text(a, 0, "DISK_SIZE")?, "DISK_SIZE")?.1)) }
+        // PROCESS_LIST() / PROCESS_EXISTS(name$) -- laufende Programme des
+        // Systems (Plattenputz, Befund 3). prozessliste.rs.
+        "process_list" => { arity!(0); Ok(new_str_array(crate::prozessliste::liste()?)) }
+        "process_exists" => { arity!(1); Ok(Value::Bool(crate::prozessliste::gibt_es(a_text(a, 0, "PROCESS_EXISTS")?)?)) }
+        "file_set_time" => {
+            // FILE_SET_TIME(path$, time) -- die Aenderungszeit setzen, in der
+            // Zeitrechnung von FILE_TIME (Ortszeit, Sekunden seit 1970):
+            // FILE_SET_TIME(p, FILE_TIME(q)) uebertraegt sie genau. Fuer
+            // Pruefungen mit "alten" Dateien und zum Erhalten der Zeit beim
+            // Kopieren (Plattenputz, Befund 4).
+            arity!(2);
+            let path = a_text(a, 0, "FILE_SET_TIME")?;
+            let t = need_int(&a[1], "FILE_SET_TIME")?;
+            let utc = crate::zeit::nach_unix_mit(t, lokaler_versatz);
+            let zeit = if utc >= 0 {
+                std::time::UNIX_EPOCH + std::time::Duration::from_secs(utc as u64)
+            } else {
+                std::time::UNIX_EPOCH - std::time::Duration::from_secs(utc.unsigned_abs())
+            };
+            let p = resolve_asset_path(path);
+            // Nur mit dem Recht, Attribute zu schreiben (FILE_WRITE_ATTRIBUTES),
+            // und mit BACKUP_SEMANTICS -- so geht es auch an einem Ordner und
+            // an einer schreibgeschuetzten Datei. Unter Unix genuegt ein
+            // lesend geoeffneter Griff (futimens) fuer den Besitzer.
+            #[cfg(windows)]
+            let f = {
+                use std::os::windows::fs::OpenOptionsExt;
+                std::fs::OpenOptions::new().access_mode(0x0100).custom_flags(0x0200_0000).open(&p)
+            };
+            #[cfg(not(windows))]
+            let f = std::fs::File::open(&p);
+            let f = f.map_err(|e| datei_fehler("FILE_SET_TIME", path, &e))?;
+            f.set_modified(zeit).map_err(|e| format!("FILE_SET_TIME: '{}': {}", path, e))?;
+            Ok(Value::Nil)
+        }
+        "dir_list_info" => {
+            // DIR_LIST_INFO(path$ [, pattern$]) -- je Eintrag ein Tupel
+            // (name$, size, time, kind$) mit kind$ "file", "dir" oder "link"
+            // (Links und Junctions, ohne ihnen zu folgen; Groesse und Zeit des
+            // Links selbst). Groesse und Zeit kommen unter Windows aus dem
+            // Auflisten selbst -- ohne FILE_SIZE und FILE_TIME je Datei
+            // (Plattenputz, Befund 5: der Benutzerordner brauchte so vier
+            // Minuten). Zeit wie FILE_TIME, Ordner haben Groesse 0.
+            arity!(1, 2);
+            let pfad = a_text(a, 0, "DIR_LIST_INFO")?;
+            let p = resolve_asset_path(pfad);
+            let muster = if a.len() > 1 { Some(a_text(a, 1, "DIR_LIST_INFO")?).filter(|m| !m.is_empty()) } else { None };
+            let rd = std::fs::read_dir(&p).map_err(|e| ordner_fehler("DIR_LIST_INFO", pfad, &e))?;
+            let mut v: Vec<(String, i64, i64, &'static str)> = Vec::new();
+            for e in rd {
+                let Ok(e) = e else { continue };
+                let name = e.file_name().to_string_lossy().into_owned();
+                if !muster.map(|m| passt_muster(&name, m)).unwrap_or(true) { continue; }
+                // DirEntry::metadata folgt keinem Link (Windows: aus den
+                // Daten des Auflistens, Unix: lstat).
+                let Ok(md) = e.metadata() else { continue };
+                let art = if md.file_type().is_symlink() { "link" } else if md.is_dir() { "dir" } else { "file" };
+                let groesse = if art == "file" { md.len() as i64 } else { 0 };
+                let zeit = md.modified().ok().map(|m| m.duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs() as i64).unwrap_or_else(|e| -(e.duration().as_secs() as i64)))
+                    .map(|utc| crate::zeit::aus_unix_mit(utc, lokaler_versatz)).unwrap_or(0);
+                v.push((name, groesse, zeit, art));
+            }
+            v.sort_by(|x, y| x.0.cmp(&y.0));
+            let n = v.len() as i64;
+            let mut arr = DhArray::new("tuple".to_string(), vec![n], || Value::Tuple(Rc::new(vec![])));
+            for (i, (name, groesse, zeit, art)) in v.into_iter().enumerate() {
+                arr.cells.set(i, Value::Tuple(Rc::new(vec![Value::str_rc(&name), Value::Int(groesse), Value::Int(zeit), Value::str_rc(art)])));
+            }
+            Ok(Value::Array(Rc::new(RefCell::new(arr))))
+        }
         "image_exif$" => {
             // IMAGE_EXIF$(path$, key$) -- eine Angabe aus den EXIF-Daten eines
             // Fotos (Aufnahmedatum, Ausrichtung, Kamera, Ort); "" wenn das

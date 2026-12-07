@@ -64,6 +64,8 @@ mod bekannte_ordner;
 mod exif;
 mod programmsymbol;
 mod papierkorb;
+mod platte;
+mod prozessliste;
 #[cfg_attr(not(feature = "graphics"), allow(dead_code))]
 mod leinwand;
 #[cfg_attr(not(feature = "graphics"), allow(dead_code))]

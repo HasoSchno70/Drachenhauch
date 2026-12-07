@@ -65,6 +65,63 @@ pub(crate) fn zurueckholen(pfad: &str) -> R<bool> {
     Ok(true)
 }
 
+/// TRASH_SIZE() / TRASH_COUNT(): Bytes und Eintraege im Papierkorb des
+/// Benutzers (unter Windows alle Laufwerke). Plattenputz, Befund 1: bis
+/// 2026.60 ging das nur ueber FFI (`SHQueryRecycleBinW`).
+pub(crate) fn inhalt(f: &str) -> R<(i64, i64)> {
+    sys::inhalt().map_err(|e| format!("{}: {}", f, e))
+}
+
+/// TRASH_EMPTY(): den Papierkorb endgueltig leeren -- ohne Rueckfrage,
+/// das Fragen ist Sache des Programms.
+pub(crate) fn leeren() -> R<()> {
+    sys::leeren().map_err(|e| format!("TRASH_EMPTY: {}", e))
+}
+
+/// Groesse eines Baums ohne Links zu folgen, und die Zahl der Eintraege
+/// oben (Linux, macOS: ein Ordner im Papierkorb zaehlt als einer).
+#[allow(dead_code)]
+fn baum_groesse(p: &Path) -> i64 {
+    let Ok(m) = std::fs::symlink_metadata(p) else { return 0 };
+    if !m.is_dir() { return m.len() as i64; }
+    let Ok(rd) = std::fs::read_dir(p) else { return 0 };
+    rd.flatten().map(|e| baum_groesse(&e.path())).sum()
+}
+
+/// Inhalt eines Papierkorb-Ordners (`files`): (Bytes, Eintraege).
+#[allow(dead_code)]
+fn ordner_inhalt(files: &Path) -> R<(i64, i64)> {
+    let rd = match std::fs::read_dir(files) {
+        Ok(rd) => rd,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((0, 0)),
+        Err(e) => return Err(format!("{}: {}", files.display(), e)),
+    };
+    let (mut bytes, mut n) = (0i64, 0i64);
+    for e in rd.flatten() {
+        n += 1;
+        bytes += baum_groesse(&e.path());
+    }
+    Ok((bytes, n))
+}
+
+/// Alles in einem Papierkorb-Ordner endgueltig loeschen (Links selbst,
+/// nicht ihr Ziel).
+#[allow(dead_code)]
+fn ordner_leeren(o: &Path) -> R<()> {
+    let rd = match std::fs::read_dir(o) {
+        Ok(rd) => rd,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(format!("{}: {}", o.display(), e)),
+    };
+    for e in rd.flatten() {
+        let p = e.path();
+        let ordner = std::fs::symlink_metadata(&p).map(|m| m.is_dir()).unwrap_or(false);
+        let r = if ordner { std::fs::remove_dir_all(&p) } else { std::fs::remove_file(&p) };
+        r.map_err(|e| format!("{}: {}", p.display(), e))?;
+    }
+    Ok(())
+}
+
 /// Ein Eintrag im Papierkorb: wo das Ding liegt, und was es sonst noch
 /// wegzuraeumen gibt (die `$I`- bzw. `.trashinfo`-Datei).
 #[allow(dead_code)]
@@ -189,6 +246,24 @@ mod sys {
     pub(super) fn vergessen(l: &Liegt) {
         if let Some(i) = &l.info { let _ = std::fs::remove_file(i); }
     }
+
+    pub(super) fn inhalt() -> R<(i64, i64)> {
+        use windows::Win32::UI::Shell::{SHQueryRecycleBinW, SHQUERYRBINFO};
+        let mut info = SHQUERYRBINFO { cbSize: std::mem::size_of::<SHQUERYRBINFO>() as u32, ..Default::default() };
+        // Ohne Wurzel: alle Laufwerke zusammen.
+        unsafe { SHQueryRecycleBinW(windows::core::PCWSTR::null(), &mut info) }.map_err(|e| e.to_string())?;
+        Ok((info.i64Size, info.i64NumItems))
+    }
+
+    pub(super) fn leeren() -> R<()> {
+        use windows::Win32::UI::Shell::{SHEmptyRecycleBinW, SHERB_NOCONFIRMATION, SHERB_NOPROGRESSUI, SHERB_NOSOUND};
+        // Ein leerer Papierkorb meldet beim Leeren E_UNEXPECTED -- das ist
+        // kein Fehler.
+        if inhalt()?.1 == 0 { return Ok(()); }
+        unsafe { SHEmptyRecycleBinW(None, windows::core::PCWSTR::null(), SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND) }
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -279,6 +354,21 @@ mod sys {
                        && z.split('\t').nth(2).map(|p| Path::new(p).exists()).unwrap_or(false))
             .map(|z| format!("{}\n", z)).collect();
         let _ = std::fs::write(&datei, rest);
+    }
+
+    fn korb() -> R<PathBuf> {
+        std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".Trash")).ok_or_else(|| "kein Heimordner (HOME ist nicht gesetzt)".to_string())
+    }
+
+    /// ~/.Trash -- ab macOS 10.15 nur mit "Festplattenvollzugriff" lesbar.
+    pub(super) fn inhalt() -> R<(i64, i64)> {
+        super::ordner_inhalt(&korb()?).map_err(|e| format!("{} (macOS gibt den Papierkorb nur mit Festplattenvollzugriff in den Systemeinstellungen her)", e))
+    }
+
+    pub(super) fn leeren() -> R<()> {
+        super::ordner_leeren(&korb()?)?;
+        if let Some(l) = liste() { let _ = std::fs::remove_file(l); }
+        Ok(())
     }
 }
 
@@ -403,6 +493,23 @@ mod sys {
     pub(super) fn vergessen(l: &Liegt) {
         if let Some(i) = &l.info { let _ = std::fs::remove_file(i); }
     }
+
+    /// Der Papierkorb im Heim (`~/.local/share/Trash`); die `.Trash-<uid>`
+    /// anderer Laufwerke zaehlen nicht mit.
+    pub(super) fn inhalt() -> R<(i64, i64)> {
+        let heim = daten_heim().ok_or("kein Heimordner (HOME ist nicht gesetzt)")?;
+        super::ordner_inhalt(&heim.join("Trash").join("files"))
+    }
+
+    pub(super) fn leeren() -> R<()> {
+        let heim = daten_heim().ok_or("kein Heimordner (HOME ist nicht gesetzt)")?;
+        let korb = heim.join("Trash");
+        super::ordner_leeren(&korb.join("files"))?;
+        super::ordner_leeren(&korb.join("info"))?;
+        // Ordnergroessen-Zwischenspeicher der Spezifikation
+        let _ = std::fs::remove_file(korb.join("directorysizes"));
+        Ok(())
+    }
 }
 
 #[cfg(not(any(windows, target_os = "macos", all(unix, not(target_os = "emscripten")))))]
@@ -412,4 +519,6 @@ mod sys {
     pub(super) fn wegwerfen(_: &Path) -> R<()> { Err("einen Papierkorb gibt es in dieser Laufzeit nicht".into()) }
     pub(super) fn finden(_: &Path) -> R<Option<Liegt>> { Err("einen Papierkorb gibt es in dieser Laufzeit nicht".into()) }
     pub(super) fn vergessen(_: &Liegt) {}
+    pub(super) fn inhalt() -> R<(i64, i64)> { Err("einen Papierkorb gibt es in dieser Laufzeit nicht".into()) }
+    pub(super) fn leeren() -> R<()> { Err("einen Papierkorb gibt es in dieser Laufzeit nicht".into()) }
 }

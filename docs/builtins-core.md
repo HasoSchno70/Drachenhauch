@@ -984,8 +984,15 @@ Pfadbasiert, ohne FILE-Handle:
 | `FILE_SIZE(path$)` → INTEGER | Größe in Bytes — bisher `FILESIZE` |
 | `FILE_ENCODING$(path$)` → STRING | was `"auto"` wählen würde: `utf8`, `utf8bom`, `cp1252` oder `binaer` (siehe Kodierungen) |
 | `FILE_DELETE(path$)`, `FILE_RENAME(old$, new$)` | löschen / umbenennen·verschieben — bisher `DELETEFILE`, `RENAME` |
-| `FILE_TRASH(path$)` | Datei oder Ordner in den Papierkorb des Systems verschieben statt endgültig löschen (Windows, macOS, Linux nach freedesktop). Ein Laufwerk ohne Papierkorb (Stick, Netz) ist ein Fehler — dort bleibt nur `FILE_DELETE` |
+| `FILE_TRASH(path$)` | Datei oder Ordner in den Papierkorb des Systems verschieben statt endgültig löschen (Windows, macOS, Linux nach freedesktop). Ein Laufwerk ohne Papierkorb (Stick, Netz) ist ein Fehler — dort bleibt nur `FILE_DELETE`. Ist ein Ordner zu groß für den Papierkorb, fragt Windows selbst nach, ob er endgültig gelöscht werden soll; bis zur Antwort steht das Programm |
 | `FILE_TRASH_RESTORE(path$)` → BOOLEAN | das zuletzt von `path$` in den Papierkorb Verschobene an seinen Platz zurückholen; `FALSE`, wenn dort nichts von hier liegt, ein Fehler, wenn der Platz besetzt ist. Unter macOS nur, was ein Drachenhauch-Programm verschoben hat |
+| `TRASH_SIZE()` → INTEGER | wie viele Bytes im Papierkorb des Benutzers liegen (Windows: alle Laufwerke; macOS `~/.Trash`, braucht dort „Festplattenvollzugriff“; Linux `~/.local/share/Trash`) |
+| `TRASH_COUNT()` → INTEGER | wie viele Einträge darin liegen (ein Ordner zählt einmal) |
+| `TRASH_EMPTY()` | den Papierkorb **endgültig** leeren, ohne Rückfrage — das Programm fragt vorher selbst; ein leerer Papierkorb ist kein Fehler |
+| `DISK_FREE(path$)` → INTEGER | freie Bytes auf dem Laufwerk von `path$`, die dieser Benutzer noch beschreiben darf (wie der Explorer bzw. `df` sie zeigt); ein Pfad, den es nicht gibt, ist ein Fehler |
+| `DISK_SIZE(path$)` → INTEGER | Größe dieses Laufwerks in Bytes |
+| `FILE_SET_TIME(path$, time)` | die Änderungszeit setzen, Sekunden wie bei `FILE_TIME` — `FILE_SET_TIME(b$, FILE_TIME(a$))` überträgt sie; geht auch an Ordnern und schreibgeschützten Dateien |
+| `DIR_LIST_INFO(path$, pattern$ = "")` → ARRAY OF TUPLE | je Eintrag `(name$, size, time, kind$)`, nach Namen sortiert: Größe in Bytes (Ordner 0), Zeit wie `FILE_TIME`, `kind$` `"file"`, `"dir"` oder `"link"` (Link oder Junction, ohne ihm zu folgen). Unter Windows liefert schon das Auflisten Größe und Zeit — viel schneller als `FILE_SIZE`/`FILE_TIME` je Datei |
 | `DIR_EXISTS(path$)` → BOOLEAN | Verzeichnis vorhanden? — bisher `DIREXISTS` |
 | `DIR_LIST(path$, pattern$ = "", recursive = FALSE, kind$ = "all")` → ARRAY OF STRING | Eintragsnamen (sortiert), optional gefiltert; mit `recursive: TRUE` wie `DIRLIST_REC`. `kind$`: `"all"`, `"files"`, `"dirs"` oder `"marked"` (alles, Ordner mit `/` am Ende) — ohne ein `DIR_EXISTS` je Eintrag; rekursiv heißt `"all"` wie bisher nur Dateien — bisher `DIRLIST` |
 | `DIR_LIST_REC(path$[, pattern$])` → ARRAY OF STRING | wie oben, aber rekursiv — nur Dateien, Pfade relativ mit `/`. Ein Unterordner, der sich nicht lesen lässt, wird übersprungen (nur die Wurzel ist ein Fehler); Links und Junctions werden nicht betreten — so geht auch ein ganzes Laufwerk — bisher `DIRLIST_REC` |
@@ -1002,7 +1009,7 @@ Pfadbasiert, ohne FILE-Handle:
 | `PATH_JOIN(a$, b$, …)` → STRING | Pfadteile mit `/` verbinden — bisher `PATHJOIN` |
 | `PATH_BASE(p$)` → STRING | letzter Pfad-Bestandteil (Datei-/Ordnername) — bisher `BASENAME` |
 | `PATH_DIR(p$)` → STRING | Verzeichnis-Anteil (ohne letzten Bestandteil) — bisher `DIRNAME` |
-| `PATH_REAL$(path$)` → STRING | der volle, bereinigte Pfad: absolut, `.`/`..` aufgelöst, in der Schreibweise der Platte; gibt es die Datei nicht, nur absolut gemacht und bereinigt — bisher `REALPATH$` |
+| `PATH_REAL$(path$)` → STRING | der volle, bereinigte Pfad: absolut, `.`/`..` aufgelöst, in der Schreibweise der Platte; gibt es die Datei nicht, nur absolut gemacht und bereinigt, ohne Fehler (Links und die Schreibweise bleiben dann, wie sie sind — wer zwei Pfade sicher vergleichen will, fragt vorher `FILE_EXISTS`/`DIR_EXISTS` oder nimmt `FILE_SAME`) — bisher `REALPATH$` |
 | `FILE_SAME(a$, b$)` → BOOLEAN | meinen beide Pfade dieselbe Datei? Ein Textvergleich irrt bei `/` gegen `\`, bei einem `..` im Pfad, bei kurzen 8.3-Namen und (unter Windows) bei Groß/klein — bisher `SAMEFILE` |
 
 ```basic
@@ -1384,6 +1391,8 @@ schicken — dafür gibt es Prozesse mit Leitung in beide Richtungen:
 | `PROCESS_CODE(process)` → INTEGER | Rückgabewert; `-1` solange es läuft oder wenn es abgebrochen wurde |
 | `PROCESS_FRONT(process)` | holt das sichtbare Fenster des Kindes nach vorn (Windows; TRUE, wenn es eines gab). Ein Programm im Hintergrund darf sich dort nicht selbst nach vorn holen, das darf nur, wer gerade vorn ist; ohne Fenster bekommt das Kind die Erlaubnis für sein erstes. Anderswo FALSE |
 | `PROCESS_KILL(process)`, `PROCESS_CLOSE(process)` | beenden (samt allem, was das Kind selbst gestartet hat — `cmd /C ping ...` beendet auch den `ping`) / den Platz freigeben |
+| `PROCESS_LIST()` → ARRAY OF STRING | die Namen aller laufenden Programme des Systems, nicht nur der eigenen Kinder — jeden einmal, sortiert; der Name der ausführbaren Datei ohne Ordner (`"msedge.exe"`, unter Linux und macOS `"firefox"`) |
+| `PROCESS_EXISTS(name$)` → BOOLEAN | läuft ein Programm dieses Namens? Unter Windows mit oder ohne `.exe` und ohne Groß/klein; ein Name mit Ordner ist ein Fehler |
 
 ```basic
 DIM p AS INTEGER
