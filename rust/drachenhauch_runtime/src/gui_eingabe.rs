@@ -31,7 +31,11 @@ impl Gui {
             w.tree.as_ref().map(|t| bits(&t.sel)).unwrap_or_default(),
             w.akk.as_ref().map(|a| bits(&a.offen)).unwrap_or_default(),
             w.tbl.as_ref().map(|t| t.sel_rows.as_slice()).unwrap_or(&[]));
-        format!("{}|{}|{}|{}|{}|{}|{}", self.wert_text(w), w.sel, wert, w.checked, tab, baum, mehr)
+        // Zellen, die die Bedienung geaendert hat (Haken, Entf, Bearbeitung):
+        // ein Zaehler statt aller Hakenzellen -- eine Tabelle kann viele
+        // tausend Zeilen haben, und der Abdruck entsteht zweimal je Bild.
+        let zellen = w.tbl.as_ref().map(|t| t.bedient).unwrap_or(0);
+        format!("{}|{}|{}|{}|{}|{}|{}|{}", self.wert_text(w), w.sel, wert, w.checked, tab, baum, mehr, zellen)
     }
 
     /// GUI_CHANGED(wdg): hat die Bedienung das Widget im letzten GUI_UPDATE
@@ -736,6 +740,7 @@ impl Gui {
                         if haken {
                             let cell = t.cell_mut(r, t.hover_col as usize).unwrap();
                             cell.set_value(if cell.value() >= 0.5 { 0.0 } else { 1.0 });
+                            t.bedient += 1;
                         }
                     }
                     let f = w.on_change.clone();

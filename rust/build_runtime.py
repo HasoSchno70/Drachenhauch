@@ -191,9 +191,36 @@ def main() -> int:
 
     print("->", " ".join(cmd))
     rc = subprocess.run(cmd, cwd=str(CRATE), env=env).returncode
+    if rc == 0 and "--test" not in args:
+        profil = "gegenprobe" if gegenprobe else ("release" if release else "debug")
+        fensterlaufzeit(Path(env.get("CARGO_TARGET_DIR") or (CRATE / "target")) / profil)
     if rc != 0 or "--laufzeiten" not in args or "--test" in args:
         return rc
     return laufzeiten_bauen(env, release)
+
+
+def fensterlaufzeit(ordner: Path) -> None:
+    """Windows: legt dhrtw.exe neben dhrt.exe -- dieselbe Laufzeit mit dem
+    Subsystem "Fenster" (wie pythonw.exe). IDE, Studio und die Werkzeuge im
+    Startmenue starten ueber sie, ohne leeres Konsolenfenster daneben
+    (src/konsole.rs). Zwei Bytes im Kopf, wie `editbin /SUBSYSTEM:WINDOWS`."""
+    quelle = ordner / "dhrt.exe"
+    if platform.system() != "Windows" or not quelle.is_file():
+        return
+    b = bytearray(quelle.read_bytes())
+    pe = int.from_bytes(b[0x3C:0x40], "little")
+    if b[:2] != b"MZ" or b[pe:pe + 4] != b"PE\0\0":
+        print("Hinweis: dhrt.exe hat keinen PE-Kopf -- keine dhrtw.exe")
+        return
+    stelle = pe + 24 + 68
+    b[stelle:stelle + 2] = (2).to_bytes(2, "little")
+    ziel = ordner / "dhrtw.exe"
+    try:
+        ziel.write_bytes(bytes(b))
+        print("   " + str(ziel))
+    except OSError as e:
+        # Laeuft gerade (die IDE aus diesem Bau): die alte bleibt.
+        print("Hinweis: dhrtw.exe nicht geschrieben (" + str(e) + ")")
 
 
 # Die kleinen Laufzeiten fuer `dhrt --export --schlank`: der Export nimmt die

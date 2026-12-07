@@ -30,6 +30,21 @@
 #ifndef DhrtQuelle
   #define DhrtQuelle "..\rust\drachenhauch_runtime\target\release\dhrt.exe"
 #endif
+; dhrtw.exe: dieselbe Laufzeit als Fensterprogramm (build_runtime.py legt sie
+; neben dhrt.exe, bauen.dh gibt eine signierte Kopie an). IDE, Studio und
+; Werkzeuge starten ueber sie -- mit dhrt.exe, einem Konsolenprogramm,
+; oeffnete Windows daneben ein leeres Terminalfenster. "Mit Drachenhauch
+; ausfuehren" bleibt bei dhrt.exe: ein Programm, das PRINTet, braucht eins.
+#ifndef DhrtwQuelle
+  #if FileExists(AddBackslash(SourcePath) + "..\rust\drachenhauch_runtime\target\release\dhrtw.exe")
+    #define DhrtwQuelle "..\rust\drachenhauch_runtime\target\release\dhrtw.exe"
+  #endif
+#endif
+#ifdef DhrtwQuelle
+  #define Starter "dhrtw.exe"
+#else
+  #define Starter "dhrt.exe"
+#endif
 #define AppName "Drachenhauch IDE"
 #define AppPublisher "Hans Schnorrenberger"
 
@@ -81,6 +96,9 @@ Type: files; Name: "{group}\Form-Designer.lnk"
 
 [Files]
 Source: "{#DhrtQuelle}"; DestDir: "{app}"; DestName: "dhrt.exe"; Flags: ignoreversion
+#ifdef DhrtwQuelle
+Source: "{#DhrtwQuelle}"; DestDir: "{app}"; DestName: "dhrtw.exe"; Flags: ignoreversion
+#endif
 ; Die kleinen Laufzeiten fuer `dhrt --export --schlank` (Konsole, Spiel) --
 ; der Export sucht sie in laufzeiten\ neben dhrt.exe. bauen.dh gibt den Ordner
 ; an, wenn es sie gibt.
@@ -146,15 +164,15 @@ Source: "THIRD-PARTY-NOTICES-IDE.txt"; DestDir: "{app}"; Flags: ignoreversion sk
 ; Form-Designer, und alle Fenster liefen in einer Taskleistengruppe.
 ; Die IDE startet aus dem Beispielordner -- so zeigt der Projektbaum beim
 ; ersten Start etwas (dhrt hinterlegt den Ort als DHRT_START_DIR).
-Name: "{group}\Drachenhauch IDE"; Filename: "{app}\dhrt.exe"; Parameters: "run ""{app}\ide\ide.dh"""; AppUserModelID: "Drachenhauch.IDE"; IconFilename: "{app}\drachenhauch.ico"; WorkingDir: "{commondocs}\Drachenhauch\examples"; Comment: "Die IDE in Drachenhauch"
-Name: "{group}\SFX-Generator"; Filename: "{app}\dhrt.exe"; Parameters: "run ""{commondocs}\Drachenhauch\examples\183_sfx_generator.dh"""; AppUserModelID: "Drachenhauch.SFX"; IconFilename: "{app}\drachenhauch.ico"; WorkingDir: "{commondocs}\Drachenhauch\examples"
-Name: "{group}\Partikel-Editor"; Filename: "{app}\dhrt.exe"; Parameters: "run ""{commondocs}\Drachenhauch\examples\185_partikel_editor.dh"""; AppUserModelID: "Drachenhauch.Partikel"; IconFilename: "{app}\drachenhauch.ico"; WorkingDir: "{commondocs}\Drachenhauch\examples"
-Name: "{group}\Tilemap-Editor"; Filename: "{app}\dhrt.exe"; Parameters: "run ""{commondocs}\Drachenhauch\examples\187_tilemap_editor.dh"""; AppUserModelID: "Drachenhauch.Tilemap"; IconFilename: "{app}\drachenhauch.ico"; WorkingDir: "{commondocs}\Drachenhauch\examples"
-Name: "{group}\Sprite-Editor"; Filename: "{app}\dhrt.exe"; Parameters: "run ""{commondocs}\Drachenhauch\examples\189_sprite_editor.dh"""; AppUserModelID: "Drachenhauch.Sprite"; IconFilename: "{app}\drachenhauch.ico"; WorkingDir: "{commondocs}\Drachenhauch\examples"
-Name: "{group}\Tracker"; Filename: "{app}\dhrt.exe"; Parameters: "run ""{commondocs}\Drachenhauch\examples\190_tracker.dh"""; AppUserModelID: "Drachenhauch.Tracker"; IconFilename: "{app}\drachenhauch.ico"; WorkingDir: "{commondocs}\Drachenhauch\examples"
-Name: "{group}\Anim-FSM-Editor"; Filename: "{app}\dhrt.exe"; Parameters: "run ""{commondocs}\Drachenhauch\examples\198_anim_fsm_editor.dh"""; AppUserModelID: "Drachenhauch.AnimFSM"; IconFilename: "{app}\drachenhauch.ico"; WorkingDir: "{commondocs}\Drachenhauch\examples"
-Name: "{group}\Notenblatt"; Filename: "{app}\dhrt.exe"; Parameters: "run ""{commondocs}\Drachenhauch\examples\199_notenblatt.dh"""; AppUserModelID: "Drachenhauch.Notenblatt"; IconFilename: "{app}\drachenhauch.ico"; WorkingDir: "{commondocs}\Drachenhauch\examples"
-Name: "{group}\Drachenhauch Studio"; Filename: "{app}\dhrt.exe"; Parameters: "run ""{app}\studio\studio.dh"""; AppUserModelID: "Drachenhauch.Studio"; IconFilename: "{app}\drachenhauch.ico"; WorkingDir: "{commondocs}\Drachenhauch"; Comment: "Programme mit Oberflaeche entwerfen, schreiben, starten und bauen"
+Name: "{group}\Drachenhauch IDE"; Filename: "{app}\{#Starter}"; Parameters: "run ""{app}\ide\ide.dh"""; AppUserModelID: "Drachenhauch.IDE"; IconFilename: "{app}\drachenhauch.ico"; WorkingDir: "{commondocs}\Drachenhauch\examples"; Comment: "Die IDE in Drachenhauch"
+Name: "{group}\SFX-Generator"; Filename: "{app}\{#Starter}"; Parameters: "run ""{commondocs}\Drachenhauch\examples\183_sfx_generator.dh"""; AppUserModelID: "Drachenhauch.SFX"; IconFilename: "{app}\drachenhauch.ico"; WorkingDir: "{commondocs}\Drachenhauch\examples"
+Name: "{group}\Partikel-Editor"; Filename: "{app}\{#Starter}"; Parameters: "run ""{commondocs}\Drachenhauch\examples\185_partikel_editor.dh"""; AppUserModelID: "Drachenhauch.Partikel"; IconFilename: "{app}\drachenhauch.ico"; WorkingDir: "{commondocs}\Drachenhauch\examples"
+Name: "{group}\Tilemap-Editor"; Filename: "{app}\{#Starter}"; Parameters: "run ""{commondocs}\Drachenhauch\examples\187_tilemap_editor.dh"""; AppUserModelID: "Drachenhauch.Tilemap"; IconFilename: "{app}\drachenhauch.ico"; WorkingDir: "{commondocs}\Drachenhauch\examples"
+Name: "{group}\Sprite-Editor"; Filename: "{app}\{#Starter}"; Parameters: "run ""{commondocs}\Drachenhauch\examples\189_sprite_editor.dh"""; AppUserModelID: "Drachenhauch.Sprite"; IconFilename: "{app}\drachenhauch.ico"; WorkingDir: "{commondocs}\Drachenhauch\examples"
+Name: "{group}\Tracker"; Filename: "{app}\{#Starter}"; Parameters: "run ""{commondocs}\Drachenhauch\examples\190_tracker.dh"""; AppUserModelID: "Drachenhauch.Tracker"; IconFilename: "{app}\drachenhauch.ico"; WorkingDir: "{commondocs}\Drachenhauch\examples"
+Name: "{group}\Anim-FSM-Editor"; Filename: "{app}\{#Starter}"; Parameters: "run ""{commondocs}\Drachenhauch\examples\198_anim_fsm_editor.dh"""; AppUserModelID: "Drachenhauch.AnimFSM"; IconFilename: "{app}\drachenhauch.ico"; WorkingDir: "{commondocs}\Drachenhauch\examples"
+Name: "{group}\Notenblatt"; Filename: "{app}\{#Starter}"; Parameters: "run ""{commondocs}\Drachenhauch\examples\199_notenblatt.dh"""; AppUserModelID: "Drachenhauch.Notenblatt"; IconFilename: "{app}\drachenhauch.ico"; WorkingDir: "{commondocs}\Drachenhauch\examples"
+Name: "{group}\Drachenhauch Studio"; Filename: "{app}\{#Starter}"; Parameters: "run ""{app}\studio\studio.dh"""; AppUserModelID: "Drachenhauch.Studio"; IconFilename: "{app}\drachenhauch.ico"; WorkingDir: "{commondocs}\Drachenhauch"; Comment: "Programme mit Oberflaeche entwerfen, schreiben, starten und bauen"
 Name: "{group}\Beispiele"; Filename: "{commondocs}\Drachenhauch\examples"
 Name: "{group}\Handbuch (Markdown)"; Filename: "{app}\docs"
 Name: "{group}\Einstieg (fuer Anfaenger)"; Filename: "{app}\buecher\Drachenhauch-Einstieg.docx"; Flags: createonlyiffileexists
@@ -167,21 +185,21 @@ Name: "{group}\ESP32-Sketche"; Filename: "{commondocs}\Drachenhauch\esp32"
 Name: "{group}\Lizenzen\Lizenz (MIT oder Apache 2.0)"; Filename: "{app}\LIZENZ.txt"
 Name: "{group}\Lizenzen\Drittanbieter-Lizenzen"; Filename: "{app}\THIRD-PARTY-NOTICES-IDE.txt"; Flags: createonlyiffileexists
 Name: "{group}\{cm:UninstallProgram,Drachenhauch IDE}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\Drachenhauch IDE"; Filename: "{app}\dhrt.exe"; Parameters: "run ""{app}\ide\ide.dh"""; AppUserModelID: "Drachenhauch.IDE"; IconFilename: "{app}\drachenhauch.ico"; WorkingDir: "{commondocs}\Drachenhauch\examples"; Tasks: desktopicon
+Name: "{autodesktop}\Drachenhauch IDE"; Filename: "{app}\{#Starter}"; Parameters: "run ""{app}\ide\ide.dh"""; AppUserModelID: "Drachenhauch.IDE"; IconFilename: "{app}\drachenhauch.ico"; WorkingDir: "{commondocs}\Drachenhauch\examples"; Tasks: desktopicon
 
 [Registry]
 ; .dh-Dateiverknuepfung: Oeffnen = in der IDE (Argument nach --), Ausfuehren = dhrt run.
 Root: HKA; Subkey: "Software\Classes\.dh"; ValueType: string; ValueName: ""; ValueData: "DrachenhauchIDE.Source"; Tasks: assocdh; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\DrachenhauchIDE.Source"; ValueType: string; ValueName: ""; ValueData: "Drachenhauch-Quelltext"; Tasks: assocdh; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\DrachenhauchIDE.Source\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\drachenhauch.ico"; Tasks: assocdh
-Root: HKA; Subkey: "Software\Classes\DrachenhauchIDE.Source\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\dhrt.exe"" run ""{app}\ide\ide.dh"" -- ""%1"""; Tasks: assocdh
+Root: HKA; Subkey: "Software\Classes\DrachenhauchIDE.Source\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#Starter}"" run ""{app}\ide\ide.dh"" -- ""%1"""; Tasks: assocdh
 Root: HKA; Subkey: "Software\Classes\DrachenhauchIDE.Source\shell\run"; ValueType: string; ValueName: ""; ValueData: "Mit Drachenhauch ausfuehren"; Tasks: assocdh
 Root: HKA; Subkey: "Software\Classes\DrachenhauchIDE.Source\shell\run\command"; ValueType: string; ValueName: ""; ValueData: """{app}\dhrt.exe"" run ""%1"""; Tasks: assocdh
 ; .dhstudio: das Projekt geht im Studio auf (es nimmt die Datei oder ihren Ordner).
 Root: HKA; Subkey: "Software\Classes\.dhstudio"; ValueType: string; ValueName: ""; ValueData: "DrachenhauchStudio.Projekt"; Tasks: assocstudio; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\DrachenhauchStudio.Projekt"; ValueType: string; ValueName: ""; ValueData: "Drachenhauch-Studio-Projekt"; Tasks: assocstudio; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\DrachenhauchStudio.Projekt\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\drachenhauch.ico"; Tasks: assocstudio
-Root: HKA; Subkey: "Software\Classes\DrachenhauchStudio.Projekt\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\dhrt.exe"" run ""{app}\studio\studio.dh"" -- ""%1"""; Tasks: assocstudio
+Root: HKA; Subkey: "Software\Classes\DrachenhauchStudio.Projekt\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#Starter}"" run ""{app}\studio\studio.dh"" -- ""%1"""; Tasks: assocstudio
 
 [Code]
 // --- Registry-Reste der GameBasic-Installation --- (wie in Drachenhauch.iss)

@@ -1084,6 +1084,25 @@ her; dort sagt der Export das und macht weiter. Eine `.ico` schreibt auch
 dhrt --export bildzwilling.dh --symbol assets/symbol.png
 ```
 
+**Ohne leeres Konsolenfenster** (Windows, seit 2026.61): ein Programm mit
+Fenster (`SCREEN`, `gui`, `ui`, `g3d`, Tray, `WINDOW_OPEN`) wird als
+Fensterprogramm exportiert -- beim Doppelklick öffnet Windows kein
+schwarzes Terminal mehr daneben. Ein Programm, das nur `PRINT`et, bleibt ein
+Konsolenprogramm. `--fenster` bzw. `--konsole` (`--window`, `--console`) entscheiden selbst (etwa für
+ein Spiel, das zum Fehlersuchen in die Konsole schreibt). Endet ein
+Fensterprogramm mit einem Fehler, zeigt es die letzten Zeilen der Meldung
+in einem Meldungsfenster -- sonst gingen sie ohne Konsole verloren.
+
+```
+dhrt --export spiel.dh --konsole
+```
+
+Dasselbe gilt für die Laufzeit selbst: neben `dhrt.exe` liegt `dhrtw.exe`
+(wie `pythonw.exe`), dieselbe Laufzeit als Fensterprogramm. Die
+Verknüpfungen für IDE, Studio und Werkzeuge im Startmenü starten über sie;
+`dhrt.exe` bleibt das Werkzeug fürs Terminal. Ein `PROCESS_START("dhrt", …)`
+aus einem Programm unter `dhrtw.exe` startet die `dhrt.exe` daneben.
+
 Verifiziert: `89_heightmap.dh` exportiert (~3.7 MB Exe), die Exe **ohne
 Argumente aus fremdem Verzeichnis** gestartet, lädt das mitkopierte
 `assets/heightmap.png` und rendert das Terrain (Screenshot).

@@ -72,6 +72,48 @@ WEND
 --- bild
 225 42 #F4F6F9 +-8
 
+=== jeder klick aufs haekchen meldet gui_changed auch in derselben zeile
+' Bis 2026.60 verglich GUI_CHANGED bei der Tabelle nur die Auswahl: der
+' zweite Klick aufs Haekchen DERSELBEN Zeile schaltete sichtbar um, meldete
+' aber nichts -- Programm und Anzeige liefen auseinander (Plattenputz,
+' Befund 9). Drei Klicks: Zeile 0 an, Zeile 0 wieder ab, Zeile 1 an.
+IMPORT "helfer.dh"
+DIM w AS GUI_WINDOW : w = fenster()
+DIM t AS GUI_WIDGET : t = GUI_TABLE(w, 20, 20, 300, 160)
+GUI_TABLE_HEADERS(t, ["", "Was"])
+GUI_TABLE_COL_WIDTHS(t, [40, 200])
+GUI_TABLE_ADD_ROW(t, ["", "eins"])
+GUI_TABLE_ADD_ROW(t, ["", "zwei"])
+GUI_TABLE_CELL_KIND(t, 0, 0, "haken")
+GUI_TABLE_CELL_KIND(t, 1, 0, "haken")
+DIM kh AS INTEGER : kh = INT(GUI_TABLE_GET(t, "kopfhoehe"))
+DIM zh AS INTEGER : zh = INT(GUI_TABLE_GET(t, "zeilenhoehe"))
+DIM hx AS INTEGER : hx = 20 + 1 + 20
+DIM y0 AS INTEGER : y0 = 20 + 1 + kh + zh \ 2
+klick(1, hx, y0)
+klick(10, hx, y0)
+klick(20, hx, y0 + zh)
+spielen()
+DIM aend AS INTEGER : aend = 0
+DIM n AS INTEGER
+GUI_CHANGED(t)
+FOR n = 1 TO 40
+    bild()
+    IF GUI_CHANGED(t) THEN aend = aend + 1
+NEXT
+PRINT "gemeldet "; aend; " haken "; INT(GUI_TABLE_GET_VALUE(t, 0, 0)); " "; INT(GUI_TABLE_GET_VALUE(t, 1, 0))
+' vom Programm gesetzt ist keine Bedienung
+GUI_TABLE_CELL_VALUE(t, 0, 0, 1)
+bild()
+PRINT "vom programm "; GUI_CHANGED(t)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/datumsfeld.dh"
+--- umgebung
+DHRT_FRAMES=200
+--- erwartet
+gemeldet 3 haken 0 1
+vom programm FALSE
+
 === die zeilenfarbe reicht ueber die letzte spalte hinaus
 ' Sind die Spalten schmaler als die Tabelle, faerbt die Zeilenfarbe (und
 ' ebenso der Zebrastreifen) trotzdem die ganze Zeile -- wie Auswahl und

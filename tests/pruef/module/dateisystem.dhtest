@@ -484,6 +484,191 @@ FILE_DELETE(p)
 --- erwartet
 FALSE TRUE kurz
 
+=== papierkorb als ganzes zaehlen und leeren
+' TRASH_COUNT/TRASH_SIZE/TRASH_EMPTY (Plattenputz, Befund 1 -- bis 2026.60
+' nur ueber FFI). Ein eigener Heimordner: so ist es ein eigener Papierkorb,
+' und TRASH_EMPTY leert nicht den des Rechners. Ein Ordner zaehlt einmal,
+' mit allem, was darin liegt.
+FILE_WRITE("a.txt", REPEAT$("x", 1000))
+DIR_CREATE("ord/tief")
+FILE_WRITE("ord/tief/b.txt", REPEAT$("y", 500))
+PRINT TRASH_COUNT(); " "; TRASH_SIZE()
+FILE_TRASH("a.txt")
+FILE_TRASH("ord")
+PRINT TRASH_COUNT(); " "; TRASH_SIZE()
+TRASH_EMPTY()
+PRINT TRASH_COUNT(); " "; TRASH_SIZE()
+TRASH_EMPTY()
+PRINT FILE_TRASH_RESTORE("a.txt")
+--- system linux
+--- umgebung
+HOME={fall}
+XDG_DATA_HOME={fall}/daten
+--- erwartet
+0 0
+2 1500
+0 0
+FALSE
+
+=== der papierkorb des rechners zaehlt das weggeworfene mit
+' Unter Windows gibt es nur den einen Papierkorb -- darum wird hier nur
+' gezaehlt und das Weggeworfene zurueckgeholt, nie geleert. "Mindestens":
+' ein anderes Programm kann zugleich etwas wegwerfen.
+DIM n AS INTEGER = TRASH_COUNT()
+DIM g AS INTEGER = TRASH_SIZE()
+DIM p AS STRING = FILE_TEMP$("dhganz", ".txt")
+FILE_WRITE(p, REPEAT$("x", 5000))
+FILE_TRASH(p)
+PRINT TRASH_COUNT() - n >= 1; " "; TRASH_SIZE() - g >= 5000
+PRINT FILE_TRASH_RESTORE(p)
+FILE_DELETE(p)
+--- system windows
+--- erwartet
+TRUE TRUE
+TRUE
+
+=== freier platz und groesse eines laufwerks
+' DISK_FREE/DISK_SIZE (Plattenputz, Befund 2). Ein Pfad, den es nicht
+' gibt, ist ein Fehler -- nicht still das Laufwerk darueber.
+DIM frei AS INTEGER = DISK_FREE(".")
+DIM ganz AS INTEGER = DISK_SIZE(".")
+PRINT frei > 0; " "; ganz >= frei; " "; ganz > 1000000
+TRY
+    PRINT DISK_FREE("gibts/nicht")
+CATCH e
+    PRINT e
+END TRY
+--- erwartet
+TRUE TRUE TRUE
+DISK_FREE: 'gibts/nicht' gibt es nicht
+
+=== disk_size stimmt mit dem system ueberein
+' Verglichen mit dem, was .NET dem System abfragt -- dieselbe Zahl, die der
+' Explorer zeigt.
+DIM ps AS STRING = TRIM$(SHELL_OUT$("powershell", "-NoProfile", "-Command", "[System.IO.DriveInfo]::new('" + LEFT$(DIR_TEMP$(), 1) + "').TotalSize"))
+PRINT STR$(DISK_SIZE(DIR_TEMP$())) = ps
+--- system windows
+--- erwartet
+TRUE
+
+=== laufende programme
+' PROCESS_LIST/PROCESS_EXISTS (Plattenputz, Befund 3 -- bis 2026.60 ueber
+' `tasklist`). Diese Laufzeit selbst laeuft sicher; unter Windows gilt der
+' Name mit und ohne .exe, ohne Gross/klein.
+PRINT PROCESS_EXISTS("dhrt"); " "; PROCESS_EXISTS("gibt_es_nicht_dh_7311")
+DIM gefunden AS BOOLEAN = FALSE
+FOR EACH n IN PROCESS_LIST()
+    IF LOWER$(n) = "dhrt" OR LOWER$(n) = "dhrt.exe" THEN gefunden = TRUE
+NEXT
+PRINT gefunden
+TRY
+    PRINT PROCESS_EXISTS("ordner/dhrt")
+CATCH e
+    PRINT LEFT$(e, 64)
+END TRY
+--- erwartet
+TRUE FALSE
+TRUE
+PROCESS_EXISTS: erwartet den Namen eines Programms ohne Ordner (
+
+=== laufende programme unter windows ohne gross und klein
+PRINT PROCESS_EXISTS("DHRT.EXE"); " "; PROCESS_EXISTS("Dhrt")
+--- system windows
+--- erwartet
+TRUE TRUE
+
+=== aenderungszeit setzen
+' FILE_SET_TIME in der Zeitrechnung von FILE_TIME (Plattenputz, Befund 4 --
+' Pruefungen mit alten Dateien riefen PowerShell). Auch an einem Ordner.
+FILE_WRITE("a.txt", "x")
+FILE_SET_TIME("a.txt", 1234567890)
+PRINT FILE_TIME("a.txt")
+DIR_CREATE("ord")
+FILE_SET_TIME("ord", 1000000000)
+PRINT FILE_TIME("ord")
+FILE_WRITE("b.txt", "y")
+FILE_SET_TIME("b.txt", FILE_TIME("a.txt"))
+PRINT FILE_TIME("b.txt") = FILE_TIME("a.txt")
+TRY
+    FILE_SET_TIME("fehlt.txt", 0)
+CATCH e
+    PRINT LEFT$(e, 37)
+END TRY
+--- erwartet
+1234567890
+1000000000
+TRUE
+FILE_SET_TIME: Datei 'fehlt.txt' nich
+
+=== aenderungszeit einer schreibgeschuetzten datei
+' Gebraucht wird nur das Recht, Attribute zu schreiben -- eine
+' schreibgeschuetzte Datei bekommt ihre Zeit trotzdem.
+FILE_WRITE("fest.txt", "x")
+SHELL("attrib", "+r", "fest.txt")
+FILE_SET_TIME("fest.txt", 1300000000)
+PRINT FILE_TIME("fest.txt")
+SHELL("attrib", "-r", "fest.txt")
+--- system windows
+--- erwartet
+1300000000
+
+=== ordner mit groesse zeit und art
+' DIR_LIST_INFO (Plattenputz, Befund 5): je Eintrag (name$, size, time,
+' kind$), nach Namen sortiert, Ordner mit Groesse 0. Das Muster wie bei
+' DIR_LIST, ohne Gross/klein.
+DIR_CREATE("baum/unter")
+FILE_WRITE("baum/b.txt", "12345")
+FILE_WRITE("baum/a.csv", "xy")
+FILE_SET_TIME("baum/a.csv", 1500000000)
+FOR EACH t IN DIR_LIST_INFO("baum")
+    PRINT t[0]; " "; t[1]; " "; t[3]
+NEXT
+DIM e AS ARRAY OF TUPLE = DIR_LIST_INFO("baum", "*.CSV")
+PRINT LEN(e); " "; e[0][0]; " "; e[0][2]; " "; e[0][2] = FILE_TIME("baum/a.csv")
+PRINT LEN(DIR_LIST_INFO("baum/unter"))
+TRY
+    PRINT LEN(DIR_LIST_INFO("fehlt"))
+CATCH f
+    PRINT LEFT$(f, 14)
+END TRY
+--- erwartet
+a.csv 2 file
+b.txt 5 file
+unter 0 dir
+1 a.csv 1500000000 TRUE
+0
+DIR_LIST_INFO:
+
+=== eine junction im ordner wird nicht betreten
+' Eine Junction heisst "link" und wird nicht verfolgt -- ein Aufraeumer,
+' der sie fuer einen Ordner hielte, liefe in fremde Ordner.
+DIR_CREATE("ziel")
+FILE_WRITE("ziel/gross.txt", REPEAT$("z", 100))
+DIR_CREATE("baum")
+DIM aus AS STRING = SHELL_OUT$("cmd", "/c", "mklink", "/J", "baum\verweis", "ziel")
+FOR EACH t IN DIR_LIST_INFO("baum")
+    PRINT t[0]; " "; t[1]; " "; t[3]
+NEXT
+--- system windows
+--- erwartet
+verweis 0 link
+
+=== ein symbolischer link im ordner wird nicht betreten
+DIR_CREATE("ziel")
+FILE_WRITE("ziel/gross.txt", REPEAT$("z", 100))
+DIR_CREATE("baum")
+DIM aus AS STRING = SHELL_OUT$("ln", "-s", "../ziel", "baum/verweis")
+FILE_WRITE("baum/datei", "abc")
+DIM aus2 AS STRING = SHELL_OUT$("ln", "-s", "datei", "baum/zeiger")
+FOR EACH t IN DIR_LIST_INFO("baum")
+    PRINT t[0]; " "; t[1]; " "; t[3]
+NEXT
+--- system posix
+--- erwartet
+datei 3 file
+verweis 0 link
+zeiger 0 link
+
 === dir_known nennt die ordner, wie windows sie kennt
 ' Bildzwilling, Befund 11: USERPROFILE + "\Pictures" verfehlt einen
 ' umgeleiteten Bilder-Ordner. Verglichen mit dem, was .NET dem System

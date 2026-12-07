@@ -64,6 +64,10 @@ mod bekannte_ordner;
 mod exif;
 mod programmsymbol;
 mod papierkorb;
+mod platte;
+mod prozessliste;
+// Windows: Programme mit Fenster ohne Konsolenfenster (Export, dhrtw.exe).
+mod konsole;
 #[cfg_attr(not(feature = "graphics"), allow(dead_code))]
 mod leinwand;
 #[cfg_attr(not(feature = "graphics"), allow(dead_code))]
@@ -451,6 +455,16 @@ const UNTERBEFEHLE: &[&str] = &["run", "debug", "profile", "bild", "call", "--ch
     "--tokens", "--ast", "--dumpbc", "--preprocess", "--typen", "--jit", "--verschmolzen"];
 
 fn main() -> ExitCode {
+    // Ein Fensterprogramm ohne Konsole (exportiert mit Fenster, dhrtw.exe):
+    // Fehler auf stderr gingen ins Leere -- am Ende als Meldungsfenster
+    // zeigen (konsole.rs).
+    let fang = konsole::fangen();
+    let code = main_innen();
+    fang.ende(code != ExitCode::SUCCESS);
+    code
+}
+
+fn main_innen() -> ExitCode {
     // MILLIS/TIMER zaehlen ab hier: "seit Programmstart" soll auch dann
     // stimmen, wenn das Programm erst nach dem Laden von Bildern misst.
     builtins::uhr_starten();
@@ -754,7 +768,11 @@ fn main() -> ExitCode {
             let out = raw.iter().enumerate().skip(3)
                 .find(|(i, a)| !a.starts_with("--") && symbol_an.map(|s| *i != s + 1).unwrap_or(true))
                 .map(|(_, s)| s.as_str());
-            return export_main(&raw[2], out, mit_daten, schlank, symbol);
+            // `--fenster` / `--konsole`: welches Subsystem die Exe unter Windows
+            // bekommt; ohne entscheidet der Export am Programm (konsole.rs).
+            let fenster = if raw.iter().any(|a| crate::argument::schalter_ist(a, "--fenster")) { Some(true) }
+                else if raw.iter().any(|a| crate::argument::schalter_ist(a, "--konsole")) { Some(false) } else { None };
+            return export_main(&raw[2], out, mit_daten, schlank, symbol, fenster);
         }
         // `dhrt --fehlende name ...`: welche dieser Befehle hat DIESER Bau
         // nicht? So fragt `--export --schlank` die kleinen Laufzeiten.
@@ -2772,7 +2790,7 @@ fn symbol_einsetzen(laufzeit: Vec<u8>, bilder: &[programmsymbol::IcoBild]) -> Re
     r
 }
 
-fn export_main(path: &str, out_dir: Option<&str>, mit_daten: bool, schlank: bool, symbol: Option<&str>) -> ExitCode {
+fn export_main(path: &str, out_dir: Option<&str>, mit_daten: bool, schlank: bool, symbol: Option<&str>, fenster: Option<bool>) -> ExitCode {
     // Das Symbol zuerst: ein Tippfehler im Pfad soll nicht erst nach dem
     // Uebersetzen auffallen.
     let symbol = match symbol.map(symbol_bilder) {
@@ -2872,6 +2890,15 @@ fn export_main(path: &str, out_dir: Option<&str>, mit_daten: bool, schlank: bool
             let _ = bilder;
             println!("{}", meldung::t("Hinweis: --symbol wirkt nur unter Windows (Symbol der .exe) -- unter macOS und Linux gibt die Datei selbst kein Symbol her"));
         }
+    }
+    // Windows: ein Programm mit Fenster bekommt das Subsystem "Fenster" --
+    // sonst oeffnet Windows beim Doppelklick ein leeres Konsolenfenster
+    // daneben (konsole.rs). Immer ausdruecklich gesetzt: die Laufzeit, von
+    // der kopiert wird, kann auch dhrtw.exe sein.
+    let mit_fenster = fenster.unwrap_or_else(|| konsole::braucht_fenster(&gerufene_befehle(&json)));
+    if konsole::subsystem_setzen(&mut bundle, if mit_fenster { konsole::SUBSYSTEM_FENSTER } else { konsole::SUBSYSTEM_KONSOLE }) {
+        println!("{}", meldung::t(if mit_fenster { "  Fensterprogramm: ohne Konsolenfenster (--konsole fuer eins)" }
+                                  else { "  Konsolenprogramm: mit Konsolenfenster (--fenster fuer ohne)" }));
     }
     bundle.extend_from_slice(&dhc_bytes);
     bundle.extend_from_slice(&(dhc_bytes.len() as u64).to_le_bytes());

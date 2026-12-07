@@ -1124,6 +1124,25 @@ the exe does so afterwards.
 dhrt --export bildzwilling.dh --symbol assets/symbol.png
 ```
 
+**Without an empty console window** (Windows, since 2026.61): a program
+with a window (`SCREEN`, `gui`, `ui`, `g3d`, tray, `WINDOW_OPEN`) is
+exported as a window program -- on a double click Windows no longer opens
+a black terminal next to it. A program that only `PRINT`s stays a console
+program. `--fenster` or `--konsole` (`--window`, `--console`) decide for
+themselves (say for a game that writes to the console while debugging). If
+a window program ends with an error, it shows the last lines of the message
+in a message box -- without a console they would be lost.
+
+```
+dhrt --export spiel.dh --konsole
+```
+
+The same holds for the runtime itself: next to `dhrt.exe` lies `dhrtw.exe`
+(like `pythonw.exe`), the same runtime as a window program. The Start menu
+shortcuts for the IDE, the Studio and the tools start through it;
+`dhrt.exe` stays the tool for the terminal. A `PROCESS_START("dhrt", …)`
+from a program under `dhrtw.exe` starts the `dhrt.exe` next to it.
+
 Verified: `89_heightmap.dh` exported (~3.7 MB exe), the exe started **without
 arguments from a different directory** loads the copied
 `assets/heightmap.png` and renders the terrain (screenshot).

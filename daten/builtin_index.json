@@ -2652,6 +2652,51 @@
    "module": "core"
   },
   {
+   "name": "TRASH_SIZE",
+   "signature": "TRASH_SIZE() AS INTEGER",
+   "module": "core"
+  },
+  {
+   "name": "TRASH_COUNT",
+   "signature": "TRASH_COUNT() AS INTEGER",
+   "module": "core"
+  },
+  {
+   "name": "TRASH_EMPTY",
+   "signature": "TRASH_EMPTY()",
+   "module": "core"
+  },
+  {
+   "name": "DISK_FREE",
+   "signature": "DISK_FREE(path$) AS INTEGER",
+   "module": "core"
+  },
+  {
+   "name": "DISK_SIZE",
+   "signature": "DISK_SIZE(path$) AS INTEGER",
+   "module": "core"
+  },
+  {
+   "name": "FILE_SET_TIME",
+   "signature": "FILE_SET_TIME(path$, time)",
+   "module": "core"
+  },
+  {
+   "name": "DIR_LIST_INFO",
+   "signature": "DIR_LIST_INFO(path$, pattern$ = \"\") AS ARRAY OF TUPLE",
+   "module": "core"
+  },
+  {
+   "name": "PROCESS_LIST",
+   "signature": "PROCESS_LIST() AS ARRAY OF STRING",
+   "module": "core"
+  },
+  {
+   "name": "PROCESS_EXISTS",
+   "signature": "PROCESS_EXISTS(name$) AS BOOLEAN",
+   "module": "core"
+  },
+  {
    "name": "DELTA",
    "signature": "DELTA()",
    "module": "core"

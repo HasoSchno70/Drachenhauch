@@ -1085,6 +1085,12 @@ pub struct TableState {
     hover_col: i32,
     /// Spalte des letzten Klicks (-1 = keine) -- fuer Knopf-Zellen.
     clicked_col: i32,
+    /// Wie oft die Bedienung Zellen geaendert hat (Haken per Klick oder
+    /// Leertaste, Entf, uebernommene Bearbeitung) -- fuer GUI_CHANGED
+    /// (`abdruck`). Bis 2026.60 meldete ein zweiter Klick aufs Haekchen
+    /// DERSELBEN Zeile nichts: verglichen wurde nur die Auswahl
+    /// (Plattenputz, Befund 9).
+    pub(super) bedient: u64,
 
     // --- Sortierung und Filter ---------------------------------------------
     /// Sortierspalte (-1 = unsortiert) und Richtung.
@@ -1221,7 +1227,7 @@ impl Default for TableState {
             row_h: TBL_ROW_H, header_h: TBL_HEADER_H, filter_h: TBL_FILTER_H,
             zebra: false, grid: true,
             scroll_x: 0, scroll_y: 0, drag_v: false, drag_h: false, drag_off: 0,
-            selected: -1, hover_row: -1, clicked_row: -1, hover_col: -1, clicked_col: -1,
+            selected: -1, hover_row: -1, clicked_row: -1, hover_col: -1, clicked_col: -1, bedient: 0,
             doppel: false, leer_text: String::new(), tipp: String::new(), tipp_zeit: 0.0,
             frozen: 0, col_order: vec![], reorderable: false, head_drag: None,
             multi: false, sel_rows: vec![], sel_anchor: -1,

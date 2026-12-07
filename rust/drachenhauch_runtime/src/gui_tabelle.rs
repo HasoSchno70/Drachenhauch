@@ -1054,6 +1054,7 @@ impl Gui {
                     }
                 }
             }
+            if geaendert { t.bedient += 1; }
             t.wahl_pos = -1;
             t.edit_row = -1;
             t.edit_col = -1;
@@ -1335,7 +1336,8 @@ impl Gui {
             let text = self.windows[wi].widgets[i].tbl.as_ref().map(|t| t.bereich_text()).unwrap_or_default();
             if !text.is_empty() { g.clipboard_set(&text); }
             if g.key_pressed(K_X) {
-                let n = self.windows[wi].widgets[i].tbl.as_mut().map(|t| t.bereich_leeren()).unwrap_or(0);
+                let n = self.windows[wi].widgets[i].tbl.as_mut()
+                .map(|t| { let n = t.bereich_leeren(); if n > 0 { t.bedient += 1; } n }).unwrap_or(0);
                 if n > 0 { let f = self.windows[wi].widgets[i].on_change.clone(); if let Some(f) = f { self.pending.push(f); } }
             }
             return;
@@ -1368,7 +1370,8 @@ impl Gui {
             return;
         }
         if g.key_pressed(KEY_DELETE) || g.key_pressed(KEY_BACKSPACE) {
-            let n = self.windows[wi].widgets[i].tbl.as_mut().map(|t| t.bereich_leeren()).unwrap_or(0);
+            let n = self.windows[wi].widgets[i].tbl.as_mut()
+                .map(|t| { let n = t.bereich_leeren(); if n > 0 { t.bedient += 1; } n }).unwrap_or(0);
             if n > 0 { let f = self.windows[wi].widgets[i].on_change.clone(); if let Some(f) = f { self.pending.push(f); } }
             return;
         }
@@ -1377,6 +1380,7 @@ impl Gui {
             {
                 let t = self.windows[wi].widgets[i].tbl.as_mut().unwrap();
                 if let Some(x) = t.cell_mut(r, c) { x.set_value(if x.value() >= 0.5 { 0.0 } else { 1.0 }); }
+                t.bedient += 1;
             }
             let f = self.windows[wi].widgets[i].on_change.clone();
             if let Some(f) = f { self.pending.push(f); }

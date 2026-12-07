@@ -363,6 +363,7 @@ pub(crate) const SCHALTER: &[(&str, &str)] = &[
     ("--bilder", "--frames"), ("--symbol", "--icon"), ("--voll", "--full"), ("--mit-daten", "--with-data"),
     ("--schnell", "--quick"), ("--zeitgrenze", "--timeout"), ("--fall", "--case"),
     ("--pruefen", "--check"), ("--einruecken", "--indent"), ("--schreibweise", "--spelling"),
+    ("--fenster", "--window"), ("--konsole", "--console"),
 ];
 
 /// Die deutschen Unterbefehle und ihr englischer Zweitname (Bericht 3, G1,

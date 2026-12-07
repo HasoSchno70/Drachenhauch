@@ -24,7 +24,7 @@ stay valid.
 | `dhrt modul` | `dhrt module` |
 | `--bilder`, `--schnell`, `--zeitgrenze`, `--fall` | `--frames`, `--quick`, `--timeout`, `--case` |
 | `--pruefen`, `--einruecken`, `--schreibweise` | `--check`, `--indent`, `--spelling` |
-| `--voll`, `--mit-daten`, `--symbol` | `--full`, `--with-data`, `--icon` |
+| `--voll`, `--mit-daten`, `--symbol`, `--fenster`, `--konsole` | `--full`, `--with-data`, `--icon`, `--window`, `--console` |
 
 The tools end with **0** when all went well, with **2** for a wrong call (a
 switch without a value, a missing argument, an unknown subcommand such as `dhrt lint xyz`) and with
