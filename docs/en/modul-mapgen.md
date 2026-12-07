@@ -58,7 +58,10 @@ program with moisture, forest and steppe is
   `"hex"` (point on top, odd rows shifted by half a cell) or `"hex-flat"`
   (shifted columns); `offset` `"even"` shifts the even ones. The layout
   decides where a cell lies (islands on a hex map would be distorted
-  otherwise) and which cells are neighbours.
+  otherwise) and which cells are neighbours. With `"square8"`
+  `MAPGEN_LABEL` counts a diagonal neighbour only if the two cells beside
+  it belong as well -- like the paths in grid, which do not cut corners.
+  Otherwise areas would touch at a corner that cannot be entered there.
 * **Seed:** the same commands with the same seed give the same map on
   every system. Every layer has its own randomness: `"hoehe"` and
   `"feuchte"` differ, the same layer generated twice does not.
