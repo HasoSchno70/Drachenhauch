@@ -113,7 +113,9 @@ nach enter 2026-11-18 am ende 2026-11-18 ok 0
 === eine datumsspalte klappt beim bearbeiten den monat unter der zelle auf
 ' Doppelklick auf die Zelle MHD (Spalte "datum") klappt den Monat auf, ein
 ' Klick auf den 25. schreibt 2026-11-25 in die Zelle und meldet die Tabelle
-' geaendert. Die Art steht im JSON.
+' geaendert. Die Art steht im JSON. Zwei Meldungen: die Auswahl der Zeile
+' und der neue Wert -- bis 2026.60 kam nur die erste, der neue Wert blieb
+' stumm (derselbe Fehler wie beim Haekchen, Plattenputz Befund 9).
 IMPORT "helfer.dh"
 DIM w AS GUI_WINDOW : w = fenster()
 DIM t AS GUI_WIDGET : t = GUI_TABLE(w, 20, 20, 400, 160)
@@ -144,7 +146,7 @@ IMPORT "{sammlung}/../_hilfen/datumsfeld.dh"
 --- umgebung
 DHRT_FRAMES=200
 --- erwartet
-zelle 2026-11-25 geaendert 1
+zelle 2026-11-25 geaendert 2
 json TRUE
 
 === im monatsgitter trifft ein klick den tag auch mit woche ab sonntag
