@@ -583,7 +583,7 @@ doku!(
         ("ITEMS_TITLE$", "der Name zum Anzeigen", "the name to display"),
         ("ITEMS_TAGS", "die Marken (#wort) des Gegenstands", "the tags (#word) of the item"),
         ("ITEMS_HAS_TAG", "hat der Gegenstand die Marke tag?", "does the item have the tag?"),
-        ("ITEMS_NEEDS", "was der Gegenstand zum Anlegen braucht, als Text (\"kraft >= 4\")", "what the item needs to be worn, as text (\"strength >= 4\")"),
+        ("ITEMS_NEEDS", "was der Gegenstand zum Anlegen braucht: ein Feld mit einer Bedingung je Eintrag (\"kraft >= 4\"), leer, wenn nichts", "what the item needs to be worn: an array with one condition per entry (\"strength >= 4\"), empty if nothing"),
         ("ITEMS_GET", "eine Eigenschaft: title, stack, weight, value oder eine eigene; fallback, wenn es sie nicht gibt",
                       "a property: title, stack, weight, value or one of your own; fallback if there is none"),
         ("ITEMS_HAS", "hat der Gegenstand die Eigenschaft name?", "does the item have the property name?"),
