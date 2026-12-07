@@ -130,6 +130,9 @@ Zeichnen kommen genauso (`[x0, y0, ...]`) -- die Form, die `POLYGON` nimmt.
 * **Sicht:** ein Feld ist sichtbar, wenn auf der Linie dorthin kein
   sichtdichtes Feld liegt; das sichtdichte Feld selbst sieht man. Läuft
   die Linie genau zwischen zwei Feldern, genügt eine freie Seite.
+  `radius` zählt Schritte wie `GRID_DISTANCE`: bei `square8` ist die Sicht
+  darum ein Quadrat. Wer sie rund will, behält nur die Felder, deren Mitte
+  nah genug liegt (`GRID_TO_PIXEL`).
 * `GRID_NEIGHBORS`, `GRID_RING`, `GRID_RANGE`, `GRID_PATH`,
   `GRID_REACHABLE` und `GRID_FOV` liefern nur Felder auf der Karte;
   `GRID_LINE` und `GRID_NEIGHBOR` sind Geometrie und liefern, was die
