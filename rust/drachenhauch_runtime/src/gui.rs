@@ -3305,6 +3305,9 @@ pub struct Widget {
     ziehbar: bool,       // Quelle fuer Ziehen (GUI_DRAGGABLE)
     ablage: bool,        // nimmt Abgelegtes an (GUI_DROP_TARGET)
     abgelegt: bool,      // in DIESEM Bild etwas abgelegt bekommen (transient, wie `clicked`)
+    /// Doppelklick auf eine Karte in DIESEM Bild (transient, wie `clicked`);
+    /// Listen, Tabellen und Baeume fuehren ihn in ihrem eigenen Zustand.
+    doppelt: bool,
     // Automass: Breite/Hoehe folgen dem Inhalt (0 beim Anlegen oder GUI_AUTOSIZE),
     // gemessen im naechsten GUI_UPDATE -- nur dort gibt es Graphics.
     auto_w: bool,
@@ -5437,7 +5440,7 @@ impl Gui {
             panel: None, panel_von: -1, tabctl: None, tc_von: -1, tc_seite: -1, dock_von: -1, akk: None, wz: None,
             leiste: None, status: None, pfad: None, sinnbild: String::new(),
             rich: None, vert: false, unbestimmt: false, bildmodus: 0,
-            ziehbar: false, ablage: false, abgelegt: false,
+            ziehbar: false, ablage: false, abgelegt: false, doppelt: false,
             umbruch: false, bind: String::new(), form: String::new(),
             min_w: 0, min_h: 0, nat_w: w, nat_h: h, regeln: Vec::new(), fehler: String::new(), fehler_label: -1,
             on_hover: None, on_leave: None, on_focus: None, on_blur: None,

@@ -281,12 +281,14 @@ PRINT SHR(0, 0)
 Unerwartetes Token SHR
 
 === randomize makes rnd deterministic
-RANDOMIZE(42)
+' Eine ungerade Saat liefert seit jeher dieselbe Folge (bis 2026.60 auch
+' die gerade davor, siehe den naechsten Fall).
+RANDOMIZE(43)
 DIM i AS INTEGER
 FOR i = 0 TO 4
     PRINT RND(100)
 NEXT
-RANDOMIZE(42)
+RANDOMIZE(43)
 FOR i = 0 TO 4
     PRINT RND(100)
 NEXT
@@ -301,6 +303,23 @@ NEXT
 39
 29
 91
+
+=== randomize unterscheidet benachbarte saaten
+' Bis 2026.60 ging das unterste Bit der Saat verloren: RANDOMIZE(102) und
+' RANDOMIZE(103) lieferten dieselbe Folge (Bildzwilling, Befund 1).
+DIM a AS STRING = ""
+DIM b AS STRING = ""
+DIM i AS INTEGER
+RANDOMIZE(102)
+FOR i = 0 TO 7 : a = a + STR$(RND(1000)) + " " : NEXT
+RANDOMIZE(103)
+FOR i = 0 TO 7 : b = b + STR$(RND(1000)) + " " : NEXT
+PRINT a = b
+RANDOMIZE(0)
+PRINT RND(1000) >= 0
+--- erwartet
+FALSE
+TRUE
 
 === collides overlapping
 PRINT COLLIDES(0, 0, 10, 10, 5, 5, 10, 10)

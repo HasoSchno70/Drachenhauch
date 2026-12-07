@@ -139,7 +139,7 @@ impl Gui {
             win.tab_zu = -1;
             if let Some(d) = win.dock.as_deref_mut() { d.geaendert = false; d.geschlossen.clear(); }
             for wdg in win.widgets.iter_mut() {
-                wdg.clicked = false; wdg.hovered = false; wdg.entered = false; wdg.abgelegt = false;
+                wdg.clicked = false; wdg.hovered = false; wdg.entered = false; wdg.abgelegt = false; wdg.doppelt = false;
                 if wdg.kind == Kind::Eigen { wdg.eigen_taste = 0; wdg.eigen_text.clear(); }
                 if let Some(l) = wdg.leiste.as_mut() { l.hover = -1; l.geklickt = -1; }
                 if let Some(l) = wdg.list.as_mut() { l.hover = -1; l.bearbeitet = None; }

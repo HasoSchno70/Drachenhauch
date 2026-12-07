@@ -1112,6 +1112,18 @@ dhrt --export werkzeug.dh
 dhrt --export werkzeug.dh --voll
 ```
 
+**Program icon** (Windows): `--symbol bild.ico` (or a picture such as
+`bild.png`, turned into 256, 48, 32 and 16 pixels) writes the icon into the
+exe -- Explorer, pinning to the taskbar and "Apps & Features" show it. The
+window itself still gets its icon from `WINDOW_ICON`. On macOS and Linux a
+single file carries no icon; there the export says so and carries on.
+`IMAGE_SAVE(bild, "symbol.ico")` writes an `.ico` as well. Whoever signs
+the exe does so afterwards.
+
+```
+dhrt --export bildzwilling.dh --symbol assets/symbol.png
+```
+
 Verified: `89_heightmap.dh` exported (~3.7 MB exe), the exe started **without
 arguments from a different directory** loads the copied
 `assets/heightmap.png` and renders the terrain (screenshot).

@@ -1227,7 +1227,13 @@ impl Gui {
         let kind = self.windows[win].widgets[i].kind;
         self.focus_widget = if kind.fokussierbar() { Some((win, i)) } else { None };
         match kind {
-            Kind::Button | Kind::Card | Kind::Eigen => self.press_origin = Some((win, i)),
+            Kind::Button | Kind::Card | Kind::Eigen => {
+                // Eine Karte meldet den zweiten Druck eines Doppelklicks
+                // (Fotogalerie: Doppelklick = gross ansehen; Bildzwilling,
+                // Befund 12). Wie bei der Liste zaehlt der DRUCK.
+                if kind == Kind::Card && self.dbl_click { self.windows[win].widgets[i].doppelt = true; }
+                self.press_origin = Some((win, i))
+            }
             Kind::StatusBar => {
                 let k = self.sb_treffer(win, i, mx);
                 let w = &mut self.windows[win].widgets[i];

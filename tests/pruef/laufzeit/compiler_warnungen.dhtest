@@ -4266,3 +4266,52 @@ END TRY
 --- erwartet
 warnungen: 1
 an zeile 2: TRUE
+
+=== ein element bekommt einen typ, den das feld nie nimmt
+' `m["x"] = bild` bei MAP OF STRING brach erst beim Laufen ab ("Zuweisung
+' in die MAP: erwartet STRING, erhalten IMAGE"), --check schwieg
+' (Bildzwilling, Befund 13). Passende Elemente bleiben still: eine Zahl in
+' ein ARRAY OF FLOAT, ein Text in eine MAP OF STRING, ein Bild in ein
+' ARRAY OF IMAGE.
+IMPORT "json"
+FUNCTION lesen$(pc AS INTEGER) AS STRING
+    DIM bis AS INTEGER : bis = MILLIS() + 60000
+    DIM r AS STRING : r = ""
+    DIM stille AS INTEGER : stille = 0
+    WHILE MILLIS() < bis AND stille < 5
+        DIM zz AS STRING : zz = PROCESS_READ$(pc)
+        IF zz <> "" THEN r = r + zz : stille = 0
+        IF zz = "" AND NOT PROCESS_RUNNING(pc) THEN stille = stille + 1
+        IF zz = "" THEN SLEEP(20)
+    WEND
+    RETURN r
+END FUNCTION
+DIM pc AS INTEGER : pc = PROCESS_START("dhrt", "--check", "w.dh")
+DIM roh AS STRING : roh = TRIM$(lesen$(pc))
+IF roh = "" THEN roh = "[]"
+DIM h AS JSON_HANDLE : h = JSON_PARSE("{" + CHR$(34) + "b" + CHR$(34) + ":" + roh + "}")
+DIM i AS INTEGER
+FOR i = 0 TO JSON_LEN(h, "b") - 1
+    PRINT JSON_GET_INT(h, "b." + STR$(i) + ".line"); ": "; JSON_GET_STRING(h, "b." + STR$(i) + ".message")
+NEXT
+PRINT "gesamt: "; JSON_LEN(h, "b")
+--- datei w.dh
+CLASS Ding
+    DIM namen AS ARRAY OF STRING
+END CLASS
+DIM m AS MAP OF STRING
+DIM bild AS IMAGE
+DIM f AS ARRAY OF FLOAT
+DIM d AS Ding : d = NEW Ding()
+DIM bilder AS ARRAY OF IMAGE
+m["x"] = bild
+m["y"] = "gut"
+f[0] = 3
+f[1] = "drei"
+d.namen[0] = 7
+bilder[0] = bild
+--- erwartet
+9: 'm' ist als MAP OF STRING angesagt, ein Element bekommt hier IMAGE. Das bricht beim Laufen ab ('erwartet STRING, erhalten IMAGE').
+12: 'f' ist als ARRAY OF FLOAT angesagt, ein Element bekommt hier STRING. Das bricht beim Laufen ab ('erwartet FLOAT, erhalten STRING'). Mit VAL() in eine Zahl umwandeln.
+13: 'namen' ist als ARRAY OF STRING angesagt, ein Element bekommt hier INTEGER. Das bricht beim Laufen ab ('erwartet STRING, erhalten INTEGER'). Mit STR$() in Text umwandeln.
+gesamt: 3

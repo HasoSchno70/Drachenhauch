@@ -349,7 +349,7 @@ hand are callback timers from the `timer` module.
 | `FILE_WRITE_LINE(f, text)` | writes + \n — formerly `WRITELINE` |
 | `FILE_EOF(f)` | at the end? — formerly `ENDOFFILE` |
 | `DIR_EXISTS(path)` | directory present? — formerly `DIREXISTS` |
-| `DIR_LIST(path, pattern$ = "", recursive = FALSE)` | entry names (sorted), optionally filtered; with `recursive: TRUE` like `DIR_LIST_REC` — formerly `DIRLIST` |
+| `DIR_LIST(path, pattern$ = "", recursive = FALSE, kind$ = "all")` | entry names (sorted), optionally filtered; with `recursive: TRUE` like `DIR_LIST_REC`; `kind$` picks files, folders or both with `/` on folders — formerly `DIRLIST` |
 | `DIR_LIST_REC(path$ [, pattern$])` | as above, but recursive — files only, relative paths with / — formerly `DIRLIST_REC` |
 | `PATH_JOIN(a, b, ...)` | join path parts with / — formerly `PATHJOIN` |
 | `PATH_DIR(p: STRING)` | directory part (without the last component) — formerly `DIRNAME` |

@@ -59,6 +59,39 @@ fn bildformat(b: &[u8]) -> Option<&'static str> {
     else { None }
 }
 
+/// Bytes einer Bilddatei zu einem Bild -- EIN Weg fuer LOADIMAGE und
+/// IMAGE_FROM_BUFFER. raylib liest, was es an den ersten Bytes erkennt;
+/// WebP und TIFF liest `bildlesen` (HEIC meldet es mit Grund). Was keiner
+/// erkennt, bekommt raylib mit der Endung der Datei (so wie frueher
+/// `LoadImage`, das nur nach der Endung ging).
+fn bild_dekodieren(bytes: &[u8], fn_: &str, pfad: Option<&str>) -> Result<Image, String> {
+    let unlesbar = || match pfad {
+        Some(p) => crate::builtins::bild_unlesbar(p, fn_),
+        None => format!("{}: die Bytes sind kein bekanntes Bildformat (PNG, JPG, BMP, GIF, QOI, DDS, WebP, TIFF)", fn_),
+    };
+    if let Some(a) = crate::bildlesen::art(bytes) {
+        let (px, w, h) = crate::bildlesen::lesen(bytes, a, fn_)?;
+        let img = Image::gen_image_color(w as i32, h as i32, Color::new(0, 0, 0, 0));
+        unsafe { std::ptr::copy_nonoverlapping(px.as_ptr(), img.data as *mut u8, px.len().min((w as usize) * (h as usize) * 4)); }
+        return Ok(img);
+    }
+    let art = match bildformat(bytes) {
+        Some(a) => a.to_string(),
+        None => match pfad.and_then(|p| std::path::Path::new(p).extension()).and_then(|e| e.to_str()) {
+            Some(e) => format!(".{}", e.to_ascii_lowercase()),
+            None => return Err(unlesbar()),
+        },
+    };
+    if i32::try_from(bytes.len()).is_err() { return Err(unlesbar()); }
+    match ohne_warnungen(|| Image::load_image_from_mem(&art, bytes)) {
+        Ok(img) if img.width > 0 && img.height > 0 => Ok(img),
+        _ => Err(match pfad {
+            Some(_) => unlesbar(),
+            None => format!("{}: {} liess sich nicht lesen", fn_, &art[1..]),
+        }),
+    }
+}
+
 #[cfg(test)]
 mod bildformat_tests {
     use super::bildformat;
@@ -5151,14 +5184,7 @@ impl Graphics {
     /// BMP, GIF -- das erste Bild --, QOI, DDS). Das Format steht in den
     /// ersten Bytes; raylib braucht es als Endung, sonst laedt es nichts.
     pub fn image_from_buffer(&mut self, bytes: &[u8]) -> Result<i64, String> {
-        let art = bildformat(bytes).ok_or_else(|| {
-            "IMAGE_FROM_BUFFER: die Bytes sind kein bekanntes Bildformat (PNG, JPG, BMP, GIF, QOI, DDS)".to_string()
-        })?;
-        let img = Image::load_image_from_mem(art, bytes)
-            .map_err(|e| format!("IMAGE_FROM_BUFFER: {} liess sich nicht lesen ({})", &art[1..], e))?;
-        if img.width <= 0 || img.height <= 0 {
-            return Err(format!("IMAGE_FROM_BUFFER: {} liess sich nicht lesen", &art[1..]));
-        }
+        let img = bild_dekodieren(bytes, "IMAGE_FROM_BUFFER", None)?;
         self.push_tex_from_image(img)
     }
 
@@ -6032,8 +6058,12 @@ impl Graphics {
         // Vorher pruefen: raylib sagt sonst nur "image data is null, either
         // the file doesnt exist or the image type is unsupported".
         crate::builtins::datei_da(path, "LOADIMAGE")?;
-        // CPU-Image laden (fuer imgfx) + GPU-Textur daraus.
-        let img = Image::load_image(path).map_err(|_| crate::builtins::bild_unlesbar(path, "LOADIMAGE"))?;
+        // CPU-Image laden (fuer imgfx) + GPU-Textur daraus. Die Bytes liest
+        // Rust (`std::fs` kann jeden Pfad), nicht raylib: dessen `fopen`
+        // scheiterte unter Windows an Umlauten im Pfad und meldete dann
+        // "beschaedigt" (Bildzwilling, Befund 6).
+        let bytes = std::fs::read(path).map_err(|e| crate::builtins::datei_fehler("LOADIMAGE", path, &e))?;
+        let img = bild_dekodieren(&bytes, "LOADIMAGE", Some(path))?;
         let tex = self.rl.load_texture_from_image(&self.thread, &img).map_err(|e| format!("LOADIMAGE: {}", e))?;
         self.textures.push(Tex { tex, img });
         self.tex_frei.push(false);
@@ -6556,9 +6586,13 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         let resolved = crate::builtins::resolve_asset_path(pfad);
         let pfad = resolved.as_str();
         crate::builtins::datei_da(pfad, "IMAGE_LOAD_GIF")?;
-        let c = std::ffi::CString::new(pfad).map_err(|_| "IMAGE_LOAD_GIF: der Pfad enthaelt ein Nullzeichen".to_string())?;
+        // Aus dem Speicher wie LOADIMAGE: raylibs `fopen` kennt unter Windows
+        // keine Umlaute im Pfad. Die Art steht in den ersten Bytes.
+        let bytes = std::fs::read(pfad).map_err(|e| crate::builtins::datei_fehler("IMAGE_LOAD_GIF", pfad, &e))?;
+        let art = std::ffi::CString::new(bildformat(&bytes).unwrap_or(".gif")).unwrap();
+        let laenge = i32::try_from(bytes.len()).map_err(|_| format!("IMAGE_LOAD_GIF: '{}' ist zu gross", pfad))?;
         let mut n = 0i32;
-        let roh = ohne_warnungen(|| unsafe { ffi::LoadImageAnim(c.as_ptr(), &mut n) });
+        let roh = ohne_warnungen(|| unsafe { ffi::LoadImageAnimFromMemory(art.as_ptr(), bytes.as_ptr(), laenge, &mut n) });
         if roh.data.is_null() || roh.width <= 0 || roh.height <= 0 || n < 1 {
             if !roh.data.is_null() { unsafe { ffi::UnloadImage(roh) }; }
             return Err(format!("IMAGE_LOAD_GIF: '{}' liess sich nicht als Bild lesen", pfad));
@@ -11832,14 +11866,84 @@ pub fn knoten_fuer_raylib(radius: f32, dicke: f32) -> (f32, f32) {
 /// `()`), darum wird VOR dem Schreiben festgehalten, was vorher da war -- eine
 /// stehengebliebene alte Datei gilt sonst als Erfolg. Bis 2026.54 schwieg
 /// SAVESCREENSHOT bei fehlendem Ordner und bei `.gif` (Bericht 2, C6).
+/// Die Bilder einer .ico aus einem IMAGE: 256 (oder kleiner, wenn das Bild
+/// kleiner ist), 48, 32 und 16 Punkte, jedes quadratisch (ein nicht
+/// quadratisches Bild mittig auf durchsichtigem Grund) und als PNG.
+pub(crate) fn ico_bilder(img: &Image) -> Result<Vec<crate::programmsymbol::IcoBild>, String> {
+    let (w, h) = (img.width.max(1), img.height.max(1));
+    let groesste = w.max(h).min(256);
+    let mut seiten = vec![groesste];
+    seiten.extend([48, 32, 16].into_iter().filter(|s| *s < groesste));
+    let mut bilder = Vec::new();
+    for s in seiten {
+        let mut k = img.clone();
+        k.set_format(raylib::consts::PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+        let (nw, nh) = if w >= h { (s, (h * s / w).max(1)) } else { ((w * s / h).max(1), s) };
+        if (nw, nh) != (w, h) { k.resize(nw, nh); }
+        if (nw, nh) != (s, s) { k.resize_canvas(s, s, (s - nw) / 2, (s - nh) / 2, Color::new(0, 0, 0, 0)); }
+        let png = k.export_image_to_memory(".png").map_err(|e| std::format!("{}", e))?;
+        bilder.push(crate::programmsymbol::IcoBild::aus_png(png).ok_or_else(|| "PNG fuer das Symbol ging nicht".to_string())?);
+    }
+    Ok(bilder)
+}
+
+/// Fuer `dhrt --export --symbol bild.png`: ein PNG (oder anderes Bild) in
+/// die Groessen einer .ico.
+pub(crate) fn symbol_aus_bild(bytes: &[u8], wo: &str) -> Result<Vec<crate::programmsymbol::IcoBild>, String> {
+    let img = bild_dekodieren(bytes, "--symbol", Some(wo))?;
+    ico_bilder(&img)
+}
+
 fn bild_schreiben(img: &Image, pfad: &str, befehl: &str) -> Result<(), String> {
-    const ENDUNGEN: [&str; 4] = ["png", "bmp", "jpg", "tga"];
+    const ENDUNGEN: [&str; 5] = ["png", "bmp", "jpg", "tga", "ico"];
     let endung = std::path::Path::new(pfad).extension()
         .and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     if !ENDUNGEN.contains(&endung.as_str()) {
         return Err(std::format!(
             "{}: '{}' -- die Endung entscheidet ueber das Format, moeglich sind {}",
             befehl, pfad, ENDUNGEN.join(", ")));
+    }
+    let fehler = || std::format!(
+        "{}: '{}' liess sich nicht schreiben (Verzeichnis vorhanden? schreibbar?)", befehl, pfad);
+    // ICO: PNG-Bilder in den ueblichen Groessen (Bildzwilling, Befund 17:
+    // das Programm baute die Datei selbst per BUFFER_*).
+    if endung == "ico" {
+        let ico = crate::programmsymbol::ico_bauen(&ico_bilder(img).map_err(|_| fehler())?);
+        return std::fs::write(pfad, &ico).map_err(|_| fehler());
+    }
+    // PNG baut raylib im Speicher, geschrieben wird mit Rust: raylibs
+    // `fopen` scheiterte unter Windows an Umlauten im Pfad (Bildzwilling,
+    // Befund 6) -- und so meldet das Schreiben selbst, ob es ging.
+    if endung == "png" {
+        let mut kopie = img.clone();
+        // ExportImageToMemory kennt nur die unkomprimierten 8-Bit-Formate
+        // (ExportImage wandelte alles andere selbst in RGBA).
+        use raylib::consts::PixelFormat as F;
+        if !matches!(kopie.format(), F::PIXELFORMAT_UNCOMPRESSED_R8G8B8 | F::PIXELFORMAT_UNCOMPRESSED_R8G8B8A8
+                                    | F::PIXELFORMAT_UNCOMPRESSED_GRAYSCALE | F::PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA) {
+            kopie.set_format(raylib::consts::PixelFormat::PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+        }
+        let daten = kopie.export_image_to_memory(".png").map_err(|_| fehler())?;
+        if daten.is_empty() { return Err(fehler()); }
+        return std::fs::write(pfad, &daten).map_err(|_| fehler());
+    }
+    // BMP, JPG, TGA schreibt stb mit `fopen` -- ein Pfad mit Zeichen
+    // ausserhalb von ASCII geht dort unter Windows nicht. Dann unter einem
+    // ASCII-Namen im Zielordner schreiben (dorthin vorher wechseln) und
+    // umbenennen.
+    if !pfad.is_ascii() && cfg!(windows) {
+        let ziel = std::path::absolute(pfad).map_err(|_| fehler())?;
+        let ordner = ziel.parent().map(|p| p.to_path_buf()).ok_or_else(fehler)?;
+        let zwischen = std::format!("dhrt_bild_{}.{}", std::process::id(), endung);
+        let alt = std::env::current_dir().map_err(|_| fehler())?;
+        std::env::set_current_dir(&ordner).map_err(|_| fehler())?;
+        let _ = std::fs::remove_file(&zwischen);
+        img.export_image(&zwischen);
+        let geschrieben = std::fs::metadata(&zwischen).map(|m| m.len() > 0).unwrap_or(false);
+        let umbenannt = geschrieben && std::fs::rename(&zwischen, &ziel).is_ok();
+        if !umbenannt { let _ = std::fs::remove_file(&zwischen); }
+        let _ = std::env::set_current_dir(&alt);
+        return if umbenannt { Ok(()) } else { Err(fehler()) };
     }
     let vorher = std::fs::metadata(pfad).ok().map(|m| (m.len(), m.modified().ok()));
     img.export_image(pfad);

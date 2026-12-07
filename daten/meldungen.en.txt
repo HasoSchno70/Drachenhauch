@@ -244,6 +244,7 @@ Mit VAL() in eine Zahl umwandeln.	Convert to a number with VAL().
 Ein Vergleich wie `x > 0` liefert einen BOOLEAN.	A comparison like `x > 0` gives a BOOLEAN.
 BOOLEAN ist in Drachenhauch keine Zahl -- mit IIF(b, 1, 0) umwandeln.	BOOLEAN is not a number in Drachenhauch -- convert with IIF(b, 1, 0).
 '{}' ist als {} angesagt, rechts steht {}. Das bricht beim Laufen ab ('erwartet {}, erhalten {}').{}	'{}' is declared as {}, the right side is {}. That stops the program when it runs ('expected {}, got {}').{}
+{} ist als {} angesagt, ein Element bekommt hier {}. Das bricht beim Laufen ab ('erwartet {}, erhalten {}').{}	{} is declared as {}, an element gets {} here. That stops the program when it runs ('expected {}, got {}').{}
 {} hat kein Mitglied '{}' -- weder {} selbst noch eine ihrer Eltern- oder Kindklassen. [[Diese Methode]] gibt es nicht, der Zugriff bricht beim Laufen ab.{}	{1} has no member '{2}' -- neither {3} itself nor one of its parent or child classes. This method does not exist, the access stops the program when it runs.{4}
 {} hat kein Mitglied '{}' -- weder {} selbst noch eine ihrer Eltern- oder Kindklassen. [[Dieses Feld]] gibt es nicht, der Zugriff bricht beim Laufen ab.{}	{1} has no member '{2}' -- neither {3} itself nor one of its parent or child classes. This field does not exist, the access stops the program when it runs.{4}
 Meintest du '{}'?	Did you mean '{}'?
@@ -290,6 +291,7 @@ SUPER.{}: Klasse {} hat keine Elternklasse (kein EXTENDS)	SUPER.{}: class {} has
 SUPER.{}: {} und ihre Elternklassen haben keine Methode '{}'	SUPER.{}: {} and its parent classes have no method '{}'
 Namens-Kollision: '{}' ist zugleich eine Variable/ein Parameter und eine Methode dieser Klasse -- beim Aufruf verdeckt die Variable die Methode. Benenne eines von beiden um.	Name collision: '{}' is both a variable/parameter and a method of this class -- when called, the variable hides the method. Rename one of them.
 {}: Named-Args bei Methoden-Call nicht unterstuetzt	{}: named arguments are not supported for method calls
+Namens-Kollision: '{}' ist zugleich eine Konstante (CONST) und eine SUB/FUNCTION -- Gross-/Kleinschreibung zaehlt bei Namen nicht, '{}' und '{}' sind derselbe Name. Benenne eines von beiden um.	Name collision: '{}' is both a constant (CONST) and a SUB/FUNCTION -- upper/lower case does not count in names, '{}' and '{}' are the same name. Rename one of them.
 Namens-Kollision: '{}' ist zugleich eine Variable und eine SUB/FUNCTION -- beim Aufruf verdeckt die Variable die Funktion. Benenne eines von beiden um.	Name collision: '{}' is both a variable and a SUB/FUNCTION -- when called, the variable hides the function. Rename one of them.
 {}: keine Named-Args bei variadic	{}: no named arguments with variadic parameters
 {}: BYREF-Parameter '{}' braucht ein zuweisbares Argument	{}: BYREF parameter '{}' needs an assignable argument
@@ -1152,9 +1154,6 @@ LIGHT_ENV_HDR: Prefilter-Shader nicht ladbar	LIGHT_ENV_HDR: prefilter shader can
 LIGHT_ENV_HDR: BRDF-Shader nicht ladbar	LIGHT_ENV_HDR: BRDF shader cannot be loaded
 SKYBOX_IMAGE: ein Bild von {}x{} ist keine Cubemap -- erwartet ein Kreuz (4:3 oder 3:4) oder einen Streifen aus sechs Feldern (6:1 oder 1:6)	SKYBOX_IMAGE: an image of {}x{} is not a cubemap -- expected a cross (4:3 or 3:4) or a strip of six faces (6:1 or 1:6)
 DRAWIMAGE9: die Raender duerfen nicht negativ sein	DRAWIMAGE9: the borders must not be negative
-IMAGE_FROM_BUFFER: die Bytes sind kein bekanntes Bildformat (PNG, JPG, BMP, GIF, QOI, DDS)	IMAGE_FROM_BUFFER: the bytes are not a known image format (PNG, JPG, BMP, GIF, QOI, DDS)
-IMAGE_FROM_BUFFER: {} liess sich nicht lesen ({})	IMAGE_FROM_BUFFER: {} could not be read ({})
-IMAGE_FROM_BUFFER: {} liess sich nicht lesen	IMAGE_FROM_BUFFER: {} could not be read
 IMAGE_TO_BUFFER: raylib hat nichts geschrieben	IMAGE_TO_BUFFER: raylib wrote nothing
 {}: Breite*Hoehe ueberschreitet das Limit von {} Pixeln (erhalten {}x{})	{}: width*height exceeds the limit of {} pixels (got {}x{})
 LOADFONT: Font nicht ladbar: {}	LOADFONT: font cannot be loaded: {}
@@ -1257,7 +1256,7 @@ GUI_TOOLBAR_ITEM_X: Eintrag {} steht im Ueberlauf (>>), die Leiste ist zu schmal
 GUI_STATUSBAR_ADD: Breite muss >= 0 sein (0 = teilt sich den Rest)	GUI_STATUSBAR_ADD: width must be >= 0 (0 = shares the rest)
 GUI_STATUSBAR_FIELD_X: Feld {} gibt es nicht	GUI_STATUSBAR_FIELD_X: there is no field {}
 {}: Teil {} gibt es nicht ({} Teile)	{}: there is no part {} ({} parts)
-GUI_DOUBLE_CLICKED: nur fuer Listen, Tabellen und Baeume (GUI_LISTBOX, GUI_TABLE, GUI_TREE)	GUI_DOUBLE_CLICKED: only for lists, tables and trees (GUI_LISTBOX, GUI_TABLE, GUI_TREE)
+GUI_DOUBLE_CLICKED: nur fuer Listen, Tabellen, Baeume und Karten (GUI_LISTBOX, GUI_TABLE, GUI_TREE, GUI_CARD)	GUI_DOUBLE_CLICKED: only for lists, tables, trees and cards (GUI_LISTBOX, GUI_TABLE, GUI_TREE, GUI_CARD)
 {}: starts, laengen und farben muessen gleich lang sein ({}, {}, {})	{}: starts, lengths and colors must have the same length ({}, {}, {})
 {}: ein Dateibaum benennt keine Dateien um -- das Programm tut es (RENAME) und der Baum zeigt es	{}: a file tree does not rename files -- the program does it (RENAME) and the tree shows it
 {}: Knoten {} gibt es nicht	{}: there is no node {}
@@ -1698,7 +1697,7 @@ GUI_FILETREE_ICON: kein Muster -- so: "*.dh", "*.json;*.ini" oder "/" fuer Ordne
 '{}' ist eine Koroutine (sie enthaelt YIELD) -- als Anweisung aufgerufen, entsteht sie nur und laeuft nie. Das Ergebnis aufheben und mit CORO_RESUME fortsetzen: DIM c AS COROUTINE : c = {}(...)	'{}' is a coroutine (it contains YIELD) -- called as a statement, it is only created and never runs. Keep the result and continue it with CORO_RESUME: DIM c AS COROUTINE : c = {}(...)
 {}: '{}' ist leer (0 Byte)	{}: '{}' is empty (0 bytes)
 {}: '{}' beginnt wie ein {}-Bild, ist aber beschaedigt oder unvollstaendig ({} Byte)	{}: '{}' starts like a {} image but is damaged or incomplete ({} bytes)
-{}: '{}' ist kein Bild, das sich lesen laesst -- gelesen werden PNG, JPG, BMP, GIF und QOI	{}: '{}' is not an image that can be read -- readable formats are PNG, JPG, BMP, GIF and QOI
+{}: '{}' ist kein Bild, das sich lesen laesst -- gelesen werden PNG, JPG, BMP, GIF, QOI, WebP und TIFF	{}: '{}' is not an image that can be read -- readable formats are PNG, JPG, BMP, GIF, QOI, WebP and TIFF
 TRY ohne CATCH und ohne FINALLY verschluckt jeden Fehler still -- danach weiss niemand, dass einer da war. Mit CATCH e den Fehler ansehen (oder ausdruecklich schlucken: ein leeres CATCH); FINALLY raeumt nur auf und reicht ihn weiter	TRY without CATCH and without FINALLY silently swallows every error -- afterwards nobody knows there was one. Look at the error with CATCH e (or swallow it on purpose: an empty CATCH); FINALLY only cleans up and passes it on
 {}: erwartet COROUTINE, erhalten {} -- eine Koroutine liefert nur der Aufruf einer FUNCTION oder SUB, die YIELD enthaelt	{}: expected COROUTINE, got {} -- only a call of a FUNCTION or SUB that contains YIELD gives a coroutine
 {}: '{}' unbekannt -- fg (Schrift) oder bg (Flaeche)	{}: '{}' unknown -- fg (text) or bg (area)
@@ -2251,7 +2250,6 @@ GUI_TEXTAREA_SWATCHES: die drei Listen muessen gleich lang sein ({} Starts, {} L
 GUI_WINDOW_ZOOM: der Faktor geht von 0.25 bis 4	GUI_WINDOW_ZOOM: the factor goes from 0.25 to 4
 HTTPD_SEND_DIR: ein fehlender Pfad ist eine 404, kein Fehler	HTTPD_SEND_DIR: a missing path is a 404, not an error
 IMAGE_DRAW: Textur-Update fehlgeschlagen: {}	IMAGE_DRAW: texture update failed: {}
-IMAGE_LOAD_GIF: der Pfad enthaelt ein Nullzeichen	IMAGE_LOAD_GIF: the path contains a null character
 IMAGE_SAVE_GIF: Bilder je Sekunde muessen > 0 sein	IMAGE_SAVE_GIF: frames per second must be > 0
 LIGHT_ENV_HDR: Panorama-Textur fehlgeschlagen	LIGHT_ENV_HDR: panorama texture failed
 MQTT_CONNECT: Schreiben fehlgeschlagen: {}	MQTT_CONNECT: writing failed: {}
@@ -2461,3 +2459,29 @@ ARRAY oder MAP	ARRAY or MAP
 {}: das Modul liest {} Bytes, das Bild hat {}	{}: the module reads {} bytes, the image has {}
 {}: das Modul schreibt {} Bytes, das Bild hat {}	{}: the module writes {} bytes, the image has {}
 {}: das Modul gibt ein Bild {}x{} mit {} Bytes zurueck	{}: the module returns an image {}x{} with {} bytes
+{}: die Bytes sind kein bekanntes Bildformat (PNG, JPG, BMP, GIF, QOI, DDS, WebP, TIFF)	{}: the bytes are not a known image format (PNG, JPG, BMP, GIF, QOI, DDS, WebP, TIFF)
+{}: {} liess sich nicht lesen	{}: {} could not be read
+{}: WebP liess sich nicht lesen ({})	{}: WebP could not be read ({})
+{}: WebP mit {}x{} Punkten geht nicht	{}: WebP with {}x{} pixels is not possible
+{}: WebP zu gross	{}: WebP too large
+{}: TIFF liess sich nicht lesen ({})	{}: TIFF could not be read ({})
+{}: TIFF mit {}x{} Punkten geht nicht	{}: TIFF with {}x{} pixels is not possible
+{}: TIFF mit Gleitkomma- oder 32-Bit-Werten liest Drachenhauch nicht ({})	{}: Drachenhauch does not read TIFF with floating-point or 32-bit values ({})
+{}: diese TIFF-Farbart liest Drachenhauch nicht ({}) -- gelesen werden Grau, RGB, RGBA und CMYK mit 8 oder 16 Bit	{}: Drachenhauch does not read this TIFF colour type ({}) -- readable are gray, RGB, RGBA and CMYK with 8 or 16 bits
+{}: TIFF ist unvollstaendig ({} statt {} Werte)	{}: TIFF is incomplete ({} instead of {} values)
+{}: '{}' liegt noch da -- der Papierkorb hat es nicht genommen	{}: '{}' is still there -- the recycle bin did not take it
+{}: '{}' gibt es schon -- zurueckgeholt wird nur an einen freien Platz	{}: '{}' already exists -- items are only put back to a free place
+das Laufwerk {} hat keinen Papierkorb (Wechseldatentraeger oder Netz) -- FILE_DELETE loescht endgueltig	drive {} has no recycle bin (removable or network drive) -- FILE_DELETE deletes for good
+ein Netzpfad hat keinen Papierkorb -- FILE_DELETE loescht endgueltig	a network path has no recycle bin -- FILE_DELETE deletes for good
+{}: [[Schluessel]] '{}' gibt es nicht -- moeglich sind {}	{}: key '{}' does not exist -- possible are {}
+{}: [[Ordner]] '{}' gibt es nicht -- moeglich sind {}	{}: folder '{}' does not exist -- possible are {}
+{}: [[Art]] '{}' gibt es nicht -- moeglich sind {}	{}: kind '{}' does not exist -- possible are {}
+{}: HEIC/HEIF (Fotos von iPhone und manchen Android-Geraeten) liest Drachenhauch nur unter Windows -- das Bild vorher als JPG speichern (Kamera-Einstellung 'Maximal kompatibel'); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem	{}: Drachenhauch reads HEIC/HEIF (photos from iPhones and some Android devices) only on Windows -- save the picture as JPG first (camera setting 'Most Compatible'); IMAGE_EXIF$ still reads the date taken
+{}: HEIC/HEIF liest Windows erst mit den Erweiterungen 'HEIF-Bilderweiterungen' und 'HEVC-Videoerweiterungen' aus dem Microsoft Store ({}) -- oder das Bild vorher als JPG speichern (Kamera-Einstellung 'Maximal kompatibel'); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem	{}: Windows reads HEIC/HEIF only with the extensions 'HEIF Image Extensions' and 'HEVC Video Extensions' from the Microsoft Store ({}) -- or save the picture as JPG first (camera setting 'Most Compatible'); IMAGE_EXIF$ still reads the date taken
+{}: HEIC mit {}x{} Punkten geht nicht	{}: HEIC with {}x{} pixels is not possible
+dhrt --export: --symbol braucht eine Datei (.ico oder ein Bild, etwa .png)	dhrt --export: --symbol needs a file (.ico or a picture such as .png)
+--symbol: '{}' ist keine gueltige .ico-Datei	--symbol: '{}' is not a valid .ico file
+--symbol: '{}' -- diese Laufzeit hat keine Grafik und nimmt nur eine .ico oder ein PNG bis 256 Punkte	--symbol: '{}' -- this runtime has no graphics and only takes an .ico or a PNG up to 256 pixels
+das Symbol liess sich nicht in '{}' schreiben: {}	the icon could not be written into '{}': {}
+Hinweis: --symbol wirkt nur unter Windows (Symbol der .exe) -- unter macOS und Linux gibt die Datei selbst kein Symbol her	Note: --symbol only has an effect on Windows (icon of the .exe) -- on macOS and Linux the file itself carries no icon
+PNG fuer das Symbol ging nicht	PNG for the icon failed

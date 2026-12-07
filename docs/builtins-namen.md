@@ -354,7 +354,7 @@ sind Rückruf-Zeitgeber aus dem Modul `timer`.
 | `FILE_WRITE_LINE(f, text)` | schreibt + \n — bisher `WRITELINE` |
 | `FILE_EOF(f)` | beim Ende? — bisher `ENDOFFILE` |
 | `DIR_EXISTS(path)` | Verzeichnis vorhanden? — bisher `DIREXISTS` |
-| `DIR_LIST(path, pattern$ = "", recursive = FALSE)` | Eintragsnamen (sortiert), optional gefiltert; mit `recursive: TRUE` wie `DIR_LIST_REC` — bisher `DIRLIST` |
+| `DIR_LIST(path, pattern$ = "", recursive = FALSE, kind$ = "all")` | Eintragsnamen (sortiert), optional gefiltert; mit `recursive: TRUE` wie `DIR_LIST_REC`; `kind$` wählt Dateien, Ordner oder beides mit `/` an Ordnern — bisher `DIRLIST` |
 | `DIR_LIST_REC(path$ [, pattern$])` | wie oben, aber rekursiv — nur Dateien, Pfade relativ mit / — bisher `DIRLIST_REC` |
 | `PATH_JOIN(a, b, ...)` | Pfadteile mit / verbinden — bisher `PATHJOIN` |
 | `PATH_DIR(p: STRING)` | Verzeichnis-Anteil (ohne letzten Bestandteil) — bisher `DIRNAME` |

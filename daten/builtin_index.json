@@ -2642,6 +2642,16 @@
    "module": "core"
   },
   {
+   "name": "FILE_TRASH",
+   "signature": "FILE_TRASH(path$)",
+   "module": "core"
+  },
+  {
+   "name": "FILE_TRASH_RESTORE",
+   "signature": "FILE_TRASH_RESTORE(path$) AS BOOLEAN",
+   "module": "core"
+  },
+  {
    "name": "DELTA",
    "signature": "DELTA()",
    "module": "core"
@@ -2683,17 +2693,22 @@
   },
   {
    "name": "DIRLIST",
-   "signature": "DIRLIST(path, pattern$ = \"\", recursive = FALSE) AS ARRAY OF STRING",
+   "signature": "DIRLIST(path, pattern$ = \"\", recursive = FALSE, kind$ = \"all\") AS ARRAY OF STRING",
    "module": "core"
   },
   {
    "name": "DIR_LIST",
-   "signature": "DIR_LIST(path, pattern$ = \"\", recursive = FALSE) AS ARRAY OF STRING",
+   "signature": "DIR_LIST(path, pattern$ = \"\", recursive = FALSE, kind$ = \"all\") AS ARRAY OF STRING",
    "module": "core"
   },
   {
    "name": "DIRLIST_REC",
    "signature": "DIRLIST_REC(path$ [, pattern$]) AS ARRAY OF STRING",
+   "module": "core"
+  },
+  {
+   "name": "FILE_IS_LINK",
+   "signature": "FILE_IS_LINK(path$) AS BOOLEAN",
    "module": "core"
   },
   {
@@ -12387,6 +12402,11 @@
    "module": "core"
   },
   {
+   "name": "DIR_KNOWN$",
+   "signature": "DIR_KNOWN$(name$) AS STRING",
+   "module": "core"
+  },
+  {
    "name": "TEMPFILE$",
    "signature": "TEMPFILE$([prefix$ = \"dh\" [, extension$]]) AS STRING",
    "module": "core"
@@ -14209,6 +14229,11 @@
   {
    "name": "DRAW_IMAGE_9",
    "signature": "DRAW_IMAGE_9(image: IMAGE, x, y, width, height, left, top, right, bottom[, tint])",
+   "module": "core"
+  },
+  {
+   "name": "IMAGE_EXIF$",
+   "signature": "IMAGE_EXIF$(path$, key$) AS STRING",
    "module": "core"
   },
   {

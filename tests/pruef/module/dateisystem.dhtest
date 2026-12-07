@@ -429,3 +429,226 @@ END TRY
 DELETEFILE: Datei 'gibtsnicht.txt' nicht gefund
 RENAME: Datei 'gibtsnicht.txt' nicht gefund
 
+=== papierkorb hin und zurueck
+' FILE_TRASH verschiebt in den Papierkorb des Systems, FILE_TRASH_RESTORE
+' holt das zuletzt von dort Verschobene zurueck (Bildzwilling, Befunde 2
+' und 10 -- bis 2026.60 nur ueber PowerShell). Zweimal dieselbe Stelle:
+' zuerst kommt die juengere Fassung, dann die aeltere. Am Ende liegt nichts
+' mehr im Papierkorb. Die Sekunde Pause: unter Linux zaehlt die Loeschzeit
+' in Sekunden.
+DIR_CREATE("korb/ordner")
+FILE_WRITE("korb/foto.txt", "alt")
+FILE_WRITE("korb/ordner/drin.txt", "x")
+FILE_TRASH("korb/foto.txt")
+PRINT "weg "; NOT FILE_EXISTS("korb/foto.txt")
+SLEEP(1100)
+FILE_WRITE("korb/foto.txt", "neu")
+FILE_TRASH("korb/foto.txt")
+FILE_TRASH("korb/ordner")
+PRINT "ordner weg "; NOT DIR_EXISTS("korb/ordner")
+PRINT FILE_TRASH_RESTORE("korb/foto.txt"); " "; FILE_READ$("korb/foto.txt")
+TRY
+    PRINT FILE_TRASH_RESTORE("korb/foto.txt")
+CATCH e
+    PRINT LEFT$(e, 48)
+END TRY
+FILE_DELETE("korb/foto.txt")
+PRINT FILE_TRASH_RESTORE("korb/foto.txt"); " "; FILE_READ$("korb/foto.txt")
+FILE_DELETE("korb/foto.txt")
+PRINT FILE_TRASH_RESTORE("korb/foto.txt")
+PRINT FILE_TRASH_RESTORE("korb/ordner"); " "; FILE_READ$("korb/ordner/drin.txt")
+TRY
+    FILE_TRASH("korb/gibtsnicht.txt")
+CATCH e
+    PRINT LEFT$(e, 45)
+END TRY
+--- erwartet
+weg TRUE
+ordner weg TRUE
+TRUE neu
+FILE_TRASH_RESTORE: 'korb/foto.txt' gibt es scho
+TRUE alt
+FALSE
+TRUE x
+FILE_TRASH: Datei 'korb/gibtsnicht.txt' nicht
+
+=== papierkorb unter einem kurzen pfad
+' Unter Windows ist das Temp-Verzeichnis oft ein kurzer 8.3-Pfad
+' (C:\Users\HANSGA~1\...), der Papierkorb merkt sich aber den langen. Ein
+' Vergleich der Texte fand die Datei nicht wieder (Bildzwilling, Befund 10).
+DIM p AS STRING = FILE_TEMP$("dhkorb", ".txt")
+FILE_WRITE(p, "kurz")
+FILE_TRASH(p)
+PRINT FILE_EXISTS(p); " "; FILE_TRASH_RESTORE(p); " "; FILE_READ$(p)
+FILE_DELETE(p)
+--- erwartet
+FALSE TRUE kurz
+
+=== dir_known nennt die ordner, wie windows sie kennt
+' Bildzwilling, Befund 11: USERPROFILE + "\Pictures" verfehlt einen
+' umgeleiteten Bilder-Ordner. Verglichen mit dem, was .NET dem System
+' abfragt.
+FUNCTION netz$(art AS STRING) AS STRING
+  RETURN TRIM$(SHELL_OUT$("powershell", "-NoProfile", "-Command", "[Environment]::GetFolderPath('" + art + "')"))
+END FUNCTION
+PRINT DIR_KNOWN$("pictures") = netz$("MyPictures")
+PRINT DIR_KNOWN$("music") = netz$("MyMusic")
+PRINT DIR_KNOWN$("documents") = netz$("MyDocuments")
+PRINT DIR_KNOWN$("desktop") = netz$("Desktop")
+PRINT DIR_KNOWN$("home") = netz$("UserProfile")
+PRINT DIR_KNOWN$("Bilder") = DIR_KNOWN$("pictures")
+--- system windows
+--- erwartet
+TRUE
+TRUE
+TRUE
+TRUE
+TRUE
+TRUE
+
+=== dir_known liest unter linux user-dirs.dirs
+' Eine deutsche Einrichtung legt die Bilder nach ~/Bilder; ohne Eintrag
+' gilt der englische Name, und einen Ordner, den es nicht gibt, meldet ""
+DIM h AS STRING = DIR_KNOWN$("home")
+PRINT MID$(DIR_KNOWN$("pictures"), LEN(h))
+PRINT MID$(DIR_KNOWN$("downloads"), LEN(h))
+PRINT "[" + DIR_KNOWN$("music") + "]"
+--- system linux
+--- umgebung
+HOME={fall}
+XDG_CONFIG_HOME={fall}/konf
+--- datei konf/user-dirs.dirs
+# von xdg-user-dirs-update
+XDG_PICTURES_DIR="$HOME/Bilder"
+XDG_MUSIC_DIR="$HOME/Musik"
+--- datei Bilder/a.txt
+a
+--- datei Downloads/b.txt
+b
+--- erwartet
+/Bilder
+/Downloads
+[]
+
+=== dir_known unter macos
+DIM h AS STRING = DIR_KNOWN$("home")
+PRINT MID$(DIR_KNOWN$("videos"), LEN(h))
+PRINT "[" + DIR_KNOWN$("pictures") + "]"
+--- system macos
+--- umgebung
+HOME={fall}
+--- datei Movies/a.txt
+a
+--- erwartet
+/Movies
+[]
+
+=== dir_known kennt nur seine namen
+PRINT DIR_KNOWN$("home") <> ""
+PRINT DIR_EXISTS(DIR_KNOWN$("heim"))
+PRINT DIR_KNOWN$("keller")
+--- fehler
+DIR_KNOWN$: Ordner 'keller' gibt es nicht
+
+=== dir_list sagt, was ordner ist
+' Bildzwilling, Befund 8: ohne kind$ braucht jeder Eintrag ein zweites
+' DIR_EXISTS. Das Muster gilt fuer Dateien und Ordner gleich.
+PRINT JOIN$(DIR_LIST("w", "", FALSE, "files"), " ")
+PRINT JOIN$(DIR_LIST("w", "", FALSE, "dirs"), " ")
+PRINT JOIN$(DIR_LIST("w", "", FALSE, "marked"), " ")
+PRINT JOIN$(DIR_LIST("w", "", FALSE, "Ordner"), " ")
+PRINT JOIN$(DIR_LIST("w", "s*", FALSE, "marked"), " ")
+PRINT JOIN$(DIR_LIST("w"), " ")
+--- datei w/a.txt
+a
+--- datei w/sub/b.txt
+b
+--- datei w/sz.txt
+s
+--- erwartet
+a.txt sz.txt
+sub
+a.txt sub/ sz.txt
+sub
+sub/ sz.txt
+a.txt sub sz.txt
+
+=== dir_list rekursiv mit kind
+PRINT JOIN$(DIR_LIST("w", "", TRUE), " ")
+PRINT JOIN$(DIR_LIST("w", "", TRUE, "dirs"), " ")
+PRINT JOIN$(DIR_LIST("w", "", TRUE, "marked"), " ")
+PRINT JOIN$(DIR_LIST("w", "*.txt", TRUE, "all"), " ")
+--- datei w/a.txt
+a
+--- datei w/sub/b.txt
+b
+--- datei w/sub/tief/c.dat
+c
+--- erwartet
+a.txt sub/b.txt sub/tief/c.dat
+sub sub/tief
+a.txt sub/ sub/b.txt sub/tief/ sub/tief/c.dat
+a.txt sub/b.txt
+
+=== dir_list kennt nur seine arten
+PRINT DIR_LIST(".", "", FALSE, "bilder")
+--- fehler
+DIR_LIST: Art 'bilder' gibt es nicht
+
+=== dir_list betritt keine junction (windows)
+' Bildzwilling, Befund 7: "Application Data" zeigt zurueck nach
+' AppData\Roaming -- wer Junctions folgt, laeuft im Kreis.
+DIM o AS STRING = SHELL_OUT$("cmd", "/c", "mklink", "/J", "w\schleife", REALPATH$("w"))
+PRINT FILE_IS_LINK("w/schleife"); " "; FILE_IS_LINK("w/sub"); " "; FILE_IS_LINK("w/a.txt"); " "; FILE_IS_LINK("fehlt")
+PRINT JOIN$(DIR_LIST_REC("w"), " ")
+PRINT JOIN$(DIR_LIST("w", "", FALSE, "marked"), " ")
+RMDIR("w/schleife")
+PRINT DIR_EXISTS("w/sub")
+--- system windows
+--- datei w/a.txt
+a
+--- datei w/sub/b.txt
+b
+--- erwartet
+TRUE FALSE FALSE FALSE
+a.txt sub/b.txt
+a.txt schleife/ sub/
+TRUE
+
+=== dir_list betritt keinen symlink (posix)
+SHELL("ln", "-s", REALPATH$("w"), "w/schleife")
+SHELL("ln", "-s", REALPATH$("w/a.txt"), "w/zeiger.txt")
+PRINT FILE_IS_LINK("w/schleife"); " "; FILE_IS_LINK("w/zeiger.txt"); " "; FILE_IS_LINK("w/a.txt")
+' ein Link auf eine Datei zaehlt als Datei
+PRINT JOIN$(DIR_LIST_REC("w"), " ")
+PRINT JOIN$(DIR_LIST("w", "", FALSE, "marked"), " ")
+--- system posix
+--- datei w/a.txt
+a
+--- datei w/sub/b.txt
+b
+--- erwartet
+TRUE TRUE FALSE
+a.txt sub/b.txt zeiger.txt
+a.txt schleife/ sub/ zeiger.txt
+
+=== dir_list_rec uebergeht einen gesperrten unterordner (windows)
+' Ein einziger Ordner ohne Leserecht (System Volume Information, fremde
+' Profile) brach bis 2026.60 die ganze Liste ab. Nur die Wurzel ist ein
+' Fehler.
+DIM o AS STRING = SHELL_OUT$("icacls", "w\gesperrt", "/deny", "*S-1-1-0:(RD)")
+PRINT JOIN$(DIR_LIST_REC("w"), " ")
+PRINT JOIN$(DIR_LIST("w", "", TRUE, "dirs"), " ")
+o = SHELL_OUT$("icacls", "w\gesperrt", "/remove:d", "*S-1-1-0")
+PRINT JOIN$(DIR_LIST_REC("w"), " ")
+--- system windows
+--- datei w/a.txt
+a
+--- datei w/gesperrt/geheim.txt
+g
+--- datei w/z/b.txt
+b
+--- erwartet
+a.txt z/b.txt
+gesperrt z
+a.txt gesperrt/geheim.txt z/b.txt

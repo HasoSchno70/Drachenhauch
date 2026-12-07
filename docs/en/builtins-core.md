@@ -983,13 +983,17 @@ Path-based, without a FILE handle:
 | `FILE_SIZE(path$)` → INTEGER | size in bytes — formerly `FILESIZE` |
 | `FILE_ENCODING$(path$)` → STRING | what `"auto"` would choose: `utf8`, `utf8bom`, `cp1252` or `binaer` (see encodings) |
 | `FILE_DELETE(path$)`, `FILE_RENAME(old$, new$)` | delete / rename·move — formerly `DELETEFILE`, `RENAME` |
+| `FILE_TRASH(path$)` | move a file or folder to the system's recycle bin instead of deleting it for good (Windows, macOS, Linux following freedesktop). A drive without a recycle bin (stick, network) is an error — only `FILE_DELETE` works there |
+| `FILE_TRASH_RESTORE(path$)` → BOOLEAN | put back what was last moved to the recycle bin from `path$`; `FALSE` if nothing from there is in it, an error if the place is taken. Under macOS only what a Drachenhauch program moved |
 | `DIR_EXISTS(path$)` → BOOLEAN | directory present? — formerly `DIREXISTS` |
-| `DIR_LIST(path$, pattern$ = "", recursive = FALSE)` → ARRAY OF STRING | entry names (sorted), optionally filtered; with `recursive: TRUE` like `DIRLIST_REC` — formerly `DIRLIST` |
-| `DIR_LIST_REC(path$[, pattern$])` → ARRAY OF STRING | as above, but recursive — files only, relative paths with `/` — formerly `DIRLIST_REC` |
+| `DIR_LIST(path$, pattern$ = "", recursive = FALSE, kind$ = "all")` → ARRAY OF STRING | entry names (sorted), optionally filtered; with `recursive: TRUE` like `DIRLIST_REC`. `kind$`: `"all"`, `"files"`, `"dirs"` or `"marked"` (everything, folders with a trailing `/`) — without one `DIR_EXISTS` per entry; recursively `"all"` still means files only — formerly `DIRLIST` |
+| `DIR_LIST_REC(path$[, pattern$])` → ARRAY OF STRING | as above, but recursive — files only, relative paths with `/`. A subfolder that cannot be read is skipped (only the root is an error); links and junctions are not entered — so a whole drive works too — formerly `DIRLIST_REC` |
+| `FILE_IS_LINK(path$)` → BOOLEAN | a symbolic link or (Windows) a junction, without following it; `FALSE` if the path does not exist |
 | `DIR_DELETE(path$[, with_content])` | delete a directory (empty; with `TRUE` including its contents) — formerly `RMDIR` |
 | `FILE_TIME(path$)` → INTEGER | last modified, seconds as in the module `zeit` — formerly `FILETIME` |
 | `DIR_TEMP$()` → STRING | the system's temp directory — formerly `TEMPDIR$` |
 | `DIR_USER_DATA$(app$)` → STRING | the folder for the user's data, created if missing: Windows `%APPDATA%\app`, macOS `~/Library/Application Support/app`, otherwise `$XDG_DATA_HOME/app` or `~/.local/share/app` — that is where an installed program keeps its database and settings, not next to the executable |
+| `DIR_KNOWN$(name$)` → STRING | a well-known folder of the user as the system knows it (also when redirected, say to `D:\Photos` or into OneDrive): `"home"`, `"desktop"`, `"documents"`, `"downloads"`, `"pictures"`, `"music"`, `"videos"`, `"onedrive"` (German aliases such as `"bilder"` work too); on Linux from `user-dirs.dirs`; `""` if the folder does not exist |
 | `FILE_TEMP$([prefix$[, extension$]])` → STRING | a free name in the temp directory, **created empty** — formerly `TEMPFILE$` |
 | `DIR_CREATE(path$)` | create a directory (including parents) — formerly `MKDIR` |
 | `FILE_COPY(src$, dst$)` | copy a file — formerly `COPYFILE` |

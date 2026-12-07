@@ -128,11 +128,13 @@ fn bild_unlesbar_aus(pfad: &str, befehl: &str, laenge: u64, kopf: &[u8]) -> Stri
         else if kopf.starts_with(b"GIF8") { Some("GIF") }
         else if kopf.starts_with(b"BM") { Some("BMP") }
         else if kopf.starts_with(b"qoif") { Some("QOI") }
+        else if kopf.len() >= 4 && &kopf[..4] == b"RIFF" { Some("WebP") }
+        else if kopf.starts_with(b"II*\0") || kopf.starts_with(b"MM\0*") { Some("TIFF") }
         else { None };
     match art {
         Some(a) => format!("{}: '{}' beginnt wie ein {}-Bild, ist aber beschaedigt oder unvollstaendig ({} Byte)",
                            befehl, pfad, a, laenge),
-        None => format!("{}: '{}' ist kein Bild, das sich lesen laesst -- gelesen werden PNG, JPG, BMP, GIF und QOI",
+        None => format!("{}: '{}' ist kein Bild, das sich lesen laesst -- gelesen werden PNG, JPG, BMP, GIF, QOI, WebP und TIFF",
                         befehl, pfad),
     }
 }
@@ -1366,10 +1368,15 @@ fn call_inner(name: &str, a: &[Value]) -> R {
         "randomize" => {
             // `RANDOMIZE(TIMER())` -- das klassische Idiom -- reicht eine
             // Kommazahl herein. Deren Bits sind ein ebenso guter Startwert.
+            // Die Saat geht UNVERAENDERT in den Zustand: xorshift64 braucht
+            // nur einen Zustand ungleich 0 (das faengt `next_rand` ab), kein
+            // ungerades. Bis 2026.60 stand hier `| 1` -- RANDOMIZE(102) und
+            // RANDOMIZE(103) lieferten dieselbe Folge (Bildzwilling, Befund 1).
+            // Ungerade Saaten liefern dieselbe Folge wie vorher.
             let seed = if a.is_empty() { seed_from_time() }
-                else if let Value::Float(f) = &a[0] { f.to_bits() | 1 }
-                else { a_int(a, 0, "RANDOMIZE")? as u64 | 1 };
-            RNG.with(|s| s.set(if seed == 0 { 1 } else { seed }));
+                else if let Value::Float(f) = &a[0] { f.to_bits() }
+                else { a_int(a, 0, "RANDOMIZE")? as u64 };
+            RNG.with(|s| s.set(seed));
             Ok(Value::Nil)
         }
         "randint" => {
@@ -3724,21 +3731,37 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             }
         }
         // --- Datei/Verzeichnis (WP3, pfadbasiert -- kein FILE-Handle) ---
+        "file_is_link" => {
+            // FILE_IS_LINK(path$) -- ein symbolischer Link oder (Windows) eine
+            // Junction, ohne ihm zu folgen; FALSE, wenn es den Pfad nicht gibt
+            // (Bildzwilling, Befund 8).
+            arity!(1);
+            let p = resolve_asset_path(a_text(a, 0, "FILE_IS_LINK")?);
+            Ok(Value::Bool(std::fs::symlink_metadata(&p).map(|m| m.file_type().is_symlink()).unwrap_or(false)))
+        }
         "direxists" => { arity!(1); Ok(Value::Bool(std::path::Path::new(&resolve_asset_path(a_text(a, 0, "DIREXISTS")?)).is_dir())) }
         "dirlist" => {
-            // DIR_LIST(pfad [, muster [, recursive]]) -- mit recursive = TRUE
-            // wie DIR_LIST_REC. Ein leeres Muster heisst "alles", damit
-            // `DIR_LIST(p, recursive: TRUE)` ohne Muster geht.
-            arity!(1, 3);
+            // DIR_LIST(pfad [, muster [, recursive [, kind$]]]) -- mit
+            // recursive = TRUE wie DIR_LIST_REC. Ein leeres Muster heisst
+            // "alles", damit `DIR_LIST(p, recursive: TRUE)` ohne Muster geht.
+            // kind$ waehlt Dateien, Ordner oder beides mit "/" an Ordnern --
+            // ohne ein DIR_EXISTS je Eintrag (Bildzwilling, Befund 8).
+            arity!(1, 4);
             let path_r = resolve_asset_path(a_text(a, 0, "DIRLIST")?);
             let path = path_r.as_str();
             let muster = if a.len() > 1 { Some(a_text(a, 1, "DIRLIST")?).filter(|m| !m.is_empty()) } else { None };
-            if a.len() > 2 && crate::argument::a_schalter(a, 2, "DIRLIST")? {
+            let rekursiv = a.len() > 2 && crate::argument::a_schalter(a, 2, "DIRLIST")?;
+            let art = if a.len() > 3 {
+                crate::argument::optionswort("DIR_LIST", "Art", a_text(a, 3, "DIRLIST")?, LISTEN_ARTEN)?
+            } else { "all" };
+            if rekursiv {
+                // Rekursiv heisst "alles" wie bisher: nur Dateien.
+                let art = if art == "all" { "files" } else { art };
                 let mut raus: Vec<String> = Vec::new();
-                baum_lesen(std::path::Path::new(path), "", muster, &mut raus, "DIRLIST")?;
+                baum_lesen(std::path::Path::new(path), "", muster, art, &mut raus, "DIRLIST")?;
                 return Ok(new_str_array(raus));
             }
-            Ok(new_str_array(verzeichnis_lesen(path, muster, "DIRLIST")?))
+            Ok(new_str_array(verzeichnis_lesen(path, muster, art, "DIRLIST")?))
         }
         "dirlist_rec" => {
             // Rekursiv -- liefert DATEIEN (keine Ordner) als Pfade relativ
@@ -3751,7 +3774,7 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             // still ein leeres Feld).
             let muster = if a.len() > 1 { Some(a_text(a, 1, "DIRLIST_REC")?).filter(|m| !m.is_empty()) } else { None };
             let mut raus: Vec<String> = Vec::new();
-            baum_lesen(std::path::Path::new(path), "", muster, &mut raus, "DIRLIST_REC")?;
+            baum_lesen(std::path::Path::new(path), "", muster, "files", &mut raus, "DIRLIST_REC")?;
             Ok(new_str_array(raus))
         }
         "rmdir" => {
@@ -3817,6 +3840,41 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let ordner = basis.join(app);
             std::fs::create_dir_all(&ordner).map_err(|e| format!("DIR_USER_DATA$: {}: {}", ordner.display(), e))?;
             Ok(Value::str_rc(ordner.to_string_lossy()))
+        }
+        "dir_known$" => {
+            // DIR_KNOWN$(name$) -- Bilder, Downloads, Schreibtisch ... wie das
+            // System sie kennt (auch umgeleitet); "" wenn es den Ordner nicht
+            // gibt (Bildzwilling, Befund 11). bekannte_ordner.rs.
+            arity!(1);
+            let name = crate::argument::optionswort("DIR_KNOWN$", "Ordner", a_text(a, 0, "DIR_KNOWN$")?, crate::bekannte_ordner::NAMEN)?;
+            Ok(Value::str_rc(crate::bekannte_ordner::ordner(name)))
+        }
+        "file_trash" => {
+            // FILE_TRASH(path$) -- in den Papierkorb statt endgueltig
+            // loeschen (Bildzwilling, Befund 2). papierkorb.rs.
+            arity!(1);
+            crate::papierkorb::wegwerfen(a_text(a, 0, "FILE_TRASH")?)?;
+            Ok(Value::Nil)
+        }
+        "file_trash_restore" => {
+            // FILE_TRASH_RESTORE(path$) -- das zuletzt von diesem Ort in den
+            // Papierkorb Verschobene zurueckholen; FALSE, wenn dort nichts
+            // von hier liegt (Bildzwilling, Befund 10).
+            arity!(1);
+            Ok(Value::Bool(crate::papierkorb::zurueckholen(a_text(a, 0, "FILE_TRASH_RESTORE")?)?))
+        }
+        "image_exif$" => {
+            // IMAGE_EXIF$(path$, key$) -- eine Angabe aus den EXIF-Daten eines
+            // Fotos (Aufnahmedatum, Ausrichtung, Kamera, Ort); "" wenn das
+            // Foto sie nicht hat. Ohne Fenster: gelesen wird nur die Datei
+            // (exif.rs). Auch fuer HEIC, das LOADIMAGE nicht liest
+            // (Bildzwilling, Befund 4).
+            arity!(2);
+            let pfad = a_text(a, 0, "IMAGE_EXIF$")?;
+            let schluessel = crate::argument::optionswort("IMAGE_EXIF$", "Schluessel", a_text(a, 1, "IMAGE_EXIF$")?, crate::exif::SCHLUESSEL)?;
+            let bytes = datei_lesen(pfad, "IMAGE_EXIF$")?;
+            let felder = crate::exif::aus_datei(&bytes);
+            Ok(Value::str_rc(felder.get(schluessel).map(String::as_str).unwrap_or("")))
         }
         "tempfile$" => {
             // TEMPFILE$([praefix$ [, endung$]]) -- ein noch nicht vergebener
@@ -6419,7 +6477,7 @@ fn json_try_resolve<'a>(root: &'a serde_json::Value, path: &str) -> Option<&'a s
 /// Wo Programme die Daten ihres Benutzers ablegen (DIR_USER_DATA$): Windows
 /// %APPDATA%, macOS ~/Library/Application Support, sonst $XDG_DATA_HOME
 /// bzw. ~/.local/share. `None`, wenn die Umgebung keinen nennt.
-fn benutzer_datenordner() -> Option<std::path::PathBuf> {
+pub(crate) fn benutzer_datenordner() -> Option<std::path::PathBuf> {
     let env = |n: &str| std::env::var_os(n).filter(|v| !v.is_empty()).map(std::path::PathBuf::from);
     if cfg!(windows) {
         return env("APPDATA");
@@ -6465,7 +6523,34 @@ pub fn passt_muster(name: &str, muster: &str) -> bool {
 }
 
 /// Die Eintraege eines Verzeichnisses, sortiert und ggf. gefiltert.
-fn verzeichnis_lesen(pfad: &str, muster: Option<&str>, fn_: &str)
+/// Was `DIR_LIST` liefert (viertes Argument).
+const LISTEN_ARTEN: &crate::argument::Woerter = &[
+    ("all", &["", "alles"]),
+    ("files", &["dateien"]),
+    ("dirs", &["ordner", "folders"]),
+    ("marked", &["markiert", "gekennzeichnet"]),
+];
+
+/// Ist der Eintrag ein Ordner? Aus dem Verzeichniseintrag selbst (unter
+/// Windows ohne weiteren Systemaufruf); nur ein Link wird nachgefragt.
+fn eintrag_ist_ordner(e: &std::fs::DirEntry) -> bool {
+    match e.file_type() {
+        Ok(t) if t.is_symlink() => e.path().is_dir(),
+        Ok(t) => t.is_dir(),
+        Err(_) => e.path().is_dir(),
+    }
+}
+
+/// Ein Name in die Liste, je nach Art (`all`, `files`, `dirs`, `marked`).
+fn nach_art(name: String, ordner: bool, art: &str) -> Option<String> {
+    match (art, ordner) {
+        ("files", true) | ("dirs", false) => None,
+        ("marked", true) => Some(name + "/"),
+        _ => Some(name),
+    }
+}
+
+fn verzeichnis_lesen(pfad: &str, muster: Option<&str>, art: &str, fn_: &str)
     -> Result<Vec<String>, String>
 {
     let rd = std::fs::read_dir(pfad).map_err(|e| format!("{}: {}: {}", fn_, pfad, e))?;
@@ -6474,7 +6559,8 @@ fn verzeichnis_lesen(pfad: &str, muster: Option<&str>, fn_: &str)
         let e = e.map_err(|e| format!("{}: {}", fn_, e))?;
         let name = e.file_name().to_string_lossy().into_owned();
         if muster.map(|m| passt_muster(&name, m)).unwrap_or(true) {
-            namen.push(name);
+            let ordner = art != "all" && eintrag_ist_ordner(&e);
+            namen.extend(nach_art(name, ordner, art));
         }
     }
     namen.sort();   // OS-Reihenfolge ist undefiniert -> deterministisch sortieren
@@ -6487,28 +6573,44 @@ fn verzeichnis_lesen(pfad: &str, muster: Option<&str>, fn_: &str)
 /// Immer mit `/` als Trenner, auch unter Windows: ein Programm, das die Liste
 /// weiterverarbeitet oder speichert, soll auf beiden Systemen dieselben
 /// Zeichenketten sehen. `PATHJOIN` macht es genauso.
-fn baum_lesen(wurzel: &std::path::Path, unter: &str, muster: Option<&str>,
+///
+/// Fuer ganze Laufwerke (Bildzwilling, Befund 7): nur die Wurzel muss sich
+/// lesen lassen -- ein gesperrter Unterordner (`System Volume Information`,
+/// fremde Profile) wird uebersprungen statt die ganze Liste abzubrechen.
+/// Links und Junctions werden nicht betreten (`Application Data` zeigt
+/// zurueck nach `AppData\Roaming`: Kreise und Doppelte); ein Link auf
+/// eine Datei zaehlt als Datei.
+fn baum_lesen(wurzel: &std::path::Path, unter: &str, muster: Option<&str>, art: &str,
               raus: &mut Vec<String>, fn_: &str) -> Result<(), String>
 {
     let hier = if unter.is_empty() { wurzel.to_path_buf() } else { wurzel.join(unter) };
-    let rd = std::fs::read_dir(&hier)
-        .map_err(|e| format!("{}: {}: {}", fn_, hier.display(), e))?;
-    let mut eintraege: Vec<(String, bool)> = Vec::new();
+    let rd = match std::fs::read_dir(&hier) {
+        Ok(rd) => rd,
+        Err(_) if !unter.is_empty() => return Ok(()),
+        Err(e) => return Err(format!("{}: {}: {}", fn_, hier.display(), e)),
+    };
+    // (Name, Ordner, betreten)
+    let mut eintraege: Vec<(String, bool, bool)> = Vec::new();
     for e in rd {
-        let e = e.map_err(|e| format!("{}: {}", fn_, e))?;
+        let Ok(e) = e else { continue };
         let name = e.file_name().to_string_lossy().into_owned();
-        let ist_ordner = e.path().is_dir();
-        eintraege.push((name, ist_ordner));
+        let (ordner, betreten) = match e.file_type() {
+            Ok(t) if t.is_symlink() => (e.path().is_dir(), false),
+            Ok(t) => (t.is_dir(), t.is_dir()),
+            Err(_) => (e.path().is_dir(), false),
+        };
+        eintraege.push((name, ordner, betreten));
     }
     eintraege.sort();
-    for (name, ist_ordner) in eintraege {
+    for (name, ordner, betreten) in eintraege {
         let rel = if unter.is_empty() { name.clone() } else { format!("{}/{}", unter, name) };
-        if ist_ordner {
-            baum_lesen(wurzel, &rel, muster, raus, fn_)?;
-        } else if muster.map(|m| passt_muster(&name, m)).unwrap_or(true) {
-            // Das Muster gilt fuer den DATEINAMEN, nicht den ganzen Pfad --
-            // `*.csv` soll auch tief unten treffen.
-            raus.push(rel);
+        // Das Muster gilt fuer den NAMEN, nicht den ganzen Pfad -- `*.csv`
+        // soll auch tief unten treffen.
+        if muster.map(|m| passt_muster(&name, m)).unwrap_or(true) {
+            raus.extend(nach_art(rel.clone(), ordner, art));
+        }
+        if betreten {
+            baum_lesen(wurzel, &rel, muster, art, raus, fn_)?;
         }
     }
     Ok(())
@@ -7507,7 +7609,7 @@ mod bild_unlesbar_tests {
                    "LOADIMAGE: 'halb.png' beginnt wie ein PNG-Bild, ist aber beschaedigt oder unvollstaendig (6662 Byte)");
         assert!(bild_unlesbar_aus("f.jpg", "X", 9, &[0xFF, 0xD8, 0xFF]).contains("wie ein JPG-Bild"));
         assert_eq!(bild_unlesbar_aus("notiz.png", "LOADIMAGE", 33, b"Hier feh"),
-                   "LOADIMAGE: 'notiz.png' ist kein Bild, das sich lesen laesst -- gelesen werden PNG, JPG, BMP, GIF und QOI");
+                   "LOADIMAGE: 'notiz.png' ist kein Bild, das sich lesen laesst -- gelesen werden PNG, JPG, BMP, GIF, QOI, WebP und TIFF");
     }
 }
 

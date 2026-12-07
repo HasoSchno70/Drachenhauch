@@ -457,7 +457,7 @@ DHRT_FRAMES=16
 --- erwartet
 doppel 1
 
-=== doppelklick nur fuer listen, tabellen und baeume
+=== doppelklick nur fuer listen, tabellen, baeume und karten
 IMPORT "gui"
 SCREEN(400, 300, "T", 1)
 SET_WINDOW_POS(-3000, -3000)
@@ -475,7 +475,7 @@ END TRY
 --- umgebung
 DHRT_FRAMES=1
 --- erwartet
-GUI_DOUBLE_CLICKED: nur fuer Listen, Tabellen und Baeume (GUI_LISTBOX, GUI_TABLE, GUI_TREE)
+GUI_DOUBLE_CLICKED: nur fuer Listen, Tabellen, Baeume und Karten (GUI_LISTBOX, GUI_TABLE, GUI_TREE, GUI_CARD)
 
 === zusatz ueberlebt die datei und fehlt ohne zusatz
 IMPORT "gui"

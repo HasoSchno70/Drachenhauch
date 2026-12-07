@@ -1509,6 +1509,7 @@ impl Compiler {
                 let ziel = Node::IndexAccess { target: target.clone(), indices: indices.clone() };
                 if let Some(o) = self.struct_ort(&ziel) { return self.struct_schreiben(o?, value); }
                 self.index_pruefen(target, indices);
+                self.warn_typ_element(target, value);
                 self.expr(target)?;
                 for ix in indices { self.expr(ix)?; }
                 // `c[i] = c[i] + e`: derselbe Code wie unten, nur ADD +
@@ -2290,6 +2291,35 @@ impl Compiler {
             ziel, Self::typ_klartext(ziel_typ), Self::typ_klartext(&quelle),
             erwartet, Self::laufzeit_erhalten(&quelle, ziel_typ),
             Self::typ_hinweis(&quelle, ziel_typ))));
+    }
+
+    /// Wie `warn_typ_zuweisung`, fuer ein Element: `m["x"] = bild` bei
+    /// `DIM m AS MAP OF STRING` bricht beim Laufen ab ("Zuweisung in die MAP:
+    /// erwartet STRING, erhalten IMAGE"), `--check` schwieg bis 2026.60
+    /// (Bildzwilling, Befund 13). Felder (`ARRAY OF T`) gehen durch dasselbe
+    /// `coerce` wie Variablen, MAPs auch -- `passt_nie` gilt fuer beide.
+    fn warn_typ_element(&mut self, target: &Node, wert: &Node) {
+        let Some(t) = self.statischer_typ(target) else { return };
+        let elem = match (t.strip_prefix("array:"), t.strip_prefix("map:")) {
+            (Some(e), _) | (_, Some(e)) => e.to_string(),
+            _ => return,
+        };
+        if elem.is_empty() || elem == "any" { return; }
+        let Some(quelle) = self.statischer_typ(wert) else { return };
+        if !self.passt_nie(&quelle, &elem) { return; }
+        let wer = match target {
+            Node::Identifier(n) => format!("'{}'", n),
+            Node::MemberAccess { name, .. } => format!("'{}'", name),
+            // `a[0][1] = x`: ohne Namen keine gute Meldung -- still.
+            _ => return,
+        };
+        let zeile = self.ctx.cur_line;
+        let erwartet = self.erwartet_text(&elem);
+        self.warnings.push((zeile, format!(
+            "{} ist als {} angesagt, ein Element bekommt hier {}. Das bricht beim Laufen ab ('erwartet {}, erhalten {}').{}",
+            wer, Self::typ_klartext(&t), Self::typ_klartext(&quelle),
+            erwartet, Self::laufzeit_erhalten(&quelle, &elem),
+            Self::typ_hinweis(&quelle, &elem))));
     }
 
     /// Beide Zuweisungs-Pruefungen an einer Stelle -- sie schliessen einander
@@ -4107,6 +4137,15 @@ impl Compiler {
         // (case-insensitiv). Beim Aufruf gewinnt die Variable -> sonst kryptisches
         // "nicht aufrufbar" zur Laufzeit. Klare Meldung schon beim Kompilieren.
         if self.fn_sigs.contains_key(&name) && (is_local || is_global) {
+            // Eine CONST ist keine "Variable" -- und wer `CONST AUSLASSEN`
+            // neben `FUNCTION auslassen` schreibt, sieht zwei Namen
+            // (Bildzwilling, Befund 9). Die Meldung sagt, warum es einer ist.
+            if !is_local && self.global_consts.contains(&name.to_lowercase()) {
+                return Err(format!(
+                    "Namens-Kollision: '{}' ist zugleich eine Konstante (CONST) und eine SUB/FUNCTION -- \
+                     Gross-/Kleinschreibung zaehlt bei Namen nicht, '{}' und '{}' sind derselbe Name. \
+                     Benenne eines von beiden um.", name, name.to_uppercase(), name.to_lowercase()));
+            }
             return Err(format!(
                 "Namens-Kollision: '{}' ist zugleich eine Variable und eine \
                  SUB/FUNCTION -- beim Aufruf verdeckt die Variable die Funktion. \
