@@ -217,7 +217,9 @@ Drachenhauch.icns TRUE
 
 === das dhrt im bundle startet ohne argumente die ide mit den beispielen
 ' Wie ein Start aus dem Finder oder Dock: kein Argument. Gebaut wird das
-' Bundle mit der ECHTEN Laufzeit; DHRT_NO_WINDOW laesst die IDE an ihrem
+' Bundle mit der ECHTEN Laufzeit -- der, die diesen Fall ausfuehrt
+' (EXEPATH$), nicht target/release: im Worktree mit CARGO_TARGET_DIR gibt
+' es dort keine. DHRT_NO_WINDOW laesst die IDE an ihrem
 ' SCREEN enden -- bis dahin muss sie gekommen sein. Unter Windows heisst die
 ' Datei im Bundle wie unter macOS "dhrt" (ohne .exe); der Weg haengt am
 ' Aufbau des Ordners, nicht am System.
@@ -239,10 +241,11 @@ FUNCTION lauf$(p AS INTEGER) AS STRING
 END FUNCTION
 DIM hier AS STRING : hier = REPLACE$(CWD$(), CHR$(92), "/")
 DIM p AS INTEGER : p = PROCESS_START("dhrt", "run", ARG$(0), "--", "--wurzel", ARG$(1), _
-    "--system", "macos", "--arch", "arm64", "--ausgabe", hier + "/raus", "--ohne-archiv", "--ohne-lizenzen")
+    "--system", "macos", "--arch", "arm64", "--laufzeit", EXEPATH$(), _
+    "--ausgabe", hier + "/raus", "--ohne-archiv", "--ohne-lizenzen")
 DIM aus AS STRING : aus = lauf$(p)
 IF PROCESS_CODE(p) <> 0 THEN
-    PRINT aus
+    EPRINT(aus)
     EXIT(1)
 END IF
 DIM app AS STRING : app = hier + "/raus/paket/Drachenhauch/Drachenhauch.app/Contents"
@@ -362,7 +365,7 @@ DIM p AS INTEGER : p = PROCESS_START("dhrt", "run", ARG$(0), "--", "--wurzel", A
     "--ausgabe", hier + "/raus", "--ohne-archiv", "--ohne-lizenzen")
 DIM aus AS STRING : aus = lauf$(p)
 IF PROCESS_CODE(p) <> 0 THEN
-    PRINT aus
+    EPRINT(aus)
     EXIT(1)
 END IF
 DIM paket AS STRING : paket = hier + "/raus/paket/Drachenhauch-IDE-" + VERSION$() + "-linux-x86_64"
@@ -422,7 +425,7 @@ studio weg TRUE
 fremdes dhrt steht noch MEINS
 
 === der starter kopiert die beispiele und startet die ide in ihnen
-' Mit der ECHTEN Laufzeit dieses Baus: sie oeffnet die IDE fuer 60 Bilder.
+' Mit der ECHTEN Laufzeit, die diesen Fall ausfuehrt (EXEPATH$): sie oeffnet die IDE fuer 60 Bilder.
 ' DHRT_FRAMES geht ueber die Befehlszeile des sh -- PROCESS_START nimmt es
 ' seinen Kindern sonst ab. Zweiter Start: ein bearbeitetes Beispiel bleibt,
 ' ein geloeschtes kommt zurueck.
@@ -470,11 +473,11 @@ IF INSTR(vt, "fehlt: grafik") >= 0 OR INSTR(vt, "grafik") < 0 THEN
 END IF
 DIM hier AS STRING : hier = REPLACE$(CWD$(), CHR$(92), "/")
 DIM p AS INTEGER : p = PROCESS_START("dhrt", "run", ARG$(0), "--", "--wurzel", ARG$(1), _
-    "--system", "linux", "--arch", "x86_64", _
+    "--system", "linux", "--arch", "x86_64", "--laufzeit", EXEPATH$(), _
     "--ausgabe", hier + "/raus", "--ohne-archiv", "--ohne-lizenzen")
 DIM aus AS STRING : aus = lauf$(p)
 IF PROCESS_CODE(p) <> 0 THEN
-    PRINT aus
+    EPRINT(aus)
     EXIT(1)
 END IF
 DIM paket AS STRING : paket = hier + "/raus/paket/Drachenhauch-IDE-" + VERSION$() + "-linux-x86_64"
