@@ -7905,6 +7905,7 @@ mod ein_weg_zum_lesen {
         ("builtins.rs", "std::fs::File::open(&gefunden).map_err(|e| datei_fehler(befehl, pfad, &e))", "der Helfer selbst"),
         ("builtins.rs", "let n = std::fs::File::open(pfad).and_then(", "Kopf einer schon gefundenen Bilddatei fuer die Meldung"),
         ("builtins.rs", "FileH::Read(std::io::BufReader::new(std::fs::File::open(&p)", "OPENFILE: nach resolve_asset_path + datei_da"),
+        ("builtins.rs", "let f = std::fs::File::open(&p);", "FILE_SET_TIME (Unix): nur ein Griff fuer set_modified, gelesen wird nichts"),
         ("vm_dienste.rs", "match std::fs::read(&ziel) {", "HTTPD_SEND_DIR: ein fehlender Pfad ist eine 404, kein Fehler"),
         ("vm_grafik.rs", "let code = match std::fs::read_to_string(&resolved) {", "SHADER_LOAD: Pfad ODER Quelltext; danach datei_da"),
         ("gui_aussehen.rs", "if let Ok(d) = std::fs::read(&aufgeloest)", "Bildlaufzeiten einer GIF der Stildatei; das Bild selbst lud LOADIMAGE"),
