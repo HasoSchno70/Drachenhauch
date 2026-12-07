@@ -337,3 +337,26 @@ eingebauter Synthesizer auf einer Audio-Uhr), `218_geraete_melden.dh`; Doku
 Kapitel 76/77. **Ungeprueft:** RTU an einer echten seriellen Schnittstelle,
 jedes echte Modbus-Geraet, echtes An-/Abstecken (die Listen selbst stimmen
 hier mit COM1, loopMIDI und den HID-Geraeten ueberein).
+
+## DTR und RTS beim Oeffnen (2026-12-07)
+
+Fund beim Leuchtfeld (ein UNO R4 WiFi zeigt Symbole, die ein
+Drachenhauch-Programm schickt): Bilder kamen an, Antworten des Boards nie.
+Die Crate `serialport` schaltet DTR unter Windows beim Oeffnen AUS (Linux
+und macOS heben DTR und RTS von selbst), und Boards mit eigenem USB (UNO R4,
+Leonardo, Micro, ESP32-S3, Pico) senden erst bei DTR. pyserial und der
+serielle Monitor der Arduino IDE setzen beide an -- das fruehere
+Python-Modul tat es also auch. Seitdem oeffnen `SERIAL_OPEN` und
+`FIRMATA_OPEN` ueber `serial::oeffnen` mit DTR und RTS an. RTS gehoert dazu:
+an ESP32-Boards mit der ueblichen Reset-Schaltung haelt DTR ohne RTS IO0
+unten, der naechste Reset startete dann im Lademodus. Neu
+`SERIAL_SET_DTR`/`_SET_RTS` (Board von Hand neu starten) und die Abfragen
+`SERIAL_GET_DTR`/`_GET_RTS` (der zuletzt gesetzte Stand; Ausgangsleitungen
+lassen sich nicht zuruecklesen). Modbus RTU oeffnet weiter ohne: dort steuern
+manche RS-485-Umsetzer die Richtung ueber RTS.
+
+Prueffall `tests/pruef/geraete/serial.dhtest`; der Fall mit echtem Port
+laeuft nur mit `DH_PRUEF_SERIAL_PORT`. Die Leitung selbst belegt nur ein
+Board: mit der alten Laufzeit blieb `?` an den Leuchtfeld-Sketch ohne
+Antwort, mit der neuen kam `LEUCHTFELD 1 12x8`. Ein UNO R3 startet beim
+Oeffnen jetzt auch unter Windows neu, wie schon immer unter Linux.

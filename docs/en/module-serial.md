@@ -42,6 +42,32 @@ monitor** with a plot (View → Serial monitor, Alt+4, see [IDE](ide.md)).
 | `SERIAL_FLUSH(handle)` | — (clear input and output buffers) | discard buffers |
 | `SERIAL_TIMEOUT(handle, seconds)` | — (set the read timeout, default 1.0 s) | how long a read waits at most |
 | `SERIAL_SET_TIMEOUT(handle, ms)` | — | the same read limit in milliseconds — like every time limit; `SERIAL_TIMEOUT` counts seconds |
+| `SERIAL_SET_DTR(handle, on)` | — | switch the DTR control line on or off (`SERIAL_OPEN` switches it on) |
+| `SERIAL_GET_DTR(handle)` | BOOLEAN | what `SERIAL_SET_DTR` set last |
+| `SERIAL_SET_RTS(handle, on)` | — | switch the RTS control line on or off (`SERIAL_OPEN` switches it on) |
+| `SERIAL_GET_RTS(handle)` | BOOLEAN | what `SERIAL_SET_RTS` set last |
+
+## Control lines DTR and RTS
+
+`SERIAL_OPEN` switches DTR and RTS on, on every system, like pyserial and
+the serial monitor of the Arduino IDE. Boards with their own USB port
+(UNO R4, Leonardo, Micro, ESP32-S3, Raspberry Pi Pico) only send anything to
+the computer once DTR is on. Up to 2026.60 DTR stayed off on Windows:
+sending worked, but no replies came back. A classic UNO (R3, Nano) restarts
+when the port opens and needs about two seconds before its sketch listens.
+
+You can switch both lines by hand with `SERIAL_SET_DTR` and
+`SERIAL_SET_RTS`, for example to restart a board:
+
+```basic
+IMPORT "serial"
+DIM port AS SERIAL_HANDLE
+port = SERIAL_OPEN("COM3", 115200)
+SERIAL_SET_DTR(port, FALSE)
+SLEEP(100)
+SERIAL_SET_DTR(port, TRUE)
+PRINT SERIAL_GET_DTR(port)
+```
 
 ## Bytes ↔ STRING
 
