@@ -138,6 +138,7 @@ entworfen, empfohlen; entschieden ist nichts davon.
 
 Arbeitsnotizen, keine Anwender-Doku — sie erklären, warum etwas so ist, wie es ist:
 
+- **[Wie dhrt gebaut ist](architektur.md)** — Führung für Mitwirkende: der Weg eines Programms durch die Laufzeit, wie ein Befehl gefunden wird, Prüfen mit Gegenprobe, Glossar der deutschen Begriffe im Code
 - **[Stolpersteine](stolpersteine.md)** — Reibungspunkte der Sprache, beim Schreiben des Lehrbuchs gesammelt
 - **Doku-Prüfer** — `dhrt pruef` schickt jeden `basic`-Block durch die Front-End-Kette (`bloecke`), prüft Befehlsnamen in Tabellen/Fließtext (`namen`), die Zählungen im README (`zaehlungen`), Tasten-Konstanten (`konstanten`), Pfade/Links (`pfade`) und die Handle-Arten der Befehlsfamilien im Index (`handles`). Hängt an der Testsuite; bis September 2026 zwei Python-Skripte in `tools/`
 - **[Rust-Front-End-Portierung](intern/rust-frontend-port.md)** und **[Runtime-Migration](rust-runtime.md)** — wie `dhrt` entstand

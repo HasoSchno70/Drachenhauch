@@ -139,6 +139,7 @@ designed, recommended; none of it is decided.
 
 Working notes, not user documentation — they explain why something is the way it is:
 
+- **[How dhrt is built](architektur.md)** — a tour for contributors: the way of a program through the runtime, how a command is found, checking with counter-checks, a glossary of the German words in the code
 - **[Stumbling blocks](stolpersteine.md)** — friction points of the language, collected while writing the textbook
 - **Doc checker** — `dhrt pruef` sends every `basic` block through the front-end chain (`bloecke`), checks command names in tables and prose (`namen`), the counts in the README (`zaehlungen`), key constants (`konstanten`), paths/links (`pfade`) and the handle kinds of the command families in the index (`handles`). Hooked into the test suite; until September 2026 it was two Python scripts in `tools/`
 - **[Rust front-end port](../intern/rust-frontend-port.md)** (German) and **[runtime migration](rust-runtime.md)** — how `dhrt` came about

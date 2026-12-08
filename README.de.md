@@ -455,7 +455,7 @@ Chrom-Kugeln mit IBL, Schatten, Bloom und Stereo-Techno. Plan und Stand in
 
 `dhrt run datei.dh` wechselt ins Verzeichnis der Datei, damit relative `IMPORT`- und Asset-Pfade stimmen. Debug-Einstiege: `dhrt --tokens`/`--ast`/`--preprocess`/`--runsrc`. Die **Spielwiese im Browser** ist dieselbe Runtime als WebAssembly: `rust/build_wasm.py datei.dh` erzeugt `web/dhrt.{js,wasm}`, die Zeichenschleife gibt jedes Bild ab (ASYNCIFY), und teilbare Links packen die Quelle in den URL-Hash.
 
-Architektur-Details und Erweiterungs-Hinweise in [CLAUDE.md](CLAUDE.md), wie es dazu kam in [geschichte/](geschichte/).
+Eine Führung durch den Quelltext für Mitwirkende steht in [docs/architektur.md](docs/architektur.md), die verbindlichen Regeln in [CLAUDE.md](CLAUDE.md), wie es dazu kam in [geschichte/](geschichte/).
 
 ## Tests
 
