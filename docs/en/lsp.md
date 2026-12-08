@@ -1,8 +1,8 @@
-# Language server + VS Code
+# Language server, debugger + VS Code
 
-Besides the IDE of its own there is a **language server (LSP)** and a
-**VS Code extension** that bring Drachenhauch support to any LSP-capable
-editor — with the same diagnostics as the IDE.
+Besides the IDE of its own there is a **language server (LSP)**, a
+**debugger (DAP)** and a **VS Code extension** that bring Drachenhauch
+support to any LSP-capable editor — with the same diagnostics as the IDE.
 
 ## Language server: `dhrt lsp`
 
@@ -53,6 +53,36 @@ The IDE in Drachenhauch (`ide/ide.dh`) queries the same core through the
 commands `CODE_CHECK$`, `CODE_HOVER$`, `CODE_COMPLETE` and so on; the former
 Python building blocks of the Qt editor were deleted on 2026-09-21.
 
+## Debugger: `dhrt dap`
+
+The debugger for editors is the runtime itself as well. It speaks the
+**Debug Adapter Protocol** (DAP) on stdin/stdout -- the same as VS Code,
+Neovim (`nvim-dap`), Zed and the JetBrains IDEs:
+
+```
+dhrt dap
+```
+
+The adapter starts the program under `dhrt debug` (like the IDE of its own)
+and translates between the two protocols. `launch` takes `program` (the
+`.dh` file), `args`, `stopOnEntry` and `noDebug` (run through without
+stopping, Ctrl+F5 in VS Code).
+
+| DAP | What happens |
+|---|---|
+| `setBreakpoints` | breakpoints, also with `condition`, `hitCondition` (`5`, `=5`, `>5`, `%3`) and `logMessage` (logpoint, `{expression}` is filled in); a breakpoint without code below it moves to the next line with code or stays grey with a reason |
+| `continue`, `next`, `stepIn`, `stepOut`, `pause` | continue, step over, into, out, pause |
+| `stackTrace`, `scopes`, `variables` | call stack with file and line, scopes *Locals* and *Globals*, fields of objects and arrays expandable |
+| `evaluate` | expressions while paused (watch, hover, debug console); if the program waits in `INPUT`, the line in the debug console is the answer |
+| `setVariable` | change a local or global variable while paused |
+| runtime error | the program pauses on its line (`stopped`, reason `exception`, with the message) |
+
+The program's output arrives as `output` (stdout), logpoints and hints go to
+the console. Touchstone: `tests/pruef/werkzeugkette/dhrt_dap.dhtest` drives
+the real process over stdio (breakpoint, stack, variables, expression,
+setting, step, conditional breakpoint, logpoint, runtime error, `noDebug`,
+errors at launch); plus Rust tests in `dap.rs`.
+
 ## VS Code extension (`vscode-drachenhauch/`)
 
 - **Syntax highlighting** via a TextMate grammar, **generated** from the
@@ -61,9 +91,25 @@ Python building blocks of the Qt editor were deleted on 2026-09-21.
 - **LSP client** (`extension.js`) starts `dhrt lsp` and connects to it over
   stdio.
 
-- **Commands:** *Run file* (F5, ▶ in the editor's title bar: `dhrt run` in
-  a terminal) and *Write the guide for AI assistants* (`dhrt ki -o
-  AGENTS.md` in the project folder, see [AI assistants](ki.md)).
+- **Debugger** (`dhrt dap`): F5 debugs the file in the editor, also without
+  a `launch.json`; Ctrl+F5 runs it without stopping.
+- **Commands:** *Run file* (▶ in the editor's title bar: `dhrt run` in a
+  terminal), *Debug file* and *Write the guide for AI assistants* (`dhrt ki
+  -o AGENTS.md` in the project folder, see [AI assistants](ki.md)).
+
+For arguments or a fixed program, `launch.json` holds a configuration of
+the type `drachenhauch`:
+
+```json
+{
+  "type": "drachenhauch",
+  "request": "launch",
+  "name": "main.dh",
+  "program": "${workspaceFolder}/main.dh",
+  "args": ["--level", "2"],
+  "stopOnEntry": false
+}
+```
 
 The extension looks for `dhrt` itself: the setting `drachenhauch.dhrtPath`,
 then the PATH, then the installer's folder (Windows `Drachenhauch-IDE`

@@ -129,7 +129,7 @@ entworfen, empfohlen; entschieden ist nichts davon.
 - **[Notenblatt](score-editor.md)** (`examples/199_notenblatt.dh`) — Noten setzen statt Tracker-Zeilen füllen
 - **[Klassendiagramm](klassendiagramm.md)** (`examples/210_klassendiagramm.dh`) — die Klassen eines Projekts als Kästen und Pfeile, Doppelklick springt in den Code
 - **[Tracker](tracker.md)** (`examples/190_tracker.dh`) und **[SFX-Generator](sfx-generator.md)** (`examples/183_sfx_generator.dh`) — Musik und Geräusche
-- **[Sprachserver + VS Code](lsp.md)** — `dhrt lsp`: dieselbe Diagnose in fremden Editoren, ohne Python
+- **[Sprachserver, Debugger + VS Code](lsp.md)** — `dhrt lsp` und `dhrt dap`: dieselbe Diagnose und ein Debugger in fremden Editoren, ohne Python
 - **[Eingabe aufzeichnen](automation.md)** — Demo-Modus, nachspielbare Fehlerberichte, automatische Spieltests
 - **[Web-Playground](web-playground.md)** — dhrt als WebAssembly, ein Link genügt
 - **[Raspberry Pi](raspberry-pi.md)** — das Paket für den Pi (64 Bit, Grafik über OpenGL ES), Pins direkt, Fehlersuche

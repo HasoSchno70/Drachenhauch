@@ -568,6 +568,18 @@ Laufzeit kennt, ohne alte Zweitnamen, nach Modul geordnet mit dem passenden
 `IMPORT`. Die Website legt `dhrt ki voll` englisch als `llms-small.txt` ab.
 Kein Befehl passt: Rückgabe 1.
 
+## `dhrt dap` — Debugger für Editoren
+
+```bash
+dhrt dap
+```
+
+Spricht das Debug Adapter Protocol auf stdin/stdout und startet das
+Programm unter `dhrt debug`: Haltepunkte (mit Bedingung, Trefferzahl,
+Logpunkt), Schritte, Stapel, Variablen, Ausdrücke, Setzen im Halt. Der
+Editor startet ihn selbst -- die VS-Code-Erweiterung bei F5. Was er im
+Einzelnen kann: [Sprachserver, Debugger + VS Code](lsp.md#debugger-dhrt-dap).
+
 ## `dhrt --check` — übersetzen ohne auszuführen
 
 ```bash

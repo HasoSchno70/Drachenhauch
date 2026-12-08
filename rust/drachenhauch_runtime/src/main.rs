@@ -141,6 +141,7 @@ mod nativfenster;
 mod kalender;
 mod syntax;
 mod symbole;
+mod dap;
 mod ki;
 mod lsp;
 mod paket;
@@ -390,6 +391,7 @@ dhrt -- die Drachenhauch-Runtime
   dhrt debug <datei.dh>        Debug-Sitzung (JSON-Protokoll, fuer den Editor)
   dhrt profile <datei.dh>      Laufzeit je Zeile messen
   dhrt lsp                     Sprachserver (LSP ueber stdin/stdout, fuer VS Code)
+  dhrt dap                     Debugger fuer Editoren (Debug Adapter Protocol, stdin/stdout)
   dhrt ki [befehle [wort ...]|voll] [-o datei]
                                Leitfaden und Befehlsliste fuer KI-Assistenten
   dhrt doku <prosa|grammatik|aenderungen|referenz>  Doku-Werkzeuge (dhrt doku fuer die Uebersicht)
@@ -435,6 +437,7 @@ dhrt -- the Drachenhauch runtime
   dhrt debug <file.dh>         debug session (JSON protocol, for the editor)
   dhrt profile <file.dh>       measure the run time per line
   dhrt lsp                     language server (LSP over stdin/stdout, for VS Code)
+  dhrt dap                     debugger for editors (Debug Adapter Protocol, stdin/stdout)
   dhrt ai [commands [word ...]|full] [-o file]
                                guide and command list for AI assistants
   dhrt docs <prosa|grammatik|aenderungen|referenz>  documentation tools (dhrt docs for the overview)
@@ -614,6 +617,10 @@ fn main_innen() -> ExitCode {
         // `dhrt lsp` -- der Sprachserver fuer VS Code und jede andere IDE.
         if raw.len() >= 2 && raw[1] == "lsp" {
             return lsp::serve();
+        }
+        // `dhrt dap` -- der Debugger fuer Editoren mit Debug Adapter Protocol.
+        if raw.len() >= 2 && raw[1] == "dap" {
+            return dap::main(&raw[2..]);
         }
         // `dhrt ki` -- Leitfaden und Befehlsliste fuer KI-Assistenten.
         if raw.len() >= 2 && raw[1] == "ki" {

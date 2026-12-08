@@ -34,7 +34,9 @@
     "Linters"
   ],
   "activationEvents": [
-    "onLanguage:drachenhauch"
+    "onLanguage:drachenhauch",
+    "onDebugResolve:drachenhauch",
+    "onDebugDynamicConfigurations:drachenhauch"
   ],
   "main": "./extension.js",
   "contributes": {
@@ -59,12 +61,79 @@
         "path": "./syntaxes/drachenhauch.tmLanguage.json"
       }
     ],
+    "breakpoints": [
+      {
+        "language": "drachenhauch"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "drachenhauch",
+        "label": "Drachenhauch",
+        "languages": [
+          "drachenhauch"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "%debug.program%",
+                "default": "${file}"
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "%debug.args%",
+                "default": []
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "%debug.stopOnEntry%",
+                "default": false
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "drachenhauch",
+            "request": "launch",
+            "name": "%debug.launchFile%",
+            "program": "${file}"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "%debug.snippetLabel%",
+            "description": "%debug.snippet%",
+            "body": {
+              "type": "drachenhauch",
+              "request": "launch",
+              "name": "%debug.launchFile%",
+              "program": "^\"\\${file}\""
+            }
+          }
+        ]
+      }
+    ],
     "commands": [
       {
         "command": "drachenhauch.runFile",
         "title": "%command.runFile%",
         "category": "Drachenhauch",
         "icon": "$(play)"
+      },
+      {
+        "command": "drachenhauch.debugFile",
+        "title": "%command.debugFile%",
+        "category": "Drachenhauch",
+        "icon": "$(debug-alt)"
       },
       {
         "command": "drachenhauch.writeAiGuide",
@@ -77,22 +146,23 @@
         {
           "command": "drachenhauch.runFile",
           "when": "editorLangId == drachenhauch"
+        },
+        {
+          "command": "drachenhauch.debugFile",
+          "when": "editorLangId == drachenhauch"
         }
       ],
       "commandPalette": [
         {
           "command": "drachenhauch.runFile",
           "when": "editorLangId == drachenhauch"
+        },
+        {
+          "command": "drachenhauch.debugFile",
+          "when": "editorLangId == drachenhauch"
         }
       ]
     },
-    "keybindings": [
-      {
-        "command": "drachenhauch.runFile",
-        "key": "f5",
-        "when": "editorLangId == drachenhauch && !inDebugMode"
-      }
-    ],
     "configuration": {
       "title": "Drachenhauch",
       "properties": {

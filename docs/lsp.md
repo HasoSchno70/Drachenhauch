@@ -1,8 +1,9 @@
-# Sprachserver + VS Code
+# Sprachserver, Debugger + VS Code
 
-Neben der eigenen IDE gibt es einen **Sprachserver (LSP)** und eine
-**VS-Code-Erweiterung**, die Drachenhauch-Unterstützung in jeden LSP-fähigen
-Editor bringen — mit derselben Diagnose wie die IDE.
+Neben der eigenen IDE gibt es einen **Sprachserver (LSP)**, einen
+**Debugger (DAP)** und eine **VS-Code-Erweiterung**, die
+Drachenhauch-Unterstützung in jeden LSP-fähigen Editor bringen — mit
+derselben Diagnose wie die IDE.
 
 ## Sprachserver: `dhrt lsp`
 
@@ -55,6 +56,36 @@ Die IDE in Drachenhauch (`ide/ide.dh`) fragt denselben Kern über die
 Befehle `CODE_CHECK$`, `CODE_HOVER$`, `CODE_COMPLETE` usw.; die früheren
 Python-Bausteine des Qt-Editors sind seit 2026-09-21 gelöscht.
 
+## Debugger: `dhrt dap`
+
+Der Debugger für Editoren ist ebenfalls die Runtime selbst. Er spricht das
+**Debug Adapter Protocol** (DAP) auf stdin/stdout -- dasselbe wie VS Code,
+Neovim (`nvim-dap`), Zed und die JetBrains-IDEs:
+
+```
+dhrt dap
+```
+
+Der Adapter startet das Programm unter `dhrt debug` (wie die eigene IDE)
+und übersetzt zwischen beiden Protokollen. `launch` nimmt `program` (die
+`.dh`-Datei), `args`, `stopOnEntry` und `noDebug` (ohne Halt durchlaufen,
+in VS Code Strg+F5).
+
+| DAP | Was geschieht |
+|---|---|
+| `setBreakpoints` | Haltepunkte, auch mit `condition`, `hitCondition` (`5`, `=5`, `>5`, `%3`) und `logMessage` (Logpunkt, `{ausdruck}` wird eingesetzt); ein Haltepunkt ohne Code darunter rückt auf die nächste Zeile mit Code oder bleibt grau mit Begründung |
+| `continue`, `next`, `stepIn`, `stepOut`, `pause` | weiter, Schritt über, hinein, heraus, anhalten |
+| `stackTrace`, `scopes`, `variables` | Aufrufstapel mit Datei und Zeile, Bereiche *Lokal* und *Global*, Felder von Objekten und Feldern aufklappbar |
+| `evaluate` | Ausdrücke im Halt (Überwachen, Hover, Debugkonsole); wartet das Programm in `INPUT`, ist die Zeile in der Debugkonsole die Antwort |
+| `setVariable` | eine lokale oder globale Variable im Halt ändern |
+| Laufzeitfehler | das Programm hält auf seiner Zeile (`stopped`, Grund `exception`, mit der Meldung) |
+
+Ausgaben des Programms kommen als `output` (stdout), Logpunkte und
+Hinweise in die Konsole. Prüfstein: `tests/pruef/werkzeugkette/dhrt_dap.dhtest`
+fährt den echten Prozess über stdio (Haltepunkt, Stapel, Variablen,
+Ausdruck, Setzen, Schritt, bedingter Haltepunkt, Logpunkt, Laufzeitfehler,
+`noDebug`, Fehler beim Start); dazu Rust-Tests in `dap.rs`.
+
 ## VS-Code-Erweiterung (`vscode-drachenhauch/`)
 
 - **Syntax-Highlighting** über eine TextMate-Grammatik, aus den
@@ -63,9 +94,26 @@ Python-Bausteine des Qt-Editors sind seit 2026-09-21 gelöscht.
 - **LSP-Client** (`extension.js`) startet `dhrt lsp` und verbindet ihn über
   stdio.
 
-- **Befehle:** *Datei ausführen* (F5, ▶ in der Titelleiste des Editors:
-  `dhrt run` in einem Terminal) und *Leitfaden für KI-Assistenten schreiben*
-  (`dhrt ki -o AGENTS.md` im Projektordner, siehe [KI-Assistenten](ki.md)).
+- **Debugger** (`dhrt dap`): F5 debuggt die Datei im Editor, auch ohne
+  `launch.json`; Strg+F5 lässt sie ohne Halt laufen.
+- **Befehle:** *Datei ausführen* (▶ in der Titelleiste des Editors:
+  `dhrt run` in einem Terminal), *Datei debuggen* und *Leitfaden für
+  KI-Assistenten schreiben* (`dhrt ki -o AGENTS.md` im Projektordner, siehe
+  [KI-Assistenten](ki.md)).
+
+Für Argumente oder ein festes Programm steht in `launch.json` eine
+Konfiguration vom Typ `drachenhauch`:
+
+```json
+{
+  "type": "drachenhauch",
+  "request": "launch",
+  "name": "main.dh",
+  "program": "${workspaceFolder}/main.dh",
+  "args": ["--level", "2"],
+  "stopOnEntry": false
+}
+```
 
 Die Erweiterung sucht `dhrt` selbst: die Einstellung `drachenhauch.dhrtPath`,
 dann den PATH, dann den Ordner des Installers (Windows `Drachenhauch-IDE`

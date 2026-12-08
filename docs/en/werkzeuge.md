@@ -572,6 +572,18 @@ without old second names, ordered by module with the matching `IMPORT`. The
 website stores `dhrt ki voll` in English as `llms-small.txt`. No command
 matches: exit code 1.
 
+## `dhrt dap` — debugger for editors
+
+```bash
+dhrt dap
+```
+
+Speaks the Debug Adapter Protocol on stdin/stdout and runs the program
+under `dhrt debug`: breakpoints (with condition, hit count, logpoint),
+stepping, stack, variables, expressions, setting while paused. The editor
+starts it by itself -- the VS Code extension on F5. What it can do in
+detail: [Language server, debugger + VS Code](lsp.md#debugger-dhrt-dap).
+
 ## `dhrt --check` — compiling without running
 
 ```bash

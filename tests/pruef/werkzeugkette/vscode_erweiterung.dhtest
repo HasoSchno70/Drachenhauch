@@ -45,6 +45,7 @@ NEXT
 {sammlung}/../../..
 --- erwartet
 drachenhauch.runFile TRUE
+drachenhauch.debugFile TRUE
 drachenhauch.writeAiGuide TRUE
 
 === das paket nimmt node_modules mit und die fassung steht im changelog
@@ -73,3 +74,41 @@ PRINT "symbol da "; FILE_EXISTS(ext + "/" + JSON_GET_STRING(pkg, "icon"))
 node_modules ausgeschlossen FALSE
 changelog nennt die fassung TRUE
 symbol da TRUE
+
+=== der debugger ist dhrt dap und f5 gehoert ihm
+' Der Typ in package.json, extension.js meldet Konfiguration und Adapter
+' unter demselben Typ an und startet `dhrt dap` -- den Adapter selbst prueft
+' dhrt_dap.dhtest. Bis 2026-12 lag F5 auf "Datei ausfuehren"; seit es den
+' Debugger gibt, gehoert F5 ihm (Strg+F5 laeuft ohne Halt).
+IMPORT "json"
+DIM ext AS STRING : ext = ARG$(0) + "/vscode-drachenhauch"
+DIM pkg AS JSON_HANDLE : pkg = JSON_LOAD(ext + "/package.json")
+DIM js AS STRING : js = READALL$(ext + "/extension.js")
+DIM typ AS STRING : typ = JSON_GET_STRING(pkg, "contributes.debuggers.0.type")
+PRINT "typ "; typ
+PRINT "sprache "; JSON_GET_STRING(pkg, "contributes.debuggers.0.languages.0")
+PRINT "haltepunkte "; JSON_GET_STRING(pkg, "contributes.breakpoints.0.language")
+PRINT "programm noetig "; JSON_GET_STRING(pkg, "contributes.debuggers.0.configurationAttributes.launch.required.0")
+DIM q AS STRING : q = CHR$(34)
+PRINT "konfiguration "; INSTR(js, "registerDebugConfigurationProvider(" + q + typ + q) >= 0
+PRINT "adapter "; INSTR(js, "registerDebugAdapterDescriptorFactory(" + q + typ + q) >= 0
+PRINT "startet dap "; INSTR(js, "DebugAdapterExecutable(dhrtPfad(), [" + q + "dap" + q + "])") >= 0
+DIM f5 AS BOOLEAN
+IF JSON_HAS(pkg, "contributes.keybindings") THEN
+    DIM i AS INTEGER
+    FOR i = 0 TO JSON_LEN(pkg, "contributes.keybindings") - 1
+        IF LOWER$(JSON_GET_STRING(pkg, "contributes.keybindings." + STR$(i) + ".key")) = "f5" THEN f5 = TRUE
+    NEXT
+END IF
+PRINT "f5 belegt "; f5
+--- argumente
+{sammlung}/../../..
+--- erwartet
+typ drachenhauch
+sprache drachenhauch
+haltepunkte drachenhauch
+programm noetig program
+konfiguration TRUE
+adapter TRUE
+startet dap TRUE
+f5 belegt FALSE

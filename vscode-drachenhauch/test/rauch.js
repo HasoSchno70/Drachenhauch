@@ -6,9 +6,11 @@
 // Modul `vscode` und prueft, was ohne Editor pruefbar ist: dass die
 // Abhaengigkeiten im Paket liegen (bis 2026-12 liess .vscodeignore
 // node_modules weg -- der Sprachserver startete nie), dass activate jeden
-// Befehl aus package.json anmeldet, und dass der Client `<dhrt> lsp` starten
-// wuerde. Der LanguageClient selbst ist eine Attrappe (er braucht weit mehr
-// von VS Code); den Server prueft tests/pruef/werkzeugkette/dhrt_lsp.dhtest.
+// Befehl aus package.json anmeldet, dass der Client `<dhrt> lsp` starten
+// wuerde und der Debugger `<dhrt> dap` (F5 ohne launch.json nimmt die Datei
+// im Editor). Der LanguageClient selbst ist eine Attrappe (er braucht weit mehr
+// von VS Code); den Server prueft tests/pruef/werkzeugkette/dhrt_lsp.dhtest,
+// den Adapter dhrt_dap.dhtest.
 "use strict";
 const Module = require("module");
 const path = require("path");
@@ -23,6 +25,8 @@ const pruefe = (gut, was) => {
 };
 
 const registriert = [];
+const debugAnbieter = {};
+const debugFabriken = {};
 const meldungen = [];
 const einstellungen = { dhrtPath: dhrt || "", enableLanguageServer: !!dhrt };
 const vscode = {
@@ -42,7 +46,14 @@ const vscode = {
     showWarningMessage: (m) => meldungen.push(m),
     createOutputChannel: () => ({ appendLine() {}, append() {}, show() {}, dispose() {}, replace() {}, clear() {} }),
     terminals: [],
+    activeTextEditor: undefined,
   },
+  debug: {
+    registerDebugConfigurationProvider: (typ, a) => { debugAnbieter[typ] = a; return { dispose() {} }; },
+    registerDebugAdapterDescriptorFactory: (typ, f) => { debugFabriken[typ] = f; return { dispose() {} }; },
+    startDebugging: async () => true,
+  },
+  DebugAdapterExecutable: class { constructor(command, args) { this.command = command; this.args = args; } },
   commands: {
     registerCommand: (id) => { registriert.push(id); return { dispose() {} }; },
     executeCommand: async () => undefined,
@@ -91,7 +102,30 @@ for (const c of pkg.contributes.commands) {
   pruefe(registriert.includes(c.command), "Befehl " + c.command + " angemeldet");
 }
 
+const dbg = (pkg.contributes.debuggers || [])[0] || {};
+pruefe(dbg.type === "drachenhauch", "Debugger drachenhauch in package.json");
+pruefe(!!debugAnbieter[dbg.type], "Konfigurationsanbieter angemeldet");
+pruefe(!!debugFabriken[dbg.type], "Adapter-Fabrik angemeldet");
+pruefe(!(pkg.contributes.keybindings || []).some((k) => k.key === "f5"), "F5 bleibt dem Debugger");
+if (debugAnbieter[dbg.type]) {
+  const a = debugAnbieter[dbg.type];
+  vscode.window.activeTextEditor = { document: { languageId: "drachenhauch" } };
+  const k = a.resolveDebugConfiguration(undefined, {});
+  pruefe(k && k.type === "drachenhauch" && k.request === "launch" && k.program === "${file}",
+    "F5 ohne launch.json nimmt die Datei im Editor");
+  vscode.window.activeTextEditor = undefined;
+  const n = meldungen.length;
+  pruefe(a.resolveDebugConfiguration(undefined, {}) === undefined && meldungen.length === n + 1,
+    "ohne Datei kein Start, eine Meldung");
+  meldungen.length = n;
+  const eigene = { type: "drachenhauch", request: "launch", name: "x", program: "spiel.dh", args: ["1"] };
+  pruefe(a.resolveDebugConfiguration(undefined, Object.assign({}, eigene)).program === "spiel.dh",
+    "eine eigene Konfiguration bleibt");
+}
+
 if (dhrt) {
+  const d = debugFabriken.drachenhauch && debugFabriken.drachenhauch.createDebugAdapterDescriptor({});
+  pruefe(d && d.command === dhrt && JSON.stringify(d.args) === '["dap"]', "Debugger startet <dhrt> dap");
   pruefe(mod.dhrtPfad() === dhrt, "dhrtPfad nimmt die Einstellung");
   einstellungen.dhrtPath = "";
   const gefunden = mod.dhrtPfad();

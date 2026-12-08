@@ -1,7 +1,14 @@
 {
-  "description": "Drachenhauch (.dh) -- a modern BASIC for games and desktop apps: syntax highlighting, the language server of the runtime (errors while typing, completion, hover, go to definition, references, outline), run the file with F5.",
+  "description": "Drachenhauch (.dh) -- a modern BASIC for games and desktop apps: syntax highlighting, the language server of the runtime (errors while typing, completion, hover, go to definition, references, outline), debugger (breakpoints, stepping, variables) with F5.",
   "command.runFile": "Run file",
   "command.writeAiGuide": "Write the guide for AI assistants (AGENTS.md)",
   "config.dhrtPath": "Path to the Drachenhauch runtime `dhrt` (`dhrt.exe`). It is the language server itself (`dhrt lsp`). Empty: search the PATH, then the folder the installer uses.",
-  "config.enableLanguageServer": "Start the language server (errors, completion, hover ...). false keeps only the syntax highlighting."
+  "config.enableLanguageServer": "Start the language server (errors, completion, hover ...). false keeps only the syntax highlighting.",
+  "command.debugFile": "Debug file",
+  "debug.program": "The .dh file to debug. ${file} is the file in the editor.",
+  "debug.args": "Arguments for the program (ARG$(n), ARGPATH$(n)).",
+  "debug.stopOnEntry": "Pause before the first line.",
+  "debug.launchFile": "Debug Drachenhauch file",
+  "debug.snippetLabel": "Drachenhauch: debug file",
+  "debug.snippet": "Debugs the .dh file in the editor with dhrt dap."
 }

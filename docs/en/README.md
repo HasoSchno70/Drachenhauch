@@ -130,7 +130,7 @@ designed, recommended; none of it is decided.
 - **[Score editor](score-editor.md)** (`examples/199_notenblatt.dh`) — set notes instead of filling tracker rows
 - **[Class diagram](klassendiagramm.md)** (`examples/210_klassendiagramm.dh`) — the classes of a project as boxes and arrows, a double-click jumps to the code
 - **[Tracker](tracker.md)** (`examples/190_tracker.dh`) and **[SFX generator](sfx-generator.md)** (`examples/183_sfx_generator.dh`) — music and sound effects
-- **[Language server + VS Code](lsp.md)** — `dhrt lsp`: the same diagnostics in other editors, without Python
+- **[Language server, debugger + VS Code](lsp.md)** — `dhrt lsp` and `dhrt dap`: the same diagnostics and a debugger in other editors, without Python
 - **[Recording input](automation.md)** — demo mode, replayable bug reports, automated game tests
 - **[Web playground](web-playground.md)** — dhrt as WebAssembly, a link is all it takes
 - **[Raspberry Pi](raspberry-pi.md)** — the package for the Pi (64 bit, graphics through OpenGL ES), pins directly, troubleshooting

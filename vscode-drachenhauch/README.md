@@ -11,7 +11,12 @@ This extension brings `.dh` files to VS Code:
 - **The language server of the runtime** (`dhrt lsp`): errors and warnings
   while you type, completion, hover documentation, go to definition, find
   references, outline.
-- **Run the file** with F5 or the ▶ button in the editor title.
+- **A debugger** (`dhrt dap`): breakpoints (also with a condition, a hit
+  count or a log message), step over/into/out, locals, globals and the call
+  stack, watch expressions and the debug console, changing a variable while
+  paused. F5 debugs the file in the editor, Ctrl+F5 runs it without
+  stopping -- no `launch.json` needed.
+- **Run the file** in a terminal with the ▶ button in the editor title.
 - **A guide for AI assistants:** *Drachenhauch: Write the guide for AI
   assistants (AGENTS.md)* puts the language on one page into your project
   folder -- Copilot, Claude & co. then write Drachenhauch instead of guessing
@@ -34,10 +39,31 @@ Without installing anything you can try the language in the
 - `drachenhauch.enableLanguageServer` -- `false` keeps only the syntax
   highlighting.
 
+## Debugging
+
+F5 in a `.dh` file starts the debugger right away. For arguments or a fixed
+program, add a configuration of the type `drachenhauch` to `launch.json`:
+
+```json
+{
+  "type": "drachenhauch",
+  "request": "launch",
+  "name": "Debug game",
+  "program": "${workspaceFolder}/main.dh",
+  "args": ["--level", "2"],
+  "stopOnEntry": false
+}
+```
+
+A runtime error pauses the program on its line, with the message and all
+variables. `INPUT` is answered in the debug console.
+
 ## Commands
 
-- **Drachenhauch: Run file** (F5) -- saves the file and runs it with
+- **Drachenhauch: Run file** -- saves the file and runs it with
   `dhrt run` in a terminal named *Drachenhauch*.
+- **Drachenhauch: Debug file** -- starts the debugger for the file in the
+  editor (the same as F5 without a `launch.json`).
 - **Drachenhauch: Write the guide for AI assistants (AGENTS.md)** -- runs
   `dhrt ki -o AGENTS.md` in the first workspace folder. The guide belongs to
   the installed version of the runtime.

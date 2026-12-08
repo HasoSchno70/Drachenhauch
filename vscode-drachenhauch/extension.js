@@ -12,11 +12,16 @@
 // und wer die Erweiterung aus dem Marketplace holt, hat keine Einstellung
 // gesetzt. Dazu zwei Befehle: die Datei ausfuehren und den Leitfaden fuer
 // KI-Assistenten (`dhrt ki`) ins Projekt schreiben.
+//
+// Der Debugger ist `dhrt dap` (Debug Adapter Protocol ueber stdio): die
+// Erweiterung sagt VS Code nur, womit er startet, und fuellt eine fehlende
+// Konfiguration mit der Datei im Editor -- F5 ohne launch.json debuggt sie,
+// Strg+F5 schickt noDebug und laesst sie durchlaufen.
 
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { workspace, window, commands, env } = require("vscode");
+const { workspace, window, commands, env, debug, DebugAdapterExecutable } = require("vscode");
 const { LanguageClient, TransportKind } = require("vscode-languageclient/node");
 
 let client;
@@ -166,6 +171,56 @@ async function runFile() {
   t.sendText(vorn + _quote(dhrtPfad()) + " run " + _quote(datei));
 }
 
+// Die Konfiguration fuer die Datei im Editor (F5 ohne launch.json).
+function _dateiKonfiguration(datei) {
+  return {
+    type: "drachenhauch",
+    request: "launch",
+    name: _deutsch() ? "Drachenhauch-Datei debuggen" : "Debug Drachenhauch file",
+    program: datei,
+  };
+}
+
+// Fuellt, was fehlt: ohne launch.json kommt eine leere Konfiguration an.
+const debugKonfiguration = {
+  resolveDebugConfiguration(_ordner, konf) {
+    if (!konf.type && !konf.request && !konf.name) {
+      const ed = window.activeTextEditor;
+      if (ed && ed.document.languageId === "drachenhauch") {
+        konf = Object.assign(konf, _dateiKonfiguration("${file}"));
+      }
+    }
+    if (!konf.program) {
+      window.showErrorMessage(
+        _deutsch()
+          ? "Keine .dh-Datei zum Debuggen: eine Datei öffnen oder \"program\" in launch.json eintragen."
+          : "No .dh file to debug: open one or set \"program\" in launch.json."
+      );
+      return undefined; // bricht den Start ab
+    }
+    return konf;
+  },
+};
+
+// Der Adapter ist die Laufzeit selbst.
+const debugAdapter = {
+  createDebugAdapterDescriptor() {
+    return new DebugAdapterExecutable(dhrtPfad(), ["dap"]);
+  },
+};
+
+// Die Datei im Editor debuggen (Befehl und Knopf in der Titelleiste).
+async function debugFile() {
+  const ed = window.activeTextEditor;
+  if (!ed || ed.document.languageId !== "drachenhauch") {
+    window.showWarningMessage(_deutsch() ? "Keine Drachenhauch-Datei offen." : "No Drachenhauch file is open.");
+    return;
+  }
+  if (ed.document.isDirty) await ed.document.save();
+  const ordner = workspace.getWorkspaceFolder(ed.document.uri);
+  await debug.startDebugging(ordner, _dateiKonfiguration(ed.document.uri.fsPath));
+}
+
 // `dhrt ki -o AGENTS.md` im ersten Workspace-Ordner: der Leitfaden fuer
 // KI-Assistenten in der Fassung der installierten Laufzeit.
 async function writeAiGuide() {
@@ -200,6 +255,9 @@ function activate(context) {
 
   context.subscriptions.push(
     commands.registerCommand("drachenhauch.runFile", runFile),
+    commands.registerCommand("drachenhauch.debugFile", debugFile),
+    debug.registerDebugConfigurationProvider("drachenhauch", debugKonfiguration),
+    debug.registerDebugAdapterDescriptorFactory("drachenhauch", debugAdapter),
     commands.registerCommand("drachenhauch.writeAiGuide", writeAiGuide),
     workspace.onDidChangeConfiguration((e) => {
       if (_RESTART_KEYS.some((k) => e.affectsConfiguration(k))) {
@@ -213,4 +271,4 @@ function deactivate() {
   return _stopClient();
 }
 
-module.exports = { activate, deactivate, dhrtPfad };
+module.exports = { activate, deactivate, dhrtPfad, debugKonfiguration, debugAdapter };

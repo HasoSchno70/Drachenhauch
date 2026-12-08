@@ -1,0 +1,219 @@
+' `dhrt dap` -- der Debugger fuer VS Code & Co. (Debug Adapter Protocol), als
+' echter Prozess ueber stdio mit Content-Length-Rahmung, so wie VS Code ihn
+' startet. Der Adapter startet das Programm unter `dhrt debug`.
+'
+' Der Client ist _hilfen/dapklient.dh: `daFragen` schickt eine Anfrage,
+' `daAntwort`/`daEreignis` warten auf Antwort bzw. Ereignis (und schieben mit
+' `threads` nach, weil PROCESS_READ$ zeilenweise liest und ein Rumpf ohne
+' Umbruch endet), `daEnde` schliesst den Eingang und liest den Rest.
+
+=== haltepunkt, stapel, variablen, ausdruck, setzen, weiter
+IMPORT "helfer.dh"
+DIM prog AS STRING : prog = daText$(DIR_CURRENT$() + "/prog.dh")
+daStart()
+DIM s AS INTEGER : s = daFragen("initialize", "{""adapterID"":""drachenhauch""}")
+DIM h AS JSON_HANDLE : h = daAntwort(s)
+PRINT "bedingt "; JSON_GET_BOOL(h, "body.supportsConditionalBreakpoints"); " setzen "; JSON_GET_BOOL(h, "body.supportsSetVariable")
+PRINT "initialisiert "; JSON_HAS(daEreignis("initialized", 0), "type")
+s = daFragen("launch", "{""program"":" + prog + "}")
+PRINT "launch "; JSON_GET_BOOL(daAntwort(s), "success")
+s = daFragen("setBreakpoints", "{""source"":{""path"":" + prog + "},""breakpoints"":[{""line"":4}]}")
+h = daAntwort(s)
+PRINT "haltepunkte "; JSON_LEN(h, "body.breakpoints"); " "; JSON_GET_INT(h, "body.breakpoints.0.line")
+s = daFragen("configurationDone", "{}")
+h = daEreignis("stopped", 0)
+PRINT "halt "; JSON_GET_STRING(h, "body.reason")
+s = daFragen("stackTrace", "{""threadId"":1}")
+h = daAntwort(s)
+PRINT "rahmen "; JSON_GET_STRING(h, "body.stackFrames.0.name"); " "; JSON_GET_STRING(h, "body.stackFrames.0.source.name"); ":"; JSON_GET_INT(h, "body.stackFrames.0.line")
+s = daFragen("scopes", "{""frameId"":0}")
+h = daAntwort(s)
+PRINT "bereiche "; JSON_GET_STRING(h, "body.scopes.0.name"); " "; JSON_GET_STRING(h, "body.scopes.1.name")
+DIM global AS INTEGER : global = JSON_GET_INT(h, "body.scopes.1.variablesReference")
+s = daFragen("variables", "{""variablesReference"":" + STR$(global) + "}")
+h = daAntwort(s)
+DIM k AS INTEGER
+FOR k = 0 TO JSON_LEN(h, "body.variables") - 1
+    IF JSON_GET_STRING(h, "body.variables." + STR$(k) + ".name") = "a" THEN
+        PRINT "a = "; JSON_GET_STRING(h, "body.variables." + STR$(k) + ".value"); " ("; JSON_GET_STRING(h, "body.variables." + STR$(k) + ".type"); ")"
+    END IF
+NEXT
+s = daFragen("evaluate", "{""expression"":""a * 2"",""context"":""watch"",""frameId"":0}")
+h = daAntwort(s)
+PRINT "ausdruck "; JSON_GET_STRING(h, "body.result")
+s = daFragen("setVariable", "{""variablesReference"":" + STR$(global) + ",""name"":""a"",""value"":""41""}")
+h = daAntwort(s)
+PRINT "gesetzt "; JSON_GET_BOOL(h, "success"); " "; JSON_GET_STRING(h, "body.value")
+s = daFragen("continue", "{""threadId"":1}")
+h = daEreignis("exited", 0)
+PRINT "ende "; JSON_GET_INT(h, "body.exitCode")
+PRINT "beendet "; JSON_HAS(daEreignis("terminated", 0), "type")
+s = daFragen("disconnect", "{}")
+daEnde()
+PRINT "ausgabe "; REPLACE$(daAusgabe$("stdout"), CHR$(10), "|")
+PRINT "rueckgabe "; daCode
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dapklient.dh"
+--- datei prog.dh
+DIM a AS INTEGER
+a = 5
+PRINT "hallo"
+a = a + 1
+PRINT "a = "; a
+--- erwartet
+bedingt TRUE setzen TRUE
+initialisiert TRUE
+launch TRUE
+haltepunkte 1 4
+halt breakpoint
+rahmen (Hauptprogramm) prog.dh:4
+bereiche Lokal Global
+a = 5 (INTEGER)
+ausdruck 10
+gesetzt TRUE 41
+ende 0
+beendet TRUE
+ausgabe hallo|a = 42|
+rueckgabe 0
+
+=== stopOnEntry haelt vor der ersten Zeile, next geht einen Schritt
+IMPORT "helfer.dh"
+DIM prog AS STRING : prog = daText$(DIR_CURRENT$() + "/prog.dh")
+daStart()
+DIM s AS INTEGER : s = daFragen("initialize", "{}")
+s = daFragen("launch", "{""program"":" + prog + ",""stopOnEntry"":true}")
+s = daFragen("configurationDone", "{}")
+DIM h AS JSON_HANDLE : h = daEreignis("stopped", 0)
+PRINT "halt "; JSON_GET_STRING(h, "body.reason")
+s = daFragen("stackTrace", "{""threadId"":1}")
+PRINT "zeile "; JSON_GET_INT(daAntwort(s), "body.stackFrames.0.line")
+s = daFragen("next", "{""threadId"":1}")
+h = daEreignis("stopped", 1)
+PRINT "halt "; JSON_GET_STRING(h, "body.reason")
+s = daFragen("stackTrace", "{""threadId"":1}")
+PRINT "zeile "; JSON_GET_INT(daAntwort(s), "body.stackFrames.0.line")
+s = daFragen("disconnect", "{}")
+daEnde()
+PRINT "ausgabe ["; daAusgabe$("stdout"); "]"
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dapklient.dh"
+--- datei prog.dh
+PRINT "eins"
+PRINT "zwei"
+--- erwartet
+halt entry
+zeile 1
+halt step
+zeile 2
+ausgabe [eins
+]
+
+=== bedingter haltepunkt und logpunkt
+IMPORT "helfer.dh"
+DIM prog AS STRING : prog = daText$(DIR_CURRENT$() + "/prog.dh")
+daStart()
+DIM s AS INTEGER : s = daFragen("initialize", "{}")
+s = daFragen("launch", "{""program"":" + prog + "}")
+s = daFragen("setBreakpoints", "{""source"":{""path"":" + prog + "},""breakpoints"":[{""line"":4,""condition"":""i = 3""},{""line"":6,""logMessage"":""summe ist {summe}""}]}")
+s = daFragen("configurationDone", "{}")
+DIM h AS JSON_HANDLE : h = daEreignis("stopped", 0)
+s = daFragen("evaluate", "{""expression"":""i"",""context"":""repl""}")
+PRINT "i = "; JSON_GET_STRING(daAntwort(s), "body.result")
+s = daFragen("continue", "{""threadId"":1}")
+h = daEreignis("exited", 0)
+s = daFragen("disconnect", "{}")
+daEnde()
+PRINT "konsole "; INSTR(daAusgabe$("console"), "summe ist 15") >= 0
+PRINT "ausgabe "; TRIM$(daAusgabe$("stdout"))
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dapklient.dh"
+--- datei prog.dh
+DIM i AS INTEGER
+DIM summe AS INTEGER
+FOR i = 1 TO 5
+    summe = summe + i
+NEXT
+PRINT summe
+--- erwartet
+i = 3
+konsole TRUE
+ausgabe 15
+
+=== laufzeitfehler haelt als ausnahme
+IMPORT "helfer.dh"
+DIM prog AS STRING : prog = daText$(DIR_CURRENT$() + "/prog.dh")
+daStart()
+DIM s AS INTEGER : s = daFragen("initialize", "{}")
+s = daFragen("launch", "{""program"":" + prog + "}")
+s = daFragen("configurationDone", "{}")
+DIM h AS JSON_HANDLE : h = daEreignis("stopped", 0)
+PRINT "halt "; JSON_GET_STRING(h, "body.reason")
+PRINT "text "; INSTR(JSON_GET_STRING(h, "body.text"), "Index") >= 0
+s = daFragen("stackTrace", "{""threadId"":1}")
+PRINT "zeile "; JSON_GET_INT(daAntwort(s), "body.stackFrames.0.line")
+s = daFragen("disconnect", "{}")
+daEnde()
+PRINT "rueckgabe "; daCode
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dapklient.dh"
+--- datei prog.dh
+DIM f[3] AS INTEGER
+PRINT "vorher"
+PRINT f[7]
+--- erwartet
+halt exception
+text TRUE
+zeile 3
+rueckgabe 0
+
+=== noDebug laeuft durch, ohne an Haltepunkten zu halten
+IMPORT "helfer.dh"
+DIM prog AS STRING : prog = daText$(DIR_CURRENT$() + "/prog.dh")
+daStart()
+DIM s AS INTEGER : s = daFragen("initialize", "{}")
+s = daFragen("launch", "{""program"":" + prog + ",""noDebug"":true}")
+s = daFragen("setBreakpoints", "{""source"":{""path"":" + prog + "},""breakpoints"":[{""line"":2}]}")
+s = daFragen("configurationDone", "{}")
+DIM h AS JSON_HANDLE : h = daEreignis("exited", 0)
+PRINT "ende "; JSON_GET_INT(h, "body.exitCode")
+PRINT "gehalten "; JSON_HAS(daSuchen(-1, "stopped", 0), "type")
+s = daFragen("disconnect", "{}")
+daEnde()
+PRINT "ausgabe "; REPLACE$(daAusgabe$("stdout"), CHR$(10), "|")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dapklient.dh"
+--- datei prog.dh
+PRINT "eins"
+PRINT "zwei"
+--- erwartet
+ende 0
+gehalten FALSE
+ausgabe eins|zwei|
+
+=== launch ohne Programm oder mit fehlender Datei ist ein Fehler
+IMPORT "helfer.dh"
+DIM prog AS STRING : prog = daText$(DIR_CURRENT$() + "/prog.dh")
+daStart()
+DIM s AS INTEGER : s = daFragen("initialize", "{}")
+s = daFragen("launch", "{}")
+DIM h AS JSON_HANDLE : h = daAntwort(s)
+PRINT "ohne "; JSON_GET_BOOL(h, "success"); " "; JSON_GET_STRING(h, "message")
+s = daFragen("launch", "{""program"":""gibtsnicht.dh""}")
+h = daAntwort(s)
+PRINT "fehlt "; JSON_GET_BOOL(h, "success"); " "; JSON_GET_STRING(h, "message")
+s = daFragen("evaluate", "{""expression"":""1 + 1"",""context"":""repl""}")
+h = daAntwort(s)
+PRINT "ausdruck "; JSON_GET_BOOL(h, "success")
+s = daFragen("gibtsnicht", "{}")
+PRINT "unbekannt "; JSON_GET_STRING(daAntwort(s), "message")
+s = daFragen("disconnect", "{}")
+daEnde()
+PRINT "rueckgabe "; daCode
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dapklient.dh"
+--- erwartet
+ohne FALSE launch: "program" fehlt (die .dh-Datei, die laufen soll)
+fehlt FALSE launch: gibtsnicht.dh gibt es nicht
+ausdruck FALSE
+unbekannt dhrt dap: unbekannte Anfrage gibtsnicht
+rueckgabe 0

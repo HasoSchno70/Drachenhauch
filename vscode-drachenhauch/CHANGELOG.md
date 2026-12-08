@@ -5,7 +5,11 @@
 - First version for the Visual Studio Marketplace and Open VSX.
 - Finds `dhrt` by itself: the setting, then the PATH, then the folder the
   Drachenhauch installer uses (Windows, macOS, Linux).
-- New command **Drachenhauch: Run file** (F5, ▶ in the editor title).
+- **Debugger** (`dhrt dap`, needs Drachenhauch 2026.61 or newer):
+  breakpoints with condition, hit count and log message, stepping, locals,
+  globals, call stack, watch expressions, setting variables, runtime errors
+  pause on their line. F5 debugs the file in the editor, Ctrl+F5 runs it.
+- New command **Drachenhauch: Run file** (▶ in the editor title).
 - New command **Drachenhauch: Write the guide for AI assistants
   (AGENTS.md)** (`dhrt ki`).
 - Settings and commands in English and German.
