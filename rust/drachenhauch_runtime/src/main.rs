@@ -141,6 +141,7 @@ mod nativfenster;
 mod kalender;
 mod syntax;
 mod symbole;
+mod ki;
 mod lsp;
 mod paket;
 mod nachgeladen;
@@ -389,6 +390,8 @@ dhrt -- die Drachenhauch-Runtime
   dhrt debug <datei.dh>        Debug-Sitzung (JSON-Protokoll, fuer den Editor)
   dhrt profile <datei.dh>      Laufzeit je Zeile messen
   dhrt lsp                     Sprachserver (LSP ueber stdin/stdout, fuer VS Code)
+  dhrt ki [befehle [wort ...]|voll] [-o datei]
+                               Leitfaden und Befehlsliste fuer KI-Assistenten
   dhrt doku <prosa|grammatik|aenderungen|referenz>  Doku-Werkzeuge (dhrt doku fuer die Uebersicht)
   dhrt pruef [bloecke|namen|parameter|zaehlungen|konstanten|pfade|uebersetzung|
               beispiele|meldungen [--offen]|tray]  Doku gegen die Wirklichkeit
@@ -405,7 +408,7 @@ dhrt -- die Drachenhauch-Runtime
 Entwickler-Einstiege: --tokens, --ast, --dumpbc, --preprocess, --typen, --jit,
 --verschmolzen, --fehlende
 
-Englische Zweitnamen: record, image, lint, docs, package; Schalter --frames,
+Englische Zweitnamen: record, image, lint, docs, package, ai; Schalter --frames,
 --quick, --timeout, --case, --check, --indent, --spelling, --full, --with-data.
 
 Handbuch: docs/README.md";
@@ -432,6 +435,8 @@ dhrt -- the Drachenhauch runtime
   dhrt debug <file.dh>         debug session (JSON protocol, for the editor)
   dhrt profile <file.dh>       measure the run time per line
   dhrt lsp                     language server (LSP over stdin/stdout, for VS Code)
+  dhrt ai [commands [word ...]|full] [-o file]
+                               guide and command list for AI assistants
   dhrt docs <prosa|grammatik|aenderungen|referenz>  documentation tools (dhrt docs for the overview)
   dhrt lint [bloecke|namen|parameter|zaehlungen|konstanten|pfade|uebersetzung|
               beispiele|meldungen [--offen]|tray]  documentation against reality
@@ -448,7 +453,7 @@ dhrt -- the Drachenhauch runtime
 Developer entries: --tokens, --ast, --dumpbc, --preprocess, --typen, --jit,
 --verschmolzen, --fehlende
 
-The German names (aufnehmen, bild, pruef, doku, paket; --bilder, --schnell ...)
+The German names (aufnehmen, bild, pruef, doku, paket, ki; --bilder, --schnell ...)
 still work.
 
 Manual: docs/en/README.md";
@@ -609,6 +614,10 @@ fn main_innen() -> ExitCode {
         // `dhrt lsp` -- der Sprachserver fuer VS Code und jede andere IDE.
         if raw.len() >= 2 && raw[1] == "lsp" {
             return lsp::serve();
+        }
+        // `dhrt ki` -- Leitfaden und Befehlsliste fuer KI-Assistenten.
+        if raw.len() >= 2 && raw[1] == "ki" {
+            return ki::main(&raw[2..]);
         }
         // `dhrt doku prosa|grammatik|referenz` -- die Doku-Werkzeuge.
         if raw.len() >= 2 && raw[1] == "doku" {

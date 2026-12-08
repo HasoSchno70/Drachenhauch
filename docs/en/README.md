@@ -12,6 +12,7 @@ Drachenhauch is a BASIC dialect with Pascal-strict typing and OOP, for games and
 
 - **[Quick start](schnellstart.md)** — five minutes to your own program: playground, install, first game, first window
 - **[Switching over](umstieg.md)** — from QBasic, VB, Blitz or Python: what things are called here
+- **[AI assistants](ki.md)** — the language on one page for Copilot, Claude and co., plus `dhrt ki`
 - **[Language reference](sprache.md)** — variables, types, operators, control flow (IF, SELECT CASE, WHILE, FOR), functions, classes, try/catch, imports
 - **[Foreign libraries](ffi.md)** — `DECLARE … LIB`: call functions from DLLs, `.so` and `.dylib` files (Windows API, C library, device drivers)
 - **[Variable scope](scope.md)** — where a variable is visible: globally, in functions, in methods — and why there is no block scoping

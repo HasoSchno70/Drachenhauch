@@ -73,6 +73,8 @@ END IF
 ' Das Verzeichnis der Pakete gibt es, wenn das Repository es hat -- ohne
 ' Datei keine Seite und kein Verweis darauf.
 DIM mitPaketen AS BOOLEAN : mitPaketen = FILEEXISTS(PATHJOIN(wurzel, "bibliotheken", "verzeichnis.json"))
+' llms-small.txt (dhrt ki voll) -- gesetzt beim Bauen, unten
+DIM mitKi AS BOOLEAN
 ' Verweis auf die Spielwiese, in der Sprache der Seite
 FUNCTION spielwieseUrl$(zurWurzel AS STRING, sprache AS STRING) AS STRING
     RETURN zurWurzel + "spielwiese/index.html?lang=" + sprache
@@ -905,6 +907,7 @@ FUNCTION llms$() AS STRING
     t = t + "- Keywords and built-in names are case-insensitive; string escapes only in `!" + CHR$(34) + "...\n" + CHR$(34) + "` strings; `MID$` and `INSTR` count from 0." + nl
     t = t + "- Open source under the MIT or Apache 2.0 license; programs written with it may be distributed and sold, including the runtime." + nl
     t = t + "- Source code and releases: " + REPO + nl
+    IF mitKi THEN t = t + "- Before writing Drachenhauch code, read the [guide for AI assistants](" + adresse + "llms-small.txt): what differs from other BASICs, three program skeletons and every built-in command with its signature (about 35 000 tokens). With the runtime installed, `dhrt ki` prints the guide and `dhrt ki befehle <word>` looks commands up." + nl
     IF mitSpielwiese THEN t = t + "- Try it without installing: " + adresse + "spielwiese/index.html?lang=en (the runtime as WebAssembly, compiles and runs Drachenhauch in the browser)" + nl
     t = t + nl
     t = t + "## Manual" + nl + nl
@@ -944,6 +947,13 @@ startseite("de")
 paketverzeichnis("en")
 paketverzeichnis("de")
 WRITEALL(PATHJOIN(ziel, "stil.css"), STIL + CHR$(10))
+' llms-small.txt: der Leitfaden fuer KI-Assistenten samt allen Befehlen,
+' von der Laufzeit selbst erzeugt (`dhrt ki voll`, englisch) -- dieselbe
+' Liste, die `dhrt ki befehle` zeigt. Ohne sie verweist llms.txt nicht darauf.
+ENV_SET("DHRT_LANG", "en")
+DIM kiDatei AS STRING : kiDatei = PATHJOIN(ziel, "llms-small.txt")
+mitKi = SHELL(EXEPATH$(), "ki", "voll", "-o", kiDatei) = 0 AND FILEEXISTS(kiDatei)
+IF NOT mitKi THEN PRINT "llms-small.txt: dhrt ki voll ist gescheitert -- ohne Leitfaden weiter"
 WRITEALL(PATHJOIN(ziel, "llms.txt"), llms$())
 WRITEALL(PATHJOIN(ziel, "llms-full.txt"), voll)
 WRITEALL(PATHJOIN(ziel, "robots.txt"), "User-agent: *" + CHR$(10) + "Allow: /" + CHR$(10) + CHR$(10) + "Sitemap: " + adresse + "sitemap.xml" + CHR$(10))

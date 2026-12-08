@@ -2376,6 +2376,9 @@ dhrt aufnehmen: das Programm endete mit {}	dhrt aufnehmen: the program ended wit
 dhrt aufnehmen: '{}' -- {}	dhrt aufnehmen: '{}' -- {}
 dhrt aufnehmen: Fall '{}' mit {} Ereignissen -> {}	dhrt aufnehmen: case '{}' with {} events -> {}
 dhrt paket: -C braucht einen Ordner	dhrt paket: -C needs a folder
+dhrt ki: nach -o fehlt der Dateiname	dhrt ai: the file name is missing after -o
+dhrt ki: kein Befehl passt zu {}	dhrt ai: no command matches {}
+dhrt ki: {} laesst sich nicht schreiben: {}	dhrt ai: cannot write {}: {}
 dhrt profile: keine Datei angegeben	dhrt profile: no file given
 dhrt {}: kein Drachenhauch-Repo ueber dem aktuellen Verzeichnis (docs/ und daten/builtin_index.json fehlen)	dhrt {}: no Drachenhauch repo above the current folder (docs/ and daten/builtin_index.json are missing)
 {}: count muss >= 0 sein	{}: count must be >= 0

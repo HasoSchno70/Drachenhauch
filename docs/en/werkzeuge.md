@@ -22,6 +22,7 @@ stay valid.
 | `dhrt doku` | `dhrt docs` |
 | `dhrt paket` | `dhrt package` |
 | `dhrt modul` | `dhrt module` |
+| `dhrt ki`, `befehle`, `voll` | `dhrt ai`, `commands`, `full` |
 | `--bilder`, `--schnell`, `--zeitgrenze`, `--fall` | `--frames`, `--quick`, `--timeout`, `--case` |
 | `--pruefen`, `--einruecken`, `--schreibweise` | `--check`, `--indent`, `--spelling` |
 | `--voll`, `--mit-daten`, `--symbol`, `--fenster`, `--konsole` | `--full`, `--with-data`, `--icon`, `--window`, `--console` |
@@ -553,6 +554,23 @@ promises something that disappears with the next refactoring.
 not need them). The reference therefore reads the text through the symbol
 scanner (`symbole.rs`), which keeps the lines. Until 2026-09-06 the tool lived
 in Python as `dhrun.py --doku` — for exactly this reason.
+
+## `dhrt ki` — for AI assistants
+
+```bash
+dhrt ki -o AGENTS.md
+dhrt ki befehle json_get
+dhrt ki voll -o alles.md
+```
+
+The first line writes the guide into the project's instructions, the second
+looks commands up (module or part of a name), the third adds every command
+with its signature. The guide is [AI assistants](ki.md) in the version of this runtime (German
+or English after the language of the system, `DHRT_LANG`). The command list
+comes from the built-in index: exactly the commands this runtime knows,
+without old second names, ordered by module with the matching `IMPORT`. The
+website stores `dhrt ki voll` in English as `llms-small.txt`. No command
+matches: exit code 1.
 
 ## `dhrt --check` — compiling without running
 

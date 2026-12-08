@@ -22,6 +22,7 @@ die deutschen bleiben gültig.
 | `dhrt doku` | `dhrt docs` |
 | `dhrt paket` | `dhrt package` |
 | `dhrt modul` | `dhrt module` |
+| `dhrt ki`, `befehle`, `voll` | `dhrt ai`, `commands`, `full` |
 | `--bilder`, `--schnell`, `--zeitgrenze`, `--fall` | `--frames`, `--quick`, `--timeout`, `--case` |
 | `--pruefen`, `--einruecken`, `--schreibweise` | `--check`, `--indent`, `--spelling` |
 | `--voll`, `--mit-daten`, `--symbol`, `--fenster`, `--konsole` | `--full`, `--with-data`, `--icon`, `--window`, `--console` |
@@ -549,6 +550,23 @@ auflistet, verspricht etwas, das beim nächsten Umbau verschwindet.
 braucht sie nicht). Die Referenz liest den Text deshalb über den
 Symbol-Scanner (`symbole.rs`), der die Zeilen behält. Bis 2026-09-06 lag das
 Werkzeug als `dhrun.py --doku` in Python — genau aus diesem Grund.
+
+## `dhrt ki` — für KI-Assistenten
+
+```bash
+dhrt ki -o AGENTS.md
+dhrt ki befehle json_get
+dhrt ki voll -o alles.md
+```
+
+Die erste Zeile schreibt den Leitfaden in die Anweisungen des Projekts, die
+zweite schlägt Befehle nach (Modul oder Namensteil), die dritte nimmt jeden
+Befehl mit Signatur dazu. Der Leitfaden ist [KI-Assistenten](ki.md) in der Fassung dieser Laufzeit
+(deutsch oder englisch nach der Sprache des Systems, `DHRT_LANG`). Die
+Befehlsliste kommt aus dem eingebauten Index: genau die Befehle, die diese
+Laufzeit kennt, ohne alte Zweitnamen, nach Modul geordnet mit dem passenden
+`IMPORT`. Die Website legt `dhrt ki voll` englisch als `llms-small.txt` ab.
+Kein Befehl passt: Rückgabe 1.
 
 ## `dhrt --check` — übersetzen ohne auszuführen
 
