@@ -4431,9 +4431,11 @@ pixelig bleibt — anders als `LOADFONT` (TTF), das glättet.
 > Soll die Oberfläche kleiner sein als die Lade-Größe, sag es gleich mit:
 > `SETFONT(schrift, 16)` lädt nichts neu, es zeichnet nur ab jetzt in 16 —
 > eine bei 32 geladene Schrift bleibt dabei scharf.
-> Dieselbe Schrift in zwei Größen scharf? Zweimal laden — stark hochskaliert
-> wird eine TTF sonst weich. `GUI_SET_FONT_SIZE` ändert nur, wie groß
-> gezeichnet wird, nicht, wofür der Zeichensatz gebaut wurde.
+> Dieselbe Schrift in zwei Größen braucht kein zweites Laden: in einer
+> anderen Größe gezeichnet, backt die Laufzeit sie in genau dieser Größe nach
+> (bis 256 Punkte) -- `GUI_SET_FONT_SIZE`, `GUI_SCALE` und
+> `GUI_WINDOW_ZOOM` bleiben scharf. Bis 2026.60 wurde sie skaliert und
+> verschwamm.
 
 > **Mit `GUI_SCALE`** (unten) skaliert auch die Schrift mit — du lädst sie also
 > in der logischen Größe und bekommst sie auf einem HiDPI-Schirm größer

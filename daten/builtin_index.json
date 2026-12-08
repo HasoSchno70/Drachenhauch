@@ -8802,6 +8802,21 @@
    "module": "core"
   },
   {
+   "name": "IMAGE_LOAD_SVG",
+   "signature": "IMAGE_LOAD_SVG(path$ [, width = -1, height = -1]) AS IMAGE",
+   "module": "core"
+  },
+  {
+   "name": "IMAGE_FROM_SVG",
+   "signature": "IMAGE_FROM_SVG(svg$ [, width = -1, height = -1]) AS IMAGE",
+   "module": "core"
+  },
+  {
+   "name": "IMAGE_IS_SVG",
+   "signature": "IMAGE_IS_SVG(image: IMAGE) AS BOOLEAN",
+   "module": "core"
+  },
+  {
    "name": "LOADMODEL",
    "signature": "LOADMODEL(path$: STRING) AS MODEL",
    "module": "g3d"

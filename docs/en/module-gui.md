@@ -4415,9 +4415,10 @@ font stays pixelated — unlike `LOADFONT` (TTF), which smooths.
 > than before. Should the interface be smaller than the load size, say so
 > right away: `SETFONT(font, 16)` loads nothing anew, it just draws at 16
 > from now on — a font loaded at 32 stays sharp that way.
-> The same font sharp in two sizes? Load it twice — otherwise a
-> TTF becomes soft when scaled up a lot. `GUI_SET_FONT_SIZE` only changes how
-> large it is drawn, not what the character set was built for.
+> The same font in two sizes needs no second load: drawn at another size,
+> the runtime bakes it again at exactly that size (up to 256 points) --
+> `GUI_SET_FONT_SIZE`, `GUI_SCALE` and `GUI_WINDOW_ZOOM` stay sharp. Up to
+> 2026.60 it was scaled and blurred.
 
 > **With `GUI_SCALE`** (below) the font scales too — so you load it in the
 > logical size and get it drawn larger on a HiDPI screen.

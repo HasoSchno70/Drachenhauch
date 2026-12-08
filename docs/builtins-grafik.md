@@ -412,7 +412,7 @@ zweite Zeichenfläche samt Speicher, wo ein Rechteck genügt.
 | `FONT_HAS_STYLE(font, style$)` | TRUE, wenn es diesen Schnitt als Datei gibt -- sonst bildet die Laufzeit ihn nach |
 | `FONT_LOAD(path$, size[, chars$])` → FONT | TTF/OTF/TTC laden → FONT-Handle (INTEGER); `chars$` = Schriftblöcke (`"kyrillisch, griechisch"`, `"japanisch"`, `"emoji"` …) oder die Zeichen selbst, die gebacken werden sollen. Statt eines Pfads geht auch eine **eingebaute Schrift**: `"sans"`, `"serif"`, `"mono"` (DejaVu, je mit `-fett`, `-kursiv`, `-fett-kursiv`) und `"noten"` (Noto Music: Schlüssel, Notenköpfe, Pausen, Vorzeichen aus dem Block „Musical Symbols“, SIL OFL). Ein Zeichen, das nicht gebacken wurde, holt das nächste Bild aus derselben Datei nach — bisher `LOADFONT` |
 | `FONT_FREE(font)` | die Schrift samt ihren Schnitten (`FONT_STYLE`) freigeben — das Handle ist sofort ungültig; war sie die aktive, gilt wieder die eingebaute; doppelt freigeben ist still |
-| `FONT_LOAD_SDF(path$, size[, chars$])` → FONT | eine Schrift, die bei **jeder** Größe scharf bleibt: gebacken als Abstandsfeld, gezeichnet mit einem Shader, der die Kante einen Punkt weich hält. Eine gewöhnliche Schrift verschwimmt, sobald sie größer gezeichnet wird, als sie gebacken wurde (Titel, Kamera-Zoom). Ohne `chars$` ASCII und Latin-1 samt €; das Backen kostet je Zeichen mehr als bei `LOADFONT` (rund 130 ms für diese Auswahl) — bisher `LOADFONT_SDF` |
+| `FONT_LOAD_SDF(path$, size[, chars$])` → FONT | eine Schrift, die bei **jeder** Größe scharf bleibt: gebacken als Abstandsfeld, gezeichnet mit einem Shader, der die Kante einen Punkt weich hält. Eine gewöhnliche Schrift backt die Laufzeit in jeder Größe bis 256 Punkte nach; darüber und unter einer vergrößernden Zeichenmatrix verschwimmt sie. Ohne `chars$` ASCII und Latin-1 samt €; das Backen kostet je Zeichen mehr als bei `LOADFONT` (rund 130 ms für diese Auswahl) — bisher `LOADFONT_SDF` |
 | `FONT_HAS_GLYPH(font, char$)` → BOOLEAN | hat die Schrift selbst ein Zeichen dafür? Wenn nicht, zeichnet `TEXT` es mit der Ausweich-Schrift; `-1` = eingebaute Schrift |
 | `FONT_GLYPH_WIDTH(font, chars$, size)` → FLOAT | wie weit `TEXT` nach diesem Zeichen weiterrückt, bei `size` Punkten — gemessen wie `TEXT_WIDTH`, ohne die aktive Schrift umzustellen |
 | `FONT_GLYPH_BOX(font, char$, size)` → TUPLE | das Rechteck `(x, y, breite, hoehe)`, das die Glyphe wirklich bedeckt, relativ zu dem Punkt, an den `TEXT(x, y, char$)` sie bei `size` setzt — aus der Schriftdatei gelesen. Damit sitzt ein Zeichen genau: mittig in einem Knopf, ein Notenschlüssel auf seiner Linie |
@@ -431,6 +431,19 @@ einen Pfad wie `C:/Windows/Fonts/segoeui.ttf`, den es unter macOS und Linux
 nicht gibt. Eine Datei, die genauso heißt, gewinnt. `TEXT_WIDTH` misst in der **aktiven** Schrift — damit lässt
 sich zentrieren/rechtsbündig setzen. Echte Glyphen rendert die native Runtime
 (raylib `LoadFontEx`/`DrawTextEx`).
+
+**Scharf in jeder Größe.** Eine Schrift wird in ihrer Ladegröße gebacken;
+wird sie in einer anderen gezeichnet (`TEXT_SIZE`, `SETFONT(font, 16)`, eine
+gui mit `GUI_SCALE` oder `GUI_WINDOW_ZOOM`), backt die Laufzeit sie beim
+ersten Mal in genau dieser Pixelgröße nach und merkt sie sich -- vorher wurde
+das Bild der Buchstaben skaliert: größer verschwommen, kleiner dünn und
+ungleichmäßig. Lage und Breite kommen weiter aus der geladenen Schrift,
+`TEXT_WIDTH` misst also unverändert. Das gilt für jede Schrift aus einer
+Datei zwischen 4 und 256 Punkten, auch für die Ausweich-Schriften; eine
+Bitmap-Schrift (`LOADFONT_IMAGE`) bleibt, wie sie ist, und eine SDF-Schrift
+ist ohnehin scharf. Je Bild werden höchstens vier neue Größen gebacken (je
+einige Millisekunden), der Rest im nächsten. `DHRT_NO_SHARP_TEXT=1` schaltet
+es ab.
 
 **Fett und kursiv nehmen den echten Schnitt, wenn es ihn gibt.** Zu einer
 per `LOADFONT` geladenen Schrift sucht die Laufzeit die Datei des Schnitts
@@ -585,7 +598,10 @@ wie getippt über die Tipp-Warteschlange, die 256 Zeichen je Bild fasst
 
 | Funktion | Zweck |
 |---|---|
-| `IMAGE_LOAD(path$)` → IMAGE | Datei laden: PNG, JPG, BMP, GIF (das erste Bild), QOI, DDS, WebP (das erste Bild) und TIFF; auch unter Windows mit Umlauten im Pfad. HEIC (iPhone-Fotos) liest nur Windows selbst (WIC, mit den Store-Erweiterungen „HEIF-Bilderweiterungen“ und „HEVC-Videoerweiterungen“, auf vielen Rechnern vorinstalliert); einen eigenen Decoder bringt Drachenhauch nicht mit (C-Code unter LGPL, HEVC patentbelastet) — sonst das Foto als JPG speichern — bisher `LOADIMAGE` |
+| `IMAGE_LOAD(path$)` → IMAGE | Datei laden: PNG, JPG, BMP, GIF (das erste Bild), QOI, DDS, WebP (das erste Bild), TIFF und SVG (in seiner natürlichen Größe, siehe unten); auch unter Windows mit Umlauten im Pfad. HEIC (iPhone-Fotos) liest nur Windows selbst (WIC, mit den Store-Erweiterungen „HEIF-Bilderweiterungen“ und „HEVC-Videoerweiterungen“, auf vielen Rechnern vorinstalliert); einen eigenen Decoder bringt Drachenhauch nicht mit (C-Code unter LGPL, HEVC patentbelastet) — sonst das Foto als JPG speichern — bisher `LOADIMAGE` |
+| `IMAGE_LOAD_SVG(path$ [, width = -1, height = -1])` → IMAGE | ein SVG in der gewünschten Größe rastern; nur `width` oder nur `height` hält das Seitenverhältnis, beide ziehen es auf genau diese Größe, ohne Angabe gilt die Größe aus dem SVG (`width`/`height`, sonst die `viewBox`) |
+| `IMAGE_FROM_SVG(svg$ [, width = -1, height = -1])` → IMAGE | dasselbe aus einem Text -- ein Sinnbild direkt im Programm oder ein SVG, das das Programm selbst zusammensetzt |
+| `IMAGE_IS_SVG(image)` → BOOLEAN | kommt das Bild unverändert aus einem SVG? Dann bleibt es in jeder gezeichneten Größe scharf; nach `IMAGE_DRAW_*` nicht mehr |
 | `IMAGE_EXIF$(path$, key$)` → STRING | eine Angabe aus den EXIF-Daten eines Fotos, `""` wenn es sie nicht hat: `"date"` (Aufnahmedatum als `2024-05-17 14:03:22`, wie es `TIME_PARSE` liest), `"orientation"` (`1` aufrecht, `3` auf dem Kopf, `6` um 90° im Uhrzeigersinn zu drehen, `8` gegen ihn; `2`/`4`/`5`/`7` gespiegelt), `"make"`, `"model"`, `"software"`, `"width"`, `"height"`, `"latitude"`, `"longitude"` (Grad mit Komma, Süden und Westen negativ). Liest JPG, PNG, WebP, TIFF und HEIC, ohne Fenster |
 | `IMAGE_FREE(image)` | das Bild und seine Grafikspeicher-Textur freigeben -- das Handle ist sofort ungültig; was in diesem Bild schon damit gezeichnet wurde, erscheint beim `FLIP` noch |
 | `IMAGEWIDTH(image)`, `IMAGEHEIGHT(image)` → INTEGER | Pixelgröße; gleichwertig `IMAGE_WIDTH`/`IMAGE_HEIGHT` im Namensschema der übrigen `IMAGE_*`-Befehle |
@@ -615,6 +631,30 @@ WEND
 ```
 
 Für animierte Sprites mit Frame-Logik siehe [Sprite-Modul](module-sprite.md). Für Effekte wie Skalieren, Rotieren, Tinten siehe [imgfx-Modul](module-imgfx.md).
+
+**SVG -- scharf in jeder Größe.** Ein SVG ist eine Zeichnung, kein
+Punktebild. `LOADIMAGE("logo.svg")` rastert es in seiner natürlichen
+Größe; wird es größer oder kleiner gezeichnet (`DRAWIMAGE(bild, x, y, 200,
+200)`, ein `GUI_IMAGE`, ein Sinnbild in der Werkzeugleiste bei `GUI_SCALE`
+oder `GUI_WINDOW_ZOOM`), rastert die Laufzeit es in genau dieser Größe neu
+und merkt sich die Fassung -- es bleibt scharf, statt zu verschwimmen oder
+pixelig zu werden. Das gilt, bis das Bild bemalt wird (`IMAGE_DRAW_*`);
+`IMAGE_IS_SVG` sagt, ob es noch so ist. Text im SVG nimmt die Schriften des
+Systems, sonst die eingebauten DejaVu-Schriften; relative Verweise
+(`<image href="foto.png">`) gelten vom Ordner der SVG-Datei aus. Gelesen
+wird mit resvg (reines Rust), auch gepackt als `.svgz`.
+
+```basic
+DIM logo AS IMAGE = LOADIMAGE("logo.svg")
+DIM stern AS IMAGE = IMAGE_FROM_SVG("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><path d='M5 0 L6.2 3.8 L10 3.8 L6.9 6.1 L8.1 10 L5 7.6 L1.9 10 L3.1 6.1 L0 3.8 L3.8 3.8 Z' fill='gold'/></svg>", 32)
+SCREEN(400, 300)
+WHILE NOT QUITREQUESTED()
+    CLS(&H202030)
+    DRAWIMAGE(logo, 20, 20, 240, 240)
+    DRAWIMAGE(stern, 300, 40)
+    FLIP()
+WEND
+```
 
 **Asset-Cache:** `LOADIMAGE` und `LOADSOUND` cachen ihre Ergebnisse automatisch. Mehrfache Aufrufe mit demselben (oder gleichbedeutendem) Pfad liefern dasselbe Bild zurück, ohne Disk-IO. Cache-Schlüssel sind sowohl der rohe Pfad als auch der normalisierte Absolut-Pfad, sodass verschiedene Schreibweisen (`"x.png"`, `"./x.png"`, absolut) denselben Eintrag treffen. Ein Bild oder Klang gilt, solange seine Datei unverändert ist: Wurde sie inzwischen neu geschrieben (andere Größe oder Änderungszeit), lädt `LOADIMAGE`/`LOADSOUND` sie neu und liefert ein neues Handle; das alte bleibt gültig. Zwei Ladeaufrufe mit demselben Pfad liefern **dasselbe** Handle — `IMAGE_FREE`/`SOUND_FREE` gibt es für beide frei, danach lädt der nächste Aufruf neu.
 

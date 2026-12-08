@@ -65,8 +65,9 @@ runs:
     # unbemerkt herum. Ohne Grafik-Feature, wie die Checks davor; die
     # Grafik-Tests laufen lokal mit CARGO_TARGET_DIR=C:/dht.
     # Dieselbe Featureliste wie der posix-Bau (dort mit tray) und wie
-    # `build_runtime.py --no-graphics`, dazu webcam (Bericht 3, A6).
+    # `build_runtime.py --no-graphics`, dazu webcam (Bericht 3, A6) und svg
+    # (resvg ohne raylib, die Tests von svg.rs).
     - name: cargo test (ohne Grafik)
       shell: bash
       working-directory: rust/drachenhauch_runtime
-      run: cargo test --locked --features "db pg mysql net http smtp pdf physik jit ffi tray webcam"
+      run: cargo test --locked --features "db pg mysql net http smtp pdf physik jit ffi tray webcam svg"

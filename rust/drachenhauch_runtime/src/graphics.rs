@@ -69,11 +69,16 @@ fn bild_dekodieren(bytes: &[u8], fn_: &str, pfad: Option<&str>) -> Result<Image,
         Some(p) => crate::builtins::bild_unlesbar(p, fn_),
         None => format!("{}: die Bytes sind kein bekanntes Bildformat (PNG, JPG, BMP, GIF, QOI, DDS, WebP, TIFF)", fn_),
     };
+    // Ein SVG wird in seiner natuerlichen Groesse gerastert (svg.rs);
+    // gezeichnet in einer anderen, rastert bildschaerfe.rs es neu.
+    if crate::svg::ist_svg(bytes, pfad) {
+        let ordner = pfad.and_then(|p| std::path::Path::new(p).parent());
+        let (px, w, h) = crate::svg::rastern(bytes, ordner, -1, -1, fn_)?;
+        return Ok(rgba_bild(&px, w, h));
+    }
     if let Some(a) = crate::bildlesen::art(bytes) {
         let (px, w, h) = crate::bildlesen::lesen(bytes, a, fn_)?;
-        let img = Image::gen_image_color(w as i32, h as i32, Color::new(0, 0, 0, 0));
-        unsafe { std::ptr::copy_nonoverlapping(px.as_ptr(), img.data as *mut u8, px.len().min((w as usize) * (h as usize) * 4)); }
-        return Ok(img);
+        return Ok(rgba_bild(&px, w, h));
     }
     let art = match bildformat(bytes) {
         Some(a) => a.to_string(),
@@ -90,6 +95,13 @@ fn bild_dekodieren(bytes: &[u8], fn_: &str, pfad: Option<&str>) -> Result<Image,
             None => format!("{}: {} liess sich nicht lesen", fn_, &art[1..]),
         }),
     }
+}
+
+/// RGBA-Punkte (Zeile fuer Zeile) als raylib-Bild.
+fn rgba_bild(px: &[u8], w: u32, h: u32) -> Image {
+    let img = Image::gen_image_color(w as i32, h as i32, Color::new(0, 0, 0, 0));
+    unsafe { std::ptr::copy_nonoverlapping(px.as_ptr(), img.data as *mut u8, px.len().min((w as usize) * (h as usize) * 4)); }
+    img
 }
 
 #[cfg(test)]
@@ -2067,7 +2079,7 @@ fn schrift_laden(rl: &mut RaylibHandle, thread: &RaylibThread, pfad: &str, groes
 
 /// Die Bytes einer Schriftdatei, Sammlungen (.ttc) auf ihre erste Schrift
 /// verkleinert, dazu die Endung, unter der raylib sie lesen soll.
-fn schrift_daten(pfad: &str) -> Result<(Vec<u8>, &'static str), String> {
+pub(crate) fn schrift_daten(pfad: &str) -> Result<(Vec<u8>, &'static str), String> {
     if let Some(name) = pfad.strip_prefix(EINGEBAUT_VORSATZ) {
         return eingebaute_schrift(name).map(|d| (d.to_vec(), ".ttf"))
             .ok_or_else(|| format!("'{}' ist keine eingebaute Schrift", name));
@@ -2215,7 +2227,7 @@ fn eingebauter_pfad(pfad: &str, befehl: &str) -> Result<Option<String>, String> 
 /// ohne französische Akzente ist aber kein Fehler, und stdout gehoert der
 /// Programmausgabe -- ein PRINT-Ergebnis darf nicht zwischen Font-Meldungen
 /// stehen.
-fn ohne_warnungen<T>(f: impl FnOnce() -> T) -> T {
+pub(crate) fn ohne_warnungen<T>(f: impl FnOnce() -> T) -> T {
     use raylib::consts::TraceLogLevel;
     unsafe { raylib::ffi::SetTraceLogLevel(TraceLogLevel::LOG_ERROR as i32); }
     let r = f();
@@ -5185,7 +5197,32 @@ impl Graphics {
     /// ersten Bytes; raylib braucht es als Endung, sonst laedt es nichts.
     pub fn image_from_buffer(&mut self, bytes: &[u8]) -> Result<i64, String> {
         let img = bild_dekodieren(bytes, "IMAGE_FROM_BUFFER", None)?;
-        self.push_tex_from_image(img)
+        let h = self.push_tex_from_image(img)?;
+        if crate::svg::ist_svg(bytes, None) { self.svg_anmelden(h as usize, bytes.to_vec(), None); }
+        Ok(h)
+    }
+
+    /// IMAGE `h` kommt aus einem SVG: gezeichnet in einer anderen Groesse,
+    /// rastert bildschaerfe.rs es dort neu.
+    fn svg_anmelden(&self, h: usize, daten: Vec<u8>, ordner: Option<std::path::PathBuf>) {
+        if let Some(t) = self.textures.get(h) {
+            crate::bildschaerfe::anmelden(h, t.tex.id, std::rc::Rc::new(daten), ordner);
+        }
+    }
+
+    /// IMAGE_LOAD_SVG / IMAGE_FROM_SVG: ein SVG in `breite` x `hoehe`
+    /// rastern (<= 0 = aus dem SVG, eine Seite = Seitenverhaeltnis).
+    pub fn image_svg(&mut self, daten: Vec<u8>, ordner: Option<std::path::PathBuf>, breite: i64, hoehe: i64, fn_: &str) -> Result<i64, String> {
+        let (px, w, h) = crate::svg::rastern(&daten, ordner.as_deref(), breite, hoehe, fn_)?;
+        let h_ = self.push_tex_from_image(rgba_bild(&px, w, h))?;
+        self.svg_anmelden(h_ as usize, daten, ordner);
+        Ok(h_)
+    }
+
+    /// IMAGE_IS_SVG: kommt das Bild (noch) unveraendert aus einem SVG?
+    pub fn image_is_svg(&self, idx: i64, fn_: &str) -> Result<bool, String> {
+        if !self.tex_ok(idx) { return Err(self.tex_fehler(idx, fn_)); }
+        Ok(crate::bildschaerfe::ist_svg(idx as usize))
     }
 
     /// IMAGE_TO_BUFFER: das Bild als PNG-Bytes (raylib schreibt in den
@@ -6068,6 +6105,10 @@ impl Graphics {
         self.textures.push(Tex { tex, img });
         self.tex_frei.push(false);
         let h = (self.textures.len() - 1) as i64;
+        if crate::svg::ist_svg(&bytes, Some(path)) {
+            let ordner = std::path::Path::new(path).parent().map(|o| o.to_path_buf());
+            self.svg_anmelden(h as usize, bytes, ordner);
+        }
         if let Some(st) = stand { self.bild_stand.insert(h, st); }
         self.image_cache.insert(path.to_string(), h);
         if let Ok(abs) = std::fs::canonicalize(path) {
@@ -6119,6 +6160,7 @@ impl Graphics {
     /// Bis 2026.54 zeigte es auf die freigegebene ID -- und damit auf das
     /// naechste Bild, das sie bekam (Bericht 3, D1).
     pub fn image_free(&mut self, idx: i64) -> Result<(), String> {
+        if idx >= 0 { crate::bildschaerfe::abmelden(idx as usize); }
         if let Some(frei) = self.bild_besitzer.get(&idx) {
             if !(idx >= 0 && self.tex_frei.get(idx as usize) == Some(&true)) {
                 return Err(format!("IMAGE_FREE: das Bild {} gehoert einem anderen Handle -- es geht mit {} weg", idx, frei));
@@ -6486,6 +6528,8 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         // ein In-Place-Update der BESTEHENDEN Textur via UpdateTexture (GL-ID
         // bleibt unveraendert bestehen) ist daher moeglich und vermeidet den
         // Unload+Reload-Zyklus komplett.
+        // Bemalt zeigt es nicht mehr nur das SVG (bildschaerfe.rs).
+        crate::bildschaerfe::abmelden(i);
         let mip = self.tex_mipmaps.contains(&i);
         let t = &mut self.textures[i];
         let size = t.img.get_pixel_data_size();
@@ -9092,6 +9136,23 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         self.sichtbar && self.flips == 0 && self.layers.iter().any(|l| !l.cmds.is_empty())
     }
 
+    /// Die Fonts mit ihrer Quelle an schriftschaerfe.rs melden: geladene
+    /// (nicht freigegeben, keine SDF-Schrift, mit Datei) und die
+    /// Ausweich-Schriften. Ein Bitmap-Font (LOADFONT_IMAGE) hat keinen Pfad
+    /// und bleibt, wie er ist.
+    fn schaerfe_anmelden(&self) {
+        let ausweich_zeichen: Vec<String> = self.ausweich.iter()
+            .map(|a| a.zeichen.iter().filter_map(|&c| char::from_u32(c)).collect()).collect();
+        let eigene = self.fonts.iter().enumerate().filter_map(|(i, f)| {
+            if self.font_frei.get(i).copied().unwrap_or(true) || sdf::ist(i as i64) { return None; }
+            let (p, z, _) = self.font_herkunft.get(i)?;
+            Some((f.texture.id, p.as_str(), z.as_str()))
+        });
+        let ausweich = self.ausweich.iter().zip(ausweich_zeichen.iter())
+            .map(|(a, z)| (a.font.texture.id, a.datei.as_str(), z.as_str()));
+        crate::schriftschaerfe::bild_beginnen(eigene.chain(ausweich));
+    }
+
     pub fn flip(&mut self) {
         self.leerlauf_frist();
         self.zeiger_anwenden();
@@ -9110,6 +9171,10 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         self.update_light_uniforms();
         self.update_inst_light_uniforms();
         self.render_shadow_map();
+        // Schrift in jeder Groesse scharf: welche Fonts es jetzt gibt und
+        // woraus sie gebacken sind (schriftschaerfe.rs).
+        self.schaerfe_anmelden();
+        crate::bildschaerfe::bild_beginnen();
         let s = self.scale;
         let clear_color = self.clear_color;
         let mut order: Vec<usize> = (0..self.layers.len()).collect();
@@ -9681,6 +9746,37 @@ fn text_laeufe(h: i64, s: &str, basis_hat: impl Fn(u32) -> bool, ausweich: &[Aus
     laeufe
 }
 
+/// Ein Bild zeichnen wie `draw_texture_pro`. Kommt es aus einem SVG und
+/// erscheint in einer anderen Pixelgroesse, als es gerastert ist, aus einer
+/// Fassung in genau dieser Groesse (bildschaerfe.rs) statt gestreckt. In
+/// einem Renderziel mit Massstab vergroessert die Matrix noch um `RT_MASS`.
+#[allow(clippy::too_many_arguments)]
+fn bild_pro<D: RaylibDraw>(d: &mut D, i: usize, t: &Texture2D, src: Rectangle, dst: Rectangle,
+                           origin: Vector2, ang: f32, tint: Color) {
+    let m = RT_MASS.with(|c| c.get());
+    if let Some((tex, src2)) = crate::bildschaerfe::fuer(i, t.as_ref(), src.into(), dst.width * m, dst.height * m) {
+        unsafe { raylib::ffi::DrawTexturePro(tex, src2, dst.into(), origin.into(), ang, tint.into()); }
+        return;
+    }
+    d.draw_texture_pro(t, src, dst, origin, ang, tint);
+}
+
+/// Ein Lauf in einer geladenen Schrift. Hat sie eine andere Groesse
+/// gebacken, als hier erscheint, kommen die Glyphen aus derselben Schrift in
+/// genau dieser Groesse (schriftschaerfe.rs) -- sonst waere sie skaliert,
+/// verschwommen oder ungleichmaessig duenn. Lage und Vorschub bleiben die von `f`.
+#[allow(clippy::too_many_arguments)]
+fn lauf_ex<D: RaylibDraw>(d: &mut D, h: i64, f: &Font, txt: &str, x: f32, y: f32, size: f32,
+                          spacing: f32, col: Color) {
+    if !sdf::ist(h) && !txt.contains('\n') {
+        if let Some(scharf) = crate::schriftschaerfe::fuer(f.as_ref(), size) {
+            crate::schriftschaerfe::lauf_zeichnen(f.as_ref(), &scharf, txt, x, y, size, spacing, col.into(), true);
+            return;
+        }
+    }
+    sdf::mit(h, || d.draw_text_ex(f, txt, Vector2::new(x, y), size, spacing, col));
+}
+
 /// Text zeichnen, Zeichen ohne Glyphe im gewaehlten Font laufen ueber die
 /// Ausweich-Schriften (dieselbe Aufteilung wie `Graphics::breite_mit`).
 #[allow(clippy::too_many_arguments)]
@@ -9715,7 +9811,7 @@ fn zeichne_text<D: RaylibDraw>(d: &mut D, h: i64, txt: &str, x: f32, y: f32, siz
                 } else {
                     let f = &ausweich[fi - 1].font;
                     let (fsz, dy) = an_pixelschrift(f, sz);
-                    sdf::mit(-1, || d.draw_text_ex(f, &lauf, Vector2::new(cx, y + dy), fsz, sp, col));
+                    lauf_ex(d, -1, f, &lauf, cx, y + dy, fsz, sp, col);
                     cx += f.measure_text(&lauf, fsz, sp).x;
                 }
             }
@@ -9723,7 +9819,7 @@ fn zeichne_text<D: RaylibDraw>(d: &mut D, h: i64, txt: &str, x: f32, y: f32, siz
         }
     };
     if (txt.is_ascii() || ausweich.is_empty()) && !formen_noetig(h, 0, txt) {
-        sdf::mit(h, || d.draw_text_ex(basis, txt, Vector2::new(x, y), size, spacing, col));
+        lauf_ex(d, h, basis, txt, x, y, size, spacing, col);
         return;
     }
     let basis_hat = |c: u32| -> bool {
@@ -9743,7 +9839,7 @@ fn zeichne_text<D: RaylibDraw>(d: &mut D, h: i64, txt: &str, x: f32, y: f32, siz
                 continue;
             }
         }
-        sdf::mit(if fi == 0 { h } else { -1 }, || d.draw_text_ex(f, &lauf, Vector2::new(cx, y), size, spacing, col));
+        lauf_ex(d, if fi == 0 { h } else { -1 }, f, &lauf, cx, y, size, spacing, col);
         cx += f.measure_text(&lauf, size, spacing).x;
     }
 }
@@ -10412,8 +10508,23 @@ fn render_scene<D: RaylibDraw>(
                             Some(f) => {
                                 let fspacing = spacing * s as f32 * scl;
                                 let m = f.measure_text(txt, fsize, fspacing);
-                                sdf::mit(*font, || d.draw_text_pro(f, txt, pos, Vector2::new(m.x / 2.0, m.y / 2.0),
-                                                                   *ang, fsize, fspacing, *col));
+                                // In der Groesse gebacken, in der er erscheint
+                                // (schriftschaerfe.rs) -- gedreht wie DrawTextPro.
+                                let scharf = if sdf::ist(*font) || txt.contains('\n') { None }
+                                    else { crate::schriftschaerfe::fuer(f.as_ref(), fsize) };
+                                if let Some(sch) = scharf {
+                                    unsafe {
+                                        raylib::ffi::rlPushMatrix();
+                                        raylib::ffi::rlTranslatef(pos.x, pos.y, 0.0);
+                                        raylib::ffi::rlRotatef(*ang, 0.0, 0.0, 1.0);
+                                    }
+                                    crate::schriftschaerfe::lauf_zeichnen(f.as_ref(), &sch, txt, -m.x / 2.0, -m.y / 2.0,
+                                                                          fsize, fspacing, (*col).into(), *ang == 0.0);
+                                    unsafe { raylib::ffi::rlPopMatrix(); }
+                                } else {
+                                    sdf::mit(*font, || d.draw_text_pro(f, txt, pos, Vector2::new(m.x / 2.0, m.y / 2.0),
+                                                                       *ang, fsize, fspacing, *col));
+                                }
                             }
                             _ => {
                                 // Default-Font: raylib-Spacing-Konvention = Groesse/10 (wie
@@ -10440,35 +10551,35 @@ fn render_scene<D: RaylibDraw>(
                         let t = &textures[*i].tex;
                         let src = Rectangle::new(0.0, 0.0, t.width as f32, t.height as f32);
                         let dst = Rectangle::new((x * s) as f32, (y * s) as f32, (dw * s) as f32, (dh * s) as f32);
-                        d.draw_texture_pro(t, src, dst, Vector2::zero(), 0.0, Color::WHITE);
+                        bild_pro(d, *i, t, src, dst, Vector2::zero(), 0.0, Color::WHITE);
                     }
                     Cmd::TexturePart(i, sx, sy, sw, sh, dx, dy, dw, dh) => {
                         let src = Rectangle::new(*sx as f32, *sy as f32, *sw as f32, *sh as f32);
                         let dst = Rectangle::new((dx * s) as f32, (dy * s) as f32, (dw * s) as f32, (dh * s) as f32);
-                        d.draw_texture_pro(&textures[*i].tex, src, dst, Vector2::zero(), 0.0, Color::WHITE);
+                        bild_pro(d, *i, &textures[*i].tex, src, dst, Vector2::zero(), 0.0, Color::WHITE);
                     }
                     Cmd::TexturePartEx(i, sx, sy, sw, sh, dx, dy, dw, dh) => {
                         let src = Rectangle::new(*sx as f32, *sy as f32, *sw as f32, *sh as f32);
                         let dst = Rectangle::new((dx * s) as f32, (dy * s) as f32, (dw * s) as f32, (dh * s) as f32);
-                        d.draw_texture_pro(&textures[*i].tex, src, dst, Vector2::zero(), 0.0, Color::WHITE);
+                        bild_pro(d, *i, &textures[*i].tex, src, dst, Vector2::zero(), 0.0, Color::WHITE);
                     }
                     Cmd::TexturePartExTint(i, sx, sy, sw, sh, dx, dy, dw, dh, tint) => {
                         let src = Rectangle::new(*sx as f32, *sy as f32, *sw as f32, *sh as f32);
                         let dst = Rectangle::new((dx * s) as f32, (dy * s) as f32, (dw * s) as f32, (dh * s) as f32);
-                        d.draw_texture_pro(&textures[*i].tex, src, dst, Vector2::zero(), 0.0, *tint);
+                        bild_pro(d, *i, &textures[*i].tex, src, dst, Vector2::zero(), 0.0, *tint);
                     }
                     Cmd::TextureRectTint(i, dx, dy, dw, dh, tint) => {
                         if let Some(t) = textures.get(*i) {
                             let src = Rectangle::new(0.0, 0.0, t.tex.width as f32, t.tex.height as f32);
                             let dst = Rectangle::new((dx * s) as f32, (dy * s) as f32, (dw * s) as f32, (dh * s) as f32);
-                            d.draw_texture_pro(&t.tex, src, dst, Vector2::zero(), 0.0, *tint);
+                            bild_pro(d, *i, &t.tex, src, dst, Vector2::zero(), 0.0, *tint);
                         }
                     }
                     Cmd::TextureRect(i, dx, dy, dw, dh) => {
                         if let Some(t) = textures.get(*i) {
                             let src = Rectangle::new(0.0, 0.0, t.tex.width as f32, t.tex.height as f32);
                             let dst = Rectangle::new((dx * s) as f32, (dy * s) as f32, (dw * s) as f32, (dh * s) as f32);
-                            d.draw_texture_pro(&t.tex, src, dst, Vector2::zero(), 0.0, Color::WHITE);
+                            bild_pro(d, *i, &t.tex, src, dst, Vector2::zero(), 0.0, Color::WHITE);
                         }
                     }
                     Cmd::TextureFlipped(i, x, y, dw, dh, fh, fv) => {
@@ -10477,7 +10588,7 @@ fn render_scene<D: RaylibDraw>(
                         let sh = if *fv { -(t.height as f32) } else { t.height as f32 };
                         let src = Rectangle::new(0.0, 0.0, sw, sh);
                         let dst = Rectangle::new((x * s) as f32, (y * s) as f32, (dw * s) as f32, (dh * s) as f32);
-                        d.draw_texture_pro(t, src, dst, Vector2::zero(), 0.0, Color::WHITE);
+                        bild_pro(d, *i, t, src, dst, Vector2::zero(), 0.0, Color::WHITE);
                     }
                     Cmd::TextureRot(i, cx, cy, ang, scl, tint) => {
                         let t = &textures[*i].tex;
@@ -10486,7 +10597,7 @@ fn render_scene<D: RaylibDraw>(
                         let src = Rectangle::new(0.0, 0.0, t.width as f32, t.height as f32);
                         // dst-Position = Zentrum; origin = halbe Groesse -> Drehung um die Mitte.
                         let dst = Rectangle::new((cx * s) as f32, (cy * s) as f32, w, h);
-                        d.draw_texture_pro(t, src, dst, Vector2::new(w / 2.0, h / 2.0), *ang, *tint);
+                        bild_pro(d, *i, t, src, dst, Vector2::new(w / 2.0, h / 2.0), *ang, *tint);
                     }
                     Cmd::TextureVoll(i, sx, sy, sw, sh, dx, dy, dw, dh, ang, fx, fy, tint) => {
                         let src = Rectangle::new(*sx as f32, *sy as f32,
@@ -10495,14 +10606,14 @@ fn render_scene<D: RaylibDraw>(
                         let (w, h) = ((dw * s) as f32, (dh * s) as f32);
                         // Um die Mitte drehen: Position = Mitte, Ursprung = halbe Groesse.
                         let dst = Rectangle::new((dx * s) as f32 + w / 2.0, (dy * s) as f32 + h / 2.0, w, h);
-                        d.draw_texture_pro(&textures[*i].tex, src, dst, Vector2::new(w / 2.0, h / 2.0), *ang, *tint);
+                        bild_pro(d, *i, &textures[*i].tex, src, dst, Vector2::new(w / 2.0, h / 2.0), *ang, *tint);
                     }
                     Cmd::AtlasDraw(i, sx, sy, sw, sh, dx, dy, dw, dh, fh, fv, tint) => {
                         let src = Rectangle::new(*sx as f32, *sy as f32,
                             if *fh { -(*sw as f32) } else { *sw as f32 },
                             if *fv { -(*sh as f32) } else { *sh as f32 });
                         let dst = Rectangle::new((dx * s) as f32, (dy * s) as f32, (dw * s) as f32, (dh * s) as f32);
-                        d.draw_texture_pro(&textures[*i].tex, src, dst, Vector2::zero(), 0.0, *tint);
+                        bild_pro(d, *i, &textures[*i].tex, src, dst, Vector2::zero(), 0.0, *tint);
                     }
                     Cmd::SpriteDraw(i, sx, sy, sw, sh, dx, dy, dw, dh, fx, fy, tint) => {
                         let src = Rectangle::new(*sx as f32, *sy as f32,

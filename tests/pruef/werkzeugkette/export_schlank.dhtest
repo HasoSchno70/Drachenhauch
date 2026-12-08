@@ -75,8 +75,9 @@ DIM aus AS STRING : aus = lauf$(EXEPATH$(), ["--export", "spiel.dh", "ziel", "--
 PRINT INSTR(zeile$(aus, "Schlank:"), "dhrt-spiel") >= 0
 DIM exe AS STRING : exe = PATHJOIN(CWD$(), "ziel/spiel" + endung)
 ' Seit 2026.31 bringt die Spiel-Laufzeit die eingebauten Schriften mit
-' (+5 MB) -- sie liegt bei knapp drei Vierteln der vollen.
-PRINT "kleiner "; FILESIZE(exe) < FILESIZE(EXEPATH$()) * 8 \ 10
+' (+5 MB) -- sie lag bei knapp vier Fuenfteln der vollen. Seit SVG
+' (resvg samt Textsatz, +4 MB) liegt sie knapp darueber.
+PRINT "kleiner "; FILESIZE(exe) < FILESIZE(EXEPATH$()) * 85 \ 100
 PRINT TRIM$(lauf$(exe, [""]))
 --- datei spiel.dh
 IMPORT "physics2d"

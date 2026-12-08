@@ -283,6 +283,7 @@ Full documentation lives in [docs/en/](docs/en/README.md) — the English transl
 | `g3d` | 3D: camera, models (OBJ/GLTF), skeletal animation, PBR, HDR IBL, shadows, normal maps, picking — see [graphics built-ins](docs/en/builtins-grafik.md) |
 | [`particles`](docs/en/module-particles.md) | particle emitters with gravity, colour gradient over lifetime, five render modes |
 | [`imgfx`](docs/en/module-imgfx.md) | scale, rotate, flip, tint images — including a crisp mode for pixel art |
+| SVG | `LOADIMAGE("logo.svg")`, `IMAGE_FROM_SVG` — drawn at any size, an SVG is rasterised again and stays sharp; fonts too are baked at the size they appear — see [graphics built-ins](docs/en/builtins-grafik.md) |
 | [`g3d`](docs/en/module-g3d.md) | 3D: camera, primitives, models, skeletal animation, lights, shadows, PBR |
 | [`audio`](docs/en/module-audio.md) | on **Kira**: channels, buses, real-time effects (filter/reverb/delay/distortion/compressor/EQ), synthesis, sampler, `.mod`/`.xm` playback, seeking through music (`AUDIO_MUSIC_SEEK`), spatial audio, sample-accurate clock. [Modulators](docs/en/module-audio-modulatoren.md) keep running on the audio thread even when the frame rate drops |
 

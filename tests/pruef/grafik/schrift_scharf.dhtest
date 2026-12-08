@@ -1,0 +1,101 @@
+' Schrift in jeder Groesse scharf (2026-12-08).
+'
+' raylib backt eine Schrift einmal in ihrer Ladegroesse und skaliert das Bild
+' der Buchstaben fuer jede andere: die gui backt ihre Sans in 40 und zeichnet
+' sie in 16, und "beim Verkleinern des Fensters wird die Schrift unscharf oder
+' undeutlich". Jetzt backt die Laufzeit dieselbe Schrift in der Pixelgroesse
+' nach, in der sie erscheint (schriftschaerfe.rs) -- ein Buchstabe aus der
+' 40er-Schrift in 16 sieht Punkt fuer Punkt aus wie aus einer 16er-Schrift.
+'
+' Der zweite Fall ist die Kontrolle: mit DHRT_NO_SHARP_TEXT=1 (skaliert wie
+' bis 2026.60) unterscheiden sich die Bilder -- der Vergleich sieht es also.
+' Format: docs/werkzeuge.md, dhrt test.
+
+=== ein buchstabe aus der 40er-schrift sieht in jeder groesse aus wie gebacken
+SCREEN(260, 60, "S", 1)
+SET_WINDOW_POS(-3000, -3000)
+DIM gross AS INTEGER : gross = LOADFONT("sans", 40)
+DIM groessen AS ARRAY OF INTEGER = [12, 16, 20, 25]
+DIM eigene AS ARRAY OF INTEGER
+DIM i AS INTEGER
+FOR i = 0 TO 3
+    ARRAY_PUSH(eigene, LOADFONT("sans", groessen[i]))
+NEXT
+' Je Groesse einzelne Buchstaben an festen Stellen: so haengt das Bild nur an
+' den Glyphen, nicht am Vorschub (der kommt aus der 40er-Schrift).
+SUB zeichne(skaliert AS BOOLEAN)
+    DIM b AS INTEGER
+    DIM k AS INTEGER
+    DIM z AS INTEGER
+    DIM zeichen AS STRING = "Wgä@"
+    FOR b = 1 TO 4
+        CLS(0)
+        FOR k = 0 TO 3
+            IF skaliert THEN SETFONT(gross) ELSE SETFONT(eigene[k])
+            TEXT_SIZE(groessen[k])
+            FOR z = 0 TO 3
+                TEXT(10 + z * 60 + k * 12, 10 + k * 2, MID$(zeichen, z, 1), &HFFFFFF)
+            NEXT
+        NEXT
+        FLIP()
+    NEXT
+END SUB
+zeichne(TRUE)
+SAVESCREENSHOT("skaliert.png")
+zeichne(FALSE)
+SAVESCREENSHOT("gebacken.png")
+--- nachher
+DIM a AS IMAGE : a = LOADIMAGE("skaliert.png")
+DIM b AS IMAGE : b = LOADIMAGE("gebacken.png")
+DIM x AS INTEGER
+DIM y AS INTEGER
+DIM anders AS INTEGER
+DIM tinte AS INTEGER
+FOR y = 0 TO IMAGEHEIGHT(a) - 1
+    FOR x = 0 TO IMAGEWIDTH(a) - 1
+        IF GETPIXEL(a, x, y) <> GETPIXEL(b, x, y) THEN anders = anders + 1
+        IF (GETPIXEL(b, x, y) BAND &HFFFFFF) <> 0 THEN tinte = tinte + 1
+    NEXT
+NEXT
+PRINT "etwas gezeichnet "; tinte > 200
+PRINT "unterschiede "; anders
+--- erwartet
+etwas gezeichnet TRUE
+unterschiede 0
+
+=== kontrolle: skaliert wie frueher sieht anders aus
+SCREEN(260, 60, "S", 1)
+SET_WINDOW_POS(-3000, -3000)
+DIM gross AS INTEGER : gross = LOADFONT("sans", 40)
+DIM klein AS INTEGER : klein = LOADFONT("sans", 16)
+SUB zeichne(f AS INTEGER)
+    DIM b AS INTEGER
+    FOR b = 1 TO 3
+        CLS(0)
+        SETFONT(f)
+        TEXT_SIZE(16)
+        TEXT(10, 10, "W", &HFFFFFF)
+        TEXT(70, 10, "g", &HFFFFFF)
+        FLIP()
+    NEXT
+END SUB
+zeichne(gross)
+SAVESCREENSHOT("skaliert.png")
+zeichne(klein)
+SAVESCREENSHOT("gebacken.png")
+--- nachher
+DIM a AS IMAGE : a = LOADIMAGE("skaliert.png")
+DIM b AS IMAGE : b = LOADIMAGE("gebacken.png")
+DIM x AS INTEGER
+DIM y AS INTEGER
+DIM anders AS INTEGER
+FOR y = 0 TO IMAGEHEIGHT(a) - 1
+    FOR x = 0 TO IMAGEWIDTH(a) - 1
+        IF GETPIXEL(a, x, y) <> GETPIXEL(b, x, y) THEN anders = anders + 1
+    NEXT
+NEXT
+PRINT "unterschiede ueber 10 "; anders > 10
+--- umgebung
+DHRT_NO_SHARP_TEXT=1
+--- erwartet
+unterschiede ueber 10 TRUE
