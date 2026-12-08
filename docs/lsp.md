@@ -150,6 +150,21 @@ ausgepackten `.vsix` mit einem nachgebauten `vscode` und prüft genau das;
 Erweiterung anfasst. In VS Code startet `F5` im Ordner
 `vscode-drachenhauch` einen Extension Development Host.
 
+Den echten Editor prüft `test/echt.js` -- lokal, mit dem installierten VS
+Code, nicht in der CI:
+
+```bash
+node test/echt.js ../rust/drachenhauch_runtime/target/release/dhrt.exe
+```
+
+Es startet VS Code mit eigenem Profil in einem Ordner auf Zeit (die
+Einstellungen und Erweiterungen des Nutzers bleiben unberührt) und prüft
+dort Sprache, Befehle, Diagnose und Hover des Sprachservers, F5 ohne
+`launch.json` bis zum Haltepunkt samt Stapel, Variable und Ausdruck, und
+Strg+F5 ohne Halt. Ein zweites Argument nimmt statt des Ordners das
+ausgepackte `.vsix` (`.../extension`). Vor einer Veröffentlichung laufen
+lassen.
+
 ### Veröffentlichen
 
 Die Erweiterung hat eine eigene Fassung (`version` in `package.json`), mit

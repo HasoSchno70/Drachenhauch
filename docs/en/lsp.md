@@ -146,6 +146,21 @@ with a stand-in `vscode` and checks exactly that;
 extension. In VS Code, `F5` in the folder `vscode-drachenhauch` starts an
 Extension Development Host.
 
+The real editor is checked by `test/echt.js` -- locally, with the installed
+VS Code, not in CI:
+
+```bash
+node test/echt.js ../rust/drachenhauch_runtime/target/release/dhrt.exe
+```
+
+It starts VS Code with a profile of its own in a temporary folder (the
+user's settings and extensions stay untouched) and checks there the
+language, the commands, diagnostics and hover of the language server, F5
+without a `launch.json` up to the breakpoint with stack, variable and
+expression, and Ctrl+F5 without stopping. A second argument takes the
+unpacked `.vsix` (`.../extension`) instead of the folder. Run it before
+publishing.
+
 ### Publishing
 
 The extension has a version of its own (`version` in `package.json`), with
