@@ -62,7 +62,7 @@ MODEL_ANIMATE_BLEND(robot, anims, 0, 0, 9999, 0, 0.5)
 --- argumente
 {sammlung}/../../../examples/assets/robot.glb
 --- fehler
-MODEL_ANIMATE_BLEND: Animations-Index 9999 ausserhalb [0..13]
+MODEL_ANIMATE_BLEND: Animation 9999 ausserhalb [0..13]
 
 === model animate blend invalid model raises
 IMPORT "g3d"
