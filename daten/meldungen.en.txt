@@ -2493,3 +2493,9 @@ dhrt --export: --symbol braucht eine Datei (.ico oder ein Bild, etwa .png)	dhrt 
 das Symbol liess sich nicht in '{}' schreiben: {}	the icon could not be written into '{}': {}
 Hinweis: --symbol wirkt nur unter Windows (Symbol der .exe) -- unter macOS und Linux gibt die Datei selbst kein Symbol her	Note: --symbol only has an effect on Windows (icon of the .exe) -- on macOS and Linux the file itself carries no icon
 PNG fuer das Symbol ging nicht	PNG for the icon failed
+# ---------------------------------------------------------------- SVG (svg.rs)
+{}: SVG nicht lesbar: {}	{}: SVG not readable: {}
+{}: {}x{} Punkte sind zu viel fuer ein Bild (hoechstens 8192x8192)	{}: {}x{} pixels are too many for an image (at most 8192x8192)
+{}: kein Bild mit {}x{} Punkten moeglich	{}: no image with {}x{} pixels possible
+{}: der Text ist kein SVG (er muss mit <svg oder <?xml beginnen)	{}: the text is not an SVG (it must start with <svg or <?xml)
+{}: '{}' ist kein SVG	{}: '{}' is not an SVG

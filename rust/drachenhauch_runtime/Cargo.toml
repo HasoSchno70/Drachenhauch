@@ -64,6 +64,10 @@ rustybuzz = { version = "0.20", optional = true }
 # Masse einer Glyphe aus der Schriftdatei (FONT_GLYPH_BOX, FONT_BASELINE) --
 # dieselbe Fassung, die rustybuzz ohnehin mitbringt.
 ttf-parser = { version = "0.25", optional = true }
+# SVG lesen und rastern (svg.rs): LOADIMAGE("x.svg"), IMAGE_LOAD_SVG, und ein
+# SVG-Bild bleibt in jeder gezeichneten Groesse scharf (bildschaerfe.rs).
+# Reines Rust, Apache-2.0 OR MIT. Ohne memmap-fonts (gibt es im Browser nicht).
+resvg = { version = "0.51", optional = true, default-features = false, features = ["text", "system-fonts", "svgz", "raster-images"] }
 # Animierte GIFs schreiben (IMAGE_SAVE_GIF). raylib kann sie nur LESEN.
 # Pure-Rust (LZW ueber weezl, Farbreduktion ueber color_quant), keine
 # C-Toolchain -> ungated wie die anderen reinen Rust-Crates.
@@ -258,7 +262,7 @@ raylib = { package = "sola-raylib", version = "6.4", optional = true, default-fe
 [features]
 default = []
 # Grafik (raylib: Fenster/GL/Input) + Audio (Kira: src/audio.rs) + native Dialoge.
-graphics = ["dep:raylib", "dep:kira", "dep:cpal", "webcam", "dep:image-webp", "dep:tiff", "dep:mint", "dep:symphonia", "dep:xmrs", "dep:xmrsplayer", "dep:ttf-parser", "dep:rustybuzz", "a11y", "tray"]
+graphics = ["dep:raylib", "dep:kira", "dep:cpal", "webcam", "dep:image-webp", "dep:tiff", "dep:mint", "dep:symphonia", "dep:xmrs", "dep:xmrsplayer", "dep:ttf-parser", "dep:rustybuzz", "a11y", "tray", "svg"]
 # Grafik ueber OpenGL ES 3.0 statt OpenGL 3.3 -- fuer den Raspberry Pi (Pi 4/5
 # bieten ES 3.1, aber nur OpenGL 2.1/3.1). Dieselbe Sprache wie WebGL 2:
 # graphics.rs schreibt die Shader beim Laden auf `#version 300 es` um. Nur
@@ -272,6 +276,9 @@ a11y = ["dep:accesskit", "dep:accesskit_windows", "dep:accesskit_macos", "dep:ac
 # (zbus). Eigenes Feature wie a11y: so laeuft `dhrt pruef tray` auch in den
 # Bauten der CI ohne Grafik. Windows braucht dafuer nichts Zusaetzliches.
 tray = ["dep:zbus"]
+# SVG (resvg) als eigenes Feature ohne raylib: so laufen die Rust-Tests von
+# svg.rs auch im CI-Job ohne Grafik. `graphics` schaltet es ein.
+svg = ["dep:resvg"]
 # Native OS-Dialoge (rfd) -- vom graphics-Feature GETRENNT, weil sie es im
 # Web-Build blockieren: rfd zieht js-sys/wasm-bindgen in einer Version nach,
 # die cpals WebAudio-Host nicht mehr uebersetzt. Auf dem Desktop immer mit

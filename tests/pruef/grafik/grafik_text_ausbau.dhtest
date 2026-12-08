@@ -33,6 +33,9 @@ DE8937040044 ohne
 ' Die gewoehnliche verschwimmt (viele graue Punkte am Rand), die SDF-Schrift
 ' hat eine Kante von gut einem Punkt. Die gewoehnliche steht NACH der
 ' SDF-Schrift im selben Bild: bliebe ihr Shader an, waere sie auch scharf.
+' Seit 2026-12-08 backt die Laufzeit eine gewoehnliche Schrift in der Groesse
+' nach, in der sie erscheint (schriftschaerfe.rs) -- verglichen wird darum mit
+' dem alten, skalierten Weg (DHRT_NO_SHARP_TEXT=1).
 DIM pfad AS STRING : pfad = ARG$(0)
 SCREEN(400, 200, "t")
 DIM sdf AS INTEGER : sdf = LOADFONT_SDF(pfad, 16)
@@ -72,6 +75,7 @@ PRINT "gewoehnliche verschwimmt "; ng > 1500
 {sammlung}/../../../spiele/circuitrunner/assets/font.ttf
 --- umgebung
 DHRT_FRAMES=60
+DHRT_NO_SHARP_TEXT=1
 --- erwartet
 beide gezeichnet TRUE
 sdf scharf TRUE
