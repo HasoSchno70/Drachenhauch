@@ -917,7 +917,7 @@ fn main_innen() -> ExitCode {
 /// Ebene zu weit links und war damit in 26 Beispieldateien anderer Meinung
 /// als der Hausstil.
 #[derive(PartialEq, Clone, Copy)]
-enum Block { Select, Case, Andere }
+enum Block { Select, Case, Andere, Schnittstelle }
 
 /// Ist dieses Token ein Schluesselwort (und nicht Name, Zahl, Text, Zeichen)?
 fn ist_schluesselwort(t: lexer::Tt) -> bool {
@@ -990,6 +990,15 @@ fn schluesselwoerter_gross(quelle: &str, toks: &[lexer::Token]) -> Vec<String> {
 /// Die Woerter einer `DECLARE ... LIB`-Zeile, die gross gehoeren, obwohl sie
 /// keine Schluesselwoerter sind (Indizes in `toks`): DECLARE, LIB, ALIAS,
 /// BYVAL und die Typwoerter hinter AS (`LONG`, `ZEIGER`, `TEXT` ...).
+/// Beginnt bei `i` der Kopf einer Schnittstelle (`INTERFACE Name`,
+/// `INTERFACE Name EXTENDS ...`)? Wie `Parser::ist_interface_kopf`.
+fn ist_interface_kopf(toks: &[lexer::Token], i: usize) -> bool {
+    use lexer::Tt;
+    toks[i].tt == Tt::Ident && matches!(&toks[i].val, lexer::Val::Str(v) if v == "interface")
+        && toks.get(i + 1).is_some_and(|t| t.tt == Tt::Ident)
+        && toks.get(i + 2).is_none_or(|t| matches!(t.tt, Tt::Newline | Tt::Colon | Tt::Eof | Tt::Extends))
+}
+
 fn declare_woerter(toks: &[lexer::Token]) -> std::collections::HashSet<usize> {
     use lexer::Tt;
     let wert = |t: &lexer::Token| match &t.val { lexer::Val::Str(v) => v.clone(), _ => String::new() };
@@ -997,6 +1006,23 @@ fn declare_woerter(toks: &[lexer::Token]) -> std::collections::HashSet<usize> {
     let mut i = 0;
     while i < toks.len() {
         let zeilenanfang = i == 0 || matches!(toks[i - 1].tt, Tt::Newline | Tt::Colon);
+        // INTERFACE und IMPLEMENTS sind Woerter im Zusammenhang wie DECLARE:
+        // `INTERFACE Name` am Anfang, `END INTERFACE`, `IMPLEMENTS` im Kopf
+        // einer Klasse. Eine Variable `interface` bleibt, wie sie ist.
+        if zeilenanfang && ist_interface_kopf(toks, i) { aus.insert(i); }
+        if toks[i].tt == Tt::End && toks.get(i + 1).is_some_and(|t| t.tt == Tt::Ident && wert(t) == "interface")
+            && toks.get(i + 2).is_none_or(|t| matches!(t.tt, Tt::Newline | Tt::Colon | Tt::Eof)) {
+            aus.insert(i + 1);
+        }
+        if zeilenanfang && toks[i].tt == Tt::Class {
+            let mut j = i + 1;
+            while j < toks.len() && !matches!(toks[j].tt, Tt::Newline | Tt::Colon | Tt::Eof) {
+                if toks[j].tt == Tt::Ident && wert(&toks[j]) == "implements" && toks[j - 1].tt == Tt::Ident {
+                    aus.insert(j);
+                }
+                j += 1;
+            }
+        }
         if zeilenanfang && toks[i].tt == Tt::Ident && wert(&toks[i]) == "declare"
             && toks.get(i + 1).is_some_and(|t| matches!(t.tt, Tt::Sub | Tt::Function)) {
             aus.insert(i);
@@ -1070,10 +1096,10 @@ fn neu_einruecken(zeilen: &[String], toks: &[lexer::Token], einheit: &str) -> Ve
     // darf auf `_` enden (`DIM my_var`), und dann waere die naechste Zeile
     // faelschlich eine Fortsetzung. Der Lexer kennt den Unterschied, weil er
     // `_` nur direkt vor dem Zeilenende als Fortsetzung liest.
-    struct LZeile { erste: usize, letzte: usize, toks: Vec<lexer::Tt> }
+    struct LZeile { erste: usize, letzte: usize, toks: Vec<lexer::Tt>, schnittstelle: bool }
     let mut logisch: Vec<LZeile> = Vec::new();
     let mut offen: Option<LZeile> = None;
-    for t in toks {
+    for (k, t) in toks.iter().enumerate() {
         match t.tt {
             Newline => {
                 if let Some(mut z) = offen.take() { z.letzte = t.line.max(z.letzte); logisch.push(z); }
@@ -1081,7 +1107,8 @@ fn neu_einruecken(zeilen: &[String], toks: &[lexer::Token], einheit: &str) -> Ve
             Eof => {}
             tt => match &mut offen {
                 Some(z) => { z.letzte = t.line.max(z.letzte); z.toks.push(tt); }
-                None => offen = Some(LZeile { erste: t.line, letzte: t.line, toks: vec![tt] }),
+                None => offen = Some(LZeile { erste: t.line, letzte: t.line, toks: vec![tt],
+                                              schnittstelle: ist_interface_kopf(toks, k) }),
             },
         }
     }
@@ -1132,8 +1159,12 @@ fn neu_einruecken(zeilen: &[String], toks: &[lexer::Token], einheit: &str) -> Ve
             raus.push(zeilen[k - 1].trim_end().to_string());
         }
 
-        // 3. Was oeffnet diese Zeile?
+        // 3. Was oeffnet diese Zeile? In einer Schnittstelle stehen nur
+        //    Koepfe ohne END -- die oeffnen nichts.
+        if z.schnittstelle { stapel.push(Block::Schnittstelle); }
+        let in_schnittstelle = stapel.last() == Some(&Block::Schnittstelle);
         match erstes {
+            Some(Sub) | Some(Function) | Some(Property) if in_schnittstelle => {}
             Some(Select) => stapel.push(Block::Select),
             Some(Case) => stapel.push(Block::Case),
             Some(For) | Some(While) | Some(Sub) | Some(Function) | Some(Class)

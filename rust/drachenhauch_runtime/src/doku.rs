@@ -369,6 +369,17 @@ pub fn grammatik(wurzel: &Path) -> Result<Value, String> {
         {"name": "constant.numeric.drachenhauch", "match": "\\b[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?\\b"},
         {"name": "constant.language.boolean.drachenhauch", "match": wort(&bools)},
         {"name": "storage.type.drachenhauch", "match": wort(&typen)},
+        // INTERFACE und IMPLEMENTS sind keine Schluesselwoerter (eine
+        // Variable `interface` bleibt erlaubt) -- gefaerbt nur dort, wo sie
+        // etwas bedeuten: am Kopf einer Schnittstelle, in END INTERFACE und
+        // im Kopf einer Klasse.
+        {"match": "(?i)^\\s*(INTERFACE)(?=\\s+[A-Za-z_][A-Za-z0-9_]*\\s*($|'|:|EXTENDS\\b))",
+         "captures": {"1": {"name": "keyword.declaration.drachenhauch"}}},
+        {"match": "(?i)\\b(END)\\s+(INTERFACE)\\b",
+         "captures": {"1": {"name": "keyword.control.drachenhauch"}, "2": {"name": "keyword.declaration.drachenhauch"}}},
+        {"match": "(?i)^\\s*(CLASS)\\s+[A-Za-z_][A-Za-z0-9_]*(?:\\s+(EXTENDS)\\s+[A-Za-z_][A-Za-z0-9_.]*)?\\s+(IMPLEMENTS)\\b",
+         "captures": {"1": {"name": "keyword.declaration.drachenhauch"}, "2": {"name": "keyword.declaration.drachenhauch"},
+                      "3": {"name": "keyword.declaration.drachenhauch"}}},
         {"name": "keyword.declaration.drachenhauch", "match": wort(&decl)},
         {"name": "keyword.control.drachenhauch", "match": wort(&control)},
         {"name": "support.function.dollar.drachenhauch", "match": format!("(?i)\\b({})\\$", alternativen(&dollar))},
@@ -400,7 +411,7 @@ fn grammatik_main(pruefen: bool) -> ExitCode {
 /// `dim` fehlen mit Absicht: das sind Innereien.
 const ARTEN: &[(&str, &str)] = &[
     ("const", "Konstanten"), ("enum", "Aufzaehlungen"), ("struct", "Strukturen"),
-    ("class", "Klassen"), ("function", "Funktionen"), ("sub", "Prozeduren"),
+    ("interface", "Schnittstellen"), ("class", "Klassen"), ("function", "Funktionen"), ("sub", "Prozeduren"),
 ];
 
 fn ist_privat(zeilen: &[&str], zeile: usize) -> bool {

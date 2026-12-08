@@ -341,6 +341,35 @@ Eine FUNCTION	A FUNCTION
 Eine SUB	A SUB
 Eine CLASS	A CLASS
 Diese Deklaration	This declaration
+# ---------------------------------------------------------------- Schnittstellen (INTERFACE, IMPLEMENTS)
+Erst EXTENDS, dann IMPLEMENTS: CLASS Kreis EXTENDS Form IMPLEMENTS Zeichenbar	First EXTENDS, then IMPLEMENTS: CLASS Kreis EXTENDS Form IMPLEMENTS Zeichenbar
+Eine Klasse hat nur eine Elternklasse. Mehrere Vertraege sagt sie mit IMPLEMENTS zu: CLASS Kreis EXTENDS Form IMPLEMENTS Zeichenbar, Speicherbar	A class has only one parent class. It promises several contracts with IMPLEMENTS: CLASS Kreis EXTENDS Form IMPLEMENTS Zeichenbar, Speicherbar
+Erwartet den Namen einer Schnittstelle nach {}	Expected the name of an interface after {}
+Erwartet den Namen der Schnittstelle nach INTERFACE	Expected the name of the interface after INTERFACE
+Eine Schnittstelle erbt mit EXTENDS: INTERFACE Element EXTENDS Zeichenbar, Speicherbar	An interface inherits with EXTENDS: INTERFACE Element EXTENDS Zeichenbar, Speicherbar
+In einer Schnittstelle steht nur der Kopf -- END {} entfaellt (der Rumpf kommt in die Klasse, die sie zusagt)	An interface holds only the head -- END {} is left out (the body goes into the class that promises it)
+END INTERFACE erwartet, Programmende erreicht	END INTERFACE expected, end of program reached
+Init gehoert nicht in eine Schnittstelle -- wie ein Objekt entsteht, bestimmt die Klasse	Init does not belong in an interface -- how an object is created is up to the class
+Felder (DIM) gibt es in einer Schnittstelle nicht -- dort stehen nur Koepfe von SUB, FUNCTION und PROPERTY	An interface has no fields (DIM) -- it holds only heads of SUB, FUNCTION and PROPERTY
+Konstanten gibt es in einer Schnittstelle nicht -- dort stehen nur Koepfe von SUB, FUNCTION und PROPERTY	An interface has no constants -- it holds only heads of SUB, FUNCTION and PROPERTY
+Operatoren gibt es in einer Schnittstelle nicht -- dort stehen nur Koepfe von SUB, FUNCTION und PROPERTY	An interface has no operators -- it holds only heads of SUB, FUNCTION and PROPERTY
+ABSTRACT entfaellt in einer Schnittstelle -- jeder Kopf dort ist schon nur angekuendigt	ABSTRACT is left out in an interface -- every head there is only announced anyway
+Unerwartet in INTERFACE (erlaubt: Koepfe von SUB, FUNCTION, PROPERTY GET/SET, ohne Rumpf)	Unexpected in INTERFACE (allowed: heads of SUB, FUNCTION, PROPERTY GET/SET, without a body)
+Der Name '{}' ist schon als Klasse oder Schnittstelle deklariert	The name '{}' is already declared as a class or interface
+Der Name '{}' ist schon in {} als Klasse oder Schnittstelle deklariert -- eine von beiden umbenennen	The name '{}' is already declared in {} as a class or interface -- rename one of them
+INTERFACE {} EXTENDS {}: {} ist keine Schnittstelle -- eine Schnittstelle erbt nur von Schnittstellen	INTERFACE {} EXTENDS {}: {} is not an interface -- an interface inherits only from interfaces
+CLASS {} IMPLEMENTS {}: {} ist keine Schnittstelle -- von einer Klasse erbt man mit EXTENDS	CLASS {} IMPLEMENTS {}: {} is not an interface -- a class is inherited with EXTENDS
+Schnittstelle '{}' nicht gefunden (hinter {} von {}).{}	Interface '{}' not found (after {} of {}).{}
+CLASS {} EXTENDS {}: {} ist eine Schnittstelle -- die sagt eine Klasse mit IMPLEMENTS zu: CLASS {} IMPLEMENTS {}	CLASS {} EXTENDS {}: {} is an interface -- a class promises it with IMPLEMENTS: CLASS {} IMPLEMENTS {}
+Zyklische Vererbung: Schnittstelle {} erbt ueber EXTENDS von sich selbst	Cyclic inheritance: interface {} inherits from itself through EXTENDS
+INTERFACE {}: {} steht in {} und {} in verschiedener Form -- {} / {}	INTERFACE {}: {} appears in {} and {} in different forms -- {} / {}
+{}.{} passt nicht zu {} -- verlangt: {}, steht da: {}	{}.{} does not match {} -- required: {}, found: {}
+{} sagt {} zu, aber {} fehlt -- verlangt: {}	{} promises {}, but {} is missing -- required: {}
+{} sagt ueber {} {} zu, aber {} fehlt -- verlangt: {}	{1} promises {3} through {2}, but {4} is missing -- required: {5}
+{} hat kein Mitglied '{}' -- ueber eine Schnittstelle sind nur ihre Methoden und PROPERTYs erreichbar.{}	{} has no member '{}' -- through an interface only its methods and PROPERTYs can be reached.{}
+NEW {}: {} ist eine Schnittstelle, kein Bauplan -- NEW geht auf eine Klasse, die sie zusagt (CLASS ... IMPLEMENTS {})	NEW {}: {} is an interface, not a blueprint -- NEW works on a class that promises it (CLASS ... IMPLEMENTS {})
+{} (eine Klasse mit IMPLEMENTS {})	{} (a class with IMPLEMENTS {})
+{}: erwartet {} (eine Klasse mit IMPLEMENTS {}), erhalten {}	{}: expected {} (a class with IMPLEMENTS {}), got {}
 # ---------------------------------------------------------------- Umsteiger
 '{}' heisst in Drachenhauch {}	'{}' is called {} in Drachenhauch
 heisst in Drachenhauch {}	is called {} in Drachenhauch

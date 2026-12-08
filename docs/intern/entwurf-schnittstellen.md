@@ -1,5 +1,17 @@
 # Entwurf: Schnittstellen (INTERFACE / IMPLEMENTS)
 
+> **Stand 08.12.2026: Weg C ist gebaut** -- `INTERFACE … END INTERFACE`,
+> `CLASS … IMPLEMENTS`, Regeln 1 bis 9 aus Abschnitt 4 (beschrieben in
+> [sprache.md](../sprache.md#schnittstellen-interface-und-implements),
+> Prüfsammlung `tests/pruef/sprache/schnittstellen.dhtest`, Beispiel
+> `examples/227_schnittstellen.dh`). Die Laufzeit führt die Zusagen einer
+> Klasse hinter ihren Vorfahren in `Layout::vorfahren`; `IS`, die Prüfung
+> einer Zuweisung und `ARRAY OF` brauchten dafür keinen neuen Weg. Offen
+> aus Regel 8: benannte Argumente bei Methoden gehen auch über eine
+> Schnittstelle noch nicht. Eine falsche Zuweisung an eine Schnittstelle
+> meldet `--check` wie bei Klassen als Warnung, nicht als Fehler.
+> Der Rest des Papiers ist der Stand davor.
+
 > **Stand 22.10.2026: Weg B und Weg F sind gebaut** (Klassentypen werden
 > geprüft; der Maschinencode kennt mehrere Klassen an einer Stelle,
 > Abschnitt 4), Weg C bis E nicht. **Die Proben für Weg C sind gemacht**

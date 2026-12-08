@@ -101,6 +101,17 @@ END CLASS
 DIM pet AS Animal : pet = NEW Dog("Rex")    ' DIM alone leaves it NIL
 PRINT pet.Sound()
 
+INTERFACE Named                     ' a contract: heads only, no END SUB
+    FUNCTION Label() AS STRING
+END INTERFACE
+CLASS Cat EXTENDS Animal IMPLEMENTS Named   ' first EXTENDS, then IMPLEMENTS
+    FUNCTION Label() AS STRING
+        RETURN "cat " + name
+    END FUNCTION
+END CLASS
+DIM tag AS Named : tag = NEW Cat("Mia")    ' takes any class that promises Named
+PRINT tag.Label(); " "; tag IS Named
+
 SELECT CASE count
     CASE 0
         PRINT "zero"

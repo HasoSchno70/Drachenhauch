@@ -1,0 +1,688 @@
+' Schnittstellen: INTERFACE ... END INTERFACE und CLASS ... IMPLEMENTS
+' (docs/intern/entwurf-schnittstellen.md, Weg C; docs/sprache.md,
+' "Schnittstellen"). Zuordnung ueber den Namen, die Form muss genau stimmen,
+' eine Klasse mit offenem ABSTRACT darf den Rest ihren Unterklassen lassen.
+' Die Laufzeit fuehrt die Zusagen in `Layout::vorfahren` -- IS, die Pruefung
+' einer Zuweisung und ARRAY OF/MAP OF fragen dieselbe Liste.
+' Format: docs/werkzeuge.md.
+
+=== zwei klassen ein vertrag
+INTERFACE Zeichenbar
+    SUB zeichnen(cr AS INTEGER)
+    FUNCTION treffer(x AS FLOAT, y AS FLOAT) AS BOOLEAN
+END INTERFACE
+CLASS Kreis IMPLEMENTS Zeichenbar
+    DIM r AS FLOAT
+    SUB Init(r AS FLOAT)
+        Self.r = r
+    END SUB
+    SUB zeichnen(farbe AS INTEGER)
+        PRINT "Kreis "; r; " in "; farbe
+    END SUB
+    ' Die Parameternamen duerfen abweichen.
+    FUNCTION treffer(px AS FLOAT, py AS FLOAT) AS BOOLEAN
+        RETURN px * px + py * py <= r * r
+    END FUNCTION
+END CLASS
+CLASS Text IMPLEMENTS Zeichenbar
+    DIM t AS STRING
+    SUB zeichnen(cr AS INTEGER)
+        PRINT "Text "; t
+    END SUB
+    FUNCTION treffer(x AS FLOAT, y AS FLOAT) AS BOOLEAN
+        RETURN FALSE
+    END FUNCTION
+END CLASS
+DIM auswahl AS ARRAY OF Zeichenbar : auswahl = []
+ARRAY_PUSH(auswahl, NEW Kreis(2.0))
+DIM tx AS Text = NEW Text()
+tx.t = "hallo"
+ARRAY_PUSH(auswahl, tx)
+DIM z AS Zeichenbar
+FOR EACH z IN auswahl
+    z.zeichnen(7)
+    PRINT z.treffer(1.0, 1.0); " "; TYPEOF(z); " "; z IS Zeichenbar; " "; z IS Kreis
+NEXT
+' Ohne Klammern eine gebundene Methode, wie bei Klassen.
+DIM m AS FUNCREF = auswahl[1].zeichnen
+m(3)
+z = NIL
+PRINT z IS NIL
+--- erwartet
+Kreis 2.0 in 7
+TRUE KREIS TRUE TRUE
+Text hallo
+FALSE TEXT TRUE FALSE
+Text hallo
+TRUE
+
+=== schnittstellen erben von mehreren
+INTERFACE Zeichenbar
+    SUB zeichnen()
+END INTERFACE
+INTERFACE Speicherbar
+    FUNCTION speichern() AS STRING
+END INTERFACE
+INTERFACE Element EXTENDS Zeichenbar, Speicherbar
+    FUNCTION id() AS INTEGER
+END INTERFACE
+CLASS Bauteil IMPLEMENTS Element
+    SUB zeichnen()
+        PRINT "bauteil"
+    END SUB
+    FUNCTION speichern() AS STRING
+        RETURN "B1"
+    END FUNCTION
+    FUNCTION id() AS INTEGER
+        RETURN 7
+    END FUNCTION
+END CLASS
+CLASS Notiz IMPLEMENTS Speicherbar
+    FUNCTION speichern() AS STRING
+        RETURN "N"
+    END FUNCTION
+END CLASS
+DIM e AS Element = NEW Bauteil()
+' Ueber Element sind auch die geerbten Koepfe erreichbar.
+e.zeichnen()
+PRINT e.speichern(); " "; e.id()
+DIM s AS Speicherbar = e
+PRINT s.speichern()
+PRINT e IS Zeichenbar; " "; e IS Speicherbar; " "; e IS Element
+DIM n AS Speicherbar = NEW Notiz()
+PRINT n IS Speicherbar; " "; n IS Element; " "; n IS Zeichenbar
+DIM alle AS MAP OF Speicherbar
+alle["b"] = e
+alle["n"] = n
+PRINT alle["b"].speichern(); alle["n"].speichern()
+--- erwartet
+bauteil
+B1 7
+B1
+TRUE TRUE TRUE
+TRUE FALSE FALSE
+B1N
+
+=== geerbte methoden und zusagen zaehlen mit
+INTERFACE Benannt
+    FUNCTION name() AS STRING
+END INTERFACE
+CLASS Tier
+    FUNCTION name() AS STRING
+        RETURN "tier"
+    END FUNCTION
+END CLASS
+' Hund erfuellt die Zusage mit der Methode seiner Elternklasse ...
+CLASS Hund EXTENDS Tier IMPLEMENTS Benannt
+END CLASS
+' ... und Dackel erbt die Zusage von Hund.
+CLASS Dackel EXTENDS Hund
+    FUNCTION name() AS STRING
+        RETURN "dackel"
+    END FUNCTION
+END CLASS
+DIM b AS Benannt = NEW Hund()
+PRINT b.name()
+b = NEW Dackel()
+PRINT b.name(); " "; b IS Benannt
+DIM t AS Tier = NEW Tier()
+PRINT t IS Benannt
+--- erwartet
+tier
+dackel TRUE
+FALSE
+
+=== abstrakte klasse ueberlaesst den rest der unterklasse
+INTERFACE Werkzeug
+    SUB druecken(x AS INTEGER)
+    SUB loslassen()
+END INTERFACE
+CLASS Basis IMPLEMENTS Werkzeug
+    SUB loslassen()
+        PRINT "los"
+    END SUB
+    ABSTRACT SUB druecken(x AS INTEGER)
+END CLASS
+CLASS Stift EXTENDS Basis
+    SUB druecken(x AS INTEGER)
+        PRINT "stift "; x
+    END SUB
+END CLASS
+DIM w AS Werkzeug = NEW Stift()
+w.druecken(4)
+w.loslassen()
+--- erwartet
+stift 4
+los
+
+=== eine fertige unterklasse muss erfuellen
+INTERFACE Werkzeug
+    SUB druecken(x AS INTEGER)
+    SUB loslassen()
+END INTERFACE
+CLASS Basis IMPLEMENTS Werkzeug
+    SUB loslassen()
+    END SUB
+    ABSTRACT SUB vorschau()
+END CLASS
+CLASS Stift EXTENDS Basis
+    SUB vorschau()
+    END SUB
+END CLASS
+--- fehler
+fall.dh:10: Compile-Fehler: STIFT sagt ueber BASIS WERKZEUG zu, aber druecken fehlt -- verlangt: SUB druecken(x AS INTEGER)
+
+=== eine methode fehlt
+INTERFACE Zeichenbar
+    SUB zeichnen(cr AS INTEGER)
+    FUNCTION treffer(x AS FLOAT, y AS FLOAT) AS BOOLEAN
+END INTERFACE
+CLASS Widerstand IMPLEMENTS Zeichenbar
+    SUB zeichnen(cr AS INTEGER)
+    END SUB
+END CLASS
+--- fehler
+fall.dh:5: Compile-Fehler: WIDERSTAND sagt ZEICHENBAR zu, aber treffer fehlt -- verlangt: FUNCTION treffer(x AS FLOAT, y AS FLOAT) AS BOOLEAN
+
+=== die form muss genau stimmen
+' Je ein Unterschied: Parametertyp, BYREF, Rueckgabetyp, SUB statt FUNCTION,
+' Zahl der Parameter.
+IMPORT "helfer.dh"
+DIM faelle AS ARRAY OF STRING = ["SUB f(x AS FLOAT)", "SUB f(BYREF x AS INTEGER)", _
+    "FUNCTION g() AS STRING", "SUB g()", "SUB f(x AS INTEGER, y AS INTEGER)"]
+DIM k AS STRING
+FOR EACH k IN faelle
+    DIM rumpf AS STRING = IIF(LEFT$(k, 3) = "SUB", "END SUB", "RETURN " + CHR$(34) + CHR$(34) + CHR$(10) + "END FUNCTION")
+    DIM andere AS STRING = IIF(INSTR(k, " f(") >= 0, "FUNCTION g() AS INTEGER" + CHR$(10) + "RETURN 1" + CHR$(10) + "END FUNCTION", _
+                                                     "SUB f(x AS INTEGER)" + CHR$(10) + "END SUB")
+    WRITEALL("p.dh", "INTERFACE I" + CHR$(10) + "SUB f(x AS INTEGER)" + CHR$(10) + "FUNCTION g() AS INTEGER" + CHR$(10) + _
+        "END INTERFACE" + CHR$(10) + "CLASS K IMPLEMENTS I" + CHR$(10) + k + CHR$(10) + rumpf + CHR$(10) + andere + CHR$(10) + "END CLASS" + CHR$(10))
+    dlStarten(["run", CWD$() + "/p.dh"])
+    PRINT TRIM$(MID$(dlErr, INSTR(dlErr, "K.")))
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- erwartet
+K.f passt nicht zu I -- verlangt: SUB f(x AS INTEGER), steht da: SUB f(x AS FLOAT)
+K.f passt nicht zu I -- verlangt: SUB f(x AS INTEGER), steht da: SUB f(BYREF x AS INTEGER)
+K.g passt nicht zu I -- verlangt: FUNCTION g() AS INTEGER, steht da: FUNCTION g() AS STRING
+K.g passt nicht zu I -- verlangt: FUNCTION g() AS INTEGER, steht da: SUB g()
+K.f passt nicht zu I -- verlangt: SUB f(x AS INTEGER), steht da: SUB f(x AS INTEGER, y AS INTEGER)
+
+=== ueber eine schnittstelle nur ihre mitglieder
+INTERFACE Zeichenbar
+    SUB zeichnen()
+END INTERFACE
+CLASS Kreis IMPLEMENTS Zeichenbar
+    DIM farbe AS INTEGER
+    SUB zeichnen()
+    END SUB
+END CLASS
+DIM z AS Zeichenbar = NEW Kreis()
+PRINT z.farbe
+--- fehler
+fall.dh:10: Compile-Fehler: ZEICHENBAR hat kein Mitglied 'farbe' -- ueber eine Schnittstelle sind nur ihre Methoden und PROPERTYs erreichbar.
+
+=== ein tippfehler ueber eine schnittstelle bekommt einen vorschlag
+INTERFACE Zeichenbar
+    SUB zeichnen()
+END INTERFACE
+CLASS Kreis IMPLEMENTS Zeichenbar
+    SUB zeichnen()
+    END SUB
+    SUB extra()
+    END SUB
+END CLASS
+DIM z AS Zeichenbar = NEW Kreis()
+z.zeichne()
+--- fehler
+fall.dh:11: Compile-Fehler: ZEICHENBAR hat kein Mitglied 'zeichne' -- ueber eine Schnittstelle sind nur ihre Methoden und PROPERTYs erreichbar. Meintest du 'zeichnen'?
+
+=== property und byref ueber eine schnittstelle
+INTERFACE Konto
+    PROPERTY GET stand() AS INTEGER
+    PROPERTY SET stand(v AS INTEGER)
+    SUB abheben(betrag AS INTEGER, BYREF ok AS BOOLEAN)
+END INTERFACE
+CLASS Girokonto IMPLEMENTS Konto
+    DIM s AS INTEGER
+    PROPERTY GET stand() AS INTEGER
+        RETURN s
+    END PROPERTY
+    PROPERTY SET stand(v AS INTEGER)
+        s = v * 100
+    END PROPERTY
+    SUB abheben(betrag AS INTEGER, BYREF ok AS BOOLEAN)
+        ok = betrag <= s
+        IF ok THEN s = s - betrag
+    END SUB
+END CLASS
+DIM k AS Konto = NEW Girokonto()
+k.stand = 3
+DIM gut AS BOOLEAN = FALSE
+k.abheben(50, gut)
+PRINT k.stand; " "; gut
+k.abheben(500, gut)
+PRINT k.stand; " "; gut
+--- erwartet
+250 TRUE
+250 FALSE
+
+=== eine property fehlt
+INTERFACE Benannt
+    PROPERTY GET name() AS STRING
+END INTERFACE
+CLASS K IMPLEMENTS Benannt
+    FUNCTION name() AS STRING
+        RETURN "k"
+    END FUNCTION
+END CLASS
+--- fehler
+fall.dh:4: Compile-Fehler: K sagt BENANNT zu, aber PROPERTY name fehlt -- verlangt: PROPERTY GET name() AS STRING
+
+=== new auf eine schnittstelle
+INTERFACE Zeichenbar
+    SUB zeichnen()
+END INTERFACE
+DIM z AS Zeichenbar = NEW Zeichenbar()
+--- fehler
+fall.dh:4: Compile-Fehler: NEW ZEICHENBAR: ZEICHENBAR ist eine Schnittstelle, kein Bauplan
+
+=== eine klasse ohne zusage passt nicht
+INTERFACE Zeichenbar
+    SUB zeichnen()
+END INTERFACE
+CLASS Draht
+    SUB zeichnen()
+    END SUB
+END CLASS
+' Dieselbe Methode reicht nicht: die Zusage steht an der Klasse.
+DIM d AS Draht = NEW Draht()
+DIM z AS Zeichenbar
+TRY
+    z = d
+CATCH e
+    PRINT e
+END TRY
+DIM liste AS ARRAY OF Zeichenbar : liste = []
+TRY
+    ARRAY_PUSH(liste, d)
+CATCH e
+    PRINT e
+END TRY
+--- erwartet
+Zuweisung an 'z': erwartet ZEICHENBAR (eine Klasse mit IMPLEMENTS ZEICHENBAR), erhalten DRAHT
+ARRAY_PUSH: erwartet ZEICHENBAR (eine Klasse mit IMPLEMENTS ZEICHENBAR), erhalten DRAHT
+
+=== check warnt nur wo keine klasse beides ist
+' Eine Variable AS Form kann ein Kreis sein, und Kreis sagt Zeichenbar zu:
+' das ist kein Fehler. Text dagegen hat keine Unterklasse, die es zusagt.
+IMPORT "helfer.dh"
+dlStarten(["--check", CWD$() + "/w.dh"])
+DIM h AS JSON_HANDLE : h = JSON_PARSE("{" + CHR$(34) + "b" + CHR$(34) + ":" + TRIM$(dlAus) + "}")
+DIM i AS INTEGER
+FOR i = 0 TO JSON_LEN(h, "b") - 1
+    PRINT JSON_GET_INT(h, "b." + STR$(i) + ".line"); ": "; JSON_GET_STRING(h, "b." + STR$(i) + ".message")
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- datei w.dh
+INTERFACE Zeichenbar
+    SUB zeichnen()
+END INTERFACE
+CLASS Form
+END CLASS
+CLASS Kreis EXTENDS Form IMPLEMENTS Zeichenbar
+    SUB zeichnen()
+    END SUB
+END CLASS
+CLASS Text
+END CLASS
+DIM f AS Form = NEW Kreis()
+DIM z AS Zeichenbar = f
+DIM t AS Text = NEW Text()
+z = t
+DIM k AS Kreis = z
+--- erwartet
+15: 'z' ist als ZEICHENBAR angesagt, rechts steht TEXT. Das bricht beim Laufen ab ('erwartet ZEICHENBAR (eine Klasse mit IMPLEMENTS ZEICHENBAR), erhalten TEXT').
+
+=== fehler im kopf und im rumpf
+IMPORT "helfer.dh"
+DIM proben AS ARRAY OF STRING = [ _
+    "INTERFACE I|DIM x AS INTEGER|END INTERFACE", _
+    "INTERFACE I|SUB f()|END SUB|END INTERFACE", _
+    "INTERFACE I|SUB Init()|END INTERFACE", _
+    "INTERFACE I|ABSTRACT SUB f()|END INTERFACE", _
+    "INTERFACE I|SUB f()|END CLASS", _
+    "INTERFACE I|END INTERFACE|CLASS K IMPLEMENTS I EXTENDS B|END CLASS", _
+    "INTERFACE I|END INTERFACE|CLASS K EXTENDS I|END CLASS", _
+    "CLASS A|END CLASS|CLASS K IMPLEMENTS A|END CLASS", _
+    "INTERFACE Zeichenbar|END INTERFACE|CLASS K IMPLEMENTS Zeichnbar|END CLASS", _
+    "INTERFACE A EXTENDS B|END INTERFACE|INTERFACE B EXTENDS A|END INTERFACE", _
+    "INTERFACE A|SUB f(x AS INTEGER)|END INTERFACE|INTERFACE B|SUB f(x AS STRING)|END INTERFACE|INTERFACE C EXTENDS A, B|END INTERFACE", _
+    "INTERFACE I|END INTERFACE|CLASS I|END CLASS", _
+    "INTERFACE I IMPLEMENTS J|END INTERFACE"]
+DIM p AS STRING
+FOR EACH p IN proben
+    WRITEALL("p.dh", REPLACE$(p, "|", CHR$(10)) + CHR$(10))
+    dlStarten(["run", CWD$() + "/p.dh"])
+    PRINT TRIM$(MID$(dlErr, INSTR(dlErr, "p.dh:")))
+NEXT
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- erwartet
+p.dh:2: Parse-Fehler (1): Felder (DIM) gibt es in einer Schnittstelle nicht -- dort stehen nur Koepfe von SUB, FUNCTION und PROPERTY
+p.dh:3: Parse-Fehler (1): In einer Schnittstelle steht nur der Kopf -- END SUB entfaellt (der Rumpf kommt in die Klasse, die sie zusagt)
+p.dh:2: Parse-Fehler (1): Init gehoert nicht in eine Schnittstelle -- wie ein Objekt entsteht, bestimmt die Klasse
+p.dh:2: Parse-Fehler (1): ABSTRACT entfaellt in einer Schnittstelle -- jeder Kopf dort ist schon nur angekuendigt
+p.dh:3: Parse-Fehler (5): END INTERFACE fehlt -- hier steht END CLASS, aber das INTERFACE davor ist noch offen
+p.dh:3: Parse-Fehler (22): Erst EXTENDS, dann IMPLEMENTS: CLASS Kreis EXTENDS Form IMPLEMENTS Zeichenbar
+p.dh:3: Compile-Fehler: CLASS K EXTENDS I: I ist eine Schnittstelle -- die sagt eine Klasse mit IMPLEMENTS zu: CLASS K IMPLEMENTS I
+p.dh:3: Compile-Fehler: CLASS K IMPLEMENTS A: A ist keine Schnittstelle -- von einer Klasse erbt man mit EXTENDS
+p.dh:3: Compile-Fehler: Schnittstelle 'zeichnbar' nicht gefunden (hinter IMPLEMENTS von K). Meintest du 'zeichenbar'?
+p.dh:1: Compile-Fehler: Zyklische Vererbung: Schnittstelle A erbt ueber EXTENDS von sich selbst
+p.dh:7: Compile-Fehler: INTERFACE C: f steht in A und B in verschiedener Form -- SUB f(x AS INTEGER) / SUB f(x AS STRING)
+p.dh:3: Compile-Fehler: Der Name 'i' ist schon in p.dh:1 als Klasse oder Schnittstelle deklariert -- eine von beiden umbenennen
+p.dh:1: Parse-Fehler (13): Eine Schnittstelle erbt mit EXTENDS: INTERFACE Element EXTENDS Zeichenbar, Speicherbar
+
+=== interface und implements bleiben als namen frei
+' Wie ABSTRACT sind die Woerter nur am Ort etwas: am Anfang einer
+' Anweisung mit einem Namen dahinter bzw. im Kopf einer Klasse.
+DIM interface AS INTEGER = 3
+DIM implements AS STRING = "ja"
+interface = interface + 1
+PRINT interface; " "; implements
+SUB abstract(implements AS INTEGER)
+    PRINT implements * 2
+END SUB
+abstract(interface)
+--- erwartet
+4 ja
+8
+
+=== in einem namensraum
+IMPORT "kern.dh" AS kern
+CLASS Notiz IMPLEMENTS kern.Speicherbar
+    FUNCTION speichern() AS STRING
+        RETURN "notiz"
+    END FUNCTION
+END CLASS
+DIM s AS kern.Speicherbar = NEW Notiz()
+PRINT s.speichern(); " "; s IS kern.Speicherbar
+DIM b AS kern.Speicherbar = kern.neuesBauteil()
+PRINT b.speichern(); " "; kern.alles(b)
+--- datei kern.dh
+INTERFACE Speicherbar
+    FUNCTION speichern() AS STRING
+END INTERFACE
+CLASS Bauteil IMPLEMENTS Speicherbar
+    FUNCTION speichern() AS STRING
+        RETURN "bauteil"
+    END FUNCTION
+END CLASS
+FUNCTION neuesBauteil() AS Speicherbar
+    RETURN NEW Bauteil()
+END FUNCTION
+FUNCTION alles(s AS Speicherbar) AS STRING
+    RETURN "[" + s.speichern() + "]"
+END FUNCTION
+--- erwartet
+notiz TRUE
+bauteil [bauteil]
+
+=== direkt und als dhc gleich
+IMPORT "helfer.dh"
+dlStarten(["run", CWD$() + "/prog.dh"])
+DIM direkt AS STRING : direkt = dlAus
+dlStarten(["--dumpbc", CWD$() + "/prog.dh"])
+WRITEALL(CWD$() + "/prog.dhc", dlAus)
+dlStarten([CWD$() + "/prog.dhc"])
+PRINT "gleich "; direkt = dlAus
+PRINT dlAus
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- datei prog.dh
+INTERFACE A
+    FUNCTION a() AS INTEGER
+END INTERFACE
+INTERFACE B EXTENDS A
+END INTERFACE
+CLASS K IMPLEMENTS B
+    FUNCTION a() AS INTEGER
+        RETURN 1
+    END FUNCTION
+END CLASS
+CLASS L
+END CLASS
+DIM x AS A = NEW K()
+PRINT x.a(); " "; x IS A; " "; x IS B
+TRY
+    x = NEW L()
+CATCH e
+    PRINT e
+END TRY
+--- erwartet
+gleich TRUE
+1 TRUE TRUE
+Zuweisung an 'x': erwartet A (eine Klasse mit IMPLEMENTS A), erhalten L
+
+=== heisse schleifen ueber eine schnittstelle
+' Lokale, Felder und Feldelemente vom Typ einer Schnittstelle halten
+' Objekte nicht verwandter Klassen -- der Maschinencode darf dort keine
+' Familie annehmen. Die CI faehrt den Fall auch mit DHRT_JIT=aus.
+INTERFACE Wert
+    FUNCTION w() AS INTEGER
+END INTERFACE
+CLASS Eins IMPLEMENTS Wert
+    DIM n AS INTEGER
+    FUNCTION w() AS INTEGER
+        RETURN 1
+    END FUNCTION
+END CLASS
+CLASS Zwei IMPLEMENTS Wert
+    DIM a AS STRING
+    DIM b AS INTEGER
+    FUNCTION w() AS INTEGER
+        RETURN 2
+    END FUNCTION
+END CLASS
+CLASS Halter
+    DIM x AS Wert
+END CLASS
+FUNCTION summe(n AS INTEGER) AS INTEGER
+    DIM s AS INTEGER = 0
+    DIM v AS Wert
+    DIM i AS INTEGER
+    FOR i = 1 TO n
+        IF i MOD 3 = 0 THEN v = NEW Zwei() ELSE v = NEW Eins()
+        s = s + v.w()
+    NEXT
+    RETURN s
+END FUNCTION
+FUNCTION ueberFeld(n AS INTEGER) AS INTEGER
+    DIM h AS Halter = NEW Halter()
+    DIM s AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 1 TO n
+        IF i MOD 2 = 0 THEN h.x = NEW Zwei() ELSE h.x = NEW Eins()
+        s = s + h.x.w()
+    NEXT
+    RETURN s
+END FUNCTION
+FUNCTION ueberListe(l AS ARRAY OF Wert, n AS INTEGER) AS INTEGER
+    DIM s AS INTEGER = 0
+    DIM i AS INTEGER
+    FOR i = 0 TO n - 1
+        s = s + l[i MOD LEN(l)].w()
+    NEXT
+    RETURN s
+END FUNCTION
+PRINT summe(30000)
+PRINT ueberFeld(30000)
+DIM l AS ARRAY OF Wert = [NEW Eins(), NEW Zwei(), NEW Zwei()]
+PRINT ueberListe(l, 30000)
+--- erwartet
+40000
+45000
+50000
+
+=== schleife ganz im maschinencode
+' Ohne Methodenaufruf bleibt die Schleife im Maschinencode: Lokale und
+' Felder vom Typ einer Schnittstelle bekommen dort Objekte zweier Klassen
+' mit verschiedener Lage.
+INTERFACE Wert
+    FUNCTION w() AS INTEGER
+END INTERFACE
+CLASS Eins IMPLEMENTS Wert
+    DIM n AS INTEGER
+    FUNCTION w() AS INTEGER
+        RETURN 1
+    END FUNCTION
+END CLASS
+CLASS Zwei IMPLEMENTS Wert
+    DIM a AS STRING
+    DIM b AS INTEGER
+    FUNCTION w() AS INTEGER
+        RETURN 2
+    END FUNCTION
+END CLASS
+CLASS Halter
+    DIM x AS Wert
+    DIM k AS INTEGER
+END CLASS
+FUNCTION zaehlen(l AS ARRAY OF Wert, n AS INTEGER) AS INTEGER
+    DIM s AS INTEGER = 0
+    DIM v AS Wert
+    DIM h AS Halter = NEW Halter()
+    DIM i AS INTEGER
+    FOR i = 0 TO n - 1
+        v = l[i MOD 3]
+        h.x = v
+        IF h.x IS Eins THEN s = s + 1
+        h.k = h.k + 1
+    NEXT
+    RETURN s + h.k
+END FUNCTION
+DIM l AS ARRAY OF Wert = [NEW Eins(), NEW Zwei(), NEW Zwei()]
+PRINT zaehlen(l, 30000)
+PRINT l[2].w()
+--- umgebung
+DHRT_JIT=immer
+DHRT_JIT_STATS=1
+--- erwartet
+40000
+2
+--- stderr
+jit: 2 Funktionen, 1 Schleifen, 1 Schleifenlaeufe
+
+=== ein sub namens interface
+' `interface` am Anfang einer Anweisung ist nur dann ein Kopf, wenn ein
+' Name folgt -- sonst bleibt es ein Aufruf oder eine Variable, auch als
+' letzte Zeile der Datei.
+SUB interface()
+    PRINT "gerufen"
+END SUB
+interface()
+DIM implements AS INTEGER = 2
+implements = implements + 1
+PRINT implements
+interface
+--- erwartet
+gerufen
+3
+gerufen
+
+=== englisch
+INTERFACE Zeichenbar
+    SUB zeichnen(cr AS INTEGER)
+END INTERFACE
+CLASS Widerstand IMPLEMENTS Zeichenbar
+END CLASS
+--- umgebung
+DHRT_LANG=en
+--- fehler
+fall.dh:4: Compile error: WIDERSTAND promises ZEICHENBAR, but zeichnen is missing -- required: SUB zeichnen(cr AS INTEGER)
+
+=== werkzeuge kennen die schnittstelle
+' Gliederung (CODE_SYMBOLS$), Klassen (CODE_CLASSES$) und dhrt fmt: in
+' einer Schnittstelle stehen Koepfe ohne END -- sie oeffnen keinen Block.
+IMPORT "json"
+IMPORT "helfer.dh"
+DIM q AS STRING = READALL(CWD$() + "/f.dh")
+DIM g AS JSON_HANDLE = JSON_PARSE(CODE_SYMBOLS$(q))
+DIM i AS INTEGER
+FOR i = 0 TO JSON_LEN(g, "") - 1
+    PRINT JSON_GET_STRING(g, STR$(i) + ".art"); " "; JSON_GET_STRING(g, STR$(i) + ".name"); " "; _
+        JSON_GET_INT(g, STR$(i) + ".von"); "-"; JSON_GET_INT(g, STR$(i) + ".bis"); " "; JSON_LEN(g, STR$(i) + ".kinder")
+NEXT
+DIM k AS JSON_HANDLE = JSON_PARSE(CODE_CLASSES$(q))
+FOR i = 0 TO JSON_LEN(k, "") - 1
+    DIM z AS STRING = ""
+    DIM j AS INTEGER
+    FOR j = 0 TO JSON_LEN(k, STR$(i) + ".zusagen") - 1
+        z = z + " " + JSON_GET_STRING(k, STR$(i) + ".zusagen." + STR$(j))
+    NEXT
+    PRINT JSON_GET_STRING(k, STR$(i) + ".name"); " zusagen"; z
+NEXT
+dlStarten(["fmt", "--einruecken", CWD$() + "/f.dh"])
+PRINT READALL(CWD$() + "/f.dh")
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- datei f.dh
+interface Zeichenbar extends Basis
+sub zeichnen(cr as integer)
+property get name() as string
+end interface
+interface Basis
+end interface
+class Kreis implements Zeichenbar
+sub zeichnen(cr as integer)
+print cr
+end sub
+property get name() as string
+return "k"
+end property
+end class
+--- erwartet
+interface Zeichenbar 1-4 2
+interface Basis 5-6 0
+class Kreis 7-14 2
+Zeichenbar zusagen Basis
+Basis zusagen
+Kreis zusagen Zeichenbar
+INTERFACE Zeichenbar EXTENDS Basis
+    SUB zeichnen(cr AS INTEGER)
+    PROPERTY get name() AS STRING
+END INTERFACE
+INTERFACE Basis
+END INTERFACE
+CLASS Kreis IMPLEMENTS Zeichenbar
+    SUB zeichnen(cr AS INTEGER)
+        PRINT cr
+    END SUB
+    PROPERTY get name() AS STRING
+        RETURN "k"
+    END PROPERTY
+END CLASS
+
+=== check stolpert nicht ueber die woerter
+' Eine Variable `interface` neben dem Wort INTERFACE: die Schreibweise-
+' Pruefung haelt das Wort nicht fuer die Variable, und die Koepfe einer
+' Schnittstelle reichen nicht bis zum naechsten END SUB.
+IMPORT "helfer.dh"
+dlStarten(["--check", CWD$() + "/w.dh"])
+PRINT TRIM$(dlAus)
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- datei w.dh
+DIM interface AS INTEGER = 1
+INTERFACE Zeichenbar
+    SUB zeichnen(Breite AS INTEGER)
+END INTERFACE
+CLASS Kreis IMPLEMENTS Zeichenbar
+    SUB zeichnen(breite AS INTEGER)
+        PRINT breite + interface
+    END SUB
+END CLASS
+--- erwartet
+[]

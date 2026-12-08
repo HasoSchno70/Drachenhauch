@@ -74,7 +74,7 @@ SUB feldEinrichten(ta AS GUI_WIDGET)
     GUI_TEXTAREA_INDENT_WORDS(ta, _
         ["SUB", "FUNCTION", "CLASS", "STRUCT", "PROPERTY", "OPERATOR", "FOR", _
          "WHILE", "REPEAT", "DO", "SELECT", "CASE", "TRY", "WITH", "ELSE", _
-         "ELSEIF", "ELIF", "CATCH", "FINALLY", "ENUM"], _
+         "ELSEIF", "ELIF", "CATCH", "FINALLY", "ENUM", "INTERFACE"], _
         ["THEN"], _
         ["END", "NEXT", "WEND", "UNTIL", "LOOP", "ELSE", "ELSEIF", "ELIF", _
          "CATCH", "FINALLY", "CASE"])
@@ -112,10 +112,10 @@ SUB geruestSetzenAn(ta AS GUI_WIDGET)
     END IF
     GUI_TEXTAREA_CLOSE_WORDS(ta, _
         ["IF", "SUB", "FUNCTION", "CLASS", "STRUCT", "PROPERTY", "OPERATOR", _
-         "FOR", "WHILE", "REPEAT", "DO", "SELECT", "TRY", "WITH", "ENUM"], _
+         "FOR", "WHILE", "REPEAT", "DO", "SELECT", "TRY", "WITH", "ENUM", "INTERFACE"], _
         ["END IF", "END SUB", "END FUNCTION", "END CLASS", "END STRUCT", _
          "END PROPERTY", "END OPERATOR", "NEXT", "WEND", "UNTIL TRUE", "LOOP", _
-         "END SELECT", "END TRY", "END WITH", "END ENUM"])
+         "END SELECT", "END TRY", "END WITH", "END ENUM", "END INTERFACE"])
 END SUB
 
 SUB geruestSetzen(an AS BOOLEAN)

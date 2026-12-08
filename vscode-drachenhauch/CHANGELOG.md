@@ -15,6 +15,9 @@
 - New command **Drachenhauch: Write the guide for AI assistants
   (AGENTS.md)** (`dhrt ki`).
 - Settings and commands in English and German.
+- Highlighting for `INTERFACE … END INTERFACE` and `IMPLEMENTS` (the
+  language has interfaces since Drachenhauch 2026.61); the outline shows
+  interfaces with their own symbol.
 - Fix: a packaged `.vsix` left out `vscode-languageclient`, so the language
   server never started.
 

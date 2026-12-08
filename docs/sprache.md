@@ -29,6 +29,7 @@ Wer aus einem anderen BASIC oder aus Python kommt: [Umstieg](umstieg.md) listet,
 - [Arrays](#arrays)
 - [Maps](#maps)
 - [Klassen und Strukturen](#klassen-und-strukturen)
+- [Schnittstellen: INTERFACE und IMPLEMENTS](#schnittstellen-interface-und-implements)
 - [Try / Catch / Throw](#try--catch--throw)
 - [Import](#import)
 - [Fremde Bibliotheken: DECLARE … LIB](#fremde-bibliotheken-declare--lib)
@@ -1584,6 +1585,98 @@ an festen Stellen, wie ein C-Compiler sie legt -- für fremde Bibliotheken und
 Dateiformate. Die Felder tragen Typwörter wie `LONG`, `USHORT` oder
 `TEXT * 16`, die Variable ist ein `BUFFER`. Mehr in
 [Fremde Bibliotheken](ffi.md#struct-lage).
+
+## Schnittstellen: INTERFACE und IMPLEMENTS
+
+Eine Schnittstelle ist ein Vertrag: „Wer `Zeichenbar` ist, hat
+`zeichnen(cr)` und `treffer(x, y)`.“ Eine Klasse sagt den Vertrag mit
+`IMPLEMENTS` zu, erbt dabei aber nichts. So kann eine Klasse mehrere
+Verträge erfüllen, obwohl sie nur eine Elternklasse hat, und Objekte ganz
+verschiedener Klassen stehen in einem Feld:
+
+```basic
+INTERFACE Zeichenbar
+    SUB zeichnen(cr AS INTEGER)
+    FUNCTION treffer(x AS FLOAT, y AS FLOAT) AS BOOLEAN
+END INTERFACE
+
+CLASS Kreis IMPLEMENTS Zeichenbar
+    DIM r AS FLOAT
+    SUB Init(r AS FLOAT)
+        Self.r = r
+    END SUB
+    SUB zeichnen(cr AS INTEGER)
+        PRINT "Kreis "; r
+    END SUB
+    FUNCTION treffer(x AS FLOAT, y AS FLOAT) AS BOOLEAN
+        RETURN x * x + y * y <= r * r
+    END FUNCTION
+END CLASS
+
+CLASS Beschriftung IMPLEMENTS Zeichenbar
+    SUB zeichnen(cr AS INTEGER)
+        PRINT "Text"
+    END SUB
+    FUNCTION treffer(x AS FLOAT, y AS FLOAT) AS BOOLEAN
+        RETURN FALSE
+    END FUNCTION
+END CLASS
+
+DIM auswahl AS ARRAY OF Zeichenbar
+auswahl = [NEW Kreis(2.0), NEW Beschriftung()]
+DIM z AS Zeichenbar
+FOR EACH z IN auswahl
+    z.zeichnen(0)
+    PRINT z.treffer(1.0, 1.0); " "; TYPEOF(z); " "; z IS Zeichenbar
+NEXT
+```
+
+Die Regeln:
+
+* **In einer Schnittstelle stehen nur Köpfe:** `SUB`, `FUNCTION`,
+  `PROPERTY GET`/`SET` -- ohne Rumpf und ohne `END SUB`. Keine Felder,
+  kein `Init`, keine Operatoren, keine Konstanten.
+* **Zugeordnet wird über den Namen,** und die **Form muss genau stimmen:**
+  Zahl und Typen der Parameter, `BYREF`, `SUB` oder `FUNCTION` und der
+  Rückgabetyp. Die Parameternamen dürfen abweichen. Geerbte Methoden
+  zählen mit. Was fehlt oder nicht passt, ist ein Fehler beim Übersetzen:
+
+  ```
+  spiel.dh:12: Compile-Fehler: WIDERSTAND sagt ZEICHENBAR zu, aber treffer fehlt -- verlangt: FUNCTION treffer(x AS FLOAT, y AS FLOAT) AS BOOLEAN
+  spiel.dh:12: Compile-Fehler: WIDERSTAND.zeichnen passt nicht zu ZEICHENBAR -- verlangt: SUB zeichnen(cr AS INTEGER), steht da: SUB zeichnen(cr AS FLOAT)
+  ```
+
+* **Erst `EXTENDS`, dann `IMPLEMENTS`,** mehrere durch Komma:
+  `CLASS Kreis EXTENDS Form IMPLEMENTS Zeichenbar, Speicherbar`.
+  Unterklassen erben die Zusagen ihrer Eltern.
+* Eine Klasse mit offenem `ABSTRACT` darf einen Teil des Vertrags ihren
+  Unterklassen überlassen; geprüft wird dann jede fertige Unterklasse.
+* **Schnittstellen erben** mit `EXTENDS`, auch von mehreren
+  (`INTERFACE Element EXTENDS Zeichenbar, Speicherbar`). Derselbe Name in
+  verschiedener Form ist ein Fehler.
+* **Als Typ** steht eine Schnittstelle überall, wo eine Klasse stehen darf:
+  Variable, Parameter, Rückgabe, Feld, `ARRAY OF`, `MAP OF`. Hinein kommt
+  `NIL` oder ein Objekt einer Klasse, die sie zusagt -- dieselbe Methode zu
+  haben, reicht nicht:
+
+  ```
+  spiel.dh:30: Laufzeitfehler: Zuweisung an 'z': erwartet ZEICHENBAR (eine Klasse mit IMPLEMENTS ZEICHENBAR), erhalten DRAHT
+  ```
+
+* **Über eine Schnittstelle** sind nur ihre Mitglieder erreichbar
+  (`z.farbe` ist ein Fehler, auch wenn jede Klasse ein Feld `farbe` hat).
+  `BYREF` und `PROPERTY` gehen, `z.zeichnen` ohne Klammern ist eine
+  gebundene Methode.
+* `x IS Zeichenbar` fragt die Zusage ab; `TYPEOF` bleibt der Klassenname.
+  `NEW Zeichenbar()` gibt es nicht -- eine Schnittstelle ist kein Bauplan.
+* `INTERFACE` und `IMPLEMENTS` sind wie `ABSTRACT` **keine** reservierten
+  Wörter: eine Variable `interface` bleibt erlaubt.
+
+Schnittstellen und eine abstrakte Basisklasse lösen oft dieselbe Aufgabe.
+Die Basisklasse bringt Felder und fertige Methoden mit; die Schnittstelle
+passt, wenn die Klassen sonst nichts gemeinsam haben oder schon eine andere
+Elternklasse haben. Ein ausführliches Beispiel steht in
+`examples/227_schnittstellen.dh`.
 
 ## Try / Catch / Throw
 

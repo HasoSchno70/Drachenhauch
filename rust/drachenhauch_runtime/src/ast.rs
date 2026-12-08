@@ -167,7 +167,13 @@ pub enum Node {
     /// aufloest; wer die Klasse instanziieren will, muss sie ausfuellen.
     ClassDecl { name: String, parent: Option<String>, fields: Vec<Node>, methods: Vec<Node>,
                 is_struct: bool, statics: Vec<Node>, properties: Vec<Node>,
-                abstracts: Vec<String> },
+                abstracts: Vec<String>,
+                /// Bei einer Klasse die Schnittstellen hinter IMPLEMENTS, bei
+                /// einer Schnittstelle (`is_interface`) die hinter EXTENDS.
+                interfaces: Vec<String>,
+                /// `INTERFACE Name ... END INTERFACE`: nur Koepfe, alle in
+                /// `abstracts`, keine Felder.
+                is_interface: bool },
     MemberAssign { target: Box<Node>, name: String, value: Box<Node> },
     With { var_name: String, target: Box<Node>, body: Vec<Node> },
     Program { statements: Vec<Node> },
@@ -338,13 +344,15 @@ impl Node {
             Return(v) => obj("Return", vec![("value", bopt(v))]),
             PropertyDecl { name, kind, func } => obj("PropertyDecl", vec![
                 ("name", json!(name)), ("kind", json!(kind)), ("func", func.to_json())]),
-            ClassDecl { name, parent, fields, methods, is_struct, statics, properties, abstracts } =>
+            ClassDecl { name, parent, fields, methods, is_struct, statics, properties, abstracts,
+                        interfaces, is_interface } =>
                 obj("ClassDecl", vec![
                     ("name", json!(name)),
                     ("parent", match parent { Some(p) => json!(p), None => Value::Null }),
                     ("fields", vecj(fields)), ("methods", vecj(methods)),
                     ("is_struct", json!(is_struct)), ("statics", vecj(statics)),
-                    ("properties", vecj(properties)), ("abstracts", json!(abstracts))]),
+                    ("properties", vecj(properties)), ("abstracts", json!(abstracts)),
+                    ("interfaces", json!(interfaces)), ("is_interface", json!(is_interface))]),
             MemberAssign { target, name, value } => obj("MemberAssign", vec![
                 ("target", target.to_json()), ("name", json!(name)), ("value", value.to_json())]),
             With { var_name, target, body } => obj("With", vec![

@@ -131,9 +131,9 @@ fn spalte(zeile: &str, byte: usize) -> usize { zeile[..byte].chars().count() + 1
 struct Muster { re: &'static Regex, art: &'static str }
 
 fn definitions_muster() -> Vec<Muster> {
-    static S: [OnceLock<Regex>; 11] = [const { OnceLock::new() }; 11];
+    static S: [OnceLock<Regex>; 12] = [const { OnceLock::new() }; 12];
     const IDENT: &str = r"([A-Za-z_][A-Za-z0-9_]*)";
-    let q: [(&'static str, &'static str); 11] = [
+    let q: [(&'static str, &'static str); 12] = [
         // Funktionen aus fremden Bibliotheken (DECLARE ... LIB) -- fuer
         // Springen, Hover (die Zeile ist die Signatur) und Vervollstaendigung.
         (r"(?i)^\s*DECLARE\s+SUB\s+", "sub"),
@@ -145,6 +145,9 @@ fn definitions_muster() -> Vec<Muster> {
         (r"(?i)^\s*(?:PRIVATE\s+|ABSTRACT\s+)?FUNCTION\s+", "function"),
         (r"(?i)^\s*CLASS\s+", "class"),
         (r"(?i)^\s*STRUCT\s+", "struct"),
+        // INTERFACE ist kein Schluesselwort: `interface = 3` hat hinter dem
+        // Wort keinen Namen und faellt hier nicht hinein.
+        (r"(?i)^\s*INTERFACE\s+", "interface"),
         (r"(?i)^\s*ENUM\s+", "enum"),
         (r"(?i)^\s*CONST\s+", "const"),
         (r"(?i)^\s*DIM\s+", "dim"),
@@ -318,7 +321,7 @@ pub fn bereiche(quelle: &str) -> Vec<Bereich> {
         if gross.starts_with("END ") {
             let zwei: Vec<&str> = gross.split_whitespace().take(2).collect();
             let ender = match zwei.join(" ").as_str() {
-                "END CLASS" => Some("class"), "END STRUCT" => Some("struct"),
+                "END CLASS" => Some("class"), "END STRUCT" => Some("struct"), "END INTERFACE" => Some("interface"),
                 "END SUB" => Some("sub"), "END FUNCTION" => Some("function"),
                 "END PROPERTY" => Some("property"), "END ENUM" => Some("enum"), _ => None,
             };
@@ -330,10 +333,34 @@ pub fn bereiche(quelle: &str) -> Vec<Bereich> {
             }
             continue;
         }
+        // In einer Schnittstelle stehen nur Koepfe, ohne END: je ein Bereich
+        // aus EINER Zeile wie bei ABSTRACT, nicht auf den Stapel.
+        let in_schnittstelle = stapel.last().is_some_and(|&k| out[k].art == "interface");
         if let Some(c) = prop.captures(s) {
-            out.push(Bereich { art: "property", name: c[1].to_string(), zeile: ln, ende: n });
-            stapel.push(out.len() - 1);
+            out.push(Bereich { art: "property", name: c[1].to_string(), zeile: ln, ende: if in_schnittstelle { ln } else { n } });
+            if !in_schnittstelle { stapel.push(out.len() - 1); }
             continue;
+        }
+        if in_schnittstelle {
+            for (kopf, art) in [("SUB ", "sub"), ("FUNCTION ", "function")] {
+                if gross.starts_with(kopf) {
+                    let name = name_re.captures(s[kopf.len()..].trim_start())
+                        .map(|c| c[1].to_string()).unwrap_or_else(|| "?".into());
+                    out.push(Bereich { art, name, zeile: ln, ende: ln });
+                    break;
+                }
+            }
+            continue;
+        }
+        if let Some(nach) = gross.strip_prefix("INTERFACE ").map(|_| s[10..].trim_start()) {
+            if let Some(c) = name_re.captures(nach) {
+                let hinten = nach[c[0].len()..].trim_start().to_ascii_uppercase();
+                if hinten.is_empty() || hinten.starts_with("EXTENDS ") || hinten.starts_with(':') {
+                    out.push(Bereich { art: "interface", name: c[1].to_string(), zeile: ln, ende: n });
+                    stapel.push(out.len() - 1);
+                    continue;
+                }
+            }
         }
         let rest = gross.strip_prefix("PRIVATE ").map(|_| s[8..].trim_start()).unwrap_or(s);
         let rest_gross = rest.to_ascii_uppercase();

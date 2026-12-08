@@ -483,7 +483,7 @@ impl<'p> Vm<'p> {
                 fn um(v: &serde_json::Value) -> serde_json::Value {
                     serde_json::json!({
                         "name": v["name"], "art": match (v["kind"].as_i64(), v["detail"].as_str()) {
-                            (Some(5), _) => "class", (Some(23), _) => "struct", (Some(7), _) => "property", (Some(10), _) => "enum",
+                            (Some(5), _) => "class", (Some(23), _) => "struct", (Some(7), _) => "property", (Some(10), _) => "enum", (Some(11), _) => "interface",
                             (_, Some("sub")) => "sub", _ => "function" },
                         "von": v["range"]["start"]["line"].as_u64().unwrap_or(0) + 1,
                         "bis": v["range"]["end"]["line"].as_u64().unwrap_or(0) + 1,

@@ -198,6 +198,12 @@ Einheitsmatrix, `VEC2` = Nullvektor; `model::neutrales_element`).
 - Lambdas `FUNCTION(x) x * 2` kopieren Locals beim Anlegen, Globale sehen sie
   lebendig. `obj.methode` ohne Klammern ist eine gebundene Methode (FUNCREF).
 - BYREF ist Copy-In/Copy-Out; Methoden mit BYREF brauchen eine bekannte Klasse.
+- `INTERFACE`/`IMPLEMENTS` (wie `ABSTRACT` Kontextwörter, keine KEYWORDS):
+  eine Schnittstelle ist im Programm eine Klasse mit `is_interface`, ohne
+  Felder und Methoden; die Zusagen einer Klasse stehen HINTER ihren
+  Vorfahren in `Layout::vorfahren`. Wer daraus die Elternkette liest, nimmt
+  `parent_name`; wer aus dem Typ eines Platzes auf die Lage seiner Objekte
+  schließt (Maschinencode: `familie_des_typs`), lässt Schnittstellen aus.
 - Für Umsteiger kennt `umstieg.rs` die Formen anderer BASICs und sagt, wie es
   hier heißt (`docs/umstieg.md`, `docs/stolpersteine.md`).
 - Fehlertexte: Laufzeitfehler nennen `datei:zeile`; ein unbekannter Name
