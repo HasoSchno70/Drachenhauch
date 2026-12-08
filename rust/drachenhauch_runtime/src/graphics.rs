@@ -2067,7 +2067,7 @@ fn schrift_laden(rl: &mut RaylibHandle, thread: &RaylibThread, pfad: &str, groes
 
 /// Die Bytes einer Schriftdatei, Sammlungen (.ttc) auf ihre erste Schrift
 /// verkleinert, dazu die Endung, unter der raylib sie lesen soll.
-fn schrift_daten(pfad: &str) -> Result<(Vec<u8>, &'static str), String> {
+pub(crate) fn schrift_daten(pfad: &str) -> Result<(Vec<u8>, &'static str), String> {
     if let Some(name) = pfad.strip_prefix(EINGEBAUT_VORSATZ) {
         return eingebaute_schrift(name).map(|d| (d.to_vec(), ".ttf"))
             .ok_or_else(|| format!("'{}' ist keine eingebaute Schrift", name));
@@ -2215,7 +2215,7 @@ fn eingebauter_pfad(pfad: &str, befehl: &str) -> Result<Option<String>, String> 
 /// ohne französische Akzente ist aber kein Fehler, und stdout gehoert der
 /// Programmausgabe -- ein PRINT-Ergebnis darf nicht zwischen Font-Meldungen
 /// stehen.
-fn ohne_warnungen<T>(f: impl FnOnce() -> T) -> T {
+pub(crate) fn ohne_warnungen<T>(f: impl FnOnce() -> T) -> T {
     use raylib::consts::TraceLogLevel;
     unsafe { raylib::ffi::SetTraceLogLevel(TraceLogLevel::LOG_ERROR as i32); }
     let r = f();
@@ -9092,6 +9092,23 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         self.sichtbar && self.flips == 0 && self.layers.iter().any(|l| !l.cmds.is_empty())
     }
 
+    /// Die Fonts mit ihrer Quelle an schriftschaerfe.rs melden: geladene
+    /// (nicht freigegeben, keine SDF-Schrift, mit Datei) und die
+    /// Ausweich-Schriften. Ein Bitmap-Font (LOADFONT_IMAGE) hat keinen Pfad
+    /// und bleibt, wie er ist.
+    fn schaerfe_anmelden(&self) {
+        let ausweich_zeichen: Vec<String> = self.ausweich.iter()
+            .map(|a| a.zeichen.iter().filter_map(|&c| char::from_u32(c)).collect()).collect();
+        let eigene = self.fonts.iter().enumerate().filter_map(|(i, f)| {
+            if self.font_frei.get(i).copied().unwrap_or(true) || sdf::ist(i as i64) { return None; }
+            let (p, z, _) = self.font_herkunft.get(i)?;
+            Some((f.texture.id, p.as_str(), z.as_str()))
+        });
+        let ausweich = self.ausweich.iter().zip(ausweich_zeichen.iter())
+            .map(|(a, z)| (a.font.texture.id, a.datei.as_str(), z.as_str()));
+        crate::schriftschaerfe::bild_beginnen(eigene.chain(ausweich));
+    }
+
     pub fn flip(&mut self) {
         self.leerlauf_frist();
         self.zeiger_anwenden();
@@ -9110,6 +9127,9 @@ moeglich -- bekam {},{},{},{}", r, g, b, al));
         self.update_light_uniforms();
         self.update_inst_light_uniforms();
         self.render_shadow_map();
+        // Schrift in jeder Groesse scharf: welche Fonts es jetzt gibt und
+        // woraus sie gebacken sind (schriftschaerfe.rs).
+        self.schaerfe_anmelden();
         let s = self.scale;
         let clear_color = self.clear_color;
         let mut order: Vec<usize> = (0..self.layers.len()).collect();
@@ -9681,6 +9701,22 @@ fn text_laeufe(h: i64, s: &str, basis_hat: impl Fn(u32) -> bool, ausweich: &[Aus
     laeufe
 }
 
+/// Ein Lauf in einer geladenen Schrift. Hat sie eine andere Groesse
+/// gebacken, als hier erscheint, kommen die Glyphen aus derselben Schrift in
+/// genau dieser Groesse (schriftschaerfe.rs) -- sonst waere sie skaliert,
+/// verschwommen oder ungleichmaessig duenn. Lage und Vorschub bleiben die von `f`.
+#[allow(clippy::too_many_arguments)]
+fn lauf_ex<D: RaylibDraw>(d: &mut D, h: i64, f: &Font, txt: &str, x: f32, y: f32, size: f32,
+                          spacing: f32, col: Color) {
+    if !sdf::ist(h) && !txt.contains('\n') {
+        if let Some(scharf) = crate::schriftschaerfe::fuer(f.as_ref(), size) {
+            crate::schriftschaerfe::lauf_zeichnen(f.as_ref(), &scharf, txt, x, y, size, spacing, col.into(), true);
+            return;
+        }
+    }
+    sdf::mit(h, || d.draw_text_ex(f, txt, Vector2::new(x, y), size, spacing, col));
+}
+
 /// Text zeichnen, Zeichen ohne Glyphe im gewaehlten Font laufen ueber die
 /// Ausweich-Schriften (dieselbe Aufteilung wie `Graphics::breite_mit`).
 #[allow(clippy::too_many_arguments)]
@@ -9715,7 +9751,7 @@ fn zeichne_text<D: RaylibDraw>(d: &mut D, h: i64, txt: &str, x: f32, y: f32, siz
                 } else {
                     let f = &ausweich[fi - 1].font;
                     let (fsz, dy) = an_pixelschrift(f, sz);
-                    sdf::mit(-1, || d.draw_text_ex(f, &lauf, Vector2::new(cx, y + dy), fsz, sp, col));
+                    lauf_ex(d, -1, f, &lauf, cx, y + dy, fsz, sp, col);
                     cx += f.measure_text(&lauf, fsz, sp).x;
                 }
             }
@@ -9723,7 +9759,7 @@ fn zeichne_text<D: RaylibDraw>(d: &mut D, h: i64, txt: &str, x: f32, y: f32, siz
         }
     };
     if (txt.is_ascii() || ausweich.is_empty()) && !formen_noetig(h, 0, txt) {
-        sdf::mit(h, || d.draw_text_ex(basis, txt, Vector2::new(x, y), size, spacing, col));
+        lauf_ex(d, h, basis, txt, x, y, size, spacing, col);
         return;
     }
     let basis_hat = |c: u32| -> bool {
@@ -9743,7 +9779,7 @@ fn zeichne_text<D: RaylibDraw>(d: &mut D, h: i64, txt: &str, x: f32, y: f32, siz
                 continue;
             }
         }
-        sdf::mit(if fi == 0 { h } else { -1 }, || d.draw_text_ex(f, &lauf, Vector2::new(cx, y), size, spacing, col));
+        lauf_ex(d, if fi == 0 { h } else { -1 }, f, &lauf, cx, y, size, spacing, col);
         cx += f.measure_text(&lauf, size, spacing).x;
     }
 }
@@ -10412,8 +10448,23 @@ fn render_scene<D: RaylibDraw>(
                             Some(f) => {
                                 let fspacing = spacing * s as f32 * scl;
                                 let m = f.measure_text(txt, fsize, fspacing);
-                                sdf::mit(*font, || d.draw_text_pro(f, txt, pos, Vector2::new(m.x / 2.0, m.y / 2.0),
-                                                                   *ang, fsize, fspacing, *col));
+                                // In der Groesse gebacken, in der er erscheint
+                                // (schriftschaerfe.rs) -- gedreht wie DrawTextPro.
+                                let scharf = if sdf::ist(*font) || txt.contains('\n') { None }
+                                    else { crate::schriftschaerfe::fuer(f.as_ref(), fsize) };
+                                if let Some(sch) = scharf {
+                                    unsafe {
+                                        raylib::ffi::rlPushMatrix();
+                                        raylib::ffi::rlTranslatef(pos.x, pos.y, 0.0);
+                                        raylib::ffi::rlRotatef(*ang, 0.0, 0.0, 1.0);
+                                    }
+                                    crate::schriftschaerfe::lauf_zeichnen(f.as_ref(), &sch, txt, -m.x / 2.0, -m.y / 2.0,
+                                                                          fsize, fspacing, (*col).into(), *ang == 0.0);
+                                    unsafe { raylib::ffi::rlPopMatrix(); }
+                                } else {
+                                    sdf::mit(*font, || d.draw_text_pro(f, txt, pos, Vector2::new(m.x / 2.0, m.y / 2.0),
+                                                                       *ang, fsize, fspacing, *col));
+                                }
                             }
                             _ => {
                                 // Default-Font: raylib-Spacing-Konvention = Groesse/10 (wie

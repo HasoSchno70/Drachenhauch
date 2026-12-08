@@ -412,7 +412,7 @@ zweite Zeichenfläche samt Speicher, wo ein Rechteck genügt.
 | `FONT_HAS_STYLE(font, style$)` | TRUE, wenn es diesen Schnitt als Datei gibt -- sonst bildet die Laufzeit ihn nach |
 | `FONT_LOAD(path$, size[, chars$])` → FONT | TTF/OTF/TTC laden → FONT-Handle (INTEGER); `chars$` = Schriftblöcke (`"kyrillisch, griechisch"`, `"japanisch"`, `"emoji"` …) oder die Zeichen selbst, die gebacken werden sollen. Statt eines Pfads geht auch eine **eingebaute Schrift**: `"sans"`, `"serif"`, `"mono"` (DejaVu, je mit `-fett`, `-kursiv`, `-fett-kursiv`) und `"noten"` (Noto Music: Schlüssel, Notenköpfe, Pausen, Vorzeichen aus dem Block „Musical Symbols“, SIL OFL). Ein Zeichen, das nicht gebacken wurde, holt das nächste Bild aus derselben Datei nach — bisher `LOADFONT` |
 | `FONT_FREE(font)` | die Schrift samt ihren Schnitten (`FONT_STYLE`) freigeben — das Handle ist sofort ungültig; war sie die aktive, gilt wieder die eingebaute; doppelt freigeben ist still |
-| `FONT_LOAD_SDF(path$, size[, chars$])` → FONT | eine Schrift, die bei **jeder** Größe scharf bleibt: gebacken als Abstandsfeld, gezeichnet mit einem Shader, der die Kante einen Punkt weich hält. Eine gewöhnliche Schrift verschwimmt, sobald sie größer gezeichnet wird, als sie gebacken wurde (Titel, Kamera-Zoom). Ohne `chars$` ASCII und Latin-1 samt €; das Backen kostet je Zeichen mehr als bei `LOADFONT` (rund 130 ms für diese Auswahl) — bisher `LOADFONT_SDF` |
+| `FONT_LOAD_SDF(path$, size[, chars$])` → FONT | eine Schrift, die bei **jeder** Größe scharf bleibt: gebacken als Abstandsfeld, gezeichnet mit einem Shader, der die Kante einen Punkt weich hält. Eine gewöhnliche Schrift backt die Laufzeit in jeder Größe bis 256 Punkte nach; darüber und unter einer vergrößernden Zeichenmatrix verschwimmt sie. Ohne `chars$` ASCII und Latin-1 samt €; das Backen kostet je Zeichen mehr als bei `LOADFONT` (rund 130 ms für diese Auswahl) — bisher `LOADFONT_SDF` |
 | `FONT_HAS_GLYPH(font, char$)` → BOOLEAN | hat die Schrift selbst ein Zeichen dafür? Wenn nicht, zeichnet `TEXT` es mit der Ausweich-Schrift; `-1` = eingebaute Schrift |
 | `FONT_GLYPH_WIDTH(font, chars$, size)` → FLOAT | wie weit `TEXT` nach diesem Zeichen weiterrückt, bei `size` Punkten — gemessen wie `TEXT_WIDTH`, ohne die aktive Schrift umzustellen |
 | `FONT_GLYPH_BOX(font, char$, size)` → TUPLE | das Rechteck `(x, y, breite, hoehe)`, das die Glyphe wirklich bedeckt, relativ zu dem Punkt, an den `TEXT(x, y, char$)` sie bei `size` setzt — aus der Schriftdatei gelesen. Damit sitzt ein Zeichen genau: mittig in einem Knopf, ein Notenschlüssel auf seiner Linie |
@@ -431,6 +431,19 @@ einen Pfad wie `C:/Windows/Fonts/segoeui.ttf`, den es unter macOS und Linux
 nicht gibt. Eine Datei, die genauso heißt, gewinnt. `TEXT_WIDTH` misst in der **aktiven** Schrift — damit lässt
 sich zentrieren/rechtsbündig setzen. Echte Glyphen rendert die native Runtime
 (raylib `LoadFontEx`/`DrawTextEx`).
+
+**Scharf in jeder Größe.** Eine Schrift wird in ihrer Ladegröße gebacken;
+wird sie in einer anderen gezeichnet (`TEXT_SIZE`, `SETFONT(font, 16)`, eine
+gui mit `GUI_SCALE` oder `GUI_WINDOW_ZOOM`), backt die Laufzeit sie beim
+ersten Mal in genau dieser Pixelgröße nach und merkt sie sich -- vorher wurde
+das Bild der Buchstaben skaliert: größer verschwommen, kleiner dünn und
+ungleichmäßig. Lage und Breite kommen weiter aus der geladenen Schrift,
+`TEXT_WIDTH` misst also unverändert. Das gilt für jede Schrift aus einer
+Datei zwischen 4 und 256 Punkten, auch für die Ausweich-Schriften; eine
+Bitmap-Schrift (`LOADFONT_IMAGE`) bleibt, wie sie ist, und eine SDF-Schrift
+ist ohnehin scharf. Je Bild werden höchstens vier neue Größen gebacken (je
+einige Millisekunden), der Rest im nächsten. `DHRT_NO_SHARP_TEXT=1` schaltet
+es ab.
 
 **Fett und kursiv nehmen den echten Schnitt, wenn es ihn gibt.** Zu einer
 per `LOADFONT` geladenen Schrift sucht die Laufzeit die Datei des Schnitts

@@ -80,7 +80,8 @@ von 0.25 bis 4
 ' GUI_WINDOW_CLIP (2026-11-08, gefunden mit der Kuehlschrank-App): das
 ' Studio haelt ein grosses Entwurfsfenster in seiner Mitte. Zwei rote Knoepfe,
 ' der rechte liegt hinter dem Zuschnitt (x ab 120): er ist nicht zu sehen und
-' nimmt keinen Treffer, dort liegt auch das Fenster nicht mehr.
+' nimmt keinen Treffer, dort liegt auch das Fenster nicht mehr. Gemessen wird
+' links im Knopf, nicht in der Mitte -- dort steht das "A".
 IMPORT "gui"
 SCREEN(400, 300, "T", 1)
 SET_WINDOW_POS(-3000, -3000)
@@ -102,7 +103,7 @@ DHRT_FRAMES=4
 --- erwartet
 links TRUE rechts TRUE fenster TRUE
 --- bild
-60 45 #FF0000 +-60
+38 45 #FF0000 +-60
 200 45 nicht #FF0000 +-60
 
 === zuschnitt mit zoom, und aufgehoben trifft wieder alles

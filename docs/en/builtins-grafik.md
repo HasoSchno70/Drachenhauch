@@ -413,7 +413,7 @@ a second canvas with its own memory, where a rectangle is enough.
 | `FONT_HAS_STYLE(font, style$)` | TRUE if this face exists as a file -- otherwise the runtime imitates it |
 | `FONT_LOAD(path$, size[, chars$])` → FONT | load TTF/OTF/TTC → FONT handle (INTEGER); `chars$` = script blocks (`"kyrillisch, griechisch"`, `"japanisch"`, `"emoji"` …) or the characters themselves that should be baked. Instead of a path a **built-in font** works too: `"sans"`, `"serif"`, `"mono"` (DejaVu, each with `-fett`, `-kursiv`, `-fett-kursiv`) and `"noten"` (Noto Music: clefs, note heads, rests, accidentals from the "Musical Symbols" block, SIL OFL). A character that was not baked is fetched from the same file in the next frame — formerly `LOADFONT` |
 | `FONT_FREE(font)` | release the font with its styles (`FONT_STYLE`) — the handle is invalid at once; if it was the active one, the built-in font applies again; releasing twice is silent |
-| `FONT_LOAD_SDF(path$, size[, chars$])` → FONT | a font that stays sharp at **any** size: baked as a distance field, drawn with a shader that keeps the edge soft by one pixel. An ordinary font blurs as soon as it is drawn larger than it was baked (titles, camera zoom). Without `chars$` ASCII and Latin-1 including €; baking costs more per character than with `LOADFONT` (about 130 ms for this selection) — formerly `LOADFONT_SDF` |
+| `FONT_LOAD_SDF(path$, size[, chars$])` → FONT | a font that stays sharp at **any** size: baked as a distance field, drawn with a shader that keeps the edge soft by one pixel. The runtime re-bakes an ordinary font at every size up to 256 points; beyond that, and under an enlarging drawing matrix, it blurs. Without `chars$` ASCII and Latin-1 including €; baking costs more per character than with `LOADFONT` (about 130 ms for this selection) — formerly `LOADFONT_SDF` |
 | `FONT_HAS_GLYPH(font, char$)` → BOOLEAN | does the font itself have a glyph for it? If not, `TEXT` draws it with the fallback font; `-1` = built-in font |
 | `FONT_GLYPH_WIDTH(font, chars$, size)` → FLOAT | how far `TEXT` advances after this character at `size` points — measured like `TEXT_WIDTH`, without switching the active font |
 | `FONT_GLYPH_BOX(font, char$, size)` → TUPLE | the rectangle `(x, y, width, height)` the glyph really covers, relative to the point where `TEXT(x, y, char$)` puts it at `size` — read from the font file. That places a character exactly: centred in a button, a clef on its line |
@@ -432,6 +432,17 @@ like `C:/Windows/Fonts/segoeui.ttf`, which does not exist on macOS and Linux.
 A file with exactly that name wins. `TEXT_WIDTH` measures in the **active** font — which lets
 you centre or right-align text. The native runtime renders real glyphs
 (raylib `LoadFontEx`/`DrawTextEx`).
+
+**Sharp at every size.** A font is baked at its load size; when it is drawn
+at another one (`TEXT_SIZE`, `SETFONT(font, 16)`, a gui with `GUI_SCALE` or
+`GUI_WINDOW_ZOOM`), the runtime bakes it again at exactly that pixel size the
+first time and keeps it -- before, the image of the letters was scaled:
+blurry when larger, thin and uneven when smaller. Position and width still
+come from the loaded font, so `TEXT_WIDTH` measures as before. This holds for
+every font from a file between 4 and 256 points, the fallback fonts included;
+a bitmap font (`LOADFONT_IMAGE`) stays as it is, and an SDF font is sharp
+anyway. At most four new sizes are baked per frame (a few milliseconds each),
+the rest in the next one. `DHRT_NO_SHARP_TEXT=1` switches it off.
 
 **Bold and italic use the real face if there is one.** For a font loaded via
 `LOADFONT`, the runtime looks for the face's file in the same folder -- for
