@@ -593,7 +593,10 @@ of 16 would have silently shortened a confirmed sentence).
 
 | Function | Purpose |
 |---|---|
-| `IMAGE_LOAD(path$)` → IMAGE | load a file: PNG, JPG, BMP, GIF (the first frame), QOI, DDS, WebP (the first frame) and TIFF; also under Windows with umlauts in the path. HEIC (iPhone photos) is read only by Windows itself (WIC, with the Store extensions “HEIF Image Extensions” and “HEVC Video Extensions”, preinstalled on many PCs); Drachenhauch brings no decoder of its own (C code under the LGPL, HEVC is patent-encumbered) — otherwise save the photo as JPG — formerly `LOADIMAGE` |
+| `IMAGE_LOAD(path$)` → IMAGE | load a file: PNG, JPG, BMP, GIF (the first frame), QOI, DDS, WebP (the first frame), TIFF and SVG (at its natural size, see below); also under Windows with umlauts in the path. HEIC (iPhone photos) is read only by Windows itself (WIC, with the Store extensions “HEIF Image Extensions” and “HEVC Video Extensions”, preinstalled on many PCs); Drachenhauch brings no decoder of its own (C code under the LGPL, HEVC is patent-encumbered) — otherwise save the photo as JPG — formerly `LOADIMAGE` |
+| `IMAGE_LOAD_SVG(path$ [, width = -1, height = -1])` → IMAGE | rasterise an SVG at the size you want; only `width` or only `height` keeps the aspect ratio, both stretch it to exactly that size, none takes the size from the SVG (`width`/`height`, otherwise the `viewBox`) |
+| `IMAGE_FROM_SVG(svg$ [, width = -1, height = -1])` → IMAGE | the same from a text -- an icon right in the program, or an SVG the program puts together itself |
+| `IMAGE_IS_SVG(image)` → BOOLEAN | does the image come unchanged from an SVG? Then it stays sharp at any size it is drawn; after `IMAGE_DRAW_*` it no longer does |
 | `IMAGE_EXIF$(path$, key$)` → STRING | one entry from the EXIF data of a photo, `""` if it has none: `"date"` (date taken as `2024-05-17 14:03:22`, as `TIME_PARSE` reads it), `"orientation"` (`1` upright, `3` upside down, `6` to be turned 90° clockwise, `8` counterclockwise; `2`/`4`/`5`/`7` mirrored), `"make"`, `"model"`, `"software"`, `"width"`, `"height"`, `"latitude"`, `"longitude"` (decimal degrees, south and west negative). Reads JPG, PNG, WebP, TIFF and HEIC, without a window |
 | `IMAGE_FREE(image)` | release the image and its graphics-memory texture -- the handle is invalid at once; whatever this frame already drew with it still appears at `FLIP` |
 | `IMAGEWIDTH(image)`, `IMAGEHEIGHT(image)` → INTEGER | pixel size; equivalently `IMAGE_WIDTH`/`IMAGE_HEIGHT` in the naming scheme of the other `IMAGE_*` commands |
@@ -623,6 +626,29 @@ WEND
 ```
 
 For animated sprites with frame logic, see the [sprite module](module-sprite.md). For effects such as scaling, rotating, tinting, see the [imgfx module](module-imgfx.md).
+
+**SVG -- sharp at every size.** An SVG is a drawing, not a grid of pixels.
+`LOADIMAGE("logo.svg")` rasterises it at its natural size; when it is drawn
+larger or smaller (`DRAWIMAGE(bild, x, y, 200, 200)`, a `GUI_IMAGE`, an icon
+in the toolbar with `GUI_SCALE` or `GUI_WINDOW_ZOOM`), the runtime
+rasterises it again at exactly that size and keeps that version -- it stays
+sharp instead of blurring or turning blocky. That holds until the image is
+painted on (`IMAGE_DRAW_*`); `IMAGE_IS_SVG` tells whether it still is. Text
+in the SVG uses the system's fonts, otherwise the built-in DejaVu fonts;
+relative references (`<image href="foto.png">`) count from the SVG file's
+folder. It is read with resvg (pure Rust), packed `.svgz` too.
+
+```basic
+DIM logo AS IMAGE = LOADIMAGE("logo.svg")
+DIM stern AS IMAGE = IMAGE_FROM_SVG("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><path d='M5 0 L6.2 3.8 L10 3.8 L6.9 6.1 L8.1 10 L5 7.6 L1.9 10 L3.1 6.1 L0 3.8 L3.8 3.8 Z' fill='gold'/></svg>", 32)
+SCREEN(400, 300)
+WHILE NOT QUITREQUESTED()
+    CLS(&H202030)
+    DRAWIMAGE(logo, 20, 20, 240, 240)
+    DRAWIMAGE(stern, 300, 40)
+    FLIP()
+WEND
+```
 
 **Asset cache:** `LOADIMAGE` and `LOADSOUND` cache their results automatically. Repeated calls with the same (or an equivalent) path return the same image, without disk I/O. The cache keys are both the raw path and the normalized absolute path, so that different spellings (`"x.png"`, `"./x.png"`, absolute) hit the same entry. An image or sound stays valid as long as its file is unchanged: if the file has been rewritten in the meantime (different size or modification time), `LOADIMAGE`/`LOADSOUND` loads it again and returns a new handle; the old one stays valid. Two load calls with the same path return the **same** handle — `IMAGE_FREE`/`SOUND_FREE` frees it for both, and the next call loads again.
 

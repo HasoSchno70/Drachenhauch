@@ -186,6 +186,10 @@ mod graphics;
 #[cfg(feature = "graphics")]
 mod schriftschaerfe;
 #[cfg(feature = "graphics")]
+mod bildschaerfe;
+#[cfg(feature = "svg")]
+mod svg;
+#[cfg(feature = "graphics")]
 mod gui;
 // Barrierefreiheit: eigenes Feature (vom graphics-Feature eingeschaltet), damit
 // die macOS-/Linux-Adapter mit `cargo check --features a11y --target ...`

@@ -2273,6 +2273,23 @@ wie viele Plaetze gelten", i + 1)),
                 Value::Array(Rc::new(RefCell::new(arr)))
             }
             "image_channel" => Value::Int(g!().image_channel(gi(a,0,"IMAGE_CHANNEL")?, gi(a,1,"IMAGE_CHANNEL")?)?),
+            // --- SVG (svg.rs, bildschaerfe.rs) ---
+            "image_load_svg" => {
+                let n = "IMAGE_LOAD_SVG";
+                let (daten, ordner) = svg_datei(gs(a,0,n)?, n)?;
+                let (w, h) = (if a.len() > 1 { gi(a,1,n)? } else { -1 }, if a.len() > 2 { gi(a,2,n)? } else { -1 });
+                Value::Int(g!().image_svg(daten, ordner, w, h, n)?)
+            }
+            "image_from_svg" => {
+                let n = "IMAGE_FROM_SVG";
+                let daten = gs(a,0,n)?.as_bytes().to_vec();
+                if !crate::svg::ist_svg(&daten, None) {
+                    return Err(format!("{}: der Text ist kein SVG (er muss mit <svg oder <?xml beginnen)", n));
+                }
+                let (w, h) = (if a.len() > 1 { gi(a,1,n)? } else { -1 }, if a.len() > 2 { gi(a,2,n)? } else { -1 });
+                Value::Int(g!().image_svg(daten, None, w, h, n)?)
+            }
+            "image_is_svg" => Value::Bool(g!().image_is_svg(gi(a,0,"IMAGE_IS_SVG")?, "IMAGE_IS_SVG")?),
 
             // --- Modul: ui (Immediate-Mode) ---
             "ui_label" => {
@@ -2729,4 +2746,17 @@ fn ui_unbekannt<'a>(befehl: &str, key: &str, keys: impl Iterator<Item = &'a Stri
     let mut k: Vec<&str> = keys.map(|s| s.as_str()).collect();
     k.sort();
     format!("{}: unbekannter Schluessel '{}' (bekannt: {})", befehl, key, k.join(", "))
+}
+
+/// Die Bytes einer SVG-Datei und ihr Ordner (fuer relative Verweise darin) --
+/// aufgeloest wie LOADIMAGE.
+#[cfg(feature = "graphics")]
+pub(super) fn svg_datei(pfad: &str, n: &str) -> Result<(Vec<u8>, Option<std::path::PathBuf>), String> {
+    crate::builtins::datei_da(&crate::builtins::resolve_asset_path(pfad), n)?;
+    let daten = crate::builtins::datei_lesen(pfad, n)?;
+    let pfad = crate::builtins::resolve_asset_path(pfad);
+    if !crate::svg::ist_svg(&daten, Some(&pfad)) {
+        return Err(format!("{}: '{}' ist kein SVG", n, pfad));
+    }
+    Ok((daten, std::path::Path::new(&pfad).parent().map(|o| o.to_path_buf())))
 }

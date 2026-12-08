@@ -1,0 +1,116 @@
+' SVG laden und in jeder Groesse scharf zeichnen (2026-12-08).
+'
+' LOADIMAGE liest ein SVG (svg.rs, resvg) und rastert es in seiner
+' natuerlichen Groesse; IMAGE_LOAD_SVG und IMAGE_FROM_SVG in einer
+' gewuenschten. Gezeichnet in einer anderen Groesse, rastert die Laufzeit
+' es dort neu (bildschaerfe.rs) -- ein gestrecktes Punktebild haette an
+' einer Schraege Treppen und Mischtoene. Bemalt (IMAGE_DRAW_*) ist es kein
+' reines SVG mehr und wird gestreckt wie jedes Bild.
+' Format: docs/werkzeuge.md, dhrt test.
+
+=== loadimage liest ein svg in seiner natuerlichen groesse
+SCREEN(100, 50, "T", 1)
+SET_WINDOW_POS(-3000, -3000)
+DIM b AS IMAGE = LOADIMAGE("dreieck.svg")
+PRINT IMAGEWIDTH(b); "x"; IMAGEHEIGHT(b); " svg "; IMAGE_IS_SVG(b)
+PRINT "innen rot "; HEX$(GETPIXEL(b, 1, 1) BAND &HFFFFFF); " aussen leer "; (GETPIXEL(b, 8, 8) \ &H1000000) BAND 255
+--- datei dreieck.svg
+<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><path d="M0 0 L10 0 L0 10 Z" fill="#ff0000"/></svg>
+--- umgebung
+DHRT_FRAMES=1
+--- erwartet
+10x10 svg TRUE
+innen rot FF0000 aussen leer 0
+
+=== groesse aus breite oder hoehe, aus text, und was kein svg ist
+SCREEN(100, 50, "T", 1)
+SET_WINDOW_POS(-3000, -3000)
+DIM a AS IMAGE = IMAGE_LOAD_SVG("breit.svg", 60)
+PRINT IMAGEWIDTH(a); "x"; IMAGEHEIGHT(a)
+DIM b AS IMAGE = IMAGE_LOAD_SVG("breit.svg", -1, 15)
+PRINT IMAGEWIDTH(b); "x"; IMAGEHEIGHT(b)
+DIM c AS IMAGE = IMAGE_FROM_SVG("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'><rect width='4' height='4' fill='#0000ff'/></svg>", 32, 8)
+PRINT IMAGEWIDTH(c); "x"; IMAGEHEIGHT(c); " "; HEX$(GETPIXEL(c, 30, 7) BAND &HFFFFFF); " svg "; IMAGE_IS_SVG(c)
+TRY
+    DIM d AS IMAGE = IMAGE_FROM_SVG("hallo")
+CATCH e
+    PRINT e
+END TRY
+--- datei breit.svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 10"><rect width="40" height="10" fill="#00ff00"/></svg>
+--- umgebung
+DHRT_FRAMES=1
+--- erwartet
+60x15
+60x15
+32x8 FF svg TRUE
+IMAGE_FROM_SVG: der Text ist kein SVG (er muss mit <svg oder <?xml beginnen)
+
+=== ein kleines svg gross gezeichnet hat eine glatte schraege
+' Das Dreieck ist 10x10 gerastert und wird 100x100 gezeichnet. Der Punkt
+' (52, 45) liegt drei Punkte innerhalb der Schraege: neu gerastert voll rot.
+' Gestreckt faellt er in den Randpunkt (5, 4) des kleinen Bildes, der halb
+' bedeckt ist -- ein Mischton.
+SCREEN(120, 120, "T", 1)
+SET_WINDOW_POS(-3000, -3000)
+DIM b AS IMAGE = LOADIMAGE("dreieck.svg")
+WHILE NOT QUITREQUESTED()
+    CLS(&HFFFFFF)
+    DRAWIMAGE(b, 0, 0, 100, 100)
+    FLIP()
+WEND
+--- datei dreieck.svg
+<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><path d="M0 0 L10 0 L0 10 Z" fill="#ff0000"/></svg>
+--- umgebung
+DHRT_FRAMES=4
+--- bild
+52 45 #FF0000 +-24
+45 52 #FF0000 +-24
+60 60 #FFFFFF +-8
+
+=== bemalt ist es kein svg mehr und wird gestreckt
+' Kontrolle fuer den Fall davor: dasselbe Bild nach IMAGE_DRAW_RECT (ein
+' Punkt aussen, das Dreieck bleibt) zeigt am Punkt (52, 45) den Mischton
+' des gestreckten Randpunkts.
+SCREEN(120, 120, "T", 1)
+SET_WINDOW_POS(-3000, -3000)
+DIM b AS IMAGE = LOADIMAGE("dreieck.svg")
+IMAGE_DRAW_RECT(b, 9, 9, 1, 1, &H0000FF)
+PRINT "svg "; IMAGE_IS_SVG(b)
+WHILE NOT QUITREQUESTED()
+    CLS(&HFFFFFF)
+    DRAWIMAGE(b, 0, 0, 100, 100)
+    FLIP()
+WEND
+--- datei dreieck.svg
+<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><path d="M0 0 L10 0 L0 10 Z" fill="#ff0000"/></svg>
+--- umgebung
+DHRT_FRAMES=4
+--- erwartet
+svg FALSE
+--- bild
+52 45 nicht #FF0000 +-24
+
+=== ein svg im gui-bild bei massstab 2 ist scharf
+IMPORT "gui"
+SCREEN(200, 200, "T", 1)
+SET_WINDOW_POS(-3000, -3000)
+GUI_SCALE(2.0)
+DIM b AS IMAGE = LOADIMAGE("dreieck.svg")
+DIM w AS GUI_WINDOW = GUI_WINDOW("A", 0, 0, 100, 100)
+GUI_WINDOW_CHROME(w, FALSE)
+DIM bi AS GUI_WIDGET = GUI_IMAGE(w, 0, 0, 50, 50, b)
+PRINT "lage "; GUI_HIT_TEST(10, 10) = bi
+WHILE NOT QUITREQUESTED()
+    GUI_UPDATE()
+    CLS(&HFFFFFF) : GUI_DRAW() : FLIP()
+WEND
+--- datei dreieck.svg
+<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><path d="M0 0 L10 0 L0 10 Z" fill="#ff0000"/></svg>
+--- umgebung
+DHRT_FRAMES=4
+--- erwartet
+lage TRUE
+--- bild
+52 45 #FF0000 +-24
+45 52 #FF0000 +-24
