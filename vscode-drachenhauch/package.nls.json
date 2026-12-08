@@ -1,0 +1,7 @@
+{
+  "description": "Drachenhauch (.dh) -- a modern BASIC for games and desktop apps: syntax highlighting, the language server of the runtime (errors while typing, completion, hover, go to definition, references, outline), run the file with F5.",
+  "command.runFile": "Run file",
+  "command.writeAiGuide": "Write the guide for AI assistants (AGENTS.md)",
+  "config.dhrtPath": "Path to the Drachenhauch runtime `dhrt` (`dhrt.exe`). It is the language server itself (`dhrt lsp`). Empty: search the PATH, then the folder the installer uses.",
+  "config.enableLanguageServer": "Start the language server (errors, completion, hover ...). false keeps only the syntax highlighting."
+}

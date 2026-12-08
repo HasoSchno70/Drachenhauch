@@ -1,0 +1,113 @@
+# Die VS-Code-Erweiterung (vscode-drachenhauch/): packen, pruefen und --
+# auf ein Tag hin -- veroeffentlichen. Eine eigene Fassung wie die Module,
+# unabhaengig von der Laufzeit (docs/lsp.md, "Veroeffentlichen").
+#
+# * Jeder PR und Push auf main, der die Erweiterung anfasst: `vsce package`,
+#   das .vsix auspacken und test/rauch.js darauf laufen lassen (liegt
+#   vscode-languageclient im Paket? meldet activate jeden Befehl an?).
+# * Ein Tag `vscode-<fassung>` (gleich `version` in package.json, nur auf
+#   Zuruf des Nutzers): dasselbe, dann in den Visual Studio Marketplace
+#   (Geheimnis VSCE_PAT) und nach Open VSX (Geheimnis OVSX_PAT) -- ohne
+#   Geheimnis wird der Schritt uebersprungen -- und ein Release
+#   `vscode-<fassung>` mit dem .vsix. Es wird nie "Latest".
+#
+# Node bringt der Ubuntu-Laeufer mit; die Werkzeuge (vsce, ovsx) stehen mit
+# fester Fassung in package-lock.json.
+
+name: VS-Code-Erweiterung
+
+on:
+  pull_request:
+    paths: ['vscode-drachenhauch/**', '.github/workflows/vscode.yml']
+  push:
+    branches: [main]
+    paths: ['vscode-drachenhauch/**', '.github/workflows/vscode.yml']
+    tags: ['vscode-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  paket:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vscode-drachenhauch
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fassung und Tag
+        id: fassung
+        shell: bash
+        run: |
+          node --version
+          v=$(node -p "require('./package.json').version")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          grep -q "^## $v\$" CHANGELOG.md || { echo "::error::CHANGELOG.md hat keinen Abschnitt '## $v'"; exit 1; }
+          if [[ "$GITHUB_REF" == refs/tags/vscode-* ]] && [ "${GITHUB_REF_NAME#vscode-}" != "$v" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME passt nicht zu version $v in package.json"; exit 1
+          fi
+
+      - name: Abhaengigkeiten
+        run: npm ci
+
+      - name: Packen
+        run: npx vsce package -o "drachenhauch-${{ steps.fassung.outputs.version }}.vsix"
+
+      - name: Rauchtest am ausgepackten Paket
+        shell: bash
+        run: |
+          rm -rf _aus && mkdir _aus
+          unzip -q "drachenhauch-${{ steps.fassung.outputs.version }}.vsix" -d _aus
+          node test/rauch.js _aus/extension
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vscode-drachenhauch
+          path: vscode-drachenhauch/*.vsix
+
+  veroeffentlichen:
+    if: startsWith(github.ref, 'refs/tags/vscode-')
+    needs: paket
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: vscode-drachenhauch
+    env:
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Abhaengigkeiten
+        run: npm ci
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: vscode-drachenhauch
+          path: vscode-drachenhauch/paket
+
+      - name: Visual Studio Marketplace
+        shell: bash
+        run: |
+          if [ -z "$VSCE_PAT" ]; then echo "::warning::Kein Geheimnis VSCE_PAT -- Marketplace uebersprungen"; exit 0; fi
+          npx vsce publish --packagePath paket/*.vsix
+
+      - name: Open VSX
+        shell: bash
+        run: |
+          if [ -z "$OVSX_PAT" ]; then echo "::warning::Kein Geheimnis OVSX_PAT -- Open VSX uebersprungen"; exit 0; fi
+          npx ovsx publish paket/*.vsix -p "$OVSX_PAT"
+
+      - name: Release mit dem .vsix
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" paket/*.vsix \
+            --title "VS-Code-Erweiterung ${GITHUB_REF_NAME#vscode-}" \
+            --notes "Die Drachenhauch-Erweiterung fuer VS Code als .vsix (Extensions -> ... -> Install from VSIX). Aenderungen: vscode-drachenhauch/CHANGELOG.md" \
+            --latest=false

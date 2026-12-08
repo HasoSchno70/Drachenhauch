@@ -1,4 +1,10 @@
+# Was nicht ins .vsix gehoert. node_modules bleibt drin: vscode-languageclient
+# braucht die Erweiterung zur Laufzeit (vsce nimmt nur die dependencies,
+# nicht die devDependencies). Bis 2026-12 stand node_modules/** hier -- ein
+# gepacktes .vsix startete den Sprachserver darum nie.
 .vscode/**
-node_modules/**
-build_grammar.py
+.vscode-test/**
+*.vsix
 **/*.map
+.gitignore
+test/**

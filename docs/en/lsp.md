@@ -1,8 +1,8 @@
 # Language server + VS Code
 
-Besides the built-in Qt editor there is a **language server (LSP)** and a
+Besides the IDE of its own there is a **language server (LSP)** and a
 **VS Code extension** that bring Drachenhauch support to any LSP-capable
-editor — with the same diagnostics as the Qt editor.
+editor — with the same diagnostics as the IDE.
 
 ## Language server: `dhrt lsp`
 
@@ -61,5 +61,52 @@ Python building blocks of the Qt editor were deleted on 2026-09-21.
 - **LSP client** (`extension.js`) starts `dhrt lsp` and connects to it over
   stdio.
 
-Setting `drachenhauch.dhrtPath`: path to the runtime if it is not on the
-PATH. Details: [vscode-drachenhauch/README.md](../../vscode-drachenhauch/README.md).
+- **Commands:** *Run file* (F5, ▶ in the editor's title bar: `dhrt run` in
+  a terminal) and *Write the guide for AI assistants* (`dhrt ki -o
+  AGENTS.md` in the project folder, see [AI assistants](ki.md)).
+
+The extension looks for `dhrt` itself: the setting `drachenhauch.dhrtPath`,
+then the PATH, then the installer's folder (Windows `Drachenhauch-IDE`
+under Program Files or `%LOCALAPPDATA%\Programs`, macOS
+`Drachenhauch.app`, Linux `~/.local/bin`). Settings and commands speak
+German or English after the language of VS Code (`package.nls.json`,
+`package.nls.de.json`). The Marketplace page is
+[vscode-drachenhauch/README.md](../../vscode-drachenhauch/README.md).
+
+### Installing
+
+In the Marketplace and on Open VSX it is called **Drachenhauch** (publisher
+`drachenhauch`). Without the Marketplace: the `.vsix` from the release
+`vscode-<version>` via *Extensions → … → Install from VSIX*.
+
+### Packaging and checking
+
+```bash
+cd vscode-drachenhauch
+npm ci
+npx vsce package
+```
+
+`npm ci` fetches `vscode-languageclient` and the tools `vsce` and `ovsx` in
+the version from `package-lock.json`. Only the `dependencies` go into the
+`.vsix` -- so `node_modules` must not be listed in `.vscodeignore` (until
+2026-12 it was, and the language server never started from a packaged
+`.vsix`). `test/rauch.js` loads `extension.js` from the unpacked `.vsix`
+with a stand-in `vscode` and checks exactly that;
+`.github/workflows/vscode.yml` runs it for every PR that touches the
+extension. In VS Code, `F5` in the folder `vscode-drachenhauch` starts an
+Extension Development Host.
+
+### Publishing
+
+The extension has a version of its own (`version` in `package.json`), with
+a section `## <version>` in `CHANGELOG.md`. A tag `vscode-<version>` -- only
+when asked for -- starts `.github/workflows/vscode.yml`: package, check,
+publish to the Visual Studio Marketplace (secret `VSCE_PAT`) and to Open VSX
+(secret `OVSX_PAT`), plus a release `vscode-<version>` with the `.vsix`
+(never "Latest"). If a secret is missing, its step is skipped.
+
+Once, by hand: create the publisher `drachenhauch` in the Marketplace and
+store an access token (Azure DevOps, scope *Marketplace → Manage*) as
+`VSCE_PAT`; on Open VSX a token as `OVSX_PAT` and once
+`npx ovsx create-namespace drachenhauch -p <token>`.

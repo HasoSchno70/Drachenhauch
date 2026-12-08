@@ -1,8 +1,8 @@
 # Sprachserver + VS Code
 
-Neben dem eingebauten Qt-Editor gibt es einen **Sprachserver (LSP)** und eine
+Neben der eigenen IDE gibt es einen **Sprachserver (LSP)** und eine
 **VS-Code-Erweiterung**, die Drachenhauch-Unterstützung in jeden LSP-fähigen
-Editor bringen — mit derselben Diagnose wie der Qt-Editor.
+Editor bringen — mit derselben Diagnose wie die IDE.
 
 ## Sprachserver: `dhrt lsp`
 
@@ -63,5 +63,53 @@ Python-Bausteine des Qt-Editors sind seit 2026-09-21 gelöscht.
 - **LSP-Client** (`extension.js`) startet `dhrt lsp` und verbindet ihn über
   stdio.
 
-Einstellung `drachenhauch.dhrtPath`: Pfad zur Runtime, falls sie nicht im
-PATH liegt. Details: [vscode-drachenhauch/README.md](../vscode-drachenhauch/README.md).
+- **Befehle:** *Datei ausführen* (F5, ▶ in der Titelleiste des Editors:
+  `dhrt run` in einem Terminal) und *Leitfaden für KI-Assistenten schreiben*
+  (`dhrt ki -o AGENTS.md` im Projektordner, siehe [KI-Assistenten](ki.md)).
+
+Die Erweiterung sucht `dhrt` selbst: die Einstellung `drachenhauch.dhrtPath`,
+dann den PATH, dann den Ordner des Installers (Windows `Drachenhauch-IDE`
+unter Program Files oder `%LOCALAPPDATA%\Programs`, macOS
+`Drachenhauch.app`, Linux `~/.local/bin`). Einstellungen und Befehle
+sprechen Deutsch oder Englisch nach der Sprache von VS Code
+(`package.nls.json`, `package.nls.de.json`). Die Seite im Marketplace ist
+[vscode-drachenhauch/README.md](../vscode-drachenhauch/README.md).
+
+### Installieren
+
+Im Marketplace und bei Open VSX heißt sie **Drachenhauch** (Herausgeber
+`drachenhauch`). Ohne Marketplace: das `.vsix` aus dem Release
+`vscode-<fassung>` über *Erweiterungen → … → Aus VSIX installieren*.
+
+### Packen und prüfen
+
+```bash
+cd vscode-drachenhauch
+npm ci
+npx vsce package
+```
+
+`npm ci` holt `vscode-languageclient` und die Werkzeuge `vsce` und `ovsx` in
+der Fassung aus `package-lock.json`. Ins `.vsix` kommen nur die
+`dependencies` -- `node_modules` darf darum nicht in `.vscodeignore` stehen
+(bis 2026-12 stand es dort, und der Sprachserver startete aus einem
+gepackten `.vsix` nie). `test/rauch.js` lädt `extension.js` aus dem
+ausgepackten `.vsix` mit einem nachgebauten `vscode` und prüft genau das;
+`.github/workflows/vscode.yml` lässt ihn für jeden PR laufen, der die
+Erweiterung anfasst. In VS Code startet `F5` im Ordner
+`vscode-drachenhauch` einen Extension Development Host.
+
+### Veröffentlichen
+
+Die Erweiterung hat eine eigene Fassung (`version` in `package.json`), mit
+einem Abschnitt `## <fassung>` in `CHANGELOG.md`. Ein Tag
+`vscode-<fassung>` -- nur auf Zuruf -- startet `.github/workflows/vscode.yml`:
+packen, prüfen, in den Visual Studio Marketplace (Geheimnis `VSCE_PAT`) und
+nach Open VSX (Geheimnis `OVSX_PAT`), dazu ein Release `vscode-<fassung>`
+mit dem `.vsix` (nie „Latest“). Fehlt ein Geheimnis, wird sein Schritt
+übersprungen.
+
+Einmalig, von Hand: im Marketplace den Herausgeber `drachenhauch` anlegen
+und ein Zugriffstoken (Azure DevOps, Bereich *Marketplace → Manage*) als
+`VSCE_PAT` hinterlegen; bei Open VSX ein Token als `OVSX_PAT` und einmal
+`npx ovsx create-namespace drachenhauch -p <token>`.

@@ -1,0 +1,75 @@
+' Die VS-Code-Erweiterung (vscode-drachenhauch/), soweit sie ohne Node und
+' ohne VS Code pruefbar ist: Texte in beiden Sprachen, Befehle angemeldet,
+' das Paket nimmt seine Abhaengigkeit mit, die Fassung hat ihren Abschnitt
+' im CHANGELOG. Das gepackte .vsix prueft .github/workflows/vscode.yml
+' (test/rauch.js).
+
+=== jeder text der erweiterung steht in beiden sprachen
+' package.json nennt Texte als %schluessel%; VS Code nimmt sie aus
+' package.nls.json (englisch) bzw. package.nls.de.json. Ein fehlender
+' Schluessel erscheint im Marketplace als "%schluessel%".
+IMPORT "json"
+DIM ext AS STRING : ext = ARG$(0) + "/vscode-drachenhauch"
+DIM roh AS STRING : roh = READALL$(ext + "/package.json")
+DIM en AS JSON_HANDLE : en = JSON_LOAD(ext + "/package.nls.json")
+DIM de AS JSON_HANDLE : de = JSON_LOAD(ext + "/package.nls.de.json")
+DIM zahl AS INTEGER
+DIM ab AS INTEGER : ab = 0
+WHILE TRUE
+    DIM a AS INTEGER : a = INSTR(roh, CHR$(34) + "%", ab)
+    IF a < 0 THEN EXIT WHILE
+    DIM e AS INTEGER : e = INSTR(roh, "%" + CHR$(34), a + 2)
+    DIM k AS STRING : k = MID$(roh, a + 2, e - a - 2)
+    ab = e + 2
+    zahl += 1
+    IF NOT JSON_HAS(en, JSON_KEY$(k)) THEN PRINT "fehlt englisch: "; k
+    IF NOT JSON_HAS(de, JSON_KEY$(k)) THEN PRINT "fehlt deutsch: "; k
+WEND
+PRINT "texte "; zahl >= 5
+--- argumente
+{sammlung}/../../..
+--- erwartet
+texte TRUE
+
+=== jeder befehl aus package.json meldet extension.js an
+IMPORT "json"
+DIM ext AS STRING : ext = ARG$(0) + "/vscode-drachenhauch"
+DIM pkg AS JSON_HANDLE : pkg = JSON_LOAD(ext + "/package.json")
+DIM js AS STRING : js = READALL$(ext + "/extension.js")
+DIM i AS INTEGER
+FOR i = 0 TO JSON_LEN(pkg, "contributes.commands") - 1
+    DIM id AS STRING : id = JSON_GET_STRING(pkg, "contributes.commands." + STR$(i) + ".command")
+    PRINT id; " "; INSTR(js, "registerCommand(" + CHR$(34) + id + CHR$(34)) >= 0
+NEXT
+--- argumente
+{sammlung}/../../..
+--- erwartet
+drachenhauch.runFile TRUE
+drachenhauch.writeAiGuide TRUE
+
+=== das paket nimmt node_modules mit und die fassung steht im changelog
+' Bis 2026-12 stand node_modules/** in .vscodeignore: ein gepacktes .vsix
+' hatte kein vscode-languageclient, der Sprachserver startete nie.
+IMPORT "json"
+DIM ext AS STRING : ext = ARG$(0) + "/vscode-drachenhauch"
+DIM z AS STRING
+DIM weg AS BOOLEAN
+FOR EACH z IN FILE_READ_LINES(ext + "/.vscodeignore")
+    IF STARTSWITH(TRIM$(z), "node_modules") THEN weg = TRUE
+NEXT
+PRINT "node_modules ausgeschlossen "; weg
+DIM pkg AS JSON_HANDLE : pkg = JSON_LOAD(ext + "/package.json")
+DIM v AS STRING : v = JSON_GET_STRING(pkg, "version")
+DIM log AS ARRAY OF STRING : log = FILE_READ_LINES(ext + "/CHANGELOG.md")
+DIM drin AS BOOLEAN
+FOR EACH z IN log
+    IF TRIM$(z) = "## " + v THEN drin = TRUE
+NEXT
+PRINT "changelog nennt die fassung "; drin
+PRINT "symbol da "; FILE_EXISTS(ext + "/" + JSON_GET_STRING(pkg, "icon"))
+--- argumente
+{sammlung}/../../..
+--- erwartet
+node_modules ausgeschlossen FALSE
+changelog nennt die fassung TRUE
+symbol da TRUE

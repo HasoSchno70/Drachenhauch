@@ -1,0 +1,7 @@
+{
+  "description": "Drachenhauch (.dh) -- ein modernes BASIC für Spiele und Anwendungen: Syntaxfarben, der Sprachserver der Laufzeit (Fehler beim Tippen, Vervollständigung, Hover, Gehe zu Definition, Fundstellen, Gliederung), Datei ausführen mit F5.",
+  "command.runFile": "Datei ausführen",
+  "command.writeAiGuide": "Leitfaden für KI-Assistenten schreiben (AGENTS.md)",
+  "config.dhrtPath": "Pfad zur Drachenhauch-Laufzeit `dhrt` (`dhrt.exe`). Sie ist selbst der Sprachserver (`dhrt lsp`). Leer: im PATH suchen, dann im Ordner des Installers.",
+  "config.enableLanguageServer": "Den Sprachserver starten (Fehler, Vervollständigung, Hover ...). false lässt nur die Syntaxfarben."
+}

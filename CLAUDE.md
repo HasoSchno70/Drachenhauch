@@ -46,7 +46,7 @@ tests/pruef/<thema>/*.dhtest # die Pruefsammlungen (Ordner in tests/pruef/LIESMI
 tools/*.dh, tools/*.js       # Website, Buch-Bau, Showcase-Bilder, Buch-Exporte (Node)
 docs/ und docs/en/           # Handbuch deutsch + englisch (die IDE liest es fuer F1, die Website auch)
 web/                         # Web-Playground (dhrt als WASM), auf der Website als spielwiese/
-vscode-drachenhauch/         # VS-Code-Erweiterung (startet dhrt lsp)
+vscode-drachenhauch/         # VS-Code-Erweiterung (startet dhrt lsp; eigene Fassung, .github/workflows/vscode.yml)
 geschichte/                  # Entwicklungsgeschichte (frueher in dieser Datei)
 ```
 
@@ -475,6 +475,12 @@ veröffentlichen“). Adressen in Verzeichnis, Handbuch und `paket.json` zeigen
 dorthin, nie auf `v<fassung>`. Braucht ein Modul etwas Neues von der
 Laufzeit, kommt es in die Schnittstelle (`drachenhauch_modul`, nur hinten
 anwachsen, `ABI` hochzählen) statt in einen Sonderweg für dieses Modul.
+
+Die VS-Code-Erweiterung hat ebenfalls eine eigene Fassung (`version` in
+`vscode-drachenhauch/package.json` + Abschnitt in ihrem `CHANGELOG.md`).
+Ein Tag `vscode-<fassung>` (nur auf Zuruf) veröffentlicht sie über
+`.github/workflows/vscode.yml` in Marketplace und Open VSX (`docs/lsp.md`,
+„Veröffentlichen“). `node_modules` gehört nie in ihre `.vscodeignore`.
 
 Nicht Pflicht, aber zu beachten: `audit.yml` (`cargo audit`, bei Änderungen an
 `Cargo.toml`/`Cargo.lock` und jeden Montag) wird rot bei einer bekannten
