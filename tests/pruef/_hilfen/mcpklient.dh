@@ -1,0 +1,87 @@
+' Ein Client fuer `dhrt mcp`: eine JSON-RPC-Nachricht je Zeile.
+'
+' Der Server laeuft als Kind (PROCESS_START). Anders als bei LSP und DAP
+' endet jede Nachricht mit einem Umbruch, PROCESS_READ$ liefert sie also
+' ganz. `mcFragen` schickt eine Anfrage und wartet auf die Antwort mit
+' ihrer id; `mcWerkzeug` ruft ein Werkzeug und liefert das Ergebnis.
+IMPORT "json"
+DIM mcProzess AS INTEGER : mcProzess = -1
+DIM mcId AS INTEGER : mcId = 0
+DIM mcRest AS STRING : mcRest = ""
+DIM mcCode AS INTEGER : mcCode = -1
+
+SUB mcStart()
+    mcProzess = PROCESS_START("dhrt", "mcp")
+    mcRest = ""
+END SUB
+
+' Ein Text als JSON-Zeichenkette (Anfuehrungszeichen, Rueckstrich, Umbruch).
+FUNCTION mcText$(t AS STRING) AS STRING
+    DIM s AS STRING : s = REPLACE$(t, CHR$(92), CHR$(92) + CHR$(92))
+    s = REPLACE$(s, CHR$(34), CHR$(92) + CHR$(34))
+    s = REPLACE$(s, CHR$(13), "")
+    s = REPLACE$(s, CHR$(10), CHR$(92) + "n")
+    RETURN CHR$(34) + s + CHR$(34)
+END FUNCTION
+
+SUB mcSenden(json AS STRING)
+    PROCESS_WRITE(mcProzess, json + CHR$(10))
+END SUB
+
+' Eine Mitteilung (ohne id, ohne Antwort).
+SUB mcMelden(methode AS STRING, params AS STRING)
+    mcSenden("{""jsonrpc"":""2.0"",""method"":""" + methode + """,""params"":" + params + "}")
+END SUB
+
+' Eine Anfrage; wartet (hoechstens `sekunden`) auf die Antwort mit ihrer id.
+' Ohne Antwort ein leeres Objekt.
+FUNCTION mcFragenIn(methode AS STRING, params AS STRING, sekunden AS INTEGER) AS JSON_HANDLE
+    mcId = mcId + 1
+    mcSenden("{""jsonrpc"":""2.0"",""id"":" + STR$(mcId) + ",""method"":""" + methode + """,""params"":" + params + "}")
+    DIM t0 AS INTEGER : t0 = MILLIS()
+    WHILE MILLIS() - t0 < sekunden * 1000
+        mcRest = mcRest + PROCESS_READ$(mcProzess)
+        DIM wo AS INTEGER : wo = INSTR(mcRest, CHR$(10))
+        WHILE wo >= 0
+            DIM zeile AS STRING : zeile = TRIM$(LEFT$(mcRest, wo))
+            mcRest = MID$(mcRest, wo + 1)
+            IF zeile <> "" THEN
+                DIM h AS JSON_HANDLE : h = JSON_PARSE(zeile)
+                IF JSON_HAS(h, "id") THEN
+                    IF JSON_GET_INT(h, "id") = mcId THEN RETURN h
+                END IF
+            END IF
+            wo = INSTR(mcRest, CHR$(10))
+        WEND
+        SLEEP(10)
+    WEND
+    RETURN JSON_PARSE("{}")
+END FUNCTION
+
+FUNCTION mcFragen(methode AS STRING, params AS STRING) AS JSON_HANDLE
+    RETURN mcFragenIn(methode, params, 60)
+END FUNCTION
+
+' Ein Werkzeug rufen; liefert `result` (content, isError).
+FUNCTION mcWerkzeug(name AS STRING, args AS STRING) AS JSON_HANDLE
+    DIM h AS JSON_HANDLE : h = mcFragen("tools/call", "{""name"":""" + name + """,""arguments"":" + args + "}")
+    IF NOT JSON_HAS(h, "result") THEN RETURN JSON_PARSE("{}")
+    RETURN JSON_GET_JSON(h, "result")
+END FUNCTION
+
+' Der Text des ersten Inhalts eines Ergebnisses.
+FUNCTION mcInhalt$(r AS JSON_HANDLE) AS STRING
+    IF NOT JSON_HAS(r, "content.0.text") THEN RETURN ""
+    RETURN JSON_GET_STRING(r, "content.0.text")
+END FUNCTION
+
+' Eingang schliessen, auf das Ende warten.
+SUB mcEnde()
+    PROCESS_CLOSE_INPUT(mcProzess)
+    DIM t0 AS INTEGER : t0 = MILLIS()
+    WHILE PROCESS_RUNNING(mcProzess) AND MILLIS() - t0 < 10000
+        SLEEP(20)
+    WEND
+    IF PROCESS_RUNNING(mcProzess) THEN PROCESS_KILL(mcProzess)
+    mcCode = PROCESS_CODE(mcProzess)
+END SUB

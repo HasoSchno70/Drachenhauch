@@ -9,6 +9,8 @@
   breakpoints with condition, hit count and log message, stepping, locals,
   globals, call stack, watch expressions, setting variables, runtime errors
   pause on their line. F5 debugs the file in the editor, Ctrl+F5 runs it.
+- **MCP server for Copilot** (`dhrt mcp`, VS Code 1.101 or newer, needs
+  Drachenhauch 2026.61): tools `guide`, `commands`, `check`, `run`.
 - New command **Drachenhauch: Run file** (▶ in the editor title).
 - New command **Drachenhauch: Write the guide for AI assistants
   (AGENTS.md)** (`dhrt ki`).

@@ -572,6 +572,54 @@ without old second names, ordered by module with the matching `IMPORT`. The
 website stores `dhrt ki voll` in English as `llms-small.txt`. No command
 matches: exit code 1.
 
+## `dhrt mcp` — server for AI assistants
+
+`dhrt mcp` speaks the Model Context Protocol on stdin/stdout (one JSON-RPC
+message per line). An AI assistant that knows it no longer has to guess
+Drachenhauch, it asks the runtime:
+
+| Tool | What it does |
+|---|---|
+| `guide` | the guide for AI assistants (like `dhrt ki`) in the version of this runtime |
+| `commands` | look up commands (`words`: a module or part of a name, like `dhrt ki befehle`); an exact name brings its full description |
+| `check` | compile without running (`code` or `path`, like `dhrt --check`), findings as `file:line: kind: message` |
+| `run` | run a program (`code` or `path`, `args`, `input`, `frames`, `timeout`): exit code, output, errors; if it opens a window, it ends after `frames` frames (default 60) and the last frame comes back as a PNG |
+
+`run` starts `dhrt run` the way `dhrt test` starts a program: without the
+user's keyboard, mouse and clipboard (`DHRT_NO_INPUT`,
+`DHRT_CLIPBOARD=privat`), stopped after `timeout` seconds (default 20).
+`code` runs in an empty temporary folder; for a program with IMPORTs or
+images the assistant saves a file and passes `path`. Whether a tool may
+run, the assistant asks by its own rules, as with every MCP server.
+
+Setting it up -- in Claude Code with the first command, in VS Code
+(file mcp.json in the folder .vscode) with the first block, in Claude Desktop, Cursor and
+Windsurf (`mcpServers`) with the second. The VS Code extension registers the
+server by itself (VS Code 1.101 or newer), Copilot then sees it without an
+entry.
+
+```bash
+claude mcp add drachenhauch -- dhrt mcp
+```
+
+```json
+{
+  "servers": {
+    "drachenhauch": { "type": "stdio", "command": "dhrt", "args": ["mcp"] }
+  }
+}
+```
+
+```json
+{
+  "mcpServers": {
+    "drachenhauch": { "command": "dhrt", "args": ["mcp"] }
+  }
+}
+```
+
+If `dhrt` is not in the PATH, write its full path instead of `dhrt`.
+
 ## `dhrt dap` — debugger for editors
 
 ```bash

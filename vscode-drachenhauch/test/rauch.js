@@ -8,7 +8,7 @@
 // node_modules weg -- der Sprachserver startete nie), dass activate jeden
 // Befehl aus package.json anmeldet, dass der Client `<dhrt> lsp` starten
 // wuerde und der Debugger `<dhrt> dap` (F5 ohne launch.json nimmt die Datei
-// im Editor). Der LanguageClient selbst ist eine Attrappe (er braucht weit mehr
+// im Editor), dazu der MCP-Server `<dhrt> mcp` fuer die KI-Assistenten. Der LanguageClient selbst ist eine Attrappe (er braucht weit mehr
 // von VS Code); den Server prueft tests/pruef/werkzeugkette/dhrt_lsp.dhtest,
 // den Adapter dhrt_dap.dhtest.
 "use strict";
@@ -27,6 +27,7 @@ const pruefe = (gut, was) => {
 const registriert = [];
 const debugAnbieter = {};
 const debugFabriken = {};
+const mcpAnbieter = {};
 const meldungen = [];
 const einstellungen = { dhrtPath: dhrt || "", enableLanguageServer: !!dhrt };
 const vscode = {
@@ -53,6 +54,10 @@ const vscode = {
     registerDebugAdapterDescriptorFactory: (typ, f) => { debugFabriken[typ] = f; return { dispose() {} }; },
     startDebugging: async () => true,
   },
+  lm: {
+    registerMcpServerDefinitionProvider: (id, a) => { mcpAnbieter[id] = a; return { dispose() {} }; },
+  },
+  McpStdioServerDefinition: class { constructor(label, command, args) { this.label = label; this.command = command; this.args = args; } },
   DebugAdapterExecutable: class { constructor(command, args) { this.command = command; this.args = args; } },
   commands: {
     registerCommand: (id) => { registriert.push(id); return { dispose() {} }; },
@@ -123,6 +128,9 @@ if (debugAnbieter[dbg.type]) {
     "eine eigene Konfiguration bleibt");
 }
 
+const mcp = (pkg.contributes.mcpServerDefinitionProviders || [])[0] || {};
+pruefe(!!mcp.id && !!mcpAnbieter[mcp.id], "MCP-Anbieter " + mcp.id + " angemeldet");
+
 if (dhrt) {
   const d = debugFabriken.drachenhauch && debugFabriken.drachenhauch.createDebugAdapterDescriptor({});
   pruefe(d && d.command === dhrt && JSON.stringify(d.args) === '["dap"]', "Debugger startet <dhrt> dap");
@@ -134,6 +142,12 @@ if (dhrt) {
 
 (async () => {
   await new Promise((r) => setTimeout(r, 50));
+  if (dhrt && mcpAnbieter[mcp.id]) {
+    const defs = await mcpAnbieter[mcp.id].provideMcpServerDefinitions();
+    const d0 = (defs || [])[0] || {};
+    // Die Einstellung ist hier schon geleert (oben): dhrt kommt aus der Suche.
+    pruefe(d0.command === mod.dhrtPfad() && JSON.stringify(d0.args) === '["mcp"]', "MCP-Server ist <dhrt> mcp");
+  }
   if (dhrt) {
     const s = gestartet[0] || {};
     pruefe(s.command === dhrt && JSON.stringify(s.args) === '["lsp"]', "Client startet <dhrt> lsp");

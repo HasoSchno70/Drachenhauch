@@ -38,6 +38,10 @@ das ganze Handbuch.
 * **Prüfen:** `dhrt --check datei.dh` übersetzt, ohne auszuführen, und meldet
   jedes Problem als JSON (Zeile, Spalte, Schwere, Meldung). Ein unbekannter
   Name kommt mit dem ähnlichsten echten.
+* **Als MCP-Server:** `dhrt mcp` gibt einem Assistenten all das als
+  Werkzeuge -- `guide`, `commands`, `check` und `run` (führt ein Programm
+  aus und zeigt sein Fenster als Bild). Einrichten: [Werkzeuge](werkzeuge.md#dhrt-mcp--server-für-ki-assistenten);
+  die VS-Code-Erweiterung meldet ihn selbst an.
 
 ## Die Sprache auf einer Seite
 

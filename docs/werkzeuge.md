@@ -568,6 +568,53 @@ Laufzeit kennt, ohne alte Zweitnamen, nach Modul geordnet mit dem passenden
 `IMPORT`. Die Website legt `dhrt ki voll` englisch als `llms-small.txt` ab.
 Kein Befehl passt: Rückgabe 1.
 
+## `dhrt mcp` — Server für KI-Assistenten
+
+`dhrt mcp` spricht das Model Context Protocol auf stdin/stdout (eine
+JSON-RPC-Nachricht je Zeile). Ein KI-Assistent, der ihn kennt, muss
+Drachenhauch nicht mehr raten, sondern fragt die Laufzeit:
+
+| Werkzeug | Was es tut |
+|---|---|
+| `guide` | der Leitfaden für KI-Assistenten (wie `dhrt ki`) in der Fassung dieser Laufzeit |
+| `commands` | Befehle nachschlagen (`words`: Modul oder Teil des Namens, wie `dhrt ki befehle`); ein genauer Name bringt die ganze Beschreibung |
+| `check` | übersetzen ohne auszuführen (`code` oder `path`, wie `dhrt --check`), Befunde als `datei:zeile: Art: Meldung` |
+| `run` | ein Programm laufen lassen (`code` oder `path`, `args`, `input`, `frames`, `timeout`): Rückgabe, Ausgabe, Fehler; öffnet es ein Fenster, endet es nach `frames` Bildern (Vorgabe 60) und das letzte Bild kommt als PNG zurück |
+
+`run` startet `dhrt run` wie `dhrt test` ein Programm: ohne Tastatur, Maus
+und Zwischenablage des Nutzers (`DHRT_NO_INPUT`, `DHRT_CLIPBOARD=privat`),
+nach `timeout` Sekunden (Vorgabe 20) abgebrochen. `code` läuft in einem
+leeren Ordner auf Zeit; ein Programm mit IMPORTs oder Bildern speichert der
+Assistent als Datei und gibt `path`. Ob ein Werkzeug laufen darf, fragt der
+Assistent wie bei jedem MCP-Server nach seinen eigenen Regeln.
+
+Eintragen -- in Claude Code mit dem ersten Befehl, in VS Code
+(Datei mcp.json im Ordner .vscode) mit dem ersten Block, in Claude Desktop, Cursor und
+Windsurf (`mcpServers`) mit dem zweiten. Die VS-Code-Erweiterung meldet den
+Server selbst an (ab VS Code 1.101), Copilot sieht ihn dann ohne Eintrag.
+
+```bash
+claude mcp add drachenhauch -- dhrt mcp
+```
+
+```json
+{
+  "servers": {
+    "drachenhauch": { "type": "stdio", "command": "dhrt", "args": ["mcp"] }
+  }
+}
+```
+
+```json
+{
+  "mcpServers": {
+    "drachenhauch": { "command": "dhrt", "args": ["mcp"] }
+  }
+}
+```
+
+Liegt `dhrt` nicht im PATH, steht statt `dhrt` der volle Pfad da.
+
 ## `dhrt dap` — Debugger für Editoren
 
 ```bash

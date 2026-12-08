@@ -17,6 +17,10 @@ This extension brings `.dh` files to VS Code:
   paused. F5 debugs the file in the editor, Ctrl+F5 runs it without
   stopping -- no `launch.json` needed.
 - **Run the file** in a terminal with the ▶ button in the editor title.
+- **Tools for AI assistants** (VS Code 1.101 or newer): the extension
+  registers `dhrt mcp` as an MCP server, so Copilot can read the guide,
+  look up commands, check code and run programs (with a picture of the
+  window) instead of guessing.
 - **A guide for AI assistants:** *Drachenhauch: Write the guide for AI
   assistants (AGENTS.md)* puts the language on one page into your project
   folder -- Copilot, Claude & co. then write Drachenhauch instead of guessing

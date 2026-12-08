@@ -96,6 +96,9 @@ Ausdruck, Setzen, Schritt, bedingter Haltepunkt, Logpunkt, Laufzeitfehler,
 
 - **Debugger** (`dhrt dap`): F5 debuggt die Datei im Editor, auch ohne
   `launch.json`; Strg+F5 lässt sie ohne Halt laufen.
+- **MCP-Server** (`dhrt mcp`, ab VS Code 1.101): Copilot bekommt die
+  Werkzeuge `guide`, `commands`, `check` und `run`, siehe
+  [Werkzeuge](werkzeuge.md#dhrt-mcp--server-für-ki-assistenten).
 - **Befehle:** *Datei ausführen* (▶ in der Titelleiste des Editors:
   `dhrt run` in einem Terminal), *Datei debuggen* und *Leitfaden für
   KI-Assistenten schreiben* (`dhrt ki -o AGENTS.md` im Projektordner, siehe

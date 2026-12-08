@@ -143,6 +143,7 @@ mod syntax;
 mod symbole;
 mod dap;
 mod ki;
+mod mcp;
 mod lsp;
 mod paket;
 mod nachgeladen;
@@ -392,6 +393,7 @@ dhrt -- die Drachenhauch-Runtime
   dhrt profile <datei.dh>      Laufzeit je Zeile messen
   dhrt lsp                     Sprachserver (LSP ueber stdin/stdout, fuer VS Code)
   dhrt dap                     Debugger fuer Editoren (Debug Adapter Protocol, stdin/stdout)
+  dhrt mcp                     Server fuer KI-Assistenten (Model Context Protocol, stdin/stdout)
   dhrt ki [befehle [wort ...]|voll] [-o datei]
                                Leitfaden und Befehlsliste fuer KI-Assistenten
   dhrt doku <prosa|grammatik|aenderungen|referenz>  Doku-Werkzeuge (dhrt doku fuer die Uebersicht)
@@ -438,6 +440,7 @@ dhrt -- the Drachenhauch runtime
   dhrt profile <file.dh>       measure the run time per line
   dhrt lsp                     language server (LSP over stdin/stdout, for VS Code)
   dhrt dap                     debugger for editors (Debug Adapter Protocol, stdin/stdout)
+  dhrt mcp                     server for AI assistants (Model Context Protocol, stdin/stdout)
   dhrt ai [commands [word ...]|full] [-o file]
                                guide and command list for AI assistants
   dhrt docs <prosa|grammatik|aenderungen|referenz>  documentation tools (dhrt docs for the overview)
@@ -621,6 +624,10 @@ fn main_innen() -> ExitCode {
         // `dhrt dap` -- der Debugger fuer Editoren mit Debug Adapter Protocol.
         if raw.len() >= 2 && raw[1] == "dap" {
             return dap::main(&raw[2..]);
+        }
+        // `dhrt mcp` -- Server fuer KI-Assistenten (Model Context Protocol).
+        if raw.len() >= 2 && raw[1] == "mcp" {
+            return mcp::main(&raw[2..]);
         }
         // `dhrt ki` -- Leitfaden und Befehlsliste fuer KI-Assistenten.
         if raw.len() >= 2 && raw[1] == "ki" {
@@ -2334,17 +2341,7 @@ fn check_main(pfade: &[String]) -> ExitCode {
         let label = std::path::Path::new(pfad).file_name()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_else(|| pfad.to_string());
-        let mut diags = check_source(&raw_source, &base, &label);
-        auf_dateien_umrechnen(&mut diags, &raw_source, &base);
-        // Erst hier uebersetzen: check_source liefert auch dem Sprachserver
-        // zu, und dessen Schnellkorrekturen lesen den deutschen Satz.
-        if meldung::englisch() {
-            for d in diags.iter_mut() {
-                if let Some(m) = d.get("message").and_then(|m| m.as_str()) {
-                    d["message"] = serde_json::Value::String(meldung::uebersetzen(m));
-                }
-            }
-        }
+        let diags = check_text(&raw_source, &base, &label);
         if einzeln {
             println!("{}", serde_json::to_string(&diags).unwrap_or_else(|_| "[]".into()));
         } else {
@@ -2352,6 +2349,23 @@ fn check_main(pfade: &[String]) -> ExitCode {
         }
     }
     ExitCode::SUCCESS
+}
+
+/// Was `dhrt --check` fuer einen Quelltext meldet: Zeilen in ihrer eigenen
+/// Datei, Meldungen in der Sprache des Systems. Auch fuer `dhrt mcp`.
+pub(crate) fn check_text(raw_source: &str, base: &std::path::Path, label: &str) -> Vec<serde_json::Value> {
+    let mut diags = check_source(raw_source, base, label);
+    auf_dateien_umrechnen(&mut diags, raw_source, base);
+    // Erst hier uebersetzen: check_source liefert auch dem Sprachserver
+    // zu, und dessen Schnellkorrekturen lesen den deutschen Satz.
+    if meldung::englisch() {
+        for d in diags.iter_mut() {
+            if let Some(m) = d.get("message").and_then(|m| m.as_str()) {
+                d["message"] = serde_json::Value::String(meldung::uebersetzen(m));
+            }
+        }
+    }
+    diags
 }
 
 /// `--check` meldete Zeilen des ZUSAMMENGEFUEGTEN Quelltexts (IMPORTs

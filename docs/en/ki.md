@@ -38,6 +38,10 @@ the whole manual.
 * **Checking:** `dhrt --check file.dh` compiles without running and reports
   every problem as JSON (line, column, severity, message). An unknown name
   comes with the most similar real one.
+* **As an MCP server:** `dhrt mcp` gives an assistant all of this as tools
+  -- `guide`, `commands`, `check` and `run` (runs a program and shows its
+  window as an image). Setting it up: [tools](werkzeuge.md#dhrt-mcp--server-for-ai-assistants);
+  the VS Code extension registers it by itself.
 
 ## The language on one page
 

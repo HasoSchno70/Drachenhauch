@@ -122,6 +122,12 @@
         ]
       }
     ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "drachenhauch.mcp",
+        "label": "Drachenhauch"
+      }
+    ],
     "commands": [
       {
         "command": "drachenhauch.runFile",

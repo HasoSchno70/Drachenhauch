@@ -93,6 +93,9 @@ errors at launch); plus Rust tests in `dap.rs`.
 
 - **Debugger** (`dhrt dap`): F5 debugs the file in the editor, also without
   a `launch.json`; Ctrl+F5 runs it without stopping.
+- **MCP server** (`dhrt mcp`, VS Code 1.101 or newer): Copilot gets the
+  tools `guide`, `commands`, `check` and `run`, see
+  [tools](werkzeuge.md#dhrt-mcp--server-for-ai-assistants).
 - **Commands:** *Run file* (▶ in the editor's title bar: `dhrt run` in a
   terminal), *Debug file* and *Write the guide for AI assistants* (`dhrt ki
   -o AGENTS.md` in the project folder, see [AI assistants](ki.md)).

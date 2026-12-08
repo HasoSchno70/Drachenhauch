@@ -17,11 +17,16 @@
 // Erweiterung sagt VS Code nur, womit er startet, und fuellt eine fehlende
 // Konfiguration mit der Datei im Editor -- F5 ohne launch.json debuggt sie,
 // Strg+F5 schickt noDebug und laesst sie durchlaufen.
+//
+// Fuer KI-Assistenten im Editor (Copilot) meldet sie `dhrt mcp` als
+// MCP-Server an -- die Schnittstelle gibt es erst seit VS Code 1.101, in
+// aelteren Fassungen bleibt es still beim Rest.
 
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { workspace, window, commands, env, debug, DebugAdapterExecutable } = require("vscode");
+const vscode = require("vscode");
+const { workspace, window, commands, env, debug, DebugAdapterExecutable } = vscode;
 const { LanguageClient, TransportKind } = require("vscode-languageclient/node");
 
 let client;
@@ -221,6 +226,19 @@ async function debugFile() {
   await debug.startDebugging(ordner, _dateiKonfiguration(ed.document.uri.fsPath));
 }
 
+// `dhrt mcp` als MCP-Server fuer die KI-Assistenten des Editors.
+const mcpAnbieter = {
+  provideMcpServerDefinitions: async () => [
+    new vscode.McpStdioServerDefinition("Drachenhauch", dhrtPfad(), ["mcp"]),
+  ],
+};
+
+function _mcpAnmelden(context) {
+  const lm = vscode.lm;
+  if (!lm || typeof lm.registerMcpServerDefinitionProvider !== "function" || !vscode.McpStdioServerDefinition) return;
+  context.subscriptions.push(lm.registerMcpServerDefinitionProvider("drachenhauch.mcp", mcpAnbieter));
+}
+
 // `dhrt ki -o AGENTS.md` im ersten Workspace-Ordner: der Leitfaden fuer
 // KI-Assistenten in der Fassung der installierten Laufzeit.
 async function writeAiGuide() {
@@ -252,6 +270,7 @@ async function writeAiGuide() {
 
 function activate(context) {
   _startClient();
+  _mcpAnmelden(context);
 
   context.subscriptions.push(
     commands.registerCommand("drachenhauch.runFile", runFile),
@@ -271,4 +290,4 @@ function deactivate() {
   return _stopClient();
 }
 
-module.exports = { activate, deactivate, dhrtPfad, debugKonfiguration, debugAdapter };
+module.exports = { activate, deactivate, dhrtPfad, debugKonfiguration, debugAdapter, mcpAnbieter };

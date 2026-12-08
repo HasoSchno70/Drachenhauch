@@ -46,7 +46,7 @@ tests/pruef/<thema>/*.dhtest # die Pruefsammlungen (Ordner in tests/pruef/LIESMI
 tools/*.dh, tools/*.js       # Website, Buch-Bau, Showcase-Bilder, Buch-Exporte (Node)
 docs/ und docs/en/           # Handbuch deutsch + englisch (die IDE liest es fuer F1, die Website auch)
 web/                         # Web-Playground (dhrt als WASM), auf der Website als spielwiese/
-vscode-drachenhauch/         # VS-Code-Erweiterung (startet dhrt lsp und dhrt dap; eigene Fassung, .github/workflows/vscode.yml)
+vscode-drachenhauch/         # VS-Code-Erweiterung (startet dhrt lsp, dhrt dap, dhrt mcp; eigene Fassung, .github/workflows/vscode.yml)
 geschichte/                  # Entwicklungsgeschichte (frueher in dieser Datei)
 ```
 
@@ -62,7 +62,7 @@ Asset- und IMPORT-Pfade) und hinterlegt den Ort des Aufrufers als
 `DHRT_START_DIR` (im Programm `STARTDIR$()`, Argumente als Pfad `ARGPATH$(n)`).
 `dhrt --export datei.dh [ziel]` hängt den Bytecode an eine Kopie der eigenen
 Exe und kopiert `assets/`. Weitere Einstiege: `dhrt --check`, `dhrt lsp`,
-`dhrt debug` (Editoren: `dhrt dap`), `dhrt ki`, `dhrt profile`, `dhrt test`, `dhrt bild`, `dhrt fmt`,
+`dhrt debug` (Editoren: `dhrt dap`), `dhrt ki`, `dhrt mcp`, `dhrt profile`, `dhrt test`, `dhrt bild`, `dhrt fmt`,
 `dhrt paket`, `dhrt doku`, `dhrt pruef`, `dhrt call`, `dhrt aufnehmen` (Bedienung als
 Prüffall, `docs/werkzeuge.md`).
 

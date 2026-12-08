@@ -58,8 +58,23 @@ fn befehle() -> BTreeMap<(u8, String), Vec<Eintrag>> {
             modul,
         });
     }
-    for v in m.values_mut() { v.sort_by(|a, b| a.name.cmp(&b.name)); }
+    // Text-Befehle stehen im Index mit und ohne `$` (`MID`, `MID$`): einer
+    // genuegt, der mit `$` -- so steht er in der Signatur.
+    let basis = |n: &str| n.trim_end_matches('$').to_lowercase();
+    for v in m.values_mut() {
+        v.sort_by(|a, b| basis(&a.name).cmp(&basis(&b.name)).then(b.name.ends_with('$').cmp(&a.name.ends_with('$'))));
+        v.dedup_by(|b, a| basis(&a.name) == basis(&b.name));
+    }
     m
+}
+
+/// Der Befehl, der genau so heisst (ohne Gross/klein, `$` frei): Name und
+/// Signatur. Alte Zweitnamen zaehlen nicht.
+pub(crate) fn genau(wort: &str) -> Option<(String, String)> {
+    let w = wort.trim().trim_end_matches('$').to_lowercase();
+    befehle().into_values().flatten()
+        .find(|e| e.name.trim_end_matches('$').to_lowercase() == w)
+        .map(|e| (e.name, e.signatur))
 }
 
 /// Passt ein Befehl zu einem der Woerter? Ein Wort ist ein Modul oder ein
@@ -94,7 +109,7 @@ fn modul_kopf(modul: &str, en: bool) -> String {
 }
 
 /// Die Befehlsliste als Markdown. `mit_text`: je Befehl die Kurzbeschreibung.
-fn liste(woerter: &[String], mit_text: bool) -> (String, usize) {
+pub(crate) fn liste(woerter: &[String], mit_text: bool) -> (String, usize) {
     let en = crate::meldung::englisch();
     let mut t = String::new();
     let mut zahl = 0;
@@ -118,7 +133,7 @@ fn liste(woerter: &[String], mit_text: bool) -> (String, usize) {
     (t, zahl)
 }
 
-fn leitfaden() -> String {
+pub(crate) fn leitfaden() -> String {
     let text = if crate::meldung::englisch() { LEITFADEN_EN } else { LEITFADEN };
     let fassung = env!("CARGO_PKG_VERSION");
     let zeile = if crate::meldung::englisch() {
@@ -190,6 +205,14 @@ pub fn main(args: &[String]) -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn text_befehle_stehen_einmal_da_mit_dollar() {
+        // Der Index nennt `MID` und `MID$`; die Liste nur `MID$`.
+        let (t, _) = liste(&["mid$".to_string()], false);
+        assert_eq!(t.matches("MID$(").count(), 1, "{}", t);
+        assert_eq!(genau("mid").map(|g| g.0), Some("MID$".to_string()));
+    }
 
     #[test]
     fn alte_namen_fehlen_neue_sind_da() {

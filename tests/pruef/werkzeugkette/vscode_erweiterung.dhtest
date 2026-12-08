@@ -112,3 +112,23 @@ konfiguration TRUE
 adapter TRUE
 startet dap TRUE
 f5 belegt FALSE
+
+=== der mcp-server fuer copilot ist dhrt mcp
+' VS Code (ab 1.101) fragt den Anbieter aus package.json; extension.js meldet
+' ihn unter derselben id an und nennt `dhrt mcp` -- den Server selbst prueft
+' dhrt_mcp.dhtest.
+IMPORT "json"
+DIM ext AS STRING : ext = ARG$(0) + "/vscode-drachenhauch"
+DIM pkg AS JSON_HANDLE : pkg = JSON_LOAD(ext + "/package.json")
+DIM js AS STRING : js = READALL$(ext + "/extension.js")
+DIM id AS STRING : id = JSON_GET_STRING(pkg, "contributes.mcpServerDefinitionProviders.0.id")
+DIM q AS STRING : q = CHR$(34)
+PRINT "id "; id
+PRINT "angemeldet "; INSTR(js, "registerMcpServerDefinitionProvider(" + q + id + q) >= 0
+PRINT "startet mcp "; INSTR(js, "McpStdioServerDefinition(" + q + "Drachenhauch" + q + ", dhrtPfad(), [" + q + "mcp" + q + "])") >= 0
+--- argumente
+{sammlung}/../../..
+--- erwartet
+id drachenhauch.mcp
+angemeldet TRUE
+startet mcp TRUE
