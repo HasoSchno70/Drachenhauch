@@ -28,6 +28,7 @@ PRINT "setzen ["; dbBildSetzen$(e, "produkte", 1, "foto", "bild.png"); "]"
 PRINT "lesen ["; dbZeilenLesen$(e, "produkte", 10); "] "; dbZellen[1]
 PRINT "text ["; dbZelleSetzen$(e, "produkte", 1, "foto", "abc"); "]"
 PRINT "kein bild ["; dbBildSetzen$(e, "produkte", 1, "foto", "text.txt"); "]"
+PRINT "svg ["; dbBildSetzen$(e, "produkte", 1, "foto", "stern.svg"); "]"
 PRINT "keine bildspalte ["; dbBildSetzen$(e, "produkte", 1, "name", "bild.png"); "]"
 PRINT "pflicht ["; dbBildSetzen$(e, "produkte", 1, "muss", ""); "] "; dbDefault$("bild", TRUE, "")
 PRINT "leer ["; dbBildSetzen$(e, "produkte", 1, "foto", ""); "]"
@@ -37,6 +38,8 @@ PRINT "spalten "; JOIN$(dbSpaltenBild("Daten.produkte", TRUE), ","); " / "; JOIN
 iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAE0lEQVR4nGP4z8DwnwGM/zMwAAAf7gP9NRsAMwAAAABJRU5ErkJggg==
 --- datei text.txt
 kein Bild
+--- datei stern.svg
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='20' height='20'><path d='M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z' fill='#ffd36a'/></svg>
 --- datei proj/Daten.dhdb
 {"datei":"daten.sqlite","tabellen":[{"name":"produkte","spalten":[{"name":"name","typ":"text","pflicht":false,"eindeutig":false,"vorgabe":""},{"name":"foto","typ":"bild","pflicht":false,"eindeutig":false,"vorgabe":""},{"name":"muss","typ":"bild","pflicht":true,"eindeutig":false,"vorgabe":""}]}]}
 --- datei kern.dh
@@ -60,7 +63,8 @@ neu [] 1
 setzen []
 lesen [] Bild (1 KB)
 text [foto ist eine Bildspalte -- ein Bild setzt „Bild …“.]
-kein bild [text.txt ist kein Bild (PNG, JPG, BMP oder GIF).]
+kein bild [text.txt ist kein Bild (PNG, JPG, BMP, GIF oder SVG).]
+svg []
 keine bildspalte [name ist keine Bildspalte.]
 pflicht [muss ist ein Pflichtfeld.] X''
 leer []

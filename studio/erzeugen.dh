@@ -385,12 +385,18 @@ FUNCTION basisCode$(ei AS INTEGER) AS STRING
         NEXT
         ' Die eigenen Controls: ein Objekt je Instanz, das seine Teile kennt.
         instanzenBauen(z, d, "Self.studioWin", "", "studioControls", instName, instKlasse, instIndex, instErster)
-        ' Bilder aus dem Projekt -- auch die in den Teilen eigener Controls.
+        ' Bilder aus dem Projekt -- auch die in den Teilen eigener Controls,
+        ' und die Sinnbilder einer Werkzeugleiste, die ein Bild sind.
         FOR i = 0 TO nAus - 1
             DIM bp AS STRING : bp = "widgets." + STR$(i) + ".studio_bild"
             IF JSON_HAS(aus, bp) THEN
                 IF JSON_GET_STRING(aus, bp) <> "" THEN ARRAY_PUSH(z, "        GUI_SET_IMAGE(GUI_WINDOW_WIDGET(Self.studioWin, " + STR$(i) + "), Bild(" + dhText$(JSON_GET_STRING(aus, bp)) + "))")
             END IF
+            DIM lb AS ARRAY OF STRING : lb = leistenBilder(aus, i)
+            DIM kb AS INTEGER
+            FOR kb = 0 TO LEN(lb) - 1
+                IF lb[kb] <> "" THEN ARRAY_PUSH(z, "        GUI_TOOLBAR_SET_ICON(GUI_WINDOW_WIDGET(Self.studioWin, " + STR$(i) + "), " + STR$(kb) + ", Bild(" + dhText$(lb[kb]) + "))")
+            NEXT
         NEXT
         ' Standard- und Abbrechen-Knopf: Enter und Esc im Fenster druecken
         ' ihn. Das Layout nennt ihn beim Namen (ein Index wanderte, sobald
@@ -1027,6 +1033,20 @@ FUNCTION bilderOrdner$() AS STRING
     RETURN PATHJOIN(projOrdner, "bilder")
 END FUNCTION
 
+' Die Endungen der Bilder, die ein Projekt nehmen kann -- fuer die Liste im
+' Inspektor und den Dateidialog. SVG bleibt in jeder Groesse scharf.
+FUNCTION bildEndungen() AS ARRAY OF STRING
+    RETURN ["png", "jpg", "jpeg", "bmp", "gif", "tga", "svg", "svgz"]
+END FUNCTION
+
+FUNCTION istBildDatei(name AS STRING) AS BOOLEAN
+    DIM e AS STRING
+    FOR EACH e IN bildEndungen()
+        IF TEXT_ENDS_WITH(LOWER$(name), "." + e) THEN RETURN TRUE
+    NEXT
+    RETURN FALSE
+END FUNCTION
+
 ' Die Bilder im Ordner bilder/ des Projekts, sortiert.
 FUNCTION projektBilder() AS ARRAY OF STRING
     DIM aus AS ARRAY OF STRING : aus = []
@@ -1035,8 +1055,7 @@ FUNCTION projektBilder() AS ARRAY OF STRING
     IF NOT DIREXISTS(o) THEN RETURN aus
     DIM n AS STRING
     FOR EACH n IN DIRLIST(o)
-        DIM e AS STRING : e = LOWER$(n)
-        IF RIGHT$(e, 4) = ".png" OR RIGHT$(e, 4) = ".jpg" OR RIGHT$(e, 5) = ".jpeg" OR RIGHT$(e, 4) = ".bmp" OR RIGHT$(e, 4) = ".gif" OR RIGHT$(e, 4) = ".tga" THEN ARRAY_PUSH(aus, n)
+        IF istBildDatei(n) THEN ARRAY_PUSH(aus, n)
     NEXT
     SORT(aus)
     RETURN aus
@@ -1052,7 +1071,7 @@ SUB bildHinzufuegen()
         END IF
     END IF
     DIM q AS STRING : q = GETENV$("DH_STUDIO_DATEI")
-    IF q = "" THEN q = FILE_OPEN_DIALOG(tr$("Bild hinzufügen"), "png,jpg,jpeg,bmp,gif,tga")
+    IF q = "" THEN q = FILE_OPEN_DIALOG(tr$("Bild hinzufügen"), JOIN$(bildEndungen(), ","))
     IF q = "" THEN RETURN
     IF NOT FILEEXISTS(q) THEN
         status(trf$("Die Datei gibt es nicht: {0}", [q]))
@@ -1070,18 +1089,49 @@ SUB bildHinzufuegen()
     protokoll("bild " + name)
 END SUB
 
-' Im Entwurf: Bild-Controls zeigen ihr Bild aus dem Projekt.
+' Im Entwurf: Bild-Controls und Knoepfe einer Werkzeugleiste zeigen ihr Bild
+' aus dem Projekt.
 SUB entwurfBilder()
     IF frm < 0 THEN RETURN
+    IF bilderOrdner$() = "" THEN RETURN
     DIM i AS INTEGER
     FOR i = 0 TO anzahl() - 1
+        IF feldText$(i, "kind") = "toolbar" THEN
+            DIM lb AS ARRAY OF STRING : lb = leistenBilder(doc, i)
+            DIM k AS INTEGER
+            FOR k = 0 TO LEN(lb) - 1
+                DIM bn AS STRING : bn = lb[k]
+                IF bn = "" THEN CONTINUE
+                DIM bp AS STRING : bp = PATHJOIN(bilderOrdner$(), bn)
+                IF FILEEXISTS(bp) THEN GUI_TOOLBAR_SET_ICON(GUI_WINDOW_WIDGET(frm, i), k, LOADIMAGE(bp))
+            NEXT
+            CONTINUE
+        END IF
         IF feldText$(i, "kind") <> "image" THEN CONTINUE
         DIM n AS STRING : n = feldText$(i, "studio_bild")
         IF n = "" THEN CONTINUE
         DIM pfad AS STRING : pfad = PATHJOIN(bilderOrdner$(), n)
-        IF bilderOrdner$() <> "" AND FILEEXISTS(pfad) THEN GUI_SET_IMAGE(GUI_WINDOW_WIDGET(frm, i), LOADIMAGE(pfad))
+        IF FILEEXISTS(pfad) THEN GUI_SET_IMAGE(GUI_WINDOW_WIDGET(frm, i), LOADIMAGE(pfad))
     NEXT
 END SUB
+
+' Die Bilder aus dem Projekt je Knopf einer Werkzeugleiste ("" = keins, ein
+' eingebautes Sinnbild oder ein Trenner) -- Eintrag k ist Knopf k der Leiste.
+FUNCTION leistenBilder(d AS JSON_HANDLE, i AS INTEGER) AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING : aus = []
+    DIM p AS STRING : p = "widgets." + STR$(i) + ".leiste.eintraege"
+    IF NOT JSON_HAS(d, p) THEN RETURN aus
+    DIM k AS INTEGER
+    FOR k = 0 TO JSON_LEN(d, p) - 1
+        DIM q AS STRING : q = p + "." + STR$(k) + ".studio_bild"
+        IF JSON_HAS(d, q) THEN
+            ARRAY_PUSH(aus, JSON_GET_STRING(d, q))
+        ELSE
+            ARRAY_PUSH(aus, "")
+        END IF
+    NEXT
+    RETURN aus
+END FUNCTION
 
 ' --- Starten, Anhalten, Bauen ---------------------------------------------------------
 DIM lauf AS INTEGER : lauf = -1          ' Prozess des laufenden Programms

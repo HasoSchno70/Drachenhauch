@@ -31,7 +31,7 @@ CONST DB_INDEX_VOR = "studio_u_"
 
 ' Die Arten einer Spalte und wie SQLite sie speichert. Geld steht in Cent
 ' (19,99 = 1999), Datum als JJJJ-MM-TT, Ja/Nein als 0/1, ein Bild als BLOB
-' mit den Bytes der Bilddatei (PNG, JPG, BMP, GIF).
+' mit den Bytes der Bilddatei (PNG, JPG, BMP, GIF, SVG).
 FUNCTION dbTypen() AS ARRAY OF STRING
     RETURN ["text", "ganz", "zahl", "geld", "datum", "wahr", "bild"]
 END FUNCTION
@@ -1013,7 +1013,11 @@ FUNCTION dbIstBild(b AS BUFFER) AS BOOLEAN
     IF b0 = 255 AND b1 = 216 THEN RETURN TRUE
     IF b0 = 66 AND b1 = 77 THEN RETURN TRUE
     IF b0 = 71 AND b1 = 73 AND BUFFER_GET(b, 2) = 70 THEN RETURN TRUE
-    RETURN FALSE
+    ' SVG: Text, der mit einem Tag beginnt und ein <svg enthaelt (wie die
+    ' Laufzeit es erkennt, IMAGE_FROM_BUFFER nimmt es dann).
+    DIM kopf AS STRING : kopf = BUFFER_TO_STRING$(BUFFER_SLICE(b, 0, MIN(BUFFER_LEN(b), 4096)))
+    kopf = LTRIM$(REPLACE$(kopf, CHR$(65279), ""))
+    RETURN LEFT$(kopf, 1) = "<" AND INSTR(kopf, "<svg") >= 0
 END FUNCTION
 
 ' Ein Bild aus einer Datei in eine Zelle einer Bildspalte ("" = leer machen).
@@ -1030,7 +1034,7 @@ FUNCTION dbBildSetzen$(e AS Element, tabelle AS STRING, id AS INTEGER, spalte AS
     IF pfad <> "" THEN
         IF NOT FILEEXISTS(pfad) THEN RETURN trf$("Die Datei gibt es nicht: {0}", [pfad])
         b = READALL_BYTES(pfad)
-        IF NOT dbIstBild(b) THEN RETURN trf$("{0} ist kein Bild (PNG, JPG, BMP oder GIF).", [BASENAME(pfad)])
+        IF NOT dbIstBild(b) THEN RETURN trf$("{0} ist kein Bild (PNG, JPG, BMP, GIF oder SVG).", [BASENAME(pfad)])
     ELSEIF dbSpAn(s, t, k, "pflicht") THEN
         RETURN trf$("{0} ist ein Pflichtfeld.", [spalte])
     END IF
