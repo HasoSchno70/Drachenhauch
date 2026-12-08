@@ -179,7 +179,7 @@ SUB inspektorAnlegen()
                 z.ed = GUI_TEXTINPUT(win, 0, 0, 10, 26)
                 IF z.art = "eintraege" THEN GUI_TOOLTIP(z.ed, tr$("Einträge durch Semikolon getrennt"))
                 IF z.schluessel = "klassen" THEN GUI_TOOLTIP(z.ed, tr$("Klassen für eine Stildatei (button.gefahr { ... }), durch Semikolon getrennt"))
-                IF z.art = "leiste" THEN GUI_TOOLTIP(z.ed, tr$("Text|Sinnbild|Tipp je Knopf, durch Semikolon getrennt; - = Trenner, ~ = Lücke"))
+                IF z.art = "leiste" THEN GUI_TOOLTIP(z.ed, tr$("Text|Sinnbild|Tipp je Knopf, durch Semikolon getrennt; - = Trenner, ~ = Lücke; ein Sinnbild mit Endung (stern.svg) ist ein Bild aus bilder/"))
                 IF z.art = "felder" THEN GUI_TOOLTIP(z.ed, tr$("Text|Breite[|links,mitte,rechts[|klick]] je Feld, durch Semikolon getrennt; Breite 0 = der Rest"))
             CASE "komma"
                 z.ed = GUI_TEXTINPUT(win, 0, 0, 10, 26)
@@ -311,7 +311,9 @@ END SUB
 
 ' Die Knoepfe einer Werkzeugleiste als eine Zeile: "Text|Sinnbild|Tipp" je
 ' Knopf, "-" = Trenner, "~" = Luecke (schiebt den Rest nach rechts). Was
-' leer ist, faellt hinten weg ("Neu|neu", "|stift|Bearbeiten").
+' leer ist, faellt hinten weg ("Neu|neu", "|stift|Bearbeiten"). Ein
+' Sinnbild mit Bild-Endung ist ein Bild aus bilder/ ("|stern.svg|Merken")
+' und steht als studio_bild im Eintrag -- die gui kennt nur eingebaute.
 FUNCTION leisteText$(pfad AS STRING) AS STRING
     IF NOT JSON_HAS(doc, pfad) THEN RETURN ""
     DIM teile AS ARRAY OF STRING : teile = []
@@ -324,7 +326,9 @@ FUNCTION leisteText$(pfad AS STRING) AS STRING
         ELSEIF art = "luecke" THEN
             ARRAY_PUSH(teile, "~")
         ELSE
-            DIM f AS ARRAY OF STRING : f = [jsonText$(doc, q + ".text"), jsonText$(doc, q + ".symbol"), jsonText$(doc, q + ".tip")]
+            DIM sb AS STRING : sb = jsonText$(doc, q + ".symbol")
+            IF jsonText$(doc, q + ".studio_bild") <> "" THEN sb = jsonText$(doc, q + ".studio_bild")
+            DIM f AS ARRAY OF STRING : f = [jsonText$(doc, q + ".text"), sb, jsonText$(doc, q + ".tip")]
             WHILE LEN(f) > 1 AND f[LEN(f) - 1] = ""
                 ARRAY_REMOVE_AT(f, LEN(f) - 1)
             WEND
@@ -350,7 +354,11 @@ SUB leisteSetzen(pfad AS STRING, text AS STRING)
             DIM f AS ARRAY OF STRING : f = SPLIT(t, "|")
             IF TRIM$(f[0]) <> "" THEN JSON_SET_STRING(o, "text", TRIM$(f[0]))
             IF LEN(f) > 1 THEN
-                IF TRIM$(f[1]) <> "" THEN JSON_SET_STRING(o, "symbol", TRIM$(f[1]))
+                IF istBildDatei(TRIM$(f[1])) THEN
+                    JSON_SET_STRING(o, "studio_bild", TRIM$(f[1]))
+                ELSEIF TRIM$(f[1]) <> "" THEN
+                    JSON_SET_STRING(o, "symbol", TRIM$(f[1]))
+                END IF
             END IF
             IF LEN(f) > 2 THEN
                 IF TRIM$(f[2]) <> "" THEN JSON_SET_STRING(o, "tip", TRIM$(f[2]))

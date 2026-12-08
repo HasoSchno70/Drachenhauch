@@ -10,6 +10,7 @@
 === die knoepfe einer werkzeugleiste im inspektor eintragen
 ' Die Leiste waehlen, ins Feld Knoepfe klicken, Strg+A, Strg+V (die Ablage
 ' hat die Knoepfe), Enter, Strg+S -- die Datei hat sie als leiste.eintraege.
+' Ein Sinnbild mit Bild-Endung ist ein Bild aus bilder/ (studio_bild).
 IMPORT "laeufer.dh"
 DIM m AS STRING : m = CWD$() + "/m.log"
 slStarten(m, "", 6, CWD$() + "/f.dhform")
@@ -36,7 +37,7 @@ slWarten(4)
 slMit([341], 83)
 slWarten(6)
 slAufnahmeSchreiben(CWD$() + "/ev.txt")
-SETENV("DH_STUDIO_ABLAGE", "Eins|plus|Der erste; -; |minus|Weniger; ~; Drei")
+SETENV("DH_STUDIO_ABLAGE", "Eins|plus|Der erste; -; |minus|Weniger; ~; Drei; Merken|stern.svg|Merken")
 DIM log AS STRING : log = CWD$() + "/s.log"
 DIM aus AS STRING : aus = slStarten(log, CWD$() + "/ev.txt", slBild + 20, CWD$() + "/f.dhform")
 PRINT "feld gefunden "; tx > 0
@@ -48,6 +49,7 @@ FOR k = 0 TO JSON_LEN(d, "widgets.0.leiste.eintraege") - 1
     DIM z AS STRING : z = JSON_GET_STRING(d, q + ".art")
     IF JSON_HAS(d, q + ".text") THEN z = z + " text=" + JSON_GET_STRING(d, q + ".text")
     IF JSON_HAS(d, q + ".symbol") THEN z = z + " symbol=" + JSON_GET_STRING(d, q + ".symbol")
+    IF JSON_HAS(d, q + ".studio_bild") THEN z = z + " bild=" + JSON_GET_STRING(d, q + ".studio_bild")
     IF JSON_HAS(d, q + ".tip") THEN z = z + " tip=" + JSON_GET_STRING(d, q + ".tip")
     PRINT z
 NEXT
@@ -73,7 +75,8 @@ trenner
 knopf symbol=minus tip=Weniger
 luecke
 knopf text=Drei
-knoepfe 5
+knopf text=Merken bild=stern.svg tip=Merken
+knoepfe 6
 
 === knopf und feld rufen ihr ereignis im erzeugten programm
 ' F5 erzeugt das Programm; ein Timer schreibt nach dem ersten Bild die Lage
@@ -171,6 +174,61 @@ lagen 4
 lauf knopf 2
 lauf feld 1
 code 0
+
+=== ein bild aus dem projekt als sinnbild im erzeugten programm
+' Knopf 2 der Leiste hat statt eines eingebauten Sinnbilds stern.svg aus
+' bilder/: das erzeugte Fenster setzt es mit Bild(...), und es ist noch ein
+' SVG (scharf in jeder Groesse). Knopf 0 behaelt sein eingebautes Sinnbild.
+IMPORT "laeufer.dh"
+DIM p AS STRING : p = CWD$() + "/proj"
+slHin(10, 10)
+slWarten(10)
+slTaste(294)
+slWarten(150)
+slAufnahmeSchreiben(CWD$() + "/ev.txt")
+SETENV("DH_STUDIO_LAUF_BILDER", "20")
+DIM log AS STRING : log = CWD$() + "/s.log"
+DIM aus AS STRING : aus = slStarten(log, CWD$() + "/ev.txt", slBild + 20, p)
+PRINT "erzeugt "; slHat(log, "erzeugt 2")
+DIM z AS STRING
+FOR EACH z IN slAnfang(log, "ausgabe sinnbild ")
+    PRINT MID$(z, 8, LEN(z))
+NEXT
+DIM c AS STRING
+FOR EACH c IN READLINES(p + "/_studio/Hauptfenster_basis.dh")
+    IF INSTR(c, "GUI_TOOLBAR_SET_ICON") >= 0 THEN PRINT TRIM$(c)
+NEXT
+PRINT "kopiert "; FILEEXISTS(p + "/_studio/assets/bilder/stern.svg")
+IF INSTR(aus, "Laufzeitfehler") >= 0 THEN PRINT aus
+--- argumente
+{sammlung}/../../../studio/studio.dh
+--- datei laeufer.dh
+IMPORT "{sammlung}/../_hilfen/studiolauf.dh"
+slStudio = ARG$(0)
+--- datei proj/projekt.dhstudio
+{"format":"drachenhauch-studio","fassung":1,"name":"proj","start":"Hauptfenster","elemente":[{"art":"app","name":"App"},{"art":"fenster","name":"Hauptfenster"}]}
+--- datei proj/bilder/stern.svg
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='20' height='20'><path d='M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z' fill='#ffd36a'/></svg>
+--- datei proj/Hauptfenster.dhform
+{"title":"Haupt","name":"Hauptfenster","w":420,"h":300,"widgets":[
+{"kind":"toolbar","name":"leiste","x":0,"y":0,"w":420,"h":36,"leiste":{"eintraege":[{"art":"knopf","text":"Eins","symbol":"plus"},{"art":"trenner"},{"art":"knopf","text":"Merken","studio_bild":"stern.svg"}],"beschriftung":true}}],
+"timer":[{"name":"messen","intervall":200,"aktiv":true,"wiederholen":false}]}
+--- datei proj/Hauptfenster.dh
+CLASS Hauptfenster EXTENDS Hauptfenster_Basis
+
+    SUB messen_Aktion()
+        DIM b AS IMAGE : b = GUI_TOOLBAR_GET_ICON(Self.leiste, 2)
+        PRINT "sinnbild "; b >= 0; " "; IMAGE_IS_SVG(b); " "; GUI_TOOLBAR_GET_ICON(Self.leiste, 0)
+    END SUB
+END CLASS
+--- datei proj/App.dh
+CLASS App EXTENDS StudioApp
+END CLASS
+--- erwartet
+erzeugt TRUE
+sinnbild TRUE TRUE -1
+GUI_TOOLBAR_SET_ICON(GUI_WINDOW_WIDGET(Self.studioWin, 0), 2, Bild(!"stern.svg"))
+kopiert TRUE
 
 === der ereignis-dialog kennt knopf und feld mit ihrer nummer
 ' Was der Dialog "Ereignis hinzufuegen" anbietet und in die Kopfzeile setzt.
