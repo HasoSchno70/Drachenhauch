@@ -170,12 +170,35 @@ lassen.
 Die Erweiterung hat eine eigene Fassung (`version` in `package.json`), mit
 einem Abschnitt `## <fassung>` in `CHANGELOG.md`. Ein Tag
 `vscode-<fassung>` -- nur auf Zuruf -- startet `.github/workflows/vscode.yml`:
-packen, prüfen, in den Visual Studio Marketplace (Geheimnis `VSCE_PAT`) und
-nach Open VSX (Geheimnis `OVSX_PAT`), dazu ein Release `vscode-<fassung>`
-mit dem `.vsix` (nie „Latest“). Fehlt ein Geheimnis, wird sein Schritt
-übersprungen.
+packen, prüfen, nach Open VSX (Geheimnis `OVSX_PAT`; fehlt es, wird der
+Schritt übersprungen), in den Visual Studio Marketplace und ein Release
+`vscode-<fassung>` mit dem `.vsix` (nie „Latest“).
 
-Einmalig, von Hand: im Marketplace den Herausgeber `drachenhauch` anlegen
-und ein Zugriffstoken (Azure DevOps, Bereich *Marketplace → Manage*) als
-`VSCE_PAT` hinterlegen; bei Open VSX ein Token als `OVSX_PAT` und einmal
-`npx ovsx create-namespace drachenhauch -p <token>`.
+Der Marketplace braucht kein Token: globale Azure-DevOps-Tokens schaltet
+Microsoft ab (angekündigt zum 1. Dezember 2026). Stattdessen vertraut er
+dem Workflow über *Trusted Publishing* (OIDC, `vsce publish --oidc`, ab
+vsce 4). Fehlt die Regel dafür, fällt der Schritt.
+
+Einmalig, von Hand -- Marketplace:
+
+1. Auf marketplace.visualstudio.com/manage mit einem Microsoft-Konto
+   anmelden und unter *Create publisher* den Herausgeber anlegen: ID
+   `drachenhauch` (wie `publisher` in `package.json`, später nicht mehr
+   änderbar), dazu ein Anzeigename.
+2. Den Herausgeber öffnen, *Trusted Publishing* → *Create*: Repository
+   owner `HasoSchno70`, Repository `Drachenhauch`, Workflow `vscode.yml`,
+   Environment leer lassen.
+
+Einmalig, von Hand -- Open VSX:
+
+1. Auf open-vsx.org mit dem GitHub-Konto anmelden, im Profil das
+   Eclipse-Konto verknüpfen und die *Publisher Agreement* unterschreiben --
+   ohne sie lehnt der Server jedes Veröffentlichen ab.
+2. Im Profil unter *Access Tokens* ein Token erzeugen.
+3. Den Namensraum anlegen und das Token als Geheimnis hinterlegen (`gh`
+   fragt nach dem Wert, er landet nicht in der Kommandozeile):
+
+```
+npx ovsx create-namespace drachenhauch -p <token>
+gh secret set OVSX_PAT --repo HasoSchno70/Drachenhauch
+```

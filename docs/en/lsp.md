@@ -166,11 +166,35 @@ publishing.
 The extension has a version of its own (`version` in `package.json`), with
 a section `## <version>` in `CHANGELOG.md`. A tag `vscode-<version>` -- only
 when asked for -- starts `.github/workflows/vscode.yml`: package, check,
-publish to the Visual Studio Marketplace (secret `VSCE_PAT`) and to Open VSX
-(secret `OVSX_PAT`), plus a release `vscode-<version>` with the `.vsix`
-(never "Latest"). If a secret is missing, its step is skipped.
+publish to Open VSX (secret `OVSX_PAT`; without it the step is skipped), to
+the Visual Studio Marketplace, plus a release `vscode-<version>` with the
+`.vsix` (never "Latest").
 
-Once, by hand: create the publisher `drachenhauch` in the Marketplace and
-store an access token (Azure DevOps, scope *Marketplace → Manage*) as
-`VSCE_PAT`; on Open VSX a token as `OVSX_PAT` and once
-`npx ovsx create-namespace drachenhauch -p <token>`.
+The Marketplace needs no token: Microsoft is retiring global Azure DevOps
+tokens (announced for December 1, 2026). Instead it trusts the workflow
+through *Trusted Publishing* (OIDC, `vsce publish --oidc`, vsce 4 and
+later). Without the policy for it, the step fails.
+
+Once, by hand -- Marketplace:
+
+1. Sign in at marketplace.visualstudio.com/manage with a Microsoft account
+   and create the publisher under *Create publisher*: ID `drachenhauch`
+   (as `publisher` in `package.json`, cannot be changed later), plus a
+   display name.
+2. Open the publisher, *Trusted Publishing* → *Create*: repository owner
+   `HasoSchno70`, repository `Drachenhauch`, workflow `vscode.yml`, leave
+   the environment empty.
+
+Once, by hand -- Open VSX:
+
+1. Sign in at open-vsx.org with the GitHub account, link the Eclipse
+   account in the profile and sign the *Publisher Agreement* -- without it
+   the server refuses every publish.
+2. Create a token in the profile under *Access Tokens*.
+3. Create the namespace and store the token as a secret (`gh` asks for the
+   value, so it does not end up on the command line):
+
+```
+npx ovsx create-namespace drachenhauch -p <token>
+gh secret set OVSX_PAT --repo HasoSchno70/Drachenhauch
+```
