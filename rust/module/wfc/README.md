@@ -36,7 +36,7 @@ Manual / Handbuch: [docs/modul-wfc.md](../../../docs/modul-wfc.md),
 [docs/en/modul-wfc.md](../../../docs/en/modul-wfc.md). Example /
 Beispiel: [examples/kachelstadt](../../../examples/kachelstadt/LIESMICH.md).
 
-Built by `.github/workflows/release.yml` (job `modul_wfc`) for Windows,
+Built by `.github/workflows/modul-release.yml` (tag `modul-wfc-<n>`) for Windows,
 Linux x86_64/aarch64 and macOS. Source: `src/lib.rs` (the commands),
 `src/synth.rs` (the method, `cargo test`). No crates besides the module
 interface. The same seed gives the same map on every system.

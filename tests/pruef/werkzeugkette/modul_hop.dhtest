@@ -5,8 +5,8 @@
 ' examples/laternenwald. Die Bewegung selbst pruefen die Rust-Tests in
 ' src/proben.rs, src/kampf.rs, src/stapel.rs und src/wettlauf.rs (darunter zufaellige Level, in denen
 ' die Figur nie in einer Wand steckt, und eine Suche, die das Beispiel zu Ende
-' spielt). Das Release baut das Modul fuer alle Systeme (release.yml, Job
-' modul_hop).
+' spielt). Das Release baut das Modul fuer alle Systeme (modul-release.yml, Tag
+' modul-hop-<n>).
 --- langsam
 
 === level figur und ereignisse

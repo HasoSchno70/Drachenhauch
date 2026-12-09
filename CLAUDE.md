@@ -29,7 +29,7 @@ rust/drachenhauch_runtime/   # die Runtime dhrt (Rust/raylib/Kira)
   src/jit.rs                 # Maschinencode (Cranelift)
   src/lsp.rs symbole.rs doku.rs pruef.rs pruefsammlung.rs   # Werkzeuge in dhrt
 rust/drachenhauch_modul/     # Schnittstelle eigener Module (C-ABI, Makros, Beispiel counter, vorlage/)
-rust/module/qr/              # das Modul qr (eigenes Modul, baut release.yml ueber modul.yml)
+rust/module/qr/              # das Modul qr (eigenes Modul, baut modul-release.yml ueber modul.yml)
 rust/module/gtk/             # das Modul gtk (GTK 3, zur Laufzeit geladen; Entwurf docs/intern/entwurf-modul-gtk.md)
 rust/module/gtk4/            # das Modul gtk4 (GTK 4, zur Laufzeit geladen; Entwurf docs/intern/entwurf-modul-gtk4.md)
 rust/module/score/           # Notensatz (eigenes Modul: Akkorde, Stimmen, Systeme, Wiederholungen, D.C./D.S., Vorschlaege, MusicXML; Beispiele und Noteneditor examples/notensatz/)

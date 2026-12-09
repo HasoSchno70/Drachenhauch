@@ -2,7 +2,7 @@
 # (x86_64, aarch64) und macOS und packt es als ZIP, das `dhrt paket hole`
 # nimmt: <name>/<system>/<bibliothek> samt paket.json und README.md.
 #
-# Wiederverwendbar -- aus diesem Repository (release.yml, das QR-Modul) und
+# Wiederverwendbar -- aus diesem Repository (modul-release.yml, modul-probe.yml) und
 # aus dem Repository eines Modul-Autors (`dhrt modul neu` legt einen
 # Workflow an, der hierher verweist):
 #

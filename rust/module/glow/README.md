@@ -32,7 +32,7 @@ Manual / Handbuch: [docs/modul-glow.md](../../../docs/modul-glow.md),
 [docs/en/modul-glow.md](../../../docs/en/modul-glow.md). Example /
 Beispiel: [examples/nachtmuseum](../../../examples/nachtmuseum/LIESMICH.md).
 
-Built by `.github/workflows/release.yml` (job `modul_glow`) for Windows,
+Built by `.github/workflows/modul-release.yml` (tag `modul-glow-<n>`) for Windows,
 Linux x86_64/aarch64 and macOS. Source: `src/lib.rs` (the commands),
 `src/licht.rs` (lamps, walls, the map), `src/geo.rs` (geometry) --
 `cargo test`. No crates besides the module interface.

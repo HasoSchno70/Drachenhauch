@@ -53,7 +53,7 @@ Manual / Handbuch: [docs/modul-items.md](../../../docs/modul-items.md),
 [docs/en/modul-items.md](../../../docs/en/modul-items.md). Example /
 Beispiel: [examples/kramladen](../../../examples/kramladen/LIESMICH.md).
 
-Built by `.github/workflows/release.yml` (job `modul_items`) for Windows,
+Built by `.github/workflows/modul-release.yml` (tag `modul-items-<n>`) for Windows,
 Linux x86_64/aarch64 and macOS. Source: `src/lib.rs` (the commands),
 `src/sprache.rs` (reading the file), `src/lager.rs` (the rules, loot,
 recipes, state) -- `cargo test`. No crates besides the module interface.

@@ -102,151 +102,14 @@ jobs:
       ref: ${{ inputs.tag || github.ref_name }}
     secrets: inherit
 
-  # Das QR-Modul (rust/module/qr) als Paket fuer `dhrt paket hole` --
-  # das Paketverzeichnis verweist auf diese Datei des Releases.
-  modul_qr:
-    uses: ./.github/workflows/modul.yml
-    with:
-      name: qr
-      pfad: rust/module/qr
-      ref: ${{ inputs.tag || github.ref_name }}
-      zip: drachenhauch-modul-qr.zip
-      artefakt: drachenhauch-ide-modul-qr
-
-  # Das GTK-Modul (rust/module/gtk) ebenso. Es baut ohne GTK (laedt es erst
-  # zur Laufzeit), darum auf denselben Laeufern wie qr.
-  modul_gtk:
-    uses: ./.github/workflows/modul.yml
-    with:
-      name: gtk
-      pfad: rust/module/gtk
-      ref: ${{ inputs.tag || github.ref_name }}
-      zip: drachenhauch-modul-gtk.zip
-      artefakt: drachenhauch-ide-modul-gtk
-
-  # Das Modul gtk4 (rust/module/gtk4): GTK 4, ebenso ohne GTK gebaut.
-  modul_gtk4:
-    uses: ./.github/workflows/modul.yml
-    with:
-      name: gtk4
-      pfad: rust/module/gtk4
-      ref: ${{ inputs.tag || github.ref_name }}
-      zip: drachenhauch-modul-gtk4.zip
-      artefakt: drachenhauch-ide-modul-gtk4
-
-  # Das Modul grid (rust/module/spielfeld): Spielfelder, ebenso als Paket;
-  # vor dem Bau laufen seine Rust-Tests (pruefen).
-  modul_grid:
-    uses: ./.github/workflows/modul.yml
-    with:
-      name: grid
-      pfad: rust/module/spielfeld
-      ref: ${{ inputs.tag || github.ref_name }}
-      zip: drachenhauch-modul-grid.zip
-      artefakt: drachenhauch-ide-modul-grid
-      pruefen: true
-
-  # Das Modul mapgen (rust/module/mapgen): Karten erzeugen, ebenso.
-  modul_mapgen:
-    uses: ./.github/workflows/modul.yml
-    with:
-      name: mapgen
-      pfad: rust/module/mapgen
-      ref: ${{ inputs.tag || github.ref_name }}
-      zip: drachenhauch-modul-mapgen.zip
-      artefakt: drachenhauch-ide-modul-mapgen
-      pruefen: true
-
-  # Das Modul wfc (rust/module/wfc): Kachelsynthese, ebenso.
-  modul_wfc:
-    uses: ./.github/workflows/modul.yml
-    with:
-      name: wfc
-      pfad: rust/module/wfc
-      ref: ${{ inputs.tag || github.ref_name }}
-      zip: drachenhauch-modul-wfc.zip
-      artefakt: drachenhauch-ide-modul-wfc
-      pruefen: true
-
-  # Das Modul story (rust/module/story): Dialoge aus einer Textdatei, ebenso.
-  modul_story:
-    uses: ./.github/workflows/modul.yml
-    with:
-      name: story
-      pfad: rust/module/story
-      ref: ${{ inputs.tag || github.ref_name }}
-      zip: drachenhauch-modul-story.zip
-      artefakt: drachenhauch-ide-modul-story
-      pruefen: true
-
-  # Das Modul behavior (rust/module/behavior): Verhaltensbaeume aus einer Textdatei, ebenso.
-  modul_behavior:
-    uses: ./.github/workflows/modul.yml
-    with:
-      name: behavior
-      pfad: rust/module/behavior
-      ref: ${{ inputs.tag || github.ref_name }}
-      zip: drachenhauch-modul-behavior.zip
-      artefakt: drachenhauch-ide-modul-behavior
-      pruefen: true
-
-  # Das Modul score (rust/module/score): Notensatz, ebenso.
-  modul_score:
-    uses: ./.github/workflows/modul.yml
-    with:
-      name: score
-      pfad: rust/module/score
-      ref: ${{ inputs.tag || github.ref_name }}
-      zip: drachenhauch-modul-score.zip
-      artefakt: drachenhauch-ide-modul-score
-      pruefen: true
-
-  # Das Modul nav (rust/module/nav): Navigationsnetz, Wege, Figuren, ebenso.
-  modul_nav:
-    uses: ./.github/workflows/modul.yml
-    with:
-      name: nav
-      pfad: rust/module/nav
-      ref: ${{ inputs.tag || github.ref_name }}
-      zip: drachenhauch-modul-nav.zip
-      artefakt: drachenhauch-ide-modul-nav
-      pruefen: true
-
-  # Das Modul glow (rust/module/glow): Licht und Schatten in 2D, ebenso.
-  modul_glow:
-    uses: ./.github/workflows/modul.yml
-    with:
-      name: glow
-      pfad: rust/module/glow
-      ref: ${{ inputs.tag || github.ref_name }}
-      zip: drachenhauch-modul-glow.zip
-      artefakt: drachenhauch-ide-modul-glow
-      pruefen: true
-
-  # Das Modul items (rust/module/items): Gegenstaende, Behaelter, Beute, Rezepte, ebenso.
-  modul_items:
-    uses: ./.github/workflows/modul.yml
-    with:
-      name: items
-      pfad: rust/module/items
-      ref: ${{ inputs.tag || github.ref_name }}
-      zip: drachenhauch-modul-items.zip
-      artefakt: drachenhauch-ide-modul-items
-      pruefen: true
-
-  # Das Modul hop (rust/module/hop): Jump-and-Run-Spiele, ebenso.
-  modul_hop:
-    uses: ./.github/workflows/modul.yml
-    with:
-      name: hop
-      pfad: rust/module/hop
-      ref: ${{ inputs.tag || github.ref_name }}
-      zip: drachenhauch-modul-hop.zip
-      artefakt: drachenhauch-ide-modul-hop
-      pruefen: true
+  # Die eigenen Module aus rust/module/ baut dieser Lauf nicht: jedes hat
+  # sein eigenes Release (modul-release.yml, Tag modul-<name>-<n>), und
+  # alle Adressen zeigen auf `modul-<name>`. Bis 2026.61 hing hier jedes
+  # Modul noch einmal an -- zwoelf macOS-Laeufer je Fassung, die GitHub
+  # oft nicht hergab (geschichte/werkzeugkette.md).
 
   veroeffentlichen:
-    needs: [windows, pakete, modul_qr, modul_gtk, modul_gtk4, modul_grid, modul_mapgen, modul_wfc, modul_story, modul_behavior, modul_score, modul_nav, modul_glow, modul_items, modul_hop]
+    needs: [windows, pakete]
     if: ${{ github.event_name == 'push' || !inputs.probe }}
     runs-on: ubuntu-latest
     permissions:
@@ -268,7 +131,7 @@ jobs:
           fassung="${TAG#v}"
           ls -l dist
           # Je System genau ein Paket, alle mit der Fassung im Namen.
-          for muster in "Setup-$fassung.exe" "-$fassung-macos-arm64.dmg" "-$fassung-linux-x86_64.tar.gz" "-$fassung-linux-aarch64.tar.gz" "drachenhauch-modul-qr.zip" "drachenhauch-modul-gtk.zip" "drachenhauch-modul-gtk4.zip" "drachenhauch-modul-grid.zip" "drachenhauch-modul-mapgen.zip" "drachenhauch-modul-wfc.zip" "drachenhauch-modul-story.zip" "drachenhauch-modul-behavior.zip" "drachenhauch-modul-score.zip" "drachenhauch-modul-nav.zip" "drachenhauch-modul-glow.zip" "drachenhauch-modul-items.zip" "drachenhauch-modul-hop.zip"; do
+          for muster in "Setup-$fassung.exe" "-$fassung-macos-arm64.dmg" "-$fassung-linux-x86_64.tar.gz" "-$fassung-linux-aarch64.tar.gz"; do
             n=$(ls dist | grep -c -F -- "$muster" || true)
             if [ "$n" != "1" ]; then echo "::error::$muster: $n Dateien statt einer"; exit 1; fi
           done

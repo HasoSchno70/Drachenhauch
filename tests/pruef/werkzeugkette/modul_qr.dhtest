@@ -1,7 +1,7 @@
 ' Das QR-Modul (rust/module/qr): ein eigenes Modul, das die Laufzeit nicht
 ' kennt, gebaut mit cargo und geladen per IMPORT "qr". Erzeugen, Module
 ' abfragen, als PNG speichern und wieder lesen, SVG, Fehler und Grabstein.
-' Das Release baut es fuer alle Systeme (release.yml, Job modul_qr).
+' Das Release baut es fuer alle Systeme (modul-release.yml, Tag modul-qr-<n>).
 --- langsam
 
 === qr-codes erzeugen, speichern und lesen

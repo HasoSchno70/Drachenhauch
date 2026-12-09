@@ -5,7 +5,7 @@
 ' Linux ohne Bildschirm holt er sich einen ueber xvfb-run, unter Windows
 ' nimmt er das GTK eines installierten Inkscape (DHRT_GTK_PATH); fehlt
 ' beides, ueberspringt er sich (UEBERSPRINGEN).
-' Das Release baut das Modul fuer alle Systeme (release.yml, Job modul_gtk).
+' Das Release baut das Modul fuer alle Systeme (modul-release.yml, Tag modul-gtk-<n>).
 --- langsam
 
 === das modul baut, die beispiele uebersetzen ohne befund

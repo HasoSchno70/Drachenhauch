@@ -4,8 +4,8 @@
 ' (Farbe, Staerke, Groesse, Kegel), Helligkeit an Punkten und als Feld,
 ' Sichtvieleck, Fehler und Grabstein, Englisch, das Beispiel
 ' examples/nachtmuseum. Die Rechnung im Einzelnen pruefen die Rust-Tests in
-' src/*.rs. Das Release baut das Modul fuer alle Systeme (release.yml, Job
-' modul_glow).
+' src/*.rs. Das Release baut das Modul fuer alle Systeme (modul-release.yml, Tag
+' modul-glow-<n>).
 --- langsam
 
 === waende lampen und fragen
