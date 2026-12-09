@@ -1,0 +1,106 @@
+' Papierkorb: FILE_TRASH, FILE_TRASH_RESTORE, TRASH_COUNT/TRASH_SIZE/
+' TRASH_EMPTY. Bis 2026.61 in dateisystem.dhtest.
+'
+' Seriell, weil es den Papierkorb des Rechners nur einmal gibt: liefen die
+' Faelle nebeneinander, holte "hin und zurueck" zwischen den beiden
+' Zaehlungen des Zaehlfalls zwei Eintraege zurueck, und dessen +1 ging
+' darin unter (Windows-CI, PR 697).
+--- seriell
+
+=== papierkorb hin und zurueck
+' FILE_TRASH verschiebt in den Papierkorb des Systems, FILE_TRASH_RESTORE
+' holt das zuletzt von dort Verschobene zurueck (Bildzwilling, Befunde 2
+' und 10 -- bis 2026.60 nur ueber PowerShell). Zweimal dieselbe Stelle:
+' zuerst kommt die juengere Fassung, dann die aeltere. Am Ende liegt nichts
+' mehr im Papierkorb. Die Sekunde Pause: unter Linux zaehlt die Loeschzeit
+' in Sekunden.
+DIR_CREATE("korb/ordner")
+FILE_WRITE("korb/foto.txt", "alt")
+FILE_WRITE("korb/ordner/drin.txt", "x")
+FILE_TRASH("korb/foto.txt")
+PRINT "weg "; NOT FILE_EXISTS("korb/foto.txt")
+SLEEP(1100)
+FILE_WRITE("korb/foto.txt", "neu")
+FILE_TRASH("korb/foto.txt")
+FILE_TRASH("korb/ordner")
+PRINT "ordner weg "; NOT DIR_EXISTS("korb/ordner")
+PRINT FILE_TRASH_RESTORE("korb/foto.txt"); " "; FILE_READ$("korb/foto.txt")
+TRY
+    PRINT FILE_TRASH_RESTORE("korb/foto.txt")
+CATCH e
+    PRINT LEFT$(e, 48)
+END TRY
+FILE_DELETE("korb/foto.txt")
+PRINT FILE_TRASH_RESTORE("korb/foto.txt"); " "; FILE_READ$("korb/foto.txt")
+FILE_DELETE("korb/foto.txt")
+PRINT FILE_TRASH_RESTORE("korb/foto.txt")
+PRINT FILE_TRASH_RESTORE("korb/ordner"); " "; FILE_READ$("korb/ordner/drin.txt")
+TRY
+    FILE_TRASH("korb/gibtsnicht.txt")
+CATCH e
+    PRINT LEFT$(e, 45)
+END TRY
+--- erwartet
+weg TRUE
+ordner weg TRUE
+TRUE neu
+FILE_TRASH_RESTORE: 'korb/foto.txt' gibt es scho
+TRUE alt
+FALSE
+TRUE x
+FILE_TRASH: Datei 'korb/gibtsnicht.txt' nicht
+
+=== papierkorb unter einem kurzen pfad
+' Unter Windows ist das Temp-Verzeichnis oft ein kurzer 8.3-Pfad
+' (C:\Users\HANSGA~1\...), der Papierkorb merkt sich aber den langen. Ein
+' Vergleich der Texte fand die Datei nicht wieder (Bildzwilling, Befund 10).
+DIM p AS STRING = FILE_TEMP$("dhkorb", ".txt")
+FILE_WRITE(p, "kurz")
+FILE_TRASH(p)
+PRINT FILE_EXISTS(p); " "; FILE_TRASH_RESTORE(p); " "; FILE_READ$(p)
+FILE_DELETE(p)
+--- erwartet
+FALSE TRUE kurz
+
+=== papierkorb als ganzes zaehlen und leeren
+' TRASH_COUNT/TRASH_SIZE/TRASH_EMPTY (Plattenputz, Befund 1 -- bis 2026.60
+' nur ueber FFI). Ein eigener Heimordner: so ist es ein eigener Papierkorb,
+' und TRASH_EMPTY leert nicht den des Rechners. Ein Ordner zaehlt einmal,
+' mit allem, was darin liegt.
+FILE_WRITE("a.txt", REPEAT$("x", 1000))
+DIR_CREATE("ord/tief")
+FILE_WRITE("ord/tief/b.txt", REPEAT$("y", 500))
+PRINT TRASH_COUNT(); " "; TRASH_SIZE()
+FILE_TRASH("a.txt")
+FILE_TRASH("ord")
+PRINT TRASH_COUNT(); " "; TRASH_SIZE()
+TRASH_EMPTY()
+PRINT TRASH_COUNT(); " "; TRASH_SIZE()
+TRASH_EMPTY()
+PRINT FILE_TRASH_RESTORE("a.txt")
+--- system linux
+--- umgebung
+HOME={fall}
+XDG_DATA_HOME={fall}/daten
+--- erwartet
+0 0
+2 1500
+0 0
+FALSE
+
+=== der papierkorb des rechners zaehlt das weggeworfene mit
+' Unter Windows gibt es nur den einen Papierkorb -- darum wird hier nur
+' gezaehlt und das Weggeworfene zurueckgeholt, nie geleert. "Mindestens":
+' ein anderes Programm kann zugleich etwas wegwerfen.
+DIM n AS INTEGER = TRASH_COUNT()
+DIM g AS INTEGER = TRASH_SIZE()
+DIM p AS STRING = FILE_TEMP$("dhganz", ".txt")
+FILE_WRITE(p, REPEAT$("x", 5000))
+FILE_TRASH(p)
+PRINT TRASH_COUNT() - n >= 1; " "; TRASH_SIZE() - g >= 5000
+PRINT FILE_TRASH_RESTORE(p)
+FILE_DELETE(p)
+--- system windows
+--- erwartet
+TRUE TRUE
+TRUE
