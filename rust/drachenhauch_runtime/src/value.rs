@@ -738,6 +738,22 @@ thread_local! {
     /// Feld, das an ein Feld der Vorfahrin geht (`coerce_array`).
     static KLASSEN: std::cell::RefCell<rustc_hash::FxHashMap<String, Vec<String>>> =
         std::cell::RefCell::new(Default::default());
+    /// Welche Eintraege in KLASSEN Schnittstellen sind (`INTERFACE`) -- nur
+    /// fuer den Wortlaut der Meldung.
+    static SCHNITTSTELLEN: std::cell::RefCell<rustc_hash::FxHashSet<String>> =
+        std::cell::RefCell::new(Default::default());
+}
+
+pub(crate) fn schnittstellen_setzen<'a, I: IntoIterator<Item = &'a String>>(namen: I) {
+    SCHNITTSTELLEN.with(|s| {
+        let mut s = s.borrow_mut();
+        s.clear();
+        s.extend(namen.into_iter().cloned());
+    });
+}
+
+pub(crate) fn ist_schnittstelle(name: &str) -> bool {
+    SCHNITTSTELLEN.with(|s| s.borrow().contains(name))
 }
 
 pub(crate) fn klassen_setzen<'a, I: IntoIterator<Item = (&'a String, &'a [String])>>(klassen: I) {
@@ -797,8 +813,11 @@ pub(crate) fn klasse_pruefen(value: &Value, target: &str, ctx: &str) -> Result<(
         return Err(format!("{}: erwartet {}, erhalten {}", ctx, soll, ist));
     }
     if !ist_klasse(target) { return Ok(()); }
-    Err(format!("{}: erwartet {} (oder eine Unterklasse), erhalten {}",
-        ctx, crate::namensraum::lesbar_text(&target.to_uppercase()), ist))
+    let soll = crate::namensraum::lesbar_text(&target.to_uppercase());
+    if ist_schnittstelle(target) {
+        return Err(format!("{}: erwartet {} (eine Klasse mit IMPLEMENTS {}), erhalten {}", ctx, soll, soll, ist));
+    }
+    Err(format!("{}: erwartet {} (oder eine Unterklasse), erhalten {}", ctx, soll, ist))
 }
 
 /// Ein gespeicherter Rueckruf, wie ihn `gui` und `timer` fuehren.

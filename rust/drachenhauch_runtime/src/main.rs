@@ -141,6 +141,9 @@ mod nativfenster;
 mod kalender;
 mod syntax;
 mod symbole;
+mod dap;
+mod ki;
+mod mcp;
 mod lsp;
 mod paket;
 mod nachgeladen;
@@ -389,6 +392,10 @@ dhrt -- die Drachenhauch-Runtime
   dhrt debug <datei.dh>        Debug-Sitzung (JSON-Protokoll, fuer den Editor)
   dhrt profile <datei.dh>      Laufzeit je Zeile messen
   dhrt lsp                     Sprachserver (LSP ueber stdin/stdout, fuer VS Code)
+  dhrt dap                     Debugger fuer Editoren (Debug Adapter Protocol, stdin/stdout)
+  dhrt mcp                     Server fuer KI-Assistenten (Model Context Protocol, stdin/stdout)
+  dhrt ki [befehle [wort ...]|voll] [-o datei]
+                               Leitfaden und Befehlsliste fuer KI-Assistenten
   dhrt doku <prosa|grammatik|aenderungen|referenz>  Doku-Werkzeuge (dhrt doku fuer die Uebersicht)
   dhrt pruef [bloecke|namen|parameter|zaehlungen|konstanten|pfade|uebersetzung|
               beispiele|meldungen [--offen]|tray]  Doku gegen die Wirklichkeit
@@ -405,7 +412,7 @@ dhrt -- die Drachenhauch-Runtime
 Entwickler-Einstiege: --tokens, --ast, --dumpbc, --preprocess, --typen, --jit,
 --verschmolzen, --fehlende
 
-Englische Zweitnamen: record, image, lint, docs, package; Schalter --frames,
+Englische Zweitnamen: record, image, lint, docs, package, ai; Schalter --frames,
 --quick, --timeout, --case, --check, --indent, --spelling, --full, --with-data.
 
 Handbuch: docs/README.md";
@@ -432,6 +439,10 @@ dhrt -- the Drachenhauch runtime
   dhrt debug <file.dh>         debug session (JSON protocol, for the editor)
   dhrt profile <file.dh>       measure the run time per line
   dhrt lsp                     language server (LSP over stdin/stdout, for VS Code)
+  dhrt dap                     debugger for editors (Debug Adapter Protocol, stdin/stdout)
+  dhrt mcp                     server for AI assistants (Model Context Protocol, stdin/stdout)
+  dhrt ai [commands [word ...]|full] [-o file]
+                               guide and command list for AI assistants
   dhrt docs <prosa|grammatik|aenderungen|referenz>  documentation tools (dhrt docs for the overview)
   dhrt lint [bloecke|namen|parameter|zaehlungen|konstanten|pfade|uebersetzung|
               beispiele|meldungen [--offen]|tray]  documentation against reality
@@ -448,7 +459,7 @@ dhrt -- the Drachenhauch runtime
 Developer entries: --tokens, --ast, --dumpbc, --preprocess, --typen, --jit,
 --verschmolzen, --fehlende
 
-The German names (aufnehmen, bild, pruef, doku, paket; --bilder, --schnell ...)
+The German names (aufnehmen, bild, pruef, doku, paket, ki; --bilder, --schnell ...)
 still work.
 
 Manual: docs/en/README.md";
@@ -609,6 +620,18 @@ fn main_innen() -> ExitCode {
         // `dhrt lsp` -- der Sprachserver fuer VS Code und jede andere IDE.
         if raw.len() >= 2 && raw[1] == "lsp" {
             return lsp::serve();
+        }
+        // `dhrt dap` -- der Debugger fuer Editoren mit Debug Adapter Protocol.
+        if raw.len() >= 2 && raw[1] == "dap" {
+            return dap::main(&raw[2..]);
+        }
+        // `dhrt mcp` -- Server fuer KI-Assistenten (Model Context Protocol).
+        if raw.len() >= 2 && raw[1] == "mcp" {
+            return mcp::main(&raw[2..]);
+        }
+        // `dhrt ki` -- Leitfaden und Befehlsliste fuer KI-Assistenten.
+        if raw.len() >= 2 && raw[1] == "ki" {
+            return ki::main(&raw[2..]);
         }
         // `dhrt doku prosa|grammatik|referenz` -- die Doku-Werkzeuge.
         if raw.len() >= 2 && raw[1] == "doku" {
@@ -894,7 +917,7 @@ fn main_innen() -> ExitCode {
 /// Ebene zu weit links und war damit in 26 Beispieldateien anderer Meinung
 /// als der Hausstil.
 #[derive(PartialEq, Clone, Copy)]
-enum Block { Select, Case, Andere }
+enum Block { Select, Case, Andere, Schnittstelle }
 
 /// Ist dieses Token ein Schluesselwort (und nicht Name, Zahl, Text, Zeichen)?
 fn ist_schluesselwort(t: lexer::Tt) -> bool {
@@ -967,6 +990,15 @@ fn schluesselwoerter_gross(quelle: &str, toks: &[lexer::Token]) -> Vec<String> {
 /// Die Woerter einer `DECLARE ... LIB`-Zeile, die gross gehoeren, obwohl sie
 /// keine Schluesselwoerter sind (Indizes in `toks`): DECLARE, LIB, ALIAS,
 /// BYVAL und die Typwoerter hinter AS (`LONG`, `ZEIGER`, `TEXT` ...).
+/// Beginnt bei `i` der Kopf einer Schnittstelle (`INTERFACE Name`,
+/// `INTERFACE Name EXTENDS ...`)? Wie `Parser::ist_interface_kopf`.
+fn ist_interface_kopf(toks: &[lexer::Token], i: usize) -> bool {
+    use lexer::Tt;
+    toks[i].tt == Tt::Ident && matches!(&toks[i].val, lexer::Val::Str(v) if v == "interface")
+        && toks.get(i + 1).is_some_and(|t| t.tt == Tt::Ident)
+        && toks.get(i + 2).is_none_or(|t| matches!(t.tt, Tt::Newline | Tt::Colon | Tt::Eof | Tt::Extends))
+}
+
 fn declare_woerter(toks: &[lexer::Token]) -> std::collections::HashSet<usize> {
     use lexer::Tt;
     let wert = |t: &lexer::Token| match &t.val { lexer::Val::Str(v) => v.clone(), _ => String::new() };
@@ -974,6 +1006,23 @@ fn declare_woerter(toks: &[lexer::Token]) -> std::collections::HashSet<usize> {
     let mut i = 0;
     while i < toks.len() {
         let zeilenanfang = i == 0 || matches!(toks[i - 1].tt, Tt::Newline | Tt::Colon);
+        // INTERFACE und IMPLEMENTS sind Woerter im Zusammenhang wie DECLARE:
+        // `INTERFACE Name` am Anfang, `END INTERFACE`, `IMPLEMENTS` im Kopf
+        // einer Klasse. Eine Variable `interface` bleibt, wie sie ist.
+        if zeilenanfang && ist_interface_kopf(toks, i) { aus.insert(i); }
+        if toks[i].tt == Tt::End && toks.get(i + 1).is_some_and(|t| t.tt == Tt::Ident && wert(t) == "interface")
+            && toks.get(i + 2).is_none_or(|t| matches!(t.tt, Tt::Newline | Tt::Colon | Tt::Eof)) {
+            aus.insert(i + 1);
+        }
+        if zeilenanfang && toks[i].tt == Tt::Class {
+            let mut j = i + 1;
+            while j < toks.len() && !matches!(toks[j].tt, Tt::Newline | Tt::Colon | Tt::Eof) {
+                if toks[j].tt == Tt::Ident && wert(&toks[j]) == "implements" && toks[j - 1].tt == Tt::Ident {
+                    aus.insert(j);
+                }
+                j += 1;
+            }
+        }
         if zeilenanfang && toks[i].tt == Tt::Ident && wert(&toks[i]) == "declare"
             && toks.get(i + 1).is_some_and(|t| matches!(t.tt, Tt::Sub | Tt::Function)) {
             aus.insert(i);
@@ -1047,10 +1096,10 @@ fn neu_einruecken(zeilen: &[String], toks: &[lexer::Token], einheit: &str) -> Ve
     // darf auf `_` enden (`DIM my_var`), und dann waere die naechste Zeile
     // faelschlich eine Fortsetzung. Der Lexer kennt den Unterschied, weil er
     // `_` nur direkt vor dem Zeilenende als Fortsetzung liest.
-    struct LZeile { erste: usize, letzte: usize, toks: Vec<lexer::Tt> }
+    struct LZeile { erste: usize, letzte: usize, toks: Vec<lexer::Tt>, schnittstelle: bool }
     let mut logisch: Vec<LZeile> = Vec::new();
     let mut offen: Option<LZeile> = None;
-    for t in toks {
+    for (k, t) in toks.iter().enumerate() {
         match t.tt {
             Newline => {
                 if let Some(mut z) = offen.take() { z.letzte = t.line.max(z.letzte); logisch.push(z); }
@@ -1058,7 +1107,8 @@ fn neu_einruecken(zeilen: &[String], toks: &[lexer::Token], einheit: &str) -> Ve
             Eof => {}
             tt => match &mut offen {
                 Some(z) => { z.letzte = t.line.max(z.letzte); z.toks.push(tt); }
-                None => offen = Some(LZeile { erste: t.line, letzte: t.line, toks: vec![tt] }),
+                None => offen = Some(LZeile { erste: t.line, letzte: t.line, toks: vec![tt],
+                                              schnittstelle: ist_interface_kopf(toks, k) }),
             },
         }
     }
@@ -1109,8 +1159,12 @@ fn neu_einruecken(zeilen: &[String], toks: &[lexer::Token], einheit: &str) -> Ve
             raus.push(zeilen[k - 1].trim_end().to_string());
         }
 
-        // 3. Was oeffnet diese Zeile?
+        // 3. Was oeffnet diese Zeile? In einer Schnittstelle stehen nur
+        //    Koepfe ohne END -- die oeffnen nichts.
+        if z.schnittstelle { stapel.push(Block::Schnittstelle); }
+        let in_schnittstelle = stapel.last() == Some(&Block::Schnittstelle);
         match erstes {
+            Some(Sub) | Some(Function) | Some(Property) if in_schnittstelle => {}
             Some(Select) => stapel.push(Block::Select),
             Some(Case) => stapel.push(Block::Case),
             Some(For) | Some(While) | Some(Sub) | Some(Function) | Some(Class)
@@ -2318,17 +2372,7 @@ fn check_main(pfade: &[String]) -> ExitCode {
         let label = std::path::Path::new(pfad).file_name()
             .map(|s| s.to_string_lossy().into_owned())
             .unwrap_or_else(|| pfad.to_string());
-        let mut diags = check_source(&raw_source, &base, &label);
-        auf_dateien_umrechnen(&mut diags, &raw_source, &base);
-        // Erst hier uebersetzen: check_source liefert auch dem Sprachserver
-        // zu, und dessen Schnellkorrekturen lesen den deutschen Satz.
-        if meldung::englisch() {
-            for d in diags.iter_mut() {
-                if let Some(m) = d.get("message").and_then(|m| m.as_str()) {
-                    d["message"] = serde_json::Value::String(meldung::uebersetzen(m));
-                }
-            }
-        }
+        let diags = check_text(&raw_source, &base, &label);
         if einzeln {
             println!("{}", serde_json::to_string(&diags).unwrap_or_else(|_| "[]".into()));
         } else {
@@ -2336,6 +2380,23 @@ fn check_main(pfade: &[String]) -> ExitCode {
         }
     }
     ExitCode::SUCCESS
+}
+
+/// Was `dhrt --check` fuer einen Quelltext meldet: Zeilen in ihrer eigenen
+/// Datei, Meldungen in der Sprache des Systems. Auch fuer `dhrt mcp`.
+pub(crate) fn check_text(raw_source: &str, base: &std::path::Path, label: &str) -> Vec<serde_json::Value> {
+    let mut diags = check_source(raw_source, base, label);
+    auf_dateien_umrechnen(&mut diags, raw_source, base);
+    // Erst hier uebersetzen: check_source liefert auch dem Sprachserver
+    // zu, und dessen Schnellkorrekturen lesen den deutschen Satz.
+    if meldung::englisch() {
+        for d in diags.iter_mut() {
+            if let Some(m) = d.get("message").and_then(|m| m.as_str()) {
+                d["message"] = serde_json::Value::String(meldung::uebersetzen(m));
+            }
+        }
+    }
+    diags
 }
 
 /// `--check` meldete Zeilen des ZUSAMMENGEFUEGTEN Quelltexts (IMPORTs

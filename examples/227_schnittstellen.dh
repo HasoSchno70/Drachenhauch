@@ -1,0 +1,119 @@
+' 227 -- Schnittstellen: INTERFACE und IMPLEMENTS
+'
+' Ein Malprogramm hat Werkzeuge (Stift, Radierer, Farbeimer) und Dinge auf
+' der Flaeche (Striche, Texte). Zwei Vertraege gehen quer durch beide:
+'   * Benannt     -- alles, was einen Namen fuer Menue und Protokoll hat;
+'   * Werkzeug    -- was auf Druecken, Ziehen und Loslassen antwortet.
+' Die Klassen haben verschiedene Eltern (oder gar keine) und sagen trotzdem
+' dieselben Vertraege zu. Ein Feld `ARRAY OF Benannt` nimmt sie alle.
+'
+' Aufruf:  dhrt run 227_schnittstellen.dh
+
+' ---- Die Vertraege: nur Koepfe, ohne Rumpf und ohne END SUB --------------
+
+INTERFACE Benannt
+    FUNCTION name() AS STRING
+END INTERFACE
+
+' Ein Werkzeug ist auch benannt: die Schnittstelle erbt den Kopf.
+INTERFACE Werkzeug EXTENDS Benannt
+    SUB druecken(x AS INTEGER, y AS INTEGER)
+    SUB ziehen(x AS INTEGER, y AS INTEGER)
+    SUB loslassen()
+END INTERFACE
+
+' ---- Werkzeuge ---------------------------------------------------------
+
+' Stift und Radierer teilen sich eine abstrakte Basis: die zaehlt Punkte.
+' Sie sagt Werkzeug zu, ueberlaesst `name` aber den Unterklassen.
+CLASS Zeichner IMPLEMENTS Werkzeug
+    DIM punkte AS INTEGER
+    SUB druecken(x AS INTEGER, y AS INTEGER)
+        punkte = 1
+    END SUB
+    SUB ziehen(x AS INTEGER, y AS INTEGER)
+        punkte = punkte + 1
+    END SUB
+    SUB loslassen()
+        PRINT "  "; name(); ": "; punkte; " Punkte"
+    END SUB
+    ABSTRACT FUNCTION name() AS STRING
+END CLASS
+
+CLASS Stift EXTENDS Zeichner
+    FUNCTION name() AS STRING
+        RETURN "Stift"
+    END FUNCTION
+END CLASS
+
+CLASS Radierer EXTENDS Zeichner
+    FUNCTION name() AS STRING
+        RETURN "Radierer"
+    END FUNCTION
+END CLASS
+
+' Der Farbeimer hat mit den Zeichnern nichts gemein -- keine Elternklasse,
+' kein Feld -- und ist trotzdem ein Werkzeug.
+CLASS Farbeimer IMPLEMENTS Werkzeug
+    FUNCTION name() AS STRING
+        RETURN "Farbeimer"
+    END FUNCTION
+    SUB druecken(x AS INTEGER, y AS INTEGER)
+        PRINT "  Farbeimer: fuellt ab "; x; ","; y
+    END SUB
+    SUB ziehen(x AS INTEGER, y AS INTEGER)
+    END SUB
+    SUB loslassen()
+    END SUB
+END CLASS
+
+' ---- Dinge auf der Flaeche: benannt, aber kein Werkzeug ----------------
+
+CLASS Strich IMPLEMENTS Benannt
+    DIM laenge AS INTEGER
+    SUB Init(l AS INTEGER)
+        laenge = l
+    END SUB
+    FUNCTION name() AS STRING
+        RETURN "Strich (" + STR$(laenge) + ")"
+    END FUNCTION
+END CLASS
+
+' ---- Benutzen -----------------------------------------------------------
+
+' Eine Funktion, die nur den Vertrag kennt: jede Klasse, die Werkzeug
+' zusagt, passt hinein.
+SUB benutzen(w AS Werkzeug)
+    w.druecken(10, 10)
+    DIM i AS INTEGER
+    FOR i = 1 TO 3
+        w.ziehen(10 + i, 10)
+    NEXT
+    w.loslassen()
+END SUB
+
+DIM werkzeuge AS ARRAY OF Werkzeug
+werkzeuge = [NEW Stift(), NEW Radierer(), NEW Farbeimer()]
+PRINT "Werkzeuge:"
+DIM w AS Werkzeug
+FOR EACH w IN werkzeuge
+    benutzen(w)
+NEXT
+
+' Benannt nimmt Werkzeuge UND Striche -- verschiedene Klassen, ein Vertrag.
+DIM alles AS ARRAY OF Benannt
+alles = [NEW Strich(40), werkzeuge[0], NEW Strich(7), werkzeuge[2]]
+PRINT "Im Menue:"
+DIM b AS Benannt
+FOR EACH b IN alles
+    ' IS fragt die Zusage ab, TYPEOF nennt die Klasse.
+    PRINT "  "; PADR$(b.name(), 14); TYPEOF(b); IIF(b IS Werkzeug, "  (Werkzeug)", "")
+NEXT
+
+' Zur Probe: ein Strich ist kein Werkzeug. Die Laufzeit sagt es an der
+' Stelle, an der er hinein soll -- nicht erst beim ersten Methodenaufruf.
+TRY
+    w = alles[0]
+CATCH fehler
+    PRINT fehler
+END TRY

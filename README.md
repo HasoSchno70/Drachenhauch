@@ -440,7 +440,7 @@ of chrome spheres with IBL, shadows, bloom and stereo techno. Plan and status in
 
 `dhrt run file.dh` changes into the file's directory, so relative `IMPORT` and asset paths resolve. Debug entry points: `dhrt --tokens`/`--ast`/`--preprocess`/`--runsrc`. The **web playground** is the same runtime compiled to WebAssembly: `rust/build_wasm.py file.dh` produces `web/dhrt.{js,wasm}`, the render loop yields every frame (ASYNCIFY), and shareable links pack the source into the URL hash.
 
-Architecture details and extension notes in [CLAUDE.md](CLAUDE.md) (German); how it got there in [geschichte/](geschichte/) (German).
+A tour of the source for contributors, with a glossary of the German words in the code: [docs/en/architektur.md](docs/en/architektur.md). The binding rules are in [CLAUDE.md](CLAUDE.md) (German); how it got there in [geschichte/](geschichte/) (German).
 
 ## Tests
 

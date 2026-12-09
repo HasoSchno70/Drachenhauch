@@ -419,6 +419,7 @@ Gebaut wird mit `rust/build_wasm.py`, das Gerüst liegt in `web/`.
 | `165_pruefen.dh` | **Ein Programm, das sich selbst prüft** (`ASSERT_EQ`) — Sammel-Modus, Bilanz und ein Rückgabewert, den ein Skript auswerten kann |
 | `166_aufraeumen.dh` | **Aufräumen und entscheiden** (`FINALLY`, `ERROR_CODE$`) — eine Datei, die auf jeden Fall geschlossen wird; ein `CATCH`, das am Code entscheidet statt am Meldungstext |
 | `167_vererbung.dh` | **Vererbung ohne Wiederholung** (`SUPER`, `ABSTRACT`) — eine Basisklasse rechnet mit Methoden, die erst ihre Unterklassen schreiben |
+| `227_schnittstellen.dh` | **Schnittstellen** (`INTERFACE`, `IMPLEMENTS`) — Werkzeuge und Dinge eines Malprogramms sagen dieselben Verträge zu, ohne gemeinsame Elternklasse |
 | `168_hintergrund.dh` | **Arbeiten lassen ohne stehenzubleiben** (`DB_QUERY_START`, `SHELL_START`) — große Abfrage und Kindprozess laufen, die Hauptschleife dreht sich weiter |
 | `181_midi.dh` | **MIDI-Klaviatur** — was auf einem angeschlossenen Keyboard gespielt wird, leuchtet auf; ein Mausklick schickt die Note zurück an den Synthesizer |
 | `bench_ecs_movement_v2.dh` | ECS-Bulk-API (`ECS_INTEGRATE_FLOAT`) — 40× schneller als pro-Entity-Loop |
@@ -454,7 +455,7 @@ Chrom-Kugeln mit IBL, Schatten, Bloom und Stereo-Techno. Plan und Stand in
 
 `dhrt run datei.dh` wechselt ins Verzeichnis der Datei, damit relative `IMPORT`- und Asset-Pfade stimmen. Debug-Einstiege: `dhrt --tokens`/`--ast`/`--preprocess`/`--runsrc`. Die **Spielwiese im Browser** ist dieselbe Runtime als WebAssembly: `rust/build_wasm.py datei.dh` erzeugt `web/dhrt.{js,wasm}`, die Zeichenschleife gibt jedes Bild ab (ASYNCIFY), und teilbare Links packen die Quelle in den URL-Hash.
 
-Architektur-Details und Erweiterungs-Hinweise in [CLAUDE.md](CLAUDE.md), wie es dazu kam in [geschichte/](geschichte/).
+Eine Führung durch den Quelltext für Mitwirkende steht in [docs/architektur.md](docs/architektur.md), die verbindlichen Regeln in [CLAUDE.md](CLAUDE.md), wie es dazu kam in [geschichte/](geschichte/).
 
 ## Tests
 

@@ -164,7 +164,9 @@ fn familie_nr(prog: &Program, klassen: &mut Vec<Klasse>, mitglieder: &[(*const c
 /// Klasse (oder ein STRUCT, der als Wert kopiert wird).
 fn familie_des_typs(prog: &Program, klassen: &mut Vec<Klasse>, typ: &str) -> Option<u16> {
     let ci = prog.classes.get(typ)?;
-    if ci.is_struct { return None; }
+    // Ein Platz vom Typ einer Schnittstelle haelt Objekte beliebiger, nicht
+    // verwandter Klassen -- er gilt wie ein Platz ohne Typ.
+    if ci.is_struct || ci.is_interface { return None; }
     let stammt = |n: &str| -> bool {
         let mut cur = Some(n.to_string());
         let mut tiefe = 0;
@@ -246,6 +248,9 @@ fn feld_von(prog: &Program, klassen: &mut Vec<Klasse>, k: usize, name: &str, mit
     let a = match art_von_typ(typ) {
         Some(a) => a,
         None => match prog.classes.get(typ) {
+            // Ein Feld vom Typ einer Schnittstelle kann Objekte fremder
+            // Klassen halten; welche, weiss erst die Laufzeit.
+            Some(ci) if ci.is_interface => return Err(format!("Feld {} vom Typ der Schnittstelle '{}'", name, typ)),
             Some(ci) if !typ.is_empty() => Art::Obj(familie_des_typs(prog, klassen, typ)
                 .unwrap_or_else(|| klasse_nr(klassen, Rc::as_ptr(&ci.layout), typ))),
             _ => return Err(format!("Feld {} vom Typ '{}'", name, typ)),
@@ -1482,7 +1487,7 @@ fn methode_suchen<'a>(prog: &'a Program, klasse: &str, name: &str) -> Option<&'a
 }
 
 fn methoden_tafel(prog: &Program) -> Vec<MEintrag> {
-    let mut klassen: Vec<&crate::model::ClassInfo> = prog.classes.values().filter(|c| !c.is_struct).collect();
+    let mut klassen: Vec<&crate::model::ClassInfo> = prog.classes.values().filter(|c| !c.is_struct && !c.is_interface).collect();
     klassen.sort_by(|a, b| a.name.cmp(&b.name));
     let mut tafel = Vec::new();
     for c in klassen {
@@ -2146,7 +2151,8 @@ fn analysieren(prog: &Program, glob: &Globale, f: &Func, bereich: Option<&Bereic
                     // vom Typ einer Klasse: dann hat der Platz die Familie
                     // dieser Klasse, und das Objekt muss dazugehoeren.
                     let t = typen[s].to_lowercase();
-                    let nach = if matches!(t.as_str(), "any" | "") { a } else {
+                    let schnittstelle = prog.classes.get(t.as_str()).is_some_and(|ci| ci.is_interface);
+                    let nach = if matches!(t.as_str(), "any" | "") || schnittstelle { a } else {
                         let fam = familie_des_typs(prog, &mut klassen, &t)
                             .ok_or_else(|| format!("Objekt {} in Platz vom Typ '{}'", klassen[k as usize].name, typen[s]))?;
                         let alle = klassen[k as usize].lagen().iter().all(|l| klassen[fam as usize].passt(*l));

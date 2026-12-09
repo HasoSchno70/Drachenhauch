@@ -12,6 +12,7 @@ Drachenhauch is a BASIC dialect with Pascal-strict typing and OOP, for games and
 
 - **[Quick start](schnellstart.md)** — five minutes to your own program: playground, install, first game, first window
 - **[Switching over](umstieg.md)** — from QBasic, VB, Blitz or Python: what things are called here
+- **[AI assistants](ki.md)** — the language on one page for Copilot, Claude and co., plus `dhrt ki`
 - **[Language reference](sprache.md)** — variables, types, operators, control flow (IF, SELECT CASE, WHILE, FOR), functions, classes, try/catch, imports
 - **[Foreign libraries](ffi.md)** — `DECLARE … LIB`: call functions from DLLs, `.so` and `.dylib` files (Windows API, C library, device drivers)
 - **[Variable scope](scope.md)** — where a variable is visible: globally, in functions, in methods — and why there is no block scoping
@@ -129,7 +130,7 @@ designed, recommended; none of it is decided.
 - **[Score editor](score-editor.md)** (`examples/199_notenblatt.dh`) — set notes instead of filling tracker rows
 - **[Class diagram](klassendiagramm.md)** (`examples/210_klassendiagramm.dh`) — the classes of a project as boxes and arrows, a double-click jumps to the code
 - **[Tracker](tracker.md)** (`examples/190_tracker.dh`) and **[SFX generator](sfx-generator.md)** (`examples/183_sfx_generator.dh`) — music and sound effects
-- **[Language server + VS Code](lsp.md)** — `dhrt lsp`: the same diagnostics in other editors, without Python
+- **[Language server, debugger + VS Code](lsp.md)** — `dhrt lsp` and `dhrt dap`: the same diagnostics and a debugger in other editors, without Python
 - **[Recording input](automation.md)** — demo mode, replayable bug reports, automated game tests
 - **[Web playground](web-playground.md)** — dhrt as WebAssembly, a link is all it takes
 - **[Raspberry Pi](raspberry-pi.md)** — the package for the Pi (64 bit, graphics through OpenGL ES), pins directly, troubleshooting
@@ -138,11 +139,12 @@ designed, recommended; none of it is decided.
 
 Working notes, not user documentation — they explain why something is the way it is:
 
+- **[How dhrt is built](architektur.md)** — a tour for contributors: the way of a program through the runtime, how a command is found, checking with counter-checks, a glossary of the German words in the code
 - **[Stumbling blocks](stolpersteine.md)** — friction points of the language, collected while writing the textbook
 - **Doc checker** — `dhrt pruef` sends every `basic` block through the front-end chain (`bloecke`), checks command names in tables and prose (`namen`), the counts in the README (`zaehlungen`), key constants (`konstanten`), paths/links (`pfade`) and the handle kinds of the command families in the index (`handles`). Hooked into the test suite; until September 2026 it was two Python scripts in `tools/`
 - **[Rust front-end port](../intern/rust-frontend-port.md)** (German) and **[runtime migration](rust-runtime.md)** — how `dhrt` came about
 - **[Design: namespaces](../intern/entwurf-namensraeume.md)** (German) — WP I of the general-purpose roadmap. All four stages have been built by now; the document remains as a record of the decisions
-- **[Design: interfaces](../intern/entwurf-schnittstellen.md)** (German) — `INTERFACE`/`IMPLEMENTS` weighed again: class types are not checked at all today, and the large programs use no inheritance; recommendation: check class types first, then interfaces after a trial in Funkenflug (not built yet)
+- **[Design: interfaces](../intern/entwurf-schnittstellen.md)** (German) — `INTERFACE`/`IMPLEMENTS` weighed again: class types are not checked at all today, and the large programs use no inheritance; recommendation: check class types first, then interfaces after a trial in Funkenflug (path C built since 2026-12-08)
 - **[Design: removing the Python parser](../intern/entwurf-python-parser-entfernen.md)** (German) — measured what still depends on the second parser, and what a cut would cost
 - **[Design: making it findable](../intern/entwurf-sichtbarkeit.md)** (German) — how search engines and AI assistants find Drachenhauch: English README, a website with the manual and `llms.txt`, and what to do outside the repository
 - **[Design: sets](../intern/entwurf-set-builtins.md)** (German) — the last open WP-J point, re-scoped after measuring again

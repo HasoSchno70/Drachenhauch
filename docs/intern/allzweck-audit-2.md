@@ -387,7 +387,9 @@ gebaut:
 Kein Punkt hier ist ein Mangel; alle drei sind Abwägungen, die man einmal
 bewusst treffen und aufschreiben sollte.
 
-- **Kein `INTERFACE`. Entschieden 2026-08-27: bleibt so.** `ABSTRACT`-Methoden
+- **Kein `INTERFACE`. Entschieden 2026-08-27: bleibt so.** *(Überholt:
+  seit 2026-12-08 gibt es `INTERFACE`/`IMPLEMENTS`, ohne Mehrfachvererbung
+  und ohne zweites Typsystem -- [entwurf-schnittstellen.md](entwurf-schnittstellen.md).)* `ABSTRACT`-Methoden
   decken den Zweck ab (eine Klasse kündigt an, die Erben füllen aus), und seit
   `x IS Typname` lässt sich zur Laufzeit auch danach fragen. Was ein Interface
   zusätzlich könnte, ist *mehrere* Verträge an einer Klasse — dafür bräuchte

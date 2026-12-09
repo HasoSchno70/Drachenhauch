@@ -36,9 +36,16 @@ belong in a public issue, see [SECURITY.md](SECURITY.md).
 5. If you change `docs/<file>.md`, change `docs/en/<file>.md` too; `dhrt pruef`
    checks code blocks, names, paths and that both languages match.
 
+**New to the code?** Start with the [tour of dhrt](docs/en/architektur.md):
+the way a program takes through the runtime, how a command is found, how
+checks work, and a glossary of the German words you will meet in names,
+comments and commits. The code stays German, but issues, pull requests and
+reviews can be in English.
+
 The rules that keep the project in shape (new built-ins, modules, the machine
 code compiler, the GUI) are written down in [CLAUDE.md](CLAUDE.md). It is in
-German; the short version of the most important ones:
+German; the tour has a summary, and the short version of the most important
+ones:
 
 - Run-time error messages are written in German; the English catalogue
   `daten/meldungen.en.txt` follows along (`dhrt pruef meldungen`).
@@ -91,6 +98,10 @@ Sicherheitslücken gehören nicht in ein öffentliches Issue, siehe
    Linux und macOS.
 5. Wer `docs/<datei>.md` ändert, zieht `docs/en/<datei>.md` mit; `dhrt pruef`
    prüft Codeblöcke, Namen, Pfade und ob beide Sprachen zusammenpassen.
+
+**Neu im Code?** Am besten mit der [Führung durch dhrt](docs/architektur.md)
+anfangen: der Weg eines Programms durch die Laufzeit, wie ein Befehl gefunden
+wird, wie geprüft wird, und ein Glossar der Begriffe im Code.
 
 Die Regeln, die das Projekt in Form halten (neue Builtins, Module, der
 Maschinencode, die gui), stehen in [CLAUDE.md](CLAUDE.md).

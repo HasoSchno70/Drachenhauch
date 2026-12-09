@@ -1,0 +1,91 @@
+' `dhrt ki` (englisch `dhrt ai`): der Leitfaden fuer KI-Assistenten
+' (docs/ki.md, docs/en/ki.md) und die Befehlsliste zum Nachschlagen, beide
+' aus der Laufzeit selbst -- also passend zu ihrer Fassung. Gestartet wird
+' dhrt als Kind (_hilfen/dhrtlauf.dh).
+
+=== der leitfaden kommt in der sprache des systems und nennt die fassung
+IMPORT "helfer.dh"
+dlStarten(["ki"])
+PRINT "rueckgabe "; dlCode
+PRINT "fassung "; STARTSWITH(dlAus, "<!-- dhrt " + VERSION$())
+PRINT "deutsch "; INSTR(dlAus, "# Drachenhauch für KI-Assistenten") >= 0
+ENV_SET("DHRT_LANG", "en")
+dlStarten(["ai"])
+PRINT "englisch "; INSTR(dlAus, "# Drachenhauch for AI assistants") >= 0
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- erwartet
+rueckgabe 0
+fassung TRUE
+deutsch TRUE
+englisch TRUE
+
+=== befehle nennt nur aktuelle namen mit signatur und import
+' "image" trifft IMAGE_LOAD und den alten Zweitnamen LOADIMAGE -- der alte
+' bleibt draussen, ein Assistent soll die aktuellen schreiben.
+IMPORT "helfer.dh"
+dlStarten(["ki", "befehle", "image"])
+PRINT "rueckgabe "; dlCode
+PRINT "neuer name "; INSTR(dlAus, CHR$(10) + "IMAGE_LOAD(path: STRING)") >= 0
+PRINT "alter name "; INSTR(dlAus, "LOADIMAGE(") >= 0
+PRINT "kern ohne import "; INSTR(dlAus, "### core (ohne IMPORT)") >= 0
+PRINT "modul mit import "; INSTR(dlAus, "### imgfx -- IMPORT " + CHR$(34) + "imgfx" + CHR$(34)) >= 0
+PRINT "mit kurztext "; INSTR(dlAus, "IMAGE_LOAD(path: STRING) AS IMAGE -- ") >= 0
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- erwartet
+rueckgabe 0
+neuer name TRUE
+alter name FALSE
+kern ohne import TRUE
+modul mit import TRUE
+mit kurztext TRUE
+
+=== ein modul als wort nennt alle seine befehle
+IMPORT "helfer.dh"
+ENV_SET("DHRT_LANG", "en")
+dlStarten(["ai", "commands", "regex"])
+DIM z AS ARRAY OF STRING : z = SPLIT$(TRIM$(dlAus), CHR$(10))
+PRINT "kopf "; z[0]
+PRINT "genug "; LEN(z) > 8
+PRINT "nur regex "; INSTR(dlAus, "### core") < 0
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- erwartet
+kopf ### regex -- IMPORT "regex"
+genug TRUE
+nur regex TRUE
+
+=== kein treffer ist rueckgabe 1
+IMPORT "helfer.dh"
+dlStarten(["ki", "befehle", "gibt_es_nicht_xyz"])
+PRINT "rueckgabe "; dlCode
+PRINT TRIM$(dlErr)
+dlStarten(["ki", "irgendwas"])
+PRINT "falscher aufruf "; dlCode
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- erwartet
+rueckgabe 1
+dhrt ki: kein Befehl passt zu gibt_es_nicht_xyz
+falscher aufruf 2
+
+=== voll schreibt leitfaden und alle befehle als utf-8 in eine datei
+IMPORT "helfer.dh"
+dlStarten(["ki", "voll", "-o", "alles.md"])
+PRINT "rueckgabe "; dlCode; " ["; dlAus; "]"
+DIM t AS STRING : t = READALL$("alles.md")
+PRINT "leitfaden "; INSTR(t, "# Drachenhauch für KI-Assistenten") >= 0
+PRINT "liste "; INSTR(t, "## Alle Befehle") > INSTR(t, "## Weiterlesen")
+PRINT "gui "; INSTR(t, CHR$(10) + "GUI_WINDOW(") >= 0
+PRINT "ohne kurztext "; INSTR(t, "IMAGE_LOAD(path: STRING) AS IMAGE" + CHR$(10)) >= 0
+PRINT "viele "; LEN(SPLIT$(t, CHR$(10))) > 2500
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/dhrtlauf.dh"
+--- erwartet
+rueckgabe 0 []
+leitfaden TRUE
+liste TRUE
+gui TRUE
+ohne kurztext TRUE
+viele TRUE

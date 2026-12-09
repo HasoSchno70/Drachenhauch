@@ -22,6 +22,7 @@ stay valid.
 | `dhrt doku` | `dhrt docs` |
 | `dhrt paket` | `dhrt package` |
 | `dhrt modul` | `dhrt module` |
+| `dhrt ki`, `befehle`, `voll` | `dhrt ai`, `commands`, `full` |
 | `--bilder`, `--schnell`, `--zeitgrenze`, `--fall` | `--frames`, `--quick`, `--timeout`, `--case` |
 | `--pruefen`, `--einruecken`, `--schreibweise` | `--check`, `--indent`, `--spelling` |
 | `--voll`, `--mit-daten`, `--symbol`, `--fenster`, `--konsole` | `--full`, `--with-data`, `--icon`, `--window`, `--console` |
@@ -553,6 +554,83 @@ promises something that disappears with the next refactoring.
 not need them). The reference therefore reads the text through the symbol
 scanner (`symbole.rs`), which keeps the lines. Until 2026-09-06 the tool lived
 in Python as `dhrun.py --doku` — for exactly this reason.
+
+## `dhrt ki` — for AI assistants
+
+```bash
+dhrt ki -o AGENTS.md
+dhrt ki befehle json_get
+dhrt ki voll -o alles.md
+```
+
+The first line writes the guide into the project's instructions, the second
+looks commands up (module or part of a name), the third adds every command
+with its signature. The guide is [AI assistants](ki.md) in the version of this runtime (German
+or English after the language of the system, `DHRT_LANG`). The command list
+comes from the built-in index: exactly the commands this runtime knows,
+without old second names, ordered by module with the matching `IMPORT`. The
+website stores `dhrt ki voll` in English as `llms-small.txt`. No command
+matches: exit code 1.
+
+## `dhrt mcp` — server for AI assistants
+
+`dhrt mcp` speaks the Model Context Protocol on stdin/stdout (one JSON-RPC
+message per line). An AI assistant that knows it no longer has to guess
+Drachenhauch, it asks the runtime:
+
+| Tool | What it does |
+|---|---|
+| `guide` | the guide for AI assistants (like `dhrt ki`) in the version of this runtime |
+| `commands` | look up commands (`words`: a module or part of a name, like `dhrt ki befehle`); an exact name brings its full description |
+| `check` | compile without running (`code` or `path`, like `dhrt --check`), findings as `file:line: kind: message` |
+| `run` | run a program (`code` or `path`, `args`, `input`, `frames`, `timeout`): exit code, output, errors; if it opens a window, it ends after `frames` frames (default 60) and the last frame comes back as a PNG |
+
+`run` starts `dhrt run` the way `dhrt test` starts a program: without the
+user's keyboard, mouse and clipboard (`DHRT_NO_INPUT`,
+`DHRT_CLIPBOARD=privat`), stopped after `timeout` seconds (default 20).
+`code` runs in an empty temporary folder; for a program with IMPORTs or
+images the assistant saves a file and passes `path`. Whether a tool may
+run, the assistant asks by its own rules, as with every MCP server.
+
+Setting it up -- in Claude Code with the first command, in VS Code
+(file mcp.json in the folder .vscode) with the first block, in Claude Desktop, Cursor and
+Windsurf (`mcpServers`) with the second. The VS Code extension registers the
+server by itself (VS Code 1.101 or newer), Copilot then sees it without an
+entry.
+
+```bash
+claude mcp add drachenhauch -- dhrt mcp
+```
+
+```json
+{
+  "servers": {
+    "drachenhauch": { "type": "stdio", "command": "dhrt", "args": ["mcp"] }
+  }
+}
+```
+
+```json
+{
+  "mcpServers": {
+    "drachenhauch": { "command": "dhrt", "args": ["mcp"] }
+  }
+}
+```
+
+If `dhrt` is not in the PATH, write its full path instead of `dhrt`.
+
+## `dhrt dap` — debugger for editors
+
+```bash
+dhrt dap
+```
+
+Speaks the Debug Adapter Protocol on stdin/stdout and runs the program
+under `dhrt debug`: breakpoints (with condition, hit count, logpoint),
+stepping, stack, variables, expressions, setting while paused. The editor
+starts it by itself -- the VS Code extension on F5. What it can do in
+detail: [Language server, debugger + VS Code](lsp.md#debugger-dhrt-dap).
 
 ## `dhrt --check` — compiling without running
 

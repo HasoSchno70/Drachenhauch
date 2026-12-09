@@ -29,6 +29,7 @@ If you come from another BASIC or from Python: [Switching over](umstieg.md) list
 - [Arrays](#arrays)
 - [Maps](#maps)
 - [Classes and structures](#classes-and-structures)
+- [Interfaces: INTERFACE and IMPLEMENTS](#interfaces-interface-and-implements)
 - [Try / Catch / Throw](#try--catch--throw)
 - [Import](#import)
 - [Foreign libraries: DECLARE … LIB](#foreign-libraries-declare--lib)
@@ -1582,6 +1583,96 @@ at fixed positions, the way a C compiler lays them out -- for foreign libraries 
 file formats. The fields carry type words such as `LONG`, `USHORT` or
 `TEXT * 16`, and the variable is a `BUFFER`. More in
 [Foreign libraries](ffi.md#struct-layout).
+
+## Interfaces: INTERFACE and IMPLEMENTS
+
+An interface is a contract: "Whoever is `Zeichenbar` has `zeichnen(cr)`
+and `treffer(x, y)`." A class promises the contract with `IMPLEMENTS`, but
+inherits nothing by it. That way a class can fulfil several contracts even
+though it has only one parent class, and objects of quite different classes
+stand in one array:
+
+```basic
+INTERFACE Zeichenbar
+    SUB zeichnen(cr AS INTEGER)
+    FUNCTION treffer(x AS FLOAT, y AS FLOAT) AS BOOLEAN
+END INTERFACE
+
+CLASS Kreis IMPLEMENTS Zeichenbar
+    DIM r AS FLOAT
+    SUB Init(r AS FLOAT)
+        Self.r = r
+    END SUB
+    SUB zeichnen(cr AS INTEGER)
+        PRINT "Kreis "; r
+    END SUB
+    FUNCTION treffer(x AS FLOAT, y AS FLOAT) AS BOOLEAN
+        RETURN x * x + y * y <= r * r
+    END FUNCTION
+END CLASS
+
+CLASS Beschriftung IMPLEMENTS Zeichenbar
+    SUB zeichnen(cr AS INTEGER)
+        PRINT "Text"
+    END SUB
+    FUNCTION treffer(x AS FLOAT, y AS FLOAT) AS BOOLEAN
+        RETURN FALSE
+    END FUNCTION
+END CLASS
+
+DIM auswahl AS ARRAY OF Zeichenbar
+auswahl = [NEW Kreis(2.0), NEW Beschriftung()]
+DIM z AS Zeichenbar
+FOR EACH z IN auswahl
+    z.zeichnen(0)
+    PRINT z.treffer(1.0, 1.0); " "; TYPEOF(z); " "; z IS Zeichenbar
+NEXT
+```
+
+The rules:
+
+* **An interface holds only heads:** `SUB`, `FUNCTION`,
+  `PROPERTY GET`/`SET` -- without a body and without `END SUB`. No fields,
+  no `Init`, no operators, no constants.
+* **Members are matched by name,** and the **form must match exactly:**
+  number and types of the parameters, `BYREF`, `SUB` or `FUNCTION` and the
+  return type. The parameter names may differ. Inherited methods count.
+  Anything missing or not matching is a compile error:
+
+  ```
+  spiel.dh:12: Compile-Fehler: WIDERSTAND sagt ZEICHENBAR zu, aber treffer fehlt -- verlangt: FUNCTION treffer(x AS FLOAT, y AS FLOAT) AS BOOLEAN
+  spiel.dh:12: Compile-Fehler: WIDERSTAND.zeichnen passt nicht zu ZEICHENBAR -- verlangt: SUB zeichnen(cr AS INTEGER), steht da: SUB zeichnen(cr AS FLOAT)
+  ```
+
+* **First `EXTENDS`, then `IMPLEMENTS`,** several separated by commas:
+  `CLASS Kreis EXTENDS Form IMPLEMENTS Zeichenbar, Speicherbar`.
+  Subclasses inherit the promises of their parents.
+* A class with an open `ABSTRACT` may leave part of the contract to its
+  subclasses; then every finished subclass is checked.
+* **Interfaces inherit** with `EXTENDS`, also from several
+  (`INTERFACE Element EXTENDS Zeichenbar, Speicherbar`). The same name in
+  different forms is an error.
+* **As a type** an interface stands wherever a class may stand: variable,
+  parameter, return value, field, `ARRAY OF`, `MAP OF`. What goes in is
+  `NIL` or an object of a class that promises it -- having the same method
+  is not enough:
+
+  ```
+  spiel.dh:30: Laufzeitfehler: Zuweisung an 'z': erwartet ZEICHENBAR (eine Klasse mit IMPLEMENTS ZEICHENBAR), erhalten DRAHT
+  ```
+
+* **Through an interface** only its members can be reached (`z.farbe` is
+  an error, even if every class has a field `farbe`). `BYREF` and
+  `PROPERTY` work, `z.zeichnen` without parentheses is a bound method.
+* `x IS Zeichenbar` asks for the promise; `TYPEOF` stays the class name.
+  There is no `NEW Zeichenbar()` -- an interface is not a blueprint.
+* Like `ABSTRACT`, `INTERFACE` and `IMPLEMENTS` are **not** reserved
+  words: a variable `interface` remains allowed.
+
+Interfaces and an abstract base class often solve the same task. The base
+class brings fields and finished methods along; the interface fits when the
+classes have nothing else in common or already have another parent class.
+A detailed example is in `examples/227_schnittstellen.dh`.
 
 ## Try / Catch / Throw
 

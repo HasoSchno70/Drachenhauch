@@ -1,8 +1,8 @@
-# Language server + VS Code
+# Language server, debugger + VS Code
 
-Besides the built-in Qt editor there is a **language server (LSP)** and a
-**VS Code extension** that bring Drachenhauch support to any LSP-capable
-editor — with the same diagnostics as the Qt editor.
+Besides the IDE of its own there is a **language server (LSP)**, a
+**debugger (DAP)** and a **VS Code extension** that bring Drachenhauch
+support to any LSP-capable editor — with the same diagnostics as the IDE.
 
 ## Language server: `dhrt lsp`
 
@@ -53,6 +53,36 @@ The IDE in Drachenhauch (`ide/ide.dh`) queries the same core through the
 commands `CODE_CHECK$`, `CODE_HOVER$`, `CODE_COMPLETE` and so on; the former
 Python building blocks of the Qt editor were deleted on 2026-09-21.
 
+## Debugger: `dhrt dap`
+
+The debugger for editors is the runtime itself as well. It speaks the
+**Debug Adapter Protocol** (DAP) on stdin/stdout -- the same as VS Code,
+Neovim (`nvim-dap`), Zed and the JetBrains IDEs:
+
+```
+dhrt dap
+```
+
+The adapter starts the program under `dhrt debug` (like the IDE of its own)
+and translates between the two protocols. `launch` takes `program` (the
+`.dh` file), `args`, `stopOnEntry` and `noDebug` (run through without
+stopping, Ctrl+F5 in VS Code).
+
+| DAP | What happens |
+|---|---|
+| `setBreakpoints` | breakpoints, also with `condition`, `hitCondition` (`5`, `=5`, `>5`, `%3`) and `logMessage` (logpoint, `{expression}` is filled in); a breakpoint without code below it moves to the next line with code or stays grey with a reason |
+| `continue`, `next`, `stepIn`, `stepOut`, `pause` | continue, step over, into, out, pause |
+| `stackTrace`, `scopes`, `variables` | call stack with file and line, scopes *Locals* and *Globals*, fields of objects and arrays expandable |
+| `evaluate` | expressions while paused (watch, hover, debug console); if the program waits in `INPUT`, the line in the debug console is the answer |
+| `setVariable` | change a local or global variable while paused |
+| runtime error | the program pauses on its line (`stopped`, reason `exception`, with the message) |
+
+The program's output arrives as `output` (stdout), logpoints and hints go to
+the console. Touchstone: `tests/pruef/werkzeugkette/dhrt_dap.dhtest` drives
+the real process over stdio (breakpoint, stack, variables, expression,
+setting, step, conditional breakpoint, logpoint, runtime error, `noDebug`,
+errors at launch); plus Rust tests in `dap.rs`.
+
 ## VS Code extension (`vscode-drachenhauch/`)
 
 - **Syntax highlighting** via a TextMate grammar, **generated** from the
@@ -61,5 +91,119 @@ Python building blocks of the Qt editor were deleted on 2026-09-21.
 - **LSP client** (`extension.js`) starts `dhrt lsp` and connects to it over
   stdio.
 
-Setting `drachenhauch.dhrtPath`: path to the runtime if it is not on the
-PATH. Details: [vscode-drachenhauch/README.md](../../vscode-drachenhauch/README.md).
+- **Debugger** (`dhrt dap`): F5 debugs the file in the editor, also without
+  a `launch.json`; Ctrl+F5 runs it without stopping.
+- **MCP server** (`dhrt mcp`, VS Code 1.101 or newer): Copilot gets the
+  tools `guide`, `commands`, `check` and `run`, see
+  [tools](werkzeuge.md#dhrt-mcp--server-for-ai-assistants).
+- **Commands:** *Run file* (▶ in the editor's title bar: `dhrt run` in a
+  terminal), *Debug file* and *Write the guide for AI assistants* (`dhrt ki
+  -o AGENTS.md` in the project folder, see [AI assistants](ki.md)).
+
+For arguments or a fixed program, `launch.json` holds a configuration of
+the type `drachenhauch`:
+
+```json
+{
+  "type": "drachenhauch",
+  "request": "launch",
+  "name": "main.dh",
+  "program": "${workspaceFolder}/main.dh",
+  "args": ["--level", "2"],
+  "stopOnEntry": false
+}
+```
+
+The extension looks for `dhrt` itself: the setting `drachenhauch.dhrtPath`,
+then the PATH, then the installer's folder (Windows `Drachenhauch-IDE`
+under Program Files or `%LOCALAPPDATA%\Programs`, macOS
+`Drachenhauch.app`, Linux `~/.local/bin`). Settings and commands speak
+German or English after the language of VS Code (`package.nls.json`,
+`package.nls.de.json`). The Marketplace page is
+[vscode-drachenhauch/README.md](../../vscode-drachenhauch/README.md).
+
+### Installing
+
+In the Marketplace and on Open VSX it is called **Drachenhauch** (publisher
+`drachenhauch`). Without the Marketplace: the `.vsix` from the release
+`vscode-<version>` via *Extensions → … → Install from VSIX*.
+
+### Packaging and checking
+
+```bash
+cd vscode-drachenhauch
+npm ci
+npx vsce package
+```
+
+`npm ci` fetches `vscode-languageclient` and the tools `vsce` and `ovsx` in
+the version from `package-lock.json`. Only the `dependencies` go into the
+`.vsix` -- so `node_modules` must not be listed in `.vscodeignore` (until
+2026-12 it was, and the language server never started from a packaged
+`.vsix`). `test/rauch.js` loads `extension.js` from the unpacked `.vsix`
+with a stand-in `vscode` and checks exactly that;
+`.github/workflows/vscode.yml` runs it for every PR that touches the
+extension. In VS Code, `F5` in the folder `vscode-drachenhauch` starts an
+Extension Development Host.
+
+The real editor is checked by `test/echt.js` -- locally, with the installed
+VS Code, not in CI:
+
+```bash
+node test/echt.js ../rust/drachenhauch_runtime/target/release/dhrt.exe
+```
+
+It starts VS Code with a profile of its own in a temporary folder (the
+user's settings and extensions stay untouched) and checks there the
+language, the commands, diagnostics and hover of the language server, F5
+without a `launch.json` up to the breakpoint with stack, variable and
+expression, and Ctrl+F5 without stopping. A second argument takes the
+unpacked `.vsix` (`.../extension`) instead of the folder. Run it before
+publishing.
+
+### Publishing
+
+The extension has a version of its own (`version` in `package.json`), with
+a section `## <version>` in `CHANGELOG.md`. A tag `vscode-<version>` -- only
+when asked for -- starts `.github/workflows/vscode.yml`: package, check,
+publish to the Visual Studio Marketplace, to Open VSX, plus a release
+`vscode-<version>` with the `.vsix` (never "Latest"). If one registry
+fails, the other steps still run and the run turns red.
+
+Both registries trust the workflow through *Trusted Publishing* (OIDC,
+`vsce publish --oidc` from vsce 4, `ovsx publish --trusted-publishing` from
+ovsx 1.4) -- no token. Global Azure DevOps tokens, which the Marketplace
+used to require, are being retired by Microsoft anyway (announced for
+December 1, 2026).
+
+Once, by hand -- Marketplace:
+
+1. Sign in at marketplace.visualstudio.com/manage with a Microsoft account
+   and create the publisher under *Create publisher*: ID `drachenhauch`
+   (as `publisher` in `package.json`, cannot be changed later), plus a
+   display name.
+2. Open the publisher, *Trusted Publishing* → *Create*: repository owner
+   `HasoSchno70`, repository `Drachenhauch`, workflow `vscode.yml`, leave
+   the environment empty.
+
+Once, by hand -- Open VSX:
+
+1. Sign in at open-vsx.org with the GitHub account, link the Eclipse
+   account in the profile and sign the *Publisher Agreement*.
+2. In the settings, create the namespace `drachenhauch` with **+** next to
+   *Namespaces*. It starts out unverified and without an owner.
+3. Only the verified owner may register a trusted publisher. Until then a
+   token publishes: create one under *Access Tokens* → *Generate new
+   token* (it is shown only once) and store it as a secret -- `gh` asks
+   for the value:
+
+```
+gh secret set OVSX_PAT --repo HasoSchno70/Drachenhauch
+```
+
+4. Once the extension is on the Marketplace, claim ownership: an issue
+   "Claim namespace ownership" in `EclipseFdn/open-vsx.org`, option 1
+   ("VS Code Publisher with Repo", the repo belongs to the requester). When
+   the claim is accepted, register the workflow under *Trusted Publishers*
+   (same values as on the Marketplace), then delete the token and the
+   secret `OVSX_PAT`.

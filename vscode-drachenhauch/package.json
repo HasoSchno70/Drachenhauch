@@ -1,18 +1,42 @@
 {
   "name": "drachenhauch",
   "displayName": "Drachenhauch",
-  "description": "Sprachunterstuetzung fuer Drachenhauch (.dh): Syntax-Highlighting + Language Server (`dhrt lsp`: Diagnostics, Completion, Hover, Goto-Definition, References, Outline).",
-  "version": "2.0.0",
+  "description": "%description%",
+  "version": "2.1.0",
   "publisher": "drachenhauch",
-  "license": "MIT OR Apache-2.0",
+  "license": "(MIT OR Apache-2.0)",
+  "icon": "bilder/drachenhauch.png",
+  "homepage": "https://hasoschno70.github.io/Drachenhauch/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/HasoSchno70/Drachenhauch",
+    "directory": "vscode-drachenhauch"
+  },
+  "bugs": {
+    "url": "https://github.com/HasoSchno70/Drachenhauch/issues"
+  },
+  "keywords": [
+    "basic",
+    "drachenhauch",
+    "gamedev",
+    "raylib",
+    "language server"
+  ],
+  "galleryBanner": {
+    "color": "#1b2233",
+    "theme": "dark"
+  },
   "engines": {
     "vscode": "^1.75.0"
   },
   "categories": [
-    "Programming Languages"
+    "Programming Languages",
+    "Linters"
   ],
   "activationEvents": [
-    "onLanguage:drachenhauch"
+    "onLanguage:drachenhauch",
+    "onDebugResolve:drachenhauch",
+    "onDebugDynamicConfigurations:drachenhauch"
   ],
   "main": "./extension.js",
   "contributes": {
@@ -37,23 +61,140 @@
         "path": "./syntaxes/drachenhauch.tmLanguage.json"
       }
     ],
+    "breakpoints": [
+      {
+        "language": "drachenhauch"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "drachenhauch",
+        "label": "Drachenhauch",
+        "languages": [
+          "drachenhauch"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "%debug.program%",
+                "default": "${file}"
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "%debug.args%",
+                "default": []
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "%debug.stopOnEntry%",
+                "default": false
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "drachenhauch",
+            "request": "launch",
+            "name": "%debug.launchFile%",
+            "program": "${file}"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "%debug.snippetLabel%",
+            "description": "%debug.snippet%",
+            "body": {
+              "type": "drachenhauch",
+              "request": "launch",
+              "name": "%debug.launchFile%",
+              "program": "^\"\\${file}\""
+            }
+          }
+        ]
+      }
+    ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "drachenhauch.mcp",
+        "label": "Drachenhauch"
+      }
+    ],
+    "commands": [
+      {
+        "command": "drachenhauch.runFile",
+        "title": "%command.runFile%",
+        "category": "Drachenhauch",
+        "icon": "$(play)"
+      },
+      {
+        "command": "drachenhauch.debugFile",
+        "title": "%command.debugFile%",
+        "category": "Drachenhauch",
+        "icon": "$(debug-alt)"
+      },
+      {
+        "command": "drachenhauch.writeAiGuide",
+        "title": "%command.writeAiGuide%",
+        "category": "Drachenhauch"
+      }
+    ],
+    "menus": {
+      "editor/title/run": [
+        {
+          "command": "drachenhauch.runFile",
+          "when": "editorLangId == drachenhauch"
+        },
+        {
+          "command": "drachenhauch.debugFile",
+          "when": "editorLangId == drachenhauch"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "drachenhauch.runFile",
+          "when": "editorLangId == drachenhauch"
+        },
+        {
+          "command": "drachenhauch.debugFile",
+          "when": "editorLangId == drachenhauch"
+        }
+      ]
+    },
     "configuration": {
       "title": "Drachenhauch",
       "properties": {
         "drachenhauch.dhrtPath": {
           "type": "string",
-          "default": "dhrt",
-          "description": "Pfad zur Drachenhauch-Runtime `dhrt` (oder `dhrt.exe`). Sie ist selbst der Language Server (`dhrt lsp`); ohne Pfad wird sie im PATH gesucht."
+          "default": "",
+          "description": "%config.dhrtPath%"
         },
         "drachenhauch.enableLanguageServer": {
           "type": "boolean",
           "default": true,
-          "description": "Language-Server aktivieren (Diagnostics/Completion/Hover/...). Bei false bleibt nur Syntax-Highlighting."
+          "description": "%config.enableLanguageServer%"
         }
       }
     }
   },
+  "scripts": {
+    "package": "vsce package",
+    "publish:vsce": "vsce publish",
+    "publish:ovsx": "ovsx publish"
+  },
   "dependencies": {
     "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^4.1.1",
+    "ovsx": "^1.4.0"
   }
 }

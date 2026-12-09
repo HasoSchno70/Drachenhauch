@@ -61,6 +61,39 @@
           "match": "(?i)\\b(COROUTINE|BOOLEAN|FUNCREF|INTEGER|STRING|ARRAY|FLOAT|IMAGE|SOUND|TUPLE|FILE|MAP|OF)\\b"
         },
         {
+          "match": "(?i)^\\s*(INTERFACE)(?=\\s+[A-Za-z_][A-Za-z0-9_]*\\s*($|'|:|EXTENDS\\b))",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.drachenhauch"
+            }
+          }
+        },
+        {
+          "match": "(?i)\\b(END)\\s+(INTERFACE)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.control.drachenhauch"
+            },
+            "2": {
+              "name": "keyword.declaration.drachenhauch"
+            }
+          }
+        },
+        {
+          "match": "(?i)^\\s*(CLASS)\\s+[A-Za-z_][A-Za-z0-9_]*(?:\\s+(EXTENDS)\\s+[A-Za-z_][A-Za-z0-9_.]*)?\\s+(IMPLEMENTS)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.drachenhauch"
+            },
+            "2": {
+              "name": "keyword.declaration.drachenhauch"
+            },
+            "3": {
+              "name": "keyword.declaration.drachenhauch"
+            }
+          }
+        },
+        {
           "name": "keyword.declaration.drachenhauch",
           "match": "(?i)\\b(FUNCTION|OPERATOR|PROPERTY|EXTENDS|IMPORT|STATIC|STRUCT|BYREF|CLASS|CONST|ENUM|DIM|SUB|AS)\\b"
         },

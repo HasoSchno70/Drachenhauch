@@ -1,0 +1,158 @@
+' `dhrt mcp` -- der MCP-Server fuer KI-Assistenten, als echter Prozess ueber
+' stdio (eine JSON-RPC-Nachricht je Zeile), so wie Claude, Copilot oder
+' Cursor ihn starten. Der Client ist _hilfen/mcpklient.dh.
+
+=== initialize, werkzeugliste, mitteilung ohne antwort, sauberes ende
+IMPORT "helfer.dh"
+mcStart()
+DIM h AS JSON_HANDLE : h = mcFragen("initialize", "{""protocolVersion"":""2025-06-18"",""capabilities"":{},""clientInfo"":{""name"":""pruefung"",""version"":""1""}}")
+PRINT "fassung "; JSON_GET_STRING(h, "result.protocolVersion")
+PRINT "name "; JSON_GET_STRING(h, "result.serverInfo.name")
+PRINT "werkzeuge angeboten "; JSON_HAS(h, "result.capabilities.tools")
+PRINT "anleitung "; INSTR(JSON_GET_STRING(h, "result.instructions"), "guide") >= 0
+' Eine Mitteilung bekommt keine Antwort -- die naechste Antwort gehoert
+' zur naechsten Anfrage.
+mcMelden("notifications/initialized", "{}")
+h = mcFragen("tools/list", "{}")
+DIM i AS INTEGER
+FOR i = 0 TO JSON_LEN(h, "result.tools") - 1
+    PRINT "werkzeug "; JSON_GET_STRING(h, "result.tools." + STR$(i) + ".name"); " "; JSON_GET_STRING(h, "result.tools." + STR$(i) + ".inputSchema.type")
+NEXT
+h = mcFragen("ping", "{}")
+PRINT "ping "; JSON_HAS(h, "result")
+h = mcFragen("gibtsnicht", "{}")
+PRINT "unbekannt "; JSON_GET_INT(h, "error.code")
+mcEnde()
+PRINT "rueckgabe "; mcCode
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/mcpklient.dh"
+--- erwartet
+fassung 2025-06-18
+name drachenhauch
+werkzeuge angeboten TRUE
+anleitung TRUE
+werkzeug guide object
+werkzeug commands object
+werkzeug check object
+werkzeug run object
+ping TRUE
+unbekannt -32601
+rueckgabe 0
+
+=== guide und commands
+IMPORT "helfer.dh"
+mcStart()
+DIM r AS JSON_HANDLE : r = mcWerkzeug("guide", "{}")
+DIM t AS STRING : t = mcInhalt$(r)
+PRINT "leitfaden "; STARTSWITH(t, "<!-- dhrt "); " "; INSTR(t, "MID$") >= 0
+' Ein genauer Name: nur dieser Befehl, mit der ganzen Beschreibung --
+' nicht alle MIDI-Befehle, die "mid" enthalten.
+r = mcWerkzeug("commands", "{""words"":[""mid$""]}")
+t = mcInhalt$(r)
+PRINT "genau "; STARTSWITH(t, "## MID$"); " midi "; INSTR(t, "MIDI_") >= 0; " fehler "; JSON_GET_BOOL(r, "isError")
+' Ein Modul: seine Befehle mit dem IMPORT im Kopf.
+r = mcWerkzeug("commands", "{""words"":[""json""]}")
+t = mcInhalt$(r)
+PRINT "modul "; INSTR(t, "### json -- IMPORT ""json""") >= 0; " "; INSTR(t, "JSON_PARSE(") >= 0
+r = mcWerkzeug("commands", "{""words"":[""gibtsganzsichernicht""]}")
+PRINT "kein treffer "; JSON_GET_BOOL(r, "isError"); " "; mcInhalt$(r)
+r = mcWerkzeug("commands", "{""words"":[]}")
+PRINT "ohne wort "; JSON_GET_BOOL(r, "isError")
+mcEnde()
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/mcpklient.dh"
+--- erwartet
+leitfaden TRUE TRUE
+genau TRUE midi FALSE fehler FALSE
+modul TRUE TRUE
+kein treffer TRUE dhrt ki: kein Befehl passt zu gibtsganzsichernicht
+ohne wort TRUE
+
+=== check mit code, mit datei samt import, sauber
+IMPORT "helfer.dh"
+mcStart()
+DIM r AS JSON_HANDLE : r = mcWerkzeug("check", "{""code"":" + mcText$("DIM anzahl AS INTEGER" + CHR$(10) + "anzahl = 1" + CHR$(10) + "PRINT anzhal" + CHR$(10)) + "}")
+PRINT "fehler "; JSON_GET_BOOL(r, "isError")
+' Auf oberster Ebene ist ein unbekannter Name eine Warnung (die Zeile bricht
+' erst beim Laufen ab) -- kein Fehler des Werkzeugs.
+PRINT "zeile "; STARTSWITH(mcInhalt$(r), "code.dh:3: Warnung: ")
+PRINT "vorschlag "; INSTR(mcInhalt$(r), "anzahl") >= 0
+r = mcWerkzeug("check", "{""code"":""PRINT 1""}")
+PRINT "sauber "; JSON_GET_BOOL(r, "isError"); " "; mcInhalt$(r)
+' Eine Datei: IMPORTs neben ihr gelten, der Fehler steht in seiner Datei.
+r = mcWerkzeug("check", "{""path"":" + mcText$(DIR_CURRENT$() + "/haupt.dh") + "}")
+PRINT "datei "; TRIM$(mcInhalt$(r))
+r = mcWerkzeug("check", "{""path"":""gibtsnicht.dh""}")
+PRINT "fehlt "; JSON_GET_BOOL(r, "isError"); " "; STARTSWITH(mcInhalt$(r), "Kann 'gibtsnicht.dh' nicht lesen")
+r = mcWerkzeug("check", "{}")
+PRINT "ohne "; JSON_GET_BOOL(r, "isError"); " "; mcInhalt$(r)
+mcEnde()
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/mcpklient.dh"
+--- datei haupt.dh
+IMPORT "teil.dh"
+PRINT doppelt(2)
+--- datei teil.dh
+FUNCTION doppelt(x AS INTEGER) AS INTEGER
+    RETURN x * zwei
+END FUNCTION
+--- erwartet
+fehler FALSE
+zeile TRUE
+vorschlag TRUE
+sauber FALSE Keine Befunde: das Programm uebersetzt.
+datei teil.dh:2: Warnung: 'zwei' wird hier gelesen, aber nirgends im Programm mit DIM oder CONST angelegt. Beim Laufen bricht diese Zeile ab ("Variable 'zwei' nicht deklariert").
+fehlt TRUE TRUE
+ohne TRUE check: entweder code oder path angeben
+
+=== run auf der konsole: ausgabe, input, argumente, fehler, zeitgrenze
+IMPORT "helfer.dh"
+mcStart()
+DIM code AS STRING : code = "DIM n AS STRING" + CHR$(10) + "INPUT ""Name? "", n" + CHR$(10) + "PRINT ""Hallo "" + n" + CHR$(10)
+DIM r AS JSON_HANDLE : r = mcWerkzeug("run", "{""code"":" + mcText$(code) + ",""input"":""Welt\n""}")
+PRINT "fehler "; JSON_GET_BOOL(r, "isError"); " bilder "; JSON_LEN(r, "content")
+PRINT REPLACE$(mcInhalt$(r), CHR$(10), "|")
+' Eine Datei laeuft in ihrem Ordner und bekommt Argumente.
+r = mcWerkzeug("run", "{""path"":" + mcText$(DIR_CURRENT$() + "/arg.dh") + ",""args"":[""eins"",""zwei""]}")
+PRINT REPLACE$(mcInhalt$(r), CHR$(10), "|")
+r = mcWerkzeug("run", "{""code"":" + mcText$("DIM f[2] AS INTEGER" + CHR$(10) + "PRINT f[5]" + CHR$(10)) + "}")
+PRINT "laufzeitfehler "; JSON_GET_BOOL(r, "isError"); " "; INSTR(mcInhalt$(r), "Rueckgabe 2") >= 0; " "; INSTR(mcInhalt$(r), "--- stderr ---") >= 0
+r = mcWerkzeug("run", "{""code"":" + mcText$("WHILE TRUE" + CHR$(10) + "SLEEP(10)" + CHR$(10) + "WEND" + CHR$(10)) + ",""timeout"":1}")
+PRINT "zeitgrenze "; JSON_GET_BOOL(r, "isError"); " "; LEFT$(mcInhalt$(r), INSTR(mcInhalt$(r), CHR$(10)))
+mcEnde()
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/mcpklient.dh"
+--- datei arg.dh
+PRINT ARG$(0); "+"; ARG$(1); " in "; FILE_EXISTS("arg.dh")
+--- erwartet
+fehler FALSE bilder 1
+Rueckgabe 0|--- stdout ---|Name? Hallo Welt|
+Rueckgabe 0|--- stdout ---|eins+zwei in TRUE|
+laufzeitfehler TRUE TRUE TRUE
+zeitgrenze TRUE nach 1 s abgebrochen (Zeitgrenze)
+
+=== run mit fenster liefert das letzte bild
+IMPORT "helfer.dh"
+mcStart()
+DIM code AS STRING
+code = "SCREEN(64, 48, ""mcp"")" + CHR$(10) + "WHILE NOT QUIT_REQUESTED()" + CHR$(10) + "    CLS(RGB(255, 0, 0))" + CHR$(10) + "    FLIP()" + CHR$(10) + "WEND" + CHR$(10) + "PRINT ""fertig""" + CHR$(10)
+DIM r AS JSON_HANDLE : r = mcWerkzeug("run", "{""code"":" + mcText$(code) + ",""frames"":5}")
+IF JSON_LEN(r, "content") < 2 THEN
+    ' Ohne Bildschirm (CI unter Linux/macOS): die Meldung zeigen, dann
+    ' ueberspringt dhrt test den Fall.
+    PRINT mcInhalt$(r)
+ELSE
+    PRINT "fehler "; JSON_GET_BOOL(r, "isError")
+    PRINT "art "; JSON_GET_STRING(r, "content.1.type"); " "; JSON_GET_STRING(r, "content.1.mimeType")
+    ' Jede PNG-Datei beginnt mit 89 50 4E 47 0D 0A 1A 0A, in Base64 "iVBORw0KGgo".
+    PRINT "png "; LEFT$(JSON_GET_STRING(r, "content.1.data"), 11)
+    PRINT REPLACE$(mcInhalt$(r), CHR$(10), "|")
+END IF
+mcEnde()
+--- datei helfer.dh
+IMPORT "{sammlung}/../_hilfen/mcpklient.dh"
+--- erwartet
+fehler FALSE
+art image image/png
+png iVBORw0KGgo
+Rueckgabe 0|--- stdout ---|fertig|

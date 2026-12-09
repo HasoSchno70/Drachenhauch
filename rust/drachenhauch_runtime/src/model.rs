@@ -318,6 +318,14 @@ pub struct ClassInfo {
     pub name: String,
     pub parent_name: String,
     pub is_struct: bool,
+    /// `INTERFACE`: ein Vertrag ohne Felder und Methoden. Er steht nur im
+    /// Programm, damit `DIM z AS Zeichenbar` ihn als Klassentyp kennt
+    /// (`value::klasse_pruefen`); NEW geht nie auf ihn.
+    pub is_interface: bool,
+    /// Die direkt genannten Schnittstellen (IMPLEMENTS, bei einer
+    /// Schnittstelle EXTENDS). Den ganzen Kreis samt Eltern legt
+    /// `programm_bauen` in `layout.vorfahren` ab.
+    pub interfaces: Vec<String>,
     pub fields: Vec<FieldDecl>,
     pub methods: rustc_hash::FxHashMap<String, Func>,
     pub properties: std::collections::HashSet<String>,
@@ -721,6 +729,10 @@ fn decode_class(j: &J) -> Result<ClassInfo, String> {
         name: get("name").as_str().unwrap_or("").to_string(),
         parent_name: get("parent_name").as_str().unwrap_or("").to_string(),
         is_struct: get("is_struct").as_bool().unwrap_or(false),
+        is_interface: get("is_interface").as_bool().unwrap_or(false),
+        interfaces: get("interfaces").as_array()
+            .map(|a| a.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect())
+            .unwrap_or_default(),
         fields,
         methods,
         properties,
@@ -853,6 +865,15 @@ pub(crate) fn programm_bauen(n_globals: usize, global_names: Vec<String>, main: 
         lage.vorfahren.push(k.clone());
         for ci in &kette {
             if !ci.parent_name.is_empty() { lage.vorfahren.push(ci.parent_name.clone()); }
+        }
+        // Dahinter die Schnittstellen, die die Klasse oder eine Vorfahrin
+        // zusagt, samt deren Eltern: `IS`, die Pruefung einer Zuweisung
+        // und `ARRAY OF Zeichenbar` fragen alle dieselbe Liste.
+        let mut offen: Vec<String> = kette.iter().flat_map(|ci| ci.interfaces.iter().cloned()).collect();
+        while let Some(s) = offen.pop() {
+            if lage.vorfahren.contains(&s) || lage.vorfahren.len() > 256 { continue; }
+            if let Some(si) = classes.get(s.as_str()) { offen.extend(si.interfaces.iter().cloned()); }
+            lage.vorfahren.push(s);
         }
         for ci in kette.iter().rev() {
             for fd in &ci.fields {
