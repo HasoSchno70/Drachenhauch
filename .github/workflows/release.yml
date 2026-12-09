@@ -22,7 +22,9 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
+    # Nur Fassungen (v2026.61): "v*" traf auch vscode-2.1.0 (vscode.yml),
+    # und dieser Lauf brach dann erst an "Fassung passt zum Tag" ab.
+    tags: ["v[0-9]*"]
   workflow_dispatch:
     inputs:
       tag:

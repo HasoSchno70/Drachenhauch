@@ -254,3 +254,9 @@ jedes betroffene Modul auf allen Systemen (dieser PR haette mit zehn READMEs
 zehn macOS-Jobs belegt). Sie uebergeht jetzt `.md`-Dateien. `modul.yml`
 selbst blieb unberuehrt (auch sein veralteter Kommentar "release.yml, das
 QR-Modul"): jede Aenderung dort startet die Probe aller Module.
+
+## Tag-Filter der Fassung (2026-12-09)
+Der Tag `vscode-2.1.0` startete neben `vscode.yml` auch `release.yml`: dessen
+Filter `tags: ["v*"]` trifft jeden Tag, der mit "v" beginnt. Der Lauf brach
+im Windows-Job an "Fassung passt zum Tag" ab (kein Release angelegt), drei
+Jobs liefen umsonst. Jetzt `v[0-9]*`.
