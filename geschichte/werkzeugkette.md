@@ -249,3 +249,8 @@ keine Module mit. Darum baut `release.yml` keine Module mehr; eine Fassung
 braucht einen macOS-Laeufer (das Paket). Gebaut werden Module in
 `modul-release.yml` (auf Zuruf, je Modul) und als Probe in
 `modul-probe.yml` (nur was ein PR anfasst).
+Dabei fiel auf: die Modul-Probe baute auch fuer eine geaenderte README.md
+jedes betroffene Modul auf allen Systemen (dieser PR haette mit zehn READMEs
+zehn macOS-Jobs belegt). Sie uebergeht jetzt `.md`-Dateien. `modul.yml`
+selbst blieb unberuehrt (auch sein veralteter Kommentar "release.yml, das
+QR-Modul"): jede Aenderung dort startet die Probe aller Module.

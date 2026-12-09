@@ -54,7 +54,9 @@ jobs:
             alle=true
             ordner=","
           else
-            dateien=$(git diff --name-only HEAD^1 HEAD)
+            # Text (README.md und andere .md) baut nichts -- ein PR, der nur
+            # die Beschreibung der Module aendert, belegt keinen macOS-Laeufer.
+            dateien=$(git diff --name-only HEAD^1 HEAD | grep -vE '\.md$' || true)
             echo "$dateien"
             if grep -qE '^(rust/drachenhauch_modul/|\.github/workflows/modul\.yml$)' <<<"$dateien"; then
               alle=true
