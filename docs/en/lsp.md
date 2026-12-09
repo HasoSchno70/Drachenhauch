@@ -166,14 +166,15 @@ publishing.
 The extension has a version of its own (`version` in `package.json`), with
 a section `## <version>` in `CHANGELOG.md`. A tag `vscode-<version>` -- only
 when asked for -- starts `.github/workflows/vscode.yml`: package, check,
-publish to Open VSX (secret `OVSX_PAT`; without it the step is skipped), to
-the Visual Studio Marketplace, plus a release `vscode-<version>` with the
-`.vsix` (never "Latest").
+publish to the Visual Studio Marketplace, to Open VSX, plus a release
+`vscode-<version>` with the `.vsix` (never "Latest"). If one registry
+fails, the other steps still run and the run turns red.
 
-The Marketplace needs no token: Microsoft is retiring global Azure DevOps
-tokens (announced for December 1, 2026). Instead it trusts the workflow
-through *Trusted Publishing* (OIDC, `vsce publish --oidc`, vsce 4 and
-later). Without the policy for it, the step fails.
+Both registries trust the workflow through *Trusted Publishing* (OIDC,
+`vsce publish --oidc` from vsce 4, `ovsx publish --trusted-publishing` from
+ovsx 1.4) -- no token. Global Azure DevOps tokens, which the Marketplace
+used to require, are being retired by Microsoft anyway (announced for
+December 1, 2026).
 
 Once, by hand -- Marketplace:
 
@@ -188,13 +189,21 @@ Once, by hand -- Marketplace:
 Once, by hand -- Open VSX:
 
 1. Sign in at open-vsx.org with the GitHub account, link the Eclipse
-   account in the profile and sign the *Publisher Agreement* -- without it
-   the server refuses every publish.
-2. Create a token in the profile under *Access Tokens*.
-3. Create the namespace and store the token as a secret (`gh` asks for the
-   value, so it does not end up on the command line):
+   account in the profile and sign the *Publisher Agreement*.
+2. In the settings, create the namespace `drachenhauch` with **+** next to
+   *Namespaces*. It starts out unverified and without an owner.
+3. Only the verified owner may register a trusted publisher. Until then a
+   token publishes: create one under *Access Tokens* → *Generate new
+   token* (it is shown only once) and store it as a secret -- `gh` asks
+   for the value:
 
 ```
-npx ovsx create-namespace drachenhauch -p <token>
 gh secret set OVSX_PAT --repo HasoSchno70/Drachenhauch
 ```
+
+4. Once the extension is on the Marketplace, claim ownership: an issue
+   "Claim namespace ownership" in `EclipseFdn/open-vsx.org`, option 1
+   ("VS Code Publisher with Repo", the repo belongs to the requester). When
+   the claim is accepted, register the workflow under *Trusted Publishers*
+   (same values as on the Marketplace), then delete the token and the
+   secret `OVSX_PAT`.

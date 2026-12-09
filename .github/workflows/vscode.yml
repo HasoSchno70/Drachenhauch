@@ -6,17 +6,21 @@
 #   das .vsix auspacken und test/rauch.js darauf laufen lassen (liegt
 #   vscode-languageclient im Paket? meldet activate jeden Befehl an?).
 # * Ein Tag `vscode-<fassung>` (gleich `version` in package.json, nur auf
-#   Zuruf des Nutzers): dasselbe, dann nach Open VSX (Geheimnis OVSX_PAT,
-#   ohne Geheimnis uebersprungen), in den Visual Studio Marketplace und ein
-#   Release `vscode-<fassung>` mit dem .vsix. Es wird nie "Latest".
-# * Globale Azure-Tokens (frueher VSCE_PAT) schaltet Microsoft ab,
-#   angekuendigt zum 1.12.2026. Der Marketplace vertraut diesem Workflow ueber
-#   "Trusted Publishing" (OIDC, `vsce publish --oidc`). Die Regel dafuer legt
-#   der Herausgeber einmal unter marketplace.visualstudio.com/manage an:
-#   Besitzer HasoSchno70, Repository Drachenhauch, Workflow vscode.yml,
-#   ohne Environment (docs/lsp.md, "Veroeffentlichen").
+#   Zuruf des Nutzers): dasselbe, dann in den Visual Studio Marketplace,
+#   nach Open VSX und ein Release `vscode-<fassung>` mit dem .vsix. Es wird
+#   nie "Latest".
+# * Beide Verzeichnisse vertrauen diesem Workflow ueber "Trusted
+#   Publishing" (OIDC, id-token: write) -- kein Geheimnis, kein Token.
+#   Globale Azure-Tokens (frueher VSCE_PAT) schaltet Microsoft ohnehin ab,
+#   angekuendigt zum 1.12.2026. Die Regeln legt der Herausgeber einmal an:
+#   im Marketplace (marketplace.visualstudio.com/manage) und bei Open VSX
+#   (open-vsx.org, Einstellungen, Trusted Publishers), je mit Besitzer
+#   HasoSchno70, Repository Drachenhauch, Workflow vscode.yml, ohne
+#   Environment (docs/lsp.md, "Veroeffentlichen"). Open VSX laesst das nur
+#   den bestaetigten Inhaber des Namensraums tun; bis dahin nimmt der
+#   Schritt das Geheimnis OVSX_PAT, wenn es da ist.
 #
-# Node bringt der Ubuntu-Laeufer mit (vsce 4 braucht >= 22); die Werkzeuge
+# Node bringt der Ubuntu-Laeufer mit (vsce 4 und ovsx 1.4 brauchen >= 22); die Werkzeuge
 # (vsce, ovsx) stehen mit fester Fassung in package-lock.json.
 
 name: VS-Code-Erweiterung
@@ -78,12 +82,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      id-token: write       # Trusted Publishing im Marketplace
+      id-token: write       # Trusted Publishing (Marketplace, Open VSX)
     defaults:
       run:
         working-directory: vscode-drachenhauch
-    env:
-      OVSX_PAT: ${{ secrets.OVSX_PAT }}
     steps:
       - uses: actions/checkout@v7
 
@@ -95,20 +97,34 @@ jobs:
           name: vscode-drachenhauch
           path: vscode-drachenhauch/paket
 
-      - name: Open VSX
-        shell: bash
-        run: |
-          if [ -z "$OVSX_PAT" ]; then echo "::warning::Kein Geheimnis OVSX_PAT -- Open VSX uebersprungen"; exit 0; fi
-          npx ovsx publish paket/*.vsix -p "$OVSX_PAT"
-
-      # Ohne Regel fuer Trusted Publishing im Marketplace faellt dieser
-      # Schritt -- mit Absicht laut: ein stilles Ueberspringen hiesse, die
-      # Erweiterung stuende nie im Marketplace, und niemand merkte es.
+      # Ohne Regel fuer Trusted Publishing fallen diese Schritte -- mit
+      # Absicht laut: ein stilles Ueberspringen hiesse, die Erweiterung
+      # stuende nie im Verzeichnis, und niemand merkte es. Faellt einer,
+      # laufen die anderen trotzdem (`!cancelled()`): der Marketplace zuerst,
+      # weil Open VSX einen Namensraum erst bestaetigt, wenn die Erweiterung
+      # dort schon steht.
       - name: Visual Studio Marketplace
         shell: bash
         run: npx vsce publish --oidc --packagePath paket/*.vsix
 
+      # Open VSX: Trusted Publishing darf nur der bestaetigte Inhaber des
+      # Namensraums eintragen -- bis Eclipse den Antrag angenommen hat,
+      # veroeffentlicht ein Token (Geheimnis OVSX_PAT). Danach Token und
+      # Geheimnis loeschen, dann gilt --trusted-publishing.
+      - name: Open VSX
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          if [ -n "$OVSX_PAT" ]; then
+            npx ovsx publish paket/*.vsix -p "$OVSX_PAT"
+          else
+            npx ovsx publish paket/*.vsix --trusted-publishing
+          fi
+
       - name: Release mit dem .vsix
+        if: ${{ !cancelled() }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
