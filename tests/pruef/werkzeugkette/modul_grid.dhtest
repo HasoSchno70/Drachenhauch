@@ -4,7 +4,7 @@
 ' Kosten, Wegsuche, Reichweite, Sicht, Fehler und Grabstein. Die Mathematik
 ' pruefen dazu die Rust-Tests in src/raster.rs. Dazu das Beispiel
 ' examples/hexkarte (--check und Bild). Das Release baut das Modul fuer
-' alle Systeme (release.yml, Job modul_grid).
+' alle Systeme (modul-release.yml, Tag modul-grid-<n>).
 --- langsam
 
 === spielfelder rechnen

@@ -1,7 +1,6 @@
 # Probe fuer modul.yml: baut die Module qr, gtk, gtk4, grid, mapgen, wfc, story, behavior, score, nav, glow, items und hop auf allen vier Systemen, wenn ein
 # PR das Modul, die Schnittstelle oder den Bau-Workflow anfasst -- sonst
-# faellt ein kaputter Bau erst beim Release auf (release.yml, Jobs modul_qr,
-# modul_gtk, modul_gtk4, modul_grid, modul_mapgen, modul_wfc, modul_story, modul_behavior, modul_score, modul_nav, modul_glow, modul_items und modul_hop).
+# faellt ein kaputter Bau erst beim Release des Moduls auf (modul-release.yml).
 # Nicht Pflicht fuer main.
 #
 # Gebaut wird nur, was der PR anfasst: ein Modul, dessen Ordner unter
@@ -55,7 +54,9 @@ jobs:
             alle=true
             ordner=","
           else
-            dateien=$(git diff --name-only HEAD^1 HEAD)
+            # Text (README.md und andere .md) baut nichts -- ein PR, der nur
+            # die Beschreibung der Module aendert, belegt keinen macOS-Laeufer.
+            dateien=$(git diff --name-only HEAD^1 HEAD | grep -vE '\.md$' || true)
             echo "$dateien"
             if grep -qE '^(rust/drachenhauch_modul/|\.github/workflows/modul\.yml$)' <<<"$dateien"; then
               alle=true

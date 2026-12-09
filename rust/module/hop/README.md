@@ -57,7 +57,7 @@ Manual / Handbuch: [docs/modul-hop.md](../../../docs/modul-hop.md),
 [docs/en/modul-hop.md](../../../docs/en/modul-hop.md). Example /
 Beispiel: [examples/laternenwald](../../../examples/laternenwald/LIESMICH.md).
 
-Built by `.github/workflows/release.yml` (job `modul_hop`) for Windows,
+Built by `.github/workflows/modul-release.yml` (tag `modul-hop-<n>`) for Windows,
 Linux x86_64/aarch64 and macOS. Source: `src/lib.rs` (the commands),
 `src/welt.rs` (tiles and platforms), `src/figur.rs` (the hero),
 `src/leben.rs` (enemies, shots, doors, blocks, crates), `src/last.rs` (carrying and

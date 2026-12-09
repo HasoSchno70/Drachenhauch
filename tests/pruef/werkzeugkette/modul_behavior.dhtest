@@ -5,8 +5,8 @@
 ' cooldown, timeout), Variablen, Kopie, Wechsel des Baums, die Anzeige
 ' des Baums, Fehler mit Datei und Zeile, Grabstein, Englisch, das Beispiel
 ' examples/wache. Die Regeln im Einzelnen pruefen die Rust-Tests in
-' src/*.rs. Das Release baut das Modul fuer alle Systeme (release.yml,
-' Job modul_behavior).
+' src/*.rs. Das Release baut das Modul fuer alle Systeme (modul-release.yml,
+' Tag modul-behavior-<n>).
 --- langsam
 
 === eine wache tick fuer tick

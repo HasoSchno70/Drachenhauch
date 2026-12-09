@@ -388,7 +388,8 @@ eine Fassung der Laufzeit. Ein Tag `modul-<name>-<n>` startet
 er baut das Modul für alle Systeme, prüft es und legt das ZIP an zwei
 Releases -- `modul-<name>-<n>` (dieser Stand, für immer) und `modul-<name>`
 (immer der neueste). Keines von beiden wird „Latest“; das bleibt die
-Fassung der Laufzeit.
+Fassung der Laufzeit. Das Release einer Fassung trägt seit
+2026.62 keine Module mehr -- bis dahin baute es jedes noch einmal mit.
 
 ```bash
 git tag modul-hop-2
@@ -411,8 +412,7 @@ alte Laufzeit mit dieser Fassung ab.
 Das erste echte Modul liegt in
 [`rust/module/qr`](../rust/module/qr/README.md): QR-Codes erzeugen
 (`QR_NEW`), abfragen (`QR_SIZE`, `QR_GET`), als PNG oder SVG ausgeben
-(`QR_SAVE_PNG`, `QR_SVG$`) und aus Bildern lesen (`QR_READ$`). Jede Fassung
-hängt es als `drachenhauch-modul-qr.zip` an ihr Release; `dhrt paket suche
+(`QR_SAVE_PNG`, `QR_SVG$`) und aus Bildern lesen (`QR_READ$`). Das Release `modul-qr` trägt es als `drachenhauch-modul-qr.zip`; `dhrt paket suche
 qr` nennt den Befehl, der es holt.
 
 ```basic
@@ -490,8 +490,7 @@ Spielfelder für Strategie- und Brettspiele liegen in
 [`rust/module/spielfeld`](../rust/module/spielfeld/README.md): Hex-,
 Quadrat- und Dreiecksraster mit Koordinaten, Pixeln, Wegsuche,
 Reichweite und Sichtfeld -- ein reines Rechenmodul ohne fremde Crates.
-Das Handbuch dazu ist [Spielfelder: das Modul grid](modul-grid.md); jede
-Fassung hängt es als `drachenhauch-modul-grid.zip` an ihr Release.
+Das Handbuch dazu ist [Spielfelder: das Modul grid](modul-grid.md); das Release `modul-grid` trägt es als `drachenhauch-modul-grid.zip`.
 
 ## Das Modul mapgen
 
@@ -500,7 +499,7 @@ Karten erzeugen liegt in
 Kontinente, Höhlen, Provinzen, Flüsse und Orte aus einem Keim, als Ebenen
 in derselben Folge, die grid nimmt -- ebenfalls ein reines Rechenmodul.
 Das Handbuch dazu ist [Karten erzeugen: das Modul mapgen](modul-mapgen.md);
-jede Fassung hängt es als `drachenhauch-modul-mapgen.zip` an ihr Release.
+das Release `modul-mapgen` trägt es als `drachenhauch-modul-mapgen.zip`.
 
 ## Das Modul wfc
 
@@ -508,8 +507,7 @@ Kachelsynthese liegt in
 [`rust/module/wfc`](../rust/module/wfc/README.md): Karten aus Kacheln, die
 zu ihren Nachbarn passen -- nach Kanten (Straßen, Flüsse, Mauern) oder
 gelernt aus einem kleinen Beispiel, in derselben Folge wie grid und mapgen.
-Das Handbuch dazu ist [Kachelsynthese: das Modul wfc](modul-wfc.md); jede
-Fassung hängt es als `drachenhauch-modul-wfc.zip` an ihr Release.
+Das Handbuch dazu ist [Kachelsynthese: das Modul wfc](modul-wfc.md); das Release `modul-wfc` trägt es als `drachenhauch-modul-wfc.zip`.
 
 ## Das Modul story
 
@@ -517,8 +515,7 @@ Dialoge liegen in [`rust/module/story`](../rust/module/story/README.md):
 Gespräche aus einer kleinen Textdatei mit Knoten, Antworten, Bedingungen,
 Variablen und eigenen Befehlen, Ereignis für Ereignis an das Programm
 (`STORY_NEXT`). Das Handbuch dazu ist
-[Dialoge und Erzählung: das Modul story](modul-story.md); jede Fassung
-hängt es als `drachenhauch-modul-story.zip` an ihr Release.
+[Dialoge und Erzählung: das Modul story](modul-story.md); das Release `modul-story` trägt es als `drachenhauch-modul-story.zip`.
 
 ## Das Modul behavior
 
@@ -527,8 +524,7 @@ Verhaltensbäume liegen in
 Wachen, Händler und Tiere aus einer kleinen Textdatei (Folgen, Auswahlen
 nach Vorrang, Dekoratoren), Tick für Tick gerechnet; die Aktionen führt
 das Programm aus (`BEHAVIOR_TICK`, `BEHAVIOR_ACTION$`). Das Handbuch dazu
-ist [Verhaltensbäume: das Modul behavior](modul-behavior.md); jede Fassung
-hängt es als `drachenhauch-modul-behavior.zip` an ihr Release.
+ist [Verhaltensbäume: das Modul behavior](modul-behavior.md); das Release `modul-behavior` trägt es als `drachenhauch-modul-behavior.zip`.
 
 ## Das Modul score
 
@@ -591,9 +587,7 @@ Noteneditor mit Menü, Werkzeugleisten, Schreiben mit Maus, Tasten oder
 einer MIDI-Tastatur, Mischen, Üben, Seitenansicht und Drucken enthält [`examples/notensatz/editor.dh`](../examples/notensatz/editor.dh);
 er spricht die Sprache der Laufzeit, Deutsch oder Englisch
 (`DH_NOTEN_SPRACHE=de` oder `en` wählt eine andere), und die Meldungen des
-Moduls gibt es in beiden Sprachen (`ERROR_MESSAGE$`). Jede
-Fassung ab 2026.57 hängt es als `drachenhauch-modul-score.zip` an ihr
-Release (`dhrt paket suche notensatz`); selbst bauen: `cargo build --release`
+Moduls gibt es in beiden Sprachen (`ERROR_MESSAGE$`). Das Release `modul-score` trägt es als `drachenhauch-modul-score.zip` (`dhrt paket suche notensatz`); selbst bauen: `cargo build --release`
 im Ordner des Moduls.
 
 ```basic
@@ -612,8 +606,7 @@ streng kürzeste Weg darauf (`NAV_PATH`), Sichtlinien gegen die echten
 Umrisse und Figuren, die ihrem Weg folgen und einander ausweichen
 (`NAV_AGENT_SET_TARGET`, `NAV_UPDATE`). Das Handbuch dazu ist
 [Navigation in freien Welten: das Modul nav](modul-nav.md), das Beispiel
-[`examples/gaststube`](../examples/gaststube/LIESMICH.md); jede Fassung ab
-2026.58 hängt es als `drachenhauch-modul-nav.zip` an ihr Release.
+[`examples/gaststube`](../examples/gaststube/LIESMICH.md); das Release `modul-nav` trägt es als `drachenhauch-modul-nav.zip`.
 
 ## Das Modul glow
 
@@ -624,8 +617,7 @@ mit `BLEND_MODE("multiply")` über seine Szene legt, und die Helligkeit an
 jedem Punkt (`GLOW_LEVEL`) -- ein Rechenmodul, das ein `IMAGE` beschreibt.
 Das Handbuch dazu ist [Licht und Schatten in 2D: das Modul
 glow](modul-glow.md), das Beispiel
-[`examples/nachtmuseum`](../examples/nachtmuseum/LIESMICH.md); jede Fassung
-ab 2026.59 hängt es als `drachenhauch-modul-glow.zip` an ihr Release.
+[`examples/nachtmuseum`](../examples/nachtmuseum/LIESMICH.md); das Release `modul-glow` trägt es als `drachenhauch-modul-glow.zip`.
 
 ## Das Modul items
 
@@ -635,8 +627,7 @@ Plätzen und Gewicht, Ausrüstung mit Bedingungen, Beutetafeln mit festem
 Keim und Rezepte, alles aus einer Textdatei (`ITEMS_LOAD`, `ITEMS_MOVE`,
 `ITEMS_ROLL`, `ITEMS_CRAFT`). Das Handbuch dazu ist
 [Gegenstände: das Modul items](modul-items.md), das Beispiel
-[`examples/kramladen`](../examples/kramladen/LIESMICH.md); jede Fassung ab
-2026.59 hängt es als `drachenhauch-modul-items.zip` an ihr Release.
+[`examples/kramladen`](../examples/kramladen/LIESMICH.md); das Release `modul-items` trägt es als `drachenhauch-modul-items.zip`.
 
 ## Das Modul hop
 
@@ -646,8 +637,7 @@ Durchspringen, fahrende Plattformen, Leitern und Wasser, Figur und Level aus
 einer Textdatei oder Tiled (`HOP_LEVEL_START`, `HOP_STEP`, `HOP_NEXT$`). Das
 Handbuch dazu ist [Jump-and-Run-Spiele: das Modul hop](modul-hop.md), das
 Beispiel [`examples/laternenwald`](../examples/laternenwald/LIESMICH.md);
-jede Fassung ab 2026.59 hängt es als `drachenhauch-modul-hop.zip` an ihr
-Release.
+das Release `modul-hop` trägt es als `drachenhauch-modul-hop.zip`.
 
 ## Sicherheit
 

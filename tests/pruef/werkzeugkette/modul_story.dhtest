@@ -5,8 +5,8 @@
 ' detour, eigene Befehle, dice), Variablen, Besuche, Spielstand hin und
 ' zurueck, Fehler mit Datei und Zeile, Grabstein, Englisch, das Beispiel
 ' examples/taverne. Die Sprache selbst pruefen dazu die Rust-Tests in
-' src/*.rs. Das Release baut das Modul fuer alle Systeme (release.yml,
-' Job modul_story). Knoten stehen hier als `===name` ohne Leerzeichen --
+' src/*.rs. Das Release baut das Modul fuer alle Systeme (modul-release.yml,
+' Tag modul-story-<n>). Knoten stehen hier als `===name` ohne Leerzeichen --
 ' `=== ` am Zeilenanfang beginnt in einer Pruefsammlung einen Fall.
 --- langsam
 

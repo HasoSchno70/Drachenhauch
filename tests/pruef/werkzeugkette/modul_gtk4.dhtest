@@ -5,7 +5,7 @@
 ' Bildschirm: unter Linux ohne Bildschirm holt er sich einen ueber
 ' xvfb-run (wenn libgtk-4-1 da ist), unter Windows nimmt er den Ordner aus
 ' DHRT_GTK4_PATH; fehlt beides, ueberspringen sie sich (UEBERSPRINGEN).
-' Das Release baut das Modul fuer alle Systeme (release.yml, Job modul_gtk4).
+' Das Release baut das Modul fuer alle Systeme (modul-release.yml, Tag modul-gtk4-<n>).
 --- langsam
 
 === das modul baut, die beispiele uebersetzen ohne befund

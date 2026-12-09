@@ -34,7 +34,7 @@ Manual / Handbuch: [docs/modul-mapgen.md](../../../docs/modul-mapgen.md),
 [docs/en/modul-mapgen.md](../../../docs/en/modul-mapgen.md). Example /
 Beispiel: [examples/inselkarte](../../../examples/inselkarte/LIESMICH.md).
 
-Built by `.github/workflows/release.yml` (job `modul_mapgen`) for Windows,
+Built by `.github/workflows/modul-release.yml` (tag `modul-mapgen-<n>`) for Windows,
 Linux x86_64/aarch64 and macOS. Source: `src/lib.rs` (the commands),
 `src/karte.rs` (the methods, `cargo test`). No crates besides the module
 interface. The same seed gives the same map on every system.

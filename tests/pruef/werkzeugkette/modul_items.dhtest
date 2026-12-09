@@ -6,7 +6,7 @@
 ' examples/kramladen. Die Regeln selbst pruefen dazu die Rust-Tests in
 ' src/*.rs (darunter 50000 zufaellige Zuege, bei denen kein Stueck entsteht
 ' oder verschwindet). Das Release baut das Modul fuer alle Systeme
-' (release.yml, Job modul_items).
+' (modul-release.yml, Tag modul-items-<n>).
 --- langsam
 
 === behaelter stapeln verschieben sortieren

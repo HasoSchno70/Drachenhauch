@@ -53,7 +53,7 @@ Manual / Handbuch: [docs/modul-behavior.md](../../../docs/modul-behavior.md),
 [docs/en/modul-behavior.md](../../../docs/en/modul-behavior.md). Example /
 Beispiel: [examples/wache](../../../examples/wache/LIESMICH.md).
 
-Built by `.github/workflows/release.yml` (job `modul_behavior`) for
+Built by `.github/workflows/modul-release.yml` (tag `modul-behavior-<n>`) for
 Windows, Linux x86_64/aarch64 and macOS. Source: `src/lib.rs` (the
 commands), `src/sprache.rs` (reading the trees), `src/ausdruck.rs`
 (expressions), `src/lauf.rs` (ticks) -- `cargo test`. No crates besides
