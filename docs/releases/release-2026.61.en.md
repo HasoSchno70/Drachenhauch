@@ -146,7 +146,7 @@ exe an icon of its own.
 
 **Numbers.** 2969 commands of the runtime (2952) in 57 modules, plus
 13 modules of their own with 624 commands (unchanged); 242 examples on
-the top level of `examples/`, **6838 cases in 569 test collections**
+the top level of `examples/`, **6838 cases in 570 test collections**
 (6745) and 1552 Rust test functions (1500).
 
 * Trash on macOS: the list in which the runtime remembers what it put into

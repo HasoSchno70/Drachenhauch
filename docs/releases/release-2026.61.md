@@ -148,7 +148,7 @@ Meldungsfenster die letzten Zeilen. `dhrt --export … --symbol bild.ico`
 
 **Zahlen.** 2969 Befehle der Laufzeit (2952) in 57 Modulen, dazu
 13 eigene Module mit 624 Befehlen (unverändert); 242 Beispiele auf der
-obersten Ebene von `examples/`, **6838 Fälle in 569 Prüfsammlungen**
+obersten Ebene von `examples/`, **6838 Fälle in 570 Prüfsammlungen**
 (6745) und 1552 Rust-Testfunktionen (1500).
 
 * Papierkorb unter macOS: Die Liste, in der sich die Laufzeit merkt, was
