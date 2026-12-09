@@ -7,6 +7,49 @@ described in [Stability](stabilitaet.md).
 *Generated with `dhrt doku aenderungen` from `docs/releases/`; changes belong
 in the release notes, not here.*
 
+## 2026.61
+
+* **`RANDOMIZE` with an even seed gives a different sequence.** Until now
+  `RANDOMIZE` made every seed odd, so `RANDOMIZE(102)` and
+  `RANDOMIZE(103)` gave the same numbers. Now the seed goes in unchanged:
+  odd seeds give the same sequence as before, even ones a new one. Anyone
+  who rebuilds a level or a test from a fixed, even seed gets different
+  numbers.
+* **`DIR_LIST` recursive: locked folders and links.** A subfolder you may
+  not read no longer aborts the list, it is just missing from it; only a
+  locked folder at the very top is still an error. Links and junctions are
+  no longer entered (on Windows you would otherwise go round in circles,
+  for example through "Application Data"). A link to a file counts as a
+  file. This also applies to `DIR_LIST_REC`.
+* **`GUI_CHANGED` on tables reports every change of a cell** made by the
+  user: the check box by click or space bar, Del on a range, and the end
+  of an edit with a new value. Until now, for example, the second click on
+  the check box of the same row stayed silent. Anyone who read
+  `GUI_CHANGED` of a table only as "a new row was chosen" now gets more
+  reports.
+* **Exported window programs no longer have a console window on
+  Windows.** `dhrt --export` decides: a program with `SCREEN`, gui, ui,
+  g3d, tray or `WINDOW_OPEN` becomes a window program, everything else a
+  console program. What such a window program prints with `PRINT` is
+  therefore no longer visible; `--console` (`--konsole`) brings the window
+  back, `--window` (`--fenster`) forces the opposite.
+* **Text looks different, sharper, when scaled down.** Until now a font
+  was baked at its loading size and scaled for every other size; now the
+  glyphs are baked again at the size they appear in and placed on whole
+  pixels. `TEXT_WIDTH` and all layouts stay the same, single pixels of a
+  screenshot do not. `DHRT_NO_SHARP_TEXT=1` switches back.
+* **HTTP: messages on network errors.** The `HTTP_*` commands run on
+  ureq 3 instead of ureq 2. What ureq says about an error (in English,
+  after the URL) is therefore worded differently; unchanged are the
+  command in front, the URL and the hints "keine Verbindung: …" and "keine
+  Antwort in der Zeitgrenze (HTTP_TIMEOUT)". A URL without `http://` or
+  `https://` now reports `ungueltige URL '…' -- erwartet eine Adresse mit
+  http:// oder https://` instead of `Bad URL: failed to parse URL: …`.
+  Anyone comparing the text of such a message had better check for the
+  hint with `INSTR`.
+
+[All notes for 2026.61](../releases/release-2026.61.en.md)
+
 ## 2026.60
 
 * **Audio: a repetition stays where it was.** `AUDIO_PLAY(ch, 3)` with
