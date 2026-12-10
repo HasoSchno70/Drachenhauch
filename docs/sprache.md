@@ -898,6 +898,11 @@ Greet("Dora", 50, suffix: "?")
 
 - `SUB`/`FUNCTION`-Aufrufen
 - `NEW Klasse(...)` (an die `Init`-Methode)
+- Methoden `obj.methode(name: ...)`, auch über eine Schnittstelle, in der
+  eigenen Klasse und mit `SUPER`. Namen und Vorgaben kommen aus dem Typ,
+  den `obj` beim Übersetzen hat -- bei `DIM z AS Zeichenbar` aus dem Kopf
+  der Schnittstelle, auch wenn die Klasse dahinter ihre Parameter anders
+  nennt (seit 2026.62)
 - eingebauten Befehlen (`CIRCLE`, `MID$`, `GUI_BUTTON`, …). Die Namen stehen
   in der Signatur, die der Editor beim Tippen zeigt, und in den
   Befehlstabellen des Handbuchs:
@@ -917,7 +922,9 @@ Schlüsselwort sein (`to:`, `image:`, `new:`). Die Namen sind englisch und
 
 **Nicht verfügbar bei**:
 
-- Methoden-Aufrufen `obj.method(name: ...)` — die Klasse steht erst zur Laufzeit fest, daher wirft der `dhrt`-Compiler hier.
+- Methoden, deren Objekt beim Übersetzen keinen bekannten Typ hat (`t[0]` aus
+  einem `TUPLE`) -- die Meldung sagt das.
+- dem Aufruf eines Wertes (FUNCREF, Lambda) und variadischen Funktionen.
 
 ### BYREF-Parameter (Multi-Return)
 
@@ -1666,7 +1673,8 @@ Die Regeln:
 * **Über eine Schnittstelle** sind nur ihre Mitglieder erreichbar
   (`z.farbe` ist ein Fehler, auch wenn jede Klasse ein Feld `farbe` hat).
   `BYREF` und `PROPERTY` gehen, `z.zeichnen` ohne Klammern ist eine
-  gebundene Methode.
+  gebundene Methode. Benannte Argumente nehmen die Parameternamen der
+  Schnittstelle: `z.zeichnen(cr: 2)`.
 * `x IS Zeichenbar` fragt die Zusage ab; `TYPEOF` bleibt der Klassenname.
   `NEW Zeichenbar()` gibt es nicht -- eine Schnittstelle ist kein Bauplan.
 * `INTERFACE` und `IMPLEMENTS` sind wie `ABSTRACT` **keine** reservierten

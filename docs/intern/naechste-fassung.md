@@ -26,3 +26,10 @@ Was bis 2026.61 hier stand, ist in die Notizen der jeweiligen Fassung
   height swap for portrait photos). A program that turned them itself by
   `IMAGE_EXIF$` now turns twice -- drop that or call
   `IMAGE_SET_AUTO_ORIENT(FALSE)`.*
+
+- **Benannte Argumente an Methoden:** `obj.methode(name: wert)` geht jetzt,
+  auch über eine Schnittstelle (mit deren Parameternamen), in der eigenen
+  Klasse und mit `SUPER`; bisher ein Fehler beim Übersetzen. Bestehende
+  Programme ändern sich nicht. Englisch: *Named arguments now work on
+  method calls, also through an interface (with its parameter names),
+  inside the own class and with `SUPER`.*
