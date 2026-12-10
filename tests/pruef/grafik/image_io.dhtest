@@ -896,6 +896,44 @@ DHRT_FRAMES=2
 FALSE 3x2 RGB WKY 3x2 RGB WKY
 TRUE 2x3 WR KG YB
 
+=== ein heic dreht nur der container, nicht exif
+' HEIC traegt die Drehung im Container (irot), und die gilt; EXIF ist dort
+' nur Auskunft. iPhones schreiben beides -- nach EXIF gedreht stand ein
+' Foto doppelt gedreht da. Die Datei: 64x32 quer gespeichert (links rot,
+' rechts oben gruen, rechts unten blau), irot 270 Grad (von Windows
+' geschrieben) und dazu EXIF orientation 6 wie vom iPhone. Aufrecht ist sie
+' 32x64. HEIC liest dhrt nur unter Windows mit den HEIF/HEVC-Erweiterungen;
+' ohne sie (CI-Laeufer, macOS, Linux) bleibt nur die Meldung -- der Fall
+' gibt dann dasselbe aus und beweist dort nichts.
+FUNCTION farbe$(b AS IMAGE, x AS INTEGER, y AS INTEGER) AS STRING
+    DIM c AS INTEGER = GETPIXEL(b, x, y)
+    DIM r AS INTEGER = (c SHR 16) BAND 255
+    DIM g AS INTEGER = (c SHR 8) BAND 255
+    DIM bl AS INTEGER = c BAND 255
+    IF r > 150 AND g < 100 AND bl < 100 THEN RETURN "R"
+    IF g > 150 AND r < 100 AND bl < 100 THEN RETURN "G"
+    IF bl > 150 AND r < 100 AND g < 100 THEN RETURN "B"
+    RETURN "?"
+END FUNCTION
+SCREEN(160, 80, "t", 1)
+FILE_WRITE_BYTES("irot.heic", BUFFER_FROM_BASE64("AAAAIGZ0eXBoZWljAAAAAG1pZjFoZWljbWlhZk1pSEIAAAFwbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAACNpaW5mAAAAAAABAAAAFWluZmUCAAAAAAEAAGh2YzEAAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAAdgAAAEmAAAA9GlwcnAAAADUaXBjbwAAABRpc3BlAAAAAAAAAEQAAAAiAAAAd2h2Y0MBAUAAAACwAAAAAAAD8AD8/fj4AQALA6AAAQAYQAEMAf//AUAAAAMAsAAAAwAAAwADKgJAoQABACpCAQEBQAAAAwCwAAADAAADAAOgKIMc8RypO3Lk3AQ0CBAAAAZAAAAGQICiAAEAB0QBwHGAmyAAAAAQcGl4aQAAAAADCAgIAAAAKGNsYXAAAABAAAAAAQAAACAAAAAB/////gAAAAH/////AAAAAQAAAAlpcm90AwAAABhpcG1hAAAAAAAAAAEAAQUBggOEhQAAAEBmcmVlAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEubWRhdAAAASIoAa8LwCr1//C+//5gVl7a/c7DrBO//4dH//OOC/3QYbK6N/x08h7V93yNckF/7amEl/T9EWhLM2VONECW7RL244Cj1c5IK6Wogmtz1KdEsd500Aqr721nUUPyepkW60tnjmLAqVjpzpvpwBZTB7O28WsfrbvWwfrZgNnHPVzJ2h1+DhXDEhdZQVSZwMXngwnOntrogLgEHviyyVchHXbfN9wNjJ9lPYyiOcDCvh09rX1IbDLaXxWWsv1maU8AOjJY/dKgzU8AIS0tv+28cVlEkQEUhl+QTfpcV0dfBF89AriT/254GWa7qu8Nt7ho98qWKcwv4omIQlbNjiBWp2l/l6HyjzlH+a97z9F/QPHlFcWWTrdrTky9ZUrtsdFTRR3wfwAAACxmcmVlAAAABkV4aWYAAElJKgAIAAAAAQASAQMAAQAAAAYAAAAAAAAA"))
+PRINT IMAGE_EXIF$("irot.heic", "orientation")
+DIM ergebnis AS STRING
+TRY
+    DIM b AS IMAGE = LOADIMAGE("irot.heic")
+    DIM w AS INTEGER = IMAGEWIDTH(b)
+    DIM h AS INTEGER = IMAGEHEIGHT(b)
+    ergebnis = STR$(w) + "x" + STR$(h) + " " + farbe$(b, 3, 3) + farbe$(b, w - 4, 3) + " " + farbe$(b, 3, h - 4) + farbe$(b, w - 4, h - 4)
+CATCH e
+    IF INSTR(e, "HEIC") < 0 THEN ergebnis = e
+END TRY
+IF ergebnis = "" OR ergebnis = "32x64 RR BG" THEN PRINT "aufrecht" ELSE PRINT ergebnis
+--- umgebung
+DHRT_FRAMES=2
+--- erwartet
+6
+aufrecht
+
 === heic sagt, warum es nicht geht
 ' Ein iPhone-Foto ist kein "kaputtes Bild" -- die Meldung nennt den Grund
 ' und den Ausweg (hier ein HEIC, das nur aus dem Kopf besteht).

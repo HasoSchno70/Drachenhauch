@@ -67,7 +67,12 @@ fn bildformat(b: &[u8]) -> Option<&'static str> {
 /// EXIF-Ausrichtung steht danach aufrecht (`IMAGE_SET_AUTO_ORIENT`).
 fn bild_dekodieren(bytes: &[u8], fn_: &str, pfad: Option<&str>) -> Result<Image, String> {
     let mut img = bild_dekodieren_roh(bytes, fn_, pfad)?;
-    if crate::exif::ausrichten_an() {
+    // HEIC/AVIF tragen die Drehung im Container (`irot`/`imir`), und die
+    // gilt -- EXIF ist dort nach der Norm nur Auskunft. Der Leser (WIC)
+    // wendet sie selbst an; iPhones schreiben sie zusaetzlich als EXIF 6,
+    // nach EXIF gedreht stuende das Foto doppelt gedreht auf dem Kopf.
+    let heif = crate::bildlesen::art(bytes) == Some(crate::bildlesen::Art::Heic);
+    if crate::exif::ausrichten_an() && !heif {
         if let Some(o) = crate::exif::ausrichtung(bytes) {
             use crate::exif::Schritt;
             for s in crate::exif::schritte(o) {

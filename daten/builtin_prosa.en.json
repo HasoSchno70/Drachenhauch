@@ -1589,7 +1589,7 @@
   "IMAGE_SAVE_GIF": "write several images as an animated GIF",
   "IMAGE_SCALE": "IMAGE (new, in w × h) — bilinearly smoothed; with filter$ (lanczos, bicubic, box, hamming, linear) computed like Pillow's Image.resize, number for number",
   "IMAGE_SCALE_NN": "IMAGE (new, in w × h) — without interpolation (nearest neighbour), for pixel art",
-  "IMAGE_SET_AUTO_ORIENT": "do IMAGE_LOAD and IMAGE_FROM_BUFFER turn a photo by its EXIF orientation, so that a portrait photo from a phone stands upright? Default TRUE (since 2026.62, before that it lay on its side); FALSE loads the pixels as they are stored. Applies to images loaded afterwards",
+  "IMAGE_SET_AUTO_ORIENT": "do IMAGE_LOAD and IMAGE_FROM_BUFFER turn a photo by its EXIF orientation, so that a portrait photo from a phone stands upright? Default TRUE (since 2026.62, before that it lay on its side); FALSE loads the pixels as they are stored. Applies to images loaded afterwards. A HEIC is turned by the reader according to its container (irot), regardless of this setting; its EXIF orientation is only …",
   "IMAGE_SET_SMOOTH": "enlarges smoothly instead of in sharp points (bilinear) -- for a small map shown large (light, fog, heights), without creating mipmaps; FALSE makes the points sharp again. A new image (a copy too) starts sharp",
   "IMAGE_TEXT": "IMAGE — a new image exactly as large as the text (as wide as TEXT_WIDTH measures it), on a transparent background — for signs, labels on textures, billboards with text",
   "IMAGE_TINT": "IMAGE (new, RGB-multiplied); a colour with opacity multiplies that too",

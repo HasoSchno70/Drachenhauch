@@ -1589,7 +1589,7 @@
   "IMAGE_SAVE_GIF": "mehrere Bilder als bewegtes GIF schreiben",
   "IMAGE_SCALE": "IMAGE (neu, in w × h) — bilinear geglättet; mit filter$ (lanczos, bikubisch, box, hamming, linear) gerechnet wie Pillows Image.resize, Zahl für Zahl",
   "IMAGE_SCALE_NN": "IMAGE (neu, in w × h) — ohne Interpolation (Nearest-Neighbour), für Pixelgrafik",
-  "IMAGE_SET_AUTO_ORIENT": "dreht IMAGE_LOAD und IMAGE_FROM_BUFFER ein Foto nach seiner EXIF-Ausrichtung, damit ein Hochkant-Foto vom Handy aufrecht steht? Vorgabe TRUE (seit 2026.62, vorher lag es quer); FALSE lädt die Punkte so, wie sie gespeichert sind. Gilt für Bilder, die danach geladen werden",
+  "IMAGE_SET_AUTO_ORIENT": "dreht IMAGE_LOAD und IMAGE_FROM_BUFFER ein Foto nach seiner EXIF-Ausrichtung, damit ein Hochkant-Foto vom Handy aufrecht steht? Vorgabe TRUE (seit 2026.62, vorher lag es quer); FALSE lädt die Punkte so, wie sie gespeichert sind. Gilt für Bilder, die danach geladen werden. Ein HEIC dreht der Leser nach der Angabe in seinem Container (irot), unabhängig von dieser Einstellung; dessen …",
   "IMAGE_SET_SMOOTH": "vergrößert weich statt in scharfen Punkten (bilinear) -- für eine kleine Karte, die groß gezeigt wird (Licht, Nebel, Höhen), ohne Mipmaps anzulegen; FALSE macht die Punkte wieder scharf. Ein neues Bild (auch eine Kopie) beginnt scharf",
   "IMAGE_TEXT": "IMAGE — ein neues Bild, genau so groß wie der Text (so breit, wie TEXT_WIDTH ihn misst), auf durchsichtigem Grund — für Schilder, Beschriftungen auf Texturen, Billboards mit Text",
   "IMAGE_TINT": "IMAGE (neu, RGB-multipliziert; eine Farbe mit Deckkraft multipliziert auch sie)",

@@ -404,3 +404,18 @@ Festlegung in EXIF 2.32) und der Fall "fotos stehen nach ihrer
 exif-ausrichtung aufrecht" in `grafik/image_io` (ein echtes WebP mit jeder
 Ausrichtung). Gegenproben: ohne Drehung faellt Zeile 2, mit dem alten
 Cache-Schluessel die letzte.
+
+**Fund: HEIC nicht nach EXIF.** Bei HEIF gilt die Drehung im Container
+(`irot`/`imir`), EXIF ist nach der Norm nur Auskunft; iPhones schreiben
+beides. Ob WIC `irot` anwendet, sagt Microsofts Doku nicht -- gemessen
+mit einem selbst geschriebenen HEIC: WIC schreibt `irot`, wenn man beim
+Kodieren `/heifProps/Orientation` setzt (ein FlipRotator oder
+`HeifCompressionMethod` = None kodiert dagegen neu, ohne `irot`), und
+liefert beim Lesen das Bild schon gedreht, mit Orientation 1. Nach EXIF
+gedreht stand ein iPhone-Foto also doppelt gedreht da. `bild_dekodieren`
+nimmt HEIC/AVIF aus (`bildlesen::Art::Heic`). Pruefung: "ein heic dreht
+nur der container, nicht exif" in `grafik/image_io` (das HEIC von WIC mit
+`irot` 270 Grad plus ein `free`-Kasten mit EXIF 6); ohne die Ausnahme
+kommt `64x32 BR GR`. Ohne HEIF-Erweiterungen (CI) gibt der Fall dasselbe
+aus und beweist nichts. Bildzwilling dreht HEIC ebenfalls nach EXIF
+(`bildLadenAufrecht`) und damit doppelt.
