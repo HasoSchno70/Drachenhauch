@@ -40,3 +40,25 @@ programs", collected in the [change log](aenderungen.md).
 Year and a running number (`2026.52`). There are no major and minor versions:
 every version keeps the promises above, so no number is needed to announce a
 break.
+
+## Rhythm and preview
+
+From 2027 a stable version comes out **once a quarter** (March, June,
+September, December), and the number starts again each year: 2026.62 is
+followed by 2027.1, then 2027.2 to 2027.4. A minimum version (`"dhrt": ">=
+2026.62"` in a `paket.json`) compares year and number as numbers, so 2027.1
+is newer than 2026.62. Only a security hole or a serious bug gets a version
+out of turn, with the next number.
+
+If you want the latest, take the **[preview](https://github.com/HasoSchno70/Drachenhauch/releases/tag/vorschau)**:
+built every week from the current state, the same packages under fixed
+names (`Drachenhauch-IDE-Setup-vorschau.exe` …). It carries the number of
+the last stable version and contains all of it and more; `dhrt --version`
+names date and commit (`dhrt 2026.62 (Vorschau 20261215.a1b2c3d)`). The
+promises above do not apply to the preview yet: what is new in it may still
+change until the next version. Bytecode (`.dhc`) from a preview only runs
+with exactly that build.
+
+The manual on the website and the playground show the last stable version.
+A module of your own that needs something new from the runtime is tested
+against the preview and published with the next version.

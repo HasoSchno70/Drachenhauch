@@ -473,6 +473,17 @@ was nicht brechen darf) und Büchern; nach dem Merge
 Installer, Pakete und Prüfsummen und legt einen Release-**Entwurf** an, den der
 Nutzer veröffentlicht.
 
+**Takt (ab 2027):** eine Fassung je Vierteljahr, je Jahr neu gezählt (2027.1
+bis 2027.4; außer der Reihe nur bei Sicherheitslücke oder schwerem Fehler) --
+keine Fassung „zwischendurch“ vorschlagen. Was auf `main` landet, erscheint
+in der **Vorschau**: `vorschau.yml` baut sonntags (und von Hand) die Pakete
+und ersetzt die Dateien des Vorab-Releases `vorschau`; `DHRT_VORSCHAU` beim
+Bau gibt `dhrt --version` und dem Stempel der .dhc Datum und Commit
+(`paket::vorschau`). Den Windows-Installer bauen beide über
+`installer-windows.yml`. Die Website baut aus dem Tag der letzten stabilen
+Fassung (`website.yml`, `fassung.txt`); ein Modul, das Neues aus der Laufzeit
+braucht, erscheint erst nach der Fassung (`docs/stabilitaet.md`).
+
 Ein Modul aus `rust/module/` braucht keine Fassung: ein Tag
 `modul-<name>-<n>` (nur auf Zuruf des Nutzers) startet
 `.github/workflows/modul-release.yml`, das Release `modul-<name>` trägt den

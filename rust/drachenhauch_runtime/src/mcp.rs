@@ -387,7 +387,7 @@ impl Server {
                 json!({
                     "protocolVersion": fassung,
                     "capabilities": {"tools": {"listChanged": false}},
-                    "serverInfo": {"name": "drachenhauch", "title": "Drachenhauch", "version": env!("CARGO_PKG_VERSION")},
+                    "serverInfo": {"name": "drachenhauch", "title": "Drachenhauch", "version": crate::paket::kennung_anzeigen(&crate::paket::bau_kennung())},
                     "instructions": ANLEITUNG,
                 })
             }

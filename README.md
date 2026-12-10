@@ -158,6 +158,8 @@ Details in the [manual](docs/en/README.md); how it got there is in the
 
 You do **not** need Python installed. It ships the complete development environment, the `dhrt` runtime, all examples with their assets, the books (the textbook in both languages, *Der Einstieg*, *Kleine Wunder* and *Fenster, Formulare, Daten*) as `.docx` and `.epub`, and the ESP32 skeleton. The Windows installer is unsigned, so SmartScreen will speak up on first launch; the macOS app is not notarised yet.
 
+Stable versions come once a quarter; the latest development state is the weekly [preview](https://github.com/HasoSchno70/Drachenhauch/releases/tag/vorschau).
+
 ## Working from source
 
 You need Rust (`cargo`, via [rustup](https://rustup.rs)) and any Python 3 — only for the build script, with no

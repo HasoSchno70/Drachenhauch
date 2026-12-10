@@ -21,7 +21,9 @@ Change a number, press **Run** -- that is your first change.
 ## 2. Install
 
 [Download Drachenhauch](https://github.com/HasoSchno70/Drachenhauch/releases/latest):
-an installer on Windows, a `.dmg` on macOS, a `.tar.gz` on Linux. Then start
+an installer on Windows, a `.dmg` on macOS, a `.tar.gz` on Linux. (The latest
+from development, built every week, is the [preview](https://github.com/HasoSchno70/Drachenhauch/releases/tag/vorschau) --
+to begin with, take the stable version.) Then start
 **Drachenhauch**; the start screen asks "How would you like to work?" -- pick
 **The IDE** to begin with.
 

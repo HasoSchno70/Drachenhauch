@@ -507,7 +507,12 @@ fn main_innen() -> ExitCode {
         // gehoeren alle Argumente -- `meinspiel.exe --version` soll das
         // Spiel starten und nicht die Runtime ausfragen.
         if raw.len() >= 2 && matches!(raw[1].as_str(), "--version" | "-V") {
-            println!("dhrt {}", fassung());
+            // Eine Vorschau sagt Datum und Commit dazu -- hinter der Nummer,
+            // die zweite Spalte bleibt die Fassung (release.yml liest sie).
+            match crate::paket::vorschau() {
+                Some(v) => println!("dhrt {} (Vorschau {})", fassung(), v),
+                None => println!("dhrt {}", fassung()),
+            }
             println!("{}", eingebaut());
             return ExitCode::SUCCESS;
         }
