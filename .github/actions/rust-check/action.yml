@@ -67,6 +67,19 @@ runs:
     # Dieselbe Featureliste wie der posix-Bau (dort mit tray) und wie
     # `build_runtime.py --no-graphics`, dazu webcam (Bericht 3, A6) und svg
     # (resvg ohne raylib, die Tests von svg.rs).
+    #
+    # HEIC liest dhrt unter Linux mit libheif aus dem System (heic.rs, zur
+    # Laufzeit geladen). Damit der Test dort wirklich liest statt sich zu
+    # ueberspringen: Bibliothek und HEVC-Plugin holen, DH_TEST_HEIC macht
+    # ihn zur Pflicht. macOS liest ueber ImageIO und braucht nichts.
+    - name: libheif fuer den HEIC-Test (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -y -q libheif1 libheif-plugin-libde265
+        echo "DH_TEST_HEIC=1" >> "$GITHUB_ENV"
+
     - name: cargo test (ohne Grafik)
       shell: bash
       working-directory: rust/drachenhauch_runtime

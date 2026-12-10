@@ -2516,7 +2516,14 @@ in dieser Laufzeit gibt es keine Prozesse	this runtime has no processes
 {}: [[Schluessel]] '{}' gibt es nicht -- moeglich sind {}	{}: key '{}' does not exist -- possible are {}
 {}: [[Ordner]] '{}' gibt es nicht -- moeglich sind {}	{}: folder '{}' does not exist -- possible are {}
 {}: [[Art]] '{}' gibt es nicht -- moeglich sind {}	{}: kind '{}' does not exist -- possible are {}
-{}: HEIC/HEIF (Fotos von iPhone und manchen Android-Geraeten) liest Drachenhauch nur unter Windows -- das Bild vorher als JPG speichern (Kamera-Einstellung 'Maximal kompatibel'); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem	{}: Drachenhauch reads HEIC/HEIF (photos from iPhones and some Android devices) only on Windows -- save the picture as JPG first (camera setting 'Most Compatible'); IMAGE_EXIF$ still reads the date taken
+{}: HEIC/HEIF liest Drachenhauch nur unter Windows, macOS und Linux -- das Bild vorher als JPG speichern (Kamera-Einstellung 'Maximal kompatibel'); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem	{}: Drachenhauch reads HEIC/HEIF only on Windows, macOS and Linux -- save the picture as JPG first (camera setting 'Most Compatible'); IMAGE_EXIF$ still reads the date taken
+{}: HEIC/HEIF liest Drachenhauch unter Linux mit libheif aus dem System ({}) -- installieren mit 'sudo apt install libheif1 libheif-plugin-libde265' (Fedora: libheif) oder das Bild vorher als JPG speichern; IMAGE_EXIF$ liest das Aufnahmedatum trotzdem	{}: on Linux Drachenhauch reads HEIC/HEIF with the system's libheif ({}) -- install it with 'sudo apt install libheif1 libheif-plugin-libde265' (Fedora: libheif) or save the picture as JPG first; IMAGE_EXIF$ still reads the date taken
+{}: HEIC liess sich nicht lesen ({}){}	{}: the HEIC could not be read ({}){}
+ -- fuer HEVC braucht libheif das Plugin libde265 ('sudo apt install libheif-plugin-libde265')	 -- for HEVC libheif needs the libde265 plugin ('sudo apt install libheif-plugin-libde265')
+{}: libheif hat keinen Speicher	{}: libheif has no memory
+{}: HEIC ohne Punkte	{}: HEIC without pixels
+{}: HEIC ohne lesbare Punkte	{}: HEIC without readable pixels
+{}: HEIC liess sich nicht lesen (ImageIO kennt das Bild nicht)	{}: the HEIC could not be read (ImageIO does not know the picture)
 {}: HEIC/HEIF liest Windows erst mit den Erweiterungen 'HEIF-Bilderweiterungen' und 'HEVC-Videoerweiterungen' aus dem Microsoft Store ({}) -- oder das Bild vorher als JPG speichern (Kamera-Einstellung 'Maximal kompatibel'); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem	{}: Windows reads HEIC/HEIF only with the extensions 'HEIF Image Extensions' and 'HEVC Video Extensions' from the Microsoft Store ({}) -- or save the picture as JPG first (camera setting 'Most Compatible'); IMAGE_EXIF$ still reads the date taken
 {}: HEIC mit {}x{} Punkten geht nicht	{}: HEIC with {}x{} pixels is not possible
 dhrt --export: --symbol braucht eine Datei (.ico oder ein Bild, etwa .png)	dhrt --export: --symbol needs a file (.ico or a picture such as .png)

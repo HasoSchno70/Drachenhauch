@@ -23,6 +23,12 @@ Was bis 2026.61 hier stand, ist in die Notizen der jeweiligen Fassung
   die eigene Drehung streichen oder `IMAGE_SET_AUTO_ORIENT(FALSE)` setzen.
   HEIC ausgenommen: das drehte Windows schon immer selbst (nach `irot` im
   Container), wer es zusätzlich nach EXIF dreht, dreht es doppelt.
+
+- **HEIC auch unter macOS und Linux.** macOS liest es über ImageIO, Linux
+  mit libheif aus dem System (`sudo apt install libheif1
+  libheif-plugin-libde265`; zur Laufzeit geladen, ohne sie startet dhrt wie
+  immer). Englisch: *HEIC is now read on macOS (ImageIO) and Linux (the
+  system's libheif with its libde265 plugin) as well.*
   Englisch: *Photos now stand upright by their EXIF orientation: `LOADIMAGE`
   and `IMAGE_FROM_BUFFER` turn and mirror them as the tag says (width and
   height swap for portrait photos). A program that turned them itself by

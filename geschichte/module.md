@@ -419,3 +419,14 @@ nur der container, nicht exif" in `grafik/image_io` (das HEIC von WIC mit
 kommt `64x32 BR GR`. Ohne HEIF-Erweiterungen (CI) gibt der Fall dasselbe
 aus und beweist nichts. Bildzwilling dreht HEIC ebenfalls nach EXIF
 (`bildLadenAufrecht`) und damit doppelt.
+
+**HEIC unter macOS und Linux.** `heic.rs` (ohne Grafik, damit die CI den
+Rust-Test auf allen drei Systemen faehrt): Windows wie bisher WIC, macOS
+ImageIO ueber `CGImageSourceCreateThumbnailAtIndex` mit `WithTransform`
+und `FromImageAlways` in voller Groesse (nur dort wendet ImageIO die
+Ausrichtung an), Linux libheif per `dlopen` (nichts gelinkt, `heif_init`
+laedt seit 1.14 die Decoder-Plugins; ohne `libheif-plugin-libde265` kennt
+es HEVC nicht, die Meldung sagt das). Testbild
+`rust/drachenhauch_runtime/testdaten/irot.heic` (dasselbe wie im Fall in
+`grafik/image_io`). Die CI holt unter Linux libheif und setzt
+`DH_TEST_HEIC`, dann ist der Test Pflicht; macOS hat ImageIO immer.
