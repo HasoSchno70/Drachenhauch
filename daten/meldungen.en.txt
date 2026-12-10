@@ -2284,8 +2284,8 @@ LIGHT_ENV_HDR: Panorama-Textur fehlgeschlagen	LIGHT_ENV_HDR: panorama texture fa
 MQTT_CONNECT: Schreiben fehlgeschlagen: {}	MQTT_CONNECT: writing failed: {}
 NET_RECV: max_bytes {} ueberschreitet das Limit von {} Byte	NET_RECV: max_bytes {} exceeds the limit of {} bytes
 NET_RECV_BYTES: max_bytes {} ueberschreitet das Limit von {} Byte	NET_RECV_BYTES: max_bytes {} exceeds the limit of {} bytes
-POLYGON: Punkte muessen INTEGER sein	POLYGON: points must be INTEGER
-POLYGON: Punkte muessen ein ARRAY OF INTEGER sein	POLYGON: points must be an ARRAY OF INTEGER
+{}: {} Koordinaten -- ein Punkt ist ein Paar x, y, eine fehlt oder ist zu viel	{}: {} coordinates -- a point is a pair x, y, one is missing or too many
+{}: braucht mindestens 3 Punkte, erhalten {}	{}: needs at least 3 points, got {}
 POLYGON: braucht mindestens 3 Punkte (6 Werte)	POLYGON: needs at least 3 points (6 values)
 SAMPLE_FROM_BUFFER: ungerade Laenge {} -- 16-Bit-PCM hat zwei Bytes je Wert	SAMPLE_FROM_BUFFER: odd length {} -- 16-bit PCM has two bytes per value
 SAMPLE_NOTE: attack/decay/release muessen >= 0 sein	SAMPLE_NOTE: attack/decay/release must be >= 0

@@ -430,3 +430,13 @@ es HEVC nicht, die Meldung sagt das). Testbild
 `rust/drachenhauch_runtime/testdaten/irot.heic` (dasselbe wie im Fall in
 `grafik/image_io`). Die CI holt unter Linux libheif und setzt
 `DH_TEST_HEIC`, dann ist der Test Pflicht; macOS hat ImageIO immer.
+
+## POLYGON: Kommazahlen und Punkte (2026-12-10)
+Gefunden beim Suchen nach einem naechsten Punkt: `POLYGON` nahm nur ein
+`ARRAY OF INTEGER` ("Punkte muessen INTEGER sein"), waehrend jeder andere
+Zeichenbefehl Kommazahlen nimmt (`argument::koord`). Das Nachtmuseum
+schrieb darum um jede Koordinate `INT()` -- eine Ausweich-Spur. Dazu
+meldete sich `POLYGON_OUTLINE` als `POLYGON`. `vm_grafik::polygon_punkte`
+liest jetzt Zahlen, Paare `(x, y)` und VEC2, prueft Paarigkeit und drei
+Punkte mit dem richtigen Befehlsnamen. Pruefung `grafik/polygon_punkte`;
+Gegenproben (Kommazahlen abgelehnt, alter Name) fallen je an ihrem Fall.

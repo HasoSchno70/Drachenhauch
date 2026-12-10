@@ -303,8 +303,8 @@ Colours are given as a 24-bit INTEGER (`&HRRGGBB`), most easily via `RGB(r, g, b
 | `BEZIER3(x1, y1, k1x, k1y, k2x, k2y, x2, y2[, color[, width]])` | cubic Bézier curve with two control points (S-curves, connecting lines between nodes) |
 | `TRIANGLE(x1, y1, x2, y2, x3, y3[, color])` | filled triangle |
 | `TRIANGLE_OUTLINE(x1, y1, x2, y2, x3, y3[, color[, width]])` | triangle as outline only — formerly `TRIANGLEOUTLINE` |
-| `POLYGON(points[, color])` | filled polygon — `points` is an `ARRAY OF INTEGER` with `[x1, y1, x2, y2, …]` (at least 3 points) |
-| `POLYGON_OUTLINE(points[, color[, width]])` | polygon as outline only — formerly `POLYGONOUTLINE` |
+| `POLYGON(points[, color])` | filled polygon — `points` is an array `[x1, y1, x2, y2, …]` or a list of points `[(x1, y1), (x2, y2), …]` (VEC2 too), at least 3 points; decimals lose their fraction as with every drawing command |
+| `POLYGON_OUTLINE(points[, color[, width]])` | polygon as outline only, `points` as with `POLYGON` — formerly `POLYGONOUTLINE` |
 | `ELLIPSE(x1, y1, x2, y2[, color])` | filled ellipse, fitted into the bounding box |
 | `ELLIPSE_OUTLINE(x1, y1, x2, y2[, color[, width]])` | ellipse as outline only — formerly `ELLIPSEOUTLINE` |
 | `ARC(x1, y1, x2, y2, start_rad, end_rad[, color[, width]])` | arc segment in the bounding box; angles in radians, counter-clockwise. `width` (float, optional) = stroke width; without it 1px (independent of zoom), with it scaled with the `CAMERA_SET` zoom like `LINEW`/`SPLINE` |

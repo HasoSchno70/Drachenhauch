@@ -269,7 +269,7 @@ SUB szene()
     NEXT
     DIM j AS Juwel
     FOR EACH j IN juwelen
-        IF j.da THEN POLYGON([INT(j.x), INT(j.y) - 8, INT(j.x) + 8, INT(j.y), INT(j.x), INT(j.y) + 8, INT(j.x) - 8, INT(j.y)], RGB(120, 230, 255))
+        IF j.da THEN POLYGON([(j.x, j.y - 8), (j.x + 8, j.y), (j.x, j.y + 8), (j.x - 8, j.y)], RGB(120, 230, 255))
     NEXT
     DIM w AS Waechter
     FOR EACH w IN waechter

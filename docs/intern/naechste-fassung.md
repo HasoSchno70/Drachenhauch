@@ -29,6 +29,12 @@ Was bis 2026.61 hier stand, ist in die Notizen der jeweiligen Fassung
   libheif-plugin-libde265`; zur Laufzeit geladen, ohne sie startet dhrt wie
   immer). Englisch: *HEIC is now read on macOS (ImageIO) and Linux (the
   system's libheif with its libde265 plugin) as well.*
+
+- **POLYGON nimmt Kommazahlen und Punkte.** `POLYGON`/`POLYGON_OUTLINE`
+  lehnten alles außer einem `ARRAY OF INTEGER` ab; jetzt gehen Kommazahlen
+  (wie bei jedem Zeichenbefehl ohne Nachkommastellen), Paare `(x, y)` und
+  VEC2. Bestehende Programme ändern sich nicht. Englisch: *`POLYGON` and
+  `POLYGON_OUTLINE` accept decimals, pairs `(x, y)` and VEC2 as points.*
   Englisch: *Photos now stand upright by their EXIF orientation: `LOADIMAGE`
   and `IMAGE_FROM_BUFFER` turn and mirror them as the tag says (width and
   height swap for portrait photos). A program that turned them itself by
