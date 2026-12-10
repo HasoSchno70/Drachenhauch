@@ -22,6 +22,7 @@ die deutschen bleiben gültig.
 | `dhrt doku` | `dhrt docs` |
 | `dhrt paket` | `dhrt package` |
 | `dhrt modul` | `dhrt module` |
+| `dhrt ki`, `befehle`, `voll` | `dhrt ai`, `commands`, `full` |
 | `--bilder`, `--schnell`, `--zeitgrenze`, `--fall` | `--frames`, `--quick`, `--timeout`, `--case` |
 | `--pruefen`, `--einruecken`, `--schreibweise` | `--check`, `--indent`, `--spelling` |
 | `--voll`, `--mit-daten`, `--symbol`, `--fenster`, `--konsole` | `--full`, `--with-data`, `--icon`, `--window`, `--console` |
@@ -549,6 +550,82 @@ auflistet, verspricht etwas, das beim nächsten Umbau verschwindet.
 braucht sie nicht). Die Referenz liest den Text deshalb über den
 Symbol-Scanner (`symbole.rs`), der die Zeilen behält. Bis 2026-09-06 lag das
 Werkzeug als `dhrun.py --doku` in Python — genau aus diesem Grund.
+
+## `dhrt ki` — für KI-Assistenten
+
+```bash
+dhrt ki -o AGENTS.md
+dhrt ki befehle json_get
+dhrt ki voll -o alles.md
+```
+
+Die erste Zeile schreibt den Leitfaden in die Anweisungen des Projekts, die
+zweite schlägt Befehle nach (Modul oder Namensteil), die dritte nimmt jeden
+Befehl mit Signatur dazu. Der Leitfaden ist [KI-Assistenten](ki.md) in der Fassung dieser Laufzeit
+(deutsch oder englisch nach der Sprache des Systems, `DHRT_LANG`). Die
+Befehlsliste kommt aus dem eingebauten Index: genau die Befehle, die diese
+Laufzeit kennt, ohne alte Zweitnamen, nach Modul geordnet mit dem passenden
+`IMPORT`. Die Website legt `dhrt ki voll` englisch als `llms-small.txt` ab.
+Kein Befehl passt: Rückgabe 1.
+
+## `dhrt mcp` — Server für KI-Assistenten
+
+`dhrt mcp` spricht das Model Context Protocol auf stdin/stdout (eine
+JSON-RPC-Nachricht je Zeile). Ein KI-Assistent, der ihn kennt, muss
+Drachenhauch nicht mehr raten, sondern fragt die Laufzeit:
+
+| Werkzeug | Was es tut |
+|---|---|
+| `guide` | der Leitfaden für KI-Assistenten (wie `dhrt ki`) in der Fassung dieser Laufzeit |
+| `commands` | Befehle nachschlagen (`words`: Modul oder Teil des Namens, wie `dhrt ki befehle`); ein genauer Name bringt die ganze Beschreibung |
+| `check` | übersetzen ohne auszuführen (`code` oder `path`, wie `dhrt --check`), Befunde als `datei:zeile: Art: Meldung` |
+| `run` | ein Programm laufen lassen (`code` oder `path`, `args`, `input`, `frames`, `timeout`): Rückgabe, Ausgabe, Fehler; öffnet es ein Fenster, endet es nach `frames` Bildern (Vorgabe 60) und das letzte Bild kommt als PNG zurück |
+
+`run` startet `dhrt run` wie `dhrt test` ein Programm: ohne Tastatur, Maus
+und Zwischenablage des Nutzers (`DHRT_NO_INPUT`, `DHRT_CLIPBOARD=privat`),
+nach `timeout` Sekunden (Vorgabe 20) abgebrochen. `code` läuft in einem
+leeren Ordner auf Zeit; ein Programm mit IMPORTs oder Bildern speichert der
+Assistent als Datei und gibt `path`. Ob ein Werkzeug laufen darf, fragt der
+Assistent wie bei jedem MCP-Server nach seinen eigenen Regeln.
+
+Eintragen -- in Claude Code mit dem ersten Befehl, in VS Code
+(Datei mcp.json im Ordner .vscode) mit dem ersten Block, in Claude Desktop, Cursor und
+Windsurf (`mcpServers`) mit dem zweiten. Die VS-Code-Erweiterung meldet den
+Server selbst an (ab VS Code 1.101), Copilot sieht ihn dann ohne Eintrag.
+
+```bash
+claude mcp add drachenhauch -- dhrt mcp
+```
+
+```json
+{
+  "servers": {
+    "drachenhauch": { "type": "stdio", "command": "dhrt", "args": ["mcp"] }
+  }
+}
+```
+
+```json
+{
+  "mcpServers": {
+    "drachenhauch": { "command": "dhrt", "args": ["mcp"] }
+  }
+}
+```
+
+Liegt `dhrt` nicht im PATH, steht statt `dhrt` der volle Pfad da.
+
+## `dhrt dap` — Debugger für Editoren
+
+```bash
+dhrt dap
+```
+
+Spricht das Debug Adapter Protocol auf stdin/stdout und startet das
+Programm unter `dhrt debug`: Haltepunkte (mit Bedingung, Trefferzahl,
+Logpunkt), Schritte, Stapel, Variablen, Ausdrücke, Setzen im Halt. Der
+Editor startet ihn selbst -- die VS-Code-Erweiterung bei F5. Was er im
+Einzelnen kann: [Sprachserver, Debugger + VS Code](lsp.md#debugger-dhrt-dap).
 
 ## `dhrt --check` — übersetzen ohne auszuführen
 

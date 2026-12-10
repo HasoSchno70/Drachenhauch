@@ -1,0 +1,150 @@
+' Ein Client fuer `dhrt dap`: gerahmt senden, auf Antworten und Ereignisse warten.
+'
+' Der Adapter laeuft als Kind (PROCESS_START). PROCESS_READ$ liefert
+' zeilenweise, ein DAP-Rumpf endet aber nicht mit einem Zeilenumbruch -- er
+' kommt erst mit der Kopfzeile der naechsten Nachricht. Wer auf eine Nachricht
+' wartet, die noch fehlt, schickt darum eine harmlose Anfrage `threads`
+' hinterher: ihre Antwort schiebt die wartende heraus (`daWarten`). Am Ende
+' schliesst `daEnde` den Eingang, dann kommt auch die letzte.
+'
+' Zerlegt wird an den Kopfzeilen, nicht ueber Content-Length (die zaehlt
+' Bytes, der Text hier Zeichen).
+IMPORT "json"
+DIM daProzess AS INTEGER : daProzess = -1
+DIM daSeq AS INTEGER : daSeq = 0
+DIM daAlles AS STRING : daAlles = ""
+DIM daCode AS INTEGER : daCode = -1
+
+SUB daStart()
+    daProzess = PROCESS_START("dhrt", "dap")
+    daAlles = ""
+END SUB
+
+' Ein Text als JSON-Zeichenkette (Anfuehrungszeichen, Rueckstrich).
+FUNCTION daText$(t AS STRING) AS STRING
+    DIM s AS STRING : s = REPLACE$(t, CHR$(92), CHR$(92) + CHR$(92))
+    s = REPLACE$(s, CHR$(34), CHR$(92) + CHR$(34))
+    RETURN CHR$(34) + s + CHR$(34)
+END FUNCTION
+
+' Eine Anfrage; liefert ihre seq.
+FUNCTION daFragen(befehl AS STRING, args AS STRING) AS INTEGER
+    daSeq = daSeq + 1
+    DIM json AS STRING
+    json = "{""seq"":" + STR$(daSeq) + ",""type"":""request"",""command"":""" + befehl + """,""arguments"":" + args + "}"
+    DIM nl AS STRING : nl = CHR$(13) + CHR$(10)
+    PROCESS_WRITE(daProzess, "Content-Length: " + STR$(BUFFER_LEN(BUFFER_FROM_STRING(json))) + nl + nl + json)
+    RETURN daSeq
+END FUNCTION
+
+' Alles lesen, was gerade da ist.
+SUB daLesen()
+    DIM leer AS INTEGER : leer = 0
+    WHILE leer < 3
+        DIM teil AS STRING : teil = PROCESS_READ$(daProzess)
+        IF teil <> "" THEN
+            daAlles = daAlles + teil
+            leer = 0
+        ELSE
+            leer = leer + 1
+            SLEEP(10)
+        END IF
+    WEND
+END SUB
+
+' Die vollstaendig angekommenen Ruempfe, in der Reihenfolge des Stroms.
+FUNCTION daRuempfe() AS ARRAY OF STRING
+    DIM aus AS ARRAY OF STRING
+    DIM trenner AS STRING : trenner = CHR$(13) + CHR$(10) + CHR$(13) + CHR$(10)
+    DIM stellen AS ARRAY OF STRING : stellen = SPLIT$(daAlles, "Content-Length:")
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(stellen) - 1
+        DIM wo AS INTEGER : wo = INSTR(stellen[k], trenner)
+        IF wo < 0 THEN CONTINUE
+        DIM r AS STRING : r = TRIM$(MID$(stellen[k], wo + 4))
+        IF r <> "" THEN ARRAY_PUSH(aus, r)
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Sucht unter den Ruempfen: eine Antwort auf `seq` (seq >= 0) oder das
+' n-te Ereignis `name` (ab 0). Ohne Treffer ein leeres Objekt.
+FUNCTION daSuchen(seq AS INTEGER, name AS STRING, n AS INTEGER) AS JSON_HANDLE
+    DIM ruempfe AS ARRAY OF STRING : ruempfe = daRuempfe()
+    DIM gezaehlt AS INTEGER : gezaehlt = 0
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(ruempfe) - 1
+        DIM h AS JSON_HANDLE : h = JSON_PARSE(ruempfe[k])
+        DIM art AS STRING : art = JSON_GET_STRING(h, "type")
+        IF seq >= 0 THEN
+            IF art = "response" THEN
+                IF JSON_GET_INT(h, "request_seq") = seq THEN RETURN h
+            END IF
+        ELSEIF art = "event" THEN
+            IF JSON_GET_STRING(h, "event") = name THEN
+                IF gezaehlt = n THEN RETURN h
+                gezaehlt = gezaehlt + 1
+            END IF
+        END IF
+    NEXT
+    RETURN JSON_PARSE("{}")
+END FUNCTION
+
+' Wartet (hoechstens 20 s) auf eine Antwort bzw. ein Ereignis; schiebt mit
+' `threads` nach, solange es fehlt.
+FUNCTION daWarten(seq AS INTEGER, name AS STRING, n AS INTEGER) AS JSON_HANDLE
+    DIM t0 AS INTEGER : t0 = MILLIS()
+    WHILE MILLIS() - t0 < 20000
+        daLesen()
+        DIM h AS JSON_HANDLE : h = daSuchen(seq, name, n)
+        IF JSON_HAS(h, "type") THEN RETURN h
+        IF NOT PROCESS_RUNNING(daProzess) THEN
+            daLesen()
+            RETURN daSuchen(seq, name, n)
+        END IF
+        DIM schub AS INTEGER : schub = daFragen("threads", "{}")
+        SLEEP(30)
+    WEND
+    RETURN JSON_PARSE("{}")
+END FUNCTION
+
+FUNCTION daAntwort(seq AS INTEGER) AS JSON_HANDLE
+    RETURN daWarten(seq, "", 0)
+END FUNCTION
+
+FUNCTION daEreignis(name AS STRING, n AS INTEGER) AS JSON_HANDLE
+    RETURN daWarten(-1, name, n)
+END FUNCTION
+
+' Was das Programm ausgegeben hat (alle output-Ereignisse der Art).
+FUNCTION daAusgabe$(art AS STRING) AS STRING
+    DIM aus AS STRING : aus = ""
+    DIM ruempfe AS ARRAY OF STRING : ruempfe = daRuempfe()
+    DIM k AS INTEGER
+    FOR k = 0 TO LEN(ruempfe) - 1
+        DIM h AS JSON_HANDLE : h = JSON_PARSE(ruempfe[k])
+        IF JSON_GET_STRING(h, "type") <> "event" THEN CONTINUE
+        IF JSON_GET_STRING(h, "event") <> "output" THEN CONTINUE
+        IF JSON_GET_STRING(h, "body.category") = art THEN aus = aus + JSON_GET_STRING(h, "body.output")
+    NEXT
+    RETURN aus
+END FUNCTION
+
+' Eingang schliessen, auf das Ende warten, den Rest lesen.
+SUB daEnde()
+    PROCESS_CLOSE_INPUT(daProzess)
+    DIM leer AS INTEGER : leer = 0
+    DIM t0 AS INTEGER : t0 = MILLIS()
+    WHILE leer < 5 AND MILLIS() - t0 < 30000
+        DIM teil AS STRING : teil = PROCESS_READ$(daProzess)
+        IF teil <> "" THEN
+            daAlles = daAlles + teil
+            leer = 0
+        ELSEIF NOT PROCESS_RUNNING(daProzess) THEN
+            leer = leer + 1
+        END IF
+        SLEEP(20)
+    WEND
+    IF PROCESS_RUNNING(daProzess) THEN PROCESS_KILL(daProzess)
+    daCode = PROCESS_CODE(daProzess)
+END SUB

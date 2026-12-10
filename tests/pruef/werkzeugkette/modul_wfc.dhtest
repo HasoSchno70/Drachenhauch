@@ -5,7 +5,7 @@
 ' System gleich ist: ob jede Regel in der Ausgabe gilt, und genaue Werte,
 ' die nur an den Regeln haengen. Das Verfahren pruefen dazu die Rust-Tests
 ' in src/synth.rs. Das Release baut das Modul fuer alle Systeme
-' (release.yml, Job modul_wfc).
+' (modul-release.yml, Tag modul-wfc-<n>).
 --- langsam
 
 === kacheln mit kanten

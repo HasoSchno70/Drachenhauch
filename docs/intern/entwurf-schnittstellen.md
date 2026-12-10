@@ -1,5 +1,17 @@
 # Entwurf: Schnittstellen (INTERFACE / IMPLEMENTS)
 
+> **Stand 08.12.2026: Weg C ist gebaut** -- `INTERFACE … END INTERFACE`,
+> `CLASS … IMPLEMENTS`, Regeln 1 bis 9 aus Abschnitt 4 (beschrieben in
+> [sprache.md](../sprache.md#schnittstellen-interface-und-implements),
+> Prüfsammlung `tests/pruef/sprache/schnittstellen.dhtest`, Beispiel
+> `examples/227_schnittstellen.dh`). Die Laufzeit führt die Zusagen einer
+> Klasse hinter ihren Vorfahren in `Layout::vorfahren`; `IS`, die Prüfung
+> einer Zuweisung und `ARRAY OF` brauchten dafür keinen neuen Weg. Offen
+> aus Regel 8: benannte Argumente bei Methoden gehen auch über eine
+> Schnittstelle noch nicht. Eine falsche Zuweisung an eine Schnittstelle
+> meldet `--check` wie bei Klassen als Warnung, nicht als Fehler.
+> Der Rest des Papiers ist der Stand davor.
+
 > **Stand 22.10.2026: Weg B und Weg F sind gebaut** (Klassentypen werden
 > geprüft; der Maschinencode kennt mehrere Klassen an einer Stelle,
 > Abschnitt 4), Weg C bis E nicht. **Die Proben für Weg C sind gemacht**
@@ -286,8 +298,9 @@ Die Regeln:
 8. **Aufruf über eine Schnittstelle:** Nur ihre Mitglieder sind erlaubt
    (Fehler, nicht Warnung). Weil die Form feststeht, geht hier `BYREF`, das
    bei Methoden heute nur mit bekannter Klasse geht. Benannte Argumente
-   gehen bei Methoden heute gar nicht („Named-Args nur bei
-   SUB/FUNCTION/NEW“); über eine Schnittstelle wären sie möglich. Ein Feld
+   gingen bei Methoden zuerst gar nicht („Named-Args nur bei
+   SUB/FUNCTION/NEW“); seit 2026.62 gehen sie mit den Namen der
+   Schnittstelle (und bei jedem Objekt mit bekanntem Typ). Ein Feld
    ist über die Schnittstelle nicht erreichbar.
 9. `z.zeichnen` ohne Klammern ist wie heute eine gebundene Methode.
 

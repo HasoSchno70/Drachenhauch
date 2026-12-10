@@ -232,12 +232,21 @@ PRINT "genug verweise "; geprueft > 1200
 PRINT "tote verweise "; tot
 PRINT "verweise auf md "; mdVerweise
 PRINT "llms.txt "; FILEEXISTS("site/llms.txt"); ", voll "; FILEEXISTS("site/llms-full.txt")
+' llms-small.txt erzeugt die Laufzeit selbst (`dhrt ki voll`), englisch --
+' dhrt test spielt ein deutsches System, website.dh muss also umschalten.
+DIM klein AS STRING : klein = READALL$("site/llms-small.txt")
+PRINT "klein englisch "; INSTR(klein, "# Drachenhauch for AI assistants") >= 0; " "; INSTR(klein, "## All commands") >= 0
+PRINT "klein mit befehlen "; INSTR(klein, "GUI_WINDOW(") >= 0
+PRINT "llms nennt klein "; INSTR(READALL$("site/llms.txt"), "/llms-small.txt") >= 0
 --- erwartet
 genug seiten TRUE
 genug verweise TRUE
 tote verweise 0
 verweise auf md 0
 llms.txt TRUE, voll TRUE
+klein englisch TRUE TRUE
+klein mit befehlen TRUE
+llms nennt klein TRUE
 
 === die spielwiese kommt mit und wird verlinkt
 ' --spielwiese ORDNER: der Bau aus rust/build_wasm.py (hier Attrappen) landet

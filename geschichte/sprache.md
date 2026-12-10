@@ -1493,3 +1493,103 @@ als geerbt an, noch vor dem globalen Namen. So hiess `Bild("symbol.png")`
 Cover-Kachel ein Feld `bild` hat (Buch "Fenster, Formulare, Daten",
 Kapitel 23). Geerbt ist jetzt nur, was eine Klasse der EXTENDS-Kette hat;
 steht eine Elternklasse nicht im Quelltext, bleibt es bei jeder Klasse.
+
+## Schnittstellen: INTERFACE und IMPLEMENTS (2026-12-08)
+
+Der Entwurf (`docs/intern/entwurf-schnittstellen.md`) wog drei Wege ab;
+gebaut ist Weg C: eine Schnittstelle ist im Programm eine Klasse mit
+`is_interface`, ohne Felder und ohne Methoden, nur mit Koepfen (in
+`abstracts`). `CLASS K EXTENDS B IMPLEMENTS I, J` traegt die Zusagen in
+`interfaces`, `INTERFACE I EXTENDS A, B` dort seine Eltern. Die Laufzeit
+haengt die transitiven Zusagen HINTER die Elternkette an
+`Layout::vorfahren` (`model::programm_bauen`) -- damit gelten
+`klasse_pruefen` (Zuweisung, Parameter, Rueckgabe), `IS`, `KLASSEN` und die
+Kovarianz von `ARRAY OF`/`MAP OF` ohne einen neuen Weg in der VM. Der
+Compiler prueft beim Uebersetzen: jede zugesagte Methode da und in GENAU
+der Form (Parameterzahl, Typen, BYREF, `...`, SUB/FUNCTION, Rueckgabe;
+nur die Namen der Parameter duerfen abweichen), Geerbtes zaehlt, eine
+Klasse mit offenem ABSTRACT darf den Rest ihren Unterklassen ueberlassen.
+Ueber einen Platz vom Typ einer Schnittstelle sind nur deren Mitglieder
+erreichbar -- ein Compile-FEHLER, keine Warnung, weil sonst die Haelfte der
+Klassen das Mitglied haette und die andere nicht.
+
+Funde unterwegs:
+
+- **`stammt_ab` und `passt_nie`.** Der Compiler fragte die Elternkette;
+  `DIM z AS Zeichenbar = NEW Kreis()` waere eine Warnung "bricht beim
+  Laufen ab" gewesen. Jetzt kennt `stammt_ab` die Zusagen, und `verwandt`
+  fragt fuer `passt_nie`, ob es eine Klasse gibt, die beides ist (zwei
+  Schnittstellen sind nur dann fremd, wenn keine Klasse beide zusagt).
+- **Maschinencode.** `familie_des_typs` liest aus dem Typ eines Platzes
+  die Lage seiner Objekte; fuer eine Schnittstelle waere das die Lage der
+  Schnittstelle selbst (keine Felder). Sie gilt dort jetzt wie ein Platz
+  ohne Typ, ein Feld vom Typ einer Schnittstelle bleibt der VM, beim
+  Speichern in ein solches Lokal wird keine Familie verlangt;
+  `methoden_tafel` laesst Schnittstellen aus. Diese drei Waechter sind
+  VORSORGE: kein Programm liess sich finden, an dem sie etwas aendern --
+  auch alle drei zusammen verfaelscht rechnet die Schleife ueber Lokale,
+  Parameter und Felder vom Typ einer Schnittstelle gleich und auf
+  demselben Weg. Felder ueber eine Schnittstelle sind schon ein
+  Compile-Fehler, Methodenaufrufe und `IS` laufen dynamisch. Wer
+  `familie_des_typs` einmal fuer mehr nutzt, findet die Regel in
+  CLAUDE.md. Eine Falle beim Messen: die Sonde `j2.dh` war in einer
+  Schleife von Varianten ueberschrieben worden -- der erste "Beweis"
+  (64 Ausstiege ohne die Waechter) lief an der falschen Datei.
+- **Koepfe in den Werkzeugen.** Ein Kopf ohne END SUB brachte drei
+  Werkzeuge durcheinander: `symbole.rs` liess den Kopf bis zum naechsten
+  END SUB der folgenden Klasse reichen, `dhrt fmt` rueckte nach jedem Kopf
+  weiter ein, und die Schreibweise-Pruefung hielt das Wort INTERFACE fuer
+  eine Variable `interface`. Alle drei kennen jetzt den Block.
+- **Kontextwort.** INTERFACE und IMPLEMENTS sind keine KEYWORDS (wie
+  ABSTRACT): `interface` ist nur am Anfang einer Anweisung mit einem
+  folgenden Namen ein Kopf, ein SUB oder eine Variable dieses Namens
+  bleibt moeglich. Die Probe dafuer brauchte einen Aufruf `interface` als
+  LETZTE Zeile: mitten im Text zieht der Lexer Leerzeilen zusammen, und
+  ohne die Namensbedingung fiel nichts auf.
+- **Meldungen.** Erst mit `{}` fuer "Klasse"/"Schnittstelle" gebaut -- der
+  englische Katalog verlor dabei die alte Vorlage ("verwaist"). Jetzt je
+  Fall ein ganzes Literal; 28 neue Vorlagen in `daten/meldungen.en.txt`.
+
+Pruefung: `tests/pruef/sprache/schnittstellen.dhtest` (24 Faelle), auch mit
+`DHRT_JIT=aus` und `DHRT_CHECK_TYPES=1`. Gegenproben: vorfahren,
+`stammt_ab`, `verwandt`, fehlende Methode, Form, Aufschub bei ABSTRACT,
+geerbte Koepfe, nur eigene Mitglieder, NEW, Laufzeitmeldung, Namensraum,
+.dhc-Laden, Symbole, fmt, Schreibweise, `CODE_SYMBOLS$`, `CODE_CLASSES$`
+und der Kontext des Kopfes fallen je an ihrem Fall.
+Die drei Waechter im Maschinencode fallen nicht (siehe oben); der Fall
+"schleife ganz im maschinencode" haelt fest, dass eine solche Schleife
+im Maschinencode bleibt (`--- stderr` der Statistik).
+
+Offen: benannte Argumente beim Aufruf ueber eine Schnittstelle (die
+Parameternamen der Klasse duerfen abweichen, welche gelten?).
+
+## Benannte Argumente an Methoden (2026-12-10)
+
+Offener Punkt aus den Schnittstellen (Entwurf, Punkt 8): `obj.methode(name:
+wert)` meldete "Named-Args nur bei SUB/FUNCTION/NEW", der Aufruf in der
+eigenen Klasse "Named-Args bei Methoden-Call nicht unterstuetzt". Die
+Begruendung im Handbuch ("die Klasse steht erst zur Laufzeit fest") galt nur
+halb: den Typ, den das Objekt beim Uebersetzen hat, kennt der Compiler
+(`statischer_typ`), und bei einer Schnittstelle steht der Kopf fest.
+
+- **Woher die Namen kommen:** aus der Signatur dieses Typs
+  (`find_method_sig`), ueber eine Schnittstelle aus ihrem Kopf -- die
+  Klasse dahinter darf ihre Parameter anders nennen (das durfte sie schon,
+  `gleiche_form` vergleicht nur Typen). Laesst eine abstrakte Klasse einen
+  Kopf ihrer Schnittstelle offen, fragt der Compiler die Schnittstelle
+  (`zusagen`). Geordnet wird wie bei NEW (`resolve_args_with_sig`), danach
+  ist es ein Aufruf nach Stellen (`methode_rufen_aktionen`, BYREF wie
+  bisher) -- die Laufzeit merkt nichts.
+- **Vorgaben** setzt der Aufrufer aus der Signatur des Typs ein; eine
+  Unterklasse mit anderer Vorgabe bekommt bei einer Luecke die des Typs.
+  Ausdrucks-Vorgaben bleiben beim Gerufenen (Nil-Platzhalter wie bei
+  Funktionen).
+- Ebenso `SUPER.methode(name: ...)` und `methode(name: ...)`/
+  `Self.methode(name: ...)` in der eigenen Klasse.
+- **Bleibt ein Fehler**, mit eigener Meldung: ein Objekt ohne bekannten Typ
+  (`t[0]` aus einem TUPLE) und Methoden von Werten, die keine Klassen sind
+  (`s.length(n: 1)`).
+
+Pruefung: vier Faelle in `sprache/named_args`; Gegenproben (Methode wie
+frueher abgelehnt, abstrakte Klasse ohne Blick in die Schnittstelle, eigene
+Klasse wie frueher) fallen je an den neuen Faellen.

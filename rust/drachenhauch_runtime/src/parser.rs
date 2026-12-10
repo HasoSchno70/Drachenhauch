@@ -444,6 +444,7 @@ impl Parser {
             Tt::Dot if !self.with_stack.is_empty() => self.dot_assign_in_with(),
             Tt::Ident if sval(self.peek(0)) == "declare" && matches!(self.tt(1), Tt::Sub | Tt::Function)
                 => self.declare_lib(),
+            Tt::Ident if self.ist_interface_kopf() => self.interface_decl(),
             Tt::Ident if self.ist_do_schleife() => self.do_loop(),
             Tt::Ident if self.is_assignment_lookahead() => self.assign(),
             Tt::Lparen if self.is_tuple_assign_lookahead() => self.tuple_assign(),
@@ -1938,9 +1939,22 @@ impl Parser {
         if self.matches(Tt::Extends) {
             parent = Some(sval(&self.expect(Tt::Ident, "Erwartet Elternklassen-Name nach EXTENDS")?));
         }
-        if (self.check(Tt::Ident) && matches!(sval(self.peek(0)).as_str(), "inherits" | "implements"))
+        // IMPLEMENTS ist wie ABSTRACT kein Schluesselwort: nur hier im Kopf
+        // einer Klasse hat es Bedeutung, eine Variable `implements` bleibt.
+        let mut interfaces = Vec::new();
+        if self.check(Tt::Ident) && sval(self.peek(0)) == "implements" {
+            self.pos += 1;
+            interfaces = self.namensliste("IMPLEMENTS")?;
+            if self.check(Tt::Extends) {
+                return self.err("Erst EXTENDS, dann IMPLEMENTS: CLASS Kreis EXTENDS Form IMPLEMENTS Zeichenbar");
+            }
+        }
+        if (self.check(Tt::Ident) && sval(self.peek(0)) == "inherits")
             || self.check(Tt::Colon) && self.tt(1) == Tt::Ident && self.tt(2) == Tt::Newline {
             return self.err("Eine Klasse erbt mit EXTENDS: CLASS Hund EXTENDS Tier");
+        }
+        if self.check(Tt::Comma) && parent.is_some() {
+            return self.err("Eine Klasse hat nur eine Elternklasse. Mehrere Vertraege sagt sie mit IMPLEMENTS zu: CLASS Kreis EXTENDS Form IMPLEMENTS Zeichenbar, Speicherbar");
         }
         self.consume_terminator()?;
         let mut fields = Vec::new();
@@ -1995,7 +2009,130 @@ impl Parser {
         self.end_wort(Tt::Class, "CLASS")?;
         self.consume_terminator()?;
         Ok(Node::ClassDecl { name, parent, fields, methods, is_struct: false, statics,
-                             properties, abstracts })
+                             properties, abstracts, interfaces, is_interface: false })
+    }
+
+    /// `Name, Name, alias.Name` hinter IMPLEMENTS bzw. EXTENDS einer
+    /// Schnittstelle. Ein Punkt-Name geht unveraendert weiter, wie bei
+    /// `parse_type` -- `namensraum.rs` bildet ihn ab.
+    fn namensliste(&mut self, nach: &str) -> R<Vec<String>> {
+        let mut namen = Vec::new();
+        loop {
+            let tok = self.expect(Tt::Ident, &format!("Erwartet den Namen einer Schnittstelle nach {}", nach))?;
+            let mut n = sval(&tok);
+            if self.tt(0) == Tt::Dot && self.tt(1) == Tt::Ident {
+                n = format!("{}.{}", n, sval(self.peek(1)));
+                self.pos += 2;
+            }
+            namen.push(n);
+            if !self.matches(Tt::Comma) { return Ok(namen); }
+        }
+    }
+
+    /// Steht hier `INTERFACE Name` (am Anfang einer Anweisung)? INTERFACE ist
+    /// kein Schluesselwort -- `DIM interface AS INTEGER` und
+    /// `interface = 3` bleiben erlaubt.
+    fn ist_interface_kopf(&self) -> bool {
+        self.check(Tt::Ident) && sval(self.peek(0)) == "interface" && self.tt(1) == Tt::Ident
+            && (matches!(self.tt(2), Tt::Newline | Tt::Colon | Tt::Eof | Tt::Extends)
+                // `INTERFACE I IMPLEMENTS J` -- erkannt, damit die Meldung
+                // auf EXTENDS zeigt statt auf fehlende Klammern.
+                || self.tt(2) == Tt::Ident && sval(self.peek(2)) == "implements")
+    }
+
+    /// `INTERFACE Name [EXTENDS A, B]` ... `END INTERFACE`: ein Vertrag aus
+    /// Koepfen (SUB, FUNCTION, PROPERTY GET/SET), ohne Rumpf und ohne END
+    /// der einzelnen Koepfe.
+    fn interface_decl(&mut self) -> R<Node> {
+        self.pos += 1;
+        let name = sval(&self.expect(Tt::Ident, "Erwartet den Namen der Schnittstelle nach INTERFACE")?);
+        let interfaces = if self.matches(Tt::Extends) { self.namensliste("EXTENDS")? } else { Vec::new() };
+        if self.check(Tt::Ident) && sval(self.peek(0)) == "implements" {
+            return self.err("Eine Schnittstelle erbt mit EXTENDS: INTERFACE Element EXTENDS Zeichenbar, Speicherbar");
+        }
+        self.consume_terminator()?;
+        let mut methods = Vec::new();
+        let mut properties = Vec::new();
+        let mut abstracts = Vec::new();
+        let ohne_end = |wort: &str| format!(
+            "In einer Schnittstelle steht nur der Kopf -- END {} entfaellt (der Rumpf kommt in die Klasse, die sie zusagt)", wort);
+        loop {
+            if self.at_end() { return self.err("END INTERFACE erwartet, Programmende erreicht"); }
+            if self.check(Tt::Newline) || self.check(Tt::Colon) { self.pos += 1; continue; }
+            if self.check(Tt::End) {
+                match self.tt(1) {
+                    Tt::Sub => return self.err(&ohne_end("SUB")),
+                    Tt::Function => return self.err(&ohne_end("FUNCTION")),
+                    Tt::Property => return self.err(&ohne_end("PROPERTY")),
+                    _ => {}
+                }
+                if self.tt(1) == Tt::Ident && sval(self.peek(1)) == "interface" {
+                    self.pos += 2;
+                    break;
+                }
+                let a = self.peek(1);
+                let anders = a.tt.name();
+                return Err(ParseError {
+                    // Derselbe Wortlaut wie `end_wort` -- eine Vorlage im Englischen.
+                    msg: if anders.chars().all(|c| c.is_ascii_uppercase()) && !matches!(a.tt, Tt::Newline | Tt::Eof) {
+                        format!("END {} fehlt -- hier steht END {}, aber das {} davor ist noch offen", "INTERFACE", anders, "INTERFACE")
+                    } else { format!("Erwartet END {}", "INTERFACE") },
+                    line: a.line, col: a.col });
+            }
+            if self.check(Tt::Sub) || self.check(Tt::Function) {
+                let (z, sp) = (self.peek(0).line, self.peek(0).col);
+                let (decl, mname) = self.abstract_decl()?;
+                if mname == "init" {
+                    return Err(ParseError { msg: "Init gehoert nicht in eine Schnittstelle -- wie ein Objekt entsteht, bestimmt die Klasse".into(),
+                                            line: z, col: sp });
+                }
+                abstracts.push(mname);
+                methods.push(decl);
+            } else if self.check(Tt::Property) {
+                self.pos += 1;
+                let kind_tok = self.peek(0).clone();
+                let kind = sval(&kind_tok);
+                if kind_tok.tt != Tt::Ident || (kind != "get" && kind != "set") {
+                    return self.err("Erwartet GET oder SET nach PROPERTY");
+                }
+                self.pos += 1;
+                let prop_name = sval(&self.expect(Tt::Ident, "Erwartet Property-Name")?);
+                let internal = format!("__{}_{}", kind, prop_name.to_lowercase());
+                let params = self.params()?;
+                let func = if kind == "get" {
+                    if !params.is_empty() { return self.err("PROPERTY GET nimmt keine Parameter"); }
+                    self.expect(Tt::As, "Erwartet AS <Rueckgabetyp> nach PROPERTY GET-Parametern")?;
+                    let return_type = self.parse_type()?;
+                    Node::FunctionDecl { name: internal.clone(), params, return_type, body: vec![] }
+                } else {
+                    if params.len() != 1 {
+                        return self.err("PROPERTY SET muss genau einen Parameter haben (den neuen Wert)");
+                    }
+                    Node::SubDecl { name: internal.clone(), params, body: vec![] }
+                };
+                self.consume_terminator()?;
+                properties.push(Node::PropertyDecl { name: prop_name, kind, func: Box::new(func.clone()) });
+                abstracts.push(internal);
+                methods.push(func);
+            } else {
+                match self.tt(0) {
+                    Tt::Dim => return self.err(
+                        "Felder (DIM) gibt es in einer Schnittstelle nicht -- dort stehen nur Koepfe von SUB, FUNCTION und PROPERTY"),
+                    Tt::Const | Tt::Static => return self.err(
+                        "Konstanten gibt es in einer Schnittstelle nicht -- dort stehen nur Koepfe von SUB, FUNCTION und PROPERTY"),
+                    Tt::Operator => return self.err(
+                        "Operatoren gibt es in einer Schnittstelle nicht -- dort stehen nur Koepfe von SUB, FUNCTION und PROPERTY"),
+                    _ => {}
+                }
+                if self.check(Tt::Ident) && sval(self.peek(0)) == "abstract" {
+                    return self.err("ABSTRACT entfaellt in einer Schnittstelle -- jeder Kopf dort ist schon nur angekuendigt");
+                }
+                return self.err("Unerwartet in INTERFACE (erlaubt: Koepfe von SUB, FUNCTION, PROPERTY GET/SET, ohne Rumpf)");
+            }
+        }
+        self.consume_terminator()?;
+        Ok(Node::ClassDecl { name, parent: None, fields: vec![], methods, is_struct: false, statics: vec![],
+                             properties, abstracts, interfaces, is_interface: true })
     }
 
     /// `ABSTRACT SUB Name(...)` / `ABSTRACT FUNCTION Name(...) AS Typ` --
@@ -2042,7 +2179,7 @@ impl Parser {
         self.consume_terminator()?;
         Ok(Node::ClassDecl { name, parent: None, fields, methods: vec![],
                              is_struct: true, statics: vec![], properties: vec![],
-                             abstracts: vec![] })
+                             abstracts: vec![], interfaces: vec![], is_interface: false })
     }
 
     /// `STRUCT name LAYOUT C [PACK n]`: Felder `name[ [n] ] AS typ`, mit oder

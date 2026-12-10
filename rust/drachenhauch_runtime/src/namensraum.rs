@@ -619,7 +619,7 @@ fn knoten(l: &mut Lauf, n: &mut Node) {
         // angefasst, damit Felder und Methoden sich nicht mit Modulnamen
         // vermischen. Ein Zugriff `alias.Klasse` bekommt in `qualifiziert`
         // eine eigene Meldung.
-        ClassDecl { name, parent, fields, methods, properties, .. } => {
+        ClassDecl { name, parent, fields, methods, properties, interfaces, .. } => {
             if let Some(alias) = l.hier.clone() {
                 let low = name.to_lowercase();
                 if l.module.get(&alias).map(|m| m.klassen.contains(&low)).unwrap_or(false) {
@@ -636,6 +636,8 @@ fn knoten(l: &mut Lauf, n: &mut Node) {
             // -- Glutfaden, 2026-10-16.
             let felder = klassen_felder(l.klassen, name, parent.as_deref());
             if let Some(pa) = parent { l.typ(pa); }
+            // `IMPLEMENTS kern.Zeichenbar` wie `EXTENDS kern.Knoten`.
+            for s in interfaces.iter_mut() { l.typ(s); }
             // Felder: nur die Typen, nicht die Feldnamen -- die gehoeren der
             // Klasse und haben mit dem Modul-Namensraum nichts zu tun.
             for f in fields.iter_mut() {

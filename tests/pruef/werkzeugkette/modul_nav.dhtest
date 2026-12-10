@@ -5,7 +5,7 @@
 ' Ausweichen (Gegenkurs, Hindernis-Figur, steckt, streifen, fliehen,
 ' folgen), Fehler und Grabstein, Englisch, das Beispiel examples/gaststube.
 ' Die Geometrie im Einzelnen pruefen die Rust-Tests in src/*.rs. Das
-' Release baut das Modul fuer alle Systeme (release.yml, Job modul_nav).
+' Release baut das Modul fuer alle Systeme (modul-release.yml, Tag modul-nav-<n>).
 --- langsam
 
 === netz wege und fragen

@@ -323,6 +323,7 @@ impl Ctx {
 }
 
 /// Signatur einer User-Funktion (fuer CALL_USER-Aufloesung + FUNCREF).
+#[derive(Clone)]
 struct FnSig {
     n_params: usize,
     n_required: usize,
@@ -366,6 +367,13 @@ struct ClassInfo {
     /// Methoden, die diese Klasse nur ANKUENDIGT (WP G). Eine Klasse, in der
     /// noch eine davon offen ist, laesst sich nicht mit NEW erzeugen.
     abstracts: std::collections::HashSet<String>,
+    /// `INTERFACE ... END INTERFACE`: ein Vertrag, keine Klasse -- kein NEW,
+    /// keine Felder, nur Koepfe (alle in `abstracts`).
+    is_interface: bool,
+    /// Bei einer Klasse die zugesagten Schnittstellen (IMPLEMENTS), bei einer
+    /// Schnittstelle die, von denen sie erbt (EXTENDS). Nur die direkt
+    /// genannten; den ganzen Kreis liefert `zusagen`.
+    interfaces: Vec<String>,
     compiled: Vec<(String, FuncTeile)>,    // method-name -> fertige Methode
 }
 
@@ -1536,7 +1544,7 @@ impl Compiler {
                     let o = o?;
                     if !o.ganz { return self.struct_schreiben(o, value); }
                 }
-                self.pruefe_feld_zuweisung(target, name, value);
+                self.pruefe_feld_zuweisung(target, name, value)?;
                 self.expr(target)?;
                 // `obj.x = obj.x + e`: wie bei IndexAssign.
                 let mut glieder: Vec<&Node> = Vec::new();
@@ -2022,7 +2030,227 @@ impl Compiler {
                 _ => None,
             };
         }
-        false
+        // Eine Schnittstelle "erbt" man durch die Zusage (IMPLEMENTS), auch
+        // ueber eine Vorfahrin oder eine Schnittstelle, die von ihr erbt.
+        self.ist_schnittstelle(basis) && self.zusagen(kind).iter().any(|s| s == basis)
+    }
+
+    /// Ist `name` eine Schnittstelle (`INTERFACE`)?
+    fn ist_schnittstelle(&self, name: &str) -> bool {
+        self.classes.get(name).is_some_and(|c| c.is_interface)
+    }
+
+    /// Alle Schnittstellen, die `klasse` zusagt -- selbst oder ueber eine
+    /// Vorfahrin, samt den Schnittstellen, von denen diese erben. Bei einer
+    /// Schnittstelle die, von denen sie erbt (ohne sie selbst).
+    fn zusagen(&self, klasse: &str) -> Vec<String> {
+        let mut offen: Vec<String> = Vec::new();
+        let mut cur = Some(klasse.to_string());
+        let mut tiefe = 0;
+        while let Some(cn) = cur {
+            let Some(ci) = self.classes.get(&cn) else { break };
+            offen.extend(ci.interfaces.iter().cloned());
+            tiefe += 1;
+            cur = if ci.parent_name.is_empty() || tiefe > 64 { None } else { Some(ci.parent_name.clone()) };
+        }
+        let mut raus: Vec<String> = Vec::new();
+        while let Some(s) = offen.pop() {
+            if s == klasse || raus.contains(&s) || raus.len() > 256 { continue; }
+            if let Some(si) = self.classes.get(&s) { offen.extend(si.interfaces.iter().cloned()); }
+            raus.push(s);
+        }
+        raus
+    }
+
+    /// Kann ein Objekt zugleich `a` und `b` sein? Unter Klassen heisst das:
+    /// eine stammt von der anderen ab. Mit einer Schnittstelle genuegt eine
+    /// Klasse, die beides ist -- `CLASS Kreis EXTENDS Form IMPLEMENTS
+    /// Zeichenbar` macht aus einer Variable `AS Form` ein moegliches
+    /// Zeichenbar.
+    fn verwandt(&self, a: &str, b: &str) -> bool {
+        self.stammt_ab(a, b) || self.stammt_ab(b, a)
+            || ((self.ist_schnittstelle(a) || self.ist_schnittstelle(b))
+                && self.classes.iter().any(|(k, ci)| !ci.is_interface && self.stammt_ab(k, a) && self.stammt_ab(k, b)))
+    }
+
+    /// Stimmt die Form zweier Koepfe ueberein (Parameterzahl und -typen,
+    /// BYREF, SUB oder FUNCTION und Rueckgabetyp)? Die Parameternamen
+    /// duerfen abweichen.
+    fn gleiche_form(&self, a: &FnSig, b: &FnSig) -> bool {
+        let t = |x: &str| {
+            let n = self.typ_norm(x).to_lowercase();
+            if n.is_empty() { "any".to_string() } else { n }
+        };
+        a.n_params == b.n_params && a.is_variadic == b.is_variadic
+            && a.param_byref == b.param_byref
+            && a.param_types.iter().zip(&b.param_types).all(|(x, y)| t(x) == t(y))
+            && a.return_type.is_empty() == b.return_type.is_empty()
+            && (a.return_type.is_empty() || t(&a.return_type) == t(&b.return_type))
+    }
+
+    /// Ein Kopf, wie man ihn schreibt -- fuer die Meldungen zu Schnittstellen.
+    fn kopf_text(&self, m: &str, sig: &FnSig) -> String {
+        let params: Vec<String> = sig.param_names.iter().enumerate().map(|(i, n)| {
+            let t = sig.param_types.get(i).map(|t| t.as_str()).unwrap_or("");
+            let byref = if sig.param_byref.get(i).copied().unwrap_or(false) { "BYREF " } else { "" };
+            if t.is_empty() || t.eq_ignore_ascii_case("any") { format!("{}{}", byref, n) }
+            else { format!("{}{} AS {}", byref, n, Self::typ_klartext(&self.typ_norm(t))) }
+        }).collect();
+        let (art, name) = if let Some(p) = m.strip_prefix("__get_") { ("PROPERTY GET", p) }
+            else if let Some(p) = m.strip_prefix("__set_") { ("PROPERTY SET", p) }
+            else if sig.return_type.is_empty() { ("SUB", m) } else { ("FUNCTION", m) };
+        let rueck = if sig.return_type.is_empty() { String::new() }
+            else { format!(" AS {}", Self::typ_klartext(&self.typ_norm(&sig.return_type))) };
+        format!("{} {}({}){}", art, name, params.join(", "), rueck)
+    }
+
+    /// Ein Mitglied, wie es im Quelltext heisst (`__get_name` ist die
+    /// PROPERTY `name`).
+    fn mitglied_anzeige(m: &str) -> String {
+        match m.strip_prefix("__get_").or_else(|| m.strip_prefix("__set_")) {
+            Some(p) => format!("PROPERTY {}", p),
+            None => m.to_string(),
+        }
+    }
+
+    /// Nach dem Registrieren aller Klassen: stimmen die Schnittstellen?
+    ///
+    /// Genannt werden duerfen nur Schnittstellen (und eine Klasse erbt nie
+    /// von einer), eine Schnittstelle bekommt die Koepfe ihrer Eltern dazu,
+    /// und jede fertige Klasse hat jeden zugesagten Kopf in genau der Form.
+    /// Eine Klasse mit offenem ABSTRACT darf den Rest ihren Unterklassen
+    /// lassen -- die erben die Zusage und werden selbst geprueft.
+    fn schnittstellen_pruefen(&mut self, reihe: &[(String, u32)]) -> Result<(), String> {
+        let gross = |n: &str| Self::typ_klartext(n);
+        for (name, zeile) in reihe {
+            let Some(ci) = self.classes.get(name) else { continue };
+            for s in &ci.interfaces {
+                let fehler = match self.classes.get(s) {
+                    Some(si) if si.is_interface => None,
+                    Some(_) if ci.is_interface => Some(format!(
+                        "INTERFACE {} EXTENDS {}: {} ist keine Schnittstelle -- eine Schnittstelle erbt nur von Schnittstellen",
+                        gross(name), gross(s), gross(s))),
+                    Some(_) => Some(format!(
+                        "CLASS {} IMPLEMENTS {}: {} ist keine Schnittstelle -- von einer Klasse erbt man mit EXTENDS",
+                        gross(name), gross(s), gross(s))),
+                    None => {
+                        let namen: Vec<String> = self.classes.iter().filter(|(_, c)| c.is_interface)
+                            .map(|(n, _)| n.clone()).collect();
+                        let hinweis = match Self::naechster_name(s, &namen) {
+                            Some(v) => format!(" Meintest du '{}'?", v),
+                            None => String::new(),
+                        };
+                        Some(format!("Schnittstelle '{}' nicht gefunden (hinter {} von {}).{}",
+                            s, if ci.is_interface { "EXTENDS" } else { "IMPLEMENTS" }, gross(name), hinweis))
+                    }
+                };
+                if let Some(f) = fehler { self.err_line = *zeile; return Err(f); }
+            }
+            if !ci.is_interface && !ci.parent_name.is_empty() && self.ist_schnittstelle(&ci.parent_name) {
+                self.err_line = *zeile;
+                return Err(format!(
+                    "CLASS {} EXTENDS {}: {} ist eine Schnittstelle -- die sagt eine Klasse mit IMPLEMENTS zu: CLASS {} IMPLEMENTS {}",
+                    gross(name), gross(&ci.parent_name), gross(&ci.parent_name), gross(name), gross(&ci.parent_name)));
+            }
+        }
+        // Zyklen: INTERFACE A EXTENDS B / INTERFACE B EXTENDS A.
+        for (name, zeile) in reihe {
+            if !self.ist_schnittstelle(name) { continue; }
+            let mut offen: Vec<String> = self.classes[name].interfaces.clone();
+            let mut gesehen: Vec<String> = Vec::new();
+            while let Some(s) = offen.pop() {
+                if s == *name {
+                    self.err_line = *zeile;
+                    return Err(format!("Zyklische Vererbung: Schnittstelle {} erbt ueber EXTENDS von sich selbst", gross(name)));
+                }
+                if gesehen.contains(&s) { continue; }
+                if let Some(si) = self.classes.get(&s) { offen.extend(si.interfaces.iter().cloned()); }
+                gesehen.push(s);
+            }
+        }
+        // Eine Schnittstelle bekommt die Koepfe ihrer Eltern; derselbe Name
+        // in verschiedener Form ist ein Fehler.
+        for (name, zeile) in reihe {
+            if !self.ist_schnittstelle(name) { continue; }
+            let mut koepfe: Vec<(String, FnSig, String)> = self.classes[name].method_sigs.iter()
+                .map(|(m, s)| (m.clone(), s.clone(), name.clone())).collect();
+            koepfe.sort_by(|a, b| a.0.cmp(&b.0));
+            let mut eltern = self.zusagen(name);
+            eltern.sort();
+            for e in &eltern {
+                let mut ihre: Vec<(&String, &FnSig)> = self.classes[e].method_sigs.iter().collect();
+                ihre.sort_by(|a, b| a.0.cmp(b.0));
+                for (m, sig) in ihre {
+                    match koepfe.iter().find(|k| k.0 == *m) {
+                        Some(k) if !self.gleiche_form(&k.1, sig) => {
+                            self.err_line = *zeile;
+                            return Err(format!(
+                                "INTERFACE {}: {} steht in {} und {} in verschiedener Form -- {} / {}",
+                                gross(name), Self::mitglied_anzeige(m), gross(&k.2), gross(e),
+                                self.kopf_text(m, &k.1), self.kopf_text(m, sig)));
+                        }
+                        Some(_) => {}
+                        None => koepfe.push((m.clone(), sig.clone(), e.clone())),
+                    }
+                }
+            }
+            let props: Vec<String> = eltern.iter().flat_map(|e| self.classes[e].property_set.clone()).collect();
+            let ci = self.classes.get_mut(name).unwrap();
+            for (m, sig, _) in koepfe {
+                if !ci.method_sigs.contains_key(&m) {
+                    ci.abstracts.insert(m.clone());
+                    ci.method_sigs.insert(m, sig);
+                }
+            }
+            for p in props { if !ci.property_set.contains(&p) { ci.property_set.push(p); } }
+        }
+        // Jede Klasse haelt, was sie zusagt.
+        for (name, zeile) in reihe {
+            let Some(ci) = self.classes.get(name) else { continue };
+            if ci.is_interface || ci.is_struct { continue; }
+            let zusagen = self.zusagen(name);
+            if zusagen.is_empty() { continue; }
+            let abstrakt = !self.offene_abstracts(name).is_empty();
+            for s in &zusagen {
+                // Wer die Zusage gibt: die Klasse selbst oder eine Vorfahrin,
+                // direkt oder ueber eine Schnittstelle, die von `s` erbt.
+                let mut wer = (name.clone(), s.clone());
+                let mut cur = Some(name.clone());
+                'suche: while let Some(cn) = cur {
+                    let Some(c) = self.classes.get(&cn) else { break };
+                    for d in &c.interfaces {
+                        if d == s || self.zusagen(d).contains(s) { wer = (cn.clone(), d.clone()); break 'suche; }
+                    }
+                    cur = if c.parent_name.is_empty() { None } else { Some(c.parent_name.clone()) };
+                }
+                let mut koepfe: Vec<(&String, &FnSig)> = self.classes[s].method_sigs.iter().collect();
+                koepfe.sort_by(|a, b| a.0.cmp(b.0));
+                let mut fehler = None;
+                for (m, soll) in koepfe {
+                    match self.find_method_sig(name, m) {
+                        Some(ist) if !self.gleiche_form(soll, ist) => {
+                            fehler = Some(format!("{}.{} passt nicht zu {} -- verlangt: {}, steht da: {}",
+                                gross(name), Self::mitglied_anzeige(m), gross(&wer.1),
+                                self.kopf_text(m, soll), self.kopf_text(m, ist)));
+                        }
+                        Some(_) => {}
+                        None if abstrakt => {}
+                        None => {
+                            fehler = Some(if wer.0 == *name {
+                                format!("{} sagt {} zu, aber {} fehlt -- verlangt: {}",
+                                    gross(name), gross(&wer.1), Self::mitglied_anzeige(m), self.kopf_text(m, soll))
+                            } else {
+                                format!("{} sagt ueber {} {} zu, aber {} fehlt -- verlangt: {}",
+                                    gross(name), gross(&wer.0), gross(&wer.1), Self::mitglied_anzeige(m), self.kopf_text(m, soll))
+                            });
+                        }
+                    }
+                    if fehler.is_some() { break; }
+                }
+                if let Some(f) = fehler { self.err_line = *zeile; return Err(f); }
+            }
+        }
+        Ok(())
     }
 
     /// Hat `klasse` selbst (oder eine Vorfahrin) dieses Mitglied?
@@ -2048,6 +2276,8 @@ impl Compiler {
     /// gibt.
     fn mitglied_moeglich(&self, klasse: &str, name: &str) -> bool {
         if self.hat_mitglied(klasse, name) { return true; }
+        // Ueber eine Schnittstelle gibt es nur, was sie verspricht.
+        if self.ist_schnittstelle(klasse) { return false; }
         self.classes.keys().any(|k| self.stammt_ab(k, klasse) && self.hat_mitglied(k, name))
     }
 
@@ -2055,7 +2285,9 @@ impl Compiler {
     /// kaemen -- Grundlage fuer den "meintest du"-Hinweis.
     fn bekannte_mitglieder(&self, klasse: &str) -> Vec<String> {
         let mut raus: Vec<String> = Vec::new();
+        let schnittstelle = self.ist_schnittstelle(klasse);
         for (k, _) in self.classes.iter() {
+            if schnittstelle && k != klasse { continue; }
             if !(self.stammt_ab(klasse, k) || self.stammt_ab(k, klasse)) { continue; }
             let Some(ci) = self.classes.get(k) else { continue };
             raus.extend(ci.fields.iter().map(|f| f.name.clone()));
@@ -2187,8 +2419,7 @@ impl Compiler {
             "string" | "boolean" | "tuple" | "funcref" | "coroutine" => quelle != ziel,
             z if self.classes.contains_key(z) => match quelle {
                 "integer" | "float" | "string" | "boolean" => true,
-                q if self.classes.contains_key(q) =>
-                    !self.stammt_ab(q, z) && !self.stammt_ab(z, q),
+                q if self.classes.contains_key(q) => !self.verwandt(q, z),
                 _ => false,
             },
             z => match (z.strip_prefix("array:"), z.strip_prefix("map:")) {
@@ -2226,7 +2457,7 @@ impl Compiler {
                 if q == "integer" && e == "float" { return false; }
                 // Herauf geht immer, herunter haengt am Inhalt.
                 if self.classes.contains_key(q) && self.classes.contains_key(e) {
-                    return !self.stammt_ab(q, e) && !self.stammt_ab(e, q);
+                    return !self.verwandt(q, e);
                 }
                 true
             }
@@ -2242,7 +2473,10 @@ impl Compiler {
     /// Klasse mit dem Zusatz, den `value::klasse_pruefen` schreibt.
     fn erwartet_text(&self, ziel: &str) -> String {
         if ziel.starts_with("array:") || ziel.starts_with("map:") { return Self::typ_klartext(ziel); }
-        if self.classes.contains_key(ziel) {
+        if self.ist_schnittstelle(ziel) {
+            let n = crate::namensraum::lesbar_text(&ziel.to_uppercase());
+            format!("{} (eine Klasse mit IMPLEMENTS {})", n, n)
+        } else if self.classes.contains_key(ziel) {
             format!("{} (oder eine Unterklasse)", crate::namensraum::lesbar_text(&ziel.to_uppercase()))
         } else {
             ziel.to_uppercase()
@@ -2336,11 +2570,11 @@ impl Compiler {
     /// Bewusst nur eine Warnung, obwohl der Aufruf zur Laufzeit sicher
     /// abbricht: die Herleitung des Empfaenger-Typs ist neu, und ein Irrtum
     /// darin soll kein Programm unuebersetzbar machen.
-    fn warn_unbekanntes_mitglied(&mut self, target: &Node, name: &str, ist_aufruf: bool) {
-        let Some(klasse) = self.statischer_typ(target) else { return };
+    fn warn_unbekanntes_mitglied(&mut self, target: &Node, name: &str, ist_aufruf: bool) -> Result<(), String> {
+        let Some(klasse) = self.statischer_typ(target) else { return Ok(()) };
         // Nur echte Klassen/Structs -- STRING/ARRAY/MAP haben ihre eigene
         // Methoden-Tabelle, Modul-Typen ihre eigenen Builtins.
-        if !self.classes.contains_key(&klasse) { return; }
+        if !self.classes.contains_key(&klasse) { return Ok(()); }
         // Der Editor fragt, was hinter `objekt.` steht (Hover,
         // Vervollstaendigung): an der Marke die Klasse samt Mitgliedern.
         if name == MITGLIED_MARKE {
@@ -2348,7 +2582,7 @@ impl Compiler {
                 let fund = self.mitglied_fund(&klasse);
                 MITGLIED_FUND.with(|f| *f.borrow_mut() = Some(Some(fund)));
             }
-            return;
+            return Ok(());
         }
         // Alle Methodenaufrufe einer Pruefung auf einmal (CODE_METHOD_CALLS$):
         // die Parameternamen der IDE kaemen sonst je Aufruf aus einem
@@ -2366,7 +2600,18 @@ impl Compiler {
                 METHODEN_AUFRUFE.with(|a| if let Some(l) = a.borrow_mut().as_mut() { l.push(eintrag); });
             }
         }
-        if self.mitglied_moeglich(&klasse, name) { return; }
+        if self.mitglied_moeglich(&klasse, name) { return Ok(()); }
+        if self.ist_schnittstelle(&klasse) {
+            // Ueber eine Schnittstelle ist der Zugriff kein Tippfehler-
+            // Verdacht, sondern sicher falsch: sie verspricht nur ihre Koepfe.
+            let hinweis = match Self::naechster_name(name, &self.bekannte_mitglieder(&klasse)) {
+                Some(v) => format!(" Meintest du '{}'?", v),
+                None => String::new(),
+            };
+            return Err(format!(
+                "{} hat kein Mitglied '{}' -- ueber eine Schnittstelle sind nur ihre Methoden und PROPERTYs erreichbar.{}",
+                Self::typ_klartext(&klasse), name, hinweis));
+        }
         let was = if ist_aufruf { "Diese Methode" } else { "Dieses Feld" };
         let hinweis = match Self::naechster_name(name, &self.bekannte_mitglieder(&klasse)) {
             Some(v) => format!(" Meintest du '{}'?", v),
@@ -2376,6 +2621,7 @@ impl Compiler {
         self.warnings.push((zeile, format!(
             "{} hat kein Mitglied '{}' -- weder {} selbst noch eine ihrer Eltern- oder Kindklassen. {} gibt es nicht, der Zugriff bricht beim Laufen ab.{}",
             Self::typ_klartext(&klasse), name, Self::typ_klartext(&klasse), was, hinweis)));
+        Ok(())
     }
 
     /// Der aehnlichste aus `kandidaten` -- oder None, wenn keiner nah genug
@@ -2502,12 +2748,12 @@ impl Compiler {
     ///
     /// PROPERTYs bleiben aussen vor: dort laeuft der Wert durch einen Setter,
     /// dessen Parameter-Typ etwas anderes sein darf als das Feld dahinter.
-    fn pruefe_feld_zuweisung(&mut self, target: &Node, feld: &str, wert: &Node) {
-        self.warn_unbekanntes_mitglied(target, feld, false);
-        let Some(klasse) = self.statischer_typ(target) else { return };
-        if self.ist_property(&klasse, feld) { return; }
-        let Some(ziel_typ) = self.feld_typ(&klasse, feld) else { return };
-        if ziel_typ.is_empty() || ziel_typ == "any" { return; }
+    fn pruefe_feld_zuweisung(&mut self, target: &Node, feld: &str, wert: &Node) -> Result<(), String> {
+        self.warn_unbekanntes_mitglied(target, feld, false)?;
+        let Some(klasse) = self.statischer_typ(target) else { return Ok(()) };
+        if self.ist_property(&klasse, feld) { return Ok(()); }
+        let Some(ziel_typ) = self.feld_typ(&klasse, feld) else { return Ok(()) };
+        if ziel_typ.is_empty() || ziel_typ == "any" { return Ok(()); }
         let name = match target {
             // `Self` schreibt der Lexer klein -- in der Meldung soll der Name
             // so dastehen, wie er im Quelltext steht.
@@ -2517,6 +2763,7 @@ impl Compiler {
         };
         self.warn_komma_an_ganzzahl(&ziel_typ, &name, wert);
         self.warn_typ_zuweisung(&ziel_typ, &name, wert);
+        Ok(())
     }
 
     /// Zweites DIM desselben Namens (Gross-/Kleinschreibung zaehlt nicht).
@@ -2815,6 +3062,12 @@ impl Compiler {
     fn expr_new(&mut self, class_name: &str, args: &Option<Vec<Node>>) -> CR {
         if !self.classes.contains_key(class_name) {
             return Err(format!("Klasse '{}' nicht gefunden", class_name));
+        }
+        if self.ist_schnittstelle(class_name) {
+            let n = crate::namensraum::lesbar_text(&class_name.to_uppercase());
+            return Err(format!(
+                "NEW {}: {} ist eine Schnittstelle, kein Bauplan -- NEW geht auf eine Klasse, die sie zusagt (CLASS ... IMPLEMENTS {})",
+                n, n, n));
         }
         // Schon beim Uebersetzen, nicht erst zur Laufzeit: der Compiler kennt
         // alle Klassen, also gibt es keinen Grund, damit bis zum Programmstart
@@ -3638,7 +3891,7 @@ impl Compiler {
                         }
                     }
                 }
-                self.warn_unbekanntes_mitglied(target, name, false);
+                self.warn_unbekanntes_mitglied(target, name, false)?;
                 self.expr(target)?;
                 let idx = self.ctx.add_const(json!(name));
                 self.ctx.emit(oc::LOAD_MEMBER, json!(idx));
@@ -4020,9 +4273,11 @@ impl Compiler {
         }
         // Methoden-Aufruf obj.method(...) (auch Container-Methoden wie .length()).
         if let Node::MemberAccess { target, name } = callee {
-            if args.iter().any(|a| matches!(a, Node::NamedArg { .. })) {
-                return Err(format!("{}: Named-Args nur bei SUB/FUNCTION/NEW", name));
-            }
+            // Benannte Argumente: Namen und Vorgaben kommen aus dem Typ, den das
+            // Objekt beim Uebersetzen hat -- bei einer Schnittstelle aus ihrem
+            // Kopf, auch wenn die Klasse dahinter ihre Parameter anders nennt.
+            // Uebrig bleibt ein Aufruf nach Stellen, wie er immer war.
+            let benannt = args.iter().any(|a| matches!(a, Node::NamedArg { .. }));
             // `SUPER.Methode(...)` (WP G): wie ein Methodenaufruf auf Self,
             // aber die Suche beginnt bei der ELTERNklasse. Ueber CALL_METHOD
             // faende sie wieder die ueberschreibende Methode -- also sich
@@ -4043,11 +4298,40 @@ impl Compiler {
                         name, eltern, name));
                 }
                 self.ctx.emit(oc::LOAD_SELF, Value::Null);
+                if benannt {
+                    let aktionen = self.resolve_method_named_args(&eltern, name, args)?;
+                    let n = aktionen.len();
+                    self.aktionen_laden(aktionen)?;
+                    self.ctx.emit(oc::CALL_SUPER, json!([eltern, name, n]));
+                    return Ok(());
+                }
                 for a in args { self.expr(a)?; }
                 self.ctx.emit(oc::CALL_SUPER, json!([eltern, name, args.len()]));
                 return Ok(());
             }
-            self.warn_unbekanntes_mitglied(target, name, true);
+            self.warn_unbekanntes_mitglied(target, name, true)?;
+            if benannt {
+                let klasse = self.statischer_typ(target).ok_or_else(|| format!(
+                    "{}: benannte Argumente bei einer Methode brauchen den Typ von '{}' beim \
+                     Uebersetzen -- hier ist er unbekannt (eine Variable mit DIM ... AS Klasse hat ihn)",
+                    name, ausdruck_kurz(target)))?;
+                // Eine abstrakte Klasse kann einen Kopf ihrer Schnittstelle
+                // offen lassen -- dann sagt die Schnittstelle, wie er heisst.
+                let klasse = if self.find_method_sig(&klasse, name).is_some() { klasse } else {
+                    self.zusagen(&klasse).into_iter()
+                        .find(|s| self.find_method_sig(s, name).is_some()).unwrap_or(klasse)
+                };
+                let Some(sig) = self.find_method_sig(&klasse, name) else {
+                    return Err(format!("{}: benannte Argumente gehen nur bei Methoden von Klassen und Schnittstellen, nicht bei {}",
+                        name, Self::typ_klartext(&klasse)));
+                };
+                let (byref, namen) = (sig.param_byref.clone(), sig.param_names.clone());
+                let ws = self.arg_warnungen(&format!("{}.{}", Self::typ_klartext(&klasse), name), sig, args);
+                self.warnings.extend(ws);
+                let aktionen = self.resolve_method_named_args(&klasse, name, args)?;
+                self.expr(target)?;
+                return self.methode_rufen_aktionen(name, aktionen, &byref, &namen);
+            }
             let mut byref: Vec<bool> = Vec::new();
             if let Some(klasse) = self.statischer_typ(target) {
                 if let Some(sig) = self.find_method_sig(&klasse, name) {
@@ -4096,14 +4380,18 @@ impl Compiler {
         } else if let Some(cn) = self.ctx.current_class.clone() {
             // Impliziter Methoden-Aufruf: bare Name = Methode der eigenen Klasse.
             if self.resolve_method(&cn, &name) {
-                if has_named {
-                    return Err(format!("{}: Named-Args bei Methoden-Call nicht unterstuetzt", name));
-                }
                 let mut byref: Vec<bool> = Vec::new();
+                let mut namen: Vec<String> = Vec::new();
                 if let Some(sig) = self.find_method_sig(&cn, &name) {
                     byref = sig.param_byref.clone();
+                    namen = sig.param_names.clone();
                     let ws = self.arg_warnungen(&format!("{}.{}", Self::typ_klartext(&cn), name), sig, args);
                     self.warnings.extend(ws);
+                }
+                if has_named {
+                    let aktionen = self.resolve_method_named_args(&cn, &name, args)?;
+                    self.ctx.emit(oc::LOAD_SELF, Value::Null);
+                    return self.methode_rufen_aktionen(&name, aktionen, &byref, &namen);
                 }
                 self.ctx.emit(oc::LOAD_SELF, Value::Null);
                 return self.methode_rufen(&name, args, &byref);
@@ -4349,6 +4637,45 @@ impl Compiler {
     /// Argumente dort wie bei CALL_USER erfasst und nach dem Aufruf
     /// zurueckgeschrieben -- bis 2026-10-14 nahm eine Methode BYREF still als
     /// BYVAL (Glutfaden: `ebenen.zusammensetzen(farbe, typ, fertig)` blieb leer).
+    /// Argumente nach Stellen geordnet (aus `resolve_args_with_sig`) auf den
+    /// Stapel: ein Ausdruck oder die Vorgabe der Signatur.
+    fn aktionen_laden(&mut self, aktionen: Vec<RArg>) -> CR {
+        for act in aktionen {
+            match act {
+                RArg::Expr(e) => self.expr(e)?,
+                RArg::Default(cv) => { let c = self.ctx.add_const(enc(&cv)); self.ctx.emit(oc::LOAD_CONST, json!(c)); }
+            }
+        }
+        Ok(())
+    }
+
+    /// Wie `methode_rufen`, mit benannten Argumenten schon nach Stellen
+    /// geordnet; das Objekt liegt bereits auf dem Stapel.
+    fn methode_rufen_aktionen(&mut self, name: &str, aktionen: Vec<RArg>, byref: &[bool], namen: &[String]) -> CR {
+        let n = aktionen.len();
+        let stellen: Vec<usize> = (0..n).filter(|&i| byref.get(i).copied().unwrap_or(false)).collect();
+        if stellen.is_empty() {
+            self.aktionen_laden(aktionen)?;
+            self.ctx.emit(oc::CALL_METHOD, json!([name, n]));
+            return Ok(());
+        }
+        let mut caps: Vec<ByrefCap> = Vec::new();
+        for (i, act) in aktionen.into_iter().enumerate() {
+            match act {
+                RArg::Expr(e) if stellen.contains(&i) =>
+                    caps.push(self.emit_byref_capture_and_load(e, None).map_err(|e| format!("{}: {}", name, e))?),
+                RArg::Expr(e) => self.expr(e)?,
+                RArg::Default(_) if stellen.contains(&i) => return Err(format!(
+                    "{}: BYREF-Parameter '{}' braucht ein zuweisbares Argument", name,
+                    namen.get(i).cloned().unwrap_or_default())),
+                RArg::Default(cv) => { let c = self.ctx.add_const(enc(&cv)); self.ctx.emit(oc::LOAD_CONST, json!(c)); }
+            }
+        }
+        self.ctx.emit(oc::CALL_METHOD_BYREF, json!([name, n, stellen]));
+        self.emit_byref_writeback(&caps);
+        Ok(())
+    }
+
     fn methode_rufen(&mut self, name: &str, args: &[Node], byref: &[bool]) -> CR {
         let stellen: Vec<usize> = (0..args.len())
             .filter(|&i| byref.get(i).copied().unwrap_or(false)).collect();
@@ -5154,10 +5481,13 @@ impl Compiler {
             props.sort();
             let mut methods = Map::new();
             for (mn, m) in ci.compiled { methods.insert(mn, m.zu_json()); }
-            klassen.insert(cname, json!({
+            let mut k = json!({
                 "name": ci.name, "parent_name": ci.parent_name, "is_struct": ci.is_struct,
                 "fields": fields, "methods": Value::Object(methods), "properties": props,
-            }));
+            });
+            if !ci.interfaces.is_empty() { k["interfaces"] = json!(ci.interfaces); }
+            if ci.is_interface { k["is_interface"] = json!(true); }
+            klassen.insert(cname, k);
         }
         let mut dhc = json!({
             "format": "dhc", "version": 1,
@@ -5189,6 +5519,7 @@ impl Compiler {
             let methods = ci.compiled.into_iter().map(|(n, m)| (n, m.zu_func())).collect();
             klassen.insert(cname, crate::model::ClassInfo {
                 name: ci.name, parent_name: ci.parent_name, is_struct: ci.is_struct,
+                is_interface: ci.is_interface, interfaces: ci.interfaces,
                 fields, methods,
                 properties: ci.property_set.iter().cloned().collect(),
                 props_kette: false, prop_get: Default::default(),
@@ -5702,14 +6033,20 @@ impl Compiler {
 
     // ---------------------------------------------------- Klassen
     fn register_class(&mut self, decl: &Node, zeile: u32) -> Result<(), String> {
-        let (name, parent, fields, methods, is_struct, properties, abstracts) = match decl {
-            Node::ClassDecl { name, parent, fields, methods, is_struct, properties, abstracts, .. } =>
-                (name, parent, fields, methods, *is_struct, properties, abstracts),
+        let (name, parent, fields, methods, is_struct, properties, abstracts, interfaces, is_interface) = match decl {
+            Node::ClassDecl { name, parent, fields, methods, is_struct, properties, abstracts, interfaces, is_interface, .. } =>
+                (name, parent, fields, methods, *is_struct, properties, abstracts, interfaces, *is_interface),
             _ => unreachable!(),
         };
-        if self.classes.contains_key(name) {
+        if let Some(alt) = self.classes.get(name) {
             self.err_line = zeile;
             let erste = self.class_lines.get(name).copied().unwrap_or(0);
+            if alt.is_interface || is_interface {
+                return Err(match erste {
+                    0 => format!("Der Name '{}' ist schon als Klasse oder Schnittstelle deklariert", name),
+                    z => format!("Der Name '{}' ist schon in {} als Klasse oder Schnittstelle deklariert -- eine von beiden umbenennen", name, self.wo(z)),
+                });
+            }
             return Err(match erste {
                 0 => format!("Klasse '{}' ist schon deklariert", name),
                 z => format!("Klasse '{}' ist schon in {} deklariert -- eine von beiden umbenennen", name, self.wo(z)),
@@ -5805,6 +6142,8 @@ impl Compiler {
             method_sigs,
             property_set,
             abstracts: abstracts.iter().cloned().collect(),
+            is_interface,
+            interfaces: interfaces.clone(),
             compiled: vec![],
         });
         Ok(())
@@ -5812,6 +6151,8 @@ impl Compiler {
 
     fn compile_class_methods(&mut self, decl: &Node) -> Result<(), String> {
         let (cname, methods) = match decl {
+            // Eine Schnittstelle hat nur Koepfe, nichts zu uebersetzen.
+            Node::ClassDecl { is_interface: true, .. } => return Ok(()),
             Node::ClassDecl { name, methods, .. } => (name.clone(), methods),
             _ => unreachable!(),
         };
@@ -6701,6 +7042,7 @@ fn other_name(n: &Node) -> &'static str {
         Node::FunctionDecl { .. } => "Eine FUNCTION",
         Node::SubDecl { .. } => "Eine SUB",
         Node::ClassDecl { is_struct: true, .. } => "Ein STRUCT",
+        Node::ClassDecl { is_interface: true, .. } => "Ein INTERFACE",
         Node::ClassDecl { .. } => "Eine CLASS",
         Node::EnumDecl { .. } => "Ein ENUM",
         _ => "Diese Deklaration",
@@ -7081,6 +7423,11 @@ fn uebersetzen(ast: &Node, external_types: &std::collections::HashSet<String>,
                 };
             }
         }
+        let reihe: Vec<(String, u32)> = cls_decls.iter().filter_map(|(cd, z)| match cd {
+            Node::ClassDecl { name, .. } => Some((name.clone(), *z)),
+            _ => None,
+        }).collect();
+        c.schnittstellen_pruefen(&reihe)?;
         // Selbstreferenzierende Structs (STRUCT N : DIM next AS N, direkt oder
         // ueber eine Kette anderer Structs -- auch als Array-Feld, das array-
         // gebackte Feld ruft pro Element ebenfalls element_default/

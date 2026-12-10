@@ -37,10 +37,12 @@ const CK_METHOD: i64 = 2;
 const CK_FIELD: i64 = 5;
 const CK_PROPERTY: i64 = 10;
 const CK_CLASS: i64 = 7;
+const CK_INTERFACE: i64 = 8;
 const CK_ENUM: i64 = 13;
 const CK_KEYWORD: i64 = 14;
 const CK_CONSTANT: i64 = 21;
 const SK_CLASS: i64 = 5;
+const SK_INTERFACE: i64 = 11;
 const SK_PROPERTY: i64 = 7;
 const SK_ENUM: i64 = 10;
 const SK_FUNCTION: i64 = 12;
@@ -426,11 +428,11 @@ fn verdeck_block(kx: &KorrKontext, ln: usize, meldung: &str, name: &str) -> Opti
     let b = kx.bereiche();
     let fns = |x: &&crate::symbole::Bereich| matches!(x.art, "sub" | "function" | "property");
     if meldung.starts_with("Feld ") {
-        return b.iter().find(|x| matches!(x.art, "class" | "struct") && x.zeile == ln).map(|x| (x.zeile, x.ende));
+        return b.iter().find(|x| matches!(x.art, "class" | "struct" | "interface") && x.zeile == ln).map(|x| (x.zeile, x.ende));
     }
     if meldung.starts_with("Parameter ") {
         if let Some(x) = b.iter().filter(fns).find(|x| x.zeile == ln) { return Some((x.zeile, x.ende)); }
-        let klasse = b.iter().find(|x| matches!(x.art, "class" | "struct") && x.zeile == ln)?;
+        let klasse = b.iter().find(|x| matches!(x.art, "class" | "struct" | "interface") && x.zeile == ln)?;
         let wort = regex::Regex::new(&format!(r"(?i)\(.*\b{}\b", regex::escape(name))).ok()?;
         return b.iter().filter(fns)
             .filter(|x| x.zeile > klasse.zeile && x.ende <= klasse.ende)
@@ -695,7 +697,7 @@ pub fn korrekturen_mit(kx: &KorrKontext, z0: usize, von: usize, bis: usize, meld
 fn fehlende_methoden(kx: &KorrKontext, klasse: &str, namen: &[String]) -> Option<(String, Vec<Aenderung>)> {
     if namen.is_empty() { return None; }
     let bereiche = kx.bereiche();
-    let finde = |n: &str| bereiche.iter().find(|b| matches!(b.art, "class" | "struct") && b.name.eq_ignore_ascii_case(n));
+    let finde = |n: &str| bereiche.iter().find(|b| matches!(b.art, "class" | "struct" | "interface") && b.name.eq_ignore_ascii_case(n));
     let ziel = finde(klasse)?;
     if ziel.ende <= ziel.zeile || ziel.ende > kx.zeilen.len() { return None; }
     let einzug_von = |z: &str| z.chars().take_while(|c| *c == ' ' || *c == '\t').collect::<String>();
@@ -976,7 +978,7 @@ pub fn vervollstaendigung(text: &str, basis: Option<&Path>, z0: usize, c0: usize
         let pl: String = z[a..c0.min(z.len())].iter().collect::<String>().to_lowercase();
         if let Some((_, defs)) = namensraum_mitglieder(text, basis, &wort_vor_punkt(&z, a)) {
             return defs.iter().filter(|d| d.name.to_lowercase().starts_with(&pl)).map(|d| {
-                let art = match d.art { "sub" | "function" => CK_FUNCTION, "class" | "struct" => CK_CLASS,
+                let art = match d.art { "sub" | "function" => CK_FUNCTION, "class" | "struct" => CK_CLASS, "interface" => CK_INTERFACE,
                                         "enum" => CK_ENUM, "const" => CK_CONSTANT, _ => CK_VARIABLE };
                 json!({"label": d.name, "kind": art, "detail": d.art})
             }).collect();
@@ -1030,7 +1032,7 @@ pub fn vervollstaendigung(text: &str, basis: Option<&Path>, z0: usize, c0: usize
     }
     for d in symbole::definitionen(text) {
         let art = match d.art { "sub" | "function" => CK_FUNCTION,
-                                "class" | "struct" | "enum" | "const" => CK_CONSTANT, _ => CK_VARIABLE };
+                                "class" | "struct" | "interface" | "enum" | "const" => CK_CONSTANT, _ => CK_VARIABLE };
         add(&d.name, art, d.art);
     }
     for e in crate::compiler::builtin_eintraege() { add(&e.0.to_uppercase(), CK_FUNCTION, "Built-in"); }
@@ -1066,6 +1068,7 @@ fn typ_vorschlaege(text: &str, pl: &str) -> Vec<Value> {
     };
     for d in symbole::definitionen(text) {
         if matches!(d.art, "class" | "struct" | "enum") { add(&d.name, CK_CLASS, d.art); }
+        if d.art == "interface" { add(&d.name, CK_INTERFACE, d.art); }
     }
     for t in ["INTEGER", "FLOAT", "STRING", "BOOLEAN", "FUNCREF", "TUPLE", "ARRAY", "MAP"] { add(t, CK_KEYWORD, "Typ"); }
     let mut modul: Vec<String> = crate::preprocess::modul_typen().map(|t| t.to_uppercase()).collect();
@@ -1279,9 +1282,15 @@ pub fn klassen_struktur(quelle: &str) -> Value {
     let bereiche = symbole::bereiche(quelle);
     let alle = symbole::definitionen(quelle);
     let mut aus = Vec::new();
-    for k in bereiche.iter().filter(|x| matches!(x.art, "class" | "struct")) {
+    for k in bereiche.iter().filter(|x| matches!(x.art, "class" | "struct" | "interface")) {
         let kopf = zeilen.get(k.zeile - 1).map(|z| symbole::ohne_kommentare_und_texte(z)).unwrap_or_default();
-        let vorfahrin = basis_re.captures(&kopf).map(|c| c[1].to_string()).unwrap_or_default();
+        // Eine Schnittstelle nennt hinter EXTENDS ihre Eltern-Schnittstellen,
+        // eine Klasse hinter IMPLEMENTS ihre Zusagen -- beides `zusagen`.
+        let (vorfahrin, zusagen) = if k.art == "interface" {
+            (String::new(), namen_hinter(&kopf, "EXTENDS"))
+        } else {
+            (basis_re.captures(&kopf).map(|c| c[1].to_string()).unwrap_or_default(), namen_hinter(&kopf, "IMPLEMENTS"))
+        };
         let methoden: Vec<&symbole::Bereich> = bereiche.iter()
             .filter(|x| matches!(x.art, "sub" | "function" | "property") && x.zeile > k.zeile && x.ende <= k.ende).collect();
         let mut mitglieder = Vec::new();
@@ -1309,11 +1318,21 @@ pub fn klassen_struktur(quelle: &str) -> Value {
             mitglieder.push(json!({"name": d.name, "art": art, "typ": typ, "kopf": sig,
                                    "zeile": d.zeile, "kommentar": doku}));
         }
-        aus.push(json!({"name": k.name, "art": k.art, "basis": vorfahrin, "zeile": k.zeile, "bis": k.ende,
+        aus.push(json!({"name": k.name, "art": k.art, "basis": vorfahrin, "zusagen": zusagen, "zeile": k.zeile, "bis": k.ende,
                         "kommentar": symbole::kommentar_darueber(&zeilen, k.zeile - 1),
                         "mitglieder": mitglieder}));
     }
     Value::Array(aus)
+}
+
+/// Die Namen hinter `wort` im Kopf einer Klasse oder Schnittstelle
+/// (`IMPLEMENTS A, kern.B`), bis zum naechsten Schluesselwort.
+fn namen_hinter(kopf: &str, wort: &str) -> Vec<String> {
+    let gross = kopf.to_ascii_uppercase();
+    let Some(p) = gross.find(&format!(" {} ", wort)) else { return Vec::new() };
+    let rest = &kopf[p + wort.len() + 2..];
+    let ende = rest.to_ascii_uppercase().find(" EXTENDS ").or_else(|| rest.to_ascii_uppercase().find(" IMPLEMENTS ")).unwrap_or(rest.len());
+    rest[..ende].split(',').map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).collect()
 }
 
 /// Ein Name in einer Methode: erst ein Parameter oder eine Variable DIESER
@@ -1324,7 +1343,7 @@ pub fn klassen_struktur(quelle: &str) -> Value {
 /// `laut` ausschreibt -- die erste Definition im Text.
 fn mitglied_in_klassenkette(text: &str, zeile: usize, wort: &str) -> Option<symbole::Definition> {
     let bereiche = symbole::bereiche(text);
-    let klasse = bereiche.iter().filter(|b| matches!(b.art, "class" | "struct") && b.zeile <= zeile && zeile <= b.ende)
+    let klasse = bereiche.iter().filter(|b| matches!(b.art, "class" | "struct" | "interface") && b.zeile <= zeile && zeile <= b.ende)
         .max_by_key(|b| b.zeile)?;
     let ziel = wort.to_lowercase();
     let alle = symbole::definitionen(text);
@@ -1338,7 +1357,7 @@ fn mitglied_in_klassenkette(text: &str, zeile: usize, wort: &str) -> Option<symb
     let mut name = klasse.name.clone();
     let mut gesehen = std::collections::HashSet::new();
     while gesehen.insert(name.to_lowercase()) {
-        let Some(k) = bereiche.iter().find(|b| matches!(b.art, "class" | "struct") && b.name.eq_ignore_ascii_case(&name)) else { break };
+        let Some(k) = bereiche.iter().find(|b| matches!(b.art, "class" | "struct" | "interface") && b.name.eq_ignore_ascii_case(&name)) else { break };
         if let Some(d) = klassen_mitglieder(text, k, &bereiche).into_iter().find(|d| d.name.to_lowercase() == ziel) {
             return Some(d);
         }
@@ -1355,7 +1374,7 @@ fn mitglied_in_klassenkette(text: &str, zeile: usize, wort: &str) -> Option<symb
 fn mitglied_definitionen(quelle: &str, klasse: &str) -> Vec<symbole::Definition> {
     let bereiche = symbole::bereiche(quelle);
     let name = schlichter_name(klasse);
-    match bereiche.iter().find(|x| matches!(x.art, "class" | "struct") && x.name.eq_ignore_ascii_case(name)) {
+    match bereiche.iter().find(|x| matches!(x.art, "class" | "struct" | "interface") && x.name.eq_ignore_ascii_case(name)) {
         Some(k) => klassen_mitglieder(quelle, k, &bereiche),
         None => Vec::new(),
     }
@@ -1368,7 +1387,7 @@ fn mitglied_definitionen(quelle: &str, klasse: &str) -> Vec<symbole::Definition>
 fn klassen_hover(text: &str, z0: usize, wort: &str) -> Option<(String, String)> {
     let zeile = z0 + 1;
     let bereiche = symbole::bereiche(text);
-    let k = bereiche.iter().filter(|x| matches!(x.art, "class" | "struct") && x.zeile <= zeile && zeile <= x.ende).last()?;
+    let k = bereiche.iter().filter(|x| matches!(x.art, "class" | "struct" | "interface") && x.zeile <= zeile && zeile <= x.ende).last()?;
     if let Some(mt) = bereiche.iter().find(|x| matches!(x.art, "sub" | "function" | "property")
             && x.zeile > k.zeile && x.zeile <= zeile && zeile <= x.ende) {
         let lokal = symbole::definitionen(text).iter().any(|d| d.zeile >= mt.zeile && d.zeile <= mt.ende
@@ -1528,7 +1547,8 @@ pub fn gliederung(text: &str) -> Value {
     // Stapel aus (Bereich, Pfad zum Knoten in `wurzeln`).
     let mut stapel: Vec<(symbole::Bereich, Vec<usize>)> = Vec::new();
     for b in bereiche {
-        let art = match b.art { "class" => SK_CLASS, "struct" => SK_STRUCT, "property" => SK_PROPERTY, "enum" => SK_ENUM, _ => SK_FUNCTION };
+        let art = match b.art { "class" => SK_CLASS, "struct" => SK_STRUCT, "interface" => SK_INTERFACE,
+                                "property" => SK_PROPERTY, "enum" => SK_ENUM, _ => SK_FUNCTION };
         let k = knoten(&b.name, art, b.art, b.zeile, b.ende);
         while let Some((oben, _)) = stapel.last() {
             if oben.zeile <= b.zeile && b.zeile <= oben.ende { break; }

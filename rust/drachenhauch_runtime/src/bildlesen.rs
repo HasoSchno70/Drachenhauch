@@ -4,13 +4,8 @@
 //! macht; ohne Fenster pruefbar. Gefunden beim Bau von Bildzwilling
 //! (Befund 3): Fotos aus dem Netz sind oft WebP, Scans oft TIFF.
 //!
-//! HEIC (iPhone-Fotos) bringt dhrt keinen eigenen Decoder mit: libheif/
-//! libde265 sind C-Code unter LGPL, und HEVC ist patentbelastet -- beides
-//! passt nicht in eine Laufzeit, die mit jedem Programm ausgeliefert wird.
-//! Unter Windows liest es WIC, das System selbst (mit den Erweiterungen
-//! "HEIF-Bilderweiterungen" und "HEVC-Videoerweiterungen", auf vielen
-//! Rechnern vorinstalliert); fehlen sie, oder auf anderen Systemen, sagt
-//! die Meldung, warum und was hilft, statt "kein Bild".
+//! HEIC (iPhone-Fotos) liest das System selbst: heic.rs (WIC, ImageIO,
+//! libheif), ohne Grafik pruefbar.
 
 use std::io::Cursor;
 
@@ -30,12 +25,7 @@ pub(crate) fn art(b: &[u8]) -> Option<Art> {
     None
 }
 
-/// Ein Bild als RGBA: Punkte Zeile fuer Zeile, Breite, Hoehe.
-pub(crate) type Rgba = (Vec<u8>, u32, u32);
-
-/// Bilder ueber dieser Punktzahl lehnen beide Leser ab (ein kaputter Kopf
-/// verspricht sonst Gigabytes).
-const MAX_PUNKTE: u64 = 1 << 28;
+pub(crate) use crate::heic::{Rgba, MAX_PUNKTE};
 
 pub(crate) fn lesen(b: &[u8], art: Art, fn_: &str) -> Result<Rgba, String> {
     match art {
@@ -45,43 +35,8 @@ pub(crate) fn lesen(b: &[u8], art: Art, fn_: &str) -> Result<Rgba, String> {
     }
 }
 
-#[cfg(not(windows))]
-fn heic(_b: &[u8], fn_: &str) -> Result<Rgba, String> {
-    Err(format!(
-        "{}: HEIC/HEIF (Fotos von iPhone und manchen Android-Geraeten) liest Drachenhauch nur unter Windows -- das Bild vorher als JPG speichern (Kamera-Einstellung 'Maximal kompatibel'); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem",
-        fn_))
-}
-
-/// HEIC ueber WIC. Der Decoder gehoert zur Store-Erweiterung "HEIF-
-/// Bilderweiterungen", das Bild darin dekodiert die "HEVC-
-/// Videoerweiterungen"; fehlt eine, scheitert ein anderer Schritt.
-#[cfg(windows)]
 fn heic(b: &[u8], fn_: &str) -> Result<Rgba, String> {
-    use windows::Win32::Graphics::Imaging::*;
-    use windows::Win32::System::Com::*;
-    let fehlt = |e: windows::core::Error| format!(
-        "{}: HEIC/HEIF liest Windows erst mit den Erweiterungen 'HEIF-Bilderweiterungen' und 'HEVC-Videoerweiterungen' aus dem Microsoft Store ({}) -- oder das Bild vorher als JPG speichern (Kamera-Einstellung 'Maximal kompatibel'); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem",
-        fn_, format!("0x{:08X}", e.code().0 as u32));
-    unsafe {
-        // Wie rechtschreibung.rs: STA, damit OLE (Ablage, Ziehen) danach
-        // noch geht; war COM schon an, ist die Antwort egal.
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        let f: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).map_err(fehlt)?;
-        let s = f.CreateStream().map_err(fehlt)?;
-        s.InitializeFromMemory(b).map_err(fehlt)?;
-        let dec = f.CreateDecoderFromStream(&s, std::ptr::null(), WICDecodeMetadataCacheOnDemand).map_err(fehlt)?;
-        let bild = dec.GetFrame(0).map_err(fehlt)?;
-        let (mut w, mut h) = (0u32, 0u32);
-        bild.GetSize(&mut w, &mut h).map_err(fehlt)?;
-        if w == 0 || h == 0 || (w as u64) * (h as u64) > MAX_PUNKTE {
-            return Err(format!("{}: HEIC mit {}x{} Punkten geht nicht", fn_, w, h));
-        }
-        let conv = f.CreateFormatConverter().map_err(fehlt)?;
-        conv.Initialize(&bild, &GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, None, 0.0, WICBitmapPaletteTypeCustom).map_err(fehlt)?;
-        let mut px = vec![0u8; (w as usize) * (h as usize) * 4];
-        conv.CopyPixels(std::ptr::null(), w * 4, &mut px).map_err(fehlt)?;
-        Ok((px, w, h))
-    }
+    crate::heic::lesen(b, fn_)
 }
 
 fn webp(b: &[u8], fn_: &str) -> Result<Rgba, String> {

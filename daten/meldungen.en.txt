@@ -285,12 +285,12 @@ Unbekannter unaerer Operator: {}	Unknown unary operator: {}
 [[OR]] verknuepft hier zwei Ganzzahlen. In Drachenhauch ist [[OR]] logisch und liefert einen der beiden Werte ([[6 OR 1 ergibt 6, nicht 7]]) -- fuer Bits [[BOR]] nehmen, fuer Wahrheitswerte vergleichen (x <> 0).	OR combines two integers here. In Drachenhauch OR is logical and gives one of the two values (6 OR 1 gives 6, not 7) -- for bits use BOR, for truth values compare (x <> 0).
 Unbekannter Operator: {}	Unknown operator: {}
 '{}' ist eine SUB und liefert keinen Wert -- fuer ein Ergebnis FUNCTION {}(...) AS <Typ> mit RETURN	'{}' is a SUB and returns no value -- for a result use FUNCTION {}(...) AS <type> with RETURN
-{}: Named-Args nur bei SUB/FUNCTION/NEW	{}: named arguments only for SUB/FUNCTION/NEW
+{}: benannte Argumente bei einer Methode brauchen den Typ von '{}' beim Uebersetzen -- hier ist er unbekannt (eine Variable mit DIM ... AS Klasse hat ihn)	{}: named arguments to a method need the type of '{}' at compile time -- here it is unknown (a variable declared with DIM ... AS class has it)
+{}: benannte Argumente gehen nur bei Methoden von Klassen und Schnittstellen, nicht bei {}	{}: named arguments only work with methods of classes and interfaces, not with {}
 SUPER geht nur in einer Methode	SUPER only works inside a method
 SUPER.{}: Klasse {} hat keine Elternklasse (kein EXTENDS)	SUPER.{}: class {} has no parent class (no EXTENDS)
 SUPER.{}: {} und ihre Elternklassen haben keine Methode '{}'	SUPER.{}: {} and its parent classes have no method '{}'
 Namens-Kollision: '{}' ist zugleich eine Variable/ein Parameter und eine Methode dieser Klasse -- beim Aufruf verdeckt die Variable die Methode. Benenne eines von beiden um.	Name collision: '{}' is both a variable/parameter and a method of this class -- when called, the variable hides the method. Rename one of them.
-{}: Named-Args bei Methoden-Call nicht unterstuetzt	{}: named arguments are not supported for method calls
 Namens-Kollision: '{}' ist zugleich eine Konstante (CONST) und eine SUB/FUNCTION -- Gross-/Kleinschreibung zaehlt bei Namen nicht, '{}' und '{}' sind derselbe Name. Benenne eines von beiden um.	Name collision: '{}' is both a constant (CONST) and a SUB/FUNCTION -- upper/lower case does not count in names, '{}' and '{}' are the same name. Rename one of them.
 Namens-Kollision: '{}' ist zugleich eine Variable und eine SUB/FUNCTION -- beim Aufruf verdeckt die Variable die Funktion. Benenne eines von beiden um.	Name collision: '{}' is both a variable and a SUB/FUNCTION -- when called, the variable hides the function. Rename one of them.
 {}: keine Named-Args bei variadic	{}: no named arguments with variadic parameters
@@ -341,6 +341,35 @@ Eine FUNCTION	A FUNCTION
 Eine SUB	A SUB
 Eine CLASS	A CLASS
 Diese Deklaration	This declaration
+# ---------------------------------------------------------------- Schnittstellen (INTERFACE, IMPLEMENTS)
+Erst EXTENDS, dann IMPLEMENTS: CLASS Kreis EXTENDS Form IMPLEMENTS Zeichenbar	First EXTENDS, then IMPLEMENTS: CLASS Kreis EXTENDS Form IMPLEMENTS Zeichenbar
+Eine Klasse hat nur eine Elternklasse. Mehrere Vertraege sagt sie mit IMPLEMENTS zu: CLASS Kreis EXTENDS Form IMPLEMENTS Zeichenbar, Speicherbar	A class has only one parent class. It promises several contracts with IMPLEMENTS: CLASS Kreis EXTENDS Form IMPLEMENTS Zeichenbar, Speicherbar
+Erwartet den Namen einer Schnittstelle nach {}	Expected the name of an interface after {}
+Erwartet den Namen der Schnittstelle nach INTERFACE	Expected the name of the interface after INTERFACE
+Eine Schnittstelle erbt mit EXTENDS: INTERFACE Element EXTENDS Zeichenbar, Speicherbar	An interface inherits with EXTENDS: INTERFACE Element EXTENDS Zeichenbar, Speicherbar
+In einer Schnittstelle steht nur der Kopf -- END {} entfaellt (der Rumpf kommt in die Klasse, die sie zusagt)	An interface holds only the head -- END {} is left out (the body goes into the class that promises it)
+END INTERFACE erwartet, Programmende erreicht	END INTERFACE expected, end of program reached
+Init gehoert nicht in eine Schnittstelle -- wie ein Objekt entsteht, bestimmt die Klasse	Init does not belong in an interface -- how an object is created is up to the class
+Felder (DIM) gibt es in einer Schnittstelle nicht -- dort stehen nur Koepfe von SUB, FUNCTION und PROPERTY	An interface has no fields (DIM) -- it holds only heads of SUB, FUNCTION and PROPERTY
+Konstanten gibt es in einer Schnittstelle nicht -- dort stehen nur Koepfe von SUB, FUNCTION und PROPERTY	An interface has no constants -- it holds only heads of SUB, FUNCTION and PROPERTY
+Operatoren gibt es in einer Schnittstelle nicht -- dort stehen nur Koepfe von SUB, FUNCTION und PROPERTY	An interface has no operators -- it holds only heads of SUB, FUNCTION and PROPERTY
+ABSTRACT entfaellt in einer Schnittstelle -- jeder Kopf dort ist schon nur angekuendigt	ABSTRACT is left out in an interface -- every head there is only announced anyway
+Unerwartet in INTERFACE (erlaubt: Koepfe von SUB, FUNCTION, PROPERTY GET/SET, ohne Rumpf)	Unexpected in INTERFACE (allowed: heads of SUB, FUNCTION, PROPERTY GET/SET, without a body)
+Der Name '{}' ist schon als Klasse oder Schnittstelle deklariert	The name '{}' is already declared as a class or interface
+Der Name '{}' ist schon in {} als Klasse oder Schnittstelle deklariert -- eine von beiden umbenennen	The name '{}' is already declared in {} as a class or interface -- rename one of them
+INTERFACE {} EXTENDS {}: {} ist keine Schnittstelle -- eine Schnittstelle erbt nur von Schnittstellen	INTERFACE {} EXTENDS {}: {} is not an interface -- an interface inherits only from interfaces
+CLASS {} IMPLEMENTS {}: {} ist keine Schnittstelle -- von einer Klasse erbt man mit EXTENDS	CLASS {} IMPLEMENTS {}: {} is not an interface -- a class is inherited with EXTENDS
+Schnittstelle '{}' nicht gefunden (hinter {} von {}).{}	Interface '{}' not found (after {} of {}).{}
+CLASS {} EXTENDS {}: {} ist eine Schnittstelle -- die sagt eine Klasse mit IMPLEMENTS zu: CLASS {} IMPLEMENTS {}	CLASS {} EXTENDS {}: {} is an interface -- a class promises it with IMPLEMENTS: CLASS {} IMPLEMENTS {}
+Zyklische Vererbung: Schnittstelle {} erbt ueber EXTENDS von sich selbst	Cyclic inheritance: interface {} inherits from itself through EXTENDS
+INTERFACE {}: {} steht in {} und {} in verschiedener Form -- {} / {}	INTERFACE {}: {} appears in {} and {} in different forms -- {} / {}
+{}.{} passt nicht zu {} -- verlangt: {}, steht da: {}	{}.{} does not match {} -- required: {}, found: {}
+{} sagt {} zu, aber {} fehlt -- verlangt: {}	{} promises {}, but {} is missing -- required: {}
+{} sagt ueber {} {} zu, aber {} fehlt -- verlangt: {}	{1} promises {3} through {2}, but {4} is missing -- required: {5}
+{} hat kein Mitglied '{}' -- ueber eine Schnittstelle sind nur ihre Methoden und PROPERTYs erreichbar.{}	{} has no member '{}' -- through an interface only its methods and PROPERTYs can be reached.{}
+NEW {}: {} ist eine Schnittstelle, kein Bauplan -- NEW geht auf eine Klasse, die sie zusagt (CLASS ... IMPLEMENTS {})	NEW {}: {} is an interface, not a blueprint -- NEW works on a class that promises it (CLASS ... IMPLEMENTS {})
+{} (eine Klasse mit IMPLEMENTS {})	{} (a class with IMPLEMENTS {})
+{}: erwartet {} (eine Klasse mit IMPLEMENTS {}), erhalten {}	{}: expected {} (a class with IMPLEMENTS {}), got {}
 # ---------------------------------------------------------------- Umsteiger
 '{}' heisst in Drachenhauch {}	'{}' is called {} in Drachenhauch
 heisst in Drachenhauch {}	is called {} in Drachenhauch
@@ -2255,8 +2284,8 @@ LIGHT_ENV_HDR: Panorama-Textur fehlgeschlagen	LIGHT_ENV_HDR: panorama texture fa
 MQTT_CONNECT: Schreiben fehlgeschlagen: {}	MQTT_CONNECT: writing failed: {}
 NET_RECV: max_bytes {} ueberschreitet das Limit von {} Byte	NET_RECV: max_bytes {} exceeds the limit of {} bytes
 NET_RECV_BYTES: max_bytes {} ueberschreitet das Limit von {} Byte	NET_RECV_BYTES: max_bytes {} exceeds the limit of {} bytes
-POLYGON: Punkte muessen INTEGER sein	POLYGON: points must be INTEGER
-POLYGON: Punkte muessen ein ARRAY OF INTEGER sein	POLYGON: points must be an ARRAY OF INTEGER
+{}: {} Koordinaten -- ein Punkt ist ein Paar x, y, eine fehlt oder ist zu viel	{}: {} coordinates -- a point is a pair x, y, one is missing or too many
+{}: braucht mindestens 3 Punkte, erhalten {}	{}: needs at least 3 points, got {}
 POLYGON: braucht mindestens 3 Punkte (6 Werte)	POLYGON: needs at least 3 points (6 values)
 SAMPLE_FROM_BUFFER: ungerade Laenge {} -- 16-Bit-PCM hat zwei Bytes je Wert	SAMPLE_FROM_BUFFER: odd length {} -- 16-bit PCM has two bytes per value
 SAMPLE_NOTE: attack/decay/release muessen >= 0 sein	SAMPLE_NOTE: attack/decay/release must be >= 0
@@ -2376,6 +2405,9 @@ dhrt aufnehmen: das Programm endete mit {}	dhrt aufnehmen: the program ended wit
 dhrt aufnehmen: '{}' -- {}	dhrt aufnehmen: '{}' -- {}
 dhrt aufnehmen: Fall '{}' mit {} Ereignissen -> {}	dhrt aufnehmen: case '{}' with {} events -> {}
 dhrt paket: -C braucht einen Ordner	dhrt paket: -C needs a folder
+dhrt ki: nach -o fehlt der Dateiname	dhrt ai: the file name is missing after -o
+dhrt ki: kein Befehl passt zu {}	dhrt ai: no command matches {}
+dhrt ki: {} laesst sich nicht schreiben: {}	dhrt ai: cannot write {}: {}
 dhrt profile: keine Datei angegeben	dhrt profile: no file given
 dhrt {}: kein Drachenhauch-Repo ueber dem aktuellen Verzeichnis (docs/ und daten/builtin_index.json fehlen)	dhrt {}: no Drachenhauch repo above the current folder (docs/ and daten/builtin_index.json are missing)
 {}: count muss >= 0 sein	{}: count must be >= 0
@@ -2484,7 +2516,14 @@ in dieser Laufzeit gibt es keine Prozesse	this runtime has no processes
 {}: [[Schluessel]] '{}' gibt es nicht -- moeglich sind {}	{}: key '{}' does not exist -- possible are {}
 {}: [[Ordner]] '{}' gibt es nicht -- moeglich sind {}	{}: folder '{}' does not exist -- possible are {}
 {}: [[Art]] '{}' gibt es nicht -- moeglich sind {}	{}: kind '{}' does not exist -- possible are {}
-{}: HEIC/HEIF (Fotos von iPhone und manchen Android-Geraeten) liest Drachenhauch nur unter Windows -- das Bild vorher als JPG speichern (Kamera-Einstellung 'Maximal kompatibel'); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem	{}: Drachenhauch reads HEIC/HEIF (photos from iPhones and some Android devices) only on Windows -- save the picture as JPG first (camera setting 'Most Compatible'); IMAGE_EXIF$ still reads the date taken
+{}: HEIC/HEIF liest Drachenhauch nur unter Windows, macOS und Linux -- das Bild vorher als JPG speichern (Kamera-Einstellung 'Maximal kompatibel'); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem	{}: Drachenhauch reads HEIC/HEIF only on Windows, macOS and Linux -- save the picture as JPG first (camera setting 'Most Compatible'); IMAGE_EXIF$ still reads the date taken
+{}: HEIC/HEIF liest Drachenhauch unter Linux mit libheif aus dem System ({}) -- installieren mit 'sudo apt install libheif1 libheif-plugin-libde265' (Fedora: libheif) oder das Bild vorher als JPG speichern; IMAGE_EXIF$ liest das Aufnahmedatum trotzdem	{}: on Linux Drachenhauch reads HEIC/HEIF with the system's libheif ({}) -- install it with 'sudo apt install libheif1 libheif-plugin-libde265' (Fedora: libheif) or save the picture as JPG first; IMAGE_EXIF$ still reads the date taken
+{}: HEIC liess sich nicht lesen ({}){}	{}: the HEIC could not be read ({}){}
+ -- fuer HEVC braucht libheif das Plugin libde265 ('sudo apt install libheif-plugin-libde265')	 -- for HEVC libheif needs the libde265 plugin ('sudo apt install libheif-plugin-libde265')
+{}: libheif hat keinen Speicher	{}: libheif has no memory
+{}: HEIC ohne Punkte	{}: HEIC without pixels
+{}: HEIC ohne lesbare Punkte	{}: HEIC without readable pixels
+{}: HEIC liess sich nicht lesen (ImageIO kennt das Bild nicht)	{}: the HEIC could not be read (ImageIO does not know the picture)
 {}: HEIC/HEIF liest Windows erst mit den Erweiterungen 'HEIF-Bilderweiterungen' und 'HEVC-Videoerweiterungen' aus dem Microsoft Store ({}) -- oder das Bild vorher als JPG speichern (Kamera-Einstellung 'Maximal kompatibel'); IMAGE_EXIF$ liest das Aufnahmedatum trotzdem	{}: Windows reads HEIC/HEIF only with the extensions 'HEIF Image Extensions' and 'HEVC Video Extensions' from the Microsoft Store ({}) -- or save the picture as JPG first (camera setting 'Most Compatible'); IMAGE_EXIF$ still reads the date taken
 {}: HEIC mit {}x{} Punkten geht nicht	{}: HEIC with {}x{} pixels is not possible
 dhrt --export: --symbol braucht eine Datei (.ico oder ein Bild, etwa .png)	dhrt --export: --symbol needs a file (.ico or a picture such as .png)

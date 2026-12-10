@@ -3956,6 +3956,20 @@ fn call_inner(name: &str, a: &[Value]) -> R {
             let felder = crate::exif::aus_datei(&bytes);
             Ok(Value::str_rc(felder.get(schluessel).map(String::as_str).unwrap_or("")))
         }
+        "image_set_auto_orient" => {
+            // IMAGE_SET_AUTO_ORIENT(on) -- drehen LOADIMAGE und
+            // IMAGE_FROM_BUFFER ein Foto nach seiner EXIF-Ausrichtung?
+            // Vorgabe TRUE (seit 2026.62); gilt fuer Bilder, die danach
+            // geladen werden.
+            arity!(1);
+            let an = need_flag(&a[0], "IMAGE_SET_AUTO_ORIENT")?;
+            crate::exif::AUSRICHTEN.store(an, std::sync::atomic::Ordering::Relaxed);
+            Ok(Value::Nil)
+        }
+        "image_get_auto_orient" => {
+            arity!(0);
+            Ok(Value::Bool(crate::exif::ausrichten_an()))
+        }
         "tempfile$" => {
             // TEMPFILE$([praefix$ [, endung$]]) -- ein noch nicht vergebener
             // Name im Temp-Ordner. Die Datei wird LEER ANGELEGT: sonst

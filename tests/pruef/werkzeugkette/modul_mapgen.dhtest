@@ -4,7 +4,7 @@
 ' Grabstein. Ausgegeben wird, was auf jedem System gleich ist (Wahrheiten
 ' und genaue Werte kleiner Karten). Die Rechnungen pruefen dazu die
 ' Rust-Tests in src/karte.rs. Das Release baut das Modul fuer alle Systeme
-' (release.yml, Job modul_mapgen).
+' (modul-release.yml, Tag modul-mapgen-<n>).
 --- langsam
 
 === karten erzeugen

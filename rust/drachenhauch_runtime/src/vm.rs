@@ -1167,6 +1167,7 @@ impl<'p> Vm<'p> {
         // fuer gefangene Paniken nicht im Ersatz eines anderen landet.
         vm_angelegt();
         crate::value::klassen_setzen(prog.classes.iter().map(|(n, ci)| (n, ci.layout.vorfahren.as_slice())));
+        crate::value::schnittstellen_setzen(prog.classes.iter().filter(|(_, ci)| ci.is_interface).map(|(n, _)| n));
         let mut global_slots = Vec::with_capacity(prog.n_globals);
         for _ in 0..prog.n_globals {
             global_slots.push(None);

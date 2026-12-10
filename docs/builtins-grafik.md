@@ -304,8 +304,8 @@ Farbe wird als 24-Bit-INTEGER (`&HRRGGBB`) angegeben, am einfachsten via `RGB(r,
 | `BEZIER3(x1, y1, k1x, k1y, k2x, k2y, x2, y2[, color[, width]])` | kubische Bézierkurve mit zwei Kontrollpunkten (S-Kurven, Verbindungslinien zwischen Knoten) |
 | `TRIANGLE(x1, y1, x2, y2, x3, y3[, color])` | gefülltes Dreieck |
 | `TRIANGLE_OUTLINE(x1, y1, x2, y2, x3, y3[, color[, width]])` | Dreieck nur als Kontur — bisher `TRIANGLEOUTLINE` |
-| `POLYGON(points[, color])` | gefülltes Polygon — `points` ist ein `ARRAY OF INTEGER` mit `[x1, y1, x2, y2, …]` (mind. 3 Punkte) |
-| `POLYGON_OUTLINE(points[, color[, width]])` | Polygon nur als Kontur — bisher `POLYGONOUTLINE` |
+| `POLYGON(points[, color])` | gefülltes Polygon — `points` ist ein Feld `[x1, y1, x2, y2, …]` oder eine Liste von Punkten `[(x1, y1), (x2, y2), …]` (auch VEC2), mindestens 3 Punkte; Kommazahlen verlieren wie bei jedem Zeichenbefehl ihre Nachkommastellen |
+| `POLYGON_OUTLINE(points[, color[, width]])` | Polygon nur als Kontur, `points` wie bei `POLYGON` — bisher `POLYGONOUTLINE` |
 | `ELLIPSE(x1, y1, x2, y2[, color])` | gefüllte Ellipse, eingepasst in die Bounding-Box |
 | `ELLIPSE_OUTLINE(x1, y1, x2, y2[, color[, width]])` | Ellipse nur als Kontur — bisher `ELLIPSEOUTLINE` |
 | `ARC(x1, y1, x2, y2, start_rad, end_rad[, color[, width]])` | Bogen-Segment in der Bounding-Box; Winkel in Radiant, gegen den Uhrzeigersinn. `width` (Float, optional) = Strichbreite; ohne Angabe 1px (zoom-unabhaengig), mit Angabe wie `LINEW`/`SPLINE` mit `CAMERA_SET`-Zoom skaliert |
@@ -598,11 +598,13 @@ wie getippt über die Tipp-Warteschlange, die 256 Zeichen je Bild fasst
 
 | Funktion | Zweck |
 |---|---|
-| `IMAGE_LOAD(path$)` → IMAGE | Datei laden: PNG, JPG, BMP, GIF (das erste Bild), QOI, DDS, WebP (das erste Bild), TIFF und SVG (in seiner natürlichen Größe, siehe unten); auch unter Windows mit Umlauten im Pfad. HEIC (iPhone-Fotos) liest nur Windows selbst (WIC, mit den Store-Erweiterungen „HEIF-Bilderweiterungen“ und „HEVC-Videoerweiterungen“, auf vielen Rechnern vorinstalliert); einen eigenen Decoder bringt Drachenhauch nicht mit (C-Code unter LGPL, HEVC patentbelastet) — sonst das Foto als JPG speichern — bisher `LOADIMAGE` |
+| `IMAGE_LOAD(path$)` → IMAGE | Datei laden: PNG, JPG, BMP, GIF (das erste Bild), QOI, DDS, WebP (das erste Bild), TIFF und SVG (in seiner natürlichen Größe, siehe unten); auch unter Windows mit Umlauten im Pfad. HEIC (iPhone-Fotos) liest das System selbst: Windows über WIC (mit den Store-Erweiterungen „HEIF-Bilderweiterungen“ und „HEVC-Videoerweiterungen“, auf vielen Rechnern vorinstalliert), macOS über ImageIO, Linux mit libheif (Pakete `libheif1` und `libheif-plugin-libde265`, seit 2026.62); einen eigenen Decoder bringt Drachenhauch nicht mit (C-Code unter LGPL, HEVC patentbelastet) — fehlt er, sagt die Meldung, was hilft, sonst das Foto als JPG speichern — bisher `LOADIMAGE` |
 | `IMAGE_LOAD_SVG(path$ [, width = -1, height = -1])` → IMAGE | ein SVG in der gewünschten Größe rastern; nur `width` oder nur `height` hält das Seitenverhältnis, beide ziehen es auf genau diese Größe, ohne Angabe gilt die Größe aus dem SVG (`width`/`height`, sonst die `viewBox`) |
 | `IMAGE_FROM_SVG(svg$ [, width = -1, height = -1])` → IMAGE | dasselbe aus einem Text -- ein Sinnbild direkt im Programm oder ein SVG, das das Programm selbst zusammensetzt |
 | `IMAGE_IS_SVG(image)` → BOOLEAN | kommt das Bild unverändert aus einem SVG? Dann bleibt es in jeder gezeichneten Größe scharf; nach `IMAGE_DRAW_*` nicht mehr |
 | `IMAGE_EXIF$(path$, key$)` → STRING | eine Angabe aus den EXIF-Daten eines Fotos, `""` wenn es sie nicht hat: `"date"` (Aufnahmedatum als `2024-05-17 14:03:22`, wie es `TIME_PARSE` liest), `"orientation"` (`1` aufrecht, `3` auf dem Kopf, `6` um 90° im Uhrzeigersinn zu drehen, `8` gegen ihn; `2`/`4`/`5`/`7` gespiegelt), `"make"`, `"model"`, `"software"`, `"width"`, `"height"`, `"latitude"`, `"longitude"` (Grad mit Komma, Süden und Westen negativ). Liest JPG, PNG, WebP, TIFF und HEIC, ohne Fenster |
+| `IMAGE_SET_AUTO_ORIENT(on)` | dreht `IMAGE_LOAD` und `IMAGE_FROM_BUFFER` ein Foto nach seiner EXIF-Ausrichtung, damit ein Hochkant-Foto vom Handy aufrecht steht? Vorgabe `TRUE` (seit 2026.62, vorher lag es quer); `FALSE` lädt die Punkte so, wie sie gespeichert sind. Gilt für Bilder, die danach geladen werden. Ein HEIC dreht der Leser nach der Angabe in seinem Container (`irot`), unabhängig von dieser Einstellung; dessen EXIF-Ausrichtung ist nur Auskunft und wird nicht noch einmal angewandt |
+| `IMAGE_GET_AUTO_ORIENT()` → BOOLEAN | die Einstellung von `IMAGE_SET_AUTO_ORIENT` |
 | `IMAGE_FREE(image)` | das Bild und seine Grafikspeicher-Textur freigeben -- das Handle ist sofort ungültig; was in diesem Bild schon damit gezeichnet wurde, erscheint beim `FLIP` noch |
 | `IMAGEWIDTH(image)`, `IMAGEHEIGHT(image)` → INTEGER | Pixelgröße; gleichwertig `IMAGE_WIDTH`/`IMAGE_HEIGHT` im Namensschema der übrigen `IMAGE_*`-Befehle |
 | `IMAGE_GET_PIXEL(image, x, y)` → INTEGER | Pixelfarbe (`&HRRGGBB`) an `(x, y)` lesen; `-1` bei Index außerhalb. Gegenstück zu `PLOT` (schreiben) — für Kollision per Pixel, Maskierung, Farb-Sampling — bisher `GETPIXEL` |

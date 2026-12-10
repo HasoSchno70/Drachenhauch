@@ -603,7 +603,7 @@ Ein Bild aus einer Datei in die gewählte Zelle einer Bildspalte	An image from a
 Erst eine Zelle einer Bildspalte wählen.	Select a cell of an image column first.
 Bild in {0}, Zeile {1} gesichert.	Image saved in {0}, row {1}.
 {0} ist eine Bildspalte -- ein Bild setzt „Bild …“.	{0} is an image column -- "Image …" sets an image.
-{0} ist kein Bild (PNG, JPG, BMP oder GIF).	{0} is not an image (PNG, JPG, BMP or GIF).
+{0} ist kein Bild (PNG, JPG, BMP, GIF oder SVG).	{0} is not an image (PNG, JPG, BMP, GIF or SVG).
 {0} ist keine Bildspalte.	{0} is not an image column.
 Die Spalte {0} gibt es in der Quelle nicht.	The source has no column {0}.
 Bericht {0}	Report {0}
@@ -700,7 +700,7 @@ Spalte {0}.{1} bleibt in der Datei, aber nicht im Aufbau: {2}	Column {0}.{1} sta
 Knöpfe	Buttons
 Mit Text	With text
 Felder	Fields
-Text|Sinnbild|Tipp je Knopf, durch Semikolon getrennt; - = Trenner, ~ = Lücke	Text|symbol|tip per button, separated by semicolons; - = separator, ~ = gap
+Text|Sinnbild|Tipp je Knopf, durch Semikolon getrennt; - = Trenner, ~ = Lücke; ein Sinnbild mit Endung (stern.svg) ist ein Bild aus bilder/	Text|symbol|tip per button, separated by semicolons; - = separator, ~ = gap; a symbol with an extension (star.svg) is an image from bilder/
 Text|Breite[|links,mitte,rechts[|klick]] je Feld, durch Semikolon getrennt; Breite 0 = der Rest	Text|width[|links,mitte,rechts[|klick]] per field, separated by semicolons; width 0 = the rest
 wenn ein Knopf der Leiste gedrückt wird (seine Nummer ab 0)	when a button of the bar is pressed (its number from 0)
 wenn ein klickbares Feld angeklickt wird (seine Nummer ab 0)	when a clickable field is clicked (its number from 0)

@@ -47,7 +47,7 @@ Manual / Handbuch: [docs/modul-story.md](../../../docs/modul-story.md),
 [docs/en/modul-story.md](../../../docs/en/modul-story.md). Example /
 Beispiel: [examples/taverne](../../../examples/taverne/LIESMICH.md).
 
-Built by `.github/workflows/release.yml` (job `modul_story`) for Windows,
+Built by `.github/workflows/modul-release.yml` (tag `modul-story-<n>`) for Windows,
 Linux x86_64/aarch64 and macOS. Source: `src/lib.rs` (the commands),
 `src/sprache.rs` (reading a story), `src/ausdruck.rs` (expressions),
 `src/lauf.rs` (playing, state) -- `cargo test`. No crates besides the

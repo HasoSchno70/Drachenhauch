@@ -21,3 +21,6 @@ spiele/circuitrunner/levels/circuit_runner.json text eol=lf
 # fest, dass jede byteweise verglichene Textdatei hier steht.
 examples/platformer/sheet.json text eol=lf
 examples/assets/player_atlas.json text eol=lf
+
+# Testbilder (rust/drachenhauch_runtime/testdaten) byte fuer byte.
+*.heic binary

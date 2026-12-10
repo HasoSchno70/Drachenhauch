@@ -386,7 +386,8 @@ without a version of the runtime. A tag `modul-<name>-<n>` starts
 it builds the module for every system, checks it and puts the ZIP on two
 releases -- `modul-<name>-<n>` (this state, for good) and `modul-<name>`
 (always the newest). Neither becomes "Latest"; that stays the version of
-the runtime.
+the runtime. Since 2026.62 the release of a version carries no modules --
+until then it built each one again.
 
 ```bash
 git tag modul-hop-2
@@ -409,8 +410,7 @@ that is too old away with that version.
 The first real module lives in
 [`rust/module/qr`](../../rust/module/qr/README.md): create QR codes
 (`QR_NEW`), query them (`QR_SIZE`, `QR_GET`), output them as PNG or SVG
-(`QR_SAVE_PNG`, `QR_SVG$`) and read them from images (`QR_READ$`). Every
-version attaches it to its release as `drachenhauch-modul-qr.zip`; `dhrt
+(`QR_SAVE_PNG`, `QR_SVG$`) and read them from images (`QR_READ$`). The release `modul-qr` carries it as `drachenhauch-modul-qr.zip`; `dhrt
 paket suche qr` names the command that fetches it.
 
 ```basic
@@ -489,8 +489,7 @@ Game boards for strategy and board games are in
 [`rust/module/spielfeld`](../../rust/module/spielfeld/README.md): hex,
 square and triangle grids with coordinates, pixels, path finding, movement
 range and field of view -- a pure computing module without foreign crates.
-Its manual is [Game boards: the grid module](modul-grid.md); every version
-attaches it to its release as `drachenhauch-modul-grid.zip`.
+Its manual is [Game boards: the grid module](modul-grid.md); the release `modul-grid` carries it as `drachenhauch-modul-grid.zip`.
 
 ## The module mapgen
 
@@ -498,8 +497,7 @@ Map generation is in
 [`rust/module/mapgen`](../../rust/module/mapgen/README.md): islands,
 continents, caves, regions, rivers and places from one seed, as layers in
 the same order grid takes -- also a pure computing module. Its manual is
-[Generating maps: the mapgen module](modul-mapgen.md); every version
-attaches it to its release as `drachenhauch-modul-mapgen.zip`.
+[Generating maps: the mapgen module](modul-mapgen.md); the release `modul-mapgen` carries it as `drachenhauch-modul-mapgen.zip`.
 
 ## The module wfc
 
@@ -507,7 +505,7 @@ Tile synthesis is in [`rust/module/wfc`](../../rust/module/wfc/README.md):
 maps from tiles that fit their neighbours -- by edges (roads, rivers,
 walls) or learned from a small sample, in the same order as grid and
 mapgen. Its manual is [Tile synthesis: the wfc module](modul-wfc.md);
-every version attaches it to its release as `drachenhauch-modul-wfc.zip`.
+the release `modul-wfc` carries it as `drachenhauch-modul-wfc.zip`.
 
 ## The module story
 
@@ -515,8 +513,7 @@ Dialogues are in [`rust/module/story`](../../rust/module/story/README.md):
 conversations from a small text file with nodes, answers, conditions,
 variables and own commands, handed to the program event by event
 (`STORY_NEXT`). Its manual is
-[Dialogues and narration: the story module](modul-story.md); every
-version attaches it to its release as `drachenhauch-modul-story.zip`.
+[Dialogues and narration: the story module](modul-story.md); the release `modul-story` carries it as `drachenhauch-modul-story.zip`.
 
 ## The module behavior
 
@@ -525,8 +522,7 @@ Behavior trees are in
 guards, traders and animals from a small text file (sequences, selectors
 by priority, decorators), computed tick by tick; the program carries out
 the actions (`BEHAVIOR_TICK`, `BEHAVIOR_ACTION$`). Its manual is
-[Behavior trees: the behavior module](modul-behavior.md); every version
-attaches it to its release as `drachenhauch-modul-behavior.zip`.
+[Behavior trees: the behavior module](modul-behavior.md); the release `modul-behavior` carries it as `drachenhauch-modul-behavior.zip`.
 
 ## The module score
 
@@ -589,9 +585,7 @@ a page view and printing is
 [`examples/notensatz/editor.dh`](../../examples/notensatz/editor.dh);
 it speaks the language of the runtime, English or German
 (`DH_NOTEN_SPRACHE=en` or `de` picks another), and the module's messages
-come in both languages (`ERROR_MESSAGE$`). Every
-version from 2026.57 on attaches it to its release as
-`drachenhauch-modul-score.zip` (`dhrt paket suche music`); to build it
+come in both languages (`ERROR_MESSAGE$`). The release `modul-score` carries it as `drachenhauch-modul-score.zip` (`dhrt paket suche music`); to build it
 yourself: `cargo build --release` in the module's folder.
 
 ```basic
@@ -610,9 +604,7 @@ strictly shortest path on it (`NAV_PATH`), lines of sight against the real
 outlines, and agents that follow their path and avoid each other
 (`NAV_AGENT_SET_TARGET`, `NAV_UPDATE`). Its manual is
 [Navigation in free worlds: the nav module](modul-nav.md), the example
-[`examples/gaststube`](../../examples/gaststube/LIESMICH.md); every
-version from 2026.58 on attaches it to its release as
-`drachenhauch-modul-nav.zip`.
+[`examples/gaststube`](../../examples/gaststube/LIESMICH.md); the release `modul-nav` carries it as `drachenhauch-modul-nav.zip`.
 
 ## The module glow
 
@@ -623,9 +615,7 @@ program lays over its scene with `BLEND_MODE("multiply")`, and the
 brightness at any point (`GLOW_LEVEL`) -- a computing module that writes to
 an `IMAGE`. Its manual is [Light and shadow in 2D: the glow
 module](modul-glow.md), the example
-[`examples/nachtmuseum`](../../examples/nachtmuseum/LIESMICH.md); every
-version from 2026.59 on attaches it to its release as
-`drachenhauch-modul-glow.zip`.
+[`examples/nachtmuseum`](../../examples/nachtmuseum/LIESMICH.md); the release `modul-glow` carries it as `drachenhauch-modul-glow.zip`.
 
 ## The module items
 
@@ -635,9 +625,7 @@ slots and weight, equipment with conditions, loot tables with a fixed seed
 and recipes, all from a text file (`ITEMS_LOAD`, `ITEMS_MOVE`,
 `ITEMS_ROLL`, `ITEMS_CRAFT`). Its manual is
 [Items: the items module](modul-items.md), the example
-[`examples/kramladen`](../../examples/kramladen/LIESMICH.md); every
-version from 2026.59 on attaches it to its release as
-`drachenhauch-modul-items.zip`.
+[`examples/kramladen`](../../examples/kramladen/LIESMICH.md); the release `modul-items` carries it as `drachenhauch-modul-items.zip`.
 
 ## The module hop
 
@@ -646,9 +634,7 @@ Platform games are in
 moving platforms, ladders and water, hero and levels from a text file or
 Tiled (`HOP_LEVEL_START`, `HOP_STEP`, `HOP_NEXT$`). Its manual is
 [Platform games: the hop module](modul-hop.md), the example
-[`examples/laternenwald`](../../examples/laternenwald/LIESMICH.md); every
-version from 2026.59 on attaches it to its release as
-`drachenhauch-modul-hop.zip`.
+[`examples/laternenwald`](../../examples/laternenwald/LIESMICH.md); the release `modul-hop` carries it as `drachenhauch-modul-hop.zip`.
 
 ## Security
 

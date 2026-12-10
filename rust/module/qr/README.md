@@ -39,6 +39,6 @@ FOR y = 0 TO n - 1
 NEXT
 ```
 
-Built by `.github/workflows/release.yml` (job `modul_qr`) for Windows,
+Built by `.github/workflows/modul-release.yml` (tag `modul-qr-<n>`) for Windows,
 Linux x86_64/aarch64 and macOS. Source: `src/lib.rs`, crates `qrcode`,
 `rqrr` and `image`.

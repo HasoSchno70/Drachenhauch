@@ -195,7 +195,9 @@ Fensters) -- dort fragt der Code ab, wofür es kein Ereignis gibt, etwa ein
 Kontextmenü aus `GUI_CONTEXT`. Die Knöpfe stehen im
 Inspektor in einer Zeile, `Text|Sinnbild|Tipp` je Knopf, durch Semikolon
 getrennt, `-` ist ein Trenner, `~` eine Lücke (`Neu|plus|Neues Produkt; -;
-|rueckgaengig|Rückgängig`); die Felder als `Text|Breite`, dahinter
+|rueckgaengig|Rückgängig`); ein Sinnbild mit Endung ist ein Bild aus
+`bilder/` (`Merken|stern.svg|Merken`) und steht schon im Entwurf auf dem
+Knopf; die Felder als `Text|Breite`, dahinter
 wahlweise `links`/`mitte`/`rechts` und `klick` für ein Feld, das `Feld`
 meldet (Breite 0 teilt sich den Rest). Die Vorschläge kennen den ganzen Text des
 Programms samt der erzeugten Basisklasse -- hinter `Self.` stehen also auch
@@ -307,8 +309,10 @@ Ereignis-Methode darf darum selbst Bilder drehen. Endet das Programm
 währenddessen, liefert `Frage` 0. Timer laufen auch während eines Dialogs.
 
 **Bilder.** Projekt → Bild hinzufügen (Strg+Umschalt+B) kopiert eine Datei nach `bilder/` im
-Projektordner; ein Bild-Control wählt seins im Inspektor unter „Bild“ und
-zeigt es schon im Entwurf. Beim Starten und Bauen kommen die Bilder nach
+Projektordner -- PNG, JPG, BMP, GIF, TGA oder SVG; ein Bild-Control wählt
+seins im Inspektor unter „Bild“ und zeigt es schon im Entwurf. Ein SVG
+bleibt in jeder Größe scharf, auch als Sinnbild in der Werkzeugleiste und
+unter `GUI_SCALE`. Beim Starten und Bauen kommen die Bilder nach
 `_studio/assets/bilder/`, und `dhrt --export` nimmt `assets/` neben die Exe.
 
 **Stildatei.** Eine Datei `<name>.dhstil` im Projektordner sagt per Regel,
@@ -687,7 +691,7 @@ gebautes Programm legt eine neue Datei so an, eine ältere ergänzt es nicht
 `ON DELETE` mit.
 
 **Bilder.** Eine Spalte der Art **Bild** hält die Bytes einer Bilddatei
-(PNG, JPG, BMP oder GIF). Im Daten-Gitter steht ihre Größe; **Bild …** setzt
+(PNG, JPG, BMP, GIF oder SVG). Im Daten-Gitter steht ihre Größe; **Bild …** setzt
 das Bild der gewählten Zelle aus einer Datei, Entf macht sie leer. Ins
 Fenster gezogen wird eine Bildspalte ein Bild-Control an dieser Spalte
 (Inspektor: **Bildspalte**; sie hängt nicht an der Bindung des Formulars).

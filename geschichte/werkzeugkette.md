@@ -234,3 +234,29 @@ dritter Stelle, anders als bei `FILE_OPEN_DIALOG(titel, endungen)`). Der
 Dialog schlug eine Datei "pdf" vor und filterte nichts. Behoben im Studio;
 dazu warnt `--check`, wenn bei zwei Argumenten an zweiter Stelle nur eine
 Endung (ohne Punkt) steht (compiler.rs, Fall in compiler_warnungen).
+
+## Fassung ohne Module (2026-12-09)
+Der Release-Lauf von v2026.61 brauchte 13 macOS-Laeufer zugleich: das
+macOS-Paket und je einen Job `modul_<name>` fuer die zwoelf macOS-Bauten der
+eigenen Module (jedes Modul rief `modul.yml` mit eigener Matrix). GitHub
+teilte je Versuch nur einige zu, die anderen brachen nach rund 20 Minuten mit
+"The job was not acquired by Runner" ab (Hinweis "capacity constraints" fuer
+macOS arm64, kein Vorfall auf githubstatus); drei Versuche brauchten
+Stunden. Die Modul-Zips am Release der Fassung lud aber niemand mehr: seit
+den Modulen ohne Fassung (2026-12-06) zeigen Paketverzeichnis, Handbuch und
+`paket.json` der Beispiele auf `modul-<name>`, Installer und Pakete nehmen
+keine Module mit. Darum baut `release.yml` keine Module mehr; eine Fassung
+braucht einen macOS-Laeufer (das Paket). Gebaut werden Module in
+`modul-release.yml` (auf Zuruf, je Modul) und als Probe in
+`modul-probe.yml` (nur was ein PR anfasst).
+Dabei fiel auf: die Modul-Probe baute auch fuer eine geaenderte README.md
+jedes betroffene Modul auf allen Systemen (dieser PR haette mit zehn READMEs
+zehn macOS-Jobs belegt). Sie uebergeht jetzt `.md`-Dateien. `modul.yml`
+selbst blieb unberuehrt (auch sein veralteter Kommentar "release.yml, das
+QR-Modul"): jede Aenderung dort startet die Probe aller Module.
+
+## Tag-Filter der Fassung (2026-12-09)
+Der Tag `vscode-2.1.0` startete neben `vscode.yml` auch `release.yml`: dessen
+Filter `tags: ["v*"]` trifft jeden Tag, der mit "v" beginnt. Der Lauf brach
+im Windows-Job an "Fassung passt zum Tag" ab (kein Release angelegt), drei
+Jobs liefen umsonst. Jetzt `v[0-9]*`.

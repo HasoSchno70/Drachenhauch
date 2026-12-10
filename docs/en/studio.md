@@ -193,7 +193,9 @@ those of the window) -- that is where code polls what has no event, such as
 a context menu from `GUI_CONTEXT`. The inspector holds
 the buttons in one line, `text|symbol|tip` per button, separated by
 semicolons, `-` is a separator, `~` a gap (`New|plus|New product; -;
-|rueckgaengig|Undo`); the fields as `text|width`, optionally followed by
+|rueckgaengig|Undo`); a symbol with an extension is an image from
+`bilder/` (`Remember|star.svg|Remember`) and shows on the button in the
+designer already; the fields as `text|width`, optionally followed by
 `links`/`mitte`/`rechts` and `klick` for a field that reports `Feld`
 (width 0 shares the rest). The suggestions know the whole text of the
 program including the generated base class -- so after `Self.` the
@@ -303,8 +305,10 @@ frames itself. If the program ends meanwhile, `Frage` returns 0. Timers keep
 running during a dialog.
 
 **Images.** Projekt → Bild hinzufügen (Ctrl+Shift+B) copies a file into `bilder/` in the
-project folder; an image control picks its image in the inspector under
-"Bild" and shows it in the designer already. When starting and building,
+project folder -- PNG, JPG, BMP, GIF, TGA or SVG; an image control picks
+its image in the inspector under "Bild" and shows it in the designer
+already. An SVG stays sharp at any size, also as a symbol in the toolbar
+and under `GUI_SCALE`. When starting and building,
 the images go to `_studio/assets/bilder/`, and `dhrt --export` takes
 `assets/` next to the executable.
 
@@ -672,7 +676,7 @@ a new file this way but does not add it to an older one (the comparison in
 the studio does). A taken-over file brings its `ON DELETE` along.
 
 **Images.** A column of the type **Image** holds the bytes of an image file
-(PNG, JPG, BMP or GIF). The data grid shows its size; **Image …** sets the
+(PNG, JPG, BMP, GIF or SVG). The data grid shows its size; **Image …** sets the
 image of the selected cell from a file, Del empties it. Dragged into a
 window, an image column becomes an image control on that column (inspector:
 **Image column**; it is not part of the form binding). It shows the image

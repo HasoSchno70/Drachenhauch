@@ -46,7 +46,7 @@ enum Gilt {
 }
 
 fn aufrufbar(b: &Bereich) -> bool { matches!(b.art, "sub" | "function" | "property") }
-fn klasse(b: &Bereich) -> bool { matches!(b.art, "class" | "struct") }
+fn klasse(b: &Bereich) -> bool { matches!(b.art, "class" | "struct" | "interface") }
 
 /// Der innerste Bereich der Art um Zeile `z` (Kopfzeile ausgeschlossen).
 fn innerster<'a>(bl: &'a [Bereich], z: usize, art: fn(&Bereich) -> bool) -> Option<&'a Bereich> {
@@ -83,7 +83,7 @@ fn gilt(d: &Definition, bl: &[Bereich]) -> Gilt {
             .map(|b| Gilt::Block(b.zeile, b.ende)).unwrap_or(Gilt::Global);
     }
     match d.art {
-        "class" | "struct" | "enum" => Gilt::Global,
+        "class" | "struct" | "enum" | "interface" => Gilt::Global,
         "sub" | "function" | "property" => match innerster(bl, d.zeile, klasse) {
             Some(k) => Gilt::Mitglied(k.zeile, k.ende),
             None => Gilt::Global,
@@ -180,7 +180,8 @@ pub fn pruefen_in_raeumen(quelle: &str, raeume: &[String]) -> Vec<Abweichung> {
         // Schluesselwoerter (auch die nur im Zusammenhang, `EACH`, `EXIT` ...)
         // schreibt jeder, wie er will -- auch neben einer Variable gleichen Namens.
         if crate::lexer::KEYWORDS.contains(&klein.as_str())
-            || matches!(klein.as_str(), "swap" | "let" | "exit" | "do" | "each" | "iif" | "loop" | "until" | "case" | "select") {
+            || matches!(klein.as_str(), "swap" | "let" | "exit" | "do" | "each" | "iif" | "loop" | "until" | "case" | "select"
+                                  | "interface" | "implements") {
             continue;
         }
         // `St.DIVE` ist ein Wert der Aufzaehlung St, keine Methode `Dive`.
@@ -190,7 +191,7 @@ pub fn pruefen_in_raeumen(quelle: &str, raeume: &[String]) -> Vec<Abweichung> {
         let kand: Vec<(&Definition, Gilt)> = alle.iter()
             .filter(|(d, _)| raum(d.zeile) == raum(w.zeile)).cloned().collect();
         if kand.is_empty() { continue; }
-        let typ_stelle = matches!(w.davor.as_str(), "as" | "new" | "of" | "extends" | "is");
+        let typ_stelle = matches!(w.davor.as_str(), "as" | "new" | "of" | "extends" | "is" | "implements");
         let gemeint: Option<&Definition> = if w.nach_punkt {
             // Mitglied hinter einem Punkt: nur wenn alle Klassen es gleich schreiben.
             let m: Vec<&Definition> = kand.iter().filter(|(_, g)| matches!(g, Gilt::Mitglied(..))).map(|(d, _)| *d).collect();
@@ -199,7 +200,7 @@ pub fn pruefen_in_raeumen(quelle: &str, raeume: &[String]) -> Vec<Abweichung> {
                 _ => None,
             }
         } else if typ_stelle {
-            kand.iter().find(|(d, _)| matches!(d.art, "class" | "struct" | "enum")).map(|(d, _)| *d)
+            kand.iter().find(|(d, _)| matches!(d.art, "class" | "struct" | "enum" | "interface")).map(|(d, _)| *d)
         } else {
             let im_block = kand.iter().filter_map(|(d, g)| match g {
                 Gilt::Block(a, b) if *a <= w.zeile && w.zeile <= *b => Some((*a, *d)), _ => None })
@@ -207,7 +208,7 @@ pub fn pruefen_in_raeumen(quelle: &str, raeume: &[String]) -> Vec<Abweichung> {
             let in_klasse = || kand.iter().filter_map(|(d, g)| match g {
                 Gilt::Mitglied(a, b) if *a < w.zeile && w.zeile <= *b => Some((*a, *d)), _ => None })
                 .max_by_key(|(a, _)| *a).map(|(_, d)| d);
-            let global = || kand.iter().find(|(d, g)| *g == Gilt::Global && !matches!(d.art, "class" | "struct" | "enum")).map(|(d, _)| *d)
+            let global = || kand.iter().find(|(d, g)| *g == Gilt::Global && !matches!(d.art, "class" | "struct" | "enum" | "interface")).map(|(d, _)| *d)
                 .or_else(|| kand.iter().find(|(_, g)| *g == Gilt::Global).map(|(d, _)| *d));
             // Geerbt: in einer Klasse ein Mitglied einer ihrer Elternklassen,
             // wenn alle es gleich schreiben. Nur der Elternklassen: sonst hiess

@@ -154,7 +154,7 @@ Details in the [manual](docs/en/README.md); how it got there is in the
 
 ## Download
 
-**[Download Drachenhauch](https://github.com/HasoSchno70/Drachenhauch/releases/latest)** — for Windows a single installer (about 115 MB), for macOS a `.dmg`, for Linux a `.tar.gz` (x86_64, and aarch64 for the [Raspberry Pi](docs/en/raspberry-pi.md)); currently version 2026.60.
+**[Download Drachenhauch](https://github.com/HasoSchno70/Drachenhauch/releases/latest)** — for Windows a single installer (about 115 MB), for macOS a `.dmg`, for Linux a `.tar.gz` (x86_64, and aarch64 for the [Raspberry Pi](docs/en/raspberry-pi.md)); currently version 2026.61.
 
 You do **not** need Python installed. It ships the complete development environment, the `dhrt` runtime, all examples with their assets, the books (the textbook in both languages, *Der Einstieg*, *Kleine Wunder* and *Fenster, Formulare, Daten*) as `.docx` and `.epub`, and the ESP32 skeleton. The Windows installer is unsigned, so SmartScreen will speak up on first launch; the macOS app is not notarised yet.
 
@@ -440,7 +440,7 @@ of chrome spheres with IBL, shadows, bloom and stereo techno. Plan and status in
 
 `dhrt run file.dh` changes into the file's directory, so relative `IMPORT` and asset paths resolve. Debug entry points: `dhrt --tokens`/`--ast`/`--preprocess`/`--runsrc`. The **web playground** is the same runtime compiled to WebAssembly: `rust/build_wasm.py file.dh` produces `web/dhrt.{js,wasm}`, the render loop yields every frame (ASYNCIFY), and shareable links pack the source into the URL hash.
 
-Architecture details and extension notes in [CLAUDE.md](CLAUDE.md) (German); how it got there in [geschichte/](geschichte/) (German).
+A tour of the source for contributors, with a glossary of the German words in the code: [docs/en/architektur.md](docs/en/architektur.md). The binding rules are in [CLAUDE.md](CLAUDE.md) (German); how it got there in [geschichte/](geschichte/) (German).
 
 ## Tests
 

@@ -142,6 +142,103 @@ fn gleicher_pfad(a: &Path, b: &Path) -> bool {
     }
 }
 
+/// Die Merkliste, die unter macOS festhaelt, was ein Drachenhauch-Programm
+/// in den Papierkorb gelegt hat: je Zeile Zeit, Ursprung und Lage im
+/// Papierkorb, durch Tabs getrennt. Mehrere Programme (und die Faelle einer
+/// Pruefsammlung) schreiben sie zugleich -- jeder Zugriff haelt darum eine
+/// Sperre auf `<liste>.lock`. Ohne sie las `streichen` die Liste, ein
+/// anderer Prozess haengte an, und das Zurueckschreiben warf dessen Zeile
+/// weg: sein `FILE_TRASH_RESTORE` fand nichts mehr (macOS-CI, 2026-12-09).
+/// Ausserhalb von macOS nur in den Tests benutzt.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod merkliste {
+    use std::fs::{File, OpenOptions};
+    use std::io::Write;
+    use std::path::{Path, PathBuf};
+
+    /// Haelt die Sperre, bis er fallen gelassen wird. Klappt das Sperren
+    /// nicht (Datenordner schreibgeschuetzt), geht es ungesperrt weiter
+    /// wie bisher -- die Liste ist eine Hilfe, kein Muss.
+    struct Sperre(Option<File>);
+    impl Drop for Sperre {
+        fn drop(&mut self) { if let Some(f) = &self.0 { let _ = f.unlock(); } }
+    }
+    fn sperren(liste: &Path) -> Sperre {
+        if let Some(o) = liste.parent() { let _ = std::fs::create_dir_all(o); }
+        let mut name = liste.as_os_str().to_owned();
+        name.push(".lock");
+        let f = OpenOptions::new().create(true).truncate(false).write(true).open(PathBuf::from(name)).ok();
+        Sperre(f.filter(|f| f.lock().is_ok()))
+    }
+
+    pub(super) fn eintragen(liste: &Path, zeit: u128, ursprung: &Path, liegt: &str) {
+        let _s = sperren(liste);
+        if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(liste) {
+            let _ = writeln!(f, "{:030}\t{}\t{}", zeit, ursprung.display(), liegt);
+        }
+    }
+
+    /// Alle Zeilen als (Zeit, Ursprung, Lage).
+    pub(super) fn lesen(liste: &Path) -> Vec<(String, PathBuf, PathBuf)> {
+        let _s = sperren(liste);
+        let text = std::fs::read_to_string(liste).unwrap_or_default();
+        text.lines().filter_map(|z| {
+            let mut t = z.splitn(3, '\t');
+            Some((t.next()?.to_string(), PathBuf::from(t.next()?), PathBuf::from(t.next()?)))
+        }).collect()
+    }
+
+    /// Die Zeile zu `datei` streichen, dazu alle, deren Ding nicht mehr im
+    /// Papierkorb liegt.
+    pub(super) fn streichen(liste: &Path, datei: &Path) {
+        let _s = sperren(liste);
+        let text = std::fs::read_to_string(liste).unwrap_or_default();
+        let rest: String = text.lines()
+            .filter(|z| z.split('\t').nth(2).map(|p| Path::new(p) != datei && Path::new(p).exists()).unwrap_or(false))
+            .map(|z| format!("{}\n", z)).collect();
+        let _ = std::fs::write(liste, rest);
+    }
+
+    pub(super) fn loeschen(liste: &Path) {
+        let _s = sperren(liste);
+        let _ = std::fs::remove_file(liste);
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        /// Viele Schreiber zugleich: jeder legt ein Ding ab, traegt es ein
+        /// und streicht danach ein anderes, schon verschwundenes. Ohne
+        /// Sperre gingen Eintraege verloren.
+        #[test]
+        fn gleichzeitig_geht_nichts_verloren() {
+            let ordner = std::env::temp_dir().join(format!("dh_merkliste_{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&ordner);
+            std::fs::create_dir_all(&ordner).unwrap();
+            let liste = ordner.join("papierkorb.txt");
+            let n = 8usize;
+            let runden = 40usize;
+            std::thread::scope(|s| {
+                for t in 0..n {
+                    let (liste, ordner) = (&liste, &ordner);
+                    s.spawn(move || {
+                        for r in 0..runden {
+                            let ding = ordner.join(format!("ding_{}_{}", t, r));
+                            std::fs::write(&ding, "x").unwrap();
+                            eintragen(liste, (t * runden + r) as u128, Path::new("/ursprung"), &ding.to_string_lossy());
+                            streichen(liste, &ordner.join("gibt_es_nicht"));
+                        }
+                    });
+                }
+            });
+            let zeilen = lesen(&liste);
+            let _ = std::fs::remove_dir_all(&ordner);
+            assert_eq!(zeilen.len(), n * runden, "Eintraege verloren");
+        }
+    }
+}
+
 #[cfg(windows)]
 mod sys {
     use super::{Liegt, R};
@@ -325,35 +422,23 @@ mod sys {
             ergebnis?
         };
         if let (Some(l), Some(liegt)) = (liste(), liegt) {
-            use std::io::Write;
-            if let Some(o) = l.parent() { let _ = std::fs::create_dir_all(o); }
             let jetzt = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&l) {
-                let _ = writeln!(f, "{:030}\t{}\t{}", jetzt, voll.display(), liegt);
-            }
+            super::merkliste::eintragen(&l, jetzt, voll, &liegt);
         }
         Ok(())
     }
 
     pub(super) fn finden(voll: &Path) -> R<Option<Liegt>> {
         let Some(l) = liste() else { return Ok(None) };
-        let text = std::fs::read_to_string(&l).unwrap_or_default();
-        let treffer = text.lines().filter_map(|z| {
-            let mut t = z.splitn(3, '\t');
-            let (zeit, ursprung, liegt) = (t.next()?, t.next()?, t.next()?);
-            super::gleicher_pfad(Path::new(ursprung), voll).then(|| Liegt { datei: PathBuf::from(liegt), info: None, zeit: zeit.to_string() })
-        }).collect();
+        let treffer = super::merkliste::lesen(&l).into_iter()
+            .filter(|(_, ursprung, _)| super::gleicher_pfad(ursprung, voll))
+            .map(|(zeit, _, liegt)| Liegt { datei: liegt, info: None, zeit })
+            .collect();
         Ok(super::juengster(treffer))
     }
 
     pub(super) fn vergessen(l: &Liegt) {
-        let Some(datei) = liste() else { return };
-        let text = std::fs::read_to_string(&datei).unwrap_or_default();
-        let rest: String = text.lines()
-            .filter(|z| z.split('\t').nth(2).map(|p| Path::new(p) != l.datei).unwrap_or(false)
-                       && z.split('\t').nth(2).map(|p| Path::new(p).exists()).unwrap_or(false))
-            .map(|z| format!("{}\n", z)).collect();
-        let _ = std::fs::write(&datei, rest);
+        if let Some(datei) = liste() { super::merkliste::streichen(&datei, &l.datei); }
     }
 
     fn korb() -> R<PathBuf> {
@@ -367,7 +452,7 @@ mod sys {
 
     pub(super) fn leeren() -> R<()> {
         super::ordner_leeren(&korb()?)?;
-        if let Some(l) = liste() { let _ = std::fs::remove_file(l); }
+        if let Some(l) = liste() { super::merkliste::loeschen(&l); }
         Ok(())
     }
 }

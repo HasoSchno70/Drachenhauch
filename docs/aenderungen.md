@@ -7,6 +7,50 @@ sich ändern darf, sagt [Stabilität](stabilitaet.md).
 *Erzeugt mit `dhrt doku aenderungen` aus `docs/releases/`; Änderungen gehören
 in die Notizen, nicht hierher.*
 
+## 2026.61
+
+* **`RANDOMIZE` mit gerader Saat liefert eine andere Folge.** Bisher
+  machte `RANDOMIZE` jede Saat ungerade, darum lieferten `RANDOMIZE(102)`
+  und `RANDOMIZE(103)` dieselben Zahlen. Jetzt geht die Saat unverändert
+  ein: ungerade Saaten liefern dieselbe Folge wie bisher, gerade eine neue.
+  Wer mit einer festen, geraden Saat ein Level oder eine Prüfung
+  nachbaut, bekommt andere Zahlen.
+* **`DIR_LIST` rekursiv: gesperrte Ordner und Links.** Ein Unterordner, den
+  man nicht lesen darf, bricht die Liste nicht mehr ab, er fehlt nur darin;
+  ein Fehler ist nur noch ein gesperrter Ordner ganz oben. Links und
+  Junctions werden nicht mehr betreten (unter Windows lief man sonst im
+  Kreis, etwa über „Application Data“). Ein Link auf eine Datei zählt als
+  Datei. Das gilt auch für `DIR_LIST_REC`.
+* **`GUI_CHANGED` an Tabellen meldet jede Änderung einer Zelle** durch die
+  Bedienung: das Häkchen per Klick oder Leertaste, Entf auf einem Bereich
+  und das Ende einer Bearbeitung mit neuem Wert. Bisher blieb etwa der
+  zweite Klick auf das Häkchen derselben Zeile stumm. Wer `GUI_CHANGED`
+  einer Tabelle nur als „neue Zeile gewählt“ gelesen hat, bekommt jetzt
+  mehr Meldungen.
+* **Exportierte Fensterprogramme haben unter Windows kein Konsolenfenster
+  mehr.** `dhrt --export` legt das fest: Ein Programm mit `SCREEN`, gui, ui,
+  g3d, Tray oder `WINDOW_OPEN` wird ein Fensterprogramm, alles andere ein
+  Konsolenprogramm. Was so ein Fensterprogramm mit `PRINT` ausgibt, sieht
+  man darum nicht mehr; `--konsole` (`--console`) holt das Fenster zurück,
+  `--fenster` (`--window`) erzwingt das Gegenteil.
+* **Schrift sieht beim Verkleinern anders aus, schärfer.** Bisher wurde
+  eine Schrift in ihrer Ladegröße gebacken und für jede andere Größe
+  skaliert; jetzt werden die Zeichen in der Größe nachgebacken, in der sie
+  erscheinen, und auf ganze Pixel gesetzt. `TEXT_WIDTH` und alle Layouts
+  bleiben gleich, einzelne Punkte eines Bildschirmfotos nicht.
+  `DHRT_NO_SHARP_TEXT=1` schaltet zurück.
+* **HTTP: Meldungen bei Netzfehlern.** Die `HTTP_*`-Befehle laufen über
+  ureq 3 statt ureq 2. Was ureq zu einem Fehler sagt (englisch, nach der
+  URL), hat darum einen anderen Wortlaut; unverändert bleiben der Befehl
+  vorn, die URL und die Hinweise „keine Verbindung: …“ und „keine Antwort
+  in der Zeitgrenze (HTTP_TIMEOUT)“. Eine URL ohne `http://` oder
+  `https://` meldet jetzt `ungueltige URL '…' -- erwartet eine Adresse mit
+  http:// oder https://` statt `Bad URL: failed to parse URL: …`. Wer den
+  Text einer solchen Meldung vergleicht, prüft besser mit `INSTR` auf den
+  Hinweis.
+
+[Alle Notizen zu 2026.61](releases/release-2026.61.md)
+
 ## 2026.60
 
 * **Audio: eine Wiederholung bleibt, wo sie war.** `AUDIO_PLAY(ch, 3)` mit

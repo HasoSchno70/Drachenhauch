@@ -362,3 +362,118 @@ VEC4_FROM_VEC3: kein Parameter 'b'
 PRINT HSV(120, 1.0, number: 1.0)
 --- fehler
 HSV: kein Parameter 'number'
+
+=== benannte argumente an methoden und schnittstellen
+' Bis 2026.61 hiessen sie bei obj.methode(...) "Named-Args nur bei
+' SUB/FUNCTION/NEW". Namen und Vorgaben kommen aus dem Typ, den das Objekt
+' beim Uebersetzen hat: ueber eine Schnittstelle aus ihrem Kopf, auch wenn
+' die Klasse dahinter ihre Parameter anders nennt. Dazu der Aufruf in der
+' eigenen Klasse (ohne und mit Self), SUPER, BYREF und eine abstrakte
+' Klasse, die den Kopf ihrer Schnittstelle offen laesst.
+INTERFACE Zeichenbar
+    SUB zeichnen(farbe AS INTEGER, dicke AS INTEGER = 1, stil AS STRING = "voll")
+    FUNCTION flaeche(faktor AS FLOAT) AS FLOAT
+END INTERFACE
+CLASS Form
+    SUB melden(text AS STRING, stufe AS INTEGER = 0)
+        PRINT "Form: "; text; " "; stufe
+    END SUB
+END CLASS
+CLASS Kreis EXTENDS Form IMPLEMENTS Zeichenbar
+    DIM r AS FLOAT
+    SUB Init(r AS FLOAT)
+        Self.r = r
+    END SUB
+    SUB zeichnen(f AS INTEGER, d AS INTEGER = 1, s AS STRING = "voll")
+        PRINT "Kreis f="; f; " d="; d; " s="; s
+    END SUB
+    FUNCTION flaeche(k AS FLOAT) AS FLOAT
+        RETURN r * r * k
+    END FUNCTION
+    SUB melden(text AS STRING, stufe AS INTEGER = 0)
+        SUPER.melden(stufe: stufe + 10, text: "super " + text)
+        zeichnen(d: 9, f: 8)
+        Self.zeichnen(s: "self", f: 1)
+    END SUB
+    SUB tauschen(BYREF a AS INTEGER, BYREF b AS INTEGER)
+        DIM t AS INTEGER = a
+        a = b
+        b = t
+    END SUB
+END CLASS
+CLASS Grund IMPLEMENTS Zeichenbar
+    ABSTRACT SUB anders()
+END CLASS
+CLASS Strich EXTENDS Grund
+    SUB anders()
+    END SUB
+    SUB zeichnen(f AS INTEGER, d AS INTEGER = 1, s AS STRING = "voll")
+        PRINT "Strich "; f; " "; d; " "; s
+    END SUB
+    FUNCTION flaeche(k AS FLOAT) AS FLOAT
+        RETURN 0.0
+    END FUNCTION
+END CLASS
+DIM z AS Zeichenbar = NEW Kreis(2.0)
+z.zeichnen(dicke: 3, farbe: 7)
+z.zeichnen(5, stil: "strich")
+PRINT z.flaeche(faktor: 0.5)
+DIM k AS Kreis = NEW Kreis(1.0)
+k.melden(stufe: 2, text: "hallo")
+DIM x AS INTEGER = 1
+DIM y AS INTEGER = 2
+k.tauschen(b: y, a: x)
+PRINT x; " "; y
+DIM liste AS ARRAY OF Zeichenbar
+liste = [NEW Kreis(1.0), NEW Strich()]
+DIM e AS Zeichenbar
+FOR EACH e IN liste
+    e.zeichnen(stil: "punkt", farbe: 3)
+NEXT
+DIM g AS Grund = NEW Strich()
+g.zeichnen(dicke: 4, farbe: 2)
+--- erwartet
+Kreis f=7 d=3 s=voll
+Kreis f=5 d=1 s=strich
+2.0
+Form: super hallo 12
+Kreis f=8 d=9 s=voll
+Kreis f=1 d=1 s=self
+2 1
+Kreis f=3 d=1 s=punkt
+Strich 3 1 punkt
+Strich 2 4 voll
+
+=== an einer schnittstelle gelten ihre parameternamen
+INTERFACE Zeichenbar
+    SUB zeichnen(farbe AS INTEGER)
+END INTERFACE
+CLASS Kreis IMPLEMENTS Zeichenbar
+    SUB zeichnen(f AS INTEGER)
+    END SUB
+END CLASS
+DIM z AS Zeichenbar = NEW Kreis()
+z.zeichnen(f: 1)
+--- fehler
+zeichnen: kein Parameter 'f'. Die Parameter heissen farbe
+
+=== benannte argumente an einer methode ohne bekannten typ
+CLASS Kreis
+    SUB zeichnen(farbe AS INTEGER)
+    END SUB
+END CLASS
+DIM t AS TUPLE = (NEW Kreis(), 1)
+t[0].zeichnen(farbe: 1)
+--- fehler
+zeichnen: benannte Argumente bei einer Methode brauchen den Typ von 't[0]' beim Uebersetzen
+
+=== byref an einer methode braucht auch benannt eine variable
+CLASS Paar
+    SUB tauschen(BYREF a AS INTEGER, BYREF b AS INTEGER)
+    END SUB
+END CLASS
+DIM p AS Paar = NEW Paar()
+DIM x AS INTEGER
+p.tauschen(b: 3, a: x)
+--- fehler
+tauschen: BYREF-Parameter braucht eine zuweisbare Variable

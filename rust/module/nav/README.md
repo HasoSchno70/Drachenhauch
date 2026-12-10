@@ -45,7 +45,7 @@ Manual / Handbuch: [docs/modul-nav.md](../../../docs/modul-nav.md),
 [docs/en/modul-nav.md](../../../docs/en/modul-nav.md). Example /
 Beispiel: [examples/gaststube](../../../examples/gaststube/LIESMICH.md).
 
-Built by `.github/workflows/release.yml` (job `modul_nav`) for Windows,
+Built by `.github/workflows/modul-release.yml` (tag `modul-nav-<n>`) for Windows,
 Linux x86_64/aarch64 and macOS. Source: `src/lib.rs` (the commands),
 `src/geo.rs` (geometry), `src/netz.rs` (the mesh, line of sight),
 `src/weg.rs` (A* and funnel), `src/figuren.rs` (agents, ORCA) --

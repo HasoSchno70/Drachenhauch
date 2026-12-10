@@ -637,7 +637,7 @@ SUB dbBildWaehlen(r AS Reiter)
         RETURN
     END IF
     DIM q AS STRING : q = GETENV$("DH_STUDIO_DATEI")
-    IF q = "" THEN q = FILE_OPEN_DIALOG(tr$("Bild wählen"), "png,jpg,jpeg,bmp,gif")
+    IF q = "" THEN q = FILE_OPEN_DIALOG(tr$("Bild wählen"), "png,jpg,jpeg,bmp,gif,svg")
     IF q = "" THEN RETURN
     DIM id AS INTEGER : id = a.daIds[z]
     DIM f AS STRING : f = dbBildSetzen$(r.el, a.tabelle, id, a.daSpalten[c], q)

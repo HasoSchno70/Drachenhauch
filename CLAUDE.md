@@ -29,7 +29,7 @@ rust/drachenhauch_runtime/   # die Runtime dhrt (Rust/raylib/Kira)
   src/jit.rs                 # Maschinencode (Cranelift)
   src/lsp.rs symbole.rs doku.rs pruef.rs pruefsammlung.rs   # Werkzeuge in dhrt
 rust/drachenhauch_modul/     # Schnittstelle eigener Module (C-ABI, Makros, Beispiel counter, vorlage/)
-rust/module/qr/              # das Modul qr (eigenes Modul, baut release.yml ueber modul.yml)
+rust/module/qr/              # das Modul qr (eigenes Modul, baut modul-release.yml ueber modul.yml)
 rust/module/gtk/             # das Modul gtk (GTK 3, zur Laufzeit geladen; Entwurf docs/intern/entwurf-modul-gtk.md)
 rust/module/gtk4/            # das Modul gtk4 (GTK 4, zur Laufzeit geladen; Entwurf docs/intern/entwurf-modul-gtk4.md)
 rust/module/score/           # Notensatz (eigenes Modul: Akkorde, Stimmen, Systeme, Wiederholungen, D.C./D.S., Vorschlaege, MusicXML; Beispiele und Noteneditor examples/notensatz/)
@@ -46,7 +46,7 @@ tests/pruef/<thema>/*.dhtest # die Pruefsammlungen (Ordner in tests/pruef/LIESMI
 tools/*.dh, tools/*.js       # Website, Buch-Bau, Showcase-Bilder, Buch-Exporte (Node)
 docs/ und docs/en/           # Handbuch deutsch + englisch (die IDE liest es fuer F1, die Website auch)
 web/                         # Web-Playground (dhrt als WASM), auf der Website als spielwiese/
-vscode-drachenhauch/         # VS-Code-Erweiterung (startet dhrt lsp)
+vscode-drachenhauch/         # VS-Code-Erweiterung (startet dhrt lsp, dhrt dap, dhrt mcp; eigene Fassung, .github/workflows/vscode.yml)
 geschichte/                  # Entwicklungsgeschichte (frueher in dieser Datei)
 ```
 
@@ -62,7 +62,7 @@ Asset- und IMPORT-Pfade) und hinterlegt den Ort des Aufrufers als
 `DHRT_START_DIR` (im Programm `STARTDIR$()`, Argumente als Pfad `ARGPATH$(n)`).
 `dhrt --export datei.dh [ziel]` hängt den Bytecode an eine Kopie der eigenen
 Exe und kopiert `assets/`. Weitere Einstiege: `dhrt --check`, `dhrt lsp`,
-`dhrt debug`, `dhrt profile`, `dhrt test`, `dhrt bild`, `dhrt fmt`,
+`dhrt debug` (Editoren: `dhrt dap`), `dhrt ki`, `dhrt mcp`, `dhrt profile`, `dhrt test`, `dhrt bild`, `dhrt fmt`,
 `dhrt paket`, `dhrt doku`, `dhrt pruef`, `dhrt call`, `dhrt aufnehmen` (Bedienung als
 Prüffall, `docs/werkzeuge.md`).
 
@@ -198,6 +198,12 @@ Einheitsmatrix, `VEC2` = Nullvektor; `model::neutrales_element`).
 - Lambdas `FUNCTION(x) x * 2` kopieren Locals beim Anlegen, Globale sehen sie
   lebendig. `obj.methode` ohne Klammern ist eine gebundene Methode (FUNCREF).
 - BYREF ist Copy-In/Copy-Out; Methoden mit BYREF brauchen eine bekannte Klasse.
+- `INTERFACE`/`IMPLEMENTS` (wie `ABSTRACT` Kontextwörter, keine KEYWORDS):
+  eine Schnittstelle ist im Programm eine Klasse mit `is_interface`, ohne
+  Felder und Methoden; die Zusagen einer Klasse stehen HINTER ihren
+  Vorfahren in `Layout::vorfahren`. Wer daraus die Elternkette liest, nimmt
+  `parent_name`; wer aus dem Typ eines Platzes auf die Lage seiner Objekte
+  schließt (Maschinencode: `familie_des_typs`), lässt Schnittstellen aus.
 - Für Umsteiger kennt `umstieg.rs` die Formen anderer BASICs und sagt, wie es
   hier heißt (`docs/umstieg.md`, `docs/stolpersteine.md`).
 - Fehlertexte: Laufzeitfehler nennen `datei:zeile`; ein unbekannter Name
@@ -478,6 +484,12 @@ veröffentlichen“). Adressen in Verzeichnis, Handbuch und `paket.json` zeigen
 dorthin, nie auf `v<fassung>`. Braucht ein Modul etwas Neues von der
 Laufzeit, kommt es in die Schnittstelle (`drachenhauch_modul`, nur hinten
 anwachsen, `ABI` hochzählen) statt in einen Sonderweg für dieses Modul.
+
+Die VS-Code-Erweiterung hat ebenfalls eine eigene Fassung (`version` in
+`vscode-drachenhauch/package.json` + Abschnitt in ihrem `CHANGELOG.md`).
+Ein Tag `vscode-<fassung>` (nur auf Zuruf) veröffentlicht sie über
+`.github/workflows/vscode.yml` in Marketplace und Open VSX (`docs/lsp.md`,
+„Veröffentlichen“). `node_modules` gehört nie in ihre `.vscodeignore`.
 
 Nicht Pflicht, aber zu beachten: `audit.yml` (`cargo audit`, bei Änderungen an
 `Cargo.toml`/`Cargo.lock` und jeden Montag) wird rot bei einer bekannten

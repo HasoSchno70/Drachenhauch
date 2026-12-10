@@ -1,0 +1,61 @@
+' POLYGON/POLYGON_OUTLINE: welche Punkte sie nehmen. Bis 2026.61 nur ein
+' ARRAY OF INTEGER -- wer Ecken mit SIN/COS rechnete, schrieb um jede
+' Koordinate ein INT() (examples/nachtmuseum), und die Meldung nannte bei
+' POLYGON_OUTLINE den Befehl POLYGON. Format: docs/werkzeuge.md, dhrt test.
+
+=== kommazahlen, punktpaare und vec2
+IMPORT "vec2"
+SCREEN(160, 100, "Test", 1)
+SET_WINDOW_POS(-3000, -3000)
+' Fuenfeck aus Kommazahlen, links
+DIM fuenf AS ARRAY OF FLOAT
+DIM i AS INTEGER
+FOR i = 0 TO 4
+    ARRAY_PUSH(fuenf, 40.0 + 30.0 * COS(i * 2.0 * PI / 5.0))
+    ARRAY_PUSH(fuenf, 50.0 + 30.0 * SIN(i * 2.0 * PI / 5.0))
+NEXT
+WHILE NOT QUITREQUESTED()
+    CLS(&H000000)
+    POLYGON(fuenf, RGB(255, 0, 0))
+    ' Dreieck aus Paaren, mitte
+    POLYGON([(85, 20), (115, 20), (100, 50)], RGB(0, 255, 0))
+    ' Dreieck aus VEC2, rechts unten
+    POLYGON([VEC2_NEW(120.5, 60.5), VEC2_NEW(150.5, 60.5), VEC2_NEW(135.5, 90.5)], RGB(0, 0, 255))
+    ' Rahmen aus Paaren, mit Dicke
+    POLYGON_OUTLINE([(2, 2), (157, 2), (157, 97), (2, 97)], &HFFFFFF, 3)
+    FLIP()
+WEND
+--- umgebung
+DHRT_FRAMES=3
+--- bild
+40 50 #FF0000 +-40
+100 30 #00FF00 +-40
+135 70 #0000FF +-40
+80 2 #FFFFFF +-40
+80 60 #000000 +-2
+
+=== falsche punkte nennen den befehl
+SCREEN(100, 60, "Test", 1)
+SET_WINDOW_POS(-3000, -3000)
+DIM i AS INTEGER
+FOR i = 0 TO 4
+    TRY
+        SELECT CASE i
+            CASE 0 : POLYGON_OUTLINE([1, 2, 3, 4, 5], &HFFFFFF)
+            CASE 1 : POLYGON_OUTLINE(["a", 2, 3, 4, 5, 6], &HFFFFFF)
+            CASE 2 : POLYGON([1, 2, 3, 4])
+            CASE 3 : POLYGON_OUTLINE(5)
+            CASE 4 : POLYGON([(1, 2, 3), (4, 5), (6, 7)])
+        END SELECT
+    CATCH e
+        PRINT e
+    END TRY
+NEXT
+--- umgebung
+DHRT_FRAMES=2
+--- erwartet
+POLYGON_OUTLINE: 5 Koordinaten -- ein Punkt ist ein Paar x, y, eine fehlt oder ist zu viel
+POLYGON_OUTLINE: erwartet im Feld Zahlen oder Punkte (x, y) (Arg 1), erhalten STRING
+POLYGON: braucht mindestens 3 Punkte, erhalten 2
+POLYGON_OUTLINE: erwartet ein Feld [x1, y1, x2, y2, ...] oder [(x1, y1), (x2, y2), ...] (Arg 1), erhalten INTEGER
+POLYGON: erwartet im Feld Zahlen oder Punkte (x, y) (Arg 1), erhalten TUPLE

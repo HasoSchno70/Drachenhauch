@@ -12,6 +12,7 @@ Drachenhauch ist ein BASIC-Dialekt mit Pascal-strikter Typisierung und OOP, für
 
 - **[Schnellstart](schnellstart.md)** — in fünf Minuten zum eigenen Programm: Spielwiese, Installation, erstes Spiel, erstes Fenster
 - **[Umstieg](umstieg.md)** — aus QBasic, VB, Blitz oder Python: was hier anders heißt
+- **[KI-Assistenten](ki.md)** — die Sprache auf einer Seite für Copilot, Claude & Co., dazu `dhrt ki`
 - **[Sprachreferenz](sprache.md)** — Variablen, Typen, Operatoren, Kontrollfluss (IF, SELECT CASE, WHILE, FOR), Funktionen, Klassen, Try/Catch, Imports
 - **[Fremde Bibliotheken](ffi.md)** — `DECLARE … LIB`: Funktionen aus DLLs, `.so` und `.dylib` aufrufen (Windows-API, C-Bibliothek, Gerätetreiber)
 - **[Variablen-Scope](scope.md)** — wo eine Variable gilt: global, in Funktionen, in Methoden — und warum es kein Block-Scoping gibt
@@ -128,7 +129,7 @@ entworfen, empfohlen; entschieden ist nichts davon.
 - **[Notenblatt](score-editor.md)** (`examples/199_notenblatt.dh`) — Noten setzen statt Tracker-Zeilen füllen
 - **[Klassendiagramm](klassendiagramm.md)** (`examples/210_klassendiagramm.dh`) — die Klassen eines Projekts als Kästen und Pfeile, Doppelklick springt in den Code
 - **[Tracker](tracker.md)** (`examples/190_tracker.dh`) und **[SFX-Generator](sfx-generator.md)** (`examples/183_sfx_generator.dh`) — Musik und Geräusche
-- **[Sprachserver + VS Code](lsp.md)** — `dhrt lsp`: dieselbe Diagnose in fremden Editoren, ohne Python
+- **[Sprachserver, Debugger + VS Code](lsp.md)** — `dhrt lsp` und `dhrt dap`: dieselbe Diagnose und ein Debugger in fremden Editoren, ohne Python
 - **[Eingabe aufzeichnen](automation.md)** — Demo-Modus, nachspielbare Fehlerberichte, automatische Spieltests
 - **[Web-Playground](web-playground.md)** — dhrt als WebAssembly, ein Link genügt
 - **[Raspberry Pi](raspberry-pi.md)** — das Paket für den Pi (64 Bit, Grafik über OpenGL ES), Pins direkt, Fehlersuche
@@ -137,11 +138,12 @@ entworfen, empfohlen; entschieden ist nichts davon.
 
 Arbeitsnotizen, keine Anwender-Doku — sie erklären, warum etwas so ist, wie es ist:
 
+- **[Wie dhrt gebaut ist](architektur.md)** — Führung für Mitwirkende: der Weg eines Programms durch die Laufzeit, wie ein Befehl gefunden wird, Prüfen mit Gegenprobe, Glossar der deutschen Begriffe im Code
 - **[Stolpersteine](stolpersteine.md)** — Reibungspunkte der Sprache, beim Schreiben des Lehrbuchs gesammelt
 - **Doku-Prüfer** — `dhrt pruef` schickt jeden `basic`-Block durch die Front-End-Kette (`bloecke`), prüft Befehlsnamen in Tabellen/Fließtext (`namen`), die Zählungen im README (`zaehlungen`), Tasten-Konstanten (`konstanten`), Pfade/Links (`pfade`) und die Handle-Arten der Befehlsfamilien im Index (`handles`). Hängt an der Testsuite; bis September 2026 zwei Python-Skripte in `tools/`
 - **[Rust-Front-End-Portierung](intern/rust-frontend-port.md)** und **[Runtime-Migration](rust-runtime.md)** — wie `dhrt` entstand
 - **[Entwurf: Namensräume](intern/entwurf-namensraeume.md)** — WP I der Allzweck-Roadmap. Alle vier Stufen sind inzwischen gebaut; das Dokument bleibt als Protokoll der Entscheidungen
-- **[Entwurf: Schnittstellen](intern/entwurf-schnittstellen.md)** — `INTERFACE`/`IMPLEMENTS` neu abgewogen: Klassentypen werden heute gar nicht geprüft, die großen Programme nutzen keine Vererbung; Empfehlung: erst Klassentypen prüfen, dann Schnittstellen nach einer Probe in Funkenflug (noch nicht gebaut)
+- **[Entwurf: Schnittstellen](intern/entwurf-schnittstellen.md)** — `INTERFACE`/`IMPLEMENTS` neu abgewogen: Klassentypen werden heute gar nicht geprüft, die großen Programme nutzen keine Vererbung; Empfehlung: erst Klassentypen prüfen, dann Schnittstellen nach einer Probe in Funkenflug (Weg C seit 2026-12-08 gebaut)
 - **[Entwurf: Python-Parser entfernen](intern/entwurf-python-parser-entfernen.md)** — gemessen, was noch am zweiten Parser hängt, und was ein Schnitt kostet
 - **[Entwurf: Auffindbar machen](intern/entwurf-sichtbarkeit.md)** — wie Suchmaschinen und KI-Assistenten Drachenhauch finden: englisches README, Website mit Handbuch und `llms.txt`, und was außerhalb des Repositorys zu tun ist
 - **[Entwurf: Mengen](intern/entwurf-set-builtins.md)** — der letzte offene WP-J-Punkt, nach dem Nachmessen neu zugeschnitten
@@ -174,6 +176,7 @@ Arbeitsnotizen, keine Anwender-Doku — sie erklären, warum etwas so ist, wie e
 - **[Entwurf: Drachenhauch Studio](intern/entwurf-studio.md)** — eine eigenständige IDE für Programme mit Oberfläche im Stil von Xojo: Projekt als Ordner, Fenster als Klasse mit Ereignis-Methoden, Layout-Editor, Bibliothek, Inspektor, Starten und Bauen; fünf Stufen
 - **[Entwurf: Berichte im Studio](intern/entwurf-berichte.md)** — gedruckte Seiten aus den Daten des Projekts (Rechnung, Liste): Bänder mit Gruppen und Summen, Quelle mit Parametern, Entwurf auf einer Seite in mm, PDF/Drucken/Vorschau im Programm; drei Stufen
 - **[Entwurf: Drucken](intern/entwurf-drucken.md)** — kein raylib fuers Papier: geprüfte Bausteine, vier Wege; Empfehlung: die Seite selbst zeichnen (GDI/CUPS als Ziele des pdf-Moduls), dazu ein Befehl, der eine Datei öffnet
+- **[Release 2026.61](releases/release-2026.61.md)** — was in dieser Fassung neu ist
 - **[Release 2026.60](releases/release-2026.60.md)** — was in dieser Fassung neu ist
 - **[Release 2026.59](releases/release-2026.59.md)** — was in dieser Fassung neu ist
 - **[Release 2026.58](releases/release-2026.58.md)** — was in dieser Fassung neu ist

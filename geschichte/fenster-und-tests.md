@@ -98,3 +98,33 @@ seriell; die Kinder-Probe ueber eine Pulsdatei), Rust-Test
 `zeitgrenze_im_kopf_und_je_fall`. Nebenbefund: `input_polish` "printable key
 uses the keyboard layout" faellt auch EINZELN sporadisch ('Á' statt 'A', etwa
 einer von drei Laeufen) -- nicht von der Zeitgrenze, noch offen.
+
+## Papierkorb-Liste unter macOS ohne Sperre (2026-12-09)
+
+Im macOS-Job von PR #696 fielen im Lauf mit `DHRT_JIT=aus` zwei Faelle aus
+`tests/pruef/module/dateisystem.dhtest` ("papierkorb hin und zurueck",
+"papierkorb unter einem kurzen pfad"): `FILE_TRASH_RESTORE` fand nichts, im
+Lauf davor mit Maschinencode und auf `main` waren beide gruen. Ursache: die
+Faelle einer Sammlung laufen parallel, und unter macOS schreiben beide in
+dieselbe Merkliste `Drachenhauch/papierkorb.txt` im Datenordner (der Finder
+gibt den Ursprung nicht her). `vergessen` las die Liste, filterte und schrieb
+sie zurueck -- haengte ein anderer Prozess dazwischen an, war dessen Zeile
+weg. Dasselbe traefe zwei Programme, die zugleich wegwerfen. Jetzt geht jeder
+Zugriff ueber `papierkorb::merkliste` mit einer Sperre auf
+`papierkorb.txt.lock` (`File::lock`). Rust-Test
+`gleichzeitig_geht_nichts_verloren` (8 Faeden, je 40 Eintraege, unter jedem
+System). Gegenprobe: ohne Sperre ueberlebten 34 bis 57 von 320 Eintraegen.
+Den macOS-Zweig selbst prueft nur die CI; hier wurde er einmal probeweise
+unter Windows mituebersetzt.
+
+## Papierkorb-Faelle seriell (2026-12-09)
+Im Windows-Job von PR #697 (Fassung 2026.61) fiel "der papierkorb des
+rechners zaehlt das weggeworfene mit" mit `FALSE FALSE`: der Zaehlfall
+liest `TRASH_COUNT` vor und nach seinem `FILE_TRASH`, und "papierkorb hin
+und zurueck" lief daneben im selben Papierkorb -- holte es zwischen den
+beiden Zaehlungen seine Datei und seinen Ordner zurueck, ging das +1 darin
+unter. Die Merkliste aus dem Abschnitt davor hilft dagegen nicht; den
+Papierkorb des Rechners gibt es nur einmal. Die Papierkorb-Faelle stehen
+jetzt in `tests/pruef/module/papierkorb.dhtest` mit `--- seriell`.
+Gegenprobe mit erzwungener Ueberschneidung (Pausen im Zaehlfall): ohne
+`--- seriell` 4 von 4 gefallen, mit 0 von 4.

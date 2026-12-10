@@ -41,7 +41,7 @@ Manual / Handbuch: [docs/modul-grid.md](../../../docs/modul-grid.md),
 [docs/en/modul-grid.md](../../../docs/en/modul-grid.md). Example / Beispiel:
 [examples/hexkarte](../../../examples/hexkarte/LIESMICH.md).
 
-Built by `.github/workflows/release.yml` (job `modul_grid`) for Windows,
+Built by `.github/workflows/modul-release.yml` (tag `modul-grid-<n>`) for Windows,
 Linux x86_64/aarch64 and macOS. Source: `src/lib.rs` (the commands),
 `src/raster.rs` (the mathematics, `cargo test`). No crates besides the
 module interface.
