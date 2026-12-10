@@ -203,6 +203,47 @@ pub(crate) fn aus_datei(b: &[u8]) -> Felder {
     tiff_block(b).map(lesen).unwrap_or_default()
 }
 
+/// Drehen LOADIMAGE und IMAGE_FROM_BUFFER ein Foto nach seiner
+/// Ausrichtung? Vorgabe ja, wie jeder Browser; `IMAGE_SET_AUTO_ORIENT`
+/// schaltet es ab (bis 2026.61 lag ein Hochkant-Foto vom Handy quer).
+pub(crate) static AUSRICHTEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+pub(crate) fn ausrichten_an() -> bool {
+    AUSRICHTEN.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Die Ausrichtung (Tag 0x0112) einer Bilddatei, 2..=8 -- None, wenn das
+/// Bild so bleibt, wie es gespeichert ist (kein EXIF, 1, Unsinn).
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))]
+pub(crate) fn ausrichtung(b: &[u8]) -> Option<u16> {
+    let o: u16 = aus_datei(b).get("orientation")?.parse().ok()?;
+    (2..=8).contains(&o).then_some(o)
+}
+
+/// Ein Schritt, wie raylib ihn kann (`ImageRotateCW` ...).
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Schritt { Rechts, Links, Waagrecht, Senkrecht }
+
+/// Was ein Bild mit Ausrichtung `o` braucht, um aufrecht zu stehen:
+/// 2 gespiegelt, 3 auf dem Kopf, 4 senkrecht gespiegelt, 5 an der
+/// Hauptdiagonale gespiegelt, 6 nach rechts drehen, 7 an der Nebendiagonale
+/// gespiegelt, 8 nach links drehen.
+#[cfg_attr(not(feature = "graphics"), allow(dead_code))]
+pub(crate) fn schritte(o: u16) -> &'static [Schritt] {
+    use Schritt::*;
+    match o {
+        2 => &[Waagrecht],
+        3 => &[Rechts, Rechts],
+        4 => &[Senkrecht],
+        5 => &[Rechts, Waagrecht],
+        6 => &[Rechts],
+        7 => &[Rechts, Senkrecht],
+        8 => &[Links],
+        _ => &[],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -302,5 +343,49 @@ mod tests {
         let f = lesen(&t);
         assert!(f.get("date").is_none());
         assert!(lesen(b"II*\0\xff\xff\xff\xff").is_empty());
+    }
+
+    #[test]
+    fn ausrichtung_nur_2_bis_8() {
+        let t = block(false);
+        assert_eq!(ausrichtung(&t), Some(6));
+        assert_eq!(ausrichtung(b"GIF89a...."), None);
+        // Wert 1 (aufrecht) und Unsinn: nichts zu tun
+        let ort = t.windows(4).position(|w| w == [0x12, 0x01, 3, 0]).unwrap() + 8;
+        for (wert, erwartet) in [(1u8, None), (9, None), (0, None), (8, Some(8))] {
+            let mut b = t.clone();
+            b[ort] = wert;
+            assert_eq!(ausrichtung(&b), erwartet, "wert {}", wert);
+        }
+    }
+
+    /// Ein Raster aus Buchstaben, so wie raylib es dreht und spiegelt.
+    fn anwenden(z: &[&str], o: u16) -> Vec<String> {
+        let mut g: Vec<Vec<char>> = z.iter().map(|s| s.chars().collect()).collect();
+        for s in schritte(o) {
+            let (w, h) = (g[0].len(), g.len());
+            g = match s {
+                // rechts: neu(x, y) = alt(y, h-1-x), Breite und Hoehe tauschen
+                Schritt::Rechts => (0..w).map(|y| (0..h).map(|x| g[h - 1 - x][y]).collect()).collect(),
+                Schritt::Links => (0..w).map(|y| (0..h).map(|x| g[x][w - 1 - y]).collect()).collect(),
+                Schritt::Waagrecht => g.iter().map(|r| r.iter().rev().copied().collect()).collect(),
+                Schritt::Senkrecht => g.iter().rev().cloned().collect(),
+            };
+        }
+        g.into_iter().map(|r| r.into_iter().collect()).collect()
+    }
+
+    #[test]
+    fn schritte_ergeben_die_ausrichtung_nach_exif() {
+        // Gespeichert: oben rot, gruen, blau; unten weiss, schwarz, gelb.
+        // Erwartet nach der Festlegung in EXIF 2.32, Tag 0x0112.
+        let alt = ["RGB", "WKY"];
+        let erwartet: [&[&str]; 8] = [
+            &["RGB", "WKY"], &["BGR", "YKW"], &["YKW", "BGR"], &["WKY", "RGB"],
+            &["RW", "GK", "BY"], &["WR", "KG", "YB"], &["YB", "KG", "WR"], &["BY", "GK", "RW"],
+        ];
+        for (i, e) in erwartet.iter().enumerate() {
+            assert_eq!(anwenden(&alt, i as u16 + 1), *e, "ausrichtung {}", i + 1);
+        }
     }
 }

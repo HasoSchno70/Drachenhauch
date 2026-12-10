@@ -840,6 +840,100 @@ a.webp 3x2 FF0000 FF00 FF FFFF00 128
 a.tif 3x2 FF0000 FF00 FF FFFF00 255
 puffer 3 FF00
 
+=== fotos stehen nach ihrer exif-ausrichtung aufrecht
+' Ein Hochkant-Foto vom Handy lag quer: die Kamera speichert die Punkte
+' quer und schreibt nur die Drehung in die EXIF-Daten. Seit 2026.62 drehen
+' IMAGE_FROM_BUFFER und LOADIMAGE es selbst (IMAGE_SET_AUTO_ORIENT schaltet
+' es ab). Das WebP aus "webp und tiff laden" (rot gruen blau / weiss schwarz
+' gelb) bekommt nacheinander jede Ausrichtung 1..8 -- erwartet nach EXIF
+' 2.32, Tag 0x0112. Zuletzt LOADIMAGE derselben Datei ohne und mit Drehung:
+' es darf nicht das vorher geladene Bild zurueckgeben.
+IMPORT "imgfx"
+FUNCTION zeilen$(b AS IMAGE) AS STRING
+    DIM s AS STRING = STR$(IMAGEWIDTH(b)) + "x" + STR$(IMAGEHEIGHT(b))
+    DIM x AS INTEGER, y AS INTEGER
+    FOR y = 0 TO IMAGEHEIGHT(b) - 1
+        s = s + " "
+        FOR x = 0 TO IMAGEWIDTH(b) - 1
+            SELECT CASE GETPIXEL(b, x, y)
+                CASE &HFF0000 : s = s + "R"
+                CASE &H00FF00 : s = s + "G"
+                CASE &H0000FF : s = s + "B"
+                CASE &HFFFFFF : s = s + "W"
+                CASE 0 : s = s + "K"
+                CASE &HFFFF00 : s = s + "Y"
+                CASE ELSE : s = s + "?"
+            END SELECT
+        NEXT
+    NEXT
+    RETURN s
+END FUNCTION
+SCREEN(160, 80, "t", 1)
+DIM roh AS BUFFER = BUFFER_FROM_BASE64("UklGRm4BAABXRUJQVlA4WAoAAAAYAAAAAgAAAQAAVlA4TLgAAAAvAkAAEM1VICICHogEAAAAAIAHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAHggmwAAAAAA598DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgHkgggAAAAAA598DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4D2QAAAAAACA8w8AAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAyOCxETtrRVhJRpAAAABJSSoACAAAAAQADwECAAwAAAA+AAAAEAECAAgAAABKAAAAEgEDAAEAAAABAAAAaYcEAAEAAABSAAAAAAAAAERyYWNoZW53ZXJrAEZ1bmtlIDcAAwADkAIAFAAAAHwAAAACoAQAAQAAAMAPAAADoAQAAQAAANALAAAAAAAAMjAyMzoxMjoyNCAxODozMDowMAA=")
+DIM ort AS INTEGER = BUFFER_INDEXOF(roh, BUFFER_FROM_HEX("1201030001000000")) + 8
+DIM o AS INTEGER
+FOR o = 1 TO 8
+    BUFFER_SET(roh, ort, o)
+    PRINT o; " "; zeilen$(IMAGE_FROM_BUFFER(roh))
+NEXT
+BUFFER_SET(roh, ort, 6)
+FILE_WRITE_BYTES("hoch.webp", roh)
+IMAGE_SET_AUTO_ORIENT(FALSE)
+PRINT IMAGE_GET_AUTO_ORIENT(); " "; zeilen$(IMAGE_FROM_BUFFER(roh)); " "; zeilen$(LOADIMAGE("hoch.webp"))
+IMAGE_SET_AUTO_ORIENT(TRUE)
+PRINT IMAGE_GET_AUTO_ORIENT(); " "; zeilen$(LOADIMAGE("hoch.webp"))
+--- umgebung
+DHRT_FRAMES=2
+--- erwartet
+1 3x2 RGB WKY
+2 3x2 BGR YKW
+3 3x2 YKW BGR
+4 3x2 WKY RGB
+5 2x3 RW GK BY
+6 2x3 WR KG YB
+7 2x3 YB KG WR
+8 2x3 BY GK RW
+FALSE 3x2 RGB WKY 3x2 RGB WKY
+TRUE 2x3 WR KG YB
+
+=== ein heic dreht nur der container, nicht exif
+' HEIC traegt die Drehung im Container (irot), und die gilt; EXIF ist dort
+' nur Auskunft. iPhones schreiben beides -- nach EXIF gedreht stand ein
+' Foto doppelt gedreht da. Die Datei: 64x32 quer gespeichert (links rot,
+' rechts oben gruen, rechts unten blau), irot 270 Grad (von Windows
+' geschrieben) und dazu EXIF orientation 6 wie vom iPhone. Aufrecht ist sie
+' 32x64. HEIC liest dhrt nur unter Windows mit den HEIF/HEVC-Erweiterungen;
+' ohne sie (CI-Laeufer, macOS, Linux) bleibt nur die Meldung -- der Fall
+' gibt dann dasselbe aus und beweist dort nichts.
+FUNCTION farbe$(b AS IMAGE, x AS INTEGER, y AS INTEGER) AS STRING
+    DIM c AS INTEGER = GETPIXEL(b, x, y)
+    DIM r AS INTEGER = (c SHR 16) BAND 255
+    DIM g AS INTEGER = (c SHR 8) BAND 255
+    DIM bl AS INTEGER = c BAND 255
+    IF r > 150 AND g < 100 AND bl < 100 THEN RETURN "R"
+    IF g > 150 AND r < 100 AND bl < 100 THEN RETURN "G"
+    IF bl > 150 AND r < 100 AND g < 100 THEN RETURN "B"
+    RETURN "?"
+END FUNCTION
+SCREEN(160, 80, "t", 1)
+FILE_WRITE_BYTES("irot.heic", BUFFER_FROM_BASE64("AAAAIGZ0eXBoZWljAAAAAG1pZjFoZWljbWlhZk1pSEIAAAFwbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAACNpaW5mAAAAAAABAAAAFWluZmUCAAAAAAEAAGh2YzEAAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAAdgAAAEmAAAA9GlwcnAAAADUaXBjbwAAABRpc3BlAAAAAAAAAEQAAAAiAAAAd2h2Y0MBAUAAAACwAAAAAAAD8AD8/fj4AQALA6AAAQAYQAEMAf//AUAAAAMAsAAAAwAAAwADKgJAoQABACpCAQEBQAAAAwCwAAADAAADAAOgKIMc8RypO3Lk3AQ0CBAAAAZAAAAGQICiAAEAB0QBwHGAmyAAAAAQcGl4aQAAAAADCAgIAAAAKGNsYXAAAABAAAAAAQAAACAAAAAB/////gAAAAH/////AAAAAQAAAAlpcm90AwAAABhpcG1hAAAAAAAAAAEAAQUBggOEhQAAAEBmcmVlAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEubWRhdAAAASIoAa8LwCr1//C+//5gVl7a/c7DrBO//4dH//OOC/3QYbK6N/x08h7V93yNckF/7amEl/T9EWhLM2VONECW7RL244Cj1c5IK6Wogmtz1KdEsd500Aqr721nUUPyepkW60tnjmLAqVjpzpvpwBZTB7O28WsfrbvWwfrZgNnHPVzJ2h1+DhXDEhdZQVSZwMXngwnOntrogLgEHviyyVchHXbfN9wNjJ9lPYyiOcDCvh09rX1IbDLaXxWWsv1maU8AOjJY/dKgzU8AIS0tv+28cVlEkQEUhl+QTfpcV0dfBF89AriT/254GWa7qu8Nt7ho98qWKcwv4omIQlbNjiBWp2l/l6HyjzlH+a97z9F/QPHlFcWWTrdrTky9ZUrtsdFTRR3wfwAAACxmcmVlAAAABkV4aWYAAElJKgAIAAAAAQASAQMAAQAAAAYAAAAAAAAA"))
+PRINT IMAGE_EXIF$("irot.heic", "orientation")
+DIM ergebnis AS STRING
+TRY
+    DIM b AS IMAGE = LOADIMAGE("irot.heic")
+    DIM w AS INTEGER = IMAGEWIDTH(b)
+    DIM h AS INTEGER = IMAGEHEIGHT(b)
+    ergebnis = STR$(w) + "x" + STR$(h) + " " + farbe$(b, 3, 3) + farbe$(b, w - 4, 3) + " " + farbe$(b, 3, h - 4) + farbe$(b, w - 4, h - 4)
+CATCH e
+    IF INSTR(e, "HEIC") < 0 THEN ergebnis = e
+END TRY
+IF ergebnis = "" OR ergebnis = "32x64 RR BG" THEN PRINT "aufrecht" ELSE PRINT ergebnis
+--- umgebung
+DHRT_FRAMES=2
+--- erwartet
+6
+aufrecht
+
 === heic sagt, warum es nicht geht
 ' Ein iPhone-Foto ist kein "kaputtes Bild" -- die Meldung nennt den Grund
 ' und den Ausweg (hier ein HEIC, das nur aus dem Kopf besteht).

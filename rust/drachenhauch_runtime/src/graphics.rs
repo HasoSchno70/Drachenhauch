@@ -63,8 +63,32 @@ fn bildformat(b: &[u8]) -> Option<&'static str> {
 /// IMAGE_FROM_BUFFER. raylib liest, was es an den ersten Bytes erkennt;
 /// WebP und TIFF liest `bildlesen` (HEIC meldet es mit Grund). Was keiner
 /// erkennt, bekommt raylib mit der Endung der Datei (so wie frueher
-/// `LoadImage`, das nur nach der Endung ging).
+/// `LoadImage`, das nur nach der Endung ging). Ein Foto mit
+/// EXIF-Ausrichtung steht danach aufrecht (`IMAGE_SET_AUTO_ORIENT`).
 fn bild_dekodieren(bytes: &[u8], fn_: &str, pfad: Option<&str>) -> Result<Image, String> {
+    let mut img = bild_dekodieren_roh(bytes, fn_, pfad)?;
+    // HEIC/AVIF tragen die Drehung im Container (`irot`/`imir`), und die
+    // gilt -- EXIF ist dort nach der Norm nur Auskunft. Der Leser (WIC)
+    // wendet sie selbst an; iPhones schreiben sie zusaetzlich als EXIF 6,
+    // nach EXIF gedreht stuende das Foto doppelt gedreht auf dem Kopf.
+    let heif = crate::bildlesen::art(bytes) == Some(crate::bildlesen::Art::Heic);
+    if crate::exif::ausrichten_an() && !heif {
+        if let Some(o) = crate::exif::ausrichtung(bytes) {
+            use crate::exif::Schritt;
+            for s in crate::exif::schritte(o) {
+                match s {
+                    Schritt::Rechts => img.rotate_cw(),
+                    Schritt::Links => img.rotate_ccw(),
+                    Schritt::Waagrecht => img.flip_horizontal(),
+                    Schritt::Senkrecht => img.flip_vertical(),
+                }
+            }
+        }
+    }
+    Ok(img)
+}
+
+fn bild_dekodieren_roh(bytes: &[u8], fn_: &str, pfad: Option<&str>) -> Result<Image, String> {
     let unlesbar = || match pfad {
         Some(p) => crate::builtins::bild_unlesbar(p, fn_),
         None => format!("{}: die Bytes sind kein bekanntes Bildformat (PNG, JPG, BMP, GIF, QOI, DDS, WebP, TIFF)", fn_),
@@ -6086,7 +6110,11 @@ impl Graphics {
         // (Buch "Kleine Wunder", Kapitel 23: ein Ordner, der beobachtet
         // wird). Das alte Handle bleibt gueltig fuer den, der es hat.
         let stand = std::fs::metadata(path).ok().map(|m| (m.len(), m.modified().ok()));
-        if let Some(&h) = self.image_cache.get(path) {
+        // Ohne Ausrichtung geladen ist ein anderes Bild (IMAGE_SET_AUTO_ORIENT
+        // dazwischen gab sonst das alte zurueck).
+        let roh = !crate::exif::ausrichten_an();
+        let schluessel = |p: &str| if roh { format!("{}|roh", p) } else { p.to_string() };
+        if let Some(&h) = self.image_cache.get(&schluessel(path)) {
             match (self.bild_stand.get(&h), stand) {
                 (Some(alt), Some(jetzt)) if *alt != jetzt => {}
                 _ => return Ok(h),
@@ -6110,9 +6138,9 @@ impl Graphics {
             self.svg_anmelden(h as usize, bytes, ordner);
         }
         if let Some(st) = stand { self.bild_stand.insert(h, st); }
-        self.image_cache.insert(path.to_string(), h);
+        self.image_cache.insert(schluessel(path), h);
         if let Ok(abs) = std::fs::canonicalize(path) {
-            self.image_cache.insert(abs.to_string_lossy().to_string(), h);
+            self.image_cache.insert(schluessel(&abs.to_string_lossy()), h);
         }
         Ok(h)
     }

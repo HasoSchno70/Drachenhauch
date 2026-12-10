@@ -386,3 +386,57 @@ gueltiges UTF-8). Rust-Test und Fall in kodierung.dhtest, englische Vorlage.
 GETENV$ je System selbst zusammensetzen -- und ein installiertes Programm
 schrieb seine Datenbank neben die Exe, wo es unter "Programme" nicht darf
 (Buch "Fenster, Formulare, Daten", Kapitel 23).
+
+## Fotos nach EXIF-Ausrichtung (2026-12-10)
+Offener Punkt aus 2026.61: `LOADIMAGE` drehte ein Foto nicht nach seiner
+EXIF-Ausrichtung -- Handys speichern hochkant aufgenommene Bilder quer und
+schreiben nur die Drehung dazu; Bildzwilling drehte darum selbst
+(`bildLadenAufrecht` in seiner `kern.dh`). Jetzt dreht `bild_dekodieren`
+(graphics.rs, der eine Weg fuer LOADIMAGE, IMAGE_FROM_BUFFER und
+`--symbol`) nach `exif::ausrichtung`, mit raylibs Drehen/Spiegeln
+(`exif::schritte`: 2 spiegeln, 3 zweimal rechts, 4 senkrecht spiegeln,
+5 rechts + spiegeln, 6 rechts, 7 rechts + senkrecht spiegeln, 8 links).
+Vorgabe an, wie in jedem Browser; `IMAGE_SET_AUTO_ORIENT(FALSE)` laedt die
+Punkte wie gespeichert. Der Cache von LOADIMAGE haengt an der Einstellung
+(ohne Drehung geladen ist ein anderes Bild). Pruefung: Rust-Test
+`schritte_ergeben_die_ausrichtung_nach_exif` (alle acht gegen die
+Festlegung in EXIF 2.32) und der Fall "fotos stehen nach ihrer
+exif-ausrichtung aufrecht" in `grafik/image_io` (ein echtes WebP mit jeder
+Ausrichtung). Gegenproben: ohne Drehung faellt Zeile 2, mit dem alten
+Cache-Schluessel die letzte.
+
+**Fund: HEIC nicht nach EXIF.** Bei HEIF gilt die Drehung im Container
+(`irot`/`imir`), EXIF ist nach der Norm nur Auskunft; iPhones schreiben
+beides. Ob WIC `irot` anwendet, sagt Microsofts Doku nicht -- gemessen
+mit einem selbst geschriebenen HEIC: WIC schreibt `irot`, wenn man beim
+Kodieren `/heifProps/Orientation` setzt (ein FlipRotator oder
+`HeifCompressionMethod` = None kodiert dagegen neu, ohne `irot`), und
+liefert beim Lesen das Bild schon gedreht, mit Orientation 1. Nach EXIF
+gedreht stand ein iPhone-Foto also doppelt gedreht da. `bild_dekodieren`
+nimmt HEIC/AVIF aus (`bildlesen::Art::Heic`). Pruefung: "ein heic dreht
+nur der container, nicht exif" in `grafik/image_io` (das HEIC von WIC mit
+`irot` 270 Grad plus ein `free`-Kasten mit EXIF 6); ohne die Ausnahme
+kommt `64x32 BR GR`. Ohne HEIF-Erweiterungen (CI) gibt der Fall dasselbe
+aus und beweist nichts. Bildzwilling dreht HEIC ebenfalls nach EXIF
+(`bildLadenAufrecht`) und damit doppelt.
+
+**HEIC unter macOS und Linux.** `heic.rs` (ohne Grafik, damit die CI den
+Rust-Test auf allen drei Systemen faehrt): Windows wie bisher WIC, macOS
+ImageIO ueber `CGImageSourceCreateThumbnailAtIndex` mit `WithTransform`
+und `FromImageAlways` in voller Groesse (nur dort wendet ImageIO die
+Ausrichtung an), Linux libheif per `dlopen` (nichts gelinkt, `heif_init`
+laedt seit 1.14 die Decoder-Plugins; ohne `libheif-plugin-libde265` kennt
+es HEVC nicht, die Meldung sagt das). Testbild
+`rust/drachenhauch_runtime/testdaten/irot.heic` (dasselbe wie im Fall in
+`grafik/image_io`). Die CI holt unter Linux libheif und setzt
+`DH_TEST_HEIC`, dann ist der Test Pflicht; macOS hat ImageIO immer.
+
+## POLYGON: Kommazahlen und Punkte (2026-12-10)
+Gefunden beim Suchen nach einem naechsten Punkt: `POLYGON` nahm nur ein
+`ARRAY OF INTEGER` ("Punkte muessen INTEGER sein"), waehrend jeder andere
+Zeichenbefehl Kommazahlen nimmt (`argument::koord`). Das Nachtmuseum
+schrieb darum um jede Koordinate `INT()` -- eine Ausweich-Spur. Dazu
+meldete sich `POLYGON_OUTLINE` als `POLYGON`. `vm_grafik::polygon_punkte`
+liest jetzt Zahlen, Paare `(x, y)` und VEC2, prueft Paarigkeit und drei
+Punkte mit dem richtigen Befehlsnamen. Pruefung `grafik/polygon_punkte`;
+Gegenproben (Kommazahlen abgelehnt, alter Name) fallen je an ihrem Fall.

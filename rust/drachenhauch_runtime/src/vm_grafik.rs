@@ -24,6 +24,39 @@ pub(super) fn gi(a: &[Value], i: usize, fn_: &str) -> R<i64> {
     crate::argument::a_koord(a, i, fn_)
 }
 
+/// Die Punkte von POLYGON/POLYGON_OUTLINE als flache Liste `[x1, y1, x2, ...]`.
+/// Ein Element ist eine Zahl (die naechste Koordinate) oder ein Punkt als
+/// Paar `(x, y)` bzw. VEC2. Kommazahlen verlieren ihre Nachkommastellen wie
+/// bei jedem Zeichenbefehl -- bis 2026.61 lehnte POLYGON sie ab, und wer
+/// Ecken mit SIN/COS rechnete, schrieb um jede ein INT() (Nachtmuseum).
+#[cfg(feature = "graphics")]
+pub(super) fn polygon_punkte(a: &[Value], fn_: &str) -> R<Vec<i32>> {
+    let form = "ein Feld [x1, y1, x2, y2, ...] oder [(x1, y1), (x2, y2), ...]";
+    let arr = match a.first() {
+        Some(Value::Array(arr)) => arr.borrow(),
+        Some(v) => return Err(crate::argument::erwartet(fn_, form, Some(1), v)),
+        None => return Err(crate::argument::fehlt(fn_, 1)),
+    };
+    let mut flach = Vec::with_capacity(arr.cells.len() * 2);
+    for x in arr.cells.iter() {
+        match &x {
+            Value::Int(_) | Value::Float(_) => flach.push(crate::argument::koord(&x, fn_, Some(1))? as i32),
+            Value::Vec2(px, py) => { flach.push(*px as i32); flach.push(*py as i32); }
+            Value::Tuple(t) if t.len() == 2 => {
+                for k in t.iter() { flach.push(crate::argument::koord(k, fn_, Some(1))? as i32); }
+            }
+            _ => return Err(crate::argument::erwartet(fn_, "im Feld Zahlen oder Punkte (x, y)", Some(1), &x)),
+        }
+    }
+    if flach.len() % 2 != 0 {
+        return Err(format!("{}: {} Koordinaten -- ein Punkt ist ein Paar x, y, eine fehlt oder ist zu viel", fn_, flach.len()));
+    }
+    if flach.len() < 6 {
+        return Err(format!("{}: braucht mindestens 3 Punkte, erhalten {}", fn_, flach.len() / 2));
+    }
+    Ok(flach)
+}
+
 #[cfg(feature = "graphics")]
 pub(super) fn gs<'x>(a: &'x [Value], i: usize, fn_: &str) -> R<&'x str> {
     crate::argument::a_text(a, i, fn_)
@@ -584,20 +617,13 @@ impl<'p> Vm<'p> {
             }
             "polygon" | "polygonoutline" => {
                 let filled = name == "polygon";
-                let pts: Vec<i32> = match a.get(0) {
-                    Some(Value::Array(arr)) => {
-                        let arr = arr.borrow();
-                        let mut v = Vec::with_capacity(arr.cells.len());
-                        for x in arr.cells.iter() { match x { Value::Int(i) => v.push(i as i32), _ => return Err("POLYGON: Punkte muessen INTEGER sein".into()) } }
-                        v
-                    }
-                    _ => return Err("POLYGON: Punkte muessen ein ARRAY OF INTEGER sein".into()),
-                };
-                let c = if a.len() >= 2 { gi(a, 1, "POLYGON")? } else { 0xFFFFFF };
+                let fn_ = if filled { "POLYGON" } else { "POLYGON_OUTLINE" };
+                let pts = polygon_punkte(a, fn_)?;
+                let c = if a.len() >= 2 { gi(a, 1, fn_)? } else { 0xFFFFFF };
                 if filled {
                     g!().polygon(&pts, c, true)?;
                 } else {
-                    let breite = if a.len() >= 3 { Some(a_num(a, 2, "POLYGONOUTLINE")?) } else { None };
+                    let breite = if a.len() >= 3 { Some(a_num(a, 2, fn_)?) } else { None };
                     g!().polygon_outline(&pts, c, breite)?;
                 }
                 Value::Nil

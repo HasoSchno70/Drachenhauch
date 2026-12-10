@@ -897,6 +897,11 @@ Greet("Dora", 50, suffix: "?")
 
 - `SUB`/`FUNCTION` calls
 - `NEW Klasse(...)` (passed to the `Init` method)
+- methods `obj.method(name: ...)`, also through an interface, inside the
+  own class and with `SUPER`. Names and defaults come from the type `obj`
+  has at compile time -- with `DIM z AS Zeichenbar` from the head in the
+  interface, even if the class behind it names its parameters differently
+  (since 2026.62)
 - built-in commands (`CIRCLE`, `MID$`, `GUI_BUTTON`, …). The names are in
   the signature the editor shows while you type, and in the command tables
   of the manual:
@@ -916,7 +921,9 @@ everywhere ([Command names](builtins-namen.md#the-rules), rule 8).
 
 **Not available for**:
 
-- Method calls `obj.method(name: ...)` — the class is only known at run time, so the `dhrt` compiler throws here.
+- methods whose object has no known type at compile time (`t[0]` from a
+  `TUPLE`) -- the message says so.
+- calling a value (FUNCREF, lambda) and variadic functions.
 
 ### BYREF parameters (multi-return)
 
@@ -1664,6 +1671,8 @@ The rules:
 * **Through an interface** only its members can be reached (`z.farbe` is
   an error, even if every class has a field `farbe`). `BYREF` and
   `PROPERTY` work, `z.zeichnen` without parentheses is a bound method.
+  Named arguments take the parameter names of the interface:
+  `z.zeichnen(cr: 2)`.
 * `x IS Zeichenbar` asks for the promise; `TYPEOF` stays the class name.
   There is no `NEW Zeichenbar()` -- an interface is not a blueprint.
 * Like `ABSTRACT`, `INTERFACE` and `IMPLEMENTS` are **not** reserved

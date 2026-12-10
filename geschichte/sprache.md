@@ -1562,3 +1562,34 @@ im Maschinencode bleibt (`--- stderr` der Statistik).
 
 Offen: benannte Argumente beim Aufruf ueber eine Schnittstelle (die
 Parameternamen der Klasse duerfen abweichen, welche gelten?).
+
+## Benannte Argumente an Methoden (2026-12-10)
+
+Offener Punkt aus den Schnittstellen (Entwurf, Punkt 8): `obj.methode(name:
+wert)` meldete "Named-Args nur bei SUB/FUNCTION/NEW", der Aufruf in der
+eigenen Klasse "Named-Args bei Methoden-Call nicht unterstuetzt". Die
+Begruendung im Handbuch ("die Klasse steht erst zur Laufzeit fest") galt nur
+halb: den Typ, den das Objekt beim Uebersetzen hat, kennt der Compiler
+(`statischer_typ`), und bei einer Schnittstelle steht der Kopf fest.
+
+- **Woher die Namen kommen:** aus der Signatur dieses Typs
+  (`find_method_sig`), ueber eine Schnittstelle aus ihrem Kopf -- die
+  Klasse dahinter darf ihre Parameter anders nennen (das durfte sie schon,
+  `gleiche_form` vergleicht nur Typen). Laesst eine abstrakte Klasse einen
+  Kopf ihrer Schnittstelle offen, fragt der Compiler die Schnittstelle
+  (`zusagen`). Geordnet wird wie bei NEW (`resolve_args_with_sig`), danach
+  ist es ein Aufruf nach Stellen (`methode_rufen_aktionen`, BYREF wie
+  bisher) -- die Laufzeit merkt nichts.
+- **Vorgaben** setzt der Aufrufer aus der Signatur des Typs ein; eine
+  Unterklasse mit anderer Vorgabe bekommt bei einer Luecke die des Typs.
+  Ausdrucks-Vorgaben bleiben beim Gerufenen (Nil-Platzhalter wie bei
+  Funktionen).
+- Ebenso `SUPER.methode(name: ...)` und `methode(name: ...)`/
+  `Self.methode(name: ...)` in der eigenen Klasse.
+- **Bleibt ein Fehler**, mit eigener Meldung: ein Objekt ohne bekannten Typ
+  (`t[0]` aus einem TUPLE) und Methoden von Werten, die keine Klassen sind
+  (`s.length(n: 1)`).
+
+Pruefung: vier Faelle in `sprache/named_args`; Gegenproben (Methode wie
+frueher abgelehnt, abstrakte Klasse ohne Blick in die Schnittstelle, eigene
+Klasse wie frueher) fallen je an den neuen Faellen.

@@ -298,8 +298,9 @@ Die Regeln:
 8. **Aufruf über eine Schnittstelle:** Nur ihre Mitglieder sind erlaubt
    (Fehler, nicht Warnung). Weil die Form feststeht, geht hier `BYREF`, das
    bei Methoden heute nur mit bekannter Klasse geht. Benannte Argumente
-   gehen bei Methoden heute gar nicht („Named-Args nur bei
-   SUB/FUNCTION/NEW“); über eine Schnittstelle wären sie möglich. Ein Feld
+   gingen bei Methoden zuerst gar nicht („Named-Args nur bei
+   SUB/FUNCTION/NEW“); seit 2026.62 gehen sie mit den Namen der
+   Schnittstelle (und bei jedem Objekt mit bekanntem Typ). Ein Feld
    ist über die Schnittstelle nicht erreichbar.
 9. `z.zeichnen` ohne Klammern ist wie heute eine gebundene Methode.
 

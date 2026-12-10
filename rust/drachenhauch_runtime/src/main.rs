@@ -60,6 +60,7 @@ mod xlsx;
 mod gifschreiber;
 #[cfg(feature = "graphics")]
 mod bildlesen;
+mod heic;
 mod bekannte_ordner;
 mod exif;
 mod programmsymbol;

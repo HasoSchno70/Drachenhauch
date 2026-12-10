@@ -4273,9 +4273,11 @@ impl Compiler {
         }
         // Methoden-Aufruf obj.method(...) (auch Container-Methoden wie .length()).
         if let Node::MemberAccess { target, name } = callee {
-            if args.iter().any(|a| matches!(a, Node::NamedArg { .. })) {
-                return Err(format!("{}: Named-Args nur bei SUB/FUNCTION/NEW", name));
-            }
+            // Benannte Argumente: Namen und Vorgaben kommen aus dem Typ, den das
+            // Objekt beim Uebersetzen hat -- bei einer Schnittstelle aus ihrem
+            // Kopf, auch wenn die Klasse dahinter ihre Parameter anders nennt.
+            // Uebrig bleibt ein Aufruf nach Stellen, wie er immer war.
+            let benannt = args.iter().any(|a| matches!(a, Node::NamedArg { .. }));
             // `SUPER.Methode(...)` (WP G): wie ein Methodenaufruf auf Self,
             // aber die Suche beginnt bei der ELTERNklasse. Ueber CALL_METHOD
             // faende sie wieder die ueberschreibende Methode -- also sich
@@ -4296,11 +4298,40 @@ impl Compiler {
                         name, eltern, name));
                 }
                 self.ctx.emit(oc::LOAD_SELF, Value::Null);
+                if benannt {
+                    let aktionen = self.resolve_method_named_args(&eltern, name, args)?;
+                    let n = aktionen.len();
+                    self.aktionen_laden(aktionen)?;
+                    self.ctx.emit(oc::CALL_SUPER, json!([eltern, name, n]));
+                    return Ok(());
+                }
                 for a in args { self.expr(a)?; }
                 self.ctx.emit(oc::CALL_SUPER, json!([eltern, name, args.len()]));
                 return Ok(());
             }
             self.warn_unbekanntes_mitglied(target, name, true)?;
+            if benannt {
+                let klasse = self.statischer_typ(target).ok_or_else(|| format!(
+                    "{}: benannte Argumente bei einer Methode brauchen den Typ von '{}' beim \
+                     Uebersetzen -- hier ist er unbekannt (eine Variable mit DIM ... AS Klasse hat ihn)",
+                    name, ausdruck_kurz(target)))?;
+                // Eine abstrakte Klasse kann einen Kopf ihrer Schnittstelle
+                // offen lassen -- dann sagt die Schnittstelle, wie er heisst.
+                let klasse = if self.find_method_sig(&klasse, name).is_some() { klasse } else {
+                    self.zusagen(&klasse).into_iter()
+                        .find(|s| self.find_method_sig(s, name).is_some()).unwrap_or(klasse)
+                };
+                let Some(sig) = self.find_method_sig(&klasse, name) else {
+                    return Err(format!("{}: benannte Argumente gehen nur bei Methoden von Klassen und Schnittstellen, nicht bei {}",
+                        name, Self::typ_klartext(&klasse)));
+                };
+                let (byref, namen) = (sig.param_byref.clone(), sig.param_names.clone());
+                let ws = self.arg_warnungen(&format!("{}.{}", Self::typ_klartext(&klasse), name), sig, args);
+                self.warnings.extend(ws);
+                let aktionen = self.resolve_method_named_args(&klasse, name, args)?;
+                self.expr(target)?;
+                return self.methode_rufen_aktionen(name, aktionen, &byref, &namen);
+            }
             let mut byref: Vec<bool> = Vec::new();
             if let Some(klasse) = self.statischer_typ(target) {
                 if let Some(sig) = self.find_method_sig(&klasse, name) {
@@ -4349,14 +4380,18 @@ impl Compiler {
         } else if let Some(cn) = self.ctx.current_class.clone() {
             // Impliziter Methoden-Aufruf: bare Name = Methode der eigenen Klasse.
             if self.resolve_method(&cn, &name) {
-                if has_named {
-                    return Err(format!("{}: Named-Args bei Methoden-Call nicht unterstuetzt", name));
-                }
                 let mut byref: Vec<bool> = Vec::new();
+                let mut namen: Vec<String> = Vec::new();
                 if let Some(sig) = self.find_method_sig(&cn, &name) {
                     byref = sig.param_byref.clone();
+                    namen = sig.param_names.clone();
                     let ws = self.arg_warnungen(&format!("{}.{}", Self::typ_klartext(&cn), name), sig, args);
                     self.warnings.extend(ws);
+                }
+                if has_named {
+                    let aktionen = self.resolve_method_named_args(&cn, &name, args)?;
+                    self.ctx.emit(oc::LOAD_SELF, Value::Null);
+                    return self.methode_rufen_aktionen(&name, aktionen, &byref, &namen);
                 }
                 self.ctx.emit(oc::LOAD_SELF, Value::Null);
                 return self.methode_rufen(&name, args, &byref);
@@ -4602,6 +4637,45 @@ impl Compiler {
     /// Argumente dort wie bei CALL_USER erfasst und nach dem Aufruf
     /// zurueckgeschrieben -- bis 2026-10-14 nahm eine Methode BYREF still als
     /// BYVAL (Glutfaden: `ebenen.zusammensetzen(farbe, typ, fertig)` blieb leer).
+    /// Argumente nach Stellen geordnet (aus `resolve_args_with_sig`) auf den
+    /// Stapel: ein Ausdruck oder die Vorgabe der Signatur.
+    fn aktionen_laden(&mut self, aktionen: Vec<RArg>) -> CR {
+        for act in aktionen {
+            match act {
+                RArg::Expr(e) => self.expr(e)?,
+                RArg::Default(cv) => { let c = self.ctx.add_const(enc(&cv)); self.ctx.emit(oc::LOAD_CONST, json!(c)); }
+            }
+        }
+        Ok(())
+    }
+
+    /// Wie `methode_rufen`, mit benannten Argumenten schon nach Stellen
+    /// geordnet; das Objekt liegt bereits auf dem Stapel.
+    fn methode_rufen_aktionen(&mut self, name: &str, aktionen: Vec<RArg>, byref: &[bool], namen: &[String]) -> CR {
+        let n = aktionen.len();
+        let stellen: Vec<usize> = (0..n).filter(|&i| byref.get(i).copied().unwrap_or(false)).collect();
+        if stellen.is_empty() {
+            self.aktionen_laden(aktionen)?;
+            self.ctx.emit(oc::CALL_METHOD, json!([name, n]));
+            return Ok(());
+        }
+        let mut caps: Vec<ByrefCap> = Vec::new();
+        for (i, act) in aktionen.into_iter().enumerate() {
+            match act {
+                RArg::Expr(e) if stellen.contains(&i) =>
+                    caps.push(self.emit_byref_capture_and_load(e, None).map_err(|e| format!("{}: {}", name, e))?),
+                RArg::Expr(e) => self.expr(e)?,
+                RArg::Default(_) if stellen.contains(&i) => return Err(format!(
+                    "{}: BYREF-Parameter '{}' braucht ein zuweisbares Argument", name,
+                    namen.get(i).cloned().unwrap_or_default())),
+                RArg::Default(cv) => { let c = self.ctx.add_const(enc(&cv)); self.ctx.emit(oc::LOAD_CONST, json!(c)); }
+            }
+        }
+        self.ctx.emit(oc::CALL_METHOD_BYREF, json!([name, n, stellen]));
+        self.emit_byref_writeback(&caps);
+        Ok(())
+    }
+
     fn methode_rufen(&mut self, name: &str, args: &[Node], byref: &[bool]) -> CR {
         let stellen: Vec<usize> = (0..args.len())
             .filter(|&i| byref.get(i).copied().unwrap_or(false)).collect();

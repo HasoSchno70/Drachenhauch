@@ -303,8 +303,8 @@ Colours are given as a 24-bit INTEGER (`&HRRGGBB`), most easily via `RGB(r, g, b
 | `BEZIER3(x1, y1, k1x, k1y, k2x, k2y, x2, y2[, color[, width]])` | cubic Bézier curve with two control points (S-curves, connecting lines between nodes) |
 | `TRIANGLE(x1, y1, x2, y2, x3, y3[, color])` | filled triangle |
 | `TRIANGLE_OUTLINE(x1, y1, x2, y2, x3, y3[, color[, width]])` | triangle as outline only — formerly `TRIANGLEOUTLINE` |
-| `POLYGON(points[, color])` | filled polygon — `points` is an `ARRAY OF INTEGER` with `[x1, y1, x2, y2, …]` (at least 3 points) |
-| `POLYGON_OUTLINE(points[, color[, width]])` | polygon as outline only — formerly `POLYGONOUTLINE` |
+| `POLYGON(points[, color])` | filled polygon — `points` is an array `[x1, y1, x2, y2, …]` or a list of points `[(x1, y1), (x2, y2), …]` (VEC2 too), at least 3 points; decimals lose their fraction as with every drawing command |
+| `POLYGON_OUTLINE(points[, color[, width]])` | polygon as outline only, `points` as with `POLYGON` — formerly `POLYGONOUTLINE` |
 | `ELLIPSE(x1, y1, x2, y2[, color])` | filled ellipse, fitted into the bounding box |
 | `ELLIPSE_OUTLINE(x1, y1, x2, y2[, color[, width]])` | ellipse as outline only — formerly `ELLIPSEOUTLINE` |
 | `ARC(x1, y1, x2, y2, start_rad, end_rad[, color[, width]])` | arc segment in the bounding box; angles in radians, counter-clockwise. `width` (float, optional) = stroke width; without it 1px (independent of zoom), with it scaled with the `CAMERA_SET` zoom like `LINEW`/`SPLINE` |
@@ -593,11 +593,13 @@ of 16 would have silently shortened a confirmed sentence).
 
 | Function | Purpose |
 |---|---|
-| `IMAGE_LOAD(path$)` → IMAGE | load a file: PNG, JPG, BMP, GIF (the first frame), QOI, DDS, WebP (the first frame), TIFF and SVG (at its natural size, see below); also under Windows with umlauts in the path. HEIC (iPhone photos) is read only by Windows itself (WIC, with the Store extensions “HEIF Image Extensions” and “HEVC Video Extensions”, preinstalled on many PCs); Drachenhauch brings no decoder of its own (C code under the LGPL, HEVC is patent-encumbered) — otherwise save the photo as JPG — formerly `LOADIMAGE` |
+| `IMAGE_LOAD(path$)` → IMAGE | load a file: PNG, JPG, BMP, GIF (the first frame), QOI, DDS, WebP (the first frame), TIFF and SVG (at its natural size, see below); also under Windows with umlauts in the path. HEIC (iPhone photos) is read by the system itself: Windows via WIC (with the Store extensions “HEIF Image Extensions” and “HEVC Video Extensions”, preinstalled on many PCs), macOS via ImageIO, Linux with libheif (packages `libheif1` and `libheif-plugin-libde265`, since 2026.62); Drachenhauch brings no decoder of its own (C code under the LGPL, HEVC is patent-encumbered) — if it is missing, the message says what helps, otherwise save the photo as JPG — formerly `LOADIMAGE` |
 | `IMAGE_LOAD_SVG(path$ [, width = -1, height = -1])` → IMAGE | rasterise an SVG at the size you want; only `width` or only `height` keeps the aspect ratio, both stretch it to exactly that size, none takes the size from the SVG (`width`/`height`, otherwise the `viewBox`) |
 | `IMAGE_FROM_SVG(svg$ [, width = -1, height = -1])` → IMAGE | the same from a text -- an icon right in the program, or an SVG the program puts together itself |
 | `IMAGE_IS_SVG(image)` → BOOLEAN | does the image come unchanged from an SVG? Then it stays sharp at any size it is drawn; after `IMAGE_DRAW_*` it no longer does |
 | `IMAGE_EXIF$(path$, key$)` → STRING | one entry from the EXIF data of a photo, `""` if it has none: `"date"` (date taken as `2024-05-17 14:03:22`, as `TIME_PARSE` reads it), `"orientation"` (`1` upright, `3` upside down, `6` to be turned 90° clockwise, `8` counterclockwise; `2`/`4`/`5`/`7` mirrored), `"make"`, `"model"`, `"software"`, `"width"`, `"height"`, `"latitude"`, `"longitude"` (decimal degrees, south and west negative). Reads JPG, PNG, WebP, TIFF and HEIC, without a window |
+| `IMAGE_SET_AUTO_ORIENT(on)` | do `IMAGE_LOAD` and `IMAGE_FROM_BUFFER` turn a photo by its EXIF orientation, so that a portrait photo from a phone stands upright? Default `TRUE` (since 2026.62, before that it lay on its side); `FALSE` loads the pixels as they are stored. Applies to images loaded afterwards. A HEIC is turned by the reader according to its container (`irot`), regardless of this setting; its EXIF orientation is only informational and is not applied a second time |
+| `IMAGE_GET_AUTO_ORIENT()` → BOOLEAN | the setting of `IMAGE_SET_AUTO_ORIENT` |
 | `IMAGE_FREE(image)` | release the image and its graphics-memory texture -- the handle is invalid at once; whatever this frame already drew with it still appears at `FLIP` |
 | `IMAGEWIDTH(image)`, `IMAGEHEIGHT(image)` → INTEGER | pixel size; equivalently `IMAGE_WIDTH`/`IMAGE_HEIGHT` in the naming scheme of the other `IMAGE_*` commands |
 | `IMAGE_GET_PIXEL(image, x, y)` → INTEGER | read the pixel colour (`&HRRGGBB`) at `(x, y)`; `-1` for an index outside. Counterpart to `PLOT` (write) — for per-pixel collision, masking, colour sampling — formerly `GETPIXEL` |
